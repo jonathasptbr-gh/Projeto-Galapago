@@ -3,7 +3,7 @@
 > Apêndice: a entrada mais nova em cima. Uma seção por versão, escrita uma vez
 > no lote. Lê-se por `grep`, nunca inteiro.
 
-## Não publicado
+## v0.47.0 — mata com cinco espécies, variação e nichos (2026-11-28)
 
 - **Mata com cinco espécies:** `malhas.gd` ganhou figueira (copa chata e larga),
   emergente (tronco alto e limpo), arvoreta (estrato médio) e palmeira (leque na

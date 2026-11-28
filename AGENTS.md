@@ -90,8 +90,11 @@ não aqui.
 - **Entrega direto em `main`**, em dois tipos ([`BUILD`](docs/BUILD.md)):
   **commit comum** `<área>: <resumo>` (sem versão; CI só testa) ou
   **publicação** `vX.Y.Z: <resumo>` (CI gera APK, Release `dev` e preview).
-  Publica-se só quando o operador precisa experimentar algo no aparelho que
-  não dê para avaliar mais barato, ou para fechar um pacote acumulado.
+  **Atualização grande gera APK sempre** (regra do operador, 2026-11-28): lote
+  com mudança visível de arte/mapa ou de jogabilidade que ele vá testar no jogo
+  **publica** e o app oferece ATUALIZAR sozinho (Release `dev`), sem baixar APK
+  à mão. Código interno, doc ou CI sem efeito no jogo pode ficar em commit
+  comum; pacote acumulado também fecha em publicação.
   `git add <caminhos>` (nunca `-A`); gate `tools/testes.sh`; CI verde
   (`tools/estado.sh --ci`; vermelho → `node tools/ci-log.mjs`). A revisão do
   operador é no chat do DSH, com a imagem enviada aqui.

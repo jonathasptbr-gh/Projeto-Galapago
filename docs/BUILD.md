@@ -9,7 +9,7 @@ Muitas mudanças acumuladas → junta-se num pacote e publica.
 
 | | commit comum | publicação |
 |---|---|---|
-| quando | código, doc, ferramenta, ajuste que o operador não precisa testar | algo para o operador testar no aparelho, ou pacote acumulado |
+| quando | código, doc, ferramenta, ajuste que o operador não precisa testar | **atualização grande** (arte/mapa/jogabilidade visível) que o operador vá testar no jogo, ou pacote acumulado — regra do operador, 2026-11-28: grande sempre gera APK |
 | mensagem | `<área>: <resumo>` (`docs: …`, `sim: …`, `ci: …`) — **sem versão** | `vX.Y.Z: <resumo>` |
 | `docs/HISTORICO.md` | nota opcional em bullets na seção `## Não publicado` (logo abaixo de `# Histórico`) | `## Não publicado` vira `## vX.Y.Z — título (AAAA-MM-DD)` no topo; o `exportar.sh` tira a versão da primeira `## vX.Y.Z` |
 | `docs/RESIDUOS.md` | nada | ao menos uma linha da versão (ou "nenhum") |
