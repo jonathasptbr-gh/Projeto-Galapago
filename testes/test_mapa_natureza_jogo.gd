@@ -84,7 +84,8 @@ func test_vento_balanca_as_folhas() -> void:
 	var m := _criar()
 	m._process(0.016)
 	checar(m.vento != null, "o campo de vento montado")
-	igual(m.mata._mats_vento.size(), 3, "as três famílias de folha no vento")
+	# 5 espécies de árvore (uma folha por porte) + samambaia/arbusto + capim.
+	igual(m.mata._mats_vento.size(), 7, "as sete famílias de folha no vento")
 	for mat in m.mata._mats_vento:
 		checar(float(mat.get_shader_parameter("vento_amplitude")) > 0.0, "o material balança")
 		perto(float(mat.get_shader_parameter("vento_tempo")), m.vento.tempo, 0.0001, "o relógio do vento chega ao material")

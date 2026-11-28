@@ -67,6 +67,11 @@ telhado, ponte e arco.
 - 46×62 células: mata (`,`), a trilha (`p`), o riacho (`~`) com vaus (`v`) e
   a clareira de terra fofa (`:`, onde se cava). O chão andável é plano (nível
   1); só o leito do riacho desce.
+- **Cinco espécies de árvore** (`sim/natureza.gd`): mata alta (dominante, duas
+  variantes), figueira (duas), emergente, arvoreta e palmeira. A espécie sai do
+  **nicho** — palmeira na margem do riacho, arvoreta na clareira e na borda da
+  trilha — e cada indivíduo varia em altura, largura, inclinação e tom. O
+  tronco continua bloqueando a célula; a espécie não muda a regra.
 - O desenho 3D é `jogo/mundo3d/natureza/` (malhas, mapa, shaders natural e
   folha), na mesma escala da sim (`jogo/mundo3d/espaco.gd`). Direção de arte:
   [ARTE](../ARTE.md#mata-3d--direção-em-avaliação-2026-11-26).

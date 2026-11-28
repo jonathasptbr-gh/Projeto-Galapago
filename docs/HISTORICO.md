@@ -3,6 +3,22 @@
 > Apêndice: a entrada mais nova em cima. Uma seção por versão, escrita uma vez
 > no lote. Lê-se por `grep`, nunca inteiro.
 
+## Não publicado
+
+- **Mata com cinco espécies:** `malhas.gd` ganhou figueira (copa chata e larga),
+  emergente (tronco alto e limpo), arvoreta (estrato médio) e palmeira (leque na
+  margem do rio); a mata alta fica com duas variantes. `sim/natureza.gd` escolhe
+  a espécie por **nicho** (margem, clareira, borda da trilha) e sorteia
+  **variação por indivíduo** (altura 0,85–1,25, largura 0,88–1,15, inclinação
+  até 0,09 rad, tom e matiz) numa segunda RNG — as posições do layout não se
+  mexeram. `mapa.gd` desenha 29 famílias por espécie×variante, com um material
+  de folha e um porte de vento por espécie. Sem PixelLab e sem asset importado.
+- **Medido (seed 500):** 82 árvores (54 mata, 9 figueira, 8 emergente, 5
+  arvoreta, 6 palmeira), 1.436 instâncias, 614.392 triângulos instanciados,
+  197.910 vértices (tetos: <30 famílias, <400 nós, <720k tri, <200k vértices).
+- **Verificação:** `tools/testes.sh` 237/237, parser 56/0; prancha das espécies
+  e quadros da mata abertos.
+
 ## v0.46.1 — vento mais sutil e sem emenda no laço (2026-11-28)
 
 - **Mais suave:** `dados/vento.json` — brisa 0,32→**0,22**, rajada 0,62→**0,42**

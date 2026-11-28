@@ -106,8 +106,21 @@ static func terreno_celula(c: Vector2i) -> String:
 	return ","
 
 
-## Árvores: [{x, z, yaw, escala}] — grade irregular que poupa riacho, trilha,
-## vaus, clareira e o começo. A ordem é estável (o render divide em variantes).
+## Espécies do estrato arbóreo e quantas variantes de malha cada uma tem.
+const ESPECIES: Array[String] = ["mata", "figueira", "emergente", "arvoreta", "palmeira"]
+const VARIANTES := {"mata": 2, "figueira": 2, "emergente": 1, "arvoreta": 1, "palmeira": 1}
+## Faixas de nicho (unidades locais): margem do rio, anel da clareira e
+## borda da trilha.
+const MARGEM_ESPECIE := 5.5
+const RAIO_ARVORETA := 9.5
+const FAIXA_TRILHA := 3.6
+
+
+## Árvores: [{x, z, yaw, escala, especie, variante, altura, largura, inclinacao,
+## direcao, tom, matiz}] — grade irregular que poupa riacho, trilha, vaus,
+## clareira e o começo. A ORDEM e o RNG das POSIÇÕES são os mesmos de sempre;
+## nicho e variação por indivíduo saem de uma SEGUNDA RNG (semente + 771),
+## para o layout do mapa não se mexer.
 static func arvores(semente := SEMENTE) -> Array:
 	var r := RandomNumberGenerator.new()
 	r.seed = semente
@@ -123,7 +136,50 @@ static func arvores(semente := SEMENTE) -> Array:
 	for extra in [[-6.2, 4.4, 1.5, 1.06], [5.5, -1.5, 2.3, 1.0]]:
 		if _livre_para_arvore(extra[0], extra[1]):
 			out.append({"x": extra[0], "z": extra[1], "yaw": extra[2], "escala": extra[3]})
+	# Nicho e variação por indivíduo: SEGUNDA RNG, para o layout não se mexer.
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = semente + 771
+	for i in range(out.size()):
+		var a: Dictionary = out[i]
+		var e := "mata"
+		if _na_margem_do_rio(a["x"], a["z"]) and r2.randf() < 0.70:
+			e = "palmeira"
+		elif _perto_da_clareira(a["x"], a["z"]) and r2.randf() < 0.55:
+			e = "arvoreta"
+		elif _na_borda_da_trilha(a["x"], a["z"]) and r2.randf() < 0.45:
+			e = "arvoreta"
+		else:
+			# 10% emergente e 20% figueira do MESMO resto (um sorteio só).
+			var sorte := r2.randf()
+			if sorte < 0.10:
+				e = "emergente"
+			elif sorte < 0.30:
+				e = "figueira"
+		a["especie"] = e
+		var nv: int = VARIANTES[e]
+		a["variante"] = r2.randi_range(0, nv - 1) if nv > 1 else 0
+		a["altura"] = r2.randf_range(0.85, 1.25)
+		a["largura"] = r2.randf_range(0.88, 1.15)
+		a["inclinacao"] = r2.randf_range(0.0, 0.09)
+		a["direcao"] = r2.randf_range(0.0, TAU)
+		a["tom"] = r2.randf_range(0.86, 1.14)
+		a["matiz"] = r2.randf_range(-0.04, 0.04)
 	return out
+
+
+## Margem do rio: distância X do centro do rio menos a meia-largura da água.
+static func _na_margem_do_rio(x: float, z: float) -> bool:
+	return absf(x - rio_x(z)) - largura_rio(z) < MARGEM_ESPECIE
+
+
+## Anel em volta da clareira: onde a arvoreta preenche o estrato médio.
+static func _perto_da_clareira(x: float, z: float) -> bool:
+	return Vector2(x - CLAREIRA.x, z - CLAREIRA.z).length() < RAIO_ARVORETA
+
+
+## Borda da trilha: o segundo nicho da arvoreta, além do anel da clareira.
+static func _na_borda_da_trilha(x: float, z: float) -> bool:
+	return absf(x - trilha_x(z)) < FAIXA_TRILHA
 
 
 static func _livre_para_arvore(x: float, z: float) -> bool:

@@ -104,11 +104,19 @@ removido em 2026-11-26.
   posições e só enfeita (samambaias, sub-bosque, capim, pedras pequenas, folhas
   no chão). Chão andável **plano** (o desenho não diverge dos pés nem do toque);
   só o leito desce. Moldura de mata distante em volta do mapa.
-- [Biblioteca autoral](../jogo/mundo3d/natureza/malhas.gd): quatro variantes de
-  árvores, ramos curvos de três segmentos, ramúsculos com folhas geométricas,
-  ponteiro vivo; três variantes de samambaias, plantas largas, gramíneas e
-  rochas, tronco caído com cerne e musgo. Sem esferas de copa, cards
-  transparentes ou downloads; **sem custo de PixelLab**; licença do projeto.
+- [Biblioteca autoral](../jogo/mundo3d/natureza/malhas.gd): **cinco espécies de
+  árvore** — mata alta (2 variantes), figueira (2), emergente, arvoreta e
+  palmeira —, cada uma com porte, copa e verde próprios; ramos curvos de três
+  segmentos, ramúsculos com folhas geométricas; três variantes de samambaias,
+  plantas largas, gramíneas e rochas, tronco caído com cerne e musgo. Sem
+  esferas de copa, cards transparentes ou downloads; **sem custo de PixelLab**;
+  licença do projeto.
+- **Diversidade sem trocar a linguagem:** além das espécies, cada indivíduo
+  varia em altura, largura, inclinação do tronco, tom e matiz (semente, não
+  sorteio global); a distribuição é por **nicho** — palmeira na margem do
+  riacho, arvoreta na clareira e na borda da trilha, figueira e emergente
+  espalhadas na mata ([`sim/natureza.gd`](../sim/natureza.gd)). O vento tem
+  porte por espécie (`VENTO_POR_PORTE` em `mapa.gd`).
 - **Materiais próprios** (não toon): [natural](../jogo/mundo3d/natureza/natural.gdshader)
   (sólidos e solo; o solo lê o **mapa do chão** — trilha, mira e perigos ficam
   pintados na terra, como na ilha) e [folha](../jogo/mundo3d/natureza/folha.gdshader)
@@ -118,9 +126,11 @@ removido em 2026-11-26.
   saturação +12%, céu azul-claro, sem névoa na vista alta).
 - A cena piloto standalone (`--vista-geral`, `--detalhe`, `--verso`) foi
   removida em 2026-11-26: a mata se vê no jogo (é o mapa principal).
-- **Medido (seed 500, teste):** 82 árvores, 1.399 instâncias, 21 MultiMeshes,
-  615.443 triângulos instanciados, 159.669 vértices armazenados (o solo, em
-  passo 0,5, é ~68 mil). Não são triângulos visíveis nem draw calls.
+- **Medido (seed 500, teste):** 82 árvores (54 mata alta, 9 figueira, 8
+  emergente, 5 arvoreta, 6 palmeira), 1.436 instâncias, 29 famílias de malha em
+  347 lotes por setor, 614.392 triângulos instanciados, 197.910 vértices
+  armazenados (o solo, em passo 0,5, é ~68 mil). Não são triângulos visíveis
+  nem draw calls.
 - Testes: [mata](../testes/test_natureza.gd), [regra](../testes/test_natureza_sim.gd)
   (água/troncos bloqueiam, as duas margens alcançáveis a pé pelos vaus) e
   [jogo](../testes/test_mapa_natureza_jogo.gd) (troca de mapa, toque ⇄ chão,

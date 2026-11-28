@@ -69,6 +69,42 @@ func test_layout_e_regra_concordam() -> void:
 			checar(not m.andavel(c, Mundo.SUPERFICIE), "meio do riacho é água em z=%d" % z)
 
 
+func test_especies_por_nicho_e_variacao_por_individuo() -> void:
+	var arv := Natureza.arvores()
+	igual(arv, Natureza.arvores(), "mesma semente = mesma lista de espécies/variações")
+	var cont := {}
+	for a in arv:
+		var e: String = a["especie"]
+		cont[e] = int(cont.get(e, 0)) + 1
+		checar(e in Natureza.ESPECIES, "espécie conhecida: " + e)
+		checar(int(a["variante"]) >= 0 and int(a["variante"]) < int(Natureza.VARIANTES[e]),
+			"variante %d dentro de %s" % [a["variante"], e])
+		checar(float(a["altura"]) >= 0.85 and float(a["altura"]) <= 1.25,
+			"altura por indivíduo dentro de 0,85–1,25")
+		checar(float(a["largura"]) >= 0.88 and float(a["largura"]) <= 1.15,
+			"largura por indivíduo dentro de 0,88–1,15")
+		checar(float(a["inclinacao"]) >= 0.0 and float(a["inclinacao"]) <= 0.09,
+			"inclinação do tronco dentro de 0–0,09 rad")
+		checar(float(a["direcao"]) >= 0.0 and float(a["direcao"]) <= TAU,
+			"direção da inclinação dentro de 0–TAU")
+		checar(float(a["tom"]) >= 0.86 and float(a["tom"]) <= 1.14,
+			"tom por indivíduo dentro de 0,86–1,14")
+		checar(float(a["matiz"]) >= -0.04 and float(a["matiz"]) <= 0.04,
+			"matiz por indivíduo dentro de -0,04–0,04")
+		var d_rio := absf(a["x"] - Natureza.rio_x(a["z"])) - Natureza.largura_rio(a["z"])
+		var d_clar := Vector2(a["x"] - Natureza.CLAREIRA.x,
+			a["z"] - Natureza.CLAREIRA.z).length()
+		var d_trilha := absf(a["x"] - Natureza.trilha_x(a["z"]))
+		if e == "palmeira":
+			checar(d_rio < Natureza.MARGEM_ESPECIE, "palmeira só na margem do rio")
+		if e == "arvoreta":
+			checar(d_clar < Natureza.RAIO_ARVORETA or d_trilha < Natureza.FAIXA_TRILHA,
+				"arvoreta só na clareira ou na borda da trilha")
+	for e in Natureza.ESPECIES:
+		checar(int(cont.get(e, 0)) >= 4, "%s aparece na mata padrão (>=4)" % e)
+	checar(int(cont["mata"]) > int(cont["figueira"]), "mata alta continua dominante")
+
+
 func test_as_duas_margens_alcancaveis_a_pe() -> void:
 	var d := Natureza.mundo_dict()
 	var m := _mundo()

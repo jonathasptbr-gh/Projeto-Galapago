@@ -3,6 +3,8 @@ extends "res://testes/caso.gd"
 const Malhas := preload("res://jogo/mundo3d/natureza/malhas.gd")
 const Natureza := preload("res://sim/natureza.gd")
 const Mapa := preload("res://jogo/mundo3d/natureza/mapa.gd")
+## lado da máscara de silhueta (ocupação das folhas)
+const MASCARA := 48
 
 
 func _validar(m: ArrayMesh, nome: String) -> void:
@@ -39,6 +41,47 @@ func _validar(m: ArrayMesh, nome: String) -> void:
 	checar(caixa.size.x > 0.0 and caixa.size.y > 0.0 and caixa.size.z > 0.0, nome + ": AABB positivo")
 
 
+func _malha(especie: String, semente: int, variante := 0) -> Dictionary:
+	var s := semente + variante * 101
+	match especie:
+		"figueira":
+			return Malhas.figueira(s)
+		"emergente":
+			return Malhas.emergente(s)
+		"arvoreta":
+			return Malhas.arvoreta(s)
+		"palmeira":
+			return Malhas.palmeira(s)
+		_:
+			return Malhas.arvore(s)
+
+
+## Silhueta de ocupação 48×48 das folhas, normalizada pela altura: x ∈ [-h, h]
+## e y ∈ [0, h]. Serve para medir se dois portes são o MESMO desenho ou não.
+func _mascara(m: ArrayMesh) -> PackedByteArray:
+	var vs: PackedVector3Array = m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var h := m.get_aabb().end.y
+	var out := PackedByteArray()
+	out.resize(MASCARA * MASCARA)
+	for v in vs:
+		var u := int(floor((v.x / (2.0 * h) + 0.5) * MASCARA))
+		var w := int(floor((v.y / h) * MASCARA))
+		if u >= 0 and u < MASCARA and w >= 0 and w < MASCARA:
+			out[w * MASCARA + u] = 1
+	return out
+
+
+func _iou(a: PackedByteArray, b: PackedByteArray) -> float:
+	var inter := 0
+	var uni := 0
+	for i in range(a.size()):
+		if a[i] == 1 or b[i] == 1:
+			uni += 1
+		if a[i] == 1 and b[i] == 1:
+			inter += 1
+	return float(inter) / maxf(1.0, uni)
+
+
 func test_familias_geometria_valida_e_folhas_recortadas() -> void:
 	for seed_local in [11, 112, 213, 314]:
 		var arvore := Malhas.arvore(seed_local)
@@ -56,6 +99,19 @@ func test_familias_geometria_valida_e_folhas_recortadas() -> void:
 		var folhas: ArrayMesh = arvore["folhas"]
 		checar(madeira.get_aabb().size.y > 8.0, "árvore com proporção esguia real")
 		checar(folhas.surface_get_array_len(0) > 3000, "folhas individuais, não esfera de copa")
+		# cada espécie e cada variante passam pela mesma validação de malha.
+		for especie in ["figueira", "emergente", "arvoreta", "palmeira"]:
+			for variante in range(int(Natureza.VARIANTES[especie])):
+				var arv_e := _malha(especie, seed_local, variante)
+				var etiqueta := "%s v%d s%d" % [especie, variante, seed_local]
+				_validar(arv_e["madeira"], etiqueta + " madeira")
+				_validar(arv_e["folhas"], etiqueta + " folhas")
+				_validar(arv_e["sombra"], etiqueta + " proxy")
+				checar(arv_e["sombra"].surface_get_array_len(0) * 5
+					< arv_e["folhas"].surface_get_array_len(0),
+					etiqueta + ": proxy <1/5 das folhas completas")
+				checar(arv_e["folhas"].get_aabb().grow(0.00001).encloses(
+					arv_e["sombra"].get_aabb()), etiqueta + ": proxy dentro da copa")
 	# folhas opacas (sem ALPHA: nada de overdraw de cards transparentes)
 	var mat := Malhas.material(true)
 	igual(mat.shader, Malhas.FOLHA, "folhas com o shader de folha (duas faces)")
@@ -83,11 +139,66 @@ func test_proxy_tem_faces_para_fora_de_cada_massico_foliar() -> void:
 
 
 func test_seed_geometria_reproduzivel_e_diversa() -> void:
-	var a: ArrayMesh = Malhas.arvore(81)["folhas"]
-	var b: ArrayMesh = Malhas.arvore(81)["folhas"]
-	var c: ArrayMesh = Malhas.arvore(82)["folhas"]
-	igual(a.surface_get_arrays(0), b.surface_get_arrays(0), "mesma seed = geometria e cores idênticas")
-	checar(a.surface_get_arrays(0) != c.surface_get_arrays(0), "outra seed muda silhueta")
+	for especie in Natureza.ESPECIES:
+		var a: ArrayMesh = _malha(especie, 81)["folhas"]
+		var b: ArrayMesh = _malha(especie, 81)["folhas"]
+		var c: ArrayMesh = _malha(especie, 82)["folhas"]
+		igual(a.surface_get_arrays(0), b.surface_get_arrays(0),
+			especie + ": mesma seed = geometria e cores idênticas")
+		checar(a.surface_get_arrays(0) != c.surface_get_arrays(0),
+			especie + ": outra seed muda silhueta")
+
+
+func test_portes_da_tabela_e_silhuetas_distintas() -> void:
+	# faixa da tabela do lote (altura, largura de copa), com folga de 15%.
+	var faixas := {
+		"mata": Vector4(8.4, 11.8, 5.5, 6.0),
+		"figueira": Vector4(8.5, 10.5, 9.5, 11.5),
+		"emergente": Vector4(13.0, 14.8, 4.6, 5.6),
+		"arvoreta": Vector4(4.0, 6.2, 2.4, 3.4),
+		# a coluna da palmeira traz 9–11 FOLHAS; a copa vem do leque de 2,0–2,8 m.
+		"palmeira": Vector4(6.5, 9.0, 4.0, 5.6),
+	}
+	for especie in Natureza.ESPECIES:
+		for variante in range(int(Natureza.VARIANTES[especie])):
+			for s in [11, 112, 213, 314]:
+				var arv := _malha(especie, s, variante)
+				var madeira: ArrayMesh = arv["madeira"]
+				var folhas: ArrayMesh = arv["folhas"]
+				var altura := maxf(madeira.get_aabb().end.y, folhas.get_aabb().end.y)
+				var caixa := folhas.get_aabb()
+				var copa := maxf(caixa.size.x, caixa.size.z)
+				var faixa: Vector4 = faixas[especie]
+				checar(altura >= faixa.x * 0.85 and altura <= faixa.y * 1.15,
+					"%s v%d s%d: altura %.2f fora de %.1f–%.1f" % [especie, variante, s,
+						altura, faixa.x, faixa.y])
+				checar(copa >= faixa.z * 0.85 and copa <= faixa.w * 1.15,
+					"%s v%d s%d: copa %.2f fora de %.1f–%.1f" % [especie, variante, s,
+						copa, faixa.z, faixa.w])
+	# silhueta: máscara 48×48 das folhas, normalizada pela altura; cada porte
+	# novo tem de ser OUTRO desenho, não um clone da mata alta.
+	for s in [11, 112, 213, 314]:
+		var base := _mascara(Malhas.arvore(s)["folhas"])
+		for especie in ["figueira", "emergente", "arvoreta", "palmeira"]:
+			var outra := _mascara(_malha(especie, s)["folhas"])
+			var iou := _iou(base, outra)
+			checar(iou < 0.70, "silhueta de %s distinta da mata (IoU %.2f < 0.70)" % [especie, iou])
+
+
+func test_palmeira_tem_folhagem_de_leque_e_proxy_coerente() -> void:
+	for s in [11, 112, 213, 314]:
+		var arv := Malhas.palmeira(s)
+		var folhas: ArrayMesh = arv["folhas"]
+		var sombra: ArrayMesh = arv["sombra"]
+		_validar(folhas, "palmeira folhas")
+		_validar(sombra, "palmeira proxy")
+		checar(folhas.surface_get_array_len(0) / 3 >= 900,
+			"palmeira com folhagem de leque, não esqueleto")
+		checar(sombra.surface_get_array_len(0) * 5 < folhas.surface_get_array_len(0),
+			"proxy da palmeira <1/5 das folhas")
+		checar(folhas.get_aabb().grow(0.00001).encloses(sombra.get_aabb()),
+			"proxy da palmeira dentro do leque")
+		checar(folhas.get_aabb().end.y > 6.0, "leque no alto do estipe")
 
 
 func test_mapa_denso_batching_orcamento_e_reconstrucao() -> void:
@@ -106,6 +217,8 @@ func test_mapa_denso_batching_orcamento_e_reconstrucao() -> void:
 	# batching por FAMÍLIA e SETOR: poucas dezenas de famílias, cada uma em
 	# setores (descarte por câmera), nunca um nó por planta
 	checar(registros.size() < 30, "poucas famílias de malha")
+	# 7 árvores × (tronco+folha) + moldura + 9 de sub-bosque + 3 rochas + troncos
+	igual(registros.size(), 29, "29 famílias: 5 espécies em 7 variantes")
 	checar(mapa.get_child_count() < 400, "batching: menos de 400 nós no mapa")
 	checar(mapa.lotes.size() > registros.size(), "famílias divididas em setores")
 	var por_familia := {}
@@ -129,7 +242,7 @@ func test_mapa_denso_batching_orcamento_e_reconstrucao() -> void:
 	igual(mapa.estatisticas, stats, "reconstruir não acumula instâncias/triângulos")
 	igual(mapa.registro, registros, "mesma seed = distribuição idêntica em TODOS os lotes")
 	mapa.construir(501)
-	checar(mapa.registro["Troncos_0"] != registros["Troncos_0"], "seed muda distribuição")
+	checar(mapa.registro["Troncos_Mata_0"] != registros["Troncos_Mata_0"], "seed muda distribuição")
 	print("  natureza medido (seed 500): ", JSON.stringify(stats))
 	mapa.free()
 

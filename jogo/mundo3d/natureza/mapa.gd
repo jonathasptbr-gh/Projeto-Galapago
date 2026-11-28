@@ -31,6 +31,20 @@ const VAU_Y := -0.05
 const MARGEM_FUNDO := 40.0
 ## lado (unidades) do setor de cada MultiMesh (descarte por câmera)
 const SETOR := 12.0
+## Porte de cada espécie para o VENTO: (altura da copa, amplitude). Ver
+## docs/gdd/vento.md; a copa alta anda mais, a arvoreta quase não.
+const VENTO_POR_PORTE := {
+	"mata": Vector2(9.0, 0.18),
+	"figueira": Vector2(9.0, 0.16),
+	"emergente": Vector2(13.5, 0.22),
+	"arvoreta": Vector2(5.5, 0.10),
+	"palmeira": Vector2(8.0, 0.14),
+}
+## Nome de família no registro/lotes (sem acento, curto).
+const NOMES_ESPECIE := {
+	"mata": "Mata", "figueira": "Figueira", "emergente": "Emergente",
+	"arvoreta": "Arvoreta", "palmeira": "Palmeira",
+}
 
 var estatisticas: Dictionary = {}
 var lotes: Array[MultiMeshInstance3D] = []
@@ -130,38 +144,62 @@ func construir(semente := SEMENTE) -> void:
 	_agua()
 	var casca := Biblioteca.material()
 	var madeira := Biblioteca.material()
-	var folha_arvore := Biblioteca.material(true)
 	var folha := Biblioteca.material(true)
 	var folha_capim := Biblioteca.material(true)
 	_mats_foco.append(madeira)
-	_mats_foco.append(folha_arvore)
-	# VENTO: a copa é alta e anda mais; samambaia/arbusto, menos; capim, pouco e
-	# curto (a base fica parada por `vento_altura`).
-	for par in [[folha_arvore, 9.0, 0.18], [folha, 0.7, 0.09], [folha_capim, 0.30, 0.065]]:
+	# FOLHA: um material por espécie (mesmo shader), com o porte no
+	# `vento_altura` e a amplitude própria. A madeira continua um material só.
+	var mats_folha := {}
+	for e in Natureza.ESPECIES:
+		var mf := Biblioteca.material(true)
+		var porte: Vector2 = VENTO_POR_PORTE[e]
+		mf.set_shader_parameter("vento_altura", porte.x)
+		mf.set_shader_parameter("vento_amplitude", porte.y)
+		_mats_foco.append(mf)
+		_mats_vento.append(mf)
+		mats_folha[e] = mf
+	# samambaia/arbusto e capim mantêm o vento curto de sempre.
+	for par in [[folha, 0.7, 0.09], [folha_capim, 0.30, 0.065]]:
 		par[0].set_shader_parameter("vento_altura", par[1])
 		par[0].set_shader_parameter("vento_amplitude", par[2])
 		_mats_vento.append(par[0])
-	# Estrato arbóreo: as MESMAS árvores que bloqueiam na sim.
-	var posicoes: Array[Transform3D] = []
+	# Estrato arbóreo: as MESMAS árvores que bloqueiam na sim, agrupadas por
+	# espécie × variante. A transformação leva porte/inclinação/tom do indivíduo.
+	var grupos := {}
+	var n_arvores := 0
 	for a in Natureza.arvores(semente):
-		posicoes.append(_transforme(ponto(a["x"], a["z"]) - Vector3.UP * 0.08, a["yaw"],
-			Vector3.ONE * float(a["escala"])))
-	estatisticas["arvores"] = posicoes.size()
-	# moldura: uma variante SIMPLES (~1/4 das folhas), só decorativa
+		n_arvores += 1
+		var chave := "%s_%d" % [a["especie"], a["variante"]]
+		if not grupos.has(chave):
+			var ts: Array[Transform3D] = []
+			var cores: Array[Color] = []
+			grupos[chave] = {"ts": ts, "cores": cores}
+		var p := ponto(a["x"], a["z"]) - Vector3.UP * 0.08
+		grupos[chave]["ts"].append(_transforme_arvore(p, a))
+		var tom: float = a["tom"]
+		grupos[chave]["cores"].append(Color(tom, tom + float(a["matiz"]), tom, 1.0))
+	estatisticas["arvores"] = n_arvores
+	# moldura: a variante SIMPLES da mata alta (~1/4 das folhas), só decorativa
 	var moldura: Array[Transform3D] = []
 	for t in arvores_moldura(semente):
 		moldura.append(_transforme(Vector3(t.x, -0.1, t.z), t.y, Vector3.ONE * 1.05))
 	estatisticas["arvores_moldura"] = moldura.size()
 	var simples: Dictionary = Biblioteca.arvore(semente + 909, true)
 	_lote("Moldura_troncos", simples["madeira"], moldura, madeira, r)
-	_lote("Moldura_folhas", simples["folhas"], moldura, folha_arvore, r, true, simples["sombra"])
-	for variante in range(4):
-		var arv: Dictionary = Biblioteca.arvore(semente + variante * 101)
-		var ts: Array[Transform3D] = []
-		for i in range(variante, posicoes.size(), 4):
-			ts.append(posicoes[i])
-		_lote("Troncos_%d" % variante, arv["madeira"], ts, madeira, r)
-		_lote("Folhas_%d" % variante, arv["folhas"], ts, folha_arvore, r, true, arv["sombra"])
+	_lote("Moldura_folhas", simples["folhas"], moldura, mats_folha["mata"], r, true, simples["sombra"])
+	for e in Natureza.ESPECIES:
+		var nome: String = NOMES_ESPECIE[e]
+		for variante in range(int(Natureza.VARIANTES[e])):
+			var chave := "%s_%d" % [e, variante]
+			var dados: Dictionary = grupos.get(chave, {})
+			var vazio_ts: Array[Transform3D] = []
+			var ts: Array[Transform3D] = dados.get("ts", vazio_ts)
+			var cores: Array[Color] = dados.get("cores", [])
+			var arv: Dictionary = _malha_especie(e, semente, variante)
+			_lote("Troncos_%s_%d" % [nome, variante], arv["madeira"], ts, madeira, r,
+				true, null, cores)
+			_lote("Folhas_%s_%d" % [nome, variante], arv["folhas"], ts, mats_folha[e], r,
+				true, arv["sombra"], cores)
 	# Samambaias preferem margem; arbustos e capim enchem a mata.
 	for variante in range(3):
 		var samambaias: Array[Transform3D] = []
@@ -282,15 +320,45 @@ static func _transforme(p: Vector3, yaw: float, escala: Vector3) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, yaw).scaled(escala), p)
 
 
+## Árvore por INDIVÍDUO: yaw do layout × inclinação do tronco × porte
+## (largura, altura, largura) × escala base. Determinante > 0 por construção.
+static func _transforme_arvore(p: Vector3, a: Dictionary) -> Transform3D:
+	var direcao := float(a["direcao"])
+	var eixo := Vector3(cos(direcao), 0.0, sin(direcao))
+	var escala := Vector3(float(a["largura"]), float(a["altura"]), float(a["largura"])) \
+		* float(a["escala"])
+	var b := Basis(Vector3.UP, float(a["yaw"])) * Basis(eixo, float(a["inclinacao"])) \
+		* Basis.from_scale(escala)
+	return Transform3D(b, p)
+
+
+static func _malha_especie(especie: String, semente: int, variante: int) -> Dictionary:
+	match especie:
+		"figueira":
+			return Biblioteca.figueira(semente + variante * 101)
+		"emergente":
+			return Biblioteca.emergente(semente + variante * 101)
+		"arvoreta":
+			return Biblioteca.arvoreta(semente + variante * 101)
+		"palmeira":
+			return Biblioteca.palmeira(semente + variante * 101)
+		_:
+			return Biblioteca.arvore(semente + variante * 101)
+
+
 func _lote(nome: String, m: ArrayMesh, ts: Array[Transform3D], mat: Material,
-		r: RandomNumberGenerator, sombra := true, proxy: ArrayMesh = null) -> void:
+		r: RandomNumberGenerator, sombra := true, proxy: ArrayMesh = null,
+		cores: Array = []) -> void:
 	if ts.is_empty():
 		return
 	m.surface_set_material(0, mat)
-	# tom por instância na ordem original (a semente não depende dos setores)
+	# tom por instância na ordem original (a semente não depende dos setores);
+	# as espécies trazem a cor do indivíduo (tom + matiz) pronta.
 	var tons: Array[float] = []
-	for i in range(ts.size()):
-		tons.append(r.randf_range(0.88, 1.12))
+	var usar_cores := cores.size() == ts.size()
+	if not usar_cores:
+		for i in range(ts.size()):
+			tons.append(r.randf_range(0.88, 1.12))
 	# SETORES de SETOR×SETOR unidades: uma MultiMesh por setor, para o
 	# descarte por câmera (e pela fatia da sombra) pular o que está fora
 	var por_setor := {}
@@ -310,7 +378,10 @@ func _lote(nome: String, m: ArrayMesh, ts: Array[Transform3D], mat: Material,
 		multi.instance_count = idx.size()
 		for j in range(idx.size()):
 			multi.set_instance_transform(j, ts[idx[j]])
-			multi.set_instance_color(j, Color(tons[idx[j]], tons[idx[j]], tons[idx[j]], 1.0))
+			if usar_cores:
+				multi.set_instance_color(j, cores[idx[j]])
+			else:
+				multi.set_instance_color(j, Color(tons[idx[j]], tons[idx[j]], tons[idx[j]], 1.0))
 		var no := MultiMeshInstance3D.new()
 		no.name = "%s_%d_%d" % [nome, k.x, k.y]
 		no.multimesh = multi
