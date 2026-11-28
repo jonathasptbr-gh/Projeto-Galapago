@@ -332,7 +332,10 @@ func _process(delta: float) -> void:
 	# VENTO: ambiência no relógio REAL (não desacelera com o desenho). O MESMO
 	# campo que as habilidades de ar (P27) e a água vão ler.
 	vento.avancar(delta)
-	mata.aplicar_vento(vento.uniformizar())
+	# a referência do desenho é o foco da câmera (a criatura), em coordenadas
+	# locais do mapa: escolhe as duas bandas de rajada mais percebidas ali.
+	var local: Vector3 = ator_criatura.position - mata.position
+	mata.aplicar_vento(vento.uniformizar(Vector2(local.x, local.z)))
 	# O relógio do gesto é REAL: o `tick` solta o TOQUE pendente quando a janela
 	# do duplo fecha e ativa o segurar no limiar (a regra é de sim/gestos.gd).
 	_entregar(reconhecedor.tick(tempo_ms))

@@ -137,7 +137,7 @@ func construir(semente := SEMENTE) -> void:
 	_mats_foco.append(folha_arvore)
 	# VENTO: a copa é alta e anda mais; samambaia/arbusto, menos; capim, pouco e
 	# curto (a base fica parada por `vento_altura`).
-	for par in [[folha_arvore, 9.0, 0.30], [folha, 0.7, 0.13], [folha_capim, 0.30, 0.09]]:
+	for par in [[folha_arvore, 9.0, 0.18], [folha, 0.7, 0.09], [folha_capim, 0.30, 0.065]]:
 		par[0].set_shader_parameter("vento_altura", par[1])
 		par[0].set_shader_parameter("vento_amplitude", par[2])
 		_mats_vento.append(par[0])
@@ -255,13 +255,16 @@ func desligar_foco() -> void:
 func aplicar_vento(u: Dictionary) -> void:
 	var org: Vector3 = global_position if is_inside_tree() else position
 	var direcao: Vector2 = u.get("direcao", Vector2.RIGHT)
-	var frente: Vector2 = u.get("frente", Vector2.ZERO)
-	var frente_mundo := frente + Vector2(org.x, org.z)
+	var desloc := Vector2(org.x, org.z)
+	var frente: Vector2 = u.get("frente", Vector2.ZERO) + desloc
+	var frente2: Vector2 = u.get("frente2", Vector2.ZERO) + desloc
 	for m in _mats_vento:
 		m.set_shader_parameter("vento_direcao", direcao)
 		m.set_shader_parameter("vento_forca", float(u.get("forca", 0.0)))
-		m.set_shader_parameter("vento_frente", frente_mundo)
+		m.set_shader_parameter("vento_frente", frente)
 		m.set_shader_parameter("vento_frente_forca", float(u.get("frente_forca", 0.0)))
+		m.set_shader_parameter("vento_frente2", frente2)
+		m.set_shader_parameter("vento_frente2_forca", float(u.get("frente2_forca", 0.0)))
 		m.set_shader_parameter("vento_frente_largura", float(u.get("frente_largura", 7.5)))
 		m.set_shader_parameter("vento_turbulencia", float(u.get("turbulencia", 0.0)))
 		m.set_shader_parameter("vento_tempo", float(u.get("tempo", 0.0)))

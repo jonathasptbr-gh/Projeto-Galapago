@@ -92,7 +92,8 @@ func test_vento_balanca_as_folhas() -> void:
 	# a frente de rajada vai em coordenadas de MUNDO (o mapa é deslocado)
 	m.vento.criar_frente(Vector2(2.0, -4.0), 0.9)
 	m._process(0.016)
-	var local: Vector2 = m.vento.uniformizar()["frente"]
+	var fl: Vector3 = m.ator_criatura.position - m.mata.position
+	var local: Vector2 = m.vento.uniformizar(Vector2(fl.x, fl.z))["frente"]
 	# o `_process` andou o campo: a banda nasceu onde foi pedida e só avançou o
 	# passo de 0,016 s (não é outra frente que o material recebeu)
 	checar(local.distance_to(Vector2(2.0, -4.0)) < 0.2, "a rajada é a do pedido")

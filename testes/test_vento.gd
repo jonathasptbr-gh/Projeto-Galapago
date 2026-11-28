@@ -116,14 +116,19 @@ func test_rajada_automatica_nasce_em_tempo_zero() -> void:
 	var v := Vento.new(cfg)
 	var u := v.uniformizar()
 	var k0 := float(cfg["rajada"]["forca"]) * (0.7 + 0.3 * sin(0.0))
-	perto(float(u["frente_forca"]), k0, 0.000001, "força da primeira rajada (k = 0)")
+	igual(v.frentes_vivas(), 1, "uma rajada viva no início")
+	perto(float(u["frente_forca"]), 0.0, 0.000001,
+		"a rajada entra suave: força 0 ao nascer (sem pop)")
 	var rumo := _rumo(float(cfg["brisa"]["direcao_rad"]))
 	var inicio := minf(float(cfg["rajada"]["percurso"]) * 0.5, 22.0)
 	perto_v(u["frente"], -rumo * inicio, 0.001,
 		"a primeira rajada nasce atrás do mapa, já perto da mata")
-	igual(v.frentes_vivas(), 1, "uma rajada viva no início")
+	# percorreu a entrada (6 unidades): a força chega ao k0
+	v.avancar(6.0 / float(cfg["rajada"]["velocidade"]))
+	perto(float(v.uniformizar()["frente_forca"]), k0, 0.000001,
+		"força da primeira rajada (k = 0) depois da entrada suave")
 	v.avancar(float(cfg["rajada"]["periodo_s"]))
-	igual(v.frentes_vivas(), 2, "no período nasce outra rajada")
+	checar(v.frentes_vivas() >= 2, "no período nasce outra rajada")
 
 
 func test_rajada_varre_o_mapa() -> void:
@@ -184,7 +189,7 @@ func test_uniformizar_chaves_tipos_e_direcao() -> void:
 	v.adicionar_fonte(Vector2(1.0, 1.0), Vector2(1.0, 0.0), 1.0, 3.0, 1.0)
 	v.avancar(0.5)
 	var u := v.uniformizar()
-	var esperadas := ["direcao", "forca", "frente", "frente_forca", "frente_largura", "tempo", "turbulencia"]
+	var esperadas := ["direcao", "forca", "frente", "frente_forca", "frente2", "frente2_forca", "frente_largura", "tempo", "turbulencia"]
 	igual(u.size(), esperadas.size(), "uniformizar() devolve só as chaves do contrato")
 	for chave in esperadas:
 		checar(u.has(chave), "uniformizar() tem %s" % chave)
@@ -192,6 +197,8 @@ func test_uniformizar_chaves_tipos_e_direcao() -> void:
 	checar(typeof(u["frente"]) == TYPE_VECTOR2, "frente é Vector2")
 	checar(typeof(u["forca"]) == TYPE_FLOAT, "forca é float")
 	checar(typeof(u["frente_forca"]) == TYPE_FLOAT, "frente_forca é float")
+	checar(typeof(u["frente2"]) == TYPE_VECTOR2, "frente2 é Vector2")
+	checar(typeof(u["frente2_forca"]) == TYPE_FLOAT, "frente2_forca é float")
 	checar(typeof(u["frente_largura"]) == TYPE_FLOAT, "frente_largura é float")
 	checar(typeof(u["turbulencia"]) == TYPE_FLOAT, "turbulencia é float")
 	checar(typeof(u["tempo"]) == TYPE_FLOAT, "tempo é float")
@@ -235,3 +242,35 @@ func test_cfg_parcial_e_absurdo_nao_quebram() -> void:
 			checar(is_finite(float(u["frente_forca"])), "uniformizar frente_forca finita (%s)" % caso[0])
 			checar(is_finite(float(u["frente_largura"])), "uniformizar frente_largura finita (%s)" % caso[0])
 			checar(float(u["frente_largura"]) > 0.0, "largura positiva (%s)" % caso[0])
+
+## Soma das duas bandas desenhadas num ponto — o que o shader faz por vértice.
+func _soma_desenho(u: Dictionary, p: Vector2, largura: float) -> float:
+	var w := maxf(largura, 0.001)
+	var s := 0.0
+	for par in [[u["frente"], u["frente_forca"]], [u["frente2"], u["frente2_forca"]]]:
+		var d: float = (p - (par[0] as Vector2)).length() / w
+		s += float(par[1]) * exp(-d * d)
+	return s
+
+
+## O desenho não tem emenda: a soma das duas bandas muda pouco a cada passo,
+## em todo o mapa — trocar de frente é somar, não cortar (a "quebra de laço").
+func test_desenhos_sem_salto_no_tempo() -> void:
+	var cfg := _dados()
+	var v := Vento.new(cfg)
+	var largura := float(cfg["rajada"]["largura"])
+	var sondas: Array[Vector2] = []
+	for x in [-10.0, 0.0, 10.0]:
+		for z in [-10.0, 0.0, 10.0]:
+			sondas.append(Vector2(x, z))
+	var antes: Array[float] = []
+	for p in sondas:
+		antes.append(_soma_desenho(v.uniformizar(p), p, largura))
+	for i in range(600):
+		v.avancar(0.1)
+		for k in range(sondas.size()):
+			var agora := _soma_desenho(v.uniformizar(sondas[k]), sondas[k], largura)
+			checar(absf(agora - antes[k]) <= 0.08,
+				"sem salto em t=%.1f na sonda %s (%.3f)" % [v.tempo, sondas[k], absf(agora - antes[k])])
+			antes[k] = agora
+

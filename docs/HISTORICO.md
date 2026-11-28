@@ -3,6 +3,23 @@
 > Apêndice: a entrada mais nova em cima. Uma seção por versão, escrita uma vez
 > no lote. Lê-se por `grep`, nunca inteiro.
 
+## v0.46.1 — vento mais sutil e sem emenda no laço (2026-11-28)
+
+- **Mais suave:** `dados/vento.json` — brisa 0,32→**0,22**, rajada 0,62→**0,42**
+  a cada 6,4→**9,5 s** e mais lenta (4,2→**3,2** u/s), vento forte 0,55→**0,38**
+  a cada 43→**57 s**, turbulência 0,18→**0,09**; as amplitudes das folhas em
+  `mapa.gd` caíram junto (copa 0,30→**0,18 m**; samambaia/arbusto 0,13→**0,09 m**;
+  capim 0,09→**0,065 m**).
+- **Sem quebra de laço:** o desenho passou a somar **DUAS** bandas de rajada
+  (`frente2`/`frente2_forca`, com o foco da câmera de referência). Antes uma
+  única banda escolhida por `uniformizar()` **teleportava ~26 unidades** a cada
+  troca de frente — medido: 9 saltos em 60 s, um a cada ~6 s, que se lê como o
+  começo/fim de um GIF. Cada frente agora entra e sai suave
+  (`ENTRADA_RAJADA`, 6 unidades) e a rajada da demo tem entrada de 4.
+- **Verificação:** `tools/testes.sh` 234/234, parser 56/0; teste novo
+  `test_desenhos_sem_salto_no_tempo` (9 sondas × 60 s, passo ≤ 0,08); quadros
+  de `--vento` abertos e conferidos.
+
 ## v0.46.0 — vento na mata: brisa, rajadas e balanço das folhas (2026-11-28)
 
 - **Campo de vento puro:** `sim/vento.gd` (determinístico, sem nó nem relógio

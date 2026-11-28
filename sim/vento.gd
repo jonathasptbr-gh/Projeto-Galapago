@@ -24,15 +24,18 @@ extends RefCounted
 
 ## Reserva do JSON (mesmos valores), usada com cfg ausente, parcial ou inválido.
 const PADRAO := {
-	"brisa": {"forca": 0.32, "direcao_rad": 0.6, "vaivem_rad": 0.55, "giro_s": 61.0},
-	"rajada": {"forca": 0.62, "periodo_s": 6.4, "largura": 7.5, "velocidade": 4.2, "percurso": 90.0},
-	"vento_forte": {"forca": 0.55, "periodo_s": 43.0, "duracao_s": 7.0},
-	"turbulencia": {"forca": 0.18, "escala": 2.6, "velocidade": 1.9},
+	"brisa": {"forca": 0.22, "direcao_rad": 0.6, "vaivem_rad": 0.55, "giro_s": 61.0},
+	"rajada": {"forca": 0.42, "periodo_s": 9.5, "largura": 8.5, "velocidade": 3.2, "percurso": 90.0},
+	"vento_forte": {"forca": 0.38, "periodo_s": 57.0, "duracao_s": 6.0},
+	"turbulencia": {"forca": 0.09, "escala": 2.2, "velocidade": 1.7},
 	"fonte": {"duracao_s": 1.6, "raio": 4.0, "teto": 8},
 }
 
 ## Bandas de rajada vivas ao mesmo tempo; a mais antiga sai.
 const MAX_FRENTES := 6
+## Distância (unidades) em que a rajada automática ENTRA e SAI suave: sem "pop"
+## ao nascer e sem corte ao morrer (o laço do vento não tem emenda).
+const ENTRADA_RAJADA := 6.0
 ## Desvio local da direção da brisa (rad) e como ele se espalha pelo mapa.
 const DESVIO_FORCA := 0.22
 const DESVIO_ESCALA := Vector2(0.17, 0.11)
@@ -121,9 +124,10 @@ func rajada(p: Vector2) -> float:
 
 
 ## Rajada manual (demo/habilidade): uma banda que nasce em `pos` e segue o
-## vento ambiente.
-func criar_frente(pos: Vector2, forca := 1.0) -> void:
-	_nova_frente(pos, _direcao_ambiente(), _num_valor(forca, 1.0))
+## vento ambiente. `entrada` (unidades) faz a força subir suave até lá — 0 vale
+## na hora; a demo usa 4 para a rajada entrar sem pop no quadro inicial.
+func criar_frente(pos: Vector2, forca := 1.0, entrada := 0.0) -> void:
+	_nova_frente(pos, _direcao_ambiente(), _num_valor(forca, 1.0), maxf(0.0, _num_valor(entrada, 0.0)))
 
 
 ## Empurrão de habilidade (ar/P27): soma ao campo por `duracao_s` s, até um
@@ -163,31 +167,46 @@ func frentes_vivas() -> int:
 
 
 ## Campos de largo alcance (a fatia do shader usa estes nomes, exatamente).
-## `frente`/`frente_forca` são da frente mais PERCEBIDA na origem do mapa — não
-## a mais forte: o desenho mostra UMA banda, então ela tem de ser a que cruza a
-## área visível. Sem frente, ZERO.
-func uniformizar() -> Dictionary:
+## Devolve as DUAS bandas mais percebidas em `referencia` (o foco da câmera, em
+## coordenadas locais): o desenho soma as duas gaussianas, então a troca de uma
+## frente por outra não corta o movimento (sem emenda de laço). `frente_forca`
+## já vem com o envelope de entrada/saída; sem frente, ZERO.
+func uniformizar(referencia := Vector2.ZERO) -> Dictionary:
+	var largura := maxf(LARGURA_MIN, _num(_secao("rajada"), "largura", 8.5))
 	var melhor: Dictionary = {}
 	var melhor_peso := -1.0
-	var largura := maxf(LARGURA_MIN, _num(_secao("rajada"), "largura", 7.5))
+	var segundo: Dictionary = {}
+	var segundo_peso := -1.0
 	for item in _frentes:
 		var f: Dictionary = item
-		var q: float = (f["pos"] as Vector2).length() / largura
-		var peso := float(f["forca"]) * exp(-q * q)
+		var q: float = (referencia - (f["pos"] as Vector2)).length() / largura
+		var peso := float(f["forca"]) * _envelope(f) * exp(-q * q)
 		if peso > melhor_peso:
+			segundo = melhor
+			segundo_peso = melhor_peso
 			melhor = f
 			melhor_peso = peso
+		elif peso > segundo_peso:
+			segundo = f
+			segundo_peso = peso
 	var frente := Vector2.ZERO
 	var frente_forca := 0.0
 	if not melhor.is_empty():
 		frente = melhor["pos"]
-		frente_forca = float(melhor["forca"])
+		frente_forca = float(melhor["forca"]) * _envelope(melhor)
+	var frente2 := Vector2.ZERO
+	var frente2_forca := 0.0
+	if not segundo.is_empty():
+		frente2 = segundo["pos"]
+		frente2_forca = float(segundo["forca"]) * _envelope(segundo)
 	return {
 		"direcao": _direcao_base(Vector2.ZERO),
 		"forca": maxf(0.0, _forca_larga()),
 		"frente": frente,
 		"frente_forca": frente_forca,
-		"frente_largura": maxf(LARGURA_MIN, _num(_secao("rajada"), "largura", 7.5)),
+		"frente2": frente2,
+		"frente2_forca": frente2_forca,
+		"frente_largura": largura,
 		"turbulencia": _num(_secao("turbulencia"), "forca", 0.0),
 		"tempo": tempo,
 	}
@@ -257,12 +276,28 @@ func _frentes_vetor(p: Vector2) -> Vector2:
 	return v
 
 
-## Peso da banda da frente `f` em `p`: 1 na linha central, cai com gaussiana.
+## Peso da banda da frente `f` em `p`: 1 na linha central, cai com gaussiana e
+## com o envelope de vida (entrada/saída suave).
 func _banda(f: Dictionary, p: Vector2) -> float:
-	var largura := maxf(LARGURA_MIN, _num(_secao("rajada"), "largura", 7.5))
+	var largura := maxf(LARGURA_MIN, _num(_secao("rajada"), "largura", 8.5))
 	var d: float = (p - f["pos"]).dot(f["dir"])
 	var q := d / largura
-	return exp(-q * q)
+	return exp(-q * q) * _envelope(f)
+
+
+## Envelope de vida da frente: entra e sai suave. As frentes MANUAIS
+## (`criar_frente`, demo/habilidade) nascem com `entrada` 0 e valem na hora.
+func _envelope(f: Dictionary) -> float:
+	var entrada := float(f.get("entrada", 0.0))
+	if entrada <= 0.0:
+		return 1.0
+	var percorrido := float(f["percorrido"])
+	var percurso := maxf(0.0, _num(_secao("rajada"), "percurso", 90.0))
+	var dentro := smoothstep(0.0, entrada, percorrido)
+	var fora := 1.0
+	if percurso > entrada:
+		fora = 1.0 - smoothstep(percurso - entrada, percurso, percorrido)
+	return dentro * fora
 
 
 ## Soma das fontes vivas em `p`: caem com a idade e com a distância (smoothstep).
@@ -296,16 +331,17 @@ func _criar_frente_auto() -> void:
 	var dir := _direcao_ambiente()
 	var forca := _num(r, "forca", 0.62) * (0.7 + 0.3 * sin(float(_frente_n) * 2.39))
 	var inicio := minf(_num(r, "percurso", 90.0) * 0.5, 22.0)
-	_nova_frente(-dir * inicio, dir, forca)
+	_nova_frente(-dir * inicio, dir, forca, ENTRADA_RAJADA)
 	_frente_n += 1
 
 
-func _nova_frente(pos: Vector2, dir: Vector2, forca: float) -> void:
+func _nova_frente(pos: Vector2, dir: Vector2, forca: float, entrada := 0.0) -> void:
 	_frentes.append({
 		"pos": pos,
 		"dir": dir if dir.length() > MIN_VETOR else _direcao_ambiente(),
 		"forca": maxf(0.0, forca),
 		"percorrido": 0.0,
+		"entrada": maxf(0.0, entrada),
 	})
 	while _frentes.size() > MAX_FRENTES:
 		_frentes.pop_front()

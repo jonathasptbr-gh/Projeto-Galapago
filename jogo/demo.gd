@@ -179,7 +179,7 @@ func _disparar(p: Dictionary, agora: float) -> void:
 			var local: Vector3 = main.ator_criatura.position - main.mata.position
 			var alvo := Vector2(local.x, local.z)
 			var rumo: Vector2 = main.vento.direcao(alvo)
-			main.vento.criar_frente(alvo - rumo * 8.0, 0.9)
+			main.vento.criar_frente(alvo - rumo * 8.0, 0.9, 4.0)
 			print("demo: %.1f s · rajada em %s" % [agora, str(alvo - rumo * 8.0)])
 		"hostil_on":
 			main.definir_hostilidade(true)

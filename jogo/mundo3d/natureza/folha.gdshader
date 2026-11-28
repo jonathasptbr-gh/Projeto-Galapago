@@ -29,6 +29,8 @@ uniform vec2 vento_direcao = vec2(1.0, 0.0);
 uniform float vento_forca = 0.0;
 uniform vec2 vento_frente = vec2(0.0);
 uniform float vento_frente_forca = 0.0;
+uniform vec2 vento_frente2 = vec2(0.0);
+uniform float vento_frente2_forca = 0.0;
 uniform float vento_frente_largura = 7.5;
 uniform float vento_turbulencia = 0.0;
 uniform float vento_tempo = 0.0;
@@ -55,13 +57,18 @@ void vertex() {
 		float peso = pow(clamp(VERTEX.y / max(vento_altura, 0.01), 0.0, 1.0), 1.6);
 		// Banda da rajada: gaussiana em volta da frente que o `mapa.gd` entrega.
 		float d = dot(origem.xz - vento_frente, vento_direcao);
-		float banda = vento_frente_forca * exp(-pow(d / max(vento_frente_largura, 0.01), 2.0));
+		float largura = max(vento_frente_largura, 0.01);
+		float banda = vento_frente_forca * exp(-pow(d / largura, 2.0));
+		// SEGUNDA banda: a troca de uma frente por outra é somada, não cortada
+		// (sem emenda de laço); o `mapa.gd` entrega as duas mais percebidas.
+		float d2 = dot(origem.xz - vento_frente2, vento_direcao);
+		banda += vento_frente2_forca * exp(-pow(d2 / largura, 2.0));
 		float forca = vento_forca + banda;
-		float respira = 0.8 + 0.2 * sin(vento_tempo * 1.13 + fase);
-		float tremor = vento_turbulencia * sin(vento_tempo * 2.7 + fase * 1.7);
+		float respira = 0.82 + 0.18 * sin(vento_tempo * 0.9 + fase);
+		float tremor = vento_turbulencia * sin(vento_tempo * 1.5 + fase * 1.7);
 		float balanco = vento_amplitude * peso * (forca * respira + tremor);
 		// Um pouco de abertura/fechamento da folha, perpendicular ao vento.
-		float travesso = 0.35 * balanco * sin(vento_tempo * 1.9 + fase * 2.3);
+		float travesso = 0.30 * balanco * sin(vento_tempo * 1.3 + fase * 2.3);
 		vec2 lateral = vec2(-vento_direcao.y, vento_direcao.x);
 		vec3 mundo = vec3(vento_direcao.x * balanco + lateral.x * travesso, 0.0,
 			vento_direcao.y * balanco + lateral.y * travesso);
