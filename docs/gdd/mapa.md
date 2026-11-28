@@ -77,14 +77,21 @@ telhado, ponte e arco.
   [ARTE](../ARTE.md#mata-3d--direção-em-avaliação-2026-11-26).
 - O vento da mata ([`vento`](vento.md)) — hoje só VISUAL, balançando as folhas
   — mora na `sim/vento.gd` (campo) + `folha.gdshader` (balanço das folhas).
+- O RIACHO é o primeiro cliente da ÁGUA do P27 ([`agua`](agua.md)): o mesmo
+  campo de grade (`sim/agua.gd`) que as habilidades vão usar. As células `~`
+  são nível FIXO (o rio leva a água que chega), com correnteza para o sul,
+  margem úmida e o vau seco; as poças de uma habilidade aparecem no mesmo
+  campo. O desenho (`agua_rio.gd` + `agua.gdshader`) tem borda orgânica,
+  espuma, filetes e chão úmido. A regra de bloqueio do `~` não mudou.
 - `q` (plataforma, altura 3) segue em `terrenos.json` só para o teste do
   degrau de DOIS níveis do corpo; `^` (planalto) e `/` (rampa) para os testes
   de desnível.
 
 ## Ainda não existe
 
-- Ciclo dia/noite continua não existindo; a vegetação agora BALANÇA com o
-  vento ([`vento`](vento.md)); a água ainda não reage (o campo já entrega o
-  que ela vai ler).
+- Ciclo dia/noite continua não existindo; a vegetação BALANÇA com o vento
+  ([`vento`](vento.md)) e o riacho CORRE e molha ([`agua`](agua.md)). A água
+  ainda não empurra/atrasa a criatura nem apaga fogo; o vau continua o único
+  jeito de atravessar.
 - Afinidade alterando o movimento (P4).
 - Pulo com física de pouso (hoje cair na água é só "precisa de outro pulo").

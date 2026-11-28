@@ -219,6 +219,14 @@ var traco := PackedVector2Array()
 var traco_t := 0.0               # arco JÁ ANDADO do traço cru (a linha apaga)
 var marcas: Array = []           # {tipo, ponto, chave, dir, ...} a acender (batidas)
 var efeitos: Array = []          # tiros vivos (o jogo desenha)
+## A BOLA DE ÁGUA do tiro carregado (Fase C): ligada por padrão
+## (`combate.tiro_agua`) e desligada por `--tiro=pedra`/`definir_tiro_agua`.
+## Desligada, o tiro volta a ser a pedra amarela de sempre.
+var tiro_agua := true
+## Depósitos de água dos tiros que TERMINARAM (acerto ou fim do alcance):
+## `{pos: Vector2, volume: float, raio: float}`. O jogo drena e despeja no
+## campo (`sim/agua.gd adicionar_agua`) — a sim não conhece o campo.
+var depositos: Array = []
 var mira_final_id := ""          # adversário marcado pelo fim do caminho
 var _perseguindo := false        # perseguição final do alvo marcado
 var _perseguir_t := 0.0
@@ -294,6 +302,7 @@ func _init(definicoes: Dictionary = {}) -> void:
 	caminhada_max_px = maxf(float(defs.get("mover", {}).get("caminhada_max_px", 45.0)), 1.0)
 	rota_cfg = defs.get("rota", {})
 	_combate = defs.get("combate", {})
+	tiro_agua = bool(_combate.get("tiro_agua", true))
 	carga_tiro_s = maxf(float(_combate.get("tiro_carga_s", 0.5)), 0.0)
 	_embalo = defs.get("embalo", {})
 	_sprint_cfg = defs.get("sprint", {})
@@ -371,6 +380,20 @@ func drenar_eventos() -> Array[String]:
 	var e := eventos
 	eventos = []
 	return e
+
+
+## Liga/desliga a BOLA DE ÁGUA do tiro carregado (Fase C). O `main` chama com
+## `false` em `--tiro=pedra`; `true` (o padrão) é a bola azul-esverdeada.
+func definir_tiro_agua(ligado: bool) -> void:
+	tiro_agua = ligado
+
+
+## Os depósitos de água que os tiros fizeram desde a última drenagem (mesmo
+## padrão de `drenar_eventos`: devolve a cópia e limpa). Vazio com a pedra.
+func drenar_depositos() -> Array:
+	var d := depositos
+	depositos = []
+	return d
 
 
 ## A criatura está atordoada (não obedece comando e não anda)?
@@ -746,8 +769,10 @@ func _atualizar_efeitos(dt: float, alvos: Array) -> void:
 				Alvos.empurrar(alvos, bateu, Vector2(e["dir"]),
 					float(e.get("empurrao", _combate.get("tiro_empurrao", 24.0))))
 				eventos.append("acerto:" + bateu)
+				_depositar(e)
 				efeitos.erase(e)
 			elif float(e["andado"]) >= float(e["alcance"]):
+				_depositar(e)
 				efeitos.erase(e)
 
 
@@ -926,13 +951,34 @@ func _cmd_tiro(_cmd: Dictionary, alvos: Array) -> String:
 ## `carga_tiro_s / tiro_carga_max_s()`: 0 = tiro BASE, 1 = tiro MÁXIMO.
 func _atirar(dir: Vector2, carga := 0.0) -> void:
 	var c := clampf(carga, 0.0, 1.0)
-	efeitos.append({
+	var e := {
 		"tipo": "tiro", "pos": pos, "dir": dir,
+		"elemento": "agua" if tiro_agua else "pedra",
 		"raio": float(_combate.get("tiro_raio", 9.0)) * _escala_carga(c, "tiro_carga_raio_x"),
 		"andado": 0.0,
 		"alcance": float(_combate.get("tiro_alcance", 280.0)) * _escala_carga(c, "tiro_carga_alcance_x"),
 		"empurrao": float(_combate.get("tiro_empurrao", 24.0)) * _escala_carga(c, "tiro_carga_empurrao_x"),
 		"velocidade": float(_combate.get("tiro_velocidade", 420.0)),
+	}
+	# BOLA DE ÁGUA (Fase C): volume e raio do que vai cair no campo, escalados
+	# pela carga como o resto do tiro. A pedra não carrega esses campos.
+	if tiro_agua:
+		e["agua_volume"] = (float(_combate.get("tiro_agua_volume", 0.35))
+			* _escala_carga(c, "tiro_carga_agua_x"))
+		e["agua_raio"] = (float(_combate.get("tiro_agua_raio", 0.9))
+			* _escala_carga(c, "tiro_carga_agua_raio_x"))
+	efeitos.append(e)
+
+
+## FIM DO VOO do tiro (acerto ou alcance): a BOLA DE ÁGUA deixa um depósito
+## para o jogo despejar no campo. A pedra não deposita nada.
+func _depositar(e: Dictionary) -> void:
+	if str(e.get("elemento", "")) != "agua":
+		return
+	depositos.append({
+		"pos": Vector2(e["pos"]),
+		"volume": float(e.get("agua_volume", _combate.get("tiro_agua_volume", 0.35))),
+		"raio": float(e.get("agua_raio", _combate.get("tiro_agua_raio", 0.9))),
 	})
 
 

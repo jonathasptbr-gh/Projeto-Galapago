@@ -1,0 +1,6 @@
+{
+ "_leia": "Água de grade (sim/agua.gd). Profundidades/chão em unidades da sim; vazão em unidades/s; raio em células. `margem_raio` é a meia-faixa de margem que o mapa (sim/natureza.gd) usa ao marcar as margens; a Fase A não espalha margem sozinha.",
+ "campo": {"evaporacao": 0.012, "margem_umidade": 0.55, "margem_raio": 1.0, "subpasso_max": 0.05},
+ "rio": {"superficie": -0.12, "corrente": 0.9, "fundo": -0.48},
+ "bola": {"volume": 0.35, "raio": 0.9, "carga_volume_x": 2.5, "carga_raio_x": 1.4}
+}

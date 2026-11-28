@@ -111,6 +111,15 @@ folhas; madeira, solo e pedra ficam parados). O contrato entre os dois é o
 pacote de `uniformizar()` — direção, força, frente da rajada, turbulência e
 tempo. Guia: [`gdd/vento.md`](gdd/vento.md).
 
+A **água** segue a mesma divisão: o campo puro em `sim/agua.gd` (água de grade
+com canos virtuais, rio de nível fixo, fontes e despejos de habilidade,
+umidade e fluxo) e o desenho em `jogo/mundo3d/natureza/agua_rio.gd` +
+`agua.gdshader` (fita do riacho, poças dinâmicas, borda orgânica e chão
+úmido). `sim/natureza.gd::agua_mapa` traduz o mapa para o campo; o `main`
+avança o campo e despeja os depósitos do tiro. O rio continua bloqueando a
+passagem e a bola de água é o primeiro cliente jogável. Guia:
+[`gdd/agua.md`](gdd/agua.md).
+
 ## Atualização do app
 
 `sim/atualizacao.gd` (pura: manifesto, host travado, decisão, tamanho) +

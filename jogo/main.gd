@@ -68,6 +68,8 @@ const Vento := preload("res://sim/vento.gd")
 
 ## a mata tem árvores de até ~14 unidades: a fatia near..far da vista cresce
 const RELEVO_MATA := 15.0
+## passo fixo do campo de água (s): 30 Hz, com até 3 passos por quadro.
+const PASSO_AGUA := 1.0 / 30.0
 ## altura (unidades) acima dos pés onde fica o centro da COPA VAZADA
 const FOCO_COPA := 0.45
 ## COPA VAZADA: raio (unidades) da abertura circular em volta da criatura.
@@ -124,6 +126,8 @@ var vista: CanvasLayer
 var mata: Node3D
 ## o campo de vento da mata (brisa/rajadas; também as habilidades de ar)
 var vento: RefCounted
+## o campo de ÁGUA do riacho (sim/agua.gd via Natureza.agua_mapa; Fase B)
+var agua: RefCounted
 var ator_criatura: Node3D
 var _pos_anim_criatura := Vector2.ZERO
 var atores_adv: Array = []
@@ -163,6 +167,8 @@ var _escala := 1.0
 var _retomada := 0.0
 var _veu_alfa := 0.0
 var _tempo_vis := 0.0
+## acumulador do passo fixo da água (1/30 s, até 3 passos por quadro)
+var _acum_agua := 0.0
 
 
 func _ready() -> void:
@@ -174,6 +180,12 @@ func _ready() -> void:
 	for e in mundo.validar():
 		push_error("mapa: " + e)
 	corpo = Corpo.new(_json("res://dados/acoes.json"))
+	# TIRO: `--tiro=pedra` desliga a BOLA DE ÁGUA (comparação/oráculo); o
+	# padrão — e `--tiro=agua` — é a bola azul-esverdeada que molha o campo.
+	if "--tiro=pedra" in args:
+		corpo.definir_tiro_agua(false)
+	elif "--tiro=agua" in args:
+		corpo.definir_tiro_agua(true)
 	corpo.rng.seed = 20261120
 	corpo.pos = mundo.centro(Vector2i(mapa["inicio"][0], mapa["inicio"][1]))
 	reconhecedor = Gestos.new(cfg_gestos.get("limiares", {}))
@@ -204,6 +216,10 @@ func _ready() -> void:
 	mata.construir()
 	mata.ligar_chao(chao.get_texture(), chao.ret_shader())
 	vento = Vento.new(_json("res://dados/vento.json"))
+	# ÁGUA DO RIACHO (Fase B): o campo puro lê dados/agua.json; o desenho entra
+	# no mapa DEPOIS do `construir` (o `ret` do campo é calculado em mundo).
+	agua = Natureza.agua_mapa(_json("res://dados/agua.json"))
+	mata.montar_agua(agua)
 	Mata.ambientar(vista.ambiente.environment, vista.sol, false)
 	vista.contorno.layers = 0
 	ator_criatura = Lobo.new()
@@ -336,6 +352,16 @@ func _process(delta: float) -> void:
 	# locais do mapa: escolhe as duas bandas de rajada mais percebidas ali.
 	var local: Vector3 = ator_criatura.position - mata.position
 	mata.aplicar_vento(vento.uniformizar(Vector2(local.x, local.z)))
+	# ÁGUA: o campo do riacho anda em passos FIXOS de 1/30 s (no máximo 3 por
+	# quadro) e o desenho só reenvia a textura quando ele muda. O rio de nível
+	# fixo não gera atualização nenhuma enquanto ninguém deposita água.
+	_acum_agua = minf(_acum_agua + delta, PASSO_AGUA * 3.0)
+	var passos_agua := 0
+	while _acum_agua >= PASSO_AGUA and passos_agua < 3:
+		_acum_agua -= PASSO_AGUA
+		agua.passo(PASSO_AGUA)
+		passos_agua += 1
+	mata.aplicar_agua()
 	# O relógio do gesto é REAL: o `tick` solta o TOQUE pendente quando a janela
 	# do duplo fecha e ativa o segurar no limiar (a regra é de sim/gestos.gd).
 	_entregar(reconhecedor.tick(tempo_ms))
@@ -377,6 +403,12 @@ func _process(delta: float) -> void:
 	corpo.passo(dt, mundo, alvos)
 	for e in corpo.drenar_eventos():
 		_evento(e)
+	# BOLA DE ÁGUA (Fase C): cada tiro que TERMINOU (acerto ou fim do alcance)
+	# deixou um depósito em px da sim; o campo distribui o volume a partir da
+	# célula do ponto. A regra (volume/raio/carga) é da `sim/`.
+	for d in corpo.drenar_depositos():
+		var celula: Vector2i = mundo.celula_de(Vector2(d["pos"]))
+		agua.adicionar_agua(celula, float(d["volume"]), float(d["raio"]))
 	_atualizar_atores(delta)
 	_atualizar_camera(delta)
 	# A LINHA mostra o TRAÇO CRU (os pontos densos do desenho): contínua e fiel

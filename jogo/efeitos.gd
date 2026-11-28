@@ -30,6 +30,13 @@ func _draw() -> void:
 			continue
 		var p := _relevo(Vector2(e["pos"]))
 		var d := Vector2(e["dir"]) if Vector2(e["dir"]).length() > 0.01 else Vector2.RIGHT
-		draw_line(p - d * 20.0, p, Color(1.0, 0.8, 0.3, 0.75), 4.0, true)
-		draw_circle(p, float(e["raio"]), Color(1.0, 0.9, 0.45, 0.95), true, -1.0, true)
-		draw_circle(p, float(e["raio"]) * 0.45, Color(1.0, 1.0, 0.9, 0.95), true, -1.0, true)
+		# BOLA DE ÁGUA (Fase C): azul-esverdeado, com o núcleo claro. A pedra
+		# (ou um tiro sem elemento, de uma cena antiga) mantém o amarelo.
+		if str(e.get("elemento", "")) == "agua":
+			draw_line(p - d * 16.0, p, Color(0.22, 0.62, 0.78, 0.75), 4.0, true)
+			draw_circle(p, float(e["raio"]), Color(0.30, 0.74, 0.88, 0.95), true, -1.0, true)
+			draw_circle(p, float(e["raio"]) * 0.45, Color(0.85, 1.0, 1.0, 0.95), true, -1.0, true)
+		else:
+			draw_line(p - d * 20.0, p, Color(1.0, 0.8, 0.3, 0.75), 4.0, true)
+			draw_circle(p, float(e["raio"]), Color(1.0, 0.9, 0.45, 0.95), true, -1.0, true)
+			draw_circle(p, float(e["raio"]) * 0.45, Color(1.0, 1.0, 0.9, 0.95), true, -1.0, true)

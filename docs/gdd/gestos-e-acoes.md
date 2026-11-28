@@ -1,7 +1,7 @@
 # Gestos e ações — como a criatura se move e age
 
 > Regra toda em `sim/` (testada) e nas tabelas `dados/gestos.json` +
-> `dados/acoes.json` (editáveis); `jogo/` lê os contatos e desenha. **v0.45.0.**
+> `dados/acoes.json` (editáveis); `jogo/` lê os contatos e desenha. **v0.48.0.**
 
 ## O fluxo
 
@@ -301,6 +301,13 @@ multiplica) e só sai inteiro com o preparo em **0 s**; o teto de 1,5 s sai com
 **13,5 / 448 / 48**. O projétil base é `tiro_velocidade` 420 px/s e para no
 primeiro alvo. Um **toque durante a recarga** é recusado
 (`"recusado: recarga"`) e a caminhada segue.
+
+**Desde a v0.48.0 o tiro é uma BOLA DE ÁGUA por padrão** (teste do sistema de
+água do P27): a mesma carga também define o **volume** (`tiro_agua_volume`
+0,35 × `tiro_carga_agua_x` 2,5) e o **raio do respingo** (`tiro_agua_raio`
+0,9 × `tiro_carga_agua_raio_x` 1,4), que caem no campo ao fim do voo; o raio,
+o alcance, o empurrão e a recarga do projétil não mudam. `--tiro=pedra` volta
+à pedra amarela. Detalhes: [`agua`](agua.md).
 
 **O teto é TRAVADO no começo** do preparo (`_iniciar_carga`): arrastar o slider
 no meio **não reinicia nem encurta** o preparo em curso. O **tamanho**, sim, é

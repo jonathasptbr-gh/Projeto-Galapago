@@ -47,6 +47,7 @@
 
 | versão | onde | o quê | tamanho | estado |
 |---|---|---|---|---|
+| v0.48.0 | — | nenhum novo de código ou documentação | — | — |
 | v0.47.0 | — | nenhum novo de código ou documentação | — | — |
 | v0.46.1 | — | nenhum novo de código ou documentação | — | — |
 | v0.46.0 | — | nenhum novo de código ou documentação | — | — |

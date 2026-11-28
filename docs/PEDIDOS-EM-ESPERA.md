@@ -229,6 +229,10 @@
   fluido de verdade (*From Dust*, *Noita*) — fora do escopo.
 - **Combinações** dão a profundidade tática: água apaga fogo, terra represa
   água, ar espalha fogo, fogo seca lama.
+- **Entregue na v0.48.0 (fatia):** o córrego do mapa no campo de água de grade
+  (nível fixo, correnteza, margens úmidas, poças que escorrem e evaporam) e a
+  **bola de água** do tiro carregado como teste de adição. Faltam fogo, terra,
+  ar, os efeitos da água no movimento e as habilidades propriamente ditas.
 - **Depende de:** P26 (estado destrutível na grade) e P5 (elemento/porte da
   criatura). Decisões do operador pendentes: duração dos efeitos, se a água
   sobe de nível em buracos, se o fogo pode sair do controle.

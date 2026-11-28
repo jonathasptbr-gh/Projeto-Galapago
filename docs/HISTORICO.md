@@ -3,6 +3,31 @@
 > Apêndice: a entrada mais nova em cima. Uma seção por versão, escrita uma vez
 > no lote. Lê-se por `grep`, nunca inteiro.
 
+## v0.48.0 — água de grade no riacho e bola de água (2026-11-28)
+
+- **Campo puro de água** (`sim/agua.gd` + `dados/agua.json`): água de grade com
+  canos virtuais (gravidade/atrito), rio de nível fixo que leva a água embora,
+  margens com piso de umidade, fontes de habilidade e despejo instantâneo
+  (`adicionar_agua`), evaporação e fluxo suavizado. Determinístico, sem nó nem
+  relógio real; só células ativas são iteradas.
+- **Córrego do mapa** (`sim/natureza.gd::agua_mapa`): as células `~` viram
+  célula fixa (profundidade 0,36, correnteza 0,9 u/s na tangente do canal para
+  o sul), os vaus ficam secos e as margens úmidas; `mundo_dict` e o bloqueio do
+  rio não mudaram. O desenho novo (`agua_rio.gd` + `agua.gdshader`) tem fita
+  com borda orgânica, espuma estreita, filetes na correnteza, poças dinâmicas e
+  chão úmido; o vento ondula a lâmina.
+- **Bola de água** (`sim/corpo.gd` + `jogo/efeitos.gd` + `main`): o tiro
+  carregado é água por padrão; a carga vira volume (0,35→0,875) e raio do
+  respingo (0,9→1,26), e o fim do voo deposita no campo. `--tiro=pedra` volta à
+  pedra; raio/alcance/empurrão/recarga do projétil não mudaram.
+- **Desempenho medido** (46×62): 0,001 ms/passo com só o rio (0 células
+  ativas) e 0,37 ms com 150 ativas. A malha de poças só existe nas células com
+  água dinâmica.
+- **Verificação:** `tools/testes.sh` 262 testes, 0 falhas, parser 62/0; guia
+  novo em [`gdd/agua.md`](gdd/agua.md); quadro do riacho no oráculo aberto
+  (a poça do tiro fica para o teste no aparelho, o mapa denso é caro no
+  softpipe local).
+
 ## v0.47.0 — mata com cinco espécies, variação e nichos (2026-11-28)
 
 - **Mata com cinco espécies:** `malhas.gd` ganhou figueira (copa chata e larga),

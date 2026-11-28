@@ -204,6 +204,8 @@ func test_palmeira_tem_folhagem_de_leque_e_proxy_coerente() -> void:
 func test_mapa_denso_batching_orcamento_e_reconstrucao() -> void:
 	var mapa := Mapa.new()
 	mapa.construir(500)
+	# a ÁGUA DO RIACHO (Fase B) entra DEPOIS do construir, como no jogo
+	mapa.montar_agua(Natureza.agua_mapa())
 	var stats: Dictionary = mapa.estatisticas.duplicate()
 	# o render headless não guarda as transformações da MultiMesh: o mapa as
 	# registra (`registro`) e é dele que se lê a distribuição
@@ -234,10 +236,30 @@ func test_mapa_denso_batching_orcamento_e_reconstrucao() -> void:
 	for no in mapa.get_children():
 		if no is MeshInstance3D:
 			_validar(no.mesh, str(no.name))
-			if no.name in [&"Riacho", &"Filetes_correnteza"]:
-				var ns_agua: PackedVector3Array = no.mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
-				for normal_agua in ns_agua:
-					checar(normal_agua.dot(Vector3.UP) > 0.999, "água e filetes com exterior físico para cima")
+		# a água (Fase B) é um nó `Agua` com a fita (`Riacho`) e as poças
+		# (`Pocas`): as malhas COM superfície passam pela MESMA validação e as
+		# normais da água têm de apontar para cima (exterior físico). As poças
+		# podem estar VAZIAS (nenhuma água dinâmica: só o rio), e aí não há
+		# superfície para validar; a fita nunca pode estar vazia.
+		if no.name == &"Agua":
+			var nomes: Array[String] = []
+			for filho in no.get_children():
+				if filho is MeshInstance3D:
+					nomes.append(str(filho.name))
+					igual(filho.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+						"%s não projeta sombra" % filho.name)
+					if filho.mesh.get_surface_count() > 0:
+						_validar(filho.mesh, str(filho.name))
+						var ns_agua: PackedVector3Array = filho.mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+						for normal_agua in ns_agua:
+							checar(normal_agua.dot(Vector3.UP) > 0.999,
+								"%s com exterior físico para cima" % filho.name)
+					else:
+						igual(filho.name, &"Pocas", "só as poças podem ficar vazias (sem água dinâmica)")
+			checar("Riacho" in nomes, "a fita do riacho sob o nó Agua")
+			checar("Pocas" in nomes, "as poças sob o nó Agua")
+			var riacho := no.get_node_or_null("Riacho") as MeshInstance3D
+			checar(riacho != null and riacho.mesh.get_surface_count() > 0, "a fita do rio nunca está vazia")
 	mapa.construir(500)
 	igual(mapa.estatisticas, stats, "reconstruir não acumula instâncias/triângulos")
 	igual(mapa.registro, registros, "mesma seed = distribuição idêntica em TODOS os lotes")

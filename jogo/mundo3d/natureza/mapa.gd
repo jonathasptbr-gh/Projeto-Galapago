@@ -12,6 +12,9 @@ extends Node3D
 ## Contrato para o jogo:
 ## - `construir(semente)`; `ligar_chao(textura, ret)` — o MAPA DO CHÃO no solo
 ##   (trilha, mira, perigos pintados na terra, como na ilha);
+## - `montar_agua(grade)` — a ÁGUA DO RIACHO (Fase B do pacote de água): o nó
+##   `Agua` (jogo/mundo3d/natureza/agua_rio.gd) lê o campo de sim/agua.gd e o
+##   solo ganha umidade nele; `aplicar_agua()` reenvia a textura quando muda;
 ## - `definir_foco(p)` — COPA VAZADA em volta de `p` (espaço da câmera): folhas e
 ##   madeira das árvores entre a câmera e `p` somem por dither; `desligar_foco()`;
 ## - `ambientar(env, sol, nevoa)` — luz e céu da mata (estático; a Fundação não
@@ -19,12 +22,14 @@ extends Node3D
 
 const Natureza := preload("res://sim/natureza.gd")
 const Biblioteca := preload("res://jogo/mundo3d/natureza/malhas.gd")
+const AguaRio := preload("res://jogo/mundo3d/natureza/agua_rio.gd")
 const SEMENTE := Natureza.SEMENTE
 const LIMITE_X := 23.0
 const Z_INICIO := -39.0
 const Z_FIM := 23.0
 const PASSO := 0.5
-const AGUA_Y := -0.12
+## superfície da água do riacho (a MESMA do campo de sim/natureza.gd)
+const AGUA_Y := Natureza.SUPERFICIE_RIO
 ## leito de cascalho do vau: um pouco acima da água (o vau aparece seco)
 const VAU_Y := -0.05
 ## mata distante em volta do mapa (unidades): a vista alta não vê o vazio
@@ -56,6 +61,10 @@ var _mats_foco: Array[ShaderMaterial] = []
 ## materiais que o VENTO balança; ver docs/gdd/vento.md
 var _mats_vento: Array[ShaderMaterial] = []
 var _mat_solo: ShaderMaterial
+## ÁGUA DO RIACHO: o nó do desenho (jogo/mundo3d/natureza/agua_rio.gd) e o
+## material das poças (o que o vento anima). Montados por `montar_agua`.
+var _agua_rio: Node3D
+var _mat_agua: ShaderMaterial
 
 ## P25/2.1: escolha de sessão, nunca persistida. Só as copas trocam de emissor.
 enum Sombras { COMPLETAS, SIMPLIFICADAS, DESLIGADAS }
@@ -134,6 +143,9 @@ func construir(semente := SEMENTE) -> void:
 	registro.clear()
 	_mats_foco.clear()
 	_mats_vento.clear()
+	# a água é montada depois (montar_agua): construir NÃO monta água sozinho
+	_agua_rio = null
+	_mat_agua = null
 	estatisticas = {"semente": semente, "instancias": 0, "lotes": 0, "arvores": 0,
 		"triangulos_instanciados": 0, "vertices_armazenados": 0}
 	var r := RandomNumberGenerator.new()
@@ -141,7 +153,6 @@ func construir(semente := SEMENTE) -> void:
 	_mat_solo = Biblioteca.material()
 	_terreno()
 	_fundo()
-	_agua()
 	var casca := Biblioteca.material()
 	var madeira := Biblioteca.material()
 	var folha := Biblioteca.material(true)
@@ -271,6 +282,33 @@ func ligar_chao(textura: Texture2D, ret: Vector4) -> void:
 	_mat_solo.set_shader_parameter("chao_ret", ret)
 
 
+## MONTA A ÁGUA DO RIACHO (Fase B): o nó `Agua` com a fita do riacho e as poças,
+## ligado ao campo puro (`Natureza.agua_mapa`). O `construir` NÃO chama isto — o
+## `main` monta depois, quando o mapa já está na árvore (o `ret` do campo é
+## calculado na posição de mundo). O solo passa a escurecer/brilhar onde a
+## umidade do campo é maior.
+func montar_agua(grade_campo: RefCounted) -> void:
+	if _agua_rio != null:
+		_agua_rio.free()
+	var no: Node3D = AguaRio.new()
+	no.name = "Agua"
+	add_child(no)
+	no.construir(grade_campo)
+	_agua_rio = no
+	_mat_agua = no.material
+	if _mat_solo != null:
+		_mat_solo.set_shader_parameter("usar_umidade", true)
+		_mat_solo.set_shader_parameter("campo_agua", no.textura)
+		_mat_solo.set_shader_parameter("campo_ret", no.ret)
+
+
+## A água mudou (o `passo` do main depositou/espalhou): reenvia a textura do
+## campo. Barato quando nada mudou (`versao` igual).
+func aplicar_agua() -> void:
+	if _agua_rio != null:
+		_agua_rio.atualizar()
+
+
 ## COPA VAZADA em volta de `p` (espaço da câmera). `raio` vem em unidades de
 ## mundo: o `main` o encolhe junto com a aproximação, de modo que a abertura
 ## cresça em PX de tela com o zoom (2,6 na vista de longe ⇒ ~133 px; 1,45 na
@@ -306,6 +344,14 @@ func aplicar_vento(u: Dictionary) -> void:
 		m.set_shader_parameter("vento_frente_largura", float(u.get("frente_largura", 7.5)))
 		m.set_shader_parameter("vento_turbulencia", float(u.get("turbulencia", 0.0)))
 		m.set_shader_parameter("vento_tempo", float(u.get("tempo", 0.0)))
+	# a ÁGUA (Fase B) ondula de leve com o mesmo vento: poças no `_mat_agua` e
+	# a fita do riacho no material próprio do AguaRio.
+	if _mat_agua != null:
+		_mat_agua.set_shader_parameter("vento_direcao", direcao)
+		_mat_agua.set_shader_parameter("vento_forca", float(u.get("forca", 0.0)))
+		_mat_agua.set_shader_parameter("vento_tempo", float(u.get("tempo", 0.0)))
+	if _agua_rio != null:
+		_agua_rio.aplicar_vento(direcao, float(u.get("forca", 0.0)), float(u.get("tempo", 0.0)))
 
 
 ## Onde nascem plantas: terra firme fora da trilha e longe da travessia dos vaus.
@@ -520,36 +566,6 @@ static func arvores_moldura(semente: int) -> Array:
 			out.append(Vector3(xb + r.randf_range(-1.2, 1.2), r.randf_range(0.0, TAU), z2 + r.randf_range(-1.5, 1.5)))
 		z2 += passo
 	return out
-
-
-func _agua() -> void:
-	var o := Biblioteca.Oficina.new()
-	for i in range(124):
-		var z := Z_INICIO + i * 0.5
-		var z2 := z + 0.5
-		for j in range(6):
-			var u := -1.0 + j / 3.0
-			var v := u + 1.0 / 3.0
-			var a := Vector3(rio_x(z) + largura_rio(z) * u, AGUA_Y, z)
-			var b := Vector3(rio_x(z) + largura_rio(z) * v, AGUA_Y, z)
-			var c := Vector3(rio_x(z2) + largura_rio(z2) * u, AGUA_Y, z2)
-			var d := Vector3(rio_x(z2) + largura_rio(z2) * v, AGUA_Y, z2)
-			var cor := Color("#1f9a9a").lerp(Color("#5cc2b4"), absf(u) * 0.55 + sin(z * 0.75) * 0.08)
-			o.tri(a, c, b, cor, Vector3.UP)
-			o.tri(b, c, d, cor, Vector3.UP)
-	var m := Biblioteca.material()
-	m.set_shader_parameter("rugosidade", 0.25)
-	m.set_shader_parameter("especular", 0.6)
-	_unica("Riacho", o, m)
-	# Pequenos filetes opacos: movimento sugerido, sem passe transparente ou SSR.
-	var reflexos := Biblioteca.Oficina.new()
-	for i in range(160):
-		var z := Z_INICIO + i * 0.38
-		var x := rio_x(z) + sin(i * 4.3) * largura_rio(z) * 0.78
-		var p := Vector3(x, AGUA_Y + 0.008, z)
-		var cor := Color("#c9f0e4").darkened((sin(i * 1.7) + 1.0) * 0.08)
-		reflexos.tri(p, p + Vector3(0.10, 0.0, 0.19), p + Vector3(0.018, 0.0, 0.62), cor, Vector3.UP)
-	_unica("Filetes_correnteza", reflexos, Biblioteca.material())
 
 
 func _serrapilheira(r: RandomNumberGenerator) -> void:

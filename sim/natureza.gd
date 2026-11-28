@@ -17,6 +17,8 @@ extends RefCounted
 ## Árvores = objeto "arvore" (o tronco bloqueia a célula); troncos caídos =
 ## objeto "tronco" com `bloqueia`, um por célula que o tronco ocupa.
 
+const Agua := preload("res://sim/agua.gd")
+
 const SEMENTE := 20261126
 const X0 := -23.0
 const Z0 := -39.0
@@ -28,6 +30,19 @@ const NIVEL_CHAO := 1.0
 const ALTURA_NIVEL := 0.4
 ## folga além da margem visível do riacho em que a célula ainda é água
 const FOLGA_AGUA := 0.25
+## ÁGUA DO RIACHO (Fase B): superfície e fundo da lâmina (unidades locais), a
+## correnteza prescrita e a margem úmida. A profundidade do rio é FIXA:
+## SUPERFICIE_RIO − FUNDO_RIO = 0,36. Ver `agua_mapa`.
+const SUPERFICIE_RIO := -0.12
+const FUNDO_RIO := -0.48
+const CORRENTE_RIO := 0.9
+## piso de umidade da margem do rio e a meia-faixa (além da largura) que a
+## recebe: `largura_rio(z)` + RAIO_MARGEM_RIO.
+const MARGEM_RIO := 0.55
+const RAIO_MARGEM_RIO := 1.0
+## cascalho do vau (acima da água) e a umidade mais fraca dele.
+const VAU_CHAO := -0.05
+const MARGEM_VAU := 0.35
 ## meia largura da trilha (unidades) e centros dos vaus (z)
 const MEIA_TRILHA := 0.7
 const VAUS: Array[float] = [-27.5, -9.5, 9.5]
@@ -52,6 +67,13 @@ static func largura_rio(z: float) -> float:
 	return 1.18 + 0.22 * sin(z * 0.27 + 0.8)
 
 
+## Tangente do canal para o SUL (z+), normalizada: a direção da correnteza do
+## riacho no campo de água (`agua_mapa`). É `(d rio_x / dz, 1)` normalizada.
+static func direcao_rio(z: float) -> Vector2:
+	var dx := 1.65 * 0.19 * cos(z * 0.19) + 1.05 * 0.38 * cos(z * 0.38 + 0.5)
+	return Vector2(dx, 1.0).normalized()
+
+
 static func trilha_x(z: float) -> float:
 	return rio_x(z) - 3.05 - sin(z * 0.24) * 0.55
 
@@ -67,6 +89,48 @@ static func vau(z: float) -> float:
 ## O ponto local (x, z) é água da regra? (o vau não é)
 static func agua(x: float, z: float) -> bool:
 	return absf(x - rio_x(z)) < largura_rio(z) + FOLGA_AGUA and vau(z) < 0.5
+
+
+## O CAMPO DE ÁGUA do mapa (Fase B do pacote de água): a grade da sim com o
+## riacho como célula FIXA de `sim/agua.gd` (nível constante, fluxo prescrito,
+## umidade 1), a faixa de margem úmida e o cascalho do vau. O resto é terra seca.
+##
+## Este é o ÚNICO lugar que traduz a regra do mapa para o campo; o desenho
+## (`jogo/mundo3d/natureza/agua_rio.gd`) só lê, e o `main` avança `passo`.
+## `cfg` é o de dados/agua.json (ausente/parcial cai no PADRAO da Fase A).
+## Não muda `mundo_dict`: a água do rio continua bloqueando pela célula "~".
+static func agua_mapa(cfg := {}) -> RefCounted:
+	var g := Agua.new(LARGURA, ALTURA, cfg)
+	# Os números de projeto vêm de dados/agua.json (cfg ausente/parcial cai nas
+	# constantes acima): o leito/superfície/correnteza e a faixa/piso de margem.
+	var dcfg: Dictionary = cfg if typeof(cfg) == TYPE_DICTIONARY else {}
+	var sec_rio: Dictionary = dcfg.get("rio", {}) if typeof(dcfg.get("rio", {})) == TYPE_DICTIONARY else {}
+	var sec_campo: Dictionary = dcfg.get("campo", {}) if typeof(dcfg.get("campo", {})) == TYPE_DICTIONARY else {}
+	var superficie := Agua._num(sec_rio, "superficie", SUPERFICIE_RIO)
+	var fundo := Agua._num(sec_rio, "fundo", FUNDO_RIO)
+	var corrente := maxf(0.0, Agua._num(sec_rio, "corrente", CORRENTE_RIO))
+	var margem := clampf(Agua._num(sec_campo, "margem_umidade", MARGEM_RIO), 0.0, 1.0)
+	var raio_margem := maxf(0.0, Agua._num(sec_campo, "margem_raio", RAIO_MARGEM_RIO))
+	var profundidade := maxf(0.0, superficie - fundo)
+	for cz in range(ALTURA):
+		for cx in range(LARGURA):
+			var c := Vector2i(cx, cz)
+			var p := centro_local(c)
+			var d := absf(p.x - rio_x(p.y))
+			g.definir_chao(c, 0.0)
+			if agua(p.x, p.y):
+				# LEITO: nível fixo, correnteza na tangente do canal
+				g.definir_chao(c, fundo)
+				g.rio(c, profundidade, direcao_rio(p.y), corrente)
+			elif d < largura_rio(p.y) + raio_margem:
+				if vau(p.y) >= 0.5:
+					# VAU: cascalho acima da água, úmido só pela travessia
+					g.definir_chao(c, VAU_CHAO)
+					g.margem(c, minf(margem, MARGEM_VAU))
+				else:
+					# MARGEM: terra firme, mas úmida pela proximidade do rio
+					g.margem(c, margem)
+	return g
 
 
 static func trilha(x: float, z: float) -> bool:

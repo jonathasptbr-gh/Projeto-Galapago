@@ -124,6 +124,10 @@ removido em 2026-11-26.
   madeira entre a câmera e a criatura somem por dither 4×4, então a criatura
   nunca some sob a mata. Ambientação em `Mapa.ambientar` (tonemap linear,
   saturação +12%, céu azul-claro, sem névoa na vista alta).
+- **O riacho corre (v0.48.0):** saiu a fita opaca parada; a superfície lê o
+  campo de [água](gdd/agua.md) (`sim/agua.gd`), com borda orgânica, espuma
+  estreita, filetes na correnteza, poças dinâmicas e chão úmido. A paleta
+  continua a turquesa viva pedida pelo operador; o vento ondula a lâmina.
 - A cena piloto standalone (`--vista-geral`, `--detalhe`, `--verso`) foi
   removida em 2026-11-26: a mata se vê no jogo (é o mapa principal).
 - **Medido (seed 500, teste):** 82 árvores (54 mata alta, 9 figueira, 8

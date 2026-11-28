@@ -148,21 +148,24 @@ sim/                  lógica pura: gestos (1 dedo: caminho, toque=tiro carregad
                        trajetoria (desconto+RDP) · camera3d (câmera orbital
                        3D) · natureza (o mapa, a mata: layout + grade) ·
                        vento (campo: brisa, rajadas, fontes de habilidade) ·
-                       direcao (8 setores) · afinidade · visibilidade ·
-                       atualizacao
+                       agua (campo de grade: rio fixo, poças, fontes e
+                       despejos) · direcao (8 setores) · afinidade ·
+                       visibilidade · atualizacao
 jogo/                 main · mundo3d/ (vista = SubViewport + Pixel Pass
                        liga/desliga, chao = mapa do chão que o solo pinta,
                        espaco (px+níveis → 3D), ator provisório, shaders
                        toon/contorno_tela/casca (reserva)/pixel_pass,
                        natureza/ = a mata, o ÚNICO mapa: malhas, mapa,
-                       shaders natural/folha; a folha balança no vento) ·
+                       agua_rio, shaders natural/folha/agua; a folha balança
+                       no vento e o riacho corre) ·
                        barra_giro (topo, gira a
                        câmera) · perigos (área no chão; cuspe no ar) · mira
-                       (alvo final) · trilha · efeitos (tiro no ar) · hud
+                       (alvo final) · trilha · efeitos (tiro de água/pedra
+                       no ar) · hud
                        (legenda, carga, CONFIG, PIXEL ART) · demo ·
                        atualizador
 dados/                gestos.json · acoes.json · adversario.json · terrenos.json ·
-                      afinidade.json · camera3d.json · vento.json
+                      afinidade.json · camera3d.json · vento.json · agua.json
 testes/               run.gd (executor), caso.gd (base), test_*.gd
 tools/                estado.sh · testes.sh · verificar.sh (seletivo) ·
                       docs.sh (docs.mjs + docs.test.mjs) · quadros.sh ·
@@ -184,7 +187,7 @@ docs/                 guias e design — inventário validado abaixo
 Consulta por tarefa; este inventário é validado por `tools/docs.sh` (cada guia
 uma vez). Referências externas vendorizadas ficam no catálogo, não se repetem.
 
-- Design: [conceito](docs/CONCEITO.md), [história](docs/gdd/historia.md), [gestos e ações](docs/gdd/gestos-e-acoes.md), [mapa](docs/gdd/mapa.md), [vento](docs/gdd/vento.md).
+- Design: [conceito](docs/CONCEITO.md), [história](docs/gdd/historia.md), [gestos e ações](docs/gdd/gestos-e-acoes.md), [mapa](docs/gdd/mapa.md), [vento](docs/gdd/vento.md), [água](docs/gdd/agua.md).
 - Código e ambiente: [arquitetura](docs/ARQUITETURA.md), [Godot](docs/GODOT.md), [ambiente](docs/AMBIENTE.md), [otimização gráfica](docs/OTIMIZACAO.md).
 - Verificação e entrega: [oráculo](docs/ORACULO.md), [build](docs/BUILD.md), [rollback](docs/ROLLBACK.md), [guardião documental](docs/DOCUMENTACAO.md).
 - Arte: [pipeline](docs/ARTE.md), [modelos 3D prontos](docs/MODELOS-3D.md), [PixelLab](docs/PIXELLAB.md), [catálogo gerado](docs/pixellab/CATALOGO.md).

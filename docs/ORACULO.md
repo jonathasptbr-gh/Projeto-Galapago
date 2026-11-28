@@ -37,7 +37,9 @@ Prévia e verdade são renderizadores diferentes: diferença de borda, de
 antialiasing e de mistura de cor entre os dois é esperada. Juízo final de cor e
 efeito é sobre os quadros do CI (artefato `quadros`).
 
-`DEMO_ARGS` passa argumentos extras para a demo. A cena do **inimigo hostil**
+`DEMO_ARGS` passa argumentos extras para a demo. A demo atira **bola de água**
+(desde a v0.48.0); `DEMO_ARGS="--tiro=pedra"` volta à pedra para comparar. A
+cena do **inimigo hostil**
 (v0.14) é `DEMO_ARGS="--hostil" tools/quadros.sh 240 ~/tmp/galapago-hostil`:
 começa com a criatura perto do bicho, liga o botão, mostra os ataques e um
 golpe roteirizado no fim (o estado ESCONDIDO precisa aparecer; um caminho
