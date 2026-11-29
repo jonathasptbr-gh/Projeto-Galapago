@@ -67,7 +67,7 @@ paridade visual e destrava o port da `sim/`.
 | **3. Combate** | `corpo` + testes; integrar ao laço | **sim pronta e ligada** ao laço/HUD mínima |
 | **4. Apresentação** | HUD, barra, mira, trilha, perigos, efeitos, água, vento, shaders, Pixel Pass | **em andamento** (overlays, vento e campo de água ligados) |
 | **5. Gerador** | portar `malhas.gd`/`mapa.gd` e remover `cena.json` | depois |
-| **6. Produto** | PWA, save, venda interna, CI/deploy | depois |
+| **6. Produto** | PWA, save, venda interna, CI/deploy | PWA básica feita; save/venda depois |
 
 Cada fase fecha com testes verdes, build e revisão no chat. A `sim/` portada é
 a prioridade: sem ela, a cena é só um visualizador.

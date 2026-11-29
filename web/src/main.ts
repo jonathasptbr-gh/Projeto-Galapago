@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CameraRig } from './controls';
 import { Hud } from './hud';
 import { Overlays } from './overlays';
+import { WaterView } from './water_view';
 import { Pipeline } from './render';
 import { buildWorld, type World } from './world';
 import { loadCena } from './data';
@@ -51,6 +52,7 @@ let overlays: Overlays | null = null;
 let vento: Vento | null = null;
 let agua: ReturnType<typeof aguaMapa> | null = null;
 let aguaAcc = 0;
+let waterView: WaterView | null = null;
 let advView: THREE.Group | null = null;
 let advMat: THREE.MeshStandardMaterial | null = null;
 let last = performance.now();
@@ -224,6 +226,7 @@ function loop(now: number): void {
     aguaAcc -= 1 / 30;
     passosAgua++;
   }
+  if (agua && waterView) waterView.update(agua, time);
 
   livePath();
   syncViews(dt);
@@ -351,6 +354,7 @@ async function boot(): Promise<void> {
     overlays = new Overlays(scene);
     vento = new Vento(ventoJson as never);
     agua = aguaMapa(aguaJson as never);
+    waterView = new WaterView(scene, agua, X0, Z0);
     hud.setHostil(adv.hostil);
     hud.setPuloAuto(corpo.puloAuto);
     hud.setCargaTiro(corpo.cargaTiroS);
@@ -368,6 +372,12 @@ async function boot(): Promise<void> {
       el.textContent = `ERRO NO PORT\n${err instanceof Error ? err.message : String(err)}`;
     }
   }
+}
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => undefined);
+  });
 }
 
 void boot();

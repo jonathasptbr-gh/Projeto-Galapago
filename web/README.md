@@ -41,12 +41,12 @@ A `sim/` está **portada por inteiro** e o `main` já a usa:
 - cena da mata + lobo + adversário provisório.
 
 Já integrados: overlays de marca/tiro/carga e as áreas de perigo do adversário;
-vento da sim nos shaders das folhas; campo de água (`aguaMapa`) avançando e
-recebendo os depósitos dos tiros.
+vento da sim nos shaders das folhas; campo de água (`aguaMapa`) avançando,
+recebendo os depósitos dos tiros e desenhado por textura (rio/poças); PWA
+(manifest, ícones e service worker).
 
-Falta: HUD completa do Godot (diagnóstico/config/legenda), visual do campo de
-água (poças/riacho ligados à textura), efeitos de impacto, PWA e o gerador de
-malhas (ainda usado o `cena.json`).
+Falta: HUD completa do Godot (diagnóstico/config/legenda), efeitos de impacto
+e o gerador de malhas (ainda usado o `cena.json`).
 
 ## Arquitetura
 
