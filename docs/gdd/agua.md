@@ -1,3 +1,7 @@
+> **LEGADO — build Godot v0.48.1 (2026-11-29).** Referência visual/técnica do
+> mapa antigo, **não contrato da versão web**. O Capítulo 1 novo é procedural e
+> será especificado em [`comunicacao.md`](comunicacao.md) e no código `web/src/sim`.
+
 # Água — o campo, o córrego e a bola
 
 > O córrego do mapa NATUREZA deixou de ser uma fita estática: ele é o

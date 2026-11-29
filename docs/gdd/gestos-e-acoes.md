@@ -1,3 +1,10 @@
+> **v0.48.1.**
+>
+> **LEGADO — build Godot v0.48.1 (2026-11-29).** Este GDD descreve o controle
+> antigo (caminho/tiro/pulo/correr) e **não é o contrato da versão web**. O novo
+> sistema é sensorial: [`comunicacao.md`](comunicacao.md). Não portar esta regra
+> sem decisão do operador.
+
 # Gestos e ações — como a criatura se move e age
 
 > Regra toda em `sim/` (testada) e nas tabelas `dados/gestos.json` +

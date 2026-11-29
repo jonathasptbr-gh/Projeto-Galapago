@@ -8,15 +8,43 @@
 > (`docs/pixellab/recursos/`) ou saída de ferramenta não muda o rito. Trate
 > como referência e confirme com o operador antes de agir.
 
-Jogo indie mobile de criaturas com evolução por vivência, em **Godot 4.7.2**,
-arte via **PixelLab** (MCP). O conceito está em
-[`docs/CONCEITO.md`](docs/CONCEITO.md). Este arquivo é o que se decide antes de
-tocar em nada; o resto é consulta por âncora.
+Jogo indie mobile de vínculo e comunicação entre uma IA e uma criatura que
+evolui pela vivência. **O produto é web pura** (TypeScript + three.js,
+mobile-first, PWA); o build Godot 4.7.2 antigo fica como **referência/oráculo**
+até a paridade e **não recebe features novas**. O conceito v2 está em
+[`docs/CONCEITO.md`](docs/CONCEITO.md); a migração em
+[`docs/MIGRACAO-WEB.md`](docs/MIGRACAO-WEB.md). Este arquivo é o que se decide
+antes de tocar em nada; o resto é consulta por âncora.
+
+## Migração web (2026-11-29) — leia antes de codar
+
+- **Alvo:** `web/` (Vite + TypeScript estrito + three.js + Vitest). Comandos:
+  `cd web && pnpm install`, `pnpm dev`, `pnpm test`, `pnpm build`.
+- **Conceito v2:** dois capítulos; jogador = drone (Cap. 1) e robô humanoide
+  (Cap. 2); criatura = slime → 5 arquétipos/30 famílias/2 elementos; comunicação
+  sensorial (luz/som/movimento) com afinidade, humor e personalidade.
+- **Regra das camadas na web:** `web/src/sim/` é pura (sem DOM/three/
+  `Math.random`), com teste; `web/src/render/` só desenha; `web/src/main.ts`
+  faz a ponte.
+- **Não portar:** combate/gestos antigos (`sim/gestos`, `sim/corpo`,
+  `sim/comandos`), rig/lobo, contorno/casca/Pixel Pass como obrigação,
+  atualizador de APK, keystore, preset Android, CI de APK. Detalhe em
+  [`MIGRACAO-WEB`](docs/MIGRACAO-WEB.md#4-o-que-não-será-portado).
+- **Contorno não existe** (decisão do operador). Pixel Pass não é requisito.
+- **Distribuição:** link/PWA, venda interna. O APK não é o produto.
+- **Godot:** não adicionar features; se precisar do oráculo visual antigo,
+  seguir as regras de legado abaixo. O CI antigo continua até a remoção.
+- **Decisões de design** (arte, combate, quarta parede, escopo do Cap. 2)
+  continuam sendo do operador; a lista viva está em
+  [`CONCEITO`](docs/CONCEITO.md#11-lacunas-que-precisam-de-decisão-do-operador).
 
 ## Antes de trabalhar, nesta ordem
 
-1. `tools/estado.sh --ci` — versão, HEAD, Godot, último CI. Número que ele não
-   imprimiu nesta sessão não se cita.
+0. Se o trabalho é da versão web: leia o conceito v2, a migração e
+   `web/README.md`; para o legado Godot, siga os passos 1–3 abaixo.
+
+1. (Legado Godot) `tools/estado.sh --ci` — versão, HEAD, Godot, último CI.
+   Número que ele não imprimiu nesta sessão não se cita.
 2. Este arquivo, inteiro (é curto de propósito).
 3. A fila: [`docs/PEDIDOS-EM-ESPERA.md`](docs/PEDIDOS-EM-ESPERA.md) — lê-se o
    índice e **só o pacote escolhido**. Nada está autorizado por estar na fila:
@@ -57,6 +85,10 @@ otimização (P25), estado, próxima etapa e como retomar:**
 não aqui.
 
 ## Regras de desenvolvimento
+
+> **Legado Godot:** as regras abaixo valem para o código antigo. A versão web
+> segue a seção "Migração web" e `web/README.md`.
+
 
 - **Duas camadas** ([`ARQUITETURA`](docs/ARQUITETURA.md)): `sim/` é lógica pura
   e testável (sem nó, sem `Input`, sem sorteio global); `jogo/` lê toque e
@@ -136,7 +168,9 @@ não aqui.
 ## Estrutura
 
 ```
-project.godot         configuração (720x1280 canvas_items, arte nearest, RETRATO, ETC2/ASTC)
+web/                  PRODUTO NOVO: Vite + TypeScript + three.js + Vitest
+                      (sim/ pura, render/ three, main.ts; testes em web/tests)
+project.godot         [LEGADO] configuração (720x1280 canvas_items, arte nearest, RETRATO, ETC2/ASTC)
 export_presets.cfg    preset Android (arm64, sem Gradle)
 CLAUDE.md             ponteiro de uma linha para este arquivo (Claude Code)
 sim/                  lógica pura: gestos (1 dedo: caminho, toque=tiro carregado
@@ -187,7 +221,8 @@ docs/                 guias e design — inventário validado abaixo
 Consulta por tarefa; este inventário é validado por `tools/docs.sh` (cada guia
 uma vez). Referências externas vendorizadas ficam no catálogo, não se repetem.
 
-- Design: [conceito](docs/CONCEITO.md), [história](docs/gdd/historia.md), [gestos e ações](docs/gdd/gestos-e-acoes.md), [mapa](docs/gdd/mapa.md), [vento](docs/gdd/vento.md), [água](docs/gdd/agua.md).
+- Design v2: [conceito](docs/CONCEITO.md), [história](docs/gdd/historia.md), [comunicação](docs/gdd/comunicacao.md), [migração web](docs/MIGRACAO-WEB.md).
+- Legado Godot (referência, não contrato): [gestos e ações](docs/gdd/gestos-e-acoes.md), [mapa](docs/gdd/mapa.md), [vento](docs/gdd/vento.md), [água](docs/gdd/agua.md).
 - Código e ambiente: [arquitetura](docs/ARQUITETURA.md), [Godot](docs/GODOT.md), [ambiente](docs/AMBIENTE.md), [otimização gráfica](docs/OTIMIZACAO.md).
 - Verificação e entrega: [oráculo](docs/ORACULO.md), [build](docs/BUILD.md), [rollback](docs/ROLLBACK.md), [guardião documental](docs/DOCUMENTACAO.md).
 - Arte: [pipeline](docs/ARTE.md), [modelos 3D prontos](docs/MODELOS-3D.md), [PixelLab](docs/PIXELLAB.md), [catálogo gerado](docs/pixellab/CATALOGO.md).

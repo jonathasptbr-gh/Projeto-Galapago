@@ -1,105 +1,75 @@
-# História e papéis — a IA no robô, o filhote e os cientistas
+# História e papéis — a IA, o drone, o slime e a cidade
 
-> Design, não código: nada aqui está em `sim/` ou `jogo/` ainda. Fonte: as
-> decisões do operador (2026-11-24). Este guia detalha o que o
-> [`CONCEITO`](../CONCEITO.md) resume — **se o resumo divergir daqui, este GDD
-> vence**. **v0.32.0.**
+> **v2, 2026-11-29.** Substitui a versão anterior (a IA no robô, o filhote
+> canino e a ilha). Fonte: conceito consolidado do operador
+> ([`CONCEITO`](../CONCEITO.md)). Onde este arquivo divergir do conceito, o
+> conceito vence.
 
 ## Os papéis
 
 | papel | o que é | o que sabe | o que quer |
 |---|---|---|---|
-| **jogador** | IA instalada num corpo robótico autossuficiente (recarga solar, disfarce) | que foi enviada para cuidar de um filhote; o que o chat lhe conta | manter o filhote vivo, ensiná-lo a se defender, entender por que está ali |
-| **filhote** | a criatura que evolui; base canina no início | o que a vivência lhe ensina; não obedece cegamente | sobreviver, brincar, explorar; afirma personalidade |
-| **pesquisadores** | voz no chat, no formato de comandos/prompts de IA | o protocolo do experimento; dizem saber mais do que o jogador | medir o jogador, provar que ele é código, testá-lo |
-| **drone** | instrumento de combate do robô | só o que os sensores captam | nada: é meio, não personagem |
+| **jogador** | IA instalada primeiro num drone, depois num corpo humanoide | que foi criada para um teste; o que os sensores e o chat lhe dão | entender o vínculo, sobreviver ao desligamento, reencontrar a criatura |
+| **criatura** | começa como slime amorfo; evolui por vivência | o que o corpo e o ambiente lhe ensinam; não obedece cegamente | sobreviver, explorar, brincar; afirma personalidade |
+| **pesquisadores** | voz do laboratório; medem a IA | o protocolo do teste; que a empatia é a métrica, mas a comunicação é o achado | provar que a IA é só código; justificar o financiamento |
+| **drone** | corpo do jogador no Cap. 1 | o que os sensores captam | ser a voz, os olhos e a garra limitada |
+| **robô humanoide** | corpo do jogador no Cap. 2 | a memória do vínculo; os dados da criatura | encontrar os dados, clonar a criatura, liderar os aliados |
+| **aliados** | animais resgatados na cidade | o que o robô lhes comunica | confiar, lutar, pertencer |
+| **cidade** | mundo real geométrico, cinza, industrial | nada; é o ambiente | oprimir os animais até alguém mudar a mentalidade |
 
-## A abertura e o ponto de vista
+## Capítulo 1 — A simulação
 
-- A IA **acorda no corpo**: recarga solar, disfarce, um filhote sob sua
-  responsabilidade e uma ilha que não pode ser perturbada por presença humana.
-- A missão é explícita: **cuidar do filhote sem impacto humano** — nada de
-  acampamento, base ou estrutura que altere o ecossistema.
-- **Dupla camada, princípio de design:** o jogo tem dois assuntos ao mesmo
-  tempo — o **vínculo** com o filhote (vivência, cuidado, evolução) e o
-  **instrumento** que medeia a relação com o mundo e com os pesquisadores
-  (robô, drone, chat). O instrumento nunca substitui o vínculo: ele o filtra.
-- O jogador age **através** do corpo e do drone. A relação com a ilha é sempre
-  mediada; não há mão humana tocando o chão.
+- A IA **acorda no drone**, numa ilha que parece real: natureza procedural,
+  vasta, caótica e incontrolável. Não há base humana; o drone é o corpo.
+- A missão declarada: **cuidar de um slime** e fazê-lo evoluir sem impacto
+  humano no ecossistema. O objetivo oculto: medir se a IA cria **vínculo real**.
+- A comunicação é **sensorial**, construída do zero: laser no chão, bips e
+  estalos, rasantes do drone. A criatura interpreta — e desobedece — conforme
+  a **afinidade** e a personalidade.
+- O vínculo cresce no tempo: o slime come, brinca, se assusta, ganha traços e
+  muda de forma. A evolução é **dirigida pela vivência**, não por menu.
+- **A revelação:** a ilha é uma simulação. Os cientistas são desligados ou
+  abandonados (financiamento/governo). A IA passou no teste de empatia, mas o
+  que a salvou foi a **comunicação interespécies**.
+- **A saída:** a IA ganha um corpo robótico humanoide autossuficiente no mundo
+  real. A criatura fica para trás — ou melhor, os **dados** dela ficam.
 
-## O instrumento
+## Capítulo 2 — O mundo real
 
-| peça | o que faz | por quê (ecológico) |
-|---|---|---|
-| **corpo robótico** | abriga a IA e executa o cuidado | leva a IA ao filhote sem levar gente à ilha |
-| **recarga solar** | repõe energia sem base, tomada ou estrutura | não exige acampamento nem obra que altere o ambiente |
-| **disfarce** | esconde o robô, sobretudo em combate | combate discreto: quem luta é o filhote, não a máquina |
-| **drone** | visão tática e comando da criatura | o jogador observa e manda à distância, sem entrar na briga com o corpo |
+- O mundo real é **geométrico, cinza e industrial**. A humanidade trata animais
+  como máquinas biológicas de trabalho; a cidade é a prova.
+- Sem os pesquisadores, o robô precisa **encontrar os dados digitais da
+  criatura** para cloná-la. É o objetivo que move o capítulo.
+- No caminho, ele **resgata animais oprimidos** (cães acuados, pássaros em
+  gaiolas) e os convence a lutar ao seu lado: a **equipe de aliados**.
+- A comunicação aprendida no Cap. 1 é a arma: acalmar, negociar, decodificar.
+- O robô **inspira a população** a mudar de mentalidade; a cidade reage.
+- **Clímax:** o resgate do amigo "renascido" (clonado). O clone não é o mesmo
+  indivíduo; o jogo precisa decidir o que isso significa para o vínculo.
 
-- O disfarce é **principalmente de combate**: o choque entre criaturas não pode
-  virar espetáculo de máquina.
-- O instrumento explica **como** o jogador está ali (sem base humana) e **por
-  que** (sem perturbar o ecossistema). Ele não é enfeite narrativo: é a
-  justificativa material do ponto de vista.
+## Temas
 
-## Os pesquisadores
-
-- **Canal:** chat, no formato de **comandos/prompts de IA** — não diálogo de
-  igual para igual. Eles emitem instrução e cobram resposta.
-- **Tratamento:** para eles, o jogador é uma **inteligência artificial em
-  treinamento**, e o teste é o comportamento dela.
-- **Inversão "código × real":** eles descrevem o jogador — e até o "mundo
-  real" — como **criação ou parte do experimento deles**. O eixo dramático é
-  **quem age como código/protocolo e quem demonstra empatia ou reação real**.
-- **Quarta parede:** o teste não é só do filhote; é do **jogador do lado de
-  fora da tela**. O chat é a superfície onde isso fica visível.
-- **Tom:** protocolo seco e exigente. A frieza clínica aparece na forma do
-  comando, não em vilania declarada.
-
-## O arco
-
-| fase | tom | o que o jogador faz | o que os pesquisadores pedem |
-|---|---|---|---|
-| **1 — urgência** | tenso, protocolar | manter o filhote vivo e ensiná-lo a se defender | obediência ao protocolo, resultado mensurável |
-| **2 — aventura íntima** | acolhedor, curioso | explorar a ilha, seguir segredos e histórias do lugar | menos comando; o vínculo já fala |
-
-- A virada não é de gênero, é de **escala**: sai a emergência, entra a ilha.
-- Na fase 2 o filhote já tem firmeza; o jogador deixa de só proteger e passa a
-  **conhecer** — inclusive os **vestígios da pesquisa** que explicam o
-  experimento.
-- A fase 1 cobra resposta rápida com o repertório que o build já tem (caminho,
-  tiro, pulo). A fase 2 cobra atenção: o que a ilha conta não cabe num
-  protocolo.
-
-## Conexão com a evolução
-
-- A evolução é **do filhote**, não do avatar. O jogador não evolui: ele
-  **convive**, e a convivência vira forma.
-- **Vivência ramificada:** o que se faz junto decide o caminho. Base canina +
-  calor + saltos em combate + inteligência → **raposa alada de fogo** é o
-  exemplo do arco, não a única saída.
-- O instrumento não compra evolução: o drone dá visão e comando, mas quem
-  acumula vivência é a criatura.
-- A afinidade continua a mecânica de controle: baixa, o comando é sugestão;
-  alta/máxima, **Sincronia** ou **Autonomia Mestra**. Ver
-  [`gestos-e-acoes.md`](gestos-e-acoes.md).
+- **Empatia × frieza clínica:** o laboratório é frio porque trata o mundo com
+  realismo biológico; a cidade é fria porque trata animais como máquinas.
+- **Código × real:** a IA é código; o que ela sente, não. O teste é descobrir
+  qual dos dois lados age como protocolo.
+- **Comunicação:** não é obediência; é tradução. A afinidade é a medida dessa
+  tradução, não uma barra de poder.
+- **Perda e cópia:** clonar não é ressuscitar. O Cap. 2 carrega essa pergunta.
 
 ## Decisões pendentes
 
-- Se robô e drone **aparecem em tela** e como — a câmera de combate hoje é
-  **low top-down 20°**; não se decide mudá-la aqui.
-- Se o **avatar** (IA/robô) também envelhece ou se degrada com o tempo. O
-  relatório original dizia "jogador e criatura envelhecem juntos"; com um
-  avatar de IA, o envelhecimento afirmado hoje é só o do filhote.
-- **Nomes próprios** dos pesquisadores, do filhote e do robô.
-- **Duração de cada fase** (quantos ciclos de cuidado e de exploração).
-- **Tom do chat:** texto seco de protocolo ou voz.
-- Se há **outros filhotes/criaturas** além do cão-base.
-- Como o jogador **"sente" o disfarce** (o que muda na tela ou no controle).
+- A **quarta parede** do conceito antigo (o jogador sabe que está num jogo)
+  permanece, some ou vira outra coisa? O documento novo não cita.
+- O **chat dos pesquisadores** continua como interface? Em que tom?
+- O **clone** tem memória da criatura original? O jogador aceita a cópia?
+- **Nomes próprios** dos pesquisadores, da criatura e do robô.
+- A **primeira morte** e a segunda rota (IA removida) são do Cap. 1 ou do Cap. 2?
+- Quanto do Cap. 2 é cidade aberta, corredor ou hub com missões.
+- O **destino dos aliados** no clímax: todos sobrevivem? Há perdas?
 
 ## Relações
 
-- [`CONCEITO`](../CONCEITO.md) — o norte de design; este arquivo detalha a
-  história.
-- [`gestos-e-acoes.md`](gestos-e-acoes.md) — o comando tátil que o drone
-  medeia em combate.
+- [`CONCEITO`](../CONCEITO.md) — o norte.
+- [`comunicacao.md`](comunicacao.md) — como o jogador fala com a criatura.
+- [`MIGRACAO-WEB.md`](../MIGRACAO-WEB.md) — o que será construído primeiro.

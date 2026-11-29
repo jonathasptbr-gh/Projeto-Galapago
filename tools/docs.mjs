@@ -145,23 +145,7 @@ export function verificar(arquivos, caminhos) {
   if (!revisao || !versoes.includes(revisao) || mencoes.some(v => comparar(v, revisao) > 0)) {
     erro('REVISAO', g, 1, 'marcador de revisão ausente, desconhecido ou anterior às versões descritas');
   }
-  let gestos;
-  try { gestos = JSON.parse(ler('dados/gestos.json')).mapa; } catch { /* diagnóstico abaixo */ }
-  const conceito = semCodigo(ler('docs/CONCEITO.md')).replace(/[*`]/g, '');
-  const tabela = gdd.replace(/[*`]/g, '');
-  for (const [id, nome] of [['toque', 'toque simples'], ['toque_duplo', 'toque duplo']]) {
-    const acao = gestos?.[id];
-    if (typeof acao !== 'string' || !acao) {
-      erro('GESTOS', 'dados/gestos.json', 1, `mapa.${id} ausente ou inválido`);
-      continue;
-    }
-    const esperado = acao === 'pular' ? 'pulo' : acao;
-    const resumo = [...conceito.matchAll(new RegExp(`${nome}\\s*=\\s*(\\p{L}+)`, 'giu'))];
-    const linhas = [...tabela.matchAll(new RegExp(`^\\| ${nome} \\| (\\p{L}+)`, 'gimu'))];
-    for (const [arquivo, resultados] of [['docs/CONCEITO.md', resumo], [g, linhas]]) {
-      if (resultados.length !== 1 || resultados[0][1].toLowerCase() !== esperado) erro('GESTOS', arquivo, 1, `${nome} deve corresponder a dados/gestos.json: ${esperado}`);
-    }
-  }
+  // O contrato de gestos antigo saiu com a migração web (conceito v2).
   return erros;
 }
 

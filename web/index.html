@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0e1a14" />
+    <title>Galápago — Capítulo 1</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon-192.png" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="bar"><span>ARRASTE PARA GIRAR</span></div>
+
+    <div id="hud">
+      <div id="panel">
+        <div class="brand">GALÁPAGO <em>cap. 1 · simulação</em></div>
+        <div class="affRow">
+          <span class="label">AFINIDADE</span>
+          <div class="track affTrack"><i id="affBar" class="low"></i></div>
+          <b id="affVal">30</b>
+        </div>
+        <div class="moodRow"><span>medo</span><div class="track"><i id="fearBar"></i></div></div>
+        <div class="moodRow"><span>curiosidade</span><div class="track"><i id="curBar"></i></div></div>
+        <div class="moodRow"><span>estresse</span><div class="track"><i id="stressBar"></i></div></div>
+        <div class="personality" id="personality">—</div>
+      </div>
+
+      <div id="scanBadge"></div>
+      <div id="log"></div>
+      <div id="hint">arraste no chão para projetar o laser · use os sons para acalmar</div>
+
+      <div id="buttons">
+        <button data-sound="chirp">CHIRP</button>
+        <button data-sound="click">CLICK</button>
+        <button data-sound="calm">CALMA</button>
+        <button id="scanBtn">SCANNER</button>
+        <button id="muteBtn">SOM: ON</button>
+      </div>
+      <div id="fps">— fps</div>
+    </div>
+
+    <div id="loading">acordando o drone…</div>
+
+    <script>
+      window.addEventListener('error', (e) => {
+        const el = document.getElementById('loading');
+        if (!el) return;
+        el.classList.remove('off');
+        el.classList.add('err');
+        el.textContent = 'ERRO NO JOGO\n' + (e.message || 'desconhecido');
+      });
+      window.addEventListener('unhandledrejection', (e) => {
+        const el = document.getElementById('loading');
+        if (!el) return;
+        el.classList.remove('off');
+        el.classList.add('err');
+        el.textContent = 'ERRO NO JOGO\n' + (e.reason && e.reason.message ? e.reason.message : e.reason);
+      });
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

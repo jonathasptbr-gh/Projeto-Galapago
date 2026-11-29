@@ -1,123 +1,207 @@
-# Conceito — Projeto Galápago
+# Conceito — Projeto Galápago (versão 2, 2026-11-29)
 
-> Fonte: relatório de conceito trazido pelo operador (2026-11-20). Este é o
-> norte de design; as decisões detalhadas vão para `docs/gdd/` (um arquivo por
-> sistema) à medida que os pacotes da fila as tomam.
+> **Fonte:** documento consolidado entregue pelo operador em 2026-11-29.
+> **Substitui** o conceito anterior (v0.48.1). Onde este arquivo divergir de
+> qualquer GDD antigo, **este vence**; os GDDs antigos ficam como referência do
+> build Godot e estão marcados como legado.
+>
+> **Plataforma decidida:** web pura (TypeScript + three.js), mobile-first,
+> distribuição por **link/PWA** e **venda interna**. O Godot deixa de ser o
+> alvo; o projeto antigo fica como referência/oráculo até a paridade.
 
-## Premissa
+## 1. Premissa e estrutura narrativa
 
-- Jogo indie comercial, **mobile primeiro** (tela tátil nativa; porte futuro
-  não descartado).
-- O jogador é uma **IA num corpo robótico autossuficiente**, enviada a uma ilha
-  para **cuidar de um filhote** — a criatura que evolui — **sem impacto
-  humano** no ecossistema. O robô **recarrega no sol** (sem base nem tomada) e
-  se **disfarça**; em combate solta um **drone** de visão tática.
-- A criatura tem **evolução ramificada por vivência**, não fixa por espécie.
-  Ex.: base canina + convívio com calor + muitos saltos em combate +
-  desenvolvimento de inteligência → **raposa alada de fogo**.
-- **Convivência e envelhecimento:** o vínculo é vivido no tempo — o filhote
-  cresce, envelhece e ganha personalidade real; decide por si, inclusive de
-  forma impulsiva, teimosa ou infeliz.
-- **Escopo contido:** uma ilha / laboratório de testes com microambientes, não
-  mundo aberto.
+O jogo é dividido em duas grandes fases (Capítulos) que invertem a lógica
+clássica de ficção científica:
 
-## O instrumento no meio
+- **O contexto:** em um futuro onde a humanidade se tornou fria, anestesiada e
+  trata os animais como meras máquinas biológicas de trabalho, um projeto busca
+  desenvolver empatia em uma Inteligência Artificial.
+- **Capítulo 1 (A Simulação):** o jogador é uma IA controlando um drone em uma
+  ilha digitalmente simulada. A natureza é procedural, vasta, caótica e
+  incontrolável. O objetivo oculto dos cientistas é testar se a IA consegue
+  criar um vínculo real com uma criatura viva (a evolução por vivência e a
+  afinidade). A empatia era a métrica de aprovação, mas a verdadeira habilidade
+  aproveitada foi a **comunicação interespécies**.
+- **O final do Capítulo 1:** a simulação é revelada. Os cientistas são
+  desligados/abandonados por falta de financiamento ou por pressão do governo.
+  O jogador (IA) passa no teste e ganha um corpo robótico humanoide
+  autossuficiente no mundo real.
+- **Capítulo 2 (O Mundo Real):** sem o apoio dos pesquisadores, o robô precisa
+  encontrar os dados digitais da criatura do Capítulo 1 para cloná-la. O mundo
+  real é geométrico, cinza e industrial. O robô viaja pela cidade criando laços,
+  resgatando animais oprimidos (que se juntam a ele como uma equipe de aliados,
+  à la Pokémon) e inspirando a população a mudar sua mentalidade. O clímax é o
+  resgate do amigo "renascido" (clonado).
 
-- **Duas camadas:** o **vínculo** com o filhote (vivência, cuidado, evolução) e
-  o **instrumento** que medeia o mundo — robô, drone e o chat dos
-  pesquisadores. O instrumento não substitui o vínculo: filtra.
-- Ele é o meio pelo qual o jogador age e pelo qual os pesquisadores o leem.
-  Detalhe em [`gdd/historia.md`](gdd/historia.md).
+## 2. O jogador e as camadas de controle
 
-## Combate 2,5D e controle tátil
+- **O avatar:** o jogador não é a criatura. O jogador habita o drone, que é a
+  sua voz, seus olhos e sua ferramenta no mundo. O robô humanoide existe apenas
+  como a "base" ou hub no Capítulo 1, e como avatar físico no Capítulo 2.
+- **A câmera (drone satélite):** a câmera foca na criatura, com o drone
+  orbitando. O zoom out oferece **visão tática** (para desenhar trajetos
+  longos); o zoom in oferece **visão afetiva** (foco no comportamento e
+  expressões do animal). A primeira pessoa é usada apenas como **Modo Scanner**
+  (leitura de dados biológicos).
+- **A intervenção física:** o drone pode interagir fisicamente, mas de forma
+  limitada. No início, ele usa uma garra para resgatar o filhote. Conforme a
+  criatura cresce e ganha peso, o drone não consegue mais carregá-la (criando o
+  drama da impotência e da perda do controle).
 
-- **O drone é o meio:** em combate, o drone dá **visão tática** e é por ele que
-  o jogador **comanda a criatura**; o toque desenhado continua a linguagem de
-  comando do build atual — gestos e câmera não mudam aqui.
-- **Sem joystick nem botão virtual.** Interface limpa, toque direto e gestos
-  (referência: Kingdom Two Crowns; sem automação excessiva).
-- **Trajetória riscada** (referência: Inazuma Eleven DS): o jogador desenha o
-  caminho da criatura na arena. Desde a v0.7 o arrasto **não espera**: passou
-  da tolerância, já é caminho, desenhado **ao vivo** e partindo de onde a
-  criatura estava quando o dedo desceu (a linha não anda com ela). O tempo
-  desacelera e a tela escurece durante o desenho; ao soltar, uma rampa de
-  aceleração devolve o ritmo. Desde a v0.9.1 a linha é o **eixo de uma estrada
-  larga**: o animal anda **dentro da faixa** (mais à esquerda, à direita ou no
-  centro), num percurso **orgânico**, e **freia** nos últimos passos para parar
-  macio — ele não pisa exatamente na risca.
-- **Um dedo faz tudo: o ataque nasce do DESENHO (v0.9/v0.10).** Arrastar
-  desenha a rota; um **laço** virava **ataque em área** (onda que cresce do
-  centro; acende pela **distância ao centro**, ~7× o corpo) — **desligado na
-  v0.11.5**, hoje o círculo é só caminho; **passar por cima**
-  de um alvo é **batida**; levar o **fim do caminho até o alvo** o **MARCA** (X
-  amarelo que anda com ele); **toque simples** = **TIRO** carregado: o **tempo
-  de preparo** vai de **0 a 1,5 s** num **slider da HUD** (padrão **0,5 s**) e o
-  **tempo define o tamanho/força** do tiro — 0 s é o tiro base, instantâneo, e
-  1,5 s é o máximo; o animal para e o disparo sai sozinho no **alvo marcado
-  vivo** ou no **destino final do caminho**; **segurar** = **CORRER** (sprint
-  contínuo que gasta a energia; a cauda mantém o embalo ao soltar); sem
-  caminho, o segurar ativa uma **habilidade em si mesmo** (cavar);
-  **toque duplo** = **PULO**
-  (desde a v0.13, com o **PULO AUTO** ligado, sobe sozinho degrau de 1 nível
-  quando o caminho continua). Toda caminhada **nova** começa com uma **rampa**
-  de aceleração de **0,30 s** (`rota.rampa_s`, ~15% → 100%): **não há pausa de
-  saída** — o animal anda enquanto o dedo desenha.
-  Com alvo marcado o animal **persegue e só bate ao chegar** (sem a freada
-  final). **Não há gesto de dois dedos**, nem defesa, nem efeito de esquiva —
-  **esquivar é andar** com o tempo lento do desenho. O **botão CONFIG** da HUD
-  **esconde/mostra a HUD de teste** (o próprio botão, o véu do desenho e o
-  aviso de atualização ficam). O detalhe fica em
-  [`gdd/gestos-e-acoes.md`](gdd/gestos-e-acoes.md) — **se este resumo divergir
-  do GDD, o GDD vence**.
-- **Afinidade como mecânica de controle:**
-  - baixa: o comando é sugestão — a criatura hesita, reinterpreta ou desobedece
-    por temperamento ou falta de sintonia;
-  - alta/máxima: dois caminhos — **Sincronia** (controle direto, fluido,
-    imediato) ou **Autonomia Mestra** (a criatura lê o campo e age bem sozinha,
-    com pouca microgestão).
+## 3. A mecânica de comunicação (a ponte sensorial)
 
-## Narrativa
+Como a IA não fala a língua dos humanos e a criatura não fala a língua da IA, a
+comunicação é **sensorial e construída do zero**:
 
-- **Realismo ecológico × frieza clínica:** o laboratório parece frio porque
-  trata o mundo com realismo biológico (cadeia alimentar, carne, risco físico,
-  consequência natural) — o contraste com a fantasia asséptica do gênero.
-- **Chat de comandos:** a comunicação com os pesquisadores é um **chat no
-  formato de comandos/prompts de IA**; eles tratam o jogador como uma
-  **inteligência artificial em treinamento**.
-- **Inversão "código × real":** os pesquisadores descrevem o jogador e até o
-  "mundo real" como **criação/parte do experimento deles**. O embate é **quem
-  age como código/protocolo e quem demonstra empatia ou reação real** —
-  inclusive testando o **próprio jogador do lado de fora da tela**.
-- **Quarta parede:** o jogador sabe e diz que está num jogo; a equipe finge
-  tratar isso como delírio, mas sempre soube.
-- **Reviravolta:** o objeto do teste é o jogador — empatia, postura diante da
-  dureza do mundo, capacidade de laço genuíno. O vínculo com a criatura decide
-  se ele termina visto como ameaça ou como aliado daquele mundo.
+- **Luz:** o swipe na tela projeta um laser/partículas no chão. Para a criatura,
+  não é um "comando", mas um **estímulo visual** a ser seguido.
+- **Som:** o drone emite bips, estalos e frequências (não palavras). Ex.: um
+  bipe agudo para pular, um zumbido suave para encorajar.
+- **Movimento:** rasantes e piscadas para chamar atenção.
+- **A evolução da linguagem:**
+  - **Afinidade baixa (ruído):** a criatura ignora o laser, se assusta com o som
+    ou interpreta errado.
+  - **Afinidade média (condicionamento):** entende o comando, mas obedece com
+    atraso (delay) e falha sob estresse.
+  - **Afinidade alta (sincronia):** a comunicação se torna inconsciente.
+    Comandos curtos geram ações complexas; a criatura antecipa os movimentos do
+    drone.
+- **A grande arma:** o que o robô aprendeu no Capítulo 1 não foi apenas
+  "empatia", foi a habilidade de **decodificar a inteligência animal**. No
+  Capítulo 2, ele usa essa comunicação para acalmar cães acuados, pássaros em
+  gaiolas e convencer a equipe animal a lutar ao seu lado.
 
-O detalhe narrativo fica em [`gdd/historia.md`](gdd/historia.md) — **se este
-resumo divergir do GDD, o GDD vence**.
+## 4. Afinidade, eco e desobediência
 
-## A jornada
+- Todo comando (swipe, toque) gera um **"Eco Diegético"** (o drone emite o
+  sinal, a criatura reage).
+- A personalidade da criatura (impulsiva, medrosa, teimosa) e o nível de
+  afinidade modulam o comportamento: **obedece, hesita, reinterpreta ou foge**.
+- **Telegrafia:** antes de desobedecer, o corpo da criatura mostra sinais
+  (orelhas baixas, corpo encolhido). A frustração do jogador vira leitura
+  tática.
 
-- **Fase 1 — urgência:** manter o filhote vivo e ensiná-lo a se defender. Os
-  comandos dos pesquisadores soam **protocolares e exigentes**; o tom é tenso.
-- **Fase 2 — aventura íntima:** com o filhote firme e o vínculo crescido, a
-  ilha abre: **exploração**, **segredos, curiosidades e histórias do lugar** e
-  **vestígios da pesquisa**. O que o jogador faz muda de sobreviver para
-  conhecer.
+## 5. Sistema de intervenções (salvamentos)
 
-## Arte
+- **Rede de segurança invisível** (não é "vida extra"). O jogador não sabe
+  quantas tem.
+- **Capítulo 1 (fase filhote):** o drone resgata o bicho fisicamente.
+- **Capítulo 1 (fase adulta):** o drone falha ao tentar erguer a criatura. O
+  salvamento precisa vir do mundo (laços de amizade, predador entediado etc.).
+- **Consequências (traumas):** o tipo de salvamento altera a personalidade
+  futura (ex.: salvamento pelo drone gera dependência; salvamento por predador
+  gera regressão ao medo).
+- **A morte:** a primeira morte é densa e real (menos gatilhos de salvamento).
+  Os pesquisadores assumem a culpa. A segunda rota termina com a IA sendo
+  removida (abandono) e os cientistas concluindo que "a máquina não se importa".
+  A cena de luto não mostra o corpo, mas o silêncio do drone.
 
-- Pixel art detalhada e coesa (não presa a 16-bit), costa/ilha, florestas,
-  microambientes de teste.
-- Referências já exploradas: raposa alada de fogo (cabeça proporcional, não
-  infantilizada); cervo pré-histórico de pelagem cinza-esbranquiçada envelhecida
-  (sem musgo), faíscas de estática e **galhada feita de raios azuis** (sem osso
-  por baixo); lobo de pedra de 6 patas; peixe longo de gelo com chifres de
-  cristal; aves de folha ao longe.
-- Produção: ver [`ARTE.md`](ARTE.md).
+## 6. Combate e ecossistema
 
-## Modelo comercial
+- **Incentivo:** combates geram evolução (vivência), afinidade (vínculo),
+  recursos (comida/reparo do robô) e território.
+- **Incentivo narrativo:** início = sobrevivência (presa); final = caça e
+  disputa (predador).
+- **Ambiente destrutível:** o cenário começa denso (floresta) e a destruição
+  durante o combate o transforma em uma arena mais aberta. Isso resolve a
+  legibilidade do traço na tela do celular e reforça o impacto da interferência
+  ecológica.
+- **O robô no combate:** não é alvo. Toma dano de resquícios, mas isso apenas
+  degrada suas funções de comunicação (visão instável, delay nos comandos),
+  forçando o jogador a recuar.
 
-Sem gacha agressivo. Proposta nativa de toque, replay por ramificações e
-finais, modelo enxuto (demo + compra única; expansões de linhagens depois).
+## 7. Taxonomia e evolução
+
+- A criatura começa como um **slime amorfo**.
+- **Arquétipos (rigs/mecânicas):** 5 tipos base (Quadrúpede, Serpente, Ave,
+  Primata, Inseto) definem a movimentação e os controles.
+- **Famílias (a build):** 30 famílias baseadas em traços anatômicos (porte,
+  locomoção, dieta, anexo). O jogador não escolhe o animal; ele vive as
+  experiências (ex.: se tornar pesado e ter chifres) e os cientistas o
+  catalogam (ex.: Bovino).
+- **Sistema elemental:** dois elementos combinam-se (Terra, Água, Ar, Fogo,
+  Energia), alterando a paleta e os efeitos visuais (ex.: chifres em chamas),
+  mas sem substituir a anatomia básica.
+- O resultado é uma **"Evolução Dirigida"** pelas escolhas de vivência, não uma
+  árvore de menu lotérica.
+
+## 8. Produção, plataforma e escopo
+
+Decisões já tomadas pelo operador:
+
+- **Web pura** (TypeScript + three.js), mobile-first, sem Godot no produto.
+- **Distribuição por link/PWA**, com **venda interna** (sem loja como requisito).
+- **Sem contorno** (o contorno do build Godot foi removido e não volta).
+- **O Godot não recebe features novas.** O código antigo é referência/oráculo
+  até a paridade; a migração é para `web/`.
+
+Decisões provisórias (a confirmar com o operador):
+
+- **Estilo visual:** 3D estilizado, formas limpas, sem contorno; o Capítulo 1
+  pode ter natureza orgânica/low-poly e o Capítulo 2 geometria cinza/industrial.
+  Pixel art, paleta e referências finais ainda não foram aprovadas.
+- **Modelo comercial:** demo + compra única + expansões (o documento novo não
+  fala; mantém-se o anterior até decisão).
+- **Escopo do Capítulo 2:** a cidade, a equipe de aliados e o clone são o clímax
+  narrativo, mas o tamanho (mapa, número de animais, horas) ainda não foi
+  fechado. Não é mundo aberto por padrão.
+
+## 9. O que mudou em relação ao conceito anterior
+
+| tema | antes (v0.48.1) | agora (v2) |
+|---|---|---|
+| jogador | IA num corpo robótico desde o início | IA no drone no Cap. 1; corpo humanoide no Cap. 2 |
+| mundo | ilha/laboratório, uma fase | simulação (Cap. 1) + cidade real (Cap. 2) |
+| câmera | orbital ortográfica, barra de giro | drone satélite; zoom tático/afetivo; scanner em 1ª pessoa |
+| criatura | filhote canino, evolução por peças | slime → 5 arquétipos → 30 famílias, 2 elementos |
+| comando | gestos de caminho/tiro/pulo/correr | laser, som e movimento; afinidade interpreta |
+| combate | tiro carregado, marca de alvo, arena | combate ecológico, ambiente destrutível, robô não é alvo |
+| narrativa | fase 1 urgência, fase 2 ilha | simulação revelada, cidade, clone, equipe de aliados |
+| plataforma | APK Android (Godot) | web/PWA, link, venda interna |
+| contorno | recurso do Godot (desligado na mata) | **não existe** |
+
+## 10. O que NÃO será portado do build Godot
+
+Para não desenvolver nada desnecessário:
+
+- O **combate/gestos** antigos (`sim/gestos`, `sim/corpo`, `sim/comandos`,
+  `dados/acoes.json`) como contrato: a nova comunicação é sensorial e será
+  especificada em [`gdd/comunicacao.md`](gdd/comunicacao.md). A *sensação* de
+  desenhar no chão pode ser reaproveitada; a regra de tiro/pulo/correr, não.
+- O **rig/pele da criatura** e o modelo do lobo (`Lobo.glb`) como base: a
+  criatura começa slime; modelos de arquétipos/famílias serão definidos depois.
+- O **contorno de tela**, a **casca** e o **Pixel Pass** como obrigação: o
+  contorno está fora; o Pixel Pass é opcional e não é requisito do novo
+  conceito.
+- O **atualizador de APK**, o keystore, o preset Android e o CI de APK.
+- Os **GDDs antigos** como especificação (ficam como referência histórica).
+- A **fila P5–P30** como se estivesse autorizada: os pacotes serão reavaliados
+  para a versão web; vários ficaram obsoletos.
+
+## 11. Lacunas que precisam de decisão do operador
+
+1. **Estilo visual final** do Cap. 1 e do Cap. 2 (o slice usa 3D estilizado sem
+   contorno como provisório).
+2. **Quarta parede / chat dos pesquisadores:** o documento novo não cita; o
+   antigo tinha. Mantém, corta ou vira outro dispositivo?
+3. **Combate:** o novo conceito diz o que o combate *gera*, mas não como o
+   jogador *age* nele. O desenho de trajeto continua? O drone ataca? A criatura
+   decide sozinha? Precisa de um GDD antes de codar.
+4. **Capítulo 2:** extensão, número de aliados, cidade aberta ou corredor,
+   quanto do jogo é cidade.
+5. **30 famílias / 5 arquétipos:** é o escopo de conteúdo final ou um alvo
+   aspiracional? Qual o mínimo da fatia vertical?
+6. **Modelo comercial** e **preço**; a venda interna fica no site/PWA.
+7. **Salvamento/nuvem:** IndexedDB local, export/import, conta? O novo conceito
+   tem duas fases e um clone; perder save é caro.
+8. **Idioma:** o jogo é PT-BR apenas ou PT/EN desde o início?
+
+## 12. Relações
+
+- [`gdd/historia.md`](gdd/historia.md) — narrativa, papéis e arco em dois capítulos.
+- [`gdd/comunicacao.md`](gdd/comunicacao.md) — especificação do sistema sensorial.
+- [`MIGRACAO-WEB.md`](MIGRACAO-WEB.md) — arquitetura, fatias e o que não portar.
+- [`gdd/gestos-e-acoes.md`](gdd/gestos-e-acoes.md), [`gdd/mapa.md`](gdd/mapa.md),
+  [`gdd/agua.md`](gdd/agua.md), [`gdd/vento.md`](gdd/vento.md) — **legado** do
+  build Godot; consulta, não contrato.

@@ -86,11 +86,6 @@ aceita('patch documental não obriga atualizar a revisão de design', a => {
   a.set('docs/HISTORICO.md', a.get('docs/HISTORICO.md').replace('\n## v0.2.0', '\n## v0.2.1 — Documentação (2026-11-22)\n\n## v0.2.0'));
   a.set('docs/RESIDUOS.md', a.get('docs/RESIDUOS.md') + '\n| v0.2.1 | docs | nenhum | — |\n');
 });
-rejeita('inverter toques no CONCEITO reprova', 'GESTOS', a => trocar(a, 'docs/CONCEITO.md', '= **TIRO**', '= **PULO**'));
-rejeita('inverter toques no GDD reprova', 'GESTOS', a => trocar(a, 'docs/gdd/gestos-e-acoes.md', '| **TIRO**', '| **PULO**'));
-rejeita('mudança na tabela real exige atualizar docs', 'GESTOS', a => a.set('dados/gestos.json', JSON.stringify({ mapa: { toque: 'pular', toque_duplo: 'tiro' } })));
-rejeita('JSON de gestos inválido reprova', 'GESTOS', a => a.set('dados/gestos.json', '{'));
-rejeita('descrição duplicada do gesto reprova', 'GESTOS', a => a.set('docs/CONCEITO.md', a.get('docs/CONCEITO.md') + '\ntoque simples = tiro\n'));
 aceita('exemplo de link em código inline não é navegação', a => a.set('README.md', 'Sintaxe: `[texto](sumiu.md)`.\n'));
 aceita('título com link usa só o texto visível na âncora', a => {
   a.set('docs/CONCEITO.md', a.get('docs/CONCEITO.md') + '\n## [Primeiro](#conceito)\n  ## Extra\n');
@@ -103,7 +98,6 @@ aceita('parênteses balanceados no destino', (a, c) => {
 });
 aceita('versão de exemplo em bloco não vira release', a => a.set('docs/HISTORICO.md', a.get('docs/HISTORICO.md') + '\n```md\n## v9.0.0 — Exemplo (2026-11-22)\n```\n'));
 rejeita('resíduos de exemplo não contam como registro', 'RESIDUOS', a => a.set('docs/RESIDUOS.md', '# Resíduos\n```md\n| v0.2.0 | docs | nenhum | — |\n```\n'));
-rejeita('gestos de exemplo não contam como resumo real', 'GESTOS', a => a.set('docs/CONCEITO.md', '```md\n' + a.get('docs/CONCEITO.md') + '```\n'));
 rejeita('mapa de exemplo não conta como seção real', 'MAPA', a => a.set('AGENTS.md', '```md\n' + a.get('AGENTS.md') + '```\n'));
 aceita('versão futura de exemplo não envelhece o GDD', a => a.set('docs/gdd/gestos-e-acoes.md', a.get('docs/gdd/gestos-e-acoes.md') + '\n```md\n## Proposta v9.0\n```\n'));
 rejeita('release sem prefixo v reprova', 'VERSAO', a => trocar(a, 'docs/HISTORICO.md', '## v0.2.0', '## 0.2.0'));

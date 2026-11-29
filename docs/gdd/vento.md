@@ -1,3 +1,7 @@
+> **LEGADO — build Godot v0.48.1 (2026-11-29).** Referência visual/técnica do
+> mapa antigo, **não contrato da versão web**. O Capítulo 1 novo é procedural e
+> será especificado em [`comunicacao.md`](comunicacao.md) e no código `web/src/sim`.
+
 # Vento na mata
 
 > O vento da mata é a **primeira etapa do ar no [P27](../PEDIDOS-EM-ESPERA.md)**
