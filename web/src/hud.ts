@@ -17,6 +17,7 @@ export class Hud {
   private readonly tempoBtn = document.getElementById('tempoAcelerado') as HTMLButtonElement;
   private readonly relogioEl = document.getElementById('relogio')!;
   private readonly luaEl = document.getElementById('lua')!;
+  private readonly climaEl = document.getElementById('clima')!;
   private readonly configBtn = document.getElementById('config') as HTMLButtonElement;
   private readonly configPanel = document.getElementById('configPanel')!;
   private readonly recordBtn = document.getElementById('record') as HTMLButtonElement;
@@ -55,6 +56,10 @@ export class Hud {
   setRelogio(texto: string, lua: string): void {
     this.relogioEl.textContent = texto;
     this.luaEl.textContent = lua;
+  }
+
+  setClima(texto: string): void {
+    this.climaEl.textContent = texto;
   }
 
   setEnergia(v: number): void {

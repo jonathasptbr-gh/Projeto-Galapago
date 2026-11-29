@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { World } from './world';
 import { direcaoDoLuminar, type EstadoTempo } from './sim/tempo';
+import type { EstadoClima } from './sim/clima';
 
 /**
  * CÉU E LUZ — a metade de desenho do relógio (`sim/tempo.ts`).
@@ -31,6 +32,8 @@ interface Paleta {
   horizonteNoite: THREE.Color;
   zeniteCrepusculo: THREE.Color;
   horizonteCrepusculo: THREE.Color;
+  corNublado: THREE.Color;
+  corNubladoHorizonte: THREE.Color;
   bruma: THREE.Color;
   corEstrela: THREE.Color;
   estrelas: number;
@@ -71,6 +74,8 @@ function paleta(cfg: CeuConfig): Paleta {
     horizonteNoite: cor(c.horizonte_noite, '#101a30'),
     zeniteCrepusculo: cor(c.zenite_crepusculo, '#33406e'),
     horizonteCrepusculo: cor(c.horizonte_crepusculo, '#e0865a'),
+    corNublado: cor(c.cor_nublado, '#8b97a2'),
+    corNubladoHorizonte: cor(c.cor_nublado_horizonte, '#c3c9cc'),
     bruma: cor(c.bruma, '#dff1f7'),
     corEstrela: cor(c.cor_estrela, '#e6eeff'),
     estrelas: Math.max(0, Math.round(valor(c.estrelas, 260))),
@@ -266,11 +271,14 @@ export class Ceu {
     scene.background = new THREE.Color(this.pal.horizonteDia);
   }
 
-  /** Aplica um estado do relógio no mundo e na câmera. */
-  atualizar(estado: EstadoTempo, focus: THREE.Vector3): void {
+  /** Aplica um estado do relógio e do clima no mundo e na câmera. */
+  atualizar(estado: EstadoTempo, clima: EstadoClima, focus: THREE.Vector3): void {
     const pal = this.pal;
     const claro = estado.luzSolar;
     const elev = estado.elevacaoSol;
+    const nuvens = Math.max(0, Math.min(1, clima.nuvens));
+    // Neblina e chuva fecham a vista: a névoa do cenário encurta.
+    const bruma = Math.max(clima.neblina, clima.precipitacao * 0.45);
     // Crepúsculo: uma faixa em volta do horizonte, com pico perto de +2°.
     const crepusculo = Math.max(0, Math.min(1, 1 - Math.abs(elev - 2) / 10)) * 0.85;
 
@@ -278,6 +286,9 @@ export class Ceu {
     this.corZenite.lerp(pal.zeniteCrepusculo, crepusculo);
     this.corHorizonte.copy(pal.horizonteNoite).lerp(pal.horizonteDia, claro);
     this.corHorizonte.lerp(pal.horizonteCrepusculo, crepusculo);
+    // Nublado desbota o céu para o cinza (de dia e de noite).
+    this.corZenite.lerp(pal.corNublado, nuvens * 0.55);
+    this.corHorizonte.lerp(pal.corNubladoHorizonte, nuvens * 0.65);
 
     const domo = this.domoMat.uniforms;
     (domo.uZenite.value as THREE.Color).copy(this.corZenite);
@@ -299,10 +310,11 @@ export class Ceu {
     // Sol: perto do horizonte ainda tem força (luz dourada legível), e sobe
     // até o cheio no alto do céu.
     const forcaSol = claro * (0.45 + 0.55 * suave(0, 28, estado.elevacaoSol));
-    const intensidadeSol = pal.intensidadeSol * forcaSol;
+    // Nuvem come a luz do sol (e mais ainda a da lua, que é fraca).
+    const intensidadeSol = pal.intensidadeSol * forcaSol * (1 - 0.7 * nuvens);
     // A lua só ilumina ACIMA do horizonte: cheia abaixo dele é noite escura.
     const forcaLua = pal.luaMin + (pal.luaMax - pal.luaMin) * Math.pow(estado.iluminacaoLua, 1.5);
-    const intensidadeLua = forcaLua * (1 - claro) * suave(0, 4, estado.elevacaoLua);
+    const intensidadeLua = forcaLua * (1 - claro) * suave(0, 4, estado.elevacaoLua) * (1 - 0.85 * nuvens);
     const pesoLua = intensidadeLua / Math.max(1e-5, intensidadeSol + intensidadeLua);
 
     // UMA luz contínua: direção, cor e intensidade interpolam com o peso da
@@ -332,6 +344,7 @@ export class Ceu {
     this.dirAlvo.copy(this.dirLuminar);
 
     // O domo brilha atrás do luminar que está no céu (sol de dia, lua de noite).
+    domo.uHalo.value = pal.halo * (1 - 0.8 * nuvens);
     (domo.uLuz.value as THREE.Color).copy(pesoLua > 0.5 ? pal.corLua : this.corSol);
     (domo.uLuzDir.value as THREE.Vector3).copy(
       pesoLua > 0.5 ? this.dirLuaVisivel : this.dirSolVisivel
@@ -339,9 +352,12 @@ export class Ceu {
 
     // A hemisférica acompanha o horizonte: é ela que dá o tom quente do
     // crepúsculo no chão (sem ela, só a direcional colorida não muda o tom).
-    this.hemi.color.copy(pal.hemiCeuNoite).lerp(pal.hemiCeuDia, claro).lerp(this.corHorizonte, crepusculo * 0.55);
+    this.hemi.color
+      .copy(pal.hemiCeuNoite)
+      .lerp(pal.hemiCeuDia, claro)
+      .lerp(this.corHorizonte, crepusculo * 0.55);
     this.hemi.groundColor.copy(pal.hemiChaoNoite).lerp(pal.hemiChaoDia, claro);
-    this.hemi.intensity = Math.max(pal.luzMinimaNoite, pal.hemiDia * claro);
+    this.hemi.intensity = Math.max(pal.luzMinimaNoite, pal.hemiDia * claro * (1 - 0.15 * nuvens));
 
     // O rio é ShaderMaterial e não recebe luz: a mesma luz dele vai por
     // uniforme. Noon ≈ 0,8 (o rio fica como era); madrugada escura e azul.
@@ -353,11 +369,16 @@ export class Ceu {
       this.aguaLuz.value
         .copy(this.hemi.color)
         .multiplyScalar(0.5 * ambiente)
-        .add(this.corAux.copy(this.corLuz).multiplyScalar(0.55 * forca));
+        .add(this.corAux.copy(this.corLuz).multiplyScalar(0.55 * forca))
+        .multiplyScalar(1 - 0.3 * nuvens);
     }
 
-    // Névoa e fundo acompanham o horizonte.
-    if (this.cena.fog instanceof THREE.Fog) this.cena.fog.color.copy(this.corHorizonte);
+    // Névoa e fundo acompanham o horizonte; chuva e neblina encurtam a vista.
+    if (this.cena.fog instanceof THREE.Fog) {
+      this.cena.fog.color.copy(this.corHorizonte);
+      this.cena.fog.near = pal.nevoaPerto + (38 - pal.nevoaPerto) * bruma;
+      this.cena.fog.far = pal.nevoaLonge + (95 - pal.nevoaLonge) * bruma;
+    }
     if (this.cena.background instanceof THREE.Color) this.cena.background.copy(this.corHorizonte);
 
     // Disco do luminar.
@@ -366,14 +387,14 @@ export class Ceu {
     if (visivelSol) {
       this.luzeiroMat.map = this.texSol;
       this.luzeiroMat.color.copy(pal.corSol).lerp(pal.corSolNascer, 1 - suave(0, 14, elev));
-      this.luzeiroMat.opacity = suave(-1, 3, elev);
+      this.luzeiroMat.opacity = suave(-1, 3, elev) * (1 - 0.92 * nuvens);
       this.luzeiro.position.copy(focus).addScaledVector(this.dirSolVisivel, 90);
       this.luzeiro.scale.setScalar(pal.tamanhoSol);
       this.luzeiro.visible = true;
     } else if (visivelLua) {
       this.luzeiroMat.map = this.texLua;
       this.luzeiroMat.color.copy(pal.corLua);
-      this.luzeiroMat.opacity = 0.3 + 0.7 * estado.iluminacaoLua;
+      this.luzeiroMat.opacity = (0.3 + 0.7 * estado.iluminacaoLua) * (1 - 0.92 * nuvens);
       this.luzeiro.position.copy(focus).addScaledVector(this.dirLuaVisivel, 90);
       this.luzeiro.scale.setScalar(pal.tamanhoLua * (0.85 + 0.15 * estado.iluminacaoLua));
       this.luzeiro.visible = true;
@@ -383,7 +404,7 @@ export class Ceu {
 
     this.domo.position.copy(focus);
     this.estrelas.position.copy(focus);
-    this.estrelaMat.opacity = (1 - claro) * (1 - claro) * 0.95;
+    this.estrelaMat.opacity = (1 - claro) * (1 - claro) * 0.95 * (1 - nuvens);
 
     // Sombra acompanha o foco (o `main` também chama, é barato e idempotente).
     this.aux.copy(focus);

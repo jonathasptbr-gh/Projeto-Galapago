@@ -154,6 +154,13 @@ export class Vento {
   /** Relógio da simulação (s); começa em 0.0 e só `avancar` o move. */
   tempo = 0.0;
 
+  /**
+   * Multiplicador do clima (1 = brisa de sempre; tempestade ≈ 2). Ele escala a
+   * BASE (brisa, vento forte, turbulência) e o `forca` de `uniformizar()`; as
+   * fontes de habilidade continuam somando por cima, sem serem escaladas.
+   */
+  ambiente = 1.0;
+
   private readonly _cfg: Cfg;
   private readonly _frentes: Frente[] = [];
   private readonly _fontes: Fonte[] = [];
@@ -307,7 +314,7 @@ export class Vento {
     if (segundo) frente2Forca = segundo.forca * this.envelope(segundo);
     return {
       direcao: this.direcaoBase({ x: 0, y: 0 }),
-      forca: Math.max(0.0, this.forcaLarga()),
+      forca: Math.max(0.0, this.forcaLarga()) * Math.max(0.0, this.ambiente),
       frente,
       frente_forca: frenteForca,
       frente2,
@@ -322,7 +329,7 @@ export class Vento {
 
   /** Vetor da brisa/vento forte/turbulência em `p` (a base da soma). */
   private baseVetor(p: Vec2): Vec2 {
-    const f = Math.max(0.0, this.forcaLarga() + this.turbulencia(p));
+    const f = Math.max(0.0, this.forcaLarga() + this.turbulencia(p)) * Math.max(0.0, this.ambiente);
     return mul(this.direcaoBase(p), f);
   }
 

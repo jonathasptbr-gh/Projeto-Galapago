@@ -32,6 +32,7 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
 #version { font-size: 11px; color: var(--gold); margin-top: 1px; }
 #relogio { font-size: 11px; color: #cfe6ff; margin-top: 2px; letter-spacing: 0.02em; }
 #lua { font-size: 9px; color: var(--dim); margin-top: 1px; }
+#clima { font-size: 10px; color: #cfe6ff; margin-top: 1px; letter-spacing: 0.02em; }
 #fps { font-size: 9px; color: rgba(220,245,220,0.55); margin-top: 2px; }
 #config {
   position: absolute; right: 5px; top: 5px;

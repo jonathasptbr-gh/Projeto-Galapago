@@ -96,7 +96,9 @@ telhado, ponte e arco.
 
 - O **ciclo dia/noite existe** desde a C1 do [plano de clima](../CLIMA.md):
   relógio, sol e lua com fase, estações e comprimento do dia variável. O
-  **clima** (chuva, neve, vento) e a **superfície** do chão ainda não.
+  **clima** existe desde a C2 (céu, luz, névoa e vento reagindo; neve pela
+  temperatura). Ainda faltam as **partículas** de chuva/neve (C3) e a
+  **superfície** do chão (C4).
 - A vegetação BALANÇA com o vento ([`vento`](vento.md)) e o riacho CORRE e
   molha ([`agua`](agua.md)). A água ainda não empurra/atrasa a criatura nem
   apaga fogo; o vau continua o único jeito de atravessar.

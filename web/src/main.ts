@@ -17,6 +17,7 @@ import { Gestos, type EventoGesto } from './sim/gestos';
 import { Mundo, type Terrenos } from './sim/mundo';
 import { aguaMapa, X0, Z0 } from './sim/natureza';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
+import { Clima, type EstadoClima } from './sim/clima';
 import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
 import acoesJson from './data/acoes.json';
@@ -25,6 +26,7 @@ import gestosJson from './data/gestos.json';
 import ventoJson from './data/vento.json';
 import aguaJson from './data/agua.json';
 import calendarioJson from './data/calendario.json';
+import climaJson from './data/clima.json';
 import terrenosJson from './data/terrenos.json';
 
 const FIXED = 1 / 60;
@@ -78,6 +80,8 @@ let cameraAutoDelay = 0;
 const CAMERA_AUTO_DELAY = 0.7;
 const CAMERA_AUTO_MIN_DIST = 56;
 let tempo: Tempo | null = null;
+let clima: Clima | null = null;
+let climaAgora: EstadoClima | null = null;
 let ceu: Ceu | null = null;
 let tempoAcelerado = localStorage.getItem('galapago-tempo-acelerado') === '1';
 
@@ -185,6 +189,18 @@ function snapshot(): string {
       camera,
       cameraAuto,
       tempo: relogio,
+      clima: climaAgora
+        ? {
+            tipo: climaAgora.tipo,
+            rotulo: climaAgora.rotulo,
+            nuvens: Number(climaAgora.nuvens.toFixed(2)),
+            chuva: Number(climaAgora.chuva.toFixed(2)),
+            neve: Number(climaAgora.neve.toFixed(2)),
+            vento: Number(climaAgora.vento.toFixed(2)),
+            neblina: Number(climaAgora.neblina.toFixed(2)),
+            temperatura: Number(climaAgora.temperatura.toFixed(1)),
+          }
+        : null,
     },
     null,
     2
@@ -415,14 +431,18 @@ function loop(now: number): void {
 
   livePath();
   syncViews(dt);
-  if (tempo && ceu) {
+  if (tempo && clima && ceu) {
     tempo.avancar(dt);
-    ceu.atualizar(tempo.estado(), rig.focus);
+    const et = tempo.estado();
+    climaAgora = clima.atualizar(et);
+    ceu.atualizar(et, climaAgora, rig.focus);
   }
   pathView?.rotateMarker(time);
   overlays?.update(corpo, adv, alvos, time, (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }), () => GROUND_Y);
   vento?.avancar(dt);
   if (vento && world) {
+    // O clima escala a base do campo; as fontes de habilidade somam por cima.
+    vento.ambiente = climaAgora?.vento ?? 1;
     const u = vento.uniformizar({ x: X0 + corpo.pos.x / PX, y: Z0 + corpo.pos.y / PX });
     world.wind.dir.value.set(u.direcao.x, u.direcao.y);
     world.wind.force.value = u.forca;
@@ -440,6 +460,9 @@ function loop(now: number): void {
     if (tempo) {
       const e = tempo.estado();
       hud.setRelogio(`${formatarHora(e.hora)} · ${e.nomeEstacao}`, e.nomeFaseLua);
+      if (climaAgora) {
+        hud.setClima(`${climaAgora.rotulo} · ${Math.round(climaAgora.temperatura)}°C`);
+      }
     }
     fpsAcc = 0;
     fpsFrames = 0;
@@ -577,6 +600,7 @@ async function boot(): Promise<void> {
     pathView = new PathView(scene);
     world.path.mesh.visible = false;
     tempo = new Tempo(calendarioJson as never, { acelerado: tempoAcelerado, segundos: 9 * 3600 });
+    clima = new Clima(climaJson as never);
     ceu = new Ceu(scene, world, calendarioJson as never);
     vento = new Vento(ventoJson as never);
     agua = aguaMapa(aguaJson as never);
@@ -600,6 +624,7 @@ async function boot(): Promise<void> {
       alvos,
       pathView,
       tempo,
+      clima,
       ceu,
       get cameraAuto() {
         return cameraAuto;

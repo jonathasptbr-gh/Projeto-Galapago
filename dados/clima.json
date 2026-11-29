@@ -1,0 +1,29 @@
+{
+ "_leia": "Clima (plano de clima, fatia C2). O plano do dia nasce da semente do dia e dos pesos da estação; os canais são contínuos (0–1), o rótulo é só o que o HUD mostra. `vento` multiplica o campo de vento (1 = brisa de sempre). `temperatura` é o desvio somado à temperatura do relógio. Neuva quando a temperatura cai abaixo de `neve.limiar_c`; a faixa é a transição neve↔chuva. `rampa_h` é quanto tempo o clima leva para trocar de estado (sem pop).",
+ "plano": {
+  "semente": 20261129,
+  "segmentos_min": 3,
+  "segmentos_max": 5,
+  "duracao_min_h": 4,
+  "duracao_max_h": 9,
+  "rampa_h": 0.7,
+  "ruido": 0.15
+ },
+ "neve": {"limiar_c": 1.5, "faixa_c": 3.0},
+ "vento_campo": {"minimo": 0.35, "maximo": 2.6},
+ "estados": {
+  "limpo": {"nuvens": 0.08, "precipitacao": 0.00, "vento": 0.50, "neblina": 0.05, "temperatura": 1},
+  "ensolarado": {"nuvens": 0.03, "precipitacao": 0.00, "vento": 0.60, "neblina": 0.02, "temperatura": 2},
+  "nublado": {"nuvens": 0.75, "precipitacao": 0.05, "vento": 0.70, "neblina": 0.10, "temperatura": 0},
+  "chuva": {"nuvens": 0.88, "precipitacao": 0.55, "vento": 1.00, "neblina": 0.25, "temperatura": -2},
+  "tempestade": {"nuvens": 0.98, "precipitacao": 0.95, "vento": 2.20, "neblina": 0.35, "temperatura": -3},
+  "ventania": {"nuvens": 0.35, "precipitacao": 0.00, "vento": 1.80, "neblina": 0.08, "temperatura": -1},
+  "neblina": {"nuvens": 0.55, "precipitacao": 0.05, "vento": 0.25, "neblina": 0.80, "temperatura": -1}
+ },
+ "pesos": [
+  {"limpo": 25, "ensolarado": 20, "nublado": 25, "chuva": 20, "tempestade": 8, "ventania": 1, "neblina": 1},
+  {"limpo": 30, "ensolarado": 30, "nublado": 12, "chuva": 14, "tempestade": 12, "ventania": 2, "neblina": 0},
+  {"limpo": 20, "ensolarado": 12, "nublado": 28, "chuva": 22, "tempestade": 6, "ventania": 10, "neblina": 2},
+  {"limpo": 10, "ensolarado": 5, "nublado": 30, "chuva": 15, "tempestade": 4, "ventania": 20, "neblina": 16}
+ ]
+}

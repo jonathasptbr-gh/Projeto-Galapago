@@ -1,6 +1,6 @@
 # Clima, calendário e superfície — plano (candidato a P31)
 
-> **Estado: C1 entregue em 2026-11-29; C2 a C5 são plano.** Pedido do
+> **Estado: C1 e C2 entregues em 2026-11-29; C3 a C5 são plano.** Pedido do
 > operador na mesma data: dia e noite com sol/lua graduais e fase lunar;
 > estações que filtram os climas do dia; calendário (1 h de jogo = 1 min
 > real, mês de 28 dias, ano de 4 estações) com **modo de teste** acelerado;
@@ -148,8 +148,9 @@ que o HUD mostra. É o que evita chuva que liga e desliga.
 | neblina | 0,55 | 0,05 | 0,25 | 0,80 | −1 |
 
 - **Neve não é um estado**: é a precipitação desenhada quando a temperatura
-  está baixa (≤ 1,5 °C). A mesma frente vira chuva no outono e neve no
-  inverno, e o HUD troca o rótulo sozinho.
+  está baixa. Abaixo de **1,5 °C** é neve pura; entre 1,5 e **4,5 °C** a
+  precipitação é mistura (a faixa de 3 °C é a transição). A mesma frente vira
+  chuva no outono e neve no inverno, e o HUD troca o rótulo sozinho.
 - Temperatura = base da estação + hora do dia + canal do clima. Partida:
   primavera 18 °C, verão 27, outono 14, inverno **1** (noite −3, dia +5) —
   neve de madrugada, degelo ao meio-dia.
@@ -172,9 +173,9 @@ vento, primavera de chuva.
 
 ### 4.3 O plano do dia
 
-- À meia-noite (de jogo) nasce o plano: **2 a 4 segmentos** de 3 a 9 h, cada
-  um com um estado sorteado pelos pesos da estação e vizinhança (tempestade
-  não vira limpo no minuto seguinte).
+- À meia-noite (de jogo) nasce o plano: **3 a 5 segmentos** de 4 a 9 h, cada
+  um com um estado sorteado pelos pesos da estação e vizinhança (repetir o
+  mesmo estado é raro; tempestade não vira limpo no minuto seguinte).
 - Semente do dia = `hash(ano, dia)`: o mesmo dia é sempre o mesmo clima, com
   ou sem recarga da página, e o teste consegue prever.
 - Troca de estado em **rampa de ~40 min de jogo**: canais interpolam, a chuva
@@ -188,7 +189,7 @@ vento, primavera de chuva.
 |---|---|
 | nuvem | luz do sol/lua, estrelas, cor do céu |
 | precipitação + temperatura | partículas (§6) e superfície (§5) |
-| vento | **o campo de vento** ([vento](gdd/vento.md)): entra como ambiente, somado — as fontes de habilidade continuam mandando |
+| vento | **o campo de vento** ([vento](gdd/vento.md)): multiplica a base (brisa, vento forte, turbulência) por `Vento.ambiente` — as fontes de habilidade continuam somando por cima, sem serem escaladas |
 | névoa | `Fog` e, no futuro, visão do adversário |
 | umidade | campo de água ([agua](gdd/agua.md)): chuva molha, não enche o rio |
 
@@ -338,7 +339,7 @@ Cada fatia cabe numa sessão e termina com `tools/testes.sh` verde. A ordem
 | fatia | entrega | aceite |
 |---|---|---|
 | **C1 — Relógio, sol e lua** ✔ | `tempo.ts`, `ceu_view.ts` (luz + domo + estrelas + disco), HUD com hora/estação/lua, modo de teste | ano fecha em 4 min no modo teste; nascer/pôr batem com a tabela da §3.1; crossfade sol→lua; sem salto na virada do dia e do ano; testes verdes |
-| **C2 — Clima** | `clima.ts`, pesos, plano do dia, vento/neblina/luz reagindo, HUD | a mesma semente dá o mesmo dia; a frequência de cada estado por estação bate com a tabela (teste estatístico); transições suaves; neve só no frio |
+| **C2 — Clima** ✔ | `clima.ts`, pesos, plano do dia, vento/neblina/luz reagindo, HUD | a mesma semente dá o mesmo dia; a frequência de cada estado por estação bate com a tabela (teste estatístico); transições suaves; neve só no frio |
 | **C3 — Partículas** | `particulas_view.ts` + qualidade | chuva, neve e folhas visíveis e dirigidas; sob copa chove menos; fps no alvo no aparelho |
 | **C4 — Superfície** | `superficie.ts`, `chao_view.ts`, textura de detalhe, neve/trilha | grama lê como grama; neve acumula e a pisada desenha trilha; degelo na primavera; chuva escurece; fps no alvo |
 | **C5 — Estações e ganchos** | tinta sazonal das copas, serapilheira, `fase` exposta, arestas com P27 | outono/inverno mudam a mata; nada de régua nova sem teste |
@@ -358,6 +359,26 @@ duas — e a C4 tem uma prova curta antes (§10).
 | `web/src/world.ts`, `world_gen.ts`, `world_types.ts` | `sunDir` e `hemi` no contrato da cena |
 | `web/src/main.ts`, `hud.ts`, `index.html`, `style.css` | relógio no laço, HUD e o botão **TEMPO ACELERADO** |
 | `docs/gdd/mapa.md` | a linha "ciclo dia/noite não existe" saiu |
+
+### 8.3 C2 — o clima (entregue em 2026-11-29)
+
+| arquivo | o que é |
+|---|---|
+| `web/src/sim/clima.ts` | plano do dia (3–5 segmentos), canais contínuos, rótulo, neve por temperatura |
+| `web/tests/clima.test.ts` | 12 provas (plano, determinismo, pesos por estação, transições, neve, rótulo, vento) |
+| `dados/clima.json` | estados, pesos por estação, rampa, neve, limites do vento |
+| `web/src/ceu_view.ts` | nuvem come a luz, desbota o céu, fecha a névoa e apaga as estrelas |
+| `web/src/sim/vento.ts` | `Vento.ambiente` escala a base do campo |
+| `web/src/main.ts`, `hud.ts`, `index.html` | clima no laço e `chuva · 12 °C` no cartão |
+
+O que o teste prova: o mesmo dia dá o mesmo clima; a frequência de cada estado
+por estação segue a tabela (600 dias por estação, ±7 pontos); a maior mudança
+de canal entre um minuto e o seguinte é 0,06 (sem pop, inclusive na virada do
+dia); neve só abaixo de 4,5 °C, nenhuma no verão e bastante no inverno.
+
+O que ainda **não** aparece na tela: as partículas de chuva e neve (C3) e o
+chão molhado/nevado (C4). Hoje o clima é legível pela luz, pelo cinza do céu,
+pela névoa, pelo vento nas folhas e pelo rótulo do HUD.
 
 ### 8.2 C1.1 — os ajustes pedidos no aparelho (2026-11-29)
 

@@ -1,0 +1,198 @@
+import { describe, expect, it } from 'vitest';
+import { Clima, rotuloDe, type ClimaConfig, type EstadoClima } from '../src/sim/clima';
+import { Tempo, type CalendarioConfig } from '../src/sim/tempo';
+import { Vento } from '../src/sim/vento';
+import calendarioJson from '../src/data/calendario.json';
+import climaJson from '../src/data/clima.json';
+
+const calendario = calendarioJson as unknown as CalendarioConfig;
+const cfg = climaJson as unknown as ClimaConfig;
+
+const HORAS = 86400;
+
+function em(dia: number, hora: number): Tempo {
+  return new Tempo(calendario, { segundos: dia * HORAS + hora * 3600 });
+}
+
+function amostra(clima: Clima, dia: number, hora: number): EstadoClima {
+  return clima.atualizar(em(dia, hora).estado());
+}
+
+describe('plano do dia', () => {
+  it('cobre 24 h em 3 a 5 segmentos de 4 a 9 h', () => {
+    const clima = new Clima(cfg);
+    let soma = 0;
+    for (let dia = 0; dia < 200; dia++) {
+      const plano = clima.plano(dia, dia % 4);
+      expect(plano.segmentos.length).toBeGreaterThanOrEqual(3);
+      expect(plano.segmentos.length).toBeLessThanOrEqual(5);
+      let inicio = 0;
+      for (const s of plano.segmentos) {
+        expect(s.inicio).toBeCloseTo(inicio, 9);
+        expect(s.duracao).toBeGreaterThanOrEqual(4 - 1e-9);
+        expect(s.duracao).toBeLessThanOrEqual(9 + 1e-9);
+        inicio += s.duracao;
+      }
+      expect(inicio).toBeCloseTo(24, 9);
+      soma += plano.segmentos.length;
+    }
+    expect(soma / 200).toBeGreaterThan(3.5);
+  });
+
+  it('é determinístico: o mesmo dia e a mesma estação dão o mesmo plano', () => {
+    const a = new Clima(cfg);
+    const b = new Clima(cfg);
+    for (let dia = 0; dia < 40; dia++) {
+      expect(a.plano(dia, 2)).toEqual(b.plano(dia, 2));
+    }
+  });
+
+  it('dias diferentes não repetem o mesmo plano sempre', () => {
+    const clima = new Clima(cfg);
+    const vistos = new Set<string>();
+    for (let dia = 0; dia < 30; dia++) {
+      vistos.add(JSON.stringify(clima.plano(dia, 1).segmentos.map((s) => s.tipo)));
+    }
+    expect(vistos.size).toBeGreaterThan(10);
+  });
+
+  it('a frequência por estação segue a tabela de pesos (600 dias cada)', () => {
+    const clima = new Clima(cfg);
+    for (let estacao = 0; estacao < 4; estacao++) {
+      const conta: Record<string, number> = {};
+      let total = 0;
+      for (let dia = 0; dia < 600; dia++) {
+        const d = estacao * 28 + (dia % 28) + Math.floor(dia / 28) * 112;
+        for (const s of clima.plano(d, estacao).segmentos) {
+          conta[s.tipo] = (conta[s.tipo] ?? 0) + 1;
+          total++;
+        }
+      }
+      for (const [id, peso] of Object.entries(cfg.pesos![estacao])) {
+        const esperado = peso / 100;
+        const obtido = (conta[id] ?? 0) / total;
+        expect(Math.abs(obtido - esperado), `${estacao}/${id}`).toBeLessThan(0.07);
+      }
+    }
+  });
+});
+
+describe('canais contínuos', () => {
+  it('não dá salto entre um minuto e o seguinte (nem na virada do dia)', () => {
+    const clima = new Clima(cfg);
+    let ant = amostra(clima, 0, 0);
+    let maiorNuvem = 0;
+    let maiorChuva = 0;
+    let maiorVento = 0;
+    let maiorNeblina = 0;
+    for (let minuto = 1; minuto < 6 * 1440; minuto++) {
+      const dia = Math.floor(minuto / 1440);
+      const hora = (minuto % 1440) / 60;
+      const atual = amostra(clima, dia, hora);
+      maiorNuvem = Math.max(maiorNuvem, Math.abs(atual.nuvens - ant.nuvens));
+      maiorChuva = Math.max(maiorChuva, Math.abs(atual.precipitacao - ant.precipitacao));
+      maiorVento = Math.max(maiorVento, Math.abs(atual.vento - ant.vento));
+      maiorNeblina = Math.max(maiorNeblina, Math.abs(atual.neblina - ant.neblina));
+      ant = atual;
+    }
+    expect(maiorNuvem).toBeLessThan(0.06);
+    expect(maiorChuva).toBeLessThan(0.05);
+    expect(maiorVento).toBeLessThan(0.2);
+    expect(maiorNeblina).toBeLessThan(0.05);
+  });
+
+  it('a meia-noite continua o estado do dia anterior', () => {
+    const clima = new Clima(cfg);
+    const antes = amostra(clima, 27, 23.983);
+    const depois = amostra(clima, 28, 0.017);
+    expect(Math.abs(depois.nuvens - antes.nuvens)).toBeLessThan(0.1);
+    expect(Math.abs(depois.precipitacao - antes.precipitacao)).toBeLessThan(0.1);
+  });
+
+  it('o mesmo instante dá o mesmo clima em duas instâncias', () => {
+    const a = new Clima(cfg);
+    const b = new Clima(cfg);
+    for (const [dia, hora] of [
+      [0, 3],
+      [15, 12],
+      [56, 18.5],
+      [99, 0.2],
+    ]) {
+      expect(amostra(a, dia, hora)).toEqual(amostra(b, dia, hora));
+    }
+  });
+
+  it('canais ficam nas faixas e a temperatura no bom senso', () => {
+    const clima = new Clima(cfg);
+    for (let dia = 0; dia < 112; dia += 3) {
+      for (let h = 0; h < 24; h += 2) {
+        const e = amostra(clima, dia, h);
+        expect(e.nuvens).toBeGreaterThanOrEqual(0);
+        expect(e.nuvens).toBeLessThanOrEqual(1);
+        expect(e.precipitacao).toBeLessThanOrEqual(1);
+        expect(e.neblina).toBeLessThanOrEqual(1);
+        expect(e.vento).toBeGreaterThanOrEqual(0.35);
+        expect(e.vento).toBeLessThanOrEqual(2.6);
+        expect(e.temperatura).toBeGreaterThan(-12);
+        expect(e.temperatura).toBeLessThan(38);
+        expect(e.neve + e.chuva).toBeCloseTo(e.precipitacao, 6);
+      }
+    }
+  });
+});
+
+describe('neve', () => {
+  it('só neva no frio (temperatura abaixo do limiar + faixa)', () => {
+    const clima = new Clima(cfg);
+    for (let dia = 0; dia < 112; dia++) {
+      for (let h = 0; h < 24; h += 3) {
+        const e = amostra(clima, dia, h);
+        if (e.neve > 0.02) expect(e.temperatura).toBeLessThan(4.5 + 0.001);
+      }
+    }
+  });
+
+  it('verão não neva e o inverno neva', () => {
+    const clima = new Clima(cfg);
+    let neveVerao = 0;
+    let neveInverno = 0;
+    for (let d = 28; d < 56; d++) {
+      for (let h = 0; h < 24; h += 2) neveVerao = Math.max(neveVerao, amostra(clima, d, h).neve);
+    }
+    for (let d = 84; d < 112; d++) {
+      for (let h = 0; h < 24; h += 2) neveInverno = Math.max(neveInverno, amostra(clima, d, h).neve);
+    }
+    expect(neveVerao).toBe(0);
+    expect(neveInverno).toBeGreaterThan(0.3);
+  });
+});
+
+describe('rótulo do HUD', () => {
+  it('neve, chuva, tempestade, neblina, ventania, nublado, limpo/ensolarado', () => {
+    const base = { nuvens: 0.5, precipitacao: 0.5, neblina: 0.1, vento: 1 };
+    expect(rotuloDe(base, 0.5, 0, 0.2)).toBe('neve');
+    expect(rotuloDe({ ...base, vento: 1 }, 0, 0.5, 0.8)).toBe('chuva');
+    expect(rotuloDe({ ...base, vento: 2 }, 0, 0.5, 0.8)).toBe('tempestade');
+    expect(rotuloDe({ nuvens: 0.4, precipitacao: 0, neblina: 0.6, vento: 0.3 }, 0, 0, 0.8)).toBe('neblina');
+    expect(rotuloDe({ nuvens: 0.2, precipitacao: 0, neblina: 0.05, vento: 1.6 }, 0, 0, 0.8)).toBe('ventania');
+    expect(rotuloDe({ nuvens: 0.8, precipitacao: 0, neblina: 0.1, vento: 0.5 }, 0, 0, 0.8)).toBe('nublado');
+    expect(rotuloDe({ nuvens: 0.1, precipitacao: 0, neblina: 0.05, vento: 0.5 }, 0, 0, 1)).toBe('ensolarado');
+    expect(rotuloDe({ nuvens: 0.1, precipitacao: 0, neblina: 0.05, vento: 0.5 }, 0, 0, 0)).toBe('limpo');
+  });
+});
+
+describe('vento do clima no campo', () => {
+  it('o ambiente escala a base do vento, sem tocar nas fontes', () => {
+    const calmo = new Vento();
+    const tempestade = new Vento();
+    for (let i = 0; i < 120; i++) {
+      calmo.avancar(1 / 60);
+      tempestade.avancar(1 / 60);
+    }
+    const antes = calmo.uniformizar({ x: 0, y: 0 }).forca;
+    tempestade.ambiente = 2;
+    const depois = tempestade.uniformizar({ x: 0, y: 0 }).forca;
+    expect(antes).toBeGreaterThan(0);
+    expect(depois / antes).toBeCloseTo(2, 6);
+  });
+});

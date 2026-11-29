@@ -73,6 +73,8 @@ export interface EstadoTempo {
   nomeEstacao: string;
   diaDaEstacao: number;
   diasDaEstacao: number;
+  /** Dias do ano (mês × meses): o clima usa para achar a estação do dia anterior. */
+  diasPorAno: number;
   /** 0–24, com fração. */
   hora: number;
   /** Fração do dia com sol (0–1): 0,5 = 12 h, 0,583 = 14 h. */
@@ -345,6 +347,7 @@ export class Tempo {
       nomeEstacao: dadosEstacao.nome,
       diaDaEstacao,
       diasDaEstacao: this.diasPorMes,
+      diasPorAno: diasAno,
       hora,
       luz,
       nascer,

@@ -30,6 +30,8 @@
   "horizonte_noite": "#101a30",
   "zenite_crepusculo": "#33406e",
   "horizonte_crepusculo": "#e0865a",
+  "cor_nublado": "#8b97a2",
+  "cor_nublado_horizonte": "#c3c9cc",
   "bruma": "#dff1f7",
   "cor_estrela": "#e6eeff",
   "estrelas": 260,
