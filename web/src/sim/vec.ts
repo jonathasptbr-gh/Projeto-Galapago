@@ -25,3 +25,16 @@ export const normalized = (a: Vec2): Vec2 => {
 };
 export const same = (a: Vec2, b: Vec2): boolean => a.x === b.x && a.y === b.y;
 export const cellKey = (c: Vec2i): string => `${c.x},${c.y}`;
+
+export const orthogonal = (a: Vec2): Vec2 => ({ x: -a.y, y: a.x });
+export const angle = (a: Vec2): number => Math.atan2(a.y, a.x);
+export const fromAngle = (rad: number): Vec2 => ({ x: Math.cos(rad), y: Math.sin(rad) });
+export const rotated = (a: Vec2, rad: number): Vec2 => {
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  return { x: a.x * c - a.y * s, y: a.x * s + a.y * c };
+};
+export function wrapPi(v: number): number {
+  return ((v + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+}
+export const clamp = (v: number, min: number, max: number): number => (v < min ? min : v > max ? max : v);

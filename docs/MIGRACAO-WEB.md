@@ -63,8 +63,8 @@ paridade visual e destrava o port da `sim/`.
 | fase | entrega | estado |
 |---|---|---|
 | **1. Base fiel** | cena da mata, câmera ortográfica, caminho, lobo, build/CI | **nesta sessão** |
-| **2. Núcleo puro** | `mundo`, `trajetoria`, `gestos`, `comandos`, `camera3d`, `direcao`, `visibilidade`, `natureza`, `afinidade` + testes (57) | **em andamento**; faltam `corpo`, `adversario`, `alvos`, `vento`, `agua` |
-| **3. Combate** | `corpo`, `adversario`, `alvos` + testes; integrar ao laço | depois |
+| **2. Núcleo puro** | `mundo`, `trajetoria`, `gestos`, `comandos`, `camera3d`, `direcao`, `visibilidade`, `natureza`, `afinidade`, `alvos`, `adversario` + testes (68) | **em andamento**; faltam `corpo`, `vento`, `agua` |
+| **3. Combate** | `corpo` + testes; integrar ao laço | `adversario`/`alvos` prontos; `corpo` é a próxima |
 | **4. Apresentação** | HUD, barra, mira, trilha, perigos, efeitos, água, vento, shaders, Pixel Pass | depois |
 | **5. Gerador** | portar `malhas.gd`/`mapa.gd` e remover `cena.json` | depois |
 | **6. Produto** | PWA, save, venda interna, CI/deploy | depois |

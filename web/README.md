@@ -30,13 +30,14 @@ Base fiel da cena:
   RDP, desconto inicial, amontoados), `gestos` (um dedo, toque/duplo/segurar,
   recomeço), `comandos`, `camera3d` (ortográfica orbital, snap do Pixel Pass),
   `direcao` (8 setores), `visibilidade`, `natureza` (mapa NATUREZA: rio,
-  trilha, clareiras, árvores, troncos; RNG próprio, layout não idêntico) e
+  trilha, clareiras, árvores, troncos; RNG próprio, layout não idêntico),
   `afinidade` (temperamento × humor × vínculo → obedece/hesita/reinterpreta/
-  desobedece; Sincronia × Autonomia).
+  desobedece; Sincronia × Autonomia), `alvos` (alvos do mapa e do adversário)
+  e `adversario` (passeio, hostilidade, bote/esbarrão/cuspe/esconder).
 
-Ainda **não** portado: `corpo`, `adversario`, `alvos`, `vento`, `agua`; o
-combate, o HUD do jogo, os shaders de paridade e o gerador de malhas. O
-`cena.json` é temporário até o port de `jogo/mundo3d/natureza/malhas.gd`.
+Ainda **não** portado: `corpo` (o maior), `vento`, `agua`; o HUD do jogo, os
+shaders de paridade e o gerador de malhas. O `cena.json` é temporário até o
+port de `jogo/mundo3d/natureza/malhas.gd`.
 
 ## Arquitetura
 
