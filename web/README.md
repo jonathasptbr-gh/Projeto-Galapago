@@ -18,7 +18,7 @@ No celular: `pnpm dev --host 0.0.0.0` e abra `http://<ip>:5173/`.
 
 Base fiel da cena:
 
-- geometria/instâncias geradas pela sim (`world_gen.ts`), sem o export do Godot;
+- geometria/instâncias reais da mata exportadas do Godot (`public/data/cena.json`);
 - câmera ortográfica orbital, barra de giro, pinça e desenho de caminho;
 - `Lobo.glb` (ator provisório do build);
 - Pixel Pass opcional; **sem contorno**;
@@ -45,9 +45,9 @@ vento da sim nos shaders das folhas; campo de água (`aguaMapa`) avançando,
 recebendo os depósitos dos tiros e desenhado por textura (rio/poças); PWA
 (manifest, ícones e service worker).
 
-O `cena.json` **saiu**: `world_gen.ts` gera terreno, mata, água, pedras,
-troncos e o caminho a partir de `sim/mundo.ts` + `sim/natureza.ts` (≈14 mil
-triângulos). O lobo continua no `Lobo.glb`.
+A **cena detalhada** do Godot (mata, instâncias, cores e água) é a padrão:
+`cena.json` + `world.ts`. O `world_gen.ts` (terreno/mata low-poly a partir da
+sim) fica como alternativa experimental, **não** é o caminho do `main`.
 
 Falta: HUD completa do Godot (diagnóstico/config/legenda) e efeitos de
 impacto; a apresentação já cobre marca, carga, tiros, perigos, vento, água e PWA.
