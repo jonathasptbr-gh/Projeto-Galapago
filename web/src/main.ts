@@ -68,6 +68,9 @@ let gestoIndice = 0;
 let gestoCorpoInicio: Vec2 = v2(0, 0);
 let lastFps = 60;
 let cameraAuto = localStorage.getItem('galapago-camera-auto') !== '0';
+let cameraAutoDelay = 0;
+const CAMERA_AUTO_DELAY = 0.7;
+const CAMERA_AUTO_MIN_DIST = 56;
 
 const pointers = new Map<number, Vec2>();
 let pinching = false;
@@ -240,6 +243,7 @@ function togglePuloAuto(): void {
 
 function toggleCameraAuto(): void {
   cameraAuto = !cameraAuto;
+  cameraAutoDelay = cameraAuto ? CAMERA_AUTO_DELAY : 0;
   localStorage.setItem('galapago-camera-auto', cameraAuto ? '1' : '0');
   hud.setCameraAuto(cameraAuto);
 }
@@ -258,9 +262,14 @@ function atualizarCameraAuto(dt: number): void {
     alvo = gestoPontosMundo[gestoPontosMundo.length - 1];
   }
   if (!alvo) return;
+  // Atraso inicial: um recuo curto no começo do gesto não vira a câmera.
+  if (cameraAutoDelay > 0) {
+    cameraAutoDelay = Math.max(0, cameraAutoDelay - Math.max(0, dt));
+    return;
+  }
   const dx = alvo.x - corpo.pos.x;
   const dz = alvo.y - corpo.pos.y;
-  if (Math.hypot(dx, dz) < 4) return;
+  if (Math.hypot(dx, dz) < CAMERA_AUTO_MIN_DIST) return;
   const desejado = Math.atan2(-dx, -dz);
   const delta = wrapPi(desejado - rig.yaw);
   if (Math.abs(delta) < 0.0005) return;
@@ -441,6 +450,7 @@ function onDown(e: PointerEvent): void {
   gestoCorpoInicio = corpo ? { ...corpo.pos } : v2(0, 0);
   gestoPontosMundo = [];
   gestoIndice = 0;
+  cameraAutoDelay = CAMERA_AUTO_DELAY;
   gestos.iniciar(e.pointerId, { x: e.clientX, y: e.clientY }, nowMs(), gestoCorpoInicio);
 }
 
@@ -460,6 +470,7 @@ function onMove(e: PointerEvent): void {
       gestoCorpoInicio = corpo ? { ...corpo.pos } : v2(0, 0);
       gestoPontosMundo = [];
       gestoIndice = 0;
+      cameraAutoDelay = CAMERA_AUTO_DELAY;
       gestos.recomecar(p, nowMs());
       tracoStarted = false;
     }
