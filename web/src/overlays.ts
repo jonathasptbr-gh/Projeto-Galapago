@@ -95,7 +95,11 @@ export class Overlays {
     }
 
     for (let i = 0; i < 8; i++) {
-      const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28), hazardMaterial());
+      const circle = new THREE.CircleGeometry(1, 28);
+      const plane = new THREE.PlaneGeometry(1, 1);
+      const m = new THREE.Mesh(circle, hazardMaterial());
+      m.userData.circle = circle;
+      m.userData.plane = plane;
       m.rotation.x = -Math.PI / 2;
       m.visible = false;
       m.renderOrder = 2;
@@ -198,13 +202,13 @@ export class Overlays {
     const l = local(p.pos);
     const y = ground(p.pos) + 0.055;
     if (p.forma === 'circulo') {
-      m.geometry = new THREE.CircleGeometry(1, 32);
+      m.geometry = m.userData.circle as THREE.BufferGeometry;
       m.rotation.set(-Math.PI / 2, 0, 0);
       m.position.set(l.x, y, l.z);
       m.scale.setScalar(Math.max(0.1, p.raio / 32));
       return;
     }
-    m.geometry = new THREE.PlaneGeometry(1, 1);
+    m.geometry = m.userData.plane as THREE.BufferGeometry;
     m.rotation.set(-Math.PI / 2, 0, 0);
     const len = p.forma === 'linha' ? p.alcance : p.alcance;
     const wid = p.forma === 'linha' ? Math.max(0.3, p.largura / 32) : Math.max(0.3, p.largura / 32);
