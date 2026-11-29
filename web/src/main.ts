@@ -60,8 +60,9 @@ let time = 0;
 let fpsAcc = 0;
 let fpsFrames = 0;
 let tracoStarted = false;
-let gestoOrigem: Vec2 = v2(0, 0);
-let gestoOffset: Vec2 | null = null;
+let gestoPontosMundo: Vec2[] = [];
+let gestoIndice = 0;
+let gestoCorpoInicio: Vec2 = v2(0, 0);
 let lastFps = 60;
 
 const pointers = new Map<number, Vec2>();
@@ -90,21 +91,30 @@ function pontosMundo(screen: Vec2[]): Vec2[] {
   return screen.map((p) => mundoDeTela(p));
 }
 
-/** Pontos do traço no chão, ancorados no corpo (não no primeiro toque). */
+/**
+ * Traço FIXO no chão: cada novo ponto de tela entra como DELTA de mundo a partir
+ * do ponto anterior. O primeiro ponto nasce no corpo, não no dedo. Como a
+ * câmera acompanha o animal, converter a tela absoluta a cada quadro moveria o
+ * traço; acumular os deltas mantém o desenho parado no chão.
+ */
 function pontosMundoGest(): Vec2[] {
   if (!gestos) return [];
   const screen = gestos.pontos();
-  if (!screen.length) return [];
-  if (!gestoOffset) {
-    if (corpo) gestoOrigem = { ...corpo.pos };
-    const p0 = mundoDeTela(screen[0]);
-    gestoOffset = { x: gestoOrigem.x - p0.x, y: gestoOrigem.y - p0.y };
+  while (gestoIndice < screen.length) {
+    const i = gestoIndice;
+    let world: Vec2;
+    if (i === 0) {
+      world = { ...gestoCorpoInicio };
+    } else {
+      const a = mundoDeTela(screen[i - 1]);
+      const b = mundoDeTela(screen[i]);
+      const last = gestoPontosMundo[gestoPontosMundo.length - 1] ?? gestoCorpoInicio;
+      world = { x: last.x + (b.x - a.x), y: last.y + (b.y - a.y) };
+    }
+    gestoPontosMundo.push(world);
+    gestoIndice = i + 1;
   }
-  const off = gestoOffset;
-  return screen.map((p) => {
-    const w = mundoDeTela(p);
-    return { x: w.x + off.x, y: w.y + off.y };
-  });
+  return gestoPontosMundo;
 }
 
 function snapshot(): string {
@@ -388,12 +398,14 @@ function onDown(e: PointerEvent): void {
     pinchHeight = rig.height;
     gestos = new Gestos(gestosJson.limiares as never);
     tracoStarted = false;
-    gestoOffset = null;
+    gestoPontosMundo = [];
+    gestoIndice = 0;
     return;
   }
-  gestoOrigem = corpo ? { ...corpo.pos } : v2(0, 0);
-  gestoOffset = null;
-  gestos.iniciar(e.pointerId, { x: e.clientX, y: e.clientY }, nowMs(), gestoOrigem);
+  gestoCorpoInicio = corpo ? { ...corpo.pos } : v2(0, 0);
+  gestoPontosMundo = [];
+  gestoIndice = 0;
+  gestos.iniciar(e.pointerId, { x: e.clientX, y: e.clientY }, nowMs(), gestoCorpoInicio);
 }
 
 function onMove(e: PointerEvent): void {
@@ -409,8 +421,9 @@ function onMove(e: PointerEvent): void {
     const min = gestosJson.limiares.desenho_min_px;
     const p = { x: e.clientX, y: e.clientY };
     if (Math.hypot(p.x - gestos.inicio().x, p.y - gestos.inicio().y) > min) {
-      gestoOrigem = corpo ? { ...corpo.pos } : v2(0, 0);
-      gestoOffset = null;
+      gestoCorpoInicio = corpo ? { ...corpo.pos } : v2(0, 0);
+      gestoPontosMundo = [];
+      gestoIndice = 0;
       gestos.recomecar(p, nowMs());
       tracoStarted = false;
     }
