@@ -106,7 +106,12 @@ func test_passo_nao_muda_o_rio_e_o_deposito_muda_a_textura() -> void:
 	checar(molhadas > 0, "há células com água dinâmica")
 	var pocas: MeshInstance3D = m.mata._agua_rio.get_node("Pocas")
 	checar(pocas.mesh.get_surface_count() > 0, "a malha de poças é reconstruída com o depósito")
-	igual(pocas.mesh.surface_get_array_len(0), molhadas * 6, "6 vértices por célula molhada")
+	# o patch contínuo usa 0,5 unidade (4 quadras por célula) + 1 célula de
+	# folga; ele cobre as células molhadas e sobra para a borda orgânica.
+	checar(pocas.mesh.surface_get_array_len(0) >= molhadas * 6,
+		"o patch de poças cobre as células molhadas")
+	checar(pocas.mesh.get_aabb().size.x > 0.0 and pocas.mesh.get_aabb().size.z > 0.0,
+		"o patch de poças tem área")
 	# a cena continua inteira
 	checar(is_instance_valid(m.mata), "a mata continua na cena")
 	checar(m.mata.get_child_count() > 0, "a mata não perdeu os filhos")

@@ -161,8 +161,29 @@ func test_evapora_agua_parada() -> void:
 	g.definir_agua(Vector2i(0, 0), 0.2)
 	for i in range(200):
 		g.passo(0.05)
-	# 10 s a 0,012/s: 0,2 − 0,12
-	perto(g.agua[0], 0.08, 0.001, "a água parada evapora devagar")
+	# 10 s na taxa do PADRAO (0,006/s → 0,2 − 0,06). A taxa mora no PADRAO e no
+	# dados/agua.json: a poça do tiro precisa durar alguns segundos.
+	perto(g.agua[0], 0.2 - Agua.EVAPORA * 10.0, 0.001, "a água parada evapora devagar")
+
+
+## LÂMINA FINA NÃO ESCORRE (ESCOA_MIN): é o que segura a poça da bola na terra
+## plana por alguns segundos, em vez de a espalhar até virar um filme e sumir.
+func test_lamina_fina_nao_escorre_e_a_funda_escorre() -> void:
+	var g := Agua.new(3, 1, _sem_evap())
+	g.definir_agua(Vector2i(1, 0), Agua.ESCOA_MIN * 0.5)
+	for i in range(40):
+		g.passo(0.05)
+	perto(g.agua[1], Agua.ESCOA_MIN * 0.5, 0.000001, "a lâmina fina fica parada")
+	igual(g.agua[0], 0.0, "não vaza para a vizinha")
+	igual(g.agua[2], 0.0, "não vaza para a vizinha")
+	# acima do limiar, escorre: a água da célula desce para as vizinhas de chão
+	# igual (superfície plana) e se reparte
+	var f := Agua.new(3, 1, _sem_evap())
+	f.definir_agua(Vector2i(1, 0), Agua.ESCOA_MIN * 4.0)
+	for i in range(20):
+		f.passo(0.05)
+	checar(f.agua[0] > 0.0 and f.agua[2] > 0.0, "a lâmina funda escorre para os lados")
+	checar(f.agua[1] < Agua.ESCOA_MIN * 4.0, "e a célula central esvazia")
 
 
 func test_umido_seca_devagar_e_margem_nao_seca() -> void:
@@ -170,15 +191,19 @@ func test_umido_seca_devagar_e_margem_nao_seca() -> void:
 	g.definir_agua(Vector2i(0, 0), 0.04)
 	g.passo(0.05)
 	checar(g.umidade[0] > 0.9, "a água encharca o chão na hora")
-	for i in range(80):
+	# a umidade acompanha a lâmina (a/ENCHARCA) e depois seca a 0,08/s
+	for i in range(40):
 		g.passo(0.05)
 	var u1: float = g.umidade[0]
-	perto(g.agua[0], 0.0, 0.000001, "a poça de 0,04 secou em 4 s")
-	for i in range(120):
+	checar(u1 > 0.3, "com a poça ainda rasa o chão segue encharcado")
+	for i in range(60):
 		g.passo(0.05)
 	var u2: float = g.umidade[0]
-	checar(u1 > 0.1 and u2 > 0.0, "o chão úmido ainda guarda umidade")
+	checar(u2 > 0.0, "o chão úmido ainda guarda umidade")
 	checar(u2 < u1, "a umidade seca devagar")
+	for i in range(160):
+		g.passo(0.05)
+	perto(g.agua[0], 0.0, 0.000001, "a poça de 0,04 secou")
 	for i in range(400):
 		g.passo(0.05)
 	perto(g.umidade[0], 0.0, 0.000001, "o chão seca de vez")
@@ -246,13 +271,14 @@ func test_fonte_enche() -> void:
 	g.fonte(Vector2i(0, 0), 0.5)
 	for i in range(40):
 		g.passo(0.05)
-	# 2 s a 0,5/s menos 2 s de evaporação (0,012/s)
-	perto(g.agua[0], 0.976, 0.002, "a fonte enche no ritmo pedido")
+	# 2 s a 0,5/s menos 2 s de evaporação (a taxa do PADRAO)
+	perto(g.agua[0], 2.0 * 0.5 - Agua.EVAPORA * 2.0, 0.002, "a fonte enche no ritmo pedido")
 	g.fonte(Vector2i(0, 0), 0.0)
 	checar(g.fontes.is_empty(), "fonte 0 remove")
+	var antes: float = g.agua[0]
 	for i in range(40):
 		g.passo(0.05)
-	checar(g.agua[0] < 0.976, "sem fonte a água evapora")
+	checar(g.agua[0] < antes, "sem fonte a água evapora")
 
 
 func test_passo_invalido_nao_muda_nada() -> void:
@@ -300,6 +326,11 @@ func _subpasso_completo(g: RefCounted, dt: float) -> void:
 		for x in range(w):
 			var i := y * w + x
 			if g.rios.has(i):
+				continue
+			# MESMA regra do passo real: lâmina fina não escorre.
+			if g.agua[i] < Agua.ESCOA_MIN:
+				for k in range(4):
+					g.canos[i * 4 + k] = 0.0
 				continue
 			var s: float = g.chao[i] + g.agua[i]
 			var soma := 0.0

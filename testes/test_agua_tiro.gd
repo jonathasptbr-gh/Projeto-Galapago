@@ -217,3 +217,39 @@ func test_deposito_vira_agua_no_campo() -> void:
 	checar(float(agua.agua[agua.indice(cel)]) > 0.0, "a célula do depósito ficou molhada")
 	checar(agua.versao > versao0, "o campo mudou de versão (o desenho reenvia a textura)")
 	checar(agua.total() > antes, "o depósito entrou no total do campo")
+
+
+## A BOLA DE ÁGUA CAI NO PONTO MARCADO: o destino do caminho encurta o voo
+## (o `_disparar_carga` passa a distância ao `_atirar`); a pedra continua indo
+## até o alcance máximo, sem depósito.
+func test_bola_de_agua_cai_no_ponto_marcado_e_a_pedra_nao() -> void:
+	var m := _mundo()
+	var c := _corpo()
+	c.carga_tiro_s = 0.0
+	var destino: Vector2 = c.pos + Vector2(0, 100)
+	checar(c.tracar(PackedVector2Array([c.pos, destino]), m, true, []).begins_with("ok"),
+		"caminho curto para marcar o chão")
+	igual(c.comandar({"acao": "tiro"}, m, []), "ok: tiro", "o tiro instantâneo sai no comando")
+	var ef := _efeito_tiro(c)
+	checar(not ef.is_empty(), "o projétil existe")
+	if not ef.is_empty():
+		perto(float(ef["alcance"]), 100.0, 0.01, "o voo da água termina no ponto marcado")
+	_rodar(c, m, 0.5)
+	var dep: Array = c.drenar_depositos()
+	igual(dep.size(), 1, "a bola deixou UM depósito no ponto marcado")
+	if dep.size() == 1:
+		var d: Vector2 = Vector2(dep[0]["pos"])
+		checar(d.distance_to(c.pos) > 85.0 and d.distance_to(c.pos) < 130.0,
+			"o depósito caiu perto dos 100 px marcados (%.1f)" % d.distance_to(c.pos))
+	# PEDRA: mesmo caminho, sem encurtar o voo e sem depósito
+	var p := _corpo()
+	p.definir_tiro_agua(false)
+	p.carga_tiro_s = 0.0
+	checar(p.tracar(PackedVector2Array([p.pos, destino]), m, true, []).begins_with("ok"),
+		"mesmo caminho para a pedra")
+	p.comandar({"acao": "tiro"}, m, [])
+	var efp := _efeito_tiro(p)
+	if not efp.is_empty():
+		perto(float(efp["alcance"]), 280.0, 0.01, "a pedra mantém o alcance de 280")
+	_rodar(p, m, 1.0)
+	igual(p.drenar_depositos().size(), 0, "a pedra não deposita água")

@@ -52,6 +52,15 @@ do que a célula tem. Não é fluido: é física mínima barata e determinístic
 | `total()` | soma das profundidades (rio incluído). |
 | `versao` | incrementa quando o campo muda; o desenho só reenvia a textura então. |
 
+**Água parada não escorre (`ESCOA_MIN` 0,03):** a célula com lâmina mais rasa
+que 3 cm não abre cano nenhum — é a "tensão superficial" da física mínima. Sem
+ela a poça da bola se espalhava pela terra plana até virar um filme de
+sub-milímetro e sumia em menos de 1 s (parecia um piscar). Com ela a bola de
+0,35 fica numa lâmina contínua de ~10 células por ~4–5 s até evaporar, e a
+lâmina mais funda (fonte, rampa) escorre normalmente. A evaporação da água
+parada é **0,006/s** (`dados/agua.json` → `campo.evaporacao`); o chão úmido
+seca a 0,08/s, mais devagar que a lâmina.
+
 **Desempenho:** só as células ativas (com água, umidade ou fonte) são
 iteradas; rio e terra seca ficam de fora. Medido no mapa 46×62: **0,001 ms**
 por passo com só o rio (0 células ativas) e **0,37 ms** com 150 células
@@ -74,21 +83,37 @@ ativas; o mapa não paga nada quando o córrego está parado.
 
 - **Textura de campo** 46×62, RGBA8: R = profundidade × 2; G/B = fluxo
   x/z codificado em 0,5 + 0,5·escala; A = umidade. Filtro linear; o desenho
-  só reenvia quando `versao` muda.
+  só reenvia quando `versao` muda. O material das poças lê uma segunda
+  textura, `campo_poca`: a mesma grade **filtrada 3×3 e sem o rio fixo**. O
+  modelo de canos alterna célula a célula (a água bate e volta); cru, ele
+  desenharia um xadrez de círculos — filtrado, é UMA lâmina com borda
+  orgânica, e a poça acaba no banco em vez de brigar com a fita do rio.
 - **Riacho:** fita que segue `rio_x(z)` e `largura_rio(z)`, em
-  `SUPERFICIE_RIO`; UV.x -1..1 dá a borda. O fragmento descarta perto da
-  borda com ruído (borda orgânica), pinta espuma na beirada, escurece com a
-  profundidade e corre filetes na direção do fluxo.
+  `SUPERFICIE_RIO`; UV.x -1..1 dá a borda. A espuma de margem é contínua nos
+  DOIS lados (`smoothstep(0,84, 0,99)` + ruído) e o fragmento descarta um
+  pouco além dela com ruído (borda orgânica). A amostra do campo é puxada
+  para dentro do canal (`−lado·UV.x·0,55`) para a fita não clarear de um lado
+  só: a célula do campo é quadrada e a fita é lisa.
+- **Filetes:** correm AO LONGO da correnteza. A fita já tem UV própria (UV.y é
+  o rio abaixo, UV.x é a travessa), então o ruído anisotrópico (devagar no
+  sentido da água, depressa na travessa) desenha riscos compridos e paralelos
+  ao fluxo — não fileiras atravessadas. A poça rasa e parada não pinta
+  correnteza.
+- **Ondulação e brilho:** a frente de onda de vértice e as faixas de brilho
+  viajam na direção do `fluxo` (a tangente do canal), não na do vento. O
+  vento (`vento_direcao`/`forca`/`tempo`) só dá a intensidade da ondulação e
+  o brilho da água parada; o campo de vento não muda a regra da água.
 - **Poças:** a malha é reconstruída só com as células de TERRA que têm
-  `agua > 0` (o rio fixo fica de fora; a margem úmida é do solo). Cada quadra
-  guarda o centro da célula na UV; o vértice sobe pela profundidade e o
-  fragmento recorta um contorno orgânico. Sem água dinâmica a malha fica
-  vazia: nenhum fragmento de poça é desenhado.
+  `agua > 0` (o rio fixo fica de fora; a margem úmida é do solo) e as
+  vizinhas de 1 célula (a folga da borda filtrada) — quadras de 0,5 unidade,
+  cobertura compacta (o custo acompanha a poça, não o mapa). O vértice sobe a
+  profundidade do campo filtrado e o fragmento descarta abaixo do `limiar`
+  (0,005) com ruído: a borda é o limiar, não um recorte por célula. Sem água
+  dinâmica a malha fica vazia. A cor da lâmina é a escala rasa→funda em
+  0,004..0,030 (a poça é rasa; sem isso saía leite).
 - **Chão úmido:** o `natural.gdshader` já tinha `usar_umidade`; o `mapa.gd`
   liga e entrega a mesma textura. O chão escurece e fica menos áspero onde
-  molhou.
-- **Vento:** a superfície ondula de leve com `vento_direcao`/`vento_forca`/
-  `vento_tempo`; o campo de vento não muda a regra da água.
+  molhou (até 40% mais escuro) e seca a 0,08/s.
 - Opaco, sem transparência, sem SSR/refração; compila no Mobile e no
   Compatibility. As duas malhas não projetam sombra.
 
@@ -100,22 +125,41 @@ ativas; o mapa não paga nada quando o córrego está parado.
   o raio do respingo é `tiro_agua_raio` 0,9 × `tiro_carga_agua_raio_x` 1,4.
   Os números do tiro moram em `dados/acoes.json` (`combate`); a seção `bola`
   de `dados/agua.json` é a referência de projeto das habilidades de água.
-- No fim do voo (acerto ou alcance), o projétil deposita no campo; o `main`
-  converte o ponto em célula e chama `agua.adicionar_agua`. O empurrão, o
-  alcance, a recarga e o acerto no alvo continuam os mesmos.
-- A água depositada escorre, empoça e evapora; se cair no rio, o rio leva e o
-  nível não sobe.
+- **A bola cai no PONTO MARCADO:** o `_disparar_carga` mede a distância até o
+  fim do caminho (ou até o alvo vivo, que pode andar) e o `_atirar` encurta o
+  `alcance` da ÁGUA até lá (nunca além do alcance da carga). Antes ela voava
+  o alcance máximo e caía além da marca; agora o depósito sai onde o dedo
+  terminou — com o alvo vivo, o empurrão/acerto manda. A **pedra** ignora a
+  distância: continua indo até o alcance máximo e não deposita.
+- No fim do voo (acerto, ponto marcado ou alcance), o projétil deposita no
+  campo; o `main` converte o ponto em célula e chama `agua.adicionar_agua`
+  (`volume` 0,35 · `raio` 0,9 no tiro base). O empurrão, o raio e a recarga
+  continuam os mesmos.
+- A água depositada empoça numa lâmina contínua por ~4–5 s (0,006/s de
+  evaporação; a lâmina fina não escorre) e o chão fica úmido mais tempo; se
+  cair no rio, o rio leva e o nível não sobe.
 
 ## Verificação
 
-- `testes/test_agua.gd`: conservação, rampa/poça, parede, rio/sorvedouro,
-  evaporação, umidade, determinismo, despejo e equivalência do conjunto ativo.
-- `testes/test_natureza_agua.gd`: o mapa monta o rio fixo, vaus secos, fluxo
-  unitário e margens.
-- `testes/test_agua_jogo.gd`: o jogo monta o campo, liga o chão úmido e a
-  textura, e o passo não muda o rio.
-- `testes/test_agua_tiro.gd`: carga vira volume, acerto/alcance deposita,
-  pedra não deposita.
-- Oráculo: `DEMO_ARGS="" tools/quadros.sh 30 ~/tmp/agua/quadros`; abrir os
-  PNG do riacho. A poça do tiro é avaliada no aparelho (o mapa denso é caro no
-  softpipe local).
+- `testes/test_agua.gd` (15): conservação, rampa/poça, parede,
+  rio/sorvedouro, evaporação na taxa nova, **lâmina fina não escorre**, chão
+  úmido secando, determinismo, despejo e equivalência do conjunto ativo.
+- `testes/test_natureza_agua.gd` (3): o mapa monta o rio fixo, vaus secos,
+  fluxo unitário e margens.
+- `testes/test_agua_jogo.gd` (2): o jogo monta o campo, liga o chão úmido e a
+  textura, a malha de poças é contínua e o passo não muda o rio.
+- `testes/test_agua_tiro.gd` (7): carga vira volume, acerto/fim do alcance
+  deposita, a água cai no ponto marcado e a pedra mantém o alcance e não
+  deposita.
+- **Cena leve de captura** `testes/cena_agua.tscn` (+ `cena_agua.gd`, fora do
+  jogo): monta `Natureza.agua_mapa` + `AguaRio` num palco mínimo, com os modos
+  `rio` (vento de través, de propósito, para provar que onda/filetes/espuma
+  seguem a correnteza), `poca`, `poca_topo` e `poca_depois` (o chão úmido
+  depois que a lâmina secou). Custa ~0,7 s/quadro em 360×640 no softpipe — o
+  mapa denso não entra:
+  `xvfb-run -a -s "-screen 0 360x640x24" godot --path . --rendering-method
+  gl_compatibility --rendering-driver opengl3 --resolution 360x640
+  --write-movie ~/tmp/agua/q.png --fixed-fps 10 --quit-after 12
+  --scene res://testes/cena_agua.tscn -- --agua-cena=rio`.
+- No jogo inteiro: `DEMO_ARGS="" tools/quadros.sh 30 ~/tmp/agua/quadros` (o
+  mapa denso é caro no softpipe local).

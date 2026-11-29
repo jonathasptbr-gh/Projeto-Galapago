@@ -758,6 +758,9 @@ func test_toque_carrega_e_dispara_sozinho_no_fim_do_caminho() -> void:
 	var s := _setup(MAPA)
 	var m: RefCounted = s[0]
 	var c: RefCounted = s[1]
+	# A PEDRA mantém o alcance máximo da carga; a BOLA DE ÁGUA cai no ponto
+	# marcado (o alcance encurta) e isso é coberto em test_agua_tiro.gd.
+	c.definir_tiro_agua(false)
 	perto(c.carga_tiro_s, 0.5, 0.001, "o padrão da carga vem do JSON (0,5 s)")
 	c.comandar({"acao": "mover", "pontos": PackedVector2Array([Vector2(240, 48)])}, m, [])
 	var toque: Vector2 = c.pos + Vector2(0, 100)  # para baixo (o fim do caminho é +x)
@@ -800,6 +803,9 @@ func test_carga_de_um_e_meio_segundo_e_o_tiro_maximo() -> void:
 	var s := _setup(MAPA)
 	var m: RefCounted = s[0]
 	var c: RefCounted = s[1]
+	# A PEDRA mantém o alcance máximo da carga; a BOLA DE ÁGUA cai no ponto
+	# marcado (o alcance encurta) e isso é coberto em test_agua_tiro.gd.
+	c.definir_tiro_agua(false)
 	perto(c.tiro_carga_max_s(), 1.5, 0.001, "o teto do slider vem do JSON (1,5 s)")
 	c.carga_tiro_s = 1.5
 	c.comandar({"acao": "mover", "pontos": PackedVector2Array([Vector2(240, 48)])}, m, [])
@@ -825,6 +831,9 @@ func test_carga_de_tres_quartos_de_segundo_escala_no_meio() -> void:
 	var s := _setup(MAPA)
 	var m: RefCounted = s[0]
 	var c: RefCounted = s[1]
+	# A PEDRA mantém o alcance máximo da carga; a BOLA DE ÁGUA cai no ponto
+	# marcado (o alcance encurta) e isso é coberto em test_agua_tiro.gd.
+	c.definir_tiro_agua(false)
 	c.carga_tiro_s = 0.75
 	c.comandar({"acao": "mover", "pontos": PackedVector2Array([Vector2(240, 48)])}, m, [])
 	igual(c.comandar({"acao": "tiro", "alvo": c.pos + Vector2(0, 100)}, m, []), "ok: carregando", "carrega")
@@ -849,6 +858,9 @@ func test_carga_zero_dispara_na_hora_com_o_tiro_base() -> void:
 	var s := _setup(MAPA)
 	var m: RefCounted = s[0]
 	var c: RefCounted = s[1]
+	# A PEDRA mantém o alcance máximo da carga; a BOLA DE ÁGUA cai no ponto
+	# marcado (o alcance encurta) e isso é coberto em test_agua_tiro.gd.
+	c.definir_tiro_agua(false)
 	c.carga_tiro_s = 0.0
 	c.comandar({"acao": "mover", "pontos": PackedVector2Array([Vector2(240, 48)])}, m, [])
 	c.drenar_eventos()
@@ -897,6 +909,9 @@ func test_slider_muda_o_proximo_tiro_sem_quebrar_a_carga_em_curso() -> void:
 	var s := _setup(MAPA)
 	var m: RefCounted = s[0]
 	var c: RefCounted = s[1]
+	# A PEDRA mantém o alcance máximo da carga; a BOLA DE ÁGUA cai no ponto
+	# marcado (o alcance encurta) e isso é coberto em test_agua_tiro.gd.
+	c.definir_tiro_agua(false)
 	c.comandar({"acao": "mover", "pontos": PackedVector2Array([Vector2(240, 48)])}, m, [])
 	igual(c.comandar({"acao": "tiro", "alvo": c.pos + Vector2(0, 100)}, m, []), "ok: carregando", "carrega com 0,5 s")
 	_rodar(c, m, 0.2)

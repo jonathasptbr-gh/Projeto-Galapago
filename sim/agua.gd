@@ -47,11 +47,15 @@ const SUBPASSO_MAX := 0.05
 ## Piso do subpasso: cfg absurdo não faz o passo virar milhões de subpassos.
 const SUBPASSO_MIN := 0.001
 ## Evaporação (unidades/s) e profundidade abaixo da qual a célula seca.
-const EVAPORA := 0.012
+const EVAPORA := 0.006
 const SECO := 0.002
 ## Fluxo (unidades³/s) a partir do qual a água conta como correnteza (evapora
 ## só 15% do normal).
 const CORRENTE := 0.25
+## Profundidade mínima para uma célula ESCOAR (unidades): a lâmina fina fica
+## parada (tensão superficial da "física mínima"). Sem isto a poça da bola
+## espalha até virar um filme de sub-milímetro e some em menos de 1 s.
+const ESCOA_MIN := 0.030
 ## Quanto de água deixa o chão totalmente úmido, e quanto a umidade seca por s.
 const ENCHARCA := 0.04
 const SECA_UMIDADE := 0.08
@@ -65,7 +69,7 @@ const MIN_DIR := 0.0001
 ## Reserva do JSON (mesmos valores), usada com cfg ausente, parcial ou inválido.
 const PADRAO := {
 	"campo": {
-		"evaporacao": 0.012,
+		"evaporacao": 0.006,
 		"margem_umidade": 0.55,
 		"margem_raio": 1.0,
 		"subpasso_max": 0.05,
@@ -314,6 +318,11 @@ func _subpasso(dt: float) -> bool:
 		if rios.has(i):
 			continue
 		var base := i * 4
+		if agua[i] < ESCOA_MIN:
+			# lâmina fina: não escorre (o cano é zerado e a célula segura a água)
+			for k in range(4):
+				canos[base + k] = 0.0
+			continue
 		var s := chao[i] + agua[i]
 		var soma := 0.0
 		for k in range(4):

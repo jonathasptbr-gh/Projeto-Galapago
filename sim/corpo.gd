@@ -949,14 +949,18 @@ func _cmd_tiro(_cmd: Dictionary, alvos: Array) -> String:
 ## Cria o projétil. Quem chama decide a direção; `carga` (0..1) escala `raio`,
 ## `alcance` e `empurrao` do efeito. O tiro do TOQUE passa
 ## `carga_tiro_s / tiro_carga_max_s()`: 0 = tiro BASE, 1 = tiro MÁXIMO.
-func _atirar(dir: Vector2, carga := 0.0) -> void:
+## `distancia` (px) é a distância ATÉ O PONTO MARCADO: >= 0 encurta o voo da
+## BOLA DE ÁGUA (ela cai onde o dedo terminou, ou no alvo vivo), nunca além do
+## alcance máximo; -1 = sem destino (o tiro vai até o alcance). A PEDRA ignora.
+func _atirar(dir: Vector2, carga := 0.0, distancia := -1.0) -> void:
 	var c := clampf(carga, 0.0, 1.0)
+	var alcance := float(_combate.get("tiro_alcance", 280.0)) * _escala_carga(c, "tiro_carga_alcance_x")
 	var e := {
 		"tipo": "tiro", "pos": pos, "dir": dir,
 		"elemento": "agua" if tiro_agua else "pedra",
 		"raio": float(_combate.get("tiro_raio", 9.0)) * _escala_carga(c, "tiro_carga_raio_x"),
 		"andado": 0.0,
-		"alcance": float(_combate.get("tiro_alcance", 280.0)) * _escala_carga(c, "tiro_carga_alcance_x"),
+		"alcance": alcance,
 		"empurrao": float(_combate.get("tiro_empurrao", 24.0)) * _escala_carga(c, "tiro_carga_empurrao_x"),
 		"velocidade": float(_combate.get("tiro_velocidade", 420.0)),
 	}
@@ -967,6 +971,11 @@ func _atirar(dir: Vector2, carga := 0.0) -> void:
 			* _escala_carga(c, "tiro_carga_agua_x"))
 		e["agua_raio"] = (float(_combate.get("tiro_agua_raio", 0.9))
 			* _escala_carga(c, "tiro_carga_agua_raio_x"))
+		# o destino marcado encurta o voo; nunca além do alcance. `distancia`
+		# 0 (destino em cima do corpo) também vale: a bola cai ali, não no
+		# alcance máximo.
+		if distancia >= 0.0:
+			e["alcance"] = minf(alcance, distancia)
 	efeitos.append(e)
 
 
@@ -1070,18 +1079,24 @@ func _zerar_carga() -> void:
 ## zera a carga.
 func _disparar_carga(alvos: Array) -> void:
 	var dir := Vector2.ZERO
+	# BOLA DE ÁGUA: a distância até o PONTO MARCADO é o alcance do voo; a bola
+	# cai ONDE O DEDO TERMINOU, não no alcance máximo da pedra. Alvo vivo manda
+	# (ele pode andar); sem alvo, o destino capturado no começo da carga.
+	var distancia := -1.0
 	if _carga_alvo_id != "":
 		var a := Alvos.por_id(alvos, _carga_alvo_id)
 		if not a.is_empty():
 			dir = Vector2(a["pos"]) - pos
+			distancia = dir.length()
 	if dir.length() < 0.5 and _carga_tem_destino:
 		dir = _carga_destino - pos
+		distancia = dir.length()
 	if dir.length() < 0.5:
 		dir = olhar
 	if dir.length() < 0.01:
 		dir = Vector2.RIGHT
 	dir = dir.normalized()
-	_atirar(dir, clampf(carga_tiro_s / tiro_carga_max_s(), 0.0, 1.0))
+	_atirar(dir, clampf(carga_tiro_s / tiro_carga_max_s(), 0.0, 1.0), distancia)
 	olhar = dir
 	_recargas["tiro"] = float(_combate.get("tiro_recarga_s", 1.0))
 	_pausa_t = maxf(_pausa_t, float(_combate.get("tiro_pausa_s", 0.25)))

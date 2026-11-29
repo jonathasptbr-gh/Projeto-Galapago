@@ -3,6 +3,45 @@
 > Apêndice: a entrada mais nova em cima. Uma seção por versão, escrita uma vez
 > no lote. Lê-se por `grep`, nunca inteiro.
 
+## v0.48.1 — água do riacho, poça e bola coerentes (2026-11-28)
+
+- **Riacho (correção):** a fita do `agua.gdshader` passou a amostrar o campo
+  puxado para dentro do canal (a célula do campo é quadrada e a fita é lisa;
+  sem isso a borda clareava de um lado só), a espuma de margem ficou contínua e
+  estreita nos DOIS lados (faixa 0,84–0,99 da meia-largura, mistura 0,34) e os
+  filetes viraram ruído anisotrópico na UV da própria fita (UV.y é o rio
+  abaixo): riscos compridos e paralelos à correnteza, não fileiras atravessadas.
+  A onda de vértice e o brilho viajam na direção do `fluxo` (tangente do canal);
+  o vento só modula a intensidade e o brilho da água parada.
+- **Poça (correção):** UMA lâmina contínua no impacto. A malha de poças
+  (`jogo/mundo3d/natureza/agua_rio.gd`) é reconstruída em quadras de 0,5 unidade
+  só nas células molhadas + 1 vizinha (o custo acompanha a poça, não o mapa; sem
+  o AABB inteiro nem as células do rio, que brigavam com a fita). O desenho lê
+  `campo_poca`, a mesma grade filtrada 3×3 e SEM o rio fixo: o xadrez de células
+  do modelo de canos virava círculos; filtrado, é uma lâmina com borda orgânica
+  (limiar 0,005 + ruído). Cor da poça na escala 0,004–0,030 (sem isso saía
+  leite) e sem filete/brilho de correnteza nela.
+- **A bola cai no ponto marcado (correção):** `sim/corpo.gd`
+  (`_disparar_carga`/`_atirar`) mede a distância até o fim do caminho — ou até o
+  alvo vivo — e encurta o `alcance` da ÁGUA até lá, nunca além do alcance da
+  carga; o caso de destino em cima do corpo (0 px) também encurta (antes ia ao
+  máximo). A PEDRA continua indo até o alcance máximo e não deposita.
+- **A poça dura ~4–5 s:** `ESCOA_MIN` 0,03 (lâmina fina não escorre: antes a
+  água espalhava pela terra plana até virar filme de sub-milímetro e sumia em
+  menos de 1 s) e `campo.evaporacao` 0,012 → **0,006** em `dados/agua.json`
+  (PADRAO e JSON na mesma taxa); o chão úmido segue secando a 0,08/s. O rio é
+  fixo e não mudou.
+- **Testes ajustados:** `test_agua.gd` (nova regra da lâmina fina e taxas de
+  evaporação; 15), `test_corpo.gd` (a escala do alcance pela carga é medida na
+  PEDRA, já que a água encurta no ponto marcado), `test_agua_tiro.gd` (o ponto
+  marcado e a pedra), `test_agua_jogo.gd` (a malha contínua).
+- **Verificação:** `tools/testes.sh` **264 testes, 0 falhas**, parser **63/0**;
+  cena leve `testes/cena_agua.tscn` (+ `cena_agua.gd`, fora do jogo) a 360×640
+  (~0,7 s/quadro no softpipe) para ver o riacho e a poça sem o mapa denso;
+  quadros abertos: rio com espuma nos dois lados e filetes acompanhando o canal;
+  poça contínua (sem quadrado nem círculos) e o chão úmido depois que a lâmina
+  secou.
+
 ## v0.48.0 — água de grade no riacho e bola de água (2026-11-28)
 
 - **Campo puro de água** (`sim/agua.gd` + `dados/agua.json`): água de grade com

@@ -1,7 +1,7 @@
 # Gestos e ações — como a criatura se move e age
 
 > Regra toda em `sim/` (testada) e nas tabelas `dados/gestos.json` +
-> `dados/acoes.json` (editáveis); `jogo/` lê os contatos e desenha. **v0.48.0.**
+> `dados/acoes.json` (editáveis); `jogo/` lê os contatos e desenha. **v0.48.1.**
 
 ## O fluxo
 
@@ -306,8 +306,16 @@ primeiro alvo. Um **toque durante a recarga** é recusado
 água do P27): a mesma carga também define o **volume** (`tiro_agua_volume`
 0,35 × `tiro_carga_agua_x` 2,5) e o **raio do respingo** (`tiro_agua_raio`
 0,9 × `tiro_carga_agua_raio_x` 1,4), que caem no campo ao fim do voo; o raio,
-o alcance, o empurrão e a recarga do projétil não mudam. `--tiro=pedra` volta
-à pedra amarela. Detalhes: [`agua`](agua.md).
+o empurrão e a recarga do projétil não mudam. `--tiro=pedra` volta à pedra
+amarela. Detalhes: [`agua`](agua.md).
+
+**A BOLA DE ÁGUA cai no PONTO MARCADO (v0.48.1):** o fim do caminho (ou o alvo
+vivo, se ele estiver marcado) define o **alcance do voo** — a bola para ali,
+não no alcance máximo da carga; a distância só ENCURTA o voo, nunca o
+aumenta. É por isso que o "alcance" 280/336/448 da tabela é o **teto da
+carga**: com a marca perto, a água cai perto. A **pedra** ignora a marca e vai
+até o alcance máximo, sem depositar. O disparo continua saindo no fim do
+caminho, nunca na direção do toque.
 
 **O teto é TRAVADO no começo** do preparo (`_iniciar_carga`): arrastar o slider
 no meio **não reinicia nem encurta** o preparo em curso. O **tamanho**, sim, é
