@@ -68,6 +68,7 @@ tools/               docs.sh, testes.sh, estado.sh, arte
 
 - Produto e conceito: [conceito](docs/CONCEITO.md), [história](docs/gdd/historia.md), [comunicação](docs/gdd/comunicacao.md), [versão web](docs/WEB.md), [migração](docs/MIGRACAO-WEB.md).
 - Contratos de jogo: [gestos e ações](docs/gdd/gestos-e-acoes.md), [mapa](docs/gdd/mapa.md), [vento](docs/gdd/vento.md), [água](docs/gdd/agua.md).
+- Clima e calendário (plano): [clima](docs/CLIMA.md).
 - Código e ambiente: [arquitetura](docs/ARQUITETURA.md), [ambiente](docs/AMBIENTE.md), [otimização](docs/OTIMIZACAO.md), [Godot histórico](docs/GODOT.md).
 - Verificação e entrega: [oráculo histórico](docs/ORACULO.md), [build histórico](docs/BUILD.md), [rollback histórico](docs/ROLLBACK.md), [guardião documental](docs/DOCUMENTACAO.md).
 - Arte: [pipeline](docs/ARTE.md), [modelos 3D](docs/MODELOS-3D.md), [PixelLab](docs/PIXELLAB.md), [catálogo](docs/pixellab/CATALOGO.md).

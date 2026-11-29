@@ -1,0 +1,383 @@
+# Clima, calendário e superfície — plano (candidato a P31)
+
+> **Estado: planejamento (2026-11-29). Nada implementado.** Pedido do
+> operador na mesma data: dia e noite com sol/lua graduais e fase lunar;
+> estações que filtram os climas do dia; calendário (1 h de jogo = 1 min
+> real, mês de 28 dias, ano de 4 estações) com **modo de teste** acelerado;
+> superfície de terreno texturizada que muda com o clima (grama, neve que
+> cria trilhas); partículas por estação.
+>
+> As fatias e o aceite estão na [§8](#8-fatias-aceite-e-custo). **Este plano
+> não autoriza trabalho:** a primeira fatia é escolha do operador. O registro
+> na fila ([`PEDIDOS-EM-ESPERA`](PEDIDOS-EM-ESPERA.md)) também é do operador;
+> o nome "P31" aqui é antecipação, não reserva.
+>
+> Onde o plano encosta no que já existe: [mapa](gdd/mapa.md) (grade e
+> camadas), [vento](gdd/vento.md) (campo de ar), [agua](gdd/agua.md) (campo
+> de água), [arquitetura](ARQUITETURA.md) (as duas camadas) e
+> [otimização](OTIMIZACAO.md) (orçamento no aparelho).
+
+## 1. O que entra
+
+| pedido | vira | camada |
+|---|---|---|
+| dia e noite, sol e lua graduais | relógio + céu + luz | sim + desenho |
+| fase da lua alterando a luz (e o ambiente no futuro) | fase lunar exposta | sim |
+| estações filtrando os climas | tabela de pesos + plano do dia | sim |
+| calendário e modo de teste | `tempo.ts` + opção no HUD | sim + HUD |
+| superfície texturizada, neve e trilhas | camada de chão (splat) | sim + shader |
+| partículas por estação | chuva, neve, folhas, pó | desenho |
+
+Fica **fora** deste plano, registrado para não virar promessa: a criatura
+reagir ao clima (P5/P30), marés e eventos de lua cheia (gancho, §3.4),
+chuva apagando fogo (P27), som de chuva/trovão, relâmpago como dano.
+
+## 2. Calendário e relógio
+
+Um número manda: **`segundos_reais_por_dia`**. Todo o resto é consequência
+dele e de `dias_por_mes` (`dados/calendario.json`).
+
+| modo | dia de jogo | mês (28 dias) | ano (4 meses) |
+|---|---|---|---|
+| **normal** | 1 440 s = **24 min** | 11 h 12 min | 44 h 48 min |
+| **teste** | 20 s | **1 min** (3 dias) | **4 min** |
+
+- Normal: `1440 s / 24 h` = **1 h de jogo em 60 s reais**, como pedido.
+- Teste: mês com 3 dias e 1 min por mês ⇒ 20 s por dia, fator **72×** o
+  normal. O ano fecha em 4 min, abaixo do teto de 5 min pedido.
+- O modo de teste **muda o calendário**, não só a velocidade: 3 dias por mês
+  e, com isso, a lua e as estações comprimem juntas (§3.4).
+- A sim guarda **segundos de jogo** acumulados (`dt_real × fator`), nunca lê
+  `Date`/`performance.now`: o mesmo `dt` dá o mesmo estado (regra de
+  [arquitetura](ARQUITETURA.md)).
+- Derivados: `dia = floor(t/86400)`, `hora`, `estacao = floor(dia/28)`,
+  `dia_da_estacao = dia % 28`. O ano começa no **equinócio de primavera**.
+
+Consequência a confirmar com o operador: no modo normal um ano leva
+**44 h 48 min de jogo real**. Para quem joga, isso é uma estação por sessão
+longa; o modo de teste resolve a validação, mas não o ritmo de quem joga.
+A alternativa (barata) é o mesmo relógio com outro preset — a decisão é de
+design, não de código.
+
+## 3. Sol, lua e noite
+
+### 3.1 O dia varia com a estação
+
+O comprimento do dia sai de uma **declinação solar** que sobe e desce no ano,
+não de quatro degraus por estação (degrau apareceria como salto na virada do
+mês):
+
+```
+luz(d) = 0.5 + 0.0833 · cos(2π · (d − 42) / 112)     // fração do dia com sol
+```
+
+- 42 = meio do verão (dia 14 do mês 2); 98 = meio do inverno.
+- Resultado: **14 h de dia no auge do verão** (nasce 5h, põe 19h) e
+  **10 h no auge do inverno** (nasce 7h, põe 17h); 12 h nos equinócios.
+- A mesma conta alimenta a **posição** do sol: latitude −30°, declinação
+  máxima ±24,1° (calibrada para dar exatamente 14 h/10 h). Ao meio-dia o sol
+  fica a 84° no verão e 36° no inverno — sombras curtas no verão, longas no
+  inverno, de graça.
+- Sem salto na virada do dia nem do ano: a curva é contínua por construção.
+
+### 3.2 Luz
+
+| horário | o que acontece |
+|---|---|
+| nascer | sol entra com cor quente (laranja), intensidade sobe em ~40 min |
+| dia | sol branco-quente; intensidade cai com nuvem (§4) |
+| pôr | espelho do nascer; crepúsculo de ~40 min |
+| noite | sol sai, **lua entra em crossfade** — nunca corte seco |
+
+- **Uma** luz direcional com sombra, que é sol de dia e lua de noite: o custo
+  de sombra não dobra. A hemisférica acompanha (céu azul-claro e quente de
+  dia; azul profundo e frio de noite).
+- **Piso de luz noturna**: a cena nunca fica abaixo de um mínimo, senão o
+  celular não joga às 3h. Valor em dados; decisão de design (§11).
+- Céu: gradiente em tela cheia (zênite/horizonte) desenhado **antes** da
+  cena, sem geometria e sem profundidade — 1 draw call. Substitui o
+  `scene.background` de cor única.
+- Estrelas: `Points` (~300) presos ao foco, apagando com nuvem e com a luz do
+  dia. Fora de escopo: Via Láctea, nuvens volumétricas.
+- Névoa: `Fog` curta e sutil; a cor vem do horizonte e a densidade do clima
+  (nublado/chuva/neblina). Não pode lavar a mata — teto em dados.
+
+### 3.3 Fase da lua
+
+- **Uma lunação = um mês** (28 dias; 3 no modo teste). Nova no dia 0, cheia
+  no dia 14. O calendário e o céu contam a mesma história, e o modo de teste
+  não desalinha a lua.
+- `iluminacao = (1 − cos(2π · fase)) / 2`; a luz noturna é
+  `0,10 + 0,90 · iluminacao` (curva a calibrar no aparelho).
+- A lua nasce **deslocada do sol** pelo mesmo ângulo da fase: cheia nasce no
+  pôr do sol e se põe no nascer; nova anda junto do sol e não aparece de
+  noite. É o que faz a noite ter noites.
+- Nomes para o HUD: nova, crescente fina, quarto crescente, crescente gibosa,
+  cheia, minguante gibosa, quarto minguante, minguante fina.
+
+### 3.4 O gancho do "futuro afeta elementos ambientais"
+
+`clima.lua` expõe `fase` e `iluminacao` prontos. Nada além da luz lê isso
+agora. Ficam anotados como clientes futuros: maré/nível do rio, eventos de
+lua cheia, comportamento noturno da criatura, plantas que abrem à noite.
+
+## 4. Clima
+
+### 4.1 Estados e canais
+
+O clima não é um rótulo: são **canais contínuos** (0–1), e o rótulo é só o
+que o HUD mostra. É o que evita chuva que liga e desliga.
+
+| estado | nuvem | precip. | vento | névoa | temp. |
+|---|---|---|---|---|---|
+| limpo | 0,08 | 0 | 0,5 | 0,05 | +1 |
+| ensolarado | 0,03 | 0 | 0,6 | 0,02 | +2 |
+| nublado | 0,75 | 0,05 | 0,7 | 0,10 | 0 |
+| chuva | 0,88 | 0,55 | 1,0 | 0,25 | −2 |
+| tempestade | 0,98 | 0,95 | 2,2 | 0,35 | −3 |
+| ventania | 0,35 | 0 | 1,8 | 0,08 | −1 |
+| neblina | 0,55 | 0,05 | 0,25 | 0,80 | −1 |
+
+- **Neve não é um estado**: é a precipitação desenhada quando a temperatura
+  está baixa (≤ 1,5 °C). A mesma frente vira chuva no outono e neve no
+  inverno, e o HUD troca o rótulo sozinho.
+- Temperatura = base da estação + hora do dia + canal do clima. Partida:
+  primavera 18 °C, verão 27, outono 14, inverno **1** (noite −3, dia +5) —
+  neve de madrugada, degelo ao meio-dia.
+
+### 4.2 Pesos por estação (soma 100)
+
+| estado | primavera | verão | outono | inverno |
+|---|---|---|---|---|
+| limpo | 25 | 30 | 20 | 10 |
+| ensolarado | 20 | 30 | 12 | 5 |
+| nublado | 25 | 12 | 28 | 30 |
+| chuva | 20 | 14 | 22 | 15 |
+| tempestade | 8 | 12 | 6 | 4 |
+| ventania | 1 | 2 | 10 | 20 |
+| neblina | 1 | 0 | 2 | 16 |
+
+Números de partida, para calibrar no aparelho — o que importa é a **forma**:
+verão solar com tempestade de tarde, outono de vento, inverno de neblina e
+vento, primavera de chuva.
+
+### 4.3 O plano do dia
+
+- À meia-noite (de jogo) nasce o plano: **2 a 4 segmentos** de 3 a 9 h, cada
+  um com um estado sorteado pelos pesos da estação e vizinhança (tempestade
+  não vira limpo no minuto seguinte).
+- Semente do dia = `hash(ano, dia)`: o mesmo dia é sempre o mesmo clima, com
+  ou sem recarga da página, e o teste consegue prever.
+- Troca de estado em **rampa de ~40 min de jogo**: canais interpolam, a chuva
+  engrossa, o vento sobe. Nada de pop.
+- Dentro do segmento, um ruído lento (±15%) evita "chuva constante de
+  planilha".
+
+### 4.4 O que o clima move
+
+| canal | quem lê |
+|---|---|
+| nuvem | luz do sol/lua, estrelas, cor do céu |
+| precipitação + temperatura | partículas (§6) e superfície (§5) |
+| vento | **o campo de vento** ([vento](gdd/vento.md)): entra como ambiente, somado — as fontes de habilidade continuam mandando |
+| névoa | `Fog` e, no futuro, visão do adversário |
+| umidade | campo de água ([agua](gdd/agua.md)): chuva molha, não enche o rio |
+
+O vento é o caso mais delicado: o campo `Vento` já tem brisa, rajadas e
+turbulência. O clima entra como **multiplicador de ambiente** e direção
+preferida, sem apagar nenhuma camada existente — senão P27 perde a base.
+
+## 5. Superfície do terreno
+
+O chão de hoje é `Solo_continuo` (22 816 triângulos, `MeshLambertMaterial`
+com cor por vértice, um material para todo o chão). Ele não é "liso por
+falta de ideia": é liso porque não tem textura nenhuma. Esta seção resolve
+isso sem trocar a malha e sem quebrar a leitura low-poly.
+
+### 5.1 Duas camadas, uma malha
+
+1. **Detalhe**: uma textura pequena em tons de cinza (64×64, grama/terra
+   riscada), amostrada **em coordenada de mundo** (`world.xz`), não em UV —
+   a malha exportada não tem UV útil. Multiplica a cor do vértice:
+   `cor *= 0.82 + 0.36 · detalhe`. Uma textura serve para grama, terra, areia
+   e rocha porque a cor vem do vértice; o que muda é o grão.
+2. **Splat**: uma textura RGBA de **2×2 por célula** (92×124 = 45 KB) com
+   quatro máscaras escritas pela sim:
+
+| canal | nome | o que significa |
+|---|---|---|
+| R | neve | profundidade de neve (0–1) |
+| G | umidade | chão molhado (chuva, degelo) |
+| B | serapilheira | folhas no chão, por estação |
+| A | pegada | o que foi pisado: terra na grama, trilha na neve |
+
+O shader lê o splat por posição de mundo. **Não há segundo material nem
+segunda malha**: o chão continua uma draw call, com dois `texture2D` a mais.
+
+### 5.2 O que o shader faz, em ordem
+
+1. detalhe multiplica a cor do vértice;
+2. umidade escurece (×0,72) e esfria de leve;
+3. serapilheira mistura um tom de folha seca com ruído;
+4. **neve** cobre: `mix(cor, neve, smoothstep(0, 0.35, R))`, com grão próprio
+   e um brilho raro (faísca) onde a neve é funda;
+5. **pegada** aparece dentro da neve e na grama: na neve vira trilha
+   compacta (azul-acinzentada, mais escura, com borda irregular); na grama
+   vira terra batida;
+6. tinta sazonal global (`uTinta`) por cima de tudo — outono quente, inverno
+   frio, primavera saturada.
+
+Borda orgânica como a da [água](gdd/agua.md): limiar com ruído, não um
+degrau de texel.
+
+### 5.3 Neve: acúmulo, degelo, pisada
+
+Grade própria em `sim/superficie.ts`, na mesma resolução do splat (2×2 por
+célula — 11 408 texels, barato de varrer):
+
+- **Acúmulo**: `taxa = precipitação × frio × exposição`. `exposição` é 1 no
+  aberto e ~0,35 sob copa (máscara estática calculada das `arvores()` de
+  [natureza](gdd/mapa.md)); água aberta não recebe neve; parede de desnível
+  não recebe.
+- **Degelo**: acima de ~3 °C a neve derrete devagar; o que derrete vira
+  umidade (G), e a umidade seca com o tempo.
+- **Pisada**: enquanto a criatura anda, cada passo carimba um disco de raio
+  ~0,4 célula: `pegada` sobe, `neve` desce um pouco. A trilha **fica** e
+  esfria devagar (meia-vida ~0,75 dia de jogo); neve nova só a cobre quando
+  volta a nevar.
+- Tudo em `Float32Array`, `passo(dt)` a 10 Hz, só a região tocada é reescrita
+  na textura — o upload é de 45 KB, não do mundo.
+
+### 5.4 A trilha como mecânica, não como enfeite
+
+O pedido era visual ("neve que cria trilhas"). A proposta é dar função —
+senão é tinta:
+
+- neve funda (R > 0,5) e não pisada: **−35% de velocidade** e +30% de
+  energia por célula;
+- trilha compacta (A > 0,6): velocidade normal, de graça;
+- na grama, o mesmo canal A vira **caminho de terra** onde a criatura passa
+  muito — o inverno apaga, o verão refaz.
+
+Resultado de jogo: no inverno o mapa fica mais lento e a criatura **constrói
+o próprio caminho** andando; a trilha de ontem é a estrada de hoje. É a
+mesma ideia da trilha `p` do mapa, agora nascida do uso.
+
+Isto mexe na regra de movimento, então é **decisão do operador** (§11). A
+alternativa mínima é só visual: neve cobre a trilha e a pisada desenha, sem
+tocar em velocidade.
+
+### 5.5 Custo
+
++2 buscas de textura no chão (22 mil triângulos), 1 upload de 45 KB a 10 Hz,
+nenhuma malha nova, nenhum material novo. O que pesa de verdade é o shader
+por pixel no celular — cabe no orçamento do P25, mas mede-se antes de
+prometer (§8, C4).
+
+## 6. Partículas
+
+Um módulo, quatro sistemas, todos **dirigidos por uniform** (posição no
+shader, não em JS):
+
+| sistema | forma | teto | quando |
+|---|---|---|---|
+| chuva | `LineSegments` (risco curto e fino) | 400 | precipitação e temperatura alta |
+| neve | `Points` com deriva | 900 | precipitação e frio |
+| folhas | quad instanciado girando | 120 | outono (muito), primavera (flor), verão (pouco) |
+| pólen/poeira | `Points` pequenos | 200 | primavera seca, vento |
+
+- Caixa de partículas em volta do foco da câmera, com "wrap" (sai de um
+  lado, entra do outro): nunca esvazia nem precisa de recarga.
+- Vento das partículas é o **mesmo** campo do [vento](gdd/vento.md); a
+  chuva cai inclinada quando o vento sobe.
+- Sob copa chove menos (mesma máscara da neve) — é o truque que faz a mata
+  parecer abrigo.
+- Qualidade: `AUTO/ON/OFF` nas opções. AUTO derruba contagem se o fps cair
+  abaixo do alvo (o HUD já mede fps). Sem partículas, o clima continua
+  legível por luz, névoa e chão molhado.
+
+## 7. Camadas e arquivos
+
+| arquivo | papel |
+|---|---|
+| `web/src/sim/tempo.ts` | calendário, dia/noite, posição do sol e da lua, fase — puro |
+| `web/src/sim/clima.ts` | plano do dia, canais, temperatura, ambiente de vento |
+| `web/src/sim/superficie.ts` | neve, umidade, pegada na grade; fator de velocidade |
+| `web/src/ceu_view.ts` | céu em tela cheia, estrelas, luz, névoa |
+| `web/src/particulas_view.ts` | chuva, neve, folhas, pó |
+| `web/src/chao_view.ts` | material do chão: detalhe + splat (liga em `world.ts` e em `world_gen.ts`) |
+| `web/src/main.ts` | avança tempo/clima/superfície no laço, liga as views |
+| `web/src/hud.ts`, `index.html`, `style.css` | relógio, estação, clima, lua e as opções |
+| `dados/calendario.json` | escala, mês, estações, sol, lua |
+| `dados/clima.json` | estados, pesos por estação, temperatura, rampas |
+| `dados/superficie.json` | resolução, acúmulo, degelo, pisada, velocidade |
+| `web/public/texturas/detalhe-solo.png` | grão do chão (64×64, tons de cinza) |
+| `web/tests/tempo.test.ts`, `clima.test.ts`, `superficie.test.ts` | provas |
+
+Os JSON de `dados/` são a fonte; a cópia em `web/src/data/` é a que o build
+importa (hoje é cópia manual, como os outros).
+
+Aviso de cache: o `sw.js` guarda por URL e serve do cache primeiro. Textura
+nova é buscada normalmente; textura **alterada** fica velha até subir a
+constante `CACHE`.
+
+## 8. Fatias, aceite e custo
+
+Cada fatia cabe numa sessão e termina com `tools/testes.sh` verde. A ordem
+é de dependência, não de gosto: C1 é a base de tudo.
+
+| fatia | entrega | aceite |
+|---|---|---|
+| **C1 — Relógio, sol e lua** | `tempo.ts`, `ceu_view.ts` (light + céu + estrelas), HUD com hora/estação/lua, modo de teste | ano fecha em 4 min no modo teste; nascer/pôr batem com a tabela da §3.1; crossfade sol→lua; sem salto na virada do dia e do ano; testes verdes |
+| **C2 — Clima** | `clima.ts`, pesos, plano do dia, vento/neblina/luz reagindo, HUD | a mesma semente dá o mesmo dia; a frequência de cada estado por estação bate com a tabela (teste estatístico); transições suaves; neve só no frio |
+| **C3 — Partículas** | `particulas_view.ts` + qualidade | chuva, neve e folhas visíveis e dirigidas; sob copa chove menos; fps no alvo no aparelho |
+| **C4 — Superfície** | `superficie.ts`, `chao_view.ts`, textura de detalhe, neve/trilha | grama lê como grama; neve acumula e a pisada desenha trilha; degelo na primavera; chuva escurece; fps no alvo |
+| **C5 — Estações e ganchos** | tinta sazonal das copas, serapilheira, `fase` exposta, arestas com P27 | outono/inverno mudam a mata; nada de régua nova sem teste |
+
+Custo: C1 **M**, C2 **M**, C3 **S/M**, C4 **G** (é a única com risco real de
+shader no celular), C5 **S**. "G" aqui é uma sessão maior ou duas — e a C4
+tem uma prova curta antes (§10).
+
+## 9. Testes
+
+- `tempo.test.ts`: 1 h = 60 s no normal e 20 s de dia no teste; mês de 28
+  dias; ano de 4 meses; dia + noite = 24 h; 14 h/10 h nos solstícios;
+  continuidade na virada do dia, do mês e do ano; fase lunar anual.
+- `clima.test.ts`: determinismo por semente; pesos por estação em 10 mil
+  dias com tolerância; neve só abaixo do limiar; rampa nunca salta mais que
+  X por passo; vento dentro de faixa.
+- `superficie.test.ts`: neve só no frio e no aberto; sob copa acumula menos;
+  pisada sobe pegada e baixa neve; trilha decai; nada de NaN nem fora de
+  0–1; mesma sequência de passos dá o mesmo resultado.
+- `world_gen.test.ts`: continua valendo — o material novo não muda geometria.
+
+Prova visual é do operador no aparelho: o ambiente local não rasteriza WebGL
+de forma confiável ([AGENTS](../AGENTS.md)).
+
+## 10. Riscos
+
+| risco | mitigação |
+|---|---|
+| shader de chão pesado no celular | prova curta antes da C4: um retângulo de neve estático com a mesma conta, medido no aparelho |
+| noite ilegível (e pior no Pixel Pass, 6 níveis) | piso de luz e, se preciso, mais níveis à noite; conferir com o passe ligado |
+| céu em tela cheia muda a cor de tudo | o pipeline converte linear→sRGB no fim; céu entra no mesmo espaço |
+| duas cenas (`world.ts` ativo e `world_gen.ts` testado) | o material do chão mora em `chao_view.ts` e é ligado nos dois; nada de duas verdades |
+| partículas somem/engasgam | caixa com wrap, teto, AUTO por fps |
+| `sw.js` servir textura velha | subir `CACHE` quando o asset mudar |
+
+Regras que **não** mudam: `Mundo` continua mandando em altura, colisão e
+caminho; o vento continua com todas as camadas; a água continua com o rio de
+nível fixo. Clima e superfície são **leitura** dessas regras, não substituto.
+
+## 11. Decisões abertas (operador)
+
+1. **Ritmo do ano**: 44 h 48 min no modo normal é o desejado, ou o normal
+   ganha um segundo preset (mais rápido) e o modo teste fica só para prova?
+2. **Neve com regra**: a neve funda atrasa de verdade (§5.4) ou fica só
+   visual nesta fase?
+3. **Noite**: quanto de piso de luz? A noite pode ser escura a ponto de
+   mudar o jeito de desenhar o caminho?
+4. **Partículas**: ligadas por padrão no celular médio, ou AUTO começando
+   baixo?
+5. **Primeira fatia**: C1 (recomendada), C2 ou C4 — a escolha é do operador;
+   a C4 é a de maior risco e a de maior efeito visual.
