@@ -38,6 +38,24 @@ describe('alvos', () => {
     expect(posDe(out, 'adversario:0').x).toBe(150);
   });
 
+  it('alvo escondido não é travável nem reage (camelCase do port)', () => {
+    const m = mundo();
+    const adv = new Adversario(3);
+    adv.definirHostil(true);
+    adv.pos = { x: 100, y: 48 };
+    const out = montar([], [adv], m);
+    expect(out[0].travavel).toBe(true);
+    expect(reage(out[0])).toBe(true);
+    // força a fase oculta pelo caminho público do especial
+    adv.empurrar({ x: 1, y: 0 }, 1);
+    const isca = { pos: { x: 200, y: 100 }, levarGolpe: () => true };
+    for (let i = 0; i < 160 && !adv.oculto(); i++) adv.passo(1 / 30, m, isca);
+    expect(adv.oculto()).toBe(true);
+    const out2 = montar([], [adv], m);
+    expect(out2[0].travavel).toBe(false);
+    expect(reage(out2[0])).toBe(false);
+  });
+
   it('árvore não reage; adversário reage e empurra', () => {
     const m = mundo();
     const objetos = [

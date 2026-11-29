@@ -1,7 +1,8 @@
 import { Rng, smoothstep } from './rng';
 import type { MapaDados, ObjetoMapa } from './mundo';
-import { type Vec2, type Vec2i, distance } from './vec';
+import { type Vec2, type Vec2i, clamp, distance } from './vec';
 import type { Vec3 } from './vec3';
+import { Agua } from './agua';
 
 export const SEMENTE = 20261126;
 export const X0 = -23;
@@ -261,4 +262,57 @@ export function mundoDict(semente: number = SEMENTE): MapaNatureza {
   } as MapaNatureza;
 }
 
-// O campo de água (sim/agua.gd) ainda não foi portado; `aguaMapa` entra com ele.
+// --- o campo de água do mapa (porte de `sim/natureza.gd::agua_mapa`) ---------
+
+/** Seção de cfg como dicionário (mesma regra de `Agua._secao`). */
+const comoRegistro = (v: unknown): Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+
+/**
+ * O CAMPO DE ÁGUA do mapa (Fase B do pacote de água): a grade da sim com o
+ * riacho como célula FIXA de `agua.ts` (nível constante, fluxo prescrito,
+ * umidade 1), a faixa de margem úmida e o cascalho do vau. O resto é terra seca.
+ *
+ * Este é o ÚNICO lugar que traduz a regra do mapa para o campo; o desenho só lê,
+ * e o laço principal avança `passo`. `cfg` é o de `web/src/data/agua.json`
+ * (ausente/parcial cai no PADRAO da Fase A). Não muda `mundoDict`: a água do rio
+ * continua bloqueando pela célula "~".
+ */
+export function aguaMapa(cfg: unknown = {}): Agua {
+  const g = new Agua(LARGURA, ALTURA, cfg);
+  // Os números de projeto vêm de web/src/data/agua.json (cfg ausente/parcial
+  // cai nas constantes acima): o leito/superfície/correnteza e a faixa/piso de
+  // margem.
+  const dcfg = comoRegistro(cfg);
+  const secRio = comoRegistro(dcfg['rio']);
+  const secCampo = comoRegistro(dcfg['campo']);
+  const superficie = Agua.num(secRio, 'superficie', SUPERFICIE_RIO);
+  const fundo = Agua.num(secRio, 'fundo', FUNDO_RIO);
+  const corrente = Math.max(0.0, Agua.num(secRio, 'corrente', CORRENTE_RIO));
+  const margem = clamp(Agua.num(secCampo, 'margem_umidade', MARGEM_RIO), 0.0, 1.0);
+  const raioMargem = Math.max(0.0, Agua.num(secCampo, 'margem_raio', RAIO_MARGEM_RIO));
+  const profundidade = Math.max(0.0, superficie - fundo);
+  for (let cz = 0; cz < ALTURA; cz++) {
+    for (let cx = 0; cx < LARGURA; cx++) {
+      const c: Vec2i = { x: cx, y: cz };
+      const p = centroLocal(c);
+      const d = Math.abs(p.x - rioX(p.y));
+      g.definirChao(c, 0.0);
+      if (agua(p.x, p.y)) {
+        // LEITO: nível fixo, correnteza na tangente do canal
+        g.definirChao(c, fundo);
+        g.rio(c, profundidade, direcaoRio(p.y), corrente);
+      } else if (d < larguraRio(p.y) + raioMargem) {
+        if (vau(p.y) >= 0.5) {
+          // VAU: cascalho acima da água, úmido só pela travessia
+          g.definirChao(c, VAU_CHAO);
+          g.margem(c, Math.min(margem, MARGEM_VAU));
+        } else {
+          // MARGEM: terra firme, mas úmida pela proximidade do rio
+          g.margem(c, margem);
+        }
+      }
+    }
+  }
+  return g;
+}

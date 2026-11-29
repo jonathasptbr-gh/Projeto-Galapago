@@ -1,0 +1,509 @@
+/**
+ * ÁGUA DE GRADE — LÓGICA PURA (porte fiel de `sim/agua.gd`).
+ *
+ * Cada célula guarda a ALTURA do chão (`chao`, unidades) e a PROFUNDIDADE de
+ * água (`agua`, unidades). A cada `passo(dt)` a água escorre para as vizinhas
+ * (4-vizinhança) cuja superfície (chão + água) é mais baixa, evapora devagar e
+ * deixa o chão úmido (`umidade` 0..1, que seca mais devagar ainda). Não é
+ * simulação de fluido: é "física mínima" barata e determinística (sem
+ * sorteio), para o riacho do mapa NATUREZA e para as habilidades.
+ *
+ * - `fonte(c, vazao)`: célula que recebe água (unidades/s) — o jato.
+ * - `rio(c, prof, dir, velocidade)`: célula FIXA de riacho: nível constante,
+ *   fluxo prescrito, umidade 1. Recebe água e a leva embora (sorvedouro); não
+ *   entra no conjunto ativo.
+ * - `margem(c, valor)`: terra mantida úmida (margem do rio) — piso permanente
+ *   de `umidade`, que não seca.
+ * - `adicionarAgua(c, volume, raio)`: despejo instantâneo (a bola de água do
+ *   tiro carregado), distribuído nas células de terra dentro do raio.
+ * - `fluxo[i]`: para onde a água da célula está indo (Vec2 x/z, suavizado);
+ *   o desenho usa para correr os filetes.
+ * - Conservação: sem fontes, rios e evaporação a soma de `agua` não muda.
+ *
+ * MODELO DE CANOS VIRTUAIS: cada célula guarda o fluxo de saída para cada
+ * vizinha; o fluxo ganha embalo com a diferença de superfície (GRAVIDADE) e
+ * perde com o ATRITO, e nunca tira mais água do que a célula tem — por isso
+ * conserva e não fica negativo. A água nunca sobe: o termo de gravidade só
+ * empurra para superfície mais baixa (e o embalo antigo é vencido por ele).
+ *
+ * DESEMPENHO (o mapa NATUREZA é 46×62): só as células ATIVAS (com água, umidade
+ * ou fonte) são iteradas; o rio e a terra seca ficam de fora. Os volumes são
+ * aplicados DIRETO em `agua` (cada célula desconta a própria saída e cada
+ * vizinha soma a entrada uma única vez), sem cópia do array inteiro por
+ * subpasso — os fluxos já foram calculados antes de aplicar.
+ *
+ * Todo número de design mora em `web/src/data/agua.json`; o `PADRAO` abaixo
+ * repete os MESMOS valores (cfg ausente, parcial ou inválido não quebra), no
+ * padrão de `sim/vento.ts`. `versao` incrementa quando o campo muda (o desenho
+ * só reenvia a textura então).
+ */
+
+import { type Vec2, type Vec2i, clamp, distance, lerp, length, mul, normalized } from './vec';
+
+/** Configuração em forma de dicionário (as seções do JSON). */
+export type Cfg = Record<string, unknown>;
+
+/** Gravidade dos canos virtuais (unidades/s²). */
+export const GRAVIDADE = 9.0;
+/** Fração do fluxo que sobrevive a cada segundo (o resto é atrito). */
+export const ATRITO = 0.25;
+/** Maior subpasso (s): acima disso o passo é dividido. */
+export const SUBPASSO_MAX = 0.05;
+/** Piso do subpasso: cfg absurdo não faz o passo virar milhões de subpassos. */
+export const SUBPASSO_MIN = 0.001;
+/** Evaporação (unidades/s) e profundidade abaixo da qual a célula seca. */
+export const EVAPORA = 0.006;
+export const SECO = 0.002;
+/**
+ * Fluxo (unidades³/s) a partir do qual a água conta como correnteza (evapora
+ * só 15% do normal).
+ */
+export const CORRENTE = 0.25;
+/**
+ * Profundidade mínima para uma célula ESCOAR (unidades): a lâmina fina fica
+ * parada (tensão superficial da "física mínima"). Sem isto a poça da bola
+ * espalha até virar um filme de sub-milímetro e some em menos de 1 s.
+ */
+export const ESCOA_MIN = 0.03;
+/** Quanto de água deixa o chão totalmente úmido, e quanto a umidade seca por s. */
+export const ENCHARCA = 0.04;
+export const SECA_UMIDADE = 0.08;
+/** Suavização do vetor de fluxo (por segundo). */
+export const SUAVE_FLUXO = 6.0;
+/** Margem padrão (piso de umidade das células marcadas com `margem`). */
+export const MARGEM_UMIDADE = 0.55;
+/** Abaixo disto a direção prescrita do rio é "sem fluxo". */
+export const MIN_DIR = 0.0001;
+
+/** Reserva do JSON (mesmos valores), usada com cfg ausente, parcial ou inválido. */
+export const PADRAO: Cfg = {
+  campo: {
+    evaporacao: 0.006,
+    margem_umidade: 0.55,
+    margem_raio: 1.0,
+    subpasso_max: 0.05,
+  },
+  rio: { superficie: -0.12, corrente: 0.9, fundo: -0.48 },
+  bola: { volume: 0.35, raio: 0.9, carga_volume_x: 2.5, carga_raio_x: 1.4 },
+};
+
+/** Vizinhos na ordem dos canos: +x, −x, +z, −z. */
+export const VIZINHOS: readonly Vec2i[] = [
+  { x: 1, y: 0 },
+  { x: -1, y: 0 },
+  { x: 0, y: 1 },
+  { x: 0, y: -1 },
+];
+
+/** Leitura do campo numa célula (o desenho usa). */
+export interface CampoAgua {
+  agua: number;
+  umidade: number;
+  fluxo: Vec2;
+}
+
+/** Valor que é dicionário (e não array) — equivalente a `TYPE_DICTIONARY`. */
+function registro(v: unknown): Cfg | null {
+  return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Cfg) : null;
+}
+
+/** Cópia profunda de um valor de configuração. */
+function clonar(v: unknown): unknown {
+  const r = registro(v);
+  if (!r) return Array.isArray(v) ? v.map(clonar) : v;
+  const out: Cfg = {};
+  for (const chave of Object.keys(r)) out[chave] = clonar(r[chave]);
+  return out;
+}
+
+/**
+ * Mescla `sobre` no `base`, seção a seção (cfg parcial é aceito). Valor de tipo
+ * errado que não seja dicionário sobrescreve; `secao` cai na reserva.
+ */
+function mesclar(base: Cfg, sobre: unknown): Cfg {
+  const out = clonar(base) as Cfg;
+  const s = registro(sobre);
+  if (!s) return out;
+  for (const chave of Object.keys(s)) {
+    const v = s[chave];
+    const atual = registro(out[chave]);
+    const novo = registro(v);
+    out[chave] = atual && novo ? mesclar(atual, novo) : v;
+  }
+  return out;
+}
+
+/** Número avulso (argumento de API) com a mesma reserva. */
+function numValor(v: unknown, reserva: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : reserva;
+}
+
+/** Número da configuração com reserva: valor de tipo errado, NaN ou infinito não contamina. */
+function num(d: Cfg, chave: string, reserva: number): number {
+  return numValor(d[chave], reserva);
+}
+
+export class Agua {
+  largura: number;
+  altura: number;
+  /** Altura do chão por célula (unidades). */
+  chao: Float32Array;
+  /** Profundidade de água por célula (unidades). */
+  agua: Float32Array;
+  /** Umidade do chão por célula (0..1). */
+  umidade: Float32Array;
+  /** Para onde a água da célula está indo (x/z, suavizado), unidades/s. */
+  fluxo: Vec2[];
+  /** Fluxo de saída por vizinha: índice × 4 (+x, −x, +z, −z), unidades³/s. */
+  canos: Float32Array;
+  /** Células fixas de rio: índice -> profundidade. */
+  rios = new Map<number, number>();
+  /** Fontes contínuas: índice -> vazão (unidades/s). */
+  fontes = new Map<number, number>();
+  /** Incrementa quando o campo muda (o desenho só reenvia a textura então). */
+  versao = 0;
+
+  private readonly _cfg: Cfg;
+  private readonly _viz: Int32Array;
+  /** Conjunto ativo: índice -> true (só estas células são iteradas). */
+  private readonly _ativos = new Map<number, true>();
+  private readonly _lista: number[] = [];
+  /** Células marcadas neste subpasso, entram na lista no começo do próximo. */
+  private _novos: number[] = [];
+  /** Piso permanente de umidade: índice -> valor (margens). */
+  private readonly _margens = new Map<number, number>();
+  private _evaporacao: number;
+  private _margemUmidade: number;
+  private _subpassoMax: number;
+
+  constructor(w: number, h: number, cfg: unknown = {}) {
+    this.largura = Math.max(1, Math.trunc(w));
+    this.altura = Math.max(1, Math.trunc(h));
+    this._cfg = mesclar(PADRAO, cfg);
+    const campo = this.secao('campo');
+    this._evaporacao = Math.max(0.0, Agua.num(campo, 'evaporacao', EVAPORA));
+    this._margemUmidade = clamp(Agua.num(campo, 'margem_umidade', MARGEM_UMIDADE), 0.0, 1.0);
+    this._subpassoMax = clamp(Agua.num(campo, 'subpasso_max', SUBPASSO_MAX), SUBPASSO_MIN, SUBPASSO_MAX);
+    const n = this.largura * this.altura;
+    this.chao = new Float32Array(n);
+    this.agua = new Float32Array(n);
+    this.umidade = new Float32Array(n);
+    this.fluxo = Array.from({ length: n }, () => ({ x: 0, y: 0 }));
+    this.canos = new Float32Array(n * 4);
+    this._viz = new Int32Array(n * 4);
+    for (let y = 0; y < this.altura; y++) {
+      for (let x = 0; x < this.largura; x++) {
+        const i = y * this.largura + x;
+        const base = i * 4;
+        this._viz[base] = -1;
+        this._viz[base + 1] = -1;
+        this._viz[base + 2] = -1;
+        this._viz[base + 3] = -1;
+        if (x + 1 < this.largura) this._viz[base] = i + 1;
+        if (x > 0) this._viz[base + 1] = i - 1;
+        if (y + 1 < this.altura) this._viz[base + 2] = i + this.largura;
+        if (y > 0) this._viz[base + 3] = i - this.largura;
+      }
+    }
+  }
+
+  /** Índice plano da célula: `y * largura + x`. */
+  indice(c: Vec2i): number {
+    return c.y * this.largura + c.x;
+  }
+
+  /** A célula está dentro da grade? */
+  dentro(c: Vec2i): boolean {
+    return c.x >= 0 && c.y >= 0 && c.x < this.largura && c.y < this.altura;
+  }
+
+  /** Altura do chão da célula (unidades). Instantâneo: não mexe na água. */
+  definirChao(c: Vec2i, altura: number): void {
+    if (!this.dentro(c)) return;
+    this.chao[this.indice(c)] = altura;
+    this.versao += 1;
+  }
+
+  /**
+   * Profundidade instantânea (testes/ferramentas). Não vale em célula de rio,
+   * que mantém o nível fixo; devolve se aplicou.
+   */
+  definirAgua(c: Vec2i, profundidade: number): boolean {
+    if (!this.dentro(c)) return false;
+    const i = this.indice(c);
+    if (this.rios.has(i)) return false;
+    this.agua[i] = Math.max(0.0, profundidade);
+    this.marcar(i);
+    this.versao += 1;
+    return true;
+  }
+
+  /**
+   * Despejo instantâneo: `volume` distribuído nas células de TERRA dentro de
+   * `raioCelulas`, com peso linear (1 no centro, 0 na borda). Células fixas de
+   * rio são ignoradas (a água da bola não é depositada no rio). Marca as células
+   * como ativas e devolve o volume aplicado (0 se não havia terra no raio).
+   */
+  adicionarAgua(c: Vec2i, volume: number, raioCelulas: number): number {
+    if (!this.dentro(c) || volume <= 0.0 || raioCelulas <= 0.0) return 0.0;
+    const raio = raioCelulas;
+    const x0 = Math.max(0, c.x - Math.ceil(raio));
+    const x1 = Math.min(this.largura - 1, c.x + Math.ceil(raio));
+    const y0 = Math.max(0, c.y - Math.ceil(raio));
+    const y1 = Math.min(this.altura - 1, c.y + Math.ceil(raio));
+    let soma = 0.0;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const d = distance({ x, y }, c);
+        if (d >= raio) continue;
+        const i = y * this.largura + x;
+        if (this.rios.has(i)) continue;
+        soma += 1.0 - d / raio;
+      }
+    }
+    if (soma <= 0.0) return 0.0;
+    const fator = volume / soma;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const d = distance({ x, y }, c);
+        if (d >= raio) continue;
+        const i = y * this.largura + x;
+        if (this.rios.has(i)) continue;
+        this.agua[i] = this.agua[i] + (1.0 - d / raio) * fator;
+        this.marcar(i);
+      }
+    }
+    this.versao += 1;
+    return volume;
+  }
+
+  /**
+   * Fonte contínua (unidades/s); `0` (ou menos) remove. Fonte em célula de rio é
+   * ignorada: o rio levaria a água embora de qualquer jeito.
+   */
+  fonte(c: Vec2i, vazao: number): void {
+    if (!this.dentro(c)) return;
+    const i = this.indice(c);
+    if (this.rios.has(i)) return;
+    if (vazao <= 0.0) {
+      if (this.fontes.delete(i)) this.versao += 1;
+      return;
+    }
+    this.fontes.set(i, vazao);
+    this.marcar(i);
+    this.versao += 1;
+  }
+
+  /**
+   * Célula fixa de rio: profundidade constante, umidade 1 e fluxo prescrito
+   * (`dir` unitária × `velocidade`). Recebe água e a leva embora (sorvedouro);
+   * não entra no conjunto ativo. `profundidade` é limitada a >= 0.
+   */
+  rio(c: Vec2i, profundidade: number, dir: Vec2 = { x: 0, y: 0 }, velocidade = 0.0): void {
+    if (!this.dentro(c)) return;
+    const i = this.indice(c);
+    this.rios.set(i, Math.max(0.0, profundidade));
+    this.agua[i] = this.rios.get(i) as number;
+    this.umidade[i] = 1.0;
+    if (length(dir) > MIN_DIR) {
+      this.fluxo[i] = mul(normalized(dir), Math.max(0.0, velocidade));
+    } else {
+      this.fluxo[i] = { x: 0, y: 0 };
+    }
+    this._ativos.delete(i);
+    this.versao += 1;
+  }
+
+  /**
+   * Terra mantida úmida (margem): piso permanente de `umidade`, que o `passo`
+   * não seca. Sem `valor` (ou negativo) usa `campo.margem_umidade` do cfg —
+   * 0,55 na reserva; é limitado a 0..1 e chamadas repetidas guardam o MAIOR piso.
+   * `campo.margem_raio` é a meia-faixa que o MAPA usa para escolher as células:
+   * a Fase A não espalha margem sozinha.
+   */
+  margem(c: Vec2i, valor = -1.0): void {
+    if (!this.dentro(c)) return;
+    const i = this.indice(c);
+    if (this.rios.has(i)) return;
+    let v = valor < 0.0 || !Number.isFinite(valor) ? this._margemUmidade : valor;
+    v = clamp(v, 0.0, 1.0);
+    if (v > (this._margens.get(i) ?? 0.0)) this._margens.set(i, v);
+    if (v > this.umidade[i]) {
+      this.umidade[i] = v;
+      this.versao += 1;
+    }
+  }
+
+  /** Soma de toda a água do campo (profundidades × células, rio incluído). */
+  total(): number {
+    let s = 0.0;
+    for (let i = 0; i < this.agua.length; i++) s += this.agua[i];
+    return s;
+  }
+
+  /** Leitura do campo numa célula (o desenho usa). Fora da grade devolve zeros. */
+  campo(c: Vec2i): CampoAgua {
+    if (!this.dentro(c)) return { agua: 0.0, umidade: 0.0, fluxo: { x: 0, y: 0 } };
+    const i = this.indice(c);
+    // cópia do fluxo: no GDScript o Vector2 volta por valor
+    return { agua: this.agua[i], umidade: this.umidade[i], fluxo: { x: this.fluxo[i].x, y: this.fluxo[i].y } };
+  }
+
+  /**
+   * Um passo de `dt` segundos (dividido em subpassos de até `subpasso_max`).
+   * `dt` não finito ou <= 0 é ignorado.
+   */
+  passo(dt: number): void {
+    if (dt <= 0.0 || !Number.isFinite(dt)) return;
+    const n = Math.max(1, Math.ceil(dt / this._subpassoMax));
+    const sub = dt / n;
+    let mudou = false;
+    for (let i = 0; i < n; i++) {
+      if (this.subpasso(sub)) mudou = true;
+    }
+    if (mudou) this.versao += 1;
+  }
+
+  /**
+   * Número da configuração com reserva (porte de `Agua._num`): valor de tipo
+   * errado, NaN ou infinito não contamina o campo.
+   */
+  static num(d: Cfg, chave: string, reserva: number): number {
+    return num(d, chave, reserva);
+  }
+
+  /** Número avulso com a mesma reserva (porte de `Agua._num_valor`). */
+  static numValor(v: unknown, reserva: number): number {
+    return numValor(v, reserva);
+  }
+
+  // --- simulação ------------------------------------------------------------
+
+  /** Um subpasso. Devolve se mexeu no campo (para `versao`). */
+  private subpasso(dt: number): boolean {
+    // 1) fontes: entram antes dos fluxos (a água nova já pode escorrer).
+    for (const [i, vazao] of this.fontes) {
+      this.agua[i] = this.agua[i] + vazao * dt;
+      this.marcar(i);
+    }
+    this.juntar();
+    if (this._lista.length === 0) return this.fontes.size > 0;
+    // 2) fluxos de saída das células ativas (embalo + gravidade, limitados à
+    //    água disponível). O rio e a terra seca não são iterados.
+    const guarda = Math.pow(ATRITO, dt);
+    for (const i of this._lista) {
+      if (this.rios.has(i)) continue;
+      const base = i * 4;
+      if (this.agua[i] < ESCOA_MIN) {
+        // lâmina fina: não escorre (o cano é zerado e a célula segura a água)
+        for (let k = 0; k < 4; k++) this.canos[base + k] = 0.0;
+        continue;
+      }
+      const s = this.chao[i] + this.agua[i];
+      let soma = 0.0;
+      for (let k = 0; k < 4; k++) {
+        const viz = this._viz[base + k];
+        let f = 0.0;
+        if (viz >= 0) {
+          f =
+            this.canos[base + k] * guarda +
+            dt * GRAVIDADE * (s - this.chao[viz] - this.agua[viz]);
+          if (f < 0.0) f = 0.0;
+        }
+        this.canos[base + k] = f;
+        soma += f;
+      }
+      if (soma > 0.0) {
+        const escala = this.agua[i] / (soma * dt);
+        if (escala < 1.0) {
+          for (let k = 0; k < 4; k++) this.canos[base + k] *= escala;
+        }
+      }
+    }
+    // 3) volumes: aplica direto (saída descontada uma vez, entrada somada uma
+    //    vez) — sem cópia do array inteiro. Água que entra no rio é sorvida.
+    for (const i of this._lista) {
+      if (this.rios.has(i)) continue;
+      const base = i * 4;
+      let sai = 0.0;
+      const vetor: Vec2 = { x: 0, y: 0 };
+      for (let k = 0; k < 4; k++) {
+        const f = this.canos[base + k];
+        if (f <= 0.0) continue;
+        sai += f;
+        vetor.x += VIZINHOS[k].x * f;
+        vetor.y += VIZINHOS[k].y * f;
+        const viz = this._viz[base + k];
+        if (viz < 0) continue;
+        if (this.rios.has(viz)) continue;
+        this.agua[viz] = this.agua[viz] + f * dt;
+        this.marcar(viz);
+      }
+      this.agua[i] = this.agua[i] - sai * dt;
+      if (this.agua[i] < 0.0) this.agua[i] = 0.0;
+      this.fluxo[i] = lerp(this.fluxo[i], vetor, clamp(SUAVE_FLUXO * dt, 0.0, 1.0));
+    }
+    // 4) as vizinhas que acabaram de receber água já secam/umedecem neste
+    //    subpasso (o mesmo resultado do passo completo, sem esperar o próximo).
+    this.juntar();
+    for (const i of this._lista) {
+      if (this.rios.has(i)) continue;
+      let a = this.agua[i];
+      if (a > 0.0 && this._evaporacao > 0.0) {
+        // a água PARADA é a que seca à vista; correnteza quase não perde
+        const parada = 1.0 - clamp(length(this.fluxo[i]) / CORRENTE, 0.0, 0.85);
+        a = Math.max(0.0, a - this._evaporacao * parada * dt);
+        // a película fina some de vez (é evaporação: sem ela, conserva)
+        if (a < SECO && !this.fontes.has(i)) a = 0.0;
+      }
+      this.agua[i] = a;
+      const molhado = clamp(a / ENCHARCA, 0.0, 1.0);
+      const seco = this.umidade[i] - SECA_UMIDADE * dt;
+      const piso = this._margens.get(i) ?? 0.0;
+      this.umidade[i] = Math.max(molhado, Math.max(seco, piso));
+    }
+    // 5) tira do conjunto ativo quem secou de vez (sem água, sem umidade acima
+    //    do piso e sem fonte). O rio também sai, se alguém o tornou rio depois.
+    for (let k = this._lista.length - 1; k >= 0; k--) {
+      const i = this._lista[k];
+      const piso = this._margens.get(i) ?? 0.0;
+      const secou = this.agua[i] <= 0.0 && this.umidade[i] <= piso + 0.000001 && !this.fontes.has(i);
+      if (this.rios.has(i) || secou) {
+        this._lista.splice(k, 1);
+        this._ativos.delete(i);
+        this.fluxo[i] = { x: 0, y: 0 };
+        const base = i * 4;
+        for (let m = 0; m < 4; m++) this.canos[base + m] = 0.0;
+      }
+    }
+    return true;
+  }
+
+  /** Marca a célula como ativa (entra na lista no próximo ponto de junção). */
+  private marcar(i: number): void {
+    if (i < 0 || this.rios.has(i)) return;
+    if (this._ativos.has(i)) return;
+    this._ativos.set(i, true);
+    this._novos.push(i);
+  }
+
+  /** Junta as células marcadas à lista de iteração, na ordem em que nasceram. */
+  private juntar(): void {
+    if (this._novos.length === 0) return;
+    const pend = this._novos;
+    this._novos = [];
+    for (const i of pend) {
+      if (this._ativos.has(i) && !this.rios.has(i)) this._lista.push(i);
+    }
+  }
+
+  // --- configuração ---------------------------------------------------------
+
+  /** Seção da configuração (sempre completa: veio do PADRAO mesclado). */
+  private secao(nome: string): Cfg {
+    const s = this._cfg[nome];
+    const r = registro(s);
+    if (r) return r;
+    return registro(PADRAO[nome]) ?? {};
+  }
+}

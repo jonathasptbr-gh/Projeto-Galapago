@@ -24,20 +24,17 @@ Base fiel da cena:
 - Pixel Pass opcional; **sem contorno**;
 - HUD de diagnóstico/benchmark provisório.
 
-**Núcleo puro já portado** (`src/sim/`, 57 testes):
+**Núcleo puro portado** (`src/sim/`, **175 testes**):
 
-- `mundo` (células, altura, andar/pular/escavar), `trajetoria` (amostragem,
-  RDP, desconto inicial, amontoados), `gestos` (um dedo, toque/duplo/segurar,
-  recomeço), `comandos`, `camera3d` (ortográfica orbital, snap do Pixel Pass),
-  `direcao` (8 setores), `visibilidade`, `natureza` (mapa NATUREZA: rio,
-  trilha, clareiras, árvores, troncos; RNG próprio, layout não idêntico),
-  `afinidade` (temperamento × humor × vínculo → obedece/hesita/reinterpreta/
-  desobedece; Sincronia × Autonomia), `alvos` (alvos do mapa e do adversário)
-  e `adversario` (passeio, hostilidade, bote/esbarrão/cuspe/esconder).
+- `mundo`, `trajetoria`, `gestos`, `comandos`, `camera3d`, `direcao`,
+  `visibilidade`, `natureza` (mapa NATUREZA; RNG próprio, layout equivalente),
+  `afinidade`, `alvos`, `adversario`, `vento`, `agua` e `corpo` (rota/estrada,
+  marcha, rampa, inércia, marcas, tiro carregado, batida/embalo, pulo,
+  escavar, sprint/energia, atordoamento, autonomia, eventos e depósitos).
 
-Ainda **não** portado: `corpo` (o maior), `vento`, `agua`; o HUD do jogo, os
-shaders de paridade e o gerador de malhas. O `cena.json` é temporário até o
-port de `jogo/mundo3d/natureza/malhas.gd`.
+A `sim/` está **portada por inteiro**. O que falta é a **apresentação**:
+ligar `corpo`/`adversario`/`vento`/`agua` ao `main` web, portar HUD/combate,
+shaders de paridade e o gerador de malhas (ainda usado o `cena.json`).
 
 ## Arquitetura
 
