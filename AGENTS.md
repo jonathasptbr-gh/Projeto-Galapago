@@ -26,10 +26,12 @@ antes de tocar em nada; o resto é consulta por âncora.
 - **Regra das camadas na web:** `web/src/sim/` é pura (sem DOM/three/
   `Math.random`), com teste; `web/src/render/` só desenha; `web/src/main.ts`
   faz a ponte.
-- **Não portar:** combate/gestos antigos (`sim/gestos`, `sim/corpo`,
-  `sim/comandos`), rig/lobo, contorno/casca/Pixel Pass como obrigação,
-  atualizador de APK, keystore, preset Android, CI de APK. Detalhe em
-  [`MIGRACAO-WEB`](docs/MIGRACAO-WEB.md#4-o-que-não-será-portado).
+- **Portar tudo do build v0.48.1:** `sim/` inteira (gestos, corpo, adversário,
+  vento, água), `jogo/` (câmera, mata, HUD, combate), dados, testes e o
+  `Lobo.glb`. Ficam de fora **só** plataforma/obsoleto (atualizador de APK,
+  keystore, preset Android, CI de APK, oráculo Godot) e o **contorno**
+  (decisão do operador). Detalhe em
+  [`MIGRACAO-WEB`](docs/MIGRACAO-WEB.md#2-o-que-fica-de-fora-só-plataformaobsoleto).
 - **Contorno não existe** (decisão do operador). Pixel Pass não é requisito.
 - **Distribuição:** link/PWA, venda interna. O APK não é o produto.
 - **Godot:** não adicionar features; se precisar do oráculo visual antigo,

@@ -3,60 +3,50 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-    <meta name="theme-color" content="#0e1a14" />
-    <title>Galápago — Capítulo 1</title>
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="icon" href="./icons/icon-192.png" />
+    <meta name="theme-color" content="#0d1a15" />
+    <title>Galápago — port web</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <canvas id="game"></canvas>
     <div id="bar"><span>ARRASTE PARA GIRAR</span></div>
-
     <div id="hud">
+      <div id="stats">
+        <div class="brand">GALÁPAGO <em>port base</em></div>
+        <div class="fpsline"><b id="fps">--</b><span>fps</span><b id="ms">--</b><span>ms</span></div>
+        <div class="small" id="res">—</div>
+        <div class="small" id="calls">—</div>
+        <div class="small" id="gpu">—</div>
+      </div>
       <div id="panel">
-        <div class="brand">GALÁPAGO <em>cap. 1 · simulação</em></div>
-        <div class="affRow">
-          <span class="label">AFINIDADE</span>
-          <div class="track affTrack"><i id="affBar" class="low"></i></div>
-          <b id="affVal">30</b>
-        </div>
-        <div class="moodRow"><span>medo</span><div class="track"><i id="fearBar"></i></div></div>
-        <div class="moodRow"><span>curiosidade</span><div class="track"><i id="curBar"></i></div></div>
-        <div class="moodRow"><span>estresse</span><div class="track"><i id="stressBar"></i></div></div>
-        <div class="personality" id="personality">—</div>
+        <button data-act="bench">BENCHMARK 10s</button>
+        <button data-act="bench60">SUSTENTADO 60s</button>
+        <button data-act="pixel">PIXEL PASS: OFF</button>
+        <button data-act="shadow">SOMBRA: 4096</button>
+        <button data-act="res">RES: 100%</button>
+        <button data-act="msaa">MSAA: OFF</button>
+        <button data-act="dpr">DPR: 2</button>
+        <button data-act="copy">COPIAR RELATÓRIO</button>
       </div>
-
-      <div id="scanBadge"></div>
-      <div id="log"></div>
-      <div id="hint">arraste no chão para projetar o laser · use os sons para acalmar</div>
-
-      <div id="buttons">
-        <button data-sound="chirp">CHIRP</button>
-        <button data-sound="click">CLICK</button>
-        <button data-sound="calm">CALMA</button>
-        <button id="scanBtn">SCANNER</button>
-        <button id="muteBtn">SOM: ON</button>
-      </div>
-      <div id="fps">— fps</div>
+      <div id="benchResult"></div>
+      <pre id="report"></pre>
+      <div id="hint">um dedo desenha · pinça aproxima · barra gira</div>
     </div>
-
-    <div id="loading">acordando o drone…</div>
-
+    <div id="loading">carregando a mata…</div>
     <script>
       window.addEventListener('error', (e) => {
         const el = document.getElementById('loading');
         if (!el) return;
         el.classList.remove('off');
         el.classList.add('err');
-        el.textContent = 'ERRO NO JOGO\n' + (e.message || 'desconhecido');
+        el.textContent = 'ERRO NO SPIKE\n' + (e.message || e.error || 'desconhecido');
       });
       window.addEventListener('unhandledrejection', (e) => {
         const el = document.getElementById('loading');
         if (!el) return;
         el.classList.remove('off');
         el.classList.add('err');
-        el.textContent = 'ERRO NO JOGO\n' + (e.reason && e.reason.message ? e.reason.message : e.reason);
+        el.textContent = 'ERRO NO SPIKE\n' + (e.reason && e.reason.message ? e.reason.message : e.reason);
       });
     </script>
     <script type="module" src="/src/main.ts"></script>

@@ -1,9 +1,9 @@
 > **v0.48.1.**
 >
-> **LEGADO — build Godot v0.48.1 (2026-11-29).** Este GDD descreve o controle
-> antigo (caminho/tiro/pulo/correr) e **não é o contrato da versão web**. O novo
-> sistema é sensorial: [`comunicacao.md`](comunicacao.md). Não portar esta regra
-> sem decisão do operador.
+> **CONTRATO DO PORT — build Godot v0.48.1 (2026-11-29).** Este é o controle do build atual que será portado.
+> O conceito v2 muda a narrativa, mas **não descarta** este sistema: ele entra
+> na versão web. A comunicação sensorial de [`comunicacao.md`](comunicacao.md)
+> é conteúdo futuro, não substituta desta fase.
 
 # Gestos e ações — como a criatura se move e age
 

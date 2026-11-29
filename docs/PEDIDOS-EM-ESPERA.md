@@ -1,9 +1,9 @@
-> **REVISÃO 2026-11-29 — MIGRAÇÃO WEB.** A decisão do operador é migrar o
-> produto para **web pura** ([`MIGRACAO-WEB`](MIGRACAO-WEB.md)) com o conceito
-> v2 ([`CONCEITO`](CONCEITO.md)). A fila abaixo é do build **Godot** e vários
-> pacotes ficaram obsoletos (P6/P9/P10 já descartados; P7/P8/P29 precisam de
-> releitura; o combate antigo não é o novo). **Nada aqui está autorizado por
-> estar na fila**, e nada deve ser executado sem revisão contra o conceito v2.
+> **REVISÃO 2026-11-29 — MIGRAÇÃO WEB.** O produto passa a ser web
+> ([`MIGRACAO-WEB`](MIGRACAO-WEB.md)), mas o **port é fiel ao build v0.48.1**:
+> a fila de conteúdo continua valendo para depois da paridade. O conceito v2
+> ([`CONCEITO`](CONCEITO.md)) orienta o conteúdo futuro, não descarta o atual.
+> **Nada aqui está autorizado por estar na fila**; o port não abre P5–P30 sem
+> pedido.
 
 # Pedidos em espera — a fila de pacotes
 

@@ -1,51 +1,53 @@
-# Galápago — web
+# Galápago — web (porte fiel)
 
-Fatia vertical do **Capítulo 1** em TypeScript + three.js. Não é o port do
-build Godot: o mundo, a criatura e a comunicação são novos.
+Porte do **build Godot v0.48.1** para TypeScript + three.js. O conceito v2 é o
+norte narrativo, mas o port preserva o jogo que já existe.
 
 ## Rodar
 
 ```bash
 pnpm install
 pnpm dev        # servidor local
-pnpm test       # simulação pura (Vitest)
-pnpm build      # typecheck + bundle em dist/
+pnpm test       # testes (Vitest)
+pnpm build      # typecheck + bundle
 ```
 
-No celular, abra `http://<ip-do-celular>:5173/` (o `dev` já escuta em 0.0.0.0)
-ou sirva o `dist` com `pnpm serve`.
+No celular: `pnpm dev --host 0.0.0.0` e abra `http://<ip>:5173/`.
 
-## Controles
+## Estado
 
-- **Arrastar no chão:** laser (estímulo visual).
-- **Arrastar a barra do topo:** girar a câmera.
-- **Pinça / roda:** aproximar e afastar.
-- **CHIRP / CLICK / CALMA:** sons do drone.
-- **SCANNER:** aproxima e mostra a leitura biológica.
-- **SOM:** liga/desliga o áudio.
+Base fiel da cena:
+
+- geometria/instâncias reais da mata exportadas do Godot (`public/data/cena.json`);
+- câmera ortográfica orbital, barra de giro, pinça e desenho de caminho;
+- `Lobo.glb` (ator provisório do build);
+- Pixel Pass opcional; **sem contorno**;
+- HUD de diagnóstico/benchmark provisório.
+
+Ainda **não** portado (próximas fases): `sim/` (gestos, corpo, adversário, vento,
+água, afinidade), combate, HUD do jogo, shaders de paridade e gerador de malhas.
+O `cena.json` é temporário até o port de `sim/natureza.gd` +
+`jogo/mundo3d/natureza/malhas.gd`.
 
 ## Arquitetura
 
 ```
-src/sim/      lógica pura e determinística (sem DOM/three)
-src/render/   three.js: câmera, ilha, slime, drone, laser, HUD
-src/main.ts   laço fixo 60 Hz, entrada e ponte sim → render
-tests/        Vitest da simulação
+src/
+  controls.ts   câmera ortográfica + toque (base do port)
+  render.ts     Pixel Pass (sem contorno)
+  world.ts      cena exportada da mata + lobo
+  hud.ts        painel provisório
+  main.ts       laço e entrada
+  data.ts       leitura da cena
+  types.ts      formato da cena
+public/data     cena exportada (temporária)
+public/models   Lobo.glb
+tests/          testes do port (começando pela câmera)
 ```
 
-A simulação usa `Rng` com semente; nunca `Math.random`. `render/` não decide
-regra. O `HUD` lê o estado.
+## O que não vai para a web
 
-## Estado atual
+Só plataforma/obsoleto: atualizador de APK, keystore, preset Android, CI de APK,
+editor/import do Godot. O contorno está fora por decisão do operador.
 
-- Ilha procedural, floresta instanciada, água, slime, drone, laser.
-- Comunicação: afinidade baixa/média/alta, medo/curiosidade/estresse,
-  personalidade, repetição/teimosia, eco diegético.
-- PWA básica: manifest, ícones e service worker.
-- Sem combate, evolução, resgate, Capítulo 2 ou venda interna (próximas fatias).
-
-## Decisões de design
-
-Ver [`../docs/CONCEITO.md`](../docs/CONCEITO.md),
-[`../docs/gdd/comunicacao.md`](../docs/gdd/comunicacao.md) e
-[`../docs/MIGRACAO-WEB.md`](../docs/MIGRACAO-WEB.md).
+Ver [`../docs/MIGRACAO-WEB.md`](../docs/MIGRACAO-WEB.md).

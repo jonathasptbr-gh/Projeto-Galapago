@@ -1,6 +1,7 @@
-> **LEGADO — build Godot v0.48.1 (2026-11-29).** Referência visual/técnica do
-> mapa antigo, **não contrato da versão web**. O Capítulo 1 novo é procedural e
-> será especificado em [`comunicacao.md`](comunicacao.md) e no código `web/src/sim`.
+> **CONTRATO DO PORT — build Godot v0.48.1 (2026-11-29).** Esta é a referência do build atual que será portado.
+> O conceito v2 muda a narrativa, mas **não descarta** este sistema: ele entra
+> na versão web. A comunicação sensorial de [`comunicacao.md`](comunicacao.md)
+> é conteúdo futuro, não substituta desta fase.
 
 # Água — o campo, o córrego e a bola
 

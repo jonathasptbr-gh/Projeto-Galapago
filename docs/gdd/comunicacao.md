@@ -1,9 +1,10 @@
 # Comunicação sensorial — especificação da ponte (v0.1)
 
-> **v2, 2026-11-29.** Sistema novo do conceito consolidado
-> ([`CONCEITO`](../CONCEITO.md) §3–4). Não é o antigo `gestos-e-acoes.md`:
-> ali o desenho era **comando**; aqui é **estímulo** que a criatura interpreta.
-> Este documento é a especificação da fatia vertical do Capítulo 1.
+> **v0.1, 2026-11-29 — CONTEÚDO FUTURO.** Sistema do conceito consolidado
+> ([`CONCEITO`](../CONCEITO.md) §3–4). **Não substitui** o contrato do port
+> atual ([`gestos-e-acoes.md`](gestos-e-acoes.md)): o primeiro produto web porta
+> os gestos/combate do build v0.48.1; esta comunicação sensorial entra depois,
+> na evolução do conceito. O documento serve para não perdermos a direção.
 
 ## Princípio
 

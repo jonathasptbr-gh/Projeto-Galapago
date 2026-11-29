@@ -161,23 +161,21 @@ Decisões provisórias (a confirmar com o operador):
 | plataforma | APK Android (Godot) | web/PWA, link, venda interna |
 | contorno | recurso do Godot (desligado na mata) | **não existe** |
 
-## 10. O que NÃO será portado do build Godot
+## 10. O port do build atual
 
-Para não desenvolver nada desnecessário:
+O primeiro produto web é o **porte fiel do build Godot v0.48.1** (ver
+[`MIGRACAO-WEB`](MIGRACAO-WEB.md)). O conceito v2 é o norte narrativo; ele não
+autoriza descartar o que já existe.
 
-- O **combate/gestos** antigos (`sim/gestos`, `sim/corpo`, `sim/comandos`,
-  `dados/acoes.json`) como contrato: a nova comunicação é sensorial e será
-  especificada em [`gdd/comunicacao.md`](gdd/comunicacao.md). A *sensação* de
-  desenhar no chão pode ser reaproveitada; a regra de tiro/pulo/correr, não.
-- O **rig/pele da criatura** e o modelo do lobo (`Lobo.glb`) como base: a
-  criatura começa slime; modelos de arquétipos/famílias serão definidos depois.
-- O **contorno de tela**, a **casca** e o **Pixel Pass** como obrigação: o
-  contorno está fora; o Pixel Pass é opcional e não é requisito do novo
-  conceito.
-- O **atualizador de APK**, o keystore, o preset Android e o CI de APK.
-- Os **GDDs antigos** como especificação (ficam como referência histórica).
-- A **fila P5–P30** como se estivesse autorizada: os pacotes serão reavaliados
-  para a versão web; vários ficaram obsoletos.
+- **Entra no port:** `sim/` inteira (gestos, caminho, tiro carregado, pulo,
+  corrida, adversário, vento, água, afinidade), `jogo/` (câmera ortográfica,
+  mata, HUD, combate), dados, testes e o `Lobo.glb` como ator provisório.
+- **Fica de fora:** só o que é plataforma/obsoleto (atualizador de APK,
+  keystore, preset Android, CI de APK, oráculo Godot).
+- **Contorno:** fora, por decisão do operador. Pixel Pass continua opcional.
+- **Conteúdo futuro do conceito** (slime, 5 arquétipos, 30 famílias, 2 elementos,
+  Cap. 2) não substitui o port; entra depois, em fatias próprias.
+- **O lobo** é o ator provisório do build; a criatura do conceito vem depois.
 
 ## 11. Lacunas que precisam de decisão do operador
 
