@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CameraRig } from './controls';
 import { Hud } from './hud';
 import { Overlays } from './overlays';
-import { PathView } from './path_view';
+import { PathView, comprimentoTraco, pontoEm } from './path_view';
 import { WaterView } from './water_view';
 import { Pipeline } from './render';
 import { buildWorld, type World } from './world';
@@ -324,8 +324,29 @@ function syncViews(dt: number): void {
     if (adv.preparando()) advMat.color.set('#ffd36a');
   }
 
-  const foco = new THREE.Vector3(local.x, clevel * ALTURA_NIVEL + 0.55, local.y);
-  rig.follow(foco.x, foco.y, foco.z, dt);
+  // Eixo da câmera: no animal, mas ADIANTADO ao longo do caminho conforme o
+  // trecho que falta. Caminhos longos mostram o destino; a mola abaixo evita
+  // que arrancadas/recuos sacudam a vista.
+  let fx = local.x;
+  let fy = clevel * ALTURA_NIVEL + 0.55;
+  let fz = local.y;
+  if (corpo.traco.length >= 2 && (corpo.emRota() || gestos?.desenhando())) {
+    const total = comprimentoTraco(corpo.traco);
+    const restante = Math.max(0, total - corpo.tracoT);
+    if (restante > 8) {
+      const leadPx = Math.min(restante * 0.42, 10 * PX);
+      const ahead = pontoEm(corpo.traco, Math.min(total, corpo.tracoT + leadPx));
+      if (ahead) {
+        const al = localDe(ahead);
+        const ah = mundo.altura(mundo.celulaDe(ahead)) * ALTURA_NIVEL + 0.55;
+        const mistura = 0.62;
+        fx = local.x + (al.x - local.x) * mistura;
+        fz = local.y + (al.y - local.y) * mistura;
+        fy = fy + (ah - fy) * mistura;
+      }
+    }
+  }
+  rig.elasticFollow(fx, fy, fz, dt);
   atualizarCameraAuto(dt);
   world.updateSun(rig.focus);
 }

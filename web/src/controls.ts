@@ -16,6 +16,7 @@ export class CameraRig {
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private readonly ndc = new THREE.Vector2();
   private readonly hit = new THREE.Vector3();
+  private readonly followVel = new THREE.Vector3();
 
   constructor() {
     this.camera.up.set(0, 1, 0);
@@ -54,6 +55,30 @@ export class CameraRig {
   follow(x: number, y: number, z: number, dt: number): void {
     const k = 1 - Math.exp(-8 * Math.max(0, dt));
     this.focus.lerp(new THREE.Vector3(x, y, z), k);
+    this.updatePosition();
+  }
+
+  /**
+   * Segue um alvo com mola-amortecedor (elástico). Arrancadas e recuos do alvo
+   * não sacodem a câmera: ela ganha velocidade aos poucos e assenta.
+   */
+  elasticFollow(x: number, y: number, z: number, dt: number): void {
+    const total = Math.max(0, Math.min(0.1, dt));
+    const passos = Math.max(1, Math.ceil(total / (1 / 60)));
+    const h = total / passos;
+    const k = 12;
+    const c = 5.8;
+    for (let i = 0; i < passos; i++) {
+      const dx = x - this.focus.x;
+      const dy = y - this.focus.y;
+      const dz = z - this.focus.z;
+      this.followVel.x += dx * k * h;
+      this.followVel.y += dy * k * h;
+      this.followVel.z += dz * k * h;
+      const damp = Math.exp(-c * h);
+      this.followVel.multiplyScalar(damp);
+      this.focus.addScaledVector(this.followVel, h);
+    }
     this.updatePosition();
   }
 

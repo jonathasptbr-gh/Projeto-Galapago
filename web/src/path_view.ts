@@ -5,7 +5,7 @@ const STEP = 9; // px de sim entre pontinhos
 const MAX_DOTS = 420;
 const GOLD = 0xffe066;
 
-function pontoEm(traco: Vec2[], s: number): Vec2 | null {
+export function pontoEm(traco: Vec2[], s: number): Vec2 | null {
   if (!traco.length) return null;
   if (s <= 0) return { ...traco[0] };
   let acc = 0;
@@ -22,7 +22,7 @@ function pontoEm(traco: Vec2[], s: number): Vec2 | null {
   return { ...traco[traco.length - 1] };
 }
 
-function comprimento(traco: Vec2[]): number {
+export function comprimentoTraco(traco: Vec2[]): number {
   let total = 0;
   for (let i = 0; i < traco.length - 1; i++) total += Math.hypot(traco[i + 1].x - traco[i].x, traco[i + 1].y - traco[i].y);
   return total;
@@ -74,7 +74,7 @@ export class PathView {
   }
 
   update(traco: Vec2[], tracoT: number, local: (q: Vec2) => { x: number; z: number }): void {
-    const total = comprimento(traco);
+    const total = comprimentoTraco(traco);
     if (!traco.length || total < 1) {
       this.dots.count = 0;
       this.marker.visible = false;
