@@ -40,9 +40,13 @@ A `sim/` está **portada por inteiro** e o `main` já a usa:
   carga, hostilidade, pulo auto e slider;
 - cena da mata + lobo + adversário provisório.
 
-Falta a **apresentação fiel**: overlays de trilha/mira/perigos/efeitos,
-HUD completa do Godot, shaders de paridade, água/vento visuais ligados à sim e
-o gerador de malhas (ainda usado o `cena.json`).
+Já integrados: overlays de marca/tiro/carga e as áreas de perigo do adversário;
+vento da sim nos shaders das folhas; campo de água (`aguaMapa`) avançando e
+recebendo os depósitos dos tiros.
+
+Falta: HUD completa do Godot (diagnóstico/config/legenda), visual do campo de
+água (poças/riacho ligados à textura), efeitos de impacto, PWA e o gerador de
+malhas (ainda usado o `cena.json`).
 
 ## Arquitetura
 

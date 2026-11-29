@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CameraRig } from './controls';
 import { Hud } from './hud';
+import { Overlays } from './overlays';
 import { Pipeline } from './render';
 import { buildWorld, type World } from './world';
 import { loadCena } from './data';
@@ -11,11 +12,14 @@ import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
 import { traduzir } from './sim/comandos';
 import { Gestos, type EventoGesto } from './sim/gestos';
 import { Mundo, type Terrenos } from './sim/mundo';
-import { X0, Z0 } from './sim/natureza';
+import { aguaMapa, X0, Z0 } from './sim/natureza';
 import { v2, type Vec2 } from './sim/vec';
+import { Vento } from './sim/vento';
 import acoesJson from './data/acoes.json';
 import adversarioJson from './data/adversario.json';
 import gestosJson from './data/gestos.json';
+import ventoJson from './data/vento.json';
+import aguaJson from './data/agua.json';
 import terrenosJson from './data/terrenos.json';
 
 const FIXED = 1 / 60;
@@ -43,6 +47,10 @@ let corpo: Corpo | null = null;
 let adv: Adversario | null = null;
 let alvos: Alvo[] = [];
 let gestos: Gestos | null = null;
+let overlays: Overlays | null = null;
+let vento: Vento | null = null;
+let agua: ReturnType<typeof aguaMapa> | null = null;
+let aguaAcc = 0;
 let advView: THREE.Group | null = null;
 let advMat: THREE.MeshStandardMaterial | null = null;
 let last = performance.now();
@@ -206,11 +214,27 @@ function loop(now: number): void {
   for (const e of adv.drenarEventos()) {
     if (e.startsWith('acerta')) hud.note(`adversário: ${e}`);
   }
-  corpo.drenarDepositos();
+  for (const d of corpo.drenarDepositos()) {
+    agua?.adicionarAgua(mundo.celulaDe(d.pos), d.volume, d.raio);
+  }
+  aguaAcc = Math.min(aguaAcc + dt, 1 / 10);
+  let passosAgua = 0;
+  while (aguaAcc >= 1 / 30 && passosAgua < 3) {
+    agua?.passo(1 / 30);
+    aguaAcc -= 1 / 30;
+    passosAgua++;
+  }
 
   livePath();
   syncViews(dt);
-  world.wind.time.value = time;
+  overlays?.update(corpo, adv, alvos, time, (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }), (q) => (mundo as Mundo).altura((mundo as Mundo).celulaDe(q)) * ALTURA_NIVEL);
+  vento?.avancar(dt);
+  if (vento && world) {
+    const u = vento.uniformizar({ x: X0 + corpo.pos.x / PX, y: Z0 + corpo.pos.y / PX });
+    world.wind.dir.value.set(u.direcao.x, u.direcao.y);
+    world.wind.force.value = u.forca;
+    world.wind.time.value = u.tempo;
+  }
   world.waterUniforms.uTime.value = time;
   pipeline.render(scene, rig.camera);
 
@@ -324,6 +348,9 @@ async function boot(): Promise<void> {
     alvos = montarAlvos(cena.mundo.objetos ?? [], [adv], mundo);
     gestos = new Gestos(gestosJson.limiares as never);
     advView = makeAdvView();
+    overlays = new Overlays(scene);
+    vento = new Vento(ventoJson as never);
+    agua = aguaMapa(aguaJson as never);
     hud.setHostil(adv.hostil);
     hud.setPuloAuto(corpo.puloAuto);
     hud.setCargaTiro(corpo.cargaTiroS);
