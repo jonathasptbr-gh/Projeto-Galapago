@@ -1,6 +1,7 @@
 export interface HudCallbacks {
   onHostil(): void;
   onPuloAuto(): void;
+  onCameraAuto(): void;
   onRecord(): void;
   onCopy(): void;
 }
@@ -11,6 +12,7 @@ export class Hud {
   private readonly energyEl = document.getElementById('energy')!;
   private readonly hostilBtn = document.getElementById('hostil') as HTMLButtonElement;
   private readonly puloBtn = document.getElementById('puloAuto') as HTMLButtonElement;
+  private readonly cameraBtn = document.getElementById('cameraAuto') as HTMLButtonElement;
   private readonly configBtn = document.getElementById('config') as HTMLButtonElement;
   private readonly configPanel = document.getElementById('configPanel')!;
   private readonly recordBtn = document.getElementById('record') as HTMLButtonElement;
@@ -19,6 +21,7 @@ export class Hud {
   constructor(cb: HudCallbacks) {
     this.hostilBtn.addEventListener('click', cb.onHostil);
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
+    this.cameraBtn.addEventListener('click', cb.onCameraAuto);
     this.recordBtn.addEventListener('click', cb.onRecord);
     this.copyBtn.addEventListener('click', cb.onCopy);
     this.configBtn.addEventListener('click', () => this.configPanel.classList.toggle('on'));
@@ -32,6 +35,11 @@ export class Hud {
   setPuloAuto(on: boolean): void {
     this.puloBtn.textContent = `PULO AUTO: ${on ? 'ON' : 'OFF'}`;
     this.puloBtn.classList.toggle('on', on);
+  }
+
+  setCameraAuto(on: boolean): void {
+    this.cameraBtn.textContent = `CÂMERA AUTO: ${on ? 'ON' : 'OFF'}`;
+    this.cameraBtn.classList.toggle('on', on);
   }
 
   setEnergia(v: number): void {

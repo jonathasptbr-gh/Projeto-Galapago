@@ -15,7 +15,7 @@ import { traduzir } from './sim/comandos';
 import { Gestos, type EventoGesto } from './sim/gestos';
 import { Mundo, type Terrenos } from './sim/mundo';
 import { aguaMapa, X0, Z0 } from './sim/natureza';
-import { v2, type Vec2 } from './sim/vec';
+import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { Vento } from './sim/vento';
 import acoesJson from './data/acoes.json';
 import adversarioJson from './data/adversario.json';
@@ -36,6 +36,7 @@ const rig = new CameraRig();
 const hud = new Hud({
   onHostil: () => toggleHostil(),
   onPuloAuto: () => togglePuloAuto(),
+  onCameraAuto: () => toggleCameraAuto(),
   onRecord: () => gravarDados(),
   onCopy: () => copiarRegistro(),
 });
@@ -66,6 +67,7 @@ let gestoPontosMundo: Vec2[] = [];
 let gestoIndice = 0;
 let gestoCorpoInicio: Vec2 = v2(0, 0);
 let lastFps = 60;
+let cameraAuto = localStorage.getItem('galapago-camera-auto') !== '0';
 
 const pointers = new Map<number, Vec2>();
 let pinching = false;
@@ -156,6 +158,7 @@ function snapshot(): string {
       adversario: enemy,
       alvos: alvos.length,
       camera,
+      cameraAuto,
     },
     null,
     2
@@ -235,6 +238,40 @@ function togglePuloAuto(): void {
   hud.setPuloAuto(corpo.puloAuto);
 }
 
+function toggleCameraAuto(): void {
+  cameraAuto = !cameraAuto;
+  localStorage.setItem('galapago-camera-auto', cameraAuto ? '1' : '0');
+  hud.setCameraAuto(cameraAuto);
+}
+
+/**
+ * Câmera automática: aponta o "para cima" da tela para o destino final do
+ * caminho em relação ao animal. Forte suavização angular (tau ~1,2 s e teto de
+ * 45°/s) para o desenho não sacudir a vista.
+ */
+function atualizarCameraAuto(dt: number): void {
+  if (!cameraAuto || !corpo || !gestos) return;
+  let alvo: Vec2 | null = null;
+  if (corpo.traco.length && (corpo.emRota() || gestos.desenhando())) {
+    alvo = corpo.traco[corpo.traco.length - 1];
+  } else if (gestos.desenhando() && gestoPontosMundo.length) {
+    alvo = gestoPontosMundo[gestoPontosMundo.length - 1];
+  }
+  if (!alvo) return;
+  const dx = alvo.x - corpo.pos.x;
+  const dz = alvo.y - corpo.pos.y;
+  if (Math.hypot(dx, dz) < 4) return;
+  const desejado = Math.atan2(-dx, -dz);
+  const delta = wrapPi(desejado - rig.yaw);
+  if (Math.abs(delta) < 0.0005) return;
+  const tau = 1.2;
+  let passo = delta * (1 - Math.exp(-Math.max(0, dt) / tau));
+  const teto = (45 * Math.PI) / 180 * Math.max(0, dt);
+  passo = Math.max(-teto, Math.min(teto, passo));
+  rig.yaw = Math.atan2(Math.sin(rig.yaw + passo), Math.cos(rig.yaw + passo));
+  rig.updatePosition();
+}
+
 function resize(): void {
   rig.setViewport(window.innerWidth, window.innerHeight);
   pipeline.resize(window.innerWidth, window.innerHeight);
@@ -280,6 +317,7 @@ function syncViews(dt: number): void {
 
   const foco = new THREE.Vector3(local.x, clevel * ALTURA_NIVEL + 0.55, local.y);
   rig.follow(foco.x, foco.y, foco.z, dt);
+  atualizarCameraAuto(dt);
   world.updateSun(rig.focus);
 }
 
@@ -475,9 +513,10 @@ async function boot(): Promise<void> {
     waterView = new WaterView(scene, agua, X0, Z0);
     hud.setHostil(adv.hostil);
     hud.setPuloAuto(corpo.puloAuto);
+    hud.setCameraAuto(cameraAuto);
     const local = localDe(corpo.pos);
     rig.focusOn(local.x, mundo.altura(mundo.celulaDe(corpo.pos)) * ALTURA_NIVEL + 0.55, local.y);
-    (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = { corpo, mundo, world, rig, adv, alvos, pathView };
+    (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = { corpo, mundo, world, rig, adv, alvos, pathView, get cameraAuto() { return cameraAuto; } };
     document.getElementById('loading')?.classList.add('off');
     console.log('GALAPAGO_PORT_READY', { start: corpo.pos, alvos: alvos.length });
     requestAnimationFrame(loop);
