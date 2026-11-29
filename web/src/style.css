@@ -16,54 +16,55 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
 #bar {
   position: fixed; top: 0; left: 0; right: 0; height: 56px;
   padding-top: env(safe-area-inset-top);
-  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 7px;
-  background: linear-gradient(180deg, rgba(4, 12, 8, 0.6), rgba(4, 12, 8, 0));
-  color: rgba(220, 245, 220, 0.5); font-size: 9px; letter-spacing: 0.18em;
+  background: linear-gradient(180deg, rgba(4, 12, 8, 0.42), rgba(4, 12, 8, 0));
   touch-action: none; z-index: 5; user-select: none;
 }
 
-#hud { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
-#status {
-  position: absolute; top: calc(62px + env(safe-area-inset-top)); left: 10px;
-  width: min(64vw, 270px); padding: 8px 10px;
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
+
+#topCard {
+  position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 10px;
+  min-width: 148px; padding: 7px 9px 6px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 11px;
   backdrop-filter: blur(5px);
 }
-.brand { font-size: 10px; letter-spacing: 0.12em; color: var(--dim); }
-.brand em { font-style: normal; color: var(--gold); }
-#state { font-size: 17px; color: var(--gold); margin: 4px 0 6px; letter-spacing: 0.04em; }
-.meter { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
-.meter span { font-size: 8px; color: var(--dim); width: 48px; }
-.meter div { flex: 1; height: 5px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; }
-.meter i { display: block; height: 100%; width: 0; background: var(--green); transition: width 0.12s linear; }
-#charge { background: var(--gold); }
-.small { font-size: 9px; color: var(--dim); margin-top: 5px; }
-.note { font-size: 9px; color: rgba(235,250,235,0.72); margin-top: 4px; min-height: 12px; }
-
-#buttons {
-  position: absolute; left: 8px; right: 8px; bottom: calc(10px + env(safe-area-inset-bottom));
-  display: flex; gap: 5px; justify-content: center; pointer-events: auto;
+.brand { font-size: 9px; letter-spacing: 0.16em; color: var(--dim); }
+#version { font-size: 11px; color: var(--gold); margin-top: 1px; }
+#fps { font-size: 9px; color: rgba(220,245,220,0.55); margin-top: 2px; }
+#config {
+  position: absolute; right: 5px; top: 5px;
+  width: 30px; height: 30px; padding: 0;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: rgba(255,255,255,0.06); color: var(--ink);
+  font-size: 15px; line-height: 1; pointer-events: auto;
 }
-#buttons button {
-  font: inherit; font-size: 9px; color: var(--ink);
-  background: var(--panel); border: 1px solid var(--line); border-radius: 9px;
-  padding: 9px 10px; min-height: 38px;
-}
-#buttons button.on { border-color: var(--gold); color: var(--gold); }
-#buttons button:active { background: rgba(255,224,102,0.18); }
+#config:active { background: rgba(255,224,102,0.18); }
 
 #configPanel {
-  position: absolute; left: 10px; right: 10px; bottom: calc(58px + env(safe-area-inset-bottom));
-  padding: 9px 11px; background: var(--panel); border: 1px solid var(--line);
-  border-radius: 10px; display: none; pointer-events: auto;
+  position: absolute; top: calc(76px + env(safe-area-inset-top)); right: 10px;
+  width: min(62vw, 230px); padding: 7px;
+  background: rgba(6, 17, 12, 0.9); border: 1px solid var(--line);
+  border-radius: 11px; display: none; pointer-events: auto;
+  backdrop-filter: blur(5px);
 }
-#configPanel.on { display: block; }
-#configPanel label { font-size: 9px; color: var(--dim); display: flex; align-items: center; gap: 7px; }
-#configPanel input[type="range"] { flex: 1; accent-color: var(--gold); }
-#configPanel b { color: var(--gold); font-size: 10px; }
-.legend { font-size: 8.5px; color: rgba(220,245,220,0.62); margin-top: 6px; line-height: 1.5; }
+#configPanel.on { display: grid; gap: 6px; }
+#configPanel button {
+  width: 100%; min-height: 36px; padding: 8px 9px;
+  font: inherit; font-size: 9px; color: var(--ink);
+  background: rgba(255,255,255,0.05); border: 1px solid var(--line);
+  border-radius: 8px; text-align: left;
+}
+#configPanel button.on { border-color: var(--gold); color: var(--gold); }
+#configPanel button:active { background: rgba(255,224,102,0.18); }
+#configPanel #record, #configPanel #copy { text-align: center; color: var(--dim); }
 
-#fps { position: absolute; right: 10px; bottom: calc(58px + env(safe-area-inset-bottom)); font-size: 9px; color: rgba(220,245,220,0.35); }
+#energyWrap {
+  position: absolute; left: 12%; right: 12%; bottom: calc(13px + env(safe-area-inset-bottom));
+  height: 7px; border-radius: 5px; overflow: hidden;
+  background: rgba(4, 12, 8, 0.55); border: 1px solid rgba(184,240,196,0.16);
+  pointer-events: none;
+}
+#energy { display: block; height: 100%; width: 100%; background: var(--green); transition: width 0.12s linear; }
 
 #loading {
   position: fixed; inset: 0; display: grid; place-items: center; z-index: 10;
@@ -72,9 +73,3 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
 }
 #loading.off { opacity: 0; pointer-events: none; }
 #loading.err { color: #ff9a7a; }
-
-@media (max-width: 390px) {
-  #status { width: 68vw; padding: 7px 9px; }
-  #state { font-size: 15px; }
-  #buttons button { font-size: 8.5px; padding: 8px; }
-}

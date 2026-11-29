@@ -35,9 +35,8 @@ const rig = new CameraRig();
 const hud = new Hud({
   onHostil: () => toggleHostil(),
   onPuloAuto: () => togglePuloAuto(),
-  onCarga: (s) => {
-    if (corpo) corpo.cargaTiroS = s;
-  },
+  onRecord: () => gravarDados(),
+  onCopy: () => copiarRegistro(),
 });
 pipeline.setOutline(false);
 
@@ -61,6 +60,9 @@ let time = 0;
 let fpsAcc = 0;
 let fpsFrames = 0;
 let tracoStarted = false;
+let gestoOrigem: Vec2 = v2(0, 0);
+let gestoOffset: Vec2 | null = null;
+let lastFps = 60;
 
 const pointers = new Map<number, Vec2>();
 let pinching = false;
@@ -88,15 +90,99 @@ function pontosMundo(screen: Vec2[]): Vec2[] {
   return screen.map((p) => mundoDeTela(p));
 }
 
+/** Pontos do traço no chão, ancorados no corpo (não no primeiro toque). */
+function pontosMundoGest(): Vec2[] {
+  if (!gestos) return [];
+  const screen = gestos.pontos();
+  if (!screen.length) return [];
+  if (!gestoOffset) {
+    const p0 = mundoDeTela(screen[0]);
+    gestoOffset = { x: gestoOrigem.x - p0.x, y: gestoOrigem.y - p0.y };
+  }
+  const off = gestoOffset;
+  return screen.map((p) => {
+    const w = mundoDeTela(p);
+    return { x: w.x + off.x, y: w.y + off.y };
+  });
+}
+
+function snapshot(): string {
+  const now = new Date().toISOString();
+  const body = corpo
+    ? {
+        pos: [Number(corpo.pos.x.toFixed(2)), Number(corpo.pos.y.toFixed(2))],
+        camada: corpo.camada,
+        emRota: corpo.emRota(),
+        rotaT: Number(corpo.rotaT.toFixed(1)),
+        totalRota: Number(corpo.totalRota.toFixed(1)),
+        energia: Number(corpo.energia.toFixed(3)),
+        carga: Number(corpo.carga().toFixed(3)),
+        carregando: corpo.carregando(),
+        miraFinalId: corpo.miraFinalId,
+      }
+    : null;
+  const enemy = adv
+    ? {
+        pos: [Number(adv.pos.x.toFixed(2)), Number(adv.pos.y.toFixed(2))],
+        hostil: adv.hostil,
+        estado: adv.estadoAtual(),
+        acao: adv.acaoAtual(),
+        preparando: adv.preparando(),
+        oculto: adv.oculto(),
+      }
+    : null;
+  const camera = { altura: Number(rig.height.toFixed(2)), yaw: Number(rig.yaw.toFixed(3)) };
+  return JSON.stringify(
+    {
+      app: 'galapago-port',
+      versao: 'v0.48.1',
+      gerado_em: now,
+      fps: Number(lastFps.toFixed(1)),
+      cena: 'detalhada',
+      corpo: body,
+      adversario: enemy,
+      alvos: alvos.length,
+      camera,
+    },
+    null,
+    2
+  );
+}
+
+function gravarDados(): void {
+  const blob = new Blob([snapshot()], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `galapago-teste-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+async function copiarRegistro(): Promise<void> {
+  const text = snapshot();
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+}
+
 function processar(evs: EventoGesto[]): void {
   if (!corpo || !mundo) return;
   for (const ev of evs) {
     if (ev.gesto === 'trajetoria') {
-      const pts = pontosMundo(gestos ? gestos.pontos() : ev.pontos);
+      const pts = pontosMundoGest();
       if (pts.length >= 2) {
         corpo.tracar(pts, mundo, !tracoStarted, alvos);
         corpo.finalizarRota(alvos);
-        hud.note(corpo.emRota() ? 'rota adotada' : 'traço curto');
       }
       tracoStarted = false;
       continue;
@@ -104,15 +190,14 @@ function processar(evs: EventoGesto[]): void {
     const pm = pontosMundo(ev.pontos);
     const cmd = traduzir({ ...ev, pontos_mundo: pm, alvo: pm[pm.length - 1] ?? corpo.pos }, gestosJson.mapa);
     if (!cmd) continue;
-    const res = corpo.comandar(cmd as ComandoCorpo, mundo, alvos);
-    hud.note(`${ev.gesto} → ${res}`);
+    corpo.comandar(cmd as ComandoCorpo, mundo, alvos);
   }
 }
 
 function livePath(): void {
   if (!corpo || !mundo || !gestos || !world) return;
   if (gestos.desenhando()) {
-    const pts = pontosMundo(gestos.pontos());
+    const pts = pontosMundoGest();
     if (pts.length >= 2) {
       corpo.tracar(pts, mundo, !tracoStarted, alvos);
       tracoStarted = true;
@@ -210,12 +295,8 @@ function loop(now: number): void {
     sincronizarAlvos(alvos, [adv]);
     acc -= FIXED;
   }
-  for (const e of corpo.drenarEventos()) {
-    if (e.startsWith('levou')) hud.note('golpe do adversário');
-  }
-  for (const e of adv.drenarEventos()) {
-    if (e.startsWith('acerta')) hud.note(`adversário: ${e}`);
-  }
+  corpo.drenarEventos();
+  adv.drenarEventos();
   for (const d of corpo.drenarDepositos()) {
     agua?.adicionarAgua(mundo.celulaDe(d.pos), d.volume, d.raio);
   }
@@ -244,9 +325,12 @@ function loop(now: number): void {
   fpsAcc += dt;
   fpsFrames++;
   if (fpsAcc >= 0.4) {
-    hud.setFps(fpsFrames / fpsAcc);
+    lastFps = fpsFrames / fpsAcc;
+    hud.setFps(lastFps);
+    hud.setEnergia(corpo.energia);
     fpsAcc = 0;
     fpsFrames = 0;
+    /* estado detalhado fica só no registro, não na tela
     hud.setState({
       emRota: corpo.emRota(),
       barrado: corpo.barrado(),
@@ -274,6 +358,7 @@ function loop(now: number): void {
       oculto: adv.oculto(),
       hostil: adv.hostil,
     });
+    */
   }
 }
 
@@ -302,9 +387,12 @@ function onDown(e: PointerEvent): void {
     pinchHeight = rig.height;
     gestos = new Gestos(gestosJson.limiares as never);
     tracoStarted = false;
+    gestoOffset = null;
     return;
   }
-  gestos.iniciar(e.pointerId, { x: e.clientX, y: e.clientY }, nowMs(), corpo ? corpo.pos : v2(0, 0));
+  gestoOrigem = corpo ? { ...corpo.pos } : v2(0, 0);
+  gestoOffset = null;
+  gestos.iniciar(e.pointerId, { x: e.clientX, y: e.clientY }, nowMs(), gestoOrigem);
 }
 
 function onMove(e: PointerEvent): void {
@@ -320,6 +408,8 @@ function onMove(e: PointerEvent): void {
     const min = gestosJson.limiares.desenho_min_px;
     const p = { x: e.clientX, y: e.clientY };
     if (Math.hypot(p.x - gestos.inicio().x, p.y - gestos.inicio().y) > min) {
+      gestoOrigem = corpo ? { ...corpo.pos } : v2(0, 0);
+      gestoOffset = null;
       gestos.recomecar(p, nowMs());
       tracoStarted = false;
     }
@@ -371,7 +461,6 @@ async function boot(): Promise<void> {
     waterView = new WaterView(scene, agua, X0, Z0);
     hud.setHostil(adv.hostil);
     hud.setPuloAuto(corpo.puloAuto);
-    hud.setCargaTiro(corpo.cargaTiroS);
     const local = localDe(corpo.pos);
     rig.focusOn(local.x, mundo.altura(mundo.celulaDe(corpo.pos)) * ALTURA_NIVEL + 0.55, local.y);
     (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = { corpo, mundo, world, rig, adv, alvos };
