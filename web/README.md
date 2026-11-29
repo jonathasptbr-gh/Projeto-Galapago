@@ -24,10 +24,17 @@ Base fiel da cena:
 - Pixel Pass opcional; **sem contorno**;
 - HUD de diagnóstico/benchmark provisório.
 
-Ainda **não** portado (próximas fases): `sim/` (gestos, corpo, adversário, vento,
-água, afinidade), combate, HUD do jogo, shaders de paridade e gerador de malhas.
-O `cena.json` é temporário até o port de `sim/natureza.gd` +
-`jogo/mundo3d/natureza/malhas.gd`.
+**Núcleo puro já portado** (`src/sim/`, 44 testes):
+
+- `mundo` (células, altura, andar/pular/escavar), `trajetoria` (amostragem,
+  RDP, desconto inicial, amontoados), `gestos` (um dedo, toque/duplo/segurar,
+  recomeço), `comandos`, `camera3d` (ortográfica orbital, snap do Pixel Pass),
+  `direcao` (8 setores) e `visibilidade`.
+
+Ainda **não** portado: `natureza` (gerador do mapa/RNG exato), `corpo`,
+`adversario`, `alvos`, `vento`, `agua`, `afinidade`; combate, HUD do jogo,
+shaders de paridade e o gerador de malhas. O `cena.json` é temporário até o
+port de `sim/natureza.gd` + `jogo/mundo3d/natureza/malhas.gd`.
 
 ## Arquitetura
 

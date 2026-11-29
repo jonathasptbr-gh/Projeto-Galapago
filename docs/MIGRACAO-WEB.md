@@ -63,7 +63,7 @@ paridade visual e destrava o port da `sim/`.
 | fase | entrega | estado |
 |---|---|---|
 | **1. Base fiel** | cena da mata, câmera ortográfica, caminho, lobo, build/CI | **nesta sessão** |
-| **2. Núcleo puro** | `mundo`, `natureza`, `trajetoria`, `gestos`, `comandos`, `camera3d`, `direcao`, `afinidade`, `visibilidade` + testes | próximo |
+| **2. Núcleo puro** | `mundo`, `trajetoria`, `gestos`, `comandos`, `camera3d`, `direcao`, `visibilidade` + testes (44) | **em andamento**; faltam `natureza`, `afinidade` |
 | **3. Combate** | `corpo`, `adversario`, `alvos` + testes; integrar ao laço | depois |
 | **4. Apresentação** | HUD, barra, mira, trilha, perigos, efeitos, água, vento, shaders, Pixel Pass | depois |
 | **5. Gerador** | portar `malhas.gd`/`mapa.gd` e remover `cena.json` | depois |
@@ -96,7 +96,7 @@ Servidor no celular: `pnpm dev --host 0.0.0.0` ou
 
 ## 7. Critério para aposentar o Godot
 
-- `sim/` portada e com a suíte de testes equivalente verde.
+- `sim/` portada e com a suíte de testes equivalente verde (núcleo já em 44 testes).
 - Combate e laço jogável no navegador.
 - HUD/água/vento com paridade visual aceita pelo operador.
 - PWA/save estáveis e uma revisão no chat.
