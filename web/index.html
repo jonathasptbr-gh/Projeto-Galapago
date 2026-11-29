@@ -10,43 +10,47 @@
   <body>
     <canvas id="game"></canvas>
     <div id="bar"><span>ARRASTE PARA GIRAR</span></div>
+
     <div id="hud">
-      <div id="stats">
-        <div class="brand">GALÁPAGO <em>port base</em></div>
-        <div class="fpsline"><b id="fps">--</b><span>fps</span><b id="ms">--</b><span>ms</span></div>
-        <div class="small" id="res">—</div>
-        <div class="small" id="calls">—</div>
-        <div class="small" id="gpu">—</div>
+      <div id="status">
+        <div class="brand">GALÁPAGO <em>v0.48.1 · port</em></div>
+        <div id="state">—</div>
+        <div class="meter"><span>ENERGIA</span><div><i id="energy"></i></div></div>
+        <div class="meter"><span>CARGA</span><div><i id="charge"></i></div></div>
+        <div class="small" id="layer">—</div>
+        <div class="note" id="note">—</div>
       </div>
-      <div id="panel">
-        <button data-act="bench">BENCHMARK 10s</button>
-        <button data-act="bench60">SUSTENTADO 60s</button>
-        <button data-act="pixel">PIXEL PASS: OFF</button>
-        <button data-act="shadow">SOMBRA: 4096</button>
-        <button data-act="res">RES: 100%</button>
-        <button data-act="msaa">MSAA: OFF</button>
-        <button data-act="dpr">DPR: 2</button>
-        <button data-act="copy">COPIAR RELATÓRIO</button>
+
+      <div id="buttons">
+        <button id="hostil">HOSTIL: OFF</button>
+        <button id="puloAuto">PULO AUTO: OFF</button>
+        <button id="config">CONFIG</button>
       </div>
-      <div id="benchResult"></div>
-      <pre id="report"></pre>
-      <div id="hint">um dedo desenha · pinça aproxima · barra gira</div>
+
+      <div id="configPanel">
+        <label>CARGA DO TIRO <input id="chargeSlider" type="range" min="0" max="1.5" step="0.05" value="0.5" /><b id="chargeVal">0,50 s</b></label>
+        <div class="legend">arraste = caminho · toque = tiro carregado · 2 toques = pulo · segurar = correr/cavar</div>
+      </div>
+
+      <div id="fps">— fps</div>
     </div>
+
     <div id="loading">carregando a mata…</div>
+
     <script>
       window.addEventListener('error', (e) => {
         const el = document.getElementById('loading');
         if (!el) return;
         el.classList.remove('off');
         el.classList.add('err');
-        el.textContent = 'ERRO NO SPIKE\n' + (e.message || e.error || 'desconhecido');
+        el.textContent = 'ERRO NO PORT\n' + (e.message || 'desconhecido');
       });
       window.addEventListener('unhandledrejection', (e) => {
         const el = document.getElementById('loading');
         if (!el) return;
         el.classList.remove('off');
         el.classList.add('err');
-        el.textContent = 'ERRO NO SPIKE\n' + (e.reason && e.reason.message ? e.reason.message : e.reason);
+        el.textContent = 'ERRO NO PORT\n' + (e.reason && e.reason.message ? e.reason.message : e.reason);
       });
     </script>
     <script type="module" src="/src/main.ts"></script>

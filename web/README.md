@@ -32,9 +32,17 @@ Base fiel da cena:
   marcha, rampa, inércia, marcas, tiro carregado, batida/embalo, pulo,
   escavar, sprint/energia, atordoamento, autonomia, eventos e depósitos).
 
-A `sim/` está **portada por inteiro**. O que falta é a **apresentação**:
-ligar `corpo`/`adversario`/`vento`/`agua` ao `main` web, portar HUD/combate,
-shaders de paridade e o gerador de malhas (ainda usado o `cena.json`).
+A `sim/` está **portada por inteiro** e o `main` já a usa:
+
+- `corpo` (rota, tiro, pulo, sprint, cavar, atordoamento) e `adversario`
+  (passeio/hostil) no laço fixo de 60 Hz;
+- `alvos` sincronizados, gestos (`Gestos`), comandos, HUD mínima com energia,
+  carga, hostilidade, pulo auto e slider;
+- cena da mata + lobo + adversário provisório.
+
+Falta a **apresentação fiel**: overlays de trilha/mira/perigos/efeitos,
+HUD completa do Godot, shaders de paridade, água/vento visuais ligados à sim e
+o gerador de malhas (ainda usado o `cena.json`).
 
 ## Arquitetura
 

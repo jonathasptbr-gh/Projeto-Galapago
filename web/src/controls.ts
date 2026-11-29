@@ -51,6 +51,12 @@ export class CameraRig {
     this.camera.lookAt(this.focus);
   }
 
+  follow(x: number, y: number, z: number, dt: number): void {
+    const k = 1 - Math.exp(-8 * Math.max(0, dt));
+    this.focus.lerp(new THREE.Vector3(x, y, z), k);
+    this.updatePosition();
+  }
+
   rotatePixels(dx: number): void {
     this.yaw += dx * 0.35 * DEG;
     this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
