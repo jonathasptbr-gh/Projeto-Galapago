@@ -3,7 +3,7 @@
 > **Estado: C1 e C2 entregues em 2026-11-29; C3 a C5 são plano.** Pedido do
 > operador na mesma data: dia e noite com sol/lua graduais e fase lunar;
 > estações que filtram os climas do dia; calendário (1 h de jogo = 1 min
-> real, mês de 28 dias, ano de 4 estações) com **modo de teste** acelerado;
+> real, mês de 28 dias, ano de 4 estações) com um **acelerador** de tempo;
 > superfície de terreno texturizada que muda com o clima (grama, neve que
 > cria trilhas); partículas por estação.
 >
@@ -24,7 +24,7 @@
 | dia e noite, sol e lua graduais | relógio + céu + luz | sim + desenho |
 | fase da lua alterando a luz (e o ambiente no futuro) | fase lunar exposta | sim |
 | estações filtrando os climas | tabela de pesos + plano do dia | sim |
-| calendário e modo de teste | `tempo.ts` + opção no HUD | sim + HUD |
+| calendário e acelerador | `tempo.ts` + slider no HUD | sim + HUD |
 | superfície texturizada, neve e trilhas | camada de chão (splat) | sim + shader |
 | partículas por estação | chuva, neve, folhas, pó | desenho |
 
@@ -37,16 +37,18 @@ chuva apagando fogo (P27), som de chuva/trovão, relâmpago como dano.
 Um número manda: **`segundos_reais_por_dia`**. Todo o resto é consequência
 dele e de `dias_por_mes` (`dados/calendario.json`).
 
-| modo | dia de jogo | mês (28 dias) | ano (4 meses) |
+| ritmo | dia de jogo | mês (28 dias) | ano (4 meses) |
 |---|---|---|---|
-| **normal** | 1 440 s = **24 min** | 11 h 12 min | 44 h 48 min |
-| **teste** | 20 s | **1 min** (3 dias) | **4 min** |
+| **1×** | 1 440 s = **24 min** | 11 h 12 min | 44 h 48 min |
+| **1000×** (teto) | 1,44 s | 40 s | **2 min 41 s** |
 
-- Normal: `1440 s / 24 h` = **1 h de jogo em 60 s reais**, como pedido.
-- Teste: mês com 3 dias e 1 min por mês ⇒ 20 s por dia, fator **72×** o
-  normal. O ano fecha em 4 min, abaixo do teto de 5 min pedido.
-- O modo de teste **muda o calendário**, não só a velocidade: 3 dias por mês
-  e, com isso, a lua e as estações comprimem juntas (§3.4).
+- 1×: `1440 s / 24 h` = **1 h de jogo em 60 s reais**, como pedido.
+- O acelerador é um **slider** no painel de opções — escala logarítmica de 1×
+  a 1000×, guardado no aparelho. Ele multiplica **só a passagem do tempo**: o
+  calendário (mês de 28 dias, quatro estações, a lua) não muda com ele.
+- No teto o ano fecha em **2 min 41 s**, abaixo dos 5 min pedidos. O antigo
+  "modo de teste" (mês de 3 dias em 1 min) saiu em 2026-11-29 a pedido do
+  operador: o slider faz o mesmo papel sem comprimir o calendário.
 - A sim guarda **segundos de jogo** acumulados (`dt_real × fator`), nunca lê
   `Date`/`performance.now`: o mesmo `dt` dá o mesmo estado (regra de
   [arquitetura](ARQUITETURA.md)).
@@ -55,7 +57,8 @@ dele e de `dias_por_mes` (`dados/calendario.json`).
 
 Consequência a confirmar com o operador: no modo normal um ano leva
 **44 h 48 min de jogo real**. Para quem joga, isso é uma estação por sessão
-longa; o modo de teste resolve a validação, mas não o ritmo de quem joga.
+longa; o acelerador resolve a validação (e o slider deixa o jogador escolher
+o ritmo), mas o número de projeto continua sendo 1×.
 A alternativa (barata) é o mesmo relógio com outro preset — a decisão é de
 design, não de código.
 
@@ -113,9 +116,9 @@ luz(d)        = acos(−tan(latitude) · tan(declinação)) / π
 
 ### 3.3 Fase da lua
 
-- **Uma lunação = um mês** (28 dias; 3 no modo teste). Nova no dia 0, cheia
-  no dia 14. O calendário e o céu contam a mesma história, e o modo de teste
-  não desalinha a lua.
+- **Uma lunação = um mês** (28 dias). Nova no dia 0, cheia no dia 14. O
+  calendário e o céu contam a mesma história, e o acelerador não desalinha a
+  lua (ele não mexe no calendário).
 - `iluminacao = (1 − cos(2π · fase)) / 2`; a luz noturna é
   `0,10 + 0,90 · iluminacao` (curva a calibrar no aparelho).
 - A lua nasce **deslocada do sol** pelo mesmo ângulo da fase: cheia nasce no
@@ -338,7 +341,7 @@ Cada fatia cabe numa sessão e termina com `tools/testes.sh` verde. A ordem
 
 | fatia | entrega | aceite |
 |---|---|---|
-| **C1 — Relógio, sol e lua** ✔ | `tempo.ts`, `ceu_view.ts` (luz + domo + estrelas + disco), HUD com hora/estação/lua, modo de teste | ano fecha em 4 min no modo teste; nascer/pôr batem com a tabela da §3.1; crossfade sol→lua; sem salto na virada do dia e do ano; testes verdes |
+| **C1 — Relógio, sol e lua** ✔ | `tempo.ts`, `ceu_view.ts` (luz + domo + estrelas + disco), HUD com hora/estação/lua, slider de tempo | ano em 2 min 41 s no teto (1000×); nascer/pôr batem com a tabela da §3.1; crossfade sol→lua; sem salto na virada do dia e do ano; testes verdes |
 | **C2 — Clima** ✔ | `clima.ts`, pesos, plano do dia, vento/neblina/luz reagindo, HUD | a mesma semente dá o mesmo dia; a frequência de cada estado por estação bate com a tabela (teste estatístico); transições suaves; neve só no frio |
 | **C3 — Partículas** | `particulas_view.ts` + qualidade | chuva, neve e folhas visíveis e dirigidas; sob copa chove menos; fps no alvo no aparelho |
 | **C4 — Superfície** | `superficie.ts`, `chao_view.ts`, textura de detalhe, neve/trilha | grama lê como grama; neve acumula e a pisada desenha trilha; degelo na primavera; chuva escurece; fps no alvo |
@@ -357,7 +360,7 @@ duas — e a C4 tem uma prova curta antes (§10).
 | `web/src/ceu_view.ts` | domo de céu, estrelas, disco do luminar, luz direcional e hemisférica, névoa |
 | `dados/calendario.json` | fonte dos números (escala, estações, sol, lua, paleta do céu) |
 | `web/src/world.ts`, `world_gen.ts`, `world_types.ts` | `sunDir` e `hemi` no contrato da cena |
-| `web/src/main.ts`, `hud.ts`, `index.html`, `style.css` | relógio no laço, HUD e o botão **TEMPO ACELERADO** |
+| `web/src/main.ts`, `hud.ts`, `index.html`, `style.css` | relógio no laço, HUD e o **slider de tempo** (1×–1000×) |
 | `docs/gdd/mapa.md` | a linha "ciclo dia/noite não existe" saiu |
 
 ### 8.3 C2 — o clima (entregue em 2026-11-29)
@@ -431,8 +434,8 @@ nível fixo. Clima e superfície são **leitura** dessas regras, não substituto
 
 ## 11. Decisões abertas (operador)
 
-1. **Ritmo do ano**: 44 h 48 min no modo normal é o desejado, ou o normal
-   ganha um segundo preset (mais rápido) e o modo teste fica só para prova?
+1. **Ritmo do ano**: respondido em 2026-11-29 — o ritmo de projeto fica em
+   1× (44 h 48 min por ano) e o **slider** de 1× a 1000× é de quem joga.
 2. **Neve com regra**: a neve funda atrasa de verdade (§5.4) ou fica só
    visual nesta fase?
 3. **Noite**: quanto de piso de luz? A noite pode ser escura a ponto de

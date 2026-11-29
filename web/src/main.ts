@@ -44,7 +44,7 @@ const hud = new Hud({
   onHostil: () => toggleHostil(),
   onPuloAuto: () => togglePuloAuto(),
   onCameraAuto: () => toggleCameraAuto(),
-  onTempoAcelerado: () => toggleTempoAcelerado(),
+  onVelocidade: (v: number) => mudarVelocidade(v),
   onRecord: () => gravarDados(),
   onCopy: () => copiarRegistro(),
 });
@@ -83,7 +83,10 @@ let tempo: Tempo | null = null;
 let clima: Clima | null = null;
 let climaAgora: EstadoClima | null = null;
 let ceu: Ceu | null = null;
-let tempoAcelerado = localStorage.getItem('galapago-tempo-acelerado') === '1';
+let velocidade = Math.max(
+  1,
+  Math.min(1000, Number(localStorage.getItem('galapago-velocidade') ?? '1') || 1)
+);
 
 const pointers = new Map<number, Vec2>();
 let pinching = false;
@@ -169,7 +172,7 @@ function snapshot(): string {
         dia_no_ano: t.diaNoAno,
         estacao: t.nomeEstacao,
         hora: Number(t.hora.toFixed(2)),
-        acelerado: tempo?.acelerado === true,
+        velocidade: tempo?.velocidade ?? 1,
         lua: t.nomeFaseLua,
         iluminacao_lua: Number(t.iluminacaoLua.toFixed(3)),
         luz_solar: Number(t.luzSolar.toFixed(3)),
@@ -287,12 +290,11 @@ function toggleCameraAuto(): void {
   hud.setCameraAuto(cameraAuto);
 }
 
-function toggleTempoAcelerado(): void {
+function mudarVelocidade(v: number): void {
   if (!tempo) return;
-  tempoAcelerado = !tempoAcelerado;
-  tempo.definirAcelerado(tempoAcelerado);
-  localStorage.setItem('galapago-tempo-acelerado', tempoAcelerado ? '1' : '0');
-  hud.setTempoAcelerado(tempoAcelerado);
+  velocidade = Math.max(1, Math.min(1000, v));
+  tempo.definirVelocidade(velocidade);
+  localStorage.setItem('galapago-velocidade', String(velocidade));
 }
 
 /**
@@ -599,7 +601,8 @@ async function boot(): Promise<void> {
     overlays = new Overlays(scene);
     pathView = new PathView(scene);
     world.path.mesh.visible = false;
-    tempo = new Tempo(calendarioJson as never, { acelerado: tempoAcelerado, segundos: 9 * 3600 });
+    tempo = new Tempo(calendarioJson as never, { segundos: 9 * 3600 });
+    tempo.definirVelocidade(velocidade);
     clima = new Clima(climaJson as never);
     ceu = new Ceu(scene, world, calendarioJson as never);
     vento = new Vento(ventoJson as never);
@@ -610,7 +613,7 @@ async function boot(): Promise<void> {
     hud.setHostil(adv.hostil);
     hud.setPuloAuto(corpo.puloAuto);
     hud.setCameraAuto(cameraAuto);
-    hud.setTempoAcelerado(tempoAcelerado);
+    hud.setVelocidade(velocidade);
     const inicial = tempo.estado();
     hud.setRelogio(`${formatarHora(inicial.hora)} · ${inicial.nomeEstacao}`, inicial.nomeFaseLua);
     const local = localDe(corpo.pos);
@@ -629,8 +632,8 @@ async function boot(): Promise<void> {
       get cameraAuto() {
         return cameraAuto;
       },
-      get tempoAcelerado() {
-        return tempoAcelerado;
+      get velocidade() {
+        return velocidade;
       },
     };
     document.getElementById('loading')?.classList.add('off');

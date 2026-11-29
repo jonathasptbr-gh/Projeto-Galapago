@@ -12,8 +12,8 @@ import calendarioJson from '../src/data/calendario.json';
 const cfg = calendarioJson as unknown as CalendarioConfig;
 
 /** Relógio parado num instante do ano (segundos de jogo). */
-function noInstante(segundos: number, acelerado = false): Tempo {
-  return new Tempo(cfg, { acelerado, segundos });
+function noInstante(segundos: number): Tempo {
+  return new Tempo(cfg, { segundos });
 }
 
 function diaEHora(dia: number, hora: number): number {
@@ -42,20 +42,35 @@ describe('calendário', () => {
     expect(ano.estado().diaNoAno).toBe(0);
   });
 
-  it('modo teste: mês de 3 dias em 1 min e ano em 4 min', () => {
-    const t = new Tempo(cfg, { acelerado: true });
-    expect(t.segundosReaisPorDia).toBe(20);
-    expect(t.fator).toBe(4320);
-    expect(t.diasPorMes).toBe(3);
-    expect(t.diasPorAno).toBe(12);
+  it('o acelerador multiplica a passagem do tempo sem mexer no calendário', () => {
+    const t = new Tempo(cfg);
+    t.definirVelocidade(1000);
+    expect(t.velocidade).toBe(1000);
+    expect(t.fator).toBe(60);
+    expect(t.diasPorMes).toBe(28);
+    expect(t.diasPorAno).toBe(112);
 
-    t.avancar(60);
-    expect(t.estado().dia).toBe(3);
-    expect(t.estado().estacao).toBe(1);
+    // 1 s real a 1000× = 1000 min de jogo = 16 h 40 min.
+    t.avancar(1);
+    expect(t.estado().hora).toBeCloseTo((1000 / 60) % 24, 4);
 
-    t.avancar(180);
-    expect(t.estado().ano).toBe(1);
-    expect(t.estado().diaNoAno).toBe(0);
+    // No teto, o ano inteiro fecha em menos de 5 min (2 min 41 s).
+    const ano = new Tempo(cfg);
+    ano.definirVelocidade(1000);
+    ano.avancar(112 * 24 * 60 / 1000 + 1);
+    expect(ano.estado().ano).toBe(1);
+  });
+
+  it('o acelerador fica entre 1× e 1000×', () => {
+    const t = new Tempo(cfg);
+    t.definirVelocidade(0);
+    expect(t.velocidade).toBe(1);
+    t.definirVelocidade(-5);
+    expect(t.velocidade).toBe(1);
+    t.definirVelocidade(1e9);
+    expect(t.velocidade).toBe(1000);
+    t.definirVelocidade(Number.NaN);
+    expect(t.velocidade).toBe(1);
   });
 
   it('ano de 4 meses, 28 dias cada, começando no equinócio de primavera', () => {
@@ -75,15 +90,11 @@ describe('calendário', () => {
     expect(t.estado().diaDaEstacao).toBe(27);
   });
 
-  it('trocar de modo mantém a posição no ano, não o número de dias', () => {
+  it('mexer no acelerador não mexe no instante', () => {
     const t = noInstante(diaEHora(55, 12));
     const antes = t.estado();
-    t.definirAcelerado(true);
-    const depois = t.estado();
-    // A estação e a HORA ficam; a data anda alguns dias.
-    expect(depois.nomeEstacao).toBe(antes.nomeEstacao);
-    expect(depois.hora).toBeCloseTo(antes.hora, 6);
-    expect(depois.diaDaEstacao).toBe(2);
+    t.definirVelocidade(320);
+    expect(t.estado()).toEqual(antes);
   });
 
   it('pularPara leva a estação, dia e hora pedidos', () => {

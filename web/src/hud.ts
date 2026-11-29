@@ -2,7 +2,7 @@ export interface HudCallbacks {
   onHostil(): void;
   onPuloAuto(): void;
   onCameraAuto(): void;
-  onTempoAcelerado(): void;
+  onVelocidade(v: number): void;
   onRecord(): void;
   onCopy(): void;
 }
@@ -14,7 +14,8 @@ export class Hud {
   private readonly hostilBtn = document.getElementById('hostil') as HTMLButtonElement;
   private readonly puloBtn = document.getElementById('puloAuto') as HTMLButtonElement;
   private readonly cameraBtn = document.getElementById('cameraAuto') as HTMLButtonElement;
-  private readonly tempoBtn = document.getElementById('tempoAcelerado') as HTMLButtonElement;
+  private readonly velocidadeEl = document.getElementById('velocidade') as HTMLInputElement;
+  private readonly velocidadeValorEl = document.getElementById('velocidadeValor')!;
   private readonly relogioEl = document.getElementById('relogio')!;
   private readonly luaEl = document.getElementById('lua')!;
   private readonly climaEl = document.getElementById('clima')!;
@@ -27,7 +28,11 @@ export class Hud {
     this.hostilBtn.addEventListener('click', cb.onHostil);
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
     this.cameraBtn.addEventListener('click', cb.onCameraAuto);
-    this.tempoBtn.addEventListener('click', cb.onTempoAcelerado);
+    this.velocidadeEl.addEventListener('input', () => {
+      const v = velocidadeDoSlider(Number(this.velocidadeEl.value));
+      this.setVelocidade(v);
+      cb.onVelocidade(v);
+    });
     this.recordBtn.addEventListener('click', cb.onRecord);
     this.copyBtn.addEventListener('click', cb.onCopy);
     this.configBtn.addEventListener('click', () => this.configPanel.classList.toggle('on'));
@@ -48,9 +53,11 @@ export class Hud {
     this.cameraBtn.classList.toggle('on', on);
   }
 
-  setTempoAcelerado(on: boolean): void {
-    this.tempoBtn.textContent = `TEMPO ACELERADO: ${on ? 'ON' : 'OFF'}`;
-    this.tempoBtn.classList.toggle('on', on);
+  setVelocidade(v: number): void {
+    const valor = Math.max(1, Math.min(1000, v));
+    this.velocidadeValorEl.textContent = `${valor % 1 === 0 ? valor : valor.toFixed(1)}×`;
+    const pos = Math.round((100 * Math.log10(valor)) / 3);
+    if (this.velocidadeEl.value !== String(pos)) this.velocidadeEl.value = String(pos);
   }
 
   setRelogio(texto: string, lua: string): void {
@@ -70,4 +77,12 @@ export class Hud {
   setFps(v: number): void {
     this.fpsEl.textContent = `${v.toFixed(0)} fps`;
   }
+}
+
+/** O slider trabalha em escala logarítmica: posição 0–100 → 1× a 1000×. */
+function velocidadeDoSlider(pos: number): number {
+  const bruto = Math.pow(10, (Math.max(0, Math.min(100, pos)) / 100) * 3);
+  const arredondado =
+    bruto < 10 ? Math.round(bruto * 10) / 10 : bruto < 100 ? Math.round(bruto) : Math.round(bruto / 5) * 5;
+  return Math.max(1, Math.min(1000, arredondado));
 }

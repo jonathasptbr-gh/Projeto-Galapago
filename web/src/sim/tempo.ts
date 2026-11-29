@@ -8,10 +8,13 @@
  * Fonte única dos números: `dados/calendario.json`. O número que manda é
  * `segundos_reais_por_dia` — todo o resto do calendário sai dele:
  *
- * | modo  | dia     | mês (28 dias) | ano (4 meses) |
- * |-------|---------|---------------|---------------|
- * | normal| 24 min  | 11 h 12 min   | 44 h 48 min   |
- * | teste | 20 s    | 1 min         | 4 min         |
+ * | ritmo | dia    | mês (28 dias) | ano (4 meses) |
+ * |-------|--------|---------------|---------------|
+ * | 1×    | 24 min | 11 h 12 min   | 44 h 48 min   |
+ * | 1000× | 1,44 s | 40 s          | 2 min 41 s    |
+ *
+ * O acelerador (`velocidade`) multiplica SÓ a passagem do tempo: o calendário
+ * (mês de 28 dias, quatro estações, a lua) não muda com ele.
  *
  * O ano começa no equinócio de primavera (dia 0) e as estações são os quatro
  * meses. O comprimento do dia NÃO é uma tabela por estação: ele sai da
@@ -38,7 +41,6 @@ export interface EscalaConfig {
   segundos_reais_por_dia?: number;
   dias_por_mes?: number;
   meses_por_ano?: number;
-  modo_teste?: { dias_por_mes?: number; segundos_reais_por_dia?: number };
 }
 
 export interface SolConfig {
@@ -102,7 +104,6 @@ interface Norm {
   sPorDia: number;
   diasMes: number;
   mesesAno: number;
-  teste: { diasMes: number; sPorDia: number };
   estacoes: { nome: string; temperatura: number }[];
   lat: number;
   declMax: number;
@@ -132,7 +133,6 @@ function normalizar(cfg: CalendarioConfig): Norm {
   const escala = cfg.escala ?? {};
   const sol = cfg.sol ?? {};
   const lua = cfg.lua ?? {};
-  const teste = escala.modo_teste ?? {};
   const estacoes =
     Array.isArray(cfg.estacoes) && cfg.estacoes.length
       ? cfg.estacoes.map((e, i) => ({
@@ -144,10 +144,6 @@ function normalizar(cfg: CalendarioConfig): Norm {
     sPorDia: positivo(escala.segundos_reais_por_dia, 1440),
     diasMes: Math.max(1, Math.round(positivo(escala.dias_por_mes, 28))),
     mesesAno: Math.max(1, Math.round(positivo(escala.meses_por_ano, 4))),
-    teste: {
-      diasMes: Math.max(1, Math.round(positivo(teste.dias_por_mes, 3))),
-      sPorDia: positivo(teste.segundos_reais_por_dia, 20),
-    },
     estacoes,
     lat: num(sol.latitude_graus, -30),
     declMax: Math.abs(num(sol.declinacao_max_graus, 24.1)),
@@ -232,20 +228,29 @@ export function formatarHora(hora: number): string {
 export class Tempo {
   private readonly cfg: Norm;
   private _segundos: number;
-  private _acelerado: boolean;
+  private _velocidade = 1;
 
-  constructor(cfg: CalendarioConfig = {}, opcoes: { acelerado?: boolean; segundos?: number } = {}) {
+  constructor(cfg: CalendarioConfig = {}, opcoes: { segundos?: number } = {}) {
     this.cfg = normalizar(cfg);
-    this._acelerado = opcoes.acelerado === true;
     this._segundos = Math.max(0, num(opcoes.segundos, 0));
   }
 
-  get acelerado(): boolean {
-    return this._acelerado;
+  /** Multiplicador do relógio (1 = ritmo de projeto; teto 1000×). */
+  get velocidade(): number {
+    return this._velocidade;
+  }
+
+  /**
+   * O acelerador muda SÓ quanto tempo de jogo passa por segundo real; o
+   * calendário (mês, estações, lua) continua o mesmo. 1000× fecha o ano em
+   * ~2 min 41 s.
+   */
+  definirVelocidade(v: number): void {
+    this._velocidade = Number.isFinite(v) ? Math.min(1000, Math.max(1, v)) : 1;
   }
 
   get diasPorMes(): number {
-    return this._acelerado ? this.cfg.teste.diasMes : this.cfg.diasMes;
+    return this.cfg.diasMes;
   }
 
   get mesesPorAno(): number {
@@ -257,7 +262,7 @@ export class Tempo {
   }
 
   get segundosReaisPorDia(): number {
-    return this._acelerado ? this.cfg.teste.sPorDia : this.cfg.sPorDia;
+    return this.cfg.sPorDia;
   }
 
   /** Segundos de jogo por segundo real. */
@@ -273,24 +278,10 @@ export class Tempo {
     this._segundos = Number.isFinite(v) ? Math.max(0, v) : 0;
   }
 
-  /** Avança o relógio com o tempo real decorrido (segundos). */
+  /** Avança o relógio com o tempo real decorrido (segundos), já acelerado. */
   avancar(dtReal: number): void {
     if (!Number.isFinite(dtReal) || dtReal <= 0) return;
-    this._segundos += dtReal * this.fator;
-  }
-
-  /**
-   * Troca entre normal e acelerado mantendo a POSIÇÃO no ano e a HORA do dia.
-   * Quem está no fim do verão continua no fim do verão, e o céu não salta ao
-   * apertar o botão (a data anda alguns dias, a luz não).
-   */
-  definirAcelerado(on: boolean): void {
-    if (on === this._acelerado) return;
-    const horaFracao = (this._segundos % SEGUNDOS_DIA) / SEGUNDOS_DIA;
-    const fracaoAno = (this._segundos / (this.diasPorAno * SEGUNDOS_DIA)) % 1;
-    this._acelerado = on;
-    const dia = Math.floor(fracaoAno * this.diasPorAno);
-    this._segundos = (dia + horaFracao) * SEGUNDOS_DIA;
+    this._segundos += dtReal * this.fator * this._velocidade;
   }
 
   /** Pula para estação/dia/hora (ferramenta de teste e de aparelho). */

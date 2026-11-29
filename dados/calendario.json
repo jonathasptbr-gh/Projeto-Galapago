@@ -1,10 +1,9 @@
 {
- "_leia": "Relógio do mundo (plano de clima, fatia C1). `segundos_reais_por_dia` manda: 1 h de jogo = segundos_reais_por_dia / 24 s reais (1440 = 1 min por hora). `modo_teste` troca dias_por_mes e segundos_reais_por_dia sem mexer no resto (3 dias por mês em 1 min = 4 min por ano). O ano começa no equinócio de primavera; as estações estão na ordem do ano. Ângulos em graus; cores em #RRGGBB. Números de partida, calibrados no aparelho.",
+ "_leia": "Relógio do mundo (plano de clima, fatia C1). `segundos_reais_por_dia` manda: 1 h de jogo = segundos_reais_por_dia / 24 s reais (1440 = 1 min por hora). O acelerador do HUD multiplica a passagem do tempo (1× a 1000×) sem mexer no calendário: a 1000× o ano fecha em ~2 min 41 s. O ano começa no equinócio de primavera; as estações estão na ordem do ano. Ângulos em graus; cores em #RRGGBB. Números de partida, calibrados no aparelho.",
  "escala": {
   "segundos_reais_por_dia": 1440,
   "dias_por_mes": 28,
-  "meses_por_ano": 4,
-  "modo_teste": {"dias_por_mes": 3, "segundos_reais_por_dia": 20}
+  "meses_por_ano": 4
  },
  "estacoes": [
   {"id": "primavera", "nome": "Primavera", "temperatura_base": 18},

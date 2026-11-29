@@ -28,7 +28,11 @@
         <button id="hostil">HOSTIL: OFF</button>
         <button id="puloAuto">PULO AUTO: OFF</button>
         <button id="cameraAuto">CÂMERA AUTO: ON</button>
-        <button id="tempoAcelerado">TEMPO ACELERADO: OFF</button>
+        <label id="tempoBox" for="velocidade">
+          <span>TEMPO: <b id="velocidadeValor">1×</b></span>
+          <input id="velocidade" type="range" min="0" max="100" step="1" value="0"
+                 aria-label="Acelerador do tempo" />
+        </label>
         <button id="record">GRAVAR DADOS</button>
         <button id="copy">COPIAR REGISTRO</button>
       </div>
