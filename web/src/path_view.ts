@@ -81,8 +81,11 @@ export class PathView {
       return;
     }
     let n = 0;
-    const start = Math.max(0, Math.min(total, tracoT));
-    for (let s = start; s <= total && n < MAX_DOTS; s += STEP) {
+    // Amostra SEMPRE a partir do início do traço, em passos fixos. O trecho
+    // andado é escondido, mas os pontos restantes NÃO mudam de lugar: se a
+    // amostragem começasse em `tracoT`, todos deslizariam como uma cobra.
+    for (let s = 0; s <= total && n < MAX_DOTS; s += STEP) {
+      if (s < tracoT - 0.001) continue;
       const q = pontoEm(traco, s);
       if (!q) break;
       const l = local(q);
