@@ -96,6 +96,7 @@ function pontosMundoGest(): Vec2[] {
   const screen = gestos.pontos();
   if (!screen.length) return [];
   if (!gestoOffset) {
+    if (corpo) gestoOrigem = { ...corpo.pos };
     const p0 = mundoDeTela(screen[0]);
     gestoOffset = { x: gestoOrigem.x - p0.x, y: gestoOrigem.y - p0.y };
   }
