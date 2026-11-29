@@ -1,7 +1,7 @@
-# Galápago — web (porte fiel)
+# Galápago — web (versão oficial)
 
-Porte do **build Godot v0.48.1** para TypeScript + three.js. O conceito v2 é o
-norte narrativo, mas o port preserva o jogo que já existe.
+A versão oficial do jogo: TypeScript + three.js, mobile-first e PWA. O Godot
+foi removido como engine/produto; a cena detalhada exportada ficou como asset.
 
 ## Rodar
 
@@ -24,7 +24,7 @@ Base fiel da cena:
 - Pixel Pass opcional; **sem contorno**;
 - HUD de diagnóstico/benchmark provisório.
 
-**Núcleo puro portado** (`src/sim/`, **175 testes**):
+**Núcleo puro** (`src/sim/`, **181 testes no total**):
 
 - `mundo`, `trajetoria`, `gestos`, `comandos`, `camera3d`, `direcao`,
   `visibilidade`, `natureza` (mapa NATUREZA; RNG próprio, layout equivalente),
@@ -36,8 +36,7 @@ A `sim/` está **portada por inteiro** e o `main` já a usa:
 
 - `corpo` (rota, tiro, pulo, sprint, cavar, atordoamento) e `adversario`
   (passeio/hostil) no laço fixo de 60 Hz;
-- `alvos` sincronizados, gestos (`Gestos`), comandos, HUD mínima com energia,
-  carga, hostilidade, pulo auto e slider;
+- `alvos` sincronizados, gestos (`Gestos`), comandos, HUD mínima com energia, hostilidade, pulo auto e câmera automática;
 - cena da mata + lobo + adversário provisório.
 
 Já integrados: overlays de marca/tiro/carga e as áreas de perigo do adversário;
@@ -49,28 +48,28 @@ A **cena detalhada** do Godot (mata, instâncias, cores e água) é a padrão:
 `cena.json` + `world.ts`. O `world_gen.ts` (terreno/mata low-poly a partir da
 sim) fica como alternativa experimental, **não** é o caminho do `main`.
 
-Falta: HUD completa do Godot (diagnóstico/config/legenda) e efeitos de
-impacto; a apresentação já cobre marca, carga, tiros, perigos, vento, água e PWA.
+A apresentação cobre marca, carga, tiros, perigos, impacto, vento, água,
+câmera automática e PWA. O `world_gen.ts` é alternativa experimental; a cena
+detalhada é a padrão.
 
 ## Arquitetura
 
 ```
 src/
-  controls.ts   câmera ortográfica + toque (base do port)
+  controls.ts   câmera ortográfica, mola do foco e toque
   render.ts     Pixel Pass (sem contorno)
   world.ts      cena exportada da mata + lobo
-  hud.ts        painel provisório
-  main.ts       laço e entrada
-  data.ts       leitura da cena
+  hud.ts        HUD mínima (topo, opções, energia)
+  main.ts       laço, gestos, câmera e comandos
+  data.ts       leitura da cena detalhada
   types.ts      formato da cena
-public/data     cena exportada (temporária)
+public/data     cena exportada (asset padrão)
 public/models   Lobo.glb
-tests/          testes do port (começando pela câmera)
+tests/          testes da simulação e da cena
 ```
 
-## O que não vai para a web
+## Godot
 
-Só plataforma/obsoleto: atualizador de APK, keystore, preset Android, CI de APK,
-editor/import do Godot. O contorno está fora por decisão do operador.
-
-Ver [`../docs/MIGRACAO-WEB.md`](../docs/MIGRACAO-WEB.md).
+Código e build antigos foram removidos. A cena exportada, o `Lobo.glb` e os
+documentos históricos em `../docs/` ficam como referência. Ver
+[`../docs/WEB.md`](../docs/WEB.md).

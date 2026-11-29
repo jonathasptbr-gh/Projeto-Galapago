@@ -97,14 +97,14 @@ virasse **mapa de testes jogável** — feito na v0.36.0; desde 2026-11-27 é o
 Continua uma **proposta visual**, não uma âncora aprovada; o rig próprio foi
 removido em 2026-11-26.
 
-- **Uma fonte para regra e desenho:** [sim/natureza.gd](../sim/natureza.gd)
+- **Uma fonte para regra e desenho:** `sim/natureza.gd`
   (pura) dá riacho, trilha, três vaus de cascalho, clareira de terra fofa,
   árvores e troncos caídos, e monta a grade da sim (46×62 células, 1 célula =
-  1 unidade); o [mapa](../jogo/mundo3d/natureza/mapa.gd) desenha as MESMAS
+  1 unidade); o `mapa` desenha as MESMAS
   posições e só enfeita (samambaias, sub-bosque, capim, pedras pequenas, folhas
   no chão). Chão andável **plano** (o desenho não diverge dos pés nem do toque);
   só o leito desce. Moldura de mata distante em volta do mapa.
-- [Biblioteca autoral](../jogo/mundo3d/natureza/malhas.gd): **cinco espécies de
+- `Biblioteca autoral`: **cinco espécies de
   árvore** — mata alta (2 variantes), figueira (2), emergente, arvoreta e
   palmeira —, cada uma com porte, copa e verde próprios; ramos curvos de três
   segmentos, ramúsculos com folhas geométricas; três variantes de samambaias,
@@ -115,11 +115,11 @@ removido em 2026-11-26.
   varia em altura, largura, inclinação do tronco, tom e matiz (semente, não
   sorteio global); a distribuição é por **nicho** — palmeira na margem do
   riacho, arvoreta na clareira e na borda da trilha, figueira e emergente
-  espalhadas na mata ([`sim/natureza.gd`](../sim/natureza.gd)). O vento tem
+  espalhadas na mata (`sim/natureza.gd`). O vento tem
   porte por espécie (`VENTO_POR_PORTE` em `mapa.gd`).
-- **Materiais próprios** (não toon): [natural](../jogo/mundo3d/natureza/natural.gdshader)
+- **Materiais próprios** (não toon): `natural`
   (sólidos e solo; o solo lê o **mapa do chão** — trilha, mira e perigos ficam
-  pintados na terra, como na ilha) e [folha](../jogo/mundo3d/natureza/folha.gdshader)
+  pintados na terra, como na ilha) e `folha`
   (duas faces, luz atravessando). Os dois têm a **copa vazada**: folhas e
   madeira entre a câmera e a criatura somem por dither 4×4, então a criatura
   nunca some sob a mata. Ambientação em `Mapa.ambientar` (tonemap linear,
@@ -135,9 +135,9 @@ removido em 2026-11-26.
   347 lotes por setor, 614.392 triângulos instanciados, 197.910 vértices
   armazenados (o solo, em passo 0,5, é ~68 mil). Não são triângulos visíveis
   nem draw calls.
-- Testes: [mata](../testes/test_natureza.gd), [regra](../testes/test_natureza_sim.gd)
+- Testes: `mata`, `regra`
   (água/troncos bloqueiam, as duas margens alcançáveis a pé pelos vaus) e
-  [jogo](../testes/test_mapa_natureza_jogo.gd) (troca de mapa, toque ⇄ chão,
+  `jogo` (troca de mapa, toque ⇄ chão,
   copa vazada, caminho desenhado andando sem entrar na água).
 
 **Limites deliberados:** água opaca estática (sem reflexo, refração ou

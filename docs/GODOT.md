@@ -1,5 +1,7 @@
 # Godot — como usar (guia do projeto)
 
+> **Histórico:** o Godot foi removido como engine/produto em 2026-11-29. Este documento fica como registro; o fluxo atual é [`WEB`](WEB.md).
+
 > Godot **4.7.2**, renderizador **Mobile (Vulkan)** com fallback para
 > Compatibility (OpenGL 3) desde o P24. Tudo aqui foi **medido
 > neste projeto** em 2026-11-20 (o que não foi está marcado "não testado").

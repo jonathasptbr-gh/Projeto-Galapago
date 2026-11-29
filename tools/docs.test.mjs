@@ -107,7 +107,7 @@ aceita('inventário normaliza caminhos relativos e escapes', (a, c) => {
   a.set('AGENTS.md', a.get('AGENTS.md') + '\n[ação](docs/a%C3%A7%C3%A3o%20nova.md)\n');
 });
 
-test('Git, CLI e suíte: não ignorados entram; erro encerra antes do Godot', t => {
+test('Git, CLI e suíte: não ignorados entram; erro encerra antes da suíte web', t => {
   const pai = path.join(os.homedir(), 'tmp');
   fs.mkdirSync(pai, { recursive: true });
   const raiz = fs.mkdtempSync(path.join(pai, 'galapago-docs-test-'));
@@ -142,9 +142,6 @@ test('Git, CLI e suíte: não ignorados entram; erro encerra antes do Godot', t 
   const falha = executar(process.execPath, ['tools/docs.mjs']);
   assert.equal(falha.status, 1);
   assert.match(falha.stderr, /README\.md:1: \[LINK\]/);
-  const marcador = path.join(raiz, 'godot-foi-chamado');
-  gravar('godot-falso', '#!/usr/bin/env bash\nprintf sim > "$MARCADOR"\nexit 0\n', 0o755);
-  const suite = executar('bash', ['tools/testes.sh'], { ...process.env, GODOT: path.join(raiz, 'godot-falso'), MARCADOR: marcador });
+  const suite = executar('bash', ['tools/testes.sh']);
   assert.equal(suite.status, 1);
-  assert.ok(!fs.existsSync(marcador), 'Godot não pode rodar se a documentação reprovar');
 });

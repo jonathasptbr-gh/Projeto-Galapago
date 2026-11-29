@@ -3,7 +3,7 @@
 ## Como rodar
 
 - `tools/docs.sh`: verificação offline + testes do próprio guardião; só Bash,
-  Git e Node.js (sem npm install, Godot, rede ou credenciais).
+  Git e Node.js (sem npm install, rede ou credenciais).
 - `tools/testes.sh`: começa pelo comando acima; falha documental encerra a
   suíte com código não zero ANTES de importar o Godot. O CI já chama essa
   suíte; um erro impede o job de APK, que depende dela.

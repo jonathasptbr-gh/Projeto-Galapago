@@ -1,5 +1,7 @@
 # Build e entrega — o rito
 
+> **Histórico:** o Godot foi removido como engine/produto em 2026-11-29. Este documento fica como registro; o fluxo atual é [`WEB`](WEB.md).
+
 Processo enxuto (decisão do operador, 2026-11-25): o operador só tem o
 celular, então **build só quando há algo que ele precise experimentar** e que
 não dê para avaliar por meio mais barato (teste, quadro, imagem no chat).

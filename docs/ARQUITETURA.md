@@ -4,19 +4,19 @@
 
 | camada | pasta | pode | não pode |
 |---|---|---|---|
-| **simulação** | `sim/` | dados, matemática, sorteio com semente | nó, cena, `Input`, `_process`, tempo real, `randf()` global |
-| **apresentação** | `jogo/` | ler toque, desenhar, animar, tocar som, chamar a `sim/` | decidir regra de jogo |
+| **simulação** | `web/src/sim/` | dados, matemática, sorteio com semente | nó, cena, `Input`, `_process`, tempo real, `randf()` global |
+| **apresentação** | `web/src/` | ler toque, desenhar, animar, tocar som, chamar a `sim/` | decidir regra de jogo |
 
 Por quê: tudo o que define o jogo (trajetória, gestos, afinidade,
 personalidade, evolução por vivência) fica **testável headless e
 reproduzível**. Isso permite:
 
-- testes unitários no CI e aqui (`tools/testes.sh`);
+- testes unitários no CI e aqui (`tools/testes.sh` (guardião + `pnpm test/build`));
 - **simulação em massa** — rodar milhares de "vidas" de criatura com sementes
   diferentes e medir a distribuição dos ramos de evolução (balanceamento por
   estatística, não por palpite). Previsto no pacote P5.
 
-`sim/` usa `RandomNumberGenerator` com semente explícita, passado como
+`web/src/sim/` usa `Rng` com semente explícita, passado como
 argumento — nunca o sorteio global.
 
 ## Dados de design
@@ -28,21 +28,24 @@ em código: mudar o design não exige mexer na lógica.
 ## Pipeline previsto da criatura (pacotes P3–P6)
 
 ```
-toque → gesto de TELA + caminho AO VIVO (sim/gestos)
+toque → gesto de TELA + caminho AO VIVO (web/src/sim/gestos.ts)
       → o desenho é caminho (o leitor de formas e a onda do laço saíram em
         2026-11-27; a travessia e o fim no alvo são do sim/corpo)
-      → pontos de referência (sim/trajetoria: desconto inicial + Douglas-Peucker)
+      → pontos de referência (web/src/sim/trajetoria.ts: desconto inicial + Douglas-Peucker)
       → INTENÇÃO
-      → decisão da criatura (sim/afinidade: afinidade × temperamento × humor)
+      → decisão da criatura (web/src/sim/afinidade.ts: afinidade × temperamento × humor)
         → obedece | hesita | reinterpreta | desobedece
-      → ação na arena (jogo/): waypoints + desvio de objetos + overlays
-vivência acumulada (sim/vivencia) → perfil de traços → evolução → troca de PEÇAS
+      → ação na arena (web/src/): waypoints + desvio de objetos + overlays
+vivência acumulada (evolução futura) → perfil de traços → evolução → troca de PEÇAS
 ```
 
 Sincronia e Autonomia Mestra são **modos do mesmo pipeline**, não sistemas
 separados.
 
-## Renderização
+## Renderização (histórico Godot)
+
+> A renderização atual é a cena three.js de `web/src/` + `world.ts`/`cena.json`.
+
 
 **Mobile (Vulkan)** é o alvo: o celular médio, e o renderizador do APK
 (decisão do operador, 2026-11-25, P24; era `gl_compatibility`). **Compatibility**

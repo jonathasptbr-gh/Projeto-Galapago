@@ -1,4 +1,21 @@
-# Otimização gráfica — o plano do P25 (fonte única)
+# Otimização gráfica — histórico Godot + medição web
+
+> **Godot removido em 2026-11-29.** As seções do P25 abaixo ficam como
+> histórico do build v0.48.1; a versão oficial é a web. A medição web está no
+> topo, antes do registro antigo.
+
+## Versão web — medição de referência (2026-11-29)
+
+- S24 Ultra (Adreno 750, Chrome 158), cena detalhada exportada:
+  **60,1 FPS** em 822×1596 e em 1233×2394; 554 quadros/10 s, mínimo 59,5,
+  1% low 59,9, 16,65 ms; 826 mil triângulos, 416 chamadas, MSAA 4×, sombra
+  4096. É medição da spike, não da cena final com todos os overlays.
+- APK Godot v0.39.0 media ~36 FPS andando em 1440×3120; não é comparação
+  apples-to-apples.
+- O `main` web usa `world.ts` + `cena.json`; o gerador `world_gen.ts` é
+  alternativo/experimental.
+
+## Otimização gráfica — o plano do P25 (histórico Godot)
 
 > **Este guia é o plano vivo da otimização do cenário 3D** (pacote P25 da
 > [fila](PEDIDOS-EM-ESPERA.md#p25--cenário-3d-medir-e-otimizar-o-custo-gráfico)),
@@ -63,6 +80,29 @@
   Padrão por partida continua 100%/4×; preferências só de sessão. Isto não
   reabre a 2.1 nem aprova ganho/resultado visual no aparelho.
 
+### Decisão posterior à v0.42.0 — guardar para a próxima atualização
+
+**Pedido explícito do operador: registrar agora, implementar somente junto da
+próxima atualização; não executar nem publicar essa atualização agora.**
+
+- **3D liso: 720p equivalente como padrão**, com **1080p equivalente** como
+  alternativa. Substituir o seletor percentual por essas duas opções.
+- “Equivalente” preserva a proporção da tela: referência de 720 ou 1080 pixels
+  no lado curto, não um quadro fixo 720×1280/1080×1920 com corte ou deformação.
+  No S24 Ultra de 1440×3120, corresponde a **720×1560** e **1080×2340**.
+  Não fixar 50%/75% para todo aparelho: esses percentuais equivalem aos alvos
+  somente nessa resolução física. A HUD continua na resolução normal.
+- **MSAA: LIGADO / DESLIGADO**, sendo **LIGADO = 2×** e o padrão inicial.
+  Retirar 4× do seletor; resolução e MSAA continuam independentes.
+- Esta é a escolha explícita do operador para a redução de resolução/MSAA;
+  não abre exceção geral à regra de qualidade, não aprova sombras simplificadas
+  nem outras reduções. Sombras COMPLETAS e Pixel Pass não mudam por este pedido.
+- **Situação: decisão registrada, implementação pendente.** O código/APK atual
+  continua em 100%/4×, com os controles publicados na v0.42.0. Não alterar
+  código, versão, APK nem iniciar agente agora; a execução futura continua
+  sujeita ao rito de autorização da etapa/agente. Não foi decidida mudança
+  de persistência das preferências ou resolução dinâmica.
+
 ## 3. Estado das etapas
 
 Legenda: ✔ concluída · ◐ concluída em parte · ▶ **próxima (aguarda
@@ -79,8 +119,8 @@ autorização)** · ○ aguardando autorização · ? proposta nova, a confirmar
 | 2.2 | Sombras: resolução do atlas, isolada | ○ |
 | 3.1 | Copas leves na vista alta, completas na íntima | ○ |
 | 3.2 | Vegetação decorativa: detalhe e densidade | ○ |
-| 4.1 | Escala de resolução só do 3D liso | ◐ v0.42.0: controles/instrumentação manuais; sem adoção de redução ou ganho/aceite visual no aparelho |
-| 4.2 | MSAA comparado isoladamente | ◐ v0.42.0: controles/instrumentação manuais; padrão 4× preservado, sem conclusão de ganho/aceite visual no aparelho |
+| 4.1 | Escala de resolução só do 3D liso | ◐ v0.42.0: controles entregues; operador escolheu padrão 720p equivalente + opção 1080p equivalente para a próxima atualização, ainda não implementado (seção 2) |
+| 4.2 | MSAA comparado isoladamente | ◐ v0.42.0: controles entregues; operador escolheu LIGADO (2×, padrão) / DESLIGADO para a próxima atualização, ainda não implementado (seção 2) |
 | 5.1 | Mapa do chão redesenhado só quando muda | ○ |
 | 5.2 | Marcas persistentes separadas das animadas | ○ |
 | 6.1 | Granulação dos setores de MultiMesh | ○ |
@@ -96,10 +136,11 @@ autorização)** · ○ aguardando autorização · ? proposta nova, a confirmar
 SIMPLIFICADAS da v0.41.0: perderam a aparência de sombras das árvores. Registros
 no aparelho foram recebidos no chat, mas não tornam a perda visual aceitável
 nem autorizam revisão. A restrição da seção 2 vale para qualquer alternativa.
-A 2.2 e os grupos 3 e 5–11 continuam sem autorização. O grupo 4 recebeu
-somente a autorização posterior de controles/instrumentação da seção 2.
-COMPLETAS permanece padrão; a rejeição e o código da 2.1 estão preservados,
-sem revisão ou remoção neste lote.
+A 2.2 e os grupos 3 e 5–11 continuam sem autorização. Os controles do grupo 4
+foram entregues; a decisão posterior de 720p/1080p equivalentes e MSAA ligado
+(2×)/desligado está registrada na seção 2 para a próxima atualização, **sem
+execução agora**. COMPLETAS permanece padrão; a rejeição e o código da 2.1
+estão preservados, sem revisão ou remoção neste lote.
 
 Escopo e aceite de cada etapa: seção 5. A ordem é a inicial; um resultado
 pode justificar **propor** outra ordem, nunca executá-la sem autorização.
@@ -144,7 +185,7 @@ pode justificar **propor** outra ordem, nunca executá-la sem autorização.
 | campo | valor |
 |---|---|
 | renderizador / API | `mobile` / `vulkan` (sem fallback) |
-| modo | 3D liso (PIXEL ART desligado), MSAA 4× pelo código ([`vista.gd`](../jogo/mundo3d/vista.gd)) |
+| modo | 3D liso (PIXEL ART desligado), MSAA 4× pelo código (`vista.gd`) |
 | resolução 3D interna = alvo = física | **1440×3120 px** (o liso renderiza na resolução nativa) |
 | FPS (callbacks/relógio real) | **60,09** |
 | intervalo real médio / máximo | **16,6 ms / 18,7 ms** |
@@ -173,7 +214,7 @@ pode justificar **propor** outra ordem, nunca executá-la sem autorização.
 **Defeito visto na captura (corrigido na 1.4, v0.39.0):** o botão "Verificar
 atualização" (canto superior direito, `TOPO + 350`) ficava **por cima do painel
 DIAGNÓSTICO**; agora mora na coluna da esquerda, abaixo do botão DIAGNÓSTICO
-([`hud.gd`](../jogo/hud.gd), `_criar_verificar`).
+(`hud.gd`, `_criar_verificar`).
 
 ## 5. Plano por grupos — escopo e aceite
 
@@ -189,7 +230,7 @@ detalhadas no pedido (seção 6); o gate do repositório vale se houver commit.
 | 1.5 | Painel na tela só com o útil ao operador: FPS, quadro médio/pior e GPU/CPU do 3D em ms × orçamento de 60 FPS (CPU de render, não uso total do processador ou % de ocupação). Histórico só com o painel ligado: uma linha por janela ≥ 0,5 s, anel dos **últimos 60 s** (teto 120 linhas), zerado ao religar. Botão **COPIAR REGISTRO** (só com o painel ligado) põe na área de transferência (`DisplayServer.clipboard_set`) um texto legível com **todos** os dados — cabeçalho (versão, data, aparelho/sistema quando a API der, GPU, renderizador, tela, modo, MSAA, resoluções, vista, hostilidade), resumo, tabela e notas de escopo — para colar no chat em vez de foto | painel curto e legível; registro copiado completo, com rótulos e unidades; `n/d` mantido; desligado não mede nem grava; testes do formato, do anel e do layout |
 | 2.1 | Sombras: chave diagnóstica completa/desligada e copa simplificada só para sombra (`SHADOWS_ONLY`), folhas reais sem projetar; atlas inalterado | proxy coerente com a árvore; mesmo enquadramento; diferença de GPU registrada |
 | 2.2 | Sombras: resolução do atlas, separada do proxy | custo × imagem registrados; pés, bordas, serrilhado e bias conferidos; não zerar blur |
-| 3.1 | Árvores internas leves na vista alta (variante `simples` de [`malhas.gd`](../jogo/mundo3d/natureza/malhas.gd)), completas na íntima | silhueta e copa vazada preservadas; transição estável (histerese), guiada pela vista ortográfica |
+| 3.1 | Árvores internas leves na vista alta (variante `simples` de `malhas.gd`), completas na íntima | silhueta e copa vazada preservadas; transição estável (histerese), guiada pela vista ortográfica |
 | 3.2 | Vegetação decorativa: menos sobreposição/densidade onde pouco contribui | mesma regra/ocupação; cobertura tática intacta; sem trocar por cards transparentes |
 | 4.1 | Escala de resolução só do 3D liso; HUD nítida | toque, marcas e coordenadas corretos; AA fixo durante a comparação; Pixel Pass segue opcional |
 | 4.2 | MSAA 4×/2×/off comparado isoladamente | custo e serrilhado das folhas registrados; visual padrão só muda com aceite do operador |
@@ -206,7 +247,7 @@ detalhadas no pedido (seção 6); o gate do repositório vale se houver commit.
 | 8.3 | P26: árvore sai do lote, tomba em objeto reutilizável, vira tronco estático e obstáculo | regra e imagem sincronizadas; sombra acompanha; pico de quedas medido; porte/limiar decididos antes |
 | 9.1 | P27: recuperar e conferir isolado o ensaio de água do commit `64f0d2f` | testes de conservação, embalo, barreiras e riacho; o protótipo não volta inteiro ao jogo |
 | 9.2 | P27: passo fixo, buffers e células ativas com vizinhança | igual à referência; determinístico; continua fora da câmera; nunca trocar por fluxo só de diferença de nível |
-| 9.3 | P27: campo visual por regiões alteradas, lâmina orgânica, espuma/filetes, umidade (`usar_umidade` de [`natural.gdshader`](../jogo/mundo3d/natureza/natural.gdshader)) | campo e obstáculos alinhados; custo de upload medido; Mobile e Compatibility; sem compute, SSR ou partículas de fluido |
+| 9.3 | P27: campo visual por regiões alteradas, lâmina orgânica, espuma/filetes, umidade (`usar_umidade` de `natural.gdshader`) | campo e obstáculos alinhados; custo de upload medido; Mobile e Compatibility; sem compute, SSR ou partículas de fluido |
 | 10.1 | P27: contrato comum de altura, ocupação, combustível/umidade e ordem de interação | regras abertas fechadas com o operador antes; sim testável; sem bloqueio fantasma |
 | 10.2 | Fogo: propagação na grade e chamas/cinza/marcas limitadas e reutilizáveis | fogo lógico independe do teto visual; umidade testada; pico medido |
 | 10.3 | Ar: vento visual no shader; empurrão/queda na sim | nenhum nó ou processo por folha |
@@ -251,7 +292,7 @@ agente; não delegue; entregue e pare".
    regiões atualizadas, não a conservação nem o embalo.
 4. **Atualização local:** impacto, fogo, terra ou água atualizam só os lotes,
    trechos e regiões afetados. Nunca `construir()` inteiro por evento
-   ([`mapa.gd`](../jogo/mundo3d/natureza/mapa.gd)).
+   (`mapa.gd`).
 5. **Sombra simplificada acompanha a árvore**: cai, queima e some junto.
 6. **Avisos de combate nunca congelam** por economia (mira, perigos, caminho).
 7. **Mobile e Compatibility:** nada exclusivo do RenderingDevice (compute),
@@ -268,15 +309,15 @@ Gerente, sem agente; só documentação. Pontos conferidos no código:
 
 | ponto | evidência | consequência |
 |---|---|---|
-| Mobile com fallback OpenGL | [`project.godot`](../project.godot), `[rendering]` | registrar o renderizador efetivo (1.4 mostrou `vulkan` no S24) |
-| Atlas direcional 4096 no mobile, filtro suave 2 | [`project.godot`](../project.godot) | proxy (2.1) e atlas (2.2) em comparações separadas |
-| Liso: janela física + MSAA 4×; Pixel Pass: alvo reduzido sem MSAA | [`vista.gd`](../jogo/mundo3d/vista.gd), `_reconfigurar` | Pixel Pass mistura resolução, AA e pós: não isola causa |
-| Contorno de tela fora da mata (`layers = 0`) | [`main.gd`](../jogo/main.gd) | não otimizar primeiro um passe inativo |
-| Setores 12×12 de MultiMesh; árvore `simples` só na moldura | [`mapa.gd`](../jogo/mundo3d/natureza/mapa.gd), `SETOR`, `_lote` | instancing já existe; medir granulação |
-| Folhas com duas faces e `discard` da copa vazada (sem alpha) | [`folha.gdshader`](../jogo/mundo3d/natureza/folha.gdshader) | o dither não reduz o passe de sombra |
-| Mapa do chão `UPDATE_ALWAYS`, até 2048 px de lado | [`chao.gd`](../jogo/mundo3d/chao.gd) | comparar repouso × marcas animadas |
-| Solo: 92×124 quadras, sem índices | [`mapa.gd`](../jogo/mundo3d/natureza/mapa.gd), `_terreno` | grupo 6.2/6.3 |
-| Riacho estático; água de grade removida (escolhida) | [`mapa.gd`](../jogo/mundo3d/natureza/mapa.gd), `_agua`; [P27](PEDIDOS-EM-ESPERA.md#p27--os-quatro-elementos-no-cenário) | água/fogo/queda não pesam hoje |
+| Mobile com fallback OpenGL | `project.godot`, `[rendering]` | registrar o renderizador efetivo (1.4 mostrou `vulkan` no S24) |
+| Atlas direcional 4096 no mobile, filtro suave 2 | `project.godot` | proxy (2.1) e atlas (2.2) em comparações separadas |
+| Liso: janela física + MSAA 4×; Pixel Pass: alvo reduzido sem MSAA | `vista.gd`, `_reconfigurar` | Pixel Pass mistura resolução, AA e pós: não isola causa |
+| Contorno de tela fora da mata (`layers = 0`) | `main.gd` | não otimizar primeiro um passe inativo |
+| Setores 12×12 de MultiMesh; árvore `simples` só na moldura | `mapa.gd`, `SETOR`, `_lote` | instancing já existe; medir granulação |
+| Folhas com duas faces e `discard` da copa vazada (sem alpha) | `folha.gdshader` | o dither não reduz o passe de sombra |
+| Mapa do chão `UPDATE_ALWAYS`, até 2048 px de lado | `chao.gd` | comparar repouso × marcas animadas |
+| Solo: 92×124 quadras, sem índices | `mapa.gd`, `_terreno` | grupo 6.2/6.3 |
+| Riacho estático; água de grade removida (escolhida) | `mapa.gd`, `_agua`; [P27](PEDIDOS-EM-ESPERA.md#p27--os-quatro-elementos-no-cenário) | água/fogo/queda não pesam hoje |
 
 **Protocolo de comparação:**
 
@@ -294,17 +335,17 @@ Gerente, sem agente; só documentação. Pontos conferidos no código:
 
 ### 1.2 — painel DIAGNÓSTICO (2026-11-27, 1 agente, local; publicado em 1.3)
 
-- Módulo [`diagnostico.gd`](../jogo/diagnostico.gd); botão DIAGNÓSTICO na HUD
-  ([`hud.gd`](../jogo/hud.gd)), desligado por padrão; ligado, ocupa o lugar da
+- Módulo `diagnostico.gd`; botão DIAGNÓSTICO na HUD
+  (`hud.gd`), desligado por padrão; ligado, ocupa o lugar da
   legenda; o texto ignora toque. CONFIG oculto e vista íntima **suspendem** a
-  coleta. Atalho `--diagnostico` para o oráculo ([`main.gd`](../jogo/main.gd)).
+  coleta. Atalho `--diagnostico` para o oráculo (`main.gd`).
 - Métricas: FPS = intervalos de `_process` ÷ tempo real (`Time.get_ticks_usec`),
   janela ≥ 0,5 s sem histórico; delta do motor separado; render/API por
   `RenderingServer.get_current_rendering_*`; resoluções `vista.tamanho_interno()`,
   `vista.sv.size`, `Window.size`; calls/primitivas por
   `get_rendering_info(RENDERING_INFO_TOTAL_*_IN_FRAME)`, globais, último
   quadro; ≤ 0 vira `n/d`. CPU/GPU `n/d` (resolvido em 1.4).
-- Prova: [`test_diagnostico.gd`](../testes/test_diagnostico.gd) (5 testes) +
+- Prova: `test_diagnostico.gd` (5 testes) +
   integração de câmera e mapa: 13 testes, 0 falhas; prévia de 3 quadros no
   oráculo local (Compatibility/softpipe), não benchmark.
 
@@ -321,11 +362,11 @@ Gerente, sem agente; só documentação. Pontos conferidos no código:
 
 ### 1.4 — tempo de render por viewport e sobreposição (2026-11-27, 1 agente, v0.39.0)
 
-- [`diagnostico.gd`](../jogo/diagnostico.gd): com o painel **ligado**,
+- `diagnostico.gd`: com o painel **ligado**,
   `RenderingServer.viewport_set_measure_render_time(rid, true)` em três
   viewports, cada um com rótulo de escopo: **"3D (vista.sv)"** (o SubViewport do
   mundo 3D), **"Chão (mapa)"** (o SubViewport 2D de
-  [`chao.gd`](../jogo/mundo3d/chao.gd)) e **"Tela (HUD+imagem)"** (o viewport
+  `chao.gd`) e **"Tela (HUD+imagem)"** (o viewport
   raiz: HUD e a imagem do 3D composta). A API mede cada viewport à parte: a soma
   não é o quadro inteiro (o painel diz isso). Desligar o painel, ocultar com o
   CONFIG, entrar na vista íntima ou sair da árvore chama `false` em todos:
@@ -336,13 +377,13 @@ Gerente, sem agente; só documentação. Pontos conferidos no código:
   `viewport_get_measured_render_time_cpu/gpu` na janela ≥ 0,5 s (2 getters por
   viewport por quadro); nenhuma leitura > 0 → `n/d`, nada estimado. Substitui a
   linha "CPU/GPU: n/d".
-- [`hud.gd`](../jogo/hud.gd): "Verificar atualização" saiu do canto direito
+- `hud.gd`: "Verificar atualização" saiu do canto direito
   (`TOPO + 350`, sobre o painel) para a coluna da esquerda, `(20, TOPO + 418)`,
   abaixo do DIAGNÓSTICO; continua sumindo com o CONFIG. O aviso "ATUALIZAR" do
-  [`atualizador.gd`](../jogo/atualizador.gd), quando há versão nova, segue no
+  `atualizador.gd`, quando há versão nova, segue no
   canto direito e fica por cima do painel (ação tem prioridade; comentário
   atualizado).
-- Prova: [`test_diagnostico.gd`](../testes/test_diagnostico.gd) 8 testes (3
+- Prova: `test_diagnostico.gd` 8 testes (3
   novos: `tempo_ms`/`media`, liga/desliga + média injetada, HUD oculta/íntima
   desligando a medição e o retângulo do Verificar fora do painel). Oráculo
   `--diagnostico` (Compatibility/softpipe, com o botão forçado só na cópia
@@ -358,7 +399,7 @@ Gerente, sem agente; só documentação. Pontos conferidos no código:
 
 ### 1.5 — painel resumido e COPIAR REGISTRO (2026-11-27, 1 agente, v0.40.0)
 
-- [`diagnostico.gd`](../jogo/diagnostico.gd): o **painel** caiu para 6 linhas
+- `diagnostico.gd`: o **painel** caiu para 6 linhas
   em fonte 20 — janela, `FPS`, `Quadro: <médio> ms · pior <máx> ms`,
   `GPU 3D: x / 16,7 ms`, `CPU render 3D: x / 16,7 ms` (média da janela contra o
   orçamento de 60 FPS, `ORCAMENTO_MS`; sem leitura `n/d / 16,7 ms`) e
@@ -389,12 +430,12 @@ Gerente, sem agente; só documentação. Pontos conferidos no código:
   colunas separadas por ` | ` e legenda; notas (soma ≠ quadro, primitivas ≠
   triângulos, `n/d`, custo desconhecido de instrumentação/captura/cópia,
   orçamento de 16,7 ms como referência, não medida).
-- [`hud.gd`](../jogo/hud.gd): botão **COPIAR REGISTRO** em `(20, TOPO + 418)`,
+- `hud.gd`: botão **COPIAR REGISTRO** em `(20, TOPO + 418)`,
   visível só com o painel ligado e escondido pelo CONFIG/vista íntima;
   "Verificar atualização" desceu para `(20, TOPO + 460)`. O toque chama
   `area_transferencia` (padrão `DisplayServer.clipboard_set`, injetável no
   teste) e mostra `COPIADO: N janelas` por 1,5 s.
-- Prova: [`test_diagnostico.gd`](../testes/test_diagnostico.gd) **16 testes**,
+- Prova: `test_diagnostico.gd` **16 testes**,
   0 falhas no seletivo: anel de 60 s/120 linhas, janelas desiguais e travada
   >60 s, duração/FPS/contagens válidas diferentes e leitura ausente, mudança de
   configuração, formato `x / 16,7 ms`/`n/d`, registro, cópia injetada sem
@@ -436,7 +477,7 @@ Gerente, sem agente; só documentação. Pontos conferidos no código:
   baixas e atores conservam seus estados. DESLIGADAS: `shadow_enabled=false`
   na **luz direcional de toda a cena**, inclusive atores, chão e madeira — não
   é apenas “sem copa”. Folhas voltam ao estado original; proxies ocultos.
-- [`malhas.gd`](../jogo/mundo3d/natureza/malhas.gd): um octaedro fechado de
+- `malhas.gd`: um octaedro fechado de
   **8 triângulos por ramúsculo**, inscrito na caixa das folhas efetivamente
   geradas naquele ramo, inclusive os três ponteiros. Completas: 544 triângulos
   proxy contra 3.264 de folhas; moldura: 232 contra 976. Não se chama de novo
@@ -444,16 +485,16 @@ Gerente, sem agente; só documentação. Pontos conferidos no código:
   ramos da variante. As caixas são derivadas **sem consumir RNG** e sem mudar
   vértices, normais ou cores visíveis. Faces com normal geométrica para fora;
   winding e produto normal × centro da face conferidos em teste.
-- [`mapa.gd`](../jogo/mundo3d/natureza/mapa.gd): uma malha proxy compartilhada
+- `mapa.gd`: uma malha proxy compartilhada
   por variante (4 internas + moldura), instanciada nos **mesmos transforms e
   setores** das folhas. Emissor `SHADOWS_ONLY`, visível só em SIMPLIFICADAS,
   **filho do lote de folhas**, com transform local identidade: remover/mover
   o lote leva sua sombra. Não cria nó por planta; não prepara destruição nem
   muda a sim. Proxies não entram nas estatísticas de geometria **visível**.
-- [`main.gd`](../jogo/main.gd) aplica o modo à mata e ao sol;
-  [`hud.gd`](../jogo/hud.gd) emite a escolha. Botão SOMBRAS em
+- `main.gd` aplica o modo à mata e ao sol;
+  `hud.gd` emite a escolha. Botão SOMBRAS em
   `(20, TOPO + 460)`; Verificar atualização desceu para `TOPO + 502`.
-  [`diagnostico.gd`](../jogo/diagnostico.gd): modo no painel, em cada janela e
+  `diagnostico.gd`: modo no painel, em cada janela e
   no cabeçalho do **COPIAR REGISTRO**, com a semântica de DESLIGADAS explícita.
   Cada troca limpa **imediatamente** anel, somas e janela incompleta, inclusive
   antes da cópia; uma nova janela não herda leituras antigas. Aviso COPIADO

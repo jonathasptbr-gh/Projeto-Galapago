@@ -1,5 +1,7 @@
 # Ambiente de trabalho (o celular do operador, DSH em proot)
 
+> **Histórico:** o Godot foi removido como engine/produto em 2026-11-29. Este documento fica como registro; o fluxo atual é [`WEB`](WEB.md).
+
 Medido em 2026-11-20. O `tools/estado.sh` confere o que importa.
 
 | item | valor |

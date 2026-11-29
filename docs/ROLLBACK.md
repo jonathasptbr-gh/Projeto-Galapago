@@ -1,5 +1,7 @@
 # Rollback — voltar um lote
 
+> **Histórico:** o Godot foi removido como engine/produto em 2026-11-29. Este documento fica como registro; o fluxo atual é [`WEB`](WEB.md).
+
 > **O aparelho não desce de versão.** O Android só instala por cima um APK com
 > a MESMA assinatura e `versionCode` MAIOR. Não existe "instalar a versão
 > anterior": rollback é **publicar um lote novo com o código anterior** — o

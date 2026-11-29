@@ -3,7 +3,6 @@
 # cita. Uso: tools/estado.sh [--ci]   (--ci consulta o último run no GitHub)
 set -uo pipefail
 cd "$(dirname "$0")/.."
-G="${GODOT:-$(command -v godot || echo "$HOME/.local/bin/godot")}"
 
 echo "== Projeto Galápago"
 echo "versão publicada (HISTORICO): $(grep -m1 -oE '^## v[0-9]+\.[0-9]+\.[0-9]+' docs/HISTORICO.md | cut -c4-)"
@@ -11,8 +10,8 @@ grep -q '^## Não publicado$' docs/HISTORICO.md && echo "HISTORICO: há notas em
 echo "HEAD: $(git -c safe.directory='*' log -1 --format='%h %s' 2>/dev/null || echo '(sem commit)')"
 sujos=$(git -c safe.directory='*' status --porcelain 2>/dev/null | wc -l)
 echo "árvore: $sujos arquivo(s) alterado(s)"
-echo "godot: $("$G" --version 2>/dev/null | tail -1 || echo 'AUSENTE — ver docs/AMBIENTE.md')"
-echo "xvfb-run: $(command -v xvfb-run >/dev/null && echo ok || echo 'AUSENTE — oráculo de quadros não roda')"
+echo "web: pnpm $(cd web && pnpm --version 2>/dev/null || echo AUSENTE) · testes: cd web && pnpm test"
+echo "pages: https://jonathasptbr-gh.github.io/Projeto-Galapago/"
 
 CI=0; METRICAS=0
 for arg in "$@"; do

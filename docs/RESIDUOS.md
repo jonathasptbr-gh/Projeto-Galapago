@@ -1,5 +1,7 @@
 # Resíduos — o que o lote viu e não consertou
 
+> **Histórico:** o Godot foi removido como engine/produto em 2026-11-29. Este documento fica como registro; o fluxo atual é [`WEB`](WEB.md).
+
 > **O que entra aqui:** só código e documentação a limpar, organizar ou arrumar
 > — teste/avaliação no aparelho não vira linha nem aviso, e decisão de
 > história/design não é resíduo. Regra completa: [`AGENTS.md`](../AGENTS.md)

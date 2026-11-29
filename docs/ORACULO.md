@@ -1,5 +1,7 @@
 # O oráculo de quadros — como o agente VÊ o jogo
 
+> **Histórico:** o Godot foi removido como engine/produto em 2026-11-29. Este documento fica como registro; o fluxo atual é [`WEB`](WEB.md).
+
 O agente não tem GPU nem tela. Ele vê o jogo assim:
 
 ```
@@ -144,7 +146,7 @@ Em **2026-11-26**, neste host aarch64/proot, o shim `LD_PRELOAD` abaixo permitiu
 renderizar a mata (então na cena piloto, hoje removida) em **Vulkan / Forward
 Mobile / llvmpipe**, confirmado no cabeçalho do log. O shim força uma CPU LLVM
 compatível; desligar SVE/SVE2 e o cache foi necessário para evitar SIGILL. A
-fonte é [`tools/lvpshim.c`](../tools/lvpshim.c) (o cabeçalho explica o porquê);
+fonte é `tools/lvpshim.c` (o cabeçalho explica o porquê);
 o binário é local, **fora do git**, e não é requisito do jogo nem do CI.
 Compila-se uma vez por host:
 
