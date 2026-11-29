@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CameraRig } from './controls';
 import { Hud } from './hud';
 import { Overlays } from './overlays';
+import { PathView } from './path_view';
 import { WaterView } from './water_view';
 import { Pipeline } from './render';
 import { buildWorld, type World } from './world';
@@ -52,6 +53,7 @@ let vento: Vento | null = null;
 let agua: ReturnType<typeof aguaMapa> | null = null;
 let aguaAcc = 0;
 let waterView: WaterView | null = null;
+let pathView: PathView | null = null;
 let advView: THREE.Group | null = null;
 let advMat: THREE.MeshStandardMaterial | null = null;
 let last = performance.now();
@@ -215,14 +217,9 @@ function livePath(): void {
     }
   }
   if (corpo.emRota() || gestos.desenhando()) {
-    const pts = corpo.traco.map((q) => {
-      const l = localDe(q);
-      return new THREE.Vector3(l.x, 0.07, l.y);
-    });
-    if (pts.length >= 2) world.path.update(pts);
-    else world.path.clear();
+    pathView?.update(corpo.traco, corpo.tracoT, (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }));
   } else {
-    world.path.clear();
+    pathView?.update([], 0, (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }));
   }
 }
 
@@ -322,6 +319,7 @@ function loop(now: number): void {
 
   livePath();
   syncViews(dt);
+  pathView?.rotateMarker(time);
   overlays?.update(corpo, adv, alvos, time, (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }), (q) => (mundo as Mundo).altura((mundo as Mundo).celulaDe(q)) * ALTURA_NIVEL);
   vento?.avancar(dt);
   if (vento && world) {
@@ -470,6 +468,8 @@ async function boot(): Promise<void> {
     gestos = new Gestos(gestosJson.limiares as never);
     advView = makeAdvView();
     overlays = new Overlays(scene);
+    pathView = new PathView(scene);
+    world.path.mesh.visible = false;
     vento = new Vento(ventoJson as never);
     agua = aguaMapa(aguaJson as never);
     waterView = new WaterView(scene, agua, X0, Z0);
@@ -477,7 +477,7 @@ async function boot(): Promise<void> {
     hud.setPuloAuto(corpo.puloAuto);
     const local = localDe(corpo.pos);
     rig.focusOn(local.x, mundo.altura(mundo.celulaDe(corpo.pos)) * ALTURA_NIVEL + 0.55, local.y);
-    (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = { corpo, mundo, world, rig, adv, alvos };
+    (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = { corpo, mundo, world, rig, adv, alvos, pathView };
     document.getElementById('loading')?.classList.add('off');
     console.log('GALAPAGO_PORT_READY', { start: corpo.pos, alvos: alvos.length });
     requestAnimationFrame(loop);
