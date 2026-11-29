@@ -1,5 +1,11 @@
 import type * as THREE from 'three';
 
+/** Uniformes do rio: `uTime` anima e `uLuz` é a luz do relógio (o shader não é iluminado). */
+export interface WaterUniforms {
+  uTime: { value: number };
+  uLuz?: { value: THREE.Color };
+}
+
 export interface WindUniforms {
   time: { value: number };
   dir: { value: THREE.Vector2 };
@@ -24,7 +30,7 @@ export interface WolfActor {
 export interface World {
   group: THREE.Group;
   wolf: WolfActor;
-  waterUniforms: { uTime: { value: number } };
+  waterUniforms: WaterUniforms;
   wind: WindUniforms;
   path: PathRibbon;
   sun: THREE.DirectionalLight;

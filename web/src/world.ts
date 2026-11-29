@@ -27,7 +27,7 @@ export interface WolfActor {
 export interface World {
   group: THREE.Group;
   wolf: WolfActor;
-  waterUniforms: { uTime: { value: number } };
+  waterUniforms: { uTime: { value: number }; uLuz?: { value: THREE.Color } };
   wind: WindUniforms;
   path: PathRibbon;
   sun: THREE.DirectionalLight;
@@ -218,7 +218,9 @@ function makePath(scene: THREE.Scene): PathRibbon {
   };
 }
 
-function makeWater(scene: THREE.Scene): { uniforms: { uTime: { value: number } } } {
+function makeWater(scene: THREE.Scene): {
+  uniforms: { uTime: { value: number }; uLuz: { value: THREE.Color } };
+} {
   const z0 = MAP.Z0;
   const z1 = MAP.Z0 + MAP.H;
   const step = 0.5;
@@ -245,6 +247,9 @@ function makeWater(scene: THREE.Scene): { uniforms: { uTime: { value: number } }
 
   const uniforms = {
     uTime: { value: 0 },
+    // Luz vinda do relógio (`ceu_view.ts`): o rio não é Lambert, então sem
+    // isso ele ficaria 100% aceso de noite.
+    uLuz: { value: new THREE.Color(1, 1, 1) },
     uShallow: { value: new THREE.Color('#79e0cf') },
     uDeep: { value: new THREE.Color('#147a8c') },
     uFoam: { value: new THREE.Color('#e0f7ee') },
@@ -264,6 +269,7 @@ function makeWater(scene: THREE.Scene): { uniforms: { uTime: { value: number } }
     `,
     fragmentShader: `
       uniform float uTime;
+      uniform vec3 uLuz;
       uniform vec3 uShallow;
       uniform vec3 uDeep;
       uniform vec3 uFoam;
@@ -275,7 +281,7 @@ function makeWater(scene: THREE.Scene): { uniforms: { uTime: { value: number } }
         float ripple = smoothstep(0.55, 1.0, flow);
         vec3 col = mix(uDeep, uShallow, 0.45 + 0.25 * sin(vWorld.z * 0.7 + uTime * 0.4));
         col = mix(col, uFoam, edge * 0.55 + ripple * 0.10);
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(col * uLuz, 1.0);
       }
     `,
   });

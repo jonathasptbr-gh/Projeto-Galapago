@@ -94,8 +94,10 @@ luz(d)        = acos(−tan(latitude) · tan(declinação)) / π
 | noite | sol sai, **lua entra em crossfade** — nunca corte seco |
 
 - **Uma** luz direcional com sombra, que é sol de dia e lua de noite: o custo
-  de sombra não dobra. A hemisférica acompanha (céu azul-claro e quente de
-  dia; azul profundo e frio de noite).
+  de sombra não dobra. A troca é um **cruzamento contínuo** — direção, cor e
+  intensidade interpolam pelo peso da lua —, nunca um corte num quadro. A
+  hemisférica acompanha: céu azul de dia, azul profundo de noite e **quente no
+  crepúsculo** (é ela que pinta o tom do chão na hora dourada).
 - **Piso de luz noturna**: a cena nunca fica abaixo de um mínimo, senão o
   celular não joga às 3h. Valor em dados; decisão de design (§11).
 - Céu: **domo invertido** (raio 120, centrado no foco, dentro do `far` 200)
@@ -356,6 +358,21 @@ duas — e a C4 tem uma prova curta antes (§10).
 | `web/src/world.ts`, `world_gen.ts`, `world_types.ts` | `sunDir` e `hemi` no contrato da cena |
 | `web/src/main.ts`, `hud.ts`, `index.html`, `style.css` | relógio no laço, HUD e o botão **TEMPO ACELERADO** |
 | `docs/gdd/mapa.md` | a linha "ciclo dia/noite não existe" saiu |
+
+### 8.2 C1.1 — os ajustes pedidos no aparelho (2026-11-29)
+
+- **Tom**: a hemisférica passou a seguir o horizonte (crepúsculo quente) e caiu
+  de 1,25 para 0,9 no dia, e o sol ganhou força perto do horizonte. O
+  nascimento agora é `#ffb167` com 0,98 de intensidade e o meio-dia `#fff1d0`
+  com 2,2 — a hora dourada existe.
+- **Sem tranco**: sol e lua são UMA luz; a sombra fica **sempre** ligada,
+  porque mexer em `castShadow` recompila os materiais e travava o quadro no
+  amanhecer. Maior salto medido num dia inteiro, de minuto em minuto: 5,2° de
+  direção — e nessa hora a luz já está apagada (peso só da lua).
+- **Rio**: o shader da água não recebe luz (não é Lambert) e ficava branco de
+  noite. Agora o relógio manda `uLuz`: de noite o rio cai para ~0,09
+  (azul-escuro), no crepúsculo pega o tom quente, e ao meio-dia fica como era.
+  O mesmo uniforme foi para a água do `world_gen.ts`.
 
 ## 9. Testes
 

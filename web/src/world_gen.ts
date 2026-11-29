@@ -298,6 +298,8 @@ function construirAgua(scene: THREE.Scene): { uniforms: { uTime: { value: number
 
   const uniforms = {
     uTime: { value: 0 },
+    // Luz do relógio (`ceu_view.ts`): o shader não é iluminado sozinho.
+    uLuz: { value: new THREE.Color(1, 1, 1) },
     uShallow: { value: new THREE.Color('#79e0cf') },
     uDeep: { value: new THREE.Color('#147a8c') },
     uFoam: { value: new THREE.Color('#e0f7ee') },
@@ -317,6 +319,7 @@ function construirAgua(scene: THREE.Scene): { uniforms: { uTime: { value: number
     `,
     fragmentShader: `
       uniform float uTime;
+      uniform vec3 uLuz;
       uniform vec3 uShallow;
       uniform vec3 uDeep;
       uniform vec3 uFoam;
@@ -328,7 +331,7 @@ function construirAgua(scene: THREE.Scene): { uniforms: { uTime: { value: number
         float ripple = smoothstep(0.55, 1.0, flow);
         vec3 col = mix(uDeep, uShallow, 0.45 + 0.25 * sin(vWorld.z * 0.7 + uTime * 0.4));
         col = mix(col, uFoam, edge * 0.55 + ripple * 0.10);
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(col * uLuz, 1.0);
       }
     `,
   });
@@ -339,7 +342,13 @@ function construirAgua(scene: THREE.Scene): { uniforms: { uTime: { value: number
   mesh.castShadow = false;
   scene.add(mesh);
 
-  return { uniforms: uniforms as unknown as { uTime: { value: number } }, triangulos: idx.length / 3 };
+  return {
+    uniforms: uniforms as unknown as {
+      uTime: { value: number };
+      uLuz: { value: THREE.Color };
+    },
+    triangulos: idx.length / 3,
+  };
 }
 
 // --- caminho ---------------------------------------------------------------

@@ -140,6 +140,10 @@ export class Ceu {
   private readonly corZenite = new THREE.Color();
   private readonly corHorizonte = new THREE.Color();
   private readonly corLuz = new THREE.Color();
+  private readonly corSol = new THREE.Color();
+  private readonly corAux = new THREE.Color();
+  /** Uniforme da luz da água (o rio é ShaderMaterial: não recebe luz sozinho). */
+  private readonly aguaLuz: { value: THREE.Color } | null;
   private readonly cena: THREE.Scene;
   private readonly aux = new THREE.Vector3();
 
@@ -149,6 +153,8 @@ export class Ceu {
     this.sol = world.sun;
     this.hemi = world.hemi;
     this.dirAlvo = world.sunDir;
+    this.aguaLuz = world.waterUniforms.uLuz ?? null;
+    this.sol.castShadow = true;
 
     this.texSol = texturaRadial([
       [0, 1],
@@ -290,33 +296,65 @@ export class Ceu {
     this.dirSolVisivel.set(vSol.x, vSol.y, vSol.z);
     this.dirLuaVisivel.set(vLua.x, vLua.y, vLua.z);
 
-    // Sol: fraco perto do horizonte (luz rasante), cheio alto no céu.
-    const forcaSol = claro * (0.22 + 0.78 * suave(0, 20, estado.elevacaoSol));
+    // Sol: perto do horizonte ainda tem força (luz dourada legível), e sobe
+    // até o cheio no alto do céu.
+    const forcaSol = claro * (0.45 + 0.55 * suave(0, 28, estado.elevacaoSol));
     const intensidadeSol = pal.intensidadeSol * forcaSol;
     // A lua só ilumina ACIMA do horizonte: cheia abaixo dele é noite escura.
     const forcaLua = pal.luaMin + (pal.luaMax - pal.luaMin) * Math.pow(estado.iluminacaoLua, 1.5);
-    const intensidadeLua = forcaLua * (1 - claro) * suave(0, 6, estado.elevacaoLua);
+    const intensidadeLua = forcaLua * (1 - claro) * suave(0, 4, estado.elevacaoLua);
+    const pesoLua = intensidadeLua / Math.max(1e-5, intensidadeSol + intensidadeLua);
 
-    if (intensidadeSol >= intensidadeLua) {
-      this.dirLuminar.copy(this.dirSolLuz);
-      this.corLuz.copy(pal.corSolNascer).lerp(pal.corSol, suave(2, 18, estado.elevacaoSol));
-      this.sol.intensity = intensidadeSol;
-      (domo.uLuz.value as THREE.Color).copy(this.corLuz);
-      (domo.uLuzDir.value as THREE.Vector3).copy(this.dirSolVisivel);
+    // UMA luz contínua: direção, cor e intensidade interpolam com o peso da
+    // lua. Trocar de luminar num quadro só era o salto do amanhecer; e a
+    // sombra fica SEMPRE ligada, porque mexer em `castShadow` recompila os
+    // materiais e trava o quadro.
+    this.dirLuminar.copy(this.dirSolLuz).lerp(this.dirLuaLuz, pesoLua);
+    if (this.dirLuminar.lengthSq() > 1e-4) {
+      this.dirLuminar.normalize();
     } else {
-      this.dirLuminar.copy(this.dirLuaLuz);
-      this.corLuz.copy(pal.corLua);
-      this.sol.intensity = intensidadeLua;
-      (domo.uLuz.value as THREE.Color).copy(pal.corLua);
-      (domo.uLuzDir.value as THREE.Vector3).copy(this.dirLuaVisivel);
+      this.dirLuminar.copy(pesoLua > 0.5 ? this.dirLuaLuz : this.dirSolLuz);
     }
+    // A luz nunca vem de baixo, e rasa demais dá acne de sombra: piso de ~6°.
+    if (this.dirLuminar.y < 0.1) {
+      this.dirLuminar.y = 0.1;
+      this.dirLuminar.normalize();
+    }
+
+    this.corSol.copy(pal.corSolNascer).lerp(pal.corSol, suave(2, 18, estado.elevacaoSol));
+    this.corLuz.copy(this.corSol).lerp(pal.corLua, pesoLua * 0.85);
+    const intensidade = Math.max(intensidadeSol, intensidadeLua);
+    // Sem luminar no céu, a cor da luz é a da noite (senão o quente de
+    // `corSol`, calculado pela elevação, tinge de laranja a madrugada).
+    if (intensidade < 0.02) this.corLuz.copy(pal.hemiCeuNoite);
     this.sol.color.copy(this.corLuz);
-    this.sol.castShadow = this.sol.intensity > 0.2;
+    this.sol.intensity = intensidade;
     this.dirAlvo.copy(this.dirLuminar);
 
-    this.hemi.color.copy(pal.hemiCeuNoite).lerp(pal.hemiCeuDia, claro);
+    // O domo brilha atrás do luminar que está no céu (sol de dia, lua de noite).
+    (domo.uLuz.value as THREE.Color).copy(pesoLua > 0.5 ? pal.corLua : this.corSol);
+    (domo.uLuzDir.value as THREE.Vector3).copy(
+      pesoLua > 0.5 ? this.dirLuaVisivel : this.dirSolVisivel
+    );
+
+    // A hemisférica acompanha o horizonte: é ela que dá o tom quente do
+    // crepúsculo no chão (sem ela, só a direcional colorida não muda o tom).
+    this.hemi.color.copy(pal.hemiCeuNoite).lerp(pal.hemiCeuDia, claro).lerp(this.corHorizonte, crepusculo * 0.55);
     this.hemi.groundColor.copy(pal.hemiChaoNoite).lerp(pal.hemiChaoDia, claro);
     this.hemi.intensity = Math.max(pal.luzMinimaNoite, pal.hemiDia * claro);
+
+    // O rio é ShaderMaterial e não recebe luz: a mesma luz dele vai por
+    // uniforme. Noon ≈ 0,8 (o rio fica como era); madrugada escura e azul.
+    if (this.aguaLuz) {
+      const solFator = Math.min(1, intensidadeSol / Math.max(0.001, pal.intensidadeSol));
+      const luaFator = Math.min(1, intensidadeLua / Math.max(0.001, pal.luaMax));
+      const forca = Math.max(0.12, solFator, luaFator * 0.45);
+      const ambiente = Math.max(0.25, Math.min(1, this.hemi.intensity / Math.max(0.001, pal.hemiDia)));
+      this.aguaLuz.value
+        .copy(this.hemi.color)
+        .multiplyScalar(0.5 * ambiente)
+        .add(this.corAux.copy(this.corLuz).multiplyScalar(0.55 * forca));
+    }
 
     // Névoa e fundo acompanham o horizonte.
     if (this.cena.fog instanceof THREE.Fog) this.cena.fog.color.copy(this.corHorizonte);
