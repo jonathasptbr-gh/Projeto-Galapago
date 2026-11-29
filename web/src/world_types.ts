@@ -17,6 +17,7 @@ export interface WolfActor {
   mixer: THREE.AnimationMixer;
   setClip(name: string): void;
   clips: string[];
+  foot: number;
 }
 
 /** Contrato da cena que o `main` consome (gerada por `world_gen.ts`). */

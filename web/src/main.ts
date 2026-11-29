@@ -25,8 +25,10 @@ import aguaJson from './data/agua.json';
 import terrenosJson from './data/terrenos.json';
 
 const FIXED = 1 / 60;
-const ALTURA_NIVEL = 0.4;
 const PX = 32;
+// A cena detalhada do Godot tem o topo do solo em y=0 (o mundo da sim usa
+// níveis, mas o export já está no espaço visual local).
+const GROUND_Y = 0;
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const bar = document.getElementById('bar') as HTMLElement;
@@ -305,18 +307,15 @@ function makeAdvView(): THREE.Group {
 
 function syncViews(dt: number): void {
   if (!world || !mundo || !corpo || !adv || !advView) return;
-  const cl = mundo.celulaDe(corpo.pos);
-  const clevel = mundo.altura(cl);
   const local = localDe(corpo.pos);
-  const y = clevel * ALTURA_NIVEL + corpo.z / PX;
-  world.wolf.root.position.set(local.x, y, local.y);
+  const y = GROUND_Y + corpo.z / PX;
+  world.wolf.root.position.set(local.x, y - world.wolf.foot, local.y);
   world.wolf.root.rotation.y = Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y);
   world.wolf.setClip(corpo.ataque ? 'Attack' : corpo.noAr() ? 'Gallop_Jump' : corpo.emRota() ? (corpo.trotando() ? 'Gallop' : 'Walk') : 'Idle');
   world.wolf.mixer.update(dt);
 
-  const ac = mundo.celulaDe(adv.pos);
   const al = localDe(adv.pos);
-  advView.position.set(al.x, mundo.altura(ac) * ALTURA_NIVEL, al.y);
+  advView.position.set(al.x, GROUND_Y - 0.08, al.y);
   advView.visible = !adv.oculto();
   if (advMat) {
     advMat.color.set(adv.hostil ? '#c94f3d' : '#b65b4a');
@@ -328,7 +327,7 @@ function syncViews(dt: number): void {
   // trecho que falta. Caminhos longos mostram o destino; a mola abaixo evita
   // que arrancadas/recuos sacudam a vista.
   let fx = local.x;
-  let fy = clevel * ALTURA_NIVEL + 0.55;
+  let fy = GROUND_Y + 0.55;
   let fz = local.y;
   if (corpo.traco.length >= 2 && (corpo.emRota() || gestos?.desenhando())) {
     const total = comprimentoTraco(corpo.traco);
@@ -338,7 +337,7 @@ function syncViews(dt: number): void {
       const ahead = pontoEm(corpo.traco, Math.min(total, corpo.tracoT + leadPx));
       if (ahead) {
         const al = localDe(ahead);
-        const ah = mundo.altura(mundo.celulaDe(ahead)) * ALTURA_NIVEL + 0.55;
+        const ah = GROUND_Y + 0.55;
         const mistura = 0.62;
         fx = local.x + (al.x - local.x) * mistura;
         fz = local.y + (al.y - local.y) * mistura;
@@ -388,7 +387,7 @@ function loop(now: number): void {
   livePath();
   syncViews(dt);
   pathView?.rotateMarker(time);
-  overlays?.update(corpo, adv, alvos, time, (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }), (q) => (mundo as Mundo).altura((mundo as Mundo).celulaDe(q)) * ALTURA_NIVEL);
+  overlays?.update(corpo, adv, alvos, time, (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }), () => GROUND_Y);
   vento?.avancar(dt);
   if (vento && world) {
     const u = vento.uniformizar({ x: X0 + corpo.pos.x / PX, y: Z0 + corpo.pos.y / PX });
@@ -543,11 +542,13 @@ async function boot(): Promise<void> {
     vento = new Vento(ventoJson as never);
     agua = aguaMapa(aguaJson as never);
     waterView = new WaterView(scene, agua, X0, Z0);
+    // A cena detalhada já traz o riacho desenhado; o campo de água fica só na sim.
+    waterView.mesh.visible = false;
     hud.setHostil(adv.hostil);
     hud.setPuloAuto(corpo.puloAuto);
     hud.setCameraAuto(cameraAuto);
     const local = localDe(corpo.pos);
-    rig.focusOn(local.x, mundo.altura(mundo.celulaDe(corpo.pos)) * ALTURA_NIVEL + 0.55, local.y);
+    rig.focusOn(local.x, GROUND_Y + 0.55, local.y);
     (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = { corpo, mundo, world, rig, adv, alvos, pathView, get cameraAuto() { return cameraAuto; } };
     document.getElementById('loading')?.classList.add('off');
     console.log('GALAPAGO_PORT_READY', { start: corpo.pos, alvos: alvos.length });

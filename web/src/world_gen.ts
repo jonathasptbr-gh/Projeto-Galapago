@@ -760,7 +760,7 @@ async function carregarLobo(
   };
   setClip('Idle');
 
-  return { wolf: { root, mixer, setClip, clips }, foot };
+  return { wolf: { root, mixer, setClip, clips, foot }, foot };
 }
 
 // --- cena completa ---------------------------------------------------------

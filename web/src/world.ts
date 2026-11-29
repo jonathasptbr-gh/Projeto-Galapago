@@ -20,6 +20,8 @@ export interface WolfActor {
   mixer: THREE.AnimationMixer;
   setClip(name: string): void;
   clips: string[];
+  /** Altura local do ponto mais baixo do modelo: o root fica em `chão - foot`. */
+  foot: number;
 }
 
 export interface World {
@@ -324,7 +326,7 @@ async function loadWolf(scene: THREE.Scene, cena: Cena): Promise<WolfActor> {
   };
   setClip('Idle');
 
-  return { root, mixer, setClip, clips };
+  return { root, mixer, setClip, clips, foot };
 }
 
 export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World> {
