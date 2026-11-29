@@ -2,6 +2,7 @@ export interface HudCallbacks {
   onHostil(): void;
   onPuloAuto(): void;
   onCameraAuto(): void;
+  onTempoAcelerado(): void;
   onRecord(): void;
   onCopy(): void;
 }
@@ -13,6 +14,9 @@ export class Hud {
   private readonly hostilBtn = document.getElementById('hostil') as HTMLButtonElement;
   private readonly puloBtn = document.getElementById('puloAuto') as HTMLButtonElement;
   private readonly cameraBtn = document.getElementById('cameraAuto') as HTMLButtonElement;
+  private readonly tempoBtn = document.getElementById('tempoAcelerado') as HTMLButtonElement;
+  private readonly relogioEl = document.getElementById('relogio')!;
+  private readonly luaEl = document.getElementById('lua')!;
   private readonly configBtn = document.getElementById('config') as HTMLButtonElement;
   private readonly configPanel = document.getElementById('configPanel')!;
   private readonly recordBtn = document.getElementById('record') as HTMLButtonElement;
@@ -22,6 +26,7 @@ export class Hud {
     this.hostilBtn.addEventListener('click', cb.onHostil);
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
     this.cameraBtn.addEventListener('click', cb.onCameraAuto);
+    this.tempoBtn.addEventListener('click', cb.onTempoAcelerado);
     this.recordBtn.addEventListener('click', cb.onRecord);
     this.copyBtn.addEventListener('click', cb.onCopy);
     this.configBtn.addEventListener('click', () => this.configPanel.classList.toggle('on'));
@@ -40,6 +45,16 @@ export class Hud {
   setCameraAuto(on: boolean): void {
     this.cameraBtn.textContent = `CÂMERA AUTO: ${on ? 'ON' : 'OFF'}`;
     this.cameraBtn.classList.toggle('on', on);
+  }
+
+  setTempoAcelerado(on: boolean): void {
+    this.tempoBtn.textContent = `TEMPO ACELERADO: ${on ? 'ON' : 'OFF'}`;
+    this.tempoBtn.classList.toggle('on', on);
+  }
+
+  setRelogio(texto: string, lua: string): void {
+    this.relogioEl.textContent = texto;
+    this.luaEl.textContent = lua;
   }
 
   setEnergia(v: number): void {

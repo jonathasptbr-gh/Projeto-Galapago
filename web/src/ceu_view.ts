@@ -1,0 +1,357 @@
+import * as THREE from 'three';
+import type { World } from './world';
+import { direcaoDoLuminar, type EstadoTempo } from './sim/tempo';
+
+/**
+ * CÉU E LUZ — a metade de desenho do relógio (`sim/tempo.ts`).
+ *
+ * Só lê o estado do tempo e escreve no `World`: cor/intensidade da luz
+ * direcional (sol de dia, lua de noite — A MESMA luz, para o custo de sombra
+ * não dobrar), hemisférica, névoa, cor de fundo, domo de céu com gradiente,
+ * estrelas e o disco do luminar.
+ *
+ * O domo é uma esfera invertida centrada no FOCO da câmera (raio 120, dentro
+ * do `far` 200), desenhada antes de tudo e sem escrever profundidade: custa
+ * uma draw call e não tem o problema de recorte do plano distante que um
+ * "céu de fundo" teria com a câmera ortográfica.
+ *
+ * Nada aqui decide regra de jogo: os números vêm de `dados/calendario.json`
+ * e o estado vem da sim.
+ */
+
+export interface CeuConfig {
+  ceu?: Record<string, unknown>;
+  lua?: { cor?: string; intensidade_min?: number; intensidade_max?: number };
+}
+
+interface Paleta {
+  zeniteDia: THREE.Color;
+  horizonteDia: THREE.Color;
+  zeniteNoite: THREE.Color;
+  horizonteNoite: THREE.Color;
+  zeniteCrepusculo: THREE.Color;
+  horizonteCrepusculo: THREE.Color;
+  bruma: THREE.Color;
+  corEstrela: THREE.Color;
+  estrelas: number;
+  halo: number;
+  luzMinimaNoite: number;
+  nevoaPerto: number;
+  nevoaLonge: number;
+  corSol: THREE.Color;
+  corSolNascer: THREE.Color;
+  intensidadeSol: number;
+  tamanhoSol: number;
+  tamanhoLua: number;
+  hemiDia: number;
+  hemiCeuDia: THREE.Color;
+  hemiChaoDia: THREE.Color;
+  hemiCeuNoite: THREE.Color;
+  hemiChaoNoite: THREE.Color;
+  elevacaoMinima: number;
+  corLua: THREE.Color;
+  luaMin: number;
+  luaMax: number;
+}
+
+function cor(v: unknown, padrao: string): THREE.Color {
+  return new THREE.Color(typeof v === 'string' && v ? v : padrao);
+}
+
+function valor(v: unknown, padrao: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : padrao;
+}
+
+function paleta(cfg: CeuConfig): Paleta {
+  const c = cfg.ceu ?? {};
+  return {
+    zeniteDia: cor(c.zenite_dia, '#3f8fd0'),
+    horizonteDia: cor(c.horizonte_dia, '#cfe9f2'),
+    zeniteNoite: cor(c.zenite_noite, '#050a18'),
+    horizonteNoite: cor(c.horizonte_noite, '#101a30'),
+    zeniteCrepusculo: cor(c.zenite_crepusculo, '#33406e'),
+    horizonteCrepusculo: cor(c.horizonte_crepusculo, '#e0865a'),
+    bruma: cor(c.bruma, '#dff1f7'),
+    corEstrela: cor(c.cor_estrela, '#e6eeff'),
+    estrelas: Math.max(0, Math.round(valor(c.estrelas, 260))),
+    halo: valor(c.halo_luz, 0.35),
+    luzMinimaNoite: Math.max(0, valor(c.luz_minima_noite, 0.28)),
+    nevoaPerto: Math.max(1, valor(c.nevoa_perto, 40)),
+    nevoaLonge: Math.max(2, valor(c.nevoa_longe, 150)),
+    corSol: cor(c.cor_sol, '#fff1d0'),
+    corSolNascer: cor(c.cor_sol_nascer, '#ffb066'),
+    intensidadeSol: valor(c.intensidade_sol, 2.2),
+    tamanhoSol: valor(c.tamanho_sol, 6),
+    tamanhoLua: valor(c.tamanho_lua, 4.2),
+    hemiDia: valor(c.intensidade_hemi_dia, 1.25),
+    hemiCeuDia: cor(c.cor_hemi_ceu_dia, '#b8dcc8'),
+    hemiChaoDia: cor(c.cor_hemi_chao_dia, '#3a2a1a'),
+    hemiCeuNoite: cor(c.cor_hemi_ceu_noite, '#2b3a66'),
+    hemiChaoNoite: cor(c.cor_hemi_chao_noite, '#0d1018'),
+    elevacaoMinima: valor(c.luz_elevacao_minima_graus, 3),
+    corLua: cor(cfg.lua?.cor, '#b9ccff'),
+    luaMin: valor(cfg.lua?.intensidade_min, 0.08),
+    luaMax: valor(cfg.lua?.intensidade_max, 0.5),
+  };
+}
+
+/** Textura radial: `paradas` = [posição 0–1, alfa 0–1] do branco ao transparente. */
+function texturaRadial(paradas: [number, number][]): THREE.CanvasTexture {
+  const lado = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = lado;
+  canvas.height = lado;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const g = ctx.createRadialGradient(lado / 2, lado / 2, 0, lado / 2, lado / 2, lado / 2);
+    for (const [p, a] of paradas) g.addColorStop(p, `rgba(255,255,255,${a})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, lado, lado);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const suave = (a: number, b: number, x: number): number => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+export class Ceu {
+  private readonly pal: Paleta;
+  private readonly sol: THREE.DirectionalLight;
+  private readonly hemi: THREE.HemisphereLight;
+  /** O `world.sunDir`: é ele que o `updateSun` e a sombra leem. */
+  private readonly dirAlvo: THREE.Vector3;
+  private readonly domo: THREE.Mesh;
+  private readonly domoMat: THREE.ShaderMaterial;
+  private readonly estrelas: THREE.Points;
+  private readonly estrelaMat: THREE.PointsMaterial;
+  private readonly luzeiro: THREE.Sprite;
+  private readonly luzeiroMat: THREE.SpriteMaterial;
+  private readonly texSol: THREE.CanvasTexture;
+  private readonly texLua: THREE.CanvasTexture;
+  private readonly dirSolLuz = new THREE.Vector3();
+  private readonly dirLuaLuz = new THREE.Vector3();
+  private readonly dirSolVisivel = new THREE.Vector3();
+  private readonly dirLuaVisivel = new THREE.Vector3();
+  private readonly dirLuminar = new THREE.Vector3();
+  private readonly corZenite = new THREE.Color();
+  private readonly corHorizonte = new THREE.Color();
+  private readonly corLuz = new THREE.Color();
+  private readonly cena: THREE.Scene;
+  private readonly aux = new THREE.Vector3();
+
+  constructor(scene: THREE.Scene, world: World, cfg: CeuConfig) {
+    this.pal = paleta(cfg);
+    this.cena = scene;
+    this.sol = world.sun;
+    this.hemi = world.hemi;
+    this.dirAlvo = world.sunDir;
+
+    this.texSol = texturaRadial([
+      [0, 1],
+      [0.32, 0.95],
+      [0.5, 0.4],
+      [1, 0],
+    ]);
+    this.texLua = texturaRadial([
+      [0, 1],
+      [0.42, 1],
+      [0.5, 0.55],
+      [1, 0],
+    ]);
+
+    this.domoMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uZenite: { value: new THREE.Color(this.pal.zeniteDia) },
+        uHorizonte: { value: new THREE.Color(this.pal.horizonteDia) },
+        uBruma: { value: new THREE.Color(this.pal.bruma) },
+        uLuz: { value: new THREE.Color(this.pal.corSol) },
+        uLuzDir: { value: new THREE.Vector3(0, 1, 0) },
+        uHalo: { value: this.pal.halo },
+      },
+      vertexShader: `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uZenite;
+        uniform vec3 uHorizonte;
+        uniform vec3 uBruma;
+        uniform vec3 uLuz;
+        uniform vec3 uLuzDir;
+        uniform float uHalo;
+        varying vec3 vDir;
+        void main() {
+          vec3 d = normalize(vDir);
+          float t = smoothstep(-0.06, 0.6, d.y);
+          vec3 col = mix(uHorizonte, uZenite, t);
+          float banda = pow(1.0 - clamp(abs(d.y), 0.0, 1.0), 6.0);
+          col = mix(col, uBruma, banda * 0.32);
+          float h = max(dot(d, normalize(uLuzDir)), 0.0);
+          col += uLuz * pow(h, 24.0) * uHalo;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+      side: THREE.BackSide,
+      depthWrite: false,
+      depthTest: false,
+      fog: false,
+    });
+    this.domo = new THREE.Mesh(new THREE.SphereGeometry(120, 24, 12), this.domoMat);
+    this.domo.name = 'ceu_domo';
+    this.domo.renderOrder = -100;
+    this.domo.frustumCulled = false;
+    scene.add(this.domo);
+
+    // Estrelas: pontos fixos numa casca de raio 100, presos ao foco.
+    const n = this.pal.estrelas;
+    const pos = new Float32Array(Math.max(1, n) * 3);
+    let semente = 20261130;
+    const rnd = (): number => {
+      semente = (semente * 1664525 + 1013904223) >>> 0;
+      return semente / 4294967296;
+    };
+    for (let i = 0; i < n; i++) {
+      const u = rnd() * 2 - 1;
+      const th = rnd() * Math.PI * 2;
+      const r = Math.sqrt(Math.max(0, 1 - u * u));
+      pos[i * 3] = Math.cos(th) * r * 100;
+      pos[i * 3 + 1] = u * 100;
+      pos[i * 3 + 2] = Math.sin(th) * r * 100;
+    }
+    const geoEstrelas = new THREE.BufferGeometry();
+    geoEstrelas.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.estrelaMat = new THREE.PointsMaterial({
+      color: this.pal.corEstrela,
+      size: 2.4,
+      sizeAttenuation: false,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      depthTest: true,
+      fog: false,
+    });
+    this.estrelas = new THREE.Points(geoEstrelas, this.estrelaMat);
+    this.estrelas.name = 'ceu_estrelas';
+    this.estrelas.renderOrder = -90;
+    this.estrelas.frustumCulled = false;
+    scene.add(this.estrelas);
+
+    this.luzeiroMat = new THREE.SpriteMaterial({
+      map: this.texSol,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      fog: false,
+    });
+    this.luzeiro = new THREE.Sprite(this.luzeiroMat);
+    this.luzeiro.name = 'ceu_luminar';
+    this.luzeiro.renderOrder = -80;
+    this.luzeiro.frustumCulled = false;
+    scene.add(this.luzeiro);
+
+    scene.fog = new THREE.Fog(this.pal.horizonteDia.getHex(), this.pal.nevoaPerto, this.pal.nevoaLonge);
+    scene.background = new THREE.Color(this.pal.horizonteDia);
+  }
+
+  /** Aplica um estado do relógio no mundo e na câmera. */
+  atualizar(estado: EstadoTempo, focus: THREE.Vector3): void {
+    const pal = this.pal;
+    const claro = estado.luzSolar;
+    const elev = estado.elevacaoSol;
+    // Crepúsculo: uma faixa em volta do horizonte, com pico perto de +2°.
+    const crepusculo = Math.max(0, Math.min(1, 1 - Math.abs(elev - 2) / 10)) * 0.85;
+
+    this.corZenite.copy(pal.zeniteNoite).lerp(pal.zeniteDia, claro);
+    this.corZenite.lerp(pal.zeniteCrepusculo, crepusculo);
+    this.corHorizonte.copy(pal.horizonteNoite).lerp(pal.horizonteDia, claro);
+    this.corHorizonte.lerp(pal.horizonteCrepusculo, crepusculo);
+
+    const domo = this.domoMat.uniforms;
+    (domo.uZenite.value as THREE.Color).copy(this.corZenite);
+    (domo.uHorizonte.value as THREE.Color).copy(this.corHorizonte);
+
+    // Direções: a da LUZ tem elevação mínima (luz vindo de baixo é errada); a
+    // do DISCO é a verdadeira, senão o sol apareceria no chão.
+    const elevSolLuz = Math.max(estado.elevacaoSol, pal.elevacaoMinima);
+    const elevLuaLuz = Math.max(estado.elevacaoLua, pal.elevacaoMinima);
+    const dSol = direcaoDoLuminar(estado.azimuteSol, elevSolLuz);
+    const dLua = direcaoDoLuminar(estado.azimuteLua, elevLuaLuz);
+    this.dirSolLuz.set(dSol.x, dSol.y, dSol.z);
+    this.dirLuaLuz.set(dLua.x, dLua.y, dLua.z);
+    const vSol = direcaoDoLuminar(estado.azimuteSol, estado.elevacaoSol);
+    const vLua = direcaoDoLuminar(estado.azimuteLua, estado.elevacaoLua);
+    this.dirSolVisivel.set(vSol.x, vSol.y, vSol.z);
+    this.dirLuaVisivel.set(vLua.x, vLua.y, vLua.z);
+
+    // Sol: fraco perto do horizonte (luz rasante), cheio alto no céu.
+    const forcaSol = claro * (0.22 + 0.78 * suave(0, 20, estado.elevacaoSol));
+    const intensidadeSol = pal.intensidadeSol * forcaSol;
+    // A lua só ilumina ACIMA do horizonte: cheia abaixo dele é noite escura.
+    const forcaLua = pal.luaMin + (pal.luaMax - pal.luaMin) * Math.pow(estado.iluminacaoLua, 1.5);
+    const intensidadeLua = forcaLua * (1 - claro) * suave(0, 6, estado.elevacaoLua);
+
+    if (intensidadeSol >= intensidadeLua) {
+      this.dirLuminar.copy(this.dirSolLuz);
+      this.corLuz.copy(pal.corSolNascer).lerp(pal.corSol, suave(2, 18, estado.elevacaoSol));
+      this.sol.intensity = intensidadeSol;
+      (domo.uLuz.value as THREE.Color).copy(this.corLuz);
+      (domo.uLuzDir.value as THREE.Vector3).copy(this.dirSolVisivel);
+    } else {
+      this.dirLuminar.copy(this.dirLuaLuz);
+      this.corLuz.copy(pal.corLua);
+      this.sol.intensity = intensidadeLua;
+      (domo.uLuz.value as THREE.Color).copy(pal.corLua);
+      (domo.uLuzDir.value as THREE.Vector3).copy(this.dirLuaVisivel);
+    }
+    this.sol.color.copy(this.corLuz);
+    this.sol.castShadow = this.sol.intensity > 0.2;
+    this.dirAlvo.copy(this.dirLuminar);
+
+    this.hemi.color.copy(pal.hemiCeuNoite).lerp(pal.hemiCeuDia, claro);
+    this.hemi.groundColor.copy(pal.hemiChaoNoite).lerp(pal.hemiChaoDia, claro);
+    this.hemi.intensity = Math.max(pal.luzMinimaNoite, pal.hemiDia * claro);
+
+    // Névoa e fundo acompanham o horizonte.
+    if (this.cena.fog instanceof THREE.Fog) this.cena.fog.color.copy(this.corHorizonte);
+    if (this.cena.background instanceof THREE.Color) this.cena.background.copy(this.corHorizonte);
+
+    // Disco do luminar.
+    const visivelSol = estado.elevacaoSol > -1.5 && claro > 0.02;
+    const visivelLua = estado.elevacaoLua > -1.5 && estado.luzLua > 0.015;
+    if (visivelSol) {
+      this.luzeiroMat.map = this.texSol;
+      this.luzeiroMat.color.copy(pal.corSol).lerp(pal.corSolNascer, 1 - suave(0, 14, elev));
+      this.luzeiroMat.opacity = suave(-1, 3, elev);
+      this.luzeiro.position.copy(focus).addScaledVector(this.dirSolVisivel, 90);
+      this.luzeiro.scale.setScalar(pal.tamanhoSol);
+      this.luzeiro.visible = true;
+    } else if (visivelLua) {
+      this.luzeiroMat.map = this.texLua;
+      this.luzeiroMat.color.copy(pal.corLua);
+      this.luzeiroMat.opacity = 0.3 + 0.7 * estado.iluminacaoLua;
+      this.luzeiro.position.copy(focus).addScaledVector(this.dirLuaVisivel, 90);
+      this.luzeiro.scale.setScalar(pal.tamanhoLua * (0.85 + 0.15 * estado.iluminacaoLua));
+      this.luzeiro.visible = true;
+    } else {
+      this.luzeiro.visible = false;
+    }
+
+    this.domo.position.copy(focus);
+    this.estrelas.position.copy(focus);
+    this.estrelaMat.opacity = (1 - claro) * (1 - claro) * 0.95;
+
+    // Sombra acompanha o foco (o `main` também chama, é barato e idempotente).
+    this.aux.copy(focus);
+    this.sol.target.position.copy(this.aux);
+    this.sol.position.copy(this.aux).addScaledVector(this.dirLuminar, 70);
+    this.sol.target.updateMatrixWorld();
+    this.sol.shadow.camera.updateMatrixWorld();
+  }
+}

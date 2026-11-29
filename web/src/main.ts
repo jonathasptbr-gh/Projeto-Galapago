@@ -6,6 +6,7 @@ import { PathView, comprimentoTraco, pontoEm } from './path_view';
 import { WaterView } from './water_view';
 import { Pipeline } from './render';
 import { buildWorld, type World } from './world';
+import { Ceu } from './ceu_view';
 import { loadCena } from './data';
 import type { Cena, Mundo as MundoDados } from './types';
 import { Adversario } from './sim/adversario';
@@ -16,12 +17,14 @@ import { Gestos, type EventoGesto } from './sim/gestos';
 import { Mundo, type Terrenos } from './sim/mundo';
 import { aguaMapa, X0, Z0 } from './sim/natureza';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
+import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
 import acoesJson from './data/acoes.json';
 import adversarioJson from './data/adversario.json';
 import gestosJson from './data/gestos.json';
 import ventoJson from './data/vento.json';
 import aguaJson from './data/agua.json';
+import calendarioJson from './data/calendario.json';
 import terrenosJson from './data/terrenos.json';
 
 const FIXED = 1 / 60;
@@ -39,6 +42,7 @@ const hud = new Hud({
   onHostil: () => toggleHostil(),
   onPuloAuto: () => togglePuloAuto(),
   onCameraAuto: () => toggleCameraAuto(),
+  onTempoAcelerado: () => toggleTempoAcelerado(),
   onRecord: () => gravarDados(),
   onCopy: () => copiarRegistro(),
 });
@@ -73,6 +77,9 @@ let cameraAuto = localStorage.getItem('galapago-camera-auto') !== '0';
 let cameraAutoDelay = 0;
 const CAMERA_AUTO_DELAY = 0.7;
 const CAMERA_AUTO_MIN_DIST = 56;
+let tempo: Tempo | null = null;
+let ceu: Ceu | null = null;
+let tempoAcelerado = localStorage.getItem('galapago-tempo-acelerado') === '1';
 
 const pointers = new Map<number, Vec2>();
 let pinching = false;
@@ -152,6 +159,19 @@ function snapshot(): string {
       }
     : null;
   const camera = { altura: Number(rig.height.toFixed(2)), yaw: Number(rig.yaw.toFixed(3)) };
+  const t = tempo?.estado() ?? null;
+  const relogio = t
+    ? {
+        dia_no_ano: t.diaNoAno,
+        estacao: t.nomeEstacao,
+        hora: Number(t.hora.toFixed(2)),
+        acelerado: tempo?.acelerado === true,
+        lua: t.nomeFaseLua,
+        iluminacao_lua: Number(t.iluminacaoLua.toFixed(3)),
+        luz_solar: Number(t.luzSolar.toFixed(3)),
+        elevacao_sol: Number(t.elevacaoSol.toFixed(1)),
+      }
+    : null;
   return JSON.stringify(
     {
       app: 'galapago-port',
@@ -164,6 +184,7 @@ function snapshot(): string {
       alvos: alvos.length,
       camera,
       cameraAuto,
+      tempo: relogio,
     },
     null,
     2
@@ -248,6 +269,14 @@ function toggleCameraAuto(): void {
   cameraAutoDelay = cameraAuto ? CAMERA_AUTO_DELAY : 0;
   localStorage.setItem('galapago-camera-auto', cameraAuto ? '1' : '0');
   hud.setCameraAuto(cameraAuto);
+}
+
+function toggleTempoAcelerado(): void {
+  if (!tempo) return;
+  tempoAcelerado = !tempoAcelerado;
+  tempo.definirAcelerado(tempoAcelerado);
+  localStorage.setItem('galapago-tempo-acelerado', tempoAcelerado ? '1' : '0');
+  hud.setTempoAcelerado(tempoAcelerado);
 }
 
 /**
@@ -386,6 +415,10 @@ function loop(now: number): void {
 
   livePath();
   syncViews(dt);
+  if (tempo && ceu) {
+    tempo.avancar(dt);
+    ceu.atualizar(tempo.estado(), rig.focus);
+  }
   pathView?.rotateMarker(time);
   overlays?.update(corpo, adv, alvos, time, (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }), () => GROUND_Y);
   vento?.avancar(dt);
@@ -404,6 +437,10 @@ function loop(now: number): void {
     lastFps = fpsFrames / fpsAcc;
     hud.setFps(lastFps);
     hud.setEnergia(corpo.energia);
+    if (tempo) {
+      const e = tempo.estado();
+      hud.setRelogio(`${formatarHora(e.hora)} · ${e.nomeEstacao}`, e.nomeFaseLua);
+    }
     fpsAcc = 0;
     fpsFrames = 0;
     /* estado detalhado fica só no registro, não na tela
@@ -539,6 +576,8 @@ async function boot(): Promise<void> {
     overlays = new Overlays(scene);
     pathView = new PathView(scene);
     world.path.mesh.visible = false;
+    tempo = new Tempo(calendarioJson as never, { acelerado: tempoAcelerado, segundos: 9 * 3600 });
+    ceu = new Ceu(scene, world, calendarioJson as never);
     vento = new Vento(ventoJson as never);
     agua = aguaMapa(aguaJson as never);
     waterView = new WaterView(scene, agua, X0, Z0);
@@ -547,9 +586,28 @@ async function boot(): Promise<void> {
     hud.setHostil(adv.hostil);
     hud.setPuloAuto(corpo.puloAuto);
     hud.setCameraAuto(cameraAuto);
+    hud.setTempoAcelerado(tempoAcelerado);
+    const inicial = tempo.estado();
+    hud.setRelogio(`${formatarHora(inicial.hora)} · ${inicial.nomeEstacao}`, inicial.nomeFaseLua);
     const local = localDe(corpo.pos);
     rig.focusOn(local.x, GROUND_Y + 0.55, local.y);
-    (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = { corpo, mundo, world, rig, adv, alvos, pathView, get cameraAuto() { return cameraAuto; } };
+    (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = {
+      corpo,
+      mundo,
+      world,
+      rig,
+      adv,
+      alvos,
+      pathView,
+      tempo,
+      ceu,
+      get cameraAuto() {
+        return cameraAuto;
+      },
+      get tempoAcelerado() {
+        return tempoAcelerado;
+      },
+    };
     document.getElementById('loading')?.classList.add('off');
     console.log('GALAPAGO_PORT_READY', { start: corpo.pos, alvos: alvos.length });
     requestAnimationFrame(loop);

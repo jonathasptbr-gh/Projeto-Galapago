@@ -1,0 +1,54 @@
+{
+ "_leia": "Relógio do mundo (plano de clima, fatia C1). `segundos_reais_por_dia` manda: 1 h de jogo = segundos_reais_por_dia / 24 s reais (1440 = 1 min por hora). `modo_teste` troca dias_por_mes e segundos_reais_por_dia sem mexer no resto (3 dias por mês em 1 min = 4 min por ano). O ano começa no equinócio de primavera; as estações estão na ordem do ano. Ângulos em graus; cores em #RRGGBB. Números de partida, calibrados no aparelho.",
+ "escala": {
+  "segundos_reais_por_dia": 1440,
+  "dias_por_mes": 28,
+  "meses_por_ano": 4,
+  "modo_teste": {"dias_por_mes": 3, "segundos_reais_por_dia": 20}
+ },
+ "estacoes": [
+  {"id": "primavera", "nome": "Primavera", "temperatura_base": 18},
+  {"id": "verao", "nome": "Verão", "temperatura_base": 27},
+  {"id": "outono", "nome": "Outono", "temperatura_base": 14},
+  {"id": "inverno", "nome": "Inverno", "temperatura_base": 1}
+ ],
+ "sol": {
+  "latitude_graus": -30,
+  "declinacao_max_graus": 24.1,
+  "amplitude_termica_c": 4,
+  "hora_do_calor": 15
+ },
+ "lua": {
+  "intensidade_min": 0.08,
+  "intensidade_max": 0.5,
+  "cor": "#b9ccff"
+ },
+ "ceu": {
+  "zenite_dia": "#3f8fd0",
+  "horizonte_dia": "#cfe9f2",
+  "zenite_noite": "#050a18",
+  "horizonte_noite": "#101a30",
+  "zenite_crepusculo": "#33406e",
+  "horizonte_crepusculo": "#e0865a",
+  "bruma": "#dff1f7",
+  "cor_estrela": "#e6eeff",
+  "estrelas": 260,
+  "halo_luz": 0.35,
+  "luz_minima_noite": 0.16,
+  "nevoa_perto": 40,
+  "nevoa_longe": 150,
+  "cor_sol": "#fff1d0",
+  "cor_sol_nascer": "#ffb066",
+  "intensidade_sol": 2.2,
+  "halo_sol": 10,
+  "tamanho_sol": 6,
+  "tamanho_lua": 4.2,
+  "intensidade_hemi_dia": 1.25,
+  "intensidade_hemi_noite": 0.28,
+  "cor_hemi_ceu_dia": "#b8dcc8",
+  "cor_hemi_chao_dia": "#3a2a1a",
+  "cor_hemi_ceu_noite": "#2b3a66",
+  "cor_hemi_chao_noite": "#0d1018",
+  "luz_elevacao_minima_graus": 3
+ }
+}

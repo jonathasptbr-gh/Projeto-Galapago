@@ -28,6 +28,9 @@ export interface World {
   wind: WindUniforms;
   path: PathRibbon;
   sun: THREE.DirectionalLight;
+  hemi: THREE.HemisphereLight;
+  /** Direção de onde vem a luz (sol de dia, lua de noite); o `updateSun` usa. */
+  sunDir: THREE.Vector3;
   start: [number, number];
   updateSun(focus: THREE.Vector3): void;
   setWolfAt(x: number, z: number): void;

@@ -94,9 +94,11 @@ telhado, ponte e arco.
 
 ## Ainda não existe
 
-- Ciclo dia/noite continua não existindo; a vegetação BALANÇA com o vento
-  ([`vento`](vento.md)) e o riacho CORRE e molha ([`agua`](agua.md)). A água
-  ainda não empurra/atrasa a criatura nem apaga fogo; o vau continua o único
-  jeito de atravessar.
+- O **ciclo dia/noite existe** desde a C1 do [plano de clima](../CLIMA.md):
+  relógio, sol e lua com fase, estações e comprimento do dia variável. O
+  **clima** (chuva, neve, vento) e a **superfície** do chão ainda não.
+- A vegetação BALANÇA com o vento ([`vento`](vento.md)) e o riacho CORRE e
+  molha ([`agua`](agua.md)). A água ainda não empurra/atrasa a criatura nem
+  apaga fogo; o vau continua o único jeito de atravessar.
 - Afinidade alterando o movimento (P4).
 - Pulo com física de pouso (hoje cair na água é só "precisa de outro pulo").

@@ -1,6 +1,6 @@
 # Clima, calendário e superfície — plano (candidato a P31)
 
-> **Estado: planejamento (2026-11-29). Nada implementado.** Pedido do
+> **Estado: C1 entregue em 2026-11-29; C2 a C5 são plano.** Pedido do
 > operador na mesma data: dia e noite com sol/lua graduais e fase lunar;
 > estações que filtram os climas do dia; calendário (1 h de jogo = 1 min
 > real, mês de 28 dias, ano de 4 estações) com **modo de teste** acelerado;
@@ -63,22 +63,26 @@ design, não de código.
 
 ### 3.1 O dia varia com a estação
 
-O comprimento do dia sai de uma **declinação solar** que sobe e desce no ano,
-não de quatro degraus por estação (degrau apareceria como salto na virada do
-mês):
+O comprimento do dia sai da **declinação solar**, que é zero no equinócio do
+dia 0 e extrema nos solstícios (dias 28 e 84) — não é uma tabela por estação,
+então não existe degrau na virada do mês:
 
 ```
-luz(d) = 0.5 + 0.0833 · cos(2π · (d − 42) / 112)     // fração do dia com sol
+declinação(d) = −24,1° · sen(2π · d / 112)
+luz(d)        = acos(−tan(latitude) · tan(declinação)) / π
 ```
 
-- 42 = meio do verão (dia 14 do mês 2); 98 = meio do inverno.
-- Resultado: **14 h de dia no auge do verão** (nasce 5h, põe 19h) e
-  **10 h no auge do inverno** (nasce 7h, põe 17h); 12 h nos equinócios.
-- A mesma conta alimenta a **posição** do sol: latitude −30°, declinação
-  máxima ±24,1° (calibrada para dar exatamente 14 h/10 h). Ao meio-dia o sol
-  fica a 84° no verão e 36° no inverno — sombras curtas no verão, longas no
-  inverno, de graça.
-- Sem salto na virada do dia nem do ano: a curva é contínua por construção.
+- **14 h de dia no solstício de verão** (dia 28: nasce 5h, põe 19h) e
+  **10 h no de inverno** (dia 84: nasce 7h, põe 17h); 12 h nos equinócios
+  (dias 0 e 56).
+- A conta usa o dia **fracionário**: a declinação anda durante o dia, não
+  pula à meia-noite.
+- A mesma declinação alimenta a **posição** do sol (latitude −30°): 84° de
+  elevação ao meio-dia no verão, 36° no inverno, e o meio-dia fica no
+  **norte** (hemisfério sul). Sombras curtas no verão, longas no inverno, de
+  graça.
+- Sem salto na virada do dia, do mês ou do ano: a curva é contínua por
+  construção (e há teste).
 
 ### 3.2 Luz
 
@@ -94,11 +98,14 @@ luz(d) = 0.5 + 0.0833 · cos(2π · (d − 42) / 112)     // fração do dia com
   dia; azul profundo e frio de noite).
 - **Piso de luz noturna**: a cena nunca fica abaixo de um mínimo, senão o
   celular não joga às 3h. Valor em dados; decisão de design (§11).
-- Céu: gradiente em tela cheia (zênite/horizonte) desenhado **antes** da
-  cena, sem geometria e sem profundidade — 1 draw call. Substitui o
-  `scene.background` de cor única.
-- Estrelas: `Points` (~300) presos ao foco, apagando com nuvem e com a luz do
-  dia. Fora de escopo: Via Láctea, nuvens volumétricas.
+- Céu: **domo invertido** (raio 120, centrado no foco, dentro do `far` 200)
+  com gradiente por direção, desenhado antes da cena e sem escrever
+  profundidade — 1 draw call. Substitui o `scene.background` de cor única; a
+  cor do fundo e da névoa acompanha o horizonte. (A tela cheia com quad foi
+  descartada: com câmera ortográfica o domo não tem recorte de plano
+  distante.)
+- Estrelas: `Points` (~260) presos ao foco, apagando com a luz do dia (na C2,
+  também com nuvem). Fora de escopo: Via Láctea, nuvens volumétricas.
 - Névoa: `Fog` curta e sutil; a cor vem do horizonte e a densidade do clima
   (nublado/chuva/neblina). Não pode lavar a mata — teto em dados.
 
@@ -328,15 +335,27 @@ Cada fatia cabe numa sessão e termina com `tools/testes.sh` verde. A ordem
 
 | fatia | entrega | aceite |
 |---|---|---|
-| **C1 — Relógio, sol e lua** | `tempo.ts`, `ceu_view.ts` (light + céu + estrelas), HUD com hora/estação/lua, modo de teste | ano fecha em 4 min no modo teste; nascer/pôr batem com a tabela da §3.1; crossfade sol→lua; sem salto na virada do dia e do ano; testes verdes |
+| **C1 — Relógio, sol e lua** ✔ | `tempo.ts`, `ceu_view.ts` (luz + domo + estrelas + disco), HUD com hora/estação/lua, modo de teste | ano fecha em 4 min no modo teste; nascer/pôr batem com a tabela da §3.1; crossfade sol→lua; sem salto na virada do dia e do ano; testes verdes |
 | **C2 — Clima** | `clima.ts`, pesos, plano do dia, vento/neblina/luz reagindo, HUD | a mesma semente dá o mesmo dia; a frequência de cada estado por estação bate com a tabela (teste estatístico); transições suaves; neve só no frio |
 | **C3 — Partículas** | `particulas_view.ts` + qualidade | chuva, neve e folhas visíveis e dirigidas; sob copa chove menos; fps no alvo no aparelho |
 | **C4 — Superfície** | `superficie.ts`, `chao_view.ts`, textura de detalhe, neve/trilha | grama lê como grama; neve acumula e a pisada desenha trilha; degelo na primavera; chuva escurece; fps no alvo |
 | **C5 — Estações e ganchos** | tinta sazonal das copas, serapilheira, `fase` exposta, arestas com P27 | outono/inverno mudam a mata; nada de régua nova sem teste |
 
-Custo: C1 **M**, C2 **M**, C3 **S/M**, C4 **G** (é a única com risco real de
-shader no celular), C5 **S**. "G" aqui é uma sessão maior ou duas — e a C4
-tem uma prova curta antes (§10).
+Custo: C1 **M** (entregue), C2 **M**, C3 **S/M**, C4 **G** (é a única com
+risco real de shader no celular), C5 **S**. "G" aqui é uma sessão maior ou
+duas — e a C4 tem uma prova curta antes (§10).
+
+### 8.1 O que a C1 entregou
+
+| arquivo | o que é |
+|---|---|
+| `web/src/sim/tempo.ts` | relógio puro: calendário, declinação, sol, lua, fase, temperatura |
+| `web/tests/tempo.test.ts` | 22 provas (calendário, sol, lua, continuidade, determinismo) |
+| `web/src/ceu_view.ts` | domo de céu, estrelas, disco do luminar, luz direcional e hemisférica, névoa |
+| `dados/calendario.json` | fonte dos números (escala, estações, sol, lua, paleta do céu) |
+| `web/src/world.ts`, `world_gen.ts`, `world_types.ts` | `sunDir` e `hemi` no contrato da cena |
+| `web/src/main.ts`, `hud.ts`, `index.html`, `style.css` | relógio no laço, HUD e o botão **TEMPO ACELERADO** |
+| `docs/gdd/mapa.md` | a linha "ciclo dia/noite não existe" saiu |
 
 ## 9. Testes
 
@@ -352,7 +371,10 @@ tem uma prova curta antes (§10).
 - `world_gen.test.ts`: continua valendo — o material novo não muda geometria.
 
 Prova visual é do operador no aparelho: o ambiente local não rasteriza WebGL
-de forma confiável ([AGENTS](../AGENTS.md)).
+de forma confiável ([AGENTS](../AGENTS.md)). O que a C1 conseguiu provar
+localmente: as contas acima (22 testes), o build, e o **shader do domo
+compilando e linkando** num contexto WebGL2 real; o resto é julgamento de
+tela, no celular.
 
 ## 10. Riscos
 

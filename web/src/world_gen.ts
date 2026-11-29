@@ -814,12 +814,12 @@ export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Pro
   const chaoInicio = alturaLocal(mundo, sx, sz);
   const { wolf, foot } = await carregarLobo(scene, sx, sz, chaoInicio);
 
-  const sunOffset = new THREE.Vector3(-34, 58, 26);
+  const sunDir = new THREE.Vector3(-34, 58, 26).normalize();
   const target = new THREE.Vector3(sx, 0, sz);
   const updateSun = (focus: THREE.Vector3) => {
     target.copy(focus);
     sun.target.position.copy(target);
-    sun.position.copy(target).add(sunOffset);
+    sun.position.copy(target).addScaledVector(sunDir, 70);
     sun.target.updateMatrixWorld();
     sun.shadow.camera.updateMatrixWorld();
   };
@@ -832,6 +832,8 @@ export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Pro
     wind,
     path,
     sun,
+    hemi,
+    sunDir,
     start: [sx, sz],
     updateSun,
     setWolfAt(x: number, z: number) {

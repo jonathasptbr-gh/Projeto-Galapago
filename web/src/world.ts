@@ -31,6 +31,9 @@ export interface World {
   wind: WindUniforms;
   path: PathRibbon;
   sun: THREE.DirectionalLight;
+  hemi: THREE.HemisphereLight;
+  /** Direção de onde vem a luz (sol de dia, lua de noite); o `updateSun` usa. */
+  sunDir: THREE.Vector3;
   start: [number, number];
   updateSun(focus: THREE.Vector3): void;
   setWolfAt(x: number, z: number): void;
@@ -419,12 +422,14 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
   const wolf = await loadWolf(scene, cena);
   const [sx, sz] = startLocal(cena);
 
-  const sunOffset = new THREE.Vector3(-34, 58, 26);
-  let target = new THREE.Vector3(sx, 0, sz);
+  // A direção da luz vem do relógio (`ceu_view.ts` escreve aqui); o desvio
+  // inicial é o do meio-dia da cena antiga.
+  const sunDir = new THREE.Vector3(-34, 58, 26).normalize();
+  const target = new THREE.Vector3(sx, 0, sz);
   const updateSun = (focus: THREE.Vector3) => {
     target.copy(focus);
     sun.target.position.copy(target);
-    sun.position.copy(target).add(sunOffset);
+    sun.position.copy(target).addScaledVector(sunDir, 70);
     sun.target.updateMatrixWorld();
     sun.shadow.camera.updateMatrixWorld();
   };
@@ -437,6 +442,8 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
     wind,
     path,
     sun,
+    hemi,
+    sunDir,
     start: [sx, sz],
     updateSun,
     setWolfAt(x: number, z: number) {

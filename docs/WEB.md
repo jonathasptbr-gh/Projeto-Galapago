@@ -9,7 +9,7 @@
 cd web
 pnpm install
 pnpm dev          # http://localhost:5173, recarga imediata
-pnpm test         # 181 testes (Vitest)
+pnpm test         # 203 testes (Vitest)
 pnpm build        # typecheck + bundle em web/dist
 ```
 
