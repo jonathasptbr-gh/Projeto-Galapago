@@ -10,6 +10,22 @@ export interface CorpoHud {
   energia: number;
   correndo: boolean;
   atordoado: boolean;
+  planejando: boolean;
+  miraFinal: string;
+  rotaT: number;
+  totalRota: number;
+  autonomia: string;
+  noAr: boolean;
+  habilidade: boolean;
+}
+
+export interface InimigoHud {
+  estado: string;
+  acao: string;
+  preparando: boolean;
+  progresso: number;
+  oculto: boolean;
+  hostil: boolean;
 }
 
 export interface HudCallbacks {
@@ -22,6 +38,7 @@ export class Hud {
   private readonly stateEl = document.getElementById('state')!;
   private readonly layerEl = document.getElementById('layer')!;
   private readonly noteEl = document.getElementById('note')!;
+  private readonly enemyEl = document.getElementById('enemy')!;
   private readonly energyEl = document.getElementById('energy')!;
   private readonly chargeEl = document.getElementById('charge')!;
   private readonly fpsEl = document.getElementById('fps')!;
@@ -58,12 +75,40 @@ export class Hud {
     this.chargeVal.textContent = `${s.toFixed(2).replace('.', ',')} s`;
   }
 
-  setState(c: CorpoHud): void {
-    const modo = c.subsolo ? 'SUBSOLO' : c.atordoado ? 'ATORDOADA' : c.ataque ? `GOLPE: ${c.ataque}` : c.carregando ? 'CARREGANDO' : c.barrado ? 'BARREIRA' : c.emRota ? (c.trote ? 'TROTE' : 'CAMINHADA') : 'PARADA';
-    this.stateEl.textContent = modo;
-    this.layerEl.textContent = `${c.correndo ? 'SPRINT' : c.trote ? 'TROTE' : 'PASSO'} · energia ${(c.energia * 100) | 0}%`;
+  setState(c: CorpoHud, inimigo?: InimigoHud): void {
+    const pct = Math.round((100 * Math.min(c.rotaT, c.totalRota)) / Math.max(c.totalRota, 0.001));
+    const modo = c.subsolo
+      ? 'SUBSOLO'
+      : c.atordoado
+        ? 'ATORDOADA'
+        : c.ataque
+          ? `GOLPE: ${c.ataque}`
+          : c.carregando
+            ? `CARREGANDO ${(c.carga * 100) | 0}%`
+            : c.barrado
+              ? `BARREIRA (${pct}%)`
+              : c.emRota
+                ? `${c.trote ? 'TROTE' : 'CAMINHADA'} (${pct}%)`
+                : `AUTONOMIA: ${c.autonomia}`;
+    this.stateEl.textContent = modo + (c.planejando ? ' · DESENHANDO' : '');
+    const alvo = c.miraFinal ? ` · alvo ${c.miraFinal}` : '';
+    const ar = c.noAr ? ' · no ar' : '';
+    const hab = c.habilidade ? ' · habilidade' : '';
+    this.layerEl.textContent = `${c.correndo ? 'SPRINT' : c.trote ? 'TROTE' : 'PASSO'} · energia ${(c.energia * 100) | 0}%${alvo}${ar}${hab}`;
     this.energyEl.style.width = `${Math.max(0, Math.min(1, c.energia)) * 100}%`;
+    this.energyEl.style.background = c.energia < 0.25 ? '#ef7c6a' : '#7ee06a';
     this.chargeEl.style.width = `${Math.max(0, Math.min(1, c.carga)) * 100}%`;
+    if (inimigo) {
+      this.enemyEl.textContent = inimigo.preparando
+        ? `inimigo: PREPARANDO ${inimigo.acao.toUpperCase()} (${Math.round(inimigo.progresso * 100)}%)`
+        : inimigo.oculto
+          ? 'inimigo: ESCONDIDO'
+          : inimigo.hostil
+            ? `inimigo: HOSTIL · ${inimigo.estado}`
+            : `inimigo: ${inimigo.estado}`;
+    } else {
+      this.enemyEl.textContent = '';
+    }
   }
 
   note(text: string): void {

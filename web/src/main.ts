@@ -4,7 +4,7 @@ import { Hud } from './hud';
 import { Overlays } from './overlays';
 import { WaterView } from './water_view';
 import { Pipeline } from './render';
-import type { World } from './world';
+import type { World } from './world_types';
 import { buildWorldGenerated } from './world_gen';
 import { Adversario } from './sim/adversario';
 import { type Alvo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
@@ -258,6 +258,20 @@ function loop(now: number): void {
       energia: corpo.energia,
       correndo: corpo.correndo(),
       atordoado: corpo.atordoado(),
+      planejando: !!gestos?.planejando(),
+      miraFinal: corpo.miraFinalId,
+      rotaT: corpo.rotaT,
+      totalRota: corpo.totalRota,
+      autonomia: corpo.autonomia,
+      noAr: corpo.noAr(),
+      habilidade: corpo.habilidadeAtiva(),
+    }, {
+      estado: adv.estadoAtual(),
+      acao: adv.acaoAtual(),
+      preparando: adv.preparando(),
+      progresso: adv.progressoPreparo(),
+      oculto: adv.oculto(),
+      hostil: adv.hostil,
     });
   }
 }
@@ -359,6 +373,7 @@ async function boot(): Promise<void> {
     hud.setCargaTiro(corpo.cargaTiroS);
     const local = localDe(corpo.pos);
     rig.focusOn(local.x, mundo.altura(mundo.celulaDe(corpo.pos)) * ALTURA_NIVEL + 0.55, local.y);
+    (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = { corpo, mundo, world, rig, adv, alvos };
     document.getElementById('loading')?.classList.add('off');
     console.log('GALAPAGO_PORT_READY', { start: corpo.pos, alvos: alvos.length });
     requestAnimationFrame(loop);

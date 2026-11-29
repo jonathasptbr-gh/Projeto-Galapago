@@ -18,7 +18,7 @@ No celular: `pnpm dev --host 0.0.0.0` e abra `http://<ip>:5173/`.
 
 Base fiel da cena:
 
-- geometria/instâncias reais da mata exportadas do Godot (`public/data/cena.json`);
+- geometria/instâncias geradas pela sim (`world_gen.ts`), sem o export do Godot;
 - câmera ortográfica orbital, barra de giro, pinça e desenho de caminho;
 - `Lobo.glb` (ator provisório do build);
 - Pixel Pass opcional; **sem contorno**;

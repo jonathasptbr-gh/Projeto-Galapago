@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { PathRibbon, WindUniforms, WolfActor, World } from './world';
+import type { PathRibbon, WindUniforms, WolfActor, World } from './world_types';
 import type { Mundo } from './sim/mundo';
 import { Rng } from './sim/rng';
 import {

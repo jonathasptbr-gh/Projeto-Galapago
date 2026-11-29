@@ -1,0 +1,33 @@
+import type * as THREE from 'three';
+
+export interface WindUniforms {
+  time: { value: number };
+  dir: { value: THREE.Vector2 };
+  force: { value: number };
+}
+
+export interface PathRibbon {
+  mesh: THREE.Mesh;
+  update(points: THREE.Vector3[]): void;
+  clear(): void;
+}
+
+export interface WolfActor {
+  root: THREE.Group;
+  mixer: THREE.AnimationMixer;
+  setClip(name: string): void;
+  clips: string[];
+}
+
+/** Contrato da cena que o `main` consome (gerada por `world_gen.ts`). */
+export interface World {
+  group: THREE.Group;
+  wolf: WolfActor;
+  waterUniforms: { uTime: { value: number } };
+  wind: WindUniforms;
+  path: PathRibbon;
+  sun: THREE.DirectionalLight;
+  start: [number, number];
+  updateSun(focus: THREE.Vector3): void;
+  setWolfAt(x: number, z: number): void;
+}
