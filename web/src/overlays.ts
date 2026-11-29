@@ -25,6 +25,8 @@ function hazardMaterial(): THREE.MeshBasicMaterial {
 
 export class Overlays {
   private readonly charge: THREE.Mesh;
+  private readonly hit: THREE.Mesh;
+  private readonly attack: THREE.Group;
   private readonly marks: THREE.Group[] = [];
   private readonly shots: THREE.Mesh[] = [];
   private readonly hazards: THREE.Mesh[] = [];
@@ -39,6 +41,26 @@ export class Overlays {
     this.charge.visible = false;
     this.charge.renderOrder = 4;
     scene.add(this.charge);
+
+    this.hit = new THREE.Mesh(
+      new THREE.RingGeometry(0.34, 0.55, 24),
+      new THREE.MeshBasicMaterial({ color: 0xff5a44, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    this.hit.rotation.x = -Math.PI / 2;
+    this.hit.visible = false;
+    this.hit.renderOrder = 5;
+    scene.add(this.hit);
+
+    this.attack = new THREE.Group();
+    const arc = new THREE.Mesh(
+      new THREE.RingGeometry(0.72, 0.9, 32, 1, -0.55, 1.1),
+      new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    arc.rotation.x = -Math.PI / 2;
+    arc.renderOrder = 3;
+    this.attack.add(arc);
+    this.attack.visible = false;
+    scene.add(this.attack);
 
     for (let i = 0; i < 10; i++) {
       const g = new THREE.Group();
@@ -103,6 +125,23 @@ export class Overlays {
       this.charge.scale.setScalar(s);
       this.charge.rotation.z = time * 1.2;
       (this.charge.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(time * 8) ** 2;
+    }
+
+    const shadow = corpo.invencivel() || corpo.atordoado();
+    this.hit.visible = shadow;
+    if (shadow) {
+      this.hit.position.set(cl.x, cy + 0.02, cl.z);
+      const k = 1 + 0.12 * Math.sin(time * 18);
+      this.hit.scale.setScalar(k);
+    }
+
+    const golpe = corpo.golpeAtivo();
+    this.attack.visible = !!golpe;
+    if (golpe) {
+      this.attack.position.set(cl.x, cy + 0.03, cl.z);
+      this.attack.rotation.y = -Math.atan2(golpe.dir.y, golpe.dir.x);
+      const s = Math.max(0.4, golpe.alcance / 32);
+      this.attack.scale.setScalar(s);
     }
 
     let mi = 0;
