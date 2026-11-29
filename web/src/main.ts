@@ -4,16 +4,15 @@ import { Hud } from './hud';
 import { Overlays } from './overlays';
 import { WaterView } from './water_view';
 import { Pipeline } from './render';
-import { buildWorld, type World } from './world';
-import { loadCena } from './data';
-import type { Cena, Mundo as MundoDados } from './types';
+import type { World } from './world';
+import { buildWorldGenerated } from './world_gen';
 import { Adversario } from './sim/adversario';
 import { type Alvo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
 import { traduzir } from './sim/comandos';
 import { Gestos, type EventoGesto } from './sim/gestos';
 import { Mundo, type Terrenos } from './sim/mundo';
-import { aguaMapa, X0, Z0 } from './sim/natureza';
+import { aguaMapa, mundoDict, X0, Z0 } from './sim/natureza';
 import { v2, type Vec2 } from './sim/vec';
 import { Vento } from './sim/vento';
 import acoesJson from './data/acoes.json';
@@ -26,6 +25,7 @@ import terrenosJson from './data/terrenos.json';
 const FIXED = 1 / 60;
 const ALTURA_NIVEL = 0.4;
 const PX = 32;
+const PATH_Y = 0.47;
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const bar = document.getElementById('bar') as HTMLElement;
@@ -41,7 +41,6 @@ const hud = new Hud({
 });
 pipeline.setOutline(false);
 
-let cena: Cena | null = null;
 let world: World | null = null;
 let mundo: Mundo | null = null;
 let corpo: Corpo | null = null;
@@ -121,7 +120,7 @@ function livePath(): void {
   if (corpo.emRota() || gestos.desenhando()) {
     const pts = corpo.traco.map((q) => {
       const l = localDe(q);
-      return new THREE.Vector3(l.x, 0.07, l.y);
+      return new THREE.Vector3(l.x, PATH_Y, l.y);
     });
     if (pts.length >= 2) world.path.update(pts);
     else world.path.clear();
@@ -169,8 +168,8 @@ function syncViews(dt: number): void {
   const cl = mundo.celulaDe(corpo.pos);
   const clevel = mundo.altura(cl);
   const local = localDe(corpo.pos);
-  const y = clevel * ALTURA_NIVEL + corpo.z / PX;
-  world.wolf.root.position.set(local.x, y, local.y);
+  world.setWolfAt(local.x, local.y);
+  world.wolf.root.position.y += corpo.z / PX;
   world.wolf.root.rotation.y = Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y);
   world.wolf.setClip(corpo.ataque ? 'Attack' : corpo.noAr() ? 'Gallop_Jump' : corpo.emRota() ? (corpo.trotando() ? 'Gallop' : 'Walk') : 'Idle');
   world.wolf.mixer.update(dt);
@@ -339,16 +338,16 @@ async function boot(): Promise<void> {
   canvas.addEventListener('pointercancel', onUp);
 
   try {
-    cena = await loadCena();
-    world = await buildWorld(scene, cena);
-    mundo = Mundo.criar(cena.mundo as unknown as MundoDados, terrenosJson as unknown as Terrenos);
+    const mapa = mundoDict();
+    mundo = Mundo.criar(mapa, terrenosJson as unknown as Terrenos);
+    world = await buildWorldGenerated(scene, mundo);
     corpo = new Corpo(acoesJson as unknown as Defs);
-    const inicio = mundo.centro({ x: cena.mundo.inicio[0], y: cena.mundo.inicio[1] });
+    const inicio = mundo.centro({ x: mapa.inicio[0], y: mapa.inicio[1] });
     corpo.pos = { ...inicio };
     adv = new Adversario(7, { x: 0, y: 0, w: 46 * PX, h: 62 * PX }, adversarioJson as never);
-    const ac = cena.mundo.adversarios?.[0]?.celula ?? [20, 20];
+    const ac = mapa.adversarios?.[0]?.celula ?? [20, 20];
     adv.pos = mundo.centro({ x: ac[0], y: ac[1] });
-    alvos = montarAlvos(cena.mundo.objetos ?? [], [adv], mundo);
+    alvos = montarAlvos(mapa.objetos ?? [], [adv], mundo);
     gestos = new Gestos(gestosJson.limiares as never);
     advView = makeAdvView();
     overlays = new Overlays(scene);

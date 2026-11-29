@@ -45,8 +45,12 @@ vento da sim nos shaders das folhas; campo de água (`aguaMapa`) avançando,
 recebendo os depósitos dos tiros e desenhado por textura (rio/poças); PWA
 (manifest, ícones e service worker).
 
-Falta: HUD completa do Godot (diagnóstico/config/legenda), efeitos de impacto
-e o gerador de malhas (ainda usado o `cena.json`).
+O `cena.json` **saiu**: `world_gen.ts` gera terreno, mata, água, pedras,
+troncos e o caminho a partir de `sim/mundo.ts` + `sim/natureza.ts` (≈14 mil
+triângulos). O lobo continua no `Lobo.glb`.
+
+Falta: HUD completa do Godot (diagnóstico/config/legenda) e efeitos de
+impacto; a apresentação já cobre marca, carga, tiros, perigos, vento, água e PWA.
 
 ## Arquitetura
 

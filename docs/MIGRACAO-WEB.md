@@ -65,7 +65,7 @@ paridade visual e destrava o port da `sim/`.
 | **1. Base fiel** | cena da mata, câmera ortográfica, caminho, lobo, build/CI | **nesta sessão** |
 | **2. Núcleo puro** | `mundo`, `trajetoria`, `gestos`, `comandos`, `camera3d`, `direcao`, `visibilidade`, `natureza`, `afinidade`, `alvos`, `adversario`, `vento`, `agua`, `corpo` + testes (175) | **completo** |
 | **3. Combate** | `corpo` + testes; integrar ao laço | **sim pronta e ligada** ao laço/HUD mínima |
-| **4. Apresentação** | HUD, barra, mira, trilha, perigos, efeitos, água, vento, shaders, Pixel Pass | **em andamento** (overlays, vento e campo de água ligados) |
+| **4. Apresentação** | HUD, barra, mira, trilha, perigos, efeitos, água, vento, shaders, Pixel Pass | **quase**; overlays/vento/água gerados, falta HUD completa/impacto |
 | **5. Gerador** | portar `malhas.gd`/`mapa.gd` e remover `cena.json` | depois |
 | **6. Produto** | PWA, save, venda interna, CI/deploy | PWA básica feita; save/venda depois |
 
