@@ -80,7 +80,7 @@ describe('clareira de polígonos — configuração', () => {
     expect(c.histerese).toBe(0.25);
     expect(c.espacamento).toBe(1.25);
     expect(c.lado_mascara).toBe(1024);
-    expect(c.atualizacao_ms).toBe(80);
+    expect(c.atualizacao_ms).toBe(120);
   });
 
   it('lixo/fora da faixa cai na reserva; raios invertidos voltam ao padrão', () => {
@@ -97,7 +97,7 @@ describe('clareira de polígonos — configuração', () => {
     expect(lerOclusao({ lado_mascara: 64 }).lado_mascara).toBe(1024);
     // Intervalo de atualização 0..1000.
     expect(lerOclusao({ atualizacao_ms: 0 }).atualizacao_ms).toBe(0);
-    expect(lerOclusao({ atualizacao_ms: 5000 }).atualizacao_ms).toBe(80);
+    expect(lerOclusao({ atualizacao_ms: 5000 }).atualizacao_ms).toBe(120);
     // Corredor que ENCOLHE ao aproximar não existe: o par inteiro volta.
     const c = lerOclusao({ raio_far: 5, raio_perto: 3 });
     expect(c.raio_far).toBe(OCLUSAO_PADRAO.raio_far);
@@ -115,7 +115,7 @@ describe('clareira de polígonos — configuração', () => {
 });
 
 describe('clareira de polígonos — máscara', () => {
-  it('cria a textura R8 do tamanho configurado e uma malha por cobertura', () => {
+  it('cria a textura RGBA8 do tamanho configurado e uma malha por cobertura', () => {
     const u = criarOclusao({ clareira: CFG_PEQUENO }, PEQUENO);
     const tex = u.uClareiraMascara.value as THREE.DataTexture;
     expect(tex.isTexture).toBe(true);
@@ -191,11 +191,11 @@ describe('clareira de polígonos — shader', () => {
     aplicarOclusao(mat, u, 'folha');
     const sh = compilar(mat);
     expect(sh.fragmentShader).toContain('uniform sampler2D uClareiraMascara;');
-    expect(sh.fragmentShader).toContain('uniform vec2 uClareiraOrigem;');
-    expect(sh.fragmentShader).toContain('uniform vec2 uClareiraTam;');
+    // Origem e tamanho ficam FIXOS no fonte (o mapa de prova é 8×8 em 0,0).
     expect(sh.fragmentShader).toContain(
-      'vec2 clareiraUv = (vClareiraMundo.xz - uClareiraOrigem) / uClareiraTam;'
+      'vec2 clareiraUv = (vClareiraMundo.xz - vec2(0.0000, 0.0000)) / vec2(8.0000, 8.0000);'
     );
+    expect(sh.fragmentShader).not.toContain('uniform vec2 uClareiraOrigem;');
     expect(sh.fragmentShader).toContain(
       'if (texture2D(uClareiraMascara, clareiraUv).r > 0.5) discard;'
     );
@@ -219,13 +219,15 @@ describe('clareira de polígonos — shader', () => {
     expect(cru.customProgramCacheKey?.()).toBe('|clareira-casca');
   });
 
-  it('só copa e casca recebem clareira; sub-bosque, capim e chão ficam fora', () => {
+  it('copa, casca, sub-bosque e capim recebem clareira; só o chão fica fora', () => {
     expect(MATERIAIS_OCLUSAO.bark).toBe('casca');
     expect(MATERIAIS_OCLUSAO.leafTree).toBe('folha');
-    expect(MATERIAIS_OCLUSAO.leafUnder).toBeUndefined();
-    expect(MATERIAIS_OCLUSAO.leafGrass).toBeUndefined();
+    // Toda a vegetação abre o caminho: sub-bosque e capim inclusive. A grama
+    // volumétrica é patcheada dentro de `criarGrama`.
+    expect(MATERIAIS_OCLUSAO.leafUnder).toBe('folha');
+    expect(MATERIAIS_OCLUSAO.leafGrass).toBe('folha');
     expect(MATERIAIS_OCLUSAO.ground).toBeUndefined();
-    expect(Object.keys(MATERIAIS_OCLUSAO).sort()).toEqual(['bark', 'leafTree']);
+    expect(Object.keys(MATERIAIS_OCLUSAO).sort()).toEqual(['bark', 'leafGrass', 'leafTree', 'leafUnder']);
   });
 
   it('configOclusao devolve a configuração resolvida presa ao conjunto', () => {

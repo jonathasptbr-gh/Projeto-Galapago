@@ -63,15 +63,16 @@ arbitragem segura comprovada.
   sementes sacudidas; células com mais de 6 lados são divididas; ~2,6 mil
   células de ~1,1 unidade²). O **caminho câmera→animal** abre os polígonos cujo
   centro cai a até `raio` do segmento 2D; a vegetação cujo `xz` cai numa célula
-  aberta desaparece **INTEIRA** (máscara R8 1024×1024, corte 0,5). A beirada são
+  aberta desaparece **INTEIRA** (máscara RGBA8 1024×1024, corte 0,5). A beirada são
   as **arestas da malha**, não uma bolha suave; o caminho se abre e se fecha
   célula a célula enquanto o animal anda.
 - **Zoom**: `raio_far` **2,4** (altura 25) → `raio_perto` **4,0** (altura 8).
   A máscara é reenviada quando o conjunto muda, no máximo a cada
-  `atualizacao_ms` (**80 ms**); `histerese` **0,25** faz a célula entrar em
+  `atualizacao_ms` (**120 ms**); `histerese` **0,25** faz a célula entrar em
   `raio` e só sair em `raio·1,25`, para não piscar na beirada.
-- **Sub-bosque fora**: samambaias/arbustos (`leafUnder`) e capim não recebem
-  a clareira — só copa e troncos altos.
+- **Vegetação baixa entra**: copa, casca, sub-bosque (`leafUnder`) e a grama
+  (cartões/cerdas/flores, patcheada dentro de `criarGrama`) também abrem; sem
+  isso o caminho ficava tapado pela grama e pelos arbustos.
 - Números em [`dados/camera3d.json`](../../dados/camera3d.json) → `clareira`
   (`raio_far`, `raio_perto`, `histerese`, `espacamento`, `lado_mascara`,
   `atualizacao_ms`); a malha em `web/src/sim/malha.ts` e a seleção em

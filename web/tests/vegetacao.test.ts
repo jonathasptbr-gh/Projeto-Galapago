@@ -3,9 +3,12 @@ import * as THREE from 'three';
 import {
   alturaEm,
   bloqueioGrama,
+  campoAgua,
   campoAltura,
   campoDensidade,
   campoInterior,
+  distanciaAguaEm,
+  MARGEM_AGUA,
   CARTOES_MIN,
   densidadeEm,
   ESCALA_CAMPO,
@@ -82,9 +85,11 @@ function mapaQuaseCheio(): string[] {
   for (let y = 0; y < ALTURA; y++) {
     let linha = '';
     for (let x = 0; x < LARGURA; x++) {
-      // A minoria tem água E areia: a franja não nasce em água, mas nasce na areia.
+      // A minoria tem água E terra fofa: a franja não nasce em água (nem em
+      // areia/vau, agora bloqueados), mas nasce na terra fofa — é com ela que
+      // se prova a orla.
       const fora = (x * 7 + y * 3) % 10;
-      linha += fora < 9 ? ',' : (x + y) % 2 === 0 ? '~' : '.';
+      linha += fora < 9 ? ',' : (x + y) % 2 === 0 ? '~' : ':';
     }
     linhas.push(linha);
   }
@@ -495,8 +500,8 @@ describe('vegetação — campo de borda', () => {
     // Resolução 4× e determinismo: o mesmo mapa dá o mesmo campo, byte a byte.
     expect(campo.largura).toBe(largura * ESCALA_CAMPO);
     expect(campo.altura).toBe(altura * ESCALA_CAMPO);
-    expect(campo.largura).toBe(96);
-    expect(campo.altura).toBe(96);
+    expect(campo.largura).toBe(largura * ESCALA_CAMPO);
+    expect(campo.altura).toBe(altura * ESCALA_CAMPO);
     expect(campoDensidade(m, largura, altura).dados).toEqual(campo.dados);
 
     // Miolo: ~1 (a moita fica inteira).
@@ -536,6 +541,37 @@ describe('vegetação — campo de borda', () => {
       cortes.push(corte);
     }
     expect(desvioPadrao(cortes)).toBeGreaterThan(0.05);
+  });
+
+  it('areia pura e vau ficam SEM grama (nem a franja entra)', () => {
+    // areia (.) e vau (v) agora bloqueiam como água/rocha/trilha; grama e
+    // terra continuam aceitando a orla.
+    expect(Array.from(bloqueioGrama(['.', 'v']))).toEqual([255, 255]);
+    expect(Array.from(bloqueioGrama(['.v', ',:']))).toEqual([255, 255, 0, 0]);
+  });
+
+  it('a grama é contida ANTES da água por MARGEM_AGUA célula', () => {
+    // 20×20 de grama com uma coluna de água em x=10.
+    const linhas: string[] = [];
+    for (let y = 0; y < 20; y++) {
+      linhas.push(Array.from({ length: 20 }, (_, x) => (x === 10 ? '~' : ',')).join(''));
+    }
+    const m = mascaraGrama(linhas);
+    const campo = campoAgua(linhas);
+    // Na água é 0; a 0,5 célula é 0,5; a 1 célula é ~1.
+    expect(distanciaAguaEm(campo, X0 + 10.5, Z0 + 5.5)).toBe(0);
+    expect(distanciaAguaEm(campo, X0 + 9.5, Z0 + 5.5)).toBeCloseTo(0.5, 5);
+    expect(distanciaAguaEm(campo, X0 + 8.5, Z0 + 5.5)).toBeGreaterThan(MARGEM_AGUA);
+    const tufos = semearTufos(m, 20, 20, PADRAO_GRAMA, {
+      agua: campo,
+      bloqueio: bloqueioGrama(linhas),
+    });
+    expect(tufos.length).toBeGreaterThan(0);
+    for (const t of tufos) {
+      // Nenhum tufo nasce antes da margem: a água começa em x=10 e a margem
+      // fica em 9,4; a grama termina no barranco.
+      expect(distanciaAguaEm(campo, t.x, t.z)).toBeGreaterThanOrEqual(MARGEM_AGUA - 1e-6);
+    }
   });
 
   it('campo de profundidade: 0 na fronteira, 1 no miolo e 0 fora da grama', () => {
@@ -735,7 +771,7 @@ describe('vegetação — altura do plantio', () => {
     expect(bloqueio[1 * 20 + 1]).toBe(255);
     expect(Number.isFinite(altura(0.5, 1.5))).toBe(true);
     // Água, rocha e a trilha são os símbolos bloqueados (a franja não entra).
-    expect(SEM_GRAMA.split('').sort().join('')).toBe('#p~');
+    expect(SEM_GRAMA.split('').sort().join('')).toBe('#.pv~');
     const soBloqueado = bloqueioGrama(['~,', '#p']);
     expect(Array.from(soBloqueado)).toEqual([255, 0, 255, 255]);
 

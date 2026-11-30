@@ -62,7 +62,7 @@ export const OCLUSAO_PADRAO: Readonly<OclusaoResolvida> = {
   histerese: 0.25,
   espacamento: 1.25,
   lado_mascara: 1024,
-  atualizacao_ms: 80,
+  atualizacao_ms: 120,
 };
 
 /** A textura e o retângulo do mundo que ela cobre. */
@@ -272,7 +272,7 @@ function pintar(estado: Estado): void {
     if (!ativos[i]) continue;
     const a = rastro.inicio[i];
     const b = rastro.inicio[i + 1];
-    for (let k = a; k < b; k++) mascara[rastro.indices[k]] = 1;
+    for (let k = a; k < b; k++) mascara[rastro.indices[k] * 4] = 255;
   }
   estado.textura.needsUpdate = true;
   estado.ultimo = agora();
@@ -299,12 +299,15 @@ export function criarOclusao(cfg?: unknown, opcoes: OclusaoOpcoes = {}): Uniform
 
   const malha = gerarMalha(largura, altura, origem, c.espacamento);
   const rastro = rasterizar(malha, c.lado_mascara);
-  const mascara = new Uint8Array(c.lado_mascara * c.lado_mascara);
+  // RGBA8, não R8: o canal vermelho é a máscara, mas o formato é o mais
+  // universal de todos. Descobrimos no aparelho que a textura de 1 canal não
+  // chegava ao shader; com RGBA o sampler é o mesmo de qualquer mapa.
+  const mascara = new Uint8Array(c.lado_mascara * c.lado_mascara * 4);
   const textura = new THREE.DataTexture(
     mascara,
     c.lado_mascara,
     c.lado_mascara,
-    THREE.RedFormat,
+    THREE.RGBAFormat,
     THREE.UnsignedByteType
   );
   textura.name = 'clareira-mascara';
@@ -399,8 +402,6 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       #endif`;
 
 const FRAGMENTO_DECL = `uniform sampler2D uClareiraMascara;
-uniform vec2 uClareiraOrigem;
-uniform vec2 uClareiraTam;
 varying vec3 vClareiraMundo;
 `;
 
@@ -408,10 +409,21 @@ varying vec3 vClareiraMundo;
  * Depois do `color_fragment`: amostra a máscara no `xz` de mundo. Texel aberto
  * (1) = o fragmento cai INTEIRO; texel fechado (0) = fica. O corte em 0,5 com
  * filtro linear mantém a aresta do polígono reta, sem bolha nem dither.
+ *
+ * A ORIGEM e o TAMANHO são números fixos no fonte, não uniforms: no aparelho a
+ * textura de 1 canal (R8) não chegou ao shader, e um vec2 que não sobe também
+ * transformaria a UV em Inf/NaN. Com os números no próprio programa, só resta
+ * a textura — e ela agora é RGBA8, o formato que todo mundo amostra.
  */
-const FRAGMENTO_CODIGO = `#include <color_fragment>
-      vec2 clareiraUv = (vClareiraMundo.xz - uClareiraOrigem) / uClareiraTam;
+function fragmentoClareira(origem: THREE.Vector2, tam: THREE.Vector2): string {
+  const x = origem.x.toFixed(4);
+  const z = origem.y.toFixed(4);
+  const w = Math.max(0.0001, tam.x).toFixed(4);
+  const h = Math.max(0.0001, tam.y).toFixed(4);
+  return `#include <color_fragment>
+      vec2 clareiraUv = (vClareiraMundo.xz - vec2(${x}, ${z})) / vec2(${w}, ${h});
       if (texture2D(uClareiraMascara, clareiraUv).r > 0.5) discard;`;
+}
 
 /**
  * Aplica a clareira num Lambert que já pode ter vento/folhagem/neve: o
@@ -432,7 +444,10 @@ export function aplicarOclusao(
     shader.vertexShader = VERTICE_DECL + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', VERTICE_CODIGO);
     shader.fragmentShader = FRAGMENTO_DECL + shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', FRAGMENTO_CODIGO);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      fragmentoClareira(u.uClareiraOrigem.value, u.uClareiraTam.value)
+    );
   };
   const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
   mat.customProgramCacheKey = () => `${chaveAnterior}|clareira-${tipo}`;

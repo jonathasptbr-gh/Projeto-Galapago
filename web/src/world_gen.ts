@@ -886,23 +886,26 @@ export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Pro
   // uniforms do chão e o vento das árvores geradas.
   // A legenda + o piso do nível 1 (0,4 aqui; 0 na cena detalhada) dão a altura
   // certa do plantio no terreno gerado (2026-11-30).
+  // Folhagem da copa gerada (mesma fatia da cena detalhada). O `main` atualiza
+  // este conjunto no laço; aqui a mata já nasce com ele aplicado.
+  const folhagem = criarFolhagem(folhagemJson);
+  // A clareira precisa existir ANTES da grama: os cartões/cerdas também abrem
+  // caminho (o material da grama nasce dentro de `criarGrama`).
+  const oclusao = criarOclusao(camera3dJson, {
+    largura: Math.max(1, mundo.largura),
+    altura: Math.max(1, mundo.alturaGrade),
+    origem: [X0, Z0],
+  });
   const grama = criarGrama(mundo.celulas, chao.uniforms, superficieJson, undefined, {
     terrenos: TERRENOS,
     yNivel1: PISO_NIVEL_1,
+    oclusao,
   });
   grama.uniforms.uVentoTime = wind.time;
   grama.uniforms.uVentoDir = wind.dir;
   grama.uniforms.uVentoForca = wind.force;
   group.add(grama.mesh);
 
-  // Folhagem da copa gerada (mesma fatia da cena detalhada). O `main` atualiza
-  // este conjunto no laço; aqui a mata já nasce com ele aplicado.
-  const folhagem = criarFolhagem(folhagemJson);
-  const oclusao = criarOclusao(camera3dJson, {
-    largura: Math.max(1, mundo.largura),
-    altura: Math.max(1, mundo.alturaGrade),
-    origem: [X0, Z0],
-  });
   const mata = construirMata(mundo, wind, folhagem, chao.uniforms, oclusao);
   group.add(mata.grupo);
 

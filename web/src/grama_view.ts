@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import type { EstadoClima } from './sim/clima';
+import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
 import { texturaCartao } from './grama_textura';
 import {
   alturaEm,
   bloqueioGrama,
+  campoAgua,
   campoAltura,
   campoDensidade,
   campoInterior,
@@ -623,6 +625,8 @@ export interface GramaOpcoes {
   terrenos?: unknown;
   /** Y do nível 1 (chão andável). A cena detalhada tem 0; a gerada, 0,4. */
   yNivel1?: number;
+  /** Clareira de polígonos: o caminho apaga cartões, cerdas e flores. */
+  oclusao?: UniformesOclusao;
 }
 
 /**
@@ -672,6 +676,9 @@ export function criarGrama(
   // Profundidade no grupo (0 na fronteira, 1 no miolo): é ela que encolhe o
   // cartão/tufo da orla e dá mais candidatos ali (`ORLA_RAIO` células).
   const interior = campoInterior(bytes, largura, altura, origem);
+  // Margem da água: a grama para antes da margem, com uma borda contínua (não
+  // um bloqueio de célula).
+  const agua = campoAgua(celulas, origem);
   const alturaCampo = campoAltura(celulas, opcoes.terrenos, {
     origem,
     yNivel1: opcoes.yNivel1,
@@ -680,8 +687,8 @@ export function criarGrama(
   /** Y do plantio: o piso do terreno 2 cm abaixo, para a base não flutuar. */
   const plantarEm = (x: number, z: number): number => alturaEm(alturaCampo, x, z) - 0.02;
 
-  const tufos = semearTufos(bytes, largura, altura, g, { densidade, interior, bloqueio });
-  const cartoes = semearCartoes(bytes, largura, altura, g, { densidade, interior, bloqueio });
+  const tufos = semearTufos(bytes, largura, altura, g, { densidade, interior, agua, bloqueio });
+  const cartoes = semearCartoes(bytes, largura, altura, g, { densidade, interior, agua, bloqueio });
   const flores = semearFlores(bytes, largura, altura, f);
 
   const uniforms: Record<string, THREE.IUniform> = {
@@ -783,6 +790,14 @@ export function criarGrama(
   const matFlor = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   matFlor.name = 'flor';
   patch(matFlor, FLOR_VERTICE_DECL, FLOR_VERTICE_CODIGO, FLOR_FRAGMENTO_DECL, FLOR_FRAGMENTO_CODIGO, 'flor');
+
+  // CLAREIRA: a vegetação baixa também abre caminho. É o que faz o caminho
+  // aparecer no chão — sem isso, só copa/tronco sumiam e a grama tapava tudo.
+  if (opcoes.oclusao) {
+    for (const mat of [matCartao, matGrama, matFlor]) {
+      aplicarOclusao(mat, opcoes.oclusao, 'folha');
+    }
+  }
 
   const grupo = new THREE.Group();
   grupo.name = 'grama';

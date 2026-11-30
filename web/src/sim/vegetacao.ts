@@ -457,18 +457,22 @@ export function mascaraGrama(celulas: string[], grama = ','): Uint8Array {
  * no miolo dá ~1 (a moita fica inteira), na fronteira cai para 0,2–0,7 e fora
  * da grama sobra uma franja rala de até ~0,6 célula.
  */
-export const ESCALA_CAMPO = 4;
+export const ESCALA_CAMPO = 8;
 /** Meia-largura da transição da borda, em células. */
 export const RAIO_BORDA = 1.0;
 /**
- * Símbolos em que a grama não nasce NEM como franja: água, rocha e a trilha.
- * A trilha é do jogador (a fita do caminho fica 7 cm acima do chão e a franja
- * furaria o piso dela); areia, terra, rampa, planalto e vau continuam aceitando
- * a orla, que é o que desmancha a linha reta da máscara.
+ * Símbolos em que a grama não nasce NEM como franja: água, rocha, a trilha,
+ * AREIA e VAU. A trilha é do jogador (a fita do caminho fica 7 cm acima do chão
+ * e a franja furaria o piso dela); areia pura e o vau (as "pontes" de cascalho)
+ * ficam limpos — grama em cima deles era a queixa do operador. Terra, rampa e
+ * planalto continuam aceitando a orla, que é o que desmancha a linha reta.
  */
-export const SEM_GRAMA = '~#p';
-/** Meia-amplitude do ruído somado ao limiar da borda (0,18). */
-const AMPLITUDE_RUIDO = 0.18;
+export const SEM_GRAMA = '~#p.v';
+/** Margem mínima da grama até a água, em células. */
+export const MARGEM_AGUA = 0.6;
+
+/** Meia-amplitude do ruído somado ao limiar da borda (0,26). */
+const AMPLITUDE_RUIDO = 0.9;
 /** Limiar da rampa: abaixo disto a borda é 0; acima, 1. */
 const LIMIAR_BAIXO = 0.18;
 const LIMIAR_ALTO = 0.82;
@@ -683,7 +687,16 @@ export function campoDensidade(
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
-      const limiar = base[i] + ruidoValor(x, y) * AMPLITUDE_RUIDO;
+      // Três oitavas: a LARGA (≈3 células) faz enseadas e pontas, a de 0,75
+      // célula desmancha a linha da máscara e a fina (0,35) quebra as retas
+      // longas que o operador via como borda retangular.
+      const ruido =
+        ruidoValor(x * 0.12 + 5, y * 0.12 + 11) * 0.55 +
+        ruidoValor(x, y) * 0.30 +
+        ruidoValor(x * 2 + 17, y * 2 + 31) * 0.15;
+      // O ruído vale só na TRANSIÇÃO: no miolo (base 1) ele zera, para a
+      // densidade continuar 1 e a moita não ficar esburacada.
+      const limiar = base[i] + ruido * AMPLITUDE_RUIDO * (1 - base[i]);
       const t = limitar01((limiar - LIMIAR_BAIXO) / (LIMIAR_ALTO - LIMIAR_BAIXO));
       campo.dados[i] = suave(t);
     }
@@ -724,6 +737,39 @@ export function campoInterior(
     }
   }
   return campo;
+}
+
+/**
+ * Campo de DISTÂNCIA ATÉ A ÁGUA, em células, a 4×4 amostras por célula. Não é
+ * bloqueio de célula: o valor é contínuo, então a grama é contida a
+ * `MARGEM_AGUA` célula da água com uma borda que segue a margem, sem a linha
+ * retangular de um bloqueio por célula.
+ */
+export function campoAgua(
+  celulas: string[],
+  origem: [number, number] = [X0, Z0]
+): Campo {
+  const { largura, altura } = medidasDe(celulas);
+  const campo = campoVazio(largura, altura, origem);
+  if (largura <= 0 || altura <= 0) return campo;
+  const { largura: w, altura: h, escala } = campo;
+  const agua = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const cy = Math.min(altura - 1, Math.floor(y / escala));
+    const linha = celulas[cy];
+    for (let x = 0; x < w; x++) {
+      const cx = Math.min(largura - 1, Math.floor(x / escala));
+      agua[y * w + x] = typeof linha === 'string' && linha[cx] === '~' ? 1 : 0;
+    }
+  }
+  const distancia = distanciaChamfer(agua, w, h);
+  for (let i = 0; i < campo.dados.length; i++) campo.dados[i] = distancia[i] / escala;
+  return campo;
+}
+
+/** Distância até a água em células (bilinear); 0 na água. */
+export function distanciaAguaEm(campo: Campo, x: number, z: number): number {
+  return Math.max(0, amostraBilinear(campo, x, z));
 }
 
 /** 255 onde a célula é água ou rocha: nem a franja da grama nasce ali. */
@@ -955,6 +1001,8 @@ export interface SemeioExtras {
   densidade?: Campo;
   /** Campo de profundidade no grupo (tamanho da orla). Sem ele, é montado. */
   interior?: Campo;
+  /** Campo de distância até a água (margem). Sem ele, não há margem. */
+  agua?: Campo;
   /** 255 onde não se planta de jeito nenhum (água/rocha); ver `bloqueioGrama`. */
   bloqueio?: Uint8Array;
 }
@@ -1023,6 +1071,7 @@ export function semearTufos(
   if (!por || !celulas.length || !teto) return [];
   const campo = extras.densidade ?? campoDensidade(mascara, largura, altura, [x0, z0]);
   const interior = extras.interior ?? campoInterior(mascara, largura, altura, [x0, z0]);
+  const agua = extras.agua;
   const out: Tufo[] = [];
   const r = sorteio(SEMENTE);
   for (const k of celulas) {
@@ -1048,6 +1097,7 @@ export function semearTufos(
       const densidade = densidadeEm(campo, x, z);
       if (
         densidade >= DENSIDADE_MIN &&
+        (!agua || distanciaAguaEm(agua, x, z) >= MARGEM_AGUA) &&
         !bloqueado(extras.bloqueio, largura, altura, Math.floor(cx + jx), Math.floor(cy + jz))
       ) {
         // A orla encolhe o tufo: a fronteira termina em fios pequenos e muitos.
@@ -1089,6 +1139,7 @@ export function semearCartoes(
   if (!por || !celulas.length || !teto) return [];
   const campo = extras.densidade ?? campoDensidade(mascara, largura, altura, [x0, z0]);
   const interior = extras.interior ?? campoInterior(mascara, largura, altura, [x0, z0]);
+  const agua = extras.agua;
   const out: Cartao[] = [];
   // Semente própria: o carpete não repete o sorteio das cerdas (senão as duas
   // camadas ficariam alinhadas, e o olho vê a grade).
@@ -1114,6 +1165,7 @@ export function semearCartoes(
       const densidade = densidadeEm(campo, x, z);
       if (
         densidade >= DENSIDADE_MIN &&
+        (!agua || distanciaAguaEm(agua, x, z) >= MARGEM_AGUA) &&
         !bloqueado(extras.bloqueio, largura, altura, Math.floor(cx + jx), Math.floor(cy + jz))
       ) {
         // O cartão é o painel que mais aparece na fronteira: encolhe com a
