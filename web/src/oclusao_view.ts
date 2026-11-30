@@ -64,8 +64,8 @@ export const OCLUSAO_PADRAO: Readonly<OclusaoResolvida> = {
   raio_far: 2.4,
   raio_perto: 4.0,
   espacamento: 1.25,
-  lado_mascara: 1024,
-  atualizacao_ms: 120,
+  lado_mascara: 512,
+  atualizacao_ms: 60,
   tronco_min_y: 1.0,
 };
 

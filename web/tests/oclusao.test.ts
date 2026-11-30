@@ -81,8 +81,8 @@ describe('oclusão — configuração', () => {
     expect(c.raio_far).toBe(2.4);
     expect(c.raio_perto).toBe(4.0);
     expect(c.espacamento).toBe(1.25);
-    expect(c.lado_mascara).toBe(1024);
-    expect(c.atualizacao_ms).toBe(120);
+    expect(c.lado_mascara).toBe(512);
+    expect(c.atualizacao_ms).toBe(60);
     expect(c.tronco_min_y).toBe(1.0);
   });
 
@@ -95,9 +95,9 @@ describe('oclusão — configuração', () => {
     expect(lerOclusao({ cone_folga: 0 }).cone_folga).toBe(0.8);
     expect(lerOclusao({ raio_far: -2 }).raio_far).toBe(2.4);
     expect(lerOclusao({ raio_far: 5, raio_perto: 3 }).raio_far).toBe(2.4);
-    expect(lerOclusao({ lado_mascara: 1000 }).lado_mascara).toBe(1024);
+    expect(lerOclusao({ lado_mascara: 1000 }).lado_mascara).toBe(512);
     expect(lerOclusao({ lado_mascara: 512 }).lado_mascara).toBe(512);
-    expect(lerOclusao({ atualizacao_ms: 5000 }).atualizacao_ms).toBe(120);
+    expect(lerOclusao({ atualizacao_ms: 5000 }).atualizacao_ms).toBe(60);
     expect(lerOclusao({ atualizacao_ms: 0 }).atualizacao_ms).toBe(0);
   });
 

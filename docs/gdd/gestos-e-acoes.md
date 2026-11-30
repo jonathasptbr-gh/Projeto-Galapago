@@ -76,8 +76,8 @@ arbitragem segura comprovada.
   capim e grama **não** recebem; a casca só participa acima de `tronco_min_y`
   (pedra e tronco caído ficam).
 - **Zoom e máscara**: `raio_far` **2,4** (altura 25) → `raio_perto` **4,0**
-  (altura 8); máscara RGBA8 1024×1024, origem/tamanho fixos no shader, reenvio
-  no máximo a cada `atualizacao_ms` (**120 ms**). A câmera só alimenta o cone;
+  (altura 8); máscara RGBA8 512×512, origem/tamanho fixos no shader, reenvio
+  no máximo a cada `atualizacao_ms` (**60 ms**). A câmera só alimenta o cone;
   o disco usa o animal.
 - Números em [`dados/camera3d.json`](../../dados/camera3d.json) → `clareira`
   (`cone_*`, `raio_far`, `raio_perto`, `espacamento`, `lado_mascara`,
