@@ -635,12 +635,17 @@ linkando** num WebGL2 com SwiftShader, sem `Shader Error` e com
   com grão por folha.
 - **Chuva**: a folha escurece e ganha um **especular** (Blinn-Phong 28) quando
   o sol/lua bate — o brilho usa a direção viva e a cor da luz da cena.
-- **Grama 3D densa**: ~31,7 mil tufos (média 12,3/célula, aglomerados de 9–16
-  com moitas mais altas), 4 lâminas, ~127 mil triângulos e 1 draw call —
-  gramado cobrindo o chão. A cerda amostra o splat: `A` (pegada) a **deita e
-  abre o caminho** (gradiente de A, 2 amostras, empurra a ponta para fora), `R`
-  (neve) a encurta e branqueia, `G` (umidade) escurece. ~250 flores na
-  primavera.
+- **Gramado em duas camadas** (ajuste de 2026-11-30, o operador pediu >10×):
+  **carpete** de ~53 mil cartões texturizados (textura 128×128 de 12 lâminas
+  curvas gerada em código; 20,5 cartões/célula, inclinados 18° para cobrir de
+  cima) + ~31,7 mil tufos de cerdas de **geometria curva** (2 segmentos,
+  base larga e ponta fina, em leque). **499 mil triângulos, 3 draw calls**,
+  ~905 mil vértices; a silhueta desenhada dá ~1,37 milhão de lâminas (10,8× a
+  versão anterior). Cobertura estimada: <1% de chão à mostra.
+  Tudo mantém vento, abertura pela pegada `A`, neve `R` (encurta e branqueia),
+  umidade `G`, cores por estação, flores e a máscara de grama (sem terra).
+  A normal da grama é fixa para CIMA (senão o `DoubleSide` escurecia metade
+  dos cartões).
 - **A grama não vira terra**: o chão recebe uma **máscara de grama** (R8,
   1 byte/célula, compartilhada pelo mesmo uniforme) e a parcela de terra da
   pisada é multiplicada por `(1 − grama)`; na grama a pisada só escurece de

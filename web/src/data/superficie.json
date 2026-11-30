@@ -62,8 +62,12 @@
   },
   "grama": {
    "por_celula": 12,
-   "altura": [0.16, 0.48],
+   "cartoes": 20,
+   "altura": [0.18, 0.52],
    "largura": 0.07,
+   "cartao_largura": 1.05,
+   "cartao_altura": 0.34,
+   "escala_cartao": 1.00,
    "abre": 0.85,
    "neve_encurta": 0.80,
    "molhado_escurece": 0.25,

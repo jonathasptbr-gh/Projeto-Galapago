@@ -47,7 +47,7 @@ export interface World {
   nuvens?: NuvensUniforms;
   /** Camada de desenho do chão (detalhe + splat + tinta sazonal). */
   chao?: Chao;
-  /** Grama volumétrica (tufos 3D com abertura na pegada + flores da primavera). */
+  /** Grama volumétrica: carpete de cartões, cerdas 3D e flores da primavera. */
   grama?: Grama;
   /** Folhagem: paleta da estação + neve nas copas + brilho de chuva. */
   folhagem?: UniformesFolhagem;

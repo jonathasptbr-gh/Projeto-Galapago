@@ -4,8 +4,10 @@
  *
  * O pedido do operador: o chão já tem cor, grão e splat, mas não tem VOLUME.
  * Aqui mora só o QUE existe no chão: a máscara de grama derivada das células do
- * mapa, a lista de tufos (posição, giro, escala) e a lista de flores. Quem
- * desenha é `web/src/grama_view.ts`, com um `InstancedMesh` por lista.
+ * mapa, a lista de tufos de cerda (posição, giro, escala), a lista de CARTÕES do
+ * carpete (a camada de cartões texturizados que fecha o piso) e a lista de
+ * flores. Quem desenha é `web/src/grama_view.ts`, com um `InstancedMesh` por
+ * lista.
  *
  * Nada de asset novo e nada de `Math.random`: a semente é fixa (20261129), então
  * o mesmo mapa dá os MESMOS tufos em qualquer aparelho e em qualquer quadro —
@@ -43,11 +45,24 @@ export const TUFOS_MAX = 16;
 const DENSIDADE_MEDIA = 12;
 
 /**
- * Orçamento de desenho: 4 triângulos por tufo (uma lâmina cada) e 6 por flor
- * (ver `grama_view`). 32 500 tufos fecham o teto de ~130 mil triângulos.
+ * Orçamento de desenho: 9 triângulos por tufo de cerda (3 lâminas curvas de 2
+ * segmentos), 4 por cartão do carpete e 6 por flor (ver `grama_view`). 32 500
+ * tufos + 52 mil cartões fecham ~500 mil triângulos em três draw calls.
  */
 export const TETO_TUFOS = 32500;
+export const TETO_CARTOES = 100000;
 export const TETO_FLORES = 1200;
+
+/**
+ * Carpete: o cartão é a camada que FECHA o piso (o tufo de cerda é fino demais
+ * para isso — 4 lâminas de 7 cm de largura deixam o chão aparecer entre elas,
+ * que é a queixa do operador). A densidade segue a mesma aglomeração dos tufos,
+ * mas em faixa própria: com `cartoes` 20 a média é 20 e a faixa, 13..28.
+ */
+export const CARTOES_MIN = 13;
+export const CARTOES_MAX = 28;
+/** `cartoes` de referência: com 20 a densidade cai em 13..28 por célula. */
+const CARTOES_MEDIA = 20;
 
 /** Cores por estação na ordem do ano (primavera, verão, outono, inverno). */
 const CORES_PADRAO: [number, number, number][][] = [
@@ -75,12 +90,20 @@ const CORES_PADRAO: [number, number, number][][] = [
  * do desenho (canto do mundo e teto de orçamento), também com reserva.
  */
 export interface GramaCfg {
-  /** Tufos por célula de grama, em MÉDIA (inteiro; 0 desliga). */
+  /** Tufos de cerda por célula de grama, em MÉDIA (inteiro; 0 desliga). */
   por_celula?: number;
-  /** Faixa de altura em unidades de mundo (min, max). */
+  /** Cartões do carpete por célula de grama, em MÉDIA (inteiro; 0 desliga). */
+  cartoes?: number;
+  /** Faixa de altura da cerda em unidades de mundo (min, max). */
   altura?: [number, number];
   /** Largura da base da lâmina em unidades de mundo. */
   largura?: number;
+  /** Largura do cartão do carpete em unidades de mundo (antes de `escala_cartao`). */
+  cartao_largura?: number;
+  /** Altura do cartão do carpete em unidades de mundo (antes de `escala_cartao`). */
+  cartao_altura?: number;
+  /** Multiplicador geral do cartão (o operador afina o tamanho por aqui). */
+  escala_cartao?: number;
   /** Quanto a pegada ABRE a cerda (0 = fecha nada, 1 = deita no chão). */
   abre?: number;
   /** Quanto a neve ENCURTA a cerda (0..1). */
@@ -93,8 +116,10 @@ export interface GramaCfg {
   cores?: [number, number, number][][];
   /** Canto (x0,z0) do mundo — o mesmo `origem` do chão. */
   origem?: [number, number];
-  /** Teto de tufos (orçamento de desenho). */
+  /** Teto de tufos de cerda (orçamento de desenho). */
   limite?: number;
+  /** Teto de cartões do carpete (orçamento de desenho). */
+  limite_cartoes?: number;
 }
 
 /** Configuração das flores: mesma ideia, com a cor em índice. */
@@ -119,8 +144,12 @@ export type FlorResolvida = Required<FlorCfg>;
 /** A reserva: os mesmos valores de `dados/superficie.json` → `visual.grama`. */
 export const PADRAO_GRAMA: GramaResolvida = {
   por_celula: 12,
-  altura: [0.16, 0.48],
+  cartoes: 20,
+  altura: [0.18, 0.52],
   largura: 0.07,
+  cartao_largura: 1.05,
+  cartao_altura: 0.34,
+  escala_cartao: 1,
   abre: 0.85,
   neve_encurta: 0.8,
   molhado_escurece: 0.25,
@@ -128,6 +157,7 @@ export const PADRAO_GRAMA: GramaResolvida = {
   cores: CORES_PADRAO,
   origem: [X0, Z0],
   limite: TETO_TUFOS,
+  limite_cartoes: TETO_CARTOES,
 };
 
 /** A reserva: os mesmos valores de `dados/superficie.json` → `visual.flores`. */
@@ -151,6 +181,22 @@ export interface Tufo {
   giro: number;
   /** Escala do tufo (0,8..1,25). */
   escala: number;
+}
+
+/**
+ * Um cartão do carpete: o tufo de lâminas TEXTURIZADAS que fecha o piso. A
+ * largura e a altura saem do JSON (`cartao_largura`/`cartao_altura`); aqui vão
+ * só os multiplicadores por instância, para o carpete não parecer azulejo.
+ */
+export interface Cartao {
+  x: number;
+  z: number;
+  /** Giro em Y, 0..2π: cada cartão vira para um lado. */
+  giro: number;
+  /** Escala de largura por instância (0,78..1,28). */
+  escala: number;
+  /** Multiplicador de ALTURA por instância (0,7..1,25): carpete de alturas. */
+  altura: number;
 }
 
 /** Uma flor: tufo + a cor (índice em `FlorCfg.cores`). */
@@ -238,11 +284,16 @@ export function lerGrama(cfg: unknown): GramaResolvida {
   const g = registro(visual.grama) ?? {};
 
   return {
-    // 12 é a MÉDIA por célula de grama (o semeio varia 9–16 pela aglomeração);
-    // 46×62 = 2 852 células e o teto de 32 500 tufos fecham ~130 mil triângulos.
-    por_celula: Math.round(limitado(g.por_celula, PADRAO_GRAMA.por_celula, 0, 12)),
+    // 12 é a MÉDIA por célula de grama (o semeio varia 9–16 pela aglomeração).
+    por_celula: Math.round(limitado(g.por_celula, PADRAO_GRAMA.por_celula, 0, 24)),
+    // 20 cartões em média: a camada que fecha o piso (o chão não aparece entre
+    // as lâminas na altura de câmera normal). 0 desliga o carpete.
+    cartoes: Math.round(limitado(g.cartoes, PADRAO_GRAMA.cartoes, 0, 40)),
     altura: par(g.altura, PADRAO_GRAMA.altura),
     largura: limitado(g.largura, PADRAO_GRAMA.largura, 0, 0.5),
+    cartao_largura: limitado(g.cartao_largura, PADRAO_GRAMA.cartao_largura, 0.1, 4),
+    cartao_altura: limitado(g.cartao_altura, PADRAO_GRAMA.cartao_altura, 0.05, 1.5),
+    escala_cartao: limitado(g.escala_cartao, PADRAO_GRAMA.escala_cartao, 0.2, 3),
     abre: limitado(g.abre, PADRAO_GRAMA.abre, 0, 1),
     neve_encurta: limitado(g.neve_encurta, PADRAO_GRAMA.neve_encurta, 0, 1),
     molhado_escurece: limitado(g.molhado_escurece, PADRAO_GRAMA.molhado_escurece, 0, 1),
@@ -250,6 +301,7 @@ export function lerGrama(cfg: unknown): GramaResolvida {
     cores: coresDe(g.cores, PADRAO_GRAMA.cores),
     origem: origemDe(g.origem, PADRAO_GRAMA.origem),
     limite: Math.max(0, Math.round(numero(g.limite, PADRAO_GRAMA.limite))),
+    limite_cartoes: Math.max(0, Math.round(numero(g.limite_cartoes, PADRAO_GRAMA.limite_cartoes))),
   };
 }
 
@@ -418,6 +470,66 @@ export function semearTufos(
       const escala = 0.8 + 0.45 * (0.65 * moita + 0.35 * sorte);
       if (n % passo === 0 && out.length < teto) {
         out.push({ x: x0 + cx + jx, z: z0 + cy + jz, giro, escala });
+      }
+      n++;
+    }
+  }
+  return out;
+}
+
+/**
+ * Quantos cartões do carpete a célula recebe. Mesma aglomeração de baixa
+ * frequência dos tufos (moita cheia, clareira rala), mas em faixa própria:
+ * `cartoes` é a MÉDIA e a quadra a espalha em `CARTOES_MIN..CARTOES_MAX`.
+ */
+export function cartoesDaCelula(cx: number, cy: number, porCelula: number): number {
+  const desejado = CARTOES_MIN - 0.5 + (CARTOES_MAX - CARTOES_MIN) * densidadeDaCelula(cx, cy);
+  return Math.max(0, Math.round((porCelula * desejado) / CARTOES_MEDIA));
+}
+
+/**
+ * Semeia os CARTÕES do carpete — a camada que fecha o piso. Cada cartão é um
+ * tufo de 12 lâminas desenhadas numa textura (ver `grama_textura.ts`): custa 4
+ * triângulos e cobre o que 4 lâminas finas não cobrem. Mesmo contrato dos
+ * tufos: determinístico, dentro da célula de grama, com espaçamento (não corte)
+ * quando o total passa do orçamento.
+ */
+export function semearCartoes(
+  mascara: Uint8Array,
+  largura: number,
+  altura: number,
+  cfg: GramaCfg = {}
+): Cartao[] {
+  const por = Math.max(0, Math.round(numero(cfg.cartoes, PADRAO_GRAMA.cartoes)));
+  const [x0, z0] = cfg.origem ?? PADRAO_GRAMA.origem;
+  const teto = Math.max(0, Math.round(numero(cfg.limite_cartoes, PADRAO_GRAMA.limite_cartoes)));
+  const celulas = celulasDeGrama(mascara, largura, altura);
+  const out: Cartao[] = [];
+  if (!por || !celulas.length || !teto) return out;
+
+  let desejado = 0;
+  for (const k of celulas) desejado += cartoesDaCelula(k % largura, Math.floor(k / largura), por);
+  const passo = Math.max(1, Math.ceil(desejado / teto));
+  // Semente própria: o carpete não repete o sorteio das cerdas (senão as duas
+  // camadas ficariam alinhadas, e o olho vê a grade).
+  const r = sorteio(SEMENTE + 3557);
+  let n = 0;
+  for (const k of celulas) {
+    const cx = k % largura;
+    const cy = Math.floor(k / largura);
+    const quantos = cartoesDaCelula(cx, cy, por);
+    const moita = densidadeDaCelula(cx, cy);
+    for (let i = 0; i < quantos; i++) {
+      const jx = jitter(r);
+      const jz = jitter(r);
+      const giro = r() * Math.PI * 2;
+      const sorte = r();
+      const sorteAltura = r();
+      const escala = 0.78 + 0.5 * (0.55 * moita + 0.45 * sorte);
+      // Altura independente da largura: carpete de alturas, não de azulejos.
+      const alturaCartao = 0.7 + 0.55 * sorteAltura;
+      if (n % passo === 0 && out.length < teto) {
+        out.push({ x: x0 + cx + jx, z: z0 + cy + jz, giro, escala, altura: alturaCartao });
       }
       n++;
     }
