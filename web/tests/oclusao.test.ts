@@ -1,26 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
-  ALTURA_ZOOM_FAR,
-  ALTURA_ZOOM_PERTO,
   OCLUSAO_PADRAO,
-  alcanceClareira,
   aplicarOclusao,
   atualizarOclusao,
   configOclusao,
   criarOclusao,
   lerOclusao,
-  tZoom,
 } from '../src/oclusao_view';
 import { MATERIAIS_OCLUSAO } from '../src/world';
 import cameraJson from '../src/data/camera3d.json';
 
 /**
- * UM CONE SÓ (sétimo pedido): o cone aprovado do zoom próximo vale também no
- * afastado, com uma diferença só — o COMPRIMENTO, que cresce com o zoom até
- * encostar na câmera. Sem máscara, sem textura, sem malha. A prova cobre
- * configuração, alcance, uniformes, a atualização por quadro e a injeção no
- * Lambert real — sem GPU.
+ * UM CONE SÓ (oitavo pedido): o cone aprovado do zoom próximo vale igual no
+ * afastado e vai até a CÂMERA nos dois — sem máscara, textura, malha, peso de
+ * zoom ou comprimento máximo. A prova cobre configuração, uniformes, a
+ * atualização por quadro e a injeção no Lambert real — sem GPU.
  */
 
 interface ShaderFalso {
@@ -62,16 +57,13 @@ const CAM = new THREE.Vector3(4, 60.5, 4);
 const ALVO = new THREE.Vector3(4, 0.5, 4);
 
 describe('oclusão — configuração', () => {
-  it('lê a seção `clareira` do camera3d.json (sem máscara)', () => {
+  it('lê a seção `clareira` do camera3d.json (só o cone, sem máscara)', () => {
     const c = lerOclusao(cameraJson);
     expect(c.cone_angulo_graus).toBe(50);
     expect(c.cone_raio_min).toBe(0.35);
     expect(c.cone_folga).toBe(0.8);
-    expect(c.alcance_far).toBe(6.0);
     expect(c.tronco_min_y).toBe(1.0);
-    // O modelo de máscara saiu: os campos dele não existem mais na reserva.
     expect(Object.keys(c).sort()).toEqual([
-      'alcance_far',
       'cone_angulo_graus',
       'cone_folga',
       'cone_raio_min',
@@ -86,57 +78,26 @@ describe('oclusão — configuração', () => {
     expect(lerOclusao({ cone_angulo_graus: 0 }).cone_angulo_graus).toBe(50);
     expect(lerOclusao({ cone_angulo_graus: 120 }).cone_angulo_graus).toBe(50);
     expect(lerOclusao({ cone_folga: 0 }).cone_folga).toBe(0.8);
-    expect(lerOclusao({ alcance_far: -2 }).alcance_far).toBe(6.0);
-    expect(lerOclusao({ alcance_far: 0 }).alcance_far).toBe(6.0);
+    expect(lerOclusao({ cone_raio_min: -1 }).cone_raio_min).toBe(0.35);
     // Os campos dos modelos antigos são ignorados (nem chegam a existir).
     expect(
-      lerOclusao({ raio_far: 9, raio_perto: 12, espacamento: 9, lado_mascara: 1024 })
+      lerOclusao({
+        alcance_far: 9,
+        raio_far: 9,
+        raio_perto: 12,
+        espacamento: 9,
+        lado_mascara: 1024,
+      })
     ).toEqual(OCLUSAO_PADRAO);
-  });
-
-  it('tZoom vai de 0 no afastado a 1 no íntimo', () => {
-    expect(tZoom(ALTURA_ZOOM_FAR)).toBe(0);
-    expect(tZoom(ALTURA_ZOOM_PERTO)).toBe(1);
-    expect(tZoom(16.5)).toBeCloseTo(0.5, 6);
-    expect(tZoom(30)).toBe(0);
-    expect(tZoom(2)).toBe(1);
-    expect(tZoom(Number.NaN)).toBe(0);
-  });
-});
-
-describe('oclusão — comprimento do cone', () => {
-  it('afastado: alcance_far; íntimo: a distância da câmera; e cresce com o zoom', () => {
-    expect(alcanceClareira(25, 60, cameraJson)).toBeCloseTo(6, 6);
-    expect(alcanceClareira(8, 60, cameraJson)).toBeCloseTo(60, 6);
-    expect(alcanceClareira(16.5, 60, cameraJson)).toBeCloseTo(33, 6);
-    // Monotônico: quanto mais perto (altura menor), mais longo.
-    const alturas = [25, 22, 18, 14, 10, 8];
-    const alcances = alturas.map((h) => alcanceClareira(h, 60, cameraJson));
-    for (let i = 1; i < alcances.length; i++) expect(alcances[i]).toBeGreaterThan(alcances[i - 1]);
-    // O número do JSON manda; a distância da câmera pode ser outra.
-    expect(alcanceClareira(25, 60, { clareira: { alcance_far: 2 } })).toBeCloseTo(2, 6);
-    expect(alcanceClareira(8, 60, { clareira: { alcance_far: 2 } })).toBeCloseTo(60, 6);
-    // Distância inválida (ou menor que o próprio alcance) não encolhe abaixo dele.
-    expect(alcanceClareira(25, Number.NaN, cameraJson)).toBeCloseTo(6, 6);
-    expect(alcanceClareira(8, 0, cameraJson)).toBeCloseTo(6, 6);
-  });
-
-  it('no afastado a ponta do cone tem o raio de antes (~2,4)', () => {
-    const c = lerOclusao(cameraJson);
-    const raio =
-      Math.tan(((c.cone_angulo_graus * 0.5) * Math.PI) / 180) * (c.alcance_far - c.cone_folga);
-    expect(raio).toBeGreaterThan(2.3);
-    expect(raio).toBeLessThan(2.6);
   });
 });
 
 describe('oclusão — uniformes', () => {
-  it('criarOclusao devolve só os uniformes do cone e o alcance', () => {
+  it('criarOclusao devolve só os uniformes do cone (sem alcance)', () => {
     const u = criarOclusao(cameraJson);
     expect(Object.keys(u).sort()).toEqual([
       'uOclusaoAlvo',
       'uOclusaoCam',
-      'uOclusaoConeAlcance',
       'uOclusaoConeFolga',
       'uOclusaoConeRaioMin',
       'uOclusaoConeTan',
@@ -144,36 +105,34 @@ describe('oclusão — uniformes', () => {
     ]);
     expect(u.uOclusaoConeRaioMin.value).toBe(0.35);
     expect(u.uOclusaoConeFolga.value).toBe(0.8);
-    expect(u.uOclusaoConeAlcance.value).toBe(6.0);
     expect(u.uOclusaoTroncoMinY.value).toBe(1.0);
-    // Nada de textura/DataTexture/UV: o cone não usa máscara.
-    expect((u as unknown as Record<string, unknown>).uClareiraMascara).toBeUndefined();
-    expect((u as unknown as Record<string, unknown>).uClareiraRaio).toBeUndefined();
-    expect((u as unknown as Record<string, unknown>).uOclusaoForcaCone).toBeUndefined();
+    // Nada de textura, máscara, alcance ou peso de zoom.
+    const bruto = u as unknown as Record<string, unknown>;
+    expect(bruto.uClareiraMascara).toBeUndefined();
+    expect(bruto.uClareiraRaio).toBeUndefined();
+    expect(bruto.uOclusaoConeAlcance).toBeUndefined();
+    expect(bruto.uOclusaoForcaCone).toBeUndefined();
     for (const valor of Object.values(u)) {
       expect((valor.value as { isTexture?: boolean }).isTexture).toBeUndefined();
     }
   });
 
-  it('atualizarOclusao: alcance pela altura do zoom e câmera/alvo copiados', () => {
+  it('atualizarOclusao só copia câmera e alvo (o cone vai até a câmera)', () => {
     const u = criarOclusao(cameraJson);
-    // Afastado: cone curto.
-    atualizarOclusao(u, 25, CAM, ALVO);
-    expect(u.uOclusaoConeAlcance.value).toBeCloseTo(6, 6);
-    // Íntimo: o cone chega à câmera (60 unidades).
-    atualizarOclusao(u, 8, CAM, ALVO);
-    expect(u.uOclusaoConeAlcance.value).toBeCloseTo(60, 6);
-    // Meio: metade do caminho entre 6 e 60.
-    atualizarOclusao(u, 16.5, CAM, ALVO);
-    expect(u.uOclusaoConeAlcance.value).toBeCloseTo(33, 6);
+    atualizarOclusao(u, CAM, ALVO);
     expect(u.uOclusaoCam.value.toArray()).toEqual([4, 60.5, 4]);
     expect(u.uOclusaoAlvo.value.toArray()).toEqual([4, 0.5, 4]);
+    // O alvo é o ANIMAL: o cone acompanha o bicho, não a câmera.
+    const outro = new THREE.Vector3(10, 1, -3);
+    atualizarOclusao(u, CAM, outro);
+    expect(u.uOclusaoAlvo.value.toArray()).toEqual([10, 1, -3]);
+    expect(u.uOclusaoCam.value.toArray()).toEqual([4, 60.5, 4]);
   });
 
   it('configOclusao devolve a configuração resolvida', () => {
-    const u = criarOclusao({ clareira: { alcance_far: 2, cone_angulo_graus: 40 } });
-    expect(configOclusao(u).alcance_far).toBe(2);
+    const u = criarOclusao({ clareira: { cone_angulo_graus: 40, cone_folga: 1.2 } });
     expect(configOclusao(u).cone_angulo_graus).toBe(40);
+    expect(configOclusao(u).cone_folga).toBe(1.2);
     expect(configOclusao(criarOclusao(undefined))).toEqual(OCLUSAO_PADRAO);
   });
 });
@@ -193,7 +152,7 @@ describe('oclusão — shader', () => {
     expect(sh.vertexShader.indexOf('transformed.x += sin(uVentoTime) * 0.01;')).toBeGreaterThan(pos);
   });
 
-  it('o cone é o mesmo do íntimo, cortado pelo alcance', () => {
+  it('o cone é o mesmo nos dois zooms, inteiro até a câmera', () => {
     const u = criarOclusao(cameraJson);
     const mat = new THREE.MeshLambertMaterial();
     aplicarOclusao(mat, u, 'folha');
@@ -205,19 +164,19 @@ describe('oclusão — shader', () => {
       'max(uOclusaoConeRaioMin,\n        uOclusaoConeTan * max(0.0, oclusaoDist - uOclusaoConeFolga))'
     );
     expect(sh.fragmentShader).toContain('step(uOclusaoConeRaioMin, oclusaoDist)');
-    expect(sh.fragmentShader).toContain('1.0 - smoothstep(oclusaoRaioCone * 0.7, oclusaoRaioCone, oclusaoPerp)');
-    // O comprimento: um corte no eixo, alimentado por quadro.
-    expect(sh.fragmentShader).toContain('uniform float uOclusaoConeAlcance;');
-    expect(sh.fragmentShader).toContain('step(oclusaoDist, uOclusaoConeAlcance)');
+    expect(
+      sh.fragmentShader
+    ).toContain('1.0 - smoothstep(oclusaoRaioCone * 0.7, oclusaoRaioCone, oclusaoPerp)');
     expect(sh.fragmentShader).toContain(
       'if (hashOclusao(gl_FragCoord.xy) < oclusaoForca) discard;'
     );
-    // Sem textura, sem máscara e sem os uniforms dos modelos antigos.
-    expect(sh.fragmentShader).not.toContain('texture2D');
+    // Sem corte de comprimento, textura, máscara ou peso de zoom.
+    expect(sh.fragmentShader).not.toContain('uOclusaoConeAlcance');
     expect(sh.fragmentShader).not.toContain('uClareiraMascara');
     expect(sh.fragmentShader).not.toContain('uClareiraRaio');
     expect(sh.fragmentShader).not.toContain('uOclusaoForcaCone');
-    expect(sh.uniforms.uOclusaoConeAlcance).toBe(u.uOclusaoConeAlcance);
+    expect(sh.fragmentShader).not.toContain('texture2D');
+    expect(sh.uniforms.uOclusaoCam).toBe(u.uOclusaoCam);
     expect(sh.uniforms.uOclusaoAlvo).toBe(u.uOclusaoAlvo);
   });
 
