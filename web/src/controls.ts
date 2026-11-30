@@ -99,7 +99,13 @@ export class CameraRig {
     this.setHeight(this.height * factor);
   }
 
-  screenToGround(clientX: number, clientY: number, rect: DOMRect): THREE.Vector3 | null {
+  /**
+   * Ponto do chão sob a tela. `altura` é o Y do plano de interseção (o chão do
+   * mundo em chunks não está em y=0; o `main` passa o piso do corpo para o
+   * traço do gesto cair na mesma encosta que a câmera vê).
+   */
+  screenToGround(clientX: number, clientY: number, rect: DOMRect, altura = 0): THREE.Vector3 | null {
+    this.plane.constant = -altura;
     this.ndc.set(
       ((clientX - rect.left) / rect.width) * 2 - 1,
       -((clientY - rect.top) / rect.height) * 2 + 1

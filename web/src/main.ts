@@ -18,13 +18,29 @@ import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
 import { traduzir } from './sim/comandos';
 import { fatorSensibilidade, Gestos, type EventoGesto } from './sim/gestos';
 import { Mundo, type Terrenos } from './sim/mundo';
-import { aguaMapa, X0, Z0 } from './sim/natureza';
+import { aguaMapa, ALTURA_NIVEL, X0, Z0 } from './sim/natureza';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { distanciaMinimaCameraAuto } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Superficie, type CopaCenario } from './sim/superficie';
+import type { MapaGerado } from './sim/mapa/janela';
+import { gerarVegetacao } from './sim/mapa/vegetacao';
+import { GerenciadorJanela } from './sim/mapa/gerenciador';
+import { origemDaBusca, sementeDaBusca } from './sim/mapa/semente';
+import {
+  alvosDaJanela,
+  campoAguaDaJanela,
+  celulaAdversario,
+  celulaInicial,
+  construirCenaJanela,
+  copasParaParticulas,
+  mundoDaJanela,
+  origemDoSelo,
+  superficieDaJanela,
+  type CenaJanela,
+} from './mundo_chunks';
 import acoesJson from './data/acoes.json';
 import adversarioJson from './data/adversario.json';
 import gestosJson from './data/gestos.json';
@@ -47,6 +63,10 @@ const CARIMBO_PISADA = 0.3;
 // A cena detalhada do Godot tem o topo do solo em y=0 (o mundo da sim usa
 // níveis, mas o export já está no espaço visual local).
 const GROUND_Y = 0;
+const TERRENOS = terrenosJson as unknown as Terrenos;
+const busca = new URLSearchParams(location.search);
+/** Caminho antigo (cena exportada) só a pedido: `?mundo=antigo`. */
+const mundoAntigo = busca.get('mundo') === 'antigo';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const bar = document.getElementById('bar') as HTMLElement;
@@ -67,7 +87,16 @@ pipeline.setOutline(false);
 
 let cena: Cena | null = null;
 let world: World | null = null;
+let cenaJanela: CenaJanela | null = null;
 let mundo: Mundo | null = null;
+let gerente: GerenciadorJanela | null = null;
+let mapaJanela: MapaGerado | null = null;
+/**
+ * Canto de MUNDO da janela: o `main` soma isto às posições locais (px) da
+ * `Mundo`. No caminho antigo vale o canto fixo do mapa NATUREZA; no novo, a
+ * origem do `GerenciadorJanela` e ela muda a cada deslocamento.
+ */
+let origemMundo: Vec2 = { x: X0, y: Z0 };
 let corpo: Corpo | null = null;
 let adv: Adversario | null = null;
 let alvos: Alvo[] = [];
@@ -128,14 +157,36 @@ function nowMs(): number {
 }
 
 function localDe(q: Vec2): Vec2 {
-  return { x: X0 + q.x / PX, y: Z0 + q.y / PX };
+  return { x: origemMundo.x + q.x / PX, y: origemMundo.y + q.y / PX };
+}
+
+/** Ponto local (px da sim) no formato `{x, z}` das vistas de cena. */
+function paraCena(q: Vec2): { x: number; z: number } {
+  const l = localDe(q);
+  return { x: l.x, z: l.y };
+}
+
+/**
+ * Altura do chão em unidades de MUNDO. No caminho antigo o topo do mapa está em
+ * y=0 (o export do Godot); na janela procedural cada célula tem o seu nível.
+ */
+function alturaChaoEm(l: { x: number; z: number }): number {
+  if (!mundo || !mapaJanela) return GROUND_Y;
+  const c = {
+    x: Math.floor(l.x - origemMundo.x),
+    y: Math.floor(l.z - origemMundo.y),
+  };
+  if (!mundo.dentro(c)) return 0.28;
+  return mundo.altura(c) * ALTURA_NIVEL;
 }
 
 function mundoDeTela(p: Vec2): Vec2 {
   const rect = canvas.getBoundingClientRect();
-  const local = rig.screenToGround(p.x, p.y, rect);
+  const base = corpo ? localDe(corpo.pos) : null;
+  const altura = base ? alturaChaoEm({ x: base.x, z: base.y }) : 0;
+  const local = rig.screenToGround(p.x, p.y, rect, altura);
   if (!local) return corpo ? { ...corpo.pos } : v2(0, 0);
-  return { x: (local.x - X0) * PX, y: (local.z - Z0) * PX };
+  return { x: (local.x - origemMundo.x) * PX, y: (local.z - origemMundo.y) * PX };
 }
 
 function pontosMundo(screen: Vec2[]): Vec2[] {
@@ -221,7 +272,15 @@ function snapshot(): string {
       versao: 'v0.48.1',
       gerado_em: now,
       fps: Number(lastFps.toFixed(1)),
-      cena: 'detalhada',
+      cena: cena ? 'detalhada' : 'chunks',
+      janela: mapaJanela
+        ? {
+            origem: mapaJanela.origem,
+            semente: mapaJanela.semente,
+            largura: mapaJanela.largura,
+            altura: mapaJanela.altura,
+          }
+        : null,
       corpo: body,
       adversario: enemy,
       alvos: alvos.length,
@@ -300,7 +359,10 @@ function processar(evs: EventoGesto[]): void {
  * ficavam em y fixo e sumiam embaixo do branco (2026-11-30).
  */
 function alturaCaminho(l: { x: number; z: number }): number {
-  return superficie ? 0.02 + 0.26 * superficie.amostrar(l.x, l.z).neve : 0;
+  // O `PathView` soma +0,09 ao valor; a base do terreno entra aqui para o
+  // caminho não ficar enterrado no mundo em chunks (no antigo a base é 0).
+  const base = alturaChaoEm(l);
+  return base + (superficie ? 0.02 + 0.26 * superficie.amostrar(l.x, l.z).neve : 0);
 }
 
 function livePath(): void {
@@ -316,17 +378,89 @@ function livePath(): void {
     pathView?.update(
       corpo.traco,
       corpo.tracoT,
-      (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }),
+      paraCena,
       alturaCaminho
     );
   } else {
     pathView?.update(
       [],
       0,
-      (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }),
+      paraCena,
       alturaCaminho
     );
   }
+}
+
+/** Escreve semente e canto da janela na URL (o link reconstrói o mesmo mundo). */
+function atualizarUrl(): void {
+  if (!gerente) return;
+  const url = new URL(location.href);
+  url.searchParams.set('semente', String(gerente.semente));
+  url.searchParams.set('x', String(gerente.origem[0]));
+  url.searchParams.set('z', String(gerente.origem[1]));
+  history.replaceState(null, '', url);
+}
+
+/**
+ * STREAMING (mundo em chunks): a janela anda quando o corpo chega a 16 células
+ * de uma borda. A `Mundo` é regenerada e TODA posição local é rebaseada — corpo,
+ * adversário, traço, rota, marcas, tiros, depósitos e o buffer de gesto. O lobo,
+ * o clima, a câmera e o HUD NÃO são recriados; a cena troca só o conteúdo da
+ * janela (terreno, mata, grama, mar, POIs).
+ *
+ * A cena é desenhada em coordenada de MUNDO (origem + local), então o mesmo
+ * ponto continua no mesmo lugar: o foco da câmera não pula nem precisa de
+ * rebase próprio; é essa invariante que faz o streaming não sacudir a vista.
+ */
+function atualizarJanela(): void {
+  if (mundoAntigo || !gerente || !corpo || !adv || !world) return;
+  if (!mapaJanela) return;
+  const inicioTroca = performance.now();
+  if (!gerente.atualizar(corpo.pos.x / PX, corpo.pos.y / PX)) return;
+
+  const [dx, dz] = gerente.deslocamento;
+  const nova = gerente.mapa;
+  const vegetacao = gerarVegetacao(nova);
+  const novoMundo = mundoDaJanela(nova, TERRENOS, vegetacao);
+
+  // Rebase primeiro: tudo o que é LOCAL (px) anda -delta. O mundo não anda.
+  corpo.rebasear(dx * PX, dz * PX);
+  adv.rebasear(dx * PX, dz * PX);
+  posAnterior.x -= dx * PX;
+  posAnterior.y -= dz * PX;
+  for (const p of gestoPontosMundo) {
+    p.x -= dx * PX;
+    p.y -= dz * PX;
+  }
+  gestoCorpoInicio.x -= dx * PX;
+  gestoCorpoInicio.y -= dz * PX;
+  ultimoCarimbo = null;
+
+  origemMundo = { x: nova.origem[0], y: nova.origem[1] };
+  mundo = novoMundo;
+  mapaJanela = nova;
+  superficie = superficieDaJanela(nova, vegetacao);
+  agua = campoAguaDaJanela(nova, aguaJson);
+  alvos = montarAlvos(
+    alvosDaJanela(nova.origem, vegetacao, nova.largura, nova.altura),
+    [adv],
+    mundo
+  );
+  // O alvo final do caminho pode ter saído da janela (ou mudado de árvore).
+  const mirado = corpo.miraFinalId;
+  if (mirado && !alvos.some((a) => a.id === mirado)) {
+    corpo.miraFinalId = '';
+  }
+  cenaJanela?.atualizar(nova, novoMundo, vegetacao);
+  particulas?.definirCopas(copasParaParticulas(vegetacao));
+  atualizarUrl();
+  console.log('GALAPAGO_JANELA', {
+    origem: origemMundo,
+    deslocamento: [dx, dz],
+    corpo: [Number(corpo.pos.x.toFixed(1)), Number(corpo.pos.y.toFixed(1))],
+    alvos: alvos.length,
+    ms: Number((performance.now() - inicioTroca).toFixed(1)),
+  });
 }
 
 function toggleHostil(): void {
@@ -478,7 +612,8 @@ function makeAdvView(): THREE.Group {
 function syncViews(dt: number): void {
   if (!world || !mundo || !corpo || !adv || !advView) return;
   const local = localDe(corpo.pos);
-  const y = GROUND_Y + corpo.z / PX;
+  const chaoY = alturaChaoEm({ x: local.x, z: local.y });
+  const y = chaoY + corpo.z / PX;
   world.wolf.root.position.set(local.x, y - world.wolf.foot, local.y);
   world.wolf.root.rotation.y = Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y);
   // ANDAR NÃO É SÓ ROTA (2026-11-29): a inércia de chegada, a perseguição e o
@@ -511,7 +646,7 @@ function syncViews(dt: number): void {
   world.wolf.mixer.update(dt);
 
   const al = localDe(adv.pos);
-  advView.position.set(al.x, GROUND_Y - 0.08, al.y);
+  advView.position.set(al.x, alturaChaoEm({ x: al.x, z: al.y }) - 0.08, al.y);
   advView.visible = !adv.oculto();
   if (advMat) {
     advMat.color.set(adv.hostil ? '#c94f3d' : '#b65b4a');
@@ -523,7 +658,7 @@ function syncViews(dt: number): void {
   // trecho que falta. Caminhos longos mostram o destino; a mola abaixo evita
   // que arrancadas/recuos sacudam a vista.
   let fx = local.x;
-  let fy = GROUND_Y + 0.55;
+  let fy = chaoY + 0.55;
   let fz = local.y;
   if (corpo.traco.length >= 2 && (corpo.emRota() || gestos?.desenhando())) {
     const total = comprimentoTraco(corpo.traco);
@@ -533,7 +668,7 @@ function syncViews(dt: number): void {
       const ahead = pontoEm(corpo.traco, Math.min(total, corpo.tracoT + leadPx));
       if (ahead) {
         const al = localDe(ahead);
-        const ah = GROUND_Y + 0.55;
+        const ah = alturaChaoEm({ x: al.x, z: al.y }) + 0.55;
         const mistura = 0.62;
         fx = local.x + (al.x - local.x) * mistura;
         fz = local.y + (al.y - local.y) * mistura;
@@ -550,7 +685,7 @@ function syncViews(dt: number): void {
   atualizarOclusao(
     world.oclusao,
     rig.camera.position,
-    oclusaoAlvo.set(local.x, GROUND_Y + 0.5, local.y)
+    oclusaoAlvo.set(local.x, chaoY + 0.5, local.y)
   );
   world.updateSun(rig.focus);
 }
@@ -575,6 +710,9 @@ function loop(now: number): void {
     sincronizarAlvos(alvos, [adv]);
     acc -= FIXED;
   }
+  // O streaming vem DEPOIS do passo (o corpo já se moveu) e ANTES dos efeitos
+  // desta fatia: depósitos, marcas e tiros nascem na janela nova.
+  atualizarJanela();
   corpo.drenarEventos();
   adv.drenarEventos();
   for (const d of corpo.drenarDepositos()) {
@@ -643,12 +781,12 @@ function loop(now: number): void {
     world.grama?.atualizar(et.estacao, climaAgora);
   }
   pathView?.rotateMarker(time);
-  overlays?.update(corpo, adv, alvos, time, (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }), () => GROUND_Y);
+  overlays?.update(corpo, adv, alvos, time, paraCena, (q) => alturaChaoEm(paraCena(q)));
   vento?.avancar(dt);
   if (vento && world) {
     // O clima escala a base do campo; as fontes de habilidade somam por cima.
     vento.ambiente = climaAgora?.vento ?? 1;
-    const u = vento.uniformizar({ x: X0 + corpo.pos.x / PX, y: Z0 + corpo.pos.y / PX });
+    const u = vento.uniformizar(localDe(corpo.pos));
     // A frente de rajada entra na força visual: é ela que faz a copa (e agora
     // o tronco) dar aquele empurrão a cada tantos segundos.
     const rajada = u.frente_total * 1.2 * (0.7 + 0.5 * (climaAgora?.vento ?? 1));
@@ -807,8 +945,7 @@ function onUp(e: PointerEvent): void {
   livePath();
 }
 
-async function boot(): Promise<void> {
-  resize();
+function ligarEntradas(): void {
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 120));
   bar.addEventListener('pointerdown', onBarDown);
@@ -819,104 +956,205 @@ async function boot(): Promise<void> {
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onUp);
+}
 
-  try {
-    cena = await loadCena();
-    world = await buildWorld(scene, cena);
-    mundo = Mundo.criar(cena.mundo as unknown as MundoDados, terrenosJson as unknown as Terrenos);
-    // Superfície do chão (C4): as copas da cena dão a exposição estática da
-    // neve (sob copa acumula menos) e a grade nasce na mesma resolução do
-    // splat. O campo `copa` da cena está em px (46), então o raio em unidades
-    // é (copa/32)/2, com 15% de folga na borda.
-    const copas: CopaCenario[] = [];
-    for (const o of mundo.objetos) {
-      if (o.tipo !== 'arvore') continue;
-      const copa = Number((o as { copa?: number }).copa ?? 0);
-      if (!(copa > 0)) continue;
-      copas.push({
-        x: X0 + o.celula[0] + 0.5,
-        z: Z0 + o.celula[1] + 0.5,
-        raio: (copa / PX / 2) * 1.15,
-      });
-    }
-    superficie = new Superficie(superficieJson as never, {
-      largura: mundo.largura,
-      altura: mundo.alturaGrade,
-      celulas: mundo.celulas,
-      copas,
+/**
+ * Sistemas que NÃO dependem da cena: clima, céu, partículas, vento, HUD, gestos,
+ * overlays e o laço. Os dois caminhos (cena exportada e janela procedural)
+ * entregam `world`, `mundo`, `corpo`, `adv`, `alvos` e `superficie`; daqui para
+ * frente é o mesmo jogo.
+ */
+function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: number }[]): void {
+  if (!world || !mundo || !corpo || !adv) return;
+  gestos = new Gestos(gestosJson.limiares as never);
+  advView = makeAdvView();
+  overlays = new Overlays(scene);
+  pathView = new PathView(scene);
+  world.path.mesh.visible = false;
+
+  // TERRENO (regra da C4 LIGADA): a superfície fala em unidades de MUNDO e o
+  // corpo, em px da SIM. O adaptador lê `superficie` e `origemMundo` VIVOS, então
+  // o streaming troca a janela sem recriar o corpo nem religar a regra.
+  corpo.terreno = {
+    fatorVelocidade: (x, y) =>
+      superficie ? superficie.fatorVelocidade(origemMundo.x + x / PX, origemMundo.y + y / PX) : 1,
+    ganhoEnergia: (x, y) =>
+      superficie ? superficie.ganhoEnergia(origemMundo.x + x / PX, origemMundo.y + y / PX) : 0,
+  };
+
+  tempo = new Tempo(calendarioJson as never, { segundos: 9 * 3600 });
+  tempo.definirVelocidade(velocidade);
+  clima = new Clima(climaJson as never);
+  opcoesClima = opcoesDeForcar(climaJson as never);
+  ceu = new Ceu(scene, world, calendarioJson as never, world.nuvens);
+  particulas = new Particulas(scene, particulasJson as never);
+  if (copas) particulas.definirCopas(copas);
+  particulas.definirModo(modoParticulas);
+  vento = new Vento(ventoJson as never);
+
+  hud.setHostil(adv.hostil);
+  hud.setPuloAuto(corpo.puloAuto);
+  hud.setCameraAuto(cameraAuto);
+  hud.setVelocidade(velocidade);
+  hud.setParticulas(modoParticulas);
+  hud.setClimaForcado(null);
+  const inicial = tempo.estado();
+  hud.setRelogio(`${formatarHora(inicial.hora)} · ${inicial.nomeEstacao}`, inicial.nomeFaseLua);
+
+  const local = localDe(corpo.pos);
+  rig.focusOn(local.x, alturaChaoEm({ x: local.x, z: local.y }) + 0.55, local.y);
+
+  (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = {
+    corpo,
+    world,
+    rig,
+    adv,
+    pathView,
+    tempo,
+    clima,
+    ceu,
+    particulas,
+    get mundo() {
+      return mundo;
+    },
+    get alvos() {
+      return alvos;
+    },
+    get superficie() {
+      return superficie;
+    },
+    get agua() {
+      return agua;
+    },
+    chao: world.chao,
+    grama: world.grama,
+    relevo: world.relevo,
+    folhagem: world.folhagem,
+    oclusao: world.oclusao,
+    get cameraAuto() {
+      return cameraAuto;
+    },
+    get velocidade() {
+      return velocidade;
+    },
+    get gerente() {
+      return gerente;
+    },
+    get janela() {
+      return mapaJanela;
+    },
+    get cenaJanela() {
+      return cenaJanela;
+    },
+    get vegetacao() {
+      return cenaJanela?.vegetacao ?? null;
+    },
+    get origem() {
+      return { x: origemMundo.x, y: origemMundo.y };
+    },
+    get semente() {
+      return gerente?.semente ?? null;
+    },
+    get mundoModo() {
+      return mundoAntigo ? 'antigo' : 'chunks';
+    },
+  };
+  document.getElementById('loading')?.classList.add('off');
+  console.log('GALAPAGO_PORT_READY', {
+    modo: mundoAntigo ? 'antigo' : 'chunks',
+    cena: cena ? 'detalhada' : 'chunks',
+    start: corpo.pos,
+    alvos: alvos.length,
+    origem: origemMundo,
+    semente: gerente?.semente ?? null,
+  });
+  requestAnimationFrame(loop);
+}
+
+/** Caminho ANTIGO (`?mundo=antigo`): cena exportada do Godot + `buildWorld`. */
+async function bootCenaExportada(): Promise<void> {
+  cena = await loadCena();
+  world = await buildWorld(scene, cena);
+  mundo = Mundo.criar(cena.mundo as unknown as MundoDados, TERRENOS);
+  origemMundo = { x: X0, y: Z0 };
+  // Superfície do chão (C4): as copas da cena dão a exposição estática da
+  // neve (sob copa acumula menos) e a grade nasce na mesma resolução do
+  // splat. O campo `copa` da cena está em px (46), então o raio em unidades
+  // é (copa/32)/2, com 15% de folga na borda.
+  const copas: CopaCenario[] = [];
+  for (const o of mundo.objetos) {
+    if (o.tipo !== 'arvore') continue;
+    const copa = Number((o as { copa?: number }).copa ?? 0);
+    if (!(copa > 0)) continue;
+    copas.push({
+      x: X0 + o.celula[0] + 0.5,
+      z: Z0 + o.celula[1] + 0.5,
+      raio: (copa / PX / 2) * 1.15,
     });
-    corpo = new Corpo(acoesJson as unknown as Defs);
-    // TERRENO (regra da C4 LIGADA): a superfície fala em unidades de MUNDO e o
-    // corpo, em px da SIM. O adaptador só converte as unidades — a regra de
-    // neve/trilha continua morando na sim (`superficie.ts`).
-    const sup = superficie;
-    if (sup) {
-      corpo.terreno = {
-        fatorVelocidade: (x, y) => sup.fatorVelocidade(X0 + x / PX, Z0 + y / PX),
-        ganhoEnergia: (x, y) => sup.ganhoEnergia(X0 + x / PX, Z0 + y / PX),
-      };
-    }
-    const inicio = mundo.centro({ x: cena.mundo.inicio[0], y: cena.mundo.inicio[1] });
-    corpo.pos = { ...inicio };
-    adv = new Adversario(7, { x: 0, y: 0, w: 46 * PX, h: 62 * PX }, adversarioJson as never);
-    const ac = cena.mundo.adversarios?.[0]?.celula ?? [20, 20];
-    adv.pos = mundo.centro({ x: ac[0], y: ac[1] });
-    alvos = montarAlvos(cena.mundo.objetos ?? [], [adv], mundo);
-    gestos = new Gestos(gestosJson.limiares as never);
-    advView = makeAdvView();
-    overlays = new Overlays(scene);
-    pathView = new PathView(scene);
-    world.path.mesh.visible = false;
-    tempo = new Tempo(calendarioJson as never, { segundos: 9 * 3600 });
-    tempo.definirVelocidade(velocidade);
-    clima = new Clima(climaJson as never);
-    opcoesClima = opcoesDeForcar(climaJson as never);
-    ceu = new Ceu(scene, world, calendarioJson as never, world.nuvens);
-    particulas = new Particulas(scene, particulasJson as never);
-    particulas.definirModo(modoParticulas);
-    vento = new Vento(ventoJson as never);
-    agua = aguaMapa(aguaJson as never);
-    waterView = new WaterView(scene, agua, X0, Z0);
-    // A cena detalhada já traz o riacho desenhado; o campo de água fica só na sim.
-    waterView.mesh.visible = false;
-    hud.setHostil(adv.hostil);
-    hud.setPuloAuto(corpo.puloAuto);
-    hud.setCameraAuto(cameraAuto);
-    hud.setVelocidade(velocidade);
-    hud.setParticulas(modoParticulas);
-    hud.setClimaForcado(null);
-    const inicial = tempo.estado();
-    hud.setRelogio(`${formatarHora(inicial.hora)} · ${inicial.nomeEstacao}`, inicial.nomeFaseLua);
-    const local = localDe(corpo.pos);
-    rig.focusOn(local.x, GROUND_Y + 0.55, local.y);
-    (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = {
-      corpo,
-      mundo,
-      world,
-      rig,
-      adv,
-      alvos,
-      pathView,
-      tempo,
-      clima,
-      ceu,
-      particulas,
-      superficie,
-      chao: world.chao,
-      grama: world.grama,
-      relevo: world.relevo,
-      folhagem: world.folhagem,
-      oclusao: world.oclusao,
-      get cameraAuto() {
-        return cameraAuto;
-      },
-      get velocidade() {
-        return velocidade;
-      },
-    };
-    document.getElementById('loading')?.classList.add('off');
-    console.log('GALAPAGO_PORT_READY', { start: corpo.pos, alvos: alvos.length });
-    requestAnimationFrame(loop);
+  }
+  superficie = new Superficie(superficieJson as never, {
+    largura: mundo.largura,
+    altura: mundo.alturaGrade,
+    celulas: mundo.celulas,
+    copas,
+  });
+  corpo = new Corpo(acoesJson as unknown as Defs);
+  const inicio = mundo.centro({ x: cena.mundo.inicio[0], y: cena.mundo.inicio[1] });
+  corpo.pos = { ...inicio };
+  adv = new Adversario(7, { x: 0, y: 0, w: 46 * PX, h: 62 * PX }, adversarioJson as never);
+  const ac = cena.mundo.adversarios?.[0]?.celula ?? [20, 20];
+  adv.pos = mundo.centro({ x: ac[0], y: ac[1] });
+  alvos = montarAlvos(cena.mundo.objetos ?? [], [adv], mundo);
+  agua = aguaMapa(aguaJson as never);
+  waterView = new WaterView(scene, agua, X0, Z0);
+  // A cena detalhada já traz o riacho desenhado; o campo de água fica só na sim.
+  waterView.mesh.visible = false;
+  iniciarSistemas();
+}
+
+/**
+ * Caminho NOVO (padrão): mundo procedural em chunks. A semente e o canto vêm da
+ * URL; o selo mundial escolhe o início e o resto é a janela + `Mundo` + cena.
+ */
+async function bootJanela(): Promise<void> {
+  const semente = sementeDaBusca(location.search);
+  const origemUrl = origemDaBusca(location.search);
+  gerente = new GerenciadorJanela(...(origemUrl ?? origemDoSelo(semente)), semente);
+  mapaJanela = gerente.mapa;
+  origemMundo = { x: mapaJanela.origem[0], y: mapaJanela.origem[1] };
+
+  const vegetacao = gerarVegetacao(mapaJanela);
+  mundo = mundoDaJanela(mapaJanela, TERRENOS, vegetacao);
+  superficie = superficieDaJanela(mapaJanela, vegetacao);
+  corpo = new Corpo(acoesJson as unknown as Defs);
+  const celula = celulaInicial(mapaJanela, mundo, semente);
+  corpo.pos = { ...mundo.centro(celula) };
+
+  adv = new Adversario(
+    7,
+    { x: 0, y: 0, w: mapaJanela.largura * PX, h: mapaJanela.altura * PX },
+    adversarioJson as never
+  );
+  adv.pos = mundo.centro(celulaAdversario(mapaJanela, mundo, celula, vegetacao));
+  alvos = montarAlvos(
+    alvosDaJanela(mapaJanela.origem, vegetacao, mapaJanela.largura, mapaJanela.altura),
+    [adv],
+    mundo
+  );
+
+  world = await construirCenaJanela(scene, mapaJanela, mundo, { inicio: corpo.pos });
+  cenaJanela = world as CenaJanela;
+  agua = campoAguaDaJanela(mapaJanela, aguaJson);
+  atualizarUrl();
+  iniciarSistemas(copasParaParticulas(vegetacao));
+}
+
+async function boot(): Promise<void> {
+  resize();
+  ligarEntradas();
+  try {
+    if (mundoAntigo) await bootCenaExportada();
+    else await bootJanela();
   } catch (err) {
     console.error(err);
     const el = document.getElementById('loading');

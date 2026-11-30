@@ -51,6 +51,11 @@ export interface Arvore {
   z: number;
   yaw: number;
   escala: number;
+  /**
+   * Nível de jogo da célula (0..8), quando a árvore vem de outro gerador (a
+   * janela procedural). Ausente = altura lida da `Mundo`, como no mapa fixo.
+   */
+  nivel?: number;
   especie?: Especie;
   variante?: number;
   altura?: number;

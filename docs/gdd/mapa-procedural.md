@@ -7,13 +7,14 @@
 > valendo o modelo de altura, os quatro biomas, as quatro camadas de transição
 > e o método de validação.
 >
-> **F0 a F5 implementadas (2026-11-30):** kernel em `web/src/sim/mapa/`
+> **F0 a F6 implementadas (2026-11-30):** kernel em `web/src/sim/mapa/`
 > (`ruido`, `campo`, `chunk`, `janela`, `gerenciador`, `vegetacao`, `andarilho`,
 > `save`, `semente`), `Mundo` com `origem`/`alturas`, cotas globais de bioma,
 > início por selo, cena 3D de debug, vegetação/POIs, água com espuma, save
 > versionado e semente na URL. A **F5** já põe um lobo jogável no mundo em
-> chunks (`jogo-chunks.html`), com colisão e rebase. O `main` do jogo continua
-> com a cena exportada; falta trocar a cena/clima/gestos por essa base.
+> chunks (`jogo-chunks.html`), com colisão e rebase. A **integração no `main`**
+> foi feita na F6 (2026-11-30): o jogo abre na janela procedural por padrão e a
+> cena exportada continua atrás de `?mundo=antigo`.
 >
 > **Estado:** estudo. **Não é contrato, não autoriza implementação e não entra
 > na fila por existir.** A fila é a lista única de planos confirmados
@@ -42,9 +43,9 @@
   mapa inteiro em arrays e o código usa `X0/Z0/MAP` fixos. A fatia mais arriscada
   é dar **origem e janela** à `Mundo` e rebasear as posições quando a janela
   anda — sem tocar na regra de andar/pular.
-- **Estimativa: 7 a 12 fatias** (F0 kernel de chunk, F1 biomas/altitude, F2
-  streaming/malha, F3 vegetação/POIs, F4 água/save). As decisões que faltam
-  estão no fim.
+- **F0 a F6 entregues** (kernel, biomas/altitude, streaming/malha, vegetação/
+  POIs, água/save e a integração no `main`). O que falta é desempenho do shift,
+  tela de save e rio por spline — os limites da F6 no §10.
 
 ## 1. O que existe hoje (medido no código)
 
@@ -745,8 +746,52 @@ A F5 deu o **primeiro passo da integração**: uma fatia jogável separada.
 
 **Limite:** a F5 não tem gestos, clima, superfície, HUD nem a cena rica do
 jogo; é o laço mundo → colisão → ator → câmera → streaming. O `main` não foi
-tocado. A integração completa é trocar `buildWorld`/`cena.json` por essa base e
-levar junto superfície, água, clima e gestos — a próxima fatia.
+tocado nessa fatia.
+
+A F6 fechou a **integração no jogo** (2026-11-30):
+
+- [`web/src/mundo_chunks.ts`](../../web/src/mundo_chunks.ts) — construtor da cena
+  da janela: terreno em blocos com o material do `chao_view` (splat, detalhe,
+  tinta e sombra de nuvem), casca de relevo, grama volumétrica, mata/POIs por
+  `gerarVegetacao`, mar com `construirTexturaMar`, lobo por `carregarLobo`.
+  Devolve um `World` compatível; `atualizar` reconstrói só o conteúdo da janela,
+  sem recriar lobo, sol, vento ou nuvens.
+- [`web/src/main.ts`](../../web/src/main.ts) — o caminho **padrão** abre
+  `?semente=N` (`seed` e `x`/`z` também), gera a janela e a `Mundo` com os
+  troncos da vegetação, põe o corpo no selo/início e o adversário num POI ou
+  célula andável. O caminho antigo (`cena.json` + `buildWorld`) fica em
+  `?mundo=antigo`.
+- **Streaming**: `GerenciadorJanela` no laço; ao andar a 16 células da borda a
+  janela desliza e o `main` rebaseia corpo, adversário, traço, rota, marcas,
+  tiros e depósitos (`Corpo.rebasear`/`Adversario.rebasear`). O `Mundo`, a
+  `Superficie`, o campo de água e os alvos são regenerados; a cena troca o
+  conteúdo. A cena é desenhada em coordenada de MUNDO, então o foco da câmera
+  não pula: o mesmo ponto continua no mesmo lugar.
+- **Colisão**: os troncos da vegetação entram em `Mundo.objetos` e bloqueiam a
+  célula; água (`~`) e falésia (> 0,5 nível) continuam barrando. Os alvos vêm
+  das árvores e dos POIs (`alvosDaJanela`).
+- **Alturas**: a grama usa `campoAltura(..., { niveis })` — nível POR CÉLULA da
+  janela, não a altura fixa do símbolo —, então nasce no piso certo em rampa e
+  montanha.
+- **Semente/origem**: a URL é sincronizada a cada shift (`semente`, `x`, `z`), e
+  recarregar o link reconstrói a mesma janela.
+- **Testes**: `web/tests/mundo_chunks.test.ts` (14) cobre origem/selo, início
+  andável, bloqueio por árvore e água, alvos, superfície no canto do splat,
+  campo de água, altura por nível, terreno sem saia, mata e rebase. Total:
+  **425 testes**.
+- **Smoke no navegador** (headless, WebGL perde contexto): `?semente=42` não
+  busca `cena.json`; o HUD marca 30–60 fps; um gesto andou ~290 px e a câmera
+  ficou a ~0,5 do corpo; caminhando até a borda a origem foi de `-48,80` para
+  `-32,80`, com salto de mundo ≤ 0,12 unidade e a célula continuou andável;
+  árvore e água bloquearam. `?mundo=antigo` continua carregando `cena.json`.
+
+**Limite da F6:** a reconstrução da janela é **síncrona**. Medido no navegador
+headless ~0,4–0,5 s por shift (0,39 s e 0,46 s nas duas medições; grama
+~0,32 s, terreno ~0,05 s, mata ~0,02 s, superfície ~0,01 s depois da otimização
+das copas). Não há worker, prefetch,
+time-slice nem pool de grama — a próxima fatia precisa disso para o shift não
+engasgar no aparelho. O save ainda não tem tela e as edições não entram na
+vegetação; o rio por spline continua fora.
 
 ## 11. Fatias (roadmap)
 
@@ -758,11 +803,11 @@ levar junto superfície, água, clima e gestos — a próxima fatia.
 | **F3 — vegetação e POIs** ✅ | árvores/grama por janela, margem de 2 células, clareiras e POIs | 250 árvores/9.176 tufos na janela do selo; 8 testes; sobreposição idêntica | **feita em 2026-11-30 (sem pool)** |
 | **F4 — água, save e semente** ✅ | textura de mar, espuma, areia molhada, save versionado e semente na URL | 407 testes; semente 42 reconstrói a janela; mar/espuma testados | **feita em 2026-11-30 (sem rio)** |
 | **F5 — fatia jogável** ✅ | lobo, câmera, colisão da `Mundo` e rebase da janela | 60 fps; shift de origem com rebase do ator; 4 testes de passo | **feita em 2026-11-30 (sem clima/gestos)** |
+| **F6 — integração no jogo** ✅ | `main` na janela; cena exportada em `?mundo=antigo`; streaming com rebase; superfície/grama/água/POIs/alvos | sem `cena.json` no caminho padrão; smoke de gesto e borda; 425 testes | **feita em 2026-11-30 (shift síncrono)** |
 
 Cada fatia é um pacote de sessão; não é para começar sem o operador escolher.
-A integração completa no jogo (trocar `main`/`buildWorld`/`cena.json` pela
-janela e levar clima, superfície e gestos) continua sendo uma fatia própria;
-a F5 entrega a base jogável.
+A integração no jogo foi entregue na F6; o que falta é desempenho do shift
+(worker/prefetch/time-slice e pool de grama), a tela de save e o rio por spline.
 
 ## 12. Riscos
 

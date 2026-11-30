@@ -276,6 +276,25 @@ export class Particulas {
     if (modo === 'ligado') this.escala = 1;
   }
 
+  /**
+   * Troca as copas usadas pela cobertura (folha nasce/abafa sob a árvore).
+   *
+   * No mundo em chunks a vegetação é da JANELA, não do mapa fixo: o `main`
+   * chama isto a cada deslocamento com as árvores da janela nova. As posições
+   * são de MUNDO, as mesmas do foco da câmera.
+   */
+  definirCopas(lista: readonly { x: number; z: number; raio: number; topo?: number }[]): void {
+    this.copas.length = 0;
+    for (const a of lista) {
+      this.copas.push({
+        x: a.x,
+        z: a.z,
+        raio: Math.max(0, a.raio),
+        topo: Number.isFinite(a.topo) ? (a.topo as number) : 0,
+      });
+    }
+  }
+
   get modoAtual(): ModoParticulas {
     return this.modo;
   }

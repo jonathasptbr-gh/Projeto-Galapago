@@ -624,6 +624,12 @@ export interface GramaOpcoes {
   terrenos?: unknown;
   /** Y do nível 1 (chão andável). A cena detalhada tem 0; a gerada, 0,4. */
   yNivel1?: number;
+  /**
+   * Nível por célula (linhas `z`) da janela procedural. Vence a legenda: uma
+   * célula `,` pode estar no nível 1 ou 8, e a grama precisa nascer no piso
+   * certo. Mar (0) fica sem dado.
+   */
+  niveis?: number[][];
 }
 
 /**
@@ -679,6 +685,7 @@ export function criarGrama(
   const alturaCampo = campoAltura(celulas, opcoes.terrenos, {
     origem,
     yNivel1: opcoes.yNivel1,
+    niveis: opcoes.niveis,
   });
   const bloqueio = bloqueioGrama(celulas);
   /** Y do plantio: o piso do terreno 2 cm abaixo, para a base não flutuar. */

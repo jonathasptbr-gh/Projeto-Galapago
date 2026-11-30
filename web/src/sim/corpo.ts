@@ -508,6 +508,34 @@ export class Corpo {
     return d;
   }
 
+  /**
+   * REBASE DA JANELA (streaming): desloca TODAS as posições locais em px.
+   *
+   * Quando a janela procedural anda `delta` células, a `Mundo` muda de origem e
+   * o mesmo ponto de mundo passa a ter `-delta` células de coordenada local. O
+   * corpo, o traço, a rota, as marcas, os tiros e os depósitos são rebaseados
+   * juntos — nenhum efeito fica para trás. A posição de MUNDO não muda.
+   */
+  rebasear(dxPx: number, dzPx: number): void {
+    if (!Number.isFinite(dxPx) || !Number.isFinite(dzPx)) return;
+    const mexer = (p: Vec2): void => {
+      p.x -= dxPx;
+      p.y -= dzPx;
+    };
+    mexer(this.pos);
+    for (const p of this.traco) mexer(p);
+    for (const p of this.rota) mexer(p);
+    for (const m of this.marcas) mexer(m.ponto);
+    for (const e of this.efeitos) mexer(e.pos);
+    for (const d of this.depositos) mexer(d.pos);
+    mexer(this._autoDestino);
+    mexer(this._cargaDestino);
+    this._escavarCelula = {
+      x: this._escavarCelula.x - dxPx / 32,
+      y: this._escavarCelula.y - dzPx / 32,
+    };
+  }
+
   /** A criatura está atordoada (não obedece comando e não anda)? */
   atordoado(): boolean {
     return this.atordoadoT > 0;

@@ -154,6 +154,21 @@ export interface TerrenoGerado {
   triangulos: number;
 }
 
+export interface OpcoesTerreno {
+  /** Canto de MUNDO do canto local `[0,0]`. Padrão: o mapa fixo (`X0, Z0`). */
+  origem?: [number, number];
+  /** Material a usar (o `chao_view` precisa do mesmo material do chão). */
+  material?: THREE.Material;
+  /**
+   * Desce parede na BORDA da grade até o fundo? No mapa fixo, sim (fecha o
+   * mundo). Na janela procedural, não: a borda é corte de streaming, não
+   * falésia, e o mar/névoa escondem o fim.
+   */
+  saia?: boolean;
+  /** Chão de fundo sob a grade (idem: o mapa fixo fecha por baixo). */
+  fundo?: boolean;
+}
+
 /**
  * Terreno em blocos: um topo plano por célula na altura do nível + paredes
  * verticais em cada aresta onde o vizinho é mais baixo (ou onde acaba o mapa).
@@ -164,7 +179,12 @@ export interface TerrenoGerado {
  * material por terreno). A cor do topo é calculada na posição do vértice, então
  * células vizinhas compartilham a cor da aresta e o chão não vira xadrez.
  */
-export function construirTerreno(mundo: Mundo): TerrenoGerado {
+export function construirTerreno(mundo: Mundo, opcoes: OpcoesTerreno = {}): TerrenoGerado {
+  const origem = opcoes.origem ?? [X0, Z0];
+  const ox = origem[0];
+  const oz = origem[1];
+  const saia = opcoes.saia !== false;
+  const fundo = opcoes.fundo !== false;
   const pos: number[] = [];
   const nor: number[] = [];
   const cor: number[] = [];
@@ -201,9 +221,9 @@ export function construirTerreno(mundo: Mundo): TerrenoGerado {
     for (let cx = 0; cx < mundo.largura; cx++) {
       const chave = linha[cx] ?? ',';
       const h = mundo.altura({ x: cx, y: cz }) * ALTURA_NIVEL;
-      const x0 = X0 + cx;
+      const x0 = ox + cx;
       const x1 = x0 + 1;
-      const z0 = Z0 + cz;
+      const z0 = oz + cz;
       const z1 = z0 + 1;
 
       // Topo: dois triângulos, cor por canto (suave entre células).
@@ -216,28 +236,28 @@ export function construirTerreno(mundo: Mundo): TerrenoGerado {
 
       // Parede da aresta SUL (z = z0), quando o vizinho de trás é mais baixo.
       const hSul = alturaVizinha(cx, cz - 1);
-      if (hSul < h - 1e-6) {
+      if ((saia || cz > 0) && hSul < h - 1e-6) {
         corDaParede(chave, x0 + 0.5, z0, COR_A);
         tri(x0, hSul, z0, x0, h, z0, x1, hSul, z0, COR_A, COR_A, COR_A);
         tri(x0, hSul, z0, x1, h, z0, x1, hSul, z0, COR_A, COR_A, COR_A);
       }
       // Parede da aresta NORTE (z = z1).
       const hNorte = alturaVizinha(cx, cz + 1);
-      if (hNorte < h - 1e-6) {
+      if ((saia || cz + 1 < mundo.alturaGrade) && hNorte < h - 1e-6) {
         corDaParede(chave, x0 + 0.5, z1, COR_A);
         tri(x1, hNorte, z1, x1, h, z1, x0, hNorte, z1, COR_A, COR_A, COR_A);
         tri(x1, hNorte, z1, x0, h, z1, x0, hNorte, z1, COR_A, COR_A, COR_A);
       }
       // Parede da aresta OESTE (x = x0).
       const hOeste = alturaVizinha(cx - 1, cz);
-      if (hOeste < h - 1e-6) {
+      if ((saia || cx > 0) && hOeste < h - 1e-6) {
         corDaParede(chave, x0, z0 + 0.5, COR_A);
         tri(x0, hOeste, z1, x0, h, z1, x0, hOeste, z0, COR_A, COR_A, COR_A);
         tri(x0, hOeste, z1, x0, h, z0, x0, hOeste, z0, COR_A, COR_A, COR_A);
       }
       // Parede da aresta LESTE (x = x1).
       const hLeste = alturaVizinha(cx + 1, cz);
-      if (hLeste < h - 1e-6) {
+      if ((saia || cx + 1 < mundo.largura) && hLeste < h - 1e-6) {
         corDaParede(chave, x1, z0 + 0.5, COR_A);
         tri(x1, hLeste, z0, x1, h, z0, x1, hLeste, z1, COR_A, COR_A, COR_A);
         tri(x1, hLeste, z0, x1, h, z1, x1, hLeste, z1, COR_A, COR_A, COR_A);
@@ -246,13 +266,15 @@ export function construirTerreno(mundo: Mundo): TerrenoGerado {
   }
 
   // Chão de fundo: se alguma aresta deixar ver por baixo, aparece terra, não o céu.
-  const bx0 = X0;
-  const bx1 = X0 + mundo.largura;
-  const bz0 = Z0;
-  const bz1 = Z0 + mundo.alturaGrade;
-  COR_A.set('#3a2c1d');
-  tri(bx0, Y_FUNDO, bz0, bx0, Y_FUNDO, bz1, bx1, Y_FUNDO, bz1, COR_A, COR_A, COR_A);
-  tri(bx0, Y_FUNDO, bz0, bx1, Y_FUNDO, bz1, bx1, Y_FUNDO, bz0, COR_A, COR_A, COR_A);
+  if (fundo) {
+    const bx0 = ox;
+    const bx1 = ox + mundo.largura;
+    const bz0 = oz;
+    const bz1 = oz + mundo.alturaGrade;
+    COR_A.set('#3a2c1d');
+    tri(bx0, Y_FUNDO, bz0, bx0, Y_FUNDO, bz1, bx1, Y_FUNDO, bz1, COR_A, COR_A, COR_A);
+    tri(bx0, Y_FUNDO, bz0, bx1, Y_FUNDO, bz1, bx1, Y_FUNDO, bz0, COR_A, COR_A, COR_A);
+  }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -260,7 +282,8 @@ export function construirTerreno(mundo: Mundo): TerrenoGerado {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3));
   geo.computeBoundingSphere();
 
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const material = opcoes.material ?? new THREE.MeshLambertMaterial({ vertexColors: true });
+  const mesh = new THREE.Mesh(geo, material);
   mesh.name = 'terreno_gerado';
   mesh.receiveShadow = true;
   mesh.castShadow = false;
@@ -579,17 +602,30 @@ function contaTriangulos(geo: THREE.BufferGeometry): number {
  * e troncos caídos recebem a neve do chão (`neve_objetos.ts`); sem eles o
  * material fica exatamente como era antes desta fatia.
  */
+export interface OpcoesMata {
+  /** Lista de árvores; padrão = a mata fixa de `natureza.arvores()`. */
+  arvores?: Arvore[];
+  /** Canto de MUNDO do mapa (para achar a célula da árvore). */
+  origem?: [number, number];
+  /** Pedras de margem do rio (mapa fixo). */
+  rochas?: boolean;
+  /** Troncos caídos fixos do mapa NATUREZA. */
+  troncosCaidos?: boolean;
+}
+
 export function construirMata(
   mundo: Mundo,
   wind: WindUniforms,
   folhagem?: UniformesFolhagem,
   chao?: ChaoUniforms,
-  oclusao?: UniformesOclusao
+  oclusao?: UniformesOclusao,
+  opcoes: OpcoesMata = {}
 ): MataGerada {
   const grupo = new THREE.Group();
   grupo.name = 'mata_gerada';
 
-  const lista = arvores(SEMENTE);
+  const lista = opcoes.arvores ?? arvores(SEMENTE);
+  const origem = opcoes.origem ?? [X0, Z0];
   const troncoGeo = new THREE.CylinderGeometry(0.16, 0.24, 1, 6, 1, false);
   troncoGeo.translate(0, 0.5, 0); // base do cilindro na origem, cresce para +Y
   const copaGeo = new THREE.IcosahedronGeometry(1, 0);
@@ -627,7 +663,10 @@ export function construirMata(
   for (let i = 0; i < lista.length; i++) {
     const a = lista[i];
     const especie: Especie = a.especie ?? 'mata';
-    const baseY = mundo.altura(celulaLocal(a.x, a.z)) * ALTURA_NIVEL;
+    const baseY =
+      typeof a.nivel === 'number' && Number.isFinite(a.nivel)
+        ? a.nivel * ALTURA_NIVEL
+        : mundo.altura({ x: Math.floor(a.x - origem[0]), y: Math.floor(a.z - origem[1]) }) * ALTURA_NIVEL;
     const esc = a.escala ?? 1;
     const alturaArvore = 0.9 + 0.2 * (a.altura ?? 1);
     const larguraArvore = 0.9 + 0.2 * (a.largura ?? 1);
@@ -704,73 +743,77 @@ export function construirMata(
   }
 
   // Pedras pequenas nas margens do rio (determinísticas; nenhuma no leito).
-  const rng = new Rng(SEMENTE + 907);
   const rochas: { x: number; y: number; z: number; sx: number; sy: number; sz: number; cor: THREE.Color }[] = [];
-  for (let tentativa = 0; tentativa < 60 && rochas.length < 26; tentativa++) {
-    const z = rng.range(Z0 + 4, Z0 + ALTURA - 4);
-    const lado = rng.chance(0.5) ? -1 : 1;
-    const x = rioX(z) + lado * rng.range(larguraRio(z) + 0.35, larguraRio(z) + 1.7);
-    if (Math.abs(x - trilhaX(z)) < 1.3) continue;
-    const cel = celulaLocal(x, z);
-    if (cel.x < 0 || cel.y < 0 || cel.x >= mundo.largura || cel.y >= mundo.alturaGrade) continue;
-    if (mundo.celulas[cel.y]?.[cel.x] === '~') continue;
-    const baseY = mundo.altura(cel) * ALTURA_NIVEL;
-    const sx = rng.range(0.18, 0.36);
-    const sy = sx * rng.range(0.6, 0.85);
-    const sz = sx * rng.range(0.8, 1.2);
-    rochas.push({
-      x,
-      y: baseY + sy * 0.4,
-      z,
-      sx,
-      sy,
-      sz,
-      cor: new THREE.Color('#8a8578').multiplyScalar(rng.range(0.82, 1.08)),
-    });
-  }
-
-  if (rochas.length > 0) {
-    const matRocha = new THREE.MeshLambertMaterial({ flatShading: true });
-    if (chao) aplicarNeveNoObjeto(matRocha, chao, superficieJson);
-    if (oclusao) aplicarOclusao(matRocha, oclusao, 'casca');
-    const instRochas = new THREE.InstancedMesh(copaGeo, matRocha, rochas.length);
-    for (let i = 0; i < rochas.length; i++) {
-      const r = rochas[i];
-      pos.set(r.x, r.y, r.z);
-      q.setFromAxisAngle(eixoY, rng.range(0, Math.PI * 2));
-      escala.set(r.sx, r.sy, r.sz);
-      m.compose(pos, q, escala);
-      instRochas.setMatrixAt(i, m);
-      instRochas.setColorAt(i, r.cor);
+  if (opcoes.rochas !== false) {
+    const rng = new Rng(SEMENTE + 907);
+    for (let tentativa = 0; tentativa < 60 && rochas.length < 26; tentativa++) {
+      const z = rng.range(Z0 + 4, Z0 + ALTURA - 4);
+      const lado = rng.chance(0.5) ? -1 : 1;
+      const x = rioX(z) + lado * rng.range(larguraRio(z) + 0.35, larguraRio(z) + 1.7);
+      if (Math.abs(x - trilhaX(z)) < 1.3) continue;
+      const cel = celulaLocal(x, z);
+      if (cel.x < 0 || cel.y < 0 || cel.x >= mundo.largura || cel.y >= mundo.alturaGrade) continue;
+      if (mundo.celulas[cel.y]?.[cel.x] === '~') continue;
+      const baseY = mundo.altura(cel) * ALTURA_NIVEL;
+      const sx = rng.range(0.18, 0.36);
+      const sy = sx * rng.range(0.6, 0.85);
+      const sz = sx * rng.range(0.8, 1.2);
+      rochas.push({
+        x,
+        y: baseY + sy * 0.4,
+        z,
+        sx,
+        sy,
+        sz,
+        cor: new THREE.Color('#8a8578').multiplyScalar(rng.range(0.82, 1.08)),
+      });
     }
-    instRochas.instanceMatrix.needsUpdate = true;
-    if (instRochas.instanceColor) instRochas.instanceColor.needsUpdate = true;
-    instRochas.castShadow = true;
-    instRochas.receiveShadow = true;
-    instRochas.computeBoundingSphere();
-    grupo.add(instRochas);
-    triangulos += contaTriangulos(copaGeo) * rochas.length;
+
+    if (rochas.length > 0) {
+      const matRocha = new THREE.MeshLambertMaterial({ flatShading: true });
+      if (chao) aplicarNeveNoObjeto(matRocha, chao, superficieJson);
+      if (oclusao) aplicarOclusao(matRocha, oclusao, 'casca');
+      const instRochas = new THREE.InstancedMesh(copaGeo, matRocha, rochas.length);
+      for (let i = 0; i < rochas.length; i++) {
+        const r = rochas[i];
+        pos.set(r.x, r.y, r.z);
+        q.setFromAxisAngle(eixoY, rng.range(0, Math.PI * 2));
+        escala.set(r.sx, r.sy, r.sz);
+        m.compose(pos, q, escala);
+        instRochas.setMatrixAt(i, m);
+        instRochas.setColorAt(i, r.cor);
+      }
+      instRochas.instanceMatrix.needsUpdate = true;
+      if (instRochas.instanceColor) instRochas.instanceColor.needsUpdate = true;
+      instRochas.castShadow = true;
+      instRochas.receiveShadow = true;
+      instRochas.computeBoundingSphere();
+      grupo.add(instRochas);
+      triangulos += contaTriangulos(copaGeo) * rochas.length;
+    }
   }
 
   // Troncos caídos: os mesmos do bloqueio da sim (TRONCOS), visíveis no chão.
-  const logGeo = new THREE.CylinderGeometry(0.18, 0.22, 1, 6, 1, false);
-  const matLog = new THREE.MeshLambertMaterial({ color: '#5e4630', flatShading: true });
-  if (chao) aplicarNeveNoObjeto(matLog, chao, superficieJson);
-  if (oclusao) aplicarOclusao(matLog, oclusao, 'casca');
-  for (const t of TRONCOS) {
-    const [x, z, yaw, esc] = t;
-    const comp = COMPRIMENTO_TRONCO * esc;
-    const dir = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-    const baseY = alturaLocal(mundo, x, z);
-    const centro = new THREE.Vector3(x, baseY + 0.22, z).addScaledVector(dir, comp / 2);
-    const log = new THREE.Mesh(logGeo, matLog);
-    log.position.copy(centro);
-    log.quaternion.setFromUnitVectors(eixoY, dir);
-    log.scale.set(1, comp, 1);
-    log.castShadow = true;
-    log.receiveShadow = true;
-    grupo.add(log);
-    triangulos += contaTriangulos(logGeo);
+  if (opcoes.troncosCaidos !== false) {
+    const logGeo = new THREE.CylinderGeometry(0.18, 0.22, 1, 6, 1, false);
+    const matLog = new THREE.MeshLambertMaterial({ color: '#5e4630', flatShading: true });
+    if (chao) aplicarNeveNoObjeto(matLog, chao, superficieJson);
+    if (oclusao) aplicarOclusao(matLog, oclusao, 'casca');
+    for (const t of TRONCOS) {
+      const [x, z, yaw, esc] = t;
+      const comp = COMPRIMENTO_TRONCO * esc;
+      const dir = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      const baseY = alturaLocal(mundo, x, z);
+      const centro = new THREE.Vector3(x, baseY + 0.22, z).addScaledVector(dir, comp / 2);
+      const log = new THREE.Mesh(logGeo, matLog);
+      log.position.copy(centro);
+      log.quaternion.setFromUnitVectors(eixoY, dir);
+      log.scale.set(1, comp, 1);
+      log.castShadow = true;
+      log.receiveShadow = true;
+      grupo.add(log);
+      triangulos += contaTriangulos(logGeo);
+    }
   }
 
   return { grupo, triangulos, arvores: lista.length, copas: copas.length, rochas: rochas.length };
@@ -779,7 +822,7 @@ export function construirMata(
 // --- lobo ------------------------------------------------------------------
 
 /** Cópia do `loadWolf` de `world.ts`, recebendo o início e o chão do mundo gerado. */
-async function carregarLobo(
+export async function carregarLobo(
   scene: THREE.Scene,
   x: number,
   z: number,

@@ -117,6 +117,23 @@ export class Adversario {
     return e;
   }
 
+  /**
+   * REBASE DA JANELA (streaming): desloca a posição local em px, o destino do
+   * vagueio, os perigos e os projéteis. A posição de MUNDO não muda; só a
+   * coordenada local usada pela `Mundo`.
+   */
+  rebasear(dxPx: number, dzPx: number): void {
+    if (!Number.isFinite(dxPx) || !Number.isFinite(dzPx)) return;
+    const mexer = (p: Vec2): void => {
+      p.x -= dxPx;
+      p.y -= dzPx;
+    };
+    mexer(this.pos);
+    mexer(this.destino);
+    for (const p of this.perigos) mexer(p.pos);
+    for (const e of this.efeitos) mexer(e.pos);
+  }
+
   definirHostil(v: boolean): void {
     if (this.hostil === v) return;
     this.hostil = v;

@@ -803,6 +803,13 @@ export interface CampoAlturaOpcoes {
   origem?: [number, number];
   /** Y do chão andável (nível 1). A cena detalhada tem 0; a gerada, 0,4. */
   yNivel1?: number;
+  /**
+   * Nível por célula (linhas `z`, colunas `x`) quando o mapa não tem um nível
+   * fixo por símbolo — o caso da janela procedural, em que `,` cobre níveis
+   * 1..8. Célula com nível 0 (mar) fica sem dado, como o `~`: a água não puxa a
+   * altura do barranco.
+   */
+  niveis?: number[][];
 }
 
 /**
@@ -824,6 +831,7 @@ export function campoAltura(
   if (largura <= 0 || altura <= 0) return campo;
   const { largura: w, altura: h, escala } = campo;
   const reg = registro(legenda);
+  const niveis = Array.isArray(opcoes.niveis) ? opcoes.niveis : null;
   const soma = new Float32Array(w * h);
   const peso = new Float32Array(w * h);
   for (let y = 0; y < h; y++) {
@@ -831,9 +839,18 @@ export function campoAltura(
     const linha = celulas[cy];
     for (let x = 0; x < w; x++) {
       const cx = Math.min(largura - 1, Math.floor(x / escala));
+      const i = y * w + x;
+      if (niveis) {
+        // Janela procedural: o nível é por CÉLULA, não por símbolo. Mar (0) é
+        // sem dado; a terra entra na altura do seu nível.
+        const nivel = niveis[cy]?.[cx];
+        if (!(typeof nivel === 'number' && Number.isFinite(nivel) && nivel > 0)) continue;
+        soma[i] = yNivel1 + (nivel - 1) * ALTURA_NIVEL;
+        peso[i] = 1;
+        continue;
+      }
       const simbolo = typeof linha === 'string' ? linha[cx] ?? '' : '';
       const nivel = nivelDoSimbolo(simbolo, reg);
-      const i = y * w + x;
       if (nivel === null) continue; // água: sem dado
       soma[i] = yNivel1 + (nivel - 1) * ALTURA_NIVEL;
       peso[i] = 1;

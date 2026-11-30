@@ -310,12 +310,49 @@ export class Superficie {
     this.exposicao = new Float32Array(n);
 
     const copas = Array.isArray(mapa?.copas) ? mapa.copas : [];
+    const base = new Float32Array(n);
     for (let j = 0; j < this.alturaTex; j++) {
-      const z = this.cfg.z0 + (j + 0.5) / res;
+      const cz = Math.floor((j + 0.5) / res);
+      const linha = this.celulas[cz];
       for (let i = 0; i < this.larguraTex; i++) {
-        const x = this.cfg.x0 + (i + 0.5) / res;
-        this.exposicao[j * this.larguraTex + i] = this.exposicaoEm(x, z, copas);
+        const cx = Math.floor((i + 0.5) / res);
+        const simbolo = linha?.[cx] ?? '';
+        base[j * this.larguraTex + i] = this.agua.has(simbolo)
+          ? 0
+          : (this.cfg.acumulo.exposicao_simbolo[simbolo] ?? 1);
       }
+    }
+
+    // A cobertura de copa é o MÁXIMO de um disco gaussiano por árvore. Antes
+    // cada texel consultava TODAS as copas (25.600 × 658 árvores na janela do
+    // selo — ~1,1 s no navegador headless). Agora cada copa visita só os texels
+    // do seu raio e escreve na máscara; o resultado é o mesmo, custo ~área.
+    const cobertura = new Float32Array(n);
+    const { larguraTex, alturaTex } = this;
+    for (const copa of copas) {
+      const raio = numero(copa?.raio, 0);
+      if (!(raio > 0)) continue;
+      const cx = numero(copa?.x, 0);
+      const cz = numero(copa?.z, 0);
+      const i0 = Math.max(0, Math.floor((cx - raio - this.cfg.x0) * res));
+      const i1 = Math.min(larguraTex - 1, Math.ceil((cx + raio - this.cfg.x0) * res));
+      const j0 = Math.max(0, Math.floor((cz - raio - this.cfg.z0) * res));
+      const j1 = Math.min(alturaTex - 1, Math.ceil((cz + raio - this.cfg.z0) * res));
+      for (let j = j0; j <= j1; j++) {
+        const z = this.cfg.z0 + (j + 0.5) / res;
+        for (let i = i0; i <= i1; i++) {
+          const x = this.cfg.x0 + (i + 0.5) / res;
+          const d = Math.hypot(x - cx, z - cz);
+          if (!Number.isFinite(d)) continue;
+          const c = smoothstep(raio, raio * 0.65, d);
+          const k = j * larguraTex + i;
+          if (c > cobertura[k]) cobertura[k] = c;
+        }
+      }
+    }
+    const exposicaoCopa = this.cfg.acumulo.exposicao_copa;
+    for (let k = 0; k < n; k++) {
+      this.exposicao[k] = clamp01(base[k] * (1 - (1 - exposicaoCopa) * cobertura[k]));
     }
   }
 
@@ -493,30 +530,6 @@ export class Superficie {
     const a = this.amostrar(x, z);
     if (a.neve > v.neve_funda && a.pegada < v.trilha) return v.ganho_energia;
     return 0;
-  }
-
-  /** Exposição estática da neve num ponto (0 na água, menos sob copa). */
-  private exposicaoEm(x: number, z: number, copas: readonly CopaCenario[]): number {
-    const cx = Math.floor(x - this.cfg.x0);
-    const cz = Math.floor(z - this.cfg.z0);
-    const linha = this.celulas[cz];
-    const simbolo = linha?.[cx] ?? '';
-    if (this.agua.has(simbolo)) return 0;
-
-    const base = this.cfg.acumulo.exposicao_simbolo[simbolo] ?? 1;
-    let cobertura = 0;
-    for (const copa of copas) {
-      const raio = numero(copa?.raio, 0);
-      if (!(raio > 0)) continue;
-      const dx = x - numero(copa?.x, 0);
-      const dz = z - numero(copa?.z, 0);
-      const dist = Math.hypot(dx, dz);
-      if (!Number.isFinite(dist)) continue;
-      const c = smoothstep(raio, raio * 0.65, dist);
-      if (c > cobertura) cobertura = c;
-      if (cobertura >= 1) break;
-    }
-    return clamp01(base * (1 - (1 - this.cfg.acumulo.exposicao_copa) * cobertura));
   }
 
   /** Escreve os quatro canais do texel `k` na textura RGBA. */
