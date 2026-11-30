@@ -1,6 +1,6 @@
 {
  "_leia": "Campo de vento da mata (sim/vento.gd). Forças adimensionais 0–2; distâncias em unidades 3D (1 = 1 célula da sim).",
- "brisa": {"forca": 0.22, "direcao_rad": 0.6, "vaivem_rad": 0.55, "giro_s": 61.0},
+ "brisa": {"forca": 0.22, "direcao_rad": 0.6, "vaivem_rad": 0.25, "giro_s": 120.0},
  "rajada": {"forca": 0.42, "periodo_s": 9.5, "largura": 8.5, "velocidade": 3.2, "percurso": 90.0},
  "vento_forte": {"forca": 0.38, "periodo_s": 57.0, "duracao_s": 6.0},
  "turbulencia": {"forca": 0.09, "escala": 2.2, "velocidade": 1.7},

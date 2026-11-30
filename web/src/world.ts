@@ -284,6 +284,10 @@ function makeWater(scene: THREE.Scene): {
     // Luz vinda do relógio (`ceu_view.ts`): o rio não é Lambert, então sem
     // isso ele ficaria 100% aceso de noite.
     uLuz: { value: new THREE.Color(1, 1, 1) },
+    // Névoa: o shader da água não é Lambert, então ela entra por chunks.
+    fogColor: { value: new THREE.Color(0xffffff) },
+    fogNear: { value: 1 },
+    fogFar: { value: 1000 },
     uShallow: { value: new THREE.Color('#79e0cf') },
     uDeep: { value: new THREE.Color('#147a8c') },
     uFoam: { value: new THREE.Color('#e0f7ee') },
@@ -291,17 +295,22 @@ function makeWater(scene: THREE.Scene): {
   const mat = new THREE.ShaderMaterial({
     uniforms,
     side: THREE.DoubleSide,
+    fog: true,
     vertexShader: `
+      #include <fog_pars_vertex>
       varying vec2 vUv;
       varying vec3 vWorld;
       void main() {
         vUv = uv;
         vec4 w = modelMatrix * vec4(position, 1.0);
         vWorld = w.xyz;
-        gl_Position = projectionMatrix * viewMatrix * w;
+        vec4 mvPosition = viewMatrix * w;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
       }
     `,
     fragmentShader: `
+      #include <fog_pars_fragment>
       uniform float uTime;
       uniform vec3 uLuz;
       uniform vec3 uShallow;
@@ -316,6 +325,7 @@ function makeWater(scene: THREE.Scene): {
         vec3 col = mix(uDeep, uShallow, 0.45 + 0.25 * sin(vWorld.z * 0.7 + uTime * 0.4));
         col = mix(col, uFoam, edge * 0.55 + ripple * 0.10);
         gl_FragColor = vec4(col * uLuz, 1.0);
+        #include <fog_fragment>
       }
     `,
   });

@@ -35,11 +35,18 @@ O vetor num ponto é `dir_base(p)·força_base(p) + Σ frentes + Σ fontes`, com
 
 | camada | o que faz | parâmetros (JSON) |
 |---|---|---|
-| **brisa** | direção que vaivém devagar; força com respiração lenta | `forca` 0,22 · `direcao_rad` 0,6 · `vaivem_rad` 0,55 · `giro_s` 61,0 |
+| **brisa** | direção que vaivém devagar; força com respiração lenta | `forca` 0,22 · `direcao_rad` 0,6 · `vaivem_rad` 0,25 · `giro_s` 120,0 |
 | **rajadas** | bandas gaussianas que viajam na direção do vento, uma a cada período; nascem até 22 unidades a montante, entram/saem suave e morrem após `percurso` | `forca` 0,42 · `periodo_s` 9,5 · `largura` 8,5 · `velocidade` 3,2 · `percurso` 90,0 |
 | **vento forte** | envelope lento (seno) no começo de cada período | `forca` 0,38 · `periodo_s` 57,0 · `duracao_s` 6,0 |
 | **turbulência** | duas ondas espaciais desencontradas no espaço e no tempo | `forca` 0,09 · `escala` 2,2 · `velocidade` 1,7 |
 | **fonte** | empurrão de habilidade, com raio e tempo de vida | `duracao_s` 1,6 · `raio` 4,0 · `teto` 8 |
+
+O **vaivém da brisa** caiu de 0,55 para 0,25 rad e o giro subiu de 61 s para
+120 s (2026-11-29): com o desvio local de ±0,22 rad somado a um seno de ~7 s,
+a direção que o desenho lia trocava de lado rápido demais, e chuva, neve,
+folhas e tronco ficavam inconsistentes. O `uniformizar()` agora devolve a
+direção **ambiente** (sem o desvio local, que continua em `vetor(p)` e
+`direcao(p)`).
 
 O que o código fixa em cada camada:
 

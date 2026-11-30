@@ -295,7 +295,7 @@ calculada no shader, não em JS):
 | sistema | forma | teto | quando |
 |---|---|---|---|
 | chuva | `LineSegments` (risco curto e fino) | 700 | chuva líquida, densidade pela precipitação |
-| neve | `Points` com deriva e gingado | 900 | neve |
+| neve | `Points` com deriva e gingado | 1800 | neve, densidade pela precipitação sólida |
 | folhas | `Points` com textura de folha girando | 600 | outono (muito), primavera (flor), verão (quase nada), inverno (nada) |
 
 O pólen/poeira da primavera ficou para depois: as folhas já cobrem o "tem
@@ -477,6 +477,23 @@ Depois da C3, no aparelho:
   ela que dá o empurrão a cada ~10 s. Medido: força 0,56 → 1,44 numa ventania.
   Limite conhecido: a **sombra** do tronco não acompanha a curva (o passe de
   sombra usa outro material); com 0,3 de amplitude não aparece.
+
+### 8.8 Neblina no rio, neve densa e vento estável (entregue em 2026-11-29)
+
+- **Rio na neblina**: a água é `ShaderMaterial` e não recebia névoa — na
+  neblina ela ficava nítida e clara em cima de um cenário fechado. Entrou a
+  névoa do three (`fog: true` + chunks + uniformes `fogColor/fogNear/fogFar`),
+  a mesma do cenário. Medido com neblina: névoa de 41 a 114, e a água com a
+  névoa ligada.
+- **Neve com intensidade**: teto subiu para 1800 flocos e a contagem segue a
+  precipitação sólida; na nevasca o floco também cresce e cai mais rápido.
+  Medido: 1079 flocos numa neve comum (era ~500).
+- **Vento estável**: o `uniformizar()` devolvia a direção com o desvio local
+  (um seno de ~7 s, ±0,22 rad) — era isso que fazia a chuva e as folhas
+  trocarem de lado o tempo todo. Agora o uniforme devolve a direção
+  **ambiente**, o vaivém da brisa caiu para 0,25 rad e o giro subiu para 120 s,
+  e a direção do desenho tem inércia de 2,5 s. Teste novo: a direção não gira
+  mais que 1,5° a cada 0,5 s.
 
 ## 9. Testes
 

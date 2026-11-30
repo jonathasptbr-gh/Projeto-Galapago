@@ -310,3 +310,20 @@ describe('campo de vento', () => {
     }
   });
 });
+
+describe('a direção da brisa é estável', () => {
+  it('gira devagar: nada de trocar de lado a cada instante', () => {
+    const vento = new Vento(dados);
+    let anterior = vento.uniformizar().direcao;
+    let maiorGraus = 0;
+    for (let i = 0; i < 240; i++) {
+      vento.avancar(0.5);
+      const d = vento.uniformizar().direcao;
+      const ang = (Math.acos(Math.max(-1, Math.min(1, dot(d, anterior)))) * 180) / Math.PI;
+      maiorGraus = Math.max(maiorGraus, ang);
+      anterior = d;
+    }
+    // Em 0,5 s de jogo a direção não pode virar mais que ~1,5°.
+    expect(maiorGraus).toBeLessThan(1.5);
+  });
+});

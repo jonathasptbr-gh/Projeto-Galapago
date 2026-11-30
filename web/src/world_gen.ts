@@ -300,6 +300,9 @@ function construirAgua(scene: THREE.Scene): { uniforms: { uTime: { value: number
     uTime: { value: 0 },
     // Luz do relógio (`ceu_view.ts`): o shader não é iluminado sozinho.
     uLuz: { value: new THREE.Color(1, 1, 1) },
+    fogColor: { value: new THREE.Color(0xffffff) },
+    fogNear: { value: 1 },
+    fogFar: { value: 1000 },
     uShallow: { value: new THREE.Color('#79e0cf') },
     uDeep: { value: new THREE.Color('#147a8c') },
     uFoam: { value: new THREE.Color('#e0f7ee') },
@@ -307,17 +310,22 @@ function construirAgua(scene: THREE.Scene): { uniforms: { uTime: { value: number
   const mat = new THREE.ShaderMaterial({
     uniforms,
     side: THREE.DoubleSide,
+    fog: true,
     vertexShader: `
+      #include <fog_pars_vertex>
       varying vec2 vUv;
       varying vec3 vWorld;
       void main() {
         vUv = uv;
         vec4 w = modelMatrix * vec4(position, 1.0);
         vWorld = w.xyz;
-        gl_Position = projectionMatrix * viewMatrix * w;
+        vec4 mvPosition = viewMatrix * w;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
       }
     `,
     fragmentShader: `
+      #include <fog_pars_fragment>
       uniform float uTime;
       uniform vec3 uLuz;
       uniform vec3 uShallow;
@@ -332,6 +340,7 @@ function construirAgua(scene: THREE.Scene): { uniforms: { uTime: { value: number
         vec3 col = mix(uDeep, uShallow, 0.45 + 0.25 * sin(vWorld.z * 0.7 + uTime * 0.4));
         col = mix(col, uFoam, edge * 0.55 + ripple * 0.10);
         gl_FragColor = vec4(col * uLuz, 1.0);
+        #include <fog_fragment>
       }
     `,
   });

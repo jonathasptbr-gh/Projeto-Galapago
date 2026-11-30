@@ -352,6 +352,11 @@ export class Particulas {
       sis.mat.uniforms.uComprimento.value = this.cfg.chuva.comprimento * (0.75 + 0.6 * i);
       sis.mat.uniforms.uQueda.value = this.cfg.chuva.queda * (0.85 + 0.3 * i);
     }
+    // A neve também engrossa: floco maior e queda mais rápida na nevasca.
+    if (sis === this.neve) {
+      sis.mat.uniforms.uTamanho.value = this.cfg.neve.tamanho * (0.9 + 0.35 * i);
+      sis.mat.uniforms.uQueda.value = this.cfg.neve.queda * (0.85 + 0.3 * i);
+    }
   }
 
   private pintarFolhas(estacao: number): void {

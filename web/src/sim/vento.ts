@@ -32,7 +32,9 @@ export type Cfg = Record<string, unknown>;
 
 /** Reserva do JSON (mesmos valores), usada com cfg ausente, parcial ou inválido. */
 export const PADRAO: Cfg = {
-  brisa: { forca: 0.22, direcao_rad: 0.6, vaivem_rad: 0.55, giro_s: 61.0 },
+  // Vaivém curto e lento: a direção não fica trocando de lado a todo momento
+  // (o que deixava chuva, neve e folhas inconsistentes).
+  brisa: { forca: 0.22, direcao_rad: 0.6, vaivem_rad: 0.25, giro_s: 120.0 },
   rajada: { forca: 0.42, periodo_s: 9.5, largura: 8.5, velocidade: 3.2, percurso: 90.0 },
   vento_forte: { forca: 0.38, periodo_s: 57.0, duracao_s: 6.0 },
   turbulencia: { forca: 0.09, escala: 2.2, velocidade: 1.7 },
@@ -313,7 +315,10 @@ export class Vento {
     let frente2Forca = 0.0;
     if (segundo) frente2Forca = segundo.forca * this.envelope(segundo);
     return {
-      direcao: this.direcaoBase({ x: 0, y: 0 }),
+      // Direção AMBIENTE, sem o desvio local: o uniforme é o retrato de largo
+      // alcance, e o desvio (seno de ~7 s) fazia chuva/folhas trocarem de lado
+      // o tempo todo. O `vetor(p)`/`direcao(p)` continuam com o desvio.
+      direcao: this.direcaoAmbiente(),
       forca: Math.max(0.0, this.forcaLarga()) * Math.max(0.0, this.ambiente),
       frente,
       frente_forca: frenteForca,
@@ -366,8 +371,8 @@ export class Vento {
   /** Ângulo da brisa (rad), sem o desvio local: é o que as frentes seguem. */
   private anguloBrisa(): number {
     const b = this.secao('brisa');
-    const giro = Math.max(PERIODO_MIN, num(b, 'giro_s', 61.0));
-    return num(b, 'direcao_rad', 0.6) + num(b, 'vaivem_rad', 0.55) * Math.sin((TAU * this.tempo) / giro);
+    const giro = Math.max(PERIODO_MIN, num(b, 'giro_s', 120.0));
+    return num(b, 'direcao_rad', 0.6) + num(b, 'vaivem_rad', 0.25) * Math.sin((TAU * this.tempo) / giro);
   }
 
   /** Direção ambiente (unitária, sem desvio local): o rumo do vento "de largo". */

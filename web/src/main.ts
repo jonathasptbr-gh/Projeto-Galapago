@@ -503,7 +503,15 @@ function loop(now: number): void {
     // A frente de rajada entra na força visual: é ela que faz a copa (e agora
     // o tronco) dar aquele empurrão a cada tantos segundos.
     const rajada = u.frente_forca * 1.2 * (0.7 + 0.5 * (climaAgora?.vento ?? 1));
-    world.wind.dir.value.set(u.direcao.x, u.direcao.y);
+    // Direção com inércia (2,5 s): o campo pode virar, mas o desenho (chuva,
+    // neve, folhas, tronco) não troca de lado num quadro.
+    const alvoX = u.direcao.x;
+    const alvoY = u.direcao.y;
+    const dir = world.wind.dir.value;
+    const k = 1 - Math.exp(-Math.max(0, dt) / 2.5);
+    dir.x += (alvoX - dir.x) * k;
+    dir.y += (alvoY - dir.y) * k;
+    if (dir.lengthSq() > 1e-6) dir.normalize();
     world.wind.force.value = u.forca + rajada;
     world.wind.time.value = u.tempo;
   }
