@@ -7,12 +7,12 @@
 > valendo o modelo de altura, os quatro biomas, as quatro camadas de transição
 > e o método de validação.
 >
-> **F0 a F3 implementadas (2026-11-30):** kernel em `web/src/sim/mapa/`
-> (`ruido`, `campo`, `chunk`, `janela`, `gerenciador`, `vegetacao`), `Mundo`
-> com `origem`/`alturas`, cotas globais de bioma, início por selo, **cena 3D de
-> debug** (`web/terreno.html`) com malha/textura/névoa e **vegetação/POIs** na
-> cena e na prévia 2D. A cena ainda **não substitui o jogo**; a integração no
-> `main` vem depois da água/save.
+> **F0 a F4 implementadas (2026-11-30):** kernel em `web/src/sim/mapa/`
+> (`ruido`, `campo`, `chunk`, `janela`, `gerenciador`, `vegetacao`, `save`,
+> `semente`), `Mundo` com `origem`/`alturas`, cotas globais de bioma, início por
+> selo, **cena 3D de debug** (`web/terreno.html`) com malha/textura/névoa,
+> **vegetação/POIs**, **água com espuma**, save versionado e semente na URL. A
+> cena ainda **não substitui o jogo**; falta a integração no `main`.
 >
 > **Estado:** estudo. **Não é contrato, não autoriza implementação e não entra
 > na fila por existir.** A fila é a lista única de planos confirmados
@@ -561,6 +561,8 @@ Chão 1, troncos 1, copas 1, pedras 1, grama 3 (tufos, cartões, flores), água 
 | `web/src/sim/mapa/gerenciador.ts` | janela, shift, rebase, limites do mundo | **alto**; o coração do streaming |
 | `web/src/mapa_view.ts` | malha contínua, textura de bioma, mar, névoa, vegetação | médio; cena de debug |
 | `web/src/sim/mapa/vegetacao.ts` | árvores, tufos e POIs puros por janela | médio; custo ~14–24 ms |
+| `web/src/sim/mapa/save.ts` | save versionado, validação e edições | baixo; formato |
+| `web/src/sim/mapa/semente.ts` | semente/origem da URL | baixo |
 | `web/terreno.html` + `web/src/terreno_debug.ts` | cena 3D de debug, controles e HUD | baixo; fora do build |
 | `web/src/sim/natureza.ts` | vira preset (`origem = X0/Z0`) | baixo; testes antigos dependem |
 | `web/src/data/biomas.json` + `dados/biomas.json` | paleta, faixas, densidades | baixo; é dado |
@@ -618,7 +620,7 @@ O mapa não é salvo: os chunks são regenerados. As edições são aplicadas po
 célula depois da geração. Se o gerador mudar de versão, o save antigo ou migra
 ou avisa — não se regenera um mundo diferente por baixo dos pés.
 
-### F0/F1/F2/F3 — o que já está no código
+### F0/F1/F2/F3/F4 — o que já está no código
 
 - [`web/src/sim/mapa/ruido.ts`](../../web/src/sim/mapa/ruido.ts) — hash
   inteiro, ruído de valor, fBm e `ridged` 0..1.
@@ -699,6 +701,30 @@ visível e a integração no jogo precisa fatiar a vegetação. A F3 é cena de
 debug + prévia 2D, não o jogo. A imagem de evidência é a prévia 2D
 (`/debug-mapa.html`), porque o WebGL headless não rasteriza.
 
+A F4 fechou a **água, o save e a semente**:
+
+- [`web/src/mapa_view.ts`](../../web/src/mapa_view.ts) — textura do mar 80×80
+  por BFS de distância à terra: água rasa/funda, **espuma** na primeira célula
+  de mar encostada na costa e **areia molhada** na praia vizinha.
+- [`web/src/sim/mapa/save.ts`](../../web/src/sim/mapa/save.ts) — save
+  versionado (`versao`, `gerador`, `semente`, `posicao`, `edits`), validação,
+  parse/serialize e edição por célula. Versão/gerador futuro é recusado.
+- [`web/src/sim/mapa/semente.ts`](../../web/src/sim/mapa/semente.ts) —
+  `?semente=42` (ou `?seed=42`) e `?x=-48&z=80`; as duas páginas de debug leem
+  e sincronizam a URL com a origem atual.
+- Testes: `save.test.ts` (4), `semente.test.ts` (2) e o teste de textura do mar
+  em `mapa_view.test.ts` (3, incluindo espuma/água rasa).
+
+A semente 42, por exemplo, abre numa costa com **41% mar · 8% praia · 43%
+floresta** e 658 árvores; recarregar a mesma URL reconstrói a mesma janela.
+**O rio por spline ficou de fora** (era opcional na F4): a água do jogo/da
+simulação continua bloqueando pelo `~`, e o mar da cena é o plano com a
+textura de distância.
+
+**Limite:** o save ainda não é gravado/lido por uma tela do jogo e as edições
+não são aplicadas à vegetação; a F4 entrega o formato e os testes. A cena
+continua paralela ao `main`.
+
 ## 11. Fatias (roadmap)
 
 | fatia | o que entrega | pronto quando | estimativa |
@@ -707,7 +733,7 @@ debug + prévia 2D, não o jogo. A imagem de evidência é a prévia 2D
 | **F1 — biomas e altitude** ✅ | continente, serras, 4 pesos, quantização, início por selo | cotas globais 9,1/16,3/35,3/39,2; níveis 1..7,25; início costeiro plano; 16 testes | **feita em 2026-11-30** |
 | **F2 — streaming e malha** ✅ | gerenciador, malha contínua, textura de bioma, névoa, cena 3D de debug | 12.800 triângulos, 15 testes de janela + 2 de malha; cena aberta no aparelho | **feita em 2026-11-30 (debug)** |
 | **F3 — vegetação e POIs** ✅ | árvores/grama por janela, margem de 2 células, clareiras e POIs | 250 árvores/9.176 tufos na janela do selo; 8 testes; sobreposição idêntica | **feita em 2026-11-30 (sem pool)** |
-| **F4 — água, save e semente** | mar, espuma, rio opcional, save `semente+versão+edição` | praia lê, mar bloqueia, recarregar a mesma semente reconstrói o mundo | 1–2 sessões |
+| **F4 — água, save e semente** ✅ | textura de mar, espuma, areia molhada, save versionado e semente na URL | 407 testes; semente 42 reconstrói a janela; mar/espuma testados | **feita em 2026-11-30 (sem rio)** |
 
 Cada fatia é um pacote de sessão; não é para começar sem o operador escolher.
 A integração da cena no jogo (trocar `main`/`buildWorld` pela janela) é uma

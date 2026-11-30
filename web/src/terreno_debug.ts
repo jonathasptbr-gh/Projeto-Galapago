@@ -8,6 +8,7 @@
  */
 
 import { ALTURA_JANELA, LARGURA_JANELA, inicioDoMundo } from './sim/mapa/campo';
+import { origemDaBusca, sementeDaBusca } from './sim/mapa/semente';
 import { GerenciadorJanela } from './sim/mapa/gerenciador';
 import type { MapaGerado } from './sim/mapa/janela';
 import { gerarVegetacao } from './sim/mapa/vegetacao';
@@ -25,17 +26,19 @@ const canvas = exigir(document.querySelector<HTMLCanvasElement>('#terreno'), 'ca
 const hud = exigir(document.querySelector<HTMLElement>('#hud'), 'hud #hud');
 
 /** Canto da janela que deixa o selo de início no centro. */
-function cantoDoSelo(): [number, number] {
-  const [x, z] = inicioDoMundo();
+function cantoDoSelo(semente: number): [number, number] {
+  const [x, z] = inicioDoMundo(semente);
   return [
     Math.floor((x - LARGURA_JANELA / 2) / PASSO_CHUNK) * PASSO_CHUNK,
     Math.floor((z - ALTURA_JANELA / 2) / PASSO_CHUNK) * PASSO_CHUNK,
   ];
 }
 
+const semente = sementeDaBusca(location.search);
+const origemUrl = origemDaBusca(location.search);
 let msGeracao = 0;
 const t0 = performance.now();
-const gerente = new GerenciadorJanela(...cantoDoSelo());
+const gerente = new GerenciadorJanela(...(origemUrl ?? cantoDoSelo(semente)), semente);
 msGeracao = performance.now() - t0;
 const cena: CenaTerreno = criarCenaTerreno(canvas, gerente.mapa);
 
@@ -58,6 +61,15 @@ function resumoBiomas(mapa: MapaGerado): string {
       return `${rotulo} ${Math.round((n / total) * 100)}%`;
     })
     .join(' · ');
+}
+
+function atualizarUrl(): void {
+  const url = new URL(location.href);
+  const [ox, oz] = gerente.origem;
+  url.searchParams.set('semente', String(semente));
+  url.searchParams.set('x', String(ox));
+  url.searchParams.set('z', String(oz));
+  history.replaceState(null, '', url);
 }
 
 function atualizarHud(): void {
@@ -84,11 +96,12 @@ function mover(dx: number, dz: number): void {
 
   msGeracao = performance.now() - inicio;
   cena.atualizar(gerente.mapa);
+  atualizarUrl();
   atualizarHud();
 }
 
 function irParaInicio(): void {
-  const [alvoX, alvoZ] = cantoDoSelo();
+  const [alvoX, alvoZ] = cantoDoSelo(semente);
   const [ox, oz] = gerente.origem;
   mover((alvoX - ox) / PASSO_CHUNK, (alvoZ - oz) / PASSO_CHUNK);
 }

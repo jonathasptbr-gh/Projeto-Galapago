@@ -8,8 +8,9 @@
  * O desenho lê `gerarJanela` (sim pura); nenhuma regra mora aqui.
  */
 
-import { ALTURA_JANELA, LARGURA_JANELA, MUNDO_CELULAS, SEMENTE_MUNDO, inicioDoMundo } from './sim/mapa/campo';
+import { ALTURA_JANELA, LARGURA_JANELA, MUNDO_CELULAS, inicioDoMundo } from './sim/mapa/campo';
 import { gerarJanela, type MapaGerado } from './sim/mapa/janela';
+import { origemDaBusca, sementeDaBusca } from './sim/mapa/semente';
 import { gerarVegetacao } from './sim/mapa/vegetacao';
 
 const PX = 8; // 80 células * 8 px = 640
@@ -36,7 +37,7 @@ const COR: Record<string, [number, number, number]> = {
 
 let origemX = 0;
 let origemZ = 0;
-let semente = SEMENTE_MUNDO;
+let semente = sementeDaBusca(location.search);
 let janela: MapaGerado | null = null;
 let gerando = false;
 
@@ -147,6 +148,7 @@ function gerar(): void {
   requestAnimationFrame(() => {
     const t0 = performance.now();
     janela = gerarJanela(origemX, origemZ, semente);
+    atualizarUrl();
     const ms = Math.round(performance.now() - t0);
     gerando = false;
     desenhar();
@@ -176,6 +178,14 @@ function pontuarJanela(j: MapaGerado): number {
   return nota;
 }
 
+function atualizarUrl(): void {
+  const url = new URL(location.href);
+  url.searchParams.set('semente', String(semente));
+  url.searchParams.set('x', String(origemX));
+  url.searchParams.set('z', String(origemZ));
+  history.replaceState(null, '', url);
+}
+
 function procurarTerra(): void {
   hud.textContent = 'procurando uma janela com costa e quatro biomas…';
   const passos = [-768, -512, -256, 0, 256, 512, 768];
@@ -193,6 +203,7 @@ function procurarTerra(): void {
     origemX = limitar(melhor.ox);
     origemZ = limitar(melhor.oz);
     janela = melhor.j;
+    atualizarUrl();
     desenhar();
     return;
   }
@@ -220,4 +231,11 @@ function irParaInicio(): void {
   gerar();
 }
 
-irParaInicio();
+const origemUrl = origemDaBusca(location.search);
+if (origemUrl) {
+  origemX = limitar(origemUrl[0]);
+  origemZ = limitar(origemUrl[1]);
+  gerar();
+} else {
+  irParaInicio();
+}
