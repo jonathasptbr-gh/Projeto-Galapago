@@ -26,7 +26,10 @@ import {
 } from './sim/natureza';
 import terrenosJson from './data/terrenos.json';
 import superficieJson from './data/superficie.json';
+import folhagemJson from './data/folhagem.json';
 import { criarChao } from './chao_view';
+import { criarGrama } from './grama_view';
+import { aplicarFolhagem, criarFolhagem, type UniformesFolhagem } from './folhagem_view';
 
 /**
  * CONSTRUTOR DA CENA A PARTIR DA SIM (substitui `public/data/cena.json`).
@@ -562,8 +565,16 @@ function contaTriangulos(geo: THREE.BufferGeometry): number {
  * Árvores: um único InstancedMesh de troncos (cilindro de 6 lados) + um único
  * InstancedMesh de copas (icosaedro de 20 triângulos, 2–4 massas por árvore),
  * com posição/escala/rotação/cor vindas de `natureza.arvores()`.
+ *
+ * `folhagem` é opcional para os testes de geometria: sem ele a copa fica só
+ * com o vento, como antes desta fatia. A cena completa (`buildWorldGenerated`)
+ * sempre passa o conjunto de uniforms.
  */
-export function construirMata(mundo: Mundo, wind: WindUniforms): MataGerada {
+export function construirMata(
+  mundo: Mundo,
+  wind: WindUniforms,
+  folhagem?: UniformesFolhagem
+): MataGerada {
   const grupo = new THREE.Group();
   grupo.name = 'mata_gerada';
 
@@ -574,6 +585,11 @@ export function construirMata(mundo: Mundo, wind: WindUniforms): MataGerada {
 
   const matTronco = new THREE.MeshLambertMaterial({ flatShading: true });
   const matCopa = materialCopa(wind, 0.42);
+  // Folhagem da copa gerada: rígida, como a da cena detalhada. Este material
+  // NÃO tem `vertexColors` (as `setColorAt` dele não viram `USE_COLOR` no three
+  // 0.187), então a paleta da estação entra sobre o branco do material — só não
+  // recolore a instância, porque a cor de instância não chega ao fragmento.
+  if (folhagem) aplicarFolhagem(matCopa, folhagem, true);
   const troncos = new THREE.InstancedMesh(troncoGeo, matTronco, lista.length);
 
   const corTronco = new THREE.Color();
@@ -836,8 +852,18 @@ export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Pro
   // Mesmo chão da cena detalhada (detalhe + splat + tinta sazonal), agora no
   // material do terreno gerado: sem nuvens aqui, um patch só.
   const chao = criarChao(terreno.mesh.material as THREE.Material, superficieJson);
+  // Grama volumétrica da cena gerada (mesma fatia da cena detalhada): mesmos
+  // uniforms do chão e o vento das árvores geradas.
+  const grama = criarGrama(mundo.celulas, chao.uniforms, superficieJson);
+  grama.uniforms.uVentoTime = wind.time;
+  grama.uniforms.uVentoDir = wind.dir;
+  grama.uniforms.uVentoForca = wind.force;
+  group.add(grama.mesh);
 
-  const mata = construirMata(mundo, wind);
+  // Folhagem da copa gerada (mesma fatia da cena detalhada). O `main` atualiza
+  // este conjunto no laço; aqui a mata já nasce com ele aplicado.
+  const folhagem = criarFolhagem(folhagemJson);
+  const mata = construirMata(mundo, wind, folhagem);
   group.add(mata.grupo);
 
   const agua = construirAgua(scene);
@@ -868,6 +894,8 @@ export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Pro
     hemi,
     sunDir,
     chao,
+    grama,
+    folhagem,
     start: [sx, sz],
     updateSun,
     setWolfAt(x: number, z: number) {

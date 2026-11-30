@@ -4,7 +4,10 @@ import type { Cena, MeshData } from './types';
 import { MAP, larguraRio, rioX, startLocal } from './data';
 import { criarNuvens, comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { criarChao, type Chao } from './chao_view';
+import { criarGrama, type Grama } from './grama_view';
+import { aplicarFolhagem, criarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import superficieJson from './data/superficie.json';
+import folhagemJson from './data/folhagem.json';
 
 export interface WindUniforms {
   time: { value: number };
@@ -48,6 +51,10 @@ export interface World {
   nuvens: NuvensUniforms;
   /** Chão: textura de detalhe + splat da superfície + tinta da estação. */
   chao: Chao;
+  /** Grama volumétrica: tufos 3D que abrem caminho na pegada e flores da primavera. */
+  grama: Grama;
+  /** Folhagem: paleta da estação + neve nas copas + brilho de chuva. */
+  folhagem: UniformesFolhagem;
   start: [number, number];
   updateSun(focus: THREE.Vector3): void;
   setWolfAt(x: number, z: number): void;
@@ -489,6 +496,13 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
   const leafTree = makeLeafMaterial(wind, 0.3, 9, true);
   const leafUnder = makeLeafMaterial(wind, 0.22, 2.2, false);
   const leafGrass = makeLeafMaterial(wind, 0.25, 0.9, false);
+  // Folhagem: o mesmo conjunto de uniforms nas três camadas de folha, cada
+  // patch encadeado DEPOIS do vento. A copa da árvore é rígida (perde folha
+  // inteira no inverno e recebe a paleta cheia); o sub-bosque e o capim não.
+  const folhagem = criarFolhagem(folhagemJson);
+  aplicarFolhagem(leafTree, folhagem, true);
+  aplicarFolhagem(leafUnder, folhagem, false);
+  aplicarFolhagem(leafGrass, folhagem, false);
   const mats: Record<Category, THREE.Material> = {
     ground: groundMat,
     bark: barkMat,
@@ -499,6 +513,17 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
 
   const group = new THREE.Group();
   scene.add(group);
+
+  // GRAMA VOLUMÉTRICA: os tufos usam os MESMOS uniforms do chão (splat, canto e
+  // tamanho do mundo) e o vento das árvores, para a cerda abrir caminho na
+  // pegada e balançar junto com a copa. A máscara dela desliga a terra da
+  // pisada no chão (`chao_view.ts`).
+  const grama = criarGrama(cena.mundo.celulas, chao.uniforms, superficieJson);
+  grama.uniforms.uVentoTime = wind.time;
+  grama.uniforms.uVentoDir = wind.dir;
+  grama.uniforms.uVentoForca = wind.force;
+  group.add(grama.mesh);
+
   const geoCache = new Map<string, THREE.BufferGeometry>();
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
@@ -571,6 +596,8 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
     sunDir,
     nuvens,
     chao,
+    grama,
+    folhagem,
     start: [sx, sz],
     updateSun,
     setWolfAt(x: number, z: number) {

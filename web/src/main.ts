@@ -7,6 +7,7 @@ import { WaterView } from './water_view';
 import { Pipeline } from './render';
 import { buildWorld, type World } from './world';
 import { Ceu } from './ceu_view';
+import { atualizarFolhagem } from './folhagem_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
 import { loadCena } from './data';
 import type { Cena, Mundo as MundoDados } from './types';
@@ -531,6 +532,19 @@ function loop(now: number): void {
     const et = tempo.estado();
     climaAgora = clima.atualizar(et);
     ceu.atualizar(et, climaAgora, rig.focus, dt);
+    // Folhagem: paleta da estação, neve nas copas (segundos de JOGO, como o
+    // chão) e folha molhada (segundos reais: a chuva molha na hora e não seca
+    // instantaneamente em 1000×). A direção do sol/lua é a viva do `sunDir`,
+    // escrita pelo `ceu_view`; a luz é a mesma cor que ilumina o resto.
+    atualizarFolhagem(
+      world.folhagem,
+      et.estacao,
+      climaAgora,
+      dt * tempo.fator * tempo.velocidade,
+      dt,
+      world.sunDir,
+      ceu.luzCena
+    );
     if (superficie) {
       // A superfície anda em SEGUNDOS DE JOGO (o `fator` e o acelerador já
       // entram aqui, como no relógio). Passo fixo de 0,1 s com teto de 3 por
@@ -560,6 +574,9 @@ function loop(now: number): void {
       }
       world.chao?.atualizar(superficie, climaAgora, et.estacao);
     }
+    // Grama volumétrica: a estação troca a paleta das cerdas e liga a flor na
+    // primavera; a neve e a umidade chegam pelo splat que o chão já subiu.
+    world.grama?.atualizar(et.estacao, climaAgora);
   }
   pathView?.rotateMarker(time);
   overlays?.update(corpo, adv, alvos, time, (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }), () => GROUND_Y);
@@ -822,6 +839,8 @@ async function boot(): Promise<void> {
       particulas,
       superficie,
       chao: world.chao,
+      grama: world.grama,
+      folhagem: world.folhagem,
       get cameraAuto() {
         return cameraAuto;
       },

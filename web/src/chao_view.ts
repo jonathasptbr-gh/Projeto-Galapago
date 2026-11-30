@@ -19,6 +19,11 @@ import type { Superficie } from './sim/superficie';
  * 2. **splat**: a textura RGBA da `sim/superficie.ts` (R neve, G umidade,
  *    B serapilheira, A pegada), amostrada pelo mesmo `xz` e reenviada à GPU
  *    só quando a sim suja (`consumirSujo()`).
+ * 3. **máscara de grama**: uma textura R8 de 1 byte por célula, escrita pela
+ *    `grama_view.ts` no uniform `tMascaraGrama` (o MESMO objeto: o chão não
+ *    copia nada). É ela que impede a pisada de virar TERRA na grama — na
+ *    grama a criatura abre caminho (as cerdas deitam) em vez de cavar barro.
+ *    A trilha na NEVE continua valendo em qualquer terreno.
  *
  * O patch entra por `#include <map_fragment>` (e não por
  * `#include <color_fragment>`, que o `nuvens.ts` já usa no mesmo material):
@@ -31,8 +36,11 @@ import type { Superficie } from './sim/superficie';
  * `web/src/data/`). A sim NÃO lê essa seção, é só desenho.
  */
 
+/** O conjunto de uniforms vivos do chão (a grama lê os mesmos objetos). */
+export type ChaoUniforms = Record<string, THREE.IUniform>;
+
 export interface Chao {
-  readonly uniforms: Record<string, THREE.IUniform>;
+  readonly uniforms: ChaoUniforms;
   /** Sobe o splat quando a sim sujou e atualiza a tinta da estação. */
   atualizar(s: Superficie, clima: EstadoClima | null, estacao: number): void;
 }
@@ -179,6 +187,25 @@ function texturaVazia(): THREE.DataTexture {
   return tex;
 }
 
+/**
+ * Máscara de grama vazia (1×1 preto): o uniform existe e vale "sem grama" antes
+ * da `grama_view.ts` escrever a de verdade. `unpackAlignment = 1` porque a
+ * máscara real tem uma linha de 46 bytes, que não é múltipla de 4.
+ */
+function texturaMascaraVazia(): THREE.DataTexture {
+  const tex = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat, THREE.UnsignedByteType);
+  tex.flipY = false;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.unpackAlignment = 1;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 /** A textura do splat em cima do `Uint8Array` da sim (sem cópia). */
 function texturaSplat(s: Superficie): THREE.DataTexture {
   const tex = new THREE.DataTexture(s.textura, s.larguraTex, s.alturaTex, THREE.RGBAFormat);
@@ -295,6 +322,7 @@ const VERTICE_CODIGO = `#include <begin_vertex>
 
 const FRAGMENTO_DECL = `uniform sampler2D tSplat;
 uniform sampler2D tDetalhe;
+uniform sampler2D tMascaraGrama;
 uniform vec2 uChaoOrigem;
 uniform vec2 uChaoTam;
 uniform float uDetalheEscala;
@@ -360,10 +388,22 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       corNeve *= 1.0 - 0.18 * umidChao;
       cor = mix(cor, corNeve, neveChao);
 
-      // 5) Pegada: trilha compacta na neve, terra batida na grama/terra.
-      vec3 corTrilha = mix(uPegadaTerra, uPegadaNeve, smoothstep(0.2, 0.6, sp.r));
+      // 5) Pegada: trilha compacta na neve, terra batida FORA da grama. Onde há
+      //    grama (máscara 1) a terra não entra: quem abre o caminho são as
+      //    cerdas (grama_view.ts), e a pisada só escurece um pouco o chão.
+      float grama = texture2D(tMascaraGrama, chaoUv).r;
       float pisadoChao = smoothstep(0.35, 0.75, sp.a) * faceUp * uPegadaForca;
-      cor = mix(cor, corTrilha * (0.85 + 0.30 * grao), pisadoChao);
+      float trilhaNeve = smoothstep(0.2, 0.6, sp.r);
+      vec3 corTerra = uPegadaTerra * (0.85 + 0.30 * grao);
+      vec3 corNeveTrilha = uPegadaNeve * (0.85 + 0.30 * grao);
+      // Terra: só no terreno sem grama e onde a neve não cobre (a neve tem a
+      // própria trilha). Sem grama a soma das duas parcelas devolve o mix
+      // original por smoothstep(0.2,0.6,sp.r): nada muda no chão de terra.
+      cor = mix(cor, corTerra, pisadoChao * (1.0 - grama) * (1.0 - trilhaNeve));
+      cor = mix(cor, corNeveTrilha, pisadoChao * trilhaNeve);
+      // A pisada na grama ESCURECE o chão de leve (é o que a cerda deitada
+      // descobriu), nunca pinta de marrom.
+      cor *= 1.0 - 0.12 * pisadoChao * grama * (1.0 - trilhaNeve);
 
       // 6) Tinta sazonal por cima de tudo (outono quente, inverno frio).
       cor *= mix(vec3(1.0), uTinta, uTintaForca);
@@ -384,9 +424,12 @@ export function criarChao(mat: THREE.Material, cfg: unknown, _nuvens?: NuvensUni
   let fonte: Uint8Array | null = null;
   let estacaoTinta = -1;
 
-  const uniforms: Record<string, THREE.IUniform> = {
+  const uniforms: ChaoUniforms = {
     tSplat: { value: texturaVazia() },
     tDetalhe: { value: texturaDetalhe() },
+    // Escrita pela `grama_view.ts` (a máscara de 1 byte por célula): aqui ela
+    // nasce 1×1 preto, que é "sem grama".
+    tMascaraGrama: { value: texturaMascaraVazia() },
     uChaoOrigem: { value: new THREE.Vector2(origem.x0, origem.z0) },
     uChaoTam: { value: new THREE.Vector2(LARGURA, ALTURA) },
     uDetalheEscala: { value: v.detalhe.escala },

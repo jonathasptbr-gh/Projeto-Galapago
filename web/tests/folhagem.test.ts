@@ -1,0 +1,288 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import {
+  PADRAO,
+  paletaDaEstacao,
+  passoMolhado,
+  passoNeveCopa,
+  type FolhagemCfg,
+} from '../src/sim/folhagem';
+import { aplicarFolhagem, atualizarFolhagem, criarFolhagem } from '../src/folhagem_view';
+import folhagemJson from '../src/data/folhagem.json';
+
+/**
+ * Folhagem: a REGRA (paleta, neve, molhado) é provada pelos números; o desenho
+ * é um PATCH de shader, então as últimas provas checam a INJEÇÃO no fonte real
+ * do three (`THREE.ShaderLib.lambert`), sem executar GLSL — o WebGL local perde
+ * contexto na cena inteira (a compilação de material isolado foi provada à
+ * parte, com SwiftShader).
+ */
+
+const BASE = folhagemJson as unknown as FolhagemCfg;
+
+interface Tempo {
+  neve: number;
+  chuva: number;
+  temperatura: number;
+}
+
+function clima(p: Partial<Tempo> = {}): Tempo {
+  return { neve: 0, chuva: 0, temperatura: 0, ...p };
+}
+
+interface ShaderFalso {
+  uniforms: Record<string, THREE.IUniform>;
+  vertexShader: string;
+  fragmentShader: string;
+}
+
+/** Roda o `onBeforeCompile` do material sobre o fonte real do Lambert. */
+function compilar(mat: THREE.Material): ShaderFalso {
+  const shader: ShaderFalso = {
+    uniforms: {},
+    vertexShader: THREE.ShaderLib.lambert.vertexShader,
+    fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
+  };
+  mat.onBeforeCompile(
+    shader as unknown as THREE.WebGLProgramParametersWithUniforms,
+    null as unknown as THREE.WebGLRenderer
+  );
+  return shader;
+}
+
+function contar(texto: string, agulha: string): number {
+  return texto.split(agulha).length - 1;
+}
+
+describe('folhagem (regra pura)', () => {
+  it('a paleta das quatro estações muda a mata (outono ≠ verão, inverno perde folha)', () => {
+    const p = [0, 1, 2, 3].map((e) => paletaDaEstacao(BASE, e));
+
+    // Primavera mais viva: mistura maior que a do verão (o verão já é verde).
+    expect(p[0].mistura).toBeGreaterThan(p[1].mistura);
+    // Outono puxa para amarelo/vermelho: o vermelho da cor A domina o verde.
+    expect(p[2].cor_a[0]).toBeGreaterThan(p[2].cor_a[1]);
+    expect(p[2].cor_a).not.toEqual(p[1].cor_a);
+    // Inverno: muita folha cai e a paleta fica marrom-acinzentada.
+    expect(p[3].queda).toBeGreaterThan(0.5);
+    expect(p[3].cor_a[2]).toBeLessThan(p[0].cor_a[2]);
+    // Verão não derruba folha nenhuma.
+    expect(p[1].queda).toBe(0);
+    // Estação fora da faixa cai na última; NaN cai na primavera.
+    expect(paletaDaEstacao(BASE, 99)).toEqual(p[3]);
+    expect(paletaDaEstacao(BASE, Number.NaN)).toEqual(p[0]);
+  });
+
+  it('a reserva do código repete o JSON (sem o `_leia`)', () => {
+    const bruto = folhagemJson as unknown as Record<string, unknown>;
+    const semLeia = Object.fromEntries(Object.entries(bruto).filter(([chave]) => chave !== '_leia'));
+    expect(semLeia).toEqual(PADRAO);
+  });
+
+  it('a neve da copa só acumula no frio e satura em 1', () => {
+    const frio = clima({ neve: 1, temperatura: -2 });
+    // A taxa é por SEGUNDO DE JOGO: 100 s de nevada cheia = 0,12 (a copa
+    // inteira leva ~14 min de jogo, como diz o `_leia` do JSON).
+    let n = 0;
+    for (let i = 0; i < 10; i++) n = passoNeveCopa(n, 10, frio, BASE);
+    expect(n).toBeCloseTo(0.12, 6);
+
+    // Quente não acumula nada.
+    let q = 0;
+    for (let i = 0; i < 10; i++) q = passoNeveCopa(q, 1, clima({ neve: 1, temperatura: 10 }), BASE);
+    expect(q).toBe(0);
+
+    // Uma nevada longa satura em 1 (nunca passa).
+    expect(passoNeveCopa(0, 2000, frio, BASE)).toBe(1);
+    expect(passoNeveCopa(0.95, 2000, frio, BASE)).toBe(1);
+  });
+
+  it('o degelo começa acima de 3 °C e leva a neve a zero', () => {
+    // 3,0 °C exatos: ainda não derrete.
+    expect(passoNeveCopa(0.5, 10, clima({ temperatura: 3 }), BASE)).toBe(0.5);
+    // 4 °C: 0,00035 × (4 − 3) × 2 s = 0,0007; sem nevada, nada repõe.
+    expect(passoNeveCopa(0.5, 2, clima({ temperatura: 4 }), BASE)).toBeCloseTo(0.4993, 6);
+    // 5 °C por 2000 s derrete mais do que há: satura em 0.
+    expect(passoNeveCopa(0.5, 2000, clima({ temperatura: 5 }), BASE)).toBe(0);
+  });
+
+  it('dt 0, negativo ou NaN não mexe em nada', () => {
+    const frio = clima({ neve: 1, temperatura: -5 });
+    expect(passoNeveCopa(0.4, 0, frio, BASE)).toBe(0.4);
+    expect(passoNeveCopa(0.4, -3, frio, BASE)).toBe(0.4);
+    expect(passoNeveCopa(0.4, Number.NaN, frio, BASE)).toBe(0.4);
+    expect(passoNeveCopa(0.4, Number.POSITIVE_INFINITY, frio, BASE)).toBe(0.4);
+
+    expect(passoMolhado(0.6, 0, 1, BASE)).toBe(0.6);
+    expect(passoMolhado(0.6, -1, 1, BASE)).toBe(0.6);
+    expect(passoMolhado(0.6, Number.NaN, 1, BASE)).toBe(0.6);
+  });
+
+  it('o molhado persegue a chuva com meia-vida de 1,5 s e satura', () => {
+    let m = 0;
+    m = passoMolhado(m, 1.5, 1, BASE);
+    expect(m).toBeCloseTo(0.5, 6);
+    m = passoMolhado(m, 1.5, 1, BASE);
+    expect(m).toBeCloseTo(0.75, 6);
+
+    // Chuva cheia por muito tempo: encosta em 1 sem passar.
+    let cheio = 0;
+    for (let i = 0; i < 200; i++) cheio = passoMolhado(cheio, 0.5, 1, BASE);
+    expect(cheio).toBeLessThanOrEqual(1);
+    expect(cheio).toBeGreaterThan(0.99);
+  });
+
+  it('o molhado seca quando a chuva para', () => {
+    const molhadoDeChuva = passoMolhado(0, 6, 1, BASE);
+    expect(molhadoDeChuva).toBeGreaterThan(0.9);
+
+    const secando = passoMolhado(molhadoDeChuva, 1.5, 0, BASE);
+    expect(secando).toBeCloseTo(molhadoDeChuva * 0.5, 6);
+    expect(secando).toBeLessThan(molhadoDeChuva);
+
+    // Sem chuva e sem molhado, continua zero.
+    expect(passoMolhado(0, 5, 0, BASE)).toBe(0);
+  });
+
+  it('tudo fica em 0..1 mesmo com cfg ausente e clima absurdo', () => {
+    const vazio: FolhagemCfg = {};
+    const n = passoNeveCopa(0.5, 1e6, clima({ neve: Number.NaN, temperatura: 1e9 }), vazio);
+    expect(Number.isFinite(n)).toBe(true);
+    expect(n).toBeGreaterThanOrEqual(0);
+    expect(n).toBeLessThanOrEqual(1);
+
+    const m = passoMolhado(Number.NaN, 5, Number.NaN, vazio);
+    expect(Number.isFinite(m)).toBe(true);
+    expect(m).toBeGreaterThanOrEqual(0);
+    expect(m).toBeLessThanOrEqual(1);
+
+    // Sem cfg a paleta é a reserva; a estação inválida não quebra.
+    for (const e of [-1, 0, 1, 2, 3, 4, Number.NaN]) {
+      const p = paletaDaEstacao(vazio, e);
+      expect(p.mistura).toBeGreaterThanOrEqual(0);
+      expect(p.mistura).toBeLessThanOrEqual(1);
+      expect(p.queda).toBeGreaterThanOrEqual(0);
+      expect(p.queda).toBeLessThanOrEqual(1);
+      expect(p.brilho).toBeGreaterThanOrEqual(0);
+      expect(p.brilho).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('é determinística: a mesma sequência dá o mesmo resultado', () => {
+    const rodar = (): [number, number] => {
+      let n = 0;
+      let m = 0;
+      for (let i = 0; i < 50; i++) {
+        n = passoNeveCopa(n, 0.5, clima({ neve: 0.7, chuva: 0.3, temperatura: -1 }), BASE);
+        m = passoMolhado(m, 0.25, 0.6, BASE);
+      }
+      return [n, m];
+    };
+    expect(rodar()).toEqual(rodar());
+  });
+});
+
+describe('folhagem (patch de shader)', () => {
+  it('injeta as âncoras no Lambert sem tocar no patch de vento', () => {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    // Finge o patch de vento de `world.ts` (que também ancora em begin_vertex).
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n      float ventoSway = 1.0;'
+      );
+    };
+    mat.customProgramCacheKey = () => 'leaf-teste';
+
+    const u = criarFolhagem(BASE);
+    aplicarFolhagem(mat, u, true);
+    const sh = compilar(mat);
+
+    // O vento continua lá e nenhum include foi duplicado.
+    expect(sh.vertexShader).toContain('float ventoSway = 1.0;');
+    expect(contar(sh.vertexShader, '#include <begin_vertex>')).toBe(1);
+    expect(contar(sh.vertexShader, '#include <project_vertex>')).toBe(1);
+    expect(contar(sh.fragmentShader, '#include <color_fragment>')).toBe(1);
+    expect(contar(sh.fragmentShader, '#include <opaque_fragment>')).toBe(1);
+
+    // Vértice: normal/posição de mundo e a queda da copa rígida.
+    expect(sh.vertexShader).toContain('varying vec3 vFolhaNormal');
+    expect(sh.vertexShader).toContain('varying vec2 vFolhaXZ');
+    expect(sh.vertexShader).toContain('vFolhaNormal = normalize(mat3(modelMatrix * instanceMatrix)');
+    expect(sh.vertexShader).toContain('vFolhaXZ = (modelMatrix * instanceMatrix');
+    expect(sh.vertexShader).toContain('transformed = vec3(0.0)');
+
+    // Fragmento: paleta, chuva, neve e o especular.
+    expect(sh.fragmentShader).toContain('varying vec3 vFolhaNormal');
+    expect(sh.fragmentShader).toContain('uCopaB');
+    expect(sh.fragmentShader).toContain('uNeveCopa');
+    expect(sh.fragmentShader).toContain('uSolDir');
+    expect(sh.fragmentShader).toContain('vViewPosition');
+    expect(sh.fragmentShader).toContain('gl_FragColor.rgb += uLuz * folhaEsp * 0.8');
+
+    // Todos os uniforms do contrato chegaram ao shader (mesma referência).
+    for (const nome of [
+      'uCopaA',
+      'uCopaB',
+      'uMistura',
+      'uQueda',
+      'uBrilho',
+      'uNeveCopa',
+      'uMolhado',
+      'uSolDir',
+      'uLuz',
+    ]) {
+      expect(sh.uniforms[nome]).toBe(u[nome as keyof typeof u]);
+    }
+
+    // Programa próprio, mas com a chave do vento preservada.
+    expect(mat.customProgramCacheKey()).toBe('leaf-teste|folhagem-r');
+  });
+
+  it('a copa flexível não esconde instância e usa 65% da paleta', () => {
+    const mat = new THREE.MeshLambertMaterial();
+    aplicarFolhagem(mat, criarFolhagem(BASE), false);
+    const sh = compilar(mat);
+
+    expect(sh.vertexShader).not.toContain('transformed = vec3(0.0)');
+    expect(sh.fragmentShader).toContain('uMistura * 0.65');
+    // Sem chave anterior própria, o three devolve o fonte do `onBeforeCompile`
+    // (default do Material); o que importa é o sufixo da folhagem.
+    expect(mat.customProgramCacheKey().endsWith('|folhagem-f')).toBe(true);
+  });
+
+  it('atualizarFolhagem escreve a paleta, a neve e o molhado sem recriar o material', () => {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const u = criarFolhagem(BASE);
+    aplicarFolhagem(mat, u, true);
+    const programa = mat.onBeforeCompile;
+
+    atualizarFolhagem(
+      u,
+      2,
+      clima({ neve: 1, chuva: 1, temperatura: -2 }),
+      250,
+      1.5,
+      new THREE.Vector3(0, -1, 0),
+      new THREE.Color(0.5, 0.5, 0.5)
+    );
+
+    const outono = PADRAO.estacoes[2];
+    expect(u.uCopaA.value.toArray()).toEqual(outono.cor_a);
+    expect(u.uCopaB.value.toArray()).toEqual(outono.cor_b);
+    expect(u.uMistura.value).toBe(outono.mistura);
+    expect(u.uQueda.value).toBe(outono.queda);
+    expect(u.uBrilho.value).toBe(outono.brilho);
+    expect(u.uNeveCopa.value).toBeCloseTo(0.3, 6); // 0,0012 × 1 × 250 s de jogo
+    expect(u.uMolhado.value).toBeCloseTo(0.5, 6); // meia-vida de 1,5 s
+    expect(u.uSolDir.value.toArray()).toEqual([0, -1, 0]);
+    expect(u.uLuz.value.getHex()).toBe(new THREE.Color(0.5, 0.5, 0.5).getHex());
+    // Nada de material/programa novo: o `onBeforeCompile` é o mesmo.
+    expect(mat.onBeforeCompile).toBe(programa);
+
+    // Sem clima, o que estava na folha não muda (dt zero) e a Estação muda.
+    atualizarFolhagem(u, 3, null, 0, 0, new THREE.Vector3(0, 1, 0), new THREE.Color(1, 1, 1));
+    expect(u.uQueda.value).toBe(PADRAO.estacoes[3].queda);
+    expect(u.uNeveCopa.value).toBeCloseTo(0.3, 6);
+  });
+});

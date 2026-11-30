@@ -1,5 +1,5 @@
 {
- "_leia": "Superfície do chão (fatia C4). Uma grade por célula do mapa, `resolucao` texels por lado (2 = o splat 92x124 de 46x62). A textura RGBA tem R neve, G umidade, B serapilheira, A pegada. `origem` é o canto (x0,z0) do mundo em unidades. `acumulo`: a neve entra por hora quando a temperatura está abaixo de limiar_c + faixa_c; `exposicao` é 1 no aberto, `exposicao_copa` sob copa e `exposicao_simbolo` por terreno (símbolo ausente = 1). `degelo`: acima de limiar_c a neve derrete e vira umidade (`umidade_por_unidade`). `umidade`: `chuva_hora` molha e `secagem_meia_vida_h` seca em meia-vida. `serapilheira`: alvo por estação (0 primavera, 1 verão, 2 outono, 3 inverno), aproxima a `taxa_hora` e envelhece com `meia_vida_h`. `pisada`: disco de `raio` (unidades de mundo) que sobe A, baixa R e sobe G, e decai com `meia_vida_h`. `velocidade` é a regra de terreno (ligada por decisão do operador em 2026-11-29): neve acima de `neve_funda` com pegada abaixo de `trilha` atrasa `atraso` e custa `ganho_energia`; a trilha compacta devolve 1. Com `ativo: false` a regra fica só visual. Todos os campos são opcionais no código: estes valores são a reserva quando o cfg falta ou vem inválido. `visual`: só desenho — textura de detalhe (escala, base, força), cores e forças de umidade, serapilheira, neve e pegada, e a tinta sazonal (4 estações). A sim NÃO lê esta seção; mexer nela não muda regra de jogo.",
+ "_leia": "Superfície do chão (fatia C4). Uma grade por célula do mapa, `resolucao` texels por lado (2 = o splat 92x124 de 46x62). A textura RGBA tem R neve, G umidade, B serapilheira, A pegada. `origem` é o canto (x0,z0) do mundo em unidades. `acumulo`: a neve entra por hora quando a temperatura está abaixo de limiar_c + faixa_c; `exposicao` é 1 no aberto, `exposicao_copa` sob copa e `exposicao_simbolo` por terreno (símbolo ausente = 1). `degelo`: acima de limiar_c a neve derrete e vira umidade (`umidade_por_unidade`). `umidade`: `chuva_hora` molha e `secagem_meia_vida_h` seca em meia-vida. `serapilheira`: alvo por estação (0 primavera, 1 verão, 2 outono, 3 inverno), aproxima a `taxa_hora` e envelhece com `meia_vida_h`. `pisada`: disco de `raio` (unidades de mundo) que sobe A, baixa R e sobe G, e decai com `meia_vida_h`. `velocidade` é a regra de terreno (ligada por decisão do operador em 2026-11-29): neve acima de `neve_funda` com pegada abaixo de `trilha` atrasa `atraso` e custa `ganho_energia`; a trilha compacta devolve 1. Com `ativo: false` a regra fica só visual. Todos os campos são opcionais no código: estes valores são a reserva quando o cfg falta ou vem inválido. `visual`: só desenho — textura de detalhe (escala, base, força), cores e forças de umidade, serapilheira, neve e pegada, e a tinta sazonal (4 estações). A sim NÃO lê esta seção; mexer nela não muda regra de jogo. `visual.grama` e `visual.flores` são a grama volumétrica (fatia de 2026-11-29): `por_celula` tufos por célula de grama, `altura`/`largura` em unidades de mundo, `abre` quanto a pegada deita a cerda, `neve_encurta` quanto a neve a encurta, `molhado_escurece` quanto a umidade a escurece, `vento` a amplitude do balanço na ponta e `cores` duas cores por estação (A/B do hash); as flores são uma fração (`por_celula`) com `tamanho` e `cores`.",
  "resolucao": 2,
  "origem": {"x0": -23, "z0": -39},
  "acumulo": {
@@ -43,6 +43,26 @@
   "serapilheira": {"forca": 0.55, "cor": [0.72, 0.55, 0.30]},
   "neve": {"cor": [0.88, 0.92, 0.99], "forca": 0.18},
   "pegada": {"terra": [0.40, 0.31, 0.21], "neve": [0.62, 0.68, 0.76], "forca": 0.85},
-  "tinta": {"forca": 0.35, "estacoes": [[1.04, 1.02, 0.96], [1.0, 1.0, 1.0], [1.06, 0.95, 0.82], [0.92, 0.97, 1.07]]}
+  "tinta": {"forca": 0.35, "estacoes": [[1.04, 1.02, 0.96], [1.0, 1.0, 1.0], [1.06, 0.95, 0.82], [0.92, 0.97, 1.07]]},
+  "grama": {
+   "por_celula": 3,
+   "altura": [0.22, 0.42],
+   "largura": 0.055,
+   "abre": 0.85,
+   "neve_encurta": 0.80,
+   "molhado_escurece": 0.25,
+   "vento": 0.35,
+   "cores": [
+    [[0.46, 0.70, 0.26], [0.58, 0.78, 0.32]],
+    [[0.36, 0.56, 0.22], [0.44, 0.64, 0.26]],
+    [[0.62, 0.52, 0.22], [0.74, 0.60, 0.26]],
+    [[0.40, 0.36, 0.24], [0.50, 0.44, 0.28]]
+   ]
+  },
+  "flores": {
+   "por_celula": 0.12,
+   "tamanho": 0.10,
+   "cores": [[0.95, 0.86, 0.32], [0.92, 0.55, 0.66], [0.82, 0.86, 0.95]]
+  }
  }
 }

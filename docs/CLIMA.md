@@ -344,13 +344,18 @@ coisa no ar" e cada sistema custa um shader a mais para calibrar no aparelho.
 | `web/src/ceu_view.ts` | céu em tela cheia, estrelas, luz, névoa, nuvens e relâmpago |
 | `web/src/particulas_view.ts` | chuva, neve e folhas (volume com deslocamento integrado) |
 | `web/src/nuvens.ts` | máscara de nuvem (céu + sombra no chão) |
-| `web/src/chao_view.ts` | material do chão: detalhe + splat (liga em `world.ts` e em `world_gen.ts`) |
+| `web/src/chao_view.ts` | material do chão: detalhe + splat + máscara de grama (liga em `world.ts` e em `world_gen.ts`) |
+| `web/src/folhagem_view.ts` | copas: paleta da estação, queda de folha, neve e brilho de chuva |
+| `web/src/grama_view.ts` | cerdas 3D (abrem caminho na pegada) e flores da primavera |
+| `web/src/sim/folhagem.ts` | paleta por estação, neve nas copas e molhado — puro, com teste |
+| `web/src/sim/vegetacao.ts` | máscara de grama, sementes de tufos e flores — puro, com teste |
 | `web/src/main.ts` | avança tempo/clima/superfície no laço, liga as views |
 | `web/src/hud.ts`, `index.html`, `style.css` | relógio, estação, clima, lua e as opções |
 | `dados/calendario.json` | escala, mês, estações, sol, lua |
 | `dados/clima.json` | estados, pesos por estação, temperatura, rampas |
-| `dados/superficie.json` | resolução, acúmulo, degelo, pisada, velocidade + `visual` (detalhe, cores, tinta) |
-| `web/tests/tempo.test.ts`, `clima.test.ts`, `superficie.test.ts`, `chao.test.ts` | provas |
+| `dados/superficie.json` | resolução, acúmulo, degelo, pisada, velocidade + `visual` (detalhe, cores, tinta, grama, flores) |
+| `dados/folhagem.json` | paleta das 4 estações, neve nas copas e molhado |
+| `web/tests/tempo.test.ts`, `clima.test.ts`, `superficie.test.ts`, `chao.test.ts`, `folhagem.test.ts`, `vegetacao.test.ts` | provas |
 
 Os JSON de `dados/` são a fonte; a cópia em `web/src/data/` é a que o build
 importa (hoje é cópia manual, como os outros).
@@ -371,7 +376,8 @@ Cada fatia cabe numa sessão e termina com `tools/testes.sh` verde. A ordem
 | **C2 — Clima** ✔ | `clima.ts`, pesos, plano do dia, vento/neblina/luz reagindo, HUD | a mesma semente dá o mesmo dia; a frequência de cada estado por estação bate com a tabela (teste estatístico); transições suaves; neve só no frio |
 | **C3 — Partículas** ✔ | `particulas_view.ts` + qualidade | chuva, neve e folhas visíveis e dirigidas; sob copa chove menos; fps no alvo no aparelho |
 | **C4 — Superfície** ✔ | `superficie.ts`, `chao_view.ts`, textura de detalhe e splat, neve/trilha/degelo/umidade | grama lê como grama; neve acumula e a pisada desenha trilha; degelo na primavera; chuva escurece; fps no alvo |
-| **C5 — Estações e ganchos** | tinta sazonal das copas, `fase` exposta, arestas com P27 | outono/inverno mudam a mata; nada de régua nova sem teste |
+| **C5 — Folhagem e grama** ✔ | paleta das copas por estação, queda de folha, neve nas copas, brilho de chuva, grama 3D com flores | outono/inverno mudam a mata; a grama abre caminho em vez de virar terra; fps no alvo |
+| **C6 — Volume de neve e lama** | camada de relevo sobre o chão (neve/lama com espessura) | a neve e a lama têm volume, não só cor; fps no alvo |
 
 Custo: C1 **M** (entregue), C2 **M** (entregue), C3 **S/M** (entregue),
 C4 **G** (entregue — era a única com risco real de shader no celular),
@@ -609,6 +615,37 @@ material real (Mesh e InstancedMesh com cor por instância) **compilando e
 linkando** num WebGL2 com SwiftShader, sem `Shader Error` e com
 `gl.getError() = 0`.
 
+### 8.12 C5 — folhagem por estação e clima (entregue em 2026-11-30)
+
+- **Paleta das copas**: duas cores-alvo por estação (`dados/folhagem.json`); a
+  instância escolhe entre elas pelo hash da posição (outono com amarelo e
+  vermelho na mesma mata). Primavera puxa para o verde vivo; inverno para o
+  marrom.
+- **Queda de folha**: no inverno 70% dos tufos de folha colapsam por hash (sem
+  trocar a malha nem a matriz); primavera/verão ficam inteiros. Só a copa
+  rígida perde folha — sub-bosque e capim só mudam de cor.
+- **Neve nas copas**: integra a neve do clima (segundos de JOGO), acumula só
+  no frio e derrete acima de 3 °C; cobre o topo da folha pela normal de mundo,
+  com grão por folha.
+- **Chuva**: a folha escurece e ganha um **especular** (Blinn-Phong 28) quando
+  o sol/lua bate — o brilho usa a direção viva e a cor da luz da cena.
+- **Grama 3D**: ~6,6 mil tufos de 4 lâminas (26 mil triângulos, 1 draw call) e
+  até ~250 flores na primavera. A cerda amostra o splat: `A` (pegada) a
+  **deita e abre o caminho** (gradiente de A empurra a ponta para fora), `R`
+  (neve) a encurta e branqueia, `G` (umidade) escurece.
+- **A grama não vira terra**: o chão recebe uma **máscara de grama** (R8,
+  1 byte/célula, compartilhada pelo mesmo uniforme) e a parcela de terra da
+  pisada é multiplicada por `(1 − grama)`; na grama a pisada só escurece de
+  leve. A trilha na neve continua.
+- Provado localmente: 292 testes, build, e os três programas (chão, grama,
+  flor) compilando/linkando em WebGL2 com `gl.getError() = 0`.
+
+### 8.13 O que falta do pedido de volume
+
+A neve e a lama **volumétricas** (camada de relevo com espessura) são a C6;
+até lá o chão tem cor de neve e a trilha, mas a espessura ainda não levanta
+geometria. O que já é volume: as cerdas de grama, que abrem caminho.
+
 ## 9. Testes
 
 - `tempo.test.ts`: 1 h = 60 s no normal e 20 s de dia no teste; mês de 28
@@ -626,6 +663,10 @@ linkando** num WebGL2 com SwiftShader, sem `Shader Error` e com
   âncoras, o `vChaoXZ`, o `tSplat`, a convivência com o patch de nuvens
   (`|nuvem|chao`), o splat que só sobe quando a sim suja, a tinta por estação
   e a textura de detalhe 128×128.
+- `folhagem.test.ts` (12): paleta das 4 estações, queda alta no inverno,
+  neve nas copas só no frio (com degelo), molhado com inércia, sem NaN.
+- `vegetacao.test.ts` (11): máscara de grama 46×62 só em `,`, sementes
+  determinísticas dentro da célula, flores só na grama, reserva do cfg.
 - `world_gen.test.ts`: continua valendo — o material novo não muda geometria.
 
 Prova visual é do operador no aparelho: o ambiente local não rasteriza WebGL
@@ -677,7 +718,8 @@ nível fixo. Clima e superfície são **leitura** dessas regras, não substituto
 | C2 — clima | entregue (plano do dia, canais, botão de clima forçado) |
 | C3 — partículas | entregue (chuva, neve, folhas; AUTO por fps) |
 | **C4 — superfície do chão** | **entregue em 2026-11-29** — falta a leitura de fps no aparelho |
-| C5 — estações e ganchos | próxima |
+| **C5 — folhagem e grama** | **entregue em 2026-11-30** — falta a leitura de fps no aparelho |
+| C6 — volume de neve e lama | próxima |
 
 Já publicado: relógio de 24 min por dia (1×), ano de 44 h 48 min, lua com fase,
 clima com 3–5 segmentos por dia, chuva/neve/folhas, nuvens com sombra móvel,
