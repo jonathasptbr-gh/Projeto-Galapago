@@ -30,7 +30,7 @@ const S_BORDA_U = 7019;
 const AMP_CONT = 2.2;
 const AMP_D1 = 0.6;
 const AMP_D2 = 0.25;
-const OFF = 0.02;
+const OFF = 0.08;
 
 const MEIA_LARGURA_MUNDO = MUNDO_CELULAS / 2;
 
@@ -160,9 +160,9 @@ export function pesosBioma(
   const bordaH = hb ?? alt + ruidoBordaH(x, z, semente);
   const bordaU = ub ?? umi + ruidoBordaU(x, z, semente);
 
-  const costeira = alt < 0.1 && desagua(x, z, semente) ? 1 : 0;
+  const costeira = alt < 0.15 && desagua(x, z, semente) ? 1 : 0;
   const praia =
-    costeira * smoothstep(0.11, 0.02, bordaH) * (1 - smoothstep(0.025, 0.06, gradiente));
+    costeira * smoothstep(0.14, 0.02, bordaH) * (1 - smoothstep(0.025, 0.06, gradiente));
   const montanha = smoothstep(0.48, 0.64, bordaH) * (1 - praia);
   const resto = Math.max(0, 1 - praia - montanha);
   const floresta = resto * smoothstep(0.54, 0.68, bordaU) * smoothstep(0.7, 0.52, bordaH);
@@ -207,6 +207,47 @@ export function indiceBioma(bioma: Bioma): number {
 export function rotuloDoIndice(indice: number): Bioma {
   if (indice >= 0 && indice < BIOMAS_TERRA.length) return BIOMAS_TERRA[indice];
   return 'oceano';
+}
+
+/** Célula candidata a início: praia/planície baixa, plana e com 3×3 estável. */
+function candidatoInicioMundo(x: number, z: number, semente: number): boolean {
+  const h = elevacao(x, z, semente);
+  if (h <= 0 || h > 0.16) return false;
+  const grad = declive(x, z, semente);
+  if (grad > 0.3) return false;
+  const u = umidade(x, z, h, semente);
+  const pesos = pesosBioma(x, z, h, u, grad, undefined, undefined, semente);
+  const bioma = rotuloBioma(pesos, h);
+  if (bioma !== 'praia' && bioma !== 'planicie') return false;
+  let menor = Infinity;
+  let maior = -Infinity;
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const nivel = nivelDeJogo(elevacao(x + dx, z + dz, semente));
+      menor = Math.min(menor, nivel);
+      maior = Math.max(maior, nivel);
+    }
+  }
+  return maior - menor <= 0.5;
+}
+
+/**
+ * Início do mundo: primeira célula de praia/planície baixa e plana num anel de
+ * 8 em 8 células a partir de `(0,0)`, até 512. Puro e determinístico; é o selo
+ * que o `ChunkManager` usa para abrir a primeira janela.
+ */
+export function inicioDoMundo(semente: number = SEMENTE_MUNDO): [number, number] {
+  const passo = 8;
+  const raioMax = 512;
+  for (let raio = 0; raio <= raioMax; raio += passo) {
+    for (let z = -raio; z <= raio; z += passo) {
+      for (let x = -raio; x <= raio; x += passo) {
+        if (Math.max(Math.abs(x), Math.abs(z)) !== raio) continue;
+        if (candidatoInicioMundo(x, z, semente)) return [x, z];
+      }
+    }
+  }
+  return [0, 0];
 }
 
 /** Símbolo de célula por bioma (nesta fase floresta e planície compartilham ','). */

@@ -8,7 +8,7 @@
  * O desenho lê `gerarJanela` (sim pura); nenhuma regra mora aqui.
  */
 
-import { ALTURA_JANELA, LARGURA_JANELA, MUNDO_CELULAS, SEMENTE_MUNDO } from './sim/mapa/campo';
+import { ALTURA_JANELA, LARGURA_JANELA, MUNDO_CELULAS, SEMENTE_MUNDO, inicioDoMundo } from './sim/mapa/campo';
 import { gerarJanela, type MapaGerado } from './sim/mapa/janela';
 
 const PX = 8; // 80 células * 8 px = 640
@@ -178,4 +178,11 @@ window.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 
-procurarTerra();
+function irParaInicio(): void {
+  const [sx, sz] = inicioDoMundo(semente);
+  origemX = limitar(Math.floor((sx - 40) / PASSO) * PASSO);
+  origemZ = limitar(Math.floor((sz - 40) / PASSO) * PASSO);
+  gerar();
+}
+
+irParaInicio();

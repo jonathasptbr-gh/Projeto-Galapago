@@ -6,7 +6,9 @@ import {
   MUNDO_CELULAS,
   SEMENTE_MUNDO,
   TAMANHO_CHUNK,
+  declive,
   elevacao,
+  inicioDoMundo,
   nivelDeJogo,
   pesosBioma,
   rotuloBioma,
@@ -381,6 +383,76 @@ describe('calibração dos biomas', () => {
     expect(fracao('floresta')).toBeLessThanOrEqual(0.55);
     expect(fracao('planicie')).toBeGreaterThanOrEqual(0.15);
     expect(fracao('planicie')).toBeLessThanOrEqual(0.55);
+  });
+});
+
+describe('início do mundo', () => {
+  it('acha uma célula costeira/planície plana e determinística', () => {
+    const [x, z] = inicioDoMundo();
+    expect(Math.abs(x)).toBeLessThanOrEqual(512);
+    expect(Math.abs(z)).toBeLessThanOrEqual(512);
+    const h = elevacao(x, z);
+    expect(h).toBeGreaterThan(0);
+    expect(h).toBeLessThanOrEqual(0.16);
+    expect(nivelDeJogo(h)).toBeGreaterThanOrEqual(1);
+    expect(nivelDeJogo(h)).toBeLessThanOrEqual(3);
+    expect(declive(x, z)).toBeLessThanOrEqual(0.5);
+    const bioma = rotuloBioma(pesosBioma(x, z, h), h);
+    expect(['praia', 'planicie']).toContain(bioma);
+    let menor = Infinity;
+    let maior = -Infinity;
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const n = nivelDeJogo(elevacao(x + dx, z + dz));
+        menor = Math.min(menor, n);
+        maior = Math.max(maior, n);
+      }
+    }
+    expect(maior - menor).toBeLessThanOrEqual(0.5);
+    expect(inicioDoMundo()).toEqual([x, z]);
+  });
+});
+
+describe('cotas globais do mundo', () => {
+  it('2048² passo 24: quatro biomas nas faixas e um cume de 6+ níveis', () => {
+    const c = { oceano: 0, praia: 0, montanha: 0, floresta: 0, planicie: 0 };
+    let amostras = 0;
+    let terra = 0;
+    let maiorNivel = 0;
+    let menorNivel = Infinity;
+    for (let z = -1024; z < 1024; z += 24) {
+      for (let x = -1024; x < 1024; x += 24) {
+        const h = elevacao(x, z);
+        const bioma = rotuloBioma(pesosBioma(x, z, h), h);
+        c[bioma]++;
+        amostras++;
+        if (bioma !== 'oceano') {
+          terra++;
+          const nivel = nivelDeJogo(h);
+          maiorNivel = Math.max(maiorNivel, nivel);
+          menorNivel = Math.min(menorNivel, nivel);
+        }
+      }
+    }
+    const fracao = (bioma: keyof typeof c): number => c[bioma] / terra;
+    console.log(
+      `[global] terra=${((terra / amostras) * 100).toFixed(1)}% · ` +
+        `praia=${(fracao('praia') * 100).toFixed(1)}% · montanha=${(fracao('montanha') * 100).toFixed(1)}% · ` +
+        `floresta=${(fracao('floresta') * 100).toFixed(1)}% · planicie=${(fracao('planicie') * 100).toFixed(1)}% · ` +
+        `níveis ${menorNivel}..${maiorNivel}`,
+    );
+    expect(terra / amostras).toBeGreaterThanOrEqual(0.45);
+    expect(terra / amostras).toBeLessThanOrEqual(0.65);
+    expect(fracao('praia')).toBeGreaterThanOrEqual(0.06);
+    expect(fracao('praia')).toBeLessThanOrEqual(0.16);
+    expect(fracao('montanha')).toBeGreaterThanOrEqual(0.1);
+    expect(fracao('montanha')).toBeLessThanOrEqual(0.22);
+    expect(fracao('floresta')).toBeGreaterThanOrEqual(0.28);
+    expect(fracao('floresta')).toBeLessThanOrEqual(0.42);
+    expect(fracao('planicie')).toBeGreaterThanOrEqual(0.32);
+    expect(fracao('planicie')).toBeLessThanOrEqual(0.45);
+    expect(maiorNivel).toBeGreaterThanOrEqual(6);
+    expect(maiorNivel - menorNivel).toBeGreaterThanOrEqual(4);
   });
 });
 

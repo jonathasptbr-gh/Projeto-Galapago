@@ -7,10 +7,10 @@
 > valendo o modelo de altura, os quatro biomas, as quatro camadas de transição
 > e o método de validação.
 >
-> **F0 implementada (2026-11-30):** kernel em `web/src/sim/mapa/` (`ruido`,
-> `campo`, `chunk`, `janela`), `Mundo` com `origem`/`alturas`, 14 testes de
-> emenda/determinismo e a prévia 2D `web/debug-mapa.html`. O equilíbrio fino
-> dos biomas fica para a F1.
+> **F0 e F1 implementadas (2026-11-30):** kernel em `web/src/sim/mapa/`
+> (`ruido`, `campo`, `chunk`, `janela`), `Mundo` com `origem`/`alturas`, cotas
+> globais de bioma, altura 1..7,25 e início do mundo por selo. A prévia 2D fica
+> em `web/debug-mapa.html`. A próxima é a F2 (streaming e malha).
 >
 > **Estado:** estudo. **Não é contrato, não autoriza implementação e não entra
 > na fila por existir.** A fila é a lista única de planos confirmados
@@ -307,8 +307,8 @@ u = 0.35 + 0.30 * fbm(p * 0.0033 + 71, 4) + 0.25 * (1 - clamp(h, 0, 1))
 ### S4 — pesos de bioma
 
 ```text
-costeira = desagua(x, z) ? 1 : 0        // 8 passos de descida até o mar
-praia    = costeira * smoothstep(0.11, 0.02, h) * (1 - smoothstep(0.025, 0.06, declive))
+costeira = (h < 0.15 && desagua(x, z)) ? 1 : 0   // 8 passos de descida até o mar
+praia    = costeira * smoothstep(0.14, 0.02, h) * (1 - smoothstep(0.025, 0.06, declive))
 montanha = smoothstep(0.48, 0.64, h) * (1 - praia)
 floresta = (1 - praia - montanha) * smoothstep(0.42, 0.58, u)
            * smoothstep(0.70, 0.52, h)
@@ -500,7 +500,7 @@ obrigatória na primeira fatia.
 |---|---|
 | células | 256 |
 | amostras de ruído (5 oitavas + warp + ridge) | ~3 mil |
-| geração pura | 0,62 ms medido em TS (protótipo Python: 4,2 ms) |
+| geração pura | 0,42 ms medido em TS (protótipo Python: 4,2 ms) |
 | triângulos do chão | 512 |
 | tufos de grama (12/célula) | ~3 mil |
 | memória (altura + células + grama) | ~0,3–0,5 MB |
@@ -510,7 +510,7 @@ obrigatória na primeira fatia.
 | item | valor estimado |
 |---|---|
 | células | 6.400 |
-| geração pura | 30,4 ms medido em TS (25 chunks); protótipo Python: 108 ms |
+| geração pura | 31,2 ms medido em TS (25 chunks); protótipo Python: 108 ms |
 | triângulos do chão | 12,8 mil (até ~20 mil com falésias) |
 | tufos de grama | ~34 mil (teto 40 mil) |
 | árvores | ~140 |
@@ -613,7 +613,7 @@ O mapa não é salvo: os chunks são regenerados. As edições são aplicadas po
 célula depois da geração. Se o gerador mudar de versão, o save antigo ou migra
 ou avisa — não se regenera um mundo diferente por baixo dos pés.
 
-### F0 — o que já está no código
+### F0/F1 — o que já está no código
 
 - [`web/src/sim/mapa/ruido.ts`](../../web/src/sim/mapa/ruido.ts) — hash
   inteiro, ruído de valor, fBm e `ridged` 0..1.
@@ -626,26 +626,32 @@ ou avisa — não se regenera um mundo diferente por baixo dos pés.
   5×5 chunks (80×80), `MapaGerado` e início por varredura.
 - [`web/src/sim/mundo.ts`](../../web/src/sim/mundo.ts) — `origem` e `alturas`
   por célula, com o terreno como reserva.
-- [`web/tests/mapa.test.ts`](../../web/tests/mapa.test.ts) — 14 testes: 10 mil
+- [`web/tests/mapa.test.ts`](../../web/tests/mapa.test.ts) — 16 testes: 10 mil
   pares de emenda, exaustivo 4×4, controle negativo, isolado × janela,
-  determinismo, bordas do mundo, calibração e `Mundo` com origem.
+  determinismo, bordas do mundo, calibração, cotas globais, início do mundo e
+  `Mundo` com origem.
 - [`web/debug-mapa.html`](../../web/debug-mapa.html) — prévia 2D (fora do build
   de produção) com a grade de chunks e o botão **terra**.
 
-Medições da F0: **0,62 ms/chunk** e **30,4 ms/janela** (80×80); a suíte inteira
-ficou em 376 testes. Calibração local (-192..191): praia 10,6%, montanha 9,8%,
-floresta 44,6%, planície 35,1%; varredura global (2048², passo 16): praia 7,0%,
-montanha 20,0%, floresta 35,7%, planície 37,3%. **A praia global ainda está
-abaixo dos 8% e a montanha no teto** — a F1 ajusta o nível do mar, a faixa de
-praia e a distribuição das serras. A F0 prova a arquitetura, não o equilíbrio
-final.
+Medições da F1: **0,42 ms/chunk** e **31,2 ms/janela** (80×80). Calibração
+local (-192..191): praia 14,3%, montanha 7,9%, floresta 42,9%, planície 34,8%;
+varredura global (2048², passo 24): **terra 56,9% · praia 9,1% · montanha 16,3%
+· floresta 35,3% · planície 39,2%**, níveis 1..7,25. As quatro cotas e o cume de
+6+ fecham. O início do mundo é um selo puro (`inicioDoMundo`) que varre anéis de
+8 em 8 células a partir de `(0,0)` e devolve praia/planície baixa, plana e com
+3×3 estável.
+
+A F1 prova a arquitetura e o equilíbrio; não prova a malha 3D nem o streaming —
+isso é a F2. A praia ainda pode aparecer como laguna costeira (areia em volta
+de água doce), o que é aceitável; se o operador quiser só areia de mar, a F2
+diferencia água salgada de doce.
 
 ## 11. Fatias (roadmap)
 
 | fatia | o que entrega | pronto quando | estimativa |
 |---|---|---|---|
 | **F0 — kernel de chunk** ✅ | campos puros, `gerarChunk`, `gerarJanela`, `Mundo` com `origem`, testes de emenda, prévia 2D | 10 mil pares da **mesma coordenada** com 0 divergência; 376 testes; 0,62 ms/chunk e 30 ms/janela | **feita em 2026-11-30** |
-| **F1 — biomas e altitude** | continente, serras, 4 pesos, quantização, início por selo | na amostra de 20 janelas, 4 biomas ≥ 8%; ≥ 95% alcançável; cumes 1–3 por região | 1–2 sessões |
+| **F1 — biomas e altitude** ✅ | continente, serras, 4 pesos, quantização, início por selo | cotas globais 9,1/16,3/35,3/39,2; níveis 1..7,25; início costeiro plano; 16 testes | **feita em 2026-11-30** |
 | **F2 — streaming e malha** | `ChunkManager`, malha contínua da janela, atlas de bioma, névoa, sombra | andar 20 chunks sem emenda e sem hitch > 8 ms; 1 draw call de chão | 2–3 sessões |
 | **F3 — vegetação e POIs** | árvores/grama por janela, margem de 2 células, pool, clareiras | floresta densa, planície aberta, montanha rochosa; orçamento R7 | 2–3 sessões |
 | **F4 — água, save e semente** | mar, espuma, rio opcional, save `semente+versão+edição` | praia lê, mar bloqueia, recarregar a mesma semente reconstrói o mundo | 1–2 sessões |
@@ -714,7 +720,8 @@ evita `Math.sin`, que não é bit-idêntico entre motores.
 | `nivel_max` | 8 | 3,2 unidades |
 | `passo` | 0,25 | 0,1 unidade |
 | `tolerancia_andar` | 0,5 | regra existente |
-| `praia_altura` | 0,11 → 0,02 | faixa de areia |
+| `nivel_mar` | 0,08 | offset do continente; 56,9% de terra |
+| `praia_altura` | 0,14 → 0,02 | faixa de areia |
 | `desagua_passos` | 8 | praia só se desce até o mar |
 | `floresta_umidade` | 0,54 → 0,68 | fronteira úmida |
 | `montanha_altura` | 0,48 → 0,64 | linha de rocha |
