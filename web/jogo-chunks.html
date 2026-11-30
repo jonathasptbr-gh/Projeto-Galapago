@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0d1a15" />
+    <title>GALÁPAGO · MUNDO EM CHUNKS · F5</title>
+    <style>
+      :root { color-scheme: dark; --bg:#0d1a15; --fg:#e8f0e8; --dim:#93a89a; --line:#2a3a31; }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body { margin: 0; height: 100dvh; overflow: hidden; background: var(--bg); color: var(--fg);
+             font: 13px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      #jogo { display: block; width: 100%; height: 100%; touch-action: none; }
+      #hud { position: fixed; top: 10px; left: 10px; right: 10px; padding: 8px 10px; border-radius: 7px;
+             background: rgba(8,18,13,.7); border: 1px solid var(--line); color: var(--dim);
+             font-size: 11px; white-space: pre-line; pointer-events: none; }
+      #semente { position: fixed; top: 10px; right: 10px; padding: 6px 8px; border-radius: 6px;
+                 background: rgba(8,18,13,.7); border: 1px solid var(--line); color: var(--dim);
+                 font-size: 10px; pointer-events: none; }
+      #controles { position: fixed; left: 14px; bottom: 18px; display: grid;
+                   grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(3, 48px); gap: 5px; }
+      button { width: 48px; height: 48px; border-radius: 8px; border: 1px solid #3a5242;
+               background: rgba(20,38,29,.85); color: var(--fg); font-size: 18px; touch-action: none; }
+      button:active { background: rgba(42,64,51,.95); }
+      #legenda { position: fixed; right: 12px; bottom: 16px; color: var(--dim); font-size: 10px;
+                 text-align: right; line-height: 1.5; pointer-events: none; }
+      @media (min-width: 620px) { #hud { font-size: 12px; } }
+    </style>
+  </head>
+  <body>
+    <canvas id="jogo" aria-label="Mundo procedural em chunks"></canvas>
+    <div id="hud">carregando…</div>
+    <div id="semente"></div>
+    <div id="controles">
+      <span></span><button data-dz="-1" aria-label="norte">↑</button><span></span>
+      <button data-dx="-1" aria-label="oeste">←</button><span></span><button data-dx="1" aria-label="leste">→</button>
+      <span></span><button data-dz="1" aria-label="sul">↓</button><span></span>
+    </div>
+    <div id="legenda">fase F5 · mundo em chunks<br />setas ou WASD</div>
+    <script type="module" src="/src/jogo_chunks.ts"></script>
+  </body>
+</html>

@@ -17,10 +17,17 @@ import { indicePesoJanela, type MapaGerado } from './sim/mapa/janela';
 import { gerarVegetacao, type Especie } from './sim/mapa/vegetacao';
 
 export interface CenaTerreno {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
   atualizar(mapa: MapaGerado): void;
   render(): void;
   resize(): void;
   dispose(): void;
+}
+
+export interface OpcoesCena {
+  /** Câmera orbital de inspeção (padrão). Desligue para a câmera do jogo. */
+  orbit?: boolean;
 }
 
 /** Unidades por nível de jogo (a terra começa em 1 → 0,4). */
@@ -289,7 +296,11 @@ export function construirTexturaMar(mapa: MapaGerado): THREE.DataTexture {
   return textura;
 }
 
-export function criarCenaTerreno(canvas: HTMLCanvasElement, mapa: MapaGerado): CenaTerreno {
+export function criarCenaTerreno(
+  canvas: HTMLCanvasElement,
+  mapa: MapaGerado,
+  opcoes: OpcoesCena = {},
+): CenaTerreno {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
@@ -300,14 +311,19 @@ export function criarCenaTerreno(canvas: HTMLCanvasElement, mapa: MapaGerado): C
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
   camera.position.set(32, 38, 48);
 
-  const controls = new OrbitControls(camera, canvas);
-  controls.target.set(0, 0, 0);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.08;
-  controls.minDistance = 15;
-  controls.maxDistance = 150;
-  controls.maxPolarAngle = 1.45;
-  controls.update();
+  const usarOrbit = opcoes.orbit ?? true;
+  const controls = usarOrbit ? new OrbitControls(camera, canvas) : null;
+  if (controls) {
+    controls.target.set(0, 0, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 15;
+    controls.maxDistance = 150;
+    controls.maxPolarAngle = 1.45;
+    controls.update();
+  } else {
+    camera.lookAt(0, 0, 0);
+  }
 
   scene.add(new THREE.HemisphereLight(0xb8dcc8, 0x3a2a1a, 1.2));
   const sol = new THREE.DirectionalLight(0xfff0cf, 2.0);
@@ -494,18 +510,18 @@ export function criarCenaTerreno(canvas: HTMLCanvasElement, mapa: MapaGerado): C
   }
 
   function render(): void {
-    controls.update();
+    controls?.update();
     renderer.render(scene, camera);
   }
 
   function dispose(): void {
     descartar();
-    controls.dispose();
+    controls?.dispose();
     renderer.dispose();
   }
 
   resize();
   atualizar(mapa);
 
-  return { atualizar, render, resize, dispose };
+  return { scene, camera, atualizar, render, resize, dispose };
 }

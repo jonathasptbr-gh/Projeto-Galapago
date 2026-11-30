@@ -7,12 +7,13 @@
 > valendo o modelo de altura, os quatro biomas, as quatro camadas de transição
 > e o método de validação.
 >
-> **F0 a F4 implementadas (2026-11-30):** kernel em `web/src/sim/mapa/`
-> (`ruido`, `campo`, `chunk`, `janela`, `gerenciador`, `vegetacao`, `save`,
-> `semente`), `Mundo` com `origem`/`alturas`, cotas globais de bioma, início por
-> selo, **cena 3D de debug** (`web/terreno.html`) com malha/textura/névoa,
-> **vegetação/POIs**, **água com espuma**, save versionado e semente na URL. A
-> cena ainda **não substitui o jogo**; falta a integração no `main`.
+> **F0 a F5 implementadas (2026-11-30):** kernel em `web/src/sim/mapa/`
+> (`ruido`, `campo`, `chunk`, `janela`, `gerenciador`, `vegetacao`, `andarilho`,
+> `save`, `semente`), `Mundo` com `origem`/`alturas`, cotas globais de bioma,
+> início por selo, cena 3D de debug, vegetação/POIs, água com espuma, save
+> versionado e semente na URL. A **F5** já põe um lobo jogável no mundo em
+> chunks (`jogo-chunks.html`), com colisão e rebase. O `main` do jogo continua
+> com a cena exportada; falta trocar a cena/clima/gestos por essa base.
 >
 > **Estado:** estudo. **Não é contrato, não autoriza implementação e não entra
 > na fila por existir.** A fila é a lista única de planos confirmados
@@ -563,6 +564,8 @@ Chão 1, troncos 1, copas 1, pedras 1, grama 3 (tufos, cartões, flores), água 
 | `web/src/sim/mapa/vegetacao.ts` | árvores, tufos e POIs puros por janela | médio; custo ~14–24 ms |
 | `web/src/sim/mapa/save.ts` | save versionado, validação e edições | baixo; formato |
 | `web/src/sim/mapa/semente.ts` | semente/origem da URL | baixo |
+| `web/src/sim/mapa/andarilho.ts` | passo/colisão do jogador | baixo; reusa `Mundo` |
+| `web/src/jogo_chunks.ts` | lobo, câmera, streaming e HUD da fatia | médio; página separada |
 | `web/terreno.html` + `web/src/terreno_debug.ts` | cena 3D de debug, controles e HUD | baixo; fora do build |
 | `web/src/sim/natureza.ts` | vira preset (`origem = X0/Z0`) | baixo; testes antigos dependem |
 | `web/src/data/biomas.json` + `dados/biomas.json` | paleta, faixas, densidades | baixo; é dado |
@@ -725,6 +728,26 @@ textura de distância.
 não são aplicadas à vegetação; a F4 entrega o formato e os testes. A cena
 continua paralela ao `main`.
 
+A F5 deu o **primeiro passo da integração**: uma fatia jogável separada.
+
+- [`web/jogo-chunks.html`](../../web/jogo-chunks.html) +
+  [`web/src/jogo_chunks.ts`](../../web/src/jogo_chunks.ts) — a janela
+  procedural com o lobo, câmera de terceira pessoa, andar por setas/WASD ou
+  botões, `Mundo` para colisão e `GerenciadorJanela` rebaseando o ator quando o
+  chunk muda.
+- [`web/src/sim/mapa/andarilho.ts`](../../web/src/sim/mapa/andarilho.ts) — o
+  passo do jogador reusa `Mundo.limitarSegmento`: água, falésia e borda do
+  mapa barram; o deslize diagonal é o da sim. 4 testes.
+- Teste no navegador (headless): **60 fps**, posição 40,5 → 46,2 andando para a
+  direita; andando mais, a origem mudou de `-48,80` para `-32,80` e o ator foi
+  rebaseado para 55,6 na janela nova, sem erro de console.
+- Total: **411 testes**.
+
+**Limite:** a F5 não tem gestos, clima, superfície, HUD nem a cena rica do
+jogo; é o laço mundo → colisão → ator → câmera → streaming. O `main` não foi
+tocado. A integração completa é trocar `buildWorld`/`cena.json` por essa base e
+levar junto superfície, água, clima e gestos — a próxima fatia.
+
 ## 11. Fatias (roadmap)
 
 | fatia | o que entrega | pronto quando | estimativa |
@@ -734,10 +757,12 @@ continua paralela ao `main`.
 | **F2 — streaming e malha** ✅ | gerenciador, malha contínua, textura de bioma, névoa, cena 3D de debug | 12.800 triângulos, 15 testes de janela + 2 de malha; cena aberta no aparelho | **feita em 2026-11-30 (debug)** |
 | **F3 — vegetação e POIs** ✅ | árvores/grama por janela, margem de 2 células, clareiras e POIs | 250 árvores/9.176 tufos na janela do selo; 8 testes; sobreposição idêntica | **feita em 2026-11-30 (sem pool)** |
 | **F4 — água, save e semente** ✅ | textura de mar, espuma, areia molhada, save versionado e semente na URL | 407 testes; semente 42 reconstrói a janela; mar/espuma testados | **feita em 2026-11-30 (sem rio)** |
+| **F5 — fatia jogável** ✅ | lobo, câmera, colisão da `Mundo` e rebase da janela | 60 fps; shift de origem com rebase do ator; 4 testes de passo | **feita em 2026-11-30 (sem clima/gestos)** |
 
 Cada fatia é um pacote de sessão; não é para começar sem o operador escolher.
-A integração da cena no jogo (trocar `main`/`buildWorld` pela janela) é uma
-fatia própria, depois da vegetação e da água — a F2 entrega a cena paralela.
+A integração completa no jogo (trocar `main`/`buildWorld`/`cena.json` pela
+janela e levar clima, superfície e gestos) continua sendo uma fatia própria;
+a F5 entrega a base jogável.
 
 ## 12. Riscos
 
