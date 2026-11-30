@@ -1,0 +1,181 @@
+/**
+ * PRÉVIA 2D DO MUNDO EM CHUNKS (F0) — só ferramenta de debug.
+ *
+ * Não entra no jogo: uma página separada (`debug-mapa.html`) desenha a janela
+ * de 5×5 chunks colorida por bioma e permite andar de chunk em chunk. Serve
+ * para ver a geração acontecer e conferir que a borda do chunk não aparece.
+ *
+ * O desenho lê `gerarJanela` (sim pura); nenhuma regra mora aqui.
+ */
+
+import { ALTURA_JANELA, LARGURA_JANELA, MUNDO_CELULAS, SEMENTE_MUNDO } from './sim/mapa/campo';
+import { gerarJanela, type MapaGerado } from './sim/mapa/janela';
+
+const PX = 8; // 80 células * 8 px = 640
+const PASSO = 16; // anda de chunk em chunk
+
+function exigir<T>(valor: T | null, nome: string): T {
+  if (!valor) throw new Error(`debug-mapa: ${nome} ausente`);
+  return valor;
+}
+
+const canvas = exigir(document.querySelector<HTMLCanvasElement>('#mapa'), 'canvas');
+const hud = exigir(document.querySelector<HTMLElement>('#hud'), 'hud');
+const ctx = exigir(canvas.getContext('2d'), 'contexto 2d');
+
+const COR: Record<string, [number, number, number]> = {
+  oceano: [29, 78, 107],
+  praia: [232, 217, 168],
+  planicie: [127, 184, 74],
+  floresta: [47, 107, 58],
+  montanha: [138, 138, 146],
+};
+
+let origemX = 0;
+let origemZ = 0;
+let semente = SEMENTE_MUNDO;
+let janela: MapaGerado | null = null;
+let gerando = false;
+
+const limitar = (v: number): number => {
+  const metade = MUNDO_CELULAS / 2;
+  return Math.max(-metade, Math.min(metade - LARGURA_JANELA, v));
+};
+
+function corDaCelula(x: number, z: number): string {
+  if (!janela) return '#000';
+  const alturas = janela.alturas;
+  if (!alturas) return '#000';
+  const bioma = janela.biomas[z][x];
+  const [r, g, b] = COR[bioma] ?? COR.oceano;
+  const h = alturas[z][x];
+  // Sombra barata pela diferença de altura entre vizinhos (relevo).
+  const oeste = alturas[z][Math.max(0, x - 1)];
+  const leste = alturas[z][Math.min(LARGURA_JANELA - 1, x + 1)];
+  const norte = alturas[Math.max(0, z - 1)][x];
+  const sul = alturas[Math.min(ALTURA_JANELA - 1, z + 1)][x];
+  const luz = 1 + (oeste - leste + norte - sul) * 0.035 + (h > 0 ? (h - 1) * 0.012 : 0);
+  const k = Math.max(0.55, Math.min(1.25, luz));
+  return `rgb(${Math.round(r * k)}, ${Math.round(g * k)}, ${Math.round(b * k)})`;
+}
+
+function desenhar(): void {
+  if (!janela) return;
+  const t0 = performance.now();
+  for (let z = 0; z < ALTURA_JANELA; z++) {
+    for (let x = 0; x < LARGURA_JANELA; x++) {
+      ctx.fillStyle = corDaCelula(x, z);
+      ctx.fillRect(x * PX, z * PX, PX, PX);
+    }
+  }
+  // Grade dos chunks: se a emenda existir, ela aparece aqui.
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= LARGURA_JANELA; i += PASSO) {
+    ctx.beginPath();
+    ctx.moveTo(i * PX + 0.5, 0);
+    ctx.lineTo(i * PX + 0.5, ALTURA_JANELA * PX);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i * PX + 0.5);
+    ctx.lineTo(LARGURA_JANELA * PX, i * PX + 0.5);
+    ctx.stroke();
+  }
+  // Início.
+  const [ix, iz] = janela.inicio;
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc((ix + 0.5) * PX, (iz + 0.5) * PX, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  const contagem = new Map<string, number>();
+  for (let z = 0; z < ALTURA_JANELA; z++) {
+    for (let x = 0; x < LARGURA_JANELA; x++) {
+      const b = janela.biomas[z][x];
+      contagem.set(b, (contagem.get(b) ?? 0) + 1);
+    }
+  }
+  const total = LARGURA_JANELA * ALTURA_JANELA;
+  const partes = ['praia', 'planicie', 'floresta', 'montanha']
+    .map((b) => `${b} ${Math.round(((contagem.get(b) ?? 0) / total) * 100)}%`)
+    .join(' · ');
+  hud.textContent =
+    `origem ${janela.origem[0]},${janela.origem[1]} · semente ${semente}\n` +
+    `mar ${Math.round(((contagem.get('oceano') ?? 0) / total) * 100)}% · ${partes}\n` +
+    `chunk ${PASSO}×${PASSO} · janela ${LARGURA_JANELA}×${ALTURA_JANELA} · ${Math.round(performance.now() - t0)} ms`;
+}
+
+function gerar(): void {
+  if (gerando) return;
+  gerando = true;
+  hud.textContent = 'gerando…';
+  requestAnimationFrame(() => {
+    const t0 = performance.now();
+    janela = gerarJanela(origemX, origemZ, semente);
+    const ms = Math.round(performance.now() - t0);
+    gerando = false;
+    desenhar();
+    hud.textContent += ` · gerou ${ms} ms`;
+  });
+}
+
+function mover(dx: number, dz: number): void {
+  origemX = limitar(origemX + dx * PASSO);
+  origemZ = limitar(origemZ + dz * PASSO);
+  gerar();
+}
+
+function pontuarJanela(j: MapaGerado): number {
+  const total = LARGURA_JANELA * ALTURA_JANELA;
+  const contagem = new Map<string, number>();
+  for (const linha of j.biomas) for (const b of linha) contagem.set(b, (contagem.get(b) ?? 0) + 1);
+  const f = (b: string): number => (contagem.get(b) ?? 0) / total;
+  // A prévia precisa de costa e de quatro biomas; não basta "ter terra".
+  if (f('oceano') < 0.08) return -1;
+  let nota = 0;
+  for (const b of ['praia', 'planicie', 'floresta', 'montanha']) if (f(b) >= 0.04) nota += 2;
+  if (f('praia') >= 0.03) nota += 2;
+  if (f('floresta') >= 0.1) nota += 2;
+  if (f('montanha') >= 0.05 && f('montanha') <= 0.45) nota += 2;
+  if (f('planicie') >= 0.1) nota += 1;
+  return nota;
+}
+
+function procurarTerra(): void {
+  hud.textContent = 'procurando uma janela com costa e quatro biomas…';
+  const passos = [-768, -512, -256, 0, 256, 512, 768];
+  let melhor: { j: MapaGerado; nota: number; ox: number; oz: number } | null = null;
+  for (const oz of passos) {
+    for (const ox of passos) {
+      const j = gerarJanela(limitar(ox), limitar(oz), semente);
+      const nota = pontuarJanela(j);
+      if (!melhor || nota > melhor.nota) melhor = { j, nota, ox, oz };
+      if (nota >= 11) break;
+    }
+    if (melhor && melhor.nota >= 11) break;
+  }
+  if (melhor && melhor.nota > 0) {
+    origemX = limitar(melhor.ox);
+    origemZ = limitar(melhor.oz);
+    janela = melhor.j;
+    desenhar();
+    return;
+  }
+  gerar();
+}
+
+document.querySelectorAll<HTMLButtonElement>('button[data-dx], button[data-dz]').forEach((b) => {
+  b.addEventListener('click', () => mover(Number(b.dataset.dx ?? 0), Number(b.dataset.dz ?? 0)));
+});
+document.querySelector<HTMLButtonElement>('#terra')?.addEventListener('click', procurarTerra);
+window.addEventListener('keydown', (e) => {
+  const tecla = e.key.toLowerCase();
+  if (tecla === 'arrowup' || tecla === 'w') mover(0, -1);
+  else if (tecla === 'arrowdown' || tecla === 's') mover(0, 1);
+  else if (tecla === 'arrowleft' || tecla === 'a') mover(-1, 0);
+  else if (tecla === 'arrowright' || tecla === 'd') mover(1, 0);
+  else return;
+  e.preventDefault();
+});
+
+procurarTerra();

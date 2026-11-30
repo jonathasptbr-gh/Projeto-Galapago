@@ -1,0 +1,436 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ALTURA_JANELA,
+  CHUNKS_JANELA,
+  LARGURA_JANELA,
+  MUNDO_CELULAS,
+  SEMENTE_MUNDO,
+  TAMANHO_CHUNK,
+  elevacao,
+  nivelDeJogo,
+  pesosBioma,
+  rotuloBioma,
+} from '../src/sim/mapa/campo';
+import type { Bioma } from '../src/sim/mapa/campo';
+import { type ChunkMapa, gerarChunk, hashChunk, valorComHalo, valorConteudo } from '../src/sim/mapa/chunk';
+import { gerarJanela, gerarJanelaComChunks, indicePesoJanela } from '../src/sim/mapa/janela';
+import type { MapaGerado } from '../src/sim/mapa/janela';
+import { fbm, hash2, ridged } from '../src/sim/mapa/ruido';
+import { type Terrenos, Mundo, SUPERFICIE } from '../src/sim/mundo';
+
+const TERRENOS: Terrenos = {
+  '~': { altura: 0, andavel: false },
+  '.': { altura: 1, andavel: true, escavavel: true },
+  ',': { altura: 1, andavel: true },
+  '^': { altura: 3, andavel: true },
+};
+
+const CELULAS_POR_CHUNK = TAMANHO_CHUNK * TAMANHO_CHUNK;
+
+function rngLocal(semente: number): () => number {
+  let s = semente >>> 0;
+  return () => {
+    s = (s + 0x9e3779b9) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 16), 0x21f0aaad);
+    t = Math.imul(t ^ (t >>> 15), 0x735a2d97);
+    return ((t ^ (t >>> 15)) >>> 0) / 4294967296;
+  };
+}
+
+interface Contagem {
+  comparacoes: number;
+  divergencias: number;
+}
+
+function compararCelula(a: ChunkMapa, b: ChunkMapa, x: number, z: number, contagem: Contagem): void {
+  const va = valorComHalo(a, x, z);
+  const vb = valorConteudo(b, x, z);
+  contagem.comparacoes++;
+  if (va.h !== vb.h || va.nivel !== vb.nivel || va.bioma !== vb.bioma) contagem.divergencias++;
+}
+
+function fnvBytes(hash: number, bytes: ArrayLike<number>): number {
+  let h = hash;
+  for (let i = 0; i < bytes.length; i++) {
+    h ^= bytes[i];
+    h = Math.imul(h, 0x01000193);
+  }
+  return h;
+}
+
+function fnvTexto(hash: number, texto: string): number {
+  let h = hash;
+  for (let i = 0; i < texto.length; i++) h = fnvBytes(h, [texto.charCodeAt(i)]);
+  return h;
+}
+
+function hashJanela(janela: MapaGerado): string {
+  let hash = 0x811c9dc5;
+  const dv = new DataView(new ArrayBuffer(8));
+  for (const linha of janela.celulas) hash = fnvTexto(hash, linha);
+  for (const linha of janela.alturas ?? []) {
+    for (const v of linha) {
+      dv.setFloat64(0, v, true);
+      hash = fnvBytes(hash, new Uint8Array(dv.buffer, 0, 8));
+    }
+  }
+  for (const linha of janela.biomas) {
+    for (const b of linha) hash = fnvTexto(hash, b);
+  }
+  hash = fnvBytes(hash, new Uint8Array(janela.pesos.buffer, janela.pesos.byteOffset, janela.pesos.byteLength));
+  for (const v of [...janela.origem, ...janela.inicio, janela.largura, janela.altura, janela.semente]) {
+    dv.setFloat64(0, v, true);
+    hash = fnvBytes(hash, new Uint8Array(dv.buffer, 0, 8));
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+describe('ruído', () => {
+  it('hash2 e fbm são determinísticos e ficam em 0..1 (inclusive com coordenadas negativas)', () => {
+    const pontos: [number, number][] = [
+      [0, 0],
+      [-1, -1],
+      [-1234, 5678],
+      [1023, -1024],
+      [999999, -999999],
+      [-0.5, 3.25],
+    ];
+    for (const [x, z] of pontos) {
+      const h = hash2(x, z, 1009);
+      expect(h).toBe(hash2(x, z, 1009));
+      expect(h).toBeGreaterThanOrEqual(0);
+      expect(h).toBeLessThanOrEqual(1);
+
+      const f = fbm(x / 256, z / 256, 1009, 5);
+      expect(f).toBe(fbm(x / 256, z / 256, 1009, 5));
+      expect(f).toBeGreaterThanOrEqual(0);
+      expect(f).toBeLessThanOrEqual(1);
+
+      const r = ridged(x / 64, z / 64, 5077, 4);
+      expect(r).toBe(ridged(x / 64, z / 64, 5077, 4));
+      expect(r).toBeGreaterThanOrEqual(0);
+      expect(r).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('sais diferentes decorrelacionam o campo', () => {
+    let diferentes = 0;
+    for (let i = 0; i < 50; i++) {
+      if (hash2(i * 7 - 100, -i * 3 + 40, 1009) !== hash2(i * 7 - 100, -i * 3 + 40, 7019)) diferentes++;
+    }
+    expect(diferentes).toBeGreaterThan(45);
+  });
+});
+
+describe('emenda entre chunks', () => {
+  it('10.000 pares na MESMA coordenada: halo de um = miolo do outro, 0 divergências', () => {
+    const cache = new Map<string, ChunkMapa>();
+    const chunk = (cx: number, cz: number): ChunkMapa => {
+      const chave = `${cx},${cz}`;
+      const achado = cache.get(chave);
+      if (achado) return achado;
+      const gerado = gerarChunk(cx, cz);
+      cache.set(chave, gerado);
+      return gerado;
+    };
+    // Aquece o cache com um bloco 8×8; os 10 mil pares escolhem fronteiras dele.
+    for (let cz = 0; cz < 8; cz++) for (let cx = 0; cx < 8; cx++) chunk(cx, cz);
+
+    const rnd = rngLocal(0x5eed);
+    const contagem: Contagem = { comparacoes: 0, divergencias: 0 };
+    for (let n = 0; n < 10_000; n++) {
+      const t = Math.floor(rnd() * TAMANHO_CHUNK);
+      if (rnd() < 0.5) {
+        const bx = Math.floor(rnd() * 7);
+        const bz = Math.floor(rnd() * 8);
+        compararCelula(chunk(bx, bz), chunk(bx + 1, bz), (bx + 1) * TAMANHO_CHUNK, bz * TAMANHO_CHUNK + t, contagem);
+      } else {
+        const bx = Math.floor(rnd() * 8);
+        const bz = Math.floor(rnd() * 7);
+        compararCelula(chunk(bx, bz), chunk(bx, bz + 1), bx * TAMANHO_CHUNK + t, (bz + 1) * TAMANHO_CHUNK, contagem);
+      }
+    }
+    expect(contagem.comparacoes).toBe(10_000);
+    expect(contagem.divergencias).toBe(0);
+  });
+
+  it('exaustivo 4×4: todas as fronteiras, nos dois sentidos, 0 divergências', () => {
+    const cache = new Map<string, ChunkMapa>();
+    const chunk = (cx: number, cz: number): ChunkMapa => {
+      const chave = `${cx},${cz}`;
+      const achado = cache.get(chave);
+      if (achado) return achado;
+      const gerado = gerarChunk(cx, cz);
+      cache.set(chave, gerado);
+      return gerado;
+    };
+    const contagem: Contagem = { comparacoes: 0, divergencias: 0 };
+    for (let bz = 0; bz < 4; bz++) {
+      for (let bx = 0; bx < 4; bx++) {
+        const a = chunk(bx, bz);
+        if (bx < 3) {
+          const b = chunk(bx + 1, bz);
+          for (let t = 0; t < TAMANHO_CHUNK; t++) {
+            const z = bz * TAMANHO_CHUNK + t;
+            compararCelula(a, b, (bx + 1) * TAMANHO_CHUNK, z, contagem);
+            compararCelula(b, a, bx * TAMANHO_CHUNK + TAMANHO_CHUNK - 1, z, contagem);
+          }
+        }
+        if (bz < 3) {
+          const b = chunk(bx, bz + 1);
+          for (let t = 0; t < TAMANHO_CHUNK; t++) {
+            const x = bx * TAMANHO_CHUNK + t;
+            compararCelula(a, b, x, (bz + 1) * TAMANHO_CHUNK, contagem);
+            compararCelula(b, a, x, bz * TAMANHO_CHUNK + TAMANHO_CHUNK - 1, contagem);
+          }
+        }
+      }
+    }
+    expect(contagem.comparacoes).toBe(768);
+    expect(contagem.divergencias).toBe(0);
+  });
+
+  it('controle negativo: semente por chunk diverge em pelo menos uma comparação', () => {
+    let comparacoes = 0;
+    let divergencias = 0;
+    for (let bcx = 1; bcx <= 10; bcx++) {
+      const normal = gerarChunk(bcx - 1, 0);
+      // Erro proposital: a semente passa a depender do chunk.
+      const errado = gerarChunk(bcx, 0, SEMENTE_MUNDO + bcx * 1000);
+      for (let t = 0; t < 10; t++) {
+        const va = valorComHalo(normal, bcx * TAMANHO_CHUNK, t);
+        const vb = valorConteudo(errado, bcx * TAMANHO_CHUNK, t);
+        comparacoes++;
+        if (va.h !== vb.h || va.nivel !== vb.nivel || va.bioma !== vb.bioma) divergencias++;
+      }
+    }
+    expect(comparacoes).toBe(100);
+    expect(divergencias).toBeGreaterThan(0);
+  });
+});
+
+describe('chunk isolado × janela', () => {
+  it('3 chunks gerados dentro da janela batem com o chunk isolado (hash e arrays copiados)', () => {
+    const origemX = 32;
+    const origemZ = -48;
+    const { mapa, chunks } = gerarJanelaComChunks(origemX, origemZ);
+    const alvos: [number, number][] = [
+      [2, 1],
+      [0, 4],
+      [4, 0],
+    ];
+    let erros = 0;
+    for (const [gx, gz] of alvos) {
+      const daJanela = chunks[gz * CHUNKS_JANELA + gx];
+      const isolado = gerarChunk(origemX / TAMANHO_CHUNK + gx, origemZ / TAMANHO_CHUNK + gz);
+      if (hashChunk(daJanela) !== hashChunk(isolado)) erros++;
+
+      for (let iz = 0; iz < TAMANHO_CHUNK; iz++) {
+        const lz = gz * TAMANHO_CHUNK + iz;
+        for (let ix = 0; ix < TAMANHO_CHUNK; ix++) {
+          const lx = gx * TAMANHO_CHUNK + ix;
+          const i = iz * TAMANHO_CHUNK + ix;
+          if (mapa.alturas?.[lz][lx] !== isolado.nivel[i]) erros++;
+          if (mapa.biomas[lz][lx] !== valorConteudo(isolado, origemX + lx, origemZ + lz).bioma) erros++;
+          for (let k = 0; k < 4; k++) {
+            if (mapa.pesos[indicePesoJanela(lx, lz, k)] !== isolado.pesos[k * CELULAS_POR_CHUNK + i]) erros++;
+          }
+        }
+      }
+    }
+    expect(erros).toBe(0);
+  });
+});
+
+describe('janela 5×5', () => {
+  it('80×80, origem e Mundo válidos, alturas 0..8, início andável', () => {
+    const janela = gerarJanela(0, 0);
+    expect(janela.largura).toBe(LARGURA_JANELA);
+    expect(janela.altura).toBe(ALTURA_JANELA);
+    expect(janela.origem).toEqual([0, 0]);
+    expect(janela.celula_px).toBe(32);
+    expect(janela.objetos).toEqual([]);
+    expect(janela.celulas).toHaveLength(ALTURA_JANELA);
+    expect(janela.biomas).toHaveLength(ALTURA_JANELA);
+    expect(janela.alturas).toHaveLength(ALTURA_JANELA);
+    expect(janela.celulas.every((linha) => linha.length === LARGURA_JANELA)).toBe(true);
+    expect(janela.biomas.every((linha) => linha.length === LARGURA_JANELA)).toBe(true);
+    expect(janela.pesos).toHaveLength(4 * LARGURA_JANELA * ALTURA_JANELA);
+
+    let alturasOk = true;
+    for (const linha of janela.alturas ?? []) {
+      for (const v of linha) {
+        if (!Number.isFinite(v) || v < 0 || v > 8) alturasOk = false;
+      }
+    }
+    expect(alturasOk).toBe(true);
+
+    const mundo = Mundo.criar(janela, TERRENOS);
+    expect(mundo.validar()).toEqual([]);
+    expect(mundo.origem).toEqual({ x: 0, y: 0 });
+    expect(mundo.largura).toBe(LARGURA_JANELA);
+    expect(mundo.alturaGrade).toBe(ALTURA_JANELA);
+    const inicio = janela.inicio;
+    expect(inicio[0]).toBeGreaterThanOrEqual(0);
+    expect(inicio[0]).toBeLessThan(LARGURA_JANELA);
+    expect(inicio[1]).toBeGreaterThanOrEqual(0);
+    expect(inicio[1]).toBeLessThan(ALTURA_JANELA);
+    expect(mundo.andavel({ x: inicio[0], y: inicio[1] }, SUPERFICIE)).toBe(true);
+    const nivelInicio = janela.alturas?.[inicio[1]][inicio[0]] ?? -1;
+    expect(nivelInicio).toBeGreaterThanOrEqual(1);
+    expect(nivelInicio).toBeLessThanOrEqual(2);
+  });
+
+  it('é determinística e a ordem de geração dos chunks não muda o hash', () => {
+    const a = gerarJanela(-64, 32);
+    const b = gerarJanela(-64, 32);
+    expect(hashJanela(a)).toBe(hashJanela(b));
+    expect(a.celulas).toEqual(b.celulas);
+    expect(a.alturas).toEqual(b.alturas);
+    expect(a.inicio).toEqual(b.inicio);
+
+    const coords: [number, number][] = [
+      [-1, 2],
+      [3, 0],
+      [0, 4],
+      [2, -2],
+      [5, 5],
+    ];
+    const hashes = new Map<string, string>();
+    for (const [cx, cz] of coords) hashes.set(`${cx},${cz}`, hashChunk(gerarChunk(cx, cz)));
+    for (let i = 0; i < 3; i++) gerarChunk(100 + i, -100);
+    for (const [cx, cz] of [...coords].reverse()) {
+      expect(hashChunk(gerarChunk(cx, cz))).toBe(hashes.get(`${cx},${cz}`));
+    }
+  });
+});
+
+describe('bordas do mundo finito', () => {
+  it('fora de [-1024,1023] é mar (h=0, nível 0, bioma oceano)', () => {
+    const meio = MUNDO_CELULAS / 2;
+    const fora: [number, number][] = [
+      [meio, 0],
+      [-meio - 1, 0],
+      [0, meio],
+      [0, -meio - 1],
+      [meio + 500, -meio - 500],
+    ];
+    for (const [x, z] of fora) {
+      const h = elevacao(x, z);
+      expect(h).toBe(0);
+      expect(nivelDeJogo(h)).toBe(0);
+      expect(rotuloBioma(pesosBioma(x, z, h), h)).toBe('oceano');
+    }
+  });
+
+  it('chunk inteiramente fora do mundo é oceano', () => {
+    for (const [cx, cz] of [
+      [64, 0],
+      [-65, 0],
+      [0, 64],
+      [0, -65],
+    ]) {
+      const chunk = gerarChunk(cx, cz);
+      for (let iz = 0; iz < TAMANHO_CHUNK; iz++) {
+        for (let ix = 0; ix < TAMANHO_CHUNK; ix++) {
+          const v = valorConteudo(chunk, cx * TAMANHO_CHUNK + ix, cz * TAMANHO_CHUNK + iz);
+          expect(v.h).toBe(0);
+          expect(v.nivel).toBe(0);
+          expect(v.bioma).toBe('oceano');
+        }
+      }
+    }
+  });
+});
+
+describe('calibração dos biomas', () => {
+  it('grade 192×192 (passo 2): quatro biomas de terra com frações plausíveis', () => {
+    const contagem = new Map<Bioma, number>();
+    let terra = 0;
+    let amostras = 0;
+    for (let z = -192; z < 192; z += 2) {
+      for (let x = -192; x < 192; x += 2) {
+        amostras++;
+        const h = elevacao(x, z);
+        const pesos = pesosBioma(x, z, h);
+        const bioma = rotuloBioma(pesos, h);
+        if (bioma === 'oceano') continue;
+        terra++;
+        contagem.set(bioma, (contagem.get(bioma) ?? 0) + 1);
+      }
+    }
+    expect(amostras).toBe(192 * 192);
+    expect(terra).toBeGreaterThan(0);
+    const fracao = (bioma: Bioma): number => (contagem.get(bioma) ?? 0) / terra;
+    const porcento = (v: number): string => `${(v * 100).toFixed(1)}%`;
+    console.log(
+      `[calibração] terra=${porcento(terra / amostras)} · ` +
+        `praia=${porcento(fracao('praia'))} · montanha=${porcento(fracao('montanha'))} · ` +
+        `floresta=${porcento(fracao('floresta'))} · planicie=${porcento(fracao('planicie'))}`,
+    );
+
+    for (const bioma of ['praia', 'montanha', 'floresta', 'planicie'] as const) {
+      expect(fracao(bioma)).toBeGreaterThan(0.02);
+    }
+    expect(fracao('praia')).toBeGreaterThanOrEqual(0.05);
+    expect(fracao('praia')).toBeLessThanOrEqual(0.25);
+    expect(fracao('montanha')).toBeGreaterThanOrEqual(0.05);
+    expect(fracao('montanha')).toBeLessThanOrEqual(0.25);
+    expect(fracao('floresta')).toBeGreaterThanOrEqual(0.15);
+    expect(fracao('floresta')).toBeLessThanOrEqual(0.55);
+    expect(fracao('planicie')).toBeGreaterThanOrEqual(0.15);
+    expect(fracao('planicie')).toBeLessThanOrEqual(0.55);
+  });
+});
+
+describe('Mundo com origem', () => {
+  it('duas janelas sobrepostas leem a mesma célula de mundo', () => {
+    const a = gerarJanela(-32, -32);
+    const b = gerarJanela(0, 0);
+    const ma = Mundo.criar(a, TERRENOS);
+    const mb = Mundo.criar(b, TERRENOS);
+    expect(ma.origem).toEqual({ x: -32, y: -32 });
+    expect(mb.origem).toEqual({ x: 0, y: 0 });
+
+    let diferentes = 0;
+    let comparadas = 0;
+    for (let z = 0; z < 48; z += 3) {
+      for (let x = 0; x < 48; x += 3) {
+        const la = { x: x + 32, y: z + 32 };
+        const lb = { x, y: z };
+        comparadas++;
+        if (ma.altura(la) !== mb.altura(lb)) diferentes++;
+        if (ma.celulas[la.y][la.x] !== mb.celulas[lb.y][lb.x]) diferentes++;
+      }
+    }
+    expect(comparadas).toBe(256);
+    expect(diferentes).toBe(0);
+    expect(ma.altura({ x: 32, y: 32 })).toBe(mb.altura({ x: 0, y: 0 }));
+  });
+
+  it('mapa antigo sem origem/alturas continua igual', () => {
+    const m = Mundo.criar({ celulas: ['.,'] }, TERRENOS);
+    expect(m.origem).toEqual({ x: 0, y: 0 });
+    expect(m.alturas).toBeUndefined();
+    expect(m.altura({ x: 0, y: 0 })).toBe(1);
+    expect(m.validar()).toEqual([]);
+  });
+});
+
+describe('tempo de geração (informativo)', () => {
+  it('mede gerarChunk e gerarJanela uma vez', () => {
+    const t0 = performance.now();
+    gerarChunk(7, -3);
+    const tempoChunk = performance.now() - t0;
+    const t1 = performance.now();
+    gerarJanela(0, 0);
+    const tempoJanela = performance.now() - t1;
+    console.log(
+      `[tempo] gerarChunk: ${tempoChunk.toFixed(2)} ms · ` +
+        `gerarJanela 5×5 (80×80): ${tempoJanela.toFixed(2)} ms`,
+    );
+    expect(tempoChunk).toBeGreaterThanOrEqual(0);
+    expect(tempoJanela).toBeGreaterThanOrEqual(0);
+  });
+});

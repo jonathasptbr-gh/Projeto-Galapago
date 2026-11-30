@@ -22,7 +22,11 @@ export interface ObjetoMapa {
 
 export interface MapaDados {
   celula_px?: number;
+  /** Célula de mundo do canto local [0,0]; ausente = mapa antigo em (0,0). */
+  origem?: [number, number];
   celulas: string[];
+  /** Altura por célula (níveis 0..8); ausente = altura vem do terreno. */
+  alturas?: number[][];
   subsolo?: string[];
   objetos?: ObjetoMapa[];
 }
@@ -33,8 +37,10 @@ export class Mundo {
   celulaPx: number;
   largura = 0;
   alturaGrade = 0;
+  origem: Vec2i;
   legenda: Terrenos;
   celulas: string[];
+  alturas?: number[][];
   tuneis: string[];
   objetos: ObjetoMapa[];
   private readonly bloqueadas = new Set<string>();
@@ -42,8 +48,10 @@ export class Mundo {
 
   constructor(mapa: MapaDados, terrenos: Terrenos) {
     this.celulaPx = mapa.celula_px ?? 32;
+    this.origem = mapa.origem ? { x: mapa.origem[0], y: mapa.origem[1] } : { x: 0, y: 0 };
     this.legenda = terrenos;
     this.celulas = [...mapa.celulas];
+    this.alturas = mapa.alturas ? mapa.alturas.map((linha) => linha.slice()) : undefined;
     this.tuneis = [...(mapa.subsolo ?? [])];
     this.alturaGrade = this.celulas.length;
     this.largura = this.alturaGrade > 0 ? this.celulas[0].length : 0;
@@ -74,6 +82,25 @@ export class Mundo {
     if (this.tuneis.length && this.tuneis.length !== this.alturaGrade) {
       erros.push(`subsolo tem ${this.tuneis.length} linhas; a superfície tem ${this.alturaGrade}`);
     }
+    if (this.alturas) {
+      if (this.alturas.length !== this.alturaGrade) {
+        erros.push(`alturas tem ${this.alturas.length} linhas; a superfície tem ${this.alturaGrade}`);
+      }
+      for (let y = 0; y < this.alturas.length; y++) {
+        const linha = this.alturas[y];
+        if (linha.length !== this.largura) {
+          erros.push(`linha ${y} de alturas tem ${linha.length} células; a primeira tem ${this.largura}`);
+        }
+        for (let x = 0; x < linha.length; x++) {
+          const v = linha[x];
+          if (typeof v !== 'number' || !Number.isFinite(v)) {
+            erros.push(`altura (${x},${y}) não é um número finito`);
+          } else if (v < 0 || v > 8) {
+            erros.push(`altura (${x},${y})=${v} fora da faixa 0..8`);
+          }
+        }
+      }
+    }
     return erros;
   }
 
@@ -95,6 +122,11 @@ export class Mundo {
   }
 
   altura(c: Vec2i): number {
+    if (this.alturas && this.dentro(c)) {
+      const linha = this.alturas[c.y];
+      const v = linha ? linha[c.x] : undefined;
+      if (typeof v === 'number' && Number.isFinite(v)) return v;
+    }
     return this.terreno(c).altura ?? 0;
   }
 

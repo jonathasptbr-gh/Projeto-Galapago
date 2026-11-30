@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d1a15" />
+    <title>Galápago — mapa em chunks (F0)</title>
+    <style>
+      :root { color-scheme: dark; --bg:#0d1a15; --fg:#e8f0e8; --dim:#93a89a; --line:#2a3a31; }
+      * { box-sizing: border-box; }
+      body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui, sans-serif;
+             display:flex; flex-direction:column; align-items:center; gap:10px; padding:12px; }
+      h1 { font-size:15px; font-weight:600; margin:0; letter-spacing:.06em; }
+      #hud { font-size:12px; color:var(--dim); text-align:center; white-space:pre-line; min-height:34px; }
+      #mapa { width:min(92vw, 640px); height:auto; aspect-ratio:1; background:#16324a;
+              image-rendering:pixelated; border:1px solid var(--line); border-radius:6px; touch-action:none; }
+      #controles { display:grid; grid-template-columns:repeat(3, 46px); gap:6px; align-items:center; justify-items:center; }
+      button { background:#1b2a22; color:var(--fg); border:1px solid var(--line); border-radius:6px;
+               padding:8px 10px; font:inherit; min-width:44px; min-height:40px; }
+      button:active { background:#2a4033; }
+      #legenda { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; font-size:11px; color:var(--dim); }
+      .chip { display:inline-flex; align-items:center; gap:4px; }
+      .sw { width:10px; height:10px; border-radius:2px; display:inline-block; }
+      .seta { font-size:18px; line-height:1; }
+    </style>
+  </head>
+  <body>
+    <h1>GALÁPAGO · MAPA EM CHUNKS · F0</h1>
+    <div id="hud">gerando…</div>
+    <canvas id="mapa" width="640" height="640"></canvas>
+    <div id="controles">
+      <span></span><button data-dz="-1" aria-label="norte"><span class="seta">↑</span></button><span></span>
+      <button data-dx="-1" aria-label="oeste"><span class="seta">←</span></button>
+      <button id="terra" title="procurar terra">terra</button>
+      <button data-dx="1" aria-label="leste"><span class="seta">→</span></button>
+      <span></span><button data-dz="1" aria-label="sul"><span class="seta">↓</span></button><span></span>
+    </div>
+    <div id="legenda">
+      <span class="chip"><i class="sw" style="background:#1d4e6b"></i>mar</span>
+      <span class="chip"><i class="sw" style="background:#e8d9a8"></i>praia</span>
+      <span class="chip"><i class="sw" style="background:#7fb84a"></i>planície</span>
+      <span class="chip"><i class="sw" style="background:#2f6b3a"></i>floresta</span>
+      <span class="chip"><i class="sw" style="background:#8a8a92"></i>montanha</span>
+    </div>
+    <script type="module" src="/src/debug_mapa.ts"></script>
+  </body>
+</html>
