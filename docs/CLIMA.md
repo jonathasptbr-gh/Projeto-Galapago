@@ -516,8 +516,15 @@ Depois da C3, no aparelho:
 - **Copa e tronco juntos**: a copa balançava na direção do mundo aplicada ao
   espaço LOCAL (cada árvore ia para o lado da própria rotação) — era isso que
   parecia soltar a folhagem do tronco. Agora as duas usam a direção convertida
-  pela matriz da instância, a mesma frequência (1,8) e a mesma fase (posição
-  da árvore); a amplitude da copa caiu (0,34) e a do tronco subiu (0,55).
+  pela matriz da instância, a mesma frequência (1,0 rad/s) e a mesma fase
+  (posição da árvore); a copa anda como peça única (sem ondular por vértice,
+  que deformava a massa) e a força satura (`clamp((força−0,35)/1,6) · 0,55`),
+  então rajada forte inclina sem arrancar.
+- **O pulo das árvores**: a força visual somava só as DUAS bandas de rajada
+  mais fortes; quando uma banda nova passava a segunda, a soma dava um degrau
+  e a árvore pulava. Agora o `uniformizar()` devolve `frente_total` (soma de
+  todas as frentes vivas) e o desenho usa essa. Medido no jogo: o maior salto
+  da força visual caiu de **0,52 para 0,044** a cada 30 ms numa ventania.
 - **Rio na neblina**: além da névoa por distância, a água se dissolve na cor
   da névoa (`uNeblina`): com neblina 0,82 ela mistura ~74% — deixa de ser a
   faixa mais clara da cena.

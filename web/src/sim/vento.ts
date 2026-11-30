@@ -100,6 +100,12 @@ export interface VentoUniforme {
   frente_forca: number;
   frente2: Vec2;
   frente2_forca: number;
+  /**
+   * Soma de TODAS as frentes vivas no ponto (não só as duas mais fortes).
+   * É esta que o desenho usa: trocar "as duas mais fortes" dava um degrau
+   * quando uma banda nova passava a segunda — a árvore pulava.
+   */
+  frente_total: number;
   frente_largura: number;
   turbulencia: number;
   tempo: number;
@@ -314,6 +320,11 @@ export class Vento {
     const frente2 = segundo ? { x: segundo.pos.x, y: segundo.pos.y } : { x: 0, y: 0 };
     let frente2Forca = 0.0;
     if (segundo) frente2Forca = segundo.forca * this.envelope(segundo);
+    let frenteTotal = 0.0;
+    for (const f of this._frentes) {
+      const d = distance(referencia, f.pos) / largura;
+      frenteTotal += f.forca * this.envelope(f) * Math.exp(-d * d);
+    }
     return {
       // Direção AMBIENTE, sem o desvio local: o uniforme é o retrato de largo
       // alcance, e o desvio (seno de ~7 s) fazia chuva/folhas trocarem de lado
@@ -324,6 +335,7 @@ export class Vento {
       frente_forca: frenteForca,
       frente2,
       frente2_forca: frente2Forca,
+      frente_total: frenteTotal,
       frente_largura: largura,
       turbulencia: num(this.secao('turbulencia'), 'forca', 0.0),
       tempo: this.tempo,

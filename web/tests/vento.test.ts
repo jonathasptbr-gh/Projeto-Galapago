@@ -218,6 +218,7 @@ describe('campo de vento', () => {
       'frente_forca',
       'frente2',
       'frente2_forca',
+      'frente_total',
       'frente_largura',
       'tempo',
       'turbulencia',
@@ -231,6 +232,7 @@ describe('campo de vento', () => {
     expect(typeof u.forca).toBe('number');
     expect(typeof u.frente_forca).toBe('number');
     expect(typeof u.frente2_forca).toBe('number');
+    expect(typeof u.frente_total).toBe('number');
     expect(typeof u.frente_largura).toBe('number');
     expect(typeof u.turbulencia).toBe('number');
     expect(typeof u.tempo).toBe('number');
@@ -325,5 +327,21 @@ describe('a direção da brisa é estável', () => {
     }
     // Em 0,5 s de jogo a direção não pode virar mais que ~1,5°.
     expect(maiorGraus).toBeLessThan(1.5);
+  });
+});
+
+describe('frentes de rajada somadas', () => {
+  it('a soma de TODAS as frentes não dá degrau (era o pulo das árvores)', () => {
+    const vento = new Vento(dados);
+    const p: Vec2 = { x: 0, y: 0 };
+    let antes = vento.uniformizar(p).frente_total;
+    let maior = 0;
+    for (let i = 0; i < 1200; i++) {
+      vento.avancar(1 / 60);
+      const agora = vento.uniformizar(p).frente_total;
+      maior = Math.max(maior, Math.abs(agora - antes));
+      antes = agora;
+    }
+    expect(maior).toBeLessThan(0.02);
   });
 });

@@ -138,11 +138,12 @@ function makeBarkMaterial(wind: WindUniforms): THREE.MeshLambertMaterial {
         vec3 local = vec3(dot(rotBase[0], dMundo), dot(rotBase[1], dMundo), dot(rotBase[2], dMundo));
         vec2 dirVento = length(local.xz) > 0.0001 ? normalize(local.xz) : vec2(0.0);
         float alturaVento = clamp(position.y / 6.0, 0.0, 1.0);
-        float forcaVento = max(0.0, uVentoForca - 0.35) * 0.55;
+        // Curva saturante: rajada forte inclina, rajada absurda não arranca.
+        float forcaVento = clamp((uVentoForca - 0.35) / 1.6, 0.0, 1.0) * 0.55;
         // Mesma frequência e mesma fase das copas (posição da árvore), para o
         // tronco e a folhagem balançarem juntos.
         vec3 baseArvore = instanceMatrix[3].xyz;
-        float ondaVento = 0.75 + 0.25 * sin(uVentoTime * 1.8 + baseArvore.x * 0.45 + baseArvore.z * 0.33);
+        float ondaVento = 0.75 + 0.25 * sin(uVentoTime * 1.0 + baseArvore.x * 0.45 + baseArvore.z * 0.33);
         transformed.xz += dirVento * (alturaVento * alturaVento) * forcaVento * ondaVento;
       #endif`
     );
@@ -151,7 +152,12 @@ function makeBarkMaterial(wind: WindUniforms): THREE.MeshLambertMaterial {
   return mat;
 }
 
-function makeLeafMaterial(wind: WindUniforms, amp: number, height: number): THREE.MeshLambertMaterial {
+function makeLeafMaterial(
+  wind: WindUniforms,
+  amp: number,
+  height: number,
+  rigido: boolean
+): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
@@ -167,6 +173,13 @@ function makeLeafMaterial(wind: WindUniforms, amp: number, height: number): THRE
     shader.vertexShader =
       'uniform float uWindTime;\nuniform vec2 uWindDir;\nuniform float uWindForce;\nuniform float uWindAmp;\nuniform float uWindHeight;\n' +
       shader.vertexShader;
+    // Rigidez escolhida em tempo de compilação (sem `if` com uniform): a copa
+    // de árvore anda como peça única; capim e sub-bosque continuam ondulando.
+    const balanco = rigido
+      ? `vec3 baseCopa = instanceMatrix[3].xyz;
+         float windSway = sin(uWindTime * 1.0 + baseCopa.x * 0.45 + baseCopa.z * 0.33) * forcaLimitada * uWindAmp;`
+      : `float windH = clamp(position.y / uWindHeight, 0.0, 1.0);
+         float windSway = sin(uWindTime * 1.8 + windWorld.x * 0.45 + windWorld.z * 0.33) * forcaLimitada * uWindAmp * pow(windH, 1.5);`;
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
@@ -178,12 +191,12 @@ function makeLeafMaterial(wind: WindUniforms, amp: number, height: number): THRE
       vec3 ventoMundo = vec3(uWindDir.x, 0.0, uWindDir.y);
       vec3 ventoLocal = vec3(dot(rotCopa[0], ventoMundo), dot(rotCopa[1], ventoMundo), dot(rotCopa[2], ventoMundo));
       vec2 dirCopa = length(ventoLocal.xz) > 0.0001 ? normalize(ventoLocal.xz) : vec2(0.0);
-      float windH = clamp(position.y / uWindHeight, 0.0, 1.0);
-      float windSway = sin(uWindTime * 1.8 + windWorld.x * 0.45 + windWorld.z * 0.33) * uWindForce * uWindAmp * pow(windH, 1.5);
+      float forcaLimitada = min(uWindForce, 1.6);
+      ${balanco}
       transformed.xz += dirCopa * windSway;`
     );
   };
-  mat.customProgramCacheKey = () => `leaf-${amp}-${height}`;
+  mat.customProgramCacheKey = () => `leaf-${amp}-${height}-${rigido ? 'r' : 'f'}`;
   return mat;
 }
 
@@ -447,10 +460,9 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
   // Sombra de nuvem no chão: mancha que anda com o vento, densa com o clima.
   comSombraDeNuvens(groundMat, nuvens);
   const barkMat = makeBarkMaterial(wind);
-  // Amplitude menor nas copas: elas pareciam se soltar do tronco no vendaval.
-  const leafTree = makeLeafMaterial(wind, 0.34, 9);
-  const leafUnder = makeLeafMaterial(wind, 0.3, 2.2);
-  const leafGrass = makeLeafMaterial(wind, 0.32, 0.9);
+  const leafTree = makeLeafMaterial(wind, 0.3, 9, true);
+  const leafUnder = makeLeafMaterial(wind, 0.22, 2.2, false);
+  const leafGrass = makeLeafMaterial(wind, 0.25, 0.9, false);
   const mats: Record<Category, THREE.Material> = {
     ground: groundMat,
     bark: barkMat,

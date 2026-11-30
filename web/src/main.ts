@@ -502,8 +502,7 @@ function loop(now: number): void {
     const u = vento.uniformizar({ x: X0 + corpo.pos.x / PX, y: Z0 + corpo.pos.y / PX });
     // A frente de rajada entra na força visual: é ela que faz a copa (e agora
     // o tronco) dar aquele empurrão a cada tantos segundos.
-    const rajada =
-      (u.frente_forca + u.frente2_forca) * 1.2 * (0.7 + 0.5 * (climaAgora?.vento ?? 1));
+    const rajada = u.frente_total * 1.2 * (0.7 + 0.5 * (climaAgora?.vento ?? 1));
     // Direção com inércia (2,5 s): o campo pode virar, mas o desenho (chuva,
     // neve, folhas, tronco) não troca de lado num quadro.
     const alvoX = u.direcao.x;

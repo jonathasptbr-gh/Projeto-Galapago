@@ -21,7 +21,7 @@ evolui pela vivência. **Capítulo 1:** uma ilha simulada, um drone, um slime.
 cd web
 pnpm install
 pnpm dev      # jogo local com recarga imediata
-pnpm test     # 234 testes da simulação
+pnpm test     # 235 testes da simulação
 pnpm build    # typecheck + bundle em web/dist
 ```
 
