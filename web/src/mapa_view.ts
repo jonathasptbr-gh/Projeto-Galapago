@@ -12,8 +12,9 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
+import { ALTURA_JANELA, LARGURA_JANELA, elevacao, nivelDeJogo } from './sim/mapa/campo';
 import { indicePesoJanela, type MapaGerado } from './sim/mapa/janela';
+import { gerarVegetacao, type Especie } from './sim/mapa/vegetacao';
 
 export interface CenaTerreno {
   atualizar(mapa: MapaGerado): void;
@@ -44,6 +45,47 @@ const PALETA: ReadonlyArray<readonly [number, number, number]> = [
 
 const COR_CEU = 0x9fd3e6;
 const FOG = new THREE.Fog(COR_CEU, 65, 130);
+
+/** Cores fixas por espécie (uma instância por espécie, sem cor por instância). */
+const COR_ESPECIE: Readonly<Record<Especie, number>> = {
+  mata: 0x2f6b3a,
+  figueira: 0x3f7a45,
+  emergente: 0x4f8f4a,
+  arvoreta: 0x6fa84a,
+  palmeira: 0x4f8f3a,
+};
+const ESPECIES: readonly Especie[] = ['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira'];
+
+const COR_TRONCO = 0x5a3b22;
+const COR_GRAMA = 0x6fa84a;
+const COR_POI = 0x8a6040;
+
+/** Cria um InstancedMesh com `quantidade` instâncias (e o buffer já alocado). */
+function criarInstanciado(
+  geometria: THREE.BufferGeometry,
+  material: THREE.Material,
+  quantidade: number,
+  nome: string,
+): THREE.InstancedMesh {
+  const malha = new THREE.InstancedMesh(geometria, material, Math.max(1, quantidade));
+  malha.count = quantidade;
+  malha.visible = quantidade > 0;
+  malha.name = nome;
+  return malha;
+}
+
+/** Nível do chão num ponto de mundo (o POI não carrega `nivel`). */
+function nivelDoPonto(mapa: MapaGerado, x: number, z: number): number {
+  const cx = Math.floor(x);
+  const cz = Math.floor(z);
+  const lx = cx - mapa.origem[0];
+  const lz = cz - mapa.origem[1];
+  const alturas = mapa.alturas;
+  if (alturas && lx >= 0 && lx < LARGURA_JANELA && lz >= 0 && lz < ALTURA_JANELA) {
+    return alturas[lz][lx];
+  }
+  return nivelDeJogo(elevacao(cx, cz, mapa.semente));
+}
 
 function nivelDaCelula(mapa: MapaGerado, x: number, z: number): number {
   const alturas = mapa.alturas;
@@ -185,9 +227,24 @@ export function criarCenaTerreno(canvas: HTMLCanvasElement, mapa: MapaGerado): C
 
   const grupo = new THREE.Group();
   scene.add(grupo);
+  const vegetacao = new THREE.Group();
+  vegetacao.name = 'vegetacao';
+  grupo.add(vegetacao);
 
   let terreno: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> | null = null;
   let mar: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial> | null = null;
+
+  /** Solta geometria/material de cada instância; nada é compartilhado entre elas. */
+  function descartarVegetacao(): void {
+    for (const filho of [...vegetacao.children]) {
+      vegetacao.remove(filho);
+      if (!(filho instanceof THREE.InstancedMesh)) continue;
+      filho.dispose();
+      filho.geometry.dispose();
+      const materiais = Array.isArray(filho.material) ? filho.material : [filho.material];
+      for (const material of materiais) material.dispose();
+    }
+  }
 
   function descartar(): void {
     for (const malha of [terreno, mar]) {
@@ -199,6 +256,115 @@ export function criarCenaTerreno(canvas: HTMLCanvasElement, mapa: MapaGerado): C
     }
     terreno = null;
     mar = null;
+    descartarVegetacao();
+  }
+
+  /**
+   * Vegetação da janela em 8 draw calls: troncos, 5 copas (uma por espécie),
+   * grama e POIs. `yBase = nivel * 0,4`, a mesma escala do terreno.
+   */
+  function montarVegetacao(mapa: MapaGerado): void {
+    const dados = gerarVegetacao(mapa);
+    const origemX = mapa.origem[0];
+    const origemZ = mapa.origem[1];
+    const centroX = LARGURA_JANELA / 2;
+    const centroZ = ALTURA_JANELA / 2;
+    const matriz = new THREE.Matrix4();
+    const posicao = new THREE.Vector3();
+    const quaternio = new THREE.Quaternion();
+    const escala = new THREE.Vector3();
+    const eixoY = new THREE.Vector3(0, 1, 0);
+
+    // Troncos.
+    const troncos = criarInstanciado(
+      new THREE.CylinderGeometry(0.08, 0.12, 1, 5),
+      new THREE.MeshLambertMaterial({ color: COR_TRONCO }),
+      dados.arvores.length,
+      'troncos',
+    );
+    for (let i = 0; i < dados.arvores.length; i++) {
+      const arvore = dados.arvores[i];
+      const yBase = arvore.nivel * UNIDADE_POR_NIVEL;
+      posicao.set(arvore.x - origemX - centroX, yBase + arvore.altura / 2, arvore.z - origemZ - centroZ);
+      quaternio.identity();
+      escala.set(0.8, arvore.altura, 0.8);
+      matriz.compose(posicao, quaternio, escala);
+      troncos.setMatrixAt(i, matriz);
+    }
+    troncos.instanceMatrix.needsUpdate = true;
+    vegetacao.add(troncos);
+
+    // Copas: uma malha por espécie, para a cor ser fixa sem `setColorAt`.
+    const contagem = new Map<Especie, number>();
+    for (const arvore of dados.arvores) {
+      contagem.set(arvore.especie, (contagem.get(arvore.especie) ?? 0) + 1);
+    }
+    const copas = new Map<Especie, THREE.InstancedMesh>();
+    const indices = new Map<Especie, number>();
+    for (const especie of ESPECIES) {
+      const malha = criarInstanciado(
+        new THREE.IcosahedronGeometry(1, 0),
+        new THREE.MeshLambertMaterial({ color: COR_ESPECIE[especie] }),
+        contagem.get(especie) ?? 0,
+        `copas-${especie}`,
+      );
+      copas.set(especie, malha);
+      indices.set(especie, 0);
+      vegetacao.add(malha);
+    }
+    for (const arvore of dados.arvores) {
+      const malha = copas.get(arvore.especie);
+      if (!malha) continue;
+      const i = indices.get(arvore.especie) ?? 0;
+      indices.set(arvore.especie, i + 1);
+      const yBase = arvore.nivel * UNIDADE_POR_NIVEL;
+      posicao.set(arvore.x - origemX - centroX, yBase + arvore.altura, arvore.z - origemZ - centroZ);
+      quaternio.setFromAxisAngle(eixoY, arvore.giro);
+      escala.set(arvore.raio, arvore.altura * 0.7, arvore.raio);
+      matriz.compose(posicao, quaternio, escala);
+      malha.setMatrixAt(i, matriz);
+    }
+    for (const malha of copas.values()) malha.instanceMatrix.needsUpdate = true;
+
+    // Grama: cone de base no chão da célula.
+    const grama = criarInstanciado(
+      new THREE.ConeGeometry(0.06, 1, 3),
+      new THREE.MeshLambertMaterial({ color: COR_GRAMA }),
+      dados.tufos.length,
+      'grama',
+    );
+    for (let i = 0; i < dados.tufos.length; i++) {
+      const tufo = dados.tufos[i];
+      const yBase = tufo.nivel * UNIDADE_POR_NIVEL;
+      posicao.set(tufo.x - origemX - centroX, yBase + tufo.altura / 2, tufo.z - origemZ - centroZ);
+      quaternio.setFromAxisAngle(eixoY, tufo.giro);
+      escala.set(tufo.raio * 10, tufo.altura, tufo.raio * 10);
+      matriz.compose(posicao, quaternio, escala);
+      grama.setMatrixAt(i, matriz);
+    }
+    grama.instanceMatrix.needsUpdate = true;
+    vegetacao.add(grama);
+
+    // POIs: disco no chão, levemente acima para não competir com o terreno.
+    const geometriaPoi = new THREE.CircleGeometry(1, 12);
+    geometriaPoi.rotateX(-Math.PI / 2);
+    const pois = criarInstanciado(
+      geometriaPoi,
+      new THREE.MeshLambertMaterial({ color: COR_POI, transparent: true, opacity: 0.75 }),
+      dados.pois.length,
+      'pois',
+    );
+    for (let i = 0; i < dados.pois.length; i++) {
+      const poi = dados.pois[i];
+      const yBase = nivelDoPonto(mapa, poi.x, poi.z) * UNIDADE_POR_NIVEL;
+      posicao.set(poi.x - origemX - centroX, yBase + 0.01, poi.z - origemZ - centroZ);
+      quaternio.identity();
+      escala.set(poi.raio, poi.raio, poi.raio);
+      matriz.compose(posicao, quaternio, escala);
+      pois.setMatrixAt(i, matriz);
+    }
+    pois.instanceMatrix.needsUpdate = true;
+    vegetacao.add(pois);
   }
 
   function atualizar(novo: MapaGerado): void {
@@ -224,6 +390,8 @@ export function criarCenaTerreno(canvas: HTMLCanvasElement, mapa: MapaGerado): C
     mar.position.y = ALTURA_MAR;
     mar.name = 'mar';
     grupo.add(mar);
+
+    montarVegetacao(novo);
   }
 
   function resize(): void {

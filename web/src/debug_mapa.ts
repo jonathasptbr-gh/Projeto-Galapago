@@ -10,9 +10,12 @@
 
 import { ALTURA_JANELA, LARGURA_JANELA, MUNDO_CELULAS, SEMENTE_MUNDO, inicioDoMundo } from './sim/mapa/campo';
 import { gerarJanela, type MapaGerado } from './sim/mapa/janela';
+import { gerarVegetacao } from './sim/mapa/vegetacao';
 
 const PX = 8; // 80 células * 8 px = 640
 const PASSO = 16; // anda de chunk em chunk
+const TAU = Math.PI * 2;
+const RAIO_ARVORE_PX = 2.5;
 
 function exigir<T>(valor: T | null, nome: string): T {
   if (!valor) throw new Error(`debug-mapa: ${nome} ausente`);
@@ -81,12 +84,42 @@ function desenhar(): void {
     ctx.lineTo(LARGURA_JANELA * PX, i * PX + 0.5);
     ctx.stroke();
   }
-  // Início.
-  const [ix, iz] = janela.inicio;
-  ctx.fillStyle = '#fff';
-  ctx.beginPath();
-  ctx.arc((ix + 0.5) * PX, (iz + 0.5) * PX, 4, 0, Math.PI * 2);
-  ctx.fill();
+  // Vegetação e POIs (F3): a prova visual de que a janela gera as duas coisas.
+  const tVegetacao = performance.now();
+  const vegetacao = gerarVegetacao(janela);
+  const msVegetacao = performance.now() - tVegetacao;
+  const origemX = janela.origem[0];
+  const origemZ = janela.origem[1];
+
+  for (const arvore of vegetacao.arvores) {
+    const px = (arvore.x - origemX) * PX;
+    const pz = (arvore.z - origemZ) * PX;
+    if (px < -6 || pz < -6 || px > LARGURA_JANELA * PX + 6 || pz > ALTURA_JANELA * PX + 6) continue;
+    ctx.fillStyle = arvore.especie === 'palmeira' ? '#3f7a45' : '#1f4a2a';
+    ctx.beginPath();
+    ctx.arc(px, pz, RAIO_ARVORE_PX, 0, TAU);
+    ctx.fill();
+  }
+
+  for (const poi of vegetacao.pois) {
+    const px = (poi.x - origemX) * PX;
+    const pz = (poi.z - origemZ) * PX;
+    const raio = poi.raio * PX;
+    if (px < -raio || pz < -raio || px > LARGURA_JANELA * PX + raio || pz > ALTURA_JANELA * PX + raio) {
+      continue;
+    }
+    ctx.fillStyle = 'rgba(138,96,64,.55)';
+    ctx.beginPath();
+    ctx.arc(px, pz, raio, 0, TAU);
+    ctx.fill();
+    if (poi.tipo === 'inicio') {
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(px, pz, raio + 1.5, 0, TAU);
+      ctx.stroke();
+    }
+  }
 
   const contagem = new Map<string, number>();
   for (let z = 0; z < ALTURA_JANELA; z++) {
@@ -102,7 +135,9 @@ function desenhar(): void {
   hud.textContent =
     `origem ${janela.origem[0]},${janela.origem[1]} · semente ${semente}\n` +
     `mar ${Math.round(((contagem.get('oceano') ?? 0) / total) * 100)}% · ${partes}\n` +
-    `chunk ${PASSO}×${PASSO} · janela ${LARGURA_JANELA}×${ALTURA_JANELA} · ${Math.round(performance.now() - t0)} ms`;
+    `chunk ${PASSO}×${PASSO} · janela ${LARGURA_JANELA}×${ALTURA_JANELA} · ${Math.round(performance.now() - t0)} ms\n` +
+    `árvores ${vegetacao.arvores.length} · tufos ${vegetacao.tufos.length} · POIs ${vegetacao.pois.length} · ` +
+    `veg ${Math.round(msVegetacao)} ms`;
 }
 
 function gerar(): void {

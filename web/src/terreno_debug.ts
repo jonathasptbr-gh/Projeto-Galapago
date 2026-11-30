@@ -10,6 +10,7 @@
 import { ALTURA_JANELA, LARGURA_JANELA, inicioDoMundo } from './sim/mapa/campo';
 import { GerenciadorJanela } from './sim/mapa/gerenciador';
 import type { MapaGerado } from './sim/mapa/janela';
+import { gerarVegetacao } from './sim/mapa/vegetacao';
 import { criarCenaTerreno, type CenaTerreno } from './mapa_view';
 
 const PASSO_CHUNK = 16;
@@ -62,10 +63,15 @@ function resumoBiomas(mapa: MapaGerado): string {
 function atualizarHud(): void {
   const [ox, oz] = gerente.origem;
   const mapa = gerente.mapa;
+  const t0 = performance.now();
+  const vegetacao = gerarVegetacao(mapa);
+  const msVegetacao = performance.now() - t0;
   hud.textContent =
     `origem ${ox},${oz} · semente ${gerente.semente}\n` +
     `${resumoBiomas(mapa)}\n` +
-    `janela ${mapa.largura}×${mapa.altura} · ${Math.round(msGeracao)} ms · ${TRIANGULOS.toLocaleString('pt-BR')} triângulos`;
+    `janela ${mapa.largura}×${mapa.altura} · ${Math.round(msGeracao)} ms · ${TRIANGULOS.toLocaleString('pt-BR')} triângulos\n` +
+    `árvores ${vegetacao.arvores.length} · tufos ${vegetacao.tufos.length} · POIs ${vegetacao.pois.length} · ` +
+    `veg ${Math.round(msVegetacao)} ms`;
 }
 
 /** Anda `dx`/`dz` chunks; se a janela não mudou (borda do mundo), não redesenha. */

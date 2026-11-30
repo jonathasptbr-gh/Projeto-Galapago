@@ -1,0 +1,392 @@
+/**
+ * Vegetação e POIs puros por janela (F3).
+ *
+ * Nada aqui usa three, DOM ou `Math.random`: a posição de cada árvore, tufo e
+ * POI é hash da CÉLULA DE MUNDO, então a mesma célula dá o mesmo resultado em
+ * qualquer janela que a contenha. A janela só decide o intervalo varrido (com
+ * margem de 2 células para copas que invadem a borda); dentro dela os arrays de
+ * `MapaGerado` são a fonte, fora dela o campo puro é a fonte.
+ *
+ * POIs: o `inicio` é o selo mundial de `inicioDoMundo` (fixo no mundo, não a
+ * varredura local da janela) e entra na lista de remoção sempre, para a
+ * clareira do spawn não depender de onde a janela está; a saída só o mostra
+ * quando ele cai na janela+margem. Os POIs de grade (128 células) são gerados
+ * para todas as células de grade que tocam a janela expandida em `POI_MARGEM`,
+ * e só depois filtrados; assim uma árvore perto de um POI tem o mesmo destino
+ * nas duas janelas sobrepostas.
+ */
+
+import {
+  ALTURA_JANELA,
+  LARGURA_JANELA,
+  elevacao,
+  inicioDoMundo,
+  nivelDeJogo,
+  pesosBioma,
+  rotuloBioma,
+  umidade,
+} from './campo';
+import type { MapaGerado } from './janela';
+import { hash2 } from './ruido';
+
+export type Especie = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'palmeira';
+export type TipoPoi = 'inicio' | 'clareira' | 'ninho';
+
+export interface ArvoreMapa {
+  x: number;
+  z: number;
+  nivel: number;
+  especie: Especie;
+  altura: number;
+  raio: number;
+  giro: number;
+  tom: number;
+}
+
+export interface TufoMapa {
+  x: number;
+  z: number;
+  nivel: number;
+  altura: number;
+  raio: number;
+  giro: number;
+}
+
+export interface PoiMapa {
+  x: number;
+  z: number;
+  tipo: TipoPoi;
+  raio: number;
+}
+
+export interface VegetacaoMapa {
+  arvores: ArvoreMapa[];
+  tufos: TufoMapa[];
+  pois: PoiMapa[];
+}
+
+/** Margem local varrida além da janela (copas que invadem a borda). */
+const MARGEM = 2;
+const TAU = Math.PI * 2;
+
+const LINHA_ARVORE = 5.5;
+const DECLIVE_ARVORE = 0.75;
+const DECLIVE_TUFO = 0.6;
+
+const POI_GRADE = 128;
+const POI_MARGEM = 8;
+const POI_PROBABILIDADE = 0.35;
+const POI_DISTANCIA_INICIO = 8;
+const POI_RAIO_MIN = 2.5;
+const POI_RAIO_FAIXA = 1.5;
+const POI_INICIO_RAIO = 3.5;
+
+const JITTER_MIN = 0.15;
+const JITTER_FAIXA = 0.7;
+
+// Sais fixos; cada atributo tem o seu para não correlacionar posição, espécie e
+// escala. A semente entra nas coordenadas de mundo, não nos sais.
+const SAL_ARVORE = 11003;
+const SAL_ESPECIE = 12007;
+const SAL_ALTURA = 13001;
+const SAL_RAIO = 14009;
+const SAL_GIRO = 15013;
+const SAL_TOM = 16001;
+const SAL_ARVORE_X = 17011;
+const SAL_ARVORE_Z = 18013;
+const SAL_TUFO_QTD = 19001;
+const SAL_TUFO_ALTURA = 20011;
+const SAL_TUFO_RAIO = 21001;
+const SAL_TUFO_GIRO = 22003;
+const SAL_TUFO_X = 23003;
+const SAL_TUFO_Z = 24007;
+const SAL_POI = 25013;
+const SAL_POI_TIPO = 26003;
+const SAL_POI_X = 27011;
+const SAL_POI_Z = 28001;
+const SAL_POI_RAIO = 29009;
+
+/** Probabilidade de árvore por célula do bioma dominante. */
+const DENSIDADE_ARVORE: Readonly<Record<string, number>> = {
+  floresta: 0.22,
+  planicie: 0.035,
+  praia: 0.03,
+  montanha: 0.012,
+};
+
+/** Espécies por bioma, em ordem de sorteio acumulado. */
+const ESPECIES_POR_BIOMA: Readonly<Record<string, ReadonlyArray<readonly [Especie, number]>>> = {
+  praia: [
+    ['palmeira', 0.8],
+    ['arvoreta', 0.2],
+  ],
+  floresta: [
+    ['mata', 0.5],
+    ['figueira', 0.25],
+    ['emergente', 0.18],
+    ['arvoreta', 0.07],
+  ],
+  planicie: [
+    ['arvoreta', 0.45],
+    ['figueira', 0.3],
+    ['mata', 0.25],
+  ],
+  montanha: [
+    ['arvoreta', 0.7],
+    ['mata', 0.3],
+  ],
+};
+
+const BIOMAS_TUFO: Readonly<Record<string, true>> = {
+  planicie: true,
+  floresta: true,
+  praia: true,
+};
+
+const VIZINHOS: ReadonlyArray<readonly [number, number]> = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
+
+interface CelulaMundo {
+  nivel: number;
+  bioma: string;
+}
+
+/**
+ * Memória local de uma chamada (nunca global): a varredura consulta cada célula
+ * de margem como ela mesma e como vizinha, e o campo puro é caro. O resultado é
+ * o mesmo; o cache só evita repetir `elevacao`/`umidade`/`pesosBioma`.
+ */
+type MemoCelulas = Map<number, CelulaMundo>;
+
+function chaveCelula(x: number, z: number): number {
+  return (x + 32768) * 65536 + (z + 32768);
+}
+
+function jitter(x: number, z: number, salt: number): number {
+  return JITTER_MIN + hash2(x, z, salt) * JITTER_FAIXA;
+}
+
+/**
+ * Nível e bioma dominante de uma célula de MUNDO.
+ *
+ * Dentro da janela usa os arrays já quantizados (mesmo valor do campo: o chunk
+ * amostra a mesma função); fora dela, o campo puro. Os dois caminhos são
+ * idênticos por construção, então a célula não muda ao atravessar a borda.
+ */
+function celulaDeMundo(
+  mapa: MapaGerado,
+  x: number,
+  z: number,
+  semente: number,
+  memo: MemoCelulas,
+): CelulaMundo {
+  const chave = chaveCelula(x, z);
+  const guardada = memo.get(chave);
+  if (guardada) return guardada;
+
+  let celula: CelulaMundo;
+  const lx = x - mapa.origem[0];
+  const lz = z - mapa.origem[1];
+  const alturas = mapa.alturas;
+  if (alturas && lx >= 0 && lx < mapa.largura && lz >= 0 && lz < mapa.altura) {
+    celula = { nivel: alturas[lz][lx], bioma: mapa.biomas[lz][lx] };
+  } else {
+    const h = elevacao(x, z, semente);
+    if (h <= 0) {
+      celula = { nivel: 0, bioma: 'oceano' };
+    } else {
+      const u = umidade(x, z, h, semente);
+      const pesos = pesosBioma(x, z, h, u, undefined, undefined, undefined, semente);
+      celula = { nivel: nivelDeJogo(h), bioma: rotuloBioma(pesos, h) };
+    }
+  }
+  memo.set(chave, celula);
+  return celula;
+}
+
+/** Maior diferença de nível para os 4 vizinhos (declive local, em níveis). */
+function decliveLocal(
+  mapa: MapaGerado,
+  x: number,
+  z: number,
+  semente: number,
+  memo: MemoCelulas,
+): number {
+  const nivel = celulaDeMundo(mapa, x, z, semente, memo).nivel;
+  let maior = 0;
+  for (const [dx, dz] of VIZINHOS) {
+    const vizinho = celulaDeMundo(mapa, x + dx, z + dz, semente, memo).nivel;
+    maior = Math.max(maior, Math.abs(nivel - vizinho));
+  }
+  return maior;
+}
+
+function escolherEspecie(bioma: string, sorte: number): Especie | null {
+  const tabela = ESPECIES_POR_BIOMA[bioma];
+  if (!tabela) return null;
+  let acumulado = 0;
+  for (const [especie, probabilidade] of tabela) {
+    acumulado += probabilidade;
+    if (sorte < acumulado) return especie;
+  }
+  return tabela[tabela.length - 1][0];
+}
+
+/** Dentro da janela + margem (coordenada local). */
+function dentroDaMargem(mapa: MapaGerado, x: number, z: number): boolean {
+  const lx = x - mapa.origem[0];
+  const lz = z - mapa.origem[1];
+  return lx >= -MARGEM && lx < LARGURA_JANELA + MARGEM && lz >= -MARGEM && lz < ALTURA_JANELA + MARGEM;
+}
+
+function removerDentroDePoi<T extends { x: number; z: number }>(itens: T[], pois: PoiMapa[]): T[] {
+  return itens.filter((item) =>
+    pois.every((poi) => {
+      const dx = item.x - poi.x;
+      const dz = item.z - poi.z;
+      return dx * dx + dz * dz >= poi.raio * poi.raio;
+    }),
+  );
+}
+
+interface PoisGerados {
+  /** Todos os POIs que podem afetar a janela (a remoção usa esta lista). */
+  remocao: PoiMapa[];
+  /** Só os que desenham/afetam a janela (saída de `gerarVegetacao`). */
+  saida: PoiMapa[];
+}
+
+/**
+ * Selo de início + POIs de grade. O selo é fixo no mundo e entra na remoção
+ * mesmo quando está fora da janela: a clareira do spawn não pode depender de
+ * onde a janela está. Os POIs de grade são gerados para a janela expandida por
+ * `POI_MARGEM` (cobre o raio máximo + jitter) e só depois filtrados.
+ */
+function gerarPois(
+  mapa: MapaGerado,
+  semente: number,
+  memo: MemoCelulas,
+): PoisGerados {
+  const origemX = mapa.origem[0];
+  const origemZ = mapa.origem[1];
+  const remocao: PoiMapa[] = [];
+  const saida: PoiMapa[] = [];
+
+  const [seloX, seloZ] = inicioDoMundo(semente);
+  const inicio: PoiMapa = {
+    x: seloX + 0.5,
+    z: seloZ + 0.5,
+    tipo: 'inicio',
+    raio: POI_INICIO_RAIO,
+  };
+  remocao.push(inicio);
+  if (dentroDaMargem(mapa, inicio.x, inicio.z)) saida.push(inicio);
+
+  const minGx = Math.floor((origemX - MARGEM - POI_MARGEM) / POI_GRADE);
+  const maxGx = Math.floor((origemX + LARGURA_JANELA + MARGEM + POI_MARGEM) / POI_GRADE);
+  const minGz = Math.floor((origemZ - MARGEM - POI_MARGEM) / POI_GRADE);
+  const maxGz = Math.floor((origemZ + ALTURA_JANELA + MARGEM + POI_MARGEM) / POI_GRADE);
+
+  for (let gz = minGz; gz <= maxGz; gz++) {
+    for (let gx = minGx; gx <= maxGx; gx++) {
+      if (hash2(gx, gz, SAL_POI) >= POI_PROBABILIDADE) continue;
+
+      const x = gx * POI_GRADE + jitter(gx, gz, SAL_POI_X);
+      const z = gz * POI_GRADE + jitter(gx, gz, SAL_POI_Z);
+      const raio = POI_RAIO_MIN + hash2(gx, gz, SAL_POI_RAIO) * POI_RAIO_FAIXA;
+      const celula = celulaDeMundo(mapa, Math.floor(x), Math.floor(z), semente, memo);
+      if (celula.nivel < 1 || celula.nivel > 4.5) continue;
+
+      const dxInicio = x - inicio.x;
+      const dzInicio = z - inicio.z;
+      if (dxInicio * dxInicio + dzInicio * dzInicio <= POI_DISTANCIA_INICIO * POI_DISTANCIA_INICIO) {
+        continue;
+      }
+
+      const tipo: TipoPoi = hash2(gx, gz, SAL_POI_TIPO) < 0.5 ? 'clareira' : 'ninho';
+      const poi: PoiMapa = { x, z, tipo, raio };
+      remocao.push(poi);
+
+      // "afeta a janela": o círculo do POI toca o retângulo da janela.
+      const tocaX = x + raio > origemX && x - raio < origemX + LARGURA_JANELA;
+      const tocaZ = z + raio > origemZ && z - raio < origemZ + ALTURA_JANELA;
+      if (tocaX && tocaZ) saida.push(poi);
+    }
+  }
+
+  return { remocao, saida };
+}
+
+/**
+ * Gera árvores, tufos e POIs da janela. Puro e determinístico: só lê o mapa, a
+ * semente e o campo; a ordem das listas é estável (varredura z, x e, nos POIs,
+ * o selo primeiro e a grade em gz, gx).
+ */
+export function gerarVegetacao(mapa: MapaGerado, semente: number = mapa.semente): VegetacaoMapa {
+  const origemX = mapa.origem[0];
+  const origemZ = mapa.origem[1];
+  const arvores: ArvoreMapa[] = [];
+  const tufos: TufoMapa[] = [];
+  const memo: MemoCelulas = new Map();
+
+  for (let lz = -MARGEM; lz < ALTURA_JANELA + MARGEM; lz++) {
+    for (let lx = -MARGEM; lx < LARGURA_JANELA + MARGEM; lx++) {
+      const wx = origemX + lx;
+      const wz = origemZ + lz;
+      const celula = celulaDeMundo(mapa, wx, wz, semente, memo);
+      if (celula.nivel <= 0) continue;
+
+      const declive = decliveLocal(mapa, wx, wz, semente, memo);
+
+      // Árvore: no máximo uma por célula.
+      const densidade = DENSIDADE_ARVORE[celula.bioma] ?? 0;
+      const acimaDaLinha =
+        celula.bioma === 'montanha' && celula.nivel >= LINHA_ARVORE;
+      if (
+        densidade > 0 &&
+        !acimaDaLinha &&
+        declive <= DECLIVE_ARVORE &&
+        hash2(wx, wz, SAL_ARVORE) < densidade
+      ) {
+        const especie = escolherEspecie(celula.bioma, hash2(wx, wz, SAL_ESPECIE));
+        if (especie) {
+          arvores.push({
+            x: wx + jitter(wx, wz, SAL_ARVORE_X),
+            z: wz + jitter(wx, wz, SAL_ARVORE_Z),
+            nivel: celula.nivel,
+            especie,
+            altura: 0.8 + hash2(wx, wz, SAL_ALTURA) * 0.7,
+            raio: 0.55 + hash2(wx, wz, SAL_RAIO) * 0.4,
+            giro: hash2(wx, wz, SAL_GIRO) * TAU,
+            tom: 0.85 + hash2(wx, wz, SAL_TOM) * 0.3,
+          });
+        }
+      }
+
+      // Tufos: 1..3 por célula, independentes da árvore da mesma célula.
+      if (declive > DECLIVE_TUFO || !BIOMAS_TUFO[celula.bioma]) continue;
+      const quantidade = 1 + Math.floor(hash2(wx, wz, SAL_TUFO_QTD) * 3);
+      for (let i = 0; i < quantidade; i++) {
+        tufos.push({
+          x: wx + jitter(wx, wz, SAL_TUFO_X + i * 37),
+          z: wz + jitter(wx, wz, SAL_TUFO_Z + i * 37),
+          nivel: celula.nivel,
+          altura: 0.12 + hash2(wx, wz, SAL_TUFO_ALTURA + i * 41) * 0.2,
+          raio: 0.05 + hash2(wx, wz, SAL_TUFO_RAIO + i * 43) * 0.05,
+          giro: hash2(wx, wz, SAL_TUFO_GIRO + i * 47) * TAU,
+        });
+      }
+    }
+  }
+
+  const pois = gerarPois(mapa, semente, memo);
+  return {
+    arvores: removerDentroDePoi(arvores, pois.remocao),
+    tufos: removerDentroDePoi(tufos, pois.remocao),
+    pois: pois.saida,
+  };
+}
