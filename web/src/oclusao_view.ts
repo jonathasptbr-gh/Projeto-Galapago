@@ -491,8 +491,8 @@ function fragmentoOclusao(tipo: TipoOclusao): string {
       // O piso de 0,7 segura o polígono: sem ele, uma reentrância profunda
       // deixaria uma folha voltar na frente do animal.
       float oclusaoRaio = uOclusaoRaioCorredor
-        * max(0.7, 1.0 + uOclusaoIrregular * oclusaoVariacao);
-      float oclusaoCorredor = (1.0 - smoothstep(oclusaoRaio * 0.6, oclusaoRaio, oclusaoPerpSeg))
+        * max(${CLAREIRA_RAIO_MIN}, 1.0 + uOclusaoIrregular * oclusaoVariacao);
+      float oclusaoCorredor = (1.0 - smoothstep(oclusaoRaio * ${CLAREIRA_MIOLO}, oclusaoRaio, oclusaoPerpSeg))
         * uOclusaoForcaCorredor;
       // Intensidade combinada: o cone complementa o corredor no íntimo.
       float oclusaoMascara = max(oclusaoCone, oclusaoCorredor);`;
