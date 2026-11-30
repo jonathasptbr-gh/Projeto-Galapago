@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { coberturaDeCopa, intensidadesDe } from '../src/particulas_view';
+import type { EstadoClima } from '../src/sim/clima';
+
+function clima(parcial: Partial<EstadoClima> = {}): EstadoClima {
+  return {
+    tipo: 'nublado',
+    rotulo: 'nublado',
+    nuvens: 0.5,
+    precipitacao: 0,
+    chuva: 0,
+    neve: 0,
+    vento: 0.6,
+    neblina: 0.1,
+    temperatura: 18,
+    ...parcial,
+  };
+}
+
+describe('intensidade das partículas', () => {
+  it('céu limpo não tem chuva nem neve', () => {
+    const i = intensidadesDe(clima(), 0);
+    expect(i.chuva).toBe(0);
+    expect(i.neve).toBe(0);
+  });
+
+  it('chuva forte satura e não vira neve', () => {
+    const i = intensidadesDe(clima({ chuva: 0.8, neve: 0, precipitacao: 0.8 }), 2);
+    expect(i.chuva).toBe(1);
+    expect(i.neve).toBe(0);
+  });
+
+  it('neve vem do canal sólido e é independente da chuva', () => {
+    const i = intensidadesDe(clima({ chuva: 0, neve: 0.3, precipitacao: 0.3 }), 3);
+    expect(i.neve).toBeCloseTo(0.5, 6);
+    expect(i.chuva).toBe(0);
+  });
+
+  it('folhas: outono cheio, inverno zero, verão quase nada', () => {
+    const outono = intensidadesDe(clima({ vento: 0.6 }), 2).folhas;
+    const inverno = intensidadesDe(clima(), 3).folhas;
+    const verao = intensidadesDe(clima({ vento: 0.6 }), 1).folhas;
+    expect(outono).toBeGreaterThan(0.5);
+    expect(inverno).toBe(0);
+    expect(verao).toBeLessThan(0.1);
+  });
+
+  it('o vento aumenta as folhas', () => {
+    const calmo = intensidadesDe(clima({ vento: 0.4 }), 2).folhas;
+    const vendaval = intensidadesDe(clima({ vento: 2.0 }), 2).folhas;
+    expect(vendaval).toBeGreaterThan(calmo);
+    expect(vendaval).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('cobertura de copa', () => {
+  const arvores = [{ x: 0, z: 0, raio: 3 }];
+
+  it('debaixo da copa é 1, na borda é 0, no meio é 0,5', () => {
+    expect(coberturaDeCopa(arvores, 0, 0)).toBe(1);
+    expect(coberturaDeCopa(arvores, 3, 0)).toBe(0);
+    expect(coberturaDeCopa(arvores, 1.5, 0)).toBeCloseTo(0.5, 6);
+    expect(coberturaDeCopa(arvores, 10, 10)).toBe(0);
+  });
+
+  it('sem árvores não há copa', () => {
+    expect(coberturaDeCopa([], 0, 0)).toBe(0);
+  });
+
+  it('duas copas sobrepostas ficam na maior cobertura', () => {
+    const duas = [
+      { x: 0, z: 0, raio: 4 },
+      { x: 2, z: 0, raio: 4 },
+    ];
+    expect(coberturaDeCopa(duas, 1, 0)).toBeCloseTo(0.75, 6);
+  });
+});

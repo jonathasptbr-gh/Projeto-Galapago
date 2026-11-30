@@ -1,0 +1,571 @@
+import * as THREE from 'three';
+import { arvores } from './sim/natureza';
+import type { EstadoClima } from './sim/clima';
+import type { EstadoTempo } from './sim/tempo';
+
+/**
+ * PARTÍCULAS DO CLIMA — chuva, neve e folhas (fatia C3 do plano de clima).
+ *
+ * Tudo é desenhado num volume que acompanha o foco da câmera: cada partícula
+ * tem uma posição-base dentro da caixa e o shader a move (queda + vento) e a
+ * reenrola com `mod`, então o sistema nunca esvazia e nada é recalculado na
+ * CPU. Por quadro só mudam uniforms (tempo, centro, vento, luz, opacidade).
+ *
+ * Quem decide a intensidade é o clima (`sim/clima.ts`): chuva pela precipitação
+ * líquida, neve pela precipitação sólida, folhas pela estação e pelo vento. O
+ * desenho NÃO decide regra: as funções puras abaixo (`intensidadesDe`,
+ * `coberturaDeCopa`) são testáveis sem WebGL.
+ *
+ * O tempo das partículas é o RELÓGIO DE APRESENTAÇÃO, não o relógio do jogo:
+ * a 1000× a chuva continua caindo como chuva, em vez de virar risco.
+ *
+ * Números de design: `dados/particulas.json`.
+ */
+
+export type ModoParticulas = 'auto' | 'ligado' | 'desligado';
+
+export interface Intensidades {
+  chuva: number;
+  neve: number;
+  folhas: number;
+}
+
+export interface ParticulasConfig {
+  caixa?: Record<string, unknown>;
+  chuva?: Record<string, unknown>;
+  neve?: Record<string, unknown>;
+  folhas?: Record<string, unknown>;
+  qualidade?: Record<string, unknown>;
+}
+
+interface Caixa {
+  largura: number;
+  altura: number;
+  profundidade: number;
+}
+
+interface Norm {
+  caixa: Caixa;
+  chuva: {
+    max: number;
+    queda: number;
+    deriva: number;
+    comprimento: number;
+    opacidade: number;
+    cor: THREE.Color;
+    limiar: number;
+  };
+  neve: {
+    max: number;
+    queda: number;
+    deriva: number;
+    tamanho: number;
+    opacidade: number;
+    cor: THREE.Color;
+    limiar: number;
+  };
+  folhas: {
+    max: number;
+    queda: number;
+    deriva: number;
+    tamanho: number;
+    opacidade: number;
+    cores: string[][];
+  };
+  qualidade: { fpsBaixo: number; fpsAlto: number; espera: number; escalaBaixa: number };
+}
+
+/** 1 = debaixo da copa; 0 = céu aberto. `lista` em unidades locais da cena. */
+export function coberturaDeCopa(
+  lista: readonly { x: number; z: number; raio: number }[],
+  x: number,
+  z: number
+): number {
+  let copa = 0;
+  for (const a of lista) {
+    const d = Math.hypot(x - a.x, z - a.z);
+    if (d < a.raio) copa = Math.max(copa, 1 - d / a.raio);
+  }
+  return copa;
+}
+
+/**
+ * Quanto de cada sistema desenhar (0–1) a partir do clima e da estação.
+ * A chuva/neve usam os canais JÁ separados por temperatura no `Clima`.
+ */
+export function intensidadesDe(clima: EstadoClima, estacao: number): Intensidades {
+  const lim = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
+  const chuva = lim((clima.chuva - 0.05) / 0.55);
+  const neve = lim((clima.neve - 0.05) / 0.5);
+  const base = [0.35, 0.08, 1, 0][((estacao % 4) + 4) % 4] ?? 0;
+  const vento = lim(clima.vento / 1.8);
+  return { chuva, neve, folhas: lim(base * (0.55 + 0.45 * vento)) };
+}
+
+function num(v: unknown, padrao: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : padrao;
+}
+
+function cor(v: unknown, padrao: string): THREE.Color {
+  return new THREE.Color(typeof v === 'string' && v ? v : padrao);
+}
+
+function normalizar(cfg: ParticulasConfig): Norm {
+  const caixa = cfg.caixa ?? {};
+  const chuva = cfg.chuva ?? {};
+  const neve = cfg.neve ?? {};
+  const folhas = cfg.folhas ?? {};
+  const q = cfg.qualidade ?? {};
+  const cores = Array.isArray(folhas.cores) ? (folhas.cores as unknown[]) : [];
+  return {
+    caixa: {
+      largura: Math.max(4, num(caixa.largura, 40)),
+      altura: Math.max(4, num(caixa.altura, 26)),
+      profundidade: Math.max(4, num(caixa.profundidade, 40)),
+    },
+    chuva: {
+      max: Math.max(1, Math.round(num(chuva.max, 420))),
+      queda: Math.max(1, num(chuva.queda, 16)),
+      deriva: num(chuva.deriva, 0.55),
+      comprimento: Math.max(0.05, num(chuva.comprimento, 0.7)),
+      opacidade: Math.min(1, Math.max(0, num(chuva.opacidade, 0.45))),
+      cor: cor(chuva.cor, '#cfe8f5'),
+      limiar: num(chuva.limiar, 0.05),
+    },
+    neve: {
+      max: Math.max(1, Math.round(num(neve.max, 900))),
+      queda: Math.max(0.1, num(neve.queda, 1.5)),
+      deriva: num(neve.deriva, 0.8),
+      tamanho: Math.max(1, num(neve.tamanho, 3.4)),
+      opacidade: Math.min(1, Math.max(0, num(neve.opacidade, 0.85))),
+      cor: cor(neve.cor, '#ffffff'),
+      limiar: num(neve.limiar, 0.05),
+    },
+    folhas: {
+      max: Math.max(1, Math.round(num(folhas.max, 140))),
+      queda: Math.max(0.1, num(folhas.queda, 0.9)),
+      deriva: num(folhas.deriva, 1.1),
+      tamanho: Math.max(1, num(folhas.tamanho, 9)),
+      opacidade: Math.min(1, Math.max(0, num(folhas.opacidade, 0.95))),
+      cores: [0, 1, 2, 3].map((i) => {
+        const lista = cores[i];
+        return Array.isArray(lista) ? (lista as unknown[]).filter((c) => typeof c === 'string') as string[] : [];
+      }),
+    },
+    qualidade: {
+      fpsBaixo: num(q.fps_baixo, 38),
+      fpsAlto: num(q.fps_alto, 52),
+      espera: Math.max(0.2, num(q.espera_s, 1.5)),
+      escalaBaixa: Math.min(1, Math.max(0.1, num(q.escala_baixa, 0.4))),
+    },
+  };
+}
+
+/** Sorteio local determinístico: a mesma cena nasce com as mesmas partículas. */
+function sorteio(semente: number): () => number {
+  let s = semente >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function texturaFolha(): THREE.CanvasTexture {
+  const lado = 32;
+  const canvas = document.createElement('canvas');
+  canvas.width = lado;
+  canvas.height = lado;
+  const g = canvas.getContext('2d');
+  if (g) {
+    g.clearRect(0, 0, lado, lado);
+    g.save();
+    g.translate(lado / 2, lado / 2);
+    g.rotate(-0.4);
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.ellipse(0, -1, 11, 5.5, 0, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.ellipse(0, 4, 2, 6, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+interface Sistema {
+  mesh: THREE.LineSegments | THREE.Points;
+  mat: THREE.ShaderMaterial;
+  max: number;
+}
+
+export class Particulas {
+  readonly grupo = new THREE.Group();
+  private readonly cfg: Norm;
+  private readonly copas: { x: number; z: number; raio: number }[];
+  private readonly chuva: Sistema;
+  private readonly neve: Sistema;
+  private readonly folhas: Sistema;
+  private readonly luz = new THREE.Color(1, 1, 1);
+  private readonly centro = new THREE.Vector3();
+  private modo: ModoParticulas = 'auto';
+  private escala = 1;
+  private tempo = 0;
+  private contador = 0;
+  private estacaoCores = -1;
+
+  constructor(scene: THREE.Scene, cfg: ParticulasConfig = {}) {
+    this.cfg = normalizar(cfg);
+    this.copas = arvores().map((a) => ({
+      x: a.x,
+      z: a.z,
+      raio: 2.8 * (a.largura ?? 1) * (a.escala ?? 1),
+    }));
+    this.chuva = this.criarChuva();
+    this.neve = this.criarNeve();
+    this.folhas = this.criarFolhas();
+    this.grupo.add(this.chuva.mesh, this.neve.mesh, this.folhas.mesh);
+    this.grupo.visible = false;
+    scene.add(this.grupo);
+  }
+
+  /** 'auto' ajusta a contagem pelo fps; 'ligado' fixa; 'desligado' some. */
+  definirModo(modo: ModoParticulas): void {
+    this.modo = modo;
+    this.grupo.visible = modo !== 'desligado';
+    if (modo === 'ligado') this.escala = 1;
+  }
+
+  get modoAtual(): ModoParticulas {
+    return this.modo;
+  }
+
+  /** Chamado ~1×/s pelo laço, com o fps medido. */
+  ajustarAuto(fps: number, dt: number): void {
+    if (this.modo !== 'auto') return;
+    this.contador += dt;
+    if (this.contador < this.cfg.qualidade.espera) return;
+    this.contador = 0;
+    if (fps < this.cfg.qualidade.fpsBaixo) this.escala = this.cfg.qualidade.escalaBaixa;
+    else if (fps > this.cfg.qualidade.fpsAlto) this.escala = 1;
+  }
+
+  /**
+   * Atualiza os uniforms. `dt` é tempo REAL (as partículas não aceleram junto
+   * com o relógio do jogo), `vento` é o campo já uniformizado.
+   */
+  atualizar(
+    dt: number,
+    estado: EstadoTempo,
+    clima: EstadoClima,
+    foco: THREE.Vector3,
+    vento: { x: number; y: number; forca: number },
+    luz: THREE.Color
+  ): void {
+    if (this.modo === 'desligado') return;
+    this.tempo += Math.min(0.1, Math.max(0, dt));
+    this.luz.copy(luz);
+
+    const inten = intensidadesDe(clima, estado.estacao);
+    const copa = coberturaDeCopa(this.copas, foco.x, foco.z);
+    const caixa = this.cfg.caixa;
+    this.centro.set(foco.x, foco.y + caixa.altura * 0.4, foco.z);
+
+    // O vento do campo é fraco (0,2–1); um fator deixa a deriva legível.
+    const vx = vento.x * vento.forca * 4;
+    const vz = vento.y * vento.forca * 4;
+
+    this.aplicar(this.chuva, inten.chuva * (1 - 0.55 * copa), this.cfg.chuva.limiar, 2);
+    this.aplicar(this.neve, inten.neve * (1 - 0.35 * copa), this.cfg.neve.limiar, 1);
+    this.aplicar(this.folhas, inten.folhas, 0.02, 1);
+
+    for (const sis of [this.chuva, this.neve, this.folhas]) {
+      const u = sis.mat.uniforms;
+      u.uTempo.value = this.tempo;
+      (u.uCentro.value as THREE.Vector3).copy(this.centro);
+      (u.uCaixa.value as THREE.Vector3).set(caixa.largura, caixa.altura, caixa.profundidade);
+      (u.uVento.value as THREE.Vector2).set(vx, vz);
+      (u.uLuz.value as THREE.Color).copy(this.luz);
+    }
+
+    if (this.estacaoCores !== estado.estacao) {
+      this.estacaoCores = estado.estacao;
+      this.pintarFolhas(estado.estacao);
+    }
+  }
+
+  private aplicar(sis: Sistema, intensidade: number, limiar: number, porParticula: number): void {
+    const n = Math.round(sis.max * Math.max(0, Math.min(1, intensidade)) * this.escala);
+    const visivel = n >= 2 && intensidade > limiar;
+    sis.mesh.visible = visivel;
+    if (visivel) {
+      const geo = sis.mesh.geometry;
+      geo.setDrawRange(0, n * porParticula);
+    }
+    const base = sis === this.chuva ? this.cfg.chuva.opacidade : sis === this.neve ? this.cfg.neve.opacidade : this.cfg.folhas.opacidade;
+    sis.mat.uniforms.uOpacidade.value = base * Math.min(1, 0.25 + 0.75 * intensidade);
+  }
+
+  private pintarFolhas(estacao: number): void {
+    const lista = this.cfg.folhas.cores[((estacao % 4) + 4) % 4] ?? [];
+    const geo = this.folhas.mesh.geometry;
+    const attr = geo.getAttribute('aCor') as THREE.BufferAttribute;
+    const arr = attr.array as Float32Array;
+    const cores = lista.length ? lista.map((c) => new THREE.Color(c)) : [new THREE.Color('#ffffff')];
+    const rnd = sorteio(7717);
+    for (let i = 0; i < this.cfg.folhas.max; i++) {
+      const c = cores[Math.min(cores.length - 1, Math.floor(rnd() * cores.length))];
+      arr[i * 3] = c.r;
+      arr[i * 3 + 1] = c.g;
+      arr[i * 3 + 2] = c.b;
+      rnd();
+    }
+    attr.needsUpdate = true;
+  }
+
+  // --- construtores --------------------------------------------------------
+
+  private criarChuva(): Sistema {
+    const { max, queda, deriva, comprimento } = this.cfg.chuva;
+    const caixa = this.cfg.caixa;
+    const pos = new Float32Array(max * 2 * 3);
+    const cauda = new Float32Array(max * 2);
+    const rnd = sorteio(1301);
+    for (let i = 0; i < max; i++) {
+      const x = rnd() * caixa.largura;
+      const y = rnd() * caixa.altura;
+      const z = rnd() * caixa.profundidade;
+      for (let k = 0; k < 2; k++) {
+        const o = (i * 2 + k) * 3;
+        pos[o] = x;
+        pos[o + 1] = y;
+        pos[o + 2] = z;
+        cauda[i * 2 + k] = k;
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aCauda', new THREE.BufferAttribute(cauda, 1));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.max(caixa.largura, caixa.altura));
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTempo: { value: 0 },
+        uQueda: { value: queda },
+        uDeriva: { value: deriva },
+        uComprimento: { value: comprimento },
+        uOpacidade: { value: this.cfg.chuva.opacidade },
+        uCentro: { value: new THREE.Vector3() },
+        uCaixa: { value: new THREE.Vector3(caixa.largura, caixa.altura, caixa.profundidade) },
+        uVento: { value: new THREE.Vector2() },
+        uCor: { value: this.cfg.chuva.cor.clone() },
+        uLuz: { value: new THREE.Color(1, 1, 1) },
+      },
+      vertexShader: `
+        attribute float aCauda;
+        uniform float uTempo;
+        uniform float uQueda;
+        uniform float uDeriva;
+        uniform float uComprimento;
+        uniform vec3 uCentro;
+        uniform vec3 uCaixa;
+        uniform vec2 uVento;
+        uniform vec3 uCor;
+        uniform vec3 uLuz;
+        varying vec3 vCor;
+        void main() {
+          vec3 vel = vec3(uVento.x * uDeriva, -uQueda, uVento.y * uDeriva);
+          vec3 p = position + vel * uTempo;
+          p = mod(p - uCentro, uCaixa) - uCaixa * 0.5 + uCentro;
+          p -= normalize(vel) * uComprimento * aCauda;
+          vCor = uCor * (0.15 + uLuz * 1.25);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uOpacidade;
+        varying vec3 vCor;
+        void main() {
+          gl_FragColor = vec4(vCor, uOpacidade);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+    });
+    const mesh = new THREE.LineSegments(geo, mat);
+    mesh.name = 'particulas_chuva';
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 6;
+    return { mesh, mat, max };
+  }
+
+  private criarNeve(): Sistema {
+    const { max, queda, deriva, tamanho } = this.cfg.neve;
+    const caixa = this.cfg.caixa;
+    const pos = new Float32Array(max * 3);
+    const semente = new Float32Array(max);
+    const rnd = sorteio(2203);
+    for (let i = 0; i < max; i++) {
+      pos[i * 3] = rnd() * caixa.largura;
+      pos[i * 3 + 1] = rnd() * caixa.altura;
+      pos[i * 3 + 2] = rnd() * caixa.profundidade;
+      semente[i] = rnd();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aSemente', new THREE.BufferAttribute(semente, 1));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.max(caixa.largura, caixa.altura));
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTempo: { value: 0 },
+        uQueda: { value: queda },
+        uDeriva: { value: deriva },
+        uTamanho: { value: tamanho },
+        uOpacidade: { value: this.cfg.neve.opacidade },
+        uCentro: { value: new THREE.Vector3() },
+        uCaixa: { value: new THREE.Vector3(caixa.largura, caixa.altura, caixa.profundidade) },
+        uVento: { value: new THREE.Vector2() },
+        uCor: { value: this.cfg.neve.cor.clone() },
+        uLuz: { value: new THREE.Color(1, 1, 1) },
+      },
+      vertexShader: `
+        attribute float aSemente;
+        uniform float uTempo;
+        uniform float uQueda;
+        uniform float uDeriva;
+        uniform float uTamanho;
+        uniform float uOpacidade;
+        uniform vec3 uCentro;
+        uniform vec3 uCaixa;
+        uniform vec2 uVento;
+        varying float vAlpha;
+        void main() {
+          vec3 vel = vec3(uVento.x * uDeriva, -uQueda, uVento.y * uDeriva);
+          vec3 p = position + vel * uTempo;
+          float s = aSemente * 6.2831853;
+          p.x += sin(uTempo * 1.3 + s) * 0.4;
+          p.z += cos(uTempo * 1.1 + s) * 0.4;
+          p = mod(p - uCentro, uCaixa) - uCaixa * 0.5 + uCentro;
+          vAlpha = uOpacidade;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = uTamanho;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uCor;
+        uniform vec3 uLuz;
+        varying float vAlpha;
+        void main() {
+          vec2 d = gl_PointCoord - 0.5;
+          float a = 1.0 - smoothstep(0.12, 0.5, length(d));
+          if (a < 0.02) discard;
+          gl_FragColor = vec4(uCor * (0.12 + uLuz * 1.3), a * vAlpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+    });
+    const mesh = new THREE.Points(geo, mat);
+    mesh.name = 'particulas_neve';
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 6;
+    return { mesh, mat, max };
+  }
+
+  private criarFolhas(): Sistema {
+    const { max, queda, deriva, tamanho } = this.cfg.folhas;
+    const caixa = this.cfg.caixa;
+    const pos = new Float32Array(max * 3);
+    const semente = new Float32Array(max);
+    const cor = new Float32Array(max * 3);
+    const giro = new Float32Array(max);
+    const rnd = sorteio(3307);
+    for (let i = 0; i < max; i++) {
+      pos[i * 3] = rnd() * caixa.largura;
+      pos[i * 3 + 1] = rnd() * caixa.altura;
+      pos[i * 3 + 2] = rnd() * caixa.profundidade;
+      semente[i] = rnd();
+      cor[i * 3] = 1;
+      cor[i * 3 + 1] = 1;
+      cor[i * 3 + 2] = 1;
+      giro[i] = 0.4 + rnd() * 1.8;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aSemente', new THREE.BufferAttribute(semente, 1));
+    geo.setAttribute('aCor', new THREE.BufferAttribute(cor, 3));
+    geo.setAttribute('aGiro', new THREE.BufferAttribute(giro, 1));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.max(caixa.largura, caixa.altura));
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTempo: { value: 0 },
+        uQueda: { value: queda },
+        uDeriva: { value: deriva },
+        uTamanho: { value: tamanho },
+        uOpacidade: { value: this.cfg.folhas.opacidade },
+        uCentro: { value: new THREE.Vector3() },
+        uCaixa: { value: new THREE.Vector3(caixa.largura, caixa.altura, caixa.profundidade) },
+        uVento: { value: new THREE.Vector2() },
+        uLuz: { value: new THREE.Color(1, 1, 1) },
+        uMapa: { value: texturaFolha() },
+      },
+      vertexShader: `
+        attribute float aSemente;
+        attribute vec3 aCor;
+        attribute float aGiro;
+        uniform float uTempo;
+        uniform float uQueda;
+        uniform float uDeriva;
+        uniform float uTamanho;
+        uniform float uOpacidade;
+        uniform vec3 uCentro;
+        uniform vec3 uCaixa;
+        uniform vec2 uVento;
+        uniform vec3 uLuz;
+        varying float vAng;
+        varying vec3 vCorP;
+        varying float vAlpha;
+        void main() {
+          vec3 vel = vec3(uVento.x * uDeriva, -uQueda, uVento.y * uDeriva);
+          vec3 p = position + vel * uTempo;
+          float s = aSemente * 6.2831853;
+          p.x += sin(uTempo * 0.9 + s) * 1.2;
+          p.z += cos(uTempo * 0.7 + s * 1.7) * 1.2;
+          p = mod(p - uCentro, uCaixa) - uCaixa * 0.5 + uCentro;
+          vAng = uTempo * aGiro + s;
+          vCorP = aCor * (0.15 + uLuz * 1.2);
+          vAlpha = uOpacidade;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = uTamanho;
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uMapa;
+        varying float vAng;
+        varying vec3 vCorP;
+        varying float vAlpha;
+        void main() {
+          vec2 uv = gl_PointCoord - 0.5;
+          float c = cos(vAng);
+          float s = sin(vAng);
+          uv = mat2(c, -s, s, c) * uv + 0.5;
+          if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) discard;
+          vec4 tex = texture2D(uMapa, uv);
+          if (tex.a < 0.08) discard;
+          gl_FragColor = vec4(vCorP * tex.rgb, tex.a * vAlpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+    });
+    const mesh = new THREE.Points(geo, mat);
+    mesh.name = 'particulas_folhas';
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 6;
+    return { mesh, mat, max };
+  }
+}

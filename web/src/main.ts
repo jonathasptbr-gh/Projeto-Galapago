@@ -7,6 +7,7 @@ import { WaterView } from './water_view';
 import { Pipeline } from './render';
 import { buildWorld, type World } from './world';
 import { Ceu } from './ceu_view';
+import { Particulas, type ModoParticulas } from './particulas_view';
 import { loadCena } from './data';
 import type { Cena, Mundo as MundoDados } from './types';
 import { Adversario } from './sim/adversario';
@@ -27,6 +28,7 @@ import ventoJson from './data/vento.json';
 import aguaJson from './data/agua.json';
 import calendarioJson from './data/calendario.json';
 import climaJson from './data/clima.json';
+import particulasJson from './data/particulas.json';
 import terrenosJson from './data/terrenos.json';
 
 const FIXED = 1 / 60;
@@ -45,6 +47,7 @@ const hud = new Hud({
   onPuloAuto: () => togglePuloAuto(),
   onCameraAuto: () => toggleCameraAuto(),
   onVelocidade: (v: number) => mudarVelocidade(v),
+  onParticulas: () => cicloParticulas(),
   onRecord: () => gravarDados(),
   onCopy: () => copiarRegistro(),
 });
@@ -83,6 +86,9 @@ let tempo: Tempo | null = null;
 let clima: Clima | null = null;
 let climaAgora: EstadoClima | null = null;
 let ceu: Ceu | null = null;
+let particulas: Particulas | null = null;
+let modoParticulas: ModoParticulas =
+  (localStorage.getItem('galapago-particulas') as ModoParticulas | null) ?? 'auto';
 let velocidade = Math.max(
   1,
   Math.min(1000, Number(localStorage.getItem('galapago-velocidade') ?? '1') || 1)
@@ -191,6 +197,7 @@ function snapshot(): string {
       alvos: alvos.length,
       camera,
       cameraAuto,
+      particulas: modoParticulas,
       tempo: relogio,
       clima: climaAgora
         ? {
@@ -288,6 +295,15 @@ function toggleCameraAuto(): void {
   cameraAutoDelay = cameraAuto ? CAMERA_AUTO_DELAY : 0;
   localStorage.setItem('galapago-camera-auto', cameraAuto ? '1' : '0');
   hud.setCameraAuto(cameraAuto);
+}
+
+function cicloParticulas(): void {
+  const ordem: ModoParticulas[] = ['auto', 'ligado', 'desligado'];
+  const proximo = ordem[(ordem.indexOf(modoParticulas) + 1) % ordem.length];
+  modoParticulas = proximo;
+  particulas?.definirModo(proximo);
+  localStorage.setItem('galapago-particulas', proximo);
+  hud.setParticulas(proximo);
 }
 
 function mudarVelocidade(v: number): void {
@@ -450,6 +466,16 @@ function loop(now: number): void {
     world.wind.force.value = u.forca;
     world.wind.time.value = u.tempo;
   }
+  if (particulas && tempo && climaAgora && ceu && world) {
+    particulas.atualizar(
+      dt,
+      tempo.estado(),
+      climaAgora,
+      rig.focus,
+      { x: world.wind.dir.value.x, y: world.wind.dir.value.y, forca: world.wind.force.value },
+      ceu.luzCena
+    );
+  }
   world.waterUniforms.uTime.value = time;
   pipeline.render(scene, rig.camera);
 
@@ -459,6 +485,7 @@ function loop(now: number): void {
     lastFps = fpsFrames / fpsAcc;
     hud.setFps(lastFps);
     hud.setEnergia(corpo.energia);
+    particulas?.ajustarAuto(lastFps, 0.4);
     if (tempo) {
       const e = tempo.estado();
       hud.setRelogio(`${formatarHora(e.hora)} · ${e.nomeEstacao}`, e.nomeFaseLua);
@@ -605,6 +632,8 @@ async function boot(): Promise<void> {
     tempo.definirVelocidade(velocidade);
     clima = new Clima(climaJson as never);
     ceu = new Ceu(scene, world, calendarioJson as never);
+    particulas = new Particulas(scene, particulasJson as never);
+    particulas.definirModo(modoParticulas);
     vento = new Vento(ventoJson as never);
     agua = aguaMapa(aguaJson as never);
     waterView = new WaterView(scene, agua, X0, Z0);
@@ -614,6 +643,7 @@ async function boot(): Promise<void> {
     hud.setPuloAuto(corpo.puloAuto);
     hud.setCameraAuto(cameraAuto);
     hud.setVelocidade(velocidade);
+    hud.setParticulas(modoParticulas);
     const inicial = tempo.estado();
     hud.setRelogio(`${formatarHora(inicial.hora)} · ${inicial.nomeEstacao}`, inicial.nomeFaseLua);
     const local = localDe(corpo.pos);
@@ -629,6 +659,7 @@ async function boot(): Promise<void> {
       tempo,
       clima,
       ceu,
+      particulas,
       get cameraAuto() {
         return cameraAuto;
       },

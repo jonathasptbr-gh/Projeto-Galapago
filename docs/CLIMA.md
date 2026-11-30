@@ -289,25 +289,32 @@ prometer (§8, C4).
 
 ## 6. Partículas
 
-Um módulo, quatro sistemas, todos **dirigidos por uniform** (posição no
-shader, não em JS):
+Um módulo, três sistemas, todos **dirigidos por uniform** (a posição é
+calculada no shader, não em JS):
 
 | sistema | forma | teto | quando |
 |---|---|---|---|
-| chuva | `LineSegments` (risco curto e fino) | 400 | precipitação e temperatura alta |
-| neve | `Points` com deriva | 900 | precipitação e frio |
-| folhas | quad instanciado girando | 120 | outono (muito), primavera (flor), verão (pouco) |
-| pólen/poeira | `Points` pequenos | 200 | primavera seca, vento |
+| chuva | `LineSegments` (risco curto e fino) | 420 | chuva líquida |
+| neve | `Points` com deriva e gingado | 900 | neve |
+| folhas | `Points` com textura de folha girando | 140 | outono (muito), primavera (flor), verão (quase nada), inverno (nada) |
 
-- Caixa de partículas em volta do foco da câmera, com "wrap" (sai de um
-  lado, entra do outro): nunca esvazia nem precisa de recarga.
+O pólen/poeira da primavera ficou para depois: as folhas já cobrem o "tem
+coisa no ar" e cada sistema custa um shader a mais para calibrar no aparelho.
+
+- Caixa de partículas em volta do foco da câmera, com "wrap" no shader (`mod`
+  no volume): sai de um lado, entra do outro — nunca esvazia nem recarrega.
+- O movimento usa o **relógio de apresentação**, não o do jogo: a 1000× a
+  chuva continua caindo como chuva em vez de virar risco.
 - Vento das partículas é o **mesmo** campo do [vento](gdd/vento.md); a
   chuva cai inclinada quando o vento sobe.
-- Sob copa chove menos (mesma máscara da neve) — é o truque que faz a mata
-  parecer abrigo.
-- Qualidade: `AUTO/ON/OFF` nas opções. AUTO derruba contagem se o fps cair
-  abaixo do alvo (o HUD já mede fps). Sem partículas, o clima continua
-  legível por luz, névoa e chão molhado.
+- A luz da cena entra por uniform (`Ceu.luzCena`): de noite a chuva e a neve
+  escurecem junto com o resto, em vez de brilhar sozinhas.
+- Sob copa chove menos: um fator global pela cobertura de copa no foco (não
+  é máscara por partícula — isso fica para a C4, junto da neve no chão).
+- Qualidade: `AUTO/ON/OFF` nas opções. AUTO derruba a contagem para 40% se o
+  fps cair abaixo de 38 e volta ao cheio acima de 52 (com 1,5 s de espera
+  entre decisões). Sem partículas, o clima continua legível por luz, névoa e
+  chão molhado.
 
 ## 7. Camadas e arquivos
 
@@ -343,12 +350,12 @@ Cada fatia cabe numa sessão e termina com `tools/testes.sh` verde. A ordem
 |---|---|---|
 | **C1 — Relógio, sol e lua** ✔ | `tempo.ts`, `ceu_view.ts` (luz + domo + estrelas + disco), HUD com hora/estação/lua, slider de tempo | ano em 2 min 41 s no teto (1000×); nascer/pôr batem com a tabela da §3.1; crossfade sol→lua; sem salto na virada do dia e do ano; testes verdes |
 | **C2 — Clima** ✔ | `clima.ts`, pesos, plano do dia, vento/neblina/luz reagindo, HUD | a mesma semente dá o mesmo dia; a frequência de cada estado por estação bate com a tabela (teste estatístico); transições suaves; neve só no frio |
-| **C3 — Partículas** | `particulas_view.ts` + qualidade | chuva, neve e folhas visíveis e dirigidas; sob copa chove menos; fps no alvo no aparelho |
+| **C3 — Partículas** ✔ | `particulas_view.ts` + qualidade | chuva, neve e folhas visíveis e dirigidas; sob copa chove menos; fps no alvo no aparelho |
 | **C4 — Superfície** | `superficie.ts`, `chao_view.ts`, textura de detalhe, neve/trilha | grama lê como grama; neve acumula e a pisada desenha trilha; degelo na primavera; chuva escurece; fps no alvo |
 | **C5 — Estações e ganchos** | tinta sazonal das copas, serapilheira, `fase` exposta, arestas com P27 | outono/inverno mudam a mata; nada de régua nova sem teste |
 
-Custo: C1 **M** (entregue), C2 **M**, C3 **S/M**, C4 **G** (é a única com
-risco real de shader no celular), C5 **S**. "G" aqui é uma sessão maior ou
+Custo: C1 **M** (entregue), C2 **M** (entregue), C3 **S/M** (entregue),
+C4 **G** (é a única com risco real de shader no celular), C5 **S**. "G" aqui é uma sessão maior ou
 duas — e a C4 tem uma prova curta antes (§10).
 
 ### 8.1 O que a C1 entregou
@@ -362,6 +369,22 @@ duas — e a C4 tem uma prova curta antes (§10).
 | `web/src/world.ts`, `world_gen.ts`, `world_types.ts` | `sunDir` e `hemi` no contrato da cena |
 | `web/src/main.ts`, `hud.ts`, `index.html`, `style.css` | relógio no laço, HUD e o **slider de tempo** (1×–1000×) |
 | `docs/gdd/mapa.md` | a linha "ciclo dia/noite não existe" saiu |
+
+### 8.4 C3 — as partículas (entregue em 2026-11-29)
+
+| arquivo | o que é |
+|---|---|
+| `web/src/particulas_view.ts` | chuva (linhas), neve e folhas (pontos) num volume que segue o foco |
+| `web/tests/particulas.test.ts` | 8 provas: intensidade por clima/estação e cobertura de copa |
+| `dados/particulas.json` | caixa, contagens, velocidades, cores das folhas por estação, limites do AUTO |
+| `web/src/ceu_view.ts` | `luzCena` (a luz do cenário num tom só) para o que não é iluminado |
+| `web/src/main.ts`, `hud.ts`, `index.html` | partículas no laço e o botão `PARTÍCULAS: AUTO/ON/OFF` |
+
+Provado localmente: os três pares de shader **compilam e linkam** num WebGL2
+real; com uma tempestade forçada no outono, o sistema de chuva acende com 420
+riscos, a neve fica apagada e as folhas saem com 140; o botão cicla
+AUTO→ON→OFF e guarda a escolha no aparelho. O que só o aparelho diz é o
+gosto: densidade, tamanho e velocidade — tudo em `dados/particulas.json`.
 
 ### 8.3 C2 — o clima (entregue em 2026-11-29)
 
@@ -379,9 +402,7 @@ por estação segue a tabela (600 dias por estação, ±7 pontos); a maior mudan
 de canal entre um minuto e o seguinte é 0,06 (sem pop, inclusive na virada do
 dia); neve só abaixo de 4,5 °C, nenhuma no verão e bastante no inverno.
 
-O que ainda **não** aparece na tela: as partículas de chuva e neve (C3) e o
-chão molhado/nevado (C4). Hoje o clima é legível pela luz, pelo cinza do céu,
-pela névoa, pelo vento nas folhas e pelo rótulo do HUD.
+O que ainda **não** aparece na tela: o chão molhado/nevado (C4).
 
 ### 8.2 C1.1 — os ajustes pedidos no aparelho (2026-11-29)
 

@@ -3,6 +3,7 @@ export interface HudCallbacks {
   onPuloAuto(): void;
   onCameraAuto(): void;
   onVelocidade(v: number): void;
+  onParticulas(): void;
   onRecord(): void;
   onCopy(): void;
 }
@@ -16,6 +17,7 @@ export class Hud {
   private readonly cameraBtn = document.getElementById('cameraAuto') as HTMLButtonElement;
   private readonly velocidadeEl = document.getElementById('velocidade') as HTMLInputElement;
   private readonly velocidadeValorEl = document.getElementById('velocidadeValor')!;
+  private readonly particulasBtn = document.getElementById('particulas') as HTMLButtonElement;
   private readonly relogioEl = document.getElementById('relogio')!;
   private readonly luaEl = document.getElementById('lua')!;
   private readonly climaEl = document.getElementById('clima')!;
@@ -28,6 +30,7 @@ export class Hud {
     this.hostilBtn.addEventListener('click', cb.onHostil);
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
     this.cameraBtn.addEventListener('click', cb.onCameraAuto);
+    this.particulasBtn.addEventListener('click', cb.onParticulas);
     this.velocidadeEl.addEventListener('input', () => {
       const v = velocidadeDoSlider(Number(this.velocidadeEl.value));
       this.setVelocidade(v);
@@ -63,6 +66,12 @@ export class Hud {
   setRelogio(texto: string, lua: string): void {
     this.relogioEl.textContent = texto;
     this.luaEl.textContent = lua;
+  }
+
+  setParticulas(modo: 'auto' | 'ligado' | 'desligado'): void {
+    const rotulo = modo === 'ligado' ? 'ON' : modo === 'desligado' ? 'OFF' : 'AUTO';
+    this.particulasBtn.textContent = `PARTÍCULAS: ${rotulo}`;
+    this.particulasBtn.classList.toggle('on', modo !== 'desligado');
   }
 
   setClima(texto: string): void {

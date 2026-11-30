@@ -149,6 +149,8 @@ export class Ceu {
   private readonly corAux = new THREE.Color();
   /** Uniforme da luz da água (o rio é ShaderMaterial: não recebe luz sozinho). */
   private readonly aguaLuz: { value: THREE.Color } | null;
+  /** A luz do cenário num tom só: partículas e superfícies sem iluminação leem. */
+  readonly luzCena = new THREE.Color(1, 1, 1);
   private readonly cena: THREE.Scene;
   private readonly aux = new THREE.Vector3();
 
@@ -342,6 +344,9 @@ export class Ceu {
     this.sol.color.copy(this.corLuz);
     this.sol.intensity = intensidade;
     this.dirAlvo.copy(this.dirLuminar);
+    this.luzCena
+      .copy(this.corLuz)
+      .multiplyScalar(0.25 + 0.75 * Math.min(1, intensidade / Math.max(0.001, pal.intensidadeSol)));
 
     // O domo brilha atrás do luminar que está no céu (sol de dia, lua de noite).
     domo.uHalo.value = pal.halo * (1 - 0.8 * nuvens);
