@@ -657,8 +657,13 @@ linkando** num WebGL2 com SwiftShader, sem `Shader Error` e com
 - **Cobertura e trilha no fragmento** (ajuste de 2026-11-30): R/G/A são
   amostrados por fragmento, com o limiar empurrado por ruído do detalhe — antes
   a borda seguia os triângulos e saía em corte quadrado. A **trilha** pinta a
-  neve compactada (`cor_trilha`, azul-acinzentada) e o gradiente de A perturba
-  a normal (bump); o vértice afunda a **vala** só com A alto.
+  neve compactada (`cor_trilha`, azul-acinzentada escura) e o gradiente de A
+  perturba a normal (`trilha_bump`); o ruído da trilha é menor que o da borda
+  (a pegada inicial não pode ser comido por ele), e um escurecimento de 16% por
+  cima reforça a leitura no branco. O vértice afunda a **vala** só com A alto.
+- **Pegada inicial visível**: o carimbo é raio 0,30 e +0,40 de A (satura no
+  terceiro passo); `trilha_borda` [0,03; 0,26] faz o **primeiro** passo já
+  pintar a neve compactada inteira.
 - **Neve nos objetos** (`neve_objetos.ts`): pedras, troncos e troncos caídos
   recebem a neve pela normal de mundo e pelo R do splat, com a mesma borda
   ruidosa — antes ficavam escuros no meio do branco.

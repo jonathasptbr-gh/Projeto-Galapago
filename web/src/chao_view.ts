@@ -392,7 +392,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       //    grama (máscara 1) a terra não entra: quem abre o caminho são as
       //    cerdas (grama_view.ts), e a pisada só escurece um pouco o chão.
       float grama = texture2D(tMascaraGrama, chaoUv).r;
-      float pisadoChao = smoothstep(0.35, 0.75, sp.a) * faceUp * uPegadaForca;
+      float pisadoChao = smoothstep(0.10, 0.55, sp.a) * faceUp * uPegadaForca;
       float trilhaNeve = smoothstep(0.2, 0.6, sp.r);
       vec3 corTerra = uPegadaTerra * (0.85 + 0.30 * grao);
       vec3 corNeveTrilha = uPegadaNeve * (0.85 + 0.30 * grao);

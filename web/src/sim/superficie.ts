@@ -129,7 +129,7 @@ export const PADRAO: SuperficieConfig = {
   degelo: { limiar_c: 3, taxa_hora: 0.12, umidade_por_unidade: 0.8 },
   umidade: { chuva_hora: 0.5, secagem_meia_vida_h: 6 },
   serapilheira: { por_estacao: [0.25, 0.15, 1, 0.4], taxa_hora: 0.25, meia_vida_h: 720 },
-  pisada: { raio: 0.26, pegada: 0.3, neve_baixa: 0.1, umidade: 0.1, meia_vida_h: 18 },
+  pisada: { raio: 0.3, pegada: 0.4, neve_baixa: 0.14, umidade: 0.1, meia_vida_h: 18 },
   velocidade: { ativo: true, neve_funda: 0.5, atraso: 0.35, trilha: 0.6, ganho_energia: 0.3 },
 };
 

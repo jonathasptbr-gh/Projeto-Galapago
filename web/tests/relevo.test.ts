@@ -161,9 +161,9 @@ describe('trilha: cor e vala (2026-11-30)', () => {
     expect(cobreTrilha(t1, VOLUME)).toBe(1);
     expect(cobreTrilha(1, VOLUME)).toBe(1);
     expect(cobreTrilha(Number.NaN, VOLUME)).toBe(0);
-    // Uma pegada ISOLADA (um carimbo, A = 0,30) já pinta parte da trilha: é o
+    // Uma pegada ISOLADA (um carimbo, A = 0,40) já pinta parte da trilha: é o
     // que faz a marca aparecer sem geometria.
-    expect(cobreTrilha(0.3, VOLUME)).toBeGreaterThan(0.2);
+    expect(cobreTrilha(0.4, VOLUME)).toBeGreaterThan(0.5);
   });
 
   it('a vala só abre com A alto (passagem repetida) e nunca passa de `vala`', () => {

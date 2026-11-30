@@ -240,7 +240,8 @@ const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
       float relevoCobreN = smoothstep(uRelevoBordaN.x + relevoRuido, uRelevoBordaN.y + relevoRuido, relevoSp.r);
       float relevoCobreL = smoothstep(uRelevoBordaL.x + relevoRuido, uRelevoBordaL.y + relevoRuido, relevoSp.g) * (1.0 - relevoCobreN);
       // Trilha compactada (A): só dentro da neve, com a borda dela.
-      float relevoCobreT = smoothstep(uRelevoTrilhaBorda.x + relevoRuido, uRelevoTrilhaBorda.y + relevoRuido, relevoSp.a) * relevoCobreN;
+      // A trilha usa um ruído menor: a pegada inicial (A≈0,4) tem de aparecer
+      // inteira, sem o ruído do detalhe comer metade dela.\n      float relevoRuidoT = (relevoGrao - 0.5) * 2.0 * 0.05;\n      float relevoCobreT = smoothstep(uRelevoTrilhaBorda.x + relevoRuidoT, uRelevoTrilhaBorda.y + relevoRuidoT, relevoSp.a) * relevoCobreN;
       if (vRelevoUp < 0.55 || (relevoCobreN + relevoCobreL < 0.02)) discard;`;
 
 /**
@@ -267,10 +268,10 @@ const FRAGMENTO_COR = `#include <color_fragment>
       float relevoFaisca = pow(max(0.0, relevoGrao - 0.9) * 10.0, 3.0) * uRelevoBrilho;
       relevoCorNeve += vec3(relevoFaisca);
       vec3 relevoCorTrilha = uRelevoCorTrilha * (0.88 + 0.24 * relevoGrao);
-      relevoCorNeve = mix(relevoCorNeve, relevoCorTrilha, relevoCobreT);
+      relevoCorNeve = mix(relevoCorNeve, relevoCorTrilha, relevoCobreT);\n      // Reforço de leitura: a trilha também escurece um pouco.
       vec3 relevoCorLama = uRelevoCorLama * (0.8 + 0.4 * relevoGrao);
       float relevoMistura = relevoCobreN / max(relevoCobreN + relevoCobreL, 1e-3);
-      diffuseColor.rgb *= mix(relevoCorLama, relevoCorNeve, relevoMistura);`;
+      diffuseColor.rgb *= mix(relevoCorLama, relevoCorNeve, relevoMistura);\n      diffuseColor.rgb *= 1.0 - 0.16 * relevoCobreT;`;
 
 /**
  * Cria a casca de relevo em cima de `fonte` (o `InstancedMesh` do chão, na cena
@@ -315,7 +316,7 @@ export function criarRelevo(
     uRelevoBordaRuido: { value: BORDA_RUIDO },
     // O bump da trilha usa o mesmo número do granulado: A sobe depressa na
     // borda do disco, então o gradiente já é forte sem exagerar na escala.
-    uRelevoTrilhaBump: { value: v.relevo },
+    uRelevoTrilhaBump: { value: v.trilha_bump },
   };
 
   // Material PRÓPRIO: branco (a cor vem do patch), sem cor por vértice e sem

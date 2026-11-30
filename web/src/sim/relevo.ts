@@ -81,6 +81,7 @@ export interface Volume {
   vala: number;
   trilha_borda: [number, number];
   vala_borda: [number, number];
+  trilha_bump: number;
 }
 
 /** A reserva: os mesmos valores de `dados/superficie.json` → `visual.volume`. */
@@ -96,10 +97,11 @@ export const PADRAO: Volume = {
   cor_lama: [0.2, 0.15, 0.1],
   // Trilha: a neve compactada é azul-acinzentada e mais ESCURA que o branco —
   // é o contraste que faz a passagem aparecer no meio da neve.
-  cor_trilha: [0.62, 0.68, 0.78],
-  vala: 0.1,
-  trilha_borda: [0.12, 0.55],
-  vala_borda: [0.55, 0.95],
+  cor_trilha: [0.47, 0.54, 0.65],
+  vala: 0.10,
+  trilha_borda: [0.03, 0.26],
+  vala_borda: [0.7, 0.95],
+  trilha_bump: 1.4,
 };
 
 /** Valor numérico finito, ou a reserva. */
@@ -165,6 +167,7 @@ export function lerVolume(cfg: unknown): Volume {
     vala: taxa(c.vala, PADRAO.vala),
     trilha_borda: borda(c.trilha_borda, PADRAO.trilha_borda),
     vala_borda: borda(c.vala_borda, PADRAO.vala_borda),
+    trilha_bump: taxa(c.trilha_bump, PADRAO.trilha_bump),
   };
 }
 
