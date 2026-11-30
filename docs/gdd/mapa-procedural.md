@@ -895,6 +895,26 @@ regra de jogo:
   o teto de 3 células do traço é o número a calibrar com o contador de pontos
   perdidos do painel.
 
+**Shift adiado, nunca reconstruído no quadro (2026-11-30, 2ª rodada).** No
+aparelho a travada continuou: o caminho síncrono (0,5–1,5 s) ainda era o normal
+quando a janela preparada não casava. Agora, se o conteúdo não está pronto, o
+shift fica **PENDENTE** com a origem que ele vai ter: a `Mundo` atual ainda cobre
+16 células à frente e o corpo continua andando; a pré-construção passa a mirar
+**essa** janela (o descarte de uma preparação errada é imediato, sem os 60
+quadros do vagar) e a troca acontece no quadro em que ela fica pronta. O caminho
+síncrono só entra com o corpo a **2 células da borda da `Mundo`**, onde o passo
+já seria barrado de qualquer jeito. Efeito visível aceitável: se a preparação
+atrasar, o corpo encosta na borda da janela por um instante — melhor do que 1 s
+de tela travada.
+
+O relatório de teste (`galapago-teste-*.json`) agora carrega `build` (o bundle
+`index-xxxx.js` que rodou), `debug` (triângulos, chamadas, `geometrias`,
+`texturas`, `programas`, último shift, `adiamentos`, fase da pré-construção,
+pontos de traço perdidos), os **últimos 12 shifts** (com `prefetch`/`adiado` e
+ms) e os **últimos 12 quadros acima de 50 ms** com a fase em que estavam. É com
+isso que a próxima rodada sabe se a travada restante é preparo, GPU ou fallback
+sem precisar de console no celular.
+
 ## 11. Fatias (roadmap)
 
 | fatia | o que entrega | pronto quando | estimativa |

@@ -202,6 +202,47 @@ let ultimoShiftMs = 0;
 let deslocamentos = 0;
 let pontosPerdidos = 0;
 
+/**
+ * SHIFT PENDENTE (2026-11-30). Quando o corpo chega à borda e a janela seguinte
+ * ainda NÃO está montada, o jogo não reconstrói mais no mesmo quadro: o shift
+ * fica pendente com a origem que ele vai ter, a `Mundo` atual (que ainda cobre
+ * 16 células à frente) segura o corpo, e a pré-construção aponta para ESTA
+ * janela. Era o caminho síncrono (campos + grama no fio principal, 0,5–1,5 s)
+ * que o operador sentia como "travada" a cada troca.
+ */
+let janelaPendente: { origemX: number; origemZ: number } | null = null;
+/** Quantas vezes um shift teve de esperar conteúdo (uma por origem). */
+let adiamentos = 0;
+
+/** Últimos shifts fechados, para o relatório de teste (`GALAPAGO_JANELA`). */
+const shiftLog: Array<Record<string, unknown>> = [];
+const MAX_LOG = 12;
+
+/** Bundle que está rodando (`index-xxxx.js`): identifica a build testada. */
+const BUILD = (() => {
+  const src = document.querySelector('script[type="module"]')?.getAttribute('src') ?? '';
+  return src.split('/').pop() || 'dev';
+})();
+
+function registrarShift(dados: Record<string, unknown>): void {
+  shiftLog.push({ t: Math.round(performance.now()), ...dados });
+  if (shiftLog.length > MAX_LOG) shiftLog.shift();
+}
+
+/** Quadros acima de 50 ms: o relatório mostra o que estava acontecendo neles. */
+const quadrosLentos: Array<Record<string, unknown>> = [];
+
+function registrarQuadroLento(ms: number): void {
+  quadrosLentos.push({
+    t: Math.round(performance.now()),
+    ms: Number(ms.toFixed(1)),
+    pref: prefetch?.fase ?? null,
+    pendente: janelaPendente ? [janelaPendente.origemX, janelaPendente.origemZ] : null,
+    desenhando: !!gestos?.desenhando(),
+  });
+  if (quadrosLentos.length > MAX_LOG) quadrosLentos.shift();
+}
+
 function criarPainelDebug(): void {
   if (new URLSearchParams(location.search).get('debug') !== '1') return;
   const el = document.createElement('pre');
@@ -284,6 +325,23 @@ function paraCena(q: Vec2): { x: number; z: number } {
  * Altura do chão em unidades de MUNDO. No caminho antigo o topo do mapa está em
  * y=0 (o export do Godot); na janela procedural cada célula tem o seu nível.
  */
+/** Quantas células da borda da `Mundo` ainda deixam o shift adiado. */
+const BORDA_ESPERA_CELULAS = 2;
+
+/**
+ * O corpo está a `BORDA_ESPERA_CELULAS` (ou menos) da borda da `Mundo`? É o
+ * ponto em que adiar o shift deixaria de ser invisível: a `Mundo` já barra o
+ * passo ali, então é hora do último recurso síncrono.
+ */
+function naBordaDaMundo(localX: number, localZ: number): boolean {
+  return (
+    localX <= BORDA_ESPERA_CELULAS ||
+    localZ <= BORDA_ESPERA_CELULAS ||
+    localX >= LARGURA_JANELA - BORDA_ESPERA_CELULAS ||
+    localZ >= ALTURA_JANELA - BORDA_ESPERA_CELULAS
+  );
+}
+
 function alturaChaoEm(l: { x: number; z: number }): number {
   if (!mundo || !mapaJanela) return GROUND_Y;
   const c = {
@@ -419,10 +477,27 @@ function snapshot(): string {
   return JSON.stringify(
     {
       app: 'galapago-port',
-      versao: 'v0.48.1',
+      versao: 'web-0.1.0',
+      build: BUILD,
       gerado_em: now,
       fps: Number(lastFps.toFixed(1)),
       cena: cena ? 'detalhada' : 'chunks',
+      debug: {
+        fps: Number(lastFps.toFixed(1)),
+        triangulos: pipeline.getStats().triangles,
+        chamadas: pipeline.getStats().calls,
+        geometrias: pipeline.renderer.info.memory.geometries,
+        texturas: pipeline.renderer.info.memory.textures,
+        programas: pipeline.renderer.info.programs?.length ?? 0,
+        ultimo_shift_ms: Number(ultimoShiftMs.toFixed(1)),
+        deslocamentos,
+        adiamentos,
+        pendente: janelaPendente ? [janelaPendente.origemX, janelaPendente.origemZ] : null,
+        pref: prefetch ? { fase: prefetch.fase, worker_ms: Math.round(prefetch.workerMs) } : null,
+        traco_perdidos: pontosPerdidos,
+      },
+      shifts: shiftLog,
+      quadros_lentos: quadrosLentos,
       janela: mapaJanela
         ? {
             origem: mapaJanela.origem,
@@ -660,7 +735,15 @@ function atualizarPrefetch(): void {
         PREFETCH_DISTANCIA
       )
     : dir;
-  const alvo = gerente.aproximacao(localX, localZ, PREFETCH_DISTANCIA, 16, direcao);
+  // Com o shift PENDENTE o alvo não é previsão: é a janela que o jogo está
+  // esperando para trocar. É ela que precisa ficar pronta primeiro.
+  const alvo = janelaPendente
+    ? {
+        origem: [janelaPendente.origemX, janelaPendente.origemZ] as [number, number],
+        dx: janelaPendente.origemX - gerente.origem[0],
+        dz: janelaPendente.origemZ - gerente.origem[1],
+      }
+    : gerente.aproximacao(localX, localZ, PREFETCH_DISTANCIA, 16, direcao);
   const perto = alvo.dx !== 0 || alvo.dz !== 0;
 
   /** A janela preparada ainda serve para a posição atual? */
@@ -697,25 +780,32 @@ function atualizarPrefetch(): void {
     if (prefetch && !aindaPerto()) descartarPrefetch();
     if (!prefetch) return;
   } else if (prefetch && (prefetch.origem[0] !== alvo.origem[0] || prefetch.origem[1] !== alvo.origem[1])) {
-    // Já pronta e ainda perto da borda dela: o vagar da autonomia troca a
-    // direção por alguns quadros, mas a janela continua valendo. Não joga fora.
-    if (prefetch.fase === 'pronto' && aindaPerto()) {
+    if (janelaPendente) {
+      // Com shift PENDENTE o alvo é certo e urgente: não há o que esperar dos
+      // 60 quadros que existem só para o vagar da autonomia. Troca já.
+      descartarPrefetch();
+      prefetchDiscordancia = 0;
+      prefetchDiscordanciaAlvo = null;
+    } else if (prefetch.fase === 'pronto' && aindaPerto()) {
+      // Já pronta e ainda perto da borda dela: o vagar da autonomia troca a
+      // direção por alguns quadros, mas a janela continua valendo. Não joga fora.
       prefetchDiscordancia = 0;
       prefetchDiscordanciaAlvo = null;
       return;
+    } else {
+      // Ainda montando: só descarta quando o MESMO alvo novo se sustenta por
+      // 60 quadros (~1 s). Alvos alternados não somam (o vagar oscila).
+      const chave = `${alvo.origem[0]},${alvo.origem[1]}`;
+      if (prefetchDiscordanciaAlvo === chave) prefetchDiscordancia++;
+      else {
+        prefetchDiscordanciaAlvo = chave;
+        prefetchDiscordancia = 1;
+      }
+      if (prefetchDiscordancia < 60) return;
+      descartarPrefetch();
+      prefetchDiscordancia = 0;
+      prefetchDiscordanciaAlvo = null;
     }
-    // Ainda montando: só descarta quando o MESMO alvo novo se sustenta por
-    // 60 quadros (~1 s). Alvos alternados não somam (o vagar oscila).
-    const chave = `${alvo.origem[0]},${alvo.origem[1]}`;
-    if (prefetchDiscordanciaAlvo === chave) prefetchDiscordancia++;
-    else {
-      prefetchDiscordanciaAlvo = chave;
-      prefetchDiscordancia = 1;
-    }
-    if (prefetchDiscordancia < 60) return;
-    descartarPrefetch();
-    prefetchDiscordancia = 0;
-    prefetchDiscordanciaAlvo = null;
   } else {
     prefetchDiscordancia = 0;
     prefetchDiscordanciaAlvo = null;
@@ -814,7 +904,10 @@ function atualizarJanela(): void {
   const localX = corpo.pos.x / PX;
   const localZ = corpo.pos.y / PX;
   const prevista = gerente.prever(localX, localZ);
-  if (!prevista.mudou) return;
+  if (!prevista.mudou) {
+    janelaPendente = null;
+    return;
+  }
 
   // --- caminho da pré-construção: só troca o que já está pronto ----------
   if (
@@ -861,6 +954,15 @@ function atualizarJanela(): void {
     const msTotal = performance.now() - inicioTroca;
     ultimoShiftMs = msTotal;
     deslocamentos++;
+    janelaPendente = null;
+    registrarShift({
+      origem: [nova.origem[0], nova.origem[1]],
+      ms: Number(msTotal.toFixed(1)),
+      prefetch: true,
+      adiado: false,
+      worker: Math.round(prefetch.workerMs),
+      cena: conteudoPronto.medicao.totalMs,
+    });
     console.log('GALAPAGO_JANELA', {
       origem: origemMundo,
       deslocamento: [dx, dz],
@@ -886,7 +988,32 @@ function atualizarJanela(): void {
     return;
   }
 
-  // --- fallback síncrono: o caminho da F6 (nunca deveria ser o normal) ---
+  // --- SEM CONTEÚDO PRONTO: adia o shift, não reconstrói no quadro ---------
+  // Já houve a tentativa de casar a janela preparada; se chegou aqui, ela não
+  // serve. Antes o jogo refazia mapa + vegetação + campos + grama + cena no fio
+  // principal: 0,5–1,5 s de tela travada a cada 16 células. Agora o shift fica
+  // PENDENTE (esta origem), o corpo continua andando nas 16 células que a
+  // `Mundo` atual ainda cobre, e a pré-construção passa a mirar esta janela. O
+  // caminho síncrono só entra como último recurso, com o corpo já colado na
+  // borda da `Mundo` — parar ali seria pior do que um engasgo.
+  if (
+    !janelaPendente ||
+    janelaPendente.origemX !== prevista.origemX ||
+    janelaPendente.origemZ !== prevista.origemZ
+  ) {
+    janelaPendente = { origemX: prevista.origemX, origemZ: prevista.origemZ };
+    adiamentos++;
+    registrarShift({
+      origem: [prevista.origemX, prevista.origemZ],
+      ms: 0,
+      prefetch: false,
+      adiado: true,
+      pref: prefetch?.fase ?? null,
+    });
+  }
+  if (!naBordaDaMundo(localX, localZ)) return;
+
+  // --- fallback síncrono: último recurso, na borda da `Mundo` -------------
   if (!gerente.atualizar(localX, localZ)) return;
   const msGerente = performance.now() - inicioTroca;
   const [dx, dz] = gerente.deslocamento;
@@ -931,6 +1058,13 @@ function atualizarJanela(): void {
   const msTotal = performance.now() - inicioTroca;
   ultimoShiftMs = msTotal;
   deslocamentos++;
+  janelaPendente = null;
+  registrarShift({
+    origem: [nova.origem[0], nova.origem[1]],
+    ms: Number(msTotal.toFixed(1)),
+    prefetch: false,
+    adiado: false,
+  });
   console.log('GALAPAGO_JANELA', {
     origem: origemMundo,
     deslocamento: [dx, dz],
@@ -1185,7 +1319,9 @@ function syncViews(dt: number): void {
 
 function loop(now: number): void {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.1, Math.max(0.0001, (now - last) / 1000));
+  const intervalo = now - last;
+  if (intervalo > 50) registrarQuadroLento(intervalo);
+  const dt = Math.min(0.1, Math.max(0.0001, intervalo / 1000));
   last = now;
   time += dt;
   if (!mundo || !corpo || !adv || !world) {
