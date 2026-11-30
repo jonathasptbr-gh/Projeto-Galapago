@@ -15,8 +15,10 @@ export interface NuvensUniforms {
   tNuvem: { value: THREE.Texture };
   /** Deslocamento no tempo (o vento empurra a nuvem). */
   uNuvemOff: { value: THREE.Vector2 };
-  /** 0 = céu limpo (quase nenhuma sombra) … 1 = céu fechado. */
+  /** Quanto a nuvem escurece o chão (0–1). */
   uNuvemForca: { value: number };
+  /** Cobertura do céu (0–1): decide a NITIDEZ do contorno da sombra. */
+  uNuvens: { value: number };
   /** Tamanho da nuvem no chão (frequência da amostra). */
   uNuvemEscala: { value: number };
 }
@@ -76,8 +78,10 @@ export function criarNuvens(): NuvensUniforms {
   return {
     tNuvem: { value: texturaNuvem() },
     uNuvemOff: { value: new THREE.Vector2() },
-    uNuvemForca: { value: 0.2 },
-    uNuvemEscala: { value: 0.022 },
+    uNuvemForca: { value: 0.35 },
+    uNuvens: { value: 0 },
+    // ~22 unidades por volta: duas ou três sombras de nuvem na vista.
+    uNuvemEscala: { value: 0.045 },
   };
 }
 
@@ -93,6 +97,7 @@ export function comSombraDeNuvens(mat: THREE.Material, uni: NuvensUniforms): voi
     shader.uniforms.tNuvem = uni.tNuvem;
     shader.uniforms.uNuvemOff = uni.uNuvemOff;
     shader.uniforms.uNuvemForca = uni.uNuvemForca;
+    shader.uniforms.uNuvens = uni.uNuvens;
     shader.uniforms.uNuvemEscala = uni.uNuvemEscala;
     shader.vertexShader =
       // `modelMatrix` já vem no prelúdio do three: redeclarar quebra o shader.
@@ -108,13 +113,16 @@ export function comSombraDeNuvens(mat: THREE.Material, uni: NuvensUniforms): voi
       #endif`
     );
     shader.fragmentShader =
-      'uniform sampler2D tNuvem;\nuniform vec2 uNuvemOff;\nuniform float uNuvemForca;\nuniform float uNuvemEscala;\nvarying vec2 vNuvemXZ;\n' +
+      'uniform sampler2D tNuvem;\nuniform vec2 uNuvemOff;\nuniform float uNuvemForca;\nuniform float uNuvens;\nuniform float uNuvemEscala;\nvarying vec2 vNuvemXZ;\n' +
       shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
       `#include <color_fragment>
       float nuvemMascara = texture2D(tNuvem, vNuvemXZ * uNuvemEscala + uNuvemOff).r;
-      diffuseColor.rgb *= 1.0 - uNuvemForca * smoothstep(0.3, 0.85, nuvemMascara);`
+      // Pouca nuvem = contorno NÍTIDO; céu fechado = contorno macio.
+      float bordaNuvem = mix(0.04, 0.34, uNuvens);
+      float sombraNuvem = smoothstep(0.5 - bordaNuvem, 0.5 + bordaNuvem, nuvemMascara);
+      diffuseColor.rgb *= 1.0 - uNuvemForca * sombraNuvem;`
     );
   };
   const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';

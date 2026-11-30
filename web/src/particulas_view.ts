@@ -512,8 +512,9 @@ export class Particulas {
           vec3 vel = vec3(uVento.x * uDeriva, -uQueda, uVento.y * uDeriva);
           vec3 p = position + vel * uTempo;
           float s = aSemente * 6.2831853;
-          p.x += sin(uTempo * 1.3 + s) * 0.4;
-          p.z += cos(uTempo * 1.1 + s) * 0.4;
+          // Gingado curto: floco de neve desce, não passeia para todo lado.
+          p.x += sin(uTempo * 1.3 + s) * 0.14;
+          p.z += cos(uTempo * 1.1 + s) * 0.14;
           p = mod(p - uCentro, uCaixa) - uCaixa * 0.5 + uCentro;
           vec3 rel = abs(p - uCentro);
           float borda = min(min(uCaixa.x * 0.5 - rel.x, uCaixa.y * 0.5 - rel.y), uCaixa.z * 0.5 - rel.z);
@@ -616,9 +617,9 @@ export class Particulas {
           float s = aFase * 6.2831853;
           float balanco = 0.55 + 0.7 * uVentoForca;
           vec3 p = vec3(
-            aBase.x + sin(uTempo * 0.9 + s) * balanco + uVento.x * (0.3 + 0.6 * uVentoForca),
+            aBase.x + sin(uTempo * 0.9 + s) * balanco + uVento.x * (0.25 + 0.45 * uVentoForca),
             y,
-            aBase.z + cos(uTempo * 0.7 + s * 1.7) * balanco + uVento.y * (0.3 + 0.6 * uVentoForca)
+            aBase.z + cos(uTempo * 0.7 + s * 1.7) * balanco + uVento.y * (0.25 + 0.45 * uVentoForca)
           );
           vAng = uTempo * aGiro * (1.0 + uVentoForca) + s;
           vCorP = aCor * uLuz * (0.08 + 0.92 * uLuzForca * uLuzForca);

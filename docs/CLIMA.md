@@ -501,9 +501,11 @@ Depois da C3, no aparelho:
   máscara do chão (`web/src/nuvens.ts`, textura 128×128 gerada por ruído
   periódico), com densidade pelo canal de nuvem do clima.
 - **Sombra de nuvem no chão**: o material do chão multiplica a cor difusa por
-  essa máscara na posição de mundo, deslocada pelo vento — a sombra do clima
-  deixa de ser um escurecimento chapado e passa a ter desenho e movimento,
-  mais densa com o céu fechado (0,16 no limpo, 0,7 na tempestade).
+  essa máscara na posição de mundo, deslocada pelo vento (~1,1 unidade/s; uma
+  volta da máscara cobre ~22 unidades). A **nitidez vem da cobertura**: com
+  pouca nuvem a borda é dura (0,04) e a mancha escurece até 37%; com céu
+  fechado a borda amacia (0,34) e a sombra fica um véu mais largo. Medido num
+  dia limpo: escurecimento médio 17%, faixa de 0,63 a 1,00.
 - **Raios**: só o clarão, sem raio desenhado. Em tempestade de verdade
   (chuva > 0,65, vento > 1,4, céu > 0,85) sorteia um clarão a cada 4–12 s;
   ele sobe luz e céu e apaga em ~0,4 s. Medido: o hemisférico salta de 0,18
@@ -511,15 +513,20 @@ Depois da C3, no aparelho:
 - **Continuidade**: a intensidade das partículas agora tem inércia (1,2 s) em
   vez de pular com o ruído do clima; chuva e neve desbotam na borda da caixa
   (o teleporte do `mod` deixa de aparecer) e a folha desbota no começo e no
-  fim da queda. A rajada visual soma as DUAS bandas (`frente` + `frente2`) em
-  vez de trocar de banda quando a mais forte muda.
+  fim da queda. A rajada visual soma TODAS as bandas vivas (`frente_total`): a
+  soma das duas mais fortes trocava de banda e dava o pulo das árvores.
+- **Partículas menos "ventadas"**: a neve caiu para deriva 0,45 (era 1,2) e o
+  gingado por floco caiu de 0,4 para 0,14 — ela desce, não passeia; a folha
+  também perdeu parte do deslocamento lateral. O vento do desenho continua o
+  mesmo das árvores, então o que se vê é coerente: se a mata balança pouco, a
+  neve também não voa.
 - **Copa e tronco juntos**: a copa balançava na direção do mundo aplicada ao
   espaço LOCAL (cada árvore ia para o lado da própria rotação) — era isso que
   parecia soltar a folhagem do tronco. Agora as duas usam a direção convertida
-  pela matriz da instância, a mesma frequência (1,0 rad/s) e a mesma fase
-  (posição da árvore); a copa anda como peça única (sem ondular por vértice,
-  que deformava a massa) e a força satura (`clamp((força−0,35)/1,6) · 0,55`),
-  então rajada forte inclina sem arrancar.
+  pela matriz da instância e a **mesma curva do tronco na altura da copa**
+  (`força · (y/6)² · onda`), com um tremor pequeno (0,06) por cima: a copa fica
+  assentada no tronco em vez de deslizar para o lado. A força satura
+  (`clamp((força−0,35)/1,6) · 0,55`), então rajada forte inclina sem arrancar.
 - **O pulo das árvores**: a força visual somava só as DUAS bandas de rajada
   mais fortes; quando uma banda nova passava a segunda, a soma dava um degrau
   e a árvore pulava. Agora o `uniformizar()` devolve `frente_total` (soma de

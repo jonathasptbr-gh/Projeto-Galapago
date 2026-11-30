@@ -177,7 +177,14 @@ function makeLeafMaterial(
     // de árvore anda como peça única; capim e sub-bosque continuam ondulando.
     const balanco = rigido
       ? `vec3 baseCopa = instanceMatrix[3].xyz;
-         float windSway = sin(uWindTime * 1.0 + baseCopa.x * 0.45 + baseCopa.z * 0.33) * forcaLimitada * uWindAmp;`
+         // A copa acompanha a MESMA curva do tronco na altura dela (h²) mais
+         // um tremor pequeno: assim ela fica assentada no tronco em vez de
+         // deslizar para o lado.
+         float hCopa = clamp(baseCopa.y / 6.0, 0.0, 1.0);
+         float forcaTronco = clamp((uWindForce - 0.35) / 1.6, 0.0, 1.0) * 0.55;
+         float ondaCopa = 0.75 + 0.25 * sin(uWindTime * 1.0 + baseCopa.x * 0.45 + baseCopa.z * 0.33);
+         float windSway = forcaTronco * hCopa * hCopa * ondaCopa
+           + sin(uWindTime * 1.6 + baseCopa.x * 0.5 + baseCopa.z * 0.4) * 0.06 * forcaLimitada;`
       : `float windH = clamp(position.y / uWindHeight, 0.0, 1.0);
          float windSway = sin(uWindTime * 1.8 + windWorld.x * 0.45 + windWorld.z * 0.33) * forcaLimitada * uWindAmp * pow(windH, 1.5);`;
     shader.vertexShader = shader.vertexShader.replace(
