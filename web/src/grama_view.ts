@@ -25,11 +25,11 @@ import {
  *
  * - **abre o caminho**: na BASE do tufo (não no vértice) ele amostra o splat da
  *   superfície e lê `A` (pegada). A cerda encurta (`1 - abre·A`) e a ponta é
- *   empurrada para LONGO do gradiente de `A`: duas amostras a ±0,35 unidade em
- *   x e z dão a direção "para fora do caminho". A direção nasce no MUNDO e é
- *   levada para o espaço local pela rotação da instância — o mesmo truque do
- *   vento em `world.ts`, senão cada tufo se abriria para o lado da sua própria
- *   rotação.
+ *   empurrada para LONGO do gradiente de `A`: duas amostras a 0,35 unidade, uma
+ *   em −x e outra em −z, dão a direção "para fora do caminho". A direção nasce
+ *   no MUNDO e é levada para o espaço local pela rotação da instância — o mesmo
+ *   truque do vento em `world.ts`, senão cada tufo se abriria para o lado da
+ *   sua própria rotação.
  * - **neve encurta e branqueia**: `R` (neve) do splat, lido na base, encurta a
  *   cerda e pinta a ponta de branco.
  * - **umidade escurece**: `G` do splat multiplica a cor.
@@ -44,9 +44,9 @@ import {
  * que impede a pisada de virar terra na grama (`chao_view.ts`) — na grama a
  * criatura abre caminho, não cava barro.
  *
- * Sem `castShadow`/`receiveShadow` e sem alpha: 8 mil triângulos pequenos com
+ * Sem `castShadow`/`receiveShadow` e sem alpha: ~127 mil triângulos pequenos com
  * alpha test custariam mais do que economizam, e o sombreado já vem da normal
- * para cima.
+ * para cima. Um draw call para os tufos e um para as flores.
  */
 
 /** Os uniforms que o chão publica (o mesmo objeto, não uma cópia). */
@@ -206,15 +206,15 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       vNeve = gramaSp.r;
       vUmido = gramaSp.g;
 
-      // "Para fora do caminho": o gradiente de A em ±0.35 unidade, em x e z.
-      // Onde A é 0 dos dois lados o gradiente é nulo e a cerda fica parada.
+      // "Para fora do caminho": a diferença de A entre a base e um passo em −x
+      // e outro em −z (DUAS amostras; o gradiente central gastava quatro). A
+      // direção é a mesma — aponta para onde A cai, longe do caminho — e com 4×
+      // mais tufos o gargalo virou o VÉRTICE, não o triângulo. Onde A é 0 a
+      // diferença é nula e a cerda fica parada.
       vec2 gramaD = vec2(${PASSO_FORA.toFixed(2)}) / max(uChaoTam, vec2(0.001));
-      vec2 gramaFora = normalize(vec2(
-        texture2D(tSplat, gramaUv - vec2(gramaD.x, 0.0)).a
-          - texture2D(tSplat, gramaUv + vec2(gramaD.x, 0.0)).a,
-        texture2D(tSplat, gramaUv - vec2(0.0, gramaD.y)).a
-          - texture2D(tSplat, gramaUv + vec2(0.0, gramaD.y)).a
-      ) + vec2(1e-5));
+      float gramaAx = texture2D(tSplat, gramaUv - vec2(gramaD.x, 0.0)).a;
+      float gramaAz = texture2D(tSplat, gramaUv - vec2(0.0, gramaD.y)).a;
+      vec2 gramaFora = normalize(vec2(gramaAx - gramaA, gramaAz - gramaA) + vec2(1e-5));
       // A direção nasce no MUNDO e vai para o local pela rotação da instância.
       vec3 foraMundo = vec3(gramaFora.x, 0.0, gramaFora.y);
       vec3 foraLocal = vec3(dot(gramaRot[0], foraMundo), dot(gramaRot[1], foraMundo), dot(gramaRot[2], foraMundo));

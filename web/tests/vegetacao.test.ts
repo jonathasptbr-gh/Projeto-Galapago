@@ -13,6 +13,8 @@ import {
   semearTufos,
   TETO_FLORES,
   TETO_TUFOS,
+  TUFOS_MAX,
+  TUFOS_MIN,
 } from '../src/sim/vegetacao';
 import { ALTURA, LARGURA, X0, Z0 } from '../src/sim/natureza';
 import { criarChao } from '../src/chao_view';
@@ -120,15 +122,19 @@ describe('vegetação — semeio dos tufos', () => {
     expect(a.map((t) => `${t.x},${t.z}`)).toEqual(b.map((t) => `${t.x},${t.z}`));
   });
 
-  it('semeia por_celula tufos por célula de grama, e nada em água/rocha', () => {
+  it('semeia média ≥ 10 tufos por célula (9–16), sem nenhum fora da grama', () => {
     const celulas = mapaGrande();
     const m = mascaraGrama(celulas);
     const grama = contarGrama(celulas);
     const tufos = semearTufos(m, LARGURA, ALTURA, PADRAO_GRAMA);
     const por = JSON_GRAMA.por_celula as number;
-    expect(tufos.length).toBe(grama * por);
+    expect(por).toBe(12);
+    // O JSON manda a MÉDIA; a aglomeração a espalha em TUFOS_MIN..TUFOS_MAX.
+    expect(tufos.length / grama).toBeGreaterThanOrEqual(10);
+    expect(tufos.length).toBeLessThanOrEqual(grama * TUFOS_MAX);
     expect(tufos.length).toBeLessThanOrEqual(TETO_TUFOS);
 
+    const porCelula = new Map<number, number>();
     for (const t of tufos) {
       expect(Number.isFinite(t.x)).toBe(true);
       expect(Number.isFinite(t.z)).toBe(true);
@@ -154,7 +160,61 @@ describe('vegetação — semeio dos tufos', () => {
       expect(t.x - (X0 + cx)).toBeLessThanOrEqual(JITTER_MAX + 1e-9);
       expect(t.z - (Z0 + cz)).toBeGreaterThanOrEqual(JITTER_MIN - 1e-9);
       expect(t.z - (Z0 + cz)).toBeLessThanOrEqual(JITTER_MAX + 1e-9);
+
+      const chave = cz * LARGURA + cx;
+      porCelula.set(chave, (porCelula.get(chave) ?? 0) + 1);
     }
+
+    // Toda célula de grama recebeu a sua moita (nada de buraco entre tufos) e
+    // nenhuma passou da faixa: água, rocha, areia e trilha continuam sem nada.
+    expect(porCelula.size).toBe(grama);
+    for (const n of porCelula.values()) {
+      expect(n).toBeGreaterThanOrEqual(TUFOS_MIN);
+      expect(n).toBeLessThanOrEqual(TUFOS_MAX);
+    }
+  });
+
+  it('aglomera em moitas: vizinhas parecidas (sem xadrez) e a densa mais alta', () => {
+    // Grade só de grama: a densidade é o único efeito em jogo.
+    const celulas = Array.from({ length: 24 }, () => ','.repeat(30));
+    const { largura, altura } = medidasDe(celulas);
+    const tufos = semearTufos(mascaraGrama(celulas), largura, altura, PADRAO_GRAMA);
+
+    const conta = new Map<number, number>();
+    const somaEscala = new Map<number, number>();
+    for (const t of tufos) {
+      const k = Math.floor(t.z - Z0) * largura + Math.floor(t.x - X0);
+      conta.set(k, (conta.get(k) ?? 0) + 1);
+      somaEscala.set(k, (somaEscala.get(k) ?? 0) + t.escala);
+    }
+    expect(conta.size).toBe(largura * altura);
+    const contagens = [...conta.values()];
+    expect(Math.min(...contagens)).toBe(TUFOS_MIN);
+    expect(Math.max(...contagens)).toBe(TUFOS_MAX);
+
+    // Vizinhas de linha diferem no máximo em 3 tufos: é ruído de baixa
+    // frequência (moita), não um sorteio independente por célula (xadrez).
+    let maiorSalto = 0;
+    for (let y = 0; y < altura; y++) {
+      for (let x = 0; x + 1 < largura; x++) {
+        const a = conta.get(y * largura + x) ?? 0;
+        const b = conta.get(y * largura + x + 1) ?? 0;
+        maiorSalto = Math.max(maiorSalto, Math.abs(a - b));
+      }
+    }
+    expect(maiorSalto).toBeLessThanOrEqual(3);
+
+    // Moita é mais alta: a escala média das células densas vence a das ralas.
+    const media = (v: number[]) => v.reduce((soma, x) => soma + x, 0) / Math.max(1, v.length);
+    const escalaMedia = (densa: (n: number) => boolean) =>
+      media(
+        [...conta.entries()]
+          .filter(([, n]) => densa(n))
+          .map(([k, n]) => (somaEscala.get(k) ?? 0) / n)
+      );
+    const densas = escalaMedia((n) => n >= 15);
+    const ralas = escalaMedia((n) => n <= 10);
+    expect(densas).toBeGreaterThan(ralas);
   });
 
   it('respeita o orçamento espaçando os tufos (não corta o fim do mapa)', () => {

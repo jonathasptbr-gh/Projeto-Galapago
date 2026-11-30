@@ -26,11 +26,27 @@ import { X0, Z0 } from './natureza';
 export const SEMENTE = 20261129;
 
 /** Jitter dentro da célula: o tufo nunca encosta na borda (evita costura). */
-export const JITTER_MIN = 0.15;
-export const JITTER_MAX = 0.85;
+export const JITTER_MIN = 0.1;
+export const JITTER_MAX = 0.9;
 
-/** Orçamento de desenho: 4 triângulos por tufo e por flor (ver `grama_view`). */
-export const TETO_TUFOS = 8000;
+/**
+ * Aglomeração: a densidade não é fixa por célula (isso lê como xadrez), ela vem
+ * de um ruído de BAIXA FREQUÊNCIA — uma quadra a cada `BLOCO_DENSIDADE` células.
+ * Células vizinhas ficam parecidas, então nascem moitas encostadas em clareiras,
+ * e as moitas são também as mais altas (ver `tufosDaCelula`/`semearTufos`).
+ */
+export const BLOCO_DENSIDADE = 6;
+/** Faixa de tufos por célula; a média do JSON (12) cai no meio dela. */
+export const TUFOS_MIN = 9;
+export const TUFOS_MAX = 16;
+/** `por_celula` de referência: com 12 a densidade cai em 9..16 por célula. */
+const DENSIDADE_MEDIA = 12;
+
+/**
+ * Orçamento de desenho: 4 triângulos por tufo (uma lâmina cada) e 6 por flor
+ * (ver `grama_view`). 32 500 tufos fecham o teto de ~130 mil triângulos.
+ */
+export const TETO_TUFOS = 32500;
 export const TETO_FLORES = 1200;
 
 /** Cores por estação na ordem do ano (primavera, verão, outono, inverno). */
@@ -59,7 +75,7 @@ const CORES_PADRAO: [number, number, number][][] = [
  * do desenho (canto do mundo e teto de orçamento), também com reserva.
  */
 export interface GramaCfg {
-  /** Tufos por célula de grama (inteiro; 0 desliga). */
+  /** Tufos por célula de grama, em MÉDIA (inteiro; 0 desliga). */
   por_celula?: number;
   /** Faixa de altura em unidades de mundo (min, max). */
   altura?: [number, number];
@@ -102,9 +118,9 @@ export type FlorResolvida = Required<FlorCfg>;
 
 /** A reserva: os mesmos valores de `dados/superficie.json` → `visual.grama`. */
 export const PADRAO_GRAMA: GramaResolvida = {
-  por_celula: 3,
-  altura: [0.22, 0.42],
-  largura: 0.055,
+  por_celula: 12,
+  altura: [0.16, 0.48],
+  largura: 0.07,
   abre: 0.85,
   neve_encurta: 0.8,
   molhado_escurece: 0.25,
@@ -222,7 +238,8 @@ export function lerGrama(cfg: unknown): GramaResolvida {
   const g = registro(visual.grama) ?? {};
 
   return {
-    // 12 tufos por célula é o teto do orçamento com folga (46×62 = 2 852 células).
+    // 12 é a MÉDIA por célula de grama (o semeio varia 9–16 pela aglomeração);
+    // 46×62 = 2 852 células e o teto de 32 500 tufos fecham ~130 mil triângulos.
     por_celula: Math.round(limitado(g.por_celula, PADRAO_GRAMA.por_celula, 0, 12)),
     altura: par(g.altura, PADRAO_GRAMA.altura),
     largura: limitado(g.largura, PADRAO_GRAMA.largura, 0, 0.5),
@@ -297,6 +314,50 @@ function jitter(r: () => number): number {
   return JITTER_MIN + r() * (JITTER_MAX - JITTER_MIN);
 }
 
+/** Hash inteiro 2D → [0,1): determinístico e sem estado (o `sorteio` é sequencial). */
+function hashDeCelula(x: number, y: number): number {
+  let h =
+    Math.imul(x | 0, 0x27d4eb2d) ^
+    Math.imul(y | 0, 0x165667b1) ^
+    Math.imul(SEMENTE, 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * Densidade 0..1 da célula, interpolada com smoothstep entre os cantos de uma
+ * quadra de `BLOCO_DENSIDADE` células — é isso que dá a MOITA (a célula puxa a
+ * densidade das vizinhas, sem xadrez). O ganho de 1,6 espalha o miolo do ruído
+ * (0,5) para os extremos; sem ele quase toda célula cairia na média.
+ */
+function densidadeDaCelula(cx: number, cy: number): number {
+  const gx = cx / BLOCO_DENSIDADE;
+  const gy = cy / BLOCO_DENSIDADE;
+  const x0 = Math.floor(gx);
+  const y0 = Math.floor(gy);
+  const fx = gx - x0;
+  const fy = gy - y0;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const a = hashDeCelula(x0, y0);
+  const b = hashDeCelula(x0 + 1, y0);
+  const c = hashDeCelula(x0, y0 + 1);
+  const d = hashDeCelula(x0 + 1, y0 + 1);
+  const u = (a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy;
+  return Math.min(1, Math.max(0, 0.5 + (u - 0.5) * 1.6));
+}
+
+/**
+ * Quantos tufos a célula recebe. `por_celula` é a MÉDIA: a quadra de densidade a
+ * espalha em `TUFOS_MIN..TUFOS_MAX` (com 12 dá 9–16; com 1 dá 1 em toda célula,
+ * que é o que os testes de canto usam).
+ */
+export function tufosDaCelula(cx: number, cy: number, porCelula: number): number {
+  const desejado = TUFOS_MIN - 0.5 + (TUFOS_MAX - TUFOS_MIN) * densidadeDaCelula(cx, cy);
+  return Math.max(0, Math.round((porCelula * desejado) / DENSIDADE_MEDIA));
+}
+
 /** Células de grama na ordem da grade (y depois x): a ordem é estável. */
 function celulasDeGrama(mascara: Uint8Array, largura: number, altura: number): number[] {
   const out: number[] = [];
@@ -312,10 +373,12 @@ function celulasDeGrama(mascara: Uint8Array, largura: number, altura: number): n
 }
 
 /**
- * Semeia os tufos nas células de grama: `por_celula` por célula, jitter dentro
- * da célula, giro em Y e escala. A `mascara` vem de `mascaraGrama` (255 grama).
+ * Semeia os tufos nas células de grama: `por_celula` é a MÉDIA e a aglomeração
+ * de baixa frequência a espalha em `TUFOS_MIN..TUFOS_MAX` por célula (a célula
+ * densa é também a mais alta — moita). Jitter dentro da célula, giro em Y e
+ * escala. A `mascara` vem de `mascaraGrama` (255 grama).
  *
- * Se o total passar do orçamento (`cfg.limite`, 8 000), o semeio ESPAÇA os
+ * Se o total passar do orçamento (`cfg.limite`, 32 500), o semeio ESPAÇA os
  * tufos (guarda 1 a cada N) em vez de cortar o fim da lista — cortar deixaria
  * metade do mapa pelada e a outra metade cheia.
  */
@@ -332,20 +395,27 @@ export function semearTufos(
   const out: Tufo[] = [];
   if (!por || !celulas.length || !teto) return out;
 
-  // Espaçamento determinístico quando o mapa pede mais do que o orçamento.
-  const passo = Math.max(1, Math.ceil((celulas.length * por) / teto));
+  // Espaçamento determinístico quando o mapa pede mais do que o orçamento: o
+  // total desejado é a soma das contagens por célula (elas variam).
+  let desejado = 0;
+  for (const k of celulas) desejado += tufosDaCelula(k % largura, Math.floor(k / largura), por);
+  const passo = Math.max(1, Math.ceil(desejado / teto));
   const r = sorteio(SEMENTE);
   let n = 0;
   for (const k of celulas) {
     const cx = k % largura;
     const cy = Math.floor(k / largura);
-    for (let i = 0; i < por; i++) {
+    const quantos = tufosDaCelula(cx, cy, por);
+    // Moita: a célula densa é a mais alta; o `sorte` por tufo ainda varia.
+    const moita = densidadeDaCelula(cx, cy);
+    for (let i = 0; i < quantos; i++) {
       // Os sorteios acontecem SEMPRE, mesmo para o tufo que o espaçamento
       // descarta: assim a lista não muda quando só o teto muda.
       const jx = jitter(r);
       const jz = jitter(r);
       const giro = r() * Math.PI * 2;
-      const escala = 0.8 + r() * 0.45;
+      const sorte = r();
+      const escala = 0.8 + 0.45 * (0.65 * moita + 0.35 * sorte);
       if (n % passo === 0 && out.length < teto) {
         out.push({ x: x0 + cx + jx, z: z0 + cy + jz, giro, escala });
       }
