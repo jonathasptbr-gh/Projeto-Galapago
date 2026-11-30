@@ -62,10 +62,17 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
 #configPanel #record, #configPanel #copy { text-align: center; color: var(--dim); }
 
 #tempoBox {
-  display: grid; gap: 1px; padding: 6px 8px 4px;
+  display: grid; gap: 3px; margin: 0; padding: 4px 7px 6px;
   border: 1px solid var(--line); border-radius: 8px;
   font-size: 9px; color: var(--dim); letter-spacing: 0.04em;
+  min-width: 0;
 }
+#tempoBox legend {
+  padding: 0 4px; margin-left: 2px;
+  font-size: 8px; letter-spacing: 0.18em; color: var(--dim);
+}
+#tempoBox label { display: block; }
+#tempoBox button { margin-top: 2px; }
 #tempoBox b { color: var(--gold); font-weight: 600; }
 #velocidade {
   -webkit-appearance: none; appearance: none; width: 100%; height: 22px;

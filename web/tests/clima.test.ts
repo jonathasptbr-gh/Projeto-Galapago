@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Clima, rotuloDe, type ClimaConfig, type EstadoClima } from '../src/sim/clima';
+import { Clima, opcoesDeForcar, rotuloDe, type ClimaConfig, type EstadoClima } from '../src/sim/clima';
 import { Tempo, type CalendarioConfig } from '../src/sim/tempo';
 import { Vento } from '../src/sim/vento';
 import calendarioJson from '../src/data/calendario.json';
@@ -178,6 +178,61 @@ describe('rótulo do HUD', () => {
     expect(rotuloDe({ nuvens: 0.8, precipitacao: 0, neblina: 0.1, vento: 0.5 }, 0, 0, 0.8)).toBe('nublado');
     expect(rotuloDe({ nuvens: 0.1, precipitacao: 0, neblina: 0.05, vento: 0.5 }, 0, 0, 1)).toBe('ensolarado');
     expect(rotuloDe({ nuvens: 0.1, precipitacao: 0, neblina: 0.05, vento: 0.5 }, 0, 0, 0)).toBe('limpo');
+  });
+});
+
+describe('clima forçado (botão das opções)', () => {
+  it('forçar tempestade aplica os canais do estado', () => {
+    const clima = new Clima(cfg);
+    clima.forcar('tempestade');
+    const e = clima.atualizar(em(50, 12).estado());
+    expect(e.tipo).toBe('tempestade');
+    expect(e.nuvens).toBeGreaterThan(0.85);
+    expect(e.precipitacao).toBeGreaterThan(0.8);
+    expect(e.vento).toBeGreaterThan(2);
+  });
+
+  it('forçar não mexe no plano do dia, e o AUTO volta ao plano', () => {
+    const clima = new Clima(cfg);
+    const antes = JSON.stringify(clima.plano(10, 2));
+    clima.forcar('limpo');
+    expect(clima.forcado).toBe('limpo');
+    expect(JSON.stringify(clima.plano(10, 2))).toBe(antes);
+
+    clima.forcar(null);
+    expect(clima.forcado).toBeNull();
+    const t = em(50, 12).estado();
+    const seg = clima.plano(t.dia, t.estacao).segmentos.find((s) => 12 >= s.inicio && 12 < s.inicio + s.duracao);
+    expect(clima.atualizar(t).tipo).toBe(seg?.tipo);
+  });
+
+  it('estado inexistente cai no automático em vez de quebrar', () => {
+    const clima = new Clima(cfg);
+    clima.forcar('furacao');
+    expect(clima.forcado).toBeNull();
+  });
+
+  it('neve forçada continua neve ao meio-dia (frio garantido)', () => {
+    const clima = new Clima(cfg);
+    clima.forcar('chuva', -5);
+    const e = clima.atualizar(em(98, 12).estado());
+    expect(e.temperatura).toBeLessThan(1.5);
+    expect(e.neve).toBeGreaterThan(0.35);
+    expect(e.rotulo).toBe('neve');
+  });
+
+  it('a lista do botão bate com os estados e com o calendário', () => {
+    const opcoes = opcoesDeForcar(cfg);
+    expect(opcoes.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(opcoes.map((o) => o.id)).size).toBe(opcoes.length);
+    for (const o of opcoes) {
+      expect(cfg.estados?.[o.estado], o.id).toBeTruthy();
+      expect(o.estacao).toBeGreaterThanOrEqual(0);
+      expect(o.estacao).toBeLessThanOrEqual(3);
+      expect(o.hora).toBeGreaterThanOrEqual(0);
+      expect(o.hora).toBeLessThanOrEqual(24);
+    }
+    expect(opcoes.some((o) => o.id === 'neve' && o.frioC < 0)).toBe(true);
   });
 });
 

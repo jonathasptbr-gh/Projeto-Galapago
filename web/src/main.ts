@@ -18,7 +18,7 @@ import { Gestos, type EventoGesto } from './sim/gestos';
 import { Mundo, type Terrenos } from './sim/mundo';
 import { aguaMapa, X0, Z0 } from './sim/natureza';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
-import { Clima, type EstadoClima } from './sim/clima';
+import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
 import acoesJson from './data/acoes.json';
@@ -48,6 +48,7 @@ const hud = new Hud({
   onCameraAuto: () => toggleCameraAuto(),
   onVelocidade: (v: number) => mudarVelocidade(v),
   onParticulas: () => cicloParticulas(),
+  onClimaForcado: () => cicloClima(),
   onRecord: () => gravarDados(),
   onCopy: () => copiarRegistro(),
 });
@@ -85,6 +86,8 @@ const CAMERA_AUTO_MIN_DIST = 56;
 let tempo: Tempo | null = null;
 let clima: Clima | null = null;
 let climaAgora: EstadoClima | null = null;
+let climaForcado = 0;
+let opcoesClima: OpcaoForcar[] = [];
 let ceu: Ceu | null = null;
 let particulas: Particulas | null = null;
 let modoParticulas: ModoParticulas =
@@ -198,6 +201,7 @@ function snapshot(): string {
       camera,
       cameraAuto,
       particulas: modoParticulas,
+      clima_forcado: clima?.forcado ?? null,
       tempo: relogio,
       clima: climaAgora
         ? {
@@ -295,6 +299,40 @@ function toggleCameraAuto(): void {
   cameraAutoDelay = cameraAuto ? CAMERA_AUTO_DELAY : 0;
   localStorage.setItem('galapago-camera-auto', cameraAuto ? '1' : '0');
   hud.setCameraAuto(cameraAuto);
+}
+
+/**
+ * Botão do clima: AUTO → cada opção → AUTO. Forçar um clima também leva o
+ * relógio para a estação e a hora em que ele faz sentido (neve no inverno de
+ * madrugada, tempestade no verão de tarde), para o ambiente ficar coerente.
+ */
+function cicloClima(): void {
+  if (!clima || !tempo) return;
+  const total = opcoesClima.length + 1;
+  climaForcado = (climaForcado + 1) % total;
+  if (climaForcado === 0) {
+    clima.forcar(null);
+    hud.setClimaForcado(null);
+    atualizarHudTempo();
+    return;
+  }
+  const op = opcoesClima[climaForcado - 1];
+  clima.forcar(op.estado, op.frioC);
+  tempo.pularPara({ estacao: op.estacao, diaDaEstacao: 14, hora: op.hora });
+  hud.setClimaForcado(op.rotulo);
+  // Feedback imediato: o cartão não espera o próximo ciclo de 0,4 s.
+  atualizarHudTempo();
+}
+
+/** Cartão do canto: hora, estação, lua e o clima de agora. */
+function atualizarHudTempo(): void {
+  if (!tempo) return;
+  const e = tempo.estado();
+  hud.setRelogio(`${formatarHora(e.hora)} · ${e.nomeEstacao}`, e.nomeFaseLua);
+  if (clima) {
+    const c = clima.atualizar(e);
+    hud.setClima(`${c.rotulo} · ${Math.round(c.temperatura)}°C`);
+  }
 }
 
 function cicloParticulas(): void {
@@ -486,13 +524,7 @@ function loop(now: number): void {
     hud.setFps(lastFps);
     hud.setEnergia(corpo.energia);
     particulas?.ajustarAuto(lastFps, 0.4);
-    if (tempo) {
-      const e = tempo.estado();
-      hud.setRelogio(`${formatarHora(e.hora)} · ${e.nomeEstacao}`, e.nomeFaseLua);
-      if (climaAgora) {
-        hud.setClima(`${climaAgora.rotulo} · ${Math.round(climaAgora.temperatura)}°C`);
-      }
-    }
+    atualizarHudTempo();
     fpsAcc = 0;
     fpsFrames = 0;
     /* estado detalhado fica só no registro, não na tela
@@ -631,6 +663,7 @@ async function boot(): Promise<void> {
     tempo = new Tempo(calendarioJson as never, { segundos: 9 * 3600 });
     tempo.definirVelocidade(velocidade);
     clima = new Clima(climaJson as never);
+    opcoesClima = opcoesDeForcar(climaJson as never);
     ceu = new Ceu(scene, world, calendarioJson as never);
     particulas = new Particulas(scene, particulasJson as never);
     particulas.definirModo(modoParticulas);
@@ -644,6 +677,7 @@ async function boot(): Promise<void> {
     hud.setCameraAuto(cameraAuto);
     hud.setVelocidade(velocidade);
     hud.setParticulas(modoParticulas);
+    hud.setClimaForcado(null);
     const inicial = tempo.estado();
     hud.setRelogio(`${formatarHora(inicial.hora)} · ${inicial.nomeEstacao}`, inicial.nomeFaseLua);
     const local = localDe(corpo.pos);

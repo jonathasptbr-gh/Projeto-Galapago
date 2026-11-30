@@ -4,6 +4,7 @@ export interface HudCallbacks {
   onCameraAuto(): void;
   onVelocidade(v: number): void;
   onParticulas(): void;
+  onClimaForcado(): void;
   onRecord(): void;
   onCopy(): void;
 }
@@ -18,6 +19,7 @@ export class Hud {
   private readonly velocidadeEl = document.getElementById('velocidade') as HTMLInputElement;
   private readonly velocidadeValorEl = document.getElementById('velocidadeValor')!;
   private readonly particulasBtn = document.getElementById('particulas') as HTMLButtonElement;
+  private readonly climaForcadoBtn = document.getElementById('climaForcado') as HTMLButtonElement;
   private readonly relogioEl = document.getElementById('relogio')!;
   private readonly luaEl = document.getElementById('lua')!;
   private readonly climaEl = document.getElementById('clima')!;
@@ -31,6 +33,7 @@ export class Hud {
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
     this.cameraBtn.addEventListener('click', cb.onCameraAuto);
     this.particulasBtn.addEventListener('click', cb.onParticulas);
+    this.climaForcadoBtn.addEventListener('click', cb.onClimaForcado);
     this.velocidadeEl.addEventListener('input', () => {
       const v = velocidadeDoSlider(Number(this.velocidadeEl.value));
       this.setVelocidade(v);
@@ -72,6 +75,11 @@ export class Hud {
     const rotulo = modo === 'ligado' ? 'ON' : modo === 'desligado' ? 'OFF' : 'AUTO';
     this.particulasBtn.textContent = `PARTÍCULAS: ${rotulo}`;
     this.particulasBtn.classList.toggle('on', modo !== 'desligado');
+  }
+
+  setClimaForcado(rotulo: string | null): void {
+    this.climaForcadoBtn.textContent = rotulo ? `CLIMA: ${rotulo}` : 'CLIMA: AUTO';
+    this.climaForcadoBtn.classList.toggle('on', rotulo !== null);
   }
 
   setClima(texto: string): void {

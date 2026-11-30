@@ -386,12 +386,30 @@ riscos, a neve fica apagada e as folhas saem com 140; o botão cicla
 AUTO→ON→OFF e guarda a escolha no aparelho. O que só o aparelho diz é o
 gosto: densidade, tamanho e velocidade — tudo em `dados/particulas.json`.
 
+### 8.5 Botão de clima forçado (entregue em 2026-11-29)
+
+O painel de opções ganhou a subdivisão **TEMPO** (acelerador + clima). O
+botão `CLIMA: AUTO` percorre AUTO → limpo → ensolarado → nublado → chuva →
+tempestade → ventania → neblina → neve, e cada parada:
+
+- aplica o estado base por `Clima.forcar` — o plano do dia continua intacto e
+  o AUTO devolve o controle a ele;
+- leva o relógio para a **estação e a hora** em que aquele clima faz sentido
+  (neve no inverno às 7h, tempestade no verão às 17h, neblina no inverno às
+  6h), então luz, temperatura e partículas ficam coerentes;
+- a neve soma `frio_c −5 °C` para continuar neve mesmo ao meio-dia;
+- o cartão do canto atualiza na hora, sem esperar o ciclo de 0,4 s.
+
+A lista mora em `dados/clima.json` (`forcar`), com teste que confere se todo
+estado existe e se estação/hora estão na faixa. É ferramenta de teste: não
+salva entre aberturas (o jogo volta em AUTO).
+
 ### 8.3 C2 — o clima (entregue em 2026-11-29)
 
 | arquivo | o que é |
 |---|---|
 | `web/src/sim/clima.ts` | plano do dia (3–5 segmentos), canais contínuos, rótulo, neve por temperatura |
-| `web/tests/clima.test.ts` | 12 provas (plano, determinismo, pesos por estação, transições, neve, rótulo, vento) |
+| `web/tests/clima.test.ts` | 17 provas (plano, determinismo, pesos por estação, transições, neve, rótulo, vento, clima forçado) |
 | `dados/clima.json` | estados, pesos por estação, rampa, neve, limites do vento |
 | `web/src/ceu_view.ts` | nuvem come a luz, desbota o céu, fecha a névoa e apaga as estrelas |
 | `web/src/sim/vento.ts` | `Vento.ambiente` escala a base do campo |

@@ -1,5 +1,5 @@
 {
- "_leia": "Clima (plano de clima, fatia C2). O plano do dia nasce da semente do dia e dos pesos da estação; os canais são contínuos (0–1), o rótulo é só o que o HUD mostra. `vento` multiplica o campo de vento (1 = brisa de sempre). `temperatura` é o desvio somado à temperatura do relógio. Neuva quando a temperatura cai abaixo de `neve.limiar_c`; a faixa é a transição neve↔chuva. `rampa_h` é quanto tempo o clima leva para trocar de estado (sem pop).",
+ "_leia": "Clima (plano de clima, fatia C2). O plano do dia nasce da semente do dia e dos pesos da estação; os canais são contínuos (0–1), o rótulo é só o que o HUD mostra. `vento` multiplica o campo de vento (1 = brisa de sempre). `temperatura` é o desvio somado à temperatura do relógio. Neva quando a temperatura cai abaixo de `neve.limiar_c`; a faixa é a transição neve↔chuva. `rampa_h` é quanto tempo o clima leva para trocar de estado (sem pop). `forcar` é a lista do botão de clima forçado (ferramenta de teste): cada opção aplica um ESTADO base e leva o relógio para a estação/hora em que aquele clima faz sentido; `frio_c` desloca a temperatura (a neve usa para continuar neve mesmo de dia).",
  "plano": {
   "semente": 20261129,
   "segmentos_min": 3,
@@ -25,5 +25,15 @@
   {"limpo": 30, "ensolarado": 30, "nublado": 12, "chuva": 14, "tempestade": 12, "ventania": 2, "neblina": 0},
   {"limpo": 20, "ensolarado": 12, "nublado": 28, "chuva": 22, "tempestade": 6, "ventania": 10, "neblina": 2},
   {"limpo": 10, "ensolarado": 5, "nublado": 30, "chuva": 15, "tempestade": 4, "ventania": 20, "neblina": 16}
+ ],
+ "forcar": [
+  {"id": "limpo", "rotulo": "LIMPO", "estado": "limpo", "estacao": 0, "hora": 9},
+  {"id": "ensolarado", "rotulo": "ENSOLARADO", "estado": "ensolarado", "estacao": 1, "hora": 12},
+  {"id": "nublado", "rotulo": "NUBLADO", "estado": "nublado", "estacao": 2, "hora": 11},
+  {"id": "chuva", "rotulo": "CHUVA", "estado": "chuva", "estacao": 0, "hora": 14},
+  {"id": "tempestade", "rotulo": "TEMPESTADE", "estado": "tempestade", "estacao": 1, "hora": 17},
+  {"id": "ventania", "rotulo": "VENTANIA", "estado": "ventania", "estacao": 3, "hora": 15},
+  {"id": "neblina", "rotulo": "NEBLINA", "estado": "neblina", "estacao": 3, "hora": 6},
+  {"id": "neve", "rotulo": "NEVE", "estado": "chuva", "estacao": 3, "hora": 7, "frio_c": -5}
  ]
 }

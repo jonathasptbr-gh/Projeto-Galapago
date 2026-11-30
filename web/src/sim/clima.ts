@@ -63,6 +63,47 @@ export interface ClimaConfig {
   vento_campo?: Record<string, unknown>;
   estados?: Record<string, Record<string, unknown>>;
   pesos?: Record<string, number>[];
+  forcar?: unknown;
+}
+
+/** Uma parada do botão de clima forçado (AUTO fica fora da lista). */
+export interface OpcaoForcar {
+  id: string;
+  rotulo: string;
+  /** Estado base de `estados` que ela aplica. */
+  estado: string;
+  /** Estação para onde o relógio pula (0 primavera … 3 inverno). */
+  estacao: number;
+  /** Hora para onde o relógio pula. */
+  hora: number;
+  /** Desvio de temperatura somado (a neve precisa de frio garantido). */
+  frioC: number;
+}
+
+/**
+ * Lista do botão de clima forçado, lida de `dados/clima.json`.
+ * É ferramenta de teste: força o ESTADO e leva o relógio para a estação/hora
+ * em que aquele clima faz sentido (neve no inverno, tempestade no verão).
+ */
+export function opcoesDeForcar(cfg: ClimaConfig): OpcaoForcar[] {
+  if (!Array.isArray(cfg.forcar)) return [];
+  const saida: OpcaoForcar[] = [];
+  for (const bruto of cfg.forcar as unknown[]) {
+    if (!bruto || typeof bruto !== 'object') continue;
+    const o = bruto as Record<string, unknown>;
+    const id = typeof o.id === 'string' ? o.id : null;
+    const estado = typeof o.estado === 'string' ? o.estado : null;
+    if (!id || !estado) continue;
+    saida.push({
+      id,
+      rotulo: typeof o.rotulo === 'string' && o.rotulo ? o.rotulo : id.toUpperCase(),
+      estado,
+      estacao: Math.max(0, Math.min(3, Math.round(num(o.estacao, 0)))),
+      hora: Math.max(0, Math.min(24, num(o.hora, 12))),
+      frioC: num(o.frio_c, 0),
+    });
+  }
+  return saida;
 }
 
 interface Norm {
@@ -233,9 +274,25 @@ export function rotuloDe(
 export class Clima {
   private readonly cfg: Norm;
   private readonly cache = new Map<number, PlanoClima>();
+  private _forcado: string | null = null;
+  private _forcadoFrio = 0;
 
   constructor(cfg: ClimaConfig = {}) {
     this.cfg = normalizar(cfg);
+  }
+
+  /** Estado forçado à mão (ferramenta de teste); `null` = plano do dia. */
+  get forcado(): string | null {
+    return this._forcado;
+  }
+
+  /**
+   * Força um estado base (ou `null` para voltar ao plano do dia). `frioC`
+   * desloca a temperatura — a neve usa para continuar neve mesmo ao meio-dia.
+   */
+  forcar(estado: string | null, frioC = 0): void {
+    this._forcado = estado && this.cfg.estados[estado] ? estado : null;
+    this._forcadoFrio = this._forcado ? num(frioC, 0) : 0;
   }
 
   /** Limites do multiplicador de vento que o campo aceita. */
@@ -309,11 +366,13 @@ export class Clima {
       }
     }
     const seg = segs[i];
-    const canais = this.cfg.estados[seg.tipo] ?? ESTADOS_PADRAO.nublado;
+    const forcado = this._forcado;
+    const tipoBase = forcado ?? seg.tipo;
+    const canais = this.cfg.estados[tipoBase] ?? ESTADOS_PADRAO.nublado;
 
     let alvo = canais;
     const desdeInicio = t.hora - seg.inicio;
-    if (desdeInicio < this.cfg.rampa) {
+    if (!forcado && desdeInicio < this.cfg.rampa) {
       const anteriorTipo =
         i > 0 ? segs[i - 1].tipo : planoAnterior.segmentos[planoAnterior.segmentos.length - 1].tipo;
       const anterior = this.cfg.estados[anteriorTipo] ?? canais;
@@ -328,14 +387,14 @@ export class Clima {
     const precipitacao = clamp(alvo.precipitacao * ruido, 0, 1);
     const vento = clamp(alvo.vento * ruido, 0, 3);
     const neblina = clamp(alvo.neblina * ruido, 0, 1);
-    const temperatura = t.temperatura + alvo.temperatura;
+    const temperatura = t.temperatura + alvo.temperatura + (forcado ? this._forcadoFrio : 0);
 
     const frio = clamp((this.cfg.neveLimiar + this.cfg.neveFaixa - temperatura) / this.cfg.neveFaixa, 0, 1);
     const neve = precipitacao * frio;
     const chuva = precipitacao * (1 - frio);
 
     return {
-      tipo: seg.tipo,
+      tipo: tipoBase,
       rotulo: rotuloDe({ nuvens, precipitacao, neblina, vento }, neve, chuva, t.luzSolar),
       nuvens,
       precipitacao,
