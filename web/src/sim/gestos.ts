@@ -29,6 +29,27 @@ const PADRAO: Limiares = {
   desenho_min_ms: 150,
 };
 
+/**
+ * SENSIBILIDADE POR DIREÇÃO (2026-11-30, pedido do operador): no retrato sobra
+ * pouca tela para arrastar o dedo, e um caminho lateral ou para baixo morre na
+ * borda antes de o traço ficar do tamanho que o dedo pediu. O MESMO arrasto de
+ * tela rende mais traço quando o dedo anda para os LADOS ou para BAIXO — 2× —
+ * e fica como estava para CIMA (1×), que é a direção com folga na tela.
+ *
+ * O fator é contínuo, então a diagonal mistura: 45° para baixo e para o lado
+ * dá 1 + √½ ≈ 1,71×. A conta é sobre o delta de TELA (px), não o de mundo — é a
+ * direção do dedo que decide. Devolve sempre >= 1 e nunca NaN.
+ */
+export function fatorSensibilidade(dx: number, dy: number): number {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return 1;
+  const comprimento = Math.hypot(dx, dy);
+  if (!(comprimento > 0)) return 1;
+  // Na tela o y CRESCE para baixo: `dy > 0` é dedo descendo.
+  const lado = Math.abs(dx) / comprimento;
+  const baixo = Math.max(0, dy) / comprimento;
+  return 1 + Math.max(lado, baixo);
+}
+
 export class Gestos {
   readonly lim: Limiares;
   private agora = 0;

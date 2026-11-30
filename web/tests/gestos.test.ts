@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Gestos, type EventoGesto } from '../src/sim/gestos';
+import { fatorSensibilidade, Gestos, type EventoGesto } from '../src/sim/gestos';
 import { traduzir } from '../src/sim/comandos';
 import gestosJson from '../src/data/gestos.json';
 import { type Vec2, v2 } from '../src/sim/vec';
@@ -143,5 +143,29 @@ describe('reconhecedor de gestos', () => {
     expect(traduzir({ gesto: 'trajetoria' }, m)?.acao).toBe('mover');
     expect(traduzir({ gesto: 'nada' }, m)).toBeNull();
     expect(traduzir({ gesto: 'deslize', vetor: v2(0, -100) }, m)).toBeNull();
+  });
+});
+
+describe('sensibilidade do traço por direção', () => {
+  it('cima fica 1×; lados e baixo rendem 2×', () => {
+    expect(fatorSensibilidade(0, -10)).toBe(1);
+    expect(fatorSensibilidade(10, 0)).toBe(2);
+    expect(fatorSensibilidade(-10, 0)).toBe(2);
+    expect(fatorSensibilidade(0, 10)).toBe(2);
+    // Um dedo que anda para cima na diagonal já conta a parte lateral.
+    expect(fatorSensibilidade(10, -10)).toBeCloseTo(1 + Math.SQRT1_2, 6);
+    expect(fatorSensibilidade(10, 10)).toBeCloseTo(1 + Math.SQRT1_2, 6);
+  });
+
+  it('o fator é contínuo e nunca fica abaixo de 1', () => {
+    // Quase parado não salta: o canto entra proporcionalmente.
+    expect(fatorSensibilidade(0.01, -10)).toBeLessThan(1.01);
+    expect(fatorSensibilidade(0.01, 10)).toBeGreaterThan(1.99);
+    expect(fatorSensibilidade(0, 0)).toBe(1);
+    // Lixo cai no neutro (o traço não some nem explode).
+    expect(fatorSensibilidade(Number.NaN, 3)).toBe(1);
+    expect(fatorSensibilidade(Number.POSITIVE_INFINITY, 0)).toBe(1);
+    // Meia-lateral vale metade: 1,5×.
+    expect(fatorSensibilidade(10, -Math.sqrt(300))).toBeCloseTo(1.5, 6);
   });
 });

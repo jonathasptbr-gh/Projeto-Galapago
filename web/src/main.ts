@@ -16,7 +16,7 @@ import { Adversario } from './sim/adversario';
 import { type Alvo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
 import { traduzir } from './sim/comandos';
-import { Gestos, type EventoGesto } from './sim/gestos';
+import { fatorSensibilidade, Gestos, type EventoGesto } from './sim/gestos';
 import { Mundo, type Terrenos } from './sim/mundo';
 import { aguaMapa, X0, Z0 } from './sim/natureza';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
@@ -160,7 +160,15 @@ function pontosMundoGest(): Vec2[] {
       const a = mundoDeTela(screen[i - 1]);
       const b = mundoDeTela(screen[i]);
       const last = gestoPontosMundo[gestoPontosMundo.length - 1] ?? gestoCorpoInicio;
-      world = { x: last.x + (b.x - a.x), y: last.y + (b.y - a.y) };
+      // SENSIBILIDADE POR DIREÇÃO (2026-11-30): o delta de TELA decide o ganho
+      // (2× para os lados e para baixo, 1× para cima) e ele multiplica o delta
+      // de mundo. No retrato, o traço lateral e o para baixo param de morrer na
+      // borda antes de a câmera girar.
+      const ganho = fatorSensibilidade(
+        screen[i].x - screen[i - 1].x,
+        screen[i].y - screen[i - 1].y
+      );
+      world = { x: last.x + (b.x - a.x) * ganho, y: last.y + (b.y - a.y) * ganho };
     }
     gestoPontosMundo.push(world);
     gestoIndice = i + 1;

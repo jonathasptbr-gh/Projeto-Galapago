@@ -160,7 +160,14 @@ pé não patina:
    marcado **durante** o caminho: quando a ponta do traço
    alcança um adversário, ele fica marcado (e a marca **anda com ele**, ligada a
    este caminho).
-5. **Sensibilidade**: `desenho.ganho` (1,6) multiplica o traço.
+5. **Sensibilidade por direção (2026-11-30)**: o MESMO arrasto de tela rende
+   mais traço quando o dedo anda para os **lados** ou para **baixo**: **2×**.
+   Para **cima** fica **1×** — é a direção com folga no retrato. O fator é
+   contínuo e sai do delta de TELA, `1 + max(|dx|, max(0, dy)) / comprimento`,
+   então a diagonal mistura (45° para o lado e para baixo ≈ **1,7×**). No
+   retrato, o traço lateral e o para baixo param de morrer na borda antes de a
+   câmera girar. O port web usa base **1** (o `desenho.ganho` 1,6 do contrato
+   Godot não é aplicado).
 
 ### Estrada, caminho orgânico e inércia (v0.9.1+ / v0.11.3)
 
