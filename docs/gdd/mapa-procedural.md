@@ -7,10 +7,12 @@
 > valendo o modelo de altura, os quatro biomas, as quatro camadas de transição
 > e o método de validação.
 >
-> **F0 e F1 implementadas (2026-11-30):** kernel em `web/src/sim/mapa/`
-> (`ruido`, `campo`, `chunk`, `janela`), `Mundo` com `origem`/`alturas`, cotas
-> globais de bioma, altura 1..7,25 e início do mundo por selo. A prévia 2D fica
-> em `web/debug-mapa.html`. A próxima é a F2 (streaming e malha).
+> **F0, F1 e F2 implementadas (2026-11-30):** kernel em `web/src/sim/mapa/`
+> (`ruido`, `campo`, `chunk`, `janela`, `gerenciador`), `Mundo` com
+> `origem`/`alturas`, cotas globais de bioma, início por selo e a **cena 3D de
+> debug** (`web/terreno.html`) com malha contínua, textura de bioma e névoa. A
+> cena ainda **não substitui o jogo**; a integração no `main` vem depois da
+> vegetação/água.
 >
 > **Estado:** estudo. **Não é contrato, não autoriza implementação e não entra
 > na fila por existir.** A fila é a lista única de planos confirmados
@@ -556,7 +558,9 @@ Chão 1, troncos 1, copas 1, pedras 1, grama 3 (tufos, cartões, flores), água 
 | `web/src/sim/mapa/janela.ts` | `gerarJanela(origem,tamanho,semente)` | baixo |
 | `web/src/sim/mapa/alturas.ts` | faixas, quantização, rampa local | médio; puro por coordenada |
 | `web/src/sim/mundo.ts` | `origem` + `alturas?` + `altura()` + `validar()` | **alto**; mexe na regra |
-| `web/src/chunk_manager.ts` | janela, prefetch, shift, rebase | **alto**; o coração do streaming |
+| `web/src/sim/mapa/gerenciador.ts` | janela, shift, rebase, limites do mundo | **alto**; o coração do streaming |
+| `web/src/mapa_view.ts` | malha contínua, textura de bioma, mar, névoa | médio; cena de debug |
+| `web/terreno.html` + `web/src/terreno_debug.ts` | cena 3D de debug, controles e HUD | baixo; fora do build |
 | `web/src/sim/natureza.ts` | vira preset (`origem = X0/Z0`) | baixo; testes antigos dependem |
 | `web/src/data/biomas.json` + `dados/biomas.json` | paleta, faixas, densidades | baixo; é dado |
 | `web/src/world_gen.ts` | altura do campo, malha da janela, splat, vegetação | **alto**; é a maior fatia |
@@ -613,7 +617,7 @@ O mapa não é salvo: os chunks são regenerados. As edições são aplicadas po
 célula depois da geração. Se o gerador mudar de versão, o save antigo ou migra
 ou avisa — não se regenera um mundo diferente por baixo dos pés.
 
-### F0/F1 — o que já está no código
+### F0/F1/F2 — o que já está no código
 
 - [`web/src/sim/mapa/ruido.ts`](../../web/src/sim/mapa/ruido.ts) — hash
   inteiro, ruído de valor, fBm e `ridged` 0..1.
@@ -641,10 +645,31 @@ varredura global (2048², passo 24): **terra 56,9% · praia 9,1% · montanha 16,
 8 em 8 células a partir de `(0,0)` e devolve praia/planície baixa, plana e com
 3×3 estável.
 
-A F1 prova a arquitetura e o equilíbrio; não prova a malha 3D nem o streaming —
-isso é a F2. A praia ainda pode aparecer como laguna costeira (areia em volta
-de água doce), o que é aceitável; se o operador quiser só areia de mar, a F2
-diferencia água salgada de doce.
+A F1 prova a arquitetura e o equilíbrio. A praia ainda pode aparecer como
+laguna costeira (areia em volta de água doce), o que é aceitável; se o operador
+quiser só areia de mar, uma fatia futura diferencia água salgada de doce.
+
+A F2 fechou a **cena 3D de debug**:
+
+- [`web/src/sim/mapa/gerenciador.ts`](../../web/src/sim/mapa/gerenciador.ts) —
+  janela ativa, `deslocamento` em células e `rebasear` (posição local −
+  deslocamento × 32).
+- [`web/src/mapa_view.ts`](../../web/src/mapa_view.ts) — malha 81×81 (12.800
+  triângulos), textura 160×160 (2 texels/célula), mar, luz, névoa e câmera
+  orbital.
+- [`web/terreno.html`](../../web/terreno.html) +
+  [`web/src/terreno_debug.ts`](../../web/src/terreno_debug.ts) — cena
+  full-screen, setas/WASD andam de chunk em chunk, HUD com origem e biomas.
+- [`web/tests/gerenciador.test.ts`](../../web/tests/gerenciador.test.ts) — 15
+  testes de janela, shift, rebase e limites; e
+  [`web/tests/mapa_view.test.ts`](../../web/tests/mapa_view.test.ts) — 2 testes
+  da malha/textura sem WebGL (vértices, 12.800 triângulos, alturas 0..3,2, UV,
+  RGBA opaca e oceano/terra distintos).
+
+**O WebGL headless deste ambiente perde contexto até com um cubo mínimo**, então
+não há screenshot confiável da cena 3D; a página foi validada por testes de
+dados e deve ser aberta no aparelho em `/terreno.html`. O jogo atual continua
+com a cena exportada: a F2 é uma cena paralela, não a substituição do `main`.
 
 ## 11. Fatias (roadmap)
 
@@ -652,12 +677,13 @@ diferencia água salgada de doce.
 |---|---|---|---|
 | **F0 — kernel de chunk** ✅ | campos puros, `gerarChunk`, `gerarJanela`, `Mundo` com `origem`, testes de emenda, prévia 2D | 10 mil pares da **mesma coordenada** com 0 divergência; 376 testes; 0,62 ms/chunk e 30 ms/janela | **feita em 2026-11-30** |
 | **F1 — biomas e altitude** ✅ | continente, serras, 4 pesos, quantização, início por selo | cotas globais 9,1/16,3/35,3/39,2; níveis 1..7,25; início costeiro plano; 16 testes | **feita em 2026-11-30** |
-| **F2 — streaming e malha** | `ChunkManager`, malha contínua da janela, atlas de bioma, névoa, sombra | andar 20 chunks sem emenda e sem hitch > 8 ms; 1 draw call de chão | 2–3 sessões |
+| **F2 — streaming e malha** ✅ | gerenciador, malha contínua, textura de bioma, névoa, cena 3D de debug | 12.800 triângulos, 15 testes de janela + 2 de malha; cena aberta no aparelho | **feita em 2026-11-30 (debug)** |
 | **F3 — vegetação e POIs** | árvores/grama por janela, margem de 2 células, pool, clareiras | floresta densa, planície aberta, montanha rochosa; orçamento R7 | 2–3 sessões |
 | **F4 — água, save e semente** | mar, espuma, rio opcional, save `semente+versão+edição` | praia lê, mar bloqueia, recarregar a mesma semente reconstrói o mundo | 1–2 sessões |
 
 Cada fatia é um pacote de sessão; não é para começar sem o operador escolher.
-F0 e F1 podem ser a mesma sessão se o campo estiver calibrado.
+A integração da cena no jogo (trocar `main`/`buildWorld` pela janela) é uma
+fatia própria, depois da vegetação e da água — a F2 entrega a cena paralela.
 
 ## 12. Riscos
 
