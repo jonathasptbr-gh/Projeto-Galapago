@@ -76,6 +76,8 @@ let superficieAcc = 0;
 let ultimoCarimbo: Vec2 | null = null;
 /** Posição da criatura no quadro anterior: mede a velocidade real da marcha. */
 const posAnterior: Vec2 = { x: 0, y: 0 };
+/** Velocidade da marcha suavizada (px/s): o passo fixo não cai todo quadro. */
+let velMarcha = 0;
 let waterView: WaterView | null = null;
 let pathView: PathView | null = null;
 let advView: THREE.Group | null = null;
@@ -443,9 +445,12 @@ function syncViews(dt: number): void {
   const velPx = dt > 0 ? Math.hypot(corpo.pos.x - posAnterior.x, corpo.pos.y - posAnterior.y) / dt : 0;
   posAnterior.x = corpo.pos.x;
   posAnterior.y = corpo.pos.y;
+  // Suaviza a medida: com passo fixo de 1/60 s há quadro sem passo, e sem o
+  // filtro a velocidade do clipe piscava (0,65× ↔ 1×) e travava a passada.
+  velMarcha += (velPx - velMarcha) * (1 - Math.exp(-Math.max(dt, 0) / 0.12));
   const nominal = corpo.trotando() ? corpo.velocidade : corpo.velocidadeCaminhada;
   world.wolf.setMarcha(
-    andando && !corpo.ataque && !corpo.noAr() ? velPx / Math.max(nominal, 1) : 1
+    andando && !corpo.ataque && !corpo.noAr() ? velMarcha / Math.max(nominal, 1) : 1
   );
   world.wolf.mixer.update(dt);
 
