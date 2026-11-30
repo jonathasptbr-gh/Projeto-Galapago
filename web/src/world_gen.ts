@@ -889,13 +889,9 @@ export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Pro
   // Folhagem da copa gerada (mesma fatia da cena detalhada). O `main` atualiza
   // este conjunto no laço; aqui a mata já nasce com ele aplicado.
   const folhagem = criarFolhagem(folhagemJson);
-  // A clareira precisa existir ANTES da grama: os cartões/cerdas também abrem
-  // caminho (o material da grama nasce dentro de `criarGrama`).
-  const oclusao = criarOclusao(camera3dJson, {
-    largura: Math.max(1, mundo.largura),
-    altura: Math.max(1, mundo.alturaGrade),
-    origem: [X0, Z0],
-  });
+  // Oclusão: cone no íntimo e cilindro no eixo da câmera no afastado. Nada de
+  // máscara nem de malha — só os números de `camera3d.json` → `clareira`.
+  const oclusao = criarOclusao(camera3dJson);
   const grama = criarGrama(mundo.celulas, chao.uniforms, superficieJson, undefined, {
     terrenos: TERRENOS,
     yNivel1: PISO_NIVEL_1,

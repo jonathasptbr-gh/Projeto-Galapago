@@ -535,17 +535,16 @@ function syncViews(dt: number): void {
   }
   rig.elasticFollow(fx, fy, fz, dt);
   atualizarCameraAuto(dt);
-  // CLAREIRA DE POLÍGONOS (terceiro modelo, 2026-12-01): a câmera e o animal
-  // no plano alimentam a seleção dos polígonos do caminho câmera→animal; o
-  // raio sai da altura da câmera (2,4 no afastado, 4,0 no íntimo) e a máscara
-  // é reenviada quando o conjunto muda. A posição vem depois do
-  // `elasticFollow`/giro para o quadro usar a câmera que vai desenhar.
+  // CLAREIRA NO EIXO DA CÂMERA (2026-12-01): a câmera e o animal definem o eixo
+  // do cilindro do zoom afastado (o mesmo do cone); o raio sai da altura
+  // (2,4 no afastado, 4,0 no íntimo) multiplicado pelo peso do zoom, então o
+  // buraco abre e fecha suave sem máscara, textura ou upload. A posição vem
+  // depois do `elasticFollow`/giro para o quadro usar a câmera que vai desenhar.
   atualizarOclusao(
     world.oclusao,
     rig.height,
     rig.camera.position,
-    oclusaoAlvo.set(local.x, GROUND_Y + 0.5, local.y),
-    dt
+    oclusaoAlvo.set(local.x, GROUND_Y + 0.5, local.y)
   );
   world.updateSun(rig.focus);
 }

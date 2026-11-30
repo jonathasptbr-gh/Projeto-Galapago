@@ -8,21 +8,19 @@ import {
   atualizarOclusao,
   configOclusao,
   criarOclusao,
-  estadoOclusao,
   forcasOclusao,
   lerOclusao,
   raioClareira,
   tZoom,
-  type OclusaoCfg,
 } from '../src/oclusao_view';
 import { MATERIAIS_OCLUSAO } from '../src/world';
 import cameraJson from '../src/data/camera3d.json';
 
 /**
- * DOIS SISTEMAS (quinto pedido): cone no zoom próximo, disco de polígonos
- * gradual no afastado; só copa e casca. A prova cobre configuração, forças,
- * máscara (que o disco não depende da câmera) e a injeção no Lambert real —
- * sem GPU.
+ * DOIS SISTEMAS (sexto pedido): cone no zoom próximo (inalterado) e CILINDRO
+ * no eixo da câmera no afastado — transparência total dentro do raio, sem
+ * máscara, sem textura e sem dither. A prova cobre configuração, forças, raio,
+ * uniformes, a atualização por quadro e a injeção no Lambert real — sem GPU.
  */
 
 interface ShaderFalso {
@@ -59,31 +57,24 @@ function comVentoFalso(): THREE.MeshLambertMaterial {
   return mat;
 }
 
-const PEQUENO = { largura: 8, altura: 8, origem: [0, 0] as [number, number] };
-const CFG_PEQUENO: OclusaoCfg = {
-  cone_angulo_graus: 50,
-  cone_raio_min: 0.35,
-  cone_folga: 0.8,
-  raio_far: 2,
-  raio_perto: 3,
-  espacamento: 1.2,
-  lado_mascara: 256,
-  atualizacao_ms: 0,
-  tronco_min_y: 1,
-};
-
 describe('oclusão — configuração', () => {
-  it('lê a seção `clareira` do camera3d.json', () => {
+  it('lê a seção `clareira` do camera3d.json (sem máscara)', () => {
     const c = lerOclusao(cameraJson);
     expect(c.cone_angulo_graus).toBe(50);
     expect(c.cone_raio_min).toBe(0.35);
     expect(c.cone_folga).toBe(0.8);
     expect(c.raio_far).toBe(2.4);
     expect(c.raio_perto).toBe(4.0);
-    expect(c.espacamento).toBe(1.25);
-    expect(c.lado_mascara).toBe(512);
-    expect(c.atualizacao_ms).toBe(60);
     expect(c.tronco_min_y).toBe(1.0);
+    // O modelo de máscara saiu: os campos dele não existem mais na reserva.
+    expect(Object.keys(c).sort()).toEqual([
+      'cone_angulo_graus',
+      'cone_folga',
+      'cone_raio_min',
+      'raio_far',
+      'raio_perto',
+      'tronco_min_y',
+    ]);
   });
 
   it('lixo/fora da faixa cai na reserva; raios invertidos voltam ao padrão', () => {
@@ -95,93 +86,107 @@ describe('oclusão — configuração', () => {
     expect(lerOclusao({ cone_folga: 0 }).cone_folga).toBe(0.8);
     expect(lerOclusao({ raio_far: -2 }).raio_far).toBe(2.4);
     expect(lerOclusao({ raio_far: 5, raio_perto: 3 }).raio_far).toBe(2.4);
-    expect(lerOclusao({ lado_mascara: 1000 }).lado_mascara).toBe(512);
-    expect(lerOclusao({ lado_mascara: 512 }).lado_mascara).toBe(512);
-    expect(lerOclusao({ atualizacao_ms: 5000 }).atualizacao_ms).toBe(60);
-    expect(lerOclusao({ atualizacao_ms: 0 }).atualizacao_ms).toBe(0);
+    expect(lerOclusao({ raio_far: 5, raio_perto: 3 }).raio_perto).toBe(4.0);
+    // Os campos do modelo antigo são ignorados (nem chegam a existir).
+    expect(lerOclusao({ espacamento: 9, lado_mascara: 1024, atualizacao_ms: 0 })).toEqual(
+      OCLUSAO_PADRAO
+    );
   });
 
-  it('cone no íntimo e malha no afastado, encontrando em força zero', () => {
+  it('tZoom vai de 0 no afastado a 1 no íntimo', () => {
     expect(tZoom(ALTURA_ZOOM_FAR)).toBe(0);
     expect(tZoom(ALTURA_ZOOM_PERTO)).toBe(1);
     expect(tZoom(16.5)).toBeCloseTo(0.5, 6);
-    // Afastado: só malha; íntimo: só cone.
-    expect(forcasOclusao(25)).toEqual({ cone: 0, malha: 1 });
-    expect(forcasOclusao(8)).toEqual({ cone: 1, malha: 0 });
-    // No meio, o cone nasce em t=0,55 e a malha morre no mesmo ponto.
+    expect(tZoom(30)).toBe(0);
+    expect(tZoom(2)).toBe(1);
+    expect(tZoom(Number.NaN)).toBe(0);
+  });
+
+  it('afastado: cone 0/clareira 1; íntimo: cone 1/clareira 0; sobrepõem no meio', () => {
+    expect(forcasOclusao(25)).toEqual({ cone: 0, clareira: 1 });
+    expect(forcasOclusao(8)).toEqual({ cone: 1, clareira: 0 });
+    // No meio, o cone nasce em t=0,55 e a clareira morre em t=0,70.
     expect(forcasOclusao(15.7).cone).toBe(0);
     expect(forcasOclusao(15.6).cone).toBeGreaterThan(0);
-    expect(forcasOclusao(15.7).malha).toBeGreaterThan(0.3);
-    expect(forcasOclusao(16.5).malha).toBeCloseTo(0.608, 2);
+    expect(forcasOclusao(15.7).clareira).toBeGreaterThan(0.3);
+    expect(forcasOclusao(16.5).clareira).toBeCloseTo(0.6064, 3);
     expect(forcasOclusao(8.85).cone).toBe(1);
     // As duas se sobrepõem no meio (nada de altura sem transparência), mas o
-    // cone está fraco quando a malha ainda vale.
-    const meio = forcasOclusao(15.7);
-    expect(meio.cone).toBe(0);
-    expect(meio.malha).toBeGreaterThan(0.3);
+    // cone está fraco quando a clareira ainda vale.
     const sobre = forcasOclusao(13.9);
     expect(sobre.cone).toBeGreaterThan(0.1);
-    expect(sobre.malha).toBeGreaterThan(0.03);
+    expect(sobre.clareira).toBeGreaterThan(0.03);
+  });
+
+  it('raioClareira interpola 2,4 (25) → 4,0 (8)', () => {
     expect(raioClareira(25, cameraJson)).toBeCloseTo(2.4, 6);
     expect(raioClareira(8, cameraJson)).toBeCloseTo(4.0, 6);
+    expect(raioClareira(16.5, cameraJson)).toBeCloseTo(3.2, 6);
+    expect(raioClareira(25, { clareira: { raio_far: 2, raio_perto: 3 } })).toBeCloseTo(2, 6);
+    expect(raioClareira(8, { clareira: { raio_far: 2, raio_perto: 3 } })).toBeCloseTo(3, 6);
   });
 });
 
-describe('oclusão — máscara do disco', () => {
-  it('cria textura RGBA8 e máscara inicialmente vazia', () => {
-    const u = criarOclusao({ clareira: CFG_PEQUENO }, PEQUENO);
-    const tex = u.uClareiraMascara.value as THREE.DataTexture;
-    expect(tex.isTexture).toBe(true);
-    expect(tex.image.width).toBe(256);
-    expect(tex.image.height).toBe(256);
-    expect(u.uClareiraOrigem.value.toArray()).toEqual([0, 0]);
-    expect(u.uClareiraTam.value.toArray()).toEqual([8, 8]);
-    const dados = (tex.image as { data: Uint8Array }).data;
-    let abertos = 0;
-    for (let i = 0; i < dados.length; i += 4) if (dados[i]) abertos++;
-    expect(abertos).toBe(0);
-    expect(estadoOclusao(u)!.malha.poligonos.length).toBeGreaterThan(10);
+describe('oclusão — uniformes', () => {
+  it('criarOclusao devolve só os uniformes do cone e o raio do cilindro', () => {
+    const u = criarOclusao(cameraJson);
+    expect(Object.keys(u).sort()).toEqual([
+      'uClareiraRaio',
+      'uOclusaoAlvo',
+      'uOclusaoCam',
+      'uOclusaoConeFolga',
+      'uOclusaoConeRaioMin',
+      'uOclusaoConeTan',
+      'uOclusaoForcaCone',
+      'uOclusaoTroncoMinY',
+    ]);
+    expect(u.uOclusaoConeRaioMin.value).toBe(0.35);
+    expect(u.uOclusaoConeFolga.value).toBe(0.8);
+    expect(u.uOclusaoTroncoMinY.value).toBe(1.0);
+    expect(u.uClareiraRaio.value).toBe(0);
+    // Nada de textura/DataTexture/UV: o cilindro não usa máscara.
+    expect((u as unknown as Record<string, unknown>).uClareiraMascara).toBeUndefined();
+    expect((u as unknown as Record<string, unknown>).uClareiraForca).toBeUndefined();
+    expect((u as unknown as Record<string, unknown>).uClareiraOrigem).toBeUndefined();
+    expect((u as unknown as Record<string, unknown>).uClareiraTam).toBeUndefined();
+    for (const valor of Object.values(u)) {
+      expect((valor.value as { isTexture?: boolean }).isTexture).toBeUndefined();
+    }
   });
 
-  it('o disco abre em volta do ANIMAL e não depende da câmera', () => {
-    const u = criarOclusao({ clareira: CFG_PEQUENO }, PEQUENO);
+  it('atualizarOclusao: raio efetivo = raio do zoom × peso da clareira', () => {
+    const u = criarOclusao(cameraJson);
+    const cam = new THREE.Vector3(0, 25, 0);
     const alvo = new THREE.Vector3(4, 0.5, 4);
-    for (let i = 0; i < 80; i++) {
-      atualizarOclusao(u, 25, new THREE.Vector3(0, 60, 0), alvo, 1 / 60);
-    }
-    const a = estadoOclusao(u)!;
-    const antes = Array.from(a.forcas);
-    expect(a.abertos).toBeGreaterThan(0);
-    // Câmera do outro lado, mesmo animal: o disco NÃO muda.
-    for (let i = 0; i < 80; i++) {
-      atualizarOclusao(u, 25, new THREE.Vector3(8, 60, 8), alvo, 1 / 60);
-    }
-    const depois = Array.from(estadoOclusao(u)!.forcas);
-    for (let i = 0; i < antes.length; i++) expect(depois[i]).toBeCloseTo(antes[i], 6);
-    // O polígono do animal está aberto.
-    const animal = a.malha.poligonos.find(
-      (p) => Math.hypot(p.centro[0] - 4, p.centro[1] - 4) < 1.5
-    );
-    expect(animal).toBeTruthy();
-    expect(a.forcas[animal!.id]).toBeGreaterThan(0.5);
+    // Afastado: raio cheio, cone nulo.
+    atualizarOclusao(u, 25, cam, alvo);
+    expect(u.uClareiraRaio.value).toBeCloseTo(2.4, 6);
+    expect(u.uOclusaoForcaCone.value).toBe(0);
+    // Íntimo: o peso zera o raio; o cone assume com força 1.
+    atualizarOclusao(u, 8, cam, alvo);
+    expect(u.uClareiraRaio.value).toBe(0);
+    expect(u.uOclusaoForcaCone.value).toBe(1);
+    // Meio: raio 3,2 × peso da clareira (~0,606), então entre 0 e 3,2.
+    atualizarOclusao(u, 16.5, cam, alvo);
+    expect(u.uClareiraRaio.value).toBeCloseTo(1.9405, 3);
+    expect(u.uClareiraRaio.value).toBeGreaterThan(0);
+    expect(u.uClareiraRaio.value).toBeLessThan(3.2);
+    // Câmera e alvo são copiados (o eixo do cilindro é o do cone).
+    expect(u.uOclusaoCam.value.toArray()).toEqual([0, 25, 0]);
+    expect(u.uOclusaoAlvo.value.toArray()).toEqual([4, 0.5, 4]);
   });
 
-  it('o disco anda com o animal', () => {
-    const u = criarOclusao({ clareira: CFG_PEQUENO }, PEQUENO);
-    for (let i = 0; i < 80; i++) {
-      atualizarOclusao(u, 25, new THREE.Vector3(0, 60, 0), new THREE.Vector3(2, 0.5, 2), 1 / 60);
-    }
-    const a = Array.from(estadoOclusao(u)!.forcas);
-    for (let i = 0; i < 80; i++) {
-      atualizarOclusao(u, 25, new THREE.Vector3(0, 60, 0), new THREE.Vector3(6, 0.5, 6), 1 / 60);
-    }
-    expect(Array.from(estadoOclusao(u)!.forcas)).not.toEqual(a);
+  it('configOclusao devolve a configuração resolvida', () => {
+    const u = criarOclusao({ clareira: { raio_far: 2, raio_perto: 3 } });
+    expect(configOclusao(u).raio_far).toBe(2);
+    expect(configOclusao(u).raio_perto).toBe(3);
+    expect(configOclusao(criarOclusao(undefined))).toEqual(OCLUSAO_PADRAO);
   });
 });
 
 describe('oclusão — shader', () => {
   it('injeta posição de mundo no vértice (antes do vento)', () => {
-    const u = criarOclusao({ clareira: CFG_PEQUENO }, PEQUENO);
+    const u = criarOclusao(cameraJson);
     const mat = comVentoFalso();
     aplicarOclusao(mat, u, 'folha');
     const sh = compilar(mat);
@@ -194,58 +199,66 @@ describe('oclusão — shader', () => {
     expect(sh.vertexShader.indexOf('transformed.x += sin(uVentoTime) * 0.01;')).toBeGreaterThan(pos);
   });
 
-  it('o cone do próximo e o disco gradual do afastado convivem no fragmento', () => {
-    const u = criarOclusao({ clareira: CFG_PEQUENO }, PEQUENO);
+  it('o cone do próximo continua igual e a clareira é o cilindro no eixo da câmera', () => {
+    const u = criarOclusao(cameraJson);
     const mat = new THREE.MeshLambertMaterial();
     aplicarOclusao(mat, u, 'folha');
     const sh = compilar(mat);
+    // Cone: mesma conta de sempre, com o dither dele.
     expect(sh.fragmentShader).toContain('uniform vec3 uOclusaoCam;');
+    expect(sh.fragmentShader).toContain('uniform vec3 uOclusaoAlvo;');
     expect(sh.fragmentShader).toContain('uniform float uOclusaoForcaCone;');
     expect(sh.fragmentShader).toContain(
       'max(uOclusaoConeRaioMin,\n        uOclusaoConeTan * max(0.0, oclusaoDist - uOclusaoConeFolga))'
     );
     expect(sh.fragmentShader).toContain('step(uOclusaoConeRaioMin, oclusaoDist)');
     expect(sh.fragmentShader).toContain('* uOclusaoForcaCone');
-    // Disco: amostra o polígono e aplica o gradiente de distância ao animal.
-    expect(sh.fragmentShader).toContain('uniform sampler2D uClareiraMascara;');
-    expect(sh.fragmentShader).toContain('uniform float uClareiraForca;');
+    // Clareira: distância perpendicular ao MESMO eixo, corte limpo.
+    expect(sh.fragmentShader).toContain('uniform float uClareiraRaio;');
+    expect(sh.fragmentShader).toContain('float oclusaoPerp = length(oclusaoRel - oclusaoDir * oclusaoDist);');
+    expect(sh.fragmentShader).toContain('float clareira = 1.0 - step(uClareiraRaio, oclusaoPerp);');
     expect(sh.fragmentShader).toContain(
-      'vec2 clareiraUv = (vOclusaoMundo.xz - vec2(0.0000, 0.0000)) / vec2(8.0000, 8.0000);'
-    );
-    // A força já vem do polígono (gradiente do animal assado na máscara).
-    expect(sh.fragmentShader).toContain(
-      'float clareiraMalha = texture2D(uClareiraMascara, clareiraUv).r * uClareiraForca;'
-    );
-    expect(sh.fragmentShader).not.toContain('uClareiraRaio');
-    expect(sh.fragmentShader).toContain(
-      'float oclusaoForca = max(oclusaoCone, clareiraMalha);'
+      'float oclusaoForca = max(oclusaoCone, clareira);'
     );
     expect(sh.fragmentShader).toContain(
       'if (hashOclusao(gl_FragCoord.xy) < oclusaoForca) discard;'
     );
-    // A câmera NÃO entra na conta do disco (só o cone usa uOclusaoCam).
-    expect(sh.fragmentShader).not.toContain('uOclusaoCam.xz');
-    expect(sh.uniforms.uClareiraMascara).toBe(u.uClareiraMascara);
-    expect(sh.uniforms.uClareiraForca).toBe(u.uClareiraForca);
+    // Sem textura, sem máscara e sem UV do disco antigo.
+    expect(sh.fragmentShader).not.toContain('texture2D');
+    expect(sh.fragmentShader).not.toContain('uClareiraMascara');
+    expect(sh.fragmentShader).not.toContain('uClareiraForca');
+    expect(sh.fragmentShader).not.toContain('clareiraUv');
+    expect(sh.uniforms.uClareiraRaio).toBe(u.uClareiraRaio);
+    expect(sh.uniforms.uOclusaoForcaCone).toBe(u.uOclusaoForcaCone);
   });
 
   it('a casca só participa acima de tronco_min_y; a copa não', () => {
-    const u = criarOclusao({ clareira: CFG_PEQUENO }, PEQUENO);
+    const u = criarOclusao(cameraJson);
     const folha = new THREE.MeshLambertMaterial();
     aplicarOclusao(folha, u, 'folha');
     const shFolha = compilar(folha);
     expect(shFolha.fragmentShader).not.toContain('step(uOclusaoTroncoMinY, vOclusaoMundo.y)');
+    expect(shFolha.fragmentShader).toContain('max(oclusaoCone, clareira);');
     const casca = new THREE.MeshLambertMaterial();
     aplicarOclusao(casca, u, 'casca');
     const shCasca = compilar(casca);
     expect(shCasca.fragmentShader).toContain('step(uOclusaoTroncoMinY, vOclusaoMundo.y)');
+    expect(shCasca.fragmentShader).toContain(
+      'max(oclusaoCone, clareira * step(uOclusaoTroncoMinY, vOclusaoMundo.y));'
+    );
   });
 
-  it('a assinatura de programa sufixa a do patch anterior', () => {
-    const u = criarOclusao({ clareira: CFG_PEQUENO }, PEQUENO);
+  it('a assinatura de programa sufixa a do patch anterior e separa folha/casca', () => {
+    const u = criarOclusao(cameraJson);
     const mat = comVentoFalso();
     aplicarOclusao(mat, u, 'folha');
     expect(mat.customProgramCacheKey?.()).toBe('vento-falso|oclusao-folha');
+    // Sem chave anterior declarada, a do three stringifica o onBeforeCompile
+    // já patcheado; o que importa é o sufixo do tipo e a separação.
+    const outra = new THREE.MeshLambertMaterial();
+    aplicarOclusao(outra, u, 'casca');
+    expect(outra.customProgramCacheKey?.().endsWith('|oclusao-casca')).toBe(true);
+    expect(outra.customProgramCacheKey?.()).not.toBe(mat.customProgramCacheKey?.());
   });
 
   it('só copa e casca recebem; vegetação baixa e chão ficam fora', () => {
@@ -255,11 +268,5 @@ describe('oclusão — shader', () => {
     expect(MATERIAIS_OCLUSAO.leafGrass).toBeUndefined();
     expect(MATERIAIS_OCLUSAO.ground).toBeUndefined();
     expect(Object.keys(MATERIAIS_OCLUSAO).sort()).toEqual(['bark', 'leafTree']);
-  });
-
-  it('configOclusao devolve a configuração resolvida', () => {
-    const u = criarOclusao({ clareira: CFG_PEQUENO }, PEQUENO);
-    expect(configOclusao(u).raio_far).toBe(2);
-    expect(configOclusao(u).lado_mascara).toBe(256);
   });
 });
