@@ -70,8 +70,9 @@ arbitragem segura comprovada.
   e aplica `1 − smoothstep(0,35·raio; raio; distância)`. Perto do animal apaga
   **100%**, na borda **0%**, por dither — o desaparecimento é **gradual**, não
   instantâneo, e mais distante = menos transparente.
-- **Transição**: o cone vale de t=0,55 a 0,95 e a malha de 0 a 0,55; as duas
-  forças se encontram em **zero** em t=0,55, sem degrau.
+- **Transição**: o cone vale de t=0,55 a 0,95 e a malha de 0 a 0,70; elas se
+  **sobrepõem** de 0,55 a 0,70, então não existe altura do zoom sem nenhuma
+  transparência.
 - **Só árvores**: copa (`leafTree`) e casca (`barkMat`). Arbustos, sub-bosque,
   capim e grama **não** recebem; a casca só participa acima de `tronco_min_y`
   (pedra e tronco caído ficam).

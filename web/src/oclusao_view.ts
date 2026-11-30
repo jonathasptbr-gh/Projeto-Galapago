@@ -21,8 +21,9 @@ import { atualizarForcas, contarAtivos, criarForcas } from './sim/clareira';
  *    `1 − smoothstep(0,35·raio; raio; distância)`: 100% perto, 0% na borda.
  *    O desaparecimento é por dither com essa intensidade — gradual no espaço.
  *    A câmera NÃO entra na conta do disco; o disco fica no animal.
- * 3. TRANSIÇÃO. O cone vale de t=0,55 a 0,95; a malha de 0 a 0,55. As forças
- *    se encontram em zero em t=0,55, sem degrau.
+ * 3. TRANSIÇÃO. O cone vale de t=0,55 a 0,95; a malha de 0 a 0,70. Elas se
+ *    SOBREPÕEM de 0,55 a 0,70: a malha já está fraca quando o cone começa, e
+ *    não existe altura do zoom sem nenhuma transparência.
  *
  * QUEM RECEBE: só `leafTree` (copa) e `bark` (tronco). Sub-bosque, capim,
  * arbustos e a grama NÃO são tocados — o pedido é explícito.
@@ -183,7 +184,7 @@ export function coneTan(anguloGraus: number): number {
   return Math.tan(((a * 0.5) * Math.PI) / 180);
 }
 
-/** Força do cone (íntimo) e da malha (afastado); zero no encontro t=0,55. */
+/** Força do cone (íntimo) e da malha (afastado); sobrepostas no meio. */
 export function forcasOclusao(altura: number): { cone: number; malha: number } {
   const t = tZoom(altura);
   return {
@@ -393,11 +394,14 @@ export function atualizarOclusao(
   u.uOclusaoForcaCone.value = f.cone;
   u.uClareiraForca.value = f.malha;
   // A força por polígono já contém o gradiente (miolo 1, borda 0) e caminha
-  // devagar até o alvo: é a ativação gradual, não um interruptor.
-  if (atualizarForcas(e.malha.poligonos, e.forcas, alvo.x, alvo.z, raio, dt)) {
-    e.pendente = true;
+  // devagar até o alvo: é a ativação gradual, não um interruptor. No zoom
+  // íntimo a malha está desligada (uClareiraForca 0): não gasta CPU/upload.
+  if (f.malha > 0.001) {
+    if (atualizarForcas(e.malha.poligonos, e.forcas, alvo.x, alvo.z, raio, dt)) {
+      e.pendente = true;
+    }
+    if (e.pendente && agora() - e.ultimo >= e.cfg.atualizacao_ms) pintar(e);
   }
-  if (e.pendente && agora() - e.ultimo >= e.cfg.atualizacao_ms) pintar(e);
 }
 
 // --- shader ----------------------------------------------------------------
