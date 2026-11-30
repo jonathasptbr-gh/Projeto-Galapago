@@ -605,8 +605,10 @@ export function construirMata(
   // 0.187), então a paleta da estação entra sobre o branco do material — só não
   // recolore a instância, porque a cor de instância não chega ao fragmento.
   if (folhagem) aplicarFolhagem(matCopa, folhagem, true);
-  // Oclusão (2026-12-01): a copa gerada é folha; troncos, pedras e caídos são
-  // casca. Aplicada por ÚLTIMO, encadeando o vento e a folhagem.
+  // Oclusão (revisão de 2026-12-01): a copa gerada é folha; troncos, pedras e
+  // caídos são casca. Aplicada por ÚLTIMO, encadeando o vento e a folhagem. A
+  // pedra e o tronco caído recebem o CONE (como toda casca), mas o CORREDOR só
+  // vale acima de `tronco_min_y` no fragmento — eles ficam rentes ao chão.
   if (oclusao) aplicarOclusao(matCopa, oclusao, 'folha');
   const troncos = new THREE.InstancedMesh(troncoGeo, matTronco, lista.length);
 

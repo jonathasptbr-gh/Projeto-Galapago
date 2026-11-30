@@ -8,7 +8,7 @@ import { Pipeline } from './render';
 import { buildWorld, type World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
-import { atualizarOclusao, configOclusao } from './oclusao_view';
+import { atualizarOclusao } from './oclusao_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
 import { loadCena } from './data';
 import type { Cena, Mundo as MundoDados } from './types';
@@ -392,11 +392,8 @@ function mudarVelocidade(v: number): void {
 
 /** NDC do alvo (reutilizado; evita alocar um Vector3 por quadro). */
 const ndcAlvo = new THREE.Vector3();
-/** Alvo e centro da clareira da oclusão, reutilizados a cada quadro. */
+/** Alvo da oclusão (o animal), reutilizado a cada quadro. */
 const oclusaoAlvo = new THREE.Vector3();
-const oclusaoClareira = new THREE.Vector3();
-/** Altura do centro da clareira acima do chão (do `camera3d.json`). */
-let alturaClareiraOclusao = 1.2;
 
 /**
  * Câmera automática: aponta o "para cima" da tela para o destino final do
@@ -538,16 +535,16 @@ function syncViews(dt: number): void {
   }
   rig.elasticFollow(fx, fy, fz, dt);
   atualizarCameraAuto(dt);
-  // OCLUSÃO DA VEGETAÇÃO (2026-12-01): a câmera e o animal no espaço de mundo
-  // alimentam o cone (zoom próximo) e a clareira (afastado). As forças saem da
-  // altura da câmera; a posição vem depois do `elasticFollow`/giro para o
-  // quadro usar a câmera que vai desenhar.
+  // OCLUSÃO DA VEGETAÇÃO (revisão de 2026-12-01): a câmera e o animal no
+  // espaço de mundo alimentam o cone de 65° (zoom próximo) e o corredor em
+  // volta do SEGMENTO câmera→animal (afastado). As forças saem da altura da
+  // câmera; a posição vem depois do `elasticFollow`/giro para o quadro usar a
+  // câmera que vai desenhar.
   atualizarOclusao(
     world.oclusao,
     rig.height,
     rig.camera.position,
-    oclusaoAlvo.set(local.x, GROUND_Y + 0.5, local.y),
-    oclusaoClareira.set(local.x, GROUND_Y + alturaClareiraOclusao, local.y)
+    oclusaoAlvo.set(local.x, GROUND_Y + 0.5, local.y)
   );
   world.updateSun(rig.focus);
 }
@@ -820,7 +817,6 @@ async function boot(): Promise<void> {
   try {
     cena = await loadCena();
     world = await buildWorld(scene, cena);
-    alturaClareiraOclusao = configOclusao(world.oclusao).clareira_altura;
     mundo = Mundo.criar(cena.mundo as unknown as MundoDados, terrenosJson as unknown as Terrenos);
     // Superfície do chão (C4): as copas da cena dão a exposição estática da
     // neve (sob copa acumula menos) e a grade nasce na mesma resolução do

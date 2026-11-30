@@ -8,7 +8,7 @@ import { criarGrama, type Grama } from './grama_view';
 import { criarRelevo, type Relevo } from './relevo_view';
 import { aplicarFolhagem, criarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { aplicarNeveNoObjeto } from './neve_objetos';
-import { aplicarOclusao, criarOclusao, type UniformesOclusao } from './oclusao_view';
+import { aplicarOclusao, criarOclusao, type TipoOclusao, type UniformesOclusao } from './oclusao_view';
 import superficieJson from './data/superficie.json';
 import terrenosJson from './data/terrenos.json';
 import folhagemJson from './data/folhagem.json';
@@ -60,7 +60,7 @@ export interface World {
   grama: Grama;
   /** Folhagem: paleta da estação + neve nas copas + brilho de chuva. */
   folhagem: UniformesFolhagem;
-  /** Oclusão: cone no zoom próximo e clareira no afastado (vegetação some). */
+  /** Oclusão: cone de 65° no zoom próximo e corredor no afastado (copa/casca). */
   oclusao: UniformesOclusao;
   /** Casca de relevo: cópia do chão levantada pela neve e pela lama. */
   relevo?: Relevo;
@@ -230,6 +230,20 @@ function makeLeafMaterial(
 }
 
 type Category = 'ground' | 'bark' | 'leafTree' | 'leafUnder' | 'leafGrass';
+
+/**
+ * Quais materiais da cena recebem a oclusão e de que tipo (2026-12-01).
+ *
+ * SÓ a copa (`leafTree`) e a casca (`barkMat`): samambaias, arbustos e
+ * sub-bosque (`leafUnder`) ficam de fora — eles não tapam o animal e apagá-los
+ * era um dos defeitos relatados. A grama e o capim (`leafGrass`) também: são
+ * rentes ao chão. A tabela é usada pelo laço de `buildWorld` e é exportada para
+ * o teste provar a fiação sem montar a cena.
+ */
+export const MATERIAIS_OCLUSAO: Readonly<Partial<Record<Category, TipoOclusao>>> = {
+  bark: 'casca',
+  leafTree: 'folha',
+};
 
 function categoryOf(malha: string): Category {
   if (
@@ -517,14 +531,6 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
   aplicarFolhagem(leafTree, folhagem, true);
   aplicarFolhagem(leafUnder, folhagem, false);
   aplicarFolhagem(leafGrass, folhagem, false);
-  // OCLUSÃO DA VEGETAÇÃO (2026-12-01): encadeada por ÚLTIMO, depois do vento,
-  // da folhagem e da neve. Só as folhas de copa/sub-bosque e a casca recebem;
-  // o capim baixo (`leafGrass`) e a grama nova ficam de fora — são rente ao
-  // chão e não tapam o animal.
-  const oclusao = criarOclusao(camera3dJson);
-  aplicarOclusao(leafTree, oclusao, 'folha');
-  aplicarOclusao(leafUnder, oclusao, 'folha');
-  aplicarOclusao(barkMat, oclusao, 'casca');
   const mats: Record<Category, THREE.Material> = {
     ground: groundMat,
     bark: barkMat,
@@ -532,6 +538,15 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
     leafUnder,
     leafGrass,
   };
+  // OCLUSÃO DA VEGETAÇÃO (revisão de 2026-12-01): encadeada por ÚLTIMO, depois
+  // do vento, da folhagem e da neve. A tabela decide quem recebe: só a copa e
+  // a casca. `leafUnder` (samambaias/arbustos/sub-bosque) e `leafGrass`
+  // (capim) ficam FORA — o sub-bosque não tapa o animal e apagá-lo era um dos
+  // defeitos relatados.
+  const oclusao = criarOclusao(camera3dJson);
+  for (const [chave, tipo] of Object.entries(MATERIAIS_OCLUSAO) as [Category, TipoOclusao][]) {
+    aplicarOclusao(mats[chave], oclusao, tipo);
+  }
 
   const group = new THREE.Group();
   scene.add(group);

@@ -58,16 +58,24 @@ arbitragem segura comprovada.
 - **Distância mínima para girar escala com o zoom**:
   `distanciaMinimaCameraAuto(altura)` vai de **10 px** na altura 8 a **56 px** na
   25 (linear) — no zoom próximo, caminhos curtos já viram a câmera.
-- **Oclusão no zoom próximo (altura ≤ 13)**: um **cone** nasce fino no animal
-  (raio 0,5) e alarga até a câmera (raio 5,0). O centro de cada instância decide:
-  o que está na linha de visão — inclusive galhos laterais perto da câmera — é
-  descartado com dither; um tronco ao lado do animal, fora do cone fino, fica.
-- **Clareira no zoom afastado (altura ≥ 20)**: um disco de transparência de raio
-  3,2 centrado 1,2 acima do animal, agindo por **instância de folha** (o
-  agrupamento pequeno some inteiro, com dither na borda — a orla fica irregular,
-  não um círculo perfeito). A casca (troncos/rochas) não abre clareira, só cone.
-- Números em [`dados/camera3d.json`](../../dados/camera3d.json) → `oclusao`; a
-  câmera automática em si mora em `web/src/main.ts`.
+- **Oclusão no zoom próximo (altura ≤ 13)**: um **cone de 65°** aberto do animal
+  para a câmera — `raio = max(0,35; tan(32,5°) · distância)` (a 10 unidades o
+  raio é 6,37; a 30, 19,1), com uma zona morta de 0,35 unidade junto ao corpo.
+  O cone vale **por fragmento** (o centro da instância fica no pé da árvore, não
+  servia), então o que atravessa a linha de visão — inclusive galhos laterais
+  perto da câmera — some por dither.
+- **Corredor no zoom afastado (altura ≥ 20)**: um cilindro de raio **2,2** em
+  volta do **segmento 3D câmera→animal**; afeta copas e troncos altos (acima de
+  1,0 unidade — pedra e tronco caído ficam). A copa NÃO apaga o bloco: uma
+  **máscara de folhas** 128×128 gerada em código (420 elipses ladrilháveis,
+  cobertura 0,69) é amostrada no `xz` de mundo × 1,5 e o limiar do dither
+  interpola de "todas as folhas" a "só as folhas da máscara" — a copa
+  **desadensa** com falhas, em vez de abrir um buraco. A casca usa dither comum.
+- **Sub-bosque fora**: samambaias/arbustos (`leafUnder`) e capim não recebem
+  oclusão — só objetos altos.
+- Números em [`dados/camera3d.json`](../../dados/camera3d.json) → `oclusao`
+  (`cone_angulo_graus`, `cone_raio_min`, `clareira_raio`, `folhas_*`,
+  `tronco_min_y`); a câmera automática em si mora em `web/src/main.ts`.
 
 **Não há efeito de esquiva.** Esquivar é **caminhar**: o tempo lento do desenho
 e a rampa de aceleração já dão a janela de reação; a criatura desvia andando.
