@@ -1677,4 +1677,23 @@ describe('fim de rota: trote e pausa', () => {
     rodar(c, m, 0.9);
     checar(c._autoT < 1, 'decidiu depois da pausa');
   });
+
+  it('emDeslocamento cobre rota, inércia e vaguear da autonomia', () => {
+    const [m, c] = setup(MAPA);
+    checar(!c.emDeslocamento(), 'parado no começo');
+    checar(c.tracar([v2(48, 48), v2(300, 48)], m, true).startsWith('ok'), 'traço');
+    checar(c.emDeslocamento(), 'andando na rota');
+    c.finalizarRota([]);
+    let t = 0;
+    while ((c.emRota() || c.emInercia()) && t < 10) {
+      c.passo(DT, m, []);
+      t += DT;
+    }
+    checar(!c.emDeslocamento(), 'parado na pausa depois do caminho');
+    // O VAGAR da autonomia move o corpo com emRota() falso: é marcha também.
+    c.autonomia = 'vagar';
+    checar(c.emDeslocamento(), 'vagueando conta como deslocamento');
+    c.autonomia = 'parado';
+    checar(!c.emDeslocamento(), 'parado não conta');
+  });
 });

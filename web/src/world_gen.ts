@@ -778,9 +778,19 @@ async function carregarLobo(
     if (current) current.crossFadeTo(next, 0.18, false);
     current = next;
   };
-  setClip('Idle');
+  // Mesma marcha do `world.ts`: o clipe acompanha a velocidade real do corpo.
+  let marcha = 1;
+  const setMarcha = (fator: number) => {
+    marcha = Number.isFinite(fator) && fator > 0 ? Math.min(2.5, Math.max(0.25, fator)) : 1;
+    if (current) current.setEffectiveTimeScale(marcha);
+  };
+  const trocar = (name: string) => {
+    setClip(name);
+    if (current) current.setEffectiveTimeScale(marcha);
+  };
+  trocar('Idle');
 
-  return { wolf: { root, mixer, setClip, clips, foot }, foot };
+  return { wolf: { root, mixer, setClip: trocar, setMarcha, clips, foot }, foot };
 }
 
 // --- cena completa ---------------------------------------------------------

@@ -95,7 +95,14 @@ pé não patina:
   desenhado durante a corrida **não rebaixa a marcha nem rearma a rampa** —
   quem já corre segue correndo na mesma velocidade;
 - correr acelerado (**segurar**) **força o trote**, mesmo num caminho curto;
-- só sair do repouso (ou vaguear) decide a marcha de novo.
+- só sair do repouso (ou vaguear) decide a marcha de novo;
+- **a passada acompanha a velocidade real (2026-11-29)**: o clipe de marcha
+  acelera/desacelera junto com o corpo (neve funda 0,65×, rampa, inércia,
+  sprint e vaguear), medindo o deslocamento do quadro. Sem isso o pé patinava
+  sempre que a velocidade não era a nominal (28 px/s no Walk, 110 no Gallop);
+- **andar não é só rota**: inércia de chegada, perseguição final e o vaguear
+  da autonomia também escolhem Walk/Gallop. Antes o clipe caía em Idle e o lobo
+  "travava duro" escorregando pelo chão.
 
 ## O caminho (um dedo): sem espera, ao vivo, com origem congelada
 

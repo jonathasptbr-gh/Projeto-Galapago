@@ -97,7 +97,6 @@ export function comSombraDeNuvens(mat: THREE.Material, uni: NuvensUniforms): voi
     shader.uniforms.tNuvem = uni.tNuvem;
     shader.uniforms.uNuvemOff = uni.uNuvemOff;
     shader.uniforms.uNuvemForca = uni.uNuvemForca;
-    shader.uniforms.uNuvens = uni.uNuvens;
     shader.uniforms.uNuvemEscala = uni.uNuvemEscala;
     shader.vertexShader =
       // `modelMatrix` já vem no prelúdio do three: redeclarar quebra o shader.
@@ -113,15 +112,18 @@ export function comSombraDeNuvens(mat: THREE.Material, uni: NuvensUniforms): voi
       #endif`
     );
     shader.fragmentShader =
-      'uniform sampler2D tNuvem;\nuniform vec2 uNuvemOff;\nuniform float uNuvemForca;\nuniform float uNuvens;\nuniform float uNuvemEscala;\nvarying vec2 vNuvemXZ;\n' +
+      'uniform sampler2D tNuvem;\nuniform vec2 uNuvemOff;\nuniform float uNuvemForca;\nuniform float uNuvemEscala;\nvarying vec2 vNuvemXZ;\n' +
       shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
       `#include <color_fragment>
       float nuvemMascara = texture2D(tNuvem, vNuvemXZ * uNuvemEscala + uNuvemOff).r;
-      // Pouca nuvem = contorno NÍTIDO; céu fechado = contorno macio.
-      float bordaNuvem = mix(0.04, 0.34, uNuvens);
-      float sombraNuvem = smoothstep(0.5 - bordaNuvem, 0.5 + bordaNuvem, nuvemMascara);
+      // DENSIDADE CONTÍNUA (2026-11-29): a rampa larga substitui o limiar em
+      // 0,5 com borda que encolhia no céu limpo. Aquele limiar virava um
+      // DEGRAU no meio da máscara — e era ele que marcava as "camadas"
+      // internas da sombra, mudando de nitidez conforme a cobertura. Agora o
+      // miolo da nuvem escurece mais e a borda se dissolve sem fronteira.
+      float sombraNuvem = smoothstep(0.28, 0.82, nuvemMascara);
       diffuseColor.rgb *= 1.0 - uNuvemForca * sombraNuvem;`
     );
   };

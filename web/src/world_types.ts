@@ -24,6 +24,7 @@ export interface WolfActor {
   root: THREE.Group;
   mixer: THREE.AnimationMixer;
   setClip(name: string): void;
+  setMarcha(fator: number): void;
   clips: string[];
   foot: number;
 }

@@ -22,6 +22,8 @@ export interface WolfActor {
   root: THREE.Group;
   mixer: THREE.AnimationMixer;
   setClip(name: string): void;
+  /** Velocidade do clipe de marcha ATUAL (1 = passada do clipe na velocidade nominal). */
+  setMarcha(fator: number): void;
   clips: string[];
   /** Altura local do ponto mais baixo do modelo: o root fica em `chão - foot`. */
   foot: number;
@@ -433,9 +435,19 @@ async function loadWolf(scene: THREE.Scene, cena: Cena): Promise<WolfActor> {
     if (current) current.crossFadeTo(next, 0.18, false);
     current = next;
   };
-  setClip('Idle');
+  /** Velocidade da marcha: casa a passada do clipe com a velocidade real do corpo. */
+  let marcha = 1;
+  const setMarcha = (fator: number) => {
+    marcha = Number.isFinite(fator) && fator > 0 ? Math.min(2.5, Math.max(0.25, fator)) : 1;
+    if (current) current.setEffectiveTimeScale(marcha);
+  };
+  const trocar = (name: string) => {
+    setClip(name);
+    if (current) current.setEffectiveTimeScale(marcha);
+  };
+  trocar('Idle');
 
-  return { root, mixer, setClip, clips, foot };
+  return { root, mixer, setClip: trocar, setMarcha, clips, foot };
 }
 
 export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World> {

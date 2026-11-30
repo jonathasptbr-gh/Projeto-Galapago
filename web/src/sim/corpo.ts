@@ -432,6 +432,18 @@ export class Corpo {
   }
 
   /**
+   * O corpo está se DESLOCANDO agora? Junta as quatro marchas que não são
+   * rota: a inércia de chegada, a perseguição final e o VAGAR da autonomia
+   * (que anda mesmo com `emRota()` falso). A apresentação usa isto para não
+   * deixar o lobo em Idle escorregando pelo chão (2026-11-29).
+   */
+  emDeslocamento(): boolean {
+    if (this.emRota() || this.emInercia()) return true;
+    if (this._perseguindo) return true;
+    return this.emAutonomia() && this.autonomia === 'vagar';
+  }
+
+  /**
    * A carga do tiro do TOQUE, de 0 a 1 (0 quando não está carregando): é o
    * PREENCHIMENTO do preparo (`_cargaT / _cargaMaxS`), NÃO o tamanho do tiro
    * (esse vem de `cargaTiroS`).

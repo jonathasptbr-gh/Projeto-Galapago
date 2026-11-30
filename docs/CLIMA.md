@@ -514,11 +514,13 @@ Depois da C3, no aparelho:
   máscara do chão (`web/src/nuvens.ts`, textura 128×128 gerada por ruído
   periódico), com densidade pelo canal de nuvem do clima.
 - **Sombra de nuvem no chão**: o material do chão multiplica a cor difusa por
-  essa máscara na posição de mundo, deslocada pelo vento (~1,1 unidade/s; uma
-  volta da máscara cobre ~22 unidades). A **nitidez vem da cobertura**: com
-  pouca nuvem a borda é dura (0,04) e a mancha escurece até 37%; com céu
-  fechado a borda amacia (0,34) e a sombra fica um véu mais largo. Medido num
-  dia limpo: escurecimento médio 17%, faixa de 0,63 a 1,00.
+  essa máscara na posição de mundo, deslocada pelo vento (~0,35 unidade/s; uma
+  volta da máscara cobre ~36 unidades). **Ajuste de 2026-11-29:** a sombra
+  deixou de ser um LIMIAR em 0,5 (com borda de 0,04 no céu limpo) e virou uma
+  **rampa contínua** `smoothstep(0,28; 0,82; máscara)`. O limiar antigo virava
+  um degrau no meio da máscara e era ele que marcava as "camadas" internas da
+  sombra — e a borda ainda mudava de nitidez com a cobertura. A nuvem do domo
+  ganhou a mesma rampa larga (`smoothstep(0,32; 0,86; ...)`).
 - **Raios**: só o clarão, sem raio desenhado. Em tempestade de verdade
   (chuva > 0,65, vento > 1,4, céu > 0,85) sorteia um clarão a cada 4–12 s;
   ele sobe luz e céu e apaga em ~0,4 s. Medido: o hemisférico salta de 0,18

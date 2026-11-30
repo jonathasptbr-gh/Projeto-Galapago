@@ -222,7 +222,9 @@ export class Ceu {
           // Nuvens visíveis: a mesma máscara do chão, projetada na abóbada.
           vec2 uvCeu = vec2(atan(d.z, d.x) * 0.1591549, asin(clamp(d.y, -1.0, 1.0)) * 0.3183099);
           float nuvem = texture2D(tNuvem, uvCeu * vec2(0.85, 1.3) + uNuvemOff * 0.35).r;
-          float cobertura = smoothstep(0.45, 0.78, nuvem) * uNuvens;
+          // Rampa larga (2026-11-29): a nuvem do céu também ganha degradê, em
+          // vez do contorno apertado que desenhava "camadas" na abóbada.
+          float cobertura = smoothstep(0.32, 0.86, nuvem) * uNuvens;
           col = mix(col, uCorNuvem, cobertura * 0.85);
           float h = max(dot(d, normalize(uLuzDir)), 0.0);
           col += uLuz * pow(h, 24.0) * uHalo;

@@ -74,6 +74,8 @@ let aguaAcc = 0;
 let superficie: Superficie | null = null;
 let superficieAcc = 0;
 let ultimoCarimbo: Vec2 | null = null;
+/** Posição da criatura no quadro anterior: mede a velocidade real da marcha. */
+const posAnterior: Vec2 = { x: 0, y: 0 };
 let waterView: WaterView | null = null;
 let pathView: PathView | null = null;
 let advView: THREE.Group | null = null;
@@ -421,16 +423,29 @@ function syncViews(dt: number): void {
   const y = GROUND_Y + corpo.z / PX;
   world.wolf.root.position.set(local.x, y - world.wolf.foot, local.y);
   world.wolf.root.rotation.y = Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y);
-  // A inércia de chegada ainda é marcha: o lobo tem de continuar no trote/caminhada
-  // enquanto desliza, senão ele "trava" em Idle e escorrega parado no fim da rota.
+  // ANDAR NÃO É SÓ ROTA (2026-11-29): a inércia de chegada, a perseguição e o
+  // VAGAR da autonomia movem o corpo com `emRota()` falso. Antes o clipe caía
+  // em Idle e o lobo "travava duro" escorregando pelo chão.
+  const andando = corpo.emDeslocamento();
   world.wolf.setClip(
     corpo.ataque
       ? 'Attack'
       : corpo.noAr()
         ? 'Gallop_Jump'
-        : corpo.emRota() || corpo.emInercia()
+        : andando
           ? (corpo.trotando() ? 'Gallop' : 'Walk')
           : 'Idle'
+  );
+  // A passada do clipe é calibrada para 28 px/s (Walk) e 110 px/s (Gallop);
+  // na neve (0,65×), na rampa, na inércia e no sprint o corpo anda em outra
+  // velocidade — sem casar o clipe, o pé patina. A velocidade sai do próprio
+  // deslocamento do quadro, então vale para qualquer causa.
+  const velPx = dt > 0 ? Math.hypot(corpo.pos.x - posAnterior.x, corpo.pos.y - posAnterior.y) / dt : 0;
+  posAnterior.x = corpo.pos.x;
+  posAnterior.y = corpo.pos.y;
+  const nominal = corpo.trotando() ? corpo.velocidade : corpo.velocidadeCaminhada;
+  world.wolf.setMarcha(
+    andando && !corpo.ataque && !corpo.noAr() ? velPx / Math.max(nominal, 1) : 1
   );
   world.wolf.mixer.update(dt);
 
