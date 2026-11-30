@@ -29,6 +29,7 @@ import superficieJson from './data/superficie.json';
 import folhagemJson from './data/folhagem.json';
 import { criarChao } from './chao_view';
 import { criarGrama } from './grama_view';
+import { criarRelevo } from './relevo_view';
 import { aplicarFolhagem, criarFolhagem, type UniformesFolhagem } from './folhagem_view';
 
 /**
@@ -852,6 +853,11 @@ export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Pro
   // Mesmo chão da cena detalhada (detalhe + splat + tinta sazonal), agora no
   // material do terreno gerado: sem nuvens aqui, um patch só.
   const chao = criarChao(terreno.mesh.material as THREE.Material, superficieJson);
+  // Relevo volumétrico (C6): cópia da malha do terreno com o material próprio
+  // que levanta neve e lama; compartilha os uniforms vivos do chão (splat,
+  // detalhe, canto e tamanho), então o upload continua sendo um só.
+  const relevo = criarRelevo(terreno.mesh, chao.uniforms, superficieJson);
+  group.add(relevo.mesh);
   // Grama volumétrica da cena gerada (mesma fatia da cena detalhada): mesmos
   // uniforms do chão e o vento das árvores geradas.
   const grama = criarGrama(mundo.celulas, chao.uniforms, superficieJson);
@@ -896,6 +902,7 @@ export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Pro
     chao,
     grama,
     folhagem,
+    relevo,
     start: [sx, sz],
     updateSun,
     setWolfAt(x: number, z: number) {

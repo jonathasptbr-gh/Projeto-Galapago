@@ -1,5 +1,5 @@
 {
- "_leia": "Superfície do chão (fatia C4). Uma grade por célula do mapa, `resolucao` texels por lado (2 = o splat 92x124 de 46x62). A textura RGBA tem R neve, G umidade, B serapilheira, A pegada. `origem` é o canto (x0,z0) do mundo em unidades. `acumulo`: a neve entra por hora quando a temperatura está abaixo de limiar_c + faixa_c; `exposicao` é 1 no aberto, `exposicao_copa` sob copa e `exposicao_simbolo` por terreno (símbolo ausente = 1). `degelo`: acima de limiar_c a neve derrete e vira umidade (`umidade_por_unidade`). `umidade`: `chuva_hora` molha e `secagem_meia_vida_h` seca em meia-vida. `serapilheira`: alvo por estação (0 primavera, 1 verão, 2 outono, 3 inverno), aproxima a `taxa_hora` e envelhece com `meia_vida_h`. `pisada`: disco de `raio` (unidades de mundo) que sobe A, baixa R e sobe G, e decai com `meia_vida_h`. `velocidade` é a regra de terreno (ligada por decisão do operador em 2026-11-29): neve acima de `neve_funda` com pegada abaixo de `trilha` atrasa `atraso` e custa `ganho_energia`; a trilha compacta devolve 1. Com `ativo: false` a regra fica só visual. Todos os campos são opcionais no código: estes valores são a reserva quando o cfg falta ou vem inválido. `visual`: só desenho — textura de detalhe (escala, base, força), cores e forças de umidade, serapilheira, neve e pegada, e a tinta sazonal (4 estações). A sim NÃO lê esta seção; mexer nela não muda regra de jogo. `visual.grama` e `visual.flores` são a grama volumétrica (fatia de 2026-11-29): `por_celula` tufos por célula de grama, `altura`/`largura` em unidades de mundo, `abre` quanto a pegada deita a cerda, `neve_encurta` quanto a neve a encurta, `molhado_escurece` quanto a umidade a escurece, `vento` a amplitude do balanço na ponta e `cores` duas cores por estação (A/B do hash); as flores são uma fração (`por_celula`) com `tamanho` e `cores`.",
+ "_leia": "Superfície do chão (fatia C4). Uma grade por célula do mapa, `resolucao` texels por lado (2 = o splat 92x124 de 46x62). A textura RGBA tem R neve, G umidade, B serapilheira, A pegada. `origem` é o canto (x0,z0) do mundo em unidades. `acumulo`: a neve entra por hora quando a temperatura está abaixo de limiar_c + faixa_c; `exposicao` é 1 no aberto, `exposicao_copa` sob copa e `exposicao_simbolo` por terreno (símbolo ausente = 1). `degelo`: acima de limiar_c a neve derrete e vira umidade (`umidade_por_unidade`). `umidade`: `chuva_hora` molha e `secagem_meia_vida_h` seca em meia-vida. `serapilheira`: alvo por estação (0 primavera, 1 verão, 2 outono, 3 inverno), aproxima a `taxa_hora` e envelhece com `meia_vida_h`. `pisada`: disco de `raio` (unidades de mundo) que sobe A, baixa R e sobe G, e decai com `meia_vida_h`. `velocidade` é a regra de terreno (ligada por decisão do operador em 2026-11-29): neve acima de `neve_funda` com pegada abaixo de `trilha` atrasa `atraso` e custa `ganho_energia`; a trilha compacta devolve 1. Com `ativo: false` a regra fica só visual. Todos os campos são opcionais no código: estes valores são a reserva quando o cfg falta ou vem inválido. `visual`: só desenho — textura de detalhe (escala, base, força), cores e forças de umidade, serapilheira, neve e pegada, e a tinta sazonal (4 estações). A sim NÃO lê esta seção; mexer nela não muda regra de jogo. `visual.grama` e `visual.flores` são a grama volumétrica (fatia de 2026-11-29): `por_celula` tufos por célula de grama, `altura`/`largura` em unidades de mundo, `abre` quanto a pegada deita a cerda, `neve_encurta` quanto a neve a encurta, `molhado_escurece` quanto a umidade a escurece, `vento` a amplitude do balanço na ponta e `cores` duas cores por estação (A/B do hash); as flores são uma fração (`por_celula`) com `tamanho` e `cores`. `visual.volume` é o relevo volumétrico (C6): `neve_altura`/`lama_altura` em unidades de mundo, `neve_borda`/`lama_borda` as bordas de cobertura (smoothstep), `grao` a escala do detalhe (amostras por unidade), `relevo` a força do granulado, `brilho_neve` a faísca e `cor_neve`/`cor_lama` as cores da casca.",
  "resolucao": 2,
  "origem": {"x0": -23, "z0": -39},
  "acumulo": {
@@ -44,6 +44,17 @@
   "neve": {"cor": [0.88, 0.92, 0.99], "forca": 0.18},
   "pegada": {"terra": [0.40, 0.31, 0.21], "neve": [0.62, 0.68, 0.76], "forca": 0.85},
   "tinta": {"forca": 0.35, "estacoes": [[1.04, 1.02, 0.96], [1.0, 1.0, 1.0], [1.06, 0.95, 0.82], [0.92, 0.97, 1.07]]},
+  "volume": {
+   "neve_altura": 0.22,
+   "lama_altura": 0.05,
+   "neve_borda": [0.18, 0.55],
+   "lama_borda": [0.35, 0.75],
+   "grao": 2.6,
+   "relevo": 0.55,
+   "brilho_neve": 0.25,
+   "cor_neve": [0.90, 0.94, 1.0],
+   "cor_lama": [0.20, 0.15, 0.10]
+  },
   "grama": {
    "por_celula": 3,
    "altura": [0.22, 0.42],

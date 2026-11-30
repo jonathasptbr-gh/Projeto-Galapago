@@ -1,0 +1,308 @@
+import * as THREE from 'three';
+import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
+import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
+import { lerVolume, type Volume } from './sim/relevo';
+
+/**
+ * RELEVO VOLUMÉTRICO DO CHÃO — a metade de desenho (fatia C6 do plano de clima).
+ *
+ * O operador pediu neve e lama "3D, com textura volumétrica". A C4 deu cor de
+ * neve, trilha e umidade a UM `InstancedMesh` liso; a C5 deu volume às cerdas
+ * de grama. Aqui nasce a **casca de relevo**: uma CÓPIA da malha do chão, com a
+ * MESMA `geometry` e as mesmas matrizes de instância, deslocada no vértice pela
+ * conta de `sim/relevo.ts`. O chão original continua lá embaixo, com a cor que
+ * já tinha; a casca é quem levanta e recebe a luz.
+ *
+ * Por que duplicar a malha em vez de deslocar o chão:
+ *
+ * - o chão tem cor por vértice, patch de nuvem e patch de splat; deslocá-lo
+ *   mudaria a superfície inteira (inclusive as paredes) e o relevo precisa de
+ *   um material próprio para descartar o que não é neve/lama;
+ * - uma cópia com a mesma `geometry` custa uma referência, não 22 mil
+ *   triângulos na memória; o custo é UM draw call.
+ *
+ * O que o patch faz:
+ *
+ * - **vértice**: calcula posição e normal de MUNDO (com `#ifdef USE_INSTANCING`,
+ *   como o `chao_view.ts`), amostra o splat `R`/`G` ali e levanta
+ *   `R·neve + (1 − smoothstep(N))·G·lama`. Paredes (`normalY ≤ 0.55`) não
+ *   levantam: ficam onde estão e o fragmento as descarta.
+ * - **fragmento**: descarta o que não é neve nem lama — e é isso que faz a
+ *   casca desaparecer no chão normal, sem piscar. A neve é `cor_neve` puxada
+ *   para branco pelo grão, com uma faísca rara no pico do grão; a lama é
+ *   `cor_lama` escurecida/clareada pelo grão.
+ * - **textura volumétrica**: depois do `normal_fragment_begin`, a normal é
+ *   perturbada pelas derivadas de tela do grão (`dFdx`/`dFdy`). É o que dá o
+ *   relevo granulado sem normal map, sem UV e sem textura nova: a mesma
+ *   textura de detalhe do chão (128×128, gerada em código).
+ *
+ * A casca usa `polygonOffset` para não brigar com o chão exatamente embaixo
+ * dela (onde o deslocamento é ~0, na borda do descarte): o `factor -2` a puxa
+ * para a câmera no teste de profundidade.
+ *
+ * Números de desenho: `dados/superficie.json` → `visual.volume` (cópia em
+ * `web/src/data/`); a reserva mora em `sim/relevo.ts` (`PADRAO`).
+ */
+
+/** Os uniforms que o chão publica (o mesmo objeto, não uma cópia). */
+export type ChaoUniforms = Record<string, THREE.IUniform>;
+
+export interface Relevo {
+  /** A cópia deslocável da malha do chão (`Mesh` ou `InstancedMesh`). */
+  mesh: THREE.Mesh | THREE.InstancedMesh;
+  /** O splat sobe pelo `chao` (uniformes compartilhados); aqui não há upload. */
+  atualizar(s?: unknown): void;
+}
+
+/** Registro não-array, para as seções do cfg. */
+function registro(v: unknown): Record<string, unknown> | null {
+  return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+}
+
+/**
+ * O cfg de `criarRelevo` é o `dados/superficie.json` INTEIRO (como no chão e na
+ * grama); a seção do relevo mora em `visual.volume`.
+ */
+function volumeDe(cfg: unknown): Volume {
+  const raiz = registro(cfg) ?? {};
+  const visual = registro(raiz.visual) ?? {};
+  return lerVolume(visual.volume);
+}
+
+/**
+ * Bordas do `smoothstep` para o shader. `a == b` é indefinido em GLSL (divisão
+ * por zero), então o par é afastado por um tico — só quando o JSON pedir algo
+ * degenerado.
+ */
+function bordaUniforme([a, b]: [number, number]): [number, number] {
+  if (b > a + 1e-4) return [a, b];
+  const inicio = Math.min(a, 0.999);
+  return [inicio, Math.min(1, inicio + 1e-3)];
+}
+
+/** Canto e tamanho do mundo, com reserva no mesmo lugar do `chao_view.ts`. */
+function origemDoChao(chao: ChaoUniforms): { x0: number; z0: number } {
+  const v = chao?.uChaoOrigem?.value as THREE.Vector2 | undefined;
+  if (v && Number.isFinite(v.x) && Number.isFinite(v.y)) return { x0: v.x, z0: v.y };
+  return { x0: X0, z0: Z0 };
+}
+
+/** A duplicação: mesma geometria, mesmas matrizes, material próprio. */
+function duplicar(
+  fonte: THREE.Mesh | THREE.InstancedMesh,
+  mat: THREE.Material
+): THREE.Mesh | THREE.InstancedMesh {
+  let copia: THREE.Mesh | THREE.InstancedMesh;
+  const instFonte = fonte as THREE.InstancedMesh;
+
+  if (instFonte.isInstancedMesh) {
+    const inst = new THREE.InstancedMesh(fonte.geometry, mat, Math.max(1, instFonte.count));
+    inst.count = instFonte.count;
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < instFonte.count; i++) {
+      instFonte.getMatrixAt(i, m);
+      inst.setMatrixAt(i, m);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    // A esfera de culling é a do chão (o deslocamento é ≤ 0,22 unidade e a
+    // casca cobre o mapa inteiro); sem cópia, o InstancedMesh teria de
+    // recalcular a cada matriz — e a matriz não muda.
+    inst.boundingSphere = instFonte.boundingSphere ? instFonte.boundingSphere.clone() : null;
+    if (!inst.boundingSphere) inst.computeBoundingSphere();
+    inst.frustumCulled = instFonte.frustumCulled;
+    copia = inst;
+  } else {
+    const mesh = new THREE.Mesh(fonte.geometry, mat);
+    mesh.position.copy(fonte.position);
+    mesh.quaternion.copy(fonte.quaternion);
+    mesh.scale.copy(fonte.scale);
+    mesh.frustumCulled = fonte.frustumCulled;
+    copia = mesh;
+  }
+
+  // `visible` preservado: cena escondida não deixa casca solta no ar.
+  copia.visible = fonte.visible;
+  copia.name = 'relevo';
+  copia.castShadow = false;
+  copia.receiveShadow = true;
+  copia.renderOrder = fonte.renderOrder;
+  return copia;
+}
+
+// --- shader ----------------------------------------------------------------
+
+const VERTICE_DECL = `uniform sampler2D tSplat;
+uniform vec2 uChaoOrigem;
+uniform vec2 uChaoTam;
+uniform float uRelevoNeve;
+uniform float uRelevoLama;
+uniform vec2 uRelevoBordaN;
+uniform vec2 uRelevoBordaL;
+varying vec2 vRelevoXZ;
+varying float vRelevoR;
+varying float vRelevoG;
+varying float vRelevoUp;
+`;
+
+/**
+ * Depois do `begin_vertex`: posição e normal de MUNDO da casca, o splat nesse
+ * ponto e o deslocamento. `transformed` ainda é espaço local (o
+ * `instanceMatrix` só entra no `project_vertex`), então o deslocamento em
+ * unidade de mundo é dividido pela escala Y da instância — o chão tem matriz
+ * identidade, mas a conta fica certa para qualquer cena.
+ */
+const VERTICE_CODIGO = `#include <begin_vertex>
+      mat4 relevoMatriz = modelMatrix;
+      vec3 relevoNormal = objectNormal;
+      #ifdef USE_INSTANCING
+        relevoMatriz = modelMatrix * instanceMatrix;
+        relevoNormal = mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal;
+      #endif
+      vec4 relevoMundo = relevoMatriz * vec4(transformed, 1.0);
+      vec3 relevoN = normalize(relevoNormal);
+      vRelevoXZ = relevoMundo.xz;
+      vRelevoUp = relevoN.y;
+
+      vec2 relevoUv = (relevoMundo.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001));
+      vec4 relevoSp = texture2D(tSplat, relevoUv);
+      vRelevoR = relevoSp.r;
+      vRelevoG = relevoSp.g;
+
+      // Só face para cima levanta. A parede vertical fica onde está e o
+      // fragmento a descarta (senão ela sairia do lugar e abriria buraco).
+      if (vRelevoUp > 0.55) {
+        float relevoCobreN = smoothstep(uRelevoBordaN.x, uRelevoBordaN.y, relevoSp.r);
+        float relevoAltura = relevoSp.r * uRelevoNeve + (1.0 - relevoCobreN) * relevoSp.g * uRelevoLama;
+        float relevoEscalaY = 1.0;
+        #ifdef USE_INSTANCING
+          relevoEscalaY = max(length(instanceMatrix[1].xyz), 1e-4);
+        #endif
+        transformed.y += relevoAltura / relevoEscalaY;
+      }`;
+
+const FRAGMENTO_DECL = `uniform sampler2D tDetalhe;
+uniform vec2 uRelevoBordaN;
+uniform vec2 uRelevoBordaL;
+uniform float uRelevoGrao;
+uniform float uRelevoBump;
+uniform float uRelevoBrilho;
+uniform vec3 uRelevoCorNeve;
+uniform vec3 uRelevoCorLama;
+varying vec2 vRelevoXZ;
+varying float vRelevoR;
+varying float vRelevoG;
+varying float vRelevoUp;
+`;
+
+/**
+ * No `clipping_planes_fragment` (cedo no `main`, antes de qualquer luz): o
+ * descarte da casca e a única amostra do detalhe, reaproveitada pela cor e
+ * pelo bump. `cobreN + cobreL < 0.02` é a borda do descarte: sem isso a casca
+ * pintaria o chão normal de branco.
+ */
+const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
+      float relevoCobreN = smoothstep(uRelevoBordaN.x, uRelevoBordaN.y, vRelevoR);
+      float relevoCobreL = smoothstep(uRelevoBordaL.x, uRelevoBordaL.y, vRelevoG) * (1.0 - relevoCobreN);
+      if (vRelevoUp < 0.55 || (relevoCobreN + relevoCobreL < 0.02)) discard;
+      float relevoGrao = texture2D(tDetalhe, vRelevoXZ * uRelevoGrao).r;`;
+
+/**
+ * Textura volumétrica: a normal (de vista, como o Lambert espera) é perturbada
+ * pelas derivadas de tela do grão. Não é normal map, não gasta UV e usa a
+ * MESMA textura de detalhe do chão: é o grão que vira relevo.
+ */
+const FRAGMENTO_NORMAL = `#include <normal_fragment_begin>
+      normal = normalize(normal + vec3(dFdx(relevoGrao), dFdy(relevoGrao), 0.0) * uRelevoBump);`;
+
+/**
+ * No `color_fragment`: a neve é `cor_neve` puxada para branco pelo grão, com
+ * faísca rara no pico; a lama é `cor_lama` escurecida/clareada pelo grão. O
+ * material nasce branco e sem cor por vértice, então multiplicar é pintar.
+ * O peso entre as duas é a cobertura (a neve ganha onde cobre).
+ */
+const FRAGMENTO_COR = `#include <color_fragment>
+      vec3 relevoCorNeve = mix(uRelevoCorNeve, vec3(1.0), relevoGrao * 0.5);
+      float relevoFaisca = pow(max(0.0, relevoGrao - 0.9) * 10.0, 3.0) * uRelevoBrilho;
+      relevoCorNeve += vec3(relevoFaisca);
+      vec3 relevoCorLama = uRelevoCorLama * (0.8 + 0.4 * relevoGrao);
+      float relevoMistura = relevoCobreN / max(relevoCobreN + relevoCobreL, 1e-3);
+      diffuseColor.rgb *= mix(relevoCorLama, relevoCorNeve, relevoMistura);`;
+
+/**
+ * Cria a casca de relevo em cima de `fonte` (o `InstancedMesh` do chão, na cena
+ * detalhada, ou o `Mesh` do terreno gerado). `chao` são os uniforms VIVOS do
+ * `chao_view.ts`: splat, detalhe, canto e tamanho entram por REFERÊNCIA — o
+ * upload do splat continua sendo um só.
+ */
+export function criarRelevo(
+  fonte: THREE.Mesh | THREE.InstancedMesh,
+  chao: ChaoUniforms,
+  cfg: unknown,
+  nuvens?: NuvensUniforms
+): Relevo {
+  const v = volumeDe(cfg);
+  const origem = origemDoChao(chao);
+  const bordaN = bordaUniforme(v.neve_borda);
+  const bordaL = bordaUniforme(v.lama_borda);
+
+  const uniforms: Record<string, THREE.IUniform> = {
+    // Do chão, por referência: nada é copiado nem recriado aqui.
+    tSplat: chao.tSplat ?? { value: null },
+    tDetalhe: chao.tDetalhe ?? { value: null },
+    uChaoOrigem: chao.uChaoOrigem ?? { value: new THREE.Vector2(origem.x0, origem.z0) },
+    uChaoTam: chao.uChaoTam ?? { value: new THREE.Vector2(LARGURA, ALTURA) },
+    uRelevoNeve: { value: v.neve_altura },
+    uRelevoLama: { value: v.lama_altura },
+    uRelevoBordaN: { value: new THREE.Vector2(bordaN[0], bordaN[1]) },
+    uRelevoBordaL: { value: new THREE.Vector2(bordaL[0], bordaL[1]) },
+    uRelevoGrao: { value: v.grao },
+    uRelevoBump: { value: v.relevo },
+    uRelevoBrilho: { value: v.brilho_neve },
+    uRelevoCorNeve: { value: new THREE.Vector3(v.cor_neve[0], v.cor_neve[1], v.cor_neve[2]) },
+    uRelevoCorLama: { value: new THREE.Vector3(v.cor_lama[0], v.cor_lama[1], v.cor_lama[2]) },
+  };
+
+  // Material PRÓPRIO: branco (a cor vem do patch), sem cor por vértice e sem
+  // cor de instância (a casca pinta neve/lama, não herda a grama por baixo).
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  mat.name = 'relevo';
+  // No chão exatamente embaixo da casca (borda do descarte, deslocamento ~0)
+  // o teste de profundidade empataria; o offset puxa a casca para a câmera.
+  mat.polygonOffset = true;
+  mat.polygonOffsetFactor = -2;
+  mat.polygonOffsetUnits = -2;
+
+  // A casca também recebe a sombra de nuvem do chão: sem isso, sob nuvem a
+  // neve ficaria mais clara que o terreno ao redor. O patch de nuvens entra
+  // ANTES (na `color_fragment`) e o da casca encadeia por cima.
+  if (nuvens) comSombraDeNuvens(mat, nuvens);
+  const anterior = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    anterior?.call(mat, shader, renderer);
+    for (const nome of Object.keys(uniforms)) shader.uniforms[nome] = uniforms[nome];
+    shader.vertexShader = VERTICE_DECL + shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', VERTICE_CODIGO);
+    shader.fragmentShader = FRAGMENTO_DECL + shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <clipping_planes_fragment>',
+      FRAGMENTO_DESCARTE
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      FRAGMENTO_NORMAL
+    );
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', FRAGMENTO_COR);
+  };
+  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
+  mat.customProgramCacheKey = () => `${chaveAnterior}|relevo`;
+
+  const mesh = duplicar(fonte, mat);
+
+  const atualizar = (_s?: unknown): void => {
+    // Nada a subir: o splat é o MESMO objeto do chão e sobe em
+    // `chao.atualizar`. O método existe para o `World` tratar a casca como as
+    // outras camadas sem abrir exceção no laço.
+  };
+
+  return { mesh, atualizar };
+}

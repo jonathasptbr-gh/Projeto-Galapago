@@ -207,10 +207,11 @@ preferida, sem apagar nenhuma camada existente — senão P27 perde a base.
 
 ## 5. Superfície do terreno
 
-O chão de hoje é `Solo_continuo` (22 816 triângulos, `MeshLambertMaterial`
-com cor por vértice, um material para todo o chão). Ele não é "liso por
-falta de ideia": é liso porque não tem textura nenhuma. Esta seção resolve
-isso sem trocar a malha e sem quebrar a leitura low-poly.
+O chão é `Solo_continuo` (22 816 triângulos, `MeshLambertMaterial` com cor
+por vértice, um material para todo o chão). Na C4 ele deixou de ser cor
+chapada; na C5 ganhou cerdas 3D e, na C6, uma casca de relevo que levanta a
+neve e a lama. A malha do chão continua a mesma — o que muda é o que é
+desenhado por cima dela.
 
 ### 5.1 Duas camadas, uma malha
 
@@ -347,6 +348,8 @@ coisa no ar" e cada sistema custa um shader a mais para calibrar no aparelho.
 | `web/src/chao_view.ts` | material do chão: detalhe + splat + máscara de grama (liga em `world.ts` e em `world_gen.ts`) |
 | `web/src/folhagem_view.ts` | copas: paleta da estação, queda de folha, neve e brilho de chuva |
 | `web/src/grama_view.ts` | cerdas 3D (abrem caminho na pegada) e flores da primavera |
+| `web/src/relevo_view.ts` | casca de relevo da neve/lama (malha do chão duplicada) |
+| `web/src/sim/relevo.ts` | altura/cobertura da neve e da lama — puro, com teste |
 | `web/src/sim/folhagem.ts` | paleta por estação, neve nas copas e molhado — puro, com teste |
 | `web/src/sim/vegetacao.ts` | máscara de grama, sementes de tufos e flores — puro, com teste |
 | `web/src/main.ts` | avança tempo/clima/superfície no laço, liga as views |
@@ -377,7 +380,7 @@ Cada fatia cabe numa sessão e termina com `tools/testes.sh` verde. A ordem
 | **C3 — Partículas** ✔ | `particulas_view.ts` + qualidade | chuva, neve e folhas visíveis e dirigidas; sob copa chove menos; fps no alvo no aparelho |
 | **C4 — Superfície** ✔ | `superficie.ts`, `chao_view.ts`, textura de detalhe e splat, neve/trilha/degelo/umidade | grama lê como grama; neve acumula e a pisada desenha trilha; degelo na primavera; chuva escurece; fps no alvo |
 | **C5 — Folhagem e grama** ✔ | paleta das copas por estação, queda de folha, neve nas copas, brilho de chuva, grama 3D com flores | outono/inverno mudam a mata; a grama abre caminho em vez de virar terra; fps no alvo |
-| **C6 — Volume de neve e lama** | camada de relevo sobre o chão (neve/lama com espessura) | a neve e a lama têm volume, não só cor; fps no alvo |
+| **C6 — Volume de neve e lama** ✔ | casca de relevo (malha do chão duplicada) com espessura, grão e faísca | a neve e a lama têm volume, não só cor; fps no alvo |
 
 Custo: C1 **M** (entregue), C2 **M** (entregue), C3 **S/M** (entregue),
 C4 **G** (entregue — era a única com risco real de shader no celular),
@@ -640,11 +643,33 @@ linkando** num WebGL2 com SwiftShader, sem `Shader Error` e com
 - Provado localmente: 292 testes, build, e os três programas (chão, grama,
   flor) compilando/linkando em WebGL2 com `gl.getError() = 0`.
 
-### 8.13 O que falta do pedido de volume
+### 8.13 C6 — volume de neve e lama (entregue em 2026-11-30)
 
-A neve e a lama **volumétricas** (camada de relevo com espessura) são a C6;
-até lá o chão tem cor de neve e a trilha, mas a espessura ainda não levanta
-geometria. O que já é volume: as cerdas de grama, que abrem caminho.
+- **Casca de relevo**: uma cópia da malha do chão (mesma `geometry`, mesmas
+  matrizes; 22,8 mil triângulos, **1 draw call**) deslocada no vértice por
+  `R·0,22 + (1−cobreNeve)·G·0,05` unidades — só nas faces de topo. Paredes e
+  fundo são descartados no fragmento, antes da luz.
+- **Textura volumétrica**: o grão do chão (a mesma textura de detalhe) vira
+  **bump** pelas derivadas de tela (`dFdx/dFdy`) depois do
+  `normal_fragment_begin`, e a neve funda ganha uma faísca rara. É o que a
+  casca tem de "volumétrico" sem normal map, UV ou asset novo.
+- **Neve cobre a lama**: `cobreNeve`/`cobreLama` são complementares (as bordas
+  são as mesmas do JSON), então a casca levanta uma coisa OU outra, nunca soma.
+- **Sombra de nuvem**: a casca recebe o mesmo patch de nuvem do chão; sem isso,
+  sob nuvem a neve ficaria mais clara que o terreno em volta.
+- **O chão continua embaixo**: a cor de neve/umidade do `chao_view` segue lá,
+  então a borda da casca não tem buraco — só a espessura começa.
+- Provado: 304 testes, build, e os quatro programas (chão Mesh/Instanced,
+  casca Mesh/Instanced) compilando/linkando com `gl.getError() = 0`.
+- Limitações registradas: overdraw da casca (medir fps no aparelho), a borda do
+  descarte é a região mais sensível a micro z-fight (mitigada por
+  `polygonOffset`), e a casca não recebe a tinta sazonal (só a sombra de nuvem).
+
+### 8.14 O que falta do pedido de volume
+
+Nada de estrutura: neve, lama, cerdas e flores estão no jogo. O que fica para o
+aparelho é **gosto e fps** (alturas, bordas e cores no `visual.volume`) e a
+grama em células de planalto/rampa, que hoje nasce no nível do chão.
 
 ## 9. Testes
 
@@ -667,6 +692,9 @@ geometria. O que já é volume: as cerdas de grama, que abrem caminho.
   neve nas copas só no frio (com degelo), molhado com inércia, sem NaN.
 - `vegetacao.test.ts` (11): máscara de grama 46×62 só em `,`, sementes
   determinísticas dentro da célula, flores só na grama, reserva do cfg.
+- `relevo.test.ts` (12): altura 0 no seco, neve domina a lama, bordas
+  complementares, entrada absurda sem NaN, reserva × JSON e a injeção da casca
+  no fonte real do Lambert.
 - `world_gen.test.ts`: continua valendo — o material novo não muda geometria.
 
 Prova visual é do operador no aparelho: o ambiente local não rasteriza WebGL
@@ -719,7 +747,7 @@ nível fixo. Clima e superfície são **leitura** dessas regras, não substituto
 | C3 — partículas | entregue (chuva, neve, folhas; AUTO por fps) |
 | **C4 — superfície do chão** | **entregue em 2026-11-29** — falta a leitura de fps no aparelho |
 | **C5 — folhagem e grama** | **entregue em 2026-11-30** — falta a leitura de fps no aparelho |
-| C6 — volume de neve e lama | próxima |
+| **C6 — volume de neve e lama** | **entregue em 2026-11-30** — falta a leitura de fps no aparelho |
 
 Já publicado: relógio de 24 min por dia (1×), ano de 44 h 48 min, lua com fase,
 clima com 3–5 segmentos por dia, chuva/neve/folhas, nuvens com sombra móvel,

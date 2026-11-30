@@ -840,6 +840,7 @@ async function boot(): Promise<void> {
       superficie,
       chao: world.chao,
       grama: world.grama,
+      relevo: world.relevo,
       folhagem: world.folhagem,
       get cameraAuto() {
         return cameraAuto;

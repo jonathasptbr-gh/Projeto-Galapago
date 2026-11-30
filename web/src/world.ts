@@ -5,6 +5,7 @@ import { MAP, larguraRio, rioX, startLocal } from './data';
 import { criarNuvens, comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { criarChao, type Chao } from './chao_view';
 import { criarGrama, type Grama } from './grama_view';
+import { criarRelevo, type Relevo } from './relevo_view';
 import { aplicarFolhagem, criarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import superficieJson from './data/superficie.json';
 import folhagemJson from './data/folhagem.json';
@@ -55,6 +56,8 @@ export interface World {
   grama: Grama;
   /** Folhagem: paleta da estação + neve nas copas + brilho de chuva. */
   folhagem: UniformesFolhagem;
+  /** Casca de relevo: cópia do chão levantada pela neve e pela lama. */
+  relevo?: Relevo;
   start: [number, number];
   updateSun(focus: THREE.Vector3): void;
   setWolfAt(x: number, z: number): void;
@@ -527,6 +530,9 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
   const geoCache = new Map<string, THREE.BufferGeometry>();
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
+  // O chão é o batch `Solo_continuo` (matriz identidade, 1 instância); se a
+  // cena não tiver esse nome, o primeiro batch que usa o `groundMat`.
+  let chaoMesh: THREE.InstancedMesh | undefined;
 
   for (const batch of cena.batches) {
     if (!batch.visivel) continue;
@@ -565,7 +571,17 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
     inst.frustumCulled = true;
     inst.computeBoundingSphere();
     group.add(inst);
+    if (cat === 'ground' && mat === groundMat) {
+      if (!chaoMesh || batch.malha === 'Solo_continuo') chaoMesh = inst;
+    }
   }
+
+  // RELEVO VOLUMÉTRICO (C6): uma CÓPIA da malha do chão (mesma geometria e as
+  // mesmas matrizes de instância) com um material próprio que levanta a neve e
+  // a lama no vértice e descarta o resto no fragmento. Um draw call; o chão
+  // original continua desenhando a cor por baixo.
+  const relevo = chaoMesh ? criarRelevo(chaoMesh, chao.uniforms, superficieJson, nuvens) : undefined;
+  if (relevo) group.add(relevo.mesh);
 
   const water = makeWater(scene);
   const path = makePath(scene);
@@ -598,6 +614,7 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
     chao,
     grama,
     folhagem,
+    relevo,
     start: [sx, sz],
     updateSun,
     setWolfAt(x: number, z: number) {
