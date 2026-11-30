@@ -32,7 +32,7 @@
   {"id": "nublado", "rotulo": "NUBLADO", "estado": "nublado", "estacao": 2, "hora": 11},
   {"id": "chuva", "rotulo": "CHUVA", "estado": "chuva", "estacao": 0, "hora": 14},
   {"id": "tempestade", "rotulo": "TEMPESTADE", "estado": "tempestade", "estacao": 1, "hora": 17},
-  {"id": "ventania", "rotulo": "VENTANIA", "estado": "ventania", "estacao": 3, "hora": 15},
+  {"id": "ventania", "rotulo": "VENTANIA", "estado": "ventania", "estacao": 2, "hora": 15},
   {"id": "neblina", "rotulo": "NEBLINA", "estado": "neblina", "estacao": 3, "hora": 6},
   {"id": "neve", "rotulo": "NEVE", "estado": "chuva", "estacao": 3, "hora": 7, "frio_c": -5}
  ]

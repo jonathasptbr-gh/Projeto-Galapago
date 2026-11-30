@@ -99,8 +99,9 @@ telhado, ponte e arco.
   **clima** existe desde a C2 (céu, luz, névoa e vento reagindo; neve pela
   temperatura) e as **partículas** de chuva, neve e folhas desde a C3. Falta
   a **superfície** do chão (C4): neve acumulada, trilha e chão molhado.
-- A vegetação BALANÇA com o vento ([`vento`](vento.md)) e o riacho CORRE e
-  molha ([`agua`](agua.md)). A água ainda não empurra/atrasa a criatura nem
+- A vegetação BALANÇA com o vento ([`vento`](vento.md)) — e no vento forte o
+  **tronco** também verga no topo — e o riacho CORRE e molha
+  ([`agua`](agua.md)). A água ainda não empurra/atrasa a criatura nem
   apaga fogo; o vau continua o único jeito de atravessar.
 - Afinidade alterando o movimento (P4).
 - Pulo com física de pouso (hoje cair na água é só "precisa de outro pulo").

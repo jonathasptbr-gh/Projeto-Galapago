@@ -500,8 +500,11 @@ function loop(now: number): void {
     // O clima escala a base do campo; as fontes de habilidade somam por cima.
     vento.ambiente = climaAgora?.vento ?? 1;
     const u = vento.uniformizar({ x: X0 + corpo.pos.x / PX, y: Z0 + corpo.pos.y / PX });
+    // A frente de rajada entra na força visual: é ela que faz a copa (e agora
+    // o tronco) dar aquele empurrão a cada tantos segundos.
+    const rajada = u.frente_forca * 1.2 * (0.7 + 0.5 * (climaAgora?.vento ?? 1));
     world.wind.dir.value.set(u.direcao.x, u.direcao.y);
-    world.wind.force.value = u.forca;
+    world.wind.force.value = u.forca + rajada;
     world.wind.time.value = u.tempo;
   }
   if (particulas && tempo && climaAgora && ceu && world) {

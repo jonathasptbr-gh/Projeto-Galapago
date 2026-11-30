@@ -294,9 +294,9 @@ calculada no shader, não em JS):
 
 | sistema | forma | teto | quando |
 |---|---|---|---|
-| chuva | `LineSegments` (risco curto e fino) | 420 | chuva líquida |
+| chuva | `LineSegments` (risco curto e fino) | 700 | chuva líquida, densidade pela precipitação |
 | neve | `Points` com deriva e gingado | 900 | neve |
-| folhas | `Points` com textura de folha girando | 140 | outono (muito), primavera (flor), verão (quase nada), inverno (nada) |
+| folhas | `Points` com textura de folha girando | 600 | outono (muito), primavera (flor), verão (quase nada), inverno (nada) |
 
 O pólen/poeira da primavera ficou para depois: as folhas já cobrem o "tem
 coisa no ar" e cada sistema custa um shader a mais para calibrar no aparelho.
@@ -459,6 +459,24 @@ Depois da C3, no aparelho:
   quase silhueta.
 - **Chuva**: a inclinação do vento foi limitada (deriva 0,3): o traço fica
   quase vertical mesmo em tempestade; a neve continua derivando.
+
+### 8.7 Chuva com peso e ventania que verga (entregue em 2026-11-29)
+
+- **Chuva com densidade variável**: a contagem segue a precipitação líquida
+  direto (garoa 0,2 · chuva 0,55 · tempestade 0,95) sobre um teto de 700
+  riscos, e o próprio risco muda com a intensidade (mais comprido e mais
+  rápido na tempestade). Medido no jogo: 458 riscos numa chuva e 700 na
+  tempestade.
+- **Folhas na ventania**: a densidade cresce com o vento (outono calmo ~390,
+  vendaval 600), e o vendaval aumenta o desvio, o rodopio e a queda. O botão
+  **VENTANIA** passou a levar ao **outono**, que é onde há folhas no ar.
+- **Tronco verga**: a casca ganhou um shader; acima de ~0,45 de força visual o
+  topo do tronco se curva na direção do vento (a direção do mundo é levada ao
+  espaço local pela matriz da instância, senão cada tronco vergaria para o
+  lado da própria rotação). A frente de rajada agora entra na força visual, e é
+  ela que dá o empurrão a cada ~10 s. Medido: força 0,56 → 1,44 numa ventania.
+  Limite conhecido: a **sombra** do tronco não acompanha a curva (o passe de
+  sombra usa outro material); com 0,3 de amplitude não aparece.
 
 ## 9. Testes
 

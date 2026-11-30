@@ -25,13 +25,23 @@ describe('intensidade das partículas', () => {
   });
 
   it('chuva forte satura e não vira neve', () => {
-    const i = intensidadesDe(clima({ chuva: 0.8, neve: 0, precipitacao: 0.8 }), 2);
-    expect(i.chuva).toBe(1);
+    const i = intensidadesDe(clima({ chuva: 0.95, neve: 0, precipitacao: 0.95 }), 2);
+    expect(i.chuva).toBeCloseTo(1, 6);
     expect(i.neve).toBe(0);
   });
 
+  it('a densidade da chuva acompanha a precipitação (chuva < tempestade)', () => {
+    const chuva = intensidadesDe(clima({ chuva: 0.55 }), 0).chuva;
+    const tempestade = intensidadesDe(clima({ chuva: 0.95 }), 0).chuva;
+    const garoa = intensidadesDe(clima({ chuva: 0.2 }), 0).chuva;
+    expect(garoa).toBeLessThan(chuva);
+    expect(chuva).toBeLessThan(tempestade);
+    expect(tempestade).toBeCloseTo(1, 6);
+    expect(chuva).toBeGreaterThan(0.5);
+  });
+
   it('neve vem do canal sólido e é independente da chuva', () => {
-    const i = intensidadesDe(clima({ chuva: 0, neve: 0.3, precipitacao: 0.3 }), 3);
+    const i = intensidadesDe(clima({ chuva: 0, neve: 0.49, precipitacao: 0.49 }), 3);
     expect(i.neve).toBeCloseTo(0.5, 6);
     expect(i.chuva).toBe(0);
   });

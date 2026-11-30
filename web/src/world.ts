@@ -105,6 +105,40 @@ function makeGeometry(data: MeshData): THREE.BufferGeometry {
   return g;
 }
 
+/**
+ * Casca (troncos): parada até o vento passar de um limiar; daí o tronco se
+ * curva no topo, na direção do vento. A direção vem do mundo e é levada para o
+ * espaço local pela matriz da instância (senão cada tronco curvaria para o
+ * lado da sua própria rotação). Vale para a cena detalhada (`world.ts`); o
+ * gerador (`world_gen.ts`) ainda desenha tronco rígido.
+ */
+function makeBarkMaterial(wind: WindUniforms): THREE.MeshLambertMaterial {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uVentoTime = wind.time;
+    shader.uniforms.uVentoDir = wind.dir;
+    shader.uniforms.uVentoForca = wind.force;
+    shader.vertexShader =
+      'uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\n' + shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        mat3 rotBase = mat3(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
+        vec3 dMundo = vec3(uVentoDir.x, 0.0, uVentoDir.y);
+        vec3 local = vec3(dot(rotBase[0], dMundo), dot(rotBase[1], dMundo), dot(rotBase[2], dMundo));
+        vec2 dirVento = length(local.xz) > 0.0001 ? normalize(local.xz) : vec2(0.0);
+        float alturaVento = clamp(position.y / 6.0, 0.0, 1.0);
+        float forcaVento = max(0.0, uVentoForca - 0.45) * 0.3;
+        float ondaVento = 0.75 + 0.25 * sin(uVentoTime * 1.1 + position.x * 0.8 + position.z * 0.6);
+        transformed.xz += dirVento * (alturaVento * alturaVento) * forcaVento * ondaVento;
+      #endif`
+    );
+  };
+  mat.customProgramCacheKey = () => 'casca-vento';
+  return mat;
+}
+
 function makeLeafMaterial(wind: WindUniforms, amp: number, height: number): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({
     vertexColors: true,
@@ -366,7 +400,7 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
   };
 
   const groundMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const barkMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const barkMat = makeBarkMaterial(wind);
   const leafTree = makeLeafMaterial(wind, 0.55, 9);
   const leafUnder = makeLeafMaterial(wind, 0.45, 2.2);
   const leafGrass = makeLeafMaterial(wind, 0.5, 0.9);

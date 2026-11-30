@@ -119,11 +119,13 @@ export function coberturaDeCopa(
  */
 export function intensidadesDe(clima: EstadoClima, estacao: number): Intensidades {
   const lim = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
-  const chuva = lim((clima.chuva - 0.05) / 0.55);
-  const neve = lim((clima.neve - 0.05) / 0.5);
+  // A chuva segue a precipitação LÍQUIDA direto: garoa 0,2, chuva 0,55,
+  // tempestade 0,95 — é o que dá a variação de densidade entre os climas.
+  const chuva = lim((clima.chuva - 0.03) / 0.92);
+  const neve = lim((clima.neve - 0.03) / 0.92);
   const base = [0.35, 0.08, 1, 0][((estacao % 4) + 4) % 4] ?? 0;
-  const vento = lim(clima.vento / 1.8);
-  return { chuva, neve, folhas: lim(base * (0.55 + 0.45 * vento)) };
+  const vento = lim(clima.vento / 2.2);
+  return { chuva, neve, folhas: lim(base * (0.45 + 0.75 * vento)) };
 }
 
 function num(v: unknown, padrao: number): number {
@@ -307,6 +309,13 @@ export class Particulas {
     this.aplicar(this.neve, inten.neve * (1 - 0.35 * copa), this.cfg.neve.limiar, 1);
     this.aplicar(this.folhas, inten.folhas, 0.02, 1);
 
+    // Ventania: a folha voa mais — mais desvio, mais rodopio e queda mais
+    // rápida (senão ela só balança no lugar).
+    const ventoForca = Math.min(1.5, Math.max(0, (clima.vento - 0.4) / 1.2));
+    const uFolhas = this.folhas.mat.uniforms;
+    uFolhas.uVentoForca.value = ventoForca;
+    uFolhas.uQueda.value = this.cfg.folhas.queda * (0.85 + 0.6 * ventoForca);
+
     const luzForca = Math.min(1, Math.max(this.luz.r, this.luz.g, this.luz.b));
     for (const sis of [this.chuva, this.neve, this.folhas]) {
       const u = sis.mat.uniforms;
@@ -327,7 +336,8 @@ export class Particulas {
   }
 
   private aplicar(sis: Sistema, intensidade: number, limiar: number, porParticula: number): void {
-    const n = Math.round(sis.max * Math.max(0, Math.min(1, intensidade)) * this.escala);
+    const i = Math.max(0, Math.min(1, intensidade));
+    const n = Math.round(sis.max * i * this.escala);
     const visivel = n >= 2 && intensidade > limiar;
     sis.mesh.visible = visivel;
     if (visivel) {
@@ -335,7 +345,13 @@ export class Particulas {
       geo.setDrawRange(0, n * porParticula);
     }
     const base = sis === this.chuva ? this.cfg.chuva.opacidade : sis === this.neve ? this.cfg.neve.opacidade : this.cfg.folhas.opacidade;
-    sis.mat.uniforms.uOpacidade.value = base * Math.min(1, 0.25 + 0.75 * intensidade);
+    sis.mat.uniforms.uOpacidade.value = base * Math.min(1, 0.25 + 0.75 * i);
+    // Na tempestade o risco fica mais comprido e cai mais rápido: densidade
+    // sozinha não passa "chuva pesada".
+    if (sis === this.chuva) {
+      sis.mat.uniforms.uComprimento.value = this.cfg.chuva.comprimento * (0.75 + 0.6 * i);
+      sis.mat.uniforms.uQueda.value = this.cfg.chuva.queda * (0.85 + 0.3 * i);
+    }
   }
 
   private pintarFolhas(estacao: number): void {
@@ -552,6 +568,7 @@ export class Particulas {
         uQueda: { value: queda },
         uTamanho: { value: tamanho },
         uOpacidade: { value: this.cfg.folhas.opacidade },
+        uVentoForca: { value: 1 },
         uVento: { value: new THREE.Vector2() },
         uLuz: { value: new THREE.Color(1, 1, 1) },
         uLuzForca: { value: 1 },
@@ -566,6 +583,7 @@ export class Particulas {
         uniform float uQueda;
         uniform float uTamanho;
         uniform float uOpacidade;
+        uniform float uVentoForca;
         uniform vec2 uVento;
         uniform vec3 uLuz;
         uniform float uLuzForca;
@@ -577,12 +595,13 @@ export class Particulas {
           float ciclo = topo + 0.3;
           float y = topo - mod(aFase * ciclo + uTempo * uQueda, ciclo);
           float s = aFase * 6.2831853;
+          float balanco = 0.55 + 0.7 * uVentoForca;
           vec3 p = vec3(
-            aBase.x + sin(uTempo * 0.9 + s) * 0.55 + uVento.x * 0.3,
+            aBase.x + sin(uTempo * 0.9 + s) * balanco + uVento.x * (0.3 + 0.6 * uVentoForca),
             y,
-            aBase.z + cos(uTempo * 0.7 + s * 1.7) * 0.55 + uVento.y * 0.3
+            aBase.z + cos(uTempo * 0.7 + s * 1.7) * balanco + uVento.y * (0.3 + 0.6 * uVentoForca)
           );
-          vAng = uTempo * aGiro + s;
+          vAng = uTempo * aGiro * (1.0 + uVentoForca) + s;
           vCorP = aCor * uLuz * (0.08 + 0.92 * uLuzForca * uLuzForca);
           vAlpha = uOpacidade;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
