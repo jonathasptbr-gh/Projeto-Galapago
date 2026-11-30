@@ -60,7 +60,7 @@ export interface World {
   grama: Grama;
   /** Folhagem: paleta da estação + neve nas copas + brilho de chuva. */
   folhagem: UniformesFolhagem;
-  /** Oclusão: cone no íntimo e cilindro no eixo da câmera no afastado (copa/casca). */
+  /** Oclusão: um cone no eixo da câmera, mais curto no afastado (copa/casca). */
   oclusao: UniformesOclusao;
   /** Casca de relevo: cópia do chão levantada pela neve e pela lama. */
   relevo?: Relevo;
@@ -537,7 +537,7 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
     leafUnder,
     leafGrass,
   };
-  // OCLUSÃO (cone no íntimo + cilindro no eixo da câmera no afastado):
+  // OCLUSÃO (um cone no eixo da câmera, mais curto no zoom afastado):
   // encadeada por ÚLTIMO, depois do vento, da folhagem e da neve. Só os
   // números de `camera3d.json` → `clareira` entram; a tabela decide quem
   // recebe: só copa e casca. Vegetação baixa fica de fora.

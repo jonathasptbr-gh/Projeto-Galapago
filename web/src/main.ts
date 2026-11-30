@@ -543,11 +543,11 @@ function syncViews(dt: number): void {
   }
   rig.elasticFollow(fx, fy, fz, dt);
   atualizarCameraAuto(dt);
-  // CLAREIRA NO EIXO DA CÂMERA (2026-12-01): a câmera e o animal definem o eixo
-  // do cilindro do zoom afastado (o mesmo do cone); o raio sai da altura
-  // (2,4 no afastado, 4,0 no íntimo) multiplicado pelo peso do zoom, então o
-  // buraco abre e fecha suave sem máscara, textura ou upload. A posição vem
-  // depois do `elasticFollow`/giro para o quadro usar a câmera que vai desenhar.
+  // CONE DE OCLUSÃO (2026-12-01): a câmera e o animal definem o eixo; o
+  // comprimento sai da altura do zoom — curto no afastado, até a câmera no
+  // íntimo (ver `alcanceClareira`) — e é um uniform por quadro, sem máscara,
+  // textura ou upload. A posição vem depois do `elasticFollow`/giro para o
+  // quadro usar a câmera que vai desenhar.
   atualizarOclusao(
     world.oclusao,
     rig.height,

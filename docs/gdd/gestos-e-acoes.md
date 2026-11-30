@@ -58,34 +58,30 @@ arbitragem segura comprovada.
 - **Distância mínima para girar escala com o zoom**:
   `distanciaMinimaCameraAuto(altura)` vai de **10 px** na altura 8 a **56 px** na
   25 (linear) — no zoom próximo, caminhos curtos já viram a câmera.
-- **Cone no zoom próximo (inalterado)**: o cone de antes, que estava bom e
-  continua idêntico. Nasce no animal e abre por ângulo `raio =
-  max(cone_raio_min; tan(25°)·max(0; distância − cone_folga))`; a força é
-  `smoothstep(0,55; 0,95; t)` (t = (25−altura)/17). Descarta por dither — é o
-  sistema do zoom íntimo.
-- **Clareira cilíndrica no zoom afastado**: um cilindro no eixo câmera→animal
-  (o MESMO eixo do cone) atravessa a vegetação. O shader mede a distância
-  **perpendicular** do fragmento a esse eixo (`oclusaoPerp`) e, dentro do raio,
-  descarta **todos** os fragmentos: transparência **total**, sem dither, sem
-  máscara, sem textura e sem gradiente espacial, com borda de **corte limpo**
-  (círculo). Como o eixo é o da câmera, o buraco fica centrado na posição do
+- **Cone em TODOS os zooms (2026-12-01)**: o cone do zoom próximo, que estava
+  bom, agora vale também no afastado. Nasce no animal e abre por ângulo `raio =
+  max(cone_raio_min; tan(25°)·max(0; distância − cone_folga))`; a força é a
+  beira suave (`1 − smoothstep(0,7·raio; raio; perpendicular)`) e o descarte é
+  por dither. Como o eixo é animal→câmera, o buraco fica centrado na posição do
   **animal na tela** para qualquer yaw ou pitch — foi o que corrigiu o disco de
   chão aparecendo deslocado para cima do bicho na câmera inclinada.
-- **Entrada suave no tempo**: o raio efetivo é `raioClareira(altura) ·
-  pesoClareira(altura)`, com `pesoClareira = 1 − smoothstep(0,35; 0,70; t)` (1
-  no afastado, 0 no íntimo); como a altura do zoom varia contínua, o buraco
-  abre e fecha junto com o zoom — sem máscara, sem upload, sem dither.
-- **Transição**: o cone vale de t=0,55 a 0,95 e a clareira de 1 a 0 entre 0,35
-  e 0,70; elas se **sobrepõem** de 0,55 a 0,70, então não existe altura do zoom
-  sem nenhuma transparência.
+- **O comprimento é a única diferença**: o cone é CORTADO em
+  `alcance = alcance_far + (distância da câmera − alcance_far)·t`, com
+  t = (25−altura)/17. No afastado (altura 25) ele para em `alcance_far`
+  (**6,0** unidades) — com a abertura de 50°, a ponta fica com ~**2,4** de raio,
+  o tamanho de buraco de antes, agora em forma de cone e com a beira suave. No
+  íntimo (altura 8) o alcance é a própria distância da câmera: o cone chega até
+  ela e é exatamente o aprovado. **Quanto mais zoom, mais longo** — fragmentos
+  além do alcance não entram. Nada de máscara, textura, malha ou reenvio à GPU:
+  o alcance é um uniform por quadro.
 - **Só árvores**: copa (`leafTree`) e casca (`barkMat`). Arbustos, sub-bosque,
   capim e grama **não** recebem; a casca só participa acima de `tronco_min_y`
   (pedra e tronco caído ficam).
-- **Zoom e clareira**: `raio_far` **2,4** (altura 25) → `raio_perto` **4,0**
-  (altura 8). Nada de máscara, textura ou reenvio à GPU: a clareira é uma conta
-  por fragmento no shader.
+- **Zoom e alcance**: `alcance_far` **6,0** (altura 25) → a distância da câmera
+  (altura 8). Nada de máscara, textura ou reenvio à GPU: o cone é uma conta por
+  fragmento no shader.
 - Números em [`dados/camera3d.json`](../../dados/camera3d.json) → `clareira`
-  (`cone_*`, `raio_far`, `raio_perto`, `tronco_min_y`); a conta vive em
+  (`cone_*`, `alcance_far`, `tronco_min_y`); a conta vive em
   `web/src/oclusao_view.ts`.
 
 **Não há efeito de esquiva.** Esquivar é **caminhar**: o tempo lento do desenho

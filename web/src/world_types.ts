@@ -52,7 +52,7 @@ export interface World {
   grama?: Grama;
   /** Folhagem: paleta da estação + neve nas copas + brilho de chuva. */
   folhagem?: UniformesFolhagem;
-  /** Oclusão da vegetação: cone no íntimo e cilindro no eixo da câmera no afastado. */
+  /** Oclusão da vegetação: um cone no eixo da câmera, mais curto no afastado. */
   oclusao?: UniformesOclusao;
   /** Casca de relevo: cópia do chão levantada pela neve e pela lama. */
   relevo?: Relevo;
