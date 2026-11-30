@@ -58,32 +58,34 @@ arbitragem segura comprovada.
 - **Distância mínima para girar escala com o zoom**:
   `distanciaMinimaCameraAuto(altura)` vai de **10 px** na altura 8 a **56 px** na
   25 (linear) — no zoom próximo, caminhos curtos já viram a câmera.
-- **Oclusão no zoom próximo (altura ≤ 15)**: um **cone de 50°** aberto do animal
+- **Oclusão pela linha câmera→animal**: o eixo é o **segmento 3D** entre a
+  câmera e o animal (não um círculo em volta do animal); o que atravessa essa
+  linha some por `discard`, por fragmento.
+- **Corredor em toda a faixa**: um cilindro em volta do segmento, com raio
+  **2,4 no afastado → 4,0 no íntimo** e força **1,0 já no afastado** — o miolo
+  (60% do raio) é **100% transparente**, sem véu nem dither. O contorno é
+  **irregular**, não um círculo: lóbulos de 3, 5 e 8 pontas mais ruído de valor
+  no plano perpendicular ao segmento (`clareira_irregular` 0,45). O raio nunca
+  cai abaixo de **0,7** do raio base: uma reentrância não devolve uma folha na
+  frente do animal.
+- **Orla recortada pelas folhas**: uma máscara 128×128 gerada em código — 90
+  elipses grandes (folhas de 0,27–0,80 unidade na escala 0,35), ladrilhável —
+  decide só a **borda**. O limiar `intensidade · 0,55 · 1,9` sobe com a
+  distância e apaga **folhas inteiras**, então o contorno lê como recortes de
+  folhas abrindo a clareira, não como chuvisco. Afeta copas e troncos altos
+  (acima de 1,0 — pedra e tronco caído ficam).
+- **Cone do zoom próximo (altura ≤ 15)**: um **cone de 50°** aberto do animal
   para a câmera — `raio = max(0,35; tan(25°) · max(0; distância − 0,8))`. A
   folga de 0,8 unidade **atrasa a abertura junto ao corpo**: a 1 unidade o raio
-  fica no piso 0,35, a 3 vale 1,03 e a 10 vale 4,29. O cone vale **por
-  fragmento** (o centro da instância fica no pé da árvore, não servia), então o
-  que atravessa a linha de visão — inclusive galhos laterais perto da câmera —
-  some por dither. A força liga por volta de 15,6 e fica cheia em ~8,9.
-- **Corredor em toda a faixa**: um cilindro em volta do **segmento 3D
-  câmera→animal**, com raio **2,4 no afastado → 4,0 no íntimo** e força
-  **0,80 → 1,0**; a máscara final é `max(cone, corredor)`, então a passagem de
-  um para o outro é contínua. Afeta copas e troncos altos (acima de 1,0 —
-  pedra e tronco caído ficam).
-- **Véu de folhas** (não buraco): uma **máscara de folhas** 128×128 gerada em
-  código — 90 elipses grandes (folhas de 0,27–0,80 unidade na escala 0,35),
-  borda suave, cobertura **0,73**, ladrilhável — é amostrada no `xz` de mundo.
-  O limiar interpola de 0 (todas as folhas) a 0,55 (só as folhas da máscara):
-  no corredor cheio sobram ~72% densos com **furos grandes** (o maior vazio
-  conexo é 16,5% do ladrilho), e só 12% de dither amacia a borda — não é um
-  chuvisco de pixels. A casca usa dither comum.
-- **Sub-bosque fora**: samambaias/arbustos (`leafUnder`) e capim não recebem
-  oclusão — só objetos altos.
+  fica no piso 0,35, a 3 vale 1,03 e a 10 vale 4,29. A força liga por volta de
+  15,6 e fica cheia em ~8,9; a máscara final é `max(cone, corredor)`.
 - **Sub-bosque fora**: samambaias/arbustos (`leafUnder`) e capim não recebem
   oclusão — só objetos altos.
 - Números em [`dados/camera3d.json`](../../dados/camera3d.json) → `oclusao`
-  (`cone_angulo_graus`, `cone_raio_min`, `clareira_raio`, `folhas_*`,
-  `tronco_min_y`); a câmera automática em si mora em `web/src/main.ts`.
+  (`cone_angulo_graus`, `cone_raio_min`, `clareira_raio_far`,
+  `clareira_raio_perto`, `clareira_forca_far`, `clareira_irregular`,
+  `folhas_*`, `tronco_min_y`); a câmera automática em si mora em
+  `web/src/main.ts`.
 
 **Não há efeito de esquiva.** Esquivar é **caminhar**: o tempo lento do desenho
 e a rampa de aceleração já dão a janela de reação; a criatura desvia andando.

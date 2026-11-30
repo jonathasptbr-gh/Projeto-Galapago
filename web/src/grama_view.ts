@@ -7,6 +7,7 @@ import {
   bloqueioGrama,
   campoAltura,
   campoDensidade,
+  campoInterior,
   lerFlor,
   lerGrama,
   mascaraGrama,
@@ -668,6 +669,9 @@ export function criarGrama(
   // em água/rocha (`bloqueio`). A ALTURA vem do mesmo tamanho de campo, com a
   // legenda: a grama nasce no piso da célula (rampa/planalto), não em y=0.
   const densidade = campoDensidade(bytes, largura, altura, origem);
+  // Profundidade no grupo (0 na fronteira, 1 no miolo): é ela que encolhe o
+  // cartão/tufo da orla e dá mais candidatos ali (`ORLA_RAIO` células).
+  const interior = campoInterior(bytes, largura, altura, origem);
   const alturaCampo = campoAltura(celulas, opcoes.terrenos, {
     origem,
     yNivel1: opcoes.yNivel1,
@@ -676,8 +680,8 @@ export function criarGrama(
   /** Y do plantio: o piso do terreno 2 cm abaixo, para a base não flutuar. */
   const plantarEm = (x: number, z: number): number => alturaEm(alturaCampo, x, z) - 0.02;
 
-  const tufos = semearTufos(bytes, largura, altura, g, { densidade, bloqueio });
-  const cartoes = semearCartoes(bytes, largura, altura, g, { densidade, bloqueio });
+  const tufos = semearTufos(bytes, largura, altura, g, { densidade, interior, bloqueio });
+  const cartoes = semearCartoes(bytes, largura, altura, g, { densidade, interior, bloqueio });
   const flores = semearFlores(bytes, largura, altura, f);
 
   const uniforms: Record<string, THREE.IUniform> = {
@@ -822,8 +826,10 @@ export function criarGrama(
     // Espelhar a largura em metade dos cartões dobra a variedade da textura
     // (a mesma 128×128 serve sem repetir o padrão no olho).
     const espelho = i % 2 === 0 ? 1 : -1;
-    const w = Math.max(0.05, larguraCartao * c.escala) * espelho;
-    const h = Math.max(0.02, alturaCartao * c.altura);
+    // `orla` < 1 na fronteira do gramado: o painel de 1,05 unidade vira um tufo
+    // pequeno e a borda deixa de ler como recorte de billboard.
+    const w = Math.max(0.05, larguraCartao * c.escala * c.orla) * espelho;
+    const h = Math.max(0.02, alturaCartao * c.altura * c.orla);
     girar(c.x, plantarEm(c.x, c.z), c.z, c.giro, w, h, Math.abs(w));
     malhaCartoes.setMatrixAt(i, matriz);
   }
@@ -831,7 +837,12 @@ export function criarGrama(
   grupo.add(malhaCartoes);
 
   // --- cerdas ---------------------------------------------------------------
-  const alturaDe = (t: Tufo): number => g.altura[0] + (g.altura[1] - g.altura[0]) * ((t.escala - 0.8) / 0.45);
+  const alturaDe = (t: Tufo): number => {
+    // A escala da moita mapeia 0,8..1,25 na altura; fora dessa faixa grampeia
+    // (a orla encolhe DEPOIS, em `orla`, para o fio não ficar com altura cheia).
+    const u = Math.min(1, Math.max(0, (t.escala - 0.8) / 0.45));
+    return (g.altura[0] + (g.altura[1] - g.altura[0]) * u) * t.orla;
+  };
   const malhaTufos = new THREE.InstancedMesh(
     geometriaCerdas(g.largura),
     matGrama,
@@ -844,7 +855,15 @@ export function criarGrama(
   malhaTufos.frustumCulled = false;
   for (let i = 0; i < tufos.length; i++) {
     const t = tufos[i];
-    girar(t.x, plantarEm(t.x, t.z), t.z, t.giro, t.escala, Math.max(0.02, alturaDe(t)), t.escala);
+    girar(
+      t.x,
+      plantarEm(t.x, t.z),
+      t.z,
+      t.giro,
+      t.escala * t.orla,
+      Math.max(0.02, alturaDe(t)),
+      t.escala * t.orla
+    );
     malhaTufos.setMatrixAt(i, matriz);
   }
   malhaTufos.instanceMatrix.needsUpdate = true;

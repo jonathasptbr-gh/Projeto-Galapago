@@ -5,6 +5,7 @@ import { criarGrama } from '../src/grama_view';
 import { CARTAO_LADO, texturaCartao } from '../src/grama_textura';
 import { criarNuvens } from '../src/nuvens';
 import superficieJson from '../src/data/superficie.json';
+import { X0 } from '../src/sim/natureza';
 
 /**
  * SOMBRA E SOMBREAMENTO DA GRAMA (2026-11-30).
@@ -110,6 +111,57 @@ describe('grama — sombras de verdade', () => {
     const sh = compilar(mat);
     expect(sh.fragmentShader).not.toContain('vNuvemXZ');
     expect(mat.customProgramCacheKey()).not.toContain('nuvem');
+  });
+});
+
+describe('grama — orla encolhida no desenho', () => {
+  /** 12×8: pedra nas 4 primeiras colunas e grama no resto (fronteira em x=4). */
+  function mapaComPedra(): string[] {
+    return Array.from({ length: 8 }, () =>
+      Array.from({ length: 12 }, (_, x) => (x < 4 ? '#' : ',')).join('')
+    );
+  }
+
+  it('o cartão e a cerda da fronteira são MENORES que os do miolo', () => {
+    const chaoMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const chao = criarChao(chaoMat, superficieJson);
+    const grama = criarGrama(mapaComPedra(), chao.uniforms, superficieJson);
+    const malhaCartoes = grama.mesh.children[0] as THREE.InstancedMesh;
+    const malhaTufos = grama.mesh.children[1] as THREE.InstancedMesh;
+    const m = new THREE.Matrix4();
+    const p = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    const s = new THREE.Vector3();
+
+    const medir = (malha: THREE.InstancedMesh, limiteFronteira: number, minimoMiolo: number) => {
+      let fronteira = 0;
+      let nF = 0;
+      let miolo = 0;
+      let nM = 0;
+      for (let i = 0; i < malha.count; i++) {
+        malha.getMatrixAt(i, m);
+        m.decompose(p, q, s);
+        const largura = Math.abs(s.x);
+        const x = p.x - X0;
+        if (x < limiteFronteira) {
+          fronteira += largura;
+          nF++;
+        } else if (x > minimoMiolo) {
+          miolo += largura;
+          nM++;
+        }
+      }
+      expect(nF).toBeGreaterThan(5);
+      expect(nM).toBeGreaterThan(5);
+      return { fronteira: fronteira / nF, miolo: miolo / nM };
+    };
+
+    // O cartão base tem 1,05 × escala (0,78..1,28); o miolo inclui os dois.
+    const c = medir(malhaCartoes, 5, 8);
+    expect(c.fronteira).toBeLessThan(c.miolo * 0.75);
+    // A cerda base tem escala 0,8..1,25; a orla também multiplica a largura.
+    const t = medir(malhaTufos, 5, 8);
+    expect(t.fronteira).toBeLessThan(t.miolo * 0.75);
   });
 });
 

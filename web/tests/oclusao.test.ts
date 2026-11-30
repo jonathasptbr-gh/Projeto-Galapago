@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
   ALTURA_ZOOM_FAR,
+  CLAREIRA_MIOLO,
   OCLUSAO_PADRAO,
   aplicarOclusao,
   atualizarOclusao,
@@ -85,7 +86,8 @@ describe('oclusão da vegetação (revisão de 2026-12-01)', () => {
     expect(c.cone_folga).toBe(0.8);
     expect(c.clareira_raio_far).toBe(2.4);
     expect(c.clareira_raio_perto).toBe(4.0);
-    expect(c.clareira_forca_far).toBe(0.8);
+    expect(c.clareira_forca_far).toBe(1.0);
+    expect(c.clareira_irregular).toBe(0.45);
     expect(c.folhas_escala).toBe(0.35);
     expect(c.folhas_densidade).toBe(0.55);
     expect(c.tronco_min_y).toBe(1.0);
@@ -95,6 +97,9 @@ describe('oclusão da vegetação (revisão de 2026-12-01)', () => {
     expect(lerOclusao(undefined)).toEqual(OCLUSAO_PADRAO);
     expect(lerOclusao({})).toEqual(OCLUSAO_PADRAO);
     expect(lerOclusao({ clareira_raio_far: -2, folhas_densidade: 1.5 })).toEqual(OCLUSAO_PADRAO);
+    // Irregularidade 0 é válida (círculo); 1,5 não é.
+    expect(lerOclusao({ clareira_irregular: 0 }).clareira_irregular).toBe(0);
+    expect(lerOclusao({ clareira_irregular: 1.5 }).clareira_irregular).toBe(0.45);
     // Ângulo de 0° ou 90° não descreve cone: volta à reserva.
     expect(lerOclusao({ cone_angulo_graus: 0 }).cone_angulo_graus).toBe(50);
     expect(lerOclusao({ cone_angulo_graus: 120 }).cone_angulo_graus).toBe(50);
@@ -139,72 +144,78 @@ describe('oclusão da vegetação (revisão de 2026-12-01)', () => {
     expect(smoothstep(9, 13, 10)).toBeGreaterThan(smoothstep(9, 13, 9.5));
   });
 
-  it('forças crescem com o zoom: corredor 0,8→1 e cone 0→1, sem vazio no meio', () => {
+  it('forças crescem com o zoom: corredor 1 (100% no afastado) e cone 0→1', () => {
     // t = (25 − altura) / 17: 0 no afastado, 1 no íntimo.
     expect(tZoom(ALTURA_ZOOM_FAR)).toBe(0);
     expect(tZoom(8)).toBe(1);
     expect(tZoom(16.5)).toBeCloseTo(0.5, 6);
     expect(tZoom(0)).toBe(1);
     expect(tZoom(40)).toBe(0);
-    // Extremos pedidos: no afastado o corredor já vale 0,80 e o cone é zero;
-    // no íntimo os dois estão cheios.
+    // Extremos pedidos: no afastado o corredor já vale 1 (100%) e o cone é
+    // zero; no íntimo os dois estão cheios.
     const longe = forcasOclusao(25);
     expect(longe.cone).toBe(0);
-    expect(longe.corredor).toBe(0.8);
+    expect(longe.corredor).toBe(1);
     const perto = forcasOclusao(8);
     expect(perto.cone).toBe(1);
     expect(perto.corredor).toBe(1);
-    // No MEIO da faixa o corredor continua (nada de vazio entre 13 e 20).
+    // No MEIO da faixa o corredor continua cheio (nada de vazio em 13..20).
     const meio = forcasOclusao(16.5);
-    expect(meio.corredor).toBeCloseTo(0.9, 6);
+    expect(meio.corredor).toBe(1);
     expect(meio.cone).toBe(0);
     // O cone nasce em t = 0,55 (altura 15,65) e está cheio em t = 0,95 (8,85).
     expect(forcasOclusao(15.7).cone).toBe(0);
     expect(forcasOclusao(15.6).cone).toBeGreaterThan(0);
     expect(forcasOclusao(8.85).cone).toBe(1);
     expect(forcasOclusao(12).cone).toBeCloseTo(0.555048, 6);
-    expect(forcasOclusao(12).corredor).toBeCloseTo(0.952941, 6);
+    expect(forcasOclusao(12).corredor).toBe(1);
     // As duas forças são monótonas com o zoom.
     expect(forcasOclusao(10).cone).toBeGreaterThan(forcasOclusao(12).cone);
-    expect(forcasOclusao(12).corredor).toBeGreaterThan(forcasOclusao(20).corredor);
+    expect(forcasOclusao(20).corredor).toBe(1);
     // Fora da faixa, grampeia; altura inválida cai no afastado (seguro).
     expect(forcasOclusao(0).cone).toBe(1);
-    expect(forcasOclusao(40).corredor).toBe(0.8);
+    expect(forcasOclusao(40).corredor).toBe(1);
     expect(forcasOclusao(Number.NaN)).toEqual(forcasOclusao(25));
   });
 
-  it('corredor: raio 2,4→4,0 com o zoom; 1 na linha, 0 no raio e 0 atrás do animal', () => {
+  it('corredor: raio 2,4→4,0 com o zoom; núcleo 100% até 60% do raio e 0 no raio', () => {
     // O raio interpola junto com o zoom (não é mais fixo em 2,2).
     expect(raioCorredor(25, cameraJson)).toBeCloseTo(2.4, 6);
     expect(raioCorredor(8, cameraJson)).toBeCloseTo(4.0, 6);
     expect(raioCorredor(16.5, cameraJson)).toBeCloseTo(3.2, 6);
     expect(raioCorredor(40, cameraJson)).toBeCloseTo(2.4, 6);
     expect(raioCorredor(0, cameraJson)).toBeCloseTo(4.0, 6);
+    expect(CLAREIRA_MIOLO).toBe(0.6);
 
     const cam = new THREE.Vector3(0, 30, 30);
     const alvo = new THREE.Vector3(0, 0.5, 0);
     const meio = cam.clone().lerp(alvo, 0.5);
-    // O raio AFastado (2,4): 1 na linha, 1 a 70%, 0 no raio e além.
+    // O raio AFASTADO (2,4): 1 na linha e no núcleo (60%), 0 no raio e além.
     const r = raioCorredor(25, cameraJson);
     expect(mascaraCorredor(meio, cam, alvo, r)).toBe(1);
     expect(mascaraCorredor(cam, cam, alvo, r)).toBe(1);
     expect(mascaraCorredor(alvo, cam, alvo, r)).toBe(1);
     const dir = alvo.clone().sub(cam).normalize();
     const lado = new THREE.Vector3(1, 0, 0);
+    const noMiolo = meio.clone().addScaledVector(lado, r * 0.6);
+    expect(mascaraCorredor(noMiolo, cam, alvo, r)).toBe(1);
+    // A orla desce: em 70% do raio a máscara já é parcial, em 80% é 0,5.
     const a70 = meio.clone().addScaledVector(lado, r * 0.7);
-    expect(mascaraCorredor(a70, cam, alvo, r)).toBe(1);
+    expect(mascaraCorredor(a70, cam, alvo, r)).toBeCloseTo(0.84375, 6);
+    const a80 = meio.clone().addScaledVector(lado, r * 0.8);
+    expect(mascaraCorredor(a80, cam, alvo, r)).toBeCloseTo(0.5, 6);
     const noRaio = meio.clone().addScaledVector(lado, r);
     expect(mascaraCorredor(noRaio, cam, alvo, r)).toBeLessThan(0.01);
     const fora = meio.clone().addScaledVector(lado, r + 2);
     expect(mascaraCorredor(fora, cam, alvo, r)).toBe(0);
-    // No raio PRÓXIMO (4,0) o mesmo ponto a 2,4 ainda está dentro.
+    // No raio PRÓXIMO (4,0) o mesmo ponto a 2,4 (= 60%) ainda está no miolo.
     const rPerto = raioCorredor(8, cameraJson);
     const doisEQuatro = meio.clone().addScaledVector(lado, 2.4);
     expect(mascaraCorredor(doisEQuatro, cam, alvo, rPerto)).toBe(1);
     const noRaioPerto = meio.clone().addScaledVector(lado, rPerto);
     expect(mascaraCorredor(noRaioPerto, cam, alvo, rPerto)).toBeLessThan(0.01);
     // Atrás do animal (além da ponta do segmento): a distância cai na ponta
-    // (o animal), e o véu não abre o que está do outro lado dele.
+    // (o animal), e a clareira não abre o que está do outro lado dele.
     const atras = alvo.clone().addScaledVector(dir, 5);
     expect(distanciaAoSegmento(atras, cam, alvo)).toBeCloseTo(5, 6);
     expect(mascaraCorredor(atras, cam, alvo, r)).toBe(0);
@@ -262,11 +273,21 @@ describe('oclusão da vegetação (revisão de 2026-12-01)', () => {
     // Corredor: segmento câmera→animal, s grampeado nas pontas, força gradual.
     expect(sh.fragmentShader).toContain('uniform float uOclusaoRaioCorredor;');
     expect(sh.fragmentShader).toContain('uniform float uOclusaoForcaCorredor;');
+    expect(sh.fragmentShader).toContain('uniform float uOclusaoIrregular;');
     expect(sh.fragmentShader).toContain(
       'clamp(dot(vOclusaoMundo - uOclusaoCam, oclusaoSegDir), 0.0, oclusaoSegL)'
     );
+    // O raio NÃO é o do uniform direto: lóbulos + ruído o tornam um polígono
+    // irregular, e o mesmo número 0.6 do CLAREIRA_MIOLO separa núcleo de orla.
+    expect(sh.fragmentShader).toContain('float ruidoOclusao(vec2 p)');
+    expect(sh.fragmentShader).toContain('sin(oclusaoAng * 3.0 + 0.7)');
+    expect(sh.fragmentShader).toContain('sin(oclusaoAng * 5.0 + 2.1)');
+    expect(sh.fragmentShader).toContain('sin(oclusaoAng * 8.0 + 4.0)');
     expect(sh.fragmentShader).toContain(
-      '1.0 - smoothstep(uOclusaoRaioCorredor * 0.7, uOclusaoRaioCorredor, oclusaoPerpSeg)'
+      'float oclusaoRaio = uOclusaoRaioCorredor\n        * max(0.7, 1.0 + uOclusaoIrregular * oclusaoVariacao);'
+    );
+    expect(sh.fragmentShader).toContain(
+      '1.0 - smoothstep(oclusaoRaio * 0.6, oclusaoRaio, oclusaoPerpSeg)'
     );
     expect(sh.fragmentShader).toContain('* uOclusaoForcaCorredor');
     // As duas máscaras se COMBINAM (nada de vazio entre os zoom).
@@ -276,13 +297,15 @@ describe('oclusão da vegetação (revisão de 2026-12-01)', () => {
     // Os uniforms do shader são os MESMOS objetos vivos do conjunto.
     expect(sh.uniforms.uOclusaoCam).toBe(u.uOclusaoCam);
     expect(sh.uniforms.uOclusaoForcaCone).toBe(u.uOclusaoForcaCone);
+    expect(sh.uniforms.uOclusaoIrregular).toBe(u.uOclusaoIrregular);
     expect(sh.uniforms.uOclusaoFolhas).toBe(u.uOclusaoFolhas);
     expect(u.uOclusaoConeTan.value).toBeCloseTo(0.46631, 4);
     expect(u.uOclusaoConeFolga.value).toBe(0.8);
     expect(u.uOclusaoRaioCorredor.value).toBe(2.4);
+    expect(u.uOclusaoIrregular.value).toBe(0.45);
   });
 
-  it('a folha ganha o véu de FOLHAS GRANDES; a casca NÃO', () => {
+  it('a folha ganha o recorte de FOLHAS e o núcleo 100%; a casca NÃO', () => {
     const u = criarOclusao(cameraJson);
     const folha = new THREE.MeshLambertMaterial();
     aplicarOclusao(folha, u, 'folha');
@@ -294,24 +317,22 @@ describe('oclusão da vegetação (revisão de 2026-12-01)', () => {
     expect(sh.fragmentShader).toContain(
       'texture2D(uOclusaoFolhas, vOclusaoMundo.xz * uOclusaoFolhasEscala).r'
     );
-    // O cone continua removendo por dither uniforme (transparência limpa do
-    // zoom próximo); o véu de folhas cuida do corredor.
-    expect(sh.fragmentShader).toContain('if (hashOclusao(gl_FragCoord.xy) < oclusaoCone) discard;');
-    // A máscara é a TEXTURA (furos grandes), não o dither: o limiar interpola
-    // de 0 (nada cai) até a densidade, e o dither de 12% só amacia a borda.
+    // O NÚCLEO cai sem dither e sem textura: é o 100% do zoom afastado.
+    expect(sh.fragmentShader).toContain('if (oclusaoMascara > 0.995) discard;');
+    // Na ORLA o limiar sobe com a intensidade e apaga folhas inteiras. O
+    // fator 1,9 com densidade 0,55 chega a 1,045 (acima do máximo da textura).
     expect(sh.fragmentShader).toContain(
-      'mix(0.0, uOclusaoFolhasDensidade, oclusaoMascara)'
+      'float oclusaoLimiar = oclusaoMascara * uOclusaoFolhasDensidade * 1.9;'
     );
     expect(sh.fragmentShader).toContain(
-      '(hashOclusao(gl_FragCoord.xy + vec2(7.31, 19.13)) - 0.5) * 0.12'
+      '(hashOclusao(gl_FragCoord.xy + vec2(7.31, 19.13)) - 0.5) * 0.05'
     );
-    expect(sh.fragmentShader).not.toContain('0.12 * oclusaoMascara');
     expect(sh.fragmentShader).toContain(
       'if (oclusaoFolha < oclusaoLimiar + oclusaoBorda) discard;'
     );
-    // A intensidade do véu é a COMBINADA (cone + corredor).
-    expect(sh.fragmentShader).toContain(
-      'float oclusaoMascara = max(oclusaoCone, oclusaoCorredor);'
+    // O cone não é mais dither separado: a mesma clareira o cobre.
+    expect(sh.fragmentShader).not.toContain(
+      'hashOclusao(gl_FragCoord.xy) < oclusaoCone'
     );
 
     const casca = new THREE.MeshLambertMaterial();
@@ -320,11 +341,14 @@ describe('oclusão da vegetação (revisão de 2026-12-01)', () => {
     expect(shCasca.fragmentShader).not.toContain('uOclusaoFolhas');
     expect(shCasca.fragmentShader).not.toContain('texture2D(');
     // A casca obedece ao cone em toda a altura e ao corredor só acima de
-    // tronco_min_y (pedra e tronco caído ficam).
+    // tronco_min_y (pedra e tronco caído ficam); o núcleo também cai inteiro.
     expect(shCasca.fragmentShader).toContain('uniform float uOclusaoTroncoMinY;');
     expect(shCasca.fragmentShader).toContain('step(uOclusaoTroncoMinY, vOclusaoMundo.y)');
     expect(shCasca.fragmentShader).toContain(
       'max(oclusaoCone, oclusaoCorredor * oclusaoAlto)'
+    );
+    expect(shCasca.fragmentShader).toContain(
+      'oclusaoMascara > 0.995 || hashOclusao(gl_FragCoord.xy) < oclusaoMascara'
     );
     expect(shCasca.fragmentShader).toContain('discard;');
   });
@@ -339,9 +363,9 @@ describe('oclusão da vegetação (revisão de 2026-12-01)', () => {
     expect(a.elipses).toBeLessThanOrEqual(90);
     expect(FOLHAS_RAIO_MIN).toBe(6);
     expect(FOLHAS_RAIO_MAX).toBe(18);
-    // O piso da máscara fica ACIMA do dither de 12% (±0,06): com m = 0 o véu
-    // não pode apagar nem o vazio.
-    expect(FOLHAS_VALOR_MIN / 255).toBeGreaterThan(0.06);
+    // O piso da máscara fica ACIMA do dither de 5% (±0,025): com m = 0 a
+    // clareira não pode apagar nem o vazio da textura.
+    expect(FOLHAS_VALOR_MIN / 255).toBeGreaterThan(0.025);
     // Cobertura de FOLHA CHEIA (≥ 0,5) na faixa pedida.
     expect(a.cobertura).toBeGreaterThanOrEqual(FOLHAS_COBERTURA_MIN);
     expect(a.cobertura).toBeLessThanOrEqual(FOLHAS_COBERTURA_MAX);
@@ -469,18 +493,20 @@ describe('oclusão da vegetação (revisão de 2026-12-01)', () => {
     expect(u.uOclusaoFolhasEscala.value).toBe(0.35);
     expect(u.uOclusaoFolhasDensidade.value).toBe(0.55);
     expect(u.uOclusaoTroncoMinY.value).toBe(1);
+    expect(u.uOclusaoIrregular.value).toBe(0.45);
 
+    // No afastado o corredor já é 100%: a copa na linha de visão sai inteira.
     atualizarOclusao(u, 25, cam, alvo);
     expect(u.uOclusaoForcaCone.value).toBe(0);
-    expect(u.uOclusaoForcaCorredor.value).toBeCloseTo(0.8, 6);
+    expect(u.uOclusaoForcaCorredor.value).toBe(1);
     expect(u.uOclusaoRaioCorredor.value).toBeCloseTo(2.4, 6);
     expect(configOclusao(u).clareira_raio_far).toBe(2.4);
 
-    // Altura intermediária: o corredor continua forte (não há vazio) e o
+    // Altura intermediária: o corredor continua cheio (não há vazio) e o
     // cone ainda não nasceu; o raio também interpola.
     atualizarOclusao(u, 16, cam, alvo);
     expect(u.uOclusaoForcaCone.value).toBe(0);
-    expect(u.uOclusaoForcaCorredor.value).toBeCloseTo(0.905882, 6);
+    expect(u.uOclusaoForcaCorredor.value).toBe(1);
     expect(u.uOclusaoRaioCorredor.value).toBeCloseTo(3.247059, 6);
   });
 });

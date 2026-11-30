@@ -5,11 +5,16 @@ import {
   bloqueioGrama,
   campoAltura,
   campoDensidade,
+  campoInterior,
   CARTOES_MAX,
   CARTOES_MIN,
   densidadeEm,
   ESCALA_CAMPO,
+  fatorOrla,
   FRANJA,
+  interiorEm,
+  ORLA_ESCALA,
+  ORLA_RAIO,
   PADRAO_FLOR,
   PADRAO_GRAMA,
   lerFlor,
@@ -528,6 +533,82 @@ describe('vegetação — campo de borda', () => {
       cortes.push(corte);
     }
     expect(desvioPadrao(cortes)).toBeGreaterThan(0.05);
+  });
+
+  it('campo de profundidade: 0 na fronteira, 1 no miolo e 0 fora da grama', () => {
+    const celulas = mapaPedraEGrama();
+    const { largura, altura } = medidasDe(celulas);
+    const m = mascaraGrama(celulas);
+    const campo = campoInterior(m, largura, altura);
+    expect(campo.largura).toBe(largura * ESCALA_CAMPO);
+    // Determinístico.
+    expect(campoInterior(m, largura, altura).dados).toEqual(campo.dados);
+    // Na pedra (fora da grama) é 0.
+    expect(interiorEm(campo, X0 + 2.5, Z0 + 12.5)).toBe(0);
+    // Na fronteira (x=6) quase 0; ORLA_RAIO células para dentro, 1.
+    expect(interiorEm(campo, X0 + 6.05, Z0 + 12.5)).toBeLessThan(0.1);
+    expect(interiorEm(campo, X0 + 6 + ORLA_RAIO + 0.5, Z0 + 12.5)).toBeGreaterThan(0.95);
+    // Bilinear e dentro de 0..1, inclusive fora do mapa.
+    for (const px of [6.05, 6.5, 7, 8, 12]) {
+      const a = interiorEm(campo, X0 + px, Z0 + 12.5);
+      expect(a).toBeGreaterThanOrEqual(0);
+      expect(a).toBeLessThanOrEqual(1);
+    }
+    expect(interiorEm(campo, X0 - 10, Z0 - 10)).toBe(0);
+  });
+
+  it('fatorOrla: 0,45 na fronteira, 1 no miolo, monótono e grampeado', () => {
+    expect(ORLA_ESCALA).toBe(0.45);
+    expect(fatorOrla(0)).toBeCloseTo(0.45, 6);
+    expect(fatorOrla(1)).toBeCloseTo(1, 6);
+    expect(fatorOrla(0.5)).toBeCloseTo(0.725, 6);
+    expect(fatorOrla(-3)).toBeCloseTo(0.45, 6);
+    expect(fatorOrla(7)).toBeCloseTo(1, 6);
+    let anterior = 0;
+    for (let d = 0; d <= 1.0001; d += 0.1) {
+      const f = fatorOrla(d);
+      expect(f).toBeGreaterThanOrEqual(anterior - 1e-9);
+      anterior = f;
+    }
+  });
+
+  it('a orla encolhe de verdade: semente da fronteira é menor que a do miolo', () => {
+    const celulas = mapaPedraEGrama();
+    const { largura, altura } = medidasDe(celulas);
+    const m = mascaraGrama(celulas);
+    const densidade = campoDensidade(m, largura, altura);
+    const interior = campoInterior(m, largura, altura);
+    const tufos = semearTufos(m, largura, altura, PADRAO_GRAMA, { densidade, interior });
+    expect(tufos.length).toBeGreaterThan(0);
+    const fronteira = tufos.filter((t) => t.x < X0 + 8.5);
+    const miolo = tufos.filter((t) => t.x > X0 + 14);
+    expect(fronteira.length).toBeGreaterThan(10);
+    expect(miolo.length).toBeGreaterThan(10);
+    const media = (l: typeof tufos) => l.reduce((s, t) => s + t.orla, 0) / l.length;
+    expect(media(fronteira)).toBeLessThan(0.8);
+    expect(media(miolo)).toBeGreaterThan(0.98);
+    // Nenhum `orla` fora da faixa.
+    for (const t of tufos) {
+      expect(t.orla).toBeGreaterThanOrEqual(ORLA_ESCALA - 1e-9);
+      expect(t.orla).toBeLessThanOrEqual(1 + 1e-9);
+    }
+  });
+
+  it('grupo pequeno e isolado fica inteiro na escala da orla', () => {
+    // Uma ilha 3×3 de grama no meio da pedra: nenhum ponto está a ORLA_RAIO
+    // células da borda, então todos os tufos saem pequenos.
+    const celulas: string[] = [];
+    for (let y = 0; y < 24; y++) {
+      let linha = '';
+      for (let x = 0; x < 24; x++) linha += x >= 10 && x <= 12 && y >= 10 && y <= 12 ? ',' : '#';
+      celulas.push(linha);
+    }
+    const m = mascaraGrama(celulas);
+    const tufos = semearTufos(m, 24, 24, PADRAO_GRAMA);
+    expect(tufos.length).toBeGreaterThan(0);
+    for (const t of tufos) expect(t.orla).toBeLessThan(0.85);
+    const cartoes = semearCartoes(m, 24, 24, PADRAO_GRAMA);
+    for (const c of cartoes) expect(c.orla).toBeLessThan(0.85);
   });
 
   it('densidadeEm é bilinear: cresce entre amostras, fica em 0..1 e não estoura fora do mapa', () => {

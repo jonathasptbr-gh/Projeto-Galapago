@@ -3,20 +3,29 @@ import { criarTexturaFolhas } from './oclusao_folhas';
 
 /**
  * OCLUSÃO DA VEGETAÇÃO — o que fica entre a câmera e o animal sai da frente
- * (segunda revisão de 2026-12-01, depois do pedido do operador no aparelho).
+ * (terceira revisão, 2026-12-01, depois do pedido do operador no aparelho).
  *
  * Tudo por DESCARTE no fragmento (`discard`): nada de `transparent`, nada de
  * ordenar objetos. A árvore continua no mesmo draw call, com o mesmo material
  * e a mesma sombra projetada; só os fragmentos marcados somem.
+ *
+ * O EIXO É A LINHA CÂMERA→ANIMAL, e não um círculo em volta do animal:
+ * a clareira é um cilindro em volta do SEGMENTO entre os dois. O operador
+ * desconfiou que o zoom afastado não usava essa linha; a conta abaixo usa
+ * (`s` grampeado no segmento), e agora a intensidade chega a 1 no afastado.
  *
  * Há UMA intensidade que cresce com o zoom — sem vazio no meio da faixa:
  *
  * - `t = clamp((25 − altura) / 17, 0, 1)` (0 na vista alta, 1 na íntima).
  * - **Corredor da câmera (toda a faixa)**: um cilindro em volta do SEGMENTO
  *   câmera→animal. O raio interpola de `clareira_raio_far` (2,4) a
- *   `clareira_raio_perto` (4,0) e a força de `clareira_forca_far` (0,80) a 1,0
- *   conforme o zoom se aproxima. Ele já vale no afastado (não liga em 20) e é
- *   ele que segura a leitura nos zooms médios.
+ *   `clareira_raio_perto` (4,0) e a força de `clareira_forca_far` (1,0) a 1,0
+ *   conforme o zoom se aproxima. O afastado é o caso principal: o miolo do
+ *   corredor é **100% transparente** — não é véu nem dither.
+ * - **Contorno irregular (não é círculo)**: o raio do corredor é modulado no
+ *   plano perpendicular ao eixo por lóbulos (`sin(3θ)`, `sin(5θ)`, `sin(8θ)`)
+ *   mais um ruído de valor de baixa frequência. O resultado é um polígono de
+ *   bordas irregulares, ancorado no animal, em vez de um disco perfeito.
  * - **Cone do animal (só no íntimo)**: nasce no animal e abre por ÂNGULO,
  *   `raio = max(cone_raio_min, tan(25°) · max(0, dist − cone_folga))`. O
  *   `cone_folga` (0,8) faz o cone demorar a abrir junto ao corpo: a 1 unidade
@@ -24,19 +33,21 @@ import { criarTexturaFolhas } from './oclusao_folhas';
  *   próprio animal; longe (a 10 unidades, raio ~4,3; a 30, ~13,6) abre normal.
  *   A força é `smoothstep(0,55; 0,95; t)`: some no afastado e complementa a
  *   limpeza no íntimo, onde o corredor já está cheio — a mescla é contínua.
- *   Na copa ele descarta por dither uniforme (é a transparência LIMPA do zoom
- *   próximo); na casca, idem.
- * - **Véu de folhas**: no corredor a copa não é apagada. A intensidade
- *   combinada (`max` do cone com o corredor) vira o limiar da máscara de
- *   folhas de `oclusao_folhas.ts`: `limiar = mix(0, folhas_densidade, m)`.
- *   Onde a máscara é menor que o limiar o fragmento cai, então os furos são a
- *   FORMA das folhas grandes da textura — não um dither fino. O dither de 12%
- *   só amacia a borda (o piso de 8% da textura impede que ele apague o vazio
- *   com `m = 0`). Com `m = 0` nada cai; com `m = 1` sobra a copa densa com
- *   furos grandes.
+ * - **Núcleo 100%**: onde a máscara combinada passa de 0,995 o fragmento cai
+ *   sem dither e sem textura. É a garantia do pedido: no zoom afastado a copa
+ *   na linha de visão não fica "quase transparente", ela sai inteira.
+ * - **Orla recortada pelas folhas**: só na BORDA da clareira a máscara de
+ *   folhas de `oclusao_folhas.ts` decide. O limiar é
+ *   `m · folhas_densidade · 1,9` (com 0,55 chega a 1,045 e apaga até a última
+ *   folha no núcleo). Como a textura é quase binária (folha cheia × vazio), o
+ *   limiar que sobe apaga FOLHAS INTEIRAS, uma a uma: o contorno lê como
+ *   recortes de folhas abrindo a clareira, não como um dither fino. Com
+ *   `m = 0` o limiar é 0 e nada cai (o piso de 8% da textura supera o dither
+ *   de 5%, que só amacia o serrilhado do limiar).
  * - **Casca alta**: troncos e casca obedecem ao cone (todas as alturas) e ao
  *   corredor por dither, mas o corredor só ACIMA de `tronco_min_y` (1,0
- *   unidade): pedra e tronco caído, rentes ao chão, ficam.
+ *   unidade): pedra e tronco caído, rentes ao chão, ficam. O núcleo também é
+ *   100% na casca, para o tronco na linha de visão sumir por inteiro.
  * - **Sub-bosque fora**: samambaias, arbustos (`leafUnder`) e o capim não
  *   recebem oclusão — só copa (`leafTree`) e casca (`barkMat`). Arbusto baixo
  *   não tapa o animal e apagá-lo era o defeito relatado.
@@ -68,9 +79,18 @@ export interface OclusaoCfg {
   clareira_raio_perto?: number;
   /** Força do corredor na vista afastada (0..1); no íntimo é 1. */
   clareira_forca_far?: number;
+  /**
+   * Irregularidade do contorno (0..1): 0 = círculo, 1 = muito recortado.
+   * Modula o raio do corredor por lóbulos e ruído; o miolo continua cheio.
+   */
+  clareira_irregular?: number;
   /** Repetições da máscara de folhas por unidade de mundo (xz). */
   folhas_escala?: number;
-  /** Densidade do véu de folhas no corredor cheio (0..1). */
+  /**
+   * Densidade do véu de folhas (0..1), aplicada como limiar × 1,9. Com 0,55 o
+   * limiar chega a 1,045 e o núcleo fica 100% transparente; menos que isso
+   * deixa a copa sobreviver na orla.
+   */
   folhas_densidade?: number;
   /** Altura de mundo acima da qual a CASCA obedece ao corredor (pedra fica). */
   tronco_min_y?: number;
@@ -86,7 +106,8 @@ export const OCLUSAO_PADRAO: Readonly<OclusaoResolvida> = {
   cone_folga: 0.8,
   clareira_raio_far: 2.4,
   clareira_raio_perto: 4.0,
-  clareira_forca_far: 0.8,
+  clareira_forca_far: 1.0,
+  clareira_irregular: 0.45,
   folhas_escala: 0.35,
   folhas_densidade: 0.55,
   tronco_min_y: 1.0,
@@ -104,6 +125,8 @@ export interface UniformesOclusao {
   uOclusaoForcaCone: { value: number };
   uOclusaoRaioCorredor: { value: number };
   uOclusaoForcaCorredor: { value: number };
+  /** Irregularidade do contorno da clareira (0..1). */
+  uOclusaoIrregular: { value: number };
   uOclusaoTroncoMinY: { value: number };
   uOclusaoFolhasEscala: { value: number };
   uOclusaoFolhasDensidade: { value: number };
@@ -131,6 +154,12 @@ function positivo(v: unknown, padrao: number): number {
 function fracao(v: unknown, padrao: number): number {
   const n = typeof v === 'number' && Number.isFinite(v) ? v : padrao;
   return n > 0 && n <= 1 ? n : padrao;
+}
+
+/** Número na faixa [0, 1] (0 é válido: círculo); lixo/fora cai na reserva. */
+function fracaoZero(v: unknown, padrao: number): number {
+  const n = typeof v === 'number' && Number.isFinite(v) ? v : padrao;
+  return n >= 0 && n <= 1 ? n : padrao;
 }
 
 /** Ângulo em graus na faixa (0, 90): um cone de 0° ou de 180° não existe. */
@@ -161,6 +190,7 @@ export function lerOclusao(cfg: unknown): OclusaoResolvida {
     clareira_raio_far: positivo(c.clareira_raio_far, p.clareira_raio_far),
     clareira_raio_perto: positivo(c.clareira_raio_perto, p.clareira_raio_perto),
     clareira_forca_far: fracao(c.clareira_forca_far, p.clareira_forca_far),
+    clareira_irregular: fracaoZero(c.clareira_irregular, p.clareira_irregular),
     folhas_escala: positivo(c.folhas_escala, p.folhas_escala),
     folhas_densidade: fracao(c.folhas_densidade, p.folhas_densidade),
     tronco_min_y: positivo(c.tronco_min_y, p.tronco_min_y),
@@ -245,9 +275,22 @@ export function raioCorredor(altura: number, cfg?: unknown): number {
 }
 
 /**
+ * Fração do raio que é NÚCLEO 100% transparente. De `CLAREIRA_MIOLO` a 1 fica
+ * a orla recortada pelas folhas (o shader usa o mesmo número).
+ */
+export const CLAREIRA_MIOLO = 0.6;
+
+/**
+ * Piso do raio irregular (fração do raio base): o polígono pode crescer, mas
+ * nunca encolher tanto a ponto de uma folha voltar a cobrir o animal. Com o
+ * piso de 0,7 o miolo tem no mínimo 70% do corredor em qualquer direção.
+ */
+export const CLAREIRA_RAIO_MIN = 0.7;
+
+/**
  * Máscara do corredor (0..1) para um ponto, do mesmo jeito que o shader:
- * 1 na linha, `smoothstep` entre 70% e 100% do raio, 0 fora. O raio vem de
- * `raioCorredor(altura)`. Puro e testável.
+ * 1 dentro de `CLAREIRA_MIOLO · raio` (núcleo), `smoothstep` até 0 no raio.
+ * O raio vem de `raioCorredor(altura)`. Puro e testável.
  */
 export function mascaraCorredor(
   ponto: THREE.Vector3,
@@ -256,14 +299,15 @@ export function mascaraCorredor(
   raio: number
 ): number {
   const r = Number.isFinite(raio) && raio > 0 ? raio : OCLUSAO_PADRAO.clareira_raio_far;
-  return 1 - smoothstep(r * 0.7, r, distanciaAoSegmento(ponto, cam, alvo));
+  return 1 - smoothstep(r * CLAREIRA_MIOLO, r, distanciaAoSegmento(ponto, cam, alvo));
 }
 
 /**
  * Forças das duas máscaras (0..1) para uma altura de câmera. Puro e testável:
- * o corredor vale em TODA a faixa e cresce de `clareira_forca_far` a 1; o cone
- * nasce em t = 0,55 e está cheio em t = 0,95 — no afastado ele é zero, no
- * íntimo é 1, e como o corredor já está forte ali, a mescla é contínua.
+ * o corredor vale em TODA a faixa e já é 1 no afastado (o pedido: no zoom
+ * longo a clareira é 100%, não 80%); o cone nasce em t = 0,55 e está cheio em
+ * t = 0,95 — no afastado ele é zero, no íntimo é 1, e como o corredor já está
+ * cheio ali, a mescla é contínua.
  */
 export function forcasOclusao(
   altura: number,
@@ -292,6 +336,7 @@ export function criarOclusao(cfg?: unknown): UniformesOclusao {
     uOclusaoRaioCorredor: { value: c.clareira_raio_far },
     uOclusaoForcaCorredor: { value: 0 },
     uOclusaoTroncoMinY: { value: c.tronco_min_y },
+    uOclusaoIrregular: { value: c.clareira_irregular },
     uOclusaoFolhasEscala: { value: c.folhas_escala },
     uOclusaoFolhasDensidade: { value: c.folhas_densidade },
     // Uma textura por mundo: os materiais só apontam para ela.
@@ -332,6 +377,19 @@ export function atualizarOclusao(
 /** Hash GLSL 2D (mesmo grão do resto da cena): dither estável por fragmento. */
 const HASH_GLSL = `float hashOclusao(vec2 p) {
   return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+// Ruído de valor 2D: a mancha de baixa frequência que dá ao contorno da
+// clareira as reentrâncias de um polígono, e não de um círculo.
+float ruidoOclusao(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hashOclusao(i);
+  float b = hashOclusao(i + vec2(1.0, 0.0));
+  float c = hashOclusao(i + vec2(0.0, 1.0));
+  float d = hashOclusao(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }`;
 
 /** Declarações do vértice (antes do shader do Lambert). */
@@ -362,6 +420,7 @@ uniform float uOclusaoConeFolga;
 uniform float uOclusaoForcaCone;
 uniform float uOclusaoRaioCorredor;
 uniform float uOclusaoForcaCorredor;
+uniform float uOclusaoIrregular;
 uniform float uOclusaoTroncoMinY;
 varying vec3 vOclusaoMundo;
 ${HASH_GLSL}
@@ -380,22 +439,24 @@ uniform float uOclusaoFolhasDensidade;
  *   câmera), mede a distância perpendicular e compara com o raio ANGULAR
  *   `max(raio_min, tan(25°) · max(0, dist − cone_folga))`. A folga atrasa a
  *   abertura junto ao corpo; `step(raio_min, dist)` protege o animal.
- * - Corredor: distância 3D ao segmento câmera→animal (`s` grampeado), com a
- *   orla suave entre 70% e 100% do raio (que muda com o zoom).
+ * - Corredor: distância 3D ao segmento câmera→animal (`s` grampeado). O raio
+ *   não é fixo: lóbulos (3, 5 e 8 pontas) e ruído de valor, medidos no plano
+ *   perpendicular ao SEGMENTO, o tornam um polígono irregular; o miolo (60%
+ *   do raio) é 100% transparente e a orla vai até o raio.
  * - A INTENSIDADE é `max(cone, corredor)`: as duas crescem com o zoom em
  *   ritmos diferentes, e o máximo evita degrau na passagem de uma para a outra.
- * - Folha: o cone descarta por dither uniforme (limpeza limpa do zoom
- *   próximo); o véu usa `mix(0, densidade, intensidade)` como limiar da
- *   máscara de folhas — com m = 0 nada cai (o piso de 8% da textura fica
- *   acima do dither), com m = 1 sobram as folhas densas e os furos grandes da
- *   textura. O dither de 12% só amacia a borda; ele NÃO é a máscara.
+ * - Folha: o NÚCLEO cai sem dither (100%); na ORLA o limiar é
+ *   `intensidade · densidade · 1,9` sobre a máscara de folhas — como ela é
+ *   quase binária, o que sobe o limiar apaga folhas inteiras e o contorno lê
+ *   como recortes de folhas, não como chuvisco.
  * - Casca: dither e o corredor só acima de `tronco_min_y` (pedra e tronco
- *   caído ficam); o cone vale em toda a casca.
+ *   caído ficam); o cone vale em toda a casca. O núcleo também cai inteiro.
  *
  * `discard` mantém o material opaco e a ordem de desenho intacta.
  */
 function fragmentoOclusao(tipo: TipoOclusao): string {
   const corpo = `#include <color_fragment>
+      // --- cone do animal (só no zoom íntimo) ---
       vec3 oclusaoEixo = uOclusaoCam - uOclusaoAlvo;
       float oclusaoL = length(oclusaoEixo);
       vec3 oclusaoDir = oclusaoL > 0.0001 ? oclusaoEixo / oclusaoL : vec3(0.0, 1.0, 0.0);
@@ -408,34 +469,52 @@ function fragmentoOclusao(tipo: TipoOclusao): string {
       float oclusaoCone = step(uOclusaoConeRaioMin, oclusaoDist)
         * (1.0 - smoothstep(oclusaoRaioCone * 0.7, oclusaoRaioCone, oclusaoPerp))
         * uOclusaoForcaCone;
-      // Corredor: o SEGMENTO câmera→animal, em 3D (s grampeado nas pontas).
+      // --- corredor: o SEGMENTO câmera→animal, em 3D (s grampeado nas pontas) ---
       vec3 oclusaoSeg = uOclusaoAlvo - uOclusaoCam;
       float oclusaoSegL = length(oclusaoSeg);
       vec3 oclusaoSegDir = oclusaoSegL > 0.0001 ? oclusaoSeg / oclusaoSegL : vec3(0.0, -1.0, 0.0);
       float oclusaoS = clamp(dot(vOclusaoMundo - uOclusaoCam, oclusaoSegDir), 0.0, oclusaoSegL);
-      float oclusaoPerpSeg = length(vOclusaoMundo - uOclusaoCam - oclusaoSegDir * oclusaoS);
-      float oclusaoCorredor = (1.0 - smoothstep(uOclusaoRaioCorredor * 0.7, uOclusaoRaioCorredor, oclusaoPerpSeg))
+      vec3 oclusaoPerpVec = vOclusaoMundo - uOclusaoCam - oclusaoSegDir * oclusaoS;
+      float oclusaoPerpSeg = length(oclusaoPerpVec);
+      // Contorno IRREGULAR (não é círculo): ângulo em volta do segmento, no
+      // plano perpendicular a ele, com lóbulos e uma mancha de ruído.
+      vec3 oclusaoRef = abs(oclusaoSegDir.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+      vec3 oclusaoTg = normalize(cross(oclusaoSegDir, oclusaoRef));
+      vec3 oclusaoBt = cross(oclusaoSegDir, oclusaoTg);
+      float oclusaoAng = atan(dot(oclusaoPerpVec, oclusaoBt), dot(oclusaoPerpVec, oclusaoTg));
+      float oclusaoLobo = 0.5
+        + 0.28 * sin(oclusaoAng * 3.0 + 0.7)
+        + 0.16 * sin(oclusaoAng * 5.0 + 2.1)
+        + 0.06 * sin(oclusaoAng * 8.0 + 4.0);
+      float oclusaoMancha = ruidoOclusao((vOclusaoMundo.xz - uOclusaoAlvo.xz) * 0.55);
+      float oclusaoVariacao = (oclusaoLobo - 0.5) * 1.25 + (oclusaoMancha - 0.5) * 0.75;
+      // O piso de 0,7 segura o polígono: sem ele, uma reentrância profunda
+      // deixaria uma folha voltar na frente do animal.
+      float oclusaoRaio = uOclusaoRaioCorredor
+        * max(0.7, 1.0 + uOclusaoIrregular * oclusaoVariacao);
+      float oclusaoCorredor = (1.0 - smoothstep(oclusaoRaio * 0.6, oclusaoRaio, oclusaoPerpSeg))
         * uOclusaoForcaCorredor;
       // Intensidade combinada: o cone complementa o corredor no íntimo.
       float oclusaoMascara = max(oclusaoCone, oclusaoCorredor);`;
 
   const folha = `
-      // O CONE é a transparência limpa do zoom próximo: remove por dither
-      // uniforme o que está na linha de visão (galhos inclusive). A força já
-      // cresce com o zoom; a folga e o ângulo de 50° o seguram perto do corpo.
-      if (hashOclusao(gl_FragCoord.xy) < oclusaoCone) discard;
-      // Véu de FOLHAS GRANDES no corredor: o limiar é a intensidade combinada;
-      // o dither de 12% só amacia a borda (o piso da textura protege m = 0).
+      // NÚCLEO: 100% transparente, sem dither e sem textura. É a garantia do
+      // zoom afastado — a copa na linha de visão sai inteira, não "quase".
+      if (oclusaoMascara > 0.995) discard;
+      // ORLA: a máscara de folhas decide fragmento a fragmento; o limiar sobe
+      // com a intensidade e apaga folhas INTEIRAS (a textura é quase binária).
       float oclusaoFolha = texture2D(uOclusaoFolhas, vOclusaoMundo.xz * uOclusaoFolhasEscala).r;
-      float oclusaoLimiar = mix(0.0, uOclusaoFolhasDensidade, oclusaoMascara);
-      float oclusaoBorda = (hashOclusao(gl_FragCoord.xy + vec2(7.31, 19.13)) - 0.5) * 0.12;
+      float oclusaoLimiar = oclusaoMascara * uOclusaoFolhasDensidade * 1.9;
+      // Dither de 5% só amacia o serrilhado do limiar; o piso de 8% da textura
+      // fica acima dele, então com intensidade 0 nada é descartado.
+      float oclusaoBorda = (hashOclusao(gl_FragCoord.xy + vec2(7.31, 19.13)) - 0.5) * 0.05;
       if (oclusaoFolha < oclusaoLimiar + oclusaoBorda) discard;`;
 
   const casca = `
       // Casca: corredor por dither só acima de tronco_min_y (pedra fica).
       float oclusaoAlto = step(uOclusaoTroncoMinY, vOclusaoMundo.y);
       oclusaoMascara = max(oclusaoCone, oclusaoCorredor * oclusaoAlto);
-      if (hashOclusao(gl_FragCoord.xy) < oclusaoMascara) discard;`;
+      if (oclusaoMascara > 0.995 || hashOclusao(gl_FragCoord.xy) < oclusaoMascara) discard;`;
 
   return corpo + (tipo === 'folha' ? folha : casca);
 }

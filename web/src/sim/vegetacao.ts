@@ -25,6 +25,14 @@
  * desfiada de 1–2 células, e a ALTURA do chão (legenda dos terrenos), que põe
  * cada tufo no piso da célula em vez de y=0. Nada disso usa `Math.random`.
  *
+ * ORLA ENCOLHIDA E ADENSADA (2026-12-01, segunda queixa): o cartão de 1,05
+ * unidade que sobrava sozinho na fronteira lia como painel. Entrou um TERCEIRO
+ * campo, a PROFUNDIDADE no grupo (`campoInterior`, até `ORLA_RAIO` células): o
+ * tamanho do tufo/cartão vai de `ORLA_ESCALA` (0,45) na fronteira a 1 no miolo,
+ * e a célula rasa ganha `ORLA_REFORCO` mais candidatos. A orla termina em MUITOS
+ * elementos PEQUENOS — a área gramada recede em tamanho e cresce em quantidade,
+ * em vez de acabar num recorte de billboards grandes.
+ *
  * Números de desenho: `dados/superficie.json` → `visual.grama` e `visual.flores`
  * (cópia em `web/src/data/`). A sim NÃO lê essa seção; as reservas abaixo
  * repetem os mesmos valores, no padrão de `sim/superficie.ts` e `sim/folhagem.ts`.
@@ -46,6 +54,46 @@ export const JITTER_MAX = 0.9;
  * máscara por uma orla desfiada.
  */
 export const FRANJA = 0.6;
+
+/**
+ * ENCOLHIMENTO DA ORLA (2026-12-01, queixa do operador): na fronteira do
+ * gramado o elemento não pode ter o tamanho do miolo. Um cartão de 1,05 unidade
+ * sozinho no fim da grama lê como painel/billboard; o mesmo cartão pela metade
+ * lê como tufo pequeno. O fator vai de `ORLA_ESCALA` (densidade 0) a 1 (miolo).
+ *
+ * `ORLA_ACEITA` (< 1) é o expoente da aceitação: `d^expoente` aceita MAIS
+ * candidatos na orla do que a densidade crua. Junto com o encolhimento, a
+ * fronteira fica com MUITOS elementos PEQUENOS em vez de poucos grandes — a
+ * área gramada termina em franja, não em recorte de painel.
+ */
+export const ORLA_ESCALA = 0.45;
+export const ORLA_ACEITA = 0.8;
+
+/**
+ * Profundidade da orla, em CÉLULAS: o encolhimento olha até `ORLA_RAIO` células
+ * para dentro do grupo. O campo de densidade sozinho só cobre 1 célula (e chega
+ * a ~1 já no meio dela), então o cartão da última fileira continuava grande; a
+ * distância até o fora-da-grama dá uma rampa larga o bastante para a fronteira
+ * inteira terminar em tufos pequenos.
+ */
+export const ORLA_RAIO = 2.5;
+
+/**
+ * Reforço de CANDIDATOS na orla: `1 + (1 − interior) · ORLA_REFORCO`. A
+ * fronteira recebe mais tentativas e, como cada tufo encolhe, a contagem sobe
+ * enquanto o tamanho cai — a franja fica densa em quantidade, não em volume.
+ */
+export const ORLA_REFORCO = 0.45;
+
+/**
+ * Fator de tamanho pela profundidade no grupo (0..1). Puro e testável: 0,45 na
+ * fronteira (interior 0) e 1 no miolo (interior 1), com smoothstep para a orla
+ * não virar um degrau de tamanho.
+ */
+export function fatorOrla(interior: number): number {
+  const d = interior < 0 ? 0 : interior > 1 ? 1 : interior;
+  return ORLA_ESCALA + (1 - ORLA_ESCALA) * suave(d);
+}
 
 /**
  * Sobreamostragem: a borda e a franja rejeitam parte dos candidatos, então o
@@ -205,8 +253,13 @@ export interface Tufo {
   z: number;
   /** Giro em Y, 0..2π. */
   giro: number;
-  /** Escala do tufo (0,8..1,25). */
+  /** Escala do tufo (0,8..1,25) vinda da moita. */
   escala: number;
+  /**
+   * Encolhimento da orla (0,45..1): multiplica a largura E a altura no desenho.
+   * 1 no miolo, menor quanto mais perto da fronteira do gramado.
+   */
+  orla: number;
 }
 
 /**
@@ -223,6 +276,11 @@ export interface Cartao {
   escala: number;
   /** Multiplicador de ALTURA por instância (0,7..1,25): carpete de alturas. */
   altura: number;
+  /**
+   * Encolhimento da orla (0,45..1): multiplica largura e altura no desenho.
+   * É o que troca o painel grande da fronteira por uma franja de tufos pequenos.
+   */
+  orla: number;
 }
 
 /** Uma flor: tufo + a cor (índice em `FlorCfg.cores`). */
@@ -483,6 +541,11 @@ export function densidadeEm(campo: Campo, x: number, z: number): number {
   return limitar01(amostraBilinear(campo, x, z));
 }
 
+/** Profundidade 0..1 no grupo na posição de MUNDO (bilinear). */
+export function interiorEm(campo: Campo, x: number, z: number): number {
+  return limitar01(amostraBilinear(campo, x, z));
+}
+
 /** Altura (y) do chão na posição de MUNDO (bilinear). */
 export function alturaEm(campo: Campo, x: number, z: number): number {
   return amostraBilinear(campo, x, z);
@@ -626,6 +689,41 @@ export function campoDensidade(
       const limiar = base[i] + ruidoValor(x, y) * AMPLITUDE_RUIDO;
       const t = limitar01((limiar - LIMIAR_BAIXO) / (LIMIAR_ALTO - LIMIAR_BAIXO));
       campo.dados[i] = suave(t);
+    }
+  }
+  return campo;
+}
+
+/**
+ * O campo de PROFUNDIDADE do grupo (0 = fronteira, 1 = miolo), a 4×4 amostras
+ * por célula. Usa a distância (chamfer, em amostras) até a amostra de
+ * fora-da-grama mais próxima, normalizada por `ORLA_RAIO` células. É o que faz
+ * a orla inteira de um grupo pequeno/isolado encolher, e não só o fio de 1
+ * célula que a densidade desmancha.
+ */
+export function campoInterior(
+  mascara: Uint8Array,
+  largura: number,
+  altura: number,
+  origem: [number, number] = [X0, Z0]
+): Campo {
+  const campo = campoVazio(largura, altura, origem);
+  if (largura <= 0 || altura <= 0 || !mascara.length) return campo;
+  const { largura: w, altura: h, escala } = campo;
+  const naoGrama = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const cy = Math.min(altura - 1, Math.floor(y / escala));
+    for (let x = 0; x < w; x++) {
+      const cx = Math.min(largura - 1, Math.floor(x / escala));
+      naoGrama[y * w + x] = mascara[cy * largura + cx] !== 0 ? 0 : 1;
+    }
+  }
+  const distancia = distanciaChamfer(naoGrama, w, h);
+  const teto = escala * ORLA_RAIO;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      campo.dados[i] = naoGrama[i] ? 0 : suave(Math.min(1, distancia[i] / teto));
     }
   }
   return campo;
@@ -858,6 +956,8 @@ function celulasDeGrama(mascara: Uint8Array, largura: number, altura: number): n
 export interface SemeioExtras {
   /** Campo de densidade (borda). Sem ele, o semeio monta o campo da máscara. */
   densidade?: Campo;
+  /** Campo de profundidade no grupo (tamanho da orla). Sem ele, é montado. */
+  interior?: Campo;
   /** 255 onde não se planta de jeito nenhum (água/rocha); ver `bloqueioGrama`. */
   bloqueio?: Uint8Array;
 }
@@ -903,9 +1003,10 @@ function bloqueado(
  * densa é também a mais alta — moita).
  *
  * Cada candidato nasce perto da célula (até `FRANJA` para fora) e é ACEITO pela
- * densidade do campo de borda: miolo (~1) passa tudo, fronteira (0,2–0,7) vira
- * orla rala. Água e rocha são bloqueadas de vez (`bloqueioGrama`), então a
- * franja só cai em areia, terra, trilha, rampa ou planalto.
+ * densidade do campo de borda (elevada a `ORLA_ACEITA`): miolo (~1) passa tudo,
+ * fronteira (0,2–0,7) vira orla de MUITOS tufos PEQUENOS (`fatorOrla`). Água e
+ * rocha são bloqueadas de vez (`bloqueioGrama`), então a franja só cai em
+ * areia, terra, trilha, rampa ou planalto.
  *
  * A `mascara` vem de `mascaraGrama` (255 grama). Se o total passar do orçamento
  * (`cfg.limite`, 32 500), o semeio ESPAÇA os tufos pela lista inteira.
@@ -923,12 +1024,17 @@ export function semearTufos(
   const celulas = celulasDeGrama(mascara, largura, altura);
   if (!por || !celulas.length || !teto) return [];
   const campo = extras.densidade ?? campoDensidade(mascara, largura, altura, [x0, z0]);
+  const interior = extras.interior ?? campoInterior(mascara, largura, altura, [x0, z0]);
   const out: Tufo[] = [];
   const r = sorteio(SEMENTE);
   for (const k of celulas) {
     const cx = k % largura;
     const cy = Math.floor(k / largura);
-    const quantos = Math.round(tufosDaCelula(cx, cy, por) * SOBREAMOSTRA);
+    // A orla ganha MAIS tentativas: o reforço vem da profundidade do grupo no
+    // centro da célula (uma célula isolada tem interior baixo e ganha muito).
+    const interiorCel = interiorEm(interior, x0 + cx + 0.5, z0 + cy + 0.5);
+    const reforco = 1 + (1 - interiorCel) * ORLA_REFORCO;
+    const quantos = Math.round(tufosDaCelula(cx, cy, por) * SOBREAMOSTRA * reforco);
     // Moita: a célula densa é a mais alta; o `sorte` por tufo ainda varia.
     const moita = densidadeDaCelula(cx, cy);
     for (let i = 0; i < quantos; i++) {
@@ -942,11 +1048,13 @@ export function semearTufos(
       const escala = 0.8 + 0.45 * (0.65 * moita + 0.35 * sorte);
       const x = x0 + cx + jx;
       const z = z0 + cy + jz;
+      const densidade = densidadeEm(campo, x, z);
       if (
-        aceita < densidadeEm(campo, x, z) &&
+        aceita < Math.pow(densidade, ORLA_ACEITA) &&
         !bloqueado(extras.bloqueio, largura, altura, Math.floor(cx + jx), Math.floor(cy + jz))
       ) {
-        out.push({ x, z, giro, escala });
+        // A orla encolhe o tufo: a fronteira termina em fios pequenos e muitos.
+        out.push({ x, z, giro, escala, orla: fatorOrla(interiorEm(interior, x, z)) });
       }
     }
   }
@@ -983,6 +1091,7 @@ export function semearCartoes(
   const celulas = celulasDeGrama(mascara, largura, altura);
   if (!por || !celulas.length || !teto) return [];
   const campo = extras.densidade ?? campoDensidade(mascara, largura, altura, [x0, z0]);
+  const interior = extras.interior ?? campoInterior(mascara, largura, altura, [x0, z0]);
   const out: Cartao[] = [];
   // Semente própria: o carpete não repete o sorteio das cerdas (senão as duas
   // camadas ficariam alinhadas, e o olho vê a grade).
@@ -990,7 +1099,9 @@ export function semearCartoes(
   for (const k of celulas) {
     const cx = k % largura;
     const cy = Math.floor(k / largura);
-    const quantos = Math.round(cartoesDaCelula(cx, cy, por) * SOBREAMOSTRA);
+    const interiorCel = interiorEm(interior, x0 + cx + 0.5, z0 + cy + 0.5);
+    const reforco = 1 + (1 - interiorCel) * ORLA_REFORCO;
+    const quantos = Math.round(cartoesDaCelula(cx, cy, por) * SOBREAMOSTRA * reforco);
     const moita = densidadeDaCelula(cx, cy);
     for (let i = 0; i < quantos; i++) {
       const jx = candidato(r);
@@ -1004,11 +1115,15 @@ export function semearCartoes(
       const alturaCartao = 0.7 + 0.55 * sorteAltura;
       const x = x0 + cx + jx;
       const z = z0 + cy + jz;
+      const densidade = densidadeEm(campo, x, z);
       if (
-        aceita < densidadeEm(campo, x, z) &&
+        aceita < Math.pow(densidade, ORLA_ACEITA) &&
         !bloqueado(extras.bloqueio, largura, altura, Math.floor(cx + jx), Math.floor(cy + jz))
       ) {
-        out.push({ x, z, giro, escala, altura: alturaCartao });
+        // O cartão é o painel que mais aparece na fronteira: encolhe com a
+        // profundidade do grupo e ganha companhia (o reforço acima criou mais
+        // candidatos; a aceitação elevada a ORLA_ACEITA deixa passar mais).
+        out.push({ x, z, giro, escala, altura: alturaCartao, orla: fatorOrla(interiorEm(interior, x, z)) });
       }
     }
   }
