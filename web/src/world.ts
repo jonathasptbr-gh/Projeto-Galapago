@@ -114,7 +114,7 @@ function fixGodotWinding(data: MeshData): void {
   }
 }
 
-function makeGeometry(data: MeshData): THREE.BufferGeometry {
+export function makeGeometry(data: MeshData): THREE.BufferGeometry {
   fixGodotWinding(data);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(data.v, 3));
@@ -142,7 +142,7 @@ function makeGeometry(data: MeshData): THREE.BufferGeometry {
  * lado da sua própria rotação). Vale para a cena detalhada (`world.ts`); o
  * gerador (`world_gen.ts`) ainda desenha tronco rígido.
  */
-function makeBarkMaterial(wind: WindUniforms): THREE.MeshLambertMaterial {
+export function makeBarkMaterial(wind: WindUniforms): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   mat.name = 'casca';
   mat.onBeforeCompile = (shader) => {
@@ -174,7 +174,7 @@ function makeBarkMaterial(wind: WindUniforms): THREE.MeshLambertMaterial {
   return mat;
 }
 
-function makeLeafMaterial(
+export function makeLeafMaterial(
   wind: WindUniforms,
   amp: number,
   height: number,

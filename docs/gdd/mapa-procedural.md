@@ -793,6 +793,36 @@ time-slice nem pool de grama — a próxima fatia precisa disso para o shift nã
 engasgar no aparelho. O save ainda não tem tela e as edições não entram na
 vegetação; o rio por spline continua fora.
 
+**Flora detalhada de volta (2026-11-30, logo depois da F6).** A F6 desenhava a
+mata com cilindros e icosaedros; o jogo em chunks voltou a usar as malhas da
+cena antiga por um asset separado:
+
+- [`web/public/data/flora.json`](../../web/public/data/flora.json) — 24 malhas,
+  2,2 MB, sem `mundo`/`batches` e sem normais (o `makeGeometry` recomputa).
+  Gerado por [`tools/gerar-flora.mjs`](../../tools/gerar-flora.mjs) a partir do
+  `cena.json`; o jogo busca por `fetch` com cache de uma promessa (não entra no
+  bundle) e, se falhar, cai na mata simples da F6.
+- [`web/src/flora_detalhada.ts`](../../web/src/flora_detalhada.ts) — pareia
+  tronco+copa por espécie e variante (`_0/_1` sorteada por hash da célula),
+  instancia samambaias, sub-bosque, rochas e troncos caídos só em
+  floresta/planície (sem água, POI ou célula de árvore) e usa os materiais
+  antigos (vento, folhagem, neve e oclusão), não um Lambert sem patch.
+- **Escala:** a árvore detalhada casa a altura da árvore simples que ela
+  substitui (`ESCALA_ARVORE` ≈ 0,47–0,60; a malha antiga tem 8,5–13,7
+  unidades); samambaia, sub-bosque, rocha e caído ficam na escala antiga
+  (≈ 0,4–1,0), que conversa com a grama e com o lobo de 1,4 unidade. A 0,12 a
+  árvore teria a altura do lobo e a samambaia 8 cm.
+- **Densidade:** `gerarVegetacao` ganhou `densidade` (padrão 1, multiplica só a
+  probabilidade de árvore; a mata reduzida é subconjunto determinístico). O
+  jogo usa 0,28 (658 → 174 árvores na janela do selo) e 0,7 de sub-bosque.
+- **Orçamento medido na janela do selo:** 1,20 M triângulos e 31 draw calls
+  (flora 772 mil em 24 draw calls; a grama, ~400 mil, é a maior parte do
+  resto). Montar a flora custa ~20 ms por shift. Em janelas de floresta densa
+  a flora chega a ~1,06 M (232 árvores) e o total a ~1,56 M: o teto ainda
+  pede quota por chunk ou LOD.
+- **Testes:** 442 (17 novos) e o smoke `?semente=42` sem `cena.json`, sem erro
+  de app e com a origem mudando no shift.
+
 ## 11. Fatias (roadmap)
 
 | fatia | o que entrega | pronto quando | estimativa |

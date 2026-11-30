@@ -26,7 +26,6 @@ import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Superficie, type CopaCenario } from './sim/superficie';
 import type { MapaGerado } from './sim/mapa/janela';
-import { gerarVegetacao } from './sim/mapa/vegetacao';
 import { GerenciadorJanela } from './sim/mapa/gerenciador';
 import { origemDaBusca, sementeDaBusca } from './sim/mapa/semente';
 import {
@@ -36,6 +35,7 @@ import {
   celulaInicial,
   construirCenaJanela,
   copasParaParticulas,
+  gerarVegetacaoDaJanela,
   mundoDaJanela,
   origemDoSelo,
   superficieDaJanela,
@@ -420,7 +420,7 @@ function atualizarJanela(): void {
 
   const [dx, dz] = gerente.deslocamento;
   const nova = gerente.mapa;
-  const vegetacao = gerarVegetacao(nova);
+  const vegetacao = gerarVegetacaoDaJanela(nova);
   const novoMundo = mundoDaJanela(nova, TERRENOS, vegetacao);
 
   // Rebase primeiro: tudo o que é LOCAL (px) anda -delta. O mundo não anda.
@@ -1123,7 +1123,7 @@ async function bootJanela(): Promise<void> {
   mapaJanela = gerente.mapa;
   origemMundo = { x: mapaJanela.origem[0], y: mapaJanela.origem[1] };
 
-  const vegetacao = gerarVegetacao(mapaJanela);
+  const vegetacao = gerarVegetacaoDaJanela(mapaJanela);
   mundo = mundoDaJanela(mapaJanela, TERRENOS, vegetacao);
   superficie = superficieDaJanela(mapaJanela, vegetacao);
   corpo = new Corpo(acoesJson as unknown as Defs);

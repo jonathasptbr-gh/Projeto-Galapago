@@ -38,6 +38,12 @@ import { criarRelevo, type Relevo } from './relevo_view';
 import { criarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { criarOclusao, type UniformesOclusao } from './oclusao_view';
 import { criarNuvens, comSombraDeNuvens, type NuvensUniforms } from './nuvens';
+import {
+  carregarFloraDetalhada,
+  criarSistemaFlora,
+  type CenaFlora,
+  type SistemaFlora,
+} from './flora_detalhada';
 import { construirTexturaMar } from './mapa_view';
 import { Agua } from './sim/agua';
 import { Superficie, type CopaCenario } from './sim/superficie';
@@ -61,6 +67,34 @@ import camera3dJson from './data/camera3d.json';
 const UNIDADE_POR_NIVEL = PISO_NIVEL_1;
 /** Superfície do mar da cena (a mesma do GDD). */
 const Y_MAR = 0.28;
+
+/**
+ * Densidade de árvores do JOGO (0,28): a janela do selo tem 658 árvores no
+ * padrão da sim, e cada uma em chunks vira uma malha detalhada de ~4 mil
+ * triângulos. A 0,28 sobram ~175 e o orçamento fechado (com a grama de ~400
+ * mil triângulos) fica em ~1,20 M. Tufos, POIs e a vegetação dos testes
+ * continuam no padrão (1); a mata reduzida é subconjunto determinístico.
+ */
+export const DENSIDADE_ARVORES_JOGO = 0.28;
+
+/**
+ * Sub-bosque do jogo: 0,7 da densidade do planejamento. Samambaia é a malha
+ * mais cara do sub-bosque (800 tri) e a que mais pesa no orçamento; a 0,7 a
+ * janela do selo fica com ~84 samambaias, ~158 sub-bosques, ~30 rochas e ~9
+ * troncos caídos.
+ */
+export const DENSIDADE_SUB_BOSQUE_JOGO = 0.7;
+
+/**
+ * A vegetação do jogo: a MESMA lista para colisão, alvos, superfície,
+ * partículas e cena (`main` e esta camada chamam esta função, não
+ * `gerarVegetacao` direto). A redução é só de probabilidade de árvore; a mata
+ * reduzida é subconjunto determinístico da padrão.
+ */
+export function gerarVegetacaoDaJanela(mapa: MapaGerado): VegetacaoMapa {
+  return gerarVegetacao(mapa, mapa.semente, { densidade: DENSIDADE_ARVORES_JOGO });
+}
+
 /** Altura do plantio: o piso do nível 1 é 0,4; a grama nasce 2 cm abaixo. */
 const Y_NIVEL_1 = PISO_NIVEL_1;
 
@@ -319,6 +353,8 @@ export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}): Agua {
 export interface CenaJanela extends World {
   readonly origem: [number, number];
   readonly vegetacao: VegetacaoMapa;
+  /** Flora detalhada da janela (null quando o asset não veio e caiu na F6). */
+  readonly flora: CenaFlora | null;
   /** Reconstrói terreno/vegetação/grama/mar para uma janela nova. */
   atualizar(mapa: MapaGerado, mundo: Mundo, vegetacao?: VegetacaoMapa): VegetacaoMapa;
   /** Marca a janela que a cena está desenhando (o `main` já moveu a `Mundo`). */
@@ -435,6 +471,21 @@ export async function construirCenaJanela(
   const folhagem: UniformesFolhagem = criarFolhagem(folhagemJson);
   const oclusao: UniformesOclusao = criarOclusao(camera3dJson);
 
+  // FLORA DETALHADA (cena antiga, 2026-11-30): asset separado de 2,2 MB,
+  // buscado UMA vez (o `cena.json` de 8 MB continua só em `?mundo=antigo`).
+  // Sem o asset — rede fora, arquivo faltando — o `montar` cai na mata
+  // simples da F6; o jogo não quebra.
+  const assetFlora = await carregarFloraDetalhada();
+  const sistemaFlora: SistemaFlora | null = assetFlora
+    ? criarSistemaFlora({
+        asset: assetFlora,
+        wind,
+        folhagem,
+        oclusao,
+        chao: chao.uniforms,
+      })
+    : null;
+
   const geoMar = new THREE.PlaneGeometry(LARGURA_JANELA, ALTURA_JANELA);
   geoMar.rotateX(-Math.PI / 2);
   const mar = new THREE.Mesh(
@@ -475,15 +526,17 @@ export async function construirCenaJanela(
 
   let terreno: THREE.Mesh | null = null;
   let mata: MataGerada | null = null;
+  let flora: CenaFlora | null = null;
+  let floraLogada = false;
   let pois: THREE.InstancedMesh | null = null;
   let grama: Grama | null = null;
   let relevo: Relevo | null = null;
-  let vegetacao: VegetacaoMapa = gerarVegetacao(mapa);
+  let vegetacao: VegetacaoMapa = gerarVegetacaoDaJanela(mapa);
   let origem: [number, number] = [mapa.origem[0], mapa.origem[1]];
   let mundoAtual = mundo;
 
   const montar = (novoMapa: MapaGerado, novoMundo: Mundo, dados?: VegetacaoMapa): VegetacaoMapa => {
-    const dadosJanela = dados ?? gerarVegetacao(novoMapa);
+    const dadosJanela = dados ?? gerarVegetacaoDaJanela(novoMapa);
     origem = [novoMapa.origem[0], novoMapa.origem[1]];
     mundoAtual = novoMundo;
     (chao.uniforms.uChaoOrigem.value as THREE.Vector2).set(origem[0], origem[1]);
@@ -517,13 +570,40 @@ export async function construirCenaJanela(
       descartarObjetos(mata.grupo);
       mata = null;
     }
-    mata = construirMata(novoMundo, wind, folhagem, chao.uniforms, oclusao, {
-      arvores: arvoresDaCena(dadosJanela),
-      origem,
-      rochas: false,
-      troncosCaidos: false,
-    });
-    conteudo.add(mata.grupo);
+    if (flora) {
+      flora.descartar();
+      flora = null;
+    }
+    const inicioFlora = performance.now();
+    if (sistemaFlora) {
+      // Uma InstancedMesh por malha do asset, matrizes em coordenada de MUNDO.
+      // A geometria e os materiais são do sistema: sobrevivem ao shift.
+      flora = sistemaFlora.montar(novoMapa, dadosJanela, {
+        densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
+      });
+      conteudo.add(flora.grupo);
+    } else {
+      mata = construirMata(novoMundo, wind, folhagem, chao.uniforms, oclusao, {
+        arvores: arvoresDaCena(dadosJanela),
+        origem,
+        rochas: false,
+        troncosCaidos: false,
+      });
+      conteudo.add(mata.grupo);
+    }
+    const msFlora = performance.now() - inicioFlora;
+    if (!floraLogada) {
+      floraLogada = true;
+      console.log('GALAPAGO_FLORA', {
+        detalhada: Boolean(flora),
+        arvores: flora?.plano.arvores ?? mata?.arvores ?? 0,
+        subBosque: flora?.plano.subBosque ?? 0,
+        malhas: flora?.plano.malhas.length ?? 0,
+        drawCalls: flora?.drawCalls ?? 0,
+        triangulos: flora?.triangulos ?? 0,
+        ms: Number(msFlora.toFixed(1)),
+      });
+    }
 
     if (pois) {
       conteudo.remove(pois);
@@ -613,6 +693,9 @@ export async function construirCenaJanela(
     },
     get vegetacao(): VegetacaoMapa {
       return vegetacao;
+    },
+    get flora(): CenaFlora | null {
+      return flora;
     },
     get grupoConteudo(): THREE.Group {
       return conteudo;

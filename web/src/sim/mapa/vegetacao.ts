@@ -321,14 +321,30 @@ function gerarPois(
   return { remocao, saida };
 }
 
+export interface OpcoesVegetacao {
+  /**
+   * Multiplica SÓ a probabilidade de árvore por célula (padrão 1). Os tufos e
+   * os POIs não mudam. O jogo usa 0,28 porque cada árvore em chunks vira uma
+   * malha detalhada de ~4 mil triângulos, não um cilindro; os testes e a
+   * prévia continuam no padrão.
+   */
+  densidade?: number;
+}
+
 /**
  * Gera árvores, tufos e POIs da janela. Puro e determinístico: só lê o mapa, a
  * semente e o campo; a ordem das listas é estável (varredura z, x e, nos POIs,
  * o selo primeiro e a grade em gz, gx).
  */
-export function gerarVegetacao(mapa: MapaGerado, semente: number = mapa.semente): VegetacaoMapa {
+export function gerarVegetacao(
+  mapa: MapaGerado,
+  semente: number = mapa.semente,
+  opcoes: OpcoesVegetacao = {},
+): VegetacaoMapa {
   const origemX = mapa.origem[0];
   const origemZ = mapa.origem[1];
+  const densidadePedida = opcoes.densidade ?? 1;
+  const fatorArvore = Number.isFinite(densidadePedida) && densidadePedida >= 0 ? densidadePedida : 1;
   const arvores: ArvoreMapa[] = [];
   const tufos: TufoMapa[] = [];
   const memo: MemoCelulas = new Map();
@@ -342,15 +358,17 @@ export function gerarVegetacao(mapa: MapaGerado, semente: number = mapa.semente)
 
       const declive = decliveLocal(mapa, wx, wz, semente, memo);
 
-      // Árvore: no máximo uma por célula.
-      const densidade = DENSIDADE_ARVORE[celula.bioma] ?? 0;
+      // Árvore: no máximo uma por célula. O filtro só baixa a probabilidade;
+      // como o hash é o mesmo, a mata reduzida é um SUBCONJUNTO da padrão (a
+      // mesma célula que perdeu a árvore não ganha outra).
+      const probabilidade = (DENSIDADE_ARVORE[celula.bioma] ?? 0) * fatorArvore;
       const acimaDaLinha =
         celula.bioma === 'montanha' && celula.nivel >= LINHA_ARVORE;
       if (
-        densidade > 0 &&
+        probabilidade > 0 &&
         !acimaDaLinha &&
         declive <= DECLIVE_ARVORE &&
-        hash2(wx, wz, SAL_ARVORE) < densidade
+        hash2(wx, wz, SAL_ARVORE) < probabilidade
       ) {
         const especie = escolherEspecie(celula.bioma, hash2(wx, wz, SAL_ESPECIE));
         if (especie) {

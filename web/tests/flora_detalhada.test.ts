@@ -1,0 +1,330 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import camera3dJson from '../src/data/camera3d.json';
+import folhagemJson from '../src/data/folhagem.json';
+import { criarFolhagem } from '../src/folhagem_view';
+import { criarOclusao } from '../src/oclusao_view';
+import type { ChaoUniforms } from '../src/chao_view';
+import { gerarJanela } from '../src/sim/mapa/janela';
+import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
+import type { Arvore } from '../src/sim/natureza';
+import type { Mundo } from '../src/sim/mundo';
+import { construirMata } from '../src/world_gen';
+import {
+  ESCALA_ARVORE,
+  ESCALA_FLORA,
+  carregarFloraDetalhada,
+  criarSistemaFlora,
+  malhasDoPrefixo,
+  parDaEspecie,
+  planejarFlora,
+  validarFlora,
+  variantesDaEspecie,
+  type EspecieFlora,
+  type FloraAsset,
+  type ItemFlora,
+} from '../src/flora_detalhada';
+import {
+  DENSIDADE_ARVORES_JOGO,
+  DENSIDADE_SUB_BOSQUE_JOGO,
+  gerarVegetacaoDaJanela,
+  origemDoSelo,
+} from '../src/mundo_chunks';
+
+const SEMENTE = 42;
+const ORIGEM = origemDoSelo(SEMENTE);
+const MAPA = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
+const VEGETACAO = gerarVegetacaoDaJanela(MAPA);
+import floraJson from '../public/data/flora.json';
+
+const ASSET: FloraAsset = floraJson as unknown as FloraAsset;
+
+const ESPECIES: EspecieFlora[] = ['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira'];
+
+function vento() {
+  return {
+    time: { value: 0 },
+    dir: { value: new THREE.Vector2(1, 0.18).normalize() },
+    force: { value: 0.38 },
+  };
+}
+
+function alturaDaMalha(nomeMalha: string): number {
+  const v = ASSET.meshes[nomeMalha].v;
+  let max = -Infinity;
+  for (let i = 1; i < v.length; i += 3) max = Math.max(max, v[i]);
+  return max;
+}
+
+/** Altura do topo da árvore simples que a F6 desenha para a MESMA árvore. */
+function alturaDaMataSimples(especie: EspecieFlora): number {
+  const arvore: Arvore = {
+    x: 0,
+    z: 0,
+    yaw: 0,
+    escala: 1,
+    especie,
+    nivel: 1,
+    altura: 1,
+    largura: 1,
+  };
+  const mundoFalso = { altura: () => 1 } as unknown as Mundo;
+  const mata = construirMata(mundoFalso, vento(), undefined, undefined, undefined, {
+    arvores: [arvore],
+    rochas: false,
+    troncosCaidos: false,
+  });
+  const [troncos, copas] = mata.grupo.children as THREE.InstancedMesh[];
+  const m = new THREE.Matrix4();
+  const p = new THREE.Vector3();
+  const q = new THREE.Quaternion();
+  const s = new THREE.Vector3();
+  let topo = 0;
+  troncos.geometry.computeBoundingBox();
+  const topoTronco = troncos.geometry.boundingBox?.max.y ?? 1;
+  troncos.getMatrixAt(0, m);
+  m.decompose(p, q, s);
+  topo = Math.max(topo, p.y + s.y * topoTronco);
+  for (let i = 0; i < copas.count; i++) {
+    copas.getMatrixAt(i, m);
+    m.decompose(p, q, s);
+    // Icosaedro de raio 1 centrado na origem: topo = posição + escala.
+    topo = Math.max(topo, p.y + s.y);
+  }
+  return topo;
+}
+
+function pares(plano: ReturnType<typeof planejarFlora>) {
+  const troncos = plano.itens.filter((i) => i.tipo === 'tronco');
+  const copas = plano.itens.filter((i) => i.tipo === 'copa');
+  return { troncos, copas };
+}
+
+describe('flora detalhada — planejamento puro', () => {
+  it('pareia tronco e copa da mesma espécie/variante para cada árvore', () => {
+    const plano = planejarFlora(MAPA, VEGETACAO, ASSET);
+    const { troncos, copas } = pares(plano);
+    expect(plano.arvores).toBe(VEGETACAO.arvores.length);
+    expect(troncos.length).toBe(VEGETACAO.arvores.length);
+    expect(copas.length).toBe(VEGETACAO.arvores.length);
+    for (let i = 0; i < troncos.length; i++) {
+      const t = troncos[i];
+      const c = copas[i];
+      expect(t.arvore).toBe(i);
+      expect(c.arvore).toBe(i);
+      expect(t.malha.startsWith('Troncos_')).toBe(true);
+      expect(c.malha).toBe(t.malha.replace('Troncos_', 'Folhas_'));
+      // A variante `_0/_1` escolhida tem de ser a mesma nos dois.
+      expect(t.malha.slice(t.malha.lastIndexOf('_'))).toBe(c.malha.slice(c.malha.lastIndexOf('_')));
+      expect([c.x, c.y, c.z]).toEqual([t.x, t.y, t.z]);
+      expect(c.giro).toBe(t.giro);
+      expect(c.escala).toEqual(t.escala);
+    }
+  });
+
+  it('as variantes _0/_1 saem do hash e as duas aparecem na janela', () => {
+    const plano = planejarFlora(MAPA, VEGETACAO, ASSET);
+    const usadas = new Set(plano.itens.filter((i) => i.tipo === 'tronco').map((i) => i.malha));
+    for (const especie of ['mata', 'figueira'] as EspecieFlora[]) {
+      const nome = especie[0].toUpperCase() + especie.slice(1);
+      const variantes = variantesDaEspecie(ASSET, especie);
+      expect(variantes.length).toBeGreaterThan(1);
+      for (const v of variantes) expect(usadas.has(`Troncos_${nome}_${v}`)).toBe(true);
+    }
+    // Toda malha usada existe e tem par no asset.
+    for (const item of plano.itens) expect(ASSET.meshes[item.malha]).toBeDefined();
+    for (const especie of ESPECIES) {
+      const variantes = variantesDaEspecie(ASSET, especie);
+      expect(variantes.length).toBeGreaterThan(0);
+      for (const v of variantes) expect(parDaEspecie(ASSET, especie, v)).not.toBeNull();
+    }
+  });
+
+  it('coloca a base no piso do nível e não nasce em água', () => {
+    const plano = planejarFlora(MAPA, VEGETACAO, ASSET);
+    for (const item of plano.itens) {
+      const lx = Math.floor(item.x) - MAPA.origem[0];
+      const lz = Math.floor(item.z) - MAPA.origem[1];
+      // Árvore pode estar na margem de 2 células; o sub-bosque, não.
+      if (item.tipo === 'tronco' || item.tipo === 'copa') {
+        const a = VEGETACAO.arvores[item.arvore!];
+        expect(item.y).toBeCloseTo(a.nivel * 0.4 - 0.02, 6);
+      } else {
+        expect(lx).toBeGreaterThanOrEqual(0);
+        expect(lx).toBeLessThan(MAPA.largura);
+        expect(lz).toBeGreaterThanOrEqual(0);
+        expect(lz).toBeLessThan(MAPA.altura);
+        expect(MAPA.celulas[lz][lx]).not.toBe('~');
+        expect(item.y).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('planta sub-bosque só em floresta/planície, fora de POI e de célula de árvore', () => {
+    const plano = planejarFlora(MAPA, VEGETACAO, ASSET);
+    const celulasDeArvore = new Set(VEGETACAO.arvores.map((a) => `${Math.floor(a.x)},${Math.floor(a.z)}`));
+    const sub = plano.itens.filter((i) => i.tipo !== 'tronco' && i.tipo !== 'copa');
+    expect(sub.length).toBeGreaterThan(0);
+    expect(plano.subBosque).toBe(sub.length);
+    expect(plano.contagens.samambaia).toBeGreaterThan(0);
+    expect(plano.contagens.sub_bosque).toBeGreaterThan(0);
+    expect(plano.contagens.rocha).toBeGreaterThan(0);
+    for (const item of sub as ItemFlora[]) {
+      const lx = Math.floor(item.x) - MAPA.origem[0];
+      const lz = Math.floor(item.z) - MAPA.origem[1];
+      expect(MAPA.biomas[lz][lx] === 'floresta' || MAPA.biomas[lz][lx] === 'planicie').toBe(true);
+      expect(celulasDeArvore.has(`${Math.floor(item.x)},${Math.floor(item.z)}`)).toBe(false);
+      for (const poi of VEGETACAO.pois) {
+        expect(Math.hypot(item.x - poi.x, item.z - poi.z)).toBeGreaterThan(poi.raio + 0.79);
+      }
+    }
+  });
+
+  it('é determinístico e a densidade do sub-bosque desliga sem mexer nas árvores', () => {
+    const a = planejarFlora(MAPA, VEGETACAO, ASSET);
+    const b = planejarFlora(MAPA, VEGETACAO, ASSET);
+    expect(a).toEqual(b);
+    const semSub = planejarFlora(MAPA, VEGETACAO, ASSET, { densidadeSubBosque: 0 });
+    expect(semSub.subBosque).toBe(0);
+    expect(semSub.arvores).toBe(a.arvores);
+    expect(semSub.itens.filter((i) => i.tipo === 'tronco')).toEqual(
+      a.itens.filter((i) => i.tipo === 'tronco'),
+    );
+  });
+
+  it('respeita o orçamento da janela e usa só malhas de flora do asset', () => {
+    const plano = planejarFlora(MAPA, VEGETACAO, ASSET, {
+      densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
+    });
+    console.log(
+      `flora janela 42 (jogo): árvores ${plano.arvores} · sub-bosque ${plano.subBosque} · ` +
+        `triângulos ${plano.triangulos} · malhas ${plano.malhas.length}`,
+      plano.contagens,
+    );
+    expect(plano.arvores).toBeGreaterThan(120);
+    expect(plano.arvores).toBeLessThan(230);
+    expect(plano.subBosque).toBeGreaterThan(150);
+    expect(plano.triangulos).toBeGreaterThan(400_000);
+    // A cena inteira tem ~431 mil triângulos fora da flora (grama ~400 mil +
+    // terreno/relevo ~30 mil): flora < 800 mil fecha o total em ~1,20 M.
+    expect(plano.triangulos).toBeLessThan(800_000);
+    for (const item of plano.itens) {
+      expect(item.malha.startsWith('Folhas_no_solo')).toBe(false);
+      expect(ASSET.meshes[item.malha]).toBeDefined();
+    }
+    expect(plano.malhas).toEqual([...plano.malhas].sort());
+    expect(new Set(plano.malhas)).toEqual(new Set(plano.itens.map((i) => i.malha)));
+  });
+
+  it('a árvore detalhada tem a altura da árvore simples que ela substitui', () => {
+    for (const especie of ESPECIES) {
+      const simple = alturaDaMataSimples(especie);
+      const malha = `Folhas_${especie[0].toUpperCase()}${especie.slice(1)}_0`;
+      const fator = 0.78 + 0.44 * ((1 - 0.8) / 0.7); // altura=1 → mesmo fator do plano
+      // Ambos medidos ACIMA DO CHÃO (o plano assenta a base 0,02 abaixo do piso).
+      const detalhada = alturaDaMalha(malha) * ESCALA_ARVORE[especie] * ESCALA_FLORA * fator;
+      const simples = simple - 1 * 0.4;
+      expect(detalhada / simples).toBeGreaterThan(0.85);
+      expect(detalhada / simples).toBeLessThan(1.15);
+    }
+  });
+
+  it('o helper de malhas por prefixo acha Troncos_caidos (sem sufixo numérico)', () => {
+    expect(malhasDoPrefixo(ASSET, 'Samambaias')).toEqual([
+      'Samambaias_0',
+      'Samambaias_1',
+      'Samambaias_2',
+    ]);
+    expect(malhasDoPrefixo(ASSET, 'Troncos_caidos')).toEqual(['Troncos_caidos']);
+  });
+});
+
+describe('flora detalhada — densidade de árvores do jogo', () => {
+  it('0,3 reduz só as árvores, e a mata reduzida é subconjunto da padrão', () => {
+    const padrao = gerarVegetacao(MAPA, MAPA.semente);
+    const jogo = gerarVegetacaoDaJanela(MAPA);
+    console.log(
+      `densidade ${DENSIDADE_ARVORES_JOGO}: árvores ${padrao.arvores.length} → ${jogo.arvores.length}`,
+    );
+    expect(jogo.arvores.length).toBeGreaterThan(150);
+    expect(jogo.arvores.length).toBeLessThan(250);
+    expect(jogo.arvores.length / padrao.arvores.length).toBeGreaterThan(0.25);
+    expect(jogo.arvores.length / padrao.arvores.length).toBeLessThan(0.35);
+    expect(jogo.tufos).toEqual(padrao.tufos);
+    expect(jogo.pois).toEqual(padrao.pois);
+    // Subconjunto: toda árvore do jogo existe na lista padrão, com os mesmos dados.
+    const chave = (a: (typeof padrao.arvores)[number]) => `${a.x},${a.z},${a.especie},${a.nivel}`;
+    const padraoSet = new Set(padrao.arvores.map(chave));
+    for (const a of jogo.arvores) expect(padraoSet.has(chave(a))).toBe(true);
+  });
+
+  it('o padrão continua o mesmo (1 = todas as árvores do bioma)', () => {
+    const explicito = gerarVegetacao(MAPA, MAPA.semente, { densidade: 1 });
+    const padrao = gerarVegetacao(MAPA, MAPA.semente);
+    expect(explicito).toEqual(padrao);
+    expect(gerarVegetacao(MAPA, MAPA.semente, { densidade: 0 }).arvores.length).toBe(0);
+  });
+});
+
+describe('flora detalhada — cena three sem WebGL', () => {
+  it('monta um InstancedMesh por malha e desmonta sem soltar geometria', () => {
+    const sistema = criarSistemaFlora({
+      asset: ASSET,
+      wind: vento(),
+      folhagem: criarFolhagem(folhagemJson),
+      oclusao: criarOclusao(camera3dJson),
+      chao: {} as ChaoUniforms,
+    });
+    const cena = sistema.montar(MAPA, VEGETACAO);
+    expect(cena.grupo.name).toBe('flora_detalhada');
+    expect(cena.grupo.children.length).toBe(cena.drawCalls);
+    expect(cena.drawCalls).toBeGreaterThan(10);
+    const nomes = cena.grupo.children.map((c) => c.name);
+    expect(nomes.some((n) => n.startsWith('flora:Troncos_'))).toBe(true);
+    expect(nomes.some((n) => n.startsWith('flora:Folhas_'))).toBe(true);
+    expect(nomes.some((n) => n.startsWith('flora:Samambaias_'))).toBe(true);
+    expect(nomes.some((n) => n.startsWith('flora:Sub_bosque_'))).toBe(true);
+    let triangulos = 0;
+    for (const filho of cena.grupo.children) {
+      const inst = filho as THREE.InstancedMesh;
+      expect(inst.isInstancedMesh).toBe(true);
+      expect(inst.geometry.getAttribute('position')).toBeDefined();
+      expect(inst.geometry.getAttribute('normal')).toBeDefined();
+      expect(inst.geometry.getAttribute('color')).toBeDefined();
+      expect(inst.geometry.getAttribute('normal').count).toBe(
+        inst.geometry.getAttribute('position').count,
+      );
+      expect(inst.count).toBe(
+        (inst.userData as { quantidade: number }).quantidade,
+      );
+      triangulos += (inst.geometry.getAttribute('position').count / 3) * inst.count;
+    }
+    expect(triangulos).toBe(cena.triangulos);
+    const geometrias = new Set(cena.grupo.children.map((c) => (c as THREE.InstancedMesh).geometry));
+    expect(typeof cena.descartar).toBe('function');
+    cena.descartar();
+    expect(cena.grupo.children.length).toBe(0);
+    // `descartarCena` não mata a geometria compartilhada: só o sistema o faz.
+    for (const geo of geometrias) expect(geo.getAttribute('position')).toBeDefined();
+    sistema.descartar();
+  });
+
+  it('valida o asset e rejeita um JSON sem meshes', () => {
+    expect(validarFlora(ASSET).meshes).toBe(ASSET.meshes);
+    expect(() => validarFlora({})).toThrow(/meshes/);
+    expect(() => validarFlora({ meshes: { X: { v: [0, 0, 0], c: [] } } })).toThrow(/fora de proporção/);
+  });
+
+  it('o loader devolve null quando o fetch falha (fallback da F6)', async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = (() => Promise.reject(new Error('offline'))) as typeof fetch;
+    try {
+      await expect(carregarFloraDetalhada()).resolves.toBeNull();
+      // A promessa fica em cache: nem tenta de novo.
+      globalThis.fetch = original;
+      await expect(carregarFloraDetalhada()).resolves.toBeNull();
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});

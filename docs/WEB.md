@@ -37,7 +37,8 @@ Se o Pages ainda não estiver habilitado no repositório, o dono precisa ir em
 |---|---|
 | `web/src/sim/` | simulação pura, determinística e testável (sem DOM/three) |
 | `web/src/` | apresentação: cena, câmera, HUD, overlays, entrada |
-| `web/public/data/cena.json` | cena detalhada exportada do Godot (asset) |
+| `web/public/data/cena.json` | cena detalhada exportada do Godot (asset do `?mundo=antigo`) |
+| `web/public/data/flora.json` | subconjunto de flora da cena antiga (2,2 MB), gerado por `tools/gerar-flora.mjs`; é o único asset antigo do caminho em chunks |
 | `web/public/models/Lobo.glb` | modelo do lobo |
 | `dados/` | dados de design (fonte; cópia em `web/src/data/`) |
 | `docs/` | conceito, GDD, arte, histórico e guias |
@@ -45,7 +46,10 @@ Se o Pages ainda não estiver habilitado no repositório, o dono precisa ir em
 ## O que veio do Godot
 
 - `sim/` e `jogo/` GDScript: **removidos**.
-- `cena.json`, `Lobo.glb`: mantidos como assets visuais.
+- `cena.json`, `Lobo.glb`: mantidos como assets visuais. O caminho em chunks
+  baixa só `flora.json` (subconjunto de troncos, folhas, samambaias,
+  sub-bosque, rochas e troncos caídos); `cena.json` completo fica em
+  `?mundo=antigo`.
 - Documentos Godot (`GODOT.md`, `ORACULO.md`, `BUILD.md`, `AMBIENTE.md`,
   `ROLLBACK.md`, `RESIDUOS.md`): mantidos como **histórico**; não são o fluxo
   atual.
