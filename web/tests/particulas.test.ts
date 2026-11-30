@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { coberturaDeCopa, intensidadesDe, topoDaCopa } from '../src/particulas_view';
+import { criarNuvens } from '../src/nuvens';
 import type { EstadoClima } from '../src/sim/clima';
 
 function clima(parcial: Partial<EstadoClima> = {}): EstadoClima {
@@ -97,5 +98,21 @@ describe('cobertura de copa', () => {
       { x: 2, z: 0, raio: 4 },
     ];
     expect(coberturaDeCopa(duas, 1, 0)).toBeCloseTo(0.75, 6);
+  });
+});
+
+describe('máscara de nuvem', () => {
+  it('a textura nasce no tamanho certo e emenda em loop', () => {
+    const nuvem = criarNuvens();
+    const tex = nuvem.tNuvem.value as unknown as { image: { width: number; height: number; data: Uint8Array } };
+    expect(tex.image.width).toBe(128);
+    expect(tex.image.height).toBe(128);
+    const d = tex.image.data;
+    let maiorSalto = 0;
+    for (let y = 0; y < 128; y++) {
+      maiorSalto = Math.max(maiorSalto, Math.abs(d[y * 128] - d[y * 128 + 127]));
+    }
+    // A primeira e a última coluna são vizinhas no loop: não pode haver corte.
+    expect(maiorSalto).toBeLessThan(40);
   });
 });

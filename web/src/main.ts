@@ -491,7 +491,7 @@ function loop(now: number): void {
     tempo.avancar(dt);
     const et = tempo.estado();
     climaAgora = clima.atualizar(et);
-    ceu.atualizar(et, climaAgora, rig.focus);
+    ceu.atualizar(et, climaAgora, rig.focus, dt);
   }
   pathView?.rotateMarker(time);
   overlays?.update(corpo, adv, alvos, time, (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }), () => GROUND_Y);
@@ -502,7 +502,8 @@ function loop(now: number): void {
     const u = vento.uniformizar({ x: X0 + corpo.pos.x / PX, y: Z0 + corpo.pos.y / PX });
     // A frente de rajada entra na força visual: é ela que faz a copa (e agora
     // o tronco) dar aquele empurrão a cada tantos segundos.
-    const rajada = u.frente_forca * 1.2 * (0.7 + 0.5 * (climaAgora?.vento ?? 1));
+    const rajada =
+      (u.frente_forca + u.frente2_forca) * 1.2 * (0.7 + 0.5 * (climaAgora?.vento ?? 1));
     // Direção com inércia (2,5 s): o campo pode virar, mas o desenho (chuva,
     // neve, folhas, tronco) não troca de lado num quadro.
     const alvoX = u.direcao.x;
@@ -525,7 +526,20 @@ function loop(now: number): void {
       ceu.luzCena
     );
   }
+  // Nuvens: a máscara anda com o vento e fica mais densa com o céu fechado.
+  if (world.nuvens) {
+    world.nuvens.uNuvemForca.value = 0.16 + 0.55 * (climaAgora?.nuvens ?? 0);
+    const passo = dt * 0.008;
+    world.nuvens.uNuvemOff.value.x = (world.nuvens.uNuvemOff.value.x + world.wind.dir.value.x * passo) % 1000;
+    world.nuvens.uNuvemOff.value.y = (world.nuvens.uNuvemOff.value.y + world.wind.dir.value.y * passo) % 1000;
+  }
   world.waterUniforms.uTime.value = time;
+  if (world.waterUniforms.uNeblina && world.waterUniforms.uNeblinaCor) {
+    world.waterUniforms.uNeblina.value = climaAgora?.neblina ?? 0;
+    const cena = world.group.parent;
+    const nevoa = cena instanceof THREE.Scene ? cena.fog : null;
+    if (nevoa instanceof THREE.Fog) world.waterUniforms.uNeblinaCor.value.copy(nevoa.color);
+  }
   pipeline.render(scene, rig.camera);
 
   fpsAcc += dt;
@@ -675,7 +689,7 @@ async function boot(): Promise<void> {
     tempo.definirVelocidade(velocidade);
     clima = new Clima(climaJson as never);
     opcoesClima = opcoesDeForcar(climaJson as never);
-    ceu = new Ceu(scene, world, calendarioJson as never);
+    ceu = new Ceu(scene, world, calendarioJson as never, world.nuvens);
     particulas = new Particulas(scene, particulasJson as never);
     particulas.definirModo(modoParticulas);
     vento = new Vento(ventoJson as never);

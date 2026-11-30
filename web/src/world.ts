@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Cena, MeshData } from './types';
 import { MAP, larguraRio, rioX, startLocal } from './data';
+import { criarNuvens, comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 
 export interface WindUniforms {
   time: { value: number };
@@ -27,13 +28,20 @@ export interface WolfActor {
 export interface World {
   group: THREE.Group;
   wolf: WolfActor;
-  waterUniforms: { uTime: { value: number }; uLuz?: { value: THREE.Color } };
+  waterUniforms: {
+    uTime: { value: number };
+    uLuz?: { value: THREE.Color };
+    uNeblina?: { value: number };
+    uNeblinaCor?: { value: THREE.Color };
+  };
   wind: WindUniforms;
   path: PathRibbon;
   sun: THREE.DirectionalLight;
   hemi: THREE.HemisphereLight;
   /** Direção de onde vem a luz (sol de dia, lua de noite); o `updateSun` usa. */
   sunDir: THREE.Vector3;
+  /** Máscara de nuvem compartilhada com o céu (sombra de nuvem no chão). */
+  nuvens: NuvensUniforms;
   start: [number, number];
   updateSun(focus: THREE.Vector3): void;
   setWolfAt(x: number, z: number): void;
@@ -114,6 +122,7 @@ function makeGeometry(data: MeshData): THREE.BufferGeometry {
  */
 function makeBarkMaterial(wind: WindUniforms): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  mat.name = 'casca';
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uVentoTime = wind.time;
     shader.uniforms.uVentoDir = wind.dir;
@@ -129,8 +138,11 @@ function makeBarkMaterial(wind: WindUniforms): THREE.MeshLambertMaterial {
         vec3 local = vec3(dot(rotBase[0], dMundo), dot(rotBase[1], dMundo), dot(rotBase[2], dMundo));
         vec2 dirVento = length(local.xz) > 0.0001 ? normalize(local.xz) : vec2(0.0);
         float alturaVento = clamp(position.y / 6.0, 0.0, 1.0);
-        float forcaVento = max(0.0, uVentoForca - 0.45) * 0.3;
-        float ondaVento = 0.75 + 0.25 * sin(uVentoTime * 1.1 + position.x * 0.8 + position.z * 0.6);
+        float forcaVento = max(0.0, uVentoForca - 0.35) * 0.55;
+        // Mesma frequência e mesma fase das copas (posição da árvore), para o
+        // tronco e a folhagem balançarem juntos.
+        vec3 baseArvore = instanceMatrix[3].xyz;
+        float ondaVento = 0.75 + 0.25 * sin(uVentoTime * 1.8 + baseArvore.x * 0.45 + baseArvore.z * 0.33);
         transformed.xz += dirVento * (alturaVento * alturaVento) * forcaVento * ondaVento;
       #endif`
     );
@@ -144,6 +156,7 @@ function makeLeafMaterial(wind: WindUniforms, amp: number, height: number): THRE
     vertexColors: true,
     side: THREE.DoubleSide,
   });
+  mat.name = 'copa';
   mat.shadowSide = THREE.DoubleSide;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uWindTime = wind.time;
@@ -158,10 +171,16 @@ function makeLeafMaterial(wind: WindUniforms, amp: number, height: number): THRE
       '#include <begin_vertex>',
       `#include <begin_vertex>
       vec4 windWorld = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+      // A direção do vento é do MUNDO; levar para o espaço local da instância
+      // é o que faz a copa balançar no mesmo rumo do tronco (antes cada copa
+      // ia para o lado da própria rotação e parecia se soltar da árvore).
+      mat3 rotCopa = mat3(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
+      vec3 ventoMundo = vec3(uWindDir.x, 0.0, uWindDir.y);
+      vec3 ventoLocal = vec3(dot(rotCopa[0], ventoMundo), dot(rotCopa[1], ventoMundo), dot(rotCopa[2], ventoMundo));
+      vec2 dirCopa = length(ventoLocal.xz) > 0.0001 ? normalize(ventoLocal.xz) : vec2(0.0);
       float windH = clamp(position.y / uWindHeight, 0.0, 1.0);
       float windSway = sin(uWindTime * 1.8 + windWorld.x * 0.45 + windWorld.z * 0.33) * uWindForce * uWindAmp * pow(windH, 1.5);
-      transformed.x += windSway * uWindDir.x;
-      transformed.z += windSway * uWindDir.y;`
+      transformed.xz += dirCopa * windSway;`
     );
   };
   mat.customProgramCacheKey = () => `leaf-${amp}-${height}`;
@@ -253,7 +272,12 @@ function makePath(scene: THREE.Scene): PathRibbon {
 }
 
 function makeWater(scene: THREE.Scene): {
-  uniforms: { uTime: { value: number }; uLuz: { value: THREE.Color } };
+  uniforms: {
+    uTime: { value: number };
+    uLuz: { value: THREE.Color };
+    uNeblina: { value: number };
+    uNeblinaCor: { value: THREE.Color };
+  };
 } {
   const z0 = MAP.Z0;
   const z1 = MAP.Z0 + MAP.H;
@@ -284,6 +308,10 @@ function makeWater(scene: THREE.Scene): {
     // Luz vinda do relógio (`ceu_view.ts`): o rio não é Lambert, então sem
     // isso ele ficaria 100% aceso de noite.
     uLuz: { value: new THREE.Color(1, 1, 1) },
+    // Neblina do clima: além da névoa por distância, a água se dissolve na
+    // cor da névoa — senão ela continua sendo a faixa mais clara da cena.
+    uNeblina: { value: 0 },
+    uNeblinaCor: { value: new THREE.Color(0xffffff) },
     // Névoa: o shader da água não é Lambert, então ela entra por chunks.
     fogColor: { value: new THREE.Color(0xffffff) },
     fogNear: { value: 1 },
@@ -296,6 +324,7 @@ function makeWater(scene: THREE.Scene): {
     uniforms,
     side: THREE.DoubleSide,
     fog: true,
+    name: 'agua',
     vertexShader: `
       #include <fog_pars_vertex>
       varying vec2 vUv;
@@ -313,6 +342,8 @@ function makeWater(scene: THREE.Scene): {
       #include <fog_pars_fragment>
       uniform float uTime;
       uniform vec3 uLuz;
+      uniform vec3 uNeblinaCor;
+      uniform float uNeblina;
       uniform vec3 uShallow;
       uniform vec3 uDeep;
       uniform vec3 uFoam;
@@ -324,7 +355,8 @@ function makeWater(scene: THREE.Scene): {
         float ripple = smoothstep(0.55, 1.0, flow);
         vec3 col = mix(uDeep, uShallow, 0.45 + 0.25 * sin(vWorld.z * 0.7 + uTime * 0.4));
         col = mix(col, uFoam, edge * 0.55 + ripple * 0.10);
-        gl_FragColor = vec4(col * uLuz, 1.0);
+        col = mix(col * uLuz, uNeblinaCor, clamp(uNeblina * 0.9, 0.0, 0.92));
+        gl_FragColor = vec4(col, 1.0);
         #include <fog_fragment>
       }
     `,
@@ -409,11 +441,16 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
     force: { value: 0.38 },
   };
 
+  const nuvens = criarNuvens();
   const groundMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  groundMat.name = 'chao';
+  // Sombra de nuvem no chão: mancha que anda com o vento, densa com o clima.
+  comSombraDeNuvens(groundMat, nuvens);
   const barkMat = makeBarkMaterial(wind);
-  const leafTree = makeLeafMaterial(wind, 0.55, 9);
-  const leafUnder = makeLeafMaterial(wind, 0.45, 2.2);
-  const leafGrass = makeLeafMaterial(wind, 0.5, 0.9);
+  // Amplitude menor nas copas: elas pareciam se soltar do tronco no vendaval.
+  const leafTree = makeLeafMaterial(wind, 0.34, 9);
+  const leafUnder = makeLeafMaterial(wind, 0.3, 2.2);
+  const leafGrass = makeLeafMaterial(wind, 0.32, 0.9);
   const mats: Record<Category, THREE.Material> = {
     ground: groundMat,
     bark: barkMat,
@@ -494,6 +531,7 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
     sun,
     hemi,
     sunDir,
+    nuvens,
     start: [sx, sz],
     updateSun,
     setWolfAt(x: number, z: number) {

@@ -495,6 +495,33 @@ Depois da C3, no aparelho:
   e a direção do desenho tem inércia de 2,5 s. Teste novo: a direção não gira
   mais que 1,5° a cada 0,5 s.
 
+### 8.9 Nuvens, raios e continuidade (entregue em 2026-11-29)
+
+- **Nuvens visíveis**: o domo ganhou uma camada de nuvem amostrada da mesma
+  máscara do chão (`web/src/nuvens.ts`, textura 128×128 gerada por ruído
+  periódico), com densidade pelo canal de nuvem do clima.
+- **Sombra de nuvem no chão**: o material do chão multiplica a cor difusa por
+  essa máscara na posição de mundo, deslocada pelo vento — a sombra do clima
+  deixa de ser um escurecimento chapado e passa a ter desenho e movimento,
+  mais densa com o céu fechado (0,16 no limpo, 0,7 na tempestade).
+- **Raios**: só o clarão, sem raio desenhado. Em tempestade de verdade
+  (chuva > 0,65, vento > 1,4, céu > 0,85) sorteia um clarão a cada 4–12 s;
+  ele sobe luz e céu e apaga em ~0,4 s. Medido: o hemisférico salta de 0,18
+  para 2,65.
+- **Continuidade**: a intensidade das partículas agora tem inércia (1,2 s) em
+  vez de pular com o ruído do clima; chuva e neve desbotam na borda da caixa
+  (o teleporte do `mod` deixa de aparecer) e a folha desbota no começo e no
+  fim da queda. A rajada visual soma as DUAS bandas (`frente` + `frente2`) em
+  vez de trocar de banda quando a mais forte muda.
+- **Copa e tronco juntos**: a copa balançava na direção do mundo aplicada ao
+  espaço LOCAL (cada árvore ia para o lado da própria rotação) — era isso que
+  parecia soltar a folhagem do tronco. Agora as duas usam a direção convertida
+  pela matriz da instância, a mesma frequência (1,8) e a mesma fase (posição
+  da árvore); a amplitude da copa caiu (0,34) e a do tronco subiu (0,55).
+- **Rio na neblina**: além da névoa por distância, a água se dissolve na cor
+  da névoa (`uNeblina`): com neblina 0,82 ela mistura ~74% — deixa de ser a
+  faixa mais clara da cena.
+
 ## 9. Testes
 
 - `tempo.test.ts`: 1 h = 60 s no normal e 20 s de dia no teste; mês de 28

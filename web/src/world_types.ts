@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { NuvensUniforms } from './nuvens';
 
 /** Uniformes do rio: `uTime` anima e `uLuz` é a luz do relógio (o shader não é iluminado). */
 export interface WaterUniforms {
@@ -37,6 +38,8 @@ export interface World {
   hemi: THREE.HemisphereLight;
   /** Direção de onde vem a luz (sol de dia, lua de noite); o `updateSun` usa. */
   sunDir: THREE.Vector3;
+  /** Máscara de nuvem (opcional: o gerador ainda não tem). */
+  nuvens?: NuvensUniforms;
   start: [number, number];
   updateSun(focus: THREE.Vector3): void;
   setWolfAt(x: number, z: number): void;

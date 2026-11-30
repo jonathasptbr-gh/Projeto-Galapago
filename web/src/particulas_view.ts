@@ -240,6 +240,8 @@ export class Particulas {
   private tempo = 0;
   private contador = 0;
   private estacaoCores = -1;
+  /** Intensidades com inércia: contagem que pula a cada quadro quebra o loop. */
+  private readonly suave = { chuva: 0, neve: 0, folhas: 0 };
 
   constructor(scene: THREE.Scene, cfg: ParticulasConfig = {}) {
     this.cfg = normalizar(cfg);
@@ -294,7 +296,12 @@ export class Particulas {
     this.tempo += Math.min(0.1, Math.max(0, dt));
     this.luz.copy(luz);
 
-    const inten = intensidadesDe(clima, estado.estacao);
+    const alvo = intensidadesDe(clima, estado.estacao);
+    const kSuave = 1 - Math.exp(-Math.min(0.1, Math.max(0, dt)) / 1.2);
+    this.suave.chuva += (alvo.chuva - this.suave.chuva) * kSuave;
+    this.suave.neve += (alvo.neve - this.suave.neve) * kSuave;
+    this.suave.folhas += (alvo.folhas - this.suave.folhas) * kSuave;
+    const inten = this.suave;
     const copa = coberturaDeCopa(this.copas, foco.x, foco.z);
     const caixa = this.cfg.caixa;
     this.centro.set(foco.x, foco.y + caixa.altura * 0.4, foco.z);
@@ -427,11 +434,15 @@ export class Particulas {
         uniform vec3 uLuz;
         uniform float uLuzForca;
         varying vec3 vCor;
+        varying float vAlpha;
         void main() {
           // O vento inclina de leve: traço deitado não lê como chuva.
           vec3 vel = vec3(uVento.x * uDeriva, -uQueda, uVento.y * uDeriva);
           vec3 p = position + vel * uTempo;
           p = mod(p - uCentro, uCaixa) - uCaixa * 0.5 + uCentro;
+          vec3 rel = abs(p - uCentro);
+          float borda = min(min(uCaixa.x * 0.5 - rel.x, uCaixa.y * 0.5 - rel.y), uCaixa.z * 0.5 - rel.z);
+          vAlpha = smoothstep(0.0, 1.6, borda);
           p -= normalize(vel) * uComprimento * aCauda;
           vCor = uCor * uLuz * (0.18 + 0.82 * uLuzForca);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
@@ -440,8 +451,9 @@ export class Particulas {
       fragmentShader: `
         uniform float uOpacidade;
         varying vec3 vCor;
+        varying float vAlpha;
         void main() {
-          gl_FragColor = vec4(vCor, uOpacidade);
+          gl_FragColor = vec4(vCor, uOpacidade * vAlpha);
         }
       `,
       transparent: true,
@@ -503,7 +515,9 @@ export class Particulas {
           p.x += sin(uTempo * 1.3 + s) * 0.4;
           p.z += cos(uTempo * 1.1 + s) * 0.4;
           p = mod(p - uCentro, uCaixa) - uCaixa * 0.5 + uCentro;
-          vAlpha = uOpacidade;
+          vec3 rel = abs(p - uCentro);
+          float borda = min(min(uCaixa.x * 0.5 - rel.x, uCaixa.y * 0.5 - rel.y), uCaixa.z * 0.5 - rel.z);
+          vAlpha = uOpacidade * smoothstep(0.0, 1.6, borda);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
           gl_PointSize = uTamanho;
         }
@@ -608,7 +622,8 @@ export class Particulas {
           );
           vAng = uTempo * aGiro * (1.0 + uVentoForca) + s;
           vCorP = aCor * uLuz * (0.08 + 0.92 * uLuzForca * uLuzForca);
-          vAlpha = uOpacidade;
+          float faseQueda = clamp(y / max(topo, 0.001), 0.0, 1.0);
+          vAlpha = uOpacidade * smoothstep(0.0, 0.06, faseQueda) * (1.0 - smoothstep(0.95, 1.0, faseQueda));
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
           gl_PointSize = uTamanho;
         }

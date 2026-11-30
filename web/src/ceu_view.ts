@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { World } from './world';
 import { direcaoDoLuminar, type EstadoTempo } from './sim/tempo';
 import type { EstadoClima } from './sim/clima';
+import type { NuvensUniforms } from './nuvens';
 
 /**
  * CÉU E LUZ — a metade de desenho do relógio (`sim/tempo.ts`).
@@ -152,9 +153,13 @@ export class Ceu {
   /** A luz do cenário num tom só: partículas e superfícies sem iluminação leem. */
   readonly luzCena = new THREE.Color(1, 1, 1);
   private readonly cena: THREE.Scene;
+  /** Clarão do relâmpago (0–1), só em tempestade. */
+  private clarao = 0;
+  private proximoClarao = 5;
+  private sementeClarao = 9781;
   private readonly aux = new THREE.Vector3();
 
-  constructor(scene: THREE.Scene, world: World, cfg: CeuConfig) {
+  constructor(scene: THREE.Scene, world: World, cfg: CeuConfig, nuvens: NuvensUniforms) {
     this.pal = paleta(cfg);
     this.cena = scene;
     this.sol = world.sun;
@@ -184,6 +189,10 @@ export class Ceu {
         uLuz: { value: new THREE.Color(this.pal.corSol) },
         uLuzDir: { value: new THREE.Vector3(0, 1, 0) },
         uHalo: { value: this.pal.halo },
+        tNuvem: nuvens.tNuvem,
+        uNuvemOff: nuvens.uNuvemOff,
+        uNuvens: { value: 0 },
+        uCorNuvem: { value: new THREE.Color('#9aa7b0') },
       },
       vertexShader: `
         varying vec3 vDir;
@@ -199,6 +208,10 @@ export class Ceu {
         uniform vec3 uLuz;
         uniform vec3 uLuzDir;
         uniform float uHalo;
+        uniform sampler2D tNuvem;
+        uniform vec2 uNuvemOff;
+        uniform float uNuvens;
+        uniform vec3 uCorNuvem;
         varying vec3 vDir;
         void main() {
           vec3 d = normalize(vDir);
@@ -206,6 +219,11 @@ export class Ceu {
           vec3 col = mix(uHorizonte, uZenite, t);
           float banda = pow(1.0 - clamp(abs(d.y), 0.0, 1.0), 6.0);
           col = mix(col, uBruma, banda * 0.32);
+          // Nuvens visíveis: a mesma máscara do chão, projetada na abóbada.
+          vec2 uvCeu = vec2(atan(d.z, d.x) * 0.1591549, asin(clamp(d.y, -1.0, 1.0)) * 0.3183099);
+          float nuvem = texture2D(tNuvem, uvCeu * vec2(1.6, 2.4) + uNuvemOff * 0.35).r;
+          float cobertura = smoothstep(0.45, 0.78, nuvem) * uNuvens;
+          col = mix(col, uCorNuvem, cobertura * 0.85);
           float h = max(dot(d, normalize(uLuzDir)), 0.0);
           col += uLuz * pow(h, 24.0) * uHalo;
           gl_FragColor = vec4(col, 1.0);
@@ -216,6 +234,7 @@ export class Ceu {
       depthTest: false,
       fog: false,
     });
+    this.domoMat.name = 'ceu_domo';
     this.domo = new THREE.Mesh(new THREE.SphereGeometry(120, 24, 12), this.domoMat);
     this.domo.name = 'ceu_domo';
     this.domo.renderOrder = -100;
@@ -274,11 +293,12 @@ export class Ceu {
   }
 
   /** Aplica um estado do relógio e do clima no mundo e na câmera. */
-  atualizar(estado: EstadoTempo, clima: EstadoClima, focus: THREE.Vector3): void {
+  atualizar(estado: EstadoTempo, clima: EstadoClima, focus: THREE.Vector3, dt = 0): void {
     const pal = this.pal;
     const claro = estado.luzSolar;
     const elev = estado.elevacaoSol;
     const nuvens = Math.max(0, Math.min(1, clima.nuvens));
+    this.atualizarClarao(clima, dt);
     // Neblina e chuva fecham a vista: a névoa do cenário encurta.
     const bruma = Math.max(clima.neblina, clima.precipitacao * 0.45);
     // Crepúsculo: uma faixa em volta do horizonte, com pico perto de +2°.
@@ -288,6 +308,10 @@ export class Ceu {
     this.corZenite.lerp(pal.zeniteCrepusculo, crepusculo);
     this.corHorizonte.copy(pal.horizonteNoite).lerp(pal.horizonteDia, claro);
     this.corHorizonte.lerp(pal.horizonteCrepusculo, crepusculo);
+    if (this.clarao > 0.001) {
+      this.corZenite.lerp(this.corAux.set('#c7d8ff'), this.clarao * 0.5);
+      this.corHorizonte.lerp(this.corAux.set('#dce6ff'), this.clarao * 0.6);
+    }
     // Nublado desbota o céu para o cinza — mas o cinza acompanha o dia: à
     // noite ele é quase preto. Sem isso o céu, a névoa e o fundo ficavam
     // lavados de cinza claro na madrugada nublada.
@@ -297,6 +321,11 @@ export class Ceu {
     this.corHorizonte.lerp(cinzaHorizonte, nuvens * 0.65);
 
     const domo = this.domoMat.uniforms;
+    domo.uNuvens.value = nuvens;
+    (domo.uCorNuvem.value as THREE.Color)
+      .copy(pal.corNublado)
+      .multiplyScalar(0.06 + 0.94 * claro)
+      .lerp(this.corAux.setScalar(1).multiplyScalar(0.35 + 0.5 * claro), 0.18);
     (domo.uZenite.value as THREE.Color).copy(this.corZenite);
     (domo.uHorizonte.value as THREE.Color).copy(this.corHorizonte);
     // A bruma do horizonte também escurece com a noite (era um clarão).
@@ -373,7 +402,8 @@ export class Ceu {
     this.hemi.groundColor.copy(pal.hemiChaoNoite).lerp(pal.hemiChaoDia, claro);
     // Noite nublada é mais escura que noite limpa (o piso cai com a nuvem).
     const pisoNoite = pal.luzMinimaNoite * (1 - 0.35 * nuvens);
-    this.hemi.intensity = Math.max(pisoNoite, pal.hemiDia * claro * (1 - 0.15 * nuvens));
+    this.hemi.intensity =
+      Math.max(pisoNoite, pal.hemiDia * claro * (1 - 0.15 * nuvens)) + this.clarao * 2.6;
 
     // O rio é ShaderMaterial e não recebe luz: a mesma luz dele vai por
     // uniforme. Noon ≈ 0,8 (o rio fica como era); madrugada escura e azul.
@@ -428,5 +458,24 @@ export class Ceu {
     this.sol.position.copy(this.aux).addScaledVector(this.dirLuminar, 70);
     this.sol.target.updateMatrixWorld();
     this.sol.shadow.camera.updateMatrixWorld();
+  }
+
+  /**
+   * Relâmpago: só o clarão, sem raio desenhado. Sorteia o próximo em 4–12 s
+   * quando é tempestade de verdade (chuva forte, vento e céu fechado); o
+   * brilho cai em ~0,4 s.
+   */
+  private atualizarClarao(clima: EstadoClima, dt: number): void {
+    const tempestade = clima.chuva > 0.65 && clima.vento > 1.4 && clima.nuvens > 0.85;
+    if (dt > 0) {
+      this.proximoClarao -= dt;
+      if (tempestade && this.proximoClarao <= 0) {
+        this.clarao = 1;
+        this.sementeClarao = (Math.imul(this.sementeClarao, 1664525) + 1013904223) >>> 0;
+        this.proximoClarao = 4 + (this.sementeClarao / 4294967296) * 8;
+      }
+      this.clarao = Math.max(0, this.clarao - dt * 2.8);
+    }
+    if (!tempestade) this.clarao = Math.max(0, this.clarao - dt * 6);
   }
 }
