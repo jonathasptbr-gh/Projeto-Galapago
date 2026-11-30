@@ -530,8 +530,8 @@ function loop(now: number): void {
     const nuvensAgora = climaAgora?.nuvens ?? 0;
     world.nuvens.uNuvens.value = nuvensAgora;
     world.nuvens.uNuvemForca.value = 0.35 + 0.3 * nuvensAgora;
-    // A sombra anda com o vento a ~1,2 unidade/s (a máscara cobre ~22).
-    const passo = dt * 0.055;
+    // A sombra anda com o vento a ~0,35 unidade/s (a máscara cobre ~36).
+    const passo = dt * 0.01;
     world.nuvens.uNuvemOff.value.x = (world.nuvens.uNuvemOff.value.x + world.wind.dir.value.x * passo) % 1000;
     world.nuvens.uNuvemOff.value.y = (world.nuvens.uNuvemOff.value.y + world.wind.dir.value.y * passo) % 1000;
   }

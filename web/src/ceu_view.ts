@@ -221,7 +221,7 @@ export class Ceu {
           col = mix(col, uBruma, banda * 0.32);
           // Nuvens visíveis: a mesma máscara do chão, projetada na abóbada.
           vec2 uvCeu = vec2(atan(d.z, d.x) * 0.1591549, asin(clamp(d.y, -1.0, 1.0)) * 0.3183099);
-          float nuvem = texture2D(tNuvem, uvCeu * vec2(1.6, 2.4) + uNuvemOff * 0.35).r;
+          float nuvem = texture2D(tNuvem, uvCeu * vec2(0.85, 1.3) + uNuvemOff * 0.35).r;
           float cobertura = smoothstep(0.45, 0.78, nuvem) * uNuvens;
           col = mix(col, uCorNuvem, cobertura * 0.85);
           float h = max(dot(d, normalize(uLuzDir)), 0.0);

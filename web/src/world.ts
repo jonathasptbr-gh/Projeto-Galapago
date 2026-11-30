@@ -139,7 +139,7 @@ function makeBarkMaterial(wind: WindUniforms): THREE.MeshLambertMaterial {
         vec2 dirVento = length(local.xz) > 0.0001 ? normalize(local.xz) : vec2(0.0);
         float alturaVento = clamp(position.y / 6.0, 0.0, 1.0);
         // Curva saturante: rajada forte inclina, rajada absurda não arranca.
-        float forcaVento = clamp((uVentoForca - 0.35) / 1.6, 0.0, 1.0) * 0.55;
+        float forcaVento = clamp((uVentoForca - 0.35) / 1.2, 0.0, 1.0) * 0.85;
         // Mesma frequência e mesma fase das copas (posição da árvore), para o
         // tronco e a folhagem balançarem juntos.
         vec3 baseArvore = instanceMatrix[3].xyz;
@@ -181,10 +181,10 @@ function makeLeafMaterial(
          // um tremor pequeno: assim ela fica assentada no tronco em vez de
          // deslizar para o lado.
          float hCopa = clamp(baseCopa.y / 6.0, 0.0, 1.0);
-         float forcaTronco = clamp((uWindForce - 0.35) / 1.6, 0.0, 1.0) * 0.55;
+         float forcaTronco = clamp((uWindForce - 0.35) / 1.2, 0.0, 1.0) * 0.85;
          float ondaCopa = 0.75 + 0.25 * sin(uWindTime * 1.0 + baseCopa.x * 0.45 + baseCopa.z * 0.33);
          float windSway = forcaTronco * hCopa * hCopa * ondaCopa
-           + sin(uWindTime * 1.6 + baseCopa.x * 0.5 + baseCopa.z * 0.4) * 0.06 * forcaLimitada;`
+           + sin(uWindTime * 1.6 + baseCopa.x * 0.5 + baseCopa.z * 0.4) * 0.1 * forcaLimitada;`
       : `float windH = clamp(position.y / uWindHeight, 0.0, 1.0);
          float windSway = sin(uWindTime * 1.8 + windWorld.x * 0.45 + windWorld.z * 0.33) * forcaLimitada * uWindAmp * pow(windH, 1.5);`;
     shader.vertexShader = shader.vertexShader.replace(

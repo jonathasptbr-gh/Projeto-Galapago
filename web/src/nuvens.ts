@@ -80,8 +80,8 @@ export function criarNuvens(): NuvensUniforms {
     uNuvemOff: { value: new THREE.Vector2() },
     uNuvemForca: { value: 0.35 },
     uNuvens: { value: 0 },
-    // ~22 unidades por volta: duas ou três sombras de nuvem na vista.
-    uNuvemEscala: { value: 0.045 },
+    // ~36 unidades por volta: uma ou duas nuvens grandes na vista.
+    uNuvemEscala: { value: 0.028 },
   };
 }
 

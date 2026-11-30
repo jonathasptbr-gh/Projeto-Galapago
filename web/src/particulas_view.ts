@@ -242,6 +242,16 @@ export class Particulas {
   private estacaoCores = -1;
   /** Intensidades com inércia: contagem que pula a cada quadro quebra o loop. */
   private readonly suave = { chuva: 0, neve: 0, folhas: 0 };
+  /**
+   * Deslocamento ACUMULADO do vento e da queda. O shader não pode usar
+   * `posição + velocidade * tempo`: quando a velocidade muda (rajada), toda a
+   * trajetória é recalculada e as partículas teleportam. Integrando por dt,
+   * elas aceleram e desaceleram de verdade.
+   */
+  private readonly desloc = new THREE.Vector2();
+  private quedaChuva = 0;
+  private quedaNeve = 0;
+  private quedaFolhas = 0;
 
   constructor(scene: THREE.Scene, cfg: ParticulasConfig = {}) {
     this.cfg = normalizar(cfg);
@@ -293,11 +303,12 @@ export class Particulas {
     luz: THREE.Color
   ): void {
     if (this.modo === 'desligado') return;
-    this.tempo += Math.min(0.1, Math.max(0, dt));
+    const passo = Math.min(0.1, Math.max(0, dt));
+    this.tempo += passo;
     this.luz.copy(luz);
 
     const alvo = intensidadesDe(clima, estado.estacao);
-    const kSuave = 1 - Math.exp(-Math.min(0.1, Math.max(0, dt)) / 1.2);
+    const kSuave = 1 - Math.exp(-passo / 1.2);
     this.suave.chuva += (alvo.chuva - this.suave.chuva) * kSuave;
     this.suave.neve += (alvo.neve - this.suave.neve) * kSuave;
     this.suave.folhas += (alvo.folhas - this.suave.folhas) * kSuave;
@@ -323,6 +334,16 @@ export class Particulas {
     uFolhas.uVentoForca.value = ventoForca;
     uFolhas.uQueda.value = this.cfg.folhas.queda * (0.85 + 0.6 * ventoForca);
 
+    // Integração: deslocamento e queda acumulados (não `velocidade × tempo`).
+    this.desloc.x += vx * passo;
+    this.desloc.y += vz * passo;
+    this.desloc.x = ((this.desloc.x % caixa.largura) + caixa.largura) % caixa.largura;
+    this.desloc.y = ((this.desloc.y % caixa.profundidade) + caixa.profundidade) % caixa.profundidade;
+    this.quedaChuva = (this.quedaChuva + (this.chuva.mat.uniforms.uQueda.value as number) * passo) % caixa.altura;
+    this.quedaNeve = (this.quedaNeve + (this.neve.mat.uniforms.uQueda.value as number) * passo) % caixa.altura;
+    this.quedaFolhas += (uFolhas.uQueda.value as number) * passo;
+    uFolhas.uQuedaFase.value = this.quedaFolhas;
+
     const luzForca = Math.min(1, Math.max(this.luz.r, this.luz.g, this.luz.b));
     for (const sis of [this.chuva, this.neve, this.folhas]) {
       const u = sis.mat.uniforms;
@@ -333,7 +354,9 @@ export class Particulas {
       if (u.uCentro) {
         (u.uCentro.value as THREE.Vector3).copy(this.centro);
         (u.uCaixa.value as THREE.Vector3).set(caixa.largura, caixa.altura, caixa.profundidade);
+        (u.uDesloc.value as THREE.Vector2).copy(this.desloc);
       }
+      if (u.uQuedaDesloc) u.uQuedaDesloc.value = sis === this.chuva ? this.quedaChuva : this.quedaNeve;
     }
 
     if (this.estacaoCores !== estado.estacao) {
@@ -411,6 +434,8 @@ export class Particulas {
       uniforms: {
         uTempo: { value: 0 },
         uQueda: { value: queda },
+        uQuedaDesloc: { value: 0 },
+        uDesloc: { value: new THREE.Vector2() },
         uDeriva: { value: deriva },
         uComprimento: { value: comprimento },
         uOpacidade: { value: this.cfg.chuva.opacidade },
@@ -425,6 +450,8 @@ export class Particulas {
         attribute float aCauda;
         uniform float uTempo;
         uniform float uQueda;
+        uniform float uQuedaDesloc;
+        uniform vec2 uDesloc;
         uniform float uDeriva;
         uniform float uComprimento;
         uniform vec3 uCentro;
@@ -438,7 +465,7 @@ export class Particulas {
         void main() {
           // O vento inclina de leve: traço deitado não lê como chuva.
           vec3 vel = vec3(uVento.x * uDeriva, -uQueda, uVento.y * uDeriva);
-          vec3 p = position + vel * uTempo;
+          vec3 p = position + vec3(uDesloc.x, -uQuedaDesloc, uDesloc.y);
           p = mod(p - uCentro, uCaixa) - uCaixa * 0.5 + uCentro;
           vec3 rel = abs(p - uCentro);
           float borda = min(min(uCaixa.x * 0.5 - rel.x, uCaixa.y * 0.5 - rel.y), uCaixa.z * 0.5 - rel.z);
@@ -487,6 +514,8 @@ export class Particulas {
       uniforms: {
         uTempo: { value: 0 },
         uQueda: { value: queda },
+        uQuedaDesloc: { value: 0 },
+        uDesloc: { value: new THREE.Vector2() },
         uDeriva: { value: deriva },
         uTamanho: { value: tamanho },
         uOpacidade: { value: this.cfg.neve.opacidade },
@@ -501,6 +530,8 @@ export class Particulas {
         attribute float aSemente;
         uniform float uTempo;
         uniform float uQueda;
+        uniform float uQuedaDesloc;
+        uniform vec2 uDesloc;
         uniform float uDeriva;
         uniform float uTamanho;
         uniform float uOpacidade;
@@ -509,8 +540,7 @@ export class Particulas {
         uniform vec2 uVento;
         varying float vAlpha;
         void main() {
-          vec3 vel = vec3(uVento.x * uDeriva, -uQueda, uVento.y * uDeriva);
-          vec3 p = position + vel * uTempo;
+          vec3 p = position + vec3(uDesloc.x, -uQuedaDesloc, uDesloc.y);
           float s = aSemente * 6.2831853;
           // Gingado curto: floco de neve desce, não passeia para todo lado.
           p.x += sin(uTempo * 1.3 + s) * 0.14;
@@ -586,6 +616,7 @@ export class Particulas {
       uniforms: {
         uTempo: { value: 0 },
         uQueda: { value: queda },
+        uQuedaFase: { value: 0 },
         uTamanho: { value: tamanho },
         uOpacidade: { value: this.cfg.folhas.opacidade },
         uVentoForca: { value: 1 },
@@ -601,6 +632,7 @@ export class Particulas {
         attribute float aGiro;
         uniform float uTempo;
         uniform float uQueda;
+        uniform float uQuedaFase;
         uniform float uTamanho;
         uniform float uOpacidade;
         uniform float uVentoForca;
@@ -613,7 +645,7 @@ export class Particulas {
         void main() {
           float topo = aBase.y;
           float ciclo = topo + 0.3;
-          float y = topo - mod(aFase * ciclo + uTempo * uQueda, ciclo);
+          float y = topo - mod(aFase * ciclo + uQuedaFase, ciclo);
           float s = aFase * 6.2831853;
           float balanco = 0.55 + 0.7 * uVentoForca;
           vec3 p = vec3(

@@ -1,6 +1,9 @@
 # Clima, calendário e superfície — plano (candidato a P31)
 
-> **Estado: C1 e C2 entregues em 2026-11-29; C3 a C5 são plano.** Pedido do
+> **Estado: C1, C2 e C3 entregues em 2026-11-29, com os ajustes de luz,
+> partículas, nuvens, raios e vento. A próxima fatia é a C4 (superfície do
+> chão) — o roteiro de retomada está na [§12](#12-retomar-daqui--c4-superfície-do-chão).**
+> Pedido do
 > operador na mesma data: dia e noite com sol/lua graduais e fase lunar;
 > estações que filtram os climas do dia; calendário (1 h de jogo = 1 min
 > real, mês de 28 dias, ano de 4 estações) com um **acelerador** de tempo;
@@ -329,8 +332,9 @@ coisa no ar" e cada sistema custa um shader a mais para calibrar no aparelho.
 | `web/src/sim/tempo.ts` | calendário, dia/noite, posição do sol e da lua, fase — puro |
 | `web/src/sim/clima.ts` | plano do dia, canais, temperatura, ambiente de vento |
 | `web/src/sim/superficie.ts` | neve, umidade, pegada na grade; fator de velocidade |
-| `web/src/ceu_view.ts` | céu em tela cheia, estrelas, luz, névoa |
-| `web/src/particulas_view.ts` | chuva, neve, folhas, pó |
+| `web/src/ceu_view.ts` | céu em tela cheia, estrelas, luz, névoa, nuvens e relâmpago |
+| `web/src/particulas_view.ts` | chuva, neve e folhas (volume com deslocamento integrado) |
+| `web/src/nuvens.ts` | máscara de nuvem (céu + sombra no chão) |
 | `web/src/chao_view.ts` | material do chão: detalhe + splat (liga em `world.ts` e em `world_gen.ts`) |
 | `web/src/main.ts` | avança tempo/clima/superfície no laço, liga as views |
 | `web/src/hud.ts`, `index.html`, `style.css` | relógio, estação, clima, lua e as opções |
@@ -536,6 +540,20 @@ Depois da C3, no aparelho:
   da névoa (`uNeblina`): com neblina 0,82 ela mistura ~74% — deixa de ser a
   faixa mais clara da cena.
 
+### 8.10 Últimos ajustes da sessão (2026-11-29)
+
+- **Nuvens maiores e mais lentas**: máscara de ~36 unidades (era 22) e a
+  sombra anda a ~0,35 unidade/s (era 1,1); no domo o padrão também cresceu.
+- **Ventania mais forte de novo**: a resposta do tronco/copa subiu para
+  `clamp((força−0,35)/1,2) · 0,85` e o tremor da copa para 0,1.
+- **Inércia das partículas**: a posição era `posição + velocidade × tempo`.
+  Como a velocidade muda com a rajada, toda a trajetória era recalculada e as
+  partículas teleportavam (aceleravam, "viajavam" e paravam de repente).
+  Agora o deslocamento e a queda são **integrados por dt** em uniforms
+  acumulados (`uDesloc`, `uQuedaDesloc`, `uQuedaFase`) — elas aceleram e
+  desaceleram de verdade. Os acumuladores dão a volta no tamanho da caixa
+  (periódica), então não perdem precisão.
+
 ## 9. Testes
 
 - `tempo.test.ts`: 1 h = 60 s no normal e 20 s de dia no teste; mês de 28
@@ -582,3 +600,81 @@ nível fixo. Clima e superfície são **leitura** dessas regras, não substituto
    baixo?
 5. **Primeira fatia**: C1 (recomendada), C2 ou C4 — a escolha é do operador;
    a C4 é a de maior risco e a de maior efeito visual.
+
+## 12. Retomar daqui — C4 (superfície do chão)
+
+> Esta seção existe para uma **sessão nova** continuar sem reler o histórico.
+
+### 12.1 Onde estamos
+
+| fatia | estado |
+|---|---|
+| C1 — relógio, sol e lua | entregue (com o acelerador em slider de 1×–1000×) |
+| C2 — clima | entregue (plano do dia, canais, botão de clima forçado) |
+| C3 — partículas | entregue (chuva, neve, folhas; AUTO por fps) |
+| **C4 — superfície do chão** | **próxima** |
+| C5 — estações e ganchos | depois |
+
+Já publicado: relógio de 24 min por dia (1×), ano de 44 h 48 min, lua com fase,
+clima com 3–5 segmentos por dia, chuva/neve/folhas, nuvens com sombra móvel,
+relâmpago, rio que escurece e se dissolve na neblina, troncos que vergam.
+
+### 12.2 O que a C4 entrega
+
+1. **Chão texturizado**: textura de detalhe (64×64 em tons de cinza) amostrada
+   em coordenada de mundo, multiplicando a cor por vértice — a grama deixa de
+   ser cor chapada.
+2. **Splat RGBA** de 2×2 por célula (46×62 → 92×124, 45 KB): R neve, G
+   umidade, B serapilheira, A pegada.
+3. **Neve**: acumula com precipitação × frio × exposição (0 sob copa), derrete
+   acima de ~3 °C, cobre a trilha do mapa.
+4. **Trilha**: a pisada sobe `A`, baixa `R` e esfria devagar (meia-vida ~0,75
+   dia de jogo); na grama o mesmo canal vira terra batida.
+5. **Gancho de jogo (decisão)**: neve funda atrasa a criatura e a trilha
+   devolve a velocidade, ou fica só visual.
+
+### 12.3 Onde mexer
+
+| arquivo | papel |
+|---|---|
+| `web/src/sim/superficie.ts` (novo) | grades de neve/umidade/pegada, `passo(dt)`, `pisar(ponto)` |
+| `web/src/chao_view.ts` (novo) | textura de detalhe + splat + material do chão |
+| `web/src/world.ts` | ligar o material novo no `groundMat` (nome `chao`) |
+| `web/src/main.ts` | avançar a superfície, passar o corpo/caminho |
+| `dados/superficie.json` (novo) | resolução, acúmulo, degelo, pisada, velocidade |
+| `web/tests/superficie.test.ts` (novo) | determinismo, bordas 0–1, neve só no frio |
+
+### 12.4 Prova antes de crescer
+
+O chão é o shader de maior área da tela. Antes da fatia inteira, faça a
+**prova curta** no aparelho: a textura de detalhe + o splat com uma mancha de
+neve estática, medindo fps. Só depois o acúmulo, a trilha e o degelo.
+
+### 12.5 Como foi provado até aqui (para repetir)
+
+- O **WebGL local perde o contexto**: não confie em screenshot. Para shader
+  novo, extraia o fonte com `?raw` e compile num contexto WebGL2 com o prelúdio
+  do three (foi assim com partículas, água e copa).
+- **Nomeie o material** (`mat.name = 'chao'`): o erro do three imprime
+  `Material Name: ...`, e aí dá para filtrar no console do navegador.
+- Para testar comportamento sem tela: a página expõe `window.__GALAPAGO__`
+  (`tempo`, `clima`, `ceu`, `particulas`, `world`), então dá para forçar clima,
+  hora e ler uniforms.
+- Gate: `tools/testes.sh` (guardião + testes + build). `push` em `main`
+  publica no Pages; o CI (`Web` e `Pages`) leva ~1 min.
+
+### 12.6 Ajustes que ficaram na mão do aparelho
+
+- **Nuvens**: tamanho/velocidade (`nuvens.ts` → `uNuvemEscala`; `main.ts` →
+  `passo`).
+- **Vento**: força do tronco e da copa (`world.ts`, constante `0.85`), deriva
+  da neve (`dados/particulas.json` → `neve.deriva`).
+- **Raios**: frequência e duração (`ceu_view.ts` → `atualizarClarao`).
+- **Noite**: piso de luz (`dados/calendario.json` → `luz_minima_noite`).
+
+### 12.7 Decisões abertas (para o operador)
+
+1. Neve funda **atrasa** a criatura (com trilha devolvendo a velocidade) ou é
+   só visual nesta fase?
+2. O ano de **44 h 48 min** em 1× está confirmado (o slider cobre a validação)?
+3. A noite pode ser escura a ponto de mudar o jeito de desenhar o caminho?
