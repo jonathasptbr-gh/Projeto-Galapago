@@ -387,10 +387,20 @@ function mudarVelocidade(v: number): void {
   localStorage.setItem('galapago-velocidade', String(velocidade));
 }
 
+/** NDC do alvo (reutilizado; evita alocar um Vector3 por quadro). */
+const ndcAlvo = new THREE.Vector3();
+
 /**
  * Câmera automática: aponta o "para cima" da tela para o destino final do
  * caminho em relação ao animal. Forte suavização angular (tau ~1,2 s e teto de
  * 45°/s) para o desenho não sacudir a vista.
+ *
+ * BORDA DA TELA (2026-12-01): no retrato sobra pouca tela horizontal, e um
+ * caminho lateral morre na borda antes de a câmera virar. Quando o alvo se
+ * aproxima das laterais (|NDC.x| > 0,45), o atraso de início cai rápido, o tau
+ * encurta e o teto de giro sobe — a câmera "persegue" o dedo e libera espaço
+ * para continuar desenhando. O reforço é maior durante o DESENHO; ao seguir um
+ * caminho já fechado ele fica mais discreto para não sacudir a vista.
  */
 function atualizarCameraAuto(dt: number): void {
   if (!cameraAuto || !corpo || !gestos) return;
@@ -401,10 +411,19 @@ function atualizarCameraAuto(dt: number): void {
     alvo = gestoPontosMundo[gestoPontosMundo.length - 1];
   }
   if (!alvo) return;
-  // Atraso inicial: um recuo curto no começo do gesto não vira a câmera.
+  // Quanto o alvo está para a LATERAL da tela (0 no centro, 1 na borda).
+  const alvoLocal = localDe(alvo);
+  // `lookAt` não atualiza a matriz inversa; sem isto o NDC usaria a câmera do
+  // quadro anterior (e a borda errada no primeiro quadro).
+  rig.camera.updateMatrixWorld();
+  ndcAlvo.set(alvoLocal.x, 0.0, alvoLocal.y).project(rig.camera);
+  const borda = Math.min(1, Math.max(0, (Math.abs(ndcAlvo.x) - 0.45) / 0.5));
+  const forcaBorda = borda * (gestos.desenhando() ? 1 : 0.6);
+  // Atraso inicial: um recuo curto no começo do gesto não vira a câmera — mas
+  // perto da borda ele é consumido até 10× mais rápido.
   if (cameraAutoDelay > 0) {
-    cameraAutoDelay = Math.max(0, cameraAutoDelay - Math.max(0, dt));
-    return;
+    cameraAutoDelay = Math.max(0, cameraAutoDelay - Math.max(0, dt) * (1 + 9 * forcaBorda));
+    if (cameraAutoDelay > 0) return;
   }
   const dx = alvo.x - corpo.pos.x;
   const dz = alvo.y - corpo.pos.y;
@@ -412,9 +431,9 @@ function atualizarCameraAuto(dt: number): void {
   const desejado = Math.atan2(-dx, -dz);
   const delta = wrapPi(desejado - rig.yaw);
   if (Math.abs(delta) < 0.0005) return;
-  const tau = 1.2;
+  const tau = 1.2 - 0.85 * forcaBorda; // 1,2 s → 0,35 s na borda
   let passo = delta * (1 - Math.exp(-Math.max(0, dt) / tau));
-  const teto = (45 * Math.PI) / 180 * Math.max(0, dt);
+  const teto = ((45 + 170 * forcaBorda) * Math.PI) / 180 * Math.max(0, dt);
   passo = Math.max(-teto, Math.min(teto, passo));
   rig.yaw = Math.atan2(Math.sin(rig.yaw + passo), Math.cos(rig.yaw + passo));
   rig.updatePosition();
