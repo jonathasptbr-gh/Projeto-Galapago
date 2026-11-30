@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coberturaDeCopa, intensidadesDe } from '../src/particulas_view';
+import { coberturaDeCopa, intensidadesDe, topoDaCopa } from '../src/particulas_view';
 import type { EstadoClima } from '../src/sim/clima';
 
 function clima(parcial: Partial<EstadoClima> = {}): EstadoClima {
@@ -50,6 +50,20 @@ describe('intensidade das partículas', () => {
     const vendaval = intensidadesDe(clima({ vento: 2.0 }), 2).folhas;
     expect(vendaval).toBeGreaterThan(calmo);
     expect(vendaval).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('topo da copa (onde as folhas nascem)', () => {
+  it('segue a espécie e a escala', () => {
+    expect(topoDaCopa({ especie: 'mata' })).toBeCloseTo(3.9, 6);
+    expect(topoDaCopa({ especie: 'arvoreta' })).toBeCloseTo(2.3, 6);
+    expect(topoDaCopa({ especie: 'emergente', escala: 2 })).toBeCloseTo(11.4, 6);
+    expect(topoDaCopa({})).toBeCloseTo(3.9, 6);
+  });
+
+  it('espécie desconhecida cai na mata, sem NaN', () => {
+    expect(Number.isFinite(topoDaCopa({ especie: 'palmeira' }))).toBe(true);
+    expect(topoDaCopa({ especie: 'inexistente' })).toBeCloseTo(3.9, 6);
   });
 });
 

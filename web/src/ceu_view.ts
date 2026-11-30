@@ -288,13 +288,19 @@ export class Ceu {
     this.corZenite.lerp(pal.zeniteCrepusculo, crepusculo);
     this.corHorizonte.copy(pal.horizonteNoite).lerp(pal.horizonteDia, claro);
     this.corHorizonte.lerp(pal.horizonteCrepusculo, crepusculo);
-    // Nublado desbota o céu para o cinza (de dia e de noite).
-    this.corZenite.lerp(pal.corNublado, nuvens * 0.55);
-    this.corHorizonte.lerp(pal.corNubladoHorizonte, nuvens * 0.65);
+    // Nublado desbota o céu para o cinza — mas o cinza acompanha o dia: à
+    // noite ele é quase preto. Sem isso o céu, a névoa e o fundo ficavam
+    // lavados de cinza claro na madrugada nublada.
+    const cinza = this.corAux.copy(pal.corNublado).multiplyScalar(0.03 + 0.97 * claro);
+    this.corZenite.lerp(cinza, nuvens * 0.55);
+    const cinzaHorizonte = this.corAux.copy(pal.corNubladoHorizonte).multiplyScalar(0.02 + 0.98 * claro);
+    this.corHorizonte.lerp(cinzaHorizonte, nuvens * 0.65);
 
     const domo = this.domoMat.uniforms;
     (domo.uZenite.value as THREE.Color).copy(this.corZenite);
     (domo.uHorizonte.value as THREE.Color).copy(this.corHorizonte);
+    // A bruma do horizonte também escurece com a noite (era um clarão).
+    (domo.uBruma.value as THREE.Color).copy(pal.bruma).multiplyScalar(0.05 + 0.95 * claro);
 
     // Direções: a da LUZ tem elevação mínima (luz vindo de baixo é errada); a
     // do DISCO é a verdadeira, senão o sol apareceria no chão.
@@ -343,6 +349,9 @@ export class Ceu {
     if (intensidade < 0.02) this.corLuz.copy(pal.hemiCeuNoite);
     this.sol.color.copy(this.corLuz);
     this.sol.intensity = intensidade;
+    // Nublado = sombra fraca (difusa). `shadow.intensity` não recompila o
+    // material — ligar/desligar `castShadow` dava o tranco do amanhecer.
+    this.sol.shadow.intensity = 1 - suave(0.55, 0.95, nuvens);
     this.dirAlvo.copy(this.dirLuminar);
     this.luzCena
       .copy(this.corLuz)
@@ -362,7 +371,9 @@ export class Ceu {
       .lerp(pal.hemiCeuDia, claro)
       .lerp(this.corHorizonte, crepusculo * 0.55);
     this.hemi.groundColor.copy(pal.hemiChaoNoite).lerp(pal.hemiChaoDia, claro);
-    this.hemi.intensity = Math.max(pal.luzMinimaNoite, pal.hemiDia * claro * (1 - 0.15 * nuvens));
+    // Noite nublada é mais escura que noite limpa (o piso cai com a nuvem).
+    const pisoNoite = pal.luzMinimaNoite * (1 - 0.35 * nuvens);
+    this.hemi.intensity = Math.max(pisoNoite, pal.hemiDia * claro * (1 - 0.15 * nuvens));
 
     // O rio é ShaderMaterial e não recebe luz: a mesma luz dele vai por
     // uniforme. Noon ≈ 0,8 (o rio fica como era); madrugada escura e azul.

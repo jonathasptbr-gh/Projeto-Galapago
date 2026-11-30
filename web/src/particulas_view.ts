@@ -24,6 +24,31 @@ import type { EstadoTempo } from './sim/tempo';
 
 export type ModoParticulas = 'auto' | 'ligado' | 'desligado';
 
+/**
+ * Altura do tronco por espécie, em unidades — espelho de `TRONCO_BASE` do
+ * `world_gen.ts` (é de lá que sai o desenho do tronco). Serve só para as
+ * folhas nascerem na copa certa; se a arte mudar, muda aqui também.
+ */
+const TRONCO_BASE: Record<string, number> = {
+  mata: 3.0,
+  figueira: 2.4,
+  emergente: 4.8,
+  arvoreta: 1.4,
+  palmeira: 3.4,
+};
+
+/** Topo da copa de uma árvore (unidades locais da cena). */
+export function topoDaCopa(arvore: {
+  especie?: string;
+  escala?: number;
+  altura?: number;
+}): number {
+  const esc = arvore.escala ?? 1;
+  const alt = arvore.altura ?? 1;
+  const tronco = (TRONCO_BASE[arvore.especie ?? 'mata'] ?? 3.0) * esc * alt;
+  return tronco + 0.9 * esc;
+}
+
 export interface Intensidades {
   chuva: number;
   neve: number;
@@ -67,7 +92,6 @@ interface Norm {
   folhas: {
     max: number;
     queda: number;
-    deriva: number;
     tamanho: number;
     opacidade: number;
     cores: string[][];
@@ -144,7 +168,6 @@ function normalizar(cfg: ParticulasConfig): Norm {
     folhas: {
       max: Math.max(1, Math.round(num(folhas.max, 140))),
       queda: Math.max(0.1, num(folhas.queda, 0.9)),
-      deriva: num(folhas.deriva, 1.1),
       tamanho: Math.max(1, num(folhas.tamanho, 9)),
       opacidade: Math.min(1, Math.max(0, num(folhas.opacidade, 0.95))),
       cores: [0, 1, 2, 3].map((i) => {
@@ -204,7 +227,7 @@ interface Sistema {
 export class Particulas {
   readonly grupo = new THREE.Group();
   private readonly cfg: Norm;
-  private readonly copas: { x: number; z: number; raio: number }[];
+  private readonly copas: { x: number; z: number; raio: number; topo: number }[];
   private readonly chuva: Sistema;
   private readonly neve: Sistema;
   private readonly folhas: Sistema;
@@ -221,7 +244,8 @@ export class Particulas {
     this.copas = arvores().map((a) => ({
       x: a.x,
       z: a.z,
-      raio: 2.8 * (a.largura ?? 1) * (a.escala ?? 1),
+      raio: 2.4 * (a.largura ?? 1) * (a.escala ?? 1),
+      topo: topoDaCopa(a),
     }));
     this.chuva = this.criarChuva();
     this.neve = this.criarNeve();
@@ -273,21 +297,27 @@ export class Particulas {
     const caixa = this.cfg.caixa;
     this.centro.set(foco.x, foco.y + caixa.altura * 0.4, foco.z);
 
-    // O vento do campo é fraco (0,2–1); um fator deixa a deriva legível.
-    const vx = vento.x * vento.forca * 4;
-    const vz = vento.y * vento.forca * 4;
+    // O vento do campo é fraco (0,2–2,6). Cada shader escala o seu: a chuva
+    // quase não inclina (senão o traço vira um risco deitado), a neve deriva
+    // e a folha voa.
+    const vx = vento.x * vento.forca;
+    const vz = vento.y * vento.forca;
 
     this.aplicar(this.chuva, inten.chuva * (1 - 0.55 * copa), this.cfg.chuva.limiar, 2);
     this.aplicar(this.neve, inten.neve * (1 - 0.35 * copa), this.cfg.neve.limiar, 1);
     this.aplicar(this.folhas, inten.folhas, 0.02, 1);
 
+    const luzForca = Math.min(1, Math.max(this.luz.r, this.luz.g, this.luz.b));
     for (const sis of [this.chuva, this.neve, this.folhas]) {
       const u = sis.mat.uniforms;
       u.uTempo.value = this.tempo;
-      (u.uCentro.value as THREE.Vector3).copy(this.centro);
-      (u.uCaixa.value as THREE.Vector3).set(caixa.largura, caixa.altura, caixa.profundidade);
       (u.uVento.value as THREE.Vector2).set(vx, vz);
       (u.uLuz.value as THREE.Color).copy(this.luz);
+      u.uLuzForca.value = luzForca;
+      if (u.uCentro) {
+        (u.uCentro.value as THREE.Vector3).copy(this.centro);
+        (u.uCaixa.value as THREE.Vector3).set(caixa.largura, caixa.altura, caixa.profundidade);
+      }
     }
 
     if (this.estacaoCores !== estado.estacao) {
@@ -361,6 +391,7 @@ export class Particulas {
         uVento: { value: new THREE.Vector2() },
         uCor: { value: this.cfg.chuva.cor.clone() },
         uLuz: { value: new THREE.Color(1, 1, 1) },
+        uLuzForca: { value: 1 },
       },
       vertexShader: `
         attribute float aCauda;
@@ -373,13 +404,15 @@ export class Particulas {
         uniform vec2 uVento;
         uniform vec3 uCor;
         uniform vec3 uLuz;
+        uniform float uLuzForca;
         varying vec3 vCor;
         void main() {
+          // O vento inclina de leve: traço deitado não lê como chuva.
           vec3 vel = vec3(uVento.x * uDeriva, -uQueda, uVento.y * uDeriva);
           vec3 p = position + vel * uTempo;
           p = mod(p - uCentro, uCaixa) - uCaixa * 0.5 + uCentro;
           p -= normalize(vel) * uComprimento * aCauda;
-          vCor = uCor * (0.15 + uLuz * 1.25);
+          vCor = uCor * uLuz * (0.18 + 0.82 * uLuzForca);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         }
       `,
@@ -429,6 +462,7 @@ export class Particulas {
         uVento: { value: new THREE.Vector2() },
         uCor: { value: this.cfg.neve.cor.clone() },
         uLuz: { value: new THREE.Color(1, 1, 1) },
+        uLuzForca: { value: 1 },
       },
       vertexShader: `
         attribute float aSemente;
@@ -456,12 +490,13 @@ export class Particulas {
       fragmentShader: `
         uniform vec3 uCor;
         uniform vec3 uLuz;
+        uniform float uLuzForca;
         varying float vAlpha;
         void main() {
           vec2 d = gl_PointCoord - 0.5;
           float a = 1.0 - smoothstep(0.12, 0.5, length(d));
           if (a < 0.02) discard;
-          gl_FragColor = vec4(uCor * (0.12 + uLuz * 1.3), a * vAlpha);
+          gl_FragColor = vec4(uCor * uLuz * (0.3 + 0.7 * uLuzForca), a * vAlpha);
         }
       `,
       transparent: true,
@@ -476,18 +511,29 @@ export class Particulas {
   }
 
   private criarFolhas(): Sistema {
-    const { max, queda, deriva, tamanho } = this.cfg.folhas;
-    const caixa = this.cfg.caixa;
+    const { max, queda, tamanho } = this.cfg.folhas;
     const pos = new Float32Array(max * 3);
-    const semente = new Float32Array(max);
+    const base = new Float32Array(max * 3);
+    const fase = new Float32Array(max);
     const cor = new Float32Array(max * 3);
     const giro = new Float32Array(max);
     const rnd = sorteio(3307);
+    const n = this.copas.length;
     for (let i = 0; i < max; i++) {
-      pos[i * 3] = rnd() * caixa.largura;
-      pos[i * 3 + 1] = rnd() * caixa.altura;
-      pos[i * 3 + 2] = rnd() * caixa.profundidade;
-      semente[i] = rnd();
+      const a = n > 0 ? this.copas[i % n] : { x: 0, z: 0, raio: 1, topo: 3 };
+      const ang = rnd() * Math.PI * 2;
+      const r = a.raio * Math.sqrt(rnd());
+      const x = a.x + Math.cos(ang) * r;
+      const z = a.z + Math.sin(ang) * r;
+      // A folha nasce na copa da árvore dela e cai dali (sem caixa: ela não
+      // vagueia pelo mapa, então não aparece "colada" na frente das copas).
+      base[i * 3] = x;
+      base[i * 3 + 1] = a.topo;
+      base[i * 3 + 2] = z;
+      pos[i * 3] = x;
+      pos[i * 3 + 1] = a.topo;
+      pos[i * 3 + 2] = z;
+      fase[i] = rnd();
       cor[i * 3] = 1;
       cor[i * 3 + 1] = 1;
       cor[i * 3 + 2] = 1;
@@ -495,48 +541,49 @@ export class Particulas {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('aSemente', new THREE.BufferAttribute(semente, 1));
+    geo.setAttribute('aBase', new THREE.BufferAttribute(base, 3));
+    geo.setAttribute('aFase', new THREE.BufferAttribute(fase, 1));
     geo.setAttribute('aCor', new THREE.BufferAttribute(cor, 3));
     geo.setAttribute('aGiro', new THREE.BufferAttribute(giro, 1));
-    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.max(caixa.largura, caixa.altura));
+    geo.computeBoundingSphere();
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         uTempo: { value: 0 },
         uQueda: { value: queda },
-        uDeriva: { value: deriva },
         uTamanho: { value: tamanho },
         uOpacidade: { value: this.cfg.folhas.opacidade },
-        uCentro: { value: new THREE.Vector3() },
-        uCaixa: { value: new THREE.Vector3(caixa.largura, caixa.altura, caixa.profundidade) },
         uVento: { value: new THREE.Vector2() },
         uLuz: { value: new THREE.Color(1, 1, 1) },
+        uLuzForca: { value: 1 },
         uMapa: { value: texturaFolha() },
       },
       vertexShader: `
-        attribute float aSemente;
+        attribute vec3 aBase;
+        attribute float aFase;
         attribute vec3 aCor;
         attribute float aGiro;
         uniform float uTempo;
         uniform float uQueda;
-        uniform float uDeriva;
         uniform float uTamanho;
         uniform float uOpacidade;
-        uniform vec3 uCentro;
-        uniform vec3 uCaixa;
         uniform vec2 uVento;
         uniform vec3 uLuz;
+        uniform float uLuzForca;
         varying float vAng;
         varying vec3 vCorP;
         varying float vAlpha;
         void main() {
-          vec3 vel = vec3(uVento.x * uDeriva, -uQueda, uVento.y * uDeriva);
-          vec3 p = position + vel * uTempo;
-          float s = aSemente * 6.2831853;
-          p.x += sin(uTempo * 0.9 + s) * 1.2;
-          p.z += cos(uTempo * 0.7 + s * 1.7) * 1.2;
-          p = mod(p - uCentro, uCaixa) - uCaixa * 0.5 + uCentro;
+          float topo = aBase.y;
+          float ciclo = topo + 0.3;
+          float y = topo - mod(aFase * ciclo + uTempo * uQueda, ciclo);
+          float s = aFase * 6.2831853;
+          vec3 p = vec3(
+            aBase.x + sin(uTempo * 0.9 + s) * 0.55 + uVento.x * 0.3,
+            y,
+            aBase.z + cos(uTempo * 0.7 + s * 1.7) * 0.55 + uVento.y * 0.3
+          );
           vAng = uTempo * aGiro + s;
-          vCorP = aCor * (0.15 + uLuz * 1.2);
+          vCorP = aCor * uLuz * (0.08 + 0.92 * uLuzForca * uLuzForca);
           vAlpha = uOpacidade;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
           gl_PointSize = uTamanho;

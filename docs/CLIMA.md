@@ -301,14 +301,20 @@ calculada no shader, não em JS):
 O pólen/poeira da primavera ficou para depois: as folhas já cobrem o "tem
 coisa no ar" e cada sistema custa um shader a mais para calibrar no aparelho.
 
-- Caixa de partículas em volta do foco da câmera, com "wrap" no shader (`mod`
-  no volume): sai de um lado, entra do outro — nunca esvazia nem recarrega.
+- Chuva e neve usam uma caixa em volta do foco da câmera, com "wrap" no
+  shader (`mod` no volume): sai de um lado, entra do outro — nunca esvazia nem
+  recarrega.
+- As folhas **não usam caixa**: cada uma nasce na copa de uma árvore (pelo
+  `topoDaCopa` da espécie) e cai dali, então não aparecem flutuando na frente
+  das copas nem sobre o chão aberto.
 - O movimento usa o **relógio de apresentação**, não o do jogo: a 1000× a
   chuva continua caindo como chuva em vez de virar risco.
-- Vento das partículas é o **mesmo** campo do [vento](gdd/vento.md); a
-  chuva cai inclinada quando o vento sobe.
-- A luz da cena entra por uniform (`Ceu.luzCena`): de noite a chuva e a neve
-  escurecem junto com o resto, em vez de brilhar sozinhas.
+- Vento das partículas é o **mesmo** campo do [vento](gdd/vento.md), mas cada
+  sistema escala o seu: a chuva inclina só um pouco (traço deitado não lê como
+  chuva), a neve deriva e a folha voa.
+- A luz da cena entra por uniform (`Ceu.luzCena`): de noite a chuva, a neve e
+  as folhas escurecem junto com o resto, em vez de brilhar sozinhas (a folha
+  usa o quadrado da luz, que é o que apaga o dourado no breu).
 - Sob copa chove menos: um fator global pela cobertura de copa no foco (não
   é máscara por partícula — isso fica para a C4, junto da neve no chão).
 - Qualidade: `AUTO/ON/OFF` nas opções. AUTO derruba a contagem para 40% se o
@@ -370,6 +376,39 @@ duas — e a C4 tem uma prova curta antes (§10).
 | `web/src/main.ts`, `hud.ts`, `index.html`, `style.css` | relógio no laço, HUD e o **slider de tempo** (1×–1000×) |
 | `docs/gdd/mapa.md` | a linha "ciclo dia/noite não existe" saiu |
 
+### 8.2 C1.1 — os ajustes pedidos no aparelho (2026-11-29)
+
+- **Tom**: a hemisférica passou a seguir o horizonte (crepúsculo quente) e caiu
+  de 1,25 para 0,9 no dia, e o sol ganhou força perto do horizonte. O
+  nascimento agora é `#ffb167` com 0,98 de intensidade e o meio-dia `#fff1d0`
+  com 2,2 — a hora dourada existe.
+- **Sem tranco**: sol e lua são UMA luz; a sombra fica **sempre** ligada,
+  porque mexer em `castShadow` recompila os materiais e travava o quadro no
+  amanhecer. Maior salto medido num dia inteiro, de minuto em minuto: 5,2° de
+  direção — e nessa hora a luz já está apagada (peso só da lua).
+- **Rio**: o shader da água não recebe luz (não é Lambert) e ficava branco de
+  noite. Agora o relógio manda `uLuz`: de noite o rio cai para ~0,09
+  (azul-escuro), no crepúsculo pega o tom quente, e ao meio-dia fica como era.
+  O mesmo uniforme foi para a água do `world_gen.ts`.
+
+### 8.3 C2 — o clima (entregue em 2026-11-29)
+
+| arquivo | o que é |
+|---|---|
+| `web/src/sim/clima.ts` | plano do dia (3–5 segmentos), canais contínuos, rótulo, neve por temperatura |
+| `web/tests/clima.test.ts` | 17 provas (plano, determinismo, pesos por estação, transições, neve, rótulo, vento, clima forçado) |
+| `dados/clima.json` | estados, pesos por estação, rampa, neve, limites do vento |
+| `web/src/ceu_view.ts` | nuvem come a luz, desbota o céu, fecha a névoa e apaga as estrelas |
+| `web/src/sim/vento.ts` | `Vento.ambiente` escala a base do campo |
+| `web/src/main.ts`, `hud.ts`, `index.html` | clima no laço e `chuva · 12 °C` no cartão |
+
+O que o teste prova: o mesmo dia dá o mesmo clima; a frequência de cada estado
+por estação segue a tabela (600 dias por estação, ±7 pontos); a maior mudança
+de canal entre um minuto e o seguinte é 0,06 (sem pop, inclusive na virada do
+dia); neve só abaixo de 4,5 °C, nenhuma no verão e bastante no inverno.
+
+O que ainda **não** aparece na tela: o chão molhado/nevado (C4).
+
 ### 8.4 C3 — as partículas (entregue em 2026-11-29)
 
 | arquivo | o que é |
@@ -404,38 +443,22 @@ A lista mora em `dados/clima.json` (`forcar`), com teste que confere se todo
 estado existe e se estação/hora estão na faixa. É ferramenta de teste: não
 salva entre aberturas (o jogo volta em AUTO).
 
-### 8.3 C2 — o clima (entregue em 2026-11-29)
+### 8.6 Ajustes de luz e partículas (entregue em 2026-11-29)
 
-| arquivo | o que é |
-|---|---|
-| `web/src/sim/clima.ts` | plano do dia (3–5 segmentos), canais contínuos, rótulo, neve por temperatura |
-| `web/tests/clima.test.ts` | 17 provas (plano, determinismo, pesos por estação, transições, neve, rótulo, vento, clima forçado) |
-| `dados/clima.json` | estados, pesos por estação, rampa, neve, limites do vento |
-| `web/src/ceu_view.ts` | nuvem come a luz, desbota o céu, fecha a névoa e apaga as estrelas |
-| `web/src/sim/vento.ts` | `Vento.ambiente` escala a base do campo |
-| `web/src/main.ts`, `hud.ts`, `index.html` | clima no laço e `chuva · 12 °C` no cartão |
+Depois da C3, no aparelho:
 
-O que o teste prova: o mesmo dia dá o mesmo clima; a frequência de cada estado
-por estação segue a tabela (600 dias por estação, ±7 pontos); a maior mudança
-de canal entre um minuto e o seguinte é 0,06 (sem pop, inclusive na virada do
-dia); neve só abaixo de 4,5 °C, nenhuma no verão e bastante no inverno.
-
-O que ainda **não** aparece na tela: o chão molhado/nevado (C4).
-
-### 8.2 C1.1 — os ajustes pedidos no aparelho (2026-11-29)
-
-- **Tom**: a hemisférica passou a seguir o horizonte (crepúsculo quente) e caiu
-  de 1,25 para 0,9 no dia, e o sol ganhou força perto do horizonte. O
-  nascimento agora é `#ffb167` com 0,98 de intensidade e o meio-dia `#fff1d0`
-  com 2,2 — a hora dourada existe.
-- **Sem tranco**: sol e lua são UMA luz; a sombra fica **sempre** ligada,
-  porque mexer em `castShadow` recompila os materiais e travava o quadro no
-  amanhecer. Maior salto medido num dia inteiro, de minuto em minuto: 5,2° de
-  direção — e nessa hora a luz já está apagada (peso só da lua).
-- **Rio**: o shader da água não recebe luz (não é Lambert) e ficava branco de
-  noite. Agora o relógio manda `uLuz`: de noite o rio cai para ~0,09
-  (azul-escuro), no crepúsculo pega o tom quente, e ao meio-dia fica como era.
-  O mesmo uniforme foi para a água do `world_gen.ts`.
+- **Noite nublada**: o cinza da nuvem passou a acompanhar o dia (à noite é
+  quase preto), a bruma do horizonte escurece junto e o piso de luz cai 35%
+  quando há nuvem — antes o céu, a névoa e o fundo ficavam lavados de cinza
+  claro na madrugada. A sombra também acompanha: `sun.shadow.intensity` vai a
+  zero com nuvem fechada (é soma de luz difusa, não de sol), sem ligar/desligar
+  `castShadow` — que recompila o material e travava o quadro.
+- **Folhas**: cada uma nasce na copa de uma árvore e cai dali (`aBase`), em
+  vez de vagar pela caixa da câmera; com isso não ficam "coladas" na frente
+  das copas. O brilho segue o quadrado da luz da cena, então de noite são
+  quase silhueta.
+- **Chuva**: a inclinação do vento foi limitada (deriva 0,3): o traço fica
+  quase vertical mesmo em tempestade; a neve continua derivando.
 
 ## 9. Testes
 

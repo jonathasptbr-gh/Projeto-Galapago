@@ -1,10 +1,10 @@
 {
- "_leia": "Partículas do clima (fatia C3). A caixa é o volume em volta do foco onde as partículas se repetem (unidades 3D). As contagens são o teto em qualidade máxima; a intensidade do clima reduz e o modo AUTO corta pelo fps. `limiar` é o canal mínimo para o sistema aparecer; `deriva` é quanto o vento empurra. Cores das folhas por estação (primavera, verão, outono, inverno).",
+ "_leia": "Partículas do clima (fatia C3). A caixa é o volume em volta do foco onde chuva e neve se repetem (unidades 3D); as folhas não usam caixa: cada uma nasce na copa de uma árvore e cai dali. As contagens são o teto em qualidade máxima; a intensidade do clima reduz e o modo AUTO corta pelo fps. `limiar` é o canal mínimo para o sistema aparecer; `deriva` é quanto o vento empurra. Cores das folhas por estação (primavera, verão, outono, inverno).",
  "caixa": {"largura": 40, "altura": 26, "profundidade": 40},
- "chuva": {"max": 420, "queda": 16, "deriva": 0.55, "comprimento": 0.7, "opacidade": 0.45, "cor": "#cfe8f5", "limiar": 0.05},
- "neve": {"max": 900, "queda": 1.5, "deriva": 0.8, "tamanho": 3.4, "opacidade": 0.85, "cor": "#ffffff", "limiar": 0.05},
+ "chuva": {"max": 420, "queda": 16, "deriva": 0.3, "comprimento": 0.7, "opacidade": 0.45, "cor": "#cfe8f5", "limiar": 0.05},
+ "neve": {"max": 900, "queda": 1.5, "deriva": 1.2, "tamanho": 3.4, "opacidade": 0.85, "cor": "#ffffff", "limiar": 0.05},
  "folhas": {
-  "max": 140, "queda": 0.9, "deriva": 1.1, "tamanho": 9, "opacidade": 0.95,
+  "max": 480, "queda": 0.9, "tamanho": 9, "opacidade": 0.95,
   "cores": [["#f3d9e2", "#e7c3d0"], ["#9ec27a"], ["#d8a03c", "#c46a2f", "#a8912e"], []]
  },
  "qualidade": {"fps_baixo": 38, "fps_alto": 52, "espera_s": 1.5, "escala_baixa": 0.4}
