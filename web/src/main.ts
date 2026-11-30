@@ -392,7 +392,7 @@ function mudarVelocidade(v: number): void {
 
 /** NDC do alvo (reutilizado; evita alocar um Vector3 por quadro). */
 const ndcAlvo = new THREE.Vector3();
-/** Alvo da oclusão (o animal), reutilizado a cada quadro. */
+/** Alvo da clareira (o animal), reutilizado a cada quadro. */
 const oclusaoAlvo = new THREE.Vector3();
 
 /**
@@ -535,12 +535,11 @@ function syncViews(dt: number): void {
   }
   rig.elasticFollow(fx, fy, fz, dt);
   atualizarCameraAuto(dt);
-  // OCLUSÃO DA VEGETAÇÃO (revisão de 2026-12-01): a câmera e o animal no
-  // espaço de mundo alimentam o cone de 50° (que só abre depois da folga junto
-  // ao corpo) e o corredor em volta do SEGMENTO câmera→animal, que vale em
-  // toda a faixa de zoom. As forças e o raio do corredor saem da altura da
-  // câmera; a posição vem depois do `elasticFollow`/giro para o quadro usar a
-  // câmera que vai desenhar.
+  // CLAREIRA DE POLÍGONOS (terceiro modelo, 2026-12-01): a câmera e o animal
+  // no plano alimentam a seleção dos polígonos do caminho câmera→animal; o
+  // raio sai da altura da câmera (2,4 no afastado, 4,0 no íntimo) e a máscara
+  // é reenviada quando o conjunto muda. A posição vem depois do
+  // `elasticFollow`/giro para o quadro usar a câmera que vai desenhar.
   atualizarOclusao(
     world.oclusao,
     rig.height,

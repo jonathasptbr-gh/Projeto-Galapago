@@ -60,7 +60,7 @@ export interface World {
   grama: Grama;
   /** Folhagem: paleta da estação + neve nas copas + brilho de chuva. */
   folhagem: UniformesFolhagem;
-  /** Oclusão: cone de 50° no zoom próximo e corredor em toda a faixa (copa/casca). */
+  /** Oclusão: máscara de polígonos aberta pelo caminho câmera→animal (copa/casca). */
   oclusao: UniformesOclusao;
   /** Casca de relevo: cópia do chão levantada pela neve e pela lama. */
   relevo?: Relevo;
@@ -232,7 +232,7 @@ function makeLeafMaterial(
 type Category = 'ground' | 'bark' | 'leafTree' | 'leafUnder' | 'leafGrass';
 
 /**
- * Quais materiais da cena recebem a oclusão e de que tipo (2026-12-01).
+ * Quais materiais da cena recebem a clareira e de que tipo (2026-12-01).
  *
  * SÓ a copa (`leafTree`) e a casca (`barkMat`): samambaias, arbustos e
  * sub-bosque (`leafUnder`) ficam de fora — eles não tapam o animal e apagá-los
@@ -538,12 +538,16 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
     leafUnder,
     leafGrass,
   };
-  // OCLUSÃO DA VEGETAÇÃO (revisão de 2026-12-01): encadeada por ÚLTIMO, depois
-  // do vento, da folhagem e da neve. A tabela decide quem recebe: só a copa e
-  // a casca. `leafUnder` (samambaias/arbustos/sub-bosque) e `leafGrass`
+  // CLAREIRA DE POLÍGONOS (terceiro modelo, 2026-12-01): encadeada por ÚLTIMO,
+  // depois do vento, da folhagem e da neve. A tabela decide quem recebe: só a
+  // copa e a casca. `leafUnder` (samambaias/arbustos/sub-bosque) e `leafGrass`
   // (capim) ficam FORA — o sub-bosque não tapa o animal e apagá-lo era um dos
   // defeitos relatados.
-  const oclusao = criarOclusao(camera3dJson);
+  const oclusao = criarOclusao(camera3dJson, {
+    largura: Math.max(1, (cena.mundo.celulas[0] ?? '').length),
+    altura: cena.mundo.celulas.length,
+    origem: [MAP.X0, MAP.Z0],
+  });
   for (const [chave, tipo] of Object.entries(MATERIAIS_OCLUSAO) as [Category, TipoOclusao][]) {
     aplicarOclusao(mats[chave], oclusao, tipo);
   }

@@ -28,10 +28,11 @@
  * ORLA ENCOLHIDA E ADENSADA (2026-12-01, segunda queixa): o cartão de 1,05
  * unidade que sobrava sozinho na fronteira lia como painel. Entrou um TERCEIRO
  * campo, a PROFUNDIDADE no grupo (`campoInterior`, até `ORLA_RAIO` células): o
- * tamanho do tufo/cartão vai de `ORLA_ESCALA` (0,45) na fronteira a 1 no miolo,
- * e a célula rasa ganha `ORLA_REFORCO` mais candidatos. A orla termina em MUITOS
- * elementos PEQUENOS — a área gramada recede em tamanho e cresce em quantidade,
- * em vez de acabar num recorte de billboards grandes.
+ * tamanho do tufo/cartão vai de `ORLA_ESCALA` (0,4) na fronteira a 1 no miolo,
+ * e a célula rasa repete o elemento `1/f²` vezes (contagem inversa da ÁREA, sem
+ * sorteio). A orla termina em MUITOS elementos PEQUENOS — a área gramada recede
+ * em tamanho e cresce em quantidade, em vez de acabar num recorte de billboards
+ * grandes.
  *
  * Números de desenho: `dados/superficie.json` → `visual.grama` e `visual.flores`
  * (cópia em `web/src/data/`). A sim NÃO lê essa seção; as reservas abaixo
@@ -56,18 +57,20 @@ export const JITTER_MAX = 0.9;
 export const FRANJA = 0.6;
 
 /**
- * ENCOLHIMENTO DA ORLA (2026-12-01, queixa do operador): na fronteira do
- * gramado o elemento não pode ter o tamanho do miolo. Um cartão de 1,05 unidade
- * sozinho no fim da grama lê como painel/billboard; o mesmo cartão pela metade
- * lê como tufo pequeno. O fator vai de `ORLA_ESCALA` (densidade 0) a 1 (miolo).
+ * ENCOLHIMENTO DA ORLA (2026-12-01, segunda queixa): na fronteira do gramado o
+ * elemento não pode ter o tamanho do miolo. Um cartão de 1,05 unidade sozinho no
+ * fim da grama lê como painel/billboard; o mesmo cartão pela metade lê como tufo
+ * pequeno. O fator vai de `ORLA_ESCALA` (fronteira) a 1 (miolo).
  *
- * `ORLA_ACEITA` (< 1) é o expoente da aceitação: `d^expoente` aceita MAIS
- * candidatos na orla do que a densidade crua. Junto com o encolhimento, a
- * fronteira fica com MUITOS elementos PEQUENOS em vez de poucos grandes — a
- * área gramada termina em franja, não em recorte de painel.
+ * A CONTAGEM é determinística e proporcional a `1 / fator²`, isto é, ao inverso
+ * da ÁREA do elemento. Não é sorteio: se o cartão encolhe para 45%, ele é
+ * repetido ~4,9× no mesmo lugar. Assim o preenchimento (volume de grama) fica
+ * constante enquanto o tamanho cai — a fronteira vira uma multidão de tufos
+ * pequenos, não uma orla rala. `DENSIDADE_MIN` é o corte DURO do campo: abaixo
+ * dele não se planta, e a linha da grama é essa isocurva, não uma chance.
  */
-export const ORLA_ESCALA = 0.45;
-export const ORLA_ACEITA = 0.8;
+export const ORLA_ESCALA = 0.4;
+export const DENSIDADE_MIN = 0.12;
 
 /**
  * Profundidade da orla, em CÉLULAS: o encolhimento olha até `ORLA_RAIO` células
@@ -79,14 +82,7 @@ export const ORLA_ACEITA = 0.8;
 export const ORLA_RAIO = 2.5;
 
 /**
- * Reforço de CANDIDATOS na orla: `1 + (1 − interior) · ORLA_REFORCO`. A
- * fronteira recebe mais tentativas e, como cada tufo encolhe, a contagem sobe
- * enquanto o tamanho cai — a franja fica densa em quantidade, não em volume.
- */
-export const ORLA_REFORCO = 0.45;
-
-/**
- * Fator de tamanho pela profundidade no grupo (0..1). Puro e testável: 0,45 na
+ * Fator de tamanho pela profundidade no grupo (0..1). Puro e testável: 0,4 na
  * fronteira (interior 0) e 1 no miolo (interior 1), com smoothstep para a orla
  * não virar um degrau de tamanho.
  */
@@ -120,10 +116,11 @@ const DENSIDADE_MEDIA = 12;
 
 /**
  * Orçamento de desenho: 9 triângulos por tufo de cerda (3 lâminas curvas de 2
- * segmentos), 4 por cartão do carpete e 6 por flor (ver `grama_view`). 32 500
- * tufos + 52 mil cartões fecham ~500 mil triângulos em três draw calls.
+ * segmentos), 4 por cartão do carpete e 6 por flor (ver `grama_view`). Com a
+ * orla em `1/f²`, ~38,4 mil tufos + ~64,6 mil cartões fecham ~606 mil
+ * triângulos em três draw calls — a fronteira é o que mais cresce.
  */
-export const TETO_TUFOS = 32500;
+export const TETO_TUFOS = 40000;
 export const TETO_CARTOES = 100000;
 export const TETO_FLORES = 1200;
 
@@ -256,7 +253,7 @@ export interface Tufo {
   /** Escala do tufo (0,8..1,25) vinda da moita. */
   escala: number;
   /**
-   * Encolhimento da orla (0,45..1): multiplica a largura E a altura no desenho.
+   * Encolhimento da orla (0,4..1): multiplica a largura E a altura no desenho.
    * 1 no miolo, menor quanto mais perto da fronteira do gramado.
    */
   orla: number;
@@ -277,7 +274,7 @@ export interface Cartao {
   /** Multiplicador de ALTURA por instância (0,7..1,25): carpete de alturas. */
   altura: number;
   /**
-   * Encolhimento da orla (0,45..1): multiplica largura e altura no desenho.
+   * Encolhimento da orla (0,4..1): multiplica largura e altura no desenho.
    * É o que troca o painel grande da fronteira por uma franja de tufos pequenos.
    */
   orla: number;
@@ -1002,11 +999,12 @@ function bloqueado(
  * de baixa frequência a espalha em `TUFOS_MIN..TUFOS_MAX` por célula (a célula
  * densa é também a mais alta — moita).
  *
- * Cada candidato nasce perto da célula (até `FRANJA` para fora) e é ACEITO pela
- * densidade do campo de borda (elevada a `ORLA_ACEITA`): miolo (~1) passa tudo,
- * fronteira (0,2–0,7) vira orla de MUITOS tufos PEQUENOS (`fatorOrla`). Água e
- * rocha são bloqueadas de vez (`bloqueioGrama`), então a franja só cai em
- * areia, terra, trilha, rampa ou planalto.
+ * Cada candidato nasce perto da célula (até `FRANJA` para fora) e é plantado se
+ * a densidade do campo de borda passar de `DENSIDADE_MIN` (corte DURO, não
+ * chance): miolo (~1) passa tudo, a fronteira termina na isocurva 0,12 com
+ * MUITOS tufos PEQUENOS (`fatorOrla`). Água e rocha são bloqueadas de vez
+ * (`bloqueioGrama`), então a franja só cai em areia, terra, trilha, rampa ou
+ * planalto.
  *
  * A `mascara` vem de `mascaraGrama` (255 grama). Se o total passar do orçamento
  * (`cfg.limite`, 32 500), o semeio ESPAÇA os tufos pela lista inteira.
@@ -1030,11 +1028,11 @@ export function semearTufos(
   for (const k of celulas) {
     const cx = k % largura;
     const cy = Math.floor(k / largura);
-    // A orla ganha MAIS tentativas: o reforço vem da profundidade do grupo no
-    // centro da célula (uma célula isolada tem interior baixo e ganha muito).
+    // Contagem inversa da ÁREA: o tufo da orla encolhe para f e é repetido
+    // 1/f² vezes. Nada de chance — o preenchimento fica constante.
     const interiorCel = interiorEm(interior, x0 + cx + 0.5, z0 + cy + 0.5);
-    const reforco = 1 + (1 - interiorCel) * ORLA_REFORCO;
-    const quantos = Math.round(tufosDaCelula(cx, cy, por) * SOBREAMOSTRA * reforco);
+    const fCel = fatorOrla(interiorCel);
+    const quantos = Math.round((tufosDaCelula(cx, cy, por) * SOBREAMOSTRA) / (fCel * fCel));
     // Moita: a célula densa é a mais alta; o `sorte` por tufo ainda varia.
     const moita = densidadeDaCelula(cx, cy);
     for (let i = 0; i < quantos; i++) {
@@ -1044,13 +1042,12 @@ export function semearTufos(
       const jz = candidato(r);
       const giro = r() * Math.PI * 2;
       const sorte = r();
-      const aceita = r();
       const escala = 0.8 + 0.45 * (0.65 * moita + 0.35 * sorte);
       const x = x0 + cx + jx;
       const z = z0 + cy + jz;
       const densidade = densidadeEm(campo, x, z);
       if (
-        aceita < Math.pow(densidade, ORLA_ACEITA) &&
+        densidade >= DENSIDADE_MIN &&
         !bloqueado(extras.bloqueio, largura, altura, Math.floor(cx + jx), Math.floor(cy + jz))
       ) {
         // A orla encolhe o tufo: a fronteira termina em fios pequenos e muitos.
@@ -1100,8 +1097,8 @@ export function semearCartoes(
     const cx = k % largura;
     const cy = Math.floor(k / largura);
     const interiorCel = interiorEm(interior, x0 + cx + 0.5, z0 + cy + 0.5);
-    const reforco = 1 + (1 - interiorCel) * ORLA_REFORCO;
-    const quantos = Math.round(cartoesDaCelula(cx, cy, por) * SOBREAMOSTRA * reforco);
+    const fCel = fatorOrla(interiorCel);
+    const quantos = Math.round((cartoesDaCelula(cx, cy, por) * SOBREAMOSTRA) / (fCel * fCel));
     const moita = densidadeDaCelula(cx, cy);
     for (let i = 0; i < quantos; i++) {
       const jx = candidato(r);
@@ -1109,7 +1106,6 @@ export function semearCartoes(
       const giro = r() * Math.PI * 2;
       const sorte = r();
       const sorteAltura = r();
-      const aceita = r();
       const escala = 0.78 + 0.5 * (0.55 * moita + 0.45 * sorte);
       // Altura independente da largura: carpete de alturas, não de azulejos.
       const alturaCartao = 0.7 + 0.55 * sorteAltura;
@@ -1117,7 +1113,7 @@ export function semearCartoes(
       const z = z0 + cy + jz;
       const densidade = densidadeEm(campo, x, z);
       if (
-        aceita < Math.pow(densidade, ORLA_ACEITA) &&
+        densidade >= DENSIDADE_MIN &&
         !bloqueado(extras.bloqueio, largura, altura, Math.floor(cx + jx), Math.floor(cy + jz))
       ) {
         // O cartão é o painel que mais aparece na fronteira: encolhe com a

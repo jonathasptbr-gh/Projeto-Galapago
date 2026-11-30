@@ -636,17 +636,17 @@ linkando** num WebGL2 com SwiftShader, sem `Shader Error` e com
 - **Chuva**: a folha escurece e ganha um **especular** (Blinn-Phong 28) quando
   o sol/lua bate — o brilho usa a direção viva e a cor da luz da cena.
 - **Gramado em duas camadas** (ajuste de 2026-11-30, o operador pediu >10×):
-  **carpete** de ~52 mil cartões texturizados (textura 128×128 de 12 lâminas
-  curvas gerada em código; ~20 cartões/célula, inclinados 18° para cobrir de
-  cima) + ~31 mil tufos de cerdas de **geometria curva** (2 segmentos, base
-  larga e ponta fina, em leque). **~488 mil triângulos, 3 draw calls**;
-  cobertura estimada <1% de chão à mostra.
+  **carpete** de ~64,6 mil cartões texturizados (textura 128×128 de 12 lâminas
+  curvas gerada em código; ~20 cartões/célula no miolo, inclinados 18° para
+  cobrir de cima) + ~38,4 mil tufos de cerdas de **geometria curva** (2
+  segmentos, base larga e ponta fina, em leque). **~606 mil triângulos, 3 draw
+  calls**; cobertura estimada <1% de chão à mostra.
 - **Borda orgânica e plantio na altura** (ajuste de 2026-12-01): um **campo de
   densidade** 4×4 amostras/célula (184×248), com distância com sinal, duas
   passadas de média e ruído de valor periódico, desmancha a orla em 1–2
   células (densidade 0,10 fora → 0,33 no fio → 0,88 a meia célula dentro) e o
-  semeio aceita cada candidato por `rng < densidade^0,8`, com franja de até 0,6
-  célula. Um **campo de altura** 4× (símbolo + legenda, 1 nível = 0,4) leva o
+  semeio planta cada candidato se `densidade ≥ 0,12` (corte DURO, não chance),
+  com franja de até 0,6 célula. Um **campo de altura** 4× (símbolo + legenda, 1 nível = 0,4) leva o
   Y do plantio na matriz (afundado 2 cm), então rampa/planalto não ficam com
   grama flutuando nem em degrau. Água, rocha e trilha ficam sem grama.
   Tudo mantém vento, abertura pela pegada `A`, neve `R` (encurta e branqueia),
@@ -655,11 +655,14 @@ linkando** num WebGL2 com SwiftShader, sem `Shader Error` e com
   dos cartões).
 - **Orla encolhida e adensada** (segunda queixa, 2026-12-01): um **campo de
   profundidade** 4× (distância até fora-da-grama, normalizada por 2,5 células)
-  encolhe o cartão/cerda de **0,45 na fronteira a 1 no miolo** e dá até **+45%
-  de candidatos** na célula rasa. A área gramada recede em tamanho e termina
-  numa franja de MUITOS tufos PEQUENOS, em vez de um recorte de billboards
-  grandes — inclusive em ilhas pequenas e isoladas, que ficam inteiras na
-  escala da orla.
+  encolhe o cartão/cerda de **0,4 na fronteira a 1 no miolo** e repete o
+  elemento **1/f²** vezes — a contagem é determinística e inversa da ÁREA, então
+  o preenchimento fica constante enquanto o tamanho cai (na fronteira, 6,25×
+  mais elementos de 40% do tamanho). A área gramada recede e termina numa franja
+  de MUITOS tufos PEQUENOS, em vez de um recorte de billboards grandes —
+  inclusive em ilhas pequenas e isoladas, que ficam inteiras na escala da
+  orla. O orçamento da prova sobe para ~820 mil triângulos no pior caso
+  sintético; o mapa real fica em ~606 mil.
 - **Sombras na grama** (ajuste de 2026-12-01): cartões e cerdas com
   `receiveShadow` — sol, árvores e objetos escurecem a grama — e a **sombra de
   nuvem** encadeada no mesmo material do chão (`|nuvem|grama`). Sem

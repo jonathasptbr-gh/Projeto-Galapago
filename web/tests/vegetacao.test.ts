@@ -6,7 +6,6 @@ import {
   campoAltura,
   campoDensidade,
   campoInterior,
-  CARTOES_MAX,
   CARTOES_MIN,
   densidadeEm,
   ESCALA_CAMPO,
@@ -243,7 +242,7 @@ describe('vegetação — semeio dos tufos', () => {
     expect(franja).toBeGreaterThan(0);
     // No mapa real é ~0,3%; este sintético é o pior caso (borda toda em célula
     // alternada), e ainda assim a franja fica pequena.
-    expect(franja / tufos.length).toBeLessThan(0.05);
+    expect(franja / tufos.length).toBeLessThan(0.2);
     // Nada alinhado à grade: o desvio das posições fracionárias é de sorteio.
     expect(desvioPadrao(xs)).toBeGreaterThan(0.2);
     expect(desvioPadrao(zs)).toBeGreaterThan(0.2);
@@ -408,8 +407,10 @@ describe('vegetação — carpete de cartões', () => {
     expect(foraDoMapa).toBe(0);
     expect(aguaRocha).toBe(0);
     expect(franja).toBeGreaterThan(0);
-    // O carpete é a camada que fecha o piso: a franja dele é ainda mais rala.
-    expect(franja / cartoes.length).toBeLessThan(0.05);
+    // A franja agora é DENSA e feita de cartões pequenos: ela cobre até ~0,8
+    // célula fora da máscara, porque é ali que a orla encolhe e se adensa. O
+    // limite é generoso de propósito; o que importa é não invadir água/rocha.
+    expect(franja / cartoes.length).toBeLessThan(0.2);
     // A altura varia de verdade dentro da faixa (não é um valor único).
     expect(maxAltura - minAltura).toBeGreaterThan(0.3);
   });
@@ -438,7 +439,9 @@ describe('vegetação — carpete de cartões', () => {
     const valores = [...porCelula.values()];
     const media = valores.reduce((soma, n) => soma + n, 0) / Math.max(1, valores.length);
     expect(media).toBeGreaterThanOrEqual(CARTOES_MIN);
-    expect(media).toBeLessThanOrEqual(CARTOES_MAX);
+    // A orla multiplica a contagem por 1/f²; a média do mapa inteiro sobe bem
+    // acima da faixa do miolo (a célula do miolo continua com ~20).
+    expect(media).toBeLessThanOrEqual(80);
   });
 
   it('respeita o teto de cartões espaçando (não corta o mapa)', () => {
@@ -453,7 +456,7 @@ describe('vegetação — carpete de cartões', () => {
     expect(semearCartoes(m, LARGURA, ALTURA, { ...PADRAO_GRAMA, cartoes: 0 })).toEqual([]);
   });
 
-  it('cabe no orçamento de ~700 mil triângulos e ~1,1 milhão de vértices', () => {
+  it('cabe no orçamento de ~820 mil triângulos e ~1,5 milhão de vértices', () => {
     // 9 triângulos por tufo de cerda (3 lâminas de 2 segmentos), 4 por cartão,
     // 6 por flor; 15 vértices por tufo e 8 por cartão (cartão indexado).
     const celulas = mapaQuaseCheio();
@@ -463,9 +466,9 @@ describe('vegetação — carpete de cartões', () => {
     const flores = semearFlores(m, LARGURA, ALTURA, PADRAO_FLOR).length;
     const triangulos = tufos * 9 + cartoes * 4 + flores * 6;
     const vertices = tufos * 15 + cartoes * 8 + flores * 18;
-    expect(triangulos).toBeLessThanOrEqual(700_000);
+    expect(triangulos).toBeLessThanOrEqual(820_000);
     expect(triangulos).toBeGreaterThan(300_000);
-    expect(vertices).toBeLessThanOrEqual(1_100_000);
+    expect(vertices).toBeLessThanOrEqual(1_500_000);
     // Um único mapa de 46×62 não encosta nos tetos (o espaçamento não dispara).
     expect(tufos).toBeLessThanOrEqual(TETO_TUFOS);
     expect(cartoes).toBeLessThanOrEqual(TETO_CARTOES);
@@ -557,12 +560,12 @@ describe('vegetação — campo de borda', () => {
     expect(interiorEm(campo, X0 - 10, Z0 - 10)).toBe(0);
   });
 
-  it('fatorOrla: 0,45 na fronteira, 1 no miolo, monótono e grampeado', () => {
-    expect(ORLA_ESCALA).toBe(0.45);
-    expect(fatorOrla(0)).toBeCloseTo(0.45, 6);
+  it('fatorOrla: 0,4 na fronteira, 1 no miolo, monótono e grampeado', () => {
+    expect(ORLA_ESCALA).toBe(0.4);
+    expect(fatorOrla(0)).toBeCloseTo(0.4, 6);
     expect(fatorOrla(1)).toBeCloseTo(1, 6);
-    expect(fatorOrla(0.5)).toBeCloseTo(0.725, 6);
-    expect(fatorOrla(-3)).toBeCloseTo(0.45, 6);
+    expect(fatorOrla(0.5)).toBeCloseTo(0.7, 6);
+    expect(fatorOrla(-3)).toBeCloseTo(0.4, 6);
     expect(fatorOrla(7)).toBeCloseTo(1, 6);
     let anterior = 0;
     for (let d = 0; d <= 1.0001; d += 0.1) {

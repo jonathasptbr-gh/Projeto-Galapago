@@ -898,7 +898,11 @@ export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Pro
   // Folhagem da copa gerada (mesma fatia da cena detalhada). O `main` atualiza
   // este conjunto no laço; aqui a mata já nasce com ele aplicado.
   const folhagem = criarFolhagem(folhagemJson);
-  const oclusao = criarOclusao(camera3dJson);
+  const oclusao = criarOclusao(camera3dJson, {
+    largura: Math.max(1, mundo.largura),
+    altura: Math.max(1, mundo.alturaGrade),
+    origem: [X0, Z0],
+  });
   const mata = construirMata(mundo, wind, folhagem, chao.uniforms, oclusao);
   group.add(mata.grupo);
 
