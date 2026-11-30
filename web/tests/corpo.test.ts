@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Adversario } from '../src/sim/adversario';
 import { type Alvo, montar, sincronizar } from '../src/sim/alvos';
-import { Corpo, type Defs, type EfeitoTiro } from '../src/sim/corpo';
+import { Corpo, type Defs, type EfeitoTiro, type RegraTerreno } from '../src/sim/corpo';
 import { type ObjetoMapa, type Terrenos, Mundo, SUBSOLO, SUPERFICIE } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { comprimento } from '../src/sim/trajetoria';
@@ -1582,3 +1582,99 @@ describe('corpo', () => {
   });
 });
 
+// ---------------------------------------------------------------- regra de TERRENO (neve/trilha)
+// A regra é EXTERNA e injetada pelo jogo (`Corpo.terreno`); aqui provamos que
+// o corpo obedece: a neve funda atrasa, a trilha compacta devolve a velocidade
+// normal e o sprint custa mais energia na neve.
+describe('terreno da criatura', () => {
+  /** Traça a MESMA rota reta por `segundos` e devolve a distância andada. */
+  function andarCom(terreno: RegraTerreno | null, segundos: number): number {
+    const [m, c] = setup(MAPA);
+    c.terreno = terreno;
+    checar(c.tracar([v2(48, 48), v2(300, 48)], m, true).startsWith('ok'), 'traço aceito');
+    const inicio = { ...c.pos };
+    rodar(c, m, segundos);
+    return distance(c.pos, inicio);
+  }
+
+  it('neve funda atrasa a marcha da criatura', () => {
+    // 0,65 = 1 − atraso (0,35) da superfície na neve funda sem trilha.
+    const neve: RegraTerreno = { fatorVelocidade: () => 0.65, ganhoEnergia: () => 0 };
+    const comNeve = andarCom(neve, 0.6);
+    const semNeve = andarCom(null, 0.6);
+    checar(semNeve > 10, 'andou sem terreno');
+    const razao = comNeve / semNeve;
+    checar(razao > 0.62 && razao < 0.68, `neve andou ~65% (${razao.toFixed(3)})`);
+  });
+
+  it('trilha compacta devolve a velocidade normal', () => {
+    // A trilha pisada devolve 1 na superfície: o corpo anda como sem terreno.
+    const trilha: RegraTerreno = { fatorVelocidade: () => 1, ganhoEnergia: () => 0 };
+    const comTrilha = andarCom(trilha, 0.6);
+    const semTerreno = andarCom(null, 0.6);
+    perto(comTrilha, semTerreno, 1e-6, 'mesma distância no mesmo tempo');
+  });
+
+  it('sprint custa mais energia na neve funda', () => {
+    const [m1, c1] = setup(MAPA);
+    const [m2, c2] = setup(MAPA);
+    c1.terreno = { fatorVelocidade: () => 1, ganhoEnergia: () => 0.3 };
+    for (const [m, c] of [
+      [m1, c1],
+      [m2, c2],
+    ] as [Mundo, Corpo][]) {
+      c.comandar({ acao: 'mover', pontos: [v2(330, 48)] }, m, []);
+      rodar(c, m, 0.3);
+      igual(c.comandar({ acao: 'segurar' }, m, []), 'ok: sprint', 'segurar com caminho corre');
+    }
+    perto(c1.energia, c2.energia, 1e-9, 'mesma energia antes do sprint');
+    rodar(c1, m1, 0.5);
+    rodar(c2, m2, 0.5);
+    checar(c1.energia < c2.energia, 'a neve gastou mais energia');
+    const gastoNeve = 1 - c1.energia;
+    const gastoSeco = 1 - c2.energia;
+    const razao = gastoNeve / gastoSeco;
+    checar(razao > 1.25 && razao < 1.35, `gasto ~30% maior (${razao.toFixed(3)})`);
+  });
+});
+
+describe('fim de rota: trote e pausa', () => {
+  /** Roda até acabar a rota E a inércia de chegada. */
+  function ateParar(c: Corpo, m: Mundo, limiteS = 12): void {
+    let t = 0;
+    while ((c.emRota() || c.emInercia()) && t < limiteS) {
+      c.passo(DT, m, []);
+      t += DT;
+    }
+  }
+
+  it('a inércia de chegada continua sendo marcha (animação de trote)', () => {
+    const [m, c] = setup(MAPA);
+    checar(c.comandar({ acao: 'mover', pontos: [v2(300, 48)] }, m, []).startsWith('ok'), 'rota');
+    let t = 0;
+    while (c.emRota() && t < 8) {
+      c.passo(DT, m, []);
+      t += DT;
+    }
+    // Acabou a rota e AINDA desliza: é a inércia que a animação deve continuar
+    // como Gallop/Walk (main.ts), senão o lobo trava em Idle escorregando.
+    checar(!c.emRota(), 'rota acabou');
+    checar(c.emInercia(), 'está na inércia de chegada');
+    checar(c.trotando(), 'ainda em trote');
+  });
+
+  it('descansa 5 s depois do caminho antes da autonomia agir', () => {
+    const [m, c] = setup(MAPA);
+    checar(c.comandar({ acao: 'mover', pontos: [v2(220, 48)] }, m, []).startsWith('ok'), 'rota');
+    ateParar(c, m);
+    checar(c.emAutonomia(), 'parou de andar');
+    const p0 = { ...c.pos };
+    // 4,5 s: a autonomia ainda NÃO se mexeu (nem sorteou destino).
+    rodar(c, m, 4.5);
+    pertoV(c.pos, p0, 0.001, 'parado durante a pausa');
+    igual(c.autonomia, 'parado', 'autonomia em espera');
+    // Passados os 5 s, a decisão acontece (o relógio da autonomia zera).
+    rodar(c, m, 0.9);
+    checar(c._autoT < 1, 'decidiu depois da pausa');
+  });
+});

@@ -421,7 +421,17 @@ function syncViews(dt: number): void {
   const y = GROUND_Y + corpo.z / PX;
   world.wolf.root.position.set(local.x, y - world.wolf.foot, local.y);
   world.wolf.root.rotation.y = Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y);
-  world.wolf.setClip(corpo.ataque ? 'Attack' : corpo.noAr() ? 'Gallop_Jump' : corpo.emRota() ? (corpo.trotando() ? 'Gallop' : 'Walk') : 'Idle');
+  // A inércia de chegada ainda é marcha: o lobo tem de continuar no trote/caminhada
+  // enquanto desliza, senão ele "trava" em Idle e escorrega parado no fim da rota.
+  world.wolf.setClip(
+    corpo.ataque
+      ? 'Attack'
+      : corpo.noAr()
+        ? 'Gallop_Jump'
+        : corpo.emRota() || corpo.emInercia()
+          ? (corpo.trotando() ? 'Gallop' : 'Walk')
+          : 'Idle'
+  );
   world.wolf.mixer.update(dt);
 
   const al = localDe(adv.pos);
@@ -735,6 +745,16 @@ async function boot(): Promise<void> {
       copas,
     });
     corpo = new Corpo(acoesJson as unknown as Defs);
+    // TERRENO (regra da C4 LIGADA): a superfície fala em unidades de MUNDO e o
+    // corpo, em px da SIM. O adaptador só converte as unidades — a regra de
+    // neve/trilha continua morando na sim (`superficie.ts`).
+    const sup = superficie;
+    if (sup) {
+      corpo.terreno = {
+        fatorVelocidade: (x, y) => sup.fatorVelocidade(X0 + x / PX, Z0 + y / PX),
+        ganhoEnergia: (x, y) => sup.ganhoEnergia(X0 + x / PX, Z0 + y / PX),
+      };
+    }
     const inicio = mundo.centro({ x: cena.mundo.inicio[0], y: cena.mundo.inicio[1] });
     corpo.pos = { ...inicio };
     adv = new Adversario(7, { x: 0, y: 0, w: 46 * PX, h: 62 * PX }, adversarioJson as never);

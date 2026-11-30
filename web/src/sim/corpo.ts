@@ -101,6 +101,8 @@ export interface RotaDef {
   freio_sprint_x?: number;
   parada_px?: number;
   rampa_s?: number;
+  /** Pausa mínima depois do fim da rota, antes da AUTONOMIA (s). */
+  auto_espera_s?: number;
 }
 
 export interface PularDef {
@@ -198,6 +200,18 @@ export interface Comando {
   alvo?: Vec2;
 }
 
+/**
+ * Regra EXTERNA de terreno (ex.: neve funda/trilha do `superficie`), em
+ * coordenadas da SIM (px). É injetada pelo jogo para o `Corpo` continuar
+ * puro: ele não importa `superficie` nem sabe o que é neve.
+ */
+export interface RegraTerreno {
+  /** Multiplicador de velocidade (0..1; 1 = chão neutro). */
+  fatorVelocidade(x: number, y: number): number;
+  /** Bônus de gasto de energia no sprint (0..1; 0 = chão neutro). */
+  ganhoEnergia(x: number, y: number): number;
+}
+
 export interface Marca {
   tipo: string; // hoje só "batida"
   ponto: Vec2;
@@ -272,6 +286,13 @@ export class Corpo {
   trote = false;
   velocidadeCaminhada = 28;
   caminhadaMaxPx = 45;
+  /**
+   * Regra EXTERNA de terreno (neve funda/trilha, ver `RegraTerreno`), em
+   * coordenadas da SIM (px). `null` = chão neutro. O jogo liga o adaptador de
+   * unidades; a regra vale só para a MARCHA da criatura, não para o pulo,
+   * a inércia nem o empurrão.
+   */
+  terreno: RegraTerreno | null = null;
 
   // rota (pontos de referência; `_rotaI` = o próximo que ela procura)
   rota: Vec2[] = [];
@@ -794,6 +815,30 @@ export class Corpo {
     return v * dt;
   }
 
+  /**
+   * Fator de velocidade do TERRENO externo no ponto atual (0..1).
+   * Defensivo: sem regra, valor não-finito, NaN ou ≤ 0 → 1 (chão neutro).
+   */
+  _fatorTerreno(): number {
+    const regra = this.terreno;
+    if (!regra) return 1;
+    const f = regra.fatorVelocidade(this.pos.x, this.pos.y);
+    if (!Number.isFinite(f) || f <= 0) return 1;
+    return clamp(f, 0, 1);
+  }
+
+  /**
+   * Ganho de energia do TERRENO externo no ponto atual (0..1).
+   * Defensivo: sem regra, valor não-finito, NaN ou ≤ 0 → 0 (sem custo extra).
+   */
+  _ganhoTerreno(): number {
+    const regra = this.terreno;
+    if (!regra) return 0;
+    const g = regra.ganhoEnergia(this.pos.x, this.pos.y);
+    if (!Number.isFinite(g) || g <= 0) return 0;
+    return clamp(g, 0, 1);
+  }
+
   // ---------------------------------------------------------------- efeitos
 
   /** Tiros: andam na direção do disparo e param no primeiro alvo. */
@@ -1154,7 +1199,11 @@ export class Corpo {
     this._sprintCaudaT = Math.max(this._sprintCaudaT - dt, 0);
     // ENERGIA do sprint: gasta acelerando no caminho, recupera parada/andando
     if (this._sprint && this.emRota() && this.energia > 0) {
-      this.energia = Math.max(0, this.energia - (this._sprintCfg.gasto_s ?? 0.45) * dt);
+      // o TERRENO pode encarecer o sprint (neve funda: +30% com ganho 0,3)
+      this.energia = Math.max(
+        0,
+        this.energia - (this._sprintCfg.gasto_s ?? 0.45) * (1 + this._ganhoTerreno()) * dt
+      );
       if (this.energia <= 0) {
         this._sprint = false;
         this._sprintCaudaT = Math.max(this._sprintCfg.cauda_s ?? 0.6, 0);
@@ -1219,10 +1268,14 @@ export class Corpo {
     if (this.noAr() && fatorSprint > 1.001) {
       fatorAr = Math.max(this.defs.pular?.sprint_fator ?? 1.0, 1);
     }
+    // TERRENO (neve funda/trilha): amostrado UMA vez por quadro. O MESMO fator
+    // escala a projeção (`esperado`) e o deslocamento real (`passo`); sem isso
+    // o `rotaT` avança mais que o corpo e a rota "foge".
+    const fatorChao = this._fatorTerreno();
     // o avanço esperado desempata a projeção num cruzamento/bico
     const esperado = Math.max(
       this._passoCamera(
-        this.velocidadeBase() * fatorSprint * fatorAr * this._fatorEmbalo() * fatorRampa,
+        this.velocidadeBase() * fatorSprint * fatorAr * this._fatorEmbalo() * fatorRampa * fatorChao,
         dt
       ) * 2,
       2
@@ -1243,7 +1296,7 @@ export class Corpo {
       }
     }
     const passo = this._passoCamera(
-      this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * fatorRampa,
+      this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * fatorRampa * fatorChao,
       dt
     );
     // ALVO: o ponto MAIS LONGE da estrada que a linha reta alcança andando
@@ -1760,8 +1813,12 @@ export class Corpo {
     this._sprint = false;
     this.marcas = [];
     this._autoDestino = fim;
-    this._autoT = 3.3; // decide JÁ no primeiro passo de autonomia
-    this._autoEspera = 0;
+    this._autoT = 3.3; // decide JÁ quando a pausa abaixo terminar
+    // PAUSA MÍNIMA depois de um caminho (o operador pediu 5 s em 2026-11-29):
+    // o animal termina o trote/inércia, respira parado e só então a autonomia
+    // (vagar/parar, sorteada) pode agir. O relógio da pausa só corre na
+    // `_autonomia`, isto é, depois da inércia de chegada.
+    this._autoEspera = Math.max(0, this.rotaCfg.auto_espera_s ?? 5);
     this.eventos.push('rota:fim');
     if (mirado) this._iniciarFinal(alvos);
     else this._iniciarInercia(dir, v0, freio);

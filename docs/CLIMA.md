@@ -282,9 +282,15 @@ Resultado de jogo: no inverno o mapa fica mais lento e a criatura **constrói
 o próprio caminho** andando; a trilha de ontem é a estrada de hoje. É a
 mesma ideia da trilha `p` do mapa, agora nascida do uso.
 
-Isto mexe na regra de movimento, então é **decisão do operador** (§11). A
-alternativa mínima é só visual: neve cobre a trilha e a pisada desenha, sem
-tocar em velocidade.
+Isto mexe na regra de movimento, então era **decisão do operador** (§11).
+**Decidido em 2026-11-29: a regra está ligada** (`velocidade.ativo: true`).
+O `Corpo` recebe uma `RegraTerreno` opcional (injetada pelo `main` com a
+conversão px→mundo) e a consulta em `_avancarRota` escala as DUAS velocidades
+da marcha (a do deslocamento e a da projeção da rota); o gasto do sprint leva
+`×(1 + ganhoEnergia)`. Pulo, inércia de chegada e empurrão externo não são
+escalados de propósito — a regra é da marcha. Tudo em `sim/corpo.ts`, com
+teste (0,65× na neve, 1× na trilha, +30% de energia no sprint).
+
 
 ### 5.5 Custo
 
@@ -589,9 +595,11 @@ O que foi decidido na entrega:
   de 0,1 s por quadro. O teto de 3 passos + **um** passo agregado com o resto
   mantém a superfície no ritmo do relógio em qualquer multiplicador (sem o
   agregado, a neve andaria 3× mais devagar em 1×).
-- **Regra de jogo dormente**: `velocidade.ativo: false` — a neve funda ainda
-  NÃO atrasa a criatura; `fatorVelocidade`/`ganhoEnergia` existem e estão
-  testados, e ligar é uma linha no JSON (decisão do operador, §11).
+- **Regra de jogo ligada**: `velocidade.ativo: true` (decisão do operador) —
+  neve funda atrasa a marcha em 35%, a trilha compacta devolve a velocidade e
+  o sprint custa 30% mais energia na neve. O `Corpo` consulta a superfície por
+  uma `RegraTerreno` injetada no `main` (px→mundo); pular/inércia/empurrão não
+  mudam (§5.4).
 
 O que **não** foi provado localmente: a leitura na tela e o fps — o WebGL
 local perde o contexto (§12.4). Provado aqui: os 263 testes, o build, e o
@@ -644,9 +652,9 @@ nível fixo. Clima e superfície são **leitura** dessas regras, não substituto
 
 1. **Ritmo do ano**: respondido em 2026-11-29 — o ritmo de projeto fica em
    1× (44 h 48 min por ano) e o **slider** de 1× a 1000× é de quem joga.
-2. **Neve com regra**: entregue **dormente** (§5.4): a neve funda ainda não
-   atrasa. Ligar `velocidade.ativo` no JSON é a decisão — segue aberta para o
-   operador.
+2. **Neve com regra**: respondido em 2026-11-29 — **ligada** (§5.4): neve
+   funda atrasa, a trilha devolve e o sprint custa mais. O que fica aberto é
+   só a calibragem dos números (`atraso`, `trilha`, `ganho_energia`).
 3. **Noite**: quanto de piso de luz? A noite pode ser escura a ponto de
    mudar o jeito de desenhar o caminho?
 4. **Partículas**: ligadas por padrão no celular médio, ou AUTO começando
@@ -686,8 +694,7 @@ chão com grão, neve que acumula, trilha, degelo, chão molhado e serapilheira.
 4. **Trilha**: a pisada sobe `A`, baixa `R` e esfria devagar (meia-vida ~0,75
    dia de jogo); na grama o mesmo canal vira terra batida.
 5. **Gancho de jogo (decisão)**: neve funda atrasa a criatura e a trilha
-   devolve a velocidade, ou fica só visual. Entregue **dormente por padrão**:
-   `velocidade.ativo: false`; ligar é trocar uma linha no JSON (§11).
+   devolve a velocidade. Decidido em 2026-11-29: **ligado** (§5.4).
 
 ### 12.3 Onde mexer
 
@@ -738,12 +745,13 @@ caminhar para ver a trilha. Se o chão pesar, o corte barato é o detalhe
   `visual.serapilheira.forca`, `umidade.chuva_hora`.
 - **Chão — pegada e tinta**: `visual.pegada.*`, `pisada.*` e
   `visual.tinta.forca` (a tinta é sutil de propósito).
-- **Neve com regra**: `velocidade.ativo` (hoje `false`).
+- **Neve com regra**: `velocidade.ativo` (hoje `true`), `atraso`, `trilha` e
+  `ganho_energia` em `dados/superficie.json`.
 
 ### 12.7 Decisões abertas (para o operador)
 
-1. **Neve com regra**: ligar `velocidade.ativo` agora (neve funda atrasa, a
-   trilha devolve a velocidade) ou deixar só visual e decidir na C5?
+1. **Neve com regra**: respondido — ligada (neve funda atrasa, a trilha
+   devolve). Resta saber, no aparelho, se 35% de atraso é o gosto.
 2. **Chão**: o grão, o branco da neve e a tinta da estação estão no gosto? Os
    números estão no JSON, sem tocar em código.
 3. **Fps**: o chão aguenta no aparelho? Se não, cortar detalhe ou splat.

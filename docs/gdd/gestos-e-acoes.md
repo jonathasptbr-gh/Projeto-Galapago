@@ -71,7 +71,14 @@ antigo delay (a pausa de 0,35 s da v0.17 foi **removida**).
   (escala 0,35×, retomada de 0,45 s) desacelera o **MUNDO** enquanto o dedo
   desenha; a rampa é da **caminhada**;
 - a frenagem depois do fim continua sendo a **inércia** (`freio_extra_px`),
-  agora maior no **sprint do segurar** (ou na cauda), não mais num toque.
+  agora maior no **sprint do segurar** (ou na cauda), não mais num toque;
+- **a inércia ainda é marcha**: a animação continua em Walk/Gallop enquanto o
+  corpo desliza e só entra em Idle quando ele para (2026-11-29 — antes o lobo
+  trocava para Idle no fim da rota e "travava escorregando");
+- **pausa depois do caminho**: terminada a inércia, a criatura fica parada
+  `rota.auto_espera_s` (**5 s**) antes de a autonomia (vagar/parar, sorteada)
+  agir — o operador pediu em 2026-11-29; um caminho novo durante a pausa corta
+  a espera.
 
 ## A marcha pelo tamanho do caminho (v0.45)
 
@@ -513,6 +520,7 @@ acende quando a recarga termina).
 | `freio_extra_px` / `freio_sprint_x` | 16 / 1,6× | INÉRCIA depois do fim; no sprint do segurar ×1,6 |
 | `parada_px` | 4 | folga para virar `rota:fim` (a inércia continua) |
 | `rampa_s` | 0,30 | **v0.18:** RAMPA de aceleração do começo da caminhada NOVA — 15% → 100%, smoothstep |
+| `auto_espera_s` | 5,0 | **2026-11-29:** pausa mínima depois do fim da rota (e da inércia) antes da AUTONOMIA agir |
 
 ### `sprint` — o sprint do segurar (v0.18)
 

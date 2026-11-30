@@ -1,5 +1,5 @@
 {
- "_leia": "Superfície do chão (fatia C4). Uma grade por célula do mapa, `resolucao` texels por lado (2 = o splat 92x124 de 46x62). A textura RGBA tem R neve, G umidade, B serapilheira, A pegada. `origem` é o canto (x0,z0) do mundo em unidades. `acumulo`: a neve entra por hora quando a temperatura está abaixo de limiar_c + faixa_c; `exposicao` é 1 no aberto, `exposicao_copa` sob copa e `exposicao_simbolo` por terreno (símbolo ausente = 1). `degelo`: acima de limiar_c a neve derrete e vira umidade (`umidade_por_unidade`). `umidade`: `chuva_hora` molha e `secagem_meia_vida_h` seca em meia-vida. `serapilheira`: alvo por estação (0 primavera, 1 verão, 2 outono, 3 inverno), aproxima a `taxa_hora` e envelhece com `meia_vida_h`. `pisada`: disco de `raio` (unidades de mundo) que sobe A, baixa R e sobe G, e decai com `meia_vida_h`. `velocidade` é o gancho de jogo (desligado por padrão): neve acima de `neve_funda` com pegada abaixo de `trilha` atrasa `atraso`, e a trilha devolve 1; `ganho_energia` é o bônus por passo na neve funda. Todos os campos são opcionais no código: estes valores são a reserva quando o cfg falta ou vem inválido. `visual`: só desenho — textura de detalhe (escala, base, força), cores e forças de umidade, serapilheira, neve e pegada, e a tinta sazonal (4 estações). A sim NÃO lê esta seção; mexer nela não muda regra de jogo.",
+ "_leia": "Superfície do chão (fatia C4). Uma grade por célula do mapa, `resolucao` texels por lado (2 = o splat 92x124 de 46x62). A textura RGBA tem R neve, G umidade, B serapilheira, A pegada. `origem` é o canto (x0,z0) do mundo em unidades. `acumulo`: a neve entra por hora quando a temperatura está abaixo de limiar_c + faixa_c; `exposicao` é 1 no aberto, `exposicao_copa` sob copa e `exposicao_simbolo` por terreno (símbolo ausente = 1). `degelo`: acima de limiar_c a neve derrete e vira umidade (`umidade_por_unidade`). `umidade`: `chuva_hora` molha e `secagem_meia_vida_h` seca em meia-vida. `serapilheira`: alvo por estação (0 primavera, 1 verão, 2 outono, 3 inverno), aproxima a `taxa_hora` e envelhece com `meia_vida_h`. `pisada`: disco de `raio` (unidades de mundo) que sobe A, baixa R e sobe G, e decai com `meia_vida_h`. `velocidade` é a regra de terreno (ligada por decisão do operador em 2026-11-29): neve acima de `neve_funda` com pegada abaixo de `trilha` atrasa `atraso` e custa `ganho_energia`; a trilha compacta devolve 1. Com `ativo: false` a regra fica só visual. Todos os campos são opcionais no código: estes valores são a reserva quando o cfg falta ou vem inválido. `visual`: só desenho — textura de detalhe (escala, base, força), cores e forças de umidade, serapilheira, neve e pegada, e a tinta sazonal (4 estações). A sim NÃO lê esta seção; mexer nela não muda regra de jogo.",
  "resolucao": 2,
  "origem": {"x0": -23, "z0": -39},
  "acumulo": {
@@ -31,7 +31,7 @@
   "meia_vida_h": 18.0
  },
  "velocidade": {
-  "ativo": false,
+  "ativo": true,
   "neve_funda": 0.5,
   "atraso": 0.35,
   "trilha": 0.6,

@@ -103,7 +103,10 @@ export interface SuperficieConfig {
     meia_vida_h?: number;
   };
   velocidade?: {
-    /** Gancho de jogo desligado por padrão (só visual). */
+    /**
+     * Regra de terreno LIGADA por decisão do operador em 2026-11-29; com
+     * `false` o gancho fica desligado e a neve é só visual.
+     */
     ativo?: boolean;
     neve_funda?: number;
     atraso?: number;
@@ -127,7 +130,7 @@ export const PADRAO: SuperficieConfig = {
   umidade: { chuva_hora: 0.5, secagem_meia_vida_h: 6 },
   serapilheira: { por_estacao: [0.25, 0.15, 1, 0.4], taxa_hora: 0.25, meia_vida_h: 720 },
   pisada: { raio: 0.4, pegada: 0.55, neve_baixa: 0.22, umidade: 0.15, meia_vida_h: 18 },
-  velocidade: { ativo: false, neve_funda: 0.5, atraso: 0.35, trilha: 0.6, ganho_energia: 0.3 },
+  velocidade: { ativo: true, neve_funda: 0.5, atraso: 0.35, trilha: 0.6, ganho_energia: 0.3 },
 };
 
 /** Configuração já validada (todos os campos presentes). */
@@ -465,8 +468,9 @@ export class Superficie {
 
   /**
    * Multiplicador de velocidade no ponto.
-   * Com `velocidade.ativo: false` (padrão) é SEMPRE 1; ligado, a neve funda
-   * atrasa e a trilha compacta devolve a velocidade normal.
+   * A regra nasce LIGADA (`velocidade.ativo: true`, decisão do operador em
+   * 2026-11-29): a neve funda atrasa e a trilha compacta devolve a velocidade
+   * normal. Com `ativo: false` é SEMPRE 1.
    */
   fatorVelocidade(x: number, z: number): number {
     const v = this.cfg.velocidade;
