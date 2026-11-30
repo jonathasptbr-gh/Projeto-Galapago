@@ -234,22 +234,14 @@ type Category = 'ground' | 'bark' | 'leafTree' | 'leafUnder' | 'leafGrass';
 /**
  * Quais materiais da cena recebem a clareira e de que tipo (2026-12-01).
  *
- * Copa (`leafTree`), casca (`barkMat`) e sub-bosque (`leafUnder`): o CAMINHO
- * de polígonos precisa abrir a vegetação baixa também — só copa/tronco deixava
- * a grama e os arbustos tapando a clareira. A grama (cartões/cerdas/flores) é
- * patcheada dentro de `criarGrama`, porque o material dela nasce lá. A tabela
- * é usada pelo laço de `buildWorld` e é exportada para o teste provar a fiação
- * sem montar a cena.
+ * SÓ a copa (`leafTree`) e a casca (`barkMat`). O pedido do operador é
+ * explícito: arbustos, sub-bosque, capim e grama NÃO entram — a oclusão é das
+ * árvores, troncos e folhas. A tabela é usada pelo laço de `buildWorld` e é
+ * exportada para o teste provar a fiação sem montar a cena.
  */
 export const MATERIAIS_OCLUSAO: Readonly<Partial<Record<Category, TipoOclusao>>> = {
   bark: 'casca',
   leafTree: 'folha',
-  // O CAMINHO precisa abrir também o sub-bosque: ele não tapa o animal, mas é
-  // vegetação em cima da clareira. O capim da cena (`leafGrass`) e a grama
-  // volumétrica (cartões/cerdas/flores, patcheada dentro de `criarGrama`)
-  // também abrem; sem isso o caminho ficava tapado pela vegetação baixa.
-  leafUnder: 'folha',
-  leafGrass: 'folha',
 };
 
 function categoryOf(malha: string): Category {
@@ -545,10 +537,9 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
     leafUnder,
     leafGrass,
   };
-  // CLAREIRA DE POLÍGONOS (terceiro modelo, 2026-12-01): encadeada por ÚLTIMO,
-  // depois do vento, da folhagem e da neve. A tabela decide quem recebe: copa,
-  // casca e sub-bosque. A grama (cartões/cerdas/flores) é patcheada dentro de
-  // `criarGrama`, que recebe o mesmo conjunto.
+  // OCLUSÃO (cone no íntimo + malha de polígonos no afastado): encadeada por
+  // ÚLTIMO, depois do vento, da folhagem e da neve. A tabela decide quem
+  // recebe: só copa e casca. Vegetação baixa fica de fora.
   const oclusao = criarOclusao(camera3dJson, {
     largura: Math.max(1, (cena.mundo.celulas[0] ?? '').length),
     altura: cena.mundo.celulas.length,
@@ -570,7 +561,6 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
   // nasce no piso da célula (rampa/planalto), não em y=0 (2026-11-30).
   const grama = criarGrama(cena.mundo.celulas, chao.uniforms, superficieJson, nuvens, {
     terrenos: terrenosJson,
-    oclusao,
   });
   grama.uniforms.uVentoTime = wind.time;
   grama.uniforms.uVentoDir = wind.dir;

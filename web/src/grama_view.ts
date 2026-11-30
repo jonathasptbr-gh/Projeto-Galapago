@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import type { EstadoClima } from './sim/clima';
-import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
 import { texturaCartao } from './grama_textura';
 import {
   alturaEm,
@@ -625,8 +624,6 @@ export interface GramaOpcoes {
   terrenos?: unknown;
   /** Y do nível 1 (chão andável). A cena detalhada tem 0; a gerada, 0,4. */
   yNivel1?: number;
-  /** Clareira de polígonos: o caminho apaga cartões, cerdas e flores. */
-  oclusao?: UniformesOclusao;
 }
 
 /**
@@ -790,14 +787,6 @@ export function criarGrama(
   const matFlor = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   matFlor.name = 'flor';
   patch(matFlor, FLOR_VERTICE_DECL, FLOR_VERTICE_CODIGO, FLOR_FRAGMENTO_DECL, FLOR_FRAGMENTO_CODIGO, 'flor');
-
-  // CLAREIRA: a vegetação baixa também abre caminho. É o que faz o caminho
-  // aparecer no chão — sem isso, só copa/tronco sumiam e a grama tapava tudo.
-  if (opcoes.oclusao) {
-    for (const mat of [matCartao, matGrama, matFlor]) {
-      aplicarOclusao(mat, opcoes.oclusao, 'folha');
-    }
-  }
 
   const grupo = new THREE.Group();
   grupo.name = 'grama';

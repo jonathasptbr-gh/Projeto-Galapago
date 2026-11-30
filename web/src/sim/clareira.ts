@@ -1,17 +1,21 @@
 /**
- * SELEÇÃO DE POLÍGONOS DA CLAREIRA (2026-12-01, terceiro pedido).
+ * FORÇA DOS POLÍGONOS DA CLAREIRA (2026-12-01, quinto pedido).
  *
- * A malha de `sim/malha.ts` cobre o mapa; aqui se decide QUAIS células estão
- * abertas. O critério é o mesmo do antigo corredor, mas aplicado ao PLANO: a
- * distância do centro do polígono até o segmento 2D câmera→animal. O animal
- * abre um caminho de polígonos na direção da câmera, e cada polígono entra ou
- * sai inteiro — a transparência é 100% por célula, não uma bolha suave.
+ * A malha de `sim/malha.ts` cobre o mapa; aqui se calcula QUANTO cada polígono
+ * desaparece. O modelo é do zoom AFASTADO e fica só na parte mais próxima do
+ * ANIMAL — não é um caminho até a câmera. A distância é do centro do polígono
+ * ao animal; a câmera não entra.
  *
- * HISTERESE: um polígono costuma viver na beirada do caminho e ficaria piscando
- * a cada passo. Ele ENTRA com distância `raio` e só SAI acima de
- * `raio · (1 + histerese)`, então a transição tem folga e o caminho não oscila.
+ * - Perto do animal: força 1 (100% transparente).
+ * - Na borda do raio: força 0 (opaco).
+ * - `1 − smoothstep(0,35·raio; raio; distância)` no meio.
  *
- * Tudo puro: recebe a lista de polígonos (só lê `centro`) e o vetor `ativos`.
+ * A ATIVAÇÃO É GRADUAL NO TEMPO: a força de cada polígono caminha até o alvo
+ * com `1 − exp(−taxa·dt)`, então um polígono não "pisca" quando entra ou sai do
+ * raio. O shader usa a força como probabilidade de dither, o que também amacia
+ * a beirada.
+ *
+ * Tudo puro: a malha só fornece `centro`.
  */
 
 /** Um polígono que só precisa do centro; evita acoplar o teste à malha toda. */
@@ -19,60 +23,77 @@ export interface CentroPoligono {
   centro: [number, number];
 }
 
-/** Distância de um ponto ao SEGMENTO 2D `a→b` (parâmetro grampeado em [0,1]). */
-export function distanciaSegmento2D(
-  px: number,
-  pz: number,
-  ax: number,
-  az: number,
-  bx: number,
-  bz: number
-): number {
-  const dx = bx - ax;
-  const dz = bz - az;
-  const l2 = dx * dx + dz * dz;
-  const t = l2 > 1e-9 ? Math.min(1, Math.max(0, ((px - ax) * dx + (pz - az) * dz) / l2)) : 0;
-  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+/** Fração do raio que é 100% transparente (miolo). */
+export const NUCLEO_CLAREIRA = 0.35;
+
+/** Velocidade da rampa de ativação, em 1/s (≈0,3 s para 90%). */
+export const TAXA_ATIVACAO = 6;
+
+function suave(t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
 }
 
-/** Cria o vetor de estados (0 = opaco, 1 = clareira aberta). */
-export function criarAtivos(n: number): Uint8Array {
-  return new Uint8Array(Math.max(0, Math.floor(n)));
+/** Distância 2D de um ponto ao animal. */
+export function distanciaAoAlvo(px: number, pz: number, ax: number, az: number): number {
+  return Math.hypot(px - ax, pz - az);
 }
 
 /**
- * Atualiza o estado de cada polígono e devolve `true` se ALGUM mudou.
- * `cam` é a posição da câmera no plano (x,z); `alvo` é o animal.
+ * Força-alvo de um polígono pela distância do centro ao animal: 1 no miolo,
+ * 0 no raio. Fora do raio, 0.
  */
-export function atualizarZona(
+export function forcaAlvo(distancia: number, raio: number): number {
+  if (!(Number.isFinite(raio) && raio > 0)) return 0;
+  const d = Number.isFinite(distancia) ? Math.max(0, distancia) : raio;
+  return 1 - suave((d - raio * NUCLEO_CLAREIRA) / Math.max(1e-6, raio * (1 - NUCLEO_CLAREIRA)));
+}
+
+/** Cria o vetor de forças (0..1). */
+export function criarForcas(n: number): Float32Array {
+  return new Float32Array(Math.max(0, Math.floor(n)));
+}
+
+/**
+ * Caminha as forças até o alvo do quadro. Devolve `true` se alguma mudou o
+ * bastante para valer um redesenho da máscara.
+ */
+export function atualizarForcas(
   poligonos: readonly CentroPoligono[],
-  ativos: Uint8Array,
-  camX: number,
-  camZ: number,
+  forcas: Float32Array,
   alvoX: number,
   alvoZ: number,
   raio: number,
-  histerese: number
+  dt: number,
+  taxa = TAXA_ATIVACAO
 ): boolean {
   if (!(Number.isFinite(raio) && raio > 0)) return false;
-  const r = raio;
-  const solta = r * (1 + (Number.isFinite(histerese) && histerese > 0 ? histerese : 0));
+  const passo = Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 1 / 60;
+  const k = 1 - Math.exp(-(Number.isFinite(taxa) && taxa > 0 ? taxa : TAXA_ATIVACAO) * passo);
   let mudou = false;
   for (let i = 0; i < poligonos.length; i++) {
     const c = poligonos[i].centro;
-    const d = distanciaSegmento2D(c[0], c[1], camX, camZ, alvoX, alvoZ);
-    const aberto = ativos[i] !== 0;
-    if (aberto ? d > solta : d <= r) {
-      ativos[i] = aberto ? 0 : 1;
+    const alvo = forcaAlvo(distanciaAoAlvo(c[0], c[1], alvoX, alvoZ), raio);
+    const atual = forcas[i];
+    const proximo = atual + (alvo - atual) * k;
+    // Abaixo disso o dither não muda de forma visível; evita redesenhar à toa.
+    if (Math.abs(proximo - atual) > 0.002) {
+      forcas[i] = proximo;
       mudou = true;
+    } else if (Math.abs(alvo - atual) > 0.002) {
+      // A rampa exponencial desacelera; um passo mínimo garante que chega.
+      forcas[i] = atual + Math.sign(alvo - atual) * Math.min(0.002, Math.abs(alvo - atual));
+      mudou = true;
+    } else {
+      forcas[i] = alvo;
     }
   }
   return mudou;
 }
 
-/** Quantos polígonos estão abertos (para relatório e prova). */
-export function contarAtivos(ativos: Uint8Array): number {
+/** Quantos polígonos estão com alguma transparência (acima de 1%). */
+export function contarAtivos(forcas: Float32Array): number {
   let n = 0;
-  for (let i = 0; i < ativos.length; i++) if (ativos[i]) n++;
+  for (let i = 0; i < forcas.length; i++) if (forcas[i] > 0.01) n++;
   return n;
 }

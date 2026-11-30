@@ -544,7 +544,8 @@ function syncViews(dt: number): void {
     world.oclusao,
     rig.height,
     rig.camera.position,
-    oclusaoAlvo.set(local.x, GROUND_Y + 0.5, local.y)
+    oclusaoAlvo.set(local.x, GROUND_Y + 0.5, local.y),
+    dt
   );
   world.updateSun(rig.focus);
 }

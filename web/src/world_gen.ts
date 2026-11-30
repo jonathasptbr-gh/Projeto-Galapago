@@ -899,7 +899,6 @@ export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Pro
   const grama = criarGrama(mundo.celulas, chao.uniforms, superficieJson, undefined, {
     terrenos: TERRENOS,
     yNivel1: PISO_NIVEL_1,
-    oclusao,
   });
   grama.uniforms.uVentoTime = wind.time;
   grama.uniforms.uVentoDir = wind.dir;

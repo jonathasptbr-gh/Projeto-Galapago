@@ -6,7 +6,6 @@ import { CARTAO_LADO, texturaCartao } from '../src/grama_textura';
 import { criarNuvens } from '../src/nuvens';
 import superficieJson from '../src/data/superficie.json';
 import { X0 } from '../src/sim/natureza';
-import { criarOclusao } from '../src/oclusao_view';
 
 /**
  * SOMBRA E SOMBREAMENTO DA GRAMA (2026-11-30).
@@ -112,26 +111,6 @@ describe('grama — sombras de verdade', () => {
     const sh = compilar(mat);
     expect(sh.fragmentShader).not.toContain('vNuvemXZ');
     expect(mat.customProgramCacheKey()).not.toContain('nuvem');
-  });
-});
-
-describe('grama — a clareira de polígonos abre a vegetação baixa', () => {
-  it('cartão, cerda e flor recebem a máscara e descartam o texel aberto', () => {
-    const chaoMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const chao = criarChao(chaoMat, superficieJson);
-    const oclusao = criarOclusao(
-      { clareira: { lado_mascara: 256, espacamento: 1.2, atualizacao_ms: 0 } },
-      { largura: 12, altura: 8, origem: [X0, -39] }
-    );
-    const grama = criarGrama(mapaDeGrama(), chao.uniforms, superficieJson, undefined, { oclusao });
-    const mats = grama.mesh.children.map((c) => (c as THREE.Mesh).material as THREE.Material);
-    expect(mats.length).toBe(3);
-    for (const mat of mats) {
-      const sh = compilar(mat);
-      expect(sh.fragmentShader).toContain('uniform sampler2D uClareiraMascara;');
-      expect(sh.fragmentShader).toContain('if (texture2D(uClareiraMascara, clareiraUv).r > 0.5) discard;');
-      expect(mat.customProgramCacheKey?.()).toContain('|clareira-folha');
-    }
   });
 });
 

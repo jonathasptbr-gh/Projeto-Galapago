@@ -58,25 +58,31 @@ arbitragem segura comprovada.
 - **Distância mínima para girar escala com o zoom**:
   `distanciaMinimaCameraAuto(altura)` vai de **10 px** na altura 8 a **56 px** na
   25 (linear) — no zoom próximo, caminhos curtos já viram a câmera.
-- **Clareira por malha de polígonos**: o mapa é coberto por uma malha
+- **Cone no zoom próximo**: o cone de antes, que estava bom. Nasce no animal e
+  abre por ângulo `raio = max(cone_raio_min; tan(25°)·max(0; distância −
+  cone_folga))`; a força é `smoothstep(0,55; 0,95; t)` (t = (25−altura)/17).
+  Descarta por dither — é o sistema do zoom íntimo.
+- **Malha de polígonos no zoom afastado**: o mapa é coberto por uma malha
   determinística de polígonos irregulares de **3 a 6 lados** (Voronoi de
-  sementes sacudidas; células com mais de 6 lados são divididas; ~2,6 mil
-  células de ~1,1 unidade²). O **caminho câmera→animal** abre os polígonos cujo
-  centro cai a até `raio` do segmento 2D; a vegetação cujo `xz` cai numa célula
-  aberta desaparece **INTEIRA** (máscara RGBA8 1024×1024, corte 0,5). A beirada são
-  as **arestas da malha**, não uma bolha suave; o caminho se abre e se fecha
-  célula a célula enquanto o animal anda.
-- **Zoom**: `raio_far` **2,4** (altura 25) → `raio_perto` **4,0** (altura 8).
-  A máscara é reenviada quando o conjunto muda, no máximo a cada
-  `atualizacao_ms` (**120 ms**); `histerese` **0,25** faz a célula entrar em
-  `raio` e só sair em `raio·1,25`, para não piscar na beirada.
-- **Vegetação baixa entra**: copa, casca, sub-bosque (`leafUnder`) e a grama
-  (cartões/cerdas/flores, patcheada dentro de `criarGrama`) também abrem; sem
-  isso o caminho ficava tapado pela grama e pelos arbustos.
+  sementes sacudidas; células >6 são divididas). O disco é em volta do
+  **ANIMAL**, não um caminho até a câmera: os polígonos cujo centro cai dentro
+  de `raio` do animal entram; o shader mede a distância do fragmento ao animal
+  e aplica `1 − smoothstep(0,35·raio; raio; distância)`. Perto do animal apaga
+  **100%**, na borda **0%**, por dither — o desaparecimento é **gradual**, não
+  instantâneo, e mais distante = menos transparente.
+- **Transição**: o cone vale de t=0,55 a 0,95 e a malha de 0 a 0,55; as duas
+  forças se encontram em **zero** em t=0,55, sem degrau.
+- **Só árvores**: copa (`leafTree`) e casca (`barkMat`). Arbustos, sub-bosque,
+  capim e grama **não** recebem; a casca só participa acima de `tronco_min_y`
+  (pedra e tronco caído ficam).
+- **Zoom e máscara**: `raio_far` **2,4** (altura 25) → `raio_perto` **4,0**
+  (altura 8); máscara RGBA8 1024×1024, origem/tamanho fixos no shader, reenvio
+  no máximo a cada `atualizacao_ms` (**120 ms**). A câmera só alimenta o cone;
+  o disco usa o animal.
 - Números em [`dados/camera3d.json`](../../dados/camera3d.json) → `clareira`
-  (`raio_far`, `raio_perto`, `histerese`, `espacamento`, `lado_mascara`,
-  `atualizacao_ms`); a malha em `web/src/sim/malha.ts` e a seleção em
-  `web/src/sim/clareira.ts`.
+  (`cone_*`, `raio_far`, `raio_perto`, `espacamento`, `lado_mascara`,
+  `atualizacao_ms`, `tronco_min_y`); a malha em `web/src/sim/malha.ts` e a
+  seleção em `web/src/sim/clareira.ts`.
 
 **Não há efeito de esquiva.** Esquivar é **caminhar**: o tempo lento do desenho
 e a rampa de aceleração já dão a janela de reação; a criatura desvia andando.

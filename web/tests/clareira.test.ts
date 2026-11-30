@@ -1,75 +1,70 @@
 import { describe, expect, it } from 'vitest';
 import {
-  atualizarZona,
+  atualizarForcas,
   contarAtivos,
-  criarAtivos,
-  distanciaSegmento2D,
+  criarForcas,
+  distanciaAoAlvo,
+  forcaAlvo,
+  NUCLEO_CLAREIRA,
 } from '../src/sim/clareira';
 
-describe('clareira — seleção de polígonos pelo caminho', () => {
+describe('clareira — força gradual do disco de polígonos', () => {
   const linha = (xs: number[]) => xs.map((x) => ({ centro: [x, 0] as [number, number] }));
 
-  it('distância ao segmento 2D: linha, ponta e degenerado', () => {
-    // Segmento vertical em x=0, de z=0 a z=10.
-    expect(distanciaSegmento2D(0, 5, 0, 0, 0, 10)).toBe(0);
-    expect(distanciaSegmento2D(3, 5, 0, 0, 0, 10)).toBeCloseTo(3, 6);
-    // Fora da ponta: a distância é ao ponto da ponta, não à reta infinita.
-    expect(distanciaSegmento2D(3, 12, 0, 0, 0, 10)).toBeCloseTo(Math.hypot(3, 2), 6);
-    // Segmento degenerado vira distância ao ponto.
-    expect(distanciaSegmento2D(3, 4, 0, 0, 0, 0)).toBe(5);
+  it('distância ao animal é 2D e simples', () => {
+    expect(distanciaAoAlvo(3, 4, 0, 0)).toBe(5);
+    expect(distanciaAoAlvo(0, 0, 0, 0)).toBe(0);
   });
 
-  it('abre os polígonos dentro do raio do segmento câmera→animal', () => {
-    const poligonos = linha([-3, -2, -1, 0, 1, 2, 3]);
-    const ativos = criarAtivos(poligonos.length);
-    const mudou = atualizarZona(poligonos, ativos, 0, 10, 0, 0, 1.2, 0.25);
-    expect(mudou).toBe(true);
-    expect(Array.from(ativos)).toEqual([0, 0, 1, 1, 1, 0, 0]);
-    expect(contarAtivos(ativos)).toBe(3);
-    // Sem mudança, devolve false e não mexe.
-    expect(atualizarZona(poligonos, ativos, 0, 10, 0, 0, 1.2, 0.25)).toBe(false);
+  it('força-alvo: 1 no miolo, 0 no raio, suave no meio', () => {
+    expect(NUCLEO_CLAREIRA).toBe(0.35);
+    expect(forcaAlvo(0, 2)).toBe(1);
+    expect(forcaAlvo(2 * 0.35, 2)).toBe(1);
+    expect(forcaAlvo(2, 2)).toBe(0);
+    expect(forcaAlvo(3, 2)).toBe(0);
+    expect(forcaAlvo(1.3, 2)).toBeGreaterThan(0);
+    expect(forcaAlvo(1.3, 2)).toBeLessThan(1);
+    expect(forcaAlvo(0, Number.NaN)).toBe(0);
   });
 
-  it('histerese: entra em raio, só sai acima de raio·(1+h)', () => {
-    const poligonos = linha([1]);
-    const ativos = criarAtivos(1);
-    // Segmento em x=0 → distância 1 < 1,2: abre.
-    atualizarZona(poligonos, ativos, 0, 10, 0, 0, 1.2, 0.25);
-    expect(ativos[0]).toBe(1);
-    // Segmento desloca −0,4 → distância 1,4 (abaixo de 1,5): continua aberto.
-    atualizarZona(poligonos, ativos, -0.4, 10, -0.4, 0, 1.2, 0.25);
-    expect(ativos[0]).toBe(1);
-    // Desloca −0,6 → distância 1,6 (acima de 1,5): fecha.
-    atualizarZona(poligonos, ativos, -0.6, 10, -0.6, 0, 1.2, 0.25);
-    expect(ativos[0]).toBe(0);
-    // Voltando a 1,4, NÃO reabre: a entrada exige ≤ 1,2.
-    atualizarZona(poligonos, ativos, -0.4, 10, -0.4, 0, 1.2, 0.25);
-    expect(ativos[0]).toBe(0);
-    // Em 1,0, reabre.
-    atualizarZona(poligonos, ativos, 0, 10, 0, 0, 1.2, 0.25);
-    expect(ativos[0]).toBe(1);
+  it('a força caminha até o alvo (ativação gradual), sem pular', () => {
+    const poligonos = linha([0, 1, 3]);
+    const forcas = criarForcas(poligonos.length);
+    // Uma passada curta já muda, mas não chega ao alvo (exceto o de fora).
+    expect(atualizarForcas(poligonos, forcas, 0, 0, 2, 1 / 60)).toBe(true);
+    expect(forcas[0]).toBeGreaterThan(0);
+    expect(forcas[0]).toBeLessThan(1);
+    expect(forcas[2]).toBe(0);
+    // 60 passos de 1/60 s: o miolo chega perto de 1 e a beirada perto do alvo.
+    for (let i = 0; i < 60; i++) atualizarForcas(poligonos, forcas, 0, 0, 2, 1 / 60);
+    expect(forcas[0]).toBeGreaterThan(0.98);
+    expect(forcas[1]).toBeCloseTo(forcaAlvo(1, 2), 2);
+    // Desligar também é gradual: o polígono de fora do raio não pula a 0.
+    forcas[1] = 1;
+    atualizarForcas(poligonos, forcas, 10, 0, 2, 1 / 60);
+    expect(forcas[1]).toBeGreaterThan(0.5);
+    for (let i = 0; i < 120; i++) atualizarForcas(poligonos, forcas, 10, 0, 2, 1 / 60);
+    expect(forcas[1]).toBeLessThan(0.01);
   });
 
-  it('o caminho acompanha a câmera: girar o segmento troca os polígonos', () => {
-    // Polígonos numa cruz: um no eixo z e um no eixo x.
-    const poligonos = [
-      { centro: [0, 5] as [number, number] },
-      { centro: [5, 0] as [number, number] },
-    ];
-    const ativos = criarAtivos(2);
-    // Câmera ao norte: abre o de cima.
-    atualizarZona(poligonos, ativos, 0, 10, 0, 0, 1.2, 0.2);
-    expect(Array.from(ativos)).toEqual([1, 0]);
-    // Câmera a leste: abre o da direita e fecha o de cima.
-    atualizarZona(poligonos, ativos, 10, 0, 0, 0, 1.2, 0.2);
-    expect(Array.from(ativos)).toEqual([0, 1]);
+  it('o disco é do ANIMAL, não da câmera (não há câmera na conta)', () => {
+    const poligonos = linha([-2, -1, 0, 1, 2]);
+    const forcas = criarForcas(poligonos.length);
+    for (let i = 0; i < 60; i++) atualizarForcas(poligonos, forcas, 0, 0, 2, 1 / 60);
+    expect(forcas[2]).toBeGreaterThan(0.98);
+    expect(forcas[3]).toBeGreaterThan(0.8);
+    expect(forcas[0]).toBeLessThan(0.01);
+    // O animal anda: o disco acompanha.
+    for (let i = 0; i < 120; i++) atualizarForcas(poligonos, forcas, 2, 0, 2, 1 / 60);
+    expect(forcas[4]).toBeGreaterThan(0.98);
+    expect(forcas[2]).toBeLessThan(0.01);
   });
 
-  it('config inválida não estoura nem abre tudo', () => {
-    const poligonos = linha([0, 1, 2]);
-    const ativos = criarAtivos(3);
-    expect(atualizarZona(poligonos, ativos, 0, 0, 0, 0, Number.NaN, 0.2)).toBe(false);
-    expect(atualizarZona(poligonos, ativos, 0, 0, 0, 0, -5, 0.2)).toBe(false);
-    expect(contarAtivos(ativos)).toBe(0);
+  it('raio inválido não move nada', () => {
+    const poligonos = linha([0, 1]);
+    const forcas = criarForcas(2);
+    expect(atualizarForcas(poligonos, forcas, 0, 0, Number.NaN, 1 / 60)).toBe(false);
+    expect(atualizarForcas(poligonos, forcas, 0, 0, -5, 1 / 60)).toBe(false);
+    expect(contarAtivos(forcas)).toBe(0);
   });
 });
