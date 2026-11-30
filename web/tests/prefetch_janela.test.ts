@@ -1,0 +1,298 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import terrenosJson from '../src/data/terrenos.json';
+import superficieJson from '../src/data/superficie.json';
+import {
+  GerenciadorJanela,
+  deslizarJanela,
+  preverAproximacao,
+} from '../src/sim/mapa/gerenciador';
+import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { gerarJanela } from '../src/sim/mapa/janela';
+import {
+  DENSIDADE_ARVORES_JOGO,
+  buffersDePreparo,
+  prepararJanela,
+} from '../src/sim/mapa/preparo';
+import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
+import {
+  instanciarGrama,
+  prepararCamposGrama,
+} from '../src/sim/grama_lote';
+import { alturaEm, lerGrama, semearCartoes } from '../src/sim/vegetacao';
+import { criarGrama } from '../src/grama_view';
+import { criarChao } from '../src/chao_view';
+import { construirTerreno } from '../src/world_gen';
+import {
+  campoAguaDaJanela,
+  gerarVegetacaoDaJanela,
+  mundoDaJanela,
+  origemDoSelo,
+  superficieDaJanela,
+} from '../src/mundo_chunks';
+import type { Terrenos } from '../src/sim/mundo';
+
+const TERRENOS = terrenosJson as unknown as Terrenos;
+const SEMENTE = 42;
+const ORIGEM = origemDoSelo(SEMENTE);
+
+/**
+ * PRÉ-CONSTRUÇÃO (2026-12-01) — o que dá para provar sem WebGL.
+ *
+ * O shift deixou de gerar tudo no quadro: a regra do streaming virou uma
+ * função pura (`deslizarJanela`), o gerenciador sabe PREVER a janela seguinte
+ * (`prever`, `aproximacao`) e aceitar um mapa já pronto (`aplicarPrevisto`).
+ * O preparo puro (`prepararJanela`) e o lote de matrizes da grama
+ * (`instanciarGrama`) são os mesmos que o Worker usa.
+ */
+
+describe('streaming — regra pura e previsão', () => {
+  it('deslizarJanela é a mesma regra de atualizar, sem mutar nada', () => {
+    const gerente = new GerenciadorJanela(0, 0);
+    expect(deslizarJanela(0, 0, 5, 40)).toEqual({
+      origemX: -TAMANHO_CHUNK,
+      origemZ: 0,
+      dx: -TAMANHO_CHUNK,
+      dz: 0,
+      mudou: true,
+    });
+    // A margem é exclusiva: 16 ainda está na borda, 15 desloca.
+    expect(deslizarJanela(0, 0, 16, 40).mudou).toBe(false);
+    expect(deslizarJanela(0, 0, 15, 40).mudou).toBe(true);
+    // O teto de 8 passos por eixo continua.
+    expect(deslizarJanela(0, 0, -1000, -1000)).toMatchObject({
+      dx: -8 * TAMANHO_CHUNK,
+      dz: -8 * TAMANHO_CHUNK,
+    });
+    expect(gerente.origem).toEqual([0, 0]);
+
+    const antes = gerente.mapa;
+    const prevista = gerente.prever(5, 40);
+    expect(prevista.origemX).toBe(-TAMANHO_CHUNK);
+    expect(gerente.origem).toEqual([0, 0]);
+    expect(gerente.mapa).toBe(antes);
+
+    expect(gerente.atualizar(5, 40)).toBe(true);
+    expect(gerente.origem).toEqual([prevista.origemX, prevista.origemZ]);
+    expect(gerente.deslocamento).toEqual([prevista.dx, prevista.dz]);
+  });
+
+  it('aplicarPrevisto aceita só a janela que a regra pede agora', () => {
+    const gerente = new GerenciadorJanela(0, 0);
+    // A regra pediria (16, 0) para este corpo; o mapa preparado é outro.
+    expect(gerente.aplicarPrevisto(gerarJanela(-16, 0, gerente.semente), 75, 40)).toBe(false);
+    expect(gerente.origem).toEqual([0, 0]);
+
+    // Mapa certo: troca sem gerar de novo e reporta o deslocamento.
+    const preparado = gerarJanela(16, 0, gerente.semente);
+    expect(gerente.aplicarPrevisto(preparado, 75, 40)).toBe(true);
+    expect(gerente.origem).toEqual([16, 0]);
+    expect(gerente.deslocamento).toEqual([16, 0]);
+    expect(gerente.mapa).toBe(preparado);
+
+    // Sem cruzamento de borda, nem mapa certo é aceito.
+    expect(gerente.aplicarPrevisto(preparado, 40, 40)).toBe(false);
+  });
+
+  it('rebasear com o deslocamento mantém o ponto de MUNDO (sem teleporte)', () => {
+    const gerente = new GerenciadorJanela(0, 0);
+    const corpo = { x: 2500, y: 1300 };
+    const mundoAntes = { x: 2500 / 32, y: 1300 / 32 };
+    gerente.aplicarPrevisto(gerarJanela(16, 0, gerente.semente), 75, 40);
+    const depois = gerente.rebasear(corpo);
+    const mundoDepois = {
+      x: gerente.origem[0] + depois.x / 32,
+      y: gerente.origem[1] + depois.y / 32,
+    };
+    expect(mundoDepois.x).toBeCloseTo(mundoAntes.x, 9);
+    expect(mundoDepois.y).toBeCloseTo(mundoAntes.y, 9);
+  });
+
+  it('a aproximação prepara UM eixo, na direção em que o corpo anda', () => {
+    // Andando para leste perto da borda leste.
+    expect(preverAproximacao(0, 0, 46, 40, 24, 16, { x: 1, z: 0 })).toMatchObject({
+      dx: TAMANHO_CHUNK,
+      dz: 0,
+    });
+    // Andando para oeste perto da borda oeste.
+    expect(preverAproximacao(0, 0, 34, 40, 24, 16, { x: -1, z: 0 })).toMatchObject({
+      dx: -TAMANHO_CHUNK,
+      dz: 0,
+    });
+    // Parado (sem direção) não aposta em borda nenhuma.
+    expect(preverAproximacao(0, 0, 46, 70, 24, 16, { x: 0, z: 0 })).toEqual({
+      origem: [0, 0],
+      dx: 0,
+      dz: 0,
+    });
+    // Andando para o sul perto da borda sul: só z.
+    expect(preverAproximacao(0, 0, 40, 52, 24, 16, { x: 0, z: 1 })).toMatchObject({
+      dx: 0,
+      dz: TAMANHO_CHUNK,
+    });
+    // Andando na diagonal longe do canto: escolhe o eixo mais perto do
+    // disparo (aqui, o leste), nunca os dois.
+    const diagonal = preverAproximacao(0, 0, 50, 66, 24, 16, { x: 1, z: 1 });
+    expect(diagonal.dx === 0 || diagonal.dz === 0).toBe(true);
+    expect(diagonal.dx).toBe(TAMANHO_CHUNK);
+  });
+
+  it('a aproximação respeita a borda do mundo', () => {
+    // Já na origem máxima: não há janela para leste.
+    const max = 1024 - 80;
+    expect(preverAproximacao(max, 0, 78, 40, 24, 16, { x: 1, z: 0 })).toMatchObject({
+      dx: 0,
+    });
+  });
+});
+
+describe('preparo puro da janela — o que o Worker entrega', () => {
+  it('mapa, vegetação e grama batem com o caminho síncrono', () => {
+    const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
+    const mapa = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
+
+    expect(dados.mapa.celulas).toEqual(mapa.celulas);
+    expect(dados.mapa.alturas).toEqual(mapa.alturas);
+    expect(dados.mapa.inicio).toEqual(mapa.inicio);
+    expect(dados.vegetacao).toEqual(
+      gerarVegetacao(mapa, mapa.semente, { densidade: DENSIDADE_ARVORES_JOGO })
+    );
+    expect(dados.campos.largura).toBe(mapa.largura);
+    expect(dados.campos.altura).toBe(mapa.altura);
+    expect(dados.campos.mascara.length).toBe(mapa.largura * mapa.altura);
+    expect(dados.campos.densidade.dados.length).toBe(
+      dados.campos.densidade.largura * dados.campos.densidade.altura
+    );
+    expect(dados.grama.cartoes).toBeGreaterThan(0);
+    expect(dados.grama.tufos).toBeGreaterThan(0);
+    expect(dados.grama.matrizesCartoes.length).toBe(dados.grama.cartoes * 16);
+    expect(dados.grama.matrizesTufos.length).toBe(dados.grama.tufos * 16);
+
+    // Colisão, alvos, superfície e água nascem do MESMO mapa/vegetação: o
+    // jogador não cai no vazio nem vê um chão diferente do que pisa.
+    const mundoWorker = mundoDaJanela(dados.mapa, TERRENOS, dados.vegetacao);
+    const mundoSync = mundoDaJanela(mapa, TERRENOS, gerarVegetacaoDaJanela(mapa));
+    expect(mundoWorker.celulas).toEqual(mundoSync.celulas);
+    expect(mundoWorker.alturas).toEqual(mundoSync.alturas);
+    expect(mundoWorker.objetos).toEqual(mundoSync.objetos);
+    const aguaWorker = campoAguaDaJanela(dados.mapa);
+    const aguaSync = campoAguaDaJanela(mapa);
+    expect(aguaWorker.rios.size).toBe(aguaSync.rios.size);
+    expect(superficieDaJanela(dados.mapa, dados.vegetacao).larguraTex).toBe(
+      superficieDaJanela(mapa, dados.vegetacao).larguraTex
+    );
+
+    // Os buffers que atravessam o Worker são todos buffers reais.
+    const buffers = buffersDePreparo(dados);
+    expect(buffers.length).toBe(10);
+    for (const b of buffers) expect(b.byteLength).toBeGreaterThan(0);
+  });
+
+  it('a matriz composta casa com o cartão semeado (translação e escala)', () => {
+    const celulas = Array.from({ length: 8 }, () => ','.repeat(12));
+    const campos = prepararCamposGrama(celulas);
+    const lote = instanciarGrama(campos, superficieJson);
+    const g = lerGrama(superficieJson);
+    g.origem = campos.origem;
+    const cartoes = semearCartoes(campos.mascara, campos.largura, campos.altura, g, {
+      densidade: campos.densidade,
+      interior: campos.interior,
+      agua: campos.agua,
+      bloqueio: campos.bloqueio,
+    });
+    expect(cartoes.length).toBe(lote.cartoes);
+    expect(cartoes.length).toBeGreaterThan(0);
+
+    const m = new THREE.Matrix4();
+    const p = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    const s = new THREE.Vector3();
+    for (const i of [0, Math.floor(cartoes.length / 2), cartoes.length - 1]) {
+      m.fromArray(lote.matrizesCartoes, i * 16);
+      m.decompose(p, q, s);
+      const c = cartoes[i];
+      expect(p.x).toBeCloseTo(c.x, 5);
+      expect(p.z).toBeCloseTo(c.z, 5);
+      expect(p.y).toBeCloseTo(alturaEm(campos.alturaCampo, c.x, c.z) - 0.02, 5);
+      const larguraCartao = g.cartao_largura * g.escala_cartao;
+      const alturaCartao = g.cartao_altura * g.escala_cartao;
+      const espelho = i % 2 === 0 ? 1 : -1;
+      const w = Math.max(0.05, larguraCartao * c.escala * c.orla) * espelho;
+      const h = Math.max(0.02, alturaCartao * c.altura * c.orla);
+      expect(s.x).toBeCloseTo(w, 5);
+      expect(s.y).toBeCloseTo(h, 5);
+      expect(s.z).toBeCloseTo(Math.abs(w), 5);
+      // A rotação em Y: o cosseno do giro é a[0]/escalaX.
+      expect(m.elements[0] / s.x).toBeCloseTo(Math.cos(c.giro), 5);
+      expect(m.elements[2] / s.x).toBeCloseTo(-Math.sin(c.giro), 5);
+    }
+  });
+
+  it('as matrizes do lote são as mesmas que o criarGrama usa', () => {
+    const celulas = Array.from({ length: 8 }, () => ','.repeat(12));
+    const chaoMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const chao = criarChao(chaoMat, superficieJson);
+    const grama = criarGrama(celulas, chao.uniforms, superficieJson);
+    const malhaCartoes = grama.mesh.children[0] as THREE.InstancedMesh;
+    const malhaTufos = grama.mesh.children[1] as THREE.InstancedMesh;
+
+    // O mesmo canto do chão: é ele que ancora máscara e matrizes no mundo.
+    const origem = chao.uniforms.uChaoOrigem.value as THREE.Vector2;
+    const campos = prepararCamposGrama(celulas, { origem: [origem.x, origem.y] });
+    const lote = instanciarGrama(campos, superficieJson);
+    expect(lote.cartoes).toBe(malhaCartoes.count);
+    expect(lote.tufos).toBe(malhaTufos.count);
+    expect(Array.from(malhaCartoes.instanceMatrix.array)).toEqual(
+      Array.from(lote.matrizesCartoes)
+    );
+    expect(Array.from(malhaTufos.instanceMatrix.array)).toEqual(
+      Array.from(lote.matrizesTufos)
+    );
+  });
+});
+
+describe('terreno fatiado em chunks — sem emenda', () => {
+  it('25 regiões somam a mesma malha da janela inteira', () => {
+    const mapa = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
+    const vegetacao = gerarVegetacaoDaJanela(mapa);
+    const mundo = mundoDaJanela(mapa, TERRENOS, vegetacao);
+    const origem: [number, number] = [mapa.origem[0], mapa.origem[1]];
+
+    const inteiro = construirTerreno(mundo, { origem, saia: false, fundo: false });
+    const inteiroPos = inteiro.mesh.geometry.getAttribute('position').count;
+    inteiro.mesh.geometry.dispose();
+    (inteiro.mesh.material as THREE.Material).dispose();
+
+    let triangulos = 0;
+    let vertices = 0;
+    let menor = Infinity;
+    let maior = -Infinity;
+    for (let cz = 0; cz < 5; cz++) {
+      for (let cx = 0; cx < 5; cx++) {
+        const t = construirTerreno(mundo, {
+          origem,
+          saia: false,
+          fundo: false,
+          regiao: { x0: cx * 16, z0: cz * 16, largura: 16, altura: 16 },
+        });
+        triangulos += t.triangulos;
+        vertices += t.mesh.geometry.getAttribute('position').count;
+        const pos = t.mesh.geometry.getAttribute('position');
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          menor = Math.min(menor, x - origem[0], z - origem[1]);
+          maior = Math.max(maior, x - origem[0], z - origem[1]);
+        }
+        t.mesh.geometry.dispose();
+        (t.mesh.material as THREE.Material).dispose();
+      }
+    }
+    // Mesma topologia: cada célula do recorte entra uma vez, e as paredes
+    // consultam o mapa inteiro (o vizinho do chunk vizinho é conhecido).
+    expect(triangulos).toBe(inteiro.triangulos);
+    expect(vertices).toBe(inteiroPos);
+    expect(menor).toBeGreaterThanOrEqual(0);
+    expect(maior).toBeLessThanOrEqual(80);
+  });
+});

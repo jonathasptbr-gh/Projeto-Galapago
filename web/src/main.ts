@@ -26,6 +26,7 @@ import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Superficie, type CopaCenario } from './sim/superficie';
 import type { MapaGerado } from './sim/mapa/janela';
+import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
 import { GerenciadorJanela } from './sim/mapa/gerenciador';
 import { origemDaBusca, sementeDaBusca } from './sim/mapa/semente';
 import {
@@ -40,7 +41,10 @@ import {
   origemDoSelo,
   superficieDaJanela,
   type CenaJanela,
+  type ConteudoJanela,
 } from './mundo_chunks';
+import type { DadosJanelaPreparados } from './sim/mapa/preparo';
+import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import acoesJson from './data/acoes.json';
 import adversarioJson from './data/adversario.json';
 import gestosJson from './data/gestos.json';
@@ -91,6 +95,49 @@ let cenaJanela: CenaJanela | null = null;
 let mundo: Mundo | null = null;
 let gerente: GerenciadorJanela | null = null;
 let mapaJanela: MapaGerado | null = null;
+
+/**
+ * PRÉ-CONSTRUÇÃO DA JANELA SEGUINTE (2026-12-01).
+ *
+ * O shift síncrono custava ~0,5–1,5 s: mapa, vegetação, campos da grama
+ * (~40% do custo), semeio e malhas, tudo no mesmo quadro. Agora, quando o corpo
+ * chega a 32 células da borda (~5,5 s no sprint), um Worker prepara os dados
+ * puros da próxima janela e a cena monta o conteúdo escondido em etapas de
+ * ~5 ms por quadro. No cruzamento da borda a troca é só de ponteiros: nada de
+ * geometria nasce no quadro do shift.
+ *
+ * O caminho síncrono continua existindo como fallback (previsão errada, worker
+ * indisponível, teletransporte): o jogo nunca depende da pré-construção para
+ * andar.
+ */
+interface PrefetchJanela {
+  origem: [number, number];
+  fase: 'pedido' | 'dados' | 'cena' | 'pronto';
+  id: number;
+  pedidoEm: number;
+  workerMs: number;
+  dados: DadosJanelaPreparados | null;
+  mapa: MapaGerado | null;
+  vegetacao: VegetacaoMapa | null;
+  mundo: Mundo | null;
+  superficie: Superficie | null;
+  agua: ReturnType<typeof campoAguaDaJanela> | null;
+  conteudo: ConteudoJanela | null;
+  msDados: number;
+  msTotal: number;
+}
+let prefetch: PrefetchJanela | null = null;
+let prefetchId = 0;
+let prefetchWorker: Worker | null = null;
+let prefetchWorkerFalhou = false;
+/** Quadros seguidos em que a previsão discorda da janela já preparada. */
+let prefetchDiscordancia = 0;
+/** Para qual origem foi contada a discordância (evita somar alvos alternados). */
+let prefetchDiscordanciaAlvo: string | null = null;
+/** Quantas células de antecedência a pré-construção começa (32 ≈ 5,5 s no sprint). */
+const PREFETCH_DISTANCIA = 32;
+/** Orçamento de trabalho da cena por quadro durante a pré-construção. */
+const PREFETCH_ORCAMENTO_MS = 5;
 /**
  * Canto de MUNDO da janela: o `main` soma isto às posições locais (px) da
  * `Mundo`. No caminho antigo vale o canto fixo do mapa NATUREZA; no novo, a
@@ -402,28 +449,12 @@ function atualizarUrl(): void {
 }
 
 /**
- * STREAMING (mundo em chunks): a janela anda quando o corpo chega a 16 células
- * de uma borda. A `Mundo` é regenerada e TODA posição local é rebaseada — corpo,
- * adversário, traço, rota, marcas, tiros, depósitos e o buffer de gesto. O lobo,
- * o clima, a câmera e o HUD NÃO são recriados; a cena troca só o conteúdo da
- * janela (terreno, mata, grama, mar, POIs).
- *
- * A cena é desenhada em coordenada de MUNDO (origem + local), então o mesmo
- * ponto continua no mesmo lugar: o foco da câmera não pula nem precisa de
- * rebase próprio; é essa invariante que faz o streaming não sacudir a vista.
+ * Rebase de TUDO o que é LOCAL (px) quando a janela anda. O mundo não anda: a
+ * cena é desenhada em coordenada de mundo (origem + local), então o mesmo
+ * ponto continua no mesmo lugar e a câmera não pula.
  */
-function atualizarJanela(): void {
-  if (mundoAntigo || !gerente || !corpo || !adv || !world) return;
-  if (!mapaJanela) return;
-  const inicioTroca = performance.now();
-  if (!gerente.atualizar(corpo.pos.x / PX, corpo.pos.y / PX)) return;
-
-  const [dx, dz] = gerente.deslocamento;
-  const nova = gerente.mapa;
-  const vegetacao = gerarVegetacaoDaJanela(nova);
-  const novoMundo = mundoDaJanela(nova, TERRENOS, vegetacao);
-
-  // Rebase primeiro: tudo o que é LOCAL (px) anda -delta. O mundo não anda.
+function rebasearJanela(dx: number, dz: number): void {
+  if (!corpo || !adv) return;
   corpo.rebasear(dx * PX, dz * PX);
   adv.rebasear(dx * PX, dz * PX);
   posAnterior.x -= dx * PX;
@@ -435,31 +466,371 @@ function atualizarJanela(): void {
   gestoCorpoInicio.x -= dx * PX;
   gestoCorpoInicio.y -= dz * PX;
   ultimoCarimbo = null;
+}
 
-  origemMundo = { x: nova.origem[0], y: nova.origem[1] };
-  mundo = novoMundo;
-  mapaJanela = nova;
-  superficie = superficieDaJanela(nova, vegetacao);
-  agua = campoAguaDaJanela(nova, aguaJson);
+/** Alvos da janela nova; a mira que saiu da janela é limpa. */
+function refazerAlvos(nova: MapaGerado, vegetacao: VegetacaoMapa): void {
+  if (!corpo || !adv || !mundo) return;
   alvos = montarAlvos(
     alvosDaJanela(nova.origem, vegetacao, nova.largura, nova.altura),
     [adv],
     mundo
   );
-  // O alvo final do caminho pode ter saído da janela (ou mudado de árvore).
   const mirado = corpo.miraFinalId;
-  if (mirado && !alvos.some((a) => a.id === mirado)) {
-    corpo.miraFinalId = '';
+  if (mirado && !alvos.some((a) => a.id === mirado)) corpo.miraFinalId = '';
+}
+
+// --- pré-construção da janela seguinte -------------------------------------
+
+/** Liga o Worker do preparo. Falha de Worker não quebra o jogo: cai no sync. */
+function iniciarPrefetch(): void {
+  if (prefetchWorker || prefetchWorkerFalhou) return;
+  try {
+    prefetchWorker = new Worker(new URL('./prefetch_worker.ts', import.meta.url), {
+      type: 'module',
+    });
+    prefetchWorker.onmessage = (ev: MessageEvent<{ id: number; dados: DadosJanelaPreparados; ms: number }>) => {
+      const tMsg = performance.now();
+      const resposta = ev.data;
+      if (!prefetch || prefetch.fase !== 'pedido' || resposta.id !== prefetch.id) return;
+      prefetch.dados = resposta.dados;
+      prefetch.workerMs = resposta.ms;
+      prefetch.fase = 'dados';
+      const msMsg = performance.now() - tMsg;
+      if (msMsg > 20) console.log('GALAPAGO_TAREFA', { onde: 'worker_msg', ms: Number(msMsg.toFixed(1)) });
+    };
+    prefetchWorker.onerror = (ev) => {
+      prefetchWorkerFalhou = true;
+      prefetchWorker?.terminate();
+      prefetchWorker = null;
+      console.warn('GALAPAGO_PREFETCH_ERRO', ev.message ?? 'worker falhou');
+    };
+  } catch (err) {
+    prefetchWorkerFalhou = true;
+    console.warn('GALAPAGO_PREFETCH_ERRO', err instanceof Error ? err.message : String(err));
   }
+}
+
+/** Joga fora a janela preparada (direção mudou, borda deixou de ser próxima). */
+function descartarPrefetch(): void {
+  if (!prefetch) return;
+  if (prefetch.conteudo) cenaJanela?.descartarConteudo(prefetch.conteudo);
+  prefetch = null;
+}
+
+/**
+ * Avança a pré-construção um pouco por quadro. Enquanto o corpo está a mais de
+ * `PREFETCH_DISTANCIA` células de qualquer borda não há nada a preparar; ao se
+ * aproximar, a janela que VAI valer é prevista por `gerente.aproximacao` (a
+ * mesma regra do shift) e o trabalho é fatiado:
+ *
+ * 1. Worker: mapa + vegetação + campos + matrizes da grama (~fora do quadro);
+ * 2. principal, uma vez: `Mundo`, `Superficie` e campo de água (~10 ms medidos);
+ * 3. principal, em etapas de ~5 ms: terreno (25 chunks), flora, grama, POIs, mar.
+ *
+ * Se a direção mudar, a previsão muda e tudo é refeito; nada disso mexe na
+ * janela que está na tela.
+ */
+function atualizarPrefetch(): void {
+  if (!gerente || !corpo || !cenaJanela || !mundo || !mapaJanela) return;
+  const tPrefetch = performance.now();
+  const localX = corpo.pos.x / PX;
+  const localZ = corpo.pos.y / PX;
+  // A direção do ÚLTIMO quadro (px → células): sem ela não há como saber para
+  // qual borda o corpo vai; o miolo da janela não prepara nada.
+  const dir = {
+    x: (corpo.pos.x - posAnterior.x) / PX,
+    z: (corpo.pos.y - posAnterior.y) / PX,
+  };
+  const alvo = gerente.aproximacao(localX, localZ, PREFETCH_DISTANCIA, 16, dir);
+  const perto = alvo.dx !== 0 || alvo.dz !== 0;
+
+  /** A janela preparada ainda serve para a posição atual? */
+  const aindaPerto = (): boolean => {
+    if (!prefetch) return false;
+    const ddx = prefetch.origem[0] - gerente!.origem[0];
+    const ddz = prefetch.origem[1] - gerente!.origem[1];
+    const oeste = localX - 16;
+    const leste = LARGURA_JANELA - 16 - localX;
+    const norte = localZ - 16;
+    const sul = ALTURA_JANELA - 16 - localZ;
+    const folga = PREFETCH_DISTANCIA + 4;
+    if (ddx > 0 && leste > folga) return false;
+    if (ddx < 0 && oeste > folga) return false;
+    if (ddz > 0 && sul > folga) return false;
+    if (ddz < 0 && norte > folga) return false;
+    return true;
+  };
+
+  if (
+    prefetch &&
+    prefetch.fase === 'pedido' &&
+    performance.now() - prefetch.pedidoEm > 15000
+  ) {
+    // Worker travado/perdido: solta o pedido e deixa uma próxima tentativa.
+    console.warn('GALAPAGO_PREFETCH_ERRO', 'pedido sem resposta em 15 s');
+    descartarPrefetch();
+    return;
+  }
+
+  if (!perto) {
+    // Sem direção (parado ou miolo): mantém o que já está perto da borda e
+    // descarta só quando o corpo realmente se afastou dela.
+    if (prefetch && !aindaPerto()) descartarPrefetch();
+    if (!prefetch) return;
+  } else if (prefetch && (prefetch.origem[0] !== alvo.origem[0] || prefetch.origem[1] !== alvo.origem[1])) {
+    // Já pronta e ainda perto da borda dela: o vagar da autonomia troca a
+    // direção por alguns quadros, mas a janela continua valendo. Não joga fora.
+    if (prefetch.fase === 'pronto' && aindaPerto()) {
+      prefetchDiscordancia = 0;
+      prefetchDiscordanciaAlvo = null;
+      return;
+    }
+    // Ainda montando: só descarta quando o MESMO alvo novo se sustenta por
+    // 60 quadros (~1 s). Alvos alternados não somam (o vagar oscila).
+    const chave = `${alvo.origem[0]},${alvo.origem[1]}`;
+    if (prefetchDiscordanciaAlvo === chave) prefetchDiscordancia++;
+    else {
+      prefetchDiscordanciaAlvo = chave;
+      prefetchDiscordancia = 1;
+    }
+    if (prefetchDiscordancia < 60) return;
+    descartarPrefetch();
+    prefetchDiscordancia = 0;
+    prefetchDiscordanciaAlvo = null;
+  } else {
+    prefetchDiscordancia = 0;
+    prefetchDiscordanciaAlvo = null;
+  }
+
+  if (!prefetch) {
+    if (!prefetchWorker || prefetchWorkerFalhou) return;
+    prefetchDiscordancia = 0;
+    const id = ++prefetchId;
+    prefetch = {
+      origem: [alvo.origem[0], alvo.origem[1]],
+      fase: 'pedido',
+      id,
+      pedidoEm: performance.now(),
+      workerMs: 0,
+      dados: null,
+      mapa: null,
+      vegetacao: null,
+      mundo: null,
+      superficie: null,
+      agua: null,
+      conteudo: null,
+      msDados: 0,
+      msTotal: 0,
+    };
+    prefetchWorker.postMessage({
+      id,
+      origemX: alvo.origem[0],
+      origemZ: alvo.origem[1],
+      semente: gerente.semente,
+    });
+    return;
+  }
+
+  if (prefetch.fase === 'dados' && prefetch.dados) {
+    const t = performance.now();
+    const dados = prefetch.dados;
+    prefetch.mapa = dados.mapa;
+    prefetch.vegetacao = dados.vegetacao;
+    prefetch.mundo = mundoDaJanela(dados.mapa, TERRENOS, dados.vegetacao);
+    prefetch.superficie = superficieDaJanela(dados.mapa, dados.vegetacao);
+    prefetch.agua = campoAguaDaJanela(dados.mapa, aguaJson);
+    prefetch.msDados = performance.now() - t;
+    prefetch.conteudo = cenaJanela.preparar(dados.mapa, prefetch.mundo, {
+      vegetacao: dados.vegetacao,
+      campos: dados.campos,
+      grama: dados.grama,
+    });
+    prefetch.fase = 'cena';
+  }
+
+  if (prefetch.fase === 'cena' && prefetch.conteudo) {
+    const tPasso = performance.now();
+    const terminou = prefetch.conteudo.passo(PREFETCH_ORCAMENTO_MS);
+    const msPasso = performance.now() - tPasso;
+    if (msPasso > 20) console.log('GALAPAGO_TAREFA', { onde: 'passo', ms: Number(msPasso.toFixed(1)), jobs: prefetch.conteudo.progresso });
+    if (terminou) {
+      prefetch.fase = 'pronto';
+      prefetch.msTotal = performance.now() - prefetch.pedidoEm;
+      console.log('GALAPAGO_PREFETCH', {
+        origem: prefetch.origem,
+        atual: [mapaJanela.origem[0], mapaJanela.origem[1]],
+        workerMs: Number(prefetch.workerMs.toFixed(1)),
+        dadosMs: Number(prefetch.msDados.toFixed(1)),
+        cenaMs: prefetch.conteudo.medicao.totalMs,
+        cenaEtapas: {
+          terreno: prefetch.conteudo.medicao.terrenoMs,
+          relevo: prefetch.conteudo.medicao.relevoMs,
+          flora: prefetch.conteudo.medicao.floraMs,
+          grama: prefetch.conteudo.medicao.gramaMs,
+          pois: prefetch.conteudo.medicao.poisMs,
+          mar: prefetch.conteudo.medicao.marMs,
+        },
+        totalMs: Number(prefetch.msTotal.toFixed(1)),
+      });
+    }
+  }
+  const msPrefetch = performance.now() - tPrefetch;
+  if (msPrefetch > 20) console.log('GALAPAGO_TAREFA', { onde: 'prefetch_frame', ms: Number(msPrefetch.toFixed(1)) });
+}
+
+/**
+ * STREAMING (mundo em chunks): a janela anda quando o corpo chega a 16 células
+ * de uma borda. A `Mundo` é regenerada e TODA posição local é rebaseada — corpo,
+ * adversário, traço, rota, marcas, tiros, depósitos e o buffer de gesto. O lobo,
+ * o clima, a câmera e o HUD NÃO são recriados; a cena troca só o conteúdo da
+ * janela (terreno, flora, grama, mar, POIs).
+ *
+ * Caminho normal: a janela seguinte já foi montada escondida (pré-construção) e
+ * a troca só APLICA o conteúdo. Fallback: reconstrói tudo aqui, como na F6.
+ */
+function atualizarJanela(): void {
+  if (mundoAntigo || !gerente || !corpo || !adv || !world) return;
+  if (!mapaJanela) return;
+  const inicioTroca = performance.now();
+  const localX = corpo.pos.x / PX;
+  const localZ = corpo.pos.y / PX;
+  const prevista = gerente.prever(localX, localZ);
+  if (!prevista.mudou) return;
+
+  // --- caminho da pré-construção: só troca o que já está pronto ----------
+  if (
+    prefetch &&
+    prefetch.fase === 'pronto' &&
+    prefetch.conteudo &&
+    prefetch.mapa &&
+    prefetch.vegetacao &&
+    prefetch.mundo &&
+    prefetch.superficie &&
+    prefetch.agua &&
+    prefetch.origem[0] === prevista.origemX &&
+    prefetch.origem[1] === prevista.origemZ &&
+    gerente.aplicarPrevisto(prefetch.mapa, localX, localZ)
+  ) {
+    const nova = prefetch.mapa;
+    const novoMundo = prefetch.mundo;
+    const vegetacao = prefetch.vegetacao;
+    const conteudoPronto = prefetch.conteudo;
+    const [dx, dz] = gerente.deslocamento;
+
+    const tRebase = performance.now();
+    rebasearJanela(dx, dz);
+    origemMundo = { x: nova.origem[0], y: nova.origem[1] };
+    mundo = novoMundo;
+    mapaJanela = nova;
+    superficie = prefetch.superficie;
+    agua = prefetch.agua;
+    const msRebase = performance.now() - tRebase;
+
+    const tAlvos = performance.now();
+    refazerAlvos(nova, vegetacao);
+    const msAlvos = performance.now() - tAlvos;
+
+    const tCena = performance.now();
+    cenaJanela?.aplicar(conteudoPronto);
+    const msCena = performance.now() - tCena;
+
+    const tCopas = performance.now();
+    particulas?.definirCopas(copasParaParticulas(vegetacao));
+    atualizarUrl();
+    const msCopas = performance.now() - tCopas;
+
+    const msTotal = performance.now() - inicioTroca;
+    console.log('GALAPAGO_JANELA', {
+      origem: origemMundo,
+      deslocamento: [dx, dz],
+      corpo: [Number(corpo.pos.x.toFixed(1)), Number(corpo.pos.y.toFixed(1))],
+      alvos: alvos.length,
+      ms: Number(msTotal.toFixed(1)),
+      prefetch: true,
+      prefetchMs: {
+        worker: Number(prefetch.workerMs.toFixed(1)),
+        dados: Number(prefetch.msDados.toFixed(1)),
+        cena: conteudoPronto.medicao.totalMs,
+        preparo: Number(prefetch.msTotal.toFixed(1)),
+      },
+      etapas: {
+        rebase: Number(msRebase.toFixed(1)),
+        alvos: Number(msAlvos.toFixed(1)),
+        cena: Number(msCena.toFixed(1)),
+        copas: Number(msCopas.toFixed(1)),
+      },
+      cena: conteudoPronto.medicao,
+    });
+    prefetch = null;
+    return;
+  }
+
+  // --- fallback síncrono: o caminho da F6 (nunca deveria ser o normal) ---
+  if (!gerente.atualizar(localX, localZ)) return;
+  const msGerente = performance.now() - inicioTroca;
+  const [dx, dz] = gerente.deslocamento;
+  const nova = gerente.mapa;
+
+  const tVegetacao = performance.now();
+  const vegetacao = gerarVegetacaoDaJanela(nova);
+  const msVegetacao = performance.now() - tVegetacao;
+
+  const tMundo = performance.now();
+  const novoMundo = mundoDaJanela(nova, TERRENOS, vegetacao);
+  const msMundo = performance.now() - tMundo;
+
+  const tRebase = performance.now();
+  rebasearJanela(dx, dz);
+  const msRebase = performance.now() - tRebase;
+
+  origemMundo = { x: nova.origem[0], y: nova.origem[1] };
+  mundo = novoMundo;
+  mapaJanela = nova;
+
+  const tSuperficie = performance.now();
+  superficie = superficieDaJanela(nova, vegetacao);
+  const msSuperficie = performance.now() - tSuperficie;
+  const tAgua = performance.now();
+  agua = campoAguaDaJanela(nova, aguaJson);
+  const msAgua = performance.now() - tAgua;
+
+  const tAlvos = performance.now();
+  refazerAlvos(nova, vegetacao);
+  const msAlvos = performance.now() - tAlvos;
+
+  const tCena = performance.now();
   cenaJanela?.atualizar(nova, novoMundo, vegetacao);
+  const msCena = performance.now() - tCena;
+
+  const tCopas = performance.now();
   particulas?.definirCopas(copasParaParticulas(vegetacao));
   atualizarUrl();
+  const msCopas = performance.now() - tCopas;
+
+  const msTotal = performance.now() - inicioTroca;
   console.log('GALAPAGO_JANELA', {
     origem: origemMundo,
     deslocamento: [dx, dz],
     corpo: [Number(corpo.pos.x.toFixed(1)), Number(corpo.pos.y.toFixed(1))],
     alvos: alvos.length,
-    ms: Number((performance.now() - inicioTroca).toFixed(1)),
+    ms: Number(msTotal.toFixed(1)),
+    prefetch: false,
+    msBruto: Number(msGerente.toFixed(1)),
+    // Breakdown do `atualizarJanela`. `cena` traz o de dentro do `montar`
+    // (terreno/relevo/flora/grama/mar/descarte) medido na própria camada.
+    etapas: {
+      janela: Number(msGerente.toFixed(1)),
+      vegetacao: Number(msVegetacao.toFixed(1)),
+      mundo: Number(msMundo.toFixed(1)),
+      rebase: Number(msRebase.toFixed(1)),
+      superficie: Number(msSuperficie.toFixed(1)),
+      agua: Number(msAgua.toFixed(1)),
+      alvos: Number(msAlvos.toFixed(1)),
+      cena: Number(msCena.toFixed(1)),
+      copas: Number(msCopas.toFixed(1)),
+    },
+    cena: cenaJanela?.ultimaMedicao ?? null,
   });
 }
 
@@ -713,6 +1084,10 @@ function loop(now: number): void {
   // O streaming vem DEPOIS do passo (o corpo já se moveu) e ANTES dos efeitos
   // desta fatia: depósitos, marcas e tiros nascem na janela nova.
   atualizarJanela();
+  // A janela antiga é solta aos poucos (fora do quadro do shift) e a próxima
+  // começa a ser montada escondida assim que o corpo se aproxima de uma borda.
+  cenaJanela?.processarDescarte(2);
+  atualizarPrefetch();
   corpo.drenarEventos();
   adv.drenarEventos();
   for (const d of corpo.drenarDepositos()) {
@@ -1004,7 +1379,9 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   const local = localDe(corpo.pos);
   rig.focusOn(local.x, alturaChaoEm({ x: local.x, z: local.y }) + 0.55, local.y);
 
+  iniciarPrefetch();
   (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = {
+    pipeline,
     corpo,
     world,
     rig,
@@ -1027,8 +1404,14 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
       return agua;
     },
     chao: world.chao,
-    grama: world.grama,
-    relevo: world.relevo,
+    // Getter: a janela troca no streaming; um valor fixo apontaria para a
+    // grama/relevo da janela antiga depois do primeiro shift.
+    get grama() {
+      return world?.grama ?? null;
+    },
+    get relevo() {
+      return world?.relevo ?? null;
+    },
     folhagem: world.folhagem,
     oclusao: world.oclusao,
     get cameraAuto() {

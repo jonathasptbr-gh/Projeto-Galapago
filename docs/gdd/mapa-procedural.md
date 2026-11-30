@@ -785,13 +785,51 @@ A F6 fechou a **integração no jogo** (2026-11-30):
   `-32,80`, com salto de mundo ≤ 0,12 unidade e a célula continuou andável;
   árvore e água bloquearam. `?mundo=antigo` continua carregando `cena.json`.
 
-**Limite da F6:** a reconstrução da janela é **síncrona**. Medido no navegador
-headless ~0,4–0,5 s por shift (0,39 s e 0,46 s nas duas medições; grama
-~0,32 s, terreno ~0,05 s, mata ~0,02 s, superfície ~0,01 s depois da otimização
-das copas). Não há worker, prefetch,
-time-slice nem pool de grama — a próxima fatia precisa disso para o shift não
-engasgar no aparelho. O save ainda não tem tela e as edições não entram na
-vegetação; o rio por spline continua fora.
+**Limite da F6:** a reconstrução da janela era **síncrona**. Medido no
+navegador headless ~0,4–0,5 s por shift (0,39 s e 0,46 s nas duas medições;
+grama ~0,32 s, terreno ~0,05 s, mata ~0,02 s, superfície ~0,01 s depois da
+otimização das copas). Não havia worker, prefetch, time-slice nem pool de
+grama. O save ainda não tem tela e as edições não entram na vegetação; o rio
+por spline continua fora.
+
+**Pré-construção da janela seguinte (2026-12-01).** O shift deixou de gerar
+tudo no quadro. Quando o corpo chega a 32 células da borda (~5,5 s no sprint),
+um **Worker** prepara os dados puros da próxima janela — mapa, vegetação,
+máscara + campos da grama (4×4 amostras) e as **matrizes** das três camadas
+(114 mil instâncias) — e a cena monta o conteúdo escondido em etapas de ~5 ms
+por quadro. No cruzamento da borda a troca é só de ponteiros: nada de geometria
+nasce no quadro do shift. A flora, o mar e os POIs entram no mesmo preparo.
+
+- **Antes (fallback síncrono, mesma medição):** shift de 459–1545 ms; grama
+  329–446 ms (campos ~280–600 ms + semeio/malhas), terreno 46–180 ms, janela
+  40–134 ms, vegetação 13–99 ms, flora 5–25 ms, superfície ~7 ms, água ~3 ms,
+  mar 1–38 ms. Maior quadro: >1 s.
+- **Depois (caminho normal):** o `atualizarJanela` mede **1,4–6,3 ms** por
+  shift (rebase + alvos + troca da cena; 3,0 e 3,9 ms na rodada final). O
+  Worker leva 0,6–2,6 s **fora do quadro**; a montagem da cena no principal
+  custa 59–128 ms de CPU, fatiada em 25 recortes de terreno (fundidos numa
+  malha só antes de entrar na cena: continuam 1 draw call de terreno e 1 de
+  relevo) + flora + grama + POIs + mar, com no máximo ~41 ms num único quadro. Caminhando 22 s no
+  headless (SwiftShader), com 2 shifts numa fileira andável: o maior intervalo
+  entre quadros foi **33,4 ms** (16,7 e 16,8 ms nos quadros dos shifts; pior
+  rodada observada: 83,4 ms), nenhum erro de página; o ponto de MUNDO variou
+  ≤0,0625 unidade e a célula continuou andável. A câmera andou 0,04–0,06
+  unidade no quadro do shift (contra até 0,22 num quadro normal) — sem pulo. O
+  headless perde o contexto WebGL (`isContextLost() === true`), o que infla
+  picos isolados — numa medição ociosa (sem shift, sem caminhada) também
+  apareceram gaps de ~1 s; eles são do ambiente, não do streaming. O custo do
+  shift medido no próprio `atualizarJanela` não depende disso.
+- **Regra:** a previsão escolhe UM eixo — o da borda mais próxima do disparo
+  entre os eixos em que o corpo está andando naquela direção. Previsão furada
+  (direção mudou, teletransporte, Worker indisponível) cai no caminho
+  síncrono, que continua sendo o da F6: o jogo nunca depende do preparo para
+  andar. A troca por conteúdo **inteiro** (não por faixa) evita emenda de
+  campo/saia entre chunks; a estratégia incremental por 16×16 fica para quando
+  o upload de ~7 MB de instâncias por shift pesar no aparelho.
+- **Testes:** 451 no total; `prefetch_janela.test.ts` cobre `deslizarJanela`,
+  `prever`, `aplicarPrevisto`, rebase sem teleporte, previsão de um eixo,
+  `prepararJanela`, a matriz composta do lote (contra o cartão semeado) e o
+  terreno fatiado em 25 chunks (soma igual à janela inteira).
 
 **Flora detalhada de volta (2026-11-30, logo depois da F6).** A F6 desenhava a
 mata com cilindros e icosaedros; o jogo em chunks voltou a usar as malhas da
@@ -820,8 +858,9 @@ cena antiga por um asset separado:
   resto). Montar a flora custa ~20 ms por shift. Em janelas de floresta densa
   a flora chega a ~1,06 M (232 árvores) e o total a ~1,56 M: o teto ainda
   pede quota por chunk ou LOD.
-- **Testes:** 442 (17 novos) e o smoke `?semente=42` sem `cena.json`, sem erro
-  de app e com a origem mudando no shift.
+- **Testes:** 451 (26 novos desde a F6; 9 da pré-construção) e o smoke
+  `?semente=42` sem `cena.json`, sem erro de app e com a origem mudando no
+  shift.
 
 ## 11. Fatias (roadmap)
 
@@ -836,14 +875,16 @@ cena antiga por um asset separado:
 | **F6 — integração no jogo** ✅ | `main` na janela; cena exportada em `?mundo=antigo`; streaming com rebase; superfície/grama/água/POIs/alvos | sem `cena.json` no caminho padrão; smoke de gesto e borda; 425 testes | **feita em 2026-11-30 (shift síncrono)** |
 
 Cada fatia é um pacote de sessão; não é para começar sem o operador escolher.
-A integração no jogo foi entregue na F6; o que falta é desempenho do shift
-(worker/prefetch/time-slice e pool de grama), a tela de save e o rio por spline.
+A integração no jogo foi entregue na F6 e a pré-construção da janela seguinte
+em 2026-12-01; o que falta é a **faixa incremental** (reusar os chunks que
+sobrem no shift para cortar o upload de instâncias), a tela de save e o rio por
+spline.
 
 ## 12. Riscos
 
 | risco | prob. | impacto | mitigação |
 |---|---|---|---|
-| hitch ao deslocar a janela | alta | alto | prefetch, worker, time-slice, incremental |
+| hitch ao deslocar a janela | média | alto | pré-construção + Worker (feita em 2026-12-01; shift 2–4 ms); faixa incremental corta o upload |
 | emenda entre chunks | média | alto (é o pedido) | funções puras, texel de mundo, teste de 10 mil bordas |
 | rebase de posições errado | média | alto | rebase só no shift; corpo, câmera, partículas, água, oclusão e sombra leem a MESMA origem; teste de andar 20 chunks |
 | grama estourar a janela | alta | alto | 5×5, pool por chunk, modo econômico |

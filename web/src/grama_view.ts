@@ -2,23 +2,15 @@ import * as THREE from 'three';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import type { EstadoClima } from './sim/clima';
 import { texturaCartao } from './grama_textura';
+import { lerFlor, lerGrama } from './sim/vegetacao';
+import { ALTURA, LARGURA } from './sim/natureza';
 import {
-  alturaEm,
-  bloqueioGrama,
-  campoAgua,
-  campoAltura,
-  campoDensidade,
-  campoInterior,
-  lerFlor,
-  lerGrama,
-  mascaraGrama,
-  medidasDe,
-  semearCartoes,
-  semearFlores,
-  semearTufos,
-  type Cartao,
-  type Tufo,
-} from './sim/vegetacao';
+  instanciarGrama,
+  prepararCamposGrama,
+  type CamposGrama,
+  type GramaOpcoes,
+  type LoteGrama,
+} from './sim/grama_lote';
 
 /**
  * GRAMA — a metade de desenho (fatia de 2026-11-29; gramado CHEIO em 2026-11-30).
@@ -111,6 +103,12 @@ export interface Grama {
   cartoes: number;
   /** Quantas flores foram semeadas. */
   flores: number;
+  /**
+   * Solta geometrias, materiais, texturas e a máscara desta janela. A
+   * pré-construção mantém DUAS janelas vivas (a atual e a próxima) e descarta
+   * a antiga depois da troca; nada aqui é compartilhado entre janelas.
+   */
+  dispose(): void;
 }
 
 /** Hash GLSL 2D (o mesmo de `chao_view.ts`/`folhagem_view.ts`). */
@@ -618,20 +616,6 @@ function origemDoChao(chao: ChaoUniforms, padrao: [number, number]): [number, nu
   return [padrao[0], padrao[1]];
 }
 
-/** O que a cena sabe do terreno além das células (2026-11-30). */
-export interface GramaOpcoes {
-  /** Legenda `terrenos.json`: dá a `altura` (em níveis) de cada símbolo. */
-  terrenos?: unknown;
-  /** Y do nível 1 (chão andável). A cena detalhada tem 0; a gerada, 0,4. */
-  yNivel1?: number;
-  /**
-   * Nível por célula (linhas `z`) da janela procedural. Vence a legenda: uma
-   * célula `,` pode estar no nível 1 ou 8, e a grama precisa nascer no piso
-   * certo. Mar (0) fica sem dado.
-   */
-  niveis?: number[][];
-}
-
 /**
  * Cria a grama da cena.
  *
@@ -650,57 +634,38 @@ export interface GramaOpcoes {
  * mancha de nuvem escurece a grama com o mesmo desenho e o mesmo deslocamento
  * do chão. A cena gerada (`world_gen.ts`) não tem nuvens e cria a grama sem.
  */
-export function criarGrama(
-  celulas: string[],
+/** O sistema compartilhado: um material/geometria por cena, N janelas. */
+export interface SistemaGrama {
+  readonly uniforms: Record<string, THREE.IUniform>;
+  /** Monta uma janela: máscara + os três `InstancedMesh` sobre o sistema. */
+  criar(campos: CamposGrama, lote: LoteGrama, aplicarNoChao?: boolean): Grama;
+}
+
+/** Reexporta o tipo puro: a cena continua importando daqui. */
+export type { GramaOpcoes } from './sim/grama_lote';
+
+/**
+ * Cria o SISTEMA da grama: os três materiais (com os patches de nuvem + grama),
+ * os uniforms vivos, as geometrias e a textura do cartão. Uma vez por cena —
+ * as janelas do streaming só criam os `InstancedMesh` e a máscara.
+ *
+ * Compartilhar importa no shift: a janela seguinte já encontra o programa
+ * compilado e a textura na GPU; sem isso, cada troca recompilava/reenviava.
+ */
+export function criarSistemaGrama(
   chao: ChaoUniforms,
   cfg: unknown,
-  nuvens?: NuvensUniforms,
-  opcoes: GramaOpcoes = {}
-): Grama {
+  nuvens?: NuvensUniforms
+): SistemaGrama {
   const g = lerGrama(cfg);
   const f = lerFlor(cfg);
-
-  const { largura, altura } = medidasDe(celulas);
-  const bytes = mascaraGrama(celulas);
-  const mascara = texturaMascara(bytes.length ? bytes : new Uint8Array(1), largura, altura);
-
-  // O canto do mundo vem do chão: a máscara e o splat têm de cair no mesmo
-  // lugar, senão a grama abre caminho no lugar errado.
-  const origem = origemDoChao(chao, g.origem);
-  g.origem = origem;
-  f.origem = origem;
-
-  // A BORDA (2026-11-30): o campo de densidade a 4×4 amostras por célula troca
-  // a linha reta da máscara por uma orla desfiada. O semeio o consulta por
-  // `densidadeEm`; a franja pode cair até 0,6 célula fora da grama, mas nunca
-  // em água/rocha (`bloqueio`). A ALTURA vem do mesmo tamanho de campo, com a
-  // legenda: a grama nasce no piso da célula (rampa/planalto), não em y=0.
-  const densidade = campoDensidade(bytes, largura, altura, origem);
-  // Profundidade no grupo (0 na fronteira, 1 no miolo): é ela que encolhe o
-  // cartão/tufo da orla e dá mais candidatos ali (`ORLA_RAIO` células).
-  const interior = campoInterior(bytes, largura, altura, origem);
-  // Margem da água: a grama para antes da margem, com uma borda contínua (não
-  // um bloqueio de célula).
-  const agua = campoAgua(celulas, origem);
-  const alturaCampo = campoAltura(celulas, opcoes.terrenos, {
-    origem,
-    yNivel1: opcoes.yNivel1,
-    niveis: opcoes.niveis,
-  });
-  const bloqueio = bloqueioGrama(celulas);
-  /** Y do plantio: o piso do terreno 2 cm abaixo, para a base não flutuar. */
-  const plantarEm = (x: number, z: number): number => alturaEm(alturaCampo, x, z) - 0.02;
-
-  const tufos = semearTufos(bytes, largura, altura, g, { densidade, interior, agua, bloqueio });
-  const cartoes = semearCartoes(bytes, largura, altura, g, { densidade, interior, agua, bloqueio });
-  const flores = semearFlores(bytes, largura, altura, f);
 
   const uniforms: Record<string, THREE.IUniform> = {
     // Do chão, por REFERÊNCIA: o splat sobe em `chao.atualizar` e a grama vê.
     tSplat: chao.tSplat ?? { value: null },
     tDetalhe: chao.tDetalhe ?? { value: null },
-    uChaoOrigem: chao.uChaoOrigem ?? { value: new THREE.Vector2(origem[0], origem[1]) },
-    uChaoTam: chao.uChaoTam ?? { value: new THREE.Vector2(largura, altura) },
+    uChaoOrigem: chao.uChaoOrigem ?? { value: new THREE.Vector2(0, 0) },
+    uChaoTam: chao.uChaoTam ?? { value: new THREE.Vector2(LARGURA, ALTURA) },
     // Vento: o `world.ts` troca estes três pelos objetos do vento das árvores.
     uVentoTime: { value: 0 },
     uVentoDir: { value: new THREE.Vector2(1, 0.18).normalize() },
@@ -721,11 +686,6 @@ export function criarGrama(
     uFlorB: { value: new THREE.Vector3(...(f.cores[1] ?? f.cores[0])) },
     uFlorC: { value: new THREE.Vector3(...(f.cores[2] ?? f.cores[0])) },
   };
-
-  // O chão compartilha a máscara pelo MESMO objeto de uniform (o `chao_view`
-  // já criou um 1×1 preto): trocar aqui o `.value` basta, sem recriar nada.
-  if (chao.tMascaraGrama) chao.tMascaraGrama.value = mascara;
-  else chao.tMascaraGrama = { value: mascara };
 
   /**
    * O patch comum às três camadas: declara, injeta e a normal para cima.
@@ -795,137 +755,142 @@ export function criarGrama(
   matFlor.name = 'flor';
   patch(matFlor, FLOR_VERTICE_DECL, FLOR_VERTICE_CODIGO, FLOR_FRAGMENTO_DECL, FLOR_FRAGMENTO_CODIGO, 'flor');
 
-  const grupo = new THREE.Group();
-  grupo.name = 'grama';
+  // Geometrias fixas: a lâmina/curva não depende da janela, só das matrizes.
+  const geoCartoes = geometriaCartao();
+  const geoTufos = geometriaCerdas(g.largura);
+  const geoFlores = geometriaFlor();
 
-  const posicao = new THREE.Vector3();
-  const quaternion = new THREE.Quaternion();
-  const escala = new THREE.Vector3();
-  const matriz = new THREE.Matrix4();
-  const eixoY = new THREE.Vector3(0, 1, 0);
-  /**
-   * Matriz da instância: põe em (x, y, z), gira em Y e escala. O `y` vem do
-   * campo de altura do terreno e entra AQUI, na posição — o deslocamento do
-   * shader (`transformed`) continua local, então vento, abertura e neve não
-   * mudam de escala com a altura do plantio.
-   */
-  const girar = (x: number, y: number, z: number, giro: number, sX: number, sY: number, sZ: number) => {
-    posicao.set(x, y, z);
-    quaternion.setFromAxisAngle(eixoY, giro);
-    escala.set(sX, sY, sZ);
-    matriz.compose(posicao, quaternion, escala);
-  };
+  const criar = (campos: CamposGrama, lote: LoteGrama, aplicarNoChao = true): Grama => {
+    const mascara = texturaMascara(campos.mascara, campos.largura, campos.altura);
 
-  // --- carpete (cartões) ---------------------------------------------------
-  const larguraCartao = g.cartao_largura * g.escala_cartao;
-  const alturaCartao = g.cartao_altura * g.escala_cartao;
-  const malhaCartoes = new THREE.InstancedMesh(
-    geometriaCartao(),
-    matCartao,
-    Math.max(1, cartoes.length)
-  );
-  malhaCartoes.count = cartoes.length;
-  malhaCartoes.name = 'cartoes';
-  malhaCartoes.castShadow = false;
-  // Recebe sol/árvore/objeto e a sombra de nuvem; não projeta (custo/alfa).
-  malhaCartoes.receiveShadow = true;
-  // As posições são fixas e o conjunto cobre o mapa inteiro: o culling por
-  // instância só gastaria CPU e erraria (a matriz não sai do lugar).
-  malhaCartoes.frustumCulled = false;
-  for (let i = 0; i < cartoes.length; i++) {
-    const c: Cartao = cartoes[i];
-    // Espelhar a largura em metade dos cartões dobra a variedade da textura
-    // (a mesma 128×128 serve sem repetir o padrão no olho).
-    const espelho = i % 2 === 0 ? 1 : -1;
-    // `orla` < 1 na fronteira do gramado: o painel de 1,05 unidade vira um tufo
-    // pequeno e a borda deixa de ler como recorte de billboard.
-    const w = Math.max(0.05, larguraCartao * c.escala * c.orla) * espelho;
-    const h = Math.max(0.02, alturaCartao * c.altura * c.orla);
-    girar(c.x, plantarEm(c.x, c.z), c.z, c.giro, w, h, Math.abs(w));
-    malhaCartoes.setMatrixAt(i, matriz);
-  }
-  malhaCartoes.instanceMatrix.needsUpdate = true;
-  grupo.add(malhaCartoes);
-
-  // --- cerdas ---------------------------------------------------------------
-  const alturaDe = (t: Tufo): number => {
-    // A escala da moita mapeia 0,8..1,25 na altura; fora dessa faixa grampeia
-    // (a orla encolhe DEPOIS, em `orla`, para o fio não ficar com altura cheia).
-    const u = Math.min(1, Math.max(0, (t.escala - 0.8) / 0.45));
-    return (g.altura[0] + (g.altura[1] - g.altura[0]) * u) * t.orla;
-  };
-  const malhaTufos = new THREE.InstancedMesh(
-    geometriaCerdas(g.largura),
-    matGrama,
-    Math.max(1, tufos.length)
-  );
-  malhaTufos.count = tufos.length;
-  malhaTufos.name = 'tufos';
-  malhaTufos.castShadow = false;
-  malhaTufos.receiveShadow = true;
-  malhaTufos.frustumCulled = false;
-  for (let i = 0; i < tufos.length; i++) {
-    const t = tufos[i];
-    girar(
-      t.x,
-      plantarEm(t.x, t.z),
-      t.z,
-      t.giro,
-      t.escala * t.orla,
-      Math.max(0.02, alturaDe(t)),
-      t.escala * t.orla
-    );
-    malhaTufos.setMatrixAt(i, matriz);
-  }
-  malhaTufos.instanceMatrix.needsUpdate = true;
-  grupo.add(malhaTufos);
-
-  // --- flores ---------------------------------------------------------------
-  const malhaFlores = new THREE.InstancedMesh(geometriaFlor(), matFlor, Math.max(1, flores.length));
-  malhaFlores.count = flores.length;
-  malhaFlores.name = 'flores';
-  malhaFlores.castShadow = false;
-  malhaFlores.receiveShadow = false;
-  malhaFlores.frustumCulled = false;
-  for (let i = 0; i < flores.length; i++) {
-    const fl = flores[i];
-    const s = Math.max(0.02, f.tamanho * fl.escala);
-    girar(fl.x, plantarEm(fl.x, fl.z), fl.z, fl.giro, s, s, s);
-    malhaFlores.setMatrixAt(i, matriz);
-  }
-  malhaFlores.instanceMatrix.needsUpdate = true;
-  grupo.add(malhaFlores);
-
-  // --- atualização ---------------------------------------------------------
-
-  let estacaoAtual = -1;
-  const atualizar = (estacao: number, clima: EstadoClima | null): void => {
-    const total = g.cores.length;
-    const est = Number.isFinite(estacao) ? Math.min(total - 1, Math.max(0, Math.floor(estacao))) : 0;
-    if (est !== estacaoAtual) {
-      estacaoAtual = est;
-      const [a, b] = g.cores[est];
-      (uniforms.uGramaA.value as THREE.Vector3).set(a[0], a[1], a[2]);
-      (uniforms.uGramaB.value as THREE.Vector3).set(b[0], b[1], b[2]);
+    // O chão compartilha a máscara pelo MESMO objeto de uniform (o `chao_view`
+    // já criou um 1×1 preto): trocar aqui o `.value` basta, sem recriar nada.
+    if (aplicarNoChao) {
+      if (chao.tMascaraGrama) chao.tMascaraGrama.value = mascara;
+      else chao.tMascaraGrama = { value: mascara };
     }
-    // Flores: só na primavera (estação 0) e nunca com neve no ar — a neve já
-    // chega no splat, mas uma flor branca abrindo no meio da nevada seria
-    // mentira. Fora disso o `uFlor` zera e o triângulo colapsa.
-    const neveAgora = clima && Number.isFinite(clima.neve) ? Math.max(0, clima.neve) : 0;
-    uniforms.uFlor.value = est === 0 && neveAgora < 0.15 ? 1 : 0;
+
+    const grupo = new THREE.Group();
+    grupo.name = 'grama';
+
+    const malhaCartoes = new THREE.InstancedMesh(geoCartoes, matCartao, Math.max(1, lote.cartoes));
+    malhaCartoes.count = lote.cartoes;
+    malhaCartoes.name = 'cartoes';
+    malhaCartoes.castShadow = false;
+    // Recebe sol/árvore/objeto e a sombra de nuvem; não projeta (custo/alfa).
+    malhaCartoes.receiveShadow = true;
+    // As posições são fixas e o conjunto cobre o mapa inteiro: o culling por
+    // instância só gastaria CPU e erraria (a matriz não sai do lugar).
+    malhaCartoes.frustumCulled = false;
+    malhaCartoes.instanceMatrix = new THREE.InstancedBufferAttribute(lote.matrizesCartoes, 16);
+    grupo.add(malhaCartoes);
+
+    const malhaTufos = new THREE.InstancedMesh(geoTufos, matGrama, Math.max(1, lote.tufos));
+    malhaTufos.count = lote.tufos;
+    malhaTufos.name = 'tufos';
+    malhaTufos.castShadow = false;
+    malhaTufos.receiveShadow = true;
+    malhaTufos.frustumCulled = false;
+    malhaTufos.instanceMatrix = new THREE.InstancedBufferAttribute(lote.matrizesTufos, 16);
+    grupo.add(malhaTufos);
+
+    const malhaFlores = new THREE.InstancedMesh(geoFlores, matFlor, Math.max(1, lote.flores));
+    malhaFlores.count = lote.flores;
+    malhaFlores.name = 'flores';
+    malhaFlores.castShadow = false;
+    malhaFlores.receiveShadow = false;
+    malhaFlores.frustumCulled = false;
+    malhaFlores.instanceMatrix = new THREE.InstancedBufferAttribute(lote.matrizesFlores, 16);
+    grupo.add(malhaFlores);
+
+    // --- atualização -------------------------------------------------------
+
+    let estacaoAtual = -1;
+    const atualizar = (estacao: number, clima: EstadoClima | null): void => {
+      const total = g.cores.length;
+      const est = Number.isFinite(estacao) ? Math.min(total - 1, Math.max(0, Math.floor(estacao))) : 0;
+      if (est !== estacaoAtual) {
+        estacaoAtual = est;
+        const [a, b] = g.cores[est];
+        (uniforms.uGramaA.value as THREE.Vector3).set(a[0], a[1], a[2]);
+        (uniforms.uGramaB.value as THREE.Vector3).set(b[0], b[1], b[2]);
+      }
+      // Flores: só na primavera (estação 0) e nunca com neve no ar — a neve já
+      // chega no splat, mas uma flor branca abrindo no meio da nevada seria
+      // mentira. Fora disso o `uFlor` zera e o triângulo colapsa.
+      const neveAgora = clima && Number.isFinite(clima.neve) ? Math.max(0, clima.neve) : 0;
+      uniforms.uFlor.value = est === 0 && neveAgora < 0.15 ? 1 : 0;
+    };
+
+    // Estado inicial (primavera): a grama já nasce colorida antes do primeiro
+    // quadro, igual ao chão, que começa com a tinta da primavera.
+    atualizar(0, null);
+
+    const dispose = (): void => {
+      // Geometria/materiais/textura são do SISTEMA (a cena inteira); aqui só
+      // a máscara e os buffers de instância desta janela morrem.
+      mascara.dispose();
+      malhaCartoes.dispose();
+      malhaTufos.dispose();
+      malhaFlores.dispose();
+    };
+
+    return {
+      mesh: grupo,
+      mascara,
+      atualizar,
+      uniforms,
+      tufos: lote.tufos,
+      cartoes: lote.cartoes,
+      flores: lote.flores,
+      dispose,
+    };
   };
 
-  // Estado inicial (primavera): a grama já nasce colorida antes do primeiro
-  // quadro, igual ao chão, que começa com a tinta da primavera.
-  atualizar(0, null);
+  return { uniforms, criar };
+}
 
-  return {
-    mesh: grupo,
-    mascara,
-    atualizar,
-    uniforms,
-    tufos: tufos.length,
-    cartoes: cartoes.length,
-    flores: flores.length,
-  };
+/**
+ * A GRAMA DE UMA JANELA, com o sistema já dado: máscara + os três
+ * `InstancedMesh` sobre as matrizes prontas. É o que a pré-construção usa.
+ */
+export function criarGramaDoLote(
+  sistema: SistemaGrama,
+  campos: CamposGrama,
+  lote: LoteGrama,
+  aplicarNoChao = false
+): Grama {
+  return sistema.criar(campos, lote, aplicarNoChao);
+}
+
+/**
+ * Cria a grama da cena (compatível com a chamada antiga): prepara os campos,
+ * semeia, e monta um sistema próprio. O jogo em chunks usa o sistema
+ * compartilhado (`criarSistemaGrama` + `criarGramaDoLote`).
+ *
+ * `celulas` é o mapa de símbolos (`cena.mundo.celulas` / `mundo.celulas`);
+ * `chao` são os uniforms VIVOS do `chao_view` (splat, canto e tamanho do mundo
+ * entram por referência — nada é copiado) e recebe de volta a máscara em
+ * `tMascaraGrama`. `cfg` é o `dados/superficie.json` inteiro (seção `visual`).
+ */
+export function criarGrama(
+  celulas: string[],
+  chao: ChaoUniforms,
+  cfg: unknown,
+  nuvens?: NuvensUniforms,
+  opcoes: GramaOpcoes = {}
+): Grama {
+  const g = lerGrama(cfg);
+  // O canto do mundo vem do chão: a máscara e o splat têm de cair no mesmo
+  // lugar, senão a grama abre caminho no lugar errado.
+  const origem = origemDoChao(chao, g.origem);
+  const campos = prepararCamposGrama(celulas, {
+    origem,
+    terrenos: opcoes.terrenos,
+    yNivel1: opcoes.yNivel1,
+    niveis: opcoes.niveis,
+  });
+  const lote = instanciarGrama(campos, cfg);
+  const sistema = criarSistemaGrama(chao, cfg, nuvens);
+  return sistema.criar(campos, lote, true);
 }

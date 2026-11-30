@@ -1,0 +1,228 @@
+/**
+ * GRAMA — O LOTE DE INSTÂNCIAS (lado puro, sem `three`).
+ *
+ * O semeio da grama era a etapa mais caro do shift: campos de densidade/altura
+ * (4×4 amostras por célula) e ~114 mil instâncias (cartões + cerdas + flores).
+ * Aqui ele fica PURO e destacado da camada de desenho:
+ *
+ * 1. `prepararCamposGrama` monta a máscara e os quatro campos que o semeio lê.
+ * 2. `instanciarGrama` semeia as três camadas e devolve as MATRIZES de
+ *    instância já compostas em `Float32Array` (coluna a coluna, o mesmo layout
+ *    do `InstancedBufferAttribute` do three).
+ *
+ * Por que matrizes puras: o mesmo lote pode ser calculado num Worker (fora do
+ * quadro) e a camada de desenho só embrulha os buffers num `InstancedMesh`.
+ * Nada aqui usa DOM, `three` ou `Math.random`; a semente é fixa e a mesma
+ * janela dá sempre as mesmas matrizes — a grama não pisca no streaming.
+ */
+
+import {
+  alturaEm,
+  bloqueioGrama,
+  campoAgua,
+  campoAltura,
+  campoDensidade,
+  campoInterior,
+  lerFlor,
+  lerGrama,
+  mascaraGrama,
+  medidasDe,
+  semearCartoes,
+  semearFlores,
+  semearTufos,
+  type Campo,
+  type Cartao,
+  type Flor,
+  type Tufo,
+} from './vegetacao';
+
+/** O que a cena sabe do terreno além das células (2026-11-30). */
+export interface GramaOpcoes {
+  /** Legenda `terrenos.json`: dá a `altura` (em níveis) de cada símbolo. */
+  terrenos?: unknown;
+  /** Y do nível 1 (chão andável). A cena detalhada tem 0; a gerada, 0,4. */
+  yNivel1?: number;
+  /**
+   * Nível por célula (linhas `z`) da janela procedural. Vence a legenda: uma
+   * célula `,` pode estar no nível 1 ou 8, e a grama precisa nascer no piso
+   * certo. Mar (0) fica sem dado.
+   */
+  niveis?: number[][];
+}
+
+/** O que o semeio precisa do mapa: máscara + campos contínuos. */
+export interface CamposGrama {
+  largura: number;
+  altura: number;
+  /** Canto de MUNDO do canto local `[0,0]` (o mesmo do chão). */
+  origem: [number, number];
+  /** 1 byte por célula: 255 onde a célula é grama. */
+  mascara: Uint8Array;
+  /** 1 byte por célula: água/rocha/areia/vau, onde nem a franja nasce. */
+  bloqueio: Uint8Array;
+  densidade: Campo;
+  interior: Campo;
+  agua: Campo;
+  alturaCampo: Campo;
+}
+
+/** Quatro buffers de matriz (n × 16) e as contagens de cada camada. */
+export interface LoteGrama {
+  matrizesCartoes: Float32Array;
+  cartoes: number;
+  matrizesTufos: Float32Array;
+  tufos: number;
+  matrizesFlores: Float32Array;
+  flores: number;
+}
+
+/** Opções do preparo dos campos (o necessário para semear no piso certo). */
+export interface OpcoesCamposGrama extends GramaOpcoes {
+  /** Canto de mundo do canto local `[0,0]`; padrão `X0, Z0`. */
+  origem?: [number, number];
+}
+
+/**
+ * Máscara + campos de borda/água/altura de uma janela. É a metade "dados" do
+ * `criarGrama`: o preparo pode rodar num Worker e o resultado (buffers
+ * tipados) atravessa para a thread principal sem tocar no desenho.
+ */
+export function prepararCamposGrama(
+  celulas: string[],
+  opcoes: OpcoesCamposGrama = {}
+): CamposGrama {
+  const { largura, altura } = medidasDe(celulas);
+  const [x0, z0] = opcoes.origem ?? [0, 0];
+  const origem: [number, number] = [x0, z0];
+  const bytes = mascaraGrama(celulas);
+  return {
+    largura,
+    altura,
+    origem,
+    mascara: bytes.length ? bytes : new Uint8Array(1),
+    bloqueio: bloqueioGrama(celulas),
+    densidade: campoDensidade(bytes, largura, altura, origem),
+    interior: campoInterior(bytes, largura, altura, origem),
+    agua: campoAgua(celulas, origem),
+    alturaCampo: campoAltura(celulas, opcoes.terrenos, {
+      origem,
+      yNivel1: opcoes.yNivel1,
+      niveis: opcoes.niveis,
+    }),
+  };
+}
+
+/** Composição de matriz coluna a coluna, igual a `Matrix4.compose`. */
+function compor(
+  out: Float32Array,
+  i: number,
+  x: number,
+  y: number,
+  z: number,
+  giro: number,
+  sX: number,
+  sY: number,
+  sZ: number
+): void {
+  const c = Math.cos(giro);
+  const s = Math.sin(giro);
+  const o = i * 16;
+  out[o] = sX * c;
+  out[o + 1] = 0;
+  out[o + 2] = -sX * s;
+  out[o + 3] = 0;
+  out[o + 4] = 0;
+  out[o + 5] = sY;
+  out[o + 6] = 0;
+  out[o + 7] = 0;
+  out[o + 8] = sZ * s;
+  out[o + 9] = 0;
+  out[o + 10] = sZ * c;
+  out[o + 11] = 0;
+  out[o + 12] = x;
+  out[o + 13] = y;
+  out[o + 14] = z;
+  out[o + 15] = 1;
+}
+
+/**
+ * Semeia as três camadas e devolve as matrizes prontas. Mesmas contas do
+ * `criarGrama` (a ordem dos elementos e a semente são as mesmas), só que sem
+ * `InstancedMesh` — o desenho só copia o buffer.
+ */
+export function instanciarGrama(campos: CamposGrama, cfg: unknown): LoteGrama {
+  const g = lerGrama(cfg);
+  const f = lerFlor(cfg);
+  const origem = campos.origem;
+  g.origem = origem;
+  f.origem = origem;
+
+  const extras = {
+    densidade: campos.densidade,
+    interior: campos.interior,
+    agua: campos.agua,
+    bloqueio: campos.bloqueio,
+  };
+  const tufos = semearTufos(campos.mascara, campos.largura, campos.altura, g, extras);
+  const cartoes = semearCartoes(campos.mascara, campos.largura, campos.altura, g, extras);
+  const flores = semearFlores(campos.mascara, campos.largura, campos.altura, f);
+
+  const plantarEm = (x: number, z: number): number => alturaEm(campos.alturaCampo, x, z) - 0.02;
+
+  // --- carpete -------------------------------------------------------------
+  const larguraCartao = g.cartao_largura * g.escala_cartao;
+  const alturaCartao = g.cartao_altura * g.escala_cartao;
+  const matrizesCartoes = new Float32Array(cartoes.length * 16);
+  for (let i = 0; i < cartoes.length; i++) {
+    const c: Cartao = cartoes[i];
+    // Espelhar a largura em metade dos cartões dobra a variedade da textura
+    // (a mesma 128×128 serve sem repetir o padrão no olho).
+    const espelho = i % 2 === 0 ? 1 : -1;
+    // `orla` < 1 na fronteira do gramado: o painel de 1,05 unidade vira um tufo
+    // pequeno e a borda deixa de ler como recorte de billboard.
+    const w = Math.max(0.05, larguraCartao * c.escala * c.orla) * espelho;
+    const h = Math.max(0.02, alturaCartao * c.altura * c.orla);
+    compor(matrizesCartoes, i, c.x, plantarEm(c.x, c.z), c.z, c.giro, w, h, Math.abs(w));
+  }
+
+  // --- cerdas --------------------------------------------------------------
+  const alturaDe = (t: Tufo): number => {
+    // A escala da moita mapeia 0,8..1,25 na altura; fora dessa faixa grampeia
+    // (a orla encolhe DEPOIS, em `orla`, para o fio não ficar com altura cheia).
+    const u = Math.min(1, Math.max(0, (t.escala - 0.8) / 0.45));
+    return (g.altura[0] + (g.altura[1] - g.altura[0]) * u) * t.orla;
+  };
+  const matrizesTufos = new Float32Array(tufos.length * 16);
+  for (let i = 0; i < tufos.length; i++) {
+    const t: Tufo = tufos[i];
+    const escala = t.escala * t.orla;
+    compor(
+      matrizesTufos,
+      i,
+      t.x,
+      plantarEm(t.x, t.z),
+      t.z,
+      t.giro,
+      escala,
+      Math.max(0.02, alturaDe(t)),
+      escala
+    );
+  }
+
+  // --- flores --------------------------------------------------------------
+  const matrizesFlores = new Float32Array(flores.length * 16);
+  for (let i = 0; i < flores.length; i++) {
+    const fl: Flor = flores[i];
+    const s = Math.max(0.02, f.tamanho * fl.escala);
+    compor(matrizesFlores, i, fl.x, plantarEm(fl.x, fl.z), fl.z, fl.giro, s, s, s);
+  }
+
+  return {
+    matrizesCartoes,
+    cartoes: cartoes.length,
+    matrizesTufos,
+    tufos: tufos.length,
+    matrizesFlores,
+    flores: flores.length,
+  };
+}

@@ -279,12 +279,11 @@ const FRAGMENTO_COR = `#include <color_fragment>
  * `chao_view.ts`: splat, detalhe, canto e tamanho entram por REFERÊNCIA — o
  * upload do splat continua sendo um só.
  */
-export function criarRelevo(
-  fonte: THREE.Mesh | THREE.InstancedMesh,
+export function criarMaterialRelevo(
   chao: ChaoUniforms,
   cfg: unknown,
   nuvens?: NuvensUniforms
-): Relevo {
+): THREE.Material {
   const v = volumeDe(cfg);
   const origem = origemDoChao(chao);
   const bordaN = bordaUniforme(v.neve_borda);
@@ -352,7 +351,24 @@ export function criarRelevo(
   };
   const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
   mat.customProgramCacheKey = () => `${chaveAnterior}|relevo`;
+  return mat;
+}
 
+/**
+ * Cria a casca de relevo em cima de `fonte` (o `InstancedMesh` do chão, na cena
+ * detalhada, ou o `Mesh` do terreno gerado). `chao` são os uniforms VIVOS do
+ * `chao_view.ts`: splat, detalhe, canto e tamanho entram por REFERÊNCIA — o
+ * upload do splat continua sendo um só. `material` permite que os 25 chunks do
+ * terreno compartilhem o MESMO material (o programa e os uniforms são um só).
+ */
+export function criarRelevo(
+  fonte: THREE.Mesh | THREE.InstancedMesh,
+  chao: ChaoUniforms,
+  cfg: unknown,
+  nuvens?: NuvensUniforms,
+  material?: THREE.Material
+): Relevo {
+  const mat = material ?? criarMaterialRelevo(chao, cfg, nuvens);
   const mesh = duplicar(fonte, mat);
 
   const atualizar = (_s?: unknown): void => {

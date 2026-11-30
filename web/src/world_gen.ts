@@ -167,6 +167,13 @@ export interface OpcoesTerreno {
   saia?: boolean;
   /** Chão de fundo sob a grade (idem: o mapa fixo fecha por baixo). */
   fundo?: boolean;
+  /**
+   * Recorte da grade, em coordenadas LOCAIS `[0..largura)` — o streaming em
+   * chunks constrói um pedaço por vez (1 chunk = 16×16) para fatiar o custo.
+   * As paredes continuam consultando o mapa INTEIRO e as bordas do mapa, não
+   * as do recorte: pedaços vizinhos encaixam sem emenda.
+   */
+  regiao?: { x0: number; z0: number; largura: number; altura: number };
 }
 
 /**
@@ -185,6 +192,11 @@ export function construirTerreno(mundo: Mundo, opcoes: OpcoesTerreno = {}): Terr
   const oz = origem[1];
   const saia = opcoes.saia !== false;
   const fundo = opcoes.fundo !== false;
+  const regiao = opcoes.regiao;
+  const rx0 = regiao ? Math.max(0, Math.floor(regiao.x0)) : 0;
+  const rz0 = regiao ? Math.max(0, Math.floor(regiao.z0)) : 0;
+  const rx1 = regiao ? Math.min(mundo.largura, rx0 + Math.max(0, Math.floor(regiao.largura))) : mundo.largura;
+  const rz1 = regiao ? Math.min(mundo.alturaGrade, rz0 + Math.max(0, Math.floor(regiao.altura))) : mundo.alturaGrade;
   const pos: number[] = [];
   const nor: number[] = [];
   const cor: number[] = [];
@@ -216,9 +228,9 @@ export function construirTerreno(mundo: Mundo, opcoes: OpcoesTerreno = {}): Terr
     return mundo.altura({ x: cx, y: cz }) * ALTURA_NIVEL;
   };
 
-  for (let cz = 0; cz < mundo.alturaGrade; cz++) {
+  for (let cz = rz0; cz < rz1; cz++) {
     const linha = mundo.celulas[cz] ?? '';
-    for (let cx = 0; cx < mundo.largura; cx++) {
+    for (let cx = rx0; cx < rx1; cx++) {
       const chave = linha[cx] ?? ',';
       const h = mundo.altura({ x: cx, y: cz }) * ALTURA_NIVEL;
       const x0 = ox + cx;

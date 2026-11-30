@@ -33,6 +33,124 @@ function exigirChunk(v: number, nome: string): void {
   }
 }
 
+/** Quantos chunks a janela andou em um eixo, e onde ela ficou. */
+export interface DeslizeJanela {
+  origemX: number;
+  origemZ: number;
+  /** Deslocamento em CÉLULAS (positivo = a janela andou para +x/+z). */
+  dx: number;
+  dz: number;
+  mudou: boolean;
+}
+
+/**
+ * A REGRA DO STREAMING, pura: dada a origem da janela e a posição LOCAL do
+ * jogador (em células), devolve o próximo canto e o deslocamento, andando um
+ * chunk por vez e no máximo 8 passos por eixo. É esta função que `atualizar`
+ * aplica e que a pré-construção usa para prever a janela seguinte — as duas
+ * não podem divergir, então existe uma só.
+ */
+export function deslizarJanela(
+  origemX: number,
+  origemZ: number,
+  localX: number,
+  localZ: number,
+  margem = 16
+): DeslizeJanela {
+  let ox = origemX;
+  let oz = origemZ;
+  let px = localX;
+  let pz = localZ;
+  let dx = 0;
+  let dz = 0;
+
+  for (let passo = 0; passo < PASSOS_POR_EIXO; passo++) {
+    if (px < margem && ox > ORIGEM_MINIMA) {
+      ox -= TAMANHO_CHUNK;
+      px += TAMANHO_CHUNK;
+      dx -= TAMANHO_CHUNK;
+    } else if (px > LARGURA_JANELA - margem && ox < ORIGEM_MAXIMA_X) {
+      ox += TAMANHO_CHUNK;
+      px -= TAMANHO_CHUNK;
+      dx += TAMANHO_CHUNK;
+    } else {
+      break;
+    }
+  }
+  for (let passo = 0; passo < PASSOS_POR_EIXO; passo++) {
+    if (pz < margem && oz > ORIGEM_MINIMA) {
+      oz -= TAMANHO_CHUNK;
+      pz += TAMANHO_CHUNK;
+      dz -= TAMANHO_CHUNK;
+    } else if (pz > ALTURA_JANELA - margem && oz < ORIGEM_MAXIMA_Z) {
+      oz += TAMANHO_CHUNK;
+      pz -= TAMANHO_CHUNK;
+      dz += TAMANHO_CHUNK;
+    } else {
+      break;
+    }
+  }
+
+  return { origemX: ox, origemZ: oz, dx, dz, mudou: dx !== 0 || dz !== 0 };
+}
+
+/** A janela que vai valer quando o jogador cruzar a borda. */
+export interface AproximacaoJanela {
+  origem: [number, number];
+  dx: number;
+  dz: number;
+}
+
+/**
+ * PRÉ-CONSTRUÇÃO: a janela que VAI valer quando o jogador cruzar a margem, sem
+ * esperar o cruzamento. `distancia` é a antecedência em células (24 = 5,7 s de
+ * caminhada a 4,2 unidade/s) e `dir` é o deslocamento do corpo no último quadro
+ * (em células), que evita preparar a borda errada quando ele está no miolo.
+ *
+ * Escolhe UM eixo: o de menor distância até o disparo, entre os eixos em que o
+ * corpo está andando na direção daquela borda. Um corpo que atravessa duas
+ * bordas no mesmo quadro (canto) não é previsto — o shift cai no fallback, o
+ * que é raro e não erra o desenho.
+ */
+export function preverAproximacao(
+  origemX: number,
+  origemZ: number,
+  localX: number,
+  localZ: number,
+  distancia = 24,
+  margem = 16,
+  dir: { x: number; z: number } = { x: 0, z: 0 }
+): AproximacaoJanela {
+  const d = Math.max(0, Math.min(distancia, LARGURA_JANELA / 2));
+  const oeste = localX - margem;
+  const leste = LARGURA_JANELA - margem - localX;
+  const norte = localZ - margem;
+  const sul = ALTURA_JANELA - margem - localZ;
+
+  let dx = 0;
+  let dz = 0;
+  let escolha = Infinity;
+  if (dir.x < -1e-4 && oeste >= 0 && oeste <= d && origemX > ORIGEM_MINIMA && oeste < escolha) {
+    dx = -TAMANHO_CHUNK;
+    escolha = oeste;
+  }
+  if (dir.x > 1e-4 && leste >= 0 && leste <= d && origemX < ORIGEM_MAXIMA_X && leste < escolha) {
+    dx = TAMANHO_CHUNK;
+    escolha = leste;
+  }
+  if (dir.z < -1e-4 && norte >= 0 && norte <= d && origemZ > ORIGEM_MINIMA && norte < escolha) {
+    dz = -TAMANHO_CHUNK;
+    dx = 0;
+    escolha = norte;
+  }
+  if (dir.z > 1e-4 && sul >= 0 && sul <= d && origemZ < ORIGEM_MAXIMA_Z && sul < escolha) {
+    dz = TAMANHO_CHUNK;
+    dx = 0;
+    escolha = sul;
+  }
+  return { origem: [origemX + dx, origemZ + dz], dx, dz };
+}
+
 export class GerenciadorJanela {
   readonly semente: number;
   private origemX: number;
@@ -68,20 +186,60 @@ export class GerenciadorJanela {
    * borda, andando um chunk por vez. Devolve `true` se a janela mudou.
    */
   atualizar(localX: number, localZ: number, margem = 16): boolean {
-    const dx = this.deslizarEixo(localX, margem, true);
-    const dz = this.deslizarEixo(localZ, margem, false);
-    const mudou = dx !== 0 || dz !== 0;
+    const deslize = deslizarJanela(this.origemX, this.origemZ, localX, localZ, margem);
 
-    if (mudou) {
+    if (deslize.mudou) {
+      this.origemX = deslize.origemX;
+      this.origemZ = deslize.origemZ;
       this.janela = gerarJanela(this.origemX, this.origemZ, this.semente);
-      this.deslocamentoX = dx;
-      this.deslocamentoZ = dz;
+      this.deslocamentoX = deslize.dx;
+      this.deslocamentoZ = deslize.dz;
     } else {
       this.deslocamentoX = 0;
       this.deslocamentoZ = 0;
     }
 
-    return mudou;
+    return deslize.mudou;
+  }
+
+  /**
+   * A janela que `atualizar` escolheria AGORA, sem gerar nem mudar nada. É a
+   * mesma regra (`deslizarJanela`), então a pré-construção pode apostar nela.
+   */
+  prever(localX: number, localZ: number, margem = 16): DeslizeJanela {
+    return deslizarJanela(this.origemX, this.origemZ, localX, localZ, margem);
+  }
+
+  /** A janela que VAI valer quando o jogador se aproximar da borda. */
+  aproximacao(
+    localX: number,
+    localZ: number,
+    distancia = 24,
+    margem = 16,
+    dir: { x: number; z: number } = { x: 0, z: 0 }
+  ): AproximacaoJanela {
+    return preverAproximacao(this.origemX, this.origemZ, localX, localZ, distancia, margem, dir);
+  }
+
+  /**
+   * Troca a janela por uma já preparada (pré-construção). Só aceita o mapa se
+   * a origem for EXATAMENTE a que a regra do streaming pede agora; senão
+   * devolve `false` e o chamador cai no `atualizar` síncrono. O `mapa` vira o
+   * `mapa` do gerenciador (o mesmo objeto que a cena já desenhou).
+   */
+  aplicarPrevisto(mapa: MapaGerado, localX: number, localZ: number, margem = 16): boolean {
+    const deslize = deslizarJanela(this.origemX, this.origemZ, localX, localZ, margem);
+    if (!deslize.mudou) return false;
+    if (mapa.semente !== this.semente) return false;
+    if (mapa.origem[0] !== deslize.origemX || mapa.origem[1] !== deslize.origemZ) return false;
+    if (mapa.largura !== LARGURA_JANELA || mapa.altura !== ALTURA_JANELA) return false;
+
+    this.origemX = deslize.origemX;
+    this.origemZ = deslize.origemZ;
+    this.janela = mapa;
+    this.deslocamentoX = deslize.dx;
+    this.deslocamentoZ = deslize.dz;
+    return true;
   }
 
   /** Move a janela em chunks (debug). A origem fica limitada ao mundo. */
@@ -124,40 +282,5 @@ export class GerenciadorJanela {
       x: pos.x - this.deslocamentoX * 32,
       y: pos.y - this.deslocamentoZ * 32,
     };
-  }
-
-  /** Um eixo por vez, no máximo 8 chunks — borda do mundo não trava o laço. */
-  private deslizarEixo(local: number, margem: number, eixoX: boolean): number {
-    const tamanho = eixoX ? LARGURA_JANELA : ALTURA_JANELA;
-    let posicao = local;
-    let delta = 0;
-
-    for (let passo = 0; passo < PASSOS_POR_EIXO; passo++) {
-      if (posicao < margem && this.podeDeslocar(eixoX, -1)) {
-        this.aplicar(eixoX, -TAMANHO_CHUNK);
-        posicao += TAMANHO_CHUNK;
-        delta -= TAMANHO_CHUNK;
-      } else if (posicao > tamanho - margem && this.podeDeslocar(eixoX, 1)) {
-        this.aplicar(eixoX, TAMANHO_CHUNK);
-        posicao -= TAMANHO_CHUNK;
-        delta += TAMANHO_CHUNK;
-      } else {
-        break;
-      }
-    }
-
-    return delta;
-  }
-
-  private podeDeslocar(eixoX: boolean, direcao: -1 | 1): boolean {
-    if (eixoX) {
-      return direcao < 0 ? this.origemX > ORIGEM_MINIMA : this.origemX < ORIGEM_MAXIMA_X;
-    }
-    return direcao < 0 ? this.origemZ > ORIGEM_MINIMA : this.origemZ < ORIGEM_MAXIMA_Z;
-  }
-
-  private aplicar(eixoX: boolean, delta: number): void {
-    if (eixoX) this.origemX += delta;
-    else this.origemZ += delta;
   }
 }
