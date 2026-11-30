@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { NuvensUniforms } from './nuvens';
+import type { Chao } from './chao_view';
 
 /** Uniformes do rio: `uTime` anima e `uLuz` é a luz do relógio (o shader não é iluminado). */
 export interface WaterUniforms {
@@ -40,6 +41,8 @@ export interface World {
   sunDir: THREE.Vector3;
   /** Máscara de nuvem (opcional: o gerador ainda não tem). */
   nuvens?: NuvensUniforms;
+  /** Camada de desenho do chão (detalhe + splat + tinta sazonal). */
+  chao?: Chao;
   start: [number, number];
   updateSun(focus: THREE.Vector3): void;
   setWolfAt(x: number, z: number): void;

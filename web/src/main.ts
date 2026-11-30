@@ -21,6 +21,7 @@ import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
+import { Superficie, type CopaCenario } from './sim/superficie';
 import acoesJson from './data/acoes.json';
 import adversarioJson from './data/adversario.json';
 import gestosJson from './data/gestos.json';
@@ -30,9 +31,14 @@ import calendarioJson from './data/calendario.json';
 import climaJson from './data/clima.json';
 import particulasJson from './data/particulas.json';
 import terrenosJson from './data/terrenos.json';
+import superficieJson from './data/superficie.json';
 
 const FIXED = 1 / 60;
 const PX = 32;
+// Passo da superfície do chão (o mesmo 0,1 s do plano de clima).
+const PASSO_SUPERFICIE = 0.1;
+// Distância andada entre dois carimbos de pisada (unidades de mundo).
+const CARIMBO_PISADA = 0.35;
 // A cena detalhada do Godot tem o topo do solo em y=0 (o mundo da sim usa
 // níveis, mas o export já está no espaço visual local).
 const GROUND_Y = 0;
@@ -65,6 +71,9 @@ let overlays: Overlays | null = null;
 let vento: Vento | null = null;
 let agua: ReturnType<typeof aguaMapa> | null = null;
 let aguaAcc = 0;
+let superficie: Superficie | null = null;
+let superficieAcc = 0;
+let ultimoCarimbo: Vec2 | null = null;
 let waterView: WaterView | null = null;
 let pathView: PathView | null = null;
 let advView: THREE.Group | null = null;
@@ -492,6 +501,35 @@ function loop(now: number): void {
     const et = tempo.estado();
     climaAgora = clima.atualizar(et);
     ceu.atualizar(et, climaAgora, rig.focus, dt);
+    if (superficie) {
+      // A superfície anda em SEGUNDOS DE JOGO (o `fator` e o acelerador já
+      // entram aqui, como no relógio). Passo fixo de 0,1 s com teto de 3 por
+      // quadro; o que sobra vira UM passo agregado, senão em 1× o chão andaria
+      // a 30% do tempo e em 1000× quase parado.
+      superficieAcc += dt * tempo.fator * tempo.velocidade;
+      let passos = 0;
+      while (superficieAcc >= PASSO_SUPERFICIE && passos < 3) {
+        superficie.passo(PASSO_SUPERFICIE, climaAgora, et.estacao);
+        superficieAcc -= PASSO_SUPERFICIE;
+        passos++;
+      }
+      if (superficieAcc > 0) {
+        superficie.passo(superficieAcc, climaAgora, et.estacao);
+        superficieAcc = 0;
+      }
+      // Pisada: carimba a cada 0,35 unidade andada na superfície (o raio do
+      // disco é 0,4, então os carimbos se sobrepõem de propósito: o rastro
+      // fica contínuo; o que se evita é carimbar todo quadro parado).
+      if (corpo.camada === 'superficie') {
+        const w = localDe(corpo.pos);
+        const ult = ultimoCarimbo;
+        if (!ult || Math.hypot(w.x - ult.x, w.y - ult.y) > CARIMBO_PISADA) {
+          superficie.pisar(w.x, w.y);
+          ultimoCarimbo = { x: w.x, y: w.y };
+        }
+      }
+      world.chao?.atualizar(superficie, climaAgora, et.estacao);
+    }
   }
   pathView?.rotateMarker(time);
   overlays?.update(corpo, adv, alvos, time, (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }), () => GROUND_Y);
@@ -675,6 +713,27 @@ async function boot(): Promise<void> {
     cena = await loadCena();
     world = await buildWorld(scene, cena);
     mundo = Mundo.criar(cena.mundo as unknown as MundoDados, terrenosJson as unknown as Terrenos);
+    // Superfície do chão (C4): as copas da cena dão a exposição estática da
+    // neve (sob copa acumula menos) e a grade nasce na mesma resolução do
+    // splat. O campo `copa` da cena está em px (46), então o raio em unidades
+    // é (copa/32)/2, com 15% de folga na borda.
+    const copas: CopaCenario[] = [];
+    for (const o of mundo.objetos) {
+      if (o.tipo !== 'arvore') continue;
+      const copa = Number((o as { copa?: number }).copa ?? 0);
+      if (!(copa > 0)) continue;
+      copas.push({
+        x: X0 + o.celula[0] + 0.5,
+        z: Z0 + o.celula[1] + 0.5,
+        raio: (copa / PX / 2) * 1.15,
+      });
+    }
+    superficie = new Superficie(superficieJson as never, {
+      largura: mundo.largura,
+      altura: mundo.alturaGrade,
+      celulas: mundo.celulas,
+      copas,
+    });
     corpo = new Corpo(acoesJson as unknown as Defs);
     const inicio = mundo.centro({ x: cena.mundo.inicio[0], y: cena.mundo.inicio[1] });
     corpo.pos = { ...inicio };
@@ -721,6 +780,8 @@ async function boot(): Promise<void> {
       clima,
       ceu,
       particulas,
+      superficie,
+      chao: world.chao,
       get cameraAuto() {
         return cameraAuto;
       },

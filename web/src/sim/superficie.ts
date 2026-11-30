@@ -1,0 +1,521 @@
+/**
+ * SUPERFÍCIE DO CHÃO — LÓGICA PURA (fatia C4 do plano de clima).
+ *
+ * Uma grade própria, na mesma resolução do splat do chão (`resolucao` texels
+ * por célula do mapa), com quatro canais escritos pela simulação:
+ *
+ * | canal | nome | o que significa |
+ * | R | neve | profundidade de neve (0–1) |
+ * | G | umidade | chão molhado (chuva, degelo) |
+ * | B | serapilheira | folhas no chão, por estação |
+ * | A | pegada | o que foi pisado: terra na grama, trilha na neve |
+ *
+ * A textura é RGBA (`Uint8Array`, byte = round(valor·255)) e é escrita linha a
+ * linha, j crescente. O texel (i,j) cai no ponto de mundo
+ * `x = X0 + (i+0,5)/res`, `z = Z0 + (j+0,5)/res`; o shader amostra por UV
+ * `((xz − origem) / tamanho)` com `flipY = false`, então a posição confere.
+ *
+ * PURO, como o resto da `sim/`: sem DOM, sem `three`, sem `Math.random`, sem
+ * relógio real. O `passo` recebe `dt` em SEGUNDOS DE JOGO (já multiplicado pelo
+ * acelerador) e o clima como estado contínuo (`EstadoClima`). Nada aqui sorteia:
+ * a mesma sequência de passos e de pisadas dá sempre os mesmos bytes.
+ *
+ * Coordenadas: os mapas do jogo começam em `X0, Z0` (`natureza.ts`) e a
+ * `origem` do JSON é a mesma; se o cfg mudar a origem, a grade de células
+ * acompanha. Ponto fora do mapa devolve zeros em `amostrar` e `false` em
+ * `pisar`; nada aqui produz NaN ou Infinity (dt negativo, temperatura absurda
+ * e cfg incompleto caem na reserva).
+ *
+ * Números de design: `dados/superficie.json` (cópia em `web/src/data/`); o
+ * `PADRAO` abaixo repete os MESMOS valores, no padrão de `sim/agua.ts`.
+ */
+
+import type { EstadoClima } from './clima';
+import { X0, Z0 } from './natureza';
+import { clamp, clamp01, smoothstep } from './rng';
+
+/** Uma copa de árvore em unidades de mundo: centro (x,z) e raio da copa. */
+export interface CopaCenario {
+  x: number;
+  z: number;
+  raio: number;
+}
+
+/** O mapa no formato que a superfície precisa (mesma ordem de `sim/mundo.ts`). */
+export interface MapaSuperficie {
+  /** Células na horizontal (46 neste mapa). */
+  largura: number;
+  /** Células na vertical (62). */
+  altura: number;
+  /** Linhas de símbolo: `celulas[cz][cx]`, z crescente. */
+  celulas: string[];
+  /** Copas das árvores para a exposição da neve (estática). */
+  copas?: CopaCenario[];
+  /** Símbolos que não acumulam neve; padrão `['~']`. */
+  agua?: string[];
+}
+
+/** Configuração lida do JSON; TUDO opcional, com reserva no `PADRAO`. */
+export interface SuperficieConfig {
+  /** Texels por lado de célula (2 no jogo). */
+  resolucao?: number;
+  /** Canto do mundo em unidades (x0,z0). */
+  origem?: { x0?: number; z0?: number };
+  acumulo?: {
+    limiar_c?: number;
+    faixa_c?: number;
+    /** Neve por hora no frio máximo e no aberto. */
+    taxa_hora?: number;
+    /** Exposição sob copa cheia (1 no aberto). */
+    exposicao_copa?: number;
+    /** Exposição por símbolo de terreno (ausente = 1). */
+    exposicao_simbolo?: Record<string, number>;
+  };
+  degelo?: {
+    limiar_c?: number;
+    /** Neve derretida por hora por °C acima do limiar. */
+    taxa_hora?: number;
+    /** Quanto da neve derretida vira umidade. */
+    umidade_por_unidade?: number;
+  };
+  umidade?: {
+    /** Umidade por hora de chuva cheia. */
+    chuva_hora?: number;
+    /** Meia-vida da secagem, em horas de jogo. */
+    secagem_meia_vida_h?: number;
+  };
+  serapilheira?: {
+    /** Alvo por estação: primavera, verão, outono, inverno. */
+    por_estacao?: number[];
+    /** Fração do alvo por hora. */
+    taxa_hora?: number;
+    /** Meia-vida do envelhecimento (grande: não zera). */
+    meia_vida_h?: number;
+  };
+  pisada?: {
+    /** Raio do disco em unidades de mundo. */
+    raio?: number;
+    /** Quanto o disco sobe A, baixa R e sobe G. */
+    pegada?: number;
+    neve_baixa?: number;
+    umidade?: number;
+    /** Meia-vida da pegada, em horas de jogo. */
+    meia_vida_h?: number;
+  };
+  velocidade?: {
+    /** Gancho de jogo desligado por padrão (só visual). */
+    ativo?: boolean;
+    neve_funda?: number;
+    atraso?: number;
+    trilha?: number;
+    ganho_energia?: number;
+  };
+}
+
+/** A reserva: os mesmos valores de `dados/superficie.json`. */
+export const PADRAO: SuperficieConfig = {
+  resolucao: 2,
+  origem: { x0: X0, z0: Z0 },
+  acumulo: {
+    limiar_c: 1.5,
+    faixa_c: 3,
+    taxa_hora: 0.5,
+    exposicao_copa: 0.35,
+    exposicao_simbolo: { '~': 0, '#': 0.6, '.': 0.85 },
+  },
+  degelo: { limiar_c: 3, taxa_hora: 0.12, umidade_por_unidade: 0.8 },
+  umidade: { chuva_hora: 0.5, secagem_meia_vida_h: 6 },
+  serapilheira: { por_estacao: [0.25, 0.15, 1, 0.4], taxa_hora: 0.25, meia_vida_h: 720 },
+  pisada: { raio: 0.4, pegada: 0.55, neve_baixa: 0.22, umidade: 0.15, meia_vida_h: 18 },
+  velocidade: { ativo: false, neve_funda: 0.5, atraso: 0.35, trilha: 0.6, ganho_energia: 0.3 },
+};
+
+/** Configuração já validada (todos os campos presentes). */
+interface Resolvido {
+  resolucao: number;
+  x0: number;
+  z0: number;
+  acumulo: {
+    limiar_c: number;
+    faixa_c: number;
+    taxa_hora: number;
+    exposicao_copa: number;
+    exposicao_simbolo: Record<string, number>;
+  };
+  degelo: { limiar_c: number; taxa_hora: number; umidade_por_unidade: number };
+  umidade: { chuva_hora: number; secagem_meia_vida_h: number };
+  serapilheira: { por_estacao: number[]; taxa_hora: number; meia_vida_h: number };
+  pisada: { raio: number; pegada: number; neve_baixa: number; umidade: number; meia_vida_h: number };
+  velocidade: {
+    ativo: boolean;
+    neve_funda: number;
+    atraso: number;
+    trilha: number;
+    ganho_energia: number;
+  };
+}
+
+/** Valor numérico finito, ou a reserva. */
+function numero(v: unknown, padrao: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : padrao;
+}
+
+/** Número positivo (resolução, raio, meia-vida); zero/negativo cai na reserva. */
+function positivo(v: unknown, padrao: number): number {
+  const n = numero(v, padrao);
+  return n > 0 ? n : padrao;
+}
+
+/** Taxa nunca negativa (negativa cai na reserva). */
+function taxa(v: unknown, padrao: number): number {
+  const n = numero(v, padrao);
+  return n >= 0 ? n : padrao;
+}
+
+/** Fração 0..1 (clima e exposições). */
+function fracao(v: unknown, padrao: number): number {
+  return clamp01(numero(v, padrao));
+}
+
+/** Registro não-array, para as seções do cfg. */
+function registro(v: unknown): Record<string, unknown> | null {
+  return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+}
+
+/** Resolve o cfg parcial contra o `PADRAO` (cfg ausente ou inválido não quebra). */
+function resolver(cfg: SuperficieConfig | null | undefined): Resolvido {
+  const c = registro(cfg) ?? {};
+  const secao = (nome: string): Record<string, unknown> => registro(c[nome]) ?? {};
+
+  const resolucao = clamp(Math.floor(positivo(c.resolucao, PADRAO.resolucao!)), 1, 8);
+  const origem = secao('origem');
+
+  const ac = secao('acumulo');
+  const simbolos: Record<string, number> = { ...PADRAO.acumulo!.exposicao_simbolo };
+  const vindos = registro(ac.exposicao_simbolo);
+  if (vindos) {
+    for (const chave of Object.keys(vindos)) {
+      const v = vindos[chave];
+      if (typeof v === 'number' && Number.isFinite(v)) simbolos[chave] = clamp01(v);
+    }
+  }
+
+  const dg = secao('degelo');
+  const um = secao('umidade');
+  const se = secao('serapilheira');
+  const pi = secao('pisada');
+  const ve = secao('velocidade');
+
+  const alvos = PADRAO.serapilheira!.por_estacao!;
+  const lista = Array.isArray(se.por_estacao) ? se.por_estacao : [];
+  const porEstacao = alvos.map((alvo, i) => fracao(lista[i], alvo));
+
+  return {
+    resolucao,
+    x0: numero(origem.x0, X0),
+    z0: numero(origem.z0, Z0),
+    acumulo: {
+      limiar_c: numero(ac.limiar_c, PADRAO.acumulo!.limiar_c!),
+      faixa_c: positivo(ac.faixa_c, PADRAO.acumulo!.faixa_c!),
+      taxa_hora: taxa(ac.taxa_hora, PADRAO.acumulo!.taxa_hora!),
+      exposicao_copa: fracao(ac.exposicao_copa, PADRAO.acumulo!.exposicao_copa!),
+      exposicao_simbolo: simbolos,
+    },
+    degelo: {
+      limiar_c: numero(dg.limiar_c, PADRAO.degelo!.limiar_c!),
+      taxa_hora: taxa(dg.taxa_hora, PADRAO.degelo!.taxa_hora!),
+      umidade_por_unidade: fracao(dg.umidade_por_unidade, PADRAO.degelo!.umidade_por_unidade!),
+    },
+    umidade: {
+      chuva_hora: taxa(um.chuva_hora, PADRAO.umidade!.chuva_hora!),
+      secagem_meia_vida_h: positivo(um.secagem_meia_vida_h, PADRAO.umidade!.secagem_meia_vida_h!),
+    },
+    serapilheira: {
+      por_estacao: porEstacao,
+      taxa_hora: taxa(se.taxa_hora, PADRAO.serapilheira!.taxa_hora!),
+      meia_vida_h: positivo(se.meia_vida_h, PADRAO.serapilheira!.meia_vida_h!),
+    },
+    pisada: {
+      raio: positivo(pi.raio, PADRAO.pisada!.raio!),
+      pegada: fracao(pi.pegada, PADRAO.pisada!.pegada!),
+      neve_baixa: fracao(pi.neve_baixa, PADRAO.pisada!.neve_baixa!),
+      umidade: fracao(pi.umidade, PADRAO.pisada!.umidade!),
+      meia_vida_h: positivo(pi.meia_vida_h, PADRAO.pisada!.meia_vida_h!),
+    },
+    velocidade: {
+      ativo: typeof ve.ativo === 'boolean' ? ve.ativo : PADRAO.velocidade!.ativo!,
+      neve_funda: fracao(ve.neve_funda, PADRAO.velocidade!.neve_funda!),
+      atraso: fracao(ve.atraso, PADRAO.velocidade!.atraso!),
+      trilha: fracao(ve.trilha, PADRAO.velocidade!.trilha!),
+      ganho_energia: taxa(ve.ganho_energia, PADRAO.velocidade!.ganho_energia!),
+    },
+  };
+}
+
+/** Fator de meia-vida: `0.5 ** (dt/3600/h)`, com reserva para h inválido. */
+function meiaVida(dt: number, horas: number): number {
+  if (!(horas > 0)) return 1;
+  const f = Math.pow(0.5, dt / 3600 / horas);
+  return Number.isFinite(f) ? clamp01(f) : 1;
+}
+
+/**
+ * A superfície do chão: neve (R), umidade (G), serapilheira (B) e pegada (A).
+ *
+ * A exposição à neve é uma máscara ESTÁTICA calculada no construtor (símbolo
+ * do terreno × cobertura das copas): água 0, sob copa cheia
+ * `exposicao_copa`, e o símbolo do terreno multiplica (ausente = 1).
+ */
+export class Superficie {
+  /** Largura da textura em texels (`largura * resolucao`). */
+  readonly larguraTex: number;
+  /** Altura da textura em texels (`altura * resolucao`). */
+  readonly alturaTex: number;
+  /** RGBA, linha a linha (j = z), byte = round(valor * 255). */
+  readonly textura: Uint8Array;
+
+  private readonly cfg: Resolvido;
+  private readonly largura: number;
+  private readonly altura: number;
+  private readonly celulas: string[];
+  private readonly agua: ReadonlySet<string>;
+  private readonly exposicao: Float32Array;
+  private readonly neve: Float32Array;
+  private readonly umidade: Float32Array;
+  private readonly serapilheira: Float32Array;
+  private readonly pegada: Float32Array;
+  private sujo = false;
+
+  constructor(cfg: SuperficieConfig, mapa: MapaSuperficie) {
+    this.cfg = resolver(cfg);
+    const res = this.cfg.resolucao;
+    const celulas = Array.isArray(mapa?.celulas) ? mapa.celulas : [];
+    this.largura = Math.max(0, Math.floor(numero(mapa?.largura ?? celulas[0]?.length, 0)));
+    this.altura = Math.max(0, Math.floor(numero(mapa?.altura ?? celulas.length, 0)));
+    this.celulas = celulas;
+    this.agua = new Set(mapa?.agua ?? ['~']);
+
+    this.larguraTex = this.largura * res;
+    this.alturaTex = this.altura * res;
+    const n = this.larguraTex * this.alturaTex;
+
+    this.textura = new Uint8Array(n * 4);
+    this.neve = new Float32Array(n);
+    this.umidade = new Float32Array(n);
+    this.serapilheira = new Float32Array(n);
+    this.pegada = new Float32Array(n);
+    this.exposicao = new Float32Array(n);
+
+    const copas = Array.isArray(mapa?.copas) ? mapa.copas : [];
+    for (let j = 0; j < this.alturaTex; j++) {
+      const z = this.cfg.z0 + (j + 0.5) / res;
+      for (let i = 0; i < this.larguraTex; i++) {
+        const x = this.cfg.x0 + (i + 0.5) / res;
+        this.exposicao[j * this.larguraTex + i] = this.exposicaoEm(x, z, copas);
+      }
+    }
+  }
+
+  /**
+   * Avança neve/umidade/serapilheira/pegada.
+   * `dt` em SEGUNDOS DE JOGO (já multiplicado pelo acelerador); dt não-finito
+   * ou negativo não muda nada.
+   */
+  passo(dt: number, clima: EstadoClima, estacao: number): void {
+    const d = Number.isFinite(dt) && dt > 0 ? dt : 0;
+    if (d <= 0) return;
+
+    const horas = d / 3600;
+    const temp = numero(clima?.temperatura, 0);
+    const neveCeu = fracao(clima?.neve, 0);
+    const chuvaCeu = fracao(clima?.chuva, 0);
+    const cfg = this.cfg;
+
+    // frio: 1 bem abaixo do limiar, 0 na faixa de chuva.
+    const frio = clamp((cfg.acumulo.limiar_c + cfg.acumulo.faixa_c - temp) / cfg.acumulo.faixa_c, 0, 1);
+    const neveHora = cfg.acumulo.taxa_hora * neveCeu * frio;
+    const degeloHora = cfg.degelo.taxa_hora * Math.max(0, temp - cfg.degelo.limiar_c);
+    const chuvaHora = cfg.umidade.chuva_hora * chuvaCeu;
+    const seca = meiaVida(d, cfg.umidade.secagem_meia_vida_h);
+    const est = Number.isFinite(estacao) ? clamp(Math.floor(estacao), 0, 3) : 0;
+    const alvo = cfg.serapilheira.por_estacao[est];
+    const litterHora = cfg.serapilheira.taxa_hora * horas;
+    const litterIdade = meiaVida(d, cfg.serapilheira.meia_vida_h);
+    const pegadaIdade = meiaVida(d, cfg.pisada.meia_vida_h);
+    const n = this.textura.length / 4;
+
+    for (let k = 0; k < n; k++) {
+      const r0 = this.neve[k];
+      const g0 = this.umidade[k];
+      const b0 = this.serapilheira[k];
+      const a0 = this.pegada[k];
+
+      let r = r0;
+      let g = g0;
+      let b = b0;
+      let a = a0;
+
+      if (neveHora > 0) r += horas * neveHora * this.exposicao[k];
+      if (chuvaHora > 0) g += chuvaHora * horas;
+      if (seca !== 1) g *= seca;
+      if (degeloHora > 0 && r > 0) {
+        const derrete = Math.min(r, horas * degeloHora);
+        r -= derrete;
+        g += derrete * cfg.degelo.umidade_por_unidade;
+      }
+
+      // A serapilheira persegue o alvo da estação e envelhece devagar: nunca
+      // é zerada por tempo (meia-vida longa), só o uso e a neve a cobrem.
+      if (litterHora > 0) b += clamp(alvo - b, -litterHora, litterHora);
+      if (litterIdade !== 1) b *= litterIdade;
+      if (pegadaIdade !== 1) a *= pegadaIdade;
+
+      r = clamp01(r);
+      g = clamp01(g);
+      b = clamp01(b);
+      a = clamp01(a);
+
+      const rf = Math.fround(r);
+      const gf = Math.fround(g);
+      const bf = Math.fround(b);
+      const af = Math.fround(a);
+      if (rf !== r0 || gf !== g0 || bf !== b0 || af !== a0) {
+        this.neve[k] = rf;
+        this.umidade[k] = gf;
+        this.serapilheira[k] = bf;
+        this.pegada[k] = af;
+        this.escreverTexel(k);
+        this.sujo = true;
+      }
+    }
+  }
+
+  /**
+   * Carimba uma pisada num ponto em UNIDADES DE MUNDO (x,z).
+   * O disco tem borda suave; devolve `true` se algum canal mudou de fato.
+   */
+  pisar(x: number, z: number): boolean {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+    const cfg = this.cfg;
+    const raio = cfg.pisada.raio;
+    const res = cfg.resolucao;
+
+    // Ponto fora do mapa (bordas exclusivas): não carimba nada.
+    if (x < cfg.x0 || x >= cfg.x0 + this.largura || z < cfg.z0 || z >= cfg.z0 + this.altura) {
+      return false;
+    }
+
+    const i0 = Math.max(0, Math.floor((x - raio - cfg.x0) * res));
+    const i1 = Math.min(this.larguraTex - 1, Math.floor((x + raio - cfg.x0) * res));
+    const j0 = Math.max(0, Math.floor((z - raio - cfg.z0) * res));
+    const j1 = Math.min(this.alturaTex - 1, Math.floor((z + raio - cfg.z0) * res));
+    if (i0 > i1 || j0 > j1) return false;
+
+    let mudou = false;
+    for (let j = j0; j <= j1; j++) {
+      const cz = cfg.z0 + (j + 0.5) / res;
+      for (let i = i0; i <= i1; i++) {
+        const cx = cfg.x0 + (i + 0.5) / res;
+        const dist = Math.hypot(cx - x, cz - z);
+        if (dist >= raio) continue;
+        // Borda suave: núcleo cheio até 40% do raio, zero na borda.
+        const peso = 1 - smoothstep(raio * 0.4, raio, dist);
+        if (!(peso > 0)) continue;
+
+        const k = j * this.larguraTex + i;
+        const r = Math.fround(clamp01(this.neve[k] - cfg.pisada.neve_baixa * peso));
+        const g = Math.fround(clamp01(this.umidade[k] + cfg.pisada.umidade * peso));
+        const a = Math.fround(clamp01(this.pegada[k] + cfg.pisada.pegada * peso));
+
+        if (r !== this.neve[k] || g !== this.umidade[k] || a !== this.pegada[k]) {
+          this.neve[k] = r;
+          this.umidade[k] = g;
+          this.pegada[k] = a;
+          this.escreverTexel(k);
+          mudou = true;
+        }
+      }
+    }
+    if (mudou) this.sujo = true;
+    return mudou;
+  }
+
+  /** Lê um ponto em unidades de mundo; fora do mapa devolve zeros. */
+  amostrar(x: number, z: number): { neve: number; umidade: number; serapilheira: number; pegada: number } {
+    const zero = { neve: 0, umidade: 0, serapilheira: 0, pegada: 0 };
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return zero;
+    const i = Math.floor((x - this.cfg.x0) * this.cfg.resolucao);
+    const j = Math.floor((z - this.cfg.z0) * this.cfg.resolucao);
+    if (i < 0 || j < 0 || i >= this.larguraTex || j >= this.alturaTex) return zero;
+    const k = j * this.larguraTex + i;
+    return {
+      neve: this.neve[k],
+      umidade: this.umidade[k],
+      serapilheira: this.serapilheira[k],
+      pegada: this.pegada[k],
+    };
+  }
+
+  /** `true` quando o conteúdo mudou desde a última chamada (limpa a marca). */
+  consumirSujo(): boolean {
+    const s = this.sujo;
+    this.sujo = false;
+    return s;
+  }
+
+  /**
+   * Multiplicador de velocidade no ponto.
+   * Com `velocidade.ativo: false` (padrão) é SEMPRE 1; ligado, a neve funda
+   * atrasa e a trilha compacta devolve a velocidade normal.
+   */
+  fatorVelocidade(x: number, z: number): number {
+    const v = this.cfg.velocidade;
+    if (!v.ativo) return 1;
+    const a = this.amostrar(x, z);
+    if (a.neve > v.neve_funda && a.pegada < v.trilha) return 1 - v.atraso;
+    return 1;
+  }
+
+  /** Bônus de energia por passo na neve funda (0 com a regra desligada/na trilha). */
+  ganhoEnergia(x: number, z: number): number {
+    const v = this.cfg.velocidade;
+    if (!v.ativo) return 0;
+    const a = this.amostrar(x, z);
+    if (a.neve > v.neve_funda && a.pegada < v.trilha) return v.ganho_energia;
+    return 0;
+  }
+
+  /** Exposição estática da neve num ponto (0 na água, menos sob copa). */
+  private exposicaoEm(x: number, z: number, copas: readonly CopaCenario[]): number {
+    const cx = Math.floor(x - this.cfg.x0);
+    const cz = Math.floor(z - this.cfg.z0);
+    const linha = this.celulas[cz];
+    const simbolo = linha?.[cx] ?? '';
+    if (this.agua.has(simbolo)) return 0;
+
+    const base = this.cfg.acumulo.exposicao_simbolo[simbolo] ?? 1;
+    let cobertura = 0;
+    for (const copa of copas) {
+      const raio = numero(copa?.raio, 0);
+      if (!(raio > 0)) continue;
+      const dx = x - numero(copa?.x, 0);
+      const dz = z - numero(copa?.z, 0);
+      const dist = Math.hypot(dx, dz);
+      if (!Number.isFinite(dist)) continue;
+      const c = smoothstep(raio, raio * 0.65, dist);
+      if (c > cobertura) cobertura = c;
+      if (cobertura >= 1) break;
+    }
+    return clamp01(base * (1 - (1 - this.cfg.acumulo.exposicao_copa) * cobertura));
+  }
+
+  /** Escreve os quatro canais do texel `k` na textura RGBA. */
+  private escreverTexel(k: number): void {
+    const t = this.textura;
+    const p = k * 4;
+    t[p] = Math.round(clamp01(this.neve[k]) * 255);
+    t[p + 1] = Math.round(clamp01(this.umidade[k]) * 255);
+    t[p + 2] = Math.round(clamp01(this.serapilheira[k]) * 255);
+    t[p + 3] = Math.round(clamp01(this.pegada[k]) * 255);
+  }
+}

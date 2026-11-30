@@ -25,6 +25,8 @@ import {
   type Especie,
 } from './sim/natureza';
 import terrenosJson from './data/terrenos.json';
+import superficieJson from './data/superficie.json';
+import { criarChao } from './chao_view';
 
 /**
  * CONSTRUTOR DA CENA A PARTIR DA SIM (substitui `public/data/cena.json`).
@@ -821,6 +823,9 @@ export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Pro
 
   const terreno = construirTerreno(mundo);
   group.add(terreno.mesh);
+  // Mesmo chão da cena detalhada (detalhe + splat + tinta sazonal), agora no
+  // material do terreno gerado: sem nuvens aqui, um patch só.
+  const chao = criarChao(terreno.mesh.material as THREE.Material, superficieJson);
 
   const mata = construirMata(mundo, wind);
   group.add(mata.grupo);
@@ -852,6 +857,7 @@ export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Pro
     sun,
     hemi,
     sunDir,
+    chao,
     start: [sx, sz],
     updateSun,
     setWolfAt(x: number, z: number) {

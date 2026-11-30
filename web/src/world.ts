@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Cena, MeshData } from './types';
 import { MAP, larguraRio, rioX, startLocal } from './data';
 import { criarNuvens, comSombraDeNuvens, type NuvensUniforms } from './nuvens';
+import { criarChao, type Chao } from './chao_view';
+import superficieJson from './data/superficie.json';
 
 export interface WindUniforms {
   time: { value: number };
@@ -42,6 +44,8 @@ export interface World {
   sunDir: THREE.Vector3;
   /** Máscara de nuvem compartilhada com o céu (sombra de nuvem no chão). */
   nuvens: NuvensUniforms;
+  /** Chão: textura de detalhe + splat da superfície + tinta da estação. */
+  chao: Chao;
   start: [number, number];
   updateSun(focus: THREE.Vector3): void;
   setWolfAt(x: number, z: number): void;
@@ -466,6 +470,9 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
   groundMat.name = 'chao';
   // Sombra de nuvem no chão: mancha que anda com o vento, densa com o clima.
   comSombraDeNuvens(groundMat, nuvens);
+  // Chão por cima da sombra de nuvem: mesmo material, outro ponto de injeção
+  // (`map_fragment`), com a textura de detalhe e o splat da superfície.
+  const chao = criarChao(groundMat, superficieJson, nuvens);
   const barkMat = makeBarkMaterial(wind);
   const leafTree = makeLeafMaterial(wind, 0.3, 9, true);
   const leafUnder = makeLeafMaterial(wind, 0.22, 2.2, false);
@@ -551,6 +558,7 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
     hemi,
     sunDir,
     nuvens,
+    chao,
     start: [sx, sz],
     updateSun,
     setWolfAt(x: number, z: number) {

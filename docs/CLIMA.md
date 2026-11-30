@@ -1,8 +1,10 @@
 # Clima, calendário e superfície — plano (candidato a P31)
 
-> **Estado: C1, C2 e C3 entregues em 2026-11-29, com os ajustes de luz,
-> partículas, nuvens, raios e vento. A próxima fatia é a C4 (superfície do
-> chão) — o roteiro de retomada está na [§12](#12-retomar-daqui--c4-superfície-do-chão).**
+> **Estado: C1, C2, C3 e C4 entregues em 2026-11-29** — relógio/lua, clima,
+> partículas e a superfície do chão (detalhe, neve que acumula, trilha,
+> degelo, umidade e serapilheira). O que ficou para o aparelho e os números
+> ajustáveis estão na [§12](#12-retomar-daqui--o-que-ficou-para-o-aparelho);
+> a próxima fatia é a **C5** (estações e ganchos).
 > Pedido do
 > operador na mesma data: dia e noite com sol/lua graduais e fase lunar;
 > estações que filtram os climas do dia; calendário (1 h de jogo = 1 min
@@ -212,11 +214,12 @@ isso sem trocar a malha e sem quebrar a leitura low-poly.
 
 ### 5.1 Duas camadas, uma malha
 
-1. **Detalhe**: uma textura pequena em tons de cinza (64×64, grama/terra
+1. **Detalhe**: uma textura pequena em tons de cinza (128×128, grama/terra
    riscada), amostrada **em coordenada de mundo** (`world.xz`), não em UV —
    a malha exportada não tem UV útil. Multiplica a cor do vértice:
-   `cor *= 0.82 + 0.36 · detalhe`. Uma textura serve para grama, terra, areia
-   e rocha porque a cor vem do vértice; o que muda é o grão.
+   `cor *= base + forca · detalhe` (0,80 + 0,40 no JSON). Uma textura serve
+   para grama, terra, areia e rocha porque a cor vem do vértice; o que muda é
+   o grão. Ela é **gerada em código** (sem asset; ver §8.11).
 2. **Splat**: uma textura RGBA de **2×2 por célula** (92×124 = 45 KB) com
    quatro máscaras escritas pela sim:
 
@@ -340,16 +343,16 @@ coisa no ar" e cada sistema custa um shader a mais para calibrar no aparelho.
 | `web/src/hud.ts`, `index.html`, `style.css` | relógio, estação, clima, lua e as opções |
 | `dados/calendario.json` | escala, mês, estações, sol, lua |
 | `dados/clima.json` | estados, pesos por estação, temperatura, rampas |
-| `dados/superficie.json` | resolução, acúmulo, degelo, pisada, velocidade |
-| `web/public/texturas/detalhe-solo.png` | grão do chão (64×64, tons de cinza) |
-| `web/tests/tempo.test.ts`, `clima.test.ts`, `superficie.test.ts` | provas |
+| `dados/superficie.json` | resolução, acúmulo, degelo, pisada, velocidade + `visual` (detalhe, cores, tinta) |
+| `web/tests/tempo.test.ts`, `clima.test.ts`, `superficie.test.ts`, `chao.test.ts` | provas |
 
 Os JSON de `dados/` são a fonte; a cópia em `web/src/data/` é a que o build
 importa (hoje é cópia manual, como os outros).
 
 Aviso de cache: o `sw.js` guarda por URL e serve do cache primeiro. Textura
 nova é buscada normalmente; textura **alterada** fica velha até subir a
-constante `CACHE`.
+constante `CACHE`. A C4 não criou asset de textura: o grão do chão é gerado
+em código (`chao_view.ts`), então não há URL nova para cachear.
 
 ## 8. Fatias, aceite e custo
 
@@ -361,12 +364,12 @@ Cada fatia cabe numa sessão e termina com `tools/testes.sh` verde. A ordem
 | **C1 — Relógio, sol e lua** ✔ | `tempo.ts`, `ceu_view.ts` (luz + domo + estrelas + disco), HUD com hora/estação/lua, slider de tempo | ano em 2 min 41 s no teto (1000×); nascer/pôr batem com a tabela da §3.1; crossfade sol→lua; sem salto na virada do dia e do ano; testes verdes |
 | **C2 — Clima** ✔ | `clima.ts`, pesos, plano do dia, vento/neblina/luz reagindo, HUD | a mesma semente dá o mesmo dia; a frequência de cada estado por estação bate com a tabela (teste estatístico); transições suaves; neve só no frio |
 | **C3 — Partículas** ✔ | `particulas_view.ts` + qualidade | chuva, neve e folhas visíveis e dirigidas; sob copa chove menos; fps no alvo no aparelho |
-| **C4 — Superfície** | `superficie.ts`, `chao_view.ts`, textura de detalhe, neve/trilha | grama lê como grama; neve acumula e a pisada desenha trilha; degelo na primavera; chuva escurece; fps no alvo |
-| **C5 — Estações e ganchos** | tinta sazonal das copas, serapilheira, `fase` exposta, arestas com P27 | outono/inverno mudam a mata; nada de régua nova sem teste |
+| **C4 — Superfície** ✔ | `superficie.ts`, `chao_view.ts`, textura de detalhe e splat, neve/trilha/degelo/umidade | grama lê como grama; neve acumula e a pisada desenha trilha; degelo na primavera; chuva escurece; fps no alvo |
+| **C5 — Estações e ganchos** | tinta sazonal das copas, `fase` exposta, arestas com P27 | outono/inverno mudam a mata; nada de régua nova sem teste |
 
 Custo: C1 **M** (entregue), C2 **M** (entregue), C3 **S/M** (entregue),
-C4 **G** (é a única com risco real de shader no celular), C5 **S**. "G" aqui é uma sessão maior ou
-duas — e a C4 tem uma prova curta antes (§10).
+C4 **G** (entregue — era a única com risco real de shader no celular),
+C5 **S**. O que sobra da C4 é a medição de fps no aparelho (§12.4).
 
 ### 8.1 O que a C1 entregou
 
@@ -554,6 +557,48 @@ Depois da C3, no aparelho:
   desaceleram de verdade. Os acumuladores dão a volta no tamanho da caixa
   (periódica), então não perdem precisão.
 
+### 8.11 C4 — a superfície do chão (entregue em 2026-11-29)
+
+| arquivo | o que é |
+|---|---|
+| `web/src/sim/superficie.ts` | grade 2×2 por célula (92×124), neve/umidade/serapilheira/pegada, `passo`, `pisar`, `amostrar`; exposição estática por copa e por símbolo de terreno |
+| `web/tests/superficie.test.ts` | 21 provas: texel no ponto de mundo, byte = round(valor·255), neve só no frio, saturação, copa, água, degelo→umidade, secagem por meia-vida, pisada e decaimento, determinismo, bordas, regra de velocidade dormente |
+| `web/src/chao_view.ts` | textura de detalhe 128×128 **gerada em código** (sem asset), splat RGBA em coordenada de mundo, tinta sazonal, patch do `MeshLambertMaterial` |
+| `web/tests/chao.test.ts` | 7 provas da injeção no fonte real do Lambert: `vChaoXZ`, `tSplat`, `map_fragment` 1×, convivência com o patch de nuvens, cacheKey `|nuvem|chao`, splat só sobe quando a sim suja, tinta por estação |
+| `dados/superficie.json` | números da sim + seção `visual` (só desenho); cópia em `web/src/data/` |
+| `web/src/world.ts`, `world_gen.ts`, `world_types.ts` | o chão das DUAS cenas recebe o mesmo material; `World.chao` |
+| `web/src/main.ts` | superfície no laço (`dt · fator · velocidade`, passo de 0,1 s), pisada a cada 0,35 unidade, `__GALAPAGO__.superficie` e `.chao` |
+
+O que foi decidido na entrega:
+
+- **Detalhe gerado em código**, não o PNG de 64×64 do plano (§5.1): some o
+  asset, some o aviso de cache do `sw.js`, e a textura emenda no repeat. A
+  mesma textura serve grama, terra, areia e rocha porque a cor vem do vértice.
+- **Splat sem cópia**: o `DataTexture` é montado em cima do `Uint8Array` da
+  sim e só sobe quando `consumirSujo()`; 45 KB, sem upload por quadro em 1×.
+- **Copa da cena**: a exposição da neve usa as 85 árvores de
+  `cena.mundo.objetos` (`copa` de 46 px → raio de ~0,83 célula), não o
+  `arvores()` do gerador — quem está na tela é a cena detalhada.
+- **Cor do vértice compensada**: no ponto `map_fragment` a cor por vértice
+  ainda não entrou (o `color_fragment` multiplica depois). O patch lê
+  `vColor`, monta a cor final e divide de volta; sem isso a neve sairia verde
+  em cima da grama.
+- **Parede vertical não recebe neve/folha/pegada**: `faceUp` pela normal de
+  MUNDO (`vChaoNormal.y`); detalhe e umidade continuam em qualquer face.
+- **A pressa do 1×**: `dt · fator · velocidade` com `fator` = 60 dá ~10 passos
+  de 0,1 s por quadro. O teto de 3 passos + **um** passo agregado com o resto
+  mantém a superfície no ritmo do relógio em qualquer multiplicador (sem o
+  agregado, a neve andaria 3× mais devagar em 1×).
+- **Regra de jogo dormente**: `velocidade.ativo: false` — a neve funda ainda
+  NÃO atrasa a criatura; `fatorVelocidade`/`ganhoEnergia` existem e estão
+  testados, e ligar é uma linha no JSON (decisão do operador, §11).
+
+O que **não** foi provado localmente: a leitura na tela e o fps — o WebGL
+local perde o contexto (§12.4). Provado aqui: os 263 testes, o build, e o
+material real (Mesh e InstancedMesh com cor por instância) **compilando e
+linkando** num WebGL2 com SwiftShader, sem `Shader Error` e com
+`gl.getError() = 0`.
+
 ## 9. Testes
 
 - `tempo.test.ts`: 1 h = 60 s no normal e 20 s de dia no teste; mês de 28
@@ -562,16 +607,23 @@ Depois da C3, no aparelho:
 - `clima.test.ts`: determinismo por semente; pesos por estação em 10 mil
   dias com tolerância; neve só abaixo do limiar; rampa nunca salta mais que
   X por passo; vento dentro de faixa.
-- `superficie.test.ts`: neve só no frio e no aberto; sob copa acumula menos;
-  pisada sobe pegada e baixa neve; trilha decai; nada de NaN nem fora de
-  0–1; mesma sequência de passos dá o mesmo resultado.
+- `superficie.test.ts` (21): neve só no frio e no aberto; sob copa acumula
+  menos; água não recebe; degelo vira umidade; secagem/pegada por meia-vida;
+  pisada sobe pegada e baixa neve; determinismo byte a byte; nada de NaN nem
+  fora de 0–1; a reserva do código repete o JSON; a regra de velocidade
+  desligada devolve 1 e a ligada atrasa/devolve na trilha.
+- `chao.test.ts` (7): a injeção no fonte REAL do `ShaderLib.lambert` — as
+  âncoras, o `vChaoXZ`, o `tSplat`, a convivência com o patch de nuvens
+  (`|nuvem|chao`), o splat que só sobe quando a sim suja, a tinta por estação
+  e a textura de detalhe 128×128.
 - `world_gen.test.ts`: continua valendo — o material novo não muda geometria.
 
 Prova visual é do operador no aparelho: o ambiente local não rasteriza WebGL
-de forma confiável ([AGENTS](../AGENTS.md)). O que a C1 conseguiu provar
-localmente: as contas acima (22 testes), o build, e o **shader do domo
-compilando e linkando** num contexto WebGL2 real; o resto é julgamento de
-tela, no celular.
+de forma confiável ([AGENTS](../AGENTS.md)) — o contexto é perdido no meio do
+boot e a tela sai branca. O que se consegue provar localmente: as contas, o
+build, e o **shader compilando e linkando** num WebGL2 real (o do domo na
+C1; o do chão, em Mesh e em InstancedMesh com cor por instância, na C4, com
+`gl.getError() = 0`). O resto é julgamento de tela, no celular.
 
 ## 10. Riscos
 
@@ -592,18 +644,20 @@ nível fixo. Clima e superfície são **leitura** dessas regras, não substituto
 
 1. **Ritmo do ano**: respondido em 2026-11-29 — o ritmo de projeto fica em
    1× (44 h 48 min por ano) e o **slider** de 1× a 1000× é de quem joga.
-2. **Neve com regra**: a neve funda atrasa de verdade (§5.4) ou fica só
-   visual nesta fase?
+2. **Neve com regra**: entregue **dormente** (§5.4): a neve funda ainda não
+   atrasa. Ligar `velocidade.ativo` no JSON é a decisão — segue aberta para o
+   operador.
 3. **Noite**: quanto de piso de luz? A noite pode ser escura a ponto de
    mudar o jeito de desenhar o caminho?
 4. **Partículas**: ligadas por padrão no celular médio, ou AUTO começando
    baixo?
-5. **Primeira fatia**: C1 (recomendada), C2 ou C4 — a escolha é do operador;
-   a C4 é a de maior risco e a de maior efeito visual.
+5. **Primeira fatia**: respondido em 2026-11-29 — o operador puxou a C4
+   depois de C1/C2/C3; a C4 está entregue (§8.11) e a próxima é a C5.
 
-## 12. Retomar daqui — C4 (superfície do chão)
+## 12. Retomar daqui — o que ficou para o aparelho
 
 > Esta seção existe para uma **sessão nova** continuar sem reler o histórico.
+> O registro do que a C4 entregou está na [§8.11](#811-c4--a-superfície-do-chão-entregue-em-2026-11-29).
 
 ### 12.1 Onde estamos
 
@@ -612,18 +666,19 @@ nível fixo. Clima e superfície são **leitura** dessas regras, não substituto
 | C1 — relógio, sol e lua | entregue (com o acelerador em slider de 1×–1000×) |
 | C2 — clima | entregue (plano do dia, canais, botão de clima forçado) |
 | C3 — partículas | entregue (chuva, neve, folhas; AUTO por fps) |
-| **C4 — superfície do chão** | **próxima** |
-| C5 — estações e ganchos | depois |
+| **C4 — superfície do chão** | **entregue em 2026-11-29** — falta a leitura de fps no aparelho |
+| C5 — estações e ganchos | próxima |
 
 Já publicado: relógio de 24 min por dia (1×), ano de 44 h 48 min, lua com fase,
 clima com 3–5 segmentos por dia, chuva/neve/folhas, nuvens com sombra móvel,
-relâmpago, rio que escurece e se dissolve na neblina, troncos que vergam.
+relâmpago, rio que escurece e se dissolve na neblina, troncos que vergam, e o
+chão com grão, neve que acumula, trilha, degelo, chão molhado e serapilheira.
 
-### 12.2 O que a C4 entrega
+### 12.2 O que a C4 entregou
 
-1. **Chão texturizado**: textura de detalhe (64×64 em tons de cinza) amostrada
-   em coordenada de mundo, multiplicando a cor por vértice — a grama deixa de
-   ser cor chapada.
+1. **Chão texturizado**: textura de detalhe 128×128 gerada em código (sem
+   asset) amostrada em coordenada de mundo, multiplicando a cor por vértice —
+   a grama deixa de ser cor chapada.
 2. **Splat RGBA** de 2×2 por célula (46×62 → 92×124, 45 KB): R neve, G
    umidade, B serapilheira, A pegada.
 3. **Neve**: acumula com precipitação × frio × exposição (0 sob copa), derrete
@@ -631,7 +686,8 @@ relâmpago, rio que escurece e se dissolve na neblina, troncos que vergam.
 4. **Trilha**: a pisada sobe `A`, baixa `R` e esfria devagar (meia-vida ~0,75
    dia de jogo); na grama o mesmo canal vira terra batida.
 5. **Gancho de jogo (decisão)**: neve funda atrasa a criatura e a trilha
-   devolve a velocidade, ou fica só visual.
+   devolve a velocidade, ou fica só visual. Entregue **dormente por padrão**:
+   `velocidade.ativo: false`; ligar é trocar uma linha no JSON (§11).
 
 ### 12.3 Onde mexer
 
@@ -644,11 +700,14 @@ relâmpago, rio que escurece e se dissolve na neblina, troncos que vergam.
 | `dados/superficie.json` (novo) | resolução, acúmulo, degelo, pisada, velocidade |
 | `web/tests/superficie.test.ts` (novo) | determinismo, bordas 0–1, neve só no frio |
 
-### 12.4 Prova antes de crescer
+### 12.4 A prova que faltou (fps no aparelho)
 
-O chão é o shader de maior área da tela. Antes da fatia inteira, faça a
-**prova curta** no aparelho: a textura de detalhe + o splat com uma mancha de
-neve estática, medindo fps. Só depois o acúmulo, a trilha e o degelo.
+O chão é o shader de maior área da tela. O plano pedia uma **prova curta**
+antes de crescer; ela não foi feita porque o WebGL local não rasteriza
+(§12.5) — a fatia entrou inteira. A primeira medição é do operador: abrir o
+jogo, olhar o **fps do cartão** num dia limpo e com o botão **NEVE**, e
+caminhar para ver a trilha. Se o chão pesar, o corte barato é o detalhe
+(menos uma amostra) ou o splat a 10 Hz; nenhum dos dois muda a malha.
 
 ### 12.5 Como foi provado até aqui (para repetir)
 
@@ -671,10 +730,20 @@ neve estática, medindo fps. Só depois o acúmulo, a trilha e o degelo.
   da neve (`dados/particulas.json` → `neve.deriva`).
 - **Raios**: frequência e duração (`ceu_view.ts` → `atualizarClarao`).
 - **Noite**: piso de luz (`dados/calendario.json` → `luz_minima_noite`).
+- **Chão — grão**: escala e contraste da textura de detalhe
+  (`dados/superficie.json` → `visual.detalhe`: `escala`, `base`, `forca`).
+- **Chão — neve**: quão branca e quão rápido acumula (`visual.neve` e
+  `acumulo.taxa_hora`); degelo em `degelo.taxa_hora`.
+- **Chão — molhado e serapilheira**: `visual.umidade.forca`,
+  `visual.serapilheira.forca`, `umidade.chuva_hora`.
+- **Chão — pegada e tinta**: `visual.pegada.*`, `pisada.*` e
+  `visual.tinta.forca` (a tinta é sutil de propósito).
+- **Neve com regra**: `velocidade.ativo` (hoje `false`).
 
 ### 12.7 Decisões abertas (para o operador)
 
-1. Neve funda **atrasa** a criatura (com trilha devolvendo a velocidade) ou é
-   só visual nesta fase?
-2. O ano de **44 h 48 min** em 1× está confirmado (o slider cobre a validação)?
-3. A noite pode ser escura a ponto de mudar o jeito de desenhar o caminho?
+1. **Neve com regra**: ligar `velocidade.ativo` agora (neve funda atrasa, a
+   trilha devolve a velocidade) ou deixar só visual e decidir na C5?
+2. **Chão**: o grão, o branco da neve e a tinta da estação estão no gosto? Os
+   números estão no JSON, sem tocar em código.
+3. **Fps**: o chão aguenta no aparelho? Se não, cortar detalhe ou splat.

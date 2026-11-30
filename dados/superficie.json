@@ -1,0 +1,48 @@
+{
+ "_leia": "Superfície do chão (fatia C4). Uma grade por célula do mapa, `resolucao` texels por lado (2 = o splat 92x124 de 46x62). A textura RGBA tem R neve, G umidade, B serapilheira, A pegada. `origem` é o canto (x0,z0) do mundo em unidades. `acumulo`: a neve entra por hora quando a temperatura está abaixo de limiar_c + faixa_c; `exposicao` é 1 no aberto, `exposicao_copa` sob copa e `exposicao_simbolo` por terreno (símbolo ausente = 1). `degelo`: acima de limiar_c a neve derrete e vira umidade (`umidade_por_unidade`). `umidade`: `chuva_hora` molha e `secagem_meia_vida_h` seca em meia-vida. `serapilheira`: alvo por estação (0 primavera, 1 verão, 2 outono, 3 inverno), aproxima a `taxa_hora` e envelhece com `meia_vida_h`. `pisada`: disco de `raio` (unidades de mundo) que sobe A, baixa R e sobe G, e decai com `meia_vida_h`. `velocidade` é o gancho de jogo (desligado por padrão): neve acima de `neve_funda` com pegada abaixo de `trilha` atrasa `atraso`, e a trilha devolve 1; `ganho_energia` é o bônus por passo na neve funda. Todos os campos são opcionais no código: estes valores são a reserva quando o cfg falta ou vem inválido. `visual`: só desenho — textura de detalhe (escala, base, força), cores e forças de umidade, serapilheira, neve e pegada, e a tinta sazonal (4 estações). A sim NÃO lê esta seção; mexer nela não muda regra de jogo.",
+ "resolucao": 2,
+ "origem": {"x0": -23, "z0": -39},
+ "acumulo": {
+  "limiar_c": 1.5,
+  "faixa_c": 3.0,
+  "taxa_hora": 0.5,
+  "exposicao_copa": 0.35,
+  "exposicao_simbolo": {"~": 0, "#": 0.6, ".": 0.85}
+ },
+ "degelo": {
+  "limiar_c": 3.0,
+  "taxa_hora": 0.12,
+  "umidade_por_unidade": 0.8
+ },
+ "umidade": {
+  "chuva_hora": 0.5,
+  "secagem_meia_vida_h": 6.0
+ },
+ "serapilheira": {
+  "por_estacao": [0.25, 0.15, 1.0, 0.4],
+  "taxa_hora": 0.25,
+  "meia_vida_h": 720.0
+ },
+ "pisada": {
+  "raio": 0.4,
+  "pegada": 0.55,
+  "neve_baixa": 0.22,
+  "umidade": 0.15,
+  "meia_vida_h": 18.0
+ },
+ "velocidade": {
+  "ativo": false,
+  "neve_funda": 0.5,
+  "atraso": 0.35,
+  "trilha": 0.6,
+  "ganho_energia": 0.3
+ },
+ "visual": {
+  "detalhe": {"escala": 0.45, "base": 0.80, "forca": 0.40},
+  "umidade": {"forca": 0.55, "cor": [0.70, 0.76, 0.84]},
+  "serapilheira": {"forca": 0.55, "cor": [0.72, 0.55, 0.30]},
+  "neve": {"cor": [0.88, 0.92, 0.99], "forca": 0.18},
+  "pegada": {"terra": [0.40, 0.31, 0.21], "neve": [0.62, 0.68, 0.76], "forca": 0.85},
+  "tinta": {"forca": 0.35, "estacoes": [[1.04, 1.02, 0.96], [1.0, 1.0, 1.0], [1.06, 0.95, 0.82], [0.92, 0.97, 1.07]]}
+ }
+}
