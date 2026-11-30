@@ -8,9 +8,11 @@ import { criarGrama, type Grama } from './grama_view';
 import { criarRelevo, type Relevo } from './relevo_view';
 import { aplicarFolhagem, criarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { aplicarNeveNoObjeto } from './neve_objetos';
+import { aplicarOclusao, criarOclusao, type UniformesOclusao } from './oclusao_view';
 import superficieJson from './data/superficie.json';
 import terrenosJson from './data/terrenos.json';
 import folhagemJson from './data/folhagem.json';
+import camera3dJson from './data/camera3d.json';
 
 export interface WindUniforms {
   time: { value: number };
@@ -58,6 +60,8 @@ export interface World {
   grama: Grama;
   /** Folhagem: paleta da estação + neve nas copas + brilho de chuva. */
   folhagem: UniformesFolhagem;
+  /** Oclusão: cone no zoom próximo e clareira no afastado (vegetação some). */
+  oclusao: UniformesOclusao;
   /** Casca de relevo: cópia do chão levantada pela neve e pela lama. */
   relevo?: Relevo;
   start: [number, number];
@@ -513,6 +517,14 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
   aplicarFolhagem(leafTree, folhagem, true);
   aplicarFolhagem(leafUnder, folhagem, false);
   aplicarFolhagem(leafGrass, folhagem, false);
+  // OCLUSÃO DA VEGETAÇÃO (2026-12-01): encadeada por ÚLTIMO, depois do vento,
+  // da folhagem e da neve. Só as folhas de copa/sub-bosque e a casca recebem;
+  // o capim baixo (`leafGrass`) e a grama nova ficam de fora — são rente ao
+  // chão e não tapam o animal.
+  const oclusao = criarOclusao(camera3dJson);
+  aplicarOclusao(leafTree, oclusao, 'folha');
+  aplicarOclusao(leafUnder, oclusao, 'folha');
+  aplicarOclusao(barkMat, oclusao, 'casca');
   const mats: Record<Category, THREE.Material> = {
     ground: groundMat,
     bark: barkMat,
@@ -626,6 +638,7 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
     chao,
     grama,
     folhagem,
+    oclusao,
     relevo,
     start: [sx, sz],
     updateSun,

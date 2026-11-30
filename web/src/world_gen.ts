@@ -32,6 +32,8 @@ import { criarGrama } from './grama_view';
 import { criarRelevo } from './relevo_view';
 import { aplicarFolhagem, criarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { aplicarNeveNoObjeto } from './neve_objetos';
+import { aplicarOclusao, criarOclusao, type UniformesOclusao } from './oclusao_view';
+import camera3dJson from './data/camera3d.json';
 
 /**
  * CONSTRUTOR DA CENA A PARTIR DA SIM (substitui `public/data/cena.json`).
@@ -581,7 +583,8 @@ export function construirMata(
   mundo: Mundo,
   wind: WindUniforms,
   folhagem?: UniformesFolhagem,
-  chao?: ChaoUniforms
+  chao?: ChaoUniforms,
+  oclusao?: UniformesOclusao
 ): MataGerada {
   const grupo = new THREE.Group();
   grupo.name = 'mata_gerada';
@@ -595,12 +598,16 @@ export function construirMata(
   // Neve nos objetos: o mesmo patch do `barkMat` da cena detalhada, lendo o
   // splat do chão por referência (o upload continua um só).
   if (chao) aplicarNeveNoObjeto(matTronco, chao, superficieJson);
+  if (oclusao) aplicarOclusao(matTronco, oclusao, 'casca');
   const matCopa = materialCopa(wind, 0.42);
   // Folhagem da copa gerada: rígida, como a da cena detalhada. Este material
   // NÃO tem `vertexColors` (as `setColorAt` dele não viram `USE_COLOR` no three
   // 0.187), então a paleta da estação entra sobre o branco do material — só não
   // recolore a instância, porque a cor de instância não chega ao fragmento.
   if (folhagem) aplicarFolhagem(matCopa, folhagem, true);
+  // Oclusão (2026-12-01): a copa gerada é folha; troncos, pedras e caídos são
+  // casca. Aplicada por ÚLTIMO, encadeando o vento e a folhagem.
+  if (oclusao) aplicarOclusao(matCopa, oclusao, 'folha');
   const troncos = new THREE.InstancedMesh(troncoGeo, matTronco, lista.length);
 
   const corTronco = new THREE.Color();
@@ -723,6 +730,7 @@ export function construirMata(
   if (rochas.length > 0) {
     const matRocha = new THREE.MeshLambertMaterial({ flatShading: true });
     if (chao) aplicarNeveNoObjeto(matRocha, chao, superficieJson);
+    if (oclusao) aplicarOclusao(matRocha, oclusao, 'casca');
     const instRochas = new THREE.InstancedMesh(copaGeo, matRocha, rochas.length);
     for (let i = 0; i < rochas.length; i++) {
       const r = rochas[i];
@@ -746,6 +754,7 @@ export function construirMata(
   const logGeo = new THREE.CylinderGeometry(0.18, 0.22, 1, 6, 1, false);
   const matLog = new THREE.MeshLambertMaterial({ color: '#5e4630', flatShading: true });
   if (chao) aplicarNeveNoObjeto(matLog, chao, superficieJson);
+  if (oclusao) aplicarOclusao(matLog, oclusao, 'casca');
   for (const t of TRONCOS) {
     const [x, z, yaw, esc] = t;
     const comp = COMPRIMENTO_TRONCO * esc;
@@ -887,7 +896,8 @@ export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Pro
   // Folhagem da copa gerada (mesma fatia da cena detalhada). O `main` atualiza
   // este conjunto no laço; aqui a mata já nasce com ele aplicado.
   const folhagem = criarFolhagem(folhagemJson);
-  const mata = construirMata(mundo, wind, folhagem, chao.uniforms);
+  const oclusao = criarOclusao(camera3dJson);
+  const mata = construirMata(mundo, wind, folhagem, chao.uniforms, oclusao);
   group.add(mata.grupo);
 
   const agua = construirAgua(scene);
@@ -920,6 +930,7 @@ export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Pro
     chao,
     grama,
     folhagem,
+    oclusao,
     relevo,
     start: [sx, sz],
     updateSun,

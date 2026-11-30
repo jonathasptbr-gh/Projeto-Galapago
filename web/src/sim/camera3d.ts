@@ -31,6 +31,32 @@ const PADRAO: Camera3DConfig = {
 const PX_POR_UNIDADE = 32;
 const TAU = Math.PI * 2;
 
+/** Altura ortográfica do zoom máximo (vista `intima`) e do afastado (`alta`). */
+const ALTURA_PERTO = 8;
+const ALTURA_LONGE = 25;
+/** Distância mínima (px da sim) para o giro automático em cada extremo. */
+const CAMERA_AUTO_MIN_PERTO = 10;
+const CAMERA_AUTO_MIN_LONGE = 56;
+
+/**
+ * Distância mínima (px da sim) para a câmera automática girar, dada a altura.
+ *
+ * A câmera ortográfica vê `altura` unidades de mundo: 8 é o zoom máximo, 25 o
+ * afastado. No zoom próximo um caminho curto já ocupa a tela, então girar por
+ * pouco movimento é o certo; no afastado o mesmo traço é pequeno e girar por
+ * ele sacudiria a vista — mantém-se a distância de sempre (56 px).
+ *
+ * Linear entre os extremos: 8 → 10 px, 25 → 56 px. Fora da faixa, grampeia.
+ * Altura inválida (NaN/infinito) cai no máximo: é o comportamento antigo e o
+ * conservador (não girar sem medida confiável).
+ */
+export function distanciaMinimaCameraAuto(altura: number): number {
+  if (!Number.isFinite(altura)) return CAMERA_AUTO_MIN_LONGE;
+  const u = (Math.min(ALTURA_LONGE, Math.max(ALTURA_PERTO, altura)) - ALTURA_PERTO) /
+    (ALTURA_LONGE - ALTURA_PERTO);
+  return CAMERA_AUTO_MIN_PERTO + (CAMERA_AUTO_MIN_LONGE - CAMERA_AUTO_MIN_PERTO) * u;
+}
+
 function wrapPi(v: number): number {
   return ((v + Math.PI) % TAU + TAU) % TAU - Math.PI;
 }

@@ -48,6 +48,27 @@ esconde). A captura do segundo dedo sobre a HUD após o primeiro no mundo existe
 mas a ordem inversa (primeiro sobre botão, segundo no mundo) permanece sem
 arbitragem segura comprovada.
 
+### Câmera automática: borda, zoom e visão (2026-12-01)
+
+- **Giro automático em direção à ponta do caminho**: com atraso inicial de 0,7 s,
+  tau 1,2 s e teto de 45°/s. Quando a ponta chega às **laterais da tela**
+  (`|NDC.x| > 0,45`), o atraso cai até 10× mais rápido, o tau desce para 0,35 s
+  e o teto sobe para **215°/s** — no retrato, dá espaço para continuar o traço
+  lateral. O reforço é cheio durante o desenho e 60% ao seguir um caminho fechado.
+- **Distância mínima para girar escala com o zoom**:
+  `distanciaMinimaCameraAuto(altura)` vai de **10 px** na altura 8 a **56 px** na
+  25 (linear) — no zoom próximo, caminhos curtos já viram a câmera.
+- **Oclusão no zoom próximo (altura ≤ 13)**: um **cone** nasce fino no animal
+  (raio 0,5) e alarga até a câmera (raio 5,0). O centro de cada instância decide:
+  o que está na linha de visão — inclusive galhos laterais perto da câmera — é
+  descartado com dither; um tronco ao lado do animal, fora do cone fino, fica.
+- **Clareira no zoom afastado (altura ≥ 20)**: um disco de transparência de raio
+  3,2 centrado 1,2 acima do animal, agindo por **instância de folha** (o
+  agrupamento pequeno some inteiro, com dither na borda — a orla fica irregular,
+  não um círculo perfeito). A casca (troncos/rochas) não abre clareira, só cone.
+- Números em [`dados/camera3d.json`](../../dados/camera3d.json) → `oclusao`; a
+  câmera automática em si mora em `web/src/main.ts`.
+
 **Não há efeito de esquiva.** Esquivar é **caminhar**: o tempo lento do desenho
 e a rampa de aceleração já dão a janela de reação; a criatura desvia andando.
 Defesa também saiu (não há gesto para ela).

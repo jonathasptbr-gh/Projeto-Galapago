@@ -3,6 +3,7 @@ import type { NuvensUniforms } from './nuvens';
 import type { Chao } from './chao_view';
 import type { Grama } from './grama_view';
 import type { UniformesFolhagem } from './folhagem_view';
+import type { UniformesOclusao } from './oclusao_view';
 import type { Relevo } from './relevo_view';
 
 /** Uniformes do rio: `uTime` anima e `uLuz` é a luz do relógio (o shader não é iluminado). */
@@ -51,6 +52,8 @@ export interface World {
   grama?: Grama;
   /** Folhagem: paleta da estação + neve nas copas + brilho de chuva. */
   folhagem?: UniformesFolhagem;
+  /** Oclusão da vegetação: cone no zoom próximo e clareira no afastado. */
+  oclusao?: UniformesOclusao;
   /** Casca de relevo: cópia do chão levantada pela neve e pela lama. */
   relevo?: Relevo;
   start: [number, number];

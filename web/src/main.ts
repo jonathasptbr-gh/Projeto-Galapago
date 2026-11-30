@@ -8,6 +8,7 @@ import { Pipeline } from './render';
 import { buildWorld, type World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
+import { atualizarOclusao, configOclusao } from './oclusao_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
 import { loadCena } from './data';
 import type { Cena, Mundo as MundoDados } from './types';
@@ -19,6 +20,7 @@ import { Gestos, type EventoGesto } from './sim/gestos';
 import { Mundo, type Terrenos } from './sim/mundo';
 import { aguaMapa, X0, Z0 } from './sim/natureza';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
+import { distanciaMinimaCameraAuto } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
@@ -98,7 +100,8 @@ let lastFps = 60;
 let cameraAuto = localStorage.getItem('galapago-camera-auto') !== '0';
 let cameraAutoDelay = 0;
 const CAMERA_AUTO_DELAY = 0.7;
-const CAMERA_AUTO_MIN_DIST = 56;
+/** Máximo da distância mínima do giro automático (altura 25). */
+const CAMERA_AUTO_MIN_DIST = distanciaMinimaCameraAuto(25);
 let tempo: Tempo | null = null;
 let clima: Clima | null = null;
 let climaAgora: EstadoClima | null = null;
@@ -389,6 +392,11 @@ function mudarVelocidade(v: number): void {
 
 /** NDC do alvo (reutilizado; evita alocar um Vector3 por quadro). */
 const ndcAlvo = new THREE.Vector3();
+/** Alvo e centro da clareira da oclusão, reutilizados a cada quadro. */
+const oclusaoAlvo = new THREE.Vector3();
+const oclusaoClareira = new THREE.Vector3();
+/** Altura do centro da clareira acima do chão (do `camera3d.json`). */
+let alturaClareiraOclusao = 1.2;
 
 /**
  * Câmera automática: aponta o "para cima" da tela para o destino final do
@@ -427,7 +435,8 @@ function atualizarCameraAuto(dt: number): void {
   }
   const dx = alvo.x - corpo.pos.x;
   const dz = alvo.y - corpo.pos.y;
-  if (Math.hypot(dx, dz) < CAMERA_AUTO_MIN_DIST) return;
+  // Perto, um caminho curto já justifica o giro; afastado, mantém o máximo.
+  if (Math.hypot(dx, dz) < Math.min(CAMERA_AUTO_MIN_DIST, distanciaMinimaCameraAuto(rig.height))) return;
   const desejado = Math.atan2(-dx, -dz);
   const delta = wrapPi(desejado - rig.yaw);
   if (Math.abs(delta) < 0.0005) return;
@@ -529,6 +538,17 @@ function syncViews(dt: number): void {
   }
   rig.elasticFollow(fx, fy, fz, dt);
   atualizarCameraAuto(dt);
+  // OCLUSÃO DA VEGETAÇÃO (2026-12-01): a câmera e o animal no espaço de mundo
+  // alimentam o cone (zoom próximo) e a clareira (afastado). As forças saem da
+  // altura da câmera; a posição vem depois do `elasticFollow`/giro para o
+  // quadro usar a câmera que vai desenhar.
+  atualizarOclusao(
+    world.oclusao,
+    rig.height,
+    rig.camera.position,
+    oclusaoAlvo.set(local.x, GROUND_Y + 0.5, local.y),
+    oclusaoClareira.set(local.x, GROUND_Y + alturaClareiraOclusao, local.y)
+  );
   world.updateSun(rig.focus);
 }
 
@@ -800,6 +820,7 @@ async function boot(): Promise<void> {
   try {
     cena = await loadCena();
     world = await buildWorld(scene, cena);
+    alturaClareiraOclusao = configOclusao(world.oclusao).clareira_altura;
     mundo = Mundo.criar(cena.mundo as unknown as MundoDados, terrenosJson as unknown as Terrenos);
     // Superfície do chão (C4): as copas da cena dão a exposição estática da
     // neve (sob copa acumula menos) e a grade nasce na mesma resolução do
@@ -883,6 +904,7 @@ async function boot(): Promise<void> {
       grama: world.grama,
       relevo: world.relevo,
       folhagem: world.folhagem,
+      oclusao: world.oclusao,
       get cameraAuto() {
         return cameraAuto;
       },
