@@ -19,6 +19,7 @@ import { traduzir } from './sim/comandos';
 import { fatorSensibilidade, Gestos, type EventoGesto } from './sim/gestos';
 import { Mundo, type Terrenos } from './sim/mundo';
 import { aguaMapa, ALTURA_NIVEL, X0, Z0 } from './sim/natureza';
+import { passoTraco } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { distanciaMinimaCameraAuto } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
@@ -27,7 +28,7 @@ import { Vento } from './sim/vento';
 import { Superficie, type CopaCenario } from './sim/superficie';
 import type { MapaGerado } from './sim/mapa/janela';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
-import { GerenciadorJanela } from './sim/mapa/gerenciador';
+import { direcaoMaisProxima, GerenciadorJanela } from './sim/mapa/gerenciador';
 import { origemDaBusca, sementeDaBusca } from './sim/mapa/semente';
 import {
   alvosDaJanela,
@@ -134,8 +135,17 @@ let prefetchWorkerFalhou = false;
 let prefetchDiscordancia = 0;
 /** Para qual origem foi contada a discordância (evita somar alvos alternados). */
 let prefetchDiscordanciaAlvo: string | null = null;
-/** Quantas células de antecedência a pré-construção começa (32 ≈ 5,5 s no sprint). */
-const PREFETCH_DISTANCIA = 32;
+/**
+ * Quantas células de antecedência a pré-construção começa, medidas do disparo
+ * de borda (o shift acontece a 16 da borda).
+ *
+ * 32 → 40 (2026-11-30): dentro de 80×80 a maior distância possível entre o
+ * corpo e o disparo de QUALQUER eixo é 24 (o miolo). Com 40, todo ponto da
+ * janela tem um eixo ao alcance, então mesmo PARADO (`direcaoMaisProxima`)
+ * existe um lado para preparar; com 32 a borda chegava sem preparo em parte dos
+ * casos e o shift caía no caminho síncrono (0,5–1,5 s de engasgo).
+ */
+const PREFETCH_DISTANCIA = 40;
 /** Orçamento de trabalho da cena por quadro durante a pré-construção. */
 const PREFETCH_ORCAMENTO_MS = 5;
 /**
@@ -173,6 +183,63 @@ let gestoPontosMundo: Vec2[] = [];
 let gestoIndice = 0;
 let gestoCorpoInicio: Vec2 = v2(0, 0);
 let lastFps = 60;
+
+/**
+ * PAINEL DE DIAGNÓSTICO (`?debug=1`) — números na tela, sem console no celular.
+ *
+ * Existe para separar três causas de FPS caindo que se parecem (2026-11-30):
+ * - `geo`/`tex`/`prog` SUBINDO a cada shift → vazamento de recurso;
+ * - `tri` SUBINDO conforme o bioma → densidade da janela (floresta/serra);
+ * - tudo estável e o fps caindo → térmica do aparelho.
+ *
+ * `shift` é o ms do último `atualizarJanela`, `n` quantos shifts já houve e
+ * `pref` a fase da pré-construção (`—` quando não há). `traco perdidos` conta os
+ * pontos que o teto do traço rejeitou — é o número para calibrar o limite no
+ * aparelho.
+ */
+let painelDebug: HTMLPreElement | null = null;
+let ultimoShiftMs = 0;
+let deslocamentos = 0;
+let pontosPerdidos = 0;
+
+function criarPainelDebug(): void {
+  if (new URLSearchParams(location.search).get('debug') !== '1') return;
+  const el = document.createElement('pre');
+  el.id = 'debug';
+  el.style.cssText = [
+    'position:fixed',
+    'left:8px',
+    'bottom:8px',
+    'margin:0',
+    'padding:6px 8px',
+    'z-index:60',
+    'font:11px/1.35 ui-monospace,monospace',
+    'color:#fff',
+    'background:rgba(0,0,0,.55)',
+    'border-radius:6px',
+    'white-space:pre',
+    'pointer-events:none',
+    'text-shadow:0 1px 2px #000',
+  ].join(';');
+  document.body.appendChild(el);
+  painelDebug = el;
+}
+
+function atualizarPainelDebug(): void {
+  if (!painelDebug) return;
+  const info = pipeline.renderer.info;
+  const { calls, triangles } = pipeline.getStats();
+  const tri =
+    triangles >= 1e6 ? `${(triangles / 1e6).toFixed(2)}M` : `${Math.round(triangles / 1000)}k`;
+  const fase = prefetch ? prefetch.fase : '—';
+  const worker = prefetch && prefetch.workerMs > 0 ? ` ${Math.round(prefetch.workerMs)}ms` : '';
+  painelDebug.textContent = [
+    `fps ${lastFps.toFixed(1)}  tri ${tri}  calls ${calls}`,
+    `geo ${info.memory.geometries}  tex ${info.memory.textures}  prog ${info.programs?.length ?? 0}`,
+    `shift ${ultimoShiftMs.toFixed(1)}ms  n ${deslocamentos}  pref ${fase}${worker}`,
+    `janela ${origemMundo.x},${origemMundo.y}  traco perdidos ${pontosPerdidos}`,
+  ].join('\n');
+}
 let cameraAuto = localStorage.getItem('galapago-camera-auto') !== '0';
 let cameraAutoDelay = 0;
 const CAMERA_AUTO_DELAY = 0.7;
@@ -227,24 +294,49 @@ function alturaChaoEm(l: { x: number; z: number }): number {
   return mundo.altura(c) * ALTURA_NIVEL;
 }
 
-function mundoDeTela(p: Vec2): Vec2 {
+/**
+ * Converte um ponto de tela do chão em ponto de MUNDO (px da sim).
+ *
+ * `null` quando o raio da câmera não corta o plano do chão (dedo acima do
+ * horizonte). Antes a função devolvia a posição do CORPO nesse caso, e era isso
+ * que fabricava o salto do traço na troca de janela (2026-11-30): um evento sem
+ * projeção virava um delta de tela inteira. Quem chama decide o que fazer com o
+ * buraco — `pontosMundo` filtra, o traço do gesto PULA o ponto.
+ */
+function mundoDeTela(p: Vec2): Vec2 | null {
   const rect = canvas.getBoundingClientRect();
   const base = corpo ? localDe(corpo.pos) : null;
   const altura = base ? alturaChaoEm({ x: base.x, z: base.y }) : 0;
   const local = rig.screenToGround(p.x, p.y, rect, altura);
-  if (!local) return corpo ? { ...corpo.pos } : v2(0, 0);
+  if (!local) return null;
   return { x: (local.x - origemMundo.x) * PX, y: (local.z - origemMundo.y) * PX };
 }
 
 function pontosMundo(screen: Vec2[]): Vec2[] {
-  return screen.map((p) => mundoDeTela(p));
+  const out: Vec2[] = [];
+  for (const p of screen) {
+    const mundo = mundoDeTela(p);
+    if (mundo) out.push(mundo);
+  }
+  return out;
 }
+
+/**
+ * Teto de um passo do traço, em px de mundo: 96 px = 3 células. Um arrasto
+ * legítimo anda poucos px de mundo por evento (o ganho de 2× no máximo
+ * dobra); o que passa disto é projeção que falhou, não dedo rápido.
+ */
+const LIMITE_PASSO_TRACO_PX = 96;
 
 /**
  * Traço FIXO no chão: cada novo ponto de tela entra como DELTA de mundo a partir
  * do ponto anterior. O primeiro ponto nasce no corpo, não no dedo. Como a
  * câmera acompanha o animal, converter a tela absoluta a cada quadro moveria o
  * traço; acumular os deltas mantém o desenho parado no chão.
+ *
+ * Ponto de tela sem projeção no chão é PULADO (o índice avança mesmo assim, para
+ * o ponto não ser reprocessado a cada quadro), e passo acima do limite também:
+ * os dois eram o "vai e vem" enorme ao atravessar a borda da janela.
  */
 function pontosMundoGest(): Vec2[] {
   if (!gestos) return [];
@@ -257,6 +349,11 @@ function pontosMundoGest(): Vec2[] {
     } else {
       const a = mundoDeTela(screen[i - 1]);
       const b = mundoDeTela(screen[i]);
+      if (!a || !b) {
+        gestoIndice = i + 1;
+        pontosPerdidos++;
+        continue;
+      }
       const last = gestoPontosMundo[gestoPontosMundo.length - 1] ?? gestoCorpoInicio;
       // SENSIBILIDADE POR DIREÇÃO (2026-11-30): o delta de TELA decide o ganho
       // (2× para os lados e para baixo, 1× para cima) e ele multiplica o delta
@@ -266,7 +363,13 @@ function pontosMundoGest(): Vec2[] {
         screen[i].x - screen[i - 1].x,
         screen[i].y - screen[i - 1].y
       );
-      world = { x: last.x + (b.x - a.x) * ganho, y: last.y + (b.y - a.y) * ganho };
+      const passo = passoTraco(last, a, b, ganho, LIMITE_PASSO_TRACO_PX);
+      if (!passo) {
+        gestoIndice = i + 1;
+        pontosPerdidos++;
+        continue;
+      }
+      world = passo;
     }
     gestoPontosMundo.push(world);
     gestoIndice = i + 1;
@@ -536,13 +639,28 @@ function atualizarPrefetch(): void {
   const tPrefetch = performance.now();
   const localX = corpo.pos.x / PX;
   const localZ = corpo.pos.y / PX;
-  // A direção do ÚLTIMO quadro (px → células): sem ela não há como saber para
-  // qual borda o corpo vai; o miolo da janela não prepara nada.
+  // A direção do ÚLTIMO quadro (px → células): andando, é ela que diz para qual
+  // borda o corpo vai e evita preparar a errada.
   const dir = {
     x: (corpo.pos.x - posAnterior.x) / PX,
     z: (corpo.pos.y - posAnterior.y) / PX,
   };
-  const alvo = gerente.aproximacao(localX, localZ, PREFETCH_DISTANCIA, 16, dir);
+  // PARADO (2026-11-30): a direção do último quadro é zero e antes não havia
+  // preparo nenhum — a borda chegava com o jogo no caminho síncrono. No lugar
+  // do zero, aponta para o eixo cujo disparo de borda está mais perto; andando,
+  // a direção real continua mandando (ela evita preparar a borda errada).
+  const parado = Math.hypot(dir.x, dir.z) < 1e-4;
+  const direcao = parado
+    ? direcaoMaisProxima(
+        gerente.origem[0],
+        gerente.origem[1],
+        localX,
+        localZ,
+        16,
+        PREFETCH_DISTANCIA
+      )
+    : dir;
+  const alvo = gerente.aproximacao(localX, localZ, PREFETCH_DISTANCIA, 16, direcao);
   const perto = alvo.dx !== 0 || alvo.dz !== 0;
 
   /** A janela preparada ainda serve para a posição atual? */
@@ -574,8 +692,8 @@ function atualizarPrefetch(): void {
   }
 
   if (!perto) {
-    // Sem direção (parado ou miolo): mantém o que já está perto da borda e
-    // descarta só quando o corpo realmente se afastou dela.
+    // Sem lado a preparar (empate no miolo ou borda do mundo): mantém o que já
+    // está perto da borda e descarta só quando o corpo realmente se afastou.
     if (prefetch && !aindaPerto()) descartarPrefetch();
     if (!prefetch) return;
   } else if (prefetch && (prefetch.origem[0] !== alvo.origem[0] || prefetch.origem[1] !== alvo.origem[1])) {
@@ -741,6 +859,8 @@ function atualizarJanela(): void {
     const msCopas = performance.now() - tCopas;
 
     const msTotal = performance.now() - inicioTroca;
+    ultimoShiftMs = msTotal;
+    deslocamentos++;
     console.log('GALAPAGO_JANELA', {
       origem: origemMundo,
       deslocamento: [dx, dz],
@@ -809,6 +929,8 @@ function atualizarJanela(): void {
   const msCopas = performance.now() - tCopas;
 
   const msTotal = performance.now() - inicioTroca;
+  ultimoShiftMs = msTotal;
+  deslocamentos++;
   console.log('GALAPAGO_JANELA', {
     origem: origemMundo,
     deslocamento: [dx, dz],
@@ -1084,8 +1206,10 @@ function loop(now: number): void {
   // O streaming vem DEPOIS do passo (o corpo já se moveu) e ANTES dos efeitos
   // desta fatia: depósitos, marcas e tiros nascem na janela nova.
   atualizarJanela();
-  // A janela antiga é solta aos poucos (fora do quadro do shift) e a próxima
-  // começa a ser montada escondida assim que o corpo se aproxima de uma borda.
+  // A janela antiga é solta aos poucos, em ETAPAS de até 2 ms por quadro (antes
+  // era no mínimo uma janela inteira por quadro, e isso era o engasgo seguinte
+  // ao shift), e a próxima começa a ser montada escondida assim que o corpo se
+  // aproxima de uma borda.
   cenaJanela?.processarDescarte(2);
   atualizarPrefetch();
   corpo.drenarEventos();
@@ -1211,6 +1335,7 @@ function loop(now: number): void {
   if (fpsAcc >= 0.4) {
     lastFps = fpsFrames / fpsAcc;
     hud.setFps(lastFps);
+    atualizarPainelDebug();
     hud.setEnergia(corpo.energia);
     particulas?.ajustarAuto(lastFps, 0.4);
     atualizarHudTempo();
@@ -1306,7 +1431,9 @@ function onMove(e: PointerEvent): void {
     }
   }
   gestos.mover(e.pointerId, { x: e.clientX, y: e.clientY }, nowMs());
-  livePath();
+  // Aqui NÃO se refaz a rota: o laço chama `livePath()` uma vez por quadro. Um
+  // `livePath` por evento de ponteiro repetia Douglas-Peucker + limpeza +
+  // marcas dezenas de vezes no mesmo quadro e deixava o arrasto pesado.
 }
 
 function onUp(e: PointerEvent): void {
@@ -1317,7 +1444,7 @@ function onUp(e: PointerEvent): void {
     return;
   }
   processar(gestos.soltar(e.pointerId, { x: e.clientX, y: e.clientY }, nowMs()));
-  livePath();
+  // Idem: o laço desenha a rota no próximo quadro; o gesto apenas termina aqui.
 }
 
 function ligarEntradas(): void {
@@ -1535,6 +1662,7 @@ async function bootJanela(): Promise<void> {
 async function boot(): Promise<void> {
   resize();
   ligarEntradas();
+  criarPainelDebug();
   try {
     if (mundoAntigo) await bootCenaExportada();
     else await bootJanela();

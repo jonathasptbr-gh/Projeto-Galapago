@@ -5,6 +5,7 @@ import superficieJson from '../src/data/superficie.json';
 import {
   GerenciadorJanela,
   deslizarJanela,
+  direcaoMaisProxima,
   preverAproximacao,
 } from '../src/sim/mapa/gerenciador';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
@@ -143,6 +144,46 @@ describe('streaming — regra pura e previsão', () => {
     expect(preverAproximacao(max, 0, 78, 40, 24, 16, { x: 1, z: 0 })).toMatchObject({
       dx: 0,
     });
+  });
+});
+
+/**
+ * DIREÇÃO PARA PARADO (2026-11-30): parado, a direção do último quadro é zero e
+ * a pré-construção não começava. `direcaoMaisProxima` aponta o eixo cujo disparo
+ * de borda está mais perto, com a mesma conta de `preverAproximacao` (células do
+ * corpo até o disparo: 16 da borda).
+ */
+describe('streaming — direção para corpo parado', () => {
+  it('parado a 20 células da borda leste aponta para leste', () => {
+    // localX = 60 → o disparo leste fica a 80−16−60 = 4 células; o oeste, a 44.
+    expect(direcaoMaisProxima(0, 0, 60, 40)).toEqual({ x: 1, z: 0 });
+  });
+
+  it('parado no miolo não aponta para lado nenhum', () => {
+    // (40, 40) é o centro exato de 80×80: os quatro disparos ficam a 24 células,
+    // então não há "mais perto" — o empate devolve o vetor zero.
+    expect(direcaoMaisProxima(0, 0, 40, 40)).toEqual({ x: 0, z: 0 });
+    // E nenhum eixo entra no alcance quando a antecedência é menor que 24.
+    expect(direcaoMaisProxima(0, 0, 40, 40, 16, 20)).toEqual({ x: 0, z: 0 });
+  });
+
+  it('parado a 20 células da borda sul aponta para o sul', () => {
+    // localZ = 60 → o disparo sul fica a 80−16−60 = 4 células.
+    expect(direcaoMaisProxima(0, 0, 40, 60)).toEqual({ x: 0, z: 1 });
+  });
+
+  it('na borda do mundo não aponta para fora', () => {
+    // ORIGEM_MINIMA = -MUNDO_CELULAS/2 e ORIGEM_MAXIMA = MEIA - 80 (campo.ts).
+    const min = -1024;
+    const max = 1024 - 80;
+    // O corpo está EXATAMENTE no disparo leste (distância 0), mas a origem já
+    // está no teto: não existe janela para leste, então o vetor não vai para lá.
+    expect(direcaoMaisProxima(max, 0, 64, 20)).toEqual({ x: 0, z: -1 });
+    // O mesmo no oeste, com o corpo no disparo oeste e a origem no piso.
+    expect(direcaoMaisProxima(min, 0, 16, 20)).toEqual({ x: 0, z: -1 });
+    // Nenhum dos dois aponta para o eixo bloqueado.
+    expect(direcaoMaisProxima(max, 0, 64, 20).x).toBe(0);
+    expect(direcaoMaisProxima(min, 0, 16, 20).x).toBe(0);
   });
 });
 

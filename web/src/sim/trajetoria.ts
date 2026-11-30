@@ -45,6 +45,43 @@ function distanciaReta(p: Vec2, a: Vec2, b: Vec2): number {
   return distance(p, lerp(a, b, t));
 }
 
+/**
+ * O PASSO do traço de um gesto: cada ponto novo de TELA entra como DELTA de
+ * mundo a partir do último ponto, e não como posição absoluta — é isso que deixa
+ * o desenho parado no chão enquanto a câmera acompanha o animal.
+ *
+ * Devolve `ultimo + (b - a) * ganho`, ou `null` quando algum valor não é finito
+ * ou quando o passo pedido passa de `limitePx`. A segunda regra é a blindagem
+ * contra o "vai e vem": quando a projeção tela→chão falha (o raio não corta o
+ * plano), o ponto devolvido vira o corpo e o delta entre dois eventos pode ser
+ * uma tela inteira; esse salto não pode entrar no traço.
+ */
+export function passoTraco(
+  ultimo: Vec2,
+  a: Vec2,
+  b: Vec2,
+  ganho: number,
+  limitePx: number
+): Vec2 | null {
+  if (
+    !Number.isFinite(ultimo.x) ||
+    !Number.isFinite(ultimo.y) ||
+    !Number.isFinite(a.x) ||
+    !Number.isFinite(a.y) ||
+    !Number.isFinite(b.x) ||
+    !Number.isFinite(b.y) ||
+    !Number.isFinite(ganho) ||
+    !Number.isFinite(limitePx)
+  ) {
+    return null;
+  }
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const passo = Math.hypot(dx, dy) * ganho;
+  if (!(passo <= limitePx)) return null;
+  return { x: ultimo.x + dx * ganho, y: ultimo.y + dy * ganho };
+}
+
 /** Tira o vai-e-volta de alinhamento no começo do traço. */
 export function descontarInicio(pontos: Vec2[], raio: number, janela: number): Vec2[] {
   if (pontos.length < 3) return pontos;

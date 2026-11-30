@@ -862,6 +862,39 @@ cena antiga por um asset separado:
   `?semente=42` sem `cena.json`, sem erro de app e com a origem mudando no
   shift.
 
+**Blindagem do shift e do traço (2026-11-30, teste do operador).** O operador
+relatou dois defeitos no aparelho: (1) ao atravessar a borda a **linha
+pontilhada virava um "vai e vem" enorme**; (2) cada troca podia **travar a
+tela** ~1 s. Três correções, todas medidas por teste, nenhuma delas mudando a
+regra de jogo:
+
+- **Traço**: a projeção tela→chão devolvia a posição do CORPO quando o raio não
+  cortava o plano (dedo acima do horizonte) — um evento sem projeção virava um
+  delta de tela inteira. Agora `mundoDeTela` devolve `null`, o ponto é
+  **pulado**, e cada passo do traço tem **teto de 3 células** (`passoTraco`, em
+  `sim/trajetoria.ts`). O `livePath` também deixou de rodar **por evento** de
+  ponteiro: refazia Douglas-Peucker + limpeza + marcas dezenas de vezes no mesmo
+  quadro; agora é 1×/quadro no laço.
+- **Pré-construção com o corpo parado**: a direção do último quadro é zero
+  quando o corpo para, e a janela seguinte não começava a ser montada — a borda
+  chegava no shift síncrono. `direcaoMaisProxima` (pura, em `gerenciador.ts`)
+  aponta para o disparo de borda mais perto e a antecedência foi de 32 para 40
+  células (24 é a maior distância corpo→disparo dentro de 80×80).
+- **Descarte fatiado**: `processarDescarte` soltava no mínimo **uma janela
+  inteira por quadro** (terreno, flora, mata, POIs, grama e mar juntos) — o
+  engasgo logo DEPOIS do shift. Agora a janela velha entra numa fila de **6
+  etapas** independentes e cada quadro executa etapas até ~2 ms (no mínimo uma,
+  para haver progresso).
+- **Painel `?debug=1`**: fps, triângulos, chamadas, `geo`/`tex`/`prog` do
+  renderer, ms e contagem de shifts, fase da pré-construção, origem e pontos de
+  traço perdidos. É o que separa **vazamento** (`geo`/`tex` subindo), **densidade
+  de bioma** (triângulos subindo) e **térmica** (tudo estável e fps caindo) no
+  aparelho, sem console.
+- **Testes:** 463 (12 novos: `traco.test.ts`, direção da borda e orçamento do
+  descarte). **Limite:** o ganho dos dois bugs ainda NÃO foi medido no aparelho;
+  o teto de 3 células do traço é o número a calibrar com o contador de pontos
+  perdidos do painel.
+
 ## 11. Fatias (roadmap)
 
 | fatia | o que entrega | pronto quando | estimativa |

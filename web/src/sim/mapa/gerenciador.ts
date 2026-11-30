@@ -151,6 +151,67 @@ export function preverAproximacao(
   return { origem: [origemX + dx, origemZ + dz], dx, dz };
 }
 
+/**
+ * DIREÇÃO PARA CORPO PARADO (2026-11-30). A pré-construção só sabia apostar na
+ * borda quando o corpo andava: `preverAproximacao` depende da direção do último
+ * quadro, e parado ela é zero — a janela seguinte nunca começava a ser montada e
+ * a borda chegava com o jogo caindo no shift síncrono.
+ *
+ * Devolve um vetor UNITÁRIO para o eixo cujo disparo de borda está mais perto,
+ * medido como em `preverAproximacao`: em células, do corpo até o disparo
+ * (`localX - margem` no oeste, `LARGURA_JANELA - margem - localX` no leste, idem
+ * em z). Só entra eixo dentro de `distancia` e com a origem ainda podendo andar
+ * naquele sentido — na borda do mundo o vetor não aponta para fora.
+ *
+ * Sem candidato, ou com dois eixos EXATAMENTE à mesma distância, devolve
+ * `{x:0,z:0}`: não há lado mais perto para apostar. É o caso do miolo de uma
+ * janela 80×80, onde os quatro disparos ficam a 24 células (com a antecedência
+ * de 40 do jogo, todo o resto da janela tem um lado a preferir).
+ */
+export function direcaoMaisProxima(
+  origemX: number,
+  origemZ: number,
+  localX: number,
+  localZ: number,
+  margem = 16,
+  distancia = 40
+): { x: number; z: number } {
+  const candidatos = [
+    { d: localX - margem, x: -1, z: 0, pode: origemX > ORIGEM_MINIMA },
+    {
+      d: LARGURA_JANELA - margem - localX,
+      x: 1,
+      z: 0,
+      pode: origemX < ORIGEM_MAXIMA_X,
+    },
+    { d: localZ - margem, x: 0, z: -1, pode: origemZ > ORIGEM_MINIMA },
+    {
+      d: ALTURA_JANELA - margem - localZ,
+      x: 0,
+      z: 1,
+      pode: origemZ < ORIGEM_MAXIMA_Z,
+    },
+  ];
+  let melhor: (typeof candidatos)[number] | null = null;
+  let empate = false;
+  for (const c of candidatos) {
+    if (!c.pode || c.d < 0 || c.d > distancia) continue;
+    if (!melhor) {
+      melhor = c;
+      continue;
+    }
+    const diferenca = melhor.d - c.d;
+    if (diferenca > 1e-9) {
+      melhor = c;
+      empate = false;
+    } else if (diferenca > -1e-9) {
+      empate = true;
+    }
+  }
+  if (!melhor || empate) return { x: 0, z: 0 };
+  return { x: melhor.x, z: melhor.z };
+}
+
 export class GerenciadorJanela {
   readonly semente: number;
   private origemX: number;

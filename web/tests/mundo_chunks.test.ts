@@ -16,10 +16,12 @@ import {
   celulaAdversario,
   celulaInicial,
   copasDaVegetacao,
+  executarDescarte,
   mundoDaJanela,
   objetosDaVegetacao,
   origemDoSelo,
   superficieDaJanela,
+  type JanelaEmDescarte,
 } from '../src/mundo_chunks';
 
 const TERRENOS = terrenosJson as unknown as Terrenos;
@@ -212,6 +214,70 @@ describe('mundo em chunks — cena sem WebGL', () => {
     expect(mata.rochas).toBe(0);
     expect(mata.triangulos).toBeGreaterThan(0);
     expect(mata.grupo.children.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('descarte da janela antiga — fatiado por etapas', () => {
+  /** Janela falsa: as etapas anotam a ordem em que rodaram. */
+  const janelaFalsa = (nome: string, quantas: number, feitas: string[]): JanelaEmDescarte => ({
+    passos: Array.from({ length: quantas }, (_, i) => () => feitas.push(`${nome}${i}`)),
+    proximo: 0,
+  });
+
+  it('com orçamento 0 solta UMA etapa por chamada, não a janela inteira', () => {
+    const feitas: string[] = [];
+    const fila = [janelaFalsa('a', 6, feitas)];
+    // A primeira chamada já executa uma etapa (progresso garantido) e para.
+    expect(executarDescarte(fila, 0)).toEqual({ janelas: 0, etapas: 1 });
+    expect(feitas).toEqual(['a0']);
+    // A janela continua na fila, no passo seguinte.
+    expect(fila).toHaveLength(1);
+    expect(fila[0].proximo).toBe(1);
+    // Seis chamadas no total: a janela inteira levou mais de um quadro.
+    let janelas = 0;
+    let chamadas = 1;
+    while (fila.length) {
+      janelas += executarDescarte(fila, 0).janelas;
+      chamadas++;
+    }
+    expect(chamadas).toBe(6);
+    expect(janelas).toBe(1);
+    expect(feitas).toEqual(['a0', 'a1', 'a2', 'a3', 'a4', 'a5']);
+  });
+
+  it('a fila respeita a ordem e o cursor de cada janela', () => {
+    const feitas: string[] = [];
+    const fila = [janelaFalsa('a', 2, feitas), janelaFalsa('b', 2, feitas)];
+    expect(executarDescarte(fila, 0)).toEqual({ janelas: 0, etapas: 1 });
+    expect(executarDescarte(fila, 0)).toEqual({ janelas: 1, etapas: 1 });
+    expect(fila).toHaveLength(1);
+    expect(executarDescarte(fila, 0)).toEqual({ janelas: 0, etapas: 1 });
+    expect(executarDescarte(fila, 0)).toEqual({ janelas: 1, etapas: 1 });
+    expect(feitas).toEqual(['a0', 'a1', 'b0', 'b1']);
+    expect(fila).toHaveLength(0);
+  });
+
+  it('com orçamento de sobra solta tudo na mesma passada', () => {
+    const feitas: string[] = [];
+    const fila = [janelaFalsa('a', 6, feitas)];
+    expect(executarDescarte(fila, Number.POSITIVE_INFINITY)).toEqual({
+      janelas: 1,
+      etapas: 6,
+    });
+    expect(feitas).toEqual(['a0', 'a1', 'a2', 'a3', 'a4', 'a5']);
+    expect(fila).toHaveLength(0);
+  });
+
+  it('o orçamento para a passada no meio das etapas (relógio injetado)', () => {
+    const feitas: string[] = [];
+    const fila = [janelaFalsa('a', 6, feitas)];
+    // Relógio que anda 1 ms a cada leitura: com 2 ms de orçamento, a passada
+    // executa duas etapas e para na terceira checagem.
+    let relogio = 0;
+    const agora = (): number => relogio++;
+    expect(executarDescarte(fila, 2, agora)).toEqual({ janelas: 0, etapas: 2 });
+    expect(feitas).toEqual(['a0', 'a1']);
+    expect(fila[0].proximo).toBe(2);
   });
 });
 

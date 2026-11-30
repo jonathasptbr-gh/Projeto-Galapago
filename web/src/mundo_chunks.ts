@@ -404,8 +404,81 @@ export interface ConteudoJanela {
   readonly progresso: number;
   /** Avança até o orçamento (ms) ou até acabar. `Infinity` monta tudo. */
   passo(orcamentoMs: number): boolean;
-  /** Tira da cena (se entrou) e solta geometria/buffers/texturas desta janela. */
+  /**
+   * Etapas do descarte, na ordem: terreno (geometria), flora, mata (grupo e
+   * objetos), POIs, grama (malhas + máscara) e mar (malha + textura).
+   *
+   * Cada etapa é INDEPENDENTE — não depende de o grupo estar no pai; `aplicar`
+   * e `descartarConteudo` já tiraram — e IDEMPOTENTE: soltar o que já foi solto
+   * não estraga nada. É o que deixa a fila executá-las uma por vez, em quadros
+   * diferentes, em vez de soltar uma janela inteira por quadro.
+   */
+  passosDescarte(): Array<() => void>;
+  /**
+   * Tira da cena (se ainda estiver) e executa TODAS as etapas agora. É o atalho
+   * síncrono (boot/erro e teste); o caminho normal do jogo enfileira
+   * `passosDescarte` e fatia pelo orçamento.
+   */
   dispose(): void;
+}
+
+/**
+ * Uma janela na fila de descarte: as etapas que faltam e onde elas pararam.
+ */
+export interface JanelaEmDescarte {
+  passos: Array<() => void>;
+  /** Índice da PRÓXIMA etapa a executar. */
+  proximo: number;
+}
+
+/** O que uma passada da fila de descarte fez. */
+export interface DescarteFeito {
+  /** Janelas que terminaram de ser soltas nesta passada. */
+  janelas: number;
+  /** Etapas executadas nesta passada. */
+  etapas: number;
+}
+
+/**
+ * DESCARTA FATIADO (2026-11-30): solta as janelas antigas em ETAPAS.
+ *
+ * Antes a fila era uma janela por vez e `processarDescarte` executava no mínimo
+ * uma janela inteira por quadro, mesmo estourando o orçamento — então logo
+ * depois de cada shift havia outro engasgo, com terreno, flora, POIs, grama e mar
+ * (GPU e textura) caindo todos no mesmo quadro.
+ *
+ * Executa etapas enquanto houver fila e o orçamento permitir; se o orçamento já
+ * estourou, executa UMA etapa e para: progresso garantido, mas pequeno. Com
+ * orçamento 0 cada chamada solta exatamente uma etapa — é o caso do teste.
+ * `agora` é injetável para o teste medir o orçamento sem relógio real.
+ */
+export function executarDescarte(
+  fila: JanelaEmDescarte[],
+  orcamentoMs: number,
+  agora: () => number = () => performance.now()
+): DescarteFeito {
+  const t0 = agora();
+  let janelas = 0;
+  let etapas = 0;
+  while (fila.length) {
+    if (etapas > 0 && agora() - t0 >= orcamentoMs) break;
+    const janela = fila[0];
+    if (janela.proximo >= janela.passos.length) {
+      // Janela sem etapas (ou já terminada): sai da fila sem gastar orçamento.
+      fila.shift();
+      janelas++;
+      continue;
+    }
+    const passo = janela.passos[janela.proximo];
+    janela.proximo++;
+    etapas++;
+    passo();
+    if (janela.proximo >= janela.passos.length) {
+      fila.shift();
+      janelas++;
+    }
+  }
+  return { janelas, etapas };
 }
 
 export interface CenaJanela extends World {
@@ -431,9 +504,12 @@ export interface CenaJanela extends World {
   preparar(mapa: MapaGerado, mundo: Mundo, dados: DadosConteudo): ConteudoJanela;
   /** Troca a janela da cena pela preparada (a antiga é descartada depois). */
   aplicar(prep: ConteudoJanela): void;
-  /** Descarta um conteúdo que NÃO entrou na cena (previsão furada). */
+  /** Enfileira o descarte de um conteúdo que NÃO entrou na cena (previsão furada). */
   descartarConteudo(prep: ConteudoJanela): void;
-  /** Solta janelas antigas fora do quadro do shift. Devolve quantas soltou. */
+  /**
+   * Solta as etapas pendentes das janelas antigas fora do quadro do shift, até o
+   * orçamento. Devolve quantas janelas terminou de soltar.
+   */
   processarDescarte(orcamentoMs?: number): number;
   /** Marca a janela que a cena está desenhando (o `main` já moveu a `Mundo`). */
   readonly grupoConteudo: THREE.Group;
@@ -645,7 +721,7 @@ export async function construirCenaJanela(
   let conteudoAtual: ConteudoJanela | null = null;
   let ultimaMedicao: MedicaoJanela | null = null;
   let floraLogada = false;
-  const filaDescarte: ConteudoJanela[] = [];
+  const filaDescarte: JanelaEmDescarte[] = [];
 
   /**
    * A FÁBRICA: uma janela inteira, montada em etapas. Ela não toca em nada da
@@ -865,35 +941,60 @@ export async function construirCenaJanela(
         }
         return pronto;
       },
+      // DESCARTE EM ETAPAS: a ordem é a de antes (terreno, flora, mata, POIs,
+      // grama, mar), mas cada etapa é independente e idempotente — as variáveis
+      // locais viram null depois de soltas, então repetir não estraga nada. A
+      // fila (`executarDescarte`) roda uma etapa por vez; nada aqui depende de o
+      // grupo estar no pai.
+      passosDescarte(): Array<() => void> {
+        return [
+          // 1. Chão: a geometria do terreno é o que segura a GPU. O relevo usa a
+          //    MESMA geometria (não é clone): soltar ela e esquecer a casca basta.
+          () => {
+            grupoJanela.removeFromParent();
+            terrenoMesh?.geometry.dispose();
+            terrenoMesh = null;
+            relevoUnico = null;
+          },
+          // 2. Flora detalhada: o sistema devolve as instâncias desta janela.
+          () => {
+            if (!flora) return;
+            flora.descartar();
+            flora = null;
+          },
+          // 3. Mata simples (o fallback sem o asset detalhado): grupo + objetos.
+          () => {
+            if (!mata) return;
+            mata.grupo.removeFromParent();
+            descartarObjetos(mata.grupo);
+            mata = null;
+          },
+          // 4. POIs: o InstancedMesh.
+          () => {
+            if (!pois) return;
+            pois.removeFromParent();
+            pois.dispose();
+            pois = null;
+          },
+          // 5. Grama: as três malhas e a MÁSCARA (é o chão que aponta para ela).
+          () => {
+            if (!grama) return;
+            grama.mesh.removeFromParent();
+            grama.dispose();
+            grama = null;
+          },
+          // 6. Mar: a malha (geometria/material são da CENA) e a textura da janela.
+          () => {
+            if (!mar) return;
+            mar.mesh.removeFromParent();
+            mar.textura.dispose();
+            mar = null;
+          },
+        ];
+      },
       dispose(): void {
         grupoJanela.removeFromParent();
-        terrenoMesh?.geometry.dispose();
-        terrenoMesh = null;
-        relevoUnico = null;
-        if (flora) {
-          flora.descartar();
-          flora = null;
-        }
-        if (mata) {
-          grupoJanela.remove(mata.grupo);
-          descartarObjetos(mata.grupo);
-          mata = null;
-        }
-        if (pois) {
-          grupoJanela.remove(pois);
-          pois.dispose();
-          pois = null;
-        }
-        if (grama) {
-          grupoJanela.remove(grama.mesh);
-          grama.dispose();
-          grama = null;
-        }
-        if (mar) {
-          grupoJanela.remove(mar.mesh);
-          mar.textura.dispose();
-          mar = null;
-        }
+        for (const passo of prep.passosDescarte()) passo();
       },
     };
     return prep;
@@ -904,7 +1005,7 @@ export async function construirCenaJanela(
     const anterior = conteudoAtual;
     if (anterior) {
       anterior.grupo.removeFromParent();
-      filaDescarte.push(anterior);
+      filaDescarte.push({ passos: anterior.passosDescarte(), proximo: 0 });
     }
     conteudo.add(prep.grupo);
     conteudoAtual = prep;
@@ -1039,24 +1140,30 @@ export async function construirCenaJanela(
       aplicar(prep);
     },
     descartarConteudo(prep: ConteudoJanela): void {
+      // DECISÃO: a janela descartada (previsão furada) entra na fila de ETAPAS,
+      // não é solta na hora. Ela costuma ter pouco montado — as etapas viram
+      // no-op —, mas quando a discordância acontece com a janela quase pronta
+      // soltar tudo de uma vez era justamente o engasgo que a fila evita.
       prep.grupo.removeFromParent();
-      filaDescarte.push(prep);
+      filaDescarte.push({ passos: prep.passosDescarte(), proximo: 0 });
     },
-    processarDescarte(orcamentoMs = 4): number {
+    processarDescarte(orcamentoMs = 2): number {
       if (!filaDescarte.length) return 0;
       const t0 = performance.now();
-      let quantos = 0;
-      while (filaDescarte.length && (quantos === 0 || performance.now() - t0 < orcamentoMs)) {
-        filaDescarte.shift()!.dispose();
-        quantos++;
-      }
+      const { janelas, etapas } = executarDescarte(filaDescarte, orcamentoMs);
       const ms = performance.now() - t0;
       // O descarte é o único trabalho que fica para os quadros seguintes ao
-      // shift; se um dia pesar, este log mostra (fora do quadro da troca).
+      // shift; se um dia pesar, este log mostra (fora do quadro da troca). Antes
+      // ele soltava no mínimo UMA janela por quadro; agora conta etapas.
       if (ms > 10) {
-        console.log('GALAPAGO_DESCARTE', { janelas: quantos, ms: Number(ms.toFixed(1)) });
+        console.log('GALAPAGO_DESCARTE', {
+          janelas,
+          etapas,
+          restantes: filaDescarte.length,
+          ms: Number(ms.toFixed(1)),
+        });
       }
-      return quantos;
+      return janelas;
     },
   };
   return cena;
