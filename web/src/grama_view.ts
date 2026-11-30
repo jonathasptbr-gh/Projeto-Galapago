@@ -3,6 +3,10 @@ import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import type { EstadoClima } from './sim/clima';
 import { texturaCartao } from './grama_textura';
 import {
+  alturaEm,
+  bloqueioGrama,
+  campoAltura,
+  campoDensidade,
   lerFlor,
   lerGrama,
   mascaraGrama,
@@ -612,6 +616,14 @@ function origemDoChao(chao: ChaoUniforms, padrao: [number, number]): [number, nu
   return [padrao[0], padrao[1]];
 }
 
+/** O que a cena sabe do terreno além das células (2026-11-30). */
+export interface GramaOpcoes {
+  /** Legenda `terrenos.json`: dá a `altura` (em níveis) de cada símbolo. */
+  terrenos?: unknown;
+  /** Y do nível 1 (chão andável). A cena detalhada tem 0; a gerada, 0,4. */
+  yNivel1?: number;
+}
+
 /**
  * Cria a grama da cena.
  *
@@ -619,6 +631,10 @@ function origemDoChao(chao: ChaoUniforms, padrao: [number, number]): [number, nu
  * `chao` são os uniforms VIVOS do `chao_view` (splat, canto e tamanho do mundo
  * entram por referência — nada é copiado) e recebe de volta a máscara em
  * `tMascaraGrama`. `cfg` é o `dados/superficie.json` inteiro (seção `visual`).
+ *
+ * `opcoes.terrenos` é a legenda dos terrenos: com ela o semeio monta o CAMPO DE
+ * ALTURA (4×4 amostras por célula) e a grama nasce no piso da célula — rampa,
+ * planalto e vão —, 2 cm afundada, em vez de y=0. Sem ela o campo é todo chão.
  *
  * `nuvens` é OPCIONAL e é o MESMO conjunto de uniforms do chão/céu: quando vem,
  * os materiais do cartão e da cerda ganham o patch de sombra de nuvem ANTES do
@@ -630,7 +646,8 @@ export function criarGrama(
   celulas: string[],
   chao: ChaoUniforms,
   cfg: unknown,
-  nuvens?: NuvensUniforms
+  nuvens?: NuvensUniforms,
+  opcoes: GramaOpcoes = {}
 ): Grama {
   const g = lerGrama(cfg);
   const f = lerFlor(cfg);
@@ -645,8 +662,22 @@ export function criarGrama(
   g.origem = origem;
   f.origem = origem;
 
-  const tufos = semearTufos(bytes, largura, altura, g);
-  const cartoes = semearCartoes(bytes, largura, altura, g);
+  // A BORDA (2026-11-30): o campo de densidade a 4×4 amostras por célula troca
+  // a linha reta da máscara por uma orla desfiada. O semeio o consulta por
+  // `densidadeEm`; a franja pode cair até 0,6 célula fora da grama, mas nunca
+  // em água/rocha (`bloqueio`). A ALTURA vem do mesmo tamanho de campo, com a
+  // legenda: a grama nasce no piso da célula (rampa/planalto), não em y=0.
+  const densidade = campoDensidade(bytes, largura, altura, origem);
+  const alturaCampo = campoAltura(celulas, opcoes.terrenos, {
+    origem,
+    yNivel1: opcoes.yNivel1,
+  });
+  const bloqueio = bloqueioGrama(celulas);
+  /** Y do plantio: o piso do terreno 2 cm abaixo, para a base não flutuar. */
+  const plantarEm = (x: number, z: number): number => alturaEm(alturaCampo, x, z) - 0.02;
+
+  const tufos = semearTufos(bytes, largura, altura, g, { densidade, bloqueio });
+  const cartoes = semearCartoes(bytes, largura, altura, g, { densidade, bloqueio });
   const flores = semearFlores(bytes, largura, altura, f);
 
   const uniforms: Record<string, THREE.IUniform> = {
@@ -757,9 +788,14 @@ export function criarGrama(
   const escala = new THREE.Vector3();
   const matriz = new THREE.Matrix4();
   const eixoY = new THREE.Vector3(0, 1, 0);
-  /** Matriz da instância: põe em (x, z), gira em Y e escala. */
-  const girar = (x: number, z: number, giro: number, sX: number, sY: number, sZ: number) => {
-    posicao.set(x, 0, z);
+  /**
+   * Matriz da instância: põe em (x, y, z), gira em Y e escala. O `y` vem do
+   * campo de altura do terreno e entra AQUI, na posição — o deslocamento do
+   * shader (`transformed`) continua local, então vento, abertura e neve não
+   * mudam de escala com a altura do plantio.
+   */
+  const girar = (x: number, y: number, z: number, giro: number, sX: number, sY: number, sZ: number) => {
+    posicao.set(x, y, z);
     quaternion.setFromAxisAngle(eixoY, giro);
     escala.set(sX, sY, sZ);
     matriz.compose(posicao, quaternion, escala);
@@ -788,7 +824,7 @@ export function criarGrama(
     const espelho = i % 2 === 0 ? 1 : -1;
     const w = Math.max(0.05, larguraCartao * c.escala) * espelho;
     const h = Math.max(0.02, alturaCartao * c.altura);
-    girar(c.x, c.z, c.giro, w, h, Math.abs(w));
+    girar(c.x, plantarEm(c.x, c.z), c.z, c.giro, w, h, Math.abs(w));
     malhaCartoes.setMatrixAt(i, matriz);
   }
   malhaCartoes.instanceMatrix.needsUpdate = true;
@@ -808,7 +844,7 @@ export function criarGrama(
   malhaTufos.frustumCulled = false;
   for (let i = 0; i < tufos.length; i++) {
     const t = tufos[i];
-    girar(t.x, t.z, t.giro, t.escala, Math.max(0.02, alturaDe(t)), t.escala);
+    girar(t.x, plantarEm(t.x, t.z), t.z, t.giro, t.escala, Math.max(0.02, alturaDe(t)), t.escala);
     malhaTufos.setMatrixAt(i, matriz);
   }
   malhaTufos.instanceMatrix.needsUpdate = true;
@@ -824,7 +860,7 @@ export function criarGrama(
   for (let i = 0; i < flores.length; i++) {
     const fl = flores[i];
     const s = Math.max(0.02, f.tamanho * fl.escala);
-    girar(fl.x, fl.z, fl.giro, s, s, s);
+    girar(fl.x, plantarEm(fl.x, fl.z), fl.z, fl.giro, s, s, s);
     malhaFlores.setMatrixAt(i, matriz);
   }
   malhaFlores.instanceMatrix.needsUpdate = true;

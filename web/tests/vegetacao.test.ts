@@ -1,16 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
+  alturaEm,
+  bloqueioGrama,
+  campoAltura,
+  campoDensidade,
   CARTOES_MAX,
   CARTOES_MIN,
-  JITTER_MAX,
-  JITTER_MIN,
+  densidadeEm,
+  ESCALA_CAMPO,
+  FRANJA,
   PADRAO_FLOR,
   PADRAO_GRAMA,
   lerFlor,
   lerGrama,
   mascaraGrama,
   medidasDe,
+  RAIO_BORDA,
+  SEM_GRAMA,
   semearCartoes,
   semearFlores,
   semearTufos,
@@ -31,6 +38,7 @@ import {
   texturaCartao,
 } from '../src/grama_textura';
 import superficieJson from '../src/data/superficie.json';
+import terrenosJson from '../src/data/terrenos.json';
 
 /**
  * A grama volumétrica tem duas metades: a lista de tufos/cartões/flores
@@ -62,6 +70,33 @@ function contarGrama(celulas: string[]): number {
   let n = 0;
   for (const linha of celulas) for (const c of linha) if (c === ',') n++;
   return n;
+}
+
+/** Grade grande com ~90% de grama (a proporção do mapa real: 2 578 de 2 852). */
+function mapaQuaseCheio(): string[] {
+  const linhas: string[] = [];
+  for (let y = 0; y < ALTURA; y++) {
+    let linha = '';
+    for (let x = 0; x < LARGURA; x++) {
+      // A minoria tem água E areia: a franja não nasce em água, mas nasce na areia.
+      const fora = (x * 7 + y * 3) % 10;
+      linha += fora < 9 ? ',' : (x + y) % 2 === 0 ? '~' : '.';
+    }
+    linhas.push(linha);
+  }
+  return linhas;
+}
+
+/** Desvio-padrão amostral — a prova de que a posição não está na grade. */
+function desvioPadrao(vals: number[]): number {
+  const media = vals.reduce((s, v) => s + v, 0) / Math.max(1, vals.length);
+  const variancia = vals.reduce((s, v) => s + (v - media) * (v - media), 0) / Math.max(1, vals.length);
+  return Math.sqrt(variancia);
+}
+
+/** Célula (cx,cz) de uma posição de mundo. */
+function celulaDe(x: number, z: number): [number, number] {
+  return [Math.floor(x - X0), Math.floor(z - Z0)];
 }
 
 /** A forma que o desenho lê do JSON (a mesma de `visual.grama`/`visual.flores`). */
@@ -138,64 +173,91 @@ describe('vegetação — semeio dos tufos', () => {
     expect(a.map((t) => `${t.x},${t.z}`)).toEqual(b.map((t) => `${t.x},${t.z}`));
   });
 
-  it('semeia média ≥ 10 tufos por célula (9–16), sem nenhum fora da grama', () => {
-    const celulas = mapaGrande();
+  it('semeia ~12 tufos por célula no miolo, sem nada em água/rocha e com franja pequena', () => {
+    const celulas = mapaQuaseCheio();
     const m = mascaraGrama(celulas);
     const grama = contarGrama(celulas);
-    const tufos = semearTufos(m, LARGURA, ALTURA, PADRAO_GRAMA);
-    const por = JSON_GRAMA.por_celula as number;
-    expect(por).toBe(12);
-    // O JSON manda a MÉDIA; a aglomeração a espalha em TUFOS_MIN..TUFOS_MAX.
+    expect(JSON_GRAMA.por_celula as number).toBe(12);
+    // O semeio usa o campo de borda: o miolo mantém a conta (≥ 10/célula) e a
+    // orla perde, que é o que suaviza a fronteira.
+    const tufos = semearTufos(m, LARGURA, ALTURA, PADRAO_GRAMA, { bloqueio: bloqueioGrama(celulas) });
     expect(tufos.length / grama).toBeGreaterThanOrEqual(10);
-    expect(tufos.length).toBeLessThanOrEqual(grama * TUFOS_MAX);
     expect(tufos.length).toBeLessThanOrEqual(TETO_TUFOS);
 
-    const porCelula = new Map<number, number>();
+    let aguaRocha = 0;
+    let foraDoMapa = 0;
+    let franja = 0;
+    let franjaLonge = 0;
+    let naoFinito = 0;
+    let giroRuim = 0;
+    let escalaRuim = 0;
+    const xs: number[] = [];
+    const zs: number[] = [];
     for (const t of tufos) {
-      expect(Number.isFinite(t.x)).toBe(true);
-      expect(Number.isFinite(t.z)).toBe(true);
-      expect(Number.isFinite(t.giro)).toBe(true);
-      expect(Number.isFinite(t.escala)).toBe(true);
-      expect(t.giro).toBeGreaterThanOrEqual(0);
-      expect(t.giro).toBeLessThanOrEqual(Math.PI * 2);
-      expect(t.escala).toBeGreaterThanOrEqual(0.8);
-      expect(t.escala).toBeLessThanOrEqual(1.25);
-
-      const cx = Math.floor(t.x - X0);
-      const cz = Math.floor(t.z - Z0);
-      // Dentro do mapa…
-      expect(cx).toBeGreaterThanOrEqual(0);
-      expect(cz).toBeGreaterThanOrEqual(0);
-      expect(cx).toBeLessThan(LARGURA);
-      expect(cz).toBeLessThan(ALTURA);
-      // …em célula de grama…
-      expect(celulas[cz][cx]).toBe(',');
-      expect(m[cz * LARGURA + cx]).toBe(255);
-      // …e o jitter nunca encosta na borda da célula.
-      expect(t.x - (X0 + cx)).toBeGreaterThanOrEqual(JITTER_MIN - 1e-9);
-      expect(t.x - (X0 + cx)).toBeLessThanOrEqual(JITTER_MAX + 1e-9);
-      expect(t.z - (Z0 + cz)).toBeGreaterThanOrEqual(JITTER_MIN - 1e-9);
-      expect(t.z - (Z0 + cz)).toBeLessThanOrEqual(JITTER_MAX + 1e-9);
-
-      const chave = cz * LARGURA + cx;
-      porCelula.set(chave, (porCelula.get(chave) ?? 0) + 1);
+      if (!Number.isFinite(t.x) || !Number.isFinite(t.z) || !Number.isFinite(t.escala)) {
+        naoFinito++;
+        continue;
+      }
+      if (t.giro < 0 || t.giro > Math.PI * 2) giroRuim++;
+      if (t.escala < 0.8 || t.escala > 1.25) escalaRuim++;
+      xs.push(t.x % 1);
+      zs.push(t.z % 1);
+      const [cx, cz] = celulaDe(t.x, t.z);
+      if (cx < 0 || cz < 0 || cx >= LARGURA || cz >= ALTURA) {
+        foraDoMapa++;
+        continue;
+      }
+      const simbolo = celulas[cz][cx];
+      // Água e rocha continuam sem grama, nem como franja.
+      if (simbolo === '~' || simbolo === '#') aguaRocha++;
+      if (simbolo !== ',') {
+        franja++;
+        // A franja nasce a no máximo FRANJA célula de uma célula de grama.
+        let perto = Infinity;
+        for (let dz = -1; dz <= 1; dz++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const gx = cx + dx;
+            const gz = cz + dz;
+            if (gx < 0 || gz < 0 || gx >= LARGURA || gz >= ALTURA) continue;
+            if (celulas[gz][gx] !== ',') continue;
+            const ddx = Math.max(X0 + gx - t.x, 0, t.x - (X0 + gx + 1));
+            const ddz = Math.max(Z0 + gz - t.z, 0, t.z - (Z0 + gz + 1));
+            perto = Math.min(perto, Math.hypot(ddx, ddz));
+          }
+        }
+        if (perto > Math.SQRT2 * FRANJA + 1e-6) franjaLonge++;
+      }
     }
-
-    // Toda célula de grama recebeu a sua moita (nada de buraco entre tufos) e
-    // nenhuma passou da faixa: água, rocha, areia e trilha continuam sem nada.
-    expect(porCelula.size).toBe(grama);
-    for (const n of porCelula.values()) {
-      expect(n).toBeGreaterThanOrEqual(TUFOS_MIN);
-      expect(n).toBeLessThanOrEqual(TUFOS_MAX);
-    }
+    expect(naoFinito).toBe(0);
+    expect(giroRuim).toBe(0);
+    expect(escalaRuim).toBe(0);
+    expect(foraDoMapa).toBe(0);
+    expect(aguaRocha).toBe(0);
+    expect(franjaLonge).toBe(0);
+    // A franja existe (é a orla que desmancha a linha) e é pequena.
+    expect(franja).toBeGreaterThan(0);
+    // No mapa real é ~0,3%; este sintético é o pior caso (borda toda em célula
+    // alternada), e ainda assim a franja fica pequena.
+    expect(franja / tufos.length).toBeLessThan(0.05);
+    // Nada alinhado à grade: o desvio das posições fracionárias é de sorteio.
+    expect(desvioPadrao(xs)).toBeGreaterThan(0.2);
+    expect(desvioPadrao(zs)).toBeGreaterThan(0.2);
   });
 
-  it('aglomera em moitas: vizinhas parecidas (sem xadrez) e a densa mais alta', () => {
-    // Grade só de grama: a densidade é o único efeito em jogo.
+  it('aglomera em moitas: a borda é de baixa frequência e a célula densa é a mais alta', () => {
+    // Grade só de grama: o miolo tem densidade 1 e o que sobra é a moita.
     const celulas = Array.from({ length: 24 }, () => ','.repeat(30));
     const { largura, altura } = medidasDe(celulas);
-    const tufos = semearTufos(mascaraGrama(celulas), largura, altura, PADRAO_GRAMA);
+    const m = mascaraGrama(celulas);
+    const campo = campoDensidade(m, largura, altura);
+    // Miolo: 1 em toda amostra a mais de 1 célula da borda do mapa.
+    for (let cz = 2; cz < altura - 2; cz++) {
+      for (let cx = 2; cx < largura - 2; cx++) {
+        expect(densidadeEm(campo, X0 + cx + 0.5, Z0 + cz + 0.5)).toBeGreaterThan(0.99);
+      }
+    }
 
+    const tufos = semearTufos(m, largura, altura, PADRAO_GRAMA);
     const conta = new Map<number, number>();
     const somaEscala = new Map<number, number>();
     for (const t of tufos) {
@@ -203,33 +265,20 @@ describe('vegetação — semeio dos tufos', () => {
       conta.set(k, (conta.get(k) ?? 0) + 1);
       somaEscala.set(k, (somaEscala.get(k) ?? 0) + t.escala);
     }
-    expect(conta.size).toBe(largura * altura);
+    // O miolo tem a MÉDIA de antes (12/célula), agora com ruído de sorteio em
+    // vez da contagem exata por célula — é a moita desfiada, não o xadrez.
     const contagens = [...conta.values()];
-    expect(Math.min(...contagens)).toBe(TUFOS_MIN);
-    expect(Math.max(...contagens)).toBe(TUFOS_MAX);
-
-    // Vizinhas de linha diferem no máximo em 3 tufos: é ruído de baixa
-    // frequência (moita), não um sorteio independente por célula (xadrez).
-    let maiorSalto = 0;
-    for (let y = 0; y < altura; y++) {
-      for (let x = 0; x + 1 < largura; x++) {
-        const a = conta.get(y * largura + x) ?? 0;
-        const b = conta.get(y * largura + x + 1) ?? 0;
-        maiorSalto = Math.max(maiorSalto, Math.abs(a - b));
-      }
-    }
-    expect(maiorSalto).toBeLessThanOrEqual(3);
-
-    // Moita é mais alta: a escala média das células densas vence a das ralas.
     const media = (v: number[]) => v.reduce((soma, x) => soma + x, 0) / Math.max(1, v.length);
-    const escalaMedia = (densa: (n: number) => boolean) =>
-      media(
-        [...conta.entries()]
-          .filter(([, n]) => densa(n))
-          .map(([k, n]) => (somaEscala.get(k) ?? 0) / n)
-      );
-    const densas = escalaMedia((n) => n >= 15);
-    const ralas = escalaMedia((n) => n <= 10);
+    expect(media(contagens)).toBeGreaterThan(TUFOS_MIN);
+    expect(media(contagens)).toBeLessThan(TUFOS_MAX);
+
+    // Moita é mais alta: as células mais cheias têm escala média maior. (A
+    // escala sai da densidade de baixa frequência — `densidadeDaCelula`.)
+    const pares = [...conta.entries()].map(([k, n]) => ({ n, escala: (somaEscala.get(k) ?? 0) / n }));
+    const ordenado = [...pares].sort((a, b) => a.n - b.n);
+    const quarto = Math.floor(ordenado.length / 4);
+    const ralas = media(ordenado.slice(0, quarto).map((p) => p.escala));
+    const densas = media(ordenado.slice(-quarto).map((p) => p.escala));
     expect(densas).toBeGreaterThan(ralas);
   });
 
@@ -303,17 +352,6 @@ describe('vegetação — flores', () => {
 });
 
 describe('vegetação — carpete de cartões', () => {
-  /** Grade grande com ~90% de grama (a proporção do mapa real: 2 578 de 2 852). */
-  function mapaQuaseCheio(): string[] {
-    const linhas: string[] = [];
-    for (let y = 0; y < ALTURA; y++) {
-      let linha = '';
-      for (let x = 0; x < LARGURA; x++) linha += (x * 7 + y * 3) % 10 < 9 ? ',' : '~';
-      linhas.push(linha);
-    }
-    return linhas;
-  }
-
   it('é determinístico e não muda de ordem entre chamadas', () => {
     const m = mascaraGrama(mapaGrande());
     const a = semearCartoes(m, LARGURA, ALTURA, PADRAO_GRAMA);
@@ -322,20 +360,21 @@ describe('vegetação — carpete de cartões', () => {
     expect(a).toEqual(b);
   });
 
-  it('semeia dentro da célula de grama, com altura e escala variáveis', () => {
-    const celulas = mapaGrande();
+  it('semeia o carpete na grama e na franja (nunca em água/rocha), com altura e escala variáveis', () => {
+    const celulas = mapaQuaseCheio();
     const m = mascaraGrama(celulas);
-    // ~34 mil cartões: o laço conta os defeitos e o teste cobra os totais (um
-    // `expect` por instância levava 3 s e estourava o tempo do arquivo).
-    let foraDaGrama = 0;
-    let foraDaCelula = 0;
+    // Dezenas de milhares de cartões: o laço conta os defeitos e o teste cobra
+    // os totais (um `expect` por instância estourava o tempo do arquivo).
+    let aguaRocha = 0;
+    let foraDoMapa = 0;
     let giroRuim = 0;
     let escalaRuim = 0;
     let alturaRuim = 0;
     let naoFinito = 0;
+    let franja = 0;
     let minAltura = Infinity;
     let maxAltura = -Infinity;
-    const cartoes = semearCartoes(m, LARGURA, ALTURA, PADRAO_GRAMA);
+    const cartoes = semearCartoes(m, LARGURA, ALTURA, PADRAO_GRAMA, { bloqueio: bloqueioGrama(celulas) });
     for (const c of cartoes) {
       if (!Number.isFinite(c.x) || !Number.isFinite(c.z) || !Number.isFinite(c.giro) || !Number.isFinite(c.escala) || !Number.isFinite(c.altura)) {
         naoFinito++;
@@ -347,50 +386,54 @@ describe('vegetação — carpete de cartões', () => {
       if (c.altura < 0.7 || c.altura > 1.25) alturaRuim++;
       minAltura = Math.min(minAltura, c.altura);
       maxAltura = Math.max(maxAltura, c.altura);
-      const cx = Math.floor(c.x - X0);
-      const cz = Math.floor(c.z - Z0);
+      const [cx, cz] = celulaDe(c.x, c.z);
       if (cx < 0 || cz < 0 || cx >= LARGURA || cz >= ALTURA) {
-        foraDaCelula++;
+        foraDoMapa++;
         continue;
       }
-      // Só na grama — água, rocha, areia e trilha continuam sem carpete.
-      if (celulas[cz][cx] !== ',' || m[cz * LARGURA + cx] !== 255) foraDaGrama++;
-      const jx = c.x - (X0 + cx);
-      const jz = c.z - (Z0 + cz);
-      if (jx < JITTER_MIN - 1e-9 || jx > JITTER_MAX + 1e-9 || jz < JITTER_MIN - 1e-9 || jz > JITTER_MAX + 1e-9) foraDaCelula++;
+      const simbolo = celulas[cz][cx];
+      if (simbolo === '~' || simbolo === '#') aguaRocha++;
+      if (simbolo !== ',') franja++;
     }
     expect(cartoes.length).toBeGreaterThan(1000);
     expect(naoFinito).toBe(0);
     expect(giroRuim).toBe(0);
     expect(escalaRuim).toBe(0);
     expect(alturaRuim).toBe(0);
-    expect(foraDaGrama).toBe(0);
-    expect(foraDaCelula).toBe(0);
+    expect(foraDoMapa).toBe(0);
+    expect(aguaRocha).toBe(0);
+    expect(franja).toBeGreaterThan(0);
+    // O carpete é a camada que fecha o piso: a franja dele é ainda mais rala.
+    expect(franja / cartoes.length).toBeLessThan(0.05);
     // A altura varia de verdade dentro da faixa (não é um valor único).
     expect(maxAltura - minAltura).toBeGreaterThan(0.3);
   });
 
   it('fecha o piso: média ≥ 20 tufos por célula somando cerda e carpete', () => {
-    const celulas = mapaGrande();
+    const celulas = mapaQuaseCheio();
     const m = mascaraGrama(celulas);
     const grama = contarGrama(celulas);
-    const tufos = semearTufos(m, LARGURA, ALTURA, PADRAO_GRAMA);
-    const cartoes = semearCartoes(m, LARGURA, ALTURA, PADRAO_GRAMA);
+    const tufos = semearTufos(m, LARGURA, ALTURA, PADRAO_GRAMA, { bloqueio: bloqueioGrama(celulas) });
+    const cartoes = semearCartoes(m, LARGURA, ALTURA, PADRAO_GRAMA, { bloqueio: bloqueioGrama(celulas) });
     // O pedido do operador: >10× a cobertura de antes. O cartão é largo (~1 m)
     // e o tufo é fino (7 cm), então 20 cartões por célula valem por centenas de
     // lâminas finas. A conta de TUFOS por célula é o piso do orçamento.
     expect((tufos.length + cartoes.length) / grama).toBeGreaterThanOrEqual(20);
 
+    // A borda não é mais uma contagem exata por célula: o carpete cobre quase
+    // todas as células de grama, com a média da faixa antiga.
     const porCelula = new Map<number, number>();
     for (const c of cartoes) {
-      const k = Math.floor(c.z - Z0) * LARGURA + Math.floor(c.x - X0);
+      const [cx, cz] = celulaDe(c.x, c.z);
+      if (cx < 0 || cz < 0 || cx >= LARGURA || cz >= ALTURA || celulas[cz][cx] !== ',') continue;
+      const k = cz * LARGURA + cx;
       porCelula.set(k, (porCelula.get(k) ?? 0) + 1);
     }
-    expect(porCelula.size).toBe(grama);
-    for (const n of porCelula.values()) {
-      expect(n).toBeGreaterThanOrEqual(CARTOES_MIN);
-      expect(n).toBeLessThanOrEqual(CARTOES_MAX);
-    }
+    expect(porCelula.size).toBeGreaterThan(grama * 0.95);
+    const valores = [...porCelula.values()];
+    const media = valores.reduce((soma, n) => soma + n, 0) / Math.max(1, valores.length);
+    expect(media).toBeGreaterThanOrEqual(CARTOES_MIN);
+    expect(media).toBeLessThanOrEqual(CARTOES_MAX);
   });
 
   it('respeita o teto de cartões espaçando (não corta o mapa)', () => {
@@ -421,6 +464,262 @@ describe('vegetação — carpete de cartões', () => {
     // Um único mapa de 46×62 não encosta nos tetos (o espaçamento não dispara).
     expect(tufos).toBeLessThanOrEqual(TETO_TUFOS);
     expect(cartoes).toBeLessThanOrEqual(TETO_CARTOES);
+  });
+});
+
+describe('vegetação — campo de borda', () => {
+  /** 24×24: pedra nas colunas 0–5 e grama no resto (fronteira reta em x=6). */
+  function mapaPedraEGrama(): string[] {
+    const linhas: string[] = [];
+    for (let y = 0; y < 24; y++) {
+      let linha = '';
+      for (let x = 0; x < 24; x++) linha += x < 6 ? '#' : ',';
+      linhas.push(linha);
+    }
+    return linhas;
+  }
+
+  it('campo de densidade: 1 no miolo, 0 longe da grama e intermediário na fronteira (borda desfiada)', () => {
+    const celulas = mapaPedraEGrama();
+    const { largura, altura } = medidasDe(celulas);
+    const m = mascaraGrama(celulas);
+    const campo = campoDensidade(m, largura, altura);
+    // Resolução 4× e determinismo: o mesmo mapa dá o mesmo campo, byte a byte.
+    expect(campo.largura).toBe(largura * ESCALA_CAMPO);
+    expect(campo.altura).toBe(altura * ESCALA_CAMPO);
+    expect(campo.largura).toBe(96);
+    expect(campo.altura).toBe(96);
+    expect(campoDensidade(m, largura, altura).dados).toEqual(campo.dados);
+
+    // Miolo: ~1 (a moita fica inteira).
+    expect(densidadeEm(campo, X0 + 18.5, Z0 + 12.5)).toBeGreaterThan(0.99);
+    // Bem dentro da pedra: 0.
+    expect(densidadeEm(campo, X0 + 2.5, Z0 + 12.5)).toBe(0);
+    // A transição tem a largura de RAIO_BORDA: a 1,6 célula da fronteira já é
+    // 1 de um lado e 0 do outro (não é o degrau de 1 célula da máscara).
+    expect(densidadeEm(campo, X0 + 6 + 2 * RAIO_BORDA + 0.1, Z0 + 12.5)).toBeGreaterThan(0.95);
+    expect(densidadeEm(campo, X0 + 6 - 2 * RAIO_BORDA - 0.1, Z0 + 12.5)).toBe(0);
+
+    // Fronteira: MUITAS amostras entre 0,2 e 0,8 — prova de borda suave.
+    let intermediarias = 0;
+    let total = 0;
+    for (let z = 2; z < 22; z += 0.25) {
+      for (let x = 5.5; x <= 7.25; x += 0.25) {
+        const d = densidadeEm(campo, X0 + x, Z0 + z);
+        expect(d).toBeGreaterThanOrEqual(0);
+        expect(d).toBeLessThanOrEqual(1);
+        total++;
+        if (d >= 0.2 && d <= 0.8) intermediarias++;
+      }
+    }
+    expect(intermediarias).toBeGreaterThan(total * 0.05);
+
+    // …e desfiada: o ponto de corte (densidade 0,5) MUDA de linha para linha;
+    // não é a reta x=6.
+    const cortes: number[] = [];
+    for (let z = 3; z < 21; z += 0.5) {
+      let corte = 8;
+      for (let x = 4.5; x <= 8; x += 0.25) {
+        if (densidadeEm(campo, X0 + x, Z0 + z) > 0.5) {
+          corte = x;
+          break;
+        }
+      }
+      cortes.push(corte);
+    }
+    expect(desvioPadrao(cortes)).toBeGreaterThan(0.05);
+  });
+
+  it('densidadeEm é bilinear: cresce entre amostras, fica em 0..1 e não estoura fora do mapa', () => {
+    const celulas = mapaPedraEGrama();
+    const { largura, altura } = medidasDe(celulas);
+    const campo = campoDensidade(mascaraGrama(celulas), largura, altura);
+
+    // Acha um par de amostras vizinhas que atravessa a borda (a < 0,45 < 0,55 < b).
+    let par: [number, number, number, number] | null = null;
+    for (let y = 0; y < campo.altura && !par; y++) {
+      for (let x = 0; x + 1 < campo.largura; x++) {
+        const a = campo.dados[y * campo.largura + x];
+        const b = campo.dados[y * campo.largura + x + 1];
+        if (a < 0.45 && b > 0.55) {
+          par = [x, y, a, b];
+          break;
+        }
+      }
+    }
+    expect(par).not.toBeNull();
+    const [x, y, a, b] = par as [number, number, number, number];
+    // No meio exato entre as duas amostras, o bilinear é a média (e fica ENTRE
+    // elas — a densidade não salta de 0 para 1 na borda).
+    const meio = densidadeEm(campo, X0 + (x + 0.5) / campo.escala, Z0 + y / campo.escala);
+    expect(meio).toBeCloseTo((a + b) / 2, 6);
+    expect(meio).toBeGreaterThan(a);
+    expect(meio).toBeLessThan(b);
+    // No ponto da amostra, devolve a própria amostra.
+    expect(densidadeEm(campo, X0 + x / campo.escala, Z0 + y / campo.escala)).toBeCloseTo(a, 6);
+    // Fora do mapa: repete a borda — finito e dentro de 0..1.
+    for (const [px, pz] of [
+      [X0 - 10, Z0 - 10],
+      [X0 + 200, Z0 + 200],
+    ]) {
+      const d = densidadeEm(campo, px, pz);
+      expect(Number.isFinite(d)).toBe(true);
+      expect(d).toBeGreaterThanOrEqual(0);
+      expect(d).toBeLessThanOrEqual(1);
+    }
+  });
+});
+  it('não fecha corredor estreito: o miolo da trilha de 1 célula continua sem grama', () => {
+    // 20×20 de grama com uma trilha de uma célula na linha 10. O campo é uma
+    // rampa de DISTÂNCIA, não uma média simples: o miolo do corredor está a 0,5
+    // célula da grama e a densidade cai a quase zero (uma média de máscara daria
+    // ~2/3 e a trilha fecharia).
+    const celulas: string[] = [];
+    for (let y = 0; y < 20; y++) {
+      celulas.push(y === 10 ? ','.repeat(9) + 'p' + ','.repeat(10) : ','.repeat(20));
+    }
+    const m = mascaraGrama(celulas);
+    const campo = campoDensidade(m, 20, 20);
+    expect(densidadeEm(campo, X0 + 9.5, Z0 + 10.5)).toBeLessThan(0.2);
+    expect(densidadeEm(campo, X0 + 3.5, Z0 + 10.5)).toBeGreaterThan(0.95);
+
+    // E o semeio respeita: a trilha (símbolo `p`, bloqueado) não recebe nada,
+    // enquanto a célula de grama do miolo continua cheia.
+    const tufos = semearTufos(m, 20, 20, PADRAO_GRAMA, { bloqueio: bloqueioGrama(celulas) });
+    let naTrilha = 0;
+    let naGrama = 0;
+    let noMioloDaTrilha = 0;
+    for (const t of tufos) {
+      const [cx, cz] = celulaDe(t.x, t.z);
+      if (cz === 10 && cx === 9) {
+        naTrilha++;
+        if (Math.abs(t.x - (X0 + 9.5)) < 0.2) noMioloDaTrilha++;
+      }
+      if (cz === 10 && cx === 3) naGrama++;
+    }
+    // A trilha fica limpa (nem a franja entra); o miolo da grama continua cheio.
+    expect(noMioloDaTrilha).toBe(0);
+    expect(naTrilha).toBe(0);
+    expect(naGrama).toBeGreaterThan(6);
+  });
+
+
+describe('vegetação — altura do plantio', () => {
+  /**
+   * Fatias ao longo de z: chão (0–2), rampa (3–4), planalto (5–14) e chão de
+   * novo (15–19). A água fica num bloco 2×2 no canto do chão.
+   */
+  function mapaEmNiveis(): string[] {
+    const linhas: string[] = [];
+    for (let y = 0; y < 10; y++) {
+      let linha = '';
+      for (let x = 0; x < 20; x++) {
+        // Grama | rampa | grama | planalto | grama: a franja da grama cai na
+        // rampa e no planalto, e o campo tem os três níveis para conferir.
+        linha += x < 5 ? ',' : x < 7 ? '/' : x < 14 ? ',' : x < 17 ? '^' : ',';
+      }
+      linhas.push(linha);
+    }
+    // Água num bloco 2×2 no canto da grama (sem plantio, sem NaN).
+    linhas[1] = '~~' + linhas[1].slice(2);
+    linhas[2] = '~~' + linhas[2].slice(2);
+    return linhas;
+  }
+
+  it('campo de altura: chão 0, rampa 0,2, planalto 0,4 — água sem dado e sem NaN', () => {
+    const celulas = mapaEmNiveis();
+    const campo = campoAltura(celulas, terrenosJson);
+    const altura = (x: number, z: number) => alturaEm(campo, X0 + x, Z0 + z);
+
+    expect(altura(2.5, 4.5)).toBeCloseTo(0, 5); // chão
+    expect(altura(6.0, 4.5)).toBeCloseTo(0.2, 1); // centro da rampa (nível 1,5)
+    expect(altura(16.0, 4.5)).toBeCloseTo(0.4, 6); // miolo do planalto (nível 2)
+
+    // O alisamento não inventa NaN nem sai dos níveis do mapa (0 a 0,4 aqui).
+    let nan = 0;
+    let fora = 0;
+    for (const v of campo.dados) {
+      if (!Number.isFinite(v)) nan++;
+      if (v < -1e-6 || v > 0.4 + 1e-6) fora++;
+    }
+    expect(nan).toBe(0);
+    expect(fora).toBe(0);
+
+    // Água continua sem grama (bloqueio) e o campo não quebra ali.
+    const bloqueio = bloqueioGrama(celulas);
+    expect(bloqueio[1 * 20 + 0]).toBe(255);
+    expect(bloqueio[1 * 20 + 1]).toBe(255);
+    expect(Number.isFinite(altura(0.5, 1.5))).toBe(true);
+    // Água, rocha e a trilha são os símbolos bloqueados (a franja não entra).
+    expect(SEM_GRAMA.split('').sort().join('')).toBe('#p~');
+    const soBloqueado = bloqueioGrama(['~,', '#p']);
+    expect(Array.from(soBloqueado)).toEqual([255, 0, 255, 255]);
+
+    // `yNivel1` desloca TODOS os níveis: é o world_gen, cujo chão é y=0,4.
+    const gerado = campoAltura(celulas, terrenosJson, { yNivel1: 0.4 });
+    expect(alturaEm(gerado, X0 + 2.5, Z0 + 4.5)).toBeCloseTo(0.4, 5);
+    expect(alturaEm(gerado, X0 + 16.0, Z0 + 4.5)).toBeCloseTo(0.8, 5);
+  });
+
+  it('criarGrama leva a altura do campo para a MATRIZ da instância (não para o shader)', () => {
+    const celulas = mapaEmNiveis();
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const chao = criarChao(mat, superficieJson);
+    const grama = criarGrama(celulas, chao.uniforms, superficieJson, undefined, {
+      terrenos: terrenosJson,
+    });
+    // Os três `InstancedMesh` plantam no piso do campo, 2 cm afundados.
+    const campo = campoAltura(celulas, terrenosJson);
+    const m4 = new THREE.Matrix4();
+    const pos = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const esc = new THREE.Vector3();
+    let planalto = 0;
+    let rampa = 0;
+    let chaoPlano = 0;
+    let matrizErrada = 0;
+    for (const filho of grama.mesh.children) {
+      const malha = filho as THREE.InstancedMesh;
+      for (let i = 0; i < malha.count; i++) {
+        malha.getMatrixAt(i, m4);
+        m4.decompose(pos, quat, esc);
+        const esperado = alturaEm(campo, pos.x, pos.z) - 0.02;
+        if (Math.abs(pos.y - esperado) > 1e-4) matrizErrada++;
+        if (pos.y > 0.3) planalto++;
+        if (pos.y > 0.1 && pos.y < 0.3) rampa++;
+        if (Math.abs(pos.y + 0.02) < 1e-4) chaoPlano++;
+      }
+    }
+    // Toda matriz carrega o Y do campo (posição), e nada disso foi para o shader.
+    expect(matrizErrada).toBe(0);
+    // A grama do chão fica em −0,02; a FRANJA que cai na rampa e no planalto
+    // plantou em 0,18 e 0,38 — não é tudo y=0.
+    expect(chaoPlano).toBeGreaterThan(100);
+    expect(rampa).toBeGreaterThan(0);
+    expect(planalto).toBeGreaterThan(0);
+    // A rampa cai ENTRE os dois (nível 1,5 = 0,2 menos os 2 cm).
+    expect(alturaEm(campo, X0 + 6.0, Z0 + 4.5) - 0.02).toBeGreaterThan(0.1);
+    expect(alturaEm(campo, X0 + 6.0, Z0 + 4.5) - 0.02).toBeLessThan(0.3);
+  });
+
+  it('sem legenda o campo é todo chão: a grama volta para perto de y=0 (reserva)', () => {
+    const celulas = Array.from({ length: 8 }, () => ','.repeat(8));
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const chao = criarChao(mat, superficieJson);
+    const grama = criarGrama(celulas, chao.uniforms, superficieJson);
+    const m4 = new THREE.Matrix4();
+    const pos = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const esc = new THREE.Vector3();
+    const malha = grama.mesh.children[1] as THREE.InstancedMesh;
+    let longeDeZero = 0;
+    for (let i = 0; i < malha.count; i++) {
+      malha.getMatrixAt(i, m4);
+      m4.decompose(pos, quat, esc);
+      if (Math.abs(pos.y + 0.02) > 1e-4) longeDeZero++;
+    }
+    expect(longeDeZero).toBe(0);
+    expect(grama.mesh.children.map((c) => c.name)).toEqual(['cartoes', 'tufos', 'flores']);
   });
 });
 

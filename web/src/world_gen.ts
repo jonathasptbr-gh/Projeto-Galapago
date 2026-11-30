@@ -873,7 +873,12 @@ export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Pro
   group.add(relevo.mesh);
   // Grama volumétrica da cena gerada (mesma fatia da cena detalhada): mesmos
   // uniforms do chão e o vento das árvores geradas.
-  const grama = criarGrama(mundo.celulas, chao.uniforms, superficieJson);
+  // A legenda + o piso do nível 1 (0,4 aqui; 0 na cena detalhada) dão a altura
+  // certa do plantio no terreno gerado (2026-11-30).
+  const grama = criarGrama(mundo.celulas, chao.uniforms, superficieJson, undefined, {
+    terrenos: TERRENOS,
+    yNivel1: PISO_NIVEL_1,
+  });
   grama.uniforms.uVentoTime = wind.time;
   grama.uniforms.uVentoDir = wind.dir;
   grama.uniforms.uVentoForca = wind.force;

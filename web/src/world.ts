@@ -9,6 +9,7 @@ import { criarRelevo, type Relevo } from './relevo_view';
 import { aplicarFolhagem, criarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { aplicarNeveNoObjeto } from './neve_objetos';
 import superficieJson from './data/superficie.json';
+import terrenosJson from './data/terrenos.json';
 import folhagemJson from './data/folhagem.json';
 
 export interface WindUniforms {
@@ -528,7 +529,11 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
   // das árvores, para a grama abrir caminho na pegada e balançar junto com a
   // copa. A máscara dela desliga a terra da pisada no chão (`chao_view.ts`).
   // `nuvens` entra também aqui: a grama escurece sob a MESMA mancha do chão.
-  const grama = criarGrama(cena.mundo.celulas, chao.uniforms, superficieJson, nuvens);
+  // A legenda dos terrenos entra para o campo de ALTURA do plantio: a grama
+  // nasce no piso da célula (rampa/planalto), não em y=0 (2026-11-30).
+  const grama = criarGrama(cena.mundo.celulas, chao.uniforms, superficieJson, nuvens, {
+    terrenos: terrenosJson,
+  });
   grama.uniforms.uVentoTime = wind.time;
   grama.uniforms.uVentoDir = wind.dir;
   grama.uniforms.uVentoForca = wind.force;

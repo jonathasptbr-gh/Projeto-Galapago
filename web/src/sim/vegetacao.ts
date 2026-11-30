@@ -17,19 +17,41 @@
  * `x`/`z` saem em unidades de MUNDO (célula + jitter), a mesma coordenada que o
  * splat da superfície lê — sem conversão no desenho.
  *
+ * BORDA CONTÍNUA (2026-11-30, queixa do operador): a máscara por célula cortava
+ * a grama em degrau de 1 unidade e o operador via a "zona de plantio"
+ * reta/triangular nas margens do rio e na fronteira da mata. Agora o semeio
+ * consulta dois campos de 4×4 amostras por célula (ver a seção "campo de borda
+ * e de altura"): a DENSIDADE, que desmancha a linha da máscara numa orla
+ * desfiada de 1–2 células, e a ALTURA do chão (legenda dos terrenos), que põe
+ * cada tufo no piso da célula em vez de y=0. Nada disso usa `Math.random`.
+ *
  * Números de desenho: `dados/superficie.json` → `visual.grama` e `visual.flores`
  * (cópia em `web/src/data/`). A sim NÃO lê essa seção; as reservas abaixo
  * repetem os mesmos valores, no padrão de `sim/superficie.ts` e `sim/folhagem.ts`.
  */
 
-import { X0, Z0 } from './natureza';
+import { ALTURA_NIVEL, X0, Z0 } from './natureza';
 
 /** Semente fixa de design: os tufos são sempre os mesmos. */
 export const SEMENTE = 20261129;
 
-/** Jitter dentro da célula: o tufo nunca encosta na borda (evita costura). */
+/** Jitter dentro da célula: as FLORES continuam plantadas na célula de grama. */
 export const JITTER_MIN = 0.1;
 export const JITTER_MAX = 0.9;
+
+/**
+ * A FRANJA da borda: o candidato pode nascer até `FRANJA` célula FORA da célula
+ * de grama (0,6). Quem decide se ele vira tufo é o campo de densidade — no
+ * miolo passa tudo, na borda passa pouco. É isso que troca a linha reta da
+ * máscara por uma orla desfiada.
+ */
+export const FRANJA = 0.6;
+
+/**
+ * Sobreamostragem: a borda e a franja rejeitam parte dos candidatos, então o
+ * semeio gera um pouco mais do que a conta antiga para o miolo continuar cheio.
+ */
+const SOBREAMOSTRA = 1.02;
 
 /**
  * Aglomeração: a densidade não é fixa por célula (isso lê como xadrez), ela vem
@@ -38,7 +60,11 @@ export const JITTER_MAX = 0.9;
  * e as moitas são também as mais altas (ver `tufosDaCelula`/`semearTufos`).
  */
 export const BLOCO_DENSIDADE = 6;
-/** Faixa de tufos por célula; a média do JSON (12) cai no meio dela. */
+/**
+ * Faixa de tufos por célula da aglomeração; a média do JSON (12) cai no meio
+ * dela. Com o campo de borda a contagem ganha o ruído do sorteio (a franja é
+ * caso a caso), então a faixa é a da MÉDIA da moita, não um contrato por célula.
+ */
 export const TUFOS_MIN = 9;
 export const TUFOS_MAX = 16;
 /** `por_celula` de referência: com 12 a densidade cai em 9..16 por célula. */
@@ -352,6 +378,410 @@ export function mascaraGrama(celulas: string[], grama = ','): Uint8Array {
   return m;
 }
 
+// --- campo de borda (densidade) e de altura --------------------------------
+
+/**
+ * CAMPO CONTÍNUO DA BORDA (2026-11-30, queixa do operador): a máscara por
+ * célula corta a grama em degrau de 1 unidade, e o operador viu a "zona de
+ * plantio" reta/triangular nas bordas do rio e na fronteira da mata. A resposta
+ * é um campo de 4×4 amostras por célula (184×248 no mapa real) que desmancha a
+ * linha da célula em 1–2 células de transição:
+ *
+ * 1. **Distância com sinal**: cada amostra mede a distância (em células) até a
+ *    célula do outro tipo, por chamfer; dentro da grama é positiva, fora é
+ *    negativa. É o que impede o alisamento de "fechar" um corredor estreito
+ *    (trilha de 1 célula, rio) — o miolo do corredor fica longe da grama e a
+ *    densidade cai a quase zero em vez de virar 2/3 como numa média simples.
+ * 2. **Rampa** de 0 a 1 em `±RAIO_BORDA` célula e **duas passadas de média
+ *    box 3×3** para tirar o degrau do chamfer.
+ * 3. **Ruído de valor periódico** (LCG determinístico, sem `Math.random`) somado
+ *    ao limiar: a borda fica "desfiada", com dedos de grama e clareiras de
+ *    areia, nunca uma reta nem um bico.
+ *
+ * O semeio consulta o campo por `densidadeEm` (bilinear, em unidade de mundo):
+ * no miolo dá ~1 (a moita fica inteira), na fronteira cai para 0,2–0,7 e fora
+ * da grama sobra uma franja rala de até ~0,6 célula.
+ */
+export const ESCALA_CAMPO = 4;
+/** Meia-largura da transição da borda, em células. */
+export const RAIO_BORDA = 1.0;
+/**
+ * Símbolos em que a grama não nasce NEM como franja: água, rocha e a trilha.
+ * A trilha é do jogador (a fita do caminho fica 7 cm acima do chão e a franja
+ * furaria o piso dela); areia, terra, rampa, planalto e vau continuam aceitando
+ * a orla, que é o que desmancha a linha reta da máscara.
+ */
+export const SEM_GRAMA = '~#p';
+/** Meia-amplitude do ruído somado ao limiar da borda (0,18). */
+const AMPLITUDE_RUIDO = 0.18;
+/** Limiar da rampa: abaixo disto a borda é 0; acima, 1. */
+const LIMIAR_BAIXO = 0.18;
+const LIMIAR_ALTO = 0.82;
+/** Período e passo (em amostras) do ruído de valor: 0,75 célula por nó. */
+const RUIDO_PERIODO = 64;
+const RUIDO_PASSO = 3;
+
+/** Um campo de amostras por célula (densidade da borda ou altura do chão). */
+export interface Campo {
+  /** Amostras na horizontal (células × `escala`). */
+  largura: number;
+  /** Amostras na vertical. */
+  altura: number;
+  /** Amostras por célula (4). */
+  escala: number;
+  /** Canto (x0,z0) do mundo da amostra (0,0). */
+  origem: [number, number];
+  /** Amostras na ordem y·largura + x. */
+  dados: Float32Array;
+}
+
+function campoVazio(largura: number, altura: number, origem: [number, number]): Campo {
+  const escala = ESCALA_CAMPO;
+  return {
+    largura: Math.max(1, largura * escala),
+    altura: Math.max(1, altura * escala),
+    escala,
+    origem: [origem[0], origem[1]],
+    dados: new Float32Array(Math.max(1, largura * escala) * Math.max(1, altura * escala)),
+  };
+}
+
+function limitar01(v: number): number {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+function suave(t: number): number {
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Bilinear no campo, em unidade de mundo. Fora do mapa, a amostra da borda é
+ * repetida (o campo é `ClampToEdge`): nada de NaN e nada de "zero" no canto.
+ */
+function amostraBilinear(campo: Campo, x: number, z: number): number {
+  const { largura, altura, escala, origem, dados } = campo;
+  if (!largura || !altura || !dados.length) return 0;
+  const fx = (x - origem[0]) * escala;
+  const fz = (z - origem[1]) * escala;
+  const cx = Math.min(largura - 1, Math.max(0, fx));
+  const cz = Math.min(altura - 1, Math.max(0, fz));
+  const x0 = Math.min(largura - 1, Math.floor(cx));
+  const z0 = Math.min(altura - 1, Math.floor(cz));
+  const x1 = Math.min(largura - 1, x0 + 1);
+  const z1 = Math.min(altura - 1, z0 + 1);
+  const tx = cx - x0;
+  const tz = cz - z0;
+  const a = dados[z0 * largura + x0];
+  const b = dados[z0 * largura + x1];
+  const c = dados[z1 * largura + x0];
+  const d = dados[z1 * largura + x1];
+  return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
+}
+
+/** Densidade 0..1 da borda na posição de MUNDO (bilinear). */
+export function densidadeEm(campo: Campo, x: number, z: number): number {
+  return limitar01(amostraBilinear(campo, x, z));
+}
+
+/** Altura (y) do chão na posição de MUNDO (bilinear). */
+export function alturaEm(campo: Campo, x: number, z: number): number {
+  return amostraBilinear(campo, x, z);
+}
+
+/**
+ * Chamfer 3-4: distância (em amostras) de cada amostra até a amostra mais
+ * próxima marcada em `semente`. Duas passadas, O(n) — o campo inteiro sai em
+ * poucos milissegundos.
+ */
+function distanciaChamfer(semente: Uint8Array, largura: number, altura: number): Float32Array {
+  const INF = 1e6;
+  const d = new Float32Array(largura * altura);
+  for (let i = 0; i < d.length; i++) d[i] = semente[i] ? 0 : INF;
+  const R = 1;
+  const D = Math.SQRT2;
+  for (let y = 0; y < altura; y++) {
+    for (let x = 0; x < largura; x++) {
+      const i = y * largura + x;
+      let v = d[i];
+      if (x > 0 && d[i - 1] + R < v) v = d[i - 1] + R;
+      if (y > 0) {
+        if (d[i - largura] + R < v) v = d[i - largura] + R;
+        if (x > 0 && d[i - largura - 1] + D < v) v = d[i - largura - 1] + D;
+        if (x + 1 < largura && d[i - largura + 1] + D < v) v = d[i - largura + 1] + D;
+      }
+      d[i] = v;
+    }
+  }
+  for (let y = altura - 1; y >= 0; y--) {
+    for (let x = largura - 1; x >= 0; x--) {
+      const i = y * largura + x;
+      let v = d[i];
+      if (x + 1 < largura && d[i + 1] + R < v) v = d[i + 1] + R;
+      if (y + 1 < altura) {
+        if (d[i + largura] + R < v) v = d[i + largura] + R;
+        if (x > 0 && d[i + largura - 1] + D < v) v = d[i + largura - 1] + D;
+        if (x + 1 < largura && d[i + largura + 1] + D < v) v = d[i + largura + 1] + D;
+      }
+      d[i] = v;
+    }
+  }
+  return d;
+}
+
+/** Duas passadas de média 3×3 (borda tratada por clamp). */
+function alisarBox(base: Float32Array, largura: number, altura: number): void {
+  const tmp = new Float32Array(base.length);
+  for (let passada = 0; passada < 2; passada++) {
+    for (let y = 0; y < altura; y++) {
+      for (let x = 0; x < largura; x++) {
+        let soma = 0;
+        let n = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = y + dy;
+          if (yy < 0 || yy >= altura) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx;
+            if (xx < 0 || xx >= largura) continue;
+            soma += base[yy * largura + xx];
+            n++;
+          }
+        }
+        tmp[y * largura + x] = n ? soma / n : 0;
+      }
+    }
+    base.set(tmp);
+  }
+}
+
+/** Hash de inteiros → [0,1), periódico na treliça do ruído. */
+function hashRuido(ix: number, iy: number): number {
+  const m = (n: number) => ((n % RUIDO_PERIODO) + RUIDO_PERIODO) % RUIDO_PERIODO;
+  let h =
+    Math.imul(m(ix), 0x27d4eb2d) ^
+    Math.imul(m(iy), 0x165667b1) ^
+    Math.imul(SEMENTE + 7919, 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** Ruído de valor periódico em [-1,1] (treliça de `RUIDO_PASSO` amostras). */
+function ruidoValor(x: number, y: number): number {
+  const u = x / RUIDO_PASSO;
+  const v = y / RUIDO_PASSO;
+  const x0 = Math.floor(u);
+  const y0 = Math.floor(v);
+  const sx = suave(u - x0);
+  const sy = suave(v - y0);
+  const a = hashRuido(x0, y0);
+  const b = hashRuido(x0 + 1, y0);
+  const c = hashRuido(x0, y0 + 1);
+  const d = hashRuido(x0 + 1, y0 + 1);
+  const u1 = a + (b - a) * sx;
+  const u2 = c + (d - c) * sx;
+  return (u1 + (u2 - u1) * sy) * 2 - 1;
+}
+
+/**
+ * O campo de DENSIDADE da grama (0..1) a 4×4 amostras por célula, a partir da
+ * máscara de célula. É determinístico: mesma máscara e mesmo canto, mesmo campo.
+ */
+export function campoDensidade(
+  mascara: Uint8Array,
+  largura: number,
+  altura: number,
+  origem: [number, number] = [X0, Z0]
+): Campo {
+  const campo = campoVazio(largura, altura, origem);
+  if (largura <= 0 || altura <= 0 || !mascara.length) return campo;
+  const { largura: w, altura: h, escala } = campo;
+  const grama = new Uint8Array(w * h);
+  const naoGrama = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const cy = Math.min(altura - 1, Math.floor(y / escala));
+    for (let x = 0; x < w; x++) {
+      const cx = Math.min(largura - 1, Math.floor(x / escala));
+      const i = y * w + x;
+      const g = mascara[cy * largura + cx] !== 0;
+      grama[i] = g ? 1 : 0;
+      naoGrama[i] = g ? 0 : 1;
+    }
+  }
+  const dParaNao = distanciaChamfer(naoGrama, w, h);
+  const dParaGrama = distanciaChamfer(grama, w, h);
+  // Distância que satura a rampa: além dela a densidade já é 0 ou 1.
+  const tetoDist = escala * RAIO_BORDA * 2 + 2;
+  const base = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const d = grama[i] ? Math.min(dParaNao[i], tetoDist) : -Math.min(dParaGrama[i], tetoDist);
+      base[i] = limitar01(0.5 + d / (escala * RAIO_BORDA * 2));
+    }
+  }
+  alisarBox(base, w, h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const limiar = base[i] + ruidoValor(x, y) * AMPLITUDE_RUIDO;
+      const t = limitar01((limiar - LIMIAR_BAIXO) / (LIMIAR_ALTO - LIMIAR_BAIXO));
+      campo.dados[i] = suave(t);
+    }
+  }
+  return campo;
+}
+
+/** 255 onde a célula é água ou rocha: nem a franja da grama nasce ali. */
+export function bloqueioGrama(celulas: string[]): Uint8Array {
+  const { largura, altura } = medidasDe(celulas);
+  const b = new Uint8Array(largura * altura);
+  for (let y = 0; y < altura; y++) {
+    const linha = celulas[y];
+    if (typeof linha !== 'string') continue;
+    const fim = Math.min(linha.length, largura);
+    for (let x = 0; x < fim; x++) {
+      if (SEM_GRAMA.includes(linha[x])) b[y * largura + x] = 255;
+    }
+  }
+  return b;
+}
+
+/** Altura em níveis de um símbolo na legenda (`terrenos.json`); `null` = sem dado. */
+function nivelDoSimbolo(simbolo: string, legenda: Record<string, unknown> | null): number | null {
+  // Água não tem altura de plantio: o leito do rio é uma cova, não um piso.
+  if (simbolo === '~') return null;
+  const entrada = legenda?.[simbolo];
+  const reg = registro(entrada);
+  if (reg && typeof reg.altura === 'number' && Number.isFinite(reg.altura)) return reg.altura;
+  // Sem legenda (ou símbolo desconhecido) tudo é chão: nível 1.
+  return 1;
+}
+
+export interface CampoAlturaOpcoes {
+  /** Canto (x0,z0) do mundo — o mesmo do chão. */
+  origem?: [number, number];
+  /** Y do chão andável (nível 1). A cena detalhada tem 0; a gerada, 0,4. */
+  yNivel1?: number;
+}
+
+/**
+ * O campo de ALTURA do plantio: 4×4 amostras por célula, a partir dos símbolos
+ * e da legenda (`altura` em níveis × `ALTURA_NIVEL`). A grama nasce nesta
+ * altura (menos 2 cm), então rampa (`/`, 1,5) e planalto (`^`, 2) recebem a
+ * grama no piso certo, em vez de y=0. A água fica sem dado (peso 0) e é
+ * preenchida pelos vizinhos, para a borda do rio não afundar a grama do barranco.
+ */
+export function campoAltura(
+  celulas: string[],
+  legenda?: unknown,
+  opcoes: CampoAlturaOpcoes = {}
+): Campo {
+  const { largura, altura } = medidasDe(celulas);
+  const origem = opcoes.origem ?? [X0, Z0];
+  const yNivel1 = Number.isFinite(opcoes.yNivel1) ? (opcoes.yNivel1 as number) : 0;
+  const campo = campoVazio(largura, altura, origem);
+  if (largura <= 0 || altura <= 0) return campo;
+  const { largura: w, altura: h, escala } = campo;
+  const reg = registro(legenda);
+  const soma = new Float32Array(w * h);
+  const peso = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const cy = Math.min(altura - 1, Math.floor(y / escala));
+    const linha = celulas[cy];
+    for (let x = 0; x < w; x++) {
+      const cx = Math.min(largura - 1, Math.floor(x / escala));
+      const simbolo = typeof linha === 'string' ? linha[cx] ?? '' : '';
+      const nivel = nivelDoSimbolo(simbolo, reg);
+      const i = y * w + x;
+      if (nivel === null) continue; // água: sem dado
+      soma[i] = yNivel1 + (nivel - 1) * ALTURA_NIVEL;
+      peso[i] = 1;
+    }
+  }
+  // Duas passadas de média 3×3 PONDERADA (a água não puxa a altura do barranco).
+  alisarPonderado(soma, peso, w, h);
+  // Buraco sem dado (leito do rio): herda a média dos vizinhos que têm altura.
+  for (let rodada = 0; rodada < 8; rodada++) {
+    if (!preencherBuracos(soma, peso, w, h)) break;
+  }
+  for (let i = 0; i < campo.dados.length; i++) {
+    campo.dados[i] = peso[i] > 0 ? soma[i] / peso[i] : yNivel1;
+  }
+  return campo;
+}
+
+/** Média 3×3 ponderada: `peso` 0 não entra na conta (nem no divisor). */
+function alisarPonderado(soma: Float32Array, peso: Float32Array, largura: number, altura: number): void {
+  const sTmp = new Float32Array(soma.length);
+  const pTmp = new Float32Array(peso.length);
+  for (let passada = 0; passada < 2; passada++) {
+    for (let y = 0; y < altura; y++) {
+      for (let x = 0; x < largura; x++) {
+        let s = 0;
+        let p = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = y + dy;
+          if (yy < 0 || yy >= altura) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx;
+            if (xx < 0 || xx >= largura) continue;
+            const i = yy * largura + xx;
+            if (peso[i] <= 0) continue;
+            // `soma` já é uma soma da passada anterior: acumula soma e peso para
+            // que `soma / peso` continue sendo a média PONDERADA de verdade.
+            s += soma[i];
+            p += peso[i];
+          }
+        }
+        const i = y * largura + x;
+        sTmp[i] = p ? s : 0;
+        pTmp[i] = p;
+      }
+    }
+    soma.set(sTmp);
+    peso.set(pTmp);
+  }
+  // Depois do alisamento, `soma` é uma SOMA (não média): quem lê divide por peso.
+}
+
+/** Uma rodada de dilatação dos pontos sem altura; devolve `false` se acabou. */
+function preencherBuracos(soma: Float32Array, peso: Float32Array, largura: number, altura: number): boolean {
+  let faltam = 0;
+  const sTmp = new Float32Array(soma.length);
+  const pTmp = new Float32Array(peso.length);
+  sTmp.set(soma);
+  pTmp.set(peso);
+  for (let y = 0; y < altura; y++) {
+    for (let x = 0; x < largura; x++) {
+      const i = y * largura + x;
+      if (peso[i] > 0) continue;
+      let s = 0;
+      let p = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= altura) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= largura) continue;
+          const k = yy * largura + xx;
+          if (peso[k] <= 0) continue;
+          s += soma[k] / peso[k];
+          p += 1;
+        }
+      }
+      if (p) {
+        sTmp[i] = s;
+        pTmp[i] = p;
+      } else {
+        faltam++;
+      }
+    }
+  }
+  soma.set(sTmp);
+  peso.set(pTmp);
+  return faltam > 0;
+}
+
 /** LCG determinístico (o mesmo de `chao_view.ts`): nada aqui sorteia de verdade. */
 function sorteio(semente: number): () => number {
   let s = semente >>> 0;
@@ -361,7 +791,7 @@ function sorteio(semente: number): () => number {
   };
 }
 
-/** Jitter dentro da célula, nunca na borda (a borda é do vizinho). */
+/** Jitter dentro da célula (as flores continuam plantadas na célula). */
 function jitter(r: () => number): number {
   return JITTER_MIN + r() * (JITTER_MAX - JITTER_MIN);
 }
@@ -424,57 +854,103 @@ function celulasDeGrama(mascara: Uint8Array, largura: number, altura: number): n
   return out;
 }
 
+/** O que o semeio aceita além do cfg: o campo da borda e o bloqueio duro. */
+export interface SemeioExtras {
+  /** Campo de densidade (borda). Sem ele, o semeio monta o campo da máscara. */
+  densidade?: Campo;
+  /** 255 onde não se planta de jeito nenhum (água/rocha); ver `bloqueioGrama`. */
+  bloqueio?: Uint8Array;
+}
+
+/**
+ * Encaixa a lista no teto ESPAÇANDO (não cortando o fim): pega `teto` itens
+ * distribuídos pela lista inteira, que está em ordem de célula — metade do mapa
+ * não fica pelada e a outra metade cheia.
+ */
+function noTeto<T>(lista: T[], teto: number): T[] {
+  if (teto <= 0) return [];
+  if (lista.length <= teto) return lista;
+  const out: T[] = [];
+  for (let i = 0; i < teto; i++) out.push(lista[Math.floor((i * lista.length) / teto)]);
+  return out;
+}
+
+/**
+ * O ponto do candidato: sai da célula de origem e pode cair até `FRANJA` célula
+ * para fora. Devolve a posição RELATIVA à célula (pode ser negativa).
+ */
+function candidato(r: () => number): number {
+  const largura = 1 + 2 * FRANJA;
+  return 0.5 + (r() - 0.5) * largura;
+}
+
+/** `true` = o candidato caiu fora do mapa ou numa célula bloqueada (água/rocha). */
+function bloqueado(
+  bloqueio: Uint8Array | undefined,
+  largura: number,
+  altura: number,
+  cx: number,
+  cz: number
+): boolean {
+  if (cx < 0 || cz < 0 || cx >= largura || cz >= altura) return true;
+  if (!bloqueio || !bloqueio.length) return false;
+  return bloqueio[cz * largura + cx] !== 0;
+}
+
 /**
  * Semeia os tufos nas células de grama: `por_celula` é a MÉDIA e a aglomeração
  * de baixa frequência a espalha em `TUFOS_MIN..TUFOS_MAX` por célula (a célula
- * densa é também a mais alta — moita). Jitter dentro da célula, giro em Y e
- * escala. A `mascara` vem de `mascaraGrama` (255 grama).
+ * densa é também a mais alta — moita).
  *
- * Se o total passar do orçamento (`cfg.limite`, 32 500), o semeio ESPAÇA os
- * tufos (guarda 1 a cada N) em vez de cortar o fim da lista — cortar deixaria
- * metade do mapa pelada e a outra metade cheia.
+ * Cada candidato nasce perto da célula (até `FRANJA` para fora) e é ACEITO pela
+ * densidade do campo de borda: miolo (~1) passa tudo, fronteira (0,2–0,7) vira
+ * orla rala. Água e rocha são bloqueadas de vez (`bloqueioGrama`), então a
+ * franja só cai em areia, terra, trilha, rampa ou planalto.
+ *
+ * A `mascara` vem de `mascaraGrama` (255 grama). Se o total passar do orçamento
+ * (`cfg.limite`, 32 500), o semeio ESPAÇA os tufos pela lista inteira.
  */
 export function semearTufos(
   mascara: Uint8Array,
   largura: number,
   altura: number,
-  cfg: GramaCfg = {}
+  cfg: GramaCfg = {},
+  extras: SemeioExtras = {}
 ): Tufo[] {
   const por = Math.max(0, Math.round(numero(cfg.por_celula, PADRAO_GRAMA.por_celula)));
   const [x0, z0] = cfg.origem ?? PADRAO_GRAMA.origem;
   const teto = Math.max(0, Math.round(numero(cfg.limite, PADRAO_GRAMA.limite)));
   const celulas = celulasDeGrama(mascara, largura, altura);
+  if (!por || !celulas.length || !teto) return [];
+  const campo = extras.densidade ?? campoDensidade(mascara, largura, altura, [x0, z0]);
   const out: Tufo[] = [];
-  if (!por || !celulas.length || !teto) return out;
-
-  // Espaçamento determinístico quando o mapa pede mais do que o orçamento: o
-  // total desejado é a soma das contagens por célula (elas variam).
-  let desejado = 0;
-  for (const k of celulas) desejado += tufosDaCelula(k % largura, Math.floor(k / largura), por);
-  const passo = Math.max(1, Math.ceil(desejado / teto));
   const r = sorteio(SEMENTE);
-  let n = 0;
   for (const k of celulas) {
     const cx = k % largura;
     const cy = Math.floor(k / largura);
-    const quantos = tufosDaCelula(cx, cy, por);
+    const quantos = Math.round(tufosDaCelula(cx, cy, por) * SOBREAMOSTRA);
     // Moita: a célula densa é a mais alta; o `sorte` por tufo ainda varia.
     const moita = densidadeDaCelula(cx, cy);
     for (let i = 0; i < quantos; i++) {
-      // Os sorteios acontecem SEMPRE, mesmo para o tufo que o espaçamento
-      // descarta: assim a lista não muda quando só o teto muda.
-      const jx = jitter(r);
-      const jz = jitter(r);
+      // Os sorteios acontecem SEMPRE, mesmo para o candidato rejeitado: a
+      // sequência não depende do campo nem do bloqueio.
+      const jx = candidato(r);
+      const jz = candidato(r);
       const giro = r() * Math.PI * 2;
       const sorte = r();
+      const aceita = r();
       const escala = 0.8 + 0.45 * (0.65 * moita + 0.35 * sorte);
-      if (n % passo === 0 && out.length < teto) {
-        out.push({ x: x0 + cx + jx, z: z0 + cy + jz, giro, escala });
+      const x = x0 + cx + jx;
+      const z = z0 + cy + jz;
+      if (
+        aceita < densidadeEm(campo, x, z) &&
+        !bloqueado(extras.bloqueio, largura, altura, Math.floor(cx + jx), Math.floor(cy + jz))
+      ) {
+        out.push({ x, z, giro, escala });
       }
-      n++;
     }
   }
-  return out;
+  return noTeto(out, teto);
 }
 
 /**
@@ -491,50 +967,52 @@ export function cartoesDaCelula(cx: number, cy: number, porCelula: number): numb
  * Semeia os CARTÕES do carpete — a camada que fecha o piso. Cada cartão é um
  * tufo de 12 lâminas desenhadas numa textura (ver `grama_textura.ts`): custa 4
  * triângulos e cobre o que 4 lâminas finas não cobrem. Mesmo contrato dos
- * tufos: determinístico, dentro da célula de grama, com espaçamento (não corte)
- * quando o total passa do orçamento.
+ * tufos: determinístico, com a MESMA borda desfiada e com espaçamento (não
+ * corte) quando o total passa do orçamento.
  */
 export function semearCartoes(
   mascara: Uint8Array,
   largura: number,
   altura: number,
-  cfg: GramaCfg = {}
+  cfg: GramaCfg = {},
+  extras: SemeioExtras = {}
 ): Cartao[] {
   const por = Math.max(0, Math.round(numero(cfg.cartoes, PADRAO_GRAMA.cartoes)));
   const [x0, z0] = cfg.origem ?? PADRAO_GRAMA.origem;
   const teto = Math.max(0, Math.round(numero(cfg.limite_cartoes, PADRAO_GRAMA.limite_cartoes)));
   const celulas = celulasDeGrama(mascara, largura, altura);
+  if (!por || !celulas.length || !teto) return [];
+  const campo = extras.densidade ?? campoDensidade(mascara, largura, altura, [x0, z0]);
   const out: Cartao[] = [];
-  if (!por || !celulas.length || !teto) return out;
-
-  let desejado = 0;
-  for (const k of celulas) desejado += cartoesDaCelula(k % largura, Math.floor(k / largura), por);
-  const passo = Math.max(1, Math.ceil(desejado / teto));
   // Semente própria: o carpete não repete o sorteio das cerdas (senão as duas
   // camadas ficariam alinhadas, e o olho vê a grade).
   const r = sorteio(SEMENTE + 3557);
-  let n = 0;
   for (const k of celulas) {
     const cx = k % largura;
     const cy = Math.floor(k / largura);
-    const quantos = cartoesDaCelula(cx, cy, por);
+    const quantos = Math.round(cartoesDaCelula(cx, cy, por) * SOBREAMOSTRA);
     const moita = densidadeDaCelula(cx, cy);
     for (let i = 0; i < quantos; i++) {
-      const jx = jitter(r);
-      const jz = jitter(r);
+      const jx = candidato(r);
+      const jz = candidato(r);
       const giro = r() * Math.PI * 2;
       const sorte = r();
       const sorteAltura = r();
+      const aceita = r();
       const escala = 0.78 + 0.5 * (0.55 * moita + 0.45 * sorte);
       // Altura independente da largura: carpete de alturas, não de azulejos.
       const alturaCartao = 0.7 + 0.55 * sorteAltura;
-      if (n % passo === 0 && out.length < teto) {
-        out.push({ x: x0 + cx + jx, z: z0 + cy + jz, giro, escala, altura: alturaCartao });
+      const x = x0 + cx + jx;
+      const z = z0 + cy + jz;
+      if (
+        aceita < densidadeEm(campo, x, z) &&
+        !bloqueado(extras.bloqueio, largura, altura, Math.floor(cx + jx), Math.floor(cy + jz))
+      ) {
+        out.push({ x, z, giro, escala, altura: alturaCartao });
       }
-      n++;
     }
   }
-  return out;
+  return noTeto(out, teto);
 }
 
 /**
