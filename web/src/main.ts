@@ -536,8 +536,9 @@ function syncViews(dt: number): void {
   rig.elasticFollow(fx, fy, fz, dt);
   atualizarCameraAuto(dt);
   // OCLUSÃO DA VEGETAÇÃO (revisão de 2026-12-01): a câmera e o animal no
-  // espaço de mundo alimentam o cone de 65° (zoom próximo) e o corredor em
-  // volta do SEGMENTO câmera→animal (afastado). As forças saem da altura da
+  // espaço de mundo alimentam o cone de 50° (que só abre depois da folga junto
+  // ao corpo) e o corredor em volta do SEGMENTO câmera→animal, que vale em
+  // toda a faixa de zoom. As forças e o raio do corredor saem da altura da
   // câmera; a posição vem depois do `elasticFollow`/giro para o quadro usar a
   // câmera que vai desenhar.
   atualizarOclusao(

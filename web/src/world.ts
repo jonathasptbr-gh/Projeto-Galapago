@@ -60,7 +60,7 @@ export interface World {
   grama: Grama;
   /** Folhagem: paleta da estação + neve nas copas + brilho de chuva. */
   folhagem: UniformesFolhagem;
-  /** Oclusão: cone de 65° no zoom próximo e corredor no afastado (copa/casca). */
+  /** Oclusão: cone de 50° no zoom próximo e corredor em toda a faixa (copa/casca). */
   oclusao: UniformesOclusao;
   /** Casca de relevo: cópia do chão levantada pela neve e pela lama. */
   relevo?: Relevo;

@@ -58,19 +58,27 @@ arbitragem segura comprovada.
 - **Distância mínima para girar escala com o zoom**:
   `distanciaMinimaCameraAuto(altura)` vai de **10 px** na altura 8 a **56 px** na
   25 (linear) — no zoom próximo, caminhos curtos já viram a câmera.
-- **Oclusão no zoom próximo (altura ≤ 13)**: um **cone de 65°** aberto do animal
-  para a câmera — `raio = max(0,35; tan(32,5°) · distância)` (a 10 unidades o
-  raio é 6,37; a 30, 19,1), com uma zona morta de 0,35 unidade junto ao corpo.
-  O cone vale **por fragmento** (o centro da instância fica no pé da árvore, não
-  servia), então o que atravessa a linha de visão — inclusive galhos laterais
-  perto da câmera — some por dither.
-- **Corredor no zoom afastado (altura ≥ 20)**: um cilindro de raio **2,2** em
-  volta do **segmento 3D câmera→animal**; afeta copas e troncos altos (acima de
-  1,0 unidade — pedra e tronco caído ficam). A copa NÃO apaga o bloco: uma
-  **máscara de folhas** 128×128 gerada em código (420 elipses ladrilháveis,
-  cobertura 0,69) é amostrada no `xz` de mundo × 1,5 e o limiar do dither
-  interpola de "todas as folhas" a "só as folhas da máscara" — a copa
-  **desadensa** com falhas, em vez de abrir um buraco. A casca usa dither comum.
+- **Oclusão no zoom próximo (altura ≤ 15)**: um **cone de 50°** aberto do animal
+  para a câmera — `raio = max(0,35; tan(25°) · max(0; distância − 0,8))`. A
+  folga de 0,8 unidade **atrasa a abertura junto ao corpo**: a 1 unidade o raio
+  fica no piso 0,35, a 3 vale 1,03 e a 10 vale 4,29. O cone vale **por
+  fragmento** (o centro da instância fica no pé da árvore, não servia), então o
+  que atravessa a linha de visão — inclusive galhos laterais perto da câmera —
+  some por dither. A força liga por volta de 15,6 e fica cheia em ~8,9.
+- **Corredor em toda a faixa**: um cilindro em volta do **segmento 3D
+  câmera→animal**, com raio **2,4 no afastado → 4,0 no íntimo** e força
+  **0,80 → 1,0**; a máscara final é `max(cone, corredor)`, então a passagem de
+  um para o outro é contínua. Afeta copas e troncos altos (acima de 1,0 —
+  pedra e tronco caído ficam).
+- **Véu de folhas** (não buraco): uma **máscara de folhas** 128×128 gerada em
+  código — 90 elipses grandes (folhas de 0,27–0,80 unidade na escala 0,35),
+  borda suave, cobertura **0,73**, ladrilhável — é amostrada no `xz` de mundo.
+  O limiar interpola de 0 (todas as folhas) a 0,55 (só as folhas da máscara):
+  no corredor cheio sobram ~72% densos com **furos grandes** (o maior vazio
+  conexo é 16,5% do ladrilho), e só 12% de dither amacia a borda — não é um
+  chuvisco de pixels. A casca usa dither comum.
+- **Sub-bosque fora**: samambaias/arbustos (`leafUnder`) e capim não recebem
+  oclusão — só objetos altos.
 - **Sub-bosque fora**: samambaias/arbustos (`leafUnder`) e capim não recebem
   oclusão — só objetos altos.
 - Números em [`dados/camera3d.json`](../../dados/camera3d.json) → `oclusao`
