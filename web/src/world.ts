@@ -527,7 +527,8 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
   // usam os MESMOS uniforms do chão (splat, canto e tamanho do mundo) e o vento
   // das árvores, para a grama abrir caminho na pegada e balançar junto com a
   // copa. A máscara dela desliga a terra da pisada no chão (`chao_view.ts`).
-  const grama = criarGrama(cena.mundo.celulas, chao.uniforms, superficieJson);
+  // `nuvens` entra também aqui: a grama escurece sob a MESMA mancha do chão.
+  const grama = criarGrama(cena.mundo.celulas, chao.uniforms, superficieJson, nuvens);
   grama.uniforms.uVentoTime = wind.time;
   grama.uniforms.uVentoDir = wind.dir;
   grama.uniforms.uVentoForca = wind.force;

@@ -405,10 +405,17 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       // descobriu), nunca pinta de marrom.
       cor *= 1.0 - 0.12 * pisadoChao * grama * (1.0 - trilhaNeve);
 
-      // 6) Tinta sazonal por cima de tudo (outono quente, inverno frio).
+      // 6) Sombra de contato do gramado (2026-11-30): onde a máscara diz
+      //    grama, o piso escurece 10%. É o que fecha a leitura do carpete como
+      //    um tapete com sombra embaixo — nos vãos entre cartões o chão não
+      //    pode sair mais claro que a grama. NÃO muda a regra de não virar
+      //    terra (essa é a parcela da pegada, acima).
+      cor *= 1.0 - 0.10 * grama;
+
+      // 7) Tinta sazonal por cima de tudo (outono quente, inverno frio).
       cor *= mix(vec3(1.0), uTinta, uTintaForca);
 
-      // 7) O \`color_fragment\`, que roda em seguida, multiplica pela cor do
+      // 8) O \`color_fragment\`, que roda em seguida, multiplica pela cor do
       //    vértice: divide por ela para o produto final ser \`cor\`.
       diffuseColor.rgb = clamp(cor, 0.0, 1.0) / max(vCorVertice, vec3(1e-3));`;
 

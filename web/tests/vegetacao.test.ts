@@ -472,8 +472,15 @@ describe('grama — textura do cartão (silhueta gerada em código)', () => {
     expect(alfa(CARTAO_LADO - 1, 0)).toBe(0);
     expect(alfa(0, CARTAO_LADO - 1)).toBe(0);
     expect(alfa(CARTAO_LADO - 1, CARTAO_LADO - 1)).toBe(0);
-    // Cor quase neutra: o matiz vem da estação, não da textura.
-    const k = (0 * CARTAO_LADO + Math.round(tex.laminas[0].x)) * 4;
+    // Cor quase neutra: o matiz vem da estação, não da textura. A amostra é da
+    // PONTA da lâmina mais alta (a base é escura de propósito desde o
+    // sombreamento gravado em 2026-11-30).
+    const alta = tex.laminas.reduce((a, b) => (a.altura > b.altura ? a : b));
+    const t = 0.92;
+    const ky = Math.round(alta.altura * t);
+    const kx = Math.round(alta.x + alta.verga * t * t);
+    const k = (ky * CARTAO_LADO + kx) * 4;
+    expect(tex.dados[k + 3]).toBe(255);
     expect(tex.dados[k]).toBeGreaterThan(150);
     expect(Math.abs(tex.dados[k] - tex.dados[k + 2])).toBeLessThan(40);
   });

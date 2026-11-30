@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import type { EstadoClima } from './sim/clima';
 import { texturaCartao } from './grama_textura';
 import {
@@ -51,6 +52,11 @@ import {
  *   Com `DoubleSide` o three invertia a normal nas faces de trás e metade dos
  *   cartões sairia escura (o hemisfério de baixo é marrom). Grama não tem
  *   verso: a lâmina é iluminada por cima dos dois lados.
+ * - **Sombreamento artificial** (2026-11-30): a textura do cartão já traz o
+ *   gradiente base→ponta e a beira escura (`grama_textura.ts`); o shader
+ *   multiplica por cima um AO vertical, um AO por instância (hash da posição) e
+ *   um escurecimento de contato no pé. A cerda mantém o gradiente que já tinha
+ *   e ganha os mesmos três. Nada disso é o passe de sombra: é cor.
  *
  * O que o shader continua fazendo (e por quê):
  *
@@ -71,7 +77,11 @@ import {
  * que impede a pisada de virar terra na grama (`chao_view.ts`), e é ela que
  * garante que nenhuma das duas camadas nasce em água, rocha ou areia.
  *
- * Sem `castShadow`/`receiveShadow`: grama fina não paga o passe de sombra.
+ * **Sombras de verdade** (2026-11-30): os dois meshes passam a RECEBER sombra
+ * (`receiveShadow = true`), então o sol, as árvores, os objetos e a sombra de
+ * nuvem (`comSombraDeNuvens`, encadeado ANTES deste patch) escurecem a grama.
+ * `castShadow` continua `false`: grama fina não paga o passe de sombra (alfa,
+ * 500 mil triângulos), e a sombra ENTRE lâminas é a artificial acima.
  */
 
 /** Os uniforms que o chão publica (o mesmo objeto, não uma cópia). */
@@ -372,7 +382,15 @@ ${HASH_GLSL}
 const CARTAO_FRAGMENTO_CODIGO = `#include <color_fragment>
       float cartaoGrao = texture2D(tDetalhe, vBase * 0.45).r;
       float cartaoHash = hashGrama(vBase);
-      vec3 corCartao = mix(uGramaA, uGramaB, cartaoHash) * (0.62 + 0.38 * vUvY);
+      // AO POR INSTÂNCIA: um hash diferente do da cor (senão a lâmina mais
+      // escura seria sempre a da mesma paleta), 0,86–1,0.
+      float cartaoAOInst = 0.86 + 0.14 * hashGrama(vBase * 0.73 + vec2(11.3, 5.7));
+      // AO vertical (base 0,50 → ponta 1,0) + contato no pé: a textura já tem
+      // gradiente, este é o reforço do shader, que também vale para a cerda.
+      float cartaoAO = mix(0.50, 1.0, vUvY)
+        * cartaoAOInst
+        * mix(0.62, 1.0, smoothstep(0.0, 0.12, vUvY));
+      vec3 corCartao = mix(uGramaA, uGramaB, cartaoHash) * cartaoAO;
       corCartao *= 0.86 + 0.28 * cartaoGrao;
       corCartao *= 1.0 - uGramaMolhado * vUmido;
       corCartao = mix(
@@ -473,7 +491,15 @@ const GRAMA_FRAGMENTO_CODIGO = `#include <color_fragment>
       // O grão do chão (a MESMA textura de detalhe) quebra a cor chapada.
       float gramaGrao = texture2D(tDetalhe, vBase * 0.45).r;
       float gramaHash = hashGrama(vBase);
-      vec3 corGrama = mix(uGramaA, uGramaB, gramaHash) * (0.6 + 0.4 * vUvY);
+      // AO por instância: tufos vizinhos não têm a mesma luz (0,86–1,0).
+      float gramaAOInst = 0.86 + 0.14 * hashGrama(vBase * 0.73 + vec2(11.3, 5.7));
+      // O gradiente de base (0,6 + 0,4·uv.y) fica e é REFORÇADO pelo AO
+      // vertical e pelo contato no pé — é o volume do tufo de perto.
+      float gramaAO = (0.6 + 0.4 * vUvY)
+        * mix(0.50, 1.0, vUvY)
+        * gramaAOInst
+        * mix(0.62, 1.0, smoothstep(0.0, 0.12, vUvY));
+      vec3 corGrama = mix(uGramaA, uGramaB, gramaHash) * gramaAO;
       corGrama *= 0.86 + 0.28 * gramaGrao;
       corGrama *= 1.0 - uGramaMolhado * vUmido;
       corGrama = mix(
@@ -593,8 +619,19 @@ function origemDoChao(chao: ChaoUniforms, padrao: [number, number]): [number, nu
  * `chao` são os uniforms VIVOS do `chao_view` (splat, canto e tamanho do mundo
  * entram por referência — nada é copiado) e recebe de volta a máscara em
  * `tMascaraGrama`. `cfg` é o `dados/superficie.json` inteiro (seção `visual`).
+ *
+ * `nuvens` é OPCIONAL e é o MESMO conjunto de uniforms do chão/céu: quando vem,
+ * os materiais do cartão e da cerda ganham o patch de sombra de nuvem ANTES do
+ * patch da grama (o encadeamento roda o `onBeforeCompile` de antes), então a
+ * mancha de nuvem escurece a grama com o mesmo desenho e o mesmo deslocamento
+ * do chão. A cena gerada (`world_gen.ts`) não tem nuvens e cria a grama sem.
  */
-export function criarGrama(celulas: string[], chao: ChaoUniforms, cfg: unknown): Grama {
+export function criarGrama(
+  celulas: string[],
+  chao: ChaoUniforms,
+  cfg: unknown,
+  nuvens?: NuvensUniforms
+): Grama {
   const g = lerGrama(cfg);
   const f = lerFlor(cfg);
 
@@ -644,9 +681,25 @@ export function criarGrama(celulas: string[], chao: ChaoUniforms, cfg: unknown):
   if (chao.tMascaraGrama) chao.tMascaraGrama.value = mascara;
   else chao.tMascaraGrama = { value: mascara };
 
-  /** O patch comum às três camadas: declara, injeta e a normal para cima. */
-  const patch = (mat: THREE.Material, decl: string, vert: string, fragDecl: string, frag: string): void => {
-    mat.onBeforeCompile = (shader) => {
+  /**
+   * O patch comum às três camadas: declara, injeta e a normal para cima.
+   *
+   * Encadeia DEPOIS do `onBeforeCompile` de antes (o da sombra de nuvem, quando
+   * há): o anterior roda primeiro e as âncoras continuam existindo, então as
+   * duas injeções convivem — o `color_fragment` da grama roda antes da
+   * multiplicação da nuvem, e o `begin_vertex` da grama antes do `vNuvemXZ`.
+   */
+  const patch = (
+    mat: THREE.Material,
+    decl: string,
+    vert: string,
+    fragDecl: string,
+    frag: string,
+    chave: string
+  ): void => {
+    const anterior = mat.onBeforeCompile;
+    mat.onBeforeCompile = (shader, renderer) => {
+      anterior?.call(mat, shader, renderer);
       for (const nome of Object.keys(uniforms)) shader.uniforms[nome] = uniforms[nome];
       shader.vertexShader = decl + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', vert);
@@ -654,6 +707,10 @@ export function criarGrama(celulas: string[], chao: ChaoUniforms, cfg: unknown):
       shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', frag);
       shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL_CIMA);
     };
+    // A chave do programa carrega a de antes (o `|nuvem`): sem isso os dois
+    // materiais disputariam o mesmo programa em cache e um perderia a nuvem.
+    const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
+    mat.customProgramCacheKey = () => `${chaveAnterior}|${chave}`;
   };
 
   // CARPETE: material texturizado, com `alphaTest` (sem `transparent`: nada de
@@ -664,18 +721,33 @@ export function criarGrama(celulas: string[], chao: ChaoUniforms, cfg: unknown):
     side: THREE.DoubleSide,
   });
   matCartao.name = 'grama-cartao';
-  patch(matCartao, CARTAO_VERTICE_DECL, CARTAO_VERTICE_CODIGO, CARTAO_FRAGMENTO_DECL, CARTAO_FRAGMENTO_CODIGO);
-  matCartao.customProgramCacheKey = () => 'grama-cartao';
+  // Sombra de nuvem ANTES do patch da grama (mesmos uniforms do chão/céu):
+  // o encadeamento do patch da grama chama este `onBeforeCompile` primeiro.
+  if (nuvens) comSombraDeNuvens(matCartao, nuvens);
+  patch(
+    matCartao,
+    CARTAO_VERTICE_DECL,
+    CARTAO_VERTICE_CODIGO,
+    CARTAO_FRAGMENTO_DECL,
+    CARTAO_FRAGMENTO_CODIGO,
+    'grama-cartao'
+  );
 
   const matGrama = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   matGrama.name = 'grama';
-  patch(matGrama, GRAMA_VERTICE_DECL, GRAMA_VERTICE_CODIGO, GRAMA_FRAGMENTO_DECL, GRAMA_FRAGMENTO_CODIGO);
-  matGrama.customProgramCacheKey = () => 'grama';
+  if (nuvens) comSombraDeNuvens(matGrama, nuvens);
+  patch(
+    matGrama,
+    GRAMA_VERTICE_DECL,
+    GRAMA_VERTICE_CODIGO,
+    GRAMA_FRAGMENTO_DECL,
+    GRAMA_FRAGMENTO_CODIGO,
+    'grama'
+  );
 
   const matFlor = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   matFlor.name = 'flor';
-  patch(matFlor, FLOR_VERTICE_DECL, FLOR_VERTICE_CODIGO, FLOR_FRAGMENTO_DECL, FLOR_FRAGMENTO_CODIGO);
-  matFlor.customProgramCacheKey = () => 'flor';
+  patch(matFlor, FLOR_VERTICE_DECL, FLOR_VERTICE_CODIGO, FLOR_FRAGMENTO_DECL, FLOR_FRAGMENTO_CODIGO, 'flor');
 
   const grupo = new THREE.Group();
   grupo.name = 'grama';
@@ -704,7 +776,8 @@ export function criarGrama(celulas: string[], chao: ChaoUniforms, cfg: unknown):
   malhaCartoes.count = cartoes.length;
   malhaCartoes.name = 'cartoes';
   malhaCartoes.castShadow = false;
-  malhaCartoes.receiveShadow = false;
+  // Recebe sol/árvore/objeto e a sombra de nuvem; não projeta (custo/alfa).
+  malhaCartoes.receiveShadow = true;
   // As posições são fixas e o conjunto cobre o mapa inteiro: o culling por
   // instância só gastaria CPU e erraria (a matriz não sai do lugar).
   malhaCartoes.frustumCulled = false;
@@ -731,7 +804,7 @@ export function criarGrama(celulas: string[], chao: ChaoUniforms, cfg: unknown):
   malhaTufos.count = tufos.length;
   malhaTufos.name = 'tufos';
   malhaTufos.castShadow = false;
-  malhaTufos.receiveShadow = false;
+  malhaTufos.receiveShadow = true;
   malhaTufos.frustumCulled = false;
   for (let i = 0; i < tufos.length; i++) {
     const t = tufos[i];

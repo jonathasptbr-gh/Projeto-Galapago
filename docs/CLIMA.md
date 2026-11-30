@@ -646,6 +646,14 @@ linkando** num WebGL2 com SwiftShader, sem `Shader Error` e com
   umidade `G`, cores por estação, flores e a máscara de grama (sem terra).
   A normal da grama é fixa para CIMA (senão o `DoubleSide` escurecia metade
   dos cartões).
+- **Sombras na grama** (ajuste de 2026-12-01): cartões e cerdas com
+  `receiveShadow` — sol, árvores e objetos escurecem a grama — e a **sombra de
+  nuvem** encadeada no mesmo material do chão (`|nuvem|grama`). Sem
+  `castShadow` (grama fina não paga o passe).
+- **Sombreamento artificial**: a textura do cartão grava base escura (0,45) →
+  ponta (1,0), borda de silhueta 0,62 e variação por lâmina; o shader soma AO
+  vertical, AO por instância (0,86–1,0) e contato no pé, e o chão escurece 10%
+  sob a máscara de grama. É o "vão" entre as lâminas que dá volume ao gramado.
 - **A grama não vira terra**: o chão recebe uma **máscara de grama** (R8,
   1 byte/célula, compartilhada pelo mesmo uniforme) e a parcela de terra da
   pisada é multiplicada por `(1 − grama)`; na grama a pisada só escurece de
