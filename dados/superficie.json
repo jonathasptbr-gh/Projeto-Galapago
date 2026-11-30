@@ -1,5 +1,5 @@
 {
- "_leia": "Superfície do chão (fatia C4). Uma grade por célula do mapa, `resolucao` texels por lado (2 = o splat 92x124 de 46x62). A textura RGBA tem R neve, G umidade, B serapilheira, A pegada. `origem` é o canto (x0,z0) do mundo em unidades. `acumulo`: a neve entra por hora quando a temperatura está abaixo de limiar_c + faixa_c; `exposicao` é 1 no aberto, `exposicao_copa` sob copa e `exposicao_simbolo` por terreno (símbolo ausente = 1). `degelo`: acima de limiar_c a neve derrete e vira umidade (`umidade_por_unidade`). `umidade`: `chuva_hora` molha e `secagem_meia_vida_h` seca em meia-vida. `serapilheira`: alvo por estação (0 primavera, 1 verão, 2 outono, 3 inverno), aproxima a `taxa_hora` e envelhece com `meia_vida_h`. `pisada`: disco de `raio` (unidades de mundo) que sobe A, baixa R e sobe G, e decai com `meia_vida_h`. `velocidade` é a regra de terreno (ligada por decisão do operador em 2026-11-29): neve acima de `neve_funda` com pegada abaixo de `trilha` atrasa `atraso` e custa `ganho_energia`; a trilha compacta devolve 1. Com `ativo: false` a regra fica só visual. Todos os campos são opcionais no código: estes valores são a reserva quando o cfg falta ou vem inválido. `visual`: só desenho — textura de detalhe (escala, base, força), cores e forças de umidade, serapilheira, neve e pegada, e a tinta sazonal (4 estações). A sim NÃO lê esta seção; mexer nela não muda regra de jogo. `visual.grama` e `visual.flores` são a grama volumétrica (fatia de 2026-11-29): `por_celula` tufos por célula de grama (média; o semeio aglomera 9–16 por célula por hash de baixa frequência e a célula densa é a mais alta), `altura`/`largura` em unidades de mundo, `abre` quanto a pegada deita a cerda, `neve_encurta` quanto a neve a encurta, `molhado_escurece` quanto a umidade a escurece, `vento` a amplitude do balanço na ponta e `cores` duas cores por estação (A/B do hash); as flores são uma fração (`por_celula`) com `tamanho` e `cores`. `visual.volume` é o relevo volumétrico (C6): `neve_altura`/`lama_altura` em unidades de mundo, `neve_borda`/`lama_borda` as bordas de cobertura (smoothstep), `grao` a escala do detalhe (amostras por unidade), `relevo` a força do granulado, `brilho_neve` a faísca e `cor_neve`/`cor_lama` as cores da casca.",
+ "_leia": "Superfície do chão (fatia C4). Uma grade por célula do mapa, `resolucao` texels por lado (2 = o splat 92x124 de 46x62). A textura RGBA tem R neve, G umidade, B serapilheira, A pegada. `origem` é o canto (x0,z0) do mundo em unidades. `acumulo`: a neve entra por hora quando a temperatura está abaixo de limiar_c + faixa_c; `exposicao` é 1 no aberto, `exposicao_copa` sob copa e `exposicao_simbolo` por terreno (símbolo ausente = 1). `degelo`: acima de limiar_c a neve derrete e vira umidade (`umidade_por_unidade`). `umidade`: `chuva_hora` molha e `secagem_meia_vida_h` seca em meia-vida. `serapilheira`: alvo por estação (0 primavera, 1 verão, 2 outono, 3 inverno), aproxima a `taxa_hora` e envelhece com `meia_vida_h`. `pisada`: disco de `raio` (unidades de mundo) que sobe A, baixa R e sobe G, e decai com `meia_vida_h`; o raio e o passo são curtos de propósito (2026-11-30): a pegada isolada aparece pela COR e pelo bump da casca de relevo, porque o deslocamento é por VÉRTICE (1 vértice por célula) e não consegue cavar um disco de 0,26 unidade de raio — a vala geométrica só nasce depois de várias passadas no mesmo texel (A alto). `velocidade` é a regra de terreno (ligada por decisão do operador em 2026-11-29): neve acima de `neve_funda` com pegada abaixo de `trilha` atrasa `atraso` e custa `ganho_energia`; a trilha compacta devolve 1. Com `ativo: false` a regra fica só visual. Todos os campos são opcionais no código: estes valores são a reserva quando o cfg falta ou vem inválido. `visual`: só desenho — textura de detalhe (escala, base, força), cores e forças de umidade, serapilheira, neve e pegada, e a tinta sazonal (4 estações). A sim NÃO lê esta seção; mexer nela não muda regra de jogo. `visual.grama` e `visual.flores` são a grama volumétrica (fatia de 2026-11-29): `por_celula` tufos por célula de grama (média; o semeio aglomera 9–16 por célula por hash de baixa frequência e a célula densa é a mais alta), `altura`/`largura` em unidades de mundo, `abre` quanto a pegada deita a cerda, `neve_encurta` quanto a neve a encurta, `molhado_escurece` quanto a umidade a escurece, `vento` a amplitude do balanço na ponta e `cores` duas cores por estação (A/B do hash); as flores são uma fração (`por_celula`) com `tamanho` e `cores`. `visual.volume` é o relevo volumétrico (C6): `neve_altura`/`lama_altura` em unidades de mundo, `neve_borda`/`lama_borda` as bordas de cobertura (smoothstep), `grao` a escala do detalhe (amostras por unidade), `relevo` a força do granulado, `brilho_neve` a faísca e `cor_neve`/`cor_lama` as cores da casca. Desde 2026-11-30 a casca também desenha a TRILHA (o operador pediu: as marcas sumiam no branco): `cor_trilha` é a neve compactada (azul-acinzentada, escura o bastante para ler no branco), `trilha_borda` as bordas de cobertura dela em A, `vala` quanto o deslocamento AFUNDA onde A é alto (várias passadas; a pegada isolada é cor+bump) e `vala_borda` as bordas dessa vala em A. A cobertura, o descarte e as cores são lidos NO FRAGMENTO (o deslocamento continua por vértice), com a borda perturbada pelo ruído do detalhe.",
  "resolucao": 2,
  "origem": {"x0": -23, "z0": -39},
  "acumulo": {
@@ -24,10 +24,10 @@
   "meia_vida_h": 720.0
  },
  "pisada": {
-  "raio": 0.4,
-  "pegada": 0.55,
-  "neve_baixa": 0.22,
-  "umidade": 0.15,
+  "raio": 0.26,
+  "pegada": 0.30,
+  "neve_baixa": 0.10,
+  "umidade": 0.10,
   "meia_vida_h": 18.0
  },
  "velocidade": {
@@ -53,7 +53,11 @@
    "relevo": 0.55,
    "brilho_neve": 0.25,
    "cor_neve": [0.90, 0.94, 1.0],
-   "cor_lama": [0.20, 0.15, 0.10]
+   "cor_lama": [0.20, 0.15, 0.10],
+   "cor_trilha": [0.62, 0.68, 0.78],
+   "vala": 0.10,
+   "trilha_borda": [0.12, 0.55],
+   "vala_borda": [0.55, 0.95]
   },
   "grama": {
    "por_celula": 12,

@@ -143,7 +143,9 @@ describe('chão (camada de desenho C4)', () => {
     expect(tex.version).toBe(versao);
 
     // Pisar muda bytes de verdade: aí a marca de sujo aparece e o upload sobe.
-    expect(s.pisar(1.5, 1.0)).toBe(true);
+    // O ponto é o CENTRO de um texel: com o disco de raio 0,26 um ponto na
+    // quina de quatro texels pode não alcançar nenhum centro.
+    expect(s.pisar(1.25, 1.25)).toBe(true);
     chao.atualizar(s, null, 0);
     expect(tex.version).toBeGreaterThan(versao);
   });

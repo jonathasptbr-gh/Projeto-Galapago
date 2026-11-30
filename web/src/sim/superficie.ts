@@ -129,7 +129,7 @@ export const PADRAO: SuperficieConfig = {
   degelo: { limiar_c: 3, taxa_hora: 0.12, umidade_por_unidade: 0.8 },
   umidade: { chuva_hora: 0.5, secagem_meia_vida_h: 6 },
   serapilheira: { por_estacao: [0.25, 0.15, 1, 0.4], taxa_hora: 0.25, meia_vida_h: 720 },
-  pisada: { raio: 0.4, pegada: 0.55, neve_baixa: 0.22, umidade: 0.15, meia_vida_h: 18 },
+  pisada: { raio: 0.26, pegada: 0.3, neve_baixa: 0.1, umidade: 0.1, meia_vida_h: 18 },
   velocidade: { ativo: true, neve_funda: 0.5, atraso: 0.35, trilha: 0.6, ganho_energia: 0.3 },
 };
 
@@ -396,6 +396,12 @@ export class Superficie {
   /**
    * Carimba uma pisada num ponto em UNIDADES DE MUNDO (x,z).
    * O disco tem borda suave; devolve `true` se algum canal mudou de fato.
+   *
+   * O disco é pequeno de propósito (raio 0,26 e 0,30 por carimbo, desde
+   * 2026-11-30): a pegada ISOLADA aparece pela cor e pelo bump da casca de
+   * relevo, porque o deslocamento dela é por vértice (1 vértice por célula) e
+   * não consegue cavar um disco desse tamanho. A vala geométrica só nasce
+   * depois de várias passadas no mesmo texel (A alto, `vala_borda`).
    */
   pisar(x: number, z: number): boolean {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return false;

@@ -205,15 +205,24 @@ describe('folhagem (patch de shader)', () => {
     expect(contar(sh.fragmentShader, '#include <color_fragment>')).toBe(1);
     expect(contar(sh.fragmentShader, '#include <opaque_fragment>')).toBe(1);
 
-    // Vértice: normal/posição de mundo e a queda da copa rígida.
+    // Vértice: normal/posição de mundo, ALTURA sobre a base da instância e a
+    // queda da copa rígida.
     expect(sh.vertexShader).toContain('varying vec3 vFolhaNormal');
     expect(sh.vertexShader).toContain('varying vec2 vFolhaXZ');
+    expect(sh.vertexShader).toContain('varying float vFolhaY');
+    expect(sh.vertexShader).toContain('varying float vFolhaBaseY');
     expect(sh.vertexShader).toContain('vFolhaNormal = normalize(mat3(modelMatrix * instanceMatrix)');
-    expect(sh.vertexShader).toContain('vFolhaXZ = (modelMatrix * instanceMatrix');
+    expect(sh.vertexShader).toContain('vec4 folhaMundo = modelMatrix * instanceMatrix * vec4(transformed, 1.0)');
+    expect(sh.vertexShader).toContain('vFolhaBaseY = (modelMatrix * instanceMatrix[3]).y');
+    expect(sh.vertexShader).toContain('vFolhaXZ = folhaMundo.xz');
+    expect(sh.vertexShader).toContain('vFolhaY = folhaMundo.y');
     expect(sh.vertexShader).toContain('transformed = vec3(0.0)');
 
-    // Fragmento: paleta, chuva, neve e o especular.
+    // Fragmento: paleta, chuva, neve (com a ALTURA da folha) e o especular.
     expect(sh.fragmentShader).toContain('varying vec3 vFolhaNormal');
+    expect(sh.fragmentShader).toContain('varying float vFolhaY');
+    expect(sh.fragmentShader).toContain('varying float vFolhaBaseY');
+    expect(sh.fragmentShader).toContain('smoothstep(-0.25, 0.85, (vFolhaY - vFolhaBaseY) / 1.2)');
     expect(sh.fragmentShader).toContain('uCopaB');
     expect(sh.fragmentShader).toContain('uNeveCopa');
     expect(sh.fragmentShader).toContain('uSolDir');

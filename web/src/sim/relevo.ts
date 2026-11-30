@@ -12,6 +12,12 @@
  *   lama, então onde ela cobre a lama não levanta nada.
  * - **G (umidade)**: levanta `lama_altura`, mas só onde a neve ainda NÃO cobre:
  *   lama e neve não somam no mesmo ponto (a neve está por cima).
+ * - **A (pegada)**: AFUNDA `vala` onde a trilha está compactada (A alto). A
+ *   casca desenha a trilha primeiro na COR (neve compactada, `cor_trilha`) e
+ *   perturba a normal no fragmento; a vala é o degrau de geometria que só
+ *   aparece depois de várias passadas no mesmo texel — o deslocamento é por
+ *   vértice (1 vértice por célula), então uma pegada isolada de 0,26 unidade de
+ *   raio não teria como ser cavada por ele.
  *
  * A cobertura usa `smoothstep` das bordas do JSON, então a casca não tem
  * degrau: é a mesma borda orgânica que o shader do chão pinta.
@@ -50,6 +56,14 @@ export interface VolumeCfg {
   cor_neve?: [number, number, number];
   /** Cor da lama (linear). */
   cor_lama?: [number, number, number];
+  /** Cor da neve compactada pela passagem (linear). */
+  cor_trilha?: [number, number, number];
+  /** Quanto a trilha AFUNDA a casca, em unidades de mundo (A alto). */
+  vala?: number;
+  /** Bordas (início, fim) da cobertura da trilha, em A do splat. */
+  trilha_borda?: [number, number];
+  /** Bordas (início, fim) em que a vala geométrica abre, em A do splat. */
+  vala_borda?: [number, number];
 }
 
 /** A mesma configuração já validada (todos os campos presentes). */
@@ -63,6 +77,10 @@ export interface Volume {
   brilho_neve: number;
   cor_neve: [number, number, number];
   cor_lama: [number, number, number];
+  cor_trilha: [number, number, number];
+  vala: number;
+  trilha_borda: [number, number];
+  vala_borda: [number, number];
 }
 
 /** A reserva: os mesmos valores de `dados/superficie.json` → `visual.volume`. */
@@ -76,6 +94,12 @@ export const PADRAO: Volume = {
   brilho_neve: 0.25,
   cor_neve: [0.9, 0.94, 1.0],
   cor_lama: [0.2, 0.15, 0.1],
+  // Trilha: a neve compactada é azul-acinzentada e mais ESCURA que o branco —
+  // é o contraste que faz a passagem aparecer no meio da neve.
+  cor_trilha: [0.62, 0.68, 0.78],
+  vala: 0.1,
+  trilha_borda: [0.12, 0.55],
+  vala_borda: [0.55, 0.95],
 };
 
 /** Valor numérico finito, ou a reserva. */
@@ -137,6 +161,10 @@ export function lerVolume(cfg: unknown): Volume {
     brilho_neve: taxa(c.brilho_neve, PADRAO.brilho_neve),
     cor_neve: triplo(c.cor_neve, PADRAO.cor_neve),
     cor_lama: triplo(c.cor_lama, PADRAO.cor_lama),
+    cor_trilha: triplo(c.cor_trilha, PADRAO.cor_trilha),
+    vala: taxa(c.vala, PADRAO.vala),
+    trilha_borda: borda(c.trilha_borda, PADRAO.trilha_borda),
+    vala_borda: borda(c.vala_borda, PADRAO.vala_borda),
   };
 }
 
@@ -163,6 +191,32 @@ export function cobreLama(umidade: number, neve: number, cfg: VolumeCfg): number
 }
 
 /**
+ * Cobertura da TRILHA em 0..1: quanto da neve compactada aparece, entre as
+ * bordas `trilha_borda` do A do splat. É a máscara da cor e do bump da trilha.
+ */
+export function cobreTrilha(pegada: number, cfg: VolumeCfg): number {
+  return cobertura(fracao(pegada), lerVolume(cfg).trilha_borda);
+}
+
+/**
+ * Quanto a casca AFUNDA na trilha, em unidades de mundo (≥ 0):
+ *
+ * ```
+ * vala = smoothstep(vala_borda) · vala
+ * ```
+ *
+ * `vala_borda` é alta de propósito (0,55–0,95 de A): só a passagem REPETIDA no
+ * mesmo texel cava geometria. A pegada isolada aparece pela cor e pelo bump —
+ * o deslocamento é por vértice e a malha tem ~1 vértice por célula, então não
+ * teria resolução para cavar um disco de 0,26 unidade.
+ */
+export function valaRelevo(pegada: number, cfg: VolumeCfg): number {
+  const v = lerVolume(cfg);
+  const vala = cobertura(fracao(pegada), v.vala_borda) * v.vala;
+  return Number.isFinite(vala) && vala > 0 ? vala : 0;
+}
+
+/**
  * Altura do relevo em unidades de mundo:
  *
  * ```
@@ -170,6 +224,9 @@ export function cobreLama(umidade: number, neve: number, cfg: VolumeCfg): number
  * ```
  *
  * Grampeado em 0..1 na entrada e ≥ 0 na saída; NaN e negativo viram 0.
+ *
+ * Esta função é só o que LEVANTA. O que AFUNDA é `valaRelevo`, subtraído pelo
+ * desenho: `alturaFinal = alturaRelevo(...) − valaRelevo(...)`.
  */
 export function alturaRelevo(neve: number, umidade: number, cfg: VolumeCfg): number {
   const v = lerVolume(cfg);

@@ -24,17 +24,29 @@ import { lerVolume, type Volume } from './sim/relevo';
  * O que o patch faz:
  *
  * - **vértice**: calcula posição e normal de MUNDO (com `#ifdef USE_INSTANCING`,
- *   como o `chao_view.ts`), amostra o splat `R`/`G` ali e levanta
- *   `R·neve + (1 − smoothstep(N))·G·lama`. Paredes (`normalY ≤ 0.55`) não
+ *   como o `chao_view.ts`), amostra o splat `R`/`G`/`A` ali e levanta
+ *   `R·neve + (1 − smoothstep(N))·G·lama`, MENOS a vala da trilha
+ *   (`smoothstep(vala_borda, A)·vala`). Paredes (`normalY ≤ 0.55`) não
  *   levantam: ficam onde estão e o fragmento as descarta.
- * - **fragmento**: descarta o que não é neve nem lama — e é isso que faz a
- *   casca desaparecer no chão normal, sem piscar. A neve é `cor_neve` puxada
- *   para branco pelo grão, com uma faísca rara no pico do grão; a lama é
- *   `cor_lama` escurecida/clareada pelo grão.
+ * - **fragmento**: amostra o splat DE NOVO em `vRelevoXZ` (é o que tira a
+ *   borda serrilhada: R/G por vértice faziam a cobertura seguir os triângulos)
+ *   e decide cobertura, descarte, cor e trilha ali, com o limiar do
+ *   `smoothstep` perturbado pelo ruído do detalhe (±0,20). A neve é `cor_neve`
+ *   puxada para branco pelo grão, com uma faísca rara no pico; a lama é
+ *   `cor_lama` escurecida/clareada pelo grão; a TRILHA é `cor_trilha`
+ *   (azul-acinzentada, mais escura que o branco) — sem ela as marcas da
+ *   passagem sumiam no branco da neve.
  * - **textura volumétrica**: depois do `normal_fragment_begin`, a normal é
- *   perturbada pelas derivadas de tela do grão (`dFdx`/`dFdy`). É o que dá o
- *   relevo granulado sem normal map, sem UV e sem textura nova: a mesma
- *   textura de detalhe do chão (128×128, gerada em código).
+ *   perturbada pelas derivadas de tela do grão (`dFdx`/`dFdy`) e pelo gradiente
+ *   de A (o degrau da trilha lê como buraco). É o que dá o relevo granulado sem
+ *   normal map, sem UV e sem textura nova: a mesma textura de detalhe do chão
+ *   (128×128, gerada em código).
+ *
+ * O DESLOCAMENTO continua por vértice (não há como deslocar por fragmento no
+ * Lambert): a pegada fina (raio 0,26) aparece pela cor e pelo bump, e a vala
+ * geométrica só abre com A alto — várias passadas no mesmo texel. A malha tem
+ * ~1 vértice por célula, então cavar um disco de 0,26 unidade por geometria
+ * seria pedir uma resolução que ela não tem.
  *
  * A casca usa `polygonOffset` para não brigar com o chão exatamente embaixo
  * dela (onde o deslocamento é ~0, na borda do descarte): o `factor -2` a puxa
@@ -131,16 +143,21 @@ function duplicar(
 
 // --- shader ----------------------------------------------------------------
 
+/**
+ * Amplitude (±) do ruído no limiar do `smoothstep`, em unidade de splat. É o
+ * que troca a borda reta dos triângulos por um contorno orgânico.
+ */
+const BORDA_RUIDO = 0.2;
+
 const VERTICE_DECL = `uniform sampler2D tSplat;
 uniform vec2 uChaoOrigem;
 uniform vec2 uChaoTam;
 uniform float uRelevoNeve;
 uniform float uRelevoLama;
+uniform float uRelevoVala;
 uniform vec2 uRelevoBordaN;
-uniform vec2 uRelevoBordaL;
+uniform vec2 uRelevoValaBorda;
 varying vec2 vRelevoXZ;
-varying float vRelevoR;
-varying float vRelevoG;
 varying float vRelevoUp;
 `;
 
@@ -150,6 +167,11 @@ varying float vRelevoUp;
  * `instanceMatrix` só entra no `project_vertex`), então o deslocamento em
  * unidade de mundo é dividido pela escala Y da instância — o chão tem matriz
  * identidade, mas a conta fica certa para qualquer cena.
+ *
+ * O deslocamento é a ÚNICA parte que continua por vértice (o Lambert não tem
+ * como deslocar no fragmento): a cobertura/cor/trilha são decididas no
+ * fragmento, com o splat amostrado de novo. A vala da trilha também é daqui, e
+ * de propósito só abre com A alto.
  */
 const VERTICE_CODIGO = `#include <begin_vertex>
       mat4 relevoMatriz = modelMatrix;
@@ -165,65 +187,87 @@ const VERTICE_CODIGO = `#include <begin_vertex>
 
       vec2 relevoUv = (relevoMundo.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001));
       vec4 relevoSp = texture2D(tSplat, relevoUv);
-      vRelevoR = relevoSp.r;
-      vRelevoG = relevoSp.g;
 
       // Só face para cima levanta. A parede vertical fica onde está e o
       // fragmento a descarta (senão ela sairia do lugar e abriria buraco).
       if (vRelevoUp > 0.55) {
         float relevoCobreN = smoothstep(uRelevoBordaN.x, uRelevoBordaN.y, relevoSp.r);
         float relevoAltura = relevoSp.r * uRelevoNeve + (1.0 - relevoCobreN) * relevoSp.g * uRelevoLama;
+        // A vala só abre com A alto (várias passadas no mesmo texel): a pegada
+        // isolada aparece pela cor e pelo bump do fragmento, não por geometria.
+        float relevoVala = smoothstep(uRelevoValaBorda.x, uRelevoValaBorda.y, relevoSp.a) * uRelevoVala;
         float relevoEscalaY = 1.0;
         #ifdef USE_INSTANCING
           relevoEscalaY = max(length(instanceMatrix[1].xyz), 1e-4);
         #endif
-        transformed.y += relevoAltura / relevoEscalaY;
+        // A vala BAIXA o levantamento, mas nunca abaixo do terreno: se a neve
+        // já está rasa, a casca encosta no chão em vez de afundar nele.
+        transformed.y += max(relevoAltura - relevoVala, 0.0) / relevoEscalaY;
       }`;
 
-const FRAGMENTO_DECL = `uniform sampler2D tDetalhe;
+const FRAGMENTO_DECL = `uniform sampler2D tSplat;
+uniform sampler2D tDetalhe;
+uniform vec2 uChaoOrigem;
+uniform vec2 uChaoTam;
 uniform vec2 uRelevoBordaN;
 uniform vec2 uRelevoBordaL;
+uniform vec2 uRelevoTrilhaBorda;
+uniform float uRelevoBordaRuido;
 uniform float uRelevoGrao;
 uniform float uRelevoBump;
+uniform float uRelevoTrilhaBump;
 uniform float uRelevoBrilho;
 uniform vec3 uRelevoCorNeve;
 uniform vec3 uRelevoCorLama;
+uniform vec3 uRelevoCorTrilha;
 varying vec2 vRelevoXZ;
-varying float vRelevoR;
-varying float vRelevoG;
 varying float vRelevoUp;
 `;
 
 /**
  * No `clipping_planes_fragment` (cedo no `main`, antes de qualquer luz): o
- * descarte da casca e a única amostra do detalhe, reaproveitada pela cor e
- * pelo bump. `cobreN + cobreL < 0.02` é a borda do descarte: sem isso a casca
+ * splat é amostrado DE NOVO por `vRelevoXZ` e é daqui que saem a cobertura, o
+ * descarte e a trilha — R/G por vértice faziam a borda seguir os triângulos.
+ * O limiar do `smoothstep` é empurrado pelo ruído do detalhe, então o contorno
+ * é orgânico. `cobreN + cobreL < 0.02` é a borda do descarte: sem isso a casca
  * pintaria o chão normal de branco.
  */
 const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
-      float relevoCobreN = smoothstep(uRelevoBordaN.x, uRelevoBordaN.y, vRelevoR);
-      float relevoCobreL = smoothstep(uRelevoBordaL.x, uRelevoBordaL.y, vRelevoG) * (1.0 - relevoCobreN);
-      if (vRelevoUp < 0.55 || (relevoCobreN + relevoCobreL < 0.02)) discard;
-      float relevoGrao = texture2D(tDetalhe, vRelevoXZ * uRelevoGrao).r;`;
+      vec2 relevoUv = (vRelevoXZ - uChaoOrigem) / max(uChaoTam, vec2(0.001));
+      vec4 relevoSp = texture2D(tSplat, relevoUv);
+      float relevoGrao = texture2D(tDetalhe, vRelevoXZ * uRelevoGrao).r;
+      float relevoRuido = (relevoGrao - 0.5) * 2.0 * uRelevoBordaRuido;
+      float relevoCobreN = smoothstep(uRelevoBordaN.x + relevoRuido, uRelevoBordaN.y + relevoRuido, relevoSp.r);
+      float relevoCobreL = smoothstep(uRelevoBordaL.x + relevoRuido, uRelevoBordaL.y + relevoRuido, relevoSp.g) * (1.0 - relevoCobreN);
+      // Trilha compactada (A): só dentro da neve, com a borda dela.
+      float relevoCobreT = smoothstep(uRelevoTrilhaBorda.x + relevoRuido, uRelevoTrilhaBorda.y + relevoRuido, relevoSp.a) * relevoCobreN;
+      if (vRelevoUp < 0.55 || (relevoCobreN + relevoCobreL < 0.02)) discard;`;
 
 /**
  * Textura volumétrica: a normal (de vista, como o Lambert espera) é perturbada
- * pelas derivadas de tela do grão. Não é normal map, não gasta UV e usa a
- * MESMA textura de detalhe do chão: é o grão que vira relevo.
+ * pelas derivadas de tela do grão e pelo gradiente de A. Não é normal map, não
+ * gasta UV e usa a MESMA textura de detalhe do chão: é o grão que vira relevo,
+ * e o degrau da trilha que lê como buraco.
  */
 const FRAGMENTO_NORMAL = `#include <normal_fragment_begin>
-      normal = normalize(normal + vec3(dFdx(relevoGrao), dFdy(relevoGrao), 0.0) * uRelevoBump);`;
+      normal = normalize(normal + vec3(dFdx(relevoGrao), dFdy(relevoGrao), 0.0) * uRelevoBump);
+      float relevoTrilha = relevoCobreT * relevoSp.a;
+      normal = normalize(normal + vec3(dFdx(relevoTrilha), dFdy(relevoTrilha), 0.0) * uRelevoTrilhaBump);`;
 
 /**
  * No `color_fragment`: a neve é `cor_neve` puxada para branco pelo grão, com
- * faísca rara no pico; a lama é `cor_lama` escurecida/clareada pelo grão. O
- * material nasce branco e sem cor por vértice, então multiplicar é pintar.
- * O peso entre as duas é a cobertura (a neve ganha onde cobre).
+ * faísca rara no pico; a lama é `cor_lama` escurecida/clareada pelo grão; a
+ * TRILHA é `cor_trilha`, azul-acinzentada e mais escura que o branco — é ela
+ * que faz a passagem aparecer no meio da neve (antes a casca cobria a marca do
+ * chão e a trilha sumia). O material nasce branco e sem cor por vértice, então
+ * multiplicar é pintar. O peso entre as duas é a cobertura.
  */
 const FRAGMENTO_COR = `#include <color_fragment>
       vec3 relevoCorNeve = mix(uRelevoCorNeve, vec3(1.0), relevoGrao * 0.5);
       float relevoFaisca = pow(max(0.0, relevoGrao - 0.9) * 10.0, 3.0) * uRelevoBrilho;
       relevoCorNeve += vec3(relevoFaisca);
+      vec3 relevoCorTrilha = uRelevoCorTrilha * (0.88 + 0.24 * relevoGrao);
+      relevoCorNeve = mix(relevoCorNeve, relevoCorTrilha, relevoCobreT);
       vec3 relevoCorLama = uRelevoCorLama * (0.8 + 0.4 * relevoGrao);
       float relevoMistura = relevoCobreN / max(relevoCobreN + relevoCobreL, 1e-3);
       diffuseColor.rgb *= mix(relevoCorLama, relevoCorNeve, relevoMistura);`;
@@ -244,6 +288,8 @@ export function criarRelevo(
   const origem = origemDoChao(chao);
   const bordaN = bordaUniforme(v.neve_borda);
   const bordaL = bordaUniforme(v.lama_borda);
+  const bordaT = bordaUniforme(v.trilha_borda);
+  const bordaV = bordaUniforme(v.vala_borda);
 
   const uniforms: Record<string, THREE.IUniform> = {
     // Do chão, por referência: nada é copiado nem recriado aqui.
@@ -260,6 +306,16 @@ export function criarRelevo(
     uRelevoBrilho: { value: v.brilho_neve },
     uRelevoCorNeve: { value: new THREE.Vector3(v.cor_neve[0], v.cor_neve[1], v.cor_neve[2]) },
     uRelevoCorLama: { value: new THREE.Vector3(v.cor_lama[0], v.cor_lama[1], v.cor_lama[2]) },
+    uRelevoCorTrilha: { value: new THREE.Vector3(v.cor_trilha[0], v.cor_trilha[1], v.cor_trilha[2]) },
+    uRelevoVala: { value: v.vala },
+    uRelevoTrilhaBorda: {
+      value: new THREE.Vector2(bordaT[0], bordaT[1]),
+    },
+    uRelevoValaBorda: { value: new THREE.Vector2(bordaV[0], bordaV[1]) },
+    uRelevoBordaRuido: { value: BORDA_RUIDO },
+    // O bump da trilha usa o mesmo número do granulado: A sobe depressa na
+    // borda do disco, então o gradiente já é forte sem exagerar na escala.
+    uRelevoTrilhaBump: { value: v.relevo },
   };
 
   // Material PRÓPRIO: branco (a cor vem do patch), sem cor por vértice e sem

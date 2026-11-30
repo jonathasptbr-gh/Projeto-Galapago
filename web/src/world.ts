@@ -7,6 +7,7 @@ import { criarChao, type Chao } from './chao_view';
 import { criarGrama, type Grama } from './grama_view';
 import { criarRelevo, type Relevo } from './relevo_view';
 import { aplicarFolhagem, criarFolhagem, type UniformesFolhagem } from './folhagem_view';
+import { aplicarNeveNoObjeto } from './neve_objetos';
 import superficieJson from './data/superficie.json';
 import folhagemJson from './data/folhagem.json';
 
@@ -495,7 +496,12 @@ export async function buildWorld(scene: THREE.Scene, cena: Cena): Promise<World>
   // Chão por cima da sombra de nuvem: mesmo material, outro ponto de injeção
   // (`map_fragment`), com a textura de detalhe e o splat da superfície.
   const chao = criarChao(groundMat, superficieJson, nuvens);
+  // Neve nos objetos (2026-11-30): o `barkMat` cobre troncos, Rochas e
+  // Troncos_caidos, então um patch só resolve os três. Encadeia DEPOIS do
+  // vento (o `onBeforeCompile` de antes roda primeiro) e lê o MESMO splat do
+  // chão, por referência.
   const barkMat = makeBarkMaterial(wind);
+  aplicarNeveNoObjeto(barkMat, chao.uniforms, superficieJson);
   const leafTree = makeLeafMaterial(wind, 0.3, 9, true);
   const leafUnder = makeLeafMaterial(wind, 0.22, 2.2, false);
   const leafGrass = makeLeafMaterial(wind, 0.25, 0.9, false);

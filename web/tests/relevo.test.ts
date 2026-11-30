@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { alturaRelevo, cobreLama, cobreNeve, lerVolume, PADRAO, type Volume } from '../src/sim/relevo';
+import {
+  alturaRelevo,
+  cobreLama,
+  cobreNeve,
+  cobreTrilha,
+  lerVolume,
+  PADRAO,
+  valaRelevo,
+  type Volume,
+} from '../src/sim/relevo';
 import { criarChao } from '../src/chao_view';
 import { criarRelevo } from '../src/relevo_view';
 import superficieJson from '../src/data/superficie.json';
@@ -142,6 +151,55 @@ describe('cobertura de neve e de lama', () => {
   });
 });
 
+describe('trilha: cor e vala (2026-11-30)', () => {
+  it('a cobertura da trilha segue `trilha_borda` em A', () => {
+    const [t0, t1] = VOLUME.trilha_borda;
+    expect(cobreTrilha(0, VOLUME)).toBe(0);
+    expect(cobreTrilha(t0, VOLUME)).toBe(0);
+    expect(cobreTrilha((t0 + t1) / 2, VOLUME)).toBeGreaterThan(0);
+    expect(cobreTrilha((t0 + t1) / 2, VOLUME)).toBeLessThan(1);
+    expect(cobreTrilha(t1, VOLUME)).toBe(1);
+    expect(cobreTrilha(1, VOLUME)).toBe(1);
+    expect(cobreTrilha(Number.NaN, VOLUME)).toBe(0);
+    // Uma pegada ISOLADA (um carimbo, A = 0,30) já pinta parte da trilha: é o
+    // que faz a marca aparecer sem geometria.
+    expect(cobreTrilha(0.3, VOLUME)).toBeGreaterThan(0.2);
+  });
+
+  it('a vala só abre com A alto (passagem repetida) e nunca passa de `vala`', () => {
+    const [v0] = VOLUME.vala_borda;
+    expect(valaRelevo(0, VOLUME)).toBe(0);
+    expect(valaRelevo(0.3, VOLUME)).toBe(0);
+    expect(valaRelevo(v0, VOLUME)).toBe(0);
+    // Meio da rampa: abre devagar; A cheio: a vala inteira.
+    expect(valaRelevo((VOLUME.vala_borda[0] + VOLUME.vala_borda[1]) / 2, VOLUME)).toBeGreaterThan(0);
+    expect(valaRelevo(1, VOLUME)).toBeCloseTo(VOLUME.vala, 6);
+    expect(valaRelevo(Number.NaN, VOLUME)).toBe(0);
+    expect(valaRelevo(-5, VOLUME)).toBe(0);
+  });
+
+  it('a trilha é mais ESCURA que a neve e a vala não cava abaixo do chão', () => {
+    const neve = VOLUME.cor_neve;
+    const trilha = VOLUME.cor_trilha;
+    const media = (c: [number, number, number]): number => (c[0] + c[1] + c[2]) / 3;
+    // O contraste é o que faz a passagem ler no branco.
+    expect(media(trilha)).toBeLessThan(media(neve));
+    // Azul-acinzentada: o azul é o canal mais alto.
+    expect(trilha[2]).toBeGreaterThan(trilha[0]);
+    expect(trilha[2]).toBeGreaterThan(trilha[1]);
+    // Mesmo com neve cheia e trilha cheia, o deslocamento fica ACIMA do chão
+    // (senão a casca entraria no terreno).
+    expect(alturaRelevo(1, 0, VOLUME) - valaRelevo(1, VOLUME)).toBeGreaterThan(0);
+  });
+
+  it('a reserva do código repete a trilha do JSON', () => {
+    expect(PADRAO.cor_trilha).toEqual(VOLUME.cor_trilha);
+    expect(PADRAO.vala).toBe(VOLUME.vala);
+    expect(PADRAO.trilha_borda).toEqual(VOLUME.trilha_borda);
+    expect(PADRAO.vala_borda).toEqual(VOLUME.vala_borda);
+  });
+});
+
 describe('relevo (camada de desenho C6)', () => {
   it('injeta o descarte, o bump e a cor no fonte real do Lambert', () => {
     const chao = chaoDeProva();
@@ -154,11 +212,24 @@ describe('relevo (camada de desenho C6)', () => {
     expect(sh.vertexShader).toContain('vRelevoXZ = relevoMundo.xz');
     expect(sh.vertexShader).toContain('#ifdef USE_INSTANCING');
     expect(sh.vertexShader).toContain('instanceMatrix');
-    expect(sh.vertexShader).toContain('transformed.y += relevoAltura / relevoEscalaY');
+    // O deslocamento continua por VÉRTICE, agora com a vala da trilha (que só
+    // BAIXA o levantamento, nunca abaixo do terreno).
+    expect(sh.vertexShader).toContain('transformed.y += max(relevoAltura - relevoVala, 0.0) / relevoEscalaY');
+    expect(sh.vertexShader).toContain('uRelevoValaBorda');
 
     // Fragmento: UM clipping_planes_fragment (com o descarte) e âncoras únicas.
     expect(contar(sh.fragmentShader, '#include <clipping_planes_fragment>')).toBe(1);
     expect(sh.fragmentShader).toContain('discard');
+    // A cobertura/cor/trilha são do FRAGMENTO (borda fora dos triângulos).
+    expect(sh.fragmentShader).toContain('uniform sampler2D tSplat');
+    expect(sh.fragmentShader).toContain('vec4 relevoSp = texture2D(tSplat, relevoUv)');
+    expect(sh.fragmentShader).toContain('relevoCobreT');
+    expect(sh.fragmentShader).toContain('uRelevoBordaRuido');
+    expect(sh.fragmentShader).toContain('uRelevoCorTrilha');
+    // A trilha afunda pela cor e pelo gradiente de A.
+    expect(sh.fragmentShader).toContain('vec3 relevoCorTrilha');
+    expect(sh.fragmentShader).toContain('dFdx(relevoTrilha)');
+    expect(sh.fragmentShader).toContain('uRelevoTrilhaBump');
     expect(contar(sh.fragmentShader, '#include <color_fragment>')).toBe(1);
     expect(contar(sh.fragmentShader, '#include <normal_fragment_begin>')).toBe(1);
     expect(sh.fragmentShader).toContain('diffuseColor.rgb *= mix(relevoCorLama, relevoCorNeve');
@@ -190,6 +261,12 @@ describe('relevo (camada de desenho C6)', () => {
       'uRelevoBrilho',
       'uRelevoCorNeve',
       'uRelevoCorLama',
+      'uRelevoCorTrilha',
+      'uRelevoVala',
+      'uRelevoTrilhaBorda',
+      'uRelevoValaBorda',
+      'uRelevoBordaRuido',
+      'uRelevoTrilhaBump',
     ]) {
       expect(sh.uniforms[nome]).toBeDefined();
     }
@@ -209,6 +286,12 @@ describe('relevo (camada de desenho C6)', () => {
     expect(sh.uniforms.uRelevoBrilho.value).toBeCloseTo(VOLUME.brilho_neve, 6);
     expect((sh.uniforms.uRelevoCorNeve.value as THREE.Vector3).toArray()).toEqual(VOLUME.cor_neve);
     expect((sh.uniforms.uRelevoCorLama.value as THREE.Vector3).toArray()).toEqual(VOLUME.cor_lama);
+    expect((sh.uniforms.uRelevoCorTrilha.value as THREE.Vector3).toArray()).toEqual(VOLUME.cor_trilha);
+    expect(sh.uniforms.uRelevoVala.value).toBeCloseTo(VOLUME.vala, 6);
+    expect((sh.uniforms.uRelevoTrilhaBorda.value as THREE.Vector2).toArray()).toEqual(VOLUME.trilha_borda);
+    expect((sh.uniforms.uRelevoValaBorda.value as THREE.Vector2).toArray()).toEqual(VOLUME.vala_borda);
+    // O ruído da borda é o que tira a aresta reta dos triângulos.
+    expect(sh.uniforms.uRelevoBordaRuido.value).toBeGreaterThan(0.1);
 
     const material = relevo.mesh.material as THREE.MeshLambertMaterial;
     expect(material.customProgramCacheKey()).toContain('relevo');

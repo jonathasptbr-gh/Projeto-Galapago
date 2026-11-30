@@ -38,8 +38,10 @@ const FIXED = 1 / 60;
 const PX = 32;
 // Passo da superfície do chão (o mesmo 0,1 s do plano de clima).
 const PASSO_SUPERFICIE = 0.1;
-// Distância andada entre dois carimbos de pisada (unidades de mundo).
-const CARIMBO_PISADA = 0.35;
+// Distância andada entre dois carimbos de pisada (unidades de mundo). O disco
+// tem raio 0,26 (JSON): 0,30 ainda sobrepõe os carimbos, mas cada um é pequeno
+// o bastante para a pegada ficar DISCRETA em vez de virar uma mancha larga.
+const CARIMBO_PISADA = 0.3;
 // A cena detalhada do Godot tem o topo do solo em y=0 (o mundo da sim usa
 // níveis, mas o export já está no espaço visual local).
 const GROUND_Y = 0;
@@ -280,6 +282,16 @@ function processar(evs: EventoGesto[]): void {
   }
 }
 
+/**
+ * Altura do caminho sobre o chão no ponto: 0,02 fixo mais a neve do splat. A
+ * casca de relevo levanta até 0,22 (e a vala só afunda onde a trilha é
+ * repetida), então o pontilhado e o marcador têm de subir com ela — antes
+ * ficavam em y fixo e sumiam embaixo do branco (2026-11-30).
+ */
+function alturaCaminho(l: { x: number; z: number }): number {
+  return superficie ? 0.02 + 0.26 * superficie.amostrar(l.x, l.z).neve : 0;
+}
+
 function livePath(): void {
   if (!corpo || !mundo || !gestos || !world) return;
   if (gestos.desenhando()) {
@@ -290,9 +302,19 @@ function livePath(): void {
     }
   }
   if (corpo.emRota() || gestos.desenhando()) {
-    pathView?.update(corpo.traco, corpo.tracoT, (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }));
+    pathView?.update(
+      corpo.traco,
+      corpo.tracoT,
+      (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }),
+      alturaCaminho
+    );
   } else {
-    pathView?.update([], 0, (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }));
+    pathView?.update(
+      [],
+      0,
+      (q) => ({ x: X0 + q.x / PX, z: Z0 + q.y / PX }),
+      alturaCaminho
+    );
   }
 }
 
@@ -561,8 +583,8 @@ function loop(now: number): void {
         superficie.passo(superficieAcc, climaAgora, et.estacao);
         superficieAcc = 0;
       }
-      // Pisada: carimba a cada 0,35 unidade andada na superfície (o raio do
-      // disco é 0,4, então os carimbos se sobrepõem de propósito: o rastro
+      // Pisada: carimba a cada 0,30 unidade andada na superfície (o raio do
+      // disco é 0,26, então os carimbos se sobrepõem de propósito: o rastro
       // fica contínuo; o que se evita é carimbar todo quadro parado).
       if (corpo.camada === 'superficie') {
         const w = localDe(corpo.pos);

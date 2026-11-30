@@ -15,10 +15,11 @@ import {
  * patch de vento não é tocado — este é encadeado DEPOIS dele (`onBeforeCompile`
  * anterior primeiro), em âncoras distintas:
  *
- * - `begin_vertex` (vértice): normal de MUNDO (`vFolhaNormal`) e posição de
- *   mundo (`vFolhaXZ`) da folha, calculadas ANTES do vento. A neve precisa do
- *   grão preso à folha; se a posição acompanhasse o balanço, o grão escorregaria
- *   a cada rajada.
+ * - `begin_vertex` (vértice): normal de MUNDO (`vFolhaNormal`), posição de
+ *   mundo (`vFolhaXZ`) e ALTURA da folha sobre a base da instância (`vFolhaY`
+ *   menos `vFolhaBaseY`), calculadas ANTES do vento. A neve precisa do grão
+ *   preso à folha; se a posição acompanhasse o balanço, o grão escorregaria a
+ *   cada rajada.
  * - `project_vertex` (vértice, só copa rígida): `hash(instância) < uQueda`
  *   compacta `transformed` em `vec3(0.0)` DEPOIS do vento — o triângulo vira
  *   degenerado e o tufo de folha some (o inverno derruba a copa). Fica em
@@ -26,7 +27,9 @@ import {
  *   reescreve `transformed` ali; zerar antes dele não esconderia nada.
  * - `color_fragment` (fragmento): paleta da estação (A/B pelo hash da posição,
  *   como no chão da C4), escurecimento da chuva e NEVE por cima, com
- *   `smoothstep` na normal para a neve só pousar em superfície virada para cima.
+ *   `smoothstep` na normal para a neve só pousar em superfície virada para cima
+ *   e um segundo `smoothstep` na ALTURA: neve só cobre as folhas altas, porque
+ *   a folha baixa/interna é abrigada pelo próprio galho (2026-11-30).
  * - `opaque_fragment` (fragmento): brilho especular de folha molhada, com a
  *   direção viva do sol/lua (`uSolDir`) e a cor da luz do relógio (`uLuz`).
  *
@@ -68,6 +71,8 @@ const HASH_GLSL = `float hashFolha(vec2 p) {
 const VERTICE_DECL = `uniform float uQueda;
 varying vec3 vFolhaNormal;
 varying vec2 vFolhaXZ;
+varying float vFolhaY;
+varying float vFolhaBaseY;
 ${HASH_GLSL}
 `;
 
@@ -79,11 +84,17 @@ ${HASH_GLSL}
 const VERTICE_CODIGO = `#include <begin_vertex>
       #ifdef USE_INSTANCING
         vFolhaNormal = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal);
-        vFolhaXZ = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;
+        vec4 folhaMundo = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+        // Base da instância: a altura da folha é relativa a ela, então a
+        // montanha não muda o que é "folha alta".
+        vFolhaBaseY = (modelMatrix * instanceMatrix[3]).y;
       #else
         vFolhaNormal = normalize(mat3(modelMatrix) * objectNormal);
-        vFolhaXZ = (modelMatrix * vec4(transformed, 1.0)).xz;
-      #endif`;
+        vec4 folhaMundo = modelMatrix * vec4(transformed, 1.0);
+        vFolhaBaseY = modelMatrix[3].y;
+      #endif
+      vFolhaXZ = folhaMundo.xz;
+      vFolhaY = folhaMundo.y;`;
 
 /**
  * Antes do `project_vertex`, DEPOIS do vento: a copa rígida perde o tufo de
@@ -110,6 +121,8 @@ uniform vec3 uSolDir;
 uniform vec3 uLuz;
 varying vec3 vFolhaNormal;
 varying vec2 vFolhaXZ;
+varying float vFolhaY;
+varying float vFolhaBaseY;
 ${HASH_GLSL}
 `;
 
@@ -131,7 +144,10 @@ function fragmentoCor(rigido: boolean): string {
       // Neve: só onde a normal aponta para cima, com grão por folha. O teto de
       // 0,92 é o mesmo do chão: nem a nevada mais forte apaga a folha.
       float folhaUp = max(0.0, normalize(vFolhaNormal).y);
-      float folhaNeve = uNeveCopa * smoothstep(0.10, 0.65, folhaUp)
+      // ALTURA: 1,2 unidade acima da base da instância já branqueia; a folha
+      // baixa e a interna ficam abrigadas pelo próprio galho (2026-11-30).
+      float folhaAlta = smoothstep(-0.25, 0.85, (vFolhaY - vFolhaBaseY) / 1.2);
+      float folhaNeve = uNeveCopa * smoothstep(0.10, 0.65, folhaUp) * folhaAlta
         * (0.55 + 0.45 * hashFolha(vFolhaXZ * 2.3));
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0), clamp(folhaNeve, 0.0, 0.92));`;
 }

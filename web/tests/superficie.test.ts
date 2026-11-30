@@ -95,11 +95,13 @@ describe('configuração', () => {
     expect(BASE.umidade?.secagem_meia_vida_h).toBe(6);
     expect(BASE.serapilheira?.meia_vida_h).toBe(720);
     expect(BASE.serapilheira?.por_estacao).toHaveLength(4);
+    // Pisada discreta (2026-11-30): disco pequeno e passo curto, para a
+    // pegada isolada aparecer pela cor/bump e não por uma mancha larga.
     expect(BASE.pisada).toMatchObject({
-      raio: 0.4,
-      pegada: 0.55,
-      neve_baixa: 0.22,
-      umidade: 0.15,
+      raio: 0.26,
+      pegada: 0.3,
+      neve_baixa: 0.1,
+      umidade: 0.1,
       meia_vida_h: 18,
     });
     expect(BASE.velocidade).toMatchObject({
@@ -120,14 +122,17 @@ describe('grade e textura', () => {
     expect(s.textura.length).toBe(LARG * RES * ALT * RES * 4);
 
     // O texel (3,4) fica em x = X0 + 3,5/2 e z = Z0 + 4,5/2; pisar ali deve
-    // gravar exatamente nele (R=0, G=0,15, B=0, A=0,55).
+    // gravar exatamente nele (R=0, G=0,10, B=0, A=0,30).
     const p = centroTexel(3, 4);
     expect(s.pisar(p.x, p.z)).toBe(true);
+    const a = s.amostrar(p.x, p.z);
+    expect(a.pegada).toBeCloseTo(0.3, 5);
+    expect(a.umidade).toBeCloseTo(0.1, 5);
     expect(byte(s, 3, 4, 0)).toBe(0);
-    expect(byte(s, 3, 4, 1)).toBe(Math.round(0.15 * 255));
+    expect(byte(s, 3, 4, 1)).toBe(Math.round(a.umidade * 255));
     expect(byte(s, 3, 4, 2)).toBe(0);
-    expect(byte(s, 3, 4, 3)).toBe(Math.round(0.55 * 255));
-    // A vizinha a 0,5 unidade está fora do disco (raio 0,4): não foi tocada.
+    expect(byte(s, 3, 4, 3)).toBe(Math.round(a.pegada * 255));
+    // A vizinha a 0,5 unidade está fora do disco (raio 0,26): não foi tocada.
     expect(byte(s, 4, 4, 3)).toBe(0);
   });
 
@@ -229,10 +234,10 @@ describe('degelo e umidade', () => {
     const s = new Superficie(config(), mapa());
     const p = centroTexel(2, 2);
     expect(s.pisar(p.x, p.z)).toBe(true);
-    expect(s.amostrar(p.x, p.z).umidade).toBeCloseTo(0.15, 5);
+    expect(s.amostrar(p.x, p.z).umidade).toBeCloseTo(0.1, 5);
 
     s.passo(6 * 3600, clima({ temperatura: 10 }), 0);
-    expect(s.amostrar(p.x, p.z).umidade).toBeCloseTo(0.075, 5);
+    expect(s.amostrar(p.x, p.z).umidade).toBeCloseTo(0.05, 5);
   });
 });
 
@@ -247,11 +252,23 @@ describe('pisada', () => {
 
     expect(s.pisar(p.x, p.z)).toBe(true);
     const depois = s.amostrar(p.x, p.z);
-    expect(depois.pegada).toBeCloseTo(0.55, 5);
-    expect(depois.neve).toBeCloseTo(antes.neve - 0.22, 5);
-    expect(depois.umidade).toBeCloseTo(antes.umidade + 0.15, 5);
+    expect(depois.pegada).toBeCloseTo(0.3, 5);
+    expect(depois.neve).toBeCloseTo(antes.neve - 0.1, 5);
+    expect(depois.umidade).toBeCloseTo(antes.umidade + 0.1, 5);
     expect(depois.serapilheira).toBeCloseTo(antes.serapilheira, 5);
 
+    expect(s.pisar(p.x, p.z)).toBe(true);
+    expect(s.amostrar(p.x, p.z).pegada).toBeCloseTo(0.6, 5);
+  });
+
+  it('cada carimbo soma 0,30 e A satura no quarto', () => {
+    const s = new Superficie(config(), mapa());
+    const esperado = [0.3, 0.6, 0.9, 1];
+    for (const alvo of esperado) {
+      expect(s.pisar(p.x, p.z)).toBe(true);
+      expect(s.amostrar(p.x, p.z).pegada).toBeCloseTo(alvo, 5);
+    }
+    // Saturada, A não passa de 1 (só a umidade continua subindo).
     expect(s.pisar(p.x, p.z)).toBe(true);
     expect(s.amostrar(p.x, p.z).pegada).toBe(1);
   });
@@ -259,10 +276,10 @@ describe('pisada', () => {
   it('a pegada decai com meia-vida de 18 h', () => {
     const s = new Superficie(config(), mapa());
     expect(s.pisar(p.x, p.z)).toBe(true);
-    expect(s.amostrar(p.x, p.z).pegada).toBeCloseTo(0.55, 5);
+    expect(s.amostrar(p.x, p.z).pegada).toBeCloseTo(0.3, 5);
 
     s.passo(18 * 3600, clima({ temperatura: 10 }), 0);
-    expect(s.amostrar(p.x, p.z).pegada).toBeCloseTo(0.275, 5);
+    expect(s.amostrar(p.x, p.z).pegada).toBeCloseTo(0.15, 5);
   });
 
   it('é um disco de borda suave, não um quadrado', () => {
@@ -271,13 +288,13 @@ describe('pisada', () => {
     expect(s.pisar(q.x, q.z)).toBe(true);
 
     const centro = byte(s, 24, 24, 3);
-    const meio = byte(s, 26, 24, 3);
-    const canto = byte(s, 27, 27, 3);
-    expect(centro).toBe(Math.round(0.55 * 255));
+    const meio = byte(s, 25, 24, 3);
+    const canto = byte(s, 26, 26, 3);
+    expect(centro).toBe(Math.round(s.amostrar(q.x, q.z).pegada * 255));
     expect(meio).toBeGreaterThan(0);
     expect(meio).toBeLessThan(centro);
-    // O canto do quadrado envolvente (0,375; 0,375) fica a ~0,53 > raio 0,4:
-    // se o carimbo fosse quadrado, este texel teria pegada.
+    // O texel (26,26) está DENTRO do quadrado envolvente (22..26) e a 0,35 do
+    // centro (> raio 0,26): se o carimbo fosse quadrado, ele teria pegada.
     expect(canto).toBe(0);
   });
 });
@@ -400,14 +417,21 @@ describe('gancho de velocidade', () => {
     expect(s.fatorVelocidade(p.x, p.z)).toBeCloseTo(0.65, 6);
     expect(s.ganhoEnergia(p.x, p.z)).toBeCloseTo(0.3, 6);
 
-    // Duas pisadas saturam A; a neve desce um pouco e continua funda.
+    // A trilha compacta devolve a velocidade com 2 carimbos (0,60 = `trilha`);
+    // A só satura no quarto, e a neve continua funda na volta.
     expect(s.pisar(p.x, p.z)).toBe(true);
     expect(s.pisar(p.x, p.z)).toBe(true);
-    const depois = s.amostrar(p.x, p.z);
-    expect(depois.pegada).toBe(1);
+    let depois = s.amostrar(p.x, p.z);
+    expect(depois.pegada).toBeCloseTo(0.6, 5);
     expect(depois.neve).toBeGreaterThan(0.5);
     expect(s.fatorVelocidade(p.x, p.z)).toBe(1);
     expect(s.ganhoEnergia(p.x, p.z)).toBe(0);
+
+    expect(s.pisar(p.x, p.z)).toBe(true);
+    expect(s.pisar(p.x, p.z)).toBe(true);
+    depois = s.amostrar(p.x, p.z);
+    expect(depois.pegada).toBe(1);
+    expect(depois.neve).toBeGreaterThan(0.5);
   });
 });
 
@@ -425,7 +449,10 @@ describe('sujeira', () => {
     expect(s.consumirSujo()).toBe(true);
     expect(s.consumirSujo()).toBe(false);
 
-    expect(s.pisar(X0 + 2.5, Z0 + 2.5)).toBe(true);
+    // Centro de texel: o disco é pequeno (raio 0,26) e um ponto na quina de
+    // quatro texels pode não alcançar nenhum centro.
+    const c = centroTexel(5, 5);
+    expect(s.pisar(c.x, c.z)).toBe(true);
     expect(s.consumirSujo()).toBe(true);
     expect(s.consumirSujo()).toBe(false);
   });

@@ -28,7 +28,13 @@ export function comprimentoTraco(traco: Vec2[]): number {
   return total;
 }
 
-/** Caminho pontilhado, apagando o trecho já andado, com marca no destino. */
+/**
+ * Caminho pontilhado, apagando o trecho já andado, com marca no destino.
+ *
+ * O Y não é fixo: `update` recebe `alturaEm` (o `main` passa a neve do splat) e
+ * soma esse acréscimo aos pontos e ao marcador. Sem isso o caminho fica ABAIXO
+ * da casca de neve do chão (que levanta até 0,22) e some no branco.
+ */
 export class PathView {
   readonly dots: THREE.InstancedMesh;
   readonly marker: THREE.Group;
@@ -73,7 +79,21 @@ export class PathView {
     scene.add(this.marker);
   }
 
-  update(traco: Vec2[], tracoT: number, local: (q: Vec2) => { x: number; z: number }): void {
+  /**
+   * `local` converte o ponto da sim em mundo; `alturaEm` (opcional) devolve o
+   * acréscimo de Y naquele ponto de mundo — o chão sobe com a neve, o caminho
+   * sobe junto.
+   */
+  update(
+    traco: Vec2[],
+    tracoT: number,
+    local: (q: Vec2) => { x: number; z: number },
+    alturaEm?: (l: { x: number; z: number }) => number
+  ): void {
+    const emAltura = (l: { x: number; z: number }): number => {
+      const h = alturaEm?.(l);
+      return typeof h === 'number' && Number.isFinite(h) ? h : 0;
+    };
     const total = comprimentoTraco(traco);
     if (!traco.length || total < 1) {
       this.dots.count = 0;
@@ -89,7 +109,7 @@ export class PathView {
       const q = pontoEm(traco, s);
       if (!q) break;
       const l = local(q);
-      this.dummy.position.set(l.x, 0.09, l.z);
+      this.dummy.position.set(l.x, 0.09 + emAltura(l), l.z);
       this.dummy.rotation.set(0, 0, 0);
       this.dummy.scale.setScalar(1);
       this.dummy.updateMatrix();
@@ -99,7 +119,7 @@ export class PathView {
     const fim = pontoEm(traco, total);
     if (fim && n < MAX_DOTS) {
       const l = local(fim);
-      this.dummy.position.set(l.x, 0.09, l.z);
+      this.dummy.position.set(l.x, 0.09 + emAltura(l), l.z);
       this.dummy.updateMatrix();
       this.dots.setMatrixAt(n++, this.dummy.matrix);
     }
@@ -110,7 +130,7 @@ export class PathView {
       const l = local(fim);
       this.last.set(l.x, 0, l.z);
       this.marker.position.copy(this.last);
-      this.marker.position.y = 0.1;
+      this.marker.position.y = 0.1 + emAltura(l);
       this.marker.visible = true;
     } else {
       this.marker.visible = false;

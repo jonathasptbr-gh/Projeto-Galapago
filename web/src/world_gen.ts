@@ -27,10 +27,11 @@ import {
 import terrenosJson from './data/terrenos.json';
 import superficieJson from './data/superficie.json';
 import folhagemJson from './data/folhagem.json';
-import { criarChao } from './chao_view';
+import { criarChao, type ChaoUniforms } from './chao_view';
 import { criarGrama } from './grama_view';
 import { criarRelevo } from './relevo_view';
 import { aplicarFolhagem, criarFolhagem, type UniformesFolhagem } from './folhagem_view';
+import { aplicarNeveNoObjeto } from './neve_objetos';
 
 /**
  * CONSTRUTOR DA CENA A PARTIR DA SIM (substitui `public/data/cena.json`).
@@ -570,11 +571,17 @@ function contaTriangulos(geo: THREE.BufferGeometry): number {
  * `folhagem` é opcional para os testes de geometria: sem ele a copa fica só
  * com o vento, como antes desta fatia. A cena completa (`buildWorldGenerated`)
  * sempre passa o conjunto de uniforms.
+ *
+ * `chao` também é opcional, pelo mesmo motivo: são os uniforms VIVOS do
+ * `chao_view.ts` (splat, detalhe, canto e tamanho). Com eles, troncos, pedras
+ * e troncos caídos recebem a neve do chão (`neve_objetos.ts`); sem eles o
+ * material fica exatamente como era antes desta fatia.
  */
 export function construirMata(
   mundo: Mundo,
   wind: WindUniforms,
-  folhagem?: UniformesFolhagem
+  folhagem?: UniformesFolhagem,
+  chao?: ChaoUniforms
 ): MataGerada {
   const grupo = new THREE.Group();
   grupo.name = 'mata_gerada';
@@ -585,6 +592,9 @@ export function construirMata(
   const copaGeo = new THREE.IcosahedronGeometry(1, 0);
 
   const matTronco = new THREE.MeshLambertMaterial({ flatShading: true });
+  // Neve nos objetos: o mesmo patch do `barkMat` da cena detalhada, lendo o
+  // splat do chão por referência (o upload continua um só).
+  if (chao) aplicarNeveNoObjeto(matTronco, chao, superficieJson);
   const matCopa = materialCopa(wind, 0.42);
   // Folhagem da copa gerada: rígida, como a da cena detalhada. Este material
   // NÃO tem `vertexColors` (as `setColorAt` dele não viram `USE_COLOR` no three
@@ -711,7 +721,9 @@ export function construirMata(
   }
 
   if (rochas.length > 0) {
-    const instRochas = new THREE.InstancedMesh(copaGeo, new THREE.MeshLambertMaterial({ flatShading: true }), rochas.length);
+    const matRocha = new THREE.MeshLambertMaterial({ flatShading: true });
+    if (chao) aplicarNeveNoObjeto(matRocha, chao, superficieJson);
+    const instRochas = new THREE.InstancedMesh(copaGeo, matRocha, rochas.length);
     for (let i = 0; i < rochas.length; i++) {
       const r = rochas[i];
       pos.set(r.x, r.y, r.z);
@@ -733,6 +745,7 @@ export function construirMata(
   // Troncos caídos: os mesmos do bloqueio da sim (TRONCOS), visíveis no chão.
   const logGeo = new THREE.CylinderGeometry(0.18, 0.22, 1, 6, 1, false);
   const matLog = new THREE.MeshLambertMaterial({ color: '#5e4630', flatShading: true });
+  if (chao) aplicarNeveNoObjeto(matLog, chao, superficieJson);
   for (const t of TRONCOS) {
     const [x, z, yaw, esc] = t;
     const comp = COMPRIMENTO_TRONCO * esc;
@@ -869,7 +882,7 @@ export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Pro
   // Folhagem da copa gerada (mesma fatia da cena detalhada). O `main` atualiza
   // este conjunto no laço; aqui a mata já nasce com ele aplicado.
   const folhagem = criarFolhagem(folhagemJson);
-  const mata = construirMata(mundo, wind, folhagem);
+  const mata = construirMata(mundo, wind, folhagem, chao.uniforms);
   group.add(mata.grupo);
 
   const agua = construirAgua(scene);

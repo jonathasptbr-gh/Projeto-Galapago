@@ -261,8 +261,11 @@ célula — 11 408 texels, barato de varrer):
   não recebe.
 - **Degelo**: acima de ~3 °C a neve derrete devagar; o que derrete vira
   umidade (G), e a umidade seca com o tempo.
-- **Pisada**: enquanto a criatura anda, cada passo carimba um disco de raio
-  ~0,4 célula: `pegada` sobe, `neve` desce um pouco. A trilha **fica** e
+- **Pisada**: cada passo carimba um disco pequeno (raio 0,26, `pegada` +0,30;
+  desde 2026-11-30 — antes era 0,4/+0,55 e a trilha saturava em dois passos).
+  A pegada **isolada** aparece pela cor/bump da casca de relevo; a **vala
+  geométrica** só abre com A alto (`smoothstep(0,55; 0,95)`), isto é, depois de
+  várias passadas no mesmo lugar — a trilha nasce do uso. A trilha **fica** e
   esfria devagar (meia-vida ~0,75 dia de jogo); neve nova só a cobre quando
   volta a nevar.
 - Tudo em `Float32Array`, `passo(dt)` a 10 Hz, só a região tocada é reescrita
@@ -584,7 +587,7 @@ Depois da C3, no aparelho:
 | `web/tests/chao.test.ts` | 7 provas da injeção no fonte real do Lambert: `vChaoXZ`, `tSplat`, `map_fragment` 1×, convivência com o patch de nuvens, cacheKey `|nuvem|chao`, splat só sobe quando a sim suja, tinta por estação |
 | `dados/superficie.json` | números da sim + seção `visual` (só desenho); cópia em `web/src/data/` |
 | `web/src/world.ts`, `world_gen.ts`, `world_types.ts` | o chão das DUAS cenas recebe o mesmo material; `World.chao` |
-| `web/src/main.ts` | superfície no laço (`dt · fator · velocidade`, passo de 0,1 s), pisada a cada 0,35 unidade, `__GALAPAGO__.superficie` e `.chao` |
+| `web/src/main.ts` | superfície no laço (`dt · fator · velocidade`, passo de 0,1 s), pisada a cada 0,30 unidade, `__GALAPAGO__.superficie` e `.chao` |
 
 O que foi decidido na entrega:
 
@@ -632,10 +635,12 @@ linkando** num WebGL2 com SwiftShader, sem `Shader Error` e com
   com grão por folha.
 - **Chuva**: a folha escurece e ganha um **especular** (Blinn-Phong 28) quando
   o sol/lua bate — o brilho usa a direção viva e a cor da luz da cena.
-- **Grama 3D**: ~6,6 mil tufos de 4 lâminas (26 mil triângulos, 1 draw call) e
-  até ~250 flores na primavera. A cerda amostra o splat: `A` (pegada) a
-  **deita e abre o caminho** (gradiente de A empurra a ponta para fora), `R`
-  (neve) a encurta e branqueia, `G` (umidade) escurece.
+- **Grama 3D densa**: ~31,7 mil tufos (média 12,3/célula, aglomerados de 9–16
+  com moitas mais altas), 4 lâminas, ~127 mil triângulos e 1 draw call —
+  gramado cobrindo o chão. A cerda amostra o splat: `A` (pegada) a **deita e
+  abre o caminho** (gradiente de A, 2 amostras, empurra a ponta para fora), `R`
+  (neve) a encurta e branqueia, `G` (umidade) escurece. ~250 flores na
+  primavera.
 - **A grama não vira terra**: o chão recebe uma **máscara de grama** (R8,
   1 byte/célula, compartilhada pelo mesmo uniforme) e a parcela de terra da
   pisada é multiplicada por `(1 − grama)`; na grama a pisada só escurece de
@@ -649,6 +654,18 @@ linkando** num WebGL2 com SwiftShader, sem `Shader Error` e com
   matrizes; 22,8 mil triângulos, **1 draw call**) deslocada no vértice por
   `R·0,22 + (1−cobreNeve)·G·0,05` unidades — só nas faces de topo. Paredes e
   fundo são descartados no fragmento, antes da luz.
+- **Cobertura e trilha no fragmento** (ajuste de 2026-11-30): R/G/A são
+  amostrados por fragmento, com o limiar empurrado por ruído do detalhe — antes
+  a borda seguia os triângulos e saía em corte quadrado. A **trilha** pinta a
+  neve compactada (`cor_trilha`, azul-acinzentada) e o gradiente de A perturba
+  a normal (bump); o vértice afunda a **vala** só com A alto.
+- **Neve nos objetos** (`neve_objetos.ts`): pedras, troncos e troncos caídos
+  recebem a neve pela normal de mundo e pelo R do splat, com a mesma borda
+  ruidosa — antes ficavam escuros no meio do branco.
+- **Neve por altura nas folhas**: só as folhas altas da copa branqueiam
+  (`vFolhaY − vFolhaBaseY`); as baixas/internas ficam abrigadas.
+- **Caminho acima da neve**: os pontinhos e o marcador sobem com a neve do
+  splat (até 0,26 unidade); antes ficavam sob a casca e sumiam.
 - **Textura volumétrica**: o grão do chão (a mesma textura de detalhe) vira
   **bump** pelas derivadas de tela (`dFdx/dFdy`) depois do
   `normal_fragment_begin`, e a neve funda ganha uma faísca rara. É o que a
@@ -692,9 +709,11 @@ grama em células de planalto/rampa, que hoje nasce no nível do chão.
   neve nas copas só no frio (com degelo), molhado com inércia, sem NaN.
 - `vegetacao.test.ts` (11): máscara de grama 46×62 só em `,`, sementes
   determinísticas dentro da célula, flores só na grama, reserva do cfg.
-- `relevo.test.ts` (12): altura 0 no seco, neve domina a lama, bordas
-  complementares, entrada absurda sem NaN, reserva × JSON e a injeção da casca
-  no fonte real do Lambert.
+- `relevo.test.ts`: altura 0 no seco, neve domina a lama, bordas
+  complementares, trilha/vala, entrada absurda sem NaN, reserva × JSON e a
+  injeção da casca no fonte real do Lambert.
+- `neve_objetos.test.ts`: injeção nos objetos (splat, normal de mundo, borda),
+  convivência com o vento da casca e uniforms.
 - `world_gen.test.ts`: continua valendo — o material novo não muda geometria.
 
 Prova visual é do operador no aparelho: o ambiente local não rasteriza WebGL
@@ -819,6 +838,10 @@ caminhar para ver a trilha. Se o chão pesar, o corte barato é o detalhe
   `visual.tinta.forca` (a tinta é sutil de propósito).
 - **Neve com regra**: `velocidade.ativo` (hoje `true`), `atraso`, `trilha` e
   `ganho_energia` em `dados/superficie.json`.
+- **Pegada e vala**: `pisada.raio/pegada` e `visual.volume.vala/trilha_borda`.
+- **Neve nos objetos**: `visual.neve_objetos` (normal, limiar, cor, força).
+- **Grama densa**: `visual.grama.por_celula` (12) e `altura`; 32,5 mil tufos é
+  o teto; acima disso a contagem é espaçada.
 
 ### 12.7 Decisões abertas (para o operador)
 
