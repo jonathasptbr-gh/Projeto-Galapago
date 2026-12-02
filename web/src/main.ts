@@ -47,6 +47,7 @@ import {
   relatorioStreaming,
   type RespostaPreparo,
 } from './coordenador_janela';
+import { MetricaQuadros } from './metrica_quadros';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import acoesJson from './data/acoes.json';
 import adversarioJson from './data/adversario.json';
@@ -134,7 +135,18 @@ let tracoStarted = false;
 let gestoPontosMundo: Vec2[] = [];
 let gestoIndice = 0;
 let gestoCorpoInicio: Vec2 = v2(0, 0);
+/**
+ * FPS REAL (2026-12-02) do HUD, do painel e do relatório: vem da
+ * `metrica` (intervalo bruto do quadro, ANTES do grampo de 0,1 s do `dt`).
+ * Antes era medido com o `dt` grampeado, e um engasgo de 1 s contava 0,1 s.
+ */
 let lastFps = 60;
+/**
+ * Intervalos reais dos quadros: FPS da janela de 0,4 s, p95/p99/máximo dos
+ * últimos 10 s. O primeiro quadro do laço (que traz o tempo do boot) não entra.
+ */
+const metrica = new MetricaQuadros();
+metrica.ignorarProximo();
 
 /**
  * PAINEL DE DIAGNÓSTICO (`?debug=1`) — números na tela, sem console no celular.
@@ -211,8 +223,10 @@ function atualizarPainelDebug(): void {
   const { calls, triangles } = pipeline.getStats();
   const tri =
     triangles >= 1e6 ? `${(triangles / 1e6).toFixed(2)}M` : `${Math.round(triangles / 1000)}k`;
+  const quadro = metrica.resumo();
   painelDebug.textContent = [
     `fps ${lastFps.toFixed(1)}  tri ${tri}  calls ${calls}`,
+    `quadro p95 ${quadro.p95.toFixed(1)}  p99 ${quadro.p99.toFixed(1)}  max ${quadro.maximo.toFixed(1)} ms`,
     `geo ${info.memory.geometries}  tex ${info.memory.textures}  prog ${info.programs?.length ?? 0}`,
     linhaPainelStreaming(coordenador),
     `janela ${origemMundo.x},${origemMundo.y}  traco perdidos ${pontosPerdidos}`,
@@ -357,6 +371,7 @@ function pontosMundoGest(): Vec2[] {
 
 function snapshot(): string {
   const now = new Date().toISOString();
+  const quadro = metrica.resumo();
   const body = corpo
     ? {
         pos: [Number(corpo.pos.x.toFixed(2)), Number(corpo.pos.y.toFixed(2))],
@@ -406,6 +421,10 @@ function snapshot(): string {
       cena: 'chunks',
       debug: {
         fps: Number(lastFps.toFixed(1)),
+        // Intervalo de quadro REAL nos últimos 10 s (ms, posto mais próximo).
+        quadro_p95_ms: Number(quadro.p95.toFixed(1)),
+        quadro_p99_ms: Number(quadro.p99.toFixed(1)),
+        quadro_max_ms: Number(quadro.maximo.toFixed(1)),
         triangulos: pipeline.getStats().triangles,
         chamadas: pipeline.getStats().calls,
         geometrias: pipeline.renderer.info.memory.geometries,
@@ -883,6 +902,8 @@ function syncViews(dt: number): void {
 function loop(now: number): void {
   requestAnimationFrame(loop);
   const intervalo = now - last;
+  // A métrica recebe o intervalo BRUTO, antes do grampo do `dt` abaixo.
+  metrica.registrar(intervalo);
   if (intervalo > 50) registrarQuadroLento(intervalo);
   const dt = Math.min(0.1, Math.max(0.0001, intervalo / 1000));
   last = now;
@@ -1031,11 +1052,15 @@ function loop(now: number): void {
   fpsAcc += dt;
   fpsFrames++;
   if (fpsAcc >= 0.4) {
-    lastFps = fpsFrames / fpsAcc;
+    // HUD, painel e relatório: o FPS REAL da última janela de 0,4 s fechada.
+    lastFps = metrica.fps ?? lastFps;
+    // Valor ANTIGO, do `dt` grampeado, usado SÓ na autoqualidade das
+    // partículas: trocar pelo FPS real no lote B3 (decisão do operador).
+    const fpsGrampeadoAuto = fpsFrames / fpsAcc;
     hud.setFps(lastFps);
     atualizarPainelDebug();
     hud.setEnergia(corpo.energia);
-    particulas?.ajustarAuto(lastFps, 0.4);
+    particulas?.ajustarAuto(fpsGrampeadoAuto, 0.4);
     atualizarHudTempo();
     fpsAcc = 0;
     fpsFrames = 0;
@@ -1156,6 +1181,12 @@ function ligarEntradas(): void {
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onUp);
+  // Aba oculta: o rAF para, e o 1º quadro de volta traria todo o tempo fora
+  // como um "engasgo". Esse quadro não entra, e na volta a métrica recomeça.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') metrica.reiniciar();
+    metrica.ignorarProximo();
+  });
 }
 
 /**

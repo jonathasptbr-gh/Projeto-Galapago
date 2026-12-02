@@ -116,10 +116,10 @@ teste lógico não substitui aceite visual nem medição no aparelho.
 
 | função | o que o jogador vê | onde | prova atual | lacuna |
 |---|---|---|---|---|
-| Cartão do topo | GALÁPAGO, "web · port", relógio, lua, clima, fps | index.html, hud | sem teste | versão é texto fixo, não o SHA do `version.json` |
+| Cartão do topo | GALÁPAGO, "web · port", relógio, lua, clima, fps | index.html, hud; fps REAL de [metrica_quadros](<../web/src/metrica_quadros.ts>) (intervalo bruto, janela de 0,4 s) desde 2026-12-02 | [metrica_quadros.test](<../web/tests/metrica_quadros.test.ts>) a conta do fps (engasgo de 1 s entra inteiro); o cartão em si sem teste | versão é texto fixo, não o SHA do `version.json` |
 | Opções ⚙ | HOSTIL, PULO AUTO, CÂMERA AUTO, ACELERADOR, CLIMA, PARTÍCULAS, GRAVAR, COPIAR | index.html, hud, main | sem teste | só câmera auto, partículas e acelerador persistem (`localStorage`) |
-| Painel `?debug=1` | fps, triângulos, draw calls, geometrias/texturas/programas, ms e nº de shifts, fase do preparo, janela, traço perdidos | main | sem teste | — |
-| Relatório copiável | GRAVAR DADOS baixa JSON; COPIAR REGISTRO copia (reserva `execCommand`): build, fps, debug, shifts, quadros > 50 ms, corpo, adversário, câmera, tempo, clima | main `snapshot` | sem teste | campos `modo`/`cena`/`mundoModo` ficaram só por compatibilidade |
+| Painel `?debug=1` | fps real, triângulos, draw calls, linha `quadro p95/p99/max` em ms (últimos 10 s), geometrias/texturas/programas, ms e nº de shifts, fase do preparo, janela, traço perdidos | main; metrica_quadros | metrica_quadros.test fps, percentis (posto mais próximo), máximo, janela de 10 s, reiniciar; coordenador_janela.test a linha do streaming | montagem do painel sem teste |
+| Relatório copiável | GRAVAR DADOS baixa JSON; COPIAR REGISTRO copia (reserva `execCommand`): build, fps, debug, shifts, quadros > 50 ms, corpo, adversário, câmera, tempo, clima | main `snapshot`; metrica_quadros | metrica_quadros.test os números; o JSON em si sem teste | `fps` e `debug.fps` são o fps real desde 2026-12-02, com `debug.quadro_p95_ms`/`quadro_p99_ms`/`quadro_max_ms`; o 1º quadro e a volta de aba oculta não entram; campos `modo`/`cena`/`mundoModo` ficaram só por compatibilidade |
 | Carga e erro | "carregando a mata…"; "ERRO NO PORT" com a mensagem | index.html; main `boot` | sem teste | — |
 | Gancho de teste | `window.__GALAPAGO__` e logs `GALAPAGO_*` no console | main | sem teste | — |
 
@@ -157,9 +157,11 @@ vegetacao.test, grama.test, superficie.test e agua.test.
   `Mundo` nova perde escavações.
 - **Entrada**: `pointercancel` = soltar; pinça no meio do desenho; projeção
   tela→chão com o plano na altura do corpo.
-- **FPS**: `dt` grampeado em 0,1 s entra na média de 0,4 s, então engasgo
-  longo aparece como fps alto; a autoqualidade de partículas e o painel leem
-  esse número.
+- **FPS**: medição corrigida em 2026-12-02 — HUD, painel e relatório usam o
+  intervalo real ([metrica_quadros](<../web/src/metrica_quadros.ts>)); a
+  autoqualidade das partículas ainda lê o fps do `dt` grampeado
+  (`fpsGrampeadoAuto` em main) até o lote B3. A fiação em main (1º quadro,
+  `visibilitychange`) não tem teste.
 - **Service worker**: estratégia de cache e atualização (§10).
 - **Câmera automática e foco adiantado** só em main.
 - **Worker**: carregamento do módulo no build, transferência de buffers,
@@ -175,7 +177,8 @@ vegetacao.test, grama.test, superficie.test e agua.test.
    o Worker real, o WebGL e o aparelho (engasgo e vazamento só pelo painel
    `?debug=1`), e a pausa da montagem durante a discordância segue aberta.
 3. `pointercancel` tratado como soltar: pode disparar tiro ou fechar rota.
-4. FPS com `dt` grampeado superestima o fps e engana a autoqualidade.
+4. Autoqualidade das partículas ainda com o fps do `dt` grampeado (superestima
+   em engasgo) até o lote B3; a medição do HUD/painel/relatório já é real.
 5. Service worker sem versão: assets não hasheados ficam velhos após deploy.
 6. Poças/depósitos de água sem desenho no jogo.
 7. Câmera automática, foco adiantado e mola sem teste; câmera do jogo com
