@@ -768,5 +768,11 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
       },
       cena: cena.ultimaMedicao ?? null,
     });
+    // PREPARO OBSOLETO (2026-12-02): o preparo em curso mirava uma janela
+    // vizinha da ANTIGA — em geral a que acabou de virar a atual pelo caminho
+    // síncrono. Mantido, ele montava uma duplicata da janela na tela e, pronto,
+    // bloqueava o pedido da seguinte (o próximo shift saía adiado). Sai pelo
+    // descarte de sempre; o caminho da pré-construção já zera o seu acima.
+    this.descartarPrefetch();
   }
 }

@@ -721,6 +721,72 @@ describe('coordenador — shift', () => {
     });
   });
 
+  it('regressão: o fallback síncrono descarta o preparo que virou a janela atual', () => {
+    const m = montar({ pos: [60, 40] });
+    m.cena.passosPorConteudo = 1;
+    m.quadro(1); // pede (16, 0); o Worker demora
+    const velho = m.porta().pedidos[0];
+    m.irPara(DISPARO + 0.5, 40); // shift pendente em (16, 0)
+    m.irPara(LARGURA_JANELA - BORDA_ESPERA_CELULAS, 40); // borda: síncrono
+    expect(m.cena.sincronos).toHaveLength(1);
+    expect(m.gerente.origem).toEqual([TAMANHO_CHUNK, 0]);
+
+    // O preparo de (16, 0) saiu; no mesmo quadro já se pede a seguinte (32, 0).
+    expect(m.porta().pedidos.map((p) => [p.origemX, p.origemZ])).toEqual([
+      [TAMANHO_CHUNK, 0],
+      [2 * TAMANHO_CHUNK, 0],
+    ]);
+    const proximo = m.porta().pedidos[1];
+    m.porta().responder(velho); // atrasada: ignorada
+    expect(m.coord.prefetch).toMatchObject({
+      id: proximo.id,
+      fase: 'pedido',
+      origem: [2 * TAMANHO_CHUNK, 0],
+    });
+    m.porta().responder(proximo);
+
+    // Recua e avança: nenhuma duplicata 'pronto' da janela atual.
+    for (let i = 0; i < 5; i++) m.quadro(-1);
+    expect(m.coord.prefetch).toMatchObject({ fase: 'pronto', origem: [2 * TAMANHO_CHUNK, 0] });
+    expect(m.cena.preparados.map((c) => c.mapa.origem)).toEqual([[2 * TAMANHO_CHUNK, 0]]);
+
+    // O próximo shift troca pela pré-construção: um fallback só, um adiamento só.
+    m.irPara(DISPARO + 0.5, 40);
+    expect(m.gerente.origem).toEqual([2 * TAMANHO_CHUNK, 0]);
+    expect(m.rebases).toEqual([
+      [TAMANHO_CHUNK, 0],
+      [TAMANHO_CHUNK, 0],
+    ]);
+    expect(m.cena.sincronos).toHaveLength(1);
+    expect(m.cena.aplicados).toHaveLength(1);
+    expect(m.coord.deslocamentos).toBe(2);
+    expect(m.coord.adiamentos).toBe(1);
+    expect(m.shifts.map((s) => [s.adiado, s.prefetch])).toEqual([
+      [true, false],
+      [false, false],
+      [false, true],
+    ]);
+  });
+
+  it('regressão: o conteúdo em montagem da janela que virou a atual vai para o descarte', () => {
+    const m = montar({ pos: [60, 40] });
+    m.cena.passosPorConteudo = 1000; // fica montando
+    m.quadro(1);
+    m.porta().responder(m.porta().pedidos[0]);
+    m.quadro(1);
+    const conteudo = m.cena.preparados[0];
+    expect(m.coord.prefetch?.fase).toBe('cena');
+    m.irPara(DISPARO + 0.5, 40); // pendente na mesma origem (16, 0)
+    expect(m.cena.descartados).toEqual([]);
+
+    m.ordem.length = 0;
+    m.irPara(LARGURA_JANELA - BORDA_ESPERA_CELULAS, 40); // síncrono
+    // Depois do registro e na mesma fila de descarte de sempre.
+    expect(m.ordem.slice(m.ordem.indexOf('registro'))).toEqual(['registro', 'descartar']);
+    expect(m.cena.descartados).toEqual([conteudo]);
+    expect(m.coord.prefetch).toMatchObject({ fase: 'pedido', origem: [2 * TAMANHO_CHUNK, 0] });
+  });
+
   it('Worker que nem nasce: avisa e fica no caminho síncrono', () => {
     const m = montar({ pos: [60, 40], worker: 'lanca' });
     expect(m.coord.workerFalhou).toBe(true);

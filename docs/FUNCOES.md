@@ -7,7 +7,7 @@
 Como ler: **sim** = [`web/src/sim/`](<../web/src/sim/>) (puro, testável em
 Node); **apr** = apresentação em `web/src/` (three/DOM); **main** =
 [main](<../web/src/main.ts>) (boot, laço, entrada, HUD, relatório). Os testes
-são Vitest em Node ([`web/tests/`](<../web/tests/>), 37 arquivos, ~463 casos):
+são Vitest em Node ([`web/tests/`](<../web/tests/>); contagem na saída do gate):
 sem WebGL, sem DOM, sem aparelho, e **nenhum executa `main.ts`**. Prova de
 teste lógico não substitui aceite visual nem medição no aparelho.
 
@@ -67,9 +67,9 @@ teste lógico não substitui aceite visual nem medição no aparelho.
 | Mundo finito | 2048×2048 células; fora é mar | sim [campo](<../web/src/sim/mapa/campo.ts>) | [mapa.test](<../web/tests/mapa.test.ts>) bordas | — |
 | Biomas e relevo | praia, planície, floresta, montanha e oceano; níveis 0–8 | sim campo, [chunk](<../web/src/sim/mapa/chunk.ts>), [ruido](<../web/src/sim/mapa/ruido.ts>) | mapa.test ruído, calibração, cotas (cume 6+), emenda com 0 divergências | — |
 | Janela 5×5 | 80×80 células (25 chunks de 16) em volta do animal | sim [janela](<../web/src/sim/mapa/janela.ts>), [gerenciador](<../web/src/sim/mapa/gerenciador.ts>) | mapa.test janela e chunk isolado; gerenciador.test | — |
-| Troca (shift) e rebase | a 16 células da borda a janela anda um chunk; nada pula na tela | sim gerenciador; main `atualizarJanela`, `rebasearJanela` | gerenciador.test margem, 8 passos, limites; [prefetch_janela.test](<../web/tests/prefetch_janela.test.ts>) rebase sem teleporte; mundo_chunks.test rebase do corpo e do adversário | rebase do lado main (posição anterior, gesto) sem teste |
-| Pré-construção | a janela seguinte é preparada antes: Worker + montagem em fatias de 5 ms; a troca só aplica | sim [preparo](<../web/src/sim/mapa/preparo.ts>), gerenciador `preverAproximacao`/`direcaoMaisProxima`; apr [prefetch_worker](<../web/src/prefetch_worker.ts>), mundo_chunks `preparar`/`passo`/`aplicar`; main (início a 40 células) | prefetch_janela.test regra pura, aproximação, parado, dados do preparo = síncrono, terreno em 25 regiões | Worker real, montagem/`aplicar`, discordância de 60 quadros e vigia de 15 s só em main, sem teste |
-| Shift pendente e fallback | sem janela pronta o shift espera; a 2 células da borda reconstrói síncrono (engasgo) | main | sem teste | — |
+| Troca (shift) e rebase | a 16 células da borda a janela anda um chunk; nada pula na tela | sim gerenciador; apr [coordenador_janela](<../web/src/coordenador_janela.ts>) `atualizarJanela` (rebase → origem/mundo/mapa/superfície/água → alvos → cena → copas/URL); main `rebasearJanela` (efeito injetado) | gerenciador.test margem, 8 passos, limites; [prefetch_janela.test](<../web/tests/prefetch_janela.test.ts>) rebase sem teleporte; mundo_chunks.test rebase do corpo e do adversário; [coordenador_janela.test](<../web/tests/coordenador_janela.test.ts>) ordem dos efeitos e rebase único com o (dx, dz) certo | o rebase do lado main (posição anterior, gesto) sem teste: o coordenador é testado com efeitos falsos |
+| Pré-construção | a janela seguinte é preparada antes: Worker + montagem em fatias de 5 ms; a troca só aplica | sim [preparo](<../web/src/sim/mapa/preparo.ts>), gerenciador `preverAproximacao`/`direcaoMaisProxima`; apr [prefetch_worker](<../web/src/prefetch_worker.ts>), mundo_chunks `preparar`/`passo`/`aplicar`, coordenador_janela `atualizarPrefetch` (início a 40 células, folga 4, passo de 5 ms, discordância de 60 quadros, vigia de 15 s); main liga o Worker (`criarCoordenador`) | prefetch_janela.test regra pura, aproximação, parado, dados do preparo = síncrono, terreno em 25 regiões; coordenador_janela.test pedido → dados → cena → pronto, resposta de id antigo ignorada, discordância de 60 quadros e alvos alternados, pronta e perto mantida, vigia de 15 s, troca de ponteiros sem reconstrução (relógio, Worker e cena falsos) | Worker real (módulo no build, transferência), montagem/`aplicar` em WebGL e custo no aparelho sem prova; aberto (2026-12-02): durante a discordância a montagem PAUSA por até 60 quadros |
+| Shift pendente e fallback | sem janela pronta o shift espera; a 2 células da borda reconstrói síncrono (engasgo) | apr coordenador_janela `atualizarJanela`, `naBordaDaMundo` | coordenador_janela.test um adiamento por origem, Worker com erro → pendente e síncrono só a 2 células, ordem do fallback, regressão do preparo obsoleto | engasgo real do síncrono só no aparelho; corrigido em 2026-12-02: o fallback não descartava o preparo que mirava a janela que virou a atual (montava uma duplicata dela e adiava o shift seguinte) |
 | Descarte fatiado | a janela velha é solta em etapas de 2 ms | apr mundo_chunks `executarDescarte` | mundo_chunks.test 4 casos | vazamento de GPU só visível no painel de debug |
 | Início e adversário | o animal nasce no selo do mundo; o adversário num POI a ≥ 10 células | mundo_chunks `celulaInicial`, `celulaAdversario` | mundo_chunks.test | — |
 | Vegetação e POIs | árvores por bioma (5 espécies); clareiras e ninhos como discos marrons | sim [vegetacao do mapa](<../web/src/sim/mapa/vegetacao.ts>); apr mundo_chunks `criarPois` | [vegetacao_mapa.test](<../web/tests/vegetacao_mapa.test.ts>) determinismo, só em terra, mais densa na floresta, não pula ao deslizar | discos de POI sem teste |
@@ -147,9 +147,12 @@ vegetacao.test, grama.test, superficie.test e agua.test.
 
 ## Pontos de integração sem teste mais arriscados
 
-- **Coordenação de streaming em main**: alvo do preparo, descarte por
-  discordância (60 quadros), vigia de 15 s, shift pendente, fallback síncrono
-  a 2 células, troca de ponteiros e `aplicar` da cena.
+- **Coordenação de streaming**: desde 2026-12-02 em
+  [coordenador_janela](<../web/src/coordenador_janela.ts>), com a lógica
+  (alvo do preparo, discordância de 60 quadros, vigia de 15 s, shift pendente,
+  fallback a 2 células, troca de ponteiros) testada com fakes; seguem sem
+  prova a fiação em main (`criarCoordenador`), o Worker real, o `aplicar` em
+  WebGL e o custo no aparelho.
 - **Estado que não atravessa o shift**: superfície e água nascem novas; a
   `Mundo` nova perde escavações.
 - **Entrada**: `pointercancel` = soltar; pinça no meio do desenho; projeção
@@ -166,8 +169,11 @@ vegetacao.test, grama.test, superficie.test e agua.test.
 
 1. Superfície (neve, umidade, serapilheira, pegada) e água zeram a cada
    troca de janela — perda visível no inverno; nenhum teste nem transferência.
-2. Coordenação de prefetch/shift em main sem teste (engasgo e vazamento só no
-   aparelho, pelo painel `?debug=1`).
+2. Coordenação de prefetch/shift: lógica testada em
+   [coordenador_janela.test](<../web/tests/coordenador_janela.test.ts>) desde
+   2026-12-02, com o preparo obsoleto do fallback corrigido; seguem sem prova
+   o Worker real, o WebGL e o aparelho (engasgo e vazamento só pelo painel
+   `?debug=1`), e a pausa da montagem durante a discordância segue aberta.
 3. `pointercancel` tratado como soltar: pode disparar tiro ou fechar rota.
 4. FPS com `dt` grampeado superestima o fps e engana a autoqualidade.
 5. Service worker sem versão: assets não hasheados ficam velhos após deploy.
