@@ -1,84 +1,107 @@
 #!/usr/bin/env bash
 # Estado MEDIDO do projeto: o que este script não imprimiu nesta sessão não se
-# cita. Uso: tools/estado.sh [--ci]   (--ci consulta o último run no GitHub)
+# cita. Uso: tools/estado.sh [--ci] [--metricas]
+#   (sem opção)  clone local: HEAD, árvore, distância do origin/main local
+#   --ci         CI do SHA do HEAD, último deploy do Pages e o SHA que o site
+#                SERVE (version.json) — publicado só se o site servir o HEAD
+#   --metricas   runs recentes concluídos: verdes/vermelhos e duração
+# Não faz fetch nem escreve nada; para comparar com o remoto atualizado, rode
+# `git fetch origin` antes. Credencial só é lida (cofre, depois o arquivo
+# reserva) e nunca impressa.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-
-echo "== Projeto Galápago"
-echo "versão publicada (HISTORICO): $(grep -m1 -oE '^## v[0-9]+\.[0-9]+\.[0-9]+' docs/HISTORICO.md | cut -c4-)"
-grep -q '^## Não publicado$' docs/HISTORICO.md && echo "HISTORICO: há notas em '## Não publicado' (entram na próxima publicação)"
-echo "HEAD: $(git -c safe.directory='*' log -1 --format='%h %s' 2>/dev/null || echo '(sem commit)')"
-sujos=$(git -c safe.directory='*' status --porcelain 2>/dev/null | wc -l)
-echo "árvore: $sujos arquivo(s) alterado(s)"
-echo "web: pnpm $(cd web && pnpm --version 2>/dev/null || echo AUSENTE) · testes: cd web && pnpm test"
-echo "pages: https://jonathasptbr-gh.github.io/Projeto-Galapago/"
 
 CI=0; METRICAS=0
 for arg in "$@"; do
   case "$arg" in
     --ci) CI=1 ;;
     --metricas) METRICAS=1 ;;
-    -h|--help) sed -n '2,6p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    *) echo "opção desconhecida: $arg (use --help)" >&2; exit 2 ;;
   esac
 done
 
-if [ "$CI" -eq 1 ]; then
-  node --input-type=module - <<'EOF'
+g() { git -c safe.directory='*' "$@"; }
+
+echo "== Projeto Galápago (clone local)"
+HEAD_SHA=$(g rev-parse HEAD 2>/dev/null || echo '')
+echo "HEAD: $(g log -1 --format='%h %s' 2>/dev/null || echo '(sem commit)')"
+echo "branch: $(g branch --show-current 2>/dev/null || echo '?')"
+if g rev-parse -q --verify origin/main >/dev/null; then
+  read -r atras frente < <(g rev-list --left-right --count origin/main...HEAD 2>/dev/null || echo '? ?')
+  echo "origin/main (ref local, sem fetch): $(g rev-parse --short origin/main) · HEAD está $frente à frente, $atras atrás"
+fi
+echo "árvore: $(g status --porcelain 2>/dev/null | wc -l) arquivo(s) alterado(s)"
+echo "web: pnpm $(cd web && pnpm --version 2>/dev/null || echo AUSENTE) · gate: tools/testes.sh"
+echo "HISTORICO: último registro $(grep -m1 -oE '^## v[0-9]+\.[0-9]+\.[0-9]+' docs/HISTORICO.md | cut -c4-) (ciclo Godot; não é versão da web)"
+
+if [ "$CI" -eq 1 ] || [ "$METRICAS" -eq 1 ]; then
+  HEAD_SHA="$HEAD_SHA" CI="$CI" METRICAS="$METRICAS" node --input-type=module - <<'EOF'
 import fs from 'fs';
+const REPO = 'jonathasptbr-gh/Projeto-Galapago';
+const SITE = 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
 const home = process.env.HOME;
+const head = process.env.HEAD_SHA || '';
 let T = '';
 try {
   const y = fs.readFileSync(home + '/.dsh/.credentials.yaml', 'utf8');
   const m = y.match(/GITHUB_TOKEN:\s*['"]?([^'"\s]+)/); if (m) T = m[1];
 } catch {}
 if (!T) try { T = fs.readFileSync(home + '/.dsh-github/token', 'utf8').trim(); } catch {}
-if (!T) { console.log('CI: sem credencial (cofre ou ~/.dsh-github/token)'); process.exit(0); }
-const r = await fetch('https://api.github.com/repos/jonathasptbr-gh/Projeto-Galapago/actions/runs?per_page=10',
-  { headers: { Authorization: 'Bearer ' + T, 'User-Agent': 'estado', Accept: 'application/vnd.github+json' } });
-const j = await r.json();
-const runs = j.workflow_runs || [];
-const run = runs[0];
-console.log(run ? `CI: ${run.name} #${run.run_number} ${run.status}/${run.conclusion ?? '-'} em ${run.head_sha.slice(0, 7)} (${run.event}) — ${run.html_url}`
-                : `CI: nenhum run (${r.status} ${j.message ?? ''})`);
-if (run) {
-  // Jobs: num commit comum `preview` e `apk` saem `skipped`; numa publicação, rodam.
-  const jj = await (await fetch(run.jobs_url, { headers: { Authorization: 'Bearer ' + T, 'User-Agent': 'estado', Accept: 'application/vnd.github+json' } })).json();
-  console.log('jobs: ' + (jj.jobs || []).map((x) => `${x.name}=${x.conclusion ?? x.status}`).join(' · '));
+const h = { 'User-Agent': 'estado', Accept: 'application/vnd.github+json' };
+if (T) h.Authorization = 'Bearer ' + T;
+const api = async (u) => {
+  const r = await fetch(`https://api.github.com/repos/${REPO}/${u}`, { headers: h });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`${r.status} ${j.message ?? ''}`.trim());
+  return j;
+};
+const curto = (s) => (s || '').slice(0, 7);
+const tenta = async (nome, f) => { try { await f(); } catch (e) { console.log(`${nome}: desconhecido (${e.message})`); } };
+if (!T) console.log('credencial: ausente — consultas à API podem falhar por limite (sem autenticação)');
+
+if (process.env.CI === '1') {
+  console.log('== CI e publicação');
+  await tenta('CI do HEAD', async () => {
+    const { workflow_runs: runs = [] } = await api(`actions/runs?head_sha=${head}&per_page=10`);
+    if (!runs.length) { console.log(`CI do HEAD ${curto(head)}: nenhum run (commit fora do remoto ou fora dos gatilhos do workflow)`); return; }
+    for (const x of runs) console.log(`CI do HEAD ${curto(head)}: ${x.name} #${x.run_number} ${x.status}/${x.conclusion ?? '-'} (${x.event}) — ${x.html_url}`);
+  });
+  await tenta('deploy do Pages', async () => {
+    const deps = await api('deployments?environment=github-pages&per_page=1');
+    const d = deps[0];
+    if (!d) { console.log('deploy do Pages: nenhum registrado'); return; }
+    const st = (await api(`deployments/${d.id}/statuses?per_page=1`))[0];
+    console.log(`último deploy do Pages: ${curto(d.sha)} em ${d.created_at} — ${st ? st.state : 'sem status'}`);
+  });
+  await tenta('site', async () => {
+    const r = await fetch(SITE + 'version.json?t=' + Date.now(), { cache: 'no-store', headers: { 'User-Agent': 'estado' } });
+    if (r.status === 404) { console.log('site serve: sem version.json (deploy anterior ao carimbo da etapa 2) — revisão servida desconhecida'); return; }
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const v = await r.json();
+    const igual = v.sha === head;
+    console.log(`site serve: ${curto(v.sha)} (run #${v.run}) — ${igual ? 'É o HEAD local' : 'NÃO é o HEAD local ' + curto(head)}`);
+    if (!igual) console.log('  (o CDN do Pages pode levar alguns minutos para trocar; publicado só quando o site servir o SHA)');
+  });
 }
-// A última publicação (commit `vX.Y.Z:` em main) é a que o app do operador conhece.
-const pub = runs.find((x) => x.event === 'push' && /^v\d+\.\d+\.\d+:/.test(x.head_commit?.message || ''));
-if (pub && pub !== run) console.log(`última publicação nos 10 runs: #${pub.run_number} ${pub.status}/${pub.conclusion ?? '-'} em ${pub.head_sha.slice(0, 7)}`);
+
+if (process.env.METRICAS === '1') {
+  console.log('== métricas (medidas agora)');
+  await tenta('métricas', async () => {
+    const { workflow_runs } = await api('actions/runs?per_page=20');
+    const runs = (workflow_runs || []).filter((x) => x.status === 'completed');
+    if (!runs.length) { console.log('CI: nenhum run concluído'); return; }
+    const verdes = runs.filter((x) => x.conclusion === 'success').length;
+    const dur = runs.map((x) => Math.round((new Date(x.updated_at) - new Date(x.run_started_at)) / 1000)).sort((a, b) => a - b);
+    console.log(`runs concluídos (últimos ${runs.length}, todos os workflows): ${verdes} verde(s), ${runs.length - verdes} vermelho(s) · mediana ${dur[Math.floor(dur.length / 2)]} s`);
+    for (const x of runs.slice(0, 5)) {
+      const s = Math.round((new Date(x.updated_at) - new Date(x.run_started_at)) / 1000);
+      console.log(`  ${x.name} #${x.run_number} ${x.conclusion === 'success' ? 'ok    ' : 'falhou'} ${String(s).padStart(4)} s · ${curto(x.head_sha)} · ${x.event}`);
+    }
+  });
+}
 EOF
 fi
-
-if [ "$METRICAS" -eq 1 ]; then
-  echo "== métricas (medidas agora)"
-  echo "commits: $(git -c safe.directory='*' rev-list --count HEAD) · versões no HISTORICO: $(grep -c '^## v' docs/HISTORICO.md) · desde: $(git -c safe.directory='*' log --reverse --format=%ad --date=short | head -1)"
-  node --input-type=module - <<'EOF'
-import fs from 'fs';
-const home = process.env.HOME;
-let T = '';
-try {
-  const y = fs.readFileSync(home + '/.dsh/.credentials.yaml', 'utf8');
-  const m = y.match(/GITHUB_TOKEN:\s*['"]?([^'"\s]+)/); if (m) T = m[1];
-} catch {}
-if (!T) try { T = fs.readFileSync(home + '/.dsh-github/token', 'utf8').trim(); } catch {}
-if (!T) { console.log('CI: sem credencial — só o que o script local mediu'); process.exit(0); }
-const r = await fetch('https://api.github.com/repos/jonathasptbr-gh/Projeto-Galapago/actions/runs?per_page=20',
-  { headers: { Authorization: 'Bearer ' + T, 'User-Agent': 'estado', Accept: 'application/vnd.github+json' } });
-const j = await r.json();
-const runs = (j.workflow_runs || []).filter((x) => x.status === 'completed');
-if (runs.length === 0) { console.log('CI: nenhum run concluído'); process.exit(0); }
-const verdes = runs.filter((x) => x.conclusion === 'success').length;
-const dur = runs.map((x) => Math.round((new Date(x.updated_at) - new Date(x.run_started_at)) / 1000)).sort((a, b) => a - b);
-const mediana = dur[Math.floor(dur.length / 2)];
-console.log(`CI (últimos ${runs.length}): ${verdes} verde(s), ${runs.length - verdes} vermelho(s) (${Math.round(100 * (runs.length - verdes) / runs.length)}%) · mediana ${mediana} s`);
-for (const x of runs.slice(0, 5)) {
-  const s = Math.round((new Date(x.updated_at) - new Date(x.run_started_at)) / 1000);
-  console.log(`  #${x.run_number} ${x.conclusion === 'success' ? 'ok    ' : 'falhou'} ${String(s).padStart(4)} s · ${x.head_sha.slice(0, 7)} · ${x.event}`);
-}
-EOF
-  if [ -f "$HOME/.dsh-github/uso.mjs" ]; then
-    echo "custo da sessão: node ~/.dsh-github/uso.mjs"
-  fi
+if [ "$METRICAS" -eq 1 ] && [ -f "$HOME/.dsh-github/uso.mjs" ]; then
+  echo "custo de sessão (kit da máquina): node ~/.dsh-github/uso.mjs --preco <novo> <cache> <saída>"
 fi

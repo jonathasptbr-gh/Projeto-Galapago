@@ -80,8 +80,9 @@ de desempenho exige medição comparável, preservando qualidade visual.
   modelo ou nome do lote. Ao atingir o limite, parar e devolver comando,
   erro relevante, hipóteses tentadas e decisão necessária.
 - Falha externa (rede, runner, artefato) não pede alteração especulativa de
-  código nem novo push automático. Identifique a causa e a revisão afetada;
-  limitações de CI/estado estão no [guia web](<WEB.md>).
+  código nem novo push automático. Identifique a causa e a revisão afetada
+  (`tools/estado.sh --ci`, `node tools/ci-log.mjs <run_id>`; ver
+  [guia web](<WEB.md#como-provar-o-que-está-publicado>)).
 - Briefing insuficiente ou descoberta fora do escopo: parar essa parte e
   esclarecer, sem remover função, teste, asset ou qualidade para fazer passar.
 
@@ -93,8 +94,8 @@ de desempenho exige medição comparável, preservando qualidade visual.
   ambiguidade, expansão ou decisão nova exigem esclarecimento.
 - A fila não é autorização. Não iniciar o próximo pacote ou etapa ao terminar.
   As etapas de melhoria **1 método, 2 ferramentas, 3 garantia do jogo** não são
-  os pacotes históricos P1/P2/P3. A aprovação desta etapa 1 cobre documentação
-  e método, não push, mudanças de CI ou execução das etapas 2/3.
+  os pacotes históricos P1/P2/P3. Cada etapa tem autorização própria: aprovar
+  uma não libera a seguinte, nem commit/push dela (estado em [WEB](<WEB.md>)).
 - Preservar funções, princípios, mecânicas, assets e qualidade visual. Não
   reduzir qualidade nem mudar design em nome de custo, limpeza ou refatoração.
   Exceções específicas já decididas permanecem limitadas ao escopo original.

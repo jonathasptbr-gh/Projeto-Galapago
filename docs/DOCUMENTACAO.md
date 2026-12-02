@@ -7,18 +7,18 @@
 - `tools/testes.sh`: começa pelo comando acima; falha documental encerra a
   suíte com código não zero antes dos testes/build web. É o fechamento local
   de código; iteração proporcional em [PROTOCOLO](<PROTOCOLO-AGENTES.md>).
-- **Estado em 2026-12-02, base `4c17907`:** os workflows
-  [Web](<../.github/workflows/web.yml>) e [Pages](<../.github/workflows/pages.yml>)
-  chamam testes/build diretamente, sem o guardião. O CI web não garante este
-  gate; a lacuna fica registrada para a etapa 2, não corrigida nesta revisão.
+- **No CI (etapa 2, 2026-12-02):** o workflow [Web](<../.github/workflows/web.yml>)
+  roda `tools/testes.sh` inteiro, portanto o guardião reprova o CI e impede a
+  publicação. Push só de documentação também aciona o workflow.
 - Implementação: [docs.mjs](<../tools/docs.mjs>). Testes:
   [docs.test.mjs](<../tools/docs.test.mjs>): fixtures em memória e integração
   em clone sintético temporário sob `~/tmp/` (removido ao terminar).
   A leitura do guardião não altera docs; **a suíte cria arquivos temporários**,
-  portanto não é uma operação inteiramente sem escrita. A integração confere
-  código de saída e que a falha documental encerra a suíte web; não executa
-  um ciclo completo de jogo/build nem usa Godot falso. Saída:
-  `arquivo:linha: [REGRA] motivo` e resumo.
+  portanto não é uma operação inteiramente sem escrita. A integração usa um
+  `pnpm` sentinela que só anota o que recebe: prova que, com documentação
+  válida, o gate chega a `pnpm test` e depois `pnpm build`, e que, com
+  documentação quebrada, **nenhum** `pnpm` roda. Não executa testes/build reais
+  do jogo. Saída: `arquivo:linha: [REGRA] motivo` e resumo.
 
 ## O que é verificado
 
@@ -31,10 +31,10 @@
 2. **Histórico:** um único `# Histórico` na primeira linha; títulos no formato
    `## vX.Y.Z — título (AAAA-MM-DD)`, versões únicas em ordem decrescente.
    Exceção: `## Não publicado` (notas dos commits comuns), só como a PRIMEIRA
-   seção e uma vez. A primeira `## vX.Y.Z` é a versão registrada no histórico,
-   ainda usada por [estado.sh](<../tools/estado.sh>); não identifica, por si,
-   o deploy web atual. O guardião não consulta o CI nem exige que o título do
-   commit já exista.
+   seção e uma vez. A primeira `## vX.Y.Z` é o último registro do ciclo Godot;
+   a web é identificada por SHA (`version.json` publicado), não por esse
+   número. O guardião não consulta o CI nem exige que o título do commit já
+   exista.
 3. **Resíduos:** existe registro da primeira versão `## vX.Y.Z` do histórico,
    inclusive quando é "nenhum". Não decide se o resíduo está resolvido nem
    prova ausência de regressão no jogo atual.

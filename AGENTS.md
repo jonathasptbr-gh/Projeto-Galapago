@@ -12,7 +12,9 @@
   `web/src/`; cena detalhada em `web/public/data/cena.json`.
 - Rodar local: `cd web && pnpm install && pnpm dev`.
 - Testes: `cd web && pnpm test`; build: `pnpm build`.
-- Publicação: GitHub Pages por `.github/workflows/pages.yml`; endereço no
+- Publicação: GitHub Pages pelo workflow único `.github/workflows/web.yml`
+  (gate completo → mesmo build publicado, com o SHA em `version.json`).
+  Provar o que o site serve: `tools/estado.sh --ci`. Endereço no
   [`README`](README.md) e em [`docs/WEB`](docs/WEB.md).
 - Conceito e conteúdo futuro: [`CONCEITO`](docs/CONCEITO.md) e
   [`gdd/`](docs/gdd/historia.md).
@@ -75,8 +77,8 @@ web/                 jogo web (Vite + TypeScript + three.js)
   public/models/     Lobo.glb
 dados/               dados de design (fonte)
 docs/                conceito, GDD, arte, histórico e guias
-tools/               docs.sh, testes.sh, estado.sh, arte
-.github/workflows/   web.yml (testes/build) e pages.yml (publicação)
+tools/               docs.sh, testes.sh, estado.sh, ci-log.mjs, arte
+.github/workflows/   web.yml (gate completo + publicação no Pages)
 ```
 
 ### Mapa documental

@@ -1,30 +1,33 @@
 # Pull request — opcional
 
-> O PR **não** é gate: o agente faz o merge direto em `main` e a aprovação
-> visual é no chat do DSH (o único canal). Use este template só se um PR for
-> aberto por algum motivo. Rito em [`docs/BUILD.md`](../docs/BUILD.md).
+> O PR **não** é gate: a aprovação é do operador, no chat. Um PR só roda a
+> verificação do [workflow Web](workflows/web.yml) (sem publicar). Método em
+> [PROTOCOLO-AGENTES](../docs/PROTOCOLO-AGENTES.md).
 
 ## O que muda
 
-<!-- uma frase: o que o operador VÊ ou FAZ de diferente -->
+<!-- uma frase: o que o operador VÊ ou FAZ de diferente (ou "nada visível") -->
 
 ## Critério de aceite
 
-- [ ] <!-- observável: "o cão anda sem tremer", "o APK abre no aparelho" -->
+- [ ] <!-- observável no aparelho, ex.: "o traço não some ao trocar a janela" -->
 
-## Revisão no celular
+## Preservação
 
-- [ ] Preview do CI (GIF + quadros-chave) abre no aparelho pelo link do resumo do run
-- [ ] APK da Release `dev` instala por cima do atual
-- [ ] Nada visível mudou **ou** o baseline entrou neste mesmo commit
+- [ ] Nenhuma função, mecânica, asset ou qualidade visual removida/reduzida
+- [ ] Regra de jogo nova está em `web/src/sim/` e tem teste
 
-## Risco e rollback
+## Prova
+
+- [ ] `tools/testes.sh` verde (guardião + testes + build)
+- [ ] Mudança visível conferida no aparelho **ou** pendência dita ao operador
+- [ ] Sem chave/segredo no diff
+
+## Risco e reversão
 
 - Risco: <!-- baixo/médio/alto + o que pode quebrar -->
-- Rollback: [`docs/ROLLBACK.md`](../docs/ROLLBACK.md) — revert + versão nova
-- Chave/segredo no diff? [ ] não (o CI reprova sozinho)
+- Reversão: `git revert` do commit + novo push em `main` (republica o anterior)
 
 ## Custo
 
-- Chamadas ao PixelLab: <!-- nenhuma / N gerações cotadas -->
-- Rodadas de CI: <!-- 1, salvo baseline -->
+- Chamadas pagas (PixelLab etc.): <!-- nenhuma / N gerações -->

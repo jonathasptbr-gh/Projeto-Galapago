@@ -107,7 +107,7 @@ aceita('inventário normaliza caminhos relativos e escapes', (a, c) => {
   a.set('AGENTS.md', a.get('AGENTS.md') + '\n[ação](docs/a%C3%A7%C3%A3o%20nova.md)\n');
 });
 
-test('Git, CLI e suíte: não ignorados entram; erro encerra antes da suíte web', t => {
+test('Git, CLI e gate: não ignorados entram; o pnpm só roda com documentação válida', t => {
   const pai = path.join(os.homedir(), 'tmp');
   fs.mkdirSync(pai, { recursive: true });
   const raiz = fs.mkdtempSync(path.join(pai, 'galapago-docs-test-'));
@@ -125,6 +125,15 @@ test('Git, CLI e suíte: não ignorados entram; erro encerra antes da suíte web
   for (const nome of ['docs.mjs', 'docs.sh', 'testes.sh']) {
     gravar(`tools/${nome}`, fs.readFileSync(new URL(`./${nome}`, import.meta.url)), 0o755);
   }
+  // O docs.sh roda `node --test tools/docs.test.mjs`: no clone sintético é um
+  // stub (copiar este arquivo o faria rodar a si mesmo). O pnpm é uma
+  // sentinela que só anota os comandos recebidos, para provar a ORDEM do gate.
+  gravar('tools/docs.test.mjs', "import { test } from 'node:test';\ntest('stub', () => {});\n");
+  gravar('web/.mantem', '');
+  const registro = path.join(raiz, 'pnpm-chamado.txt');
+  gravar('bin/pnpm', '#!/usr/bin/env bash\nprintf \'%s\\n\' "$*" >> "${PNPM_REGISTRO:?}"\n', 0o755);
+  const comSentinela = { ...process.env, PATH: `${path.join(raiz, 'bin')}${path.delimiter}${process.env.PATH}`, PNPM_REGISTRO: registro };
+  const chamadas = () => (fs.existsSync(registro) ? fs.readFileSync(registro, 'utf8').trim().split('\n') : []);
   const executar = (comando, args, env = process.env) => {
     const r = spawnSync(comando, args, { cwd: raiz, encoding: 'utf8', env });
     assert.ifError(r.error);
@@ -138,10 +147,16 @@ test('Git, CLI e suíte: não ignorados entram; erro encerra antes da suíte web
   assert.ok(carregados.arquivos.has('CLAUDE.md')); // ainda não adicionado
   assert.ok(!carregados.arquivos.has('rascunho.ignorado.md'));
   assert.equal(executar(process.execPath, ['tools/docs.mjs']).status, 0);
+  // Documentação válida: o gate chega ao pnpm, na ordem testes → build.
+  const ok = executar('bash', ['tools/testes.sh'], comSentinela);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.deepEqual(chamadas(), ['test', 'build']);
   gravar('README.md', '[não](sumiu.md)');
   const falha = executar(process.execPath, ['tools/docs.mjs']);
   assert.equal(falha.status, 1);
   assert.match(falha.stderr, /README\.md:1: \[LINK\]/);
-  const suite = executar('bash', ['tools/testes.sh']);
+  // Documentação quebrada: o gate para ANTES de qualquer pnpm.
+  const suite = executar('bash', ['tools/testes.sh'], comSentinela);
   assert.equal(suite.status, 1);
+  assert.deepEqual(chamadas(), ['test', 'build'], 'o pnpm não pode rodar com a documentação reprovada');
 });

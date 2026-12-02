@@ -26,10 +26,14 @@ execução e estado técnico; não substitui conceito/GDD nem aprova publicaçã
 
 As etapas **1 método de trabalho, 2 ferramentas, 3 garantia do jogo** são
 sequência desta estabilização, **não** os pacotes P1/P2/P3 históricos.
-Etapa 1: revisão documental autorizada, em revisão de entrega; não altera
-implementação, design, assets ou autorizações anteriores. Etapas 2/3 dependem
-de pedido futuro. Esta etapa não autoriza push, alteração de CI ou instalação.
-As lacunas abaixo são registro para avaliação futura, não tarefas já liberadas.
+- **Etapa 1 — método** (commit `c437897`): documentação; não alterou
+  implementação, design, assets ou autorizações anteriores.
+- **Etapa 2 — ferramentas** (2026-12-02): CI único, carimbo do SHA publicado,
+  `tools/estado.sh` que separa clone, CI e site, e prova da ordem do gate no
+  teste do guardião. Não mexe no código do jogo.
+- **Etapa 3 — garantia do jogo:** depende de pedido. Ficam para ela, por
+  mexerem no comportamento do jogo: FPS/autoqualidade, cache do service worker
+  e testes de navegador.
 
 ## Rodar local
 
@@ -58,31 +62,42 @@ python3 -m http.server 4176 --bind 0.0.0.0 --directory web/dist
 
 ## Publicação
 
-O [workflow Pages](<../.github/workflows/pages.yml>) roda testes, build e
-publica `web/dist` no GitHub Pages em push de `main` que toque `web/**` ou o
-próprio workflow, ou por `workflow_dispatch`. Push só de docs não aciona esse
-fluxo. Comando de publicação só pode ser executado quando autorizado.
-O endereço configurado é:
+Um só workflow, [Web](<../.github/workflows/web.yml>) (etapa 2, 2026-12-02):
+
+1. **verificar** — instala com o lockfile, roda o gate `tools/testes.sh`
+   (guardião documental → testes → build) **uma vez** e grava
+   `web/dist/version.json` com o SHA e o número do run.
+2. **publicar** — só em `main` (push ou `workflow_dispatch`): publica no Pages
+   **o mesmo build** que passou no gate. Pull request só verifica.
+
+Gatilhos de push: `web/`, `dados/`, `docs/`, `tools/`, Markdown da raiz e
+`.github/`. Push só de documentação também roda o gate e republica (o jogo não
+muda; o carimbo passa a ser o SHA novo). Publicar é push em `main`: só quando
+autorizado. O endereço configurado é:
 
 **https://jonathasptbr-gh.github.io/Projeto-Galapago/**
 
 Se o Pages ainda não estiver habilitado no repositório, o dono precisa ir em
 **Settings → Pages → Build and deployment → Source: GitHub Actions** uma vez.
 
-### Lacunas conhecidas de CI e estado (mesma base auditada)
+### Como provar o que está publicado
 
-- [Web](<../.github/workflows/web.yml>) e [Pages](<../.github/workflows/pages.yml>)
-  repetem `pnpm test` + `pnpm build`; nenhum chama `tools/docs.sh` ou
-  `tools/testes.sh`. Portanto o gate documental local **não está garantido no
-  CI web**. Avaliar na etapa 2, sem alterar workflows nesta etapa 1.
-- [estado.sh](<../tools/estado.sh>) lê a versão do
-  [HISTORICO](<HISTORICO.md>) (ainda `v0.48.1`, ciclo Godot); `--ci` usa o
-  último run global e busca prefixo antigo `vX.Y.Z:` para publicação. Isso não
-  comprova o deploy do HEAD atual. Não usar essa saída como certificado de Pages.
-- Para afirmar publicação, vincular evidência do workflow **Pages** ao SHA,
-  resultado do deploy e URL efetivamente conferida. Endereço configurado ou run
-  verde de outro workflow não bastam. Nenhuma checagem de deploy é alegada por
-  esta revisão documental; não repetir push para obter “verde” sem diagnóstico.
+`tools/estado.sh --ci` (na raiz) imprime, sem escrever nada:
+
+- **clone:** HEAD, distância do `origin/main` local (sem fetch) e árvore suja;
+- **CI do HEAD:** os runs daquele SHA exato, não o último run global;
+- **último deploy do Pages:** SHA e estado, pela API de deployments;
+- **site serve:** o SHA lido no `version.json` publicado, comparado ao HEAD.
+
+**Publicado = o site serve o SHA.** Run verde ou endereço configurado não
+bastam; o CDN pode levar minutos para trocar. Deploys anteriores à etapa 2 não
+têm `version.json`: aí a revisão servida é **desconhecida** (o último deploy
+registrado é o indício). CI vermelho: `node tools/ci-log.mjs <run_id>` mostra
+os passos que falharam; diagnosticar antes de repetir push.
+
+`--metricas` resume os runs recentes (verde/vermelho, duração). O último
+registro do [HISTORICO](<HISTORICO.md>) (`v0.48.1`) é do ciclo Godot e não é
+versão da web: a web é identificada por SHA.
 
 ## Estrutura
 

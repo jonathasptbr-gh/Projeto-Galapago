@@ -1,24 +1,33 @@
 name: Web
 
-# Fatia web: testes da simulação + build. Não publica APK.
+# Um só fluxo (etapa 2, 2026-12-02). O gate completo — tools/testes.sh:
+# guardião documental + testes + build — roda UMA vez; o build aprovado é o
+# mesmo que vai para o GitHub Pages, carimbado com o SHA em version.json.
+# Substitui o par web.yml + pages.yml, que repetia teste/build e não rodava
+# o guardião.
 on:
   push:
     branches: [main]
     paths:
       - 'web/**'
-      - '.github/workflows/web.yml'
+      - 'dados/**'
+      - 'docs/**'
+      - 'tools/**'
+      - '*.md'
+      - '.github/**'
   pull_request:
-    paths:
-      - 'web/**'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  test:
+  verificar:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: web
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: read
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
@@ -30,14 +39,46 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - name: Instalar
+        working-directory: web
         run: pnpm install --frozen-lockfile
-      - name: Testes da simulação
-        run: pnpm test
-      - name: Build
-        run: pnpm build
-      - name: Artefato
+      - name: Gate (guardião + testes + build)
+        run: tools/testes.sh
+      - name: Carimbar a revisão no build
+        run: |
+          printf '{"sha":"%s","run":%s,"ref":"%s"}\n' \
+            "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_REF_NAME" > web/dist/version.json
+          cat web/dist/version.json
+      - name: Preparar Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+      - name: Artefato do Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+      - name: Artefato para revisão
+        if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: web-dist
           path: web/dist
           retention-days: 7
+
+  publicar:
+    needs: verificar
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

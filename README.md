@@ -35,11 +35,11 @@ Só documentação: `tools/docs.sh`, na raiz (inclui testes com temporários).
 Fechamento de código: `tools/testes.sh`. Iteração seletiva, aceite e limites
 seguem o [protocolo](<docs/PROTOCOLO-AGENTES.md#verificações-proporcionais>).
 
-O GitHub Pages recebe o `main` construído pelo [workflow Pages](<.github/workflows/pages.yml>),
-nos gatilhos configurados. Não é preciso esperar publicação para iterar;
-editar não autoriza push. Testes/build não comprovam aceite visual, desempenho
-ou qual revisão está publicada. Lacunas de CI e do indicador de estado estão
-no [guia web](<docs/WEB.md>).
+O GitHub Pages recebe o `main` pelo [workflow Web](<.github/workflows/web.yml>):
+o mesmo build que passou no gate `tools/testes.sh`, carimbado com o SHA. Não é
+preciso esperar publicação para iterar; editar não autoriza push. Testes/build
+não comprovam aceite visual nem desempenho. Qual revisão o site serve:
+`tools/estado.sh --ci` (detalhes no [guia web](<docs/WEB.md#como-provar-o-que-está-publicado>)).
 
 **Estado técnico em 2026-12-02 (base `4c17907`):** o jogo abre no mundo procedural
 em chunks; `?mundo=antigo` seleciona a cena exportada. Isso descreve a integração
