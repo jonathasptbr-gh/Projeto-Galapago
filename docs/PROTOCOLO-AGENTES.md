@@ -1,96 +1,126 @@
-# Protocolo de agentes — gerente e trabalhadores
+# Protocolo de agentes — método de trabalho
 
-> **2026-11-22 · regra de trabalho, não estudo.** Toda sessão age como
-> **GERENTE**: entende o problema, fatia o trabalho e terceiriza para
-> subagentes de **contexto fresco**; o trabalhador não fala com o operador.
+> **Regra atual · 2026-12-02.** Fonte do método operacional. Reestruturação do
+> protocolo de 2026-11-22: execução direta é normal; delegação depende de
+> independência e custo. Não altera design nem revoga ou amplia autorizações
+> específicas anteriores.
 
-## O gerente
+## Hierarquia e leitura por tarefa
 
-- Lê o contrato do repositório ([`AGENTS.md`](../AGENTS.md)) e a fila antes de
-> fatiar: o briefing nasce do problema, não do histórico do chat.
-- Divide em **briefings autocontidos**: cada um cabe numa janela e não depende
-> de o trabalhador ter lido esta conversa.
-- **Delega e confere EVIDÊNCIA**, não relato: hash/commit, saída de teste, URL
-> do CI, `git diff --check`. "Ficou pronto" sem prova volta como pendência.
-- Não reexplica o projeto a cada agente: o que os dois precisam saber está nos
-> guias, e o briefing aponta o guia e o trecho.
-- Trabalho pequeno o gerente **faz**: delegar custa fatia e retorno (adiante).
+- O pedido autorizado delimita a tarefa; o [contrato](<../AGENTS.md>) reúne
+  invariantes e o mapa completo. Este protocolo define o método; o
+  [guia web](<WEB.md>) reúne execução e estado técnico datado.
+- **Regra atual** orienta trabalho; **estado** descreve uma revisão/data, não
+  garante funcionamento; **estudo** propõe e não autoriza; **histórico** conserva
+  decisões e provas de outra época, não fornece o rito atual.
+- Leia só o necessário: conceito/GDD afetado para design, guia técnico e código
+  afetados para implementação, pacote escolhido para fila. Não reler todo o
+  acervo nem toda a conversa. Se regra, código e estado divergirem, explicite a
+  diferença; código existente não autoriza mudar o design para justificá-lo.
+- Decisões específicas do operador continuam no próprio escopo, inclusive as
+  restrições do [P25](<OTIMIZACAO.md>). Este método não as reautoriza nem revoga.
 
-## O briefing do trabalhador
+## Execução direta ou delegação
 
-Todo briefing tem cinco campos, nesta ordem:
+- Faça diretamente tarefas pequenas, contextuais ou cujo briefing custaria mais
+  que a execução. A sessão responsável coordena, mas não precisa terceirizar.
+- Delegue uma fatia autocontida quando houver independência real, competência
+  útil ou economia provável de tempo/custo **total**, dentro da autorização.
+  Não delegue por reflexo, para trocar contexto sem necessidade ou por ranking
+  de modelos. Leitura independente pode ser paralela; escrita, não.
+- Trabalhador **não redelega por padrão** e não decide design pelo operador.
+  Correção relacionada volta ao **mesmo agente**, com erro e evidência novos;
+  trocar de agente só com motivo, transferência curta e o orçamento já gasto.
+- **Um escritor por clone**, inclusive gerente e trabalhadores. Coordenação e
+  passagem de controle em [MULTI-AGENTE](<MULTI-AGENTE.md>).
 
-1. **Objetivo:** o resultado observável, em uma frase.
-2. **Arquivos e caminhos:** o que ler e o que editar, pelo caminho completo.
-3. **Restrições:** o que não tocar (jogo, dados, testes, CI, `.godot/`), o
-   estilo do repositório e o rito ([`BUILD`](BUILD.md)).
-4. **Verificação:** o comando exato que prova o trabalho (`tools/docs.sh`,
-   `tools/testes.sh`) e a saída esperada.
-5. **Resposta:** o formato do retorno e o que **não** fazer (commit, `-A`,
-   `checkout`/`reset`/`stash` — ver [`MULTI-AGENTE`](MULTI-AGENTE.md)).
+## Briefing mínimo
 
-Contexto fresco é o ponto: o trabalhador recebe o briefing, não o chat. O que
-falta no briefing é falha do gerente, não do trabalhador.
+O pedido direto também pode servir de briefing; não criar formulário duplicado.
+Antes de executar ou delegar, deixar claros:
+
+1. **Objetivo e aceite observável:** o resultado verificável; para mudança
+   visível, o que o operador deve conseguir ver/fazer e como comparar.
+2. **Invariantes:** funções, comportamento, princípios, assets e qualidade que
+   precisam continuar. Refatoração não é autorização para redesenhar o jogo.
+3. **Escopo e não escopo:** caminhos a ler/editar, fontes relevantes, o que não
+   ler/tocar, escritor responsável e limites de autorização.
+4. **Verificação:** comando existente, diretório, resultado esperado e limites
+   da prova. Não prometer cobertura visual ou desempenho com teste lógico.
+5. **Retorno curto:** arquivos, decisão, comandos/resultados, limites e próxima
+   ação autorizada; explicitar se editar, commit, push ou gasto estão permitidos.
+
+## Verificações proporcionais
+
+Na raiz do clone, salvo os comandos indicados dentro de `web/`:
+
+| mudança/etapa | verificação existente |
+|---|---|
+| documentação | `tools/docs.sh` e `git diff --check` |
+| iteração da simulação, dentro de `web/` | `pnpm exec vitest run tests/<arquivo>.test.ts` (substituir pelo teste pertinente existente) |
+| tipos, dentro de `web/` | `pnpm exec tsc --noEmit` |
+| fechamento de código | `tools/testes.sh` (documentação + testes + build) |
+
+Não repetir a suíte inteira em cada ajuste sem motivo. Inspecione os scripts
+antes de executá-los: a verificação documental cria e remove fixtures em clone
+sintético temporário sob `~/tmp/`; não é estritamente sem escrita. Consulte os
+[limites do guardião](<DOCUMENTACAO.md>). Se uma verificação não puder rodar,
+registre a lacuna, não declare sucesso. Testes lógicos/typecheck/build **não**
+são aceite visual, funcional completo no aparelho ou medição de desempenho.
+Mudança visível exige comparação no aparelho ou revisão pelo operador; melhoria
+de desempenho exige medição comparável, preservando qualidade visual.
 
 ## Critério de aceite e teto de reparo
 
-- Todo lote começa com **critério de aceite observável** — uma frase do que o
-  operador vê ou faz de diferente. Ele abre o briefing (o PR é opcional; a
-  aprovação visual é no chat do DSH).
-- **Iteração seletiva:** `tools/verificar.sh` (só as áreas tocadas); o commit
-  é gated por `tools/testes.sh` inteiro. Rodar a suíte inteira a cada passo é
-  caro e não prova mais.
-- **Teto de auto-reparo: 3 tentativas ou 20 minutos** no mesmo erro → pare,
-  diga o comando que falhou, a saída e o que já tentou. Laço mudando código no
-  escuro não é progresso.
-- **WIP:** um lote com PR aberto por vez no repositório; um escritor por clone
-  ([`MULTI-AGENTE`](MULTI-AGENTE.md)).
-- Falha de CI que não é do lote (runner, rede, artefato): `node tools/ci-log.mjs`
-  e `tools/estado.sh --metricas` antes de repetir o push.
+- Cada reparo começa com **hipótese explícita** e a evidência que a sustenta;
+  depois da tentativa, obtenha **nova evidência** pelo comando/cenário afetado.
+  Repetir a mesma mudança/comando sem informação nova não é investigação.
+- **Teto: 3 tentativas ou 20 minutos no mesmo erro, o que vier primeiro.**
+  Conte gerente, filhos e retomadas juntos. Não zerar o teto trocando agente,
+  modelo ou nome do lote. Ao atingir o limite, parar e devolver comando,
+  erro relevante, hipóteses tentadas e decisão necessária.
+- Falha externa (rede, runner, artefato) não pede alteração especulativa de
+  código nem novo push automático. Identifique a causa e a revisão afetada;
+  limitações de CI/estado estão no [guia web](<WEB.md>).
+- Briefing insuficiente ou descoberta fora do escopo: parar essa parte e
+  esclarecer, sem remover função, teste, asset ou qualidade para fazer passar.
 
-## Quando não delegar
+## Autorizações e preservação
 
-- Correção de **uma linha** ou de um link: o custo de briefar é maior que o de
-  fazer.
-- Decisão que **depende do operador** (design, arte, dinheiro, autorização):
-  é conversa, não tarefa.
-- Tarefa que **precisa da conversa inteira**: o gerente faz e registra no `docs/`.
+- **Editar, commitar, fazer push e gastar são permissões distintas.** Instalação,
+  download pago, publicação e mudanças de CI não são consequências automáticas
+  de editar. Pedido direto claro dispensa pergunta ritual sobre o mesmo escopo;
+  ambiguidade, expansão ou decisão nova exigem esclarecimento.
+- A fila não é autorização. Não iniciar o próximo pacote ou etapa ao terminar.
+  As etapas de melhoria **1 método, 2 ferramentas, 3 garantia do jogo** não são
+  os pacotes históricos P1/P2/P3. A aprovação desta etapa 1 cobre documentação
+  e método, não push, mudanças de CI ou execução das etapas 2/3.
+- Preservar funções, princípios, mecânicas, assets e qualidade visual. Não
+  reduzir qualidade nem mudar design em nome de custo, limpeza ou refatoração.
+  Exceções específicas já decididas permanecem limitadas ao escopo original.
 
-## Paralelismo
+## Continuidade e retorno
 
-- **Leitura** pode ser paralela: N agentes leem N trechos e devolvem resumo.
-- **Escrita:** UM escritor por repositório por vez; commits serializados. Dois
-  agentes no mesmo clone só com o protocolo de
-  [`MULTI-AGENTE`](MULTI-AGENTE.md) e um lote por vez.
-- O gerente não entrega ao CI um lote que ainda pode mudar: merge antes do `push`.
+- Ao pausar, deixe passagem curta: **objetivo/escopo autorizado; decisão e fonte;
+  arquivos e estado do diff; prova e limite; bloqueio ou próximo passo**. Reuse
+  o guia afetado para estado durável e o retorno da sessão para o transitório.
+- Registre decisão **só na fonte afetada** e faça ponteiros onde necessário.
+  Não criar novos guias de sessão, copiar logs, recontar conversa ou manter
+  contagens voláteis de testes. Histórico e fila não são diário operacional.
+- O trabalhador devolve o que mudou, como provou e o que não fez. O gerente
+  confere diff e evidência reproduzível (comando, resultado, revisão quando
+  aplicável), sem repetir automaticamente toda prova. Relato sem prova não
+  fecha aceite. Ao operador: português curto, efeito concreto e limite claro.
 
-## Orçamento de contexto
+## Economia medida por entrega aceita
 
-- Não colar log inteiro: citar `arquivo:linha` e as 3–5 linhas que importam.
-- **Uma fatia por agente**; o gerente mantém a janela pequena e a evidência em
-  arquivo (`git diff`, saída de teste), não em colagem.
-- O briefing diz o que **não** ler também: varrer o repo é gasto sem retorno.
-
-## Handoff de volta
-
-O trabalhador devolve, no formato pedido:
-
-- **o que fez** (arquivos tocados, caminhos);
-- **como provou** (comandos e resultados — teste, hash, CI);
-- **o que não fez** e por quê (bloqueio, corte de escopo, decisão pendente).
-
-Gerente que não consegue repetir a prova no clone não aceita o handoff.
-
-## Falha
-
-- Falhou? **Fatiar de novo** — briefing menor, com o erro citado — em vez de
-  reexplicar o projeto inteiro.
-- **Condição bloqueante** é dita na primeira linha, com o comando que falhou e a
-  saída; não se improvisa contorno que fura o rito.
-- Trabalhador que descobre briefing errado **para** e pergunta; não decide design.
-
-## O relatório ao operador
-
-O gerente responde em **linguagem de leigo**, como manda o
-[`AGENTS.md`](../AGENTS.md): o que o operador vê ou faz, o que não deu certo, o
-que precisa aprovar; detalhe técnico fica no commit e no `docs/`.
+- Compare custo/tempo **por entrega aceita**, incluindo leitura, briefing,
+  execução do gerente (parent), trabalhadores (child), revisão e reparos.
+  Menos tokens de um filho ou um primeiro passe barato não prova economia.
+- Quando disponíveis, registrar no retorno: modelo/versão, tokens de entrada e
+  saída, cache (leitura/gravação conforme o provedor), tempo e fonte/data do
+  preço. Se consumo, cache ou preço não forem observáveis, marcar
+  **desconhecido**, sem inferir gasto zero nem inventar moeda.
+- Escolha modelo por experimento comparável de tarefa e aceite, incluindo
+  falhas/retrabalho, não por ranking isolado. Não há ganho medido nesta revisão
+  documental. Não é necessário criar script novo para aplicar o método.

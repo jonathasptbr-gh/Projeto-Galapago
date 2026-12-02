@@ -69,7 +69,7 @@
 | P7 | Fatia vertical: arena + cão + gestos + 1 evolução | P2–P5 | na fila |
 | P8 | GDD do loop diário no laboratório/ilha | — | na fila (design, conversa) |
 | P24 | Fundação 3D: mundo 3D, Pixel Pass opcional, câmera orbital 360° | — | **entregue na v0.35.0**; mapa NATUREZA na v0.36.0 e mapa único em 2026-11-27 (a ilha Fundação saiu); contorno do ator descartado |
-| P25 | Cenário 3D: medir e otimizar o custo gráfico — plano em [OTIMIZACAO](OTIMIZACAO.md) | v0.36.0 ✔ | 1.1, 1.2 e 1.4 ✔; 1.3 em parte; 1.5 ✔ publicada na v0.40.0 (painel resumido + COPIAR REGISTRO); próxima do plano: 2.1 (aguarda autorização) |
+| P25 | Cenário 3D: medir e otimizar o custo gráfico — plano em [OTIMIZACAO](OTIMIZACAO.md) | v0.36.0 ✔ | 1.1, 1.2 e 1.4 ✔; 1.3 em parte; 1.5 ✔ publicada na v0.40.0 (painel resumido + COPIAR REGISTRO); 2.1 publicada e rejeitada pelo operador; nada autorizado (estado e aplicação à web em [OTIMIZACAO](<OTIMIZACAO.md#3-estado-das-etapas>)) |
 | P26 | Cenário destrutível: vegetação, árvores que caem, arena que se abre | P25 | na fila (pedido 2026-11-26) |
 | P27 | Os quatro elementos no cenário (fogo, terra, ar, água) | P26 · P5 (porte) | na fila (design + sim; pedido 2026-11-26) |
 | P29 | Modelo do lobo/cão: o Wolf.glb é o melhor disponível? | — | na fila (pedido 2026-11-26) |
@@ -168,6 +168,11 @@
   GPU do 3D 23 ms; impacto da captura/instrumentação desconhecido); 1.5
   concluída na v0.40.0 (painel resumido, CPU de render/GPU 3D em ms × orçamento
   e COPIAR REGISTRO de até 60 s). Próxima: **2.1**, sombras, só com autorização.
+- **Correção de estado (2026-12-02):** o resumo acima ficou para trás. A fonte
+  é a [tabela de etapas](<OTIMIZACAO.md#3-estado-das-etapas>): a 2.1 foi
+  publicada na v0.41.0 e o resultado SIMPLIFICADAS **rejeitado** pelo operador;
+  grupo 4 entregue em parte; nada autorizado. As medições são do build Godot
+  removido; a aplicação do plano à web está no topo do mesmo guia.
 - **Aceite do pacote:** comparação antes/depois no aparelho, sem mudar
   regras/gestos; aparência da vista alta aprovada pelo operador; testes e CI
   verdes quando houver código. Sem promessa de ganho antes da medição.

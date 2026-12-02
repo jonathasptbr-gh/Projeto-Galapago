@@ -3,15 +3,51 @@
 > **A versão oficial do Galápago é esta.** O Godot foi removido como engine e
 > como produto em 2026-11-29; a cena detalhada exportada ficou como asset.
 
+Método de trabalho, aceite e autorizações: [PROTOCOLO-AGENTES](<PROTOCOLO-AGENTES.md>).
+Estrutura das camadas: [ARQUITETURA](<ARQUITETURA.md>). Este guia descreve
+execução e estado técnico; não substitui conceito/GDD nem aprova publicação.
+
+## Estado técnico — 2026-12-02, base 4c17907
+
+- [main](<../web/src/main.ts>) abre por padrão a janela procedural em chunks
+  por [mundo_chunks](<../web/src/mundo_chunks.ts>) e pelo
+  [kernel do mapa](<../web/src/sim/mapa/>). A semente/origem vêm da URL.
+- `?mundo=antigo` seleciona [world](<../web/src/world.ts>) com
+  [cena.json](<../web/public/data/cena.json>). O caminho padrão reutiliza partes
+  de [world_gen](<../web/src/world_gen.ts>) e a
+  [flora exportada](<../web/public/data/flora.json>); não baixa a cena completa.
+- O [estudo procedural](<gdd/mapa-procedural.md>) mistura diagnóstico anterior,
+  propostas e registros de implementação. “Implementado” não significa que
+  todas as metas visuais e de desempenho foram medidas/aceitas.
+- O [plano de migração](<MIGRACAO-WEB.md>) guarda o escopo de preservação do port;
+  a remoção do Godot não comprova, por si, paridade integral.
+
+### Estabilização do trabalho — escopo, não nova fila
+
+As etapas **1 método de trabalho, 2 ferramentas, 3 garantia do jogo** são
+sequência desta estabilização, **não** os pacotes P1/P2/P3 históricos.
+Etapa 1: revisão documental autorizada, em revisão de entrega; não altera
+implementação, design, assets ou autorizações anteriores. Etapas 2/3 dependem
+de pedido futuro. Esta etapa não autoriza push, alteração de CI ou instalação.
+As lacunas abaixo são registro para avaliação futura, não tarefas já liberadas.
+
 ## Rodar local
 
 ```bash
 cd web
-pnpm install
+pnpm install      # só se necessário e autorizado; não em toda tarefa
 pnpm dev          # http://localhost:5173, recarga imediata
-pnpm test         # 392 testes (Vitest)
+pnpm test         # suíte Vitest, sem contagem fixa neste guia
 pnpm build        # typecheck + bundle em web/dist
 ```
+
+Para documentação, na raiz: `tools/docs.sh` e `git diff --check`. Para iterar
+na simulação, dentro de `web/`: `pnpm exec vitest run tests/<arquivo>.test.ts`;
+para tipos: `pnpm exec tsc --noEmit`. Fechamento de código, na raiz:
+`tools/testes.sh`. Substituir o marcador pelo teste existente afetado.
+O guardião cria temporários; escopo da prova em [DOCUMENTACAO](<DOCUMENTACAO.md>).
+Teste lógico, typecheck e build não equivalem a teste no aparelho, aceite visual
+ou medição de desempenho.
 
 O servidor de produção local pode ser aberto com qualquer servidor estático
 apontando para `web/dist` — por exemplo:
@@ -22,14 +58,31 @@ python3 -m http.server 4176 --bind 0.0.0.0 --directory web/dist
 
 ## Publicação
 
-O workflow [`.github/workflows/pages.yml`](../.github/workflows/pages.yml)
-roda os testes, faz o build e publica `web/dist` no GitHub Pages a cada push em
-`main` (ou por `workflow_dispatch`). O endereço é:
+O [workflow Pages](<../.github/workflows/pages.yml>) roda testes, build e
+publica `web/dist` no GitHub Pages em push de `main` que toque `web/**` ou o
+próprio workflow, ou por `workflow_dispatch`. Push só de docs não aciona esse
+fluxo. Comando de publicação só pode ser executado quando autorizado.
+O endereço configurado é:
 
 **https://jonathasptbr-gh.github.io/Projeto-Galapago/**
 
 Se o Pages ainda não estiver habilitado no repositório, o dono precisa ir em
 **Settings → Pages → Build and deployment → Source: GitHub Actions** uma vez.
+
+### Lacunas conhecidas de CI e estado (mesma base auditada)
+
+- [Web](<../.github/workflows/web.yml>) e [Pages](<../.github/workflows/pages.yml>)
+  repetem `pnpm test` + `pnpm build`; nenhum chama `tools/docs.sh` ou
+  `tools/testes.sh`. Portanto o gate documental local **não está garantido no
+  CI web**. Avaliar na etapa 2, sem alterar workflows nesta etapa 1.
+- [estado.sh](<../tools/estado.sh>) lê a versão do
+  [HISTORICO](<HISTORICO.md>) (ainda `v0.48.1`, ciclo Godot); `--ci` usa o
+  último run global e busca prefixo antigo `vX.Y.Z:` para publicação. Isso não
+  comprova o deploy do HEAD atual. Não usar essa saída como certificado de Pages.
+- Para afirmar publicação, vincular evidência do workflow **Pages** ao SHA,
+  resultado do deploy e URL efetivamente conferida. Endereço configurado ou run
+  verde de outro workflow não bastam. Nenhuma checagem de deploy é alegada por
+  esta revisão documental; não repetir push para obter “verde” sem diagnóstico.
 
 ## Estrutura
 

@@ -4,7 +4,7 @@
 
 | camada | pasta | pode | não pode |
 |---|---|---|---|
-| **simulação** | `web/src/sim/` | dados, matemática, sorteio com semente | nó, cena, `Input`, `_process`, tempo real, `randf()` global |
+| **simulação** | `web/src/sim/` | dados, matemática, sorteio com semente, tempo recebido como argumento | DOM, three.js, relógio real e `Math.random()` |
 | **apresentação** | `web/src/` | ler toque, desenhar, animar, tocar som, chamar a `sim/` | decidir regra de jogo |
 
 Por quê: tudo o que define o jogo (trajetória, gestos, afinidade,
@@ -42,9 +42,37 @@ vivência acumulada (evolução futura) → perfil de traços → evolução →
 Sincronia e Autonomia Mestra são **modos do mesmo pipeline**, não sistemas
 separados.
 
+## Renderização e integração web — 2026-12-02, base 4c17907
+
+- [main](<../web/src/main.ts>) liga entrada, simulação e apresentação. O caminho
+  padrão usa [mundo_chunks](<../web/src/mundo_chunks.ts>) com o
+  [kernel procedural](<../web/src/sim/mapa/>) e rebase da janela. A cena monta
+  terreno/vegetação/água e reutiliza utilidades de
+  [world_gen](<../web/src/world_gen.ts>), sem decidir regras de jogo.
+- A [simulação Mundo](<../web/src/sim/mundo.ts>) mantém a grade da janela;
+  posições locais da sim são convertidas pelo main para coordenadas visuais.
+  A origem móvel não autoriza mudar as regras de andar, pular ou gestos.
+- [render](<../web/src/render.ts>) contém o pipeline three.js/WebGL;
+  [controls](<../web/src/controls.ts>), [HUD](<../web/src/hud.ts>) e
+  [overlays](<../web/src/overlays.ts>) compõem apresentação/entrada.
+- [world](<../web/src/world.ts>) com [cena.json](<../web/public/data/cena.json>)
+  é o caminho alternativo `?mundo=antigo`, não o padrão. O
+  [Lobo.glb](<../web/public/models/Lobo.glb>) e a
+  [flora exportada](<../web/public/data/flora.json>) continuam assets usados.
+- Implementação presente não é certificação de paridade visual ou desempenho.
+  Refatorar não remove funções, assets ou princípios de design nem reduz
+  qualidade visual. Verificação e execução: [WEB](<WEB.md>); método:
+  [PROTOCOLO-AGENTES](<PROTOCOLO-AGENTES.md>).
+
 ## Renderização (histórico Godot)
 
-> A renderização atual é a cena three.js de `web/src/` + `world.ts`/`cena.json`.
+> **Registro histórico, não arquitetura executável atual.** Esta seção e as
+> seções abaixo (criatura/animação, mundo/mapa e atualização do app) conservam
+> referências da implementação Godot removida em 2026-11-29. Caminhos GDScript,
+> Vulkan/APK e rito do oráculo não são instruções de execução web. As decisões
+> de design ali registradas não são revogadas; o estado técnico atual é o da
+> seção web acima. Os pacotes Pn citados antes e abaixo são a fila histórica,
+> não as etapas 1/2/3 de estabilização do método.
 
 
 **Mobile (Vulkan)** é o alvo: o celular médio, e o renderizador do APK

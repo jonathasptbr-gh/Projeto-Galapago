@@ -8,6 +8,11 @@
 > **Plataforma decidida:** web pura (TypeScript + three.js), mobile-first,
 > distribuição por **link/PWA** e **venda interna**. O Godot deixa de ser o
 > alvo; o projeto antigo fica como referência/oráculo até a paridade.
+>
+> **Nota de estado (2026-12-02):** o código Godot foi removido do repositório
+> no mesmo dia 2026-11-29; a referência que restou são os assets exportados e
+> o histórico ([WEB](<WEB.md>)). Isso não declara paridade nem altera nenhuma
+> decisão de design deste documento.
 
 ## 1. Premissa e estrutura narrativa
 

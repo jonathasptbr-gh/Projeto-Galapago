@@ -20,6 +20,12 @@
 > na fila por existir.** A fila é a lista única de planos confirmados
 > ([PEDIDOS-EM-ESPERA](../PEDIDOS-EM-ESPERA.md)); este texto existe para o
 > operador decidir e para a fatia futura não redescobrir o problema.
+>
+> **Como ler (2026-12-02, base `4c17907`):** o que já está no código (F0–F6,
+> pré-construção e flora) é **estado técnico**, descrito em [WEB](<../WEB.md>);
+> o que falta continua proposta. A §1 é o retrato **anterior** à F0, não o
+> código atual. Metas de R1–R4 e medições em headless não equivalem a aceite
+> visual nem a medição no aparelho.
 
 ## Para decidir em um minuto
 
@@ -48,6 +54,9 @@
   tela de save e rio por spline — os limites da F6 no §10.
 
 ## 1. O que existe hoje (medido no código)
+
+> Retrato medido **antes da F0** (mapa fixo 46×62). O título foi mantido para
+> não quebrar âncoras; o estado atual está em [WEB](<../WEB.md>).
 
 | o que | como está | onde |
 |---|---|---|

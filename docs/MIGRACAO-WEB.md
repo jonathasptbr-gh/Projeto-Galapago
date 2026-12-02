@@ -1,5 +1,15 @@
 # Migração para web pura — porte fiel do build atual
 
+> **Nota de estado · 2026-12-02 (base `4c17907`):** plano/registro do port de
+> 2026-11-29, não roteiro de execução atual. O Godot já foi removido como
+> engine/produto; as condições de aposentadoria da seção 7 e os estados
+> “nesta sessão”, “quase” e “depois” abaixo são históricos. A web abre em chunks;
+> a cena exportada foi preservada em `?mundo=antigo`. Execução e estado técnico
+> atual: [WEB](<WEB.md>). Preservam-se o escopo do porte e as decisões do
+> operador; remoção do Godot, exportação da cena e testes verdes **não provam
+> paridade visual integral aceita**. A expressão “garante paridade visual” do
+> plano abaixo não é evidência de aceite nem promessa vigente.
+
 > **Correção de rota (2026-11-29, operador):** o objetivo é **portar tudo o que
 > já existe no build Godot v0.48.1** para web. O conceito v2 é o norte
 > narrativo; o port não joga fora mecânicas, arte ou sistemas atuais. Só fica

@@ -19,13 +19,20 @@
 
 ## Antes de trabalhar
 
-1. Leia [`docs/WEB.md`](docs/WEB.md) e o [`README`](README.md).
-2. Leia o conceito quando a tarefa tocar narrativa/design:
-   [`CONCEITO`](docs/CONCEITO.md).
-3. A fila de conteúdo é [`PEDIDOS-EM-ESPERA`](docs/PEDIDOS-EM-ESPERA.md), mas
-   **nada está autorizado por estar na fila**; pergunte ao operador o que
-   seguir.
-4. Para documentação, arte e histórico, use o mapa abaixo.
+1. Parta do pedido autorizado e deste contrato. O método atual tem uma fonte:
+   [PROTOCOLO-AGENTES](<docs/PROTOCOLO-AGENTES.md>); execução e estado técnico
+   datado ficam em [WEB](<docs/WEB.md>). Leia os trechos pertinentes à tarefa,
+   não todos os guias a cada sessão.
+2. Conceito/GDD quando tocar narrativa, design ou comportamento; código e guia
+   técnico afetados quando implementar; [DOCUMENTACAO](<docs/DOCUMENTACAO.md>)
+   quando editar docs. O mapa abaixo é inventário, não lista de leitura.
+3. **Regra atual, estado datado, estudo e histórico são coisas distintas.**
+   Estudo não autoriza implementação; histórico não dita o fluxo web atual.
+   Decisões específicas antigas mantêm seu escopo; não são licença geral.
+4. A fila [PEDIDOS-EM-ESPERA](<docs/PEDIDOS-EM-ESPERA.md>) só é lida no pacote
+   escolhido. Nada está autorizado por estar nela; pedido direto claro dispensa
+   perguntar de novo pelo mesmo escopo. Só o operador adiciona/remove planos
+   confirmados; não converter estudo ou manutenção em pacote por conta própria.
 
 ## Regras de desenvolvimento
 
@@ -34,10 +41,18 @@
 - **Duas camadas:** `web/src/sim/` é lógica pura, determinística, sem DOM,
   `three` ou `Math.random`; `web/src/` lê entrada e desenha. Regra nova de
   jogo mora na simulação e ganha teste.
-- **Gate do commit:** `tools/testes.sh` (guardião documental + testes + build).
-  Só documentação: `tools/docs.sh`.
-- **Commit específico:** `git add <caminhos>`, nunca `git add -A`. Um escritor
-  por repositório; commits seriais; sem `checkout`/`reset` para desfazer.
+- **Preservação:** funções, princípios de design, mecânicas, assets e qualidade
+  visual não podem ser reduzidos por limpeza, refatoração ou economia.
+- **Verificação proporcional:** fechamento de código com `tools/testes.sh`
+  (guardião + testes + build); só docs com `tools/docs.sh` (cria temporários).
+  Iteração seletiva e teto de reparo seguem o [protocolo](<docs/PROTOCOLO-AGENTES.md>).
+  Teste lógico não substitui aceite visual nem medição de desempenho.
+- **Execução:** direta quando pequena/contextual; delegação por independência e
+  custo total, sem redelegação por padrão. Um escritor por clone e correções
+  relacionadas no mesmo agente, conforme o protocolo.
+- **Permissões distintas:** editar, commit, push e gasto não se implicam.
+  **Commit específico**, quando autorizado: `git add <caminhos>`, nunca
+  `git add -A`; commits seriais; sem `checkout`/`reset` para desfazer.
 - **Não reintroduza o Godot** como engine/produto. Os assets exportados e os
   documentos históricos podem ser consultados, mas não são o caminho de build.
 - **Não apague documentos universais** (conceito, GDD, arte, eficiência,

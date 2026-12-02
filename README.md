@@ -10,24 +10,40 @@ evolui pela vivência. **Capítulo 1:** uma ilha simulada, um drone, um slime.
 - **Conceito:** [`docs/CONCEITO.md`](docs/CONCEITO.md) (v2, 2026-11-29).
 - **História:** [`docs/gdd/historia.md`](docs/gdd/historia.md).
 - **Comunicação:** [`docs/gdd/comunicacao.md`](docs/gdd/comunicacao.md).
-- **Arquitetura web:** [`docs/WEB.md`](docs/WEB.md).
-- **Eficiência de execução:** [`docs/OTIMIZACAO.md`](docs/OTIMIZACAO.md)
-  (histórico Godot + medição web).
-- **Para quem desenvolve:** [`AGENTS.md`](AGENTS.md).
+- **Execução e estado técnico datado:** [WEB](<docs/WEB.md>).
+- **Arquitetura:** [ARQUITETURA](<docs/ARQUITETURA.md>).
+- **Medição gráfica:** [OTIMIZACAO](<docs/OTIMIZACAO.md>)
+  (referência web datada + histórico Godot, não benchmark do HEAD atual).
+- **Para quem desenvolve:** [AGENTS](<AGENTS.md>) e o método em
+  [PROTOCOLO-AGENTES](<docs/PROTOCOLO-AGENTES.md>). Leitura por tarefa; mapa
+  documental completo no contrato, sem obrigação de ler todo o acervo.
 
 ## Desenvolvimento local
 
+Com dependências já disponíveis, use o servidor local para iterar. Instalação
+é preparação de ambiente, não parte de toda tarefa documental.
+
 ```bash
 cd web
-pnpm install
+pnpm install   # somente quando necessário e autorizado
 pnpm dev      # jogo local com recarga imediata
-pnpm test     # 369 testes da simulação
+pnpm test     # suíte Vitest; consultar o resultado, sem contagem fixa
 pnpm build    # typecheck + bundle em web/dist
 ```
 
-A cópia local (`pnpm dev`) é o caminho normal de programação; o GitHub Pages
-recebe o `main` já construído pelo workflow `pages.yml`. Não é preciso esperar
-publicação para iterar.
+Só documentação: `tools/docs.sh`, na raiz (inclui testes com temporários).
+Fechamento de código: `tools/testes.sh`. Iteração seletiva, aceite e limites
+seguem o [protocolo](<docs/PROTOCOLO-AGENTES.md#verificações-proporcionais>).
+
+O GitHub Pages recebe o `main` construído pelo [workflow Pages](<.github/workflows/pages.yml>),
+nos gatilhos configurados. Não é preciso esperar publicação para iterar;
+editar não autoriza push. Testes/build não comprovam aceite visual, desempenho
+ou qual revisão está publicada. Lacunas de CI e do indicador de estado estão
+no [guia web](<docs/WEB.md>).
+
+**Estado técnico em 2026-12-02 (base `4c17907`):** o jogo abre no mundo procedural
+em chunks; `?mundo=antigo` seleciona a cena exportada. Isso descreve a integração
+no código, não declara paridade visual ou garantia completa do jogo.
 
 O build Godot 4.7.2 (v0.48.1) foi **removido** como produto e como código. A
 cena detalhada exportada (`web/public/data/cena.json`) e o `Lobo.glb` continuam
