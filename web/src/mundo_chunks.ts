@@ -1,8 +1,9 @@
 /**
  * CENA DO MUNDO EM CHUNKS — a janela procedural no jogo de verdade.
  *
- * A cena exportada (`cena.json` + `buildWorld`) fica no caminho antigo
- * (`?mundo=antigo`). Aqui a janela de 80×80 células vira a cena rica do jogo:
+ * É o caminho único do jogo: a cena exportada do Godot (`cena.json`, em
+ * `?mundo=antigo`) foi removida em 2026-12-02 por decisão do operador. Aqui a
+ * janela de 80×80 células vira a cena rica do jogo:
  *
  * - terreno em blocos (topo plano + paredes), com o MESMO material do
  *   `chao_view` (detalhe, splat de superfície, tinta da estação e sombra de
@@ -677,7 +678,8 @@ export async function construirCenaJanela(
   const oclusao: UniformesOclusao = criarOclusao(camera3dJson);
 
   // FLORA DETALHADA (cena antiga, 2026-11-30): asset separado de 2,2 MB,
-  // buscado UMA vez (o `cena.json` de 8 MB continua só em `?mundo=antigo`).
+  // buscado UMA vez (o `cena.json` de 8 MB de onde ele saiu foi removido com o
+  // mundo antigo em 2026-12-02; o `flora.json` é agora o asset-fonte).
   // Sem o asset — rede fora, arquivo faltando — o `montar` cai na mata
   // simples da F6; o jogo não quebra.
   const assetFlora = await carregarFloraDetalhada();

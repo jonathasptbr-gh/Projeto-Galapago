@@ -1,0 +1,180 @@
+# Inventário de funções — jogo web
+
+> Estado: 2026-12-02, base bf4b149 + remoção do mundo antigo (2026-12-02). O jogo tem um caminho
+> só: o mundo procedural em chunks. Este é o checklist de "nada se perde" da
+> estabilização: cada linha é uma função que tem de continuar existindo.
+
+Como ler: **sim** = [`web/src/sim/`](<../web/src/sim/>) (puro, testável em
+Node); **apr** = apresentação em `web/src/` (three/DOM); **main** =
+[main](<../web/src/main.ts>) (boot, laço, entrada, HUD, relatório). Os testes
+são Vitest em Node ([`web/tests/`](<../web/tests/>), 37 arquivos, ~463 casos):
+sem WebGL, sem DOM, sem aparelho, e **nenhum executa `main.ts`**. Prova de
+teste lógico não substitui aceite visual nem medição no aparelho.
+
+## 1. Controles e gestos
+
+| função | o que o jogador vê | onde | prova atual | lacuna |
+|---|---|---|---|---|
+| Caminho (rota) | arrastar um dedo desenha a rota ao vivo; o animal segue até o fim, contornando água, rocha e desnível | sim [gestos](<../web/src/sim/gestos.ts>), [comandos](<../web/src/sim/comandos.ts>), [corpo](<../web/src/sim/corpo.ts>), [trajetoria](<../web/src/sim/trajetoria.ts>); main `livePath`; [gestos.json](<../web/src/data/gestos.json>) `limiares`, [acoes.json](<../web/src/data/acoes.json>) `rota` | [gestos.test](<../web/tests/gestos.test.ts>) "um dedo arrasta e já é caminho"; [corpo.test](<../web/tests/corpo.test.ts>) rota, contornos, laço e bico andados, traço apaga o trecho andado; [trajetoria.test](<../web/tests/trajetoria.test.ts>) | projeção tela→chão (`mundoDeTela`, plano na altura do corpo) só em main |
+| Traço fixo no chão | o desenho não escorrega quando a câmera anda; salto de projeção é descartado | sim `passoTraco`; main `pontosMundoGest` (teto 96 px) | [traco.test](<../web/tests/traco.test.ts>) passo, teto, ganho, NaN | acúmulo de deltas e "traço perdidos" só em main |
+| Sensibilidade por direção | arrastar para os lados/para baixo rende 2×, para cima 1× | sim `fatorSensibilidade` | gestos.test "cima 1×; lados e baixo 2×", contínuo ≥ 1 | calibração no aparelho |
+| Planejamento | enquanto desenha, o mundo anda a 0,35× | sim `Gestos.planejando`; main escala o passo; `gestos.json` `planejamento` | gestos.test "planejamento só depois do desenho confirmado" | `escurecer` e `retomada_ms` do JSON não são usados |
+| Toque = tiro carregado | o animal para, carrega (anel dourado) e dispara sozinho no alvo marcado ou no fim do caminho | sim corpo (carga/tiro); `acoes.json` `combate` (`tiro_carga_s` 0,5, máx. 1,5); apr [overlays](<../web/src/overlays.ts>) | corpo.test "toque carrega e dispara sozinho", cargas 0/0,75/1,5 s, "tiro sem destino é recusado", "mira no alvo vivo" | o slider de carga citado no `gestos.json` e no teste não existe na HUD (tempo fixo 0,5 s); overlays sem teste |
+| Toque duplo = pulo | dois toques: pulo | sim gestos (janela 280 ms, 70 px), corpo; `acoes.json` `pular` | gestos.test "toque fica pendente e vira toque ou duplo"; corpo.test pulo, buffer no ar, pulo curto cai na água | — |
+| Segurar = sprint | segurar com caminho: corre 1,7×, gasta energia, cauda ao soltar | sim corpo; `acoes.json` `sprint` | gestos.test limiar 380 ms, um dedo; corpo.test sprint, cauda, rampa preservada | — |
+| Pulo automático | opção PULO AUTO: sobe degrau de 1 nível e cruza vão curto | sim corpo `puloAuto` (`pular.auto_padrao` false); HUD | corpo.test 9 casos (degrau, 2 níveis, vão, água, sprint) | não persiste entre sessões |
+| Cancelamentos | caminho novo ou segurar cancelam a carga; toque longo não faz nada; 2º dedo vira pinça e descarta o gesto | sim corpo, gestos; main `onDown` | corpo.test "caminho novo cancela a carga", "segurar cancela a carga e corre"; gestos.test "toque longo vira nada", "dois dedos nunca viram toque" | `pointercancel` chama `onUp` (= soltar); pinça no meio do desenho deixa a rota parcial sem `finalizarRota` — sem teste |
+| Pinça (zoom) | dois dedos: vista alta (altura 25, −60°) até íntima (8, −35°) | apr [controls](<../web/src/controls.ts>) `setHeight`; main `onMove` | [camera.test](<../web/tests/camera.test.ts>) faixa e pitch | números fixos no código (não lê [camera3d.json](<../web/src/data/camera3d.json>)) |
+| Barra de giro | arrastar a barra gira a câmera (0,35°/px) | apr `#bar` em [index.html](<../web/index.html>), controls `rotatePixels`; main `onBar*` | sem teste | — |
+
+## 2. Criatura
+
+| função | o que o jogador vê | onde | prova atual | lacuna |
+|---|---|---|---|---|
+| Marcha | caminho curto (≤ 45 px) caminha a 28 px/s, longo trota a 110; rampa de 0,3 s; inércia na chegada | sim corpo; `acoes.json` `mover`, `rota`, `embalo` | corpo.test "caminho curto caminha", "longo trota", "rampa", "inércia depois do fim" | — |
+| Animação do lobo | clipes Idle/Walk/Gallop/Gallop_Jump/Attack do `Lobo.glb`, passada casada à velocidade real | main `syncViews`; [world_gen](<../web/src/world_gen.ts>) `carregarLobo` | só o predicado: corpo.test "emDeslocamento cobre rota, inércia e vaguear" | escolha de clipe e escala da passada sem teste; visual |
+| Energia | barra na base (vermelha < 25%); sprint gasta e recupera | sim corpo; apr [hud](<../web/src/hud.ts>) | corpo.test sprint e neve | barra sem teste |
+| Colisão | água, rocha, tronco e falésia barram; rampa sobe | sim [mundo](<../web/src/sim/mundo.ts>); [mundo_chunks](<../web/src/mundo_chunks.ts>) `mundoDaJanela` | [mundo.test](<../web/tests/mundo.test.ts>); corpo.test contornos; [mundo_chunks.test](<../web/tests/mundo_chunks.test.ts>) árvore e mar bloqueiam | — |
+| Escavar / subsolo | segurar parado em areia/terra fofa: cava, anda no túnel, sobe | sim corpo, mundo `escavar`; [terrenos.json](<../web/src/data/terrenos.json>) `escavavel` (na janela: praia) | corpo.test "segurar sem caminho cava", "escavar desce, anda no túnel e sobe"; mundo.test | subsolo sem desenho (o lobo segue visível); escavação some no shift e não é salva |
+| Neve atrasa | neve funda deixa o animal lento e o sprint caro; trilha devolve a velocidade | sim [superficie](<../web/src/sim/superficie.ts>) `fatorVelocidade`/`ganhoEnergia`, `corpo.terreno`; [superficie.json](<../web/src/data/superficie.json>) `velocidade` | [superficie.test](<../web/tests/superficie.test.ts>) "gancho de velocidade"; corpo.test "terreno da criatura" | adaptador de coordenadas em main sem teste |
+| Autonomia | depois do caminho descansa 5 s e vagueia sozinho | sim corpo | corpo.test determinística, não sai do mundo, descanso 5 s | — |
+| Atordoamento | golpe do adversário empurra e atordoa; invencível 0,8 s | sim corpo `levarGolpe`; `acoes.json` `reacao` | só com alvo falso em [alvos_adversario.test](<../web/tests/alvos_adversario.test.ts>) | `Corpo.levarGolpe` sem teste direto |
+
+## 3. Adversário, combate e alvos
+
+| função | o que o jogador vê | onde | prova atual | lacuna |
+|---|---|---|---|---|
+| Adversário passivo | criatura provisória (cápsula) vagueia | sim [adversario](<../web/src/sim/adversario.ts>); [adversario.json](<../web/src/data/adversario.json>); main `makeAdvView` | alvos_adversario.test vagueia determinístico, não entra na água | modelo provisório |
+| Hostil | opção HOSTIL: persegue; bote (círculo), esbarrão (faixa), cuspe (linha); amarelo ao preparar, pisca ao levar golpe, some ao esconder | sim adversario; apr overlays (áreas de perigo); HUD | alvos_adversario.test perseguição, semente, os três golpes acertam quem fica | cores e overlays sem teste; só age com o corpo na superfície |
+| Alvos e marca | árvores, POIs e adversário; caminho que termina em cima marca e golpeia; perseguição final | sim [alvos](<../web/src/sim/alvos.ts>), corpo; mundo_chunks `alvosDaJanela` | alvos_adversario.test; corpo.test "fim em cima marca", "perseguição final", "marca nasce durante o caminho"; mundo_chunks.test | `refazerAlvos` (mira limpa no shift) sem teste |
+| Batida e embalo | passar pelo adversário empurra e embala | sim corpo; `acoes.json` `batida`, `embalo` | corpo.test "travessia empurra", "empurrão embala", "marcação embala curto" | — |
+| Tiro de água → depósito | a bola de água vira depósito no campo de água | sim corpo `drenarDepositos`, [agua](<../web/src/sim/agua.ts>) `adicionarAgua` | [agua.test](<../web/tests/agua.test.ts>) "o depósito da bola vira água" (mapa NATUREZA), "adicionarAgua distribui" | depósito não é desenhado (§7) |
+
+## 4. Câmera
+
+| função | o que o jogador vê | onde | prova atual | lacuna |
+|---|---|---|---|---|
+| Seguir com mola | a vista acompanha o animal sem tranco | apr controls `elasticFollow` | sem teste ([camera3d.test](<../web/tests/camera3d.test.ts>) prova a sim [camera3d](<../web/src/sim/camera3d.ts>), que o jogo não usa para isso) | — |
+| Foco adiantado | em caminho longo a vista adianta até 10 células | main `syncViews` | sem teste | — |
+| Câmera automática | opção CÂMERA AUTO (salva): gira para o destino ficar "para cima"; atraso 0,7 s; acelera perto da borda lateral | main `atualizarCameraAuto`; sim `distanciaMinimaCameraAuto` | camera3d.test "distância mínima do giro automático" | giro (tau, teto, borda NDC) sem teste |
+| Oclusão (clareira) | troncos e copas entre câmera e animal ficam transparentes num cone | apr [oclusao_view](<../web/src/oclusao_view.ts>), fiação em [flora_detalhada](<../web/src/flora_detalhada.ts>) e world_gen; `camera3d.json` `clareira` | [oclusao.test](<../web/tests/oclusao.test.ts>) config, uniformes, shader, cone igual nos zooms | o teste de materiais lê `MATERIAIS_OCLUSAO` ([world](<../web/src/world.ts>)), que o jogo não usa mais; a fiação da flora detalhada não é asserida |
+
+## 5. Mundo procedural
+
+| função | o que o jogador vê | onde | prova atual | lacuna |
+|---|---|---|---|---|
+| Semente e URL | `?semente=`/`?seed=` e `?x=&z=` (múltiplo de 16) recriam o mesmo mundo; a URL se reescreve a cada troca | sim [semente](<../web/src/sim/mapa/semente.ts>); main `atualizarUrl` | [semente.test](<../web/tests/semente.test.ts>) leitura; [gerenciador.test](<../web/tests/gerenciador.test.ts>) determinismo | escrita da URL sem teste; recarregar volta à janela, não à posição |
+| Mundo finito | 2048×2048 células; fora é mar | sim [campo](<../web/src/sim/mapa/campo.ts>) | [mapa.test](<../web/tests/mapa.test.ts>) bordas | — |
+| Biomas e relevo | praia, planície, floresta, montanha e oceano; níveis 0–8 | sim campo, [chunk](<../web/src/sim/mapa/chunk.ts>), [ruido](<../web/src/sim/mapa/ruido.ts>) | mapa.test ruído, calibração, cotas (cume 6+), emenda com 0 divergências | — |
+| Janela 5×5 | 80×80 células (25 chunks de 16) em volta do animal | sim [janela](<../web/src/sim/mapa/janela.ts>), [gerenciador](<../web/src/sim/mapa/gerenciador.ts>) | mapa.test janela e chunk isolado; gerenciador.test | — |
+| Troca (shift) e rebase | a 16 células da borda a janela anda um chunk; nada pula na tela | sim gerenciador; main `atualizarJanela`, `rebasearJanela` | gerenciador.test margem, 8 passos, limites; [prefetch_janela.test](<../web/tests/prefetch_janela.test.ts>) rebase sem teleporte; mundo_chunks.test rebase do corpo e do adversário | rebase do lado main (posição anterior, gesto) sem teste |
+| Pré-construção | a janela seguinte é preparada antes: Worker + montagem em fatias de 5 ms; a troca só aplica | sim [preparo](<../web/src/sim/mapa/preparo.ts>), gerenciador `preverAproximacao`/`direcaoMaisProxima`; apr [prefetch_worker](<../web/src/prefetch_worker.ts>), mundo_chunks `preparar`/`passo`/`aplicar`; main (início a 40 células) | prefetch_janela.test regra pura, aproximação, parado, dados do preparo = síncrono, terreno em 25 regiões | Worker real, montagem/`aplicar`, discordância de 60 quadros e vigia de 15 s só em main, sem teste |
+| Shift pendente e fallback | sem janela pronta o shift espera; a 2 células da borda reconstrói síncrono (engasgo) | main | sem teste | — |
+| Descarte fatiado | a janela velha é solta em etapas de 2 ms | apr mundo_chunks `executarDescarte` | mundo_chunks.test 4 casos | vazamento de GPU só visível no painel de debug |
+| Início e adversário | o animal nasce no selo do mundo; o adversário num POI a ≥ 10 células | mundo_chunks `celulaInicial`, `celulaAdversario` | mundo_chunks.test | — |
+| Vegetação e POIs | árvores por bioma (5 espécies); clareiras e ninhos como discos marrons | sim [vegetacao do mapa](<../web/src/sim/mapa/vegetacao.ts>); apr mundo_chunks `criarPois` | [vegetacao_mapa.test](<../web/tests/vegetacao_mapa.test.ts>) determinismo, só em terra, mais densa na floresta, não pula ao deslizar | discos de POI sem teste |
+| Flora detalhada | mata com 24 malhas instanciadas e sub-bosque; densidade 0,28 / 0,7 | apr flora_detalhada; asset [flora.json](<../web/public/data/flora.json>) | [flora_detalhada.test](<../web/tests/flora_detalhada.test.ts>), [flora_asset.test](<../web/tests/flora_asset.test.ts>) | fallback para a mata simples: só prova o loader devolver `null` |
+| Terreno e mar | blocos com paredes; mar com textura de costa e espuma | apr world_gen `construirTerreno`, [mapa_view](<../web/src/mapa_view.ts>) | mundo_chunks.test terreno sem saia; [mapa_view.test](<../web/tests/mapa_view.test.ts>) | visual |
+| Grama volumétrica | cerdas e cartões, flores na primavera, orla menor, sombras | sim [vegetacao](<../web/src/sim/vegetacao.ts>), [grama_lote](<../web/src/sim/grama_lote.ts>); apr [grama_view](<../web/src/grama_view.ts>) | [vegetacao.test](<../web/tests/vegetacao.test.ts>) (grade NATUREZA), [grama.test](<../web/tests/grama.test.ts>), prefetch_janela.test matrizes | desempenho no aparelho |
+
+## 6. Superfície do chão e folhagem
+
+| função | o que o jogador vê | onde | prova atual | lacuna |
+|---|---|---|---|---|
+| Neve no chão | acumula no frio (menos sob copa), derrete em umidade, levanta o chão | sim superficie, [relevo](<../web/src/sim/relevo.ts>); apr [chao_view](<../web/src/chao_view.ts>), [relevo_view](<../web/src/relevo_view.ts>); `superficie.json` | superficie.test neve; [chao.test](<../web/tests/chao.test.ts>); [relevo.test](<../web/tests/relevo.test.ts>) | **o estado nasce zerado a cada troca de janela** |
+| Umidade e lama | chuva molha, chão seca devagar | sim superficie, relevo | superficie.test degelo e umidade; relevo.test lama | idem |
+| Serapilheira | folhas no chão por estação | sim superficie | superficie.test serapilheira | idem |
+| Pegada e trilha | pisar marca a cada 0,3 unidade; trilha escura e vala na neve | main carimbo; sim superficie `pisar`, relevo trilha | superficie.test pisada; relevo.test trilha e vala | carimbo em main sem teste; zera no shift |
+| Neve nos objetos | troncos e pedras ganham neve | apr [neve_objetos](<../web/src/neve_objetos.ts>) | [neve_objetos.test](<../web/tests/neve_objetos.test.ts>) | — |
+| Folhagem por estação | paleta da estação, neve na copa, folha molhada | sim [folhagem](<../web/src/sim/folhagem.ts>); apr [folhagem_view](<../web/src/folhagem_view.ts>); [folhagem.json](<../web/src/data/folhagem.json>) | [folhagem.test](<../web/tests/folhagem.test.ts>) | — |
+
+## 7. Água
+
+| função | o que o jogador vê | onde | prova atual | lacuna |
+|---|---|---|---|---|
+| Mar | plano de água com costa por janela | apr mundo_chunks `criarMar`, mapa_view | mapa_view.test | — |
+| Campo de água / poças | nada: a sim roda a 30 Hz, recebe depósitos e escoa para o mar, mas **não é desenhada** | sim agua; mundo_chunks `campoAguaDaJanela`; [agua.json](<../web/src/data/agua.json>) | agua.test (campo genérico e mapa NATUREZA); mundo_chunks.test mar fixo | sem desenho; zera no shift |
+| Rio | não há rio na janela procedural; a regra de rio da sim serve só ao mar | sim agua `rio` | agua.test rio | sem uso de jogo |
+
+## 8. Clima e tempo
+
+| função | o que o jogador vê | onde | prova atual | lacuna |
+|---|---|---|---|---|
+| Relógio e calendário | hora, estação e lua no cartão; dia de 24 min; ano de 4×28 dias | sim [tempo](<../web/src/sim/tempo.ts>); [calendario.json](<../web/src/data/calendario.json>) | [tempo.test](<../web/tests/tempo.test.ts>) | — |
+| Acelerador | slider 1–1000× (log), salvo | apr hud; sim tempo | tempo.test acelerador | conversão do slider sem teste |
+| Sol, lua e céu | domo com gradiente, estrelas, disco do sol/lua, uma luz direcional | apr [ceu_view](<../web/src/ceu_view.ts>) | tempo.test luz, nascer/pôr, fases, direção do luminar | ceu_view sem teste |
+| Plano de clima | 7 estados, 3–5 segmentos por dia, sem saltos; rótulo e °C no cartão | sim [clima](<../web/src/sim/clima.ts>); [clima.json](<../web/src/data/clima.json>) | [clima.test](<../web/tests/clima.test.ts>) | — |
+| Clima forçado | botão CLIMA: AUTO → cada opção → AUTO; leva o relógio à estação/hora coerente | main `cicloClima`; sim `forcar` | clima.test "clima forçado" | ciclo do botão + `pularPara` sem teste; não persiste |
+| Chuva, neve e folhas | partículas pelo clima, estação e vento; abrigo sob a copa | apr [particulas_view](<../web/src/particulas_view.ts>); [particulas.json](<../web/src/data/particulas.json>) | [particulas.test](<../web/tests/particulas.test.ts>) intensidades e cobertura de copa | desenho sem teste |
+| Partículas AUTO/ON/OFF | botão salvo; AUTO cai a 0,4 com fps < 38 e volta com > 52 | apr `ajustarAuto`; main | sem teste | depende do fps de main (§10) |
+| Nuvens | sombra de nuvem anda com o vento, densidade pelo clima | apr [nuvens](<../web/src/nuvens.ts>); main | particulas.test máscara em loop; chao.test e grama.test patch | movimento sem teste |
+| Vento | brisa, rajadas e frentes movem copas, troncos, grama e partículas; direção com inércia de 2,5 s | sim [vento](<../web/src/sim/vento.ts>); main; [vento.json](<../web/src/data/vento.json>) | [vento.test](<../web/tests/vento.test.ts>); clima.test vento do clima | inércia em main sem teste; fontes de habilidade sem uso |
+| Raios | clarão em tempestade forte a cada 4–12 s | apr ceu_view | sem teste | — |
+| Neblina | névoa encurta a vista com neblina e precipitação | apr ceu_view | sem teste | — |
+
+## 9. HUD, opções, debug e relatório
+
+| função | o que o jogador vê | onde | prova atual | lacuna |
+|---|---|---|---|---|
+| Cartão do topo | GALÁPAGO, "web · port", relógio, lua, clima, fps | index.html, hud | sem teste | versão é texto fixo, não o SHA do `version.json` |
+| Opções ⚙ | HOSTIL, PULO AUTO, CÂMERA AUTO, ACELERADOR, CLIMA, PARTÍCULAS, GRAVAR, COPIAR | index.html, hud, main | sem teste | só câmera auto, partículas e acelerador persistem (`localStorage`) |
+| Painel `?debug=1` | fps, triângulos, draw calls, geometrias/texturas/programas, ms e nº de shifts, fase do preparo, janela, traço perdidos | main | sem teste | — |
+| Relatório copiável | GRAVAR DADOS baixa JSON; COPIAR REGISTRO copia (reserva `execCommand`): build, fps, debug, shifts, quadros > 50 ms, corpo, adversário, câmera, tempo, clima | main `snapshot` | sem teste | campos `modo`/`cena`/`mundoModo` ficaram só por compatibilidade |
+| Carga e erro | "carregando a mata…"; "ERRO NO PORT" com a mensagem | index.html; main `boot` | sem teste | — |
+| Gancho de teste | `window.__GALAPAGO__` e logs `GALAPAGO_*` no console | main | sem teste | — |
+
+## 10. PWA, páginas auxiliares e save
+
+| função | o que o jogador vê | onde | prova atual | lacuna |
+|---|---|---|---|---|
+| Manifest | instalável, tela cheia, retrato, ícones 192/512 | [manifest](<../web/public/manifest.webmanifest>) | sem teste | — |
+| Service worker | funciona offline depois da 1ª visita (só no build) | [sw.js](<../web/public/sw.js>) | sem teste | cache fixo `galapago-port-v1`, cache-primeiro sem invalidação: `flora.json`, `Lobo.glb`, ícones e manifest não se atualizam após deploy; o cache só cresce |
+| `jogo-chunks.html` | protótipo F5: lobo com setas/WASD | [jogo-chunks](<../web/jogo-chunks.html>), [andarilho](<../web/src/sim/mapa/andarilho.ts>) | [andarilho.test](<../web/tests/andarilho.test.ts>) | só no `pnpm dev`: o build publica apenas `index.html` |
+| `debug-mapa.html` | mapa 2D por bioma, setas e "terra" | [debug-mapa](<../web/debug-mapa.html>) | — | idem |
+| `terreno.html` | terreno 3D por chunk | [terreno](<../web/terreno.html>), mapa_view | mapa_view.test | idem |
+| Save versionado | nada (não ligado) | sim [save](<../web/src/sim/mapa/save.ts>) | [save.test](<../web/tests/save.test.ts>) ida e volta, versão futura recusada | ninguém grava nem lê: posição e escavações se perdem; só URL e preferências persistem |
+
+## Módulos puros sem uso no jogo (preservar)
+
+[afinidade](<../web/src/sim/afinidade.ts>) ([afinidade.test](<../web/tests/afinidade.test.ts>)),
+save, [direcao](<../web/src/sim/direcao.ts>), [visibilidade](<../web/src/sim/visibilidade.ts>),
+`sim/camera3d` (exceto a distância mínima), fontes de habilidade do vento,
+rio/fontes da água, a classe `Controls` de controls.ts e os ajustes de
+qualidade/Pixel Pass de [render](<../web/src/render.ts>) (nenhum botão os usa).
+Testes ainda presos à grade NATUREZA (46×62), mas que provam módulos usados:
+[natureza.test](<../web/tests/natureza.test.ts>), [world_gen.test](<../web/tests/world_gen.test.ts>),
+vegetacao.test, grama.test, superficie.test e agua.test.
+
+## Pontos de integração sem teste mais arriscados
+
+- **Coordenação de streaming em main**: alvo do preparo, descarte por
+  discordância (60 quadros), vigia de 15 s, shift pendente, fallback síncrono
+  a 2 células, troca de ponteiros e `aplicar` da cena.
+- **Estado que não atravessa o shift**: superfície e água nascem novas; a
+  `Mundo` nova perde escavações.
+- **Entrada**: `pointercancel` = soltar; pinça no meio do desenho; projeção
+  tela→chão com o plano na altura do corpo.
+- **FPS**: `dt` grampeado em 0,1 s entra na média de 0,4 s, então engasgo
+  longo aparece como fps alto; a autoqualidade de partículas e o painel leem
+  esse número.
+- **Service worker**: estratégia de cache e atualização (§10).
+- **Câmera automática e foco adiantado** só em main.
+- **Worker**: carregamento do módulo no build, transferência de buffers,
+  falha → só fallback síncrono.
+
+## Lacunas prioritárias
+
+1. Superfície (neve, umidade, serapilheira, pegada) e água zeram a cada
+   troca de janela — perda visível no inverno; nenhum teste nem transferência.
+2. Coordenação de prefetch/shift em main sem teste (engasgo e vazamento só no
+   aparelho, pelo painel `?debug=1`).
+3. `pointercancel` tratado como soltar: pode disparar tiro ou fechar rota.
+4. FPS com `dt` grampeado superestima o fps e engana a autoqualidade.
+5. Service worker sem versão: assets não hasheados ficam velhos após deploy.
+6. Poças/depósitos de água sem desenho no jogo.
+7. Câmera automática, foco adiantado e mola sem teste; câmera do jogo com
+   números fixos fora de `camera3d.json`.
+8. Pinça interrompe o desenho sem `finalizarRota` (marca/mira do fim).
+9. Oclusão da flora detalhada não asserida (o teste lê a tabela que o jogo
+   não usa) e fallback da mata simples sem teste de montagem.
+10. Subsolo sem desenho, escavações perdidas no shift e save não ligado.

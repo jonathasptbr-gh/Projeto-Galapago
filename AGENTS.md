@@ -1,15 +1,18 @@
 # Projeto Galápago — o contrato
 
 > **A versão oficial é a web.** O Godot foi removido como engine e como
-> produto em 2026-11-29. A cena detalhada exportada (`web/public/data/cena.json`)
-> e o `Lobo.glb` continuam como assets. Documentos Godot que restaram em
-> `docs/` são **histórico**, não fluxo atual.
+> produto em 2026-11-29. O mundo antigo (`?mundo=antigo`, cena exportada
+> `cena.json`) foi removido em 2026-12-02 por decisão do operador; ficam como
+> assets a flora detalhada (`web/public/data/flora.json`, agora o asset-fonte
+> dela) e o `Lobo.glb`. Documentos Godot que restaram em `docs/` são
+> **histórico**, não fluxo atual.
 
 ## O produto
 
 - Jogo web puro: TypeScript + three.js, mobile-first, PWA, venda interna.
 - Código: `web/`. Simulação pura em `web/src/sim/`; apresentação em
-  `web/src/`; cena detalhada em `web/public/data/cena.json`.
+  `web/src/`; um caminho só, o mundo procedural em chunks; flora detalhada em
+  `web/public/data/flora.json`.
 - Rodar local: `cd web && pnpm install && pnpm dev`.
 - Testes: `cd web && pnpm test`; build: `pnpm build`.
 - Publicação: GitHub Pages pelo workflow único `.github/workflows/web.yml`
@@ -73,7 +76,7 @@
 web/                 jogo web (Vite + TypeScript + three.js)
   src/sim/           simulação pura e testes
   src/               main, cena, câmera, HUD, overlays
-  public/data/       cena detalhada exportada (asset)
+  public/data/       flora.json (flora detalhada, asset)
   public/models/     Lobo.glb
 dados/               dados de design (fonte)
 docs/                conceito, GDD, arte, histórico e guias
@@ -83,7 +86,7 @@ tools/               docs.sh, testes.sh, estado.sh, ci-log.mjs, arte
 
 ### Mapa documental
 
-- Produto e conceito: [conceito](docs/CONCEITO.md), [história](docs/gdd/historia.md), [comunicação](docs/gdd/comunicacao.md), [versão web](docs/WEB.md), [migração](docs/MIGRACAO-WEB.md).
+- Produto e conceito: [conceito](docs/CONCEITO.md), [história](docs/gdd/historia.md), [comunicação](docs/gdd/comunicacao.md), [versão web](docs/WEB.md), [migração](docs/MIGRACAO-WEB.md), [funções](docs/FUNCOES.md).
 - Contratos de jogo: [gestos e ações](docs/gdd/gestos-e-acoes.md), [mapa](docs/gdd/mapa.md), [vento](docs/gdd/vento.md), [água](docs/gdd/agua.md).
 - Estudo em aberto (não é contrato): [mapa procedural](docs/gdd/mapa-procedural.md).
 - Clima e calendário (plano): [clima](docs/CLIMA.md).

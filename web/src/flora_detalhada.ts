@@ -13,8 +13,10 @@
  *
  * - **Asset separado**: 2,2 MB de JSON (`fetch` com cache de uma promessa), sem
  *   `n` (o `makeGeometry` recomputa) e sem `mundo`/`batches`. O `cena.json` de
- *   8 MB continua só em `?mundo=antigo`. Se o `fetch` falhar, o chamador cai
- *   na mata simples da F6 — o jogo não quebra.
+ *   8 MB de onde ele saiu foi removido com o mundo antigo (`?mundo=antigo`) em
+ *   2026-12-02: o `flora.json` é agora o asset-fonte da flora detalhada
+ *   (recuperar a fonte: cabeçalho de `tools/gerar-flora.mjs`). Se o `fetch`
+ *   falhar, o chamador cai na mata simples da F6 — o jogo não quebra.
  * - **Escala**: as malhas antigas têm 8,5–13,7 unidades de altura. A escala de
  *   cada espécie aqui é derivada para a árvore detalhada ter a MESMA altura
  *   total da árvore simples que ela substitui (~0,47–0,60), e não o
@@ -448,9 +450,10 @@ export interface SistemaFlora {
 }
 
 /**
- * Materiais da cena antiga, na mesma ordem de patches do `buildWorld`:
- * vento → neve (casca) / folhagem (folhas) → oclusão por último. Só copa e
- * casca recebem oclusão (tabela `MATERIAIS_OCLUSAO`), como no caminho antigo.
+ * Materiais da cena antiga, na mesma ordem de patches do construtor dela
+ * (removido com o mundo antigo em 2026-12-02): vento → neve (casca) /
+ * folhagem (folhas) → oclusão por último. Só copa e casca recebem oclusão
+ * (tabela `MATERIAIS_OCLUSAO`), como era no caminho antigo.
  */
 export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): MateriaisFlora {
   const casca = makeBarkMaterial(opcoes.wind);

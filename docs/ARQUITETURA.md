@@ -55,10 +55,14 @@ separados.
 - [render](<../web/src/render.ts>) contém o pipeline three.js/WebGL;
   [controls](<../web/src/controls.ts>), [HUD](<../web/src/hud.ts>) e
   [overlays](<../web/src/overlays.ts>) compõem apresentação/entrada.
-- [world](<../web/src/world.ts>) com [cena.json](<../web/public/data/cena.json>)
-  é o caminho alternativo `?mundo=antigo`, não o padrão. O
+- O mundo em chunks é o **caminho único**: o mundo antigo (`?mundo=antigo`,
+  cena exportada `cena.json` montada pelo construtor de
+  [world](<../web/src/world.ts>)) foi removido em 2026-12-02 por decisão do
+  operador. [world](<../web/src/world.ts>) ficou com o contrato `World` e os
+  materiais/geometria que a flora detalhada usa. O
   [Lobo.glb](<../web/public/models/Lobo.glb>) e a
-  [flora exportada](<../web/public/data/flora.json>) continuam assets usados.
+  [flora exportada](<../web/public/data/flora.json>) — agora o asset-fonte da
+  flora detalhada — continuam assets usados.
 - Implementação presente não é certificação de paridade visual ou desempenho.
   Refatorar não remove funções, assets ou princípios de design nem reduz
   qualidade visual. Verificação e execução: [WEB](<WEB.md>); método:

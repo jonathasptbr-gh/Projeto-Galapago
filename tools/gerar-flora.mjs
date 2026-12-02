@@ -1,21 +1,28 @@
 #!/usr/bin/env node
 // Gera `web/public/data/flora.json` — o SUBCONJUNTO de flora da cena antiga.
 //
-// A cena exportada (`cena.json`, 8 MB) continua sendo o asset de `?mundo=antigo`.
 // O jogo procedural em chunks não baixa a cena inteira: baixa só as malhas de
 // flora (troncos, folhas, samambaias, sub-bosque, rochas e troncos caídos), sem
 // as normais (o `makeGeometry` recomputa) e sem `mundo`/`batches`.
 //
-// Reproduzível: mesma entrada, mesma saída. Nada de data/hora no arquivo.
+// A cena exportada do Godot (`web/public/data/cena.json`, 8 MB) saiu do
+// repositório em 2026-12-02 com o mundo antigo (`?mundo=antigo`), por decisão
+// do operador. O `flora.json` é agora o asset-fonte da flora detalhada; esta
+// ferramenta só serve para regenerá-lo a partir da fonte recuperada do
+// histórico do git (fora do repositório):
 //
-//   node tools/gerar-flora.mjs            # lê e escreve os caminhos padrão
-//   node tools/gerar-flora.mjs <entrada> <saída>
+//   git show 4c17907:web/public/data/cena.json > ~/tmp/cena.json && node tools/gerar-flora.mjs ~/tmp/cena.json
+//
+// Reproduzível: mesma entrada, mesma saída (o texto `_leia`/`meta.fonte` fica
+// como estava para a regeneração sair idêntica). Nada de data/hora no arquivo.
+//
+//   node tools/gerar-flora.mjs <entrada> [saída]   # saída padrão: web/public/data/flora.json
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ENTRADA = process.argv[2] ?? path.join(RAIZ, 'web/public/data/cena.json');
+const ENTRADA = process.argv[2];
 const SAIDA = process.argv[3] ?? path.join(RAIZ, 'web/public/data/flora.json');
 
 /** Malhas de flora que o planejamento (`flora_detalhada.ts`) sabe parear. */
@@ -106,6 +113,15 @@ export function serializar(flora) {
 }
 
 function principal() {
+  if (!ENTRADA) {
+    console.error(
+      'uso: node tools/gerar-flora.mjs <cena.json> [saída]\n' +
+        'A cena exportada saiu do repositório em 2026-12-02; recupere-a do histórico:\n' +
+        '  git show 4c17907:web/public/data/cena.json > ~/tmp/cena.json && node tools/gerar-flora.mjs ~/tmp/cena.json',
+    );
+    process.exitCode = 1;
+    return;
+  }
   const cena = JSON.parse(fs.readFileSync(ENTRADA, 'utf8'));
   const flora = montarFlora(cena);
   fs.mkdirSync(path.dirname(SAIDA), { recursive: true });

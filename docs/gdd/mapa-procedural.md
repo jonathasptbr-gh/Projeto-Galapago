@@ -14,7 +14,8 @@
 > versionado e semente na URL. A **F5** já põe um lobo jogável no mundo em
 > chunks (`jogo-chunks.html`), com colisão e rebase. A **integração no `main`**
 > foi feita na F6 (2026-11-30): o jogo abre na janela procedural por padrão e a
-> cena exportada continua atrás de `?mundo=antigo`.
+> cena exportada ficou atrás de `?mundo=antigo` até ser **removida em
+> 2026-12-02** por decisão do operador; o mundo em chunks é o caminho único.
 >
 > **Estado:** estudo. **Não é contrato, não autoriza implementação e não entra
 > na fila por existir.** A fila é a lista única de planos confirmados
@@ -25,7 +26,12 @@
 > pré-construção e flora) é **estado técnico**, descrito em [WEB](<../WEB.md>);
 > o que falta continua proposta. A §1 é o retrato **anterior** à F0, não o
 > código atual. Metas de R1–R4 e medições em headless não equivalem a aceite
-> visual nem a medição no aparelho.
+> visual nem a medição no aparelho. O mundo antigo (`?mundo=antigo`,
+> `cena.json` e o construtor da cena exportada em `world.ts`, além de
+> `data.ts`) foi **removido em 2026-12-02** por decisão do operador: as menções
+> a ele nos registros abaixo valiam na data deles, não hoje. A flora detalhada
+> (`flora.json`) é agora o asset-fonte; a cena completa sai do histórico do git
+> (`git show 4c17907:web/public/data/cena.json`).
 
 ## Para decidir em um minuto
 
@@ -590,10 +596,10 @@ Chão 1, troncos 1, copas 1, pedras 1, grama 3 (tufos, cartões, flores), água 
 [`natureza.ts`](../../web/src/sim/natureza.ts) e são usadas em
 [`chao_view.ts`](../../web/src/chao_view.ts),
 [`neve_objetos.ts`](../../web/src/neve_objetos.ts),
-[`data.ts`](../../web/src/data.ts) e [`main.ts`](../../web/src/main.ts), além do
+`data.ts` (removido em 2026-12-02) e [`main.ts`](../../web/src/main.ts), além do
 `world_gen`. Há ainda `MAP { X0, Z0, W, H }` em
 [`types.ts`](../../web/src/types.ts), consumido por
-[`data.ts`](../../web/src/data.ts), [`oclusao_view.ts`](../../web/src/oclusao_view.ts)
+`data.ts` (removido em 2026-12-02), [`oclusao_view.ts`](../../web/src/oclusao_view.ts)
 e [`world.ts`](../../web/src/world.ts). Com janela, **nenhuma das duas pode
 continuar fixa**: a origem e o tamanho vêm do `ChunkManager`; o
 `superficie.json` (origem do splat) acompanha. É encanamento, mas é o item que

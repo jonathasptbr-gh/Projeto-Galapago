@@ -3,29 +3,26 @@ import { CameraRig } from './controls';
 import { Hud } from './hud';
 import { Overlays } from './overlays';
 import { PathView, comprimentoTraco, pontoEm } from './path_view';
-import { WaterView } from './water_view';
 import { Pipeline } from './render';
-import { buildWorld, type World } from './world';
+import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
 import { atualizarOclusao } from './oclusao_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
-import { loadCena } from './data';
-import type { Cena, Mundo as MundoDados } from './types';
 import { Adversario } from './sim/adversario';
 import { type Alvo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
 import { traduzir } from './sim/comandos';
 import { fatorSensibilidade, Gestos, type EventoGesto } from './sim/gestos';
-import { Mundo, type Terrenos } from './sim/mundo';
-import { aguaMapa, ALTURA_NIVEL, X0, Z0 } from './sim/natureza';
+import type { Mundo, Terrenos } from './sim/mundo';
+import { type aguaMapa, ALTURA_NIVEL, X0, Z0 } from './sim/natureza';
 import { passoTraco } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { distanciaMinimaCameraAuto } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
-import { Superficie, type CopaCenario } from './sim/superficie';
+import type { Superficie } from './sim/superficie';
 import type { MapaGerado } from './sim/mapa/janela';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
 import { direcaoMaisProxima, GerenciadorJanela } from './sim/mapa/gerenciador';
@@ -55,7 +52,6 @@ import calendarioJson from './data/calendario.json';
 import climaJson from './data/clima.json';
 import particulasJson from './data/particulas.json';
 import terrenosJson from './data/terrenos.json';
-import superficieJson from './data/superficie.json';
 
 const FIXED = 1 / 60;
 const PX = 32;
@@ -65,13 +61,10 @@ const PASSO_SUPERFICIE = 0.1;
 // tem raio 0,26 (JSON): 0,30 ainda sobrepõe os carimbos, mas cada um é pequeno
 // o bastante para a pegada ficar DISCRETA em vez de virar uma mancha larga.
 const CARIMBO_PISADA = 0.3;
-// A cena detalhada do Godot tem o topo do solo em y=0 (o mundo da sim usa
-// níveis, mas o export já está no espaço visual local).
+// Altura de reserva do chão (y=0) enquanto a janela procedural ainda não existe;
+// com a janela, `alturaChaoEm` usa o nível de cada célula.
 const GROUND_Y = 0;
 const TERRENOS = terrenosJson as unknown as Terrenos;
-const busca = new URLSearchParams(location.search);
-/** Caminho antigo (cena exportada) só a pedido: `?mundo=antigo`. */
-const mundoAntigo = busca.get('mundo') === 'antigo';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const bar = document.getElementById('bar') as HTMLElement;
@@ -90,7 +83,6 @@ const hud = new Hud({
 });
 pipeline.setOutline(false);
 
-let cena: Cena | null = null;
 let world: World | null = null;
 let cenaJanela: CenaJanela | null = null;
 let mundo: Mundo | null = null;
@@ -150,8 +142,8 @@ const PREFETCH_DISTANCIA = 40;
 const PREFETCH_ORCAMENTO_MS = 5;
 /**
  * Canto de MUNDO da janela: o `main` soma isto às posições locais (px) da
- * `Mundo`. No caminho antigo vale o canto fixo do mapa NATUREZA; no novo, a
- * origem do `GerenciadorJanela` e ela muda a cada deslocamento.
+ * `Mundo`: a origem do `GerenciadorJanela`, que muda a cada deslocamento. O
+ * valor inicial (canto do mapa NATUREZA) só vale até o boot da janela.
  */
 let origemMundo: Vec2 = { x: X0, y: Z0 };
 let corpo: Corpo | null = null;
@@ -169,7 +161,6 @@ let ultimoCarimbo: Vec2 | null = null;
 const posAnterior: Vec2 = { x: 0, y: 0 };
 /** Velocidade da marcha suavizada (px/s): o passo fixo não cai todo quadro. */
 let velMarcha = 0;
-let waterView: WaterView | null = null;
 let pathView: PathView | null = null;
 let advView: THREE.Group | null = null;
 let advMat: THREE.MeshStandardMaterial | null = null;
@@ -322,8 +313,8 @@ function paraCena(q: Vec2): { x: number; z: number } {
 }
 
 /**
- * Altura do chão em unidades de MUNDO. No caminho antigo o topo do mapa está em
- * y=0 (o export do Godot); na janela procedural cada célula tem o seu nível.
+ * Altura do chão em unidades de MUNDO: na janela procedural cada célula tem o
+ * seu nível (antes da janela existir, `GROUND_Y`).
  */
 /** Quantas células da borda da `Mundo` ainda deixam o shift adiado. */
 const BORDA_ESPERA_CELULAS = 2;
@@ -481,7 +472,9 @@ function snapshot(): string {
       build: BUILD,
       gerado_em: now,
       fps: Number(lastFps.toFixed(1)),
-      cena: cena ? 'detalhada' : 'chunks',
+      // Mantido no relatório por compatibilidade: desde a remoção do mundo
+      // antigo (2026-12-02) o único valor é 'chunks'.
+      cena: 'chunks',
       debug: {
         fps: Number(lastFps.toFixed(1)),
         triangulos: pipeline.getStats().triangles,
@@ -585,7 +578,7 @@ function processar(evs: EventoGesto[]): void {
  */
 function alturaCaminho(l: { x: number; z: number }): number {
   // O `PathView` soma +0,09 ao valor; a base do terreno entra aqui para o
-  // caminho não ficar enterrado no mundo em chunks (no antigo a base é 0).
+  // caminho não ficar enterrado no mundo em chunks.
   const base = alturaChaoEm(l);
   return base + (superficie ? 0.02 + 0.26 * superficie.amostrar(l.x, l.z).neve : 0);
 }
@@ -898,7 +891,7 @@ function atualizarPrefetch(): void {
  * a troca só APLICA o conteúdo. Fallback: reconstrói tudo aqui, como na F6.
  */
 function atualizarJanela(): void {
-  if (mundoAntigo || !gerente || !corpo || !adv || !world) return;
+  if (!gerente || !corpo || !adv || !world) return;
   if (!mapaJanela) return;
   const inicioTroca = performance.now();
   const localX = corpo.pos.x / PX;
@@ -1360,7 +1353,6 @@ function loop(now: number): void {
     aguaAcc -= 1 / 30;
     passosAgua++;
   }
-  if (agua && waterView) waterView.update(agua, time);
 
   livePath();
   syncViews(dt);
@@ -1598,9 +1590,8 @@ function ligarEntradas(): void {
 
 /**
  * Sistemas que NÃO dependem da cena: clima, céu, partículas, vento, HUD, gestos,
- * overlays e o laço. Os dois caminhos (cena exportada e janela procedural)
- * entregam `world`, `mundo`, `corpo`, `adv`, `alvos` e `superficie`; daqui para
- * frente é o mesmo jogo.
+ * overlays e o laço. O boot da janela procedural entrega `world`, `mundo`,
+ * `corpo`, `adv`, `alvos` e `superficie`; daqui para frente é o jogo.
  */
 function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: number }[]): void {
   if (!world || !mundo || !corpo || !adv) return;
@@ -1701,14 +1692,15 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     get semente() {
       return gerente?.semente ?? null;
     },
-    get mundoModo() {
-      return mundoAntigo ? 'antigo' : 'chunks';
-    },
+    // `mundoModo`, `modo` e `cena` ficam por compatibilidade com quem lê o
+    // estado e o log: desde a remoção do mundo antigo (2026-12-02) o único
+    // valor é 'chunks'.
+    mundoModo: 'chunks',
   };
   document.getElementById('loading')?.classList.add('off');
   console.log('GALAPAGO_PORT_READY', {
-    modo: mundoAntigo ? 'antigo' : 'chunks',
-    cena: cena ? 'detalhada' : 'chunks',
+    modo: 'chunks',
+    cena: 'chunks',
     start: corpo.pos,
     alvos: alvos.length,
     origem: origemMundo,
@@ -1717,50 +1709,11 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   requestAnimationFrame(loop);
 }
 
-/** Caminho ANTIGO (`?mundo=antigo`): cena exportada do Godot + `buildWorld`. */
-async function bootCenaExportada(): Promise<void> {
-  cena = await loadCena();
-  world = await buildWorld(scene, cena);
-  mundo = Mundo.criar(cena.mundo as unknown as MundoDados, TERRENOS);
-  origemMundo = { x: X0, y: Z0 };
-  // Superfície do chão (C4): as copas da cena dão a exposição estática da
-  // neve (sob copa acumula menos) e a grade nasce na mesma resolução do
-  // splat. O campo `copa` da cena está em px (46), então o raio em unidades
-  // é (copa/32)/2, com 15% de folga na borda.
-  const copas: CopaCenario[] = [];
-  for (const o of mundo.objetos) {
-    if (o.tipo !== 'arvore') continue;
-    const copa = Number((o as { copa?: number }).copa ?? 0);
-    if (!(copa > 0)) continue;
-    copas.push({
-      x: X0 + o.celula[0] + 0.5,
-      z: Z0 + o.celula[1] + 0.5,
-      raio: (copa / PX / 2) * 1.15,
-    });
-  }
-  superficie = new Superficie(superficieJson as never, {
-    largura: mundo.largura,
-    altura: mundo.alturaGrade,
-    celulas: mundo.celulas,
-    copas,
-  });
-  corpo = new Corpo(acoesJson as unknown as Defs);
-  const inicio = mundo.centro({ x: cena.mundo.inicio[0], y: cena.mundo.inicio[1] });
-  corpo.pos = { ...inicio };
-  adv = new Adversario(7, { x: 0, y: 0, w: 46 * PX, h: 62 * PX }, adversarioJson as never);
-  const ac = cena.mundo.adversarios?.[0]?.celula ?? [20, 20];
-  adv.pos = mundo.centro({ x: ac[0], y: ac[1] });
-  alvos = montarAlvos(cena.mundo.objetos ?? [], [adv], mundo);
-  agua = aguaMapa(aguaJson as never);
-  waterView = new WaterView(scene, agua, X0, Z0);
-  // A cena detalhada já traz o riacho desenhado; o campo de água fica só na sim.
-  waterView.mesh.visible = false;
-  iniciarSistemas();
-}
-
 /**
- * Caminho NOVO (padrão): mundo procedural em chunks. A semente e o canto vêm da
- * URL; o selo mundial escolhe o início e o resto é a janela + `Mundo` + cena.
+ * Boot do mundo procedural em chunks — o caminho único desde 2026-12-02, quando
+ * o mundo antigo (`?mundo=antigo`, cena exportada do Godot) foi removido. A
+ * semente e o canto vêm da URL; o selo mundial escolhe o início e o resto é a
+ * janela + `Mundo` + cena.
  */
 async function bootJanela(): Promise<void> {
   const semente = sementeDaBusca(location.search);
@@ -1800,8 +1753,7 @@ async function boot(): Promise<void> {
   ligarEntradas();
   criarPainelDebug();
   try {
-    if (mundoAntigo) await bootCenaExportada();
-    else await bootJanela();
+    await bootJanela();
   } catch (err) {
     console.error(err);
     const el = document.getElementById('loading');

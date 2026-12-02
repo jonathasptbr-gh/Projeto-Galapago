@@ -406,7 +406,10 @@ function construirAgua(scene: THREE.Scene): { uniforms: { uTime: { value: number
 
 // --- caminho ---------------------------------------------------------------
 
-/** Cópia enxuta do `makePath` de `world.ts`, com o y do chão gerado (0.47). */
+/**
+ * Cópia enxuta do `makePath` que existia em `world.ts` (saiu com o mundo antigo
+ * em 2026-12-02), com o y do chão gerado (0.47).
+ */
 function makePath(scene: THREE.Scene): PathRibbon {
   const MAX = 256;
   const positions = new Float32Array(MAX * 2 * 3);
@@ -833,7 +836,10 @@ export function construirMata(
 
 // --- lobo ------------------------------------------------------------------
 
-/** Cópia do `loadWolf` de `world.ts`, recebendo o início e o chão do mundo gerado. */
+/**
+ * Cópia do `loadWolf` que existia em `world.ts` (saiu com o mundo antigo em
+ * 2026-12-02), recebendo o início e o chão do mundo gerado. É o lobo do jogo.
+ */
 export async function carregarLobo(
   scene: THREE.Scene,
   x: number,
@@ -874,7 +880,7 @@ export async function carregarLobo(
     if (current) current.crossFadeTo(next, 0.18, false);
     current = next;
   };
-  // Mesma marcha do `world.ts`: o clipe acompanha a velocidade real do corpo.
+  // Marcha: o clipe acompanha a velocidade real do corpo.
   let marcha = 1;
   const setMarcha = (fator: number) => {
     marcha = Number.isFinite(fator) && fator > 0 ? Math.min(2.5, Math.max(0.25, fator)) : 1;
@@ -893,8 +899,9 @@ export async function carregarLobo(
 
 /**
  * Monta a cena inteira a partir da sim. Interface compatível com `World` de
- * `world.ts`: o `main` novo pode trocar `buildWorld(scene, cena)` por
- * `buildWorldGenerated(scene, mundo)` sem mudar o laço.
+ * `world.ts` (o contrato que a cena antiga do `cena.json` também cumpria até
+ * ser removida, em 2026-12-02). Hoje o `main` monta a janela em chunks
+ * (`mundo_chunks.ts`) e não chama esta função.
  */
 export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Promise<World> {
   scene.background = new THREE.Color('#9fd3e6');

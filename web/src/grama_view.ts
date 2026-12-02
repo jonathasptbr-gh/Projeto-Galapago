@@ -93,7 +93,7 @@ export interface Grama {
   /** Liga/desliga flor e troca a paleta da estação. */
   atualizar(estacao: number, clima: EstadoClima | null): void;
   /**
-   * Uniformes vivos. O `world.ts` religa `uVentoTime/uVentoDir/uVentoForca`
+   * Uniformes vivos. A cena (`mundo_chunks.ts`) religa `uVentoTime/uVentoDir/uVentoForca`
    * nos MESMOS objetos do vento das árvores: a grama balança junto com a copa.
    */
   uniforms: Record<string, THREE.IUniform>;
@@ -666,7 +666,7 @@ export function criarSistemaGrama(
     tDetalhe: chao.tDetalhe ?? { value: null },
     uChaoOrigem: chao.uChaoOrigem ?? { value: new THREE.Vector2(0, 0) },
     uChaoTam: chao.uChaoTam ?? { value: new THREE.Vector2(LARGURA, ALTURA) },
-    // Vento: o `world.ts` troca estes três pelos objetos do vento das árvores.
+    // Vento: a cena (`mundo_chunks.ts`) troca estes três pelos objetos do vento das árvores.
     uVentoTime: { value: 0 },
     uVentoDir: { value: new THREE.Vector2(1, 0.18).normalize() },
     uVentoForca: { value: 0.38 },

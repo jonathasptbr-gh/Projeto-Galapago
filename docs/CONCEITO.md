@@ -11,8 +11,11 @@
 >
 > **Nota de estado (2026-12-02):** o código Godot foi removido do repositório
 > no mesmo dia 2026-11-29; a referência que restou são os assets exportados e
-> o histórico ([WEB](<WEB.md>)). Isso não declara paridade nem altera nenhuma
-> decisão de design deste documento.
+> o histórico ([WEB](<WEB.md>)). Em 2026-12-02, por decisão do operador, o
+> mundo antigo (`?mundo=antigo`, cena exportada `cena.json`) também saiu: dos
+> assets exportados ficam a flora detalhada (`flora.json`, agora o asset-fonte
+> dela) e o `Lobo.glb`, e o jogo tem um caminho só, o mundo em chunks. Isso não
+> declara paridade nem altera nenhuma decisão de design deste documento.
 
 ## 1. Premissa e estrutura narrativa
 

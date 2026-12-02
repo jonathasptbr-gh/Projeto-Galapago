@@ -13,9 +13,11 @@
 - APK Godot v0.39.0 media ~36 FPS andando em 1440×3120; não é comparação
   apples-to-apples.
 - Na data dessa medição, o `main` web usava `world.ts` + `cena.json`. **Estado
-  em 2026-12-02 (base `4c17907`):** o padrão é o mundo procedural em chunks e
-  `cena.json` fica em `?mundo=antigo` ([WEB](<WEB.md>)). A medição acima **não**
-  descreve o caminho padrão atual; não há medição equivalente registrada dele.
+  em 2026-12-02 (base `4c17907`):** o mundo procedural em chunks é o caminho
+  único; `cena.json` e `?mundo=antigo` foram removidos em 2026-12-02 por
+  decisão do operador ([WEB](<WEB.md>)). A medição acima **não** descreve o
+  jogo atual nem pode mais ser repetida no app; não há medição equivalente
+  registrada do mundo em chunks.
 - **Aplicação das decisões do P25 à web:** a qualidade visual como condição
   de qualquer otimização continua valendo para a web (está no
   [contrato](<../AGENTS.md>)). As escolhas específicas registradas abaixo

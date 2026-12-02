@@ -14,7 +14,7 @@ import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
  *
  * Detalhes que importam:
  *
- * - **Encadeia o patch anterior**: o `barkMat` do `world.ts` já tem o patch de
+ * - **Encadeia o patch anterior**: a casca do `makeBarkMaterial` (`world.ts`) já tem o patch de
  *   vento (`casca-vento`). O `onBeforeCompile` de antes roda primeiro e a
  *   assinatura de programa é preservada como prefixo — sem isso os dois
  *   materiais dividiriam o mesmo programa em cache.

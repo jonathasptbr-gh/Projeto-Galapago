@@ -3,8 +3,12 @@
 > **Nota de estado · 2026-12-02 (base `4c17907`):** plano/registro do port de
 > 2026-11-29, não roteiro de execução atual. O Godot já foi removido como
 > engine/produto; as condições de aposentadoria da seção 7 e os estados
-> “nesta sessão”, “quase” e “depois” abaixo são históricos. A web abre em chunks;
-> a cena exportada foi preservada em `?mundo=antigo`. Execução e estado técnico
+> “nesta sessão”, “quase” e “depois” abaixo são históricos. A web abre em chunks,
+> o caminho único: a cena exportada (`cena.json`, `?mundo=antigo`) foi removida
+> em 2026-12-02 por decisão do operador, e a flora detalhada (`flora.json`) é
+> agora o asset-fonte; as menções ao `cena.json` abaixo são do plano original
+> (a fonte sai do histórico do git: `git show 4c17907:web/public/data/cena.json`).
+> Execução e estado técnico
 > atual: [WEB](<WEB.md>). Preservam-se o escopo do porte e as decisões do
 > operador; remoção do Godot, exportação da cena e testes verdes **não provam
 > paridade visual integral aceita**. A expressão “garante paridade visual” do

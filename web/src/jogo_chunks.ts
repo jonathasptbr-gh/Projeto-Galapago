@@ -5,9 +5,10 @@
  * de andar é a `Mundo` (mesma colisão de água/falésia do jogo) e a janela anda
  * pelo `GerenciadorJanela`, rebaseando o ator quando o chunk muda.
  *
- * É uma página separada: o jogo atual (cena exportada + clima + gestos) segue
- * intacto. O que esta fatia prova é o laço mundo -> colisão -> ator -> câmera ->
- * streaming; a integração no `main` é a próxima etapa.
+ * É uma página separada: na época (F5) o jogo ainda era a cena exportada +
+ * clima + gestos. O que esta fatia prova é o laço mundo -> colisão -> ator ->
+ * câmera -> streaming; a integração no `main` veio na F6, e a cena exportada
+ * (`?mundo=antigo`) foi removida em 2026-12-02.
  */
 
 import * as THREE from 'three';

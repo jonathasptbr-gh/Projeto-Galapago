@@ -42,12 +42,13 @@ não comprovam aceite visual nem desempenho. Qual revisão o site serve:
 `tools/estado.sh --ci` (detalhes no [guia web](<docs/WEB.md#como-provar-o-que-está-publicado>)).
 
 **Estado técnico em 2026-12-02 (base `4c17907`):** o jogo abre no mundo procedural
-em chunks; `?mundo=antigo` seleciona a cena exportada. Isso descreve a integração
-no código, não declara paridade visual ou garantia completa do jogo.
+em chunks, o único caminho: o mundo antigo (`?mundo=antigo`, cena exportada
+`cena.json`) foi removido em 2026-12-02 por decisão do operador. Isso descreve a
+integração no código, não declara paridade visual ou garantia completa do jogo.
 
 O build Godot 4.7.2 (v0.48.1) foi **removido** como produto e como código. A
-cena detalhada exportada (`web/public/data/cena.json`) e o `Lobo.glb` continuam
-como assets visuais; os documentos Godot que restaram em `docs/` são
-**históricos** e estão marcados como tal.
+flora detalhada (`web/public/data/flora.json`, agora o asset-fonte dela) e o
+`Lobo.glb` continuam como assets visuais; os documentos Godot que restaram em
+`docs/` são **históricos** e estão marcados como tal.
 
 Todos os direitos reservados.
