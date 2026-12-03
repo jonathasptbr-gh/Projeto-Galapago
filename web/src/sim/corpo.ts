@@ -46,7 +46,7 @@ import {
   wrapPi,
 } from './vec';
 import { Rng } from './rng';
-import { type Camada, type Mundo, SUBSOLO, SUPERFICIE } from './mundo';
+import { type Camada, type Mundo, REGRA_RELEVO, SUBSOLO, SUPERFICIE } from './mundo';
 import {
   arcosPontos,
   comprimento,
@@ -1525,7 +1525,9 @@ export class Corpo {
             (p2.x !== pc.x || p2.y !== pc.y) &&
             mundo.andavel(p2, this.camada) &&
             mundo.bloqueio(p2, this.camada) === '' &&
-            (mundo.relevo ? mundo.nivelEm(q2) : mundo.altura(p2)) <= h0 + 1.01
+            (mundo.relevo
+              ? mundo.alturaEm(q2) <= mundo.alturaEm(base) + REGRA_RELEVO.puloSobe + 1e-6
+              : mundo.altura(p2) <= h0 + 1.01)
           ) {
             this._iniciarPulo();
             this.eventos.push('pulo:auto');

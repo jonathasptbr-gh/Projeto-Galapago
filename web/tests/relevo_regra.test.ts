@@ -43,7 +43,7 @@ function rodar(c: Corpo, m: Mundo, s: number): string[] {
 
 describe('T3 — regra por inclinação (mapa com relevo)', () => {
   it('a regra lê os números do JSON (D2/D3) e o nível vale 0,4 u', () => {
-    expect(REGRA_RELEVO).toEqual({ andarMaxGraus: 45, lentoDeGraus: 35, fatorLento: 0.5, puloSobe: 0.4 });
+    expect(REGRA_RELEVO).toEqual({ andarMaxGraus: 45, lentoDeGraus: 35, fatorLento: 0.5, puloSobe: 0.8 });
     expect(UNIDADE_NIVEL).toBe(ALTURA_NIVEL);
   });
 
@@ -112,10 +112,10 @@ describe('T3 — regra por inclinação (mapa com relevo)', () => {
     expect(ingreme).toBeGreaterThan(plano * 0.45);
   });
 
-  it('pouso do pulo (D3): até 0,4 u acima; descer, qualquer altura', () => {
-    const m = mundoCom((x) => (x < 5 ? 0.4 : x < 9 ? 0.75 : 0.9));
-    expect(m.pousoValido(v2(48, 48), v2(200, 48), SUPERFICIE)).toBe(true); // +0,35
-    expect(m.pousoValido(v2(48, 48), v2(330, 48), SUPERFICIE)).toBe(false); // +0,5
+  it('pouso do pulo (D3, 0,8 u desde a T4): até 0,8 u acima; descer, qualquer altura', () => {
+    const m = mundoCom((x) => (x < 5 ? 0.4 : x < 9 ? 1.1 : 1.4));
+    expect(m.pousoValido(v2(48, 48), v2(200, 48), SUPERFICIE)).toBe(true); // +0,7
+    expect(m.pousoValido(v2(48, 48), v2(330, 48), SUPERFICIE)).toBe(false); // +1,0
     expect(m.pousoValido(v2(330, 48), v2(48, 48), SUPERFICIE)).toBe(true); // desce
   });
 
@@ -130,8 +130,19 @@ describe('T3 — regra por inclinação (mapa com relevo)', () => {
     expect(c.pos.x).toBeGreaterThan(200);
   });
 
+  it('pulo automático SOBE o ressalto de 0,6 u que não dá para andar (D3: 0,8 u)', () => {
+    const m = mundoCom((x) => (x <= 5 ? 0.4 : x >= 5.5 ? 1.0 : 0.4 + (x - 5) * 1.2));
+    expect(m.caminhoLivre(v2(100, 48), v2(300, 48), SUPERFICIE)).toBe(false);
+    const c = corpoEm(100);
+    c.puloAuto = true;
+    c.comandar({ acao: 'mover', pontos: [v2(360, 48)] }, m, []);
+    const evs = rodar(c, m, 5);
+    expect(evs).toContain('pulo:auto');
+    expect(c.pos.x).toBeGreaterThan(200);
+  });
+
   it('pulo automático NÃO sobe falésia mais alta que o pulo; desligado, para na beira', () => {
-    const subida = (x: number): number => (x <= 5 ? 0.4 : x >= 5.5 ? 1.2 : 0.4 + (x - 5) * 1.6);
+    const subida = (x: number): number => (x <= 5 ? 0.4 : x >= 5.5 ? 1.6 : 0.4 + (x - 5) * 2.4);
     const m = mundoCom(subida);
     const c = corpoEm(48);
     c.puloAuto = true;

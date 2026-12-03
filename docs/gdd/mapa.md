@@ -34,10 +34,9 @@ duas primeiras regras viram de inclinação, em `web/src/sim/mundo.ts`
   metade. Chão mais íngreme que 45° é **falésia**: não se entra nela de lado
   nenhum (nem em zigue-zague pela curva de nível); quem já está nela só sai
   descendo ou pela curva de nível. O degrau entre células deixou de contar.
-- **PULAR** pousa até **0,4 unidade acima** (um nível antigo) — descer,
-  qualquer altura — e nunca na falésia. Com a malha de 0,5 unidade, toda falésia
-  sobe mais de 0,5 em meio passo: o pulo automático hoje só **desce** paredões
-  (e cruza água); subir um paredão pede pulo maior (decisão D3).
+- **PULAR** pousa até **0,8 unidade acima** (dois níveis antigos; aumentado
+  pelo operador na T4) — descer, qualquer altura — e nunca na falésia. O pulo
+  automático sobe ressaltos de até 0,8, desce paredões e cruza água.
 - Água, rocha e tronco continuam barrando por célula; escavar e o subsolo não
   mudam. Os mapas de teste por símbolo (`^`, `/`, `q`) seguem a regra por nível.
 

@@ -14,8 +14,9 @@
 > **T2 autorizada e entregue no mesmo dia** (terreno contínuo e fronteiras
 > orgânicas no jogo, regra intacta); estado em [§11](#11-estado-da-t2--2026-12-03).
 > **T3 autorizada e entregue no mesmo dia**, com a sombra do terreno (D5);
-> estado em [§12](#12-estado-da-t3-e-da-sombra--2026-12-03). T4–T6 continuam sem
-> autorização.
+> estado em [§12](#12-estado-da-t3-e-da-sombra--2026-12-03). **T4 autorizada e
+> entregue no mesmo dia**, com o pulo em 0,8 u; estado em
+> [§13](#13-estado-da-t4--2026-12-03). T5–T6 continuam sem autorização.
 
 ## Em um minuto
 
@@ -230,7 +231,7 @@ lê achatado — ligar tem custo de passe de sombra (decisão D5).
 | **T1 — campo e níveis** | `relevo.ts` + `niveis.ts` puros, chunk com grade de vértices e pesos por vértice; prévia em `relevo.html`; **jogo inalterado** (✔ 2026-12-03, §10) | emenda de vértices (10 mil pares), determinismo, histogramas de altura/inclinação, custo por chunk medido |
 | **T2 — visual orgânico** (✔ 2026-12-03, §11) | malha heightfield, material por pesos, costa por interseção, grama/flora/POI/trilha/lobo/câmera em `alturaEm`; **amplitude de hoje** e regra de hoje (níveis por célula, diferença visual ≤ meio passo) | aceite no aparelho: sem degrau, sem fronteira reta (A1, A2, A4); FPS e triângulos no relatório |
 | **T3 — regra por inclinação** (✔ 2026-12-03, §12) | `Mundo`/`corpo`/adversário no campo; pulo automático por ressalto | suíte antiga verde nos presets; testes novos de encosta, ressalto e pouso; jogo plano se comporta igual |
-| **T4 — morros de verdade** | perfil com a escala de D1; rocha por encosta; árvore fora de encosta íngreme; início e alcance (≥ 95% da terra da janela alcançável); câmera anti-oclusão; sombra conforme D5 | calibração A3 + aceite visual e de jogo no aparelho |
+| **T4 — morros de verdade** (✔ 2026-12-03, §13) | perfil com a escala de D1; rocha por encosta; árvore fora de encosta íngreme; início e alcance (≥ 95% da terra da janela alcançável); câmera anti-oclusão; sombra conforme D5 | calibração A3 + aceite visual e de jogo no aparelho |
 | **T5 — água no relevo** | `Agua` no campo; mar como nível; corpos d'água fixos (lago/rio) como selos | chuva/bola escorrem e param no vale (teste de conservação + caso de encosta) |
 | **T6 — edição do relevo** | `delta` no campo, refazer só o chunk sujo, edições no save | cratera/aterro persistem na troca de janela e no save |
 
@@ -275,8 +276,8 @@ T1+T2 resolvem o ponto 1; T3+T4 o ponto 2; T5 é a ponte para rios, lagos e
    altura de mundo; o lobo tem ~1,4 u de comprimento).
 2. **D2 — encosta.** ✔ Recomendação aceita: anda até 35°; 35–45° anda mais devagar;
    acima de 45° é falésia (bloqueia).
-3. **D3 — pulo.** ✔ Mantida a subida de 0,4 u (um nível antigo); aumentar
-   (ex.: 0,8 u) só com nova decisão.
+3. **D3 — pulo.** ✔ Primeiro mantida em 0,4 u; **aumentada para 0,8 u** pelo
+   operador na T4 (com 0,4 nenhuma falésia da malha era escalável).
 4. **D4 — morro na frente da câmera.** ✔ Recomendação aceita: a câmera sobe/aproxima
    (3.7 a); silhueta só se faltar.
 5. **D5 — sombra do terreno.** ✔ **Ligada** (operador, 2026-12-03, junto com a
@@ -433,3 +434,35 @@ pulo; pulo automático desce o paredão e segue, e não sobe o que passa de 0,4 
 mapa sem relevo na regra antiga; na janela do jogo a regra lê o mesmo relevo do
 desenho. A suíte antiga inteira continua verde (presets por nível). A
 inclinação passou a ser calculada sem alocação (a regra consulta a cada 4 px).
+
+## 13. Estado da T4 — 2026-12-03
+
+Base `028ce87` (T3 publicada). O jogo passa a ter os morros da D1.
+
+| peça | onde | o que mudou |
+|---|---|---|
+| perfil | [`relevo.json`](../../dados/relevo.json) `perfis.jogo` | a curva de `morros` (planície até ~1 u, colinas 2–5, serras 6–10, teto 12), **sem warp** e com o mesmo deslocamento −0,5: a costa e o centro de cada célula continuam na elevação da regra (o nível por célula fica como rótulo de regra; a altura em unidades é a do relevo) |
+| pulo | `regra.pulo_sobe` 0,8 | D3 aumentado: o pulo automático sobe ressalto de até 0,8 u; a continuação depois do pouso é medida em unidades (`corpo._tentarPuloAuto`) |
+| rocha | [`terreno_relevo_view.ts`](../../web/src/terreno_relevo_view.ts) | a encosta põe rocha no fragmento: de 22° a 32° (normal suave do chão) a rocha cresce até dominar, em qualquer bioma; a serra (bioma montanha) já era rocha |
+| árvores | [`vegetacao.ts`](../../web/src/sim/mapa/vegetacao.ts) | nenhuma árvore em encosta acima de 30° no ponto do tronco (`inclinacaoJogoEm`, cálculo direto: a mesma árvore em qualquer janela) |
+| câmera | [`camera3d.ts`](../../web/src/sim/camera3d.ts) `pitchSemOclusao`, [`controls.ts`](../../web/src/controls.ts), [`main.ts`](../../web/src/main.ts) | D4: o chão ao longo do eixo de visão (até 24 u para trás do animal, passo 0,5) acima do raio deixa a câmera mais íngreme só o necessário (margem 0,35, limite 82°); sobe depressa, volta devagar |
+| sombra | (T3) | o relevo já projeta sombra |
+
+**Medido** (amostra de 64 chunks espalhados, semente padrão; e três janelas):
+terreno de −7 a 9,9 u; acima de 2 u em ~34% da área; encosta abaixo de 15° em
+~90% da terra, 15–35° em ~9,5%, falésia (> 45°) praticamente nenhuma — morro
+andável, não paredão. Início em terra andável e fora de falésia; da célula de
+início se alcança andando ≥ 98,9% da terra da janela (100% em cinco de seis
+janelas medidas; o que falta é separado por água).
+
+**Verificação.** [`relevo_morros.test`](../../web/tests/relevo_morros.test.ts)
+(escala e encosta, início e alcance ≥ 95% em três janelas, árvores ≤ 30°,
+inclinação direta = do campo, rocha no patch antes da cor, câmera: plano não
+mexe, morro atrás sobe e o raio passa, morro na frente não, paredão no limite);
+[`relevo_regra.test`](../../web/tests/relevo_regra.test.ts) com o pulo de 0,8
+(sobe 0,6, não sobe 1,2). Shader do chão revalidado com `glslangValidator`.
+
+**Limites.** Sem aceite visual nem FPS no aparelho. POI (disco de clareira) em
+encosta fica plano na altura do centro. As páginas de debug antigas seguem no
+modelo por nível. T5 (água no relevo: chuva e bola escorrendo até o vale,
+lagos e rios) e T6 (edição do relevo) sem autorização.

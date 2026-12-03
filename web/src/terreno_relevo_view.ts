@@ -38,6 +38,12 @@ export const BORDA_PADRAO = {
   ruido: 0.5,
   /** Largura da mistura depois de afiar (em unidades de peso). */
   faixa: 0.15,
+  /**
+   * Rocha pela ENCOSTA (T4), em graus: a partir do primeiro a rocha começa a
+   * aparecer em qualquer bioma; no segundo ela domina. É o que faz a serra ler
+   * como serra e não como gramado inclinado.
+   */
+  rochaEncosta: [22, 32] as [number, number],
 };
 
 // Temporárias dos laços (sem lixo por vértice).
@@ -127,6 +133,7 @@ uniform vec2 uBordaEscala;
 uniform float uBordaRuido;
 uniform float uBordaFaixa;
 uniform float uMarY;
+uniform vec2 uRochaNormalY;
 varying vec4 vPesosBioma;
 varying float vRelevoY;
 `;
@@ -141,6 +148,11 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
       {
         vec4 pesoBase = vPesosBioma / max(dot(vPesosBioma, vec4(1.0)), 1e-4);
+        // Rocha pela encosta: a normal suave do chão (a do vértice) decide;
+        // uRochaNormalY = (cos do ângulo cheio, cos do ângulo de início).
+        float rochaEncosta = 1.0 - smoothstep(uRochaNormalY.x, uRochaNormalY.y, normalize(vChaoNormal).y);
+        pesoBase.y = max(pesoBase.y, rochaEncosta);
+        pesoBase /= max(dot(pesoBase, vec4(1.0)), 1e-4);
         float rb1 = texture2D(tDetalhe, vChaoXZ * uBordaEscala.x).r;
         float rb2 = texture2D(tDetalhe, vChaoXZ * uBordaEscala.y + vec2(0.37, 0.71)).r;
         vec4 relevoPeso = pesoBase + uBordaRuido * (vec4(rb1, rb2, 1.0 - rb1, 1.0 - rb2) - 0.5);
@@ -175,6 +187,12 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     uBordaRuido: { value: borda.ruido },
     uBordaFaixa: { value: Math.max(0.01, borda.faixa) },
     uMarY: { value: Y_MAR_JOGO },
+    uRochaNormalY: {
+      value: new THREE.Vector2(
+        Math.cos((Math.max(...borda.rochaEncosta) * Math.PI) / 180),
+        Math.cos((Math.min(...borda.rochaEncosta) * Math.PI) / 180),
+      ),
+    },
   };
   const anterior = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {

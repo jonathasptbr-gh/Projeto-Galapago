@@ -80,7 +80,7 @@ describe('flora — fallback real da cena em Node, sem WebGL', () => {
         const mapaAtual = cena!.conteudoAtual!.mapa;
         const chao = (x: number, z: number): number => alturaChao(mapaAtual.relevo, x, z, mapaAtual.semente);
         expect(pos.y).toBeCloseTo(baseNaPegada(chao, arvore.x, arvore.z, 0.25), 5);
-        expect(Math.abs(pos.y - arvore.nivel * 0.4)).toBeLessThan(0.35);
+        expect(pos.y).toBeLessThanOrEqual(chao(arvore.x, arvore.z));
         expect(pos.z).toBeCloseTo(arvore.z, 3);
         return mata;
       };

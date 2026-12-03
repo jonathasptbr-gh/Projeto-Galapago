@@ -18,7 +18,7 @@ import type { Mundo, Terrenos } from './sim/mundo';
 import { type aguaMapa, X0, Z0 } from './sim/natureza';
 import { passoTraco } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
-import { distanciaMinimaCameraAuto } from './sim/camera3d';
+import { distanciaMinimaCameraAuto, pitchSemOclusao } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
@@ -916,6 +916,19 @@ function syncViews(dt: number): void {
   }
   rig.elasticFollow(fx, fy, fz, dt);
   atualizarCameraAuto(dt);
+  // MORRO NÃO TAPA A CRIATURA (T4, decisão D4): se o chão entre a câmera e o
+  // animal subir acima do eixo de visão, a câmera fica mais íngreme (sobe) só o
+  // necessário; sobe depressa e volta devagar, para não pulsar no relevo.
+  const pitchLivre = pitchSemOclusao(
+    (x, z) => alturaChaoEm({ x, z }),
+    { x: local.x, y: chaoY + 0.55, z: local.y },
+    rig.yaw,
+    rig.pitch
+  );
+  const ajusteAlvo = pitchLivre - rig.pitch;
+  const kAjuste = 1 - Math.exp(-(ajusteAlvo < rig.ajustePitch ? 10 : 2.5) * Math.max(0, dt));
+  rig.ajustePitch += (ajusteAlvo - rig.ajustePitch) * kAjuste;
+  rig.updatePosition();
   // CONE DE OCLUSÃO (2026-12-01): a câmera e o animal definem o eixo; o cone
   // vai até a câmera em qualquer zoom (um sistema só, sem máscara, textura ou
   // upload). A posição vem depois do `elasticFollow`/giro para o quadro usar a

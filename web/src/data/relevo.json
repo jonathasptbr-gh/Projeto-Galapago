@@ -1,5 +1,5 @@
 {
-  "_leia": "Relevo contínuo (estudo relevo-organico). Alturas absolutas em unidades de mundo; 2 segmentos por célula = passo de 0,5. Perfis monotônicos, sem quantização. `jogo` (T2) é o perfil do jogo: sem warp, sem faixa de borda e deslocado -0,5 para o CENTRO de cada célula valer exatamente a elevação que a regra usa (amplitude de hoje, 0,4 + 2,8·h). `referencia` e `morros` são da prévia relevo.html (T1): warp de domínio e faixa de borda; `morros` calibra D1 e não está no jogo (T4). `regra` (T3, decisões D2/D3): em mapa com relevo a criatura anda por INCLINAÇÃO, não por diferença de nível entre células — passo mais íngreme que `andar_max_graus` é falésia (bloqueia nos dois sentidos); de `lento_de_graus` a `andar_max_graus` a marcha cai linearmente até `fator_lento`; o pulo pousa até `pulo_sobe` unidades acima (descer, qualquer altura). Mapa sem relevo (presets de teste) continua na regra por nível.",
+  "_leia": "Relevo contínuo (estudo relevo-organico). Alturas absolutas em unidades de mundo; 2 segmentos por célula = passo de 0,5. Perfis monotônicos, sem quantização. `jogo` é o perfil do jogo: sem warp, sem faixa de borda e deslocado -0,5 para o CENTRO de cada célula valer exatamente a elevação que a regra usa; desde a T4 tem os morros da decisão D1 (planície até ~1 u, colinas 2–5, serras 6–10, teto 12). `referencia` (amplitude da T2) e `morros` (com warp) são da prévia relevo.html. `regra` (T3/T4, decisões D2/D3): em mapa com relevo a criatura anda por INCLINAÇÃO do chão — chão mais íngreme que `andar_max_graus` é falésia (não se entra nela; quem está nela sai descendo ou pela curva de nível); de `lento_de_graus` a `andar_max_graus` a marcha cai linearmente até `fator_lento`; o pulo pousa até `pulo_sobe` unidades acima (descer, qualquer altura), nunca na falésia. Mapa sem relevo (presets de teste) continua na regra por nível.",
   "versao": 2,
   "resolucao": 2,
   "nivelMar": 0.28,
@@ -8,14 +8,14 @@
     "andar_max_graus": 45,
     "lento_de_graus": 35,
     "fator_lento": 0.5,
-    "pulo_sobe": 0.4
+    "pulo_sobe": 0.8
   },
   "perfis": {
     "jogo": {
       "warp": 0,
       "borda": 0,
       "deslocamento": -0.5,
-      "pontos": [[-1, -4], [-0.2, -1], [0, 0.28], [0.04, 0.512], [0.5, 1.8], [1, 3.2]]
+      "pontos": [[-1, -8], [-0.2, -2], [-0.05, -0.2], [0, 0.28], [0.12, 1], [0.3, 2.5], [0.5, 5], [0.7, 8], [1, 12]]
     },
     "referencia": {
       "warp": 24,

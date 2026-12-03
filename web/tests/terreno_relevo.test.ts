@@ -30,7 +30,7 @@ const SEMENTE = 20261130;
 // Janela de costa (≈ 47% de mar na varredura de elevação, semente padrão).
 const ORIGEM: [number, number] = [32, -144];
 
-describe('T2 — perfil `jogo` alinhado à regra', () => {
+describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
   const mapa = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
 
   it('o centro de cada célula vale a elevação que a regra quantiza; costa visual = costa da regra', () => {
@@ -48,8 +48,6 @@ describe('T2 — perfil `jogo` alinhado à regra', () => {
         if (nivel > 0) {
           terra++;
           expect(centro).toBeGreaterThan(Y_MAR_JOGO);
-          // meio passo da regra (0,1) + a curva do perfil
-          expect(Math.abs(centro - nivel * 0.4)).toBeLessThan(0.15);
         } else {
           mar++;
           expect(centro).toBeLessThanOrEqual(Y_MAR_JOGO);

@@ -60,6 +60,34 @@ export function alturaJogoEm(x: number, z: number, semente: number = SEMENTE_MUN
   return a * (1 - fz) + s * (fz - fx) + d * fx;
 }
 
+/**
+ * Inclinação (graus) do chão do jogo em qualquer ponto, sem campo pronto: o
+ * mesmo triângulo e as mesmas diferenças de `niveis.inclinacaoEm` (3 amostras).
+ * Independe da janela — a vegetação usa este para a mesma árvore sumir ou
+ * ficar venha de que janela vier.
+ */
+export function inclinacaoJogoEm(x: number, z: number, semente: number = SEMENTE_MUNDO): number {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) throw new RangeError('ponto não finito');
+  const r = RESOLUCAO_RELEVO;
+  const u = x * r, v = z * r;
+  const ix = Math.floor(u), iz = Math.floor(v);
+  let dx: number, dz: number;
+  if (u - ix >= v - iz) {
+    const a = amostraJogo(ix / r, iz / r, semente);
+    const b = amostraJogo((ix + 1) / r, iz / r, semente);
+    const d = amostraJogo((ix + 1) / r, (iz + 1) / r, semente);
+    dx = b - a;
+    dz = d - b;
+  } else {
+    const a = amostraJogo(ix / r, iz / r, semente);
+    const s = amostraJogo(ix / r, (iz + 1) / r, semente);
+    const d = amostraJogo((ix + 1) / r, (iz + 1) / r, semente);
+    dx = d - s;
+    dz = s - a;
+  }
+  return (Math.atan(Math.hypot(dx, dz) * r) * 180) / Math.PI;
+}
+
 /** O ponto `(x, z)` cai dentro do campo (bordas inclusas)? */
 export function dentroDoCampo(c: CampoNiveis, x: number, z: number): boolean {
   return (

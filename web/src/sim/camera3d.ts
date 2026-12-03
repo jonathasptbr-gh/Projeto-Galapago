@@ -241,3 +241,49 @@ export class Camera3DSim {
     return { x: tela.x * 0.5 + dot3(d, b.x) * s, y: tela.y * 0.5 - dot3(d, b.y) * s };
   }
 }
+
+/** Opções da câmera que não deixa o morro tapar a criatura (T4, decisão D4). */
+export interface OpcoesSemOclusao {
+  /** Folga acima do chão que o raio até o foco precisa manter (unidades). */
+  margem: number;
+  /** Até onde, para trás do foco (no plano), o chão é examinado (unidades). */
+  alcance: number;
+  /** Passo da amostra ao longo do raio (unidades). */
+  passo: number;
+  /** Pitch mais íngreme permitido (radianos, negativo = de cima). */
+  limite: number;
+}
+
+export const SEM_OCLUSAO_PADRAO: OpcoesSemOclusao = {
+  margem: 0.35,
+  alcance: 24,
+  passo: 0.5,
+  limite: (-82 * Math.PI) / 180,
+};
+
+/**
+ * O PITCH que deixa o foco à vista (T4, D4: "a câmera sobe"). A câmera é
+ * ortográfica: o que pode tapar o foco é o chão AO LONGO do eixo de visão, do
+ * foco para trás (para o lado da câmera). Com `pitch` negativo e `yaw`, o raio
+ * sobe `tan(−pitch)` por unidade andada no plano na direção (sen yaw, cos yaw).
+ * Devolve o pitch mais suave (≤ `pitch`) cujo raio passa `margem` acima de todo
+ * o chão examinado, ou o `limite`. Chão abaixo do raio: devolve o próprio
+ * `pitch` (a câmera não mexe). Puro: `chaoEm(x, z)` é a altura do chão.
+ */
+export function pitchSemOclusao(
+  chaoEm: (x: number, z: number) => number,
+  foco: Vec3,
+  yaw: number,
+  pitch: number,
+  opcoes: OpcoesSemOclusao = SEM_OCLUSAO_PADRAO
+): number {
+  const sx = Math.sin(yaw);
+  const sz = Math.cos(yaw);
+  let tanNecessaria = Math.tan(-pitch);
+  for (let s = opcoes.passo; s <= opcoes.alcance + 1e-9; s += opcoes.passo) {
+    const h = chaoEm(foco.x + sx * s, foco.z + sz * s);
+    const t = (h + opcoes.margem - foco.y) / s;
+    if (t > tanNecessaria) tanNecessaria = t;
+  }
+  return Math.max(opcoes.limite, Math.min(pitch, -Math.atan(tanNecessaria)));
+}

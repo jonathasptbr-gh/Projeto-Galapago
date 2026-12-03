@@ -7,6 +7,11 @@ export class CameraRig {
   readonly focus = new THREE.Vector3();
   yaw = 0;
   pitch = -60 * DEG;
+  /**
+   * Quanto a câmera está MAIS íngreme que o `pitch` do zoom para o morro não
+   * tapar a criatura (T4, D4). ≤ 0; o `main` o suaviza a cada quadro.
+   */
+  ajustePitch = 0;
   height = 25;
   distance = 60;
   aspect = 1;
@@ -46,7 +51,7 @@ export class CameraRig {
   }
 
   updatePosition(): void {
-    this.euler.set(this.pitch, this.yaw, 0, 'YXZ');
+    this.euler.set(this.pitch + this.ajustePitch, this.yaw, 0, 'YXZ');
     this.back.set(0, 0, 1).applyEuler(this.euler);
     this.camera.position.copy(this.focus).addScaledVector(this.back, this.distance);
     this.camera.lookAt(this.focus);

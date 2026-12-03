@@ -28,6 +28,7 @@ import {
 } from './campo';
 import type { MapaGerado } from './janela';
 import { hash2 } from './ruido';
+import { inclinacaoJogoEm } from './altura_jogo';
 
 export type Especie = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'palmeira';
 export type TipoPoi = 'inicio' | 'clareira' | 'ninho';
@@ -71,6 +72,12 @@ const TAU = Math.PI * 2;
 
 const LINHA_ARVORE = 5.5;
 const DECLIVE_ARVORE = 0.75;
+/**
+ * Encosta máxima (graus) no PONTO da árvore, no relevo contínuo do jogo (T4):
+ * acima disto o tronco ficaria pendurado no morro. O `DECLIVE_ARVORE` (por
+ * nível de célula) continua valendo junto.
+ */
+export const ENCOSTA_MAX_ARVORE = 30;
 const DECLIVE_TUFO = 0.6;
 
 const POI_GRADE = 128;
@@ -378,10 +385,12 @@ export function gerarVegetacao(
         hash2(wx, wz, SAL_ARVORE) < probabilidade
       ) {
         const especie = escolherEspecie(celula.bioma, hash2(wx, wz, SAL_ESPECIE));
-        if (especie) {
+        const ax = wx + jitter(wx, wz, SAL_ARVORE_X);
+        const az = wz + jitter(wx, wz, SAL_ARVORE_Z);
+        if (especie && inclinacaoJogoEm(ax, az, semente) <= ENCOSTA_MAX_ARVORE) {
           arvores.push({
-            x: wx + jitter(wx, wz, SAL_ARVORE_X),
-            z: wz + jitter(wx, wz, SAL_ARVORE_Z),
+            x: ax,
+            z: az,
             nivel: celula.nivel,
             especie,
             altura: 0.8 + hash2(wx, wz, SAL_ALTURA) * 0.7,

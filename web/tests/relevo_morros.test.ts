@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import superficieJson from '../src/data/superficie.json';
+import terrenosJson from '../src/data/terrenos.json';
+import { criarChao } from '../src/chao_view';
+import { comBiomasRelevo } from '../src/terreno_relevo_view';
+import { pitchSemOclusao, SEM_OCLUSAO_PADRAO } from '../src/sim/camera3d';
+import { inclinacaoEm } from '../src/sim/niveis';
+import { SUPERFICIE, type Terrenos } from '../src/sim/mundo';
+import { gerarJanela } from '../src/sim/mapa/janela';
+import { gerarChunkRelevo, medirRelevo } from '../src/sim/mapa/relevo_chunk';
+import { inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
+import { ENCOSTA_MAX_ARVORE, gerarVegetacao } from '../src/sim/mapa/vegetacao';
+import { hash2 } from '../src/sim/mapa/ruido';
+import { celulaInicial, gerarVegetacaoDaJanela, mundoDaJanela, origemDoSelo } from '../src/mundo_chunks';
+
+const SEMENTE = 20261130;
+const terrenos = terrenosJson as unknown as Terrenos;
+
+describe('T4 — morros de verdade', () => {
+  it('escala D1 e encosta D2 no perfil do jogo (amostra espalhada do mundo)', () => {
+    const chunks = [];
+    for (let cz = -48; cz < 48; cz += 12) for (let cx = -48; cx < 48; cx += 12) chunks.push(gerarChunkRelevo(cx, cz, SEMENTE, 'jogo'));
+    const m = medirRelevo(chunks);
+    // serras de 6–10 u, teto 12
+    expect(m.max).toBeGreaterThan(6);
+    expect(m.max).toBeLessThanOrEqual(12);
+    // colinas e serras ocupam parte real da terra (antes: tudo abaixo de 3 u)
+    const acima2 = m.alturas[3] + m.alturas[4] + m.alturas[5] + m.alturas[6];
+    expect(acima2 / m.amostras).toBeGreaterThan(0.2);
+    // encosta: a maior parte andável sem pressa; falésia rara
+    const [ate5, ate15, ate35, ate45, acima45] = m.inclinacoes.map((v) => v / m.terra);
+    expect(ate5 + ate15).toBeGreaterThan(0.8);
+    expect(ate35).toBeGreaterThan(0.02); // há morro de verdade
+    expect(ate45 + acima45).toBeLessThan(0.01);
+  });
+
+  it('início em terra andável e baixa; ≥ 95% da terra da janela alcançável andando', () => {
+    for (const origem of [origemDoSelo(SEMENTE), [32, -144] as [number, number], [400, 240] as [number, number]]) {
+      const mapa = gerarJanela(origem[0], origem[1], SEMENTE);
+      const mundo = mundoDaJanela(mapa, terrenos, gerarVegetacaoDaJanela(mapa));
+      const ini = celulaInicial(mapa, mundo, SEMENTE);
+      expect(mundo.andavel(ini, SUPERFICIE)).toBe(true);
+      expect(mundo.falesiaEm({ x: ini.x * 32 + 16, y: ini.y * 32 + 16 })).toBe(false);
+      const vis = new Uint8Array(80 * 80);
+      const fila = [ini.y * 80 + ini.x];
+      vis[fila[0]] = 1;
+      let terra = 0;
+      for (let z = 0; z < 80; z++) for (let x = 0; x < 80; x++) if (mundo.andavel({ x, y: z }, SUPERFICIE)) terra++;
+      for (let h = 0; h < fila.length; h++) {
+        const x = fila[h] % 80;
+        const z = (fila[h] - x) / 80;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, nz = z + dz;
+          if (nx < 0 || nz < 0 || nx >= 80 || nz >= 80) continue;
+          const j = nz * 80 + nx;
+          if (vis[j] || !mundo.andavel({ x: nx, y: nz }, SUPERFICIE)) continue;
+          if (!mundo.caminhoLivre({ x: x * 32 + 16, y: z * 32 + 16 }, { x: nx * 32 + 16, y: nz * 32 + 16 }, SUPERFICIE)) continue;
+          vis[j] = 1;
+          fila.push(j);
+        }
+      }
+      // A ilha do início pode não ser a janela toda (água separa); o relevo não pode.
+      expect(fila.length / terra, `janela ${origem}`).toBeGreaterThan(0.95);
+    }
+  });
+
+  it('árvore só em encosta de até 30°; a inclinação direta é a do campo', () => {
+    const mapa = gerarJanela(400, 240, SEMENTE);
+    const veg = gerarVegetacao(mapa, SEMENTE);
+    expect(veg.arvores.length).toBeGreaterThan(50);
+    for (const a of veg.arvores) expect(inclinacaoJogoEm(a.x, a.z, SEMENTE)).toBeLessThanOrEqual(ENCOSTA_MAX_ARVORE);
+    for (let i = 0; i < 200; i++) {
+      const x = 400 + hash2(i, 1, 3) * 80;
+      const z = 240 + hash2(i, 2, 3) * 80;
+      expect(inclinacaoJogoEm(x, z, SEMENTE)).toBeCloseTo(inclinacaoEm(mapa.relevo!, x, z), 4);
+    }
+  });
+
+  it('rocha pela encosta entra no patch, antes da cor do chão', () => {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    criarChao(mat, superficieJson);
+    const u = comBiomasRelevo(mat);
+    const v = u.uRochaNormalY.value as THREE.Vector2;
+    // cos(32°) < cos(22°): o smoothstep vai do ângulo cheio ao de início
+    expect(v.x).toBeCloseTo(Math.cos((32 * Math.PI) / 180), 9);
+    expect(v.y).toBeCloseTo(Math.cos((22 * Math.PI) / 180), 9);
+    expect(v.x).toBeLessThan(v.y);
+    const shader = {
+      uniforms: {} as Record<string, THREE.IUniform>,
+      vertexShader: THREE.ShaderLib.lambert.vertexShader,
+      fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
+    };
+    mat.onBeforeCompile(shader as never, {} as never);
+    const f = shader.fragmentShader;
+    expect(f.indexOf('rochaEncosta')).toBeGreaterThan(0);
+    expect(f.indexOf('rochaEncosta')).toBeLessThan(f.indexOf('corBioma *= luzBioma'));
+  });
+});
+
+describe('T4 — câmera não deixa o morro tapar (D4)', () => {
+  const pitch = (-35 * Math.PI) / 180;
+  const foco = { x: 0, y: 1.55, z: 0 };
+
+  it('chão plano: a câmera não mexe', () => {
+    expect(pitchSemOclusao(() => 1, foco, 0, pitch)).toBe(pitch);
+  });
+
+  it('morro atrás do foco (lado da câmera): sobe só o necessário e o raio passa', () => {
+    // yaw 0: a câmera fica para +z. Morro de 6 u a 4 u atrás.
+    const morro = (x: number, z: number): number => 1 + 5 * Math.exp(-((z - 4) ** 2 + x * x) / 4);
+    const p = pitchSemOclusao(morro, foco, 0, pitch);
+    expect(p).toBeLessThan(pitch);
+    const tan = Math.tan(-p);
+    for (let s = 0.5; s <= 24; s += 0.5) {
+      expect(morro(0, s) + SEM_OCLUSAO_PADRAO.margem - foco.y).toBeLessThanOrEqual(tan * s + 1e-9);
+    }
+    // o mesmo morro NA FRENTE (para −z) não mexe na câmera
+    expect(pitchSemOclusao((x, z) => morro(x, -z), foco, 0, pitch)).toBe(pitch);
+    // girando 180°, o morro fica na frente
+    expect(pitchSemOclusao(morro, foco, Math.PI, pitch)).toBeCloseTo(pitch, 12);
+  });
+
+  it('paredão colado: para no limite', () => {
+    const p = pitchSemOclusao((_x, z) => (z > 0.2 ? 40 : 1), foco, 0, pitch);
+    expect(p).toBeCloseTo(SEM_OCLUSAO_PADRAO.limite, 12);
+  });
+});
