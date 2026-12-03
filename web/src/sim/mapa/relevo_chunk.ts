@@ -5,7 +5,7 @@
 import { criarCampoNiveis, alturaEm, inclinacaoEm, indiceNivel, normalDoVertice, type CampoNiveis } from '../niveis';
 import { TAMANHO_CHUNK, SEMENTE_MUNDO } from './campo';
 import {
-  alturaDoPerfil, elevacaoRelevo, pesosRelevo, pesosEmBytes,
+  alturaDoPerfil, alturaProcedural, elevacaoRelevo, pesosRelevo, pesosEmBytes,
   RESOLUCAO_RELEVO, NIVEL_MAR_RELEVO, VERSAO_RELEVO, type PerfilRelevo,
 } from './relevo';
 import { gerarRegiao, type MemoChunks } from './regiao';
@@ -125,12 +125,11 @@ export function gerarChunkRelevo(
     }
   } else {
     campo = criarCampoNiveis([ox, oz], TAMANHO_CHUNK, TAMANHO_CHUNK, r, (x, z) => {
+      if (jogo) return alturaProcedural(x, z, semente, 'jogo');
       const h = elevacaoRelevo(x, z, semente, perfil);
-      if (!jogo) {
-        const ix = (x - ox) * r, iz = (z - oz) * r;
-        if (ix >= 0 && iz >= 0 && ix <= n && iz <= n) {
-          pesos.set(pesosEmBytes(pesosRelevo(x, z, h, semente)), (iz * lado + ix) * 4);
-        }
+      const ix = (x - ox) * r, iz = (z - oz) * r;
+      if (ix >= 0 && iz >= 0 && ix <= n && iz <= n) {
+        pesos.set(pesosEmBytes(pesosRelevo(x, z, h, semente)), (iz * lado + ix) * 4);
       }
       return alturaDoPerfil(h, perfil);
     });

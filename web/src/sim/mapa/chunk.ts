@@ -22,6 +22,7 @@ import {
   umidade,
 } from './campo';
 import type { Bioma } from './campo';
+import { aguaFixaEm } from './relevo';
 
 const LADO_CONTEUDO = TAMANHO_CHUNK;
 const LADO_HALO = TAMANHO_CHUNK + 2; // 18: células de mundo cx*16-1 .. cx*16+16
@@ -121,6 +122,14 @@ export function gerarChunk(cx: number, cz: number, semente: number = SEMENTE_MUN
       haloH[i] = h;
       haloNivel[i] = nivelDeJogo(h);
 
+      // O selo vive em coordenadas de mundo: a mesma célula é rio/lago no
+      // halo, no chunk isolado e em qualquer janela. Mantém h original para
+      // as cotas de bioma; a escavação visível vem do campo de relevo.
+      if (h > 0 && aguaFixaEm(x + 0.5, z + 0.5, semente)) {
+        haloNivel[i] = 0;
+        haloBioma[i] = BIOMA_OCEANO;
+        continue;
+      }
       if (h <= 0) {
         haloBioma[i] = BIOMA_OCEANO;
         continue;

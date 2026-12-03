@@ -6,7 +6,7 @@ import { alturaEm, indiceNivel } from '../src/sim/niveis';
 import { elevacao, nivelDeJogo } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { hash2 } from '../src/sim/mapa/ruido';
-import { alturaDoPerfil } from '../src/sim/mapa/relevo';
+import { alturaProcedural, aguaFixaEm } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo, regiaoDosPesos } from '../src/sim/mapa/relevo_chunk';
 import {
   Y_MAR_JOGO,
@@ -43,14 +43,16 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
         const wz = mapa.origem[1] + z;
         const h = elevacao(wx, wz, SEMENTE);
         const centro = alturaEm(campo, wx + 0.5, wz + 0.5);
-        expect(centro).toBeCloseTo(Math.fround(alturaDoPerfil(h, 'jogo')), 5);
+        expect(centro).toBeCloseTo(Math.fround(alturaProcedural(wx + 0.5, wz + 0.5, SEMENTE, 'jogo')), 5);
         const nivel = mapa.alturas![z][x];
         if (nivel > 0) {
           terra++;
           expect(centro).toBeGreaterThan(Y_MAR_JOGO);
-        } else {
+        } else if (h <= 0) {
           mar++;
           expect(centro).toBeLessThanOrEqual(Y_MAR_JOGO);
+        } else {
+          expect(aguaFixaEm(wx + 0.5, wz + 0.5, SEMENTE)).not.toBeNull();
         }
       }
     }
@@ -120,13 +122,19 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
     expect(mares).toBeGreaterThanOrEqual(0);
   });
 
-  it('água de grade: chão médio do relevo na terra, 0 no mar', () => {
+  it('T5: chão médio em toda a grade, mar com superfície no nível do mar', () => {
     const agua = campoAguaDaJanela(mapa);
     for (let i = 0; i < 200; i++) {
       const x = Math.floor(hash2(i, 3, 9) * 80);
       const z = Math.floor(hash2(i, 4, 9) * 80);
-      const esperado = mapa.alturas![z][x] > 0 ? chaoMedioDaCelula(mapa.relevo!, ORIGEM[0] + x, ORIGEM[1] + z) : 0;
-      expect(agua.chao[agua.indice({ x, y: z })]).toBeCloseTo(esperado, 5);
+      const c = { x, y: z };
+      const esperado = chaoMedioDaCelula(mapa.relevo!, ORIGEM[0] + x, ORIGEM[1] + z);
+      expect(agua.chao[agua.indice(c)]).toBeCloseTo(esperado, 5);
+      if (mapa.celulas[z][x] === '~') {
+        expect(agua.rios.has(agua.indice(c))).toBe(true);
+        const interior = aguaFixaEm(ORIGEM[0] + x + 0.5, ORIGEM[1] + z + 0.5, SEMENTE);
+        expect(agua.campo(c).agua).toBeCloseTo(Math.max(0, (interior?.nivel ?? Y_MAR_JOGO) - esperado), 5);
+      }
     }
   });
 

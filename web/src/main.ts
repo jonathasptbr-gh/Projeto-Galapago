@@ -9,6 +9,8 @@ import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
 import { atualizarOclusao } from './oclusao_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
+import { criarPocas } from './agua_relevo_view';
+import { chover } from './sim/chuva_agua';
 import { Adversario } from './sim/adversario';
 import { type Alvo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
@@ -79,6 +81,7 @@ const canvas = document.getElementById('game') as HTMLCanvasElement;
 const bar = document.getElementById('bar') as HTMLElement;
 const pipeline = new Pipeline(canvas);
 const scene = new THREE.Scene();
+const pocas = criarPocas(scene);
 const rig = new CameraRig();
 const hud = new Hud({
   onHostil: () => toggleHostil(),
@@ -119,6 +122,7 @@ let overlays: Overlays | null = null;
 let vento: Vento | null = null;
 let agua: ReturnType<typeof aguaMapa> | null = null;
 let aguaAcc = 0;
+let passoChuva = 0;
 let superficie: Superficie | null = null;
 let superficieAcc = 0;
 let ultimoCarimbo: Vec2 | null = null;
@@ -985,10 +989,16 @@ function loop(now: number): void {
   aguaAcc = Math.min(aguaAcc + dt, 1 / 10);
   let passosAgua = 0;
   while (aguaAcc >= 1 / 30 && passosAgua < 3) {
-    agua?.passo(1 / 30);
+    if (agua) {
+      // Chuva LÍQUIDA, em tempo real: a neve não despeja água e o acelerador
+      // do calendário não transforma uma tempestade em inundação instantânea.
+      chover(agua, mundo.celulaDe(corpo.pos), climaAgora?.chuva ?? 0, 1 / 30, passoChuva++);
+      agua.passo(1 / 30);
+    }
     aguaAcc -= 1 / 30;
     passosAgua++;
   }
+  if (agua && mapaJanela) pocas.atualizar(agua, mapaJanela, dt);
 
   livePath();
   syncViews(dt);

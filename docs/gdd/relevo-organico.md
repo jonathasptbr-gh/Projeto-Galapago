@@ -16,7 +16,7 @@
 > **T3 autorizada e entregue no mesmo dia**, com a sombra do terreno (D5);
 > estado em [§12](#12-estado-da-t3-e-da-sombra--2026-12-03). **T4 autorizada e
 > entregue no mesmo dia**, com o pulo em 0,8 u; estado em
-> [§13](#13-estado-da-t4--2026-12-03). T5–T6 continuam sem autorização.
+> [§13](#13-estado-da-t4--2026-12-03). **T5 autorizada pelo operador em 2026-12-03, em andamento**; T6 continua sem autorização.
 
 ## Em um minuto
 
@@ -232,7 +232,7 @@ lê achatado — ligar tem custo de passe de sombra (decisão D5).
 | **T2 — visual orgânico** (✔ 2026-12-03, §11) | malha heightfield, material por pesos, costa por interseção, grama/flora/POI/trilha/lobo/câmera em `alturaEm`; **amplitude de hoje** e regra de hoje (níveis por célula, diferença visual ≤ meio passo) | aceite no aparelho: sem degrau, sem fronteira reta (A1, A2, A4); FPS e triângulos no relatório |
 | **T3 — regra por inclinação** (✔ 2026-12-03, §12) | `Mundo`/`corpo`/adversário no campo; pulo automático por ressalto | suíte antiga verde nos presets; testes novos de encosta, ressalto e pouso; jogo plano se comporta igual |
 | **T4 — morros de verdade** (✔ 2026-12-03, §13) | perfil com a escala de D1; rocha por encosta; árvore fora de encosta íngreme; início e alcance (≥ 95% da terra da janela alcançável); câmera anti-oclusão; sombra conforme D5 | calibração A3 + aceite visual e de jogo no aparelho |
-| **T5 — água no relevo** | `Agua` no campo; mar como nível; corpos d'água fixos (lago/rio) como selos | chuva/bola escorrem e param no vale (teste de conservação + caso de encosta) |
+| **T5 — água no relevo** (código pronto; aceite visual pendente, §14) | `Agua` no campo; mar como nível; corpos d'água fixos (lago/rio) como selos procedurais | chuva/bola escorrem e param no vale (teste de conservação + caso de encosta) |
 | **T6 — edição do relevo** | `delta` no campo, refazer só o chunk sujo, edições no save | cratera/aterro persistem na troca de janela e no save |
 
 T1+T2 resolvem o ponto 1; T3+T4 o ponto 2; T5 é a ponte para rios, lagos e
@@ -465,4 +465,38 @@ mexe, morro atrás sobe e o raio passa, morro na frente não, paredão no limite
 **Limites.** Sem aceite visual nem FPS no aparelho. POI (disco de clareira) em
 encosta fica plano na altura do centro. As páginas de debug antigas seguem no
 modelo por nível. T5 (água no relevo: chuva e bola escorrendo até o vale,
-lagos e rios) e T6 (edição do relevo) sem autorização.
+lagos e rios) foi autorizada em pedido posterior; T6 (edição do relevo)
+continua sem autorização.
+
+## 14. Estado parcial da T5 — 2026-12-03
+
+O operador pediu continuar a T5 e esclareceu que **rios e lagos devem ser
+procedurais ao longo do mundo, com um deles no início**. A implementação está
+no código, mas o **aceite visual no aparelho e FPS ainda faltam**: não converter
+o teste lógico em aceite visual. Selos locais não fazem enchimento global de
+bacias nem garantem uma rede fluvial contínua até o mar (fora do escopo §3.6).
+
+- [`campoAguaDaJanela`](../../web/src/mundo_chunks.ts) agora lê a média do
+  relevo também sob o mar: as células costeiras têm profundidade
+  `max(0, Y_MAR_JOGO − chão)`; lago e afluente têm nível fixo próprio e os
+  afluentes carregam direção de escoamento. O mar por chunk não foi substituído.
+- [`agua_selo.ts`](../../web/src/sim/mapa/agua_selo.ts) cria bacias de baixada
+  e afluentes meandrados por região de mundo de 128 células e semente, cortando
+  o leito no mesmo campo de altura usado pela malha. Um selo obrigatório fica
+  próximo ao início. A janela, os halos do chunk, as margens da vegetação, a
+  água e o desenho leem os mesmos selos; o mar mascara depressões interiores.
+  [`agua_selo.test.ts`](../../web/tests/agua_selo.test.ts) prova o ponto de
+  partida, ocorrência regional, identidade de borda e leitura pela simulação.
+- [`chuva_agua.ts`](../../web/src/sim/chuva_agua.ts) deposita chuva líquida na
+  grade ao redor da criatura em nove amostragens intercaladas, sem sorteio;
+  neve não deposita. A vazão inicial ajustável vem de [`agua.json`](../../dados/agua.json)
+  (`campo.chuva_vazao`: 0,015 unidade/s sob chuva cheia), **número provisório**
+  até medição/aceite no aparelho. A bola mantém o volume e raio existentes.
+- [`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts) desenha as poças
+  temporárias com a profundidade da simulação, recortadas pela malha do relevo,
+  sem redesenhar as células fixas; atualização limitada a 10 vezes/s enquanto
+  a água muda, com descarte explícito da geometria anterior.
+- [`chuva_agua.test.ts`](../../web/tests/chuva_agua.test.ts) prova cobertura da
+  chuva, conservação sem evaporação, descida da encosta e geometria da poça.
+  [`terreno_relevo.test.ts`](../../web/tests/terreno_relevo.test.ts) passou a
+  exigir que o chão do mar seja o mesmo campo do desenho, com nível fixo.

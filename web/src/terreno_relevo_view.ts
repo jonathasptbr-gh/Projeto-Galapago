@@ -25,6 +25,8 @@ import * as THREE from 'three';
 import { indiceNivel } from './sim/niveis';
 import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { Y_MAR_JOGO } from './sim/mapa/altura_jogo';
+import { aguaFixaEm, alturaDoPerfil, elevacaoRelevo } from './sim/mapa/relevo';
+import { seloPodeTocarArea } from './sim/mapa/agua_selo';
 import { corDoTopo, coresDe } from './world_gen';
 
 /** Símbolo de terreno (cores em `terrenos.json`) de cada plano de peso. */
@@ -208,6 +210,44 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
   return uniforms;
 }
 
+/** Lâmina de lago/afluente no relevo do próprio chunk; seca fora do selo.
+ * Quadros que atravessam a divisa usam os mesmos vértices de mundo e nível.
+ * O teste de profundidade corta as bordas onde a encosta ultrapassa a lâmina.
+ */
+export function geometriaAguaInterior(c: ChunkRelevo): THREE.BufferGeometry | null {
+  if (!seloPodeTocarArea(c.campo.origem[0], c.campo.origem[1], c.campo.largura, c.campo.altura, c.semente)) return null;
+  const r = c.campo.resolucao;
+  const nx = c.campo.largura * r, nz = c.campo.altura * r, lado = nx + 1;
+  const pos = new Float32Array(lado * (nz + 1) * 3);
+  const cores = new Float32Array(lado * (nz + 1) * 4);
+  const indices: number[] = [];
+  const molhado = new Uint8Array(lado * (nz + 1));
+  for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
+    const wx = c.campo.origem[0] + x / r, wz = c.campo.origem[1] + z / r;
+    const i = z * lado + x;
+    const h = c.campo.base[indiceNivel(c.campo, x, z)];
+    const agua = aguaFixaEm(wx, wz, c.semente);
+    pos.set([wx, agua ? agua.nivel + 0.013 : h - 0.01, wz], i * 3);
+    if (!agua) continue;
+    molhado[i] = 1;
+    const d = Math.max(0, agua.nivel - h);
+    const cor = new THREE.Color().setRGB(0.23 - Math.min(0.1, d * 0.1), 0.52 - Math.min(0.13, d * 0.14), 0.7 - Math.min(0.15, d * 0.13), THREE.SRGBColorSpace);
+    cores.set([cor.r, cor.g, cor.b, Math.min(0.88, 0.5 + d * 0.7)], i * 4);
+  }
+  for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
+    const a = z * lado + x, b = a + 1, s = a + lado, d = s + 1;
+    if (molhado[a] || molhado[d] || molhado[b]) indices.push(a, d, b);
+    if (molhado[a] || molhado[s] || molhado[d]) indices.push(a, s, d);
+  }
+  if (!indices.length) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(cores, 4));
+  geo.setIndex(indices);
+  geo.computeBoundingSphere();
+  return geo;
+}
+
 // --- mar por chunk -------------------------------------------------------------
 
 const COR_RASA: [number, number, number] = [0x3b, 0x82, 0xb5];
@@ -224,7 +264,8 @@ export function chunkTemMar(c: ChunkRelevo): boolean {
   const r = c.campo.resolucao;
   for (let z = 0; z <= c.campo.altura * r; z++) {
     for (let x = 0; x <= c.campo.largura * r; x++) {
-      if (c.campo.base[indiceNivel(c.campo, x, z)] < Y_MAR_JOGO) return true;
+      if (c.campo.base[indiceNivel(c.campo, x, z)] < Y_MAR_JOGO &&
+          alturaDoPerfil(elevacaoRelevo(c.campo.origem[0] + x / r, c.campo.origem[1] + z / r, c.semente, 'jogo'), 'jogo') < Y_MAR_JOGO) return true;
     }
   }
   return false;
@@ -258,7 +299,9 @@ export function texturaMarChunk(c: ChunkRelevo): THREE.DataTexture {
   const dados = new Uint8Array(lado * lado * 4);
   for (let z = 0; z < lado; z++) {
     for (let x = 0; x < lado; x++) {
-      const d = Y_MAR_JOGO - c.campo.base[indiceNivel(c.campo, x, z)];
+      const wx = c.campo.origem[0] + x / r, wz = c.campo.origem[1] + z / r;
+      const natural = alturaDoPerfil(elevacaoRelevo(wx, wz, c.semente, 'jogo'), 'jogo');
+      const d = natural < Y_MAR_JOGO ? Y_MAR_JOGO - c.campo.base[indiceNivel(c.campo, x, z)] : 0;
       dados.set(corDoMar(d), (z * lado + x) * 4);
     }
   }

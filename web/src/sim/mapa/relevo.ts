@@ -13,6 +13,7 @@
 import cfg from '../../data/relevo.json';
 import { SEMENTE_MUNDO, dentroDoMundo, MUNDO_CELULAS, elevacao, umidade } from './campo';
 import { fbm, smoothstep } from './ruido';
+import { aguaFixaSeloEm, aguaSeloEm, seloPodeTocarArea, type AguaFixa } from './agua_selo';
 
 export type PerfilRelevo = keyof typeof cfg.perfis;
 export const PERFIS_RELEVO = Object.keys(cfg.perfis) as PerfilRelevo[];
@@ -88,12 +89,25 @@ export function elevacaoRelevo(
   return -1 + (elevacao(px + dx, pz + dz, semente) + 1) * mistura;
 }
 
+function baseJogo(x: number, z: number, semente: number): number {
+  return alturaDoPerfil(elevacaoRelevo(x, z, semente, 'jogo'), 'jogo');
+}
+
+/** Lago e rio interiores em coordenadas de mundo: nível, direção e tipo. */
+export function aguaFixaEm(x: number, z: number, semente = SEMENTE_MUNDO): AguaFixa | null {
+  return aguaFixaSeloEm(x, z, semente, baseJogo);
+}
+
 export function alturaProcedural(
   x: number,
   z: number,
   semente = SEMENTE_MUNDO,
   perfil: PerfilRelevo = 'referencia',
 ): number {
+  if (perfil === 'jogo') {
+    if (!seloPodeTocarArea(x, z, 0, 0, semente)) return baseJogo(x, z, semente);
+    return aguaSeloEm(x, z, semente, baseJogo).chao;
+  }
   return alturaDoPerfil(elevacaoRelevo(x, z, semente, perfil), perfil);
 }
 

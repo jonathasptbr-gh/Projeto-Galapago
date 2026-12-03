@@ -36,6 +36,7 @@ import {
 import {
   chunkTemMar,
   comBiomasRelevo,
+  geometriaAguaInterior,
   geometriaMarChunk,
   malhaTerrenoRelevo,
   texturaMarChunk,
@@ -78,6 +79,7 @@ import {
 import { gramaDosChunks, type GramaChunk } from './sim/mapa/grama_chunk';
 import { gerarRegiao, type MemoChunks } from './sim/mapa/regiao';
 import { gerarChunkRelevo, LADO_REGIAO_PESOS } from './sim/mapa/relevo_chunk';
+import { aguaFixaEm } from './sim/mapa/relevo';
 import {
   Y_MAR_JOGO,
   alturaChao,
@@ -370,17 +372,18 @@ export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}): Agua {
     for (let x = 0; x < mapa.largura; x++) {
       const c: Vec2i = { x, y: z };
       const nivel = mapa.alturas?.[z]?.[x] ?? 0;
-      // T2: o chão da água é o chão MÉDIO da célula no relevo contínuo (o mesmo
-      // que se vê); a poça escorre pela encosta de verdade. Sem relevo (mapa
-      // antigo), o nível da célula.
-      const chao =
-        nivel <= 0
-          ? 0
-          : relevo
-            ? chaoMedioDaCelula(relevo, mapa.origem[0] + x, mapa.origem[1] + z)
-            : nivel * UNIDADE_POR_NIVEL;
+      // T5: também sob o mar o chão é o relevo REAL. O mar é um nível
+      // absoluto, não uma profundidade fixa de 0,35 acima de um chão fictício.
+      // Assim a superfície e o sorvedouro da costa concordam com a malha.
+      const chao = relevo
+        ? chaoMedioDaCelula(relevo, mapa.origem[0] + x, mapa.origem[1] + z)
+        : nivel <= 0 ? Y_MAR_JOGO - 0.35 : nivel * UNIDADE_POR_NIVEL;
       agua.definirChao(c, chao);
-      if (mapa.celulas[z]?.[x] === '~') agua.rio(c, 0.35, { x: 0, y: 1 }, 0);
+      if (mapa.celulas[z]?.[x] === '~') {
+        const interior = aguaFixaEm(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente);
+        const nivelFixo = interior?.nivel ?? Y_MAR_JOGO;
+        agua.rio(c, Math.max(0, nivelFixo - chao), interior?.direcao ?? { x: 0, y: 1 }, interior?.tipo === 'rio' ? 0.9 : 0);
+      }
     }
   }
   return agua;
@@ -761,6 +764,12 @@ export async function construirCenaJanela(
     opacity: 0.94,
     depthWrite: false,
   });
+  const matAguaInterior = new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
   const folhagem: UniformesFolhagem = criarFolhagem(folhagemJson);
   const oclusao: UniformesOclusao = criarOclusao(camera3dJson);
 
@@ -851,6 +860,7 @@ export async function construirCenaJanela(
     let grama: MalhasGrama | null = null;
     let pois: THREE.InstancedMesh | null = null;
     let mar: ReturnType<typeof criarMarChunk> | null = null;
+    let aguaInterior: THREE.Mesh | null = null;
     let lote = loteDado;
     let regiao: MapaGerado | null = null;
     let relevoChunk: ReturnType<typeof gerarChunkRelevo> | null = null;
@@ -917,6 +927,13 @@ export async function construirCenaJanela(
           mar = criarMarChunk(relevoChunk, geoMar, matMar);
           grupoChunk.add(mar.mesh);
           medicao.marMs += performance.now() - tm;
+        }
+        const geoAgua = geometriaAguaInterior(relevoChunk);
+        if (geoAgua) {
+          aguaInterior = new THREE.Mesh(geoAgua, matAguaInterior);
+          aguaInterior.name = 'lago_rio';
+          aguaInterior.renderOrder = 2;
+          grupoChunk.add(aguaInterior);
         }
       },
       // 2. Flora detalhada: as árvores do chunk e o sub-bosque das células
@@ -998,6 +1015,8 @@ export async function construirCenaJanela(
               mar.material.dispose();
               mar = null;
             }
+            aguaInterior?.geometry.dispose();
+            aguaInterior = null;
           },
           () => {
             if (!flora) return;

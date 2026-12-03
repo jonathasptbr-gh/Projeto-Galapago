@@ -29,6 +29,7 @@ import {
 import type { MapaGerado } from './janela';
 import { hash2 } from './ruido';
 import { inclinacaoJogoEm } from './altura_jogo';
+import { aguaFixaEm } from './relevo';
 
 export type Especie = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'palmeira';
 export type TipoPoi = 'inicio' | 'clareira' | 'ninho';
@@ -203,7 +204,7 @@ function celulaDeMundo(
     celula = { nivel: alturas[lz][lx], bioma: mapa.biomas[lz][lx] };
   } else {
     const h = elevacao(x, z, semente);
-    if (h <= 0) {
+    if (h <= 0 || aguaFixaEm(x + 0.5, z + 0.5, semente)) {
       celula = { nivel: 0, bioma: 'oceano' };
     } else {
       const u = umidade(x, z, h, semente);
