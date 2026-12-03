@@ -23,6 +23,8 @@ import {
   type LoteGrama,
 } from '../grama_lote';
 import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
+import type { CampoNiveis } from '../niveis';
+import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
 import { gerarRegiao, type MemoChunks } from './regiao';
 
@@ -49,7 +51,8 @@ export interface GramaChunk {
 export function gramaDosChunks(
   chunks: ReadonlyArray<readonly [number, number]>,
   semente: number,
-  memo?: MemoChunks
+  memo?: MemoChunks,
+  relevo?: CampoNiveis
 ): GramaChunk[] {
   if (!chunks.length) return [];
   let cx0 = Infinity;
@@ -76,7 +79,23 @@ export function gramaDosChunks(
     yNivel1: Y_NIVEL_1,
     niveis: regiao.alturas,
   });
-  const lote = instanciarGrama(campos, superficieJson, { semTeto: true });
+  // Altura do plantio (T2): a do relevo contínuo. O campo da janela cobre todos
+  // os chunks pedidos; o que cai na MARGEM fora dele é descartado por
+  // `repartir`, então grampear ali não muda nada que fica. Sem campo dado
+  // (testes, ferramenta), um campo do retângulo dos chunks.
+  const campoRelevo =
+    relevo ??
+    campoDoJogo(
+      cx0 * TAMANHO_CHUNK,
+      cz0 * TAMANHO_CHUNK,
+      (cx1 - cx0 + 1) * TAMANHO_CHUNK,
+      (cz1 - cz0 + 1) * TAMANHO_CHUNK,
+      semente
+    );
+  const lote = instanciarGrama(campos, superficieJson, {
+    semTeto: true,
+    alturaChao: (x, z) => alturaChaoGrampeada(campoRelevo, x, z),
+  });
   return repartir(lote, chunks);
 }
 
@@ -144,8 +163,14 @@ function repartir(lote: LoteGrama, chunks: ReadonlyArray<readonly [number, numbe
 }
 
 /** O lote de grama de um chunk só (`gramaDosChunks` com um elemento). */
-export function gramaDoChunk(cx: number, cz: number, semente: number, memo?: MemoChunks): LoteGrama {
-  return gramaDosChunks([[cx, cz]], semente, memo)[0].lote;
+export function gramaDoChunk(
+  cx: number,
+  cz: number,
+  semente: number,
+  memo?: MemoChunks,
+  relevo?: CampoNiveis
+): LoteGrama {
+  return gramaDosChunks([[cx, cz]], semente, memo, relevo)[0].lote;
 }
 
 /** Os buffers de um lote que atravessam o Worker sem cópia. */

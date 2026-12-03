@@ -5,12 +5,13 @@
  * `?mundo=antigo`) foi removida em 2026-12-02 por decisão do operador. Aqui a
  * janela de 80×80 células vira a cena rica do jogo:
  *
- * - terreno em blocos (topo plano + paredes), com o MESMO material do
+ * - terreno contínuo por chunk (T2 do relevo: malha de altura, sem degrau,
+ *   fronteiras orgânicas por peso), com o MESMO material do
  *   `chao_view` (detalhe, splat de superfície, tinta da estação e sombra de
  *   nuvem);
  * - casca de relevo (`relevo_view`), grama volumétrica (`grama_view`), mata
- *   (`world_gen.construirMata`), POIs e o mar com a textura de distância da
- *   costa (`mapa_view.construirTexturaMar`);
+ *   (`world_gen.construirMata`), POIs e o mar por chunk, colorido pela
+ *   profundidade sobre o relevo contínuo (`terreno_relevo_view`);
  * - lobo (`world_gen.carregarLobo`), luz/sol, vento e nuvens — os sistemas que
  *   o `main` já atualiza por quadro.
  *
@@ -30,9 +31,15 @@ import {
   PISO_NIVEL_1,
   carregarLobo,
   construirMata,
-  construirTerreno,
   type MataGerada,
 } from './world_gen';
+import {
+  chunkTemMar,
+  comBiomasRelevo,
+  geometriaMarChunk,
+  malhaTerrenoRelevo,
+  texturaMarChunk,
+} from './terreno_relevo_view';
 import { criarChao, type Chao } from './chao_view';
 import {
   criarSistemaGrama,
@@ -51,7 +58,6 @@ import {
   type CenaFlora,
   type SistemaFlora,
 } from './flora_detalhada';
-import { construirTexturaMar } from './mapa_view';
 import { Agua } from './sim/agua';
 import { Superficie, type CopaCenario } from './sim/superficie';
 import {
@@ -71,9 +77,15 @@ import {
 } from './sim/mapa/preparo';
 import { gramaDosChunks, type GramaChunk } from './sim/mapa/grama_chunk';
 import { gerarRegiao, type MemoChunks } from './sim/mapa/regiao';
+import { gerarChunkRelevo, LADO_REGIAO_PESOS } from './sim/mapa/relevo_chunk';
+import {
+  Y_MAR_JOGO,
+  alturaChao,
+  alturaVisivel,
+  chaoMedioDaCelula,
+} from './sim/mapa/altura_jogo';
 import { mascaraGrama } from './sim/vegetacao';
 import type { LoteGrama } from './sim/grama_lote';
-import terrenosJson from './data/terrenos.json';
 import { Mundo, SUPERFICIE, type ObjetoMapa, type Terrenos } from './sim/mundo';
 import type { Vec2, Vec2i } from './sim/vec';
 import type { Arvore } from './sim/natureza';
@@ -82,8 +94,6 @@ import superficieJson from './data/superficie.json';
 import camera3dJson from './data/camera3d.json';
 
 const UNIDADE_POR_NIVEL = PISO_NIVEL_1;
-/** Superfície do mar da cena (a mesma do GDD). */
-const Y_MAR = 0.28;
 
 /** Densidades do jogo: agora moram na camada pura (`sim/mapa/preparo.ts`). */
 export { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO };
@@ -130,7 +140,16 @@ export function nivelDoPonto(mapa: MapaGerado, x: number, z: number): number {
 }
 
 function alturaDoNivel(nivel: number): number {
-  return Number.isFinite(nivel) && nivel > 0 ? nivel * UNIDADE_POR_NIVEL : Y_MAR;
+  return Number.isFinite(nivel) && nivel > 0 ? nivel * UNIDADE_POR_NIVEL : Y_MAR_JOGO;
+}
+
+/**
+ * Altura VISÍVEL do chão num ponto de mundo (T2): o relevo contínuo da janela
+ * (o mesmo da malha), ou o mar onde o chão está submerso. Fora do campo da
+ * janela, calculada na hora. É o que o lobo, os POIs e as partículas usam.
+ */
+export function alturaDoPonto(mapa: MapaGerado, x: number, z: number): number {
+  return alturaVisivel(alturaChao(mapa.relevo, x, z, mapa.semente));
 }
 
 /** Copas para a exposição de neve/serapilheira da `Superficie` (mundo). */
@@ -145,6 +164,7 @@ export function copasDaVegetacao(vegetacao: VegetacaoMapa): CopaCenario[] {
 /** Copas para as partículas (cobertura da chuva/neve e altura da folha). */
 export function copasParaParticulas(
   vegetacao: VegetacaoMapa,
+  chaoEm?: (x: number, z: number) => number,
 ): { x: number; z: number; raio: number; topo: number }[] {
   const tronco: Record<string, number> = {
     mata: 3,
@@ -157,7 +177,7 @@ export function copasParaParticulas(
     x: a.x,
     z: a.z,
     raio: a.raio * 2.2,
-    topo: alturaDoNivel(a.nivel) + (tronco[a.especie] ?? 3),
+    topo: (chaoEm ? chaoEm(a.x, a.z) : alturaDoNivel(a.nivel)) + (tronco[a.especie] ?? 3),
   }));
 }
 
@@ -345,11 +365,21 @@ export function superficieDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa): 
  */
 export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}): Agua {
   const agua = new Agua(mapa.largura, mapa.altura, cfg);
+  const relevo = mapa.relevo;
   for (let z = 0; z < mapa.altura; z++) {
     for (let x = 0; x < mapa.largura; x++) {
       const c: Vec2i = { x, y: z };
       const nivel = mapa.alturas?.[z]?.[x] ?? 0;
-      agua.definirChao(c, nivel > 0 ? nivel * UNIDADE_POR_NIVEL : 0);
+      // T2: o chão da água é o chão MÉDIO da célula no relevo contínuo (o mesmo
+      // que se vê); a poça escorre pela encosta de verdade. Sem relevo (mapa
+      // antigo), o nível da célula.
+      const chao =
+        nivel <= 0
+          ? 0
+          : relevo
+            ? chaoMedioDaCelula(relevo, mapa.origem[0] + x, mapa.origem[1] + z)
+            : nivel * UNIDADE_POR_NIVEL;
+      agua.definirChao(c, chao);
       if (mapa.celulas[z]?.[x] === '~') agua.rio(c, 0.35, { x: 0, y: 1 }, 0);
     }
   }
@@ -410,6 +440,8 @@ export interface ChunkCena {
     floraMs: number;
     gramaMs: number;
     poisMs: number;
+    /** Mar do chunk (T2: o mar é por chunk, só onde há chão submerso). */
+    marMs: number;
     triangulosTerreno: number;
     triangulosGrama: number;
   };
@@ -439,7 +471,7 @@ export interface ConteudoJanela {
   readonly grama: Grama;
   readonly flora: CenaFlora | null;
   readonly relevo: Relevo | null;
-  /** Textura do mar desta janela (o material é compartilhado; a troca a liga). */
+  /** Sempre `null` desde a T2: o mar é por chunk (fica na interface por compatibilidade). */
   readonly texturaMar: THREE.Texture | null;
   readonly medicao: MedicaoJanela;
   readonly pronto: boolean;
@@ -449,7 +481,7 @@ export interface ConteudoJanela {
   passo(orcamentoMs: number): boolean;
   /**
    * Etapas do descarte, na ordem: terreno (geometria), flora, mata (grupo e
-   * objetos), POIs, grama (malhas + máscara) e mar (malha + textura).
+   * objetos), POIs e grama (malhas + máscara). O mar é dos chunks (T2).
    *
    * Cada etapa é INDEPENDENTE — não depende de o grupo estar no pai; `aplicar`
    * e `descartarConteudo` já tiraram — e IDEMPOTENTE: soltar o que já foi solto
@@ -528,6 +560,11 @@ export function executarDescarte(
 
 export interface CenaJanela extends World {
   readonly origem: [number, number];
+  /**
+   * Altura VISÍVEL do chão num ponto de MUNDO (T2): o relevo contínuo da janela
+   * atual (a mesma malha desenhada) ou o mar, onde o chão está submerso.
+   */
+  alturaChao(x: number, z: number): number;
   readonly vegetacao: VegetacaoMapa;
   /** Chunks guardados pela cena (na tela ou retidos por perto). */
   readonly chunksGuardados: number;
@@ -579,9 +616,9 @@ function descartarObjetos(raiz: THREE.Object3D): void {
   });
 }
 
-/** POIs (clareiras e ninhos) como discos no chão, no nível do ponto. */
+/** POIs (clareiras e ninhos) como discos no chão, na altura do ponto. */
 function criarPoisEm(
-  nivel: (x: number, z: number) => number,
+  alturaEm: (x: number, z: number) => number,
   lista: VegetacaoMapa['pois'],
   geo: THREE.BufferGeometry,
   mat: THREE.Material
@@ -597,7 +634,7 @@ function criarPoisEm(
   const s = new THREE.Vector3();
   for (let i = 0; i < lista.length; i++) {
     const poi = lista[i];
-    const y = alturaDoNivel(nivel(poi.x, poi.z)) + 0.015;
+    const y = alturaEm(poi.x, poi.z) + 0.015;
     p.set(poi.x, y, poi.z);
     s.set(poi.raio, 1, poi.raio);
     m.compose(p, q, s);
@@ -610,23 +647,26 @@ function criarPoisEm(
 }
 
 /**
- * O mar de uma janela: a textura de distância da costa é por janela, mas a
- * geometria e o material são da CENA (um programa só, sem recompilar no shift).
+ * O mar de um chunk (T2): um quadrado no nível do mar com a textura de
+ * profundidade do próprio chunk. Geometria da CENA; o material é um clone do
+ * da cena (mesmo programa, só o `map` muda).
  */
-function criarMar(
-  mapa: MapaGerado,
-  origem: [number, number],
+function criarMarChunk(
+  relevoChunk: Parameters<typeof texturaMarChunk>[0],
   geo: THREE.BufferGeometry,
-  mat: THREE.MeshLambertMaterial
-): { mesh: THREE.Mesh; textura: THREE.Texture } {
-  const textura = construirTexturaMar(mapa);
-  const mesh = new THREE.Mesh(geo, mat);
+  base: THREE.MeshLambertMaterial
+): { mesh: THREE.Mesh; textura: THREE.Texture; material: THREE.MeshLambertMaterial } {
+  const textura = texturaMarChunk(relevoChunk);
+  const material = base.clone();
+  material.map = textura;
+  const mesh = new THREE.Mesh(geo, material);
   mesh.name = 'mar';
-  mesh.position.set(origem[0] + mapa.largura / 2, Y_MAR, origem[1] + mapa.altura / 2);
+  const c = relevoChunk.campo;
+  mesh.position.set(c.origem[0] + c.largura / 2, Y_MAR_JOGO, c.origem[1] + c.altura / 2);
   mesh.renderOrder = 1;
   mesh.receiveShadow = false;
   mesh.castShadow = false;
-  return { mesh, textura };
+  return { mesh, textura, material };
 }
 
 /** Quantos triângulos as malhas instanciadas de um grupo desenham. */
@@ -696,6 +736,9 @@ export async function construirCenaJanela(
   chaoMat.name = 'chao';
   comSombraDeNuvens(chaoMat, nuvens);
   const chao: Chao = criarChao(chaoMat, superficieJson, nuvens);
+  // T2: a cor de base do chão sai dos 4 pesos de material por vértice, com a
+  // borda orgânica no fragmento (o patch entra DEPOIS do `chao_view`).
+  comBiomasRelevo(chaoMat);
   // Um sistema de grama para a cena inteira: materiais/geometrias/textura
   // compartilhados entre a janela atual e a preparada (o shift seguinte não
   // recompila programa nem reenvia textura).
@@ -712,8 +755,7 @@ export async function construirCenaJanela(
     opacity: 0.6,
     depthWrite: false,
   });
-  const geoMar = new THREE.PlaneGeometry(LARGURA_JANELA, ALTURA_JANELA);
-  geoMar.rotateX(-Math.PI / 2);
+  const geoMar = geometriaMarChunk(TAMANHO_CHUNK, TAMANHO_CHUNK * 2 + 1);
   const matMar = new THREE.MeshLambertMaterial({
     transparent: true,
     opacity: 0.94,
@@ -766,7 +808,6 @@ export async function construirCenaJanela(
   sistemaGrama.uniforms.uVentoForca = wind.force;
 
   let origem: [number, number] = [mapa.origem[0], mapa.origem[1]];
-  let mundoAtual = mundo;
   let vegetacao: VegetacaoMapa = gerarVegetacaoDaJanela(mapa);
   let conteudoAtual: ConteudoJanela | null = null;
   let ultimaMedicao: MedicaoJanela | null = null;
@@ -809,14 +850,17 @@ export async function construirCenaJanela(
     let flora: CenaFlora | null = null;
     let grama: MalhasGrama | null = null;
     let pois: THREE.InstancedMesh | null = null;
+    let mar: ReturnType<typeof criarMarChunk> | null = null;
     let lote = loteDado;
     let regiao: MapaGerado | null = null;
+    let relevoChunk: ReturnType<typeof gerarChunkRelevo> | null = null;
     const medicao = {
       terrenoMs: 0,
       relevoMs: 0,
       floraMs: 0,
       gramaMs: 0,
       poisMs: 0,
+      marMs: 0,
       triangulosTerreno: 0,
       triangulosGrama: 0,
     };
@@ -835,36 +879,45 @@ export async function construirCenaJanela(
         p.z + p.raio >= z0 - 1 &&
         p.z - p.raio <= z0 + TAMANHO_CHUNK + 1
     );
-    // O nível do POI sai da região do chunk (a mesma em qualquer janela).
-    const nivelPoi = (x: number, z: number): number =>
-      regiao ? nivelDoPonto(regiao, x, z) : nivelDoPonto(mapaJanela, x, z);
+    // A altura de POIs e flora sai do relevo DO CHUNK (o mesmo em qualquer
+    // janela); antes do terreno montado, do campo da janela.
+    const chaoDoChunk = (x: number, z: number): number =>
+      alturaChao(relevoChunk?.campo ?? mapaJanela.relevo, x, z, mapaJanela.semente);
 
     const jobs: Array<() => void> = [
-      // 1. Terreno do chunk, com UMA célula de vizinhança vinda dos chunks
-      //    vizinhos (puros): a parede da divisa sai certa mesmo quando o chunk
-      //    nasce na beira da janela.
+      // 1. Terreno do chunk (T2): a malha de altura do relevo contínuo, com
+      //    as alturas copiadas do campo da janela (a mesma treliça global, então
+      //    a divisa com o vizinho é idêntica) e os pesos das células da regra,
+      //    lidos de UMA célula de vizinhança (os vizinhos são puros). O mar do
+      //    chunk entra junto, só onde há chão submerso.
       () => {
         const t = performance.now();
-        regiao = gerarRegiao(x0 - 1, z0 - 1, TAMANHO_CHUNK + 2, TAMANHO_CHUNK + 2, mapaJanela.semente, memo);
-        const mundoRegiao = Mundo.criar(regiao, terrenosJson as unknown as Terrenos);
-        const t2 = construirTerreno(mundoRegiao, {
-          origem: regiao.origem,
-          material: chaoMat,
-          saia: false,
-          fundo: false,
-          regiao: { x0: 1, z0: 1, largura: TAMANHO_CHUNK, altura: TAMANHO_CHUNK },
+        regiao = gerarRegiao(x0 - 1, z0 - 1, LADO_REGIAO_PESOS, LADO_REGIAO_PESOS, mapaJanela.semente, memo);
+        const fonte = mapaJanela.relevo;
+        const cobre =
+          fonte &&
+          x0 >= fonte.origem[0] &&
+          z0 >= fonte.origem[1] &&
+          x0 + TAMANHO_CHUNK <= fonte.origem[0] + fonte.largura &&
+          z0 + TAMANHO_CHUNK <= fonte.origem[1] + fonte.altura;
+        relevoChunk = gerarChunkRelevo(cx, cz, mapaJanela.semente, 'jogo', {
+          fonte: cobre ? fonte : undefined,
+          regiao,
         });
-        terreno = t2.mesh;
-        terreno.name = 'terreno_gerado';
-        terreno.receiveShadow = true;
-        terreno.castShadow = false;
+        terreno = malhaTerrenoRelevo(relevoChunk, chaoMat);
         grupoChunk.add(terreno);
-        medicao.triangulosTerreno = t2.triangulos;
+        medicao.triangulosTerreno = (terreno.geometry.index?.count ?? 0) / 3;
         medicao.terrenoMs += performance.now() - t;
         const tr = performance.now();
         relevo = criarRelevo(terreno, chao.uniforms, superficieJson, nuvens, materialRelevo);
         grupoChunk.add(relevo.mesh);
         medicao.relevoMs += performance.now() - tr;
+        if (chunkTemMar(relevoChunk)) {
+          const tm = performance.now();
+          mar = criarMarChunk(relevoChunk, geoMar, matMar);
+          grupoChunk.add(mar.mesh);
+          medicao.marMs += performance.now() - tm;
+        }
       },
       // 2. Flora detalhada: as árvores do chunk e o sub-bosque das células
       //    dele (a região tem 1 célula de margem, que o plano pula).
@@ -874,7 +927,7 @@ export async function construirCenaJanela(
         flora = sistemaFlora.montar(
           regiao,
           { arvores: arvoresDoChunk, tufos: [], pois: poisPerto },
-          { densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO }
+          { densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO, alturaChao: chaoDoChunk }
         );
         grupoChunk.add(flora.grupo);
         medicao.floraMs += performance.now() - t;
@@ -882,7 +935,7 @@ export async function construirCenaJanela(
       // 3. Grama: o lote veio do Worker; sem ele (corrida rara), calcula aqui.
       () => {
         const t = performance.now();
-        if (!lote) lote = gramaDosChunks([[cx, cz]], mapaJanela.semente)[0].lote;
+        if (!lote) lote = gramaDosChunks([[cx, cz]], mapaJanela.semente, memo, mapaJanela.relevo)[0].lote;
         grama = sistemaGrama.malhas(lote, [x0, z0]);
         grupoChunk.add(grama.grupo);
         medicao.gramaMs += performance.now() - t;
@@ -893,7 +946,12 @@ export async function construirCenaJanela(
       () => {
         if (!poisDoChunk.length) return;
         const t = performance.now();
-        const malhaPois = criarPoisEm(nivelPoi, poisDoChunk, geoPois, matPois);
+        const malhaPois = criarPoisEm(
+          (x, z) => alturaVisivel(chaoDoChunk(x, z)),
+          poisDoChunk,
+          geoPois,
+          matPois
+        );
         pois = malhaPois;
         grupoChunk.add(malhaPois);
         medicao.poisMs += performance.now() - t;
@@ -934,6 +992,12 @@ export async function construirCenaJanela(
             terreno?.geometry.dispose();
             terreno = null;
             relevo = null;
+            relevoChunk = null;
+            if (mar) {
+              mar.textura.dispose();
+              mar.material.dispose();
+              mar = null;
+            }
           },
           () => {
             if (!flora) return;
@@ -1039,11 +1103,10 @@ export async function construirCenaJanela(
       for (const c of chunks) c.usos = Math.max(0, c.usos - 1);
     };
 
-    // Da janela (não do chunk): a máscara de grama do chão, o mar com a
-    // textura de distância da costa e, sem o asset da flora, a mata simples.
+    // Da janela (não do chunk): a máscara de grama do chão e, sem o asset da
+    // flora, a mata simples. O mar é dos chunks desde a T2 do relevo.
     let mascara: THREE.DataTexture | null = null;
     let mata: MataGerada | null = null;
-    let mar: { mesh: THREE.Mesh; textura: THREE.Texture } | null = null;
     const grupoGrama = new THREE.Group();
     grupoGrama.name = 'grama';
     grupoJanela.add(grupoGrama);
@@ -1061,15 +1124,10 @@ export async function construirCenaJanela(
           origem: novoOrigem,
           rochas: false,
           troncosCaidos: false,
+          alturaChao: (x: number, z: number) => alturaChao(novoMapa.relevo, x, z, novoMapa.semente),
         });
         grupoJanela.add(mata.grupo);
         medicao.floraMs += performance.now() - t;
-      },
-      () => {
-        const t = performance.now();
-        mar = criarMar(novoMapa, novoOrigem, geoMar, matMar);
-        grupoJanela.add(mar.mesh);
-        medicao.marMs = performance.now() - t;
       },
     ];
     let feitosJanela = 0;
@@ -1089,6 +1147,7 @@ export async function construirCenaJanela(
         medicao.floraMs += c.medicao.floraMs - antes.floraMs;
         medicao.gramaMs += c.medicao.gramaMs - antes.gramaMs;
         medicao.poisMs += c.medicao.poisMs - antes.poisMs;
+        medicao.marMs += c.medicao.marMs - antes.marMs;
         passosFeitos++;
         return true;
       }
@@ -1188,7 +1247,8 @@ export async function construirCenaJanela(
         return null;
       },
       get texturaMar(): THREE.Texture | null {
-        return mar?.textura ?? null;
+        // O mar é por chunk (T2): a janela não tem textura própria.
+        return null;
       },
       medicao,
       get pronto(): boolean {
@@ -1236,12 +1296,6 @@ export async function construirCenaJanela(
           () => {
             gramaJanela.dispose();
           },
-          () => {
-            if (!mar) return;
-            mar.mesh.removeFromParent();
-            mar.textura.dispose();
-            mar = null;
-          },
         ];
       },
       dispose(): void {
@@ -1271,16 +1325,11 @@ export async function construirCenaJanela(
     for (const c of prep.chunks) if (c.grupo.parent !== chunksGrupo) chunksGrupo.add(c.grupo);
     conteudoAtual = prep;
     origem = [prep.mapa.origem[0], prep.mapa.origem[1]];
-    mundoAtual = prep.mundo;
     vegetacao = prep.vegetacao;
     despejar();
     (chao.uniforms.uChaoOrigem.value as THREE.Vector2).set(origem[0], origem[1]);
     (chao.uniforms.uChaoTam.value as THREE.Vector2).set(prep.mapa.largura, prep.mapa.altura);
     chao.uniforms.tMascaraGrama.value = prep.grama.mascara;
-    if (prep.texturaMar) {
-      matMar.map = prep.texturaMar;
-      matMar.needsUpdate = true;
-    }
     ultimaMedicao = { ...prep.medicao };
     if (!floraLogada) {
       floraLogada = true;
@@ -1322,8 +1371,7 @@ export async function construirCenaJanela(
 
   const worldX = origem[0] + opcoes.inicio.x / 32;
   const worldZ = origem[1] + opcoes.inicio.y / 32;
-  const celula = mundo.celulaDe(opcoes.inicio);
-  const chaoInicio = alturaDoNivel(mundo.altura(celula));
+  const chaoInicio = alturaDoPonto(mapa, worldX, worldZ);
   const { wolf } = await carregarLobo(scene, worldX, worldZ, chaoInicio);
 
   const sunDir = new THREE.Vector3(-34, 58, 26).normalize();
@@ -1360,13 +1408,11 @@ export async function construirCenaJanela(
     start: [worldX, worldZ],
     updateSun,
     setWolfAt(x: number, z: number): void {
-      const cx = Math.floor(x - origem[0]);
-      const cz = Math.floor(z - origem[1]);
-      wolf.root.position.set(
-        x,
-        alturaDoNivel(mundoAtual.altura({ x: cx, y: cz })) - wolf.foot,
-        z,
-      );
+      wolf.root.position.set(x, cena.alturaChao(x, z) - wolf.foot, z);
+    },
+    alturaChao(x: number, z: number): number {
+      const mapaAtual = conteudoAtual?.mapa ?? mapa;
+      return alturaDoPonto(mapaAtual, x, z);
     },
     get origem(): [number, number] {
       return [origem[0], origem[1]];

@@ -598,8 +598,11 @@ function texturaMascara(bytes: Uint8Array, largura: number, altura: number): THR
   tex.flipY = false;
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.minFilter = THREE.NearestFilter;
-  tex.magFilter = THREE.NearestFilter;
+  // Linear (T2 do relevo, 2026-12-03): com Nearest a sombra de contato e a
+  // pisada na grama desenhavam o quadrado de cada célula no chão. O chão
+  // ainda empurra a borda com ruído (`chao_view`), então ela sai orgânica.
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
   tex.colorSpace = THREE.NoColorSpace;
   // Linha de 46 bytes não é múltipla de 4: com o alinhamento padrão o WebGL

@@ -6,14 +6,15 @@
  * relevo, a costa pelo plano do mar, as emendas e os números da calibração. Não
  * é o material final da T2 nem toca o jogo: nenhuma regra mora aqui.
  *
- * URL: `?semente=N&x=X&z=Z&perfil=referencia|morros&modo=biomas|altura|inclinacao`.
+ * URL: `?semente=N&x=X&z=Z&perfil=jogo|referencia|morros&modo=biomas|altura|inclinacao`.
+ * `jogo` é o relevo do jogo (T2); os pesos dele vêm das células da regra.
  */
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CHUNKS_JANELA, LARGURA_JANELA, TAMANHO_CHUNK, inicioDoMundo } from './sim/mapa/campo';
 import { origemDaBusca, sementeDaBusca } from './sim/mapa/semente';
-import { NIVEL_MAR_RELEVO, type PerfilRelevo } from './sim/mapa/relevo';
+import { NIVEL_MAR_RELEVO, PERFIS_RELEVO, type PerfilRelevo } from './sim/mapa/relevo';
 import { gerarChunkRelevo, medirRelevo, type ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { geometriaRelevo, type ModoRelevo } from './relevo_diagnostico_view';
 
@@ -26,7 +27,8 @@ const canvas = exigir(document.querySelector<HTMLCanvasElement>('#relevo'), 'can
 const hud = exigir(document.querySelector<HTMLElement>('#hud'), 'hud #hud');
 const busca = new URLSearchParams(location.search);
 const semente = sementeDaBusca(location.search);
-let perfil: PerfilRelevo = busca.get('perfil') === 'referencia' ? 'referencia' : 'morros';
+const perfilUrl = busca.get('perfil') as PerfilRelevo | null;
+let perfil: PerfilRelevo = perfilUrl && PERFIS_RELEVO.includes(perfilUrl) ? perfilUrl : 'jogo';
 const modoUrl = busca.get('modo');
 let modo: ModoRelevo = modoUrl === 'altura' || modoUrl === 'inclinacao' ? modoUrl : 'biomas';
 
@@ -132,7 +134,7 @@ document.querySelectorAll<HTMLButtonElement>('button[data-dx], button[data-dz]')
   botao.addEventListener('click', () => mover(Number(botao.dataset.dx ?? 0), Number(botao.dataset.dz ?? 0)));
 });
 document.querySelector<HTMLButtonElement>('#perfil')?.addEventListener('click', () => {
-  perfil = perfil === 'morros' ? 'referencia' : 'morros';
+  perfil = PERFIS_RELEVO[(PERFIS_RELEVO.indexOf(perfil) + 1) % PERFIS_RELEVO.length];
   gerar();
 });
 document.querySelector<HTMLButtonElement>('#modo')?.addEventListener('click', () => {

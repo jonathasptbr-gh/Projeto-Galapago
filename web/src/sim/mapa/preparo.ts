@@ -110,7 +110,7 @@ export function prepararJanela(
     semTufos: true,
   });
   const tVegetacao = performance.now();
-  const gramaChunks = gramaDosChunks(chunks, semente, memo);
+  const gramaChunks = gramaDosChunks(chunks, semente, memo, mapa.relevo);
   const tGrama = performance.now();
   return {
     mapa,
@@ -129,6 +129,7 @@ export function prepararJanela(
 /** Buffers que podem atravessar o Worker sem cópia (transferables). */
 export function buffersDePreparo(dados: DadosJanelaPreparados): ArrayBuffer[] {
   const out: ArrayBuffer[] = [dados.mapa.pesos.buffer as ArrayBuffer];
+  if (dados.mapa.relevo) out.push(dados.mapa.relevo.base.buffer as ArrayBuffer);
   for (const g of dados.gramaChunks) out.push(...buffersDoLote(g.lote));
   return out;
 }

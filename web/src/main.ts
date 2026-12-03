@@ -15,7 +15,7 @@ import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
 import { traduzir } from './sim/comandos';
 import { fatorSensibilidade, Gestos, type EventoGesto, type GestoCancelado } from './sim/gestos';
 import type { Mundo, Terrenos } from './sim/mundo';
-import { type aguaMapa, ALTURA_NIVEL, X0, Z0 } from './sim/natureza';
+import { type aguaMapa, X0, Z0 } from './sim/natureza';
 import { passoTraco } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { distanciaMinimaCameraAuto } from './sim/camera3d';
@@ -40,6 +40,7 @@ import {
   superficieDaJanela,
   type CenaJanela,
   type ConteudoJanela,
+  alturaDoPonto,
 } from './mundo_chunks';
 import {
   CoordenadorJanela,
@@ -285,17 +286,14 @@ function paraCena(q: Vec2): { x: number; z: number } {
 }
 
 /**
- * Altura do chão em unidades de MUNDO: na janela procedural cada célula tem o
- * seu nível (antes da janela existir, `GROUND_Y`).
+ * Altura VISÍVEL do chão num ponto de MUNDO (T2 do relevo contínuo): a mesma
+ * malha triangular que o terreno desenha, ou a superfície do mar onde o chão
+ * está submerso (antes da janela existir, `GROUND_Y`). O lobo, o adversário, o
+ * caminho, os marcadores e a câmera leem daqui — nada mais de nível × 0,4.
  */
 function alturaChaoEm(l: { x: number; z: number }): number {
-  if (!mundo || !mapaJanela) return GROUND_Y;
-  const c = {
-    x: Math.floor(l.x - origemMundo.x),
-    y: Math.floor(l.z - origemMundo.y),
-  };
-  if (!mundo.dentro(c)) return 0.28;
-  return mundo.altura(c) * ALTURA_NIVEL;
+  if (!mapaJanela) return GROUND_Y;
+  return alturaDoPonto(mapaJanela, l.x, l.z);
 }
 
 /**
@@ -674,7 +672,8 @@ function criarCoordenador(
         agua = j.agua;
       },
       refazerAlvos: (nova, vegetacao) => refazerAlvos(nova, vegetacao),
-      definirCopas: (vegetacao) => particulas?.definirCopas(copasParaParticulas(vegetacao)),
+      definirCopas: (vegetacao) =>
+        particulas?.definirCopas(copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z }))),
       atualizarUrl: () => atualizarUrl(),
       registrarShift: (dados) => registrarShift(dados),
     },
@@ -1413,7 +1412,7 @@ async function bootJanela(): Promise<void> {
   coordenador = criarCoordenador(gerente, cenaJanela, corpo);
   agua = campoAguaDaJanela(mapaJanela, aguaJson);
   atualizarUrl();
-  iniciarSistemas(copasParaParticulas(vegetacao));
+  iniciarSistemas(copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));
 }
 
 async function boot(): Promise<void> {

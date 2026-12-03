@@ -7,6 +7,8 @@
  */
 
 import type { MapaDados } from '../mundo';
+import type { CampoNiveis } from '../niveis';
+import { campoDoJogo } from './altura_jogo';
 import {
   ALTURA_JANELA,
   CHUNKS_JANELA,
@@ -34,6 +36,12 @@ export interface MapaGerado extends MapaDados {
   /** Pesos 4×80×80 em planos `[praia,montanha,floresta,planicie]`. */
   pesos: Float32Array;
   inicio: [number, number];
+  /**
+   * Relevo contínuo da janela (T2): o campo de níveis do perfil `jogo`, 2
+   * segmentos por célula, com 1 amostra de halo. É a altura que o desenho, o
+   * lobo, a grama, a flora e a água leem. Recortes (`gerarRegiao`) não têm.
+   */
+  relevo?: CampoNiveis;
 }
 
 export interface JanelaGerada {
@@ -167,6 +175,7 @@ export function gerarJanelaComChunks(
     pesos,
     objetos: [],
     inicio,
+    relevo: campoDoJogo(origemX, origemZ, LARGURA_JANELA, ALTURA_JANELA, semente),
   };
   return { mapa, chunks };
 }

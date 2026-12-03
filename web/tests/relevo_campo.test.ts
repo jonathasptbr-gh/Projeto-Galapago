@@ -10,7 +10,7 @@ import { gerarChunkRelevo, buffersRelevo, medirRelevo, type ChunkRelevo } from '
 describe('relevo experimental T1', () => {
   it('cópia dos dados é idêntica; perfis são contínuos e monótonos', () => {
     expect(copia).toEqual(fonte);
-    for (const perfil of ['referencia', 'morros'] as const) {
+    for (const perfil of ['jogo', 'referencia', 'morros'] as const) {
       expect(alturaDoPerfil(0, perfil)).toBe(NIVEL_MAR_RELEVO);
       let anterior = -Infinity;
       for (let i = -1000; i <= 1000; i++) {
@@ -18,7 +18,7 @@ describe('relevo experimental T1', () => {
         expect(y).toBeGreaterThanOrEqual(anterior);
         anterior = y;
       }
-      for (const [h, y] of fonte.perfis[perfil]) {
+      for (const [h, y] of fonte.perfis[perfil].pontos) {
         expect(alturaDoPerfil(h, perfil)).toBeCloseTo(y, 10);
         expect(Math.abs(alturaDoPerfil(h + 1e-7, perfil) - alturaDoPerfil(h - 1e-7, perfil))).toBeLessThan(0.00001);
       }

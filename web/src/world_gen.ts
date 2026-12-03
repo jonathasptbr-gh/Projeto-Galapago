@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { PathRibbon, WindUniforms, WolfActor, World } from './world_types';
 import type { Mundo } from './sim/mundo';
 import { Rng } from './sim/rng';
+import { baseNaPegada } from './sim/mapa/altura_jogo';
 import {
   ALTURA,
   ALTURA_NIVEL,
@@ -83,7 +84,7 @@ interface TerrenoVisual {
 const TERRENOS = terrenosJson as unknown as Record<string, TerrenoVisual | string>;
 const COR_RESERVA: [string, string] = ['#4f9a45', '#5cab51'];
 
-function coresDe(chave: string): [string, string] {
+export function coresDe(chave: string): [string, string] {
   const def = TERRENOS[chave];
   if (def && typeof def === 'object' && Array.isArray(def.cores) && def.cores.length >= 2) {
     return [def.cores[0], def.cores[1]];
@@ -112,7 +113,7 @@ function ruido(x: number, z: number): number {
 }
 
 /** Cor do topo de uma célula, calculada no ponto do vértice (gradiente suave). */
-function corDoTopo(chave: string, x: number, z: number, out: THREE.Color): THREE.Color {
+export function corDoTopo(chave: string, x: number, z: number, out: THREE.Color): THREE.Color {
   const [a, b] = coresDe(chave);
   const t = 0.12 + 0.76 * ruido(x, z);
   out.set(a).lerp(COR_MIX.set(b), t);
@@ -626,6 +627,8 @@ export interface OpcoesMata {
   rochas?: boolean;
   /** Troncos caídos fixos do mapa NATUREZA. */
   troncosCaidos?: boolean;
+  /** Altura do chão em unidades de mundo (relevo contínuo, T2); vence o nível. */
+  alturaChao?: (x: number, z: number) => number;
 }
 
 export function construirMata(
@@ -678,8 +681,9 @@ export function construirMata(
   for (let i = 0; i < lista.length; i++) {
     const a = lista[i];
     const especie: Especie = a.especie ?? 'mata';
-    const baseY =
-      typeof a.nivel === 'number' && Number.isFinite(a.nivel)
+    const baseY = opcoes.alturaChao
+      ? baseNaPegada(opcoes.alturaChao, a.x, a.z, 0.25)
+      : typeof a.nivel === 'number' && Number.isFinite(a.nivel)
         ? a.nivel * ALTURA_NIVEL
         : mundo.altura({ x: Math.floor(a.x - origem[0]), y: Math.floor(a.z - origem[1]) }) * ALTURA_NIVEL;
     const esc = a.escala ?? 1;

@@ -40,6 +40,7 @@ import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
 import type { ChaoUniforms } from './chao_view';
 import { hash2 } from './sim/mapa/ruido';
 import { ALTURA_NIVEL } from './sim/natureza';
+import { baseNaPegada } from './sim/mapa/altura_jogo';
 import type { MapaGerado } from './sim/mapa/janela';
 import type { ArvoreMapa, VegetacaoMapa } from './sim/mapa/vegetacao';
 import superficieJson from './data/superficie.json';
@@ -208,7 +209,16 @@ const SUB_BOSQUE: readonly SpecSubBosque[] = [
 export interface OpcoesPlanoFlora {
   /** Multiplica só a densidade do sub-bosque (1 = padrão; 0 = desliga). */
   densidadeSubBosque?: number;
+  /**
+   * Altura do chão em unidades de mundo (T2 do relevo contínuo). Dada, a base
+   * da árvore é o menor chão da pegada do tronco e o sub-bosque nasce no chão do
+   * ponto; ausente, o nível da célula × `ALTURA_NIVEL` (mapa por nível).
+   */
+  alturaChao?: (x: number, z: number) => number;
 }
+
+/** Raio da pegada do tronco na encosta (o menor chão dela é a base). */
+const PEGADA_TRONCO = 0.25;
 
 function limitar01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
@@ -317,7 +327,8 @@ export function planejarFlora(
     // árvore detalhada não só ter a mesma altura média: a variedade fica igual.
     const fatorAltura = 0.78 + 0.44 * limitar01((a.altura - 0.8) / 0.7);
     const fatorLargura = 0.9 + 0.2 * limitar01((a.raio - 0.55) / 0.4);
-    const y = a.nivel * ALTURA_NIVEL - 0.02;
+    const chao = opcoes.alturaChao;
+    const y = (chao ? baseNaPegada(chao, a.x, a.z, PEGADA_TRONCO) : a.nivel * ALTURA_NIVEL) - 0.02;
     const cor = corDaArvore(a, celulaX, celulaZ);
     itens.push({
       tipo: 'tronco',
@@ -388,7 +399,7 @@ export function planejarFlora(
           tipo: spec.tipo,
           malha,
           x,
-          y: (nivel as number) * ALTURA_NIVEL - 0.02,
+          y: (opcoes.alturaChao ? opcoes.alturaChao(x, z) : (nivel as number) * ALTURA_NIVEL) - 0.02,
           z,
           giro: hash2(wx, wz, SAL_SUB_GIRO) * Math.PI * 2,
           escala: [escala, escala, escala],

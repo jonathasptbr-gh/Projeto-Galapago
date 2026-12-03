@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import terrenosJson from '../src/data/terrenos.json';
 import { gerarJanela } from '../src/sim/mapa/janela';
+import { alturaChao, baseNaPegada } from '../src/sim/mapa/altura_jogo';
 import type { Terrenos } from '../src/sim/mundo';
 import * as worldGen from '../src/world_gen';
 import {
@@ -75,7 +76,11 @@ describe('flora — fallback real da cena em Node, sem WebGL', () => {
         troncos.getMatrixAt(0, matriz);
         const pos = new THREE.Vector3().setFromMatrixPosition(matriz);
         expect(pos.x).toBeCloseTo(arvore.x, 3);
-        expect(pos.y).toBeCloseTo(arvore.nivel * 0.4, 6);
+        // T2: a base do tronco é o menor chão da pegada no relevo contínuo.
+        const mapaAtual = cena!.conteudoAtual!.mapa;
+        const chao = (x: number, z: number): number => alturaChao(mapaAtual.relevo, x, z, mapaAtual.semente);
+        expect(pos.y).toBeCloseTo(baseNaPegada(chao, arvore.x, arvore.z, 0.25), 5);
+        expect(Math.abs(pos.y - arvore.nivel * 0.4)).toBeLessThan(0.35);
         expect(pos.z).toBeCloseTo(arvore.z, 3);
         return mata;
       };

@@ -229,8 +229,8 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
 
     // Os buffers que atravessam o Worker são todos buffers reais.
     const buffers = buffersDePreparo(dados);
-    // Os pesos do mapa + 8 por chunk (3 camadas, 3 cortes, yMin, yMax).
-    expect(buffers.length).toBe(1 + 25 * 8);
+    // Os pesos do mapa + o relevo (T2) + 8 por chunk (3 camadas, 3 cortes, yMin, yMax).
+    expect(buffers.length).toBe(2 + 25 * 8);
     for (const b of buffers) expect(b.byteLength).toBeGreaterThanOrEqual(0);
     expect(buffers[0].byteLength).toBeGreaterThan(0);
   });

@@ -10,8 +10,10 @@
 > propunham parte disto e não foram feitos).
 >
 > **2026-12-03 — T1 autorizada e entregue** (decisões D1–D7 em §8, pelas
-> recomendações). O estado está em [§10](#10-estado-da-t1--2026-12-03). T2–T6
-> continuam sem autorização; o jogo não mudou.
+> recomendações); estado em [§10](#10-estado-da-t1--2026-12-03).
+> **T2 autorizada e entregue no mesmo dia** (terreno contínuo e fronteiras
+> orgânicas no jogo, regra intacta); estado em [§11](#11-estado-da-t2--2026-12-03).
+> T3–T6 continuam sem autorização.
 
 ## Em um minuto
 
@@ -224,7 +226,7 @@ lê achatado — ligar tem custo de passe de sombra (decisão D5).
 | fatia | entrega | pronto quando |
 |---|---|---|
 | **T1 — campo e níveis** | `relevo.ts` + `niveis.ts` puros, chunk com grade de vértices e pesos por vértice; prévia em `relevo.html`; **jogo inalterado** (✔ 2026-12-03, §10) | emenda de vértices (10 mil pares), determinismo, histogramas de altura/inclinação, custo por chunk medido |
-| **T2 — visual orgânico** | malha heightfield, material por pesos, costa por interseção, grama/flora/POI/trilha/lobo/câmera em `alturaEm`; **amplitude de hoje** e regra de hoje (níveis por célula, diferença visual ≤ meio passo) | aceite no aparelho: sem degrau, sem fronteira reta (A1, A2, A4); FPS e triângulos no relatório |
+| **T2 — visual orgânico** (✔ 2026-12-03, §11) | malha heightfield, material por pesos, costa por interseção, grama/flora/POI/trilha/lobo/câmera em `alturaEm`; **amplitude de hoje** e regra de hoje (níveis por célula, diferença visual ≤ meio passo) | aceite no aparelho: sem degrau, sem fronteira reta (A1, A2, A4); FPS e triângulos no relatório |
 | **T3 — regra por inclinação** | `Mundo`/`corpo`/adversário no campo; pulo automático por ressalto | suíte antiga verde nos presets; testes novos de encosta, ressalto e pouso; jogo plano se comporta igual |
 | **T4 — morros de verdade** | perfil com a escala de D1; rocha por encosta; árvore fora de encosta íngreme; início e alcance (≥ 95% da terra da janela alcançável); câmera anti-oclusão; sombra conforme D5 | calibração A3 + aceite visual e de jogo no aparelho |
 | **T5 — água no relevo** | `Agua` no campo; mar como nível; corpos d'água fixos (lago/rio) como selos | chuva/bola escorrem e param no vale (teste de conservação + caso de encosta) |
@@ -328,3 +330,57 @@ no proot; régua relativa, não o navegador):
 `/relevo.html` no aparelho com `pnpm dev`). Os pesos de material da prévia são
 provisórios (sem drenagem nem rocha por declive): o material de verdade é da
 T2. O campo ainda não tem `delta` (T6), regra de movimento (T3) nem água (T5).
+
+## 11. Estado da T2 — 2026-12-03
+
+Base `aabdab2`. O jogo passa a desenhar o relevo contínuo; a **regra não
+mudou** (andar/pular por nível de célula, T3 não autorizada).
+
+**Como o desenho e a regra concordam.** Novo perfil `jogo` em
+[`relevo.json`](../../dados/relevo.json): sem *warp*, sem faixa de borda e
+deslocado −0,5 — o CENTRO da célula `(x+0,5, z+0,5)` vale exatamente
+`elevacao(x, z)`, o ponto que a regra quantiza. Curva `0,4 + 2,8·h` (a de
+`nivelDeJogo`, sem arredondar), costa em `h = 0 → 0,28` (o mar). Teste: em toda
+a janela de costa, centro de célula de terra acima do mar e a menos de 0,15 do
+nível × 0,4; centro de mar abaixo. O *warp* da T1 fica para quando o gerador for
+recalibrado (T4), senão a costa desenhada sairia do lugar da costa da regra.
+
+| peça | onde | o que mudou |
+|---|---|---|
+| campo da janela | [`janela.ts`](../../web/src/sim/mapa/janela.ts), [`altura_jogo.ts`](../../web/src/sim/mapa/altura_jogo.ts) | `MapaGerado.relevo`: campo de níveis 80×80 (2 por célula, halo) feito no Worker e transferido; `alturaChao`/`alturaJogoEm` (mesmo valor dentro e fora do campo), `chaoMedioDaCelula`, `baseNaPegada` |
+| malha | [`terreno_relevo_view.ts`](../../web/src/terreno_relevo_view.ts), [`mundo_chunks.ts`](../../web/src/mundo_chunks.ts) | por chunk: 33×33 vértices, 2.048 triângulos NW–SE, alturas copiadas do campo da janela (divisa idêntica), normais suaves do halo, sem parede/saia; a casca de relevo (neve/lama) reusa a geometria |
+| material | `comBiomasRelevo` | patch depois do `chao_view`: 4 pesos por vértice (areia, rocha, mata, campo) das CÉLULAS da regra, interpolados na treliça de 0,5 (mar = areia); no fragmento o peso ganha ruído da textura de detalhe e é afiado — borda em dedos, nem reta nem borrada; tom e luz variam pelo mesmo ruído; fundo submerso escurece com a profundidade. Detalhe, umidade, folhas, neve, pegada e tinta seguem por cima, na ordem de antes |
+| mar | `texturaMarChunk`, `geometriaMarChunk` | por chunk e só onde há chão abaixo de 0,28: textura de 1 texel por vértice (33×33, divisa sem costura), cor e alfa pela profundidade, espuma na linha d'água; a costa é a interseção do terreno com o plano. Sai a textura de janela com distância BFS por célula (`construirTexturaMar` fica só no `terreno.html`) |
+| grama | [`grama_lote.ts`](../../web/src/sim/grama_lote.ts), [`grama_chunk.ts`](../../web/src/sim/mapa/grama_chunk.ts), [`grama_view.ts`](../../web/src/grama_view.ts), [`chao_view.ts`](../../web/src/chao_view.ts) | planta em `alturaChao − 2 cm` (a do campo da janela; a margem descartada é grampeada); máscara da grama no chão com filtro linear + limiar com ruído (antes `Nearest`: o quadrado da célula na sombra de contato) |
+| flora, mata simples, POIs, partículas | [`flora_detalhada.ts`](../../web/src/flora_detalhada.ts), [`world_gen.ts`](../../web/src/world_gen.ts), `mundo_chunks.ts` | tronco na base da pegada (menor chão num raio de 0,25: não flutua na encosta), sub-bosque e POI no chão do ponto, topo das copas das partículas sobre o chão |
+| lobo, câmera, caminho, adversário | [`main.ts`](../../web/src/main.ts) `alturaChaoEm`, `CenaJanela.alturaChao` | altura visível = `max(chão, mar)` pela mesma malha; antes, o nível da célula inteira (degrau sob os pés) |
+| água de grade | `campoAguaDaJanela` | chão da célula = chão MÉDIO do relevo (integral dos triângulos); mar continua 0 e fixo |
+
+**Verificação.** Suíte inteira verde (50 arquivos); teste novo
+[`terreno_relevo.test`](../../web/tests/terreno_relevo.test.ts) (alinhamento à
+regra, campo da janela = consulta direta, chunk copiado = chunk sozinho, divisas
+de alturas/pesos/normais, pesos do centro = peso da célula, água, malha sem
+parede e igual à consulta, ordem do patch no shader, mar texel a texel e UV).
+Testes ajustados ao contrato novo: grama do chunk = grama da janela com a altura
+contínua (diferença < 1e-6), base do tronco da mata simples, um buffer a mais no
+Worker, máscara da grama linear. Os shaders do chão (antes e depois do patch)
+foram montados com os chunks do three 0.187 e **validados com
+`glslangValidator` como GLSL ES 3.00** (controle negativo: um identificador
+errado é rejeitado); isso prova sintaxe e tipos, não a imagem. O smoke
+Playwright local não serve de prova aqui: rodado contra o build ANTERIOR à T2
+ele já termina com 0 draw calls neste proot (o Chromium dele não rasteriza),
+então só o smoke do CI e o aparelho dizem algo sobre a imagem.
+
+**Custo medido** (Node no proot; régua relativa, ruidosa neste aparelho): campo
+da janela ~14 ms no Worker; por chunk novo, pesos + alturas ~1,5 ms e
+geometria ~1,9 ms na thread principal (os 5 de uma troca, ~17 ms, fatiados
+pelos jobs); terreno de **2.048 triângulos por chunk (~51 mil na janela)**, mais
+a casca que reusa a geometria; mar = 1 draw call por chunk com água (antes 1 por
+janela). FPS e triângulos reais: `?debug=1` no aparelho.
+
+**Limites e próximo passo.** Sem aceite visual: abrir o jogo no aparelho e
+conferir costa, borda areia/campo/rocha, encosta sob o lobo, grama e árvores no
+chão. Ajustes de desenho prováveis: `BORDA_PADRAO` (ruído/faixa da borda) e as
+cores do mar em `terreno_relevo_view`. As páginas de debug antigas
+(`terreno.html`, `jogo-chunks.html`) continuam no modelo por nível. T3 (regra
+por inclinação) e T4 (morros) seguem sem autorização.

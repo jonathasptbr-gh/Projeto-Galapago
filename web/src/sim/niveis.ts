@@ -62,10 +62,24 @@ function triangulo(c: CampoNiveis, x: number, z: number): { ids: number[]; pesos
     : { ids: [a, s, d], pesos: [1 - fz, fz - fx, fx] };
 }
 
-/** Altura da superfície triangular, em coordenadas GLOBAIS. Fora lança erro. */
+/** Altura da superfície triangular, em coordenadas GLOBAIS. Fora lança erro.
+ * Sem alocação (a grama consulta ~100 mil pontos por janela); mesmas contas e
+ * mesma ordem de soma de `triangulo`, então o valor é idêntico.
+ */
 export function alturaEm(c: CampoNiveis, x: number, z: number): number {
-  const { ids, pesos } = triangulo(c, x, z);
-  return ids.reduce((s, id, k) => s + c.base[id] * pesos[k], 0);
+  const r = c.resolucao;
+  const u = (x - c.origem[0]) * r;
+  const v = (z - c.origem[1]) * r;
+  const nx = c.largura * r, nz = c.altura * r;
+  if (!(u >= 0 && v >= 0 && u <= nx && v <= nz)) throw new RangeError('ponto fora do campo de níveis');
+  const ix = Math.min(Math.floor(u), nx - 1), iz = Math.min(Math.floor(v), nz - 1);
+  const fx = u - ix, fz = v - iz;
+  const stride = nx + 3;
+  const a = (iz + 1) * stride + ix + 1;
+  const d = a + stride + 1;
+  const base = c.base;
+  if (fx >= fz) return base[a] * (1 - fx) + base[d] * fz + base[a + 1] * (fx - fz);
+  return base[a] * (1 - fz) + base[d - 1] * (fz - fx) + base[d] * fx;
 }
 
 function normal(dx: number, dz: number): NormalNivel {

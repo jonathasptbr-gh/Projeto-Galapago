@@ -4,7 +4,9 @@ import { gerarRegiao } from '../src/sim/mapa/regiao';
 import { gramaDoChunk, gramaDosChunks, MARGEM_GRAMA_CHUNK } from '../src/sim/mapa/grama_chunk';
 import { gerarJanela as gerarMapa } from '../src/sim/mapa/janela';
 import { instanciarGramaDoJogo } from '../src/sim/mapa/preparo';
-import { prepararCamposGrama } from '../src/sim/grama_lote';
+import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
+import { alturaChaoGrampeada } from '../src/sim/mapa/altura_jogo';
+import superficieJson from '../src/data/superficie.json';
 
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 
@@ -47,9 +49,13 @@ describe('região e grama por chunk (etapa 2, 2026-12-03)', () => {
     const oz = -48;
     // A grama da JANELA inteira (o caminho antigo), para comparar.
     const mapa = gerarMapa(ox, oz, SEMENTE);
-    const grama = instanciarGramaDoJogo(
-      prepararCamposGrama(mapa.celulas, { origem: mapa.origem, yNivel1: 0.4, niveis: mapa.alturas })
-    );
+    // T2: a grama nasce no relevo contínuo da janela (o mesmo campo do chunk).
+    const campos = prepararCamposGrama(mapa.celulas, { origem: mapa.origem, yNivel1: 0.4, niveis: mapa.alturas });
+    const grama = instanciarGrama(campos, superficieJson, {
+      semTeto: true,
+      alturaChao: (x, z) => alturaChaoGrampeada(mapa.relevo!, x, z),
+    });
+    expect(instanciarGramaDoJogo(campos).cartoes).toBe(grama.cartoes);
     const janela = { grama };
     expect(MARGEM_GRAMA_CHUNK).toBeGreaterThanOrEqual(3);
     // Um chunk do miolo da janela (longe das bordas dela).
@@ -70,7 +76,7 @@ describe('região e grama por chunk (etapa 2, 2026-12-03)', () => {
         expect([...b.keys()].sort()).toEqual([...a.keys()].sort());
         let dyMax = 0;
         for (const [chave, y] of b) dyMax = Math.max(dyMax, Math.abs(y - (a.get(chave) ?? y)));
-        expect(dyMax).toBeLessThan(0.05);
+        expect(dyMax).toBeLessThan(1e-6);
       }
     }
   });

@@ -391,7 +391,11 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       // 5) Pegada: trilha compacta na neve, terra batida FORA da grama. Onde há
       //    grama (máscara 1) a terra não entra: quem abre o caminho são as
       //    cerdas (grama_view.ts), e a pisada só escurece um pouco o chão.
-      float grama = texture2D(tMascaraGrama, chaoUv).r;
+      // A máscara é 1 byte por célula, filtrada linear; o ruído largo do
+      // detalhe empurra o limiar, então a borda do gramado no chão é orgânica
+      // (antes: Nearest, o quadrado da célula). Miolo continua exatamente 0/1.
+      float gramaBruta = texture2D(tMascaraGrama, chaoUv).r;
+      float grama = smoothstep(0.25, 0.75, gramaBruta + (texture2D(tDetalhe, vChaoXZ * 0.045).r - 0.5) * 0.5);
       float pisadoChao = smoothstep(0.10, 0.55, sp.a) * faceUp * uPegadaForca;
       float trilhaNeve = smoothstep(0.2, 0.6, sp.r);
       vec3 corTerra = uPegadaTerra * (0.85 + 0.30 * grao);

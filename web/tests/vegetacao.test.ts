@@ -1137,7 +1137,8 @@ describe('vegetação — reserva e robustez', () => {
     const chao = criarChao(mat, superficieJson);
     const grama = criarGrama(celulas, chao.uniforms, superficieJson);
 
-    // A textura da máscara é R8 8×12, Nearest e sem flip (a linha do topo do
+    // A textura da máscara é R8 8×12, linear (T2: o chão afia a borda com
+    // ruído) e sem flip (a linha do topo do
     // mapa é a linha 0 da textura, como o splat).
     const tex = grama.mascara;
     expect(tex).toBeInstanceOf(THREE.DataTexture);
@@ -1146,8 +1147,8 @@ describe('vegetação — reserva e robustez', () => {
     expect(tex.format).toBe(THREE.RedFormat);
     expect(tex.type).toBe(THREE.UnsignedByteType);
     expect(tex.flipY).toBe(false);
-    expect(tex.magFilter).toBe(THREE.NearestFilter);
-    expect(tex.minFilter).toBe(THREE.NearestFilter);
+    expect(tex.magFilter).toBe(THREE.LinearFilter);
+    expect(tex.minFilter).toBe(THREE.LinearFilter);
     // 8 bytes por linha: alinhamento 1, senão o WebGL completa a linha.
     expect(tex.unpackAlignment).toBe(1);
     // O chão recebe a MESMA textura (mesmo objeto), não uma cópia.

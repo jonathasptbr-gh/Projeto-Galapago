@@ -109,6 +109,13 @@ export interface OpcoesInstanciar {
    * O custo é pago pelo descarte por balde (a câmera vê uma fração da janela).
    */
   semTeto?: boolean;
+  /**
+   * Altura do chão em unidades de mundo (T2 do relevo): quando dada, a grama
+   * nasce nela (2 cm abaixo) em vez do campo de altura por nível. É a MESMA
+   * consulta triangular da malha do terreno, então a grama não flutua nem
+   * afunda na encosta.
+   */
+  alturaChao?: (x: number, z: number) => number;
 }
 
 /** Teto que, na prática, não corta: finito, porque o cfg só aceita finito. */
@@ -248,7 +255,10 @@ export function instanciarGrama(
   const cartoes = semearCartoes(campos.mascara, campos.largura, campos.altura, g, extras);
   const flores = semearFlores(campos.mascara, campos.largura, campos.altura, f);
 
-  const plantarEm = (x: number, z: number): number => alturaEm(campos.alturaCampo, x, z) - 0.02;
+  const chao = opcoes.alturaChao;
+  const plantarEm = chao
+    ? (x: number, z: number): number => chao(x, z) - 0.02
+    : (x: number, z: number): number => alturaEm(campos.alturaCampo, x, z) - 0.02;
 
   // --- carpete -------------------------------------------------------------
   const larguraCartao = g.cartao_largura * g.escala_cartao;
