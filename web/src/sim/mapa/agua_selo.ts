@@ -26,7 +26,10 @@ export interface SeloAgua {
 const PASSO = 128;
 const RAIO_LAGO = 4.5;
 const RAIO_LEITO = 1.65;
+/** Alcance de um selo regional: deslocamento da baixada + afluente + leito. */
 const RAIO_BUSCA = 26;
+/** Alcance do selo do início, medido do PONTO de início (lago até 20 + afluente). */
+const RAIO_INICIO = 40;
 const cache = new Map<string, SeloAgua | null>();
 const inicios = new Map<number, [number, number]>();
 
@@ -59,6 +62,22 @@ function preparar(
     const h = base(px, pz, semente);
     if (h > 0.35 && h < menor) { bx = px; bz = pz; menor = h; }
   }
+  if (!Number.isFinite(menor) && obrigatorio) {
+    // Uma semente pode colocar a clareira numa faixa estreita de costa: procura
+    // a baixada num anel AO REDOR do início (qualquer lado), longe o bastante
+    // para não afogar o ponto de aparição; o anel de 5 a 7 é a última reserva.
+    const [sx, sz] = inicio(semente);
+    for (const [r0, r1] of [[7, 19.5], [5, 7]] as const) {
+      for (let iz = -13; iz <= 13; iz++) for (let ix = -13; ix <= 13; ix++) {
+        const px = sx + ix * 1.5, pz = sz + iz * 1.5;
+        const dist = Math.hypot(px - sx, pz - sz);
+        if (dist < r0 || dist >= r1) continue;
+        const h = base(px, pz, semente);
+        if (h > 0.35 && h < menor) { bx = px; bz = pz; menor = h; }
+      }
+      if (Number.isFinite(menor)) break;
+    }
+  }
   if (!Number.isFinite(menor)) return null;
   if (!obrigatorio && (menor > 5 || hash2(Math.floor(x), Math.floor(z), semente + 4109) > 0.68)) return null;
   let borda = Infinity;
@@ -88,7 +107,7 @@ function selo(gx: number, gz: number, semente: number, base: (x: number, z: numb
   if (cache.has(chave)) return cache.get(chave)!;
   const [x, z] = candidato(gx, gz, semente);
   const [sx, sz] = inicio(semente);
-  const novo = Math.hypot(x - sx - 11, z - sz - 7) < 50
+  const novo = Math.hypot(x - sx, z - sz) < RAIO_INICIO + RAIO_BUSCA
     ? null // o selo garantido do início tem prioridade nesta região
     : preparar(x, z, semente, base, false);
   if (cache.size > 128) cache.clear();
@@ -102,7 +121,7 @@ function proximos(
 ): SeloAgua[] {
   const [sx, sz] = inicio(semente);
   const out: SeloAgua[] = [];
-  if (Math.abs(x - sx - 11) < RAIO_BUSCA && Math.abs(z - sz - 7) < RAIO_BUSCA) {
+  if (Math.abs(x - sx) < RAIO_INICIO && Math.abs(z - sz) < RAIO_INICIO) {
     const key = `${semente}:inicio`;
     if (!cache.has(key)) cache.set(key, preparar(sx + 11, sz + 7, semente, base, true));
     const especial = cache.get(key);
@@ -170,8 +189,8 @@ export function seloPodeTocarArea(
 ): boolean {
   const x1 = x0 + largura, z1 = z0 + altura;
   const [sx, sz] = inicio(semente);
-  if (sx + 11 >= x0 - RAIO_BUSCA && sx + 11 <= x1 + RAIO_BUSCA &&
-      sz + 7 >= z0 - RAIO_BUSCA && sz + 7 <= z1 + RAIO_BUSCA) return true;
+  if (sx >= x0 - RAIO_INICIO && sx <= x1 + RAIO_INICIO &&
+      sz >= z0 - RAIO_INICIO && sz <= z1 + RAIO_INICIO) return true;
   // O candidato pode sofrer jitter de ±27 dentro da região de 128.
   const margem = RAIO_BUSCA + 27;
   for (let gz = Math.floor((z0 - margem) / PASSO); gz <= Math.floor((z1 + margem) / PASSO); gz++) {

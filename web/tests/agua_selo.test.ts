@@ -38,6 +38,18 @@ describe('T5 — lago e afluente procedurais de mundo', () => {
     geo!.dispose();
   });
 
+  it('sela uma bacia perto do início em sementes distintas', () => {
+    for (const seed of [...Array.from({ length: 50 }, (_, i) => i), 777, 314159, SEMENTE_MUNDO]) {
+      const [sx, sz] = inicioDoMundo(seed);
+      const selo = seloDoInicio(seed, base);
+      expect(selo, `semente ${seed}`).not.toBeNull();
+      expect(Math.hypot(selo!.x - sx, selo!.z - sz)).toBeLessThan(20);
+      expect(aguaFixaEm(selo!.x, selo!.z, seed)?.tipo).toBe('lago');
+      // O jogador não nasce dentro do lago nem do afluente.
+      expect(aguaFixaEm(sx + 0.5, sz + 0.5, seed), `início seco, semente ${seed}`).toBeNull();
+    }
+  });
+
   it('afluentes surgem junto às bacias e são iguais nas bordas dos chunks', () => {
     const s = seloDoInicio(SEMENTE_MUNDO, base)!;
     let encontrados = 0;
