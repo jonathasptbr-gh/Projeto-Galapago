@@ -38,7 +38,7 @@ teste lógico não substitui aceite visual nem medição no aparelho.
 | Escavar / subsolo | segurar parado em areia/terra fofa: cava, anda no túnel, sobe | sim corpo, mundo `escavar`; [terrenos.json](<../web/src/data/terrenos.json>) `escavavel` (na janela: praia) | corpo.test "segurar sem caminho cava", "escavar desce, anda no túnel e sobe"; mundo.test | subsolo sem desenho (o lobo segue visível); escavação some no shift e não é salva |
 | Neve atrasa | neve funda deixa o animal lento e o sprint caro; trilha devolve a velocidade | sim [superficie](<../web/src/sim/superficie.ts>) `fatorVelocidade`/`ganhoEnergia`, `corpo.terreno`; [superficie.json](<../web/src/data/superficie.json>) `velocidade` | [superficie.test](<../web/tests/superficie.test.ts>) "gancho de velocidade"; corpo.test "terreno da criatura" | adaptador de coordenadas em main sem teste |
 | Autonomia | depois do caminho descansa 5 s e vagueia sozinho | sim corpo | corpo.test determinística, não sai do mundo, descanso 5 s | — |
-| Atordoamento | golpe do adversário empurra e atordoa; invencível 0,8 s | sim corpo `levarGolpe`; `acoes.json` `reacao` | só com alvo falso em [alvos_adversario.test](<../web/tests/alvos_adversario.test.ts>) | `Corpo.levarGolpe` sem teste direto |
+| Atordoamento | golpe do adversário empurra e atordoa; invencível 0,8 s | sim corpo `levarGolpe`; `acoes.json` `reacao` | [corpo.test](<../web/tests/corpo.test.ts>) direto: direção normalizada, empurrão limitado à força na velocidade do JSON/config alternativa, corte de sprint/cauda com rota guardada, comandos recusados, retomada e invencibilidade do JSON/config alternativa, recusa no subsolo e durante atordoamento; [alvos_adversario.test](<../web/tests/alvos_adversario.test.ts>) com alvo falso | — |
 
 ## 3. Adversário, combate e alvos
 
@@ -57,7 +57,7 @@ teste lógico não substitui aceite visual nem medição no aparelho.
 | Seguir com mola | a vista acompanha o animal sem tranco | apr controls `elasticFollow` | sem teste ([camera3d.test](<../web/tests/camera3d.test.ts>) prova a sim [camera3d](<../web/src/sim/camera3d.ts>), que o jogo não usa para isso) | — |
 | Foco adiantado | em caminho longo a vista adianta até 10 células | main `syncViews` | sem teste | — |
 | Câmera automática | opção CÂMERA AUTO (salva): gira para o destino ficar "para cima"; atraso 0,7 s; acelera perto da borda lateral | main `atualizarCameraAuto`; sim `distanciaMinimaCameraAuto` | camera3d.test "distância mínima do giro automático" | giro (tau, teto, borda NDC) sem teste |
-| Oclusão (clareira) | troncos e copas entre câmera e animal ficam transparentes num cone | apr [oclusao_view](<../web/src/oclusao_view.ts>), fiação em [flora_detalhada](<../web/src/flora_detalhada.ts>) e world_gen; `camera3d.json` `clareira` | [oclusao.test](<../web/tests/oclusao.test.ts>) config, uniformes, shader, cone igual nos zooms | o teste de materiais lê `MATERIAIS_OCLUSAO` ([world](<../web/src/world.ts>)), que o jogo não usa mais; a fiação da flora detalhada não é asserida |
+| Oclusão (clareira) | troncos e copas entre câmera e animal ficam transparentes num cone | apr [oclusao_view](<../web/src/oclusao_view.ts>), fiação em [flora_detalhada](<../web/src/flora_detalhada.ts>) e world_gen; `camera3d.json` `clareira` | [oclusao.test](<../web/tests/oclusao.test.ts>) config, uniformes, shader, cone igual nos zooms; [flora_detalhada.test](<../web/tests/flora_detalhada.test.ts>) materiais reais dos seis tipos de instância, hooks no Lambert do three e referências vivas: casca/copa com cone, sub-bosque sem, preservando vento/neve/folhagem e chaves de programa | sem compilação GPU nem aceite da clareira no aparelho; rochas e troncos caídos compartilham casca e também recebem o cone |
 
 ## 5. Mundo procedural
 
@@ -73,7 +73,7 @@ teste lógico não substitui aceite visual nem medição no aparelho.
 | Descarte fatiado | a janela velha é solta em etapas de 2 ms | apr mundo_chunks `executarDescarte` | mundo_chunks.test 4 casos | vazamento de GPU só visível no painel de debug |
 | Início e adversário | o animal nasce no selo do mundo; o adversário num POI a ≥ 10 células | mundo_chunks `celulaInicial`, `celulaAdversario` | mundo_chunks.test | — |
 | Vegetação e POIs | árvores por bioma (5 espécies); clareiras e ninhos como discos marrons | sim [vegetacao do mapa](<../web/src/sim/mapa/vegetacao.ts>); apr mundo_chunks `criarPois` | [vegetacao_mapa.test](<../web/tests/vegetacao_mapa.test.ts>) determinismo, só em terra, mais densa na floresta, não pula ao deslizar | discos de POI sem teste |
-| Flora detalhada | mata com 24 malhas instanciadas e sub-bosque; densidade 0,28 / 0,7 | apr flora_detalhada; asset [flora.json](<../web/public/data/flora.json>) | [flora_detalhada.test](<../web/tests/flora_detalhada.test.ts>), [flora_asset.test](<../web/tests/flora_asset.test.ts>) | fallback para a mata simples: só prova o loader devolver `null` |
+| Flora detalhada | mata com 24 malhas instanciadas e sub-bosque; densidade 0,28 / 0,7 | apr flora_detalhada; asset [flora.json](<../web/public/data/flora.json>) | [flora_detalhada.test](<../web/tests/flora_detalhada.test.ts>), [flora_asset.test](<../web/tests/flora_asset.test.ts>); [flora_fallback.test](<../web/tests/flora_fallback.test.ts>) fetch falho → cena real monta cilindros/copas da vegetação no boot e na janela seguinte, sem pedras/troncos fixos nem flora detalhada (só carregamento do lobo substituído) | sem WebGL/aparelho; a falha do loader fica em cache, sem retentativa; log do fallback informa draw calls/triângulos de flora como zero apesar da mata montada |
 | Terreno e mar | blocos com paredes; mar com textura de costa e espuma | apr world_gen `construirTerreno`, [mapa_view](<../web/src/mapa_view.ts>) | mundo_chunks.test terreno sem saia; [mapa_view.test](<../web/tests/mapa_view.test.ts>) | visual |
 | Grama volumétrica | cerdas e cartões, flores na primavera, orla menor, sombras | sim [vegetacao](<../web/src/sim/vegetacao.ts>), [grama_lote](<../web/src/sim/grama_lote.ts>); apr [grama_view](<../web/src/grama_view.ts>) | [vegetacao.test](<../web/tests/vegetacao.test.ts>) (grade NATUREZA), [grama.test](<../web/tests/grama.test.ts>), prefetch_janela.test matrizes | desempenho no aparelho |
 
@@ -184,6 +184,7 @@ vegetacao.test, grama.test, superficie.test e agua.test.
 7. Câmera automática, foco adiantado e mola sem teste; câmera do jogo com
    números fixos fora de `camera3d.json`.
 8. Pinça interrompe o desenho sem `finalizarRota` (marca/mira do fim).
-9. Oclusão da flora detalhada não asserida (o teste lê a tabela que o jogo
-   não usa) e fallback da mata simples sem teste de montagem.
+9. Oclusão/fallback da flora: fiação dos materiais e montagem da mata simples
+   no boot/shift provadas em Node (§4/§5); compilação GPU e visual no aparelho
+   seguem sem prova.
 10. Subsolo sem desenho, escavações perdidas no shift e save não ligado.

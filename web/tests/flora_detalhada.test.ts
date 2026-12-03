@@ -309,6 +309,92 @@ describe('flora detalhada — cena three sem WebGL', () => {
     sistema.descartar();
   });
 
+  it('as malhas montadas usam os materiais reais com vento/neve/folhagem e oclusão encadeados', () => {
+    const wind = vento();
+    const folhagem = criarFolhagem(folhagemJson);
+    const oclusao = criarOclusao(camera3dJson);
+    const chao: ChaoUniforms = {
+      tSplat: { value: null },
+      tDetalhe: { value: null },
+      uChaoOrigem: { value: new THREE.Vector2(...MAPA.origem) },
+      uChaoTam: { value: new THREE.Vector2(MAPA.largura, MAPA.altura) },
+    };
+    const sistema = criarSistemaFlora({ asset: ASSET, wind, folhagem, oclusao, chao });
+    const cena = sistema.montar(MAPA, VEGETACAO);
+    try {
+      const tipos = new Set<string>();
+      for (const filho of cena.grupo.children) {
+        const inst = filho as THREE.InstancedMesh;
+        const tipo = inst.userData.tipo as string;
+        tipos.add(tipo);
+        // Rochas e troncos caídos também compartilham a CASCA (incluindo o cone).
+        const esperado = tipo === 'copa' ? sistema.materiais.copa
+          : tipo === 'samambaia' || tipo === 'sub_bosque' ? sistema.materiais.subBosque
+          : sistema.materiais.casca;
+        expect(inst.material, inst.name).toBe(esperado);
+      }
+      expect([...tipos].sort()).toEqual([
+        'copa', 'rocha', 'samambaia', 'sub_bosque', 'tronco', 'tronco_caido',
+      ]);
+
+      // Executa os hooks dos materiais de produção sobre o Lambert do three:
+      // não simula aplicarOclusao nem consulta a tabela legada de world.ts.
+      const compilar = (mat: THREE.Material) => {
+        const shader = {
+          uniforms: {} as Record<string, THREE.IUniform>,
+          vertexShader: THREE.ShaderLib.lambert.vertexShader,
+          fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
+        };
+        mat.onBeforeCompile(
+          shader as THREE.WebGLProgramParametersWithUniforms,
+          null as unknown as THREE.WebGLRenderer,
+        );
+        return shader;
+      };
+      const casca = compilar(sistema.materiais.casca);
+      const copa = compilar(sistema.materiais.copa);
+      const sub = compilar(sistema.materiais.subBosque);
+      for (const shader of [casca, copa]) {
+        for (const [nome, uniforme] of Object.entries(oclusao)) {
+          expect(shader.uniforms[nome], nome).toBe(uniforme);
+        }
+        expect(shader.fragmentShader).toContain('if (hashOclusao(gl_FragCoord.xy) < oclusaoForca) discard;');
+        expect(shader.vertexShader).toContain('vOclusaoMundo = (modelMatrix * instanceMatrix');
+      }
+      expect(casca.fragmentShader).toContain('oclusaoCone * step(uOclusaoTroncoMinY, vOclusaoMundo.y)');
+      expect(copa.fragmentShader).toContain('float oclusaoForca = oclusaoCone;');
+      expect(copa.fragmentShader).not.toContain('step(uOclusaoTroncoMinY, vOclusaoMundo.y)');
+      expect(sub.vertexShader).not.toContain('Oclusao');
+      expect(sub.fragmentShader).not.toContain('Oclusao');
+      for (const nome of Object.keys(oclusao)) expect(sub.uniforms[nome]).toBeUndefined();
+
+      expect(casca.uniforms.uVentoTime).toBe(wind.time);
+      expect(casca.uniforms.uVentoDir).toBe(wind.dir);
+      expect(casca.uniforms.uVentoForca).toBe(wind.force);
+      for (const [nome, uniforme] of Object.entries(chao)) expect(casca.uniforms[nome]).toBe(uniforme);
+      expect(casca.fragmentShader).toContain('float neveCobre =');
+      for (const shader of [copa, sub]) {
+        expect(shader.uniforms.uWindTime).toBe(wind.time);
+        expect(shader.uniforms.uWindDir).toBe(wind.dir);
+        expect(shader.uniforms.uWindForce).toBe(wind.force);
+        for (const [nome, uniforme] of Object.entries(folhagem)) expect(shader.uniforms[nome]).toBe(uniforme);
+        expect(shader.fragmentShader).toContain('float folhaNeve =');
+      }
+      expect(casca.vertexShader.indexOf('vOclusaoMundo =')).toBeLessThan(
+        casca.vertexShader.indexOf('transformed.xz += dirVento'),
+      );
+      expect(copa.vertexShader.indexOf('vOclusaoMundo =')).toBeLessThan(
+        copa.vertexShader.indexOf('transformed.xz += dirCopa'),
+      );
+      expect(sistema.materiais.casca.customProgramCacheKey()).toBe('casca-vento|neve-obj|oclusao-casca');
+      expect(sistema.materiais.copa.customProgramCacheKey()).toBe('leaf-0.3-9-r|folhagem-r|oclusao-folha');
+      expect(sistema.materiais.subBosque.customProgramCacheKey()).toBe('leaf-0.22-2.2-f|folhagem-f');
+    } finally {
+      cena.descartar();
+      sistema.descartar();
+    }
+  });
+
   it('valida o asset e rejeita um JSON sem meshes', () => {
     expect(validarFlora(ASSET).meshes).toBe(ASSET.meshes);
     expect(() => validarFlora({})).toThrow(/meshes/);

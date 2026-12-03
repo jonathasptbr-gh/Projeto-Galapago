@@ -1638,6 +1638,111 @@ describe('terreno da criatura', () => {
   });
 });
 
+describe('Corpo.levarGolpe — reação direta', () => {
+  it.each([acoesJson.reacao.empurrao_velocidade, 84])(
+    'normaliza a direção, desliza a %s px/s e limita o deslocamento à força',
+    (velocidade) => {
+      const cfg = cloneAcoes();
+      cfg.reacao = { ...cfg.reacao, empurrao_velocidade: velocidade };
+      const [m, c] = setup(MAPA, [], 5, cfg);
+      c.pos = v2(160, 96);
+      const inicio = { ...c.pos };
+      expect(c.levarGolpe(v2(3, 4), 50, 1.5)).toBe(true);
+      expect(c.pos).toEqual(inicio); // recebe o impulso; só passo() desloca
+      expect(c.drenarEventos()).toEqual(['levou:golpe']);
+
+      c.passo(0.05, m);
+      pertoV(c.pos, add(inicio, v2(0.6 * velocidade * 0.05, 0.8 * velocidade * 0.05)));
+      expect(c.atordoado()).toBe(true);
+      c.passo(0.6, m);
+      pertoV(c.pos, add(inicio, v2(30, 40)));
+      c.passo(0.05, m);
+      pertoV(c.pos, add(inicio, v2(30, 40)), 1e-6, 'o impulso acabou, mesmo ainda atordoado');
+    },
+  );
+
+  it.each(['sprint', 'cauda'])('corta %s, guarda a rota e volta a andar ao sair do atordoamento', (estado) => {
+    const [m, c] = setup(MAPA);
+    expect(c.comandar({ acao: 'mover', pontos: [v2(340, 48)] }, m)).toMatch(/^ok/);
+    expect(c.comandar({ acao: 'segurar' }, m)).toBe('ok: sprint');
+    if (estado === 'cauda') {
+      c.comandar({ acao: 'soltar_segurar' }, m);
+      expect(c._sprintCaudaT).toBeGreaterThan(0);
+    } else expect(c.correndo()).toBe(true);
+    const rota = c.rota.map((p) => ({ ...p }));
+    const pos = { ...c.pos };
+    const rotaT = c.rotaT;
+
+    expect(c.levarGolpe(v2(1, 0), 0, 0.25)).toBe(true);
+    expect(c.correndo()).toBe(false);
+    expect(c._sprintCaudaT).toBe(0);
+    expect(c.emRota()).toBe(true);
+    expect(c.comandar({ acao: 'mover', pontos: [v2(48, 180)] }, m)).toBe('recusado: atordoado');
+    c.passo(0.125, m);
+    expect(c.pos).toEqual(pos);
+    expect(c.rota).toEqual(rota);
+    expect(c.rotaT).toBe(rotaT);
+    c.passo(0.125, m);
+    expect(c.atordoado()).toBe(false);
+    expect(c.invencivel()).toBe(true);
+    expect(c.pos.x).toBeGreaterThan(pos.x);
+    // A projeção da rota usa a posição ANTES do movimento deste passo.
+    expect(c.rotaT).toBe(rotaT);
+    c.passo(DT, m);
+    expect(c.rotaT).toBeGreaterThan(rotaT);
+  });
+
+  it.each([acoesJson.reacao.invencivel_s, 0.35])(
+    'recusa novos golpes até terminar a invencibilidade configurada de %s s',
+    (invencivelS) => {
+      const cfg = cloneAcoes();
+      cfg.reacao = { ...cfg.reacao, invencivel_s: invencivelS };
+      const [m, c] = setup(MAPA, [], 5, cfg);
+      expect(c.levarGolpe(v2(1, 0), 0, 0.2)).toBe(true);
+      c.drenarEventos();
+      c.passo(0.2, m);
+      expect(c.atordoado()).toBe(false);
+      expect(c.invencivel()).toBe(true);
+      perto(c._invencivelT, invencivelS - 0.2, 1e-9);
+      expect(c.levarGolpe(v2(0, 1), 90, 2)).toBe(false);
+      expect(c.atordoadoT).toBe(0);
+      expect(c._empurraoExt).toEqual(v2(0, 0));
+      perto(c._invencivelT, invencivelS - 0.2, 1e-9, 'a recusa não renova a janela');
+      expect(c.drenarEventos()).toEqual([]);
+
+      c.passo(invencivelS - 0.2 - 0.01, m);
+      expect(c.invencivel()).toBe(true);
+      expect(c.levarGolpe(v2(1, 0), 0, 0)).toBe(false);
+      c.passo(0.011, m);
+      expect(c.invencivel()).toBe(false);
+      expect(c.levarGolpe(v2(0, 1), 12, 0.1)).toBe(true);
+      expect(c.drenarEventos()).toEqual(['levou:golpe']);
+      expect(c._empurraoExt).toEqual(v2(0, 12));
+    },
+  );
+
+  it('recusa no subsolo e enquanto atordoado mesmo após vencer a invencibilidade', () => {
+    const [m, c] = setup(MAPA);
+    c.camada = SUBSOLO;
+    expect(c.levarGolpe(v2(1, 0), 30, 1.2)).toBe(false);
+    expect(c.atordoadoT).toBe(0);
+    expect(c.invencivel()).toBe(false);
+    expect(c._empurraoExt).toEqual(v2(0, 0));
+    expect(c.drenarEventos()).toEqual([]);
+    c.camada = SUPERFICIE;
+    expect(c.levarGolpe(v2(1, 0), 0, 1.2)).toBe(true);
+    c.drenarEventos();
+    c.passo(acoesJson.reacao.invencivel_s + 0.01, m);
+    expect(c.invencivel()).toBe(false);
+    expect(c.atordoado()).toBe(true);
+    const restante = c.atordoadoT;
+    expect(c.levarGolpe(v2(1, 0), 60, 2)).toBe(false);
+    expect(c.atordoadoT).toBe(restante);
+    expect(c._empurraoExt).toEqual(v2(0, 0));
+    expect(c.drenarEventos()).toEqual([]);
+  });
+});
+
 describe('fim de rota: trote e pausa', () => {
   /** Roda até acabar a rota E a inércia de chegada. */
   function ateParar(c: Corpo, m: Mundo, limiteS = 12): void {
