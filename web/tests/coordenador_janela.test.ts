@@ -42,7 +42,13 @@ import type { Superficie } from '../src/sim/superficie';
 
 const SEMENTE = 42;
 /** Disparo do shift a leste/sul em células locais (80 − 16). */
-const DISPARO = LARGURA_JANELA - MARGEM_SHIFT;
+/**
+ * Os cenários abaixo foram desenhados com a margem de 16 células; o jogo usa
+ * `MARGEM_SHIFT` (24 desde 2026-12-03) e o coordenador recebe a margem por
+ * injeção. A regra é a mesma para qualquer margem.
+ */
+const MARGEM_TESTE = 16;
+const DISPARO = LARGURA_JANELA - MARGEM_TESTE;
 
 function medicaoFalsa(): MedicaoJanela {
   return {
@@ -168,6 +174,8 @@ interface Opcoes {
   origem?: [number, number];
   /** 'lanca': a criação do Worker lança (navegador sem Worker de módulo). */
   worker?: 'ok' | 'lanca';
+  /** 'jogo': sem margem injetada (o coordenador usa `MARGEM_SHIFT`). */
+  margem?: 'jogo';
 }
 
 function montar(opcoes: Opcoes) {
@@ -217,6 +225,7 @@ function montar(opcoes: Opcoes) {
     corpo: () => pos,
     corpoAnterior: () => anterior,
     contarAlvos: () => 7,
+    margem: opcoes.margem === 'jogo' ? undefined : MARGEM_TESTE,
     efeitos: {
       // O mesmo rebase do `main`: corpo e posição anterior andam juntos.
       rebasear: (dx, dz) => {
@@ -307,7 +316,7 @@ function prontoParaLeste(passos = 3) {
 describe('coordenador — números e borda', () => {
   it('os limiares são os de sempre', () => {
     expect(PX_CELULA).toBe(32);
-    expect(MARGEM_SHIFT).toBe(16);
+    expect(MARGEM_SHIFT).toBe(24);
     expect(PREFETCH_DISTANCIA).toBe(40);
     expect(PREFETCH_FOLGA).toBe(4);
     expect(PREFETCH_ORCAMENTO_MS).toBe(5);
@@ -315,6 +324,23 @@ describe('coordenador — números e borda', () => {
     expect(PREFETCH_VIGIA_MS).toBe(15000);
     expect(BORDA_ESPERA_CELULAS).toBe(2);
     expect(LIMIAR_TAREFA_MS).toBe(20);
+  });
+
+  it('com a margem do jogo (24) a troca acontece a 24 células da borda, não a 16', () => {
+    const m = montar({ pos: [50, 40], margem: 'jogo' });
+    m.cena.passosPorConteudo = 1;
+    m.quadro(1);
+    m.porta().responder(m.porta().pedidos[0]);
+    m.quadro(1);
+    m.quadro(1);
+    expect(m.coord.prefetch?.fase).toBe('pronto');
+    const disparoJogo = LARGURA_JANELA - MARGEM_SHIFT;
+    m.irPara(disparoJogo - 0.5, 40);
+    expect(m.rebases).toEqual([]);
+    m.irPara(disparoJogo + 0.5, 40);
+    expect(m.rebases).toEqual([[TAMANHO_CHUNK, 0]]);
+    expect(m.coord.adiamentos).toBe(0);
+    expect(m.shifts[0]).toMatchObject({ prefetch: true, adiado: false });
   });
 
   it('naBordaDaMundo: só a 2 células (ou menos) da borda', () => {

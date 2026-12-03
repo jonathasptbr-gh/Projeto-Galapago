@@ -25,7 +25,11 @@
 
 import type { Agua } from './sim/agua';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
-import { direcaoMaisProxima, type GerenciadorJanela } from './sim/mapa/gerenciador';
+import {
+  MARGEM_JANELA,
+  direcaoMaisProxima,
+  type GerenciadorJanela,
+} from './sim/mapa/gerenciador';
 import type { MapaGerado } from './sim/mapa/janela';
 import type { DadosJanelaPreparados } from './sim/mapa/preparo';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
@@ -37,11 +41,11 @@ import type { PedidoPreparo } from './prefetch_worker';
 
 /** Px de mundo por célula (o mesmo 32 do `main` e do gerenciador). */
 export const PX_CELULA = 32;
-/** A janela anda quando o corpo chega a 16 células de uma borda. */
-export const MARGEM_SHIFT = 16;
+/** A janela anda quando o corpo chega a esta distância de uma borda (ver `MARGEM_JANELA`). */
+export const MARGEM_SHIFT = MARGEM_JANELA;
 /**
  * Quantas células de antecedência a pré-construção começa, medidas do disparo
- * de borda (o shift acontece a 16 da borda).
+ * de borda (o shift acontece a `MARGEM_SHIFT` da borda).
  *
  * 32 → 40 (2026-11-30): dentro de 80×80 a maior distância possível entre o
  * corpo e o disparo de QUALQUER eixo é 24 (o miolo). Com 40, todo ponto da
@@ -187,6 +191,11 @@ export interface DepsCoordenador<C extends ConteudoPreparavel> {
   contarAlvos(): number;
   efeitos: EfeitosShift;
   log: LogStreaming;
+  /**
+   * Margem do shift em células; sem ela, `MARGEM_SHIFT` (o jogo). Os testes de
+   * caracterização fixam 16 para os cenários desenhados com a margem antiga.
+   */
+  margem?: number;
 }
 
 export interface PrefetchJanela<C> {
@@ -267,8 +276,12 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
   private _deslocamentos = 0;
   private _ultimoShiftMs = 0;
 
+  /** Margem do shift em células (o jogo usa `MARGEM_SHIFT`). */
+  private readonly margem: number;
+
   constructor(deps: DepsCoordenador<C>) {
     this.deps = deps;
+    this.margem = deps.margem ?? MARGEM_SHIFT;
   }
 
   /** Janela em preparo (ou pronta), `null` quando não há. */
@@ -396,7 +409,7 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
           gerente.origem[1],
           localX,
           localZ,
-          MARGEM_SHIFT,
+          this.margem,
           PREFETCH_DISTANCIA
         )
       : dir;
@@ -409,7 +422,7 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
           dx: pendente.origemX - gerente.origem[0],
           dz: pendente.origemZ - gerente.origem[1],
         }
-      : gerente.aproximacao(localX, localZ, PREFETCH_DISTANCIA, MARGEM_SHIFT, direcao);
+      : gerente.aproximacao(localX, localZ, PREFETCH_DISTANCIA, this.margem, direcao);
     const perto = alvo.dx !== 0 || alvo.dz !== 0;
 
     /** A janela preparada ainda serve para a posição atual? */
@@ -417,10 +430,10 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
       if (!this._prefetch) return false;
       const ddx = this._prefetch.origem[0] - gerente.origem[0];
       const ddz = this._prefetch.origem[1] - gerente.origem[1];
-      const oeste = localX - MARGEM_SHIFT;
-      const leste = LARGURA_JANELA - MARGEM_SHIFT - localX;
-      const norte = localZ - MARGEM_SHIFT;
-      const sul = ALTURA_JANELA - MARGEM_SHIFT - localZ;
+      const oeste = localX - this.margem;
+      const leste = LARGURA_JANELA - this.margem - localX;
+      const norte = localZ - this.margem;
+      const sul = ALTURA_JANELA - this.margem - localZ;
       const folga = PREFETCH_DISTANCIA + PREFETCH_FOLGA;
       if (ddx > 0 && leste > folga) return false;
       if (ddx < 0 && oeste > folga) return false;
@@ -586,7 +599,7 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
     const pos = this.deps.corpo();
     const localX = pos.x / PX_CELULA;
     const localZ = pos.y / PX_CELULA;
-    const prevista = gerente.prever(localX, localZ);
+    const prevista = gerente.prever(localX, localZ, this.margem);
     if (!prevista.mudou) {
       this._janelaPendente = null;
       return;
@@ -605,7 +618,7 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
       prefetch.agua &&
       prefetch.origem[0] === prevista.origemX &&
       prefetch.origem[1] === prevista.origemZ &&
-      gerente.aplicarPrevisto(prefetch.mapa, localX, localZ)
+      gerente.aplicarPrevisto(prefetch.mapa, localX, localZ, this.margem)
     ) {
       const nova = prefetch.mapa;
       const novoMundo = prefetch.mundo;
@@ -705,7 +718,7 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
     if (!naBordaDaMundo(localX, localZ)) return;
 
     // --- fallback síncrono: último recurso, na borda da `Mundo` -------------
-    if (!gerente.atualizar(localX, localZ)) return;
+    if (!gerente.atualizar(localX, localZ, this.margem)) return;
     const msGerente = this.agora() - inicioTroca;
     const [dx, dz] = gerente.deslocamento;
     const nova = gerente.mapa;

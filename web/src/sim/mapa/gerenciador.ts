@@ -17,6 +17,19 @@ import {
 } from './campo';
 import { gerarJanela, type MapaGerado } from './janela';
 
+/**
+ * A janela anda quando o corpo chega a esta distância (células) de uma borda.
+ *
+ * 16 → 24 (2026-12-03): a câmera alta mostra ~14,4 células à frente do foco
+ * e o foco ainda se adianta até ~6,2 células na rota (`syncViews`): ~20,6
+ * células à frente do corpo. Com 16 o operador via a borda da janela (o vazio
+ * sem chunk) no topo da tela andando em linha reta. A troca continua de 16 em
+ * 16 células (um chunk); muda só onde ela acontece. As funções puras daqui
+ * mantêm 16 como padrão do parâmetro; o jogo passa esta margem pelo
+ * coordenador (`MARGEM_SHIFT`) em todas as chamadas.
+ */
+export const MARGEM_JANELA = 24;
+
 const MEIA_LARGURA_MUNDO = MUNDO_CELULAS / 2;
 const ORIGEM_MINIMA = -MEIA_LARGURA_MUNDO;
 const ORIGEM_MAXIMA_X = MEIA_LARGURA_MUNDO - LARGURA_JANELA;

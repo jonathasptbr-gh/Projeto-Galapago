@@ -123,7 +123,9 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
         const g = window.__GALAPAGO__;
         const axisX = dx !== 0;
         const positive = (axisX ? dx : dz) > 0;
-        const indices = positive ? [61, 62, 63, 64, 65, 66] : [18, 17, 16, 15, 14, 13];
+        // A troca acontece a MARGEM_SHIFT (24, desde 2026-12-03) da borda: em
+        // 56 indo para + e em 24 indo para −; a faixa atravessa o disparo.
+        const indices = positive ? [53, 54, 55, 56, 57, 58] : [26, 25, 24, 23, 22, 21];
         // Faixa de três células de largura, toda andável e na mesma cota:
         // a estrada orgânica pode oscilar sem encontrar tronco ou falésia.
         for (let row = 24; row <= 55; row++) {
