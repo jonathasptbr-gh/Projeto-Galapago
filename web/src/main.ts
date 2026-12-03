@@ -43,6 +43,7 @@ import {
   type CenaJanela,
   type ConteudoJanela,
   alturaDoPonto,
+  aguaSobreSelo,
 } from './mundo_chunks';
 import {
   CoordenadorJanela,
@@ -54,6 +55,15 @@ import {
 import { MetricaQuadros } from './metrica_quadros';
 import { MedidorStreaming } from './metrica_streaming';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
+import {
+  SELO_RELEVO,
+  aplicarEdicoes,
+  chunksDoSelo,
+  recusaEdicao,
+  type EdicaoRelevo,
+  type TipoEdicaoRelevo,
+} from './sim/mapa/edicao_relevo';
+import { VERSAO_GERADOR, criarSave, parseSave, serializarSave } from './sim/mapa/save';
 import acoesJson from './data/acoes.json';
 import adversarioJson from './data/adversario.json';
 import gestosJson from './data/gestos.json';
@@ -92,6 +102,7 @@ const hud = new Hud({
   onClimaForcado: () => cicloClima(),
   onRecord: () => gravarDados(),
   onCopy: () => copiarRegistro(),
+  onRelevo: (acao) => (acao === 'limpar' ? apagarEdicoesRelevo() : editarRelevo(acao)),
 });
 pipeline.setOutline(false);
 
@@ -100,6 +111,12 @@ let cenaJanela: CenaJanela | null = null;
 let mundo: Mundo | null = null;
 let gerente: GerenciadorJanela | null = null;
 let mapaJanela: MapaGerado | null = null;
+/**
+ * T6 — SELOS DO RELEVO (cratera/aterro), em coordenadas de mundo e na ordem em
+ * que foram feitos. Só cresce durante a partida; vão para o save no aparelho
+ * (`localStorage`, uma chave por semente) e entram em todo campo de janela.
+ */
+let edicoesRelevo: EdicaoRelevo[] = [];
 
 /**
  * STREAMING DA JANELA (pré-construção, shift pendente, troca e fallback
@@ -613,6 +630,105 @@ function refazerAlvos(nova: MapaGerado, vegetacao: VegetacaoMapa): void {
   if (mirado && !alvos.some((a) => a.id === mirado)) corpo.miraFinalId = '';
 }
 
+// --- T6: edição do relevo ----------------------------------------------------
+
+/** Distância (células) à frente da criatura em que a cratera/aterro de teste nasce. */
+const DISTANCIA_SELO = 3;
+
+function chaveSave(semente: number): string {
+  return `galapago-save-${semente}`;
+}
+
+/** Selos guardados desta semente; save ausente, inválido ou de outra semente: nenhum. */
+function carregarEdicoesRelevo(semente: number): EdicaoRelevo[] {
+  const texto = localStorage.getItem(chaveSave(semente));
+  if (!texto) return [];
+  try {
+    const save = parseSave(texto);
+    if (save.semente !== semente) return [];
+    return (save.relevo ?? []).map((e) => ({ ...e }));
+  } catch (err) {
+    console.warn('GALAPAGO_SAVE_INVALIDO', err instanceof Error ? err.message : String(err));
+    return [];
+  }
+}
+
+function salvarEdicoesRelevo(): void {
+  if (!gerente || !corpo) return;
+  const posicao: [number, number] = [origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX];
+  try {
+    const save = criarSave(gerente.semente, posicao, {}, VERSAO_GERADOR, edicoesRelevo);
+    localStorage.setItem(chaveSave(gerente.semente), serializarSave(save));
+  } catch (err) {
+    console.warn('GALAPAGO_SAVE_ERRO', err instanceof Error ? err.message : String(err));
+  }
+}
+
+/** Soma ao campo da janela os selos que ele ainda não tem (idempotente). */
+function sincronizarCampo(mapa: MapaGerado): void {
+  if (mapa.relevo) aplicarEdicoes(mapa.relevo, edicoesRelevo);
+}
+
+function textoRelevo(extra = ''): string {
+  const n = edicoesRelevo.length;
+  return `${n} ${n === 1 ? 'edição' : 'edições'}${extra ? ` · ${extra}` : ''}`;
+}
+
+/**
+ * Cratera ou aterro a `DISTANCIA_SELO` células à frente da criatura: o selo
+ * entra no campo da janela (a `Mundo` lê o mesmo campo: andar, pulo e altura
+ * mudam na hora), na água de grade, na janela em preparo, refaz só os chunks
+ * que ele alcança e vai para o save. Ferramenta de TESTE da T6: qual habilidade
+ * do jogo abre cratera é decisão de design (P27), não está aqui.
+ */
+function editarRelevo(tipo: TipoEdicaoRelevo): void {
+  if (!corpo || !mapaJanela || !cenaJanela || !agua) return;
+  const l = Math.hypot(corpo.olhar.x, corpo.olhar.y) || 1;
+  const arred = (v: number): number => Math.round(v * 100) / 100;
+  const selo: EdicaoRelevo = {
+    x: arred(origemMundo.x + corpo.pos.x / PX + (corpo.olhar.x / l) * DISTANCIA_SELO),
+    z: arred(origemMundo.y + corpo.pos.y / PX + (corpo.olhar.y / l) * DISTANCIA_SELO),
+    ...SELO_RELEVO[tipo],
+  };
+  const m = mapaJanela;
+  const recusa = recusaEdicao(edicoesRelevo, selo, (x, z) => {
+    const lx = x - m.origem[0], lz = z - m.origem[1];
+    if (lx < 0 || lz < 0 || lx >= m.largura || lz >= m.altura) return true;
+    return m.celulas[lz][lx] === '~';
+  });
+  if (recusa) {
+    hud.setRelevo(textoRelevo(`recusado: ${recusa}`));
+    return;
+  }
+  const t0 = performance.now();
+  edicoesRelevo.push(selo);
+  sincronizarCampo(m);
+  aguaSobreSelo(agua, m, selo);
+  // A janela em preparo tem campo e água próprios: recebem o selo também.
+  const pre = coordenador?.prefetch;
+  if (pre?.mapa && pre.mapa !== m) {
+    sincronizarCampo(pre.mapa);
+    if (pre.agua) aguaSobreSelo(pre.agua, pre.mapa, selo);
+  }
+  const refeitos = cenaJanela.refazerChunks(chunksDoSelo(selo));
+  salvarEdicoesRelevo();
+  const ms = performance.now() - t0;
+  hud.setRelevo(textoRelevo(`${tipo} · ${refeitos} chunk${refeitos === 1 ? '' : 's'} · ${ms.toFixed(0)} ms`));
+  console.log('GALAPAGO_RELEVO', { tipo, selo, total: edicoesRelevo.length, chunks: refeitos, ms: Number(ms.toFixed(1)) });
+}
+
+/** Apaga as edições desta semente e recarrega (o campo volta a ser o procedural). */
+function apagarEdicoesRelevo(): void {
+  if (!gerente) return;
+  if (!edicoesRelevo.length) {
+    hud.setRelevo(textoRelevo());
+    return;
+  }
+  if (!confirm('Apagar as crateras e os aterros desta semente? O jogo vai recarregar.')) return;
+  localStorage.removeItem(chaveSave(gerente.semente));
+  location.reload();
+}
+
 // --- streaming da janela (coordenador) -------------------------------------
 
 /**
@@ -649,7 +765,11 @@ function criarCoordenador(
     },
     construir: {
       vegetacao: (mapa) => gerarVegetacaoDaJanela(mapa),
-      mundo: (mapa, vegetacao) => mundoDaJanela(mapa, TERRENOS, vegetacao),
+      // T6: o campo recebe os selos ANTES da `Mundo`, da superfície e da água.
+      mundo: (mapa, vegetacao) => {
+        sincronizarCampo(mapa);
+        return mundoDaJanela(mapa, TERRENOS, vegetacao);
+      },
       superficie: (mapa, vegetacao) => superficieDaJanela(mapa, vegetacao),
       agua: (mapa) => campoAguaDaJanela(mapa, aguaJson),
     },
@@ -657,11 +777,13 @@ function criarCoordenador(
     corpo: () => c.pos,
     corpoAnterior: () => posAnterior,
     contarAlvos: () => alvos.length,
+    edicoes: () => edicoesRelevo,
     efeitos: {
       rebasear: (dx, dz) => rebasearJanela(dx, dz),
       trocarJanela: (j) => {
         // B1: a área que continua visível herda o que aconteceu nela (neve,
         // pegadas, umidade, água, escavações), no instante da troca.
+        sincronizarCampo(j.mapa);
         if (mundo && superficie && agua && mundo !== j.mundo) {
           const herdado = herdarSobreposicao(
             { origem: origemMundo, mundo, superficie, agua },
@@ -1381,6 +1503,11 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     get semente() {
       return gerente?.semente ?? null;
     },
+    // T6: os selos do relevo e a ferramenta de teste (o smoke e o operador).
+    get edicoesRelevo() {
+      return edicoesRelevo.map((e) => ({ ...e }));
+    },
+    editarRelevo: (tipo: TipoEdicaoRelevo) => editarRelevo(tipo),
     // `mundoModo`, `modo` e `cena` ficam por compatibilidade com quem lê o
     // estado e o log: desde a remoção do mundo antigo (2026-12-02) o único
     // valor é 'chunks'.
@@ -1410,6 +1537,10 @@ async function bootJanela(): Promise<void> {
   gerente = new GerenciadorJanela(...(origemUrl ?? origemDoSelo(semente)), semente);
   mapaJanela = gerente.mapa;
   origemMundo = { x: mapaJanela.origem[0], y: mapaJanela.origem[1] };
+  // T6: crateras e aterros guardados desta semente entram antes de tudo.
+  edicoesRelevo = carregarEdicoesRelevo(semente);
+  sincronizarCampo(mapaJanela);
+  hud.setRelevo(textoRelevo());
 
   const vegetacao = gerarVegetacaoDaJanela(mapaJanela);
   mundo = mundoDaJanela(mapaJanela, TERRENOS, vegetacao);
@@ -1430,7 +1561,10 @@ async function bootJanela(): Promise<void> {
     mundo
   );
 
-  world = await construirCenaJanela(scene, mapaJanela, mundo, { inicio: corpo.pos });
+  world = await construirCenaJanela(scene, mapaJanela, mundo, {
+    inicio: corpo.pos,
+    edicoes: () => edicoesRelevo,
+  });
   cenaJanela = world as CenaJanela;
   coordenador = criarCoordenador(gerente, cenaJanela, corpo);
   agua = campoAguaDaJanela(mapaJanela, aguaJson);

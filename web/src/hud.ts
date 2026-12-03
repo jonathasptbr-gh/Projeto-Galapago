@@ -7,6 +7,8 @@ export interface HudCallbacks {
   onClimaForcado(): void;
   onRecord(): void;
   onCopy(): void;
+  /** T6 (teste): cratera ou aterro à frente da criatura; apagar todas. */
+  onRelevo(acao: 'cratera' | 'aterro' | 'limpar'): void;
 }
 
 /** HUD mínima: versão + FPS no topo, energia na base, opções escondidas. */
@@ -27,8 +29,12 @@ export class Hud {
   private readonly configPanel = document.getElementById('configPanel')!;
   private readonly recordBtn = document.getElementById('record') as HTMLButtonElement;
   private readonly copyBtn = document.getElementById('copy') as HTMLButtonElement;
+  private readonly relevoInfoEl = document.getElementById('relevoInfo');
 
   constructor(cb: HudCallbacks) {
+    document.getElementById('relevoCratera')?.addEventListener('click', () => cb.onRelevo('cratera'));
+    document.getElementById('relevoAterro')?.addEventListener('click', () => cb.onRelevo('aterro'));
+    document.getElementById('relevoLimpar')?.addEventListener('click', () => cb.onRelevo('limpar'));
     this.hostilBtn.addEventListener('click', cb.onHostil);
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
     this.cameraBtn.addEventListener('click', cb.onCameraAuto);
@@ -80,6 +86,11 @@ export class Hud {
   setClimaForcado(rotulo: string | null): void {
     this.climaForcadoBtn.textContent = rotulo ? `CLIMA: ${rotulo}` : 'CLIMA: AUTO';
     this.climaForcadoBtn.classList.toggle('on', rotulo !== null);
+  }
+
+  /** T6: quantas edições do relevo existem e o resultado da última tentativa. */
+  setRelevo(texto: string): void {
+    if (this.relevoInfoEl) this.relevoInfoEl.textContent = texto;
   }
 
   setClima(texto: string): void {

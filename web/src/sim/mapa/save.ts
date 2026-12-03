@@ -11,9 +11,13 @@
  */
 
 import { MUNDO_CELULAS } from './campo';
+import { MAX_EDICOES_RELEVO, edicaoValida, type EdicaoRelevo } from './edicao_relevo';
 
-/** Versão do FORMATO do save. */
-export const VERSAO_SAVE = 1;
+/**
+ * Versão do FORMATO do save. 2 (T6, 2026-12-03): `relevo`, a lista ordenada
+ * de selos de cratera/aterro. Um save 1 (sem `relevo`) continua válido.
+ */
+export const VERSAO_SAVE = 2;
 /** Versão do GERADOR que produziu o mundo; muda quando o campo muda. */
 export const VERSAO_GERADOR = 1;
 
@@ -27,6 +31,8 @@ export interface SaveMapa {
   posicao: [number, number];
   /** `"x,z"` de célula de mundo -> edição. */
   edits: Record<string, TipoEdicao>;
+  /** T6: selos do relevo em coordenadas de mundo, NA ORDEM em que foram feitos. */
+  relevo?: EdicaoRelevo[];
 }
 
 const TIPOS: ReadonlySet<string> = new Set<TipoEdicao>(['escavado', 'arvore_removida']);
@@ -97,6 +103,16 @@ export function validarSave(dado: unknown): string[] {
       }
     }
   }
+  if (s.relevo !== undefined) {
+    if (!Array.isArray(s.relevo)) erros.push('relevo precisa ser uma lista');
+    else {
+      if (s.relevo.length > MAX_EDICOES_RELEVO) erros.push(`relevo passa de ${MAX_EDICOES_RELEVO} selos`);
+      s.relevo.forEach((e, i) => {
+        if (!edicaoValida(e)) erros.push(`selo de relevo ${i} inválido`);
+        else if (Math.abs(e.x) > MEIA + 8 || Math.abs(e.z) > MEIA + 8) erros.push(`selo de relevo ${i} fora do mundo`);
+      });
+    }
+  }
   return erros;
 }
 
@@ -106,6 +122,7 @@ export function criarSave(
   posicao: [number, number],
   edits: Record<string, TipoEdicao> = {},
   gerador: number = VERSAO_GERADOR,
+  relevo: readonly EdicaoRelevo[] = [],
 ): SaveMapa {
   const save: SaveMapa = {
     versao: VERSAO_SAVE,
@@ -113,6 +130,7 @@ export function criarSave(
     semente,
     posicao: [posicao[0], posicao[1]],
     edits: { ...edits },
+    relevo: relevo.map((e) => ({ x: e.x, z: e.z, raio: e.raio, altura: e.altura })),
   };
   const erros = validarSave(save);
   if (erros.length) throw new Error(`save inválido: ${erros.join('; ')}`);

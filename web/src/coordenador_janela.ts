@@ -38,6 +38,7 @@ import type { Superficie } from './sim/superficie';
 import type { Vec2 } from './sim/vec';
 import type { DadosConteudo, MedicaoJanela } from './mundo_chunks';
 import type { PedidoPreparo } from './prefetch_worker';
+import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
 
 /** Px de mundo por célula (o mesmo 32 do `main` e do gerenciador). */
 export const PX_CELULA = 32;
@@ -202,6 +203,11 @@ export interface DepsCoordenador<C extends ConteudoPreparavel> {
    * caracterização fixam 16 para os cenários desenhados com a margem antiga.
    */
   margem?: number;
+  /**
+   * T6: os selos de edição do relevo feitos até agora; vão no pedido para o
+   * Worker plantar a grama sobre o chão editado. Sem o método, nenhum.
+   */
+  edicoes?(): EdicaoRelevo[];
 }
 
 export interface PrefetchJanela<C> {
@@ -521,12 +527,14 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
         msTotal: 0,
       };
       const chunks = cena.chunksFaltando?.(alvo.origem[0], alvo.origem[1]);
+      const edicoes = this.deps.edicoes?.() ?? [];
       this.porta.enviar({
         id,
         origemX: alvo.origem[0],
         origemZ: alvo.origem[1],
         semente: gerente.semente,
         ...(chunks ? { chunks } : {}),
+        ...(edicoes.length ? { edicoes: edicoes.map((e) => ({ ...e })) } : {}),
       });
       return;
     }

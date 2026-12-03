@@ -79,6 +79,12 @@ import {
 import { gramaDosChunks, type GramaChunk } from './sim/mapa/grama_chunk';
 import { gerarRegiao, type MemoChunks } from './sim/mapa/regiao';
 import { gerarChunkRelevo, LADO_REGIAO_PESOS } from './sim/mapa/relevo_chunk';
+import {
+  celulasDoSelo,
+  edicoesTocamChunk,
+  type CampoEditavel,
+  type EdicaoRelevo,
+} from './sim/mapa/edicao_relevo';
 import { aguaFixaEm } from './sim/mapa/relevo';
 import {
   Y_MAR_JOGO,
@@ -151,7 +157,14 @@ function alturaDoNivel(nivel: number): number {
  * janela, calculada na hora. É o que o lobo, os POIs e as partículas usam.
  */
 export function alturaDoPonto(mapa: MapaGerado, x: number, z: number): number {
-  return alturaVisivel(alturaChao(mapa.relevo, x, z, mapa.semente));
+  const chao = alturaChao(mapa.relevo, x, z, mapa.semente);
+  if (chao >= Y_MAR_JOGO) return chao;
+  // T6: uma cratera em terra baixa desce abaixo do nível do mar sem virar mar
+  // (o mar só é desenhado onde o relevo procedural está submerso). Em célula
+  // de TERRA da janela vale o chão; o mar só cobre célula de água.
+  const celula = mapa.celulas[Math.floor(z) - mapa.origem[1]]?.[Math.floor(x) - mapa.origem[0]];
+  if (celula !== undefined && celula !== '~') return chao;
+  return alturaVisivel(chao);
 }
 
 /** Copas para a exposição de neve/serapilheira da `Superficie` (mundo). */
@@ -389,6 +402,26 @@ export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}): Agua {
   return agua;
 }
 
+/**
+ * T6: depois que um selo entrou no campo da janela, o chão da água de grade nas
+ * células que ele alcança passa a ser o novo chão médio, e a água dali volta a
+ * escorrer (a cratera junta, o aterro represa). Célula fixa (`~`) fica como
+ * está: o selo não é aceito perto dela. Devolve quantas células mudaram.
+ */
+export function aguaSobreSelo(agua: Agua, mapa: MapaGerado, selo: EdicaoRelevo): number {
+  const relevo = mapa.relevo;
+  if (!relevo) return 0;
+  let n = 0;
+  for (const [wx, wz] of celulasDoSelo(selo)) {
+    const c: Vec2i = { x: wx - mapa.origem[0], y: wz - mapa.origem[1] };
+    if (!agua.dentro(c) || mapa.celulas[c.y]?.[c.x] === '~') continue;
+    const antes = agua.chao[agua.indice(c)];
+    agua.alterarChao(c, chaoMedioDaCelula(relevo, wx, wz));
+    if (agua.chao[agua.indice(c)] !== antes) n++;
+  }
+  return n;
+}
+
 // --- cena -------------------------------------------------------------------
 
 /**
@@ -597,6 +630,11 @@ export interface CenaJanela extends World {
   processarDescarte(orcamentoMs?: number): number;
   /** Marca a janela que a cena está desenhando (o `main` já moveu a `Mundo`). */
   readonly grupoConteudo: THREE.Group;
+  /**
+   * T6: monta de novo os chunks guardados da lista sobre o campo (já editado)
+   * da janela atual. Devolve quantos foram refeitos.
+   */
+  refazerChunks(chunks: ReadonlyArray<readonly [number, number]>): number;
 }
 
 function descartarObjetos(raiz: THREE.Object3D): void {
@@ -686,6 +724,12 @@ function triangulosDoGrupo(grupo: THREE.Object3D): number {
 export interface OpcoesCenaJanela {
   /** Início em px LOCAIS da janela (posição inicial do lobo). */
   inicio: Vec2;
+  /**
+   * T6: os selos de cratera/aterro feitos até agora, lidos na hora (a lista
+   * cresce). O chunk montado fora do campo da janela os soma ao próprio campo;
+   * a grama que veio de um preparo anterior a um selo que a alcança é refeita.
+   */
+  edicoes?: () => readonly EdicaoRelevo[];
 }
 
 /**
@@ -838,6 +882,13 @@ export async function construirCenaJanela(
   chunksGrupo.name = 'chunks';
   conteudo.add(chunksGrupo);
   const cache = new Map<string, ChunkCena>();
+  const edicoesRelevo = opcoes.edicoes ?? ((): readonly EdicaoRelevo[] => []);
+  /**
+   * T6: as janelas vivas (a atual e as em preparo) e como trocar um chunk
+   * nelas. Um chunk refeito por uma edição do relevo substitui o velho em
+   * todas, para nenhuma pôr de volta na tela a malha de antes da cratera.
+   */
+  const trocasVivas = new Set<(velho: ChunkCena, novo: ChunkCena) => void>();
 
   const chaveDe = (cx: number, cz: number): string => `${cx},${cz}`;
 
@@ -913,6 +964,8 @@ export async function construirCenaJanela(
         relevoChunk = gerarChunkRelevo(cx, cz, mapaJanela.semente, 'jogo', {
           fonte: cobre ? fonte : undefined,
           regiao,
+          // T6: o campo da janela já vem editado; o chunk avulso soma os selos.
+          edicoes: cobre ? undefined : edicoesRelevo(),
         });
         terreno = malhaTerrenoRelevo(relevoChunk, chaoMat);
         grupoChunk.add(terreno);
@@ -952,6 +1005,9 @@ export async function construirCenaJanela(
       // 3. Grama: o lote veio do Worker; sem ele (corrida rara), calcula aqui.
       () => {
         const t = performance.now();
+        // T6: lote semeado antes de um selo que alcança este chunk plantaria a
+        // grama no chão velho (flutuando sobre a cratera, enterrada no aterro).
+        if (lote && edicoesTocamChunk(edicoesRelevo(), mapaJanela.edicoesGrama ?? 0, cx, cz)) lote = null;
         if (!lote) lote = gramaDosChunks([[cx, cz]], mapaJanela.semente, memo, mapaJanela.relevo)[0].lote;
         grama = sistemaGrama.malhas(lote, [x0, z0]);
         grupoChunk.add(grama.grupo);
@@ -1115,10 +1171,18 @@ export async function construirCenaJanela(
         Math.hypot(a.cx + 0.5 - centroX, a.cz + 0.5 - centroZ) -
         Math.hypot(b.cx + 0.5 - centroX, b.cz + 0.5 - centroZ)
     );
+    const trocar = (velho: ChunkCena, novo: ChunkCena): void => {
+      const i = chunks.indexOf(velho);
+      if (i >= 0) chunks[i] = novo;
+      const j = aMontar.indexOf(velho);
+      if (j >= 0) aMontar[j] = novo;
+    };
+    trocasVivas.add(trocar);
     let liberado = false;
     const liberar = (): void => {
       if (liberado) return;
       liberado = true;
+      trocasVivas.delete(trocar);
       for (const c of chunks) c.usos = Math.max(0, c.usos - 1);
     };
 
@@ -1365,6 +1429,55 @@ export async function construirCenaJanela(
     }
   };
 
+  /**
+   * T6 — REFAZ SÓ OS CHUNKS SUJOS. Depois que um selo de cratera/aterro entrou
+   * no campo da janela atual, cada chunk guardado que ele alcança é montado de
+   * novo (terreno, casca, mar, lago, flora, grama e POIs) sobre o campo editado
+   * e troca o velho no cache, na tela e nas janelas em preparo. O velho vai
+   * para a fila de descarte. Chunk fora da janela atual (não acontece com o
+   * selo junto da criatura) só sai do cache se ninguém o usa: quando voltar,
+   * nasce do zero com os selos. Devolve quantos chunks foram refeitos.
+   */
+  const refazerChunks = (lista: ReadonlyArray<readonly [number, number]>): number => {
+    const atual = conteudoAtual;
+    if (!atual) return 0;
+    const mapaAtual = atual.mapa;
+    const fonte = mapaAtual.relevo;
+    let refeitos = 0;
+    const memo: MemoChunks = new Map();
+    for (const [cx, cz] of lista) {
+      const chave = chaveDe(cx, cz);
+      const velho = cache.get(chave);
+      if (!velho) continue;
+      const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
+      const cobre =
+        fonte &&
+        x0 >= fonte.origem[0] &&
+        z0 >= fonte.origem[1] &&
+        x0 + TAMANHO_CHUNK <= fonte.origem[0] + fonte.largura &&
+        z0 + TAMANHO_CHUNK <= fonte.origem[1] + fonte.altura;
+      if (!cobre) {
+        if (velho.usos > 0) continue;
+        cache.delete(chave);
+        velho.grupo.removeFromParent();
+        filaDescarte.push({ passos: velho.passosDescarte(), proximo: 0 });
+        continue;
+      }
+      const novo = criarChunk(cx, cz, mapaAtual, atual.vegetacao, null, memo);
+      while (!novo.passoJob()) {
+        // monta o chunk inteiro agora: a cratera aparece no mesmo quadro
+      }
+      novo.usos = velho.usos;
+      cache.set(chave, novo);
+      for (const trocar of trocasVivas) trocar(velho, novo);
+      if (velho.grupo.parent === chunksGrupo) chunksGrupo.add(novo.grupo);
+      velho.grupo.removeFromParent();
+      filaDescarte.push({ passos: velho.passosDescarte(), proximo: 0 });
+      refeitos++;
+    }
+    return refeitos;
+  };
+
   /** Caminho síncrono (boot e fallback): monta tudo e troca. */
   const montar = (
     novoMapa: MapaGerado,
@@ -1376,7 +1489,9 @@ export async function construirCenaJanela(
     const faltando = chunksDaJanela(novoMapa.origem[0], novoMapa.origem[1]).filter(
       ([cx, cz]) => !cache.has(chaveDe(cx, cz))
     );
-    const gramaChunks = gramaDosChunks(faltando, novoMapa.semente);
+    // Com o campo da janela (T6: já editado), a grama planta no chão de verdade.
+    const gramaChunks = gramaDosChunks(faltando, novoMapa.semente, undefined, novoMapa.relevo);
+    novoMapa.edicoesGrama = (novoMapa.relevo as CampoEditavel | undefined)?.edicoes ?? 0;
     const prep = criarConteudo(novoMapa, novoMundo, { vegetacao: dadosVegetacao, gramaChunks });
     while (!prep.passo(Infinity)) {
       // monta até o fim
@@ -1465,6 +1580,9 @@ export async function construirCenaJanela(
     },
     aplicar(prep: ConteudoJanela): void {
       aplicar(prep);
+    },
+    refazerChunks(lista: ReadonlyArray<readonly [number, number]>): number {
+      return refazerChunks(lista);
     },
     descartarConteudo(prep: ConteudoJanela): void {
       // DECISÃO: a janela descartada (previsão furada) entra na fila de ETAPAS,

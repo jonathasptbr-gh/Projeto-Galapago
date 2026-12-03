@@ -16,7 +16,11 @@
 > **T3 autorizada e entregue no mesmo dia**, com a sombra do terreno (D5);
 > estado em [§12](#12-estado-da-t3-e-da-sombra--2026-12-03). **T4 autorizada e
 > entregue no mesmo dia**, com o pulo em 0,8 u; estado em
-> [§13](#13-estado-da-t4--2026-12-03). **T5 autorizada pelo operador em 2026-12-03, em andamento**; T6 continua sem autorização.
+> [§13](#13-estado-da-t4--2026-12-03). **T5 autorizada e publicada em
+> 2026-12-03** (aceite visual no aparelho pendente); estado em
+> [§14](#14-estado-parcial-da-t5--2026-12-03). **T6 autorizada pelo operador
+> em 2026-12-03, com publicação direta**; estado em
+> [§15](#15-estado-da-t6--2026-12-03).
 
 ## Em um minuto
 
@@ -233,7 +237,7 @@ lê achatado — ligar tem custo de passe de sombra (decisão D5).
 | **T3 — regra por inclinação** (✔ 2026-12-03, §12) | `Mundo`/`corpo`/adversário no campo; pulo automático por ressalto | suíte antiga verde nos presets; testes novos de encosta, ressalto e pouso; jogo plano se comporta igual |
 | **T4 — morros de verdade** (✔ 2026-12-03, §13) | perfil com a escala de D1; rocha por encosta; árvore fora de encosta íngreme; início e alcance (≥ 95% da terra da janela alcançável); câmera anti-oclusão; sombra conforme D5 | calibração A3 + aceite visual e de jogo no aparelho |
 | **T5 — água no relevo** (código pronto; aceite visual pendente, §14) | `Agua` no campo; mar como nível; corpos d'água fixos (lago/rio) como selos procedurais | chuva/bola escorrem e param no vale (teste de conservação + caso de encosta) |
-| **T6 — edição do relevo** | `delta` no campo, refazer só o chunk sujo, edições no save | cratera/aterro persistem na troca de janela e no save |
+| **T6 — edição do relevo** (código pronto; aceite no aparelho pendente, §15) | `delta` no campo, refazer só o chunk sujo, edições no save | cratera/aterro persistem na troca de janela e no save |
 
 T1+T2 resolvem o ponto 1; T3+T4 o ponto 2; T5 é a ponte para rios, lagos e
 água de ataque/chuva. Cada fatia é autorização própria.
@@ -500,3 +504,47 @@ bacias nem garantem uma rede fluvial contínua até o mar (fora do escopo §3.6)
   chuva, conservação sem evaporação, descida da encosta e geometria da poça.
   [`terreno_relevo.test.ts`](../../web/tests/terreno_relevo.test.ts) passou a
   exigir que o chão do mar seja o mesmo campo do desenho, com nível fixo.
+
+## 15. Estado da T6 — 2026-12-03
+
+O operador autorizou a T6 com publicação direta. O **aceite visual e o FPS no
+aparelho continuam pendentes**; o teste lógico não os substitui.
+
+- **Delta esparso por selos.** [`edicao_relevo.ts`](../../web/src/sim/mapa/edicao_relevo.ts)
+  guarda a edição como uma lista ORDENADA de selos de mundo (centro, raio,
+  altura; sino `(1 − r²/R²)²`). O chão de um vértice é a base procedural mais
+  as contribuições somadas na ordem, com arredondamento Float32 a cada soma:
+  campo da janela editado selo a selo e chunk gerado do zero dão os mesmos
+  bytes, então emenda e normais continuam exatas. O campo conta os selos que já
+  recebeu (`edicoes`): aplicar de novo só soma os que faltam.
+- **Onde entra.** No boot, no preparo do Worker (antes da grama), no
+  construtor da `Mundo` (pré-construção e caminho síncrono) e na troca de
+  janela. A `Mundo` lê o mesmo campo, então andar, pulo, falésia e altura da
+  criatura mudam na hora. O chunk montado fora do campo da janela soma os
+  selos ao próprio campo ([`relevo_chunk.ts`](../../web/src/sim/mapa/relevo_chunk.ts)).
+- **Só o chunk sujo é refeito.** [`mundo_chunks.ts`](../../web/src/mundo_chunks.ts)
+  (`refazerChunks`) monta de novo, no mesmo quadro, os chunks guardados que o
+  selo alcança (terreno, casca, mar, lago, flora, grama e POIs) e os troca no
+  cache, na tela e nas janelas em preparo; os outros não são tocados. Grama
+  semeada antes de um selo que alcança o chunk é refeita sobre o chão novo.
+- **Água.** As células alcançadas recebem o novo chão médio na água de grade e
+  voltam a escorrer (`Agua.alterarChao`): a cratera junta água, o aterro empurra
+  para fora a que estava parada. Selo que alcance água fixa (`~`) é recusado.
+- **Save.** [`save.ts`](../../web/src/sim/mapa/save.ts) passou ao formato 2 com
+  `relevo` (lista de selos); o formato 1 continua válido. O jogo guarda o save
+  no aparelho (`localStorage`, chave por semente) a cada edição e o carrega no
+  boot. A posição do jogador vai no save, mas **não é restaurada** (fora do
+  pedido).
+- **Limites.** Até 256 selos; |delta| somado no centro de um selo novo até
+  1,6 u. Selo de teste: raio 3, altura ±0,8 (encosta de ~22°, andável).
+- **Gatilho de TESTE, não habilidade.** O painel de opções ganhou
+  *RELEVO (TESTE T6)*: cratera ou aterro 3 células à frente da criatura e
+  *apagar edições* (recarrega o jogo). Qual habilidade de jogo abre cratera ou
+  levanta barreira é design do P27 e continua com o operador.
+- **Provas.** [`edicao_relevo.test.ts`](../../web/tests/edicao_relevo.test.ts):
+  incremental = de uma vez; janela, chunk avulso e chunk copiado iguais e
+  emenda exata; `Mundo` lê a cratera; água entra na cratera e sai do aterro;
+  janela seguinte do preparo traz a mesma cratera e a grama sobre ela; save
+  devolve o mesmo chão; na cena só os chunks sujos viram objetos novos, a
+  cratera sobrevive à troca de janela e um boot com o save dá a mesma malha.
+  O smoke de navegador do CI clica o botão real e confere chão e save.

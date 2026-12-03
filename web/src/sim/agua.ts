@@ -225,6 +225,22 @@ export class Agua {
   }
 
   /**
+   * T6: o chão da célula MUDOU com o jogo rodando (cratera/aterro). A água que
+   * já está ali e nas vizinhas volta a escorrer: a célula e as quatro vizinhas
+   * entram no conjunto ativo. Célula fixa (rio/mar) não muda de chão.
+   */
+  alterarChao(c: Vec2i, altura: number): void {
+    if (!this.dentro(c) || !Number.isFinite(altura)) return;
+    const i = this.indice(c);
+    if (this.rios.has(i)) return;
+    if (this.chao[i] === Math.fround(altura)) return;
+    this.chao[i] = altura;
+    this.marcar(i);
+    for (let k = 0; k < 4; k++) this.marcar(this._viz[i * 4 + k]);
+    this.versao += 1;
+  }
+
+  /**
    * Profundidade instantânea (testes/ferramentas). Não vale em célula de rio,
    * que mantém o nível fixo; devolve se aplicou.
    */

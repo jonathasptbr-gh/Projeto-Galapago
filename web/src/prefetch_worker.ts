@@ -11,6 +11,7 @@
 /// <reference lib="webworker" />
 
 import { buffersDePreparo, prepararJanela } from './sim/mapa/preparo';
+import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
 
 export interface PedidoPreparo {
   id: number;
@@ -22,14 +23,16 @@ export interface PedidoPreparo {
    * janela. Os que a cena já guarda não são refeitos.
    */
   chunks?: Array<[number, number]>;
+  /** T6: selos de cratera/aterro já feitos (a thread principal soma os que vierem depois). */
+  edicoes?: EdicaoRelevo[];
 }
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
 escopo.onmessage = (ev: MessageEvent<PedidoPreparo>) => {
-  const { id, origemX, origemZ, semente, chunks } = ev.data;
+  const { id, origemX, origemZ, semente, chunks, edicoes } = ev.data;
   const t0 = performance.now();
-  const dados = prepararJanela(origemX, origemZ, semente, chunks);
+  const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes);
   const ms = performance.now() - t0;
   escopo.postMessage({ id, dados, ms: Number(ms.toFixed(1)) }, buffersDePreparo(dados));
 };

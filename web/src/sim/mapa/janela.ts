@@ -42,6 +42,11 @@ export interface MapaGerado extends MapaDados {
    * lobo, a grama, a flora e a água leem. Recortes (`gerarRegiao`) não têm.
    */
   relevo?: CampoNiveis;
+  /**
+   * T6: quantos selos de edição do relevo o preparo já somou ANTES de semear a
+   * grama dos chunks (os selos que chegarem depois pedem grama refeita).
+   */
+  edicoesGrama?: number;
 }
 
 export interface JanelaGerada {

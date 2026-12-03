@@ -290,6 +290,52 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       if (antes.length) expect(apos.filter((c) => c.nome === 'cancelarSegurar')).toHaveLength(1);
       await assertRendered();
     });
+
+    await test.step('T6: cratera pelo botão da HUD desce o chão, refaz o chunk e vai para o save', async () => {
+      // Põe o corpo parado numa célula seca com terra seca à volta, olhando
+      // para +x: o selo nasce 3 células à frente, longe de água fixa.
+      const alvo = await page.evaluate(() => {
+        const g = window.__GALAPAGO__;
+        g.corpo.cancelarRota();
+        const seco = (x, y) => g.mundo.celulas[y]?.[x] !== undefined && g.mundo.celulas[y][x] !== '~';
+        for (let y = 30; y < 50; y++) {
+          for (let x = 30; x < 46; x++) {
+            let ok = true;
+            for (let dy = -5; dy <= 5 && ok; dy++) for (let dx = -5; dx <= 9 && ok; dx++) ok = seco(x + dx, y + dy);
+            if (!ok || !g.mundo.andavel({ x, y }, 'superficie')) continue;
+            g.corpo.pos = g.mundo.centro({ x, y });
+            g.corpo.olhar = { x: 1, y: 0 };
+            g.corpo.autonomia = 'parado';
+            g.corpo._autoEspera = 600;
+            const sx = g.origem.x + g.corpo.pos.x / 32 + 3;
+            const sz = g.origem.y + g.corpo.pos.y / 32;
+            return { sx, sz, antes: g.cenaJanela.alturaChao(sx, sz), n: g.edicoesRelevo.length };
+          }
+        }
+        throw new Error('sem terra seca para o selo de teste');
+      });
+      await page.getByRole('button', { name: 'Opções', exact: true }).click();
+      await page.getByRole('button', { name: 'CRATERA À FRENTE', exact: true }).click();
+      await expect(page.locator('#relevoInfo')).toContainText(/cratera · [1-9]\d* chunk/);
+      await page.getByRole('button', { name: 'Opções', exact: true }).click();
+      const depois = await page.evaluate(() => {
+        const g = window.__GALAPAGO__;
+        const selo = g.edicoesRelevo.at(-1);
+        const save = JSON.parse(localStorage.getItem('galapago-save-42') ?? '{}');
+        return {
+          n: g.edicoesRelevo.length,
+          selo,
+          chao: g.cenaJanela.alturaChao(selo.x, selo.z),
+          salvos: save.relevo?.length ?? 0,
+        };
+      });
+      expect(depois.n).toBe(alvo.n + 1);
+      expect(Math.abs(depois.selo.x - alvo.sx)).toBeLessThan(0.02);
+      expect(Math.abs(depois.selo.z - alvo.sz)).toBeLessThan(0.02);
+      expect(depois.chao).toBeLessThan(alvo.antes - 0.6);
+      expect(depois.salvos).toBe(depois.n);
+      await assertRendered();
+    });
   } finally {
     await Promise.all(consoleTasks);
     const state = await page.evaluate(() => ({

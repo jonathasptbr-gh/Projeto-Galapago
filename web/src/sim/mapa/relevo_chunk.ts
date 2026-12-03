@@ -10,6 +10,7 @@ import {
 } from './relevo';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import type { MapaGerado } from './janela';
+import { aplicarEdicoes, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
 export interface ChunkRelevo {
   cx: number;
@@ -32,6 +33,11 @@ export interface OpcoesChunkRelevo {
   regiao?: MapaGerado;
   /** Memória de chunks da regra, para gerar o recorte sem refazer vizinhos. */
   memo?: MemoChunks;
+  /**
+   * T6: selos de cratera/aterro. Sem `fonte`, são somados ao campo do chunk;
+   * com `fonte` (já editada), só a contagem dela é herdada.
+   */
+  edicoes?: readonly EdicaoRelevo[];
 }
 
 /** Lado do recorte da regra que os pesos do perfil `jogo` leem (chunk + 1 de cada lado). */
@@ -123,6 +129,8 @@ export function gerarChunkRelevo(
         campo.base[indiceNivel(campo, x, z)] = fonte.base[indiceNivel(fonte, fx + x, fz + z)];
       }
     }
+    const feitas = (fonte as CampoEditavel).edicoes;
+    if (feitas !== undefined) (campo as CampoEditavel).edicoes = feitas;
   } else {
     campo = criarCampoNiveis([ox, oz], TAMANHO_CHUNK, TAMANHO_CHUNK, r, (x, z) => {
       if (jogo) return alturaProcedural(x, z, semente, 'jogo');
@@ -133,6 +141,7 @@ export function gerarChunkRelevo(
       }
       return alturaDoPerfil(h, perfil);
     });
+    if (jogo && opcoes.edicoes?.length) aplicarEdicoes(campo, opcoes.edicoes);
   }
   if (jogo) {
     pesos = pesosJogo(opcoes.regiao ?? regiaoDosPesos(cx, cz, semente, opcoes.memo), r, lado);

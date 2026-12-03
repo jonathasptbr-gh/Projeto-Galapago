@@ -26,6 +26,7 @@ import { CHUNKS_JANELA, TAMANHO_CHUNK } from './campo';
 import { buffersDoLote, gramaDosChunks, type GramaChunk } from './grama_chunk';
 import { gerarJanela, type MapaGerado } from './janela';
 import type { MemoChunks } from './regiao';
+import { aplicarEdicoes, type EdicaoRelevo } from './edicao_relevo';
 import { gerarVegetacao, type VegetacaoMapa } from './vegetacao';
 
 /**
@@ -99,11 +100,17 @@ export function prepararJanela(
   origemX: number,
   origemZ: number,
   semente: number,
-  chunks: ReadonlyArray<readonly [number, number]> = chunksDaJanela(origemX, origemZ)
+  chunks: ReadonlyArray<readonly [number, number]> = chunksDaJanela(origemX, origemZ),
+  edicoes: readonly EdicaoRelevo[] = []
 ): DadosJanelaPreparados {
   const t0 = performance.now();
   const memo: MemoChunks = new Map();
   const mapa = gerarJanela(origemX, origemZ, semente);
+  // T6: cratera/aterro entram no campo antes da grama, que planta na altura dele.
+  if (mapa.relevo) {
+    aplicarEdicoes(mapa.relevo, edicoes);
+    mapa.edicoesGrama = edicoes.length;
+  }
   const tMapa = performance.now();
   const vegetacao = gerarVegetacao(mapa, semente, {
     densidade: DENSIDADE_ARVORES_JOGO,
