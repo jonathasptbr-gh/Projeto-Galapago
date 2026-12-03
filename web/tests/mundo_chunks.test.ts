@@ -5,7 +5,7 @@ import { campoAltura, alturaEm } from '../src/sim/vegetacao';
 import { inicioDoMundo } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
-import { SUPERFICIE, type Terrenos } from '../src/sim/mundo';
+import { Mundo, SUPERFICIE, type Terrenos } from '../src/sim/mundo';
 import { Adversario } from '../src/sim/adversario';
 import { Corpo } from '../src/sim/corpo';
 import { construirMata, construirTerreno } from '../src/world_gen';
@@ -311,6 +311,48 @@ describe('mundo em chunks — rebase do streaming', () => {
     expect(corpo.depositos[0].pos).toEqual({ x: -311, y: -54 });
     // A posição de MUNDO é a mesma antes e depois.
     expect(corpo.pos.x + 320).toBe(100);
+  });
+
+  it('ponto compartilhado entre traço e rota anda UMA vez (2026-12-03)', () => {
+    // A rota sai do traço por simplificação e reaproveita os mesmos objetos:
+    // antes o rebase movia esse ponto duas vezes e o caminho saltava 16 células.
+    const corpo = new Corpo();
+    const a = { x: 10, y: 20 };
+    const b = { x: 30, y: 40 };
+    corpo.traco = [a, { x: 20, y: 30 }, b];
+    corpo.rota = [a, b];
+    corpo.marcas = [{ tipo: 'batida', ponto: b, dir: { x: 1, y: 0 }, chave: 'x' }];
+    corpo.rebasear(512, 0);
+    expect(corpo.traco).toEqual([
+      { x: -502, y: 20 },
+      { x: -492, y: 30 },
+      { x: -482, y: 40 },
+    ]);
+    expect(corpo.rota).toEqual([
+      { x: -502, y: 20 },
+      { x: -482, y: 40 },
+    ]);
+    expect(corpo.marcas[0].ponto).toEqual({ x: -482, y: 40 });
+  });
+
+  it('uma rota feita pelo traçado sobrevive ao rebase com a mesma forma no mundo', () => {
+    const corpo = new Corpo();
+    corpo.pos = { x: 100, y: 100 };
+    const mundo = Mundo.criar(
+      { celula_px: 32, celulas: Array.from({ length: 20 }, () => ','.repeat(40)), objetos: [] },
+      TERRENOS
+    );
+    const pts = [
+      { x: 100, y: 100 },
+      { x: 300, y: 120 },
+      { x: 500, y: 300 },
+      { x: 700, y: 320 },
+      { x: 900, y: 500 },
+    ];
+    corpo.tracar(pts, mundo, true, []);
+    const antes = corpo.rota.map((p) => ({ x: p.x, y: p.y }));
+    corpo.rebasear(512, 64);
+    expect(corpo.rota.map((p) => ({ x: p.x + 512, y: p.y + 64 }))).toEqual(antes);
   });
 
   it('o adversário rebaseia posição, destino, perigos e projéteis', () => {

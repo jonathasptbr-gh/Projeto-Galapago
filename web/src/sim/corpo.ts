@@ -518,7 +518,14 @@ export class Corpo {
    */
   rebasear(dxPx: number, dzPx: number): void {
     if (!Number.isFinite(dxPx) || !Number.isFinite(dzPx)) return;
+    // CADA PONTO UMA VEZ SÓ (2026-12-03): a rota sai do traço por
+    // simplificação e reaproveita os MESMOS objetos de ponto; mexer o traço e
+    // depois a rota andava esses pontos duas vezes, e a cada troca de janela o
+    // caminho desenhado saltava 16 células e virava uma forma aleatória.
+    const movidos = new Set<Vec2>();
     const mexer = (p: Vec2): void => {
+      if (movidos.has(p)) return;
+      movidos.add(p);
       p.x -= dxPx;
       p.y -= dzPx;
     };

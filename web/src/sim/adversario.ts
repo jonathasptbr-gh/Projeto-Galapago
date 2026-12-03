@@ -124,7 +124,12 @@ export class Adversario {
    */
   rebasear(dxPx: number, dzPx: number): void {
     if (!Number.isFinite(dxPx) || !Number.isFinite(dzPx)) return;
+    // Cada ponto uma vez só, mesmo que dois campos apontem para o mesmo objeto
+    // (o mesmo cuidado do `Corpo.rebasear`, 2026-12-03).
+    const movidos = new Set<Vec2>();
     const mexer = (p: Vec2): void => {
+      if (movidos.has(p)) return;
+      movidos.add(p);
       p.x -= dxPx;
       p.y -= dzPx;
     };
