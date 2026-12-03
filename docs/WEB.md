@@ -37,13 +37,23 @@ sequência desta estabilização, **não** os pacotes P1/P2/P3 históricos.
 - **Etapa 2 — ferramentas** (2026-12-02): CI único, carimbo do SHA publicado,
   `tools/estado.sh` que separa clone, CI e site, e prova da ordem do gate no
   teste do guardião. Não mexe no código do jogo.
-- **Etapa 3 — garantia do jogo:** autorizada pelo operador, em execução por
-  lotes. Inclui FPS/autoqualidade, cache do service worker, testes de navegador
-  (smoke C abaixo, sem mudança no jogo) e remoção do mundo antigo — esta última **feita** em
-  2026-12-02 por decisão do operador (`?mundo=antigo`, `cena.json` e o código
-  só dele saíram; o mundo em chunks é o caminho único). O inventário de
-  funções com prova e lacunas (checklist de "nada se perde") está em
-  [FUNCOES](<FUNCOES.md>).
+- **Etapa 3 — garantia do jogo** (2026-12-02, cada lote publicado com CI
+  verde e SHA servido conferido):
+  - remoção do mundo antigo (`8d41acb`), decisão do operador: `?mundo=antigo`,
+    `cena.json` e o código só dele saíram; o mundo em chunks é o caminho único;
+  - grupo A: [inventário de funções](<FUNCOES.md>), coordenador da troca de
+    janela extraído e testado, com o preparo obsoleto do fallback corrigido,
+    FPS real com p95/p99 e testes de caracterização;
+  - grupo C: smoke de navegador no CI (`5ff0395`);
+  - B4, cache do PWA por versão e rede primeiro para os dados (`1446900`);
+  - B3, autoqualidade com FPS real (`c963f22`);
+  - B2, toque interrompido anula a ação (`ad4a7b1`, teste ajustado em `609be86`);
+  - B1, a área que continua visível herda seu estado na troca (`536b91c`,
+    publicado em `62e64d9`).
+
+  Falta conferir no aparelho (não é prova automática): visual, FPS real,
+  instalação/atualização da PWA, interrupção real do toque e a neve
+  atravessando a troca de janela. Lacunas restantes em [FUNCOES](<FUNCOES.md>).
 
 ## Rodar local
 
