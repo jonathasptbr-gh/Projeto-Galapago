@@ -195,18 +195,29 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
     await test.step('toque interrompido (pointercancel) anula o caminho desenhado (B2)', async () => {
       // Começa de um corpo parado e CONTA as chamadas que o main faz (o laço
       // drena os eventos do corpo a cada quadro, então eles não servem de prova).
+      // Cada chamada é registrada com o momento (antes/depois da interrupção):
+      // com quadros lentos (SwiftShader no CI) o dedo parado pode passar de
+      // 380 ms antes do 1º movimento e virar SEGURAR — ação legítima DO toque,
+      // que a interrupção também precisa desfazer. Depois dela, nada pode sair.
       await page.evaluate(() => {
         const c = window.__GALAPAGO__.corpo;
         c.cancelarRota();
-        const contar = (nome) => {
+        window.__e2eInterrompido = false;
+        window.__e2eChamadas = [];
+        for (const nome of ['cancelarRota', 'cancelarSegurar', 'finalizarRota', 'comandar']) {
           const original = c[nome].bind(c);
-          window.__e2eChamadas[nome] = 0;
-          c[nome] = (...args) => { window.__e2eChamadas[nome]++; return original(...args); };
-        };
-        window.__e2eChamadas = {};
-        contar('cancelarRota');
-        contar('finalizarRota');
-        contar('comandar');
+          c[nome] = (...args) => {
+            window.__e2eChamadas.push({
+              nome,
+              acao: nome === 'comandar' ? args[0]?.acao : undefined,
+              depois: window.__e2eInterrompido,
+            });
+            return original(...args);
+          };
+        }
+        const canvas = document.getElementById('game');
+        // Captura: marca o instante ANTES de o main tratar o pointercancel.
+        canvas.addEventListener('pointercancel', () => { window.__e2eInterrompido = true; }, { capture: true });
       });
       await page.mouse.move(140, 520);
       await page.mouse.down();
@@ -234,11 +245,28 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
           traco: g.corpo.traco.length,
           mira: g.corpo.miraFinalId,
           carregando: g.corpo.carregando(),
+          correndo: g.corpo.correndo(),
+          escavando: g.corpo.escavando,
           chamadas: window.__e2eChamadas,
         };
       });
-      expect(depois).toMatchObject({ emRota: false, traco: 0, mira: '', carregando: false });
-      expect(depois.chamadas).toEqual({ cancelarRota: 1, finalizarRota: 0, comandar: 0 });
+      await testInfo.attach('b2-chamadas', {
+        body: Buffer.from(JSON.stringify(depois, null, 2)),
+        contentType: 'application/json',
+      });
+      expect(depois).toMatchObject({
+        emRota: false, traco: 0, mira: '', carregando: false, correndo: false, escavando: false,
+      });
+      const antes = depois.chamadas.filter((c) => !c.depois);
+      const apos = depois.chamadas.filter((c) => c.depois);
+      // Antes da interrupção, só o que o PRÓPRIO toque pode ter disparado: segurar.
+      expect(antes.filter((c) => c.nome !== 'comandar')).toEqual([]);
+      expect(antes.every((c) => c.acao === 'segurar')).toBe(true);
+      // Depois: só a anulação. Nenhum comando, nenhum fim de rota.
+      expect(apos.filter((c) => c.nome === 'comandar' || c.nome === 'finalizarRota')).toEqual([]);
+      expect(apos.filter((c) => c.nome === 'cancelarRota')).toHaveLength(1);
+      // Se houve segurar, o main também o desfez.
+      if (antes.length) expect(apos.filter((c) => c.nome === 'cancelarSegurar')).toHaveLength(1);
       await assertRendered();
     });
   } finally {
