@@ -138,6 +138,7 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
           g.corpo.pos = { ...start };
           g.corpo.autonomia = 'parado';
           g.corpo._autoEspera = 180;
+          window.__e2eSuperficieAntes = g.superficie;
           return { start, end, row, height, origin: g.janela.origem, target: [g.origem.x + dx, g.origem.y + dz] };
         }
         throw new Error(`Não há corredor andável e plano para a borda (${dx}, ${dz}) da seed 42`);
@@ -173,6 +174,24 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
         ? (worldPosition.x - (scenario.origin[0] + scenario.start.x / 32)) * Math.sign(dx)
         : (worldPosition.z - (scenario.origin[1] + scenario.start.y / 32)) * Math.sign(dz);
       expect(progress).toBeGreaterThan(2.5);
+      // B1: as pegadas deixadas ANTES da troca, na faixa que continua visível,
+      // estão na superfície da janela nova (o main herdou a sobreposição).
+      const pegada = await page.evaluate(({ dx, dz, scenario }) => {
+        const g = window.__GALAPAGO__;
+        const sx = scenario.origin[0] + scenario.start.x / 32;
+        const sz = scenario.origin[1] + scenario.start.y / 32;
+        let maior = 0;
+        for (let t = 0; t <= 2; t += 0.1) {
+          for (let off = -0.8; off <= 0.8; off += 0.1) {
+            const x = dx !== 0 ? sx + Math.sign(dx) * t : sx + off;
+            const z = dx !== 0 ? sz + off : sz + Math.sign(dz) * t;
+            maior = Math.max(maior, g.superficie.amostrar(x, z).pegada);
+          }
+        }
+        return { maior, janelaNova: g.superficie !== window.__e2eSuperficieAntes };
+      }, { dx, dz, scenario });
+      expect(pegada.janelaNova).toBe(true);
+      expect(pegada.maior, 'pegadas da área comum atravessam a troca de janela').toBeGreaterThan(0);
       await assertRendered();
     });
 

@@ -23,6 +23,7 @@ import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim
 import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
 import type { Superficie } from './sim/superficie';
+import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela } from './sim/mapa/gerenciador';
 import { origemDaBusca, sementeDaBusca } from './sim/mapa/semente';
@@ -162,6 +163,8 @@ metrica.ignorarProximo();
  */
 let painelDebug: HTMLPreElement | null = null;
 let pontosPerdidos = 0;
+/** O que a última troca de janela herdou da anterior (B1), para o relatório. */
+let ultimaHeranca: Herdado | null = null;
 
 /** Últimos shifts fechados, para o relatório de teste (`GALAPAGO_JANELA`). */
 const shiftLog: Array<Record<string, unknown>> = [];
@@ -431,6 +434,7 @@ function snapshot(): string {
         // ultimo_shift_ms, deslocamentos, adiamentos, pendente, pref (nesta ordem).
         ...relatorioStreaming(coordenador),
         traco_perdidos: pontosPerdidos,
+        heranca: ultimaHeranca,
       },
       shifts: shiftLog,
       quadros_lentos: quadrosLentos,
@@ -635,6 +639,15 @@ function criarCoordenador(
     efeitos: {
       rebasear: (dx, dz) => rebasearJanela(dx, dz),
       trocarJanela: (j) => {
+        // B1: a área que continua visível herda o que aconteceu nela (neve,
+        // pegadas, umidade, água, escavações), no instante da troca.
+        if (mundo && superficie && agua && mundo !== j.mundo) {
+          const herdado = herdarSobreposicao(
+            { origem: origemMundo, mundo, superficie, agua },
+            { origem: j.origem, mundo: j.mundo, superficie: j.superficie, agua: j.agua }
+          );
+          ultimaHeranca = herdado;
+        }
         origemMundo = j.origem;
         mundo = j.mundo;
         mapaJanela = j.mapa;

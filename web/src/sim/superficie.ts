@@ -502,6 +502,42 @@ export class Superficie {
     };
   }
 
+  /**
+   * CONTINUIDADE NA TROCA DE JANELA (B1, decisão do operador 2026-12-02): neve,
+   * umidade, serapilheira e pegada da janela ANTERIOR passam para esta só onde
+   * as duas se sobrepõem — o resto continua com o estado inicial, e o que saiu
+   * da janela não é guardado. Copia os valores em ponto flutuante (não os bytes
+   * da textura), para não perder o acúmulo ainda abaixo de 1/255. A máscara de
+   * exposição e as copas são desta janela e não mudam. Devolve os texels
+   * copiados (0 sem sobreposição ou com grades incompatíveis).
+   */
+  copiarSobreposicaoDe(anterior: Superficie): number {
+    if (anterior === this) return 0;
+    const res = this.cfg.resolucao;
+    if (anterior.cfg.resolucao !== res) return 0;
+    // O texel `i` daqui é o `i + dx` da anterior (mesmo ponto do mundo).
+    const dx = (this.cfg.x0 - anterior.cfg.x0) * res;
+    const dz = (this.cfg.z0 - anterior.cfg.z0) * res;
+    if (!Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
+    const i0 = Math.max(0, -dx);
+    const i1 = Math.min(this.larguraTex, anterior.larguraTex - dx);
+    const j0 = Math.max(0, -dz);
+    const j1 = Math.min(this.alturaTex, anterior.alturaTex - dz);
+    if (i1 <= i0 || j1 <= j0) return 0;
+    const n = i1 - i0;
+    for (let j = j0; j < j1; j++) {
+      const destino = j * this.larguraTex + i0;
+      const origem = (j + dz) * anterior.larguraTex + i0 + dx;
+      this.neve.set(anterior.neve.subarray(origem, origem + n), destino);
+      this.umidade.set(anterior.umidade.subarray(origem, origem + n), destino);
+      this.serapilheira.set(anterior.serapilheira.subarray(origem, origem + n), destino);
+      this.pegada.set(anterior.pegada.subarray(origem, origem + n), destino);
+      for (let k = destino; k < destino + n; k++) this.escreverTexel(k);
+    }
+    this.sujo = true;
+    return n * (j1 - j0);
+  }
+
   /** `true` quando o conteúdo mudou desde a última chamada (limpa a marca). */
   consumirSujo(): boolean {
     const s = this.sujo;

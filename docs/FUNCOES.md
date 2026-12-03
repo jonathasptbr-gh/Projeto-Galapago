@@ -55,7 +55,7 @@ verde não substitui aceite visual nem medição no aparelho.
 | Animação do lobo | clipes Idle/Walk/Gallop/Gallop_Jump/Attack do `Lobo.glb`, passada casada à velocidade real | main `syncViews`; [world_gen](<../web/src/world_gen.ts>) `carregarLobo` | só o predicado: corpo.test "emDeslocamento cobre rota, inércia e vaguear" | escolha de clipe e escala da passada sem teste; visual |
 | Energia | barra na base (vermelha < 25%); sprint gasta e recupera | sim corpo; apr [hud](<../web/src/hud.ts>) | corpo.test sprint e neve | barra sem teste |
 | Colisão | água, rocha, tronco e falésia barram; rampa sobe | sim [mundo](<../web/src/sim/mundo.ts>); [mundo_chunks](<../web/src/mundo_chunks.ts>) `mundoDaJanela` | [mundo.test](<../web/tests/mundo.test.ts>); corpo.test contornos; [mundo_chunks.test](<../web/tests/mundo_chunks.test.ts>) árvore e mar bloqueiam | — |
-| Escavar / subsolo | segurar parado em areia/terra fofa: cava, anda no túnel, sobe | sim corpo, mundo `escavar`; [terrenos.json](<../web/src/data/terrenos.json>) `escavavel` (na janela: praia) | corpo.test "segurar sem caminho cava", "escavar desce, anda no túnel e sobe"; mundo.test | subsolo sem desenho (o lobo segue visível); escavação some no shift e não é salva |
+| Escavar / subsolo | segurar parado em areia/terra fofa: cava, anda no túnel, sobe | sim corpo, mundo `escavar`; [terrenos.json](<../web/src/data/terrenos.json>) `escavavel` (na janela: praia) | corpo.test "segurar sem caminho cava", "escavar desce, anda no túnel e sobe"; mundo.test | subsolo sem desenho (o lobo segue visível); escavação atravessa a troca de janela na área comum (B1, continuidade.test), fora dela se perde; não é salva |
 | Neve atrasa | neve funda deixa o animal lento e o sprint caro; trilha devolve a velocidade | sim [superficie](<../web/src/sim/superficie.ts>) `fatorVelocidade`/`ganhoEnergia`, `corpo.terreno`; [superficie.json](<../web/src/data/superficie.json>) `velocidade` | [superficie.test](<../web/tests/superficie.test.ts>) "gancho de velocidade"; corpo.test "terreno da criatura" | adaptador de coordenadas em main sem teste |
 | Autonomia | depois do caminho descansa 5 s e vagueia sozinho | sim corpo | corpo.test determinística, não sai do mundo, descanso 5 s | — |
 | Atordoamento | golpe do adversário empurra e atordoa; invencível 0,8 s | sim corpo `levarGolpe`; `acoes.json` `reacao` | [corpo.test](<../web/tests/corpo.test.ts>) direto: direção normalizada, empurrão limitado à força na velocidade do JSON/config alternativa, corte de sprint/cauda com rota guardada, comandos recusados, retomada e invencibilidade do JSON/config alternativa, recusa no subsolo e durante atordoamento; [alvos_adversario.test](<../web/tests/alvos_adversario.test.ts>) com alvo falso | — |
@@ -101,10 +101,10 @@ verde não substitui aceite visual nem medição no aparelho.
 
 | função | o que o jogador vê | onde | prova atual | lacuna |
 |---|---|---|---|---|
-| Neve no chão | acumula no frio (menos sob copa), derrete em umidade, levanta o chão | sim superficie, [relevo](<../web/src/sim/relevo.ts>); apr [chao_view](<../web/src/chao_view.ts>), [relevo_view](<../web/src/relevo_view.ts>); `superficie.json` | superficie.test neve; [chao.test](<../web/tests/chao.test.ts>); [relevo.test](<../web/tests/relevo.test.ts>) | **o estado nasce zerado a cada troca de janela** |
-| Umidade e lama | chuva molha, chão seca devagar | sim superficie, relevo | superficie.test degelo e umidade; relevo.test lama | idem |
-| Serapilheira | folhas no chão por estação | sim superficie | superficie.test serapilheira | idem |
-| Pegada e trilha | pisar marca a cada 0,3 unidade; trilha escura e vala na neve | main carimbo; sim superficie `pisar`, relevo trilha | superficie.test pisada; relevo.test trilha e vala | carimbo em main sem teste; zera no shift |
+| Neve no chão | acumula no frio (menos sob copa), derrete em umidade, levanta o chão | sim superficie, [relevo](<../web/src/sim/relevo.ts>); apr [chao_view](<../web/src/chao_view.ts>), [relevo_view](<../web/src/relevo_view.ts>); `superficie.json` | superficie.test neve; [chao.test](<../web/tests/chao.test.ts>); [relevo.test](<../web/tests/relevo.test.ts>); [continuidade.test](<../web/tests/continuidade.test.ts>) | B1: atravessa a troca de janela na área que continua visível; o que saiu da janela se perde (decisão "por enquanto") |
+| Umidade e lama | chuva molha, chão seca devagar | sim superficie, relevo | superficie.test degelo e umidade; relevo.test lama; continuidade.test | idem |
+| Serapilheira | folhas no chão por estação | sim superficie | superficie.test serapilheira; continuidade.test | idem |
+| Pegada e trilha | pisar marca a cada 0,3 unidade; trilha escura e vala na neve | main carimbo; sim superficie `pisar`, relevo trilha | superficie.test pisada; relevo.test trilha e vala; continuidade.test; [smoke](<../web/e2e/smoke.spec.mjs>) confere a pegada depois de uma troca real | carimbo em main sem teste; idem |
 | Neve nos objetos | troncos e pedras ganham neve | apr [neve_objetos](<../web/src/neve_objetos.ts>) | [neve_objetos.test](<../web/tests/neve_objetos.test.ts>) | — |
 | Folhagem por estação | paleta da estação, neve na copa, folha molhada | sim [folhagem](<../web/src/sim/folhagem.ts>); apr [folhagem_view](<../web/src/folhagem_view.ts>); [folhagem.json](<../web/src/data/folhagem.json>) | [folhagem.test](<../web/tests/folhagem.test.ts>) | — |
 
@@ -113,7 +113,7 @@ verde não substitui aceite visual nem medição no aparelho.
 | função | o que o jogador vê | onde | prova atual | lacuna |
 |---|---|---|---|---|
 | Mar | plano de água com costa por janela | apr mundo_chunks `criarMar`, mapa_view | mapa_view.test | — |
-| Campo de água / poças | nada: a sim roda a 30 Hz, recebe depósitos e escoa para o mar, mas **não é desenhada** | sim agua; mundo_chunks `campoAguaDaJanela`; [agua.json](<../web/src/data/agua.json>) | agua.test (campo genérico e mapa NATUREZA); mundo_chunks.test mar fixo | sem desenho; zera no shift |
+| Campo de água / poças | nada: a sim roda a 30 Hz, recebe depósitos e escoa para o mar, mas **não é desenhada** | sim agua; mundo_chunks `campoAguaDaJanela`; [agua.json](<../web/src/data/agua.json>) | agua.test (campo genérico e mapa NATUREZA); mundo_chunks.test mar fixo; continuidade.test (água, fluxo e conjunto ativo atravessam; próximo passo idêntico) | sem desenho; fora da área comum se perde |
 | Rio | não há rio na janela procedural; a regra de rio da sim serve só ao mar | sim agua `rio` | agua.test rio | sem uso de jogo |
 
 ## 8. Clima e tempo
@@ -173,8 +173,9 @@ vegetacao.test, grama.test, superficie.test e agua.test.
   fallback a 2 células, troca de ponteiros) testada com fakes; seguem sem
   prova a fiação em main (`criarCoordenador`), o Worker real, o `aplicar` em
   WebGL e o custo no aparelho.
-- **Estado que não atravessa o shift**: superfície e água nascem novas; a
-  `Mundo` nova perde escavações.
+- **Estado na troca de janela (B1)**: superfície, água e escavações da área
+  comum são herdadas no instante da troca ([continuidade](<../web/src/sim/continuidade.ts>));
+  o que saiu da janela se perde por decisão do operador ("por enquanto").
 - **Entrada**: pinça no meio do desenho; projeção
   tela→chão com o plano na altura do corpo.
 - **FPS**: medição corrigida em 2026-12-02 — HUD, painel e relatório usam o
@@ -188,8 +189,9 @@ vegetacao.test, grama.test, superficie.test e agua.test.
 
 ## Lacunas prioritárias
 
-1. Superfície (neve, umidade, serapilheira, pegada) e água zeram a cada
-   troca de janela — perda visível no inverno; nenhum teste nem transferência.
+1. Continuidade na troca de janela corrigida no B1 para a área que continua
+   visível (Node + smoke); fora dela o estado se perde até haver decisão de
+   guardar o mundo (save). Conferir no aparelho a neve atravessando a troca.
 2. Coordenação de prefetch/shift: lógica testada em
    [coordenador_janela.test](<../web/tests/coordenador_janela.test.ts>) desde
    2026-12-02, com o preparo obsoleto do fallback corrigido; seguem sem prova
@@ -207,4 +209,5 @@ vegetacao.test, grama.test, superficie.test e agua.test.
 9. Oclusão/fallback da flora: fiação dos materiais e montagem da mata simples
    no boot/shift provadas em Node (§4/§5); compilação GPU e visual no aparelho
    seguem sem prova.
-10. Subsolo sem desenho, escavações perdidas no shift e save não ligado.
+10. Subsolo sem desenho e save não ligado (escavações fora da área comum se
+    perdem na troca de janela).

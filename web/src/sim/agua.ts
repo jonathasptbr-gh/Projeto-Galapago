@@ -334,6 +334,60 @@ export class Agua {
     }
   }
 
+  /**
+   * CONTINUIDADE NA TROCA DE JANELA (B1, decisão do operador 2026-12-02): a
+   * água, a umidade, o fluxo, os canos e as fontes da janela ANTERIOR passam
+   * para esta onde as duas se sobrepõem; a célula `(x, y)` daqui é a
+   * `(x + dx, y + dz)` da anterior (`dx`/`dz` = origem nova − origem antiga,
+   * em células). O chão, os vizinhos, as margens e as células fixas de rio/mar
+   * são desta janela e não mudam. O conjunto ativo é remapeado NA MESMA ORDEM
+   * (a soma em ponto flutuante do próximo passo depende dela). O que ficou
+   * fora da janela nova se perde. Devolve as células copiadas.
+   */
+  copiarSobreposicaoDe(anterior: Agua, dx: number, dz: number): number {
+    if (anterior === this || !Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
+    const destino = (iAnt: number): number => {
+      const x = (iAnt % anterior.largura) - dx;
+      const y = Math.floor(iAnt / anterior.largura) - dz;
+      if (x < 0 || y < 0 || x >= this.largura || y >= this.altura) return -1;
+      const i = y * this.largura + x;
+      // Rio/mar fixo de qualquer lado: fica a regra estática desta janela.
+      return this.rios.has(i) || anterior.rios.has(iAnt) ? -1 : i;
+    };
+    let n = 0;
+    for (let iAnt = 0; iAnt < anterior.agua.length; iAnt++) {
+      const i = destino(iAnt);
+      if (i < 0) continue;
+      this.agua[i] = anterior.agua[iAnt];
+      this.umidade[i] = anterior.umidade[iAnt];
+      const f = anterior.fluxo[iAnt];
+      this.fluxo[i] = { x: f.x, y: f.y };
+      for (let k = 0; k < 4; k++) this.canos[i * 4 + k] = anterior.canos[iAnt * 4 + k];
+      n++;
+    }
+    for (const [iAnt, vazao] of anterior.fontes) {
+      const i = destino(iAnt);
+      if (i >= 0) this.fontes.set(i, vazao);
+    }
+    const ativar = (lista: number[], alvo: number[]): void => {
+      for (const iAnt of lista) {
+        const i = destino(iAnt);
+        if (i < 0 || this._ativos.has(i)) continue;
+        this._ativos.set(i, true);
+        alvo.push(i);
+      }
+    };
+    ativar(anterior._lista, this._lista);
+    ativar(anterior._novos, this._novos);
+    if (n > 0) this.versao += 1;
+    return n;
+  }
+
+  /** Células no conjunto ativo (iteradas pelo passo), na ordem de iteração. */
+  ativos(): number[] {
+    return [...this._lista, ...this._novos];
+  }
+
   /** Soma de toda a água do campo (profundidades × células, rio incluído). */
   total(): number {
     let s = 0.0;

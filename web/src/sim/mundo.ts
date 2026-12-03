@@ -217,4 +217,30 @@ export class Mundo {
     this.escavadas.add(cellKey(c));
     return camada === SUPERFICIE ? SUBSOLO : SUPERFICIE;
   }
+
+  /** Quantas células foram escavadas nesta janela (relatório/testes). */
+  get totalEscavadas(): number {
+    return this.escavadas.size;
+  }
+
+  /**
+   * CONTINUIDADE NA TROCA DE JANELA (B1, decisão do operador 2026-12-02): as
+   * escavações da janela anterior que caem DENTRO desta são trazidas,
+   * reposicionadas pela diferença de origem. O que ficou fora da janela nova
+   * se perde (não há histórico guardado). Devolve quantas vieram.
+   */
+  copiarEscavadasDe(anterior: Mundo): number {
+    if (anterior === this) return 0;
+    const dx = this.origem.x - anterior.origem.x;
+    const dy = this.origem.y - anterior.origem.y;
+    let n = 0;
+    for (const chave of anterior.escavadas) {
+      const [x, y] = chave.split(',').map(Number);
+      const c = { x: x - dx, y: y - dy };
+      if (!Number.isInteger(c.x) || !Number.isInteger(c.y) || !this.dentro(c)) continue;
+      this.escavadas.add(cellKey(c));
+      n++;
+    }
+    return n;
+  }
 }
