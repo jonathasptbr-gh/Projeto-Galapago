@@ -241,7 +241,7 @@ function atualizarPainelDebug(): void {
     `quadro p95 ${quadro.p95.toFixed(1)}  p99 ${quadro.p99.toFixed(1)}  max ${quadro.maximo.toFixed(1)} ms`,
     `geo ${info.memory.geometries}  tex ${info.memory.textures}  prog ${info.programs?.length ?? 0}`,
     linhaPainelStreaming(coordenador),
-    `janela ${origemMundo.x},${origemMundo.y}  traco perdidos ${pontosPerdidos}`,
+    `janela ${origemMundo.x},${origemMundo.y}  chunks ${cenaJanela?.chunksGuardados ?? 0}  traco perdidos ${pontosPerdidos}`,
   ].join('\n');
 }
 let cameraAuto = localStorage.getItem('galapago-camera-auto') !== '0';
@@ -444,6 +444,8 @@ function snapshot(): string {
         programas: pipeline.renderer.info.programs?.length ?? 0,
         // ultimo_shift_ms, deslocamentos, adiamentos, pendente, pref (nesta ordem).
         ...relatorioStreaming(coordenador),
+        // Chunks guardados pela cena (na tela + retidos por perto).
+        chunks: cenaJanela?.chunksGuardados ?? 0,
         traco_perdidos: pontosPerdidos,
         heranca: ultimaHeranca,
       },

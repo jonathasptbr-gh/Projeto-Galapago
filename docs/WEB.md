@@ -51,6 +51,21 @@ sequência desta estabilização, **não** os pacotes P1/P2/P3 históricos.
   - B1, a área que continua visível herda seu estado na troca (`536b91c`,
     publicado em `62e64d9`).
 
+- **Revisão do carregamento do mapa** (2026-12-03, pedido do operador; cada
+  etapa com teste no aparelho):
+  - etapa 0, medição (`8707c44`): cada troca registra os quadros reais do
+    preparo e dos 30 seguintes (`preparo`, `pos`), `sim` e `clone`;
+  - etapa 1, grama fixa no mundo (`f14d049`, `2ea2f5a`): sorteio por célula de
+    mundo, densidade de projeto sem o teto por janela (decisão do operador),
+    desenho por balde de 16×16 com descarte da câmera;
+  - correções achadas no teste (`ec7f110`, `c2c5146`): o rebase movia duas
+    vezes o ponto compartilhado entre traço e rota; a janela anda a 24 células
+    da borda (a câmera via ~20,6 à frente);
+  - etapa 2, cache de chunks: a cena guarda cada chunk montado (terreno +
+    casca, flora, grama, POIs) e cada troca monta só os 5 novos; o Worker só
+    prepara a grama deles. Chunks fora da janela ficam guardados até
+    `RETENCAO_CHUNKS` de distância. A simulação continua na janela 80×80.
+
   Falta conferir no aparelho (não é prova automática): visual, FPS real,
   instalação/atualização da PWA, interrupção real do toque e a neve
   atravessando a troca de janela. Lacunas restantes em [FUNCOES](<FUNCOES.md>).

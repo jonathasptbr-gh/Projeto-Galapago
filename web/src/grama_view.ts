@@ -656,11 +656,33 @@ function origemDoChao(chao: ChaoUniforms, padrao: [number, number]): [number, nu
  * mancha de nuvem escurece a grama com o mesmo desenho e o mesmo deslocamento
  * do chão. A cena gerada (`world_gen.ts`) não tem nuvens e cria a grama sem.
  */
+/** As malhas de um lote (uma por balde e camada), sem máscara. */
+export interface MalhasGrama {
+  /** Grupo `grama` com os subgrupos `cartoes`, `tufos` e `flores`. */
+  grupo: THREE.Group;
+  camadas: CamadasGrama;
+  tufos: number;
+  cartoes: number;
+  flores: number;
+  /** Solta os buffers de instância (geometria/material são do sistema). */
+  dispose(): void;
+}
+
 /** O sistema compartilhado: um material/geometria por cena, N janelas. */
 export interface SistemaGrama {
   readonly uniforms: Record<string, THREE.IUniform>;
   /** Monta uma janela: máscara + os três `InstancedMesh` sobre o sistema. */
   criar(campos: CamposGrama, lote: LoteGrama, aplicarNoChao?: boolean): Grama;
+  /**
+   * Só as malhas de um lote, com a esfera de cada balde a partir de `origem`
+   * (canto de mundo do lote). É o que o CHUNK usa (2026-12-03): a máscara do
+   * chão é da janela, a grama é de cada chunk.
+   */
+  malhas(lote: LoteGrama, origem: [number, number]): MalhasGrama;
+  /** Paleta da estação e flores: os uniforms são do sistema inteiro. */
+  atualizar(estacao: number, clima: EstadoClima | null): void;
+  /** A textura R8 da máscara de grama (o chão a lê em `tMascaraGrama`). */
+  mascara(bytes: Uint8Array, largura: number, altura: number): THREE.DataTexture;
 }
 
 /** Reexporta o tipo puro: a cena continua importando daqui. */
@@ -782,16 +804,7 @@ export function criarSistemaGrama(
   const geoTufos = geometriaCerdas(g.largura);
   const geoFlores = geometriaFlor();
 
-  const criar = (campos: CamposGrama, lote: LoteGrama, aplicarNoChao = true): Grama => {
-    const mascara = texturaMascara(campos.mascara, campos.largura, campos.altura);
-
-    // O chão compartilha a máscara pelo MESMO objeto de uniform (o `chao_view`
-    // já criou um 1×1 preto): trocar aqui o `.value` basta, sem recriar nada.
-    if (aplicarNoChao) {
-      if (chao.tMascaraGrama) chao.tMascaraGrama.value = mascara;
-      else chao.tMascaraGrama = { value: mascara };
-    }
-
+  const malhas = (lote: LoteGrama, origemLote: [number, number]): MalhasGrama => {
     const grupo = new THREE.Group();
     grupo.name = 'grama';
 
@@ -808,9 +821,9 @@ export function criarSistemaGrama(
       const yMin = baldes.yMin[b];
       const yMax = baldes.yMax[b] + ALTURA_MAX_INSTANCIA;
       const centro = new THREE.Vector3(
-        campos.origem[0] + bx * baldes.lado + meio,
+        origemLote[0] + bx * baldes.lado + meio,
         (yMin + yMax) / 2,
-        campos.origem[1] + bz * baldes.lado + meio
+        origemLote[1] + bz * baldes.lado + meio
       );
       const horizontal = meio + FOLGA_BALDE;
       const vertical = (yMax - yMin) / 2 + FOLGA_BALDE;
@@ -874,25 +887,47 @@ export function criarSistemaGrama(
       tufos: tufos.malhas,
       flores: flores.malhas,
     };
-
-    // --- atualização -------------------------------------------------------
-
-    let estacaoAtual = -1;
-    const atualizar = (estacao: number, clima: EstadoClima | null): void => {
-      const total = g.cores.length;
-      const est = Number.isFinite(estacao) ? Math.min(total - 1, Math.max(0, Math.floor(estacao))) : 0;
-      if (est !== estacaoAtual) {
-        estacaoAtual = est;
-        const [a, b] = g.cores[est];
-        (uniforms.uGramaA.value as THREE.Vector3).set(a[0], a[1], a[2]);
-        (uniforms.uGramaB.value as THREE.Vector3).set(b[0], b[1], b[2]);
-      }
-      // Flores: só na primavera (estação 0) e nunca com neve no ar — a neve já
-      // chega no splat, mas uma flor branca abrindo no meio da nevada seria
-      // mentira. Fora disso o `uFlor` zera e o triângulo colapsa.
-      const neveAgora = clima && Number.isFinite(clima.neve) ? Math.max(0, clima.neve) : 0;
-      uniforms.uFlor.value = est === 0 && neveAgora < 0.15 ? 1 : 0;
+    return {
+      grupo,
+      camadas,
+      tufos: lote.tufos,
+      cartoes: lote.cartoes,
+      flores: lote.flores,
+      dispose: (): void => {
+        for (const malha of [...camadas.cartoes, ...camadas.tufos, ...camadas.flores]) malha.dispose();
+      },
     };
+  };
+
+  let estacaoAtual = -1;
+  const atualizar = (estacao: number, clima: EstadoClima | null): void => {
+    const total = g.cores.length;
+    const est = Number.isFinite(estacao) ? Math.min(total - 1, Math.max(0, Math.floor(estacao))) : 0;
+    if (est !== estacaoAtual) {
+      estacaoAtual = est;
+      const [a, b] = g.cores[est];
+      (uniforms.uGramaA.value as THREE.Vector3).set(a[0], a[1], a[2]);
+      (uniforms.uGramaB.value as THREE.Vector3).set(b[0], b[1], b[2]);
+    }
+    // Flores: só na primavera (estação 0) e nunca com neve no ar — a neve já
+    // chega no splat, mas uma flor branca abrindo no meio da nevada seria
+    // mentira. Fora disso o `uFlor` zera e o triângulo colapsa.
+    const neveAgora = clima && Number.isFinite(clima.neve) ? Math.max(0, clima.neve) : 0;
+    uniforms.uFlor.value = est === 0 && neveAgora < 0.15 ? 1 : 0;
+  };
+
+  const criar = (campos: CamposGrama, lote: LoteGrama, aplicarNoChao = true): Grama => {
+    const mascara = texturaMascara(campos.mascara, campos.largura, campos.altura);
+
+    // O chão compartilha a máscara pelo MESMO objeto de uniform (o `chao_view`
+    // já criou um 1×1 preto): trocar aqui o `.value` basta, sem recriar nada.
+    if (aplicarNoChao) {
+      if (chao.tMascaraGrama) chao.tMascaraGrama.value = mascara;
+      else chao.tMascaraGrama = { value: mascara };
+    }
+    const m = malhas(lote, campos.origem);
+    const grupo = m.grupo;
+    const camadas = m.camadas;
 
     // Estado inicial (primavera): a grama já nasce colorida antes do primeiro
     // quadro, igual ao chão, que começa com a tinta da primavera.
@@ -902,7 +937,7 @@ export function criarSistemaGrama(
       // Geometria/materiais/textura são do SISTEMA (a cena inteira); aqui só
       // a máscara e os buffers de instância desta janela morrem.
       mascara.dispose();
-      for (const malha of [...camadas.cartoes, ...camadas.tufos, ...camadas.flores]) malha.dispose();
+      m.dispose();
     };
 
     return {
@@ -918,7 +953,13 @@ export function criarSistemaGrama(
     };
   };
 
-  return { uniforms, criar };
+  return {
+    uniforms,
+    criar,
+    malhas,
+    atualizar,
+    mascara: (bytes, largura, altura) => texturaMascara(bytes, largura, altura),
+  };
 }
 
 /**

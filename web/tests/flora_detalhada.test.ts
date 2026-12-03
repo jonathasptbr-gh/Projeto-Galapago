@@ -7,6 +7,7 @@ import { criarOclusao } from '../src/oclusao_view';
 import type { ChaoUniforms } from '../src/chao_view';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
+import { gerarRegiao } from '../src/sim/mapa/regiao';
 import type { Arvore } from '../src/sim/natureza';
 import type { Mundo } from '../src/sim/mundo';
 import { construirMata } from '../src/world_gen';
@@ -417,5 +418,49 @@ describe('flora detalhada — cena three sem WebGL', () => {
     } finally {
       globalThis.fetch = original;
     }
+  });
+});
+
+describe('flora por chunk (etapa 2)', () => {
+  it('o plano de cada chunk, somado, é o plano da janela (fora da margem de 1 célula dela)', () => {
+    const ox = -64;
+    const oz = -48;
+    const mapa = gerarJanela(ox, oz, SEMENTE);
+    const vegetacao = gerarVegetacaoDaJanela(mapa);
+    const opcoes = { densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO };
+    const chave = (i: { tipo: string; malha: string; x: number; z: number }) =>
+      `${i.tipo}|${i.malha}|${i.x.toFixed(4)}|${i.z.toFixed(4)}`;
+    // A janela também desenhava as árvores da faixa de 2 células FORA dela; no
+    // chunk elas são do vizinho (que entra na cena com a janela dele).
+    const naJanela = (i: { x: number; z: number }) =>
+      Math.floor(i.x) >= ox && Math.floor(i.x) < ox + 80 && Math.floor(i.z) >= oz && Math.floor(i.z) < oz + 80;
+    const janela = planejarFlora(mapa, vegetacao, ASSET, opcoes).itens.filter(naJanela).map(chave).sort();
+    const porChunk: string[] = [];
+    for (let cz = oz / 16; cz < oz / 16 + 5; cz++) {
+      for (let cx = ox / 16; cx < ox / 16 + 5; cx++) {
+        const x0 = cx * 16;
+        const z0 = cz * 16;
+        const dentro = (x: number, z: number) =>
+          Math.floor(x) >= x0 && Math.floor(x) < x0 + 16 && Math.floor(z) >= z0 && Math.floor(z) < z0 + 16;
+        const regiao = gerarRegiao(x0 - 1, z0 - 1, 18, 18, SEMENTE);
+        const plano = planejarFlora(
+          regiao,
+          { arvores: vegetacao.arvores.filter((a) => dentro(a.x, a.z)), tufos: [], pois: vegetacao.pois },
+          ASSET,
+          opcoes
+        );
+        porChunk.push(...plano.itens.map(chave));
+      }
+    }
+    // A janela pula a margem de 1 célula dela no sub-bosque; o chunk da beira
+    // a planta (a região dele tem a vizinhança). O resto é idêntico.
+    const naMargem = (k: string) => {
+      const [tipo, , xs, zs] = k.split('|');
+      if (tipo === 'tronco' || tipo === 'copa') return false;
+      const lx = Math.floor(Number(xs)) - ox;
+      const lz = Math.floor(Number(zs)) - oz;
+      return lx === 0 || lz === 0 || lx === 79 || lz === 79;
+    };
+    expect(porChunk.filter((k) => !naMargem(k)).sort()).toEqual(janela);
   });
 });

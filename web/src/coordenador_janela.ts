@@ -96,6 +96,12 @@ export interface ConteudoPreparavel {
 export interface CenaStreaming<C extends ConteudoPreparavel> {
   readonly ultimaMedicao: MedicaoJanela | null;
   preparar(mapa: MapaGerado, mundo: Mundo, dados: DadosConteudo): C;
+  /**
+   * Chunks da janela de canto `(origemX, origemZ)` que a cena ainda não tem
+   * (etapa 2, 2026-12-03): o Worker só prepara a grama destes. Sem o método,
+   * o Worker prepara os 25.
+   */
+  chunksFaltando?(origemX: number, origemZ: number): Array<[number, number]>;
   aplicar(prep: C): void;
   descartarConteudo(prep: C): void;
   atualizar(mapa: MapaGerado, mundo: Mundo, vegetacao?: VegetacaoMapa): unknown;
@@ -514,11 +520,13 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
         msDados: 0,
         msTotal: 0,
       };
+      const chunks = cena.chunksFaltando?.(alvo.origem[0], alvo.origem[1]);
       this.porta.enviar({
         id,
         origemX: alvo.origem[0],
         origemZ: alvo.origem[1],
         semente: gerente.semente,
+        ...(chunks ? { chunks } : {}),
       });
       return;
     }
@@ -535,8 +543,7 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
       prefetch.msDados = this.agora() - t;
       prefetch.conteudo = cena.preparar(dados.mapa, prefetch.mundo, {
         vegetacao: dados.vegetacao,
-        campos: dados.campos,
-        grama: dados.grama,
+        gramaChunks: dados.gramaChunks,
       });
       prefetch.fase = 'cena';
     }
@@ -665,6 +672,10 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
         // `Mundo` + `Superficie` + água montados num quadro só (fase dados).
         sim: Number(prefetch.msDados.toFixed(1)),
         ...(prefetch.cloneMs !== null ? { clone: Number(prefetch.cloneMs.toFixed(1)) } : {}),
+        // Chunks montados por esta troca (os outros já estavam guardados).
+        ...(conteudoPronto.medicao.chunksNovos !== undefined
+          ? { novos: conteudoPronto.medicao.chunksNovos }
+          : {}),
       });
       const corpo = this.deps.corpo();
       log.info('GALAPAGO_JANELA', {

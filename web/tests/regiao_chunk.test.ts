@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { gerarJanela } from '../src/sim/mapa/janela';
+import { gerarRegiao } from '../src/sim/mapa/regiao';
+import { gramaDoChunk, gramaDosChunks, MARGEM_GRAMA_CHUNK } from '../src/sim/mapa/grama_chunk';
+import { gerarJanela as gerarMapa } from '../src/sim/mapa/janela';
+import { instanciarGramaDoJogo } from '../src/sim/mapa/preparo';
+import { prepararCamposGrama } from '../src/sim/grama_lote';
+
+import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+
+const SEMENTE = 20261130;
+
+function chaves(m: Float32Array, n: number, x0: number, z0: number): Map<string, number> {
+  const out = new Map<string, number>();
+  for (let i = 0; i < n; i++) {
+    const x = m[i * 16 + 12];
+    const z = m[i * 16 + 14];
+    if (Math.floor(x) < x0 || Math.floor(x) >= x0 + 16 || Math.floor(z) < z0 || Math.floor(z) >= z0 + 16) continue;
+    out.set(`${x.toFixed(4)},${z.toFixed(4)}`, m[i * 16 + 13]);
+  }
+  return out;
+}
+
+describe('região e grama por chunk (etapa 2, 2026-12-03)', () => {
+  it('a região alinhada à janela é a própria janela (células, níveis, biomas, pesos)', () => {
+    const janela = gerarJanela(-64, -48, SEMENTE);
+    const regiao = gerarRegiao(-64, -48, 80, 80, SEMENTE);
+    expect(regiao.celulas).toEqual(janela.celulas);
+    expect(regiao.alturas).toEqual(janela.alturas);
+    expect(regiao.biomas).toEqual(janela.biomas);
+    expect(Array.from(regiao.pesos)).toEqual(Array.from(janela.pesos));
+  });
+
+  it('um recorte desalinhado bate célula a célula com a janela', () => {
+    const janela = gerarJanela(-64, -48, SEMENTE);
+    const regiao = gerarRegiao(-64 + 15, -48 + 7, 18, 20, SEMENTE);
+    for (let z = 0; z < 20; z++) {
+      for (let x = 0; x < 18; x++) {
+        expect(regiao.celulas[z][x]).toBe(janela.celulas[z + 7][x + 15]);
+        expect(regiao.alturas?.[z][x]).toBe(janela.alturas?.[z + 7][x + 15]);
+      }
+    }
+  });
+
+  it('a grama do chunk é a da janela nas mesmas células', () => {
+    const ox = -64;
+    const oz = -48;
+    // A grama da JANELA inteira (o caminho antigo), para comparar.
+    const mapa = gerarMapa(ox, oz, SEMENTE);
+    const grama = instanciarGramaDoJogo(
+      prepararCamposGrama(mapa.celulas, { origem: mapa.origem, yNivel1: 0.4, niveis: mapa.alturas })
+    );
+    const janela = { grama };
+    expect(MARGEM_GRAMA_CHUNK).toBeGreaterThanOrEqual(3);
+    // Um chunk do miolo da janela (longe das bordas dela).
+    for (const [cx, cz] of [
+      [ox / 16 + 2, oz / 16 + 2],
+      [ox / 16 + 1, oz / 16 + 3],
+    ]) {
+      const x0 = cx * TAMANHO_CHUNK;
+      const z0 = cz * TAMANHO_CHUNK;
+      const lote = gramaDoChunk(cx, cz, SEMENTE);
+      expect(lote.baldes.cortesTufos[1]).toBe(lote.tufos);
+      for (const k of ['Cartoes', 'Tufos', 'Flores'] as const) {
+        const nJanela = janela.grama[k === 'Cartoes' ? 'cartoes' : k === 'Tufos' ? 'tufos' : 'flores'];
+        const nChunk = lote[k === 'Cartoes' ? 'cartoes' : k === 'Tufos' ? 'tufos' : 'flores'];
+        const a = chaves(janela.grama[`matrizes${k}`], nJanela, x0, z0);
+        const b = chaves(lote[`matrizes${k}`], nChunk, x0, z0);
+        expect(b.size).toBe(nChunk);
+        expect([...b.keys()].sort()).toEqual([...a.keys()].sort());
+        let dyMax = 0;
+        for (const [chave, y] of b) dyMax = Math.max(dyMax, Math.abs(y - (a.get(chave) ?? y)));
+        expect(dyMax).toBeLessThan(0.05);
+      }
+    }
+  });
+});
+
+describe('grama de vários chunks numa região só', () => {
+  it('dá os mesmos lotes que um chunk por vez', () => {
+    const lista: Array<[number, number]> = [
+      [-3, -2],
+      [-2, -2],
+      [-1, -2],
+    ];
+    const juntos = gramaDosChunks(lista, SEMENTE);
+    for (const { cx, cz, lote } of juntos) {
+      const sozinho = gramaDoChunk(cx, cz, SEMENTE);
+      expect(lote.tufos).toBe(sozinho.tufos);
+      expect(lote.cartoes).toBe(sozinho.cartoes);
+      expect(lote.flores).toBe(sozinho.flores);
+      const pos = (m: Float32Array) => Array.from(m).filter((_, i) => i % 16 === 12 || i % 16 === 14);
+      expect(pos(lote.matrizesTufos)).toEqual(pos(sozinho.matrizesTufos));
+      expect(pos(lote.matrizesCartoes)).toEqual(pos(sozinho.matrizesCartoes));
+    }
+  });
+});
+

@@ -17,14 +17,19 @@ export interface PedidoPreparo {
   origemX: number;
   origemZ: number;
   semente: number;
+  /**
+   * Chunks cuja grama a cena ainda não tem (2026-12-03). Ausente: os 25 da
+   * janela. Os que a cena já guarda não são refeitos.
+   */
+  chunks?: Array<[number, number]>;
 }
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
 escopo.onmessage = (ev: MessageEvent<PedidoPreparo>) => {
-  const { id, origemX, origemZ, semente } = ev.data;
+  const { id, origemX, origemZ, semente, chunks } = ev.data;
   const t0 = performance.now();
-  const dados = prepararJanela(origemX, origemZ, semente);
+  const dados = prepararJanela(origemX, origemZ, semente, chunks);
   const ms = performance.now() - t0;
   escopo.postMessage({ id, dados, ms: Number(ms.toFixed(1)) }, buffersDePreparo(dados));
 };

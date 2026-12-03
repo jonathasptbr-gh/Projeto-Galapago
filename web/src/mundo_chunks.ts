@@ -35,9 +35,10 @@ import {
 } from './world_gen';
 import { criarChao, type Chao } from './chao_view';
 import {
-  criarGramaDoLote,
   criarSistemaGrama,
+  type CamadasGrama,
   type Grama,
+  type MalhasGrama,
   type SistemaGrama,
 } from './grama_view';
 import { criarMaterialRelevo, criarRelevo, type Relevo } from './relevo_view';
@@ -66,14 +67,13 @@ import { gerarVegetacao, type VegetacaoMapa } from './sim/mapa/vegetacao';
 import {
   DENSIDADE_ARVORES_JOGO,
   DENSIDADE_SUB_BOSQUE_JOGO,
-  Y_NIVEL_1_JOGO,
-  instanciarGramaDoJogo,
+  chunksDaJanela,
 } from './sim/mapa/preparo';
-import {
-  prepararCamposGrama,
-  type CamposGrama,
-  type LoteGrama,
-} from './sim/grama_lote';
+import { gramaDosChunks, type GramaChunk } from './sim/mapa/grama_chunk';
+import { gerarRegiao, type MemoChunks } from './sim/mapa/regiao';
+import { mascaraGrama } from './sim/vegetacao';
+import type { LoteGrama } from './sim/grama_lote';
+import terrenosJson from './data/terrenos.json';
 import { Mundo, SUPERFICIE, type ObjetoMapa, type Terrenos } from './sim/mundo';
 import type { Vec2, Vec2i } from './sim/vec';
 import type { Arvore } from './sim/natureza';
@@ -98,8 +98,13 @@ export function gerarVegetacaoDaJanela(mapa: MapaGerado): VegetacaoMapa {
   return gerarVegetacao(mapa, mapa.semente, { densidade: DENSIDADE_ARVORES_JOGO, semTufos: true });
 }
 
-/** Altura do plantio: o piso do nível 1 é 0,4; a grama nasce 2 cm abaixo. */
-const Y_NIVEL_1 = Y_NIVEL_1_JOGO;
+/** Chunks por lado da janela da cena (a mesma 5×5 da simulação). */
+const CHUNKS_JANELA_CENA = LARGURA_JANELA / TAMANHO_CHUNK;
+/**
+ * Chunks além da janela que continuam guardados depois de sair dela (fora da
+ * tela): voltar até 1 chunk atrás não remonta nada (2026-12-03).
+ */
+export const RETENCAO_CHUNKS = 1;
 
 // --- conversões puras -------------------------------------------------------
 
@@ -362,6 +367,8 @@ export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}): Agua {
 export interface MedicaoJanela {
   /** Remoção/descarte do terreno e do relevo da janela anterior. */
   descarteMs: number;
+  /** Chunks que esta janela montou (os outros já estavam guardados). */
+  chunksNovos?: number;
   terrenoMs: number;
   relevoMs: number;
   floraMs: number;
@@ -377,8 +384,42 @@ export interface MedicaoJanela {
 /** Os dados puros de uma janela, já calculados (Worker ou fallback síncrono). */
 export interface DadosConteudo {
   vegetacao: VegetacaoMapa;
-  campos: CamposGrama;
-  grama: LoteGrama;
+  /**
+   * Grama já preparada dos chunks que a cena não tinha (etapa 2, 2026-12-03).
+   * Chunk sem lote aqui e fora do cache tem a grama calculada na hora.
+   */
+  gramaChunks: GramaChunk[];
+}
+
+/**
+ * UM CHUNK DA CENA (etapa 2, 2026-12-03): terreno + casca, flora, grama e POIs
+ * de 16×16 células, montado UMA vez e guardado enquanto estiver perto.
+ */
+export interface ChunkCena {
+  readonly chave: string;
+  readonly cx: number;
+  readonly cz: number;
+  /** Grupo do chunk: só entra na cena (`chunks`) quando a janela dele vale. */
+  readonly grupo: THREE.Group;
+  /** Quantas janelas (a atual e as em preparo) usam este chunk. */
+  usos: number;
+  readonly pronto: boolean;
+  readonly medicao: {
+    terrenoMs: number;
+    relevoMs: number;
+    floraMs: number;
+    gramaMs: number;
+    poisMs: number;
+    triangulosTerreno: number;
+    triangulosGrama: number;
+  };
+  readonly grama: MalhasGrama | null;
+  readonly relevo: Relevo | null;
+  readonly flora: CenaFlora | null;
+  /** Um job da montagem (terreno, flora, grama, POIs). `true` = pronto. */
+  passoJob(): boolean;
+  /** Etapas do descarte, independentes e idempotentes (como as da janela). */
+  passosDescarte(): Array<() => void>;
 }
 
 /**
@@ -393,7 +434,8 @@ export interface ConteudoJanela {
   readonly mapa: MapaGerado;
   readonly mundo: Mundo;
   readonly vegetacao: VegetacaoMapa;
-  readonly campos: CamposGrama;
+  /** Os 25 chunks da janela (compartilhados com o cache e outras janelas). */
+  readonly chunks: readonly ChunkCena[];
   readonly grama: Grama;
   readonly flora: CenaFlora | null;
   readonly relevo: Relevo | null;
@@ -415,6 +457,8 @@ export interface ConteudoJanela {
    * diferentes, em vez de soltar uma janela inteira por quadro.
    */
   passosDescarte(): Array<() => void>;
+  /** Devolve o uso dos chunks (idempotente); o cache solta os que ficaram longe. */
+  liberar(): void;
   /**
    * Tira da cena (se ainda estiver) e executa TODAS as etapas agora. É o atalho
    * síncrono (boot/erro e teste); o caminho normal do jogo enfileira
@@ -485,6 +529,10 @@ export function executarDescarte(
 export interface CenaJanela extends World {
   readonly origem: [number, number];
   readonly vegetacao: VegetacaoMapa;
+  /** Chunks guardados pela cena (na tela ou retidos por perto). */
+  readonly chunksGuardados: number;
+  /** Chunks da janela de canto `(origemX, origemZ)` que a cena ainda não tem. */
+  chunksFaltando(origemX: number, origemZ: number): Array<[number, number]>;
   /** Flora detalhada da janela (null quando o asset não veio e caiu na F6). */
   readonly flora: CenaFlora | null;
   /** Breakdown da última reconstrução (null antes da primeira). */
@@ -492,12 +540,7 @@ export interface CenaJanela extends World {
   /** Janela que está na cena agora (para a pré-construção comparar). */
   readonly conteudoAtual: ConteudoJanela | null;
   /** Reconstrói terreno/vegetação/grama/mar para uma janela nova (síncrono). */
-  atualizar(
-    mapa: MapaGerado,
-    mundo: Mundo,
-    vegetacao?: VegetacaoMapa,
-    campos?: CamposGrama
-  ): VegetacaoMapa;
+  atualizar(mapa: MapaGerado, mundo: Mundo, vegetacao?: VegetacaoMapa): VegetacaoMapa;
   /**
    * Monta uma janela DESTACADA, em etapas. O chamador avança com `passo` nos
    * quadros seguintes e troca com `aplicar` quando a hora chegar.
@@ -536,31 +579,33 @@ function descartarObjetos(raiz: THREE.Object3D): void {
   });
 }
 
-function criarPois(
-  mapa: MapaGerado,
-  vegetacao: VegetacaoMapa,
+/** POIs (clareiras e ninhos) como discos no chão, no nível do ponto. */
+function criarPoisEm(
+  nivel: (x: number, z: number) => number,
+  lista: VegetacaoMapa['pois'],
   geo: THREE.BufferGeometry,
   mat: THREE.Material
 ): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, vegetacao.pois.length));
-  mesh.count = vegetacao.pois.length;
+  const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, lista.length));
+  mesh.count = lista.length;
   mesh.name = 'pois';
   mesh.receiveShadow = false;
   mesh.castShadow = false;
-  mesh.frustumCulled = false;
   const m = new THREE.Matrix4();
   const p = new THREE.Vector3();
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
-  for (let i = 0; i < vegetacao.pois.length; i++) {
-    const poi = vegetacao.pois[i];
-    const y = alturaDoNivel(nivelDoPonto(mapa, poi.x, poi.z)) + 0.015;
+  for (let i = 0; i < lista.length; i++) {
+    const poi = lista[i];
+    const y = alturaDoNivel(nivel(poi.x, poi.z)) + 0.015;
     p.set(poi.x, y, poi.z);
     s.set(poi.raio, 1, poi.raio);
     m.compose(p, q, s);
     mesh.setMatrixAt(i, m);
   }
   mesh.instanceMatrix.needsUpdate = true;
+  // A esfera sai das instâncias (o disco tem o raio do POI): culling certo.
+  mesh.computeBoundingSphere();
   return mesh;
 }
 
@@ -584,10 +629,10 @@ function criarMar(
   return { mesh, textura };
 }
 
-/** Quantos triângulos as três camadas da grama desenham. */
-function triangulosDaGrama(grama: Grama): number {
+/** Quantos triângulos as malhas instanciadas de um grupo desenham. */
+function triangulosDoGrupo(grupo: THREE.Object3D): number {
   let total = 0;
-  grama.mesh.traverse((o) => {
+  grupo.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || !m.geometry?.index) return;
     total += (m.geometry.index.count / 3) * ((m as THREE.InstancedMesh).count ?? 1);
@@ -714,21 +759,227 @@ export async function construirCenaJanela(
     },
   };
 
+  // O vento da grama é o MESMO objeto do vento das árvores, ligado UMA vez no
+  // sistema (antes de qualquer programa compilar): todo chunk o herda.
+  sistemaGrama.uniforms.uVentoTime = wind.time;
+  sistemaGrama.uniforms.uVentoDir = wind.dir;
+  sistemaGrama.uniforms.uVentoForca = wind.force;
+
   let origem: [number, number] = [mapa.origem[0], mapa.origem[1]];
   let mundoAtual = mundo;
   let vegetacao: VegetacaoMapa = gerarVegetacaoDaJanela(mapa);
-  let floraAtual: CenaFlora | null = null;
-  let gramaAtual: Grama | null = null;
-  let relevoAtual: Relevo | null = null;
   let conteudoAtual: ConteudoJanela | null = null;
   let ultimaMedicao: MedicaoJanela | null = null;
   let floraLogada = false;
   const filaDescarte: JanelaEmDescarte[] = [];
 
+  // --- CACHE DE CHUNKS (etapa 2, 2026-12-03) --------------------------------
+  //
+  // Antes cada troca de janela remontava os 25 chunks — terreno, flora, grama,
+  // POIs — para andar 16 células. Agora cada chunk é montado UMA vez e
+  // guardado: a janela seguinte reaproveita os 20 que continuam e só monta os
+  // 5 novos. Cada chunk é um grupo com as suas malhas (e as suas caixas): a
+  // câmera descarta o que está fora da tela, e a GPU só recebe o que aparece.
+  //
+  // Os grupos dos chunks vivem em `chunksGrupo`; `aplicar` põe nele os da
+  // janela atual e tira os outros (que ficam guardados se estiverem a até
+  // `RETENCAO_CHUNKS` da janela — voltar atrás não remonta nada).
+  const chunksGrupo = new THREE.Group();
+  chunksGrupo.name = 'chunks';
+  conteudo.add(chunksGrupo);
+  const cache = new Map<string, ChunkCena>();
+
+  const chaveDe = (cx: number, cz: number): string => `${cx},${cz}`;
+
+  /** Um chunk: terreno + casca, flora, grama e POIs, montados em etapas. */
+  const criarChunk = (
+    cx: number,
+    cz: number,
+    mapaJanela: MapaGerado,
+    vegetacaoJanela: VegetacaoMapa,
+    loteDado: LoteGrama | null,
+    memo: MemoChunks
+  ): ChunkCena => {
+    const x0 = cx * TAMANHO_CHUNK;
+    const z0 = cz * TAMANHO_CHUNK;
+    const grupoChunk = new THREE.Group();
+    grupoChunk.name = `chunk:${cx},${cz}`;
+    let terreno: THREE.Mesh | null = null;
+    let relevo: Relevo | null = null;
+    let flora: CenaFlora | null = null;
+    let grama: MalhasGrama | null = null;
+    let pois: THREE.InstancedMesh | null = null;
+    let lote = loteDado;
+    let regiao: MapaGerado | null = null;
+    const medicao = {
+      terrenoMs: 0,
+      relevoMs: 0,
+      floraMs: 0,
+      gramaMs: 0,
+      poisMs: 0,
+      triangulosTerreno: 0,
+      triangulosGrama: 0,
+    };
+    // Os dados da janela que o chunk precisa (árvores e POIs DELE) são
+    // copiados agora: o chunk não segura a janela que o criou.
+    const dentro = (x: number, z: number): boolean =>
+      Math.floor(x) >= x0 && Math.floor(x) < x0 + TAMANHO_CHUNK && Math.floor(z) >= z0 && Math.floor(z) < z0 + TAMANHO_CHUNK;
+    const arvoresDoChunk = vegetacaoJanela.arvores.filter((a) => dentro(a.x, a.z));
+    const poisDoChunk = vegetacaoJanela.pois.filter((p) => dentro(p.x, p.z));
+    // A flora testa a clareira de QUALQUER POI perto (um POI do vizinho pode
+    // cobrir a beira deste chunk): guarda os que alcançam o chunk.
+    const poisPerto = vegetacaoJanela.pois.filter(
+      (p) =>
+        p.x + p.raio >= x0 - 1 &&
+        p.x - p.raio <= x0 + TAMANHO_CHUNK + 1 &&
+        p.z + p.raio >= z0 - 1 &&
+        p.z - p.raio <= z0 + TAMANHO_CHUNK + 1
+    );
+    // O nível do POI sai da região do chunk (a mesma em qualquer janela).
+    const nivelPoi = (x: number, z: number): number =>
+      regiao ? nivelDoPonto(regiao, x, z) : nivelDoPonto(mapaJanela, x, z);
+
+    const jobs: Array<() => void> = [
+      // 1. Terreno do chunk, com UMA célula de vizinhança vinda dos chunks
+      //    vizinhos (puros): a parede da divisa sai certa mesmo quando o chunk
+      //    nasce na beira da janela.
+      () => {
+        const t = performance.now();
+        regiao = gerarRegiao(x0 - 1, z0 - 1, TAMANHO_CHUNK + 2, TAMANHO_CHUNK + 2, mapaJanela.semente, memo);
+        const mundoRegiao = Mundo.criar(regiao, terrenosJson as unknown as Terrenos);
+        const t2 = construirTerreno(mundoRegiao, {
+          origem: regiao.origem,
+          material: chaoMat,
+          saia: false,
+          fundo: false,
+          regiao: { x0: 1, z0: 1, largura: TAMANHO_CHUNK, altura: TAMANHO_CHUNK },
+        });
+        terreno = t2.mesh;
+        terreno.name = 'terreno_gerado';
+        terreno.receiveShadow = true;
+        terreno.castShadow = false;
+        grupoChunk.add(terreno);
+        medicao.triangulosTerreno = t2.triangulos;
+        medicao.terrenoMs += performance.now() - t;
+        const tr = performance.now();
+        relevo = criarRelevo(terreno, chao.uniforms, superficieJson, nuvens, materialRelevo);
+        grupoChunk.add(relevo.mesh);
+        medicao.relevoMs += performance.now() - tr;
+      },
+      // 2. Flora detalhada: as árvores do chunk e o sub-bosque das células
+      //    dele (a região tem 1 célula de margem, que o plano pula).
+      () => {
+        if (!sistemaFlora || !regiao) return;
+        const t = performance.now();
+        flora = sistemaFlora.montar(
+          regiao,
+          { arvores: arvoresDoChunk, tufos: [], pois: poisPerto },
+          { densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO }
+        );
+        grupoChunk.add(flora.grupo);
+        medicao.floraMs += performance.now() - t;
+      },
+      // 3. Grama: o lote veio do Worker; sem ele (corrida rara), calcula aqui.
+      () => {
+        const t = performance.now();
+        if (!lote) lote = gramaDosChunks([[cx, cz]], mapaJanela.semente)[0].lote;
+        grama = sistemaGrama.malhas(lote, [x0, z0]);
+        grupoChunk.add(grama.grupo);
+        medicao.gramaMs += performance.now() - t;
+        medicao.triangulosGrama = triangulosDoGrupo(grama.grupo);
+        lote = null;
+      },
+      // 4. POIs cujo centro cai no chunk.
+      () => {
+        if (!poisDoChunk.length) return;
+        const t = performance.now();
+        const malhaPois = criarPoisEm(nivelPoi, poisDoChunk, geoPois, matPois);
+        pois = malhaPois;
+        grupoChunk.add(malhaPois);
+        medicao.poisMs += performance.now() - t;
+      },
+    ];
+    let feitos = 0;
+
+    const chunk: ChunkCena = {
+      chave: chaveDe(cx, cz),
+      cx,
+      cz,
+      grupo: grupoChunk,
+      usos: 0,
+      medicao,
+      get pronto(): boolean {
+        return feitos >= jobs.length;
+      },
+      get grama(): MalhasGrama | null {
+        return grama;
+      },
+      get relevo(): Relevo | null {
+        return relevo;
+      },
+      get flora(): CenaFlora | null {
+        return flora;
+      },
+      passoJob(): boolean {
+        if (feitos >= jobs.length) return true;
+        const job = jobs[feitos];
+        feitos++;
+        job();
+        return feitos >= jobs.length;
+      },
+      passosDescarte(): Array<() => void> {
+        return [
+          () => {
+            grupoChunk.removeFromParent();
+            terreno?.geometry.dispose();
+            terreno = null;
+            relevo = null;
+          },
+          () => {
+            if (!flora) return;
+            flora.descartar();
+            flora = null;
+          },
+          () => {
+            if (!grama) return;
+            grama.dispose();
+            grama = null;
+          },
+          () => {
+            if (!pois) return;
+            pois.dispose();
+            pois = null;
+          },
+        ];
+      },
+    };
+    return chunk;
+  };
+
   /**
-   * A FÁBRICA: uma janela inteira, montada em etapas. Ela não toca em nada da
-   * cena (nem nos uniforms do chão) — só devolve o grupo e os dados. É o que
-   * deixa a pré-construção montar a janela SEGUINTE sem perturbar a atual.
+   * Solta os chunks sem uso que ficaram longe da janela atual (mais de
+   * `RETENCAO_CHUNKS` chunks fora dela): saem do cache e vão para a fila de
+   * descarte em etapas, como as janelas.
+   */
+  const despejar = (): void => {
+    const cx0 = Math.floor(origem[0] / TAMANHO_CHUNK) - RETENCAO_CHUNKS;
+    const cz0 = Math.floor(origem[1] / TAMANHO_CHUNK) - RETENCAO_CHUNKS;
+    const lado = CHUNKS_JANELA_CENA + 2 * RETENCAO_CHUNKS;
+    for (const [chave, c] of cache) {
+      if (c.usos > 0) continue;
+      const perto = c.cx >= cx0 && c.cx < cx0 + lado && c.cz >= cz0 && c.cz < cz0 + lado;
+      if (perto) continue;
+      cache.delete(chave);
+      c.grupo.removeFromParent();
+      filaDescarte.push({ passos: c.passosDescarte(), proximo: 0 });
+    }
+  };
+
+  /**
+   * A FÁBRICA: uma janela montada em etapas. Ela não toca em nada da cena
+   * (nem nos uniforms do chão) — pega os chunks que já existem e monta só os
+   * que faltam. É o que deixa a pré-construção preparar a janela SEGUINTE sem
+   * perturbar a atual.
    */
   const criarConteudo = (
     novoMapa: MapaGerado,
@@ -739,9 +990,8 @@ export async function construirCenaJanela(
     const grupoJanela = new THREE.Group();
     grupoJanela.name = 'janela_conteudo_montada';
     const medicao: MedicaoJanela = {
-      // O descarte é assíncrono (quadros seguintes); o log `GALAPAGO_DESCARTE`
-      // mostra o custo real fora do quadro da troca.
       descarteMs: 0,
+      chunksNovos: 0,
       terrenoMs: 0,
       relevoMs: 0,
       floraMs: 0,
@@ -752,103 +1002,60 @@ export async function construirCenaJanela(
       triangulosTerreno: 0,
       triangulosGrama: 0,
     };
-    // O terreno é construído em 25 recortes (para fatiar o custo), mas
-    // FUNDIDO numa malha só antes de entrar na cena: 1 draw call de terreno e
-    // 1 de relevo, como antes, em vez de 50.
-    const partesTerreno: Array<{ pos: Float32Array; nor: Float32Array; cor: Float32Array }> = [];
-    let terrenoMesh: THREE.Mesh | null = null;
-    let relevoUnico: Relevo | null = null;
-    let flora: CenaFlora | null = null;
-    let mata: MataGerada | null = null;
-    let pois: THREE.InstancedMesh | null = null;
-    let grama: Grama | null = null;
-    let mar: { mesh: THREE.Mesh; textura: THREE.Texture } | null = null;
-    let pronto = false;
-    let feitos = 0;
-    /** Soma do tempo DENTRO dos jobs (sem contar os quadros de espera). */
-    let msTrabalho = 0;
 
-    const jobs: Array<() => void> = [];
-    const larguraChunk = TAMANHO_CHUNK;
-    const colunas = Math.ceil(novoMapa.largura / larguraChunk);
-    const linhas = Math.ceil(novoMapa.altura / larguraChunk);
-    for (let cz = 0; cz < linhas; cz++) {
-      for (let cx = 0; cx < colunas; cx++) {
-        const x0 = cx * larguraChunk;
-        const z0 = cz * larguraChunk;
-        jobs.push(() => {
-          const t = performance.now();
-          const t2 = construirTerreno(novoMundo, {
-            origem: novoOrigem,
-            material: chaoMat,
-            saia: false,
-            fundo: false,
-            regiao: {
-              x0,
-              z0,
-              largura: Math.min(larguraChunk, novoMapa.largura - x0),
-              altura: Math.min(larguraChunk, novoMapa.altura - z0),
-            },
-          });
-          const geo = t2.mesh.geometry;
-          partesTerreno.push({
-            pos: geo.getAttribute('position').array as Float32Array,
-            nor: geo.getAttribute('normal').array as Float32Array,
-            cor: geo.getAttribute('color').array as Float32Array,
-          });
-          // A geometria do recorte não vai para a GPU (a malha final é uma
-          // só); soltar já mantém o pico de memória baixo.
-          geo.dispose();
-          medicao.terrenoMs += performance.now() - t;
-          medicao.triangulosTerreno += t2.triangulos;
-        });
+    // Os 25 chunks da janela: os guardados entram como estão; os outros são
+    // criados agora (com o lote do Worker quando veio) e montados em etapas.
+    const lotes = new Map<string, LoteGrama>();
+    for (const g of dados.gramaChunks) lotes.set(chaveDe(g.cx, g.cz), g.lote);
+    const chunks: ChunkCena[] = [];
+    const aMontar: ChunkCena[] = [];
+    // Chunks do mapa gerados para as regiões dos chunks novos desta janela
+    // (vizinhos se repetem): a memória morre com a janela, não cresce.
+    const memo: MemoChunks = new Map();
+    for (const [cx, cz] of chunksDaJanela(novoOrigem[0], novoOrigem[1])) {
+      const chave = chaveDe(cx, cz);
+      let c = cache.get(chave);
+      if (!c) {
+        c = criarChunk(cx, cz, novoMapa, dados.vegetacao, lotes.get(chave) ?? null, memo);
+        cache.set(chave, c);
       }
+      if (!c.pronto) aMontar.push(c);
+      c.usos++;
+      chunks.push(c);
     }
+    medicao.chunksNovos = aMontar.length;
+    // Os chunks mais perto do centro da janela primeiro.
+    const centroX = novoOrigem[0] / TAMANHO_CHUNK + CHUNKS_JANELA_CENA / 2;
+    const centroZ = novoOrigem[1] / TAMANHO_CHUNK + CHUNKS_JANELA_CENA / 2;
+    aMontar.sort(
+      (a, b) =>
+        Math.hypot(a.cx + 0.5 - centroX, a.cz + 0.5 - centroZ) -
+        Math.hypot(b.cx + 0.5 - centroX, b.cz + 0.5 - centroZ)
+    );
+    let liberado = false;
+    const liberar = (): void => {
+      if (liberado) return;
+      liberado = true;
+      for (const c of chunks) c.usos = Math.max(0, c.usos - 1);
+    };
 
-    // Depois dos 25 recortes: funde e sobe UMA malha de terreno.
-    jobs.push(() => {
-      const t = performance.now();
-      let total = 0;
-      for (const p of partesTerreno) total += p.pos.length;
-      const pos = new Float32Array(total);
-      const nor = new Float32Array(total);
-      const cor = new Float32Array(total);
-      let off = 0;
-      for (const p of partesTerreno) {
-        pos.set(p.pos, off);
-        nor.set(p.nor, off);
-        cor.set(p.cor, off);
-        off += p.pos.length;
-      }
-      partesTerreno.length = 0;
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(cor, 3));
-      geo.computeBoundingSphere();
-      const malha = new THREE.Mesh(geo, chaoMat);
-      malha.name = 'terreno_gerado';
-      malha.receiveShadow = true;
-      malha.castShadow = false;
-      grupoJanela.add(malha);
-      terrenoMesh = malha;
-      medicao.terrenoMs += performance.now() - t;
-      const tr = performance.now();
-      relevoUnico = criarRelevo(malha, chao.uniforms, superficieJson, nuvens, materialRelevo);
-      grupoJanela.add(relevoUnico.mesh);
-      medicao.relevoMs += performance.now() - tr;
-    });
-
-    jobs.push(() => {
-      const t = performance.now();
-      if (sistemaFlora) {
-        // Uma InstancedMesh por malha do asset, matrizes em coordenada de MUNDO.
-        // A geometria e os materiais são do sistema: sobrevivem ao shift.
-        flora = sistemaFlora.montar(novoMapa, dados.vegetacao, {
-          densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
-        });
-        grupoJanela.add(flora.grupo);
-      } else {
+    // Da janela (não do chunk): a máscara de grama do chão, o mar com a
+    // textura de distância da costa e, sem o asset da flora, a mata simples.
+    let mascara: THREE.DataTexture | null = null;
+    let mata: MataGerada | null = null;
+    let mar: { mesh: THREE.Mesh; textura: THREE.Texture } | null = null;
+    const grupoGrama = new THREE.Group();
+    grupoGrama.name = 'grama';
+    grupoJanela.add(grupoGrama);
+    const jobsJanela: Array<() => void> = [
+      () => {
+        const t = performance.now();
+        mascara = sistemaGrama.mascara(mascaraGrama(novoMapa.celulas), novoMapa.largura, novoMapa.altura);
+        medicao.gramaMs += performance.now() - t;
+      },
+      () => {
+        if (sistemaFlora) return;
+        const t = performance.now();
         mata = construirMata(novoMundo, wind, folhagem, chao.uniforms, oclusao, {
           arvores: arvoresDaCena(dados.vegetacao),
           origem: novoOrigem,
@@ -856,64 +1063,129 @@ export async function construirCenaJanela(
           troncosCaidos: false,
         });
         grupoJanela.add(mata.grupo);
+        medicao.floraMs += performance.now() - t;
+      },
+      () => {
+        const t = performance.now();
+        mar = criarMar(novoMapa, novoOrigem, geoMar, matMar);
+        grupoJanela.add(mar.mesh);
+        medicao.marMs = performance.now() - t;
+      },
+    ];
+    let feitosJanela = 0;
+    let pronto = false;
+    let msTrabalho = 0;
+    const totalPassos = (): number => aMontar.length * 4 + jobsJanela.length;
+    let passosFeitos = 0;
+
+    /** Um job: o próximo do chunk em montagem, ou o próximo da janela. */
+    const proximoJob = (): boolean => {
+      for (const c of aMontar) {
+        if (c.pronto) continue;
+        const antes = { ...c.medicao };
+        c.passoJob();
+        medicao.terrenoMs += c.medicao.terrenoMs - antes.terrenoMs;
+        medicao.relevoMs += c.medicao.relevoMs - antes.relevoMs;
+        medicao.floraMs += c.medicao.floraMs - antes.floraMs;
+        medicao.gramaMs += c.medicao.gramaMs - antes.gramaMs;
+        medicao.poisMs += c.medicao.poisMs - antes.poisMs;
+        passosFeitos++;
+        return true;
       }
-      medicao.floraMs = performance.now() - t;
-      if (!floraLogada) {
-        floraLogada = true;
-        console.log('GALAPAGO_FLORA', {
-          detalhada: Boolean(flora),
-          arvores: flora?.plano.arvores ?? mata?.arvores ?? 0,
-          subBosque: flora?.plano.subBosque ?? 0,
-          malhas: flora?.plano.malhas.length ?? 0,
-          drawCalls: flora?.drawCalls ?? 0,
-          triangulos: flora?.triangulos ?? 0,
-          ms: Number(medicao.floraMs.toFixed(1)),
-        });
+      if (feitosJanela < jobsJanela.length) {
+        jobsJanela[feitosJanela++]();
+        passosFeitos++;
+        return true;
       }
-    });
+      return false;
+    };
 
-    jobs.push(() => {
-      const t = performance.now();
-      const nova = criarGramaDoLote(sistemaGrama, dados.campos, dados.grama, false);
-      nova.uniforms.uVentoTime = wind.time;
-      nova.uniforms.uVentoDir = wind.dir;
-      nova.uniforms.uVentoForca = wind.force;
-      grupoJanela.add(nova.mesh);
-      grama = nova;
-      medicao.gramaMs = performance.now() - t;
-      medicao.triangulosGrama = triangulosDaGrama(nova);
-    });
+    const camadas = (): CamadasGrama => {
+      const out: CamadasGrama = { cartoes: [], tufos: [], flores: [] };
+      for (const c of chunks) {
+        const g = c.grama;
+        if (!g) continue;
+        out.cartoes.push(...g.camadas.cartoes);
+        out.tufos.push(...g.camadas.tufos);
+        out.flores.push(...g.camadas.flores);
+      }
+      return out;
+    };
+    const soma = (f: (g: MalhasGrama) => number): number =>
+      chunks.reduce((t, c) => t + (c.grama ? f(c.grama) : 0), 0);
+    const gramaJanela: Grama = {
+      mesh: grupoGrama,
+      get camadas(): CamadasGrama {
+        return camadas();
+      },
+      get mascara(): THREE.DataTexture {
+        if (!mascara) throw new Error('máscara da grama ainda não montada');
+        return mascara;
+      },
+      atualizar: (estacao, clima) => sistemaGrama.atualizar(estacao, clima),
+      uniforms: sistemaGrama.uniforms,
+      get tufos(): number {
+        return soma((g) => g.tufos);
+      },
+      get cartoes(): number {
+        return soma((g) => g.cartoes);
+      },
+      get flores(): number {
+        return soma((g) => g.flores);
+      },
+      dispose: (): void => {
+        mascara?.dispose();
+        mascara = null;
+      },
+    };
 
-    jobs.push(() => {
-      const t = performance.now();
-      pois = criarPois(novoMapa, dados.vegetacao, geoPois, matPois);
-      grupoJanela.add(pois);
-      medicao.poisMs = performance.now() - t;
-    });
+    const floraJanela = (): CenaFlora | null => {
+      if (!sistemaFlora) return null;
+      const contagens = { tronco: 0, copa: 0, samambaia: 0, sub_bosque: 0, rocha: 0, tronco_caido: 0 };
+      let arvores = 0;
+      let subBosque = 0;
+      let triangulos = 0;
+      let drawCalls = 0;
+      let ms = 0;
+      const malhas = new Set<string>();
+      for (const c of chunks) {
+        const f = c.flora;
+        if (!f) continue;
+        arvores += f.plano.arvores;
+        subBosque += f.plano.subBosque;
+        triangulos += f.triangulos;
+        drawCalls += f.drawCalls;
+        ms += f.ms;
+        for (const k of Object.keys(contagens) as Array<keyof typeof contagens>) contagens[k] += f.plano.contagens[k];
+        for (const m of f.plano.malhas) malhas.add(m);
+      }
+      return {
+        grupo: chunksGrupo,
+        plano: { itens: [], arvores, subBosque, contagens, malhas: [...malhas].sort(), triangulos },
+        triangulos,
+        drawCalls,
+        ms,
+        descartar: (): void => {
+          // A flora é de cada chunk; o cache a solta com ele.
+        },
+      };
+    };
 
-    jobs.push(() => {
-      const t = performance.now();
-      mar = criarMar(novoMapa, novoOrigem, geoMar, matMar);
-      grupoJanela.add(mar.mesh);
-      medicao.marMs = performance.now() - t;
-    });
-
-    const total = jobs.length;
     const prep: ConteudoJanela = {
       grupo: grupoJanela,
       mapa: novoMapa,
       mundo: novoMundo,
       vegetacao: dados.vegetacao,
-      campos: dados.campos,
+      chunks,
       get grama(): Grama {
-        if (!grama) throw new Error('grama ainda não montada');
-        return grama;
+        return gramaJanela;
       },
       get flora(): CenaFlora | null {
-        return flora;
+        return floraJanela();
       },
       get relevo(): Relevo | null {
-        return relevoUnico;
+        for (const c of chunks) if (c.relevo) return c.relevo;
+        return null;
       },
       get texturaMar(): THREE.Texture | null {
         return mar?.textura ?? null;
@@ -923,69 +1195,47 @@ export async function construirCenaJanela(
         return pronto;
       },
       get progresso(): number {
-        return total ? feitos / total : 0;
+        const total = totalPassos();
+        return total ? Math.min(1, passosFeitos / total) : 1;
       },
       passo(orcamentoMs: number): boolean {
         if (pronto) return true;
         const t0 = performance.now();
         do {
-          const job = jobs[feitos];
-          feitos++;
           const tJob = performance.now();
-          job();
+          const andou = proximoJob();
           msTrabalho += performance.now() - tJob;
-        } while (feitos < total && performance.now() - t0 < orcamentoMs);
-        if (feitos >= total) {
-          pronto = true;
-          // Tempo de CPU da montagem (a soma dos jobs), não a parede: o
-          // preparo roda espalhado por vários quadros.
+          if (!andou) {
+            pronto = true;
+            break;
+          }
+        } while (performance.now() - t0 < orcamentoMs);
+        if (!pronto && aMontar.every((c) => c.pronto) && feitosJanela >= jobsJanela.length) pronto = true;
+        if (pronto) {
           medicao.totalMs = Number(msTrabalho.toFixed(1));
+          medicao.triangulosTerreno = chunks.reduce((t, c) => t + c.medicao.triangulosTerreno, 0);
+          medicao.triangulosGrama = chunks.reduce((t, c) => t + c.medicao.triangulosGrama, 0);
         }
         return pronto;
       },
-      // DESCARTE EM ETAPAS: a ordem é a de antes (terreno, flora, mata, POIs,
-      // grama, mar), mas cada etapa é independente e idempotente — as variáveis
-      // locais viram null depois de soltas, então repetir não estraga nada. A
-      // fila (`executarDescarte`) roda uma etapa por vez; nada aqui depende de o
-      // grupo estar no pai.
+      liberar,
+      // DESCARTE EM ETAPAS: só o que é DA JANELA (máscara, mata simples, mar).
+      // Os chunks são do cache: `liberar` devolve o uso deles e `despejar` solta
+      // os que ficaram longe.
       passosDescarte(): Array<() => void> {
         return [
-          // 1. Chão: a geometria do terreno é o que segura a GPU. O relevo usa a
-          //    MESMA geometria (não é clone): soltar ela e esquecer a casca basta.
           () => {
             grupoJanela.removeFromParent();
-            terrenoMesh?.geometry.dispose();
-            terrenoMesh = null;
-            relevoUnico = null;
           },
-          // 2. Flora detalhada: o sistema devolve as instâncias desta janela.
-          () => {
-            if (!flora) return;
-            flora.descartar();
-            flora = null;
-          },
-          // 3. Mata simples (o fallback sem o asset detalhado): grupo + objetos.
           () => {
             if (!mata) return;
             mata.grupo.removeFromParent();
             descartarObjetos(mata.grupo);
             mata = null;
           },
-          // 4. POIs: o InstancedMesh.
           () => {
-            if (!pois) return;
-            pois.removeFromParent();
-            pois.dispose();
-            pois = null;
+            gramaJanela.dispose();
           },
-          // 5. Grama: as três malhas e a MÁSCARA (é o chão que aponta para ela).
-          () => {
-            if (!grama) return;
-            grama.mesh.removeFromParent();
-            grama.dispose();
-            grama = null;
-          },
-          // 6. Mar: a malha (geometria/material são da CENA) e a textura da janela.
           () => {
             if (!mar) return;
             mar.mesh.removeFromParent();
@@ -996,6 +1246,7 @@ export async function construirCenaJanela(
       },
       dispose(): void {
         grupoJanela.removeFromParent();
+        liberar();
         for (const passo of prep.passosDescarte()) passo();
       },
     };
@@ -1005,18 +1256,24 @@ export async function construirCenaJanela(
   /** Troca a janela da cena; a antiga vai para a fila de descarte. */
   const aplicar = (prep: ConteudoJanela): void => {
     const anterior = conteudoAtual;
-    if (anterior) {
+    if (anterior && anterior !== prep) {
       anterior.grupo.removeFromParent();
+      anterior.liberar();
       filaDescarte.push({ passos: anterior.passosDescarte(), proximo: 0 });
     }
     conteudo.add(prep.grupo);
+    // Os chunks da janela nova entram; os que saíram ficam guardados (fora da
+    // tela) ou, longe, vão para o descarte.
+    const grupos = new Set<THREE.Object3D>(prep.chunks.map((c) => c.grupo));
+    for (const filho of [...chunksGrupo.children]) {
+      if (!grupos.has(filho)) filho.removeFromParent();
+    }
+    for (const c of prep.chunks) if (c.grupo.parent !== chunksGrupo) chunksGrupo.add(c.grupo);
     conteudoAtual = prep;
     origem = [prep.mapa.origem[0], prep.mapa.origem[1]];
     mundoAtual = prep.mundo;
     vegetacao = prep.vegetacao;
-    floraAtual = prep.flora;
-    gramaAtual = prep.grama;
-    relevoAtual = prep.relevo;
+    despejar();
     (chao.uniforms.uChaoOrigem.value as THREE.Vector2).set(origem[0], origem[1]);
     (chao.uniforms.uChaoTam.value as THREE.Vector2).set(prep.mapa.largura, prep.mapa.altura);
     chao.uniforms.tMascaraGrama.value = prep.grama.mascara;
@@ -1024,33 +1281,35 @@ export async function construirCenaJanela(
       matMar.map = prep.texturaMar;
       matMar.needsUpdate = true;
     }
-    prep.grama.uniforms.uVentoTime = wind.time;
-    prep.grama.uniforms.uVentoDir = wind.dir;
-    prep.grama.uniforms.uVentoForca = wind.force;
     ultimaMedicao = { ...prep.medicao };
+    if (!floraLogada) {
+      floraLogada = true;
+      const f = prep.flora;
+      console.log('GALAPAGO_FLORA', {
+        detalhada: Boolean(f),
+        arvores: f?.plano.arvores ?? prep.vegetacao.arvores.length,
+        subBosque: f?.plano.subBosque ?? 0,
+        malhas: f?.plano.malhas.length ?? 0,
+        drawCalls: f?.drawCalls ?? 0,
+        triangulos: f?.triangulos ?? 0,
+        chunks: cache.size,
+      });
+    }
   };
 
   /** Caminho síncrono (boot e fallback): monta tudo e troca. */
   const montar = (
     novoMapa: MapaGerado,
     novoMundo: Mundo,
-    vegetacaoDados?: VegetacaoMapa,
-    camposDados?: CamposGrama
+    vegetacaoDados?: VegetacaoMapa
   ): VegetacaoMapa => {
     const dadosVegetacao = vegetacaoDados ?? gerarVegetacaoDaJanela(novoMapa);
-    const campos =
-      camposDados ??
-      prepararCamposGrama(novoMapa.celulas, {
-        origem: novoMapa.origem,
-        yNivel1: Y_NIVEL_1,
-        niveis: novoMapa.alturas,
-      });
-    const lote = instanciarGramaDoJogo(campos);
-    const prep = criarConteudo(novoMapa, novoMundo, {
-      vegetacao: dadosVegetacao,
-      campos,
-      grama: lote,
-    });
+    // A grama dos chunks que faltam, numa região só (o boot paga uma vez).
+    const faltando = chunksDaJanela(novoMapa.origem[0], novoMapa.origem[1]).filter(
+      ([cx, cz]) => !cache.has(chaveDe(cx, cz))
+    );
+    const gramaChunks = gramaDosChunks(faltando, novoMapa.semente);
+    const prep = criarConteudo(novoMapa, novoMundo, { vegetacao: dadosVegetacao, gramaChunks });
     while (!prep.passo(Infinity)) {
       // monta até o fim
     }
@@ -1090,13 +1349,13 @@ export async function construirCenaJanela(
     nuvens,
     chao,
     get grama(): Grama {
-      if (!gramaAtual) throw new Error('grama indisponível');
-      return gramaAtual;
+      if (!conteudoAtual) throw new Error('grama indisponível');
+      return conteudoAtual.grama;
     },
     folhagem,
     oclusao,
     get relevo(): Relevo | undefined {
-      return relevoAtual ?? undefined;
+      return conteudoAtual?.relevo ?? undefined;
     },
     start: [worldX, worldZ],
     updateSun,
@@ -1116,7 +1375,13 @@ export async function construirCenaJanela(
       return vegetacao;
     },
     get flora(): CenaFlora | null {
-      return floraAtual;
+      return conteudoAtual?.flora ?? null;
+    },
+    get chunksGuardados(): number {
+      return cache.size;
+    },
+    chunksFaltando(origemX: number, origemZ: number): Array<[number, number]> {
+      return chunksDaJanela(origemX, origemZ).filter(([cx, cz]) => !cache.has(chaveDe(cx, cz)));
     },
     get ultimaMedicao(): MedicaoJanela | null {
       return ultimaMedicao;
@@ -1127,13 +1392,8 @@ export async function construirCenaJanela(
     get grupoConteudo(): THREE.Group {
       return conteudo;
     },
-    atualizar(
-      novoMapa: MapaGerado,
-      novoMundo: Mundo,
-      dados?: VegetacaoMapa,
-      campos?: CamposGrama
-    ): VegetacaoMapa {
-      return montar(novoMapa, novoMundo, dados, campos);
+    atualizar(novoMapa: MapaGerado, novoMundo: Mundo, dados?: VegetacaoMapa): VegetacaoMapa {
+      return montar(novoMapa, novoMundo, dados);
     },
     preparar(novoMapa: MapaGerado, novoMundo: Mundo, dados: DadosConteudo): ConteudoJanela {
       return criarConteudo(novoMapa, novoMundo, dados);
@@ -1147,7 +1407,9 @@ export async function construirCenaJanela(
       // no-op —, mas quando a discordância acontece com a janela quase pronta
       // soltar tudo de uma vez era justamente o engasgo que a fila evita.
       prep.grupo.removeFromParent();
+      prep.liberar();
       filaDescarte.push({ passos: prep.passosDescarte(), proximo: 0 });
+      despejar();
     },
     processarDescarte(orcamentoMs = 2): number {
       if (!filaDescarte.length) return 0;

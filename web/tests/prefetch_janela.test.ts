@@ -198,16 +198,20 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     expect(dados.vegetacao).toEqual(
       gerarVegetacao(mapa, mapa.semente, { densidade: DENSIDADE_ARVORES_JOGO, semTufos: true })
     );
-    expect(dados.campos.largura).toBe(mapa.largura);
-    expect(dados.campos.altura).toBe(mapa.altura);
-    expect(dados.campos.mascara.length).toBe(mapa.largura * mapa.altura);
-    expect(dados.campos.densidade.dados.length).toBe(
-      dados.campos.densidade.largura * dados.campos.densidade.altura
-    );
-    expect(dados.grama.cartoes).toBeGreaterThan(0);
-    expect(dados.grama.tufos).toBeGreaterThan(0);
-    expect(dados.grama.matrizesCartoes.length).toBe(dados.grama.cartoes * 16);
-    expect(dados.grama.matrizesTufos.length).toBe(dados.grama.tufos * 16);
+    // A grama vem por CHUNK (etapa 2): os 25 da janela, quando nada foi pedido.
+    expect(dados.gramaChunks).toHaveLength(25);
+    expect(dados.ms.chunks).toBe(25);
+    const tufos = dados.gramaChunks.reduce((t, g) => t + g.lote.tufos, 0);
+    const cartoes = dados.gramaChunks.reduce((t, g) => t + g.lote.cartoes, 0);
+    expect(cartoes).toBeGreaterThan(0);
+    expect(tufos).toBeGreaterThan(0);
+    for (const g of dados.gramaChunks) {
+      expect(g.lote.matrizesCartoes.length).toBe(g.lote.cartoes * 16);
+      expect(g.lote.matrizesTufos.length).toBe(g.lote.tufos * 16);
+    }
+    // Pedindo só alguns chunks, só eles vêm.
+    const parcial = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, [[ORIGEM[0] / 16 + 4, ORIGEM[1] / 16]]);
+    expect(parcial.gramaChunks.map((g) => [g.cx, g.cz])).toEqual([[ORIGEM[0] / 16 + 4, ORIGEM[1] / 16]]);
 
     // Colisão, alvos, superfície e água nascem do MESMO mapa/vegetação: o
     // jogador não cai no vazio nem vê um chão diferente do que pisa.
@@ -225,9 +229,10 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
 
     // Os buffers que atravessam o Worker são todos buffers reais.
     const buffers = buffersDePreparo(dados);
-    // 10 de dados + os 5 dos baldes da grama (cortes das 3 camadas e yMin/yMax).
-    expect(buffers.length).toBe(15);
-    for (const b of buffers) expect(b.byteLength).toBeGreaterThan(0);
+    // Os pesos do mapa + 8 por chunk (3 camadas, 3 cortes, yMin, yMax).
+    expect(buffers.length).toBe(1 + 25 * 8);
+    for (const b of buffers) expect(b.byteLength).toBeGreaterThanOrEqual(0);
+    expect(buffers[0].byteLength).toBeGreaterThan(0);
   });
 
   it('a matriz composta casa com o cartão semeado (translação e escala)', () => {

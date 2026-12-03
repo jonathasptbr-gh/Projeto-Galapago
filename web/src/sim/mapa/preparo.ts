@@ -9,8 +9,9 @@
  * - `gerarJanela` (mapa 80×80, determinístico);
  * - `gerarVegetacao` com a densidade do jogo (a MESMA lista para colisão,
  *   alvos, superfície, partículas e cena);
- * - `prepararCamposGrama` (máscara + densidade + interior + água + altura);
- * - `instanciarGrama` (matrizes das três camadas de grama).
+ * - a grama dos chunks que a cena ainda não tem (`gramaDosChunks`: campos e
+ *   matrizes das três camadas por chunk, 2026-12-03 — antes era a janela
+ *   inteira a cada troca).
  *
  * Nada aqui usa DOM, `three` ou `Math.random`: a thread principal recebe
  * buffers e só embrulha em `InstancedMesh`/`BufferGeometry`. O resultado é
@@ -19,14 +20,12 @@
  */
 
 import superficieJson from '../../data/superficie.json';
-import {
-  instanciarGrama,
-  prepararCamposGrama,
-  type CamposGrama,
-  type LoteGrama,
-} from '../grama_lote';
+import { instanciarGrama, type CamposGrama, type LoteGrama } from '../grama_lote';
 import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
+import { CHUNKS_JANELA, TAMANHO_CHUNK } from './campo';
+import { buffersDoLote, gramaDosChunks, type GramaChunk } from './grama_chunk';
 import { gerarJanela, type MapaGerado } from './janela';
+import type { MemoChunks } from './regiao';
 import { gerarVegetacao, type VegetacaoMapa } from './vegetacao';
 
 /**
@@ -49,37 +48,61 @@ export const DENSIDADE_SUB_BOSQUE_JOGO = 0.7;
 /** Altura do plantio: o piso do nível 1 é 0,4; a grama nasce 2 cm abaixo. */
 export const Y_NIVEL_1_JOGO = NIVEL_CHAO * ALTURA_NIVEL;
 
-export interface TempoPreparo {
-  mapaMs: number;
-  vegetacaoMs: number;
-  camposMs: number;
-  gramaMs: number;
-  totalMs: number;
-}
-
-export interface DadosJanelaPreparados {
-  mapa: MapaGerado;
-  vegetacao: VegetacaoMapa;
-  campos: CamposGrama;
-  grama: LoteGrama;
-  ms: TempoPreparo;
-}
-
 /**
- * A grama do JOGO: densidade de projeto, sem o teto por janela (decisão do
- * operador, 2026-12-03). O Worker e o caminho síncrono usam esta mesma porta.
+ * A grama do JOGO numa região: densidade de projeto, sem o teto por janela
+ * (decisão do operador, 2026-12-03). A cena em chunks usa `gramaDosChunks`,
+ * que passa pela mesma porta (`semTeto`); esta fica para quem semeia uma região
+ * já preparada (testes e ferramentas).
  */
 export function instanciarGramaDoJogo(campos: CamposGrama): LoteGrama {
   return instanciarGrama(campos, superficieJson, { semTeto: true });
 }
 
-/** Tudo o que uma janela precisa antes de virar cena (puro e determinístico). */
+export interface TempoPreparo {
+  mapaMs: number;
+  vegetacaoMs: number;
+  /** Campos + semeio da grama dos chunks pedidos (uma região só). */
+  gramaMs: number;
+  totalMs: number;
+  /** Quantos chunks tiveram a grama preparada. */
+  chunks: number;
+}
+
+/**
+ * O que a janela seguinte precisa antes de virar cena (2026-12-03, etapa 2):
+ * o mapa e a vegetação da janela (a simulação, os alvos e as copas vivem na
+ * janela) e a grama SÓ dos chunks que a cena ainda não tem.
+ */
+export interface DadosJanelaPreparados {
+  mapa: MapaGerado;
+  vegetacao: VegetacaoMapa;
+  gramaChunks: GramaChunk[];
+  ms: TempoPreparo;
+}
+
+/** Os 25 chunks da janela de canto `(origemX, origemZ)`, em ordem z, x. */
+export function chunksDaJanela(origemX: number, origemZ: number): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  const cx0 = Math.floor(origemX / TAMANHO_CHUNK);
+  const cz0 = Math.floor(origemZ / TAMANHO_CHUNK);
+  for (let cz = 0; cz < CHUNKS_JANELA; cz++) {
+    for (let cx = 0; cx < CHUNKS_JANELA; cx++) out.push([cx0 + cx, cz0 + cz]);
+  }
+  return out;
+}
+
+/**
+ * Tudo o que uma janela precisa antes de virar cena (puro e determinístico).
+ * `chunks`: de quais chunks preparar a grama (padrão: os 25 da janela).
+ */
 export function prepararJanela(
   origemX: number,
   origemZ: number,
-  semente: number
+  semente: number,
+  chunks: ReadonlyArray<readonly [number, number]> = chunksDaJanela(origemX, origemZ)
 ): DadosJanelaPreparados {
   const t0 = performance.now();
+  const memo: MemoChunks = new Map();
   const mapa = gerarJanela(origemX, origemZ, semente);
   const tMapa = performance.now();
   const vegetacao = gerarVegetacao(mapa, semente, {
@@ -87,50 +110,25 @@ export function prepararJanela(
     semTufos: true,
   });
   const tVegetacao = performance.now();
-  const campos = prepararCamposGrama(mapa.celulas, {
-    origem: mapa.origem,
-    yNivel1: Y_NIVEL_1_JOGO,
-    niveis: mapa.alturas,
-  });
-  const tCampos = performance.now();
-  const grama = instanciarGramaDoJogo(campos);
+  const gramaChunks = gramaDosChunks(chunks, semente, memo);
   const tGrama = performance.now();
   return {
     mapa,
     vegetacao,
-    campos,
-    grama,
+    gramaChunks,
     ms: {
       mapaMs: Number((tMapa - t0).toFixed(1)),
       vegetacaoMs: Number((tVegetacao - tMapa).toFixed(1)),
-      camposMs: Number((tCampos - tVegetacao).toFixed(1)),
-      gramaMs: Number((tGrama - tCampos).toFixed(1)),
+      gramaMs: Number((tGrama - tVegetacao).toFixed(1)),
       totalMs: Number((tGrama - t0).toFixed(1)),
+      chunks: gramaChunks.length,
     },
   };
 }
 
 /** Buffers que podem atravessar o Worker sem cópia (transferables). */
 export function buffersDePreparo(dados: DadosJanelaPreparados): ArrayBuffer[] {
-  const out: ArrayBuffer[] = [];
-  const add = (v: ArrayBufferView | undefined): void => {
-    if (!v) return;
-    out.push(v.buffer as ArrayBuffer);
-  };
-  add(dados.mapa.pesos);
-  add(dados.campos.mascara);
-  add(dados.campos.bloqueio);
-  add(dados.campos.densidade.dados);
-  add(dados.campos.interior.dados);
-  add(dados.campos.agua.dados);
-  add(dados.campos.alturaCampo.dados);
-  add(dados.grama.matrizesCartoes);
-  add(dados.grama.matrizesTufos);
-  add(dados.grama.matrizesFlores);
-  add(dados.grama.baldes.cortesCartoes);
-  add(dados.grama.baldes.cortesTufos);
-  add(dados.grama.baldes.cortesFlores);
-  add(dados.grama.baldes.yMin);
-  add(dados.grama.baldes.yMax);
+  const out: ArrayBuffer[] = [dados.mapa.pesos.buffer as ArrayBuffer];
+  for (const g of dados.gramaChunks) out.push(...buffersDoLote(g.lote));
   return out;
 }

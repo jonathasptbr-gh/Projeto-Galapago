@@ -78,8 +78,7 @@ function dadosFalsos(p: PedidoPreparo): DadosJanelaPreparados {
   return {
     mapa: mapaFalso(p.origemX, p.origemZ, p.semente),
     vegetacao: { arvores: [], origem: [p.origemX, p.origemZ] },
-    campos: {},
-    grama: {},
+    gramaChunks: [],
     ms: {},
   } as unknown as DadosJanelaPreparados;
 }
