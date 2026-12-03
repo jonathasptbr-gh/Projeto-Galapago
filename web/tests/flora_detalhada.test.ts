@@ -250,7 +250,12 @@ describe('flora detalhada — densidade de árvores do jogo', () => {
     expect(jogo.arvores.length).toBeLessThan(250);
     expect(jogo.arvores.length / padrao.arvores.length).toBeGreaterThan(0.25);
     expect(jogo.arvores.length / padrao.arvores.length).toBeLessThan(0.35);
-    expect(jogo.tufos).toEqual(padrao.tufos);
+    // O jogo não gera a lista de tufos (o desenho é a grama instanciada); a
+    // densidade não mexe nela onde ela existe.
+    expect(jogo.tufos).toEqual([]);
+    expect(gerarVegetacao(MAPA, MAPA.semente, { densidade: DENSIDADE_ARVORES_JOGO }).tufos).toEqual(
+      padrao.tufos
+    );
     expect(jogo.pois).toEqual(padrao.pois);
     // Subconjunto: toda árvore do jogo existe na lista padrão, com os mesmos dados.
     const chave = (a: (typeof padrao.arvores)[number]) => `${a.x},${a.z},${a.especie},${a.nivel}`;

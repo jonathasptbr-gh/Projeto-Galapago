@@ -82,7 +82,10 @@ export function prepararJanela(
   const t0 = performance.now();
   const mapa = gerarJanela(origemX, origemZ, semente);
   const tMapa = performance.now();
-  const vegetacao = gerarVegetacao(mapa, semente, { densidade: DENSIDADE_ARVORES_JOGO });
+  const vegetacao = gerarVegetacao(mapa, semente, {
+    densidade: DENSIDADE_ARVORES_JOGO,
+    semTufos: true,
+  });
   const tVegetacao = performance.now();
   const campos = prepararCamposGrama(mapa.celulas, {
     origem: mapa.origem,

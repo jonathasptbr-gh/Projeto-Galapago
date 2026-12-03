@@ -8,9 +8,11 @@
  * registro de cada shift:
  *
  * - `preparo`: quadros enquanto a janela seguinte estava sendo preparada
- *   (desde a troca anterior até esta);
+ *   (desde a troca anterior até esta), mesmo os que também caem no `pos`;
  * - `pos`: os `QUADROS_POS_TROCA` quadros logo depois da troca (o desenho do
- *   quadro do shift cai no intervalo do quadro seguinte).
+ *   quadro do shift cai no intervalo do quadro seguinte). `max_em` diz em qual
+ *   deles (1 = o primeiro) caiu o maior: 1–2 é a subida para a GPU; mais
+ *   adiante é o preparo da janela seguinte, que costuma começar logo depois.
  *
  * Cada faixa guarda quantos quadros, o maior intervalo e quantos passaram de
  * `LIMIAR_ENGASGO_MS` (um quadro perdido a 60 Hz). Pura: quem chama passa o
@@ -26,17 +28,23 @@ export const LIMIAR_ENGASGO_MS = 25;
 export interface FaixaQuadros {
   quadros: number;
   max_ms: number;
+  /** Em qual quadro da faixa (1 = o primeiro) caiu o maior intervalo. */
+  max_em: number;
   /** Quadros acima de `LIMIAR_ENGASGO_MS`. */
   engasgos: number;
 }
 
 function faixaVazia(): FaixaQuadros {
-  return { quadros: 0, max_ms: 0, engasgos: 0 };
+  return { quadros: 0, max_ms: 0, max_em: 0, engasgos: 0 };
 }
 
 function somar(f: FaixaQuadros, intervaloMs: number): void {
   f.quadros++;
-  f.max_ms = Math.max(f.max_ms, Number(intervaloMs.toFixed(1)));
+  const ms = Number(intervaloMs.toFixed(1));
+  if (ms > f.max_ms) {
+    f.max_ms = ms;
+    f.max_em = f.quadros;
+  }
   if (intervaloMs > LIMIAR_ENGASGO_MS) f.engasgos++;
 }
 
@@ -64,9 +72,8 @@ export class MedidorStreaming {
     if (this.pos) {
       somar(this.pos, intervaloMs);
       if (this.pos.quadros >= QUADROS_POS_TROCA) this.pos = null;
-    } else if (preparando) {
-      somar(this.preparo, intervaloMs);
     }
+    if (preparando) somar(this.preparo, intervaloMs);
   }
 
   /**

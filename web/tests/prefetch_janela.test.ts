@@ -196,7 +196,7 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     expect(dados.mapa.alturas).toEqual(mapa.alturas);
     expect(dados.mapa.inicio).toEqual(mapa.inicio);
     expect(dados.vegetacao).toEqual(
-      gerarVegetacao(mapa, mapa.semente, { densidade: DENSIDADE_ARVORES_JOGO })
+      gerarVegetacao(mapa, mapa.semente, { densidade: DENSIDADE_ARVORES_JOGO, semTufos: true })
     );
     expect(dados.campos.largura).toBe(mapa.largura);
     expect(dados.campos.altura).toBe(mapa.altura);

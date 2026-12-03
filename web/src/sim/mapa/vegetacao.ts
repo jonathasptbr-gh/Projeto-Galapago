@@ -329,6 +329,13 @@ export interface OpcoesVegetacao {
    * prévia continuam no padrão.
    */
   densidade?: number;
+  /**
+   * Não gera a lista `tufos` (2026-12-03). O JOGO não a desenha — a grama é o
+   * sistema instanciado de `grama_lote` — e a lista (~14 mil objetos por
+   * janela) custava 6–17 ms de desserialização na thread principal a cada
+   * resposta do Worker (medido no aparelho). Prévia e testes continuam com ela.
+   */
+  semTufos?: boolean;
 }
 
 /**
@@ -386,6 +393,7 @@ export function gerarVegetacao(
       }
 
       // Tufos: 1..3 por célula, independentes da árvore da mesma célula.
+      if (opcoes.semTufos) continue;
       if (declive > DECLIVE_TUFO || !BIOMAS_TUFO[celula.bioma]) continue;
       const quantidade = 1 + Math.floor(hash2(wx, wz, SAL_TUFO_QTD) * 3);
       for (let i = 0; i < quantidade; i++) {

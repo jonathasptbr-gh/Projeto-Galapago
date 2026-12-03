@@ -95,7 +95,7 @@ export { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO };
  * reduzida é subconjunto determinístico da padrão.
  */
 export function gerarVegetacaoDaJanela(mapa: MapaGerado): VegetacaoMapa {
-  return gerarVegetacao(mapa, mapa.semente, { densidade: DENSIDADE_ARVORES_JOGO });
+  return gerarVegetacao(mapa, mapa.semente, { densidade: DENSIDADE_ARVORES_JOGO, semTufos: true });
 }
 
 /** Altura do plantio: o piso do nível 1 é 0,4; a grama nasce 2 cm abaixo. */
