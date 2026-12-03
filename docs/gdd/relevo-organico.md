@@ -497,9 +497,21 @@ bacias nem garantem uma rede fluvial contínua até o mar (fora do escopo §3.6)
   (`campo.chuva_vazao`: 0,015 unidade/s sob chuva cheia), **número provisório**
   até medição/aceite no aparelho. A bola mantém o volume e raio existentes.
 - [`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts) desenha as poças
-  temporárias com a profundidade da simulação, recortadas pela malha do relevo,
-  sem redesenhar as células fixas; atualização limitada a 10 vezes/s enquanto
-  a água muda, com descarte explícito da geometria anterior.
+  temporárias com a profundidade da simulação, sem redesenhar as células fixas;
+  atualização limitada a 10 vezes/s enquanto a água muda, com descarte
+  explícito da geometria anterior. **Correção visual (2026-12-03, pedido do
+  operador com captura do aparelho):** a primeira versão fazia um quadrado
+  horizontal por célula na altura média dela; em encosta isso virava lâminas
+  quadradas em degrau, cortadas em linha reta pelo chão. Agora a lâmina é uma
+  malha contínua na treliça do terreno (vértices compartilhados), com
+  profundidade e nível interpolados entre os centros das células; a altura é
+  `max(chão + película, min(nível, chão + profundidade))` (água parada plana,
+  água que escorre colada à encosta) e a borda é recortada no fragmento pela
+  cobertura com ruído de mundo (`materialAguaRasa`). A margem dos lagos e rios
+  fixos usa o mesmo material; os vértices secos da beira herdam o nível em vez
+  de mergulhar sob o chão. Conferido por render de software (vista de cima) e
+  pelos testes de [`chuva_agua.test.ts`](../../web/tests/chuva_agua.test.ts);
+  **falta o olho no aparelho**.
 - [`chuva_agua.test.ts`](../../web/tests/chuva_agua.test.ts) prova cobertura da
   chuva, conservação sem evaporação, descida da encosta e geometria da poça.
   [`terreno_relevo.test.ts`](../../web/tests/terreno_relevo.test.ts) passou a

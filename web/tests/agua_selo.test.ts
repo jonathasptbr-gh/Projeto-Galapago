@@ -35,6 +35,21 @@ describe('T5 — lago e afluente procedurais de mundo', () => {
     const geo = geometriaAguaInterior(chunk);
     expect(geo).not.toBeNull();
     expect(geo!.getIndex()!.count).toBeGreaterThan(0);
+    // Margem sem rampa: todo vértice desenhado fica no nível do lago (nenhum
+    // mergulha sob o chão) e a cobertura vai a zero onde o chão passa da água.
+    const p = geo!.getAttribute('position'), cor = geo!.getAttribute('color'), idx = geo!.getIndex()!;
+    const usados = new Set<number>();
+    for (let k = 0; k < idx.count; k++) usados.add(idx.getX(k));
+    let seca = 0;
+    for (const i of usados) {
+      expect(p.getY(i)).toBeCloseTo(lago.nivel + 0.008, 4);
+      const chao = alturaProcedural(p.getX(i), p.getZ(i), SEMENTE_MUNDO, 'jogo');
+      if (chao >= lago.nivel) {
+        expect(cor.getW(i)).toBe(0);
+        seca++;
+      }
+    }
+    expect(seca).toBeGreaterThan(0);
     geo!.dispose();
   });
 

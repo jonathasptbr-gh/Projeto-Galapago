@@ -210,29 +210,62 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
   return uniforms;
 }
 
+/** Profundidade (unidades) em que a lâmina do lago fica com cobertura total. */
+const PROF_LAGO_CHEIA = 0.18;
+
 /** Lâmina de lago/afluente no relevo do próprio chunk; seca fora do selo.
- * Quadros que atravessam a divisa usam os mesmos vértices de mundo e nível.
- * O teste de profundidade corta as bordas onde a encosta ultrapassa a lâmina.
+ * Todo vértice dos triângulos desenhados fica no NÍVEL da água (o vértice seco
+ * da margem herda o maior nível vizinho, lido em coordenada de mundo, então os
+ * dois chunks da divisa concordam). Antes o vértice seco descia para baixo do
+ * chão e o triângulo virava uma rampa cortada em linha reta; agora a margem é
+ * a interseção do plano com o relevo, e a cobertura (alfa = cobertura 0..1,
+ * ver `materialAguaRasa`) esmaece com a profundidade até zero na beira.
  */
 export function geometriaAguaInterior(c: ChunkRelevo): THREE.BufferGeometry | null {
   if (!seloPodeTocarArea(c.campo.origem[0], c.campo.origem[1], c.campo.largura, c.campo.altura, c.semente)) return null;
   const r = c.campo.resolucao;
   const nx = c.campo.largura * r, nz = c.campo.altura * r, lado = nx + 1;
+  // Nível da água fixa na treliça com 1 vértice de halo (NaN = seco).
+  const ladoH = nx + 3;
+  const nivelH = new Float32Array(ladoH * (nz + 3)).fill(Number.NaN);
+  let algum = false;
+  for (let z = -1; z <= nz + 1; z++) for (let x = -1; x <= nx + 1; x++) {
+    const agua = aguaFixaEm((c.campo.origem[0] * r + x) / r, (c.campo.origem[1] * r + z) / r, c.semente);
+    if (!agua) continue;
+    nivelH[(z + 1) * ladoH + x + 1] = agua.nivel;
+    algum = true;
+  }
+  if (!algum) return null;
   const pos = new Float32Array(lado * (nz + 1) * 3);
   const cores = new Float32Array(lado * (nz + 1) * 4);
   const indices: number[] = [];
   const molhado = new Uint8Array(lado * (nz + 1));
+  const cor = new THREE.Color();
+  const rasa = new THREE.Color().setRGB(0.3, 0.58, 0.74, THREE.SRGBColorSpace);
+  const funda = new THREE.Color().setRGB(0.13, 0.37, 0.55, THREE.SRGBColorSpace);
   for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
     const wx = c.campo.origem[0] + x / r, wz = c.campo.origem[1] + z / r;
     const i = z * lado + x;
     const h = c.campo.base[indiceNivel(c.campo, x, z)];
-    const agua = aguaFixaEm(wx, wz, c.semente);
-    pos.set([wx, agua ? agua.nivel + 0.013 : h - 0.01, wz], i * 3);
-    if (!agua) continue;
-    molhado[i] = 1;
-    const d = Math.max(0, agua.nivel - h);
-    const cor = new THREE.Color().setRGB(0.23 - Math.min(0.1, d * 0.1), 0.52 - Math.min(0.13, d * 0.14), 0.7 - Math.min(0.15, d * 0.13), THREE.SRGBColorSpace);
-    cores.set([cor.r, cor.g, cor.b, Math.min(0.88, 0.5 + d * 0.7)], i * 4);
+    let nivel = nivelH[(z + 1) * ladoH + x + 1];
+    if (Number.isNaN(nivel)) {
+      // Margem: o maior nível entre os 8 vizinhos (ou seco de vez).
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const v = nivelH[(z + 1 + dz) * ladoH + x + 1 + dx];
+        if (!Number.isNaN(v) && !(v <= nivel)) nivel = v;
+      }
+    } else {
+      molhado[i] = 1;
+    }
+    if (Number.isNaN(nivel)) {
+      pos.set([wx, h - 0.01, wz], i * 3);
+      continue;
+    }
+    pos.set([wx, nivel + 0.008, wz], i * 3);
+    const d = Math.max(0, nivel - h);
+    cor.copy(rasa).lerp(funda, Math.min(1, d / 0.6));
+    const t = Math.min(1, d / PROF_LAGO_CHEIA);
+    cores.set([cor.r, cor.g, cor.b, t * t * (3 - 2 * t)], i * 4);
   }
   for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
     const a = z * lado + x, b = a + 1, s = a + lado, d = s + 1;
@@ -244,6 +277,7 @@ export function geometriaAguaInterior(c: ChunkRelevo): THREE.BufferGeometry | nu
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(cores, 4));
   geo.setIndex(indices);
+  geo.computeVertexNormals();
   geo.computeBoundingSphere();
   return geo;
 }

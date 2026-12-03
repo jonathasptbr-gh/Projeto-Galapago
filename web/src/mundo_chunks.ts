@@ -42,6 +42,7 @@ import {
   texturaMarChunk,
 } from './terreno_relevo_view';
 import { criarChao, type Chao } from './chao_view';
+import { materialAguaRasa } from './agua_relevo_view';
 import {
   criarSistemaGrama,
   type CamadasGrama,
@@ -808,12 +809,8 @@ export async function construirCenaJanela(
     opacity: 0.94,
     depthWrite: false,
   });
-  const matAguaInterior = new THREE.MeshLambertMaterial({
-    vertexColors: true,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
+  // Lagos e afluentes: o mesmo material de borda orgânica das poças da chuva.
+  const matAguaInterior = materialAguaRasa();
   const folhagem: UniformesFolhagem = criarFolhagem(folhagemJson);
   const oclusao: UniformesOclusao = criarOclusao(camera3dJson);
 
