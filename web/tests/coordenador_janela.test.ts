@@ -595,7 +595,15 @@ describe('coordenador — shift', () => {
     expect(m.coord.adiamentos).toBe(0);
     expect(m.coord.pendente).toBeNull();
     expect(m.shifts).toEqual([
-      { origem: [TAMANHO_CHUNK, 0], ms: 0, prefetch: true, adiado: false, worker: 12, cena: 21 },
+      {
+        origem: [TAMANHO_CHUNK, 0],
+        ms: 0,
+        prefetch: true,
+        adiado: false,
+        worker: 12,
+        cena: 21,
+        sim: 0,
+      },
     ]);
     const janela = m.doTag('GALAPAGO_JANELA');
     expect(janela).toHaveLength(1);

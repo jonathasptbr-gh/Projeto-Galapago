@@ -115,6 +115,11 @@ export interface RespostaPreparo {
   id: number;
   dados: DadosJanelaPreparados;
   ms: number;
+  /**
+   * ms da thread principal para desserializar a mensagem (a parte que não é
+   * buffer transferido: a vegetação, as grades do mapa). Medido no `main`.
+   */
+  clone?: number;
 }
 
 /** Quem recebe o que o Worker devolve. */
@@ -190,6 +195,8 @@ export interface PrefetchJanela<C> {
   id: number;
   pedidoEm: number;
   workerMs: number;
+  /** ms de desserialização da resposta na thread principal (null: não medido). */
+  cloneMs: number | null;
   dados: DadosJanelaPreparados | null;
   mapa: MapaGerado | null;
   vegetacao: VegetacaoMapa | null;
@@ -330,6 +337,7 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
     if (!prefetch || prefetch.fase !== 'pedido' || resposta.id !== prefetch.id) return;
     prefetch.dados = resposta.dados;
     prefetch.workerMs = resposta.ms;
+    prefetch.cloneMs = resposta.clone ?? null;
     prefetch.fase = 'dados';
     const msMsg = this.agora() - tMsg;
     if (msMsg > LIMIAR_TAREFA_MS) {
@@ -482,6 +490,7 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
         id,
         pedidoEm: this.agora(),
         workerMs: 0,
+        cloneMs: null,
         dados: null,
         mapa: null,
         vegetacao: null,
@@ -640,6 +649,9 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
         adiado: false,
         worker: Math.round(prefetch.workerMs),
         cena: conteudoPronto.medicao.totalMs,
+        // `Mundo` + `Superficie` + água montados num quadro só (fase dados).
+        sim: Number(prefetch.msDados.toFixed(1)),
+        ...(prefetch.cloneMs !== null ? { clone: Number(prefetch.cloneMs.toFixed(1)) } : {}),
       });
       const corpo = this.deps.corpo();
       log.info('GALAPAGO_JANELA', {

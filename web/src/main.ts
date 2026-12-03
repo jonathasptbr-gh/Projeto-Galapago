@@ -49,6 +49,7 @@ import {
   type RespostaPreparo,
 } from './coordenador_janela';
 import { MetricaQuadros } from './metrica_quadros';
+import { MedidorStreaming } from './metrica_streaming';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import acoesJson from './data/acoes.json';
 import adversarioJson from './data/adversario.json';
@@ -176,8 +177,18 @@ const BUILD = (() => {
   return src.split('/').pop() || 'dev';
 })();
 
+/**
+ * Quadros reais em volta de cada troca (preparo e pós-troca): o `ms` do shift
+ * é só CPU do `atualizarJanela`; o engasgo do primeiro desenho fica aqui.
+ */
+const medidorStreaming = new MedidorStreaming();
+/** O quadro da volta do segundo plano não vira "quadro lento" (era o de 29 s). */
+let ignorarQuadroLento = false;
+
 function registrarShift(dados: Record<string, unknown>): void {
-  shiftLog.push({ t: Math.round(performance.now()), ...dados });
+  const registro: Record<string, unknown> = { t: Math.round(performance.now()), ...dados };
+  if (dados.adiado !== true) medidorStreaming.troca(registro);
+  shiftLog.push(registro);
   if (shiftLog.length > MAX_LOG) shiftLog.shift();
 }
 
@@ -619,7 +630,13 @@ function criarCoordenador(
       const worker = new Worker(new URL('./prefetch_worker.ts', import.meta.url), {
         type: 'module',
       });
-      worker.onmessage = (ev: MessageEvent<RespostaPreparo>) => ouvinte.resposta(ev.data);
+      worker.onmessage = (ev: MessageEvent<RespostaPreparo>) => {
+        // O navegador desserializa a mensagem no PRIMEIRO acesso a `data`: é
+        // esse custo, na thread principal, que o `clone` do relatório mostra.
+        const t = performance.now();
+        const resposta = ev.data;
+        ouvinte.resposta({ ...resposta, clone: performance.now() - t });
+      };
       worker.onerror = (ev) => ouvinte.erro(ev.message ?? 'worker falhou');
       return {
         enviar: (pedido) => worker.postMessage(pedido),
@@ -915,7 +932,10 @@ function loop(now: number): void {
   const intervalo = now - last;
   // A métrica recebe o intervalo BRUTO, antes do grampo do `dt` abaixo.
   const janelaFpsFechou = metrica.registrar(intervalo);
-  if (intervalo > 50) registrarQuadroLento(intervalo);
+  if (intervalo > 50 && !ignorarQuadroLento) registrarQuadroLento(intervalo);
+  ignorarQuadroLento = false;
+  const fasePreparo = coordenador?.prefetch?.fase;
+  medidorStreaming.quadro(intervalo, fasePreparo !== undefined && fasePreparo !== 'pronto');
   const dt = Math.min(0.1, Math.max(0.0001, intervalo / 1000));
   last = now;
   time += dt;
@@ -1228,6 +1248,8 @@ function ligarEntradas(): void {
     if (document.visibilityState === 'visible') metrica.reiniciar();
     else cancelarToquesAtivos();
     metrica.ignorarProximo();
+    medidorStreaming.ignorarProximo();
+    ignorarQuadroLento = true;
   });
 }
 
