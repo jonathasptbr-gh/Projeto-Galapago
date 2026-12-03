@@ -42,7 +42,8 @@ verde não substitui aceite visual nem medição no aparelho.
 | Toque duplo = pulo | dois toques: pulo | sim gestos (janela 280 ms, 70 px), corpo; `acoes.json` `pular` | gestos.test "toque fica pendente e vira toque ou duplo"; corpo.test pulo, buffer no ar, pulo curto cai na água | — |
 | Segurar = sprint | segurar com caminho: corre 1,7×, gasta energia, cauda ao soltar | sim corpo; `acoes.json` `sprint` | gestos.test limiar 380 ms, um dedo; corpo.test sprint, cauda, rampa preservada | — |
 | Pulo automático | opção PULO AUTO: sobe degrau de 1 nível e cruza vão curto | sim corpo `puloAuto` (`pular.auto_padrao` false); HUD | corpo.test 9 casos (degrau, 2 níveis, vão, água, sprint) | não persiste entre sessões |
-| Cancelamentos | caminho novo ou segurar cancelam a carga; toque longo não faz nada; 2º dedo vira pinça e descarta o gesto | sim corpo, gestos; main `onDown` | corpo.test "caminho novo cancela a carga", "segurar cancela a carga e corre"; gestos.test "toque longo vira nada", "dois dedos nunca viram toque" | `pointercancel` chama `onUp` (= soltar); pinça no meio do desenho deixa a rota parcial sem `finalizarRota` — sem teste |
+| Cancelamentos | caminho novo ou segurar cancelam a carga; toque longo não faz nada; 2º dedo vira pinça e descarta o gesto | sim corpo, gestos; main `onDown` | corpo.test "caminho novo cancela a carga", "segurar cancela a carga e corre"; gestos.test "toque longo vira nada", "dois dedos nunca viram toque" | pinça no meio do desenho deixa a rota parcial sem `finalizarRota` — sem teste |
+| Toque interrompido (B2) | o sistema tirar o dedo (`pointercancel`, app em segundo plano) anula o que o toque começou: caminho ao vivo descartado, sprint sem cauda, cavar abortado; nenhum tiro, pulo ou fim de rota sai dele, nem do toque pendente do duplo | sim `Gestos.cancelar`/`cancelarTudo`, `Corpo.cancelarRota`/`cancelarSegurar`; main `onCancel`, `visibilitychange` | gestos.test e corpo.test "toque interrompido"; [smoke](<../web/e2e/smoke.spec.mjs>) dispara `pointercancel` real no canvas e confere que só `cancelarRota` é chamado | o que veio de OUTRO toque (carga, pulo) segue; conferir no aparelho com notificação real |
 | Pinça (zoom) | dois dedos: vista alta (altura 25, −60°) até íntima (8, −35°) | apr [controls](<../web/src/controls.ts>) `setHeight`; main `onMove` | [camera.test](<../web/tests/camera.test.ts>) faixa e pitch | números fixos no código (não lê [camera3d.json](<../web/src/data/camera3d.json>)) |
 | Barra de giro | arrastar a barra gira a câmera (0,35°/px) | apr `#bar` em [index.html](<../web/index.html>), controls `rotatePixels`; main `onBar*` | sem teste | — |
 
@@ -174,7 +175,7 @@ vegetacao.test, grama.test, superficie.test e agua.test.
   WebGL e o custo no aparelho.
 - **Estado que não atravessa o shift**: superfície e água nascem novas; a
   `Mundo` nova perde escavações.
-- **Entrada**: `pointercancel` = soltar; pinça no meio do desenho; projeção
+- **Entrada**: pinça no meio do desenho; projeção
   tela→chão com o plano na altura do corpo.
 - **FPS**: medição corrigida em 2026-12-02 — HUD, painel e relatório usam o
   intervalo real ([metrica_quadros](<../web/src/metrica_quadros.ts>)); desde o
@@ -194,7 +195,8 @@ vegetacao.test, grama.test, superficie.test e agua.test.
    2026-12-02, com o preparo obsoleto do fallback corrigido; seguem sem prova
    o Worker real, o WebGL e o aparelho (engasgo e vazamento só pelo painel
    `?debug=1`), e a pausa da montagem durante a discordância segue aberta.
-3. `pointercancel` tratado como soltar: pode disparar tiro ou fechar rota.
+3. Toque interrompido corrigido no B2 (anula a ação, com prova no navegador);
+   falta conferir no aparelho com uma interrupção real do sistema.
 4. Autoqualidade com FPS real corrigida no B3 (testada em Node); falta conferir
    no aparelho que a redução ocorre só em travada real.
 5. Cache sem versão corrigido no B4; prova de atualização/offline automatizada, instalação real no aparelho ainda pendente.

@@ -191,6 +191,56 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       }
       await assertRendered();
     });
+
+    await test.step('toque interrompido (pointercancel) anula o caminho desenhado (B2)', async () => {
+      // Começa de um corpo parado e CONTA as chamadas que o main faz (o laço
+      // drena os eventos do corpo a cada quadro, então eles não servem de prova).
+      await page.evaluate(() => {
+        const c = window.__GALAPAGO__.corpo;
+        c.cancelarRota();
+        const contar = (nome) => {
+          const original = c[nome].bind(c);
+          window.__e2eChamadas[nome] = 0;
+          c[nome] = (...args) => { window.__e2eChamadas[nome]++; return original(...args); };
+        };
+        window.__e2eChamadas = {};
+        contar('cancelarRota');
+        contar('finalizarRota');
+        contar('comandar');
+      });
+      await page.mouse.move(140, 520);
+      await page.mouse.down();
+      try {
+        await page.mouse.move(300, 540, { steps: 16 });
+        await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.traco.length >= 2), {
+          message: 'o desenho ao vivo já virou caminho antes da interrupção',
+        }).toBe(true);
+        // O sistema interrompe o toque: evento real do navegador no canvas do
+        // jogo, com o pointerId do mouse do Playwright (1 no Chromium).
+        await page.evaluate(() => {
+          document.getElementById('game').dispatchEvent(new PointerEvent('pointercancel', {
+            pointerId: 1, pointerType: 'mouse', bubbles: true, cancelable: true,
+          }));
+        });
+      } finally {
+        await page.mouse.up();
+      }
+      // A janela do toque duplo passa: nenhum toque pendente pode virar tiro.
+      await page.waitForTimeout(600);
+      const depois = await page.evaluate(() => {
+        const g = window.__GALAPAGO__;
+        return {
+          emRota: g.corpo.emRota(),
+          traco: g.corpo.traco.length,
+          mira: g.corpo.miraFinalId,
+          carregando: g.corpo.carregando(),
+          chamadas: window.__e2eChamadas,
+        };
+      });
+      expect(depois).toMatchObject({ emRota: false, traco: 0, mira: '', carregando: false });
+      expect(depois.chamadas).toEqual({ cancelarRota: 1, finalizarRota: 0, comandar: 0 });
+      await assertRendered();
+    });
   } finally {
     await Promise.all(consoleTasks);
     const state = await page.evaluate(() => ({

@@ -921,6 +921,73 @@ export class Corpo {
   }
 
   /**
+   * TOQUE INTERROMPIDO (B2): o caminho que estava sendo desenhado é anulado.
+   * Sem golpe final, sem inércia, sem marca e sem mira: o animal para onde
+   * está e descansa como depois de um caminho (a autonomia espera a pausa
+   * mínima). Não mexe no que veio de OUTRO toque (carga de tiro, pulo, golpe
+   * do inimigo). Devolve se havia algo a anular.
+   */
+  cancelarRota(): boolean {
+    const havia =
+      this.rota.length > 0 || this.traco.length > 0 || this.emInercia() || this._perseguindo;
+    this.rota = [];
+    this._arcosRota = [];
+    this._rotaI = 0;
+    this.rotaT = 0;
+    this.totalRota = 0;
+    this.traco = [];
+    this.tracoT = 0;
+    this._barrado = false;
+    this._desvios = 0;
+    this._desvioLado = 0;
+    this._desvioRef = 0;
+    this._desvioInicioS = 0;
+    this._desvioAngulo = 0;
+    this._inerciaT = 0;
+    this.marcas = [];
+    this._disparadas = {};
+    this.miraFinalId = '';
+    this._perseguindo = false;
+    this._embaloFinalFeito = false;
+    this._sprint = false;
+    this._sprintCaudaT = 0;
+    this.autonomia = 'parado';
+    this._autoDestino = { ...this.pos };
+    this._autoT = 0;
+    this._autoEspera = Math.max(0, this.rotaCfg.auto_espera_s ?? 5);
+    if (havia) this.eventos.push('rota:cancelada');
+    return havia;
+  }
+
+  /**
+   * TOQUE INTERROMPIDO (B2) durante um SEGURAR: o sprint para sem cauda e a
+   * habilidade iniciada pelo segurar (cavar ou outra) é abortada antes de
+   * terminar — a camada não muda e não há recarga, porque nada se completou.
+   */
+  cancelarSegurar(): boolean {
+    let havia = false;
+    if (this._sprint || this._sprintCaudaT > 0) {
+      havia = true;
+      this._sprint = false;
+      this._sprintCaudaT = 0;
+      this.eventos.push('sprint:off');
+    }
+    if (this.escavando) {
+      havia = true;
+      this.escavando = false;
+      this._escavarT = 0;
+      this.eventos.push('habilidade:off');
+    }
+    if (this.habilidade !== '') {
+      havia = true;
+      this.habilidade = '';
+      this.habilidadeT = 0;
+      this.eventos.push('habilidade:off');
+    }
+    return havia;
+  }
+
+  /**
    * A MARCA do alvo (v0.10): o FIM do caminho alcançou um adversário? A marca
    * ANDA com ele e vale para o TIRO e para o GOLPE FINAL.
    */

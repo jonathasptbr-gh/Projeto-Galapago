@@ -1743,6 +1743,76 @@ describe('Corpo.levarGolpe — reação direta', () => {
   });
 });
 
+describe('toque interrompido (B2): o corpo anula o que o toque começou', () => {
+  it('rota ao vivo cancelada para onde está: sem fim de rota, inércia, marca ou golpe final', () => {
+    const [m, c] = setup(MAPA);
+    expect(c.tracar([v2(48, 48), v2(300, 48)], m, true)).toMatch(/^ok/);
+    rodar(c, m, 0.5);
+    expect(c.emRota()).toBe(true);
+    const parou = { ...c.pos };
+    expect(c.cancelarRota()).toBe(true);
+    expect(c.drenarEventos()).toEqual(['rota:cancelada']);
+    expect(c.emRota()).toBe(false);
+    expect(c.emInercia()).toBe(false);
+    expect(c.traco).toEqual([]);
+    expect(c.marcas).toEqual([]);
+    expect(c.miraFinalId).toBe('');
+    // Descansa a pausa de depois de um caminho: não sai andando sozinho.
+    const eventos = rodar(c, m, (acoes.rota?.auto_espera_s ?? 5) - 0.2);
+    expect(eventos).not.toContain('rota:fim');
+    pertoV(c.pos, parou, 0.001, 'ficou onde o toque foi interrompido');
+  });
+
+  it('cancelar sem rota não inventa evento', () => {
+    const [, c] = setup(MAPA);
+    expect(c.cancelarRota()).toBe(false);
+    expect(c.drenarEventos()).toEqual([]);
+  });
+
+  it('sprint do segurar para sem cauda; a energia volta a recuperar', () => {
+    const [m, c] = setup(MAPA);
+    expect(c.comandar({ acao: 'mover', pontos: [v2(340, 48)] }, m)).toMatch(/^ok/);
+    expect(c.comandar({ acao: 'segurar' }, m)).toBe('ok: sprint');
+    rodar(c, m, 0.3);
+    c.drenarEventos();
+    expect(c.cancelarSegurar()).toBe(true);
+    expect(c.drenarEventos()).toEqual(['sprint:off']);
+    expect(c.correndo()).toBe(false);
+    expect(c._sprintCaudaT).toBe(0);
+    expect(c.emRota()).toBe(true); // a rota já confirmada é de outro toque
+    const energia = c.energia;
+    rodar(c, m, 0.3);
+    expect(c.energia).toBeGreaterThan(energia);
+  });
+
+  it('cavar iniciado pelo segurar é abortado: não muda de camada nem entra em recarga', () => {
+    const [m, c] = setup(TERRA, TUNEL);
+    c.pos = v2(16, 48); // terra fofa
+    expect(c.comandar({ acao: 'segurar' }, m)).toMatch(/^ok/);
+    expect(c.escavando).toBe(true);
+    rodar(c, m, 0.3);
+    c.drenarEventos();
+    expect(c.cancelarSegurar()).toBe(true);
+    expect(c.drenarEventos()).toEqual(['habilidade:off']);
+    expect(c.escavando).toBe(false);
+    rodar(c, m, 1.2);
+    expect(c.camada).toBe(SUPERFICIE);
+    // Nada se completou: pode cavar de novo na hora, e aí desce.
+    expect(c.comandar({ acao: 'segurar' }, m)).toMatch(/^ok/);
+    rodar(c, m, 1.2);
+    expect(c.camada).toBe(SUBSOLO);
+  });
+
+  it('não anula o que veio de outro toque: carga de tiro em curso continua', () => {
+    const [m, c] = setup(MAPA);
+    expect(c.comandar({ acao: 'mover', pontos: [v2(300, 48)] }, m)).toMatch(/^ok/);
+    expect(c.comandar({ acao: 'tiro', alvo: v2(300, 48) }, m)).toMatch(/^ok/);
+    expect(c.carregando()).toBe(true);
+    expect(c.cancelarSegurar()).toBe(false);
+    expect(c.carregando()).toBe(true);
+  });
+});
+
 describe('fim de rota: trote e pausa', () => {
   /** Roda até acabar a rota E a inércia de chegada. */
   function ateParar(c: Corpo, m: Mundo, limiteS = 12): void {

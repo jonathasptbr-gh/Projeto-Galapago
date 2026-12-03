@@ -146,6 +146,70 @@ describe('reconhecedor de gestos', () => {
   });
 });
 
+describe('toque interrompido (B2): nada do que a soltura faria acontece', () => {
+  it('desenho cancelado não vira trajetória, nem depois', () => {
+    const g = novo();
+    const p = v2(200, 1000);
+    g.iniciar(0, p, 0, CRIA);
+    g.mover(0, v2(p.x + 80, p.y), 100);
+    expect(g.desenhando()).toBe(true);
+    expect(g.cancelar(0, 150)).toEqual({ ativo: true, desenhando: true, segurando: false, tinhaPendente: false });
+    expect(g.ativo()).toBe(false);
+    expect(g.desenhando()).toBe(false);
+    expect(g.planejando()).toBe(false);
+    expect(g.soltar(0, v2(p.x + 120, p.y), 200)).toEqual([]);
+    expect(g.tick(2000)).toEqual([]);
+  });
+
+  it('toque cancelado não atira; toque pendente do duplo também é descartado', () => {
+    const g = novo();
+    const p = v2(600, 300);
+    g.iniciar(0, p, 0, CRIA);
+    expect(g.cancelar(0, 60)?.desenhando).toBe(false);
+    expect(g.tick(1000)).toEqual([]);
+    // 1º toque completo, 2º interrompido: nem duplo, nem o 1º como tiro.
+    const g2 = novo();
+    expect(nomes(toque(g2, p, 0, 80))).toEqual([]);
+    g2.iniciar(0, p, 150, CRIA);
+    expect(g2.cancelar(0, 200)?.tinhaPendente).toBe(true);
+    expect(g2.soltar(0, p, 230)).toEqual([]);
+    expect(g2.tick(1000)).toEqual([]);
+  });
+
+  it('segurar cancelado avisa quem chama e não emite segurar_fim', () => {
+    const g = novo();
+    const p = v2(120, 200);
+    g.iniciar(0, p, 0, CRIA);
+    expect(nomes(g.tick(380))).toEqual(['segurar_inicio']);
+    expect(g.cancelar(0, 500)).toMatchObject({ ativo: true, segurando: true });
+    expect(g.segurando()).toBe(false);
+    expect(g.soltar(0, p, 520)).toEqual([]);
+    expect(g.tick(900)).toEqual([]);
+  });
+
+  it('cancelar um segundo dedo não derruba o desenho do primeiro', () => {
+    const g = novo();
+    const p = v2(200, 1000);
+    g.iniciar(0, p, 0, CRIA);
+    g.mover(0, v2(p.x + 40, p.y), 100);
+    g.iniciar(1, v2(500, 500), 120, CRIA);
+    expect(g.cancelar(1, 150)).toBeNull();
+    expect(g.desenhando()).toBe(true);
+    expect(nomes(g.soltar(0, v2(p.x + 200, p.y), 500))).toEqual(['trajetoria']);
+  });
+
+  it('cancelarTudo (app em segundo plano) limpa gesto e toque pendente', () => {
+    const g = novo();
+    const p = v2(600, 300);
+    expect(nomes(toque(g, p, 0, 80))).toEqual([]);
+    expect(g.cancelarTudo(100)).toMatchObject({ ativo: false, tinhaPendente: true });
+    expect(g.tick(5000)).toEqual([]);
+    // Depois do cancelamento o reconhecedor volta a funcionar normalmente.
+    expect(nomes(toque(g, p, 6000, 80))).toEqual([]);
+    expect(nomes(g.tick(6500))).toEqual(['toque']);
+  });
+});
+
 describe('sensibilidade do traço por direção', () => {
   it('cima fica 1×; lados e baixo rendem 2×', () => {
     expect(fatorSensibilidade(0, -10)).toBe(1);

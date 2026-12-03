@@ -19,6 +19,18 @@ export interface EventoGesto {
   duracao_ms: number;
 }
 
+/** O que um gesto cancelado tinha começado (para desfazer no corpo). */
+export interface GestoCancelado {
+  /** Havia um dedo de gesto no chão. */
+  ativo: boolean;
+  /** O traço ao vivo já valia como caminho. */
+  desenhando: boolean;
+  /** O segurar já tinha disparado (sprint ou habilidade). */
+  segurando: boolean;
+  /** Havia um toque esperando a janela do duplo (descartado). */
+  tinhaPendente: boolean;
+}
+
 const PADRAO: Limiares = {
   toque_max_px: 16,
   toque_max_ms: 260,
@@ -127,6 +139,39 @@ export class Gestos {
     this.desenhoFlag = false;
     this.segurandoAgora = false;
     return evs;
+  }
+
+  /**
+   * TOQUE INTERROMPIDO (B2, decisão do operador 2026-12-02): o sistema tirou o
+   * dedo (notificação, gesto do navegador, app em segundo plano). Nada do que o
+   * toque faria acontece: não sai trajetória, segurar_fim, toque nem duplo, e
+   * um toque PENDENTE da janela do duplo também é descartado (a sequência foi
+   * interrompida). Devolve o que o dedo tinha começado — para quem chama
+   * desfazer a rota ao vivo ou o segurar — ou `null` se o dedo não era o do
+   * gesto (um segundo dedo não produz ação nenhuma).
+   */
+  cancelar(dedo: number, tMs: number): GestoCancelado | null {
+    this.agora = tMs;
+    if (dedo !== this.caminho) return null;
+    return this.cancelarTudo(tMs);
+  }
+
+  /** Cancela o gesto em curso, seja qual for o dedo (aba oculta). */
+  cancelarTudo(tMs: number): GestoCancelado {
+    this.agora = tMs;
+    const estado: GestoCancelado = {
+      ativo: this.caminho !== -1,
+      desenhando: this.desenhoFlag,
+      segurando: this.segurandoAgora,
+      tinhaPendente: this.pendenteT >= 0,
+    };
+    this.caminho = -1;
+    this.desenhoFlag = false;
+    this.segurandoAgora = false;
+    this.umDedo = true;
+    this.pendenteT = -1;
+    this.pendenteEv = null;
+    return estado;
   }
 
   tick(tMs: number): EventoGesto[] {

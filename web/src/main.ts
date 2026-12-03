@@ -13,7 +13,7 @@ import { Adversario } from './sim/adversario';
 import { type Alvo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
 import { traduzir } from './sim/comandos';
-import { fatorSensibilidade, Gestos, type EventoGesto } from './sim/gestos';
+import { fatorSensibilidade, Gestos, type EventoGesto, type GestoCancelado } from './sim/gestos';
 import type { Mundo, Terrenos } from './sim/mundo';
 import { type aguaMapa, ALTURA_NIVEL, X0, Z0 } from './sim/natureza';
 import { passoTraco } from './sim/trajetoria';
@@ -1163,6 +1163,40 @@ function onUp(e: PointerEvent): void {
   // Idem: o laço desenha a rota no próximo quadro; o gesto apenas termina aqui.
 }
 
+/**
+ * TOQUE INTERROMPIDO (B2, decisão do operador 2026-12-02): `pointercancel` NÃO
+ * é soltar. O que o toque começou é anulado — o traço ao vivo deixa de ser
+ * caminho, o segurar não deixa cauda nem termina a habilidade — e nada do que
+ * a soltura faria (tiro, pulo, fechar a rota) acontece.
+ */
+function anularGesto(estado: GestoCancelado | null): void {
+  if (!estado) return;
+  if (corpo) {
+    if (estado.desenhando && tracoStarted) corpo.cancelarRota();
+    if (estado.segurando) corpo.cancelarSegurar();
+  }
+  tracoStarted = false;
+  gestoPontosMundo = [];
+  gestoIndice = 0;
+}
+
+function onCancel(e: PointerEvent): void {
+  pointers.delete(e.pointerId);
+  if (!gestos) return;
+  if (pinching) {
+    if (pointers.size < 2) pinching = false;
+    return;
+  }
+  anularGesto(gestos.cancelar(e.pointerId, nowMs()));
+}
+
+/** App/aba em segundo plano com o dedo na tela: o toque foi interrompido. */
+function cancelarToquesAtivos(): void {
+  pointers.clear();
+  pinching = false;
+  if (gestos) anularGesto(gestos.cancelarTudo(nowMs()));
+}
+
 function ligarEntradas(): void {
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 120));
@@ -1173,11 +1207,13 @@ function ligarEntradas(): void {
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
-  canvas.addEventListener('pointercancel', onUp);
+  canvas.addEventListener('pointercancel', onCancel);
   // Aba oculta: o rAF para, e o 1º quadro de volta traria todo o tempo fora
   // como um "engasgo". Esse quadro não entra, e na volta a métrica recomeça.
+  // Ir para o segundo plano também interrompe o toque em curso (B2).
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') metrica.reiniciar();
+    else cancelarToquesAtivos();
     metrica.ignorarProximo();
   });
 }
