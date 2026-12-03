@@ -39,13 +39,38 @@ describe('métrica de quadros — FPS real', () => {
     expect(r.maximo).toBe(16.7);
   });
 
-  it('a janela curta fecha ao passar de 0,4 s de tempo REAL', () => {
+  it('a janela curta fecha ao passar de 0,4 s e expõe a duração REAL com a sobra', () => {
     const m = new MetricaQuadros();
     // 23 × 16,7 = 384,1 ms: ainda aberta; o 24º (400,8 ms) fecha.
     for (let i = 0; i < 23; i++) expect(m.registrar(16.7)).toBe(false);
     expect(m.fps).toBeNull();
+    expect(m.duracaoJanelaMs).toBeNull();
     expect(m.registrar(16.7)).toBe(true);
     expect(m.fps ?? 0).toBeCloseTo((24 * 1000) / (24 * 16.7), 9);
+    expect(m.duracaoJanelaMs).toBeCloseTo(24 * 16.7, 9);
+    // Uma janela ainda aberta não sobrescreve a última duração fechada.
+    expect(m.registrar(16.7)).toBe(false);
+    expect(m.duracaoJanelaMs).toBeCloseTo(24 * 16.7, 9);
+    expect(m.registrar(1000)).toBe(true);
+    expect(m.duracaoJanelaMs).toBeCloseTo(16.7 + 1000, 9);
+    expect(m.fps).toBeCloseTo(2 * 1000 / (16.7 + 1000), 9);
+  });
+
+  it('reset e primeiro quadro/retorno ignorado não emprestam tempo à janela nova', () => {
+    const m = new MetricaQuadros();
+    m.registrar(1000);
+    expect(m.duracaoJanelaMs).toBe(1000);
+    m.registrar(100); // janela parcial também deve desaparecer no reset
+    m.reiniciar();
+    m.ignorarProximo();
+    expect(m.registrar(5000)).toBe(false);
+    expect(m.fps).toBeNull();
+    expect(m.duracaoJanelaMs).toBeNull();
+    expect(m.registrar(JANELA_FPS_MS - 1)).toBe(false);
+    expect(m.duracaoJanelaMs).toBeNull();
+    expect(m.registrar(1)).toBe(true);
+    expect(m.duracaoJanelaMs).toBe(JANELA_FPS_MS);
+    expect(m.fps).toBe(2 * 1000 / JANELA_FPS_MS);
   });
 
   it('um engasgo de 1000 ms entra INTEIRO: fps cai, máximo 1000, p99 o reflete', () => {

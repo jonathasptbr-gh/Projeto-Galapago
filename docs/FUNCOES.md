@@ -125,7 +125,7 @@ verde não substitui aceite visual nem medição no aparelho.
 | Plano de clima | 7 estados, 3–5 segmentos por dia, sem saltos; rótulo e °C no cartão | sim [clima](<../web/src/sim/clima.ts>); [clima.json](<../web/src/data/clima.json>) | [clima.test](<../web/tests/clima.test.ts>) | — |
 | Clima forçado | botão CLIMA: AUTO → cada opção → AUTO; leva o relógio à estação/hora coerente | main `cicloClima`; sim `forcar` | clima.test "clima forçado" | ciclo do botão + `pularPara` sem teste; não persiste |
 | Chuva, neve e folhas | partículas pelo clima, estação e vento; abrigo sob a copa | apr [particulas_view](<../web/src/particulas_view.ts>); [particulas.json](<../web/src/data/particulas.json>) | [particulas.test](<../web/tests/particulas.test.ts>) intensidades e cobertura de copa | desenho sem teste |
-| Partículas AUTO/ON/OFF | botão salvo; AUTO cai a 0,4 com fps < 38 e volta com > 52 | apr `ajustarAuto`; main | sem teste | depende do fps de main (§10) |
+| Partículas AUTO/ON/OFF | botão salvo; AUTO cai a 0,4 com fps < 38 e volta com > 52 (limiares do JSON) | apr `AutoqualidadeParticulas` em [particulas_view](<../web/src/particulas_view.ts>); main liga a janela real da métrica | [particulas.test](<../web/tests/particulas.test.ts>): espera em tempo real, histerese, engasgo que o `dt` grampeado escondia, ON/OFF, entrada inválida | efeito visual e FPS no aparelho |
 | Nuvens | sombra de nuvem anda com o vento, densidade pelo clima | apr [nuvens](<../web/src/nuvens.ts>); main | particulas.test máscara em loop; chao.test e grama.test patch | movimento sem teste |
 | Vento | brisa, rajadas e frentes movem copas, troncos, grama e partículas; direção com inércia de 2,5 s | sim [vento](<../web/src/sim/vento.ts>); main; [vento.json](<../web/src/data/vento.json>) | [vento.test](<../web/tests/vento.test.ts>); clima.test vento do clima | inércia em main sem teste; fontes de habilidade sem uso |
 | Raios | clarão em tempestade forte a cada 4–12 s | apr ceu_view | sem teste | — |
@@ -177,10 +177,9 @@ vegetacao.test, grama.test, superficie.test e agua.test.
 - **Entrada**: `pointercancel` = soltar; pinça no meio do desenho; projeção
   tela→chão com o plano na altura do corpo.
 - **FPS**: medição corrigida em 2026-12-02 — HUD, painel e relatório usam o
-  intervalo real ([metrica_quadros](<../web/src/metrica_quadros.ts>)); a
-  autoqualidade das partículas ainda lê o fps do `dt` grampeado
-  (`fpsGrampeadoAuto` em main) até o lote B3. A fiação em main (1º quadro,
-  `visibilitychange`) não tem teste.
+  intervalo real ([metrica_quadros](<../web/src/metrica_quadros.ts>)); desde o
+  B3 a autoqualidade das partículas recebe o mesmo FPS e a duração real da
+  janela fechada. A fiação em main (1º quadro, `visibilitychange`) não tem teste.
 - **Service worker**: B4 tem prova real de atualização/offline em fixture (§10); confirmar a instalação PWA no aparelho.
 - **Câmera automática e foco adiantado** só em main.
 - **Worker**: carregamento do módulo no build, transferência de buffers,
@@ -196,8 +195,8 @@ vegetacao.test, grama.test, superficie.test e agua.test.
    o Worker real, o WebGL e o aparelho (engasgo e vazamento só pelo painel
    `?debug=1`), e a pausa da montagem durante a discordância segue aberta.
 3. `pointercancel` tratado como soltar: pode disparar tiro ou fechar rota.
-4. Autoqualidade das partículas ainda com o fps do `dt` grampeado (superestima
-   em engasgo) até o lote B3; a medição do HUD/painel/relatório já é real.
+4. Autoqualidade com FPS real corrigida no B3 (testada em Node); falta conferir
+   no aparelho que a redução ocorre só em travada real.
 5. Cache sem versão corrigido no B4; prova de atualização/offline automatizada, instalação real no aparelho ainda pendente.
 6. Poças/depósitos de água sem desenho no jogo.
 7. Câmera automática, foco adiantado e mola sem teste; câmera do jogo com

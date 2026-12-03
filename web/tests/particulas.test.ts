@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { coberturaDeCopa, intensidadesDe, topoDaCopa } from '../src/particulas_view';
+import {
+  AutoqualidadeParticulas,
+  coberturaDeCopa,
+  intensidadesDe,
+  topoDaCopa,
+  type ParticulasConfig,
+} from '../src/particulas_view';
 import { criarNuvens } from '../src/nuvens';
+import { MetricaQuadros } from '../src/metrica_quadros';
 import type { EstadoClima } from '../src/sim/clima';
+import particulasJson from '../src/data/particulas.json';
 
 function clima(parcial: Partial<EstadoClima> = {}): EstadoClima {
   return {
@@ -98,6 +106,95 @@ describe('cobertura de copa', () => {
       { x: 2, z: 0, raio: 4 },
     ];
     expect(coberturaDeCopa(duas, 1, 0)).toBeCloseTo(0.75, 6);
+  });
+});
+
+describe('autoqualidade das partículas — FPS real (B3)', () => {
+  const novo = () => AutoqualidadeParticulas.deConfig(particulasJson as unknown as ParticulasConfig);
+  // Intervalos derivados dos limiares do JSON real, sem repetir os números.
+  const lim = novo().limiares;
+  const lento = 1000 / (lim.fpsBaixo - 8);
+  const medio = 1000 / ((lim.fpsBaixo + lim.fpsAlto) / 2);
+  const rapido = 1000 / (lim.fpsAlto + 8);
+
+  /** O mesmo caminho do laço: métrica real → janela fechada → ajustarAuto. */
+  function rodar(m: MetricaQuadros, q: AutoqualidadeParticulas, intervalos: number[]): void {
+    for (const ms of intervalos) {
+      if (m.registrar(ms) && m.fps !== null && m.duracaoJanelaMs !== null) {
+        q.ajustarAuto(m.fps, m.duracaoJanelaMs / 1000);
+      }
+    }
+  }
+  const quadros = (ms: number, segundos: number) => Array(Math.ceil((segundos * 1000) / ms)).fill(ms);
+
+  it('a configuração real é a dos dados (limiares coerentes)', () => {
+    expect(lim.fpsBaixo).toBeLessThan(lim.fpsAlto);
+    expect(lim.escalaBaixa).toBeGreaterThan(0);
+    expect(lim.escalaBaixa).toBeLessThan(1);
+    expect(lim.espera).toBeGreaterThan(0);
+  });
+
+  it('FPS baixo reduz só depois da espera, medida em tempo REAL', () => {
+    const m = new MetricaQuadros();
+    const q = novo();
+    rodar(m, q, quadros(lento, lim.espera * 0.6));
+    expect(q.escala).toBe(1);
+    rodar(m, q, quadros(lento, lim.espera));
+    expect(q.escala).toBe(lim.escalaBaixa);
+  });
+
+  it('histerese: entre os limiares mantém; acima do alto recupera a escala cheia', () => {
+    const m = new MetricaQuadros();
+    const q = novo();
+    rodar(m, q, quadros(lento, lim.espera * 2));
+    expect(q.escala).toBe(lim.escalaBaixa);
+    rodar(m, q, quadros(medio, lim.espera * 3));
+    expect(q.escala).toBe(lim.escalaBaixa);
+    rodar(m, q, quadros(rapido, lim.espera * 2));
+    expect(q.escala).toBe(1);
+    rodar(m, q, quadros(medio, lim.espera * 3));
+    expect(q.escala).toBe(1);
+  });
+
+  it('engasgos que o dt grampeado escondia agora reduzem a qualidade', () => {
+    // 20 quadros rápidos + 1 travada de 600 ms, repetidos.
+    const ciclo = [...Array(20).fill(1000 / 60), 600];
+    const real = (ciclo.length * 1000) / ciclo.reduce((s, x) => s + x, 0);
+    const grampeado = ciclo.length / ciclo.reduce((s, x) => s + Math.min(x / 1000, 0.1), 0);
+    // O valor antigo ficava na zona de histerese (não reduzia); o real fica abaixo.
+    expect(grampeado).toBeGreaterThan(lim.fpsBaixo);
+    expect(real).toBeLessThan(lim.fpsBaixo);
+    const m = new MetricaQuadros();
+    const q = novo();
+    rodar(m, q, Array(Math.ceil((lim.espera * 3 * 1000) / 934)).fill(ciclo).flat());
+    expect(q.escala).toBe(lim.escalaBaixa);
+  });
+
+  it('ON e OFF não mudam pelo FPS; voltar a AUTO retoma o ajuste', () => {
+    const m = new MetricaQuadros();
+    const q = novo();
+    q.definirModo('ligado');
+    rodar(m, q, quadros(lento, lim.espera * 3));
+    expect(q.escala).toBe(1);
+    q.definirModo('desligado');
+    rodar(m, q, quadros(lento, lim.espera * 3));
+    expect(q.escala).toBe(1);
+    expect(q.modoAtual).toBe('desligado');
+    q.definirModo('auto');
+    rodar(m, q, quadros(lento, lim.espera * 2));
+    expect(q.escala).toBe(lim.escalaBaixa);
+    q.definirModo('ligado');
+    expect(q.escala).toBe(1);
+  });
+
+  it('entrada inválida não conta tempo nem muda a escala', () => {
+    const q = novo();
+    q.ajustarAuto(Number.NaN, lim.espera * 2);
+    q.ajustarAuto(5, -1);
+    q.ajustarAuto(5, Number.POSITIVE_INFINITY);
+    expect(q.escala).toBe(1);
+    q.ajustarAuto(5, lim.espera * 0.5);
+    expect(q.escala).toBe(1);
   });
 });
 

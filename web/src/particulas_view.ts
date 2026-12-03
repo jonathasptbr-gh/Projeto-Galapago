@@ -226,19 +226,60 @@ interface Sistema {
   max: number;
 }
 
+/** Controle de apresentação puro: mesmos limiares/modos, sem canvas ou relógio. */
+export class AutoqualidadeParticulas {
+  private modo: ModoParticulas = 'auto';
+  private _escala = 1;
+  private contador = 0;
+
+  constructor(private readonly cfg: Norm['qualidade']) {}
+
+  /** A mesma normalização do `particulas.json` que o jogo usa. */
+  static deConfig(cfg: ParticulasConfig = {}): AutoqualidadeParticulas {
+    return new AutoqualidadeParticulas(normalizar(cfg).qualidade);
+  }
+
+  /** Limiares em vigor (já normalizados), para quem testa ou mostra. */
+  get limiares(): Readonly<Norm['qualidade']> {
+    return this.cfg;
+  }
+
+  get escala(): number {
+    return this._escala;
+  }
+
+  get modoAtual(): ModoParticulas {
+    return this.modo;
+  }
+
+  definirModo(modo: ModoParticulas): void {
+    this.modo = modo;
+    if (modo === 'ligado') this._escala = 1;
+  }
+
+  /** Recebe FPS e segundos REAIS da mesma janela fechada. */
+  ajustarAuto(fps: number, segundos: number): void {
+    if (this.modo !== 'auto') return;
+    if (!Number.isFinite(fps) || fps < 0 || !Number.isFinite(segundos) || segundos < 0) return;
+    this.contador += segundos;
+    if (this.contador < this.cfg.espera) return;
+    this.contador = 0;
+    if (fps < this.cfg.fpsBaixo) this._escala = this.cfg.escalaBaixa;
+    else if (fps > this.cfg.fpsAlto) this._escala = 1;
+  }
+}
+
 export class Particulas {
   readonly grupo = new THREE.Group();
   private readonly cfg: Norm;
+  private readonly qualidade: AutoqualidadeParticulas;
   private readonly copas: { x: number; z: number; raio: number; topo: number }[];
   private readonly chuva: Sistema;
   private readonly neve: Sistema;
   private readonly folhas: Sistema;
   private readonly luz = new THREE.Color(1, 1, 1);
   private readonly centro = new THREE.Vector3();
-  private modo: ModoParticulas = 'auto';
-  private escala = 1;
   private tempo = 0;
-  private contador = 0;
   private estacaoCores = -1;
   /** Intensidades com inércia: contagem que pula a cada quadro quebra o loop. */
   private readonly suave = { chuva: 0, neve: 0, folhas: 0 };
@@ -255,6 +296,7 @@ export class Particulas {
 
   constructor(scene: THREE.Scene, cfg: ParticulasConfig = {}) {
     this.cfg = normalizar(cfg);
+    this.qualidade = AutoqualidadeParticulas.deConfig(cfg);
     this.copas = arvores().map((a) => ({
       x: a.x,
       z: a.z,
@@ -271,9 +313,8 @@ export class Particulas {
 
   /** 'auto' ajusta a contagem pelo fps; 'ligado' fixa; 'desligado' some. */
   definirModo(modo: ModoParticulas): void {
-    this.modo = modo;
+    this.qualidade.definirModo(modo);
     this.grupo.visible = modo !== 'desligado';
-    if (modo === 'ligado') this.escala = 1;
   }
 
   /**
@@ -296,17 +337,12 @@ export class Particulas {
   }
 
   get modoAtual(): ModoParticulas {
-    return this.modo;
+    return this.qualidade.modoAtual;
   }
 
-  /** Chamado ~1×/s pelo laço, com o fps medido. */
-  ajustarAuto(fps: number, dt: number): void {
-    if (this.modo !== 'auto') return;
-    this.contador += dt;
-    if (this.contador < this.cfg.qualidade.espera) return;
-    this.contador = 0;
-    if (fps < this.cfg.qualidade.fpsBaixo) this.escala = this.cfg.qualidade.escalaBaixa;
-    else if (fps > this.cfg.qualidade.fpsAlto) this.escala = 1;
+  /** Chamado ao fechar a janela do FPS, com sua duração real em segundos. */
+  ajustarAuto(fps: number, segundos: number): void {
+    this.qualidade.ajustarAuto(fps, segundos);
   }
 
   /**
@@ -321,7 +357,7 @@ export class Particulas {
     vento: { x: number; y: number; forca: number },
     luz: THREE.Color
   ): void {
-    if (this.modo === 'desligado') return;
+    if (this.modoAtual === 'desligado') return;
     const passo = Math.min(0.1, Math.max(0, dt));
     this.tempo += passo;
     this.luz.copy(luz);
@@ -386,7 +422,7 @@ export class Particulas {
 
   private aplicar(sis: Sistema, intensidade: number, limiar: number, porParticula: number): void {
     const i = Math.max(0, Math.min(1, intensidade));
-    const n = Math.round(sis.max * i * this.escala);
+    const n = Math.round(sis.max * i * this.qualidade.escala);
     const visivel = n >= 2 && intensidade > limiar;
     sis.mesh.visible = visivel;
     if (visivel) {

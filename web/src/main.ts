@@ -129,8 +129,6 @@ let advMat: THREE.MeshStandardMaterial | null = null;
 let last = performance.now();
 let acc = 0;
 let time = 0;
-let fpsAcc = 0;
-let fpsFrames = 0;
 let tracoStarted = false;
 let gestoPontosMundo: Vec2[] = [];
 let gestoIndice = 0;
@@ -903,7 +901,7 @@ function loop(now: number): void {
   requestAnimationFrame(loop);
   const intervalo = now - last;
   // A métrica recebe o intervalo BRUTO, antes do grampo do `dt` abaixo.
-  metrica.registrar(intervalo);
+  const janelaFpsFechou = metrica.registrar(intervalo);
   if (intervalo > 50) registrarQuadroLento(intervalo);
   const dt = Math.min(0.1, Math.max(0.0001, intervalo / 1000));
   last = now;
@@ -1049,21 +1047,16 @@ function loop(now: number): void {
   }
   pipeline.render(scene, rig.camera);
 
-  fpsAcc += dt;
-  fpsFrames++;
-  if (fpsAcc >= 0.4) {
-    // HUD, painel e relatório: o FPS REAL da última janela de 0,4 s fechada.
-    lastFps = metrica.fps ?? lastFps;
-    // Valor ANTIGO, do `dt` grampeado, usado SÓ na autoqualidade das
-    // partículas: trocar pelo FPS real no lote B3 (decisão do operador).
-    const fpsGrampeadoAuto = fpsFrames / fpsAcc;
+  const fpsReal = metrica.fps;
+  const duracaoJanelaMs = metrica.duracaoJanelaMs;
+  if (janelaFpsFechou && fpsReal !== null && duracaoJanelaMs !== null) {
+    // HUD e AUTO compartilham a janela real; engasgos entram sem grampo.
+    lastFps = fpsReal;
     hud.setFps(lastFps);
     atualizarPainelDebug();
     hud.setEnergia(corpo.energia);
-    particulas?.ajustarAuto(fpsGrampeadoAuto, 0.4);
+    particulas?.ajustarAuto(fpsReal, duracaoJanelaMs / 1000);
     atualizarHudTempo();
-    fpsAcc = 0;
-    fpsFrames = 0;
     /* estado detalhado fica só no registro, não na tela
     hud.setState({
       emRota: corpo.emRota(),

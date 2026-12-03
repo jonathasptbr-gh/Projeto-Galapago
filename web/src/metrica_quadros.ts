@@ -64,11 +64,17 @@ export class MetricaQuadros {
   private accMs = 0;
   private accQuadros = 0;
   private _fps: number | null = null;
+  private _duracaoJanelaMs: number | null = null;
   private ignorar = false;
 
   /** FPS real da última janela curta fechada (`null` antes da primeira). */
   get fps(): number | null {
     return this._fps;
+  }
+
+  /** Tempo REAL da última janela fechada, incluindo a sobra além dos 400 ms. */
+  get duracaoJanelaMs(): number | null {
+    return this._duracaoJanelaMs;
   }
 
   /** Quantos quadros estão na janela rolante. */
@@ -81,7 +87,7 @@ export class MetricaQuadros {
     this.ignorar = true;
   }
 
-  /** Esquece tudo: janela rolante, janela curta, FPS e o "ignorar". */
+  /** Esquece tudo: janela rolante, janela curta, FPS/duração e o "ignorar". */
   reiniciar(): void {
     this.inicio = 0;
     this.quantidade = 0;
@@ -89,12 +95,13 @@ export class MetricaQuadros {
     this.accMs = 0;
     this.accQuadros = 0;
     this._fps = null;
+    this._duracaoJanelaMs = null;
     this.ignorar = false;
   }
 
   /**
    * Um quadro: `intervaloMs` é o tempo REAL desde o quadro anterior, sem
-   * grampo. Devolve `true` quando a janela curta fechou (o `fps` mudou).
+   * grampo. Devolve `true` quando a janela curta fechou (FPS/duração mudaram).
    * Intervalo negativo ou não finito é descartado.
    */
   registrar(intervaloMs: number): boolean {
@@ -114,11 +121,12 @@ export class MetricaQuadros {
       this.soltarMaisAntiga();
     }
 
-    // Janela curta: a mesma conta do FPS de antes, agora com tempo real.
+    // Janela curta: FPS e duração pertencem aos mesmos intervalos reais.
     this.accMs += intervaloMs;
     this.accQuadros++;
     if (this.accMs < JANELA_FPS_MS) return false;
     this._fps = (this.accQuadros * 1000) / this.accMs;
+    this._duracaoJanelaMs = this.accMs;
     this.accMs = 0;
     this.accQuadros = 0;
     return true;
