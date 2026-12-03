@@ -7,9 +7,28 @@
 Como ler: **sim** = [`web/src/sim/`](<../web/src/sim/>) (puro, testável em
 Node); **apr** = apresentação em `web/src/` (three/DOM); **main** =
 [main](<../web/src/main.ts>) (boot, laço, entrada, HUD, relatório). Os testes
-são Vitest em Node ([`web/tests/`](<../web/tests/>); contagem na saída do gate):
-sem WebGL, sem DOM, sem aparelho, e **nenhum executa `main.ts`**. Prova de
-teste lógico não substitui aceite visual nem medição no aparelho.
+Vitest em Node ([`web/tests/`](<../web/tests/>); contagem na saída do gate)
+rodam sem WebGL, DOM ou aparelho, e **nenhum deles executa `main.ts`**.
+
+**Navegador C — implementado, prova integral pendente do CI Ubuntu x86:**
+[smoke Playwright](<../web/e2e/smoke.spec.mjs>), comando `pnpm run test:e2e`
+dentro de `web/`, usa o build existente e o
+[runner](<../web/playwright.config.mjs>) dono do preview. Exige seed 42,
+assets 200, corpo/modelo/terreno/grama, render calls/triângulos positivos,
+WebGL sem perda, nenhum erro de página/console/rede/Worker, opções da HUD e
+arrasto real por mouse gerando traço. No streaming, pausa a autonomia,
+aguarda prefetch real e reposiciona pelo gancho numa faixa andável/plana;
+`Corpo.tracar` atravessa a borda pelo loop de main + Worker reais, exigindo
+nova origem e `GALAPAGO_JANELA prefetch=true`, sem aplicar janela diretamente.
+É cenário preparado, **não percurso humano completo**.
+
+Localmente só sintaxe, listagem e gate Node/build são verificáveis: probe
+anterior com Chromium 1255/SwiftShader no telefone/proot falhou antes do boot
+(`OES_packed_depth_stencil support is required`). O CI não ignora esse erro;
+screenshot/trace/diagnóstico de falha ficam como artefato por 7 dias. As linhas
+abaixo não contam o smoke ainda pendente como prova concluída. Procedimento e
+limites em [WEB](<WEB.md#navegador--smoke-playwright-c>). Teste lógico ou smoke
+verde não substitui aceite visual nem medição no aparelho.
 
 ## 1. Controles e gestos
 

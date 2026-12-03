@@ -37,9 +37,9 @@ sequência desta estabilização, **não** os pacotes P1/P2/P3 históricos.
 - **Etapa 2 — ferramentas** (2026-12-02): CI único, carimbo do SHA publicado,
   `tools/estado.sh` que separa clone, CI e site, e prova da ordem do gate no
   teste do guardião. Não mexe no código do jogo.
-- **Etapa 3 — garantia do jogo:** depende de pedido. Ficam para ela, por
-  mexerem no comportamento do jogo: FPS/autoqualidade, cache do service worker,
-  testes de navegador e remoção do mundo antigo — esta última **feita** em
+- **Etapa 3 — garantia do jogo:** autorizada pelo operador, em execução por
+  lotes. Inclui FPS/autoqualidade, cache do service worker, testes de navegador
+  (smoke C abaixo, sem mudança no jogo) e remoção do mundo antigo — esta última **feita** em
   2026-12-02 por decisão do operador (`?mundo=antigo`, `cena.json` e o código
   só dele saíram; o mundo em chunks é o caminho único). O inventário de
   funções com prova e lacunas (checklist de "nada se perde") está em
@@ -70,13 +70,62 @@ apontando para `web/dist` — por exemplo:
 python3 -m http.server 4176 --bind 0.0.0.0 --directory web/dist
 ```
 
+## Navegador — smoke Playwright (C)
+
+Runner [Playwright](<../web/playwright.config.mjs>), dependência exata
+`@playwright/test@1.65.1`; teste [smoke](<../web/e2e/smoke.spec.mjs>) separado
+em `web/e2e/` (Vitest continua só em `web/tests/`). Dentro de `web/`:
+
+```bash
+pnpm build                         # ou o build já aprovado por tools/testes.sh
+pnpm run test:e2e                   # usa dist existente; NÃO refaz o build
+pnpm exec playwright test --list    # só configuração e descoberta, sem browser
+```
+
+Em máquina nova/CI, instalar antes o navegador com
+`pnpm exec playwright install --with-deps chromium` (instalação/gasto exigem
+sua autorização própria). O lote C não baixa navegador no telefone: Chromium
+1255 já estava instalado. Não abrir servidor manual para o teste: o runner
+abre/encerra `vite preview` em `127.0.0.1`, porta livre compartilhada com os
+workers, `strictPort`, sem reutilizar servidor existente (inclusive no CI).
+Chromium headless usa SwiftShader, `--no-sandbox` e `--disable-dev-shm-usage`.
+
+O smoke exige seed 42 com debug, respostas 200 dos assets de flora/lobo,
+corpo/modelo/terreno/grama presentes, draw calls/triângulos reais e contexto
+WebGL não perdido; nenhum `pageerror`, `console.error`, erro HTTP/rede ou
+`GALAPAGO_PREFETCH_ERRO` é aceito. Abre/fecha opções da HUD e usa `page.mouse`
+para gerar traço/pontos pelo caminho de entrada real.
+
+O streaming é um **cenário preparado, não percurso humano completo**: pelo
+gancho existente `__GALAPAGO__`, pausa a autonomia enquanto o Worker conclui
+o prefetch real, escolhe uma faixa andável na mesma cota, reposiciona o corpo
+antes do limiar da borda preparada e comanda `Corpo.tracar`. O laço de main
+move o corpo e aplica a troca: exige origem nova e log `GALAPAGO_JANELA` com
+`prefetch=true`. Não chama diretamente coordenador, `atualizarJanela`,
+`aplicarPrevisto` ou `cena.aplicar`, nem substitui Worker/render/simulação.
+
+**Prova local limitada (2026-12-02):** sintaxe, listagem e gate Node/build;
+execução integral do smoke pendente do CI Ubuntu x86. Probe anterior no
+telefone/proot com Chromium 1255 + SwiftShader falhou antes do boot em
+`OES_packed_depth_stencil support is required`. É limitação do WebGL local,
+não prova de bug do jogo; não há skip, tolerância ao erro ou workaround no
+CI para escondê-la. Mesmo um smoke verde não aprova estética/qualidade visual
+nem desempenho no aparelho, e não cobre save/cache offline ou todos os gestos.
+
+Na falha, Playwright conserva screenshot, trace e diagnóstico de console/rede/
+streaming em `web/test-results/` e relatório em `web/playwright-report/`
+(ignorados pelo Git); o CI publica essas evidências por 7 dias. O teste roda
+antes de qualquer upload/deploy do build; falha bloqueia a publicação.
+
 ## Publicação
 
 Um só workflow, [Web](<../.github/workflows/web.yml>) (etapa 2, 2026-12-02):
 
 1. **verificar** — instala com o lockfile, roda o gate `tools/testes.sh`
-   (guardião documental → testes → build) **uma vez** e grava
-   `web/dist/version.json` com o SHA e o número do run.
+   (guardião documental → testes → build) **uma vez**, instala Chromium e roda
+   `pnpm run test:e2e` sobre esse build; só após aprovação grava
+   `web/dist/version.json` com o SHA e o número do run. Falha do navegador
+   guarda screenshot/trace/relatório por 7 dias e impede uploads do build.
 2. **publicar** — só em `main` (push ou `workflow_dispatch`): publica no Pages
    **o mesmo build** que passou no gate. Pull request só verifica.
 

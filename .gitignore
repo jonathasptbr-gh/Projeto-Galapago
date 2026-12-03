@@ -3,6 +3,8 @@ node_modules/
 web/dist/
 web/node_modules/
 web/.vite/
+web/test-results/
+web/playwright-report/
 *.local
 
 # Temporários e artefatos locais

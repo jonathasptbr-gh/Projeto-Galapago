@@ -43,6 +43,22 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Gate (guardião + testes + build)
         run: tools/testes.sh
+      - name: Instalar Chromium do Playwright
+        working-directory: web
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Smoke de navegador (mesmo build do gate)
+        working-directory: web
+        run: pnpm run test:e2e
+      - name: Evidências do navegador em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-falha
+          path: |
+            web/test-results/
+            web/playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Carimbar a revisão no build
         run: |
           printf '{"sha":"%s","run":%s,"ref":"%s"}\n' \

@@ -1,0 +1,208 @@
+import { expect, test } from '@playwright/test';
+
+// Sem mocks de rede, Worker, renderer ou simulação. O reposicionamento abaixo
+// prepara SOMENTE o cenário curto de streaming; não é um percurso humano completo.
+test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', async ({ page }, testInfo) => {
+  const errors = [];
+  const consoleLog = [];
+  const streaming = [];
+  const workers = [];
+  const responses = [];
+  const consoleTasks = [];
+  let scenario;
+
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.stack ?? error.message}`));
+  page.on('crash', () => errors.push('A página do jogo encerrou inesperadamente'));
+  page.on('worker', (worker) => workers.push(worker.url()));
+  page.on('requestfailed', (request) => {
+    errors.push(`requestfailed: ${request.url()} — ${request.failure()?.errorText}`);
+  });
+  page.on('response', (response) => {
+    responses.push({ url: response.url(), status: response.status() });
+    if (response.status() >= 400) errors.push(`HTTP ${response.status()}: ${response.url()}`);
+  });
+  page.on('console', (message) => {
+    const text = message.text();
+    consoleLog.push({ type: message.type(), text });
+    if (message.type() === 'error' || text.includes('GALAPAGO_PREFETCH_ERRO')) {
+      errors.push(`console.${message.type()}: ${text}`);
+    }
+    if (/^GALAPAGO_(PREFETCH|JANELA)\b/.test(text)) {
+      consoleTasks.push(Promise.all(message.args().map((arg) => arg.jsonValue()))
+        .then(([tag, data]) => streaming.push({ tag, data }))
+        .catch((error) => errors.push(`leitura do log de streaming: ${error.message}`)));
+    }
+  });
+  await page.addInitScript(() => {
+    window.__e2eContextLosses = 0;
+    document.addEventListener('webglcontextlost', () => window.__e2eContextLosses++, true);
+  });
+
+  const assertRendered = async () => {
+    await expect.poll(() => page.evaluate(() => window.__GALAPAGO__?.pipeline.getStats().calls ?? 0), {
+      message: 'O renderer real deve emitir draw calls; boot com canvas vazio não passa',
+    }).toBeGreaterThan(0);
+    expect(await page.evaluate(() => ({
+      lost: window.__GALAPAGO__.pipeline.renderer.getContext().isContextLost(),
+      losses: window.__e2eContextLosses,
+      triangles: window.__GALAPAGO__.pipeline.getStats().triangles,
+    }))).toMatchObject({ lost: false, losses: 0, triangles: expect.any(Number) });
+    expect(await page.evaluate(() => window.__GALAPAGO__.pipeline.getStats().triangles)).toBeGreaterThan(2);
+  };
+
+  try {
+    await test.step('boot da seed 42 com assets e desenho reais', async () => {
+      const flora = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/data/flora.json'));
+      const lobo = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/models/Lobo.glb'));
+      await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
+      expect((await flora).status()).toBe(200);
+      expect((await lobo).status()).toBe(200);
+      await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'));
+      await expect(page.locator('#loading')).not.toHaveClass(/err/);
+      await expect(page.locator('#loading')).toHaveClass(/off/);
+      const boot = await page.evaluate(() => {
+        const g = window.__GALAPAGO__;
+        // Pausa só a autonomia enquanto o Worker prepara a janela. O laço,
+        // renderização e streaming continuam rodando sem chamadas diretas.
+        g.corpo._autoEspera = 180;
+        g.corpo.autonomia = 'parado';
+        let wolfMeshes = 0;
+        g.world.wolf.root.traverse((object) => { if (object.isMesh) wolfMeshes++; });
+        const terrain = g.cenaJanela.grupoConteudo.getObjectByName('terreno_gerado');
+        return {
+          seed: g.semente,
+          origin: g.origem,
+          body: [g.corpo.pos.x, g.corpo.pos.y].every(Number.isFinite),
+          route: g.corpo.emRota(),
+          wolfMeshes,
+          terrainVertices: terrain?.geometry.getAttribute('position').count ?? 0,
+          grassTufts: g.grama.tufos,
+          grassInScene: g.grama.mesh.parent !== null,
+          detailedFlora: g.cenaJanela.flora !== null,
+        };
+      });
+      expect(boot.seed).toBe(42);
+      expect(boot.body).toBe(true);
+      expect(boot.route).toBe(false);
+      expect(boot.wolfMeshes).toBeGreaterThan(0);
+      expect(boot.terrainVertices).toBeGreaterThan(0);
+      expect(boot.grassTufts).toBeGreaterThan(0);
+      expect(boot.grassInScene).toBe(true);
+      expect(boot.detailedFlora).toBe(true);
+      await assertRendered();
+      await expect(page.locator('#debug')).toContainText(/calls [1-9]\d*/);
+      await expect(page.locator('#relogio')).not.toContainText('--:--');
+      await expect(page.locator('#fps')).toContainText(/\d+ fps/);
+    });
+
+    await test.step('opções abrem pela HUD real', async () => {
+      await page.getByRole('button', { name: 'Opções', exact: true }).click();
+      await expect(page.locator('#configPanel')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'HOSTIL: OFF', exact: true })).toBeVisible();
+      await expect(page.getByRole('slider', { name: 'Acelerador do tempo' })).toBeVisible();
+      await page.getByRole('button', { name: 'Opções', exact: true }).click();
+      await expect(page.locator('#configPanel')).toBeHidden();
+    });
+
+    await test.step('cenário preparado cruza a borda pelo loop e consome o prefetch real', async () => {
+      await expect.poll(() => streaming.some((event) => event.tag === 'GALAPAGO_PREFETCH'), {
+        message: 'O Worker real precisa responder e a montagem fatiada precisa concluir',
+        timeout: 90_000,
+      }).toBe(true);
+      await expect(page.locator('#debug')).toContainText('pref pronto');
+      expect(workers.some((url) => /prefetch_worker[^/]*\.js$/.test(new URL(url).pathname))).toBe(true);
+      const prepared = streaming.filter((event) => event.tag === 'GALAPAGO_PREFETCH').at(-1).data;
+      expect(Number.isFinite(prepared.workerMs)).toBe(true);
+      const origin = await page.evaluate(() => window.__GALAPAGO__.janela.origem);
+      expect(prepared.atual).toEqual(origin);
+      const dx = prepared.origem[0] - origin[0];
+      const dz = prepared.origem[1] - origin[1];
+      expect(Math.abs(dx) + Math.abs(dz)).toBe(16);
+
+      scenario = await page.evaluate(({ dx, dz }) => {
+        const g = window.__GALAPAGO__;
+        const axisX = dx !== 0;
+        const positive = (axisX ? dx : dz) > 0;
+        const indices = positive ? [61, 62, 63, 64, 65, 66] : [18, 17, 16, 15, 14, 13];
+        // Faixa de três células de largura, toda andável e na mesma cota:
+        // a estrada orgânica pode oscilar sem encontrar tronco ou falésia.
+        for (let row = 24; row <= 55; row++) {
+          const cell = (along, across = row) => axisX ? { x: along, y: across } : { x: across, y: along };
+          const height = g.mundo.altura(cell(indices[0]));
+          const cells = indices.flatMap((index) => [-1, 0, 1].map((offset) => cell(index, row + offset)));
+          if (!cells.every((c) => g.mundo.andavel(c, 'superficie') && g.mundo.altura(c) === height)) continue;
+          const start = g.mundo.centro(cell(indices[0]));
+          const end = g.mundo.centro(cell(indices.at(-1)));
+          if (!g.mundo.caminhoLivre(start, end, 'superficie')) continue;
+          if (g.corpo.emRota() || g.corpo.emInercia()) throw new Error('O cenário exige corpo parado');
+          g.corpo.pos = { ...start };
+          g.corpo.autonomia = 'parado';
+          g.corpo._autoEspera = 180;
+          return { start, end, row, height, origin: g.janela.origem, target: [g.origem.x + dx, g.origem.y + dz] };
+        }
+        throw new Error(`Não há corredor andável e plano para a borda (${dx}, ${dz}) da seed 42`);
+      }, { dx, dz });
+      expect(scenario.target).toEqual(prepared.origem);
+      // Espera o laço observar o reposicionamento; não chama o coordenador,
+      // gerente.aplicarPrevisto, cena.aplicar nem atualizarJanela.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await expect(page.locator('#debug')).toContainText('pref pronto');
+      expect(await page.evaluate(() => window.__GALAPAGO__.janela.origem)).toEqual(scenario.origin);
+      const command = await page.evaluate(({ start, end }) => {
+        const g = window.__GALAPAGO__;
+        const result = g.corpo.tracar([start, end], g.mundo, true, g.alvos);
+        g.corpo.finalizarRota(g.alvos);
+        return { result, route: g.corpo.emRota() };
+      }, scenario);
+      expect(command.result).toMatch(/^ok: rota/);
+      expect(command.route).toBe(true);
+      await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.janela.origem), {
+        message: 'Só os passos reais do corpo/main devem disparar a troca da janela',
+        timeout: 60_000,
+      }).toEqual(scenario.target);
+      await expect.poll(() => streaming.some((event) => event.tag === 'GALAPAGO_JANELA'
+        && event.data.prefetch === true
+        && event.data.origem.x === scenario.target[0]
+        && event.data.origem.y === scenario.target[1])).toBe(true);
+      expect(streaming.filter((event) => event.tag === 'GALAPAGO_JANELA').every((event) => event.data.prefetch === true)).toBe(true);
+      const worldPosition = await page.evaluate(() => {
+        const g = window.__GALAPAGO__;
+        return { x: g.origem.x + g.corpo.pos.x / 32, z: g.origem.y + g.corpo.pos.y / 32 };
+      });
+      const progress = dx !== 0
+        ? (worldPosition.x - (scenario.origin[0] + scenario.start.x / 32)) * Math.sign(dx)
+        : (worldPosition.z - (scenario.origin[1] + scenario.start.y / 32)) * Math.sign(dz);
+      expect(progress).toBeGreaterThan(2.5);
+      await assertRendered();
+    });
+
+    await test.step('arrasto real do mouse produz o traço do jogo', async () => {
+      const before = await page.evaluate(() => JSON.stringify(window.__GALAPAGO__.corpo.traco));
+      await page.mouse.move(130, 430);
+      await page.mouse.down();
+      try {
+        await page.mouse.move(280, 470, { steps: 16 });
+        await expect.poll(() => page.evaluate((before) => {
+          const g = window.__GALAPAGO__;
+          return g.corpo.traco.length >= 2 && JSON.stringify(g.corpo.traco) !== before && g.pathView.dots.count > 0;
+        }, before), { message: 'pointerdown/move → main.livePath → traço + pontos desenhados' }).toBe(true);
+      } finally {
+        await page.mouse.up();
+      }
+      await assertRendered();
+    });
+  } finally {
+    await Promise.all(consoleTasks);
+    const state = await page.evaluate(() => ({
+      loading: document.getElementById('loading')?.textContent,
+      debug: document.getElementById('debug')?.textContent,
+      contextLosses: window.__e2eContextLosses,
+      origin: window.__GALAPAGO__?.origem,
+    })).catch((error) => ({ unavailable: error.message }));
+    await testInfo.attach('browser-e-streaming', {
+      body: Buffer.from(JSON.stringify({ errors, consoleLog, streaming, workers, responses, scenario, state }, null, 2)),
+      contentType: 'application/json',
+    });
+    expect.soft(errors, 'Sem pageerror, console.error, falha HTTP/rede/módulo ou erro do Worker').toEqual([]);
+  }
+});
