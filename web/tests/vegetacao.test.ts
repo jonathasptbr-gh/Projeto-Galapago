@@ -306,13 +306,55 @@ describe('vegetação — semeio dos tufos', () => {
   });
 
   it('usa o canto do chão (origem) e cai na reserva quando ele falta', () => {
-    const m = mascaraGrama([',,,,']);
-    const base = semearTufos(m, 4, 1, { por_celula: 1 });
-    const deslocado = semearTufos(m, 4, 1, { por_celula: 1, origem: [0, 0] });
-    expect(base[0].x).toBeGreaterThanOrEqual(X0);
-    expect(deslocado[0].x).toBeGreaterThanOrEqual(0);
-    expect(deslocado[0].x).toBeLessThan(4);
-    expect(deslocado[0].x - base[0].x).toBeCloseTo(-X0, 6);
+    // Um gramado 6×6: o sorteio é da célula de MUNDO (2026-12-03), então a
+    // origem muda as posições E o sorteio; o que se prova é que os tufos caem
+    // no canto pedido (ou no da reserva, X0/Z0).
+    const m = mascaraGrama(Array.from({ length: 6 }, () => ',,,,,,'));
+    const base = semearTufos(m, 6, 6, { por_celula: 1 });
+    const deslocado = semearTufos(m, 6, 6, { por_celula: 1, origem: [0, 0] });
+    expect(base.length).toBeGreaterThan(0);
+    expect(deslocado.length).toBeGreaterThan(0);
+    for (const t of base) {
+      expect(t.x).toBeGreaterThanOrEqual(X0);
+      expect(t.x).toBeLessThan(X0 + 6);
+      expect(t.z).toBeGreaterThanOrEqual(Z0);
+      expect(t.z).toBeLessThan(Z0 + 6);
+    }
+    for (const t of deslocado) {
+      expect(t.x).toBeGreaterThanOrEqual(0);
+      expect(t.x).toBeLessThan(6);
+      expect(t.z).toBeGreaterThanOrEqual(0);
+      expect(t.z).toBeLessThan(6);
+    }
+  });
+
+  it('a mesma célula de MUNDO dá a mesma grama em janelas diferentes (2026-12-03)', () => {
+    // Duas janelas de grama sobrepostas: A cobre o mundo x 0..19, B cobre
+    // 8..27. No miolo comum (longe da beira de cada janela, onde a franja e os
+    // campos de borda dependem do que está fora), tufos, cartões e flores têm
+    // de ser idênticos — antes o sorteio era sequencial pela janela e nada batia.
+    const linhas = Array.from({ length: 12 }, () => ','.repeat(20));
+    const m = mascaraGrama(linhas);
+    const semear = (ox: number) => {
+      const cfg = { origem: [ox, 0] as [number, number] };
+      return {
+        tufos: semearTufos(m, 20, 12, cfg),
+        cartoes: semearCartoes(m, 20, 12, cfg),
+        flores: semearFlores(m, 20, 12, { origem: [ox, 0], por_celula: 1 }),
+      };
+    };
+    const a = semear(0);
+    const b = semear(8);
+    const miolo = (l: Array<{ x: number; z: number }>) =>
+      l
+        .filter((t) => t.x >= 12 && t.x < 16 && t.z >= 4 && t.z < 8)
+        .map((t) => `${t.x.toFixed(5)},${t.z.toFixed(5)}`)
+        .sort();
+    for (const k of ['tufos', 'cartoes', 'flores'] as const) {
+      const ma = miolo(a[k]);
+      expect(ma.length).toBeGreaterThan(0);
+      expect(miolo(b[k])).toEqual(ma);
+    }
   });
 });
 
@@ -699,9 +741,29 @@ describe('vegetação — campo de borda', () => {
       celulas.push(y === 10 ? ','.repeat(9) + 'p' + ','.repeat(10) : ','.repeat(20));
     }
     const m = mascaraGrama(celulas);
-    const campo = campoDensidade(m, 20, 20);
-    expect(densidadeEm(campo, X0 + 9.5, Z0 + 10.5)).toBeLessThan(0.2);
-    expect(densidadeEm(campo, X0 + 3.5, Z0 + 10.5)).toBeGreaterThan(0.95);
+    // Desde 2026-12-03 o ruído da borda é lido na amostra de MUNDO, então o
+    // valor exato no miolo do corredor muda com o lugar. A prova é em vários
+    // cantos: sempre bem abaixo do miolo da grama, e baixa em média (a rampa de
+    // distância manda; uma média de máscara daria ~2/3 em todo lugar).
+    const cantos: Array<[number, number]> = [
+      [X0, Z0],
+      [0, 0],
+      [16, 16],
+      [100, 37],
+      [-64, 48],
+      [7, -5],
+      [33, 90],
+      [-200, -12],
+    ];
+    let soma = 0;
+    for (const [ox, oz] of cantos) {
+      const c = campoDensidade(m, 20, 20, [ox, oz]);
+      const corredor = densidadeEm(c, ox + 9.5, oz + 10.5);
+      expect(corredor).toBeLessThan(0.75);
+      expect(densidadeEm(c, ox + 3.5, oz + 10.5)).toBeGreaterThan(0.95);
+      soma += corredor;
+    }
+    expect(soma / cantos.length).toBeLessThan(0.5);
 
     // E o semeio respeita: a trilha (símbolo `p`, bloqueado) não recebe nada,
     // enquanto a célula de grama do miolo continua cheia.
@@ -798,8 +860,7 @@ describe('vegetação — altura do plantio', () => {
     let rampa = 0;
     let chaoPlano = 0;
     let matrizErrada = 0;
-    for (const filho of grama.mesh.children) {
-      const malha = filho as THREE.InstancedMesh;
+    for (const malha of [...grama.camadas.cartoes, ...grama.camadas.tufos, ...grama.camadas.flores]) {
       for (let i = 0; i < malha.count; i++) {
         malha.getMatrixAt(i, m4);
         m4.decompose(pos, quat, esc);
@@ -831,7 +892,7 @@ describe('vegetação — altura do plantio', () => {
     const pos = new THREE.Vector3();
     const quat = new THREE.Quaternion();
     const esc = new THREE.Vector3();
-    const malha = grama.mesh.children[1] as THREE.InstancedMesh;
+    const malha = grama.camadas.tufos[0];
     let longeDeZero = 0;
     for (let i = 0; i < malha.count; i++) {
       malha.getMatrixAt(i, m4);
@@ -1095,17 +1156,18 @@ describe('vegetação — reserva e robustez', () => {
     expect(grama.uniforms.tSplat).toBe(chao.uniforms.tSplat);
     expect(grama.uniforms.tDetalhe).toBe(chao.uniforms.tDetalhe);
 
-    // TRÊS camadas, três draw calls: carpete, cerdas e flores.
+    // TRÊS camadas (carpete, cerdas e flores), uma malha por balde de 16×16.
     expect(grama.mesh.children.map((c) => c.name)).toEqual(['cartoes', 'tufos', 'flores']);
     expect(grama.cartoes).toBeGreaterThan(0);
     expect(grama.tufos).toBeGreaterThan(0);
-    const malhaCartoes = grama.mesh.children[0] as THREE.InstancedMesh;
-    const malhaTufos = grama.mesh.children[1] as THREE.InstancedMesh;
+    const malhaCartoes = grama.camadas.cartoes[0];
+    const malhaTufos = grama.camadas.tufos[0];
     expect(malhaCartoes.count).toBe(grama.cartoes);
     expect(malhaTufos.count).toBe(grama.tufos);
-    // Nada de culling por instância: a matriz é fixa e cobre o mapa inteiro.
-    expect(malhaCartoes.frustumCulled).toBe(false);
-    expect(malhaTufos.frustumCulled).toBe(false);
+    // Cada balde tem a sua esfera e a câmera descarta o que está fora da tela.
+    expect(malhaCartoes.frustumCulled).toBe(true);
+    expect(malhaTufos.frustumCulled).toBe(true);
+    expect(malhaCartoes.boundingSphere).not.toBeNull();
 
     // O cartão carrega a textura de lâminas gerada em código, com alphaTest
     // (sem `transparent`: nada de ordenar 52 mil instâncias por quadro).
@@ -1134,7 +1196,7 @@ describe('vegetação — reserva e robustez', () => {
     };
     const shCartao = patch(matCartao);
     const shCerda = patch(malhaTufos.material as THREE.Material);
-    const shFlor = patch((grama.mesh.children[2] as THREE.InstancedMesh).material as THREE.Material);
+    const shFlor = patch(grama.camadas.flores[0].material as THREE.Material);
     for (const sh of [shCartao, shCerda, shFlor]) {
       expect(sh.fragmentShader).toContain('normal = normalize(vNormalCima)');
       expect(sh.vertexShader).toContain('vec4(0.0, 1.0, 0.0, 0.0)');

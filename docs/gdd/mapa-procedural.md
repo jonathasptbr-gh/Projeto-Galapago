@@ -91,7 +91,11 @@ Três números que mudam o desenho:
 3. **Grama tem teto de 40 mil tufos** e 100 mil cartões
    ([`vegetacao.ts:123`](../../web/src/sim/vegetacao.ts)). A 12 tufos por
    célula, isso são ~3,3 mil células de grama — **a janela ativa manda no
-   tamanho do mundo visível**, não o contrário.
+   tamanho do mundo visível**, não o contrário. *Estado 2026-12-03:* por
+   decisão do operador, o jogo semeia na densidade de projeto, sem esse teto
+   (`instanciarGramaDoJogo` em [`preparo.ts`](../../web/src/sim/mapa/preparo.ts)).
+   O sorteio passou a ser por célula de mundo, e o desenho passou a ser por
+   balde de 16×16 com descarte pela câmera.
 
 ## 2. Objetivo, requisitos e não-objetivos
 

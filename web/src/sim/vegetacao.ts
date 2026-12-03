@@ -684,16 +684,22 @@ export function campoDensidade(
     }
   }
   alisarBox(base, w, h);
+  // O ruído da borda é lido na amostra de MUNDO (2026-12-03): na amostra local
+  // a mesma margem de gramado se desenhava diferente em cada janela.
+  const amostraX0 = Math.round(origem[0] * escala);
+  const amostraZ0 = Math.round(origem[1] * escala);
   for (let y = 0; y < h; y++) {
+    const wy = y + amostraZ0;
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
+      const wx = x + amostraX0;
       // Três oitavas: a LARGA (≈3 células) faz enseadas e pontas, a de 0,75
       // célula desmancha a linha da máscara e a fina (0,35) quebra as retas
       // longas que o operador via como borda retangular.
       const ruido =
-        ruidoValor(x * 0.12 + 5, y * 0.12 + 11) * 0.55 +
-        ruidoValor(x, y) * 0.30 +
-        ruidoValor(x * 2 + 17, y * 2 + 31) * 0.15;
+        ruidoValor(wx * 0.12 + 5, wy * 0.12 + 11) * 0.55 +
+        ruidoValor(wx, wy) * 0.30 +
+        ruidoValor(wx * 2 + 17, wy * 2 + 31) * 0.15;
       // O ruído vale só na TRANSIÇÃO: no miolo (base 1) ele zera, para a
       // densidade continuar 1 e a moita não ficar esburacada.
       const limiar = base[i] + ruido * AMPLITUDE_RUIDO * (1 - base[i]);
@@ -949,6 +955,28 @@ function sorteio(semente: number): () => number {
   };
 }
 
+/**
+ * GRAMA ANCORADA NO MUNDO (2026-12-03). Antes as três camadas puxavam UM
+ * sorteio sequencial pela ordem das células da janela, e a moita usava a
+ * célula LOCAL: duas janelas vizinhas davam grama diferente no mesmo lugar, e
+ * a cada troca de janela toda a grama da tela era trocada por outra. Agora
+ * cada célula de MUNDO tem o seu sorteio (semente = hash da célula + sal da
+ * camada): a mesma célula dá os mesmos tufos, cartões e flores em qualquer
+ * janela ou chunk que a contenha.
+ */
+export function sementeDaCelula(x: number, y: number, sal: number): number {
+  let h =
+    Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(sal | 0, 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** Sais das três camadas (as camadas não repetem o sorteio umas das outras). */
+const SAL_TUFOS = SEMENTE;
+const SAL_CARTOES = SEMENTE + 3557;
+const SAL_FLORES = SEMENTE + 977;
+
 /** Jitter dentro da célula (as flores continuam plantadas na célula). */
 function jitter(r: () => number): number {
   return JITTER_MIN + r() * (JITTER_MAX - JITTER_MIN);
@@ -966,7 +994,7 @@ function hashDeCelula(x: number, y: number): number {
 }
 
 /**
- * Densidade 0..1 da célula, interpolada com smoothstep entre os cantos de uma
+ * Densidade 0..1 da célula DE MUNDO, interpolada com smoothstep entre os cantos de uma
  * quadra de `BLOCO_DENSIDADE` células — é isso que dá a MOITA (a célula puxa a
  * densidade das vizinhas, sem xadrez). O ganho de 1,6 espalha o miolo do ruído
  * (0,5) para os extremos; sem ele quase toda célula cairia na média.
@@ -1090,17 +1118,20 @@ export function semearTufos(
   const interior = extras.interior ?? campoInterior(mascara, largura, altura, [x0, z0]);
   const agua = extras.agua;
   const out: Tufo[] = [];
-  const r = sorteio(SEMENTE);
   for (const k of celulas) {
     const cx = k % largura;
     const cy = Math.floor(k / largura);
+    const wx = x0 + cx;
+    const wz = z0 + cy;
+    // Sorteio da CÉLULA DE MUNDO (ver `sementeDaCelula`).
+    const r = sorteio(sementeDaCelula(wx, wz, SAL_TUFOS));
     // Contagem inversa da ÁREA: o tufo da orla encolhe para f e é repetido
     // 1/f² vezes. Nada de chance — o preenchimento fica constante.
-    const interiorCel = interiorEm(interior, x0 + cx + 0.5, z0 + cy + 0.5);
+    const interiorCel = interiorEm(interior, wx + 0.5, wz + 0.5);
     const fCel = fatorOrla(interiorCel);
-    const quantos = Math.round((tufosDaCelula(cx, cy, por) * SOBREAMOSTRA) / (fCel * fCel));
+    const quantos = Math.round((tufosDaCelula(wx, wz, por) * SOBREAMOSTRA) / (fCel * fCel));
     // Moita: a célula densa é a mais alta; o `sorte` por tufo ainda varia.
-    const moita = densidadeDaCelula(cx, cy);
+    const moita = densidadeDaCelula(wx, wz);
     for (let i = 0; i < quantos; i++) {
       // Os sorteios acontecem SEMPRE, mesmo para o candidato rejeitado: a
       // sequência não depende do campo nem do bloqueio.
@@ -1158,16 +1189,18 @@ export function semearCartoes(
   const interior = extras.interior ?? campoInterior(mascara, largura, altura, [x0, z0]);
   const agua = extras.agua;
   const out: Cartao[] = [];
-  // Semente própria: o carpete não repete o sorteio das cerdas (senão as duas
-  // camadas ficariam alinhadas, e o olho vê a grade).
-  const r = sorteio(SEMENTE + 3557);
   for (const k of celulas) {
     const cx = k % largura;
     const cy = Math.floor(k / largura);
-    const interiorCel = interiorEm(interior, x0 + cx + 0.5, z0 + cy + 0.5);
+    const wx = x0 + cx;
+    const wz = z0 + cy;
+    // Sal próprio: o carpete não repete o sorteio das cerdas (senão as duas
+    // camadas ficariam alinhadas, e o olho vê a grade).
+    const r = sorteio(sementeDaCelula(wx, wz, SAL_CARTOES));
+    const interiorCel = interiorEm(interior, wx + 0.5, wz + 0.5);
     const fCel = fatorOrla(interiorCel);
-    const quantos = Math.round((cartoesDaCelula(cx, cy, por) * SOBREAMOSTRA) / (fCel * fCel));
-    const moita = densidadeDaCelula(cx, cy);
+    const quantos = Math.round((cartoesDaCelula(wx, wz, por) * SOBREAMOSTRA) / (fCel * fCel));
+    const moita = densidadeDaCelula(wx, wz);
     for (let i = 0; i < quantos; i++) {
       const jx = candidato(r);
       const jz = candidato(r);
@@ -1214,13 +1247,12 @@ export function semearFlores(
   if (!por || !celulas.length || !teto) return out;
 
   const passo = Math.max(1, Math.ceil((celulas.length * por) / teto));
-  const r = sorteio(SEMENTE + 977);
   let n = 0;
   for (const k of celulas) {
     const cx = k % largura;
     const cy = Math.floor(k / largura);
-    // Seis sorteios por célula, sempre na mesma ordem: a decisão de florar não
-    // desalinha a sequência (o mesmo mapa dá sempre as mesmas flores).
+    // Sorteio da célula de MUNDO: a mesma flor em qualquer janela/chunk.
+    const r = sorteio(sementeDaCelula(x0 + cx, z0 + cy, SAL_FLORES));
     const sorte = r();
     const jx = jitter(r);
     const jz = jitter(r);

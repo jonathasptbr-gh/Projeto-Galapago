@@ -225,7 +225,8 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
 
     // Os buffers que atravessam o Worker são todos buffers reais.
     const buffers = buffersDePreparo(dados);
-    expect(buffers.length).toBe(10);
+    // 10 de dados + os 5 dos baldes da grama (cortes das 3 camadas e yMin/yMax).
+    expect(buffers.length).toBe(15);
     for (const b of buffers) expect(b.byteLength).toBeGreaterThan(0);
   });
 
@@ -274,8 +275,8 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     const chaoMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const chao = criarChao(chaoMat, superficieJson);
     const grama = criarGrama(celulas, chao.uniforms, superficieJson);
-    const malhaCartoes = grama.mesh.children[0] as THREE.InstancedMesh;
-    const malhaTufos = grama.mesh.children[1] as THREE.InstancedMesh;
+    const malhaCartoes = grama.camadas.cartoes[0];
+    const malhaTufos = grama.camadas.tufos[0];
 
     // O mesmo canto do chão: é ele que ancora máscara e matrizes no mundo.
     const origem = chao.uniforms.uChaoOrigem.value as THREE.Vector2;

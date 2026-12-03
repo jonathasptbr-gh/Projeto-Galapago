@@ -61,8 +61,8 @@ function gramaDaCena(nuvens?: ReturnType<typeof criarNuvens>) {
   const chaoMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const chao = criarChao(chaoMat, superficieJson);
   const grama = criarGrama(mapaDeGrama(), chao.uniforms, superficieJson, nuvens);
-  const malhaCartoes = grama.mesh.children[0] as THREE.InstancedMesh;
-  const malhaTufos = grama.mesh.children[1] as THREE.InstancedMesh;
+  const malhaCartoes = grama.camadas.cartoes[0];
+  const malhaTufos = grama.camadas.tufos[0];
   return { chao, chaoMat, grama, malhaCartoes, malhaTufos };
 }
 
@@ -126,8 +126,8 @@ describe('grama — orla encolhida no desenho', () => {
     const chaoMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const chao = criarChao(chaoMat, superficieJson);
     const grama = criarGrama(mapaComPedra(), chao.uniforms, superficieJson);
-    const malhaCartoes = grama.mesh.children[0] as THREE.InstancedMesh;
-    const malhaTufos = grama.mesh.children[1] as THREE.InstancedMesh;
+    const malhaCartoes = grama.camadas.cartoes[0];
+    const malhaTufos = grama.camadas.tufos[0];
     const m = new THREE.Matrix4();
     const p = new THREE.Vector3();
     const q = new THREE.Quaternion();

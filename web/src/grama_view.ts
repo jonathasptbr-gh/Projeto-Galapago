@@ -85,9 +85,22 @@ import {
 /** Os uniforms que o chão publica (o mesmo objeto, não uma cópia). */
 export type ChaoUniforms = Record<string, THREE.IUniform>;
 
+/** As malhas de cada camada, uma por balde de 16×16 células (ver `BaldesGrama`). */
+export interface CamadasGrama {
+  cartoes: THREE.InstancedMesh[];
+  tufos: THREE.InstancedMesh[];
+  flores: THREE.InstancedMesh[];
+}
+
 export interface Grama {
-  /** Grupo com os três `InstancedMesh` (cartões, cerdas e flores). */
+  /**
+   * Grupo com três subgrupos (`cartoes`, `tufos`, `flores`); cada um tem um
+   * `InstancedMesh` por balde de 16×16 células com instâncias, com a caixa do
+   * balde: a câmera descarta o que está fora da tela (2026-12-03).
+   */
   mesh: THREE.Object3D;
+  /** As mesmas malhas do `mesh`, por camada, na ordem dos baldes. */
+  camadas: CamadasGrama;
   /** R8 46×62 (ou o tamanho do mapa), Nearest, `flipY = false`. */
   mascara: THREE.DataTexture;
   /** Liga/desliga flor e troca a paleta da estação. */
@@ -110,6 +123,15 @@ export interface Grama {
    */
   dispose(): void;
 }
+
+/**
+ * Folga (unidades) da esfera de cada balde: a instância nasce até 0,6 célula
+ * fora da sua célula (franja), o cartão tem meia largura de até ~0,7 e o
+ * vento/pegada deslocam a ponta — 1,5 cobre tudo com sobra.
+ */
+const FOLGA_BALDE = 1.5;
+/** Altura máxima de uma instância acima do plantio (cartão alto + inclinação). */
+const ALTURA_MAX_INSTANCIA = 1.2;
 
 /** Hash GLSL 2D (o mesmo de `chao_view.ts`/`folhagem_view.ts`). */
 const HASH_GLSL = `float hashGrama(vec2 p) {
@@ -773,35 +795,85 @@ export function criarSistemaGrama(
     const grupo = new THREE.Group();
     grupo.name = 'grama';
 
-    const malhaCartoes = new THREE.InstancedMesh(geoCartoes, matCartao, Math.max(1, lote.cartoes));
-    malhaCartoes.count = lote.cartoes;
-    malhaCartoes.name = 'cartoes';
-    malhaCartoes.castShadow = false;
-    // Recebe sol/árvore/objeto e a sombra de nuvem; não projeta (custo/alfa).
-    malhaCartoes.receiveShadow = true;
-    // As posições são fixas e o conjunto cobre o mapa inteiro: o culling por
-    // instância só gastaria CPU e erraria (a matriz não sai do lugar).
-    malhaCartoes.frustumCulled = false;
-    malhaCartoes.instanceMatrix = new THREE.InstancedBufferAttribute(lote.matrizesCartoes, 16);
-    grupo.add(malhaCartoes);
-
-    const malhaTufos = new THREE.InstancedMesh(geoTufos, matGrama, Math.max(1, lote.tufos));
-    malhaTufos.count = lote.tufos;
-    malhaTufos.name = 'tufos';
-    malhaTufos.castShadow = false;
-    malhaTufos.receiveShadow = true;
-    malhaTufos.frustumCulled = false;
-    malhaTufos.instanceMatrix = new THREE.InstancedBufferAttribute(lote.matrizesTufos, 16);
-    grupo.add(malhaTufos);
-
-    const malhaFlores = new THREE.InstancedMesh(geoFlores, matFlor, Math.max(1, lote.flores));
-    malhaFlores.count = lote.flores;
-    malhaFlores.name = 'flores';
-    malhaFlores.castShadow = false;
-    malhaFlores.receiveShadow = false;
-    malhaFlores.frustumCulled = false;
-    malhaFlores.instanceMatrix = new THREE.InstancedBufferAttribute(lote.matrizesFlores, 16);
-    grupo.add(malhaFlores);
+    // UMA MALHA POR BALDE (2026-12-03): antes eram três malhas do tamanho da
+    // janela com `frustumCulled = false` — as ~140 mil instâncias eram
+    // desenhadas em todo quadro, e a câmera ortográfica vê uma fração da janela.
+    // Agora cada balde de 16×16 células tem a sua esfera (folga para o cartão,
+    // o vento e a pegada) e o three descarta os que estão fora da tela.
+    const { baldes } = lote;
+    const esfera = (b: number): THREE.Sphere => {
+      const bx = b % baldes.colunas;
+      const bz = Math.floor(b / baldes.colunas);
+      const meio = baldes.lado / 2;
+      const yMin = baldes.yMin[b];
+      const yMax = baldes.yMax[b] + ALTURA_MAX_INSTANCIA;
+      const centro = new THREE.Vector3(
+        campos.origem[0] + bx * baldes.lado + meio,
+        (yMin + yMax) / 2,
+        campos.origem[1] + bz * baldes.lado + meio
+      );
+      const horizontal = meio + FOLGA_BALDE;
+      const vertical = (yMax - yMin) / 2 + FOLGA_BALDE;
+      return new THREE.Sphere(centro, Math.sqrt(2 * horizontal * horizontal + vertical * vertical));
+    };
+    const camada = (
+      nome: 'cartoes' | 'tufos' | 'flores',
+      geo: THREE.BufferGeometry,
+      mat: THREE.Material,
+      matrizes: Float32Array,
+      cortes: Uint32Array,
+      recebeSombra: boolean
+    ): { grupo: THREE.Group; malhas: THREE.InstancedMesh[] } => {
+      const sub = new THREE.Group();
+      sub.name = nome;
+      const malhas: THREE.InstancedMesh[] = [];
+      for (let b = 0; b + 1 < cortes.length; b++) {
+        const inicio = cortes[b];
+        const fim = cortes[b + 1];
+        if (fim <= inicio) continue;
+        const n = fim - inicio;
+        const malha = new THREE.InstancedMesh(geo, mat, n);
+        malha.count = n;
+        malha.name = `${nome}:${b}`;
+        malha.castShadow = false;
+        // Cartão e cerda recebem sol/árvore/objeto e a sombra de nuvem; não
+        // projetam (custo/alfa). A flor não recebe.
+        malha.receiveShadow = recebeSombra;
+        // A vista do mesmo buffer (sem cópia): cada malha sobe só o seu trecho.
+        malha.instanceMatrix = new THREE.InstancedBufferAttribute(
+          matrizes.subarray(inicio * 16, fim * 16),
+          16
+        );
+        malha.boundingSphere = esfera(b);
+        malha.frustumCulled = true;
+        sub.add(malha);
+        malhas.push(malha);
+      }
+      grupo.add(sub);
+      return { grupo: sub, malhas };
+    };
+    const cartoes = camada(
+      'cartoes',
+      geoCartoes,
+      matCartao,
+      lote.matrizesCartoes,
+      baldes.cortesCartoes,
+      true
+    );
+    const tufos = camada('tufos', geoTufos, matGrama, lote.matrizesTufos, baldes.cortesTufos, true);
+    const flores = camada(
+      'flores',
+      geoFlores,
+      matFlor,
+      lote.matrizesFlores,
+      baldes.cortesFlores,
+      false
+    );
+    const camadas: CamadasGrama = {
+      cartoes: cartoes.malhas,
+      tufos: tufos.malhas,
+      flores: flores.malhas,
+    };
 
     // --- atualização -------------------------------------------------------
 
@@ -830,13 +902,12 @@ export function criarSistemaGrama(
       // Geometria/materiais/textura são do SISTEMA (a cena inteira); aqui só
       // a máscara e os buffers de instância desta janela morrem.
       mascara.dispose();
-      malhaCartoes.dispose();
-      malhaTufos.dispose();
-      malhaFlores.dispose();
+      for (const malha of [...camadas.cartoes, ...camadas.tufos, ...camadas.flores]) malha.dispose();
     };
 
     return {
       mesh: grupo,
+      camadas,
       mascara,
       atualizar,
       uniforms,

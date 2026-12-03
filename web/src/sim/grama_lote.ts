@@ -66,6 +66,29 @@ export interface CamposGrama {
   alturaCampo: Campo;
 }
 
+/** Lado do balde de desenho da grama, em células (o mesmo do chunk do mapa). */
+export const LADO_BALDE_GRAMA = 16;
+
+/**
+ * BALDES (2026-12-03): as instâncias de cada camada vêm ORDENADAS por balde
+ * de `LADO_BALDE_GRAMA` células, para a cena desenhar uma malha por balde com
+ * a sua caixa — a câmera descarta o que está fora da tela. Antes as três
+ * camadas eram três malhas do tamanho da janela, desenhadas inteiras sempre.
+ *
+ * `cortesX[b]..cortesX[b+1]` são as instâncias do balde `b = bz * colunas + bx`
+ * na camada X; `yMin[b]`/`yMax[b]` cobrem a altura de plantio das três.
+ */
+export interface BaldesGrama {
+  colunas: number;
+  linhas: number;
+  lado: number;
+  cortesCartoes: Uint32Array;
+  cortesTufos: Uint32Array;
+  cortesFlores: Uint32Array;
+  yMin: Float32Array;
+  yMax: Float32Array;
+}
+
 /** Quatro buffers de matriz (n × 16) e as contagens de cada camada. */
 export interface LoteGrama {
   matrizesCartoes: Float32Array;
@@ -74,6 +97,55 @@ export interface LoteGrama {
   tufos: number;
   matrizesFlores: Float32Array;
   flores: number;
+  baldes: BaldesGrama;
+}
+
+/** Opções do semeio. */
+export interface OpcoesInstanciar {
+  /**
+   * Sem o teto de orçamento da janela (2026-12-03, decisão do operador): a
+   * densidade de projeto em todo lugar. O teto espaçava a lista da JANELA
+   * inteira, então a mesma área tinha grama diferente em janelas diferentes.
+   * O custo é pago pelo descarte por balde (a câmera vê uma fração da janela).
+   */
+  semTeto?: boolean;
+}
+
+/** Teto que, na prática, não corta: finito, porque o cfg só aceita finito. */
+const SEM_TETO = 2 ** 31 - 1;
+
+/**
+ * Reordena as matrizes (n × 16) por balde, estável, e devolve os cortes.
+ * `baldeDe` recebe x, z de MUNDO da instância.
+ */
+function ordenarPorBalde(
+  matrizes: Float32Array,
+  n: number,
+  nb: number,
+  baldeDe: (x: number, z: number) => number,
+  yMin: Float32Array,
+  yMax: Float32Array
+): { matrizes: Float32Array; cortes: Uint32Array } {
+  const balde = new Uint32Array(n);
+  const contagem = new Uint32Array(nb + 1);
+  for (let i = 0; i < n; i++) {
+    const o = i * 16;
+    const b = baldeDe(matrizes[o + 12], matrizes[o + 14]);
+    balde[i] = b;
+    contagem[b + 1]++;
+    const y = matrizes[o + 13];
+    if (y < yMin[b]) yMin[b] = y;
+    if (y > yMax[b]) yMax[b] = y;
+  }
+  for (let b = 0; b < nb; b++) contagem[b + 1] += contagem[b];
+  const cortes = contagem.slice();
+  const saida = new Float32Array(n * 16);
+  const cursor = contagem.slice(0, nb);
+  for (let i = 0; i < n; i++) {
+    const destino = cursor[balde[i]]++;
+    saida.set(matrizes.subarray(i * 16, i * 16 + 16), destino * 16);
+  }
+  return { matrizes: saida, cortes };
 }
 
 /** Opções do preparo dos campos (o necessário para semear no piso certo). */
@@ -150,12 +222,21 @@ function compor(
  * `criarGrama` (a ordem dos elementos e a semente são as mesmas), só que sem
  * `InstancedMesh` — o desenho só copia o buffer.
  */
-export function instanciarGrama(campos: CamposGrama, cfg: unknown): LoteGrama {
+export function instanciarGrama(
+  campos: CamposGrama,
+  cfg: unknown,
+  opcoes: OpcoesInstanciar = {}
+): LoteGrama {
   const g = lerGrama(cfg);
   const f = lerFlor(cfg);
   const origem = campos.origem;
   g.origem = origem;
   f.origem = origem;
+  if (opcoes.semTeto) {
+    g.limite = SEM_TETO;
+    g.limite_cartoes = SEM_TETO;
+    f.limite = SEM_TETO;
+  }
 
   const extras = {
     densidade: campos.densidade,
@@ -217,12 +298,44 @@ export function instanciarGrama(campos: CamposGrama, cfg: unknown): LoteGrama {
     compor(matrizesFlores, i, fl.x, plantarEm(fl.x, fl.z), fl.z, fl.giro, s, s, s);
   }
 
+  // --- baldes de desenho ----------------------------------------------------
+  const lado = LADO_BALDE_GRAMA;
+  const colunas = Math.max(1, Math.ceil(campos.largura / lado));
+  const linhas = Math.max(1, Math.ceil(campos.altura / lado));
+  const nb = colunas * linhas;
+  const baldeDe = (x: number, z: number): number => {
+    const bx = Math.min(colunas - 1, Math.max(0, Math.floor((x - origem[0]) / lado)));
+    const bz = Math.min(linhas - 1, Math.max(0, Math.floor((z - origem[1]) / lado)));
+    return bz * colunas + bx;
+  };
+  const yMin = new Float32Array(nb).fill(Infinity);
+  const yMax = new Float32Array(nb).fill(-Infinity);
+  const c = ordenarPorBalde(matrizesCartoes, cartoes.length, nb, baldeDe, yMin, yMax);
+  const t = ordenarPorBalde(matrizesTufos, tufos.length, nb, baldeDe, yMin, yMax);
+  const fl = ordenarPorBalde(matrizesFlores, flores.length, nb, baldeDe, yMin, yMax);
+  for (let b = 0; b < nb; b++) {
+    if (yMin[b] > yMax[b]) {
+      yMin[b] = 0;
+      yMax[b] = 0;
+    }
+  }
+
   return {
-    matrizesCartoes,
+    matrizesCartoes: c.matrizes,
     cartoes: cartoes.length,
-    matrizesTufos,
+    matrizesTufos: t.matrizes,
     tufos: tufos.length,
-    matrizesFlores,
+    matrizesFlores: fl.matrizes,
     flores: flores.length,
+    baldes: {
+      colunas,
+      linhas,
+      lado,
+      cortesCartoes: c.cortes,
+      cortesTufos: t.cortes,
+      cortesFlores: fl.cortes,
+      yMin,
+      yMax,
+    },
   };
 }

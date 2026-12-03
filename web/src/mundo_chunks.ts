@@ -67,9 +67,9 @@ import {
   DENSIDADE_ARVORES_JOGO,
   DENSIDADE_SUB_BOSQUE_JOGO,
   Y_NIVEL_1_JOGO,
+  instanciarGramaDoJogo,
 } from './sim/mapa/preparo';
 import {
-  instanciarGrama,
   prepararCamposGrama,
   type CamposGrama,
   type LoteGrama,
@@ -1045,7 +1045,7 @@ export async function construirCenaJanela(
         yNivel1: Y_NIVEL_1,
         niveis: novoMapa.alturas,
       });
-    const lote = instanciarGrama(campos, superficieJson);
+    const lote = instanciarGramaDoJogo(campos);
     const prep = criarConteudo(novoMapa, novoMundo, {
       vegetacao: dadosVegetacao,
       campos,

@@ -65,6 +65,14 @@ export interface DadosJanelaPreparados {
   ms: TempoPreparo;
 }
 
+/**
+ * A grama do JOGO: densidade de projeto, sem o teto por janela (decisão do
+ * operador, 2026-12-03). O Worker e o caminho síncrono usam esta mesma porta.
+ */
+export function instanciarGramaDoJogo(campos: CamposGrama): LoteGrama {
+  return instanciarGrama(campos, superficieJson, { semTeto: true });
+}
+
 /** Tudo o que uma janela precisa antes de virar cena (puro e determinístico). */
 export function prepararJanela(
   origemX: number,
@@ -82,7 +90,7 @@ export function prepararJanela(
     niveis: mapa.alturas,
   });
   const tCampos = performance.now();
-  const grama = instanciarGrama(campos, superficieJson);
+  const grama = instanciarGramaDoJogo(campos);
   const tGrama = performance.now();
   return {
     mapa,
@@ -116,5 +124,10 @@ export function buffersDePreparo(dados: DadosJanelaPreparados): ArrayBuffer[] {
   add(dados.grama.matrizesCartoes);
   add(dados.grama.matrizesTufos);
   add(dados.grama.matrizesFlores);
+  add(dados.grama.baldes.cortesCartoes);
+  add(dados.grama.baldes.cortesTufos);
+  add(dados.grama.baldes.cortesFlores);
+  add(dados.grama.baldes.yMin);
+  add(dados.grama.baldes.yMax);
   return out;
 }
