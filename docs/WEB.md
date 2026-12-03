@@ -104,18 +104,48 @@ move o corpo e aplica a troca: exige origem nova e log `GALAPAGO_JANELA` com
 `prefetch=true`. Não chama diretamente coordenador, `atualizarJanela`,
 `aplicarPrevisto` ou `cena.aplicar`, nem substitui Worker/render/simulação.
 
-**Prova local limitada (2026-12-02):** sintaxe, listagem e gate Node/build;
-execução integral do smoke pendente do CI Ubuntu x86. Probe anterior no
-telefone/proot com Chromium 1255 + SwiftShader falhou antes do boot em
-`OES_packed_depth_stencil support is required`. É limitação do WebGL local,
-não prova de bug do jogo; não há skip, tolerância ao erro ou workaround no
-CI para escondê-la. Mesmo um smoke verde não aprova estética/qualidade visual
-nem desempenho no aparelho, e não cobre save/cache offline ou todos os gestos.
+**Prova (2026-12-02):** smoke completo aprovado no CI Ubuntu x86
+([run 70](https://github.com/jonathasptbr-gh/Projeto-Galapago/actions/runs/47015124123),
+SHA `5ff0395`, servido pelo site). Localmente há gate Node/build, sintaxe e
+listagem; o probe no telefone/proot com Chromium 1255 + SwiftShader falhou
+antes do boot em `OES_packed_depth_stencil support is required`. É limitação
+do WebGL local; não há skip ou tolerância no CI para escondê-la. Smoke verde
+não aprova estética/qualidade visual nem desempenho no aparelho, e não cobre
+save ou todos os gestos. Atualização/offline tem o teste PWA separado abaixo.
 
 Na falha, Playwright conserva screenshot, trace e diagnóstico de console/rede/
 streaming em `web/test-results/` e relatório em `web/playwright-report/`
 (ignorados pelo Git); o CI publica essas evidências por 7 dias. O teste roda
 antes de qualquer upload/deploy do build; falha bloqueia a publicação.
+
+## PWA — atualização e offline (B4)
+
+O [build](<../web/build/service_worker.ts>) carimba o [service worker](<../web/public/sw.js>)
+com hash dos bytes do código **e** dos assets públicos (flora/modelo/ícones).
+Cada revisão tem seu próprio cache; a instalação só termina após obter a
+cópia offline completa. Bundles de nome hasheado usam cache primeiro; HTML,
+dados, modelo e demais URLs estáveis usam rede primeiro, com reserva offline.
+Respostas HTTP de erro não substituem uma cópia boa. O carimbo SHA do CI
+continua separado deste hash de conteúdo.
+
+**Sem interromper partida:** não forçar ativação nem recarregar uma aba em
+uso. Fechar todas as abas/janelas/PWA antigas e reabrir conectado permite
+ativar a versão nova. Na primeira atualização a partir do cache antigo,
+esse fechamento também é necessário. Só então os caches Galápago anteriores
+são removidos; caches de outros projetos, preferências e dados locais não
+são apagados. Offline mantém a última versão instalada por completo.
+
+O [teste PWA](<../web/e2e/pwa.spec.mjs>) roda com Service Worker/CacheStorage
+reais e um servidor fixture sob subpasta, sem WebGL: A offline → rede B →
+instalação B aguardando fechar A → B offline; confere dados, modelo, bundle
+e preservação de cache alheio. O [teste do build](<../web/tests/service_worker_build.test.ts>)
+prova que mudar dado/modelo/código muda o hash e confere o manifest. A fixture
+não é uma aprovação visual nem substitui conferir a instalação no aparelho.
+
+```bash
+cd web
+pnpm run test:e2e -- e2e/pwa.spec.mjs   # também executável no proot sem WebGL
+```
 
 ## Publicação
 

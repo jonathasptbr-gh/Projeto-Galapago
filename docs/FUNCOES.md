@@ -147,7 +147,7 @@ verde não substitui aceite visual nem medição no aparelho.
 | função | o que o jogador vê | onde | prova atual | lacuna |
 |---|---|---|---|---|
 | Manifest | instalável, tela cheia, retrato, ícones 192/512 | [manifest](<../web/public/manifest.webmanifest>) | sem teste | — |
-| Service worker | funciona offline depois da 1ª visita (só no build) | [sw.js](<../web/public/sw.js>) | sem teste | cache fixo `galapago-port-v1`, cache-primeiro sem invalidação: `flora.json`, `Lobo.glb`, ícones e manifest não se atualizam após deploy; o cache só cresce |
+| Service worker | cópia offline completa por build; dados/modelo pela rede com reserva local; atualização após fechar as abas antigas | [sw.js](<../web/public/sw.js>), [carimbo](<../web/build/service_worker.ts>) | [hash/manifest](<../web/tests/service_worker_build.test.ts>); [PWA real](<../web/e2e/pwa.spec.mjs>) com fixture A→B, dados/modelo, offline e preservação de cache alheio | fixture PWA não valida a imagem do jogo; instalação real no aparelho ainda depende de revisão |
 | `jogo-chunks.html` | protótipo F5: lobo com setas/WASD | [jogo-chunks](<../web/jogo-chunks.html>), [andarilho](<../web/src/sim/mapa/andarilho.ts>) | [andarilho.test](<../web/tests/andarilho.test.ts>) | só no `pnpm dev`: o build publica apenas `index.html` |
 | `debug-mapa.html` | mapa 2D por bioma, setas e "terra" | [debug-mapa](<../web/debug-mapa.html>) | — | idem |
 | `terreno.html` | terreno 3D por chunk | [terreno](<../web/terreno.html>), mapa_view | mapa_view.test | idem |
@@ -181,7 +181,7 @@ vegetacao.test, grama.test, superficie.test e agua.test.
   autoqualidade das partículas ainda lê o fps do `dt` grampeado
   (`fpsGrampeadoAuto` em main) até o lote B3. A fiação em main (1º quadro,
   `visibilitychange`) não tem teste.
-- **Service worker**: estratégia de cache e atualização (§10).
+- **Service worker**: B4 tem prova real de atualização/offline em fixture (§10); confirmar a instalação PWA no aparelho.
 - **Câmera automática e foco adiantado** só em main.
 - **Worker**: carregamento do módulo no build, transferência de buffers,
   falha → só fallback síncrono.
@@ -198,7 +198,7 @@ vegetacao.test, grama.test, superficie.test e agua.test.
 3. `pointercancel` tratado como soltar: pode disparar tiro ou fechar rota.
 4. Autoqualidade das partículas ainda com o fps do `dt` grampeado (superestima
    em engasgo) até o lote B3; a medição do HUD/painel/relatório já é real.
-5. Service worker sem versão: assets não hasheados ficam velhos após deploy.
+5. Cache sem versão corrigido no B4; prova de atualização/offline automatizada, instalação real no aparelho ainda pendente.
 6. Poças/depósitos de água sem desenho no jogo.
 7. Câmera automática, foco adiantado e mola sem teste; câmera do jogo com
    números fixos fora de `camera3d.json`.
