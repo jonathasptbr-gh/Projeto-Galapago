@@ -1037,6 +1037,8 @@ evita `Math.sin`, que não é bit-idêntico entre motores.
 ## 15. Relações
 
 - [`mapa.md`](mapa.md) — o contrato do mapa atual (camadas, câmera, riacho).
+- [`relevo-organico.md`](relevo-organico.md) — estudo de 2026-12-03: altura
+  contínua, fronteiras orgânicas e o campo de níveis (retoma §6.3, §6.4 e §8).
 - [`../CONCEITO.md`](../CONCEITO.md) — o mundo simulado e o tom do Capítulo 1.
 - [`../ARTE.md`](../ARTE.md) — low-poly, cores vivas, sem contorno.
 - [`../ARQUITETURA.md`](../ARQUITETURA.md) — as duas camadas e o determinismo.

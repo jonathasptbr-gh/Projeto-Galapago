@@ -88,7 +88,7 @@ tools/               docs.sh, testes.sh, estado.sh, ci-log.mjs, arte
 
 - Produto e conceito: [conceito](docs/CONCEITO.md), [história](docs/gdd/historia.md), [comunicação](docs/gdd/comunicacao.md), [versão web](docs/WEB.md), [migração](docs/MIGRACAO-WEB.md), [funções](docs/FUNCOES.md).
 - Contratos de jogo: [gestos e ações](docs/gdd/gestos-e-acoes.md), [mapa](docs/gdd/mapa.md), [vento](docs/gdd/vento.md), [água](docs/gdd/agua.md).
-- Estudo em aberto (não é contrato): [mapa procedural](docs/gdd/mapa-procedural.md).
+- Estudo em aberto (não é contrato): [mapa procedural](docs/gdd/mapa-procedural.md), [relevo orgânico](docs/gdd/relevo-organico.md).
 - Clima e calendário (plano): [clima](docs/CLIMA.md).
 - Código e ambiente: [arquitetura](docs/ARQUITETURA.md), [ambiente](docs/AMBIENTE.md), [otimização](docs/OTIMIZACAO.md), [Godot histórico](docs/GODOT.md).
 - Verificação e entrega: [oráculo histórico](docs/ORACULO.md), [build histórico](docs/BUILD.md), [rollback histórico](docs/ROLLBACK.md), [guardião documental](docs/DOCUMENTACAO.md).

@@ -1,0 +1,12 @@
+{
+  "_leia": "T1 experimental: só diagnóstico, sem mudar o gerador/save do jogo. Alturas absolutas em unidades de mundo; 2 segmentos por célula = passo de 0,5. Perfis monotônicos, sem quantização. Morros calibra a direção aprovada, não implica aceite visual nem habilita T4.",
+  "versao": 1,
+  "resolucao": 2,
+  "nivelMar": 0.28,
+  "bordaOceano": 32,
+  "warp": { "escala": 150, "amplitude": 24 },
+  "perfis": {
+    "referencia": [[-1, -4], [-0.2, -1], [0, 0.28], [1, 3.2]],
+    "morros": [[-1, -8], [-0.2, -2], [-0.05, -0.2], [0, 0.28], [0.12, 1], [0.3, 2.5], [0.5, 5], [0.7, 8], [1, 12]]
+  }
+}

@@ -152,6 +152,7 @@ verde não substitui aceite visual nem medição no aparelho.
 | `jogo-chunks.html` | protótipo F5: lobo com setas/WASD | [jogo-chunks](<../web/jogo-chunks.html>), [andarilho](<../web/src/sim/mapa/andarilho.ts>) | [andarilho.test](<../web/tests/andarilho.test.ts>) | só no `pnpm dev`: o build publica apenas `index.html` |
 | `debug-mapa.html` | mapa 2D por bioma, setas e "terra" | [debug-mapa](<../web/debug-mapa.html>) | — | idem |
 | `terreno.html` | terreno 3D por chunk | [terreno](<../web/terreno.html>), mapa_view | mapa_view.test | idem |
+| `relevo.html` | prévia T1 do relevo contínuo: perfis `morros`/`referencia`, cor por bioma, altura ou inclinação, HUD com histogramas | [relevo](<../web/relevo.html>), [relevo_debug](<../web/src/relevo_debug.ts>), [niveis](<../web/src/sim/niveis.ts>), [relevo_chunk](<../web/src/sim/mapa/relevo_chunk.ts>) | [niveis.test](<../web/tests/niveis.test.ts>), [relevo_campo.test](<../web/tests/relevo_campo.test.ts>), [relevo_view.test](<../web/tests/relevo_view.test.ts>) | idem; sem aceite visual no aparelho |
 | Save versionado | nada (não ligado) | sim [save](<../web/src/sim/mapa/save.ts>) | [save.test](<../web/tests/save.test.ts>) ida e volta, versão futura recusada | ninguém grava nem lê: posição e escavações se perdem; só URL e preferências persistem |
 
 ## Módulos puros sem uso no jogo (preservar)

@@ -1,0 +1,133 @@
+/** Campo estático T1, em unidades de mundo. Sem regra de movimento nem edição.
+ * A grade tem um halo de UMA amostra; cada quad usa a diagonal NW–SE.
+ * Consultas interpolam os mesmos triângulos da malha, nunca bilinear.
+ * Dados planos/typed arrays: podem atravessar um Worker sem perder métodos.
+ */
+export interface CampoNiveis {
+  origem: [number, number];
+  largura: number; // células, não vértices
+  altura: number;
+  resolucao: number; // segmentos por célula
+  base: Float32Array; // (largura*res+3) × (altura*res+3), halo incluso
+}
+
+export interface NormalNivel { x: number; y: number; z: number }
+
+export function strideNiveis(c: CampoNiveis): number {
+  return c.largura * c.resolucao + 3;
+}
+
+/** Índice de vértice local; -1 e n+1 são as amostras do halo. */
+export function indiceNivel(c: CampoNiveis, x: number, z: number): number {
+  return (z + 1) * strideNiveis(c) + x + 1;
+}
+
+export function criarCampoNiveis(
+  origem: [number, number], largura: number, altura: number, resolucao: number,
+  amostra: (x: number, z: number) => number,
+): CampoNiveis {
+  if (!origem.every(Number.isInteger) || ![largura, altura, resolucao].every(Number.isInteger) ||
+      largura < 1 || altura < 1 || resolucao < 1 || resolucao > 4 ||
+      (largura * resolucao + 3) * (altura * resolucao + 3) > 1_000_000) {
+    throw new Error('campo de níveis: dimensões/origem inválidas');
+  }
+  const c: CampoNiveis = {
+    origem: [...origem], largura, altura, resolucao,
+    base: new Float32Array((largura * resolucao + 3) * (altura * resolucao + 3)),
+  };
+  for (let z = -1; z <= altura * resolucao + 1; z++) {
+    for (let x = -1; x <= largura * resolucao + 1; x++) {
+      // Primeiro a coordenada GLOBAL da treliça, depois a divisão: emenda exata.
+      const y = Math.fround(amostra((origem[0] * resolucao + x) / resolucao,
+        (origem[1] * resolucao + z) / resolucao));
+      if (!Number.isFinite(y)) throw new Error('campo de níveis: amostra não finita');
+      c.base[indiceNivel(c, x, z)] = y;
+    }
+  }
+  return c;
+}
+
+function triangulo(c: CampoNiveis, x: number, z: number): { ids: number[]; pesos: number[] } {
+  const u = (x - c.origem[0]) * c.resolucao;
+  const v = (z - c.origem[1]) * c.resolucao;
+  const nx = c.largura * c.resolucao, nz = c.altura * c.resolucao;
+  if (!Number.isFinite(u) || !Number.isFinite(v) || u < 0 || v < 0 || u > nx || v > nz) {
+    throw new RangeError('ponto fora do campo de níveis');
+  }
+  const ix = Math.min(Math.floor(u), nx - 1), iz = Math.min(Math.floor(v), nz - 1);
+  const fx = u - ix, fz = v - iz;
+  const a = indiceNivel(c, ix, iz), b = a + 1, d = a + strideNiveis(c) + 1, s = d - 1;
+  return fx >= fz
+    ? { ids: [a, d, b], pesos: [1 - fx, fz, fx - fz] }
+    : { ids: [a, s, d], pesos: [1 - fz, fz - fx, fx] };
+}
+
+/** Altura da superfície triangular, em coordenadas GLOBAIS. Fora lança erro. */
+export function alturaEm(c: CampoNiveis, x: number, z: number): number {
+  const { ids, pesos } = triangulo(c, x, z);
+  return ids.reduce((s, id, k) => s + c.base[id] * pesos[k], 0);
+}
+
+function normal(dx: number, dz: number): NormalNivel {
+  const n = Math.hypot(dx, 1, dz);
+  return { x: -dx / n, y: 1 / n, z: -dz / n };
+}
+
+/** Normal de iluminação: diferenças centrais no halo, igual nos dois chunks. */
+export function normalDoVertice(c: CampoNiveis, x: number, z: number): NormalNivel {
+  const i = indiceNivel(c, x, z), stride = strideNiveis(c), k = c.resolucao / 2;
+  return normal((c.base[i + 1] - c.base[i - 1]) * k,
+    (c.base[i + stride] - c.base[i - stride]) * k);
+}
+
+/** Normal GEOMÉTRICA do triângulo; não confundir com a normal suave da luz. */
+export function normalEm(c: CampoNiveis, x: number, z: number): NormalNivel {
+  const { ids } = triangulo(c, x, z);
+  const [a, m, d] = ids;
+  // a,d,b (lado leste) ou a,s,d (lado oeste).
+  const leste = d === a + 1;
+  const dx = leste ? c.base[d] - c.base[a] : c.base[d] - c.base[m];
+  const dz = leste ? c.base[m] - c.base[d] : c.base[m] - c.base[a];
+  return normal(dx * c.resolucao, dz * c.resolucao);
+}
+
+export function inclinacaoEm(c: CampoNiveis, x: number, z: number): number {
+  const n = normalEm(c, x, z);
+  return Math.atan2(Math.hypot(n.x, n.z), n.y) * 180 / Math.PI;
+}
+
+/** Resumo da célula GLOBAL. Média = integral exata dos triângulos / área.
+ * Não é ainda o contrato hidráulico: média/min/max não modelam soleiras.
+ */
+export function chaoDaCelula(c: CampoNiveis, x: number, z: number, modo: 'min' | 'media' | 'max'): number {
+  const lx = x - c.origem[0], lz = z - c.origem[1], r = c.resolucao;
+  if (![lx, lz].every(Number.isInteger) || lx < 0 || lz < 0 || lx >= c.largura || lz >= c.altura) {
+    throw new RangeError('célula fora do campo de níveis');
+  }
+  let min = Infinity, max = -Infinity, soma = 0;
+  for (let iz = lz * r; iz < (lz + 1) * r; iz++) {
+    for (let ix = lx * r; ix < (lx + 1) * r; ix++) {
+      const i = indiceNivel(c, ix, iz), stride = strideNiveis(c);
+      const a = c.base[i], b = c.base[i + 1], s = c.base[i + stride], d = c.base[i + stride + 1];
+      min = Math.min(min, a, b, s, d); max = Math.max(max, a, b, s, d);
+      soma += (2 * a + b + s + 2 * d) / 6;
+    }
+  }
+  return modo === 'min' ? min : modo === 'max' ? max : soma / (r * r);
+}
+
+/** Perfil de diagnóstico, passo máximo em u e extremos inclusos.
+ * NÃO é teste de colisão varrida; a regra de andar só muda na T3.
+ */
+export function amostrarSegmento(
+  c: CampoNiveis, a: [number, number], b: [number, number], passo = 0.125,
+): Array<{ x: number; z: number; altura: number }> {
+  const distancia = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (!Number.isFinite(passo) || passo <= 0 || !Number.isFinite(distancia)) throw new Error('segmento inválido');
+  const n = Math.max(1, Math.ceil(distancia / passo));
+  if (n > 100_000) throw new Error('segmento excede o orçamento de amostras');
+  return Array.from({ length: distancia === 0 ? 1 : n + 1 }, (_, i) => {
+    const x = a[0] + (b[0] - a[0]) * i / n, z = a[1] + (b[1] - a[1]) * i / n;
+    return { x, z, altura: alturaEm(c, x, z) };
+  });
+}
