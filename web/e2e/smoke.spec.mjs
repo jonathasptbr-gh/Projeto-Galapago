@@ -200,7 +200,7 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       await page.mouse.move(130, 430);
       await page.mouse.down();
       try {
-        await page.mouse.move(280, 470, { steps: 16 });
+        await page.mouse.move(280, 470, { steps: 6 });
         await expect.poll(() => page.evaluate((before) => {
           const g = window.__GALAPAGO__;
           return g.corpo.traco.length >= 2 && JSON.stringify(g.corpo.traco) !== before && g.pathView.dots.count > 0;
@@ -241,7 +241,7 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       await page.mouse.move(140, 520);
       await page.mouse.down();
       try {
-        await page.mouse.move(300, 540, { steps: 16 });
+        await page.mouse.move(300, 540, { steps: 6 });
         await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.traco.length >= 2), {
           message: 'o desenho ao vivo já virou caminho antes da interrupção',
         }).toBe(true);

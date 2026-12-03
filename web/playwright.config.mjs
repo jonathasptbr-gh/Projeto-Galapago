@@ -23,7 +23,11 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   forbidOnly: Boolean(process.env.CI),
-  timeout: 180_000,
+  // O CI renderiza por SOFTWARE (SwiftShader): um quadro pode levar ~3 s e cada
+  // evento de entrada espera um quadro. O run 75 estourou 180 s por lentidão do
+  // runner (o run 74, igual, levou 2,3 min). Margem para o runner lento, sem
+  // afrouxar nenhuma asserção; o job tem 15 min no total.
+  timeout: 420_000,
   expect: { timeout: 45_000 },
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   use: {
