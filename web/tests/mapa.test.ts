@@ -3,16 +3,16 @@ import {
   ALTURA_JANELA,
   CHUNKS_JANELA,
   LARGURA_JANELA,
-  MUNDO_CELULAS,
   SEMENTE_MUNDO,
   TAMANHO_CHUNK,
   declive,
   elevacao,
-  inicioDoMundo,
   nivelDeJogo,
   pesosBioma,
   rotuloBioma,
 } from '../src/sim/mapa/campo';
+import { inicioDoMundo } from '../src/sim/mapa/inicio';
+import { hidroDoRelevo } from '../src/sim/mapa/relevo';
 import type { Bioma } from '../src/sim/mapa/campo';
 import { type ChunkMapa, gerarChunk, hashChunk, valorComHalo, valorConteudo } from '../src/sim/mapa/chunk';
 import { gerarJanela, gerarJanelaComChunks, indicePesoJanela } from '../src/sim/mapa/janela';
@@ -308,46 +308,53 @@ describe('janela 5×5', () => {
   });
 });
 
-describe('bordas do mundo finito', () => {
-  it('fora de [-1024,1023] é mar (h=0, nível 0, bioma oceano)', () => {
-    const meio = MUNDO_CELULAS / 2;
-    const fora: [number, number][] = [
-      [meio, 0],
-      [-meio - 1, 0],
-      [0, meio],
-      [0, -meio - 1],
-      [meio + 500, -meio - 500],
+describe('mundo sem mar e sem borda (G1)', () => {
+  it('a elevação é positiva e finita em qualquer coordenada, inclusive longe da antiga borda', () => {
+    const pontos: [number, number][] = [
+      [1024, 0],
+      [-1025, 0],
+      [0, 1024],
+      [1524, -1524],
+      [50_000, -73_000],
+      [-400_000, 300_000],
     ];
-    for (const [x, z] of fora) {
+    for (const [x, z] of pontos) {
       const h = elevacao(x, z);
-      expect(h).toBe(0);
-      expect(nivelDeJogo(h)).toBe(0);
-      expect(rotuloBioma(pesosBioma(x, z, h), h)).toBe('oceano');
+      expect(Number.isFinite(h)).toBe(true);
+      expect(h).toBeGreaterThan(0.029);
+      expect(nivelDeJogo(h)).toBeGreaterThanOrEqual(1);
+      expect(rotuloBioma(pesosBioma(x, z, h), h)).not.toBe('oceano');
     }
+    let menor = Infinity;
+    for (let z = -2048; z < 2048; z += 7) {
+      for (let x = -2048; x < 2048; x += 7) menor = Math.min(menor, elevacao(x, z));
+    }
+    expect(menor).toBeGreaterThanOrEqual(0.03);
   });
 
-  it('chunk inteiramente fora do mundo é oceano', () => {
+  it('chunk muito além da antiga borda é terra, com emenda exata ao vizinho', () => {
     for (const [cx, cz] of [
       [64, 0],
       [-65, 0],
-      [0, 64],
-      [0, -65],
+      [3000, -2000],
     ]) {
-      const chunk = gerarChunk(cx, cz);
-      for (let iz = 0; iz < TAMANHO_CHUNK; iz++) {
-        for (let ix = 0; ix < TAMANHO_CHUNK; ix++) {
-          const v = valorConteudo(chunk, cx * TAMANHO_CHUNK + ix, cz * TAMANHO_CHUNK + iz);
-          expect(v.h).toBe(0);
-          expect(v.nivel).toBe(0);
-          expect(v.bioma).toBe('oceano');
-        }
+      const a = gerarChunk(cx, cz);
+      const b = gerarChunk(cx + 1, cz);
+      let terra = 0;
+      for (let i = 0; i < CELULAS_POR_CHUNK; i++) {
+        expect(a.h[i]).toBeGreaterThan(0);
+        if (a.bioma[i] !== 4) terra++;
+      }
+      expect(terra).toBeGreaterThan(CELULAS_POR_CHUNK / 2);
+      for (let j = 0; j < TAMANHO_CHUNK; j++) {
+        expect(a.haloH[(j + 1) * 18 + 17]).toBe(b.h[j * TAMANHO_CHUNK]);
       }
     }
   });
 });
 
 describe('calibração dos biomas', () => {
-  it('grade 192×192 (passo 2): quatro biomas de terra com frações plausíveis', () => {
+  it('grade 192×192 (passo 2): três biomas de terra com frações plausíveis, sem praia', () => {
     const contagem = new Map<Bioma, number>();
     let terra = 0;
     let amostras = 0;
@@ -372,33 +379,35 @@ describe('calibração dos biomas', () => {
         `floresta=${porcento(fracao('floresta'))} · planicie=${porcento(fracao('planicie'))}`,
     );
 
-    for (const bioma of ['praia', 'montanha', 'floresta', 'planicie'] as const) {
+    // Sem mar não há costa: a praia só volta na G2 (margem de rio).
+    expect(terra).toBe(amostras);
+    expect(fracao('praia')).toBe(0);
+    for (const bioma of ['montanha', 'floresta', 'planicie'] as const) {
       expect(fracao(bioma)).toBeGreaterThan(0.02);
     }
-    expect(fracao('praia')).toBeGreaterThanOrEqual(0.05);
-    expect(fracao('praia')).toBeLessThanOrEqual(0.25);
-    expect(fracao('montanha')).toBeGreaterThanOrEqual(0.05);
+    expect(fracao('montanha')).toBeGreaterThanOrEqual(0.02);
     expect(fracao('montanha')).toBeLessThanOrEqual(0.25);
     expect(fracao('floresta')).toBeGreaterThanOrEqual(0.15);
     expect(fracao('floresta')).toBeLessThanOrEqual(0.55);
     expect(fracao('planicie')).toBeGreaterThanOrEqual(0.15);
-    expect(fracao('planicie')).toBeLessThanOrEqual(0.55);
+    // Recorte local (a bacia da origem é aberta): a cota global fica abaixo.
+    expect(fracao('planicie')).toBeLessThanOrEqual(0.65);
   });
 });
 
 describe('início do mundo', () => {
-  it('acha uma célula costeira/planície plana e determinística', () => {
+  it('acha uma célula baixa e plana na margem do lago da bacia da origem, determinística', () => {
     const [x, z] = inicioDoMundo();
     expect(Math.abs(x)).toBeLessThanOrEqual(512);
     expect(Math.abs(z)).toBeLessThanOrEqual(512);
     const h = elevacao(x, z);
     expect(h).toBeGreaterThan(0);
-    expect(h).toBeLessThanOrEqual(0.16);
+    expect(h).toBeLessThanOrEqual(0.32);
     expect(nivelDeJogo(h)).toBeGreaterThanOrEqual(1);
-    expect(nivelDeJogo(h)).toBeLessThanOrEqual(3);
+    expect(nivelDeJogo(h)).toBeLessThanOrEqual(4);
     expect(declive(x, z)).toBeLessThanOrEqual(0.5);
     const bioma = rotuloBioma(pesosBioma(x, z, h), h);
-    expect(['praia', 'planicie']).toContain(bioma);
+    expect(['planicie', 'floresta']).toContain(bioma);
     let menor = Infinity;
     let maior = -Infinity;
     for (let dz = -1; dz <= 1; dz++) {
@@ -409,15 +418,18 @@ describe('início do mundo', () => {
       }
     }
     expect(maior - menor).toBeLessThanOrEqual(0.5);
+    const hidro = hidroDoRelevo(x + 0.5, z + 0.5);
+    expect(['lago', 'pantano']).toContain(hidro.tipoAgua);
+    expect(hidro.distAgua).toBeLessThanOrEqual(30);
+    expect(hidro.distRio).toBeGreaterThanOrEqual(6);
     expect(inicioDoMundo()).toEqual([x, z]);
   });
 });
 
 describe('cotas globais do mundo', () => {
-  it('2048² passo 24: quatro biomas nas faixas e um cume de 6+ níveis', () => {
+  it('2048² passo 24: três biomas nas faixas, sem mar, e um cume de 6+ níveis', () => {
     const c = { oceano: 0, praia: 0, montanha: 0, floresta: 0, planicie: 0 };
     let amostras = 0;
-    let terra = 0;
     let maiorNivel = 0;
     let menorNivel = Infinity;
     for (let z = -1024; z < 1024; z += 24) {
@@ -426,31 +438,26 @@ describe('cotas globais do mundo', () => {
         const bioma = rotuloBioma(pesosBioma(x, z, h), h);
         c[bioma]++;
         amostras++;
-        if (bioma !== 'oceano') {
-          terra++;
-          const nivel = nivelDeJogo(h);
-          maiorNivel = Math.max(maiorNivel, nivel);
-          menorNivel = Math.min(menorNivel, nivel);
-        }
+        const nivel = nivelDeJogo(h);
+        maiorNivel = Math.max(maiorNivel, nivel);
+        menorNivel = Math.min(menorNivel, nivel);
       }
     }
-    const fracao = (bioma: keyof typeof c): number => c[bioma] / terra;
+    const fracao = (bioma: keyof typeof c): number => c[bioma] / amostras;
     console.log(
-      `[global] terra=${((terra / amostras) * 100).toFixed(1)}% · ` +
-        `praia=${(fracao('praia') * 100).toFixed(1)}% · montanha=${(fracao('montanha') * 100).toFixed(1)}% · ` +
+      `[global] montanha=${(fracao('montanha') * 100).toFixed(1)}% · ` +
         `floresta=${(fracao('floresta') * 100).toFixed(1)}% · planicie=${(fracao('planicie') * 100).toFixed(1)}% · ` +
         `níveis ${menorNivel}..${maiorNivel}`,
     );
-    expect(terra / amostras).toBeGreaterThanOrEqual(0.45);
-    expect(terra / amostras).toBeLessThanOrEqual(0.65);
-    expect(fracao('praia')).toBeGreaterThanOrEqual(0.06);
-    expect(fracao('praia')).toBeLessThanOrEqual(0.16);
+    expect(c.oceano).toBe(0);
+    expect(c.praia).toBe(0);
     expect(fracao('montanha')).toBeGreaterThanOrEqual(0.1);
-    expect(fracao('montanha')).toBeLessThanOrEqual(0.22);
+    expect(fracao('montanha')).toBeLessThanOrEqual(0.28);
     expect(fracao('floresta')).toBeGreaterThanOrEqual(0.28);
-    expect(fracao('floresta')).toBeLessThanOrEqual(0.42);
+    expect(fracao('floresta')).toBeLessThanOrEqual(0.48);
     expect(fracao('planicie')).toBeGreaterThanOrEqual(0.32);
-    expect(fracao('planicie')).toBeLessThanOrEqual(0.45);
+    expect(fracao('planicie')).toBeLessThanOrEqual(0.52);
+    expect(menorNivel).toBeGreaterThanOrEqual(1);
     expect(maiorNivel).toBeGreaterThanOrEqual(6);
     expect(maiorNivel - menorNivel).toBeGreaterThanOrEqual(4);
   });

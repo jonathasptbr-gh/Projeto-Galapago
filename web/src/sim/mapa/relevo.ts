@@ -7,13 +7,18 @@
  *   o mesmo ponto que a regra quantiza em `nivelDeJogo`. Assim o desenho e a
  *   regra concordam célula a célula, e a costa visual (curva de nível 0) passa
  *   entre as células de terra e de mar da regra.
- * - `referencia`/`morros` (T1): prévia `relevo.html`, com warp de domínio e a
- *   faixa que afunda a borda do mundo. `morros` não está no jogo (T4).
+ * - `referencia`/`morros` (T1): prévia `relevo.html`, com warp de domínio.
+ *   `morros` não está no jogo (T4).
+ *
+ * Desde a G1 do habitat (2026-12-03) o mundo não tem borda nem mar: a faixa
+ * que afundava a borda saiu, e a água fixa vem das bacias (`hidrografia.ts`).
  */
 import cfg from '../../data/relevo.json';
-import { SEMENTE_MUNDO, dentroDoMundo, MUNDO_CELULAS, elevacao, umidade } from './campo';
+import { SEMENTE_MUNDO, elevacao, umidade } from './campo';
 import { fbm, smoothstep } from './ruido';
-import { aguaFixaSeloEm, aguaSeloEm, seloPodeTocarArea, type AguaFixa } from './agua_selo';
+import { aguaEm, aguaPodeTocar, hidroEm, type AguaFixa, type HidroCelula } from './hidrografia';
+
+export type { AguaFixa, HidroCelula } from './hidrografia';
 
 export type PerfilRelevo = keyof typeof cfg.perfis;
 export const PERFIS_RELEVO = Object.keys(cfg.perfis) as PerfilRelevo[];
@@ -23,7 +28,6 @@ export const VERSAO_RELEVO = cfg.versao;
 
 interface ConfigPerfil {
   warp: number;
-  borda: number;
   deslocamento: number;
   pontos: number[][];
 }
@@ -60,10 +64,8 @@ export function alturaDoPerfil(h: number, perfil: PerfilRelevo): number {
 }
 
 /**
- * Elevação no ponto REAL `(x, z)` para o perfil. Com borda > 0 a faixa externa
- * amortece até o fundo (−1) antes do limite do mundo e o warp é limitado à faixa
- * útil para não atravessar esse corte. Com borda 0 (jogo) é a elevação da regra,
- * deslocada; fora do mundo, fundo (−1) em vez do 0 que `elevacao` devolve.
+ * Elevação no ponto REAL `(x, z)` para o perfil: a elevação da regra deslocada
+ * (jogo) ou com warp de domínio (prévias). Não há borda: vale em todo o plano.
  */
 export function elevacaoRelevo(
   x: number,
@@ -75,27 +77,32 @@ export function elevacaoRelevo(
   const p = perfilDe(perfil);
   const px = x + p.deslocamento;
   const pz = z + p.deslocamento;
-  if (p.borda <= 0) {
-    if (!dentroDoMundo(px, pz)) return -1;
-    if (p.warp <= 0) return elevacao(px, pz, semente);
-  }
-  const borda = MUNDO_CELULAS / 2 - 1 - Math.max(Math.abs(px), Math.abs(pz));
-  if (borda <= 0) return -1;
-  const mistura = p.borda > 0 ? smoothstep(0, p.borda, borda) : 1;
-  const amp = Math.min(p.warp, borda * 0.5);
+  if (p.warp <= 0) return elevacao(px, pz, semente);
   const e = cfg.warpEscala;
-  const dx = (fbm(px / e, pz / e, (semente + 8101) | 0, 2) - 0.5) * 2 * amp;
-  const dz = (fbm(px / e, pz / e, (semente + 9103) | 0, 2) - 0.5) * 2 * amp;
-  return -1 + (elevacao(px + dx, pz + dz, semente) + 1) * mistura;
+  const dx = (fbm(px / e, pz / e, (semente + 8101) | 0, 2) - 0.5) * 2 * p.warp;
+  const dz = (fbm(px / e, pz / e, (semente + 9103) | 0, 2) - 0.5) * 2 * p.warp;
+  return elevacao(px + dx, pz + dz, semente);
 }
 
-function baseJogo(x: number, z: number, semente: number): number {
+/** Relevo do jogo SEM a água (a base que a hidrografia escava). */
+export function baseJogo(x: number, z: number, semente: number): number {
   return alturaDoPerfil(elevacaoRelevo(x, z, semente, 'jogo'), 'jogo');
+}
+
+/** Alguma bacia altera (leito, lago ou vale) esta área de mundo? */
+export function aguaPodeTocarArea(x0: number, z0: number, largura: number, altura: number, semente = SEMENTE_MUNDO): boolean {
+  return aguaPodeTocar(x0, z0, largura, altura, semente, baseJogo);
+}
+
+/** Distância à água, tipo e umidade da hidrografia no ponto (habitat, G1). */
+export function hidroDoRelevo(x: number, z: number, semente = SEMENTE_MUNDO): HidroCelula {
+  return hidroEm(x, z, semente, baseJogo);
 }
 
 /** Lago e rio interiores em coordenadas de mundo: nível, direção e tipo. */
 export function aguaFixaEm(x: number, z: number, semente = SEMENTE_MUNDO): AguaFixa | null {
-  return aguaFixaSeloEm(x, z, semente, baseJogo);
+  if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return null;
+  return aguaEm(x, z, semente, baseJogo).agua;
 }
 
 export function alturaProcedural(
@@ -105,8 +112,8 @@ export function alturaProcedural(
   perfil: PerfilRelevo = 'referencia',
 ): number {
   if (perfil === 'jogo') {
-    if (!seloPodeTocarArea(x, z, 0, 0, semente)) return baseJogo(x, z, semente);
-    return aguaSeloEm(x, z, semente, baseJogo).chao;
+    if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return baseJogo(x, z, semente);
+    return aguaEm(x, z, semente, baseJogo).chao;
   }
   return alturaDoPerfil(elevacaoRelevo(x, z, semente, perfil), perfil);
 }

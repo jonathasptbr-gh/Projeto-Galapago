@@ -24,9 +24,7 @@
 import * as THREE from 'three';
 import { indiceNivel } from './sim/niveis';
 import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
-import { Y_MAR_JOGO } from './sim/mapa/altura_jogo';
-import { aguaFixaEm, alturaDoPerfil, elevacaoRelevo } from './sim/mapa/relevo';
-import { seloPodeTocarArea } from './sim/mapa/agua_selo';
+import { aguaFixaEm, aguaPodeTocarArea } from './sim/mapa/relevo';
 import { corDoTopo, coresDe } from './world_gen';
 
 /** Símbolo de terreno (cores em `terrenos.json`) de cada plano de peso. */
@@ -122,22 +120,19 @@ export function malhaTerrenoRelevo(c: ChunkRelevo, material: THREE.Material): TH
 
 const VERTICE_DECL = `attribute vec4 pesosBioma;
 varying vec4 vPesosBioma;
-varying float vRelevoY;
 `;
 
 const VERTICE_CODIGO = `#include <begin_vertex>
       vPesosBioma = pesosBioma;
-      vRelevoY = (modelMatrix * vec4(transformed, 1.0)).y;`;
+`;
 
 const FRAGMENTO_DECL = `uniform vec3 uBiomaA[4];
 uniform vec3 uBiomaB[4];
 uniform vec2 uBordaEscala;
 uniform float uBordaRuido;
 uniform float uBordaFaixa;
-uniform float uMarY;
 uniform vec2 uRochaNormalY;
 varying vec4 vPesosBioma;
-varying float vRelevoY;
 `;
 
 /**
@@ -168,8 +163,6 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
                       + pesoFino.z * mix(uBiomaA[2], uBiomaB[2], tomBioma)
                       + pesoFino.w * mix(uBiomaA[3], uBiomaB[3], tomBioma);
         corBioma *= luzBioma;
-        // Sob o mar o fundo escurece com a profundidade (antes: leito × 0,55).
-        corBioma *= mix(1.0, 0.6, smoothstep(0.0, 0.5, uMarY - vRelevoY));
         diffuseColor.rgb = corBioma / max(vColor.rgb, vec3(1e-3));
       }
       #endif`;
@@ -188,7 +181,6 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     uBordaEscala: { value: new THREE.Vector2(...borda.escala) },
     uBordaRuido: { value: borda.ruido },
     uBordaFaixa: { value: Math.max(0.01, borda.faixa) },
-    uMarY: { value: Y_MAR_JOGO },
     uRochaNormalY: {
       value: new THREE.Vector2(
         Math.cos((Math.max(...borda.rochaEncosta) * Math.PI) / 180),
@@ -222,7 +214,7 @@ const PROF_LAGO_CHEIA = 0.18;
  * ver `materialAguaRasa`) esmaece com a profundidade até zero na beira.
  */
 export function geometriaAguaInterior(c: ChunkRelevo): THREE.BufferGeometry | null {
-  if (!seloPodeTocarArea(c.campo.origem[0], c.campo.origem[1], c.campo.largura, c.campo.altura, c.semente)) return null;
+  if (!aguaPodeTocarArea(c.campo.origem[0], c.campo.origem[1], c.campo.largura, c.campo.altura, c.semente)) return null;
   const r = c.campo.resolucao;
   const nx = c.campo.largura * r, nz = c.campo.altura * r, lado = nx + 1;
   // Nível da água fixa na treliça com 1 vértice de halo (NaN = seco).
@@ -279,96 +271,5 @@ export function geometriaAguaInterior(c: ChunkRelevo): THREE.BufferGeometry | nu
   geo.setIndex(indices);
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
-  return geo;
-}
-
-// --- mar por chunk -------------------------------------------------------------
-
-const COR_RASA: [number, number, number] = [0x3b, 0x82, 0xb5];
-const COR_FUNDA: [number, number, number] = [0x1d, 0x4e, 0x6b];
-const COR_ESPUMA: [number, number, number] = [0xe8, 0xf4, 0xf8];
-
-function suave(a: number, b: number, t: number): number {
-  const u = Math.min(1, Math.max(0, (t - a) / (b - a)));
-  return u * u * (3 - 2 * u);
-}
-
-/** O chunk tem chão abaixo do nível do mar em algum vértice? */
-export function chunkTemMar(c: ChunkRelevo): boolean {
-  const r = c.campo.resolucao;
-  for (let z = 0; z <= c.campo.altura * r; z++) {
-    for (let x = 0; x <= c.campo.largura * r; x++) {
-      if (c.campo.base[indiceNivel(c.campo, x, z)] < Y_MAR_JOGO &&
-          alturaDoPerfil(elevacaoRelevo(c.campo.origem[0] + x / r, c.campo.origem[1] + z / r, c.semente, 'jogo'), 'jogo') < Y_MAR_JOGO) return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Cor e alfa do mar (RGBA8, sRGB) para uma profundidade `d` (nível − chão).
- * Terra (d ≤ 0): cor de espuma e alfa 0, para o filtro linear da borda clarear
- * em vez de escurecer. Espuma numa faixa fina junto à linha d'água; raso
- * translúcido (a areia aparece), fundo opaco.
- */
-export function corDoMar(d: number): [number, number, number, number] {
-  if (!(d > 0)) return [COR_ESPUMA[0], COR_ESPUMA[1], COR_ESPUMA[2], 0];
-  const t = suave(0, 1.6, d);
-  const cor = [0, 1, 2].map((k) => COR_RASA[k] + (COR_FUNDA[k] - COR_RASA[k]) * t);
-  let alfa = 120 + (235 - 120) * suave(0, 0.9, d);
-  const espuma = 1 - suave(0.015, 0.07, d);
-  for (let k = 0; k < 3; k++) cor[k] += (COR_ESPUMA[k] - cor[k]) * espuma;
-  alfa = Math.max(alfa, 235 * espuma);
-  return [Math.round(cor[0]), Math.round(cor[1]), Math.round(cor[2]), Math.round(alfa)];
-}
-
-/**
- * Textura do mar de um chunk: UM texel por vértice (33×33), linha `z` do norte
- * para o sul. Texel do vértice da divisa é o mesmo nos dois chunks: o mar não
- * tem costura. Use com `geometriaMarChunk` (UV alinhada aos texels).
- */
-export function texturaMarChunk(c: ChunkRelevo): THREE.DataTexture {
-  const r = c.campo.resolucao;
-  const lado = c.campo.largura * r + 1;
-  const dados = new Uint8Array(lado * lado * 4);
-  for (let z = 0; z < lado; z++) {
-    for (let x = 0; x < lado; x++) {
-      const wx = c.campo.origem[0] + x / r, wz = c.campo.origem[1] + z / r;
-      const natural = alturaDoPerfil(elevacaoRelevo(wx, wz, c.semente, 'jogo'), 'jogo');
-      const d = natural < Y_MAR_JOGO ? Y_MAR_JOGO - c.campo.base[indiceNivel(c.campo, x, z)] : 0;
-      dados.set(corDoMar(d), (z * lado + x) * 4);
-    }
-  }
-  const tex = new THREE.DataTexture(dados, lado, lado, THREE.RGBAFormat);
-  tex.flipY = false;
-  tex.wrapS = THREE.ClampToEdgeWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearFilter;
-  tex.generateMipmaps = false;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.unpackAlignment = 1;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/**
- * Quadrado de mar do tamanho do chunk, centrado na origem, deitado (+y), com a
- * UV calculada da POSIÇÃO: `u` do oeste para o leste e `v` do norte para o sul,
- * reescaladas para cair nos CENTROS dos texels (texel i = vértice i).
- */
-export function geometriaMarChunk(ladoCelulas: number, texels: number): THREE.BufferGeometry {
-  const geo = new THREE.PlaneGeometry(ladoCelulas, ladoCelulas);
-  geo.rotateX(-Math.PI / 2);
-  const pos = geo.getAttribute('position');
-  const uv = geo.getAttribute('uv');
-  const k = (texels - 1) / texels;
-  const o = 0.5 / texels;
-  for (let i = 0; i < pos.count; i++) {
-    const u = (pos.getX(i) + ladoCelulas / 2) / ladoCelulas;
-    const v = (pos.getZ(i) + ladoCelulas / 2) / ladoCelulas;
-    uv.setXY(i, o + u * k, o + v * k);
-  }
-  uv.needsUpdate = true;
   return geo;
 }

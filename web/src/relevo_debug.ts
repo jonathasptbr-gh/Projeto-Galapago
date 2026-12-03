@@ -3,7 +3,7 @@
  *
  * Desenha a janela 5×5 chunks com `gerarChunkRelevo` (sim pura), na malha de
  * triângulos NW–SE que `sim/niveis.ts` consulta. Serve para ver a forma do
- * relevo, a costa pelo plano do mar, as emendas e os números da calibração. Não
+ * relevo, os rios e lagos regionais, as emendas e os números da calibração. Não
  * é o material final da T2 nem toca o jogo: nenhuma regra mora aqui.
  *
  * URL: `?semente=N&x=X&z=Z&perfil=jogo|referencia|morros&modo=biomas|altura|inclinacao`.
@@ -12,9 +12,12 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { CHUNKS_JANELA, LARGURA_JANELA, TAMANHO_CHUNK, inicioDoMundo } from './sim/mapa/campo';
+import { CHUNKS_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
+import { inicioDoMundo } from './sim/mapa/inicio';
 import { origemDaBusca, sementeDaBusca } from './sim/mapa/semente';
 import { NIVEL_MAR_RELEVO, PERFIS_RELEVO, type PerfilRelevo } from './sim/mapa/relevo';
+import { geometriaAguaInterior } from './terreno_relevo_view';
+import { materialAguaRasa } from './agua_relevo_view';
 import { gerarChunkRelevo, medirRelevo, type ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { geometriaRelevo, type ModoRelevo } from './relevo_diagnostico_view';
 
@@ -55,11 +58,7 @@ const sol = new THREE.DirectionalLight(0xfff0cf, 2.2);
 sol.position.set(-40, 60, 25);
 scene.add(sol);
 const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-const mar = new THREE.Mesh(
-  new THREE.PlaneGeometry(LARGURA_JANELA + 40, LARGURA_JANELA + 40).rotateX(-Math.PI / 2),
-  new THREE.MeshLambertMaterial({ color: 0x2f6f9f, transparent: true, opacity: 0.72 }),
-);
-scene.add(mar);
+const materialAgua = materialAguaRasa();
 const grupo = new THREE.Group();
 scene.add(grupo);
 
@@ -75,6 +74,14 @@ function montarMalhas(): void {
     const malha = new THREE.Mesh(geometriaRelevo(c, modo), material);
     malha.position.set(c.campo.origem[0], 0, c.campo.origem[1]);
     grupo.add(malha);
+    if (perfil === 'jogo') {
+      const geo = geometriaAguaInterior(c);
+      if (geo) {
+        const agua = new THREE.Mesh(geo, materialAgua);
+        agua.renderOrder = 1;
+        grupo.add(agua);
+      }
+    }
   }
 }
 
@@ -89,7 +96,6 @@ function gerar(): void {
   msGeracao = performance.now() - t0;
   montarMalhas();
   const meio = LARGURA_JANELA / 2;
-  mar.position.set(origem[0] + meio, NIVEL_MAR_RELEVO, origem[1] + meio);
   controls.target.set(origem[0] + meio, NIVEL_MAR_RELEVO, origem[1] + meio);
   atualizarHud();
   atualizarUrl();
@@ -107,7 +113,7 @@ function atualizarHud(): void {
     `origem ${origem[0]},${origem[1]} · semente ${semente} · perfil ${perfil} · cor ${modo}\n` +
     `${chunks.length} chunks · ${Math.round(msGeracao)} ms (${(msGeracao / chunks.length).toFixed(1)} ms/chunk) · ` +
     `y ${m.min.toFixed(1)}..${m.max.toFixed(1)} u · terra ${pct(m.terra, m.amostras)}\n` +
-    `altura: mar ${pct(a[0], m.amostras)} · <1 ${pct(a[1], m.amostras)} · 1–2 ${pct(a[2], m.amostras)} · ` +
+    `altura: <0,28 ${pct(a[0], m.amostras)} · <1 ${pct(a[1], m.amostras)} · 1–2 ${pct(a[2], m.amostras)} · ` +
     `2–5 ${pct(a[3], m.amostras)} · 5–8 ${pct(a[4], m.amostras)} · 8–12 ${pct(a[5], m.amostras)} · ≥12 ${pct(a[6], m.amostras)}\n` +
     `encosta: <5° ${pct(i[0], m.terra)} · 5–15° ${pct(i[1], m.terra)} · 15–35° ${pct(i[2], m.terra)} · ` +
     `35–45° ${pct(i[3], m.terra)} · ≥45° ${pct(i[4], m.terra)}`;

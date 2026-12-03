@@ -20,12 +20,12 @@ import {
   ALTURA_JANELA,
   LARGURA_JANELA,
   elevacao,
-  inicioDoMundo,
   nivelDeJogo,
   pesosBioma,
   rotuloBioma,
   umidade,
 } from './campo';
+import { inicioDoMundo } from './inicio';
 import type { MapaGerado } from './janela';
 import { hash2 } from './ruido';
 import { inclinacaoJogoEm } from './altura_jogo';

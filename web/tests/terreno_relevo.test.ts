@@ -17,26 +17,23 @@ import {
   chaoMedioDaCelula,
 } from '../src/sim/mapa/altura_jogo';
 import {
-  chunkTemMar,
   comBiomasRelevo,
-  corDoMar,
-  geometriaMarChunk,
   geometriaTerrenoRelevo,
-  texturaMarChunk,
+  geometriaAguaInterior,
 } from '../src/terreno_relevo_view';
 import { alturaDoPonto, campoAguaDaJanela } from '../src/mundo_chunks';
 
 const SEMENTE = 20261130;
-// Janela de costa (≈ 47% de mar na varredura de elevação, semente padrão).
+// Janela com lago e rios próximos da origem.
 const ORIGEM: [number, number] = [32, -144];
 
 describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
   const mapa = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
 
-  it('o centro de cada célula vale a elevação que a regra quantiza; costa visual = costa da regra', () => {
+  it('o centro de cada célula usa o mesmo relevo que a regra; água fixa casa com a grade', () => {
     const campo = mapa.relevo!;
     let terra = 0;
-    let mar = 0;
+    let agua = 0;
     for (let z = 0; z < mapa.altura; z++) {
       for (let x = 0; x < mapa.largura; x++) {
         const wx = mapa.origem[0] + x;
@@ -48,16 +45,17 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
         if (nivel > 0) {
           terra++;
           expect(centro).toBeGreaterThan(Y_MAR_JOGO);
-        } else if (h <= 0) {
-          mar++;
-          expect(centro).toBeLessThanOrEqual(Y_MAR_JOGO);
         } else {
-          expect(aguaFixaEm(wx + 0.5, wz + 0.5, SEMENTE)).not.toBeNull();
+          agua++;
+          expect(h).toBeGreaterThan(0);
+          const fixa = aguaFixaEm(wx + 0.5, wz + 0.5, SEMENTE);
+          expect(fixa).not.toBeNull();
+          expect(centro).toBeLessThan(fixa!.nivel);
         }
       }
     }
     expect(terra).toBeGreaterThan(100);
-    expect(mar).toBeGreaterThan(100);
+    expect(agua).toBeGreaterThan(0);
   });
 
   it('a janela traz o campo do jogo, e a consulta direta dá o MESMO valor', () => {
@@ -96,7 +94,7 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
     expect(() => gerarChunkRelevo(ORIGEM[0] / 16 + 6, cz, SEMENTE, 'jogo', { fonte: mapa.relevo })).toThrow();
   });
 
-  it('pesos do jogo: o vértice do centro da célula é o peso da célula (mar = areia)', () => {
+  it('pesos do jogo: o vértice do centro da célula é o peso da célula (água = fundo)', () => {
     const cx = ORIGEM[0] / 16 + 2;
     const cz = ORIGEM[1] / 16 + 2;
     const c = gerarChunkRelevo(cx, cz, SEMENTE, 'jogo');
@@ -122,7 +120,7 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
     expect(mares).toBeGreaterThanOrEqual(0);
   });
 
-  it('T5: chão médio em toda a grade, mar com superfície no nível do mar', () => {
+  it('G1: chão médio em toda a grade, cada lago e rio com nível próprio', () => {
     const agua = campoAguaDaJanela(mapa);
     for (let i = 0; i < 200; i++) {
       const x = Math.floor(hash2(i, 3, 9) * 80);
@@ -133,7 +131,7 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
       if (mapa.celulas[z][x] === '~') {
         expect(agua.rios.has(agua.indice(c))).toBe(true);
         const interior = aguaFixaEm(ORIGEM[0] + x + 0.5, ORIGEM[1] + z + 0.5, SEMENTE);
-        expect(agua.campo(c).agua).toBeCloseTo(Math.max(0, (interior?.nivel ?? Y_MAR_JOGO) - esperado), 5);
+        expect(agua.campo(c).agua).toBeCloseTo(Math.max(0, (interior?.nivel ?? esperado) - esperado), 5);
       }
     }
   });
@@ -150,7 +148,7 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
   });
 });
 
-describe('T2 — malha, material e mar (sem WebGL)', () => {
+describe('G1 — malha, material e água interior (sem WebGL)', () => {
   const mapa = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
   const chunk = gerarChunkRelevo(ORIGEM[0] / 16 + 1, ORIGEM[1] / 16 + 1, SEMENTE, 'jogo', { fonte: mapa.relevo });
 
@@ -204,45 +202,26 @@ describe('T2 — malha, material e mar (sem WebGL)', () => {
     expect(mat.customProgramCacheKey()).toContain('biomas-relevo');
   });
 
-  it('mar por chunk: profundidade → cor/alfa; terra transparente; texel = vértice, norte na linha 0', () => {
-    expect(corDoMar(-0.1)[3]).toBe(0);
-    expect(corDoMar(0.02)[0]).toBeGreaterThan(corDoMar(1)[0]); // espuma clara junto à costa
-    expect(corDoMar(2)[3]).toBeGreaterThan(corDoMar(0.3)[3]); // fundo mais opaco que o raso
-    // Um chunk de costa da janela.
-    let costa = null;
-    for (let cz = 0; cz < 5 && !costa; cz++) {
-      for (let cx = 0; cx < 5 && !costa; cx++) {
+  it('água em lago/rios: não há plano do mar, a malha molhada é local', () => {
+    expect(nivelDeJogo(0.1)).toBeGreaterThan(0);
+    let molhados = 0;
+    let secos = 0;
+    for (let cz = 0; cz < 5; cz++) {
+      for (let cx = 0; cx < 5; cx++) {
         const c = gerarChunkRelevo(ORIGEM[0] / 16 + cx, ORIGEM[1] / 16 + cz, SEMENTE, 'jogo', { fonte: mapa.relevo });
-        let terra = false;
-        for (let i = 0; i < c.campo.base.length; i++) if (c.campo.base[i] > Y_MAR_JOGO) terra = true;
-        if (chunkTemMar(c) && terra) costa = c;
+        const geo = geometriaAguaInterior(c);
+        if (!geo) { secos++; continue; }
+        molhados++;
+        const pos = geo.getAttribute('position');
+        const idx = geo.getIndex()!;
+        expect(idx.count).toBeGreaterThan(0);
+        for (let i = 0; i < pos.count; i++) {
+          expect(Number.isFinite(pos.getY(i))).toBe(true);
+        }
+        geo.dispose();
       }
     }
-    expect(costa).not.toBeNull();
-    const tex = texturaMarChunk(costa!);
-    expect(tex.image.width).toBe(33);
-    expect(tex.flipY).toBe(false);
-    const dados = tex.image.data as Uint8Array;
-    for (const [x, z] of [[0, 0], [32, 0], [0, 32], [17, 9]]) {
-      const d = Y_MAR_JOGO - costa!.campo.base[indiceNivel(costa!.campo, x, z)];
-      expect([...dados.slice((z * 33 + x) * 4, (z * 33 + x) * 4 + 4)]).toEqual(corDoMar(d));
-    }
-    tex.dispose();
-    // UV: o canto NW (x e z mínimos) cai no centro do texel (0,0).
-    const geo = geometriaMarChunk(16, 33);
-    const pos = geo.getAttribute('position');
-    const uv = geo.getAttribute('uv');
-    for (let i = 0; i < pos.count; i++) {
-      expect(pos.getY(i)).toBeCloseTo(0, 9);
-      expect(uv.getX(i)).toBeCloseTo((0.5 + ((pos.getX(i) + 8) / 16) * 32) / 33, 6);
-      expect(uv.getY(i)).toBeCloseTo((0.5 + ((pos.getZ(i) + 8) / 16) * 32) / 33, 6);
-    }
-    geo.dispose();
-  });
-
-  it('chunk só de terra alta não ganha mar', () => {
-    const campo = { ...chunk.campo, base: new Float32Array(chunk.campo.base.length).fill(2) };
-    expect(chunkTemMar({ ...chunk, campo })).toBe(false);
-    expect(nivelDeJogo(0.1)).toBeGreaterThan(0);
+    expect(molhados).toBeGreaterThan(0);
+    expect(secos).toBeGreaterThan(0);
   });
 });

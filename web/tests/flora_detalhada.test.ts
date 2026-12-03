@@ -241,7 +241,7 @@ describe('flora detalhada — planejamento puro', () => {
 });
 
 describe('flora detalhada — densidade de árvores do jogo', () => {
-  it('0,3 reduz só as árvores, e a mata reduzida é subconjunto da padrão', () => {
+  it('densidade do jogo reduz só as árvores, e a mata reduzida é subconjunto da padrão', () => {
     const padrao = gerarVegetacao(MAPA, MAPA.semente);
     const jogo = gerarVegetacaoDaJanela(MAPA);
     console.log(
@@ -249,8 +249,8 @@ describe('flora detalhada — densidade de árvores do jogo', () => {
     );
     expect(jogo.arvores.length).toBeGreaterThan(150);
     expect(jogo.arvores.length).toBeLessThan(250);
-    expect(jogo.arvores.length / padrao.arvores.length).toBeGreaterThan(0.25);
-    expect(jogo.arvores.length / padrao.arvores.length).toBeLessThan(0.35);
+    expect(jogo.arvores.length / padrao.arvores.length).toBeGreaterThan(0.12);
+    expect(jogo.arvores.length / padrao.arvores.length).toBeLessThan(0.23);
     // O jogo não gera a lista de tufos (o desenho é a grama instanciada); a
     // densidade não mexe nela onde ela existe.
     expect(jogo.tufos).toEqual([]);

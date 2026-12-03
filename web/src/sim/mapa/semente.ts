@@ -5,9 +5,10 @@
  * padrão; a origem inválida vira `null` e a página decide onde abrir.
  */
 
-import { MUNDO_CELULAS, SEMENTE_MUNDO, TAMANHO_CHUNK } from './campo';
+import { LIMITE_COORDENADA, SEMENTE_MUNDO, TAMANHO_CHUNK } from './campo';
 
-const MEIA = MUNDO_CELULAS / 2;
+/** Sem borda do mundo: só o limite de sanidade das coordenadas (G1). */
+const MEIA = LIMITE_COORDENADA;
 const MAX_ORIGEM = MEIA - 80;
 
 /** Semente inteira não negativa da query; inválida/ausente = `SEMENTE_MUNDO`. */

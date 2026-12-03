@@ -32,7 +32,6 @@ export interface OpcoesCena {
 
 /** Unidades por nível de jogo (a terra começa em 1 → 0,4). */
 const UNIDADE_POR_NIVEL = 0.4;
-const ALTURA_MAR = 0.28;
 /** níveis 0..8 → 0..3,2 unidades; um vértice por canto. */
 const VERTICES = (LARGURA_JANELA + 1) * (ALTURA_JANELA + 1);
 const INDICES = LARGURA_JANELA * ALTURA_JANELA * 6;
@@ -40,7 +39,7 @@ const INDICES = LARGURA_JANELA * ALTURA_JANELA * 6;
 const TEXELS = 2;
 const LADO_TEXTURA = LARGURA_JANELA * TEXELS;
 
-const COR_OCEANO: readonly [number, number, number] = [0x1d, 0x4e, 0x6b];
+const COR_AGUA_FIXA: readonly [number, number, number] = [0x1d, 0x4e, 0x6b];
 /** Mesma ordem dos planos de `MapaGerado.pesos`: praia, montanha, floresta, planície. */
 const PALETA: ReadonlyArray<readonly [number, number, number]> = [
   [0xe8, 0xd9, 0xa8],
@@ -164,7 +163,7 @@ export function construirTextura(mapa: MapaGerado): THREE.DataTexture {
       let g: number;
       let b: number;
       if (mapa.biomas[z][x] === 'oceano') {
-        [r, g, b] = COR_OCEANO;
+        [r, g, b] = COR_AGUA_FIXA;
       } else {
         r = 0;
         g = 0;
@@ -178,7 +177,7 @@ export function construirTextura(mapa: MapaGerado): THREE.DataTexture {
         r = Math.round(r);
         g = Math.round(g);
         b = Math.round(b);
-        if (mapa.biomas[z][x] === 'praia' && vizinhoOceano(mapa, x, z)) {
+        if (mapa.biomas[z][x] === 'praia' && vizinhoAguaFixa(mapa, x, z)) {
           // Areia molhada: mais escura e menos saturada que a areia seca.
           r = Math.round(r * 0.82);
           g = Math.round(g * 0.84);
@@ -212,8 +211,8 @@ export function construirTextura(mapa: MapaGerado): THREE.DataTexture {
   return textura;
 }
 
-/** Há oceano numa das 4 células vizinhas? (para areia molhada) */
-function vizinhoOceano(mapa: MapaGerado, x: number, z: number): boolean {
+/** Há lago ou rio numa das 4 células vizinhas? (para margem úmida) */
+function vizinhoAguaFixa(mapa: MapaGerado, x: number, z: number): boolean {
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
     const nx = x + dx;
     const nz = z + dz;
@@ -221,79 +220,6 @@ function vizinhoOceano(mapa: MapaGerado, x: number, z: number): boolean {
     if (mapa.biomas[nz][nx] === 'oceano') return true;
   }
   return false;
-}
-
-/**
- * Textura do mar da janela (F4): distância BFS até a terra define água rasa/funda
- * e a espuma na primeira célula de mar encostada na costa. Terra fica
- * transparente (o terreno aparece por cima do plano em y = 0,28).
- */
-export function construirTexturaMar(mapa: MapaGerado): THREE.DataTexture {
-  const largura = LARGURA_JANELA;
-  const altura = ALTURA_JANELA;
-  const celulas = largura * altura;
-  const distancia = new Int16Array(celulas).fill(-1);
-  const fila: number[] = [];
-  for (let z = 0; z < altura; z++) {
-    for (let x = 0; x < largura; x++) {
-      const i = z * largura + x;
-      if (mapa.biomas[z][x] !== 'oceano') {
-        distancia[i] = 0;
-        fila.push(i);
-      }
-    }
-  }
-  for (let h = 0; h < fila.length; h++) {
-    const i = fila[h];
-    const x = i % largura;
-    const z = (i - x) / largura;
-    const d = distancia[i];
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      const nx = x + dx;
-      const nz = z + dz;
-      if (nx < 0 || nz < 0 || nx >= largura || nz >= altura) continue;
-      const ni = nz * largura + nx;
-      if (mapa.biomas[nz][nx] === 'oceano' && distancia[ni] === -1) {
-        distancia[ni] = d + 1;
-        fila.push(ni);
-      }
-    }
-  }
-
-  const dados = new Uint8Array(celulas * 4);
-  for (let i = 0; i < celulas; i++) {
-    const p = i * 4;
-    if (mapa.biomas[Math.floor(i / largura)][i % largura] !== 'oceano') {
-      dados[p + 3] = 0;
-      continue;
-    }
-    const d = distancia[i] < 0 ? 12 : distancia[i];
-    const t = Math.min(1, Math.max(0, (d - 1) / 8));
-    let r = Math.round(0x3b + (0x1d - 0x3b) * t);
-    let g = Math.round(0x82 + (0x4e - 0x82) * t);
-    let b = Math.round(0xb5 + (0x6b - 0xb5) * t);
-    let a = 235;
-    if (d === 1) {
-      // Espuma: primeira célula de mar encostada na terra.
-      r = 0xe8;
-      g = 0xf4;
-      b = 0xf8;
-      a = 250;
-    }
-    dados[p] = r;
-    dados[p + 1] = g;
-    dados[p + 2] = b;
-    dados[p + 3] = a;
-  }
-
-  const textura = new THREE.DataTexture(dados, largura, altura, THREE.RGBAFormat);
-  textura.magFilter = THREE.LinearFilter;
-  textura.minFilter = THREE.LinearFilter;
-  textura.generateMipmaps = false;
-  textura.colorSpace = THREE.SRGBColorSpace;
-  textura.unpackAlignment = 1;
-  textura.needsUpdate = true;
-  return textura;
 }
 
 export function criarCenaTerreno(
@@ -337,7 +263,6 @@ export function criarCenaTerreno(
   grupo.add(vegetacao);
 
   let terreno: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> | null = null;
-  let mar: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
 
   /** Solta geometria/material de cada instância; nada é compartilhado entre elas. */
   function descartarVegetacao(): void {
@@ -352,7 +277,7 @@ export function criarCenaTerreno(
   }
 
   function descartar(): void {
-    for (const malha of [terreno, mar]) {
+    for (const malha of [terreno]) {
       if (!malha) continue;
       grupo.remove(malha);
       malha.geometry.dispose();
@@ -360,7 +285,6 @@ export function criarCenaTerreno(
       malha.material.dispose();
     }
     terreno = null;
-    mar = null;
     descartarVegetacao();
   }
 
@@ -480,22 +404,6 @@ export function criarCenaTerreno(
     terreno = new THREE.Mesh(construirGeometria(novo), material);
     terreno.name = 'terreno';
     grupo.add(terreno);
-
-    const geometriaMar = new THREE.PlaneGeometry(
-      LARGURA_JANELA,
-      ALTURA_JANELA,
-    );
-    geometriaMar.rotateX(-Math.PI / 2);
-    const materialMar = new THREE.MeshBasicMaterial({
-      map: construirTexturaMar(novo),
-      transparent: true,
-      opacity: 0.94,
-      depthWrite: false,
-    });
-    mar = new THREE.Mesh(geometriaMar, materialMar);
-    mar.position.y = ALTURA_MAR;
-    mar.name = 'mar';
-    grupo.add(mar);
 
     montarVegetacao(novo);
   }

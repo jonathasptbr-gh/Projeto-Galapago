@@ -8,7 +8,8 @@
  * O desenho lê `gerarJanela` (sim pura); nenhuma regra mora aqui.
  */
 
-import { ALTURA_JANELA, LARGURA_JANELA, MUNDO_CELULAS, inicioDoMundo } from './sim/mapa/campo';
+import { ALTURA_JANELA, LARGURA_JANELA, LIMITE_COORDENADA } from './sim/mapa/campo';
+import { inicioDoMundo } from './sim/mapa/inicio';
 import { gerarJanela, type MapaGerado } from './sim/mapa/janela';
 import { origemDaBusca, sementeDaBusca } from './sim/mapa/semente';
 import { gerarVegetacao } from './sim/mapa/vegetacao';
@@ -42,7 +43,7 @@ let janela: MapaGerado | null = null;
 let gerando = false;
 
 const limitar = (v: number): number => {
-  const metade = MUNDO_CELULAS / 2;
+  const metade = LIMITE_COORDENADA;
   return Math.max(-metade, Math.min(metade - LARGURA_JANELA, v));
 };
 

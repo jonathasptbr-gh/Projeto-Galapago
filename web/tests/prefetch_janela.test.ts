@@ -8,7 +8,7 @@ import {
   direcaoMaisProxima,
   preverAproximacao,
 } from '../src/sim/mapa/gerenciador';
-import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { LIMITE_COORDENADA, TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import {
   DENSIDADE_ARVORES_JOGO,
@@ -172,10 +172,12 @@ describe('streaming — direção para corpo parado', () => {
     expect(direcaoMaisProxima(0, 0, 40, 60)).toEqual({ x: 0, z: 1 });
   });
 
-  it('na borda do mundo não aponta para fora', () => {
-    // ORIGEM_MINIMA = -MUNDO_CELULAS/2 e ORIGEM_MAXIMA = MEIA - 80 (campo.ts).
-    const min = -1024;
-    const max = 1024 - 80;
+  it('no limite de sanidade não aponta para fora (o mundo não tem borda)', () => {
+    // ORIGEM_MINIMA = -LIMITE_COORDENADA e ORIGEM_MAXIMA = LIMITE - 80 (campo.ts).
+    const min = -LIMITE_COORDENADA;
+    const max = LIMITE_COORDENADA - 80;
+    // A antiga borda de 1024 não bloqueia mais: o leste continua aberto.
+    expect(direcaoMaisProxima(1024 - 80, 0, 64, 20)).toEqual({ x: 1, z: 0 });
     // O corpo está EXATAMENTE no disparo leste (distância 0), mas a origem já
     // está no teto: não existe janela para leste, então o vetor não vai para lá.
     expect(direcaoMaisProxima(max, 0, 64, 20)).toEqual({ x: 0, z: -1 });

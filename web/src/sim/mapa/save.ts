@@ -10,7 +10,7 @@
  * camada de apresentação.
  */
 
-import { MUNDO_CELULAS } from './campo';
+import { LIMITE_COORDENADA } from './campo';
 import { MAX_EDICOES_RELEVO, edicaoValida, type EdicaoRelevo } from './edicao_relevo';
 
 /**
@@ -18,8 +18,12 @@ import { MAX_EDICOES_RELEVO, edicaoValida, type EdicaoRelevo } from './edicao_re
  * de selos de cratera/aterro. Um save 1 (sem `relevo`) continua válido.
  */
 export const VERSAO_SAVE = 2;
-/** Versão do GERADOR que produziu o mundo; muda quando o campo muda. */
-export const VERSAO_GERADOR = 1;
+/**
+ * Versão do GERADOR que produziu o mundo; muda quando o campo muda.
+ * 2 (G1 do habitat, 2026-12-03): mundo sem mar e sem borda, bacias regionais.
+ * Edições de outro gerador não batem com o chão: quem carrega as descarta.
+ */
+export const VERSAO_GERADOR = 2;
 
 export type TipoEdicao = 'escavado' | 'arvore_removida';
 
@@ -37,7 +41,8 @@ export interface SaveMapa {
 
 const TIPOS: ReadonlySet<string> = new Set<TipoEdicao>(['escavado', 'arvore_removida']);
 const CHAVE = /^-?\d+,-?\d+$/;
-const MEIA = MUNDO_CELULAS / 2;
+/** Sem borda do mundo: só o limite de sanidade das coordenadas (G1). */
+const MEIA = LIMITE_COORDENADA;
 
 /** Chave estável de edição por célula de mundo. */
 export function chaveEdicao(x: number, z: number): string {
@@ -96,7 +101,7 @@ export function validarSave(dado: unknown): string[] {
         continue;
       }
       if (par[0] < -MEIA || par[0] >= MEIA || par[1] < -MEIA || par[1] >= MEIA) {
-        erros.push(`edição "${chave}" fora do mundo`);
+        erros.push(`edição "${chave}" fora do limite de coordenadas`);
       }
       if (typeof valor !== 'string' || !TIPOS.has(valor)) {
         erros.push(`edição "${chave}" tem tipo inválido`);
@@ -109,7 +114,7 @@ export function validarSave(dado: unknown): string[] {
       if (s.relevo.length > MAX_EDICOES_RELEVO) erros.push(`relevo passa de ${MAX_EDICOES_RELEVO} selos`);
       s.relevo.forEach((e, i) => {
         if (!edicaoValida(e)) erros.push(`selo de relevo ${i} inválido`);
-        else if (Math.abs(e.x) > MEIA + 8 || Math.abs(e.z) > MEIA + 8) erros.push(`selo de relevo ${i} fora do mundo`);
+        else if (Math.abs(e.x) > MEIA + 8 || Math.abs(e.z) > MEIA + 8) erros.push(`selo de relevo ${i} fora do limite de coordenadas`);
       });
     }
   }

@@ -25,13 +25,14 @@ describe('relevo experimental T1', () => {
     }
   });
 
-  it('borda finita vira oceano contínuo; costa não salta de 0 a 0,4', () => {
-    expect(alturaProcedural(-1024, 0, 1, 'morros')).toBe(-8);
-    expect(alturaProcedural(1024, 0, 1, 'morros')).toBe(-8);
-    for (const semente of [1, 17, 20261130]) for (const sinal of [-1, 1]) {
-      expect(Math.abs(alturaProcedural(sinal * 1023, 0, semente) - alturaProcedural(sinal * 1022.999, 0, semente))).toBeLessThan(0.0001);
-      for (let x = 990; x < 1024; x += 0.5) {
-        expect(Math.abs(elevacaoRelevo(sinal * x, 45, semente) - elevacaoRelevo(sinal * (x + 0.00001), 45, semente))).toBeLessThan(0.0001);
+  it('antiga borda ±1024 continua terra, sem costura artificial nem mar', () => {
+    for (const seed of [1, 17, 20261130]) for (const sinal of [-1, 1]) {
+      const h = alturaProcedural(sinal * 1024, 0, seed, 'morros');
+      expect(h).toBeGreaterThan(0.28);
+      expect(Number.isFinite(alturaProcedural(sinal * 50_000, 300, seed, 'morros'))).toBe(true);
+      expect(Math.abs(alturaProcedural(sinal * 1023, 0, seed) - alturaProcedural(sinal * 1022.999, 0, seed))).toBeLessThan(0.0001);
+      for (let x = 990; x < 1050; x += 0.5) {
+        expect(Math.abs(elevacaoRelevo(sinal * x, 45, seed) - elevacaoRelevo(sinal * (x + 0.00001), 45, seed))).toBeLessThan(0.0001);
       }
     }
     expect(alturaDoPerfil(1e-8, 'referencia') - alturaDoPerfil(-1e-8, 'referencia')).toBeLessThan(1e-6);

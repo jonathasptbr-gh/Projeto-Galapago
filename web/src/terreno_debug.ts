@@ -7,7 +7,8 @@
  * emenda entre chunks.
  */
 
-import { ALTURA_JANELA, LARGURA_JANELA, inicioDoMundo } from './sim/mapa/campo';
+import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
+import { inicioDoMundo } from './sim/mapa/inicio';
 import { origemDaBusca, sementeDaBusca } from './sim/mapa/semente';
 import { GerenciadorJanela } from './sim/mapa/gerenciador';
 import type { MapaGerado } from './sim/mapa/janela';

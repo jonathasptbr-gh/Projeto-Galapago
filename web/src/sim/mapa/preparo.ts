@@ -30,21 +30,16 @@ import { aplicarEdicoes, type EdicaoRelevo } from './edicao_relevo';
 import { gerarVegetacao, type VegetacaoMapa } from './vegetacao';
 
 /**
- * Densidade de árvores do JOGO (0,28): a janela do selo tem 658 árvores no
- * padrão da sim, e cada uma em chunks vira uma malha detalhada de ~4 mil
- * triângulos. A 0,28 sobram ~175 e o orçamento fechado (com a grama de ~400
- * mil triângulos) fica em ~1,20 M. Tufos, POIs e a vegetação dos testes
- * continuam no padrão (1); a mata reduzida é subconjunto determinístico.
+ * Densidade de árvores do jogo: a G1 alterou as áreas de floresta e, com a
+ * densidade anterior (0,28), a janela da semente 42 subiu a 243 árvores e
+ * 1,14 M triângulos de flora. A 0,18 há 152 árvores; com sub-bosque 0,5,
+ * são ~747 mil triângulos, abaixo do orçamento de 800 mil para flora.
+ * É um subconjunto determinístico por célula, não um corte por janela.
  */
-export const DENSIDADE_ARVORES_JOGO = 0.28;
+export const DENSIDADE_ARVORES_JOGO = 0.18;
 
-/**
- * Sub-bosque do jogo: 0,7 da densidade do planejamento. Samambaia é a malha
- * mais cara do sub-bosque (800 tri) e a que mais pesa no orçamento; a 0,7 a
- * janela do selo fica com ~84 samambaias, ~158 sub-bosques, ~30 rochas e ~9
- * troncos caídos.
- */
-export const DENSIDADE_SUB_BOSQUE_JOGO = 0.7;
+/** Sub-bosque: 0,5 do padrão para manter o orçamento da flora após a G1. */
+export const DENSIDADE_SUB_BOSQUE_JOGO = 0.5;
 
 /** Altura do plantio: o piso do nível 1 é 0,4; a grama nasce 2 cm abaixo. */
 export const Y_NIVEL_1_JOGO = NIVEL_CHAO * ALTURA_NIVEL;

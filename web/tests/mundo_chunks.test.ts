@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import terrenosJson from '../src/data/terrenos.json';
 import { campoAltura, alturaEm } from '../src/sim/vegetacao';
-import { inicioDoMundo } from '../src/sim/mapa/campo';
+import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { Mundo, SUPERFICIE, type Terrenos } from '../src/sim/mundo';

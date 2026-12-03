@@ -4,9 +4,9 @@ import {
   LARGURA_JANELA,
   TAMANHO_CHUNK,
   elevacao,
-  inicioDoMundo,
   nivelDeJogo,
 } from '../src/sim/mapa/campo';
+import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { gerarJanela, type MapaGerado } from '../src/sim/mapa/janela';
 import {
   gerarVegetacao,
@@ -206,8 +206,8 @@ describe('vegetação e POIs por janela (F3)', () => {
   });
 
   it('é mais densa na floresta do que na planície', () => {
-    const mapa = JANELA_0;
-    const vegetacao = VEGETACAO_0;
+    const mapa = JANELA_SELO;
+    const vegetacao = VEGETACAO_SELO;
     const biomas = contarBiomas(mapa);
     const arvores = new Map<string, number>();
     for (const arvore of vegetacao.arvores) {

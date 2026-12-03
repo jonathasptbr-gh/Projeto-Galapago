@@ -131,10 +131,10 @@ describe('continuidade na troca de janela (B1) — escavações', () => {
 });
 
 describe('continuidade na troca de janela (B1) — água', () => {
-  /** Uma célula de terra no meio da área comum, longe de mar e das bordas. */
+  /** Célula seca na área comum, com margem para o fluxo e longe dos rios. */
   function poca(a: ReturnType<typeof janela>): { x: number; y: number } {
-    for (let z = 36; z < 46; z++) {
-      for (let x = 36; x < 46; x++) {
+    for (let z = 12; z < 68; z++) {
+      for (let x = 24; x < 64; x++) {
         let seco = true;
         for (let dz = -6; dz <= 6 && seco; dz++) for (let dx = -6; dx <= 6; dx++) {
           if (a.celulas[z + dz][x + dx] === '~') seco = false;

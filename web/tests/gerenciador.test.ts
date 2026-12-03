@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   LARGURA_JANELA,
-  MUNDO_CELULAS,
+  LIMITE_COORDENADA,
   SEMENTE_MUNDO,
   TAMANHO_CHUNK,
 } from '../src/sim/mapa/campo';
 import { GerenciadorJanela } from '../src/sim/mapa/gerenciador';
 import { indicePesoJanela, type MapaGerado } from '../src/sim/mapa/janela';
 
-const ORIGEM_MINIMA = -MUNDO_CELULAS / 2;
-const ORIGEM_MAXIMA = MUNDO_CELULAS / 2 - LARGURA_JANELA;
+// Sem borda do mundo (G1): só o limite de sanidade das coordenadas.
+const ORIGEM_MINIMA = -LIMITE_COORDENADA;
+const ORIGEM_MAXIMA = LIMITE_COORDENADA - LARGURA_JANELA;
 
 function alturasDe(mapa: MapaGerado): number[][] {
   const alturas = mapa.alturas;
@@ -93,7 +94,7 @@ describe('GerenciadorJanela', () => {
     expect(gerente.deslocamento).toEqual([0, 0]);
   });
 
-  it('mover anda em chunks e limita a origem ao mundo', () => {
+  it('mover anda em chunks e passa da antiga borda de 1024 (mundo sem borda)', () => {
     const gerente = new GerenciadorJanela(0, 0);
 
     gerente.mover(1, 0);
@@ -104,20 +105,20 @@ describe('GerenciadorJanela', () => {
     expect(gerente.origem).toEqual([16, -16]);
     expect(gerente.deslocamento).toEqual([0, -16]);
 
-    // 20 chunks em diagonal, sem sair do mundo.
+    // 20 chunks em diagonal.
     for (let i = 0; i < 20; i++) {
       gerente.mover(1, 1);
       const [x, z] = gerente.origem;
-      expect(x).toBeGreaterThanOrEqual(ORIGEM_MINIMA);
-      expect(x).toBeLessThanOrEqual(ORIGEM_MAXIMA);
-      expect(z).toBeGreaterThanOrEqual(ORIGEM_MINIMA);
-      expect(z).toBeLessThanOrEqual(ORIGEM_MAXIMA);
       expect(gerente.mapa.origem).toEqual([x, z]);
     }
     expect(gerente.origem).toEqual([16 + 20 * 16, -16 + 20 * 16]);
+    // A antiga borda (1024) não para mais a janela.
+    gerente.mover(60, 0);
+    expect(gerente.origem[0]).toBe(16 + 80 * 16);
+    expect(gerente.deslocamento).toEqual([60 * 16, 0]);
   });
 
-  it('mover perto da borda limita e reporta o deslocamento real', () => {
+  it('mover só para no limite de sanidade e reporta o deslocamento real', () => {
     const noTopo = new GerenciadorJanela(ORIGEM_MAXIMA, ORIGEM_MAXIMA);
     noTopo.mover(1, 1);
     expect(noTopo.origem).toEqual([ORIGEM_MAXIMA, ORIGEM_MAXIMA]);
@@ -125,8 +126,8 @@ describe('GerenciadorJanela', () => {
 
     const noFundo = new GerenciadorJanela(0, 0);
     noFundo.mover(-1000, 0);
-    expect(noFundo.origem).toEqual([ORIGEM_MINIMA, 0]);
-    expect(noFundo.deslocamento).toEqual([ORIGEM_MINIMA, 0]);
+    expect(noFundo.origem).toEqual([-16000, 0]);
+    expect(noFundo.deslocamento).toEqual([-16000, 0]);
 
     const parado = new GerenciadorJanela(ORIGEM_MINIMA, ORIGEM_MINIMA);
     parado.mover(-1, -1);
@@ -134,13 +135,11 @@ describe('GerenciadorJanela', () => {
     expect(parado.deslocamento).toEqual([0, 0]);
   });
 
-  it('mover 20 chunks para -x também fica dentro do mundo', () => {
+  it('mover 20 chunks para -x anda chunk a chunk', () => {
     const gerente = new GerenciadorJanela(0, 0);
     for (let i = 0; i < 20; i++) {
       gerente.mover(-1, 0);
-      const [x] = gerente.origem;
-      expect(x).toBeGreaterThanOrEqual(ORIGEM_MINIMA);
-      expect(x).toBeLessThanOrEqual(ORIGEM_MAXIMA);
+      expect(gerente.origem[0]).toBe(-(i + 1) * TAMANHO_CHUNK);
     }
     expect(gerente.origem).toEqual([-20 * TAMANHO_CHUNK, 0]);
   });
@@ -183,7 +182,7 @@ describe('GerenciadorJanela', () => {
     expect(a.mapa.celulas).toEqual(b.mapa.celulas);
   });
 
-  it('não entra em laço infinito nas bordas do mundo', () => {
+  it('não entra em laço infinito no limite de sanidade', () => {
     const noCanto = new GerenciadorJanela(ORIGEM_MINIMA, ORIGEM_MINIMA);
     expect(noCanto.atualizar(0, 0)).toBe(false);
     expect(noCanto.origem).toEqual([ORIGEM_MINIMA, ORIGEM_MINIMA]);

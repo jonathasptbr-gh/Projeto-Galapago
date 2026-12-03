@@ -484,12 +484,12 @@ bacias nem garantem uma rede fluvial contínua até o mar (fora do escopo §3.6)
   relevo também sob o mar: as células costeiras têm profundidade
   `max(0, Y_MAR_JOGO − chão)`; lago e afluente têm nível fixo próprio e os
   afluentes carregam direção de escoamento. O mar por chunk não foi substituído.
-- [`agua_selo.ts`](../../web/src/sim/mapa/agua_selo.ts) cria bacias de baixada
+- `agua_selo.ts` (código histórico substituído pela [hidrografia G1](../../web/src/sim/mapa/hidrografia.ts)) criava bacias de baixada
   e afluentes meandrados por região de mundo de 128 células e semente, cortando
   o leito no mesmo campo de altura usado pela malha. Um selo obrigatório fica
   próximo ao início. A janela, os halos do chunk, as margens da vegetação, a
   água e o desenho leem os mesmos selos; o mar mascara depressões interiores.
-  [`agua_selo.test.ts`](../../web/tests/agua_selo.test.ts) prova o ponto de
+  O teste histórico `agua_selo.test.ts` foi substituído por [hidrografia.test.ts](../../web/tests/hidrografia.test.ts), que prova o ponto de
   partida, ocorrência regional, identidade de borda e leitura pela simulação.
 - [`chuva_agua.ts`](../../web/src/sim/chuva_agua.ts) deposita chuva líquida na
   grade ao redor da criatura em nove amostragens intercaladas, sem sorteio;

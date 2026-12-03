@@ -14,7 +14,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import terrenosJson from './data/terrenos.json';
-import { ALTURA_JANELA, LARGURA_JANELA, inicioDoMundo } from './sim/mapa/campo';
+import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
+import { inicioDoMundo } from './sim/mapa/inicio';
 import { andarNoMapa } from './sim/mapa/andarilho';
 import { GerenciadorJanela } from './sim/mapa/gerenciador';
 import { origemDaBusca, sementeDaBusca } from './sim/mapa/semente';

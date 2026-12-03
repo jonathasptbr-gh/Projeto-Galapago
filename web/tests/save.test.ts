@@ -10,6 +10,7 @@ import {
   serializarSave,
   validarSave,
 } from '../src/sim/mapa/save';
+import { LIMITE_COORDENADA } from '../src/sim/mapa/campo';
 
 describe('save do mapa (F4)', () => {
   it('cria, serializa e lê de volta sem perder posição nem edições', () => {
@@ -48,8 +49,11 @@ describe('save do mapa (F4)', () => {
 
   it('recusa edição fora do mundo e JSON inválido', () => {
     const save = criarSave(1, [0, 0], {});
-    expect(validarSave({ ...save, edits: { '1024,0': 'escavado' } })).not.toEqual([]);
-    expect(validarSave({ ...save, edits: { '-1025,0': 'arvore_removida' } })).not.toEqual([]);
+    // Sem borda (G1): a antiga borda de 1024 vale; só o limite de sanidade recusa.
+    expect(validarSave({ ...save, edits: { '1024,0': 'escavado' } })).toEqual([]);
+    expect(validarSave({ ...save, edits: { '-1025,0': 'arvore_removida' } })).toEqual([]);
+    expect(validarSave({ ...save, edits: { [`${LIMITE_COORDENADA},0`]: 'escavado' } })).not.toEqual([]);
+    expect(validarSave({ ...save, edits: { [`0,${-LIMITE_COORDENADA - 1}`]: 'arvore_removida' } })).not.toEqual([]);
     expect(() => parseSave('{')).toThrow();
     expect(() => parseSave('[]')).toThrow();
     expect(() => criarSave(-1, [0, 0])).toThrow();

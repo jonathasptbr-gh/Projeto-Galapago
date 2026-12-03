@@ -35,7 +35,7 @@ describe('T4 — morros de verdade', () => {
     expect(ate45 + acima45).toBeLessThan(0.01);
   });
 
-  it('início em terra andável e baixa; ≥ 95% da terra da janela alcançável andando', () => {
+  it('início em terra andável e baixa; rio divide a janela sem ilhar o início', () => {
     for (const origem of [origemDoSelo(SEMENTE), [32, -144] as [number, number], [400, 240] as [number, number]]) {
       const mapa = gerarJanela(origem[0], origem[1], SEMENTE);
       const mundo = mundoDaJanela(mapa, terrenos, gerarVegetacaoDaJanela(mapa));
@@ -60,19 +60,21 @@ describe('T4 — morros de verdade', () => {
           fila.push(j);
         }
       }
-      // A ilha do início pode não ser a janela toda (água separa); o relevo não pode.
-      expect(fila.length / terra, `janela ${origem}`).toBeGreaterThan(0.95);
+      // Rios e lagos separam margens, mas o início deve ter uma área
+      // navegável real, não nascer num fragmento isolado de poucas células.
+      expect(fila.length, `janela ${origem}`).toBeGreaterThan(400);
+      expect(fila.length / terra, `janela ${origem}`).toBeGreaterThan(0.25);
     }
   });
 
   it('árvore só em encosta de até 30°; a inclinação direta é a do campo', () => {
-    const mapa = gerarJanela(400, 240, SEMENTE);
+    const mapa = gerarJanela(...origemDoSelo(SEMENTE), SEMENTE);
     const veg = gerarVegetacao(mapa, SEMENTE);
     expect(veg.arvores.length).toBeGreaterThan(50);
     for (const a of veg.arvores) expect(inclinacaoJogoEm(a.x, a.z, SEMENTE)).toBeLessThanOrEqual(ENCOSTA_MAX_ARVORE);
     for (let i = 0; i < 200; i++) {
-      const x = 400 + hash2(i, 1, 3) * 80;
-      const z = 240 + hash2(i, 2, 3) * 80;
+      const x = mapa.origem[0] + hash2(i, 1, 3) * 80;
+      const z = mapa.origem[1] + hash2(i, 2, 3) * 80;
       expect(inclinacaoJogoEm(x, z, SEMENTE)).toBeCloseTo(inclinacaoEm(mapa.relevo!, x, z), 4);
     }
   });

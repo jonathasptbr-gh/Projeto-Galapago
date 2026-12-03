@@ -11,7 +11,7 @@
 import {
   ALTURA_JANELA,
   LARGURA_JANELA,
-  MUNDO_CELULAS,
+  LIMITE_COORDENADA,
   SEMENTE_MUNDO,
   TAMANHO_CHUNK,
 } from './campo';
@@ -30,7 +30,11 @@ import { gerarJanela, type MapaGerado } from './janela';
  */
 export const MARGEM_JANELA = 24;
 
-const MEIA_LARGURA_MUNDO = MUNDO_CELULAS / 2;
+/**
+ * O mundo não tem borda (G1 do habitat): estes limites são só o de sanidade
+ * das coordenadas (`LIMITE_COORDENADA`), não uma borda do mapa.
+ */
+const MEIA_LARGURA_MUNDO = LIMITE_COORDENADA;
 const ORIGEM_MINIMA = -MEIA_LARGURA_MUNDO;
 const ORIGEM_MAXIMA_X = MEIA_LARGURA_MUNDO - LARGURA_JANELA;
 const ORIGEM_MAXIMA_Z = MEIA_LARGURA_MUNDO - ALTURA_JANELA;
@@ -316,7 +320,7 @@ export class GerenciadorJanela {
     return true;
   }
 
-  /** Move a janela em chunks (debug). A origem fica limitada ao mundo. */
+  /** Move a janela em chunks (debug). A origem só para no limite de sanidade. */
   mover(dxChunks: number, dzChunks: number): void {
     if (!Number.isInteger(dxChunks) || !Number.isInteger(dzChunks)) {
       throw new Error(`mover(${dxChunks}, ${dzChunks}) precisa de chunks inteiros`);

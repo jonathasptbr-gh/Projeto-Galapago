@@ -639,13 +639,20 @@ function chaveSave(semente: number): string {
   return `galapago-save-${semente}`;
 }
 
-/** Selos guardados desta semente; save ausente, inválido ou de outra semente: nenhum. */
+/**
+ * Selos guardados desta semente; save ausente, inválido, de outra semente ou de
+ * outro gerador (o chão mudou, G1): nenhum.
+ */
 function carregarEdicoesRelevo(semente: number): EdicaoRelevo[] {
   const texto = localStorage.getItem(chaveSave(semente));
   if (!texto) return [];
   try {
     const save = parseSave(texto);
     if (save.semente !== semente) return [];
+    if (save.gerador !== VERSAO_GERADOR) {
+      console.warn('GALAPAGO_SAVE_GERADOR_ANTIGO', `gerador ${save.gerador}: edições descartadas`);
+      return [];
+    }
     return (save.relevo ?? []).map((e) => ({ ...e }));
   } catch (err) {
     console.warn('GALAPAGO_SAVE_INVALIDO', err instanceof Error ? err.message : String(err));

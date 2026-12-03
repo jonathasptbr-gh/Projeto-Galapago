@@ -34,12 +34,9 @@ import {
   type MataGerada,
 } from './world_gen';
 import {
-  chunkTemMar,
   comBiomasRelevo,
   geometriaAguaInterior,
-  geometriaMarChunk,
   malhaTerrenoRelevo,
-  texturaMarChunk,
 } from './terreno_relevo_view';
 import { criarChao, type Chao } from './chao_view';
 import { materialAguaRasa } from './agua_relevo_view';
@@ -67,9 +64,9 @@ import {
   LARGURA_JANELA,
   TAMANHO_CHUNK,
   elevacao,
-  inicioDoMundo,
   nivelDeJogo,
 } from './sim/mapa/campo';
+import { inicioDoMundo } from './sim/mapa/inicio';
 import type { MapaGerado } from './sim/mapa/janela';
 import { gerarVegetacao, type VegetacaoMapa } from './sim/mapa/vegetacao';
 import {
@@ -90,7 +87,6 @@ import { aguaFixaEm } from './sim/mapa/relevo';
 import {
   Y_MAR_JOGO,
   alturaChao,
-  alturaVisivel,
   chaoMedioDaCelula,
 } from './sim/mapa/altura_jogo';
 import { mascaraGrama } from './sim/vegetacao';
@@ -159,13 +155,10 @@ function alturaDoNivel(nivel: number): number {
  */
 export function alturaDoPonto(mapa: MapaGerado, x: number, z: number): number {
   const chao = alturaChao(mapa.relevo, x, z, mapa.semente);
-  if (chao >= Y_MAR_JOGO) return chao;
-  // T6: uma cratera em terra baixa desce abaixo do nível do mar sem virar mar
-  // (o mar só é desenhado onde o relevo procedural está submerso). Em célula
-  // de TERRA da janela vale o chão; o mar só cobre célula de água.
-  const celula = mapa.celulas[Math.floor(z) - mapa.origem[1]]?.[Math.floor(x) - mapa.origem[0]];
-  if (celula !== undefined && celula !== '~') return chao;
-  return alturaVisivel(chao);
+  // Sem mar: a água fixa tem o próprio nível; o chão abaixo dele nunca é
+  // arbitrariamente elevado até o antigo datum do mar.
+  const agua = aguaFixaEm(x, z, mapa.semente);
+  return agua ? Math.max(chao, agua.nivel) : chao;
 }
 
 /** Copas para a exposição de neve/serapilheira da `Superficie` (mundo). */
@@ -386,16 +379,14 @@ export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}): Agua {
     for (let x = 0; x < mapa.largura; x++) {
       const c: Vec2i = { x, y: z };
       const nivel = mapa.alturas?.[z]?.[x] ?? 0;
-      // T5: também sob o mar o chão é o relevo REAL. O mar é um nível
-      // absoluto, não uma profundidade fixa de 0,35 acima de um chão fictício.
-      // Assim a superfície e o sorvedouro da costa concordam com a malha.
+      // O chão real sustenta o fluxo da grade, lago e rio com níveis próprios.
       const chao = relevo
         ? chaoMedioDaCelula(relevo, mapa.origem[0] + x, mapa.origem[1] + z)
-        : nivel <= 0 ? Y_MAR_JOGO - 0.35 : nivel * UNIDADE_POR_NIVEL;
+        : nivel <= 0 ? alturaChao(undefined, mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente) : nivel * UNIDADE_POR_NIVEL;
       agua.definirChao(c, chao);
       if (mapa.celulas[z]?.[x] === '~') {
         const interior = aguaFixaEm(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente);
-        const nivelFixo = interior?.nivel ?? Y_MAR_JOGO;
+        const nivelFixo = interior?.nivel ?? chao;
         agua.rio(c, Math.max(0, nivelFixo - chao), interior?.direcao ?? { x: 0, y: 1 }, interior?.tipo === 'rio' ? 0.9 : 0);
       }
     }
@@ -688,29 +679,6 @@ function criarPoisEm(
   return mesh;
 }
 
-/**
- * O mar de um chunk (T2): um quadrado no nível do mar com a textura de
- * profundidade do próprio chunk. Geometria da CENA; o material é um clone do
- * da cena (mesmo programa, só o `map` muda).
- */
-function criarMarChunk(
-  relevoChunk: Parameters<typeof texturaMarChunk>[0],
-  geo: THREE.BufferGeometry,
-  base: THREE.MeshLambertMaterial
-): { mesh: THREE.Mesh; textura: THREE.Texture; material: THREE.MeshLambertMaterial } {
-  const textura = texturaMarChunk(relevoChunk);
-  const material = base.clone();
-  material.map = textura;
-  const mesh = new THREE.Mesh(geo, material);
-  mesh.name = 'mar';
-  const c = relevoChunk.campo;
-  mesh.position.set(c.origem[0] + c.largura / 2, Y_MAR_JOGO, c.origem[1] + c.altura / 2);
-  mesh.renderOrder = 1;
-  mesh.receiveShadow = false;
-  mesh.castShadow = false;
-  return { mesh, textura, material };
-}
-
 /** Quantos triângulos as malhas instanciadas de um grupo desenham. */
 function triangulosDoGrupo(grupo: THREE.Object3D): number {
   let total = 0;
@@ -801,12 +769,6 @@ export async function construirCenaJanela(
     color: 0x8a6040,
     transparent: true,
     opacity: 0.6,
-    depthWrite: false,
-  });
-  const geoMar = geometriaMarChunk(TAMANHO_CHUNK, TAMANHO_CHUNK * 2 + 1);
-  const matMar = new THREE.MeshLambertMaterial({
-    transparent: true,
-    opacity: 0.94,
     depthWrite: false,
   });
   // Lagos e afluentes: o mesmo material de borda orgânica das poças da chuva.
@@ -907,7 +869,6 @@ export async function construirCenaJanela(
     let flora: CenaFlora | null = null;
     let grama: MalhasGrama | null = null;
     let pois: THREE.InstancedMesh | null = null;
-    let mar: ReturnType<typeof criarMarChunk> | null = null;
     let aguaInterior: THREE.Mesh | null = null;
     let lote = loteDado;
     let regiao: MapaGerado | null = null;
@@ -972,12 +933,6 @@ export async function construirCenaJanela(
         relevo = criarRelevo(terreno, chao.uniforms, superficieJson, nuvens, materialRelevo);
         grupoChunk.add(relevo.mesh);
         medicao.relevoMs += performance.now() - tr;
-        if (chunkTemMar(relevoChunk)) {
-          const tm = performance.now();
-          mar = criarMarChunk(relevoChunk, geoMar, matMar);
-          grupoChunk.add(mar.mesh);
-          medicao.marMs += performance.now() - tm;
-        }
         const geoAgua = geometriaAguaInterior(relevoChunk);
         if (geoAgua) {
           aguaInterior = new THREE.Mesh(geoAgua, matAguaInterior);
@@ -1017,7 +972,7 @@ export async function construirCenaJanela(
         if (!poisDoChunk.length) return;
         const t = performance.now();
         const malhaPois = criarPoisEm(
-          (x, z) => alturaVisivel(chaoDoChunk(x, z)),
+          (x, z) => chaoDoChunk(x, z),
           poisDoChunk,
           geoPois,
           matPois
@@ -1063,11 +1018,6 @@ export async function construirCenaJanela(
             terreno = null;
             relevo = null;
             relevoChunk = null;
-            if (mar) {
-              mar.textura.dispose();
-              mar.material.dispose();
-              mar = null;
-            }
             aguaInterior?.geometry.dispose();
             aguaInterior = null;
           },
