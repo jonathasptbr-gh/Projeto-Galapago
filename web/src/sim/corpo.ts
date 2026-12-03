@@ -1385,7 +1385,8 @@ export class Corpo {
     // TERRENO (neve funda/trilha): amostrado UMA vez por quadro. O MESMO fator
     // escala a projeção (`esperado`) e o deslocamento real (`passo`); sem isso
     // o `rotaT` avança mais que o corpo e a rota "foge".
-    const fatorChao = this._fatorTerreno();
+    // ENCOSTA (T3, D2): 35–45° anda mais devagar; o mesmo fator, pelo mesmo motivo.
+    const fatorChao = this._fatorTerreno() * mundo.fatorInclinacao(this.pos);
     // o avanço esperado desempata a projeção num cruzamento/bico
     const esperado = Math.max(
       this._passoCamera(
@@ -1484,10 +1485,13 @@ export class Corpo {
     if (!bloq.tipo || bloq.tipo !== 'terreno') return false;
     const c = bloq.celula as Vec2i;
     const c0 = mundo.celulaDe(base);
-    const h0 = mundo.altura(c0);
-    // formato 1: a própria célula bloqueada é o degrau de 1 nível;
+    // Altura de decolagem: com relevo, a do PONTO (contínua); sem, a da célula.
+    const h0 = mundo.relevo ? mundo.nivelEm(base) : mundo.altura(c0);
+    // formato 1: a própria célula bloqueada é o degrau de 1 nível (com relevo,
+    // a falésia: o bloqueio de terreno numa célula andável é a encosta);
     // formato 2: um vão de água (altura 0) curto antes do degrau.
-    const degrauNaCelula = mundo.andavel(c, this.camada) && this._umNivelAcima(mundo, c, h0);
+    const degrauNaCelula =
+      mundo.andavel(c, this.camada) && (mundo.relevo ? true : this._umNivelAcima(mundo, c, h0));
     const vaoDeAgua =
       !mundo.andavel(c, this.camada) &&
       mundo.altura(c) <= 0.01 &&
@@ -1510,17 +1514,18 @@ export class Corpo {
         (pc.x !== c0.x || pc.y !== c0.y) &&
         mundo.andavel(pc, this.camada) &&
         mundo.bloqueio(pc, this.camada) === '' &&
-        this._umNivelAcima(mundo, pc, h0)
+        this._pousoDoPuloAuto(mundo, p, base, h0)
       ) {
         if (distance(p, base) > alcance) return false; // o pulo não chega
         let s2 = s + cp * 0.75;
         while (s2 <= Math.min(this.rotaT + cp * 4, this.totalRota)) {
-          const p2 = mundo.celulaDe(this._pontoEmRota(s2));
+          const q2 = this._pontoEmRota(s2);
+          const p2 = mundo.celulaDe(q2);
           if (
             (p2.x !== pc.x || p2.y !== pc.y) &&
             mundo.andavel(p2, this.camada) &&
             mundo.bloqueio(p2, this.camada) === '' &&
-            mundo.altura(p2) <= h0 + 1.01
+            (mundo.relevo ? mundo.nivelEm(q2) : mundo.altura(p2)) <= h0 + 1.01
           ) {
             this._iniciarPulo();
             this.eventos.push('pulo:auto');
@@ -1533,6 +1538,17 @@ export class Corpo {
       s += PASSO_TERRENO;
     }
     return false;
+  }
+
+  /**
+   * O ponto `p` da rota serve de pouso do pulo automático? Sem relevo: a célula
+   * exatamente UM nível acima (o degrau). Com relevo (T3): o pouso é válido pela
+   * regra do pulo (até `puloSobe` acima; descer, qualquer altura) e fica do outro
+   * lado de uma falésia — de `base` até lá não se chega andando.
+   */
+  _pousoDoPuloAuto(mundo: Mundo, p: Vec2, base: Vec2, h0: number): boolean {
+    if (!mundo.relevo) return this._umNivelAcima(mundo, mundo.celulaDe(p), h0);
+    return mundo.pousoValido(base, p, this.camada) && !mundo.caminhoLivre(base, p, this.camada);
   }
 
   /** A célula `c` está exatamente UM nível acima de `h0`? */
@@ -1602,7 +1618,7 @@ export class Corpo {
     const contornoAlcance = Math.max(this.rotaCfg.contorno_alcance_px ?? 260, 8);
     const contornoRaio = Math.max(this.rotaCfg.contorno_raio_px ?? 128, 8);
     const horizonte = Math.min(this.rotaT + olharPx + 24, this.totalRota);
-    const alturaBase = mundo.altura(mundo.celulaDe(base));
+    const alturaBase = mundo.relevo ? mundo.nivelEm(base) : mundo.altura(mundo.celulaDe(base));
     let sT = Math.min(this.rotaT + 2, this.totalRota);
     let pAntes = this._pontoEmRota(this.rotaT);
     let achouBarreira = false;
@@ -1623,8 +1639,10 @@ export class Corpo {
         const pT = this._pontoEmRota(sV);
         const cT = mundo.celulaDe(pT);
         // a continuação precisa ser ANDÁVEL e de um nível alcançável
+        // Com relevo (T3) a altura não decide sozinha: o caminho até lá é que
+        // decide (`caminhoLivre` abaixo), pela inclinação.
         const nivelOk =
-          this.camada === SUBSOLO || mundo.altura(cT) <= alturaBase + 0.5;
+          this.camada === SUBSOLO || Boolean(mundo.relevo) || mundo.altura(cT) <= alturaBase + 0.5;
         if (
           mundo.bloqueio(cT, this.camada) === '' &&
           nivelOk &&
@@ -1872,9 +1890,17 @@ export class Corpo {
     if (dist < 0.01) return {};
     const passos = Math.max(1, Math.ceil(dist));
     const c0 = mundo.celulaDe(base);
+    let anterior = base;
     for (let i = 1; i <= passos; i++) {
       const p = lerp(base, ideal, i / passos);
       const c = mundo.celulaDe(p);
+      // Falésia do relevo (T3): a mesma do `Mundo.limitarSegmento`, mas aqui
+      // dentro da própria célula também (a encosta não respeita a grade).
+      if (mundo.passoIngreme(anterior, p, this.camada)) {
+        const b = mundo.bloqueio(c, this.camada);
+        return { tipo: b === 'objeto' ? 'objeto' : 'terreno', celula: c };
+      }
+      anterior = p;
       if (c.x === c0.x && c.y === c0.y) continue;
       const b = mundo.bloqueio(c, this.camada);
       if (b !== '') return { tipo: b, celula: c };

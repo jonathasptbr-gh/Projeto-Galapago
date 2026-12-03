@@ -13,7 +13,9 @@
 > recomendações); estado em [§10](#10-estado-da-t1--2026-12-03).
 > **T2 autorizada e entregue no mesmo dia** (terreno contínuo e fronteiras
 > orgânicas no jogo, regra intacta); estado em [§11](#11-estado-da-t2--2026-12-03).
-> T3–T6 continuam sem autorização.
+> **T3 autorizada e entregue no mesmo dia**, com a sombra do terreno (D5);
+> estado em [§12](#12-estado-da-t3-e-da-sombra--2026-12-03). T4–T6 continuam sem
+> autorização.
 
 ## Em um minuto
 
@@ -227,7 +229,7 @@ lê achatado — ligar tem custo de passe de sombra (decisão D5).
 |---|---|---|
 | **T1 — campo e níveis** | `relevo.ts` + `niveis.ts` puros, chunk com grade de vértices e pesos por vértice; prévia em `relevo.html`; **jogo inalterado** (✔ 2026-12-03, §10) | emenda de vértices (10 mil pares), determinismo, histogramas de altura/inclinação, custo por chunk medido |
 | **T2 — visual orgânico** (✔ 2026-12-03, §11) | malha heightfield, material por pesos, costa por interseção, grama/flora/POI/trilha/lobo/câmera em `alturaEm`; **amplitude de hoje** e regra de hoje (níveis por célula, diferença visual ≤ meio passo) | aceite no aparelho: sem degrau, sem fronteira reta (A1, A2, A4); FPS e triângulos no relatório |
-| **T3 — regra por inclinação** | `Mundo`/`corpo`/adversário no campo; pulo automático por ressalto | suíte antiga verde nos presets; testes novos de encosta, ressalto e pouso; jogo plano se comporta igual |
+| **T3 — regra por inclinação** (✔ 2026-12-03, §12) | `Mundo`/`corpo`/adversário no campo; pulo automático por ressalto | suíte antiga verde nos presets; testes novos de encosta, ressalto e pouso; jogo plano se comporta igual |
 | **T4 — morros de verdade** | perfil com a escala de D1; rocha por encosta; árvore fora de encosta íngreme; início e alcance (≥ 95% da terra da janela alcançável); câmera anti-oclusão; sombra conforme D5 | calibração A3 + aceite visual e de jogo no aparelho |
 | **T5 — água no relevo** | `Agua` no campo; mar como nível; corpos d'água fixos (lago/rio) como selos | chuva/bola escorrem e param no vale (teste de conservação + caso de encosta) |
 | **T6 — edição do relevo** | `delta` no campo, refazer só o chunk sujo, edições no save | cratera/aterro persistem na troca de janela e no save |
@@ -277,8 +279,8 @@ T1+T2 resolvem o ponto 1; T3+T4 o ponto 2; T5 é a ponte para rios, lagos e
    (ex.: 0,8 u) só com nova decisão.
 4. **D4 — morro na frente da câmera.** ✔ Recomendação aceita: a câmera sobe/aproxima
    (3.7 a); silhueta só se faltar.
-5. **D5 — sombra do terreno.** **Pendente** (não havia recomendação): medir o
-   custo do passe de sombra na T4 e trazer ao operador.
+5. **D5 — sombra do terreno.** ✔ **Ligada** (operador, 2026-12-03, junto com a
+   T3): o terreno projeta sombra; custo a medir no aparelho.
 6. **D6 — resolução da malha.** ✔ Recomendação aceita: 2 vértices por célula (0,5 u).
    1 é mais barato e menos orgânico; 4 quadruplica o chão.
 7. **D7 — ordem.** ✔ Recomendação aceita: T1 → T2 primeiro (resolve o quadrado sem mexer
@@ -384,3 +386,50 @@ chão. Ajustes de desenho prováveis: `BORDA_PADRAO` (ruído/faixa da borda) e a
 cores do mar em `terreno_relevo_view`. As páginas de debug antigas
 (`terreno.html`, `jogo-chunks.html`) continuam no modelo por nível. T3 (regra
 por inclinação) e T4 (morros) seguem sem autorização.
+
+## 12. Estado da T3 e da sombra — 2026-12-03
+
+Base `37e1a4e` (T2 publicada: CI #82 verde, Pages servindo o SHA).
+
+**Regra** ([`mundo.ts`](../../web/src/sim/mundo.ts), números em
+[`relevo.json`](../../dados/relevo.json) → `regra`). Vale quando o mapa traz
+`relevo` (a janela procedural); sem ele, a regra por nível de sempre:
+
+- `alturaEm`/`nivelEm`: o chão do ponto (a mesma superfície desenhada).
+- `falesiaEm`: chão mais íngreme que 45°. A regra é da **superfície**, não da
+  direção do passo — a primeira versão, por inclinação do passo, deixava a
+  criatura descer um paredão de 67° em zigue-zague pela curva de nível (visto no
+  teste do pulo automático). Quem já está na falésia sai descendo ou pela curva
+  de nível, nunca subindo (não prende ninguém que caiu nela).
+- `limitarSegmento` (corpo e adversário) e `_primeiroBloqueio` param antes da
+  falésia; `podeAndar` passa a olhar só "andável" — o degrau entre células não
+  conta mais. Água, rocha e tronco continuam por célula.
+- `fatorInclinacao`: 1 até 35°, linear até 0,5 em 45° (D2), multiplicado no
+  fator de terreno da marcha da rota.
+- `pousoValido`: até 0,4 u acima (D3), descer qualquer altura, nunca na falésia.
+- Pulo automático ([`corpo.ts`](../../web/src/sim/corpo.ts)): com relevo, o
+  "degrau" é a falésia; pula se adiante houver pouso válido que NÃO se alcança
+  andando, dentro do alcance e com continuação. Decolagem pela altura do ponto.
+- O contorno da rota (`_alvoVisivel`) deixa a altura de lado com relevo: o
+  `caminhoLivre` até a continuação é que decide.
+
+**Consequência de D3 a decidir.** Com a malha de 0,5 u, um trecho só é falésia
+se subir mais de 0,5 u em meio passo; o pulo sobe 0,4 u. Logo **nenhuma falésia
+é escalável por pulo**: o pulo automático só desce paredões e cruza água. Na
+amplitude de hoje isso quase não aparece (teste: < 1% dos passos de terra de
+uma janela são falésia); com os morros da T4 vira paredão de verdade. Se a
+intenção for escalar ressaltos, o pulo precisa subir mais (ex.: 0,8 u).
+
+**Sombra (D5).** A malha do terreno passa a projetar sombra
+(`castShadow`); o lado do morro oposto ao sol escurece. Custo: o chão entra no
+passe de sombra do sol (~51 mil triângulos na janela). Sem medição de GPU aqui.
+
+**Verificação.** [`relevo_regra.test`](../../web/tests/relevo_regra.test.ts):
+números do JSON; encostas de 10–44° andáveis nos dois sentidos; acima de 45°
+não sobe e só escapa descendo; falésia não se cruza em diagonal nem
+zigue-zague; o antigo degrau de 0,3 u entre células vira encosta andável; água
+continua barrando; subsolo ignora a encosta; marcha mais lenta a 42°; pouso do
+pulo; pulo automático desce o paredão e segue, e não sobe o que passa de 0,4 u;
+mapa sem relevo na regra antiga; na janela do jogo a regra lê o mesmo relevo do
+desenho. A suíte antiga inteira continua verde (presets por nível). A
+inclinação passou a ser calculada sem alocação (a regra consulta a cada 4 px).

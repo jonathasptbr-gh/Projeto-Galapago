@@ -71,7 +71,7 @@
 | coordenadas | posições locais (0..46) e conversão com `X0/Z0` fixos | [`main.ts:131`](../../web/src/main.ts) |
 | constantes | `X0/Z0/LARGURA/ALTURA` em `natureza.ts` e `MAP` em `types.ts` | [`types.ts:38`](../../web/src/types.ts) |
 | altura | vem do **símbolo** do terreno (0, 1, 1,5, 2, 3), não da célula | [`terrenos.json`](../../web/src/data/terrenos.json) |
-| andar | diferença de até **0,5 nível**; pulo sobe até **+1** | [`mundo.ts:112`](../../web/src/sim/mundo.ts), [`mundo.ts:154`](../../web/src/sim/mundo.ts) |
+| andar | diferença de até **0,5 nível**; pulo sobe até **+1** (retrato anterior à F0; desde a T3 do [relevo](relevo-organico.md), por inclinação no mundo procedural) | [`mundo.ts:112`](../../web/src/sim/mundo.ts), [`mundo.ts:154`](../../web/src/sim/mundo.ts) |
 | chão 3D | **uma malha** com topo plano por célula + paredes | [`world_gen.ts:167`](../../web/src/world_gen.ts) |
 | cor do chão | cor por vértice (duas cores do terreno + ruído) | [`world_gen.ts:115`](../../web/src/world_gen.ts) |
 | splat | RGBA a **2 texels/célula** para neve, umidade, serapilheira e pegada | [`chao_view.ts:210`](../../web/src/chao_view.ts) |

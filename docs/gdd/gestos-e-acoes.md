@@ -459,6 +459,12 @@ Ligado, quando a **rota para na beirada** e o desenho **continua**:
 | água no **mesmo nível**, rocha/objeto, degrau de **2+ níveis** | **não** |
 | o caminho **acaba** na beirada (nada do outro lado) | **não** |
 
+**No mundo com relevo contínuo** (T3, 2026-12-03) o "degrau de 1 nível" vira
+**falésia** (chão acima de 45°): o pulo sozinho dispara quando a rota para na
+beira dela e existe pouso adiante que não se alcança andando, até 0,4 unidade
+acima (descer, qualquer altura) e fora da falésia. Como toda falésia da malha
+sobe mais que isso, hoje ele **desce** paredões e cruza vãos de água; não sobe.
+
 O disparo é o **mesmo** `_iniciar_pulo` do toque duplo (respeita a recarga) e
 sai com o evento `pulo:on` + `pulo:auto`. Não há "pular no vazio": a decisão
 checa o **pouso dentro do alcance** e a **continuação** da rota depois dele.

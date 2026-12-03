@@ -25,6 +25,22 @@ Regras (testadas em `testes/test_mundo.gd`):
 - **ESCAVAR** em célula escavável desce ao subsolo; escavar de novo sob uma célula escavável (ou já aberta) sobe. No subsolo não dá para pular. Desde a v0.9 cavar é a **habilidade do segurar parado** (o gesto não precisa ser em cima do animal).
 - **Objetos com tronco** (árvore) bloqueiam a célula deles.
 
+**No mundo com relevo contínuo** (a janela procedural; T3 do
+[relevo orgânico](relevo-organico.md), decisões do operador de 2026-12-03) as
+duas primeiras regras viram de inclinação, em `web/src/sim/mundo.ts`
+(`REGRA_RELEVO`, números em `dados/relevo.json` → `regra`):
+
+- **ANDAR** vale em chão de até **45°**; de 35° a 45° a marcha cai até a
+  metade. Chão mais íngreme que 45° é **falésia**: não se entra nela de lado
+  nenhum (nem em zigue-zague pela curva de nível); quem já está nela só sai
+  descendo ou pela curva de nível. O degrau entre células deixou de contar.
+- **PULAR** pousa até **0,4 unidade acima** (um nível antigo) — descer,
+  qualquer altura — e nunca na falésia. Com a malha de 0,5 unidade, toda falésia
+  sobe mais de 0,5 em meio passo: o pulo automático hoje só **desce** paredões
+  (e cruza água); subir um paredão pede pulo maior (decisão D3).
+- Água, rocha e tronco continuam barrando por célula; escavar e o subsolo não
+  mudam. Os mapas de teste por símbolo (`^`, `/`, `q`) seguem a regra por nível.
+
 Posições em **pixels de mundo** (célula = 32 px); a conversão célula↔pixel é do `sim/mundo.gd`.
 
 ## Camadas de desenho (z_index, de trás para frente)

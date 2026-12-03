@@ -1,8 +1,28 @@
 import { type Vec2, type Vec2i, cellKey, distance, lerp } from './vec';
+import { alturaEm as alturaDoCampo, inclinacaoEm, type CampoNiveis } from './niveis';
+import relevoJson from '../data/relevo.json';
 
 export const SUPERFICIE = 'superficie';
 export const SUBSOLO = 'subsolo';
 const PASSO_AMOSTRA = 4;
+
+/** Unidades de mundo por nível de regra (o `ALTURA_NIVEL` da natureza). */
+export const UNIDADE_NIVEL = 0.4;
+
+/**
+ * REGRA DO RELEVO (T3, decisões D2/D3 do operador, 2026-12-03). Só vale em mapa
+ * com `relevo` (a janela procedural); os presets por nível seguem a regra antiga.
+ */
+export const REGRA_RELEVO = {
+  /** Passo mais íngreme que isto é falésia: bloqueia nos dois sentidos. */
+  andarMaxGraus: relevoJson.regra.andar_max_graus,
+  /** Daqui até `andarMaxGraus` a marcha cai linearmente até `fatorLento`. */
+  lentoDeGraus: relevoJson.regra.lento_de_graus,
+  fatorLento: relevoJson.regra.fator_lento,
+  /** O pulo pousa até esta altura (unidades) acima da decolagem. */
+  puloSobe: relevoJson.regra.pulo_sobe,
+};
+
 
 export type Camada = typeof SUPERFICIE | typeof SUBSOLO;
 
@@ -27,6 +47,11 @@ export interface MapaDados {
   celulas: string[];
   /** Altura por célula (níveis 0..8); ausente = altura vem do terreno. */
   alturas?: number[][];
+  /**
+   * Relevo contínuo (T2/T3) em UNIDADES de mundo, na mesma origem do mapa.
+   * Presente, a regra de andar/pular é por inclinação (`REGRA_RELEVO`).
+   */
+  relevo?: CampoNiveis;
   subsolo?: string[];
   objetos?: ObjetoMapa[];
 }
@@ -41,6 +66,8 @@ export class Mundo {
   legenda: Terrenos;
   celulas: string[];
   alturas?: number[][];
+  /** Relevo contínuo (unidades de mundo); ausente = regra por nível. */
+  relevo?: CampoNiveis;
   tuneis: string[];
   objetos: ObjetoMapa[];
   private readonly bloqueadas = new Set<string>();
@@ -52,6 +79,7 @@ export class Mundo {
     this.legenda = terrenos;
     this.celulas = [...mapa.celulas];
     this.alturas = mapa.alturas ? mapa.alturas.map((linha) => linha.slice()) : undefined;
+    this.relevo = mapa.relevo;
     this.tuneis = [...(mapa.subsolo ?? [])];
     this.alturaGrade = this.celulas.length;
     this.largura = this.alturaGrade > 0 ? this.celulas[0].length : 0;
@@ -130,6 +158,65 @@ export class Mundo {
     return this.terreno(c).altura ?? 0;
   }
 
+  /**
+   * Altura do CHÃO no ponto local `pos` (px), em UNIDADES de mundo. Com relevo,
+   * a superfície contínua (a mesma que se vê); sem, o nível da célula × 0,4.
+   */
+  alturaEm(pos: Vec2): number {
+    const r = this.relevo;
+    if (!r) return this.altura(this.celulaDe(pos)) * UNIDADE_NIVEL;
+    const x = Math.min(r.origem[0] + r.largura, Math.max(r.origem[0], this.origem.x + pos.x / this.celulaPx));
+    const z = Math.min(r.origem[1] + r.altura, Math.max(r.origem[1], this.origem.y + pos.y / this.celulaPx));
+    return alturaDoCampo(r, x, z);
+  }
+
+  /** `alturaEm` em NÍVEIS de regra (para quem compara com degraus de nível). */
+  nivelEm(pos: Vec2): number {
+    return this.alturaEm(pos) / UNIDADE_NIVEL;
+  }
+
+  /** Inclinação do chão (graus) no ponto local `pos`; sem relevo, 0. */
+  inclinacaoNo(pos: Vec2): number {
+    const r = this.relevo;
+    if (!r) return 0;
+    const x = Math.min(r.origem[0] + r.largura, Math.max(r.origem[0], this.origem.x + pos.x / this.celulaPx));
+    const z = Math.min(r.origem[1] + r.altura, Math.max(r.origem[1], this.origem.y + pos.y / this.celulaPx));
+    return inclinacaoEm(r, x, z);
+  }
+
+  /** O chão no ponto é FALÉSIA (mais íngreme que `andarMaxGraus`)? */
+  falesiaEm(pos: Vec2): boolean {
+    return this.inclinacaoNo(pos) > REGRA_RELEVO.andarMaxGraus + 1e-6;
+  }
+
+  /**
+   * O passo curto de `a` para `b` (px locais) entra em falésia? A regra é da
+   * SUPERFÍCIE, não da direção do passo — senão a criatura desceria qualquer
+   * paredão em zigue-zague pela curva de nível. Quem já está na falésia (pouso,
+   * empurrão) pode sair dela descendo ou pela curva de nível, nunca subindo.
+   * Só com relevo e na superfície; sem relevo, nunca (a regra antiga mora em
+   * `podeAndar`).
+   */
+  passoIngreme(a: Vec2, b: Vec2, camada: Camada): boolean {
+    if (!this.relevo || camada === SUBSOLO) return false;
+    if (!this.falesiaEm(b)) return false;
+    if (this.falesiaEm(a) && this.alturaEm(b) <= this.alturaEm(a) + 1e-6) return false;
+    return true;
+  }
+
+  /**
+   * Fator da marcha pela encosta no ponto (D2): 1 até `lentoDeGraus`, cai
+   * linearmente até `fatorLento` em `andarMaxGraus`. Sem relevo, 1.
+   */
+  fatorInclinacao(pos: Vec2): number {
+    if (!this.relevo) return 1;
+    const graus = this.inclinacaoNo(pos);
+    const { lentoDeGraus: a, andarMaxGraus: b, fatorLento } = REGRA_RELEVO;
+    if (graus <= a) return 1;
+    if (graus >= b) return fatorLento;
+    return 1 - ((graus - a) / (b - a)) * (1 - fatorLento);
+  }
+
   andavel(c: Vec2i, camada: Camada): boolean {
     if (!this.dentro(c)) return false;
     if (camada === SUBSOLO) {
@@ -141,9 +228,15 @@ export class Mundo {
     return this.terreno(c).andavel === true && !this.bloqueadas.has(cellKey(c));
   }
 
+  /**
+   * Entrar na célula `b` vindo de `a`. Sem relevo: andável e no máximo meio
+   * nível de diferença. Com relevo (T3): só andável — a altura é julgada pela
+   * INCLINAÇÃO do passo (`passoIngreme`), não pelo degrau entre células.
+   */
   podeAndar(a: Vec2i, b: Vec2i, camada: Camada): boolean {
     if (a.x === b.x && a.y === b.y) return true;
     if (!this.andavel(b, camada)) return false;
+    if (this.relevo) return true;
     return camada === SUBSOLO || Math.abs(this.altura(a) - this.altura(b)) <= 0.5;
   }
 
@@ -167,6 +260,8 @@ export class Mundo {
     for (let i = 1; i <= passos; i++) {
       const p = lerp(a, b, i / passos);
       const c = this.celulaDe(p);
+      // Falésia (T3): o passo de 4 px mais íngreme que o limite para aqui.
+      if (this.passoIngreme(ultimo, p, camada)) return ultimo;
       if (c.x !== cUltimo.x || c.y !== cUltimo.y) {
         if (!this.podeAndar(cUltimo, c, camada)) return ultimo;
         if (c.x !== cUltimo.x && c.y !== cUltimo.y) {
@@ -187,6 +282,12 @@ export class Mundo {
     const c = this.celulaDe(destino);
     if (!this.andavel(c, camada)) return false;
     if (camada === SUBSOLO) return true;
+    // Com relevo (D3): até `puloSobe` unidades acima; descer, qualquer altura.
+    // Na falésia não se pousa.
+    if (this.relevo) {
+      if (this.falesiaEm(destino)) return false;
+      return this.alturaEm(destino) - this.alturaEm(origem) <= REGRA_RELEVO.puloSobe + 1e-6;
+    }
     return this.altura(c) - this.altura(this.celulaDe(origem)) <= 1;
   }
 

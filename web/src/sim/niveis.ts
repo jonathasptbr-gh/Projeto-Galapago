@@ -105,9 +105,30 @@ export function normalEm(c: CampoNiveis, x: number, z: number): NormalNivel {
   return normal(dx * c.resolucao, dz * c.resolucao);
 }
 
+/** Inclinação (graus) do triângulo no ponto. Sem alocação: a regra de andar
+ * (T3) consulta a cada passo de 4 px. Mesmo triângulo e mesmas diferenças de
+ * `normalEm`.
+ */
 export function inclinacaoEm(c: CampoNiveis, x: number, z: number): number {
-  const n = normalEm(c, x, z);
-  return Math.atan2(Math.hypot(n.x, n.z), n.y) * 180 / Math.PI;
+  const r = c.resolucao;
+  const u = (x - c.origem[0]) * r;
+  const v = (z - c.origem[1]) * r;
+  const nx = c.largura * r, nz = c.altura * r;
+  if (!(u >= 0 && v >= 0 && u <= nx && v <= nz)) throw new RangeError('ponto fora do campo de níveis');
+  const ix = Math.min(Math.floor(u), nx - 1), iz = Math.min(Math.floor(v), nz - 1);
+  const stride = nx + 3;
+  const a = (iz + 1) * stride + ix + 1;
+  const d = a + stride + 1;
+  const base = c.base;
+  let dx: number, dz: number;
+  if (u - ix >= v - iz) {
+    dx = base[a + 1] - base[a];
+    dz = base[d] - base[a + 1];
+  } else {
+    dx = base[d] - base[d - 1];
+    dz = base[d - 1] - base[a];
+  }
+  return (Math.atan(Math.hypot(dx, dz) * r) * 180) / Math.PI;
 }
 
 /** Resumo da célula GLOBAL. Média = integral exata dos triângulos / área.

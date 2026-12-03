@@ -36,6 +36,16 @@ describe('campo de níveis — unidades e interpolação triangular', () => {
     expect(chaoDaCelula(c, -2, -2, 'max')).toBe(-2);
   });
 
+  it('inclinação rápida = a da normal geométrica do mesmo triângulo', () => {
+    const c = criarCampoNiveis([-3, 2], 4, 4, 2, (x, z) => Math.sin(x * 1.7) * 0.8 + Math.cos(z * 2.3) * 0.6 + x * z * 0.05);
+    for (let i = 0; i < 300; i++) {
+      const x = -3 + ((i * 0.6180339) % 1) * 4;
+      const z = 2 + ((i * 0.4142135) % 1) * 4;
+      const n = normalEm(c, x, z);
+      expect(inclinacaoEm(c, x, z)).toBeCloseTo((Math.atan2(Math.hypot(n.x, n.z), n.y) * 180) / Math.PI, 9);
+    }
+  });
+
   it('perfil inclui extremos, ponto parado e espaçamento máximo', () => {
     const c = criarCampoNiveis([0, 0], 2, 2, 2, (x, z) => x + z);
     const p = amostrarSegmento(c, [0, 0], [1, 1], 0.25);
