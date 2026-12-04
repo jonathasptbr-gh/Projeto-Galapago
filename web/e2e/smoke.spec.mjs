@@ -128,12 +128,14 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
         const indices = positive ? [53, 54, 55, 56, 57, 58] : [26, 25, 24, 23, 22, 21];
         // Faixa de três células de largura, toda andável e na mesma cota:
         // a estrada orgânica pode oscilar sem encontrar tronco ou falésia.
-        for (let row = 24; row <= 55; row++) {
+        // Primeiro em seco; sem faixa seca (um rio corre ao longo da borda),
+        // uma faixa toda dentro d'água — desde o vau (2026-12-04) ela é andável.
+        for (const seca of [true, false]) for (let row = 24; row <= 55; row++) {
           const cell = (along, across = row) => axisX ? { x: along, y: across } : { x: across, y: along };
           const height = g.mundo.altura(cell(indices[0]));
           const cells = indices.flatMap((index) => [-1, 0, 1].map((offset) => cell(index, row + offset)));
-          // Em seco: desde o vau (2026-12-04) a água é andável, mas mais lenta.
-          if (!cells.every((c) => g.mundo.andavel(c, 'superficie') && g.mundo.celulas[c.y]?.[c.x] !== '~' && g.mundo.altura(c) === height)) continue;
+          if (seca && cells.some((c) => g.mundo.celulas[c.y]?.[c.x] === '~')) continue;
+          if (!cells.every((c) => g.mundo.andavel(c, 'superficie') && g.mundo.altura(c) === height)) continue;
           const start = g.mundo.centro(cell(indices[0]));
           const end = g.mundo.centro(cell(indices.at(-1)));
           if (!g.mundo.caminhoLivre(start, end, 'superficie')) continue;
