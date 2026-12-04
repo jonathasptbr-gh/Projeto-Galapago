@@ -25,7 +25,7 @@ execução e estado técnico; não substitui conceito/GDD nem aprova publicaçã
 - O [estudo procedural](<gdd/mapa-procedural.md>) mistura diagnóstico anterior,
   propostas e registros de implementação. “Implementado” não significa que
   todas as metas visuais e de desempenho foram medidas/aceitas.
-- O [plano de migração](<MIGRACAO-WEB.md>) guarda o escopo de preservação do port;
+- O plano de migração guarda o escopo de preservação do port;
   a remoção do Godot não comprova, por si, paridade integral.
 
 ### Estabilização do trabalho — escopo, não nova fila
@@ -210,7 +210,7 @@ registrado é o indício). CI vermelho: `node tools/ci-log.mjs <run_id>` mostra
 os passos que falharam; diagnosticar antes de repetir push.
 
 `--metricas` resume os runs recentes (verde/vermelho, duração). O último
-registro do [HISTORICO](<HISTORICO.md>) (`v0.48.1`) é do ciclo Godot e não é
+registro do HISTORICO (`v0.48.1`) é do ciclo Godot e não é
 versão da web: a web é identificada por SHA.
 
 ## Estrutura

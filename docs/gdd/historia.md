@@ -72,4 +72,4 @@
 
 - [`CONCEITO`](../CONCEITO.md) — o norte.
 - [`comunicacao.md`](comunicacao.md) — como o jogador fala com a criatura.
-- [`MIGRACAO-WEB.md`](../MIGRACAO-WEB.md) — o que será construído primeiro.
+- `MIGRACAO-WEB.md` — o que será construído primeiro.

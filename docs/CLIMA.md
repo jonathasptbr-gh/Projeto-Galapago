@@ -20,7 +20,7 @@
 > Onde o plano encosta no que já existe: [mapa](gdd/mapa.md) (grade e
 > camadas), [vento](gdd/vento.md) (campo de ar), [agua](gdd/agua.md) (campo
 > de água), [arquitetura](ARQUITETURA.md) (as duas camadas) e
-> [otimização](OTIMIZACAO.md) (orçamento no aparelho).
+> otimização (orçamento no aparelho).
 
 ## 1. O que entra
 

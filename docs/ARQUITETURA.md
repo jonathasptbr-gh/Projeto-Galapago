@@ -84,7 +84,7 @@ separados.
 (OpenGL 3.3 / GLES 3) fica em dois papéis: **fallback** do aparelho sem Vulkan
 (`rendering_device/fallback_to_opengl3`) e **prévia local** do oráculo, o único
 que renderiza neste celular sem GPU; a verdade visual é o oráculo em Vulkan
-(lavapipe) no CI — ver [`ORACULO`](ORACULO.md). Consequência: shader, material
+(lavapipe) no CI — ver `ORACULO`. Consequência: shader, material
 e efeito do projeto têm de compilar e funcionar **nos dois** renderizadores
 (nada exclusivo do RenderingDevice, como compute shader; nada que só fique
 certo em cor linear ou só em sRGB; o toon converte o nível com
@@ -103,7 +103,7 @@ Trilha, mira e áreas de perigo desenham em px de mundo da sim num
 terreno pinta no topo das células, antes da luz: ficam NO chão, sob copas,
 paredes e atores. Projéteis no ar e HUD continuam 2D, lisos, por cima do 3D
 (os projéteis sob um `Node2D` cuja transformação é a afim da câmera).
-Detalhes em [`GODOT.md`](GODOT.md#6-pixel-art-no-godot).
+Detalhes em `GODOT.md`.
 
 ## Criatura e animação
 
@@ -158,4 +158,4 @@ passagem e a bola de água é o primeiro cliente jogável. Guia:
 ## Atualização do app
 
 `sim/atualizacao.gd` (pura: manifesto, host travado, decisão, tamanho) +
-`jogo/atualizador.gd` (HTTP, download, instalador). O método do IASD: [`BUILD.md`](BUILD.md#atualização-automática-do-app).
+`jogo/atualizador.gd` (HTTP, download, instalador). O método do IASD: `BUILD.md`.

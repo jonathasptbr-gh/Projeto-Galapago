@@ -86,13 +86,13 @@ tools/               docs.sh, testes.sh, estado.sh, ci-log.mjs, arte
 
 ### Mapa documental
 
-- Produto e conceito: [conceito](docs/CONCEITO.md), [história](docs/gdd/historia.md), [comunicação](docs/gdd/comunicacao.md), [versão web](docs/WEB.md), [migração](docs/MIGRACAO-WEB.md), [funções](docs/FUNCOES.md).
+- Produto e conceito: [conceito](docs/CONCEITO.md), [história](docs/gdd/historia.md), [comunicação](docs/gdd/comunicacao.md), [versão web](docs/WEB.md), migração, [funções](docs/FUNCOES.md).
 - Contratos de jogo: [gestos e ações](docs/gdd/gestos-e-acoes.md), [mapa](docs/gdd/mapa.md), [vento](docs/gdd/vento.md), [água](docs/gdd/agua.md).
 - Estudo em aberto (não é contrato): [mapa procedural](docs/gdd/mapa-procedural.md), [relevo orgânico](docs/gdd/relevo-organico.md), [ecossistema](docs/gdd/ecossistema.md).
 - Plano em aberto (não autoriza): [habitat — geografia, flora e microfauna](docs/gdd/habitat.md).
 - Clima e calendário (plano): [clima](docs/CLIMA.md).
-- Código e ambiente: [arquitetura](docs/ARQUITETURA.md), [ambiente](docs/AMBIENTE.md), [otimização](docs/OTIMIZACAO.md), [Godot histórico](docs/GODOT.md).
-- Verificação e entrega: [oráculo histórico](docs/ORACULO.md), [build histórico](docs/BUILD.md), [rollback histórico](docs/ROLLBACK.md), [guardião documental](docs/DOCUMENTACAO.md).
-- Arte: [pipeline](docs/ARTE.md), [modelos 3D](docs/MODELOS-3D.md), [PixelLab](docs/PIXELLAB.md), [catálogo](docs/pixellab/CATALOGO.md).
-- Continuidade: [fila](docs/PEDIDOS-EM-ESPERA.md), [feitos](docs/PEDIDOS-FEITOS.md), [histórico](docs/HISTORICO.md), [resíduos](docs/RESIDUOS.md).
+- Código e ambiente: [arquitetura](docs/ARQUITETURA.md), [ambiente](docs/AMBIENTE.md), otimização, Godot histórico.
+- Verificação e entrega: oráculo histórico, build histórico, rollback histórico, [guardião documental](docs/DOCUMENTACAO.md).
+- Arte: [pipeline](docs/ARTE.md), [modelos 3D](docs/MODELOS-3D.md), PixelLab, catálogo.
+- Continuidade: [fila](docs/PEDIDOS-EM-ESPERA.md), feitos, histórico, resíduos.
 - Agentes: [protocolo](docs/PROTOCOLO-AGENTES.md), [multi-sessão](docs/MULTI-AGENTE.md).

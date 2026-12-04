@@ -18,7 +18,7 @@
   acervo nem toda a conversa. Se regra, código e estado divergirem, explicite a
   diferença; código existente não autoriza mudar o design para justificá-lo.
 - Decisões específicas do operador continuam no próprio escopo, inclusive as
-  restrições do [P25](<OTIMIZACAO.md>). Este método não as reautoriza nem revoga.
+  restrições do P25. Este método não as reautoriza nem revoga.
 
 ## Execução direta ou delegação
 

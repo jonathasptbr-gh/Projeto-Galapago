@@ -119,4 +119,4 @@ Fica fora (por enquanto):
 
 - [`CONCEITO`](../CONCEITO.md) §3–4.
 - [`historia`](historia.md) — o vínculo e a revelação.
-- [`MIGRACAO-WEB`](../MIGRACAO-WEB.md) — a fatia e o que não portar.
+- `MIGRACAO-WEB` — a fatia e o que não portar.

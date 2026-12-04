@@ -178,7 +178,7 @@ teleportava ~26 unidades a cada troca, a cada ~6 s).
   famílias em `mapa.gd` (tabela acima).
 - **Renderizador:** a prévia local roda em **Compatibility/OpenGL 3**; a
   verdade do CI é **Mobile/Vulkan**, e o shader compila nos dois — ver
-  [`oráculo`](../ORACULO.md).
+  `oráculo`.
 
 ## Verificação
 

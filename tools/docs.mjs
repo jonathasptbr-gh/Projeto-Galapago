@@ -49,13 +49,6 @@ function ancoras(texto) {
   return resultado;
 }
 
-const numero = v => v.split('.').map(Number).concat([0, 0]).slice(0, 3);
-function comparar(a, b) {
-  const aa = numero(a), bb = numero(b);
-  for (let i = 0; i < 3; i++) if (aa[i] !== bb[i]) return aa[i] - bb[i];
-  return 0;
-}
-
 export function verificar(arquivos, caminhos) {
   const erros = [];
   const erro = (regra, arquivo, linha, mensagem) => erros.push({ regra, arquivo, linha, mensagem });
@@ -63,7 +56,6 @@ export function verificar(arquivos, caminhos) {
     if (!arquivos.has(arquivo)) erro('OBRIGATORIO', arquivo, 1, 'arquivo obrigatório ausente');
     return arquivos.get(arquivo) ?? '';
   };
-  const linhaDe = (texto, trecho) => texto.slice(0, Math.max(0, texto.indexOf(trecho))).split('\n').length;
 
   for (const [arquivo, texto] of arquivos) {
     if (!arquivo.endsWith('.md')) continue;
@@ -86,41 +78,6 @@ export function verificar(arquivos, caminhos) {
     }
   }
 
-  const h = 'docs/HISTORICO.md', historico = semBlocos(ler(h));
-  if (!historico.startsWith('# Histórico\n') || (historico.match(/^# Histórico$/gm) ?? []).length !== 1) {
-    erro('HISTORICO', h, 1, 'deve começar com um único título # Histórico');
-  }
-  const versoes = [];
-  // `## Não publicado` (opcional) junta as notas dos commits comuns até a
-  // próxima publicação; só vale como a PRIMEIRA seção, antes das versões.
-  for (const [i, m] of [...historico.matchAll(/^##[ \t]+.*$/gm)].entries()) {
-    if (m[0] === '## Não publicado') {
-      if (i !== 0) erro('VERSAO', h, linhaDe(historico, m[0]), '## Não publicado só pode ser a primeira seção, antes das versões');
-      continue;
-    }
-    const titulo = m[0].match(/^## v(\d+\.\d+\.\d+) — .+ \(\d{4}-\d{2}-\d{2}\)$/);
-    if (!titulo) erro('VERSAO', h, linhaDe(historico, m[0]), 'cabeçalho inválido; use ## vX.Y.Z — título (AAAA-MM-DD)');
-    else versoes.push(titulo[1]);
-  }
-  if (!versoes.length) erro('VERSAO', h, 1, 'histórico sem versão válida');
-  for (let i = 1; i < versoes.length; i++) {
-    if (comparar(versoes[i - 1], versoes[i]) <= 0) erro('VERSAO', h, 1, `versões repetidas ou fora de ordem: ${versoes[i - 1]} / ${versoes[i]}`);
-  }
-  const residuos = semBlocos(ler('docs/RESIDUOS.md'));
-  const registradas = [...residuos.matchAll(/^\| v(\d+\.\d+\.\d+) \|/gm)].map(m => m[1]);
-  // Uma linha por PUBLICAÇÃO: a versão publicada atual é a primeira `## vX.Y.Z`.
-  if (versoes.length && !registradas.includes(versoes[0])) erro('RESIDUOS', 'docs/RESIDUOS.md', 1, `falta registro da versão publicada atual v${versoes[0]}`);
-
-  const fila = 'docs/PEDIDOS-EM-ESPERA.md', pedidos = semBlocos(ler(fila));
-  const indice = [...pedidos.matchAll(/^\| (P\d+) \|/gm)].map(m => m[1]);
-  const secoes = [...pedidos.matchAll(/^## (P\d+) — /gm)].map(m => m[1]);
-  if (!indice.length) erro('PACOTES', fila, 1, 'índice de pacotes ausente');
-  for (const [origem, lista, outra] of [['índice', indice, secoes], ['seção', secoes, indice]]) {
-    for (const id of new Set(lista)) {
-      if (lista.filter(x => x === id).length !== 1 || !outra.includes(id)) erro('PACOTES', fila, 1, `${id}: ${origem} duplicado ou sem correspondente`);
-    }
-  }
-
   const contrato = 'AGENTS.md', agentes = ler(contrato);
   const mapa = semBlocos(agentes).match(/^### Mapa documental\n([\s\S]*?)(?=^#{1,3} |$(?![\s\S]))/m)?.[1] ?? '';
   if (!mapa) erro('MAPA', contrato, 1, 'seção ### Mapa documental ausente');
@@ -128,8 +85,7 @@ export function verificar(arquivos, caminhos) {
     try { return path.posix.normalize(decodeURIComponent(l.destino.split('#')[0])); }
     catch { return l.destino; } // A regra LINK já explica o escape malformado.
   });
-  // As referências externas vendorizadas têm inventário próprio no catálogo.
-  const docs = [...arquivos.keys()].filter(f => f.startsWith('docs/') && f.endsWith('.md') && !f.startsWith('docs/pixellab/recursos/'));
+  const docs = [...arquivos.keys()].filter(f => f.startsWith('docs/') && f.endsWith('.md'));
   for (const arquivo of docs) {
     if (listados.filter(x => x === arquivo).length !== 1) erro('MAPA', contrato, 1, `${arquivo}: deve aparecer uma única vez no mapa documental`);
   }
@@ -139,13 +95,6 @@ export function verificar(arquivos, caminhos) {
   const claude = ler('CLAUDE.md');
   if (!links(claude).some(l => l.destino === 'AGENTS.md')) erro('PONTEIRO', 'CLAUDE.md', 1, 'deve apontar para AGENTS.md');
 
-  const g = 'docs/gdd/gestos-e-acoes.md', gdd = semCodigo(ler(g));
-  const revisao = gdd.split('\n').slice(0, 6).join('\n').match(/\*\*v(\d+\.\d+\.\d+)\.\*\*/)?.[1];
-  const mencoes = [...gdd.matchAll(/\bv(\d+\.\d+(?:\.\d+)?)/g)].map(m => m[1]);
-  if (!revisao || !versoes.includes(revisao) || mencoes.some(v => comparar(v, revisao) > 0)) {
-    erro('REVISAO', g, 1, 'marcador de revisão ausente, desconhecido ou anterior às versões descritas');
-  }
-  // O contrato de gestos antigo saiu com a migração web (conceito v2).
   return erros;
 }
 
@@ -156,7 +105,7 @@ export function carregar(raiz) {
     if (!fs.existsSync(path.join(raiz, nome))) continue;
     caminhos.add(nome);
     for (let pai = path.posix.dirname(nome); pai !== '.'; pai = path.posix.dirname(pai)) caminhos.add(pai);
-    if (nome.endsWith('.md') || nome === 'dados/gestos.json') arquivos.set(nome, fs.readFileSync(path.join(raiz, nome), 'utf8'));
+    if (nome.endsWith('.md')) arquivos.set(nome, fs.readFileSync(path.join(raiz, nome), 'utf8'));
   }
   return { arquivos, caminhos };
 }

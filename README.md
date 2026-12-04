@@ -12,8 +12,6 @@ evolui pela vivência. **Capítulo 1:** uma ilha simulada, um drone, um slime.
 - **Comunicação:** [`docs/gdd/comunicacao.md`](docs/gdd/comunicacao.md).
 - **Execução e estado técnico datado:** [WEB](<docs/WEB.md>).
 - **Arquitetura:** [ARQUITETURA](<docs/ARQUITETURA.md>).
-- **Medição gráfica:** [OTIMIZACAO](<docs/OTIMIZACAO.md>)
-  (referência web datada + histórico Godot, não benchmark do HEAD atual).
 - **Para quem desenvolve:** [AGENTS](<AGENTS.md>) e o método em
   [PROTOCOLO-AGENTES](<docs/PROTOCOLO-AGENTES.md>). Leitura por tarefa; mapa
   documental completo no contrato, sem obrigação de ler todo o acervo.
@@ -46,9 +44,7 @@ em chunks, o único caminho: o mundo antigo (`?mundo=antigo`, cena exportada
 `cena.json`) foi removido em 2026-12-02 por decisão do operador. Isso descreve a
 integração no código, não declara paridade visual ou garantia completa do jogo.
 
-O build Godot 4.7.2 (v0.48.1) foi **removido** como produto e como código. A
-flora detalhada (`web/public/data/flora.json`, agora o asset-fonte dela) e o
-`Lobo.glb` continuam como assets visuais; os documentos Godot que restaram em
-`docs/` são **históricos** e estão marcados como tal.
+O build Godot foi **removido** como produto, código e documentação; o histórico
+dele fica só no git.
 
 Todos os direitos reservados.

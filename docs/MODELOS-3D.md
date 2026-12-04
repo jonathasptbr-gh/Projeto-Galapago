@@ -26,7 +26,7 @@
 
 A prancha é vista lateral, sem textura (o node não decodifica imagem: o que
 era textura sai cinza). Julga **silhueta e movimento**; cor e Pixel Pass se
-julgam depois, no Godot, pelo [oráculo](ORACULO.md).
+julgam depois, no Godot, pelo oráculo.
 
 ## Fontes
 

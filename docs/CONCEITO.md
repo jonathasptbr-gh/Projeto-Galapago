@@ -172,7 +172,7 @@ Decisões provisórias (a confirmar com o operador):
 ## 10. O port do build atual
 
 O primeiro produto web é o **porte fiel do build Godot v0.48.1** (ver
-[`MIGRACAO-WEB`](MIGRACAO-WEB.md)). O conceito v2 é o norte narrativo; ele não
+`MIGRACAO-WEB`). O conceito v2 é o norte narrativo; ele não
 autoriza descartar o que já existe.
 
 - **Entra no port:** `sim/` inteira (gestos, caminho, tiro carregado, pulo,
@@ -207,7 +207,7 @@ autoriza descartar o que já existe.
 
 - [`gdd/historia.md`](gdd/historia.md) — narrativa, papéis e arco em dois capítulos.
 - [`gdd/comunicacao.md`](gdd/comunicacao.md) — especificação do sistema sensorial.
-- [`MIGRACAO-WEB.md`](MIGRACAO-WEB.md) — arquitetura, fatias e o que não portar.
+- `MIGRACAO-WEB.md` — arquitetura, fatias e o que não portar.
 - [`gdd/gestos-e-acoes.md`](gdd/gestos-e-acoes.md), [`gdd/mapa.md`](gdd/mapa.md),
   [`gdd/agua.md`](gdd/agua.md), [`gdd/vento.md`](gdd/vento.md) — **legado** do
   build Godot; consulta, não contrato.

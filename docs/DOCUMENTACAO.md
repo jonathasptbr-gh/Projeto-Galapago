@@ -45,7 +45,7 @@
    seção `### Mapa documental` do [`AGENTS.md`](../AGENTS.md). Use links com
    caminho completo a partir da raiz do repo, sem abreviar nomes. As cópias
    externas em `docs/pixellab/recursos/` ficam fora desse inventário, pois o
-   [`catálogo`](pixellab/CATALOGO.md) já as lista; seus links continuam sendo
+   `catálogo` já as lista; seus links continuam sendo
    verificados. Novos arquivos não ignorados entram na verificação mesmo
    antes do `git add`; caches/ignorados não entram.
 6. **Ponteiro:** [`CLAUDE.md`](../CLAUDE.md) contém link para o contrato.

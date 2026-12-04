@@ -2,8 +2,8 @@
 
 ## Ferramenta: PixelLab (MCP)
 
-> **Como usar cada ferramenta:** [`PIXELLAB.md`](PIXELLAB.md). Lista completa
-> gerada da fonte: [`pixellab/CATALOGO.md`](pixellab/CATALOGO.md).
+> **Como usar cada ferramenta:** `PIXELLAB.md`. Lista completa
+> gerada da fonte: `pixellab/CATALOGO.md`.
 
 PixelLab gera pixel art de jogo: personagens 4/8 direções (com *templates* de
 quadrúpede: `dog`, `cat`, `horse`, `lion`, `bear`, ou `custom` sem esqueleto),
@@ -143,7 +143,7 @@ removido em 2026-11-26.
 **Limites deliberados:** água opaca estática (sem reflexo, refração ou
 animação); sem vento; o subsolo da mata não existe (só a clareira escava);
 FPS no aparelho **não medido** — MultiMeshes cobrem o mapa inteiro, sem setores.
-Comandos de render no [oráculo](ORACULO.md#mapa-de-testes-natureza-3d).
+Comandos de render no oráculo.
 
 ## Pastas
 

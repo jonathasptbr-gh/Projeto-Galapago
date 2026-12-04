@@ -1,5 +1,5 @@
 > **REVISÃO 2026-11-29 — MIGRAÇÃO WEB.** O produto passa a ser web
-> ([`MIGRACAO-WEB`](MIGRACAO-WEB.md)), mas o **port é fiel ao build v0.48.1**:
+> (`MIGRACAO-WEB`), mas o **port é fiel ao build v0.48.1**:
 > a fila de conteúdo continua valendo para depois da paridade. O conceito v2
 > ([`CONCEITO`](CONCEITO.md)) orienta o conteúdo futuro, não descarta o atual.
 > **Nada aqui está autorizado por estar na fila**; o port não abre P5–P30 sem
@@ -28,15 +28,15 @@
 > v0.14.4 e o registro dele fechado na v0.15.0; o P23 (oráculo com baseline)
 > ficou na v0.16.0; o P28 (triagem dos resíduos) foi um commit comum em
 > 2026-11-26, e o fechamento com as decisões do operador outro, em 2026-11-27. Os pacotes feitos moram em
-> [`PEDIDOS-FEITOS.md`](PEDIDOS-FEITOS.md), não aqui.
+> `PEDIDOS-FEITOS.md`, não aqui.
 
 > **Decisões do operador (2026-11-26) — faxina:** o padrão de criatura passa a
 > ser **modelo 3D pronto importado do Sketchfab, com pequenos ajustes**. O rig
 > próprio (2D e 3D), o mapa Wang 2D, o ensaio da água e o piloto da natureza
 > saíram do repositório; **P6, P9 e P10 foram descartados** (registro em
-> [`PEDIDOS-FEITOS.md`](PEDIDOS-FEITOS.md#p6-p9-e-p10--descartados-commit-comum-2026-11-26)).
+> `PEDIDOS-FEITOS.md`).
 > Os resíduos de rig viraram `descartado (rig removido)` em
-> [`RESIDUOS.md`](RESIDUOS.md).
+> `RESIDUOS.md`.
 
 > **Decisões do operador (2026-11-25):**
 > - **P9 e P10 congelados** (superada em 2026-11-26: descartados, acima).
@@ -59,7 +59,7 @@
 | Cenário 3D e arena | P24 ✔ → P25 → P26 → P27 | P24 entregue; P25 mede antes de P26/P27 crescerem o custo |
 | Personagem e arte | P29 | P6, P9 e P10 descartados (2026-11-26): padrão novo = modelo 3D pronto + ajustes ([MODELOS-3D](MODELOS-3D.md)); P29 escolhe o modelo do cão/lobo; contorno do ator pendente (em P24) |
 | Fatia vertical | P7 | junta núcleo + cenário + personagem |
-| Manutenção | P28 ✔ | triagem dos resíduos feita (commit comum, 2026-11-26): 25 `obsoleto (3D)`, 20 `resolvido`; registro em [`PEDIDOS-FEITOS.md`](PEDIDOS-FEITOS.md#p28--triagem-dos-resíduos-commit-comum-2026-11-26); decisões do operador aplicadas em 2026-11-27 (104 linhas fechadas) |
+| Manutenção | P28 ✔ | triagem dos resíduos feita (commit comum, 2026-11-26): 25 `obsoleto (3D)`, 20 `resolvido`; registro em `PEDIDOS-FEITOS.md`; decisões do operador aplicadas em 2026-11-27 (104 linhas fechadas) |
 
 ### Índice
 
@@ -69,7 +69,7 @@
 | P7 | Fatia vertical: arena + cão + gestos + 1 evolução | P2–P5 | na fila |
 | P8 | GDD do loop diário no laboratório/ilha | — | na fila (design, conversa) |
 | P24 | Fundação 3D: mundo 3D, Pixel Pass opcional, câmera orbital 360° | — | **entregue na v0.35.0**; mapa NATUREZA na v0.36.0 e mapa único em 2026-11-27 (a ilha Fundação saiu); contorno do ator descartado |
-| P25 | Cenário 3D: medir e otimizar o custo gráfico — plano em [OTIMIZACAO](OTIMIZACAO.md) | v0.36.0 ✔ | 1.1, 1.2 e 1.4 ✔; 1.3 em parte; 1.5 ✔ publicada na v0.40.0 (painel resumido + COPIAR REGISTRO); 2.1 publicada e rejeitada pelo operador; nada autorizado (estado e aplicação à web em [OTIMIZACAO](<OTIMIZACAO.md#3-estado-das-etapas>)) |
+| P25 | Cenário 3D: medir e otimizar o custo gráfico — plano em OTIMIZACAO | v0.36.0 ✔ | 1.1, 1.2 e 1.4 ✔; 1.3 em parte; 1.5 ✔ publicada na v0.40.0 (painel resumido + COPIAR REGISTRO); 2.1 publicada e rejeitada pelo operador; nada autorizado (estado e aplicação à web em OTIMIZACAO) |
 | P26 | Cenário destrutível: vegetação, árvores que caem, arena que se abre | P25 | na fila (pedido 2026-11-26) |
 | P27 | Os quatro elementos no cenário (fogo, terra, ar, água) | P26 · P5 (porte) | na fila (design + sim; pedido 2026-11-26) |
 | P29 | Modelo do lobo/cão: o Wolf.glb é o melhor disponível? | — | na fila (pedido 2026-11-26) |
@@ -77,7 +77,7 @@
 
 ### Onde mais há pendência (apontada daqui, não copiada)
 
-- [`RESIDUOS.md`](RESIDUOS.md): o que cada publicação deixou para trás (0
+- `RESIDUOS.md`: o que cada publicação deixou para trás (0
   linhas `aberto` desde a limpeza de 2026-11-27, "pode limpar todos esses
   resíduos": eram 38; o custo do mapa do chão virou `movido para P25`).
 - [`gdd/historia.md`](gdd/historia.md#decisões-pendentes): decisões de
@@ -146,7 +146,7 @@
   os atores (mesmo passe), mas a linha é por profundidade (afina perto do
   chão) e o vinco (>75°) ignora as formas redondas do ator provisório
   (`jogo/mundo3d/ator.gd`), então quase não há linha interna. Ver os
-  resíduos do contorno da v0.35.2/v0.35.4 em [`RESIDUOS.md`](RESIDUOS.md).
+  resíduos do contorno da v0.35.2/v0.35.4 em `RESIDUOS.md`.
   Não consertado; decidir com o operador (ajustar o passe ou esperar a pele
   3D).
 
@@ -154,14 +154,14 @@
 
 - **Pedido do operador (2026-11-26):** mapas detalhados mais baratos de
   processar, para sobrar folga para destruição e elementos (P26/P27).
-- **O plano inteiro mora em [`OTIMIZACAO.md`](OTIMIZACAO.md)** (2026-11-27,
+- **O plano inteiro mora em `OTIMIZACAO.md`** (2026-11-27,
   pedido do operador para continuar em outras sessões): como retomar, regra de
   ritmo, estado das etapas com a **próxima marcada**, referência medida no
   aparelho, escopo/aceite de cada etapa, invariantes com água, elementos e
   destruição, modelo de pedido e registro do que foi feito.
 - **Regra de ritmo:** cada etapa e cada acionamento de agente exigem
   autorização individual do operador no chat
-  ([detalhe](OTIMIZACAO.md#2-regra-de-ritmo-e-gastos-decisão-do-operador-2026-11-27)).
+  (detalhe).
 - **Estado (2026-11-27):** 1.1 e 1.2 concluídas; 1.3 em parte (v0.38.0
   publicada, uma leitura no S24 Ultra: 60 FPS no teto, 1440×3120, Vulkan);
   1.4 concluída na v0.39.0 (leitura no S24 Ultra andando sob copa: ~36 FPS,
@@ -169,7 +169,7 @@
   concluída na v0.40.0 (painel resumido, CPU de render/GPU 3D em ms × orçamento
   e COPIAR REGISTRO de até 60 s). Próxima: **2.1**, sombras, só com autorização.
 - **Correção de estado (2026-12-02):** o resumo acima ficou para trás. A fonte
-  é a [tabela de etapas](<OTIMIZACAO.md#3-estado-das-etapas>): a 2.1 foi
+  é a tabela de etapas: a 2.1 foi
   publicada na v0.41.0 e o resultado SIMPLIFICADAS **rejeitado** pelo operador;
   grupo 4 entregue em parte; nada autorizado. As medições são do build Godot
   removido; a aplicação do plano à web está no topo do mesmo guia.
@@ -322,9 +322,9 @@
 - **Decisão do operador (2026-11-27):** o jogo **vai ter** vida, dano e
   morte, **mas não agora**. Até lá vale o que está no código: os golpes
   empurram e atordoam, ninguém perde vida (`dados/adversario.json`, "NÃO há
-  vida nem dano", v0.14; [`RESIDUOS.md`](RESIDUOS.md) v0.5.0 `combate`).
+  vida nem dano", v0.14; `RESIDUOS.md` v0.5.0 `combate`).
 - Resíduos que fecham aqui (estado `movido para P30` em
-  [`RESIDUOS.md`](RESIDUOS.md)): v0.23.1 `morte` (tomba e para, sem vida nem
+  `RESIDUOS.md`): v0.23.1 `morte` (tomba e para, sem vida nem
   renascimento), v0.23.0 `vida/dano` (`hit`/`death` dormentes) e v0.21.0
   `combate` (`hit`/`death` no catálogo, sem regra de vida). Relacionado: v0.25.0
   `animação` (`shot`/`hit`/`death` sem acionar), `descartado (operador)` em
