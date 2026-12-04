@@ -248,6 +248,35 @@
 - **Depende de:** P26 (estado destrutível na grade) e P5 (elemento/porte da
   criatura). Decisões do operador pendentes: duração dos efeitos, se a água
   sobe de nível em buracos, se o fogo pode sair do controle.
+- **Decisões do operador — fogo (2026-12-04, conversa de design):** o fogo
+  vem **antes da F1** do [habitat](gdd/habitat.md) (as espécies novas nascem
+  com combustível e estados de queima); nesta fase é **só ambiental**.
+  - **Origem:** a **corrida rápida** da criatura deixa um **rastro de fogo**
+    por onde passa — **toda** corrida rápida, sem chave de modo; e o **raio**,
+    raro, só em tempestade seca.
+  - **Quatro habilidades de TESTE (provisórias)**, para testar as interações
+    e as reações do mundo antes dos elementos da criatura (P5): **parado →
+    água** (já existe), **tiro → cava** (cratera, já existe), **corrida →
+    fogo** (rastro) e **pulo → vento**. Não são o design final das
+    habilidades.
+  - **Espalhamento legível:** por material e umidade (capim seco rápido, mata
+    lenta, úmido quase não queima), com o **vento** empurrando a frente.
+  - **Tamanho:** pode crescer até uma **barreira natural** (rio, lago,
+    margem, pântano, rocha) ou um aceiro; sem teto fixo de área.
+  - **Apaga ou barra:** água da criatura e chuva; rio, lago, margem e
+    pântano (umidade da G2); terra — aterro e cratera como aceiro; vento forte
+    (apaga foco pequeno, espalha incêndio grande).
+  - **Estação:** a umidade manda — verão e fim do outono secos queimam mais;
+    chuva recente e neve quase impedem.
+  - **Depois:** a queimada **recupera** e **afeta a fauna** (bichos fogem, a
+    população sente — memória permanente da G4). Sucessão cinza → capim
+    (dias) → arbusto (**1 semana**) → árvore (**1 mês**) de jogo, mais rápida
+    na primavera, diminuindo até o inverno, quando o crescimento **para**.
+  - **Criatura:** o fogo **não faz nada** a ela agora (nem dano nem medo);
+    efeito em criaturas fica para depois (P30 e fauna).
+  - **Ainda a definir na implementação:** números de combustível por
+    espécie/bioma, velocidade da frente, teto de chamas visíveis (a análise
+    acima sugere 10–15) e o visual (chama, fumaça, chão carbonizado).
 
 ## P29 — Modelo do lobo/cão: o Wolf.glb é o melhor disponível?
 
