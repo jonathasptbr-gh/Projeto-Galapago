@@ -912,7 +912,7 @@ export async function construirCenaJanela(
   const folhagem: UniformesFolhagem = criarFolhagem(folhagemJson);
   const oclusao: UniformesOclusao = criarOclusao(camera3dJson);
 
-  // FLORA DETALHADA (cena antiga, 2026-11-30): asset separado de 2,2 MB,
+  // FLORA DETALHADA: asset separado de ~2,3 MB (árvores da oficina F0),
   // buscado UMA vez (o `cena.json` de 8 MB de onde ele saiu foi removido com o
   // mundo antigo em 2026-12-02; o `flora.json` é agora o asset-fonte).
   // Sem o asset — rede fora, arquivo faltando — o `montar` cai na mata

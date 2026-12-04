@@ -856,7 +856,7 @@ cena antiga por um asset separado:
 
 - [`web/public/data/flora.json`](../../web/public/data/flora.json) — 24 malhas,
   2,2 MB, sem `mundo`/`batches` e sem normais (o `makeGeometry` recomputa).
-  Gerado por [`tools/gerar-flora.mjs`](../../tools/gerar-flora.mjs) a partir do
+  Gerado por `tools/gerar-flora.mjs` (removido) a partir do
   `cena.json`; o jogo busca por `fetch` com cache de uma promessa (não entra no
   bundle) e, se falhar, cai na mata simples da F6.
 - [`web/src/flora_detalhada.ts`](../../web/src/flora_detalhada.ts) — pareia

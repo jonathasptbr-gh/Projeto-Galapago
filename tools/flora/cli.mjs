@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Offline candidate generator; never writes the runtime asset.
+// Oficina da flora: candidatas para revisão e, com --pack, as cinco árvores
+// da flora detalhada (web/public/data/flora.json) regeneradas pela oficina.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -9,6 +10,8 @@ import { especies, samambaia, sub_bosque, rocha, tronco, capim } from './geometr
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, '../..');
 const FROZEN = path.join(ROOT, 'web/public/data/flora.json');
+/** As cinco árvores antigas, refeitas pela oficina (decisão do operador, 2026-12-04). */
+export const ARVORES = Object.freeze(['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira']);
 const DEFAULT_SEED = 20261126;
 const names = Object.freeze(['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira', 'samambaia', 'sub_bosque', 'rocha', 'tronco']);
 const title = Object.freeze({ mata: 'Mata', figueira: 'Figueira', emergente: 'Emergente', arvoreta: 'Arvoreta', palmeira: 'Palmeira' });
@@ -100,14 +103,48 @@ export function preview(name, candidate, frozen, referenceLabel = 'Congelada') {
   }).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="920" viewBox="0 0 1240 920"><title>${name.replace(/[<>&]/g, '')} · escala igual por vista</title>${body}</svg>\n`;
 }
+/** Serializa como o asset sempre foi: uma malha por linha. */
+export function serializar(flora) {
+  const nomes = Object.keys(flora.meshes);
+  const linhas = ['{', `  "_leia": ${JSON.stringify(flora._leia)},`, `  "meta": ${JSON.stringify(flora.meta)},`, '  "meshes": {'];
+  nomes.forEach((nome, i) => linhas.push(`    ${JSON.stringify(nome)}: ${JSON.stringify(flora.meshes[nome])}${i < nomes.length - 1 ? ',' : ''}`));
+  linhas.push('  }', '}');
+  return `${linhas.join('\n')}\n`;
+}
+
+/**
+ * O asset com as cinco árvores da oficina; sub-bosque, samambaias, rochas e
+ * troncos caídos continuam os da cena histórica. Puro: não lê nem grava disco.
+ */
+export function empacotar(asset, seed = DEFAULT_SEED) {
+  const meshes = { ...asset.meshes };
+  for (const especie of ARVORES) Object.assign(meshes, generate(especie, seed));
+  const ordenadas = Object.fromEntries(Object.entries(meshes).sort(([a], [b]) => a.localeCompare(b, 'en')));
+  let vertices = 0, triangulos = 0;
+  for (const m of Object.values(ordenadas)) { vertices += m.c.length; triangulos += m.tri; }
+  return {
+    _leia: 'Árvores (mata, figueira, emergente, arvoreta, palmeira) geradas por `node tools/flora/cli.mjs --pack`; sub-bosque, samambaias, rochas e troncos caídos vêm da cena histórica. Não editar à mão. Sem normais: o jogo recomputa.',
+    meta: { fonte: 'oficina F0 (árvores) + cena histórica (resto)', mapa: 'NATUREZA', semente: seed, malhas: Object.keys(ordenadas).length, vertices, triangulos },
+    meshes: ordenadas,
+  };
+}
+
 export function usage() {
   return `uso: node tools/flora/cli.mjs --species ${names.join('|')} [--variant N] [--seed N] [--out diretório]\n` +
     'Padrão: gera TODAS as variantes da espécie em tools/flora/candidates/<espécie>/.\n' +
     'Para cada malha grava candidata JSON, comparação JSON (hashes SHA-256, caixa e paleta), e lateral/topo SVG de igual escala.\n' +
-    'A referência web/public/data/flora.json é somente leitura. --species all gera as 24 malhas; capim é extra sem referência.\n';
+    '--species all gera as 24 malhas; capim é extra sem referência. --out nunca aponta para o asset.\n' +
+    'node tools/flora/cli.mjs --pack [--seed N] regrava as cinco árvores de web/public/data/flora.json.\n';
 }
 export function main(argv) {
   if (argv.includes('--help') || argv.length === 0) { console.log(usage()); return; }
+  if (argv[0] === '--pack') {
+    const seed = argv[1] === '--seed' ? Number(argv[2]) : DEFAULT_SEED;
+    const flora = empacotar(JSON.parse(fs.readFileSync(FROZEN, 'utf8')), seed);
+    fs.writeFileSync(FROZEN, serializar(flora));
+    console.log(`flora.json: ${flora.meta.malhas} malhas, ${flora.meta.triangulos} triângulos (árvores da oficina, semente ${seed})`);
+    return;
+  }
   const opts = {};
   for (let i = 0; i < argv.length; i += 2) {
     if (!['--species', '--variant', '--seed', '--out'].includes(argv[i]) || !argv[i + 1]) throw new Error(`opção inválida: ${argv[i]}`);

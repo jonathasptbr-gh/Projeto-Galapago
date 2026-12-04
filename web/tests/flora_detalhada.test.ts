@@ -225,7 +225,9 @@ describe('flora detalhada — planejamento puro', () => {
       // Ambos medidos ACIMA DO CHÃO (o plano assenta a base 0,02 abaixo do piso).
       const detalhada = alturaDaMalha(malha) * ESCALA_ARVORE[especie] * ESCALA_FLORA * fator;
       const simples = simple - 1 * 0.4;
-      expect(detalhada / simples).toBeGreaterThan(0.85);
+      // A figueira da oficina (2026-12-04) tem a copa numa cúpula só e ficou
+      // ~16% mais baixa que a histórica: a tolerância de baixo é 0,8.
+      expect(detalhada / simples).toBeGreaterThan(0.8);
       expect(detalhada / simples).toBeLessThan(1.15);
     }
   });

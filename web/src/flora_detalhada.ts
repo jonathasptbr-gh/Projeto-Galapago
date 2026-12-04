@@ -1,10 +1,11 @@
 /**
- * FLORA DETALHADA — as malhas da cena antiga no mundo procedural em chunks.
+ * FLORA DETALHADA — as malhas autorais da mata no mundo procedural em chunks.
  *
  * A F6 trocou a mata detalhada por cilindros e icosaedros (`world_gen.construirMata`)
- * para caber na janela. Este módulo devolve o desenho antigo: baixa um
- * subconjunto da cena exportada (`web/public/data/flora.json`, gerado por
- * `tools/gerar-flora.mjs`), pareia tronco+copa por espécie e instancia as
+ * para caber na janela. Este módulo devolve o desenho detalhado: baixa
+ * `web/public/data/flora.json` (as cinco árvores refeitas pela oficina com
+ * `node tools/flora/cli.mjs --pack` em 2026-12-04; o resto vem da cena
+ * histórica), pareia tronco+copa por espécie e instancia as
  * samambaias, o sub-bosque, as rochas e os troncos caídos — com os MESMOS
  * materiais da cena antiga (vento, folhagem, neve e oclusão), não um Lambert
  * sem patch.
@@ -14,8 +15,7 @@
  * - **Asset separado**: 2,2 MB de JSON (`fetch` com cache de uma promessa), sem
  *   `n` (o `makeGeometry` recomputa) e sem `mundo`/`batches`. O `cena.json` de
  *   8 MB de onde ele saiu foi removido com o mundo antigo (`?mundo=antigo`) em
- *   2026-12-02: o `flora.json` é agora o asset-fonte da flora detalhada
- *   (recuperar a fonte: cabeçalho de `tools/gerar-flora.mjs`). Se o `fetch`
+ *   2026-12-02: o `flora.json` é agora o asset-fonte da flora detalhada. Se o `fetch`
  *   falhar, o chamador cai na mata simples da F6 — o jogo não quebra.
  * - **Escala**: as malhas antigas têm 8,5–13,7 unidades de altura. A escala de
  *   cada espécie aqui é derivada para a árvore detalhada ter a MESMA altura
