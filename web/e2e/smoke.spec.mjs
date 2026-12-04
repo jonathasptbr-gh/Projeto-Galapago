@@ -132,7 +132,8 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
           const cell = (along, across = row) => axisX ? { x: along, y: across } : { x: across, y: along };
           const height = g.mundo.altura(cell(indices[0]));
           const cells = indices.flatMap((index) => [-1, 0, 1].map((offset) => cell(index, row + offset)));
-          if (!cells.every((c) => g.mundo.andavel(c, 'superficie') && g.mundo.altura(c) === height)) continue;
+          // Em seco: desde o vau (2026-12-04) a água é andável, mas mais lenta.
+          if (!cells.every((c) => g.mundo.andavel(c, 'superficie') && g.mundo.celulas[c.y]?.[c.x] !== '~' && g.mundo.altura(c) === height)) continue;
           const start = g.mundo.centro(cell(indices[0]));
           const end = g.mundo.centro(cell(indices.at(-1)));
           if (!g.mundo.caminhoLivre(start, end, 'superficie')) continue;
@@ -293,15 +294,21 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
 
     await test.step('T6: cratera pelo botão da HUD desce o chão, refaz o chunk e vai para o save', async () => {
       // Põe o corpo parado numa célula seca com terra seca à volta, olhando
-      // para +x: o selo nasce 3 células à frente, longe de água fixa.
+      // para +x: o selo nasce 3 células à frente, em terra (desde o rio
+      // interativo o selo é aceito junto da água, mas a medida do chão aqui é
+      // a de terra seca). Procura do miolo para fora: os rios mais longos
+      // (2026-12-04) cortam o miolo da janela da semente 42.
       const alvo = await page.evaluate(() => {
         const g = window.__GALAPAGO__;
         g.corpo.cancelarRota();
         const seco = (x, y) => g.mundo.celulas[y]?.[x] !== undefined && g.mundo.celulas[y][x] !== '~';
-        for (let y = 30; y < 50; y++) {
-          for (let x = 30; x < 46; x++) {
+        const candidatas = [];
+        for (let y = 8; y < 72; y++) for (let x = 8; x < 66; x++) candidatas.push({ x, y });
+        candidatas.sort((a, b) => Math.hypot(a.x - 40, a.y - 40) - Math.hypot(b.x - 40, b.y - 40));
+        for (const { x, y } of candidatas) {
+          {
             let ok = true;
-            for (let dy = -5; dy <= 5 && ok; dy++) for (let dx = -5; dx <= 9 && ok; dx++) ok = seco(x + dx, y + dy);
+            for (let dy = -4; dy <= 4 && ok; dy++) for (let dx = -2; dx <= 7 && ok; dx++) ok = seco(x + dx, y + dy);
             if (!ok || !g.mundo.andavel({ x, y }, 'superficie')) continue;
             g.corpo.pos = g.mundo.centro({ x, y });
             g.corpo.olhar = { x: 1, y: 0 };
