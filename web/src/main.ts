@@ -713,19 +713,19 @@ function textoRelevo(extra = ''): string {
 }
 
 /**
- * Cratera ou aterro a `DISTANCIA_SELO` células à frente da criatura: o selo
- * entra no campo da janela (a `Mundo` lê o mesmo campo: andar, pulo e altura
- * mudam na hora), na água de grade, na janela em preparo, refaz só os chunks
- * que ele alcança e vai para o save. Ferramenta de TESTE da T6: qual habilidade
- * do jogo abre cratera é decisão de design (P27), não está aqui.
+ * Cratera/aterro no ponto de impacto do tiro dirigido; sem impacto explícito,
+ * ferramenta da HUD de teste a `DISTANCIA_SELO` células à frente. O selo entra
+ * no campo da janela, na água de grade e na janela em preparo, refaz os chunks
+ * afetados e vai para o save. O tiro não deposita água: somente um rio/lago
+ * adjacente pode encher naturalmente a cratera pelo sistema de água interativo.
  */
-function editarRelevo(tipo: TipoEdicaoRelevo): void {
+function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }): void {
   if (!corpo || !mapaJanela || !cenaJanela || !agua) return;
   const l = Math.hypot(corpo.olhar.x, corpo.olhar.y) || 1;
   const arred = (v: number): number => Math.round(v * 100) / 100;
   const selo: EdicaoRelevo = {
-    x: arred(origemMundo.x + corpo.pos.x / PX + (corpo.olhar.x / l) * DISTANCIA_SELO),
-    z: arred(origemMundo.y + corpo.pos.y / PX + (corpo.olhar.y / l) * DISTANCIA_SELO),
+    x: arred(impacto?.x ?? origemMundo.x + corpo.pos.x / PX + (corpo.olhar.x / l) * DISTANCIA_SELO),
+    z: arred(impacto?.z ?? origemMundo.y + corpo.pos.y / PX + (corpo.olhar.y / l) * DISTANCIA_SELO),
     ...SELO_RELEVO[tipo],
   };
   const m = mapaJanela;
@@ -1157,6 +1157,11 @@ function loop(now: number): void {
   atualizarPrefetch();
   corpo.drenarEventos();
   adv.drenarEventos();
+  // O tiro abre a cratera no ponto de IMPACTO (alvo vivo ou fim da rota).
+  // A posição vem rebaseada após o shift acima, como a água do corpo.
+  for (const p of corpo.drenarImpactos()) {
+    editarRelevo('cratera', { x: origemMundo.x + p.x / PX, z: origemMundo.y + p.y / PX });
+  }
   for (const d of corpo.drenarDepositos()) {
     agua?.adicionarAgua(mundo.celulaDe(d.pos), d.volume, d.raio);
   }

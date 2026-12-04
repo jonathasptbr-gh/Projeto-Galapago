@@ -964,18 +964,60 @@ describe('corpo', () => {
     perto(ef2.empurrao, 36.0, 0.01, 'o próximo tiro usa o tempo novo: empurrão');
   });
 
-  /** v0.18: sem alvo marcado e SEM caminho não há para onde atirar. */
-  it('tiro sem destino é recusado', () => {
+  /** Sem alvo/caminho, o toque parado libera água DO CORPO, não dispara. */
+  it('toque parado sem destino emite água no corpo', () => {
     const [m, c] = setup(MAPA);
-    igual(
-      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, []),
-      'recusado: sem destino',
-      'sem caminho e sem marca não atira'
-    );
+    const onde = { ...c.pos };
+    igual(c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, []), 'ok: água');
     checar(!c.carregando(), 'nenhuma carga');
-    perto(c.carga(), 0.0, 0.001, 'carga zerada');
+    perto(c.carga(), 0, 0.001, 'carga zerada');
     checar(c.efeitos.length === 0, 'nenhum projétil criado');
-    perto(c._recargas['tiro'] ?? 0, 0.0, 0.001, 'não entrou em recarga');
+    igual(c.drenarDepositos(), [{ pos: onde, volume: 0.35, raio: 0.9 }]);
+    igual(c.drenarDepositos(), [], 'depositou uma única vez');
+    igual(c.drenarImpactos(), [], 'sem cratera');
+    checar(c.drenarEventos().includes('agua:corpo'), 'evento da água do corpo');
+    checar((c._recargas['tiro'] ?? 0) > 0, 'respeita recarga');
+    igual(c.comandar({ acao: 'tiro' }, m, []), 'recusado: recarga');
+  });
+
+  it('tiro dirigido atinge o destino, só abre cratera e nunca deposita água', () => {
+    const [m, c] = setup(MAPA);
+    c.cargaTiroS = 0;
+    c.definirTiroAgua(true); // a configuração legada não ressuscita o jato do tiro
+    const inicio = { ...c.pos };
+    const destino = add(inicio, v2(128, 0));
+    c.comandar({ acao: 'mover', pontos: [destino] }, m, []);
+    igual(c.comandar({ acao: 'tiro' }, m, []), 'ok: tiro');
+    igual(efeitoTiro(c)?.elemento, 'pedra');
+    for (let i = 0; i < 60 && c.efeitos.length; i++) c.passo(DT, m, []);
+    const impactos = c.drenarImpactos();
+    igual(impactos.length, 1, 'um único impacto no fim da trajetória');
+    pertoV(impactos[0], destino, 1, 'cratera exatamente no destino marcado');
+    igual(c.drenarImpactos(), [], 'o impacto não repete');
+    igual(c.drenarDepositos(), [], 'o tiro não cria água');
+  });
+
+  it('tiro com alvo marcado abre cratera no acerto e preserva o empurrão', () => {
+    const [m, c] = setup(MAPA);
+    c.cargaTiroS = 0;
+    const a = adv(v2(160, 48));
+    const alvos = [alvoAdv(a, m)];
+    c.comandar({ acao: 'mover', pontos: [v2(160, 48)] }, m, alvos);
+    c.finalizarRota(alvos);
+    igual(c.comandar({ acao: 'tiro' }, m, alvos), 'ok: tiro');
+    for (let i = 0; i < 30 && c.efeitos.length; i++) c.passo(DT, m, alvos);
+    const [impacto] = c.drenarImpactos();
+    checar(!!impacto && distance(impacto, v2(160, 48)) < 20, 'impacto no alvo');
+    checar(c.drenarEventos().some((evento) => evento.startsWith('acerto:')), 'acerto preservado');
+    igual(c.drenarDepositos(), [], 'acerto não deposita água');
+  });
+
+  it('toque em movimento sem caminho/alvo não inventa depósito', () => {
+    const [m, c] = setup(MAPA);
+    c.autonomia = 'vagar';
+    igual(c.comandar({ acao: 'tiro' }, m, []), 'recusado: sem destino');
+    igual(c.drenarDepositos(), []);
+    igual(c.drenarImpactos(), []);
   });
 
   /** COM ALVO MARCADO o disparo sai no ALVO VIVO e a marca NÃO sai no disparo. */

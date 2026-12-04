@@ -19,8 +19,8 @@
  *   constante (o rio de fora do trecho continua correndo para dentro dele).
  * - `margem(c, valor)`: terra mantida úmida (margem do rio) — piso permanente
  *   de `umidade`, que não seca.
- * - `adicionarAgua(c, volume, raio)`: despejo instantâneo (a bola de água do
- *   tiro carregado), distribuído nas células de terra dentro do raio.
+ * - `adicionarAgua(c, volume, raio)`: despejo instantâneo (toque parado sem
+ *   destino, água sai do corpo), distribuído nas células de terra no raio.
  * - `fluxo[i]`: para onde a água da célula está indo (Vec2 x/z, suavizado);
  *   o desenho usa para correr os filetes.
  * - Conservação: sem fontes, rios e evaporação a soma de `agua` não muda.

@@ -7,6 +7,12 @@
 
 # Gestos e ações — como a criatura se move e age
 
+> **Atualização web, 2026-12-04 (operador):** o toque com alvo marcado ou
+> caminho ativo mantém o tiro carregado, mas o impacto abre **cratera sem
+> depósito de água**. Toque sem alvo/caminho, com a criatura parada, **emite
+> água do corpo** sem disparar. Ambos respeitam a recarga do toque. As regras
+> antigas do tiro de água e da recusa sem destino abaixo são históricas.
+
 > Regra toda em `sim/` (testada) e nas tabelas `dados/gestos.json` +
 > `dados/acoes.json` (editáveis); `jogo/` lê os contatos e desenha. **v0.48.1.**
 

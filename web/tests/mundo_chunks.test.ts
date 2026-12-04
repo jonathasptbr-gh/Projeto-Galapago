@@ -285,7 +285,7 @@ describe('descarte da janela antiga — fatiado por etapas', () => {
 });
 
 describe('mundo em chunks — rebase do streaming', () => {
-  it('o corpo rebaseia posição, traço, rota, marcas, tiros e depósitos', () => {
+  it('o corpo rebaseia posição, traço, rota, marcas, tiros, impactos e depósitos', () => {
     const corpo = new Corpo();
     corpo.pos = { x: 100, y: 200 };
     corpo.traco = [{ x: 1, y: 2 }];
@@ -305,6 +305,7 @@ describe('mundo em chunks — rebase do streaming', () => {
       },
     ];
     corpo.depositos = [{ pos: { x: 9, y: 10 }, volume: 1, raio: 1 }];
+    corpo.impactos = [{ x: 11, y: 12 }];
     corpo.rebasear(320, 64);
     expect(corpo.pos).toEqual({ x: -220, y: 136 });
     expect(corpo.traco[0]).toEqual({ x: -319, y: -62 });
@@ -312,6 +313,7 @@ describe('mundo em chunks — rebase do streaming', () => {
     expect(corpo.marcas[0].ponto).toEqual({ x: -315, y: -58 });
     expect(corpo.efeitos[0].pos).toEqual({ x: -313, y: -56 });
     expect(corpo.depositos[0].pos).toEqual({ x: -311, y: -54 });
+    expect(corpo.impactos[0]).toEqual({ x: -309, y: -52 });
     // A posição de MUNDO é a mesma antes e depois.
     expect(corpo.pos.x + 320).toBe(100);
   });

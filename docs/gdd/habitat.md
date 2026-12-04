@@ -210,6 +210,16 @@ não de faixas de altura.
   raso andam no leito com a água pelas pernas. Início e adversário continuam
   nascendo em seco. Não há fôlego, correnteza que arrasta nem animação de
   nado: o clipe é o de andar.
+- **Gestos da água e cratera (2026-12-04, pedido do operador):** um toque com
+  alvo marcado ou caminho ativo mantém o tiro carregado, que abre uma cratera
+  no alvo atingido ou no fim da trajetória (com empurrão ao atingir alvo), sem
+  depositar água. Um toque sem alvo nem caminho, com a criatura parada, despeja
+  água **no corpo**, sem tiro nem cratera; ambos respeitam a mesma recarga.
+  O projétil e o impacto são rebaseados ao trocar de janela; o selo da cratera
+  passa pelo save, relevo, vegetação e água interativa da janela. A ferramenta
+  de teste de cratera/aterro da HUD permanece. Naturalmente uma cratera junto
+  de rio/lago pode depois encher por contato com a água fixa; o tiro em si
+  não injeta água. Aceite visual no aparelho ainda pendente.
 - **Não implementado:** seis biomas e margem de G2, marcas temporais de G4,
   zonas sazonais G5. Imagem no aparelho, comparação visual e desempenho real
   ainda são portões de aceite, não aprovados pelo teste lógico.

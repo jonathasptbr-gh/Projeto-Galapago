@@ -228,6 +228,8 @@ export interface EfeitoTiro {
   raio: number;
   andado: number;
   alcance: number;
+  /** Distância até o destino capturado, sem alterar o alcance máximo da carga. */
+  distanciaDestino?: number;
   empurrao: number;
   velocidade: number;
   agua_volume?: number;
@@ -326,13 +328,12 @@ export class Corpo {
   tracoT = 0; // arco JÁ ANDADO do traço cru (a linha apaga)
   marcas: Marca[] = []; // {tipo, ponto, chave, dir, ...} a acender (batidas)
   efeitos: EfeitoTiro[] = []; // tiros vivos (o jogo desenha)
-  /**
-   * A BOLA DE ÁGUA do tiro carregado (Fase C): ligada por padrão
-   * (`combate.tiro_agua`) e desligada por `--tiro=pedra`/`definirTiroAgua`.
-   */
-  tiroAgua = true;
-  /** Depósitos de água dos tiros que terminaram (acerto ou fim do alcance). */
+  /** Compatibilidade com a configuração antiga: tiros novos são sempre crateras. */
+  tiroAgua = false;
+  /** Água emitida pelo corpo num toque parado, sem alvo/caminho. */
   depositos: Deposito[] = [];
+  /** Impactos dos tiros dirigidos; a apresentação abre cratera no mundo. */
+  impactos: Vec2[] = [];
   miraFinalId = ''; // adversário marcado pelo fim do caminho
   _perseguindo = false;
   _perseguirT = 0;
@@ -405,7 +406,6 @@ export class Corpo {
     this.caminhadaMaxPx = Math.max(mover.caminhada_max_px ?? 45, 1);
     this.rotaCfg = definicoes.rota ?? {};
     this._combate = definicoes.combate ?? {};
-    this.tiroAgua = this._combate.tiro_agua ?? true;
     this.cargaTiroS = Math.max(this._combate.tiro_carga_s ?? 0.5, 0);
     this._embalo = definicoes.embalo ?? {};
     this._sprintCfg = definicoes.sprint ?? {};
@@ -496,7 +496,7 @@ export class Corpo {
     return e;
   }
 
-  /** Liga/desliga a BOLA DE ÁGUA do tiro carregado (Fase C). */
+  /** Compatibilidade com testes/cliente antigo; o tiro agora nunca despeja água. */
   definirTiroAgua(ligado: boolean): void {
     this.tiroAgua = ligado;
   }
@@ -506,6 +506,13 @@ export class Corpo {
     const d = this.depositos;
     this.depositos = [];
     return d;
+  }
+
+  /** Impactos de tiros desde a última drenagem (em px locais). */
+  drenarImpactos(): Vec2[] {
+    const impactos = this.impactos;
+    this.impactos = [];
+    return impactos;
   }
 
   /**
@@ -535,6 +542,7 @@ export class Corpo {
     for (const m of this.marcas) mexer(m.ponto);
     for (const e of this.efeitos) mexer(e.pos);
     for (const d of this.depositos) mexer(d.pos);
+    for (const p of this.impactos) mexer(p);
     mexer(this._autoDestino);
     mexer(this._cargaDestino);
     this._escavarCelula = {
@@ -892,7 +900,8 @@ export class Corpo {
   _atualizarEfeitos(dt: number, alvos: Alvo[]): void {
     for (const e of [...this.efeitos]) {
       if (e.tipo !== 'tiro') continue;
-      const quanto = e.velocidade * dt;
+      const limite = Math.min(e.alcance, e.distanciaDestino ?? e.alcance);
+      const quanto = Math.min(e.velocidade * dt, Math.max(0, limite - e.andado));
       e.pos = add(e.pos, mul(e.dir, quanto));
       e.andado += quanto;
       let bateu = '';
@@ -907,10 +916,10 @@ export class Corpo {
         // o empurrão do tiro vem do EFEITO (a carga o escala)
         empurrarAlvo(alvos, bateu, e.dir, e.empurrao ?? (this._combate.tiro_empurrao ?? 24));
         this.eventos.push('acerto:' + bateu);
-        this._depositar(e);
+        this.impactos.push({ ...e.pos });
         this.efeitos = this.efeitos.filter((x) => x !== e);
-      } else if (e.andado >= e.alcance) {
-        this._depositar(e);
+      } else if (e.andado >= limite) {
+        this.impactos.push({ ...e.pos });
         this.efeitos = this.efeitos.filter((x) => x !== e);
       }
     }
@@ -1111,14 +1120,27 @@ export class Corpo {
   /**
    * TIRO DO TOQUE (v0.18/v0.19) — **CARREGADO**. O `cmd` continua na
    * assinatura porque o gesto carrega o toque em `alvo`, mas ele NÃO é usado.
+   * Sem alvo marcado nem rota ativa, e com o corpo parado, o toque emite água
+   * na posição da criatura em vez de iniciar um tiro.
    */
   _cmdTiro(_cmd: Comando, alvos: Alvo[]): string {
     if (this._cargaAtiva) return 'ok: carregando';
     if ((this._recargas['tiro'] ?? 0) > 0) return 'recusado: recarga';
     this._capturarCarga();
+    if (this._cargaAlvoId !== '' && !porId(alvos, this._cargaAlvoId)) this._cargaAlvoId = '';
     if (this._cargaAlvoId === '' && !this._cargaTemDestino) {
       this._zerarCarga();
-      return 'recusado: sem destino';
+      // Sem alvo nem caminho, o toque PARADO solta água do próprio corpo.
+      // Inércia/vagar ainda são movimento: não criam água sem querer.
+      if (this.emDeslocamento()) return 'recusado: sem destino';
+      this.depositos.push({
+        pos: { ...this.pos },
+        volume: this._combate.tiro_agua_volume ?? 0.35,
+        raio: this._combate.tiro_agua_raio ?? 0.9,
+      });
+      this._recargas['tiro'] = this._combate.tiro_recarga_s ?? 1.0;
+      this.eventos.push('agua:corpo');
+      return 'ok: água';
     }
     // v0.19: TEMPO 0 = INSTANTÂNEO (tiro base sai agora, sem estado de carga)
     if (this.cargaTiroS <= 0.001) {
@@ -1132,7 +1154,7 @@ export class Corpo {
   /**
    * Cria o projétil. `carga` (0..1) escala `raio`, `alcance` e `empurrao`.
    * `distancia` (px) é a distância até o ponto marcado (>= 0 encurta o voo da
-   * bola de água; -1 = sem destino). A PEDRA ignora.
+   * tiro dirigido; -1 = sem destino). O impacto abre cratera, sem depósito.
    */
   _atirar(dir: Vec2, carga = 0, distancia = -1): void {
     const c = clamp(carga, 0, 1);
@@ -1141,33 +1163,16 @@ export class Corpo {
       tipo: 'tiro',
       pos: { ...this.pos },
       dir: { ...dir },
-      elemento: this.tiroAgua ? 'agua' : 'pedra',
+      elemento: 'pedra', // tiro de cratera: nunca leva água
       raio: (this._combate.tiro_raio ?? 9) * this._escalaCarga(c, 'tiro_carga_raio_x'),
       andado: 0,
       alcance,
       empurrao: (this._combate.tiro_empurrao ?? 24) * this._escalaCarga(c, 'tiro_carga_empurrao_x'),
       velocidade: this._combate.tiro_velocidade ?? 420,
     };
-    // BOLA DE ÁGUA (Fase C): volume e raio do que vai cair no campo
-    if (this.tiroAgua) {
-      e.agua_volume =
-        (this._combate.tiro_agua_volume ?? 0.35) * this._escalaCarga(c, 'tiro_carga_agua_x');
-      e.agua_raio =
-        (this._combate.tiro_agua_raio ?? 0.9) * this._escalaCarga(c, 'tiro_carga_agua_raio_x');
-      // o destino marcado encurta o voo; nunca além do alcance
-      if (distancia >= 0) e.alcance = Math.min(alcance, distancia);
-    }
+    // O destino marcado encurta o voo; sem alvo o impacto é no fim da rota.
+    if (distancia >= 0) e.distanciaDestino = distancia;
     this.efeitos.push(e);
-  }
-
-  /** FIM DO VOO do tiro: a BOLA DE ÁGUA deixa um depósito para o jogo. */
-  _depositar(e: EfeitoTiro): void {
-    if (e.elemento !== 'agua') return;
-    this.depositos.push({
-      pos: { ...e.pos },
-      volume: e.agua_volume ?? (this._combate.tiro_agua_volume ?? 0.35),
-      raio: e.agua_raio ?? (this._combate.tiro_agua_raio ?? 0.9),
-    });
   }
 
   /** Quanto uma grandeza do tiro cresce com a carga: `1 + (x - 1) * carga`. */
@@ -1212,7 +1217,7 @@ export class Corpo {
 
   /** Copia o DESTINO FINAL do caminho e o alvo marcado no começo da carga. */
   _capturarCarga(): void {
-    this._cargaTemDestino = this.rota.length >= 2;
+    this._cargaTemDestino = this.emRota();
     this._cargaDestino = this._cargaTemDestino
       ? { ...this.rota[this.rota.length - 1] }
       : ZERO();

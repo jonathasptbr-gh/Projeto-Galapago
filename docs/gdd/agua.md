@@ -5,6 +5,12 @@
 
 # Água — o campo, o córrego e a bola
 
+> **Atualização web, 2026-12-04 (operador):** o tiro dirigido passa a abrir
+> cratera **sem injetar água**. A água do toque simples só é emitida na posição
+> da criatura parada, sem alvo nem caminho; uma cratera ao lado do rio ainda
+> pode receber naturalmente água do rio interativo. As referências à bola de
+> água do tiro abaixo descrevem o port histórico, não a regra web atual.
+
 > O córrego do mapa NATUREZA deixou de ser uma fita estática: ele é o
 > **primeiro cliente** do sistema de água do P27 (o ensaio do commit
 > `64f0d2f`), o mesmo campo que as habilidades de água vão usar. Fonte única
