@@ -145,7 +145,9 @@ export class Mundo {
   }
 
   terreno(c: Vec2i): Terreno {
-    if (!this.dentro(c)) return this.legenda['~'] ?? FORA;
+    // Fora da janela: nada (não andável). Antes era a água `~`, que no mundo
+    // procedural agora é andável (vau).
+    if (!this.dentro(c)) return FORA;
     return this.legenda[this.celulas[c.y][c.x]] ?? FORA;
   }
 
@@ -317,6 +319,23 @@ export class Mundo {
   escavar(c: Vec2i, camada: Camada): Camada {
     this.escavadas.add(cellKey(c));
     return camada === SUPERFICIE ? SUBSOLO : SUPERFICIE;
+  }
+
+  /**
+   * Tira as árvores das células locais dadas (T6: o fundo da cratera perde a
+   * vegetação) e libera o bloqueio delas. Devolve quantas saíram.
+   */
+  removerArvores(celulas: readonly Vec2i[]): number {
+    const chaves = new Set(celulas.map(cellKey));
+    const antes = this.objetos.length;
+    this.objetos = this.objetos.filter((o) => {
+      if (o.tipo !== 'arvore') return true;
+      const k = cellKey({ x: o.celula[0], y: o.celula[1] });
+      if (!chaves.has(k)) return true;
+      this.bloqueadas.delete(k);
+      return false;
+    });
+    return antes - this.objetos.length;
   }
 
   /** Quantas células foram escavadas nesta janela (relatório/testes). */

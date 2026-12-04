@@ -83,14 +83,17 @@ describe('mundo em chunks — origem, início e colisão', () => {
     expect(objetos.length).toBe(VEGETACAO.arvores.length - fora);
   });
 
-  it('a água do mar continua bloqueando', () => {
+  // Vau (operador, 2026-12-04): rio e lago do mundo procedural são andáveis;
+  // fora da janela continua bloqueado.
+  it('a água de rio e lago é andável (vau); fora da janela não', () => {
     let agua: { x: number; y: number } | null = null;
     for (let y = 0; y < MAPA.altura && !agua; y++) {
       const x = MAPA.celulas[y].indexOf('~');
       if (x >= 0) agua = { x, y };
     }
     expect(agua).not.toBeNull();
-    expect(MUNDO.andavel(agua!, SUPERFICIE)).toBe(false);
+    expect(MUNDO.andavel(agua!, SUPERFICIE)).toBe(true);
+    expect(MUNDO.andavel({ x: -1, y: agua!.y }, SUPERFICIE)).toBe(false);
   });
 
   it('os alvos incluem as árvores e os POIs da janela', () => {

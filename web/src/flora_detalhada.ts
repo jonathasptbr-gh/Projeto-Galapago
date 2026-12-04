@@ -38,6 +38,7 @@ import { aplicarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { aplicarNeveNoObjeto } from './neve_objetos';
 import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
 import type { ChaoUniforms } from './chao_view';
+import { escombrosDasCrateras, fundoDeCratera, type EdicaoRelevo } from './sim/mapa/edicao_relevo';
 import { hash2 } from './sim/mapa/ruido';
 import { ALTURA_NIVEL } from './sim/natureza';
 import { baseNaPegada } from './sim/mapa/altura_jogo';
@@ -215,6 +216,11 @@ export interface OpcoesPlanoFlora {
    * ponto; ausente, o nível da célula × `ALTURA_NIVEL` (mapa por nível).
    */
   alturaChao?: (x: number, z: number) => number;
+  /**
+   * Crateras do jogador (T6): no fundo delas não fica árvore nem sub-bosque, e
+   * nascem pedras pequenas de escombro (a terra vem dos pesos do chão).
+   */
+  crateras?: readonly EdicaoRelevo[];
 }
 
 /** Raio da pegada do tronco na encosta (o menor chão dela é a base). */
@@ -311,9 +317,11 @@ export function planejarFlora(
   const variantesPorEspecie = new Map<EspecieFlora, number[]>();
   for (const especie of ESPECIES) variantesPorEspecie.set(especie, variantesDaEspecie(asset, especie));
 
+  const crs = opcoes.crateras ?? [];
   let arvores = 0;
   for (let i = 0; i < vegetacao.arvores.length; i++) {
     const a = vegetacao.arvores[i];
+    if (crs.length && fundoDeCratera(crs, a.x, a.z)) continue;
     const especie = a.especie as EspecieFlora;
     const variantes = variantesPorEspecie.get(especie);
     if (!variantes || !variantes.length) continue;
@@ -395,6 +403,7 @@ export function planejarFlora(
         // O jitter pode encostar na clareira mesmo com o CENTRO da célula
         // fora: o teste final é na posição da planta, não na célula.
         if (dentroDePoi(vegetacao.pois, x, z)) continue;
+        if (crs.length && fundoDeCratera(crs, x, z)) continue;
         itens.push({
           tipo: spec.tipo,
           malha,
@@ -410,6 +419,30 @@ export function planejarFlora(
         contagens[spec.tipo]++;
         subBosque++;
       }
+    }
+  }
+
+  // Escombros: pedras pequenas no fundo das crateras, dentro do miolo do mapa
+  // (a margem de 1 célula é do vizinho, como no sub-bosque).
+  const rochas = malhasDoPrefixo(asset, 'Rochas');
+  if (crs.length && rochas.length) {
+    const x0 = mapa.origem[0] + margem, z0 = mapa.origem[1] + margem;
+    const x1 = mapa.origem[0] + mapa.largura - margem, z1 = mapa.origem[1] + mapa.altura - margem;
+    for (const e of escombrosDasCrateras(crs, x0, z0, x1, z1)) {
+      const malha = rochas[Math.floor(hash2(Math.floor(e.x * 10), Math.floor(e.z * 10), SAL_SUB_VARIANTE) * rochas.length) % rochas.length];
+      itens.push({
+        tipo: 'rocha',
+        malha,
+        x: e.x,
+        y: (opcoes.alturaChao ? opcoes.alturaChao(e.x, e.z) : 0) - 0.03,
+        z: e.z,
+        giro: e.giro,
+        escala: [e.escala, e.escala * 0.8, e.escala],
+        cor: 0.7,
+        sombra: false,
+      });
+      usadas.add(malha);
+      contagens.rocha++;
     }
   }
 

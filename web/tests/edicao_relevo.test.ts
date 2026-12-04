@@ -15,6 +15,7 @@ import {
   contribuicao,
   deltaEm,
   edicoesTocamChunk,
+  fundoDeCratera,
   recusaEdicao,
   type CampoEditavel,
   type EdicaoRelevo,
@@ -218,12 +219,22 @@ describe('T6 — água, troca de janela e save', () => {
       const x = selo.x + dx, z = selo.z + dz;
       expect(alturaEm(prox.mapa.relevo!, x, z)).toBe(alturaEm(atual.relevo!, x, z));
     }
-    // A grama do preparo é plantada no chão editado (nada flutua sobre a cratera).
+    // A grama do preparo: o fundo da cratera fica sem ela (vira terra) e a da
+    // encosta é plantada no chão editado (nada flutua sobre a cratera).
     const sem = prepararJanela(ox + 16, oz, SEMENTE);
     const [scx, scz] = [Math.floor(selo.x / 16), Math.floor(selo.z / 16)];
     const g = prox.gramaChunks.find((c) => c.cx === scx && c.cz === scz)!;
-    const g0 = sem.gramaChunks.find((c) => c.cx === scx && c.cz === scz)!;
-    expect(g.lote.baldes.yMin[0]).toBeLessThan(g0.lote.baldes.yMin[0]);
+    let encosta = 0;
+    for (const [m, n] of [[g.lote.matrizesCartoes, g.lote.cartoes], [g.lote.matrizesTufos, g.lote.tufos]] as const) {
+      for (let i = 0; i < n; i++) {
+        const x = m[i * 16 + 12], y = m[i * 16 + 13], z = m[i * 16 + 14];
+        expect(fundoDeCratera([selo], x, z)).toBe(false);
+        if (Math.hypot(x - selo.x, z - selo.z) >= selo.raio * 0.85) continue;
+        encosta++;
+        expect(y).toBeLessThan(alturaEm(sem.mapa.relevo!, x, z));
+      }
+    }
+    expect(encosta).toBeGreaterThan(0);
   });
 
   it('o save guarda os selos na ordem e devolve o mesmo chão; save antigo (v1) segue válido', () => {

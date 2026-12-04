@@ -18,6 +18,7 @@ import { traduzir } from './sim/comandos';
 import { fatorSensibilidade, Gestos, type EventoGesto, type GestoCancelado } from './sim/gestos';
 import type { Mundo, Terrenos } from './sim/mundo';
 import { type aguaMapa, X0, Z0 } from './sim/natureza';
+import { PROF_NADO, fatorVau } from './sim/agua';
 import { passoTraco } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { distanciaMinimaCameraAuto, pitchSemOclusao } from './sim/camera3d';
@@ -43,7 +44,9 @@ import {
   type CenaJanela,
   type ConteudoJanela,
   alturaDoPonto,
+  alturaDoLeito,
   aguaSobreSelo,
+  limparCrateraDaJanela,
 } from './mundo_chunks';
 import {
   CoordenadorJanela,
@@ -57,7 +60,9 @@ import { MedidorStreaming } from './metrica_streaming';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import {
   SELO_RELEVO,
+  RAIO_SOLTURA,
   aplicarEdicoes,
+  celulasDoSelo,
   chunksDoSelo,
   recusaEdicao,
   type EdicaoRelevo,
@@ -315,6 +320,32 @@ function paraCena(q: Vec2): { x: number; z: number } {
 function alturaChaoEm(l: { x: number; z: number }): number {
   if (!mapaJanela) return GROUND_Y;
   return alturaDoPonto(mapaJanela, l.x, l.z);
+}
+
+/** Célula da água de grade da janela no ponto de MUNDO (ou -1 fora). */
+function indiceAguaEm(x: number, z: number): number {
+  if (!agua || !mapaJanela) return -1;
+  const c = { x: Math.floor(x - mapaJanela.origem[0]), y: Math.floor(z - mapaJanela.origem[1]) };
+  return agua.dentro(c) ? agua.indice(c) : -1;
+}
+
+/** Profundidade da água (fixa ou viva) na célula do ponto de mundo. */
+function profundidadeAguaEm(x: number, z: number): number {
+  const i = indiceAguaEm(x, z);
+  return i < 0 || !agua ? 0 : agua.agua[i];
+}
+
+/**
+ * Altura do CORPO (lobo e adversário) no ponto de mundo: no vau, o pé no
+ * leito, com a água pelas pernas; onde não dá pé (mais fundo que
+ * `PROF_NADO`), nadando na superfície. Em seco, o chão de sempre.
+ */
+function alturaCorpoEm(l: { x: number; z: number }): number {
+  if (!mapaJanela) return GROUND_Y;
+  const leito = alturaDoLeito(mapaJanela, l.x, l.z);
+  const i = indiceAguaEm(l.x, l.z);
+  if (i < 0 || !agua || agua.agua[i] <= 0.01) return Math.max(leito, alturaChaoEm(l) - PROF_NADO);
+  return Math.max(leito, agua.chao[i] + agua.agua[i] - PROF_NADO);
 }
 
 /**
@@ -698,10 +729,11 @@ function editarRelevo(tipo: TipoEdicaoRelevo): void {
     ...SELO_RELEVO[tipo],
   };
   const m = mapaJanela;
+  // Rio interativo (2026-12-04): perto da água o selo é aceito — o trecho em
+  // volta dele vira água de grade. Só fora da janela ele é recusado.
   const recusa = recusaEdicao(edicoesRelevo, selo, (x, z) => {
     const lx = x - m.origem[0], lz = z - m.origem[1];
-    if (lx < 0 || lz < 0 || lx >= m.largura || lz >= m.altura) return true;
-    return m.celulas[lz][lx] === '~';
+    return lx < 0 || lz < 0 || lx >= m.largura || lz >= m.altura;
   });
   if (recusa) {
     hud.setRelevo(textoRelevo(`recusado: ${recusa}`));
@@ -717,7 +749,20 @@ function editarRelevo(tipo: TipoEdicaoRelevo): void {
     sincronizarCampo(pre.mapa);
     if (pre.agua) aguaSobreSelo(pre.agua, pre.mapa, selo);
   }
-  const refeitos = cenaJanela.refazerChunks(chunksDoSelo(selo));
+  // Cratera: o fundo perde as árvores (lista, colisão, alvos e partículas);
+  // grama, sub-bosque e o chão de terra vêm do campo, nos chunks refeitos.
+  if (selo.altura < 0) {
+    const veg = cenaJanela.vegetacao;
+    if (limparCrateraDaJanela(m, veg, mundo, selo) > 0) {
+      refazerAlvos(m, veg);
+      particulas?.definirCopas(copasParaParticulas(veg, (x, z) => alturaChaoEm({ x, z })));
+    }
+    if (pre?.mapa && pre.mapa !== m && pre.vegetacao) limparCrateraDaJanela(pre.mapa, pre.vegetacao, pre.mundo, selo);
+  }
+  // Com rio/lago no trecho solto, os chunks dele também trocam a malha fixa.
+  const solto = { ...selo, raio: Math.max(selo.raio, RAIO_SOLTURA) };
+  const temAgua = celulasDoSelo(solto).some(([x, z]) => m.celulas[z - m.origem[1]]?.[x - m.origem[0]] === '~');
+  const refeitos = cenaJanela.refazerChunks(chunksDoSelo(temAgua ? solto : selo));
   salvarEdicoesRelevo();
   const ms = performance.now() - t0;
   hud.setRelevo(textoRelevo(`${tipo} · ${refeitos} chunk${refeitos === 1 ? '' : 's'} · ${ms.toFixed(0)} ms`));
@@ -983,7 +1028,7 @@ function makeAdvView(): THREE.Group {
 function syncViews(dt: number): void {
   if (!world || !mundo || !corpo || !adv || !advView) return;
   const local = localDe(corpo.pos);
-  const chaoY = alturaChaoEm({ x: local.x, z: local.y });
+  const chaoY = alturaCorpoEm({ x: local.x, z: local.y });
   const y = chaoY + corpo.z / PX;
   world.wolf.root.position.set(local.x, y - world.wolf.foot, local.y);
   world.wolf.root.rotation.y = Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y);
@@ -1017,7 +1062,7 @@ function syncViews(dt: number): void {
   world.wolf.mixer.update(dt);
 
   const al = localDe(adv.pos);
-  advView.position.set(al.x, alturaChaoEm({ x: al.x, z: al.y }) - 0.08, al.y);
+  advView.position.set(al.x, alturaCorpoEm({ x: al.x, z: al.y }) - 0.08, al.y);
   advView.visible = !adv.oculto();
   if (advMat) {
     advMat.color.set(adv.hostil ? '#c94f3d' : '#b65b4a');
@@ -1423,8 +1468,10 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   // corpo, em px da SIM. O adaptador lê `superficie` e `origemMundo` VIVOS, então
   // o streaming troca a janela sem recriar o corpo nem religar a regra.
   corpo.terreno = {
+    // Vau (2026-12-04): na água a marcha cai com a profundidade.
     fatorVelocidade: (x, y) =>
-      superficie ? superficie.fatorVelocidade(origemMundo.x + x / PX, origemMundo.y + y / PX) : 1,
+      (superficie ? superficie.fatorVelocidade(origemMundo.x + x / PX, origemMundo.y + y / PX) : 1) *
+      fatorVau(profundidadeAguaEm(origemMundo.x + x / PX, origemMundo.y + y / PX)),
     ganhoEnergia: (x, y) =>
       superficie ? superficie.ganhoEnergia(origemMundo.x + x / PX, origemMundo.y + y / PX) : 0,
   };

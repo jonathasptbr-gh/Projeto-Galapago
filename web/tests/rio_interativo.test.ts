@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest';
+import aguaJson from '../src/data/agua.json';
+import terrenosJson from '../src/data/terrenos.json';
+import {
+  aguaSobreSelo,
+  campoAguaDaJanela,
+  celulaInicial,
+  gerarVegetacaoDaJanela,
+  mundoDaJanela,
+  origemDoSelo,
+} from '../src/mundo_chunks';
+import { Agua, FATOR_NADO, PROF_NADO, fatorVau } from '../src/sim/agua';
+import { Mundo, SUPERFICIE, type Terrenos } from '../src/sim/mundo';
+import { SEMENTE_MUNDO, TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { chunkDeCelula } from '../src/sim/mapa/chunk';
+import {
+  RAIO_SOLTURA,
+  SELO_RELEVO,
+  aplicarEdicoes,
+  trechoSolto,
+  type EdicaoRelevo,
+} from '../src/sim/mapa/edicao_relevo';
+import { gerarJanela, type MapaGerado } from '../src/sim/mapa/janela';
+import { aguaFixaEm } from '../src/sim/mapa/relevo';
+import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
+import { geometriaAguaInterior } from '../src/terreno_relevo_view';
+
+const S = SEMENTE_MUNDO;
+const VIZ = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+
+/** Todas as células de água a até `RAIO_SOLTURA` são de rio (sem lago perto)? */
+function soRio(mapa: MapaGerado, x: number, z: number): boolean {
+  for (let dz = -RAIO_SOLTURA; dz <= RAIO_SOLTURA; dz++) for (let dx = -RAIO_SOLTURA; dx <= RAIO_SOLTURA; dx++) {
+    if (mapa.celulas[z + dz]?.[x + dx] !== '~') continue;
+    if (aguaFixaEm(mapa.origem[0] + x + dx + 0.5, mapa.origem[1] + z + dz + 0.5, S)?.tipo !== 'rio') return false;
+  }
+  return true;
+}
+
+/**
+ * Uma célula de RIO longe da borda e a margem seca ao lado dela; com
+ * `trechoSimples`, num trecho só de rio (sem lago no raio solto).
+ */
+function trechoDeRio(mapa: MapaGerado, trechoSimples = false) {
+  for (let z = 14; z < mapa.altura - 14; z++) {
+    for (let x = 14; x < mapa.largura - 14; x++) {
+      if (mapa.celulas[z][x] !== '~') continue;
+      const f = aguaFixaEm(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, S);
+      if (f?.tipo !== 'rio') continue;
+      if (trechoSimples && !soRio(mapa, x, z)) continue;
+      for (const [dx, dz] of VIZ) {
+        const mx = x + dx, mz = z + dz;
+        if (mapa.celulas[mz][mx] !== '~') return { rio: { x, y: z }, margem: { x: mx, y: mz }, nivel: f.nivel };
+      }
+    }
+  }
+  throw new Error('janela sem rio');
+}
+
+function janela() {
+  const [ox, oz] = origemDoSelo(S);
+  return gerarJanela(ox, oz, S);
+}
+
+const mundo = (m: MapaGerado, c: { x: number; y: number }) => [m.origem[0] + c.x + 0.5, m.origem[1] + c.y + 0.5] as const;
+
+function rodar(agua: Agua, segundos: number) {
+  for (let i = 0; i < segundos * 30; i++) agua.passo(1 / 30);
+}
+
+describe('água de grade — soltar e fronteira que alimenta', () => {
+  it('a fronteira enche a vizinha mais baixa até o nível dela, sem perder água, e sorve a mais alta', () => {
+    const a = new Agua(3, 1);
+    for (const x of [0, 1, 2]) a.definirChao({ x, y: 0 }, x === 0 ? 1 : 0.5);
+    a.rio({ x: 0, y: 0 }, 0.2, { x: 1, y: 0 }, 0.9); // superfície 1,2
+    a.rio({ x: 2, y: 0 }, 0.1); // jusante: superfície 0,6
+    expect(a.soltar({ x: 1, y: 0 })).toBe(false); // não era fixa
+    a.alimentar({ x: 0, y: 0 });
+    a.alimentar({ x: 1, y: 0 }); // célula comum: ignorado
+    expect([...a.alimentadores]).toEqual([0]);
+    for (let i = 0; i < 300; i++) a.passo(1 / 30);
+    expect(a.agua[0]).toBeCloseTo(0.2, 6); // reservatório: nível constante
+    expect(a.agua[1]).toBeGreaterThan(0.05); // recebe de montante
+    expect(a.chao[1] + a.agua[1]).toBeLessThanOrEqual(1.2 + 0.05);
+    expect(a.agua[2]).toBeCloseTo(0.1, 6); // jusante fixa: só sorve
+    expect(a.soltar({ x: 2, y: 0 })).toBe(true);
+    expect(a.rios.has(2)).toBe(false);
+  });
+});
+
+describe('rio interativo — o trecho em volta do selo é água da grade', () => {
+  it('sem selo o rio é todo fixo; com selo, solta o trecho e a fronteira alimenta', () => {
+    const mapa = janela();
+    const fixo = campoAguaDaJanela(mapa, aguaJson);
+    expect(fixo.alimentadores.size).toBe(0);
+    const { margem } = trechoDeRio(mapa);
+    const [wx, wz] = mundo(mapa, margem);
+    const selo: EdicaoRelevo = { x: wx, z: wz, ...SELO_RELEVO.cratera };
+    aplicarEdicoes(mapa.relevo!, [selo]);
+    const agua = campoAguaDaJanela(mapa, aguaJson);
+    let soltas = 0;
+    for (let z = 0; z < mapa.altura; z++) for (let x = 0; x < mapa.largura; x++) {
+      if (mapa.celulas[z][x] !== '~') continue;
+      const dentro = trechoSolto([selo], mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5);
+      expect(agua.rios.has(z * mapa.largura + x)).toBe(!dentro);
+      if (dentro) soltas++;
+    }
+    expect(soltas).toBeGreaterThan(5);
+    expect(agua.alimentadores.size).toBeGreaterThan(0);
+    for (const i of agua.alimentadores) expect(agua.rios.has(i)).toBe(true);
+  });
+
+  it('cratera na margem enche com o rio, e o trecho solto continua molhado', () => {
+    const mapa = janela();
+    const { rio, margem } = trechoDeRio(mapa);
+    const [wx, wz] = mundo(mapa, margem);
+    const selo: EdicaoRelevo = { x: wx, z: wz, ...SELO_RELEVO.cratera };
+    aplicarEdicoes(mapa.relevo!, [selo]);
+    const agua = campoAguaDaJanela(mapa, aguaJson);
+    const i = agua.indice(margem);
+    expect(agua.agua[i]).toBe(0);
+    const antesRio = agua.agua[agua.indice(rio)];
+    rodar(agua, 30);
+    // A cratera rompeu a margem: a água do rio entra e fica.
+    expect(agua.agua[i]).toBeGreaterThan(0.1);
+    // O trecho solto não seca: a fronteira de cima continua alimentando.
+    expect(agua.agua[agua.indice(rio)]).toBeGreaterThan(antesRio * 0.5);
+  });
+
+  it('aterro no leito represa: o trecho abaixo dele perde água', () => {
+    const mapa = janela();
+    const { rio, nivel } = trechoDeRio(mapa, true);
+    const [wx, wz] = mundo(mapa, rio);
+    // Mesmo trecho solto: chão quase intacto (selo desprezível) × aterro.
+    // Um aterro largo (raio 5): o selo de teste T6 (raio 3) cobre só o miolo
+    // do leito, e a água contorna pela beira dele.
+    const comparar = (altura: number) => {
+      const m = janela();
+      aplicarEdicoes(m.relevo!, [{ x: wx, z: wz, raio: 5, altura }]);
+      const a = campoAguaDaJanela(m, aguaJson);
+      rodar(a, 40);
+      return a;
+    };
+    const livre = comparar(-0.001);
+    const represa = comparar(1.2);
+    let abaixo = 0, aguaLivre = 0, aguaRepresa = 0;
+    for (let z = 0; z < mapa.altura; z++) for (let x = 0; x < mapa.largura; x++) {
+      const k = z * mapa.largura + x;
+      if (represa.rios.has(k) || mapa.celulas[z][x] !== '~') continue;
+      if (Math.hypot(x - rio.x, z - rio.y) < 5.5) continue;
+      const f = aguaFixaEm(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, S);
+      if (!f || f.tipo !== 'rio' || f.nivel >= nivel - 0.005) continue;
+      abaixo++;
+      aguaLivre += livre.agua[k];
+      aguaRepresa += represa.agua[k];
+    }
+    expect(abaixo).toBeGreaterThan(0);
+    expect(aguaLivre).toBeGreaterThan(0);
+    expect(aguaRepresa).toBeLessThan(aguaLivre * 0.8);
+  });
+
+  it('selo na janela viva e janela nova chegam ao mesmo trecho solto e ao mesmo chão', () => {
+    const viva = janela();
+    const vivaAgua = campoAguaDaJanela(viva, aguaJson);
+    const { margem } = trechoDeRio(viva);
+    const [wx, wz] = mundo(viva, margem);
+    const selo: EdicaoRelevo = { x: wx, z: wz, ...SELO_RELEVO.cratera };
+    aplicarEdicoes(viva.relevo!, [selo]);
+    aguaSobreSelo(vivaAgua, viva, selo);
+    const nova = janela();
+    aplicarEdicoes(nova.relevo!, [selo]);
+    const novaAgua = campoAguaDaJanela(nova, aguaJson);
+    expect([...vivaAgua.rios.keys()].sort()).toEqual([...novaAgua.rios.keys()].sort());
+    expect([...vivaAgua.alimentadores].sort()).toEqual([...novaAgua.alimentadores].sort());
+    expect(Array.from(vivaAgua.chao)).toEqual(Array.from(novaAgua.chao));
+  });
+
+  it('a malha fixa esconde o trecho solto (a lâmina da grade o desenha)', () => {
+    const mapa = janela();
+    const { rio } = trechoDeRio(mapa);
+    const [wx, wz] = mundo(mapa, rio);
+    const selo: EdicaoRelevo = { x: wx, z: wz, ...SELO_RELEVO.cratera };
+    const { cx, cz } = chunkDeCelula(Math.floor(wx), Math.floor(wz));
+    const c = gerarChunkRelevo(cx, cz, S, 'jogo');
+    const inteira = geometriaAguaInterior(c)!;
+    const solta = geometriaAguaInterior(c, (x, z) => trechoSolto([selo], x, z));
+    const tri = (g: typeof inteira | null) => (g ? g.getIndex()!.count / 3 : 0);
+    expect(tri(solta)).toBeLessThan(tri(inteira));
+    // Nenhum triângulo todo dentro do trecho solto (folga da borda: 1 célula).
+    if (solta) {
+      const pos = solta.getAttribute('position'), idx = solta.getIndex()!;
+      for (let t = 0; t < idx.count; t += 3) {
+        const dentro = [0, 1, 2].every((k) => {
+          const v = idx.getX(t + k);
+          return Math.hypot(pos.getX(v) - selo.x, pos.getZ(v) - selo.z) < RAIO_SOLTURA - 1;
+        });
+        expect(dentro).toBe(false);
+      }
+    }
+    expect(cx * TAMANHO_CHUNK).toBeLessThanOrEqual(wx);
+  });
+});
+
+describe('vau — a criatura entra no rio e no lago', () => {
+  it('água é andável no mundo procedural, fora da janela não; mapas antigos seguem iguais', () => {
+    const terrenos = terrenosJson as unknown as Terrenos;
+    const mapa = janela();
+    const mundo = mundoDaJanela(mapa, terrenos, gerarVegetacaoDaJanela(mapa));
+    const { rio, margem } = trechoDeRio(mapa);
+    expect(mundo.andavel(rio, SUPERFICIE)).toBe(true);
+    expect(mundo.podeAndar(margem, rio, SUPERFICIE)).toBe(true);
+    expect(mundo.andavel({ x: -1, y: 0 }, SUPERFICIE)).toBe(false);
+    expect(mundo.andavel({ x: mapa.largura, y: 0 }, SUPERFICIE)).toBe(false);
+    // A legenda original (mapas de teste NATUREZA) não muda.
+    const antigo = new Mundo({ celulas: ['~,'] }, terrenos);
+    expect(antigo.andavel({ x: 0, y: 0 }, SUPERFICIE)).toBe(false);
+    // O início continua em seco.
+    const ini = celulaInicial(mapa, mundo, S);
+    expect(mapa.celulas[ini.y][ini.x]).not.toBe('~');
+  });
+
+  it('a marcha cai com a profundidade e para de cair onde não dá pé', () => {
+    expect(fatorVau(0)).toBe(1);
+    expect(fatorVau(0.03)).toBe(1);
+    const meio = fatorVau(PROF_NADO / 2);
+    expect(meio).toBeLessThan(1);
+    expect(meio).toBeGreaterThan(FATOR_NADO);
+    expect(fatorVau(PROF_NADO)).toBe(FATOR_NADO);
+    expect(fatorVau(2)).toBe(FATOR_NADO);
+    expect(fatorVau(Number.NaN)).toBe(1);
+    for (let p = 0; p < 1; p += 0.01) expect(fatorVau(p + 0.01)).toBeLessThanOrEqual(fatorVau(p));
+  });
+});

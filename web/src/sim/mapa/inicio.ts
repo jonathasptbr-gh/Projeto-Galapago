@@ -3,10 +3,11 @@
  * contém a origem `(0, 0)`.
  *
  * Sem mar não há costa onde nascer; o estudo do ecossistema põe o início na
- * margem de um lago. A busca anda em anéis em volta do lago terminal da bacia
- * e aceita a primeira célula baixa, plana (3×3 estável), seca e a 6+ células
- * de qualquer rio. Puro e determinístico; é o selo que o `ChunkManager`
- * usa para abrir a primeira janela.
+ * margem de um lago. A busca percorre a margem do lago terminal da bacia a
+ * partir do lado oposto à chegada dos rios (onde a margem é aberta, não uma
+ * nesga entre rio e afluente) e aceita a primeira célula baixa, plana (3×3
+ * estável), seca e a 6+ células de qualquer rio. Puro e determinístico; é o
+ * selo que o `ChunkManager` usa para abrir a primeira janela.
  */
 
 import { SEMENTE_MUNDO, declive, elevacao, nivelDeJogo, pesosBioma, rotuloBioma, umidade } from './campo';
@@ -47,17 +48,83 @@ function margemSeca(x: number, z: number, semente: number): boolean {
   return hidro.distRio >= 6 && (hidro.tipoAgua === 'lago' || hidro.tipoAgua === 'pantano' || hidro.distAgua >= 6);
 }
 
+/**
+ * Direções (ângulo a partir do centro do lago) por onde os rios chegam: o
+ * ponto de cada rio mais perto do lago, ainda fora da margem. Entre dois rios
+ * que se juntam perto do lago fica uma nesga cercada de água; o início vai
+ * para o lado oposto, onde a margem é aberta.
+ */
+function chegadasDosRios(b: ReturnType<typeof descreverBacia>): number[] {
+  const out: number[] = [];
+  for (const r of b.rios) {
+    let melhor = Infinity, ang = NaN;
+    for (let i = 0; i < r.niveis.length; i++) {
+      const dx = r.pontos[2 * i] - b.lagoX, dz = r.pontos[2 * i + 1] - b.lagoZ;
+      const d = Math.hypot(dx, dz);
+      if (d >= b.raioLago + 6 && d < melhor) {
+        melhor = d;
+        ang = Math.atan2(dz, dx);
+      }
+    }
+    if (Number.isFinite(ang)) out.push(ang);
+  }
+  return out;
+}
+
+/** Peso médio de floresta numa janela 80×80 em volta (amostra a cada 8). */
+function mataEmVolta(x: number, z: number, semente: number): number {
+  let soma = 0, n = 0;
+  for (let dz = -36; dz <= 36; dz += 8) {
+    for (let dx = -36; dx <= 36; dx += 8) {
+      const px = x + dx, pz = z + dz;
+      const h = elevacao(px, pz, semente);
+      soma += pesosBioma(px, pz, h, umidade(px, pz, h, semente), declive(px, pz, semente), undefined, undefined, semente)[2];
+      n++;
+    }
+  }
+  return soma / n;
+}
+
 function buscar(semente: number): [number, number] {
   const { gx, gz } = baciaEm(0, 0, semente);
   const b = descreverBacia(gx, gz, semente, baseJogo);
-  for (const hMax of [0.2, 0.32]) {
+  const chegadas = chegadasDosRios(b);
+  const folga = (a: number): number => chegadas.reduce((m, c) => {
+    const d = Math.abs(((a - c + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    return Math.min(m, d);
+  }, Math.PI);
+  // Ângulos da margem mais aberta primeiro (empate: ordem fixa).
+  const ordem = Array.from({ length: 32 }, (_, k) => k)
+    .sort((p, q) => folga((q / 32) * Math.PI * 2) - folga((p / 32) * Math.PI * 2) || p - q);
+  const primeira = (k: number, hMax: number): [number, number] | null => {
+    const a = (k / 32) * Math.PI * 2;
     for (let r = Math.ceil(b.raioLago) + 3; r <= b.raioLago + 26; r++) {
-      for (let k = 0; k < 32; k++) {
-        const a = (k / 32) * Math.PI * 2;
-        const x = Math.round(b.lagoX + r * Math.cos(a));
-        const z = Math.round(b.lagoZ + r * Math.sin(a));
-        if (celulaPlana(x, z, semente, hMax) && margemSeca(x, z, semente)) return [x, z];
+      const x = Math.round(b.lagoX + r * Math.cos(a));
+      const z = Math.round(b.lagoZ + r * Math.sin(a));
+      if (celulaPlana(x, z, semente, hMax) && margemSeca(x, z, semente)) return [x, z];
+    }
+    return null;
+  };
+  // Entre as margens abertas (a 60°+ de qualquer rio), a de mais mata em
+  // volta: a primeira janela continua uma mata, não um descampado.
+  const abertos = ordem.filter((k) => folga((k / 32) * Math.PI * 2) >= Math.PI / 3);
+  for (const hMax of [0.2, 0.32]) {
+    let melhor: [number, number] | null = null, nota = -Infinity;
+    for (const k of abertos) {
+      const c = primeira(k, hMax);
+      if (!c) continue;
+      const m = mataEmVolta(c[0], c[1], semente);
+      if (m > nota + 1e-9) {
+        nota = m;
+        melhor = c;
       }
+    }
+    if (melhor) return melhor;
+  }
+  for (const hMax of [0.2, 0.32]) {
+    for (const k of ordem) {
+      const c = primeira(k, hMax);
+      if (c) return c;
     }
   }
   // Reserva: anel de 8 em 8 células a partir da origem, só baixa e plana.

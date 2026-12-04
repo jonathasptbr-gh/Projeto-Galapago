@@ -27,6 +27,7 @@ import type { CampoNiveis } from '../niveis';
 import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
 import { gerarRegiao, type MemoChunks } from './regiao';
+import { fundoDeCratera, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
 /** Células de vizinhança dos campos da grama (os campos alcançam ~3). */
 export const MARGEM_GRAMA_CHUNK = 4;
@@ -96,14 +97,29 @@ export function gramaDosChunks(
     semTeto: true,
     alturaChao: (x, z) => alturaChaoGrampeada(campoRelevo, x, z),
   });
-  return repartir(lote, chunks);
+  // Fundo de cratera não tem grama: o campo editado carrega as crateras.
+  // Só as que tocam os chunks pedidos (o teste roda por instância).
+  const crs = ((relevo as CampoEditavel | undefined)?.crateras ?? []).filter((e) =>
+    seloTocaArea(
+      e,
+      cx0 * TAMANHO_CHUNK,
+      cz0 * TAMANHO_CHUNK,
+      (cx1 - cx0 + 1) * TAMANHO_CHUNK,
+      (cz1 - cz0 + 1) * TAMANHO_CHUNK,
+    ),
+  );
+  return repartir(lote, chunks, crs);
 }
 
 /**
  * Reparte as instâncias de `lote` entre os chunks pedidos numa passada só por
  * camada (a instância vai para o chunk onde a POSIÇÃO cai; fora de todos, sai).
  */
-function repartir(lote: LoteGrama, chunks: ReadonlyArray<readonly [number, number]>): GramaChunk[] {
+function repartir(
+  lote: LoteGrama,
+  chunks: ReadonlyArray<readonly [number, number]>,
+  crateras: readonly EdicaoRelevo[] = [],
+): GramaChunk[] {
   const indice = new Map<string, number>();
   chunks.forEach(([cx, cz], i) => indice.set(`${cx},${cz}`, i));
   const n = chunks.length;
@@ -115,7 +131,8 @@ function repartir(lote: LoteGrama, chunks: ReadonlyArray<readonly [number, numbe
     for (let i = 0; i < total; i++) {
       const cx = Math.floor(Math.floor(matrizes[i * 16 + 12]) / TAMANHO_CHUNK);
       const cz = Math.floor(Math.floor(matrizes[i * 16 + 14]) / TAMANHO_CHUNK);
-      const k = indice.get(`${cx},${cz}`);
+      let k = indice.get(`${cx},${cz}`);
+      if (k !== undefined && crateras.length && fundoDeCratera(crateras, matrizes[i * 16 + 12], matrizes[i * 16 + 14])) k = undefined;
       dono[i] = k ?? -1;
       if (k === undefined) continue;
       conta[k]++;

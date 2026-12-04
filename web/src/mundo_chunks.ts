@@ -79,7 +79,12 @@ import { gerarRegiao, type MemoChunks } from './sim/mapa/regiao';
 import { gerarChunkRelevo, LADO_REGIAO_PESOS } from './sim/mapa/relevo_chunk';
 import {
   celulasDoSelo,
+  RAIO_SOLTURA,
+  crateras,
   edicoesTocamChunk,
+  trechoSolto,
+  fundoDeCratera,
+  seloTocaArea,
   type CampoEditavel,
   type EdicaoRelevo,
 } from './sim/mapa/edicao_relevo';
@@ -110,7 +115,23 @@ export { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO };
  * reduzida é subconjunto determinístico da padrão.
  */
 export function gerarVegetacaoDaJanela(mapa: MapaGerado): VegetacaoMapa {
-  return gerarVegetacao(mapa, mapa.semente, { densidade: DENSIDADE_ARVORES_JOGO, semTufos: true });
+  const vegetacao = gerarVegetacao(mapa, mapa.semente, { densidade: DENSIDADE_ARVORES_JOGO, semTufos: true });
+  // T6: árvore no fundo de uma cratera do jogador não existe (nem colide).
+  removerArvoresDasCrateras(vegetacao, (mapa.relevo as CampoEditavel | undefined)?.crateras ?? []);
+  return vegetacao;
+}
+
+/**
+ * Tira da lista (no lugar: a cena e a janela seguram a mesma) as árvores cujo
+ * tronco fica no fundo de uma das crateras. Devolve quantas saíram.
+ */
+export function removerArvoresDasCrateras(vegetacao: VegetacaoMapa, crs: readonly EdicaoRelevo[]): number {
+  if (!crs.length) return 0;
+  const antes = vegetacao.arvores.length;
+  const ficam = vegetacao.arvores.filter((a) => !fundoDeCratera(crs, a.x, a.z));
+  vegetacao.arvores.length = 0;
+  vegetacao.arvores.push(...ficam);
+  return antes - ficam.length;
 }
 
 /** Chunks por lado da janela da cena (a mesma 5×5 da simulação). */
@@ -159,6 +180,11 @@ export function alturaDoPonto(mapa: MapaGerado, x: number, z: number): number {
   // arbitrariamente elevado até o antigo datum do mar.
   const agua = aguaFixaEm(x, z, mapa.semente);
   return agua ? Math.max(chao, agua.nivel) : chao;
+}
+
+/** O chão de verdade no ponto, mesmo sob a água (leito do rio/lago). */
+export function alturaDoLeito(mapa: MapaGerado, x: number, z: number): number {
+  return alturaChao(mapa.relevo, x, z, mapa.semente);
 }
 
 /** Copas para a exposição de neve/serapilheira da `Superficie` (mundo). */
@@ -217,6 +243,25 @@ export function arvoresDaCena(vegetacao: VegetacaoMapa): Arvore[] {
 }
 
 /**
+ * T6, janela viva: uma cratera nova tira as árvores do fundo dela da lista de
+ * vegetação (a cena e a janela usam a mesma) e da colisão da `Mundo`. As
+ * janelas geradas depois já nascem sem elas (`gerarVegetacaoDaJanela`).
+ */
+export function limparCrateraDaJanela(
+  mapa: MapaGerado,
+  vegetacao: VegetacaoMapa,
+  mundo: Mundo | null,
+  selo: EdicaoRelevo,
+): number {
+  const crs = crateras([selo]);
+  const saem = vegetacao.arvores.filter((a) => fundoDeCratera(crs, a.x, a.z));
+  if (!saem.length) return 0;
+  removerArvoresDasCrateras(vegetacao, crs);
+  mundo?.removerArvores(saem.map((a) => ({ x: Math.floor(a.x - mapa.origem[0]), y: Math.floor(a.z - mapa.origem[1]) })));
+  return saem.length;
+}
+
+/**
  * Objetos da `Mundo` (colisão) a partir da vegetação: tronco bloqueia a célula.
  * A célula é a local da janela; árvore na margem fica de fora.
  */
@@ -257,6 +302,17 @@ export function alvosDaJanela(
   return out;
 }
 
+/**
+ * Legenda do mundo procedural: rio e lago (`~`) são ANDÁVEIS — a criatura
+ * entra na água, mais devagar quanto mais funda (`fatorVau`), e nada onde não
+ * dá pé (operador, 2026-12-04). Os mapas de teste antigos (NATUREZA, com o vau
+ * `v`) seguem com a legenda original.
+ */
+export function legendaDoMundo(terrenos: Terrenos): Terrenos {
+  const agua = terrenos['~'];
+  return agua ? { ...terrenos, '~': { ...agua, andavel: true } } : terrenos;
+}
+
 /** `Mundo` da janela com os troncos da vegetação já bloqueando. */
 export function mundoDaJanela(
   mapa: MapaGerado,
@@ -268,8 +324,13 @@ export function mundoDaJanela(
       ...mapa,
       objetos: objetosDaVegetacao(mapa.origem, vegetacao, mapa.largura, mapa.altura),
     },
-    terrenos,
+    legendaDoMundo(terrenos),
   );
+}
+
+/** Andável e em SECO: onde a criatura e o adversário podem nascer. */
+function andavelSeco(mundo: Mundo, c: Vec2i): boolean {
+  return mundo.dentro(c) && mundo.andavel(c, SUPERFICIE) && mundo.celulas[c.y]?.[c.x] !== '~';
 }
 
 /** Anel de células a partir de uma origem, em ordem determinística. */
@@ -282,35 +343,87 @@ function* anel(centro: Vec2i, raio: number): Generator<Vec2i> {
   }
 }
 
-/** Acha a célula andável mais próxima de `alvo` (varre anéis). */
+/** Acha a célula andável (e seca) mais próxima de `alvo` (varre anéis). */
 export function celulaAndavelPerto(
   mundo: Mundo,
   alvo: Vec2i,
   raioMax = 40,
 ): Vec2i {
-  if (mundo.andavel(alvo, SUPERFICIE)) return alvo;
+  if (andavelSeco(mundo, alvo)) return alvo;
   for (let raio = 1; raio <= raioMax; raio++) {
     for (const c of anel(alvo, raio)) {
-      if (mundo.dentro(c) && mundo.andavel(c, SUPERFICIE)) return c;
+      if (andavelSeco(mundo, c)) return c;
     }
   }
   return alvo;
 }
 
 /**
- * Célula de início: o selo mundial, se caiu nesta janela; senão o `inicio`
- * local da janela. Sempre andável (procura o vizinho mais próximo).
+ * Maior região andável conectada da janela (4-vizinhos com caminho livre):
+ * rios e lagos repartem a janela em margens, e o início não deve nascer numa
+ * nesga entre dois braços d'água. Devolve a máscara da região.
+ */
+function maiorRegiaoAndavel(mundo: Mundo, largura: number, altura: number): Uint8Array | null {
+  const rotulo = new Int32Array(largura * altura).fill(-1);
+  let melhor = -1, tamanhoMelhor = 0, proximo = 0;
+  const fila: number[] = [];
+  for (let inicio = 0; inicio < largura * altura; inicio++) {
+    if (rotulo[inicio] >= 0) continue;
+    const ix = inicio % largura, iz = (inicio - ix) / largura;
+    if (!mundo.andavel({ x: ix, y: iz }, SUPERFICIE)) continue;
+    const id = proximo++;
+    rotulo[inicio] = id;
+    fila.length = 0;
+    fila.push(inicio);
+    for (let h = 0; h < fila.length; h++) {
+      const x = fila[h] % largura, z = (fila[h] - x) / largura;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, nz = z + dz;
+        if (nx < 0 || nz < 0 || nx >= largura || nz >= altura) continue;
+        const j = nz * largura + nx;
+        if (rotulo[j] >= 0 || !mundo.andavel({ x: nx, y: nz }, SUPERFICIE)) continue;
+        if (!mundo.caminhoLivre({ x: x * 32 + 16, y: z * 32 + 16 }, { x: nx * 32 + 16, y: nz * 32 + 16 }, SUPERFICIE)) continue;
+        rotulo[j] = id;
+        fila.push(j);
+      }
+    }
+    if (fila.length > tamanhoMelhor) {
+      tamanhoMelhor = fila.length;
+      melhor = id;
+    }
+  }
+  if (melhor < 0) return null;
+  const mascara = new Uint8Array(largura * altura);
+  for (let i = 0; i < mascara.length; i++) if (rotulo[i] === melhor) mascara[i] = 1;
+  return mascara;
+}
+
+/**
+ * Célula de início: o selo mundial, se caiu nesta janela; senão a célula da
+ * maior margem andável mais perto do `inicio` local da janela. Sempre andável.
  */
 export function celulaInicial(mapa: MapaGerado, mundo: Mundo, semente: number): Vec2i {
   const [sx, sz] = inicioDoMundo(semente);
   const lx = sx - mapa.origem[0];
   const lz = sz - mapa.origem[1];
-  const selo = { x: lx, y: lz };
-  const base =
-    lx >= 0 && lx < mapa.largura && lz >= 0 && lz < mapa.altura
-      ? selo
-      : { x: mapa.inicio[0], y: mapa.inicio[1] };
-  return celulaAndavelPerto(mundo, base);
+  if (lx >= 0 && lx < mapa.largura && lz >= 0 && lz < mapa.altura) {
+    return celulaAndavelPerto(mundo, { x: lx, y: lz });
+  }
+  const base = { x: mapa.inicio[0], y: mapa.inicio[1] };
+  const regiao = maiorRegiaoAndavel(mundo, mapa.largura, mapa.altura);
+  if (!regiao) return celulaAndavelPerto(mundo, base);
+  let escolha = base, menor = Infinity;
+  for (let i = 0; i < regiao.length; i++) {
+    if (!regiao[i]) continue;
+    const x = i % mapa.largura, z = (i - x) / mapa.largura;
+    if (!andavelSeco(mundo, { x, y: z })) continue;
+    const d = (x - base.x) ** 2 + (z - base.y) ** 2;
+    if (d < menor) {
+      menor = d;
+      escolha = { x, y: z };
+    }
+  }
+  return escolha;
 }
 
 /**
@@ -338,12 +451,12 @@ export function celulaAdversario(
     };
     if (!mundo.dentro(celula)) continue;
     const andavel = celulaAndavelPerto(mundo, celula, 3);
-    if (mundo.andavel(andavel, SUPERFICIE)) return andavel;
+    if (andavelSeco(mundo, andavel)) return andavel;
   }
   const centro = { x: Math.floor(mapa.largura / 2), y: Math.floor(mapa.altura / 2) };
   for (let raio = 6; raio <= 40; raio++) {
     for (const c of anel(centro, raio)) {
-      if (!mundo.dentro(c) || !mundo.andavel(c, SUPERFICIE)) continue;
+      if (!andavelSeco(mundo, c)) continue;
       if (Math.hypot(c.x - inicio.x, c.y - inicio.y) < 6) continue;
       return c;
     }
@@ -391,22 +504,63 @@ export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}): Agua {
       }
     }
   }
+  // Rio interativo: o trecho em volta de cada selo é água comum da grade.
+  soltarTrechos(agua, mapa, (relevo as CampoEditavel | undefined)?.selos ?? []);
   return agua;
+}
+
+/**
+ * RIO INTERATIVO (2026-12-04): as células fixas (`~`) a até `RAIO_SOLTURA` de
+ * um selo viram água comum da grade, com a profundidade que tinham; as fixas
+ * vizinhas delas viram fronteira que alimenta e sorve (o rio de fora continua
+ * entrando e saindo). Puro em função dos selos: janela nova, Worker e save
+ * chegam ao mesmo trecho solto. Devolve quantas células soltou.
+ */
+export function soltarTrechos(agua: Agua, mapa: MapaGerado, selos: readonly EdicaoRelevo[]): number {
+  if (!selos.length) return 0;
+  const soltas: Array<{ c: Vec2i; nivel: number }> = [];
+  for (let z = 0; z < mapa.altura; z++) {
+    for (let x = 0; x < mapa.largura; x++) {
+      if (mapa.celulas[z]?.[x] !== '~') continue;
+      if (!trechoSolto(selos, mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5)) continue;
+      const c: Vec2i = { x, y: z };
+      const i = agua.indice(c);
+      // O nível fixo que a célula tinha (antes de soltar): decide a corrente.
+      const nivel = agua.chao[i] + agua.agua[i];
+      if (agua.soltar(c)) soltas.push({ c, nivel });
+    }
+  }
+  // Fronteira: só a fixa de MONTANTE (ou do mesmo nível, como o lago) alimenta;
+  // a de jusante só sorve. Assim um aterro no leito corta a água abaixo dele.
+  for (const { c, nivel } of soltas) {
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const v = { x: c.x + dx, y: c.y + dz };
+      if (!agua.dentro(v)) continue;
+      const j = agua.indice(v);
+      if (agua.rios.has(j) && agua.chao[j] + agua.agua[j] >= nivel - 1e-4) agua.alimentar(v);
+    }
+  }
+  return soltas.length;
 }
 
 /**
  * T6: depois que um selo entrou no campo da janela, o chão da água de grade nas
  * células que ele alcança passa a ser o novo chão médio, e a água dali volta a
- * escorrer (a cratera junta, o aterro represa). Célula fixa (`~`) fica como
- * está: o selo não é aceito perto dela. Devolve quantas células mudaram.
+ * escorrer (a cratera junta, o aterro represa). O rio/lago fixo a até
+ * `RAIO_SOLTURA` do selo vira água comum antes (rio interativo), então a
+ * cratera ao lado do rio enche e o aterro no leito represa. Devolve quantas
+ * células de chão mudaram.
  */
 export function aguaSobreSelo(agua: Agua, mapa: MapaGerado, selo: EdicaoRelevo): number {
   const relevo = mapa.relevo;
   if (!relevo) return 0;
+  // Rio interativo: o trecho em volta do selo solta antes, para o chão novo
+  // valer também sob a água que era fixa.
+  soltarTrechos(agua, mapa, [selo]);
   let n = 0;
   for (const [wx, wz] of celulasDoSelo(selo)) {
     const c: Vec2i = { x: wx - mapa.origem[0], y: wz - mapa.origem[1] };
-    if (!agua.dentro(c) || mapa.celulas[c.y]?.[c.x] === '~') continue;
+    if (!agua.dentro(c) || agua.rios.has(agua.indice(c))) continue;
     const antes = agua.chao[agua.indice(c)];
     agua.alterarChao(c, chaoMedioDaCelula(relevo, wx, wz));
     if (agua.chao[agua.indice(c)] !== antes) n++;
@@ -933,7 +1087,15 @@ export async function construirCenaJanela(
         relevo = criarRelevo(terreno, chao.uniforms, superficieJson, nuvens, materialRelevo);
         grupoChunk.add(relevo.mesh);
         medicao.relevoMs += performance.now() - tr;
-        const geoAgua = geometriaAguaInterior(relevoChunk);
+        // Rio interativo: o trecho em volta dos selos é desenhado pela lâmina
+        // da água de grade, não por esta malha fixa.
+        const selosPerto = edicoesRelevo().filter((e) =>
+          seloTocaArea({ ...e, raio: RAIO_SOLTURA }, x0, z0, TAMANHO_CHUNK, TAMANHO_CHUNK),
+        );
+        const geoAgua = geometriaAguaInterior(
+          relevoChunk,
+          selosPerto.length ? (x, z) => trechoSolto(selosPerto, x, z) : undefined,
+        );
         if (geoAgua) {
           aguaInterior = new THREE.Mesh(geoAgua, matAguaInterior);
           aguaInterior.name = 'lago_rio';
@@ -949,7 +1111,14 @@ export async function construirCenaJanela(
         flora = sistemaFlora.montar(
           regiao,
           { arvores: arvoresDoChunk, tufos: [], pois: poisPerto },
-          { densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO, alturaChao: chaoDoChunk }
+          {
+            densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
+            alturaChao: chaoDoChunk,
+            // T6: o fundo das crateras fica sem planta e com escombros.
+            crateras: crateras(edicoesRelevo()).filter((e) =>
+              seloTocaArea(e, x0, z0, TAMANHO_CHUNK, TAMANHO_CHUNK),
+            ),
+          }
         );
         grupoChunk.add(flora.grupo);
         medicao.floraMs += performance.now() - t;

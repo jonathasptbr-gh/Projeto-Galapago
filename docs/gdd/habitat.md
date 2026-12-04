@@ -162,6 +162,54 @@ não de faixas de altura.
   inicial pode ter margens separadas por água: a porção andável conectada ao
   jogador é medida e não é minúscula, mas não se exige que toda a janela
   seja acessível a pé sem atravessar o rio.
+- **Revisão dos rios (2026-12-04, pedido do operador após jogar):** fora do
+  lago inicial quase não se achava água, e o rio era um traço curto. Agora
+  cada bacia tem um **rio principal** que nasce junto ao divisor no raio mais
+  comprido e serpenteia até o lago (meandro de dois harmônicos, amplitude
+  limitada pelo comprimento de onda), mais **1 a 3 afluentes** que desembocam
+  nele. Medido em 81 bacias da semente padrão: 2,9 rios/bacia (antes 1,6),
+  principal com ~175 células de caminho em média (≥90 e ≥6 chunks em todas as
+  49 testadas), sinuosidade 1,23, e **45–49% do mundo a até 32 células de um
+  rio (antes 23%)**. O início vai para a margem aberta do lago (a 60°+ das
+  chegadas de rio), a de mais mata em volta. Custo do relevo por chunk no
+  diagnóstico: ~28 ms contra ~23 ms (+20%, Node, não é aparelho).
+- **Ajuste do mesmo dia (operador viu no aparelho):** o lago chegou a raio
+  16–28 com margem de areia clara — **voltou a modesto (7–12, pântano 5 +
+  banhado 18): o foco é o rio**. A areia saiu: o plano de peso 0 do chão (a
+  areia da costa, sem uso sem mar) passou a ser **terra** (`:` de
+  `terrenos.json`); a célula de água leva 75% terra + 25% do bioma que teria
+  em seco, então leito e margem são terrosos e curtos, no recorte orgânico das
+  poças de cratera, que o operador apontou como a margem mais natural.
+- **Fundo de cratera (T6):** onde a cratera rebaixa o chão mais que 0,12, não
+  fica grama, sub-bosque nem árvore (lista, colisão, alvos e partículas na
+  janela viva; janelas novas já nascem sem); o chão vira terra pelo rebaixo e
+  nascem 3–5 pedras pequenas de escombro. As crateras viajam com o campo
+  editado até o Worker. Teste: `tests/cratera_fundo.test.ts`.
+- **Rio interativo (implementado 2026-12-04, autorizado pelo operador):**
+  o rio/lago continua água FIXA da grade (barato) e só o **trecho a até 8
+  células de um selo** (cratera ou aterro) vira água comum, com a
+  profundidade que tinha; as células fixas vizinhas de montante (ou do mesmo
+  nível, como o lago) viram fronteira que alimenta e sorve, as de jusante só
+  sorvem. Cratera e aterro deixam de ser recusados perto da água. A malha fixa
+  esconde o trecho solto e a lâmina das poças (a mesma das crateras) o
+  desenha; os chunks do trecho são refeitos na hora. O trecho é função dos
+  selos (vai no campo editado até o Worker e no save): janela nova e janela
+  viva chegam ao mesmo estado. Testes em `tests/rio_interativo.test.ts`:
+  cratera na margem enche com o rio e o trecho não seca; aterro largo (raio 5)
+  no leito corta a água abaixo dele. Custo medido (Node, desktop) com uma
+  cratera junto ao rio: 106 células ativas, passo 0,04 ms (antes 0,004) e a
+  lâmina refeita em 1,5 ms a até 10×/s; celular não medido. **Limites:** o
+  selo de teste (raio 3) cobre só o miolo do leito, então a água contorna um
+  aterro sozinho; a água atrás da represa sobe no máximo até o nível do rio
+  fixo de montante (o rio de fora do trecho não sente a represa).
+- **Vau (2026-12-04, pedido do operador):** rio e lago do mundo procedural são
+  andáveis (a legenda dos mapas de teste antigos não muda; fora da janela
+  continua bloqueado). A marcha cai com a profundidade da água de grade
+  (fixa ou viva) até 45% em `PROF_NADO` = 0,45; mais fundo, o lobo e o
+  adversário nadam na superfície (o desenho os sobe a `nível − 0,45`), no
+  raso andam no leito com a água pelas pernas. Início e adversário continuam
+  nascendo em seco. Não há fôlego, correnteza que arrasta nem animação de
+  nado: o clipe é o de andar.
 - **Não implementado:** seis biomas e margem de G2, marcas temporais de G4,
   zonas sazonais G5. Imagem no aparelho, comparação visual e desempenho real
   ainda são portões de aceite, não aprovados pelo teste lógico.
@@ -213,6 +261,12 @@ A prancha CPU prova silhueta e escala estáticas, **não prova materiais,
 translucidez, vento, sombra, qualidade Three/Godot nem FPS**. Nenhum asset do
 jogo foi trocado; aceite visual no aparelho e decisão de ajuste de fidelidade
 ficam pendentes antes de integrar carga por espécie.
+
+**Figueira (2026-12-04):** o operador achou estranha a copa em dois andares.
+A medição confirmou a cintura vazia entre 5 e 7 m **também no asset
+congelado em uso**; a candidata passou a ter uma cúpula contínua (detalhe e
+teste em [tools/flora](../../tools/flora/README.md)), com os mesmos
+triângulos. A figueira do jogo só muda quando a troca for aprovada.
 
 ### 4.2 Modelo de dados de uma espécie
 

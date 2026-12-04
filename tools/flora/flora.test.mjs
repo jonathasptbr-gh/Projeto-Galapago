@@ -56,6 +56,43 @@ test('local RNG and geometry deterministic; crown proxy is exactly 8 triangles p
   assert.equal(o.mesh().tri, 4);
 });
 
+// Copa da figueira numa cúpula só: em faixas de 0,75 m, nenhuma faixa entre a
+// base e o topo da copa pode ficar quase vazia ou estreita (a "cintura" que
+// separava o anel das pernadas da copa alta no asset histórico).
+function perfilCopa(m, passo = 0.75) {
+  const faixas = new Map();
+  for (let k = 0; k < m.v.length / 9; k++) {
+    let x = 0, y = 0, z = 0;
+    for (let j = 0; j < 3; j++) { x += m.v[k * 9 + j * 3]; y += m.v[k * 9 + j * 3 + 1]; z += m.v[k * 9 + j * 3 + 2]; }
+    const i = Math.floor(y / 3 / passo);
+    if (!faixas.has(i)) faixas.set(i, []);
+    faixas.get(i).push(Math.hypot(x / 3, z / 3));
+  }
+  const total = m.v.length / 9;
+  const chaves = [...faixas.keys()].sort((a, b) => a - b).filter(i => faixas.get(i).length >= total * 0.02);
+  const lista = [];
+  for (let i = chaves[0]; i <= chaves.at(-1); i++) {
+    const r = (faixas.get(i) ?? []).sort((a, b) => a - b);
+    lista.push({ n: r.length / total, r90: r.length ? r[Math.floor(r.length * 0.9)] : 0 });
+  }
+  return lista;
+}
+
+test('figueira: copa contínua, sem cintura entre pernadas e topo', () => {
+  const cintura = mesh => {
+    const p = perfilCopa(mesh), largura = Math.max(...p.map(f => f.r90));
+    // Só faixas internas: base e topo da cúpula podem afinar.
+    return p.slice(1, -1).some(f => f.n < 0.03 || f.r90 < largura * 0.5);
+  };
+  for (const name of ['Folhas_Figueira_0', 'Folhas_Figueira_1']) {
+    // O asset congelado tem a cintura (por isso a correção) e a candidata não.
+    assert.equal(cintura(frozen.meshes[name]), true, `${name} congelada`);
+  }
+  for (const [name, mesh] of Object.entries(generate('figueira'))) {
+    if (name.startsWith('Folhas_')) assert.equal(cintura(mesh), false, name);
+  }
+});
+
 test('CLI creates deterministic SVG/JSON candidate and report; rejects frozen destination', () => {
   const scratch = fs.mkdtempSync(path.join(dir, '.test-'));
   assert.equal(path.dirname(fs.realpathSync(scratch)), fs.realpathSync(dir));

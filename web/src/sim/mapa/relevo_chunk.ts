@@ -3,14 +3,14 @@
  * não paga nada por ela).
  */
 import { criarCampoNiveis, alturaEm, inclinacaoEm, indiceNivel, normalDoVertice, type CampoNiveis } from '../niveis';
-import { TAMANHO_CHUNK, SEMENTE_MUNDO } from './campo';
+import { TAMANHO_CHUNK, SEMENTE_MUNDO, pesosBioma } from './campo';
 import {
   alturaDoPerfil, alturaProcedural, elevacaoRelevo, pesosRelevo, pesosEmBytes,
   RESOLUCAO_RELEVO, NIVEL_MAR_RELEVO, VERSAO_RELEVO, type PerfilRelevo,
 } from './relevo';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import type { MapaGerado } from './janela';
-import { aplicarEdicoes, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
+import { aplicarEdicoes, crateras, terraDeCratera, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
 export interface ChunkRelevo {
   cx: number;
@@ -58,22 +58,30 @@ export function regiaoDosPesos(cx: number, cz: number, semente: number, memo?: M
 /**
  * Pesos do perfil `jogo`: os pesos das CÉLULAS da regra, interpolados na
  * treliça de 0,5. O centro da célula (vértice ímpar) recebe o peso dela; a
- * aresta, a média de duas; o canto, a de quatro. Mar vale areia (o fundo raso
- * da costa é areia, não um quinto material). Assim a areia do desenho é a mesma
- * areia que a regra deixa cavar.
+ * aresta, a média de duas; o canto, a de quatro.
+ *
+ * O plano 0 (o antigo "areia" da costa, sem uso desde que o mar saiu) é a
+ * TERRA: leito de lago e rio e fundo de cratera. A célula de água fixa leva
+ * terra com um quarto do bioma que ela teria em seco, então a margem sai
+ * terrosa e curta, no mesmo recorte orgânico do resto — não uma faixa de areia
+ * clara (pedido do operador, 2026-12-04: a margem que convence é a da poça da
+ * cratera).
  */
 function pesosJogo(regiao: MapaGerado, r: number, lado: number): Uint8Array {
   const n = regiao.largura * regiao.altura;
   if (regiao.largura !== LADO_REGIAO_PESOS || regiao.altura !== LADO_REGIAO_PESOS) {
     throw new Error('recorte de pesos com tamanho errado');
   }
-  // Pesos por célula do recorte (mar = areia), 4 planos.
+  // Pesos por célula do recorte (água fixa = terra + um pouco do bioma), 4 planos.
   const celula = new Float32Array(n * 4);
   for (let z = 0; z < regiao.altura; z++) {
     for (let x = 0; x < regiao.largura; x++) {
       const i = z * regiao.largura + x;
       if (regiao.biomas[z][x] === 'oceano') {
-        celula[i * 4] = 1;
+        const seco = pesosBioma(regiao.origem[0] + x, regiao.origem[1] + z, undefined, undefined, undefined, undefined, undefined, regiao.semente);
+        const somaSeco = seco[0] + seco[1] + seco[2] + seco[3];
+        celula[i * 4] = 0.75;
+        for (let k = 1; k < 4; k++) celula[i * 4 + k] = somaSeco > 0 ? 0.25 * seco[k] / somaSeco : k === 3 ? 0.25 : 0;
         continue;
       }
       let soma = 0;
@@ -145,6 +153,18 @@ export function gerarChunkRelevo(
   }
   if (jogo) {
     pesos = pesosJogo(opcoes.regiao ?? regiaoDosPesos(cx, cz, semente, opcoes.memo), r, lado);
+    // Fundo de cratera: terra revolvida, sem a cor do bioma.
+    const crs = fonte ? (fonte as CampoEditavel).crateras ?? [] : crateras(opcoes.edicoes ?? []);
+    if (crs.length) {
+      const p = [0, 0, 0, 0];
+      for (let iz = 0; iz <= n; iz++) for (let ix = 0; ix <= n; ix++) {
+        const t = terraDeCratera(crs, ox + ix / r, oz + iz / r);
+        if (t <= 0) continue;
+        const k = (iz * lado + ix) * 4;
+        for (let c = 0; c < 4; c++) p[c] = (pesos[k + c] / 255) * (1 - t) + (c === 0 ? t : 0);
+        pesos.set(pesosEmBytes(p), k);
+      }
+    }
   } else if (fonte) {
     for (let iz = 0; iz <= n; iz++) for (let ix = 0; ix <= n; ix++) {
       const x = ox + ix / r, z = oz + iz / r;

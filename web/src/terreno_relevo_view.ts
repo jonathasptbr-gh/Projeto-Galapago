@@ -8,7 +8,7 @@
  *
  * - **Material:** o MESMO `chaoMat` do `chao_view` (detalhe, splat, neve,
  *   pegada, tinta, sombra de nuvem). Este módulo só acrescenta um patch que
- *   troca a cor de base por célula pela mistura dos 4 materiais (areia, rocha,
+ *   troca a cor de base por célula pela mistura dos 4 materiais (terra, rocha,
  *   chão de mata, campo) no fragmento: o peso interpolado ganha um "relevo" de
  *   ruído (a textura de detalhe, já amostrada pelo chão) e é afiado — a borda
  *   sai recortada e irregular, em dedos, nunca reta nem borrada. As camadas do
@@ -27,8 +27,12 @@ import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { aguaFixaEm, aguaPodeTocarArea } from './sim/mapa/relevo';
 import { corDoTopo, coresDe } from './world_gen';
 
-/** Símbolo de terreno (cores em `terrenos.json`) de cada plano de peso. */
-export const SIMBOLOS_PESO = ['.', '^', ',', ','] as const;
+/**
+ * Símbolo de terreno (cores em `terrenos.json`) de cada plano de peso. O plano
+ * 0 era a areia da costa; sem mar, é a TERRA (`:`) do leito d'água e do fundo
+ * de cratera (2026-12-04).
+ */
+export const SIMBOLOS_PESO = [':', '^', ',', ','] as const;
 
 /** Parâmetros da borda orgânica (desenho). */
 export const BORDA_PADRAO = {
@@ -170,7 +174,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
 /**
  * Acrescenta ao material do chão (DEPOIS de `criarChao`) a mistura de
  * materiais por peso. Malha sem o atributo `pesosBioma` não deve usar este
- * material (o atributo valeria zero e o chão sairia areia).
+ * material (o atributo valeria zero e o chão sairia terra).
  */
 export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Record<string, THREE.IUniform> {
   const cores = (i: 0 | 1): THREE.Color[] =>
@@ -212,8 +216,14 @@ const PROF_LAGO_CHEIA = 0.18;
  * chão e o triângulo virava uma rampa cortada em linha reta; agora a margem é
  * a interseção do plano com o relevo, e a cobertura (alfa = cobertura 0..1,
  * ver `materialAguaRasa`) esmaece com a profundidade até zero na beira.
+ * O trecho `solto` (rio interativo) fica de fora: quem o desenha é a lâmina
+ * da água de grade (`agua_relevo_view`).
  */
-export function geometriaAguaInterior(c: ChunkRelevo): THREE.BufferGeometry | null {
+export function geometriaAguaInterior(
+  c: ChunkRelevo,
+  /** Rio interativo: pontos de mundo cujo rio/lago é água da grade (não fixa). */
+  solto?: (x: number, z: number) => boolean,
+): THREE.BufferGeometry | null {
   if (!aguaPodeTocarArea(c.campo.origem[0], c.campo.origem[1], c.campo.largura, c.campo.altura, c.semente)) return null;
   const r = c.campo.resolucao;
   const nx = c.campo.largura * r, nz = c.campo.altura * r, lado = nx + 1;
@@ -222,7 +232,9 @@ export function geometriaAguaInterior(c: ChunkRelevo): THREE.BufferGeometry | nu
   const nivelH = new Float32Array(ladoH * (nz + 3)).fill(Number.NaN);
   let algum = false;
   for (let z = -1; z <= nz + 1; z++) for (let x = -1; x <= nx + 1; x++) {
-    const agua = aguaFixaEm((c.campo.origem[0] * r + x) / r, (c.campo.origem[1] * r + z) / r, c.semente);
+    const wx = (c.campo.origem[0] * r + x) / r, wz = (c.campo.origem[1] * r + z) / r;
+    if (solto?.(wx, wz)) continue;
+    const agua = aguaFixaEm(wx, wz, c.semente);
     if (!agua) continue;
     nivelH[(z + 1) * ladoH + x + 1] = agua.nivel;
     algum = true;

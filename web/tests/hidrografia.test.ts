@@ -77,10 +77,62 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
           expect(agua, `trecho molhado ${gx},${gz}:${i}`).not.toBeNull();
           expect(alturaProcedural(x, z, S, 'jogo')).toBeLessThan(agua!.nivel);
         }
-        expect(r.niveis.at(-1)).toBe(b.nivelLago);
+        if (!r.afluente) {
+          expect(r.niveis.at(-1)).toBe(b.nivelLago);
+          continue;
+        }
+        // Afluente: a foz é um ponto do rio principal, com o nível dele ali.
+        const principal = b.rios[0];
+        expect(principal.afluente).toBe(false);
+        const n = r.niveis.length - 1;
+        const fx = r.pontos[2 * n], fz = r.pontos[2 * n + 1];
+        let achou = false;
+        for (let i = 0; i < principal.niveis.length; i++) {
+          if (principal.pontos[2 * i] === fx && principal.pontos[2 * i + 1] === fz) {
+            expect(r.niveis[n]).toBe(principal.niveis[i]);
+            achou = true;
+          }
+        }
+        expect(achou, `foz do afluente ${gx},${gz}`).toBe(true);
       }
     }
     expect(rios).toBeGreaterThan(49);
+  });
+
+  it('rio principal longo e sinuoso atravessa muitos chunks até o lago; afluentes formam rede', () => {
+    let principais = 0, caminho = 0, sinuosidade = 0, afluentes = 0, raioLago = 0, lagos = 0;
+    for (let gz = -3; gz <= 3; gz++) for (let gx = -3; gx <= 3; gx++) {
+      const b = descreverBacia(gx, gz, S, baseJogo);
+      const p = b.rios[0];
+      expect(p.afluente).toBe(false);
+      const n = p.niveis.length - 1;
+      const chunks = new Set<string>();
+      for (let i = 0; i <= n; i++) chunks.add(`${Math.floor(p.pontos[2 * i] / 16)},${Math.floor(p.pontos[2 * i + 1] / 16)}`);
+      // Um caminho a seguir, não um traço num chunk só.
+      expect(p.comprimento, `principal ${gx},${gz}`).toBeGreaterThan(90);
+      expect(chunks.size, `chunks do principal ${gx},${gz}`).toBeGreaterThanOrEqual(6);
+      principais++;
+      caminho += p.comprimento;
+      sinuosidade += p.comprimento / Math.hypot(p.pontos[2 * n] - p.pontos[0], p.pontos[2 * n + 1] - p.pontos[1]);
+      afluentes += b.rios.filter((r) => r.afluente).length;
+      if (!b.pantano) {
+        lagos++;
+        raioLago += b.raioLago;
+      }
+    }
+    expect(caminho / principais).toBeGreaterThan(150);
+    expect(sinuosidade / principais).toBeGreaterThan(1.1);
+    expect(afluentes / principais).toBeGreaterThan(1);
+    // Lago modesto: o caminho a seguir é o rio (operador, 2026-12-04).
+    expect(raioLago / lagos).toBeGreaterThan(7);
+    expect(raioLago / lagos).toBeLessThan(12.5);
+    // Achar rio vagando: ~metade do mundo fica a 32 células de um rio (antes 23%).
+    let perto = 0, total = 0;
+    for (let z = -1024; z < 1024; z += 64) for (let x = -1024; x < 1024; x += 64) {
+      total++;
+      if (hidroDoRelevo(x, z).distRio < 32) perto++;
+    }
+    expect(perto / total).toBeGreaterThan(0.4);
   });
 
   it('borda entre chunks e regiões, 10.000 pares de mundo, não depende da ordem', () => {

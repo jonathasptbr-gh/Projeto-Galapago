@@ -2,11 +2,15 @@
  * HIDROGRAFIA REGIONAL (G1 do habitat, 2026-12-03) — a água de cada bacia.
  *
  * Sem mar, a água não precisa chegar a lugar nenhum: cada bacia de
- * `bacia.ts` tem um **ponto terminal** (lago, ou lago pequeno cercado de
- * pântano) no ponto mais baixo perto do sítio e uma ou duas **nascentes** na
- * parte mais alta dela, ligadas por um rio meandrado que só desce
+ * `bacia.ts` tem um **ponto terminal** (lago de 7–12 células de raio, ou
+ * lago menor cercado de pântano) no ponto mais baixo perto do sítio. O **rio
+ * principal** nasce junto ao divisor, no raio mais comprido da bacia, e
+ * serpenteia por ~10 chunks até o lago; **1 a 3 afluentes** nascem em outros
+ * raios e desembocam nele (ou no lago, perto da foz). A água só desce
  * (nascente → riacho → rio → lago). É uma bacia fechada, local e analítica:
- * não há enchimento global nem rede até um mar.
+ * não há enchimento global nem rede até um mar. Revisão de 2026-12-04 a pedido
+ * do operador (rios eram raros e curtos demais para seguir); lagos voltaram a
+ * ser modestos no mesmo dia — o foco é o rio, não o lago.
  *
  * Tudo é função pura de `(x, z, semente)` e da `base` (relevo SEM água, em
  * unidades de mundo, passada por `relevo.ts` para não haver ciclo). A MESMA
@@ -44,6 +48,11 @@ export interface Rio {
   caixa: [number, number, number, number];
   /** Caixas de blocos de `BLOCO_RIO` segmentos (x0, z0, x1, z1 por bloco), sem margem. */
   blocos: Float64Array;
+  /** Raio da lâmina na nascente e na foz (o afluente desemboca mais estreito). */
+  raio0: number;
+  raio1: number;
+  /** Afluente: desemboca no rio principal da bacia, não no lago. */
+  afluente: boolean;
 }
 
 /** Segmentos por bloco de corte da busca do ponto mais próximo. */
@@ -69,13 +78,21 @@ const NIVEL_MIN_LAGO = 0.46;
 /** Fundo mínimo de lago e leito: sempre acima de y = 0,28 (o antigo mar). */
 const LEITO_MIN = 0.34;
 const PROF_LAGO = 0.32;
-const RAIO_PANTANO = 16;
-const CHANCE_PANTANO = 0.35;
-const CHANCE_SEGUNDO_RIO = 0.55;
+const RAIO_PANTANO = 18;
+const CHANCE_PANTANO = 0.3;
 const RIO_MIN = 24;
+/** Comprimento mínimo de um afluente (mais curto vira só ruído na margem). */
+const AFLUENTE_MIN = 56;
 const PASSO_RIO = 2;
-const RAIO_NASCENTE = 0.85;
-const RAIO_FOZ = 2.0;
+const RAIO_NASCENTE = 1.1;
+const RAIO_FOZ = 3.0;
+/** Lago terminal: raio mínimo e faixa sorteada (limitados pelo divisor). */
+const LAGO_MIN = 7;
+const LAGO_AMP = 5;
+/** Folga entre a margem do lago e o divisor de águas, em células. */
+const FOLGA_DIVISOR = 8;
+/** Nascente: até onde o raio de busca chega no perfil da bacia (1 = divisor). */
+const T_NASCENTE = 0.85;
 /** Inclinação do flanco do vale cortado: 1 de altura para 1,6 de largura (~32°). */
 const VALE = 1.6;
 /** Alcance do tipo de água e da umidade, em células. */
@@ -83,9 +100,10 @@ export const ALCANCE_HIDRO = 32;
 
 const S_PANTANO = 13001;
 const S_RAIO = 13037;
-const S_SEGUNDO = 13063;
+const S_AFLUENTES = 13063;
 const S_MEANDRO = 13093;
 const S_FASE = 13121;
+const S_FASE2 = 13151;
 
 /** Cache por semente, chave numérica da célula de grade. */
 const caches = new Map<number, Map<number, Bacia>>();
@@ -109,7 +127,7 @@ function terminal(gx: number, gz: number, semente: number, base: BaseRelevo): [n
   let bx = sx, bz = sz, menor = base(sx, sz, semente);
   for (let iz = -6; iz <= 6; iz++) {
     for (let ix = -6; ix <= 6; ix++) {
-      const px = sx + ix * 6, pz = sz + iz * 6;
+      const px = sx + ix * 4, pz = sz + iz * 4;
       const h = base(px, pz, semente);
       if (h < menor && dentroDaBacia(px, pz, gx, gz, semente)) {
         menor = h;
@@ -126,9 +144,15 @@ interface Nascente {
   z: number;
   h: number;
   raio: number;
+  /** Distância ao lago (o rio mais longo nasce no raio mais comprido). */
+  d: number;
 }
 
-/** Ponto mais alto de cada um dos 16 raios a partir do lago, ainda na bacia. */
+/**
+ * Em cada um dos 16 raios a partir do lago, o ponto mais distante ainda dentro
+ * da bacia e abaixo do divisor (`T_NASCENTE`): a nascente fica perto da serra,
+ * e o rio atravessa a bacia inteira em vez de nascer num morrote junto ao lago.
+ */
 function nascentes(
   lx: number, lz: number, gx: number, gz: number, semente: number, base: BaseRelevo,
 ): Nascente[] {
@@ -136,52 +160,106 @@ function nascentes(
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
     const cx = Math.cos(a), cz = Math.sin(a);
-    let melhor: Nascente = { x: lx, z: lz, h: -Infinity, raio: i };
-    for (let d = 12; d <= PASSO_BACIA * 1.1; d += 6) {
+    let melhor: Nascente = { x: lx, z: lz, h: -Infinity, raio: i, d: 0 };
+    for (let d = 12; d <= PASSO_BACIA * 1.1; d += 4) {
       const px = lx + cx * d, pz = lz + cz * d;
       const b = baciaEm(px, pz, semente);
-      if (b.gx !== gx || b.gz !== gz || b.t > 0.88) break;
-      const h = base(px, pz, semente);
-      if (h > melhor.h) melhor = { x: px, z: pz, h, raio: i };
+      if (b.gx !== gx || b.gz !== gz || b.t > T_NASCENTE) break;
+      melhor = { x: px, z: pz, h: base(px, pz, semente), raio: i, d };
     }
     out.push(melhor);
   }
   return out;
 }
 
-/** Linha do rio com meandro que se apaga nas pontas (as pontas são exatas). */
+/** O ponto `(x, z)` está na bacia e longe o bastante do divisor? */
+function cabeNaBacia(x: number, z: number, gx: number, gz: number, semente: number): boolean {
+  const b = baciaEm(x, z, semente);
+  return b.gx === gx && b.gz === gz && b.t <= 0.92;
+}
+
+interface Destino {
+  x: number;
+  z: number;
+  /** Nível da água no destino (lago ou ponto do rio principal). */
+  nivel: number;
+  /** Dentro deste raio do destino o nível é o do destino. */
+  raio: number;
+  /** Raio da lâmina na foz. */
+  raioFoz: number;
+  afluente: boolean;
+}
+
+/**
+ * Linha do rio da nascente ao destino, com meandro de dois harmônicos que se
+ * apaga nas pontas (as pontas são exatas). O meandro é a deflexão lateral de
+ * um parâmetro que só avança ao longo da corda: a linha nunca cruza a si
+ * mesma. Se algum ponto sair da bacia (ou encostar no rio principal, para o
+ * afluente), a amplitude toda encolhe até caber; a curva continua lisa.
+ */
 function tracarRio(
-  n: Nascente, lx: number, lz: number, nivelLago: number, raioLago: number,
-  semente: number, base: BaseRelevo, salRio: number,
+  n: Nascente, dest: Destino, gx: number, gz: number,
+  semente: number, base: BaseRelevo, salRio: number, principal: Rio | null,
 ): Rio | null {
-  const vx = lx - n.x, vz = lz - n.z;
+  const vx = dest.x - n.x, vz = dest.z - n.z;
   const comprimento = Math.hypot(vx, vz);
-  if (comprimento < RIO_MIN) return null;
+  if (comprimento < (dest.afluente ? AFLUENTE_MIN : RIO_MIN)) return null;
   const ux = vx / comprimento, uz = vz / comprimento;
-  const amp = Math.min(9, comprimento * 0.06) * (0.6 + 0.8 * hash2(salRio, 1, sal(S_MEANDRO, semente)));
-  const ciclos = 1.5 + 2 * hash2(salRio, 2, sal(S_MEANDRO, semente));
+  const h1 = hash2(salRio, 1, sal(S_MEANDRO, semente));
+  const limite = dest.afluente ? Math.min(12, comprimento * 0.09) : Math.min(28, comprimento * 0.16);
+  const ciclos = 1.6 + 1.6 * hash2(salRio, 2, sal(S_MEANDRO, semente)) + comprimento / 140;
+  // Curva de rio, não serrote: a amplitude fica abaixo de ~1/4 do comprimento
+  // de onda do meandro.
+  const ampBase = Math.min(limite, 0.3 * comprimento / ciclos) * (0.7 + 0.3 * h1);
   const fase = hash2(salRio, 3, sal(S_FASE, semente)) * Math.PI * 2;
+  const fase2 = hash2(salRio, 4, sal(S_FASE2, semente)) * Math.PI * 2;
   const n1 = Math.max(2, Math.ceil(comprimento / PASSO_RIO));
+  const desvio = new Float64Array(n1 + 1);
+  for (let i = 0; i <= n1; i++) {
+    const s = i / n1;
+    const envelope = Math.sin(Math.PI * s) ** 0.6;
+    desvio[i] = envelope * (Math.sin(Math.PI * 2 * ciclos * s + fase) +
+      0.25 * Math.sin(Math.PI * 2 * ciclos * 1.8 * s + fase2)) / 1.25;
+  }
   const pontos = new Float64Array((n1 + 1) * 2);
+  const folgaPrincipal = principal ? principal.raio1 + 4 : 0;
+  let amp = ampBase;
+  for (let tentativa = 0; tentativa < 7; tentativa++) {
+    let cabe = true;
+    for (let i = 0; i <= n1 && cabe; i++) {
+      const s = i / n1, lado = amp * desvio[i];
+      const px = n.x + vx * s - uz * lado;
+      const pz = n.z + vz * s + ux * lado;
+      pontos[i * 2] = px;
+      pontos[i * 2 + 1] = pz;
+      if (i > 0 && i < n1 && !cabeNaBacia(px, pz, gx, gz, semente)) cabe = false;
+      if (cabe && principal && s < 0.85 && pontoNoRio(principal, px, pz).distancia < folgaPrincipal) cabe = false;
+    }
+    if (cabe) break;
+    amp = tentativa === 5 ? 0 : amp * 0.6;
+  }
+  // Pontas exatas (sem resíduo de ponto flutuante): a foz do afluente é
+  // literalmente um ponto do rio principal.
+  pontos[0] = n.x;
+  pontos[1] = n.z;
+  pontos[n1 * 2] = dest.x;
+  pontos[n1 * 2 + 1] = dest.z;
   const niveis = new Float64Array(n1 + 1);
   let nivel = Infinity, corteMax = 0;
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  const raio0 = dest.afluente ? RAIO_NASCENTE * 0.85 : RAIO_NASCENTE;
   for (let i = 0; i <= n1; i++) {
     const s = i / n1;
-    const lado = amp * Math.sin(Math.PI * s) * Math.sin(Math.PI * 2 * ciclos * s + fase);
-    const px = n.x + vx * s - uz * lado;
-    const pz = n.z + vz * s + ux * lado;
-    pontos[i * 2] = px;
-    pontos[i * 2 + 1] = pz;
+    const px = pontos[i * 2], pz = pontos[i * 2 + 1];
     const h = base(px, pz, semente);
     // Nunca sobe: o nível acompanha o chão quando ele desce e corta quando sobe.
     nivel = Math.min(nivel, h - (i === 0 ? 0.1 : 0.15));
-    const dentroLago = Math.hypot(px - lx, pz - lz) < raioLago;
-    niveis[i] = dentroLago ? nivelLago : Math.max(nivel, nivelLago);
+    const noDestino = Math.hypot(px - dest.x, pz - dest.z) < dest.raio;
+    niveis[i] = noDestino || i === n1 ? dest.nivel : Math.max(nivel, dest.nivel);
     corteMax = Math.max(corteMax, h - Math.max(LEITO_MIN, niveis[i] - profundidade(s)));
     x0 = Math.min(x0, px); z0 = Math.min(z0, pz); x1 = Math.max(x1, px); z1 = Math.max(z1, pz);
   }
-  const margem = RAIO_FOZ + Math.max(0, corteMax) * VALE + 1;
+  const margem = dest.raioFoz + Math.max(0, corteMax) * VALE + 1;
   const nBlocos = Math.ceil(n1 / BLOCO_RIO);
   const blocos = new Float64Array(nBlocos * 4);
   for (let k = 0; k < nBlocos; k++) {
@@ -192,15 +270,17 @@ function tracarRio(
     }
     blocos.set([bx0, bz0, bx1, bz1], k * 4);
   }
+  let caminho = 0;
+  for (let i = 1; i <= n1; i++) caminho += Math.hypot(pontos[i * 2] - pontos[i * 2 - 2], pontos[i * 2 + 1] - pontos[i * 2 - 1]);
   return {
-    pontos, niveis, comprimento, corteMax,
+    pontos, niveis, comprimento: caminho, corteMax,
     caixa: [x0 - margem, z0 - margem, x1 + margem, z1 + margem],
-    blocos,
+    blocos, raio0, raio1: dest.raioFoz, afluente: dest.afluente,
   };
 }
 
-function raioRio(s: number): number {
-  return RAIO_NASCENTE + (RAIO_FOZ - RAIO_NASCENTE) * s;
+function raioRio(r: Rio, s: number): number {
+  return r.raio0 + (r.raio1 - r.raio0) * s;
 }
 
 function profundidade(s: number): number {
@@ -220,28 +300,52 @@ export function descreverBacia(gx: number, gz: number, semente: number, base: Ba
   if (salvo) return salvo;
   const [lx, lz, fundo] = terminal(gx, gz, semente, base);
   const pantano = hash2(gx, gz, sal(S_PANTANO, semente)) < CHANCE_PANTANO;
-  const raioLago = pantano ? 4 : 6 + 5 * hash2(gx, gz, sal(S_RAIO, semente));
+  // O lago cresce até a folga do divisor: em (F2 - F1) / 2 do fundo passa a
+  // mediatriz com a bacia vizinha, e a margem nunca chega lá.
+  const pos = baciaEm(lx, lz, semente);
+  const teto = Math.max(6, (pos.f2 - pos.f1) / 2 - FOLGA_DIVISOR);
+  const desejado = pantano ? 5 : LAGO_MIN + LAGO_AMP * hash2(gx, gz, sal(S_RAIO, semente));
+  const raioLago = Math.min(desejado, teto);
   let aro = Infinity;
-  for (let i = 0; i < 16; i++) {
-    const a = (i * Math.PI * 2) / 16;
+  for (let i = 0; i < 32; i++) {
+    const a = (i * Math.PI * 2) / 32;
     aro = Math.min(aro, base(lx + (raioLago - 0.2) * Math.cos(a), lz + (raioLago - 0.2) * Math.sin(a), semente));
   }
   const nivelLago = Math.max(NIVEL_MIN_LAGO, Math.min(fundo + 0.08, aro - 0.025));
 
-  const candidatas = nascentes(lx, lz, gx, gz, semente, base);
-  const ordem = [...candidatas].sort((a, b) => b.h - a.h || a.raio - b.raio);
-  const escolhidas: Nascente[] = [];
-  if (ordem[0] && Number.isFinite(ordem[0].h)) escolhidas.push(ordem[0]);
-  if (escolhidas.length && hash2(gx, gz, sal(S_SEGUNDO, semente)) < CHANCE_SEGUNDO_RIO) {
-    const primeira = escolhidas[0].raio;
-    const outra = ordem.find((n) => Number.isFinite(n.h) && Math.min(Math.abs(n.raio - primeira), 16 - Math.abs(n.raio - primeira)) >= 5);
-    if (outra) escolhidas.push(outra);
-  }
+  // Rio principal: o raio mais comprido, da serra até o lago. Afluentes: 1 a 3
+  // outros raios compridos, separados do principal e entre si, que desembocam
+  // no ponto mais próximo do principal (ou no lago, se for perto da foz).
+  const candidatas = nascentes(lx, lz, gx, gz, semente, base)
+    .filter((n) => Number.isFinite(n.h))
+    .sort((a, b) => b.d - a.d || a.raio - b.raio);
   const rios: Rio[] = [];
-  escolhidas.forEach((n, i) => {
-    const rio = tracarRio(n, lx, lz, nivelLago, raioLago, semente, base, gx * 7919 + gz * 104729 + i);
-    if (rio) rios.push(rio);
-  });
+  const salBacia = gx * 7919 + gz * 104729;
+  const lago: Destino = { x: lx, z: lz, nivel: nivelLago, raio: raioLago, raioFoz: RAIO_FOZ, afluente: false };
+  const principal = candidatas[0] ? tracarRio(candidatas[0], lago, gx, gz, semente, base, salBacia, null) : null;
+  if (principal) rios.push(principal);
+  const usados = principal ? [candidatas[0].raio] : [];
+  const quantos = 1 + Math.floor(3 * hash2(gx, gz, sal(S_AFLUENTES, semente)));
+  for (const n of candidatas.slice(1)) {
+    if (rios.length > quantos) break;
+    if (usados.some((u) => Math.min(Math.abs(n.raio - u), 16 - Math.abs(n.raio - u)) < 3)) continue;
+    let dest: Destino = { ...lago, raioFoz: RAIO_FOZ * 0.8 };
+    if (principal) {
+      const p = pontoNoRio(principal, n.x, n.z);
+      if (p.s > 0.2 && p.s < 0.9) {
+        const i = Math.round(p.s * (principal.niveis.length - 1));
+        dest = {
+          x: principal.pontos[i * 2], z: principal.pontos[i * 2 + 1], nivel: principal.niveis[i],
+          raio: raioRio(principal, p.s), raioFoz: Math.min(RAIO_FOZ * 0.75, raioRio(principal, p.s)), afluente: true,
+        };
+      }
+    }
+    const rio = tracarRio(n, dest, gx, gz, semente, base, salBacia + rios.length, dest.afluente ? principal : null);
+    if (rio) {
+      rios.push(rio);
+      usados.push(n.raio);
+    }
+  }
 
   const alcanceLago = pantano ? RAIO_PANTANO : raioLago + 1;
   const caixa: [number, number, number, number] = [lx - alcanceLago, lz - alcanceLago, lx + alcanceLago, lz + alcanceLago];
@@ -354,7 +458,9 @@ export function aguaEm(
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
     const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
     if (r < b.raioLago) {
-      const k = sino(r / b.raioLago);
+      // Fundo plano até 60% do raio; depois sobe suave até a margem.
+      const q = r / b.raioLago;
+      const k = q <= 0.6 ? 1 : sino((q - 0.6) / 0.4);
       chao = Math.min(chao, original - Math.max(0, original - Math.max(LEITO_MIN, b.nivelLago - PROF_LAGO)) * k);
       if (r < b.raioLago * 0.93 && chao < b.nivelLago - 0.008) {
         agua = { nivel: b.nivelLago, direcao: { x: 0, y: 0 }, tipo: 'lago' };
@@ -363,7 +469,7 @@ export function aguaEm(
     for (const rr of b.rios) {
       if (!naCaixa(rr.caixa, x, z, x, z)) continue;
       const p = pontoNoRio(rr, x, z);
-      const raio = raioRio(p.s);
+      const raio = raioRio(rr, p.s);
       const corte = original - Math.max(LEITO_MIN, p.nivel - profundidade(p.s));
       if (corte > 0) {
         const largura = raio + corte * VALE;

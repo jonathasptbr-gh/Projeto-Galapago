@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALTURA_JANELA, LARGURA_JANELA } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';
+import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { construirGeometria, construirTextura } from '../src/mapa_view';
 
 const VERTICES = (LARGURA_JANELA + 1) * (ALTURA_JANELA + 1);
@@ -38,7 +39,10 @@ describe('malha e textura da janela (F2)', () => {
   });
 
   it('a textura é 160×160 RGBA, opaca e com água fixa e terra distintas', () => {
-    const janela = gerarJanela(0, 0);
+    // Janela do início: o lago terminal da bacia garante água fixa nela
+    // (a janela (0, 0) só tinha água por acaso do gerador antigo).
+    const [sx, sz] = inicioDoMundo();
+    const janela = gerarJanela(Math.floor((sx - 40) / 16) * 16, Math.floor((sz - 40) / 16) * 16);
     const textura = construirTextura(janela);
     expect(textura.image.width).toBe(LADO_TEXTURA);
     expect(textura.image.height).toBe(LADO_TEXTURA);

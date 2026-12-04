@@ -166,6 +166,17 @@ export function arvore(seed, simples = false) {
   return result(parts);
 }
 
+/** Ponto a fração `t` do comprimento de uma polilinha (segue o arco do galho). */
+function aoLongo(pts, t) {
+  const seg = pts.slice(1).map((p, i) => Math.hypot(...sub(p, pts[i])));
+  let resto = t * seg.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < seg.length; i++) {
+    if (resto <= seg[i] || i === seg.length - 1) return lerp(pts[i], pts[i + 1], Math.min(1, resto / (seg[i] || 1)));
+    resto -= seg[i];
+  }
+  return pts.at(-1);
+}
+
 export function figueira(seed, simples = false) {
   const r = new RNG(seed), parts = treeParts(), [lenho, folhas, sombra] = parts;
   const casca = color('#6a4d33'), verde = mix(color('#2a7434'), color('#3f8f3d'), r.randf());
@@ -184,43 +195,48 @@ export function figueira(seed, simples = false) {
   for (let i = 0; i < nPernadas; i++) {
     const a = TAU * i / nPernadas + r.range(-0.28, 0.28);
     const radial = V(Math.cos(a), 0, Math.sin(a)), lateral = V(-Math.sin(a), 0, Math.cos(a));
-    const inicio = V(0, r.range(3.2, 3.8));
-    const p1 = add(add(inicio, mul(radial, alcance * 0.34)), V(0, r.range(0.80, 1.10)));
-    const p2 = add(add(add(inicio, mul(radial, alcance * 0.70)), V(0, r.range(1.25, 1.65))), mul(lateral, r.range(-0.30, 0.30)));
-    const p3 = add(add(add(inicio, mul(radial, alcance)), V(0, r.range(1.15, 1.55))), mul(lateral, r.range(-0.45, 0.45)));
+    // Pernadas sobem em arco (não em prato): a ponta fica a ~5,5-6 m, na mesma
+    // cúpula da copa alta. A versão histórica deixava um anel a ~4,5 m e outra
+    // copa a ~8 m, com uma cintura vazia entre elas (perfil em
+    // tools/flora/README.md); a fidelidade ao asset congelado cede aqui.
+    const inicio = V(0, r.range(2.8, 3.3));
+    const p1 = add(add(inicio, mul(radial, alcance * 0.30)), V(0, r.range(1.35, 1.65)));
+    const p2 = add(add(add(inicio, mul(radial, alcance * 0.62)), V(0, r.range(2.30, 2.70))), mul(lateral, r.range(-0.30, 0.30)));
+    const p3 = add(add(add(inicio, mul(radial, alcance * 0.92)), V(0, r.range(2.45, 2.85))), mul(lateral, r.range(-0.45, 0.45)));
     lenho.ramo(inicio, p1, raio * 0.72, raio * 0.52, casca, 7);
     lenho.ramo(p1, p2, raio * 0.52, raio * 0.28, casca, 6);
     lenho.ramo(p2, p3, raio * 0.28, 0.035, casca, 5);
     const massas = simples ? 4 : 7;
     for (let j = 0; j < massas; j++) {
-      const t = 0.22 + 0.72 * (j + 1) / (massas + 1), centro = sub(lerp(inicio, p3, t), V(0, r.range(0.10, 0.30)));
+      const t = 0.34 + 0.62 * (j + 1) / (massas + 1), centro = add(aoLongo([inicio, p1, p2, p3], t), V(0, r.range(0.00, 0.20)));
       massa(folhas, sombra, r, centro, r.range(0.80, 1.05), simples ? 16 : 19, 0.46, 0.60, verde, 0.55, 0.62);
     }
     for (let j = 0; j < (simples ? 2 : 3); j++) {
-      const base = lerp(inicio, p3, 0.50 + j * 0.17);
+      const base = aoLongo([inicio, p1, p2, p3], 0.50 + j * 0.17);
       const dir = norm(add(mul(radial, 0.55), mul(lateral, j % 2 === 0 ? 1 : -1)));
       const fim = add(add(base, mul(dir, r.range(0.85, 1.40))), V(0, r.range(-0.10, 0.28)));
       lenho.ramo(base, fim, raio * 0.18, 0.025, casca, 5);
       massa(folhas, sombra, r, sub(fim, V(0, 0.15)), r.range(0.70, 0.90), simples ? 14 : 17, 0.46, 0.58, verde, 0.60, 0.62);
     }
   }
-  const topoTronco = pontos.at(-1), lider = add(topoTronco, V(0, altura * 0.36));
+  const topoTronco = pontos.at(-1), lider = add(topoTronco, V(0, altura * 0.27));
   lenho.ramo(topoTronco, lider, raio * 0.58, 0.055, casca, 7);
   for (let j = 0; j < 3; j++) {
     const a = TAU * j / 3 + r.range(-0.25, 0.25);
-    const fim = add(add(lider, mul(V(Math.cos(a), 0, Math.sin(a)), alcance * 0.45)), V(0, r.range(-0.15, 0.30)));
+    const fim = add(add(lider, mul(V(Math.cos(a), 0, Math.sin(a)), alcance * 0.55)), V(0, r.range(-0.60, -0.20)));
     lenho.ramo(lider, fim, raio * 0.24, 0.022, casca, 5);
     massa(folhas, sombra, r, fim, r.range(0.75, 0.95), simples ? 14 : 17, 0.46, 0.58, verde, 0.35, 0.65);
     massa(folhas, sombra, r, lerp(lider, fim, 0.60), r.range(0.55, 0.75), simples ? 12 : 15, 0.46, 0.56, verde, 0.50, 0.65);
   }
   for (let j = 0; j < (simples ? 2 : 3); j++) {
-    const t = 0.35 + 0.22 * j, centro = lerp(topoTronco, lider, t);
+    const t = 0.15 + 0.25 * j, centro = lerp(topoTronco, lider, t);
     massa(folhas, sombra, r, centro, r.range(0.80, 1.00), simples ? 14 : 16, 0.46, 0.58, verde, 0.45, 0.62);
   }
   const topo = simples ? 3 : 7;
   for (let j = 0; j < topo; j++) {
-    const a = TAU * j / topo + r.range(-0.30, 0.30), rr = alcance * r.range(0.12, 0.72);
-    const centro = V(Math.cos(a) * rr, altura - r.range(1.15, 1.55), Math.sin(a) * rr);
+    const a = TAU * j / topo + r.range(-0.30, 0.30), rr = alcance * r.range(0.15, 0.70);
+    // Mais baixa no anel externo: a copa desce até as pernadas, sem cintura.
+    const centro = V(Math.cos(a) * rr, altura - r.range(2.45, 2.85) - rr * 0.30, Math.sin(a) * rr);
     massa(folhas, sombra, r, centro, r.range(0.90, 1.15), simples ? 14 : 18, 0.46, 0.60, verde, 0.35, 0.62);
   }
   return result(parts);

@@ -16,6 +16,7 @@
  */
 import { indiceNivel, type CampoNiveis } from '../niveis';
 import { TAMANHO_CHUNK } from './campo';
+import { hash2 } from './ruido';
 
 export type TipoEdicaoRelevo = 'cratera' | 'aterro';
 
@@ -28,8 +29,12 @@ export interface EdicaoRelevo {
   altura: number;
 }
 
-/** O campo de níveis com a contagem de selos já somados. */
-export type CampoEditavel = CampoNiveis & { edicoes?: number };
+/**
+ * O campo de níveis com a contagem de selos já somados e as crateras entre
+ * eles (o fundo delas perde a vegetação e vira terra: grama, flora e pesos do
+ * chão leem esta lista, que viaja com o campo até o Worker).
+ */
+export type CampoEditavel = CampoNiveis & { edicoes?: number; crateras?: EdicaoRelevo[]; selos?: EdicaoRelevo[] };
 
 /**
  * Selos de teste da T6. Raio e profundidade dão encosta de ~22° (andável:
@@ -90,7 +95,94 @@ export function aplicarEdicoes(campo: CampoEditavel, edicoes: readonly EdicaoRel
     }
   }
   campo.edicoes = edicoes.length;
+  campo.crateras = crateras(edicoes);
+  campo.selos = edicoes.map((e) => ({ ...e }));
   return edicoes.length - desde;
+}
+
+// --- rio interativo: o trecho em volta de cada selo é água dinâmica ---------
+
+/**
+ * Raio (células, do centro do selo) do trecho de rio/lago que deixa de ser água
+ * fixa e passa à água de grade: ali a cratera enche com o rio e o aterro
+ * represa. Fora dele o rio continua fixo (barato); a fronteira alimenta.
+ */
+export const RAIO_SOLTURA = 8;
+
+/** O ponto está no trecho solto de algum selo? */
+export function trechoSolto(selos: readonly EdicaoRelevo[], x: number, z: number): boolean {
+  for (const e of selos) if ((x - e.x) ** 2 + (z - e.z) ** 2 < RAIO_SOLTURA * RAIO_SOLTURA) return true;
+  return false;
+}
+
+// --- fundo da cratera: sem vegetação, chão de terra e escombros -------------
+
+/** Rebaixo (unidades) a partir do qual o chão é "fundo de cratera": sem planta. */
+export const FUNDO_SEM_PLANTA = 0.12;
+
+/** Só os selos que abrem cratera (altura negativa), copiados. */
+export function crateras(edicoes: readonly EdicaoRelevo[]): EdicaoRelevo[] {
+  return edicoes.filter((e) => e.altura < 0).map((e) => ({ ...e }));
+}
+
+/** Rebaixo somado das crateras no ponto (positivo = mais fundo). */
+function rebaixo(crs: readonly EdicaoRelevo[], x: number, z: number): number {
+  let d = 0;
+  for (const e of crs) d -= contribuicao(e, x, z);
+  return d;
+}
+
+/**
+ * 0..1: quanto o chão é terra revolvida (0 fora, 1 no miolo). A borda é uma
+ * rampa curta pelo rebaixo, então o recorte segue a forma da cratera.
+ */
+export function terraDeCratera(crs: readonly EdicaoRelevo[], x: number, z: number): number {
+  if (!crs.length) return 0;
+  const t = Math.min(1, Math.max(0, (rebaixo(crs, x, z) - 0.08) / 0.3));
+  return t * t * (3 - 2 * t);
+}
+
+/** O ponto é fundo de cratera (grama, sub-bosque e árvore não ficam)? */
+export function fundoDeCratera(crs: readonly EdicaoRelevo[], x: number, z: number): boolean {
+  return crs.length > 0 && rebaixo(crs, x, z) > FUNDO_SEM_PLANTA;
+}
+
+/** Uma pedra de escombro no fundo de uma cratera (mundo). */
+export interface Escombro {
+  x: number;
+  z: number;
+  escala: number;
+  giro: number;
+}
+
+const S_ESCOMBRO = 52009;
+
+/**
+ * Escombros (pedras pequenas) no fundo de cada cratera que toca o retângulo:
+ * 3 a 5 por cratera, sorteados pelo centro do selo (o mesmo em qualquer
+ * chunk/janela). Só os que caem no retângulo `[x0, x1) × [z0, z1)`.
+ */
+export function escombrosDasCrateras(
+  crs: readonly EdicaoRelevo[], x0: number, z0: number, x1: number, z1: number,
+): Escombro[] {
+  const out: Escombro[] = [];
+  for (const e of crs) {
+    if (e.x + e.raio < x0 || e.x - e.raio > x1 || e.z + e.raio < z0 || e.z - e.raio > z1) continue;
+    const kx = Math.round(e.x * 100), kz = Math.round(e.z * 100);
+    const n = 3 + Math.floor(hash2(kx, kz, S_ESCOMBRO) * 3);
+    for (let i = 0; i < n; i++) {
+      const a = hash2(kx + i * 31, kz, S_ESCOMBRO + 1) * Math.PI * 2;
+      const r = e.raio * 0.5 * Math.sqrt(hash2(kx, kz + i * 17, S_ESCOMBRO + 2));
+      const x = e.x + Math.cos(a) * r, z = e.z + Math.sin(a) * r;
+      if (x < x0 || x >= x1 || z < z0 || z >= z1) continue;
+      out.push({
+        x, z,
+        escala: 0.12 + 0.16 * hash2(kx + i, kz - i, S_ESCOMBRO + 3),
+        giro: hash2(kx - i, kz + i, S_ESCOMBRO + 4) * Math.PI * 2,
+      });
+    }
+  }
+  return out;
 }
 
 /** O selo alcança o retângulo de células `[x0, x0+largura] × [z0, z0+altura]` (com o halo)? */

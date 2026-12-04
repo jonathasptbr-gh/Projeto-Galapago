@@ -12,6 +12,11 @@
  * - `rio(c, prof, dir, velocidade)`: célula FIXA de riacho: nível constante,
  *   fluxo prescrito, umidade 1. Recebe água e a leva embora (sorvedouro); não
  *   entra no conjunto ativo.
+ * - `soltar(c)`: a célula fixa volta a ser água comum (rio interativo: o trecho
+ *   que o jogador mexe), com a profundidade que tinha.
+ * - `alimentar(c)`: célula fixa de FRONTEIRA do trecho solto: além de sorver,
+ *   empurra água para as vizinhas mais baixas, como um reservatório de nível
+ *   constante (o rio de fora do trecho continua correndo para dentro dele).
  * - `margem(c, valor)`: terra mantida úmida (margem do rio) — piso permanente
  *   de `umidade`, que não seca.
  * - `adicionarAgua(c, volume, raio)`: despejo instantâneo (a bola de água do
@@ -87,6 +92,23 @@ export const PADRAO: Cfg = {
   bola: { volume: 0.35, raio: 0.9, carga_volume_x: 2.5, carga_raio_x: 1.4 },
 };
 
+/**
+ * VAU (2026-12-04): rio e lago são andáveis. Até `VAU_RASO` de água a marcha é
+ * normal; daí até `PROF_NADO` cai linearmente até `FATOR_NADO`; mais fundo que
+ * `PROF_NADO` a criatura não dá pé e nada na superfície (o desenho a sobe até
+ * `nível − PROF_NADO`).
+ */
+export const VAU_RASO = 0.04;
+export const PROF_NADO = 0.45;
+export const FATOR_NADO = 0.45;
+
+/** Fator de marcha (0..1) pela profundidade da água no ponto. */
+export function fatorVau(profundidade: number): number {
+  if (!(profundidade > VAU_RASO)) return 1;
+  if (profundidade >= PROF_NADO) return FATOR_NADO;
+  return 1 - ((profundidade - VAU_RASO) / (PROF_NADO - VAU_RASO)) * (1 - FATOR_NADO);
+}
+
 /** Vizinhos na ordem dos canos: +x, −x, +z, −z. */
 export const VIZINHOS: readonly Vec2i[] = [
   { x: 1, y: 0 },
@@ -160,6 +182,8 @@ export class Agua {
   rios = new Map<number, number>();
   /** Fontes contínuas: índice -> vazão (unidades/s). */
   fontes = new Map<number, number>();
+  /** Células fixas que também alimentam as vizinhas (fronteira do trecho solto). */
+  alimentadores = new Set<number>();
   /** Incrementa quando o campo muda (o desenho só reenvia a textura então). */
   versao = 0;
 
@@ -331,6 +355,68 @@ export class Agua {
   }
 
   /**
+   * RIO INTERATIVO: a célula fixa volta a ser água comum, com a profundidade
+   * que tinha, e entra no conjunto ativo (ela e as vizinhas). Devolve se soltou.
+   */
+  soltar(c: Vec2i): boolean {
+    if (!this.dentro(c)) return false;
+    const i = this.indice(c);
+    if (!this.rios.has(i)) return false;
+    this.rios.delete(i);
+    this.alimentadores.delete(i);
+    for (let k = 0; k < 4; k++) this.canos[i * 4 + k] = 0.0;
+    this.marcar(i);
+    for (let k = 0; k < 4; k++) this.marcar(this._viz[i * 4 + k]);
+    this.versao += 1;
+    return true;
+  }
+
+  /** Torna a célula FIXA uma fronteira que também alimenta (ver `soltar`). */
+  alimentar(c: Vec2i): void {
+    if (!this.dentro(c)) return;
+    const i = this.indice(c);
+    if (this.rios.has(i)) this.alimentadores.add(i);
+  }
+
+  /**
+   * Fronteiras do trecho solto: nível constante, empurram água para as
+   * vizinhas comuns mais baixas (canos com embalo, como as células ativas,
+   * limitados à profundidade da célula por subpasso). Não perdem água.
+   */
+  private alimentarVizinhas(dt: number): boolean {
+    if (this.alimentadores.size === 0) return false;
+    const guarda = Math.pow(ATRITO, dt);
+    let mexeu = false;
+    for (const i of this.alimentadores) {
+      const base = i * 4;
+      const s = this.chao[i] + this.agua[i];
+      let soma = 0.0;
+      for (let k = 0; k < 4; k++) {
+        const viz = this._viz[base + k];
+        let f = 0.0;
+        if (viz >= 0 && !this.rios.has(viz)) {
+          f = this.canos[base + k] * guarda + dt * GRAVIDADE * (s - this.chao[viz] - this.agua[viz]);
+          if (f < 0.0) f = 0.0;
+        }
+        this.canos[base + k] = f;
+        soma += f;
+      }
+      if (soma <= 0.0) continue;
+      const escala = this.agua[i] / (soma * dt);
+      for (let k = 0; k < 4; k++) {
+        if (escala < 1.0) this.canos[base + k] *= escala;
+        const f = this.canos[base + k];
+        if (f <= 0.0) continue;
+        const viz = this._viz[base + k];
+        this.agua[viz] = this.agua[viz] + f * dt;
+        this.marcar(viz);
+        mexeu = true;
+      }
+    }
+    return mexeu;
+  }
+
+  /**
    * Terra mantida úmida (margem): piso permanente de `umidade`, que o `passo`
    * não seca. Sem `valor` (ou negativo) usa `campo.margem_umidade` do cfg —
    * 0,55 na reserva; é limitado a 0..1 e chamadas repetidas guardam o MAIOR piso.
@@ -456,8 +542,9 @@ export class Agua {
       this.agua[i] = this.agua[i] + vazao * dt;
       this.marcar(i);
     }
+    const alimentou = this.alimentarVizinhas(dt);
     this.juntar();
-    if (this._lista.length === 0) return this.fontes.size > 0;
+    if (this._lista.length === 0) return this.fontes.size > 0 || alimentou;
     // 2) fluxos de saída das células ativas (embalo + gravidade, limitados à
     //    água disponível). O rio e a terra seca não são iterados.
     const guarda = Math.pow(ATRITO, dt);
