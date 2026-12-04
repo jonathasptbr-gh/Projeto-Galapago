@@ -277,6 +277,18 @@
   - **Ainda a definir na implementação:** números de combustível por
     espécie/bioma, velocidade da frente, teto de chamas visíveis (a análise
     acima sugere 10–15) e o visual (chama, fumaça, chão carbonizado).
+  - **Estado (2026-12-04): núcleo na simulação, sem integração ao jogo.**
+    [fogo.ts](../web/src/sim/fogo.ts) + [fogo.json](../dados/fogo.json)
+    (cópia em `web/src/data/`), testes em `web/tests/fogo.test.ts`. Ficha de
+    combustível por célula em três camadas (capim, arbusto, árvore) a partir
+    do bioma da G2 e da vegetação; estados viva, queimando, carbonizada, cinza
+    e rebrota; espalha às 8 vizinhas por aquecimento contra um limiar que sobe
+    com a umidade; margem e pântano não acendem; água de grade, chuva e neve
+    apagam; vento empurra e, forte, apaga foco pequeno; aceiro por falta de
+    combustível; rebrota em sucessão pela estação; continuidade na troca de
+    janela. Medido (Node): frente ~1 célula/s no campo seco, ~1,2 com vento
+    0,6, ~0,5 na mata. **Falta:** ligar ao jogo (rastro da corrida, raio,
+    fichas da janela, água e clima reais), o visual e o pulo → vento.
 
 ## P29 — Modelo do lobo/cão: o Wolf.glb é o melhor disponível?
 

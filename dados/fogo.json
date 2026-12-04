@@ -1,0 +1,52 @@
+{
+  "_leia": "FOGO de grade (P27, decisões do operador 2026-12-04) e a FICHA DE COMBUSTÍVEL. Cada célula tem três camadas de combustível (capim, arbusto, arvore), cada uma com carga 0..1, inflamabilidade, tempo de queima (s reais) e rebrota (dias de jogo, na estação de crescimento 1). A umidade da célula vem do bioma (G2), da água de grade e do clima; acima de 'umidade_nao_queima' nada acende. Tempos de rebrota decididos pelo operador: capim dias, arbusto 1 semana, árvore 1 mês; primavera mais rápida, inverno parado ('crescimento_por_estacao'). O web/src/data/fogo.json é cópia idêntica.",
+  "campo": {
+    "subpasso": 0.1,
+    "limiar_ignicao": 1.0,
+    "taxa_aquecimento": 0.8,
+    "esfria_aquecimento": 0.6,
+    "recupera_calor": 0.5,
+    "apaga_sem_combustivel": 1.5,
+    "umidade_nao_queima": 0.85,
+    "peso_umidade": 4.0,
+    "jitter_limiar": 0.35,
+    "diagonal": 0.7
+  },
+  "vento": {
+    "a_favor": 1.6,
+    "contra": 0.15,
+    "forte": 0.7,
+    "apaga_foco_pequeno": 1.5
+  },
+  "clima": {
+    "chuva_umidade": 0.8,
+    "chuva_apaga": 0.8,
+    "neve_umidade": 0.9,
+    "agua_apaga": 0.02,
+    "secura_desconta": 0.5
+  },
+  "camadas": {
+    "capim": { "inflamavel": 1.0, "calor": 0.6, "queima_s": 3.0, "rebrota_dias": 3.0 },
+    "arbusto": { "inflamavel": 0.7, "calor": 0.8, "queima_s": 8.0, "rebrota_dias": 7.0 },
+    "arvore": { "inflamavel": 0.35, "calor": 1.0, "queima_s": 25.0, "rebrota_dias": 28.0 }
+  },
+  "biomas": {
+    "campo": { "capim": 1.0, "arbusto": 0.15, "umidade": 0.15 },
+    "floresta": { "capim": 0.5, "arbusto": 0.5, "umidade": 0.35 },
+    "margem": { "capim": 0.8, "arbusto": 0.3, "umidade": 0.9 },
+    "pantano": { "capim": 0.9, "arbusto": 0.1, "umidade": 1.0 },
+    "serra": { "capim": 0.3, "arbusto": 0.1, "umidade": 0.2 },
+    "agua": { "capim": 0.0, "arbusto": 0.0, "umidade": 1.0 }
+  },
+  "especies": {
+    "mata": { "carga": 1.0 },
+    "figueira": { "carga": 1.0 },
+    "emergente": { "carga": 1.0 },
+    "arvoreta": { "carga": 0.6 },
+    "palmeira": { "carga": 0.5 }
+  },
+  "sub_bosque_arbusto": 0.4,
+  "secura_por_estacao": [0.3, 0.9, 0.6, 0.1],
+  "secura_fim_do_outono": 0.85,
+  "crescimento_por_estacao": [1.5, 1.0, 0.5, 0.0]
+}
