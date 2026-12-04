@@ -33,7 +33,7 @@ import type { Superficie } from './sim/superficie';
 import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela } from './sim/mapa/gerenciador';
-import { origemDaBusca, sementeDaBusca } from './sim/mapa/semente';
+import { origemDaBusca, perfilFloraDaBusca, sementeDaBusca } from './sim/mapa/semente';
 import {
   alvosDaJanela,
   campoAguaDaJanela,
@@ -42,6 +42,8 @@ import {
   construirCenaJanela,
   copasParaParticulas,
   gerarVegetacaoDaJanela,
+  definirPerfilFlora,
+  perfilFloraAtual,
   mundoDaJanela,
   origemDoSelo,
   superficieDaJanela,
@@ -919,6 +921,7 @@ function criarCoordenador(
     corpoAnterior: () => posAnterior,
     contarAlvos: () => alvos.length,
     edicoes: () => edicoesRelevo,
+    perfilFlora: () => perfilFloraAtual(),
     efeitos: {
       rebasear: (dx, dz) => rebasearJanela(dx, dz),
       trocarJanela: (j) => {
@@ -1690,6 +1693,9 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
 async function bootJanela(): Promise<void> {
   const semente = sementeDaBusca(location.search);
   const origemUrl = origemDaBusca(location.search);
+  // Flora F1 (oficial; `?flora=antiga` para comparar), antes da primeira vegetação
+  // — boot, Worker e fallback síncrono leem o mesmo perfil.
+  definirPerfilFlora(perfilFloraDaBusca(location.search));
   gerente = new GerenciadorJanela(...(origemUrl ?? origemDoSelo(semente)), semente);
   mapaJanela = gerente.mapa;
   origemMundo = { x: mapaJanela.origem[0], y: mapaJanela.origem[1] };

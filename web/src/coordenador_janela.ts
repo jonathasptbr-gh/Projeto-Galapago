@@ -208,6 +208,8 @@ export interface DepsCoordenador<C extends ConteudoPreparavel> {
    * Worker plantar a grama sobre o chão editado. Sem o método, nenhum.
    */
   edicoes?(): EdicaoRelevo[];
+  /** Perfil de flora (F1 oficial): vai no pedido para o Worker gerar a mesma vegetação do síncrono. */
+  perfilFlora?(): 'f1' | undefined;
 }
 
 export interface PrefetchJanela<C> {
@@ -528,7 +530,9 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
       };
       const chunks = cena.chunksFaltando?.(alvo.origem[0], alvo.origem[1]);
       const edicoes = this.deps.edicoes?.() ?? [];
+      const perfilFlora = this.deps.perfilFlora?.();
       this.porta.enviar({
+        ...(perfilFlora ? { perfilFlora } : {}),
         id,
         origemX: alvo.origem[0],
         origemZ: alvo.origem[1],

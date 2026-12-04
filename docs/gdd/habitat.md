@@ -125,7 +125,9 @@ não de faixas de altura.
   teste de andar longe da origem (precisão). Se o operador preferir, um mundo
   finito muito grande serve de etapa intermediária.
 - Save formato 3: o gerador muda, então edições antigas de relevo não batem
-  com o chão novo; descartar com aviso, sem quebrar o boot.
+  com o chão novo; descartar com aviso, sem quebrar o boot. **Na implementação
+  existente o comportamento foi atendido com formato 2 / gerador 2**, sem
+  necessidade de criar formato 3 apenas para mudar o número.
 
 **G4 — memória do mapa** (portão P-memória).
 - Cada marca (selo de relevo, árvore removida, buraco, fruta colhida) guarda
@@ -269,6 +271,25 @@ não de faixas de altura.
   pântano não foram feitas. Distinção visual de margem e pântano depende de
   conferir no aparelho; se não bastar, o caminho é um 5º material no chão.
 
+### 3.5 Verificação da G3 (2026-12-04)
+
+- Teste [precisao_longe.test.ts](../../web/tests/precisao_longe.test.ts):
+  janelas sobrepostas nas coordenadas x=131.072, x=524.288 e x=−524.400
+  conservaram biomas, alturas, árvores e combustível; quatro deslocamentos
+  de janela em x≈524 mil preservaram a coordenada mundial do corpo após o
+  rebase. São provas de **lógica**, não de renderização no aparelho.
+- Limite encontrado: os vértices e posições de cena são guardados em Float32
+  absoluto. Para subcélulas medidas, o erro de arredondamento é ≤1/256 de
+  célula até x=65.536, passa desse critério a x=131.072 e chega a ~0,055
+  célula em x=1.048.576 (ponta do limite de entrada/save). Não existe
+  garantia de desenho estável nas coordenadas extremas sem origem flutuante
+  na cena; **aceite visual/FPS remoto pendente**. Na vizinhança do início,
+  isto não afeta o jogo observado. Não alterar o desenho nem afirmar que o
+  teste lógico prova ausência de tremor.
+- Início junto ao lago e remoção do mar já vieram da G1. Saves do gerador
+  antigo descartam edições incompatíveis com aviso; o número efetivo é
+  `VERSAO_SAVE=2`/`VERSAO_GERADOR=2`, não o formato 3 proposto antes.
+
 ## 4. Fase F — flora
 
 **Objetivo:** a mata atual continua (qualidade preservada) e ganha as
@@ -297,7 +318,7 @@ nicho, variação e estações descritos por dados.
 - Aceite: as 5 espécies atuais regeneradas lado a lado com as congeladas, mesma
   silhueta e orçamento; ferramenta reprodutível (mesma entrada, mesmos bytes).
 
-**Estado F0 (2026-12-03): ferramenta pronta; substituição visual não aceita.**
+**Estado F0 (2026-12-04): oficina aprovada como base de criação; substituição visual ainda não aceita.**
 A [oficina Node](../../tools/flora/README.md) porta os triângulos, ramos,
 folhas, massas, proxies e as cinco árvores atuais mais quatro famílias de
 sub-bosque; capim fica disponível como extra sem equivalente no asset antigo.
@@ -343,14 +364,37 @@ espécie para outra; o código não ganha `if` por espécie:
 
 | lote | espécies | bioma | observação |
 |---|---|---|---|
-| **F1 árvores estruturais** | carvalho (dominante, bolotas), macieira silvestre, cerejeira, castanheiro, butiazeiro | floresta, borda, encosta, campo e margem | butiazeiro reaproveita o gerador da palmeira (estipe, cacho laranja) |
+| **F1 árvores estruturais** | carvalho (dominante, bolotas), macieira silvestre, cerejeira, castanheiro, butiazeiro, conífera | floresta, borda, encosta, campo, margem e serra | butiazeiro reaproveita o gerador da palmeira (estipe, cacho laranja); conífera aparece na serra |
 | **F2 arbustos e chão** | amora, framboesa, mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem, cogumelos | borda, clareira, serra, campo, floresta úmida | o azevinho é a planta-armadilha do Scanner |
 | **F3 água e pântano** | taboa, nenúfar, agrião, junco, cascalho de margem | margem, pântano, nascente | lê `tipoAgua` do G1; nenúfar flutua no nível fixo do lago |
 | **F4 mel** | oco de árvore com colmeia | floresta, borda | a abelha é da microfauna (M1) |
 
 As espécies atuais ganham papel: mata alta e emergente na floresta densa,
-figueira na encosta abrigada, arvoreta na borda. A ausência de conífera numa
-mata temperada com neve é **pergunta ao operador**, não proposta do estudo.
+figueira na encosta abrigada, arvoreta na borda. **Decisão do operador
+(2026-12-04):** a oficina F0 serve de base sem substituir a flora atual antes
+do aceite visual no jogo; na F1, a nova palmeira vira butiá, o carvalho
+domina a floresta (sem eliminar as outras árvores) e a conífera entra na serra.
+
+**Estado F1 (2026-12-04): oficial no jogo, por decisão do operador; FPS no
+aparelho ainda não medido.** Registro em
+[`dados/flora_especies.json`](../../dados/flora_especies.json) (forma, nicho,
+mancha, estação, comida); malhas autorais de
+[`tools/flora/f1.mjs`](../../tools/flora/f1.mjs) (2 variantes por espécie,
+2,4–3,8 mil triângulos, âncoras de fruto separadas da copa), geradas por
+`node tools/flora/cli-f1.mjs --pack` em `web/public/data/flora_f1.json`, que
+vai no precache do PWA. O jogo usa a F1 por padrão; `?flora=antiga` volta à
+flora anterior para comparar. As posições, a colisão e a contagem das árvores
+são as mesmas; muda a espécie desenhada (boot, Worker e fallback síncrono
+iguais). Sem o asset F1, a árvore cai na espécie-base. Butiá e conífera usam
+copa perene (sem queda/repintura de outono; neve e vento mantidos). O
+`flora.json` congelado não mudou (ainda desenha mata, figueira, emergente,
+arvoreta e palmeira, que seguem na mistura). Medido na janela inicial da
+semente 42: 721,6 mil triângulos (antes 757,9 mil), malhas 22 → 42 e draw calls
+da flora 353 → 379. A captura headless deste ambiente não desenha WebGL, então
+imagem e FPS ficam para o aparelho. Frutos (instâncias nas âncoras) ainda não
+são desenhados, e o fogo usa por ora o combustível da espécie-base (carvalho →
+figueira, castanheiro → mata, macieira/cerejeira → arvoreta, butiá → palmeira,
+conífera → emergente); fichas próprias de combustível ficam pendentes.
 
 ### 4.4 Variação (três níveis)
 

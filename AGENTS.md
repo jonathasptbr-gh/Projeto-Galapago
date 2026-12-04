@@ -76,7 +76,7 @@
 web/                 jogo web (Vite + TypeScript + three.js)
   src/sim/           simulação pura e testes
   src/               main, cena, câmera, HUD, overlays
-  public/data/       flora.json (flora detalhada, asset)
+  public/data/       flora.json (flora detalhada congelada) e flora_f1.json (árvores F1)
   public/models/     Lobo.glb
 dados/               dados de design (fonte)
 docs/                conceito, GDD, arte, histórico e guias

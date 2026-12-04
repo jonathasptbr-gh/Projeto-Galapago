@@ -44,6 +44,7 @@ import { ALTURA_NIVEL } from './sim/natureza';
 import { baseNaPegada } from './sim/mapa/altura_jogo';
 import type { MapaGerado } from './sim/mapa/janela';
 import type { ArvoreMapa, VegetacaoMapa } from './sim/mapa/vegetacao';
+import { ESPECIES_F1, type EspecieF1 } from './sim/mapa/flora_f1';
 import superficieJson from './data/superficie.json';
 
 // --- asset ------------------------------------------------------------------
@@ -111,9 +112,39 @@ export function validarFlora(json: unknown): FloraAsset {
   return obj;
 }
 
+/**
+ * Árvores da F1 (oficiais desde 2026-12-04): somadas ao asset congelado, que
+ * não muda. Falha vira `null` e o chamador fica com a flora de antes (a árvore
+ * F1 cai na espécie-base, nunca some).
+ */
+let promessaF1: Promise<FloraAsset | null> | null = null;
+export function carregarFloraF1(): Promise<FloraAsset | null> {
+  if (!promessaF1) {
+    promessaF1 = (async () => {
+      const base = await carregarFloraDetalhada();
+      if (!base) return null;
+      const url = `${import.meta.env.BASE_URL}data/flora_f1.json`;
+      const resposta = await fetch(url);
+      if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
+      const novos = validarFlora(await resposta.json());
+      for (const especie of ESPECIES_F1) {
+        if (variantesDaEspecie(novos, especie).length !== 2) throw new Error(`F1 sem par de variantes: ${especie}`);
+      }
+      for (const nome of Object.keys(novos.meshes)) {
+        if (base.meshes[nome]) throw new Error(`F1 colide com a malha congelada: ${nome}`);
+      }
+      return { meta: base.meta, meshes: { ...base.meshes, ...novos.meshes } };
+    })().catch((erro: unknown) => {
+      console.warn('[flora] árvores F1 indisponíveis; fica a flora anterior:', erro);
+      return null;
+    });
+  }
+  return promessaF1;
+}
+
 // --- planejamento (puro) ----------------------------------------------------
 
-export type EspecieFlora = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'palmeira';
+export type EspecieFlora = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'palmeira' | EspecieF1;
 
 export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido';
 
@@ -164,13 +195,19 @@ export const ESCALA_ARVORE: Readonly<Record<EspecieFlora, number>> = {
   emergente: 0.604,
   arvoreta: 0.551,
   palmeira: 0.571,
+  carvalho: 0.55,
+  macieira: 0.55,
+  cerejeira: 0.47,
+  castanheiro: 0.55,
+  butia: 0.75,
+  conifera: 0.85,
 };
 
 /** Fator global de ajuste da árvore detalhada (1 = silhueta da mata atual). */
 export const ESCALA_FLORA = 1;
 
 /** Quantas variantes `_0/_1/...` a vegetação usa por espécie. */
-const ESPECIES: readonly EspecieFlora[] = ['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira'];
+const ESPECIES: readonly EspecieFlora[] = ['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira', ...ESPECIES_F1];
 
 // Sais fixos do planejamento (mesma ideia dos sais de `sim/mapa/vegetacao`).
 const SAL_VARIANTE = 31013;
@@ -322,7 +359,7 @@ export function planejarFlora(
   for (let i = 0; i < vegetacao.arvores.length; i++) {
     const a = vegetacao.arvores[i];
     if (crs.length && fundoDeCratera(crs, a.x, a.z)) continue;
-    const especie = a.especie as EspecieFlora;
+    const especie = (a.especieF1 && variantesPorEspecie.get(a.especieF1)?.length ? a.especieF1 : a.especie) as EspecieFlora;
     const variantes = variantesPorEspecie.get(especie);
     if (!variantes || !variantes.length) continue;
     const celulaX = Math.floor(a.x);
@@ -463,6 +500,8 @@ export interface MateriaisFlora {
   casca: THREE.MeshLambertMaterial;
   copa: THREE.MeshLambertMaterial;
   subBosque: THREE.MeshLambertMaterial;
+  /** Folhagem perene da F1: neve/chuva/vento preservados, sem queda sazonal. */
+  copaPerene?: THREE.MeshLambertMaterial;
 }
 
 export interface CenaFlora {
@@ -500,7 +539,7 @@ export interface SistemaFlora {
  * folhagem (folhas) → oclusão por último. Só copa e casca recebem oclusão
  * (tabela `MATERIAIS_OCLUSAO`), como era no caminho antigo.
  */
-export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): MateriaisFlora {
+export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, previewF1 = false): MateriaisFlora {
   const casca = makeBarkMaterial(opcoes.wind);
   aplicarNeveNoObjeto(casca, opcoes.chao, superficieJson);
   aplicarOclusao(casca, opcoes.oclusao, 'casca');
@@ -512,10 +551,19 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
   const subBosque = makeLeafMaterial(opcoes.wind, 0.22, 2.2, false);
   aplicarFolhagem(subBosque, opcoes.folhagem, false);
 
-  return { casca, copa, subBosque };
+  if (!previewF1) return { casca, copa, subBosque };
+  const copaPerene = makeLeafMaterial(opcoes.wind, 0.3, 9, true);
+  aplicarFolhagem(copaPerene, {
+    ...opcoes.folhagem,
+    uQueda: { value: 0 },
+    uMistura: { value: 0 },
+  }, true);
+  aplicarOclusao(copaPerene, opcoes.oclusao, 'folha');
+  return { casca, copa, subBosque, copaPerene };
 }
 
-function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora): THREE.MeshLambertMaterial {
+function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = ''): THREE.MeshLambertMaterial {
+  if (tipo === 'copa' && (nome.startsWith('Folhas_Butia_') || nome.startsWith('Folhas_Conifera_')) && materiais.copaPerene) return materiais.copaPerene;
   if (tipo === 'copa') return materiais.copa;
   if (tipo === 'samambaia' || tipo === 'sub_bosque') return materiais.subBosque;
   return materiais.casca;
@@ -529,7 +577,7 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora): THREE.MeshL
  */
 export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const { asset } = opcoes;
-  const materiais = criarMateriaisFlora(opcoes);
+  const materiais = criarMateriaisFlora(opcoes, Boolean(asset.meshes.Folhas_Butia_0 && asset.meshes.Folhas_Conifera_0));
   const geometrias = new Map<string, THREE.BufferGeometry>();
 
   const geometria = (nome: string): THREE.BufferGeometry | null => {
@@ -588,7 +636,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       const geo = geometria(nome);
       if (!geo) continue;
       const primeiro = lista[0];
-      const mat = materialDoTipo(primeiro.tipo, materiais);
+      const mat = materialDoTipo(primeiro.tipo, materiais, nome);
       const inst = new THREE.InstancedMesh(geo, mat, lista.length);
       inst.name = `flora:${nome}`;
       inst.userData = { malha: nome, tipo: primeiro.tipo, quantidade: lista.length };

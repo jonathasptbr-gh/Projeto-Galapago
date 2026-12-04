@@ -1,0 +1,53 @@
+{
+  "versao": 1,
+  "especies": {
+    "carvalho": {
+      "nome": "Carvalho",
+      "forma": { "arquetipo": "latifolia", "variantes": 2, "altura": [8.5, 10.5], "copa": 3.2, "ramos": 10, "cor_folha": "#4a953f", "limite_triangulos": 3900 },
+      "nicho": { "floresta": 0.58, "planicie": 0.07, "margem": 0.08 },
+      "distribuicao": { "escala_bosque": 18, "influencia_bosque": 0.35 },
+      "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "outono" },
+      "comida": { "item": "bolota", "atrito": "altura", "scanner": "comestivel" }
+    },
+    "macieira": {
+      "nome": "Macieira",
+      "forma": { "arquetipo": "latifolia", "variantes": 2, "altura": [5, 6.5], "copa": 2.6, "ramos": 8, "cor_folha": "#5b9a47", "limite_triangulos": 4000 },
+      "nicho": { "floresta": 0.08, "planicie": 0.18, "margem": 0.10 },
+      "distribuicao": { "escala_bosque": 14, "influencia_bosque": 0.22 },
+      "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "outono" },
+      "comida": { "item": "maca", "atrito": "altura", "scanner": "comestivel" }
+    },
+    "cerejeira": {
+      "nome": "Cerejeira",
+      "forma": { "arquetipo": "latifolia", "variantes": 2, "altura": [5.5, 7.5], "copa": 2.8, "ramos": 9, "cor_folha": "#57954a", "limite_triangulos": 4300 },
+      "nicho": { "floresta": 0.08, "planicie": 0.12, "margem": 0.13 },
+      "distribuicao": { "escala_bosque": 15, "influencia_bosque": 0.20 },
+      "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "verao" },
+      "comida": { "item": "cereja", "atrito": "altura", "scanner": "comestivel" }
+    },
+    "castanheiro": {
+      "nome": "Castanheiro",
+      "forma": { "arquetipo": "latifolia", "variantes": 2, "altura": [9, 11], "copa": 2.9, "ramos": 10, "cor_folha": "#539040", "limite_triangulos": 4700 },
+      "nicho": { "floresta": 0.12, "planicie": 0.07 },
+      "distribuicao": { "escala_bosque": 20, "influencia_bosque": 0.28 },
+      "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "outono" },
+      "comida": { "item": "castanha", "atrito": "ourico", "scanner": "comestivel" }
+    },
+    "butia": {
+      "nome": "Butia",
+      "forma": { "arquetipo": "palma", "variantes": 2, "altura": [5.5, 7.2], "copa": 2.5, "ramos": 11, "cor_folha": "#4a9450", "limite_triangulos": 2600 },
+      "nicho": { "margem": 0.38, "planicie": 0.22 },
+      "distribuicao": { "escala_bosque": 16, "influencia_bosque": 0.24 },
+      "estacoes": { "folha": "perene", "flor": "primavera", "fruto": "verao_outono" },
+      "comida": { "item": "butia", "atrito": "altura", "scanner": "comestivel" }
+    },
+    "conifera": {
+      "nome": "Conifera",
+      "forma": { "arquetipo": "conifera", "variantes": 2, "altura": [8.5, 11], "copa": 2.6, "ramos": 8, "cor_folha": "#346b4c", "limite_triangulos": 3500 },
+      "nicho": { "montanha": 1 },
+      "distribuicao": { "escala_bosque": 22, "influencia_bosque": 0.27 },
+      "estacoes": { "folha": "perene", "flor": "nenhuma", "fruto": "outono" },
+      "comida": { "item": "pinha", "atrito": "altura", "scanner": "nao_comestivel" }
+    }
+  }
+}

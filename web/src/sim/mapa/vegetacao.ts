@@ -30,6 +30,7 @@ import { hash2 } from './ruido';
 import { inclinacaoJogoEm } from './altura_jogo';
 import { aguaFixaEm } from './relevo';
 import { pesosHabitat } from './habitat';
+import { BASE_DA_F1, escolherArvoreF1, type EspecieF1 } from './flora_f1';
 
 export type Especie = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'palmeira';
 export type TipoPoi = 'inicio' | 'clareira' | 'ninho';
@@ -39,6 +40,8 @@ export interface ArvoreMapa {
   z: number;
   nivel: number;
   especie: Especie;
+  /** Espécie F1 (perfil `f1`); `especie` guarda a espécie-base como fallback seguro. */
+  especieF1?: EspecieF1;
   altura: number;
   raio: number;
   giro: number;
@@ -353,6 +356,12 @@ export interface OpcoesVegetacao {
    * resposta do Worker (medido no aparelho). Prévia e testes continuam com ela.
    */
   semTufos?: boolean;
+  /**
+   * `f1`: espécies da F1 (o jogo usa; oficial desde 2026-12-04). Ausente: a
+   * flora anterior, byte a byte (prévias, testes e `?flora=antiga`). Só muda a
+   * espécie; posição, colisão e contagem das árvores são as mesmas.
+   */
+  perfilFlora?: 'f1';
 }
 
 /**
@@ -398,11 +407,13 @@ export function gerarVegetacao(
         const ax = wx + jitter(wx, wz, SAL_ARVORE_X);
         const az = wz + jitter(wx, wz, SAL_ARVORE_Z);
         if (especie && inclinacaoJogoEm(ax, az, semente) <= ENCOSTA_MAX_ARVORE) {
+          const especieF1 = opcoes.perfilFlora === 'f1' ? escolherArvoreF1(celula.bioma, wx, wz) : null;
           arvores.push({
             x: ax,
             z: az,
             nivel: celula.nivel,
-            especie,
+            especie: especieF1 ? BASE_DA_F1[especieF1] : especie,
+            ...(especieF1 ? { especieF1 } : {}),
             altura: 0.8 + hash2(wx, wz, SAL_ALTURA) * 0.7,
             raio: 0.55 + hash2(wx, wz, SAL_RAIO) * 0.4,
             giro: hash2(wx, wz, SAL_GIRO) * TAU,

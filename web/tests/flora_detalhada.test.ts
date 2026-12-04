@@ -40,7 +40,7 @@ import floraJson from '../public/data/flora.json';
 
 const ASSET: FloraAsset = floraJson as unknown as FloraAsset;
 
-const ESPECIES: EspecieFlora[] = ['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira'];
+const ESPECIES = ['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira'] as const satisfies readonly EspecieFlora[];
 
 function vento() {
   return {
@@ -58,7 +58,7 @@ function alturaDaMalha(nomeMalha: string): number {
 }
 
 /** Altura do topo da árvore simples que a F6 desenha para a MESMA árvore. */
-function alturaDaMataSimples(especie: EspecieFlora): number {
+function alturaDaMataSimples(especie: (typeof ESPECIES)[number]): number {
   const arvore: Arvore = {
     x: 0,
     z: 0,

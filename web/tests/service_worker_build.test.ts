@@ -52,6 +52,15 @@ describe('service worker carimbado pelo build', () => {
     const outro = fixture();
     expect(carimbarServiceWorker(outro)).toBe(versao);
   });
+  it('as árvores F1 (oficiais) entram no precache junto da flora congelada', () => {
+    const base = fixture();
+    const dir = fixture();
+    writeFileSync(join(dir, 'data/flora_f1.json'), '{"meshes":{}}');
+    const versao = carimbarServiceWorker(dir);
+    expect(versao).not.toBe(carimbarServiceWorker(base));
+    const lista = JSON.parse(readFileSync(join(dir, 'sw.js'), 'utf8').match(/const PRECACHE = (.*);/)![1]);
+    expect(lista).toEqual(expect.arrayContaining(['data/flora.json', 'data/flora_f1.json']));
+  });
   it('sem marcadores, falha em vez de publicar worker sem versão', () => {
     const dir = fixture();
     writeFileSync(join(dir, 'sw.js'), 'script sem marcadores');

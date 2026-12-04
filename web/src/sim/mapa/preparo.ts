@@ -96,7 +96,8 @@ export function prepararJanela(
   origemZ: number,
   semente: number,
   chunks: ReadonlyArray<readonly [number, number]> = chunksDaJanela(origemX, origemZ),
-  edicoes: readonly EdicaoRelevo[] = []
+  edicoes: readonly EdicaoRelevo[] = [],
+  perfilFlora?: 'f1'
 ): DadosJanelaPreparados {
   const t0 = performance.now();
   const memo: MemoChunks = new Map();
@@ -110,6 +111,7 @@ export function prepararJanela(
   const vegetacao = gerarVegetacao(mapa, semente, {
     densidade: DENSIDADE_ARVORES_JOGO,
     semTufos: true,
+    ...(perfilFlora ? { perfilFlora } : {}),
   });
   const tVegetacao = performance.now();
   const gramaChunks = gramaDosChunks(chunks, semente, memo, mapa.relevo);

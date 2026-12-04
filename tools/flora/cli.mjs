@@ -77,9 +77,9 @@ function projection(mesh, view) {
   triangles.sort((a, b) => a.depth - b.depth);
   return triangles;
 }
-export function preview(name, candidate, frozen) {
-  const panels = [{ mesh: candidate, view: 'side', label: 'Candidata · lateral' }, { mesh: frozen, view: 'side', label: 'Congelada · lateral' },
-    { mesh: candidate, view: 'top', label: 'Candidata · topo' }, { mesh: frozen, view: 'top', label: 'Congelada · topo' }];
+export function preview(name, candidate, frozen, referenceLabel = 'Congelada') {
+  const panels = [{ mesh: candidate, view: 'side', label: 'Candidata · lateral' }, { mesh: frozen, view: 'side', label: `${referenceLabel} · lateral` },
+    { mesh: candidate, view: 'top', label: 'Candidata · topo' }, { mesh: frozen, view: 'top', label: `${referenceLabel} · topo` }];
   const width = 620, height = 460, padding = 32;
   const cells = panels.map(({ mesh, view }) => projection(mesh, view));
   const extents = [0, 2].map(row => {

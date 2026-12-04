@@ -21,6 +21,15 @@ export function sementeDaBusca(search: string): number {
 }
 
 /**
+ * Perfil de flora do jogo. A F1 é a oficial desde 2026-12-04 (decisão do
+ * operador); `?flora=antiga` só volta à flora de antes para comparar ou
+ * diagnosticar.
+ */
+export function perfilFloraDaBusca(search: string): 'f1' | undefined {
+  return new URLSearchParams(search).get('flora') === 'antiga' ? undefined : 'f1';
+}
+
+/**
  * Origem `[x, z]` da query, múltipla de 16 e dentro do mundo; senão `null`.
  * A origem é a célula de mundo do canto local `[0,0]`.
  */

@@ -53,6 +53,7 @@ import { criarOclusao, type UniformesOclusao } from './oclusao_view';
 import { criarNuvens, comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import {
   carregarFloraDetalhada,
+  carregarFloraF1,
   criarSistemaFlora,
   type CenaFlora,
   type SistemaFlora,
@@ -116,8 +117,25 @@ export { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO };
  * `gerarVegetacao` direto). A redução é só de probabilidade de árvore; a mata
  * reduzida é subconjunto determinístico da padrão.
  */
+/**
+ * Perfil de flora, fixado no boot antes da primeira vegetação: o jogo liga a
+ * F1 (oficial); `?flora=antiga` deixa `undefined` e volta à flora de antes.
+ * Sem `definirPerfilFlora` (testes, páginas de debug), a flora de antes.
+ */
+let perfilFloraJogo: 'f1' | undefined;
+export function definirPerfilFlora(perfil: 'f1' | undefined): void {
+  perfilFloraJogo = perfil;
+}
+export function perfilFloraAtual(): 'f1' | undefined {
+  return perfilFloraJogo;
+}
+
 export function gerarVegetacaoDaJanela(mapa: MapaGerado): VegetacaoMapa {
-  const vegetacao = gerarVegetacao(mapa, mapa.semente, { densidade: DENSIDADE_ARVORES_JOGO, semTufos: true });
+  const vegetacao = gerarVegetacao(mapa, mapa.semente, {
+    densidade: DENSIDADE_ARVORES_JOGO,
+    semTufos: true,
+    ...(perfilFloraJogo ? { perfilFlora: perfilFloraJogo } : {}),
+  });
   // T6: árvore no fundo de uma cratera do jogador não existe (nem colide).
   removerArvoresDasCrateras(vegetacao, (mapa.relevo as CampoEditavel | undefined)?.crateras ?? []);
   return vegetacao;
@@ -937,7 +955,10 @@ export async function construirCenaJanela(
   // mundo antigo em 2026-12-02; o `flora.json` é agora o asset-fonte).
   // Sem o asset — rede fora, arquivo faltando — o `montar` cai na mata
   // simples da F6; o jogo não quebra.
-  const assetFlora = await carregarFloraDetalhada();
+  // F1 (oficial): soma as árvores novas ao asset congelado; se faltar, fica o de
+  // antes (a árvore F1 cai na espécie-base, nunca some).
+  const assetFlora = (perfilFloraJogo === 'f1' ? await carregarFloraF1() : null)
+    ?? await carregarFloraDetalhada();
   const sistemaFlora: SistemaFlora | null = assetFlora
     ? criarSistemaFlora({
         asset: assetFlora,

@@ -25,14 +25,16 @@ export interface PedidoPreparo {
   chunks?: Array<[number, number]>;
   /** T6: selos de cratera/aterro já feitos (a thread principal soma os que vierem depois). */
   edicoes?: EdicaoRelevo[];
+  /** Perfil de flora (F1 oficial; ausente = `?flora=antiga`): o mesmo da thread principal. */
+  perfilFlora?: 'f1';
 }
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
 escopo.onmessage = (ev: MessageEvent<PedidoPreparo>) => {
-  const { id, origemX, origemZ, semente, chunks, edicoes } = ev.data;
+  const { id, origemX, origemZ, semente, chunks, edicoes, perfilFlora } = ev.data;
   const t0 = performance.now();
-  const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes);
+  const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, perfilFlora);
   const ms = performance.now() - t0;
   escopo.postMessage({ id, dados, ms: Number(ms.toFixed(1)) }, buffersDePreparo(dados));
 };

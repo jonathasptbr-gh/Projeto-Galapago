@@ -53,9 +53,12 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
   try {
     await test.step('boot da seed 42 com assets e desenho reais', async () => {
       const flora = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/data/flora.json'));
+      // Árvores F1 (oficiais desde 2026-12-04): somadas ao asset congelado.
+      const floraF1 = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/data/flora_f1.json'));
       const lobo = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/models/Lobo.glb'));
       await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
       expect((await flora).status()).toBe(200);
+      expect((await floraF1).status()).toBe(200);
       expect((await lobo).status()).toBe(200);
       await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'));
       await expect(page.locator('#loading')).not.toHaveClass(/err/);
