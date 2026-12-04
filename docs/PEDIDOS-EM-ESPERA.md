@@ -263,6 +263,14 @@
     lenta, úmido quase não queima), com o **vento** empurrando a frente.
   - **Tamanho:** pode crescer até uma **barreira natural** (rio, lago,
     margem, pântano, rocha) ou um aceiro; sem teto fixo de área.
+    **Revisto pelo operador no mesmo dia, depois de jogar:** em vegetação
+    **verde** o fogo queima só uma **pequena região em volta do foco** e
+    para (antes se espalhava sem fim); a árvore queima quando o foco ou o
+    capim a toca, na mesma área. Implementado: cada ignição é um foco com
+    alcance `foco.raio_verde` = 2,5 células (± 0,7 de desvio por célula,
+    esticado a favor do vento) — ~25 células por foco no campo e na mata. O
+    rastro da corrida é uma fila de focos. **Capim e árvore secos** (futuro)
+    terão alcance maior; é aí que volta o incêndio grande.
   - **Apaga ou barra:** água da criatura e chuva; rio, lago, margem e
     pântano (umidade da G2); terra — aterro e cratera como aceiro; vento forte
     (apaga foco pequeno, espalha incêndio grande).

@@ -1,5 +1,5 @@
 {
-  "_leia": "FOGO de grade (P27, decisões do operador 2026-12-04) e a FICHA DE COMBUSTÍVEL. Cada célula tem três camadas de combustível (capim, arbusto, arvore), cada uma com carga 0..1, inflamabilidade, tempo de queima (s reais) e rebrota (dias de jogo, na estação de crescimento 1). A umidade da célula vem do bioma (G2), da água de grade e do clima; acima de 'umidade_nao_queima' nada acende. Tempos de rebrota decididos pelo operador: capim dias, arbusto 1 semana, árvore 1 mês; primavera mais rápida, inverno parado ('crescimento_por_estacao'). O web/src/data/fogo.json é cópia idêntica.",
+  "_leia": "FOGO de grade (P27, decisões do operador 2026-12-04) e a FICHA DE COMBUSTÍVEL. Cada célula tem três camadas de combustível (capim, arbusto, arvore), cada uma com carga 0..1, inflamabilidade, tempo de queima (s reais) e rebrota (dias de jogo, na estação de crescimento 1). A umidade da célula vem do bioma (G2), da água de grade e do clima; acima de 'umidade_nao_queima' nada acende. Tempos de rebrota decididos pelo operador: capim dias, arbusto 1 semana, árvore 1 mês; primavera mais rápida, inverno parado ('crescimento_por_estacao'). VEGETAÇÃO VERDE (decisão do operador 2026-12-04): cada ignição é um foco e o fogo só alcança até 'foco.raio_verde' células dele (± 'jitter_raio', esticado a favor do vento por 'alcance_vento'); capim e árvore secos terão raio maior no futuro. O web/src/data/fogo.json é cópia idêntica.",
   "campo": {
     "subpasso": 0.1,
     "limiar_ignicao": 1.0,
@@ -45,6 +45,7 @@
     "arvoreta": { "carga": 0.6 },
     "palmeira": { "carga": 0.5 }
   },
+  "foco": { "raio_verde": 2.5, "jitter_raio": 0.7, "alcance_vento": 0.8 },
   "sub_bosque_arbusto": 0.4,
   "secura_por_estacao": [0.3, 0.9, 0.6, 0.1],
   "secura_fim_do_outono": 0.85,

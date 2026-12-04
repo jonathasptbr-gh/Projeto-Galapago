@@ -21,8 +21,17 @@ import {
 
 const SECO: AmbienteFogo = { ...AMBIENTE_NEUTRO, secura: 0.9 };
 
-function grade(w: number, h: number, bioma: BiomaFogo | ((x: number, z: number) => BiomaFogo), arvore: string | null = null): Fogo {
-  const f = new Fogo(w, h, [0, 0], 7);
+/** Alcance sem limite prático: testa o espalhamento em si (o fogo seco futuro). */
+const SEM_LIMITE = { foco: { raio_verde: 500 } };
+
+function grade(
+  w: number,
+  h: number,
+  bioma: BiomaFogo | ((x: number, z: number) => BiomaFogo),
+  arvore: string | null = null,
+  cfg: unknown = SEM_LIMITE,
+): Fogo {
+  const f = new Fogo(w, h, [0, 0], 7, cfg);
   for (let z = 0; z < h; z++) {
     for (let x = 0; x < w; x++) {
       const b = typeof bioma === 'function' ? bioma(x, z) : bioma;
@@ -186,6 +195,63 @@ describe('ignição e espalhamento', () => {
     for (const f of [a, b]) for (let i = 0; i < 100; i++) f.definirCelula({ x: i % 10, y: Math.floor(i / 10) }, fichaDaCelula('campo'));
     // mundo (6, 3): a (6,3), b (2,5)
     expect(a.limiar(a.indice({ x: 6, y: 3 }), 0.2)).toBe(b.limiar(b.indice({ x: 2, y: 5 }), 0.2));
+  });
+});
+
+describe('vegetação verde: alcance limitado a partir do foco', () => {
+  const VERDE = {};
+  const alcanceMax = 2.5 * (1 + 0.8) + 0.7 + 0.01; // raio, vento máximo e desvio
+
+  function longeDoFoco(f: Fogo, fx: number, fz: number): number {
+    let maior = 0;
+    for (let i = 0; i < f.calor.length; i++) {
+      if (f.calor[i] <= 0 && f.queimado[i] <= 0) continue;
+      const x = i % f.largura, z = Math.floor(i / f.largura);
+      maior = Math.max(maior, Math.hypot(x - fx, z - fz));
+    }
+    return maior;
+  }
+
+  for (const [nome, bioma, arvore] of [['campo seco', 'campo', null], ['mata', 'floresta', 'mata']] as const) {
+    it(`${nome}: queima uma pequena região em volta do foco e apaga`, () => {
+      const f = grade(30, 30, bioma, arvore, VERDE);
+      f.acender({ x: 15, y: 15 }, SECO);
+      rodar(f, 120, { ...SECO, secura: 1 });
+      const n = queimadas(f);
+      console.log(`[foco verde] ${nome}: ${n} células, mais longe ${longeDoFoco(f, 15, 15).toFixed(2)}`);
+      expect(n).toBeGreaterThanOrEqual(5);
+      expect(n).toBeLessThanOrEqual(40);
+      expect(longeDoFoco(f, 15, 15)).toBeLessThanOrEqual(2.5 + 0.7 + 0.01);
+      expect(f.queimando()).toBe(0);
+      expect(f.focosVivos()).toBe(0);
+    });
+  }
+
+  it('o vento estica o alcance a favor dele', () => {
+    const f = grade(31, 15, 'campo', null, VERDE);
+    f.acender({ x: 15, y: 7 }, SECO);
+    rodar(f, 60, { ...SECO, secura: 1, vento: { x: 0.6, y: 0 } });
+    let leste = 0, oeste = 0;
+    for (let i = 0; i < f.calor.length; i++) {
+      if (f.queimado[i] <= 0 && f.calor[i] <= 0) continue;
+      const x = i % f.largura;
+      leste = Math.max(leste, x - 15);
+      oeste = Math.max(oeste, 15 - x);
+    }
+    expect(leste).toBeGreaterThan(oeste);
+    expect(leste).toBeLessThanOrEqual(alcanceMax);
+  });
+
+  it('rastro: cada célula acesa é um foco próprio, cada um limitado', () => {
+    const f = grade(40, 15, 'campo', null, VERDE);
+    for (let x = 5; x <= 30; x += 5) f.acender({ x, y: 7 }, SECO);
+    expect(f.focosVivos()).toBe(6);
+    rodar(f, 90, { ...SECO, secura: 1 });
+    for (let i = 0; i < f.calor.length; i++) {
+      if (f.queimado[i] <= 0) continue;
+      expect(Math.abs(Math.floor(i / f.largura) - 7)).toBeLessThanOrEqual(3);
+    }
+    expect(f.focosVivos()).toBe(0);
   });
 });
 
