@@ -84,7 +84,7 @@ Para documentação, na raiz: `tools/docs.sh` e `git diff --check`. Para iterar
 na simulação, dentro de `web/`: `pnpm exec vitest run tests/<arquivo>.test.ts`;
 para tipos: `pnpm exec tsc --noEmit`. Fechamento de código, na raiz:
 `tools/testes.sh`. Substituir o marcador pelo teste existente afetado.
-O guardião cria temporários; escopo da prova em [DOCUMENTACAO](<DOCUMENTACAO.md>).
+O guardião cria temporários; escopo da prova no [protocolo](<PROTOCOLO-AGENTES.md#verificar>).
 Teste lógico, typecheck e build não equivalem a teste no aparelho, aceite visual
 ou medição de desempenho.
 

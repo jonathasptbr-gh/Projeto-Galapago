@@ -33,7 +33,6 @@ if g rev-parse -q --verify origin/main >/dev/null; then
 fi
 echo "árvore: $(g status --porcelain 2>/dev/null | wc -l) arquivo(s) alterado(s)"
 echo "web: pnpm $(cd web && pnpm --version 2>/dev/null || echo AUSENTE) · gate: tools/testes.sh"
-echo "HISTORICO: último registro $(grep -m1 -oE '^## v[0-9]+\.[0-9]+\.[0-9]+' docs/HISTORICO.md | cut -c4-) (ciclo Godot; não é versão da web)"
 
 if [ "$CI" -eq 1 ] || [ "$METRICAS" -eq 1 ]; then
   HEAD_SHA="$HEAD_SHA" CI="$CI" METRICAS="$METRICAS" node --input-type=module - <<'EOF'

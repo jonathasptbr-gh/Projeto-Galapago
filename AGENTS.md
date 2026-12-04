@@ -1,98 +1,63 @@
 # Projeto Galápago — o contrato
 
-> **A versão oficial é a web.** O Godot foi removido como engine e como
-> produto em 2026-11-29. O mundo antigo (`?mundo=antigo`, cena exportada
-> `cena.json`) foi removido em 2026-12-02 por decisão do operador; ficam como
-> assets a flora detalhada (`web/public/data/flora.json`, agora o asset-fonte
-> dela) e o `Lobo.glb`. Documentos Godot que restaram em `docs/` são
-> **histórico**, não fluxo atual.
+> Revisão de 2026-12-04, feita a partir do questionário do operador. Vale até
+> o operador mudar. O método de trabalho está no
+> [protocolo](docs/PROTOCOLO-AGENTES.md); o que fazer a seguir, no
+> [roadmap](docs/ROADMAP.md).
 
 ## O produto
 
-- Jogo web puro: TypeScript + three.js, mobile-first, PWA, venda interna.
-- Código: `web/`. Simulação pura em `web/src/sim/`; apresentação em
-  `web/src/`; um caminho só, o mundo procedural em chunks; flora detalhada em
-  `web/public/data/flora.json`.
-- Rodar local: `cd web && pnpm install && pnpm dev`.
-- Testes: `cd web && pnpm test`; build: `pnpm build`.
-- Publicação: GitHub Pages pelo workflow único `.github/workflows/web.yml`
-  (gate completo → mesmo build publicado, com o SHA em `version.json`).
-  Provar o que o site serve: `tools/estado.sh --ci`. Endereço no
-  [`README`](README.md) e em [`docs/WEB`](docs/WEB.md).
-- Conceito e conteúdo futuro: [`CONCEITO`](docs/CONCEITO.md) e
-  [`gdd/`](docs/gdd/historia.md).
+- Jogo web: TypeScript + three.js, mobile-first, PWA. O Godot saiu e não volta.
+- **Visão:** um jogo sobre uma criatura e o desenvolvimento dela num
+  ecossistema, para sobreviver e explorar. Como o ambiente é o que define a
+  criatura, **o foco agora é construir o mundo**; o núcleo de jogo será
+  desenhado depois ([conceito](docs/CONCEITO.md)).
+- Código em `web/`: simulação pura em `web/src/sim/`, desenho e entrada em
+  `web/src/`. Dados de design em `dados/` (cópias em `web/src/data/`).
+- Rodar: `cd web && pnpm install && pnpm dev`. Fechamento: `tools/testes.sh`
+  (guardião dos docs + testes + build). Só docs: `tools/docs.sh`.
+- Publicação: o push em `main` roda o workflow `.github/workflows/web.yml`
+  (gate + smoke de navegador) e publica no GitHub Pages; o site serve o SHA em
+  `version.json`. Conferir: `tools/estado.sh --ci`.
 
-## Antes de trabalhar
+## Como trabalhamos
 
-1. Parta do pedido autorizado e deste contrato. O método atual tem uma fonte:
-   [PROTOCOLO-AGENTES](<docs/PROTOCOLO-AGENTES.md>); execução e estado técnico
-   datado ficam em [WEB](<docs/WEB.md>). Leia os trechos pertinentes à tarefa,
-   não todos os guias a cada sessão.
-2. Conceito/GDD quando tocar narrativa, design ou comportamento; código e guia
-   técnico afetados quando implementar; [DOCUMENTACAO](<docs/DOCUMENTACAO.md>)
-   quando editar docs. O mapa abaixo é inventário, não lista de leitura.
-3. **Regra atual, estado datado, estudo e histórico são coisas distintas.**
-   Estudo não autoriza implementação; histórico não dita o fluxo web atual.
-   Decisões específicas antigas mantêm seu escopo; não são licença geral.
-4. A fila [PEDIDOS-EM-ESPERA](<docs/PEDIDOS-EM-ESPERA.md>) só é lida no pacote
-   escolhido. Nada está autorizado por estar nela; pedido direto claro dispensa
-   perguntar de novo pelo mesmo escopo. Só o operador adiciona/remove planos
-   confirmados; não converter estudo ou manutenção em pacote por conta própria.
+- **O roadmap é a lista única do que fazer.** O operador aprova um item; o
+  agente executa até o fim, faz commit e publica, sem pedir licença a cada
+  etapa. Para e pergunta só em **decisão de design**, **gasto** ou **mudança de
+  escopo**.
+- **Teste no aparelho:** o agente diz o que dá para conferir no celular, mas o
+  item conta como pronto. Só volta a ser problema quando o operador relatar um
+  erro ou o resultado de um teste. Nada fica "pendente de aceite".
+- **Relatório:** bem curto — o que foi feito, como testar, próximo passo.
+- O operador fala português, usa o celular e decide o design. O agente faz o
+  código e nunca pede que ele mexa no repositório.
 
-## Regras de desenvolvimento
+## Regras do código
 
-- Repositório **público**: nenhum segredo, token, chave ou credencial em
-  commit, documento ou chat.
-- **Duas camadas:** `web/src/sim/` é lógica pura, determinística, sem DOM,
-  `three` ou `Math.random`; `web/src/` lê entrada e desenha. Regra nova de
-  jogo mora na simulação e ganha teste.
-- **Preservação:** funções, princípios de design, mecânicas, assets e qualidade
-  visual não podem ser reduzidos por limpeza, refatoração ou economia.
-- **Verificação proporcional:** fechamento de código com `tools/testes.sh`
-  (guardião + testes + build); só docs com `tools/docs.sh` (cria temporários).
-  Iteração seletiva e teto de reparo seguem o [protocolo](<docs/PROTOCOLO-AGENTES.md>).
-  Teste lógico não substitui aceite visual nem medição de desempenho.
-- **Execução:** direta quando pequena/contextual; delegação por independência e
-  custo total, sem redelegação por padrão. Um escritor por clone e correções
-  relacionadas no mesmo agente, conforme o protocolo.
-- **Permissões distintas:** editar, commit, push e gasto não se implicam.
-  **Commit específico**, quando autorizado: `git add <caminhos>`, nunca
-  `git add -A`; commits seriais; sem `checkout`/`reset` para desfazer.
-- **Não reintroduza o Godot** como engine/produto. Os assets exportados e os
-  documentos históricos podem ser consultados, mas não são o caminho de build.
-- **Não apague documentos universais** (conceito, GDD, arte, eficiência,
-  histórico, protocolo de agentes) ao limpar legado. Documentos Godot ficam
-  marcados como históricos.
-- **Mudança visível:** teste no aparelho ou peça ao operador; o ambiente local
-  não rasteriza WebGL de forma confiável.
-- **Operador:** fala em português, usa celular, quer relatório curto e decide
-  design. O agente faz o código e não pede que ele mexa no repositório.
-- **Versão/publicação:** o Pages publica `main`; não é preciso esperar deploy
-  para programar localmente.
+- Repositório **público**: nenhum segredo, token ou credencial em commit,
+  documento ou chat.
+- **Duas camadas:** `web/src/sim/` é lógica pura e determinística, sem DOM,
+  `three` nem `Math.random`; regra nova de jogo mora ali e ganha teste.
+- **Preservação:** limpeza e refatoração não reduzem funções, mecânicas,
+  assets nem qualidade visual sem decisão do operador.
+- **Git:** `git add <caminhos>` explícitos, nunca `-A`; commits seriais; não
+  usar `checkout`, `reset`, `stash` ou `clean` para desfazer trabalho.
+- Teste lógico não prova imagem nem FPS: diga o que não foi verificado.
 
-## Estrutura
+## Documentação
 
-```
-web/                 jogo web (Vite + TypeScript + three.js)
-  src/sim/           simulação pura e testes
-  src/               main, cena, câmera, HUD, overlays
-  public/data/       flora.json (flora detalhada congelada) e flora_f1.json (árvores F1)
-  public/models/     Lobo.glb
-dados/               dados de design (fonte)
-docs/                conceito, GDD, arte, histórico e guias
-tools/               docs.sh, testes.sh, estado.sh, ci-log.mjs, arte
-.github/workflows/   web.yml (gate completo + publicação no Pages)
-```
+- `docs/` tem três tipos, e só três: **guias do que existe** no código (curtos,
+  atualizados junto com o código), **conceito** (ideias ainda não
+  implementadas) e o **roadmap**. Não há histórico, fila de resíduos nem
+  registro de pedidos feitos: o git guarda o passado.
+- Ao terminar um item, atualizar o guia afetado e o roadmap; não escrever
+  diário de sessão.
 
 ### Mapa documental
 
-- Produto e conceito: [conceito](docs/CONCEITO.md), [história](docs/gdd/historia.md), [comunicação](docs/gdd/comunicacao.md), [versão web](docs/WEB.md), migração, [funções](docs/FUNCOES.md).
+- Produto: [conceito](docs/CONCEITO.md), [história](docs/gdd/historia.md), [comunicação](docs/gdd/comunicacao.md), [versão web](docs/WEB.md), [funções](docs/FUNCOES.md), [fila antiga](docs/PEDIDOS-EM-ESPERA.md).
 - Contratos de jogo: [gestos e ações](docs/gdd/gestos-e-acoes.md), [mapa](docs/gdd/mapa.md), [vento](docs/gdd/vento.md), [água](docs/gdd/agua.md).
-- Estudo em aberto (não é contrato): [mapa procedural](docs/gdd/mapa-procedural.md), [relevo orgânico](docs/gdd/relevo-organico.md), [ecossistema](docs/gdd/ecossistema.md).
-- Plano em aberto (não autoriza): [habitat — geografia, flora e microfauna](docs/gdd/habitat.md).
-- Clima e calendário (plano): [clima](docs/CLIMA.md).
-- Código e ambiente: [arquitetura](docs/ARQUITETURA.md), [ambiente](docs/AMBIENTE.md), otimização, Godot histórico.
-- Verificação e entrega: oráculo histórico, build histórico, rollback histórico, [guardião documental](docs/DOCUMENTACAO.md).
-- Arte: [pipeline](docs/ARTE.md), [modelos 3D](docs/MODELOS-3D.md), PixelLab, catálogo.
-- Continuidade: [fila](docs/PEDIDOS-EM-ESPERA.md), feitos, histórico, resíduos.
-- Agentes: [protocolo](docs/PROTOCOLO-AGENTES.md), [multi-sessão](docs/MULTI-AGENTE.md).
+- Estudos: [mapa procedural](docs/gdd/mapa-procedural.md), [relevo orgânico](docs/gdd/relevo-organico.md), [ecossistema](docs/gdd/ecossistema.md), [habitat](docs/gdd/habitat.md), [clima](docs/CLIMA.md).
+- Código e arte: [arquitetura](docs/ARQUITETURA.md), [ambiente](docs/AMBIENTE.md), [arte](docs/ARTE.md), [modelos 3D](docs/MODELOS-3D.md).
+- Método e plano: [protocolo de agentes](docs/PROTOCOLO-AGENTES.md), [roadmap](docs/ROADMAP.md).
