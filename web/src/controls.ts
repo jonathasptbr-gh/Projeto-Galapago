@@ -2,6 +2,16 @@ import * as THREE from 'three';
 
 const DEG = Math.PI / 180;
 
+/** Faixa da pinça: altura ortográfica da vista íntima (8) à mais afastada (25). */
+export const ALTURA_CAMERA_MIN = 8;
+export const ALTURA_CAMERA_MAX = 25;
+/**
+ * Altura de partida: 75% da distância máxima (decisão do operador,
+ * 2026-12-04 — o mapa parecia vazio e distante na altura 25). A pinça ainda
+ * alcança os dois extremos; o pitch segue a mesma regra da pinça (≈ −51°).
+ */
+export const ALTURA_CAMERA_PADRAO = 0.75 * ALTURA_CAMERA_MAX;
+
 export class CameraRig {
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 200);
   readonly focus = new THREE.Vector3();
@@ -25,7 +35,7 @@ export class CameraRig {
 
   constructor() {
     this.camera.up.set(0, 1, 0);
-    this.updateProjection();
+    this.setHeight(ALTURA_CAMERA_PADRAO);
   }
 
   setViewport(width: number, height: number): void {
@@ -94,8 +104,8 @@ export class CameraRig {
   }
 
   setHeight(height: number): void {
-    this.height = THREE.MathUtils.clamp(height, 8, 25);
-    const t = (25 - this.height) / 17;
+    this.height = THREE.MathUtils.clamp(height, ALTURA_CAMERA_MIN, ALTURA_CAMERA_MAX);
+    const t = (ALTURA_CAMERA_MAX - this.height) / (ALTURA_CAMERA_MAX - ALTURA_CAMERA_MIN);
     this.pitch = (-60 + 25 * t) * DEG;
     this.updateProjection();
   }
@@ -137,7 +147,7 @@ export class Controls {
   private mode: Mode = 'none';
   private lastBarX = 0;
   private pinchStart = 0;
-  private pinchHeight = 25;
+  private pinchHeight = ALTURA_CAMERA_PADRAO;
   private path: THREE.Vector3[] = [];
 
   constructor(private readonly opts: ControlsOptions) {

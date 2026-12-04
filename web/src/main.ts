@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CameraRig } from './controls';
+import { ALTURA_CAMERA_PADRAO, CameraRig } from './controls';
 import { Hud } from './hud';
 import { Overlays } from './overlays';
 import { PathView, comprimentoTraco, pontoEm } from './path_view';
@@ -310,7 +310,7 @@ let velocidade = Math.max(
 const pointers = new Map<number, Vec2>();
 let pinching = false;
 let pinchStart = 0;
-let pinchHeight = 25;
+let pinchHeight = ALTURA_CAMERA_PADRAO;
 let barDrag = false;
 let barX = 0;
 
