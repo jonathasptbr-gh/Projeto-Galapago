@@ -52,17 +52,52 @@ const FUNDO_AMP = 0.05;
 const PISO = 0.03;
 const PISO_JOELHO = 0.06;
 
-export const BIOMAS_TERRA = ['praia', 'montanha', 'floresta', 'planicie'] as const;
+/**
+ * Biomas de terra da G2 do habitat (2026-12-04), na ordem dos pesos de
+ * `pesosBioma`. Nomes de design ([habitat](../../../../docs/gdd/habitat.md)):
+ * `montanha` é a **serra**, `planicie` é o **campo**; `margem` (perto da água)
+ * ocupa o antigo índice 0 da praia; `pantano` (banhado em volta do terminal)
+ * fica no índice 5, porque o 4 continua sendo a água fixa. A **borda da mata**
+ * não é bioma próprio: é a faixa de transição da floresta (`bordaDaMata`).
+ */
+export const BIOMAS_TERRA = ['margem', 'montanha', 'floresta', 'planicie', 'pantano'] as const;
 export type BiomaTerra = (typeof BIOMAS_TERRA)[number];
 /**
  * `oceano` é o rótulo legado da ÁGUA FIXA (lago e rio): desde a G1 não há mar,
  * mas o índice 4 e o símbolo `~` continuam marcando a célula de água que
- * bloqueia. A troca dos biomas é a G2.
+ * bloqueia.
  */
 export type Bioma = BiomaTerra | 'oceano';
 
 /** Índice de `bioma` em `ChunkMapa.bioma` (água fixa = 4). */
 export const BIOMA_OCEANO = 4;
+/** Índice do pântano em `ChunkMapa.bioma` (depois da água fixa). */
+export const BIOMA_PANTANO = 5;
+/** Número de pesos de bioma (`pesosBioma`). */
+export const NUM_BIOMAS = BIOMAS_TERRA.length;
+/** Planos de MATERIAL do chão (`ChunkMapa.pesos`): terra, rocha, mata, campo. */
+export const NUM_MATERIAIS = 4;
+
+/**
+ * Água que o habitat lê num ponto (o subconjunto de `HidroCelula` de
+ * `hidrografia.ts`, sem importar o módulo: a consulta vive em `habitat.ts`).
+ */
+export interface AguaHabitat {
+  /** Distância até a água mais próxima (borda do lago ou eixo do rio). */
+  distAgua: number;
+  /** 0..1: banhado em volta do terminal-pântano. */
+  banhado: number;
+}
+
+/** Longe de qualquer água: sem margem, sem pântano, sem umidade hídrica. */
+export const SEM_AGUA: Readonly<AguaHabitat> = { distAgua: Infinity, banhado: 0 };
+
+/** A margem é plena até aqui da água e some até `MARGEM_FIM` (células). */
+const MARGEM_INICIO = 2;
+const MARGEM_FIM = 4.5;
+/** Banhado a partir do qual o chão vira pântano (`sino` do terminal). */
+const PANTANO_INICIO = 0.06;
+const PANTANO_PLENO = 0.3;
 
 /** Deslocamento de sal causado pela semente: 0 na semente calibrada. */
 function sal(base: number, semente: number): number {
@@ -140,8 +175,21 @@ export function declive(x: number, z: number, semente: number = SEMENTE_MUNDO): 
 }
 
 /**
- * Pesos contínuos dos quatro biomas de terra, somando 1 (mar = quatro zeros).
- * Qualquer termo pode ser passado pronto; o que faltar é calculado aqui.
+ * Pesos contínuos dos cinco biomas de terra (G2), somando 1, na ordem de
+ * `BIOMAS_TERRA`: margem, serra (`montanha`), floresta, campo (`planicie`),
+ * pântano. Qualquer termo pode ser passado pronto; o que faltar é calculado
+ * aqui, MENOS a água (`agua`): sem ela a célula é tratada como longe de toda
+ * água. O jogo passa sempre pela consulta de `habitat.ts`, que a mede.
+ *
+ * Ordem de precedência (gradiente de umidade do estudo): a serra sai da
+ * altitude; do resto, o pântano sai do banhado do terminal; depois a margem,
+ * da distância à água; o que sobra divide-se entre floresta e campo pela
+ * umidade do clima. A mata ciliar é a própria margem, arborizada na
+ * vegetação (somar a umidade da água à floresta foi medido e estourava o
+ * orçamento de flora da janela inicial). Nenhuma fronteira é reta:
+ * altitude e umidade levam o ruído de borda, e a distância à água é contínua.
+ * O declive (`grad`) não entra na regra, para o chunk e o campo puro darem o
+ * mesmo rótulo bit a bit.
  */
 export function pesosBioma(
   x: number,
@@ -152,38 +200,71 @@ export function pesosBioma(
   hb?: number,
   ub?: number,
   semente: number = SEMENTE_MUNDO,
+  agua: Readonly<AguaHabitat> = SEM_AGUA,
 ): Float32Array {
   const alt = h ?? elevacao(x, z, semente);
-  const pesos = new Float32Array(4);
+  const pesos = new Float32Array(NUM_BIOMAS);
   if (alt <= 0) return pesos;
 
+  void grad;
   const umi = u ?? umidade(x, z, alt, semente);
   const bordaH = hb ?? alt + ruidoBordaH(x, z, semente);
   const bordaU = ub ?? umi + ruidoBordaU(x, z, semente);
+  // O ruído de borda da umidade também recorta a margem (±1 célula).
+  const recorte = (bordaU - umi - 0.025) * 40;
 
-  // Sem mar não há costa: a praia some até a G2 trazer a margem de rio.
-  void grad;
-  const praia = 0;
-  const montanha = smoothstep(0.48, 0.64, bordaH) * (1 - praia);
-  const resto = Math.max(0, 1 - praia - montanha);
+  const montanha = smoothstep(0.48, 0.64, bordaH);
+  let resto = Math.max(0, 1 - montanha);
+  const pantano = resto * smoothstep(PANTANO_INICIO, PANTANO_PLENO, agua.banhado);
+  resto = Math.max(0, resto - pantano);
+  const margem = resto * smoothstep(MARGEM_FIM, MARGEM_INICIO, agua.distAgua + recorte);
+  resto = Math.max(0, resto - margem);
   const floresta = resto * smoothstep(0.54, 0.68, bordaU) * smoothstep(0.7, 0.52, bordaH);
-  const planicie = resto - floresta;
+  const planicie = Math.max(0, resto - floresta);
 
-  const soma = praia + montanha + floresta + planicie;
+  const soma = margem + montanha + floresta + planicie + pantano;
   if (soma <= 0) return pesos;
-  pesos[0] = praia / soma;
+  pesos[0] = margem / soma;
   pesos[1] = montanha / soma;
   pesos[2] = floresta / soma;
   pesos[3] = planicie / soma;
+  pesos[4] = pantano / soma;
   return pesos;
 }
 
-/** Rótulo dominante: mar se `h <= 0`, senão o maior dos quatro pesos. */
+/**
+ * Pesos de MATERIAL do chão (terra, rocha, mata, campo) a partir dos cinco
+ * pesos de bioma. O shader do chão tem 4 materiais; margem e pântano são
+ * misturas: a margem é campo com terra (barranco curto e terroso, como a poça
+ * da cratera que o operador aprovou), o pântano é terra com mata (lama escura
+ * sob vegetação baixa). Soma 1.
+ */
+export function materiaisDoBioma(pesos: ArrayLike<number>, saida = new Float32Array(NUM_MATERIAIS)): Float32Array {
+  const margem = pesos[0], montanha = pesos[1], floresta = pesos[2], planicie = pesos[3], pantano = pesos[4] ?? 0;
+  saida[0] = 0.35 * margem + 0.45 * pantano;
+  saida[1] = montanha;
+  saida[2] = floresta + 0.55 * pantano;
+  saida[3] = planicie + 0.65 * margem;
+  return saida;
+}
+
+/**
+ * Borda da mata (G2): não é bioma próprio, é onde o peso da floresta está na
+ * faixa de transição (~0,3 a ~0,7) — a regra de ecótono do mapa procedural.
+ * 0 fora da faixa, 1 no meio dela.
+ */
+export function bordaDaMata(pesos: ArrayLike<number>): number {
+  const f = pesos[2];
+  return smoothstep(0.3, 0.42, f) * smoothstep(0.7, 0.58, f);
+}
+
+/** Rótulo dominante: água se `h <= 0`, senão o maior dos cinco pesos. */
 export function rotuloBioma(pesos: ArrayLike<number>, h: number): Bioma {
   if (h <= 0) return 'oceano';
   let melhor = 0;
   let valor = -Infinity;
-  for (let i = 0; i < BIOMAS_TERRA.length; i++) {
+  const n = Math.min(pesos.length, BIOMAS_TERRA.length);
+  for (let i = 0; i < n; i++) {
     if (pesos[i] > valor) {
       valor = pesos[i];
       melhor = i;
@@ -198,22 +279,27 @@ export function nivelDeJogo(h: number): number {
   return clamp(1 + Math.round(h * 28) / 4, 1, 8);
 }
 
-/** Índice do rótulo em `ChunkMapa.bioma`; oceano = 4. */
+/** Índice do rótulo em `ChunkMapa.bioma`: terra 0..3, água fixa 4, pântano 5. */
 export function indiceBioma(bioma: Bioma): number {
   if (bioma === 'oceano') return BIOMA_OCEANO;
+  if (bioma === 'pantano') return BIOMA_PANTANO;
   return BIOMAS_TERRA.indexOf(bioma);
 }
 
 /** Rótulo a partir do índice de `ChunkMapa.bioma`. */
 export function rotuloDoIndice(indice: number): Bioma {
-  if (indice >= 0 && indice < BIOMAS_TERRA.length) return BIOMAS_TERRA[indice];
+  if (indice === BIOMA_PANTANO) return 'pantano';
+  if (indice >= 0 && indice < BIOMA_OCEANO) return BIOMAS_TERRA[indice];
   return 'oceano';
 }
 
-/** Símbolo de célula por bioma (nesta fase floresta e planície compartilham ','). */
+/**
+ * Símbolo de célula por bioma. Serra é planalto (`^`); campo, floresta,
+ * margem e pântano são chão de grama (`,`) — a margem e o banhado são
+ * gramados úmidos, com a grama da regra.
+ */
 export function materialDeBioma(bioma: Bioma): string {
   if (bioma === 'oceano') return '~';
-  if (bioma === 'praia') return '.';
   if (bioma === 'montanha') return '^';
   return ',';
 }

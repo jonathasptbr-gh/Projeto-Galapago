@@ -50,11 +50,12 @@ function resumoBiomas(mapa: MapaGerado): string {
   }
   const total = mapa.largura * mapa.altura;
   const rotulos: Array<[string, string]> = [
-    ['oceano', 'mar'],
-    ['praia', 'praia'],
-    ['planicie', 'planície'],
+    ['oceano', 'água'],
+    ['margem', 'margem'],
+    ['pantano', 'pântano'],
+    ['planicie', 'campo'],
     ['floresta', 'floresta'],
-    ['montanha', 'montanha'],
+    ['montanha', 'serra'],
   ];
   return rotulos
     .map(([chave, rotulo]) => {

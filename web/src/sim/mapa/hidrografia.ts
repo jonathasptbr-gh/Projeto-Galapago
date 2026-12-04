@@ -411,10 +411,14 @@ interface PontoRio {
   dz: number;
 }
 
-/** Ponto mais próximo da linha do rio, com nível e direção interpolados. */
-function pontoNoRio(r: Rio, x: number, z: number): PontoRio {
+/**
+ * Ponto mais próximo da linha do rio, com nível e direção interpolados. Com
+ * `limite`, só procura mais perto que ele (blocos além são podados) e devolve
+ * `distancia = limite` se nada estiver mais perto.
+ */
+function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
   const n = r.niveis.length - 1;
-  let melhor: PontoRio = { distancia: Infinity, s: 0, nivel: r.niveis[0], dx: 0, dz: 0 };
+  let melhor: PontoRio = { distancia: limite, s: 0, nivel: r.niveis[0], dx: 0, dz: 0 };
   const nBlocos = r.blocos.length / 4;
   for (let k = 0; k < nBlocos; k++) {
     const ex = Math.max(r.blocos[k * 4] - x, 0, x - r.blocos[k * 4 + 2]);
@@ -503,6 +507,8 @@ export interface HidroCelula {
   tipoAgua: TipoAgua | null;
   /** 0..1: 1 junto à água e no banhado, 0 além do alcance. */
   umidadeHidro: number;
+  /** 0..1: o banhado em volta do terminal-pântano (G2: bioma pântano). */
+  banhado: number;
 }
 
 /** Dados de habitat da hidrografia num ponto (G1; consumo na G2 e na flora). */
@@ -522,7 +528,9 @@ export function hidroEm(x: number, z: number, semente: number = SEMENTE_MUNDO, b
     if (b.pantano) banhado = Math.max(banhado, sino(r / RAIO_PANTANO));
     for (const rr of b.rios) {
       if (!naCaixa(rr.caixa, x - a, z - a, x + a, z + a)) continue;
-      const p = pontoNoRio(rr, x, z);
+      // Só interessa o que fica mais perto que o rio mais próximo até aqui
+      // (≥ a água mais próxima): poda os blocos longe, mesmo resultado.
+      const p = pontoNoRio(rr, x, z, distRio);
       distRio = Math.min(distRio, p.distancia);
       if (p.distancia < dist) {
         dist = p.distancia;
@@ -532,5 +540,5 @@ export function hidroEm(x: number, z: number, semente: number = SEMENTE_MUNDO, b
   }
   if (banhado > 0.05 && (tipo === null || tipo === 'pantano' || dist > 2)) tipo = 'pantano';
   const perto = dist >= ALCANCE_HIDRO ? 0 : Math.exp(-dist / 8);
-  return { distAgua: dist, distRio, tipoAgua: tipo, umidadeHidro: Math.max(perto, banhado) };
+  return { distAgua: dist, distRio, tipoAgua: tipo, umidadeHidro: Math.max(perto, banhado), banhado };
 }

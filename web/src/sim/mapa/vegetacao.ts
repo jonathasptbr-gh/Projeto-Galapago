@@ -21,7 +21,6 @@ import {
   LARGURA_JANELA,
   elevacao,
   nivelDeJogo,
-  pesosBioma,
   rotuloBioma,
   umidade,
 } from './campo';
@@ -30,6 +29,7 @@ import type { MapaGerado } from './janela';
 import { hash2 } from './ruido';
 import { inclinacaoJogoEm } from './altura_jogo';
 import { aguaFixaEm } from './relevo';
+import { pesosHabitat } from './habitat';
 
 export type Especie = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'palmeira';
 export type TipoPoi = 'inicio' | 'clareira' | 'ninho';
@@ -114,20 +114,28 @@ const SAL_POI_X = 27011;
 const SAL_POI_Z = 28001;
 const SAL_POI_RAIO = 29009;
 
-/** Probabilidade de árvore por célula do bioma dominante. */
+/**
+ * Probabilidade de árvore por célula do bioma dominante. G2 (2026-12-04): a
+ * margem é mata ciliar rala (entre o campo e a floresta; calibrada para a
+ * janela inicial da semente 42 manter as árvores e o orçamento de triângulos
+ * de antes) e o pântano quase não tem árvore (banhado aberto). As espécies
+ * novas e o butiá são da F1.
+ */
 const DENSIDADE_ARVORE: Readonly<Record<string, number>> = {
   floresta: 0.22,
   planicie: 0.035,
-  praia: 0.03,
+  margem: 0.1,
+  pantano: 0.015,
   montanha: 0.012,
 };
 
 /** Espécies por bioma, em ordem de sorteio acumulado. */
 const ESPECIES_POR_BIOMA: Readonly<Record<string, ReadonlyArray<readonly [Especie, number]>>> = {
-  praia: [
-    ['palmeira', 0.8],
-    ['arvoreta', 0.2],
+  margem: [
+    ['arvoreta', 0.55],
+    ['mata', 0.45],
   ],
+  pantano: [['arvoreta', 1]],
   floresta: [
     ['mata', 0.5],
     ['figueira', 0.25],
@@ -148,7 +156,8 @@ const ESPECIES_POR_BIOMA: Readonly<Record<string, ReadonlyArray<readonly [Especi
 const BIOMAS_TUFO: Readonly<Record<string, true>> = {
   planicie: true,
   floresta: true,
-  praia: true,
+  margem: true,
+  pantano: true,
 };
 
 const VIZINHOS: ReadonlyArray<readonly [number, number]> = [
@@ -208,7 +217,7 @@ function celulaDeMundo(
       celula = { nivel: 0, bioma: 'oceano' };
     } else {
       const u = umidade(x, z, h, semente);
-      const pesos = pesosBioma(x, z, h, u, undefined, undefined, undefined, semente);
+      const pesos = pesosHabitat(x, z, h, u, undefined, undefined, undefined, semente);
       celula = { nivel: nivelDeJogo(h), bioma: rotuloBioma(pesos, h) };
     }
   }

@@ -386,7 +386,8 @@ export function planejarFlora(
       const celula = mapa.celulas?.[lz]?.[lx];
       if (celula === '~') continue;
       const bioma = mapa.biomas?.[lz]?.[lx];
-      if (bioma !== 'floresta' && bioma !== 'planicie') continue;
+      // G2: margem e pântano também têm chão vegetado (sub-bosque de margem).
+      if (bioma !== 'floresta' && bioma !== 'planicie' && bioma !== 'margem' && bioma !== 'pantano') continue;
       const wx = mapa.origem[0] + lx;
       const wz = mapa.origem[1] + lz;
       if (celulasDeArvore.has(`${wx},${wz}`)) continue;

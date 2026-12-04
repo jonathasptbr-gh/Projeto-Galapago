@@ -131,12 +131,12 @@ function desenhar(): void {
     }
   }
   const total = LARGURA_JANELA * ALTURA_JANELA;
-  const partes = ['praia', 'planicie', 'floresta', 'montanha']
+  const partes = ['margem', 'pantano', 'planicie', 'floresta', 'montanha']
     .map((b) => `${b} ${Math.round(((contagem.get(b) ?? 0) / total) * 100)}%`)
     .join(' · ');
   hud.textContent =
     `origem ${janela.origem[0]},${janela.origem[1]} · semente ${semente}\n` +
-    `mar ${Math.round(((contagem.get('oceano') ?? 0) / total) * 100)}% · ${partes}\n` +
+    `água ${Math.round(((contagem.get('oceano') ?? 0) / total) * 100)}% · ${partes}\n` +
     `chunk ${PASSO}×${PASSO} · janela ${LARGURA_JANELA}×${ALTURA_JANELA} · ${Math.round(performance.now() - t0)} ms\n` +
     `árvores ${vegetacao.arvores.length} · tufos ${vegetacao.tufos.length} · POIs ${vegetacao.pois.length} · ` +
     `veg ${Math.round(msVegetacao)} ms`;
@@ -171,8 +171,8 @@ function pontuarJanela(j: MapaGerado): number {
   // A prévia precisa de costa e de quatro biomas; não basta "ter terra".
   if (f('oceano') < 0.08) return -1;
   let nota = 0;
-  for (const b of ['praia', 'planicie', 'floresta', 'montanha']) if (f(b) >= 0.04) nota += 2;
-  if (f('praia') >= 0.03) nota += 2;
+  for (const b of ['margem', 'planicie', 'floresta', 'montanha']) if (f(b) >= 0.04) nota += 2;
+  if (f('pantano') >= 0.03) nota += 2;
   if (f('floresta') >= 0.1) nota += 2;
   if (f('montanha') >= 0.05 && f('montanha') <= 0.45) nota += 2;
   if (f('planicie') >= 0.1) nota += 1;

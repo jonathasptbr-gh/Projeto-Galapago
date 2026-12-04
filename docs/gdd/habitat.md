@@ -230,9 +230,44 @@ não de faixas de altura.
   de teste de cratera/aterro da HUD permanece. Naturalmente uma cratera junto
   de rio/lago pode depois encher por contato com a água fixa; o tiro em si
   não injeta água. Aceite visual no aparelho ainda pendente.
-- **Não implementado:** seis biomas e margem de G2, marcas temporais de G4,
-  zonas sazonais G5. Imagem no aparelho, comparação visual e desempenho real
-  ainda são portões de aceite, não aprovados pelo teste lógico.
+- **Não implementado:** marcas temporais de G4, zonas sazonais G5. Imagem
+  no aparelho, comparação visual e desempenho real ainda são portões de
+  aceite, não aprovados pelo teste lógico.
+
+### 3.4 Estado da implementação G2 (2026-12-04)
+
+- **Implementado localmente, sem commit; aceite visual/FPS no aparelho
+  pendente** (autorizado pelo operador em 2026-12-04). Cinco pesos de bioma
+  por célula em [campo.ts](../../web/src/sim/mapa/campo.ts) (`pesosBioma`):
+  serra (`montanha`), campo (`planicie`), floresta, **margem** e **pântano**;
+  a **borda da mata** é a faixa de transição da floresta (`bordaDaMata`). A
+  única porta do jogo é [habitat.ts](../../web/src/sim/mapa/habitat.ts), que
+  mede a água da G1 no centro da célula; chunk, vegetação fora da janela e
+  início passam por ela (teste: o rótulo do chunk é igual ao do campo puro).
+- **Regra:** serra pela altitude (como antes); do resto, pântano pelo banhado
+  do terminal-pântano; margem até ~2–4,5 células da água, com o ruído de borda
+  recortando a faixa; o que sobra é floresta ou campo pela umidade do clima.
+- **Chão sem mudar o shader:** o chão continua com 4 materiais (terra, rocha,
+  mata, campo, `materiaisDoBioma`); margem = campo + terra, pântano = terra +
+  mata. Margem e pântano são grama (`,`) na regra e recebem sub-bosque. No
+  índice do chunk o pântano é 5 (4 continua sendo a água fixa).
+- **Vegetação:** margem é mata ciliar rala (árvore 0,10, arvoreta e mata),
+  pântano quase sem árvore (0,015, arvoreta). A ideia de somar a umidade da
+  água à floresta foi medida e **descartada**: na janela inicial da semente 42
+  levava a flora de ~795 mil para 815–891 mil triângulos (teto do teste:
+  800 mil). Com a margem arborizada a janela fica com 164 árvores e ~758 mil
+  triângulos (antes 168 e ~795 mil).
+- **Medido (Node, não é aparelho):** global serra 24,6%, floresta 30,9%,
+  campo 40,3%, margem 4,0%, pântano 0,19%; 393 de 407 células secas junto à
+  água são margem ou pântano. O início do mundo não mudou (4 sementes
+  conferidas). A consulta de água por célula ganhou poda dos blocos de rio
+  além do alcance (mesmo resultado); o custo do chunk ficou dentro do ruído da
+  medição neste celular.
+- **Pendente da G2:** o pântano é raro (anel de ~5–15 células em volta de ~1/4
+  dos lagos), porque o banhado da G1 é pequeno — aumentar é decisão de
+  calibração do operador. A regra de **andar lento e a neblina baixa** no
+  pântano não foram feitas. Distinção visual de margem e pântano depende de
+  conferir no aparelho; se não bastar, o caminho é um 5º material no chão.
 
 ## 4. Fase F — flora
 

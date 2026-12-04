@@ -161,7 +161,7 @@ describe('flora detalhada — planejamento puro', () => {
     }
   });
 
-  it('planta sub-bosque só em floresta/planície, fora de POI e de célula de árvore', () => {
+  it('planta sub-bosque só em chão vegetado (floresta, campo, margem, pântano), fora de POI e de célula de árvore', () => {
     const plano = planejarFlora(MAPA, VEGETACAO, ASSET);
     const celulasDeArvore = new Set(VEGETACAO.arvores.map((a) => `${Math.floor(a.x)},${Math.floor(a.z)}`));
     const sub = plano.itens.filter((i) => i.tipo !== 'tronco' && i.tipo !== 'copa');
@@ -173,7 +173,7 @@ describe('flora detalhada — planejamento puro', () => {
     for (const item of sub as ItemFlora[]) {
       const lx = Math.floor(item.x) - MAPA.origem[0];
       const lz = Math.floor(item.z) - MAPA.origem[1];
-      expect(MAPA.biomas[lz][lx] === 'floresta' || MAPA.biomas[lz][lx] === 'planicie').toBe(true);
+      expect(['floresta', 'planicie', 'margem', 'pantano']).toContain(MAPA.biomas[lz][lx]);
       expect(celulasDeArvore.has(`${Math.floor(item.x)},${Math.floor(item.z)}`)).toBe(false);
       for (const poi of VEGETACAO.pois) {
         expect(Math.hypot(item.x - poi.x, item.z - poi.z)).toBeGreaterThan(poi.raio + 0.79);

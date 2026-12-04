@@ -3,7 +3,8 @@
  * não paga nada por ela).
  */
 import { criarCampoNiveis, alturaEm, inclinacaoEm, indiceNivel, normalDoVertice, type CampoNiveis } from '../niveis';
-import { TAMANHO_CHUNK, SEMENTE_MUNDO, pesosBioma } from './campo';
+import { TAMANHO_CHUNK, SEMENTE_MUNDO, materiaisDoBioma } from './campo';
+import { pesosHabitat } from './habitat';
 import {
   alturaDoPerfil, alturaProcedural, elevacaoRelevo, pesosRelevo, pesosEmBytes,
   RESOLUCAO_RELEVO, NIVEL_MAR_RELEVO, VERSAO_RELEVO, type PerfilRelevo,
@@ -78,10 +79,11 @@ function pesosJogo(regiao: MapaGerado, r: number, lado: number): Uint8Array {
     for (let x = 0; x < regiao.largura; x++) {
       const i = z * regiao.largura + x;
       if (regiao.biomas[z][x] === 'oceano') {
-        const seco = pesosBioma(regiao.origem[0] + x, regiao.origem[1] + z, undefined, undefined, undefined, undefined, undefined, regiao.semente);
+        const seco = materiaisDoBioma(pesosHabitat(regiao.origem[0] + x, regiao.origem[1] + z, undefined, undefined, undefined, undefined, undefined, regiao.semente));
         const somaSeco = seco[0] + seco[1] + seco[2] + seco[3];
-        celula[i * 4] = 0.75;
-        for (let k = 1; k < 4; k++) celula[i * 4 + k] = somaSeco > 0 ? 0.25 * seco[k] / somaSeco : k === 3 ? 0.25 : 0;
+        for (let k = 0; k < 4; k++) {
+          celula[i * 4 + k] = (k === 0 ? 0.75 : 0) + (somaSeco > 0 ? 0.25 * seco[k] / somaSeco : k === 3 ? 0.25 : 0);
+        }
         continue;
       }
       let soma = 0;

@@ -8,10 +8,10 @@ import {
   declive,
   elevacao,
   nivelDeJogo,
-  pesosBioma,
   rotuloBioma,
 } from '../src/sim/mapa/campo';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
+import { pesosHabitat } from '../src/sim/mapa/habitat';
 import { hidroDoRelevo } from '../src/sim/mapa/relevo';
 import type { Bioma } from '../src/sim/mapa/campo';
 import { type ChunkMapa, gerarChunk, hashChunk, valorComHalo, valorConteudo } from '../src/sim/mapa/chunk';
@@ -323,7 +323,7 @@ describe('mundo sem mar e sem borda (G1)', () => {
       expect(Number.isFinite(h)).toBe(true);
       expect(h).toBeGreaterThan(0.029);
       expect(nivelDeJogo(h)).toBeGreaterThanOrEqual(1);
-      expect(rotuloBioma(pesosBioma(x, z, h), h)).not.toBe('oceano');
+      expect(rotuloBioma(pesosHabitat(x, z, h), h)).not.toBe('oceano');
     }
     let menor = Infinity;
     for (let z = -2048; z < 2048; z += 7) {
@@ -354,7 +354,7 @@ describe('mundo sem mar e sem borda (G1)', () => {
 });
 
 describe('calibração dos biomas', () => {
-  it('grade 192×192 (passo 2): três biomas de terra com frações plausíveis, sem praia', () => {
+  it('grade 192×192 (passo 2): biomas de terra com frações plausíveis e margem junto à água', () => {
     const contagem = new Map<Bioma, number>();
     let terra = 0;
     let amostras = 0;
@@ -362,8 +362,7 @@ describe('calibração dos biomas', () => {
       for (let x = -192; x < 192; x += 2) {
         amostras++;
         const h = elevacao(x, z);
-        const pesos = pesosBioma(x, z, h);
-        const bioma = rotuloBioma(pesos, h);
+        const bioma = rotuloBioma(pesosHabitat(x, z, h), h);
         if (bioma === 'oceano') continue;
         terra++;
         contagem.set(bioma, (contagem.get(bioma) ?? 0) + 1);
@@ -375,23 +374,23 @@ describe('calibração dos biomas', () => {
     const porcento = (v: number): string => `${(v * 100).toFixed(1)}%`;
     console.log(
       `[calibração] terra=${porcento(terra / amostras)} · ` +
-        `praia=${porcento(fracao('praia'))} · montanha=${porcento(fracao('montanha'))} · ` +
-        `floresta=${porcento(fracao('floresta'))} · planicie=${porcento(fracao('planicie'))}`,
+        `margem=${porcento(fracao('margem'))} · pântano=${porcento(fracao('pantano'))} · ` +
+        `serra=${porcento(fracao('montanha'))} · ` +
+        `floresta=${porcento(fracao('floresta'))} · campo=${porcento(fracao('planicie'))}`,
     );
 
-    // Sem mar não há costa: a praia só volta na G2 (margem de rio).
+    // O rótulo não olha a água fixa (a célula seca): toda amostra é terra.
     expect(terra).toBe(amostras);
-    expect(fracao('praia')).toBe(0);
-    for (const bioma of ['montanha', 'floresta', 'planicie'] as const) {
+    for (const bioma of ['montanha', 'floresta', 'planicie', 'margem'] as const) {
       expect(fracao(bioma)).toBeGreaterThan(0.02);
     }
-    expect(fracao('montanha')).toBeGreaterThanOrEqual(0.02);
     expect(fracao('montanha')).toBeLessThanOrEqual(0.25);
-    expect(fracao('floresta')).toBeGreaterThanOrEqual(0.15);
+    expect(fracao('floresta')).toBeGreaterThanOrEqual(0.1);
     expect(fracao('floresta')).toBeLessThanOrEqual(0.55);
     expect(fracao('planicie')).toBeGreaterThanOrEqual(0.15);
-    // Recorte local (a bacia da origem é aberta): a cota global fica abaixo.
-    expect(fracao('planicie')).toBeLessThanOrEqual(0.65);
+    // Recorte local (a bacia da origem é aberta e campestre): a cota global fica abaixo.
+    expect(fracao('planicie')).toBeLessThanOrEqual(0.8);
+    expect(fracao('margem')).toBeLessThanOrEqual(0.12);
   });
 });
 
@@ -406,8 +405,8 @@ describe('início do mundo', () => {
     expect(nivelDeJogo(h)).toBeGreaterThanOrEqual(1);
     expect(nivelDeJogo(h)).toBeLessThanOrEqual(4);
     expect(declive(x, z)).toBeLessThanOrEqual(0.5);
-    const bioma = rotuloBioma(pesosBioma(x, z, h), h);
-    expect(['planicie', 'floresta']).toContain(bioma);
+    const bioma = rotuloBioma(pesosHabitat(x, z, h), h);
+    expect(['planicie', 'floresta', 'margem']).toContain(bioma);
     let menor = Infinity;
     let maior = -Infinity;
     for (let dz = -1; dz <= 1; dz++) {
@@ -427,15 +426,15 @@ describe('início do mundo', () => {
 });
 
 describe('cotas globais do mundo', () => {
-  it('2048² passo 24: três biomas nas faixas, sem mar, e um cume de 6+ níveis', () => {
-    const c = { oceano: 0, praia: 0, montanha: 0, floresta: 0, planicie: 0 };
+  it('2048² passo 24: biomas da G2 nas faixas, sem mar, e um cume de 6+ níveis', () => {
+    const c = { oceano: 0, margem: 0, montanha: 0, floresta: 0, planicie: 0, pantano: 0 };
     let amostras = 0;
     let maiorNivel = 0;
     let menorNivel = Infinity;
     for (let z = -1024; z < 1024; z += 24) {
       for (let x = -1024; x < 1024; x += 24) {
         const h = elevacao(x, z);
-        const bioma = rotuloBioma(pesosBioma(x, z, h), h);
+        const bioma = rotuloBioma(pesosHabitat(x, z, h), h);
         c[bioma]++;
         amostras++;
         const nivel = nivelDeJogo(h);
@@ -445,18 +444,23 @@ describe('cotas globais do mundo', () => {
     }
     const fracao = (bioma: keyof typeof c): number => c[bioma] / amostras;
     console.log(
-      `[global] montanha=${(fracao('montanha') * 100).toFixed(1)}% · ` +
-        `floresta=${(fracao('floresta') * 100).toFixed(1)}% · planicie=${(fracao('planicie') * 100).toFixed(1)}% · ` +
+      `[global] serra=${(fracao('montanha') * 100).toFixed(1)}% · ` +
+        `floresta=${(fracao('floresta') * 100).toFixed(1)}% · campo=${(fracao('planicie') * 100).toFixed(1)}% · ` +
+        `margem=${(fracao('margem') * 100).toFixed(1)}% · pântano=${(fracao('pantano') * 100).toFixed(2)}% · ` +
         `níveis ${menorNivel}..${maiorNivel}`,
     );
     expect(c.oceano).toBe(0);
-    expect(c.praia).toBe(0);
     expect(fracao('montanha')).toBeGreaterThanOrEqual(0.1);
     expect(fracao('montanha')).toBeLessThanOrEqual(0.28);
     expect(fracao('floresta')).toBeGreaterThanOrEqual(0.28);
     expect(fracao('floresta')).toBeLessThanOrEqual(0.48);
-    expect(fracao('planicie')).toBeGreaterThanOrEqual(0.32);
+    expect(fracao('planicie')).toBeGreaterThanOrEqual(0.3);
     expect(fracao('planicie')).toBeLessThanOrEqual(0.52);
+    // Margem: faixa estreita junto a rios e lagos; pântano: anel do terminal.
+    expect(fracao('margem')).toBeGreaterThanOrEqual(0.01);
+    expect(fracao('margem')).toBeLessThanOrEqual(0.08);
+    expect(fracao('pantano')).toBeGreaterThan(0);
+    expect(fracao('pantano')).toBeLessThanOrEqual(0.03);
     expect(menorNivel).toBeGreaterThanOrEqual(1);
     expect(maiorNivel).toBeGreaterThanOrEqual(6);
     expect(maiorNivel - menorNivel).toBeGreaterThanOrEqual(4);

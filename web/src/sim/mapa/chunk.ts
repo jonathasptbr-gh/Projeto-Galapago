@@ -13,8 +13,8 @@ import {
   TAMANHO_CHUNK,
   elevacao,
   indiceBioma,
+  materiaisDoBioma,
   nivelDeJogo,
-  pesosBioma,
   rotuloBioma,
   rotuloDoIndice,
   ruidoBordaH,
@@ -23,6 +23,7 @@ import {
 } from './campo';
 import type { Bioma } from './campo';
 import { aguaFixaEm } from './relevo';
+import { pesosHabitat } from './habitat';
 
 const LADO_CONTEUDO = TAMANHO_CHUNK;
 const LADO_HALO = TAMANHO_CHUNK + 2; // 18: células de mundo cx*16-1 .. cx*16+16
@@ -38,9 +39,12 @@ export interface ChunkMapa {
   h: Float32Array;
   /** Nível de jogo (0 no mar, 1..8 na terra, passo 0,25) do miolo. */
   nivel: Float32Array;
-  /** Índice do bioma dominante do miolo (0..3 terra, 4 oceano). */
+  /** Índice do bioma dominante do miolo (0..3 terra, 4 água fixa, 5 pântano). */
   bioma: Uint8Array;
-  /** Pesos 4×16×16 por plano `[praia,montanha,floresta,planicie]`. */
+  /**
+   * Pesos de MATERIAL do chão 4×16×16 por plano `[terra,rocha,mata,campo]`
+   * (`materiaisDoBioma`; G2). Água fixa = quatro zeros.
+   */
   pesos: Float32Array;
   /** Halo 18×18: altura (índice `hz*18+hx`, mundo `cx*16-1+hx`). */
   haloH: Float32Array;
@@ -110,6 +114,7 @@ export function gerarChunk(cx: number, cz: number, semente: number = SEMENTE_MUN
   const haloNivel = new Float32Array(CELULAS_HALO);
   const haloBioma = new Uint8Array(CELULAS_HALO);
   const pesosHalo = new Float32Array(CELULAS_HALO * 4);
+  const material = new Float32Array(4);
 
   for (let hz = 0; hz < LADO_HALO; hz++) {
     const az = hz + 1;
@@ -143,13 +148,14 @@ export function gerarChunk(cx: number, cz: number, semente: number = SEMENTE_MUN
       const u = umidade(x, z, h, semente);
       const hb = h + ruidoBordaH(x, z, semente);
       const ub = u + ruidoBordaU(x, z, semente);
-      const pesos = pesosBioma(x, z, h, u, grad, hb, ub, semente);
-      haloBioma[i] = indiceBioma(rotuloBioma(pesos, h));
+      const habitat = pesosHabitat(x, z, h, u, grad, hb, ub, semente);
+      haloBioma[i] = indiceBioma(rotuloBioma(habitat, h));
+      materiaisDoBioma(habitat, material);
       const p = i * 4;
-      pesosHalo[p] = pesos[0];
-      pesosHalo[p + 1] = pesos[1];
-      pesosHalo[p + 2] = pesos[2];
-      pesosHalo[p + 3] = pesos[3];
+      pesosHalo[p] = material[0];
+      pesosHalo[p + 1] = material[1];
+      pesosHalo[p + 2] = material[2];
+      pesosHalo[p + 3] = material[3];
     }
   }
 

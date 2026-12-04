@@ -11,20 +11,21 @@
  */
 
 import { SEMENTE_MUNDO, declive, elevacao, nivelDeJogo, pesosBioma, rotuloBioma, umidade } from './campo';
+import { pesosHabitat } from './habitat';
 import { baciaEm } from './bacia';
 import { descreverBacia } from './hidrografia';
 import { aguaFixaEm, baseJogo, hidroDoRelevo } from './relevo';
 
 const cache = new Map<number, [number, number]>();
 
-/** Baixa, plana, campo ou mata, com os níveis 3×3 estáveis. */
+/** Baixa, plana, campo, mata ou margem (G2), com os níveis 3×3 estáveis. */
 function celulaPlana(x: number, z: number, semente: number, hMax: number): boolean {
   const h = elevacao(x, z, semente);
   if (h > hMax) return false;
   const grad = declive(x, z, semente);
   if (grad > 0.3) return false;
-  const bioma = rotuloBioma(pesosBioma(x, z, h, umidade(x, z, h, semente), grad, undefined, undefined, semente), h);
-  if (bioma !== 'planicie' && bioma !== 'floresta') return false;
+  const bioma = rotuloBioma(pesosHabitat(x, z, h, umidade(x, z, h, semente), grad, undefined, undefined, semente), h);
+  if (bioma !== 'planicie' && bioma !== 'floresta' && bioma !== 'margem') return false;
   let menor = Infinity;
   let maior = -Infinity;
   for (let dz = -1; dz <= 1; dz++) {
@@ -71,7 +72,11 @@ function chegadasDosRios(b: ReturnType<typeof descreverBacia>): number[] {
   return out;
 }
 
-/** Peso médio de floresta numa janela 80×80 em volta (amostra a cada 8). */
+/**
+ * Peso médio de floresta numa janela 80×80 em volta (amostra a cada 8). Mede
+ * a mata do CLIMA, sem a umidade da água (G2): a escolha da margem continua a
+ * da G1; mudar onde o jogo começa é da G3.
+ */
 function mataEmVolta(x: number, z: number, semente: number): number {
   let soma = 0, n = 0;
   for (let dz = -36; dz <= 36; dz += 8) {

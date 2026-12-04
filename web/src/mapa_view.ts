@@ -40,9 +40,9 @@ const TEXELS = 2;
 const LADO_TEXTURA = LARGURA_JANELA * TEXELS;
 
 const COR_AGUA_FIXA: readonly [number, number, number] = [0x1d, 0x4e, 0x6b];
-/** Mesma ordem dos planos de `MapaGerado.pesos`: praia, montanha, floresta, planície. */
+/** Mesma ordem dos planos de `MapaGerado.pesos` (material, G2): terra, rocha, mata, campo. */
 const PALETA: ReadonlyArray<readonly [number, number, number]> = [
-  [0xe8, 0xd9, 0xa8],
+  [0x8a, 0x60, 0x40],
   [0x8a, 0x8a, 0x92],
   [0x2f, 0x6b, 0x3a],
   [0x7f, 0xb8, 0x4a],
@@ -177,8 +177,8 @@ export function construirTextura(mapa: MapaGerado): THREE.DataTexture {
         r = Math.round(r);
         g = Math.round(g);
         b = Math.round(b);
-        if (mapa.biomas[z][x] === 'praia' && vizinhoAguaFixa(mapa, x, z)) {
-          // Areia molhada: mais escura e menos saturada que a areia seca.
+        if (mapa.biomas[z][x] === 'margem' && vizinhoAguaFixa(mapa, x, z)) {
+          // Barranco molhado: mais escuro que a margem seca.
           r = Math.round(r * 0.82);
           g = Math.round(g * 0.84);
           b = Math.round(b * 0.78);
