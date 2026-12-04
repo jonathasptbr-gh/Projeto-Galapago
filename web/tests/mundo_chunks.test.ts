@@ -6,14 +6,12 @@ import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { Mundo, SUPERFICIE, type Terrenos } from '../src/sim/mundo';
-import { Adversario } from '../src/sim/adversario';
 import { Corpo } from '../src/sim/corpo';
 import { construirMata, construirTerreno } from '../src/world_gen';
 import {
   alvosDaJanela,
   arvoresDaCena,
   campoAguaDaJanela,
-  celulaAdversario,
   celulaInicial,
   copasDaVegetacao,
   executarDescarte,
@@ -103,14 +101,6 @@ describe('mundo em chunks — origem, início e colisão', () => {
         VEGETACAO.pois.length
     );
     expect(alvos.some((a) => a.tipo === 'arvore')).toBe(true);
-  });
-
-  it('o adversário nasce em célula andável, longe do início', () => {
-    const inicio = celulaInicial(MAPA, MUNDO, SEMENTE);
-    const c = celulaAdversario(MAPA, MUNDO, inicio, VEGETACAO);
-    expect(MUNDO.dentro(c)).toBe(true);
-    expect(MUNDO.andavel(c, SUPERFICIE)).toBe(true);
-    expect(Math.hypot(c.x - inicio.x, c.y - inicio.y)).toBeGreaterThanOrEqual(3);
   });
 });
 
@@ -358,39 +348,5 @@ describe('mundo em chunks — rebase do streaming', () => {
     const antes = corpo.rota.map((p) => ({ x: p.x, y: p.y }));
     corpo.rebasear(512, 64);
     expect(corpo.rota.map((p) => ({ x: p.x + 512, y: p.y + 64 }))).toEqual(antes);
-  });
-
-  it('o adversário rebaseia posição, destino, perigos e projéteis', () => {
-    const adv = new Adversario(7);
-    adv.pos = { x: 100, y: 200 };
-    adv.perigos = [
-      {
-        tipo: 'golpe',
-        forma: 'circulo',
-        pos: { x: 5, y: 6 },
-        dir: { x: 1, y: 0 },
-        raio: 10,
-        alcance: 10,
-        largura: 10,
-        t: 0,
-        preparo: 1,
-        ativo: false,
-      },
-    ];
-    adv.efeitos = [
-      {
-        tipo: 'tiro',
-        pos: { x: 7, y: 8 },
-        dir: { x: 1, y: 0 },
-        raio: 1,
-        velocidade: 1,
-        alcance: 10,
-        andado: 0,
-      },
-    ];
-    adv.rebasear(320, 64);
-    expect(adv.pos).toEqual({ x: -220, y: 136 });
-    expect(adv.perigos[0].pos).toEqual({ x: -315, y: -58 });
-    expect(adv.efeitos[0].pos).toEqual({ x: -313, y: -56 });
   });
 });

@@ -101,7 +101,7 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
     await test.step('opções abrem pela HUD real', async () => {
       await page.getByRole('button', { name: 'Opções', exact: true }).click();
       await expect(page.locator('#configPanel')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'HOSTIL: OFF', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'HABILIDADES DE TESTE: OFF', exact: true })).toBeVisible();
       await expect(page.getByRole('slider', { name: 'Acelerador do tempo' })).toBeVisible();
       await page.getByRole('button', { name: 'Opções', exact: true }).click();
       await expect(page.locator('#configPanel')).toBeHidden();
@@ -297,7 +297,7 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       await assertRendered();
     });
 
-    await test.step('T6: cratera pelo botão da HUD desce o chão, refaz o chunk e vai para o save', async () => {
+    await test.step('cratera (gancho de teste) desce o chão, refaz o chunk e vai para o save', async () => {
       // Põe o corpo parado numa célula seca com terra seca à volta, olhando
       // para +x: o selo nasce 3 células à frente, em terra (desde o rio
       // interativo o selo é aceito junto da água, mas a medida do chão aqui é
@@ -326,10 +326,9 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
         }
         throw new Error('sem terra seca para o selo de teste');
       });
-      await page.getByRole('button', { name: 'Opções', exact: true }).click();
-      await page.getByRole('button', { name: 'CRATERA À FRENTE', exact: true }).click();
+      // Sem botão de cratera na tela desde 2026-12-04: o gancho de teste cava.
+      await page.evaluate(() => window.__GALAPAGO__.editarRelevo('cratera'));
       await expect(page.locator('#relevoInfo')).toContainText(/cratera · [1-9]\d* chunk/);
-      await page.getByRole('button', { name: 'Opções', exact: true }).click();
       const depois = await page.evaluate(() => {
         const g = window.__GALAPAGO__;
         const selo = g.edicoesRelevo.at(-1);

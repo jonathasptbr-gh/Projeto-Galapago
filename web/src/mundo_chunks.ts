@@ -119,7 +119,7 @@ export { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO };
  */
 /**
  * Perfil de flora, fixado no boot antes da primeira vegetação: o jogo liga a
- * F1 (oficial); `?flora=antiga` deixa `undefined` e volta à flora de antes.
+ * F1 (oficial); sem perfil (`undefined`) é a flora-base, usada nos testes.
  * Sem `definirPerfilFlora` (testes, páginas de debug), a flora de antes.
  */
 let perfilFloraJogo: 'f1' | undefined;
@@ -444,44 +444,6 @@ export function celulaInicial(mapa: MapaGerado, mundo: Mundo, semente: number): 
     }
   }
   return escolha;
-}
-
-/**
- * Célula do adversário: um POI (ninho/clareira) longe o bastante do início,
- * senão uma célula andável no miolo. Puro e determinístico (ordem dos POIs).
- */
-export function celulaAdversario(
-  mapa: MapaGerado,
-  mundo: Mundo,
-  inicio: Vec2i,
-  vegetacao: VegetacaoMapa,
-): Vec2i {
-  const ordem = vegetacao.pois
-    .filter((p) => p.tipo !== 'inicio')
-    .map((p) => ({
-      p,
-      dist: Math.hypot(p.x - (mapa.origem[0] + inicio.x + 0.5), p.z - (mapa.origem[1] + inicio.y + 0.5)),
-    }))
-    .sort((a, b) => a.dist - b.dist || a.p.x - b.p.x || a.p.z - b.p.z);
-  for (const { p, dist } of ordem) {
-    if (dist < 10) continue;
-    const celula = {
-      x: Math.floor(p.x - mapa.origem[0]),
-      y: Math.floor(p.z - mapa.origem[1]),
-    };
-    if (!mundo.dentro(celula)) continue;
-    const andavel = celulaAndavelPerto(mundo, celula, 3);
-    if (andavelSeco(mundo, andavel)) return andavel;
-  }
-  const centro = { x: Math.floor(mapa.largura / 2), y: Math.floor(mapa.altura / 2) };
-  for (let raio = 6; raio <= 40; raio++) {
-    for (const c of anel(centro, raio)) {
-      if (!andavelSeco(mundo, c)) continue;
-      if (Math.hypot(c.x - inicio.x, c.y - inicio.y) < 6) continue;
-      return c;
-    }
-  }
-  return celulaAndavelPerto(mundo, inicio);
 }
 
 /** Superfície do chão da janela (splat de neve/umidade/pegada e copas). */

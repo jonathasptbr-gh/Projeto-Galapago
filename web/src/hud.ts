@@ -1,26 +1,25 @@
 export interface HudCallbacks {
-  onHostil(): void;
   onPuloAuto(): void;
   onCameraAuto(): void;
   onVelocidade(v: number): void;
-  onParticulas(): void;
+  /** Liga/desliga as habilidades de teste (água, cratera, fogo, vento). */
+  onHabilidades(): void;
   onClimaForcado(): void;
   onRecord(): void;
   onCopy(): void;
-  /** T6 (teste): cratera ou aterro à frente da criatura; apagar todas. */
-  onRelevo(acao: 'cratera' | 'aterro' | 'limpar'): void;
+  /** Apaga as crateras e aterros guardados (recarrega o jogo). */
+  onApagarRelevo(): void;
 }
 
 /** HUD mínima: versão + FPS no topo, energia na base, opções escondidas. */
 export class Hud {
   private readonly fpsEl = document.getElementById('fps')!;
   private readonly energyEl = document.getElementById('energy')!;
-  private readonly hostilBtn = document.getElementById('hostil') as HTMLButtonElement;
   private readonly puloBtn = document.getElementById('puloAuto') as HTMLButtonElement;
   private readonly cameraBtn = document.getElementById('cameraAuto') as HTMLButtonElement;
   private readonly velocidadeEl = document.getElementById('velocidade') as HTMLInputElement;
   private readonly velocidadeValorEl = document.getElementById('velocidadeValor')!;
-  private readonly particulasBtn = document.getElementById('particulas') as HTMLButtonElement;
+  private readonly habilidadesBtn = document.getElementById('habilidades') as HTMLButtonElement;
   private readonly climaForcadoBtn = document.getElementById('climaForcado') as HTMLButtonElement;
   private readonly relogioEl = document.getElementById('relogio')!;
   private readonly luaEl = document.getElementById('lua')!;
@@ -32,13 +31,10 @@ export class Hud {
   private readonly relevoInfoEl = document.getElementById('relevoInfo');
 
   constructor(cb: HudCallbacks) {
-    document.getElementById('relevoCratera')?.addEventListener('click', () => cb.onRelevo('cratera'));
-    document.getElementById('relevoAterro')?.addEventListener('click', () => cb.onRelevo('aterro'));
-    document.getElementById('relevoLimpar')?.addEventListener('click', () => cb.onRelevo('limpar'));
-    this.hostilBtn.addEventListener('click', cb.onHostil);
+    document.getElementById('relevoLimpar')?.addEventListener('click', cb.onApagarRelevo);
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
     this.cameraBtn.addEventListener('click', cb.onCameraAuto);
-    this.particulasBtn.addEventListener('click', cb.onParticulas);
+    this.habilidadesBtn.addEventListener('click', cb.onHabilidades);
     this.climaForcadoBtn.addEventListener('click', cb.onClimaForcado);
     this.velocidadeEl.addEventListener('input', () => {
       const v = velocidadeDoSlider(Number(this.velocidadeEl.value));
@@ -48,11 +44,6 @@ export class Hud {
     this.recordBtn.addEventListener('click', cb.onRecord);
     this.copyBtn.addEventListener('click', cb.onCopy);
     this.configBtn.addEventListener('click', () => this.configPanel.classList.toggle('on'));
-  }
-
-  setHostil(on: boolean): void {
-    this.hostilBtn.textContent = `HOSTIL: ${on ? 'ON' : 'OFF'}`;
-    this.hostilBtn.classList.toggle('on', on);
   }
 
   setPuloAuto(on: boolean): void {
@@ -77,10 +68,9 @@ export class Hud {
     this.luaEl.textContent = lua;
   }
 
-  setParticulas(modo: 'auto' | 'ligado' | 'desligado'): void {
-    const rotulo = modo === 'ligado' ? 'ON' : modo === 'desligado' ? 'OFF' : 'AUTO';
-    this.particulasBtn.textContent = `PARTÍCULAS: ${rotulo}`;
-    this.particulasBtn.classList.toggle('on', modo !== 'desligado');
+  setHabilidades(on: boolean): void {
+    this.habilidadesBtn.textContent = `HABILIDADES DE TESTE: ${on ? 'ON' : 'OFF'}`;
+    this.habilidadesBtn.classList.toggle('on', on);
   }
 
   setClimaForcado(rotulo: string | null): void {
@@ -88,7 +78,7 @@ export class Hud {
     this.climaForcadoBtn.classList.toggle('on', rotulo !== null);
   }
 
-  /** T6: quantas edições do relevo existem e o resultado da última tentativa. */
+  /** Quantas edições do relevo existem e o resultado da última tentativa. */
   setRelevo(texto: string): void {
     if (this.relevoInfoEl) this.relevoInfoEl.textContent = texto;
   }

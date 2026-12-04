@@ -61,13 +61,13 @@ verde não substitui aceite visual nem medição no aparelho.
 | Escavar / subsolo | segurar parado em areia/terra fofa: cava, anda no túnel, sobe | sim corpo, mundo `escavar`; [terrenos.json](<../web/src/data/terrenos.json>) `escavavel` (na janela: praia) | corpo.test "segurar sem caminho cava", "escavar desce, anda no túnel e sobe"; mundo.test | subsolo sem desenho (o lobo segue visível); escavação atravessa a troca de janela na área comum (B1, continuidade.test), fora dela se perde; não é salva |
 | Neve atrasa | neve funda deixa o animal lento e o sprint caro; trilha devolve a velocidade | sim [superficie](<../web/src/sim/superficie.ts>) `fatorVelocidade`/`ganhoEnergia`, `corpo.terreno`; [superficie.json](<../web/src/data/superficie.json>) `velocidade` | [superficie.test](<../web/tests/superficie.test.ts>) "gancho de velocidade"; corpo.test "terreno da criatura" | adaptador de coordenadas em main sem teste |
 | Autonomia | depois do caminho descansa 5 s e vagueia sozinho | sim corpo | corpo.test determinística, não sai do mundo, descanso 5 s | — |
-| Atordoamento | golpe do adversário empurra e atordoa; invencível 0,8 s | sim corpo `levarGolpe`; `acoes.json` `reacao` | [corpo.test](<../web/tests/corpo.test.ts>) direto: direção normalizada, empurrão limitado à força na velocidade do JSON/config alternativa, corte de sprint/cauda com rota guardada, comandos recusados, retomada e invencibilidade do JSON/config alternativa, recusa no subsolo e durante atordoamento; [alvos_adversario.test](<../web/tests/alvos_adversario.test.ts>) com alvo falso | — |
+| Atordoamento | golpe do adversário empurra e atordoa; invencível 0,8 s | sim corpo `levarGolpe`; `acoes.json` `reacao` | [corpo.test](<../web/tests/corpo.test.ts>) direto: direção normalizada, empurrão limitado à força na velocidade do JSON/config alternativa, corte de sprint/cauda com rota guardada, comandos recusados, retomada e invencibilidade do JSON/config alternativa, recusa no subsolo e durante atordoamento; alvos_adversario.test com alvo falso | — |
 
 ## 3. Adversário, combate e alvos
 
 | função | o que o jogador vê | onde | prova atual | lacuna |
 |---|---|---|---|---|
-| Adversário passivo | criatura provisória (cápsula) vagueia | sim [adversario](<../web/src/sim/adversario.ts>); [adversario.json](<../web/src/data/adversario.json>); main `makeAdvView` | alvos_adversario.test vagueia determinístico, não entra na água | modelo provisório |
+| Adversário passivo | criatura provisória (cápsula) vagueia | sim adversario; adversario.json; main `makeAdvView` | alvos_adversario.test vagueia determinístico, não entra na água | modelo provisório |
 | Hostil | opção HOSTIL: persegue; bote (círculo), esbarrão (faixa), cuspe (linha); amarelo ao preparar, pisca ao levar golpe, some ao esconder | sim adversario; apr overlays (áreas de perigo); HUD | alvos_adversario.test perseguição, semente, os três golpes acertam quem fica | cores e overlays sem teste; só age com o corpo na superfície |
 | Alvos e marca | árvores, POIs e adversário; caminho que termina em cima marca e golpeia; perseguição final | sim [alvos](<../web/src/sim/alvos.ts>), corpo; mundo_chunks `alvosDaJanela` | alvos_adversario.test; corpo.test "fim em cima marca", "perseguição final", "marca nasce durante o caminho"; mundo_chunks.test | `refazerAlvos` (mira limpa no shift) sem teste |
 | Batida e embalo | passar pelo adversário empurra e embala | sim corpo; `acoes.json` `batida`, `embalo` | corpo.test "travessia empurra", "empurrão embala", "marcação embala curto" | — |
@@ -153,15 +153,15 @@ verde não substitui aceite visual nem medição no aparelho.
 |---|---|---|---|---|
 | Manifest | instalável, tela cheia, retrato, ícones 192/512 | [manifest](<../web/public/manifest.webmanifest>) | sem teste | — |
 | Service worker | cópia offline completa por build; dados/modelo pela rede com reserva local; atualização após fechar as abas antigas | [sw.js](<../web/public/sw.js>), [carimbo](<../web/build/service_worker.ts>) | [hash/manifest](<../web/tests/service_worker_build.test.ts>); [PWA real](<../web/e2e/pwa.spec.mjs>) com fixture A→B, dados/modelo, offline e preservação de cache alheio | fixture PWA não valida a imagem do jogo; instalação real no aparelho ainda depende de revisão |
-| `jogo-chunks.html` | protótipo F5: lobo com setas/WASD | [jogo-chunks](<../web/jogo-chunks.html>), [andarilho](<../web/src/sim/mapa/andarilho.ts>) | [andarilho.test](<../web/tests/andarilho.test.ts>) | só no `pnpm dev`: o build publica apenas `index.html` |
-| `debug-mapa.html` | mapa 2D por bioma, setas e "terra" | [debug-mapa](<../web/debug-mapa.html>) | — | idem |
-| `terreno.html` | terreno 3D por chunk | [terreno](<../web/terreno.html>), mapa_view | mapa_view.test | idem |
-| `relevo.html` | prévia T1 do relevo contínuo: perfis `morros`/`referencia`, cor por bioma, altura ou inclinação, HUD com histogramas | [relevo](<../web/relevo.html>), [relevo_debug](<../web/src/relevo_debug.ts>), [niveis](<../web/src/sim/niveis.ts>), [relevo_chunk](<../web/src/sim/mapa/relevo_chunk.ts>) | [niveis.test](<../web/tests/niveis.test.ts>), [relevo_campo.test](<../web/tests/relevo_campo.test.ts>), [relevo_view.test](<../web/tests/relevo_view.test.ts>) | idem; sem aceite visual no aparelho |
+| `jogo-chunks.html` | protótipo F5: lobo com setas/WASD | jogo-chunks, [andarilho](<../web/src/sim/mapa/andarilho.ts>) | [andarilho.test](<../web/tests/andarilho.test.ts>) | só no `pnpm dev`: o build publica apenas `index.html` |
+| `debug-mapa.html` | mapa 2D por bioma, setas e "terra" | debug-mapa | — | idem |
+| `terreno.html` | terreno 3D por chunk | terreno, mapa_view | mapa_view.test | idem |
+| `relevo.html` | prévia T1 do relevo contínuo: perfis `morros`/`referencia`, cor por bioma, altura ou inclinação, HUD com histogramas | relevo, relevo_debug, [niveis](<../web/src/sim/niveis.ts>), [relevo_chunk](<../web/src/sim/mapa/relevo_chunk.ts>) | [niveis.test](<../web/tests/niveis.test.ts>), [relevo_campo.test](<../web/tests/relevo_campo.test.ts>), relevo_view.test | idem; sem aceite visual no aparelho |
 | Save versionado | nada (não ligado) | sim [save](<../web/src/sim/mapa/save.ts>) | [save.test](<../web/tests/save.test.ts>) ida e volta, versão futura recusada | ninguém grava nem lê: posição e escavações se perdem; só URL e preferências persistem |
 
 ## Módulos puros sem uso no jogo (preservar)
 
-[afinidade](<../web/src/sim/afinidade.ts>) ([afinidade.test](<../web/tests/afinidade.test.ts>)),
+afinidade (afinidade.test),
 save, [direcao](<../web/src/sim/direcao.ts>), [visibilidade](<../web/src/sim/visibilidade.ts>),
 `sim/camera3d` (exceto a distância mínima), fontes de habilidade do vento,
 rio/fontes da água, a classe `Controls` de controls.ts e os ajustes de

@@ -660,7 +660,7 @@ ou avisa — não se regenera um mundo diferente por baixo dos pés.
   pares de emenda, exaustivo 4×4, controle negativo, isolado × janela,
   determinismo, bordas do mundo, calibração, cotas globais, início do mundo e
   `Mundo` com origem.
-- [`web/debug-mapa.html`](../../web/debug-mapa.html) — prévia 2D (fora do build
+- `web/debug-mapa.html` — prévia 2D (fora do build
   de produção) com a grade de chunks e o botão **terra**.
 
 Medições da F1: **0,42 ms/chunk** e **31,2 ms/janela** (80×80). Calibração
@@ -680,15 +680,15 @@ A F2 fechou a **cena 3D de debug**:
 - [`web/src/sim/mapa/gerenciador.ts`](../../web/src/sim/mapa/gerenciador.ts) —
   janela ativa, `deslocamento` em células e `rebasear` (posição local −
   deslocamento × 32).
-- [`web/src/mapa_view.ts`](../../web/src/mapa_view.ts) — malha 81×81 (12.800
+- `web/src/mapa_view.ts` — malha 81×81 (12.800
   triângulos), textura 160×160 (2 texels/célula), mar, luz, névoa e câmera
   orbital.
-- [`web/terreno.html`](../../web/terreno.html) +
-  [`web/src/terreno_debug.ts`](../../web/src/terreno_debug.ts) — cena
+- `web/terreno.html` +
+  `web/src/terreno_debug.ts` — cena
   full-screen, setas/WASD andam de chunk em chunk, HUD com origem e biomas.
 - [`web/tests/gerenciador.test.ts`](../../web/tests/gerenciador.test.ts) — 15
   testes de janela, shift, rebase e limites; e
-  [`web/tests/mapa_view.test.ts`](../../web/tests/mapa_view.test.ts) — 2 testes
+  `web/tests/mapa_view.test.ts` — 2 testes
   da malha/textura sem WebGL (vértices, 12.800 triângulos, alturas 0..3,2, UV,
   RGBA opaca e oceano/terra distintos).
 
@@ -703,10 +703,10 @@ A F3 fechou a **vegetação e os POIs**:
   árvores, tufos e POIs puros por célula de mundo, com margem de 2 células,
   cinco espécies por bioma, clareira fixa no selo `inicioDoMundo` e POIs de
   grade de 128 em 128.
-- [`web/src/mapa_view.ts`](../../web/src/mapa_view.ts) — 8 draw calls novos:
+- `web/src/mapa_view.ts` — 8 draw calls novos:
   troncos, 5 copas (uma cor por espécie), grama e discos de POI; `yBase =
   nível × 0,4`.
-- [`web/src/debug_mapa.ts`](../../web/src/debug_mapa.ts) — sobreposição 2D:
+- `web/src/debug_mapa.ts` — sobreposição 2D:
   árvores como pontos, POIs como discos, anel branco no início.
 - [`web/tests/vegetacao_mapa.test.ts`](../../web/tests/vegetacao_mapa.test.ts)
   — 8 testes: determinismo, só terra, POIs, densidade floresta > planície,
@@ -726,7 +726,7 @@ debug + prévia 2D, não o jogo. A imagem de evidência é a prévia 2D
 
 A F4 fechou a **água, o save e a semente**:
 
-- [`web/src/mapa_view.ts`](../../web/src/mapa_view.ts) — textura do mar 80×80
+- `web/src/mapa_view.ts` — textura do mar 80×80
   por BFS de distância à terra: água rasa/funda, **espuma** na primeira célula
   de mar encostada na costa e **areia molhada** na praia vizinha.
 - [`web/src/sim/mapa/save.ts`](../../web/src/sim/mapa/save.ts) — save
@@ -750,8 +750,8 @@ continua paralela ao `main`.
 
 A F5 deu o **primeiro passo da integração**: uma fatia jogável separada.
 
-- [`web/jogo-chunks.html`](../../web/jogo-chunks.html) +
-  [`web/src/jogo_chunks.ts`](../../web/src/jogo_chunks.ts) — a janela
+- `web/jogo-chunks.html` +
+  `web/src/jogo_chunks.ts` — a janela
   procedural com o lobo, câmera de terceira pessoa, andar por setas/WASD ou
   botões, `Mundo` para colisão e `GerenciadorJanela` rebaseando o ator quando o
   chunk muda.

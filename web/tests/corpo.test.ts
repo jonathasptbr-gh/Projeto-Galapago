@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Adversario } from '../src/sim/adversario';
+import { Boneco } from './boneco';
 import { type Alvo, montar, sincronizar } from '../src/sim/alvos';
 import { Corpo, type Defs, type EfeitoTiro, type RegraTerreno } from '../src/sim/corpo';
 import { type ObjetoMapa, type Terrenos, Mundo, SUBSOLO, SUPERFICIE } from '../src/sim/mundo';
@@ -116,16 +116,15 @@ function efeitoTiro(c: Corpo): EfeitoTiro | null {
   return ef;
 }
 
-/** Adversário parado (só reage ao golpe) e o alvo que a lista de alvos usa. */
-function adv(lugar: Vec2): Adversario {
-  const a = new Adversario(3);
+/** Boneco parado (só reage ao golpe) e o alvo que a lista de alvos usa. */
+function adv(lugar: Vec2): Boneco {
+  const a = new Boneco();
   a.pos = { ...lugar };
-  a.velocidade = 0;
   return a;
 }
 
-function alvoAdv(a: Adversario, m: Mundo): Alvo {
-  // A lista de alvos vem de `Alvos.montar` (id "adversario:0", raio e dados).
+function alvoAdv(a: Boneco, m: Mundo): Alvo {
+  // A lista de alvos vem de `Alvos.montar` (id "reativo:0", raio e dados).
   return montar([], [a], m)[0];
 }
 
@@ -134,7 +133,7 @@ function rodarCom(
   c: Corpo,
   m: Mundo,
   alvos: Alvo[],
-  a: Adversario,
+  a: Boneco,
   segundos: number
 ): string[] {
   const evs: string[] = [];
@@ -629,7 +628,7 @@ describe('corpo', () => {
       'rota por cima'
     );
     const evs = rodarCom(c, m, alvos, a, 2.5);
-    checar(evs.includes('batida:adversario:0'), 'deu a batida ao passar');
+    checar(evs.includes('batida:reativo:0'), 'deu a batida ao passar');
     checar(a.pos.x > 155, 'empurrou o inimigo');
   });
 
@@ -643,9 +642,9 @@ describe('corpo', () => {
       'rota até o inimigo'
     );
     checar(c.finalizarRota(alvos).startsWith('ok'), 'marcou o alvo final');
-    igual(c.miraFinalId, 'adversario:0', 'marca no inimigo');
+    igual(c.miraFinalId, 'reativo:0', 'marca no inimigo');
     const evs = rodarCom(c, m, alvos, a, 4.0);
-    checar(evs.includes('golpe_final:adversario:0'), 'deu o golpe final');
+    checar(evs.includes('golpe_final:reativo:0'), 'deu o golpe final');
     checar(distance(a.pos, v2(200, 200)) > 5, 'o golpe empurrou');
   });
 
@@ -656,12 +655,12 @@ describe('corpo', () => {
     const alvos = [alvoAdv(a, m)];
     c.comandar({ acao: 'mover', pontos: [v2(200, 200)] }, m, alvos);
     c.finalizarRota(alvos);
-    igual(c.miraFinalId, 'adversario:0', 'marcou');
+    igual(c.miraFinalId, 'reativo:0', 'marcou');
     // ele ANDOU para longe antes de a criatura chegar
     a.pos = v2(300, 230);
     alvos[0].pos = a.pos;
     const evs = rodarCom(c, m, alvos, a, 4.0);
-    checar(evs.includes('golpe_final:adversario:0'), 'perseguiu e bateu');
+    checar(evs.includes('golpe_final:reativo:0'), 'perseguiu e bateu');
     checar(distance(c.pos, v2(300, 230)) < 120, 'foi atrás do alvo');
   });
 
@@ -1030,7 +1029,7 @@ describe('corpo', () => {
       'rota até o alvo'
     );
     c.finalizarRota(alvos);
-    igual(c.miraFinalId, 'adversario:0', 'marcou');
+    igual(c.miraFinalId, 'reativo:0', 'marcou');
     const toque = add(c.pos, v2(-150, 0)); // toque do lado OPOSTO ao alvo
     igual(
       c.comandar({ acao: 'tiro', alvo: toque }, m, alvos),
@@ -1044,7 +1043,7 @@ describe('corpo', () => {
     alvos[0].pos = a.pos;
     const evs = rodar(c, m, 0.21, alvos);
     checar(evs.includes('tiro:disparo'), 'disparou ao completar 0,5 s');
-    igual(c.miraFinalId, 'adversario:0', 'a marca FICA após o disparo');
+    igual(c.miraFinalId, 'reativo:0', 'a marca FICA após o disparo');
     const ef = efeitoTiro(c);
     checar(ef !== null, 'há um projétil');
     if (ef) {
@@ -1055,7 +1054,7 @@ describe('corpo', () => {
     }
     igual(c.comandar({ acao: 'tiro' }, m, alvos), 'recusado: recarga', 'recarga segura o 2º toque');
     const evs2 = rodarCom(c, m, alvos, a, 1.2);
-    checar(evs2.includes('acerto:adversario:0'), 'acertou o alvo');
+    checar(evs2.includes('acerto:reativo:0'), 'acertou o alvo');
   });
 
   /** A MARCA nasce DURANTE o caminho, quando a ponta do traço alcança o alvo. */
@@ -1067,7 +1066,7 @@ describe('corpo', () => {
       c.tracar([{ ...c.pos }, add(c.pos, v2(80, 0)), v2(200, 200)], m, true, alvos).startsWith('ok'),
       'traço'
     );
-    igual(c.miraFinalId, 'adversario:0', 'marcou durante o caminho');
+    igual(c.miraFinalId, 'reativo:0', 'marcou durante o caminho');
   });
 
   // ---------------------------------------------------------------- v0.11: sprint do segurar
@@ -1406,7 +1405,7 @@ describe('corpo', () => {
       c.tracar([{ ...c.pos }, v2(150, 48)], m, true, alvos).startsWith('ok'),
       'traço até o inimigo'
     );
-    igual(c.miraFinalId, 'adversario:0', 'marcou ao chegar nele');
+    igual(c.miraFinalId, 'reativo:0', 'marcou ao chegar nele');
     // ...e continua, sem soltar o dedo, até LONGE dele
     checar(
       c.tracar([{ ...c.pos }, v2(150, 48), v2(330, 48)], m, false, alvos).startsWith('ok'),
@@ -1414,8 +1413,8 @@ describe('corpo', () => {
     );
     igual(c.miraFinalId, '', 'a marca saiu quando a ponta se afastou');
     const evs = rodarCom(c, m, alvos, a, 5.0);
-    checar(evs.includes('batida:adversario:0'), 'deu a batida ao passar');
-    checar(!evs.includes('golpe_final:adversario:0'), 'NÃO voltou para o golpe final');
+    checar(evs.includes('batida:reativo:0'), 'deu a batida ao passar');
+    checar(!evs.includes('golpe_final:reativo:0'), 'NÃO voltou para o golpe final');
     checar(c.pos.x > 300, 'foi até o fim do caminho, sem voltar');
   });
 

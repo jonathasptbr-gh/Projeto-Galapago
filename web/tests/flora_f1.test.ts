@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { BASE_DA_F1, ESPECIES_F1, escolherArvoreF1, type EspecieF1 } from '../src/sim/mapa/flora_f1';
-import { perfilFloraDaBusca } from '../src/sim/mapa/semente';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import { planejarFlora, validarFlora, variantesDaEspecie, type FloraAsset } from '../src/flora_detalhada';
 import {
@@ -76,14 +75,6 @@ describe('F1 — perfil da vegetação', () => {
 
 describe('F1 — oficial no jogo', () => {
   const origem = origemDoSelo(semente);
-
-  it('a F1 é o padrão; só `?flora=antiga` volta à flora anterior', () => {
-    expect(perfilFloraDaBusca('?semente=42')).toBe('f1');
-    expect(perfilFloraDaBusca('')).toBe('f1');
-    expect(perfilFloraDaBusca('?flora=f1')).toBe('f1');
-    expect(perfilFloraDaBusca('?flora=qualquer')).toBe('f1');
-    expect(perfilFloraDaBusca('?semente=42&flora=antiga')).toBeUndefined();
-  });
 
   it('Worker e síncrono geram a mesma vegetação, nos dois perfis', () => {
     try {

@@ -25,7 +25,6 @@ export const MEIA_VAU = 0.9;
 export const CLAREIRA: Vec3 = { x: -12, y: 0, z: 6 };
 export const RAIO_CLAREIRA = 1.7;
 export const INICIO: Vec2 = { x: 0, y: -3.5 };
-export const ADVERSARIO: Vec2 = { x: 0, y: 3 };
 export const TRONCOS: [number, number, number, number][] = [
   [-4.7, 0.8, -0.45, 1],
   [2.5, -9.8, 0.9, 0.82],
@@ -211,24 +210,8 @@ export function celulasTronco(t: [number, number, number, number]): Vec2i[] {
   return out;
 }
 
-function livrePerto(celulas: string[], ocupadas: Set<string>, c: Vec2i): Vec2i {
-  for (let raio = 0; raio < 8; raio++) {
-    for (let dz = -raio; dz <= raio; dz++) {
-      for (let dx = -raio; dx <= raio; dx++) {
-        const q = { x: c.x + dx, y: c.y + dz };
-        if (q.x < 0 || q.y < 0 || q.x >= LARGURA || q.y >= ALTURA) continue;
-        if (ocupadas.has(`${q.x},${q.y}`)) continue;
-        const ch = celulas[q.y][q.x];
-        if (ch === ',' || ch === 'p' || ch === ':') return q;
-      }
-    }
-  }
-  return c;
-}
-
 export interface MapaNatureza extends MapaDados {
   inicio: [number, number];
-  adversarios: { celula: [number, number]; semente: number }[];
 }
 
 export function mundoDict(semente: number = SEMENTE): MapaNatureza {
@@ -256,14 +239,12 @@ export function mundoDict(semente: number = SEMENTE): MapaNatureza {
     }
   }
   const ini = celulaLocal(inicioLocal().x, inicioLocal().y);
-  const adv = livrePerto(celulas, ocupadas, celulaLocal(trilhaX(ADVERSARIO.y) + 2.5, ADVERSARIO.y));
   return {
     _leia: 'Gerado por sim/natureza.ts (mapa de testes NATUREZA); não editar à mão.',
     celula_px: 32,
     celulas,
     inicio: [ini.x, ini.y],
     objetos,
-    adversarios: [{ celula: [adv.x, adv.y], semente: 7 }],
   } as MapaNatureza;
 }
 

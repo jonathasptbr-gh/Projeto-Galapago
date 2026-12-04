@@ -7,7 +7,7 @@
  *   o mesmo ponto que a regra quantiza em `nivelDeJogo`. Assim o desenho e a
  *   regra concordam célula a célula, e a costa visual (curva de nível 0) passa
  *   entre as células de terra e de mar da regra.
- * - `referencia`/`morros` (T1): prévia `relevo.html`, com warp de domínio.
+ * - `referencia`/`morros` (T1): perfis de teste, com warp de domínio (a prévia saiu).
  *   `morros` não está no jogo (T4).
  *
  * Desde a G1 do habitat (2026-12-03) o mundo não tem borda nem mar: a faixa

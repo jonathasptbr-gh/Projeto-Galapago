@@ -25,7 +25,7 @@ export interface PedidoPreparo {
   chunks?: Array<[number, number]>;
   /** T6: selos de cratera/aterro já feitos (a thread principal soma os que vierem depois). */
   edicoes?: EdicaoRelevo[];
-  /** Perfil de flora (F1 oficial; ausente = `?flora=antiga`): o mesmo da thread principal. */
+  /** Perfil de flora (F1 oficial; ausente = flora-base): o mesmo da thread principal. */
   perfilFlora?: 'f1';
 }
 

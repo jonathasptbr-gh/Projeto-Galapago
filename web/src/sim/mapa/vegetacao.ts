@@ -358,7 +358,7 @@ export interface OpcoesVegetacao {
   semTufos?: boolean;
   /**
    * `f1`: espécies da F1 (o jogo usa; oficial desde 2026-12-04). Ausente: a
-   * flora anterior, byte a byte (prévias, testes e `?flora=antiga`). Só muda a
+   * flora anterior, byte a byte (testes). Só muda a
    * espécie; posição, colisão e contagem das árvores são as mesmas.
    */
   perfilFlora?: 'f1';

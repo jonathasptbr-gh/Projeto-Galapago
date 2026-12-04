@@ -15,7 +15,6 @@ describe('mapa NATUREZA', () => {
     const m = Mundo.criar(d, terrenos);
     expect(m.validar()).toEqual([]);
     expect(m.andavel({ x: d.inicio[0], y: d.inicio[1] }, SUPERFICIE)).toBe(true);
-    expect(m.andavel({ x: d.adversarios[0].celula[0], y: d.adversarios[0].celula[1] }, SUPERFICIE)).toBe(true);
   });
 
   it('é determinístico com a mesma semente', () => {

@@ -1,7 +1,8 @@
 import type { ObjetoMapa } from './mundo';
 import type { Vec2 } from './vec';
 
-export interface AdversarioAlvo {
+/** Alvo que reage ao golpe (criatura, boneco de teste): posição, raio e empurrão. */
+export interface AlvoReativo {
   pos: Vec2;
   raio: number;
   alvo_visivel?(): boolean;
@@ -15,14 +16,14 @@ export interface Alvo {
   pos: Vec2;
   raio: number;
   travavel: boolean;
-  dados: ObjetoMapa | AdversarioAlvo;
+  dados: ObjetoMapa | AlvoReativo;
 }
 
 export interface MundoCentro {
   centro(c: { x: number; y: number }): Vec2;
 }
 
-export function montar(objetos: ObjetoMapa[], adversarios: AdversarioAlvo[], mundo: MundoCentro): Alvo[] {
+export function montar(objetos: ObjetoMapa[], reativos: AlvoReativo[], mundo: MundoCentro): Alvo[] {
   const out: Alvo[] = [];
   for (const o of objetos) {
     const c = { x: o.celula[0], y: o.celula[1] };
@@ -32,14 +33,14 @@ export function montar(objetos: ObjetoMapa[], adversarios: AdversarioAlvo[], mun
       tipo: o.tipo ?? '',
       pos: { x: pos.x, y: pos.y + 6 },
       raio: 14,
-      travavel: o.tipo === 'arvore' || o.tipo === 'adversario',
+      travavel: o.tipo === 'arvore',
       dados: o,
     });
   }
-  adversarios.forEach((a, i) => {
+  reativos.forEach((a, i) => {
     out.push({
-      id: `adversario:${i}`,
-      tipo: 'adversario',
+      id: `reativo:${i}`,
+      tipo: 'reativo',
       pos: { ...a.pos },
       raio: a.raio,
       travavel: visivel(a),
@@ -49,13 +50,13 @@ export function montar(objetos: ObjetoMapa[], adversarios: AdversarioAlvo[], mun
   return out;
 }
 
-export function sincronizar(out: Alvo[], adversarios: AdversarioAlvo[]): void {
+export function sincronizar(out: Alvo[], reativos: AlvoReativo[]): void {
   let n = 0;
   for (const a of out) {
-    if (a.tipo === 'adversario') {
-      if (n < adversarios.length) {
-        a.pos = { ...adversarios[n].pos };
-        a.travavel = visivel(adversarios[n]);
+    if (a.tipo === 'reativo') {
+      if (n < reativos.length) {
+        a.pos = { ...reativos[n].pos };
+        a.travavel = visivel(reativos[n]);
         n++;
       }
     }
@@ -64,7 +65,7 @@ export function sincronizar(out: Alvo[], adversarios: AdversarioAlvo[]): void {
 
 function visivel(dados: unknown): boolean {
   if (!dados || typeof dados !== 'object') return false;
-  const d = dados as AdversarioAlvo;
+  const d = dados as AlvoReativo;
   if (typeof d.alvoVisivel === 'function') return d.alvoVisivel();
   if (typeof d.alvo_visivel === 'function') return d.alvo_visivel();
   return true;
@@ -81,14 +82,14 @@ export function posDe(out: Alvo[], id: string): Vec2 {
 export function empurrar(out: Alvo[], id: string, dir: Vec2, forca: number): boolean {
   const a = porId(out, id);
   if (!a || !reage(a)) return false;
-  const dados = a.dados as AdversarioAlvo;
+  const dados = a.dados as AlvoReativo;
   if (typeof dados.empurrar !== 'function') return false;
   dados.empurrar(dir, forca);
   return true;
 }
 
 export function reage(a: Alvo): boolean {
-  const dados = a.dados as AdversarioAlvo;
+  const dados = a.dados as AlvoReativo;
   if (!dados || typeof dados.empurrar !== 'function') return false;
   if (typeof dados.alvoVisivel === 'function') return dados.alvoVisivel();
   if (typeof dados.alvo_visivel === 'function') return dados.alvo_visivel();

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import type { Adversario, Perigo } from './sim/adversario';
 import type { Alvo } from './sim/alvos';
 import { porId } from './sim/alvos';
 import type { Corpo } from './sim/corpo';
@@ -9,19 +8,7 @@ type Local = (q: Vec2) => { x: number; z: number };
 type Ground = (q: Vec2) => number;
 
 const GOLD = 0xffe066;
-const RED = 0xff5a44;
 const BLUE = 0x59cfe0;
-
-function hazardMaterial(): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({
-    color: RED,
-    transparent: true,
-    opacity: 0.18,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-}
 
 export class Overlays {
   private readonly charge: THREE.Mesh;
@@ -29,8 +16,6 @@ export class Overlays {
   private readonly attack: THREE.Group;
   private readonly marks: THREE.Group[] = [];
   private readonly shots: THREE.Mesh[] = [];
-  private readonly hazards: THREE.Mesh[] = [];
-  private readonly advShots: THREE.Mesh[] = [];
 
   constructor(scene: THREE.Scene) {
     this.charge = new THREE.Mesh(
@@ -93,33 +78,9 @@ export class Overlays {
       scene.add(m);
       this.shots.push(m);
     }
-
-    for (let i = 0; i < 8; i++) {
-      const circle = new THREE.CircleGeometry(1, 28);
-      const plane = new THREE.PlaneGeometry(1, 1);
-      const m = new THREE.Mesh(circle, hazardMaterial());
-      m.userData.circle = circle;
-      m.userData.plane = plane;
-      m.rotation.x = -Math.PI / 2;
-      m.visible = false;
-      m.renderOrder = 2;
-      scene.add(m);
-      this.hazards.push(m);
-    }
-
-    for (let i = 0; i < 8; i++) {
-      const m = new THREE.Mesh(
-        new THREE.SphereGeometry(0.14, 10, 8),
-        new THREE.MeshBasicMaterial({ color: 0xe8c26a, transparent: true, opacity: 0.95 })
-      );
-      m.visible = false;
-      m.renderOrder = 5;
-      scene.add(m);
-      this.advShots.push(m);
-    }
   }
 
-  update(corpo: Corpo, adv: Adversario, alvos: Alvo[], time: number, local: Local, ground: Ground): void {
+  update(corpo: Corpo, alvos: Alvo[], time: number, local: Local, ground: Ground): void {
     const cl = local(corpo.pos);
     const cy = ground(corpo.pos) + 0.06;
     this.charge.visible = corpo.carregando();
@@ -175,48 +136,5 @@ export class Overlays {
       (m.material as THREE.MeshBasicMaterial).color.setHex(e.elemento === 'agua' ? BLUE : GOLD);
     }
     while (si < this.shots.length) this.shots[si++].visible = false;
-
-    let hi = 0;
-    for (const p of adv.perigos) {
-      if (hi >= this.hazards.length) break;
-      const m = this.hazards[hi++];
-      m.visible = true;
-      (m.material as THREE.MeshBasicMaterial).opacity = p.ativo ? 0.34 : 0.15 + 0.1 * (p.t / Math.max(0.001, p.preparo));
-      this.placeHazard(m, p, local, ground);
-    }
-    while (hi < this.hazards.length) this.hazards[hi++].visible = false;
-
-    let ai = 0;
-    for (const e of adv.efeitos) {
-      if (ai >= this.advShots.length) break;
-      const m = this.advShots[ai++];
-      const l = local(e.pos);
-      m.visible = true;
-      m.position.set(l.x, ground(e.pos) + 0.6, l.z);
-      m.scale.setScalar(Math.max(0.25, e.raio / 32));
-    }
-    while (ai < this.advShots.length) this.advShots[ai++].visible = false;
-  }
-
-  private placeHazard(m: THREE.Mesh, p: Perigo, local: Local, ground: Ground): void {
-    const l = local(p.pos);
-    const y = ground(p.pos) + 0.055;
-    if (p.forma === 'circulo') {
-      m.geometry = m.userData.circle as THREE.BufferGeometry;
-      m.rotation.set(-Math.PI / 2, 0, 0);
-      m.position.set(l.x, y, l.z);
-      m.scale.setScalar(Math.max(0.1, p.raio / 32));
-      return;
-    }
-    m.geometry = m.userData.plane as THREE.BufferGeometry;
-    m.rotation.set(-Math.PI / 2, 0, 0);
-    const len = p.forma === 'linha' ? p.alcance : p.alcance;
-    const wid = p.forma === 'linha' ? Math.max(0.3, p.largura / 32) : Math.max(0.3, p.largura / 32);
-    const dir = p.dir;
-    const cx = l.x + (dir.x * len) / 64;
-    const cz = l.z + (dir.y * len) / 64;
-    m.position.set(cx, y, cz);
-    m.rotation.y = -Math.atan2(dir.y, dir.x);
-    m.scale.set(Math.max(0.1, len / 32), Math.max(0.1, wid), 1);
   }
 }

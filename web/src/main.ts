@@ -11,8 +11,7 @@ import { atualizarOclusao } from './oclusao_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
 import { atualizarLuzDaAgua, criarPocas } from './agua_relevo_view';
 import { chover } from './sim/chuva_agua';
-import { Adversario } from './sim/adversario';
-import { type Alvo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
+import { type Alvo, montar as montarAlvos } from './sim/alvos';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
 import { traduzir } from './sim/comandos';
 import { fatorSensibilidade, Gestos, type EventoGesto, type GestoCancelado } from './sim/gestos';
@@ -33,11 +32,10 @@ import type { Superficie } from './sim/superficie';
 import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela } from './sim/mapa/gerenciador';
-import { origemDaBusca, perfilFloraDaBusca, sementeDaBusca } from './sim/mapa/semente';
+import { origemDaBusca, sementeDaBusca } from './sim/mapa/semente';
 import {
   alvosDaJanela,
   campoAguaDaJanela,
-  celulaAdversario,
   celulaInicial,
   construirCenaJanela,
   copasParaParticulas,
@@ -76,7 +74,6 @@ import {
 } from './sim/mapa/edicao_relevo';
 import { VERSAO_GERADOR, criarSave, parseSave, serializarSave } from './sim/mapa/save';
 import acoesJson from './data/acoes.json';
-import adversarioJson from './data/adversario.json';
 import gestosJson from './data/gestos.json';
 import ventoJson from './data/vento.json';
 import aguaJson from './data/agua.json';
@@ -106,15 +103,14 @@ const scene = new THREE.Scene();
 const pocas = criarPocas(scene);
 const rig = new CameraRig();
 const hud = new Hud({
-  onHostil: () => toggleHostil(),
   onPuloAuto: () => togglePuloAuto(),
   onCameraAuto: () => toggleCameraAuto(),
   onVelocidade: (v: number) => mudarVelocidade(v),
-  onParticulas: () => cicloParticulas(),
+  onHabilidades: () => toggleHabilidades(),
   onClimaForcado: () => cicloClima(),
   onRecord: () => gravarDados(),
   onCopy: () => copiarRegistro(),
-  onRelevo: (acao) => (acao === 'limpar' ? apagarEdicoesRelevo() : editarRelevo(acao)),
+  onApagarRelevo: () => apagarEdicoesRelevo(),
 });
 pipeline.setOutline(false);
 
@@ -144,7 +140,6 @@ let coordenador: CoordenadorJanela<ConteudoJanela> | null = null;
  */
 let origemMundo: Vec2 = { x: X0, y: Z0 };
 let corpo: Corpo | null = null;
-let adv: Adversario | null = null;
 let alvos: Alvo[] = [];
 let gestos: Gestos | null = null;
 let overlays: Overlays | null = null;
@@ -162,6 +157,12 @@ let fogo: Fogo | null = null;
 let fogoView: FogoView | null = null;
 let chuvaRecente = 0;
 const rngRaio = new Rng(0x5eed1234);
+/**
+ * Habilidades de TESTE (parado → água, tiro → cratera, corrida → fogo, pulo →
+ * vento): desligadas por padrão, ligadas nas opções (decisão do operador,
+ * 2026-12-04). O raio da tempestade seca continua: é do ambiente.
+ */
+let habilidadesTeste = localStorage.getItem('galapago-habilidades') === '1';
 /** Rajada do pulo (habilidade de teste): força, raio e duração das fontes. */
 const PULO_VENTO = { fontes: 6, anel: 1.2, forca: 1.1, raio: 2.6, duracao: 1.6 };
 let ultimoCarimbo: Vec2 | null = null;
@@ -170,8 +171,6 @@ const posAnterior: Vec2 = { x: 0, y: 0 };
 /** Velocidade da marcha suavizada (px/s): o passo fixo não cai todo quadro. */
 let velMarcha = 0;
 let pathView: PathView | null = null;
-let advView: THREE.Group | null = null;
-let advMat: THREE.MeshStandardMaterial | null = null;
 let last = performance.now();
 let acc = 0;
 let time = 0;
@@ -300,8 +299,8 @@ let climaForcado = 0;
 let opcoesClima: OpcaoForcar[] = [];
 let ceu: Ceu | null = null;
 let particulas: Particulas | null = null;
-let modoParticulas: ModoParticulas =
-  (localStorage.getItem('galapago-particulas') as ModoParticulas | null) ?? 'auto';
+/** Partículas sempre ligadas (decisão do operador, 2026-12-04). */
+const modoParticulas: ModoParticulas = 'ligado';
 let velocidade = Math.max(
   1,
   Math.min(1000, Number(localStorage.getItem('galapago-velocidade') ?? '1') || 1)
@@ -464,16 +463,6 @@ function snapshot(): string {
         miraFinalId: corpo.miraFinalId,
       }
     : null;
-  const enemy = adv
-    ? {
-        pos: [Number(adv.pos.x.toFixed(2)), Number(adv.pos.y.toFixed(2))],
-        hostil: adv.hostil,
-        estado: adv.estadoAtual(),
-        acao: adv.acaoAtual(),
-        preparando: adv.preparando(),
-        oculto: adv.oculto(),
-      }
-    : null;
   const camera = { altura: Number(rig.height.toFixed(2)), yaw: Number(rig.yaw.toFixed(3)) };
   const t = tempo?.estado() ?? null;
   const relogio = t
@@ -527,7 +516,6 @@ function snapshot(): string {
           }
         : null,
       corpo: body,
-      adversario: enemy,
       alvos: alvos.length,
       camera,
       cameraAuto,
@@ -652,9 +640,8 @@ function atualizarUrl(): void {
  * ponto continua no mesmo lugar e a câmera não pula.
  */
 function rebasearJanela(dx: number, dz: number): void {
-  if (!corpo || !adv) return;
+  if (!corpo) return;
   corpo.rebasear(dx * PX, dz * PX);
-  adv.rebasear(dx * PX, dz * PX);
   posAnterior.x -= dx * PX;
   posAnterior.y -= dz * PX;
   for (const p of gestoPontosMundo) {
@@ -730,7 +717,7 @@ function ambienteDoFogo(dt: number): AmbienteFogo {
 function atualizarFogo(dt: number): void {
   if (!fogo || !mundo || !corpo) return;
   const amb = ambienteDoFogo(dt);
-  if (corpo.correndo() && !corpo.noAr() && corpo.camada === 'superficie') {
+  if (habilidadesTeste && corpo.correndo() && !corpo.noAr() && corpo.camada === 'superficie') {
     fogo.acender(mundo.celulaDe(corpo.pos), amb, agua ?? undefined);
   }
   const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dt, fogo.largura, fogo.altura);
@@ -741,10 +728,10 @@ function atualizarFogo(dt: number): void {
 
 /** Alvos da janela nova; a mira que saiu da janela é limpa. */
 function refazerAlvos(nova: MapaGerado, vegetacao: VegetacaoMapa): void {
-  if (!corpo || !adv || !mundo) return;
+  if (!corpo || !mundo) return;
   alvos = montarAlvos(
     alvosDaJanela(nova.origem, vegetacao, nova.largura, nova.altura),
-    [adv],
+    [],
     mundo
   );
   const mirado = corpo.miraFinalId;
@@ -968,15 +955,15 @@ function atualizarPrefetch(): void {
  * borda da `Mundo`, reconstrução síncrona (ver `coordenador_janela`).
  */
 function atualizarJanela(): void {
-  if (!gerente || !corpo || !adv || !world) return;
+  if (!gerente || !corpo || !world) return;
   if (!mapaJanela) return;
   coordenador?.atualizarJanela();
 }
 
-function toggleHostil(): void {
-  if (!adv) return;
-  adv.definirHostil(!adv.hostil);
-  hud.setHostil(adv.hostil);
+function toggleHabilidades(): void {
+  habilidadesTeste = !habilidadesTeste;
+  localStorage.setItem('galapago-habilidades', habilidadesTeste ? '1' : '0');
+  hud.setHabilidades(habilidadesTeste);
 }
 
 function togglePuloAuto(): void {
@@ -1024,15 +1011,6 @@ function atualizarHudTempo(): void {
     const c = clima.atualizar(e);
     hud.setClima(`${c.rotulo} · ${Math.round(c.temperatura)}°C`);
   }
-}
-
-function cicloParticulas(): void {
-  const ordem: ModoParticulas[] = ['auto', 'ligado', 'desligado'];
-  const proximo = ordem[(ordem.indexOf(modoParticulas) + 1) % ordem.length];
-  modoParticulas = proximo;
-  particulas?.definirModo(proximo);
-  localStorage.setItem('galapago-particulas', proximo);
-  hud.setParticulas(proximo);
 }
 
 function mudarVelocidade(v: number): void {
@@ -1102,25 +1080,8 @@ function resize(): void {
   pipeline.resize(window.innerWidth, window.innerHeight);
 }
 
-function makeAdvView(): THREE.Group {
-  const g = new THREE.Group();
-  advMat = new THREE.MeshStandardMaterial({ color: '#b65b4a', roughness: 0.6, metalness: 0.05 });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.42, 6, 12), advMat);
-  body.position.y = 0.55;
-  body.castShadow = true;
-  body.receiveShadow = true;
-  g.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), advMat);
-  head.position.y = 1.0;
-  head.position.z = -0.08;
-  head.castShadow = true;
-  g.add(head);
-  scene.add(g);
-  return g;
-}
-
 function syncViews(dt: number): void {
-  if (!world || !mundo || !corpo || !adv || !advView) return;
+  if (!world || !mundo || !corpo) return;
   const local = localDe(corpo.pos);
   const chaoY = alturaCorpoEm({ x: local.x, z: local.y });
   const y = chaoY + corpo.z / PX;
@@ -1154,15 +1115,6 @@ function syncViews(dt: number): void {
     andando && !corpo.ataque && !corpo.noAr() ? velMarcha / Math.max(nominal, 1) : 1
   );
   world.wolf.mixer.update(dt);
-
-  const al = localDe(adv.pos);
-  advView.position.set(al.x, alturaCorpoEm({ x: al.x, z: al.y }) - 0.08, al.y);
-  advView.visible = !adv.oculto();
-  if (advMat) {
-    advMat.color.set(adv.hostil ? '#c94f3d' : '#b65b4a');
-    if (adv.piscando()) advMat.color.set('#f5e6d0');
-    if (adv.preparando()) advMat.color.set('#ffd36a');
-  }
 
   // Eixo da câmera: no animal, mas ADIANTADO ao longo do caminho conforme o
   // trecho que falta. Caminhos longos mostram o destino; a mola abaixo evita
@@ -1225,7 +1177,7 @@ function loop(now: number): void {
   const dt = Math.min(0.1, Math.max(0.0001, intervalo / 1000));
   last = now;
   time += dt;
-  if (!mundo || !corpo || !adv || !world) {
+  if (!mundo || !corpo || !world) {
     pipeline.render(scene, rig.camera);
     return;
   }
@@ -1236,8 +1188,6 @@ function loop(now: number): void {
   acc += dtSim;
   while (acc >= FIXED) {
     corpo.passo(FIXED, mundo, alvos);
-    adv.passo(FIXED, mundo, corpo.camada === 'superficie' ? corpo : null);
-    sincronizarAlvos(alvos, [adv]);
     acc -= FIXED;
   }
   // O streaming vem DEPOIS do passo (o corpo já se moveu) e ANTES dos efeitos
@@ -1250,15 +1200,14 @@ function loop(now: number): void {
   cenaJanela?.processarDescarte(2);
   atualizarPrefetch();
   // Pulo → vento (habilidade de TESTE do P27): a rajada nasce na decolagem.
-  if (corpo.drenarEventos().includes('pulo:on')) ventoDoPulo();
-  adv.drenarEventos();
+  if (corpo.drenarEventos().includes('pulo:on') && habilidadesTeste) ventoDoPulo();
   // O tiro abre a cratera no ponto de IMPACTO (alvo vivo ou fim da rota).
   // A posição vem rebaseada após o shift acima, como a água do corpo.
   for (const p of corpo.drenarImpactos()) {
-    editarRelevo('cratera', { x: origemMundo.x + p.x / PX, z: origemMundo.y + p.y / PX });
+    if (habilidadesTeste) editarRelevo('cratera', { x: origemMundo.x + p.x / PX, z: origemMundo.y + p.y / PX });
   }
   for (const d of corpo.drenarDepositos()) {
-    agua?.adicionarAgua(mundo.celulaDe(d.pos), d.volume, d.raio);
+    if (habilidadesTeste) agua?.adicionarAgua(mundo.celulaDe(d.pos), d.volume, d.raio);
   }
   aguaAcc = Math.min(aguaAcc + dt, 1 / 10);
   let passosAgua = 0;
@@ -1329,7 +1278,7 @@ function loop(now: number): void {
     world.grama?.atualizar(et.estacao, climaAgora);
   }
   pathView?.rotateMarker(time);
-  overlays?.update(corpo, adv, alvos, time, paraCena, (q) => alturaChaoEm(paraCena(q)));
+  overlays?.update(corpo, alvos, time, paraCena, (q) => alturaChaoEm(paraCena(q)));
   vento?.avancar(dt);
   if (vento && world) {
     // O clima escala a base do campo; as fontes de habilidade somam por cima.
@@ -1413,13 +1362,6 @@ function loop(now: number): void {
       autonomia: corpo.autonomia,
       noAr: corpo.noAr(),
       habilidade: corpo.habilidadeAtiva(),
-    }, {
-      estado: adv.estadoAtual(),
-      acao: adv.acaoAtual(),
-      preparando: adv.preparando(),
-      progresso: adv.progressoPreparo(),
-      oculto: adv.oculto(),
-      hostil: adv.hostil,
     });
     */
   }
@@ -1559,12 +1501,11 @@ function ligarEntradas(): void {
 /**
  * Sistemas que NÃO dependem da cena: clima, céu, partículas, vento, HUD, gestos,
  * overlays e o laço. O boot da janela procedural entrega `world`, `mundo`,
- * `corpo`, `adv`, `alvos` e `superficie`; daqui para frente é o jogo.
+ * `corpo`, `alvos` e `superficie`; daqui para frente é o jogo.
  */
 function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: number }[]): void {
-  if (!world || !mundo || !corpo || !adv) return;
+  if (!world || !mundo || !corpo) return;
   gestos = new Gestos(gestosJson.limiares as never);
-  advView = makeAdvView();
   overlays = new Overlays(scene);
   pathView = new PathView(scene);
   world.path.mesh.visible = false;
@@ -1591,11 +1532,10 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   particulas.definirModo(modoParticulas);
   vento = new Vento(ventoJson as never);
 
-  hud.setHostil(adv.hostil);
   hud.setPuloAuto(corpo.puloAuto);
   hud.setCameraAuto(cameraAuto);
   hud.setVelocidade(velocidade);
-  hud.setParticulas(modoParticulas);
+  hud.setHabilidades(habilidadesTeste);
   hud.setClimaForcado(null);
   const inicial = tempo.estado();
   hud.setRelogio(`${formatarHora(inicial.hora)} · ${inicial.nomeEstacao}`, inicial.nomeFaseLua);
@@ -1609,9 +1549,12 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     corpo,
     world,
     rig,
-    adv,
     pathView,
     tempo,
+    definirHabilidades: (on: boolean) => {
+      habilidadesTeste = on;
+      hud.setHabilidades(on);
+    },
     clima,
     ceu,
     particulas,
@@ -1693,9 +1636,9 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
 async function bootJanela(): Promise<void> {
   const semente = sementeDaBusca(location.search);
   const origemUrl = origemDaBusca(location.search);
-  // Flora F1 (oficial; `?flora=antiga` para comparar), antes da primeira vegetação
+  // Flora F1 (oficial), antes da primeira vegetação
   // — boot, Worker e fallback síncrono leem o mesmo perfil.
-  definirPerfilFlora(perfilFloraDaBusca(location.search));
+  definirPerfilFlora('f1');
   gerente = new GerenciadorJanela(...(origemUrl ?? origemDoSelo(semente)), semente);
   mapaJanela = gerente.mapa;
   origemMundo = { x: mapaJanela.origem[0], y: mapaJanela.origem[1] };
@@ -1711,15 +1654,9 @@ async function bootJanela(): Promise<void> {
   const celula = celulaInicial(mapaJanela, mundo, semente);
   corpo.pos = { ...mundo.centro(celula) };
 
-  adv = new Adversario(
-    7,
-    { x: 0, y: 0, w: mapaJanela.largura * PX, h: mapaJanela.altura * PX },
-    adversarioJson as never
-  );
-  adv.pos = mundo.centro(celulaAdversario(mapaJanela, mundo, celula, vegetacao));
   alvos = montarAlvos(
     alvosDaJanela(mapaJanela.origem, vegetacao, mapaJanela.largura, mapaJanela.altura),
-    [adv],
+    [],
     mundo
   );
 
