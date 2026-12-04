@@ -15,6 +15,8 @@ import { SEMENTE_MUNDO, TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { chunkDeCelula } from '../src/sim/mapa/chunk';
 import {
   RAIO_SOLTURA,
+  FAIXA_AGUA,
+  pesoAguaEditavel,
   SELO_RELEVO,
   aplicarEdicoes,
   trechoSolto,
@@ -24,6 +26,7 @@ import { gerarJanela, type MapaGerado } from '../src/sim/mapa/janela';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { geometriaAguaInterior } from '../src/terreno_relevo_view';
+import { geometriaPocas } from '../src/agua_relevo_view';
 
 const S = SEMENTE_MUNDO;
 const VIZ = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
@@ -173,6 +176,48 @@ describe('rio interativo — o trecho em volta do selo é água da grade', () =>
     expect([...vivaAgua.rios.keys()].sort()).toEqual([...novaAgua.rios.keys()].sort());
     expect([...vivaAgua.alimentadores].sort()).toEqual([...novaAgua.alimentadores].sort());
     expect(Array.from(vivaAgua.chao)).toEqual(Array.from(novaAgua.chao));
+  });
+
+  it('o recorte visual é contínuo nas duas margens da faixa, sem mudar a física', () => {
+    const selo = { x: 0, z: 0, ...SELO_RELEVO.cratera };
+    expect(pesoAguaEditavel([selo], 0, 0)).toBe(1);
+    expect(pesoAguaEditavel([selo], RAIO_SOLTURA, 0)).toBeCloseTo(0.5);
+    expect(pesoAguaEditavel([selo], RAIO_SOLTURA + FAIXA_AGUA, 0)).toBe(0);
+    expect(pesoAguaEditavel([selo], RAIO_SOLTURA - FAIXA_AGUA, 0)).toBe(1);
+    expect(pesoAguaEditavel([], RAIO_SOLTURA, 0)).toBe(0);
+    expect(trechoSolto([selo], RAIO_SOLTURA, 0)).toBe(false);
+  });
+
+  it('as lâminas fixa e editável compartilham nível e cobertura na costura', () => {
+    const mapa = janela();
+    const { rio } = trechoDeRio(mapa, true);
+    const [wx, wz] = mundo(mapa, rio);
+    const selo = { x: wx, z: wz, ...SELO_RELEVO.cratera };
+    aplicarEdicoes(mapa.relevo!, [selo]);
+    const agua = campoAguaDaJanela(mapa, aguaJson);
+    const { cx, cz } = chunkDeCelula(Math.floor(wx), Math.floor(wz));
+    const c = gerarChunkRelevo(cx, cz, S, 'jogo', { fonte: mapa.relevo });
+    const fixa = geometriaAguaInterior(c, (x, z) => pesoAguaEditavel([selo], x, z))!;
+    const movel = geometriaPocas(agua, mapa);
+    const pontos = new Map<string, { y: number; a: number }>();
+    const posM = movel.getAttribute('position'), corM = movel.getAttribute('color');
+    for (let i = 0; i < posM.count; i++) {
+      pontos.set(`${posM.getX(i)},${posM.getZ(i)}`, { y: posM.getY(i), a: corM.getW(i) });
+    }
+    const posF = fixa.getAttribute('position'), corF = fixa.getAttribute('color');
+    let pares = 0;
+    for (let i = 0; i < posF.count; i++) {
+      const x = posF.getX(i), z = posF.getZ(i);
+      const p = pontos.get(`${x},${z}`);
+      if (!p || p.a < 0.05 || corF.getW(i) < 0.05) continue;
+      if (Math.hypot(x - wx, z - wz) < RAIO_SOLTURA - 0.6 ||
+          Math.hypot(x - wx, z - wz) > RAIO_SOLTURA + 0.6) continue;
+      expect(Math.abs(posF.getY(i) - p.y)).toBeLessThan(0.08);
+      expect(corF.getW(i) + p.a).toBeLessThanOrEqual(1.05);
+      pares++;
+    }
+    expect(pares).toBeGreaterThan(1);
+    fixa.dispose(); movel.dispose();
   });
 
   it('a malha fixa esconde o trecho solto (a lâmina da grade o desenha)', () => {

@@ -108,6 +108,21 @@ export function aplicarEdicoes(campo: CampoEditavel, edicoes: readonly EdicaoRel
  * represa. Fora dele o rio continua fixo (barato); a fronteira alimenta.
  */
 export const RAIO_SOLTURA = 8;
+/** Faixa de mistura visual entre a água fixa e a editável, em células de mundo. */
+export const FAIXA_AGUA = 1.5;
+
+/** Peso contínuo da lâmina editável: 1 dentro, 0 fora, igual em todos os chunks. */
+export function pesoAguaEditavel(selos: readonly EdicaoRelevo[], x: number, z: number): number {
+  let peso = 0;
+  for (const e of selos) {
+    const d2 = (x - e.x) ** 2 + (z - e.z) ** 2;
+    if (d2 >= (RAIO_SOLTURA + FAIXA_AGUA) ** 2) continue;
+    if (d2 <= (RAIO_SOLTURA - FAIXA_AGUA) ** 2) return 1;
+    const t = (RAIO_SOLTURA + FAIXA_AGUA - Math.sqrt(d2)) / (2 * FAIXA_AGUA);
+    peso = Math.max(peso, t * t * (3 - 2 * t));
+  }
+  return peso;
+}
 
 /** O ponto está no trecho solto de algum selo? */
 export function trechoSolto(selos: readonly EdicaoRelevo[], x: number, z: number): boolean {

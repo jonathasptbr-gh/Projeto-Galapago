@@ -9,7 +9,7 @@ import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
 import { atualizarOclusao } from './oclusao_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
-import { criarPocas } from './agua_relevo_view';
+import { atualizarLuzDaAgua, criarPocas } from './agua_relevo_view';
 import { chover } from './sim/chuva_agua';
 import { Adversario } from './sim/adversario';
 import { type Alvo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
@@ -1275,6 +1275,10 @@ function loop(now: number): void {
     world.nuvens.uNuvemOff.value.y = (world.nuvens.uNuvemOff.value.y + world.wind.dir.value.y * passo) % 1000;
   }
   world.waterUniforms.uTime.value = time;
+  if (ceu) {
+    const corCeu = scene.fog instanceof THREE.Fog ? scene.fog.color : ceu.luzCena;
+    atualizarLuzDaAgua(time, ceu.luzCena, world.sunDir, corCeu, rig.camera.position);
+  }
   if (world.waterUniforms.uNeblina && world.waterUniforms.uNeblinaCor) {
     world.waterUniforms.uNeblina.value = climaAgora?.neblina ?? 0;
     const cena = world.group.parent;

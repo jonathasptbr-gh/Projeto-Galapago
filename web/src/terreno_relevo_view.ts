@@ -216,13 +216,13 @@ const PROF_LAGO_CHEIA = 0.18;
  * chão e o triângulo virava uma rampa cortada em linha reta; agora a margem é
  * a interseção do plano com o relevo, e a cobertura (alfa = cobertura 0..1,
  * ver `materialAguaRasa`) esmaece com a profundidade até zero na beira.
- * O trecho `solto` (rio interativo) fica de fora: quem o desenha é a lâmina
- * da água de grade (`agua_relevo_view`).
+ * O trecho `solto` (rio interativo) esmaece numa faixa compartilhada com a
+ * lâmina da grade (`agua_relevo_view`); ambas mantêm o mesmo nível na divisa.
  */
 export function geometriaAguaInterior(
   c: ChunkRelevo,
-  /** Rio interativo: pontos de mundo cujo rio/lago é água da grade (não fixa). */
-  solto?: (x: number, z: number) => boolean,
+  /** Peso visual da água editável (0..1); aceita boolean nos testes legados. */
+  solto?: (x: number, z: number) => number | boolean,
 ): THREE.BufferGeometry | null {
   if (!aguaPodeTocarArea(c.campo.origem[0], c.campo.origem[1], c.campo.largura, c.campo.altura, c.semente)) return null;
   const r = c.campo.resolucao;
@@ -233,7 +233,6 @@ export function geometriaAguaInterior(
   let algum = false;
   for (let z = -1; z <= nz + 1; z++) for (let x = -1; x <= nx + 1; x++) {
     const wx = (c.campo.origem[0] * r + x) / r, wz = (c.campo.origem[1] * r + z) / r;
-    if (solto?.(wx, wz)) continue;
     const agua = aguaFixaEm(wx, wz, c.semente);
     if (!agua) continue;
     nivelH[(z + 1) * ladoH + x + 1] = agua.nivel;
@@ -269,12 +268,16 @@ export function geometriaAguaInterior(
     const d = Math.max(0, nivel - h);
     cor.copy(rasa).lerp(funda, Math.min(1, d / 0.6));
     const t = Math.min(1, d / PROF_LAGO_CHEIA);
-    cores.set([cor.r, cor.g, cor.b, t * t * (3 - 2 * t)], i * 4);
+    const visual = solto?.(wx, wz) ?? 0;
+    const peso = typeof visual === 'boolean' ? Number(visual) : Math.min(1, Math.max(0, visual));
+    cores.set([cor.r, cor.g, cor.b, t * t * (3 - 2 * t) * (1 - peso)], i * 4);
   }
   for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
     const a = z * lado + x, b = a + 1, s = a + lado, d = s + 1;
-    if (molhado[a] || molhado[d] || molhado[b]) indices.push(a, d, b);
-    if (molhado[a] || molhado[s] || molhado[d]) indices.push(a, s, d);
+    if ((molhado[a] || molhado[d] || molhado[b]) &&
+        (cores[a * 4 + 3] + cores[d * 4 + 3] + cores[b * 4 + 3] > 0)) indices.push(a, d, b);
+    if ((molhado[a] || molhado[s] || molhado[d]) &&
+        (cores[a * 4 + 3] + cores[s * 4 + 3] + cores[d * 4 + 3] > 0)) indices.push(a, s, d);
   }
   if (!indices.length) return null;
   const geo = new THREE.BufferGeometry();

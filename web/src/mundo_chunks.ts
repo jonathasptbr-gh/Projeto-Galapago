@@ -80,6 +80,8 @@ import { gerarChunkRelevo, LADO_REGIAO_PESOS } from './sim/mapa/relevo_chunk';
 import {
   celulasDoSelo,
   RAIO_SOLTURA,
+  FAIXA_AGUA,
+  pesoAguaEditavel,
   crateras,
   edicoesTocamChunk,
   trechoSolto,
@@ -479,11 +481,11 @@ export function superficieDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa): 
 }
 
 /**
- * Campo de água da janela (poças dos tiros e o mar como sorvedouro).
+ * Campo de água da janela (rio, lago, chuva e emissão do corpo).
  *
- * O DESENHO da água é o plano do mar; o campo continua existindo para a regra
- * dos depósitos de água não sumir da sim (o `main` o avança e despeja). Célula
- * de mar é fixa, então a água de terra escoa para a costa em vez de atravessar.
+ * O rio/lago fixo vira água comum nas zonas editáveis; o restante funciona
+ * como fronteira. O campo guarda níveis e vazão da simulação, e as duas malhas
+ * compartilham a mesma faixa visual sem alterar a hidráulica.
  */
 export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}): Agua {
   const agua = new Agua(mapa.largura, mapa.altura, cfg);
@@ -1090,11 +1092,11 @@ export async function construirCenaJanela(
         // Rio interativo: o trecho em volta dos selos é desenhado pela lâmina
         // da água de grade, não por esta malha fixa.
         const selosPerto = edicoesRelevo().filter((e) =>
-          seloTocaArea({ ...e, raio: RAIO_SOLTURA }, x0, z0, TAMANHO_CHUNK, TAMANHO_CHUNK),
+          seloTocaArea({ ...e, raio: RAIO_SOLTURA + FAIXA_AGUA }, x0, z0, TAMANHO_CHUNK, TAMANHO_CHUNK),
         );
         const geoAgua = geometriaAguaInterior(
           relevoChunk,
-          selosPerto.length ? (x, z) => trechoSolto(selosPerto, x, z) : undefined,
+          selosPerto.length ? (x, z) => pesoAguaEditavel(selosPerto, x, z) : undefined,
         );
         if (geoAgua) {
           aguaInterior = new THREE.Mesh(geoAgua, matAguaInterior);

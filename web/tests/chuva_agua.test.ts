@@ -4,7 +4,7 @@ import { Agua } from '../src/sim/agua';
 import { AMOSTRAS_CHUVA, LADO_CHUVA, VAZAO_CHUVA, chover } from '../src/sim/chuva_agua';
 import { chaoDaCelula, criarCampoNiveis } from '../src/sim/niveis';
 import type { MapaGerado } from '../src/sim/mapa/janela';
-import { criarPocas, geometriaPocas, materialAguaRasa } from '../src/agua_relevo_view';
+import { atualizarLuzDaAgua, criarPocas, geometriaPocas, materialAguaRasa } from '../src/agua_relevo_view';
 
 describe('T5 — chuva, encosta e poça visível', () => {
   it('cobre a área uma vez por ciclo, sem sorteio, conservando a chuva sem evaporação', () => {
@@ -110,17 +110,34 @@ describe('T5 — chuva, encosta e poça visível', () => {
   it('o material recorta a borda pela cobertura com ruído de mundo', () => {
     const mat = materialAguaRasa();
     const shader = {
-      vertexShader: '#include <common>\n#include <begin_vertex>',
-      fragmentShader: '#include <common>\n#include <color_fragment>',
-      uniforms: {},
+      vertexShader: THREE.ShaderLib.lambert.vertexShader,
+      fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
+      uniforms: {} as Record<string, { value: unknown }>,
     };
     mat.onBeforeCompile(shader as never, undefined as never);
-    expect(shader.vertexShader).toContain('vAguaXZ = (modelMatrix');
+    expect(shader.vertexShader).toContain('vAguaMundo = (modelMatrix');
+    expect(shader.vertexShader).toContain('vAguaXZ = vAguaMundo.xz;');
     expect(shader.fragmentShader).toContain('float cobertura = diffuseColor.a;');
     expect(shader.fragmentShader).toContain('aguaRuido(vAguaXZ');
+    expect(shader.fragmentShader).toContain('float contato = smoothstep');
+    expect(shader.fragmentShader).toContain('vec3 vistaAgua = normalize');
+    expect(shader.fragmentShader).toContain('float reflexoSol = pow');
+    const outro = materialAguaRasa();
+    const shaderFixo = {
+      vertexShader: THREE.ShaderLib.lambert.vertexShader,
+      fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
+      uniforms: {} as Record<string, { value: unknown }>,
+    };
+    outro.onBeforeCompile(shaderFixo as never, undefined as never);
+    atualizarLuzDaAgua(2, new THREE.Color('#8a98aa'), new THREE.Vector3(0, 1, 0),
+      new THREE.Color('#709ac7'), new THREE.Vector3(0, 30, 0));
+    expect(shader.uniforms.uAguaTempo).toBe(shaderFixo.uniforms.uAguaTempo);
+    expect(shader.uniforms.uAguaTempo.value).toBe(2);
+    expect(shader.uniforms.uAguaCeu.value).toEqual(new THREE.Color('#709ac7'));
     expect(mat.vertexColors).toBe(true);
     expect(mat.transparent).toBe(true);
     mat.dispose();
+    outro.dispose();
   });
 
   it('a criação e o descarte da lâmina da janela', () => {

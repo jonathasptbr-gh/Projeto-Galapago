@@ -202,6 +202,16 @@ não de faixas de altura.
   selo de teste (raio 3) cobre só o miolo do leito, então a água contorna um
   aterro sozinho; a água atrás da represa sobe no máximo até o nível do rio
   fixo de montante (o rio de fora do trecho não sente a represa).
+- **Superfície e costura da água (2026-12-04, pedido do operador):** entre a
+  malha fixa e a lâmina editável há uma faixa suave de 3 células, centrada no
+  raio hidráulico de 8: as duas malhas usam a mesma função de peso global e
+  compartilham amostras de nível nas células de borda. O recorte binário que
+  fazia retângulos foi substituído sem alterar o que a grade hidráulica solta
+  nem a vazão da fronteira. O material compartilhado ganha reflexo aproximado
+  do céu/luminar e brilhos leves animados por tempo real, micro-ondulação apenas
+  no normal do reflexo (não desloca a altura física) e uma faixa móvel sutil
+  de contato na margem orgânica. Sem textura/reflexo de tela extra; GPU e
+  desempenho/qualidade no aparelho ainda exigem aceite visual do operador.
 - **Vau (2026-12-04, pedido do operador):** rio e lago do mundo procedural são
   andáveis (a legenda dos mapas de teste antigos não muda; fora da janela
   continua bloqueado). A marcha cai com a profundidade da água de grade
