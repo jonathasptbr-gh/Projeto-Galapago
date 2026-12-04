@@ -287,8 +287,14 @@
     apagam; vento empurra e, forte, apaga foco pequeno; aceiro por falta de
     combustível; rebrota em sucessão pela estação; continuidade na troca de
     janela. Medido (Node): frente ~1 célula/s no campo seco, ~1,2 com vento
-    0,6, ~0,5 na mata. **Falta:** ligar ao jogo (rastro da corrida, raio,
-    fichas da janela, água e clima reais), o visual e o pulo → vento.
+    0,6, ~0,5 na mata. **Ligado ao jogo (2026-12-04):** fichas da janela
+    (`sim/fogo_janela.ts`, cratera/aterro viram aceiro), corrida rápida →
+    rastro, raio da tempestade seca, água de grade, chuva, neve, estação e o
+    vento por célula; **pulo → vento** (anel de rajadas na decolagem); visual
+    de teste em `web/src/fogo_view.ts` (chão queimado, até 48 chamas perto
+    da câmera, copa que some e tronco carbonizado). **Falta:** aceite no
+    aparelho (visual e FPS), fumaça, guardar a queimada (G4) e o efeito na
+    fauna.
 
 ## P29 — Modelo do lobo/cão: o Wolf.glb é o melhor disponível?
 

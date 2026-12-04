@@ -25,6 +25,10 @@ import { distanciaMinimaCameraAuto, pitchSemOclusao } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
+import { type AmbienteFogo, type Fogo, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
+import { aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
+import { Rng } from './sim/rng';
+import { criarFogoView, type FogoView } from './fogo_view';
 import type { Superficie } from './sim/superficie';
 import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
@@ -74,6 +78,7 @@ import adversarioJson from './data/adversario.json';
 import gestosJson from './data/gestos.json';
 import ventoJson from './data/vento.json';
 import aguaJson from './data/agua.json';
+import fogoJson from './data/fogo.json';
 import calendarioJson from './data/calendario.json';
 import climaJson from './data/clima.json';
 import particulasJson from './data/particulas.json';
@@ -147,6 +152,16 @@ let aguaAcc = 0;
 let passoChuva = 0;
 let superficie: Superficie | null = null;
 let superficieAcc = 0;
+/**
+ * FOGO de grade (P27, 2026-12-04): a grade da janela, o desenho de teste e o
+ * estado das habilidades de TESTE (corrida → rastro de fogo, pulo → vento).
+ */
+let fogo: Fogo | null = null;
+let fogoView: FogoView | null = null;
+let chuvaRecente = 0;
+const rngRaio = new Rng(0x5eed1234);
+/** Rajada do pulo (habilidade de teste): força, raio e duração das fontes. */
+const PULO_VENTO = { fontes: 6, anel: 1.2, forca: 1.1, raio: 2.6, duracao: 1.6 };
 let ultimoCarimbo: Vec2 | null = null;
 /** Posição da criatura no quadro anterior: mede a velocidade real da marcha. */
 const posAnterior: Vec2 = { x: 0, y: 0 };
@@ -649,6 +664,79 @@ function rebasearJanela(dx: number, dz: number): void {
   ultimoCarimbo = null;
 }
 
+/**
+ * Fogo da janela nova: fichas do mapa/vegetação/selos e, onde as janelas se
+ * sobrepõem, o fogo e a queimada da anterior (como a água na B1).
+ */
+function trocarFogo(vegetacao: VegetacaoMapa): void {
+  if (!mapaJanela) return;
+  const anterior = fogo;
+  const novo = fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson);
+  if (anterior) {
+    novo.copiarSobreposicaoDe(anterior, novo.origem[0] - anterior.origem[0], novo.origem[1] - anterior.origem[1]);
+  }
+  fogo = novo;
+}
+
+/** Pulo → vento (habilidade de TESTE): um anel de rajadas para fora do corpo. */
+function ventoDoPulo(): void {
+  if (!vento || !corpo) return;
+  const c = localDe(corpo.pos);
+  for (let k = 0; k < PULO_VENTO.fontes; k++) {
+    const a = (k / PULO_VENTO.fontes) * Math.PI * 2;
+    const dir = { x: Math.cos(a), y: Math.sin(a) };
+    vento.adicionarFonte(
+      { x: c.x + dir.x * PULO_VENTO.anel, y: c.y + dir.y * PULO_VENTO.anel },
+      dir,
+      PULO_VENTO.forca,
+      PULO_VENTO.raio,
+      PULO_VENTO.duracao
+    );
+  }
+}
+
+/** Ambiente do fogo neste quadro: clima, estação, vento por célula e rebrota. */
+function ambienteDoFogo(dt: number): AmbienteFogo {
+  const et = tempo?.estado();
+  const dias = tempo ? (dt * tempo.fator * tempo.velocidade) / 86400 : 0;
+  const chuva = climaAgora?.chuva ?? 0;
+  chuvaRecente = Math.max(chuva, chuvaRecente * Math.exp(-dias));
+  let neve = climaAgora?.neve ?? 0;
+  if (superficie && corpo) {
+    const l = localDe(corpo.pos);
+    neve = Math.max(neve, superficie.amostrar(l.x, l.y).neve);
+  }
+  const estacao = et?.estacao ?? 1;
+  const fracao = et && et.diasDaEstacao > 0 ? et.diaDaEstacao / et.diasDaEstacao : 0.5;
+  const v = vento;
+  const f = fogo;
+  return {
+    vento: { x: 0, y: 0 },
+    chuva,
+    neve,
+    secura: securaDoTempo(estacao, fracao, chuvaRecente, fogoJson),
+    crescimento: crescimentoDaEstacao(estacao, fogoJson),
+    dias,
+    ventoEm: v && f ? (x, z) => v.vetor({ x: f.origem[0] + x + 0.5, y: f.origem[1] + z + 0.5 }) : undefined,
+  };
+}
+
+/**
+ * Um quadro do fogo: rastro da corrida rápida (TESTE), raio da tempestade
+ * seca, o passo da grade (com a água) e o desenho.
+ */
+function atualizarFogo(dt: number): void {
+  if (!fogo || !mundo || !corpo) return;
+  const amb = ambienteDoFogo(dt);
+  if (corpo.correndo() && !corpo.noAr() && corpo.camada === 'superficie') {
+    fogo.acender(mundo.celulaDe(corpo.pos), amb, agua ?? undefined);
+  }
+  const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dt, fogo.largura, fogo.altura);
+  if (raio) fogo.acender(raio, amb, agua ?? undefined);
+  fogo.passo(dt, amb, agua ?? undefined);
+  fogoView?.atualizar(fogo, time, dt, { x: rig.focus.x, z: rig.focus.z }, (x, z) => alturaChaoEm({ x, z }));
+}
+
 /** Alvos da janela nova; a mira que saiu da janela é limpa. */
 function refazerAlvos(nova: MapaGerado, vegetacao: VegetacaoMapa): void {
   if (!corpo || !adv || !mundo) return;
@@ -742,6 +830,7 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   const t0 = performance.now();
   edicoesRelevo.push(selo);
   sincronizarCampo(m);
+  if (fogo) aplicarSeloAoFogo(fogo, selo);
   aguaSobreSelo(agua, m, selo);
   // A janela em preparo tem campo e água próprios: recebem o selo também.
   const pre = coordenador?.prefetch;
@@ -850,8 +939,10 @@ function criarCoordenador(
         agua = j.agua;
       },
       refazerAlvos: (nova, vegetacao) => refazerAlvos(nova, vegetacao),
-      definirCopas: (vegetacao) =>
-        particulas?.definirCopas(copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z }))),
+      definirCopas: (vegetacao) => {
+        particulas?.definirCopas(copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));
+        trocarFogo(vegetacao);
+      },
       atualizarUrl: () => atualizarUrl(),
       registrarShift: (dados) => registrarShift(dados),
     },
@@ -1155,7 +1246,8 @@ function loop(now: number): void {
   // aproxima de uma borda.
   cenaJanela?.processarDescarte(2);
   atualizarPrefetch();
-  corpo.drenarEventos();
+  // Pulo → vento (habilidade de TESTE do P27): a rajada nasce na decolagem.
+  if (corpo.drenarEventos().includes('pulo:on')) ventoDoPulo();
   adv.drenarEventos();
   // O tiro abre a cratera no ponto de IMPACTO (alvo vivo ou fim da rota).
   // A posição vem rebaseada após o shift acima, como a água do corpo.
@@ -1178,6 +1270,7 @@ function loop(now: number): void {
     passosAgua++;
   }
   if (agua && mapaJanela) pocas.atualizar(agua, mapaJanela, dt);
+  atualizarFogo(dt);
 
   livePath();
   syncViews(dt);
@@ -1631,6 +1724,8 @@ async function bootJanela(): Promise<void> {
   cenaJanela = world as CenaJanela;
   coordenador = criarCoordenador(gerente, cenaJanela, corpo);
   agua = campoAguaDaJanela(mapaJanela, aguaJson);
+  fogo = fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson);
+  fogoView = criarFogoView(scene);
   atualizarUrl();
   iniciarSistemas(copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));
 }

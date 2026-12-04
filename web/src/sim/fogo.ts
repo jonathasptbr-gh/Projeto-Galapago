@@ -73,6 +73,11 @@ export interface AmbienteFogo {
   crescimento: number;
   /** Dias de JOGO decorridos neste passo (a rebrota anda em dias). */
   dias: number;
+  /**
+   * Vento NA CÉLULA local `(x, z)` (direção × força), se o campo varia — a
+   * rajada do pulo é local. Sem ele vale `vento` em toda a grade.
+   */
+  ventoEm?: (x: number, z: number) => Vec2;
 }
 
 export const AMBIENTE_NEUTRO: Readonly<AmbienteFogo> = {
@@ -320,12 +325,17 @@ export class Fogo {
 
   /**
    * A célula perdeu o combustível (cratera, aterro: terra exposta). Vira
-   * aceiro até a rebrota; apaga o que queimava nela.
+   * aceiro e apaga o que queimava nela. `permanente`: a carga também zera (a
+   * terra exposta não rebrota enquanto o selo existir); senão rebrota.
    */
-  removerCombustivel(c: Vec2i): void {
+  removerCombustivel(c: Vec2i, permanente = false): void {
     if (!this.dentro(c)) return;
     const i = this.indice(c);
-    for (const k of CAMADAS) this.resta[k][i] = 0;
+    for (const k of CAMADAS) {
+      this.resta[k][i] = 0;
+      if (permanente) this.carga[k][i] = 0;
+    }
+    this.aquecimento[i] = 0;
     this.calor[i] = 0;
     this.acesas[i] = 0;
     this._ativos.add(i);
@@ -449,8 +459,7 @@ export class Fogo {
     const naoQueima = num(cp, 'umidade_nao_queima', 0.85);
     const taxa = num(cp, 'taxa_aquecimento', 0.8);
     const diagonal = num(cp, 'diagonal', 0.7);
-    const forca = Math.hypot(amb.vento.x, amb.vento.y);
-    const dirX = forca > 1e-6 ? amb.vento.x / forca : 0, dirZ = forca > 1e-6 ? amb.vento.y / forca : 0;
+    const forcaGlobal = Math.hypot(amb.vento.x, amb.vento.y);
     const aFavor = num(vt, 'a_favor', 1.6), contra = num(vt, 'contra', 0.15);
     const forte = num(vt, 'forte', 0.7);
     const w = this.largura, h = this.altura;
@@ -489,6 +498,9 @@ export class Fogo {
       // Chuva apaga aos poucos; vento forte apaga foco pequeno sem árvore.
       this.calor[i] = Math.max(0, this.calor[i] - num(cl, 'chuva_apaga', 0.8) * clamp(amb.chuva, 0, 1) * dt);
       const x = i % w, z = Math.floor(i / w);
+      const v = amb.ventoEm ? amb.ventoEm(x, z) : amb.vento;
+      const forca = amb.ventoEm ? Math.hypot(v.x, v.y) : forcaGlobal;
+      const dirX = forca > 1e-6 ? v.x / forca : 0, dirZ = forca > 1e-6 ? v.y / forca : 0;
       if (forca >= forte && this.resta.arvore[i] <= 1e-4) {
         let vizinhas = 0;
         for (const [dx, dz] of VIZ8) {
@@ -509,7 +521,8 @@ export class Fogo {
         if (this.calor[j] > 0 || this.combustivel(j) <= 1e-4) continue;
         const l = Math.hypot(dx, dz);
         const alinhado = (dx * dirX + dz * dirZ) / l;
-        const fatorVento = alinhado >= 0 ? 1 + (aFavor - 1) * alinhado * forca : 1 - (1 - contra) * -alinhado * forca;
+        const f = Math.min(1, forca);
+        const fatorVento = alinhado >= 0 ? 1 + (aFavor - 1) * alinhado * f : 1 - (1 - contra) * -alinhado * f;
         const dose = this.calor[i] * taxa * fatorVento * (dx !== 0 && dz !== 0 ? diagonal : 1) * dt;
         doses.set(j, (doses.get(j) ?? 0) + dose);
       }

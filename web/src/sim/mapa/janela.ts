@@ -33,7 +33,7 @@ export interface MapaGerado extends MapaDados {
   largura: number;
   altura: number;
   biomas: string[][];
-  /** Pesos 4×80×80 em planos `[praia,montanha,floresta,planicie]`. */
+  /** Pesos de material 4×80×80 em planos `[terra,rocha,mata,campo]` (G2). */
   pesos: Float32Array;
   inicio: [number, number];
   /**
