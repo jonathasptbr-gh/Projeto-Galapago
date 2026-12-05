@@ -47,10 +47,11 @@
 
 ## Documentação
 
-- `docs/` tem três tipos, e só três: **guias do que existe** no código (curtos,
-  atualizados junto com o código), **conceito** (ideias ainda não
-  implementadas) e o **roadmap**. Não há histórico, fila de resíduos nem
-  registro de pedidos feitos: o git guarda o passado.
+- Documentação do produto tem três tipos: **guias do que existe** no código
+  (curtos, atualizados junto com o código), **conceito** (ideias ainda não
+  implementadas) e o **roadmap**. O protocolo documenta apenas o método de
+  trabalho. Não há histórico, fila de resíduos nem registro de pedidos
+  feitos: o git guarda o passado.
 - Ao terminar um item, atualizar o guia afetado e o roadmap; não escrever
   diário de sessão.
 
