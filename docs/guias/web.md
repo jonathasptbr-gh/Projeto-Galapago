@@ -40,6 +40,31 @@ mas testes e build não certificam a imagem nem o FPS no aparelho.
 pode ser copiado pelas opções. [`metrica_quadros.ts`](../../web/src/metrica_quadros.ts)
 mede intervalo real, sem esconder travadas pelo `dt` fixo.
 
+### Print do jogo, quando precisar
+
+Ferramenta **opcional** (nada no gate depende dela), para ver o que o jogo
+desenha sem pedir captura ao operador:
+
+```bash
+tools/captura.sh                          # jogo publicado, semente 42
+tools/captura.sh --local --semente 7      # web/dist via vite preview
+tools/captura.sh --saida /tmp/x.png --espera 4000
+```
+
+Imprime uma linha JSON (`ok`, `quadros`, `draws`, `triangulos`, `perdas`,
+`crashesGpu`) e grava o PNG; sai com código 1 se a imagem não for confiável —
+quadros não desenhados, contexto WebGL perdido ou processo de GPU morto. É
+render **por software** (~2–5 s por quadro): serve para imagem, não para FPS.
+
+No proot do Android o JIT do SwiftShader executa páginas `memfd` privadas, onde
+`mprotect(PROT_EXEC)` falha com `EACCES` neste kernel, e o processo de GPU morre
+no segundo quadro. O [`jitfix.c`](../../tools/captura/jitfix.c) contorna isso
+por `LD_PRELOAD` (um `memfd` novo por mapeamento, `MAP_SHARED`), compilado sob
+demanda em `~/.cache/galapago-captura`. Sem `gcc` ou fora do Linux o shim não é
+aplicado (`GALAPAGO_SEM_SHIM=1` também desliga) e a captura tende a falhar no
+proot; em máquina com GPU real não é necessário.
+
+
 ## PWA e publicação
 
 O [service worker](../../web/public/sw.js) é versionado pelo

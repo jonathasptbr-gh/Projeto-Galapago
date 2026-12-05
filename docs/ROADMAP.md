@@ -46,6 +46,10 @@ Guardados, sem ordem; entram no "Agora" quando o operador puxar.
 
 ## Feito
 
+- 2026-12-05 — ferramenta opcional `tools/captura.sh`: print real do jogo
+  (publicado ou `--local`) com verificação de quadro/contexto, e o shim
+  [`jitfix.c`](../tools/captura/jitfix.c) que destrava o WebGL por software no
+  proot do Android. Fora do gate.
 - 2026-12-04 — reorganização: docs do Godot, histórico, resíduos e PixelLab
   apagados; adversário, afinidade e páginas de prévia removidos; habilidades
   de teste ligadas nas opções; partículas sempre ligadas; as cinco árvores
