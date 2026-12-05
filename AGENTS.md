@@ -56,8 +56,6 @@
 
 ### Mapa documental
 
-- Produto: [conceito](docs/CONCEITO.md), [história](docs/gdd/historia.md), [comunicação](docs/gdd/comunicacao.md), [versão web](docs/WEB.md), [funções](docs/FUNCOES.md), [fila antiga](docs/PEDIDOS-EM-ESPERA.md).
-- Contratos de jogo: [gestos e ações](docs/gdd/gestos-e-acoes.md), [mapa](docs/gdd/mapa.md), [vento](docs/gdd/vento.md), [água](docs/gdd/agua.md).
-- Estudos: [mapa procedural](docs/gdd/mapa-procedural.md), [relevo orgânico](docs/gdd/relevo-organico.md), [ecossistema](docs/gdd/ecossistema.md), [habitat](docs/gdd/habitat.md), [clima](docs/CLIMA.md).
-- Código e arte: [arquitetura](docs/ARQUITETURA.md), [ambiente](docs/AMBIENTE.md), [arte](docs/ARTE.md), [modelos 3D](docs/MODELOS-3D.md).
-- Método e plano: [protocolo de agentes](docs/PROTOCOLO-AGENTES.md), [roadmap](docs/ROADMAP.md).
+- Direção e método: [conceito](docs/CONCEITO.md), [roadmap](docs/ROADMAP.md), [protocolo de agentes](docs/PROTOCOLO-AGENTES.md).
+- Guias do que existe: [web](docs/guias/web.md), [mundo](docs/guias/mundo.md), [água](docs/guias/agua.md), [clima, vento e fogo](docs/guias/clima.md), [flora](docs/guias/flora.md), [criatura e controles](docs/guias/criatura.md), [arte e modelos](docs/guias/arte.md).
+- Conceitos por decidir: [ecossistema](docs/conceito/ecossistema.md), [elementos e destruição](docs/conceito/elementos.md), [calibração do mundo](docs/conceito/mundo.md), [núcleo do jogo](docs/conceito/nucleo.md).

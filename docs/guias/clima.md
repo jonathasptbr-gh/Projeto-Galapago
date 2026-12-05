@@ -1,0 +1,45 @@
+# Tempo, clima, vento e superfícies
+
+## Calendário e clima
+
+[`tempo.ts`](../../web/src/sim/tempo.ts) mantém relógio, estação e fases da
+lua; os parâmetros em [`calendario.json`](../../dados/calendario.json)
+definem o dia de 24 minutos e ano com quatro estações de 28 dias.
+[`clima.ts`](../../web/src/sim/clima.ts) escolhe estados e transições
+contínuas, governados por [`clima.json`](../../dados/clima.json). A opção
+**CLIMA: AUTO** permite forçar um estado para teste; não é um clima persistido.
+O sol, a lua, as estrelas, a luz e a neblina são desenhados por
+[`ceu_view.ts`](../../web/src/ceu_view.ts); a cena de nuvens usa
+[`nuvens.ts`](../../web/src/nuvens.ts).
+
+A [`superficie.ts`](../../web/src/sim/superficie.ts) acompanha neve,
+umidade, lama, serapilheira e pisadas; neve desacelera a criatura e aumenta
+custo de sprint. [`relevo.ts`](../../web/src/sim/relevo.ts),
+[`chao_view.ts`](../../web/src/chao_view.ts) e
+[`neve_objetos.ts`](../../web/src/neve_objetos.ts) conectam regra e desenho.
+[`folhagem.ts`](../../web/src/sim/folhagem.ts) e
+[`folhagem_view.ts`](../../web/src/folhagem_view.ts) dão cor sazonal, umidade
+e neve às copas. [`particulas_view.ts`](../../web/src/particulas_view.ts)
+desenha chuva, neve e folhas; **partículas estão sempre ligadas** no jogo,
+sem botão de modo. A classe interna de autoqualidade permanece no módulo,
+mas o modo da partida é `ligado`.
+
+## Vento e fogo
+
+[`vento.ts`](../../web/src/sim/vento.ts) calcula brisa, frentes, rajadas e
+fontes locais com semente; [`vento.json`](../../dados/vento.json) tem
+intensidades e tempos. O mesmo vento influencia folhagem, nuvens, partículas
+e propagação do fogo. O pulo gera uma rajada radial **apenas como habilidade
+de teste ligada nas opções**. Materiais visuais balançam a copa; o campo da
+simulação é quem determina a força para regras ecológicas.
+
+[`fogo.ts`](../../web/src/sim/fogo.ts) propaga por combustível, umidade e
+vento, apaga em água/chuva, varia com as estações; os parâmetros vivem em
+[`fogo.json`](../../dados/fogo.json). O
+[`fogo_janela.ts`](../../web/src/sim/fogo_janela.ts) adapta as células à
+janela, terreno e edições de relevo. [`fogo_view.ts`](../../web/src/fogo_view.ts)
+desenha as chamas. Corrida deixa rastro ígneo só com **habilidades de teste**;
+raio da tempestade seca continua um evento ambiental, não é habilidade.
+Fogo ainda não é persistido nem altera fauna; fumaça, área queimada durável
+e combustíveis próprios das árvores F1 estão no
+[conceito pendente](../conceito/elementos.md).

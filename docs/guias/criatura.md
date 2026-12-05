@@ -1,0 +1,43 @@
+# Criatura — entrada e corpo existentes
+
+A criatura visível é o [Lobo.glb](../../web/public/models/Lobo.glb), ator
+provisório. O [corpo](../../web/src/sim/corpo.ts) decide caminho, movimento,
+colisão, saltos, energia, autonomia e ações; os clipes do modelo são apenas
+apresentação em [`main.ts`](../../web/src/main.ts). Não há progressão,
+afinidade, vida/dano/morte nem adversário ativo: o futuro núcleo será
+redesenhado com o operador ([conceito](../conceito/nucleo.md)).
+
+## Gestos e ações
+
+- Um dedo arrasta para desenhar uma rota viva no chão. A
+  [`Gestos`](../../web/src/sim/gestos.ts) classifica eventos; a
+  [`trajetoria.ts`](../../web/src/sim/trajetoria.ts) simplifica pontos, e
+  [`corpo.ts`](../../web/src/sim/corpo.ts) acompanha/contorna objetos, água e
+  desníveis. Caminho curto anda; longo trota; após a rota há inércia e,
+  após descanso, autonomia.
+- Toque simples com destino: tiro carregado, dirigido ao alvo marcado ou fim
+  da rota. Dois toques: pulo. Segurar com rota: sprint com gasto de energia;
+  segurar parado em terreno escavável: escavar. Pinça controla zoom; barra
+  lateral gira a câmera. `pointercancel`/aba oculta cancelam o gesto inacabado,
+  sem transformá-lo em tiro.
+- [`comandos.ts`](../../web/src/sim/comandos.ts),
+  [`alvos.ts`](../../web/src/sim/alvos.ts),
+  [`gestos.json`](../../dados/gestos.json) e
+  [`acoes.json`](../../dados/acoes.json) contêm parâmetros de gestos,
+  velocidades, cargas, sprint, batida e reações. `alvos.ts` aceita objetos e
+  alvos reativos genéricos; **não** pressupõe inimigo no mundo.
+- [`controls.ts`](../../web/src/controls.ts) cuida da câmera ortográfica,
+  mola, pitch, zoom e barra de giro; oclusão da mata diante do corpo em
+  [`oclusao_view.ts`](../../web/src/oclusao_view.ts). CÂMERA AUTO e PULO AUTO
+  são opções separadas.
+
+## Opções de teste
+
+**HABILIDADES DE TESTE** começa desligada e persiste em `localStorage`.
+Ao ligar: tiro faz cratera, tiro de água alimenta o campo, sprint acende fogo
+e pulo lança vento. A habilidade desligada não desliga clima natural, raios ou
+os próprios sistemas de mundo. **CLIMA: AUTO** fica nas opções como comando
+de forçar estado para examinar a cena, não por essa chave. O menu não tem
+botões de gerar cratera/aterro; mantém **APAGAR EDIÇÕES**. Partículas ficam
+sempre ligadas. A HUD e os botões vivem em
+[`index.html`](../../web/index.html) / [`hud.ts`](../../web/src/hud.ts).

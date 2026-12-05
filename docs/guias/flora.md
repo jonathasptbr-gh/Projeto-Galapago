@@ -1,0 +1,38 @@
+# Flora — distribuição, malhas e oficina
+
+[`sim/mapa/vegetacao.ts`](../../web/src/sim/mapa/vegetacao.ts) escolhe árvores,
+capim e POIs por bioma, célula global e semente; não sorteia por quadro nem
+por janela. Árvores evitam água, POIs e encosta acima de 30°; grama e
+sub-bosque respeitam seus próprios nichos. O jogo pode reduzir densidades na
+[`sim/mapa/preparo.ts`](../../web/src/sim/mapa/preparo.ts). Chunks construídos
+são retidos pela cena em [`mundo_chunks.ts`](../../web/src/mundo_chunks.ts),
+com grama instanciada por baldes e descarte da câmera em
+[`grama_view.ts`](../../web/src/grama_view.ts).
+
+A flora detalhada em [`flora_detalhada.ts`](../../web/src/flora_detalhada.ts)
+carrega [`flora.json`](../../web/public/data/flora.json) (troncos e copas
+pareados, samambaias, sub-bosque, rochas e troncos caídos) e
+[`flora_f1.json`](../../web/public/data/flora_f1.json) (seis espécies F1 com
+duas variantes). Falha de carregamento usa árvores simples, sem apagar a
+vegetação da simulação. A copa recebe vento, estação, neve e oclusão diante
+da criatura; parâmetros de cada F1 estão em
+[`flora_especies.json`](../../dados/flora_especies.json). As âncoras de
+frutos existem, **os frutos ainda não aparecem**.
+
+## Reproduzir a arte
+
+- A [oficina F0](../../tools/flora/README.md) (`geometry.mjs`, `cli.mjs`)
+  reconstrói as cinco árvores antigas: mata, figueira (copa contínua),
+  emergente, arvoreta, palmeira. `node tools/flora/cli.mjs --species figueira`
+  gera candidatas/relatório; `node tools/flora/cli.mjs --pack` escreve as
+  cinco no asset do jogo. Samambaias, sub-bosque, rochas e troncos caídos
+  continuam do material histórico.
+- [F1](../../tools/flora/f1.mjs) / `node tools/flora/cli-f1.mjs --pack`
+  gera carvalho, macieira, cerejeira, castanheiro, butiá e conífera.
+  Conferir as pranchas/limites e rodar `node --test tools/flora/flora.test.mjs`
+  e `node --test tools/flora/f1.test.mjs` antes de trocar malhas.
+- `flora.json` e `flora_f1.json` são usados pela cena, não exemplos. Malhas
+  têm vértices, cores hex e triângulos sem índice; não editar os JSONs à mão.
+
+Frutos F1, arbustos/chão F2 e margem/pântano F3 estão no
+[roadmap](../ROADMAP.md), não no render atual.

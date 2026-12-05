@@ -7,6 +7,7 @@ relevo, rios e lagos, biomas, clima e estações, flora e fogo.
 - **Jogar:** **https://jonathasptbr-gh.github.io/Projeto-Galapago/**
 - **Código:** [`web/`](web/) — TypeScript + three.js, PWA.
 - **Conceito:** [`docs/CONCEITO.md`](docs/CONCEITO.md).
+- **O que já existe:** [guias do código](docs/guias/web.md).
 - **O que vem a seguir:** [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - **Para quem desenvolve:** [AGENTS](AGENTS.md) e o
   [protocolo](docs/PROTOCOLO-AGENTES.md).

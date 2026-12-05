@@ -1,0 +1,57 @@
+# Web — executar, testar e publicar
+
+## Produto e estrutura
+
+O jogo oficial é a PWA em [`web/`](../../web/), TypeScript + three.js. A
+[entrada](../../web/src/main.ts) liga gestos, simulação, cena, áudio/visuais,
+HUD e troca de janela. [`web/src/sim/`](../../web/src/sim/) é a camada pura e
+determinística: recebe tempo e sementes como entrada; sem DOM, three.js ou
+`Math.random()`. [`web/src/`](../../web/src/) desenha e lê o navegador. Parâmetros
+de jogo em [`dados/`](../../dados/) têm cópias em
+[`web/src/data/`](../../web/src/data/); verifique os dois ao mudar um dado.
+
+| Onde | Papel |
+|---|---|
+| [`main.ts`](../../web/src/main.ts) | boot, ciclo fixo, entrada, save, HUD e depuração |
+| [`mundo_chunks.ts`](../../web/src/mundo_chunks.ts) | cena 3D, vegetação, terreno e objetos por janela |
+| [`coordenador_janela.ts`](../../web/src/coordenador_janela.ts) | prefetch, rebase e troca de origem |
+| [`controls.ts`](../../web/src/controls.ts), [`render.ts`](../../web/src/render.ts) | câmera e pipeline gráfico |
+| [`hud.ts`](../../web/src/hud.ts), [`overlays.ts`](../../web/src/overlays.ts) | opções, energia e sinais no chão |
+
+## Rodar e verificar
+
+```bash
+cd web
+pnpm install             # se as dependências ainda não estão presentes
+pnpm dev                 # desenvolvimento: Vite
+pnpm test                # Vitest sem WebGL
+pnpm build               # tipos e bundle em web/dist
+pnpm run test:e2e        # Playwright: requer build e Chromium
+# na raiz do clone:
+tools/docs.sh             # links e mapa documental
+tools/testes.sh           # docs + testes + build
+```
+
+O Playwright ([smoke](../../web/e2e/smoke.spec.mjs) e
+[PWA](../../web/e2e/pwa.spec.mjs)) abre seu próprio preview. No proot do
+celular o WebGL/SwiftShader pode falhar antes do boot; CI verifica o smoke,
+mas testes e build não certificam a imagem nem o FPS no aparelho.
+`?debug=1` mostra FPS, tempos de quadro, draw calls e streaming; o relatório
+pode ser copiado pelas opções. [`metrica_quadros.ts`](../../web/src/metrica_quadros.ts)
+mede intervalo real, sem esconder travadas pelo `dt` fixo.
+
+## PWA e publicação
+
+O [service worker](../../web/public/sw.js) é versionado pelo
+[build](../../web/build/service_worker.ts): HTML, dados e modelo estáveis
+buscam rede primeiro, com cópia offline; bundles com hash usam cache primeiro.
+A versão nova só assume depois que as abas antigas fecham; a partida em curso
+não recarrega à força. O push em `main` dispara
+[o workflow](../../.github/workflows/web.yml): `tools/testes.sh`, Playwright,
+carimbo de SHA em `version.json` e GitHub Pages. Conferir
+`tools/estado.sh --ci`: **publicado** significa que o site serve aquele SHA,
+não apenas CI verde. Falha: `node tools/ci-log.mjs <run_id>`.
+
+[`tools/flora/`](../../tools/flora/) gera os assets de vegetação; consulte o
+[guia da flora](flora.md). As decisões de design pendentes não estão nestes
+guias; consulte o [roadmap](../ROADMAP.md).
