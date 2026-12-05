@@ -49,4 +49,7 @@ Guardados, sem ordem; entram no "Agora" quando o operador puxar.
 - 2026-12-04 — reorganização: docs do Godot, histórico, resíduos e PixelLab
   apagados; adversário, afinidade e páginas de prévia removidos; habilidades
   de teste ligadas nas opções; partículas sempre ligadas; as cinco árvores
-  antigas refeitas pela oficina; contrato e protocolo reescritos.
+  antigas refeitas pela oficina; contrato e protocolo reescritos. Estudos
+  substituídos por [guias do código](guias/web.md) e
+  [conceitos pendentes](conceito/ecossistema.md); novo
+  [conceito](CONCEITO.md) é rascunho para revisão do operador.
