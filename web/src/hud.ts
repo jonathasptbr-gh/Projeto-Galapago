@@ -9,6 +9,8 @@ export interface HudCallbacks {
   onCopy(): void;
   /** Apaga as crateras e aterros guardados (recarrega o jogo). */
   onApagarRelevo(): void;
+  /** Troca o visual entre o estilo novo e o antigo. */
+  onEstilo(): void;
 }
 
 /** HUD mínima: versão + FPS no topo, energia na base, opções escondidas. */
@@ -29,9 +31,11 @@ export class Hud {
   private readonly recordBtn = document.getElementById('record') as HTMLButtonElement;
   private readonly copyBtn = document.getElementById('copy') as HTMLButtonElement;
   private readonly relevoInfoEl = document.getElementById('relevoInfo');
+  private readonly estiloBtn = document.getElementById('estilo') as HTMLButtonElement | null;
 
   constructor(cb: HudCallbacks) {
     document.getElementById('relevoLimpar')?.addEventListener('click', cb.onApagarRelevo);
+    this.estiloBtn?.addEventListener('click', cb.onEstilo);
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
     this.cameraBtn.addEventListener('click', cb.onCameraAuto);
     this.habilidadesBtn.addEventListener('click', cb.onHabilidades);
@@ -49,6 +53,12 @@ export class Hud {
   setPuloAuto(on: boolean): void {
     this.puloBtn.textContent = `PULO AUTO: ${on ? 'ON' : 'OFF'}`;
     this.puloBtn.classList.toggle('on', on);
+  }
+
+  setEstilo(novo: boolean): void {
+    if (!this.estiloBtn) return;
+    this.estiloBtn.textContent = `ESTILO: ${novo ? 'NOVO' : 'ANTIGO'}`;
+    this.estiloBtn.classList.toggle('on', novo);
   }
 
   setCameraAuto(on: boolean): void {

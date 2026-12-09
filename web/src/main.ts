@@ -82,6 +82,8 @@ import calendarioJson from './data/calendario.json';
 import climaJson from './data/clima.json';
 import particulasJson from './data/particulas.json';
 import terrenosJson from './data/terrenos.json';
+import estiloJson from './data/estilo.json';
+import { estiloInicial, lerEstilo } from './estilo';
 
 const FIXED = 1 / 60;
 const PX = PX_CELULA;
@@ -111,8 +113,20 @@ const hud = new Hud({
   onRecord: () => gravarDados(),
   onCopy: () => copiarRegistro(),
   onApagarRelevo: () => apagarEdicoesRelevo(),
+  onEstilo: () => toggleEstilo(),
 });
 pipeline.setOutline(false);
+
+/**
+ * ESTILO VISUAL (adaptação E1–E8, `docs/conceito/estilo.md`): "novo" ou
+ * "antigo" nas opções, salvo no aparelho; `?estilo=` na URL vence (capturas).
+ */
+const ESTILO = lerEstilo(estiloJson);
+let estiloNovo =
+  estiloInicial(location.search, localStorage.getItem('galapago-estilo'), ESTILO.padrao) === 'novo';
+pipeline.configurarEstilo(ESTILO.pos);
+pipeline.setEstilo(estiloNovo);
+hud.setEstilo(estiloNovo);
 
 let world: World | null = null;
 let cenaJanela: CenaJanela | null = null;
@@ -966,6 +980,25 @@ function toggleHabilidades(): void {
   hud.setHabilidades(habilidadesTeste);
 }
 
+function toggleEstilo(): void {
+  estiloNovo = !estiloNovo;
+  localStorage.setItem('galapago-estilo', estiloNovo ? 'novo' : 'antigo');
+  pipeline.setEstilo(estiloNovo);
+  ceu?.setEstilo(estiloNovo);
+  hud.setEstilo(estiloNovo);
+}
+
+/** Sol na tela (estilo novo): reutilizado, sem alocar por quadro. */
+const solTela = new THREE.Vector3();
+
+function atualizarEstiloDoQuadro(): void {
+  if (!estiloNovo || !ceu || !world) return;
+  solTela.copy(world.sunDir).transformDirection(rig.camera.matrixWorldInverse);
+  const lado = Math.hypot(solTela.x, solTela.y);
+  const k = lado > 1e-4 ? Math.min(1, lado * 1.5) / lado : 0;
+  pipeline.atualizarEstilo(rig.distance, ceu.luzCena, solTela.x * k, solTela.y * k, ceu.forcaSolVisivel);
+}
+
 function togglePuloAuto(): void {
   if (!corpo) return;
   corpo.puloAuto = !corpo.puloAuto;
@@ -1330,6 +1363,7 @@ function loop(now: number): void {
     const nevoa = cena instanceof THREE.Scene ? cena.fog : null;
     if (nevoa instanceof THREE.Fog) world.waterUniforms.uNeblinaCor.value.copy(nevoa.color);
   }
+  atualizarEstiloDoQuadro();
   pipeline.render(scene, rig.camera);
 
   const fpsReal = metrica.fps;
@@ -1526,7 +1560,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   tempo.definirVelocidade(velocidade);
   clima = new Clima(climaJson as never);
   opcoesClima = opcoesDeForcar(climaJson as never);
-  ceu = new Ceu(scene, world, calendarioJson as never, world.nuvens);
+  ceu = new Ceu(scene, world, calendarioJson as never, world.nuvens, ESTILO.luz);
+  ceu.setEstilo(estiloNovo);
   particulas = new Particulas(scene, particulasJson as never);
   if (copas) particulas.definirCopas(copas);
   particulas.definirModo(modoParticulas);

@@ -1,0 +1,33 @@
+{
+  "_leia": "ESTILO VISUAL (docs/conceito/estilo.md, etapa E1). Vale só com 'Estilo: novo' nas opções; 'antigo' usa os números do calendario.json e nenhum pós-processo. A escolha vem de ?estilo=novo|antigo na URL, da chave salva nas opções e de `padrao`. `luz`: substitui de DIA a hemisférica (céu/chão/intensidade) e o sol (cor/intensidade) do calendário; `envolve` é a fração da luz do luminar que vira luz envolvente (uma hemisférica alinhada ao sol: transição macia e sombra que nunca fica preta), com `envolve_cor_costas` no lado de costas; `sombra_raio` é o filtro PCF em texels e `sombra_intensidade` a força máxima da sombra. `pos` (render.ts, linear antes do tone mapping): `bruma_*` mistura a cor da bruma pela profundidade contada a partir do foco (unidades de mundo; topo da tela = mais longe), `luz_lado_*` é um brilho quente do lado da tela de onde vem o sol (some à noite e com nuvem). Depois: `exposicao` e tone mapping Reinhard na luminância com ponto de `branco`; em sRGB, `contraste`, `saturacao`, `levantar_preto` (na cor da `tinta_sombra`), tinta nas sombras e nas luzes (`forca_*`). `fxaa`: anti-serrilhado no mesmo passe (desligado com Pixel Pass). Cópia em web/src/data/estilo.json (teste confere).",
+  "padrao": "novo",
+  "luz": {
+    "hemi_ceu_dia": "#9ccfae",
+    "hemi_chao_dia": "#4f6332",
+    "intensidade_hemi_dia": 0.95,
+    "cor_sol": "#ffe0a8",
+    "intensidade_sol": 3.1,
+    "envolve": 0.15,
+    "envolve_cor_costas": "#24433f",
+    "sombra_raio": 4,
+    "sombra_intensidade": 1
+  },
+  "pos": {
+    "exposicao": 1.2,
+    "branco": 3,
+    "contraste": 1.15,
+    "saturacao": 1.25,
+    "levantar_preto": 0.04,
+    "tinta_sombra": "#2a6650",
+    "forca_sombra": 0.45,
+    "tinta_luz": "#ffe0a0",
+    "forca_luz": 0.12,
+    "bruma_cor": "#e6ebc4",
+    "bruma_forca": 0.18,
+    "bruma_inicio": 1,
+    "bruma_fim": 18,
+    "luz_lado_cor": "#ffcf8a",
+    "luz_lado_forca": 0.12,
+    "fxaa": true
+  }
+}

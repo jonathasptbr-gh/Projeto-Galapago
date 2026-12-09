@@ -13,6 +13,31 @@ O visual está em adaptação para o [estilo-alvo](../conceito/estilo.md)
 (low poly pintado, luz de ilustração), em etapas no
 [roadmap](../ROADMAP.md#estilo-visual).
 
+## Estilo novo e antigo
+
+O botão **ESTILO: NOVO/ANTIGO** nas opções troca o visual na hora, sem
+recarregar nem recompilar materiais; a escolha fica salva no aparelho e
+`?estilo=novo|antigo` na URL vence (capturas). "Antigo" é o visual de antes,
+idêntico. Os números do novo estão em
+[`dados/estilo.json`](../../dados/estilo.json) (cópia em `web/src/data/`,
+lida por [`estilo.ts`](../../web/src/estilo.ts)). Hoje (E1) o novo muda só
+luz, cor e sombra:
+
+- **Luz** ([`ceu_view.ts`](../../web/src/ceu_view.ts)): de dia, hemisférica
+  verde-clara no lugar do marrom escuro e sol mais quente. Parte da luz do
+  luminar vira **luz envolvente** — uma hemisférica alinhada ao sol, sempre
+  na cena (intensidade 0 no antigo) — que suaviza o terminador e tinge o lado
+  de costas de verde-azulado. Sombra com filtro PCF maior (mais macia).
+  Noite, crepúsculo e céu seguem o calendário.
+- **Passe de tela** ([`render.ts`](../../web/src/render.ts)): FXAA leve
+  (desligado com Pixel Pass), bruma pela profundidade a partir do foco (topo
+  da tela mais claro), brilho quente do lado da tela de onde vem o sol (some à
+  noite e com nuvem), exposição e tone mapping suave na luminância, e em sRGB
+  saturação, contraste, sombras tingidas de verde-azulado, luzes quentes e
+  preto levantado.
+- Os efeitos encadeados nos materiais (vento, neve, estação, oclusão, sombra
+  de nuvem) não são tocados: o estilo atua nas luzes e no passe final.
+
 ## Modelo 3D pronto
 
 [`tools/sketchfab.mjs`](../../tools/sketchfab.mjs) busca (`buscar <termo>`),

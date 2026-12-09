@@ -59,6 +59,8 @@ if (local) {
 const url = new URL(base);
 if (!url.searchParams.has('semente')) url.searchParams.set('semente', semente);
 if (!url.searchParams.has('debug')) url.searchParams.set('debug', '1');
+const estilo = arg('--estilo', '');
+if (estilo) url.searchParams.set('estilo', estilo);
 
 const env = { ...process.env };
 if (process.env.GALAPAGO_JITFIX) env.LD_PRELOAD = process.env.GALAPAGO_JITFIX;
@@ -106,7 +108,7 @@ try {
   }));
   const crashes = gpu.auxAttributes?.processCrashCount ?? 0;
   const ok = s.quadros >= 3 && !s.perdas && !s.contextoPerdido && !crashes && s.triangulos > 2;
-  await p.screenshot({ path: saida });
+  await p.screenshot({ path: saida, timeout: 180_000 });
   console.log(JSON.stringify({ ok, ...s, crashesGpu: crashes, erros: erros.slice(0, 3), url: url.href, saida }));
   if (!ok) console.error('Captura salva, mas NÃO é confiável (ver campos acima). Veja docs/guias/web.md.');
   codigo = ok ? 0 : 1;

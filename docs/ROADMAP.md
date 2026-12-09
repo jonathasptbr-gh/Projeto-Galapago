@@ -22,8 +22,8 @@ de E3/E4.
 
 | # | etapa | o que entrega | decisão do operador |
 |---|-------|---------------|---------------------|
-| E0 | **Registro** | conceito, este bloco, guia de arte apontando | ordem no roadmap; versionar a imagem-alvo? |
-| E1 | **Luz, cor, sombra** | tone mapping suave, gradação, sombra colorida e macia, luz envolvente, bruma por profundidade, FXAA, paleta em `dados/estilo.json`, chave novo/antigo | aprovar paleta e contraste |
+| E0 | ~~**Registro**~~ feito | conceito, este bloco, guia de arte apontando | ordem no roadmap; versionar a imagem-alvo? |
+| E1 | ~~**Luz, cor, sombra**~~ feito | tone mapping suave, gradação, sombra colorida e macia, luz envolvente, bruma por profundidade, FXAA, paleta em `dados/estilo.json`, chave novo/antigo | aprovar paleta e contraste |
 | E2 | **Feixes + tilt-shift** | feixes aditivos guiados pelo sol (somem com chuva/noite), névoa baixa, desfoque leve por profundidade | intensidade |
 | E3 | **Árvores** | normais esféricas nas copas, cartões de folha nos geradores da oficina | — |
 | E4 | **Samambaia, pedra, tronco** | geradores novos no lugar da cena histórica; normais suaves, chanfro | — |
@@ -113,5 +113,7 @@ de E3/E4.
 
 ## Feito
 
+- 2026-12-09 — estilo E1: luz, cor e sombra do [estilo novo](guias/arte.md#estilo-novo-e-antigo) (luz envolvente, sombra macia, FXAA, bruma, tone mapping e gradação em `dados/estilo.json`), botão ESTILO: NOVO/ANTIGO nas opções e `?estilo=` na URL. Paleta e contraste aguardam o olhar do operador.
+- 2026-12-09 — estilo E0: [conceito de estilo](conceito/estilo.md), bloco no roadmap e guia de arte apontando.
 - 2026-12-05 — ferramenta opcional `tools/captura.sh`: print real do jogo (publicado ou `--local`) com verificação de quadro/contexto, e o shim [`jitfix.c`](../tools/captura/jitfix.c) que destrava o WebGL por software no proot do Android. Fora do gate.
 - 2026-12-04 — reorganização: docs do Godot, histórico, resíduos e PixelLab apagados; adversário, afinidade e páginas de prévia removidos; habilidades de teste ligadas nas opções; partículas sempre ligadas; as cinco árvores antigas refeitas pela oficina; contrato e protocolo reescritos. Estudos substituídos por [guias do código](guias/web.md) e [conceitos pendentes](conceito/ecossistema.md); novo [conceito](CONCEITO.md) é rascunho para revisão do operador.

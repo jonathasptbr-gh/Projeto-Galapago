@@ -3,6 +3,7 @@ import type { World } from './world';
 import { direcaoDoLuminar, type EstadoTempo } from './sim/tempo';
 import type { EstadoClima } from './sim/clima';
 import type { NuvensUniforms } from './nuvens';
+import type { EstiloLuz } from './estilo';
 
 /**
  * CÉU E LUZ — a metade de desenho do relógio (`sim/tempo.ts`).
@@ -56,6 +57,11 @@ interface Paleta {
   corLua: THREE.Color;
   luaMin: number;
   luaMax: number;
+  /** Estilo novo (E1): fração da luz que vira envolvente; 0 = como era. */
+  envolve: number;
+  envolveCostas: THREE.Color;
+  sombraRaio: number;
+  sombraIntensidade: number;
 }
 
 function cor(v: unknown, padrao: string): THREE.Color {
@@ -98,6 +104,29 @@ function paleta(cfg: CeuConfig): Paleta {
     corLua: cor(cfg.lua?.cor, '#b9ccff'),
     luaMin: valor(cfg.lua?.intensidade_min, 0.08),
     luaMax: valor(cfg.lua?.intensidade_max, 0.5),
+    envolve: 0,
+    envolveCostas: new THREE.Color('#000000'),
+    sombraRaio: 2,
+    sombraIntensidade: 1,
+  };
+}
+
+/**
+ * Paleta do ESTILO NOVO: a do calendário com a luz de dia trocada pelos
+ * números de `dados/estilo.json` (noite, crepúsculo e céu continuam iguais).
+ */
+function paletaNova(base: Paleta, e: EstiloLuz): Paleta {
+  return {
+    ...base,
+    hemiCeuDia: new THREE.Color(e.hemiCeuDia),
+    hemiChaoDia: new THREE.Color(e.hemiChaoDia),
+    hemiDia: e.hemiDia,
+    corSol: new THREE.Color(e.corSol),
+    intensidadeSol: e.intensidadeSol,
+    envolve: e.envolve,
+    envolveCostas: new THREE.Color(e.envolveCostas),
+    sombraRaio: e.sombraRaio,
+    sombraIntensidade: e.sombraIntensidade,
   };
 }
 
@@ -125,7 +154,18 @@ const suave = (a: number, b: number, x: number): number => {
 };
 
 export class Ceu {
-  private readonly pal: Paleta;
+  /** Paleta em uso: a antiga (calendário) ou a do estilo novo. */
+  private pal: Paleta;
+  private readonly palAntiga: Paleta;
+  private readonly palNova: Paleta | null;
+  /**
+   * LUZ ENVOLVENTE (estilo novo): uma hemisférica alinhada ao luminar — o lado
+   * de frente recebe a cor da luz, o de costas `envolveCostas`. Dá a
+   * transição macia ("wrap") sem shader novo e nunca deixa a sombra preta.
+   * Fica SEMPRE na cena (intensidade 0 no estilo antigo): trocar de estilo
+   * não muda o número de luzes nem recompila os materiais.
+   */
+  private readonly envolve: THREE.HemisphereLight;
   private readonly sol: THREE.DirectionalLight;
   private readonly hemi: THREE.HemisphereLight;
   /** O `world.sunDir`: é ele que o `updateSun` e a sombra leem. */
@@ -159,8 +199,22 @@ export class Ceu {
   private sementeClarao = 9781;
   private readonly aux = new THREE.Vector3();
 
-  constructor(scene: THREE.Scene, world: World, cfg: CeuConfig, nuvens: NuvensUniforms) {
-    this.pal = paleta(cfg);
+  /** Quanto o sol aparece agora (0–1): força × céu aberto; zero à noite. */
+  forcaSolVisivel = 0;
+
+  constructor(
+    scene: THREE.Scene,
+    world: World,
+    cfg: CeuConfig,
+    nuvens: NuvensUniforms,
+    estiloLuz: EstiloLuz | null = null
+  ) {
+    this.palAntiga = paleta(cfg);
+    this.palNova = estiloLuz ? paletaNova(this.palAntiga, estiloLuz) : null;
+    this.pal = this.palAntiga;
+    this.envolve = new THREE.HemisphereLight(0xffffff, 0x000000, 0);
+    this.envolve.name = 'luz_envolvente';
+    scene.add(this.envolve);
     this.cena = scene;
     this.sol = world.sun;
     this.hemi = world.hemi;
@@ -294,6 +348,13 @@ export class Ceu {
     scene.background = new THREE.Color(this.pal.horizonteDia);
   }
 
+  /** Troca entre o estilo novo e o antigo (sem recompilar materiais). */
+  setEstilo(novo: boolean): void {
+    this.pal = novo && this.palNova ? this.palNova : this.palAntiga;
+    this.sol.shadow.radius = this.pal.sombraRaio;
+    if (this.pal.envolve <= 0) this.envolve.intensity = 0;
+  }
+
   /** Aplica um estado do relógio e do clima no mundo e na câmera. */
   atualizar(estado: EstadoTempo, clima: EstadoClima, focus: THREE.Vector3, dt = 0): void {
     const pal = this.pal;
@@ -379,10 +440,19 @@ export class Ceu {
     // `corSol`, calculado pela elevação, tinge de laranja a madrugada).
     if (intensidade < 0.02) this.corLuz.copy(pal.hemiCeuNoite);
     this.sol.color.copy(this.corLuz);
-    this.sol.intensity = intensidade;
+    // Estilo novo: parte da luz vai para a envolvente (mesma cor, sem sombra).
+    this.sol.intensity = intensidade * (1 - pal.envolve);
+    if (pal.envolve > 0) {
+      this.envolve.color.copy(this.corLuz);
+      this.envolve.groundColor.copy(pal.envolveCostas);
+      this.envolve.intensity = intensidade * pal.envolve;
+      this.envolve.position.copy(this.dirLuminar);
+    }
+    this.forcaSolVisivel =
+      Math.min(1, intensidadeSol / Math.max(0.001, pal.intensidadeSol)) * (1 - pesoLua);
     // Nublado = sombra fraca (difusa). `shadow.intensity` não recompila o
     // material — ligar/desligar `castShadow` dava o tranco do amanhecer.
-    this.sol.shadow.intensity = 1 - suave(0.55, 0.95, nuvens);
+    this.sol.shadow.intensity = pal.sombraIntensidade * (1 - suave(0.55, 0.95, nuvens));
     this.dirAlvo.copy(this.dirLuminar);
     this.luzCena
       .copy(this.corLuz)

@@ -2,7 +2,7 @@
 # Print REAL do jogo (render por software), para quando uma imagem poupar etapa
 # manual. Opcional: nada no gate depende disto. Uso:
 #   tools/captura.sh [--local] [--semente N] [--saida arq.png] [--espera ms]
-#                    [--largura px] [--altura px] [--url URL]
+#                    [--largura px] [--altura px] [--url URL] [--estilo novo|antigo]
 #   (sem opção)  captura o jogo PUBLICADO (GitHub Pages), semente 42
 #   --local      captura web/dist via `vite preview` (rode `pnpm build` antes)
 # Saída: uma linha JSON (ok, quadros, draws, triângulos, perdas, crashes da GPU)

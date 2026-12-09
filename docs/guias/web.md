@@ -49,6 +49,7 @@ desenha sem pedir captura ao operador:
 tools/captura.sh                          # jogo publicado, semente 42
 tools/captura.sh --local --semente 7      # web/dist via vite preview
 tools/captura.sh --saida /tmp/x.png --espera 4000
+tools/captura.sh --local --estilo antigo  # força o estilo (vale ?estilo= na URL)
 ```
 
 Imprime uma linha JSON (`ok`, `quadros`, `draws`, `triangulos`, `perdas`,
