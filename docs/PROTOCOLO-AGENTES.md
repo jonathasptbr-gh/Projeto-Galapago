@@ -14,6 +14,17 @@
    roadmap, commit, push. Perguntar só em decisão de design, gasto ou mudança
    de escopo.
 
+## Escolher caminho
+
+- Estudo ou protótipo que não entrega resultado aceitável **não vira
+  implementação**: a decisão de método é tomada com evidência, não por
+  impressão ao fim do trabalho.
+- Frente que troca de stack ou de abordagem começa por **spike com prazo
+  declarado** (máximo 1 dia) e critério de aceite escrito no roadmap. Ao fim
+  do prazo: seguir, ajustar ou trocar — e o motivo fica no roadmap.
+- Trocar de stack depois de já ter implementado é decisão do operador; o
+  agente leva o número (o que existe, o que se perde) e não decide sozinho.
+
 ## Executar ou delegar
 
 - Fazer direto o que é pequeno ou depende do contexto da conversa.
