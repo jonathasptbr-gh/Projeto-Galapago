@@ -24,6 +24,10 @@ do repositório até ele decidir versioná-la).
 - **Acentos pontuais:** flores em tufos, pedras soltas, troncos com musgo.
 - **Sem contorno** e sem luz em faixas de desenho animado.
 
+A imagem-alvo é **guia de direção, não molde** (operador, 2026-12-09): ela
+herda falhas do jogo atual, que serviu de base. Vale o espírito da lista
+acima, não copiar a imagem. Paleta e contraste do E1 aprovados "por enquanto".
+
 Descartado: iluminação global fiel (inviável em web mobile), textura pintada
 à mão nos objetos, contorno, luz em faixas, mundo curvo.
 
