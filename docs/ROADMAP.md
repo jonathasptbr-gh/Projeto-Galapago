@@ -12,6 +12,28 @@
 
 ---
 
+## Estilo visual
+
+Adaptação estética pedida pelo operador em 2026-12-09 ([conceito](conceito/estilo.md)).
+Só aparência: mundo, simulação, câmera e mecânicas ficam iguais. A chave
+"Estilo: novo/antigo" fica nas opções até a E8. Ordem: E0 → E1 → E2; E3–E6
+podem trocar de ordem. Os itens 2–4 da Fase 1 entram já neste estilo, depois
+de E3/E4.
+
+| # | etapa | o que entrega | decisão do operador |
+|---|-------|---------------|---------------------|
+| E0 | **Registro** | conceito, este bloco, guia de arte apontando | ordem no roadmap; versionar a imagem-alvo? |
+| E1 | **Luz, cor, sombra** | tone mapping suave, gradação, sombra colorida e macia, luz envolvente, bruma por profundidade, FXAA, paleta em `dados/estilo.json`, chave novo/antigo | aprovar paleta e contraste |
+| E2 | **Feixes + tilt-shift** | feixes aditivos guiados pelo sol (somem com chuva/noite), névoa baixa, desfoque leve por profundidade | intensidade |
+| E3 | **Árvores** | normais esféricas nas copas, cartões de folha nos geradores da oficina | — |
+| E4 | **Samambaia, pedra, tronco** | geradores novos no lugar da cena histórica; normais suaves, chanfro | — |
+| E5 | **Chão e grama** | grama pintada (lâminas largas, base escura → ponta clara, quente/frio, terra) no sistema atual | — |
+| E6 | **Água e céu** | água, céu, nuvens e neblina na paleta nova | — |
+| E7 | **Criatura** | material estilizado no `Lobo.glb` por código | troca de modelo = decisão + gasto |
+| E8 | **Estados e fechamento** | noite, chuva, neve, outono, fogo, pântano no estilo; perfis de qualidade; retirar a chave antiga | aprovar retirada do visual antigo |
+
+---
+
 ## Fase 1 — Fundação do Mundo (Agora)
 
 | # | item | o que entrega | depende de |
@@ -42,7 +64,7 @@
 
 ## Fase 3 — Sistemas da Criatura (Núcleo de Jogo)
 
-> **Decisão de design obrigatória antes de iniciar a Fase 3.** Workshop com operador para definir: o que a criatura faz para sobreviver, como se desenvolve, papel do jogador/drone, vida/morte, progressão, empatia, genoma. Ver [conceito/nucleo.md](conceito/nucleo.md) e [estudo](ESTUDO-CONCEITO-NARRATIVO.md#nível-4--criatura-vida-desenvolvimento-treinamento).
+> **Decisão de design obrigatória antes de iniciar a Fase 3.** Workshop com operador para definir: o que a criatura faz para sobreviver, como se desenvolve, papel do jogador/drone, vida/morte, progressão, empatia, genoma. Ver [conceito/nucleo.md](conceito/nucleo.md) e [estudo](ESTUDO-CONCEITO-NARRATIVO.md#nível-4--criatura-vida-desenvolvimento-treinamento-conceitonucleomd--núcleo-de-jogo-no-roadmap).
 
 | # | item | o que entrega | depende de |
 |---|------|---------------|------------|

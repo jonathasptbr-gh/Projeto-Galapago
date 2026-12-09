@@ -9,6 +9,10 @@ Clipes são escolhidos em [`main.ts`](../../web/src/main.ts) e
 [`world_gen.ts`](../../web/src/world_gen.ts); regras de jogo não dependem de
 ossos clipes ou malhas.
 
+O visual está em adaptação para o [estilo-alvo](../conceito/estilo.md)
+(low poly pintado, luz de ilustração), em etapas no
+[roadmap](../ROADMAP.md#estilo-visual).
+
 ## Modelo 3D pronto
 
 [`tools/sketchfab.mjs`](../../tools/sketchfab.mjs) busca (`buscar <termo>`),

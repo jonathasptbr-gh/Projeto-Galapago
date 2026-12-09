@@ -2,7 +2,7 @@
 
 > Análise de como a narrativa de três camadas casa com o mundo procedural atual,
 > identificando pontos de convergência, contradições e o que precisa ser desenvolvido.
-> Organizado por ordem de dependência para correlacionar com o [roadmap](../ROADMAP.md).
+> Organizado por ordem de dependência para correlacionar com o [roadmap](ROADMAP.md).
 
 ---
 
@@ -209,4 +209,4 @@ graph TD
 
 ---
 
-> **Este estudo deve ser lido junto com:** [CONCEITO.md](../CONCEITO.md), [ROADMAP.md](../ROADMAP.md), [conceito/ecossistema.md](../conceito/ecossistema.md), [conceito/mundo.md](../conceito/mundo.md), [conceito/nucleo.md](../conceito/nucleo.md), [guias/mundo.md](../guias/mundo.md), [guias/criatura.md](../guias/criatura.md), [guias/flora.md](../guias/flora.md).
+> **Este estudo deve ser lido junto com:** [CONCEITO.md](CONCEITO.md), [ROADMAP.md](ROADMAP.md), [conceito/ecossistema.md](conceito/ecossistema.md), [conceito/mundo.md](conceito/mundo.md), [conceito/nucleo.md](conceito/nucleo.md), [guias/mundo.md](guias/mundo.md), [guias/criatura.md](guias/criatura.md), [guias/flora.md](guias/flora.md).
