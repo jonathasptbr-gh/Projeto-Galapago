@@ -5,7 +5,9 @@
 
 ## Começar
 
-1. Confirmar clone e estado: `pwd`, `git status --short`, `git log --oneline -3`.
+1. Confirmar clone e estado numa chamada: `tools/estado.sh --resumo` (HEAD,
+   árvore e distância do origin; com `--ci`, também o que o site serve). Não
+   repetir a consulta a cada etapa.
 2. Ler o item do [roadmap](ROADMAP.md) a fazer e só os guias e o código que
    ele toca. Não reler o acervo inteiro.
 3. Item aprovado é executado até o fim: implementar, testar, atualizar guia e
@@ -27,6 +29,8 @@
 | mudança | comando |
 |---|---|
 | só documentação | `tools/docs.sh` |
+| edição de texto/documento | `tools/patch.sh --check <arquivo> <antigo> <novo>` antes de gravar |
+| saúde do método (marco, ou a cada 7 dias) | `tools/reavaliar.sh` |
 | iteração da simulação (em `web/`) | `pnpm exec vitest run tests/<arquivo>.test.ts` |
 | tipos (em `web/`) | `pnpm exec tsc --noEmit` |
 | fechamento de código | `tools/testes.sh` |
@@ -48,6 +52,25 @@
   decisão necessária.
 - Falha externa (rede, runner) não pede mudança especulativa de código.
 
+## Reavaliar
+
+`tools/reavaliar.sh` (janela padrão de 14 dias; `--dias N`, `--json`) lê só o
+git, não escreve nada e imprime um veredito com o motivo. Limites:
+
+| sinal | amarelo | vermelho |
+|---|---|---|
+| dias sem commit no produto (`web/`, `dados/`) | 6 | 11 |
+| commits que mexem em documentação | 55% | 70% |
+| um só arquivo na fração dos commits | 45% | 60% |
+| commits que declaram refazer/consertar | 3 | 6 |
+| arquivos modificados sem commit | 6 | — |
+
+- **Verde:** manter o método. **Amarelo:** revisar escopo e ritmo antes do
+  próximo item. **Vermelho:** parar e decidir com o operador entre retomar,
+  cortar escopo ou trocar de método.
+- A decisão é tomada com o número na mão, não por impressão; mexer no limite é
+  mudar o contrato, então é decisão do operador.
+
 ## Git
 
 - `git add <caminhos>` explícitos; nunca `-A`, `.` ou `commit -a`. Conferir o
@@ -59,6 +82,7 @@
 ## Fechar
 
 - Atualizar o guia do sistema que mudou e marcar o item no roadmap.
+- Fechando marco: rodar `tools/reavaliar.sh` e citar o veredito no relatório.
 - Relatório ao operador em português, bem curto: o que foi feito, como testar
   no celular, próximo passo. Dizer o que não foi verificado.
 - Custo só com fonte: tokens medidos por `node ~/.dsh-github/uso.mjs`; sem

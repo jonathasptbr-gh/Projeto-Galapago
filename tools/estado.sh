@@ -1,41 +1,52 @@
 #!/usr/bin/env bash
 # Estado MEDIDO do projeto: o que este script não imprimiu nesta sessão não se
-# cita. Uso: tools/estado.sh [--ci] [--metricas]
+# cita. Uso: tools/estado.sh [--ci] [--metricas] [--resumo]
 #   (sem opção)  clone local: HEAD, árvore, distância do origin/main local
 #   --ci         CI do SHA do HEAD, último deploy do Pages e o SHA que o site
 #                SERVE (version.json) — publicado só se o site servir o HEAD
 #   --metricas   runs recentes concluídos: verdes/vermelhos e duração
+#   --resumo     abrevia para abrir sessão: ≤6 linhas, uma por assunto
 # Não faz fetch nem escreve nada; para comparar com o remoto atualizado, rode
 # `git fetch origin` antes. Credencial só é lida (cofre, depois o arquivo
 # reserva) e nunca impressa.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-CI=0; METRICAS=0
+CI=0; METRICAS=0; RESUMO=0
 for arg in "$@"; do
   case "$arg" in
     --ci) CI=1 ;;
     --metricas) METRICAS=1 ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    --resumo) RESUMO=1 ;;
+    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
     *) echo "opção desconhecida: $arg (use --help)" >&2; exit 2 ;;
   esac
 done
 
 g() { git -c safe.directory='*' "$@"; }
 
-echo "== Projeto Galápago (clone local)"
 HEAD_SHA=$(g rev-parse HEAD 2>/dev/null || echo '')
-echo "HEAD: $(g log -1 --format='%h %s' 2>/dev/null || echo '(sem commit)')"
-echo "branch: $(g branch --show-current 2>/dev/null || echo '?')"
+ARVORE=$(g status --porcelain 2>/dev/null | wc -l)
+DIST=''
 if g rev-parse -q --verify origin/main >/dev/null; then
   read -r atras frente < <(g rev-list --left-right --count origin/main...HEAD 2>/dev/null || echo '? ?')
-  echo "origin/main (ref local, sem fetch): $(g rev-parse --short origin/main) · HEAD está $frente à frente, $atras atrás"
+  DIST="origin/main $(g rev-parse --short origin/main) · $frente à frente, $atras atrás (ref local, sem fetch)"
 fi
-echo "árvore: $(g status --porcelain 2>/dev/null | wc -l) arquivo(s) alterado(s)"
-echo "web: pnpm $(cd web && pnpm --version 2>/dev/null || echo AUSENTE) · gate: tools/testes.sh"
+
+if [ "$RESUMO" -eq 1 ]; then
+  echo "▶ $(g log -1 --format='%h %s' 2>/dev/null | cut -c1-64 || echo '(sem commit)')"
+  echo "  branch $(g branch --show-current 2>/dev/null || echo '?') · árvore $ARVORE · gate tools/testes.sh${DIST:+ · $DIST}"
+else
+  echo "== Projeto Galápago (clone local)"
+  echo "HEAD: $(g log -1 --format='%h %s' 2>/dev/null || echo '(sem commit)')"
+  echo "branch: $(g branch --show-current 2>/dev/null || echo '?')"
+  [ -n "$DIST" ] && echo "$DIST"
+  echo "árvore: $ARVORE arquivo(s) alterado(s)"
+  echo "web: pnpm $(cd web && pnpm --version 2>/dev/null || echo AUSENTE) · gate: tools/testes.sh"
+fi
 
 if [ "$CI" -eq 1 ] || [ "$METRICAS" -eq 1 ]; then
-  HEAD_SHA="$HEAD_SHA" CI="$CI" METRICAS="$METRICAS" node --input-type=module - <<'EOF'
+  HEAD_SHA="$HEAD_SHA" CI="$CI" METRICAS="$METRICAS" RESUMO="$RESUMO" node --input-type=module - <<'EOF'
 import fs from 'fs';
 const REPO = 'jonathasptbr-gh/Projeto-Galapago';
 const SITE = 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
@@ -56,6 +67,10 @@ const api = async (u) => {
   return j;
 };
 const curto = (s) => (s || '').slice(0, 7);
+const resumo = process.env.RESUMO === '1';
+const capturado = [];
+const logOriginal = console.log;
+if (resumo) console.log = (...a) => capturado.push(a.join(' '));
 const tenta = async (nome, f) => { try { await f(); } catch (e) { console.log(`${nome}: desconhecido (${e.message})`); } };
 if (!T) console.log('credencial: ausente — consultas à API podem falhar por limite (sem autenticação)');
 
@@ -98,6 +113,10 @@ if (process.env.METRICAS === '1') {
       console.log(`  ${x.name} #${x.run_number} ${x.conclusion === 'success' ? 'ok    ' : 'falhou'} ${String(s).padStart(4)} s · ${curto(x.head_sha)} · ${x.event}`);
     }
   });
+}
+if (resumo) {
+  console.log = logOriginal;
+  for (const l of capturado.filter((x) => /^(CI do HEAD|site serve|deploy do Pages|credencial)/.test(x))) logOriginal('  ' + l);
 }
 EOF
 fi

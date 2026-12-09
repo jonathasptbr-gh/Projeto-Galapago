@@ -85,8 +85,10 @@ test('Git, CLI e gate: não ignorados entram; o pnpm só roda com documentação
   };
   for (const [nome, texto] of base().arquivos) gravar(nome, texto);
   gravar('.gitignore', '*.ignorado.md\n');
-  for (const nome of ['docs.mjs', 'docs.sh', 'testes.sh']) {
-    gravar(`tools/${nome}`, fs.readFileSync(new URL(`./${nome}`, import.meta.url)), 0o755);
+  for (const nome of ['docs.mjs', 'docs.sh', 'testes.sh', 'patch.mjs', 'reavaliar.mjs', 'patch.test.mjs', 'reavaliar.test.mjs']) {
+    const origem = new URL(`./${nome}`, import.meta.url);
+    if (!fs.existsSync(origem)) continue; // o clone sintético copia só o que existe aqui
+    gravar(`tools/${nome}`, fs.readFileSync(origem), 0o755);
   }
   // O docs.sh roda `node --test tools/docs.test.mjs`: no clone sintético é um
   // stub (copiar este arquivo o faria rodar a si mesmo). O pnpm é uma

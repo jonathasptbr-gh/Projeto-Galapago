@@ -30,11 +30,22 @@
   item conta como pronto. Só volta a ser problema quando o operador relatar um
   erro ou o resultado de um teste. Nada fica "pendente de aceite".
 - **Relatório:** bem curto — o que foi feito, como testar, próximo passo.
+- **Ritmo da sessão:** uma sessão fecha um item. Ao passar de ~120 chamadas de
+  ferramenta, parar, relatar e continuar em sessão nova (ou delegar a fatia
+  restante): contexto relido é o maior custo e sessão longa degrada a decisão.
+- **Autoavaliação:** `tools/reavaliar.sh` mede o método (dias sem entrega,
+  peso da documentação, vaivém no mesmo arquivo, retrabalho declarado) e dá um
+  veredito. Rodar ao fechar marco e pelo menos a cada 7 dias; **vermelho exige
+  decisão do operador** antes de abrir item novo.
 - O operador fala português, usa o celular e decide o design. O agente faz o
   código e nunca pede que ele mexa no repositório.
 
 ## Regras do código
 
+- **Editar texto:** `edit` (ferramenta) ou `tools/patch.sh <arquivo> <antigo>
+  <novo>` — `--check` simula e a troca é recusada se o texto antigo faltar ou
+  aparecer mais de uma vez. Nunca cirurgia de string com `python3 - <<'PY'` ou
+  `sed -i`: corrompe em silêncio e não confere unicidade.
 - Repositório **público**: nenhum segredo, token ou credencial em commit,
   documento ou chat.
 - **Duas camadas:** `web/src/sim/` é lógica pura e determinística, sem DOM,
