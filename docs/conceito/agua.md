@@ -17,7 +17,7 @@ O que se vê e de onde vem no código:
 | **bolinhas em grade** sobre o lago | a cintilação é o produto de dois senos: gera uma malha regular de pontos, não brilho de sol |
 | **sem reflexo** de árvore, tronco ou criatura | só uma mistura com uma cor lisa de céu (Fresnel); não existe imagem refletida |
 | **sem brilho de sol** perceptível | especular `pow(…, 42)` sobre normais quase planas e com peso 0,18 |
-| **rio em canal reto** entrando no lago | cortes retos no chão e na lâmina; causa a confirmar (traçado da hidrografia ou recorte por chunk) |
+| **rio em canal reto** entrando no lago | confirmado na A1: traçado da hidrografia (o meandro zera na foz), não recorte por chunk; revisão na A5 |
 | **franja verde-néon em degraus** na margem | cor saturada e borda serrilhada na margem; causa a confirmar (grama, umidade ou peso de material) |
 | **tronco flutuando sem efeito** | nada marca o contato de objetos com a água |
 | **rio sem correnteza** | a direção do fluxo existe (`aguaFixaEm(...).direcao`) mas o desenho não a usa |

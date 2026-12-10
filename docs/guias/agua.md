@@ -51,8 +51,8 @@ borda pela cobertura.
 
 O **canal reto** do rio entrando no lago não é desenho: o meandro da
 [hidrografia](../../web/src/sim/mapa/hidrografia.ts) tem envelope que zera na
-foz, então o rio chega reto. Mudar isso é mudar a hidrografia (decisão no
-[roadmap](../ROADMAP.md#água--visual-e-fluidez)).
+foz, então o rio chega reto. A revisão desse traçado está na etapa A5 do
+[roadmap](../ROADMAP.md#água--visual-e-fluidez).
 
 **Por fazer:** profundidade, reflexo, brilho e fluidez (A2–A6 no roadmap);
 pântano mais comum, andar lento e neblina baixa; vegetação

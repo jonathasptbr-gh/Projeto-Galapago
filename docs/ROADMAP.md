@@ -18,16 +18,17 @@
 pântano, F3 e fauna de água dependem dela. Hoje a água não tem contorno
 definido, reflexo nem brilho de sol, e há defeitos visíveis
 ([estudo](conceito/agua.md)). Só aparência e movimento: hidrografia,
-travessia e simulação ficam iguais.
+travessia e simulação ficam iguais — exceto a revisão do traçado na foz,
+incluída na A5 a pedido do operador (2026-12-10).
 
 | # | etapa | o que entrega | decisão do operador |
 |---|-------|---------------|---------------------|
 | A0 | ~~**Estudo**~~ feito | [diagnóstico, três direções com referências, peças e custos](conceito/agua.md) | escolhido em 2026-12-10: **cristalino**, reflexo **R2** (por tela), brilho **B2** (trilha do sol) |
-| A1 | ~~**Correções e contorno**~~ feito | bolinhas, franja néon, água leitosa, ordem de desenho; distância à margem, linha d'água definida com espuma fina, terra molhada ([guia](guias/agua.md#contorno-da-água-a1)) | **canal reto:** a causa é o traçado da hidrografia (o meandro zera na foz); endireitar é mudar hidrografia — decidir |
+| A1 | ~~**Correções e contorno**~~ feito | bolinhas, franja néon, água leitosa, ordem de desenho; distância à margem, linha d'água definida com espuma fina, terra molhada ([guia](guias/agua.md#contorno-da-água-a1)) | **canal reto:** a causa é o traçado da hidrografia (o meandro zera na foz); revisão agendada na A5 |
 | A2 | **Transparência e profundidade** | leito visível no raso, absorção de cor pela profundidade, refração do fundo, cáusticas no raso | intensidade |
 | A3 | **Reflexo por tela (R2)** | árvores, tronco, criatura e céu refletidos com Fresnel; céu pintado onde o raio sai da tela; perfis: ALTA cheio, MÉDIA reduzido, BAIXA só céu | nitidez do reflexo |
 | A4 | **Ondas e brilho do sol (B2)** | normais de onda animadas, trilha de cintilação na direção do sol, dourada/vermelha no nascer e pôr, prateada da lua | intensidade |
-| A5 | **Fluidez** | correnteza do rio pela `direcao` e declividade, corredeiras brancas, marolas no lago, anéis de chuva, rastro da criatura e anéis em pedra/tronco | — |
+| A5 | **Traçado da foz e fluidez** | primeiro, revisão da [hidrografia](../web/src/sim/mapa/hidrografia.ts) nas margens retas: o rio serpenteia até entrar no lago (o envelope do meandro hoje zera na foz), sem trecho de largura constante nem canto em ângulo reto na boca; regra em `sim/` com teste, travessia e vau conferidos. Depois, correnteza do rio pela `direcao` e declividade, corredeiras brancas, marolas no lago, anéis de chuva, rastro da criatura e anéis em pedra/tronco | aprovar o novo traçado (muda rio, leito e passagem na foz dos mundos já vistos) |
 | A6 | **Estados e fechamento** | noite, chuva, neve, outono, pântano conferidos; custo nos perfis de qualidade | aprovar |
 
 ---
