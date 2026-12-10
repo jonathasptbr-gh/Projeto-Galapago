@@ -12,6 +12,22 @@
 
 ---
 
+## Água — visual e fluidez
+
+**Prioridade máxima** (operador, 2026-12-10): vem antes da Fase 1, porque
+pântano, F3 e fauna de água dependem dela. Hoje a água não tem contorno
+definido, reflexo nem brilho de sol, e há defeitos visíveis
+([estudo](conceito/agua.md)). Só aparência e movimento: hidrografia,
+travessia e simulação ficam iguais.
+
+| # | etapa | o que entrega | decisão do operador |
+|---|-------|---------------|---------------------|
+| A0 | ~~**Estudo**~~ feito | [diagnóstico, três direções com referências, peças e custos](conceito/agua.md) | direção (toon, pintado, cristalino), nível de reflexo, tipo de brilho |
+| A1 | **Correções e contorno** | bolinhas, canal reto, franja néon, água leitosa; distância à margem, espuma desenhada, terra molhada | — (após A0) |
+| A2+ | **Profundidade, brilho, fluidez, reflexo, estados** | etapas montadas a partir da escolha do A0 | a definir |
+
+---
+
 ## Estilo visual
 
 Adaptação estética pedida pelo operador em 2026-12-09 ([conceito](conceito/estilo.md)),

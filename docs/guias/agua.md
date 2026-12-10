@@ -24,6 +24,7 @@ clara e reflexo do céu mais discreto; os números vêm de
 malha nem mudar nível, cobertura ou travessia; o antigo mantém a paleta de
 cada tipo de água. Veja o [guia de arte](arte.md#o-visual-do-jogo).
 
-**Por fazer:** pântano mais comum, andar lento e neblina baixa; vegetação
+**Por fazer:** visual e fluidez da água ([estudo](../conceito/agua.md));
+pântano mais comum, andar lento e neblina baixa; vegetação
 palustre F3 ([roadmap](../ROADMAP.md)). Não confundir o campo local vivo com
 uma simulação global e persistente de todas as bacias.
