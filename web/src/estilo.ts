@@ -132,7 +132,7 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     tintaLuz: '#ffe0a0',
     forcaLuz: 0.12,
     brumaCor: '#e6ebc4',
-    brumaForca: 0.18,
+    brumaForca: 0.08,
     brumaInicio: 1,
     brumaFim: 18,
     luzLadoCor: '#ffcf8a',

@@ -23,7 +23,7 @@
     "tinta_luz": "#ffe0a0",
     "forca_luz": 0.12,
     "bruma_cor": "#e6ebc4",
-    "bruma_forca": 0.18,
+    "bruma_forca": 0.08,
     "bruma_inicio": 1,
     "bruma_fim": 18,
     "luz_lado_cor": "#ffcf8a",
