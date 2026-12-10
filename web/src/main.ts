@@ -1005,6 +1005,7 @@ const quadroEstilo: QuadroEstilo = {
   sombra: new THREE.DirectionalLight().shadow,
   nuvens: { tNuvem: { value: new THREE.Texture() }, uNuvemOff: { value: new THREE.Vector2() }, uNuvemForca: { value: 0 }, uNuvens: { value: 0 }, uNuvemEscala: { value: 0 } },
   nublado: 0,
+  nevoa: 1,
 };
 const corFeixeLua = new THREE.Color();
 
@@ -1032,6 +1033,7 @@ function atualizarEstiloDoQuadro(): void {
     .set(atm.feixesCor)
     .lerp(corFeixeLua.set(ceu.tardeAgora ? atm.feixesCorTarde : atm.feixesCorManha), hora.dourado)
     .multiplyScalar(ceu.forcaFeixes * contraste * hora.fator);
+  q.nevoa = hora.nevoa;
   const luar = atm.feixesLuar * ceu.forcaFeixesLua * contraste;
   if (luar > 0) q.feixes.add(corFeixeLua.copy(world.sun.color).multiplyScalar(luar));
   q.tempo = time;

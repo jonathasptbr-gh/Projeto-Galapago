@@ -80,8 +80,10 @@ export interface EstiloAtmosfera {
   /** Cor dos feixes no pôr do sol (avermelhada). */
   feixesCorTarde: string;
   nevoaCor: string;
-  /** Opacidade máxima da névoa baixa. */
+  /** Opacidade máxima da névoa baixa (na hora dourada). */
   nevoaForca: number;
+  /** Fração da névoa baixa fora da hora dourada (sol alto e noite). */
+  nevoaMeioDia: number;
   /** Topo da névoa acima do foco (a criatura); o vale abaixo fica mais branco. */
   nevoaAltura: number;
   nevoaDensidade: number;
@@ -152,6 +154,7 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     feixesCorTarde: '#ff8a5c',
     nevoaCor: '#dfe9e4',
     nevoaForca: 0.5,
+    nevoaMeioDia: 0.1,
     nevoaAltura: -0.2,
     nevoaDensidade: 0.6,
     nevoaVariacao: 0.85,
@@ -233,6 +236,7 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       feixesCorTarde: hex(a.feixes_cor_tarde, A.feixesCorTarde),
       nevoaCor: hex(a.nevoa_cor, A.nevoaCor),
       nevoaForca: num(a.nevoa_forca, A.nevoaForca, 0, 1),
+      nevoaMeioDia: num(a.nevoa_meio_dia, A.nevoaMeioDia, 0, 1),
       nevoaAltura: num(a.nevoa_altura, A.nevoaAltura, -10, 20),
       nevoaDensidade: num(a.nevoa_densidade, A.nevoaDensidade, 0, 5),
       nevoaVariacao: num(a.nevoa_variacao, A.nevoaVariacao, 0, 1),
@@ -257,14 +261,17 @@ function suave(a: number, b: number, x: number): number {
  * (sol entre o horizonte e `feixesDouradoAte` graus) sobe a `feixesDourado`.
  * `dourado` (0–1) diz quanto da cor vem da manhã/tarde em vez de `feixesCor`.
  * Abaixo do horizonte o feixe some (o resto da força já cai com a luz).
+ * A névoa baixa segue a mesma hora: `nevoa` (0–1) multiplica `nevoaForca`,
+ * cheia na hora dourada e `nevoaMeioDia` com sol alto ou à noite.
  */
 export function feixesDoHorario(
   elevacaoSol: number,
   a: EstiloAtmosfera
-): { fator: number; dourado: number } {
+): { fator: number; dourado: number; nevoa: number } {
   const dourado = (1 - suave(a.feixesDouradoAte * 0.35, a.feixesDouradoAte, elevacaoSol)) * suave(-2, 1, elevacaoSol);
   const fator = a.feixesMeioDia + (a.feixesDourado - a.feixesMeioDia) * dourado;
-  return { fator: fator * suave(-3, 0, elevacaoSol), dourado };
+  const nevoa = a.nevoaMeioDia + (1 - a.nevoaMeioDia) * dourado;
+  return { fator: fator * suave(-3, 0, elevacaoSol), dourado, nevoa };
 }
 
 /**

@@ -35,6 +35,8 @@ export interface QuadroEstilo {
   nuvens: NuvensUniforms;
   /** Quanto o céu tem nuvem que corta o sol (0–1): nuvens bloqueiam os feixes. */
   nublado: number;
+  /** Fração da névoa baixa pela hora do sol (0–1): cheia só na hora dourada. */
+  nevoa: number;
 }
 
 /**
@@ -561,7 +563,6 @@ export class Pipeline {
   configurarAtmosfera(a: EstiloAtmosfera): void {
     const u = this.uniforms;
     u.uFeixesAltura.value = a.feixesAltura;
-    u.uNevoaForca.value = a.nevoaForca;
     u.uNevoaDens.value = a.nevoaDensidade;
     u.uNevoaVar.value = a.nevoaVariacao;
     u.uNevoaEscala.value = a.nevoaEscala;
@@ -624,6 +625,7 @@ export class Pipeline {
     const luzLum = 0.2126 * q.luz.r + 0.7152 * q.luz.g + 0.0722 * q.luz.b;
     (u.uNevoaCor.value as THREE.Color).set(a.nevoaCor).multiplyScalar(luzLum);
     u.uNevoaTopo.value = q.focoY + a.nevoaAltura;
+    u.uNevoaForca.value = a.nevoaForca * q.nevoa;
 
     const retrato = a.tiltRetrato + (1 - a.tiltRetrato) * THREE.MathUtils.smoothstep(aspecto, 0.85, 1.2);
     u.uTilt.value = this.pixelPass ? 0 : a.tiltForca * retrato;

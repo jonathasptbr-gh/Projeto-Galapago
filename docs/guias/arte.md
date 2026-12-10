@@ -52,7 +52,9 @@ luz, cor, sombra e atmosfera:
   luz do feixe: só o ar (fica para a E5). O **tilt-shift** mistura a cena
   desfocada longe do foco em profundidade, mais fraco em retrato e desligado
   com Pixel Pass. A **névoa baixa** é analítica no passe final: uma camada até
-  pouco acima do foco, mais densa nos vales, com manchas lentas. O passe em
+  pouco acima do foco, mais densa nos vales, com manchas lentas. Segue a
+  hora do feixe: cheia só na hora dourada; com sol alto e à noite fica em
+  `nevoa_meio_dia` da força. O passe em
   meia resolução só roda no estilo novo e quando há feixe ou tilt-shift.
 - Os efeitos encadeados nos materiais (vento, neve, estação, oclusão, sombra
   de nuvem) não são tocados: o estilo atua nas luzes e no passe final.

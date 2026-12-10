@@ -40,6 +40,9 @@ describe('estilo visual (E1–E2)', () => {
     const meio = feixesDoHorario(a.feixesDouradoAte * 0.7, a);
     expect(meio.fator).toBeGreaterThan(alto.fator);
     expect(meio.fator).toBeLessThan(baixo.fator);
+    expect(alto.nevoa).toBeCloseTo(a.nevoaMeioDia);
+    expect(baixo.nevoa).toBe(1);
+    expect(feixesDoHorario(-20, a).nevoa).toBeCloseTo(a.nevoaMeioDia);
   });
 
   it('URL vence a escolha salva, que vence o padrão', () => {
