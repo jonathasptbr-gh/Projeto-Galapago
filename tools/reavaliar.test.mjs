@@ -6,10 +6,18 @@ import path from 'node:path';
 
 const RAIZ = path.resolve(import.meta.dirname, '..');
 
+// O patch.test roda em paralelo e cria `tools/.teste-patch-<pid>.md` por um
+// instante: esse arquivo não é do reavaliar e fica fora da comparação.
+const arvore = () =>
+  execFileSync('git', ['-c', 'safe.directory=*', 'status', '--porcelain'], { cwd: RAIZ, encoding: 'utf8' })
+    .split('\n')
+    .filter((l) => !l.includes('.teste-patch-'))
+    .join('\n');
+
 test('reavaliar imprime veredito e não escreve nada', () => {
-  const antes = execFileSync('git', ['-c', 'safe.directory=*', 'status', '--porcelain'], { cwd: RAIZ, encoding: 'utf8' });
+  const antes = arvore();
   const saida = execFileSync('node', ['tools/reavaliar.mjs', '--dias', '7'], { cwd: RAIZ, encoding: 'utf8' });
-  const depois = execFileSync('git', ['-c', 'safe.directory=*', 'status', '--porcelain'], { cwd: RAIZ, encoding: 'utf8' });
+  const depois = arvore();
   assert.match(saida, /VEREDITO: (VERDE|AMARELO|VERMELHO)/);
   assert.match(saida, /commits: \d+/);
   assert.equal(antes, depois, 'reavaliar não pode alterar a árvore');
