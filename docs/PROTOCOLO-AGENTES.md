@@ -98,3 +98,10 @@ git, não escreve nada e imprime um veredito com o motivo. Limites:
   no celular, próximo passo. Dizer o que não foi verificado.
 - Custo só com fonte: tokens medidos por `node ~/.dsh-github/uso.mjs`; sem
   medição, "desconhecido".
+- **Passagem para sessão nova** (padrão do operador, 2026-12-09): quando o
+  ritmo da sessão pedir continuar em outra conversa, gravar o prompt completo
+  num arquivo fora do repositório (`~/workspace/estudos/<frente>/PROMPT-NOVA-SESSAO.md`:
+  estado, item a fazer, o que ler e o que pular, armadilhas já achadas) e
+  terminar o relatório com **um bloco de código de uma linha** para ele copiar
+  e colar numa conversa nova: `Leia <caminho do arquivo> e execute-o.` Não
+  abrir sessão sozinho.
