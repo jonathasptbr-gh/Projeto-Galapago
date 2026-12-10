@@ -36,13 +36,25 @@ export function fogoDaJanela(
     if (lx < 0 || lz < 0 || lx >= mapa.largura || lz >= mapa.altura) continue;
     arvores.set(lz * mapa.largura + lx, a.especie);
   }
+  // A ficha só depende de (bioma, espécie, sub-bosque): umas poucas dezenas
+  // por janela. Montá-la célula a célula mesclava a configuração 6400 vezes
+  // (~100 ms na troca de janela, o engasgo medido no aparelho em 2026-12-10).
+  // `definirCelula` copia os valores, então a mesma ficha serve a várias.
+  const fichas = new Map<string, ReturnType<typeof fichaDaCelula>>();
   for (let z = 0; z < mapa.altura; z++) {
     for (let x = 0; x < mapa.largura; x++) {
       const rotulo = mapa.biomas[z]?.[x] ?? 'planicie';
       const agua = rotulo === 'oceano' || mapa.celulas[z]?.[x] === '~';
       const bioma = agua ? 'agua' : biomaFogoDoRotulo(rotulo);
       const arvore = agua ? null : arvores.get(z * mapa.largura + x) ?? null;
-      fogo.definirCelula({ x, y: z }, fichaDaCelula(bioma, arvore, !agua && COM_SUB_BOSQUE.has(rotulo), cfg));
+      const subBosque = !agua && COM_SUB_BOSQUE.has(rotulo);
+      const chave = `${bioma}|${arvore ?? ''}|${subBosque ? 1 : 0}`;
+      let ficha = fichas.get(chave);
+      if (!ficha) {
+        ficha = fichaDaCelula(bioma, arvore, subBosque, cfg);
+        fichas.set(chave, ficha);
+      }
+      fogo.definirCelula({ x, y: z }, ficha);
     }
   }
   for (const e of edicoes) aplicarSeloAoFogo(fogo, e);

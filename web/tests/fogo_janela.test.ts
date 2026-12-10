@@ -5,6 +5,8 @@ import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { SELO_RELEVO } from '../src/sim/mapa/edicao_relevo';
 import { aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from '../src/sim/fogo_janela';
 import { Rng } from '../src/sim/rng';
+import { biomaFogoDoRotulo, fichaDaCelula } from '../src/sim/fogo';
+import fogoJson from '../src/data/fogo.json';
 
 const S = 42;
 const [OX, OZ] = origemDoSelo(S);
@@ -33,6 +35,32 @@ describe('fichas da janela', () => {
       comArvore++;
     }
     expect(comArvore).toBeGreaterThan(50);
+  });
+
+  it('fichas guardadas por combinação = ficha célula a célula (config real)', () => {
+    const f = fogoDaJanela(MAPA, VEG, [], fogoJson);
+    const arvores = new Map<number, string>();
+    for (const a of VEG.arvores) {
+      const x = Math.floor(a.x) - OX, z = Math.floor(a.z) - OZ;
+      if (x >= 0 && z >= 0 && x < MAPA.largura && z < MAPA.altura) arvores.set(z * MAPA.largura + x, a.especie);
+    }
+    const sub = new Set(['floresta', 'planicie', 'margem', 'pantano']);
+    for (let z = 0; z < MAPA.altura; z++) {
+      for (let x = 0; x < MAPA.largura; x++) {
+        const rotulo = MAPA.biomas[z]?.[x] ?? 'planicie';
+        const agua = rotulo === 'oceano' || MAPA.celulas[z]?.[x] === '~';
+        const ficha = fichaDaCelula(
+          agua ? 'agua' : biomaFogoDoRotulo(rotulo),
+          agua ? null : arvores.get(z * MAPA.largura + x) ?? null,
+          !agua && sub.has(rotulo),
+          fogoJson,
+        );
+        const i = f.indice({ x, y: z });
+        expect([f.carga.capim[i], f.carga.arbusto[i], f.carga.arvore[i], f.umidadeBase[i]]).toEqual(
+          [ficha.capim, ficha.arbusto, ficha.arvore, ficha.umidade].map(Math.fround),
+        );
+      }
+    }
   });
 
   it('cratera e aterro tiram o combustível de vez (aceiro)', () => {

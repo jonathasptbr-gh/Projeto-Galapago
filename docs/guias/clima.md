@@ -41,7 +41,10 @@ simulação é quem determina a força para regras ecológicas.
 vento, apaga em água/chuva, varia com as estações; os parâmetros vivem em
 [`fogo.json`](../../dados/fogo.json). O
 [`fogo_janela.ts`](../../web/src/sim/fogo_janela.ts) adapta as células à
-janela, terreno e edições de relevo. [`fogo_view.ts`](../../web/src/fogo_view.ts)
+janela, terreno e edições de relevo; a grade é refeita a cada troca de
+janela, no mesmo quadro, por isso a ficha de cada combinação (bioma,
+espécie, sub-bosque) é montada uma vez só (~2 ms, antes ~100 ms e um tranco
+a cada 16 células andadas). [`fogo_view.ts`](../../web/src/fogo_view.ts)
 desenha as chamas. Corrida deixa rastro ígneo só com **habilidades de teste**;
 raio da tempestade seca continua um evento ambiental, não é habilidade.
 Fogo ainda não é persistido nem altera fauna; fumaça, área queimada durável
