@@ -201,6 +201,12 @@ export class Ceu {
 
   /** Quanto o sol aparece agora (0–1): força × céu aberto; zero à noite. */
   forcaSolVisivel = 0;
+  /**
+   * Feixes de luz do estilo novo (E2), 0–1: o sol que aparece, apagado por
+   * nuvem fechada, chuva e neve. `forcaFeixesLua` é o mesmo para a lua.
+   */
+  forcaFeixes = 0;
+  forcaFeixesLua = 0;
 
   constructor(
     scene: THREE.Scene,
@@ -450,6 +456,9 @@ export class Ceu {
     }
     this.forcaSolVisivel =
       Math.min(1, intensidadeSol / Math.max(0.001, pal.intensidadeSol)) * (1 - pesoLua);
+    const ceuAberto = (1 - suave(0.4, 0.85, nuvens)) * (1 - suave(0.02, 0.25, clima.precipitacao));
+    this.forcaFeixes = this.forcaSolVisivel * ceuAberto;
+    this.forcaFeixesLua = Math.min(1, intensidadeLua / Math.max(0.001, pal.luaMax)) * pesoLua * ceuAberto;
     // Nublado = sombra fraca (difusa). `shadow.intensity` não recompila o
     // material — ligar/desligar `castShadow` dava o tranco do amanhecer.
     this.sol.shadow.intensity = pal.sombraIntensidade * (1 - suave(0.55, 0.95, nuvens));

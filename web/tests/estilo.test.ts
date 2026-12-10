@@ -3,7 +3,7 @@ import fonte from '../../dados/estilo.json';
 import copia from '../src/data/estilo.json';
 import { ESTILO_PADRAO, estiloInicial, lerEstilo } from '../src/estilo';
 
-describe('estilo visual (E1)', () => {
+describe('estilo visual (E1–E2)', () => {
   it('dados/estilo.json é igual à cópia do web e lê sem cair no padrão', () => {
     expect(copia).toEqual(fonte);
     const cfg = lerEstilo(fonte);
@@ -11,6 +11,7 @@ describe('estilo visual (E1)', () => {
     const raiz = fonte as unknown as Record<string, Record<string, unknown>>;
     expect(Object.keys(raiz.luz).length).toBe(Object.keys(ESTILO_PADRAO.luz).length);
     expect(Object.keys(raiz.pos).length).toBe(Object.keys(ESTILO_PADRAO.pos).length);
+    expect(Object.keys(raiz.atmosfera).length).toBe(Object.keys(ESTILO_PADRAO.atmosfera).length);
   });
 
   it('valor ausente ou inválido cai no padrão; número fora da faixa é grampeado', () => {
@@ -20,6 +21,10 @@ describe('estilo visual (E1)', () => {
     expect(cfg.luz.envolve).toBe(0.6);
     expect(cfg.pos.fxaa).toBe(true);
     expect(cfg.pos.saturacao).toBe(0);
+    const atm = lerEstilo({ atmosfera: { feixes_forca: 5, tilt_retrato: 'x', nevoa_cor: '#ABCDEF' } }).atmosfera;
+    expect(atm.feixesForca).toBe(2);
+    expect(atm.tiltRetrato).toBe(ESTILO_PADRAO.atmosfera.tiltRetrato);
+    expect(atm.nevoaCor).toBe('#abcdef');
     expect(lerEstilo(null)).toEqual(ESTILO_PADRAO);
   });
 

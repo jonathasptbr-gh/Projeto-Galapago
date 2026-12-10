@@ -20,8 +20,8 @@ recarregar nem recompilar materiais; a escolha fica salva no aparelho e
 `?estilo=novo|antigo` na URL vence (capturas). "Antigo" é o visual de antes,
 idêntico. Os números do novo estão em
 [`dados/estilo.json`](../../dados/estilo.json) (cópia em `web/src/data/`,
-lida por [`estilo.ts`](../../web/src/estilo.ts)). Hoje (E1) o novo muda só
-luz, cor e sombra:
+lida por [`estilo.ts`](../../web/src/estilo.ts)). Hoje (E1–E2) o novo muda
+luz, cor, sombra e atmosfera:
 
 - **Luz** ([`ceu_view.ts`](../../web/src/ceu_view.ts)): de dia, hemisférica
   verde-clara no lugar do marrom escuro e sol mais quente. Parte da luz do
@@ -35,6 +35,17 @@ luz, cor e sombra:
   noite e com nuvem), exposição e tone mapping suave na luminância, e em sRGB
   saturação, contraste, sombras tingidas de verde-azulado, luzes quentes e
   preto levantado.
+- **Atmosfera** (E2, `atmosfera` nos dados, também em `render.ts`): um passe
+  em **meia resolução** guarda a cena desfocada e, no alfa, os **feixes de
+  luz** — colunas paralelas ao luminar (`world.sunDir`) com seção de ruído
+  presa ao mundo; cada raio marcha 6 passos pelo ar acima do chão e soma o que
+  atravessou. Os feixes são aditivos, mais fortes do lado do sol, e somem com
+  nuvem fechada, chuva, neve e à noite (`Ceu.forcaFeixes`); com lua há um
+  luar fraco (`feixes_luar`, 0 desliga). O **tilt-shift** mistura a cena
+  desfocada longe do foco em profundidade, mais fraco em retrato e desligado
+  com Pixel Pass. A **névoa baixa** é analítica no passe final: uma camada até
+  pouco acima do foco, mais densa nos vales, com manchas lentas. O passe em
+  meia resolução só roda no estilo novo e quando há feixe ou tilt-shift.
 - Os efeitos encadeados nos materiais (vento, neve, estação, oclusão, sombra
   de nuvem) não são tocados: o estilo atua nas luzes e no passe final.
 

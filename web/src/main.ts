@@ -3,7 +3,7 @@ import { ALTURA_CAMERA_PADRAO, CameraRig } from './controls';
 import { Hud } from './hud';
 import { Overlays } from './overlays';
 import { PathView, comprimentoTraco, pontoEm } from './path_view';
-import { Pipeline } from './render';
+import { Pipeline, type QuadroEstilo } from './render';
 import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
@@ -125,6 +125,7 @@ const ESTILO = lerEstilo(estiloJson);
 let estiloNovo =
   estiloInicial(location.search, localStorage.getItem('galapago-estilo'), ESTILO.padrao) === 'novo';
 pipeline.configurarEstilo(ESTILO.pos);
+pipeline.configurarAtmosfera(ESTILO.atmosfera);
 pipeline.setEstilo(estiloNovo);
 hud.setEstilo(estiloNovo);
 
@@ -990,13 +991,39 @@ function toggleEstilo(): void {
 
 /** Sol na tela (estilo novo): reutilizado, sem alocar por quadro. */
 const solTela = new THREE.Vector3();
+const quadroEstilo: QuadroEstilo = {
+  distanciaFoco: 0,
+  focoY: 0,
+  luz: new THREE.Color(),
+  ladoX: 0,
+  ladoY: 0,
+  forcaSol: 0,
+  camera: rig.camera,
+  solDir: new THREE.Vector3(0, 1, 0),
+  feixes: new THREE.Color(),
+  tempo: 0,
+};
+const corFeixeLua = new THREE.Color();
 
 function atualizarEstiloDoQuadro(): void {
   if (!estiloNovo || !ceu || !world) return;
   solTela.copy(world.sunDir).transformDirection(rig.camera.matrixWorldInverse);
   const lado = Math.hypot(solTela.x, solTela.y);
   const k = lado > 1e-4 ? Math.min(1, lado * 1.5) / lado : 0;
-  pipeline.atualizarEstilo(rig.distance, ceu.luzCena, solTela.x * k, solTela.y * k, ceu.forcaSolVisivel);
+  const q = quadroEstilo;
+  q.distanciaFoco = rig.distance;
+  q.focoY = rig.focus.y;
+  q.luz.copy(ceu.luzCena);
+  q.ladoX = solTela.x * k;
+  q.ladoY = solTela.y * k;
+  q.forcaSol = ceu.forcaSolVisivel;
+  q.solDir.copy(world.sunDir);
+  // Feixes: sol quente na cor dos dados; luar (opcional) na cor da luz da lua.
+  q.feixes.set(ESTILO.atmosfera.feixesCor).multiplyScalar(ceu.forcaFeixes);
+  const luar = ESTILO.atmosfera.feixesLuar * ceu.forcaFeixesLua;
+  if (luar > 0) q.feixes.add(corFeixeLua.copy(world.sun.color).multiplyScalar(luar));
+  q.tempo = time;
+  pipeline.atualizarEstilo(q);
 }
 
 function togglePuloAuto(): void {

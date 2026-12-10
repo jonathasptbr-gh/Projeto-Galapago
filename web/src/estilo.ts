@@ -4,7 +4,8 @@
  *
  * O jogo tem dois visuais enquanto a adaptação durar: o ANTIGO (como era até
  * 2026-12-09) e o NOVO (luz quente, sombra colorida e macia, luz envolvente,
- * gradação, bruma por profundidade e FXAA). A escolha vem, em ordem, de
+ * gradação, bruma por profundidade e FXAA; na E2, feixes de luz, névoa baixa
+ * e tilt-shift). A escolha vem, em ordem, de
  * `?estilo=novo|antigo` na URL, da chave salva nas opções e do `padrao` dos
  * dados. Só a aparência muda: nada daqui entra na simulação.
  */
@@ -50,10 +51,47 @@ export interface EstiloPos {
   fxaa: boolean;
 }
 
+/**
+ * Atmosfera do estilo novo (E2, `render.ts`): feixes de luz, névoa baixa e
+ * tilt-shift. Unidades de mundo salvo dito o contrário.
+ */
+export interface EstiloAtmosfera {
+  /** Força dos feixes com o sol cheio e céu aberto (0 = sem feixes). */
+  feixesForca: number;
+  feixesCor: string;
+  /** Frequência das colunas de luz (ciclos por unidade, na seção do feixe). */
+  feixesEscala: number;
+  /** Espessura do ar acima do chão em que os feixes aparecem. */
+  feixesAltura: number;
+  /** Fração da área atravessada por colunas de luz (0–1). */
+  feixesCobertura: number;
+  /** Feixes de luar, em fração da força do sol (0 = desligado). */
+  feixesLuar: number;
+  nevoaCor: string;
+  /** Opacidade máxima da névoa baixa. */
+  nevoaForca: number;
+  /** Topo da névoa acima do foco (a criatura); o vale abaixo fica mais branco. */
+  nevoaAltura: number;
+  nevoaDensidade: number;
+  /** Quanto as manchas de ruído abrem a névoa (0 = véu uniforme). */
+  nevoaVariacao: number;
+  nevoaEscala: number;
+  /** Mistura máxima com a imagem desfocada (0 = sem tilt-shift). */
+  tiltForca: number;
+  /** Faixa de profundidade, a partir do foco, em que o desfoque cresce. */
+  tiltInicio: number;
+  tiltFim: number;
+  /** Fator do tilt-shift na tela em retrato (0–1). */
+  tiltRetrato: number;
+  /** Raio do desfoque, em pixels da imagem cheia. */
+  tiltRaio: number;
+}
+
 export interface ConfigEstilo {
   padrao: NomeEstilo;
   luz: EstiloLuz;
   pos: EstiloPos;
+  atmosfera: EstiloAtmosfera;
 }
 
 export const ESTILO_PADRAO: ConfigEstilo = {
@@ -87,6 +125,25 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     luzLadoForca: 0.12,
     fxaa: true,
   },
+  atmosfera: {
+    feixesForca: 0.35,
+    feixesCor: '#ffe2a6',
+    feixesEscala: 0.35,
+    feixesAltura: 2.5,
+    feixesCobertura: 0.4,
+    feixesLuar: 0.35,
+    nevoaCor: '#dfe9e4',
+    nevoaForca: 0.5,
+    nevoaAltura: -0.2,
+    nevoaDensidade: 0.6,
+    nevoaVariacao: 0.85,
+    nevoaEscala: 0.07,
+    tiltForca: 0.7,
+    tiltInicio: 3,
+    tiltFim: 9,
+    tiltRetrato: 0.5,
+    tiltRaio: 3,
+  },
 };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -110,6 +167,8 @@ export function lerEstilo(json: unknown): ConfigEstilo {
   const p = obj(raiz.pos);
   const L = ESTILO_PADRAO.luz;
   const P = ESTILO_PADRAO.pos;
+  const a = obj(raiz.atmosfera);
+  const A = ESTILO_PADRAO.atmosfera;
   return {
     padrao: raiz.padrao === 'antigo' ? 'antigo' : 'novo',
     luz: {
@@ -140,6 +199,25 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       luzLadoCor: hex(p.luz_lado_cor, P.luzLadoCor),
       luzLadoForca: num(p.luz_lado_forca, P.luzLadoForca, 0, 1),
       fxaa: typeof p.fxaa === 'boolean' ? p.fxaa : P.fxaa,
+    },
+    atmosfera: {
+      feixesForca: num(a.feixes_forca, A.feixesForca, 0, 2),
+      feixesCor: hex(a.feixes_cor, A.feixesCor),
+      feixesEscala: num(a.feixes_escala, A.feixesEscala, 0.01, 1),
+      feixesAltura: num(a.feixes_altura, A.feixesAltura, 1, 40),
+      feixesCobertura: num(a.feixes_cobertura, A.feixesCobertura, 0, 1),
+      feixesLuar: num(a.feixes_luar, A.feixesLuar, 0, 1),
+      nevoaCor: hex(a.nevoa_cor, A.nevoaCor),
+      nevoaForca: num(a.nevoa_forca, A.nevoaForca, 0, 1),
+      nevoaAltura: num(a.nevoa_altura, A.nevoaAltura, -10, 20),
+      nevoaDensidade: num(a.nevoa_densidade, A.nevoaDensidade, 0, 5),
+      nevoaVariacao: num(a.nevoa_variacao, A.nevoaVariacao, 0, 1),
+      nevoaEscala: num(a.nevoa_escala, A.nevoaEscala, 0.005, 1),
+      tiltForca: num(a.tilt_forca, A.tiltForca, 0, 1),
+      tiltInicio: num(a.tilt_inicio, A.tiltInicio, 0, 100),
+      tiltFim: num(a.tilt_fim, A.tiltFim, 0, 200),
+      tiltRetrato: num(a.tilt_retrato, A.tiltRetrato, 0, 1),
+      tiltRaio: num(a.tilt_raio, A.tiltRaio, 0, 8),
     },
   };
 }

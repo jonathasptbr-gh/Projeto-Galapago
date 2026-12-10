@@ -24,7 +24,7 @@ de E3/E4.
 |---|-------|---------------|---------------------|
 | E0 | ~~**Registro**~~ feito | conceito, este bloco, guia de arte apontando | ordem no roadmap; versionar a imagem-alvo? |
 | E1 | ~~**Luz, cor, sombra**~~ feito | tone mapping suave, gradação, sombra colorida e macia, luz envolvente, bruma por profundidade, FXAA, paleta em `dados/estilo.json`, chave novo/antigo | aprovar paleta e contraste |
-| E2 | **Feixes + tilt-shift** | feixes aditivos guiados pelo sol (somem com chuva/noite), névoa baixa, desfoque leve por profundidade | intensidade |
+| E2 | ~~**Feixes + tilt-shift**~~ feito | feixes aditivos guiados pelo sol (somem com chuva/noite), névoa baixa, desfoque leve por profundidade | intensidade |
 | E3 | **Árvores** | normais esféricas nas copas, cartões de folha nos geradores da oficina | — |
 | E4 | **Samambaia, pedra, tronco** | geradores novos no lugar da cena histórica; normais suaves, chanfro | — |
 | E5 | **Chão e grama** | grama pintada (lâminas largas, base escura → ponta clara, quente/frio, terra) no sistema atual | — |

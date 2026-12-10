@@ -41,8 +41,8 @@ grama granulada.
 |---|---|---|---|
 | luz e cor | escura, sem gradação | quente, contraste por massas | E1 |
 | sombra | preta, dura | macia, colorida | E1 |
-| feixes e bruma | não há | feixes do lado do sol | E1 (bruma), E2 |
-| tilt-shift | não há | leve | E2 |
+| feixes e bruma | feito: bruma (E1), feixes e névoa baixa (E2) | feixes do lado do sol | E1, E2 |
+| tilt-shift | feito (E2) | leve | E2 |
 | árvores | low poly por código | cartões de folha, aresta macia | E3 |
 | samambaia, pedra, tronco | malhas históricas sem gerador | low poly chanfrado | E4 |
 | chão e grama | granulado | pintado, quente/frio | E5 |
