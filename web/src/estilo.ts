@@ -169,6 +169,14 @@ export interface EstiloChao {
   gramaLargura: number;
 }
 
+/** Pelo pintado (E7): paleta contínua, manchas largas e acabamento fosco. */
+export interface EstiloCriatura {
+  escuro: string;
+  claro: string;
+  mancha: number;
+  rugosidade: number;
+}
+
 export interface ConfigEstilo {
   padrao: NomeEstilo;
   luz: EstiloLuz;
@@ -177,6 +185,7 @@ export interface ConfigEstilo {
   chao: EstiloChao;
   ceu: EstiloCeu;
   agua: EstiloAgua;
+  criatura: EstiloCriatura;
 }
 
 export const ESTILO_PADRAO: ConfigEstilo = {
@@ -269,6 +278,12 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     espuma: '#eaf4dc',
     espumaForca: 0.45,
     reflexo: 0.6,
+  },
+  criatura: {
+    escuro: '#4d6569',
+    claro: '#dfcba0',
+    mancha: 0.16,
+    rugosidade: 1,
   },
 };
 
@@ -391,6 +406,12 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       espuma: hex(ag.espuma, AG.espuma),
       espumaForca: num(ag.espuma_forca, AG.espumaForca, 0, 1),
       reflexo: num(ag.reflexo, AG.reflexo, 0, 2),
+    },
+    criatura: {
+      escuro: hex(obj(raiz.criatura).escuro, ESTILO_PADRAO.criatura.escuro),
+      claro: hex(obj(raiz.criatura).claro, ESTILO_PADRAO.criatura.claro),
+      mancha: num(obj(raiz.criatura).mancha, ESTILO_PADRAO.criatura.mancha, 0, 0.5),
+      rugosidade: num(obj(raiz.criatura).rugosidade, ESTILO_PADRAO.criatura.rugosidade, 0.6, 1),
     },
   };
 }

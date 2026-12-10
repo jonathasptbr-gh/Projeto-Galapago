@@ -89,5 +89,11 @@
     "espuma": "#eaf4dc",
     "espuma_forca": 0.45,
     "reflexo": 0.6
+  },
+  "criatura": {
+    "escuro": "#4d6569",
+    "claro": "#dfcba0",
+    "mancha": 0.16,
+    "rugosidade": 1
   }
 }

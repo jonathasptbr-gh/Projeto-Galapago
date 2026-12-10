@@ -29,7 +29,7 @@ de E3/E4.
 | E4 | ~~**Samambaia, pedra, tronco**~~ feito | geradores novos no lugar da cena histórica (samambaia, rocha, tronco caído); cor por vértice, normais suaves, chanfro | — |
 | E5 | ~~**Chão e grama**~~ feito | grama pintada (lâminas largas, base escura → ponta clara, quente/frio, terra) no sistema atual; ao final, feixes de luz iluminando folhas, arbustos e grama (hoje só o ar) | — |
 | E6 | ~~**Água e céu**~~ feito | água, céu, nuvens e neblina na paleta nova | — |
-| E7 | **Criatura** | material estilizado no `Lobo.glb` por código | troca de modelo = decisão + gasto |
+| E7 | ~~**Criatura**~~ feito | pelo pintado por material no `Lobo.glb`, fosco, com massas quentes/frias; olhos, nariz e modelo preservados | troca de modelo = decisão + gasto |
 | E8 | **Estados e fechamento** | noite, chuva, neve, outono, fogo, pântano no estilo; perfis de qualidade; retirar a chave antiga | aprovar retirada do visual antigo |
 
 ---

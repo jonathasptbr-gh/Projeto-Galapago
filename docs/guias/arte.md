@@ -20,9 +20,10 @@ recarregar nem recompilar materiais; a escolha fica salva no aparelho e
 `?estilo=novo|antigo` na URL vence (capturas). "Antigo" é o visual de antes,
 idêntico. Os números do novo estão em
 [`dados/estilo.json`](../../dados/estilo.json) (cópia em `web/src/data/`,
-lida por [`estilo.ts`](../../web/src/estilo.ts)). Hoje (E1–E6) o novo muda
+lida por [`estilo.ts`](../../web/src/estilo.ts)). Hoje (E1–E7) o novo muda
 luz, cor, sombra, atmosfera, as copas das árvores, o chão da mata
-(samambaia, pedra, tronco caído), o chão e a grama, a água e o céu:
+(samambaia, pedra, tronco caído), o chão e a grama, a água, o céu e o material
+da criatura:
 
 - **Luz** ([`ceu_view.ts`](../../web/src/ceu_view.ts)): de dia, hemisférica
   verde-clara no lugar do marrom escuro e sol mais quente. Parte da luz do
@@ -89,6 +90,16 @@ luz, cor, sombra, atmosfera, as copas das árvores, o chão da mata
   máscara e vento. A chave só muda valores de uniforms/paleta; no antigo
   voltam as cores, a margem e o reflexo históricos. Céu noturno e crepúsculo
   mantêm as cores do calendário.
+- **Criatura** (E7, `criatura` nos dados,
+  [`criatura_estilo.ts`](../../web/src/criatura_estilo.ts)): só os materiais do
+  pelo (`Main` e `Main_Light`) recebem paleta azul-acinzentada/creme e manchas
+  largas, contínuas, presas à posição de repouso da pele (acompanham os ossos).
+  O GLB já é low poly e não tem texturas: não há textura nova, contorno,
+  luz em faixas nem passe extra. O pelo fica fosco e não metálico, ainda
+  iluminado pelo sol/luar e pelas sombras da cena. Olhos e nariz preservam
+  materiais e brilho originais. A chave só muda um uniform: no antigo voltam
+  albedo e resposta PBR históricos. Modelo, normais, escala, ossos, clipes,
+  movimento e regras permanecem iguais.
 - Os efeitos encadeados nos materiais (vento, neve, estação, oclusão, sombra
   de nuvem) continuam por cima: a neve, a umidade e a pegada pintam sobre o
   chão e a grama pintados.

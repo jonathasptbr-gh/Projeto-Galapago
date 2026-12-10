@@ -109,6 +109,7 @@ import camera3dJson from './data/camera3d.json';
 import estiloJson from './data/estilo.json';
 import { lerEstilo } from './estilo';
 import { configurarEstiloChao } from './estilo_chao';
+import { criarEstiloCriatura } from './criatura_estilo';
 
 const UNIDADE_POR_NIVEL = PISO_NIVEL_1;
 
@@ -1624,6 +1625,7 @@ export async function construirCenaJanela(
   const worldZ = origem[1] + opcoes.inicio.y / 32;
   const chaoInicio = alturaDoPonto(mapa, worldX, worldZ);
   const { wolf } = await carregarLobo(scene, worldX, worldZ, chaoInicio);
+  const estiloCriatura = criarEstiloCriatura(wolf.root, estiloCena.criatura);
 
   const sunDir = new THREE.Vector3(-34, 58, 26).normalize();
   const target = new THREE.Vector3(worldX, 0, worldZ);
@@ -1702,6 +1704,7 @@ export async function construirCenaJanela(
       sistemaFlora?.setEstilo(novo);
       sistemaGrama.setEstilo(novo);
       setEstiloAgua(novo);
+      estiloCriatura.setEstilo(novo);
       nuvens.uNuvemTinta.value.set(novo ? estiloCena.ceu.nuvemSombra : '#000000');
     },
     refazerChunks(lista: ReadonlyArray<readonly [number, number]>): number {
