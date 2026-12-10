@@ -37,11 +37,15 @@ luz, cor, sombra e atmosfera:
   preto levantado.
 - **Atmosfera** (E2, `atmosfera` nos dados, também em `render.ts`): um passe
   em **meia resolução** guarda a cena desfocada e, no alfa, os **feixes de
-  luz** — colunas paralelas ao luminar (`world.sunDir`) com seção de ruído
-  presa ao mundo; cada raio marcha 6 passos pelo ar acima do chão e soma o que
-  atravessou. Os feixes são aditivos, mais fortes do lado do sol, e somem com
-  nuvem fechada, chuva, neve e à noite (`Ceu.forcaFeixes`); com lua há um
-  luar fraco (`feixes_luar`, 0 desliga). O **tilt-shift** mistura a cena
+  luz**: cada raio sobe 8 passos pelo ar acima do chão e soma o ar que o sol
+  alcança, lido no **mapa de sombra do sol** (as copas e troncos de verdade) e
+  na sombra das nuvens. O ar vela a cena e devolve a luz só onde está aceso,
+  então os volumes de sombra das copas e nuvens viram faixas escuras ligando a
+  copa à sua sombra no chão, e o ar aceso entre elas vira feixe. Céu limpo dá só uma fração
+  (`feixes_ceu_limpo`); céu fechado, chuva, neve e noite apagam
+  (`Ceu.forcaFeixes`); com lua há um luar fraco (`feixes_luar`, 0 desliga).
+  Aditivos e mais fortes do lado do sol. Folhas e grama ainda não recebem a
+  luz do feixe: só o ar. O **tilt-shift** mistura a cena
   desfocada longe do foco em profundidade, mais fraco em retrato e desligado
   com Pixel Pass. A **névoa baixa** é analítica no passe final: uma camada até
   pouco acima do foco, mais densa nos vales, com manchas lentas. O passe em

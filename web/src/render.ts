@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { EstiloAtmosfera, EstiloPos } from './estilo';
+import type { NuvensUniforms } from './nuvens';
 
 export interface Quality {
   pixelPass: boolean;
@@ -27,8 +28,13 @@ export interface QuadroEstilo {
   solDir: THREE.Vector3;
   /** Cor dos feixes já com a força do quadro (sol + luar, clima); 0 = sem. */
   feixes: THREE.Color;
-  /** Segundos (deriva lenta dos feixes e da névoa). */
+  /** Segundos (deriva lenta da névoa). */
   tempo: number;
+  /** Sombra do luminar: o passe dos feixes lê o mesmo mapa dos materiais. */
+  sombra: THREE.LightShadow;
+  nuvens: NuvensUniforms;
+  /** Quanto o céu tem nuvem que corta o sol (0–1): nuvens bloqueiam os feixes. */
+  nublado: number;
 }
 
 /**
@@ -70,9 +76,11 @@ const GLSL_ATMOSFERA = `
 
 /**
  * Passe em MEIA resolução do estilo novo: RGB = cena desfocada (tilt-shift),
- * A = feixes de luz. Os feixes são colunas paralelas ao luminar com seção de
- * ruído presa ao mundo; o raio de cada pixel atravessa o ar acima do chão e
- * soma quanto passou dentro delas (marcha de 6 passos com tremor).
+ * A = feixes de luz. Os feixes são luz espalhada no ar: o raio de cada pixel
+ * sobe do chão até `uFeixesAltura` e soma o ar que o sol alcança — pelo MAPA
+ * DE SOMBRA do sol (copas e troncos de verdade) e pela sombra das nuvens. Só
+ * contraste aparece: sobre chão já iluminado o feixe quase some
+ * (`uFeixesContraste`), então ele surge onde o ar aceso cruza a sombra.
  */
 const FRAG_MEIO = `
   uniform sampler2D tScene;
@@ -81,22 +89,30 @@ const FRAG_MEIO = `
   uniform float uNear;
   uniform float uFar;
   uniform float uFeixesAtivo;
-  uniform vec3 uFeixesE1;
-  uniform vec3 uFeixesE2;
-  uniform float uFeixesEscala;
   uniform float uFeixesAltura;
-  uniform float uFeixesCobertura;
+  uniform vec3 uSolDir;
+  uniform float uSombraAtiva;
+  uniform sampler2DShadow tSombra;
+  uniform mat4 uSombraMatriz;
+  uniform float uSombraBias;
+  uniform sampler2D tNuvem;
+  uniform vec2 uNuvemOff;
+  uniform float uNuvemEscala;
+  uniform float uFeixesNuvem;
   uniform float uTiltRaio;
   varying vec2 vUv;
   ${GLSL_ATMOSFERA}
 
-  float coluna(vec3 q) {
-    // Seção alongada em e2: as colunas viram lâminas, que de cima se leem
-    // como faixas paralelas ao azimute do sol.
-    vec2 c = vec2(dot(q, uFeixesE1), dot(q, uFeixesE2) * 0.2) * uFeixesEscala + uTempo * vec2(0.011, 0.006);
-    float n = ruido(c) * 0.65 + ruido(c * 2.3 + 7.1) * 0.35;
-    float corte = 1.0 - uFeixesCobertura;
-    return smoothstep(corte - 0.08, corte + 0.12, n);
+  // Quanto do sol chega ao ponto q do mundo (0 = sombra de copa ou de nuvem).
+  float aceso(vec3 q) {
+    float luz = 1.0;
+    if (uSombraAtiva > 0.5) {
+      vec4 sc = uSombraMatriz * vec4(q, 1.0);
+      bool dentro = all(greaterThan(sc.xyz, vec3(0.0))) && all(lessThan(sc.xyz, vec3(1.0)));
+      if (dentro) luz = texture(tSombra, vec3(sc.xy, sc.z + uSombraBias));
+    }
+    float nuvem = smoothstep(0.28, 0.82, texture2D(tNuvem, q.xz * uNuvemEscala + uNuvemOff).r);
+    return luz * (1.0 - uFeixesNuvem * nuvem);
   }
 
   void main() {
@@ -116,14 +132,15 @@ const FRAG_MEIO = `
     }
     if (uFeixesAtivo > 0.5) {
       float prof = min(uNear + texture2D(tDepth, vUv).x * (uFar - uNear), uFoco + 40.0);
-      vec3 p = pontoMundo(vUv, prof);
+      // Um pouco acima da superfície, na direção do sol: sem acne de sombra.
+      vec3 p = pontoMundo(vUv, prof) + uSolDir * 0.3;
       float trecho = min(prof - uNear, uFeixesAltura / max(0.2, -uCamDir.y));
       float tremor = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-      float soma = 0.0;
-      for (int k = 0; k < 6; k++) {
-        soma += coluna(p - uCamDir * (trecho * (float(k) + tremor) / 6.0));
+      float ar = 0.0;
+      for (int k = 0; k < 8; k++) {
+        ar += aceso(p - uCamDir * (trecho * (float(k) + tremor) / 8.0));
       }
-      saida.a = soma / 6.0;
+      saida.a = ar / 8.0;
     }
     gl_FragColor = saida;
   }
@@ -207,11 +224,18 @@ export class Pipeline {
       uTempo: { value: 0 },
       /** Cor dos feixes já multiplicada pela força do quadro (sol/lua, clima). */
       uFeixesCor: { value: new THREE.Color(0, 0, 0) },
-      uFeixesE1: { value: new THREE.Vector3(1, 0, 0) },
-      uFeixesE2: { value: new THREE.Vector3(0, 0, 1) },
-      uFeixesEscala: { value: 0.1 },
-      uFeixesAltura: { value: 10 },
-      uFeixesCobertura: { value: 0.4 },
+      uFeixesAltura: { value: 8 },
+      uFeixesDens: { value: 0 },
+      uSolDir: { value: new THREE.Vector3(0, 1, 0) },
+      // Mapa de sombra do sol (o mesmo dos materiais) e a sombra das nuvens.
+      uSombraAtiva: { value: 0 },
+      tSombra: { value: null },
+      uSombraMatriz: { value: new THREE.Matrix4() },
+      uSombraBias: { value: 0 },
+      tNuvem: { value: null },
+      uNuvemOff: { value: new THREE.Vector2() },
+      uNuvemEscala: { value: 0.028 },
+      uFeixesNuvem: { value: 0 },
       uNevoaCor: { value: new THREE.Color(1, 1, 1) },
       uNevoaForca: { value: 0 },
       uNevoaTopo: { value: 0 },
@@ -269,6 +293,7 @@ export class Pipeline {
         uniform sampler2D tMeio;
         uniform float uMeioAtivo;
         uniform vec3 uFeixesCor;
+        uniform float uFeixesDens;
         uniform vec3 uNevoaCor;
         uniform float uNevoaForca;
         uniform float uNevoaTopo;
@@ -363,8 +388,13 @@ export class Pipeline {
             vec2 p = (vUv - 0.5) * vec2(uAspecto, 1.0);
             float lado = smoothstep(-0.25, 0.85, dot(p, uLadoDir));
             col += uLadoCor * lado * lado * uLadoForca;
-            // Feixes de luz (aditivos), mais fortes do lado de onde vem o sol.
-            col += uFeixesCor * feixe * (0.45 + 0.55 * lado);
+            // Feixes: ar com poeira entre a câmera e o chão. Ele vela a cena
+            // (transmitância) e devolve a luz do sol só onde o ar está aceso;
+            // os volumes de sombra das copas e das nuvens ficam como faixas
+            // escuras e o resto vira feixe. Mais denso do lado do sol.
+            if (uMeioAtivo > 0.5) {
+              col = mix(col, uFeixesCor * feixe, uFeixesDens * (0.45 + 0.55 * lado));
+            }
             // Exposição + Reinhard estendido na luminância (preserva o matiz).
             col *= uExposicao;
             float L = max(dot(col, LUMA), 1e-5);
@@ -530,9 +560,7 @@ export class Pipeline {
   /** Números fixos da atmosfera do estilo novo (`dados/estilo.json` → `atmosfera`). */
   configurarAtmosfera(a: EstiloAtmosfera): void {
     const u = this.uniforms;
-    u.uFeixesEscala.value = a.feixesEscala;
     u.uFeixesAltura.value = a.feixesAltura;
-    u.uFeixesCobertura.value = a.feixesCobertura;
     u.uNevoaForca.value = a.nevoaForca;
     u.uNevoaDens.value = a.nevoaDensidade;
     u.uNevoaVar.value = a.nevoaVariacao;
@@ -573,16 +601,24 @@ export class Pipeline {
     u.uFoco.value = q.distanciaFoco;
     u.uTempo.value = q.tempo;
 
-    // Seção dos feixes: dois eixos perpendiculares ao luminar.
-    const e1 = u.uFeixesE1.value as THREE.Vector3;
-    const e2 = u.uFeixesE2.value as THREE.Vector3;
-    e1.set(q.solDir.z, 0, -q.solDir.x);
-    if (e1.lengthSq() < 1e-6) e1.set(1, 0, 0);
-    e1.normalize();
-    e2.crossVectors(e1, q.solDir).normalize();
+    // Feixes: o ar aceso pelo mapa de sombra do sol e pelas nuvens.
+    (u.uSolDir.value as THREE.Vector3).copy(q.solDir);
+    const mapa = q.sombra.map?.depthTexture ?? null;
+    u.uSombraAtiva.value = mapa ? 1 : 0;
+    if (mapa) u.tSombra.value = mapa;
+    (u.uSombraMatriz.value as THREE.Matrix4).copy(q.sombra.matrix);
+    u.uSombraBias.value = q.sombra.bias;
+    u.tNuvem.value = q.nuvens.tNuvem.value;
+    (u.uNuvemOff.value as THREE.Vector2).copy(q.nuvens.uNuvemOff.value);
+    u.uNuvemEscala.value = q.nuvens.uNuvemEscala.value;
+    u.uFeixesNuvem.value = a.feixesNuvem * q.nublado;
     const feixes = u.uFeixesCor.value as THREE.Color;
-    feixes.copy(q.feixes).multiplyScalar(a.feixesForca);
-    u.uFeixesAtivo.value = Math.max(feixes.r, feixes.g, feixes.b) > 0.002 ? 1 : 0;
+    // `q.feixes` = cor × força do quadro: a força vira densidade do ar e a
+    // cor, normalizada, vira a luz que o ar aceso devolve.
+    const forca = Math.max(q.feixes.r, q.feixes.g, q.feixes.b);
+    u.uFeixesDens.value = Math.min(0.9, forca * a.feixesForca);
+    feixes.copy(q.feixes).multiplyScalar(forca > 1e-4 ? a.feixesBrilho / forca : 0);
+    u.uFeixesAtivo.value = u.uFeixesDens.value > 0.002 ? 1 : 0;
 
     // Névoa clara na luminância da luz (sem herdar o amarelo do sol).
     const luzLum = 0.2126 * q.luz.r + 0.7152 * q.luz.g + 0.0722 * q.luz.b;

@@ -203,10 +203,12 @@ export class Ceu {
   forcaSolVisivel = 0;
   /**
    * Feixes de luz do estilo novo (E2), 0–1: o sol que aparece, apagado por
-   * nuvem fechada, chuva e neve. `forcaFeixesLua` é o mesmo para a lua.
+   * céu fechado, chuva e neve. `forcaFeixesLua` é o mesmo para a lua.
    */
   forcaFeixes = 0;
   forcaFeixesLua = 0;
+  /** Cobertura de nuvens do quadro (0–1). */
+  nuvensAgora = 0;
 
   constructor(
     scene: THREE.Scene,
@@ -456,7 +458,10 @@ export class Ceu {
     }
     this.forcaSolVisivel =
       Math.min(1, intensidadeSol / Math.max(0.001, pal.intensidadeSol)) * (1 - pesoLua);
-    const ceuAberto = (1 - suave(0.4, 0.85, nuvens)) * (1 - suave(0.02, 0.25, clima.precipitacao));
+    // Nuvem parcial ainda deixa feixe (é ela que dá o contraste); céu
+    // fechado, chuva e neve apagam.
+    const ceuAberto = (1 - suave(0.6, 0.9, nuvens)) * (1 - suave(0.02, 0.25, clima.precipitacao));
+    this.nuvensAgora = nuvens;
     this.forcaFeixes = this.forcaSolVisivel * ceuAberto;
     this.forcaFeixesLua = Math.min(1, intensidadeLua / Math.max(0.001, pal.luaMax)) * pesoLua * ceuAberto;
     // Nublado = sombra fraca (difusa). `shadow.intensity` não recompila o

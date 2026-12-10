@@ -56,15 +56,17 @@ export interface EstiloPos {
  * tilt-shift. Unidades de mundo salvo dito o contrário.
  */
 export interface EstiloAtmosfera {
-  /** Força dos feixes com o sol cheio e céu aberto (0 = sem feixes). */
+  /** Densidade do ar dos feixes com sol cheio e nuvem parcial (0 = sem feixes). */
   feixesForca: number;
   feixesCor: string;
-  /** Frequência das colunas de luz (ciclos por unidade, na seção do feixe). */
-  feixesEscala: number;
-  /** Espessura do ar acima do chão em que os feixes aparecem. */
+  /** Espessura do ar acima do chão em que os feixes aparecem (copas inclusas). */
   feixesAltura: number;
-  /** Fração da área atravessada por colunas de luz (0–1). */
-  feixesCobertura: number;
+  /** Brilho da luz que o ar aceso devolve (linear, antes do tone mapping). */
+  feixesBrilho: number;
+  /** Quanto a sombra das nuvens corta o ar aceso (feixes entre nuvens). */
+  feixesNuvem: number;
+  /** Fração da força em céu limpo (o feixe pede contraste: nuvens ou copas). */
+  feixesCeuLimpo: number;
   /** Feixes de luar, em fração da força do sol (0 = desligado). */
   feixesLuar: number;
   nevoaCor: string;
@@ -126,11 +128,12 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     fxaa: true,
   },
   atmosfera: {
-    feixesForca: 0.35,
+    feixesForca: 0.15,
     feixesCor: '#ffe2a6',
-    feixesEscala: 0.35,
-    feixesAltura: 2.5,
-    feixesCobertura: 0.4,
+    feixesAltura: 8,
+    feixesBrilho: 0.8,
+    feixesNuvem: 0.9,
+    feixesCeuLimpo: 0.6,
     feixesLuar: 0.35,
     nevoaCor: '#dfe9e4',
     nevoaForca: 0.5,
@@ -203,9 +206,10 @@ export function lerEstilo(json: unknown): ConfigEstilo {
     atmosfera: {
       feixesForca: num(a.feixes_forca, A.feixesForca, 0, 2),
       feixesCor: hex(a.feixes_cor, A.feixesCor),
-      feixesEscala: num(a.feixes_escala, A.feixesEscala, 0.01, 1),
       feixesAltura: num(a.feixes_altura, A.feixesAltura, 1, 40),
-      feixesCobertura: num(a.feixes_cobertura, A.feixesCobertura, 0, 1),
+      feixesBrilho: num(a.feixes_brilho, A.feixesBrilho, 0, 4),
+      feixesNuvem: num(a.feixes_nuvem, A.feixesNuvem, 0, 1),
+      feixesCeuLimpo: num(a.feixes_ceu_limpo, A.feixesCeuLimpo, 0, 1),
       feixesLuar: num(a.feixes_luar, A.feixesLuar, 0, 1),
       nevoaCor: hex(a.nevoa_cor, A.nevoaCor),
       nevoaForca: num(a.nevoa_forca, A.nevoaForca, 0, 1),
