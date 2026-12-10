@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fonte from '../../dados/estilo.json';
 import copia from '../src/data/estilo.json';
-import { ESTILO_PADRAO, estiloInicial, lerEstilo } from '../src/estilo';
+import { ESTILO_PADRAO, estiloInicial, feixesDoHorario, lerEstilo } from '../src/estilo';
 
 describe('estilo visual (E1–E2)', () => {
   it('dados/estilo.json é igual à cópia do web e lê sem cair no padrão', () => {
@@ -26,6 +26,20 @@ describe('estilo visual (E1–E2)', () => {
     expect(atm.tiltRetrato).toBe(ESTILO_PADRAO.atmosfera.tiltRetrato);
     expect(atm.nevoaCor).toBe('#abcdef');
     expect(lerEstilo(null)).toEqual(ESTILO_PADRAO);
+  });
+
+  it('feixes são discretos com o sol alto e fortes na hora dourada', () => {
+    const a = ESTILO_PADRAO.atmosfera;
+    const alto = feixesDoHorario(60, a);
+    const baixo = feixesDoHorario(5, a);
+    expect(alto.fator).toBeCloseTo(a.feixesMeioDia);
+    expect(alto.dourado).toBe(0);
+    expect(baixo.fator).toBeCloseTo(a.feixesDourado);
+    expect(baixo.dourado).toBe(1);
+    expect(feixesDoHorario(-5, a).fator).toBe(0);
+    const meio = feixesDoHorario(a.feixesDouradoAte * 0.7, a);
+    expect(meio.fator).toBeGreaterThan(alto.fator);
+    expect(meio.fator).toBeLessThan(baixo.fator);
   });
 
   it('URL vence a escolha salva, que vence o padrão', () => {

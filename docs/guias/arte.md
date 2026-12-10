@@ -44,8 +44,12 @@ luz, cor, sombra e atmosfera:
   copa à sua sombra no chão, e o ar aceso entre elas vira feixe. Céu limpo dá só uma fração
   (`feixes_ceu_limpo`); céu fechado, chuva, neve e noite apagam
   (`Ceu.forcaFeixes`); com lua há um luar fraco (`feixes_luar`, 0 desliga).
-  Aditivos e mais fortes do lado do sol. Folhas e grama ainda não recebem a
-  luz do feixe: só o ar. O **tilt-shift** mistura a cena
+  O feixe é tempero, não base (`feixesDoHorario` em `estilo.ts`): com o sol
+  alto vale só `feixes_meio_dia` da força; na hora dourada (sol abaixo de
+  `feixes_dourado_ate` graus) sobe a `feixes_dourado`, amarelado no nascer
+  (`feixes_cor_manha`) e avermelhado no pôr (`feixes_cor_tarde`).
+  Mais fortes do lado do sol. Folhas e grama ainda não recebem a
+  luz do feixe: só o ar (fica para a E5). O **tilt-shift** mistura a cena
   desfocada longe do foco em profundidade, mais fraco em retrato e desligado
   com Pixel Pass. A **névoa baixa** é analítica no passe final: uma camada até
   pouco acima do foco, mais densa nos vales, com manchas lentas. O passe em

@@ -24,10 +24,10 @@ de E3/E4.
 |---|-------|---------------|---------------------|
 | E0 | ~~**Registro**~~ feito | conceito, este bloco, guia de arte apontando | ordem no roadmap; versionar a imagem-alvo? |
 | E1 | ~~**Luz, cor, sombra**~~ feito | tone mapping suave, gradação, sombra colorida e macia, luz envolvente, bruma por profundidade, FXAA, paleta em `dados/estilo.json`, chave novo/antigo | aprovar paleta e contraste |
-| E2 | ~~**Feixes + tilt-shift**~~ feito | feixes aditivos guiados pelo sol (somem com chuva/noite), névoa baixa, desfoque leve por profundidade | intensidade |
+| E2 | ~~**Feixes + tilt-shift**~~ feito | feixes guiados pelo sol (somem com chuva/noite), discretos com sol alto e fortes na hora dourada (amarelo no nascer, vermelho no pôr), névoa baixa, desfoque leve por profundidade | intensidade |
 | E3 | **Árvores** | normais esféricas nas copas, cartões de folha nos geradores da oficina | — |
 | E4 | **Samambaia, pedra, tronco** | geradores novos no lugar da cena histórica; normais suaves, chanfro | — |
-| E5 | **Chão e grama** | grama pintada (lâminas largas, base escura → ponta clara, quente/frio, terra) no sistema atual | — |
+| E5 | **Chão e grama** | grama pintada (lâminas largas, base escura → ponta clara, quente/frio, terra) no sistema atual; ao final, feixes de luz iluminando folhas, arbustos e grama (hoje só o ar) | — |
 | E6 | **Água e céu** | água, céu, nuvens e neblina na paleta nova | — |
 | E7 | **Criatura** | material estilizado no `Lobo.glb` por código | troca de modelo = decisão + gasto |
 | E8 | **Estados e fechamento** | noite, chuva, neve, outono, fogo, pântano no estilo; perfis de qualidade; retirar a chave antiga | aprovar retirada do visual antigo |

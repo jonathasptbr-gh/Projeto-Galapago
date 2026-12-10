@@ -209,6 +209,9 @@ export class Ceu {
   forcaFeixesLua = 0;
   /** Cobertura de nuvens do quadro (0–1). */
   nuvensAgora = 0;
+  /** Elevação do sol (graus) e se já passou do meio-dia solar (feixes do estilo novo). */
+  elevacaoSolAgora = 0;
+  tardeAgora = false;
 
   constructor(
     scene: THREE.Scene,
@@ -462,6 +465,8 @@ export class Ceu {
     // fechado, chuva e neve apagam.
     const ceuAberto = (1 - suave(0.6, 0.9, nuvens)) * (1 - suave(0.02, 0.25, clima.precipitacao));
     this.nuvensAgora = nuvens;
+    this.elevacaoSolAgora = estado.elevacaoSol;
+    this.tardeAgora = estado.hora > (estado.nascer + estado.porDoSol) / 2;
     this.forcaFeixes = this.forcaSolVisivel * ceuAberto;
     this.forcaFeixesLua = Math.min(1, intensidadeLua / Math.max(0.001, pal.luaMax)) * pesoLua * ceuAberto;
     // Nublado = sombra fraca (difusa). `shadow.intensity` não recompila o

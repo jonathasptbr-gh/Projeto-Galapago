@@ -69,6 +69,16 @@ export interface EstiloAtmosfera {
   feixesCeuLimpo: number;
   /** Feixes de luar, em fração da força do sol (0 = desligado). */
   feixesLuar: number;
+  /** Fração da força com o sol alto: fora da hora dourada o feixe é discreto. */
+  feixesMeioDia: number;
+  /** Multiplicador da força na hora dourada (sol baixo, logo após nascer ou antes de pôr). */
+  feixesDourado: number;
+  /** Elevação do sol (graus) em que a hora dourada termina e vale `feixesMeioDia`. */
+  feixesDouradoAte: number;
+  /** Cor dos feixes no nascer do sol (amarelada). */
+  feixesCorManha: string;
+  /** Cor dos feixes no pôr do sol (avermelhada). */
+  feixesCorTarde: string;
   nevoaCor: string;
   /** Opacidade máxima da névoa baixa. */
   nevoaForca: number;
@@ -135,6 +145,11 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     feixesNuvem: 0.9,
     feixesCeuLimpo: 0.6,
     feixesLuar: 0.35,
+    feixesMeioDia: 0.12,
+    feixesDourado: 1.6,
+    feixesDouradoAte: 20,
+    feixesCorManha: '#ffd877',
+    feixesCorTarde: '#ff8a5c',
     nevoaCor: '#dfe9e4',
     nevoaForca: 0.5,
     nevoaAltura: -0.2,
@@ -211,6 +226,11 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       feixesNuvem: num(a.feixes_nuvem, A.feixesNuvem, 0, 1),
       feixesCeuLimpo: num(a.feixes_ceu_limpo, A.feixesCeuLimpo, 0, 1),
       feixesLuar: num(a.feixes_luar, A.feixesLuar, 0, 1),
+      feixesMeioDia: num(a.feixes_meio_dia, A.feixesMeioDia, 0, 1),
+      feixesDourado: num(a.feixes_dourado, A.feixesDourado, 0, 4),
+      feixesDouradoAte: num(a.feixes_dourado_ate, A.feixesDouradoAte, 2, 60),
+      feixesCorManha: hex(a.feixes_cor_manha, A.feixesCorManha),
+      feixesCorTarde: hex(a.feixes_cor_tarde, A.feixesCorTarde),
       nevoaCor: hex(a.nevoa_cor, A.nevoaCor),
       nevoaForca: num(a.nevoa_forca, A.nevoaForca, 0, 1),
       nevoaAltura: num(a.nevoa_altura, A.nevoaAltura, -10, 20),
@@ -224,6 +244,27 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       tiltRaio: num(a.tilt_raio, A.tiltRaio, 0, 8),
     },
   };
+}
+
+function suave(a: number, b: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Feixes pela hora do sol (E2, revisão de 2026-12-10): o feixe é tempero, não
+ * base. Com o sol alto vale só `feixesMeioDia` da força; na hora dourada
+ * (sol entre o horizonte e `feixesDouradoAte` graus) sobe a `feixesDourado`.
+ * `dourado` (0–1) diz quanto da cor vem da manhã/tarde em vez de `feixesCor`.
+ * Abaixo do horizonte o feixe some (o resto da força já cai com a luz).
+ */
+export function feixesDoHorario(
+  elevacaoSol: number,
+  a: EstiloAtmosfera
+): { fator: number; dourado: number } {
+  const dourado = (1 - suave(a.feixesDouradoAte * 0.35, a.feixesDouradoAte, elevacaoSol)) * suave(-2, 1, elevacaoSol);
+  const fator = a.feixesMeioDia + (a.feixesDourado - a.feixesMeioDia) * dourado;
+  return { fator: fator * suave(-3, 0, elevacaoSol), dourado };
 }
 
 /**

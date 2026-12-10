@@ -83,7 +83,7 @@ import climaJson from './data/clima.json';
 import particulasJson from './data/particulas.json';
 import terrenosJson from './data/terrenos.json';
 import estiloJson from './data/estilo.json';
-import { estiloInicial, lerEstilo } from './estilo';
+import { estiloInicial, feixesDoHorario, lerEstilo } from './estilo';
 
 const FIXED = 1 / 60;
 const PX = PX_CELULA;
@@ -1021,12 +1021,17 @@ function atualizarEstiloDoQuadro(): void {
   q.ladoY = solTela.y * k;
   q.forcaSol = ceu.forcaSolVisivel;
   q.solDir.copy(world.sunDir);
-  // Feixes: sol quente na cor dos dados; luar (opcional) na cor da luz da
-  // lua. Pedem contraste: céu limpo dá só uma fração; nuvem parcial, o cheio.
+  // Feixes: tempero, não base. Discretos com o sol alto; fortes na hora
+  // dourada, amarelados no nascer e avermelhados no pôr. Luar (opcional) na
+  // cor da luz da lua. Pedem contraste: céu limpo dá só uma fração.
   const atm = ESTILO.atmosfera;
   q.nublado = THREE.MathUtils.smoothstep(ceu.nuvensAgora, 0.05, 0.4);
   const contraste = atm.feixesCeuLimpo + (1 - atm.feixesCeuLimpo) * q.nublado;
-  q.feixes.set(atm.feixesCor).multiplyScalar(ceu.forcaFeixes * contraste);
+  const hora = feixesDoHorario(ceu.elevacaoSolAgora, atm);
+  q.feixes
+    .set(atm.feixesCor)
+    .lerp(corFeixeLua.set(ceu.tardeAgora ? atm.feixesCorTarde : atm.feixesCorManha), hora.dourado)
+    .multiplyScalar(ceu.forcaFeixes * contraste * hora.fator);
   const luar = atm.feixesLuar * ceu.forcaFeixesLua * contraste;
   if (luar > 0) q.feixes.add(corFeixeLua.copy(world.sun.color).multiplyScalar(luar));
   q.tempo = time;
