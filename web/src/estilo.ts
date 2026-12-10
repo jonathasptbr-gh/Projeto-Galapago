@@ -99,6 +99,41 @@ export interface EstiloAtmosfera {
   tiltRetrato: number;
   /** Raio do desfoque, em pixels da imagem cheia. */
   tiltRaio: number;
+  /**
+   * Feixes na superfície (E5): quanto a luz do feixe aquece e clareia o que
+   * está aceso embaixo dele (folhas, arbustos, grama), na força do quadro.
+   */
+  feixesSuperficie: number;
+}
+
+/**
+ * Chão e grama pintados (E5, `estilo_chao.ts`): manchas largas quente/fria,
+ * lâmina com base escura e fria e ponta clara, clareiras de terra e menos grão.
+ */
+export interface EstiloChao {
+  /** Tinta das manchas quentes e frias (só o matiz: a cor é normalizada). */
+  quente: string;
+  frio: string;
+  /** Força das manchas (0 = sem) e frequência no mundo (por unidade). */
+  mancha: number;
+  manchaEscala: number;
+  /** Fração do grão fino do chão que fica (1 = como era). */
+  grao: number;
+  /** Cor das clareiras de terra, força e frequência; `terraLimiar` (0–1) diz quão raras. */
+  terra: string;
+  terraForca: number;
+  terraEscala: number;
+  terraLimiar: number;
+  /** Tom da base e da ponta da lâmina (multiplica a cor da estação). */
+  gramaBase: number;
+  gramaPonta: number;
+  /** Tinta fria da base da lâmina (só o matiz). */
+  gramaBaseCor: string;
+  /** Quanto da variação por tufo fica (1 = como era). */
+  gramaVariacao: number;
+  /** Altura da grama e largura da cerda, em fração da antiga. */
+  gramaAltura: number;
+  gramaLargura: number;
 }
 
 export interface ConfigEstilo {
@@ -106,6 +141,7 @@ export interface ConfigEstilo {
   luz: EstiloLuz;
   pos: EstiloPos;
   atmosfera: EstiloAtmosfera;
+  chao: EstiloChao;
 }
 
 export const ESTILO_PADRAO: ConfigEstilo = {
@@ -164,6 +200,24 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     tiltFim: 9,
     tiltRetrato: 0.5,
     tiltRaio: 3,
+    feixesSuperficie: 0.6,
+  },
+  chao: {
+    quente: '#ffd27a',
+    frio: '#86c9b4',
+    mancha: 0.5,
+    manchaEscala: 0.08,
+    grao: 0.35,
+    terra: '#6b4e33',
+    terraForca: 0.85,
+    terraEscala: 0.3,
+    terraLimiar: 0.7,
+    gramaBase: 0.28,
+    gramaPonta: 0.8,
+    gramaBaseCor: '#2f6b5c',
+    gramaVariacao: 0.4,
+    gramaAltura: 0.8,
+    gramaLargura: 1.5,
   },
 };
 
@@ -190,6 +244,8 @@ export function lerEstilo(json: unknown): ConfigEstilo {
   const P = ESTILO_PADRAO.pos;
   const a = obj(raiz.atmosfera);
   const A = ESTILO_PADRAO.atmosfera;
+  const c = obj(raiz.chao);
+  const C = ESTILO_PADRAO.chao;
   return {
     padrao: raiz.padrao === 'antigo' ? 'antigo' : 'novo',
     luz: {
@@ -246,6 +302,24 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       tiltFim: num(a.tilt_fim, A.tiltFim, 0, 200),
       tiltRetrato: num(a.tilt_retrato, A.tiltRetrato, 0, 1),
       tiltRaio: num(a.tilt_raio, A.tiltRaio, 0, 8),
+      feixesSuperficie: num(a.feixes_superficie, A.feixesSuperficie, 0, 2),
+    },
+    chao: {
+      quente: hex(c.quente, C.quente),
+      frio: hex(c.frio, C.frio),
+      mancha: num(c.mancha, C.mancha, 0, 1),
+      manchaEscala: num(c.mancha_escala, C.manchaEscala, 0.002, 1),
+      grao: num(c.grao, C.grao, 0, 1),
+      terra: hex(c.terra, C.terra),
+      terraForca: num(c.terra_forca, C.terraForca, 0, 1),
+      terraEscala: num(c.terra_escala, C.terraEscala, 0.005, 2),
+      terraLimiar: num(c.terra_limiar, C.terraLimiar, 0, 1),
+      gramaBase: num(c.grama_base, C.gramaBase, 0, 2),
+      gramaPonta: num(c.grama_ponta, C.gramaPonta, 0, 2),
+      gramaBaseCor: hex(c.grama_base_cor, C.gramaBaseCor),
+      gramaVariacao: num(c.grama_variacao, C.gramaVariacao, 0, 1),
+      gramaAltura: num(c.grama_altura, C.gramaAltura, 0.3, 1.5),
+      gramaLargura: num(c.grama_largura, C.gramaLargura, 0.5, 3),
     },
   };
 }

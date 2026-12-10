@@ -12,6 +12,14 @@ describe('estilo visual (E1–E2)', () => {
     expect(Object.keys(raiz.luz).length).toBe(Object.keys(ESTILO_PADRAO.luz).length);
     expect(Object.keys(raiz.pos).length).toBe(Object.keys(ESTILO_PADRAO.pos).length);
     expect(Object.keys(raiz.atmosfera).length).toBe(Object.keys(ESTILO_PADRAO.atmosfera).length);
+    expect(Object.keys(raiz.chao).length).toBe(Object.keys(ESTILO_PADRAO.chao).length);
+  });
+
+  it('chão (E5): número fora da faixa é grampeado e cor inválida cai no padrão', () => {
+    const c = lerEstilo({ chao: { grama_altura: 9, quente: 'x', terra_limiar: -1 } }).chao;
+    expect(c.gramaAltura).toBe(1.5);
+    expect(c.quente).toBe(ESTILO_PADRAO.chao.quente);
+    expect(c.terraLimiar).toBe(0);
   });
 
   it('valor ausente ou inválido cai no padrão; número fora da faixa é grampeado', () => {

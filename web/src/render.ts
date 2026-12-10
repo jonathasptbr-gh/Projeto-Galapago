@@ -228,6 +228,8 @@ export class Pipeline {
       uFeixesCor: { value: new THREE.Color(0, 0, 0) },
       uFeixesAltura: { value: 8 },
       uFeixesDens: { value: 0 },
+      /** Quanto o feixe acende a superfície embaixo dele (E5). */
+      uFeixesSup: { value: 0 },
       uSolDir: { value: new THREE.Vector3(0, 1, 0) },
       // Mapa de sombra do sol (o mesmo dos materiais) e a sombra das nuvens.
       uSombraAtiva: { value: 0 },
@@ -296,6 +298,7 @@ export class Pipeline {
         uniform float uMeioAtivo;
         uniform vec3 uFeixesCor;
         uniform float uFeixesDens;
+        uniform float uFeixesSup;
         uniform vec3 uNevoaCor;
         uniform float uNevoaForca;
         uniform float uNevoaTopo;
@@ -395,6 +398,10 @@ export class Pipeline {
             // os volumes de sombra das copas e das nuvens ficam como faixas
             // escuras e o resto vira feixe. Mais denso do lado do sol.
             if (uMeioAtivo > 0.5) {
+              // E5: a luz do feixe também cai no que está aceso embaixo dele
+              // (folhas, arbustos, grama): aquece e clareia em proporção à
+              // própria cor, então a sombra fica como está.
+              col += col * uFeixesCor * (feixe * uFeixesSup * (0.45 + 0.55 * lado));
               col = mix(col, uFeixesCor * feixe, uFeixesDens * (0.45 + 0.55 * lado));
             }
             // Exposição + Reinhard estendido na luminância (preserva o matiz).
@@ -618,6 +625,7 @@ export class Pipeline {
     // cor, normalizada, vira a luz que o ar aceso devolve.
     const forca = Math.max(q.feixes.r, q.feixes.g, q.feixes.b);
     u.uFeixesDens.value = Math.min(0.9, forca * a.feixesForca);
+    u.uFeixesSup.value = Math.min(1, forca) * a.feixesSuperficie;
     feixes.copy(q.feixes).multiplyScalar(forca > 1e-4 ? a.feixesBrilho / forca : 0);
     u.uFeixesAtivo.value = u.uFeixesDens.value > 0.002 ? 1 : 0;
 

@@ -105,6 +105,9 @@ import type { Arvore } from './sim/natureza';
 import folhagemJson from './data/folhagem.json';
 import superficieJson from './data/superficie.json';
 import camera3dJson from './data/camera3d.json';
+import estiloJson from './data/estilo.json';
+import { lerEstilo } from './estilo';
+import { configurarEstiloChao } from './estilo_chao';
 
 const UNIDADE_POR_NIVEL = PISO_NIVEL_1;
 
@@ -763,8 +766,11 @@ export interface CenaJanela extends World {
    * da janela atual. Devolve quantos foram refeitos.
    */
   refazerChunks(chunks: ReadonlyArray<readonly [number, number]>): number;
-  /** Copas da flora detalhada no estilo novo (cartões, E3) ou antigo. */
-  setEstiloFlora(novo: boolean): void;
+  /**
+   * Estilo novo ou antigo da cena: copas, samambaia, pedra e tronco (E3/E4) e
+   * chão e grama pintados (E5). Só troca uniform, textura e malha já pronta.
+   */
+  setEstiloCena(novo: boolean): void;
 }
 
 function descartarObjetos(raiz: THREE.Object3D): void {
@@ -897,6 +903,10 @@ export async function construirCenaJanela(
   // compartilhados entre a janela atual e a preparada (o shift seguinte não
   // recompila programa nem reenvia textura).
   const sistemaGrama: SistemaGrama = criarSistemaGrama(chao.uniforms, superficieJson, nuvens);
+  // E5: números do chão e da grama pintados (o estilo liga em `setEstiloCena`).
+  const estiloChao = lerEstilo(estiloJson).chao;
+  configurarEstiloChao(chao.uniforms, estiloChao);
+  sistemaGrama.configurarEstilo(estiloChao);
   // Recursos de cena compartilhados por TODAS as janelas: mudam só os buffers
   // de instância (flora/grama/POIs) e a textura do mar. Sem isto cada shift
   // criava material novo e o programa era recompilado na troca.
@@ -1684,8 +1694,9 @@ export async function construirCenaJanela(
     aplicar(prep: ConteudoJanela): void {
       aplicar(prep);
     },
-    setEstiloFlora(novo: boolean): void {
+    setEstiloCena(novo: boolean): void {
       sistemaFlora?.setEstilo(novo);
+      sistemaGrama.setEstilo(novo);
     },
     refazerChunks(lista: ReadonlyArray<readonly [number, number]>): number {
       return refazerChunks(lista);

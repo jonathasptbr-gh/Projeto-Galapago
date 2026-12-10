@@ -41,11 +41,11 @@ grama granulada.
 |---|---|---|---|
 | luz e cor | escura, sem gradação | quente, contraste por massas | E1 |
 | sombra | preta, dura | macia, colorida | E1 |
-| feixes e bruma | feito: bruma (E1), feixes e névoa baixa (E2) | feixes do lado do sol | E1, E2 |
+| feixes e bruma | feito: bruma (E1), feixes e névoa baixa (E2), feixe aceso na superfície (E5) | feixes do lado do sol | E1, E2, E5 |
 | tilt-shift | feito (E2) | leve | E2 |
 | árvores | feito: cartões de folha e normais esféricas (E3) | cartões de folha, aresta macia | E3 |
 | samambaia, pedra, tronco | feito: geradores com chanfro e normais macias (E4) | low poly chanfrado | E4 |
-| chão e grama | granulado | pintado, quente/frio | E5 |
+| chão e grama | feito: manchas quente/fria, lâmina base escura → ponta clara, clareiras de terra (E5) | pintado, quente/frio | E5 |
 | água e céu | paleta antiga | paleta nova | E6 |
 | criatura | `Lobo.glb` realista | material estilizado | E7 |
 

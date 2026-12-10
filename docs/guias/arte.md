@@ -20,9 +20,9 @@ recarregar nem recompilar materiais; a escolha fica salva no aparelho e
 `?estilo=novo|antigo` na URL vence (capturas). "Antigo" é o visual de antes,
 idêntico. Os números do novo estão em
 [`dados/estilo.json`](../../dados/estilo.json) (cópia em `web/src/data/`,
-lida por [`estilo.ts`](../../web/src/estilo.ts)). Hoje (E1–E4) o novo muda
-luz, cor, sombra, atmosfera, as copas das árvores e o chão da mata
-(samambaia, pedra, tronco caído):
+lida por [`estilo.ts`](../../web/src/estilo.ts)). Hoje (E1–E5) o novo muda
+luz, cor, sombra, atmosfera, as copas das árvores, o chão da mata
+(samambaia, pedra, tronco caído) e o chão e a grama:
 
 - **Luz** ([`ceu_view.ts`](../../web/src/ceu_view.ts)): de dia, hemisférica
   verde-clara no lugar do marrom escuro e sol mais quente. Parte da luz do
@@ -49,8 +49,10 @@ luz, cor, sombra, atmosfera, as copas das árvores e o chão da mata
   alto vale só `feixes_meio_dia` da força; na hora dourada (sol abaixo de
   `feixes_dourado_ate` graus) sobe a `feixes_dourado`, amarelado no nascer
   (`feixes_cor_manha`) e avermelhado no pôr (`feixes_cor_tarde`).
-  Mais fortes do lado do sol. Folhas e grama ainda não recebem a
-  luz do feixe: só o ar (fica para a E5). O **tilt-shift** mistura a cena
+  Mais fortes do lado do sol. Desde a E5 o feixe também **cai na
+  superfície**: o que está aceso embaixo dele (folhas, arbustos, grama)
+  esquenta e clareia na proporção da própria cor (`feixes_superficie`), então
+  a sombra fica como está e o efeito some com o feixe. O **tilt-shift** mistura a cena
   desfocada longe do foco em profundidade, mais fraco em retrato e desligado
   com Pixel Pass. A **névoa baixa** é analítica no passe final: uma camada até
   pouco acima do foco, mais densa nos vales, com manchas lentas. Segue a
@@ -63,8 +65,20 @@ luz, cor, sombra, atmosfera, as copas das árvores e o chão da mata
 - **Samambaia, pedra, tronco caído** (E4): refeitos por gerador, low poly
   com chanfro, cor pintada por vértice (base escura, topo claro, musgo) e
   sombreamento macio entre facetas; mesmo asset e mesma troca das copas.
+- **Chão e grama** (E5, `chao` nos dados,
+  [`estilo_chao.ts`](../../web/src/estilo_chao.ts)): o chão perde a maior
+  parte do grão fino; chão e grama ganham manchas largas quente/fria pela
+  mesma função de ruído no mundo (piso e lâmina concordam); a lâmina vai da
+  base escura e fria à ponta clara, com menos variação por tufo, e fica mais
+  baixa (a samambaia aparece); a cerda alarga e o cartão do carpete troca de
+  arte para pinceladas largas (`texturaCartaoPintada` em
+  [`grama_textura.ts`](../../web/src/grama_textura.ts)). Clareiras de terra
+  raras: a grama rareia até sumir e o chão é pintado de terra. Tudo é uniform
+  (`uEstiloChao`, que o chão e a grama dividem) e troca de `map`: a chave não
+  recompila.
 - Os efeitos encadeados nos materiais (vento, neve, estação, oclusão, sombra
-  de nuvem) não são tocados: o estilo atua nas luzes e no passe final.
+  de nuvem) continuam por cima: a neve, a umidade e a pegada pintam sobre o
+  chão e a grama pintados.
 
 ## Modelo 3D pronto
 

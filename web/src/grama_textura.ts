@@ -134,7 +134,43 @@ export function laminasDoCartao(semente = SEMENTE_CARTAO): LaminaCartao[] {
  * fragmento a mais — é arte gravada, não luz.
  */
 export function texturaCartao(semente = SEMENTE_CARTAO): TexturaCartao {
-  const laminas = laminasDoCartao(semente);
+  return rasterizar(laminasDoCartao(semente), CARTAO_TOM_BASE, CARTAO_TOM_BORDA);
+}
+
+/**
+ * ARTE PINTADA (E5, estilo novo): menos lâminas e bem mais LARGAS — pinceladas
+ * de 16–30 px em vez de 7–14 —, com cobertura parecida (o cartão não pode
+ * sumir no mipmap: alfa médio acima do `alphaTest`). O gradiente gravado é
+ * fraco (`CARTAO_PINTADO_TOM_BASE`): no estilo novo quem pinta a base escura e
+ * fria e a ponta clara é o shader (`COR_PINTADA` em `grama_view.ts`).
+ */
+export const CARTAO_PINTADO_LAMINAS = 7;
+export const CARTAO_PINTADO_TOM_BASE = 0.78;
+export const CARTAO_PINTADO_TOM_BORDA = 0.82;
+export const SEMENTE_CARTAO_PINTADO = 20261210;
+
+export function laminasDoCartaoPintado(semente = SEMENTE_CARTAO_PINTADO): LaminaCartao[] {
+  const r = sorteio(semente);
+  const out: LaminaCartao[] = [];
+  for (let i = 0; i < CARTAO_PINTADO_LAMINAS; i++) {
+    // Bases espalhadas por faixa (nada de duas pinceladas no mesmo ponto).
+    const faixa = (CARTAO_LADO - 40) / CARTAO_PINTADO_LAMINAS;
+    const x = 20 + faixa * (i + 0.15 + r() * 0.7);
+    const largura = 16 + r() * 14;
+    const altura = 58 + r() * (CARTAO_LADO - 6 - 58);
+    const tom = 0.86 + r() * 0.14;
+    const limite = Math.max(4, Math.min(x - 10, CARTAO_LADO - 10 - x));
+    const verga = (r() - 0.5) * 2 * limite * 0.8;
+    out.push({ x, largura, altura, verga, tom });
+  }
+  return out;
+}
+
+export function texturaCartaoPintada(semente = SEMENTE_CARTAO_PINTADO): TexturaCartao {
+  return rasterizar(laminasDoCartaoPintado(semente), CARTAO_PINTADO_TOM_BASE, CARTAO_PINTADO_TOM_BORDA);
+}
+
+function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number): TexturaCartao {
   const lado = CARTAO_LADO;
   const dados = new Uint8Array(lado * lado * 4);
 
@@ -146,7 +182,7 @@ export function texturaCartao(semente = SEMENTE_CARTAO): TexturaCartao {
       const cx = l.x + l.verga * t * t;
       const hw = (l.largura * 0.5) * Math.pow(1 - t, 0.7);
       // Gradiente vertical GRAVADO: base funda (0,45) → ponta clara (1,0).
-      const vertical = CARTAO_TOM_BASE + (CARTAO_TOM_PONTA - CARTAO_TOM_BASE) * t;
+      const vertical = tomBase + (CARTAO_TOM_PONTA - tomBase) * t;
       const x0 = Math.ceil(cx - hw - 0.5);
       const x1 = Math.floor(cx + hw + 0.5);
       for (let x = x0; x <= x1; x++) {
@@ -154,7 +190,7 @@ export function texturaCartao(semente = SEMENTE_CARTAO): TexturaCartao {
         // Beira da lâmina: 0 no miolo, 1 na silhueta. A curva 2,5 concentra o
         // escurecimento no último pixel, sem comer a largura visível.
         const beira = Math.min(1, Math.abs(x + 0.5 - cx) / Math.max(hw, 0.0001));
-        const borda = 1 - (1 - CARTAO_TOM_BORDA) * Math.pow(beira, 2.5);
+        const borda = 1 - (1 - tomBorda) * Math.pow(beira, 2.5);
         const tom = Math.min(1, l.tom * vertical * borda);
         const k = (y * lado + x) * 4;
         dados[k] = Math.round(255 * tom);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { NuvensUniforms } from './nuvens';
+import { GLSL_ESTILO_CHAO, uniformsEstiloChao } from './estilo_chao';
 import type { EstadoClima } from './sim/clima';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
 import type { Superficie } from './sim/superficie';
@@ -341,7 +342,7 @@ uniform vec3 uTinta;
 uniform float uTintaForca;
 varying vec2 vChaoXZ;
 varying vec3 vChaoNormal;
-`;
+${GLSL_ESTILO_CHAO}`;
 
 /**
  * Depois do `map_fragment` (o `color_fragment`, do `nuvens.ts`, vem logo em
@@ -367,8 +368,28 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       #endif
       vec3 cor = diffuseColor.rgb * vCorVertice;
 
-      // 1) Detalhe: grão de vegetação multiplicando a cor do vértice.
-      cor *= uDetalheBase + uDetalheForca * grao;
+      // Máscara de grama (usada no estilo e na pegada, abaixo). A máscara é 1
+      // byte por célula, filtrada linear; o ruído largo do detalhe empurra o
+      // limiar, então a borda do gramado no chão é orgânica (antes: Nearest,
+      // o quadrado da célula). Miolo continua exatamente 0/1.
+      float gramaBruta = texture2D(tMascaraGrama, chaoUv).r;
+      float grama = smoothstep(0.25, 0.75, gramaBruta + (texture2D(tDetalhe, vChaoXZ * 0.045).r - 0.5) * 0.5);
+      float faceUp = smoothstep(0.35, 0.75, normalize(vChaoNormal).y);
+
+      // Estilo novo (E5, estilo_chao.ts): manchas quente/fria largas e
+      // clareiras de terra na grama. No antigo, tinta 1 e terra 0.
+      float quenteChao = 0.5;
+      float terraChao = 0.0;
+      if (uEstiloChao > 0.0) {
+        quenteChao = estiloQuente(vChaoXZ);
+        terraChao = estiloTerra(vChaoXZ) * grama * faceUp * uChaoTerraForca;
+      }
+
+      // 1) Detalhe: grão de vegetação multiplicando a cor do vértice. No
+      //    estilo novo só \`uChaoGrao\` dele fica (chão pintado, não granulado).
+      cor *= uDetalheBase + uDetalheForca * mix(0.5, grao, mix(1.0, uChaoGrao, uEstiloChao));
+      cor *= estiloTinta(quenteChao);
+      cor = mix(cor, uChaoTerra * (0.85 + 0.30 * grao), terraChao);
 
       // 2) Umidade: escurece e esfria. O smoothstep faz a chuva LEVE aparecer
       //    (G=0,05 já pinta) sem transformar uma garoa em chão encharcado.
@@ -382,7 +403,6 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       // 4) Neve: cobre o chão; parede vertical (normal.y baixo) não recebe.
       //    O grão empurra a borda, então o contorno é orgânico, nunca degrau
       //    de texel; sem neve (sp.r = 0) a máscara é exatamente 0.
-      float faceUp = smoothstep(0.35, 0.75, normalize(vChaoNormal).y);
       float neveChao = smoothstep(0.0, 0.35, sp.r * (0.85 + 0.30 * grao)) * faceUp;
       vec3 corNeve = uNeveCor * (1.0 + (grao - 0.5) * uNeveForca);
       corNeve *= 1.0 - 0.18 * umidChao;
@@ -391,11 +411,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       // 5) Pegada: trilha compacta na neve, terra batida FORA da grama. Onde há
       //    grama (máscara 1) a terra não entra: quem abre o caminho são as
       //    cerdas (grama_view.ts), e a pisada só escurece um pouco o chão.
-      // A máscara é 1 byte por célula, filtrada linear; o ruído largo do
-      // detalhe empurra o limiar, então a borda do gramado no chão é orgânica
-      // (antes: Nearest, o quadrado da célula). Miolo continua exatamente 0/1.
-      float gramaBruta = texture2D(tMascaraGrama, chaoUv).r;
-      float grama = smoothstep(0.25, 0.75, gramaBruta + (texture2D(tDetalhe, vChaoXZ * 0.045).r - 0.5) * 0.5);
+      //    A máscara \`grama\` foi lida no começo.
       float pisadoChao = smoothstep(0.10, 0.55, sp.a) * faceUp * uPegadaForca;
       float trilhaNeve = smoothstep(0.2, 0.6, sp.r);
       vec3 corTerra = uPegadaTerra * (0.85 + 0.30 * grao);
@@ -414,7 +430,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       //    um tapete com sombra embaixo — nos vãos entre cartões o chão não
       //    pode sair mais claro que a grama. NÃO muda a regra de não virar
       //    terra (essa é a parcela da pegada, acima).
-      cor *= 1.0 - 0.10 * grama;
+      //    Na clareira de terra (E5) a grama sumiu: sem a sombra dela.
+      cor *= 1.0 - 0.10 * grama * (1.0 - terraChao);
 
       // 7) Tinta sazonal por cima de tudo (outono quente, inverno frio).
       cor *= mix(vec3(1.0), uTinta, uTintaForca);
@@ -457,6 +474,8 @@ export function criarChao(mat: THREE.Material, cfg: unknown, _nuvens?: NuvensUni
     uPegadaForca: { value: v.pegada.forca },
     uTinta: { value: new THREE.Vector3(...v.tinta.estacoes[0]) },
     uTintaForca: { value: v.tinta.forca },
+    // E5: estilo do chão pintado (desligado até a cena ligar); a grama herda.
+    ...uniformsEstiloChao(),
   };
 
   const anterior = mat.onBeforeCompile;
