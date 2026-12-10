@@ -143,6 +143,15 @@ export interface EstiloAgua {
   espumaForca: number;
   /** Multiplica o reflexo do céu (1 = como era). */
   reflexo: number;
+  /**
+   * Transparência (A2): absorção por unidade de caminho na água, por canal
+   * (r, g, b). Maior = água mais turva; o vermelho alto deixa o raso verde-água.
+   */
+  absorcao: [number, number, number];
+  /** Refração do leito pela onda (0 = sem desvio, 1 = padrão). */
+  refracao: number;
+  /** Força das cáusticas no leito raso (0 = sem). */
+  causticas: number;
 }
 
 /**
@@ -293,6 +302,9 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     espuma: '#eaf4dc',
     espumaForca: 0.45,
     reflexo: 0.6,
+    absorcao: [5.5, 1.5, 0.7],
+    refracao: 1,
+    causticas: 1,
   },
   criatura: {
     escuro: '#4d6569',
@@ -431,6 +443,10 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       espuma: hex(ag.espuma, AG.espuma),
       espumaForca: num(ag.espuma_forca, AG.espumaForca, 0, 1),
       reflexo: num(ag.reflexo, AG.reflexo, 0, 2),
+      absorcao: [0, 1, 2].map((i) =>
+        num(Array.isArray(ag.absorcao) ? ag.absorcao[i] : undefined, AG.absorcao[i], 0, 40)) as [number, number, number],
+      refracao: num(ag.refracao, AG.refracao, 0, 3),
+      causticas: num(ag.causticas, AG.causticas, 0, 3),
     },
     criatura: {
       escuro: hex(obj(raiz.criatura).escuro, ESTILO_PADRAO.criatura.escuro),

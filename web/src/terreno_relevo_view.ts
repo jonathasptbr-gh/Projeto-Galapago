@@ -145,11 +145,12 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   geo.setAttribute('normal', new THREE.BufferAttribute(c.normais, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
   geo.setAttribute('pesosBioma', new THREE.BufferAttribute(c.pesos, 4, true));
-  // Faixa de terra molhada (água A1): 1 na linha d'água e sob a água, 0 a
-  // `MARGEM_MAX` unidades em terra. Zero (o padrão sem atributo) = seco.
+  // Faixa de terra molhada (água A1): 0 a `MARGEM_MAX` unidades em terra, 1 na
+  // linha d'água; acima de 1 é o leito (A2), até 2 a `MARGEM_MAX` dentro da
+  // água. Zero (o padrão sem atributo) = seco.
   const margem = margemDoChunk(c);
   const beira = new Float32Array(total);
-  if (margem) for (let i = 0; i < total; i++) beira[i] = Math.min(1, Math.max(0, 1 + margem[i] / MARGEM_MAX));
+  if (margem) for (let i = 0; i < total; i++) beira[i] = Math.min(2, Math.max(0, 1 + margem[i] / MARGEM_MAX));
   geo.setAttribute('beiraAgua', new THREE.BufferAttribute(beira, 1));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeBoundingBox();
@@ -190,6 +191,8 @@ uniform float uBordaFaixa;
 uniform vec2 uRochaNormalY;
 uniform vec3 uTerraMolhada;
 uniform float uTerraMolhadaLargura;
+uniform vec3 uLeito;
+uniform vec3 uLeitoLimo;
 varying vec4 vPesosBioma;
 varying float vBeiraAgua;
 `;
@@ -224,7 +227,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         corBioma *= luzBioma;
         // Terra molhada (água A1): pela distância real à linha d'água, não pela
         // célula — some a franja de chão nu em degraus. Sob a água, leito escuro.
-        float distTerra = (1.0 - vBeiraAgua) * ${MARGEM_MAX.toFixed(1)};
+        float distTerra = (1.0 - min(vBeiraAgua, 1.0)) * ${MARGEM_MAX.toFixed(1)};
         float molhadoBeira = 1.0 - smoothstep(0.12, uTerraMolhadaLargura,
           distTerra + (rb1 - 0.5) * 0.55);
         vec3 corMolhada = uTerraMolhada * (0.82 + 0.36 * tomBioma) * luzBioma;
@@ -236,6 +239,15 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         float cinzaBioma = dot(corBioma, vec3(0.299, 0.587, 0.114));
         corBioma = mix(corBioma, mix(vec3(cinzaBioma), corBioma, 0.7) * 0.72, umidoVerde);
         corBioma = mix(corBioma, corMolhada, molhadoBeira * step(0.001, vBeiraAgua));
+        // Leito (água A2): a água cristalina deixa ver o fundo, então sob ela
+        // o chão vira cascalho e areia claros com manchas de limo; a cor e o
+        // escurecer pela profundidade são da lâmina (absorção), não daqui.
+        float dentroAgua = smoothstep(1.02, 1.22, vBeiraAgua + (rb2 - 0.5) * 0.08);
+        float seixo = texture2D(tDetalhe, vChaoXZ * 0.37 + vec2(0.29, 0.61)).r;
+        float limo = smoothstep(0.55, 0.72, rb1 * 0.6 + texture2D(tDetalhe, vChaoXZ * 0.09).r * 0.4);
+        vec3 corLeito = mix(uLeito, uLeitoLimo, limo * 0.35) *
+          (0.78 + 0.42 * smoothstep(0.25, 0.75, seixo)) * luzBioma;
+        corBioma = mix(corBioma, corLeito, dentroAgua);
         diffuseColor.rgb = corBioma / max(vColor.rgb, vec3(1e-3));
       }
       #endif`;
@@ -256,6 +268,9 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     uBordaFaixa: { value: Math.max(0.01, borda.faixa) },
     uTerraMolhada: { value: new THREE.Color('#5b4733') },
     uTerraMolhadaLargura: { value: 1.35 },
+    // Leito sob a água (A2): cascalho claro e limo.
+    uLeito: { value: new THREE.Color('#9d9c8e') },
+    uLeitoLimo: { value: new THREE.Color('#77784f') },
     uRochaNormalY: {
       value: new THREE.Vector2(
         Math.cos((Math.max(...borda.rochaEncosta) * Math.PI) / 180),
@@ -317,6 +332,9 @@ export function geometriaAguaInterior(
   const cores = new Float32Array(lado * (nz + 1) * 4);
   const indices: number[] = [];
   const molhado = new Uint8Array(lado * (nz + 1));
+  // Profundidade real da coluna d'água (A2: absorção e cáusticas; a cor do
+  // vértice satura em 0,6 u).
+  const prof = new Float32Array(lado * (nz + 1));
   const cor = new THREE.Color();
   const [rasa, funda] = PALETA_AGUA_INTERIOR;
   for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
@@ -339,6 +357,7 @@ export function geometriaAguaInterior(
     }
     pos.set([wx, nivel + 0.008, wz], i * 3);
     const d = Math.max(0, nivel - h);
+    prof[i] = d;
     cor.copy(rasa).lerp(funda, Math.min(1, d / 0.6));
     const visual = solto?.(wx, wz) ?? 0;
     const peso = typeof visual === 'boolean' ? Number(visual) : Math.min(1, Math.max(0, visual));
@@ -359,6 +378,7 @@ export function geometriaAguaInterior(
   geo.setAttribute('color', new THREE.BufferAttribute(cores, 4));
   const margem = margemDoChunk(c) ?? new Float32Array(lado * (nz + 1)).fill(MARGEM_MAX);
   geo.setAttribute('margemAgua', new THREE.BufferAttribute(margem, 1));
+  geo.setAttribute('profAgua', new THREE.BufferAttribute(prof, 1));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   geo.computeBoundingSphere();

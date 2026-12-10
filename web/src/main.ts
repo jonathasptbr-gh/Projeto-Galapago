@@ -9,7 +9,7 @@ import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
 import { atualizarOclusao } from './oclusao_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
-import { atualizarLuzDaAgua, criarPocas } from './agua_relevo_view';
+import { atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua } from './agua_relevo_view';
 import { chover } from './sim/chuva_agua';
 import { type Alvo, montar as montarAlvos } from './sim/alvos';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
@@ -136,6 +136,8 @@ pipeline.configurarAtmosfera(ESTILO.atmosfera);
 let qualidade: NomeQualidade = qualidadeInicial(location.search, localStorage.getItem('galapago-qualidade'));
 pipeline.dpr = PERFIS[qualidade].dpr;
 pipeline.setQualidade(PERFIS[qualidade].feixes, PERFIS[qualidade].tiltShift, PERFIS[qualidade].fxaa);
+ligarFundoAgua(pipeline.fundoAgua);
+configurarQualidadeAgua(PERFIS[qualidade].refracaoAgua, PERFIS[qualidade].causticas);
 // Um programa extra só no boot, em qualquer perfil: voltar para ALTA não compila nada.
 pipeline.aquecer();
 hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
@@ -996,6 +998,7 @@ function toggleHabilidades(): void {
 function aplicarQualidade(): void {
   const p = PERFIS[qualidade];
   pipeline.setQualidade(p.feixes, p.tiltShift, p.fxaa);
+  configurarQualidadeAgua(p.refracaoAgua, p.causticas);
   if (pipeline.dpr !== p.dpr) pipeline.setDpr(p.dpr);
   modoParticulas = p.particulas;
   particulas?.definirModo(modoParticulas);

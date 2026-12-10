@@ -54,7 +54,32 @@ O **canal reto** do rio entrando no lago não é desenho: o meandro da
 foz, então o rio chega reto. A revisão desse traçado está na etapa A5 do
 [roadmap](../ROADMAP.md#água--visual-e-fluidez).
 
-**Por fazer:** profundidade, reflexo, brilho e fluidez (A2–A6 no roadmap);
+## Transparência e profundidade (A2)
+
+O chão sob a água (`beiraAgua` acima de 1 em
+[`terreno_relevo_view.ts`](../../web/src/terreno_relevo_view.ts)) vira
+**leito**: cascalho claro com seixos e manchas de limo, sombreado pelo sol e
+pelas copas como o resto do chão. A lâmina de lago/rio leva `profAgua` (a
+profundidade real da coluna) e, no shader, faz a absorção pela lei de Beer
+por canal (`agua.absorcao` em [`estilo.json`](../../dados/estilo.json)): o
+vermelho some primeiro, o raso mostra o leito em verde-água e o fundo puxa
+para a cor funda, que entra como luz espalhada na água.
+
+- **Refração (ALTA):** a primeira lâmina de lago do quadro copia o alvo da
+  cena — até ali só o opaco — para `Pipeline.fundoAgua`
+  (`copiarFundoAgua`, uma cópia por quadro) e a água desenha esse fundo
+  desviado pela normal da onda, mais no fundo (`agua.refracao`). Objetos
+  acima da água não entram na lâmina (teste de profundidade); o desvio é
+  pequeno para não puxar a borda deles para dentro.
+- **Sem refração (MÉDIA/BAIXA):** a mesma absorção vira alfa médio sobre o
+  leito; nenhum programa novo na troca de perfil, só uniforms.
+- **Cáusticas:** rede clara de dois ruídos em deriva sobre o leito raso, só
+  com luz e mais fraca no fundo (`agua.causticas`); ALTA e MÉDIA.
+
+Lagos e rios daqui têm ≤ 0,33 u de fundo, então a absorção é calibrada para
+essa faixa. As poças da simulação continuam no material antigo.
+
+**Por fazer:** reflexo, brilho e fluidez (A3–A6 no roadmap);
 pântano mais comum, andar lento e neblina baixa; vegetação
 palustre F3 ([roadmap](../ROADMAP.md)). Não confundir o campo local vivo com
 uma simulação global e persistente de todas as bacias.

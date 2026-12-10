@@ -21,12 +21,15 @@ export interface PerfilQualidade {
   fxaa: boolean;
   /** Partículas de chuva, neve e folhas: contagem cheia ou `escala_baixa`. */
   particulas: 'ligado' | 'reduzido';
+  /** Água A2: refração do leito (cópia da cena por quadro) e cáusticas no raso. */
+  refracaoAgua: boolean;
+  causticas: boolean;
 }
 
 export const PERFIS: Readonly<Record<NomeQualidade, PerfilQualidade>> = {
-  alta: { dpr: 2, feixes: true, tiltShift: true, sombraMapa: 4096, fxaa: true, particulas: 'ligado' },
-  media: { dpr: 1.5, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: true, particulas: 'ligado' },
-  baixa: { dpr: 1, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: false, particulas: 'reduzido' },
+  alta: { dpr: 2, feixes: true, tiltShift: true, sombraMapa: 4096, fxaa: true, particulas: 'ligado', refracaoAgua: true, causticas: true },
+  media: { dpr: 1.5, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: true, particulas: 'ligado', refracaoAgua: false, causticas: true },
+  baixa: { dpr: 1, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: false, particulas: 'reduzido', refracaoAgua: false, causticas: false },
 };
 
 export const ROTULO_QUALIDADE: Readonly<Record<NomeQualidade, string>> = {

@@ -131,6 +131,8 @@ resolução e tamanho do mapa de sombra — nenhum material é recriado:
 | mapa de sombra | 4096 | 2048 | 2048 |
 | FXAA | sim | sim | não |
 | partículas (chuva, neve, folhas) | cheias | cheias | reduzidas (`escala_baixa`) |
+| água: refração do leito | sim | não | não |
+| água: cáusticas | sim | sim | não |
 
 O passe em meia resolução é pré-compilado no boot (`Pipeline.aquecer`), então
 voltar para ALTA no meio do jogo não compila programa novo. FPS real só se

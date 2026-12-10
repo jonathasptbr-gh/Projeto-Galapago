@@ -255,7 +255,9 @@ describe('água A1 — distância à margem nos chunks (semente 42, lago do iní
     expect(geometriaAguaInterior(a)!.getAttribute('margemAgua').count).toBe(lado * lado);
     const beira = geometriaTerrenoRelevo(a).getAttribute('beiraAgua');
     expect(beira.count).toBe(lado * lado);
-    expect(Math.max(...(beira.array as Float32Array))).toBe(1);
+    // 1 na linha d'água, até 2 no leito (A2).
+    expect(Math.max(...(beira.array as Float32Array))).toBe(2);
+    expect(geometriaAguaInterior(a)!.getAttribute('profAgua').count).toBe(lado * lado);
   });
 
   it('os dois chunks concordam na divisa (sem degrau de espuma)', () => {

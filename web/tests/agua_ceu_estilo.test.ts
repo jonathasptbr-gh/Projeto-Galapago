@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { configurarEstiloAgua, materialAguaRasa } from '../src/agua_relevo_view';
+import {
+  configurarEstiloAgua, configurarQualidadeAgua, copiarFundoAgua, ligarFundoAgua, materialAguaRasa,
+} from '../src/agua_relevo_view';
 import { ESTILO_PADRAO } from '../src/estilo';
 import { comSombraDeNuvens, criarNuvens } from '../src/nuvens';
 import { Ceu } from '../src/ceu_view';
@@ -70,6 +72,46 @@ describe('estilo E6 — água e céu', () => {
         expect(d.dot(eixo) / eixo.lengthSq()).toBeCloseTo(t, 5);
       }
     }
+  });
+
+  it('A2: lago com leito, absorção por canal, refração e cáusticas por perfil', () => {
+    const s = compilar(materialAguaRasa(PALETA_AGUA_INTERIOR, { contorno: true }));
+    expect(s.vertexShader).toContain('vProfAgua = profAgua;');
+    expect(s.fragmentShader).toContain('exp(-uAguaAbsorcao');
+    expect(s.fragmentShader).toContain('texture2D(tAguaFundo');
+    const u = s.uniforms;
+    configurarEstiloAgua(ESTILO_PADRAO.agua);
+    expect((u.uAguaAbsorcao.value as THREE.Vector3).toArray()).toEqual(ESTILO_PADRAO.agua.absorcao);
+    configurarQualidadeAgua(false, false);
+    expect(u.uAguaCausticas.value).toBe(0);
+    expect(u.uAguaRefracao.value).toBe(0);
+    configurarQualidadeAgua(true, true);
+    expect(u.uAguaCausticas.value).toBe(ESTILO_PADRAO.agua.causticas);
+
+    // A cópia da cena: uma vez por quadro, só no alvo do mesmo tamanho.
+    const fundo = { textura: new THREE.FramebufferTexture(8, 4), copiado: false };
+    ligarFundoAgua(fundo);
+    let copias = 0;
+    let alvo: { width: number; height: number } | null = { width: 8, height: 4 };
+    const renderer = {
+      getRenderTarget: () => alvo,
+      copyFramebufferToTexture: () => { copias++; },
+    } as unknown as THREE.WebGLRenderer;
+    copiarFundoAgua(renderer);
+    copiarFundoAgua(renderer);
+    expect(copias).toBe(1);
+    expect(u.uAguaRefracao.value).toBe(1);
+    expect(u.tAguaFundo.value).toBe(fundo.textura);
+    alvo = { width: 16, height: 4 };
+    copiarFundoAgua(renderer);
+    expect(u.uAguaRefracao.value).toBe(0);
+    configurarQualidadeAgua(false, true);
+    alvo = { width: 8, height: 4 };
+    fundo.copiado = false;
+    copiarFundoAgua(renderer);
+    expect(copias).toBe(1);
+    ligarFundoAgua(null);
+    configurarQualidadeAgua(true, true);
   });
 
   it('céu, nuvens e névoa seguem a paleta do estilo; a noite é a do calendário', () => {

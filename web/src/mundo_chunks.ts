@@ -40,7 +40,7 @@ import {
   PALETA_AGUA_INTERIOR,
 } from './terreno_relevo_view';
 import { criarChao, type Chao } from './chao_view';
-import { configurarEstiloAgua, materialAguaRasa } from './agua_relevo_view';
+import { configurarEstiloAgua, copiarFundoAgua, materialAguaRasa } from './agua_relevo_view';
 import {
   criarSistemaGrama,
   type CamadasGrama,
@@ -1100,6 +1100,8 @@ export async function construirCenaJanela(
           aguaInterior.name = 'lago_rio';
           // Ordem fixa da lâmina: depois do opaco, antes das poças (3).
           aguaInterior.renderOrder = 2;
+          // A2: a primeira lâmina do quadro copia a cena opaca (refração).
+          aguaInterior.onBeforeRender = copiarFundoAgua;
           grupoChunk.add(aguaInterior);
         }
       },

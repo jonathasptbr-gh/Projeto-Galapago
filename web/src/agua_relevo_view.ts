@@ -38,6 +38,8 @@ export const PELICULA = 0.012;
 
 const RASA = new THREE.Color('#4f9bc0');
 const FUNDA = new THREE.Color('#245f86');
+/** Desvio da refração (fração da tela) por unidade de `refracao` e de inclinação da onda. */
+const FORCA_REFRACAO = 0.12;
 
 // Os dois materiais (rio fixo por chunk e grade editável) dividem estes
 // uniformes. A animação corre na GPU, sem reconstruir malha a cada quadro.
@@ -54,7 +56,64 @@ const luzAgua = {
   uAguaEspuma: { value: new THREE.Color(ESTILO_PADRAO.agua.espuma) },
   uAguaEspumaForca: { value: ESTILO_PADRAO.agua.espumaForca },
   uAguaReflexo: { value: ESTILO_PADRAO.agua.reflexo },
+  // Transparência e profundidade (A2): a cena opaca copiada antes da primeira
+  // lâmina (`copiarFundoAgua`), o tamanho dela em pixels e a absorção por
+  // unidade de caminho na água (r, g, b).
+  tAguaFundo: { value: null as THREE.Texture | null },
+  uAguaTela: { value: new THREE.Vector2(1, 1) },
+  uAguaRefracao: { value: 0 },
+  uAguaRefracaoForca: { value: ESTILO_PADRAO.agua.refracao * FORCA_REFRACAO },
+  uAguaAbsorcao: { value: new THREE.Vector3(...ESTILO_PADRAO.agua.absorcao) },
+  uAguaCausticas: { value: ESTILO_PADRAO.agua.causticas },
 };
+
+/**
+ * Fundo da água (A2): a `Pipeline` guarda a textura no tamanho do alvo da cena
+ * e zera `copiado` a cada quadro; a primeira lâmina de lago desenhada copia ali
+ * o que já está no alvo (a cena opaca), uma vez por quadro.
+ */
+export interface FundoAgua {
+  textura: THREE.FramebufferTexture;
+  copiado: boolean;
+}
+let fundoAgua: FundoAgua | null = null;
+let refracaoLigada = true;
+let causticasEstilo = ESTILO_PADRAO.agua.causticas;
+let causticasLigadas = true;
+
+export function ligarFundoAgua(f: FundoAgua | null): void {
+  fundoAgua = f;
+}
+
+/** Perfil de qualidade: a refração só no ALTA; as cáusticas cortam no BAIXA. Só uniforms. */
+export function configurarQualidadeAgua(refracao: boolean, causticas: boolean): void {
+  refracaoLigada = refracao;
+  causticasLigadas = causticas;
+  luzAgua.uAguaCausticas.value = causticas ? causticasEstilo : 0;
+  if (!refracao) luzAgua.uAguaRefracao.value = 0;
+}
+
+/**
+ * `onBeforeRender` das lâminas de lago/rio: na primeira do quadro, copia o alvo
+ * atual (só a cena opaca e o que veio antes) para o fundo. Fora do alvo da
+ * cena (tamanho diferente), desliga a refração naquele desenho.
+ */
+export function copiarFundoAgua(renderer: THREE.WebGLRenderer): void {
+  const f = fundoAgua;
+  const alvo = renderer.getRenderTarget();
+  const img = f?.textura.image as { width: number; height: number } | undefined;
+  if (!f || !img || !refracaoLigada || !alvo || alvo.width !== img.width || alvo.height !== img.height) {
+    luzAgua.uAguaRefracao.value = 0;
+    return;
+  }
+  if (!f.copiado) {
+    renderer.copyFramebufferToTexture(f.textura);
+    f.copiado = true;
+    luzAgua.tAguaFundo.value = f.textura;
+    luzAgua.uAguaTela.value.set(img.width, img.height);
+  }
+  luzAgua.uAguaRefracao.value = 1;
+}
 
 /** Paleta da água (`dados/estilo.json` → `agua`), compartilhada pelas poças, rios e lagos. */
 export function configurarEstiloAgua(e: EstiloAgua): void {
@@ -63,6 +122,10 @@ export function configurarEstiloAgua(e: EstiloAgua): void {
   luzAgua.uAguaEspuma.value.set(e.espuma);
   luzAgua.uAguaEspumaForca.value = e.espumaForca;
   luzAgua.uAguaReflexo.value = e.reflexo;
+  luzAgua.uAguaRefracaoForca.value = e.refracao * FORCA_REFRACAO;
+  luzAgua.uAguaAbsorcao.value.set(...e.absorcao);
+  causticasEstilo = e.causticas;
+  luzAgua.uAguaCausticas.value = causticasLigadas ? e.causticas : 0;
 }
 
 export function atualizarLuzDaAgua(
@@ -122,7 +185,9 @@ varying vec2 vAguaXZ;
 varying vec3 vAguaMundo;
 #ifdef AGUA_CONTORNO
 attribute float margemAgua;
+attribute float profAgua;
 varying float vMargemAgua;
+varying float vProfAgua;
 #endif`)
       .replace(
         '#include <begin_vertex>',
@@ -131,6 +196,7 @@ varying float vMargemAgua;
   vAguaXZ = vAguaMundo.xz;
 #ifdef AGUA_CONTORNO
   vMargemAgua = margemAgua;
+  vProfAgua = profAgua;
 #endif`,
       );
     shader.fragmentShader = shader.fragmentShader
@@ -151,9 +217,17 @@ uniform vec3 uAguaFunda;
 uniform vec3 uAguaEspuma;
 uniform float uAguaEspumaForca;
 uniform float uAguaReflexo;
+uniform sampler2D tAguaFundo;
+uniform vec2 uAguaTela;
+uniform float uAguaRefracao;
+uniform float uAguaRefracaoForca;
+uniform vec3 uAguaAbsorcao;
+uniform float uAguaCausticas;
 float aguaEspumaLinha = 0.0;
 #ifdef AGUA_CONTORNO
 varying float vMargemAgua;
+varying float vProfAgua;
+float aguaCobertura = 1.0;
 #endif
 float aguaHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float aguaRuido(vec2 p) {
@@ -179,16 +253,15 @@ float aguaRuido(vec2 p) {
     // ruído só a empurra um pouco para dentro (quebra trechos retos).
     float dMargem = vMargemAgua - (n - 0.45) * 0.3;
     float recorte = smoothstep(-0.02, 0.05, dMargem);
-    // Transparente no raso (o leito molhado aparece), azul no fundo.
-    float corpo = mix(0.2, 0.74, smoothstep(0.05, 0.9, profCor)) *
-                  mix(0.65, 1.0, smoothstep(0.0, 1.2, dMargem));
     // Espuma fina: uma linha nítida na beira e uma marola que vai e volta.
     float linha = 1.0 - smoothstep(0.05, 0.12 + 0.06 * n, dMargem);
     float vaivem = 0.24 + 0.05 * sin(uAguaTempo * 0.9 + n * 5.0);
     float marolaBeira = exp(-pow((dMargem - vaivem) / 0.035, 2.0)) * 0.3;
     aguaEspumaLinha = clamp(linha + marolaBeira, 0.0, 1.0) * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);
-    diffuseColor.rgb = mix(diffuseColor.rgb, uAguaEspuma, aguaEspumaLinha);
-    diffuseColor.a = max(corpo, aguaEspumaLinha * 0.92) * recorte * cobertura;
+    // A2: a cor do vértice segue como a luz espalhada no corpo d'água; o
+    // fundo, a absorção e a espuma entram depois da luz (outgoingLight).
+    aguaCobertura = recorte * cobertura;
+    diffuseColor.a = aguaCobertura;
 #else
     float borda = smoothstep(0.06, 0.36, cobertura + (n - 0.5) * 0.24);
     // Brilho de contato com terra/pedra: acompanha o recorte, nunca vira
@@ -217,6 +290,39 @@ float aguaRuido(vec2 p) {
   // A espuma é branca e fosca: nem reflexo de céu nem brilho por cima dela.
   float semEspuma = 1.0 - aguaEspumaLinha;
 #ifdef AGUA_CONTORNO
+  {
+    // Transparência e profundidade (A2). Lei de Beer por canal: o vermelho
+    // some primeiro, então o raso deixa o leito em verde-água e o fundo fica
+    // azul. O caminho da luz alonga com a inclinação da vista.
+    vec3 irradAgua = outgoingLight / max(diffuseColor.rgb, vec3(1e-3));
+    float profAgua = max(vProfAgua, 0.0);
+    vec3 transm = exp(-uAguaAbsorcao * (profAgua / max(0.35, vistaAgua.y)));
+    // Cáusticas: a rede clara onde dois ruídos em deriva se cruzam, no leito
+    // raso e só com luz; somem no fundo.
+    vec2 pc = vAguaXZ * 3.2 + normalAgua.xz * 2.0;
+    float c1 = aguaRuido(pc + vec2(uAguaTempo * 0.21, uAguaTempo * 0.13));
+    float c2 = aguaRuido(pc * 1.37 + vec2(-uAguaTempo * 0.17, uAguaTempo * 0.19) + 7.3);
+    float caustica = (1.0 - smoothstep(0.0, 0.1, abs(c1 - c2))) *
+                     smoothstep(0.01, 0.05, profAgua) * (1.0 - 0.6 * smoothstep(0.2, 0.6, profAgua)) *
+                     uAguaCausticas * luzSuperficie;
+    vec3 corpoAgua = outgoingLight;
+    float alfaAgua = 1.0;
+    if (uAguaRefracao > 0.5) {
+      // Refração: o leito (a cena opaca, copiada antes da 1ª lâmina) visto
+      // através da superfície ondulada; o desvio cresce com a profundidade.
+      vec2 desvio = normalAgua.xz * uAguaRefracaoForca * clamp(profAgua * 5.0, 0.0, 1.0);
+      vec3 fundo = texture2D(tAguaFundo, gl_FragCoord.xy / uAguaTela + desvio).rgb;
+      fundo *= 1.0 + caustica * 0.65;
+      outgoingLight = fundo * transm + corpoAgua * (1.0 - transm);
+    } else {
+      // MÉDIA/BAIXA: sem cópia da cena; a mistura por alfa faz a absorção
+      // média e a cáustica entra como luz somada sobre o leito.
+      alfaAgua = clamp(1.0 - dot(transm, vec3(0.3333)), 0.2, 1.0);
+      outgoingLight = corpoAgua + irradAgua * caustica * 0.18 * (1.0 - alfaAgua) / alfaAgua;
+    }
+    outgoingLight = mix(outgoingLight, uAguaEspuma * irradAgua, aguaEspumaLinha);
+    diffuseColor.a = max(alfaAgua, aguaEspumaLinha * 0.92) * aguaCobertura;
+  }
   float reflexoBase = 0.03;
 #else
   float reflexoBase = 0.08;

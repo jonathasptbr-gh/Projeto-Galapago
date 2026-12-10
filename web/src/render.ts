@@ -174,6 +174,11 @@ export class Pipeline {
   /** Passe em meia resolução do estilo (tilt-shift + feixes). */
   private readonly meioScene = new THREE.Scene();
   private meioTarget: THREE.WebGLRenderTarget;
+  /**
+   * Fundo da água (A2, `agua_relevo_view.copiarFundoAgua`): cópia da cena
+   * opaca no tamanho do alvo, feita pela primeira lâmina de lago do quadro.
+   */
+  readonly fundoAgua = { textura: this.makeFundo(1, 1), copiado: false };
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas });
@@ -498,6 +503,13 @@ export class Pipeline {
     return target;
   }
 
+  private makeFundo(w: number, h: number): THREE.FramebufferTexture {
+    const t = new THREE.FramebufferTexture(w, h);
+    t.minFilter = this.pixelPass ? THREE.NearestFilter : THREE.LinearFilter;
+    t.magFilter = this.pixelPass ? THREE.NearestFilter : THREE.LinearFilter;
+    return t;
+  }
+
   private makeMeio(w: number, h: number): THREE.WebGLRenderTarget {
     const t = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, stencilBuffer: false });
     t.texture.minFilter = THREE.LinearFilter;
@@ -531,6 +543,8 @@ export class Pipeline {
       old.depthTexture?.dispose();
       old.dispose();
     }
+    this.fundoAgua.textura.dispose();
+    this.fundoAgua.textura = this.makeFundo(w, h);
     this.meioTarget.dispose();
     this.meioTarget = this.makeMeio(Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(h / 2)));
     this.uniforms.tMeio.value = this.meioTarget.texture;
@@ -692,6 +706,7 @@ export class Pipeline {
 
   render(scene: THREE.Scene, camera: THREE.Camera): void {
     this.renderer.info.reset();
+    this.fundoAgua.copiado = false;
     this.renderer.setRenderTarget(this.target);
     this.renderer.clear();
     this.renderer.render(scene, camera);
