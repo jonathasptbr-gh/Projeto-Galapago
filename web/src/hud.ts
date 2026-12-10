@@ -11,6 +11,8 @@ export interface HudCallbacks {
   onApagarRelevo(): void;
   /** Troca o visual entre o estilo novo e o antigo. */
   onEstilo(): void;
+  /** Perfil de qualidade: ALTA → MÉDIA → BAIXA. */
+  onQualidade(): void;
 }
 
 /** HUD mínima: versão + FPS no topo, energia na base, opções escondidas. */
@@ -32,10 +34,12 @@ export class Hud {
   private readonly copyBtn = document.getElementById('copy') as HTMLButtonElement;
   private readonly relevoInfoEl = document.getElementById('relevoInfo');
   private readonly estiloBtn = document.getElementById('estilo') as HTMLButtonElement | null;
+  private readonly qualidadeBtn = document.getElementById('qualidade') as HTMLButtonElement | null;
 
   constructor(cb: HudCallbacks) {
     document.getElementById('relevoLimpar')?.addEventListener('click', cb.onApagarRelevo);
     this.estiloBtn?.addEventListener('click', cb.onEstilo);
+    this.qualidadeBtn?.addEventListener('click', cb.onQualidade);
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
     this.cameraBtn.addEventListener('click', cb.onCameraAuto);
     this.habilidadesBtn.addEventListener('click', cb.onHabilidades);
@@ -53,6 +57,11 @@ export class Hud {
   setPuloAuto(on: boolean): void {
     this.puloBtn.textContent = `PULO AUTO: ${on ? 'ON' : 'OFF'}`;
     this.puloBtn.classList.toggle('on', on);
+  }
+
+  /** Rótulo do perfil de qualidade (`ROTULO_QUALIDADE`). */
+  setQualidade(rotulo: string): void {
+    if (this.qualidadeBtn) this.qualidadeBtn.textContent = `QUALIDADE: ${rotulo}`;
   }
 
   setEstilo(novo: boolean): void {

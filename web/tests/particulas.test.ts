@@ -187,6 +187,17 @@ describe('autoqualidade das partículas — FPS real (B3)', () => {
     expect(q.escala).toBe(1);
   });
 
+  it('REDUZIDO fixa a escala baixa e não sobe com FPS alto', () => {
+    const m = new MetricaQuadros();
+    const q = novo();
+    q.definirModo('reduzido');
+    expect(q.escala).toBe(lim.escalaBaixa);
+    rodar(m, q, quadros(16, lim.espera * 3));
+    expect(q.escala).toBe(lim.escalaBaixa);
+    q.definirModo('ligado');
+    expect(q.escala).toBe(1);
+  });
+
   it('entrada inválida não conta tempo nem muda a escala', () => {
     const q = novo();
     q.ajustarAuto(Number.NaN, lim.espera * 2);

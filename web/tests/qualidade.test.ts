@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { PERFIS, proximaQualidade, qualidadeInicial } from '../src/qualidade';
+
+describe('perfis de qualidade', () => {
+  it('ALTA é o visual cheio; MÉDIA e BAIXA só cortam', () => {
+    expect(PERFIS.alta).toEqual({ dpr: 2, feixes: true, tiltShift: true, sombraMapa: 4096, fxaa: true, particulas: 'ligado' });
+    for (const nome of ['media', 'baixa'] as const) {
+      const p = PERFIS[nome];
+      expect(p.dpr).toBeLessThan(PERFIS.alta.dpr);
+      expect(p.feixes || p.tiltShift).toBe(false);
+      expect(p.sombraMapa).toBeLessThan(PERFIS.alta.sombraMapa);
+    }
+    expect(PERFIS.baixa.dpr).toBeLessThan(PERFIS.media.dpr);
+    expect(PERFIS.baixa.fxaa).toBe(false);
+    expect(PERFIS.baixa.particulas).toBe('reduzido');
+  });
+
+  it('URL vence a escolha salva; sem nada, ALTA', () => {
+    expect(qualidadeInicial('?qualidade=baixa', 'media')).toBe('baixa');
+    expect(qualidadeInicial('?qualidade=ultra', 'media')).toBe('media');
+    expect(qualidadeInicial('', 'lixo')).toBe('alta');
+    expect(qualidadeInicial('', null)).toBe('alta');
+  });
+
+  it('o botão gira ALTA → MÉDIA → BAIXA → ALTA', () => {
+    expect(proximaQualidade('alta')).toBe('media');
+    expect(proximaQualidade('media')).toBe('baixa');
+    expect(proximaQualidade('baixa')).toBe('alta');
+  });
+});

@@ -166,6 +166,10 @@ export class Pipeline {
   dpr = 2;
   msaa = 0;
   private estiloPos: EstiloPos | null = null;
+  /** Perfil de qualidade (`qualidade.ts`): o que MÉDIA e BAIXA cortam. */
+  private feixesLigados = true;
+  private tiltLigado = true;
+  private fxaaLigado = true;
   private atmosfera: EstiloAtmosfera | null = null;
   /** Passe em meia resolução do estilo novo (tilt-shift + feixes). */
   private readonly meioScene = new THREE.Scene();
@@ -553,7 +557,7 @@ export class Pipeline {
   /** Números fixos do estilo novo (`dados/estilo.json` → `pos`). */
   configurarEstilo(p: EstiloPos): void {
     const u = this.uniforms;
-    u.uFxaa.value = p.fxaa ? 1 : 0;
+    u.uFxaa.value = p.fxaa && this.fxaaLigado ? 1 : 0;
     u.uExposicao.value = p.exposicao;
     u.uBranco.value = p.branco;
     u.uContraste.value = p.contraste;
@@ -628,8 +632,9 @@ export class Pipeline {
     // `q.feixes` = cor × força do quadro: a força vira densidade do ar e a
     // cor, normalizada, vira a luz que o ar aceso devolve.
     const forca = Math.max(q.feixes.r, q.feixes.g, q.feixes.b);
-    u.uFeixesDens.value = Math.min(0.9, forca * a.feixesForca);
-    u.uFeixesSup.value = Math.min(1, forca) * a.feixesSuperficie;
+    const liga = this.feixesLigados ? 1 : 0;
+    u.uFeixesDens.value = Math.min(0.9, forca * a.feixesForca) * liga;
+    u.uFeixesSup.value = Math.min(1, forca) * a.feixesSuperficie * liga;
     feixes.copy(q.feixes).multiplyScalar(forca > 1e-4 ? a.feixesBrilho / forca : 0);
     u.uFeixesAtivo.value = u.uFeixesDens.value > 0.002 ? 1 : 0;
 
@@ -640,9 +645,26 @@ export class Pipeline {
     u.uNevoaForca.value = a.nevoaForca * q.nevoa;
 
     const retrato = a.tiltRetrato + (1 - a.tiltRetrato) * THREE.MathUtils.smoothstep(aspecto, 0.85, 1.2);
-    u.uTilt.value = this.pixelPass ? 0 : a.tiltForca * retrato;
+    u.uTilt.value = this.pixelPass || !this.tiltLigado ? 0 : a.tiltForca * retrato;
     u.uTiltIni.value = a.tiltInicio;
     u.uTiltFim.value = Math.max(a.tiltFim, a.tiltInicio + 0.5);
+  }
+
+  /**
+   * Perfil de qualidade: feixes (ar e superfície), tilt-shift e FXAA. Só
+   * uniforms; a resolução vai por `setDpr` e o mapa de sombra fica com o sol.
+   */
+  setQualidade(feixes: boolean, tiltShift: boolean, fxaa: boolean): void {
+    this.feixesLigados = feixes;
+    this.tiltLigado = tiltShift;
+    this.fxaaLigado = fxaa;
+    if (this.estiloPos) this.uniforms.uFxaa.value = this.estiloPos.fxaa && fxaa ? 1 : 0;
+    if (!feixes) {
+      this.uniforms.uFeixesDens.value = 0;
+      this.uniforms.uFeixesSup.value = 0;
+      this.uniforms.uFeixesAtivo.value = 0;
+    }
+    if (!tiltShift) this.uniforms.uTilt.value = 0;
   }
 
   setPixelPass(on: boolean): void {

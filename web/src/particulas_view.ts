@@ -22,7 +22,8 @@ import type { EstadoTempo } from './sim/tempo';
  * Números de design: `dados/particulas.json`.
  */
 
-export type ModoParticulas = 'auto' | 'ligado' | 'desligado';
+/** 'reduzido' fixa a contagem em `escala_baixa` (perfil de qualidade BAIXA). */
+export type ModoParticulas = 'auto' | 'ligado' | 'reduzido' | 'desligado';
 
 /**
  * Altura do tronco por espécie, em unidades — espelho de `TRONCO_BASE` do
@@ -255,6 +256,7 @@ export class AutoqualidadeParticulas {
   definirModo(modo: ModoParticulas): void {
     this.modo = modo;
     if (modo === 'ligado') this._escala = 1;
+    else if (modo === 'reduzido') this._escala = this.cfg.escalaBaixa;
   }
 
   /** Recebe FPS e segundos REAIS da mesma janela fechada. */
@@ -311,7 +313,7 @@ export class Particulas {
     scene.add(this.grupo);
   }
 
-  /** 'auto' ajusta a contagem pelo fps; 'ligado' fixa; 'desligado' some. */
+  /** 'auto' ajusta a contagem pelo fps; 'ligado' e 'reduzido' fixam; 'desligado' some. */
   definirModo(modo: ModoParticulas): void {
     this.qualidade.definirModo(modo);
     this.grupo.visible = modo !== 'desligado';

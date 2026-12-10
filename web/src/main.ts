@@ -84,6 +84,7 @@ import particulasJson from './data/particulas.json';
 import terrenosJson from './data/terrenos.json';
 import estiloJson from './data/estilo.json';
 import { estiloInicial, feixesDoHorario, lerEstilo } from './estilo';
+import { PERFIS, ROTULO_QUALIDADE, proximaQualidade, qualidadeInicial, type NomeQualidade } from './qualidade';
 
 const FIXED = 1 / 60;
 const PX = PX_CELULA;
@@ -114,6 +115,7 @@ const hud = new Hud({
   onCopy: () => copiarRegistro(),
   onApagarRelevo: () => apagarEdicoesRelevo(),
   onEstilo: () => toggleEstilo(),
+  onQualidade: () => cicloQualidade(),
 });
 pipeline.setOutline(false);
 
@@ -128,6 +130,16 @@ pipeline.configurarEstilo(ESTILO.pos);
 pipeline.configurarAtmosfera(ESTILO.atmosfera);
 pipeline.setEstilo(estiloNovo);
 hud.setEstilo(estiloNovo);
+
+/**
+ * PERFIL DE QUALIDADE (`qualidade.ts`): ALTA/MÉDIA/BAIXA nas opções, salvo no
+ * aparelho; `?qualidade=` na URL vence. Aplicado na partida e a cada troca;
+ * o mapa de sombra e as partículas entram quando a cena existe.
+ */
+let qualidade: NomeQualidade = qualidadeInicial(location.search, localStorage.getItem('galapago-qualidade'));
+pipeline.dpr = PERFIS[qualidade].dpr;
+pipeline.setQualidade(PERFIS[qualidade].feixes, PERFIS[qualidade].tiltShift, PERFIS[qualidade].fxaa);
+hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
 
 let world: World | null = null;
 let cenaJanela: CenaJanela | null = null;
@@ -315,7 +327,7 @@ let opcoesClima: OpcaoForcar[] = [];
 let ceu: Ceu | null = null;
 let particulas: Particulas | null = null;
 /** Partículas sempre ligadas (decisão do operador, 2026-12-04). */
-const modoParticulas: ModoParticulas = 'ligado';
+let modoParticulas: ModoParticulas = PERFIS[qualidade].particulas;
 let velocidade = Math.max(
   1,
   Math.min(1000, Number(localStorage.getItem('galapago-velocidade') ?? '1') || 1)
@@ -535,6 +547,7 @@ function snapshot(): string {
       camera,
       cameraAuto,
       particulas: modoParticulas,
+      qualidade,
       clima_forcado: clima?.forcado ?? null,
       tempo: relogio,
       clima: climaAgora
@@ -979,6 +992,28 @@ function toggleHabilidades(): void {
   habilidadesTeste = !habilidadesTeste;
   localStorage.setItem('galapago-habilidades', habilidadesTeste ? '1' : '0');
   hud.setHabilidades(habilidadesTeste);
+}
+
+function aplicarQualidade(): void {
+  const p = PERFIS[qualidade];
+  pipeline.setQualidade(p.feixes, p.tiltShift, p.fxaa);
+  if (pipeline.dpr !== p.dpr) pipeline.setDpr(p.dpr);
+  modoParticulas = p.particulas;
+  particulas?.definirModo(modoParticulas);
+  const sombra = world?.sun.shadow;
+  if (sombra && sombra.mapSize.x !== p.sombraMapa) {
+    // Sem programa novo: o mapa é refeito no tamanho novo no próximo quadro.
+    sombra.mapSize.set(p.sombraMapa, p.sombraMapa);
+    sombra.map?.dispose();
+    sombra.map = null;
+  }
+  hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
+}
+
+function cicloQualidade(): void {
+  qualidade = proximaQualidade(qualidade);
+  localStorage.setItem('galapago-qualidade', qualidade);
+  aplicarQualidade();
 }
 
 function toggleEstilo(): void {
@@ -1613,6 +1648,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   particulas = new Particulas(scene, particulasJson as never);
   if (copas) particulas.definirCopas(copas);
   particulas.definirModo(modoParticulas);
+  aplicarQualidade();
   vento = new Vento(ventoJson as never);
 
   hud.setPuloAuto(corpo.puloAuto);
