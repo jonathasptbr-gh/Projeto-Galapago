@@ -23,7 +23,7 @@ travessia e simulação ficam iguais.
 | # | etapa | o que entrega | decisão do operador |
 |---|-------|---------------|---------------------|
 | A0 | ~~**Estudo**~~ feito | [diagnóstico, três direções com referências, peças e custos](conceito/agua.md) | escolhido em 2026-12-10: **cristalino**, reflexo **R2** (por tela), brilho **B2** (trilha do sol) |
-| A1 | **Correções e contorno** | bolinhas, canal reto, franja néon, água leitosa, ordem de desenho; distância à margem, linha d'água definida com espuma fina, terra molhada | — |
+| A1 | ~~**Correções e contorno**~~ feito | bolinhas, franja néon, água leitosa, ordem de desenho; distância à margem, linha d'água definida com espuma fina, terra molhada ([guia](guias/agua.md#contorno-da-água-a1)) | **canal reto:** a causa é o traçado da hidrografia (o meandro zera na foz); endireitar é mudar hidrografia — decidir |
 | A2 | **Transparência e profundidade** | leito visível no raso, absorção de cor pela profundidade, refração do fundo, cáusticas no raso | intensidade |
 | A3 | **Reflexo por tela (R2)** | árvores, tronco, criatura e céu refletidos com Fresnel; céu pintado onde o raio sai da tela; perfis: ALTA cheio, MÉDIA reduzido, BAIXA só céu | nitidez do reflexo |
 | A4 | **Ondas e brilho do sol (B2)** | normais de onda animadas, trilha de cintilação na direção do sol, dourada/vermelha no nascer e pôr, prateada da lua | intensidade |
@@ -131,6 +131,7 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 
 ## Feito
 
+- 2026-12-10 — água A1: [contorno da água](guias/agua.md#contorno-da-água-a1) — distância à margem por vértice (`sim/agua_margem.ts`, com teste), linha d'água nítida com espuma fina, água inteira até a beira e transparente no raso, terra molhada e verde úmido no lugar da franja néon, cintilação sem grade, ordem de desenho fixa. O canal reto do rio na foz ficou para decisão (é traçado da hidrografia).
 - 2026-12-10 — estilo E8 (fim): [perfis de qualidade](guias/arte.md#perfis-de-qualidade) ALTA/MÉDIA/BAIXA nas opções (resolução, feixes, tilt-shift, mapa de sombra, FXAA e partículas), sombra do sub-bosque ligada (samambaia, arbusto, rocha, tronco caído, escombros) e retirada da chave "Estilo: novo/antigo" com todo o código do visual antigo; os estados (noite, chuva, neve, outono, fogo, pântano) já tinham sido conferidos.
 - 2026-12-10 — estilo E5: no estilo novo o [chão e a grama](guias/arte.md#o-visual-do-jogo) ficam pintados (manchas quente/fria, lâmina de base escura e ponta clara, cartão de pinceladas largas, grama mais baixa, clareiras de terra) e o feixe acende a superfície embaixo dele; o antigo fica idêntico.
 - 2026-12-10 — estilo E3: no estilo novo as copas de todas as árvores (F0 e F1) viram cartões de folha triangulares com normais esféricas ([guia da flora](guias/flora.md#reproduzir-a-arte)), ~1/4 dos triângulos das copas; o antigo fica idêntico.

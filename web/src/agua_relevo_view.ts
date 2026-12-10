@@ -90,27 +90,48 @@ function suave(a: number, b: number, x: number): number {
 export function materialAguaRasa(
   /** Extremos exatos das cores gravadas na malha (lagos e poças diferem). */
   paletaAntiga: readonly [THREE.Color, THREE.Color] = [RASA, FUNDA],
+  /**
+   * Água A1: a malha traz `margemAgua` (distância com sinal à margem, ver
+   * `sim/agua_margem`) — água inteira até a beira, linha d'água nítida com
+   * espuma fina e transparência pela profundidade. Sem isto (poças da
+   * simulação), a borda continua saindo da cobertura.
+   */
+  opcoes: { contorno?: boolean } = {},
 ): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
     transparent: true,
     depthWrite: false,
-    side: THREE.DoubleSide,
+    // Só a face de cima: a lâmina nunca é vista por baixo, e a dupla face
+    // transparente desenhava duas passadas com ordem instável.
+    side: THREE.FrontSide,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
-  material.name = 'agua_rasa';
+  material.name = opcoes.contorno ? 'agua_contorno' : 'agua_rasa';
+  if (opcoes.contorno) material.defines = { AGUA_CONTORNO: '' };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, luzAgua, {
       uAguaRasaAntiga: { value: paletaAntiga[0] },
       uAguaFundaAntiga: { value: paletaAntiga[1] },
     });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vAguaXZ;\nvarying vec3 vAguaMundo;')
+      .replace('#include <common>', `#include <common>
+varying vec2 vAguaXZ;
+varying vec3 vAguaMundo;
+#ifdef AGUA_CONTORNO
+attribute float margemAgua;
+varying float vMargemAgua;
+#endif`)
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n  vAguaMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vAguaXZ = vAguaMundo.xz;',
+        `#include <begin_vertex>
+  vAguaMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  vAguaXZ = vAguaMundo.xz;
+#ifdef AGUA_CONTORNO
+  vMargemAgua = margemAgua;
+#endif`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -130,6 +151,10 @@ uniform vec3 uAguaFunda;
 uniform vec3 uAguaEspuma;
 uniform float uAguaEspumaForca;
 uniform float uAguaReflexo;
+float aguaEspumaLinha = 0.0;
+#ifdef AGUA_CONTORNO
+varying float vMargemAgua;
+#endif
 float aguaHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float aguaRuido(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -149,6 +174,22 @@ float aguaRuido(vec2 p) {
     float profCor = clamp(dot(diffuseColor.rgb - uAguaRasaAntiga, eixoAgua) / max(1e-5, dot(eixoAgua, eixoAgua)), 0.0, 1.0);
     diffuseColor.rgb = mix(uAguaRasa, uAguaFunda, profCor);
     float n = aguaRuido(vAguaXZ * 1.1) * 0.7 + aguaRuido(vAguaXZ * 2.9) * 0.3;
+#ifdef AGUA_CONTORNO
+    // Cristalino (A1): a margem é a linha onde o plano encontra o chão; o
+    // ruído só a empurra um pouco para dentro (quebra trechos retos).
+    float dMargem = vMargemAgua - (n - 0.45) * 0.3;
+    float recorte = smoothstep(-0.02, 0.05, dMargem);
+    // Transparente no raso (o leito molhado aparece), azul no fundo.
+    float corpo = mix(0.2, 0.74, smoothstep(0.05, 0.9, profCor)) *
+                  mix(0.65, 1.0, smoothstep(0.0, 1.2, dMargem));
+    // Espuma fina: uma linha nítida na beira e uma marola que vai e volta.
+    float linha = 1.0 - smoothstep(0.05, 0.12 + 0.06 * n, dMargem);
+    float vaivem = 0.24 + 0.05 * sin(uAguaTempo * 0.9 + n * 5.0);
+    float marolaBeira = exp(-pow((dMargem - vaivem) / 0.035, 2.0)) * 0.3;
+    aguaEspumaLinha = clamp(linha + marolaBeira, 0.0, 1.0) * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, uAguaEspuma, aguaEspumaLinha);
+    diffuseColor.a = max(corpo, aguaEspumaLinha * 0.92) * recorte * cobertura;
+#else
     float borda = smoothstep(0.06, 0.36, cobertura + (n - 0.5) * 0.24);
     // Brilho de contato com terra/pedra: acompanha o recorte, nunca vira
     // uma fita reta. Duas oscilações lentas custam menos que outra textura.
@@ -157,6 +198,7 @@ float aguaRuido(vec2 p) {
     float marola = 0.5 + 0.5 * sin(vAguaXZ.x * 2.1 + vAguaXZ.y * 1.4 - uAguaTempo * 0.8 + n * 2.0);
     diffuseColor.rgb = mix(diffuseColor.rgb, uAguaEspuma, contato * marola * uAguaEspumaForca);
     diffuseColor.a = borda * (0.40 + 0.50 * cobertura);
+#endif
   }`,
       )
       .replace(
@@ -172,14 +214,23 @@ float aguaRuido(vec2 p) {
   ));
   float luzSuperficie = clamp(max(uAguaLuz.r, max(uAguaLuz.g, uAguaLuz.b)), 0.0, 1.0);
   float fresnelAgua = pow(1.0 - max(0.0, dot(normalAgua, vistaAgua)), 3.0);
+  // A espuma é branca e fosca: nem reflexo de céu nem brilho por cima dela.
+  float semEspuma = 1.0 - aguaEspumaLinha;
+#ifdef AGUA_CONTORNO
+  float reflexoBase = 0.03;
+#else
+  float reflexoBase = 0.08;
+#endif
   outgoingLight = mix(outgoingLight, uAguaCeu * luzSuperficie,
-                      (0.08 + fresnelAgua * 0.38) * uAguaReflexo * diffuseColor.a);
+                      (reflexoBase + fresnelAgua * 0.38) * uAguaReflexo * diffuseColor.a * semEspuma);
   float reflexoSol = pow(max(0.0, dot(reflect(-normalize(uAguaSol), normalAgua), vistaAgua)), 42.0);
-  float cintilacao = smoothstep(0.52, 0.98,
-    sin(vAguaXZ.x * 2.1 + vAguaXZ.y * 0.7 - uAguaTempo * 0.9) *
-    sin(vAguaXZ.x * 0.8 - vAguaXZ.y * 1.9 + uAguaTempo * 0.65));
-  outgoingLight += uAguaLuz * (0.18 * reflexoSol + 0.035 * cintilacao)
-                   * diffuseColor.a;`,
+  // Cintilação esparsa: produto de dois ruídos que derivam em sentidos
+  // diferentes. O produto de dois senos de antes formava uma grade de pontos.
+  float faisca = aguaRuido(vAguaXZ * 3.1 + vec2(uAguaTempo * 0.35, -uAguaTempo * 0.22)) *
+                 aguaRuido(vAguaXZ * 4.7 + vec2(-uAguaTempo * 0.27, uAguaTempo * 0.31) + 17.3);
+  float cintilacao = smoothstep(0.5, 0.8, faisca);
+  outgoingLight += uAguaLuz * (0.18 * reflexoSol + 0.04 * cintilacao)
+                   * diffuseColor.a * semEspuma;`,
       );
   };
   return material;
@@ -304,7 +355,9 @@ export function criarPocas(grupo: THREE.Object3D): {
   const material = materialAguaRasa();
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
   mesh.name = 'pocas_relevo';
-  mesh.renderOrder = 2;
+  // Ordem fixa: lagos/rios (2) e depois esta lâmina (3), que cobre a faixa
+  // compartilhada do rio interativo; sem empate decidido pela distância.
+  mesh.renderOrder = 3;
   mesh.frustumCulled = false;
   grupo.add(mesh);
   let ultimaAgua: Agua | null = null;

@@ -20,7 +20,9 @@ import {
   comBiomasRelevo,
   geometriaTerrenoRelevo,
   geometriaAguaInterior,
+  margemDoChunk,
 } from '../src/terreno_relevo_view';
+import { MARGEM_MAX } from '../src/sim/agua_margem';
 import { alturaDoPonto, campoAguaDaJanela } from '../src/mundo_chunks';
 
 const SEMENTE = 20261130;
@@ -223,5 +225,45 @@ describe('G1 — malha, material e água interior (sem WebGL)', () => {
     }
     expect(molhados).toBeGreaterThan(0);
     expect(secos).toBeGreaterThan(0);
+  });
+});
+
+describe('água A1 — distância à margem nos chunks (semente 42, lago do início)', () => {
+  // Chunks (9,-5) e (9,-6): o lago e o rio que chega nele (x 144..160).
+  const a = gerarChunkRelevo(9, -5, 42, 'jogo');
+  const b = gerarChunkRelevo(9, -6, 42, 'jogo');
+
+  it('a lâmina e o chão recebem a margem; o sinal segue a água fixa', () => {
+    const t0 = performance.now();
+    const m = margemDoChunk(a);
+    const ms = performance.now() - t0;
+    expect(m).not.toBeNull();
+    expect(ms).toBeLessThan(400);
+    const r = a.campo.resolucao, lado = a.campo.largura * r + 1;
+    let dentro = 0, fora = 0;
+    for (let z = 0; z < lado; z++) for (let x = 0; x < lado; x++) {
+      const d = m![z * lado + x];
+      expect(Math.abs(d)).toBeLessThanOrEqual(MARGEM_MAX);
+      const wx = a.campo.origem[0] + x / r, wz = a.campo.origem[1] + z / r;
+      const agua = aguaFixaEm(wx, wz, 42);
+      const prof = agua ? agua.nivel - alturaChao(a.campo, wx, wz, 42) : -1;
+      if (prof > 0.01) { expect(d).toBeGreaterThan(0); dentro++; }
+      if (prof < -0.01) { expect(d).toBeLessThanOrEqual(0); fora++; }
+    }
+    expect(dentro).toBeGreaterThan(0);
+    expect(fora).toBeGreaterThan(0);
+    expect(geometriaAguaInterior(a)!.getAttribute('margemAgua').count).toBe(lado * lado);
+    const beira = geometriaTerrenoRelevo(a).getAttribute('beiraAgua');
+    expect(beira.count).toBe(lado * lado);
+    expect(Math.max(...(beira.array as Float32Array))).toBe(1);
+  });
+
+  it('os dois chunks concordam na divisa (sem degrau de espuma)', () => {
+    const ma = margemDoChunk(a)!, mb = margemDoChunk(b)!;
+    const lado = a.campo.largura * a.campo.resolucao + 1;
+    // Linha z = 0 de `a` é a última linha de `b`.
+    for (let x = 0; x < lado; x++) {
+      expect(ma[x]).toBeCloseTo(mb[(lado - 1) * lado + x], 4);
+    }
   });
 });

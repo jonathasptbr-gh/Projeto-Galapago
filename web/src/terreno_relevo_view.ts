@@ -25,7 +25,50 @@ import * as THREE from 'three';
 import { indiceNivel } from './sim/niveis';
 import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { aguaFixaEm, aguaPodeTocarArea } from './sim/mapa/relevo';
+import { alturaChao } from './sim/mapa/altura_jogo';
+import { MARGEM_MAX, distanciaMargem, haloMargem } from './sim/agua_margem';
 import { corDoTopo, coresDe } from './world_gen';
+
+/**
+ * Distância com sinal à margem da água fixa (`sim/agua_margem`) nos vértices
+ * do chunk (`(nx+1) × (nz+1)`), ou `null` sem água por perto. Calculada com
+ * halo, então os dois lados da divisa concordam; memorizada por chunk (a
+ * lâmina e o chão leem a mesma).
+ */
+const MARGENS = new WeakMap<ChunkRelevo, Float32Array | null>();
+export function margemDoChunk(c: ChunkRelevo): Float32Array | null {
+  if (MARGENS.has(c)) return MARGENS.get(c) ?? null;
+  const r = c.campo.resolucao;
+  const passo = 1 / r;
+  const h = haloMargem(passo);
+  const nx = c.campo.largura * r, nz = c.campo.altura * r;
+  const [ox, oz] = c.campo.origem;
+  let res: Float32Array | null = null;
+  if (aguaPodeTocarArea(ox - h * passo, oz - h * passo, c.campo.largura + 2 * h * passo,
+    c.campo.altura + 2 * h * passo, c.semente)) {
+    const ladoH = nx + 1 + 2 * h, linhasH = nz + 1 + 2 * h;
+    const nivel = new Float32Array(ladoH * linhasH).fill(Number.NaN);
+    const chao = new Float32Array(ladoH * linhasH);
+    let algum = false;
+    for (let z = 0; z < linhasH; z++) for (let x = 0; x < ladoH; x++) {
+      // Coordenada exata da treliça global (mesma conta da lâmina).
+      const wx = (ox * r + x - h) / r, wz = (oz * r + z - h) / r;
+      const i = z * ladoH + x;
+      chao[i] = alturaChao(c.campo, wx, wz, c.semente);
+      const a = aguaFixaEm(wx, wz, c.semente);
+      if (a) { nivel[i] = a.nivel; algum = true; }
+    }
+    if (algum) {
+      const d = distanciaMargem(nivel, chao, ladoH, linhasH, passo);
+      res = new Float32Array((nx + 1) * (nz + 1));
+      for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
+        res[z * (nx + 1) + x] = d[(z + h) * ladoH + x + h];
+      }
+    }
+  }
+  MARGENS.set(c, res);
+  return res;
+}
 
 /**
  * Símbolo de terreno (cores em `terrenos.json`) de cada plano de peso. O plano
@@ -102,6 +145,12 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   geo.setAttribute('normal', new THREE.BufferAttribute(c.normais, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
   geo.setAttribute('pesosBioma', new THREE.BufferAttribute(c.pesos, 4, true));
+  // Faixa de terra molhada (água A1): 1 na linha d'água e sob a água, 0 a
+  // `MARGEM_MAX` unidades em terra. Zero (o padrão sem atributo) = seco.
+  const margem = margemDoChunk(c);
+  const beira = new Float32Array(total);
+  if (margem) for (let i = 0; i < total; i++) beira[i] = Math.min(1, Math.max(0, 1 + margem[i] / MARGEM_MAX));
+  geo.setAttribute('beiraAgua', new THREE.BufferAttribute(beira, 1));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
@@ -123,11 +172,14 @@ export function malhaTerrenoRelevo(c: ChunkRelevo, material: THREE.Material): TH
 // --- material: mistura dos pesos no fragmento --------------------------------
 
 const VERTICE_DECL = `attribute vec4 pesosBioma;
+attribute float beiraAgua;
 varying vec4 vPesosBioma;
+varying float vBeiraAgua;
 `;
 
 const VERTICE_CODIGO = `#include <begin_vertex>
       vPesosBioma = pesosBioma;
+      vBeiraAgua = beiraAgua;
 `;
 
 const FRAGMENTO_DECL = `uniform vec3 uBiomaA[4];
@@ -136,7 +188,10 @@ uniform vec2 uBordaEscala;
 uniform float uBordaRuido;
 uniform float uBordaFaixa;
 uniform vec2 uRochaNormalY;
+uniform vec3 uTerraMolhada;
+uniform float uTerraMolhadaLargura;
 varying vec4 vPesosBioma;
+varying float vBeiraAgua;
 `;
 
 /**
@@ -167,6 +222,20 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
                       + pesoFino.z * mix(uBiomaA[2], uBiomaB[2], tomBioma)
                       + pesoFino.w * mix(uBiomaA[3], uBiomaB[3], tomBioma);
         corBioma *= luzBioma;
+        // Terra molhada (água A1): pela distância real à linha d'água, não pela
+        // célula — some a franja de chão nu em degraus. Sob a água, leito escuro.
+        float distTerra = (1.0 - vBeiraAgua) * ${MARGEM_MAX.toFixed(1)};
+        float molhadoBeira = 1.0 - smoothstep(0.12, uTerraMolhadaLargura,
+          distTerra + (rb1 - 0.5) * 0.55);
+        vec3 corMolhada = uTerraMolhada * (0.82 + 0.36 * tomBioma) * luzBioma;
+        corMolhada *= mix(1.0, 0.78, 1.0 - smoothstep(0.0, 0.35, distTerra));
+        // Além da terra molhada, o chão nu que a grama deixa (ela para pela
+        // célula) vira verde úmido escuro em vez do verde saturado de base.
+        float umidoVerde = (1.0 - smoothstep(uTerraMolhadaLargura, ${MARGEM_MAX.toFixed(1)} - 0.05,
+          distTerra + (rb2 - 0.5) * 0.4)) * step(0.001, vBeiraAgua);
+        float cinzaBioma = dot(corBioma, vec3(0.299, 0.587, 0.114));
+        corBioma = mix(corBioma, mix(vec3(cinzaBioma), corBioma, 0.7) * 0.72, umidoVerde);
+        corBioma = mix(corBioma, corMolhada, molhadoBeira * step(0.001, vBeiraAgua));
         diffuseColor.rgb = corBioma / max(vColor.rgb, vec3(1e-3));
       }
       #endif`;
@@ -185,6 +254,8 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     uBordaEscala: { value: new THREE.Vector2(...borda.escala) },
     uBordaRuido: { value: borda.ruido },
     uBordaFaixa: { value: Math.max(0.01, borda.faixa) },
+    uTerraMolhada: { value: new THREE.Color('#5b4733') },
+    uTerraMolhadaLargura: { value: 1.35 },
     uRochaNormalY: {
       value: new THREE.Vector2(
         Math.cos((Math.max(...borda.rochaEncosta) * Math.PI) / 180),
@@ -205,9 +276,6 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
   mat.customProgramCacheKey = () => `${chaveAnterior}|biomas-relevo`;
   return uniforms;
 }
-
-/** Profundidade (unidades) em que a lâmina do lago fica com cobertura total. */
-const PROF_LAGO_CHEIA = 0.18;
 
 /** Extremos históricos do lago: a malha e o remapeamento E6 leem os mesmos. */
 export const PALETA_AGUA_INTERIOR = [
@@ -272,10 +340,11 @@ export function geometriaAguaInterior(
     pos.set([wx, nivel + 0.008, wz], i * 3);
     const d = Math.max(0, nivel - h);
     cor.copy(rasa).lerp(funda, Math.min(1, d / 0.6));
-    const t = Math.min(1, d / PROF_LAGO_CHEIA);
     const visual = solto?.(wx, wz) ?? 0;
     const peso = typeof visual === 'boolean' ? Number(visual) : Math.min(1, Math.max(0, visual));
-    cores.set([cor.r, cor.g, cor.b, t * t * (3 - 2 * t) * (1 - peso)], i * 4);
+    // Água A1: cobertura cheia até a beira (a margem é a interseção com o chão
+    // e a `margemAgua` desenha a linha d'água); só a faixa solta esmaece.
+    cores.set([cor.r, cor.g, cor.b, 1 - peso], i * 4);
   }
   for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
     const a = z * lado + x, b = a + 1, s = a + lado, d = s + 1;
@@ -288,6 +357,8 @@ export function geometriaAguaInterior(
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(cores, 4));
+  const margem = margemDoChunk(c) ?? new Float32Array(lado * (nz + 1)).fill(MARGEM_MAX);
+  geo.setAttribute('margemAgua', new THREE.BufferAttribute(margem, 1));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   geo.computeBoundingSphere();

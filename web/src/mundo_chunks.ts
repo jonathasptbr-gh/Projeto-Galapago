@@ -920,8 +920,9 @@ export async function construirCenaJanela(
     opacity: 0.6,
     depthWrite: false,
   });
-  // Lagos e afluentes: o mesmo material de borda orgânica das poças da chuva.
-  const matAguaInterior = materialAguaRasa(PALETA_AGUA_INTERIOR);
+  // Lagos e afluentes: o material das poças em modo contorno (água A1: linha
+  // d'água pela distância à margem, espuma fina, transparência pela profundidade).
+  const matAguaInterior = materialAguaRasa(PALETA_AGUA_INTERIOR, { contorno: true });
   const folhagem: UniformesFolhagem = criarFolhagem(folhagemJson);
   const oclusao: UniformesOclusao = criarOclusao(camera3dJson);
 
@@ -1097,6 +1098,7 @@ export async function construirCenaJanela(
         if (geoAgua) {
           aguaInterior = new THREE.Mesh(geoAgua, matAguaInterior);
           aguaInterior.name = 'lago_rio';
+          // Ordem fixa da lâmina: depois do opaco, antes das poças (3).
           aguaInterior.renderOrder = 2;
           grupoChunk.add(aguaInterior);
         }
