@@ -44,7 +44,7 @@ grama granulada.
 | feixes e bruma | feito: bruma (E1), feixes e névoa baixa (E2) | feixes do lado do sol | E1, E2 |
 | tilt-shift | feito (E2) | leve | E2 |
 | árvores | feito: cartões de folha e normais esféricas (E3) | cartões de folha, aresta macia | E3 |
-| samambaia, pedra, tronco | malhas históricas sem gerador | low poly chanfrado | E4 |
+| samambaia, pedra, tronco | feito: geradores com chanfro e normais macias (E4) | low poly chanfrado | E4 |
 | chão e grama | granulado | pintado, quente/frio | E5 |
 | água e céu | paleta antiga | paleta nova | E6 |
 | criatura | `Lobo.glb` realista | material estilizado | E7 |
@@ -69,6 +69,4 @@ grama granulada.
 - FPS no celular: a cena já tem ~1 M triângulos e ~312 draw calls; cartões de
   folha e tufos pedem instanciação e níveis de detalhe.
 - Tela em retrato: tilt-shift fraco para não roubar área útil.
-- Assets históricos sem gerador (samambaia, pedra, tronco) precisam ser
-  refeitos por código antes de mudar de estilo.
 - Gosto: o acerto fino depende de rodadas de captura com o operador.

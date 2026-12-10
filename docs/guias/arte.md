@@ -20,8 +20,9 @@ recarregar nem recompilar materiais; a escolha fica salva no aparelho e
 `?estilo=novo|antigo` na URL vence (capturas). "Antigo" é o visual de antes,
 idêntico. Os números do novo estão em
 [`dados/estilo.json`](../../dados/estilo.json) (cópia em `web/src/data/`,
-lida por [`estilo.ts`](../../web/src/estilo.ts)). Hoje (E1–E3) o novo muda
-luz, cor, sombra, atmosfera e as copas das árvores:
+lida por [`estilo.ts`](../../web/src/estilo.ts)). Hoje (E1–E4) o novo muda
+luz, cor, sombra, atmosfera, as copas das árvores e o chão da mata
+(samambaia, pedra, tronco caído):
 
 - **Luz** ([`ceu_view.ts`](../../web/src/ceu_view.ts)): de dia, hemisférica
   verde-clara no lugar do marrom escuro e sol mais quente. Parte da luz do
@@ -59,6 +60,9 @@ luz, cor, sombra, atmosfera e as copas das árvores:
 - **Árvores** (E3): copas em cartões de folha com normais esféricas, de
   [`flora_estilo.json`](../../web/public/data/flora_estilo.json); veja o
   [guia da flora](flora.md#reproduzir-a-arte).
+- **Samambaia, pedra, tronco caído** (E4): refeitos por gerador, low poly
+  com chanfro, cor pintada por vértice (base escura, topo claro, musgo) e
+  sombreamento macio entre facetas; mesmo asset e mesma troca das copas.
 - Os efeitos encadeados nos materiais (vento, neve, estação, oclusão, sombra
   de nuvem) não são tocados: o estilo atua nas luzes e no passe final.
 

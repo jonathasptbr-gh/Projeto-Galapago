@@ -26,7 +26,7 @@ de E3/E4.
 | E1 | ~~**Luz, cor, sombra**~~ feito | tone mapping suave, gradação, sombra colorida e macia, luz envolvente, bruma por profundidade, FXAA, paleta em `dados/estilo.json`, chave novo/antigo | aprovar paleta e contraste |
 | E2 | ~~**Feixes + tilt-shift**~~ feito | feixes guiados pelo sol (somem com chuva/noite), discretos com sol alto e fortes na hora dourada (amarelo no nascer, vermelho no pôr), névoa baixa, desfoque leve por profundidade | intensidade |
 | E3 | ~~**Árvores**~~ feito | normais esféricas nas copas, cartões de folha nos geradores da oficina | — |
-| E4 | **Samambaia, pedra, tronco** | geradores novos no lugar da cena histórica; normais suaves, chanfro | — |
+| E4 | ~~**Samambaia, pedra, tronco**~~ feito | geradores novos no lugar da cena histórica (samambaia, rocha, tronco caído); cor por vértice, normais suaves, chanfro | — |
 | E5 | **Chão e grama** | grama pintada (lâminas largas, base escura → ponta clara, quente/frio, terra) no sistema atual; ao final, feixes de luz iluminando folhas, arbustos e grama (hoje só o ar) | — |
 | E6 | **Água e céu** | água, céu, nuvens e neblina na paleta nova | — |
 | E7 | **Criatura** | material estilizado no `Lobo.glb` por código | troca de modelo = decisão + gasto |

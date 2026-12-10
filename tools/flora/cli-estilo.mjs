@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// Estilo novo (E3): as copas de todas as árvores (F0 e F1) em cartões de folha
-// com normais esféricas, gravadas em web/public/data/flora_estilo.json. Só as
-// malhas `Folhas_*`: troncos e o resto da flora continuam os de flora.json e
+// Estilo novo, gravado em web/public/data/flora_estilo.json: as copas de todas
+// as árvores (F0 e F1) em cartões de folha com normais esféricas (E3) e as
+// samambaias, rochas e o tronco caído refeitos com cor e normal por vértice
+// (E4). Troncos de árvore e sub-bosque continuam os de flora.json e
 // flora_f1.json, que este comando não toca (o estilo antigo fica idêntico).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CARTAO, emCartoes } from './geometry.mjs';
-import { ARVORES, generate } from './cli.mjs';
+import { CARTAO, SUAVE, emCartoes, rochaEstilo, samambaiaEstilo, troncoCaidoEstilo } from './geometry.mjs';
+import { ARVORES, DEFAULT_SEED, generate } from './cli.mjs';
 import { generateF1 } from './cli-f1.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -15,7 +16,17 @@ const ROOT = path.resolve(DIR, '../..');
 const REGISTRO = path.join(ROOT, 'dados/flora_especies.json');
 export const PACK_ESTILO = path.join(ROOT, 'web/public/data/flora_estilo.json');
 
-/** Puro: as copas em cartões, mesmas sementes e nomes dos assets do jogo. */
+/** E4: as malhas históricas sem gerador, nomes e sementes da oficina (`cli.mjs`). */
+export function chaoEstilo(seed = DEFAULT_SEED) {
+  const meshes = { Troncos_caidos: troncoCaidoEstilo(seed) };
+  for (let i = 0; i < 3; i++) {
+    meshes[`Samambaias_${i}`] = samambaiaEstilo(seed + i);
+    meshes[`Rochas_${i}`] = rochaEstilo(seed + i);
+  }
+  return meshes;
+}
+
+/** Puro: copas em cartões (E3) e chão (E4), mesmas sementes e nomes dos assets do jogo. */
 export function empacotarEstilo(registro) {
   const todas = emCartoes(() => {
     const meshes = {};
@@ -23,15 +34,15 @@ export function empacotarEstilo(registro) {
     Object.assign(meshes, generateF1(registro).meshes);
     return meshes;
   });
-  const folhas = Object.fromEntries(Object.entries(todas)
-    .filter(([nome]) => nome.startsWith('Folhas_'))
+  const malhas = Object.fromEntries(Object.entries({ ...todas, ...chaoEstilo() })
+    .filter(([nome]) => !nome.startsWith('Troncos_') || nome === 'Troncos_caidos')
     .sort(([a], [b]) => a.localeCompare(b, 'en')));
   let triangulos = 0;
-  for (const m of Object.values(folhas)) triangulos += m.tri;
+  for (const m of Object.values(malhas)) triangulos += m.tri;
   return {
-    _leia: 'Copas do estilo novo (E3) geradas por `node tools/flora/cli-estilo.mjs`: cartões de folha com normais esféricas (`n`). Substituem as malhas de mesmo nome só no estilo novo. Não editar à mão.',
-    meta: { origem: 'oficina F0 + F1 em cartões', cartao: CARTAO, malhas: Object.keys(folhas).length, triangulos },
-    meshes: folhas,
+    _leia: 'Malhas do estilo novo geradas por `node tools/flora/cli-estilo.mjs`: copas em cartões de folha com normais esféricas (E3); samambaias, rochas e tronco caído com cor e normal por vértice (E4). Substituem as malhas de mesmo nome só no estilo novo. Não editar à mão.',
+    meta: { origem: 'oficina F0 + F1 em cartões; samambaia, rocha e tronco caído (E4)', cartao: CARTAO, suave: SUAVE, malhas: Object.keys(malhas).length, triangulos },
+    meshes: malhas,
   };
 }
 
@@ -39,7 +50,7 @@ export function main() {
   const asset = empacotarEstilo(JSON.parse(fs.readFileSync(REGISTRO, 'utf8')));
   const texto = `${JSON.stringify(asset)}\n`;
   fs.writeFileSync(PACK_ESTILO, texto);
-  console.log(`flora_estilo.json: ${asset.meta.malhas} copas, ${asset.meta.triangulos} triângulos, ${(texto.length / 1e6).toFixed(2)} MB`);
+  console.log(`flora_estilo.json: ${asset.meta.malhas} malhas, ${asset.meta.triangulos} triângulos, ${(texto.length / 1e6).toFixed(2)} MB`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

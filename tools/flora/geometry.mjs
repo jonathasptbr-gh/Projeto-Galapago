@@ -460,3 +460,225 @@ export function tronco(seed) {
 }
 
 export const especies = Object.freeze({ Mata: arvore, Figueira: figueira, Emergente: emergente, Arvoreta: arvoreta, Palmeira: palmeira });
+
+// --- E4: samambaia, rocha e tronco caído do estilo novo ---------------------
+
+/**
+ * Estilo novo (E4): malha com cor e normal POR VÉRTICE. A cor pinta
+ * gradientes (base escura, topo e ponta claros) e a normal vem pronta ou de
+ * `suavizar`: a silhueta continua low poly e o sombreamento entre facetas é
+ * macio (nada de "vidro lapidado"). Não toca na `Oficina` das outras malhas.
+ */
+export const SUAVE = Object.freeze({ vinco: 62, facetas: 0.28 });
+export class OficinaSuave {
+  constructor() { this.vertices = []; this.cores = []; this.normais = []; }
+  /**
+   * `cores`: uma cor ou três (por vértice). `fora`: o lado da frente (mesma
+   * convenção da `Oficina`: horário visto de fora; o jogo inverte).
+   * `normais`: três normais prontas, ou nada para `suavizar` calcular.
+   */
+  tri(a, b, c, cores, fora, normais = null) {
+    const ordem = dot(cross(sub(b, a), sub(c, a)), fora) > 0 ? [0, 2, 1] : [0, 1, 2];
+    const pts = [a, b, c], cs = Array.isArray(cores[0]) ? cores : [cores, cores, cores];
+    for (const k of ordem) {
+      this.vertices.push(pts[k]);
+      this.cores.push(html(cs[k]));
+      this.normais.push(normais ? norm(normais[k]) : null);
+    }
+  }
+  /**
+   * Normal de quina para os vértices sem normal: média (por área) das faces que
+   * dividem a posição e não dobram mais que `vinco` graus, misturada à própria
+   * face por `facetas` (0 = liso, 1 = facetado).
+   */
+  suavizar(vinco = SUAVE.vinco, facetas = SUAVE.facetas) {
+    const limite = Math.cos(vinco * Math.PI / 180), faces = [];
+    for (let t = 0; t < this.vertices.length; t += 3) {
+      const [a, b, c] = this.vertices.slice(t, t + 3), cr = cross(sub(c, a), sub(b, a));
+      faces.push({ n: norm(cr), area: Math.hypot(...cr) });
+    }
+    const chave = p => p.map(round).join(','), porPos = new Map();
+    this.vertices.forEach((p, i) => {
+      const k = chave(p);
+      if (!porPos.has(k)) porPos.set(k, []);
+      porPos.get(k).push(i);
+    });
+    this.normais = this.normais.map((pronta, i) => {
+      if (pronta) return pronta;
+      const f = faces[Math.floor(i / 3)].n;
+      let soma = V();
+      for (const j of porPos.get(chave(this.vertices[i]))) {
+        const g = faces[Math.floor(j / 3)];
+        if (dot(g.n, f) >= limite) soma = add(soma, mul(g.n, g.area));
+      }
+      const n = norm(lerp(norm(soma), f, facetas));
+      return dot(n, n) ? n : f;
+    });
+  }
+  mesh() {
+    if (this.normais.some(n => !n)) this.suavizar();
+    return {
+      v: this.vertices.flatMap(p => p.map(round)),
+      c: this.cores,
+      n: this.normais.flatMap(p => p.map(x => Math.round(x * 1000) / 1000 || 0)),
+      tri: this.cores.length / 3,
+    };
+  }
+}
+
+/**
+ * Samambaia (E4): roseta de frondes em arco, cada uma com um raque fino e
+ * pares de folíolos de UM triângulo (facetados), maiores no terço de baixo e
+ * curtos na ponta. Folíolo escuro no raque e claro na ponta, frondes de fora
+ * mais claras. Normais de cúpula (para cima e para fora da touceira) com um
+ * pouco da face; a frente fica para cima, então o avesso visto de baixo
+ * escurece como uma folha de verdade. ~45% dos triângulos da histórica.
+ */
+export function samambaiaEstilo(seed) {
+  const r = new RNG(seed), o = new OficinaSuave();
+  const escuro = color('#2c7432'), claro = color('#93c556'), haste = color('#456f2c');
+  const cupula = p => norm(V(p[0] * 0.65, 1, p[2] * 0.65));
+  const nFrondes = 8, segmentos = 11;
+  for (let i = 0; i < nFrondes; i++) {
+    const ang = TAU * i / nFrondes + r.range(-0.2, 0.2);
+    const radial = V(Math.cos(ang), 0, Math.sin(ang)), lateral = V(-Math.sin(ang), 0, Math.cos(ang));
+    const L = r.range(0.8, 1.3), sobe = r.range(0.45, 0.58), tom = r.range(-0.05, 0.05);
+    const P = t => add(mul(radial, L * t), V(0, 0.06 + Math.sin(t * 2.4) * L * sobe - t * t * L * 0.1));
+    const folha = (a, b, c, cores) => {
+      let f = norm(cross(sub(b, a), sub(c, a)));
+      if (f[1] < 0) f = mul(f, -1);
+      o.tri(a, b, c, cores, f, [a, b, c].map(p => lerp(cupula(p), f, 0.25)));
+    };
+    for (let j = 1; j <= segmentos; j++) {
+      const t0 = (j - 1) / segmentos, t = j / segmentos, a = P(t0), p = P(t);
+      const w0 = 0.013 * (1.1 - t0), w = 0.013 * (1.1 - t);
+      const ch = [light(haste, t0 * 0.2), light(haste, t * 0.2)];
+      folha(sub(a, mul(lateral, w0)), sub(p, mul(lateral, w)), add(p, mul(lateral, w)), [ch[0], ch[1], ch[1]]);
+      folha(sub(a, mul(lateral, w0)), add(p, mul(lateral, w)), add(a, mul(lateral, w0)), [ch[0], ch[1], ch[0]]);
+      const tam = Math.sin(Math.min(1, t * 1.12) * Math.PI) * L * 0.23 + 0.03;
+      const base = mix(escuro, claro, Math.max(0, t * 0.35 + tom)), ponta = mix(escuro, claro, Math.min(1, 0.55 + t * 0.45 + tom));
+      for (const lado of [-1, 1]) {
+        const b0 = lerp(a, p, 0.08), b1 = lerp(a, p, 0.95);
+        const dest = add(add(add(lerp(a, p, 0.8), mul(lateral, lado * tam)), mul(radial, tam * 0.42)), V(0, -tam * 0.22));
+        folha(b0, b1, dest, [base, base, ponta]);
+      }
+    }
+  }
+  return o.mesh();
+}
+
+/**
+ * Rocha (E4): pedra baixa de 8 lados em quatro anéis, com um anel de chanfro
+ * entre o flanco e o topo quase plano (laje quando `forma` é alta). Base
+ * escura e enterrada, topo claro, uma mancha de musgo em parte das pedras.
+ * Normais de quina macias (`suavizar`).
+ */
+export function rochaEstilo(seed) {
+  const r = new RNG(seed), o = new OficinaSuave(), lados = 8;
+  const forma = r.randf(), alt = 0.8 - forma * 0.28, largo = 1 + forma * 0.12, achata = r.range(0.66, 0.78);
+  const inclina = r.range(-0.1, 0.1), pedra = mix(color('#878d8c'), color('#9b9a92'), r.randf());
+  const musgo = r.randf() < 0.7, inicioMusgo = r.integer(0, lados - 1), largMusgo = r.integer(2, 4);
+  const angs = Array.from({ length: lados }, (_, i) => TAU * i / lados + r.range(-0.14, 0.14));
+  const raios = Array.from({ length: lados }, () => r.range(0.82, 1.04));
+  const perfil = [[-0.1, 0.97], [0.4, 1], [0.76, 0.88 + forma * 0.05], [0.96, 0.6 + forma * 0.2]];
+  const tons = [dark(pedra, 0.38), dark(pedra, 0.1), light(pedra, 0.06), light(pedra, 0.13)];
+  const aneis = perfil.map(([fy, fr], j) => angs.map((ang, i) => {
+    const rad = raios[i] * fr * (j ? r.range(0.96, 1.04) : 1);
+    const x = Math.cos(ang) * rad * largo, z = Math.sin(ang) * rad * achata;
+    return V(x, fy * alt + (j > 1 ? r.range(-0.025, 0.025) : 0) + inclina * x * fy, z);
+  }));
+  const cor = (j, i) => {
+    const d = (i - inicioMusgo + lados) % lados;
+    const verde = musgo && j >= 2 && d < largMusgo ? (j === 2 ? 0.6 : 0.4) : 0;
+    return mix(tons[j], color('#6c9a44'), verde);
+  };
+  for (let i = 0; i < lados; i++) {
+    const n = (i + 1) % lados;
+    for (let j = 0; j < 3; j++) {
+      const q = [aneis[j][i], aneis[j + 1][i], aneis[j + 1][n], aneis[j][n]];
+      const meio = mul(q.reduce(add), 0.25), fora = norm(V(meio[0], j * 0.6, meio[2]));
+      o.tri(q[0], q[1], q[2], [cor(j, i), cor(j + 1, i), cor(j + 1, n)], fora);
+      o.tri(q[0], q[2], q[3], [cor(j, i), cor(j + 1, n), cor(j, n)], fora);
+    }
+  }
+  const topo = V(r.range(-0.06, 0.06), alt * 0.99 + 0.02, r.range(-0.05, 0.05)), corTopo = light(pedra, 0.17);
+  for (let i = 0; i < lados; i++) {
+    const n = (i + 1) % lados;
+    o.tri(aneis[3][i], topo, aneis[3][n], [cor(3, i), corTopo, cor(3, n)], UP);
+  }
+  o.suavizar(50, 0.42);
+  return o.mesh();
+}
+
+/**
+ * Tronco caído (E4): cilindro de 8 lados com chanfro nas duas pontas, topo
+ * de madeira clara com um anel de crescimento, três tocos de galho quebrado e
+ * manchas de musgo deitadas em cima. Casca mais clara em cima e escura
+ * embaixo. Mesmo comprimento e raio do histórico.
+ */
+export function troncoCaidoEstilo(seed) {
+  const r = new RNG(seed), o = new OficinaSuave(), k = 8, L = 3.7;
+  const casca = color('#77492c'), cerne = color('#d3a875'), anel = color('#9c6e45'), miolo = color('#bb8f5d');
+  const centro = t => V(L * t, 0.24 - 0.02 * t + Math.sin(t * Math.PI) * 0.03, 0.14 * t + Math.sin(t * 2.4) * 0.035);
+  const raioEm = t => 0.27 + (0.19 - 0.27) * t;
+  const sulcos = Array.from({ length: k }, () => r.range(0.93, 1.05));
+  const angs = Array.from({ length: k }, (_, i) => TAU * (i + 0.5) / k);
+  const radial = a => V(0, Math.cos(a), Math.sin(a));
+  const corCasca = (i, t) => {
+    const cima = 0.5 + 0.5 * Math.cos(angs[i]);
+    return light(dark(casca, 0.34 * (1 - cima)), 0.1 * cima + 0.04 * Math.sin(t * 11 + i));
+  };
+  const anelEm = (t, s, sulco = true) => angs.map((a, i) => add(centro(t), mul(radial(a), raioEm(t) * s * (sulco ? sulcos[i] : 1))));
+  const chanfro = 0.07 / L;
+  const corpo = [0, 0.34, 0.67, 1].map(t => chanfro + t * (1 - 2 * chanfro));
+  const aneisCorpo = corpo.map(t => anelEm(t, 1));
+  for (let b = 0; b < corpo.length - 1; b++) {
+    for (let i = 0; i < k; i++) {
+      const n = (i + 1) % k, A = aneisCorpo[b], B = aneisCorpo[b + 1];
+      const fora = radial((angs[i] + angs[n] + (n ? 0 : TAU)) / 2);
+      o.tri(A[i], B[i], B[n], [corCasca(i, corpo[b]), corCasca(i, corpo[b + 1]), corCasca(n, corpo[b + 1])], fora);
+      o.tri(A[i], B[n], A[n], [corCasca(i, corpo[b]), corCasca(n, corpo[b + 1]), corCasca(n, corpo[b])], fora);
+    }
+  }
+  for (const [t, borda, sinal] of [[0, aneisCorpo[0], -1], [1, aneisCorpo.at(-1), 1]]) {
+    const eixo = V(sinal, 0, 0), meio = centro(t), aro = anelEm(t, 0.84), anelInterno = anelEm(t, 0.48, false);
+    const tc = corpo[t ? corpo.length - 1 : 0];
+    for (let i = 0; i < k; i++) {
+      const n = (i + 1) % k, fora = norm(add(radial((angs[i] + angs[n] + (n ? 0 : TAU)) / 2), eixo));
+      o.tri(borda[i], aro[i], aro[n], [corCasca(i, tc), light(cerne, 0.04), light(cerne, 0.04)], fora);
+      o.tri(borda[i], aro[n], borda[n], [corCasca(i, tc), light(cerne, 0.04), corCasca(n, tc)], fora);
+      o.tri(aro[i], anelInterno[i], anelInterno[n], [cerne, anel, anel], eixo);
+      o.tri(aro[i], anelInterno[n], aro[n], [cerne, anel, cerne], eixo);
+      o.tri(anelInterno[i], meio, anelInterno[n], [anel, miolo, anel], eixo);
+    }
+  }
+  for (let g = 0; g < 3; g++) {
+    const t = 0.2 + g * 0.27 + r.range(-0.05, 0.05), a = r.range(-1.1, 1.1);
+    const sai = norm(add(add(radial(a), V(r.range(0.2, 0.6), 0, 0)), V(0, 0.25, 0)));
+    const base = add(centro(t), mul(radial(a), raioEm(t) * 0.55)), fim = add(base, mul(sai, raioEm(t) * 0.45 + r.range(0.3, 0.55)));
+    let u = norm(cross(sai, V(1, 0, 0)));
+    if (dot(u, u) < 0.1) u = norm(cross(sai, UP));
+    const w = cross(sai, u), lados = 5, ra = 0.09, rb = 0.05;
+    const roda = (c, raio, i) => add(c, mul(add(mul(u, Math.cos(TAU * i / lados)), mul(w, Math.sin(TAU * i / lados))), raio));
+    for (let i = 0; i < lados; i++) {
+      const n = (i + 1) % lados, fora = norm(add(mul(u, Math.cos(TAU * (i + 0.5) / lados)), mul(w, Math.sin(TAU * (i + 0.5) / lados))));
+      o.tri(roda(base, ra, i), roda(fim, rb, i), roda(fim, rb, n), [dark(casca, 0.1), casca, casca], fora);
+      o.tri(roda(base, ra, i), roda(fim, rb, n), roda(base, ra, n), [dark(casca, 0.1), casca, dark(casca, 0.1)], fora);
+      o.tri(roda(fim, rb, i), add(fim, mul(sai, 0.015)), roda(fim, rb, n), [cerne, miolo, cerne], sai);
+    }
+  }
+  const verde = color('#5c9a3a'), verdeClaro = color('#8cc24f');
+  for (let m = 0; m < 7; m++) {
+    const t = r.range(0.08, 0.92), a = r.range(-0.75, 0.75), n = radial(a);
+    const c = add(centro(t), mul(n, raioEm(t) * 1.03 + 0.012)), tam = r.range(0.1, 0.17);
+    const tx = V(1, 0, 0), ty = cross(n, tx);
+    for (let p = 0; p < 3; p++) {
+      const giro = r.range(0, TAU), q = [0, 1, 2].map(s => {
+        const ang = giro + TAU * s / 3, raio = tam * (s ? r.range(0.7, 1) : 1);
+        return add(add(c, mul(tx, Math.cos(ang) * raio * 1.3)), mul(ty, Math.sin(ang) * raio));
+      });
+      o.tri(q[0], q[1], q[2], [verde, mix(verde, verdeClaro, 0.6), verdeClaro], n, [n, n, n].map(x => norm(add(x, mul(UP, 0.3)))));
+    }
+  }
+  return o.mesh();
+}

@@ -51,3 +51,11 @@ node --test tools/flora/estilo.test.mjs
 como um cartão triangular e normais esféricas por tufo (`agrupar`) e por
 copa; parâmetros em `CARTAO`. Fora dele a saída é a de sempre: `flora.json`
 e `flora_f1.json` continuam reproduzíveis.
+
+## E4 — samambaia, rocha e tronco caído do estilo novo
+
+O mesmo `cli-estilo.mjs` grava `Samambaias_0..2`, `Rochas_0..2` e
+`Troncos_caidos` de `samambaiaEstilo`, `rochaEstilo` e `troncoCaidoEstilo`
+(mesmas sementes da oficina). `OficinaSuave` guarda cor e normal por vértice;
+`suavizar(vinco, facetas)` dá normais de quina macias (padrão em `SUAVE`).
+Os geradores históricos (`samambaia`, `rocha`, `tronco`) ficam como estão.

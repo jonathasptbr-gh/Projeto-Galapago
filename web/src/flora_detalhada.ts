@@ -143,10 +143,16 @@ export function carregarFloraF1(): Promise<FloraAsset | null> {
 }
 
 /**
- * Copas do estilo novo (E3, `node tools/flora/cli-estilo.mjs`): cartões de
- * folha com normais esféricas (`n`), mesmos nomes das malhas `Folhas_*`. Só é
- * buscado quando o estilo novo é ligado; falha deixa as copas de antes.
+ * Malhas do estilo novo (`node tools/flora/cli-estilo.mjs`), todas com normais
+ * (`n`) e os mesmos nomes do asset: copas `Folhas_*` em cartões de folha
+ * (E3); samambaias, rochas e o tronco caído refeitos com cor e normal por
+ * vértice (E4). Só é buscado quando o estilo novo é ligado; falha deixa as
+ * malhas de antes.
  */
+export const PREFIXOS_ESTILO = ['Folhas_', 'Samambaias_', 'Rochas_', 'Troncos_caidos'] as const;
+export function estilizavel(nome: string): boolean {
+  return PREFIXOS_ESTILO.some((p) => nome.startsWith(p));
+}
 export interface MalhaFloraEstilo extends MalhaFlora {
   n: number[];
 }
@@ -159,7 +165,7 @@ export function carregarFloraEstilo(): Promise<Record<string, MalhaFloraEstilo> 
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
       return validarFloraEstilo(await resposta.json());
     })().catch((erro: unknown) => {
-      console.warn('[flora] copas do estilo novo indisponíveis; ficam as de antes:', erro);
+      console.warn('[flora] malhas do estilo novo indisponíveis; ficam as de antes:', erro);
       return null;
     });
   }
@@ -170,8 +176,8 @@ export function validarFloraEstilo(json: unknown): Record<string, MalhaFloraEsti
   const asset = validarFlora(json);
   for (const [nome, malha] of Object.entries(asset.meshes)) {
     const n = (malha as Partial<MalhaFloraEstilo>).n;
-    if (!nome.startsWith('Folhas_') || !Array.isArray(n) || n.length !== malha.v.length) {
-      throw new Error(`flora_estilo.json: ${nome} sem normais ou fora das copas`);
+    if (!estilizavel(nome) || !Array.isArray(n) || n.length !== malha.v.length) {
+      throw new Error(`flora_estilo.json: ${nome} sem normais ou fora das malhas do estilo`);
     }
   }
   return asset.meshes as Record<string, MalhaFloraEstilo>;
@@ -585,7 +591,7 @@ export interface OpcoesSistemaFlora {
   folhagem: UniformesFolhagem;
   oclusao: UniformesOclusao;
   chao: ChaoUniforms;
-  /** Estilo visual inicial (E3: copas em cartões no novo). */
+  /** Estilo visual inicial (novo: copas em cartões, E3; chão da mata, E4). */
   estiloNovo?: boolean;
 }
 
@@ -595,8 +601,8 @@ export interface SistemaFlora {
   /** Remove a cena e solta os buffers de instância; geometria/material ficam. */
   descartarCena(cena: CenaFlora): void;
   /**
-   * Troca as copas entre o estilo antigo e o novo (cartões, E3) em todas as
-   * janelas de uma vez: os atributos da geometria compartilhada são trocados,
+   * Troca as malhas entre o estilo antigo e o novo (copas em cartões, E3;
+   * samambaia, rocha e tronco caído, E4) em todas as janelas de uma vez: os atributos da geometria compartilhada são trocados,
    * sem recriar instâncias nem recompilar material. O novo busca o asset na
    * primeira vez e aplica quando chegar.
    */
@@ -673,29 +679,29 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     geo.name = nome;
     geo.computeBoundingSphere();
     geometrias.set(nome, geo);
-    if (nome.startsWith('Folhas_')) {
+    if (estilizavel(nome)) {
       antigos.set(nome, atributosDe(geo));
       vestir(nome, geo);
     }
     return geo;
   };
 
-  // --- estilo das copas (E3) ---
-  // A geometria de cada copa é compartilhada por todas as janelas; trocar os
-  // atributos dela troca a copa no mundo inteiro, sem tocar nas instâncias.
-  interface AtributosCopa {
+  // --- estilo das malhas (E3 copas, E4 samambaia/rocha/tronco caído) ---
+  // A geometria de cada malha é compartilhada por todas as janelas; trocar os
+  // atributos dela troca a malha no mundo inteiro, sem tocar nas instâncias.
+  interface AtributosMalha {
     position: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
     color: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
     normal: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
     esfera: THREE.Sphere;
   }
-  const antigos = new Map<string, AtributosCopa>();
-  const novos = new Map<string, AtributosCopa | null>();
+  const antigos = new Map<string, AtributosMalha>();
+  const novos = new Map<string, AtributosMalha | null>();
   let estiloNovo = false;
-  let copasEstilo: Record<string, MalhaFloraEstilo> | null = null;
+  let malhasEstilo: Record<string, MalhaFloraEstilo> | null = null;
   let pedido = false;
 
-  function atributosDe(geo: THREE.BufferGeometry): AtributosCopa {
+  function atributosDe(geo: THREE.BufferGeometry): AtributosMalha {
     return {
       position: geo.getAttribute('position'),
       color: geo.getAttribute('color'),
@@ -703,11 +709,11 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       esfera: geo.boundingSphere!.clone(),
     };
   }
-  function novoDe(nome: string): AtributosCopa | null {
-    if (!copasEstilo) return null;
+  function novoDe(nome: string): AtributosMalha | null {
+    if (!malhasEstilo) return null;
     const pronto = novos.get(nome);
     if (pronto !== undefined) return pronto;
-    const malha = copasEstilo[nome];
+    const malha = malhasEstilo[nome];
     const feito = malha
       ? atributosDe(makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 }))
       : null;
@@ -723,7 +729,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     geo.setAttribute('position', alvo.position);
     geo.setAttribute('color', alvo.color);
     geo.setAttribute('normal', alvo.normal);
-    // Esfera que cobre as duas copas: as instâncias já montadas guardam a
+    // Esfera que cobre as duas versões: as instâncias já montadas guardam a
     // esfera da geometria e não podem ser cortadas da tela na troca.
     const esfera = antigo.esfera.clone();
     if (novo) esfera.union(novo.esfera);
@@ -731,14 +737,14 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   }
   function aplicarEstilo(): void {
     for (const [nome, geo] of geometrias) vestir(nome, geo);
-    materiais.copaEsferica.value = estiloNovo && copasEstilo ? 1 : 0;
+    materiais.copaEsferica.value = estiloNovo && malhasEstilo ? 1 : 0;
   }
   const setEstilo = (novo: boolean): void => {
     estiloNovo = novo;
     if (novo && !pedido) {
       pedido = true;
-      void carregarFloraEstilo().then((copas) => {
-        copasEstilo = copas;
+      void carregarFloraEstilo().then((malhas) => {
+        malhasEstilo = malhas;
         aplicarEstilo();
       });
     }

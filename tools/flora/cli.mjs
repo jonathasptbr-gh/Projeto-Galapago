@@ -12,7 +12,7 @@ const ROOT = path.resolve(DIR, '../..');
 const FROZEN = path.join(ROOT, 'web/public/data/flora.json');
 /** As cinco árvores antigas, refeitas pela oficina (decisão do operador, 2026-12-04). */
 export const ARVORES = Object.freeze(['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira']);
-const DEFAULT_SEED = 20261126;
+export const DEFAULT_SEED = 20261126;
 const names = Object.freeze(['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira', 'samambaia', 'sub_bosque', 'rocha', 'tronco']);
 const title = Object.freeze({ mata: 'Mata', figueira: 'Figueira', emergente: 'Emergente', arvoreta: 'Arvoreta', palmeira: 'Palmeira' });
 const plural = Object.freeze({ samambaia: 'Samambaias', sub_bosque: 'Sub_bosque', rocha: 'Rochas', tronco: 'Troncos_caidos' });

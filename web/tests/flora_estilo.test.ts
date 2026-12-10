@@ -34,10 +34,13 @@ function sistema(estiloNovo: boolean) {
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('E3 — copas em cartões no estilo novo', () => {
-  it('o asset traz só copas, todas com normais', () => {
-    const copas = validarFloraEstilo(estiloJson);
-    expect(Object.keys(copas).length).toBeGreaterThanOrEqual(7);
+describe('E3/E4 — copas em cartões e chão da mata no estilo novo', () => {
+  it('o asset traz copas, samambaias, rochas e o tronco caído, todos com normais', () => {
+    const malhas = validarFloraEstilo(estiloJson);
+    expect(Object.keys(malhas).filter((n) => n.startsWith('Folhas_')).length).toBeGreaterThanOrEqual(7);
+    for (const n of ['Samambaias_0', 'Samambaias_1', 'Samambaias_2', 'Rochas_0', 'Rochas_1', 'Rochas_2', 'Troncos_caidos']) {
+      expect(malhas[n], n).toBeDefined();
+    }
     expect(() => validarFloraEstilo({ meshes: { Troncos_X_0: { v: [0, 0, 0], c: ['#000000'], n: [0, 1, 0] } } })).toThrow();
   });
 
@@ -53,13 +56,17 @@ describe('E3 — copas em cartões no estilo novo', () => {
     expect(mat.customProgramCacheKey()).toBe('copa-teste|copa-esferica');
   });
 
-  it('troca as copas de todas as janelas e volta ao antigo idêntico', async () => {
+  it('troca copas, samambaias e rochas de todas as janelas e volta ao antigo idêntico', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(estiloJson))));
     const s = sistema(false);
     const cena = s.montar(MAPA, VEGETACAO);
     const copa = cena.grupo.children.find((c) => c.name.startsWith('flora:Folhas_')) as THREE.InstancedMesh;
     const nome = copa.userData.malha as string;
     const antigo = copa.geometry.getAttribute('position');
+    const tronco = cena.grupo.children.find((c) => /^flora:Troncos_(?!caidos)/.test(c.name)) as THREE.InstancedMesh;
+    const posTronco = tronco.geometry.getAttribute('position');
+    const chao = ['Samambaias_', 'Rochas_'].map((p) => cena.grupo.children.find((c) => c.name.startsWith(`flora:${p}`)) as THREE.InstancedMesh);
+    const chaoAntigo = chao.map((m) => m.geometry.getAttribute('normal'));
     expect(s.materiais.copaEsferica.value).toBe(0);
 
     s.setEstilo(true);
@@ -67,12 +74,16 @@ describe('E3 — copas em cartões no estilo novo', () => {
     const novo = copa.geometry.getAttribute('position');
     expect(novo).not.toBe(antigo);
     expect(novo.count).toBe((estiloJson.meshes as Record<string, { c: string[] }>)[nome].c.length);
-    // O tronco não muda: só as copas.
-    const tronco = cena.grupo.children.find((c) => c.name.startsWith('flora:Troncos_')) as THREE.InstancedMesh;
-    expect(tronco.geometry.getAttribute('normal')).toBeDefined();
+    // O tronco da árvore não muda; samambaia e rocha (E4) trocam junto.
+    expect(tronco.geometry.getAttribute('position')).toBe(posTronco);
+    chao.forEach((m, i) => {
+      expect(m.geometry.getAttribute('normal')).not.toBe(chaoAntigo[i]);
+      expect(m.geometry.getAttribute('normal').count).toBe(m.geometry.getAttribute('position').count);
+    });
 
     s.setEstilo(false);
     expect(copa.geometry.getAttribute('position')).toBe(antigo);
+    chao.forEach((m, i) => expect(m.geometry.getAttribute('normal')).toBe(chaoAntigo[i]));
     expect(s.materiais.copaEsferica.value).toBe(0);
     s.descartar();
   });
