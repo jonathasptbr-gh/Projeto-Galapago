@@ -165,9 +165,14 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       }, scenario);
       expect(command.result).toMatch(/^ok: rota/);
       expect(command.route).toBe(true);
+      // Margem para runner lento (runs 114 e 126 falharam aqui por tempo, o 114
+      // num commit só de docs): o laço limita o dt a 0,1 s por quadro e o trote
+      // precisa de ~0,9 s de sim (80 px, rampa 0,3 s) até a borda — ~11
+      // quadros. Com SwiftShader a 5–10 s/quadro, 60 s de relógio não davam.
+      // A asserção não muda: só os passos reais disparam a troca.
       await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.janela.origem), {
         message: 'Só os passos reais do corpo/main devem disparar a troca da janela',
-        timeout: 60_000,
+        timeout: 180_000,
       }).toEqual(scenario.target);
       await expect.poll(() => streaming.some((event) => event.tag === 'GALAPAGO_JANELA'
         && event.data.prefetch === true
