@@ -21,6 +21,11 @@ export interface NuvensUniforms {
   uNuvens: { value: number };
   /** Tamanho da nuvem no chão (frequência da amostra). */
   uNuvemEscala: { value: number };
+  /**
+   * Cor para onde a sombra puxa (E6): preto escurece por igual, como era; o
+   * estilo novo usa um azul-acinzentado, então a sombra da nuvem fica colorida.
+   */
+  uNuvemTinta: { value: THREE.Color };
 }
 
 const LADO = 128;
@@ -82,6 +87,7 @@ export function criarNuvens(): NuvensUniforms {
     uNuvens: { value: 0 },
     // ~36 unidades por volta: uma ou duas nuvens grandes na vista.
     uNuvemEscala: { value: 0.028 },
+    uNuvemTinta: { value: new THREE.Color(0, 0, 0) },
   };
 }
 
@@ -98,6 +104,7 @@ export function comSombraDeNuvens(mat: THREE.Material, uni: NuvensUniforms): voi
     shader.uniforms.uNuvemOff = uni.uNuvemOff;
     shader.uniforms.uNuvemForca = uni.uNuvemForca;
     shader.uniforms.uNuvemEscala = uni.uNuvemEscala;
+    shader.uniforms.uNuvemTinta = uni.uNuvemTinta;
     shader.vertexShader =
       // `modelMatrix` já vem no prelúdio do three: redeclarar quebra o shader.
       'uniform sampler2D tNuvem;\nuniform vec2 uNuvemOff;\nuniform float uNuvemForca;\nuniform float uNuvemEscala;\nvarying vec2 vNuvemXZ;\n' +
@@ -112,7 +119,7 @@ export function comSombraDeNuvens(mat: THREE.Material, uni: NuvensUniforms): voi
       #endif`
     );
     shader.fragmentShader =
-      'uniform sampler2D tNuvem;\nuniform vec2 uNuvemOff;\nuniform float uNuvemForca;\nuniform float uNuvemEscala;\nvarying vec2 vNuvemXZ;\n' +
+      'uniform sampler2D tNuvem;\nuniform vec2 uNuvemOff;\nuniform float uNuvemForca;\nuniform float uNuvemEscala;\nuniform vec3 uNuvemTinta;\nvarying vec2 vNuvemXZ;\n' +
       shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
@@ -124,7 +131,9 @@ export function comSombraDeNuvens(mat: THREE.Material, uni: NuvensUniforms): voi
       // internas da sombra, mudando de nitidez conforme a cobertura. Agora o
       // miolo da nuvem escurece mais e a borda se dissolve sem fronteira.
       float sombraNuvem = smoothstep(0.28, 0.82, nuvemMascara);
-      diffuseColor.rgb *= 1.0 - uNuvemForca * sombraNuvem;`
+      // Tinta preta = 1 - força × sombra, como era; colorida, o canal da
+      // tinta escurece menos (sombra azulada no estilo novo, E6).
+      diffuseColor.rgb *= mix(vec3(1.0), uNuvemTinta, uNuvemForca * sombraNuvem);`
     );
   };
   const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';

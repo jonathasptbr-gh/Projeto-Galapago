@@ -1004,7 +1004,7 @@ const quadroEstilo: QuadroEstilo = {
   feixes: new THREE.Color(),
   tempo: 0,
   sombra: new THREE.DirectionalLight().shadow,
-  nuvens: { tNuvem: { value: new THREE.Texture() }, uNuvemOff: { value: new THREE.Vector2() }, uNuvemForca: { value: 0 }, uNuvens: { value: 0 }, uNuvemEscala: { value: 0 } },
+  nuvens: { tNuvem: { value: new THREE.Texture() }, uNuvemOff: { value: new THREE.Vector2() }, uNuvemForca: { value: 0 }, uNuvens: { value: 0 }, uNuvemEscala: { value: 0 }, uNuvemTinta: { value: new THREE.Color() } },
   nublado: 0,
   nevoa: 1,
 };
@@ -1034,7 +1034,8 @@ function atualizarEstiloDoQuadro(): void {
     .set(atm.feixesCor)
     .lerp(corFeixeLua.set(ceu.tardeAgora ? atm.feixesCorTarde : atm.feixesCorManha), hora.dourado)
     .multiplyScalar(ceu.forcaFeixes * contraste * hora.fator);
-  q.nevoa = hora.nevoa;
+  // E6: a neblina do clima engrossa a névoa baixa (na cor do estilo).
+  q.nevoa = Math.max(hora.nevoa, (climaAgora?.neblina ?? 0) * atm.nevoaClima);
   const luar = atm.feixesLuar * ceu.forcaFeixesLua * contraste;
   if (luar > 0) q.feixes.add(corFeixeLua.copy(world.sun.color).multiplyScalar(luar));
   q.tempo = time;
@@ -1604,7 +1605,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   tempo.definirVelocidade(velocidade);
   clima = new Clima(climaJson as never);
   opcoesClima = opcoesDeForcar(climaJson as never);
-  ceu = new Ceu(scene, world, calendarioJson as never, world.nuvens, ESTILO.luz);
+  ceu = new Ceu(scene, world, calendarioJson as never, world.nuvens, ESTILO.luz, ESTILO.ceu);
   ceu.setEstilo(estiloNovo);
   cenaJanela?.setEstiloCena(estiloNovo);
   particulas = new Particulas(scene, particulasJson as never);

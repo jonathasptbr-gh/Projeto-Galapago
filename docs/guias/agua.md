@@ -18,6 +18,12 @@ de janela; fora dela não há persistência geral. A regra de travessia — rio,
 profundidade e vau — fica em [`mundo.ts`](../../web/src/sim/mundo.ts) e
 [`agua.ts`](../../web/src/sim/agua.ts), não no shader.
 
+No **estilo novo** (E6), a água rasa é turquesa e a funda azul, com margem
+clara e reflexo do céu mais discreto; os números vêm de
+[`estilo.json`](../../dados/estilo.json). A chave troca uniforms, sem refazer
+malha nem mudar nível, cobertura ou travessia; o antigo mantém a paleta de
+cada tipo de água. Veja o [guia de arte](arte.md#estilo-novo-e-antigo).
+
 **Por fazer:** pântano mais comum, andar lento e neblina baixa; vegetação
 palustre F3 ([roadmap](../ROADMAP.md)). Não confundir o campo local vivo com
 uma simulação global e persistente de todas as bacias.

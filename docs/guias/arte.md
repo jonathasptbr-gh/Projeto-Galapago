@@ -20,16 +20,16 @@ recarregar nem recompilar materiais; a escolha fica salva no aparelho e
 `?estilo=novo|antigo` na URL vence (capturas). "Antigo" é o visual de antes,
 idêntico. Os números do novo estão em
 [`dados/estilo.json`](../../dados/estilo.json) (cópia em `web/src/data/`,
-lida por [`estilo.ts`](../../web/src/estilo.ts)). Hoje (E1–E5) o novo muda
+lida por [`estilo.ts`](../../web/src/estilo.ts)). Hoje (E1–E6) o novo muda
 luz, cor, sombra, atmosfera, as copas das árvores, o chão da mata
-(samambaia, pedra, tronco caído) e o chão e a grama:
+(samambaia, pedra, tronco caído), o chão e a grama, a água e o céu:
 
 - **Luz** ([`ceu_view.ts`](../../web/src/ceu_view.ts)): de dia, hemisférica
   verde-clara no lugar do marrom escuro e sol mais quente. Parte da luz do
   luminar vira **luz envolvente** — uma hemisférica alinhada ao sol, sempre
   na cena (intensidade 0 no antigo) — que suaviza o terminador e tinge o lado
   de costas de verde-azulado. Sombra com filtro PCF maior (mais macia).
-  Noite, crepúsculo e céu seguem o calendário.
+  A luz noturna e do crepúsculo segue o calendário.
 - **Passe de tela** ([`render.ts`](../../web/src/render.ts)): FXAA leve
   (desligado com Pixel Pass), bruma pela profundidade a partir do foco (topo
   da tela mais claro), brilho quente do lado da tela de onde vem o sol (some à
@@ -56,8 +56,9 @@ luz, cor, sombra, atmosfera, as copas das árvores, o chão da mata
   desfocada longe do foco em profundidade, mais fraco em retrato e desligado
   com Pixel Pass. A **névoa baixa** é analítica no passe final: uma camada até
   pouco acima do foco, mais densa nos vales, com manchas lentas. Segue a
-  hora do feixe: cheia só na hora dourada; com sol alto e à noite fica em
-  `nevoa_meio_dia` da força. O passe em
+  hora do feixe: cheia na hora dourada; com sol alto e à noite fica em
+  `nevoa_meio_dia` da força. Desde a E6, a neblina do clima pode engrossá-la
+  até `nevoa_clima` da força cheia, sem mudar as regras do clima. O passe em
   meia resolução só roda no estilo novo e quando há feixe ou tilt-shift.
 - **Árvores** (E3): copas em cartões de folha com normais esféricas, de
   [`flora_estilo.json`](../../web/public/data/flora_estilo.json); veja o
@@ -76,6 +77,18 @@ luz, cor, sombra, atmosfera, as copas das árvores, o chão da mata
   raras: a grama rareia até sumir e o chão é pintado de terra. Tudo é uniform
   (`uEstiloChao`, que o chão e a grama dividem) e troca de `map`: a chave não
   recompila.
+- **Água e céu** (E6, `agua` e `ceu` nos dados): rios, lagos e poças
+  trocam o azul antigo por turquesa raso e azul profundo, com margem clara e
+  reflexo do céu mais discreto. A profundidade é recuperada da cor gravada na
+  malha, com os extremos históricos próprios de cada tipo; nível, cobertura,
+  marolas, cintilação e travessia não mudam. O céu de dia ganha horizonte
+  creme-esverdeado, zênite azul suave e cinzas de nuvem na mesma paleta; a
+  névoa do cenário, o fundo e o reflexo da água acompanham esse horizonte.
+  Na câmera ortográfica do jogo a abóbada não aparece diretamente.
+  A sombra das nuvens usa tinta azul-acinzentada em vez de preto, mantendo
+  máscara e vento. A chave só muda valores de uniforms/paleta; no antigo
+  voltam as cores, a margem e o reflexo históricos. Céu noturno e crepúsculo
+  mantêm as cores do calendário.
 - Os efeitos encadeados nos materiais (vento, neve, estação, oclusão, sombra
   de nuvem) continuam por cima: a neve, a umidade e a pegada pintam sobre o
   chão e a grama pintados.

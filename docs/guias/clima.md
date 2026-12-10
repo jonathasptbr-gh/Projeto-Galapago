@@ -10,7 +10,11 @@ contínuas, governados por [`clima.json`](../../dados/clima.json). A opção
 **CLIMA: AUTO** permite forçar um estado para teste; não é um clima persistido.
 O sol, a lua, as estrelas, a luz e a neblina são desenhados por
 [`ceu_view.ts`](../../web/src/ceu_view.ts); a cena de nuvens usa
-[`nuvens.ts`](../../web/src/nuvens.ts).
+[`nuvens.ts`](../../web/src/nuvens.ts). No **estilo novo** (E6), céu de dia,
+cinzas das nuvens e névoa do cenário usam a paleta de
+[`estilo.json`](../../dados/estilo.json); a sombra de nuvem fica azul-acinzentada
+e a neblina do clima engrossa a névoa baixa. Máscara, vento, calendário e
+regras do clima não mudam ([arte](arte.md#estilo-novo-e-antigo)).
 
 A [`superficie.ts`](../../web/src/sim/superficie.ts) acompanha neve,
 umidade, lama, serapilheira e pisadas; neve desacelera a criatura e aumenta

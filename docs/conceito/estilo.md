@@ -46,7 +46,7 @@ grama granulada.
 | árvores | feito: cartões de folha e normais esféricas (E3) | cartões de folha, aresta macia | E3 |
 | samambaia, pedra, tronco | feito: geradores com chanfro e normais macias (E4) | low poly chanfrado | E4 |
 | chão e grama | feito: manchas quente/fria, lâmina base escura → ponta clara, clareiras de terra (E5) | pintado, quente/frio | E5 |
-| água e céu | paleta antiga | paleta nova | E6 |
+| água e céu | feito: água turquesa, céu de dia e nuvens na paleta nova, neblina integrada | paleta nova | E6 |
 | criatura | `Lobo.glb` realista | material estilizado | E7 |
 
 ## Regras da adaptação

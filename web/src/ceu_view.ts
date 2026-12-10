@@ -3,7 +3,7 @@ import type { World } from './world';
 import { direcaoDoLuminar, type EstadoTempo } from './sim/tempo';
 import type { EstadoClima } from './sim/clima';
 import type { NuvensUniforms } from './nuvens';
-import type { EstiloLuz } from './estilo';
+import type { EstiloCeu, EstiloLuz } from './estilo';
 
 /**
  * CÉU E LUZ — a metade de desenho do relógio (`sim/tempo.ts`).
@@ -113,11 +113,23 @@ function paleta(cfg: CeuConfig): Paleta {
 
 /**
  * Paleta do ESTILO NOVO: a do calendário com a luz de dia trocada pelos
- * números de `dados/estilo.json` (noite, crepúsculo e céu continuam iguais).
+ * números de `dados/estilo.json`; desde a E6 também as cores de dia do céu
+ * (`ceu`: névoa do cenário, fundo e reflexo na água). Noite e crepúsculo
+ * continuam os do calendário.
  */
-function paletaNova(base: Paleta, e: EstiloLuz): Paleta {
+function paletaNova(base: Paleta, e: EstiloLuz, c: EstiloCeu | null): Paleta {
+  const ceu = c
+    ? {
+        zeniteDia: new THREE.Color(c.zeniteDia),
+        horizonteDia: new THREE.Color(c.horizonteDia),
+        bruma: new THREE.Color(c.bruma),
+        corNublado: new THREE.Color(c.nublado),
+        corNubladoHorizonte: new THREE.Color(c.nubladoHorizonte),
+      }
+    : {};
   return {
     ...base,
+    ...ceu,
     hemiCeuDia: new THREE.Color(e.hemiCeuDia),
     hemiChaoDia: new THREE.Color(e.hemiChaoDia),
     hemiDia: e.hemiDia,
@@ -218,10 +230,11 @@ export class Ceu {
     world: World,
     cfg: CeuConfig,
     nuvens: NuvensUniforms,
-    estiloLuz: EstiloLuz | null = null
+    estiloLuz: EstiloLuz | null = null,
+    estiloCeu: EstiloCeu | null = null
   ) {
     this.palAntiga = paleta(cfg);
-    this.palNova = estiloLuz ? paletaNova(this.palAntiga, estiloLuz) : null;
+    this.palNova = estiloLuz ? paletaNova(this.palAntiga, estiloLuz, estiloCeu) : null;
     this.pal = this.palAntiga;
     this.envolve = new THREE.HemisphereLight(0xffffff, 0x000000, 0);
     this.envolve.name = 'luz_envolvente';

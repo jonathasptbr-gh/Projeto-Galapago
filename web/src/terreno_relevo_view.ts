@@ -209,6 +209,12 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
 /** Profundidade (unidades) em que a lâmina do lago fica com cobertura total. */
 const PROF_LAGO_CHEIA = 0.18;
 
+/** Extremos históricos do lago: a malha e o remapeamento E6 leem os mesmos. */
+export const PALETA_AGUA_INTERIOR = [
+  new THREE.Color().setRGB(0.3, 0.58, 0.74, THREE.SRGBColorSpace),
+  new THREE.Color().setRGB(0.13, 0.37, 0.55, THREE.SRGBColorSpace),
+] as const;
+
 /** Lâmina de lago/afluente no relevo do próprio chunk; seca fora do selo.
  * Todo vértice dos triângulos desenhados fica no NÍVEL da água (o vértice seco
  * da margem herda o maior nível vizinho, lido em coordenada de mundo, então os
@@ -244,8 +250,7 @@ export function geometriaAguaInterior(
   const indices: number[] = [];
   const molhado = new Uint8Array(lado * (nz + 1));
   const cor = new THREE.Color();
-  const rasa = new THREE.Color().setRGB(0.3, 0.58, 0.74, THREE.SRGBColorSpace);
-  const funda = new THREE.Color().setRGB(0.13, 0.37, 0.55, THREE.SRGBColorSpace);
+  const [rasa, funda] = PALETA_AGUA_INTERIOR;
   for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
     const wx = c.campo.origem[0] + x / r, wz = c.campo.origem[1] + z / r;
     const i = z * lado + x;

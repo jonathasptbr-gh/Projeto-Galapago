@@ -37,9 +37,10 @@ import {
   comBiomasRelevo,
   geometriaAguaInterior,
   malhaTerrenoRelevo,
+  PALETA_AGUA_INTERIOR,
 } from './terreno_relevo_view';
 import { criarChao, type Chao } from './chao_view';
-import { materialAguaRasa } from './agua_relevo_view';
+import { configurarEstiloAgua, materialAguaRasa, setEstiloAgua } from './agua_relevo_view';
 import {
   criarSistemaGrama,
   type CamadasGrama,
@@ -904,8 +905,11 @@ export async function construirCenaJanela(
   // recompila programa nem reenvia textura).
   const sistemaGrama: SistemaGrama = criarSistemaGrama(chao.uniforms, superficieJson, nuvens);
   // E5: números do chão e da grama pintados (o estilo liga em `setEstiloCena`).
-  const estiloChao = lerEstilo(estiloJson).chao;
+  const estiloCena = lerEstilo(estiloJson);
+  const estiloChao = estiloCena.chao;
   configurarEstiloChao(chao.uniforms, estiloChao);
+  // E6: água e sombra das nuvens na paleta nova (ligam em `setEstiloCena`).
+  configurarEstiloAgua(estiloCena.agua);
   sistemaGrama.configurarEstilo(estiloChao);
   // Recursos de cena compartilhados por TODAS as janelas: mudam só os buffers
   // de instância (flora/grama/POIs) e a textura do mar. Sem isto cada shift
@@ -920,7 +924,7 @@ export async function construirCenaJanela(
     depthWrite: false,
   });
   // Lagos e afluentes: o mesmo material de borda orgânica das poças da chuva.
-  const matAguaInterior = materialAguaRasa();
+  const matAguaInterior = materialAguaRasa(PALETA_AGUA_INTERIOR);
   const folhagem: UniformesFolhagem = criarFolhagem(folhagemJson);
   const oclusao: UniformesOclusao = criarOclusao(camera3dJson);
 
@@ -1697,6 +1701,8 @@ export async function construirCenaJanela(
     setEstiloCena(novo: boolean): void {
       sistemaFlora?.setEstilo(novo);
       sistemaGrama.setEstilo(novo);
+      setEstiloAgua(novo);
+      nuvens.uNuvemTinta.value.set(novo ? estiloCena.ceu.nuvemSombra : '#000000');
     },
     refazerChunks(lista: ReadonlyArray<readonly [number, number]>): number {
       return refazerChunks(lista);

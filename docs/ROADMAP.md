@@ -28,7 +28,7 @@ de E3/E4.
 | E3 | ~~**Árvores**~~ feito | normais esféricas nas copas, cartões de folha nos geradores da oficina | — |
 | E4 | ~~**Samambaia, pedra, tronco**~~ feito | geradores novos no lugar da cena histórica (samambaia, rocha, tronco caído); cor por vértice, normais suaves, chanfro | — |
 | E5 | ~~**Chão e grama**~~ feito | grama pintada (lâminas largas, base escura → ponta clara, quente/frio, terra) no sistema atual; ao final, feixes de luz iluminando folhas, arbustos e grama (hoje só o ar) | — |
-| E6 | **Água e céu** | água, céu, nuvens e neblina na paleta nova | — |
+| E6 | ~~**Água e céu**~~ feito | água, céu, nuvens e neblina na paleta nova | — |
 | E7 | **Criatura** | material estilizado no `Lobo.glb` por código | troca de modelo = decisão + gasto |
 | E8 | **Estados e fechamento** | noite, chuva, neve, outono, fogo, pântano no estilo; perfis de qualidade; retirar a chave antiga | aprovar retirada do visual antigo |
 

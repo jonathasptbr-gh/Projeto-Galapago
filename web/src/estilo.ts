@@ -104,6 +104,39 @@ export interface EstiloAtmosfera {
    * está aceso embaixo dele (folhas, arbustos, grama), na força do quadro.
    */
   feixesSuperficie: number;
+  /**
+   * Neblina do clima (E6): a névoa baixa sobe até esta fração da força
+   * cheia com a neblina do clima (0 = só a hora do sol decide).
+   */
+  nevoaClima: number;
+}
+
+/**
+ * Céu do estilo novo (E6, `ceu_view.ts`): cores de DIA do céu, que dão a cor
+ * da névoa do cenário e do fundo e o reflexo do céu na água (a câmera
+ * ortográfica não mostra a abóbada). Noite e crepúsculo seguem o calendário.
+ */
+export interface EstiloCeu {
+  zeniteDia: string;
+  horizonteDia: string;
+  bruma: string;
+  /** Cinza do céu nublado, no zênite e no horizonte. */
+  nublado: string;
+  nubladoHorizonte: string;
+  /** Cor para onde a sombra da nuvem puxa o chão (preto = como era). */
+  nuvemSombra: string;
+}
+
+/** Água do estilo novo (E6, `agua_relevo_view.ts`). */
+export interface EstiloAgua {
+  /** Cor da água rasa e da funda (a profundidade escolhe entre elas). */
+  rasa: string;
+  funda: string;
+  /** Faixa clara na margem (contato com terra e pedra), cor e força 0–1. */
+  espuma: string;
+  espumaForca: number;
+  /** Multiplica o reflexo do céu (1 = como era). */
+  reflexo: number;
 }
 
 /**
@@ -142,6 +175,8 @@ export interface ConfigEstilo {
   pos: EstiloPos;
   atmosfera: EstiloAtmosfera;
   chao: EstiloChao;
+  ceu: EstiloCeu;
+  agua: EstiloAgua;
 }
 
 export const ESTILO_PADRAO: ConfigEstilo = {
@@ -201,6 +236,7 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     tiltRetrato: 0.5,
     tiltRaio: 3,
     feixesSuperficie: 0.6,
+    nevoaClima: 1,
   },
   chao: {
     quente: '#ffd27a',
@@ -218,6 +254,21 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     gramaVariacao: 0.4,
     gramaAltura: 0.8,
     gramaLargura: 1.5,
+  },
+  ceu: {
+    zeniteDia: '#78b4cf',
+    horizonteDia: '#d9e6c8',
+    bruma: '#edf0d6',
+    nublado: '#8a9890',
+    nubladoHorizonte: '#bfc8bd',
+    nuvemSombra: '#7f99a6',
+  },
+  agua: {
+    rasa: '#5cc0d0',
+    funda: '#2a6a96',
+    espuma: '#eaf4dc',
+    espumaForca: 0.45,
+    reflexo: 0.6,
   },
 };
 
@@ -246,6 +297,10 @@ export function lerEstilo(json: unknown): ConfigEstilo {
   const A = ESTILO_PADRAO.atmosfera;
   const c = obj(raiz.chao);
   const C = ESTILO_PADRAO.chao;
+  const ce = obj(raiz.ceu);
+  const CE = ESTILO_PADRAO.ceu;
+  const ag = obj(raiz.agua);
+  const AG = ESTILO_PADRAO.agua;
   return {
     padrao: raiz.padrao === 'antigo' ? 'antigo' : 'novo',
     luz: {
@@ -303,6 +358,7 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       tiltRetrato: num(a.tilt_retrato, A.tiltRetrato, 0, 1),
       tiltRaio: num(a.tilt_raio, A.tiltRaio, 0, 8),
       feixesSuperficie: num(a.feixes_superficie, A.feixesSuperficie, 0, 2),
+      nevoaClima: num(a.nevoa_clima, A.nevoaClima, 0, 1),
     },
     chao: {
       quente: hex(c.quente, C.quente),
@@ -320,6 +376,21 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       gramaVariacao: num(c.grama_variacao, C.gramaVariacao, 0, 1),
       gramaAltura: num(c.grama_altura, C.gramaAltura, 0.3, 1.5),
       gramaLargura: num(c.grama_largura, C.gramaLargura, 0.5, 3),
+    },
+    ceu: {
+      zeniteDia: hex(ce.zenite_dia, CE.zeniteDia),
+      horizonteDia: hex(ce.horizonte_dia, CE.horizonteDia),
+      bruma: hex(ce.bruma, CE.bruma),
+      nublado: hex(ce.nublado, CE.nublado),
+      nubladoHorizonte: hex(ce.nublado_horizonte, CE.nubladoHorizonte),
+      nuvemSombra: hex(ce.nuvem_sombra, CE.nuvemSombra),
+    },
+    agua: {
+      rasa: hex(ag.rasa, AG.rasa),
+      funda: hex(ag.funda, AG.funda),
+      espuma: hex(ag.espuma, AG.espuma),
+      espumaForca: num(ag.espuma_forca, AG.espumaForca, 0, 1),
+      reflexo: num(ag.reflexo, AG.reflexo, 0, 2),
     },
   };
 }

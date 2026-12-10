@@ -13,6 +13,17 @@ describe('estilo visual (E1–E2)', () => {
     expect(Object.keys(raiz.pos).length).toBe(Object.keys(ESTILO_PADRAO.pos).length);
     expect(Object.keys(raiz.atmosfera).length).toBe(Object.keys(ESTILO_PADRAO.atmosfera).length);
     expect(Object.keys(raiz.chao).length).toBe(Object.keys(ESTILO_PADRAO.chao).length);
+    expect(Object.keys(raiz.ceu).length).toBe(Object.keys(ESTILO_PADRAO.ceu).length);
+    expect(Object.keys(raiz.agua).length).toBe(Object.keys(ESTILO_PADRAO.agua).length);
+  });
+
+  it('céu e água (E6): cor inválida cai no padrão e número é grampeado', () => {
+    const cfg = lerEstilo({ ceu: { horizonte_dia: 'azul', nuvem_sombra: '#ABCDEF' }, agua: { espuma_forca: 3, reflexo: -1 } });
+    expect(cfg.ceu.horizonteDia).toBe(ESTILO_PADRAO.ceu.horizonteDia);
+    expect(cfg.ceu.nuvemSombra).toBe('#abcdef');
+    expect(cfg.agua.espumaForca).toBe(1);
+    expect(cfg.agua.reflexo).toBe(0);
+    expect(lerEstilo({ atmosfera: { nevoa_clima: 7 } }).atmosfera.nevoaClima).toBe(1);
   });
 
   it('chão (E5): número fora da faixa é grampeado e cor inválida cai no padrão', () => {
