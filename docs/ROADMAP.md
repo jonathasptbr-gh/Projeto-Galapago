@@ -22,9 +22,13 @@ travessia e simulação ficam iguais.
 
 | # | etapa | o que entrega | decisão do operador |
 |---|-------|---------------|---------------------|
-| A0 | ~~**Estudo**~~ feito | [diagnóstico, três direções com referências, peças e custos](conceito/agua.md) | direção (toon, pintado, cristalino), nível de reflexo, tipo de brilho |
-| A1 | **Correções e contorno** | bolinhas, canal reto, franja néon, água leitosa; distância à margem, espuma desenhada, terra molhada | — (após A0) |
-| A2+ | **Profundidade, brilho, fluidez, reflexo, estados** | etapas montadas a partir da escolha do A0 | a definir |
+| A0 | ~~**Estudo**~~ feito | [diagnóstico, três direções com referências, peças e custos](conceito/agua.md) | escolhido em 2026-12-10: **cristalino**, reflexo **R2** (por tela), brilho **B2** (trilha do sol) |
+| A1 | **Correções e contorno** | bolinhas, canal reto, franja néon, água leitosa, ordem de desenho; distância à margem, linha d'água definida com espuma fina, terra molhada | — |
+| A2 | **Transparência e profundidade** | leito visível no raso, absorção de cor pela profundidade, refração do fundo, cáusticas no raso | intensidade |
+| A3 | **Reflexo por tela (R2)** | árvores, tronco, criatura e céu refletidos com Fresnel; céu pintado onde o raio sai da tela; perfis: ALTA cheio, MÉDIA reduzido, BAIXA só céu | nitidez do reflexo |
+| A4 | **Ondas e brilho do sol (B2)** | normais de onda animadas, trilha de cintilação na direção do sol, dourada/vermelha no nascer e pôr, prateada da lua | intensidade |
+| A5 | **Fluidez** | correnteza do rio pela `direcao` e declividade, corredeiras brancas, marolas no lago, anéis de chuva, rastro da criatura e anéis em pedra/tronco | — |
+| A6 | **Estados e fechamento** | noite, chuva, neve, outono, pântano conferidos; custo nos perfis de qualidade | aprovar |
 
 ---
 

@@ -27,6 +27,13 @@ desenho frágil). O pós-processo já tem a textura de profundidade da cena
 ([`render.ts`](../../web/src/render.ts)), o que abre caminho para borda e
 reflexo por tela sem malha nova.
 
+## Escolha do operador (2026-12-10)
+
+Direção **3 — cristalino**, reflexo **R2** (por tela) e brilho **B2**
+(trilha do sol). É a combinação mais cara: os perfis de qualidade cortam o
+reflexo e a refração no MÉDIA/BAIXA. Etapas A1–A6 no
+[roadmap](../ROADMAP.md#água--visual-e-fluidez).
+
 ## Três direções de estilo (escolher uma)
 
 O mundo é "low poly pintado com luz de ilustração" ([estilo](estilo.md));
