@@ -27,7 +27,7 @@ import { alturaChao } from './sim/mapa/altura_jogo';
 import type { MapaGerado } from './sim/mapa/janela';
 import { RESOLUCAO_RELEVO, aguaFixaEm } from './sim/mapa/relevo';
 import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
-import type { EstiloAgua } from './estilo';
+import { ESTILO_PADRAO, type EstiloAgua } from './estilo';
 
 /** Profundidade abaixo da qual a célula conta como seca para o desenho. */
 export const LIMIAR_POCA = 0.002;
@@ -47,38 +47,22 @@ const luzAgua = {
   uAguaSol: { value: new THREE.Vector3(0.4, 0.8, 0.3) },
   uAguaCeu: { value: new THREE.Color('#8eabc1') },
   uAguaCamera: { value: new THREE.Vector3(0, 20, 10) },
-  // ESTILO NOVO (E6): 0 = a água de antes, idêntica; 1 = paleta nova. A cor
-  // do vértice está na reta rasa→funda da malha; cada material informa seus
-  // extremos antigos para recuperar a profundidade sem recompilar nem refazer
-  // malha na troca de estilo.
-  uAguaEstilo: { value: 0 },
-  uAguaRasa: { value: RASA.clone() },
-  uAguaFunda: { value: FUNDA.clone() },
-  uAguaEspuma: { value: new THREE.Color(0.62, 0.79, 0.83) },
-  uAguaEspumaForca: { value: 0.22 },
-  uAguaReflexo: { value: 1 },
+  // A cor do vértice codifica a profundidade na reta rasa→funda da malha;
+  // cada material informa os extremos próprios (poça ≠ lago).
+  uAguaRasa: { value: new THREE.Color(ESTILO_PADRAO.agua.rasa) },
+  uAguaFunda: { value: new THREE.Color(ESTILO_PADRAO.agua.funda) },
+  uAguaEspuma: { value: new THREE.Color(ESTILO_PADRAO.agua.espuma) },
+  uAguaEspumaForca: { value: ESTILO_PADRAO.agua.espumaForca },
+  uAguaReflexo: { value: ESTILO_PADRAO.agua.reflexo },
 };
 
-const ESPUMA_ANTIGA = new THREE.Color(0.62, 0.79, 0.83);
-let estiloAgua: EstiloAgua | null = null;
-let aguaNova = false;
-
-/** Números da água do estilo novo (`dados/estilo.json` → `agua`). */
+/** Paleta da água (`dados/estilo.json` → `agua`), compartilhada pelas poças, rios e lagos. */
 export function configurarEstiloAgua(e: EstiloAgua): void {
-  estiloAgua = e;
-  setEstiloAgua(aguaNova);
-}
-
-/** Liga a água do estilo novo (todas as poças, rios e lagos dividem). */
-export function setEstiloAgua(novo: boolean): void {
-  aguaNova = novo;
-  const e = novo ? estiloAgua : null;
-  luzAgua.uAguaEstilo.value = e ? 1 : 0;
-  luzAgua.uAguaRasa.value.set(e ? e.rasa : RASA);
-  luzAgua.uAguaFunda.value.set(e ? e.funda : FUNDA);
-  luzAgua.uAguaEspuma.value.set(e ? e.espuma : ESPUMA_ANTIGA);
-  luzAgua.uAguaEspumaForca.value = e ? e.espumaForca : 0.22;
-  luzAgua.uAguaReflexo.value = e ? e.reflexo : 1;
+  luzAgua.uAguaRasa.value.set(e.rasa);
+  luzAgua.uAguaFunda.value.set(e.funda);
+  luzAgua.uAguaEspuma.value.set(e.espuma);
+  luzAgua.uAguaEspumaForca.value = e.espumaForca;
+  luzAgua.uAguaReflexo.value = e.reflexo;
 }
 
 export function atualizarLuzDaAgua(
@@ -139,7 +123,6 @@ uniform vec3 uAguaLuz;
 uniform vec3 uAguaSol;
 uniform vec3 uAguaCeu;
 uniform vec3 uAguaCamera;
-uniform float uAguaEstilo;
 uniform vec3 uAguaRasaAntiga;
 uniform vec3 uAguaFundaAntiga;
 uniform vec3 uAguaRasa;
@@ -160,11 +143,11 @@ float aguaRuido(vec2 p) {
         `#include <color_fragment>
   {
     float cobertura = diffuseColor.a;
-    // Estilo novo: a profundidade sai da posição da cor na reta antiga e
-    // escolhe entre a rasa e a funda novas.
+    // A profundidade sai da posição da cor na reta codificada na malha e
+    // escolhe entre a cor rasa e a funda da paleta.
     vec3 eixoAgua = uAguaFundaAntiga - uAguaRasaAntiga;
     float profCor = clamp(dot(diffuseColor.rgb - uAguaRasaAntiga, eixoAgua) / max(1e-5, dot(eixoAgua, eixoAgua)), 0.0, 1.0);
-    diffuseColor.rgb = mix(diffuseColor.rgb, mix(uAguaRasa, uAguaFunda, profCor), uAguaEstilo);
+    diffuseColor.rgb = mix(uAguaRasa, uAguaFunda, profCor);
     float n = aguaRuido(vAguaXZ * 1.1) * 0.7 + aguaRuido(vAguaXZ * 2.9) * 0.3;
     float borda = smoothstep(0.06, 0.36, cobertura + (n - 0.5) * 0.24);
     // Brilho de contato com terra/pedra: acompanha o recorte, nunca vira

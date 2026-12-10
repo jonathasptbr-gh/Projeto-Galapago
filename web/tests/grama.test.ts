@@ -217,21 +217,22 @@ describe('grama — sombreamento artificial', () => {
     expect(beira).toBeLessThan(miolo);
   });
 
-  it('o shader tem AO vertical, AO por instância e contato no pé nas duas camadas', () => {
+  it('a lâmina pintada (E5) carrega base→ponta e AO por instância nas duas camadas', () => {
     const { malhaCartoes, malhaTufos } = gramaDaCena();
     const shCartao = compilar(malhaCartoes.material as THREE.Material);
     const shCerda = compilar(malhaTufos.material as THREE.Material);
 
     for (const sh of [shCartao, shCerda]) {
-      // AO vertical e contato no pé, exatamente a conta combinada.
-      expect(sh.fragmentShader).toContain('mix(0.50, 1.0, vUvY)');
-      expect(sh.fragmentShader).toContain('smoothstep(0.0, 0.12, vUvY)');
+      // A cor da lâmina sai inteira da função pintada (não há mais o caminho
+      // antigo de AO somado por cima, nem chave de estilo).
+      expect(sh.fragmentShader).toContain('corPintada');
+      expect(sh.fragmentShader).not.toContain('uEstiloChao');
       // AO por instância: hash da posição, faixa 0,86–1,0.
-      expect(sh.fragmentShader).toContain('0.86 + 0.14 * hashGrama');
       expect(sh.fragmentShader).toMatch(/float [a-zA-Z]+AOInst = 0\.86 \+ 0\.14 \* hashGrama/);
+      // Gradiente base escura → ponta clara pelos tons dos dados.
+      expect(sh.fragmentShader).toContain('uGramaBaseTom');
+      expect(sh.fragmentShader).toContain('uGramaPontaTom');
     }
-    // A cerda MANTÉM o gradiente de base que já existia e o reforça.
-    expect(shCerda.fragmentShader).toContain('(0.6 + 0.4 * vUvY)');
   });
 
   it('o chão escurece 10% onde há grama (sombra de contato do gramado)', () => {

@@ -9,8 +9,6 @@ export interface HudCallbacks {
   onCopy(): void;
   /** Apaga as crateras e aterros guardados (recarrega o jogo). */
   onApagarRelevo(): void;
-  /** Troca o visual entre o estilo novo e o antigo. */
-  onEstilo(): void;
   /** Perfil de qualidade: ALTA → MÉDIA → BAIXA. */
   onQualidade(): void;
 }
@@ -33,12 +31,10 @@ export class Hud {
   private readonly recordBtn = document.getElementById('record') as HTMLButtonElement;
   private readonly copyBtn = document.getElementById('copy') as HTMLButtonElement;
   private readonly relevoInfoEl = document.getElementById('relevoInfo');
-  private readonly estiloBtn = document.getElementById('estilo') as HTMLButtonElement | null;
   private readonly qualidadeBtn = document.getElementById('qualidade') as HTMLButtonElement | null;
 
   constructor(cb: HudCallbacks) {
     document.getElementById('relevoLimpar')?.addEventListener('click', cb.onApagarRelevo);
-    this.estiloBtn?.addEventListener('click', cb.onEstilo);
     this.qualidadeBtn?.addEventListener('click', cb.onQualidade);
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
     this.cameraBtn.addEventListener('click', cb.onCameraAuto);
@@ -62,12 +58,6 @@ export class Hud {
   /** Rótulo do perfil de qualidade (`ROTULO_QUALIDADE`). */
   setQualidade(rotulo: string): void {
     if (this.qualidadeBtn) this.qualidadeBtn.textContent = `QUALIDADE: ${rotulo}`;
-  }
-
-  setEstilo(novo: boolean): void {
-    if (!this.estiloBtn) return;
-    this.estiloBtn.textContent = `ESTILO: ${novo ? 'NOVO' : 'ANTIGO'}`;
-    this.estiloBtn.classList.toggle('on', novo);
   }
 
   setCameraAuto(on: boolean): void {

@@ -376,18 +376,13 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       float grama = smoothstep(0.25, 0.75, gramaBruta + (texture2D(tDetalhe, vChaoXZ * 0.045).r - 0.5) * 0.5);
       float faceUp = smoothstep(0.35, 0.75, normalize(vChaoNormal).y);
 
-      // Estilo novo (E5, estilo_chao.ts): manchas quente/fria largas e
-      // clareiras de terra na grama. No antigo, tinta 1 e terra 0.
-      float quenteChao = 0.5;
-      float terraChao = 0.0;
-      if (uEstiloChao > 0.0) {
-        quenteChao = estiloQuente(vChaoXZ);
-        terraChao = estiloTerra(vChaoXZ) * grama * faceUp * uChaoTerraForca;
-      }
+      // E5 (estilo_chao.ts): manchas quente/fria largas e clareiras de terra.
+      float quenteChao = estiloQuente(vChaoXZ);
+      float terraChao = estiloTerra(vChaoXZ) * grama * faceUp * uChaoTerraForca;
 
-      // 1) Detalhe: grão de vegetação multiplicando a cor do vértice. No
-      //    estilo novo só \`uChaoGrao\` dele fica (chão pintado, não granulado).
-      cor *= uDetalheBase + uDetalheForca * mix(0.5, grao, mix(1.0, uChaoGrao, uEstiloChao));
+      // 1) Detalhe: grão de vegetação multiplicando a cor do vértice; só
+      //    \`uChaoGrao\` dele fica (chão pintado, não granulado).
+      cor *= uDetalheBase + uDetalheForca * mix(0.5, grao, uChaoGrao);
       cor *= estiloTinta(quenteChao);
       cor = mix(cor, uChaoTerra * (0.85 + 0.30 * grao), terraChao);
 

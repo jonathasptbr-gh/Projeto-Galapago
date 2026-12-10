@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { configurarEstiloAgua, materialAguaRasa, setEstiloAgua } from '../src/agua_relevo_view';
+import { configurarEstiloAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import { ESTILO_PADRAO } from '../src/estilo';
 import { comSombraDeNuvens, criarNuvens } from '../src/nuvens';
 import { Ceu } from '../src/ceu_view';
@@ -11,9 +11,9 @@ import calendario from '../src/data/calendario.json';
 import { PALETA_AGUA_INTERIOR } from '../src/terreno_relevo_view';
 
 /**
- * ÁGUA E CÉU NO ESTILO NOVO (E6). Sem GPU: o patch roda sobre o fonte real do
- * Lambert e confere âncoras, ligação de uniforms e a troca de estilo por
- * valor (sem recompilar). A imagem e o FPS não são provados aqui.
+ * ÁGUA E CÉU (E6). Sem GPU: o patch roda sobre o fonte real do Lambert e
+ * confere âncoras e ligação de uniforms (sem recompilar). A imagem e o FPS
+ * não são provados aqui.
  */
 
 interface ShaderFalso {
@@ -36,32 +36,21 @@ function compilar(mat: THREE.Material): ShaderFalso {
 }
 
 describe('estilo E6 — água e céu', () => {
-  it('a água troca de paleta por uniform: antigo idêntico, novo com a cor dos dados', () => {
+  it('a água usa a paleta dos dados e a mesma em todos os materiais', () => {
     const s = compilar(materialAguaRasa());
     expect(s.fragmentShader).toContain('mix(uAguaRasa, uAguaFunda, profCor)');
     expect(s.fragmentShader).toContain('uAguaReflexo * diffuseColor.a');
     expect(s.fragmentShader).toContain('reflexoSol');
-    const u = s.uniforms;
-    setEstiloAgua(false);
+    expect(s.fragmentShader).not.toContain('uAguaEstilo');
     configurarEstiloAgua(ESTILO_PADRAO.agua);
-    expect(u.uAguaEstilo.value).toBe(0);
-    expect(u.uAguaEspumaForca.value).toBe(0.22);
-    expect(u.uAguaReflexo.value).toBe(1);
-    expect((u.uAguaRasa.value as THREE.Color).equals(u.uAguaRasaAntiga.value as THREE.Color)).toBe(true);
-    setEstiloAgua(true);
-    expect(u.uAguaEstilo.value).toBe(1);
+    const u = s.uniforms;
     expect((u.uAguaRasa.value as THREE.Color).getHexString()).toBe(ESTILO_PADRAO.agua.rasa.slice(1));
     expect((u.uAguaFunda.value as THREE.Color).getHexString()).toBe(ESTILO_PADRAO.agua.funda.slice(1));
+    expect((u.uAguaEspuma.value as THREE.Color).getHexString()).toBe(ESTILO_PADRAO.agua.espuma.slice(1));
     expect(u.uAguaEspumaForca.value).toBe(ESTILO_PADRAO.agua.espumaForca);
     expect(u.uAguaReflexo.value).toBe(ESTILO_PADRAO.agua.reflexo);
     // Um material novo divide os MESMOS uniforms (rio, lago e poças).
-    expect(compilar(materialAguaRasa()).uniforms.uAguaEstilo).toBe(u.uAguaEstilo);
-    setEstiloAgua(false);
-    expect(u.uAguaEstilo.value).toBe(0);
-    expect((u.uAguaEspuma.value as THREE.Color).toArray()).toEqual([0.62, 0.79, 0.83]);
-    expect(u.uAguaEspumaForca.value).toBe(0.22);
-    expect(u.uAguaReflexo.value).toBe(1);
-    expect((u.uAguaFunda.value as THREE.Color).equals(u.uAguaFundaAntiga.value as THREE.Color)).toBe(true);
+    expect(compilar(materialAguaRasa()).uniforms.uAguaRasa).toBe(u.uAguaRasa);
   });
 
   it('cada malha recupera a profundidade pela própria reta antiga (lago ≠ poça)', () => {
@@ -83,7 +72,7 @@ describe('estilo E6 — água e céu', () => {
     }
   });
 
-  it('céu, nuvens e névoa seguem a paleta; a volta ao antigo restaura o calendário', () => {
+  it('céu, nuvens e névoa seguem a paleta do estilo; a noite é a do calendário', () => {
     // Só a criação da textura radial pede canvas; nenhuma imagem é renderizada.
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
     try {
@@ -107,12 +96,8 @@ describe('estilo E6 — água e céu', () => {
       const atualizar = () => ceu.atualizar(tempo.estado(), clima, new THREE.Vector3());
       atualizar();
       const fog = scene.fog as THREE.Fog;
-      const corAntiga = fog.color.clone();
-      expect(corAntiga.equals(new THREE.Color(calendario.ceu.horizonte_dia))).toBe(true);
-      const distancias = [fog.near, fog.far];
-      ceu.setEstilo(true);
-      atualizar();
       expect(fog.color.equals(new THREE.Color(ESTILO_PADRAO.ceu.horizonteDia))).toBe(true);
+      const distancias = [fog.near, fog.far];
       expect((scene.background as THREE.Color).equals(fog.color)).toBe(true);
       expect((u.uZenite.value as THREE.Color).equals(new THREE.Color(ESTILO_PADRAO.ceu.zeniteDia))).toBe(true);
       expect([fog.near, fog.far]).toEqual(distancias);
@@ -123,22 +108,15 @@ describe('estilo E6 — água e céu', () => {
         .lerp(new THREE.Color(ESTILO_PADRAO.ceu.nubladoHorizonte), clima.nuvens * 0.65);
       expect(fog.color.equals(nublado)).toBe(true);
       expect(fog.far).toBeLessThan(distancias[1]);
-      const distanciasNeblina = [fog.near, fog.far];
-      ceu.setEstilo(false);
-      atualizar();
-      expect([fog.near, fog.far]).toEqual(distanciasNeblina);
       clima.nuvens = 0;
       clima.neblina = 0;
       atualizar();
-      expect(fog.color.equals(corAntiga)).toBe(true);
+      expect(fog.color.equals(new THREE.Color(ESTILO_PADRAO.ceu.horizonteDia))).toBe(true);
       expect([fog.near, fog.far]).toEqual(distancias);
-      // A paleta noturna do horizonte continua a do calendário nos dois estilos.
+      // A paleta noturna do horizonte continua a do calendário.
       tempo.pularPara({ hora: 0 });
       atualizar();
-      const noite = fog.color.clone();
-      ceu.setEstilo(true);
-      atualizar();
-      expect(fog.color.equals(noite)).toBe(true);
+      expect(fog.color.equals(new THREE.Color(calendario.ceu.horizonte_noite))).toBe(true);
       expect(domo.material.version).toBe(versao);
       expect(domo.material.uniforms).toBe(u);
     } finally {
@@ -146,9 +124,12 @@ describe('estilo E6 — água e céu', () => {
     }
   });
 
-  it('sombra da nuvem: tinta preta de partida (como era) e ligada no shader', () => {
+  it('sombra da nuvem: a tinta vem dos uniforms e entra no shader', () => {
     const nuvens = criarNuvens();
+    // O padrão do módulo é preto (1 - força × sombra); a cena pinta a tinta azulada.
     expect(nuvens.uNuvemTinta.value.getHex()).toBe(0);
+    nuvens.uNuvemTinta.value.set(ESTILO_PADRAO.ceu.nuvemSombra);
+    expect(nuvens.uNuvemTinta.value.getHexString()).toBe(ESTILO_PADRAO.ceu.nuvemSombra.slice(1));
     const mat = new THREE.MeshLambertMaterial();
     comSombraDeNuvens(mat, nuvens);
     const s = compilar(mat);

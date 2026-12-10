@@ -2,17 +2,12 @@
  * ESTILO VISUAL (E1 da adaptação, `docs/conceito/estilo.md`) — leitura pura
  * de `dados/estilo.json`, sem DOM nem `three`, para ser testada em Node.
  *
- * O jogo tem dois visuais enquanto a adaptação durar: o ANTIGO (como era até
- * 2026-12-09) e o NOVO (luz quente, sombra colorida e macia, luz envolvente,
+ * O visual do jogo: luz quente, sombra colorida e macia, luz envolvente,
  * gradação, bruma por profundidade e FXAA; na E2, feixes de luz, névoa baixa
- * e tilt-shift). A escolha vem, em ordem, de
- * `?estilo=novo|antigo` na URL, da chave salva nas opções e do `padrao` dos
- * dados. Só a aparência muda: nada daqui entra na simulação.
+ * e tilt-shift. Só a aparência: nada daqui entra na simulação.
  */
 
-export type NomeEstilo = 'novo' | 'antigo';
-
-/** Luz do cenário no estilo novo (substitui os números do calendário de dia). */
+/** Luz do cenário (substitui os números do calendário de dia). */
 export interface EstiloLuz {
   hemiCeuDia: string;
   hemiChaoDia: string;
@@ -36,7 +31,7 @@ export interface EstiloLuz {
   hemiChaoNublado: string;
 }
 
-/** Passe de tela cheia no estilo novo (`render.ts`). */
+/** Passe de tela cheia (`render.ts`). */
 export interface EstiloPos {
   exposicao: number;
   /** Ponto de branco do tone mapping (Reinhard estendido na luminância). */
@@ -63,7 +58,7 @@ export interface EstiloPos {
 }
 
 /**
- * Atmosfera do estilo novo (E2, `render.ts`): feixes de luz, névoa baixa e
+ * Atmosfera (E2, `render.ts`): feixes de luz, névoa baixa e
  * tilt-shift. Unidades de mundo salvo dito o contrário.
  */
 export interface EstiloAtmosfera {
@@ -123,7 +118,7 @@ export interface EstiloAtmosfera {
 }
 
 /**
- * Céu do estilo novo (E6, `ceu_view.ts`): cores de DIA do céu, que dão a cor
+ * Céu (E6, `ceu_view.ts`): cores de DIA do céu, que dão a cor
  * da névoa do cenário e do fundo e o reflexo do céu na água (a câmera
  * ortográfica não mostra a abóbada). Noite e crepúsculo seguem o calendário.
  */
@@ -138,7 +133,7 @@ export interface EstiloCeu {
   nuvemSombra: string;
 }
 
-/** Água do estilo novo (E6, `agua_relevo_view.ts`). */
+/** Água (E6, `agua_relevo_view.ts`). */
 export interface EstiloAgua {
   /** Cor da água rasa e da funda (a profundidade escolhe entre elas). */
   rasa: string;
@@ -195,7 +190,6 @@ export interface EstiloCriatura {
 }
 
 export interface ConfigEstilo {
-  padrao: NomeEstilo;
   luz: EstiloLuz;
   pos: EstiloPos;
   atmosfera: EstiloAtmosfera;
@@ -206,7 +200,6 @@ export interface ConfigEstilo {
 }
 
 export const ESTILO_PADRAO: ConfigEstilo = {
-  padrao: 'novo',
   luz: {
     hemiCeuDia: '#9ccfae',
     hemiChaoDia: '#4f6332',
@@ -345,7 +338,6 @@ export function lerEstilo(json: unknown): ConfigEstilo {
   const ag = obj(raiz.agua);
   const AG = ESTILO_PADRAO.agua;
   return {
-    padrao: raiz.padrao === 'antigo' ? 'antigo' : 'novo',
     luz: {
       hemiCeuDia: hex(l.hemi_ceu_dia, L.hemiCeuDia),
       hemiChaoDia: hex(l.hemi_chao_dia, L.hemiChaoDia),
@@ -471,15 +463,4 @@ export function feixesDoHorario(
   const fator = a.feixesMeioDia + (a.feixesDourado - a.feixesMeioDia) * dourado;
   const nevoa = a.nevoaMeioDia + (1 - a.nevoaMeioDia) * dourado;
   return { fator: fator * suave(-3, 0, elevacaoSol), dourado, nevoa };
-}
-
-/**
- * Estilo de partida: `?estilo=` na URL vence (capturas e comparação), depois
- * a escolha salva nas opções, depois o padrão dos dados.
- */
-export function estiloInicial(busca: string, salvo: string | null, padrao: NomeEstilo): NomeEstilo {
-  const daUrl = new URLSearchParams(busca).get('estilo');
-  if (daUrl === 'novo' || daUrl === 'antigo') return daUrl;
-  if (salvo === 'novo' || salvo === 'antigo') return salvo;
-  return padrao;
 }

@@ -3,7 +3,7 @@ import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import type { EstadoClima } from './sim/clima';
 import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from './estilo_chao';
-import { texturaCartao, texturaCartaoPintada } from './grama_textura';
+import { texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { ALTURA, LARGURA } from './sim/natureza';
 import {
@@ -352,22 +352,17 @@ varying float vQuente;
 ${GLSL_ESTILO_CHAO}`;
 
 /**
- * Estilo novo (E5): mancha quente/fria e clareira de terra lidas na BASE da
+ * E5: mancha quente/fria e clareira de terra lidas na BASE da
  * instância (uma vez por vértice, não por fragmento); a grama fica com
  * \`uGramaAltura\` da altura e some na clareira (a terra é pintada no chão
- * pela mesma função). No antigo \`uEstiloChao\` é 0 e nada muda.
+ * pela mesma função).
  */
-const ESTILO_VERTICE = (base: string): string => `vQuente = 0.5;
-      float estiloTerraInst = 0.0;
-      float estiloSome = 0.0;
-      if (uEstiloChao > 0.0) {
-        vQuente = estiloQuente(${base});
-        estiloTerraInst = estiloTerra(${base});
-        // Na clareira a grama RAREIA: o tufo some com chance = terra (hash da
-        // base) e o que fica encolhe. Miolo vazio, borda esparsa.
-        estiloSome = step(estiloHash(${base} * 1.37 + vec2(5.1, 9.7)), estiloTerraInst);
-      }
-      transformed.y *= mix(1.0, uGramaAltura, uEstiloChao) * (1.0 - estiloSome) * (1.0 - 0.5 * estiloTerraInst);
+const ESTILO_VERTICE = (base: string): string => `vQuente = estiloQuente(${base});
+      float estiloTerraInst = estiloTerra(${base});
+      // Na clareira a grama RAREIA: o tufo some com chance = terra (hash da
+      // base) e o que fica encolhe. Miolo vazio, borda esparsa.
+      float estiloSome = step(estiloHash(${base} * 1.37 + vec2(5.1, 9.7)), estiloTerraInst);
+      transformed.y *= uGramaAltura * (1.0 - estiloSome) * (1.0 - 0.5 * estiloTerraInst);
       transformed.xz *= 1.0 - estiloSome;`;
 
 /**
@@ -447,20 +442,12 @@ const COR_PINTADA = (hash: string, ao: string): string => `vec3 corPintada = mix
  * o grão do chão, a umidade e a neve na ponta.
  */
 const CARTAO_FRAGMENTO_CODIGO = `#include <color_fragment>
-      float cartaoGrao = texture2D(tDetalhe, vBase * 0.45).r;
       float cartaoHash = hashGrama(vBase);
       // AO POR INSTÂNCIA: um hash diferente do da cor (senão a lâmina mais
       // escura seria sempre a da mesma paleta), 0,86–1,0.
       float cartaoAOInst = 0.86 + 0.14 * hashGrama(vBase * 0.73 + vec2(11.3, 5.7));
-      // AO vertical (base 0,50 → ponta 1,0) + contato no pé: a textura já tem
-      // gradiente, este é o reforço do shader, que também vale para a cerda.
-      float cartaoAO = mix(0.50, 1.0, vUvY)
-        * cartaoAOInst
-        * mix(0.62, 1.0, smoothstep(0.0, 0.12, vUvY));
-      vec3 corCartao = mix(uGramaA, uGramaB, cartaoHash) * cartaoAO;
-      corCartao *= 0.86 + 0.28 * cartaoGrao;
       ${COR_PINTADA('cartaoHash', 'cartaoAOInst')}
-      corCartao = mix(corCartao, corPintada, uEstiloChao);
+      vec3 corCartao = corPintada;
       corCartao *= 1.0 - uGramaMolhado * vUmido;
       corCartao = mix(
         corCartao,
@@ -507,7 +494,7 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       vBase = gramaMundo.xz;
       vUvY = uv.y;
       // E5: a cerda alarga (lâmina larga de pincel) antes do vento e da pegada.
-      transformed.xz *= mix(1.0, uGramaLargura, uEstiloChao);
+      transformed.xz *= uGramaLargura;
       ${ESTILO_VERTICE('gramaMundo.xz')}
 
       vec2 gramaUv = (gramaMundo.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001));
@@ -569,21 +556,11 @@ ${GLSL_ESTILO_CHAO}`;
  * enterrado na neve, não pintado de branco.
  */
 const GRAMA_FRAGMENTO_CODIGO = `#include <color_fragment>
-      // O grão do chão (a MESMA textura de detalhe) quebra a cor chapada.
-      float gramaGrao = texture2D(tDetalhe, vBase * 0.45).r;
       float gramaHash = hashGrama(vBase);
       // AO por instância: tufos vizinhos não têm a mesma luz (0,86–1,0).
       float gramaAOInst = 0.86 + 0.14 * hashGrama(vBase * 0.73 + vec2(11.3, 5.7));
-      // O gradiente de base (0,6 + 0,4·uv.y) fica e é REFORÇADO pelo AO
-      // vertical e pelo contato no pé — é o volume do tufo de perto.
-      float gramaAO = (0.6 + 0.4 * vUvY)
-        * mix(0.50, 1.0, vUvY)
-        * gramaAOInst
-        * mix(0.62, 1.0, smoothstep(0.0, 0.12, vUvY));
-      vec3 corGrama = mix(uGramaA, uGramaB, gramaHash) * gramaAO;
-      corGrama *= 0.86 + 0.28 * gramaGrao;
       ${COR_PINTADA('gramaHash', 'gramaAOInst')}
-      corGrama = mix(corGrama, corPintada, uEstiloChao);
+      vec3 corGrama = corPintada;
       corGrama *= 1.0 - uGramaMolhado * vUmido;
       corGrama = mix(
         corGrama,
@@ -742,11 +719,6 @@ export interface SistemaGrama {
   atualizar(estacao: number, clima: EstadoClima | null): void;
   /** A textura R8 da máscara de grama (o chão a lê em `tMascaraGrama`). */
   mascara(bytes: Uint8Array, largura: number, altura: number): THREE.DataTexture;
-  /**
-   * Estilo novo (E5): liga o chão e a grama pintados — `uEstiloChao`, que é o
-   * MESMO uniform do chão — e troca a arte do cartão. Só uniform e textura.
-   */
-  setEstilo(novo: boolean): void;
   /** Números da lâmina pintada (`dados/estilo.json` → `chao`). */
   configurarEstilo(c: EstiloChao): void;
 }
@@ -805,8 +777,7 @@ export function criarSistemaGrama(
     // E8: fração do matiz pintado na estação atual (`grama_matiz_estacao`).
     uGramaMatiz: { value: 1 },
   };
-  // As manchas e as clareiras são do CHÃO (mesmo objeto): piso e lâmina
-  // concordam e a troca de estilo é um uniform só.
+  // As manchas e as clareiras são do CHÃO (mesmo objeto): piso e lâmina concordam.
   const estiloReserva = uniformsEstiloChao();
   for (const nome of NOMES_ESTILO_CHAO) uniforms[nome] = chao[nome] ?? estiloReserva[nome];
   let matizEstacao: readonly number[] = [1, 1, 1, 1];
@@ -855,12 +826,9 @@ export function criarSistemaGrama(
 
   // CARPETE: material texturizado, com `alphaTest` (sem `transparent`: nada de
   // ordenar 52 mil instâncias por quadro) e normal imposta no fragmento.
-  // Duas artes do cartão: a antiga e a pintada (E5, lâminas largas). Trocar o
-  // `map` por outra textura do mesmo formato não recompila o programa.
-  const texCartaoAntiga = texturaDoCartao(texturaCartao());
   const texCartaoPintada = texturaDoCartao(texturaCartaoPintada());
   const matCartao = new THREE.MeshLambertMaterial({
-    map: texCartaoAntiga,
+    map: texCartaoPintada,
     alphaTest: 0.3,
     side: THREE.DoubleSide,
   });
@@ -1048,18 +1016,12 @@ export function criarSistemaGrama(
     };
   };
 
-  const setEstilo = (novo: boolean): void => {
-    uniforms.uEstiloChao.value = novo ? 1 : 0;
-    matCartao.map = novo ? texCartaoPintada : texCartaoAntiga;
-  };
-
   return {
     uniforms,
     criar,
     malhas,
     atualizar,
     mascara: (bytes, largura, altura) => texturaMascara(bytes, largura, altura),
-    setEstilo,
     configurarEstilo,
   };
 }

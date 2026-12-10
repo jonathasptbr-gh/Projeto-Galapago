@@ -22,7 +22,7 @@ No **estilo novo** (E6), a água rasa é turquesa e a funda azul, com margem
 clara e reflexo do céu mais discreto; os números vêm de
 [`estilo.json`](../../dados/estilo.json). A chave troca uniforms, sem refazer
 malha nem mudar nível, cobertura ou travessia; o antigo mantém a paleta de
-cada tipo de água. Veja o [guia de arte](arte.md#estilo-novo-e-antigo).
+cada tipo de água. Veja o [guia de arte](arte.md#o-visual-do-jogo).
 
 **Por fazer:** pântano mais comum, andar lento e neblina baixa; vegetação
 palustre F3 ([roadmap](../ROADMAP.md)). Não confundir o campo local vivo com

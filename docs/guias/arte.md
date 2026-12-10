@@ -9,26 +9,24 @@ Clipes são escolhidos em [`main.ts`](../../web/src/main.ts) e
 [`world_gen.ts`](../../web/src/world_gen.ts); regras de jogo não dependem de
 ossos clipes ou malhas.
 
-O visual está em adaptação para o [estilo-alvo](../conceito/estilo.md)
-(low poly pintado, luz de ilustração), em etapas no
+O visual segue o [estilo-alvo](../conceito/estilo.md) (low poly
+pintado, luz de ilustração), fechado na E8 do
 [roadmap](../ROADMAP.md#estilo-visual).
 
-## Estilo novo e antigo
+## O visual do jogo
 
-O botão **ESTILO: NOVO/ANTIGO** nas opções troca o visual na hora, sem
-recarregar nem recompilar materiais; a escolha fica salva no aparelho e
-`?estilo=novo|antigo` na URL vence (capturas). "Antigo" é o visual de antes,
-idêntico. Os números do novo estão em
-[`dados/estilo.json`](../../dados/estilo.json) (cópia em `web/src/data/`,
-lida por [`estilo.ts`](../../web/src/estilo.ts)). Hoje (E1–E7) o novo muda
-luz, cor, sombra, atmosfera, as copas das árvores, o chão da mata
-(samambaia, pedra, tronco caído), o chão e a grama, a água, o céu e o material
-da criatura:
+Os números do visual estão em [`dados/estilo.json`](../../dados/estilo.json)
+(cópia em `web/src/data/`, lida por
+[`estilo.ts`](../../web/src/estilo.ts)). Não há mais chave "Estilo:
+novo/antigo": essas são as cores, a luz e os passes do jogo. O que se escolhe
+nas opções é o **perfil de qualidade** (abaixo). O visual muda luz, cor,
+sombra, atmosfera, as copas das árvores, o chão da mata (samambaia, pedra,
+tronco caído), o chão e a grama, a água, o céu e o material da criatura:
 
 - **Luz** ([`ceu_view.ts`](../../web/src/ceu_view.ts)): de dia, hemisférica
   verde-clara no lugar do marrom escuro e sol mais quente. Parte da luz do
   luminar vira **luz envolvente** — uma hemisférica alinhada ao sol, sempre
-  na cena (intensidade 0 no antigo) — que suaviza o terminador e tinge o lado
+  na cena — que suaviza o terminador e tinge o lado
   de costas de verde-azulado. Sombra com filtro PCF maior (mais macia).
   A luz noturna e do crepúsculo segue o calendário.
 - **Passe de tela** ([`render.ts`](../../web/src/render.ts)): FXAA leve
@@ -60,13 +58,15 @@ da criatura:
   hora do feixe: cheia na hora dourada; com sol alto e à noite fica em
   `nevoa_meio_dia` da força. Desde a E6, a neblina do clima pode engrossá-la
   até `nevoa_clima` da força cheia, sem mudar as regras do clima. O passe em
-  meia resolução só roda no estilo novo e quando há feixe ou tilt-shift.
+  meia resolução só roda quando há feixe ou tilt-shift.
 - **Árvores** (E3): copas em cartões de folha com normais esféricas, de
   [`flora_estilo.json`](../../web/public/data/flora_estilo.json); veja o
   [guia da flora](flora.md#reproduzir-a-arte).
 - **Samambaia, pedra, tronco caído** (E4): refeitos por gerador, low poly
   com chanfro, cor pintada por vértice (base escura, topo claro, musgo) e
-  sombreamento macio entre facetas; mesmo asset e mesma troca das copas.
+  sombreamento macio entre facetas; mesmo asset e mesmas malhas das copas
+  (a arte pintada de `flora_estilo.json` entra quando chega; até lá, ou se
+  ela falhar, a mata-base segura a cena).
 - **Chão e grama** (E5, `chao` nos dados,
   [`estilo_chao.ts`](../../web/src/estilo_chao.ts)): o chão perde a maior
   parte do grão fino; chão e grama ganham manchas largas quente/fria pela
@@ -75,9 +75,9 @@ da criatura:
   baixa (a samambaia aparece); a cerda alarga e o cartão do carpete troca de
   arte para pinceladas largas (`texturaCartaoPintada` em
   [`grama_textura.ts`](../../web/src/grama_textura.ts)). Clareiras de terra
-  raras: a grama rareia até sumir e o chão é pintado de terra. Tudo é uniform
-  (`uEstiloChao`, que o chão e a grama dividem) e troca de `map`: a chave não
-  recompila.
+  raras: a grama rareia até sumir e o chão é pintado de terra. Chão e grama
+  dividem os mesmos uniforms (`NOMES_ESTILO_CHAO`), então piso e lâmina
+  concordam; o cartão do carpete já nasce com a arte pintada.
 - **Água e céu** (E6, `agua` e `ceu` nos dados): rios, lagos e poças
   trocam o azul antigo por turquesa raso e azul profundo, com margem clara e
   reflexo do céu mais discreto. A profundidade é recuperada da cor gravada na
@@ -87,9 +87,7 @@ da criatura:
   névoa do cenário, o fundo e o reflexo da água acompanham esse horizonte.
   Na câmera ortográfica do jogo a abóbada não aparece diretamente.
   A sombra das nuvens usa tinta azul-acinzentada em vez de preto, mantendo
-  máscara e vento. A chave só muda valores de uniforms/paleta; no antigo
-  voltam as cores, a margem e o reflexo históricos. Céu noturno e crepúsculo
-  mantêm as cores do calendário.
+  máscara e vento. Céu noturno e crepúsculo mantêm as cores do calendário.
 - **Criatura** (E7, `criatura` nos dados,
   [`criatura_estilo.ts`](../../web/src/criatura_estilo.ts)): só os materiais do
   pelo (`Main` e `Main_Light`) recebem paleta azul-acinzentada/creme e manchas
@@ -97,20 +95,46 @@ da criatura:
   O GLB já é low poly e não tem texturas: não há textura nova, contorno,
   luz em faixas nem passe extra. O pelo fica fosco e não metálico, ainda
   iluminado pelo sol/luar e pelas sombras da cena. Olhos e nariz preservam
-  materiais e brilho originais. A chave só muda um uniform: no antigo voltam
-  albedo e resposta PBR históricos. Modelo, normais, escala, ossos, clipes,
+  materiais e brilho originais. Modelo, normais, escala, ossos, clipes,
   movimento e regras permanecem iguais.
 - **Estados** (E8): noite, chuva, neve, outono, fogo e pântano foram
-  conferidos lado a lado com o antigo. Com céu fechado (chuva, neve,
+  conferidos lado a lado. Com céu fechado (chuva, neve,
   nublado) a hemisférica de dia vai de verde a `luz.hemi_*_nublado`, a
   saturação a `pos.saturacao_nublado` e a tinta das sombras a
   `pos.forca_sombra_nublado` — sem isso a neve e o pelo ficavam verdes. No
   outono e no inverno a lâmina recebe só parte do matiz pintado
-  (`chao.grama_matiz_estacao`), para a cor da estação aparecer. Tudo é
-  uniform: nenhum programa novo. Noite, fogo e pântano não pediram ajuste.
+  (`chao.grama_matiz_estacao`), para a cor da estação aparecer. Noite, fogo e
+  pântano não pediram ajuste.
+- **Sombra do sub-bosque** (E8): samambaia, arbusto, rocha, tronco caído e os
+  escombros de cratera entram no mapa de sombra (`sombra: true` em
+  [`flora_detalhada.ts`](../../web/src/flora_detalhada.ts)). Custa ~153
+  chamadas de desenho e ~68 mil triângulos a mais no passe de sombra, sem
+  programa novo. O vento continua movendo a malha no desenho, mas a sombra
+  projetada é a da pose de repouso — vale para copas e troncos também.
 - Os efeitos encadeados nos materiais (vento, neve, estação, oclusão, sombra
   de nuvem) continuam por cima: a neve, a umidade e a pegada pintam sobre o
   chão e a grama pintados.
+
+### Perfis de qualidade
+
+O botão **QUALIDADE: ALTA / MÉDIA / BAIXA** nas opções troca o perfil na hora,
+sem recarregar; a escolha fica salva no aparelho e `?qualidade=alta|media|baixa`
+na URL vence (capturas). Os perfis estão em
+[`qualidade.ts`](../../web/src/qualidade.ts) e só mexem em uniform,
+resolução e tamanho do mapa de sombra — nenhum material é recriado:
+
+| | ALTA (padrão) | MÉDIA | BAIXA |
+|---|---|---|---|
+| resolução | 2× | 1,5× | 1× |
+| feixes de luz | sim | não | não |
+| tilt-shift | sim | não | não |
+| mapa de sombra | 4096 | 2048 | 2048 |
+| FXAA | sim | sim | não |
+| partículas (chuva, neve, folhas) | cheias | cheias | reduzidas (`escala_baixa`) |
+
+O passe em meia resolução é pré-compilado no boot (`Pipeline.aquecer`), então
+voltar para ALTA no meio do jogo não compila programa novo. FPS real só se
+mede no aparelho: Opções → COPIAR REGISTRO com o perfil ligado e desligado.
 
 ## Modelo 3D pronto
 

@@ -40,25 +40,20 @@ describe('E7 — material pintado da criatura', () => {
       return { mesh, geo: mesh.geometry, atributos: { ...mesh.geometry.attributes }, skeleton: mesh.skeleton,
         mat, json: mat.toJSON(), hook: mat.onBeforeCompile, version: mat.version };
     });
-    const e = criarEstiloCriatura(gltf.scene, ESTILO_PADRAO.criatura);
+    criarEstiloCriatura(gltf.scene, ESTILO_PADRAO.criatura);
     const corpo = fotos.filter(f => ['Main', 'Main_Light'].includes(f.mat.name));
     const shaders = corpo.map(f => compilar(f.mat));
     const versoes = corpo.map(f => f.mat.version);
     const chaves = corpo.map(f => f.mat.customProgramCacheKey());
-    expect(shaders[0].uniforms.uCriaturaEstilo).toBe(shaders[1].uniforms.uCriaturaEstilo);
-    expect(shaders[0].uniforms.uCriaturaEstilo.value).toBe(0);
+    // O pelo pintado é o visual do jogo: um só conjunto de uniforms, sempre ativo.
+    expect(shaders[0].uniforms.uCriaturaEscuro).toBe(shaders[1].uniforms.uCriaturaEscuro);
     // Limites comuns no bind Z-up do asset, não o bbox Y-up da pose animada.
     const bounds = new THREE.Box3();
     for (const f of corpo) bounds.union(f.geo.boundingBox!);
     expect(shaders[0].uniforms.uCriaturaMin.value).toEqual(bounds.min);
     expect(shaders[0].uniforms.uCriaturaInvTam.value.z).toBeCloseTo(1 / (bounds.max.z - bounds.min.z));
-    for (let i = 0; i < 4; i++) {
-      e.setEstilo(true);
-      expect(shaders[0].uniforms.uCriaturaEstilo.value).toBe(1);
-      expect(shaders[0].uniforms.uCriaturaEscuro.value.getHexString()).toBe(fonte.criatura.escuro.slice(1));
-      e.setEstilo(false);
-      expect(shaders[1].uniforms.uCriaturaEstilo.value).toBe(0);
-    }
+    expect(shaders[0].uniforms.uCriaturaEscuro.value.getHexString()).toBe(fonte.criatura.escuro.slice(1));
+    expect(shaders[0].uniforms.uCriaturaClaro.value.getHexString()).toBe(fonte.criatura.claro.slice(1));
     expect(corpo.map(f => f.mat.version)).toEqual(versoes);
     expect(corpo.map(f => f.mat.customProgramCacheKey())).toEqual(chaves);
     for (const f of fotos) {
@@ -79,8 +74,9 @@ describe('E7 — material pintado da criatura', () => {
     for (const s of shaders) {
       expect(s.vertexShader).toContain('(position - uCriaturaMin) * uCriaturaInvTam');
       expect(s.vertexShader).toContain('#include <skinning_vertex>');
-      expect(s.fragmentShader).toContain('if (uCriaturaEstilo > 0.5)');
-      expect(s.fragmentShader).toContain('metalnessFactor *= 1.0 - uCriaturaEstilo');
+      expect(s.fragmentShader).toContain('diffuseColor.rgb = mix(uCriaturaEscuro, uCriaturaClaro, massa)');
+      expect(s.fragmentShader).toContain('roughnessFactor = uCriaturaRugosidade');
+      expect(s.fragmentShader).not.toContain('uCriaturaEstilo');
       expect(s.fragmentShader).toContain('#include <lights_fragment_begin>');
       expect(s.fragmentShader).toContain('#include <fog_fragment>');
       expect(s.fragmentShader).not.toContain('floor('); // cor contínua, não toon em faixas
@@ -98,14 +94,12 @@ describe('E7 — material pintado da criatura', () => {
     const root = new THREE.Group();
     const geo = new THREE.BoxGeometry();
     root.add(new THREE.Mesh(geo, [mat, mat]), new THREE.Mesh(geo, mat));
-    const e = criarEstiloCriatura(root, ESTILO_PADRAO.criatura);
+    criarEstiloCriatura(root, ESTILO_PADRAO.criatura);
     const s = compilar(mat);
     expect(antes).toHaveBeenCalledTimes(1);
     expect(s.uniforms.uAntes.value).toBe(7);
-    expect(s.fragmentShader.match(/uniform float uCriaturaEstilo;/g)).toHaveLength(1);
+    expect(s.uniforms.uCriaturaEscuro.value.getHexString()).toBe(ESTILO_PADRAO.criatura.escuro.slice(1));
     expect(mat.customProgramCacheKey()).toBe('patch-anterior|criatura-pintada-e7');
-    e.setEstilo(true);
-    expect(s.uniforms.uCriaturaEstilo.value).toBe(1);
     geo.dispose(); mat.dispose();
   });
 });

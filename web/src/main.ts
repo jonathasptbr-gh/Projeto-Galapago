@@ -83,7 +83,7 @@ import climaJson from './data/clima.json';
 import particulasJson from './data/particulas.json';
 import terrenosJson from './data/terrenos.json';
 import estiloJson from './data/estilo.json';
-import { estiloInicial, feixesDoHorario, lerEstilo } from './estilo';
+import { feixesDoHorario, lerEstilo } from './estilo';
 import { PERFIS, ROTULO_QUALIDADE, proximaQualidade, qualidadeInicial, type NomeQualidade } from './qualidade';
 
 const FIXED = 1 / 60;
@@ -114,22 +114,19 @@ const hud = new Hud({
   onRecord: () => gravarDados(),
   onCopy: () => copiarRegistro(),
   onApagarRelevo: () => apagarEdicoesRelevo(),
-  onEstilo: () => toggleEstilo(),
   onQualidade: () => cicloQualidade(),
 });
 pipeline.setOutline(false);
 
 /**
- * ESTILO VISUAL (adaptação E1–E8, `docs/conceito/estilo.md`): "novo" ou
- * "antigo" nas opções, salvo no aparelho; `?estilo=` na URL vence (capturas).
+ * ESTILO VISUAL (adaptação E1–E8, `docs/conceito/estilo.md`): os números de
+ * `dados/estilo.json`. A escolha novo/antigo saiu na E8; o item que ela
+ * guardava no aparelho é apagado uma vez aqui.
  */
 const ESTILO = lerEstilo(estiloJson);
-let estiloNovo =
-  estiloInicial(location.search, localStorage.getItem('galapago-estilo'), ESTILO.padrao) === 'novo';
+localStorage.removeItem('galapago-estilo');
 pipeline.configurarEstilo(ESTILO.pos);
 pipeline.configurarAtmosfera(ESTILO.atmosfera);
-pipeline.setEstilo(estiloNovo);
-hud.setEstilo(estiloNovo);
 
 /**
  * PERFIL DE QUALIDADE (`qualidade.ts`): ALTA/MÉDIA/BAIXA nas opções, salvo no
@@ -139,6 +136,8 @@ hud.setEstilo(estiloNovo);
 let qualidade: NomeQualidade = qualidadeInicial(location.search, localStorage.getItem('galapago-qualidade'));
 pipeline.dpr = PERFIS[qualidade].dpr;
 pipeline.setQualidade(PERFIS[qualidade].feixes, PERFIS[qualidade].tiltShift, PERFIS[qualidade].fxaa);
+// Um programa extra só no boot, em qualquer perfil: voltar para ALTA não compila nada.
+pipeline.aquecer();
 hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
 
 let world: World | null = null;
@@ -1016,16 +1015,7 @@ function cicloQualidade(): void {
   aplicarQualidade();
 }
 
-function toggleEstilo(): void {
-  estiloNovo = !estiloNovo;
-  localStorage.setItem('galapago-estilo', estiloNovo ? 'novo' : 'antigo');
-  pipeline.setEstilo(estiloNovo);
-  ceu?.setEstilo(estiloNovo);
-  cenaJanela?.setEstiloCena(estiloNovo);
-  hud.setEstilo(estiloNovo);
-}
-
-/** Sol na tela (estilo novo): reutilizado, sem alocar por quadro. */
+/** Sol na tela (passe do estilo): reutilizado, sem alocar por quadro. */
 const solTela = new THREE.Vector3();
 const quadroEstilo: QuadroEstilo = {
   distanciaFoco: 0,
@@ -1047,7 +1037,7 @@ const quadroEstilo: QuadroEstilo = {
 const corFeixeLua = new THREE.Color();
 
 function atualizarEstiloDoQuadro(): void {
-  if (!estiloNovo || !ceu || !world) return;
+  if (!ceu || !world) return;
   solTela.copy(world.sunDir).transformDirection(rig.camera.matrixWorldInverse);
   const lado = Math.hypot(solTela.x, solTela.y);
   const k = lado > 1e-4 ? Math.min(1, lado * 1.5) / lado : 0;
@@ -1643,8 +1633,6 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   clima = new Clima(climaJson as never);
   opcoesClima = opcoesDeForcar(climaJson as never);
   ceu = new Ceu(scene, world, calendarioJson as never, world.nuvens, ESTILO.luz, ESTILO.ceu);
-  ceu.setEstilo(estiloNovo);
-  cenaJanela?.setEstiloCena(estiloNovo);
   particulas = new Particulas(scene, particulasJson as never);
   if (copas) particulas.definirCopas(copas);
   particulas.definirModo(modoParticulas);

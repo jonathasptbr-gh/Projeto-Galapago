@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fonte from '../../dados/estilo.json';
 import copia from '../src/data/estilo.json';
-import { ESTILO_PADRAO, estiloInicial, feixesDoHorario, lerEstilo } from '../src/estilo';
+import { ESTILO_PADRAO, feixesDoHorario, lerEstilo } from '../src/estilo';
 
 describe('estilo visual (E1–E2)', () => {
   it('dados/estilo.json é igual à cópia do web e lê sem cair no padrão', () => {
@@ -44,8 +44,7 @@ describe('estilo visual (E1–E2)', () => {
   });
 
   it('valor ausente ou inválido cai no padrão; número fora da faixa é grampeado', () => {
-    const cfg = lerEstilo({ padrao: 'x', luz: { cor_sol: 'amarelo', envolve: 9 }, pos: { fxaa: 'sim', saturacao: -1 } });
-    expect(cfg.padrao).toBe('novo');
+    const cfg = lerEstilo({ luz: { cor_sol: 'amarelo', envolve: 9 }, pos: { fxaa: 'sim', saturacao: -1 } });
     expect(cfg.luz.corSol).toBe(ESTILO_PADRAO.luz.corSol);
     expect(cfg.luz.envolve).toBe(0.6);
     expect(cfg.pos.fxaa).toBe(true);
@@ -74,10 +73,9 @@ describe('estilo visual (E1–E2)', () => {
     expect(feixesDoHorario(-20, a).nevoa).toBeCloseTo(a.nevoaMeioDia);
   });
 
-  it('URL vence a escolha salva, que vence o padrão', () => {
-    expect(estiloInicial('?estilo=antigo', 'novo', 'novo')).toBe('antigo');
-    expect(estiloInicial('?semente=42', 'antigo', 'novo')).toBe('antigo');
-    expect(estiloInicial('', null, 'novo')).toBe('novo');
-    expect(estiloInicial('?estilo=roxo', 'lixo', 'antigo')).toBe('antigo');
+  it('o visual não tem mais chave: só os números dos dados', () => {
+    const cfg = lerEstilo({ padrao: 'antigo' });
+    expect(cfg).toEqual(ESTILO_PADRAO);
+    expect('padrao' in cfg).toBe(false);
   });
 });

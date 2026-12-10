@@ -58,27 +58,21 @@ function cobertura(dados: Uint8Array): number {
 }
 
 describe('estilo E5 — chão e grama pintados', () => {
-  it('chão e grama dividem os MESMOS uniforms do estilo, desligado de partida', () => {
+  it('chão e grama dividem os MESMOS uniforms do estilo', () => {
     const { chao, sistema } = cena();
     for (const nome of NOMES_ESTILO_CHAO) expect(sistema.uniforms[nome]).toBe(chao.uniforms[nome]);
-    expect(chao.uniforms.uEstiloChao.value).toBe(0);
+    expect(chao.uniforms.uChaoMancha.value).toBe(ESTILO_PADRAO.chao.mancha);
+    expect(chao.uniforms.uChaoTerraForca.value).toBe(ESTILO_PADRAO.chao.terraForca);
   });
 
-  it('setEstilo liga o uniform e troca a arte do cartão; volta igual', () => {
-    const { chao, sistema, malhas } = cena();
+  it('o cartão do carpete nasce com a arte pintada (E5), sem troca em tempo de jogo', () => {
+    const { malhas } = cena();
     const mat = malhas.camadas.cartoes[0].material as THREE.MeshLambertMaterial;
-    const antiga = mat.map;
-    const chave = mat.customProgramCacheKey();
-    sistema.setEstilo(true);
-    expect(chao.uniforms.uEstiloChao.value).toBe(1);
-    expect(mat.map).not.toBe(antiga);
-    const largura = (t: THREE.Texture | null) => (t?.image as { width: number } | undefined)?.width;
-    expect(largura(mat.map)).toBe(largura(antiga));
-    // Mesmo programa: a troca não recompila.
-    expect(mat.customProgramCacheKey()).toBe(chave);
-    sistema.setEstilo(false);
-    expect(chao.uniforms.uEstiloChao.value).toBe(0);
-    expect(mat.map).toBe(antiga);
+    const pintada = texturaCartaoPintada();
+    expect(mat.map).not.toBeNull();
+    expect((mat.map!.image as { width: number }).width).toBe(pintada.lado);
+    // 7 pinceladas largas, não as 12 lâminas finas da arte-base.
+    expect(laminasDoCartaoPintado().length).toBeLessThan(laminasDoCartao().length);
   });
 
   it('estados (E8): o matiz pintado da lâmina segue a estação sem recompilar', () => {
@@ -105,7 +99,7 @@ describe('estilo E5 — chão e grama pintados', () => {
       expect(sh.fragmentShader).toContain('corPintada');
       expect(sh.fragmentShader.split('#include <color_fragment>').length - 1).toBe(1);
       expect(sh.vertexShader.split('#include <begin_vertex>').length - 1).toBe(1);
-      expect(sh.uniforms.uEstiloChao).toBeDefined();
+      expect(sh.uniforms.uChaoMancha).toBeDefined()
     }
     expect(cerda.vertexShader).toContain('uGramaLargura');
     expect(chao.fragmentShader).toContain('estiloTerra(vChaoXZ)');

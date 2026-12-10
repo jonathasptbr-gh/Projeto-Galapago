@@ -14,23 +14,21 @@
 
 ## Estilo visual
 
-Adaptação estética pedida pelo operador em 2026-12-09 ([conceito](conceito/estilo.md)).
-Só aparência: mundo, simulação, câmera e mecânicas ficam iguais. A chave
-"Estilo: novo/antigo" fica nas opções até a E8. Ordem: E0 → E1 → E2; E3–E6
-podem trocar de ordem. Os itens 2–4 da Fase 1 entram já neste estilo, depois
-de E3/E4.
+Adaptação estética pedida pelo operador em 2026-12-09 ([conceito](conceito/estilo.md)),
+concluída na E8. Só aparência: mundo, simulação, câmera e mecânicas ficaram
+iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 
 | # | etapa | o que entrega | decisão do operador |
 |---|-------|---------------|---------------------|
 | E0 | ~~**Registro**~~ feito | conceito, este bloco, guia de arte apontando | ordem no roadmap; versionar a imagem-alvo? |
-| E1 | ~~**Luz, cor, sombra**~~ feito | tone mapping suave, gradação, sombra colorida e macia, luz envolvente, bruma por profundidade, FXAA, paleta em `dados/estilo.json`, chave novo/antigo | aprovar paleta e contraste |
+| E1 | ~~**Luz, cor, sombra**~~ feito | tone mapping suave, gradação, sombra colorida e macia, luz envolvente, bruma por profundidade, FXAA, paleta em `dados/estilo.json` | aprovar paleta e contraste |
 | E2 | ~~**Feixes + tilt-shift**~~ feito | feixes guiados pelo sol (somem com chuva/noite), discretos com sol alto e fortes na hora dourada (amarelo no nascer, vermelho no pôr), névoa baixa, desfoque leve por profundidade | intensidade |
 | E3 | ~~**Árvores**~~ feito | normais esféricas nas copas, cartões de folha nos geradores da oficina | — |
 | E4 | ~~**Samambaia, pedra, tronco**~~ feito | geradores novos no lugar da cena histórica (samambaia, rocha, tronco caído); cor por vértice, normais suaves, chanfro | — |
 | E5 | ~~**Chão e grama**~~ feito | grama pintada (lâminas largas, base escura → ponta clara, quente/frio, terra) no sistema atual; ao final, feixes de luz iluminando folhas, arbustos e grama (hoje só o ar) | — |
 | E6 | ~~**Água e céu**~~ feito | água, céu, nuvens e neblina na paleta nova | — |
 | E7 | ~~**Criatura**~~ feito | pelo pintado por material no `Lobo.glb`, fosco, com massas quentes/frias; olhos, nariz e modelo preservados | troca de modelo = decisão + gasto |
-| E8 | **Estados e fechamento** | noite, chuva, neve, outono, fogo, pântano no estilo; perfis de qualidade; retirar a chave antiga | aprovar retirada do visual antigo |
+| E8 | ~~**Estados e fechamento**~~ feito | noite, chuva, neve, outono, fogo, pântano conferidos; sombra do sub-bosque ligada; perfis de qualidade ALTA/MÉDIA/BAIXA; chave e código do visual antigo retirados | aprovado em 2026-12-10 |
 
 ---
 
@@ -113,9 +111,10 @@ de E3/E4.
 
 ## Feito
 
-- 2026-12-10 — estilo E5: no estilo novo o [chão e a grama](guias/arte.md#estilo-novo-e-antigo) ficam pintados (manchas quente/fria, lâmina de base escura e ponta clara, cartão de pinceladas largas, grama mais baixa, clareiras de terra) e o feixe acende a superfície embaixo dele; o antigo fica idêntico.
+- 2026-12-10 — estilo E8 (fim): [perfis de qualidade](guias/arte.md#perfis-de-qualidade) ALTA/MÉDIA/BAIXA nas opções (resolução, feixes, tilt-shift, mapa de sombra, FXAA e partículas), sombra do sub-bosque ligada (samambaia, arbusto, rocha, tronco caído, escombros) e retirada da chave "Estilo: novo/antigo" com todo o código do visual antigo; os estados (noite, chuva, neve, outono, fogo, pântano) já tinham sido conferidos.
+- 2026-12-10 — estilo E5: no estilo novo o [chão e a grama](guias/arte.md#o-visual-do-jogo) ficam pintados (manchas quente/fria, lâmina de base escura e ponta clara, cartão de pinceladas largas, grama mais baixa, clareiras de terra) e o feixe acende a superfície embaixo dele; o antigo fica idêntico.
 - 2026-12-10 — estilo E3: no estilo novo as copas de todas as árvores (F0 e F1) viram cartões de folha triangulares com normais esféricas ([guia da flora](guias/flora.md#reproduzir-a-arte)), ~1/4 dos triângulos das copas; o antigo fica idêntico.
-- 2026-12-09 — estilo E1: luz, cor e sombra do [estilo novo](guias/arte.md#estilo-novo-e-antigo) (luz envolvente, sombra macia, FXAA, bruma, tone mapping e gradação em `dados/estilo.json`), botão ESTILO: NOVO/ANTIGO nas opções e `?estilo=` na URL. Paleta e contraste aguardam o olhar do operador.
+- 2026-12-09 — estilo E1: luz, cor e sombra do [estilo novo](guias/arte.md#o-visual-do-jogo) (luz envolvente, sombra macia, FXAA, bruma, tone mapping e gradação em `dados/estilo.json`), paleta em `dados/estilo.json`; a chave novo/antigo existiu até a E8. Paleta e contraste aprovados pelo operador.
 - 2026-12-09 — estilo E0: [conceito de estilo](conceito/estilo.md), bloco no roadmap e guia de arte apontando.
 - 2026-12-05 — ferramenta opcional `tools/captura.sh`: print real do jogo (publicado ou `--local`) com verificação de quadro/contexto, e o shim [`jitfix.c`](../tools/captura/jitfix.c) que destrava o WebGL por software no proot do Android. Fora do gate.
 - 2026-12-04 — reorganização: docs do Godot, histórico, resíduos e PixelLab apagados; adversário, afinidade e páginas de prévia removidos; habilidades de teste ligadas nas opções; partículas sempre ligadas; as cinco árvores antigas refeitas pela oficina; contrato e protocolo reescritos. Estudos substituídos por [guias do código](guias/web.md) e [conceitos pendentes](conceito/ecossistema.md); novo [conceito](CONCEITO.md) é rascunho para revisão do operador.

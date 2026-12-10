@@ -21,14 +21,13 @@ const ORIGEM = origemDoSelo(42);
 const MAPA = gerarJanela(ORIGEM[0], ORIGEM[1], 42);
 const VEGETACAO = gerarVegetacaoDaJanela(MAPA);
 
-function sistema(estiloNovo: boolean) {
+function sistema() {
   return criarSistemaFlora({
     asset: ASSET,
     wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.4 } },
     folhagem: criarFolhagem(folhagemJson),
     oclusao: criarOclusao(camera3dJson),
     chao: {} as ChaoUniforms,
-    estiloNovo,
   });
 }
 
@@ -56,35 +55,30 @@ describe('E3/E4 — copas em cartões e chão da mata no estilo novo', () => {
     expect(mat.customProgramCacheKey()).toBe('copa-teste|copa-esferica');
   });
 
-  it('troca copas, samambaias e rochas de todas as janelas e volta ao antigo idêntico', async () => {
+  it('aplica copas em cartões, samambaias e rochas quando a arte pintada chega', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(estiloJson))));
-    const s = sistema(false);
+    const s = sistema();
     const cena = s.montar(MAPA, VEGETACAO);
     const copa = cena.grupo.children.find((c) => c.name.startsWith('flora:Folhas_')) as THREE.InstancedMesh;
     const nome = copa.userData.malha as string;
-    const antigo = copa.geometry.getAttribute('position');
+    const base = copa.geometry.getAttribute('position');
     const tronco = cena.grupo.children.find((c) => /^flora:Troncos_(?!caidos)/.test(c.name)) as THREE.InstancedMesh;
     const posTronco = tronco.geometry.getAttribute('position');
     const chao = ['Samambaias_', 'Rochas_'].map((p) => cena.grupo.children.find((c) => c.name.startsWith(`flora:${p}`)) as THREE.InstancedMesh);
-    const chaoAntigo = chao.map((m) => m.geometry.getAttribute('normal'));
+    const chaoBase = chao.map((m) => m.geometry.getAttribute('normal'));
+    // A mata-base segura a cena enquanto a arte pintada carrega.
     expect(s.materiais.copaEsferica.value).toBe(0);
 
-    s.setEstilo(true);
     await vi.waitFor(() => expect(s.materiais.copaEsferica.value).toBe(1));
-    const novo = copa.geometry.getAttribute('position');
-    expect(novo).not.toBe(antigo);
-    expect(novo.count).toBe((estiloJson.meshes as Record<string, { c: string[] }>)[nome].c.length);
+    const pintada = copa.geometry.getAttribute('position');
+    expect(pintada).not.toBe(base);
+    expect(pintada.count).toBe((estiloJson.meshes as Record<string, { c: string[] }>)[nome].c.length);
     // O tronco da árvore não muda; samambaia e rocha (E4) trocam junto.
     expect(tronco.geometry.getAttribute('position')).toBe(posTronco);
     chao.forEach((m, i) => {
-      expect(m.geometry.getAttribute('normal')).not.toBe(chaoAntigo[i]);
+      expect(m.geometry.getAttribute('normal')).not.toBe(chaoBase[i]);
       expect(m.geometry.getAttribute('normal').count).toBe(m.geometry.getAttribute('position').count);
     });
-
-    s.setEstilo(false);
-    expect(copa.geometry.getAttribute('position')).toBe(antigo);
-    chao.forEach((m, i) => expect(m.geometry.getAttribute('normal')).toBe(chaoAntigo[i]));
-    expect(s.materiais.copaEsferica.value).toBe(0);
     s.descartar();
   });
 });

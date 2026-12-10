@@ -51,8 +51,9 @@ grama granulada.
 
 ## Regras da adaptação
 
-- **Chave "Estilo: novo/antigo" nas opções** enquanto a adaptação durar; o
-  visual antigo só sai por decisão do operador (E8).
+- O visual antigo saiu na E8 (decisão do operador em 2026-12-10). O que
+  separa o jogo de agora em diante são os perfis de qualidade ALTA/MÉDIA/BAIXA
+  (`web/src/qualidade.ts`).
 - A cadeia de `onBeforeCompile` (vento, neve, estação, oclusão, sombra de
   nuvem) continua funcionando em toda etapa.
 - Toda etapa entrega captura antes/depois com `tools/captura.sh` (semente 42)

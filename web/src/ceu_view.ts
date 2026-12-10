@@ -19,7 +19,7 @@ import type { EstiloCeu, EstiloLuz } from './estilo';
  * "céu de fundo" teria com a câmera ortográfica.
  *
  * Nada aqui decide regra de jogo: os números vêm de `dados/calendario.json`
- * e o estado vem da sim.
+ * (noite, crepúsculo, lua) e de `dados/estilo.json` (dia) e o estado vem da sim.
  */
 
 export interface CeuConfig {
@@ -57,14 +57,14 @@ interface Paleta {
   corLua: THREE.Color;
   luaMin: number;
   luaMax: number;
-  /** Estilo novo (E1): fração da luz que vira envolvente; 0 = como era. */
+  /** Fração da luz que vira envolvente (E1). */
   envolve: number;
   envolveCostas: THREE.Color;
   sombraRaio: number;
   sombraIntensidade: number;
-  /** E8, só no estilo novo: a hemisférica de dia com céu fechado. */
-  hemiCeuNublado?: THREE.Color;
-  hemiChaoNublado?: THREE.Color;
+  /** E8: a hemisférica de dia com céu fechado. */
+  hemiCeuNublado: THREE.Color;
+  hemiChaoNublado: THREE.Color;
 }
 
 function cor(v: unknown, padrao: string): THREE.Color {
@@ -75,69 +75,43 @@ function valor(v: unknown, padrao: number): number {
   return typeof v === 'number' && Number.isFinite(v) ? v : padrao;
 }
 
-function paleta(cfg: CeuConfig): Paleta {
+/**
+ * Paleta do céu e da luz: as cores e a luz de DIA vêm de `dados/estilo.json`
+ * (`luz`; desde a E6 também `ceu`: névoa do cenário, fundo e reflexo na
+ * água); noite, crepúsculo, lua, estrelas, névoa e tamanhos, do calendário.
+ */
+function paleta(cfg: CeuConfig, e: EstiloLuz, ce: EstiloCeu): Paleta {
   const c = cfg.ceu ?? {};
   return {
-    zeniteDia: cor(c.zenite_dia, '#3f8fd0'),
-    horizonteDia: cor(c.horizonte_dia, '#cfe9f2'),
+    zeniteDia: new THREE.Color(ce.zeniteDia),
+    horizonteDia: new THREE.Color(ce.horizonteDia),
     zeniteNoite: cor(c.zenite_noite, '#050a18'),
     horizonteNoite: cor(c.horizonte_noite, '#101a30'),
     zeniteCrepusculo: cor(c.zenite_crepusculo, '#33406e'),
     horizonteCrepusculo: cor(c.horizonte_crepusculo, '#e0865a'),
-    corNublado: cor(c.cor_nublado, '#8b97a2'),
-    corNubladoHorizonte: cor(c.cor_nublado_horizonte, '#c3c9cc'),
-    bruma: cor(c.bruma, '#dff1f7'),
+    corNublado: new THREE.Color(ce.nublado),
+    corNubladoHorizonte: new THREE.Color(ce.nubladoHorizonte),
+    bruma: new THREE.Color(ce.bruma),
     corEstrela: cor(c.cor_estrela, '#e6eeff'),
     estrelas: Math.max(0, Math.round(valor(c.estrelas, 260))),
     halo: valor(c.halo_luz, 0.35),
     luzMinimaNoite: Math.max(0, valor(c.luz_minima_noite, 0.28)),
     nevoaPerto: Math.max(1, valor(c.nevoa_perto, 40)),
     nevoaLonge: Math.max(2, valor(c.nevoa_longe, 150)),
-    corSol: cor(c.cor_sol, '#fff1d0'),
+    corSol: new THREE.Color(e.corSol),
     corSolNascer: cor(c.cor_sol_nascer, '#ffb066'),
-    intensidadeSol: valor(c.intensidade_sol, 2.2),
+    intensidadeSol: e.intensidadeSol,
     tamanhoSol: valor(c.tamanho_sol, 6),
     tamanhoLua: valor(c.tamanho_lua, 4.2),
-    hemiDia: valor(c.intensidade_hemi_dia, 1.25),
-    hemiCeuDia: cor(c.cor_hemi_ceu_dia, '#b8dcc8'),
-    hemiChaoDia: cor(c.cor_hemi_chao_dia, '#3a2a1a'),
+    hemiDia: e.hemiDia,
+    hemiCeuDia: new THREE.Color(e.hemiCeuDia),
+    hemiChaoDia: new THREE.Color(e.hemiChaoDia),
     hemiCeuNoite: cor(c.cor_hemi_ceu_noite, '#2b3a66'),
     hemiChaoNoite: cor(c.cor_hemi_chao_noite, '#0d1018'),
     elevacaoMinima: valor(c.luz_elevacao_minima_graus, 3),
     corLua: cor(cfg.lua?.cor, '#b9ccff'),
     luaMin: valor(cfg.lua?.intensidade_min, 0.08),
     luaMax: valor(cfg.lua?.intensidade_max, 0.5),
-    envolve: 0,
-    envolveCostas: new THREE.Color('#000000'),
-    sombraRaio: 2,
-    sombraIntensidade: 1,
-  };
-}
-
-/**
- * Paleta do ESTILO NOVO: a do calendário com a luz de dia trocada pelos
- * números de `dados/estilo.json`; desde a E6 também as cores de dia do céu
- * (`ceu`: névoa do cenário, fundo e reflexo na água). Noite e crepúsculo
- * continuam os do calendário.
- */
-function paletaNova(base: Paleta, e: EstiloLuz, c: EstiloCeu | null): Paleta {
-  const ceu = c
-    ? {
-        zeniteDia: new THREE.Color(c.zeniteDia),
-        horizonteDia: new THREE.Color(c.horizonteDia),
-        bruma: new THREE.Color(c.bruma),
-        corNublado: new THREE.Color(c.nublado),
-        corNubladoHorizonte: new THREE.Color(c.nubladoHorizonte),
-      }
-    : {};
-  return {
-    ...base,
-    ...ceu,
-    hemiCeuDia: new THREE.Color(e.hemiCeuDia),
-    hemiChaoDia: new THREE.Color(e.hemiChaoDia),
-    hemiDia: e.hemiDia,
-    corSol: new THREE.Color(e.corSol),
-    intensidadeSol: e.intensidadeSol,
     envolve: e.envolve,
     envolveCostas: new THREE.Color(e.envolveCostas),
     sombraRaio: e.sombraRaio,
@@ -171,16 +145,11 @@ const suave = (a: number, b: number, x: number): number => {
 };
 
 export class Ceu {
-  /** Paleta em uso: a antiga (calendário) ou a do estilo novo. */
-  private pal: Paleta;
-  private readonly palAntiga: Paleta;
-  private readonly palNova: Paleta | null;
+  private readonly pal: Paleta;
   /**
-   * LUZ ENVOLVENTE (estilo novo): uma hemisférica alinhada ao luminar — o lado
-   * de frente recebe a cor da luz, o de costas `envolveCostas`. Dá a
-   * transição macia ("wrap") sem shader novo e nunca deixa a sombra preta.
-   * Fica SEMPRE na cena (intensidade 0 no estilo antigo): trocar de estilo
-   * não muda o número de luzes nem recompila os materiais.
+   * LUZ ENVOLVENTE: uma hemisférica alinhada ao luminar — o lado de frente
+   * recebe a cor da luz, o de costas `envolveCostas`. Dá a transição macia
+   * ("wrap") sem shader novo e nunca deixa a sombra preta.
    */
   private readonly envolve: THREE.HemisphereLight;
   private readonly sol: THREE.DirectionalLight;
@@ -221,14 +190,14 @@ export class Ceu {
   /** Quanto o sol aparece agora (0–1): força × céu aberto; zero à noite. */
   forcaSolVisivel = 0;
   /**
-   * Feixes de luz do estilo novo (E2), 0–1: o sol que aparece, apagado por
+   * Feixes de luz (E2), 0–1: o sol que aparece, apagado por
    * céu fechado, chuva e neve. `forcaFeixesLua` é o mesmo para a lua.
    */
   forcaFeixes = 0;
   forcaFeixesLua = 0;
   /** Cobertura de nuvens do quadro (0–1). */
   nuvensAgora = 0;
-  /** Elevação do sol (graus) e se já passou do meio-dia solar (feixes do estilo novo). */
+  /** Elevação do sol (graus) e se já passou do meio-dia solar (feixes). */
   elevacaoSolAgora = 0;
   tardeAgora = false;
 
@@ -237,12 +206,10 @@ export class Ceu {
     world: World,
     cfg: CeuConfig,
     nuvens: NuvensUniforms,
-    estiloLuz: EstiloLuz | null = null,
-    estiloCeu: EstiloCeu | null = null
+    estiloLuz: EstiloLuz,
+    estiloCeu: EstiloCeu
   ) {
-    this.palAntiga = paleta(cfg);
-    this.palNova = estiloLuz ? paletaNova(this.palAntiga, estiloLuz, estiloCeu) : null;
-    this.pal = this.palAntiga;
+    this.pal = paleta(cfg, estiloLuz, estiloCeu);
     this.envolve = new THREE.HemisphereLight(0xffffff, 0x000000, 0);
     this.envolve.name = 'luz_envolvente';
     scene.add(this.envolve);
@@ -252,6 +219,7 @@ export class Ceu {
     this.dirAlvo = world.sunDir;
     this.aguaLuz = world.waterUniforms.uLuz ?? null;
     this.sol.castShadow = true;
+    this.sol.shadow.radius = this.pal.sombraRaio;
 
     this.texSol = texturaRadial([
       [0, 1],
@@ -379,13 +347,6 @@ export class Ceu {
     scene.background = new THREE.Color(this.pal.horizonteDia);
   }
 
-  /** Troca entre o estilo novo e o antigo (sem recompilar materiais). */
-  setEstilo(novo: boolean): void {
-    this.pal = novo && this.palNova ? this.palNova : this.palAntiga;
-    this.sol.shadow.radius = this.pal.sombraRaio;
-    if (this.pal.envolve <= 0) this.envolve.intensity = 0;
-  }
-
   /** Aplica um estado do relógio e do clima no mundo e na câmera. */
   atualizar(estado: EstadoTempo, clima: EstadoClima, focus: THREE.Vector3, dt = 0): void {
     const pal = this.pal;
@@ -471,14 +432,12 @@ export class Ceu {
     // `corSol`, calculado pela elevação, tinge de laranja a madrugada).
     if (intensidade < 0.02) this.corLuz.copy(pal.hemiCeuNoite);
     this.sol.color.copy(this.corLuz);
-    // Estilo novo: parte da luz vai para a envolvente (mesma cor, sem sombra).
+    // Parte da luz vai para a envolvente (mesma cor, sem sombra).
     this.sol.intensity = intensidade * (1 - pal.envolve);
-    if (pal.envolve > 0) {
-      this.envolve.color.copy(this.corLuz);
-      this.envolve.groundColor.copy(pal.envolveCostas);
-      this.envolve.intensity = intensidade * pal.envolve;
-      this.envolve.position.copy(this.dirLuminar);
-    }
+    this.envolve.color.copy(this.corLuz);
+    this.envolve.groundColor.copy(pal.envolveCostas);
+    this.envolve.intensity = intensidade * pal.envolve;
+    this.envolve.position.copy(this.dirLuminar);
     this.forcaSolVisivel =
       Math.min(1, intensidadeSol / Math.max(0.001, pal.intensidadeSol)) * (1 - pesoLua);
     // Nuvem parcial ainda deixa feixe (é ela que dá o contraste); céu
@@ -506,10 +465,10 @@ export class Ceu {
 
     // A hemisférica acompanha o horizonte: é ela que dá o tom quente do
     // crepúsculo no chão (sem ela, só a direcional colorida não muda o tom).
-    // Estilo novo (E8): com céu fechado a hemisférica de dia sai do verde.
+    // E8: com céu fechado a hemisférica de dia sai do verde.
     const fechado = suave(0.45, 0.9, nuvens);
-    const ceuDia = pal.hemiCeuNublado ? this.hemiCeuDiaAgora.copy(pal.hemiCeuDia).lerp(pal.hemiCeuNublado, fechado) : pal.hemiCeuDia;
-    const chaoDia = pal.hemiChaoNublado ? this.hemiChaoDiaAgora.copy(pal.hemiChaoDia).lerp(pal.hemiChaoNublado, fechado) : pal.hemiChaoDia;
+    const ceuDia = this.hemiCeuDiaAgora.copy(pal.hemiCeuDia).lerp(pal.hemiCeuNublado, fechado);
+    const chaoDia = this.hemiChaoDiaAgora.copy(pal.hemiChaoDia).lerp(pal.hemiChaoNublado, fechado);
     this.hemi.color
       .copy(pal.hemiCeuNoite)
       .lerp(ceuDia, claro)

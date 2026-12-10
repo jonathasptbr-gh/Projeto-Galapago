@@ -11,7 +11,7 @@ export interface Quality {
   dpr: number;
 }
 
-/** O que o estilo novo lê a cada quadro (`main.ts` reutiliza o objeto). */
+/** O que o passe do estilo lê a cada quadro (`main.ts` reutiliza o objeto). */
 export interface QuadroEstilo {
   /** Distância da câmera ao foco, na profundidade da câmera. */
   distanciaFoco: number;
@@ -42,7 +42,7 @@ export interface QuadroEstilo {
 }
 
 /**
- * GLSL comum aos dois passes do estilo novo (E2): câmera ortográfica para
+ * GLSL comum aos dois passes do estilo (E2): câmera ortográfica para
  * reconstruir o ponto do mundo pela profundidade, e ruído de valor.
  */
 const GLSL_ATMOSFERA = `
@@ -79,7 +79,7 @@ const GLSL_ATMOSFERA = `
 `;
 
 /**
- * Passe em MEIA resolução do estilo novo: RGB = cena desfocada (tilt-shift),
+ * Passe em MEIA resolução do estilo: RGB = cena desfocada (tilt-shift),
  * A = feixes de luz. Os feixes são luz espalhada no ar: o raio de cada pixel
  * sobe do chão até `uFeixesAltura` e soma o ar que o sol alcança — pelo MAPA
  * DE SOMBRA do sol (copas e troncos de verdade) e pela sombra das nuvens. Só
@@ -171,7 +171,7 @@ export class Pipeline {
   private tiltLigado = true;
   private fxaaLigado = true;
   private atmosfera: EstiloAtmosfera | null = null;
-  /** Passe em meia resolução do estilo novo (tilt-shift + feixes). */
+  /** Passe em meia resolução do estilo (tilt-shift + feixes). */
   private readonly meioScene = new THREE.Scene();
   private meioTarget: THREE.WebGLRenderTarget;
 
@@ -195,8 +195,7 @@ export class Pipeline {
       uSlope: { value: 0.6 },
       uPixel: { value: 0 },
       uNiveis: { value: 6 },
-      // ESTILO NOVO (E1, `dados/estilo.json` → `pos`): 0 = o passe de antes.
-      uEstilo: { value: 0 },
+      // ESTILO (E1, `dados/estilo.json` → `pos`).
       uFxaa: { value: 1 },
       uExposicao: { value: 1 },
       uBranco: { value: 2.6 },
@@ -281,7 +280,6 @@ export class Pipeline {
         uniform float uSlope;
         uniform float uPixel;
         uniform float uNiveis;
-        uniform float uEstilo;
         uniform float uFxaa;
         uniform float uExposicao;
         uniform float uBranco;
@@ -366,56 +364,53 @@ export class Pipeline {
         }
 
         void main() {
-          bool novo = uEstilo > 0.5;
-          vec3 col = (novo && uFxaa > 0.5 && uPixel < 0.5) ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
+          vec3 col = (uFxaa > 0.5 && uPixel < 0.5) ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
 
-          if (novo) {
-            // Tilt-shift (E2): longe do foco em profundidade, mistura a cena
-            // desfocada do passe em meia resolução; o alfa dele são os feixes.
-            float dCru = depthAt(vUv);
-            float prof = lin(dCru);
-            float feixe = 0.0;
-            if (uMeioAtivo > 0.5) {
-              vec4 meio = texture2D(tMeio, vUv);
-              col = mix(col, meio.rgb, smoothstep(uTiltIni, uTiltFim, abs(prof - uFoco)) * uTilt);
-              feixe = meio.a;
-            }
-            // Bruma por profundidade (topo da tela = mais longe) e o brilho
-            // quente do lado de onde vem o sol; cores já acompanham dia/noite.
-            float bruma = smoothstep(uBrumaIni, uBrumaFim, prof) * uBrumaForca;
-            col = mix(col, uBrumaCor, bruma);
-            // Névoa baixa (E2): uma camada até uNevoaTopo no mundo; o raio
-            // atravessa mais névoa onde o chão está mais baixo. Manchas de ruído
-            // presas ao chão, à deriva bem lenta.
-            if (uNevoaForca > 0.0 && dCru < 0.9999) {
-              vec3 pm = pontoMundo(vUv, prof);
-              float dentro = max(0.0, uNevoaTopo - pm.y) / max(0.2, -uCamDir.y);
-              float nevoa = 1.0 - exp(-uNevoaDens * dentro);
-              vec2 pn = pm.xz * uNevoaEscala + uTempo * vec2(0.021, 0.013);
-              float n = ruido(pn) * 0.7 + ruido(pn * 2.7 + 3.1) * 0.3;
-              float mancha = mix(1.0 - uNevoaVar, 1.0, smoothstep(0.3, 0.75, n));
-              col = mix(col, uNevoaCor, nevoa * mancha * uNevoaForca);
-            }
-            vec2 p = (vUv - 0.5) * vec2(uAspecto, 1.0);
-            float lado = smoothstep(-0.25, 0.85, dot(p, uLadoDir));
-            col += uLadoCor * lado * lado * uLadoForca;
-            // Feixes: ar com poeira entre a câmera e o chão. Ele vela a cena
-            // (transmitância) e devolve a luz do sol só onde o ar está aceso;
-            // os volumes de sombra das copas e das nuvens ficam como faixas
-            // escuras e o resto vira feixe. Mais denso do lado do sol.
-            if (uMeioAtivo > 0.5) {
-              // E5: a luz do feixe também cai no que está aceso embaixo dele
-              // (folhas, arbustos, grama): aquece e clareia em proporção à
-              // própria cor, então a sombra fica como está.
-              col += col * uFeixesCor * (feixe * uFeixesSup * (0.45 + 0.55 * lado));
-              col = mix(col, uFeixesCor * feixe, uFeixesDens * (0.45 + 0.55 * lado));
-            }
-            // Exposição + Reinhard estendido na luminância (preserva o matiz).
-            col *= uExposicao;
-            float L = max(dot(col, LUMA), 1e-5);
-            float Lt = L * (1.0 + L / (uBranco * uBranco)) / (1.0 + L);
-            col *= Lt / L;
+          // Tilt-shift (E2): longe do foco em profundidade, mistura a cena
+          // desfocada do passe em meia resolução; o alfa dele são os feixes.
+          float dCru = depthAt(vUv);
+          float prof = lin(dCru);
+          float feixe = 0.0;
+          if (uMeioAtivo > 0.5) {
+            vec4 meio = texture2D(tMeio, vUv);
+            col = mix(col, meio.rgb, smoothstep(uTiltIni, uTiltFim, abs(prof - uFoco)) * uTilt);
+            feixe = meio.a;
           }
+          // Bruma por profundidade (topo da tela = mais longe) e o brilho
+          // quente do lado de onde vem o sol; cores já acompanham dia/noite.
+          float bruma = smoothstep(uBrumaIni, uBrumaFim, prof) * uBrumaForca;
+          col = mix(col, uBrumaCor, bruma);
+          // Névoa baixa (E2): uma camada até uNevoaTopo no mundo; o raio
+          // atravessa mais névoa onde o chão está mais baixo. Manchas de ruído
+          // presas ao chão, à deriva bem lenta.
+          if (uNevoaForca > 0.0 && dCru < 0.9999) {
+            vec3 pm = pontoMundo(vUv, prof);
+            float dentro = max(0.0, uNevoaTopo - pm.y) / max(0.2, -uCamDir.y);
+            float nevoa = 1.0 - exp(-uNevoaDens * dentro);
+            vec2 pn = pm.xz * uNevoaEscala + uTempo * vec2(0.021, 0.013);
+            float n = ruido(pn) * 0.7 + ruido(pn * 2.7 + 3.1) * 0.3;
+            float mancha = mix(1.0 - uNevoaVar, 1.0, smoothstep(0.3, 0.75, n));
+            col = mix(col, uNevoaCor, nevoa * mancha * uNevoaForca);
+          }
+          vec2 p = (vUv - 0.5) * vec2(uAspecto, 1.0);
+          float lado = smoothstep(-0.25, 0.85, dot(p, uLadoDir));
+          col += uLadoCor * lado * lado * uLadoForca;
+          // Feixes: ar com poeira entre a câmera e o chão. Ele vela a cena
+          // (transmitância) e devolve a luz do sol só onde o ar está aceso;
+          // os volumes de sombra das copas e das nuvens ficam como faixas
+          // escuras e o resto vira feixe. Mais denso do lado do sol.
+          if (uMeioAtivo > 0.5) {
+            // E5: a luz do feixe também cai no que está aceso embaixo dele
+            // (folhas, arbustos, grama): aquece e clareia em proporção à
+            // própria cor, então a sombra fica como está.
+            col += col * uFeixesCor * (feixe * uFeixesSup * (0.45 + 0.55 * lado));
+            col = mix(col, uFeixesCor * feixe, uFeixesDens * (0.45 + 0.55 * lado));
+          }
+          // Exposição + Reinhard estendido na luminância (preserva o matiz).
+          col *= uExposicao;
+          float L = max(dot(col, LUMA), 1e-5);
+          float Lt = L * (1.0 + L / (uBranco * uBranco)) / (1.0 + L);
+          col *= Lt / L;
 
           if (uOutline > 0.5) {
             vec2 px = 1.0 / uResolution;
@@ -438,25 +433,23 @@ export class Pipeline {
           }
 
           vec3 srgb = lin2srgb(col);
-          if (novo) {
-            float l = dot(srgb, LUMA);
-            srgb = mix(vec3(l), srgb, uSaturacao);
-            // Contraste nos meios-tons; os escuros (noite) não afundam.
-            float kc = mix(1.0, uContraste, smoothstep(0.06, 0.35, l));
-            srgb = (srgb - 0.45) * kc + 0.45;
-            srgb = clamp(srgb, 0.0, 1.0);
-            l = dot(srgb, LUMA);
-            // Sombra colorida (verde-azulada) e luz quente, preservando o brilho.
-            float ws = 1.0 - smoothstep(0.05, 0.5, l);
-            float wl = smoothstep(0.5, 0.95, l);
-            vec3 ts = uTintaSombra / max(dot(uTintaSombra, LUMA), 1e-3);
-            vec3 tl = uTintaLuz / max(dot(uTintaLuz, LUMA), 1e-3);
-            srgb = mix(srgb, srgb * ts, ws * uForcaSombra);
-            srgb = mix(srgb, srgb * tl, wl * uForcaLuz);
-            // Preto nunca é preto: o piso sobe na cor da sombra.
-            srgb = uTintaSombra * uLevantar + srgb * (1.0 - uLevantar);
-            srgb = clamp(srgb, 0.0, 1.0);
-          }
+          float l = dot(srgb, LUMA);
+          srgb = mix(vec3(l), srgb, uSaturacao);
+          // Contraste nos meios-tons; os escuros (noite) não afundam.
+          float kc = mix(1.0, uContraste, smoothstep(0.06, 0.35, l));
+          srgb = (srgb - 0.45) * kc + 0.45;
+          srgb = clamp(srgb, 0.0, 1.0);
+          l = dot(srgb, LUMA);
+          // Sombra colorida (verde-azulada) e luz quente, preservando o brilho.
+          float ws = 1.0 - smoothstep(0.05, 0.5, l);
+          float wl = smoothstep(0.5, 0.95, l);
+          vec3 ts = uTintaSombra / max(dot(uTintaSombra, LUMA), 1e-3);
+          vec3 tl = uTintaLuz / max(dot(uTintaLuz, LUMA), 1e-3);
+          srgb = mix(srgb, srgb * ts, ws * uForcaSombra);
+          srgb = mix(srgb, srgb * tl, wl * uForcaLuz);
+          // Preto nunca é preto: o piso sobe na cor da sombra.
+          srgb = uTintaSombra * uLevantar + srgb * (1.0 - uLevantar);
+          srgb = clamp(srgb, 0.0, 1.0);
           if (uPixel > 0.5) {
             float d = (bayer4(vUv * uResolution) - 0.5) * 0.55 / uNiveis;
             srgb = floor(clamp(srgb + d, 0.0, 1.0) * uNiveis + 0.001) / uNiveis;
@@ -549,12 +542,7 @@ export class Pipeline {
     this.uniforms.uPixel.value = this.pixelPass ? 1 : 0;
   }
 
-  /** Liga o estilo novo (E1) no passe; desligado, o passe é o de antes. */
-  setEstilo(on: boolean): void {
-    this.uniforms.uEstilo.value = on ? 1 : 0;
-  }
-
-  /** Números fixos do estilo novo (`dados/estilo.json` → `pos`). */
+  /** Números fixos do estilo (`dados/estilo.json` → `pos`). */
   configurarEstilo(p: EstiloPos): void {
     const u = this.uniforms;
     u.uFxaa.value = p.fxaa && this.fxaaLigado ? 1 : 0;
@@ -572,7 +560,7 @@ export class Pipeline {
     this.estiloPos = p;
   }
 
-  /** Números fixos da atmosfera do estilo novo (`dados/estilo.json` → `atmosfera`). */
+  /** Números fixos da atmosfera do estilo (`dados/estilo.json` → `atmosfera`). */
   configurarAtmosfera(a: EstiloAtmosfera): void {
     const u = this.uniforms;
     u.uFeixesAltura.value = a.feixesAltura;
@@ -651,6 +639,16 @@ export class Pipeline {
   }
 
   /**
+   * Pré-compila o passe em meia resolução (feixes + tilt-shift) uma vez no
+   * boot. Sem isso, um perfil que comece em MÉDIA/BAIXA só compila esse
+   * programa ao voltar para ALTA no meio do jogo — um programa novo e um
+   * tranco justamente na troca de perfil, quando a promessa é só uniform.
+   */
+  aquecer(): void {
+    this.renderer.compile(this.meioScene, this.quadCamera);
+  }
+
+  /**
    * Perfil de qualidade: feixes (ar e superfície), tilt-shift e FXAA. Só
    * uniforms; a resolução vai por `setDpr` e o mapa de sombra fica com o sol.
    */
@@ -698,7 +696,7 @@ export class Pipeline {
     this.renderer.clear();
     this.renderer.render(scene, camera);
     const u = this.uniforms;
-    const meio = u.uEstilo.value > 0.5 && (u.uFeixesAtivo.value > 0.5 || u.uTilt.value > 0);
+    const meio = u.uFeixesAtivo.value > 0.5 || u.uTilt.value > 0;
     u.uMeioAtivo.value = meio ? 1 : 0;
     if (meio) {
       this.renderer.setRenderTarget(this.meioTarget);

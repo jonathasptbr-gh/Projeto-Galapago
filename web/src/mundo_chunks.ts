@@ -40,7 +40,7 @@ import {
   PALETA_AGUA_INTERIOR,
 } from './terreno_relevo_view';
 import { criarChao, type Chao } from './chao_view';
-import { configurarEstiloAgua, materialAguaRasa, setEstiloAgua } from './agua_relevo_view';
+import { configurarEstiloAgua, materialAguaRasa } from './agua_relevo_view';
 import {
   criarSistemaGrama,
   type CamadasGrama,
@@ -768,11 +768,6 @@ export interface CenaJanela extends World {
    * da janela atual. Devolve quantos foram refeitos.
    */
   refazerChunks(chunks: ReadonlyArray<readonly [number, number]>): number;
-  /**
-   * Estilo novo ou antigo da cena: copas, samambaia, pedra e tronco (E3/E4) e
-   * chão e grama pintados (E5). Só troca uniform, textura e malha já pronta.
-   */
-  setEstiloCena(novo: boolean): void;
 }
 
 function descartarObjetos(raiz: THREE.Object3D): void {
@@ -905,12 +900,13 @@ export async function construirCenaJanela(
   // compartilhados entre a janela atual e a preparada (o shift seguinte não
   // recompila programa nem reenvia textura).
   const sistemaGrama: SistemaGrama = criarSistemaGrama(chao.uniforms, superficieJson, nuvens);
-  // E5: números do chão e da grama pintados (o estilo liga em `setEstiloCena`).
+  // E5: números do chão e da grama pintados.
   const estiloCena = lerEstilo(estiloJson);
   const estiloChao = estiloCena.chao;
   configurarEstiloChao(chao.uniforms, estiloChao);
-  // E6: água e sombra das nuvens na paleta nova (ligam em `setEstiloCena`).
+  // E6: água e sombra das nuvens (tinta azul-acinzentada, não preta).
   configurarEstiloAgua(estiloCena.agua);
+  nuvens.uNuvemTinta.value.set(estiloCena.ceu.nuvemSombra);
   sistemaGrama.configurarEstilo(estiloChao);
   // Recursos de cena compartilhados por TODAS as janelas: mudam só os buffers
   // de instância (flora/grama/POIs) e a textura do mar. Sem isto cada shift
@@ -1625,7 +1621,7 @@ export async function construirCenaJanela(
   const worldZ = origem[1] + opcoes.inicio.y / 32;
   const chaoInicio = alturaDoPonto(mapa, worldX, worldZ);
   const { wolf } = await carregarLobo(scene, worldX, worldZ, chaoInicio);
-  const estiloCriatura = criarEstiloCriatura(wolf.root, estiloCena.criatura);
+  criarEstiloCriatura(wolf.root, estiloCena.criatura);
 
   const sunDir = new THREE.Vector3(-34, 58, 26).normalize();
   const target = new THREE.Vector3(worldX, 0, worldZ);
@@ -1699,13 +1695,6 @@ export async function construirCenaJanela(
     },
     aplicar(prep: ConteudoJanela): void {
       aplicar(prep);
-    },
-    setEstiloCena(novo: boolean): void {
-      sistemaFlora?.setEstilo(novo);
-      sistemaGrama.setEstilo(novo);
-      setEstiloAgua(novo);
-      estiloCriatura.setEstilo(novo);
-      nuvens.uNuvemTinta.value.set(novo ? estiloCena.ceu.nuvemSombra : '#000000');
     },
     refazerChunks(lista: ReadonlyArray<readonly [number, number]>): number {
       return refazerChunks(lista);

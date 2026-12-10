@@ -7,8 +7,7 @@ import { ESTILO_PADRAO, type EstiloChao } from './estilo';
  * Os uniforms moram no objeto do CHÃO (`chao_view.ts`) e a grama os herda pela
  * mesma referência (`grama_view.ts`): as manchas quente/fria e as clareiras de
  * terra saem da MESMA função nos dois shaders, então o piso por baixo e a
- * lâmina por cima concordam. `uEstiloChao` 0 = o visual antigo, idêntico; a
- * troca é só de uniform (nenhum programa recompila).
+ * lâmina por cima concordam.
  *
  * Custo: na grama o ruído é lido na BASE da instância (vértice), não por
  * fragmento — o carpete tem muita sobreposição de alfa. No chão são duas
@@ -17,7 +16,6 @@ import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 
 /** Uniforms do estilo do chão (os nomes que os dois shaders declaram). */
 export const NOMES_ESTILO_CHAO = [
-  'uEstiloChao',
   'uChaoQuente',
   'uChaoFrio',
   'uChaoMancha',
@@ -30,8 +28,7 @@ export const NOMES_ESTILO_CHAO = [
 ] as const;
 
 /** Declarações + ruído + as duas máscaras. Entra nos dois estágios. */
-export const GLSL_ESTILO_CHAO = `uniform float uEstiloChao;
-uniform vec3 uChaoQuente;
+export const GLSL_ESTILO_CHAO = `uniform vec3 uChaoQuente;
 uniform vec3 uChaoFrio;
 uniform float uChaoMancha;
 uniform float uChaoManchaEscala;
@@ -62,15 +59,15 @@ float estiloQuente(vec2 xz) {
   float n = estiloRuido(p) * 0.65 + estiloRuido(p * 2.3 + 7.1) * 0.35;
   return smoothstep(0.3, 0.7, n);
 }
-// Clareira de terra (0–1), já multiplicada pelo estilo: no antigo é 0.
+// Clareira de terra (0–1).
 float estiloTerra(vec2 xz) {
   vec2 p = xz * uChaoTerraEscala + vec2(31.7, 12.3);
   float n = estiloRuido(p) * 0.7 + estiloRuido(p * 2.7 + 3.3) * 0.3;
-  return smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + 0.12, n) * uEstiloChao;
+  return smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + 0.12, n);
 }
-// Tinta multiplicativa da mancha (1 no antigo).
+// Tinta multiplicativa da mancha.
 vec3 estiloTinta(float quente) {
-  return mix(vec3(1.0), mix(uChaoFrio, uChaoQuente, quente), uChaoMancha * uEstiloChao);
+  return mix(vec3(1.0), mix(uChaoFrio, uChaoQuente, quente), uChaoMancha);
 }
 `;
 
@@ -81,10 +78,9 @@ export function matiz(hex: string, alvo = new THREE.Vector3()): THREE.Vector3 {
   return alvo.set(c.r / l, c.g / l, c.b / l);
 }
 
-/** Os uniforms do estilo do chão com os números padrão e o estilo DESLIGADO. */
+/** Os uniforms do estilo do chão com os números padrão. */
 export function uniformsEstiloChao(cfg: EstiloChao = ESTILO_PADRAO.chao): Record<string, THREE.IUniform> {
   const u: Record<string, THREE.IUniform> = {
-    uEstiloChao: { value: 0 },
     uChaoQuente: { value: new THREE.Vector3(1, 1, 1) },
     uChaoFrio: { value: new THREE.Vector3(1, 1, 1) },
     uChaoMancha: { value: 0 },

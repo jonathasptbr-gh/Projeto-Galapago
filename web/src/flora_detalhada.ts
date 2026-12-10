@@ -594,8 +594,6 @@ export interface OpcoesSistemaFlora {
   folhagem: UniformesFolhagem;
   oclusao: UniformesOclusao;
   chao: ChaoUniforms;
-  /** Estilo visual inicial (novo: copas em cartões, E3; chão da mata, E4). */
-  estiloNovo?: boolean;
 }
 
 export interface SistemaFlora {
@@ -603,13 +601,6 @@ export interface SistemaFlora {
   montar(mapa: MapaGerado, vegetacao: VegetacaoMapa, opcoes?: OpcoesPlanoFlora): CenaFlora;
   /** Remove a cena e solta os buffers de instância; geometria/material ficam. */
   descartarCena(cena: CenaFlora): void;
-  /**
-   * Troca as malhas entre o estilo antigo e o novo (copas em cartões, E3;
-   * samambaia, rocha e tronco caído, E4) em todas as janelas de uma vez: os atributos da geometria compartilhada são trocados,
-   * sem recriar instâncias nem recompilar material. O novo busca o asset na
-   * primeira vez e aplica quando chegar.
-   */
-  setEstilo(novo: boolean): void;
   /** Descarta também as geometrias e os materiais compartilhados. */
   descartar(): void;
 }
@@ -700,9 +691,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   }
   const antigos = new Map<string, AtributosMalha>();
   const novos = new Map<string, AtributosMalha | null>();
-  let estiloNovo = false;
   let malhasEstilo: Record<string, MalhaFloraEstilo> | null = null;
-  let pedido = false;
 
   function atributosDe(geo: THREE.BufferGeometry): AtributosMalha {
     return {
@@ -727,7 +716,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     const antigo = antigos.get(nome);
     if (!antigo) return;
     const novo = novoDe(nome);
-    const alvo = (estiloNovo && novo) || antigo;
+    const alvo = novo || antigo;
     if (geo.getAttribute('position') === alvo.position) return;
     geo.setAttribute('position', alvo.position);
     geo.setAttribute('color', alvo.color);
@@ -740,20 +729,14 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   }
   function aplicarEstilo(): void {
     for (const [nome, geo] of geometrias) vestir(nome, geo);
-    materiais.copaEsferica.value = estiloNovo && malhasEstilo ? 1 : 0;
+    materiais.copaEsferica.value = malhasEstilo ? 1 : 0;
   }
-  const setEstilo = (novo: boolean): void => {
-    estiloNovo = novo;
-    if (novo && !pedido) {
-      pedido = true;
-      void carregarFloraEstilo().then((malhas) => {
-        malhasEstilo = malhas;
-        aplicarEstilo();
-      });
-    }
+  // O asset-base mantém a mata enquanto a arte pintada carrega, ou se falhar.
+  // A atualização alcança inclusive chunks preparados, sem recriar instâncias.
+  void carregarFloraEstilo().then((malhas) => {
+    malhasEstilo = malhas;
     aplicarEstilo();
-  };
-  setEstilo(opcoes.estiloNovo ?? false);
+  });
 
   const montar = (mapa: MapaGerado, vegetacao: VegetacaoMapa, opcoesPlano: OpcoesPlanoFlora = {}): CenaFlora => {
     const inicio = performance.now();
@@ -839,5 +822,5 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     for (const mat of [materiais.casca, materiais.copa, materiais.subBosque, materiais.copaPerene]) mat?.dispose();
   };
 
-  return { materiais, montar, descartarCena, setEstilo, descartar };
+  return { materiais, montar, descartarCena, descartar };
 }

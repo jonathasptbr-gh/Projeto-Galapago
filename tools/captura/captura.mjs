@@ -20,6 +20,7 @@ const espera = Number(arg('--espera', '3000'));
 const saida = arg('--saida', '/tmp/galapago-captura.png');
 const largura = Number(arg('--largura', '390'));
 const altura = Number(arg('--altura', '844'));
+const qualidade = arg('--qualidade', '');
 const publicada = 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
 
 let servidor;
@@ -59,8 +60,7 @@ if (local) {
 const url = new URL(base);
 if (!url.searchParams.has('semente')) url.searchParams.set('semente', semente);
 if (!url.searchParams.has('debug')) url.searchParams.set('debug', '1');
-const estilo = arg('--estilo', '');
-if (estilo) url.searchParams.set('estilo', estilo);
+if (qualidade) url.searchParams.set('qualidade', qualidade);
 
 const env = { ...process.env };
 if (process.env.GALAPAGO_JITFIX) env.LD_PRELOAD = process.env.GALAPAGO_JITFIX;
