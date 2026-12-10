@@ -269,7 +269,10 @@ interface SpecSubBosque {
   prob: number;
   escalaMin: number;
   escalaMax: number;
-  /** A instância projeta sombra? Sub-bosque não: dobra o custo de sombra. */
+  /**
+   * A instância projeta sombra? Desde a E8 todo o sub-bosque projeta (pedido
+   * do operador): ≈ +160 draw calls e +73k tri no passe de sombra.
+   */
   sombra: boolean;
 }
 
@@ -279,10 +282,10 @@ interface SpecSubBosque {
  * sub-bosque tem 119; rocha 40; caído 222.
  */
 const SUB_BOSQUE: readonly SpecSubBosque[] = [
-  { tipo: 'samambaia', prefixo: 'Samambaias', sal: 41003, prob: 0.05, escalaMin: 0.55, escalaMax: 1.13, sombra: false },
-  { tipo: 'sub_bosque', prefixo: 'Sub_bosque', sal: 42013, prob: 0.08, escalaMin: 0.55, escalaMax: 1.3, sombra: false },
-  { tipo: 'rocha', prefixo: 'Rochas', sal: 43003, prob: 0.015, escalaMin: 0.2, escalaMax: 0.69, sombra: false },
-  { tipo: 'tronco_caido', prefixo: 'Troncos_caidos', sal: 44017, prob: 0.006, escalaMin: 0.82, escalaMax: 1.2, sombra: false },
+  { tipo: 'samambaia', prefixo: 'Samambaias', sal: 41003, prob: 0.05, escalaMin: 0.55, escalaMax: 1.13, sombra: true },
+  { tipo: 'sub_bosque', prefixo: 'Sub_bosque', sal: 42013, prob: 0.08, escalaMin: 0.55, escalaMax: 1.3, sombra: true },
+  { tipo: 'rocha', prefixo: 'Rochas', sal: 43003, prob: 0.015, escalaMin: 0.2, escalaMax: 0.69, sombra: true },
+  { tipo: 'tronco_caido', prefixo: 'Troncos_caidos', sal: 44017, prob: 0.006, escalaMin: 0.82, escalaMax: 1.2, sombra: true },
 ];
 
 export interface OpcoesPlanoFlora {
@@ -518,7 +521,7 @@ export function planejarFlora(
         giro: e.giro,
         escala: [e.escala, e.escala * 0.8, e.escala],
         cor: 0.7,
-        sombra: false,
+        sombra: true,
       });
       usadas.add(malha);
       contagens.rocha++;
