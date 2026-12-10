@@ -21,6 +21,10 @@ const saida = arg('--saida', '/tmp/galapago-captura.png');
 const largura = Number(arg('--largura', '390'));
 const altura = Number(arg('--altura', '844'));
 const qualidade = arg('--qualidade', '');
+// --na-agua: o lobo entra no lago mais próximo (vau de ~0,3 u) antes do print; --zoom F
+// aproxima a câmera (F < 1 = mais perto). Serve para ver a água com a criatura dentro.
+const naAgua = process.argv.includes('--na-agua');
+const zoom = Number(arg('--zoom', '1'));
 const publicada = 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
 
 let servidor;
@@ -98,6 +102,41 @@ try {
     () => window.__capQuadros >= 3 || window.__capPerdas || document.querySelector('#loading.err'),
     null, { timeout: 180_000 });
   await p.waitForTimeout(espera);
+  let aguaOk = null;
+  if (naAgua || zoom !== 1) {
+    aguaOk = await p.evaluate(({ naAgua, zoom }) => {
+      const G = window.__GALAPAGO__;
+      let achou = !naAgua;
+      if (naAgua) {
+        // Célula com ~0,3 u de água e vizinhança toda molhada, a mais próxima do lobo (px da sim = célula × 32).
+        const a = G.agua;
+        const ox = G.corpo.pos.x / 32, oz = G.corpo.pos.y / 32;
+        let dmin = Infinity, melhor = null;
+        for (let z = 2; z < a.altura - 2; z++) for (let x = 2; x < a.largura - 2; x++) {
+          if (Math.abs(a.agua[z * a.largura + x] - 0.3) > 0.04) continue;
+          let molhado = true;
+          for (let dz = -2; dz <= 2 && molhado; dz++) for (let dx = -2; dx <= 2; dx++) {
+            if (a.agua[(z + dz) * a.largura + x + dx] < 0.03) { molhado = false; break; }
+          }
+          const d = molhado ? Math.hypot(x + 0.5 - ox, z + 0.5 - oz) : Infinity;
+          if (d < dmin) { dmin = d; melhor = [x, z]; }
+        }
+        if (melhor) { G.corpo.pos.x = (melhor[0] + 0.5) * 32; G.corpo.pos.y = (melhor[1] + 0.5) * 32; achou = true; }
+      }
+      if (zoom !== 1) G.rig.zoomBy(zoom);
+      return achou;
+    }, { naAgua, zoom });
+    // Dois quadros para o corpo chegar ao lugar novo, a câmera vai até ele e mais dois quadros.
+    const q0 = await p.evaluate(() => window.__capQuadros);
+    await p.waitForFunction((n) => window.__capQuadros >= n + 2, q0, { timeout: 180_000 });
+    const q1 = await p.evaluate(() => window.__capQuadros);
+    await p.evaluate(() => {
+      const G = window.__GALAPAGO__;
+      const r = G.world.wolf.root.position;
+      G.rig.focusOn(r.x, r.y + G.world.wolf.foot + 0.55, r.z);
+    });
+    await p.waitForFunction((n) => window.__capQuadros >= n + 2, q1, { timeout: 180_000 });
+  }
   const gpu = (await (await b.newBrowserCDPSession()).send('SystemInfo.getInfo')).gpu;
   const s = await p.evaluate(() => ({
     quadros: window.__capQuadros,
@@ -109,7 +148,7 @@ try {
   const crashes = gpu.auxAttributes?.processCrashCount ?? 0;
   const ok = s.quadros >= 3 && !s.perdas && !s.contextoPerdido && !crashes && s.triangulos > 2;
   await p.screenshot({ path: saida, timeout: 180_000 });
-  console.log(JSON.stringify({ ok, ...s, crashesGpu: crashes, erros: erros.slice(0, 3), url: url.href, saida }));
+  console.log(JSON.stringify({ ok, ...s, ...(aguaOk === null ? {} : { naAgua: aguaOk }), crashesGpu: crashes, erros: erros.slice(0, 3), url: url.href, saida }));
   if (!ok) console.error('Captura salva, mas NÃO é confiável (ver campos acima). Veja docs/guias/web.md.');
   codigo = ok ? 0 : 1;
 } finally {

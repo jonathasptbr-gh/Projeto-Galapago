@@ -77,6 +77,15 @@ export function margemDoChunk(c: ChunkRelevo): Float32Array | null {
  */
 export const SIMBOLOS_PESO = [':', '^', ',', ','] as const;
 
+/**
+ * Alfa que o chão grava na cena onde há LEITO sob a água (todo o resto grava 1).
+ * A refração da lâmina (`agua_relevo_view`) lê esse alfa da cópia da cena: só
+ * desvia o leito; o lobo, troncos e margem, que estão acima da água, ficam onde
+ * estão — sem isso a onda puxava pixels deles para a água ao lado (um vulto
+ * ondulando no contorno). A lâmina aceita alfa abaixo de 0,5.
+ */
+export const ALFA_LEITO = 0.25;
+
 /** Parâmetros da borda orgânica (desenho). */
 export const BORDA_PADRAO = {
   /** Escalas da textura de detalhe nas duas amostras de ruído da borda. */
@@ -204,6 +213,7 @@ varying float vBeiraAgua;
  * o resto do pipeline (detalhe, umidade, neve, pegada, tinta, nuvem) segue igual.
  */
 const FRAGMENTO_CODIGO = `#include <map_fragment>
+      float leitoMarca = 1.0;
       #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
       {
         vec4 pesoBase = vPesosBioma / max(dot(vPesosBioma, vec4(1.0)), 1e-4);
@@ -248,6 +258,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         vec3 corLeito = mix(uLeito, uLeitoLimo, limo * 0.35) *
           (0.78 + 0.42 * smoothstep(0.25, 0.75, seixo)) * luzBioma;
         corBioma = mix(corBioma, corLeito, dentroAgua);
+        leitoMarca = mix(1.0, ${ALFA_LEITO.toFixed(2)}, step(0.5, dentroAgua));
         diffuseColor.rgb = corBioma / max(vColor.rgb, vec3(1e-3));
       }
       #endif`;
@@ -286,6 +297,12 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', VERTICE_CODIGO);
     shader.fragmentShader = FRAGMENTO_DECL + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', FRAGMENTO_CODIGO);
+    // A2: o alfa da cena marca o leito sob a água (a lâmina só desvia o que é leito).
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `#include <opaque_fragment>
+      gl_FragColor.a = leitoMarca;`,
+    );
   };
   const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
   mat.customProgramCacheKey = () => `${chaveAnterior}|biomas-relevo`;

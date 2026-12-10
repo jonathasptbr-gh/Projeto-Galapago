@@ -17,6 +17,7 @@ import {
   chaoMedioDaCelula,
 } from '../src/sim/mapa/altura_jogo';
 import {
+  ALFA_LEITO,
   comBiomasRelevo,
   geometriaTerrenoRelevo,
   geometriaAguaInterior,
@@ -202,6 +203,12 @@ describe('G1 — malha, material e água interior (sem WebGL)', () => {
     expect(shader.uniforms.tDetalhe).toBeDefined();
     expect((u.uBiomaA.value as THREE.Color[]).length).toBe(4);
     expect(mat.customProgramCacheKey()).toContain('biomas-relevo');
+    // A2: o chão grava na cena o alfa do leito (a lâmina só desvia o que é leito).
+    expect(f).toContain('float leitoMarca = 1.0;');
+    expect(f).toContain('gl_FragColor.a = leitoMarca;');
+    expect(f.indexOf('gl_FragColor.a = leitoMarca;')).toBeGreaterThan(f.indexOf('#include <opaque_fragment>'));
+    expect(f.match(/#include <opaque_fragment>/g)).toHaveLength(1);
+    expect(ALFA_LEITO).toBeLessThan(0.5);
   });
 
   it('água em lago/rios: não há plano do mar, a malha molhada é local', () => {

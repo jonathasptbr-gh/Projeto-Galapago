@@ -68,9 +68,15 @@ para a cor funda, que entra como luz espalhada na água.
 - **Refração (ALTA):** a primeira lâmina de lago do quadro copia o alvo da
   cena — até ali só o opaco — para `Pipeline.fundoAgua`
   (`copiarFundoAgua`, uma cópia por quadro) e a água desenha esse fundo
-  desviado pela normal da onda, mais no fundo (`agua.refracao`). Objetos
-  acima da água não entram na lâmina (teste de profundidade); o desvio é
-  pequeno para não puxar a borda deles para dentro.
+  desviado pela normal da onda, mais no fundo (`agua.refracao`). **Só o
+  leito é desviado:** o chão grava na cena, no canal alfa, `ALFA_LEITO`
+  (0,25) onde há leito sob a água e 1 em todo o resto, e a lâmina só usa o
+  ponto desviado quando ele **e** o pixel dela são leito. Sem essa marca, a
+  onda puxava pixels do lobo (e de troncos e pedras) para a água ao lado: um
+  vulto ondulando no contorno dele. O que está sobre o leito — pernas
+  submersas, troncos — aparece por baixo da água sem desvio. A cópia é só de
+  cor; ler a profundidade da cena na lâmina formaria um laço de leitura e
+  escrita no mesmo alvo.
 - **Sem refração (MÉDIA/BAIXA):** a mesma absorção vira alfa médio sobre o
   leito; nenhum programa novo na troca de perfil, só uniforms.
 - **Cáusticas:** rede clara de dois ruídos em deriva sobre o leito raso, só

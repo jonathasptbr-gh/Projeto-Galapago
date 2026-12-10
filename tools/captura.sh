@@ -3,6 +3,7 @@
 # manual. Opcional: nada no gate depende disto. Uso:
 #   tools/captura.sh [--local] [--semente N] [--saida arq.png] [--espera ms]
 #                    [--largura px] [--altura px] [--url URL] [--qualidade alta|media|baixa]
+#                    [--na-agua] [--zoom F]   (lobo no lago mais próximo; F<1 aproxima a câmera)
 #   (sem opção)  captura o jogo PUBLICADO (GitHub Pages), semente 42
 #   --local      captura web/dist via `vite preview` (rode `pnpm build` antes)
 # Saída: uma linha JSON (ok, quadros, draws, triângulos, perdas, crashes da GPU)

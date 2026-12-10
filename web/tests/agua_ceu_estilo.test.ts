@@ -79,6 +79,9 @@ describe('estilo E6 — água e céu', () => {
     expect(s.vertexShader).toContain('vProfAgua = profAgua;');
     expect(s.fragmentShader).toContain('exp(-uAguaAbsorcao');
     expect(s.fragmentShader).toContain('texture2D(tAguaFundo');
+    // O desvio só vale onde o alfa da cena marca leito (aqui e no ponto desviado):
+    // o lobo e os troncos não são puxados para a água ao lado.
+    expect(s.fragmentShader).toContain('step(fundoAqui.a, 0.5) * step(fundoDesv.a, 0.5)');
     const u = s.uniforms;
     configurarEstiloAgua(ESTILO_PADRAO.agua);
     expect((u.uAguaAbsorcao.value as THREE.Vector3).toArray()).toEqual(ESTILO_PADRAO.agua.absorcao);

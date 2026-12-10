@@ -310,8 +310,15 @@ float aguaRuido(vec2 p) {
     if (uAguaRefracao > 0.5) {
       // Refração: o leito (a cena opaca, copiada antes da 1ª lâmina) visto
       // através da superfície ondulada; o desvio cresce com a profundidade.
+      // O alfa da cena marca o leito (ALFA_LEITO, gravado pelo chão): só o
+      // leito é desviado. O que está acima do leito — o lobo, troncos, a
+      // margem — fica onde está; desviar tudo puxava pixels do lobo para a
+      // água ao lado, um vulto ondulando no contorno dele.
       vec2 desvio = normalAgua.xz * uAguaRefracaoForca * clamp(profAgua * 5.0, 0.0, 1.0);
-      vec3 fundo = texture2D(tAguaFundo, gl_FragCoord.xy / uAguaTela + desvio).rgb;
+      vec2 uvFundo = gl_FragCoord.xy / uAguaTela;
+      vec4 fundoAqui = texture2D(tAguaFundo, uvFundo);
+      vec4 fundoDesv = texture2D(tAguaFundo, uvFundo + desvio);
+      vec3 fundo = mix(fundoAqui.rgb, fundoDesv.rgb, step(fundoAqui.a, 0.5) * step(fundoDesv.a, 0.5));
       fundo *= 1.0 + caustica * 0.65;
       outgoingLight = fundo * transm + corpoAgua * (1.0 - transm);
     } else {

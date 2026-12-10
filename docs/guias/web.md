@@ -50,6 +50,7 @@ tools/captura.sh                          # jogo publicado, semente 42
 tools/captura.sh --local --semente 7      # web/dist via vite preview
 tools/captura.sh --saida /tmp/x.png --espera 4000
 tools/captura.sh --local --estilo antigo  # força o estilo (vale ?estilo= na URL)
+tools/captura.sh --local --na-agua --zoom 0.4   # lobo no lago mais próximo, câmera perto
 ```
 
 Imprime uma linha JSON (`ok`, `quadros`, `draws`, `triangulos`, `perdas`,
