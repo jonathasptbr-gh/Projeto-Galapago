@@ -100,6 +100,14 @@ da criatura:
   materiais e brilho originais. A chave só muda um uniform: no antigo voltam
   albedo e resposta PBR históricos. Modelo, normais, escala, ossos, clipes,
   movimento e regras permanecem iguais.
+- **Estados** (E8): noite, chuva, neve, outono, fogo e pântano foram
+  conferidos lado a lado com o antigo. Com céu fechado (chuva, neve,
+  nublado) a hemisférica de dia vai de verde a `luz.hemi_*_nublado`, a
+  saturação a `pos.saturacao_nublado` e a tinta das sombras a
+  `pos.forca_sombra_nublado` — sem isso a neve e o pelo ficavam verdes. No
+  outono e no inverno a lâmina recebe só parte do matiz pintado
+  (`chao.grama_matiz_estacao`), para a cor da estação aparecer. Tudo é
+  uniform: nenhum programa novo. Noite, fogo e pântano não pediram ajuste.
 - Os efeitos encadeados nos materiais (vento, neve, estação, oclusão, sombra
   de nuvem) continuam por cima: a neve, a umidade e a pegada pintam sobre o
   chão e a grama pintados.

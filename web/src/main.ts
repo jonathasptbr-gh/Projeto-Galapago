@@ -1007,6 +1007,7 @@ const quadroEstilo: QuadroEstilo = {
   nuvens: { tNuvem: { value: new THREE.Texture() }, uNuvemOff: { value: new THREE.Vector2() }, uNuvemForca: { value: 0 }, uNuvens: { value: 0 }, uNuvemEscala: { value: 0 }, uNuvemTinta: { value: new THREE.Color() } },
   nublado: 0,
   nevoa: 1,
+  fechado: 0,
 };
 const corFeixeLua = new THREE.Color();
 
@@ -1028,6 +1029,7 @@ function atualizarEstiloDoQuadro(): void {
   // cor da luz da lua. Pedem contraste: céu limpo dá só uma fração.
   const atm = ESTILO.atmosfera;
   q.nublado = THREE.MathUtils.smoothstep(ceu.nuvensAgora, 0.05, 0.4);
+  q.fechado = THREE.MathUtils.smoothstep(ceu.nuvensAgora, 0.45, 0.9);
   const contraste = atm.feixesCeuLimpo + (1 - atm.feixesCeuLimpo) * q.nublado;
   const hora = feixesDoHorario(ceu.elevacaoSolAgora, atm);
   q.feixes
@@ -1679,6 +1681,10 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     },
     get vegetacao() {
       return cenaJanela?.vegetacao ?? null;
+    },
+    // E8: as capturas acendem fogo sem correr com as habilidades de teste.
+    get fogo() {
+      return fogo;
     },
     get origem() {
       return { x: origemMundo.x, y: origemMundo.y };

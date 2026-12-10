@@ -419,6 +419,7 @@ uniform float uGramaBaseTom;
 uniform float uGramaPontaTom;
 uniform vec3 uGramaBaseCor;
 uniform float uGramaVariacao;
+uniform float uGramaMatiz;
 varying float vUvY;
 varying vec2 vBase;
 varying float vNeve;
@@ -435,8 +436,8 @@ ${GLSL_ESTILO_CHAO}`;
  * Sem o grão fino: o gramado lê como pincelada, não granulado.
  */
 const COR_PINTADA = (hash: string, ao: string): string => `vec3 corPintada = mix(uGramaA, uGramaB, 0.5 + (${hash} - 0.5) * uGramaVariacao);
-      corPintada *= estiloTinta(vQuente);
-      corPintada *= mix(uGramaBaseTom * uGramaBaseCor, vec3(uGramaPontaTom), smoothstep(0.0, 1.0, vUvY));
+      corPintada *= mix(vec3(1.0), estiloTinta(vQuente), uGramaMatiz);
+      corPintada *= mix(uGramaBaseTom * mix(vec3(1.0), uGramaBaseCor, uGramaMatiz), vec3(uGramaPontaTom), smoothstep(0.0, 1.0, vUvY));
       corPintada *= mix(1.0, ${ao}, uGramaVariacao);`;
 
 /**
@@ -551,6 +552,7 @@ uniform float uGramaBaseTom;
 uniform float uGramaPontaTom;
 uniform vec3 uGramaBaseCor;
 uniform float uGramaVariacao;
+uniform float uGramaMatiz;
 varying float vUvY;
 varying vec2 vBase;
 varying float vNeve;
@@ -800,11 +802,14 @@ export function criarSistemaGrama(
     uGramaPontaTom: { value: 1 },
     uGramaBaseCor: { value: new THREE.Vector3(1, 1, 1) },
     uGramaVariacao: { value: 1 },
+    // E8: fração do matiz pintado na estação atual (`grama_matiz_estacao`).
+    uGramaMatiz: { value: 1 },
   };
   // As manchas e as clareiras são do CHÃO (mesmo objeto): piso e lâmina
   // concordam e a troca de estilo é um uniform só.
   const estiloReserva = uniformsEstiloChao();
   for (const nome of NOMES_ESTILO_CHAO) uniforms[nome] = chao[nome] ?? estiloReserva[nome];
+  let matizEstacao: readonly number[] = [1, 1, 1, 1];
   const configurarEstilo = (c: EstiloChao): void => {
     uniforms.uGramaAltura.value = c.gramaAltura;
     uniforms.uGramaLargura.value = c.gramaLargura;
@@ -812,6 +817,7 @@ export function criarSistemaGrama(
     uniforms.uGramaPontaTom.value = c.gramaPonta;
     matiz(c.gramaBaseCor, uniforms.uGramaBaseCor.value as THREE.Vector3);
     uniforms.uGramaVariacao.value = c.gramaVariacao;
+    matizEstacao = c.gramaMatizEstacao;
   };
   configurarEstilo(ESTILO_PADRAO.chao);
 
@@ -996,6 +1002,7 @@ export function criarSistemaGrama(
       const [a, b] = g.cores[est];
       (uniforms.uGramaA.value as THREE.Vector3).set(a[0], a[1], a[2]);
       (uniforms.uGramaB.value as THREE.Vector3).set(b[0], b[1], b[2]);
+      uniforms.uGramaMatiz.value = matizEstacao[Math.min(3, est)] ?? 1;
     }
     // Flores: só na primavera (estação 0) e nunca com neve no ar — a neve já
     // chega no splat, mas uma flor branca abrindo no meio da nevada seria

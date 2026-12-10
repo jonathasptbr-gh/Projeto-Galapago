@@ -27,6 +27,13 @@ export interface EstiloLuz {
   sombraRaio: number;
   /** Força máxima da sombra (1 = como era; menos = sombra mais clara). */
   sombraIntensidade: number;
+  /**
+   * E8: céu e chão da hemisférica com céu FECHADO (chuva, neve, nublado). A
+   * hemisférica de dia vai até elas com a nuvem; sem isto o verde da
+   * hemisférica domina o nublado e pinta neve e pelo de verde.
+   */
+  hemiCeuNublado: string;
+  hemiChaoNublado: string;
 }
 
 /** Passe de tela cheia no estilo novo (`render.ts`). */
@@ -49,6 +56,10 @@ export interface EstiloPos {
   luzLadoCor: string;
   luzLadoForca: number;
   fxaa: boolean;
+  /** E8: saturação com céu fechado (a de `saturacao` vai até ela com a nuvem). */
+  saturacaoNublado: number;
+  /** E8: força da tinta das sombras com céu fechado (sem sol não há sombra colorida). */
+  forcaSombraNublado: number;
 }
 
 /**
@@ -167,6 +178,12 @@ export interface EstiloChao {
   /** Altura da grama e largura da cerda, em fração da antiga. */
   gramaAltura: number;
   gramaLargura: number;
+  /**
+   * E8: quanto do matiz pintado (base fria e manchas) a lâmina recebe em cada
+   * estação (primavera, verão, outono, inverno). 1 = o da E5; menos deixa a
+   * cor da estação aparecer (o outono não esverdeia).
+   */
+  gramaMatizEstacao: [number, number, number, number];
 }
 
 /** Pelo pintado (E7): paleta contínua, manchas largas e acabamento fosco. */
@@ -200,6 +217,8 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     envolveCostas: '#24433f',
     sombraRaio: 4,
     sombraIntensidade: 1,
+    hemiCeuNublado: '#c4ced4',
+    hemiChaoNublado: '#5d6660',
   },
   pos: {
     exposicao: 1.2,
@@ -218,6 +237,8 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     luzLadoCor: '#ffcf8a',
     luzLadoForca: 0.12,
     fxaa: true,
+    saturacaoNublado: 1.05,
+    forcaSombraNublado: 0.2,
   },
   atmosfera: {
     feixesForca: 0.15,
@@ -263,6 +284,7 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     gramaVariacao: 0.4,
     gramaAltura: 0.8,
     gramaLargura: 1.5,
+    gramaMatizEstacao: [1, 1, 0.25, 0.5],
   },
   ceu: {
     zeniteDia: '#78b4cf',
@@ -291,6 +313,12 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 
 function num(v: unknown, padrao: number, min: number, max: number): number {
   return typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : padrao;
+}
+
+/** Quatro números 0–1 (um por estação); lista inválida cai na reserva inteira. */
+function quatro(v: unknown, padrao: [number, number, number, number]): [number, number, number, number] {
+  if (!Array.isArray(v) || v.length !== 4) return [...padrao];
+  return padrao.map((p, i) => num(v[i], p, 0, 1)) as [number, number, number, number];
 }
 
 function hex(v: unknown, padrao: string): string {
@@ -328,6 +356,8 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       envolveCostas: hex(l.envolve_cor_costas, L.envolveCostas),
       sombraRaio: num(l.sombra_raio, L.sombraRaio, 0, 12),
       sombraIntensidade: num(l.sombra_intensidade, L.sombraIntensidade, 0, 1),
+      hemiCeuNublado: hex(l.hemi_ceu_nublado, L.hemiCeuNublado),
+      hemiChaoNublado: hex(l.hemi_chao_nublado, L.hemiChaoNublado),
     },
     pos: {
       exposicao: num(p.exposicao, P.exposicao, 0.2, 4),
@@ -346,6 +376,8 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       luzLadoCor: hex(p.luz_lado_cor, P.luzLadoCor),
       luzLadoForca: num(p.luz_lado_forca, P.luzLadoForca, 0, 1),
       fxaa: typeof p.fxaa === 'boolean' ? p.fxaa : P.fxaa,
+      saturacaoNublado: num(p.saturacao_nublado, P.saturacaoNublado, 0, 2),
+      forcaSombraNublado: num(p.forca_sombra_nublado, P.forcaSombraNublado, 0, 1),
     },
     atmosfera: {
       feixesForca: num(a.feixes_forca, A.feixesForca, 0, 2),
@@ -391,6 +423,7 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       gramaVariacao: num(c.grama_variacao, C.gramaVariacao, 0, 1),
       gramaAltura: num(c.grama_altura, C.gramaAltura, 0.3, 1.5),
       gramaLargura: num(c.grama_largura, C.gramaLargura, 0.5, 3),
+      gramaMatizEstacao: quatro(c.grama_matiz_estacao, C.gramaMatizEstacao),
     },
     ceu: {
       zeniteDia: hex(ce.zenite_dia, CE.zeniteDia),

@@ -33,6 +33,16 @@ describe('estilo visual (E1–E2)', () => {
     expect(c.terraLimiar).toBe(0);
   });
 
+  it('estados (E8): matiz por estação tem 4 números 0–1; lista inválida cai no padrão', () => {
+    const c = lerEstilo({ chao: { grama_matiz_estacao: [1, 2, -1, 0.5] } }).chao;
+    expect(c.gramaMatizEstacao).toEqual([1, 1, 0, 0.5]);
+    expect(lerEstilo({ chao: { grama_matiz_estacao: [1, 1] } }).chao.gramaMatizEstacao).toEqual(ESTILO_PADRAO.chao.gramaMatizEstacao);
+    const e = lerEstilo({ luz: { hemi_ceu_nublado: 'x' }, pos: { saturacao_nublado: 9, forca_sombra_nublado: -1 } });
+    expect(e.luz.hemiCeuNublado).toBe(ESTILO_PADRAO.luz.hemiCeuNublado);
+    expect(e.pos.saturacaoNublado).toBe(2);
+    expect(e.pos.forcaSombraNublado).toBe(0);
+  });
+
   it('valor ausente ou inválido cai no padrão; número fora da faixa é grampeado', () => {
     const cfg = lerEstilo({ padrao: 'x', luz: { cor_sol: 'amarelo', envolve: 9 }, pos: { fxaa: 'sim', saturacao: -1 } });
     expect(cfg.padrao).toBe('novo');

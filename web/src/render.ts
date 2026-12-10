@@ -37,6 +37,8 @@ export interface QuadroEstilo {
   nublado: number;
   /** Fração da névoa baixa pela hora do sol (0–1): cheia só na hora dourada. */
   nevoa: number;
+  /** E8: céu fechado (0–1; chuva, neve, nublado): a saturação vai à do nublado. */
+  fechado: number;
 }
 
 /**
@@ -593,6 +595,8 @@ export class Pipeline {
     (u.uLadoDir.value as THREE.Vector2).set(q.ladoX, q.ladoY);
     const aspecto = this.cssW / Math.max(1, this.cssH);
     u.uAspecto.value = aspecto;
+    u.uSaturacao.value = p.saturacao + (p.saturacaoNublado - p.saturacao) * q.fechado;
+    u.uForcaSombra.value = p.forcaSombra + (p.forcaSombraNublado - p.forcaSombra) * q.fechado;
 
     const a = this.atmosfera;
     if (!a) return;

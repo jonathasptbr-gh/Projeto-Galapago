@@ -62,6 +62,9 @@ interface Paleta {
   envolveCostas: THREE.Color;
   sombraRaio: number;
   sombraIntensidade: number;
+  /** E8, só no estilo novo: a hemisférica de dia com céu fechado. */
+  hemiCeuNublado?: THREE.Color;
+  hemiChaoNublado?: THREE.Color;
 }
 
 function cor(v: unknown, padrao: string): THREE.Color {
@@ -139,6 +142,8 @@ function paletaNova(base: Paleta, e: EstiloLuz, c: EstiloCeu | null): Paleta {
     envolveCostas: new THREE.Color(e.envolveCostas),
     sombraRaio: e.sombraRaio,
     sombraIntensidade: e.sombraIntensidade,
+    hemiCeuNublado: new THREE.Color(e.hemiCeuNublado),
+    hemiChaoNublado: new THREE.Color(e.hemiChaoNublado),
   };
 }
 
@@ -200,6 +205,8 @@ export class Ceu {
   private readonly corLuz = new THREE.Color();
   private readonly corSol = new THREE.Color();
   private readonly corAux = new THREE.Color();
+  private readonly hemiCeuDiaAgora = new THREE.Color();
+  private readonly hemiChaoDiaAgora = new THREE.Color();
   /** Uniforme da luz da água (o rio é ShaderMaterial: não recebe luz sozinho). */
   private readonly aguaLuz: { value: THREE.Color } | null;
   /** A luz do cenário num tom só: partículas e superfícies sem iluminação leem. */
@@ -499,11 +506,15 @@ export class Ceu {
 
     // A hemisférica acompanha o horizonte: é ela que dá o tom quente do
     // crepúsculo no chão (sem ela, só a direcional colorida não muda o tom).
+    // Estilo novo (E8): com céu fechado a hemisférica de dia sai do verde.
+    const fechado = suave(0.45, 0.9, nuvens);
+    const ceuDia = pal.hemiCeuNublado ? this.hemiCeuDiaAgora.copy(pal.hemiCeuDia).lerp(pal.hemiCeuNublado, fechado) : pal.hemiCeuDia;
+    const chaoDia = pal.hemiChaoNublado ? this.hemiChaoDiaAgora.copy(pal.hemiChaoDia).lerp(pal.hemiChaoNublado, fechado) : pal.hemiChaoDia;
     this.hemi.color
       .copy(pal.hemiCeuNoite)
-      .lerp(pal.hemiCeuDia, claro)
+      .lerp(ceuDia, claro)
       .lerp(this.corHorizonte, crepusculo * 0.55);
-    this.hemi.groundColor.copy(pal.hemiChaoNoite).lerp(pal.hemiChaoDia, claro);
+    this.hemi.groundColor.copy(pal.hemiChaoNoite).lerp(chaoDia, claro);
     // Noite nublada é mais escura que noite limpa (o piso cai com a nuvem).
     const pisoNoite = pal.luzMinimaNoite * (1 - 0.35 * nuvens);
     this.hemi.intensity =

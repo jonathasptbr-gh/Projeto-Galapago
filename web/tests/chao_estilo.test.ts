@@ -10,6 +10,7 @@ import {
   texturaCartaoPintada,
 } from '../src/grama_textura';
 import { NOMES_ESTILO_CHAO, matiz } from '../src/estilo_chao';
+import { ESTILO_PADRAO } from '../src/estilo';
 import { criarNuvens } from '../src/nuvens';
 import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
 import superficieJson from '../src/data/superficie.json';
@@ -78,6 +79,19 @@ describe('estilo E5 — chão e grama pintados', () => {
     sistema.setEstilo(false);
     expect(chao.uniforms.uEstiloChao.value).toBe(0);
     expect(mat.map).toBe(antiga);
+  });
+
+  it('estados (E8): o matiz pintado da lâmina segue a estação sem recompilar', () => {
+    const { sistema, malhas } = cena();
+    const mat = malhas.camadas.tufos[0].material as THREE.Material;
+    const chave = mat.customProgramCacheKey();
+    const [pri, , out] = ESTILO_PADRAO.chao.gramaMatizEstacao;
+    sistema.atualizar(2, null);
+    expect(sistema.uniforms.uGramaMatiz.value).toBe(out);
+    sistema.atualizar(0, null);
+    expect(sistema.uniforms.uGramaMatiz.value).toBe(pri);
+    expect(mat.customProgramCacheKey()).toBe(chave);
+    expect(compilar(mat).fragmentShader).toContain('uGramaMatiz');
   });
 
   it('os três shaders levam o estilo com as âncoras únicas', () => {
