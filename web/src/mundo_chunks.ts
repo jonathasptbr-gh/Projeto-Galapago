@@ -763,6 +763,8 @@ export interface CenaJanela extends World {
    * da janela atual. Devolve quantos foram refeitos.
    */
   refazerChunks(chunks: ReadonlyArray<readonly [number, number]>): number;
+  /** Copas da flora detalhada no estilo novo (cartões, E3) ou antigo. */
+  setEstiloFlora(novo: boolean): void;
 }
 
 function descartarObjetos(raiz: THREE.Object3D): void {
@@ -1681,6 +1683,9 @@ export async function construirCenaJanela(
     },
     aplicar(prep: ConteudoJanela): void {
       aplicar(prep);
+    },
+    setEstiloFlora(novo: boolean): void {
+      sistemaFlora?.setEstilo(novo);
     },
     refazerChunks(lista: ReadonlyArray<readonly [number, number]>): number {
       return refazerChunks(lista);

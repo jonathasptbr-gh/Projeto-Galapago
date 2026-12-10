@@ -40,8 +40,25 @@ export class RNG {
   integer(a, b) { return a + this.next() % (b - a + 1); }
 }
 
+/**
+ * Estilo novo (E3): com `emCartoes`, cada folha vira UM cartão triangular
+ * maior (base larga no galho, ponta para fora) e a malha ganha normais
+ * "esféricas": metade apontando para fora do tufo (`agrupar`) e metade para
+ * fora da copa inteira, com um leve viés para cima. A forma da árvore (o
+ * sorteio) é a mesma; fora de `emCartoes` a saída é byte a byte a de antes.
+ */
+export const CARTAO = Object.freeze({ escala: 1.25, ponta: 0.12, tufo: 0.5, copa: 0.5, cima: 0.15 });
+let modoCartoes = false;
+export function emCartoes(fn) {
+  const antes = modoCartoes;
+  modoCartoes = true;
+  try { return fn(); } finally { modoCartoes = antes; }
+}
+
 export class Oficina {
-  constructor() { this.vertices = []; this.cores = []; }
+  constructor() { this.vertices = []; this.cores = []; this.cartoes = modoCartoes; this.grupos = []; this.nCartoes = 0; }
+  /** Fecha um tufo de folhas (vértices desde `inicio`): o centro das normais esféricas. */
+  agrupar(inicio) { if (this.cartoes && this.vertices.length > inicio) this.grupos.push([inicio, this.vertices.length]); }
   tri(a, b, c, cor, normal = V()) {
     const cr = cross(sub(b, a), sub(c, a));
     const n = dot(normal, normal) === 0 ? norm(cr) : normal;
@@ -68,6 +85,12 @@ export class Oficina {
     const eixo = sub(ponta, base);
     let lado = mul(norm(cross(eixo, UP)), largura);
     if (dot(lado, lado) < 0.000001) lado = V(largura, 0, 0);
+    if (this.cartoes) {
+      const l = mul(lado, CARTAO.escala);
+      this.tri(add(base, l), sub(base, l), add(ponta, mul(eixo, CARTAO.ponta)), cor);
+      this.nCartoes++;
+      return;
+    }
     const meio = add(add(base, mul(eixo, 0.46)), mul(UP, dobra));
     const esq = add(add(base, mul(eixo, 0.42)), lado);
     const dir = sub(add(base, mul(eixo, 0.42)), lado);
@@ -76,10 +99,35 @@ export class Oficina {
     this.tri(ponta, dir, meio, light(cor, 0.04));
     this.tri(dir, base, meio, light(cor, 0.04));
   }
-  mesh() { return { v: this.vertices.flatMap(p => p.map(round)), c: this.cores, tri: this.cores.length / 3 }; }
+  mesh() {
+    const m = { v: this.vertices.flatMap(p => p.map(round)), c: this.cores, tri: this.cores.length / 3 };
+    if (this.cartoes && this.nCartoes > 0) m.n = this.normaisEsfericas().flatMap(p => p.map(x => Math.round(x * 1000) / 1000 || 0));
+    return m;
+  }
+  /** Por vértice: fora do tufo + fora da copa (caixas achatadas viram elipsoides) + um pouco de céu. */
+  normaisEsfericas() {
+    const caixa = (i0, i1) => {
+      let min = [...this.vertices[i0]], max = [...min];
+      for (let i = i0 + 1; i < i1; i++) {
+        min = min.map((x, k) => Math.min(x, this.vertices[i][k]));
+        max = max.map((x, k) => Math.max(x, this.vertices[i][k]));
+      }
+      return { centro: mul(add(min, max), 0.5), meia: sub(max, min).map(x => Math.max(0.15, x * 0.5)) };
+    };
+    const fora = (p, { centro, meia }) => norm(sub(p, centro).map((x, k) => x / meia[k]));
+    const copa = caixa(0, this.vertices.length);
+    const tufo = new Array(this.vertices.length).fill(null);
+    for (const [i0, i1] of this.grupos) { const c = caixa(i0, i1); for (let i = i0; i < i1; i++) tufo[i] = c; }
+    return this.vertices.map((p, i) => {
+      const g = fora(p, copa), t = tufo[i] ? fora(p, tufo[i]) : g;
+      const n = norm(add(add(mul(t, CARTAO.tufo), mul(g, CARTAO.copa)), mul(UP, CARTAO.cima)));
+      return dot(n, n) ? n : UP;
+    });
+  }
 }
 
 function proxy(sombra, folhas, inicio) {
+  folhas.agrupar(inicio);
   let min = [...folhas.vertices[inicio]], max = [...min];
   for (let i = inicio + 1; i < folhas.vertices.length; i++) {
     min = min.map((x, k) => Math.min(x, folhas.vertices[i][k]));

@@ -25,7 +25,7 @@ de E3/E4.
 | E0 | ~~**Registro**~~ feito | conceito, este bloco, guia de arte apontando | ordem no roadmap; versionar a imagem-alvo? |
 | E1 | ~~**Luz, cor, sombra**~~ feito | tone mapping suave, gradação, sombra colorida e macia, luz envolvente, bruma por profundidade, FXAA, paleta em `dados/estilo.json`, chave novo/antigo | aprovar paleta e contraste |
 | E2 | ~~**Feixes + tilt-shift**~~ feito | feixes guiados pelo sol (somem com chuva/noite), discretos com sol alto e fortes na hora dourada (amarelo no nascer, vermelho no pôr), névoa baixa, desfoque leve por profundidade | intensidade |
-| E3 | **Árvores** | normais esféricas nas copas, cartões de folha nos geradores da oficina | — |
+| E3 | ~~**Árvores**~~ feito | normais esféricas nas copas, cartões de folha nos geradores da oficina | — |
 | E4 | **Samambaia, pedra, tronco** | geradores novos no lugar da cena histórica; normais suaves, chanfro | — |
 | E5 | **Chão e grama** | grama pintada (lâminas largas, base escura → ponta clara, quente/frio, terra) no sistema atual; ao final, feixes de luz iluminando folhas, arbustos e grama (hoje só o ar) | — |
 | E6 | **Água e céu** | água, céu, nuvens e neblina na paleta nova | — |
@@ -113,6 +113,7 @@ de E3/E4.
 
 ## Feito
 
+- 2026-12-10 — estilo E3: no estilo novo as copas de todas as árvores (F0 e F1) viram cartões de folha triangulares com normais esféricas ([guia da flora](guias/flora.md#reproduzir-a-arte)), ~1/4 dos triângulos das copas; o antigo fica idêntico.
 - 2026-12-09 — estilo E1: luz, cor e sombra do [estilo novo](guias/arte.md#estilo-novo-e-antigo) (luz envolvente, sombra macia, FXAA, bruma, tone mapping e gradação em `dados/estilo.json`), botão ESTILO: NOVO/ANTIGO nas opções e `?estilo=` na URL. Paleta e contraste aguardam o olhar do operador.
 - 2026-12-09 — estilo E0: [conceito de estilo](conceito/estilo.md), bloco no roadmap e guia de arte apontando.
 - 2026-12-05 — ferramenta opcional `tools/captura.sh`: print real do jogo (publicado ou `--local`) com verificação de quadro/contexto, e o shim [`jitfix.c`](../tools/captura/jitfix.c) que destrava o WebGL por software no proot do Android. Fora do gate.

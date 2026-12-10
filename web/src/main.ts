@@ -986,6 +986,7 @@ function toggleEstilo(): void {
   localStorage.setItem('galapago-estilo', estiloNovo ? 'novo' : 'antigo');
   pipeline.setEstilo(estiloNovo);
   ceu?.setEstilo(estiloNovo);
+  cenaJanela?.setEstiloFlora(estiloNovo);
   hud.setEstilo(estiloNovo);
 }
 
@@ -1605,6 +1606,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   opcoesClima = opcoesDeForcar(climaJson as never);
   ceu = new Ceu(scene, world, calendarioJson as never, world.nuvens, ESTILO.luz);
   ceu.setEstilo(estiloNovo);
+  cenaJanela?.setEstiloFlora(estiloNovo);
   particulas = new Particulas(scene, particulasJson as never);
   if (copas) particulas.definirCopas(copas);
   particulas.definirModo(modoParticulas);

@@ -31,6 +31,16 @@ frutos existem, **os frutos ainda não aparecem**.
   gera carvalho, macieira, cerejeira, castanheiro, butiá e conífera.
   Conferir as pranchas/limites e rodar `node --test tools/flora/flora.test.mjs`
   e `node --test tools/flora/f1.test.mjs` antes de trocar malhas.
+- Estilo novo (E3): `node tools/flora/cli-estilo.mjs` refaz as copas
+  (`Folhas_*`, F0 e F1, mesmas sementes) em **cartões de folha** — um
+  triângulo maior por folha, base no galho e ponta para fora — com **normais
+  esféricas** (metade para fora do tufo, metade para fora da copa, leve viés
+  para cima) e grava [`flora_estilo.json`](../../web/public/data/flora_estilo.json).
+  A cena só o busca no estilo novo e troca os atributos da geometria
+  compartilhada de cada copa (`SistemaFlora.setEstilo`), sem recriar
+  instâncias; no verso do cartão a normal não é invertida (uniforme
+  `uCopaEsferica`, 0 no antigo). Troncos e o resto da flora não mudam.
+  Teste: `node --test tools/flora/estilo.test.mjs`.
 - `flora.json` e `flora_f1.json` são usados pela cena, não exemplos. Malhas
   têm vértices, cores hex e triângulos sem índice; não editar os JSONs à mão.
 

@@ -395,7 +395,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
         copa.vertexShader.indexOf('transformed.xz += dirCopa'),
       );
       expect(sistema.materiais.casca.customProgramCacheKey()).toBe('casca-vento|neve-obj|oclusao-casca');
-      expect(sistema.materiais.copa.customProgramCacheKey()).toBe('leaf-0.3-9-r|folhagem-r|oclusao-folha');
+      expect(sistema.materiais.copa.customProgramCacheKey()).toBe('leaf-0.3-9-r|folhagem-r|copa-esferica|oclusao-folha');
       expect(sistema.materiais.subBosque.customProgramCacheKey()).toBe('leaf-0.22-2.2-f|folhagem-f');
     } finally {
       cena.descartar();

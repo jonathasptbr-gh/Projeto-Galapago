@@ -142,6 +142,41 @@ export function carregarFloraF1(): Promise<FloraAsset | null> {
   return promessaF1;
 }
 
+/**
+ * Copas do estilo novo (E3, `node tools/flora/cli-estilo.mjs`): cartões de
+ * folha com normais esféricas (`n`), mesmos nomes das malhas `Folhas_*`. Só é
+ * buscado quando o estilo novo é ligado; falha deixa as copas de antes.
+ */
+export interface MalhaFloraEstilo extends MalhaFlora {
+  n: number[];
+}
+let promessaEstilo: Promise<Record<string, MalhaFloraEstilo> | null> | null = null;
+export function carregarFloraEstilo(): Promise<Record<string, MalhaFloraEstilo> | null> {
+  if (!promessaEstilo) {
+    promessaEstilo = (async () => {
+      const url = `${import.meta.env.BASE_URL}data/flora_estilo.json`;
+      const resposta = await fetch(url);
+      if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
+      return validarFloraEstilo(await resposta.json());
+    })().catch((erro: unknown) => {
+      console.warn('[flora] copas do estilo novo indisponíveis; ficam as de antes:', erro);
+      return null;
+    });
+  }
+  return promessaEstilo;
+}
+
+export function validarFloraEstilo(json: unknown): Record<string, MalhaFloraEstilo> {
+  const asset = validarFlora(json);
+  for (const [nome, malha] of Object.entries(asset.meshes)) {
+    const n = (malha as Partial<MalhaFloraEstilo>).n;
+    if (!nome.startsWith('Folhas_') || !Array.isArray(n) || n.length !== malha.v.length) {
+      throw new Error(`flora_estilo.json: ${nome} sem normais ou fora das copas`);
+    }
+  }
+  return asset.meshes as Record<string, MalhaFloraEstilo>;
+}
+
 // --- planejamento (puro) ----------------------------------------------------
 
 export type EspecieFlora = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'palmeira' | EspecieF1;
@@ -502,6 +537,34 @@ export interface MateriaisFlora {
   subBosque: THREE.MeshLambertMaterial;
   /** Folhagem perene da F1: neve/chuva/vento preservados, sem queda sazonal. */
   copaPerene?: THREE.MeshLambertMaterial;
+  /**
+   * 1 com as copas do estilo novo: o verso do cartão NÃO inverte a normal
+   * (a normal esférica já aponta para fora da copa). 0 = como sempre foi.
+   */
+  copaEsferica: { value: number };
+}
+
+/**
+ * Copa de cartões (E3): no verso de um triângulo o three inverte a normal
+ * (`DoubleSide`); com normal esférica isso escureceria metade dos cartões do
+ * lado do sol. Com o uniforme em 0 o resultado é o de antes, sem recompilar
+ * na troca de estilo.
+ */
+export function aplicarCopaEsferica(mat: THREE.MeshLambertMaterial, uniforme: { value: number }): void {
+  const anterior = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    anterior?.call(mat, shader, renderer);
+    shader.uniforms.uCopaEsferica = uniforme;
+    shader.fragmentShader = 'uniform float uCopaEsferica;\n' + shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      `#include <normal_fragment_begin>
+      #ifdef DOUBLE_SIDED
+        normal *= mix(1.0, faceDirection, uCopaEsferica);
+      #endif`
+    );
+  };
+  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
+  mat.customProgramCacheKey = () => `${chaveAnterior}|copa-esferica`;
 }
 
 export interface CenaFlora {
@@ -522,6 +585,8 @@ export interface OpcoesSistemaFlora {
   folhagem: UniformesFolhagem;
   oclusao: UniformesOclusao;
   chao: ChaoUniforms;
+  /** Estilo visual inicial (E3: copas em cartões no novo). */
+  estiloNovo?: boolean;
 }
 
 export interface SistemaFlora {
@@ -529,6 +594,13 @@ export interface SistemaFlora {
   montar(mapa: MapaGerado, vegetacao: VegetacaoMapa, opcoes?: OpcoesPlanoFlora): CenaFlora;
   /** Remove a cena e solta os buffers de instância; geometria/material ficam. */
   descartarCena(cena: CenaFlora): void;
+  /**
+   * Troca as copas entre o estilo antigo e o novo (cartões, E3) em todas as
+   * janelas de uma vez: os atributos da geometria compartilhada são trocados,
+   * sem recriar instâncias nem recompilar material. O novo busca o asset na
+   * primeira vez e aplica quando chegar.
+   */
+  setEstilo(novo: boolean): void;
   /** Descarta também as geometrias e os materiais compartilhados. */
   descartar(): void;
 }
@@ -544,22 +616,25 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarNeveNoObjeto(casca, opcoes.chao, superficieJson);
   aplicarOclusao(casca, opcoes.oclusao, 'casca');
 
+  const copaEsferica = { value: 0 };
   const copa = makeLeafMaterial(opcoes.wind, 0.3, 9, true);
   aplicarFolhagem(copa, opcoes.folhagem, true);
+  aplicarCopaEsferica(copa, copaEsferica);
   aplicarOclusao(copa, opcoes.oclusao, 'folha');
 
   const subBosque = makeLeafMaterial(opcoes.wind, 0.22, 2.2, false);
   aplicarFolhagem(subBosque, opcoes.folhagem, false);
 
-  if (!previewF1) return { casca, copa, subBosque };
+  if (!previewF1) return { casca, copa, subBosque, copaEsferica };
   const copaPerene = makeLeafMaterial(opcoes.wind, 0.3, 9, true);
   aplicarFolhagem(copaPerene, {
     ...opcoes.folhagem,
     uQueda: { value: 0 },
     uMistura: { value: 0 },
   }, true);
+  aplicarCopaEsferica(copaPerene, copaEsferica);
   aplicarOclusao(copaPerene, opcoes.oclusao, 'folha');
-  return { casca, copa, subBosque, copaPerene };
+  return { casca, copa, subBosque, copaPerene, copaEsferica };
 }
 
 function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = ''): THREE.MeshLambertMaterial {
@@ -598,8 +673,78 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     geo.name = nome;
     geo.computeBoundingSphere();
     geometrias.set(nome, geo);
+    if (nome.startsWith('Folhas_')) {
+      antigos.set(nome, atributosDe(geo));
+      vestir(nome, geo);
+    }
     return geo;
   };
+
+  // --- estilo das copas (E3) ---
+  // A geometria de cada copa é compartilhada por todas as janelas; trocar os
+  // atributos dela troca a copa no mundo inteiro, sem tocar nas instâncias.
+  interface AtributosCopa {
+    position: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+    color: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+    normal: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+    esfera: THREE.Sphere;
+  }
+  const antigos = new Map<string, AtributosCopa>();
+  const novos = new Map<string, AtributosCopa | null>();
+  let estiloNovo = false;
+  let copasEstilo: Record<string, MalhaFloraEstilo> | null = null;
+  let pedido = false;
+
+  function atributosDe(geo: THREE.BufferGeometry): AtributosCopa {
+    return {
+      position: geo.getAttribute('position'),
+      color: geo.getAttribute('color'),
+      normal: geo.getAttribute('normal'),
+      esfera: geo.boundingSphere!.clone(),
+    };
+  }
+  function novoDe(nome: string): AtributosCopa | null {
+    if (!copasEstilo) return null;
+    const pronto = novos.get(nome);
+    if (pronto !== undefined) return pronto;
+    const malha = copasEstilo[nome];
+    const feito = malha
+      ? atributosDe(makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 }))
+      : null;
+    novos.set(nome, feito);
+    return feito;
+  }
+  function vestir(nome: string, geo: THREE.BufferGeometry): void {
+    const antigo = antigos.get(nome);
+    if (!antigo) return;
+    const novo = novoDe(nome);
+    const alvo = (estiloNovo && novo) || antigo;
+    if (geo.getAttribute('position') === alvo.position) return;
+    geo.setAttribute('position', alvo.position);
+    geo.setAttribute('color', alvo.color);
+    geo.setAttribute('normal', alvo.normal);
+    // Esfera que cobre as duas copas: as instâncias já montadas guardam a
+    // esfera da geometria e não podem ser cortadas da tela na troca.
+    const esfera = antigo.esfera.clone();
+    if (novo) esfera.union(novo.esfera);
+    geo.boundingSphere = esfera;
+  }
+  function aplicarEstilo(): void {
+    for (const [nome, geo] of geometrias) vestir(nome, geo);
+    materiais.copaEsferica.value = estiloNovo && copasEstilo ? 1 : 0;
+  }
+  const setEstilo = (novo: boolean): void => {
+    estiloNovo = novo;
+    if (novo && !pedido) {
+      pedido = true;
+      void carregarFloraEstilo().then((copas) => {
+        copasEstilo = copas;
+        aplicarEstilo();
+      });
+    }
+    aplicarEstilo();
+  };
+  setEstilo(opcoes.estiloNovo ?? false);
 
   const montar = (mapa: MapaGerado, vegetacao: VegetacaoMapa, opcoesPlano: OpcoesPlanoFlora = {}): CenaFlora => {
     const inicio = performance.now();
@@ -682,8 +827,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const descartar = (): void => {
     for (const geo of geometrias.values()) geo.dispose();
     geometrias.clear();
-    for (const mat of Object.values(materiais)) mat.dispose();
+    for (const mat of [materiais.casca, materiais.copa, materiais.subBosque, materiais.copaPerene]) mat?.dispose();
   };
 
-  return { materiais, montar, descartarCena, descartar };
+  return { materiais, montar, descartarCena, setEstilo, descartar };
 }

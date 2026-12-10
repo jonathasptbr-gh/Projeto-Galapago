@@ -20,8 +20,8 @@ recarregar nem recompilar materiais; a escolha fica salva no aparelho e
 `?estilo=novo|antigo` na URL vence (capturas). "Antigo" é o visual de antes,
 idêntico. Os números do novo estão em
 [`dados/estilo.json`](../../dados/estilo.json) (cópia em `web/src/data/`,
-lida por [`estilo.ts`](../../web/src/estilo.ts)). Hoje (E1–E2) o novo muda
-luz, cor, sombra e atmosfera:
+lida por [`estilo.ts`](../../web/src/estilo.ts)). Hoje (E1–E3) o novo muda
+luz, cor, sombra, atmosfera e as copas das árvores:
 
 - **Luz** ([`ceu_view.ts`](../../web/src/ceu_view.ts)): de dia, hemisférica
   verde-clara no lugar do marrom escuro e sol mais quente. Parte da luz do
@@ -56,6 +56,9 @@ luz, cor, sombra e atmosfera:
   hora do feixe: cheia só na hora dourada; com sol alto e à noite fica em
   `nevoa_meio_dia` da força. O passe em
   meia resolução só roda no estilo novo e quando há feixe ou tilt-shift.
+- **Árvores** (E3): copas em cartões de folha com normais esféricas, de
+  [`flora_estilo.json`](../../web/public/data/flora_estilo.json); veja o
+  [guia da flora](flora.md#reproduzir-a-arte).
 - Os efeitos encadeados nos materiais (vento, neve, estação, oclusão, sombra
   de nuvem) não são tocados: o estilo atua nas luzes e no passe final.
 

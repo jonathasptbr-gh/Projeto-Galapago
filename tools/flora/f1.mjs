@@ -44,6 +44,7 @@ function latifolia(spec, seed) {
       const end = add(start, P(Math.cos(direction) * 0.7, 0.15 + r.range(0, 0.35), Math.sin(direction) * 0.7));
       madeira.ramo(start, end, 0.025, 0.004, bark, 4);
       if (j === 1) ancoras.push(anchor(end));
+      const tufo = folhas.vertices.length;
       for (let k = 0; k < 24; k++) {
         const base = lerp(start, end, 0.08 + 0.89 * k / 24);
         const phi = direction + (k % 2 ? 1 : -1) * r.range(0.4, 1.7);
@@ -51,6 +52,7 @@ function latifolia(spec, seed) {
         const endLeaf = add(base, P(Math.cos(phi) * length, r.range(-0.21, 0.21), Math.sin(phi) * length));
         folhas.folha(base, endLeaf, length * 0.42, lighten(leaf, r.range(0, 0.13)), 0.045);
       }
+      folhas.agrupar(tufo);
     }
   }
   return mesh(madeira, folhas, ancoras);
@@ -74,6 +76,7 @@ function conifera(spec, seed) {
       madeira.ramo(P(0, y, 0), inner, 0.065 * (1 - 0.55 * t), 0.024, bark, 4);
       madeira.ramo(inner, tip, 0.024, 0.004, bark, 4);
       if (i === 0 && level > 2) ancoras.push(anchor(tip));
+      const tufo = folhas.vertices.length;
       for (let k = 0; k < 3; k++) {
         const base = lerp(P(0, y, 0), tip, (k + 0.55) / 3), off = 0.37 * (1 - 0.55 * t);
         for (const side of [-1, 1]) {
@@ -83,6 +86,7 @@ function conifera(spec, seed) {
           folhas.tri(base, add(base, P(0, -0.72 * (1 - 0.45 * t), 0)), end, leaf);
         }
       }
+      folhas.agrupar(tufo);
     }
   }
   return mesh(madeira, folhas, ancoras);
@@ -101,6 +105,7 @@ function palma(spec, seed) {
   for (let i = 0; i < spec.ramos; i++) {
     const a = TAU * i / spec.ramos + r.range(-0.1, 0.1), length = spec.copa * r.range(0.83, 1.13);
     let last = top;
+    const tufo = folhas.vertices.length;
     for (let k = 1; k <= 12; k++) {
       const t = k / 12;
       const next = add(top, P(Math.cos(a) * length * t, 0.6 * Math.sin(t * Math.PI) - 1.25 * t * t, Math.sin(a) * length * t));
@@ -112,6 +117,7 @@ function palma(spec, seed) {
       }
       last = next;
     }
+    folhas.agrupar(tufo);
   }
   // Cachos pertencem à camada de fruto, e não ficam pintados na copa perene.
   for (let i = 0; i < 4; i++) {

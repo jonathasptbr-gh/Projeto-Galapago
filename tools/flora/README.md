@@ -39,3 +39,15 @@ latifólia, palma e conífera, com orçamento de triângulos por espécie.
 As âncoras ainda não instanciam frutos; isso é item do
 [roadmap](../../docs/ROADMAP.md). Confira pranchas e comportamento visual
 antes de mudar a vegetação publicada.
+
+## E3 — copas do estilo novo
+
+```sh
+node tools/flora/cli-estilo.mjs    # gera web/public/data/flora_estilo.json
+node --test tools/flora/estilo.test.mjs
+```
+
+`emCartoes(fn)` (em `geometry.mjs`) roda qualquer gerador com cada folha
+como um cartão triangular e normais esféricas por tufo (`agrupar`) e por
+copa; parâmetros em `CARTAO`. Fora dele a saída é a de sempre: `flora.json`
+e `flora_f1.json` continuam reproduzíveis.
