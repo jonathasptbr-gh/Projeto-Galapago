@@ -152,6 +152,8 @@ describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
     expect(fs).not.toContain('encontro');
     // Ondulações capilares em coordenadas de MUNDO, somadas à inclinação macro.
     expect(fs).toContain('aguaCapilar(vAguaXZ, uAguaTempo)');
+    // Ritmo calmo escolhido pelo operador: as ondulações correm a 0,4 do tempo.
+    expect(fs).toContain('t *= 0.4;');
     expect(fs).toContain('-normalAgua.xz / normalAgua.y + aguaCapilar');
     // Refração, cáusticas e R2 seguem a normalAgua, não a capilar.
     expect(fs).toContain('vec2 desvio = normalAgua.xz * uAguaRefracaoForca');

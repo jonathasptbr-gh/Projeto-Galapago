@@ -139,7 +139,8 @@ O B2 (revisado em 2026-12-11) é o **reflexo físico do disco do astro** nessas
 
 - **Ondulações capilares em coordenadas de mundo** (`aguaCapilar`), só para o
   brilho: cinco ondas direcionais de 0,7–2,3 u com dispersão de água funda
-  desacelerada (ω = √(9,8k)·0,42) e duas oitavas da derivada analítica de um
+  desacelerada (ω = √(9,8k)·0,42, e o tempo todo a 0,4 — ritmo calmo pedido
+  pelo operador) e duas oitavas da derivada analítica de um
   ruído de valor, com domínio girado e deriva lenta, que quebram a
   periodicidade. Desvio-padrão da inclinação ≈ 0,12 por eixo (0,127 com as
   ondas da normal), como água com vento fraco. A inclinação usada é a das ondas

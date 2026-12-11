@@ -407,6 +407,8 @@ vec2 aguaRuidoGrad(vec2 p) {
 // oitavas de ruído com domínio girado e deriva lenta, que quebram a
 // periodicidade. σ da inclinação ≈ 0,12 por eixo (Cox–Munk, vento fraco).
 vec2 aguaCapilar(vec2 p, float t) {
+  // Ritmo calmo (operador, 2026-12-11): 0,4 do tempo — lago parado, cintilar lento.
+  t *= 0.4;
   vec2 g = vec2(0.0);
   g += aguaOnda(p, t, vec2(0.9563, 0.2924), 2.7318, 2.1731, 0.0875, 0.0);
   g += aguaOnda(p, t, vec2(-0.1908, 0.9816), 4.5863, 2.8157, 0.0875, 1.7);
