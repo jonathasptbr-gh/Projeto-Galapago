@@ -29,7 +29,8 @@ import { RESOLUCAO_RELEVO, aguaFixaEm } from './sim/mapa/relevo';
 import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
 import { ESTILO_PADRAO, type EstiloAgua } from './estilo';
 import type { FluidezAgua, ModoReflexo } from './qualidade';
-import { MAX_EPICENTROS_AGUA, PASSO_EPICENTRO, VIDA_EPICENTRO, selecionarEpicentros, type EpicentroAgua, type ObstaculoAgua } from './sim/agua_fluidez';
+import { MAX_EPICENTROS_AGUA, PASSO_EPICENTRO, RASTRO_ABERTURA, RASTRO_ARRASTO, RASTRO_FRENTE_RESTO, RASTRO_FRENTE_TAU,
+  RASTRO_PONTA, RASTRO_VIDA_CORRENTE, VIDA_EPICENTRO, selecionarEpicentros, type EpicentroAgua, type ObstaculoAgua } from './sim/agua_fluidez';
 
 /** Profundidade abaixo da qual a célula conta como seca para o desenho. */
 export const LIMIAR_POCA = 0.002;
@@ -40,6 +41,9 @@ export const PELICULA = 0.012;
 
 const RASA = new THREE.Color('#4f9bc0');
 const FUNDA = new THREE.Color('#245f86');
+/** Seno/cosseno da abertura da seta do rastro (literais GLSL). */
+const SEN_ABERTURA = Math.sin(RASTRO_ABERTURA * Math.PI / 180).toFixed(4);
+const COS_ABERTURA = Math.cos(RASTRO_ABERTURA * Math.PI / 180).toFixed(4);
 /** Teto do vetor de obstáculos (rocha/tronco) do shader; o perfil usa até isto. */
 export const MAX_OBSTACULOS_AGUA = 12;
 /** Desvio da refração (fração da tela) por unidade de `refracao` e de inclinação da onda. */
@@ -750,17 +754,34 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
         if (float(k) >= uAguaEpicentrosN) break;
         vec4 e = uAguaEpicentros[k];
         float idade = uAguaTempo - e.z;
-        if (idade < 0.0 || idade >= ${VIDA_EPICENTRO.toFixed(1)}) continue;
+        // Na correnteza vive menos (vidaRastro) e o centro desce com a água:
+        // o caminho entorta enquanto é feito (fluxo do próprio fragmento).
+        float vidaMax = ${VIDA_EPICENTRO.toFixed(1)} / (1.0 + ${RASTRO_VIDA_CORRENTE.toFixed(2)} * vel);
+        if (idade < 0.0 || idade >= vidaMax) continue;
+        float vida = 1.0 - idade / vidaMax;
+        vec2 rel = vAguaXZ - e.xy - dirF * (vel * idade * ${RASTRO_ARRASTO.toFixed(2)});
+        float d = length(rel);
         float raio = 0.18 + 0.65 * idade;
-        float d = length(vAguaXZ - e.xy);
-        float faixa = (d - raio) / (0.07 + 0.02 * idade);
-        float vida = 1.0 - idade / ${VIDA_EPICENTRO.toFixed(1)};
-        float onda = exp(-faixa * faixa) * vida * vida / (1.0 + raio * 0.6);
         vec2 ed = uAguaEpicentrosDir[k];
-        vec2 rel = vAguaXZ - e.xy;
-        if (dot(ed, ed) > 0.25) {
+        bool andou = dot(ed, ed) > 0.25;
+        float h = d, borda = raio;
+        if (andou) {
+          // Seta: ponta circular do tamanho do corpo que avança com a onda e
+          // lados retos tangentes a ela, abrindo para trás (função suporte).
+          vec2 q = rel - ed * max(raio - ${RASTRO_PONTA.toFixed(2)}, 0.0);
+          vec2 ql = vec2(dot(q, ed), abs(dot(q, vec2(-ed.y, ed.x))));
+          float lq = length(ql);
+          h = ql.x >= lq * ${SEN_ABERTURA} ? lq : ql.x * ${SEN_ABERTURA} + ql.y * ${COS_ABERTURA};
+          borda = min(raio, ${RASTRO_PONTA.toFixed(2)});
+        }
+        float faixa = (h - borda) / (0.07 + 0.02 * idade);
+        float onda = exp(-faixa * faixa) * vida * vida / (1.0 + raio * 0.6);
+        if (andou) {
+          // Atrás some; a frente nasce forte e cede ao passo seguinte
+          // (pesoFrenteRastro); as laterais ficam.
           float frente = dot(rel, ed) / max(d, 1e-3);
-          onda *= smoothstep(-0.85, 0.9, frente) * 1.2;
+          float pesoFrente = ${RASTRO_FRENTE_RESTO.toFixed(2)} + ${(1 - RASTRO_FRENTE_RESTO).toFixed(2)} * exp(-idade / ${RASTRO_FRENTE_TAU.toFixed(2)});
+          onda *= smoothstep(-0.85, 0.0, frente) * mix(1.0, pesoFrente, smoothstep(0.15, 0.85, frente)) * 1.2;
           // Espuma: cápsula do trecho andado até este ponto, que alarga e se apaga.
           float s = clamp(-dot(rel, ed), 0.0, uAguaEpicentrosPasso);
           float dl = length(rel + ed * s);

@@ -261,9 +261,17 @@ travessia ou a hidráulica.
   força 0,45 andando até 1 correndo) e um forte por ação — entrar na água, decolar,
   pousar ou começar um ataque. Cada um abre um anel de raio 0,18 + 0,65·idade
   que some em 3,6 s; a sequência forma a linha que se abre atrás e fica no
-  caminho quando ela para ou sai. O anel de passo guarda a direção do
-  movimento: é forte à frente e some na traseira (`smoothstep` do cosseno
-  entre o ponto e a direção); o de ação não tem direção e é igual em volta.
+  caminho quando ela para ou sai. O passo nasce na **frente do corpo**
+  (0,45 u à frente do eixo, `RASTRO_FRENTE_CORPO`), onde o peito empurra a
+  água. O anel de passo guarda a direção do movimento e tem forma de **seta**: ponta circular do tamanho do corpo
+  (0,3 u) que avança com a onda e lados retos tangentes a ela, abrindo para
+  trás a 22° do eixo. Atrás some; a **frente** nasce forte e cai para 15% em
+  ~0,3 s (`pesoFrenteRastro`), quando o passo seguinte já a tomou — nos
+  anéis passados ficam só as laterais, e a linha do caminho não acumula
+  frentes. O de ação não tem direção e é um anel igual em volta.
+  **Na correnteza** o centro de cada anel e a espuma descem com a água
+  (0,8 × v × idade, pelo fluxo do próprio fragmento), então o caminho entorta
+  enquanto é feito, e a vida cai para 3,6 / (1 + 0,9 v) s (`vidaRastro`).
   **Espuma no caminho:** cada passo deixa espuma fosca no trecho andado até
   ele (cápsula de 0,16 u que alarga com a idade), recortada por um ruído preso
   ao mundo cujo limiar sobe com a idade — a faixa se desfaz em pontos e some

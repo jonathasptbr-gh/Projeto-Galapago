@@ -3,7 +3,11 @@ import {
   CORRENTEZA_MIN,
   MAX_EPICENTROS_AGUA,
   PASSO_EPICENTRO,
+  RASTRO_FRENTE_CORPO,
+  RASTRO_FRENTE_RESTO,
   VIDA_EPICENTRO,
+  pesoFrenteRastro,
+  vidaRastro,
   avancarRastroAgua,
   criarRastroAgua,
   fluxoVisual,
@@ -28,8 +32,9 @@ describe('água A5b — epicentros presos ao mapa', () => {
     const passos = h.epicentros.filter((e) => e.tipo === 'passo');
     expect(passos.length).toBe(Math.floor(1.5 / PASSO_EPICENTRO));
     passos.forEach((e, i) => {
-      expect(e.x).toBeCloseTo((i + 1) * PASSO_EPICENTRO, 6);
-      expect(e.t0).toBeCloseTo(e.x, 6); // 1 u/s: a hora acompanha o caminho
+      // Nasce na frente do corpo (o eixo andou até ali naquela hora).
+      expect(e.x).toBeCloseTo((i + 1) * PASSO_EPICENTRO + RASTRO_FRENTE_CORPO, 6);
+      expect(e.t0).toBeCloseTo(e.x - RASTRO_FRENTE_CORPO, 6); // 1 u/s
     });
   });
 
@@ -40,6 +45,15 @@ describe('água A5b — epicentros presos ao mapa', () => {
     expect(passo.dz).toBeCloseTo(Math.SQRT1_2, 6);
     const pulo = andar([molhada(0, 0, { velocidade: 0 }), molhada(0, 0.1, { velocidade: 0, acao: true })]);
     expect(pulo.epicentros[0]).toMatchObject({ dx: 0, dz: 0 });
+  });
+
+  it('frente forte só ao nascer; correnteza apaga mais rápido', () => {
+    expect(pesoFrenteRastro(0)).toBe(1);
+    expect(pesoFrenteRastro(PASSO_EPICENTRO)).toBeLessThan(0.5);
+    expect(pesoFrenteRastro(2)).toBeCloseTo(RASTRO_FRENTE_RESTO, 2);
+    expect(vidaRastro(0)).toBe(VIDA_EPICENTRO);
+    expect(vidaRastro(1)).toBeLessThan(vidaRastro(0.3));
+    expect(vidaRastro(1.6)).toBeGreaterThan(1);
   });
 
   it('o epicentro não acompanha o animal e expira pela idade', () => {

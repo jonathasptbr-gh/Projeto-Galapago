@@ -175,7 +175,11 @@ describe('água A5 — fluidez no desenho e nos perfis', () => {
     expect(f).toContain('float idade = uAguaTempo - e.z;');
     // Anel orientado pelo passo e espuma no caminho (A5b, revisão).
     expect(f).toContain(`uniform vec2 uAguaEpicentrosDir[${MAX_EPICENTROS_AGUA}];`);
-    expect(f).toContain('smoothstep(-0.85, 0.9, frente)');
+    expect(f).toContain('smoothstep(-0.85, 0.0, frente)');
+    // Revisão 2: seta (lados tangentes à ponta), arrasto e vida pela correnteza.
+    expect(f).toContain('dirF * (vel * idade');
+    expect(f).toContain('float vidaMax');
+    expect(f).toContain('ql.x >= lq *');
     expect(f).toContain('espCaminho');
     expect(f).not.toContain('step(0.01, vel)');
     for (const u of ['uAguaChuva', 'uAguaChuvaCamadas', 'uAguaMarolas', 'uAguaCriatura', 'uAguaObstN', 'uAguaEpicentros', 'uAguaEpicentrosN']) {

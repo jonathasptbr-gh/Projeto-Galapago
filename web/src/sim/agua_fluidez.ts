@@ -172,7 +172,7 @@ export function avancarRastroAgua(h: HistoricoRastro, a: AmostraRastro): Histori
     const dx = (a.x - p.x) / distancia, dz = (a.z - p.z) / distancia;
     for (let d = PASSO_EPICENTRO - percorrido; d <= distancia + 1e-9; d += PASSO_EPICENTRO) {
       const u = Math.min(1, d / distancia);
-      epicentros.push({ x: p.x + (a.x - p.x) * u, z: p.z + (a.z - p.z) * u,
+      epicentros.push({ x: p.x + (a.x - p.x) * u + dx * RASTRO_FRENTE_CORPO, z: p.z + (a.z - p.z) * u + dz * RASTRO_FRENTE_CORPO,
         // Andando já marca (piso 0,45); correndo, cheio. O forte fica no rastro.
         t0: p.tempo + (a.tempo - p.tempo) * u, forca: contato.aneis * (0.45 + 0.55 * contato.esteira), tipo: 'passo', dx, dz });
     }
@@ -183,6 +183,37 @@ export function avancarRastroAgua(h: HistoricoRastro, a: AmostraRastro): Histori
     epicentros.push({ x: a.x, z: a.z, t0: a.tempo, forca: contato.aneis, tipo: 'acao', dx: 0, dz: 0 });
   }
   return { epicentros: epicentros.slice(-MAX_EPICENTROS_AGUA), anterior: { ...a }, percorrido };
+}
+
+/**
+ * Forma e vida do rastro no desenho (A5b, revisão 2). O anel de passo é uma
+ * SETA: ponta circular do tamanho do corpo (`RASTRO_PONTA` u) que avança, e
+ * lados retos tangentes a ela abrindo para trás a `RASTRO_ABERTURA` graus do
+ * eixo. A frente nasce forte e cai para `RASTRO_FRENTE_RESTO` com constante
+ * `RASTRO_FRENTE_TAU` s (o passo seguinte já tomou a frente); as laterais ficam.
+ * Na correnteza o rastro é arrastado (`RASTRO_ARRASTO` × v × idade) e vive menos.
+ */
+export const RASTRO_PONTA = 0.3;
+/**
+ * Onde nasce a onda do passo: na fronteira da frente do corpo, não no eixo —
+ * o peito empurra a água. Meio comprimento do lobo na água (a elipse do
+ * contato parado tem 0,5 u de semieixo).
+ */
+export const RASTRO_FRENTE_CORPO = 0.45;
+export const RASTRO_ABERTURA = 22;
+export const RASTRO_FRENTE_TAU = 0.3;
+export const RASTRO_FRENTE_RESTO = 0.15;
+export const RASTRO_ARRASTO = 0.8;
+export const RASTRO_VIDA_CORRENTE = 0.9;
+
+/** Vida (s) do rastro na água que corre a `velocidade` u/s: parado 3,6 s. */
+export function vidaRastro(velocidade: number): number {
+  return VIDA_EPICENTRO / (1 + RASTRO_VIDA_CORRENTE * Math.max(0, velocidade));
+}
+
+/** Peso da frente do anel de passo pela idade: forte ao nascer, resto leve. */
+export function pesoFrenteRastro(idade: number): number {
+  return RASTRO_FRENTE_RESTO + (1 - RASTRO_FRENTE_RESTO) * Math.exp(-Math.max(0, idade) / RASTRO_FRENTE_TAU);
 }
 
 /** Perfil menor mantém o caminho inteiro, não só a cauda mais recente. */
