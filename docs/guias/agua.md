@@ -104,6 +104,19 @@ partia a beira lisa em dentes a cada metro: virou uma ondulação larga e fraca
 76 µs por vértice no mesmo roteiro); chamadas, triângulos e programas iguais.
 Muda rios e margens dos mundos já vistos.
 
+**Cortes retos só no celular (rodada 3):** o ruído de valor da água usava
+`fract(sin(dot(canto, k)) × 43758)`. O compilador do celular reassocia
+`dot(i + (1,0), k)`, e o 1 ulp de diferença, amplificado pelo seno, dava ao
+mesmo canto da grade dois valores nas duas células vizinhas: a linha d'água
+saltava ~0,1 u em linhas retas a cada canto do ruído da beira (2,5 u) e as
+cáusticas viravam mosaico — preso ao mapa, em qualquer perfil, invisível no
+navegador de teste (a malha e a divisa dos chunks medem iguais). O hash agora
+é inteiro (`aguaHash`, canto em `ivec2` + hash de multiplicação), e o ruído da
+fluidez usa o mesmo: soma inteira é exata, o canto vale o mesmo dos dois lados.
+Reproduzido no navegador forçando a reassociação no hash antigo; com o hash
+novo, a margem fica contínua. O padrão aleatório do ruído mudou (o mesmo
+aspecto, outros valores).
+
 ## Transparência e profundidade (A2)
 
 O chão sob a água (`beiraAgua` acima de 1 em

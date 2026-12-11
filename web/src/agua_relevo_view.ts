@@ -480,7 +480,19 @@ uniform vec4 uAguaPatas[2];
 uniform vec3 uAguaObst[${MAX_OBSTACULOS_AGUA}];
 uniform float uAguaObstN;
 #endif
-float aguaHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// Hash INTEIRO do canto da grade (A5c, rodada 3). O de seno amplificava 1 ulp:
+// o compilador do celular reassocia dot(i + (1,0), k) e o mesmo canto saía com
+// dois valores nas duas células vizinhas — cortes retos na linha d'água (o
+// ruído da beira) e mosaico nas cáusticas, presos ao mapa e só no aparelho.
+// Somar e converter inteiros é exato: o canto vale o mesmo dos dois lados.
+// O deslocamento mantém o inteiro positivo (mundo × escala + deriva do tempo).
+float aguaHash(vec2 p) {
+  highp ivec2 c = ivec2(floor(p)) + ivec2(1048576);
+  highp uvec2 q = uvec2(c);
+  q = 1103515245u * ((q >> 1u) ^ q.yx);
+  highp uint n = 1103515245u * (q.x ^ (q.y >> 3u));
+  return float(n >> 8u) * (1.0 / 16777216.0);
+}
 float aguaRuido(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
@@ -494,13 +506,9 @@ float aguaRuido(vec2 p) {
 // capilar do B2 continuam presas ao mundo. Sem girar o domínio pela direção:
 // em coordenada de mundo, um grau de diferença entre vértices deslocaria o
 // ruído em metros e o esticaria em manchas.
-// Hash sem seno (o seno de argumento grande perde precisão no celular e vira
-// xadrez) e ruído de valor com ele, para as camadas da fluidez.
-float aguaHashF(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * 0.1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
-}
+// Ruído de valor das camadas da fluidez: o mesmo hash inteiro (o de fract
+// também saltava num canto em ~1% das reassociações).
+float aguaHashF(vec2 p) { return aguaHash(p); }
 float aguaRuidoF(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
