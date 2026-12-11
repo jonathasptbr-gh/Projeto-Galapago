@@ -27,7 +27,11 @@ export const MARGEM_MAX = 2;
  * (índice `z * lado + x`), passo `passo` unidades entre vértices.
  *
  * `nivel[i]` é o nível da água ali (`NaN` = sem água definida); `chao[i]` o
- * chão. Devolve `Float32Array` em `[-maximo, maximo]`.
+ * chão. Devolve `Float32Array` em `[-maximo, maximo]`. `borda[i]`, se dado, é
+ * o contorno analítico da água (distância com sinal, positiva dentro; A5c):
+ * numa aresta molhado→seco a travessia é a primeira entre o plano × chão e o
+ * zero do contorno — sem ele, com o chão seco ainda abaixo do nível, a margem
+ * caía no vértice seco e seguia a treliça em escada.
  */
 export function distanciaMargem(
   nivel: ArrayLike<number>,
@@ -36,6 +40,7 @@ export function distanciaMargem(
   linhas: number,
   passo: number,
   maximo = MARGEM_MAX,
+  borda?: ArrayLike<number>,
 ): Float32Array {
   const n = lado * linhas;
   const INF = 1e9;
@@ -62,7 +67,13 @@ export function distanciaMargem(
         const nv = nivel[w];
         const pw = nv - chao[w];
         const ps = Math.min(0, nv - chao[s]);
-        const t = pw / Math.max(1e-6, pw - ps);
+        let t = pw / Math.max(1e-6, pw - ps);
+        // A5c: o contorno analítico corta antes do plano (o chão segue abaixo
+        // do nível além da lâmina): a travessia sai dele, não do vértice seco.
+        if (borda) {
+          const bw = borda[w], bs = borda[s];
+          if (bw > 0 && bs <= 0 && Number.isFinite(bs)) t = Math.min(t, bw / (bw - bs));
+        }
         const tam = comp * passo;
         if (t * tam < dW[w]) dW[w] = t * tam;
         if ((1 - t) * tam < dD[s]) dD[s] = (1 - t) * tam;

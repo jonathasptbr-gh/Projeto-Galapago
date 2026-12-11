@@ -75,6 +75,33 @@ passaram de 74% para 84%; a virada máxima na entrada caiu de 79° para 20°.
 Cerca de 16% das bocas ainda chegam quase retas (o limite de curva reduz a
 chegada). Muda rio, leito e passagem na foz dos mundos já vistos.
 
+## Bordas dos rios (A5c)
+
+A margem dos rios andava em escada, com quinas nas curvas e pontas de terra
+nas junções (2026-12-11). Diagnóstico e correção, por camada:
+
+- **Recorte (a maior parte):** a lâmina do rio acaba a `AGUA_NO_RAIO` do raio
+  com o chão ainda abaixo do nível, e a travessia da margem caía no vértice
+  seco — a linha seguia a treliça de 0,5 u (70–99% das travessias dos rios).
+  `aguaEm` devolve agora `borda`, o contorno analítico da água (distância com
+  sinal à beira do lago e da lâmina de cada rio), e `distanciaMargem` põe a
+  travessia no zero dele quando ele corta antes do plano × chão.
+- **Polilinha:** a distância ao rio usa `Rio.fino`, a mesma curva do meandro
+  amostrada a 0,5 u (na de 2 u a virada chegava a 74° num vértice). Níveis,
+  raios, boca e testes da foz seguem nos pontos de 2 u.
+- **União:** os contornos se juntam por máximo suave (`UNIAO` = 1,2 u), que
+  arredonda a ponta de terra na confluência e na foz. O nível do rio é o do
+  contorno mais perto, rebaixado pelos outros em rampa (`RAMPA_NIVEL`, 0,5 por
+  unidade além do contorno): a lâmina de cima desce até a de baixo sem degrau.
+  A lâmina do rio nunca passa de `PROF_MAX_RIO` (0,35) de fundo.
+
+Censo do contorno desenhado (3 sementes, 1.012 janelas de 16 u ao longo dos
+rios): viradas acima de 60° caíram de ~63 para 0,02 por 100 u de margem; P99
+12°. Resta, rara, alguma quina onde a beira do lago é feita pelo relevo junto
+à boca. Custo medido na amostragem de vértices: igual ou menor (38 µs contra
+76 µs por vértice no mesmo roteiro); chamadas, triângulos e programas iguais.
+Muda rios e margens dos mundos já vistos.
+
 ## Transparência e profundidade (A2)
 
 O chão sob a água (`beiraAgua` acima de 1 em

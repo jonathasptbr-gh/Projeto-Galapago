@@ -52,7 +52,14 @@ export interface Rio {
   /** Maior corte do leito no relevo (unidades): alarga o vale. */
   corteMax: number;
   caixa: [number, number, number, number];
-  /** Caixas de blocos de `BLOCO_RIO` segmentos (x0, z0, x1, z1 por bloco), sem margem. */
+  /**
+   * A mesma linha amostrada `FINO` vezes mais densa (x, z intercalados), pela
+   * mesma fórmula do meandro; os pontos de `pontos` são os de índice múltiplo
+   * de `FINO`. A distância ao rio (margem, leito, lâmina) usa esta: com
+   * segmentos de 2 u, a margem saía facetada, com quina a cada vértice (A5c).
+   */
+  fino: Float64Array;
+  /** Caixas de blocos de `BLOCO_RIO` segmentos de `fino` (x0, z0, x1, z1 por bloco), sem margem. */
   blocos: Float64Array;
   /**
    * Raio do leito em cada ponto (a lâmina é `AGUA_NO_RAIO` dele): cresce da
@@ -68,8 +75,14 @@ export interface Rio {
   afluente: boolean;
 }
 
-/** Segmentos por bloco de corte da busca do ponto mais próximo. */
-const BLOCO_RIO = 8;
+/**
+ * Subdivisão da linha fina (A5c, 2026-12-11): 4 pontos por segmento de 2 u.
+ * Na curva mais fechada a linha de 2 u virava até 74° num vértice (P99: 38°),
+ * e o recorte da margem herdava a quina; a 0,5 u a virada fica abaixo de ~19°.
+ */
+const FINO = 4;
+/** Segmentos da linha fina por bloco de corte da busca do ponto mais próximo (8 de 2 u). */
+const BLOCO_RIO = 8 * FINO;
 
 export interface Bacia {
   gx: number;
@@ -271,16 +284,6 @@ function tracarRio(
   const ajuste1 = Math.floor((k1 + fase) / Math.PI) * Math.PI - (k1 + fase);
   const ajuste2 = Math.floor((k2 + fase2) / Math.PI) * Math.PI - (k2 + fase2);
   const zona = Math.min(0.5, 1.5 / ciclos);
-  const meandro = new Float64Array(n1 + 1);
-  const naFoz = new Float64Array(n1 + 1);
-  for (let i = 0; i < n1; i++) {
-    const s = i / n1;
-    const q = Math.max(0, (s - (1 - zona)) / zona);
-    const w = q * q * (3 - 2 * q);
-    naFoz[i] = w;
-    meandro[i] = Math.sin(Math.PI * Math.min(s, 0.5)) ** 0.6 * (Math.sin(k1 * s + fase + ajuste1 * w) +
-      0.25 * Math.sin(k2 * s + fase2 + ajuste2 * w)) / 1.25;
-  }
   const pontos = new Float64Array((n1 + 1) * 2);
   const folgaPrincipal = principal ? principal.raio1 + 4 : 0;
   const perto = dest.margem + FOZ_APROXIMACAO;
@@ -289,11 +292,20 @@ function tracarRio(
   // Falha na boca (aproximação ou joelho) encolhe só a amplitude de chegada
   // (`fim`); falha no resto (bacia, rio principal) encolhe a amplitude toda.
   let amp = ampBase, fim = FOZ_AMPLITUDE, encolhidas = 0;
+  /** Deflexão lateral em `s` (0 nascente, 1 destino) com a amplitude atual. */
+  const desvio = (s: number): number => {
+    if (s >= 1) return 0;
+    const q = Math.max(0, (s - (1 - zona)) / zona);
+    const w = q * q * (3 - 2 * q);
+    const m = Math.sin(Math.PI * Math.min(s, 0.5)) ** 0.6 * (Math.sin(k1 * s + fase + ajuste1 * w) +
+      0.25 * Math.sin(k2 * s + fase2 + ajuste2 * w)) / 1.25;
+    return amp * m * (1 - (1 - fim) * w);
+  };
   for (let tentativa = 0; tentativa < 12; tentativa++) {
     let falha: 'resto' | 'boca' | null = null;
     let antes = Infinity;
     for (let i = 0; i <= n1 && !falha; i++) {
-      const s = i / n1, lado = amp * meandro[i] * (1 - (1 - fim) * naFoz[i]);
+      const s = i / n1, lado = desvio(s);
       const px = n.x + vx * s - uz * lado;
       const pz = n.z + vz * s + ux * lado;
       pontos[i * 2] = px;
@@ -328,6 +340,19 @@ function tracarRio(
   pontos[1] = n.z;
   pontos[n1 * 2] = dest.x;
   pontos[n1 * 2 + 1] = dest.z;
+  // Linha fina: a mesma curva entre os pontos (que ela contém exatamente).
+  const nf = n1 * FINO;
+  const fino = new Float64Array((nf + 1) * 2);
+  for (let j = 0; j <= nf; j++) {
+    if (j % FINO === 0) {
+      fino[j * 2] = pontos[(j / FINO) * 2];
+      fino[j * 2 + 1] = pontos[(j / FINO) * 2 + 1];
+      continue;
+    }
+    const s = j / nf, lado = desvio(s);
+    fino[j * 2] = n.x + vx * s - uz * lado;
+    fino[j * 2 + 1] = n.z + vz * s + ux * lado;
+  }
   const niveis = new Float64Array(n1 + 1);
   let nivel = Infinity, corteMax = 0;
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
@@ -377,13 +402,13 @@ function tracarRio(
     x0 = Math.min(x0, px); z0 = Math.min(z0, pz); x1 = Math.max(x1, px); z1 = Math.max(z1, pz);
   }
   const margem = raioMax + Math.max(0, corteMax) * VALE + 1;
-  const nBlocos = Math.ceil(n1 / BLOCO_RIO);
+  const nBlocos = Math.ceil(nf / BLOCO_RIO);
   const blocos = new Float64Array(nBlocos * 4);
   for (let k = 0; k < nBlocos; k++) {
     let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity;
-    for (let i = k * BLOCO_RIO; i <= Math.min(n1, (k + 1) * BLOCO_RIO); i++) {
-      bx0 = Math.min(bx0, pontos[i * 2]); bx1 = Math.max(bx1, pontos[i * 2]);
-      bz0 = Math.min(bz0, pontos[i * 2 + 1]); bz1 = Math.max(bz1, pontos[i * 2 + 1]);
+    for (let i = k * BLOCO_RIO; i <= Math.min(nf, (k + 1) * BLOCO_RIO); i++) {
+      bx0 = Math.min(bx0, fino[i * 2]); bx1 = Math.max(bx1, fino[i * 2]);
+      bz0 = Math.min(bz0, fino[i * 2 + 1]); bz1 = Math.max(bz1, fino[i * 2 + 1]);
     }
     blocos.set([bx0, bz0, bx1, bz1], k * 4);
   }
@@ -392,7 +417,7 @@ function tracarRio(
   return {
     pontos, niveis, comprimento: caminho, corteMax,
     caixa: [x0 - margem, z0 - margem, x1 + margem, z1 + margem],
-    blocos, raios, raio0, raio1: dest.raioFoz, fundo1: dest.fundo, afluente: dest.afluente,
+    fino, blocos, raios, raio0, raio1: dest.raioFoz, fundo1: dest.fundo, afluente: dest.afluente,
   };
 }
 
@@ -406,6 +431,8 @@ function raioRio(r: Rio, s: number): number {
 
 const PROF_NASCENTE = 0.18;
 const PROF_FOZ = 0.3;
+/** Fundo máximo da lâmina do rio (o leito de projeto chega a `PROF_FOZ`). */
+const PROF_MAX_RIO = 0.35;
 
 /**
  * Fundo do leito sob o nível em `s`: de `PROF_NASCENTE` ao fundo da foz. O
@@ -564,41 +591,36 @@ function decliveNoPonto(r: Rio, k: number): number {
  * `distancia = limite` se nada estiver mais perto.
  */
 function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
-  const n = r.niveis.length - 1;
+  const n = r.niveis.length - 1, nf = n * FINO;
   let melhor: PontoRio = { distancia: limite, s: 0, nivel: r.niveis[0], dx: 0, dz: 0, declive: 0 };
-  let seg = -1, segU = 0;
+  let achou = false;
   const nBlocos = r.blocos.length / 4;
   for (let k = 0; k < nBlocos; k++) {
     const ex = Math.max(r.blocos[k * 4] - x, 0, x - r.blocos[k * 4 + 2]);
     const ez = Math.max(r.blocos[k * 4 + 1] - z, 0, z - r.blocos[k * 4 + 3]);
     if (Math.hypot(ex, ez) >= melhor.distancia) continue;
-    const fim = Math.min(n, (k + 1) * BLOCO_RIO);
+    const fim = Math.min(nf, (k + 1) * BLOCO_RIO);
     for (let i = k * BLOCO_RIO; i < fim; i++) {
-      const ax = r.pontos[i * 2], az = r.pontos[i * 2 + 1];
-      const bx = r.pontos[i * 2 + 2], bz = r.pontos[i * 2 + 3];
+      const ax = r.fino[i * 2], az = r.fino[i * 2 + 1];
+      const bx = r.fino[i * 2 + 2], bz = r.fino[i * 2 + 3];
       const sx = bx - ax, sz = bz - az;
       const l2 = sx * sx + sz * sz;
       const u = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * sx + (z - az) * sz) / l2)) : 0;
       const d = Math.hypot(x - (ax + sx * u), z - (az + sz * u));
       if (d < melhor.distancia) {
         const l = Math.sqrt(l2) || 1;
-        melhor = {
-          distancia: d,
-          s: (i + u) / n,
-          nivel: r.niveis[i] + (r.niveis[i + 1] - r.niveis[i]) * u,
-          dx: sx / l,
-          dz: sz / l,
-          declive: 0,
-        };
-        seg = i;
-        segU = u;
+        melhor = { distancia: d, s: (i + u) / nf, nivel: 0, dx: sx / l, dz: sz / l, declive: 0 };
+        achou = true;
       }
     }
   }
-  if (seg >= 0) {
-    // Média numa janela da linha, interpolada entre os dois pontos do
-    // segmento: contínua ao longo do rio, sem degrau de um segmento ao outro.
-    melhor.declive = decliveNoPonto(r, seg) * (1 - segU) + decliveNoPonto(r, seg + 1) * segU;
+  if (achou) {
+    // Nível e declive pelos pontos de 2 u, interpolados em `s`; o declive é a
+    // média numa janela da linha: contínuo, sem degrau de um segmento ao outro.
+    const t = melhor.s * n;
+    const i = Math.min(n - 1, Math.floor(t)), u = t - i;
+    melhor.nivel = r.niveis[i] + (r.niveis[i + 1] - r.niveis[i]) * u;
+    melhor.declive = decliveNoPonto(r, i) * (1 - u) + decliveNoPonto(r, i + 1) * u;
   }
   return melhor;
 }
@@ -640,16 +662,47 @@ function leitoNaConfluencia(principal: Rio, x: number, z: number, leito: number,
   return leito + (dele - leito) * sino(q.distancia / ALCANCE_CONFLUENCIA);
 }
 
-/** Chão escavado e, se houver lâmina, o nível fixo local. */
+/**
+ * União suave dos contornos (A5c, 2026-12-11), em unidades: onde dois canais
+ * (ou o rio e o lago) se encontram, a união pelo máximo deixava uma ponta de
+ * terra em quina entre as margens. O máximo suave arredonda essa ponta numa
+ * curva de ~`UNIAO` de raio, sem mexer no contorno longe da junção.
+ */
+const UNIAO = 1.2;
+/** Subida do nível de um rio por unidade além do contorno dele (ver `aguaEm`). */
+const RAMPA_NIVEL = 0.5;
+
+/** Máximo suave polinomial: igual a `max` quando `|a − b| ≥ k`. */
+function maxSuave(a: number, b: number, k: number): number {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.max(a, b) + h * h * k * 0.25;
+}
+
+/**
+ * Chão escavado e, se houver lâmina, o nível fixo local. `borda` é o contorno
+ * analítico da água (A5c): distância com sinal, em unidades, até a beira do
+ * lago (`MARGEM_LAGO`) ou da lâmina do rio (`AGUA_NO_RAIO` do raio), unidas
+ * por `maxSuave` — positiva dentro, `-Infinity` longe de toda água. Onde o
+ * chão ainda está abaixo do nível, é ela, e não o relevo, que faz a margem.
+ */
 export function aguaEm(
   x: number, z: number, semente: number, base: BaseRelevo,
-): { chao: number; agua: AguaFixa | null } {
+): { chao: number; agua: AguaFixa | null; borda: number } {
   const original = base(x, z, semente);
   let chao = original;
   let agua: AguaFixa | null = null;
   let rio: AguaFixa | null = null;
+  let borda = -Infinity;
+  // Nível da lâmina do rio: o do rio de contorno mais perto (`perto`, que dá
+  // também direção e declive), rebaixado pelos outros: no máximo `nivel +
+  // RAMPA_NIVEL × (distância além do contorno)` de cada um. Na junção a
+  // superfície de cima desce em rampa até a de baixo, sem degrau de nível nem
+  // dente na margem onde as duas lâminas se tocam; nunca sobe acima do nível
+  // do próprio rio.
+  let perto: PontoRio | null = null, bordaPerto = -Infinity, nivelRio = Infinity;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
     const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
+    borda = maxSuave(borda, b.raioLago * MARGEM_LAGO - r, UNIAO);
     if (r < b.raioLago) {
       // Fundo plano até 60% do raio; depois sobe suave até a margem.
       const q = r / b.raioLago;
@@ -663,15 +716,25 @@ export function aguaEm(
       if (!naCaixa(rr.caixa, x, z, x, z)) continue;
       const p = pontoNoRio(rr, x, z);
       const raio = raioRio(rr, p.s);
+      const contorno = raio * AGUA_NO_RAIO - p.distancia;
+      borda = maxSuave(borda, contorno, UNIAO);
+      nivelRio = Math.min(nivelRio, p.nivel + RAMPA_NIVEL * Math.max(0, -contorno));
+      if (contorno > bordaPerto) {
+        bordaPerto = contorno;
+        perto = p;
+      }
       let leito = Math.max(LEITO_MIN, p.nivel - profundidade(p.s, rr.fundo1));
       if (rr.afluente) leito = leitoNaConfluencia(b.rios[0], x, z, leito, p.nivel);
       chao = Math.min(chao, chaoCortado(rr, original, p, leito));
-      if (!rio && p.distancia < raio * AGUA_NO_RAIO && chao < p.nivel - 0.008) {
-        rio = { nivel: p.nivel, direcao: { x: p.dx, y: p.dz }, declive: p.declive, tipo: 'rio' };
-      }
     }
   }
-  return { chao, agua: agua ?? rio };
+  // Sobre o vale mais fundo de outro canal (junção), a lâmina desce com o
+  // chão em vez de ficar alta sobre ele: o rio nunca passa de `PROF_MAX_RIO`.
+  const nivel = perto ? Math.min(perto.nivel, nivelRio, chao + PROF_MAX_RIO) : 0;
+  if (!agua && perto && borda > 0 && chao < nivel - 0.008) {
+    rio = { nivel, direcao: { x: perto.dx, y: perto.dz }, declive: perto.declive, tipo: 'rio' };
+  }
+  return { chao, agua: agua ?? rio, borda };
 }
 
 /**

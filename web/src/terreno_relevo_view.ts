@@ -24,7 +24,7 @@
 import * as THREE from 'three';
 import { indiceNivel } from './sim/niveis';
 import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
-import { aguaFixaEm, aguaPodeTocarArea, bocasDoRelevo } from './sim/mapa/relevo';
+import { aguaComBordaEm, aguaFixaEm, aguaPodeTocarArea, bocasDoRelevo } from './sim/mapa/relevo';
 import { fluxoVisual } from './sim/agua_fluidez';
 import { alturaChao } from './sim/mapa/altura_jogo';
 import { MARGEM_MAX, distanciaMargem, haloMargem } from './sim/agua_margem';
@@ -50,17 +50,21 @@ export function margemDoChunk(c: ChunkRelevo): Float32Array | null {
     const ladoH = nx + 1 + 2 * h, linhasH = nz + 1 + 2 * h;
     const nivel = new Float32Array(ladoH * linhasH).fill(Number.NaN);
     const chao = new Float32Array(ladoH * linhasH);
+    const borda = new Float32Array(ladoH * linhasH);
     let algum = false;
     for (let z = 0; z < linhasH; z++) for (let x = 0; x < ladoH; x++) {
       // Coordenada exata da treliça global (mesma conta da lâmina).
       const wx = (ox * r + x - h) / r, wz = (oz * r + z - h) / r;
       const i = z * ladoH + x;
       chao[i] = alturaChao(c.campo, wx, wz, c.semente);
-      const a = aguaFixaEm(wx, wz, c.semente);
+      const { agua: a, borda: b } = aguaComBordaEm(wx, wz, c.semente);
+      borda[i] = b;
       if (a) { nivel[i] = a.nivel; algum = true; }
     }
     if (algum) {
-      const d = distanciaMargem(nivel, chao, ladoH, linhasH, passo);
+      // A5c: o contorno analítico põe a linha d'água entre os vértices onde o
+      // chão segue abaixo do nível (sem ele, a margem andava em escada).
+      const d = distanciaMargem(nivel, chao, ladoH, linhasH, passo, MARGEM_MAX, borda);
       res = new Float32Array((nx + 1) * (nz + 1));
       for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
         res[z * (nx + 1) + x] = d[(z + h) * ladoH + x + h];

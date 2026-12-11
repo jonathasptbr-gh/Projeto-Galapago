@@ -110,6 +110,18 @@ export function aguaFixaEm(x: number, z: number, semente = SEMENTE_MUNDO): AguaF
   return aguaEm(x, z, semente, baseJogo).agua;
 }
 
+/**
+ * A água fixa e o contorno analítico dela no ponto (A5c): `borda` é a
+ * distância com sinal até a beira da lâmina (positiva dentro, `-Infinity`
+ * longe de toda água). A margem do desenho (`agua_margem`) a usa onde o chão
+ * ainda está abaixo do nível, para a linha d'água não seguir a treliça.
+ */
+export function aguaComBordaEm(x: number, z: number, semente = SEMENTE_MUNDO): { agua: AguaFixa | null; borda: number } {
+  if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return { agua: null, borda: -Infinity };
+  const { agua, borda } = aguaEm(x, z, semente, baseJogo);
+  return { agua, borda };
+}
+
 export function alturaProcedural(
   x: number,
   z: number,
