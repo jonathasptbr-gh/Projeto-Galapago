@@ -16,7 +16,7 @@ import { CORRENTE } from '../src/sim/agua';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { geometriaAguaInterior } from '../src/terreno_relevo_view';
-import { MAX_OBSTACULOS_AGUA, materialAguaRasa } from '../src/agua_relevo_view';
+import { MAX_OBSTACULOS_AGUA, atualizarFluidezAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import { PERFIS } from '../src/qualidade';
 
 describe('água A5 — fluidez: regras puras', () => {
@@ -191,6 +191,19 @@ describe('água A5 — fluidez no desenho e nos perfis', () => {
     expect(f).toContain('float espumaRastro');
     expect(mat.depthWrite).toBe(false);
     expect(f).not.toContain('step(0.01, vel)');
+    // Destaque +15% só na amplitude: centros, hora e velocidade não mudam.
+    atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [], epicentros: [
+      { x: 10, z: 20, t0: 3, forca: 1, tipo: 'passo', dx: 0.6, dz: -0.8 },
+      { x: 11, z: 21, t0: 4, forca: 1, tipo: 'acao', dx: 0, dz: 0 },
+    ] });
+    const e = (shader.uniforms.uAguaEpicentros as { value: { x: number; y: number; z: number; w: number }[] }).value;
+    expect(e[0]).toMatchObject({ x: 10, y: 20, z: 3 });
+    expect(e[0].w).toBeCloseTo(0.8 * 1.15, 10);
+    expect(e[1].w).toBeCloseTo(1.15, 10);
+    const direcoes = (shader.uniforms.uAguaEpicentrosDir as { value: { x: number; y: number }[] }).value;
+    expect(direcoes[0]).toMatchObject({ x: 0.6, y: -0.8 });
+    expect(direcoes[1]).toMatchObject({ x: 0, y: 0 });
+    atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [], epicentros: [] });
     for (const u of ['uAguaChuva', 'uAguaChuvaCamadas', 'uAguaMarolas', 'uAguaCriatura', 'uAguaObstN', 'uAguaEpicentros', 'uAguaEpicentrosN']) {
       expect(shader.uniforms).toHaveProperty(u);
     }

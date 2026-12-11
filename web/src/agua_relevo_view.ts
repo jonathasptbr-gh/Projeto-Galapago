@@ -41,6 +41,8 @@ export const PELICULA = 0.012;
 
 const RASA = new THREE.Color('#4f9bc0');
 const FUNDA = new THREE.Color('#245f86');
+/** Destaque discreto da crista e espuma; não muda forma, vida nem teto da normal. */
+const DESTAQUE_RASTRO = 1.15;
 /** Teto do vetor de obstáculos (rocha/tronco) do shader; o perfil usa até isto. */
 export const MAX_OBSTACULOS_AGUA = 12;
 /** Desvio da refração (fração da tela) por unidade de `refracao` e de inclinação da onda. */
@@ -188,7 +190,7 @@ export function atualizarFluidezAgua(f: FluidezQuadro): void {
   luzAgua.uAguaEpicentrosN.value = ondas.length;
   for (let i = 0; i < ondas.length; i++) {
     const e = ondas[i];
-    luzAgua.uAguaEpicentros.value[i].set(e.x, e.z, e.t0, e.forca * (e.tipo === 'acao' ? 1 : 0.8));
+    luzAgua.uAguaEpicentros.value[i].set(e.x, e.z, e.t0, e.forca * (e.tipo === 'acao' ? 1 : 0.8) * DESTAQUE_RASTRO);
     luzAgua.uAguaEpicentrosDir.value[i].set(e.dx, e.dz);
   }
   const n = Math.min(obstaculosPerfil, f.obstaculos.length);

@@ -275,7 +275,9 @@ travessia ou a hidráulica.
   A crista soma inclinação radial à normal de refração, R2 e cáusticas, limitada
   a 0,14 no total do rastro; a capilar B2 continua presa ao mundo e inalterada.
   A espuma é fraca, fosca, quebrada e advectada no referencial de cada emissão;
-  as cáusticas cedem suavemente perto da crista, sem apagar a camada do leito.
+  crista e espuma recebem destaque discreto de 1,15× na amplitude, sem mudar
+  forma, transporte ou duração. As cáusticas cedem suavemente perto da crista,
+  sem apagar a camada do leito.
   Centros e espuma descem com o fluxo do fragmento (v·idade), e a vida cai de
   3,6 para 3,6 / (1 + 0,9 v) s. Ações (entrada, pulo, pouso, ataque) continuam
   isotrópicas, com vetor zero e raio 0,18 + 0,65·idade.
