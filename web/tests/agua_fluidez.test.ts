@@ -175,12 +175,21 @@ describe('água A5 — fluidez no desenho e nos perfis', () => {
     expect(f).toContain('float idade = uAguaTempo - e.z;');
     // Anel orientado pelo passo e espuma no caminho (A5b, revisão).
     expect(f).toContain(`uniform vec2 uAguaEpicentrosDir[${MAX_EPICENTROS_AGUA}];`);
-    expect(f).toContain('smoothstep(-0.85, 0.0, frente)');
-    // Revisão 2: seta (lados tangentes à ponta), arrasto e vida pela correnteza.
+    // Envelope circular: sinal positivo da tangência, sem braços retos/recortes.
+    expect(f).toContain('(dot(radial, ed) - c / vRel) / abertura');
+    expect(f).toContain('angular = exp(-tangencia * tangencia)');
+    expect(f).toContain('(d - raio) / largura');
+    expect(f).not.toContain('ql.x >= lq *');
     expect(f).toContain('dirF * (vel * idade');
     expect(f).toContain('float vidaMax');
-    expect(f).toContain('ql.x >= lq *');
-    expect(f).toContain('espCaminho');
+    expect(f).toContain('aguaRuidoF(material * 7.0)');
+    const inclinacao = f.indexOf('normalAgua.xz += aguaRastroInclinacao');
+    expect(inclinacao).toBeGreaterThan(0);
+    expect(inclinacao).toBeLessThan(f.indexOf('vec2 pc = vAguaXZ'));
+    expect(inclinacao).toBeLessThan(f.indexOf('vec3 normalRef ='));
+    expect(f).toContain('length(aguaRastroInclinacao) / 0.14');
+    expect(f).toContain('float espumaRastro');
+    expect(mat.depthWrite).toBe(false);
     expect(f).not.toContain('step(0.01, vel)');
     for (const u of ['uAguaChuva', 'uAguaChuvaCamadas', 'uAguaMarolas', 'uAguaCriatura', 'uAguaObstN', 'uAguaEpicentros', 'uAguaEpicentrosN']) {
       expect(shader.uniforms).toHaveProperty(u);

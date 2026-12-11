@@ -255,32 +255,33 @@ travessia ou a hidráulica.
 - **Anéis de chuva** com `densidadeAneisChuva(clima.chuva)`: zero sem chuva;
   um anel por célula sorteada (~1,1 u), que abre e some em ~0,9 s, pelo relógio
   da água.
-- **Rastro da criatura (A5b): epicentros presos ao mapa.** `avancarRastroAgua`
-  guarda até 24 epicentros `{x, z, t0, força, tipo}` no relógio da água: na
-  água, um a cada 0,35 u andado (posição e hora interpoladas no caminho,
-  força 0,45 andando até 1 correndo) e um forte por ação — entrar na água, decolar,
-  pousar ou começar um ataque. Cada um abre um anel de raio 0,18 + 0,65·idade
-  que some em 3,6 s; a sequência forma a linha que se abre atrás e fica no
-  caminho quando ela para ou sai. O passo nasce na **frente do corpo**
-  (0,45 u à frente do eixo, `RASTRO_FRENTE_CORPO`), onde o peito empurra a
-  água. O anel de passo guarda a direção do movimento e tem forma de **seta**: ponta circular do tamanho do corpo
-  (0,3 u) que avança com a onda e lados retos tangentes a ela, abrindo para
-  trás a 22° do eixo. Atrás some; a **frente** nasce forte e cai para 15% em
-  ~0,3 s (`pesoFrenteRastro`), quando o passo seguinte já a tomou — nos
-  anéis passados ficam só as laterais, e a linha do caminho não acumula
-  frentes. O de ação não tem direção e é um anel igual em volta.
-  **Na correnteza** o centro de cada anel e a espuma descem com a água
-  (0,8 × v × idade, pelo fluxo do próprio fragmento), então o caminho entorta
-  enquanto é feito, e a vida cai para 3,6 / (1 + 0,9 v) s (`vidaRastro`).
-  **Espuma no caminho:** cada passo deixa espuma fosca no trecho andado até
-  ele (cápsula de 0,16 u que alarga com a idade), recortada por um ruído preso
-  ao mundo cujo limiar sobe com a idade — a faixa se desfaz em pontos e some
-  junto com o anel. No perfil menor cada ponto enviado cobre um trecho maior
-  (`uAguaEpicentrosPasso`), então o caminho continua inteiro. Teleporte, relógio que volta e seco não
-  desenham. Parada: só anéis curtos e fracos no formato do corpo (elipse
-  orientada pelo olhar) e dos quatro pés (ossos `FF.*`/`FFB.*` do
-  `Lobo.glb`; sem eles, a pegada da elipse), e uma onda larga muito sutil e
-  lenta. O V de Kelvin preso ao corpo saiu.
+- **Rastro da criatura (A5b): envelope tangente do histórico.**
+  `avancarRastroAgua` guarda até 24 epicentros em coordenadas de mundo e no
+  relógio da água. Mede **U = deslocamento real / dt − corrente visual local**
+  (inclui a pluma), emitindo a cada 0,35 u de distância relativa integrada no
+  tempo. Parado no rio deixa esteira a jusante; parado no lago não emite passos;
+  acompanhando a água quase não marca e contra ela marca mais. Não altera
+  `Agua.rio`. O vetor `{dx, dz}` guarda U em u/s, não só a direção.
+  A origem fica 0,45 u à frente do eixo pela **orientação do corpo**, separada
+  do deslocamento. Parado contra fluxo usa a **frente hidrodinâmica**, oposta
+  à corrente, mesmo se olhar para outro lado.
+  Cada emissão abre uma onda **circular** de raio 0,22 + c·idade,
+  c = min(0,65; 0,38·|U|). Uma gaussiana concentra energia perto da tangência
+  **radial·Û = c/|U|**, mais larga ao nascer para ligar frente e ombros.
+  O envelope da sequência faz a esteira e as curvas (fora abre, dentro comprime),
+  sem braços retos nem setas recortadas. É uma aproximação estilizada de ondas
+  tangentes, **não uma simulação física literal de Kelvin**; c adapta-se para
+  também representar o rio mínimo de 0,3 u/s.
+  A crista soma inclinação radial à normal de refração, R2 e cáusticas, limitada
+  a 0,14 no total do rastro; a capilar B2 continua presa ao mundo e inalterada.
+  A espuma é fraca, fosca, quebrada e advectada no referencial de cada emissão;
+  as cáusticas cedem suavemente perto da crista, sem apagar a camada do leito.
+  Centros e espuma descem com o fluxo do fragmento (v·idade), e a vida cai de
+  3,6 para 3,6 / (1 + 0,9 v) s. Ações (entrada, pulo, pouso, ataque) continuam
+  isotrópicas, com vetor zero e raio 0,18 + 0,65·idade.
+  Seco, voo e teleporte não ligam trechos; relógio reiniciado limpa o histórico.
+  O contato sutil do corpo e dos quatro pés permanece, orientado pelo olhar
+  e pelos ossos do modelo. Estados como gelo não existem ainda (A6).
 - **Pedra e tronco:** `obstaculosNaAgua` filtra, uma vez por chunk, as rochas
   e troncos caídos da flora que tocam a água fixa (a flora não nasce em célula
   d'água, então ficam na margem); por quadro, `obstaculosPerto` manda ao
@@ -289,16 +290,18 @@ travessia ou a hidráulica.
 
 **Perfis** (`fluidezAgua` em [`qualidade.ts`](../../web/src/qualidade.ts),
 só uniforms, nenhum programa novo na troca): correnteza, pluma, corredeiras e
-rastro em todos, com 24/12/6 epicentros em ALTA/MÉDIA/BAIXA (o perfil menor
-amostra o caminho inteiro, não só a cauda); ALTA 2 camadas de chuva, 12 obstáculos e marolas; MÉDIA 1 camada, 6
+rastro em todos, com 24/12/6 epicentros recentes em ALTA/MÉDIA/BAIXA. O perfil
+menor encurta o comprimento, preservando vizinhos e tangências em vez de
+pontilhar o caminho inteiro; ALTA 2 camadas de chuva, 12 obstáculos e marolas; MÉDIA 1 camada, 6
 obstáculos e marolas; BAIXA 1 camada, sem obstáculos nem marolas.
-Custo medido (captura por software, semente 42, e Node neste aparelho): nenhuma
-malha, passe, textura ou chamada de desenho nova (lago 416–419 chamadas e
-0,72 M triângulos, rio 288 e 0,53 M, iguais nos três perfis); 31 programas
-em ALTA, MÉDIA e BAIXA (a troca não compila nada). A malha de 4 chunks com
-água sobe de ~37 para ~40 ms (o declive e o atributo, uma vez por chunk);
-filtrar 60 rochas/troncos custa ~3 ms por chunk. O custo por pixel no celular
-(~8 amostras de ruído no rio, até 12 obstáculos) não foi medido: conferir
+**Custo:** nenhum alvo, passe, textura ou malha novo; troca de perfil só por
+uniforms. O laço rejeita fragmentos longe da crista/cápsula antes das
+exponenciais e ruídos. Pior caso com emissões sobrepostas: dois ruídos por
+emissão ativa (até 48 no ALTA), além da fluidez existente; chamadas iguais
+não significam custo por pixel igual. Consulta CPU local de água fixa + fluxo
+visual com duas bocas: ~0,043 ms; avanço do histórico: ~0,005 ms (médias de
+10 mil consultas em Node, não FPS de GPU). Bocas têm cache espacial de 32 u.
+FPS e custo por pixel na GPU do celular não foram medidos: conferir
 `?debug=1` no aparelho.
 Os [testes](../../web/tests/agua_fluidez.test.ts) cobrem as regras, o declive
 na semente 42, o atributo nos chunks e na divisa, os perfis e a forma do

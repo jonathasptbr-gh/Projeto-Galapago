@@ -138,11 +138,15 @@ export const PASSO_EPICENTRO = 0.35;
 export interface EpicentroAgua {
   x: number; z: number; t0: number; forca: number;
   tipo: 'passo' | 'acao';
-  /** Direção do movimento (unitária) no passo; (0, 0) na ação: anel igual em volta. */
+  /** Velocidade RELATIVA à água (u/s), não unitária; zero na ação isotrópica. */
   dx: number; dz: number;
 }
 export interface AmostraRastro {
-  x: number; z: number; tempo: number; profundidade: number; velocidade: number;
+  x: number; z: number; tempo: number; profundidade: number;
+  /** Fluxo visual local (inclui pluma), em u/s. Ausente = água parada. */
+  correnteX?: number; correnteZ?: number;
+  /** Orientação do corpo, independente do deslocamento. */
+  dirX?: number; dirZ?: number;
   /** Pulso de decolagem, pouso ou início de ataque; não um estado sustentado. */
   acao?: boolean;
 }
@@ -155,28 +159,43 @@ export function criarRastroAgua(): HistoricoRastro {
   return { epicentros: [], anterior: null, percorrido: 0 };
 }
 
-/** Não muda o estado anterior. Amostra por distância, interpola a hora, expira
- * mesmo em seco. Teleporte/relógio reiniciado não desenham uma linha pelo mapa. */
+/** Mede o corpo por posição/tempo; o olhar não fabrica movimento lateral. */
+export function velocidadeRelativaRastro(h: HistoricoRastro, a: AmostraRastro): [number, number] {
+  const p = h.anterior, dt = p ? a.tempo - p.tempo : 0;
+  if (!p || dt <= 0) return [0, 0];
+  return [(a.x - p.x) / dt - ((p.correnteX ?? 0) + (a.correnteX ?? 0)) * 0.5,
+    (a.z - p.z) / dt - ((p.correnteZ ?? 0) + (a.correnteZ ?? 0)) * 0.5];
+}
+
+/** Não muda o estado anterior. Distância relativa integrada no tempo: parado
+ * no rio emite; acompanhando a água não. Teleporte/seco/relógio cortam a linha. */
 export function avancarRastroAgua(h: HistoricoRastro, a: AmostraRastro): HistoricoRastro {
   const p = h.anterior;
   const voltou = p !== null && a.tempo < p.tempo;
   const epicentros = h.epicentros.filter((e) => !voltou && a.tempo - e.t0 < VIDA_EPICENTRO);
-  const contato = rastroCriatura(a.profundidade, a.velocidade);
+  const [dx, dz] = velocidadeRelativaRastro(h, a), v = Math.hypot(dx, dz);
+  const contato = rastroCriatura(a.profundidade, v);
   const molhado = contato.aneis > 0;
-  const eraMolhado = p !== null && rastroCriatura(p.profundidade, p.velocidade).aneis > 0;
+  const eraMolhado = p !== null && rastroCriatura(p.profundidade, 0).aneis > 0;
   let percorrido = h.percorrido;
+  const dt = p ? a.tempo - p.tempo : 0;
   const distancia = p ? Math.hypot(a.x - p.x, a.z - p.z) : 0;
-  const salto = p !== null && distancia > Math.max(2, (a.tempo - p.tempo) * 8);
-  if (!molhado || !eraMolhado || voltou || salto) percorrido = 0;
-  else if (p && distancia > 0 && a.tempo > p.tempo) {
-    const dx = (a.x - p.x) / distancia, dz = (a.z - p.z) / distancia;
-    for (let d = PASSO_EPICENTRO - percorrido; d <= distancia + 1e-9; d += PASSO_EPICENTRO) {
-      const u = Math.min(1, d / distancia);
-      epicentros.push({ x: p.x + (a.x - p.x) * u + dx * RASTRO_FRENTE_CORPO, z: p.z + (a.z - p.z) * u + dz * RASTRO_FRENTE_CORPO,
-        // Andando já marca (piso 0,45); correndo, cheio. O forte fica no rastro.
-        t0: p.tempo + (a.tempo - p.tempo) * u, forca: contato.aneis * (0.45 + 0.55 * contato.esteira), tipo: 'passo', dx, dz });
+  const salto = p !== null && distancia > Math.max(2, dt * 8);
+  if (!molhado || !eraMolhado || voltou || salto || v < 0.15) percorrido = 0;
+  else if (p && dt > 0) {
+    const relativa = v * dt;
+    // Parado: frente hidrodinâmica (contra fluxo). Andando: frente do corpo.
+    const orientacao = Math.hypot(a.dirX ?? 0, a.dirZ ?? 0);
+    const usarCorpo = distancia / dt > 0.08 && orientacao > 1e-4;
+    const fx = usarCorpo ? a.dirX! / orientacao : dx / v;
+    const fz = usarCorpo ? a.dirZ! / orientacao : dz / v;
+    for (let d = PASSO_EPICENTRO - percorrido; d <= relativa + 1e-9; d += PASSO_EPICENTRO) {
+      const u = Math.min(1, d / relativa);
+      epicentros.push({ x: p.x + (a.x - p.x) * u + fx * RASTRO_FRENTE_CORPO,
+        z: p.z + (a.z - p.z) * u + fz * RASTRO_FRENTE_CORPO,
+        t0: p.tempo + dt * u, forca: contato.aneis * (0.25 + 0.75 * contato.esteira), tipo: 'passo', dx, dz });
     }
-    percorrido = (percorrido + distancia) % PASSO_EPICENTRO;
+    percorrido = (percorrido + relativa) % PASSO_EPICENTRO;
     if (percorrido < 1e-9 || PASSO_EPICENTRO - percorrido < 1e-9) percorrido = 0;
   }
   if (molhado && !voltou && !salto && (a.acao || (p !== null && !eraMolhado))) {
@@ -185,44 +204,33 @@ export function avancarRastroAgua(h: HistoricoRastro, a: AmostraRastro): Histori
   return { epicentros: epicentros.slice(-MAX_EPICENTROS_AGUA), anterior: { ...a }, percorrido };
 }
 
-/**
- * Forma e vida do rastro no desenho (A5b, revisão 2). O anel de passo é uma
- * SETA: ponta circular do tamanho do corpo (`RASTRO_PONTA` u) que avança, e
- * lados retos tangentes a ela abrindo para trás a `RASTRO_ABERTURA` graus do
- * eixo. A frente nasce forte e cai para `RASTRO_FRENTE_RESTO` com constante
- * `RASTRO_FRENTE_TAU` s (o passo seguinte já tomou a frente); as laterais ficam.
- * Na correnteza o rastro é arrastado (`RASTRO_ARRASTO` × v × idade) e vive menos.
- */
-export const RASTRO_PONTA = 0.3;
-/**
- * Onde nasce a onda do passo: na fronteira da frente do corpo, não no eixo —
- * o peito empurra a água. Meio comprimento do lobo na água (a elipse do
- * contato parado tem 0,5 u de semieixo).
- */
+/** Envelope estilizado, não dispersão Kelvin física. Cada emissão é circular;
+ * só perto da tangência radial·Uhat = c/|U| fica forte. O histórico faz a curva. */
 export const RASTRO_FRENTE_CORPO = 0.45;
-export const RASTRO_ABERTURA = 22;
-export const RASTRO_FRENTE_TAU = 0.3;
-export const RASTRO_FRENTE_RESTO = 0.15;
-export const RASTRO_ARRASTO = 0.8;
+export const RASTRO_ARRASTO = 1;
 export const RASTRO_VIDA_CORRENTE = 0.9;
-
+export const RASTRO_RAZAO_ONDA = 0.38;
+export const RASTRO_ONDA_MAX = 0.65;
+export const RASTRO_TANGENCIA = 0.24;
+/** c adapta-se para até o rio mínimo deixar rastro, sem alegar limiar físico. */
+export function velocidadeOndaRastro(v: number): number {
+  return Math.min(RASTRO_ONDA_MAX, RASTRO_RAZAO_ONDA * Math.max(0, v));
+}
+/** Mesmo envelope angular do shader; sem recorte lateral nem braços retos. */
+export function pesoTangenciaRastro(cosseno: number, v: number, idade: number): number {
+  const largura = RASTRO_TANGENCIA + 0.2 * Math.exp(-Math.max(0, idade) / 0.22);
+  const faixa = (cosseno - velocidadeOndaRastro(v) / Math.max(v, 1e-4)) / largura;
+  return Math.exp(-faixa * faixa);
+}
 /** Vida (s) do rastro na água que corre a `velocidade` u/s: parado 3,6 s. */
 export function vidaRastro(velocidade: number): number {
   return VIDA_EPICENTRO / (1 + RASTRO_VIDA_CORRENTE * Math.max(0, velocidade));
 }
 
-/** Peso da frente do anel de passo pela idade: forte ao nascer, resto leve. */
-export function pesoFrenteRastro(idade: number): number {
-  return RASTRO_FRENTE_RESTO + (1 - RASTRO_FRENTE_RESTO) * Math.exp(-Math.max(0, idade) / RASTRO_FRENTE_TAU);
-}
-
-/** Perfil menor mantém o caminho inteiro, não só a cauda mais recente. */
+/** Preserva vizinhos recentes (e tangências): BAIXA encurta, não pontilha a cauda. */
 export function selecionarEpicentros(lista: readonly EpicentroAgua[], teto: number): readonly EpicentroAgua[] {
   const n = Math.max(0, Math.min(lista.length, Math.floor(teto)));
-  if (!n) return [];
-  if (n === lista.length) return lista;
-  if (n === 1) return [lista[lista.length - 1]];
-  return Array.from({ length: n }, (_, i) => lista[Math.round(i * (lista.length - 1) / (n - 1))]);
+  return n ? lista.slice(-n) : [];
 }
 
 /** Obstáculo parado na água (rocha, tronco caído): centro e raio em u. */

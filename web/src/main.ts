@@ -13,7 +13,9 @@ import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
   obstaculosDoPerfilAgua, type FluidezQuadro,
 } from './agua_relevo_view';
-import { avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, obstaculosPerto, rastroCriatura, type ObstaculoAgua } from './sim/agua_fluidez';
+import { avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosPerto, rastroCriatura,
+  velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
+import { aguaFixaEm, bocasDoRelevo } from './sim/mapa/relevo';
 import { chover } from './sim/chuva_agua';
 import { type Alvo, montar as montarAlvos } from './sim/alvos';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
@@ -385,6 +387,26 @@ function indiceAguaEm(x: number, z: number): number {
  * relógio da água (`time`), e o contato parado usa os pés do modelo.
  */
 let historicoAgua = criarRastroAgua();
+let bocasRastro: readonly BocaPluma[] = [];
+let chaveBocasRastro = '';
+/** Mesmo fluxo visual da lâmina fixa (pluma inclusa); grade viva como reserva.
+ * Cache espacial: não procura bocas nem recria geometria a cada quadro. */
+function correnteVisualEm(x: number, z: number): [number, number] {
+  const semente = gerente?.semente ?? 42;
+  const fixa = aguaFixaEm(x, z, semente);
+  if (fixa) {
+    const cx = Math.floor(x / 32) * 32, cz = Math.floor(z / 32) * 32;
+    const chave = `${semente}:${cx}:${cz}`;
+    if (chave !== chaveBocasRastro) {
+      bocasRastro = bocasDoRelevo(cx - 32, cz - 32, cx + 64, cz + 64, semente);
+      chaveBocasRastro = chave;
+    }
+    const f = fluxoVisual(fixa, x, z, bocasRastro);
+    return [f[0] * f[2], f[1] * f[2]];
+  }
+  const i = indiceAguaEm(x, z), f = i >= 0 ? agua?.fluxo[i] : null;
+  return f ? [f.x, f.y] : [0, 0];
+}
 const OSSOS_PATAS = ['FF.L', 'FF.R', 'FFB.L', 'FFB.R'];
 let patasLobo: THREE.Object3D[] | null = null;
 const pataMundo = new THREE.Vector3();
@@ -406,8 +428,12 @@ function atualizarFluidez(): void {
     const acao = pulsoAgua || (!!corpo.ataque && !atacavaNaAgua);
     // Decolagem ainda toca a água; durante o voo só o rastro anterior permanece.
     const profundidade = corpo.noAr() && !pulsoAgua ? 0 : profundidadeAguaEm(x, z);
-    const r = rastroCriatura(profundidade, velMarcha / PX);
-    historicoAgua = avancarRastroAgua(historicoAgua, { x, z, tempo: time, profundidade, velocidade: velMarcha / PX, acao });
+    const [correnteX, correnteZ] = correnteVisualEm(x, z);
+    const amostra = { x, z, tempo: time, profundidade, correnteX, correnteZ,
+      dirX: corpo.olhar.x, dirZ: corpo.olhar.y, acao };
+    const relativa = velocidadeRelativaRastro(historicoAgua, amostra);
+    const r = rastroCriatura(profundidade, Math.hypot(...relativa));
+    historicoAgua = avancarRastroAgua(historicoAgua, amostra);
     atacavaNaAgua = !!corpo.ataque;
     criatura = { x, z, ...r, dirX: corpo.olhar.x, dirZ: corpo.olhar.y };
     if (r.aneis > 0) patas = patasDoLobo();
