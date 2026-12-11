@@ -9,7 +9,11 @@ import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
 import { atualizarOclusao } from './oclusao_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
-import { atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua } from './agua_relevo_view';
+import {
+  atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
+  obstaculosDoPerfilAgua, type FluidezQuadro,
+} from './agua_relevo_view';
+import { densidadeAneisChuva, obstaculosPerto, rastroCriatura, type ObstaculoAgua } from './sim/agua_fluidez';
 import { chover } from './sim/chuva_agua';
 import { type Alvo, montar as montarAlvos } from './sim/alvos';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
@@ -137,7 +141,7 @@ let qualidade: NomeQualidade = qualidadeInicial(location.search, localStorage.ge
 pipeline.dpr = PERFIS[qualidade].dpr;
 pipeline.setQualidade(PERFIS[qualidade].feixes, PERFIS[qualidade].tiltShift, PERFIS[qualidade].fxaa);
 ligarFundoAgua(pipeline.fundoAgua);
-configurarQualidadeAgua(PERFIS[qualidade].refracaoAgua, PERFIS[qualidade].causticas, PERFIS[qualidade].reflexoAgua);
+configurarQualidadeAgua(PERFIS[qualidade].refracaoAgua, PERFIS[qualidade].causticas, PERFIS[qualidade].reflexoAgua, PERFIS[qualidade].fluidezAgua);
 // Um programa extra só no boot, em qualquer perfil: voltar para ALTA não compila nada.
 pipeline.aquecer();
 hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
@@ -371,6 +375,24 @@ function indiceAguaEm(x: number, z: number): number {
   if (!agua || !mapaJanela) return -1;
   const c = { x: Math.floor(x - mapaJanela.origem[0]), y: Math.floor(z - mapaJanela.origem[1]) };
   return agua.dentro(c) ? agua.indice(c) : -1;
+}
+
+/**
+ * Fluidez da água (A5), por quadro e só uniforms: anéis de chuva pela
+ * precipitação do clima, rastro da criatura pela água onde ela está e anéis nas
+ * rochas/troncos da margem mais perto dela (listas que a janela já tem).
+ */
+function atualizarFluidez(): void {
+  let criatura: FluidezQuadro['criatura'] = null;
+  let obstaculos: ObstaculoAgua[] = [];
+  if (corpo) {
+    const x = origemMundo.x + corpo.pos.x / PX, z = origemMundo.y + corpo.pos.y / PX;
+    const r = rastroCriatura(profundidadeAguaEm(x, z), velMarcha / PX);
+    criatura = { x, z, ...r, dirX: corpo.olhar.x, dirZ: corpo.olhar.y };
+    const n = obstaculosDoPerfilAgua();
+    if (n > 0 && cenaJanela) obstaculos = obstaculosPerto(cenaJanela.obstaculosAgua(), x, z, n);
+  }
+  atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos });
 }
 
 /** Profundidade da água (fixa ou viva) na célula do ponto de mundo. */
@@ -998,7 +1020,7 @@ function toggleHabilidades(): void {
 function aplicarQualidade(): void {
   const p = PERFIS[qualidade];
   pipeline.setQualidade(p.feixes, p.tiltShift, p.fxaa);
-  configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua);
+  configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua, p.fluidezAgua);
   if (pipeline.dpr !== p.dpr) pipeline.setDpr(p.dpr);
   modoParticulas = p.particulas;
   particulas?.definirModo(modoParticulas);
@@ -1437,6 +1459,7 @@ function loop(now: number): void {
     atualizarLuzDaAgua(time, ceu.luzCena, world.sunDir, corCeu, rig.camera, ceu.corZenite,
       ceu.luminaresAgua, corFeixeLua);
   }
+  atualizarFluidez();
   if (world.waterUniforms.uNeblina && world.waterUniforms.uNeblinaCor) {
     world.waterUniforms.uNeblina.value = climaAgora?.neblina ?? 0;
     const cena = world.group.parent;

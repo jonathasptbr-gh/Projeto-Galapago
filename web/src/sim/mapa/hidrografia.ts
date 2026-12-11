@@ -30,6 +30,12 @@ export type BaseRelevo = (x: number, z: number, semente: number) => number;
 export interface AguaFixa {
   nivel: number;
   direcao: { x: number; y: number };
+  /**
+   * Queda do nível da água por unidade de caminho ao longo do rio (média de
+   * ~5 pontos da linha em volta do ponto mais próximo; 0 no lago). A A5 tira
+   * daí a velocidade da correnteza e as corredeiras (`sim/agua_fluidez`).
+   */
+  declive: number;
   tipo: 'lago' | 'rio';
 }
 
@@ -534,6 +540,22 @@ interface PontoRio {
   nivel: number;
   dx: number;
   dz: number;
+  /** Queda do nível por unidade de caminho em volta do ponto (ver `AguaFixa`). */
+  declive: number;
+}
+
+/** Pontos da linha antes e depois de cada ponto para medir o declive (±6 u). */
+const JANELA_DECLIVE = 3;
+
+/** Declive médio em volta do ponto `k` da linha (queda / caminho). */
+function decliveNoPonto(r: Rio, k: number): number {
+  const n = r.niveis.length - 1;
+  const a = Math.max(0, k - JANELA_DECLIVE), b = Math.min(n, k + JANELA_DECLIVE);
+  let caminho = 0;
+  for (let i = a; i < b; i++) {
+    caminho += Math.hypot(r.pontos[i * 2 + 2] - r.pontos[i * 2], r.pontos[i * 2 + 3] - r.pontos[i * 2 + 1]);
+  }
+  return caminho > 0 ? Math.max(0, r.niveis[a] - r.niveis[b]) / caminho : 0;
 }
 
 /**
@@ -543,7 +565,8 @@ interface PontoRio {
  */
 function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
   const n = r.niveis.length - 1;
-  let melhor: PontoRio = { distancia: limite, s: 0, nivel: r.niveis[0], dx: 0, dz: 0 };
+  let melhor: PontoRio = { distancia: limite, s: 0, nivel: r.niveis[0], dx: 0, dz: 0, declive: 0 };
+  let seg = -1, segU = 0;
   const nBlocos = r.blocos.length / 4;
   for (let k = 0; k < nBlocos; k++) {
     const ex = Math.max(r.blocos[k * 4] - x, 0, x - r.blocos[k * 4 + 2]);
@@ -565,9 +588,17 @@ function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
           nivel: r.niveis[i] + (r.niveis[i + 1] - r.niveis[i]) * u,
           dx: sx / l,
           dz: sz / l,
+          declive: 0,
         };
+        seg = i;
+        segU = u;
       }
     }
+  }
+  if (seg >= 0) {
+    // Média numa janela da linha, interpolada entre os dois pontos do
+    // segmento: contínua ao longo do rio, sem degrau de um segmento ao outro.
+    melhor.declive = decliveNoPonto(r, seg) * (1 - segU) + decliveNoPonto(r, seg + 1) * segU;
   }
   return melhor;
 }
@@ -625,7 +656,7 @@ export function aguaEm(
       const k = q <= 0.6 ? 1 : sino((q - 0.6) / 0.4);
       chao = Math.min(chao, original - Math.max(0, original - Math.max(LEITO_MIN, b.nivelLago - PROF_LAGO)) * k);
       if (r < b.raioLago * MARGEM_LAGO && chao < b.nivelLago - 0.008) {
-        agua = { nivel: b.nivelLago, direcao: { x: 0, y: 0 }, tipo: 'lago' };
+        agua = { nivel: b.nivelLago, direcao: { x: 0, y: 0 }, declive: 0, tipo: 'lago' };
       }
     }
     for (const rr of b.rios) {
@@ -636,7 +667,7 @@ export function aguaEm(
       if (rr.afluente) leito = leitoNaConfluencia(b.rios[0], x, z, leito, p.nivel);
       chao = Math.min(chao, chaoCortado(rr, original, p, leito));
       if (!rio && p.distancia < raio * AGUA_NO_RAIO && chao < p.nivel - 0.008) {
-        rio = { nivel: p.nivel, direcao: { x: p.dx, y: p.dz }, tipo: 'rio' };
+        rio = { nivel: p.nivel, direcao: { x: p.dx, y: p.dz }, declive: p.declive, tipo: 'rio' };
       }
     }
   }

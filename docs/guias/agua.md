@@ -213,7 +213,63 @@ forma do shader (capilar em mundo, disco anisotrópico, energia por `fwidth`).
 Não provam movimento ou FPS; captura por software também não mede a fluidez
 real do celular.
 
-**Por fazer:** fluidez e estados (A5–A6 no roadmap);
+## Fluidez (A5)
+
+Regras puras em [`sim/agua_fluidez.ts`](../../web/src/sim/agua_fluidez.ts);
+o desenho é uma camada de espuma fosca na lâmina de lago/rio
+([`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts)), como a da
+beira: sem reflexo nem brilho por cima dela. Nada move vértices, nível,
+travessia ou a hidráulica.
+
+- **Correnteza.** A água fixa (`AguaFixa`) ganhou `declive`: a queda do
+  nível por unidade de caminho, média de ±3 pontos da linha do rio (±6 u) e
+  interpolada no segmento, então é contínua ao longo do rio; lago = 0. A
+  velocidade vem dele por Manning, `0,3 + 3,2·√declive`, até 1,6 u/s (semente
+  42: mediana 0,004 → ~0,5 u/s; p97 0,11 → ~1,4 u/s). A mesma velocidade e a
+  `direcao` vão para `Agua.rio` (antes 0,9 fixo; o mínimo 0,3 segue acima de
+  `CORRENTE`, então a célula solta não muda) e para o atributo `fluxoAgua`
+  (direção, velocidade, corredeira) da malha, calculado com halo no mesmo laço
+  do nível: chunks vizinhos concordam. No shader, linhas finas de espuma
+  correm com a água em **duas fases** de mapa de fluxo (ciclo 2,2 s), sem girar
+  o domínio (um grau de diferença entre vértices deslocaria o ruído em metros).
+  É uma fase só desta camada: as ondas da normal e a capilar do B2 continuam
+  presas ao mundo.
+- **Corredeiras.** `corredeira` = 0 até declive 0,05 e cheia em 0,12 (≈ p88–p97
+  da semente 42; perto das confluências o afluente desce o flanco do vale).
+  Ali uma segunda oitava, mais fina, vira água branca.
+- **Marolas no lago** (velocidade ≈ 0): cristas largas e lentas, em manchas
+  que derivam, que só reforçam o reflexo do céu (cor do reflexo; a normal, o R2
+  e o B2 seguem iguais).
+- **Anéis de chuva** com `densidadeAneisChuva(clima.chuva)`: zero sem chuva;
+  um anel por célula sorteada (~1,1 u), que abre e some em ~0,9 s, pelo relógio
+  da água.
+- **Rastro da criatura:** `rastroCriatura(profundidade, velocidade)` com a
+  água da grade onde ela está e a velocidade medida da marcha; anéis em volta
+  do corpo (também parada) e o V da esteira (meio-ângulo de Kelvin, 19,5°) na
+  direção do olhar. Em seco, nada.
+- **Pedra e tronco:** `obstaculosNaAgua` filtra, uma vez por chunk, as rochas
+  e troncos caídos da flora que tocam a água fixa (a flora não nasce em célula
+  d'água, então ficam na margem); por quadro, `obstaculosPerto` manda ao
+  shader os mais perto da criatura. Linha de contato, anéis lentos e, no rio,
+  a espuma escorrendo corrente abaixo.
+
+**Perfis** (`fluidezAgua` em [`qualidade.ts`](../../web/src/qualidade.ts),
+só uniforms, nenhum programa novo na troca): correnteza, corredeiras e rastro
+em todos; ALTA 2 camadas de chuva, 12 obstáculos e marolas; MÉDIA 1 camada, 6
+obstáculos e marolas; BAIXA 1 camada, sem obstáculos nem marolas.
+Custo medido (captura por software, semente 42, e Node neste aparelho): nenhuma
+malha, passe, textura ou chamada de desenho nova (lago 416–419 chamadas e
+0,72 M triângulos, rio 288 e 0,53 M, iguais nos três perfis); 31 programas
+em ALTA, MÉDIA e BAIXA (a troca não compila nada). A malha de 4 chunks com
+água sobe de ~37 para ~40 ms (o declive e o atributo, uma vez por chunk);
+filtrar 60 rochas/troncos custa ~3 ms por chunk. O custo por pixel no celular
+(~8 amostras de ruído no rio, até 12 obstáculos) não foi medido: conferir
+`?debug=1` no aparelho.
+Os [testes](../../web/tests/agua_fluidez.test.ts) cobrem as regras, o declive
+na semente 42, o atributo nos chunks e na divisa, os perfis e a forma do
+shader. Não provam movimento nem FPS.
+
+**Por fazer:** estados (A6 no roadmap);
 pântano mais comum, andar lento e neblina baixa; vegetação
 palustre F3 ([roadmap](../ROADMAP.md)). Não confundir o campo local vivo com
 uma simulação global e persistente de todas as bacias.

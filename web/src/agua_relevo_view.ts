@@ -28,7 +28,8 @@ import type { MapaGerado } from './sim/mapa/janela';
 import { RESOLUCAO_RELEVO, aguaFixaEm } from './sim/mapa/relevo';
 import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
 import { ESTILO_PADRAO, type EstiloAgua } from './estilo';
-import type { ModoReflexo } from './qualidade';
+import type { FluidezAgua, ModoReflexo } from './qualidade';
+import type { ObstaculoAgua } from './sim/agua_fluidez';
 
 /** Profundidade abaixo da qual a célula conta como seca para o desenho. */
 export const LIMIAR_POCA = 0.002;
@@ -39,6 +40,8 @@ export const PELICULA = 0.012;
 
 const RASA = new THREE.Color('#4f9bc0');
 const FUNDA = new THREE.Color('#245f86');
+/** Teto do vetor de obstáculos (rocha/tronco) do shader; o perfil usa até isto. */
+export const MAX_OBSTACULOS_AGUA = 12;
 /** Desvio da refração (fração da tela) por unidade de `refracao` e de inclinação da onda. */
 const FORCA_REFRACAO = 0.12;
 
@@ -102,6 +105,16 @@ const luzAgua = {
   uAguaBrilho: { value: ESTILO_PADRAO.agua.brilho },
   uAguaRaioSol: { value: 0.0133 },
   uAguaRaioLua: { value: 0.0107 },
+  // Fluidez (A5): densidade dos anéis de chuva (0 = sem chuva) e camadas pelo
+  // perfil; marolas do lago (0/1); criatura (x, z, anéis, esteira) e a direção
+  // do movimento; rochas/troncos da margem (x, z, raio), os N mais perto.
+  uAguaChuva: { value: 0 },
+  uAguaChuvaCamadas: { value: 2 },
+  uAguaMarolas: { value: 1 },
+  uAguaCriatura: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uAguaCriaturaDir: { value: new THREE.Vector2(0, 1) },
+  uAguaObst: { value: Array.from({ length: MAX_OBSTACULOS_AGUA }, () => new THREE.Vector3()) },
+  uAguaObstN: { value: 0 },
 };
 
 /**
@@ -123,6 +136,39 @@ let reflexoModo: ModoReflexo = 'cheio';
 let profundidadeCopiada = false;
 let causticasEstilo = ESTILO_PADRAO.agua.causticas;
 let causticasLigadas = true;
+let obstaculosPerfil = MAX_OBSTACULOS_AGUA;
+
+/** Quantos obstáculos o perfil atual desenha (main escolhe os mais perto). */
+export function obstaculosDoPerfilAgua(): number {
+  return obstaculosPerfil;
+}
+
+/**
+ * Fluidez por quadro (A5), só uniforms: a densidade da chuva (`densidadeAneisChuva`),
+ * o rastro da criatura (`rastroCriatura`) com posição/direção de mundo e os
+ * obstáculos já escolhidos (`obstaculosPerto`).
+ */
+export interface FluidezQuadro {
+  chuva: number;
+  criatura: { x: number; z: number; aneis: number; esteira: number; dirX: number; dirZ: number } | null;
+  obstaculos: readonly ObstaculoAgua[];
+}
+
+export function atualizarFluidezAgua(f: FluidezQuadro): void {
+  luzAgua.uAguaChuva.value = Math.max(0, Math.min(1, f.chuva));
+  const c = f.criatura;
+  if (c) {
+    luzAgua.uAguaCriatura.value.set(c.x, c.z, c.aneis, c.esteira);
+    const l = Math.hypot(c.dirX, c.dirZ);
+    if (l > 1e-4) luzAgua.uAguaCriaturaDir.value.set(c.dirX / l, c.dirZ / l);
+  } else {
+    luzAgua.uAguaCriatura.value.z = 0;
+    luzAgua.uAguaCriatura.value.w = 0;
+  }
+  const n = Math.min(obstaculosPerfil, f.obstaculos.length);
+  for (let i = 0; i < n; i++) luzAgua.uAguaObst.value[i].set(f.obstaculos[i].x, f.obstaculos[i].z, f.obstaculos[i].raio);
+  luzAgua.uAguaObstN.value = n;
+}
 
 export function ligarFundoAgua(f: FundoAgua | null): void {
   fundoAgua = f;
@@ -132,7 +178,13 @@ export function ligarFundoAgua(f: FundoAgua | null): void {
  * Perfil de qualidade: a refração só no ALTA; as cáusticas cortam no BAIXA; o
  * reflexo por tela é cheio no ALTA, reduzido no MÉDIA e só céu no BAIXA. Só uniforms.
  */
-export function configurarQualidadeAgua(refracao: boolean, causticas: boolean, reflexo: ModoReflexo = 'cheio'): void {
+export function configurarQualidadeAgua(
+  refracao: boolean, causticas: boolean, reflexo: ModoReflexo = 'cheio',
+  fluidez: FluidezAgua = { aneisChuva: 2, obstaculos: MAX_OBSTACULOS_AGUA, marolas: true },
+): void {
+  luzAgua.uAguaChuvaCamadas.value = Math.max(0, Math.min(2, fluidez.aneisChuva));
+  luzAgua.uAguaMarolas.value = fluidez.marolas ? 1 : 0;
+  obstaculosPerfil = Math.max(0, Math.min(MAX_OBSTACULOS_AGUA, fluidez.obstaculos));
   refracaoLigada = refracao;
   causticasLigadas = causticas;
   reflexoModo = reflexo;
@@ -317,8 +369,10 @@ varying vec3 vAguaMundo;
 #ifdef AGUA_CONTORNO
 attribute float margemAgua;
 attribute float profAgua;
+attribute vec4 fluxoAgua;
 varying float vMargemAgua;
 varying float vProfAgua;
+varying vec4 vFluxoAgua;
 #endif`)
       .replace(
         '#include <begin_vertex>',
@@ -328,6 +382,7 @@ varying float vProfAgua;
 #ifdef AGUA_CONTORNO
   vMargemAgua = margemAgua;
   vProfAgua = profAgua;
+  vFluxoAgua = fluxoAgua;
 #endif`,
       );
     shader.fragmentShader = shader.fragmentShader
@@ -377,7 +432,17 @@ float aguaEspumaLinha = 0.0;
 #ifdef AGUA_CONTORNO
 varying float vMargemAgua;
 varying float vProfAgua;
+varying vec4 vFluxoAgua;
 float aguaCobertura = 1.0;
+// Fluidez (A5): o quanto o fragmento é lago calmo (marolas).
+float aguaLago = 0.0;
+uniform float uAguaChuva;
+uniform float uAguaChuvaCamadas;
+uniform float uAguaMarolas;
+uniform vec4 uAguaCriatura;
+uniform vec2 uAguaCriaturaDir;
+uniform vec3 uAguaObst[${MAX_OBSTACULOS_AGUA}];
+uniform float uAguaObstN;
 #endif
 float aguaHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float aguaRuido(vec2 p) {
@@ -387,6 +452,58 @@ float aguaRuido(vec2 p) {
              mix(aguaHash(i + vec2(0.0, 1.0)), aguaHash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 #ifdef AGUA_CONTORNO
+// Fluidez (A5). Correnteza: ruído levado pelo fluxo em DUAS fases (mapa de
+// fluxo): cada fase anda dir·v·t e reinicia a cada ciclo; o peso triangular
+// esconde o reinício. É uma fase só desta camada — as ondas da normal e a
+// capilar do B2 continuam presas ao mundo. Sem girar o domínio pela direção:
+// em coordenada de mundo, um grau de diferença entre vértices deslocaria o
+// ruído em metros e o esticaria em manchas.
+// Hash sem seno (o seno de argumento grande perde precisão no celular e vira
+// xadrez) e ruído de valor com ele, para as camadas da fluidez.
+float aguaHashF(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+float aguaRuidoF(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(aguaHashF(i), aguaHashF(i + vec2(1.0, 0.0)), u.x),
+             mix(aguaHashF(i + vec2(0.0, 1.0)), aguaHashF(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+// Duas oitavas, a segunda girada (quebra a grade do ruído de valor).
+float aguaRuidoF2(vec2 p) {
+  return 0.65 * aguaRuidoF(p) + 0.35 * aguaRuidoF(mat2(0.8, 0.6, -0.6, 0.8) * p * 2.3 + 3.1);
+}
+float aguaRiscos(vec2 p, vec2 dir, float vel, float t, float escala, float sal) {
+  const float CICLO = 2.2;
+  float f0 = fract(t / CICLO + sal * 0.37), f1 = fract(f0 + 0.5);
+  float w0 = 1.0 - abs(2.0 * f0 - 1.0);
+  float r0 = aguaRuidoF2((p - dir * (vel * CICLO * f0)) * escala + sal);
+  float r1 = aguaRuidoF2((p - dir * (vel * CICLO * f1)) * escala + sal + 5.3);
+  // Mistura de duas amostras independentes perde contraste no meio do ciclo.
+  return 0.5 + (mix(r1, r0, w0) - 0.5) / sqrt(w0 * w0 + (1.0 - w0) * (1.0 - w0));
+}
+// Um anel de gota por célula (só nas células sorteadas pela densidade): nasce
+// num ponto da célula, abre até ~0,26 da célula e some em ~0,9 s.
+float aguaAnelChuva(vec2 p, float t, float dens, float sal) {
+  vec2 c = floor(p);
+  float h = aguaHashF(c + sal);
+  if (h >= dens) return 0.0;
+  vec2 centro = vec2(0.35) + 0.3 * vec2(aguaHashF(c + sal + 17.1), aguaHashF(c + sal + 41.7));
+  float vida = fract(t * 1.1 + h * 7.0);
+  float d = length(fract(p) - centro);
+  float x = (d - 0.03 - 0.3 * vida) / 0.045;
+  return exp(-x * x) * (1.0 - vida) * (1.0 - vida);
+}
+// Anéis que saem de um contato (criatura, rocha, tronco): cristas finas
+// andando para fora, que se apagam com a distância \`d\` à borda do corpo.
+float aguaAneisContato(float d, float t, float ritmo, float alcance) {
+  if (d < 0.0 || d > alcance) return 0.0;
+  float c = 0.5 + 0.5 * cos(d * 10.0 - t * ritmo);
+  c *= c; c *= c; c *= c; c *= c;
+  return c * (1.0 - d / alcance) * (1.0 - d / alcance);
+}
 // B2 (revisão da A4): reflexo FÍSICO do disco do sol/lua. As ondulações
 // capilares moram em coordenadas de mundo e só servem ao brilho: refração,
 // cáusticas e o raio do R2 continuam na normalAgua. Devolve ∇h (inclinação).
@@ -555,6 +672,62 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     float vaivem = 0.24 + 0.05 * sin(uAguaTempo * 0.9 + n * 5.0);
     float marolaBeira = exp(-pow((dMargem - vaivem) / 0.035, 2.0)) * 0.3;
     aguaEspumaLinha = clamp(linha + marolaBeira, 0.0, 1.0) * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);
+    // Fluidez (A5): o que a água carrega ou o que bate nela vira espuma fosca,
+    // como a da beira (sem reflexo nem brilho por cima).
+    {
+      vec2 dirF = vFluxoAgua.xy;
+      float lf = length(dirF);
+      float vel = vFluxoAgua.z;
+      float rio = smoothstep(0.2, 0.6, lf) * step(0.01, vel);
+      dirF = lf > 1e-3 ? dirF / lf : vec2(0.0, 1.0);
+      float espumaFluxo = 0.0;
+      if (rio > 0.0) {
+        // Correnteza: linhas finas de espuma (as cristas do ruído) correndo
+        // com a água, mais vivas quanto mais rápida.
+        float r1 = aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0);
+        float riscos = smoothstep(0.93, 0.99, 1.0 - abs(2.0 * r1 - 1.0)) *
+                       (0.22 + 0.3 * clamp((vel - 0.3) / 1.3, 0.0, 1.0));
+        // Corredeira: água branca onde o nível cai rápido (declive na malha).
+        float corr = vFluxoAgua.w;
+        float branca = 0.0;
+        if (corr > 0.01) {
+          float r2 = aguaRiscos(vAguaXZ, dirF, vel * 1.15, uAguaTempo, 3.7, 11.0);
+          branca = smoothstep(0.86 - 0.3 * corr, 0.96 - 0.22 * corr, 0.35 * r1 + 0.65 * r2) * corr * 0.9;
+        }
+        espumaFluxo = max(riscos, branca) * rio;
+      }
+      aguaLago = 1.0 - smoothstep(0.05, 0.3, vel);
+      if (uAguaChuva > 0.0 && uAguaChuvaCamadas > 0.5) {
+        // Células de ~1,1 u (anel até ~0,35 u) e uma segunda grade deslocada no ALTA.
+        float anel = aguaAnelChuva(vAguaXZ * 0.9, uAguaTempo, uAguaChuva * 0.6, 0.0);
+        if (uAguaChuvaCamadas > 1.5)
+          anel = max(anel, aguaAnelChuva(vAguaXZ * 1.25 + 0.37, uAguaTempo * 1.07, uAguaChuva * 0.6, 23.0));
+        espumaFluxo = max(espumaFluxo, anel * 0.55);
+      }
+      if (uAguaCriatura.z > 0.0) {
+        // Anéis em volta do corpo e o V da esteira (meio-ângulo de Kelvin, 19,5°).
+        vec2 rel = vAguaXZ - uAguaCriatura.xy;
+        float aneis = aguaAneisContato(length(rel) - 0.32, uAguaTempo, 3.2, 1.6) * uAguaCriatura.z;
+        float atras = -dot(rel, uAguaCriaturaDir);
+        float lado = abs(dot(rel, vec2(-uAguaCriaturaDir.y, uAguaCriaturaDir.x)));
+        float braco = (lado - 0.354 * max(atras, 0.0) - 0.2) / (0.04 + 0.025 * max(atras, 0.0));
+        // Os braços se quebram em cristas que andam com o corpo e somem em ~2 u.
+        float cristas = 0.45 + 0.55 * smoothstep(0.2, 0.8, 0.5 + 0.5 * sin(atras * 12.0 + uAguaTempo * 5.0));
+        float esteira = exp(-braco * braco) * step(0.0, atras) * exp(-atras * 1.1) * cristas * uAguaCriatura.w;
+        espumaFluxo = max(espumaFluxo, max(aneis * 0.55, esteira * 0.5));
+      }
+      for (int k = 0; k < ${MAX_OBSTACULOS_AGUA}; k++) {
+        if (float(k) >= uAguaObstN) break;
+        vec3 o = uAguaObst[k];
+        vec2 rel = vAguaXZ - o.xy;
+        // No rio, a espuma do obstáculo escorre corrente abaixo.
+        rel -= dirF * max(dot(rel, dirF), 0.0) * 0.65 * rio * clamp(vel, 0.0, 1.0);
+        float d = length(rel) - o.z;
+        float contato = exp(-(d / 0.05) * (d / 0.05));
+        espumaFluxo = max(espumaFluxo, max(contato * 0.75, aguaAneisContato(d, uAguaTempo, 1.6, 0.9) * 0.45));
+      }
+      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));
+    }
     // A2: a cor do vértice segue como a luz espalhada no corpo d'água; o
     // fundo, a absorção e a espuma entram depois da luz (outgoingLight).
     aguaCobertura = recorte * cobertura;
@@ -654,7 +827,19 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
       refletido = mix(refletido, cena.rgb, cena.a);
     }
     float fresnelRef = 0.3 + 0.7 * pow(1.0 - clamp(dot(normalRef, vistaAgua), 0.0, 1.0), 2.0);
-    float forcaRef = clamp(fresnelRef * uAguaReflexo, 0.0, 0.9) * semEspuma;
+    // Marolas do lago (A5): cristas largas e lentas, em manchas que derivam,
+    // que espelham um pouco mais o céu. Só cor do reflexo: a normal, o R2 e o
+    // B2 seguem iguais.
+    float marolaLago = 0.0;
+    if (uAguaMarolas > 0.5 && aguaLago > 0.0) {
+      float fase = dot(vAguaXZ, vec2(0.83, 0.55)) * 1.7 + aguaRuido(vAguaXZ * 0.35) * 3.0 - uAguaTempo * 0.5;
+      float crista = 0.5 + 0.5 * sin(fase);
+      crista *= crista; crista *= crista;
+      marolaLago = crista * aguaLago *
+        smoothstep(0.35, 0.75, aguaRuido(vAguaXZ * 0.45 + vec2(uAguaTempo * 0.04, -uAguaTempo * 0.03)));
+      refletido *= 1.0 + 0.12 * marolaLago;
+    }
+    float forcaRef = clamp(fresnelRef * uAguaReflexo * (1.0 + 0.45 * marolaLago), 0.0, 0.9) * semEspuma;
     // O reflexo é uma camada sobre o corpo: o alfa final é a união das duas.
     float alfaTotal = forcaRef + (1.0 - forcaRef) * alfaCorpo;
     outgoingLight = (refletido * forcaRef + outgoingLight * ((1.0 - forcaRef) * alfaCorpo)) / max(alfaTotal, 1e-4);

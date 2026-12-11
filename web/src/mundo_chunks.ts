@@ -60,6 +60,7 @@ import {
   type SistemaFlora,
 } from './flora_detalhada';
 import { Agua } from './sim/agua';
+import { obstaculosNaAgua, velocidadeCorrenteza, type ObstaculoAgua } from './sim/agua_fluidez';
 import { Superficie, type CopaCenario } from './sim/superficie';
 import {
   ALTURA_JANELA,
@@ -487,7 +488,9 @@ export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}): Agua {
       if (mapa.celulas[z]?.[x] === '~') {
         const interior = aguaFixaEm(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente);
         const nivelFixo = interior?.nivel ?? chao;
-        agua.rio(c, Math.max(0, nivelFixo - chao), interior?.direcao ?? { x: 0, y: 1 }, interior?.tipo === 'rio' ? 0.9 : 0);
+        // A5: a velocidade sai do declive do nível (Manning), a mesma da malha.
+        agua.rio(c, Math.max(0, nivelFixo - chao), interior?.direcao ?? { x: 0, y: 1 },
+          interior ? velocidadeCorrenteza(interior.declive, interior.tipo) : 0);
       }
     }
   }
@@ -617,6 +620,8 @@ export interface ChunkCena {
   readonly grama: MalhasGrama | null;
   readonly relevo: Relevo | null;
   readonly flora: CenaFlora | null;
+  /** A5: rochas e troncos caídos da flora deste chunk que tocam a água fixa. */
+  readonly obstaculosAgua: readonly ObstaculoAgua[];
   /** Um job da montagem (terreno, flora, grama, POIs). `true` = pronto. */
   passoJob(): boolean;
   /** Etapas do descarte, independentes e idempotentes (como as da janela). */
@@ -741,6 +746,8 @@ export interface CenaJanela extends World {
   chunksFaltando(origemX: number, origemZ: number): Array<[number, number]>;
   /** Flora detalhada da janela (null quando o asset não veio e caiu na F6). */
   readonly flora: CenaFlora | null;
+  /** A5: rochas e troncos caídos tocando a água nos chunks da janela atual. */
+  obstaculosAgua(): ObstaculoAgua[];
   /** Breakdown da última reconstrução (null antes da primeira). */
   readonly ultimaMedicao: MedicaoJanela | null;
   /** Janela que está na cena agora (para a pré-construção comparar). */
@@ -1020,6 +1027,7 @@ export async function construirCenaJanela(
     let terreno: THREE.Mesh | null = null;
     let relevo: Relevo | null = null;
     let flora: CenaFlora | null = null;
+    let obstaculos: ObstaculoAgua[] = [];
     let grama: MalhasGrama | null = null;
     let pois: THREE.InstancedMesh | null = null;
     let aguaInterior: THREE.Mesh | null = null;
@@ -1123,6 +1131,8 @@ export async function construirCenaJanela(
           }
         );
         grupoChunk.add(flora.grupo);
+        // A5: anéis na água em volta das rochas/troncos da margem (uma vez por chunk).
+        obstaculos = obstaculosNaAgua(flora.plano.itens, (x, z) => aguaFixaEm(x, z, mapaJanela.semente));
         medicao.floraMs += performance.now() - t;
       },
       // 3. Grama: o lote veio do Worker; sem ele (corrida rara), calcula aqui.
@@ -1174,6 +1184,9 @@ export async function construirCenaJanela(
       get flora(): CenaFlora | null {
         return flora;
       },
+      get obstaculosAgua(): readonly ObstaculoAgua[] {
+        return obstaculos;
+      },
       passoJob(): boolean {
         if (feitos >= jobs.length) return true;
         const job = jobs[feitos];
@@ -1196,6 +1209,7 @@ export async function construirCenaJanela(
             if (!flora) return;
             flora.descartar();
             flora = null;
+            obstaculos = [];
           },
           () => {
             if (!grama) return;
@@ -1675,6 +1689,9 @@ export async function construirCenaJanela(
     },
     get flora(): CenaFlora | null {
       return conteudoAtual?.flora ?? null;
+    },
+    obstaculosAgua(): ObstaculoAgua[] {
+      return conteudoAtual ? conteudoAtual.chunks.flatMap((c) => c.obstaculosAgua) : [];
     },
     get chunksGuardados(): number {
       return cache.size;

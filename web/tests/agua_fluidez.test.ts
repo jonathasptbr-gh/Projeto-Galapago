@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CORREDEIRA_CHEIA,
+  CORREDEIRA_INICIO,
+  CORRENTEZA_MAX,
+  CORRENTEZA_MIN,
+  corredeira,
+  densidadeAneisChuva,
+  obstaculosNaAgua,
+  obstaculosPerto,
+  rastroCriatura,
+  velocidadeCorrenteza,
+} from '../src/sim/agua_fluidez';
+import { CORRENTE } from '../src/sim/agua';
+import { aguaFixaEm } from '../src/sim/mapa/relevo';
+import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
+import { geometriaAguaInterior } from '../src/terreno_relevo_view';
+import { MAX_OBSTACULOS_AGUA, materialAguaRasa } from '../src/agua_relevo_view';
+import { PERFIS } from '../src/qualidade';
+
+describe('água A5 — fluidez: regras puras', () => {
+  it('correnteza pelo declive (Manning): lago parado, rio plano ainda corre, teto', () => {
+    expect(velocidadeCorrenteza(0.05, 'lago')).toBe(0);
+    expect(velocidadeCorrenteza(0)).toBe(CORRENTEZA_MIN);
+    // A célula solta da grade continua contando como água corrente (como o 0,9 antigo).
+    expect(CORRENTEZA_MIN).toBeGreaterThan(CORRENTE * 0.85);
+    let antes = 0;
+    for (const d of [0, 0.004, 0.03, 0.06, 0.11, 0.2]) {
+      const v = velocidadeCorrenteza(d);
+      expect(v).toBeGreaterThan(antes);
+      antes = v;
+    }
+    expect(velocidadeCorrenteza(5)).toBe(CORRENTEZA_MAX);
+    expect(velocidadeCorrenteza(Number.NaN)).toBe(0);
+  });
+
+  it('corredeira só onde o nível cai rápido', () => {
+    expect(corredeira(CORREDEIRA_INICIO)).toBe(0);
+    expect(corredeira(0.004)).toBe(0);
+    expect(corredeira(CORREDEIRA_CHEIA)).toBe(1);
+    expect(corredeira(0.5, 'lago')).toBe(0);
+    const meio = corredeira((CORREDEIRA_INICIO + CORREDEIRA_CHEIA) / 2);
+    expect(meio).toBeGreaterThan(0.3);
+    expect(meio).toBeLessThan(0.7);
+  });
+
+  it('anéis de chuva só com precipitação > 0', () => {
+    expect(densidadeAneisChuva(0)).toBe(0);
+    expect(densidadeAneisChuva(-1)).toBe(0);
+    expect(densidadeAneisChuva(Number.NaN)).toBe(0);
+    expect(densidadeAneisChuva(0.05)).toBeGreaterThan(0);
+    expect(densidadeAneisChuva(0.95)).toBeGreaterThan(densidadeAneisChuva(0.55));
+    expect(densidadeAneisChuva(3)).toBe(1);
+  });
+
+  it('rastro: nada em seco; anéis parada; esteira cresce com a velocidade', () => {
+    expect(rastroCriatura(0, 2)).toEqual({ aneis: 0, esteira: 0 });
+    const parada = rastroCriatura(0.4, 0);
+    expect(parada.aneis).toBe(1);
+    expect(parada.esteira).toBe(0);
+    expect(rastroCriatura(0.4, 1).esteira).toBeGreaterThan(rastroCriatura(0.4, 0.4).esteira);
+    expect(rastroCriatura(0.06, 1).aneis).toBeLessThan(1);
+  });
+
+  it('obstáculos: só rocha/tronco caído que tocam a água; os N mais perto', () => {
+    const agua = (x: number): unknown => (x > 10 ? {} : null);
+    const itens = [
+      { tipo: 'rocha', x: 10.2, z: 0, escala: [0.4, 0.4, 0.4] },
+      { tipo: 'rocha', x: 5, z: 0, escala: [0.4, 0.4, 0.4] },
+      { tipo: 'samambaia', x: 12, z: 0, escala: [1, 1, 1] },
+      { tipo: 'tronco_caido', x: 9.6, z: 3, escala: [1, 1, 1] },
+    ];
+    const obs = obstaculosNaAgua(itens, agua);
+    expect(obs.map((o) => o.x)).toEqual([10.2, 9.6]);
+    expect(obs[0].raio).toBeCloseTo(0.22, 6);
+    expect(obstaculosPerto(obs, 9.6, 3, 1)).toEqual([obs[1]]);
+    // (9,6; 3) está a 10,06 da origem; (10,2; 0) a 10,2.
+    expect(obstaculosPerto(obs, 0, 0, 5)).toEqual([obs[1], obs[0]]);
+    expect(obstaculosPerto(obs, 0, 0, 0)).toEqual([]);
+  });
+});
+
+describe('água A5 — fluidez no mundo (semente 42)', () => {
+  it('a água fixa traz o declive: lago 0, rio finito, com corredeiras em algum ponto', () => {
+    let rios = 0, lagos = 0, brancas = 0;
+    for (let z = -120; z <= 120; z += 2) for (let x = -120; x <= 200; x += 2) {
+      const a = aguaFixaEm(x + 0.5, z + 0.5, 42);
+      if (!a) continue;
+      expect(Number.isFinite(a.declive)).toBe(true);
+      expect(a.declive).toBeGreaterThanOrEqual(0);
+      if (a.tipo === 'lago') { lagos++; expect(a.declive).toBe(0); }
+      else { rios++; if (corredeira(a.declive) > 0.5) brancas++; }
+    }
+    expect(lagos).toBeGreaterThan(0);
+    expect(rios).toBeGreaterThan(0);
+    expect(brancas).toBeGreaterThan(0);
+    expect(brancas).toBeLessThan(rios * 0.25);
+  });
+
+  it('o declive é contínuo ao longo do rio (degrau só onde dois rios se encontram)', () => {
+    let pares = 0, saltos = 0;
+    for (let z = -120; z <= 120; z += 1) for (let x = -120; x <= 200; x += 1) {
+      const a = aguaFixaEm(x + 0.5, z + 0.5, 42);
+      const b = aguaFixaEm(x + 0.75, z + 0.5, 42);
+      if (a?.tipo !== 'rio' || b?.tipo !== 'rio') continue;
+      pares++;
+      // A 0,25 u de distância: a média da janela não deixa degrau de segmento.
+      // Na confluência o ponto pode trocar de rio (outro declive): raro.
+      if (Math.abs(velocidadeCorrenteza(a.declive) - velocidadeCorrenteza(b.declive)) > 0.3) saltos++;
+    }
+    expect(pares).toBeGreaterThan(100);
+    expect(saltos).toBeLessThan(pares * 0.01);
+  });
+
+  it('a malha do lago/rio leva o fluxo, e os chunks vizinhos concordam na divisa', () => {
+    // Chunks (9,-5) e (9,-6): o lago e o rio que chega nele.
+    const a = gerarChunkRelevo(9, -5, 42, 'jogo');
+    const b = gerarChunkRelevo(9, -6, 42, 'jogo');
+    const fa = geometriaAguaInterior(a)!.getAttribute('fluxoAgua');
+    const fb = geometriaAguaInterior(b)!.getAttribute('fluxoAgua');
+    const lado = a.campo.largura * a.campo.resolucao + 1;
+    expect(fa.itemSize).toBe(4);
+    expect(fa.count).toBe(lado * lado);
+    let correndo = 0, parados = 0;
+    for (let i = 0; i < fa.count; i++) {
+      const v = fa.getZ(i);
+      if (v > 0) {
+        correndo++;
+        expect(Math.hypot(fa.getX(i), fa.getY(i))).toBeCloseTo(1, 3);
+        expect(v).toBeGreaterThanOrEqual(CORRENTEZA_MIN);
+      } else {
+        parados++;
+      }
+    }
+    expect(correndo + parados).toBe(fa.count);
+    expect(correndo + parados).toBeGreaterThan(0);
+    for (let x = 0; x < lado; x++) {
+      for (let k = 0; k < 4; k++) {
+        expect(fa.array[x * 4 + k]).toBeCloseTo(fb.array[((lado - 1) * lado + x) * 4 + k] as number, 5);
+      }
+    }
+  });
+});
+
+describe('água A5 — fluidez no desenho e nos perfis', () => {
+  it('perfis: correnteza/rastro em todos; chuva, obstáculos e marolas com corte', () => {
+    expect(PERFIS.alta.fluidezAgua).toEqual({ aneisChuva: 2, obstaculos: MAX_OBSTACULOS_AGUA, marolas: true });
+    expect(PERFIS.media.fluidezAgua.aneisChuva).toBe(1);
+    expect(PERFIS.media.fluidezAgua.obstaculos).toBeLessThan(MAX_OBSTACULOS_AGUA);
+    expect(PERFIS.baixa.fluidezAgua).toEqual({ aneisChuva: 1, obstaculos: 0, marolas: false });
+  });
+
+  it('o shader usa o fluxo em fase própria, sem mexer na capilar do B2', () => {
+    const mat = materialAguaRasa(undefined, { contorno: true });
+    const shader = {
+      uniforms: {} as Record<string, unknown>,
+      vertexShader: '#include <common>\n#include <begin_vertex>',
+      fragmentShader: '#include <common>\n#include <color_fragment>\n' +
+        'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
+    };
+    mat.onBeforeCompile(shader as never, undefined as never);
+    expect(shader.vertexShader).toContain('attribute vec4 fluxoAgua;');
+    const f = shader.fragmentShader;
+    expect(f).toContain(`uniform vec3 uAguaObst[${MAX_OBSTACULOS_AGUA}];`);
+    expect(f).toContain('float aguaRiscos(vec2 p, vec2 dir, float vel, float t');
+    // A capilar do brilho continua presa ao mundo (sem o fluxo).
+    expect(f).toContain('aguaCapilar(vAguaXZ, uAguaTempo)');
+    expect(f).not.toMatch(/aguaCapilar\([^)]*Fluxo/);
+    for (const u of ['uAguaChuva', 'uAguaChuvaCamadas', 'uAguaMarolas', 'uAguaCriatura', 'uAguaObstN']) {
+      expect(shader.uniforms).toHaveProperty(u);
+    }
+  });
+});

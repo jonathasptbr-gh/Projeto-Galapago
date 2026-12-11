@@ -25,6 +25,7 @@ import * as THREE from 'three';
 import { indiceNivel } from './sim/niveis';
 import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { aguaFixaEm, aguaPodeTocarArea } from './sim/mapa/relevo';
+import { corredeira, velocidadeCorrenteza } from './sim/agua_fluidez';
 import { alturaChao } from './sim/mapa/altura_jogo';
 import { MARGEM_MAX, distanciaMargem, haloMargem } from './sim/agua_margem';
 import { corDoTopo, coresDe } from './world_gen';
@@ -336,12 +337,16 @@ export function geometriaAguaInterior(
   // Nível da água fixa na treliça com 1 vértice de halo (NaN = seco).
   const ladoH = nx + 3;
   const nivelH = new Float32Array(ladoH * (nz + 3)).fill(Number.NaN);
+  // A5 (fluidez): direção x/z, velocidade (u/s) e corredeira 0..1 da água fixa.
+  const fluxoH = new Float32Array(ladoH * (nz + 3) * 4);
   let algum = false;
   for (let z = -1; z <= nz + 1; z++) for (let x = -1; x <= nx + 1; x++) {
     const wx = (c.campo.origem[0] * r + x) / r, wz = (c.campo.origem[1] * r + z) / r;
     const agua = aguaFixaEm(wx, wz, c.semente);
     if (!agua) continue;
-    nivelH[(z + 1) * ladoH + x + 1] = agua.nivel;
+    const k = (z + 1) * ladoH + x + 1;
+    nivelH[k] = agua.nivel;
+    fluxoH.set([agua.direcao.x, agua.direcao.y, velocidadeCorrenteza(agua.declive, agua.tipo), corredeira(agua.declive, agua.tipo)], k * 4);
     algum = true;
   }
   if (!algum) return null;
@@ -352,18 +357,25 @@ export function geometriaAguaInterior(
   // Profundidade real da coluna d'água (A2: absorção e cáusticas; a cor do
   // vértice satura em 0,6 u).
   const prof = new Float32Array(lado * (nz + 1));
+  const fluxo = new Float32Array(lado * (nz + 1) * 4);
   const cor = new THREE.Color();
   const [rasa, funda] = PALETA_AGUA_INTERIOR;
   for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
     const wx = c.campo.origem[0] + x / r, wz = c.campo.origem[1] + z / r;
     const i = z * lado + x;
     const h = c.campo.base[indiceNivel(c.campo, x, z)];
-    let nivel = nivelH[(z + 1) * ladoH + x + 1];
+    let fonte = (z + 1) * ladoH + x + 1;
+    let nivel = nivelH[fonte];
     if (Number.isNaN(nivel)) {
-      // Margem: o maior nível entre os 8 vizinhos (ou seco de vez).
+      // Margem: o maior nível entre os 8 vizinhos (ou seco de vez); o fluxo
+      // vem do mesmo vizinho (lido do halo: os chunks da divisa concordam).
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-        const v = nivelH[(z + 1 + dz) * ladoH + x + 1 + dx];
-        if (!Number.isNaN(v) && !(v <= nivel)) nivel = v;
+        const kv = (z + 1 + dz) * ladoH + x + 1 + dx;
+        const v = nivelH[kv];
+        if (!Number.isNaN(v) && !(v <= nivel)) {
+          nivel = v;
+          fonte = kv;
+        }
       }
     } else {
       molhado[i] = 1;
@@ -373,6 +385,7 @@ export function geometriaAguaInterior(
       continue;
     }
     pos.set([wx, nivel + 0.008, wz], i * 3);
+    fluxo.set(fluxoH.subarray(fonte * 4, fonte * 4 + 4), i * 4);
     const d = Math.max(0, nivel - h);
     prof[i] = d;
     cor.copy(rasa).lerp(funda, Math.min(1, d / 0.6));
@@ -396,6 +409,7 @@ export function geometriaAguaInterior(
   const margem = margemDoChunk(c) ?? new Float32Array(lado * (nz + 1)).fill(MARGEM_MAX);
   geo.setAttribute('margemAgua', new THREE.BufferAttribute(margem, 1));
   geo.setAttribute('profAgua', new THREE.BufferAttribute(prof, 1));
+  geo.setAttribute('fluxoAgua', new THREE.BufferAttribute(fluxo, 4));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   geo.computeBoundingSphere();

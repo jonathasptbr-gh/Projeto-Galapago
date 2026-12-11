@@ -34,12 +34,26 @@ export interface PerfilQualidade {
   causticas: boolean;
   /** Água A3: o reflexo por tela (ver `ModoReflexo`). */
   reflexoAgua: ModoReflexo;
+  /**
+   * Água A5 (fluidez): correnteza, corredeiras e rastro da criatura valem em
+   * todos; o perfil corta as camadas de anéis de chuva, quantos obstáculos
+   * (rocha/tronco) ganham anéis e as marolas do lago.
+   */
+  fluidezAgua: FluidezAgua;
+}
+
+export interface FluidezAgua {
+  /** Camadas de anéis de chuva (0–2). */
+  aneisChuva: number;
+  /** Rochas/troncos com anéis, os mais perto da criatura (0–12). */
+  obstaculos: number;
+  marolas: boolean;
 }
 
 export const PERFIS: Readonly<Record<NomeQualidade, PerfilQualidade>> = {
-  alta: { dpr: 2, feixes: true, tiltShift: true, sombraMapa: 4096, fxaa: true, particulas: 'ligado', refracaoAgua: true, causticas: true, reflexoAgua: 'cheio' },
-  media: { dpr: 1.5, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: true, particulas: 'ligado', refracaoAgua: false, causticas: true, reflexoAgua: 'reduzido' },
-  baixa: { dpr: 1, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: false, particulas: 'reduzido', refracaoAgua: false, causticas: false, reflexoAgua: 'ceu' },
+  alta: { dpr: 2, feixes: true, tiltShift: true, sombraMapa: 4096, fxaa: true, particulas: 'ligado', refracaoAgua: true, causticas: true, reflexoAgua: 'cheio', fluidezAgua: { aneisChuva: 2, obstaculos: 12, marolas: true } },
+  media: { dpr: 1.5, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: true, particulas: 'ligado', refracaoAgua: false, causticas: true, reflexoAgua: 'reduzido', fluidezAgua: { aneisChuva: 1, obstaculos: 6, marolas: true } },
+  baixa: { dpr: 1, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: false, particulas: 'reduzido', refracaoAgua: false, causticas: false, reflexoAgua: 'ceu', fluidezAgua: { aneisChuva: 1, obstaculos: 0, marolas: false } },
 };
 
 export const ROTULO_QUALIDADE: Readonly<Record<NomeQualidade, string>> = {
