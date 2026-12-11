@@ -126,30 +126,54 @@ não existe nessa cópia; pode faltar no reflexo mesmo dentro do lago. Detalhes
 mais finos que os passos podem sumir, sobretudo no MÉDIA. Captura por software
 confere imagem e erros WebGL, não fluidez/FPS do aparelho.
 
-## Ondas e trilha de brilho (A4)
+## Ondas e reflexo do sol e da lua (A4)
 
 Lagos e rios usam três ondas pequenas, em direções e ritmos diferentes, **só
-na normal do shader**: não movem vértices, linha d'água, profundidade nem
-travessia. A mesma normal continua alimentando refração, cáusticas e R2;
-a nitidez escolhida na A3 permanece 0,8. As poças continuam no material anterior.
+na normal do shader** (`normalAgua`): não movem vértices, linha d'água,
+profundidade nem travessia. Essa normal continua alimentando refração,
+cáusticas e R2; a nitidez escolhida na A3 permanece 0,8. As poças continuam no
+material anterior.
 
-O B2 substitui o especular simples e a cintilação espalhada nesses lagos/rios:
-facetas curtas e irregulares, animadas por dois ruídos em deriva, formam uma
-trilha alinhada ao azimute do luminar. O corte usa derivadas para alargar as
-facetas menores que um pixel na vista distante. Espuma permanece fosca.
+O B2 (revisado em 2026-12-11) é o **reflexo físico do disco do astro** nessas
+águas, em [`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts):
 
-A vista é ortográfica: um plano com luz direcional e vista constante não
-localiza fisicamente uma trilha. Por isso o B2 usa um **envelope pintado**,
-em unidades de mundo, centrado no encontro do eixo óptico com a lâmina;
-o lobo especular anisotrópico usa a direção real do astro e `-uAguaCamDir`.
-É uma escolha de representação, não reflexão solar fisicamente exata;
-o brilho acompanha a vista e enfraquece quando a câmera gira contra o reflexo.
+- **Ondulações capilares em coordenadas de mundo** (`aguaCapilar`), só para o
+  brilho: cinco ondas direcionais de 0,7–2,3 u com dispersão de água funda
+  desacelerada (ω = √(9,8k)·0,42) e duas oitavas da derivada analítica de um
+  ruído de valor, com domínio girado e deriva lenta, que quebram a
+  periodicidade. Desvio-padrão da inclinação ≈ 0,12 por eixo (0,127 com as
+  ondas da normal), como água com vento fraco. A inclinação usada é a das ondas
+  mais a capilar.
+- **Meia-direção:** a câmera é ortográfica, então a vista `-uAguaCamDir` é a
+  mesma em todo pixel. Uma faceta reflete o astro quando sua normal ≈ H =
+  normalize(L + V), isto é, quando a inclinação vale g_H = −H.xz/H.y. Na câmera
+  padrão (~51°) isso pede ~13° de frente para o sol do meio-dia, ~21° de lado e
+  ~26° de costas; no pôr, ~22° de frente e mais de 50° de lado ou costas. A
+  direção sai daí: de frente há cintilação, de lado ela é rara, de costas
+  nenhuma — sem regra por ângulo da câmera.
+- **Disco do astro:** o raio angular é o do disco **como desenhado** em
+  [`Ceu`](../../web/src/ceu_view.ts) (`raioSol` ≈ 0,0133 rad, `raioLua`
+  0,009–0,011 rad, acompanhando o tamanho e a fase da lua). Em espaço de
+  inclinação ele vira uma elipse em torno de g_H, alongada sec²θ ao longo do
+  astro e secθ no lado — a deformação da inclinação.
+- **Antisserrilhado com energia conservada:** o tamanho do pixel nesse espaço
+  (`fwidth`) alarga o disco e divide a intensidade pela área; um reflexo menor
+  que o pixel fica mais fraco em vez de piscar serrilhado. Fresnel de Schlick
+  (F0 0,02, normalizado por F0) faz o astro baixo refletir mais.
+- **Intensidade:** cor do astro × Fresnel × 60 × máscara, com teto 2 por
+  pixel, × `agua.brilho`. Espuma permanece fosca.
 
-[`Ceu`](../../web/src/ceu_view.ts) entrega as direções verdadeiras e forças
-separadas do sol e da lua, sem o piso/mistura de `world.sunDir`. O B2 solar
-some no horizonte; o lunar só aparece se a lua estiver acima dele e o disco
-estiver visível (lua quase nova oculta não ganha brilho do piso ambiente).
-Céu fechado e precipitação apagam a trilha, pela mesma abertura dos feixes;
+Consequência assumida da ortográfica: não há "estrada" de sol, porque todo
+pixel tem a mesma vista. O resultado é um **campo de cintilação** presa à água
+(como numa teleobjetiva), que só existe olhando para o astro e muda com o
+movimento das ondulações. Com a câmera mais próxima (vista mais rasante) o
+pôr de frente brilha mais; de longe ele é esparso.
+
+[`Ceu`](../../web/src/ceu_view.ts) entrega as direções verdadeiras, forças e
+raios separados do sol e da lua, sem o piso/mistura de `world.sunDir`. O B2
+solar some no horizonte; o lunar só aparece se a lua estiver acima dele e o
+disco estiver visível (lua quase nova oculta não ganha brilho do piso
+ambiente). Céu fechado e precipitação apagam o reflexo, pela mesma abertura dos feixes;
 relâmpagos não a acendem. A hora dourada e as tintas já existentes dos feixes
 matizam o nascer de dourado e o pôr de avermelhado; o luar é prateado frio e
 mais fraco, conservando um pouco da cor lunar do calendário.
@@ -162,8 +186,10 @@ e da refração por perfil continua o da A2/A3. A força compensa a composição
 por alfa dos perfis sem refração, sem clarear a espuma.
 
 Os [testes de ligação](../../web/tests/agua_brilho.test.ts) cobrem astros,
-horizonte, lua oculta, céu fechado, intensidade e perfis. Não provam movimento
-ou FPS; captura por software também não mede a fluidez real do celular.
+raios do disco, horizonte, lua oculta, céu fechado, intensidade, perfis e a
+forma do shader (capilar em mundo, disco anisotrópico, energia por `fwidth`).
+Não provam movimento ou FPS; captura por software também não mede a fluidez
+real do celular.
 
 **Por fazer:** fluidez e estados (A5–A6 no roadmap);
 pântano mais comum, andar lento e neblina baixa; vegetação

@@ -158,7 +158,7 @@ export interface EstiloAgua {
    * entre a água e o que ela espelha). O padrão é o cristalino.
    */
   reflexoNitidez: number;
-  /** A4: intensidade da trilha solar/lunar B2 (0 = sem; 1 = referência). */
+  /** A4: intensidade do reflexo do sol/lua B2 nas ondulações (0 = sem; 1 = referência). */
   brilho: number;
 }
 

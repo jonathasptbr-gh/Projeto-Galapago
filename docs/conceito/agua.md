@@ -34,7 +34,7 @@ Direção **3 — cristalino**, reflexo **R2** (por tela) e brilho **B2**
 o reflexo por tela é reduzido no MÉDIA e só céu no BAIXA. Na A3 o operador
 escolheu nitidez **0,8 (nítido)** ([implementação e limites](../guias/agua.md#reflexo-por-tela-a3));
 na A4, brilho **0,45 (discreto)**
-([implementação](../guias/agua.md#ondas-e-trilha-de-brilho-a4)). Etapas A1–A6 no
+([implementação](../guias/agua.md#ondas-e-reflexo-do-sol-e-da-lua-a4)). Etapas A1–A6 no
 [roadmap](../ROADMAP.md#água--visual-e-fluidez).
 
 ## Três direções de estilo (escolher uma)

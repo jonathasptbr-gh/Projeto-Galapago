@@ -121,6 +121,12 @@ function paleta(cfg: CeuConfig, e: EstiloLuz, ce: EstiloCeu): Paleta {
   };
 }
 
+/** Distância do disco do luminar ao foco (dentro do domo de raio 120). */
+const DISTANCIA_LUMINAR = 90;
+/** Fim do núcleo claro das texturas do sol e da lua (fração do meio-tamanho). */
+const NUCLEO_SOL = 0.4;
+const NUCLEO_LUA = 0.46;
+
 /** Textura radial: `paradas` = [posição 0–1, alfa 0–1] do branco ao transparente. */
 function texturaRadial(paradas: [number, number][]): THREE.CanvasTexture {
   const lado = 64;
@@ -176,6 +182,9 @@ export class Ceu {
     corLua: new THREE.Color(),
     forcaSol: 0,
     forcaLua: 0,
+    /** Raio angular (rad) do disco como desenhado: o reflexo tem o tamanho dele. */
+    raioSol: 0,
+    raioLua: 0,
   };
   private readonly dirLuminar = new THREE.Vector3();
   /** Cores do céu agora (o domo e o reflexo da água, A3, leem as duas). */
@@ -523,18 +532,23 @@ export class Ceu {
     // O piso de luz lunar ilumina a noite, mas não inventa um astro refletido.
     if (!visivelSol) this.luminaresAgua.forcaSol = 0;
     if (visivelSol || !visivelLua) this.luminaresAgua.forcaLua = 0;
+    // Raio angular do núcleo desenhado (meio-tamanho × fim do núcleo da
+    // textura) a DISTANCIA_LUMINAR: o reflexo na água é o deste disco.
+    const escalaLua = pal.tamanhoLua * (0.85 + 0.15 * estado.iluminacaoLua);
+    this.luminaresAgua.raioSol = (pal.tamanhoSol * 0.5 * NUCLEO_SOL) / DISTANCIA_LUMINAR;
+    this.luminaresAgua.raioLua = (escalaLua * 0.5 * NUCLEO_LUA) / DISTANCIA_LUMINAR;
     if (visivelSol) {
       this.luzeiroMat.map = this.texSol;
       this.luzeiroMat.color.copy(pal.corSol).lerp(pal.corSolNascer, 1 - suave(0, 14, elev));
       this.luzeiroMat.opacity = suave(-1, 3, elev) * (1 - 0.92 * nuvens);
-      this.luzeiro.position.copy(focus).addScaledVector(this.dirSolVisivel, 90);
+      this.luzeiro.position.copy(focus).addScaledVector(this.dirSolVisivel, DISTANCIA_LUMINAR);
       this.luzeiro.scale.setScalar(pal.tamanhoSol);
       this.luzeiro.visible = true;
     } else if (visivelLua) {
       this.luzeiroMat.map = this.texLua;
       this.luzeiroMat.color.copy(pal.corLua);
       this.luzeiroMat.opacity = (0.3 + 0.7 * estado.iluminacaoLua) * (1 - 0.92 * nuvens);
-      this.luzeiro.position.copy(focus).addScaledVector(this.dirLuaVisivel, 90);
+      this.luzeiro.position.copy(focus).addScaledVector(this.dirLuaVisivel, DISTANCIA_LUMINAR);
       this.luzeiro.scale.setScalar(pal.tamanhoLua * (0.85 + 0.15 * estado.iluminacaoLua));
       this.luzeiro.visible = true;
     } else {

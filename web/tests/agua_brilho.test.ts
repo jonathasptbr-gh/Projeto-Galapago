@@ -71,6 +71,27 @@ describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
     expect(ceu.luminaresAgua.forcaSol).toBe(0);
   });
 
+  it('o raio do reflexo sai do tamanho desenhado do sol e da lua no calendário', () => {
+    const { ceu, atualizar } = preparar();
+    atualizar(14, 12);
+    expect(ceu.luminaresAgua.raioSol).toBeCloseTo((calendario.ceu.tamanho_sol * 0.5 * 0.4) / 90, 6);
+    expect(ceu.luminaresAgua.raioSol).toBeGreaterThan(0.012);
+    expect(ceu.luminaresAgua.raioSol).toBeLessThan(0.015);
+    const e = atualizar(14, 0);
+    const escala = calendario.ceu.tamanho_lua * (0.85 + 0.15 * e.iluminacaoLua);
+    expect(ceu.luminaresAgua.raioLua).toBeCloseTo((escala * 0.5 * 0.46) / 90, 6);
+    expect(ceu.luminaresAgua.raioLua).toBeLessThan(ceu.luminaresAgua.raioSol);
+    const cam = new THREE.OrthographicCamera(-8, 8, 4, -4, 1, 200);
+    atualizarLuzDaAgua(1, ceu.luzCena, new THREE.Vector3(0, 1, 0), ceu.corHorizonte, cam, ceu.corZenite, ceu.luminaresAgua);
+    const mat = materialAguaRasa(undefined, { contorno: true });
+    const shader = { uniforms: {} as Record<string, THREE.IUniform>,
+      vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
+    mat.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+    expect(shader.uniforms.uAguaRaioSol.value).toBe(ceu.luminaresAgua.raioSol);
+    expect(shader.uniforms.uAguaRaioLua.value).toBe(ceu.luminaresAgua.raioLua);
+    mat.dispose();
+  });
+
   it('céu fechado e precipitação apagam B2 de dia e de noite, sem alterar o ambiente', () => {
     const { ceu, clima, atualizar } = preparar();
     for (const hora of [0, 12]) {
@@ -124,15 +145,31 @@ describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
     expect((u.uAguaBrilhoLua.value as THREE.Color).r).toBe(0);
     configurarEstiloAgua({ ...ESTILO_PADRAO.agua, brilho: 0 });
     expect(u.uAguaBrilho.value).toBe(0);
-    expect(shader.fragmentShader).toContain('vec3 vistaAgua = -uAguaCamDir;');
-    expect(shader.fragmentShader).toContain('aguaTrilha(uAguaAstroLua');
-    expect(shader.fragmentShader).toContain('fwidth(faceta)');
-    // GLSL ES: pow com base negativa é indefinido, mesmo com expoente 2.
-    expect(shader.fragmentShader).toContain('exp(-faixa * faixa');
-    expect(shader.fragmentShader).toContain('dot(facetas, facetas)');
-    expect(shader.fragmentShader).not.toContain('pow(transversal');
-    expect(shader.fragmentShader).not.toContain('pow(dot(inclinacao');
-    expect(shader.fragmentShader).toContain('uAguaBrilho * semEspuma');
+    const fs = shader.fragmentShader;
+    expect(fs).toContain('vec3 vistaAgua = -uAguaCamDir;');
+    // Revisão da A4: sem trilha pintada nem envelope colado à tela.
+    expect(fs).not.toContain('aguaTrilha');
+    expect(fs).not.toContain('encontro');
+    // Ondulações capilares em coordenadas de MUNDO, somadas à inclinação macro.
+    expect(fs).toContain('aguaCapilar(vAguaXZ, uAguaTempo)');
+    expect(fs).toContain('-normalAgua.xz / normalAgua.y + aguaCapilar');
+    // Refração, cáusticas e R2 seguem a normalAgua, não a capilar.
+    expect(fs).toContain('vec2 desvio = normalAgua.xz * uAguaRefracaoForca');
+    expect(fs).toContain('vec2 pc = vAguaXZ * 3.2 + normalAgua.xz * 2.0;');
+    expect(fs).toContain('normalize(vec3(normalAgua.x * calma, 1.0, normalAgua.z * calma))');
+    // Disco do astro anisotrópico (c² ao longo, c no lado) pelo raio desenhado.
+    expect(fs).toContain('dot(d, eixo) * c * c, dot(d, vec2(-eixo.y, eixo.x)) * c) / (0.5 * max(raio');
+    expect(fs).toContain('aguaReflexoAstro(uAguaAstroSol, uAguaRaioSol');
+    expect(fs).toContain('aguaReflexoAstro(uAguaAstroLua, uAguaRaioLua');
+    // Energia conservada pelo tamanho do pixel no disco, Fresnel por F0.
+    expect(fs).toContain('fwidth(dl)');
+    expect(fs).toContain('/ ((1.0 + w) * (1.0 + w))');
+    expect(fs).toContain('1.0 + 49.0 * x2 * x2 * x');
+    // GLSL ES: pow com base negativa é indefinido; o brilho não usa pow.
+    const brilhoGlsl = fs.slice(fs.indexOf('vec2 aguaOnda('), fs.indexOf('float aguaProfCena('));
+    expect(brilhoGlsl.length).toBeGreaterThan(100);
+    expect(brilhoGlsl).not.toContain('pow(');
+    expect(fs).toContain('uAguaBrilho * semEspuma');
     expect(shader.vertexShader).not.toContain('uAguaBrilho');
     expect(lerEstilo({ agua: { brilho: 9 } }).agua.brilho).toBe(3);
     expect(lerEstilo({ agua: { brilho: -1 } }).agua.brilho).toBe(0);

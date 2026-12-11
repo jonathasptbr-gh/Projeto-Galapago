@@ -100,6 +100,8 @@ const luzAgua = {
   uAguaBrilhoSol: { value: new THREE.Color(0, 0, 0) },
   uAguaBrilhoLua: { value: new THREE.Color(0, 0, 0) },
   uAguaBrilho: { value: ESTILO_PADRAO.agua.brilho },
+  uAguaRaioSol: { value: 0.0133 },
+  uAguaRaioLua: { value: 0.0107 },
 };
 
 /**
@@ -238,6 +240,9 @@ export interface LuminaresAgua {
   corLua: THREE.Color;
   forcaSol: number;
   forcaLua: number;
+  /** Raio angular (rad) do disco desenhado no céu; o reflexo tem esse tamanho. */
+  raioSol: number;
+  raioLua: number;
 }
 
 export function atualizarLuzDaAgua(
@@ -257,6 +262,8 @@ export function atualizarLuzDaAgua(
   if (astros) {
     luzAgua.uAguaAstroSol.value.copy(astros.sol);
     luzAgua.uAguaAstroLua.value.copy(astros.lua);
+    luzAgua.uAguaRaioSol.value = astros.raioSol;
+    luzAgua.uAguaRaioLua.value = astros.raioLua;
     luzAgua.uAguaBrilhoSol.value.copy(corSol ?? astros.corSol).multiplyScalar(astros.forcaSol);
     // Luar prateado e mais fraco, conservando o tom frio do calendário.
     luzAgua.uAguaBrilhoLua.value.setRGB(1, 1, 1).lerp(astros.corLua, 0.3).multiplyScalar(astros.forcaLua * 0.3);
@@ -364,6 +371,8 @@ uniform vec3 uAguaAstroLua;
 uniform vec3 uAguaBrilhoSol;
 uniform vec3 uAguaBrilhoLua;
 uniform float uAguaBrilho;
+uniform float uAguaRaioSol;
+uniform float uAguaRaioLua;
 float aguaEspumaLinha = 0.0;
 #ifdef AGUA_CONTORNO
 varying float vMargemAgua;
@@ -378,40 +387,63 @@ float aguaRuido(vec2 p) {
              mix(aguaHash(i + vec2(0.0, 1.0)), aguaHash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 #ifdef AGUA_CONTORNO
-// B2: numa projeção ortográfica, luz direcional + plano não localizam uma
-// trilha (a vista é constante). O envelope pintado fica no encontro do eixo
-// óptico com a lâmina, alinhado ao azimute REAL do astro, em unidades de mundo.
-// A orientação especular ainda usa a vista ortográfica, nunca câmera−fragmento.
-float aguaTrilha(vec3 astro, vec3 normalOnda, vec3 vista) {
+// B2 (revisão da A4): reflexo FÍSICO do disco do sol/lua. As ondulações
+// capilares moram em coordenadas de mundo e só servem ao brilho: refração,
+// cáusticas e o raio do R2 continuam na normalAgua. Devolve ∇h (inclinação).
+vec2 aguaOnda(vec2 p, float t, vec2 dir, float k, float omega, float s, float fase) {
+  // ω = sqrt(9,8·k)·0,42 (dispersão de água funda, desacelerada para não piscar).
+  return s * dir * cos(k * dot(dir, p) - omega * t + fase);
+}
+// Derivada analítica do ruído de valor (mesma interpolação de aguaRuido).
+vec2 aguaRuidoGrad(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  vec2 du = 6.0 * f * (1.0 - f);
+  float a = aguaHash(i), b = aguaHash(i + vec2(1.0, 0.0));
+  float c = aguaHash(i + vec2(0.0, 1.0)), d = aguaHash(i + vec2(1.0, 1.0));
+  return du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx);
+}
+// Cinco ondas direcionais (comprimentos 0,7–2,3 u, incomensuráveis) e duas
+// oitavas de ruído com domínio girado e deriva lenta, que quebram a
+// periodicidade. σ da inclinação ≈ 0,12 por eixo (Cox–Munk, vento fraco).
+vec2 aguaCapilar(vec2 p, float t) {
+  vec2 g = vec2(0.0);
+  g += aguaOnda(p, t, vec2(0.9563, 0.2924), 2.7318, 2.1731, 0.0875, 0.0);
+  g += aguaOnda(p, t, vec2(-0.1908, 0.9816), 4.5863, 2.8157, 0.0875, 1.7);
+  g += aguaOnda(p, t, vec2(-0.9272, 0.3746), 6.7561, 3.4175, 0.0813, 4.1);
+  g += aguaOnda(p, t, vec2(-0.6018, -0.7986), 8.8496, 3.9113, 0.075, 2.6);
+  g += aguaOnda(p, t, vec2(0.6561, -0.7547), 3.6744, 2.5203, 0.0875, 5.3);
+  // q = f·R·p + deriva; ∇p = f·Rᵀ·∇q (vetor × matriz = transposta).
+  mat2 r1 = mat2(0.7986, 0.6018, -0.6018, 0.7986);
+  mat2 r2 = mat2(0.1908, 0.9816, -0.9816, 0.1908);
+  g += 0.0625 * 1.9 * (aguaRuidoGrad(r1 * p * 1.9 + vec2(0.13, 0.09) * t) * r1);
+  g += 0.0438 * 3.7 * (aguaRuidoGrad(r2 * p * 3.7 + vec2(-0.13, 0.09) * t) * r2);
+  return g;
+}
+// Uma faceta reflete o astro no olho quando sua normal ≈ H, a meia-direção
+// entre a luz e a vista ORTOGRÁFICA (igual em todo pixel). Em inclinação, H
+// pede g_H = −H.xz/H.y; o disco de raio angular α vira uma elipse em torno
+// dele (sec²θ ao longo do astro, secθ no lado). A direção sai da física: de
+// costas para o astro, g_H fica longe da distribuição e o brilho some.
+float aguaReflexoAstro(vec3 astro, float raio, vec2 g, vec3 vista) {
   if (astro.y <= 0.0) return 0.0;
-  vec2 eixo = astro.xz;
-  float horizontal = length(eixo);
-  eixo = horizontal > 0.001 ? eixo / horizontal : vec2(0.0, 1.0);
-  vec2 lado = vec2(-eixo.y, eixo.x);
-  float encontro = (vAguaMundo.y - uAguaCamPos.y) / min(uAguaCamDir.y, -0.01);
-  vec2 centro = uAguaCamPos.xz + uAguaCamDir.xz * encontro;
-  vec2 delta = vAguaXZ - centro;
-  float longo = dot(delta, eixo);
-  float transversal = dot(delta, lado);
-  float largura = mix(0.85, 1.5, astro.y) + abs(longo) * 0.09;
-  float faixa = transversal / largura;
-  float trilha = exp(-faixa * faixa - longo * longo / 120.0);
-  // Distribuição anisotrópica de facetas: alongada no plano do luminar.
-  // A onda move o pico; não desloca a linha d'água nem altera o raio do R2.
   vec3 meio = normalize(astro + vista);
-  vec2 inclinacao = meio.xz / max(meio.y, 0.08) - normalOnda.xz;
-  vec2 facetas = vec2(dot(inclinacao, lado) / 0.24, dot(inclinacao, eixo) / 0.65);
-  // Multiplicar é definido para valores assinados; pow(x, 2) não é em GLSL ES.
-  float especular = exp(-0.5 * dot(facetas, facetas));
-  // Faixas curtas e irregulares, não bolinhas em grade. A derivada alarga o
-  // corte no plano distante: cintila sem pontilhado subpixel deliberado.
-  vec2 p = vec2(transversal * 2.8, longo * 9.0);
-  float r1 = aguaRuido(p + vec2(uAguaTempo * 0.28, -uAguaTempo * 0.65));
-  float r2 = aguaRuido(p * 1.31 + vec2(-uAguaTempo * 0.19, uAguaTempo * 0.41) + 17.3);
-  float faceta = r1 * 0.7 + r2 * 0.3;
-  float aa = max(0.035, fwidth(faceta));
-  float faisca = smoothstep(0.59 - aa, 0.7 + aa, faceta);
-  return trilha * especular * (0.06 + 2.8 * faisca);
+  float c = max(meio.y, 0.05);
+  vec2 gH = -meio.xz / c;
+  float lh = length(gH);
+  vec2 eixo = lh > 1e-4 ? gH / lh : vec2(1.0, 0.0);
+  vec2 d = g - gH;
+  vec2 dl = vec2(dot(d, eixo) * c * c, dot(d, vec2(-eixo.y, eixo.x)) * c) / (0.5 * max(raio, 1e-4));
+  // Antisserrilhado com energia conservada: o pixel cobre w em unidades do
+  // disco; o disco é alargado até ele e a intensidade cai com a área. Ponto
+  // menor que o pixel fica mais fraco, não pisca serrilhado.
+  float w = 0.5 * length(fwidth(dl));
+  float limbo = w + 0.2;
+  float mascara = (1.0 - smoothstep(1.0 - limbo, 1.0 + limbo, length(dl))) / ((1.0 + w) * (1.0 + w));
+  // Fresnel de Schlick (F0 0,02) normalizado por F0: astro baixo reflete mais.
+  float x = 1.0 - clamp(dot(astro, meio), 0.0, 1.0);
+  float x2 = x * x;
+  return mascara * (1.0 + 49.0 * x2 * x2 * x);
 }
 // Distância à câmera (ao longo da visão) da superfície da cena no pixel uv.
 float aguaProfCena(vec2 uv) {
@@ -628,11 +660,17 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
   }
   // B2 cobre a camada da água também sem refração (MÉDIA/BAIXA).
   // Compensa o alfa: o brilho não some nos perfis de composição por alfa.
+  // A inclinação do brilho é a das ondas (normalAgua) mais a capilar de mundo.
+  // 60 = radiância do disco relativa à tela; o teto 2 por pixel impede um ponto
+  // estourado. As condições são uniformes: fwidth segue em fluxo uniforme.
   vec3 brilho = vec3(0.0);
-  if (dot(uAguaBrilhoSol, vec3(1.0)) > 0.0)
-    brilho += uAguaBrilhoSol * aguaTrilha(uAguaAstroSol, normalAgua, vistaAgua);
-  if (dot(uAguaBrilhoLua, vec3(1.0)) > 0.0)
-    brilho += uAguaBrilhoLua * aguaTrilha(uAguaAstroLua, normalAgua, vistaAgua);
+  if (dot(uAguaBrilhoSol + uAguaBrilhoLua, vec3(1.0)) > 0.0) {
+    vec2 gAgua = -normalAgua.xz / normalAgua.y + aguaCapilar(vAguaXZ, uAguaTempo);
+    if (dot(uAguaBrilhoSol, vec3(1.0)) > 0.0)
+      brilho += uAguaBrilhoSol * min(60.0 * aguaReflexoAstro(uAguaAstroSol, uAguaRaioSol, gAgua, vistaAgua), 2.0);
+    if (dot(uAguaBrilhoLua, vec3(1.0)) > 0.0)
+      brilho += uAguaBrilhoLua * min(60.0 * aguaReflexoAstro(uAguaAstroLua, uAguaRaioLua, gAgua, vistaAgua), 2.0);
+  }
   outgoingLight += brilho * uAguaBrilho * semEspuma * aguaCobertura / max(diffuseColor.a, 0.2);
 #else
   outgoingLight = mix(outgoingLight, uAguaCeu * luzSuperficie,
