@@ -137,7 +137,7 @@ let qualidade: NomeQualidade = qualidadeInicial(location.search, localStorage.ge
 pipeline.dpr = PERFIS[qualidade].dpr;
 pipeline.setQualidade(PERFIS[qualidade].feixes, PERFIS[qualidade].tiltShift, PERFIS[qualidade].fxaa);
 ligarFundoAgua(pipeline.fundoAgua);
-configurarQualidadeAgua(PERFIS[qualidade].refracaoAgua, PERFIS[qualidade].causticas);
+configurarQualidadeAgua(PERFIS[qualidade].refracaoAgua, PERFIS[qualidade].causticas, PERFIS[qualidade].reflexoAgua);
 // Um programa extra só no boot, em qualquer perfil: voltar para ALTA não compila nada.
 pipeline.aquecer();
 hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
@@ -998,7 +998,7 @@ function toggleHabilidades(): void {
 function aplicarQualidade(): void {
   const p = PERFIS[qualidade];
   pipeline.setQualidade(p.feixes, p.tiltShift, p.fxaa);
-  configurarQualidadeAgua(p.refracaoAgua, p.causticas);
+  configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua);
   if (pipeline.dpr !== p.dpr) pipeline.setDpr(p.dpr);
   modoParticulas = p.particulas;
   particulas?.definirModo(modoParticulas);
@@ -1430,7 +1430,7 @@ function loop(now: number): void {
   world.waterUniforms.uTime.value = time;
   if (ceu) {
     const corCeu = scene.fog instanceof THREE.Fog ? scene.fog.color : ceu.luzCena;
-    atualizarLuzDaAgua(time, ceu.luzCena, world.sunDir, corCeu, rig.camera.position);
+    atualizarLuzDaAgua(time, ceu.luzCena, world.sunDir, corCeu, rig.camera, ceu.corZenite);
   }
   if (world.waterUniforms.uNeblina && world.waterUniforms.uNeblinaCor) {
     world.waterUniforms.uNeblina.value = climaAgora?.neblina ?? 0;

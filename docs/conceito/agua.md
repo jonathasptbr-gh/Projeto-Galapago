@@ -30,8 +30,9 @@ reflexo por tela sem malha nova.
 ## Escolha do operador (2026-12-10)
 
 Direção **3 — cristalino**, reflexo **R2** (por tela) e brilho **B2**
-(trilha do sol). É a combinação mais cara: os perfis de qualidade cortam o
-reflexo e a refração no MÉDIA/BAIXA. Etapas A1–A6 no
+(trilha do sol). É a combinação mais cara: a refração fica só no ALTA;
+o reflexo por tela é reduzido no MÉDIA e só céu no BAIXA. Na A3 o operador
+escolheu nitidez **0,8 (nítido)** ([implementação e limites](../guias/agua.md#reflexo-por-tela-a3)). Etapas A1–A6 no
 [roadmap](../ROADMAP.md#água--visual-e-fluidez).
 
 ## Três direções de estilo (escolher uma)

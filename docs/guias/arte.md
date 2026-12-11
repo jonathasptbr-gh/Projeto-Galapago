@@ -133,6 +133,7 @@ resolução e tamanho do mapa de sombra — nenhum material é recriado:
 | partículas (chuva, neve, folhas) | cheias | cheias | reduzidas (`escala_baixa`) |
 | água: refração do leito | sim | não | não |
 | água: cáusticas | sim | sim | não |
+| água: [reflexo por tela (A3)](agua.md#reflexo-por-tela-a3) | cheio | reduzido | só céu |
 
 O passe em meia resolução é pré-compilado no boot (`Pipeline.aquecer`), então
 voltar para ALTA no meio do jogo não compila programa novo. FPS real só se

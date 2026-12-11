@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { EstiloAtmosfera, EstiloPos } from './estilo';
 import type { NuvensUniforms } from './nuvens';
+import type { FundoAgua } from './agua_relevo_view';
 
 export interface Quality {
   pixelPass: boolean;
@@ -175,10 +176,12 @@ export class Pipeline {
   private readonly meioScene = new THREE.Scene();
   private meioTarget: THREE.WebGLRenderTarget;
   /**
-   * Fundo da água (A2, `agua_relevo_view.copiarFundoAgua`): cópia da cena
-   * opaca no tamanho do alvo, feita pela primeira lâmina de lago do quadro.
+   * Fundo da água (A2/A3, `agua_relevo_view.copiarFundoAgua`): cópia da cena
+   * opaca no tamanho do alvo, feita pela primeira lâmina de lago do quadro, e a
+   * da profundidade (`alvoProf` só existe para guardá-la: a água não pode ler a
+   * profundidade do alvo em uso — laço de leitura e escrita).
    */
-  readonly fundoAgua = { textura: this.makeFundo(1, 1), copiado: false };
+  readonly fundoAgua: FundoAgua = { textura: this.makeFundo(1, 1), profundidade: null, alvoProf: null, copiado: false };
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas });
@@ -510,6 +513,34 @@ export class Pipeline {
     return t;
   }
 
+  /**
+   * A3: alvo auxiliar com uma textura de profundidade igual à do alvo da cena
+   * (24 bits, vizinho mais próximo) — o destino do blit de profundidade. A cor
+   * é só um canal de 8 bits, que ninguém usa. Inicializado aqui, porque o
+   * `copyTextureToTexture` de profundidade exige os dois alvos prontos.
+   */
+  private recriarFundoProf(w: number, h: number): void {
+    const f = this.fundoAgua;
+    f.alvoProf?.depthTexture?.dispose();
+    f.alvoProf?.dispose();
+    const depth = new THREE.DepthTexture(w, h);
+    depth.format = THREE.DepthFormat;
+    depth.type = THREE.UnsignedIntType;
+    depth.minFilter = THREE.NearestFilter;
+    depth.magFilter = THREE.NearestFilter;
+    const alvo = new THREE.WebGLRenderTarget(w, h, {
+      depthTexture: depth,
+      depthBuffer: true,
+      stencilBuffer: false,
+      format: THREE.RedFormat,
+      type: THREE.UnsignedByteType,
+    });
+    alvo.texture.generateMipmaps = false;
+    this.renderer.initRenderTarget(alvo);
+    f.alvoProf = alvo;
+    f.profundidade = depth;
+  }
+
   private makeMeio(w: number, h: number): THREE.WebGLRenderTarget {
     const t = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, stencilBuffer: false });
     t.texture.minFilter = THREE.LinearFilter;
@@ -545,6 +576,7 @@ export class Pipeline {
     }
     this.fundoAgua.textura.dispose();
     this.fundoAgua.textura = this.makeFundo(w, h);
+    this.recriarFundoProf(w, h);
     this.meioTarget.dispose();
     this.meioTarget = this.makeMeio(Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(h / 2)));
     this.uniforms.tMeio.value = this.meioTarget.texture;

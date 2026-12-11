@@ -74,9 +74,10 @@ para a cor funda, que entra como luz espalhada na água.
   ponto desviado quando ele **e** o pixel dela são leito. Sem essa marca, a
   onda puxava pixels do lobo (e de troncos e pedras) para a água ao lado: um
   vulto ondulando no contorno dele. O que está sobre o leito — pernas
-  submersas, troncos — aparece por baixo da água sem desvio. A cópia é só de
-  cor; ler a profundidade da cena na lâmina formaria um laço de leitura e
-  escrita no mesmo alvo.
+  submersas, troncos — aparece por baixo da água sem desvio. A refração lê
+  só a cor; para o [reflexo A3](#reflexo-por-tela-a3), a profundidade tem uma
+  cópia separada — ler o anexo do alvo em uso formaria um laço de leitura e
+  escrita.
 - **Sem refração (MÉDIA/BAIXA):** a mesma absorção vira alfa médio sobre o
   leito; nenhum programa novo na troca de perfil, só uniforms.
 - **Cáusticas:** rede clara de dois ruídos em deriva sobre o leito raso, só
@@ -85,7 +86,47 @@ para a cor funda, que entra como luz espalhada na água.
 Lagos e rios daqui têm ≤ 0,33 u de fundo, então a absorção é calibrada para
 essa faixa. As poças da simulação continuam no material antigo.
 
-**Por fazer:** reflexo, brilho e fluidez (A3–A6 no roadmap);
+## Reflexo por tela (A3)
+
+Lagos e rios refletem a **parte visível da cena** — árvores, troncos e
+criatura — com um raio refletido na normal da onda. A primeira lâmina do
+quadro copia a cor como na A2 e também a profundidade, por blit para um alvo
+auxiliar de mesmo tamanho em [`render.ts`](../../web/src/render.ts). A água
+nunca amostra a profundidade anexada ao alvo em que está desenhando. Não há
+segunda renderização da cena nem passe de reflexão planar.
+
+[`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts) projeta o raio com a
+base da câmera ortográfica do próprio quadro. A marcha procura uma mudança
+de sinal na profundidade, refina por bisseção e valida a distância e a altura
+do acerto: **leito e objetos submersos não viram reflexo**. Não há jitter por
+pixel (sem acumulação temporal ele pontilhava as silhuetas). Onde o raio não
+acerta ou sai da tela, entra um céu pintado com as cores atuais do horizonte
+e zênite; a transição também suaviza a borda da tela e o fim do alcance.
+
+O Fresnel aumenta o reflexo no ângulo rasante, com um piso estilizado para
+continuar legível na vista de cima. `agua.reflexo` controla a força;
+`agua.reflexo_nitidez` (0–1) em [`estilo.json`](../../dados/estilo.json)
+controla desfoque e ondulação: 1 é nítido, 0 é suave. O operador escolheu
+**0,8 (nítido)**, que é o padrão. O desfoque só mistura vizinhos de
+profundidade compatível, sem puxar o leito para a silhueta.
+Espuma continua fosca; a transparência da A2 continua por baixo do reflexo.
+
+| perfil | reflexo da cena | alcance | refino | desfoque |
+|---|---|---|---|---|
+| ALTA | até 32 passos | 14 u | 6 passos | pela nitidez |
+| MÉDIA | até 12 passos | 10 u | 3 passos | não |
+| BAIXA | só céu; sem cópias | — | — | não |
+
+A troca muda uniforms, sem programa novo. O alvo auxiliar é redimensionado
+com a cena. Com alvo multiamostrado, o raio cai no céu (a profundidade ainda
+não foi resolvida antes da lâmina); o jogo usa alvo sem MSAA.
+
+**Limites do R2:** o que está fora da tela ou escondido atrás de outro objeto
+não existe nessa cópia; pode faltar no reflexo mesmo dentro do lago. Detalhes
+mais finos que os passos podem sumir, sobretudo no MÉDIA. Captura por software
+confere imagem e erros WebGL, não fluidez/FPS do aparelho.
+
+**Por fazer:** ondas, brilho e fluidez (A4–A6 no roadmap);
 pântano mais comum, andar lento e neblina baixa; vegetação
 palustre F3 ([roadmap](../ROADMAP.md)). Não confundir o campo local vivo com
 uma simulação global e persistente de todas as bacias.

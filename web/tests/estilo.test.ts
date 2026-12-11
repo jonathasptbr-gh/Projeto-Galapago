@@ -23,6 +23,10 @@ describe('estilo visual (E1–E2)', () => {
     expect(cfg.ceu.nuvemSombra).toBe('#abcdef');
     expect(cfg.agua.espumaForca).toBe(1);
     expect(cfg.agua.reflexo).toBe(0);
+    // A3: a nitidez do reflexo é 0–1; fora da faixa é grampeada, ausente cai no padrão.
+    expect(lerEstilo({ agua: { reflexo_nitidez: 4 } }).agua.reflexoNitidez).toBe(1);
+    expect(lerEstilo({ agua: { reflexo_nitidez: -1 } }).agua.reflexoNitidez).toBe(0);
+    expect(lerEstilo({ agua: {} }).agua.reflexoNitidez).toBe(ESTILO_PADRAO.agua.reflexoNitidez);
     expect(lerEstilo({ atmosfera: { nevoa_clima: 7 } }).atmosfera.nevoaClima).toBe(1);
   });
 

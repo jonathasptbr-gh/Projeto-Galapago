@@ -10,6 +10,14 @@
 
 export type NomeQualidade = 'alta' | 'media' | 'baixa';
 
+/**
+ * Reflexo da água (A3): `cheio` marcha o raio refletido na cena da tela
+ * (árvores, troncos, criatura) e usa o céu pintado onde ele sai dela;
+ * `reduzido` marcha um raio curto, com menos refino e sem desfoque; `ceu` só pinta o
+ * céu (sem cópia da cena nem profundidade).
+ */
+export type ModoReflexo = 'cheio' | 'reduzido' | 'ceu';
+
 export interface PerfilQualidade {
   /** Pixels do desenho por pixel CSS. */
   dpr: number;
@@ -24,12 +32,14 @@ export interface PerfilQualidade {
   /** Água A2: refração do leito (cópia da cena por quadro) e cáusticas no raso. */
   refracaoAgua: boolean;
   causticas: boolean;
+  /** Água A3: o reflexo por tela (ver `ModoReflexo`). */
+  reflexoAgua: ModoReflexo;
 }
 
 export const PERFIS: Readonly<Record<NomeQualidade, PerfilQualidade>> = {
-  alta: { dpr: 2, feixes: true, tiltShift: true, sombraMapa: 4096, fxaa: true, particulas: 'ligado', refracaoAgua: true, causticas: true },
-  media: { dpr: 1.5, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: true, particulas: 'ligado', refracaoAgua: false, causticas: true },
-  baixa: { dpr: 1, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: false, particulas: 'reduzido', refracaoAgua: false, causticas: false },
+  alta: { dpr: 2, feixes: true, tiltShift: true, sombraMapa: 4096, fxaa: true, particulas: 'ligado', refracaoAgua: true, causticas: true, reflexoAgua: 'cheio' },
+  media: { dpr: 1.5, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: true, particulas: 'ligado', refracaoAgua: false, causticas: true, reflexoAgua: 'reduzido' },
+  baixa: { dpr: 1, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: false, particulas: 'reduzido', refracaoAgua: false, causticas: false, reflexoAgua: 'ceu' },
 };
 
 export const ROTULO_QUALIDADE: Readonly<Record<NomeQualidade, string>> = {

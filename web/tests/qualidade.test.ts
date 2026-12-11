@@ -3,7 +3,7 @@ import { PERFIS, proximaQualidade, qualidadeInicial } from '../src/qualidade';
 
 describe('perfis de qualidade', () => {
   it('ALTA é o visual cheio; MÉDIA e BAIXA só cortam', () => {
-    expect(PERFIS.alta).toEqual({ dpr: 2, feixes: true, tiltShift: true, sombraMapa: 4096, fxaa: true, particulas: 'ligado', refracaoAgua: true, causticas: true });
+    expect(PERFIS.alta).toEqual({ dpr: 2, feixes: true, tiltShift: true, sombraMapa: 4096, fxaa: true, particulas: 'ligado', refracaoAgua: true, causticas: true, reflexoAgua: 'cheio' });
     for (const nome of ['media', 'baixa'] as const) {
       const p = PERFIS[nome];
       expect(p.dpr).toBeLessThan(PERFIS.alta.dpr);
@@ -15,6 +15,9 @@ describe('perfis de qualidade', () => {
     expect(PERFIS.baixa.fxaa).toBe(false);
     expect(PERFIS.baixa.particulas).toBe('reduzido');
     expect(PERFIS.baixa.causticas).toBe(false);
+    // Água A3: o reflexo por tela é cheio no ALTA, curto no MÉDIA e só céu no BAIXA.
+    expect(PERFIS.media.reflexoAgua).toBe('reduzido');
+    expect(PERFIS.baixa.reflexoAgua).toBe('ceu');
   });
 
   it('URL vence a escolha salva; sem nada, ALTA', () => {

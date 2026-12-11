@@ -108,13 +108,131 @@ describe('estilo E6 — água e céu', () => {
     alvo = { width: 16, height: 4 };
     copiarFundoAgua(renderer);
     expect(u.uAguaRefracao.value).toBe(0);
-    configurarQualidadeAgua(false, true);
+    // Sem refração e sem reflexo por tela (BAIXA): nada é copiado.
+    configurarQualidadeAgua(false, true, 'ceu');
     alvo = { width: 8, height: 4 };
     fundo.copiado = false;
     copiarFundoAgua(renderer);
     expect(copias).toBe(1);
     ligarFundoAgua(null);
     configurarQualidadeAgua(true, true);
+  });
+
+  it('A3: reflexo por tela — raio na cena, céu pintado, cópia de profundidade por perfil', () => {
+    const lago = materialAguaRasa(PALETA_AGUA_INTERIOR, { contorno: true });
+    const s = compilar(lago);
+    // O raio e o céu pintado só existem no lago (a poça segue no material antigo).
+    expect(lago.defines).toHaveProperty('AGUA_CONTORNO');
+    expect(materialAguaRasa().defines).toBeUndefined();
+    expect(s.fragmentShader).toContain('vec4 aguaReflexoTela(vec3 origem, vec3 dir)');
+    expect(s.fragmentShader).toContain('reflect(uAguaCamDir, normalRef)');
+    expect(s.fragmentShader).toContain('smoothstep(-0.06, 0.6, dirRef.y)');
+    // Vista ortográfica: no lago a direção é a da câmera, não a do ponto.
+    expect(s.fragmentShader).toContain('vec3 vistaAgua = -uAguaCamDir;');
+    // Sem jitter (pontilhado sem histórico temporal), valida depois do refino:
+    // uma silhueta distante não é uma interseção, e leito nunca vira reflexo.
+    expect(s.fragmentShader).not.toContain('float tremor');
+    expect(s.fragmentShader).toContain('if (atrasAnt != atras)');
+    expect(s.fragmentShader).toContain('if (atrasMeio == atrasAnt) lo = meio; else hi = meio;');
+    expect(s.fragmentShader).toContain('erro < 0.18 && altura > origem.y + 0.015 && amostra.a > 0.5');
+    expect(s.fragmentShader).toContain('uAguaRefRefino > 3.0 && raioPx > 0.75');
+    const u = s.uniforms;
+    configurarEstiloAgua(ESTILO_PADRAO.agua);
+    expect(u.uAguaRefNitidez.value).toBe(ESTILO_PADRAO.agua.reflexoNitidez);
+
+    // Cópia: cor, depois profundidade (blit do alvo da cena), depois religa o alvo —
+    // uma vez por quadro, mesmo com várias lâminas.
+    const profundidade = new THREE.DepthTexture(8, 4);
+    const alvoProf = new THREE.WebGLRenderTarget(8, 4, { depthTexture: profundidade });
+    const fundo = { textura: new THREE.FramebufferTexture(8, 4), profundidade, alvoProf, copiado: false };
+    ligarFundoAgua(fundo);
+    const depthCena = new THREE.DepthTexture(8, 4);
+    const alvo = { width: 8, height: 4, depthTexture: depthCena, samples: 0 };
+    const chamadas: string[] = [];
+    const renderer = {
+      getRenderTarget: () => alvo,
+      copyFramebufferToTexture: () => chamadas.push('cor'),
+      copyTextureToTexture: (de: unknown, para: unknown) => chamadas.push(de === depthCena && para === profundidade ? 'prof' : 'errado'),
+      setRenderTarget: (t: unknown) => chamadas.push(t === alvo ? 'religa' : 'errado'),
+    } as unknown as THREE.WebGLRenderer;
+    const camera = new THREE.OrthographicCamera(-8, 8, 4.5, -4.5, 1, 200);
+    camera.position.set(3, 40, 30);
+    camera.lookAt(3, 0, 0);
+    camera.updateMatrixWorld();
+    configurarQualidadeAgua(true, true, 'cheio');
+    copiarFundoAgua(renderer, undefined, camera);
+    copiarFundoAgua(renderer, undefined, camera);
+    expect(chamadas).toEqual(['cor', 'prof', 'religa']);
+    expect(u.tAguaProf.value).toBe(profundidade);
+    expect(u.uAguaRefPassos.value).toBe(32);
+    expect(u.uAguaRefRefino.value).toBe(6);
+
+    // A câmera do shader reproduz a projeção do three: tela (NDC) e profundidade
+    // linear (near + d·(far − near)) do mesmo ponto do mundo.
+    const p = new THREE.Vector3(5, 0.7, -3);
+    const ndc = p.clone().project(camera);
+    const rel = p.clone().sub(u.uAguaCamPos.value as THREE.Vector3);
+    const meia = u.uAguaMeiaTela.value as THREE.Vector2;
+    expect(rel.dot(u.uAguaCamDireita.value as THREE.Vector3) / meia.x).toBeCloseTo(ndc.x, 5);
+    expect(rel.dot(u.uAguaCamCima.value as THREE.Vector3) / meia.y).toBeCloseTo(ndc.y, 5);
+    const plano = u.uAguaPlano.value as THREE.Vector2;
+    expect(plano.x + (ndc.z * 0.5 + 0.5) * (plano.y - plano.x)).toBeCloseTo(rel.dot(u.uAguaCamDir.value as THREE.Vector3), 4);
+
+    // MÉDIA: raio curto e menos refino; a refração fica desligada mas a cópia segue.
+    configurarQualidadeAgua(false, true, 'reduzido');
+    fundo.copiado = false;
+    chamadas.length = 0;
+    copiarFundoAgua(renderer, undefined, camera);
+    expect(chamadas).toEqual(['cor', 'prof', 'religa']);
+    expect(u.uAguaRefPassos.value).toBe(12);
+    expect(u.uAguaRefRefino.value).toBe(3);
+    expect(u.uAguaRefracao.value).toBe(0);
+
+    // Alvo multiamostrado: a profundidade não está resolvida no meio do quadro — só o céu.
+    fundo.copiado = false;
+    chamadas.length = 0;
+    (alvo as { samples: number }).samples = 4;
+    copiarFundoAgua(renderer, undefined, camera);
+    expect(chamadas).toEqual(['cor']);
+    expect(u.uAguaRefPassos.value).toBe(0);
+    (alvo as { samples: number }).samples = 0;
+
+    // Uma textura anexada ao alvo atual nunca pode ser entregue ao sampler.
+    fundo.profundidade = depthCena;
+    fundo.copiado = false;
+    chamadas.length = 0;
+    copiarFundoAgua(renderer, undefined, camera);
+    expect(chamadas).toEqual(['cor']);
+    expect(u.uAguaRefPassos.value).toBe(0);
+    fundo.profundidade = profundidade;
+
+    // BAIXA: só o céu pintado — nada é copiado e o raio fica desligado.
+    // A câmera ainda acompanha yaw/zoom no MESMO quadro, sem trocar material.
+    const versao = lago.version;
+    configurarQualidadeAgua(false, false, 'ceu');
+    fundo.copiado = false;
+    chamadas.length = 0;
+    for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      for (const zoom of [0.6, 1.8]) {
+        camera.position.set(3 + 30 * Math.sin(yaw), 40, 30 * Math.cos(yaw));
+        camera.lookAt(3, 0, 0);
+        camera.zoom = zoom;
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld();
+        copiarFundoAgua(renderer, undefined, camera);
+        const proj = p.clone().project(camera);
+        const relativo = p.clone().sub(u.uAguaCamPos.value as THREE.Vector3);
+        expect(relativo.dot(u.uAguaCamDireita.value as THREE.Vector3) / meia.x).toBeCloseTo(proj.x, 5);
+        expect(relativo.dot(u.uAguaCamCima.value as THREE.Vector3) / meia.y).toBeCloseTo(proj.y, 5);
+        expect(u.uAguaRefPassos.value).toBe(0);
+      }
+    }
+    expect(lago.version).toBe(versao);
+    expect(chamadas).toEqual([]);
+    ligarFundoAgua(null);
+    configurarQualidadeAgua(true, true);
+    profundidade.dispose();
+    alvoProf.dispose();
   });
 
   it('céu, nuvens e névoa seguem a paleta do estilo; a noite é a do calendário', () => {

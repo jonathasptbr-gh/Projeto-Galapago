@@ -169,8 +169,9 @@ export class Ceu {
   private readonly dirSolVisivel = new THREE.Vector3();
   private readonly dirLuaVisivel = new THREE.Vector3();
   private readonly dirLuminar = new THREE.Vector3();
-  private readonly corZenite = new THREE.Color();
-  private readonly corHorizonte = new THREE.Color();
+  /** Cores do céu agora (o domo e o reflexo da água, A3, leem as duas). */
+  readonly corZenite = new THREE.Color();
+  readonly corHorizonte = new THREE.Color();
   private readonly corLuz = new THREE.Color();
   private readonly corSol = new THREE.Color();
   private readonly corAux = new THREE.Color();

@@ -141,7 +141,7 @@ export interface EstiloAgua {
   /** Faixa clara na margem (contato com terra e pedra), cor e força 0–1. */
   espuma: string;
   espumaForca: number;
-  /** Multiplica o reflexo do céu (1 = como era). */
+  /** Multiplica o reflexo da água (céu e cena; 1 = o padrão do Fresnel de `agua_relevo_view`). */
   reflexo: number;
   /**
    * Transparência (A2): absorção por unidade de caminho na água, por canal
@@ -152,6 +152,12 @@ export interface EstiloAgua {
   refracao: number;
   /** Força das cáusticas no leito raso (0 = sem). */
   causticas: number;
+  /**
+   * Nitidez do reflexo por tela (A3): 1 = espelho nítido, com a onda quase não
+   * entortando a imagem; 0 = reflexo borrado e ondulado (cresce com a distância
+   * entre a água e o que ela espelha). O padrão é o cristalino.
+   */
+  reflexoNitidez: number;
 }
 
 /**
@@ -305,6 +311,7 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     absorcao: [5.5, 1.5, 0.7],
     refracao: 1,
     causticas: 1,
+    reflexoNitidez: 0.8,
   },
   criatura: {
     escuro: '#4d6569',
@@ -447,6 +454,7 @@ export function lerEstilo(json: unknown): ConfigEstilo {
         num(Array.isArray(ag.absorcao) ? ag.absorcao[i] : undefined, AG.absorcao[i], 0, 40)) as [number, number, number],
       refracao: num(ag.refracao, AG.refracao, 0, 3),
       causticas: num(ag.causticas, AG.causticas, 0, 3),
+      reflexoNitidez: num(ag.reflexo_nitidez, AG.reflexoNitidez, 0, 1),
     },
     criatura: {
       escuro: hex(obj(raiz.criatura).escuro, ESTILO_PADRAO.criatura.escuro),
