@@ -47,13 +47,15 @@ export interface FluidezAgua {
   aneisChuva: number;
   /** Rochas/troncos com anéis, os mais perto da criatura (0–12). */
   obstaculos: number;
+  /** Epicentros fixos, distribuídos por todo o histórico (6/12/24). */
+  epicentros: number;
   marolas: boolean;
 }
 
 export const PERFIS: Readonly<Record<NomeQualidade, PerfilQualidade>> = {
-  alta: { dpr: 2, feixes: true, tiltShift: true, sombraMapa: 4096, fxaa: true, particulas: 'ligado', refracaoAgua: true, causticas: true, reflexoAgua: 'cheio', fluidezAgua: { aneisChuva: 2, obstaculos: 12, marolas: true } },
-  media: { dpr: 1.5, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: true, particulas: 'ligado', refracaoAgua: false, causticas: true, reflexoAgua: 'reduzido', fluidezAgua: { aneisChuva: 1, obstaculos: 6, marolas: true } },
-  baixa: { dpr: 1, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: false, particulas: 'reduzido', refracaoAgua: false, causticas: false, reflexoAgua: 'ceu', fluidezAgua: { aneisChuva: 1, obstaculos: 0, marolas: false } },
+  alta: { dpr: 2, feixes: true, tiltShift: true, sombraMapa: 4096, fxaa: true, particulas: 'ligado', refracaoAgua: true, causticas: true, reflexoAgua: 'cheio', fluidezAgua: { aneisChuva: 2, obstaculos: 12, epicentros: 24, marolas: true } },
+  media: { dpr: 1.5, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: true, particulas: 'ligado', refracaoAgua: false, causticas: true, reflexoAgua: 'reduzido', fluidezAgua: { aneisChuva: 1, obstaculos: 6, epicentros: 12, marolas: true } },
+  baixa: { dpr: 1, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: false, particulas: 'reduzido', refracaoAgua: false, causticas: false, reflexoAgua: 'ceu', fluidezAgua: { aneisChuva: 1, obstaculos: 0, epicentros: 6, marolas: false } },
 };
 
 export const ROTULO_QUALIDADE: Readonly<Record<NomeQualidade, string>> = {

@@ -29,7 +29,7 @@ import { RESOLUCAO_RELEVO, aguaFixaEm } from './sim/mapa/relevo';
 import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
 import { ESTILO_PADRAO, type EstiloAgua } from './estilo';
 import type { FluidezAgua, ModoReflexo } from './qualidade';
-import type { ObstaculoAgua } from './sim/agua_fluidez';
+import { MAX_EPICENTROS_AGUA, VIDA_EPICENTRO, selecionarEpicentros, type EpicentroAgua, type ObstaculoAgua } from './sim/agua_fluidez';
 
 /** Profundidade abaixo da qual a célula conta como seca para o desenho. */
 export const LIMIAR_POCA = 0.002;
@@ -113,6 +113,10 @@ const luzAgua = {
   uAguaMarolas: { value: 1 },
   uAguaCriatura: { value: new THREE.Vector4(0, 0, 0, 0) },
   uAguaCriaturaDir: { value: new THREE.Vector2(0, 1) },
+  uAguaEpicentros: { value: Array.from({ length: MAX_EPICENTROS_AGUA }, () => new THREE.Vector4()) },
+  uAguaEpicentrosN: { value: 0 },
+  // Patas (x, z) da criatura, duas por vec4: o contato parado tem a forma delas.
+  uAguaPatas: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   uAguaObst: { value: Array.from({ length: MAX_OBSTACULOS_AGUA }, () => new THREE.Vector3()) },
   uAguaObstN: { value: 0 },
 };
@@ -137,6 +141,7 @@ let profundidadeCopiada = false;
 let causticasEstilo = ESTILO_PADRAO.agua.causticas;
 let causticasLigadas = true;
 let obstaculosPerfil = MAX_OBSTACULOS_AGUA;
+let epicentrosPerfil = MAX_EPICENTROS_AGUA;
 
 /** Quantos obstáculos o perfil atual desenha (main escolhe os mais perto). */
 export function obstaculosDoPerfilAgua(): number {
@@ -152,6 +157,9 @@ export interface FluidezQuadro {
   chuva: number;
   criatura: { x: number; z: number; aneis: number; esteira: number; dirX: number; dirZ: number } | null;
   obstaculos: readonly ObstaculoAgua[];
+  epicentros?: readonly EpicentroAgua[];
+  /** Quatro patas em mundo (x0, z0, …, x3, z3), dos ossos do modelo. */
+  patas?: readonly number[];
 }
 
 export function atualizarFluidezAgua(f: FluidezQuadro): void {
@@ -161,9 +169,23 @@ export function atualizarFluidezAgua(f: FluidezQuadro): void {
     luzAgua.uAguaCriatura.value.set(c.x, c.z, c.aneis, c.esteira);
     const l = Math.hypot(c.dirX, c.dirZ);
     if (l > 1e-4) luzAgua.uAguaCriaturaDir.value.set(c.dirX / l, c.dirZ / l);
+    const d = luzAgua.uAguaCriaturaDir.value;
+    // Sem ossos: a pegada do corpo orientada pela direção (frente ±0,34, lado ±0,18).
+    const pe = (frente: number, lado: number): number[] =>
+      [c.x + d.x * frente - d.y * lado, c.z + d.y * frente + d.x * lado];
+    const p = f.patas?.length === 8 ? f.patas
+      : [...pe(0.34, 0.18), ...pe(0.34, -0.18), ...pe(-0.34, 0.18), ...pe(-0.34, -0.18)];
+    luzAgua.uAguaPatas.value[0].set(p[0], p[1], p[2], p[3]);
+    luzAgua.uAguaPatas.value[1].set(p[4], p[5], p[6], p[7]);
   } else {
     luzAgua.uAguaCriatura.value.z = 0;
     luzAgua.uAguaCriatura.value.w = 0;
+  }
+  const ondas = selecionarEpicentros(f.epicentros ?? [], epicentrosPerfil);
+  luzAgua.uAguaEpicentrosN.value = ondas.length;
+  for (let i = 0; i < ondas.length; i++) {
+    const e = ondas[i];
+    luzAgua.uAguaEpicentros.value[i].set(e.x, e.z, e.t0, e.forca * (e.tipo === 'acao' ? 1 : 0.8));
   }
   const n = Math.min(obstaculosPerfil, f.obstaculos.length);
   for (let i = 0; i < n; i++) luzAgua.uAguaObst.value[i].set(f.obstaculos[i].x, f.obstaculos[i].z, f.obstaculos[i].raio);
@@ -180,10 +202,11 @@ export function ligarFundoAgua(f: FundoAgua | null): void {
  */
 export function configurarQualidadeAgua(
   refracao: boolean, causticas: boolean, reflexo: ModoReflexo = 'cheio',
-  fluidez: FluidezAgua = { aneisChuva: 2, obstaculos: MAX_OBSTACULOS_AGUA, marolas: true },
+  fluidez: FluidezAgua = { aneisChuva: 2, obstaculos: MAX_OBSTACULOS_AGUA, epicentros: MAX_EPICENTROS_AGUA, marolas: true },
 ): void {
   luzAgua.uAguaChuvaCamadas.value = Math.max(0, Math.min(2, fluidez.aneisChuva));
   luzAgua.uAguaMarolas.value = fluidez.marolas ? 1 : 0;
+  epicentrosPerfil = Math.max(0, Math.min(MAX_EPICENTROS_AGUA, fluidez.epicentros));
   obstaculosPerfil = Math.max(0, Math.min(MAX_OBSTACULOS_AGUA, fluidez.obstaculos));
   refracaoLigada = refracao;
   causticasLigadas = causticas;
@@ -441,6 +464,9 @@ uniform float uAguaChuvaCamadas;
 uniform float uAguaMarolas;
 uniform vec4 uAguaCriatura;
 uniform vec2 uAguaCriaturaDir;
+uniform vec4 uAguaEpicentros[${MAX_EPICENTROS_AGUA}];
+uniform float uAguaEpicentrosN;
+uniform vec4 uAguaPatas[2];
 uniform vec3 uAguaObst[${MAX_OBSTACULOS_AGUA}];
 uniform float uAguaObstN;
 #endif
@@ -678,7 +704,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
       vec2 dirF = vFluxoAgua.xy;
       float lf = length(dirF);
       float vel = vFluxoAgua.z;
-      float rio = smoothstep(0.2, 0.6, lf) * step(0.01, vel);
+      float rio = smoothstep(0.0, 0.3, vel);
       dirF = lf > 1e-3 ? dirF / lf : vec2(0.0, 1.0);
       float espumaFluxo = 0.0;
       if (rio > 0.0) {
@@ -704,17 +730,32 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
           anel = max(anel, aguaAnelChuva(vAguaXZ * 1.25 + 0.37, uAguaTempo * 1.07, uAguaChuva * 0.6, 23.0));
         espumaFluxo = max(espumaFluxo, anel * 0.55);
       }
+      // A5b: a onda cresce a partir do ponto e hora do contato, nunca da
+      // posição atual. A sequência abre o rastro mesmo depois de parar/sair.
+      for (int k = 0; k < ${MAX_EPICENTROS_AGUA}; k++) {
+        if (float(k) >= uAguaEpicentrosN) break;
+        vec4 e = uAguaEpicentros[k];
+        float idade = uAguaTempo - e.z;
+        if (idade < 0.0 || idade >= ${VIDA_EPICENTRO.toFixed(1)}) continue;
+        float raio = 0.18 + 0.65 * idade;
+        float d = length(vAguaXZ - e.xy);
+        float faixa = (d - raio) / (0.07 + 0.02 * idade);
+        float vida = 1.0 - idade / ${VIDA_EPICENTRO.toFixed(1)};
+        float onda = exp(-faixa * faixa) * vida * vida / (1.0 + raio * 0.6);
+        espumaFluxo = max(espumaFluxo, onda * e.w * 1.1);
+      }
       if (uAguaCriatura.z > 0.0) {
-        // Anéis em volta do corpo e o V da esteira (meio-ângulo de Kelvin, 19,5°).
+        // Parado: anéis curtos no formato do corpo (elipse orientada) e das
+        // quatro patas (ossos do modelo); nenhum anel forte acompanha o corpo.
         vec2 rel = vAguaXZ - uAguaCriatura.xy;
-        float aneis = aguaAneisContato(length(rel) - 0.32, uAguaTempo, 3.2, 1.6) * uAguaCriatura.z;
-        float atras = -dot(rel, uAguaCriaturaDir);
-        float lado = abs(dot(rel, vec2(-uAguaCriaturaDir.y, uAguaCriaturaDir.x)));
-        float braco = (lado - 0.354 * max(atras, 0.0) - 0.2) / (0.04 + 0.025 * max(atras, 0.0));
-        // Os braços se quebram em cristas que andam com o corpo e somem em ~2 u.
-        float cristas = 0.45 + 0.55 * smoothstep(0.2, 0.8, 0.5 + 0.5 * sin(atras * 12.0 + uAguaTempo * 5.0));
-        float esteira = exp(-braco * braco) * step(0.0, atras) * exp(-atras * 1.1) * cristas * uAguaCriatura.w;
-        espumaFluxo = max(espumaFluxo, max(aneis * 0.55, esteira * 0.5));
+        vec2 p = vec2(dot(rel, uAguaCriaturaDir), dot(rel, vec2(-uAguaCriaturaDir.y, uAguaCriaturaDir.x)));
+        float borda = (length(p / vec2(0.5, 0.22)) - 1.0) * 0.22;
+        float patas = min(min(length(vAguaXZ - uAguaPatas[0].xy), length(vAguaXZ - uAguaPatas[0].zw)),
+                          min(length(vAguaXZ - uAguaPatas[1].xy), length(vAguaXZ - uAguaPatas[1].zw))) - 0.06;
+        float curto = max(aguaAneisContato(borda, uAguaTempo, 1.0, 0.16), aguaAneisContato(patas, uAguaTempo, 1.2, 0.14));
+        float largo = aguaAneisContato(length(rel) - 0.5, uAguaTempo, 0.45, 2.4);
+        float contato = max(curto * 0.12, largo * 0.018) * uAguaCriatura.z;
+        espumaFluxo = max(espumaFluxo, contato);
       }
       for (int k = 0; k < ${MAX_OBSTACULOS_AGUA}; k++) {
         if (float(k) >= uAguaObstN) break;

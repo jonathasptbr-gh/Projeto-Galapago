@@ -4,6 +4,7 @@ import {
   CORREDEIRA_INICIO,
   CORRENTEZA_MAX,
   CORRENTEZA_MIN,
+  MAX_EPICENTROS_AGUA,
   corredeira,
   densidadeAneisChuva,
   obstaculosNaAgua,
@@ -127,7 +128,8 @@ describe('água A5 — fluidez no mundo (semente 42)', () => {
       if (v > 0) {
         correndo++;
         expect(Math.hypot(fa.getX(i), fa.getY(i))).toBeCloseTo(1, 3);
-        expect(v).toBeGreaterThanOrEqual(CORRENTEZA_MIN);
+        // A pluma da foz (A5b) leva o fluxo, mais lento, para dentro do lago.
+        expect(v).toBeLessThanOrEqual(CORRENTEZA_MAX);
       } else {
         parados++;
       }
@@ -144,10 +146,12 @@ describe('água A5 — fluidez no mundo (semente 42)', () => {
 
 describe('água A5 — fluidez no desenho e nos perfis', () => {
   it('perfis: correnteza/rastro em todos; chuva, obstáculos e marolas com corte', () => {
-    expect(PERFIS.alta.fluidezAgua).toEqual({ aneisChuva: 2, obstaculos: MAX_OBSTACULOS_AGUA, marolas: true });
+    expect(PERFIS.alta.fluidezAgua).toEqual({ aneisChuva: 2, obstaculos: MAX_OBSTACULOS_AGUA, epicentros: MAX_EPICENTROS_AGUA, marolas: true });
+    expect(PERFIS.media.fluidezAgua.epicentros).toBe(12);
+    expect(PERFIS.baixa.fluidezAgua.epicentros).toBe(6);
     expect(PERFIS.media.fluidezAgua.aneisChuva).toBe(1);
     expect(PERFIS.media.fluidezAgua.obstaculos).toBeLessThan(MAX_OBSTACULOS_AGUA);
-    expect(PERFIS.baixa.fluidezAgua).toEqual({ aneisChuva: 1, obstaculos: 0, marolas: false });
+    expect(PERFIS.baixa.fluidezAgua).toMatchObject({ aneisChuva: 1, obstaculos: 0, marolas: false });
   });
 
   it('o shader usa o fluxo em fase própria, sem mexer na capilar do B2', () => {
@@ -166,7 +170,11 @@ describe('água A5 — fluidez no desenho e nos perfis', () => {
     // A capilar do brilho continua presa ao mundo (sem o fluxo).
     expect(f).toContain('aguaCapilar(vAguaXZ, uAguaTempo)');
     expect(f).not.toMatch(/aguaCapilar\([^)]*Fluxo/);
-    for (const u of ['uAguaChuva', 'uAguaChuvaCamadas', 'uAguaMarolas', 'uAguaCriatura', 'uAguaObstN']) {
+    // A5b: anéis de rastro nascem de epicentros fixos (posição e hora), não do corpo.
+    expect(f).toContain(`uniform vec4 uAguaEpicentros[${MAX_EPICENTROS_AGUA}];`);
+    expect(f).toContain('float idade = uAguaTempo - e.z;');
+    expect(f).not.toContain('step(0.01, vel)');
+    for (const u of ['uAguaChuva', 'uAguaChuvaCamadas', 'uAguaMarolas', 'uAguaCriatura', 'uAguaObstN', 'uAguaEpicentros', 'uAguaEpicentrosN']) {
       expect(shader.uniforms).toHaveProperty(u);
     }
   });

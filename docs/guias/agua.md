@@ -237,16 +237,35 @@ travessia ou a hidráulica.
 - **Corredeiras.** `corredeira` = 0 até declive 0,05 e cheia em 0,12 (≈ p88–p97
   da semente 42; perto das confluências o afluente desce o flanco do vale).
   Ali uma segunda oitava, mais fina, vira água branca.
+- **Pluma da foz (A5b).** O rio entra no lago em leque, sem fronteira:
+  `bocasNaArea` (hidrografia) acha onde cada rio que desemboca no lago cruza
+  a margem da lâmina, com a tangente de entrada, a meia largura e o declive
+  ali; `fluxoVisual` mistura o fluxo do ponto com a pluma (direção radial a
+  partir de uma fonte virtual atrás da boca, meio-ângulo 28°; velocidade da
+  boca caindo até zero em 0,85 do raio da lâmina). O peso é 1 em toda a lâmina
+  do lago e cai até 0 a 3 u para fora dela, então a margem real não deixa
+  degrau; além do alcance a pluma solta o ponto (dois rios de frente num lago
+  pequeno não se apagam). Só desenho: `aguaEm`, `Agua.rio`, a evaporação e a
+  regra `velocidadeCorrenteza('lago') = 0` ficam iguais; a corredeira não
+  entra no lago. No shader o corte `step` do rio virou rampa
+  (`smoothstep(0, 0,3, vel)`) e as marolas cedem onde há pluma.
 - **Marolas no lago** (velocidade ≈ 0): cristas largas e lentas, em manchas
   que derivam, que só reforçam o reflexo do céu (cor do reflexo; a normal, o R2
   e o B2 seguem iguais).
 - **Anéis de chuva** com `densidadeAneisChuva(clima.chuva)`: zero sem chuva;
   um anel por célula sorteada (~1,1 u), que abre e some em ~0,9 s, pelo relógio
   da água.
-- **Rastro da criatura:** `rastroCriatura(profundidade, velocidade)` com a
-  água da grade onde ela está e a velocidade medida da marcha; anéis em volta
-  do corpo (também parada) e o V da esteira (meio-ângulo de Kelvin, 19,5°) na
-  direção do olhar. Em seco, nada.
+- **Rastro da criatura (A5b): epicentros presos ao mapa.** `avancarRastroAgua`
+  guarda até 24 epicentros `{x, z, t0, força, tipo}` no relógio da água: na
+  água, um a cada 0,35 u andado (posição e hora interpoladas no caminho,
+  força 0,45 andando até 1 correndo) e um forte por ação — entrar na água, decolar,
+  pousar ou começar um ataque. Cada um abre um anel de raio 0,18 + 0,65·idade
+  que some em 3,6 s; a sequência forma a linha que se abre atrás e fica no
+  caminho quando ela para ou sai. Teleporte, relógio que volta e seco não
+  desenham. Parada: só anéis curtos e fracos no formato do corpo (elipse
+  orientada pelo olhar) e dos quatro pés (ossos `FF.*`/`FFB.*` do
+  `Lobo.glb`; sem eles, a pegada da elipse), e uma onda larga muito sutil e
+  lenta. O V de Kelvin preso ao corpo saiu.
 - **Pedra e tronco:** `obstaculosNaAgua` filtra, uma vez por chunk, as rochas
   e troncos caídos da flora que tocam a água fixa (a flora não nasce em célula
   d'água, então ficam na margem); por quadro, `obstaculosPerto` manda ao
@@ -254,8 +273,9 @@ travessia ou a hidráulica.
   a espuma escorrendo corrente abaixo.
 
 **Perfis** (`fluidezAgua` em [`qualidade.ts`](../../web/src/qualidade.ts),
-só uniforms, nenhum programa novo na troca): correnteza, corredeiras e rastro
-em todos; ALTA 2 camadas de chuva, 12 obstáculos e marolas; MÉDIA 1 camada, 6
+só uniforms, nenhum programa novo na troca): correnteza, pluma, corredeiras e
+rastro em todos, com 24/12/6 epicentros em ALTA/MÉDIA/BAIXA (o perfil menor
+amostra o caminho inteiro, não só a cauda); ALTA 2 camadas de chuva, 12 obstáculos e marolas; MÉDIA 1 camada, 6
 obstáculos e marolas; BAIXA 1 camada, sem obstáculos nem marolas.
 Custo medido (captura por software, semente 42, e Node neste aparelho): nenhuma
 malha, passe, textura ou chamada de desenho nova (lago 416–419 chamadas e

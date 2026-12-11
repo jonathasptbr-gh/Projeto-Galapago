@@ -16,9 +16,9 @@
 import cfg from '../../data/relevo.json';
 import { SEMENTE_MUNDO, elevacao, umidade } from './campo';
 import { fbm, smoothstep } from './ruido';
-import { aguaEm, aguaPodeTocar, hidroEm, type AguaFixa, type HidroCelula } from './hidrografia';
+import { aguaEm, aguaPodeTocar, bocasNaArea, hidroEm, type AguaFixa, type BocaRio, type HidroCelula } from './hidrografia';
 
-export type { AguaFixa, HidroCelula } from './hidrografia';
+export type { AguaFixa, BocaRio, HidroCelula } from './hidrografia';
 
 export type PerfilRelevo = keyof typeof cfg.perfis;
 export const PERFIS_RELEVO = Object.keys(cfg.perfis) as PerfilRelevo[];
@@ -100,6 +100,11 @@ export function hidroDoRelevo(x: number, z: number, semente = SEMENTE_MUNDO): Hi
 }
 
 /** Lago e rio interiores em coordenadas de mundo: nível, direção e tipo. */
+/** Bocas dos rios nos lagos que tocam o retângulo (só desenho da pluma, A5b). */
+export function bocasDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): BocaRio[] {
+  return bocasNaArea(x0, z0, x1, z1, semente, baseJogo);
+}
+
 export function aguaFixaEm(x: number, z: number, semente = SEMENTE_MUNDO): AguaFixa | null {
   if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return null;
   return aguaEm(x, z, semente, baseJogo).agua;

@@ -51,6 +51,73 @@ export function densidadeAneisChuva(chuva: number): number {
   return Math.min(1, 0.15 + 0.85 * chuva);
 }
 
+/** Pluma da foz (A5b): meio-ângulo do leque, faixa de mistura a montante, alcance. */
+export const PLUMA_ABERTURA = 28;
+export const PLUMA_MISTURA = 3;
+export const PLUMA_ALCANCE = 0.85;
+
+/** O que a pluma lê da boca (`BocaRio` da hidrografia). */
+export interface BocaPluma {
+  x: number; z: number; dx: number; dz: number;
+  meiaLargura: number; declive: number;
+  lagoX: number; lagoZ: number; margem: number;
+}
+/** Água fixa no ponto, só o que o desenho do fluxo lê. */
+export interface AguaFluxo {
+  direcao: { x: number; y: number };
+  declive: number;
+  tipo: 'lago' | 'rio';
+}
+
+/**
+ * Fluxo DESENHADO (dir x/z unitária, velocidade, corredeira), com a pluma das
+ * bocas: o rio entra no lago em leque (direção radial a partir de uma fonte
+ * virtual atrás da boca) e a velocidade cai suave até zero em ~0,85 do raio da
+ * lâmina. Peso 1 em toda a lâmina do lago e caindo até 0 a `PLUMA_MISTURA` u
+ * para fora dela, multiplicado pelos envelopes lateral e longitudinal: como o
+ * peso é 1 nos dois lados da margem real, não há degrau rio→lago. Só desenho:
+ * `velocidadeCorrenteza`, `Agua.rio` e a hidrografia não mudam. Determinístico,
+ * mesma ordem de bocas → mesmo resultado nos dois chunks da divisa.
+ */
+export function fluxoVisual(
+  agua: AguaFluxo, x: number, z: number, bocas: readonly BocaPluma[],
+): [number, number, number, number] {
+  let dx = agua.direcao.x, dz = agua.direcao.y;
+  let v = velocidadeCorrenteza(agua.declive, agua.tipo);
+  let corr = corredeira(agua.declive, agua.tipo);
+  if (agua.tipo === 'lago') { dx = 0; dz = 0; }
+  const tg = Math.tan(PLUMA_ABERTURA * Math.PI / 180);
+  for (const b of bocas) {
+    const rx = x - b.x, rz = z - b.z;
+    const s = rx * b.dx + rz * b.dz;
+    const l = -rx * b.dz + rz * b.dx;
+    const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
+    const dentro = 1 - suave(b.margem, b.margem + PLUMA_MISTURA, r);
+    if (dentro <= 0) continue;
+    const w0 = b.meiaLargura * 1.3;
+    const w = w0 + Math.max(0, s) * tg;
+    const lateral = 1 - suave(w, w + b.meiaLargura * 1.5 + Math.max(0, s) * tg, Math.abs(l));
+    const atras = suave(-3 * PLUMA_MISTURA, -1.5 * PLUMA_MISTURA, s);
+    const alcance = PLUMA_ALCANCE * b.margem;
+    // Além do alcance a pluma solta o ponto: não apaga o rio da margem oposta.
+    const k = dentro * lateral * atras * (1 - suave(0.5 * alcance, alcance, s));
+    if (k <= 0) continue;
+    const vp = velocidadeCorrenteza(b.declive) * (1 - suave(0, alcance, s));
+    // Leque: radial a partir de uma fonte virtual atrás da boca.
+    const s0 = w0 / tg;
+    const ls = Math.max(0.1, s + s0);
+    const ll = Math.hypot(ls, l);
+    const px = (ls * b.dx - l * b.dz) / ll, pz = (ls * b.dz + l * b.dx) / ll;
+    dx = dx + (px - dx) * k;
+    dz = dz + (pz - dz) * k;
+    v = v + (vp - v) * k;
+    corr *= 1 - k;
+  }
+  const l = Math.hypot(dx, dz);
+  if (!(v > 1e-4) || l < 1e-6) return [0, 0, 0, 0];
+  return [dx / l, dz / l, v, corr];
+}
+
 /** Profundidade (u) a partir da qual o corpo marca a água. */
 export const PROF_RASTRO = 0.03;
 
@@ -62,6 +129,66 @@ export function rastroCriatura(profundidade: number, velocidade: number): { anei
   const molhado = suave(PROF_RASTRO, PROF_RASTRO + 0.12, profundidade);
   if (molhado <= 0) return { aneis: 0, esteira: 0 };
   return { aneis: molhado, esteira: molhado * suave(0.15, 1.6, Math.max(0, velocidade)) };
+}
+
+/** Histórico visual limitado; posições em MUNDO, tempo no relógio da água. */
+export const MAX_EPICENTROS_AGUA = 24;
+export const VIDA_EPICENTRO = 3.6;
+export const PASSO_EPICENTRO = 0.35;
+export interface EpicentroAgua {
+  x: number; z: number; t0: number; forca: number;
+  tipo: 'passo' | 'acao';
+}
+export interface AmostraRastro {
+  x: number; z: number; tempo: number; profundidade: number; velocidade: number;
+  /** Pulso de decolagem, pouso ou início de ataque; não um estado sustentado. */
+  acao?: boolean;
+}
+export interface HistoricoRastro {
+  epicentros: readonly EpicentroAgua[];
+  anterior: AmostraRastro | null;
+  percorrido: number;
+}
+export function criarRastroAgua(): HistoricoRastro {
+  return { epicentros: [], anterior: null, percorrido: 0 };
+}
+
+/** Não muda o estado anterior. Amostra por distância, interpola a hora, expira
+ * mesmo em seco. Teleporte/relógio reiniciado não desenham uma linha pelo mapa. */
+export function avancarRastroAgua(h: HistoricoRastro, a: AmostraRastro): HistoricoRastro {
+  const p = h.anterior;
+  const voltou = p !== null && a.tempo < p.tempo;
+  const epicentros = h.epicentros.filter((e) => !voltou && a.tempo - e.t0 < VIDA_EPICENTRO);
+  const contato = rastroCriatura(a.profundidade, a.velocidade);
+  const molhado = contato.aneis > 0;
+  const eraMolhado = p !== null && rastroCriatura(p.profundidade, p.velocidade).aneis > 0;
+  let percorrido = h.percorrido;
+  const distancia = p ? Math.hypot(a.x - p.x, a.z - p.z) : 0;
+  const salto = p !== null && distancia > Math.max(2, (a.tempo - p.tempo) * 8);
+  if (!molhado || !eraMolhado || voltou || salto) percorrido = 0;
+  else if (p && distancia > 0 && a.tempo > p.tempo) {
+    for (let d = PASSO_EPICENTRO - percorrido; d <= distancia + 1e-9; d += PASSO_EPICENTRO) {
+      const u = Math.min(1, d / distancia);
+      epicentros.push({ x: p.x + (a.x - p.x) * u, z: p.z + (a.z - p.z) * u,
+        // Andando já marca (piso 0,45); correndo, cheio. O forte fica no rastro.
+        t0: p.tempo + (a.tempo - p.tempo) * u, forca: contato.aneis * (0.45 + 0.55 * contato.esteira), tipo: 'passo' });
+    }
+    percorrido = (percorrido + distancia) % PASSO_EPICENTRO;
+    if (percorrido < 1e-9 || PASSO_EPICENTRO - percorrido < 1e-9) percorrido = 0;
+  }
+  if (molhado && !voltou && !salto && (a.acao || (p !== null && !eraMolhado))) {
+    epicentros.push({ x: a.x, z: a.z, t0: a.tempo, forca: contato.aneis, tipo: 'acao' });
+  }
+  return { epicentros: epicentros.slice(-MAX_EPICENTROS_AGUA), anterior: { ...a }, percorrido };
+}
+
+/** Perfil menor mantém o caminho inteiro, não só a cauda mais recente. */
+export function selecionarEpicentros(lista: readonly EpicentroAgua[], teto: number): readonly EpicentroAgua[] {
+  const n = Math.max(0, Math.min(lista.length, Math.floor(teto)));
+  if (!n) return [];
+  if (n === lista.length) return lista;
+  if (n === 1) return [lista[lista.length - 1]];
+  return Array.from({ length: n }, (_, i) => lista[Math.round(i * (lista.length - 1) / (n - 1))]);
 }
 
 /** Obstáculo parado na água (rocha, tronco caído): centro e raio em u. */

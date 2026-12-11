@@ -13,7 +13,7 @@ import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
   obstaculosDoPerfilAgua, type FluidezQuadro,
 } from './agua_relevo_view';
-import { densidadeAneisChuva, obstaculosPerto, rastroCriatura, type ObstaculoAgua } from './sim/agua_fluidez';
+import { avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, obstaculosPerto, rastroCriatura, type ObstaculoAgua } from './sim/agua_fluidez';
 import { chover } from './sim/chuva_agua';
 import { type Alvo, montar as montarAlvos } from './sim/alvos';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
@@ -381,18 +381,41 @@ function indiceAguaEm(x: number, z: number): number {
  * Fluidez da água (A5), por quadro e só uniforms: anéis de chuva pela
  * precipitação do clima, rastro da criatura pela água onde ela está e anéis nas
  * rochas/troncos da margem mais perto dela (listas que a janela já tem).
+ * A5b: o rastro vira epicentros fixos no mapa (`avancarRastroAgua`), no mesmo
+ * relógio da água (`time`), e o contato parado usa os pés do modelo.
  */
+let historicoAgua = criarRastroAgua();
+const OSSOS_PATAS = ['FF.L', 'FF.R', 'FFB.L', 'FFB.R'];
+let patasLobo: THREE.Object3D[] | null = null;
+const pataMundo = new THREE.Vector3();
+/** Pés do lobo em x/z de mundo (a cena é desenhada em coordenada de mundo). */
+function patasDoLobo(): number[] | undefined {
+  if (!world) return undefined;
+  patasLobo ??= OSSOS_PATAS.map((n) => world!.wolf.root.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o);
+  if (patasLobo.length !== 4) return undefined;
+  return patasLobo.flatMap((o) => { o.getWorldPosition(pataMundo); return [pataMundo.x, pataMundo.z]; });
+}
+let pulsoAgua = false;
+let atacavaNaAgua = false;
 function atualizarFluidez(): void {
   let criatura: FluidezQuadro['criatura'] = null;
   let obstaculos: ObstaculoAgua[] = [];
+  let patas: number[] | undefined;
   if (corpo) {
     const x = origemMundo.x + corpo.pos.x / PX, z = origemMundo.y + corpo.pos.y / PX;
-    const r = rastroCriatura(profundidadeAguaEm(x, z), velMarcha / PX);
+    const acao = pulsoAgua || (!!corpo.ataque && !atacavaNaAgua);
+    // Decolagem ainda toca a água; durante o voo só o rastro anterior permanece.
+    const profundidade = corpo.noAr() && !pulsoAgua ? 0 : profundidadeAguaEm(x, z);
+    const r = rastroCriatura(profundidade, velMarcha / PX);
+    historicoAgua = avancarRastroAgua(historicoAgua, { x, z, tempo: time, profundidade, velocidade: velMarcha / PX, acao });
+    atacavaNaAgua = !!corpo.ataque;
     criatura = { x, z, ...r, dirX: corpo.olhar.x, dirZ: corpo.olhar.y };
+    if (r.aneis > 0) patas = patasDoLobo();
     const n = obstaculosDoPerfilAgua();
     if (n > 0 && cenaJanela) obstaculos = obstaculosPerto(cenaJanela.obstaculosAgua(), x, z, n);
   }
-  atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos });
+  pulsoAgua = false;
+  atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros: historicoAgua.epicentros, patas });
 }
 
 /** Profundidade da água (fixa ou viva) na célula do ponto de mundo. */
@@ -1330,7 +1353,9 @@ function loop(now: number): void {
   cenaJanela?.processarDescarte(2);
   atualizarPrefetch();
   // Pulo → vento (habilidade de TESTE do P27): a rajada nasce na decolagem.
-  if (corpo.drenarEventos().includes('pulo:on') && habilidadesTeste) ventoDoPulo();
+  const eventosCorpo = corpo.drenarEventos();
+  pulsoAgua = eventosCorpo.includes('pulo:on') || eventosCorpo.includes('pulo:off') || eventosCorpo.includes('pulo:auto');
+  if (eventosCorpo.includes('pulo:on') && habilidadesTeste) ventoDoPulo();
   // O tiro abre a cratera no ponto de IMPACTO (alvo vivo ou fim da rota).
   // A posição vem rebaseada após o shift acima, como a água do corpo.
   for (const p of corpo.drenarImpactos()) {

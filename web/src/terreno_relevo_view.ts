@@ -24,8 +24,8 @@
 import * as THREE from 'three';
 import { indiceNivel } from './sim/niveis';
 import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
-import { aguaFixaEm, aguaPodeTocarArea } from './sim/mapa/relevo';
-import { corredeira, velocidadeCorrenteza } from './sim/agua_fluidez';
+import { aguaFixaEm, aguaPodeTocarArea, bocasDoRelevo } from './sim/mapa/relevo';
+import { fluxoVisual } from './sim/agua_fluidez';
 import { alturaChao } from './sim/mapa/altura_jogo';
 import { MARGEM_MAX, distanciaMargem, haloMargem } from './sim/agua_margem';
 import { corDoTopo, coresDe } from './world_gen';
@@ -339,6 +339,9 @@ export function geometriaAguaInterior(
   const nivelH = new Float32Array(ladoH * (nz + 3)).fill(Number.NaN);
   // A5 (fluidez): direção x/z, velocidade (u/s) e corredeira 0..1 da água fixa.
   const fluxoH = new Float32Array(ladoH * (nz + 3) * 4);
+  // A5b: bocas dos rios nos lagos perto do chunk (uma consulta, ordem global).
+  const ox = c.campo.origem[0], oz = c.campo.origem[1];
+  const bocas = bocasDoRelevo(ox - 8, oz - 8, ox + c.campo.largura + 8, oz + c.campo.altura + 8, c.semente);
   let algum = false;
   for (let z = -1; z <= nz + 1; z++) for (let x = -1; x <= nx + 1; x++) {
     const wx = (c.campo.origem[0] * r + x) / r, wz = (c.campo.origem[1] * r + z) / r;
@@ -346,7 +349,7 @@ export function geometriaAguaInterior(
     if (!agua) continue;
     const k = (z + 1) * ladoH + x + 1;
     nivelH[k] = agua.nivel;
-    fluxoH.set([agua.direcao.x, agua.direcao.y, velocidadeCorrenteza(agua.declive, agua.tipo), corredeira(agua.declive, agua.tipo)], k * 4);
+    fluxoH.set(fluxoVisual(agua, wx, wz, bocas), k * 4);
     algum = true;
   }
   if (!algum) return null;

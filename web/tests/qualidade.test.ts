@@ -3,7 +3,7 @@ import { PERFIS, proximaQualidade, qualidadeInicial } from '../src/qualidade';
 
 describe('perfis de qualidade', () => {
   it('ALTA é o visual cheio; MÉDIA e BAIXA só cortam', () => {
-    expect(PERFIS.alta).toEqual({ dpr: 2, feixes: true, tiltShift: true, sombraMapa: 4096, fxaa: true, particulas: 'ligado', refracaoAgua: true, causticas: true, reflexoAgua: 'cheio', fluidezAgua: { aneisChuva: 2, obstaculos: 12, marolas: true } });
+    expect(PERFIS.alta).toEqual({ dpr: 2, feixes: true, tiltShift: true, sombraMapa: 4096, fxaa: true, particulas: 'ligado', refracaoAgua: true, causticas: true, reflexoAgua: 'cheio', fluidezAgua: { aneisChuva: 2, obstaculos: 12, epicentros: 24, marolas: true } });
     for (const nome of ['media', 'baixa'] as const) {
       const p = PERFIS[nome];
       expect(p.dpr).toBeLessThan(PERFIS.alta.dpr);

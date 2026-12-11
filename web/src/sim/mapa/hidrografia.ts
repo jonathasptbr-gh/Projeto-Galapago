@@ -674,6 +674,67 @@ export function aguaEm(
   return { chao, agua: agua ?? rio };
 }
 
+/**
+ * Boca de um rio no lago (A5b, só para o DESENHO da pluma): onde a linha cruza
+ * a margem da lâmina do lago, a tangente de entrada, a meia largura da lâmina
+ * ali e o declive local. A hidráulica (`aguaEm`, `Agua.rio`) não lê isto.
+ */
+export interface BocaRio {
+  x: number;
+  z: number;
+  /** Tangente de entrada (unitária), para dentro do lago. */
+  dx: number;
+  dz: number;
+  meiaLargura: number;
+  declive: number;
+  lagoX: number;
+  lagoZ: number;
+  /** Raio da lâmina do lago (`MARGEM_LAGO` do raio). */
+  margem: number;
+}
+
+const BOCAS = new WeakMap<Rio, BocaRio | null>();
+
+function bocaDoRio(r: Rio, b: Bacia): BocaRio | null {
+  if (BOCAS.has(r)) return BOCAS.get(r) ?? null;
+  let boca: BocaRio | null = null;
+  const margem = b.raioLago * MARGEM_LAGO;
+  const n = r.niveis.length - 1;
+  for (let i = 1; i <= n && !r.afluente; i++) {
+    const db = Math.hypot(r.pontos[i * 2] - b.lagoX, r.pontos[i * 2 + 1] - b.lagoZ);
+    if (db >= margem) continue;
+    const ax = r.pontos[i * 2 - 2], az = r.pontos[i * 2 - 1];
+    const sx = r.pontos[i * 2] - ax, sz = r.pontos[i * 2 + 1] - az;
+    const da = Math.hypot(ax - b.lagoX, az - b.lagoZ);
+    const u = da > db ? Math.min(1, Math.max(0, (da - margem) / (da - db))) : 1;
+    const l = Math.hypot(sx, sz) || 1;
+    const raio = r.raios[i - 1] + (r.raios[i] - r.raios[i - 1]) * u;
+    boca = {
+      x: ax + sx * u, z: az + sz * u, dx: sx / l, dz: sz / l,
+      meiaLargura: raio * AGUA_NO_RAIO,
+      declive: decliveNoPonto(r, i - 1) * (1 - u) + decliveNoPonto(r, i) * u,
+      lagoX: b.lagoX, lagoZ: b.lagoZ, margem,
+    };
+    break;
+  }
+  BOCAS.set(r, boca);
+  return boca;
+}
+
+/** Bocas dos rios principais nos lagos das bacias que tocam a área, em ordem estável. */
+export function bocasNaArea(
+  x0: number, z0: number, x1: number, z1: number, semente: number, base: BaseRelevo,
+): BocaRio[] {
+  const out: BocaRio[] = [];
+  for (const b of baciasNaArea(x0, z0, x1, z1, semente, base)) {
+    for (const r of b.rios) {
+      const boca = bocaDoRio(r, b);
+      if (boca) out.push(boca);
+    }
+  }
+  return out;
+}
+
 /** Rejeição barata: nenhuma bacia altera esta área (sem amostrar o relevo). */
 export function aguaPodeTocar(
   x0: number, z0: number, largura: number, altura: number, semente: number, base: BaseRelevo,
