@@ -94,6 +94,12 @@ const luzAgua = {
   uAguaRefAlcance: { value: MODOS_REFLEXO.cheio.alcance },
   uAguaRefNitidez: { value: ESTILO_PADRAO.agua.reflexoNitidez },
   uAguaZenite: { value: new THREE.Color('#78b4cf') },
+  // B2: direções reais e radiâncias separadas, nunca a luz ambiente misturada.
+  uAguaAstroSol: { value: new THREE.Vector3(0, 1, 0) },
+  uAguaAstroLua: { value: new THREE.Vector3(0, 1, 0) },
+  uAguaBrilhoSol: { value: new THREE.Color(0, 0, 0) },
+  uAguaBrilhoLua: { value: new THREE.Color(0, 0, 0) },
+  uAguaBrilho: { value: ESTILO_PADRAO.agua.brilho },
 };
 
 /**
@@ -214,6 +220,7 @@ export function configurarEstiloAgua(e: EstiloAgua): void {
   luzAgua.uAguaRefracaoForca.value = e.refracao * FORCA_REFRACAO;
   luzAgua.uAguaAbsorcao.value.set(...e.absorcao);
   luzAgua.uAguaRefNitidez.value = e.reflexoNitidez;
+  luzAgua.uAguaBrilho.value = e.brilho;
   causticasEstilo = e.causticas;
   luzAgua.uAguaCausticas.value = causticasLigadas ? e.causticas : 0;
 }
@@ -224,9 +231,19 @@ export function configurarEstiloAgua(e: EstiloAgua): void {
  * é a do jogo: as poças leem a posição dela; o lago relê a matriz exata do
  * quadro em `copiarFundoAgua`.
  */
+export interface LuminaresAgua {
+  sol: THREE.Vector3;
+  lua: THREE.Vector3;
+  corSol: THREE.Color;
+  corLua: THREE.Color;
+  forcaSol: number;
+  forcaLua: number;
+}
+
 export function atualizarLuzDaAgua(
   tempo: number, luz: THREE.Color, sol: THREE.Vector3,
   ceu: THREE.Color, camera: THREE.Camera, zenite?: THREE.Color,
+  astros?: LuminaresAgua, corSol?: THREE.Color,
 ): void {
   luzAgua.uAguaTempo.value = tempo;
   luzAgua.uAguaLuz.value.copy(luz);
@@ -235,6 +252,15 @@ export function atualizarLuzDaAgua(
   if (zenite) luzAgua.uAguaZenite.value.copy(zenite);
   luzAgua.uAguaCamera.value.copy(camera.position);
   atualizarCameraAgua(camera);
+  luzAgua.uAguaBrilhoSol.value.setRGB(0, 0, 0);
+  luzAgua.uAguaBrilhoLua.value.setRGB(0, 0, 0);
+  if (astros) {
+    luzAgua.uAguaAstroSol.value.copy(astros.sol);
+    luzAgua.uAguaAstroLua.value.copy(astros.lua);
+    luzAgua.uAguaBrilhoSol.value.copy(corSol ?? astros.corSol).multiplyScalar(astros.forcaSol);
+    // Luar prateado e mais fraco, conservando o tom frio do calendário.
+    luzAgua.uAguaBrilhoLua.value.setRGB(1, 1, 1).lerp(astros.corLua, 0.3).multiplyScalar(astros.forcaLua * 0.3);
+  }
 }
 
 function suave(a: number, b: number, x: number): number {
@@ -333,6 +359,11 @@ uniform float uAguaRefRefino;
 uniform float uAguaRefAlcance;
 uniform float uAguaRefNitidez;
 uniform vec3 uAguaZenite;
+uniform vec3 uAguaAstroSol;
+uniform vec3 uAguaAstroLua;
+uniform vec3 uAguaBrilhoSol;
+uniform vec3 uAguaBrilhoLua;
+uniform float uAguaBrilho;
 float aguaEspumaLinha = 0.0;
 #ifdef AGUA_CONTORNO
 varying float vMargemAgua;
@@ -347,6 +378,41 @@ float aguaRuido(vec2 p) {
              mix(aguaHash(i + vec2(0.0, 1.0)), aguaHash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 #ifdef AGUA_CONTORNO
+// B2: numa projeção ortográfica, luz direcional + plano não localizam uma
+// trilha (a vista é constante). O envelope pintado fica no encontro do eixo
+// óptico com a lâmina, alinhado ao azimute REAL do astro, em unidades de mundo.
+// A orientação especular ainda usa a vista ortográfica, nunca câmera−fragmento.
+float aguaTrilha(vec3 astro, vec3 normalOnda, vec3 vista) {
+  if (astro.y <= 0.0) return 0.0;
+  vec2 eixo = astro.xz;
+  float horizontal = length(eixo);
+  eixo = horizontal > 0.001 ? eixo / horizontal : vec2(0.0, 1.0);
+  vec2 lado = vec2(-eixo.y, eixo.x);
+  float encontro = (vAguaMundo.y - uAguaCamPos.y) / min(uAguaCamDir.y, -0.01);
+  vec2 centro = uAguaCamPos.xz + uAguaCamDir.xz * encontro;
+  vec2 delta = vAguaXZ - centro;
+  float longo = dot(delta, eixo);
+  float transversal = dot(delta, lado);
+  float largura = mix(0.85, 1.5, astro.y) + abs(longo) * 0.09;
+  float faixa = transversal / largura;
+  float trilha = exp(-faixa * faixa - longo * longo / 120.0);
+  // Distribuição anisotrópica de facetas: alongada no plano do luminar.
+  // A onda move o pico; não desloca a linha d'água nem altera o raio do R2.
+  vec3 meio = normalize(astro + vista);
+  vec2 inclinacao = meio.xz / max(meio.y, 0.08) - normalOnda.xz;
+  vec2 facetas = vec2(dot(inclinacao, lado) / 0.24, dot(inclinacao, eixo) / 0.65);
+  // Multiplicar é definido para valores assinados; pow(x, 2) não é em GLSL ES.
+  float especular = exp(-0.5 * dot(facetas, facetas));
+  // Faixas curtas e irregulares, não bolinhas em grade. A derivada alarga o
+  // corte no plano distante: cintila sem pontilhado subpixel deliberado.
+  vec2 p = vec2(transversal * 2.8, longo * 9.0);
+  float r1 = aguaRuido(p + vec2(uAguaTempo * 0.28, -uAguaTempo * 0.65));
+  float r2 = aguaRuido(p * 1.31 + vec2(-uAguaTempo * 0.19, uAguaTempo * 0.41) + 17.3);
+  float faceta = r1 * 0.7 + r2 * 0.3;
+  float aa = max(0.035, fwidth(faceta));
+  float faisca = smoothstep(0.59 - aa, 0.7 + aa, faceta);
+  return trilha * especular * (0.06 + 2.8 * faisca);
+}
 // Distância à câmera (ao longo da visão) da superfície da cena no pixel uv.
 float aguaProfCena(vec2 uv) {
   return uAguaPlano.x + textureLod(tAguaProf, uv, 0.0).x * (uAguaPlano.y - uAguaPlano.x);
@@ -482,11 +548,18 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
 #else
   vec3 vistaAgua = normalize(uAguaCamera - vAguaMundo);
 #endif
-  vec3 normalAgua = normalize(vec3(
+  vec3 normalAgua = vec3(
     0.055 * sin(vAguaXZ.x * 1.7 + vAguaXZ.y * 0.8 - uAguaTempo * 1.0),
     1.0,
     0.045 * sin(vAguaXZ.x * 0.9 - vAguaXZ.y * 1.6 + uAguaTempo * 0.72)
-  ));
+  );
+#ifdef AGUA_CONTORNO
+  // A4: terceira direção não comensurável quebra a repetição das duas ondas;
+  // só a normal muda. Mantém a ondulação pequena da refração e do R2 nítido.
+  float ondaCurta = sin(dot(vAguaXZ, vec2(-2.63, 1.17)) - uAguaTempo * 1.23);
+  normalAgua.xz += vec2(-0.012, 0.006) * ondaCurta;
+#endif
+  normalAgua = normalize(normalAgua);
   float luzSuperficie = clamp(max(uAguaLuz.r, max(uAguaLuz.g, uAguaLuz.b)), 0.0, 1.0);
   float fresnelAgua = pow(1.0 - max(0.0, dot(normalAgua, vistaAgua)), 3.0);
   // A espuma é branca e fosca: nem reflexo de céu nem brilho por cima dela.
@@ -553,18 +626,25 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     outgoingLight = (refletido * forcaRef + outgoingLight * ((1.0 - forcaRef) * alfaCorpo)) / max(alfaTotal, 1e-4);
     diffuseColor.a = alfaTotal * aguaCobertura;
   }
+  // B2 cobre a camada da água também sem refração (MÉDIA/BAIXA).
+  // Compensa o alfa: o brilho não some nos perfis de composição por alfa.
+  vec3 brilho = vec3(0.0);
+  if (dot(uAguaBrilhoSol, vec3(1.0)) > 0.0)
+    brilho += uAguaBrilhoSol * aguaTrilha(uAguaAstroSol, normalAgua, vistaAgua);
+  if (dot(uAguaBrilhoLua, vec3(1.0)) > 0.0)
+    brilho += uAguaBrilhoLua * aguaTrilha(uAguaAstroLua, normalAgua, vistaAgua);
+  outgoingLight += brilho * uAguaBrilho * semEspuma * aguaCobertura / max(diffuseColor.a, 0.2);
 #else
   outgoingLight = mix(outgoingLight, uAguaCeu * luzSuperficie,
                       (0.08 + fresnelAgua * 0.38) * uAguaReflexo * diffuseColor.a * semEspuma);
-#endif
+  // Poças: material anterior, sem a trilha de lago/rio.
   float reflexoSol = pow(max(0.0, dot(reflect(-normalize(uAguaSol), normalAgua), vistaAgua)), 42.0);
-  // Cintilação esparsa: produto de dois ruídos que derivam em sentidos
-  // diferentes. O produto de dois senos de antes formava uma grade de pontos.
   float faisca = aguaRuido(vAguaXZ * 3.1 + vec2(uAguaTempo * 0.35, -uAguaTempo * 0.22)) *
                  aguaRuido(vAguaXZ * 4.7 + vec2(-uAguaTempo * 0.27, uAguaTempo * 0.31) + 17.3);
   float cintilacao = smoothstep(0.5, 0.8, faisca);
   outgoingLight += uAguaLuz * (0.18 * reflexoSol + 0.04 * cintilacao)
-                   * diffuseColor.a * semEspuma;`,
+                   * diffuseColor.a * semEspuma;
+#endif`,
       );
   };
   return material;

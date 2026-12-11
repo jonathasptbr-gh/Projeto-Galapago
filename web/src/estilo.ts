@@ -158,6 +158,8 @@ export interface EstiloAgua {
    * entre a água e o que ela espelha). O padrão é o cristalino.
    */
   reflexoNitidez: number;
+  /** A4: intensidade da trilha solar/lunar B2 (0 = sem; 1 = referência). */
+  brilho: number;
 }
 
 /**
@@ -312,6 +314,7 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     refracao: 1,
     causticas: 1,
     reflexoNitidez: 0.8,
+    brilho: 0.45,
   },
   criatura: {
     escuro: '#4d6569',
@@ -455,6 +458,7 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       refracao: num(ag.refracao, AG.refracao, 0, 3),
       causticas: num(ag.causticas, AG.causticas, 0, 3),
       reflexoNitidez: num(ag.reflexo_nitidez, AG.reflexoNitidez, 0, 1),
+      brilho: num(ag.brilho, AG.brilho, 0, 3),
     },
     criatura: {
       escuro: hex(obj(raiz.criatura).escuro, ESTILO_PADRAO.criatura.escuro),

@@ -126,7 +126,46 @@ não existe nessa cópia; pode faltar no reflexo mesmo dentro do lago. Detalhes
 mais finos que os passos podem sumir, sobretudo no MÉDIA. Captura por software
 confere imagem e erros WebGL, não fluidez/FPS do aparelho.
 
-**Por fazer:** ondas, brilho e fluidez (A4–A6 no roadmap);
+## Ondas e trilha de brilho (A4)
+
+Lagos e rios usam três ondas pequenas, em direções e ritmos diferentes, **só
+na normal do shader**: não movem vértices, linha d'água, profundidade nem
+travessia. A mesma normal continua alimentando refração, cáusticas e R2;
+a nitidez escolhida na A3 permanece 0,8. As poças continuam no material anterior.
+
+O B2 substitui o especular simples e a cintilação espalhada nesses lagos/rios:
+facetas curtas e irregulares, animadas por dois ruídos em deriva, formam uma
+trilha alinhada ao azimute do luminar. O corte usa derivadas para alargar as
+facetas menores que um pixel na vista distante. Espuma permanece fosca.
+
+A vista é ortográfica: um plano com luz direcional e vista constante não
+localiza fisicamente uma trilha. Por isso o B2 usa um **envelope pintado**,
+em unidades de mundo, centrado no encontro do eixo óptico com a lâmina;
+o lobo especular anisotrópico usa a direção real do astro e `-uAguaCamDir`.
+É uma escolha de representação, não reflexão solar fisicamente exata;
+o brilho acompanha a vista e enfraquece quando a câmera gira contra o reflexo.
+
+[`Ceu`](../../web/src/ceu_view.ts) entrega as direções verdadeiras e forças
+separadas do sol e da lua, sem o piso/mistura de `world.sunDir`. O B2 solar
+some no horizonte; o lunar só aparece se a lua estiver acima dele e o disco
+estiver visível (lua quase nova oculta não ganha brilho do piso ambiente).
+Céu fechado e precipitação apagam a trilha, pela mesma abertura dos feixes;
+relâmpagos não a acendem. A hora dourada e as tintas já existentes dos feixes
+matizam o nascer de dourado e o pôr de avermelhado; o luar é prateado frio e
+mais fraco, conservando um pouco da cor lunar do calendário.
+
+`agua.brilho` (0–3) em [`estilo.json`](../../dados/estilo.json) multiplica só
+o B2; zero desliga. O padrão escolhido pelo operador é **0,45 (discreto)**.
+**ALTA, MÉDIA e BAIXA** mantêm o B2 por uniforms, sem
+textura, malha, cópia ou passe novo. O BAIXA continua sem cópias; o corte do R2
+e da refração por perfil continua o da A2/A3. A força compensa a composição
+por alfa dos perfis sem refração, sem clarear a espuma.
+
+Os [testes de ligação](../../web/tests/agua_brilho.test.ts) cobrem astros,
+horizonte, lua oculta, céu fechado, intensidade e perfis. Não provam movimento
+ou FPS; captura por software também não mede a fluidez real do celular.
+
+**Por fazer:** fluidez e estados (A5–A6 no roadmap);
 pântano mais comum, andar lento e neblina baixa; vegetação
 palustre F3 ([roadmap](../ROADMAP.md)). Não confundir o campo local vivo com
 uma simulação global e persistente de todas as bacias.

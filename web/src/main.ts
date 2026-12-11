@@ -1430,7 +1430,12 @@ function loop(now: number): void {
   world.waterUniforms.uTime.value = time;
   if (ceu) {
     const corCeu = scene.fog instanceof THREE.Fog ? scene.fog.color : ceu.luzCena;
-    atualizarLuzDaAgua(time, ceu.luzCena, world.sunDir, corCeu, rig.camera, ceu.corZenite);
+    // B2 reaproveita a hora dourada e suas tintas, sem outro relógio solar.
+    const horaBrilho = feixesDoHorario(ceu.elevacaoSolAgora, ESTILO.atmosfera);
+    corFeixeLua.set(ceu.tardeAgora ? ESTILO.atmosfera.feixesCorTarde : ESTILO.atmosfera.feixesCorManha)
+      .lerp(ceu.luminaresAgua.corSol, 1 - horaBrilho.dourado);
+    atualizarLuzDaAgua(time, ceu.luzCena, world.sunDir, corCeu, rig.camera, ceu.corZenite,
+      ceu.luminaresAgua, corFeixeLua);
   }
   if (world.waterUniforms.uNeblina && world.waterUniforms.uNeblinaCor) {
     world.waterUniforms.uNeblina.value = climaAgora?.neblina ?? 0;

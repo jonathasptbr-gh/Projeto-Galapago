@@ -96,7 +96,8 @@
     "absorcao": [5.5, 1.5, 0.7],
     "refracao": 1,
     "causticas": 1,
-    "reflexo_nitidez": 0.8
+    "reflexo_nitidez": 0.8,
+    "brilho": 0.45
   },
   "criatura": {
     "escuro": "#4d6569",

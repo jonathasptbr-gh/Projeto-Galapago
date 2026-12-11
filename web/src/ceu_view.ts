@@ -168,6 +168,15 @@ export class Ceu {
   private readonly dirLuaLuz = new THREE.Vector3();
   private readonly dirSolVisivel = new THREE.Vector3();
   private readonly dirLuaVisivel = new THREE.Vector3();
+  /** A4: astros reais, separados da luz com piso de elevação/mistura sol–lua. */
+  readonly luminaresAgua = {
+    sol: this.dirSolVisivel,
+    lua: this.dirLuaVisivel,
+    corSol: new THREE.Color(),
+    corLua: new THREE.Color(),
+    forcaSol: 0,
+    forcaLua: 0,
+  };
   private readonly dirLuminar = new THREE.Vector3();
   /** Cores do céu agora (o domo e o reflexo da água, A3, leem as duas). */
   readonly corZenite = new THREE.Color();
@@ -449,6 +458,12 @@ export class Ceu {
     this.tardeAgora = estado.hora > (estado.nascer + estado.porDoSol) / 2;
     this.forcaFeixes = this.forcaSolVisivel * ceuAberto;
     this.forcaFeixesLua = Math.min(1, intensidadeLua / Math.max(0.001, pal.luaMax)) * pesoLua * ceuAberto;
+    // A4: sem piso noturno nem clarão de relâmpago na trilha. O horizonte e o
+    // céu fechado apagam o brilho, mesmo que a iluminação ambiente continue.
+    this.luminaresAgua.forcaSol = this.forcaFeixes * suave(0, 3, estado.elevacaoSol);
+    this.luminaresAgua.forcaLua = this.forcaFeixesLua;
+    this.luminaresAgua.corSol.copy(this.corSol);
+    this.luminaresAgua.corLua.copy(pal.corLua);
     // Nublado = sombra fraca (difusa). `shadow.intensity` não recompila o
     // material — ligar/desligar `castShadow` dava o tranco do amanhecer.
     this.sol.shadow.intensity = pal.sombraIntensidade * (1 - suave(0.55, 0.95, nuvens));
@@ -505,6 +520,9 @@ export class Ceu {
     // Disco do luminar.
     const visivelSol = estado.elevacaoSol > -1.5 && claro > 0.02;
     const visivelLua = estado.elevacaoLua > -1.5 && estado.luzLua > 0.015;
+    // O piso de luz lunar ilumina a noite, mas não inventa um astro refletido.
+    if (!visivelSol) this.luminaresAgua.forcaSol = 0;
+    if (visivelSol || !visivelLua) this.luminaresAgua.forcaLua = 0;
     if (visivelSol) {
       this.luzeiroMat.map = this.texSol;
       this.luzeiroMat.color.copy(pal.corSol).lerp(pal.corSolNascer, 1 - suave(0, 14, elev));
