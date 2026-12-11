@@ -98,7 +98,9 @@ nas junções (2026-12-11). Diagnóstico e correção, por camada:
 Censo do contorno desenhado (3 sementes, 1.012 janelas de 16 u ao longo dos
 rios): viradas acima de 60° caíram de ~63 para 0,02 por 100 u de margem; P99
 12°. Resta, rara, alguma quina onde a beira do lago é feita pelo relevo junto
-à boca. Custo medido na amostragem de vértices: igual ou menor (38 µs contra
+à boca. No shader, o ruído que empurrava a margem (0,3 u num passo de ~1 u)
+partia a beira lisa em dentes a cada metro: virou uma ondulação larga e fraca
+(0,12 u, passo de 2,5 u), também na largura da espuma e na fase da marola. Custo medido na amostragem de vértices: igual ou menor (38 µs contra
 76 µs por vértice no mesmo roteiro); chamadas, triângulos e programas iguais.
 Muda rios e margens dos mundos já vistos.
 

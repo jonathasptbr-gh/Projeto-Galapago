@@ -699,13 +699,15 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     diffuseColor.rgb = mix(uAguaRasa, uAguaFunda, profCor);
     float n = aguaRuido(vAguaXZ * 1.1) * 0.7 + aguaRuido(vAguaXZ * 2.9) * 0.3;
 #ifdef AGUA_CONTORNO
-    // Cristalino (A1): a margem é a linha onde o plano encontra o chão; o
-    // ruído só a empurra um pouco para dentro (quebra trechos retos).
-    float dMargem = vMargemAgua - (n - 0.45) * 0.3;
+    // Cristalino (A1): a margem é a linha onde o plano encontra o chão; um
+    // ruído largo e fraco só a ondula (A5c: o de 0,3 u em passo de ~1 u, que
+    // na escada não aparecia, partia a margem lisa em dentes a cada metro).
+    float nBeira = aguaRuido(vAguaXZ * 0.4);
+    float dMargem = vMargemAgua - (nBeira - 0.5) * 0.12;
     float recorte = smoothstep(-0.02, 0.05, dMargem);
     // Espuma fina: uma linha nítida na beira e uma marola que vai e volta.
-    float linha = 1.0 - smoothstep(0.05, 0.12 + 0.06 * n, dMargem);
-    float vaivem = 0.24 + 0.05 * sin(uAguaTempo * 0.9 + n * 5.0);
+    float linha = 1.0 - smoothstep(0.05, 0.12 + 0.04 * nBeira, dMargem);
+    float vaivem = 0.24 + 0.05 * sin(uAguaTempo * 0.9 + nBeira * 5.0);
     float marolaBeira = exp(-pow((dMargem - vaivem) / 0.035, 2.0)) * 0.3;
     aguaEspumaLinha = clamp(linha + marolaBeira, 0.0, 1.0) * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);
     // Fluidez (A5): o que a água carrega ou o que bate nela vira espuma fosca,
