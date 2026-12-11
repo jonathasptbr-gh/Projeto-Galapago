@@ -49,10 +49,31 @@ uma grade de bolinhas). Ordem de desenho fixa: lagos/rios `renderOrder` 2,
 poças da simulação 3, só a face de cima. As poças da simulação continuam com a
 borda pela cobertura.
 
-O **canal reto** do rio entrando no lago não é desenho: o meandro da
-[hidrografia](../../web/src/sim/mapa/hidrografia.ts) tem envelope que zera na
-foz, então o rio chega reto. A revisão desse traçado está na etapa A5 do
-[roadmap](../ROADMAP.md#água--visual-e-fluidez).
+## Traçado da foz (A5)
+
+O antigo **canal reto** na entrada do lago vinha do traçado da
+[hidrografia](../../web/src/sim/mapa/hidrografia.ts): o envelope do meandro
+zerava na foz. Desde a A5 (aprovada pelo operador em 2026-12-11):
+
+- **Meandro até a foz:** a fase de cada harmônico recua suavemente no último
+  1,5 comprimento de onda até cruzar o zero exatamente no destino. O rio chega
+  serpenteando, com tangente contínua; perto do destino ele só se aproxima
+  (entra na água uma vez) e não vira mais que 20° por segmento. Se não couber,
+  encolhe só a amplitude de chegada; a metade de cima do rio é a mesma.
+- **Boca:** o raio do leito é guardado por ponto (`Rio.raios`) e cresce sempre;
+  nas últimas 10 células antes da margem a lâmina abre ~1,1 célula de cada
+  lado em trombeta (afluente: 0,8 em 5), sem canto reto na margem.
+- **Confluência:** o afluente chega em ângulo (≥ 30°) ao principal, com o
+  fundo dele na junção; seu nível acompanha o chão já cavado pelo vale do
+  principal (desce pelo flanco em vez de cair de uma vez no último ponto), e
+  perto do eixo do principal o corte do afluente não desce abaixo do leito
+  dele. Acabou o poço escuro na junção: antes 18 de 94 confluências passavam
+  de 0,35 u de fundo (máx. 0,77); agora o máximo é 0,35 e a mediana 0,27.
+
+Censo (4 sementes, 7×7 bacias): bocas que ainda viram antes da margem
+passaram de 74% para 84%; a virada máxima na entrada caiu de 79° para 20°.
+Cerca de 16% das bocas ainda chegam quase retas (o limite de curva reduz a
+chegada). Muda rio, leito e passagem na foz dos mundos já vistos.
 
 ## Transparência e profundidade (A2)
 

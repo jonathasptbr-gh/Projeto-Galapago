@@ -168,6 +168,78 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
     expect(aguaPodeTocarArea(Math.floor(b.lagoX / 16) * 16, Math.floor(b.lagoZ / 16) * 16, 16, 16, S)).toBe(true);
   });
 
+  it('A5 — foz: chega serpenteando, entra uma vez, sem joelho, e a boca abre sem trecho de largura constante', () => {
+    let rios = 0, curvos = 0;
+    for (const seed of [S, 42]) for (let gz = -3; gz <= 3; gz++) for (let gx = -3; gx <= 3; gx++) {
+      const b = descreverBacia(gx, gz, seed, baseJogo);
+      const principal = b.rios[0];
+      for (const r of b.rios) {
+        rios++;
+        const P = r.pontos, n = r.niveis.length - 1;
+        const dx = P[2 * n], dz = P[2 * n + 1];
+        const nome = `${seed} ${gx},${gz} ${r.afluente ? 'afluente' : 'rio'}`;
+        // Margem da água do destino: lago, ou a lâmina do principal na confluência.
+        let margem = b.raioLago * 0.93;
+        if (r.afluente) {
+          const j = Array.from({ length: principal.niveis.length }, (_, i) => i)
+            .find((i) => principal.pontos[2 * i] === dx && principal.pontos[2 * i + 1] === dz)!;
+          margem = principal.raios[j] * 0.7;
+        }
+        const d = (i: number) => Math.hypot(P[2 * i] - dx, P[2 * i + 1] - dz);
+        let k = n;
+        for (let i = 1; i <= n; i++) if (d(i) < margem) { k = i; break; }
+        // Entra uma vez: depois de chegar perto (margem + 4), só se aproxima.
+        for (let i = 1; i <= n; i++) if (d(i - 1) < margem + 4) expect(d(i), `${nome} reentra em ${i}`).toBeLessThan(d(i - 1));
+        // Sem joelho onde a boca abre (≤ 20° por segmento).
+        const giro = (i: number) => {
+          const ax = P[2 * i] - P[2 * i - 2], az = P[2 * i + 1] - P[2 * i - 1];
+          const bx = P[2 * i + 2] - P[2 * i], bz = P[2 * i + 3] - P[2 * i + 1];
+          return Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz)) * 180 / Math.PI;
+        };
+        for (let i = 1; i < n; i++) {
+          if (d(i) < margem + (r.afluente ? 5 : 10) + 4) expect(giro(i), `${nome} joelho em ${i}`).toBeLessThanOrEqual(20 + 1e-6);
+        }
+        // Largura: cresce sempre (nada constante) e abre em boca antes da margem.
+        for (let i = 1; i <= n; i++) expect(r.raios[i], `${nome} raio ${i}`).toBeGreaterThan(r.raios[i - 1]);
+        if (k > 6) expect(r.raios[k] - r.raios[k - 6], `${nome} boca`).toBeGreaterThan(r.afluente ? 0.5 : 1);
+        // O meandro não morre na boca: a linha ainda vira nos 6 pontos antes da margem.
+        if (!r.afluente) {
+          let soma = 0;
+          for (let i = Math.max(1, k - 6); i <= k; i++) soma += giro(i);
+          if (soma / Math.min(7, k) > 6) curvos++;
+        }
+      }
+    }
+    expect(rios).toBeGreaterThan(150);
+    // Censo da A5 (4 sementes, 7×7 bacias): com o envelope antigo (zero na foz)
+    // 74% das bocas viravam > 6°/ponto antes da margem; com a fase ancorada, 84%.
+    const rioLago = [S, 42].flatMap((seed) => Array.from({ length: 49 }, (_, i) =>
+      descreverBacia((i % 7) - 3, Math.floor(i / 7) - 3, seed, baseJogo).rios.filter((r) => !r.afluente).length))
+      .reduce((a, c) => a + c, 0);
+    expect(curvos / rioLago).toBeGreaterThan(0.8);
+  });
+
+  // Censo da A5 (S e 42, 7×7 bacias, ±5 células da junção): antes 18 de 94
+  // confluências passavam de 0,35 (máx. 0,77, poço sob o principal íngreme);
+  // depois, máx. 0,350 e mediana 0,265 (leito de projeto: até 0,30).
+  it('A5 — confluência sem poço: em volta da junção a água não passa de 0,36 de fundo', () => {
+    let juncoes = 0;
+    for (const seed of [S, 42]) for (let gz = -3; gz <= 3; gz++) for (let gx = -3; gx <= 3; gx++) {
+      for (const r of descreverBacia(gx, gz, seed, baseJogo).rios) {
+        if (!r.afluente) continue;
+        juncoes++;
+        const n = r.niveis.length - 1, jx = r.pontos[2 * n], jz = r.pontos[2 * n + 1];
+        for (let dz = -5; dz <= 5; dz += 0.5) for (let dx = -5; dx <= 5; dx += 0.5) {
+          const a = aguaFixaEm(jx + dx, jz + dz, seed);
+          if (!a) continue;
+          const fundo = a.nivel - alturaProcedural(jx + dx, jz + dz, seed, 'jogo');
+          expect(fundo, `${seed} ${gx},${gz} junção +${dx},${dz}`).toBeLessThan(0.36);
+        }
+      }
+    }
+    expect(juncoes).toBeGreaterThan(40);
+  });
+
   it('exibe distância, tipo e umidade hídrica local, com banhados e fundo seco', () => {
     let pantano = 0;
     for (let gz = -4; gz <= 4; gz++) for (let gx = -4; gx <= 4; gx++) {

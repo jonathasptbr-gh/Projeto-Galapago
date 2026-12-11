@@ -44,13 +44,14 @@ function soRio(mapa: MapaGerado, x: number, z: number): boolean {
  * Uma célula de RIO longe da borda e a margem seca ao lado dela; com
  * `trechoSimples`, num trecho só de rio (sem lago no raio solto).
  */
-function trechoDeRio(mapa: MapaGerado, trechoSimples = false) {
+function trechoDeRio(mapa: MapaGerado, trechoSimples = false, aceita?: (x: number, z: number) => boolean) {
   for (let z = 14; z < mapa.altura - 14; z++) {
     for (let x = 14; x < mapa.largura - 14; x++) {
       if (mapa.celulas[z][x] !== '~') continue;
       const f = aguaFixaEm(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, S);
       if (f?.tipo !== 'rio') continue;
       if (trechoSimples && !soRio(mapa, x, z)) continue;
+      if (aceita && !aceita(x, z)) continue;
       for (const [dx, dz] of VIZ) {
         const mx = x + dx, mz = z + dz;
         if (mapa.celulas[mz][mx] !== '~') return { rio: { x, y: z }, margem: { x: mx, y: mz }, nivel: f.nivel };
@@ -190,7 +191,15 @@ describe('rio interativo — o trecho em volta do selo é água da grade', () =>
 
   it('as lâminas fixa e editável compartilham nível e cobertura na costura', () => {
     const mapa = janela();
-    const { rio } = trechoDeRio(mapa, true);
+    // Um trecho cujo chunk ainda tem lâmina fixa fora do selo (há costura).
+    const { rio } = trechoDeRio(mapa, true, (x, z) => {
+      const [ax, az] = mundo(mapa, { x, y: z });
+      const s = { x: ax, z: az, ...SELO_RELEVO.cratera };
+      const { cx, cz } = chunkDeCelula(Math.floor(ax), Math.floor(az));
+      const g = geometriaAguaInterior(gerarChunkRelevo(cx, cz, S, 'jogo'), (px, pz) => pesoAguaEditavel([s], px, pz));
+      g?.dispose();
+      return g !== null;
+    });
     const [wx, wz] = mundo(mapa, rio);
     const selo = { x: wx, z: wz, ...SELO_RELEVO.cratera };
     aplicarEdicoes(mapa.relevo!, [selo]);
