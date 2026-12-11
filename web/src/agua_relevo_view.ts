@@ -774,18 +774,18 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
         float onda = exp(-faixa * faixa) * angular * vida * vida * e.w / (1.0 + raio * 0.6);
         // Derivada radial da crista: deforma refração, reflexo e cáusticas,
         // não só a cor. Limite global abaixo evita brilho grosseiro na sobreposição.
-        aguaRastroInclinacao += radial * (2.0 * faixa / largura) * onda * 0.018;
+        aguaRastroInclinacao += radial * (2.0 * faixa / largura) * onda * 0.028;
         aguaRastroPresenca = max(aguaRastroPresenca, onda);
         // Espuma fraca, fosca e transportada no mesmo referencial da emissão.
         // Limiar cresce com a idade, sem ferver num ruído fixo enquanto deriva.
         float r = aguaRuidoF(material * 7.0) * 0.6 + aguaRuidoF(material * 17.0 + 3.7) * 0.4;
         float quebra = smoothstep(0.3 + 0.35 * (1.0 - vida), 0.64 + 0.25 * (1.0 - vida), r);
-        float espumaRastro = onda * (andou ? 0.20 : 0.55) * quebra;
+        float espumaRastro = onda * (andou ? 0.48 : 0.55) * quebra;
         if (andou) {
           float s = clamp(-dot(rel, ed), 0.0, ${PASSO_EPICENTRO.toFixed(2)});
           float dl = length(rel + ed * s);
           espumaRastro = max(espumaRastro, (1.0 - smoothstep(0.08, 0.2 + idade * 0.06, dl)) *
-            e.w * vida * vida * quebra * 0.18);
+            e.w * vida * vida * quebra * 0.32);
         }
         espumaFluxo = max(espumaFluxo, espumaRastro);
       }

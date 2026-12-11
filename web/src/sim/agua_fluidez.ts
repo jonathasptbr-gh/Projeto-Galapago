@@ -193,7 +193,7 @@ export function avancarRastroAgua(h: HistoricoRastro, a: AmostraRastro): Histori
       const u = Math.min(1, d / relativa);
       epicentros.push({ x: p.x + (a.x - p.x) * u + fx * RASTRO_FRENTE_CORPO,
         z: p.z + (a.z - p.z) * u + fz * RASTRO_FRENTE_CORPO,
-        t0: p.tempo + dt * u, forca: contato.aneis * (0.25 + 0.75 * contato.esteira), tipo: 'passo', dx, dz });
+        t0: p.tempo + dt * u, forca: contato.aneis * (0.4 + 0.6 * contato.esteira), tipo: 'passo', dx, dz });
     }
     percorrido = (percorrido + relativa) % PASSO_EPICENTRO;
     if (percorrido < 1e-9 || PASSO_EPICENTRO - percorrido < 1e-9) percorrido = 0;
