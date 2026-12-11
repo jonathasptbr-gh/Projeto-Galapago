@@ -261,7 +261,14 @@ travessia ou a hidráulica.
   força 0,45 andando até 1 correndo) e um forte por ação — entrar na água, decolar,
   pousar ou começar um ataque. Cada um abre um anel de raio 0,18 + 0,65·idade
   que some em 3,6 s; a sequência forma a linha que se abre atrás e fica no
-  caminho quando ela para ou sai. Teleporte, relógio que volta e seco não
+  caminho quando ela para ou sai. O anel de passo guarda a direção do
+  movimento: é forte à frente e some na traseira (`smoothstep` do cosseno
+  entre o ponto e a direção); o de ação não tem direção e é igual em volta.
+  **Espuma no caminho:** cada passo deixa espuma fosca no trecho andado até
+  ele (cápsula de 0,16 u que alarga com a idade), recortada por um ruído preso
+  ao mundo cujo limiar sobe com a idade — a faixa se desfaz em pontos e some
+  junto com o anel. No perfil menor cada ponto enviado cobre um trecho maior
+  (`uAguaEpicentrosPasso`), então o caminho continua inteiro. Teleporte, relógio que volta e seco não
   desenham. Parada: só anéis curtos e fracos no formato do corpo (elipse
   orientada pelo olhar) e dos quatro pés (ossos `FF.*`/`FFB.*` do
   `Lobo.glb`; sem eles, a pegada da elipse), e uma onda larga muito sutil e

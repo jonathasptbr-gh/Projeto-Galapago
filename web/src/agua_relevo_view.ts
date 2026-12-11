@@ -29,7 +29,7 @@ import { RESOLUCAO_RELEVO, aguaFixaEm } from './sim/mapa/relevo';
 import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
 import { ESTILO_PADRAO, type EstiloAgua } from './estilo';
 import type { FluidezAgua, ModoReflexo } from './qualidade';
-import { MAX_EPICENTROS_AGUA, VIDA_EPICENTRO, selecionarEpicentros, type EpicentroAgua, type ObstaculoAgua } from './sim/agua_fluidez';
+import { MAX_EPICENTROS_AGUA, PASSO_EPICENTRO, VIDA_EPICENTRO, selecionarEpicentros, type EpicentroAgua, type ObstaculoAgua } from './sim/agua_fluidez';
 
 /** Profundidade abaixo da qual a célula conta como seca para o desenho. */
 export const LIMIAR_POCA = 0.002;
@@ -115,6 +115,10 @@ const luzAgua = {
   uAguaCriaturaDir: { value: new THREE.Vector2(0, 1) },
   uAguaEpicentros: { value: Array.from({ length: MAX_EPICENTROS_AGUA }, () => new THREE.Vector4()) },
   uAguaEpicentrosN: { value: 0 },
+  // Direção do passo (0, 0 = ação, anel igual) e o trecho de caminho que cada
+  // epicentro enviado cobre (o perfil menor manda menos pontos, mais espaçados).
+  uAguaEpicentrosDir: { value: Array.from({ length: MAX_EPICENTROS_AGUA }, () => new THREE.Vector2()) },
+  uAguaEpicentrosPasso: { value: PASSO_EPICENTRO },
   // Patas (x, z) da criatura, duas por vec4: o contato parado tem a forma delas.
   uAguaPatas: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   uAguaObst: { value: Array.from({ length: MAX_OBSTACULOS_AGUA }, () => new THREE.Vector3()) },
@@ -186,7 +190,11 @@ export function atualizarFluidezAgua(f: FluidezQuadro): void {
   for (let i = 0; i < ondas.length; i++) {
     const e = ondas[i];
     luzAgua.uAguaEpicentros.value[i].set(e.x, e.z, e.t0, e.forca * (e.tipo === 'acao' ? 1 : 0.8));
+    luzAgua.uAguaEpicentrosDir.value[i].set(e.dx, e.dz);
   }
+  const todos = f.epicentros?.length ?? 0;
+  luzAgua.uAguaEpicentrosPasso.value = PASSO_EPICENTRO *
+    (ondas.length > 1 ? (todos - 1) / (ondas.length - 1) : 1);
   const n = Math.min(obstaculosPerfil, f.obstaculos.length);
   for (let i = 0; i < n; i++) luzAgua.uAguaObst.value[i].set(f.obstaculos[i].x, f.obstaculos[i].z, f.obstaculos[i].raio);
   luzAgua.uAguaObstN.value = n;
@@ -466,6 +474,8 @@ uniform vec4 uAguaCriatura;
 uniform vec2 uAguaCriaturaDir;
 uniform vec4 uAguaEpicentros[${MAX_EPICENTROS_AGUA}];
 uniform float uAguaEpicentrosN;
+uniform vec2 uAguaEpicentrosDir[${MAX_EPICENTROS_AGUA}];
+uniform float uAguaEpicentrosPasso;
 uniform vec4 uAguaPatas[2];
 uniform vec3 uAguaObst[${MAX_OBSTACULOS_AGUA}];
 uniform float uAguaObstN;
@@ -732,6 +742,10 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
       }
       // A5b: a onda cresce a partir do ponto e hora do contato, nunca da
       // posição atual. A sequência abre o rastro mesmo depois de parar/sair.
+      // Passo: o anel é forte à frente (sentido do movimento) e some atrás;
+      // ação (pulo, pouso, ataque, entrada): anel igual em volta. A espuma
+      // fica no trecho de caminho de cada passo e se desfaz com a idade.
+      float espCaminho = 0.0, espVida = 0.0;
       for (int k = 0; k < ${MAX_EPICENTROS_AGUA}; k++) {
         if (float(k) >= uAguaEpicentrosN) break;
         vec4 e = uAguaEpicentros[k];
@@ -742,7 +756,26 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
         float faixa = (d - raio) / (0.07 + 0.02 * idade);
         float vida = 1.0 - idade / ${VIDA_EPICENTRO.toFixed(1)};
         float onda = exp(-faixa * faixa) * vida * vida / (1.0 + raio * 0.6);
+        vec2 ed = uAguaEpicentrosDir[k];
+        vec2 rel = vAguaXZ - e.xy;
+        if (dot(ed, ed) > 0.25) {
+          float frente = dot(rel, ed) / max(d, 1e-3);
+          onda *= smoothstep(-0.85, 0.9, frente) * 1.2;
+          // Espuma: cápsula do trecho andado até este ponto, que alarga e se apaga.
+          float s = clamp(-dot(rel, ed), 0.0, uAguaEpicentrosPasso);
+          float dl = length(rel + ed * s);
+          float larg = 0.16 + 0.1 * idade;
+          float m = (1.0 - smoothstep(larg * 0.5, larg, dl)) * e.w;
+          if (m * vida > espCaminho * espVida) { espCaminho = m; espVida = vida; }
+        }
         espumaFluxo = max(espumaFluxo, onda * e.w * 1.1);
+      }
+      if (espCaminho > 0.0) {
+        // Ruído preso ao mundo: com a idade o limiar sobe e a espuma vira pontos.
+        float r = 0.6 * aguaRuidoF(vAguaXZ * 7.0) + 0.4 * aguaRuidoF(vAguaXZ * 17.0 + 3.7);
+        float limiar = 0.3 + 0.45 * (1.0 - espVida);
+        float esp = smoothstep(limiar, limiar + 0.18, r) * espCaminho * espVida;
+        espumaFluxo = max(espumaFluxo, esp * 0.85);
       }
       if (uAguaCriatura.z > 0.0) {
         // Parado: anéis curtos no formato do corpo (elipse orientada) e das

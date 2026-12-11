@@ -138,6 +138,8 @@ export const PASSO_EPICENTRO = 0.35;
 export interface EpicentroAgua {
   x: number; z: number; t0: number; forca: number;
   tipo: 'passo' | 'acao';
+  /** Direção do movimento (unitária) no passo; (0, 0) na ação: anel igual em volta. */
+  dx: number; dz: number;
 }
 export interface AmostraRastro {
   x: number; z: number; tempo: number; profundidade: number; velocidade: number;
@@ -167,17 +169,18 @@ export function avancarRastroAgua(h: HistoricoRastro, a: AmostraRastro): Histori
   const salto = p !== null && distancia > Math.max(2, (a.tempo - p.tempo) * 8);
   if (!molhado || !eraMolhado || voltou || salto) percorrido = 0;
   else if (p && distancia > 0 && a.tempo > p.tempo) {
+    const dx = (a.x - p.x) / distancia, dz = (a.z - p.z) / distancia;
     for (let d = PASSO_EPICENTRO - percorrido; d <= distancia + 1e-9; d += PASSO_EPICENTRO) {
       const u = Math.min(1, d / distancia);
       epicentros.push({ x: p.x + (a.x - p.x) * u, z: p.z + (a.z - p.z) * u,
         // Andando já marca (piso 0,45); correndo, cheio. O forte fica no rastro.
-        t0: p.tempo + (a.tempo - p.tempo) * u, forca: contato.aneis * (0.45 + 0.55 * contato.esteira), tipo: 'passo' });
+        t0: p.tempo + (a.tempo - p.tempo) * u, forca: contato.aneis * (0.45 + 0.55 * contato.esteira), tipo: 'passo', dx, dz });
     }
     percorrido = (percorrido + distancia) % PASSO_EPICENTRO;
     if (percorrido < 1e-9 || PASSO_EPICENTRO - percorrido < 1e-9) percorrido = 0;
   }
   if (molhado && !voltou && !salto && (a.acao || (p !== null && !eraMolhado))) {
-    epicentros.push({ x: a.x, z: a.z, t0: a.tempo, forca: contato.aneis, tipo: 'acao' });
+    epicentros.push({ x: a.x, z: a.z, t0: a.tempo, forca: contato.aneis, tipo: 'acao', dx: 0, dz: 0 });
   }
   return { epicentros: epicentros.slice(-MAX_EPICENTROS_AGUA), anterior: { ...a }, percorrido };
 }

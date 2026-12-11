@@ -33,6 +33,15 @@ describe('água A5b — epicentros presos ao mapa', () => {
     });
   });
 
+  it('passo leva a direção do movimento; ação fica igual em volta', () => {
+    const h = andar([molhada(0, 0), molhada(0.3, 0.5), molhada(0.6, 1.0)].map((a) => ({ ...a, z: a.x })));
+    const passo = h.epicentros.find((e) => e.tipo === 'passo')!;
+    expect(passo.dx).toBeCloseTo(Math.SQRT1_2, 6);
+    expect(passo.dz).toBeCloseTo(Math.SQRT1_2, 6);
+    const pulo = andar([molhada(0, 0, { velocidade: 0 }), molhada(0, 0.1, { velocidade: 0, acao: true })]);
+    expect(pulo.epicentros[0]).toMatchObject({ dx: 0, dz: 0 });
+  });
+
   it('o epicentro não acompanha o animal e expira pela idade', () => {
     let h = andar([molhada(0, 0), molhada(0.7, 0.7)]);
     const antes = h.epicentros.map((e) => ({ ...e }));

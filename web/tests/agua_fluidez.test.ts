@@ -173,6 +173,10 @@ describe('água A5 — fluidez no desenho e nos perfis', () => {
     // A5b: anéis de rastro nascem de epicentros fixos (posição e hora), não do corpo.
     expect(f).toContain(`uniform vec4 uAguaEpicentros[${MAX_EPICENTROS_AGUA}];`);
     expect(f).toContain('float idade = uAguaTempo - e.z;');
+    // Anel orientado pelo passo e espuma no caminho (A5b, revisão).
+    expect(f).toContain(`uniform vec2 uAguaEpicentrosDir[${MAX_EPICENTROS_AGUA}];`);
+    expect(f).toContain('smoothstep(-0.85, 0.9, frente)');
+    expect(f).toContain('espCaminho');
     expect(f).not.toContain('step(0.01, vel)');
     for (const u of ['uAguaChuva', 'uAguaChuvaCamadas', 'uAguaMarolas', 'uAguaCriatura', 'uAguaObstN', 'uAguaEpicentros', 'uAguaEpicentrosN']) {
       expect(shader.uniforms).toHaveProperty(u);
