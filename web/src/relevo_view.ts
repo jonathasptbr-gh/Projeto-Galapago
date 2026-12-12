@@ -351,7 +351,50 @@ export function criarMaterialRelevo(
   };
   const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
   mat.customProgramCacheKey = () => `${chaveAnterior}|relevo`;
+
+  // Sem neve nem lama em lugar nenhum da janela, a casca descarta TODO pixel
+  // (sobre o terreno inteiro, uma camada a mais com discard). O `chao_view`
+  // chama isto a cada subida do splat; o material só sai da lista depois de
+  // compilado uma vez, para a primeira neve não esperar um programa novo.
+  let compilado = false;
+  const compilar = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    compilado = true;
+    compilar.call(mat, shader, renderer);
+  };
+  const atualizarCasca = (textura: Uint8Array): void => {
+    mat.visible = !compilado || cascaPodeAparecer(textura, bordaN, bordaL, BORDA_RUIDO);
+  };
+  mat.userData.atualizarCasca = atualizarCasca;
   return mat;
+}
+
+/**
+ * A casca pode pintar algum pixel? O fragmento descarta quando
+ * `cobreN + cobreL < 0,02`; cada termo cresce com R (neve) e G (umidade) e o
+ * ruído do detalhe só empurra a borda em ±`ruido`. Com o MAIOR byte da
+ * textura (+1 de folga; filtro linear e mipmap não passam do maior valor) e o
+ * ruído mais favorável, se nem assim a soma chega ao limiar, nenhum pixel passa.
+ */
+export function cascaPodeAparecer(
+  textura: Uint8Array,
+  bordaN: readonly [number, number],
+  bordaL: readonly [number, number],
+  ruido: number
+): boolean {
+  let rMax = 0;
+  let gMax = 0;
+  for (let p = 0; p < textura.length; p += 4) {
+    if (textura[p] > rMax) rMax = textura[p];
+    if (textura[p + 1] > gMax) gMax = textura[p + 1];
+  }
+  const passo = (a: number, b: number, x: number): number => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const n = passo(bordaN[0] - ruido, bordaN[1] - ruido, (rMax + 1) / 255);
+  const l = passo(bordaL[0] - ruido, bordaL[1] - ruido, (gMax + 1) / 255);
+  return n + l >= 0.02 - 1e-3;
 }
 
 /**

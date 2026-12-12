@@ -455,4 +455,22 @@ describe('sujeira', () => {
     expect(s.consumirSujo()).toBe(true);
     expect(s.consumirSujo()).toBe(false);
   });
+
+  it('marca só quando um BYTE da textura muda (a GPU não recebe floats)', () => {
+    const s = new Superficie(config(), mapa());
+    s.passo(3600, clima({ temperatura: 0, neve: 1, chuva: 0.5 }), 3);
+    s.consumirSujo();
+    // Passos curtos: os floats andam (secagem, serapilheira), os bytes quase nunca.
+    let semByte = 0;
+    const c = centroTexel(2, 2);
+    for (let i = 0; i < 20; i++) {
+      const antes = s.textura.slice();
+      const flutuante = s.amostrar(c.x, c.z);
+      s.passo(0.05, clima({ temperatura: 10 }), 3);
+      const mudouByte = s.textura.some((v, k) => v !== antes[k]);
+      expect(s.consumirSujo()).toBe(mudouByte);
+      if (!mudouByte && JSON.stringify(s.amostrar(c.x, c.z)) !== JSON.stringify(flutuante)) semByte++;
+    }
+    expect(semByte).toBeGreaterThan(0);
+  });
 });

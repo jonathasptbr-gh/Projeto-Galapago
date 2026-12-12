@@ -165,6 +165,8 @@ export class Ceu {
   private readonly domo: THREE.Mesh;
   private readonly domoMat: THREE.ShaderMaterial;
   private readonly estrelas: THREE.Points;
+  /** Já desenhadas uma vez (programa compilado): dá para escondê-las de dia sem tranco ao anoitecer. */
+  private estrelasCompiladas = false;
   private readonly estrelaMat: THREE.PointsMaterial;
   private readonly luzeiro: THREE.Sprite;
   private readonly luzeiroMat: THREE.SpriteMaterial;
@@ -271,6 +273,10 @@ export class Ceu {
         void main() {
           vDir = normalize(position);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          // No fundo da profundidade (como o fundo do próprio three): o domo é
+          // pintado DEPOIS dos opacos e o teste de profundidade descarta cedo
+          // todo pixel que o chão, a mata ou a criatura já cobriram.
+          gl_Position.z = gl_Position.w;
         }
       `,
       fragmentShader: `
@@ -305,13 +311,17 @@ export class Ceu {
       `,
       side: THREE.BackSide,
       depthWrite: false,
-      depthTest: false,
+      // Teste ligado + último dos opacos (renderOrder alto): antes o céu era o
+      // primeiro, sem teste, e pagava o shader na tela inteira para o terreno
+      // cobri-lo quase todo. Onde nada foi desenhado a profundidade é a limpa
+      // (1) e o céu passa igual; o alfa recortado da grama não grava fundo.
+      depthTest: true,
       fog: false,
     });
     this.domoMat.name = 'ceu_domo';
     this.domo = new THREE.Mesh(new THREE.SphereGeometry(120, 24, 12), this.domoMat);
     this.domo.name = 'ceu_domo';
-    this.domo.renderOrder = -100;
+    this.domo.renderOrder = 1e6;
     this.domo.frustumCulled = false;
     scene.add(this.domo);
 
@@ -347,6 +357,9 @@ export class Ceu {
     this.estrelas.name = 'ceu_estrelas';
     this.estrelas.renderOrder = -90;
     this.estrelas.frustumCulled = false;
+    this.estrelas.onAfterRender = () => {
+      this.estrelasCompiladas = true;
+    };
     scene.add(this.estrelas);
 
     this.luzeiroMat = new THREE.SpriteMaterial({
@@ -558,6 +571,8 @@ export class Ceu {
     this.domo.position.copy(focus);
     this.estrelas.position.copy(focus);
     this.estrelaMat.opacity = (1 - claro) * (1 - claro) * 0.95 * (1 - nuvens);
+    // Opacidade 0 não pinta nada: de dia as estrelas saem da lista de desenho.
+    this.estrelas.visible = this.estrelaMat.opacity > 0 || !this.estrelasCompiladas;
 
     // Sombra acompanha o foco (o `main` também chama, é barato e idempotente).
     this.aux.copy(focus);

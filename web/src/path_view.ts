@@ -39,6 +39,8 @@ export class PathView {
   readonly dots: THREE.InstancedMesh;
   readonly marker: THREE.Group;
   private readonly dummy = new THREE.Object3D();
+  /** Ponto reaproveitado da amostragem (o `local` só lê x/y). */
+  private readonly ponto: Vec2 = { x: 0, y: 0 };
   private readonly last: THREE.Vector3 = new THREE.Vector3();
 
   constructor(scene: THREE.Scene) {
@@ -104,10 +106,31 @@ export class PathView {
     // Amostra SEMPRE a partir do início do traço, em passos fixos. O trecho
     // andado é escondido, mas os pontos restantes NÃO mudam de lugar: se a
     // amostragem começasse em `tracoT`, todos deslizariam como uma cobra.
+    // Percorre o traço UMA vez, com o segmento avançando junto com `s` (antes
+    // cada ponto refazia a soma desde o começo: pontos × segmentos por quadro).
+    // Mesma conta do `pontoEm` acima (mesmo acúmulo, mesma ordem): o
+    // resultado é idêntico, só não recomeça do zero a cada ponto.
+    let i = 0;
+    let acc = 0;
     for (let s = 0; s <= total && n < MAX_DOTS; s += STEP) {
       if (s < tracoT - 0.001) continue;
-      const q = pontoEm(traco, s);
-      if (!q) break;
+      let q: Vec2 = traco[traco.length - 1];
+      if (s <= 0) q = traco[0];
+      else {
+        for (; i < traco.length - 1; i++) {
+          const a = traco[i];
+          const b = traco[i + 1];
+          const d = Math.hypot(b.x - a.x, b.y - a.y);
+          if (acc + d >= s) {
+            const t = d < 1e-6 ? 0 : (s - acc) / d;
+            this.ponto.x = a.x + (b.x - a.x) * t;
+            this.ponto.y = a.y + (b.y - a.y) * t;
+            q = this.ponto;
+            break;
+          }
+          acc += d;
+        }
+      }
       const l = local(q);
       this.dummy.position.set(l.x, 0.09 + emAltura(l), l.z);
       this.dummy.rotation.set(0, 0, 0);

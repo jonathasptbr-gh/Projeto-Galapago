@@ -821,6 +821,9 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
         // No rio, a espuma do obstáculo escorre corrente abaixo.
         rel -= dirF * max(dot(rel, dirF), 0.0) * 0.65 * rio * clamp(vel, 0.0, 1.0);
         float d = length(rel) - o.z;
+        // Além de 0,9 u os dois termos já dão 0 (anel fora do alcance; o exp
+        // fica abaixo do menor float): pula o resto.
+        if (d > 0.9) continue;
         float contato = exp(-(d / 0.05) * (d / 0.05));
         espumaFluxo = max(espumaFluxo, max(contato * 0.75, aguaAneisContato(d, uAguaTempo, 1.6, 0.9) * 0.45));
       }

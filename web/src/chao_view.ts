@@ -44,6 +44,8 @@ export interface Chao {
   readonly uniforms: ChaoUniforms;
   /** Sobe o splat quando a sim sujou e atualiza a tinta da estação. */
   atualizar(s: Superficie, clima: EstadoClima | null, estacao: number): void;
+  /** Chamado com os bytes do splat a cada subida (a casca de relevo se esconde sem neve/lama). */
+  aoSubirSplat(fn: (textura: Uint8Array) => void): void;
 }
 
 /** Configuração de desenho já validada (todos os campos presentes). */
@@ -378,7 +380,10 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
 
       // E5 (estilo_chao.ts): manchas quente/fria largas e clareiras de terra.
       float quenteChao = estiloQuente(vChaoXZ);
-      float terraChao = estiloTerra(vChaoXZ) * grama * faceUp * uChaoTerraForca;
+      // O ruído da clareira só roda onde o peso dela não é zero (fora do gramado,
+      // encosta íngreme ou força 0 o produto já seria 0).
+      float pesoTerra = grama * faceUp * uChaoTerraForca;
+      float terraChao = pesoTerra > 0.0 ? estiloTerra(vChaoXZ) * pesoTerra : 0.0;
 
       // 1) Detalhe: grão de vegetação multiplicando a cor do vértice; só
       //    \`uChaoGrao\` dele fica (chão pintado, não granulado).
@@ -496,8 +501,10 @@ export function criarChao(mat: THREE.Material, cfg: unknown, _nuvens?: NuvensUni
       splat = texturaSplat(s);
       fonte = s.textura;
       uniforms.tSplat.value = splat;
+      for (const fn of ouvintes) fn(s.textura);
     } else if (s.consumirSujo()) {
       splat.needsUpdate = true;
+      for (const fn of ouvintes) fn(s.textura);
     }
 
     // O tamanho em unidades de mundo vem da própria grade (largura/altura de
@@ -517,5 +524,6 @@ export function criarChao(mat: THREE.Material, cfg: unknown, _nuvens?: NuvensUni
     // poeira de verão) sem quebrar o contrato.
   };
 
-  return { uniforms, atualizar };
+  const ouvintes: Array<(textura: Uint8Array) => void> = [];
+  return { uniforms, atualizar, aoSubirSplat: (fn) => ouvintes.push(fn) };
 }

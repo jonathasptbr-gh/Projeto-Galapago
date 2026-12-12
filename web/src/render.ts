@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { EstiloAtmosfera, EstiloPos } from './estilo';
 import type { NuvensUniforms } from './nuvens';
 import type { FundoAgua } from './agua_relevo_view';
+import { ligarSombraSoDaTela } from './sombra_tela';
 
 /** O que o passe do estilo lê a cada quadro (`main.ts` reutiliza o objeto). */
 export interface QuadroEstilo {
@@ -179,6 +180,7 @@ export class Pipeline {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.info.autoReset = false;
+    ligarSombraSoDaTela(this.renderer);
 
     this.uniforms = {
       tScene: { value: null },
@@ -364,11 +366,15 @@ export class Pipeline {
           if (uNevoaForca > 0.0 && dCru < 0.9999) {
             vec3 pm = pontoMundo(vUv, prof);
             float dentro = max(0.0, uNevoaTopo - pm.y) / max(0.2, -uCamDir.y);
-            float nevoa = 1.0 - exp(-uNevoaDens * dentro);
-            vec2 pn = pm.xz * uNevoaEscala + uTempo * vec2(0.021, 0.013);
-            float n = ruido(pn) * 0.7 + ruido(pn * 2.7 + 3.1) * 0.3;
-            float mancha = mix(1.0 - uNevoaVar, 1.0, smoothstep(0.3, 0.75, n));
-            col = mix(col, uNevoaCor, nevoa * mancha * uNevoaForca);
+            // Acima do topo da névoa ela é zero e o mix não muda nada: o ruído
+            // (o trecho caro) só roda onde há névoa de fato.
+            if (dentro > 0.0) {
+              float nevoa = 1.0 - exp(-uNevoaDens * dentro);
+              vec2 pn = pm.xz * uNevoaEscala + uTempo * vec2(0.021, 0.013);
+              float n = ruido(pn) * 0.7 + ruido(pn * 2.7 + 3.1) * 0.3;
+              float mancha = mix(1.0 - uNevoaVar, 1.0, smoothstep(0.3, 0.75, n));
+              col = mix(col, uNevoaCor, nevoa * mancha * uNevoaForca);
+            }
           }
           vec2 p = (vUv - 0.5) * vec2(uAspecto, 1.0);
           float lado = smoothstep(-0.25, 0.85, dot(p, uLadoDir));

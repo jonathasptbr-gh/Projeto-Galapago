@@ -905,6 +905,8 @@ export async function construirCenaJanela(
   // de instância (flora/grama/POIs) e a textura do mar. Sem isto cada shift
   // criava material novo e o programa era recompilado na troca.
   const materialRelevo = criarMaterialRelevo(chao.uniforms, superficieJson, nuvens);
+  const atualizarCasca = materialRelevo.userData.atualizarCasca as ((t: Uint8Array) => void) | undefined;
+  if (atualizarCasca) chao.aoSubirSplat(atualizarCasca);
   const geoPois = new THREE.CircleGeometry(1, 14);
   geoPois.rotateX(-Math.PI / 2);
   const matPois = new THREE.MeshLambertMaterial({
@@ -996,6 +998,13 @@ export async function construirCenaJanela(
   const trocasVivas = new Set<(velho: ChunkCena, novo: ChunkCena) => void>();
 
   const chaveDe = (cx: number, cz: number): string => `${cx},${cz}`;
+  const congelarMatrizes = (raiz: THREE.Object3D): void => {
+    raiz.traverse((o) => {
+      if (!o.matrixAutoUpdate) return;
+      o.updateMatrix();
+      o.matrixAutoUpdate = false;
+    });
+  };
 
   /** Um chunk: terreno + casca, flora, grama e POIs, montados em etapas. */
   const criarChunk = (
@@ -1178,6 +1187,10 @@ export async function construirCenaJanela(
         const job = jobs[feitos];
         feitos++;
         job();
+        // Nada dentro de um chunk se move depois de montado (vento, neve, fogo
+        // e oclusão mexem em shader/instâncias, não no objeto): a matriz é
+        // feita uma vez e o three deixa de recompor centenas delas por quadro.
+        congelarMatrizes(grupoChunk);
         return feitos >= jobs.length;
       },
       passosDescarte(): Array<() => void> {

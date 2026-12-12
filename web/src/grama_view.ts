@@ -860,6 +860,15 @@ export function criarSistemaGrama(
   const matFlor = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   matFlor.name = 'flor';
   patch(matFlor, FLOR_VERTICE_DECL, FLOR_VERTICE_CODIGO, FLOR_FRAGMENTO_DECL, FLOR_FRAGMENTO_CODIGO, 'flor');
+  // Fora da primavera a flor colapsa num ponto (uFlor = 0) e não pinta nada:
+  // o material sai da lista de desenho — mas só depois de compilado uma vez,
+  // para a primavera não chegar com um programa novo a montar.
+  let florCompilada = false;
+  const compilarFlor = matFlor.onBeforeCompile;
+  matFlor.onBeforeCompile = (shader, renderer) => {
+    florCompilada = true;
+    compilarFlor.call(matFlor, shader, renderer);
+  };
 
   // Geometrias fixas: a lâmina/curva não depende da janela, só das matrizes.
   const geoCartoes = geometriaCartao();
@@ -907,7 +916,9 @@ export function criarSistemaGrama(
         const fim = cortes[b + 1];
         if (fim <= inicio) continue;
         const n = fim - inicio;
-        const malha = new THREE.InstancedMesh(geo, mat, n);
+        // Nasce com 0: o construtor com n alocaria n matrizes identidade (e as
+        // escreveria uma a uma) só para trocá-las pela vista abaixo.
+        const malha = new THREE.InstancedMesh(geo, mat, 0);
         malha.count = n;
         malha.name = `${nome}:${b}`;
         malha.castShadow = false;
@@ -977,6 +988,7 @@ export function criarSistemaGrama(
     // mentira. Fora disso o `uFlor` zera e o triângulo colapsa.
     const neveAgora = clima && Number.isFinite(clima.neve) ? Math.max(0, clima.neve) : 0;
     uniforms.uFlor.value = est === 0 && neveAgora < 0.15 ? 1 : 0;
+    matFlor.visible = uniforms.uFlor.value === 1 || !florCompilada;
   };
 
   const criar = (campos: CamposGrama, lote: LoteGrama, aplicarNoChao = true): Grama => {

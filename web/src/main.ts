@@ -4,6 +4,7 @@ import { Hud } from './hud';
 import { Overlays } from './overlays';
 import { PathView, comprimentoTraco, pontoEm } from './path_view';
 import { Pipeline, type QuadroEstilo } from './render';
+import { definirSombraSoDaTela } from './sombra_tela';
 import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
@@ -97,8 +98,8 @@ import { PERFIS, ROTULO_QUALIDADE, proximaQualidade, qualidadeInicial, type Nome
 
 const FIXED = 1 / 60;
 const PX = PX_CELULA;
-// Passo da superfície do chão (o mesmo 0,1 s do plano de clima).
-const PASSO_SUPERFICIE = 0.1;
+// Cadência da superfície do chão em segundos REAIS: um passo agregado por vez.
+const CADENCIA_SUPERFICIE = 1 / 30;
 // Distância andada entre dois carimbos de pisada (unidades de mundo). O disco
 // tem raio 0,26 (JSON): 0,30 ainda sobrepõe os carimbos, mas cada um é pequeno
 // o bastante para a pegada ficar DISCRETA em vez de virar uma mancha larga.
@@ -185,6 +186,7 @@ let aguaAcc = 0;
 let passoChuva = 0;
 let superficie: Superficie | null = null;
 let superficieAcc = 0;
+let superficieReal = 0;
 /**
  * FOGO de grade (P27, 2026-12-04): a grade da janela, o desenho de teste e o
  * estado das habilidades de TESTE (corrida → rastro de fogo, pulo → vento).
@@ -1472,19 +1474,17 @@ function loop(now: number): void {
     );
     if (superficie) {
       // A superfície anda em SEGUNDOS DE JOGO (o `fator` e o acelerador já
-      // entram aqui, como no relógio). Passo fixo de 0,1 s com teto de 3 por
-      // quadro; o que sobra vira UM passo agregado, senão em 1× o chão andaria
-      // a 30% do tempo e em 1000× quase parado.
+      // entram aqui, como no relógio), num passo AGREGADO só, a cada 1/30 s
+      // real: o tempo todo entra (nada se perde em 1× nem em 1000×). Antes eram
+      // 3 passos de 0,1 s + o resto a cada quadro — 4 varreduras da grade
+      // inteira por quadro, o maior custo de CPU do laço; neve, umidade e
+      // serapilheira mudam em horas de jogo e a pisada é imediata (abaixo).
       superficieAcc += dt * tempo.fator * tempo.velocidade;
-      let passos = 0;
-      while (superficieAcc >= PASSO_SUPERFICIE && passos < 3) {
-        superficie.passo(PASSO_SUPERFICIE, climaAgora, et.estacao);
-        superficieAcc -= PASSO_SUPERFICIE;
-        passos++;
-      }
-      if (superficieAcc > 0) {
+      superficieReal += dt;
+      if (superficieReal >= CADENCIA_SUPERFICIE && superficieAcc > 0) {
         superficie.passo(superficieAcc, climaAgora, et.estacao);
         superficieAcc = 0;
+        superficieReal = 0;
       }
       // Pisada: carimba a cada 0,30 unidade andada na superfície (o raio do
       // disco é 0,26, então os carimbos se sobrepõem de propósito: o rastro
@@ -1780,6 +1780,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   coordenador?.iniciarPrefetch();
   (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = {
     pipeline,
+    // Conferência da otimização da sombra: compara o quadro com e sem o corte.
+    sombraSoDaTela: definirSombraSoDaTela,
     corpo,
     world,
     rig,

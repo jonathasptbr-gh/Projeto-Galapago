@@ -22,6 +22,7 @@ de jogo em [`dados/`](../../dados/) têm cópias em
 | [`estilo.ts`](../../web/src/estilo.ts), [`estilo_chao.ts`](../../web/src/estilo_chao.ts), [`criatura_estilo.ts`](../../web/src/criatura_estilo.ts), [`qualidade.ts`](../../web/src/qualidade.ts) | paleta e passe do visual, chão pintado, pelo do lobo, perfis ALTA/MÉDIA/BAIXA ([arte](arte.md)) |
 | `*_view.ts`, [`nuvens.ts`](../../web/src/nuvens.ts), [`grama_textura.ts`](../../web/src/grama_textura.ts) | desenho de cada sistema; o guia do sistema aponta o seu |
 | [`metrica_quadros.ts`](../../web/src/metrica_quadros.ts), [`metrica_streaming.ts`](../../web/src/metrica_streaming.ts) | medições do `?debug=1` |
+| [`sombra_tela.ts`](../../web/src/sombra_tela.ts) | mapa de sombra só com o que pode sombrear a tela |
 
 Na simulação, além dos sistemas de cada guia: [`rng.ts`](../../web/src/sim/rng.ts)
 (sorteio determinístico), [`vec.ts`](../../web/src/sim/vec.ts) e
@@ -83,6 +84,26 @@ demanda em `~/.cache/galapago-captura`. Sem `gcc` ou fora do Linux o shim não �
 aplicado (`GALAPAGO_SEM_SHIM=1` também desliga) e a captura tende a falhar no
 proot; em máquina com GPU real não é necessário.
 
+
+## Trabalho que o quadro não faz
+
+Regra das otimizações: a imagem e as mecânicas ficam iguais; sai só trabalho
+que não aparece. Conferido desenhando o mesmo quadro com e sem a mudança
+(comparação byte a byte) onde dá.
+
+- **Sombra:** objeto cuja sombra não alcança o volume da câmera (varrido no
+  sentido da luz, com 3 u de folga para o filtro e os feixes) fica fora do mapa
+  de sombra daquele quadro — cerca de metade dos desenhos da sombra.
+- **Céu:** o domo é o último dos opacos, preso ao fundo da profundidade; só
+  pinta onde nada foi desenhado.
+- **Escondidos quando não pintam nada:** estrelas de dia, flores fora da
+  primavera, casca de relevo sem neve nem lama na janela (depois de compiladas
+  uma vez, para não travar quando voltam).
+- **Chão vivo:** a superfície anda num passo agregado a cada 1/30 s real (antes,
+  4 varreduras da grade por quadro), e a textura só sobe quando um byte muda.
+- **Cena e shaders:** matrizes dos chunks montadas uma vez; névoa, clareira de
+  terra e espuma de obstáculo só calculam ruído onde o resultado não é zero;
+  cores do terreno lidas uma vez por símbolo; rota pontilhada percorrida uma vez.
 
 ## PWA e publicação
 

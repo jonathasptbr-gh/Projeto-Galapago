@@ -424,8 +424,10 @@ export class Superficie {
         this.umidade[k] = gf;
         this.serapilheira[k] = bf;
         this.pegada[k] = af;
-        this.escreverTexel(k);
-        this.sujo = true;
+        // Sujo só quando um BYTE da textura muda: a secagem e a serapilheira
+        // mexem nos floats de quase todo texel a cada passo, mas a GPU só vê os
+        // bytes — antes a textura subia (com mipmaps) a cada quadro à toa.
+        if (this.escreverTexel(k)) this.sujo = true;
       }
     }
   }
@@ -477,12 +479,11 @@ export class Superficie {
           this.neve[k] = r;
           this.umidade[k] = g;
           this.pegada[k] = a;
-          this.escreverTexel(k);
+          if (this.escreverTexel(k)) this.sujo = true;
           mudou = true;
         }
       }
     }
-    if (mudou) this.sujo = true;
     return mudou;
   }
 
@@ -568,13 +569,19 @@ export class Superficie {
     return 0;
   }
 
-  /** Escreve os quatro canais do texel `k` na textura RGBA. */
-  private escreverTexel(k: number): void {
+  /** Escreve os quatro canais do texel `k` na textura RGBA; `true` se algum byte mudou. */
+  private escreverTexel(k: number): boolean {
     const t = this.textura;
     const p = k * 4;
-    t[p] = Math.round(clamp01(this.neve[k]) * 255);
-    t[p + 1] = Math.round(clamp01(this.umidade[k]) * 255);
-    t[p + 2] = Math.round(clamp01(this.serapilheira[k]) * 255);
-    t[p + 3] = Math.round(clamp01(this.pegada[k]) * 255);
+    const r = Math.round(clamp01(this.neve[k]) * 255);
+    const g = Math.round(clamp01(this.umidade[k]) * 255);
+    const b = Math.round(clamp01(this.serapilheira[k]) * 255);
+    const a = Math.round(clamp01(this.pegada[k]) * 255);
+    if (t[p] === r && t[p + 1] === g && t[p + 2] === b && t[p + 3] === a) return false;
+    t[p] = r;
+    t[p + 1] = g;
+    t[p + 2] = b;
+    t[p + 3] = a;
+    return true;
   }
 }

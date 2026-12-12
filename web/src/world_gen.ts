@@ -81,6 +81,22 @@ export function coresDe(chave: string): [string, string] {
   return COR_RESERVA;
 }
 
+/**
+ * As duas cores do símbolo já convertidas (`Color.set('#hex')` lê a string a
+ * cada chamada; o terreno pede isso até 4× por vértice ao montar um chunk).
+ * Mesmos valores de antes, lidos uma vez por símbolo.
+ */
+const CORES_TOPO = new Map<string, readonly [THREE.Color, THREE.Color]>();
+function coresTopoDe(chave: string): readonly [THREE.Color, THREE.Color] {
+  let par = CORES_TOPO.get(chave);
+  if (!par) {
+    const [a, b] = coresDe(chave);
+    par = [new THREE.Color().set(a), new THREE.Color().set(b)];
+    CORES_TOPO.set(chave, par);
+  }
+  return par;
+}
+
 // Cores temporárias: reaproveitadas para não criar lixo no laço de geometria.
 const COR_A = new THREE.Color();
 const COR_B = new THREE.Color();
@@ -88,7 +104,7 @@ const COR_C = new THREE.Color();
 const COR_D = new THREE.Color();
 // Temporária das misturas: NUNCA pode ser uma das cores de saída acima, ou o
 // `lerp` misturaria a cor com ela mesma e o gradiente sumiria.
-const COR_MIX = new THREE.Color();
+const COR_TERRA_PAREDE = new THREE.Color().set('#4b3927');
 
 /**
  * Ruído barato e determinístico (senos dessincronizados). Não é RNG: o mesmo
@@ -103,9 +119,9 @@ function ruido(x: number, z: number): number {
 
 /** Cor do topo de uma célula, calculada no ponto do vértice (gradiente suave). */
 export function corDoTopo(chave: string, x: number, z: number, out: THREE.Color): THREE.Color {
-  const [a, b] = coresDe(chave);
+  const [a, b] = coresTopoDe(chave);
   const t = 0.12 + 0.76 * ruido(x, z);
-  out.set(a).lerp(COR_MIX.set(b), t);
+  out.copy(a).lerp(b, t);
   const luz = 0.9 + 0.18 * ruido(x * 1.7 + 11.3, z * 1.7 - 7.1);
   out.multiplyScalar(luz);
   if (chave === '~') out.multiplyScalar(0.55); // leito do rio, visto sob a água
@@ -114,9 +130,9 @@ export function corDoTopo(chave: string, x: number, z: number, out: THREE.Color)
 
 /** Cor das paredes laterais dos desníveis (mais escura e puxada para a terra). */
 function corDaParede(chave: string, x: number, z: number, out: THREE.Color): THREE.Color {
-  const [a] = coresDe(chave);
-  out.set(a).multiplyScalar(0.46 + 0.10 * ruido(x * 2.1, z * 2.1));
-  return out.lerp(COR_MIX.set('#4b3927'), 0.35);
+  const [a] = coresTopoDe(chave);
+  out.copy(a).multiplyScalar(0.46 + 0.10 * ruido(x * 2.1, z * 2.1));
+  return out.lerp(COR_TERRA_PAREDE, 0.35);
 }
 
 // --- altura ----------------------------------------------------------------
