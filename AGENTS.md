@@ -30,6 +30,12 @@
   item conta como pronto. Só volta a ser problema quando o operador relatar um
   erro ou o resultado de um teste. Nada fica "pendente de aceite".
 - **Relatório:** bem curto — o que foi feito, como testar, próximo passo.
+  Sem resumo de consumo ou desempenho (tokens, custos, ferramentas, duração,
+  FPS ou benchmarks), salvo pedido explícito; isso não dispensa as verificações.
+  Sempre incluir o link normal do jogo para testes:
+  https://jonathasptbr-gh.github.io/Projeto-Galapago/ — sem parâmetros de debug
+  por padrão. O operador já tem o PWA instalado; não prometer que o Android
+  encaminhará o link ao PWA, pois isso depende da configuração do aparelho.
 - **Ritmo da sessão:** uma sessão fecha um item. Ao passar de ~120 chamadas de
   ferramenta, parar, relatar e continuar em sessão nova (ou delegar a fatia
   restante): contexto relido é o maior custo e sessão longa degrada a decisão.

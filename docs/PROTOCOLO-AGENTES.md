@@ -96,8 +96,13 @@ git, não escreve nada e imprime um veredito com o motivo. Limites:
 - Fechando marco: rodar `tools/reavaliar.sh` e citar o veredito no relatório.
 - Relatório ao operador em português, bem curto: o que foi feito, como testar
   no celular, próximo passo. Dizer o que não foi verificado.
-- Custo só com fonte: tokens medidos por `node ~/.dsh-github/uso.mjs`; sem
-  medição, "desconhecido".
+- Sem resumo de consumo ou desempenho ao fechar (tokens, custos, ferramentas,
+  duração, FPS ou benchmarks), salvo pedido explícito. Medições e verificações
+  técnicas continuam quando necessárias; não precisam virar rodapé do relatório.
+- Sempre incluir o link normal para testar o jogo:
+  https://jonathasptbr-gh.github.io/Projeto-Galapago/ (sem debug por padrão).
+  O operador já tem o PWA instalado; o encaminhamento do link ao aplicativo
+  depende do Android/navegador, não é garantido pelo relatório.
 - **Passagem para sessão nova** (padrão do operador, 2026-12-09): quando o
   ritmo da sessão pedir continuar em outra conversa, gravar o prompt completo
   num arquivo fora do repositório (`~/workspace/estudos/<frente>/PROMPT-NOVA-SESSAO.md`:
