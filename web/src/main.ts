@@ -9,6 +9,8 @@ import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
 import { atualizarOclusao } from './oclusao_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
+import { RespingosAguaView } from './agua_respingos_view';
+import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos';
 import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
   obstaculosDoPerfilAgua, type FluidezQuadro,
@@ -74,6 +76,7 @@ import {
   aplicarEdicoes,
   celulasDoSelo,
   chunksDoSelo,
+  pesoAguaEditavel,
   recusaEdicao,
   type EdicaoRelevo,
   type TipoEdicaoRelevo,
@@ -110,6 +113,8 @@ const bar = document.getElementById('bar') as HTMLElement;
 const pipeline = new Pipeline(canvas);
 const scene = new THREE.Scene();
 const pocas = criarPocas(scene);
+const respingosAgua = new RespingosAguaView(scene);
+const tamanhoRespingo = new THREE.Vector2();
 const rig = new CameraRig();
 const hud = new Hud({
   onPuloAuto: () => togglePuloAuto(),
@@ -407,15 +412,43 @@ function correnteVisualEm(x: number, z: number): [number, number] {
   const i = indiceAguaEm(x, z), f = i >= 0 ? agua?.fluxo[i] : null;
   return f ? [f.x, f.y] : [0, 0];
 }
-const OSSOS_PATAS = ['FF.L', 'FF.R', 'FFB.L', 'FFB.R'];
+// GLTFLoader sanitiza os pontos dos nomes originais FF.L / FFB.L para FFL / FFBL.
+const OSSOS_PATAS = ['FFL', 'FFR', 'FFBL', 'FFBR'];
 let patasLobo: THREE.Object3D[] | null = null;
+let peitoLobo: THREE.Object3D | undefined;
 const pataMundo = new THREE.Vector3();
-/** Pés do lobo em x/z de mundo (a cena é desenhada em coordenada de mundo). */
+const patasXZ = new Array<number>(8).fill(0);
+const contatosPatas: ContatoRespingo[] = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, nivel: null, leito: 0 }));
+const contatoCorpo: ContatoRespingo = { x: 0, y: 0, z: 0, nivel: null, leito: 0 };
+/** Amostra a lâmina e o leito NO CONTATO; a célula central não prova pata na água.
+ * Fixa: nível analítico da malha; trecho solto/poça: nível da grade viva. */
+function superficieRespingo(c: ContatoRespingo): void {
+  c.nivel = null;
+  if (!mapaJanela || !agua) return;
+  c.leito = alturaDoLeito(mapaJanela, c.x, c.z);
+  const i = indiceAguaEm(c.x, c.z);
+  if (i < 0) return;
+  const fixa = aguaFixaEm(c.x, c.z, mapaJanela.semente);
+  // Mesma máscara contínua que a malha usa para esconder a lâmina fixa nos selos.
+  c.nivel = nivelContatoRespingo({
+    nivelFixo: fixa ? fixa.nivel + 0.008 : null,
+    nivelVivo: !agua.rios.has(i) && agua.agua[i] > 0.015 ? agua.chao[i] + agua.agua[i] + 0.004 : null,
+    leito: c.leito, pesoAguaEditavel: edicoesRelevo.length ? pesoAguaEditavel(edicoesRelevo, c.x, c.z) : 0,
+  });
+}
+/** Pés do lobo após o mixer, em mundo; os mesmos x/z continuam no rastro A5b. */
 function patasDoLobo(): number[] | undefined {
   if (!world) return undefined;
   patasLobo ??= OSSOS_PATAS.map((n) => world!.wolf.root.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o);
   if (patasLobo.length !== 4) return undefined;
-  return patasLobo.flatMap((o) => { o.getWorldPosition(pataMundo); return [pataMundo.x, pataMundo.z]; });
+  for (let i = 0; i < 4; i++) {
+    patasLobo[i].getWorldPosition(pataMundo);
+    patasXZ[i * 2] = pataMundo.x; patasXZ[i * 2 + 1] = pataMundo.z;
+    const c = contatosPatas[i];
+    c.x = pataMundo.x; c.y = pataMundo.y; c.z = pataMundo.z;
+    superficieRespingo(c);
+  }
+  return patasXZ;
 }
 let pulsoAgua = false;
 let atacavaNaAgua = false;
@@ -436,12 +469,27 @@ function atualizarFluidez(): void {
     historicoAgua = avancarRastroAgua(historicoAgua, amostra);
     atacavaNaAgua = !!corpo.ataque;
     criatura = { x, z, ...r, dirX: corpo.olhar.x, dirZ: corpo.olhar.y };
-    if (r.aneis > 0) patas = patasDoLobo();
+    const pes = patasDoLobo();
+    if (r.aneis > 0) patas = pes;
+    peitoLobo ??= world?.wolf.root.getObjectByName('Torso3');
+    if (peitoLobo) {
+      peitoLobo.getWorldPosition(pataMundo);
+      contatoCorpo.x = pataMundo.x; contatoCorpo.z = pataMundo.z;
+      // Torso3 é o eixo do peito (~0,42 u); a parte inferior fica 0,14 u abaixo.
+      contatoCorpo.y = pataMundo.y - 0.14;
+      superficieRespingo(contatoCorpo);
+    }
+    respingosAgua.simulacao.atualizar({ tempo: time, x, z,
+      andando: corpo.emDeslocamento() && !corpo.ataque && corpo.camada === 'superficie',
+      noAr: corpo.noAr(), dirX: corpo.olhar.x, dirZ: corpo.olhar.y,
+      contatos: pes ? contatosPatas : [], corpo: peitoLobo ? contatoCorpo : undefined }, PERFIS[qualidade].respingosAgua);
     const n = obstaculosDoPerfilAgua();
     if (n > 0 && cenaJanela) obstaculos = obstaculosPerto(cenaJanela.obstaculosAgua(), x, z, n);
   }
   pulsoAgua = false;
   atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros: historicoAgua.epicentros, patas });
+  pipeline.renderer.getDrawingBufferSize(tamanhoRespingo);
+  respingosAgua.atualizar(time, tamanhoRespingo.y, ceu?.luzCena ?? world!.hemi.color);
 }
 
 /** Profundidade da água (fixa ou viva) na célula do ponto de mundo. */

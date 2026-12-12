@@ -351,6 +351,54 @@ Os [testes](../../web/tests/agua_fluidez.test.ts) cobrem as regras, o declive
 na semente 42, o atributo nos chunks e na divisa, os perfis e a forma do
 shader. Não provam movimento nem FPS.
 
+## Respingos de caminhada (A5d)
+
+[`sim/agua_respingos.ts`](../../web/src/sim/agua_respingos.ts) mantém gotas
+balísticas, separadas das ondas/espuma do rastro A5b. Nasce uma rajada na
+descida de cada pata que toca a lâmina local; em água mais funda, a elevação
+da passada rearma o contato mesmo sem tirar o pé da água. O jogo lê os ossos
+**FFL/FFR/FFBL/FFBR**, após o mixer (o GLTFLoader remove os pontos dos nomes
+originais). Para o baixo peito, lê **Torso3 − 0,14 u**; só quando a água o
+intercepta há um pulso a cada 0,45 u percorrida. Cada ponto consulta seu leito
+e nível (`nivelContatoRespingo`): a lâmina fixa analítica vale até a borda
+desenhada, mesmo com o centro da célula seco; nos selos a mesma máscara
+contínua da malha (`pesoAguaEditavel`) passa para a grade viva, e trecho solto
+seco não herda água fixa escondida. A passada é medida pela altura sobre o
+leito local, então rearma também em encosta.
+
+Antes da A5d o jogo procurava `FF.L`… e não achava nenhum osso, então o
+contato sutil das patas da A5b caía sempre na reserva do shader; agora ele
+recebe os quatro pés reais.
+
+- Só em deslocamento real na superfície, sem ataque nem voo. Parado no rio
+  mantém o rastro à jusante, mas não gera respingos de caminhada. Seco,
+  contato ausente, teleporte e descontinuidade do relógio não emitem.
+- A sim anda em passo fixo de 60 Hz e o desenho pode ter quadros sem passo:
+  a velocidade é medida entre deslocamentos reais (filtro curto), e o
+  acumulador do peito é conservado nesses quadros. Impulso, altura e número
+  de pulsos são os mesmos a 60, 120 e 144 Hz.
+- Origem, velocidade e nascimento ficam no mundo. As gotas sobem e caem
+  com gravidade de 7 u/s², até voltar ao nível de origem (vida ≤ 0,65 s);
+  não seguem o animal, o olhar, a câmera ou a origem da janela. Não há
+  alteração de nível, hidráulica, travessia nem mecânica de natação.
+- **ALTA/MÉDIA/BAIXA:** teto de 96/48/24 gotas vivas e 6/4/2 por contato.
+  Trocar perfil corta o pool ativo também; todos conservam gotas.
+- [`agua_respingos_view.ts`](../../web/src/agua_respingos_view.ts) usa um
+  único `Points`, geometria/material fixos, sem textura nem alvo/passe novo.
+  Buffers de posição/forma: 1.920 bytes, reaproveitados; upload só com gotas
+  vivas. Desenho translúcido frio com pequeno brilho, teste de profundidade
+  ligado e escrita desligada; não é mais um anel de espuma. A caixa móvel
+  das partículas de clima não é usada nos contatos.
+
+[Testes de regras](../../web/tests/agua_respingos.test.ts) cobrem emissão,
+seco, parado, voo, teleporte, entrada/saída, encosta, borda analítica com
+centro seco, trecho solto, cadência 60/120/144 Hz, expiração, determinismo e
+teto dos perfis; [teste com o modelo](../../web/tests/agua_respingos_modelo.test.ts)
+carrega o GLB real e verifica Walk lento submerso, além da reutilização dos
+buffers. Captura por software (lago, rio, Walk real, três perfis): as gotas
+aparecem junto às patas/peito e somam 1 chamada de desenho, sem triângulo,
+geometria, textura ou programa novos. Isso não mede FPS/GPU no aparelho.
+
 **Por fazer:** estados (A6 no roadmap);
 pântano mais comum, andar lento e neblina baixa; vegetação
 palustre F3 ([roadmap](../ROADMAP.md)). Não confundir o campo local vivo com
