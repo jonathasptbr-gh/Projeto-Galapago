@@ -12,6 +12,7 @@ import { atualizarOclusao } from './oclusao_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
 import { RespingosAguaView } from './agua_respingos_view';
 import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos';
+import { fluxoVisualGrade } from './sim/agua_poca';
 import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
   obstaculosDoPerfilAgua, type FluidezQuadro,
@@ -476,7 +477,10 @@ function correnteVisualEm(x: number, z: number): [number, number] {
     return [f[0] * f[2], f[1] * f[2]];
   }
   const i = indiceAguaEm(x, z), f = i >= 0 ? agua?.fluxo[i] : null;
-  return f ? [f.x, f.y] : [0, 0];
+  if (!f || !agua) return [0, 0];
+  // A7: a mesma correnteza que a lâmina da grade desenha (vazão ÷ profundidade).
+  const g = fluxoVisualGrade(f.x, f.y, agua.agua[i]);
+  return [g[0] * g[2], g[1] * g[2]];
 }
 // GLTFLoader sanitiza os pontos dos nomes originais FF.L / FFB.L para FFL / FFBL.
 const OSSOS_PATAS = ['FFL', 'FFR', 'FFBL', 'FFBR'];

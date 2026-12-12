@@ -29,9 +29,16 @@ import { RESOLUCAO_RELEVO, aguaFixaEm } from './sim/mapa/relevo';
 import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
 import { ESTILO_PADRAO, type EstiloAgua } from './estilo';
 import type { FluidezAgua, ModoReflexo } from './qualidade';
-import { MAX_EPICENTROS_AGUA, PASSO_EPICENTRO, RASTRO_ARRASTO, RASTRO_ONDA_MAX, RASTRO_RAZAO_ONDA,
+import { MARGEM_MAX } from './sim/agua_margem';
+import { LIMIAR_MARGEM_POCA, fluxoVisualGrade, margemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
+  suavizarProfundidade } from './sim/agua_poca';
+import { fluxoVisual, MAX_EPICENTROS_AGUA, PASSO_EPICENTRO, RASTRO_ARRASTO, RASTRO_ONDA_MAX, RASTRO_RAZAO_ONDA,
   RASTRO_TANGENCIA, RASTRO_VIDA_CORRENTE, VIDA_EPICENTRO, selecionarEpicentros, type EpicentroAgua, type ObstaculoAgua } from './sim/agua_fluidez';
 
+/** Os 8 vizinhos de um vértice da treliça (em passos da treliça). */
+const VIZINHOS_TRELICA: ReadonlyArray<readonly [number, number]> = [
+  [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1],
+];
 /** Profundidade abaixo da qual a célula conta como seca para o desenho. */
 export const LIMIAR_POCA = 0.002;
 /** Profundidade (unidades) a partir da qual a cobertura é total. */
@@ -354,11 +361,6 @@ export function atualizarLuzDaAgua(
     // Luar prateado e mais fraco, conservando o tom frio do calendário.
     luzAgua.uAguaBrilhoLua.value.setRGB(1, 1, 1).lerp(astros.corLua, 0.3).multiplyScalar(astros.forcaLua * 0.3);
   }
-}
-
-function suave(a: number, b: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
 }
 
 /**
@@ -1032,6 +1034,13 @@ export function geometriaPocas(agua: Agua, mapa: MapaGerado): THREE.BufferGeomet
   const pos: number[] = [];
   const cores: number[] = [];
   const cobertura: number[] = [];
+  /** A7: profundidade visual (A2), fluxo (A5), turbidez (A6) e a profundidade da margem. */
+  const profs: number[] = [];
+  const fluxos: number[] = [];
+  const turvos: number[] = [];
+  const profMargem: number[] = [];
+  const empocada: number[] = [];
+  const chaves: number[] = [];
   const indices: number[] = [];
   const vertices = new Map<number, number>();
   const ladoTrelica = largura * r + 1;
@@ -1047,38 +1056,78 @@ export function geometriaPocas(agua: Agua, mapa: MapaGerado): THREE.BufferGeomet
     const fx = lx - 0.5, fz = lz - 0.5;
     const x0 = Math.floor(fx), z0 = Math.floor(fz);
     const tx = fx - x0, tz = fz - z0;
-    let prof = 0, nivel = 0, pesoNivel = 0;
-    let amostraRio = false;
+    let prof = 0, nivel = 0, pesoNivel = 0, vazaoX = 0, vazaoZ = 0, profMax = 0;
+    let amostraRio = false, vizinhoFixo = false;
     for (const [dx, dz, w] of [
       [0, 0, (1 - tx) * (1 - tz)], [1, 0, tx * (1 - tz)],
       [0, 1, (1 - tx) * tz], [1, 1, tx * tz],
     ] as const) {
-      if (w <= 0 || !molhada(x0 + dx, z0 + dz)) continue;
-      const i = (z0 + dz) * largura + x0 + dx;
+      if (w <= 0) continue;
+      const cx = x0 + dx, cz = z0 + dz;
+      if (!molhada(cx, cz)) {
+        if (cx >= 0 && cz >= 0 && cx < largura && cz < altura && agua.rios.has(cz * largura + cx)) vizinhoFixo = true;
+        continue;
+      }
+      const i = cz * largura + cx;
       prof += w * agua.agua[i];
-      if (mapa.celulas?.[z0 + dz]?.[x0 + dx] === '~') amostraRio = true;
+      profMax = Math.max(profMax, agua.agua[i]);
+      if (mapa.celulas?.[cz]?.[cx] === '~') amostraRio = true;
       nivel += w * (agua.chao[i] + agua.agua[i]);
+      vazaoX += w * agua.fluxo[i].x;
+      vazaoZ += w * agua.fluxo[i].y;
       pesoNivel += w;
     }
     const wx = ox + lx, wz = oz + lz;
     const chao = alturaChao(mapa.relevo, wx, wz, mapa.semente);
     const influencia = selos.length ? pesoAguaEditavel(selos, wx, wz) : 0;
-    const fixa = (amostraRio || influencia > 0) ? aguaFixaEm(wx, wz, mapa.semente) : null;
-    const mistura = fixa || amostraRio ? influencia : 1;
+    // A7: a poça encostada no lago/rio fixo consulta a água fixa também, para
+    // sumir por baixo dela sem desenhar linha d'água por cima do lago.
+    const consulta = amostraRio || vizinhoFixo || influencia > 0;
+    const fixa = consulta ? aguaFixaEm(wx, wz, mapa.semente) : null;
+    // A lâmina fixa também desenha o vértice seco vizinho da água dela (herda o
+    // nível): ali a cobertura da grade é a complementar, não a cheia.
+    let fixaPerto = !!fixa;
+    for (let k = 0; consulta && !fixaPerto && k < 8; k++) {
+      const [dx, dz] = VIZINHOS_TRELICA[k];
+      fixaPerto = !!aguaFixaEm(wx + dx / r, wz + dz / r, mapa.semente);
+    }
+    const mistura = fixaPerto || amostraRio ? influencia : 1;
     // Plana no nível da água parada, mas nunca acima de chão + profundidade
     // interpolada. Na faixa compartilhada, converge para o MESMO nível da
     // malha fixa em vez de criar uma segunda lâmina em outra altura.
+    // A7: água empoçada (cratera, bacia) tem a beira onde o PLANO do nível
+    // encontra o chão fino, como nos lagos; a profundidade interpolada entre
+    // centros de célula punha a linha d'água reta na divisa das células. A
+    // película que escorre continua pela interpolação (acompanha a encosta).
+    const pocaPlana = pesoNivel > 0 ? profundidadePlana(nivel / pesoNivel, chao, prof, profMax) : prof;
     const movel = pesoNivel > 0
-      ? Math.max(chao + PELICULA, Math.min(nivel / pesoNivel + 0.004, chao + prof + PELICULA))
+      ? Math.max(chao + PELICULA, Math.min(nivel / pesoNivel + 0.004, chao + Math.max(prof, pocaPlana) + PELICULA))
       : chao + PELICULA;
     const y = fixa ? movel * mistura + (fixa.nivel + 0.008) * (1 - mistura) : movel;
-    const profVisual = fixa ? prof * mistura + Math.max(0, fixa.nivel - chao) * (1 - mistura) : prof;
-    const c = suave(LIMIAR_POCA, fixa ? 0.18 : PROF_CHEIA, profVisual) * mistura;
-    cor.copy(RASA).lerp(FUNDA, fixa ? Math.min(1, profVisual / 0.6) : suave(0.02, 0.25, profVisual));
+    const profFixa = fixa ? Math.max(0, fixa.nivel - chao) : 0;
+    const profGrade = fixa ? pocaPlana * mistura + profFixa * (1 - mistura) : pocaPlana;
+    const profVisual = Math.max(0, profGrade);
+    // A7: a cobertura é a da lâmina fixa (cheia até a linha d'água, que sai da
+    // margem); só a faixa solta esmaece, complementar à malha fixa. A cor usa a
+    // mesma reta rasa→funda dos lagos (satura em 0,6 u).
+    const c = mistura;
+    cor.copy(RASA).lerp(FUNDA, Math.min(1, profVisual / 0.6));
+    // Fluxo da grade (vazão ÷ profundidade) e, na faixa, o do rio fixo.
+    const grade = pesoNivel > 0
+      ? fluxoVisualGrade(vazaoX / pesoNivel, vazaoZ / pesoNivel, prof / pesoNivel)
+      : [0, 0, 0, 0] as [number, number, number, number];
+    const f = fixa && mistura < 1 ? misturarFluxos(grade, fluxoVisual(fixa, wx, wz, []), mistura) : grade;
     const n = pos.length / 3;
     pos.push(wx, y, wz);
     cores.push(cor.r, cor.g, cor.b, c);
     cobertura.push(c);
+    profs.push(profVisual);
+    fluxos.push(f[0], f[1], f[2], f[3]);
+    turvos.push(fixa ? (fixa.turvo ?? 0) * (1 - mistura) : 0);
+    // Sobre a água fixa o vértice conta como molhado: sem linha d'água ali.
+    profMargem.push(Math.max(profGrade, profFixa * (1 - mistura)));
+    empocada.push(fixa ? 0 : pesoEmpocada(profMax));
+    chaves.push(u, v);
     vertices.set(chave, n);
     return n;
   };
@@ -1091,15 +1140,43 @@ export function geometriaPocas(agua: Agua, mapa: MapaGerado): THREE.BufferGeomet
         const a = vertice(u, v), b = vertice(u + 1, v);
         const s = vertice(u, v + 1), d = vertice(u + 1, v + 1);
         if (cobertura[a] + cobertura[b] + cobertura[s] + cobertura[d] <= 0) continue;
+        // Os quatro cantos secos: a linha d'água não passa por este quadrado.
+        if (Math.max(profMargem[a], profMargem[b], profMargem[s], profMargem[d]) <= LIMIAR_MARGEM_POCA) continue;
         // a→d→b e a→s→d: viradas para cima e na diagonal NW–SE do terreno.
         indices.push(a, d, b, a, s, d);
       }
     }
   }
 
+  // A7: margem d'água numa treliça densa que cobre os vértices criados (os de
+  // fora ficam secos: o molhado mais perto está a mais de meia célula).
+  const total = pos.length / 3;
+  const margem = new Float32Array(total).fill(-MARGEM_MAX);
+  if (indices.length) {
+    let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+    for (let k = 0; k < total; k++) {
+      u0 = Math.min(u0, chaves[2 * k]); u1 = Math.max(u1, chaves[2 * k]);
+      v0 = Math.min(v0, chaves[2 * k + 1]); v1 = Math.max(v1, chaves[2 * k + 1]);
+    }
+    const lado = u1 - u0 + 1, linhas = v1 - v0 + 1;
+    const grade = new Float32Array(lado * linhas).fill(Number.NaN);
+    const pesos = new Float32Array(lado * linhas);
+    for (let k = 0; k < total; k++) {
+      const j = (chaves[2 * k + 1] - v0) * lado + chaves[2 * k] - u0;
+      grade[j] = profMargem[k];
+      pesos[j] = empocada[k];
+    }
+    const d = margemDaGrade(suavizarProfundidade(grade, pesos, lado, linhas), lado, linhas, 1 / r);
+    for (let k = 0; k < total; k++) margem[k] = d[(chaves[2 * k + 1] - v0) * lado + chaves[2 * k] - u0];
+  }
+
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(cores, 4));
+  geo.setAttribute('margemAgua', new THREE.BufferAttribute(margem, 1));
+  geo.setAttribute('profAgua', new THREE.Float32BufferAttribute(profs, 1));
+  geo.setAttribute('fluxoAgua', new THREE.Float32BufferAttribute(fluxos, 4));
+  geo.setAttribute('turvoAgua', new THREE.Float32BufferAttribute(turvos, 1));
   geo.setIndex(indices);
   if (indices.length) geo.computeVertexNormals();
   geo.computeBoundingSphere();
@@ -1111,12 +1188,17 @@ export function criarPocas(grupo: THREE.Object3D): {
   atualizar(agua: Agua, mapa: MapaGerado, dt: number): void;
   dispose(): void;
 } {
-  const material = materialAguaRasa();
+  // A7: o mesmo material com contorno dos lagos e rios (linha d'água, A2, R2,
+  // B2, fluidez), o mesmo programa: os perfis só trocam uniforms.
+  const material = materialAguaRasa([RASA, FUNDA], { contorno: true });
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
   mesh.name = 'pocas_relevo';
   // Ordem fixa: lagos/rios (2) e depois esta lâmina (3), que cobre a faixa
   // compartilhada do rio interativo; sem empate decidido pela distância.
   mesh.renderOrder = 3;
+  // Sem lago no quadro, a poça é a primeira lâmina: ela copia o fundo e a
+  // profundidade (refração e R2). Com lago antes, a cópia do quadro já existe.
+  mesh.onBeforeRender = copiarFundoAgua;
   mesh.frustumCulled = false;
   grupo.add(mesh);
   let ultimaAgua: Agua | null = null;

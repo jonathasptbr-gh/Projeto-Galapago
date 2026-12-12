@@ -60,10 +60,13 @@ describe('T5 — chuva, encosta e poça visível', () => {
     // Centro: superfície no nível da água (1,2), cobertura cheia.
     expect(pos.getY(em(1.5, 1.5))).toBeCloseTo(1.204, 5);
     expect(cor.getW(em(1.5, 1.5))).toBe(1);
-    // Para fora a cobertura cai até zero: no centro do vizinho seco já não há água.
-    expect(cor.getW(em(0.5, 1.5))).toBe(0);
-    expect(cor.getW(em(1, 1.5))).toBeGreaterThan(0);
-    expect(cor.getW(em(1, 1.5))).toBeLessThanOrEqual(1);
+    // A7: a borda é a linha d'água da margem (como nos lagos), não a cobertura:
+    // positiva no miolo, negativa no centro do vizinho seco, a travessia entre eles.
+    const margem = geo.getAttribute('margemAgua');
+    expect(margem.getX(em(1.5, 1.5))).toBeGreaterThan(0.4);
+    expect(margem.getX(em(1, 1.5))).toBeGreaterThan(0);
+    expect(margem.getX(em(0.5, 1.5))).toBeLessThan(0);
+    expect(cor.getW(em(1, 1.5))).toBe(1);
     geo.dispose();
     g.rio({ x: 1, y: 1 }, 0.2);
     geo = geometriaPocas(g, mapa);

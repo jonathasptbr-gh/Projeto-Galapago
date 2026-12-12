@@ -23,6 +23,12 @@
   (muda travessia e mecânica, não só aparência).
 - O banhado em volta do pântano (travessia lenta e neblina baixa) é o item 1
   da Fase 1; taboa, nenúfar e junco, a F3.
+- **Grama sob a poça** (achado da A7): a grama é instanciada na montagem do
+  chunk e não lê a água da grade, então a poça de chuva no gramado fica quase
+  toda escondida pelas lâminas — antes e depois da A7. Deitar ou encurtar a
+  grama onde há água viva (uma amostra a mais por instância de grama, e uma
+  textura da profundidade subindo quando a grade muda) é decisão de design e
+  de custo do operador. A água em chão nu (cratera, aterro, margem) já aparece.
 
 ## Riscos e limites
 

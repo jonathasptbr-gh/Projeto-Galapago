@@ -45,8 +45,8 @@ saem antes) e a entrega a duas malhas:
   célula `~`, a 0,6 célula).
 
 A cintilação usa dois ruídos em deriva. Ordem de desenho fixa: lagos/rios
-`renderOrder` 2, poças da simulação 3, só a face de cima. As poças da
-simulação têm a borda pela cobertura.
+`renderOrder` 2, poças da simulação 3, só a face de cima. Desde a
+[A7](#água-dinâmica-no-estilo-a7) as poças usam o mesmo contorno.
 
 ## Traçado da foz (A5)
 
@@ -131,7 +131,7 @@ para a cor funda, que entra como luz espalhada na água.
 
 Lagos e rios daqui têm ≤ 0,35 u de fundo (lago 0,32; rio até
 `PROF_MAX_RIO`), então a absorção é calibrada para essa faixa. As poças da
-simulação usam o material sem contorno (`agua_rasa`): sem A2, R2 nem B2.
+simulação têm A2, R2 e B2 desde a [A7](#água-dinâmica-no-estilo-a7).
 
 ## Reflexo por tela (A3)
 
@@ -178,7 +178,7 @@ confere imagem e erros WebGL, não fluidez/FPS do aparelho.
 Lagos e rios usam três ondas pequenas, em direções e ritmos diferentes, **só
 na normal do shader** (`normalAgua`): não movem vértices, linha d'água,
 profundidade nem travessia. Essa normal alimenta refração, cáusticas e R2.
-As poças usam o material sem contorno (`agua_rasa`): sem A2, R2 nem B2.
+As poças da simulação usam o mesmo desde a [A7](#água-dinâmica-no-estilo-a7).
 
 O B2 é o **reflexo físico do disco do astro** nessas águas, em
 [`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts):
@@ -420,6 +420,51 @@ por vez — refração + cáusticas, reflexo da cena, brilho, fluidez, respingos
 não mudou o quadro além do ruído da medida (±5–10%), então nenhuma peça foi
 cortada além dos cortes por perfil já descritos acima. Render por software
 não é a GPU do celular: FPS real se confere no aparelho com `?debug=1`.
+
+## Água dinâmica no estilo (A7)
+
+A lâmina da grade viva — poças da chuva, água que escorre ou acumula depois
+de cratera/aterro, o trecho solto do rio e o depósito do tiro de teste — usa
+o **mesmo material com contorno** dos lagos e rios (`AGUA_CONTORNO`, mesmo
+programa): linha d'água com espuma fina e marola de beira, transparência pela
+profundidade com cáusticas (A2), reflexo R2, brilho B2, correnteza, marolas,
+anéis de chuva, rastro e contato da criatura, anéis em pedra/tronco (A5) e a
+turbidez do pântano na costura (A6). Os perfis seguem só por uniforms. A malha
+([`geometriaPocas`](../../web/src/agua_relevo_view.ts)) ganhou os atributos
+dos lagos, com as regras puras em
+[`sim/agua_poca.ts`](../../web/src/sim/agua_poca.ts):
+
+- **Linha d'água.** `margemAgua` é a distância com sinal à curva onde a
+  profundidade do vértice cruza `LIMIAR_MARGEM_POCA` (3 mm), pela mesma
+  `distanciaMargem` da A1. Na água **empoçada** (célula vizinha ≥ 2–8 cm) a
+  profundidade é a do **plano do nível × chão fino** (`profundidadePlana`),
+  como nos lagos, com um desfoque curto (~1 u) que arredonda a escada da grade
+  de 1 u; a beira fica onde o relevo sai da água e ilhas aparecem. A
+  **película** que escorre segue a interpolação entre células e acompanha a
+  encosta. A altura dos vértices empoçados sobe até o nível (a lâmina é plana
+  até a beira); a hidráulica não muda.
+- **Correnteza.** `fluxoAgua` sai de `Agua.fluxo` (vazão) ÷ profundidade
+  (`fluxoVisualGrade`): piso de 2 cm na profundidade, parada abaixo de
+  0,06 u/s (poça parada = marolas, sem riscos), teto de 1,6 u/s como o rio, e
+  escorrimento rápido (1,0–1,6 u/s) vira até 60% de água branca. O rastro da
+  criatura lê a mesma correnteza na grade (`correnteVisualEm`).
+- **Costura com a lâmina fixa.** Cobertura cheia até a linha d'água; só a
+  faixa solta esmaece, complementar à malha fixa, inclusive no vértice seco
+  vizinho que a lâmina fixa desenha (herda o nível). Fluxo da faixa: soma dos
+  vetores de velocidade da grade e do rio (`misturarFluxos`); turbidez e
+  profundidade convergem para as da água fixa. A poça encostada num lago some
+  por baixo dele, sem linha d'água por cima.
+- **Fundo e reflexo.** A poça chama `copiarFundoAgua` como os lagos: sem lago
+  no quadro, ela faz a cópia do fundo e da profundidade (uma por quadro). Sob a
+  poça não há leito (`ALFA_LEITO`): a refração não desvia, só absorve.
+
+Conferido em captura por software (semente 42): cratera junto ao lago
+enchendo pela faixa solta, poça e escorrimento em encosta; dia, noite e chuva;
+ALTA, MÉDIA e BAIXA. Os [testes](../../web/tests/agua_a7.test.ts) cobrem as
+regras, a beira redonda de uma bacia em equilíbrio, a direção da correnteza,
+os atributos e o programa compartilhado. **Limite:** a grama não lê a água da
+grade, então a poça no gramado fica quase toda sob as lâminas
+([conceito](../conceito/agua.md#fora-do-que-existe)).
 
 O campo vivo é local, não uma simulação global e persistente de todas as
 bacias.

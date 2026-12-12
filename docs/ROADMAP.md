@@ -15,7 +15,7 @@
 ## Água — visual e fluidez
 
 **Prioridade máxima** (operador, 2026-12-10): vem antes da Fase 1, porque
-pântano, F3 e fauna de água dependem dela. A0–A6 feitas
+pântano, F3 e fauna de água dependem dela. A0–A7 feitas
 ([guia](guias/agua.md), [direção](conceito/agua.md)). Só aparência e movimento: hidrografia,
 travessia e simulação ficam iguais — exceto a revisão do traçado na foz,
 incluída na A5 a pedido do operador (2026-12-10).
@@ -32,6 +32,7 @@ incluída na A5 a pedido do operador (2026-12-10).
 | A5c | ~~**Reforma da hidrologia e bordas dos rios**~~ feito ([guia](guias/agua.md#bordas-dos-rios-a5c)) (pedido do operador, 2026-12-11; depois da A5b, antes da A5d) | revisar a [hidrografia](../web/src/sim/mapa/hidrografia.ts) e o desenho da margem para tirar **todo tipo de ponta e polígono** das bordas dos rios: margem contínua e fluida, sem bicos, dentes ou trechos facetados; regra em `sim/` com teste, travessia e vau conferidos | aprovar o novo traçado/borda (muda rios e margens dos mundos já vistos) |
 | A5d | ~~**Respingos da caminhada na água**~~ feito ([guia](guias/agua.md#respingos-de-caminhada-a5d)) | gotas nos contatos animados das patas e no baixo peito interceptado pela água, em rajadas limitadas e trajetórias no mundo; rastro preservado, pool 96/48/24 nos três perfis | conferir no aparelho: caminhar, parar e sair de lago/rio |
 | A6 | ~~**Estados e fechamento**~~ feito ([guia](guias/agua.md#estados-e-fechamento-a6)) | noite, chuva, neve, outono, pântano conferidos nos três perfis; pântano parado e turvo (`agua.turva`); respingos na luz real (sem acender à noite); custo medido por perfil, sem peça a cortar | conferir no aparelho: pântano de dia e de noite, respingos à noite |
+| A7 | ~~**Água dinâmica no estilo**~~ feito ([guia](guias/agua.md#água-dinâmica-no-estilo-a7)) (pedido do operador, 2026-12-12) | a água viva da grade — poças da chuva, água que escorre ou acumula depois de cratera/aterro, trecho solto do rio, depósito do tiro de teste — ganha a linguagem dos lagos: contorno com linha d'água e espuma fina, transparência pela profundidade, reflexo R2 e brilho B2, correnteza na direção do fluxo da grade, marolas e anéis de chuva na poça parada, rastro da criatura, e costura sem degrau com a lâmina fixa; três perfis só por uniforms. Hidráulica, nível e travessia não mudam | conferir no aparelho: cratera junto ao rio, chuva forte; decidir se a grama deita sob a poça ([conceito](conceito/agua.md#fora-do-que-existe)) |
 
 ---
 
