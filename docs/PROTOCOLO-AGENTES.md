@@ -114,6 +114,11 @@ git, não escreve nada e imprime um veredito com o motivo. Limites:
   texto preenchido fora do repositório, em
   `~/workspace/estudos/<frente>/PROMPT-NOVA-SESSAO.md` (artefato efêmero; na
   nuvem nada persiste, então o arquivo vai ao operador pelo app).
-  Terminar o relatório com **um bloco de código de uma linha** para ele copiar
-  e colar numa conversa nova: `Leia <caminho do arquivo> e execute-o.` Não
-  abrir sessão sozinho.
+  **Encerramento de ciclo** (operador, 2026-12-12): na sessão na nuvem, ao
+  fechar um item ou ao trocar de tarefa, o agente **abre ele mesmo a sessão
+  nova** (`create_session`, mesmo ambiente e repositório) com o prompt
+  preenchido no corpo, e a sessão nova **arquiva a anterior**
+  (`archive_session`) logo que começa. O relatório da sessão que sai diz que
+  a nova foi aberta. Onde não houver essas ferramentas (proot, celular),
+  terminar o relatório com **um bloco de código de uma linha** para o operador
+  colar numa conversa nova: `Leia <caminho do arquivo> e execute-o.`

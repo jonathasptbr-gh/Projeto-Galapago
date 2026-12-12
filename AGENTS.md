@@ -39,6 +39,8 @@
 - **Ritmo da sessão:** uma sessão fecha um item. Ao passar de ~120 chamadas de
   ferramenta, parar, relatar e continuar em sessão nova (ou delegar a fatia
   restante): contexto relido é o maior custo e sessão longa degrada a decisão.
+  Item fechado ou tarefa nova: o agente abre a sessão nova e a nova arquiva a
+  anterior ([encerramento de ciclo](docs/PROTOCOLO-AGENTES.md#fechar)).
 - **Autoavaliação:** `tools/reavaliar.sh` mede o método (dias sem entrega,
   peso da documentação, vaivém no mesmo arquivo, retrabalho declarado) e dá um
   veredito. Rodar ao fechar marco e pelo menos a cada 7 dias; **vermelho exige
