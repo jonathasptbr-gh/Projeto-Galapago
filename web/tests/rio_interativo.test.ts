@@ -133,7 +133,10 @@ describe('rio interativo — o trecho em volta do selo é água da grade', () =>
 
   it('aterro no leito represa: o trecho abaixo dele perde água', () => {
     const mapa = janela();
-    const { rio, nivel } = trechoDeRio(mapa, true);
+    // A7b: o trecho solto é o aterro + 1,5 célula; num rio quase plano a água
+    // logo abaixo dele não tem nível mais baixo para comparar: um com declive.
+    const { rio, nivel } = trechoDeRio(mapa, true, (x, z) =>
+      (aguaFixaEm(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, S)?.declive ?? 0) > 0.01);
     const [wx, wz] = mundo(mapa, rio);
     // Mesmo trecho solto: chão quase intacto (selo desprezível) × aterro.
     // Um aterro largo (raio 5): o selo de teste T6 (raio 3) cobre só o miolo
@@ -147,11 +150,15 @@ describe('rio interativo — o trecho em volta do selo é água da grade', () =>
     };
     const livre = comparar(-0.001);
     const represa = comparar(1.2);
+    // A7b: o trecho solto é só o aterro + 1,5 célula; abaixo dele o rio fixo
+    // ao lado continua alimentando. O efeito da represa é medido no miolo do
+    // aterro a jusante do centro: ali a água para de passar.
     let abaixo = 0, aguaLivre = 0, aguaRepresa = 0;
     for (let z = 0; z < mapa.altura; z++) for (let x = 0; x < mapa.largura; x++) {
       const k = z * mapa.largura + x;
       if (represa.rios.has(k) || mapa.celulas[z][x] !== '~') continue;
-      if (Math.hypot(x - rio.x, z - rio.y) < 5.5) continue;
+      const d = Math.hypot(x - rio.x, z - rio.y);
+      if (d < 1.5 || d > 4) continue;
       const f = aguaFixaEm(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, S);
       if (!f || f.tipo !== 'rio' || f.nivel >= nivel - 0.005) continue;
       abaixo++;
@@ -207,6 +214,9 @@ describe('rio interativo — o trecho em volta do selo é água da grade', () =>
     const { cx, cz } = chunkDeCelula(Math.floor(wx), Math.floor(wz));
     const c = gerarChunkRelevo(cx, cz, S, 'jogo', { fonte: mapa.relevo });
     const fixa = geometriaAguaInterior(c, (x, z) => pesoAguaEditavel([selo], x, z))!;
+    // A7b: o trecho solto é só o selo + 1,5 célula; a costura fica perto da
+    // cratera, que primeiro enche com o rio (o nível da grade volta ao do rio).
+    rodar(agua, 30);
     const movel = geometriaPocas(agua, mapa);
     const pontos = new Map<string, { y: number; a: number }>();
     const posM = movel.getAttribute('position'), corM = movel.getAttribute('color');

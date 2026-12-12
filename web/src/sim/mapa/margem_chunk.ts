@@ -20,8 +20,8 @@ import { gerarChunkRelevo, LADO_REGIAO_PESOS, type ChunkRelevo } from './relevo_
 import type { MapaGerado } from './janela';
 import {
   FAIXA_AGUA,
-  RAIO_SOLTURA,
   pesoAguaEditavel,
+  raioSoltura,
   seloTocaArea,
   type EdicaoRelevo,
 } from './edicao_relevo';
@@ -108,7 +108,7 @@ export function pesoSoltoDoChunk(
   const x0 = cx * TAMANHO_CHUNK;
   const z0 = cz * TAMANHO_CHUNK;
   const perto = edicoes.filter((e) =>
-    seloTocaArea({ ...e, raio: RAIO_SOLTURA + FAIXA_AGUA }, x0, z0, TAMANHO_CHUNK, TAMANHO_CHUNK),
+    seloTocaArea({ ...e, raio: raioSoltura(e) + FAIXA_AGUA }, x0, z0, TAMANHO_CHUNK, TAMANHO_CHUNK),
   );
   return perto.length ? (x, z) => pesoAguaEditavel(perto, x, z) : undefined;
 }

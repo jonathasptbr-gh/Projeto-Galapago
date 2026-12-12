@@ -96,9 +96,11 @@ describe('configuração', () => {
     expect(BASE.serapilheira?.meia_vida_h).toBe(720);
     expect(BASE.serapilheira?.por_estacao).toHaveLength(4);
     // Pisada discreta (2026-11-30): disco pequeno e passo curto, para a
-    // pegada isolada aparecer pela cor/bump e não por uma mancha larga.
+    // pegada isolada aparecer pela cor/bump e não por uma mancha larga. A7b
+    // (operador: trilha na grama bem mais forte): 0,3 → 0,4, maior que meio
+    // texel do splat (0,25), então o caminho entre duas linhas de texel marca.
     expect(BASE.pisada).toMatchObject({
-      raio: 0.3,
+      raio: 0.4,
       pegada: 0.4,
       neve_baixa: 0.14,
       umidade: 0.1,
@@ -289,12 +291,12 @@ describe('pisada', () => {
 
     const centro = byte(s, 24, 24, 3);
     const meio = byte(s, 26, 24, 3); // a 0,25 do centro: na BORDA suave
-    const canto = byte(s, 26, 26, 3);
+    const canto = byte(s, 27, 27, 3);
     expect(centro).toBe(Math.round(s.amostrar(q.x, q.z).pegada * 255));
     expect(meio).toBeGreaterThan(0);
     expect(meio).toBeLessThan(centro);
-    // O texel (26,26) está DENTRO do quadrado envolvente (22..26) e a 0,35 do
-    // centro (> raio 0,30): se o carimbo fosse quadrado, ele teria pegada.
+    // O texel (27,27) está DENTRO do quadrado envolvente (21..27) e a 0,53 do
+    // centro (> raio 0,40): se o carimbo fosse quadrado, ele teria pegada.
     expect(canto).toBe(0);
   });
 });

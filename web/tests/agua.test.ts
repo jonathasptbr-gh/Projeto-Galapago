@@ -12,6 +12,7 @@ import {
   SECA_UMIDADE,
   SECO,
   SUAVE_FLUXO,
+  fatorEscoa,
   VIZINHOS,
 } from '../src/sim/agua';
 import {
@@ -125,7 +126,7 @@ function subpassoCompleto(g: Agua, dt: number): void {
         let f = 0.0;
         if (v.x >= 0 && v.y >= 0 && v.x < w && v.y < h) {
           const j = v.y * w + v.x;
-          f = g.canos[i * 4 + k] * guarda + dt * GRAVIDADE * (s - g.chao[j] - g.agua[j]);
+          f = g.canos[i * 4 + k] * guarda + dt * GRAVIDADE * fatorEscoa(g.agua[i]) * (s - g.chao[j] - g.agua[j]);
           if (f < 0.0) f = 0.0;
         }
         g.canos[i * 4 + k] = f;
@@ -268,7 +269,8 @@ describe('campo de água', () => {
     for (let i = 0; i < 30; i++) g.passo(0.1);
     expect(g.agua[g.indice({ x: 4, y: 5 })]).toBeGreaterThan(0.05);
     g.fonte({ x: 4, y: 1 }, 0.0);
-    for (let i = 0; i < 400; i++) g.passo(0.1);
+    // A7b: escoamento raso e evaporação mais lentos — 240 s (eram 40).
+    for (let i = 0; i < 2400; i++) g.passo(0.1);
     perto(g.agua[g.indice({ x: 4, y: 11 })], 0.15, 0.0001);
     let foraDoRio = 0.0;
     for (let y = 0; y < 11; y++) {
@@ -296,7 +298,8 @@ describe('campo de água', () => {
     perto(g.agua[2], 0.3, 0.00001);
     // água na terra ao lado escorre para o rio e é levada embora (sorvedouro)
     g.definirAgua({ x: 1, y: 0 }, 0.2);
-    for (let i = 0; i < 200; i++) g.passo(0.05);
+    // A7b: a película que sobra seca a 0,001/s (era 0,006): ~40 s em vez de 10.
+    for (let i = 0; i < 900; i++) g.passo(0.05);
     perto(g.agua[1], 0.0, 0.000001);
     perto(g.agua[2], 0.3, 0.00001);
     perto(g.total(), 0.3, 0.00001);
@@ -343,7 +346,8 @@ describe('campo de água', () => {
     const u2 = g.umidade[0];
     expect(u2).toBeGreaterThan(0.0);
     expect(u2).toBeLessThan(u1);
-    for (let i = 0; i < 160; i++) g.passo(0.05);
+    // A7b: 0,04 u a 0,001/s secam em ~40 s.
+    for (let i = 0; i < 900; i++) g.passo(0.05);
     perto(g.agua[0], 0.0, 0.000001);
     for (let i = 0; i < 400; i++) g.passo(0.05);
     perto(g.umidade[0], 0.0, 0.000001);

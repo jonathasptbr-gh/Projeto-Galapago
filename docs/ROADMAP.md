@@ -15,10 +15,12 @@
 ## Água — visual e fluidez
 
 **Prioridade máxima** (operador, 2026-12-10): vem antes da Fase 1, porque
-pântano, F3 e fauna de água dependem dela. A0–A7 feitas, A7b a fazer
+pântano, F3 e fauna de água dependem dela. A0–A7b feitas
 ([guia](guias/agua.md), [direção](conceito/agua.md)). Só aparência e movimento: hidrografia,
 travessia e simulação ficam iguais — exceto a revisão do traçado na foz,
-incluída na A5 a pedido do operador (2026-12-10).
+incluída na A5 a pedido do operador (2026-12-10), e as velocidades da água
+de grade e o tamanho do trecho solto, mudados na A7b com autorização dele
+(2026-12-12).
 
 | # | etapa | o que entrega | decisão do operador |
 |---|-------|---------------|---------------------|
@@ -33,7 +35,7 @@ incluída na A5 a pedido do operador (2026-12-10).
 | A5d | ~~**Respingos da caminhada na água**~~ feito ([guia](guias/agua.md#respingos-de-caminhada-a5d)) | gotas nos contatos animados das patas e no baixo peito interceptado pela água, em rajadas limitadas e trajetórias no mundo; rastro preservado, pool 96/48/24 nos três perfis | conferir no aparelho: caminhar, parar e sair de lago/rio |
 | A6 | ~~**Estados e fechamento**~~ feito ([guia](guias/agua.md#estados-e-fechamento-a6)) | noite, chuva, neve, outono, pântano conferidos nos três perfis; pântano parado e turvo (`agua.turva`); respingos na luz real (sem acender à noite); custo medido por perfil, sem peça a cortar | conferir no aparelho: pântano de dia e de noite, respingos à noite |
 | A7 | ~~**Água dinâmica no estilo**~~ feito ([guia](guias/agua.md#água-dinâmica-no-estilo-a7)) (pedido do operador, 2026-12-12) | a água viva da grade — poças da chuva, água que escorre ou acumula depois de cratera/aterro, trecho solto do rio, depósito do tiro de teste — ganha a linguagem dos lagos: contorno com linha d'água e espuma fina, transparência pela profundidade, reflexo R2 e brilho B2, correnteza na direção do fluxo da grade, marolas e anéis de chuva na poça parada, rastro da criatura, e costura sem degrau com a lâmina fixa; três perfis só por uniforms. Hidráulica, nível e travessia não mudam | conferir no aparelho: cratera junto ao rio, chuva forte; decidir se a grama deita sob a poça ([conceito](conceito/agua.md#fora-do-que-existe)) |
-| A7b | **Correções e desempenho da água dinâmica** (pedido do operador, 2026-12-12, sobre a A7) | 1) trecho solto não transborda a borda nativa do rio; 2) sem pontos fixos de ondulação (mini círculos) na cratera da beira; 3) poça rasa com borda estável (sem piscar nem deformar); 4) chuva enche e a lâmina escoa bem mais devagar, corpos d'água menos agitados; 5) trilha da criatura na grama mais forte, abrindo a poça embaixo (também na grama seca); 6) desempenho: a água de grade só onde o relevo foi editado, não o entorno do rio; método pode mudar se o resultado for igual ou melhor | conferir no aparelho: cratera na beira do rio, chuva, trilha na grama |
+| A7b | ~~**Correções e desempenho da água dinâmica**~~ feito ([guia](guias/agua.md#correções-e-desempenho-a7b)) (pedido do operador, 2026-12-12, sobre a A7) | 1) trecho solto não transborda a borda nativa do rio; 2) sem pontos fixos de ondulação (mini círculos) na cratera da beira; 3) poça rasa com borda estável (sem piscar nem deformar); 4) chuva enche e a lâmina escoa bem mais devagar, corpos d'água menos agitados; 5) trilha da criatura na grama mais forte, abrindo a poça embaixo (também na grama seca); 6) desempenho: a água de grade só onde o relevo foi editado, não o entorno do rio; método pode mudar se o resultado for igual ou melhor | conferir no aparelho: cratera na beira do rio, chuva, trilha na grama |
 
 ---
 

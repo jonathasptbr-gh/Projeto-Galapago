@@ -57,8 +57,15 @@ export const SUBPASSO_MAX = 0.05;
 /** Piso do subpasso: cfg absurdo não faz o passo virar milhões de subpassos. */
 export const SUBPASSO_MIN = 0.001;
 /** Evaporação (unidades/s) e profundidade abaixo da qual a célula seca. */
-export const EVAPORA = 0.006;
-export const SECO = 0.002;
+export const EVAPORA = 0.0015;
+/**
+ * A7b: 0,002 → 0,0001. A chuva molha cada célula com um pulso a cada 0,3 s
+ * (1/9 da área por passo); com o corte antigo a película sumia entre dois
+ * pulsos e a chuva comum (precipitação 0,55) nunca empoçava — só a tempestade,
+ * e de uma vez. Agora vale a taxa líquida (chuva − evaporação). A película
+ * abaixo disto ainda some de vez (evaporação).
+ */
+export const SECO = 0.0001;
 /**
  * Fluxo (unidades³/s) a partir do qual a água conta como correnteza (evapora
  * só 15% do normal).
@@ -70,11 +77,27 @@ export const CORRENTE = 0.25;
  * espalha até virar um filme de sub-milímetro e some em menos de 1 s.
  */
 export const ESCOA_MIN = 0.03;
+/**
+ * A7b (operador, 2026-12-12): a lâmina rasa escorre DEVAGAR sobre terra e
+ * gramado. De `ESCOA_MIN` até `ESCOA_LIVRE` de profundidade o termo de
+ * gravidade da célula cresce de `FATOR_ESCOA_RASO` até 1 (atrito do chão na
+ * água rasa); a água funda (rio, cratera cheia) nivela como antes. O nível de
+ * equilíbrio não muda: só o tempo para chegar nele.
+ */
+export const ESCOA_LIVRE = 0.15;
+export const FATOR_ESCOA_RASO = 0.2;
+
+/** Fração da gravidade com que a célula de profundidade `a` escorre (0 abaixo de `ESCOA_MIN`). */
+export function fatorEscoa(a: number): number {
+  if (!(a >= ESCOA_MIN)) return 0;
+  if (a >= ESCOA_LIVRE) return 1;
+  return FATOR_ESCOA_RASO + (1 - FATOR_ESCOA_RASO) * (a - ESCOA_MIN) / (ESCOA_LIVRE - ESCOA_MIN);
+}
 /** Quanto de água deixa o chão totalmente úmido, e quanto a umidade seca por s. */
 export const ENCHARCA = 0.04;
 export const SECA_UMIDADE = 0.08;
-/** Suavização do vetor de fluxo (por segundo). */
-export const SUAVE_FLUXO = 6.0;
+/** Suavização do vetor de fluxo (por segundo); A7b: 6 → 2, água menos agitada. */
+export const SUAVE_FLUXO = 2.0;
 /** Margem padrão (piso de umidade das células marcadas com `margem`). */
 export const MARGEM_UMIDADE = 0.55;
 /** Abaixo disto a direção prescrita do rio é "sem fluxo". */
@@ -83,7 +106,7 @@ export const MIN_DIR = 0.0001;
 /** Reserva do JSON (mesmos valores), usada com cfg ausente, parcial ou inválido. */
 export const PADRAO: Cfg = {
   campo: {
-    evaporacao: 0.006,
+    evaporacao: 0.0015,
     margem_umidade: 0.55,
     margem_raio: 1.0,
     subpasso_max: 0.05,
@@ -557,6 +580,7 @@ export class Agua {
         continue;
       }
       const s = this.chao[i] + this.agua[i];
+      const g = GRAVIDADE * fatorEscoa(this.agua[i]);
       let soma = 0.0;
       for (let k = 0; k < 4; k++) {
         const viz = this._viz[base + k];
@@ -564,7 +588,7 @@ export class Agua {
         if (viz >= 0) {
           f =
             this.canos[base + k] * guarda +
-            dt * GRAVIDADE * (s - this.chao[viz] - this.agua[viz]);
+            dt * g * (s - this.chao[viz] - this.agua[viz]);
           if (f < 0.0) f = 0.0;
         }
         this.canos[base + k] = f;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GRAVIDADE_RESPINGO, nivelContatoRespingo, RespingosAgua, type QuadroRespingos } from '../src/sim/agua_respingos';
 import { aguaFixaEm, alturaProcedural } from '../src/sim/mapa/relevo';
-import { pesoAguaEditavel } from '../src/sim/mapa/edicao_relevo';
+import { RAIO_SOLTURA, pesoAguaEditavel } from '../src/sim/mapa/edicao_relevo';
 import { PERFIS } from '../src/qualidade';
 
 const perfil = { max: 96, gotas: 6 };
@@ -40,7 +40,7 @@ describe('A5d — nível no contato e máscara da lâmina desenhada', () => {
   });
 
   it('na faixa compartilhada conserva a fixa visível e mistura os níveis como a malha', () => {
-    const peso = pesoAguaEditavel([{ x: 0, z: 0, raio: 3, altura: -0.8 }], 8, 0);
+    const peso = pesoAguaEditavel([{ x: 0, z: 0, raio: 3, altura: -0.8 }], RAIO_SOLTURA, 0);
     expect(peso).toBeCloseTo(0.5);
     expect(nivelContatoRespingo({ nivelFixo: 0.308, nivelVivo: null,
       leito: 0, pesoAguaEditavel: peso })).toBe(0.308);

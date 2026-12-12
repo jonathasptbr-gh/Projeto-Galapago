@@ -435,7 +435,7 @@ dos lagos, com as regras puras em
 [`sim/agua_poca.ts`](../../web/src/sim/agua_poca.ts):
 
 - **Linha d'água.** `margemAgua` é a distância com sinal à curva onde a
-  profundidade do vértice cruza `LIMIAR_MARGEM_POCA` (3 mm), pela mesma
+  profundidade do vértice cruza `LIMIAR_MARGEM_POCA` (6 mm desde a A7b), pela mesma
   `distanciaMargem` da A1. Na água **empoçada** (célula vizinha ≥ 2–8 cm) a
   profundidade é a do **plano do nível × chão fino** (`profundidadePlana`),
   como nos lagos, com um desfoque curto (~1 u) que arredonda a escada da grade
@@ -444,9 +444,10 @@ dos lagos, com as regras puras em
   encosta. A altura dos vértices empoçados sobe até o nível (a lâmina é plana
   até a beira); a hidráulica não muda.
 - **Correnteza.** `fluxoAgua` sai de `Agua.fluxo` (vazão) ÷ profundidade
-  (`fluxoVisualGrade`): piso de 2 cm na profundidade, parada abaixo de
-  0,06 u/s (poça parada = marolas, sem riscos), teto de 1,6 u/s como o rio, e
-  escorrimento rápido (1,0–1,6 u/s) vira até 60% de água branca. O rastro da
+  (`fluxoVisualGrade`, ×0,5 desde a A7b): piso de 2 cm na profundidade,
+  parada abaixo de 0,1 u/s (poça parada = marolas, sem riscos), teto de
+  1,6 u/s como o rio, e escorrimento rápido (1,2–1,6 u/s) vira até 60% de
+  água branca. O rastro da
   criatura lê a mesma correnteza na grade (`correnteVisualEm`).
 - **Costura com a lâmina fixa.** Cobertura cheia até a linha d'água; só a
   faixa solta esmaece, complementar à malha fixa, inclusive no vértice seco
@@ -468,3 +469,65 @@ grade, então a poça no gramado fica quase toda sob as lâminas
 
 O campo vivo é local, não uma simulação global e persistente de todas as
 bacias.
+
+## Correções e desempenho (A7b)
+
+Pedido do operador depois de testar a A7 no celular (2026-12-12). Ele
+autorizou mudar as velocidades da simulação e o método, se o resultado fosse
+igual ou melhor.
+
+- **A grade só onde o relevo mudou.** O trecho de rio/lago solto em volta de
+  um selo é o disco do selo mais `MARGEM_SOLTURA` (1,5 célula), por selo
+  (`raioSoltura`; 4,5 no selo de teste, que tinha 8 fixas). A faixa de costura
+  passou a 1 célula. Fora disso o rio é fixo, sem custo. Consequência: o
+  aterro no leito ainda segura a água sobre ele, mas o rio logo abaixo do
+  trecho continua fixo e alimentado pelo lado.
+- **Malha das poças barata.** `geometriaPocas` guarda por vértice o que não
+  muda enquanto o relevo da janela é o mesmo (chão fino, peso da faixa, água
+  fixa do ponto, vizinho fixo e fluxo do rio). A consulta `aguaFixaEm` em cada
+  vértice e em 8 vizinhos, refeita várias vezes por segundo, era o grosso do
+  custo perto de rios e lagos: numa cratera de beira, refazer a malha caiu de
+  ~32 ms para ~3 ms (Node, não o aparelho).
+- **Sem transbordar.** O desfoque que arredonda a beira empoçada agia sobre a
+  profundidade inteira: o rio fundo (0,3–0,8 u) contra a margem seca empurrava
+  a linha d'água ~1 u para a terra. Agora a profundidade entra no desfoque
+  limitada a ±0,1 u e só o desvio volta (`suavizarProfundidade`): a travessia
+  fica no lugar e a escada da grade continua redonda. Na cratera de teste, os
+  vértices molhados foram de 198 para 107, os mesmos das células com água.
+- **Sem anel fixo.** As pedras de escombro do fundo da cratera
+  (`escombro: true` no plano da flora) não entram em `obstaculosNaAgua`: com a
+  cratera cheia elas ficam submersas, e a linha de contato e os anéis de
+  pedra/tronco (A5) desenhavam círculos parados na água.
+- **Borda estável.** `criarPocas` desenha uma profundidade visual que segue a
+  da simulação com constante de 0,8 s (`relaxarProfundidade`; a célula fixa
+  copia direto) e refaz a malha a cada 0,15 s. O pulso da chuva (1/9 da área
+  por passo) não chega à borda, e a água que seca some aos poucos. A linha
+  d'água fica em 6 mm (era 3): a película da chuva é chão molhado (a umidade
+  já escurece), não lâmina.
+- **Mais devagar** (regra da simulação, [`agua.ts`](../../web/src/sim/agua.ts)
+  e [`agua.json`](../../dados/agua.json)): chuva 0,015 → 0,004 u/s,
+  evaporação 0,006 → 0,0015 u/s. O corte da película (`SECO`) foi de 0,002
+  para 0,0001: o antigo apagava a película entre dois pulsos e a chuva comum
+  (precipitação 0,55) nunca empoçava no plano; só a tempestade empoçava, de
+  uma vez. Agora vale a taxa líquida. Na tempestade, 3 cm de água em 15 s (eram
+  5 s); na chuva comum, perto de 1 min. A lâmina rasa escorre devagar: de
+  `ESCOA_MIN` (3 cm) a `ESCOA_LIVRE` (15 cm), a gravidade da célula vai de 20%
+  a 100% (`fatorEscoa`). A água funda nivela como antes e o nível de
+  equilíbrio não muda. A suavização do vetor de fluxo caiu de 6 para 2 por
+  segundo, e a correnteza desenhada é metade de vazão ÷ profundidade.
+- **Trilha na grama** ([`grama_view.ts`](../../web/src/grama_view.ts)):
+  a pegada `A` do splat abre a cerda por `smoothstep(0,02; 0,22)`. Uma passada
+  já deita e afasta quase tudo (`abre` 1, empurrão 0,5) e o cartão encolhe
+  60%. Fica um corredor estreito que mostra o chão, e a poça quando há uma. O
+  chão descoberto escurece 22%. O disco da pisada foi de 0,3 para 0,4 u de raio
+  ([`superficie.json`](../../dados/superficie.json)): maior que meio texel do
+  splat (0,25), então o caminho entre duas linhas de texel também marca e o
+  corredor não sai em manchas. A força da pegada e a regra da neve ficam
+  iguais (a trilha na neve sai um pouco mais larga). A grama não lê a água.
+
+Os [testes](../../web/tests/agua_a7b.test.ts) cobrem o trecho solto, a chuva
+lenta que empoça, o escoamento raso, o escombro, o cache e a profundidade
+visual. A forma do shader da trilha está em `vegetacao.test.ts`. Capturas por
+software (semente 42): cratera na beira do rio nos três perfis, chuva forte e
+trilha. A chuva no headless roda a ~1 fps: o piscar e o FPS reais só no
+aparelho (`?debug=1`).

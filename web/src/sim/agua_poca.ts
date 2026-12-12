@@ -23,14 +23,24 @@
 import { CORRENTEZA_MAX } from './agua_fluidez';
 import { MARGEM_MAX, distanciaMargem } from './agua_margem';
 
-/** Profundidade (u) onde a linha d'água da poça é desenhada. */
-export const LIMIAR_MARGEM_POCA = 0.003;
+/**
+ * Profundidade (u) onde a linha d'água da poça é desenhada. A7b: 3 → 6 mm — a
+ * película da chuva (chão molhado, que a umidade já escurece) não vira lâmina
+ * d'água, e a beira da poça não pisca com a película indo e vindo no limiar.
+ */
+export const LIMIAR_MARGEM_POCA = 0.006;
 /** Piso de profundidade (u) no cálculo da velocidade: película não vira jato. */
 export const PROF_FLUXO_MIN = 0.02;
-/** Abaixo disto (u/s) a água da grade conta como parada (marolas, sem riscos). */
-export const VEL_GRADE_PARADA = 0.06;
+/**
+ * A7b (operador: "não precisa ser tão dinâmico"): a velocidade desenhada é
+ * esta fração de vazão ÷ profundidade; a poça parada vai até
+ * `VEL_GRADE_PARADA` e a água branca só no escorrimento bem rápido.
+ */
+export const FATOR_VEL_GRADE = 0.5;
+/** Abaixo disto (u/s, já com o fator) a água da grade conta como parada (marolas, sem riscos). */
+export const VEL_GRADE_PARADA = 0.1;
 /** Escorrimento rápido vira água branca de `CORREDEIRA_GRADE_INICIO` a `…_CHEIA`. */
-export const CORREDEIRA_GRADE_INICIO = 1.0;
+export const CORREDEIRA_GRADE_INICIO = 1.2;
 export const CORREDEIRA_GRADE_CHEIA = 1.6;
 /** Teto da corredeira da grade (a película é rasa: menos branca que um rio). */
 export const CORREDEIRA_GRADE_MAX = 0.6;
@@ -65,11 +75,20 @@ export function suavizarProfundidade(
 ): Float32Array {
   const n = lado * linhas;
   let a = new Float32Array(n);
+  /** A7b: o desfoque age sobre a profundidade limitada a ±|SECO_FORA| e só o desvio volta. */
+  const base = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const p = prof[i];
     // Seco (sem água ou fora da malha) entra no máximo em SECO_FORA: um 0 ali
-    // puxaria a beira da água empoçada para fora no desfoque.
-    a[i] = Number.isFinite(p) && p > LIMIAR_MARGEM_POCA ? p : Math.min(Number.isFinite(p) ? p : SECO_FORA, SECO_FORA);
+    // puxaria a beira da água empoçada para fora no desfoque. A7b: e a água
+    // entra no máximo em −SECO_FORA — a funda (rio, cratera cheia, 0,3–0,8 u)
+    // contra a margem seca empurrava a linha d'água ~1 u para a terra (o rio
+    // solto parecia transbordar); limitada dos dois lados, a travessia fica
+    // no lugar e só a escada da grade arredonda.
+    a[i] = Number.isFinite(p) && p > LIMIAR_MARGEM_POCA
+      ? Math.min(p, -SECO_FORA)
+      : Math.min(Number.isFinite(p) ? p : SECO_FORA, SECO_FORA);
+    base[i] = a[i];
   }
   let b = new Float32Array(n);
   const passe = (dx: number, dz: number): void => {
@@ -86,7 +105,10 @@ export function suavizarProfundidade(
   for (let i = 0; i < n; i++) {
     const p = prof[i];
     const w = Math.min(1, Math.max(0, peso[i]));
-    out[i] = Number.isFinite(p) ? p + (a[i] - p) * w : Number.NaN;
+    if (!Number.isFinite(p)) out[i] = Number.NaN;
+    // Molhado: só o desvio do desfoque volta (a profundidade funda fica).
+    else if (p > LIMIAR_MARGEM_POCA) out[i] = p + (a[i] - base[i]) * w;
+    else out[i] = p + (a[i] - p) * w;
   }
   return out;
 }
@@ -117,7 +139,7 @@ export function profundidadePlana(nivel: number, chao: number, profInterp: numbe
 export function fluxoVisualGrade(fx: number, fz: number, prof: number): [number, number, number, number] {
   const q = Math.hypot(fx, fz);
   if (!(q > 1e-6) || !Number.isFinite(prof)) return [0, 0, 0, 0];
-  const v = q / Math.max(prof, PROF_FLUXO_MIN);
+  const v = FATOR_VEL_GRADE * q / Math.max(prof, PROF_FLUXO_MIN);
   if (v < VEL_GRADE_PARADA) return [0, 0, 0, 0];
   const vel = Math.min(CORRENTEZA_MAX, v);
   const corr = suave(CORREDEIRA_GRADE_INICIO, CORREDEIRA_GRADE_CHEIA, vel) * CORREDEIRA_GRADE_MAX;
@@ -171,4 +193,37 @@ export function margemDaGrade(
     }
   }
   return distanciaMargem(nivel, chao, lado, linhas, passo, maximo);
+}
+
+/**
+ * A7b: tempo (s) com que a profundidade DESENHADA segue a da simulação. A
+ * chuva molha 1/9 da área por passo (um pulso por célula a cada 0,3 s) e a
+ * película liga e desliga perto do limiar: desenhada direto, a borda da poça
+ * piscava e se deformava a cada refazer da malha.
+ */
+export const TAU_PROF_VISUAL = 0.8;
+/** Diferença (u) abaixo da qual a profundidade visual encosta na da simulação. */
+export const ENCOSTA_PROF_VISUAL = 1e-4;
+
+/**
+ * Aproxima `visual` de `alvo` por `dt` segundos (relaxação exponencial de
+ * constante `tau`); as células `fixas` (rio/mar fixo, nível constante) copiam
+ * direto. Devolve quantas células mudaram (0 = já igual, nada a refazer).
+ */
+export function relaxarProfundidade(
+  visual: Float32Array, alvo: ArrayLike<number>, dt: number,
+  fixas?: { has(i: number): boolean }, tau = TAU_PROF_VISUAL,
+): number {
+  const k = dt > 0 && Number.isFinite(dt) ? 1 - Math.exp(-dt / Math.max(tau, 1e-3)) : 0;
+  let mudou = 0;
+  for (let i = 0; i < visual.length; i++) {
+    const a = alvo[i], v = visual[i];
+    if (v === a) continue;
+    mudou++;
+    if (fixas?.has(i)) { visual[i] = a; continue; }
+    let n = v + (a - v) * k;
+    if (Math.abs(a - n) < ENCOSTA_PROF_VISUAL) n = a;
+    visual[i] = n;
+  }
+  return mudou;
 }

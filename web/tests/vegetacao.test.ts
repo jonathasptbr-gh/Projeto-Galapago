@@ -1210,6 +1210,10 @@ describe('vegetação — reserva e robustez', () => {
     expect(shCartao.vertexShader).toContain('uCartaoVento');
     expect(shCartao.vertexShader).toContain('cartaoPegada');
     expect(shCerda.vertexShader).toContain('uGramaAbre');
+    // A7b: a trilha abre a cerda e o cartão por uma rampa curta da pegada.
+    expect(shCartao.vertexShader).toContain('float cartaoPegada = smoothstep(0.02, 0.22, cartaoSp.a)');
+    expect(shCerda.vertexShader).toContain('float gramaA = smoothstep(0.02, 0.22, gramaSp.a)');
+    expect(shCerda.vertexShader).toContain('foraXZ * (0.50 * gramaA');
     // O matiz da estação multiplica a textura nas duas camadas.
     expect(shCartao.fragmentShader).toContain('uGramaA');
     expect(shCerda.fragmentShader).toContain('uGramaB');

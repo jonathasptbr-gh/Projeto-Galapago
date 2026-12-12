@@ -71,6 +71,8 @@ export interface ItemFlora {
   sombra: boolean;
   /** Índice em `vegetacao.arvores` quando o item é tronco/copa. */
   arvore?: number;
+  /** A7b: pedra de escombro no fundo de uma cratera (fica sob a água que a enche). */
+  escombro?: boolean;
 }
 
 export interface PlanoFlora {
@@ -387,6 +389,7 @@ export function planejarFlora(
         escala: [e.escala, e.escala * 0.8, e.escala],
         cor: 0.7,
         sombra: true,
+        escombro: true,
       });
       usadas.add(malha);
       contagens.rocha++;

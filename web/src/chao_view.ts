@@ -423,7 +423,9 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       cor = mix(cor, corNeveTrilha, pisadoChao * trilhaNeve);
       // A pisada na grama ESCURECE o chão de leve (é o que a cerda deitada
       // descobriu), nunca pinta de marrom.
-      cor *= 1.0 - 0.12 * pisadoChao * grama * (1.0 - trilhaNeve);
+      // A7b: a cerda agora abre a trilha já na primeira passada (grama_view):
+      // o chão descoberto escurece logo (rampa curta) e um pouco mais.
+      cor *= 1.0 - 0.22 * smoothstep(0.02, 0.22, sp.a) * faceUp * grama * (1.0 - trilhaNeve);
 
       // 6) Sombra de contato do gramado (2026-11-30): onde a máscara diz
       //    grama, o piso escurece 10%. É o que fecha a leitura do carpete como

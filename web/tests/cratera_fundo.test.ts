@@ -122,6 +122,11 @@ describe('T6 — fundo de cratera sem vegetação, chão de terra e escombros', 
     expect(noFundo(com)).toEqual([]);
     const escombros = com.itens.filter((i) => i.tipo === 'rocha' && fundoDeCratera([selo], i.x, i.z) && i.escala[0] < 0.3);
     expect(escombros.length).toBeGreaterThanOrEqual(3);
+    // A7b: os escombros vêm marcados (a água não desenha anel em volta deles).
+    const marcados = com.itens.filter((i) => i.escombro);
+    expect(marcados.length).toBeGreaterThanOrEqual(3);
+    for (const e of marcados) expect(e.tipo).toBe('rocha');
+    expect(sem.itens.some((i) => i.escombro)).toBe(false);
   });
 
   it('a janela viva perde a árvore (lista e colisão) e a janela nova já nasce sem ela', () => {

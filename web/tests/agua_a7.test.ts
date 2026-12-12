@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { Agua } from '../src/sim/agua';
 import { CORRENTEZA_MAX } from '../src/sim/agua_fluidez';
 import {
-  CORREDEIRA_GRADE_MAX, LIMIAR_MARGEM_POCA, VEL_GRADE_PARADA, fluxoVisualGrade, margemDaGrade,
-  misturarFluxos, pesoEmpocada, profundidadePlana, suavizarProfundidade,
+  CORREDEIRA_GRADE_MAX, FATOR_VEL_GRADE, LIMIAR_MARGEM_POCA, TAU_PROF_VISUAL, VEL_GRADE_PARADA, fluxoVisualGrade,
+  margemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana, relaxarProfundidade, suavizarProfundidade,
 } from '../src/sim/agua_poca';
 import { chaoDaCelula, criarCampoNiveis } from '../src/sim/niveis';
 import type { MapaGerado } from '../src/sim/mapa/janela';
@@ -17,14 +17,16 @@ describe('água A7 — regras puras da lâmina da grade', () => {
     const [dx, dz, v, c] = fluxoVisualGrade(0.03, 0.04, 0.1);
     expect(dx).toBeCloseTo(0.6, 6);
     expect(dz).toBeCloseTo(0.8, 6);
-    expect(v).toBeCloseTo(0.5, 6);
+    // A7b: a velocidade desenhada é metade de vazão ÷ profundidade (água mais calma).
+    expect(v).toBeCloseTo(0.5 * FATOR_VEL_GRADE, 6);
     expect(c).toBe(0);
     // Película: o piso de profundidade impede o jato; o teto é o da correnteza.
-    expect(fluxoVisualGrade(0.01, 0, 0.001)[2]).toBeCloseTo(0.5, 6);
+    expect(fluxoVisualGrade(0.01, 0, 0.001)[2]).toBeCloseTo(0.5 * FATOR_VEL_GRADE, 6);
     const rapido = fluxoVisualGrade(1, 0, 0.1);
     expect(rapido[2]).toBe(CORRENTEZA_MAX);
     expect(rapido[3]).toBeCloseTo(CORREDEIRA_GRADE_MAX, 6);
-    expect(fluxoVisualGrade(VEL_GRADE_PARADA * 0.1 * 0.99, 0, 0.1)[2]).toBe(0);
+    expect(fluxoVisualGrade(VEL_GRADE_PARADA * 0.1 * 0.99 / FATOR_VEL_GRADE, 0, 0.1)[2]).toBe(0);
+    expect(fluxoVisualGrade(VEL_GRADE_PARADA * 0.1 * 1.01 / FATOR_VEL_GRADE, 0, 0.1)[2]).toBeGreaterThan(0);
     expect(fluxoVisualGrade(1, 1, NaN)).toEqual([0, 0, 0, 0]);
   });
 
@@ -77,9 +79,41 @@ describe('água A7 — regras puras da lâmina da grade', () => {
     expect(Number.isNaN(nada[0])).toBe(true);
     const tudo = suavizarProfundidade(prof, new Float32Array(lado * lado).fill(1), lado, lado);
     // O canto fora da malha (seco) pesa (1/16)² no centro.
-    expect(tudo[12]).toBeCloseTo(0.5 + (6 / 16) ** 2 - 0.6 / 256, 6);
-    expect(tudo[11]).toBeGreaterThan(0.5);
+    // A7b: a água funda não espalha profundidade (só o desvio da faixa ±0,1
+    // volta): o centro segue fundo; o canto fora da malha pesa (1/16)² × 0,2.
+    expect(tudo[12]).toBeCloseTo(1.5 - 0.2 / 256, 6);
+    expect(tudo[11]).toBeLessThan(0.5);
+    expect(tudo[11]).toBeGreaterThan(0.49);
     expect(Number.isNaN(tudo[0])).toBe(true);
+  });
+
+  it('A7b: o desfoque não leva a água funda para a terra seca (sem transbordar)', () => {
+    // Linha de 12 vértices: rio fundo (0,6) até o 5, margem seca (plano −0,05) depois.
+    const lado = 12;
+    const prof = new Float32Array(lado * 5);
+    for (let z = 0; z < 5; z++) for (let x = 0; x < lado; x++) prof[z * lado + x] = x <= 5 ? 0.6 : -0.05 * (x - 5);
+    const d0 = margemDaGrade(prof, lado, 5, 0.5);
+    const d1 = margemDaGrade(suavizarProfundidade(prof, new Float32Array(lado * 5).fill(1), lado, 5), lado, 5, 0.5);
+    const beira = (d: Float32Array): number => {
+      for (let x = 0; x < lado - 1; x++) if (d[2 * lado + x] > 0 && d[2 * lado + x + 1] <= 0) return x + d[2 * lado + x] / 0.5;
+      return Number.NaN;
+    };
+    // A linha d'água fica onde estava, com folga de um quarto de vértice (antes: ~2 vértices para fora).
+    expect(Math.abs(beira(d1) - beira(d0))).toBeLessThan(0.25);
+  });
+
+  it('A7b: profundidade visual relaxa para a da simulação e encosta; a fixa copia', () => {
+    const visual = new Float32Array([0, 0.2, 0.05, 0.3]);
+    const alvo = new Float32Array([0.1, 0, 0.05, 0.1]);
+    const n = relaxarProfundidade(visual, alvo, TAU_PROF_VISUAL, new Set([3]));
+    expect(n).toBe(3);
+    expect(visual[0]).toBeCloseTo(0.1 * (1 - Math.exp(-1)), 6);
+    expect(visual[1]).toBeCloseTo(0.2 * Math.exp(-1), 6);
+    expect(visual[2]).toBe(alvo[2]);
+    expect(visual[3]).toBe(alvo[3]);
+    for (let k = 0; k < 40; k++) relaxarProfundidade(visual, alvo, 0.15);
+    expect([...visual]).toEqual([...alvo]);
+    expect(relaxarProfundidade(visual, alvo, 0.15)).toBe(0);
   });
 });
 

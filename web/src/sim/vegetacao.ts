@@ -221,7 +221,7 @@ export const PADRAO_GRAMA: GramaResolvida = {
   cartao_largura: 1.05,
   cartao_altura: 0.34,
   escala_cartao: 1,
-  abre: 0.85,
+  abre: 1.0,
   neve_encurta: 0.8,
   molhado_escurece: 0.25,
   vento: 0.35,

@@ -103,22 +103,32 @@ export function aplicarEdicoes(campo: CampoEditavel, edicoes: readonly EdicaoRel
 // --- rio interativo: o trecho em volta de cada selo é água dinâmica ---------
 
 /**
- * Raio (células, do centro do selo) do trecho de rio/lago que deixa de ser água
- * fixa e passa à água de grade: ali a cratera enche com o rio e o aterro
- * represa. Fora dele o rio continua fixo (barato); a fronteira alimenta.
+ * A7b (operador, 2026-12-12): a água de grade vale só onde o relevo mudou. O
+ * trecho de rio/lago que deixa de ser fixo é o disco do selo mais
+ * `MARGEM_SOLTURA` células (era um raio fixo de 8 células, que soltava rio
+ * intocado e pesava perto de rios e lagos). Ali a cratera enche com o rio e o
+ * aterro represa; fora dele o rio continua fixo (barato) e a fronteira alimenta.
  */
-export const RAIO_SOLTURA = 8;
+export const MARGEM_SOLTURA = 1.5;
+/** Raio solto do selo de teste (raio 3): referência para chunks e testes. */
+export const RAIO_SOLTURA = SELO_RELEVO.cratera.raio + MARGEM_SOLTURA;
 /** Faixa de mistura visual entre a água fixa e a editável, em células de mundo. */
-export const FAIXA_AGUA = 1.5;
+export const FAIXA_AGUA = 1.0;
+
+/** Raio (células, do centro) do trecho solto de um selo. */
+export function raioSoltura(e: EdicaoRelevo): number {
+  return e.raio + MARGEM_SOLTURA;
+}
 
 /** Peso contínuo da lâmina editável: 1 dentro, 0 fora, igual em todos os chunks. */
 export function pesoAguaEditavel(selos: readonly EdicaoRelevo[], x: number, z: number): number {
   let peso = 0;
   for (const e of selos) {
+    const r = raioSoltura(e);
     const d2 = (x - e.x) ** 2 + (z - e.z) ** 2;
-    if (d2 >= (RAIO_SOLTURA + FAIXA_AGUA) ** 2) continue;
-    if (d2 <= (RAIO_SOLTURA - FAIXA_AGUA) ** 2) return 1;
-    const t = (RAIO_SOLTURA + FAIXA_AGUA - Math.sqrt(d2)) / (2 * FAIXA_AGUA);
+    if (d2 >= (r + FAIXA_AGUA) ** 2) continue;
+    if (d2 <= (r - FAIXA_AGUA) ** 2) return 1;
+    const t = (r + FAIXA_AGUA - Math.sqrt(d2)) / (2 * FAIXA_AGUA);
     peso = Math.max(peso, t * t * (3 - 2 * t));
   }
   return peso;
@@ -126,7 +136,7 @@ export function pesoAguaEditavel(selos: readonly EdicaoRelevo[], x: number, z: n
 
 /** O ponto está no trecho solto de algum selo? */
 export function trechoSolto(selos: readonly EdicaoRelevo[], x: number, z: number): boolean {
-  for (const e of selos) if ((x - e.x) ** 2 + (z - e.z) ** 2 < RAIO_SOLTURA * RAIO_SOLTURA) return true;
+  for (const e of selos) if ((x - e.x) ** 2 + (z - e.z) ** 2 < raioSoltura(e) ** 2) return true;
   return false;
 }
 

@@ -148,8 +148,16 @@ const HASH_GLSL = `float hashGrama(vec2 p) {
  */
 const PASSO_FORA = 0.35;
 
-/** Quanto a cerda é empurrada para fora, no máximo (unidade local ≈ mundo). */
-const FORCA_FORA = 0.3;
+/** Quanto a cerda é empurrada para fora, no máximo (unidade local ≈ mundo). A7b: 0,3 → 0,5. */
+const FORCA_FORA = 0.5;
+/**
+ * A7b (operador, 2026-12-12): a trilha da criatura na grama bem mais forte. A
+ * pegada `A` do splat abre a cerda por esta rampa — uma passada (A ≈ 0,2–0,4)
+ * já deita e afasta quase tudo, um corredor estreito que mostra o chão e a
+ * poça embaixo. Só desenho: o splat, a pisada e a regra da neve não mudam.
+ */
+const ABRE_TRILHA = [0.02, 0.22] as const;
+const ABRE_GLSL = `smoothstep(${ABRE_TRILHA[0].toFixed(2)}, ${ABRE_TRILHA[1].toFixed(2)}, `;
 
 // --- geometria --------------------------------------------------------------
 
@@ -390,12 +398,12 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       vec4 cartaoSp = texture2D(tSplat, cartaoUv);
       vNeve = cartaoSp.r;
       vUmido = cartaoSp.g;
-      float cartaoPegada = cartaoSp.a;
+      float cartaoPegada = ${ABRE_GLSL}cartaoSp.a);
 
       // Pegada deita e encolhe; neve encurta.
-      transformed.y *= 1.0 - uGramaAbre * 0.8 * cartaoPegada;
+      transformed.y *= 1.0 - uGramaAbre * 0.95 * cartaoPegada;
       transformed.y *= 1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve);
-      transformed.xz *= 1.0 - 0.22 * cartaoPegada;
+      transformed.xz *= 1.0 - 0.6 * cartaoPegada;
 
       // Vento: a MESMA direção e força das árvores; o topo verga mais.
       vec3 cartaoVentoMundo = vec3(uVentoDir.x, 0.0, uVentoDir.y);
@@ -499,7 +507,8 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
 
       vec2 gramaUv = (gramaMundo.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001));
       vec4 gramaSp = texture2D(tSplat, gramaUv);
-      float gramaA = gramaSp.a;
+      // A7b: a rampa da trilha (ABRE_TRILHA) abre a cerda já na primeira passada.
+      float gramaA = ${ABRE_GLSL}gramaSp.a);
       vNeve = gramaSp.r;
       vUmido = gramaSp.g;
 
@@ -511,7 +520,7 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       vec2 gramaD = vec2(${PASSO_FORA.toFixed(2)}) / max(uChaoTam, vec2(0.001));
       float gramaAx = texture2D(tSplat, gramaUv - vec2(gramaD.x, 0.0)).a;
       float gramaAz = texture2D(tSplat, gramaUv - vec2(0.0, gramaD.y)).a;
-      vec2 gramaFora = normalize(vec2(gramaAx - gramaA, gramaAz - gramaA) + vec2(1e-5));
+      vec2 gramaFora = normalize(vec2(gramaAx - gramaSp.a, gramaAz - gramaSp.a) + vec2(1e-5));
       // A direção nasce no MUNDO e vai para o local pela rotação da instância.
       vec3 foraMundo = vec3(gramaFora.x, 0.0, gramaFora.y);
       vec3 foraLocal = vec3(dot(gramaRot[0], foraMundo), dot(gramaRot[1], foraMundo), dot(gramaRot[2], foraMundo));
@@ -519,7 +528,7 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
 
       // Neve encurta; a pegada abre (deita a cerda) e empurra a ponta para fora.
       transformed.y *= 1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve);
-      transformed.y *= 1.0 - uGramaAbre * gramaA;
+      transformed.y *= 1.0 - uGramaAbre * 0.95 * gramaA;
       transformed.xz += foraXZ * (${FORCA_FORA.toFixed(2)} * gramaA * uv.y);
 
       // Vento: mesma direção e mesma força das árvores; só a ponta anda.

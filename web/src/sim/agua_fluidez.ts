@@ -246,6 +246,8 @@ export interface ItemObstaculo {
   x: number;
   z: number;
   escala: readonly number[];
+  /** Escombro de cratera: submerso quando ela enche, sem anel nem espuma (A7b). */
+  escombro?: boolean;
 }
 
 /** Raio da pegada por tipo, por unidade de escala do item. */
@@ -264,7 +266,7 @@ export function obstaculosNaAgua(
   const out: ObstaculoAgua[] = [];
   for (const it of itens) {
     const k = RAIO_OBSTACULO[it.tipo];
-    if (k === undefined) continue;
+    if (k === undefined || it.escombro) continue;
     const raio = k * Math.max(...it.escala.map((v) => Math.abs(v)), 0);
     if (!(raio > 0)) continue;
     const toca = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) =>

@@ -76,11 +76,12 @@ import { MedidorStreaming } from './metrica_streaming';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import {
   SELO_RELEVO,
-  RAIO_SOLTURA,
+  FAIXA_AGUA,
   aplicarEdicoes,
   celulasDoSelo,
   chunksDoSelo,
   pesoAguaEditavel,
+  raioSoltura,
   recusaEdicao,
   type EdicaoRelevo,
   type TipoEdicaoRelevo,
@@ -104,8 +105,8 @@ const PX = PX_CELULA;
 // Cadência da superfície do chão em segundos REAIS: um passo agregado por vez.
 const CADENCIA_SUPERFICIE = 1 / 30;
 // Distância andada entre dois carimbos de pisada (unidades de mundo). O disco
-// tem raio 0,26 (JSON): 0,30 ainda sobrepõe os carimbos, mas cada um é pequeno
-// o bastante para a pegada ficar DISCRETA em vez de virar uma mancha larga.
+// tem raio 0,4 (JSON; A7b, era 0,26–0,3): os carimbos se sobrepõem e a trilha
+// fica contínua — na grama ela abre um corredor estreito (grama_view).
 const CARIMBO_PISADA = 0.3;
 // Altura de reserva do chão (y=0) enquanto a janela procedural ainda não existe;
 // com a janela, `alturaChaoEm` usa o nível de cada célula.
@@ -1056,7 +1057,7 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
     if (pre?.mapa && pre.mapa !== m && pre.vegetacao) limparCrateraDaJanela(pre.mapa, pre.vegetacao, pre.mundo, selo);
   }
   // Com rio/lago no trecho solto, os chunks dele também trocam a malha fixa.
-  const solto = { ...selo, raio: Math.max(selo.raio, RAIO_SOLTURA) };
+  const solto = { ...selo, raio: raioSoltura(selo) + FAIXA_AGUA };
   const temAgua = celulasDoSelo(solto).some(([x, z]) => m.celulas[z - m.origem[1]]?.[x - m.origem[0]] === '~');
   const refeitos = cenaJanela.refazerChunks(chunksDoSelo(temAgua ? solto : selo));
   salvarEdicoesRelevo();
@@ -1569,7 +1570,7 @@ function loop(now: number): void {
         superficieReal = 0;
       }
       // Pisada: carimba a cada 0,30 unidade andada na superfície (o raio do
-      // disco é 0,26, então os carimbos se sobrepõem de propósito: o rastro
+      // disco é 0,4, então os carimbos se sobrepõem de propósito: o rastro
       // fica contínuo; o que se evita é carimbar todo quadro parado).
       if (corpo.camada === 'superficie') {
         const w = localDe(corpo.pos);
