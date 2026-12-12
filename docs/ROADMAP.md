@@ -15,14 +15,14 @@
 ## Água — visual e fluidez
 
 **Prioridade máxima** (operador, 2026-12-10): vem antes da Fase 1, porque
-pântano, F3 e fauna de água dependem dela. A0–A5d feitas
-([guia](guias/agua.md)); falta a A6 ([conceito](conceito/agua.md)). Só aparência e movimento: hidrografia,
+pântano, F3 e fauna de água dependem dela. A0–A6 feitas
+([guia](guias/agua.md), [direção](conceito/agua.md)). Só aparência e movimento: hidrografia,
 travessia e simulação ficam iguais — exceto a revisão do traçado na foz,
 incluída na A5 a pedido do operador (2026-12-10).
 
 | # | etapa | o que entrega | decisão do operador |
 |---|-------|---------------|---------------------|
-| A0 | ~~**Estudo**~~ feito | diagnóstico, três direções, peças e custos (estudo no git; o que falta no [conceito](conceito/agua.md)) | escolhido em 2026-12-10: **cristalino**, reflexo **R2** (por tela), brilho **B2** (trilha do sol) |
+| A0 | ~~**Estudo**~~ feito | diagnóstico, três direções, peças e custos (estudo no git; direção no [conceito](conceito/agua.md)) | escolhido em 2026-12-10: **cristalino**, reflexo **R2** (por tela), brilho **B2** (trilha do sol) |
 | A1 | ~~**Correções e contorno**~~ feito | bolinhas, franja néon, água leitosa, ordem de desenho; distância à margem, linha d'água definida com espuma fina, terra molhada ([guia](guias/agua.md#contorno-da-água-a1)) | **canal reto:** a causa é o traçado da hidrografia (o meandro zera na foz); revisão agendada na A5 |
 | A2 | ~~**Transparência e profundidade**~~ feito | leito visível no raso, absorção de cor pela profundidade, refração do fundo (ALTA), cáusticas no raso (ALTA/MÉDIA) ([guia](guias/agua.md#transparência-e-profundidade-a2)) | intensidade: padrão cristalino em `estilo.json` (`agua.absorcao`, `refracao`, `causticas`), ajuste a pedido |
 | A3 | ~~**Reflexo por tela (R2)**~~ feito | cena visível refletida com Fresnel e profundidade copiada; céu pintado fora da tela/sem acerto; ALTA cheio, MÉDIA reduzido, BAIXA só céu ([guia](guias/agua.md#reflexo-por-tela-a3)) | escolhido em 2026-12-10: **nítido, 0,8** (`agua.reflexo_nitidez`); R2 não mostra superfícies ocultas |
@@ -31,7 +31,7 @@ incluída na A5 a pedido do operador (2026-12-10).
 | A5b | ~~**Ajustes da fluidez**~~ feito ([guia](guias/agua.md#fluidez-a5)) | 1) **Rastro e anéis da criatura presos ao mapa:** cada ação deixa um epicentro fixo na posição e na hora em que aconteceu (a onda feita na beira abre ali, não acompanha o animal); ao andar, **envelope de ondas circulares tangentes do histórico**, com inclinação suave da superfície e espuma fraca — não setas recortadas nem Kelvin físico literal. Velocidade relativa à água visual (pluma inclusa): **parado na corrente emite a jusante**, acompanhando a água quase não marca, contra ela marca mais. No lago parado: contato sutil no corpo/patas. Perfis 24/12/6 preservam pontos recentes e encurtam a cauda. 2) **Foz sem fronteira:** a correnteza hoje morre de uma vez na entrada do lago; o fluxo deve entrar no lago se espalhando e enfraquecendo aos poucos | resultado e destaque aprovados pelo operador em 2026-12-11 (`32fdc80`) |
 | A5c | ~~**Reforma da hidrologia e bordas dos rios**~~ feito ([guia](guias/agua.md#bordas-dos-rios-a5c)) (pedido do operador, 2026-12-11; depois da A5b, antes da A5d) | revisar a [hidrografia](../web/src/sim/mapa/hidrografia.ts) e o desenho da margem para tirar **todo tipo de ponta e polígono** das bordas dos rios: margem contínua e fluida, sem bicos, dentes ou trechos facetados; regra em `sim/` com teste, travessia e vau conferidos | aprovar o novo traçado/borda (muda rios e margens dos mundos já vistos) |
 | A5d | ~~**Respingos da caminhada na água**~~ feito ([guia](guias/agua.md#respingos-de-caminhada-a5d)) | gotas nos contatos animados das patas e no baixo peito interceptado pela água, em rajadas limitadas e trajetórias no mundo; rastro preservado, pool 96/48/24 nos três perfis | conferir no aparelho: caminhar, parar e sair de lago/rio |
-| A6 | **Estados e fechamento** | noite, chuva, neve, outono, pântano conferidos; custo nos perfis de qualidade | aprovar |
+| A6 | ~~**Estados e fechamento**~~ feito ([guia](guias/agua.md#estados-e-fechamento-a6)) | noite, chuva, neve, outono, pântano conferidos nos três perfis; pântano parado e turvo (`agua.turva`); respingos na luz real (sem acender à noite); custo medido por perfil, sem peça a cortar | conferir no aparelho: pântano de dia e de noite, respingos à noite |
 
 ---
 

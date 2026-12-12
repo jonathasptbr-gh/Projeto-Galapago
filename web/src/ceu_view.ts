@@ -126,6 +126,8 @@ const DISTANCIA_LUMINAR = 90;
 /** Fim do núcleo claro das texturas do sol e da lua (fração do meio-tamanho). */
 const NUCLEO_SOL = 0.4;
 const NUCLEO_LUA = 0.46;
+/** Leva a difusa da cena (céu + luminar) à escala de `luzCena` ao meio-dia (gotas A6). */
+const ESCALA_LUZ_GOTAS = 0.32;
 
 /** Textura radial: `paradas` = [posição 0–1, alfa 0–1] do branco ao transparente. */
 function texturaRadial(paradas: [number, number][]): THREE.CanvasTexture {
@@ -201,6 +203,13 @@ export class Ceu {
   private readonly aguaLuz: { value: THREE.Color } | null;
   /** A luz do cenário num tom só: partículas e superfícies sem iluminação leem. */
   readonly luzCena = new THREE.Color(1, 1, 1);
+  /**
+   * A6: luz das gotas d'água (respingos A5d), a difusa real da cena — céu
+   * (hemisférica) mais o luminar pela altura dele —, escalada para o meio-dia
+   * ficar como `luzCena`. Sem o piso de 25% de `luzCena`, a gota não acende
+   * à noite: fica um pouco mais clara que a água, como de dia.
+   */
+  readonly luzGotas = new THREE.Color(1, 1, 1);
   private readonly cena: THREE.Scene;
   /** Clarão do relâmpago (0–1), só em tempestade. */
   private clarao = 0;
@@ -516,6 +525,12 @@ export class Ceu {
     const pisoNoite = pal.luzMinimaNoite * (1 - 0.35 * nuvens);
     this.hemi.intensity =
       Math.max(pisoNoite, pal.hemiDia * claro * (1 - 0.15 * nuvens)) + this.clarao * 2.6;
+
+    this.luzGotas
+      .copy(this.hemi.color)
+      .multiplyScalar(this.hemi.intensity)
+      .add(this.corAux.copy(this.corLuz).multiplyScalar(intensidade * Math.max(0.25, this.dirLuminar.y)))
+      .multiplyScalar(ESCALA_LUZ_GOTAS);
 
     // O rio é ShaderMaterial e não recebe luz: a mesma luz dele vai por
     // uniforme. Noon ≈ 0,8 (o rio fica como era); madrugada escura e azul.

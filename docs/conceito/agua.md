@@ -1,20 +1,28 @@
-# Água — o que falta (A6)
+# Água — direção
 
-> As etapas A0–A5d estão feitas e descritas no [guia da água](../guias/agua.md);
+> As etapas A0–A6 estão feitas e descritas no [guia da água](../guias/agua.md);
 > a direção escolhida pelo operador em 2026-12-10 foi **cristalino**, reflexo
 > **R2** (por tela) e brilho **B2** (cintilação na direção do sol), com os
 > ajustes registrados no [roadmap](../ROADMAP.md#água--visual-e-fluidez).
-> Aqui fica só o que ainda não existe. Escopo: aparência e movimento da água;
-> hidrografia, travessia e simulação não mudam.
+> Este texto vale para o que ainda vai nascer em volta da água e para ajustes
+> de aparência.
 
-## A6 — estados e fechamento
+## Alvo
 
-- **Estados:** noite, chuva, neve, outono e pântano conferidos na cena real;
-  lama e água parada mais turva no pântano (prepara o item 1 e a F3 do
-  roadmap).
-- **Custo:** cada peça (contorno, profundidade, reflexo, brilho, fluidez,
-  respingos) medida nos perfis ALTA/MÉDIA/BAIXA
-  ([`qualidade.ts`](../../web/src/qualidade.ts)) e cortada onde pesar.
+- **Cristalino** nos lagos e rios: leito à vista no raso, cor pela
+  profundidade, reflexo da cena e cintilação do astro de frente.
+- **Pântano parado e turvo:** água opaca que espelha o céu, leito escondido;
+  a cor e a absorção ficam em `estilo.json` (`agua.turva`,
+  `agua.absorcao_turva`) para ajuste a pedido.
+- Peças novas na água (plantas da F3, fauna de água) seguem a luz e o clima
+  da cena e cabem nos cortes por perfil (ALTA/MÉDIA/BAIXA) só por uniforms.
+
+## Fora do que existe
+
+- **Gelo:** no inverno a água segue líquida. Congelar é decisão do operador
+  (muda travessia e mecânica, não só aparência).
+- O banhado em volta do pântano (travessia lenta e neblina baixa) é o item 1
+  da Fase 1; taboa, nenúfar e junco, a F3.
 
 ## Riscos e limites
 

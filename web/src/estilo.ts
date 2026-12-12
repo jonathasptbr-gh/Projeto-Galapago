@@ -160,6 +160,12 @@ export interface EstiloAgua {
   reflexoNitidez: number;
   /** A4: intensidade do reflexo do sol/lua B2 nas ondulações (0 = sem; 1 = referência). */
   brilho: number;
+  /**
+   * A6: água parada e turva do pântano — cor do corpo d'água e absorção por
+   * unidade de caminho (r, g, b), misturadas pela turbidez do vértice.
+   */
+  turva: string;
+  absorcaoTurva: [number, number, number];
 }
 
 /**
@@ -315,6 +321,8 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     causticas: 1,
     reflexoNitidez: 0.8,
     brilho: 0.45,
+    turva: '#3a4024',
+    absorcaoTurva: [7, 8, 11],
   },
   criatura: {
     escuro: '#4d6569',
@@ -459,6 +467,9 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       causticas: num(ag.causticas, AG.causticas, 0, 3),
       reflexoNitidez: num(ag.reflexo_nitidez, AG.reflexoNitidez, 0, 1),
       brilho: num(ag.brilho, AG.brilho, 0, 3),
+      turva: hex(ag.turva, AG.turva),
+      absorcaoTurva: [0, 1, 2].map((i) =>
+        num(Array.isArray(ag.absorcao_turva) ? ag.absorcao_turva[i] : undefined, AG.absorcaoTurva[i], 0, 40)) as [number, number, number],
     },
     criatura: {
       escuro: hex(obj(raiz.criatura).escuro, ESTILO_PADRAO.criatura.escuro),

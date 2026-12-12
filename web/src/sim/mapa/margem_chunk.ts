@@ -126,6 +126,8 @@ export interface LaminaAgua {
   alfa: Float32Array;
   prof: Float32Array;
   fluxo: Float32Array;
+  /** A6: turbidez do pântano por vértice (0 = cristalina), lida da mesma fonte do fluxo. */
+  turvo: Float32Array;
   indices: Uint16Array | Uint32Array;
 }
 
@@ -143,6 +145,7 @@ export function laminaDoCampo(
   const nivelH = new Float32Array(ladoH * (nz + 3)).fill(Number.NaN);
   // A5 (fluidez): direção x/z, velocidade (u/s) e corredeira 0..1 da água fixa.
   const fluxoH = new Float32Array(ladoH * (nz + 3) * 4);
+  const turvoH = new Float32Array(ladoH * (nz + 3));
   // A5b: bocas dos rios nos lagos perto do chunk (uma consulta, ordem global).
   const ox = c.campo.origem[0], oz = c.campo.origem[1];
   const bocas = bocasDoRelevo(ox - 8, oz - 8, ox + c.campo.largura + 8, oz + c.campo.altura + 8, c.semente);
@@ -154,6 +157,7 @@ export function laminaDoCampo(
     const k = (z + 1) * ladoH + x + 1;
     nivelH[k] = agua.nivel;
     fluxoH.set(fluxoVisual(agua, wx, wz, bocas), k * 4);
+    turvoH[k] = agua.turvo ?? 0;
     algum = true;
   }
   if (!algum) return null;
@@ -168,6 +172,7 @@ export function laminaDoCampo(
   // vértice satura em 0,6 u).
   const prof = new Float32Array(total);
   const fluxo = new Float32Array(total * 4);
+  const turvo = new Float32Array(total);
   for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
     const wx = c.campo.origem[0] + x / r, wz = c.campo.origem[1] + z / r;
     const i = z * lado + x;
@@ -194,6 +199,7 @@ export function laminaDoCampo(
     }
     pos.set([wx, nivel + 0.008, wz], i * 3);
     fluxo.set(fluxoH.subarray(fonte * 4, fonte * 4 + 4), i * 4);
+    turvo[i] = turvoH[fonte];
     const d = Math.max(0, nivel - h);
     prof[i] = d;
     comNivel[i] = 1;
@@ -212,5 +218,5 @@ export function laminaDoCampo(
   if (!indices.length) return null;
   // O mesmo tipo que o `setIndex(number[])` do three escolheria.
   const idx = total > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
-  return { pos, comNivel, mistura, alfa, prof, fluxo, indices: idx };
+  return { pos, comNivel, mistura, alfa, prof, fluxo, turvo, indices: idx };
 }

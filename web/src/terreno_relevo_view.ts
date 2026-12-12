@@ -341,6 +341,7 @@ export function geometriaDaLamina(l: LaminaAgua, margemChunk: Float32Array | nul
   geo.setAttribute('margemAgua', new THREE.BufferAttribute(margem, 1));
   geo.setAttribute('profAgua', new THREE.BufferAttribute(l.prof, 1));
   geo.setAttribute('fluxoAgua', new THREE.BufferAttribute(l.fluxo, 4));
+  geo.setAttribute('turvoAgua', new THREE.BufferAttribute(l.turvo, 1));
   geo.setIndex(new THREE.BufferAttribute(l.indices, 1));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();

@@ -83,6 +83,9 @@ const luzAgua = {
   uAguaRefracaoForca: { value: ESTILO_PADRAO.agua.refracao * FORCA_REFRACAO },
   uAguaAbsorcao: { value: new THREE.Vector3(...ESTILO_PADRAO.agua.absorcao) },
   uAguaCausticas: { value: ESTILO_PADRAO.agua.causticas },
+  // A6: água parada e turva do pântano (cor do corpo e absorção), pela turbidez do vértice.
+  uAguaTurva: { value: new THREE.Color(ESTILO_PADRAO.agua.turva) },
+  uAguaAbsorcaoTurva: { value: new THREE.Vector3(...ESTILO_PADRAO.agua.absorcaoTurva) },
   // Reflexo por tela (A3). `tAguaProf` é a profundidade da cena copiada junto do
   // fundo (a água não pode ler a do alvo em uso). A câmera ortográfica do quadro
   // (posição, base, meia tela, near/far) leva o ponto do mundo ao pixel e de volta;
@@ -302,6 +305,8 @@ export function configurarEstiloAgua(e: EstiloAgua): void {
   luzAgua.uAguaReflexo.value = e.reflexo;
   luzAgua.uAguaRefracaoForca.value = e.refracao * FORCA_REFRACAO;
   luzAgua.uAguaAbsorcao.value.set(...e.absorcao);
+  luzAgua.uAguaTurva.value.set(e.turva);
+  luzAgua.uAguaAbsorcaoTurva.value.set(...e.absorcaoTurva);
   luzAgua.uAguaRefNitidez.value = e.reflexoNitidez;
   luzAgua.uAguaBrilho.value = e.brilho;
   causticasEstilo = e.causticas;
@@ -399,9 +404,11 @@ varying vec3 vAguaMundo;
 attribute float margemAgua;
 attribute float profAgua;
 attribute vec4 fluxoAgua;
+attribute float turvoAgua;
 varying float vMargemAgua;
 varying float vProfAgua;
 varying vec4 vFluxoAgua;
+varying float vTurvoAgua;
 #endif`)
       .replace(
         '#include <begin_vertex>',
@@ -412,6 +419,7 @@ varying vec4 vFluxoAgua;
   vMargemAgua = margemAgua;
   vProfAgua = profAgua;
   vFluxoAgua = fluxoAgua;
+  vTurvoAgua = turvoAgua;
 #endif`,
       );
     shader.fragmentShader = shader.fragmentShader
@@ -438,6 +446,8 @@ uniform float uAguaRefracao;
 uniform float uAguaRefracaoForca;
 uniform vec3 uAguaAbsorcao;
 uniform float uAguaCausticas;
+uniform vec3 uAguaTurva;
+uniform vec3 uAguaAbsorcaoTurva;
 uniform sampler2D tAguaProf;
 uniform vec3 uAguaCamPos;
 uniform vec3 uAguaCamDir;
@@ -462,6 +472,7 @@ float aguaEspumaLinha = 0.0;
 varying float vMargemAgua;
 varying float vProfAgua;
 varying vec4 vFluxoAgua;
+varying float vTurvoAgua;
 float aguaCobertura = 1.0;
 // Fluidez (A5): o quanto o fragmento é lago calmo (marolas).
 float aguaLago = 0.0;
@@ -707,6 +718,8 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     diffuseColor.rgb = mix(uAguaRasa, uAguaFunda, profCor);
     float n = aguaRuido(vAguaXZ * 1.1) * 0.7 + aguaRuido(vAguaXZ * 2.9) * 0.3;
 #ifdef AGUA_CONTORNO
+    // A6: no pântano o corpo d'água é parado e turvo (lama em suspensão).
+    diffuseColor.rgb = mix(diffuseColor.rgb, uAguaTurva, vTurvoAgua);
     // Cristalino (A1): a margem é a linha onde o plano encontra o chão; um
     // ruído largo e fraco só a ondula (A5c: o de 0,3 u em passo de ~1 u, que
     // na escada não aparecia, partia a margem lisa em dentes a cada metro).
@@ -881,7 +894,10 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     // azul. O caminho da luz alonga com a inclinação da vista.
     vec3 irradAgua = outgoingLight / max(diffuseColor.rgb, vec3(1e-3));
     float profAgua = max(vProfAgua, 0.0);
-    vec3 transm = exp(-uAguaAbsorcao * (profAgua / max(0.35, vistaAgua.y)));
+    // A6: a lama em suspensão do pântano absorve muito mais (e mais o azul):
+    // o leito some logo abaixo da superfície e o pouco que aparece é pardo.
+    float turvo = clamp(vTurvoAgua, 0.0, 1.0);
+    vec3 transm = exp(-mix(uAguaAbsorcao, uAguaAbsorcaoTurva, turvo) * (profAgua / max(0.35, vistaAgua.y)));
     // Cáusticas: a rede clara onde dois ruídos em deriva se cruzam, no leito
     // raso e só com luz; somem no fundo.
     vec2 pc = vAguaXZ * 3.2 + normalAgua.xz * 2.0;
@@ -889,7 +905,8 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     float c2 = aguaRuido(pc * 1.37 + vec2(-uAguaTempo * 0.17, uAguaTempo * 0.19) + 7.3);
     float caustica = (1.0 - smoothstep(0.0, 0.1, abs(c1 - c2))) *
                      smoothstep(0.01, 0.05, profAgua) * (1.0 - 0.6 * smoothstep(0.2, 0.6, profAgua)) *
-                     uAguaCausticas * luzSuperficie * (1.0 - 0.5 * clamp(aguaRastroPresenca, 0.0, 1.0));
+                     uAguaCausticas * luzSuperficie * (1.0 - 0.5 * clamp(aguaRastroPresenca, 0.0, 1.0)) *
+                     (1.0 - turvo);
     vec3 corpoAgua = outgoingLight;
     float alfaAgua = 1.0;
     if (uAguaRefracao > 0.5) {
@@ -938,7 +955,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
       float fase = dot(vAguaXZ, vec2(0.83, 0.55)) * 1.7 + aguaRuido(vAguaXZ * 0.35) * 3.0 - uAguaTempo * 0.5;
       float crista = 0.5 + 0.5 * sin(fase);
       crista *= crista; crista *= crista;
-      marolaLago = crista * aguaLago *
+      marolaLago = crista * aguaLago * (1.0 - 0.7 * turvo) *
         smoothstep(0.35, 0.75, aguaRuido(vAguaXZ * 0.45 + vec2(uAguaTempo * 0.04, -uAguaTempo * 0.03)));
       refletido *= 1.0 + 0.12 * marolaLago;
     }

@@ -236,7 +236,7 @@ export function buffersDePreparo(dados: DadosJanelaPreparados): ArrayBuffer[] {
   for (const m of dados.margens ?? []) {
     if (m.margem) out.push(m.margem.buffer as ArrayBuffer);
     const l = m.lamina;
-    if (l) for (const a of [l.pos, l.comNivel, l.mistura, l.alfa, l.prof, l.fluxo, l.indices]) out.push(a.buffer as ArrayBuffer);
+    if (l) for (const a of [l.pos, l.comNivel, l.mistura, l.alfa, l.prof, l.fluxo, l.turvo, l.indices]) out.push(a.buffer as ArrayBuffer);
   }
   for (const f of dados.floras ?? []) out.push(f.flora.matrizes.buffer as ArrayBuffer, f.flora.cores.buffer as ArrayBuffer);
   for (const c of dados.chunksMapa ?? []) {

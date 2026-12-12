@@ -285,6 +285,11 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
       const laminaP = geometriaAguaInteriorAntiga(principal.relevo);
       expect(laminaW === null).toBe(laminaP === null);
       if (laminaW && laminaP) {
+        // A6: a turbidez do pântano nasceu depois da função antiga; confere
+        // contra a lâmina atual da thread principal e sai da comparação antiga.
+        expect(laminaW.getAttribute('turvoAgua').array)
+          .toEqual(geometriaAguaInterior(principal.relevo)!.getAttribute('turvoAgua').array);
+        laminaW.deleteAttribute('turvoAgua');
         iguais(laminaW, laminaP);
         comLamina++;
         // Com rio interativo por perto (faixa que esmaece): nova = antiga.
@@ -292,7 +297,7 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
         const novaSolta = geometriaAguaInterior(principal.relevo, solto);
         const antigaSolta = geometriaAguaInteriorAntiga(principal.relevo, solto);
         expect(novaSolta === null).toBe(antigaSolta === null);
-        if (novaSolta && antigaSolta) iguais(novaSolta, antigaSolta);
+        if (novaSolta && antigaSolta) iguais(novaSolta.deleteAttribute('turvoAgua'), antigaSolta);
       }
     }
     // A janela do teste tem água: a comparação cobre a margem e a lâmina.

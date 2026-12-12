@@ -37,6 +37,13 @@ export interface AguaFixa {
    */
   declive: number;
   tipo: 'lago' | 'rio';
+  /**
+   * A6 (só desenho): água parada e turva do pântano, 0..1 — 1 no lago do
+   * terminal-pântano e caindo até 0 a `RAIO_PANTANO` do centro, então o rio que
+   * chega turva aos poucos, sem fronteira. Ausente = 0 (água cristalina).
+   * Travessia, nível e hidráulica não leem isto.
+   */
+  turvo?: number;
 }
 
 /** Tipo de água para o habitat (G2 e flora leem; o jogo ainda não). */
@@ -700,8 +707,10 @@ export function aguaEm(
   // dente na margem onde as duas lâminas se tocam; nunca sobe acima do nível
   // do próprio rio.
   let perto: PontoRio | null = null, bordaPerto = -Infinity, nivelRio = Infinity;
+  let turvo = 0;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
     const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
+    if (b.pantano) turvo = Math.max(turvo, turbidezPantano(r, b.raioLago));
     borda = maxSuave(borda, b.raioLago * MARGEM_LAGO - r, UNIAO);
     if (r < b.raioLago) {
       // Fundo plano até 60% do raio; depois sobe suave até a margem.
@@ -734,7 +743,20 @@ export function aguaEm(
   if (!agua && perto && borda > 0 && chao < nivel - 0.008) {
     rio = { nivel, direcao: { x: perto.dx, y: perto.dz }, declive: perto.declive, tipo: 'rio' };
   }
-  return { chao, agua: agua ?? rio, borda };
+  const fixa = agua ?? rio;
+  if (fixa && turvo > 0) fixa.turvo = turvo;
+  return { chao, agua: fixa, borda };
+}
+
+/**
+ * Turbidez do pântano (A6) a `r` do centro do lago-terminal: 1 até a margem
+ * do lago e descendo em S até 0 no alcance do banhado (`RAIO_PANTANO`).
+ */
+export function turbidezPantano(r: number, raioLago: number): number {
+  const q = (r - raioLago) / Math.max(1e-6, RAIO_PANTANO - raioLago);
+  if (q <= 0) return 1;
+  if (q >= 1) return 0;
+  return 1 - q * q * (3 - 2 * q);
 }
 
 /**

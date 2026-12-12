@@ -555,7 +555,7 @@ function atualizarFluidez(): void {
   pulsoAgua = false;
   atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros: historicoAgua.epicentros, patas });
   pipeline.renderer.getDrawingBufferSize(tamanhoRespingo);
-  respingosAgua.atualizar(time, tamanhoRespingo.y, ceu?.luzCena ?? world!.hemi.color);
+  respingosAgua.atualizar(time, tamanhoRespingo.y, ceu?.luzGotas ?? world!.hemi.color);
 }
 
 /** Profundidade da água (fixa ou viva) na célula do ponto de mundo. */

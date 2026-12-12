@@ -25,7 +25,7 @@ como uniforms, sem refazer malha nem mudar nível ou travessia. Veja o
 
 ## Contorno da água (A1)
 
-Direção escolhida: cristalino; o que falta está no [conceito](../conceito/agua.md).
+Direção escolhida: cristalino ([conceito](../conceito/agua.md)).
 [`sim/agua_margem.ts`](../../web/src/sim/agua_margem.ts) calcula, por
 vértice da treliça, a distância horizontal com sinal até a linha d'água
 (positiva na água, negativa em terra, grampeada em ±2 u): a travessia de cada
@@ -365,7 +365,8 @@ recebe os mesmos quatro pés.
 - [`agua_respingos_view.ts`](../../web/src/agua_respingos_view.ts) usa um
   único `Points`, geometria/material fixos, sem textura nem alvo/passe novo.
   Buffers de posição/forma: 1.920 bytes, reaproveitados; upload só com gotas
-  vivas. Desenho translúcido frio com pequeno brilho, teste de profundidade
+  vivas. Desenho translúcido frio com pequeno brilho, na luz real da cena
+  ([A6](#estados-e-fechamento-a6)), teste de profundidade
   ligado e escrita desligada. A caixa móvel
   das partículas de clima não é usada nos contatos.
 
@@ -378,5 +379,47 @@ buffers. Captura por software (lago, rio, Walk real, três perfis): as gotas
 aparecem junto às patas/peito e somam 1 chamada de desenho, sem triângulo,
 geometria, textura ou programa novos. Isso não mede FPS/GPU no aparelho.
 
-Pendências da água: item A6 do [roadmap](../ROADMAP.md). O campo vivo é
-local, não uma simulação global e persistente de todas as bacias.
+## Estados e fechamento (A6)
+
+Conferido em captura por software (semente 42, lobo dentro d'água, 390×844)
+no lago do início e no pântano da bacia (−1, 0): dia, pôr do sol, noite de
+lua cheia e de lua nova, chuva, neve de dia e de noite, outono, nos perfis
+ALTA, MÉDIA e BAIXA. Contorno, leito, reflexo, brilho, anéis de chuva e
+rastro seguem a luz e o clima em todos. Dois acertos saíram daí:
+
+- **Pântano parado e turvo.** A hidrografia dá à água fixa um `turvo` (0..1,
+  [`turbidezPantano`](../../web/src/sim/mapa/hidrografia.ts)): 1 no lago do
+  terminal-pântano e caindo em S até 0 a `RAIO_PANTANO` (18 u) do centro,
+  então o rio que chega turva aos poucos, sem fronteira. A lâmina leva o
+  atributo `turvoAgua` (mesma fonte do fluxo, com halo: os chunks da divisa
+  concordam; o Worker entrega o mesmo buffer). No shader, o corpo d'água vai
+  para `agua.turva` e a absorção para `agua.absorcao_turva`
+  ([`estilo.json`](../../dados/estilo.json)): o leito some logo abaixo da
+  superfície e o que aparece na beira é pardo; sem cáusticas e com 70% menos
+  marolas. Reflexo, brilho, rastro e chuva continuam. Nível, travessia e
+  hidráulica não leem o `turvo`.
+- **Gotas na luz real.** Os respingos (A5d) usavam `luzCena`, que tem piso de
+  25% para as partículas e acendia as gotas à noite como bolinhas claras.
+  Agora usam `Ceu.luzGotas`: a difusa da cena (hemisférica + luminar pela
+  altura dele), escalada para o meio-dia ficar como antes. À noite a gota fica
+  só um pouco mais clara que a água; no pôr do sol, menos alaranjada.
+
+Não há gelo: no inverno a água continua líquida, com neve na margem.
+
+**Custo** (`?debug=1` não mede GPU no software; aqui o quadro foi medido com
+leitura de 1 pixel antes e depois do desenho, a água enchendo a tela):
+
+| perfil | quadro | sem a água | parte da água |
+|---|---|---|---|
+| ALTA | ~970 ms | ~690 ms | ~29% |
+| MÉDIA | ~510 ms | ~430 ms | ~16% |
+| BAIXA | ~315 ms | ~280 ms | ~11% |
+
+O peso cresce com a resolução do perfil (2×, 1,5×, 1×). Desligar uma peça
+por vez — refração + cáusticas, reflexo da cena, brilho, fluidez, respingos —
+não mudou o quadro além do ruído da medida (±5–10%), então nenhuma peça foi
+cortada além dos cortes por perfil já descritos acima. Render por software
+não é a GPU do celular: FPS real se confere no aparelho com `?debug=1`.
+
+O campo vivo é local, não uma simulação global e persistente de todas as
+bacias.

@@ -77,7 +77,8 @@ describe('estilo E6 — água e céu', () => {
   it('A2: lago com leito, absorção por canal, refração e cáusticas por perfil', () => {
     const s = compilar(materialAguaRasa(PALETA_AGUA_INTERIOR, { contorno: true }));
     expect(s.vertexShader).toContain('vProfAgua = profAgua;');
-    expect(s.fragmentShader).toContain('exp(-uAguaAbsorcao');
+    // A6: no pântano a absorção mistura para a turva pela turbidez do vértice.
+    expect(s.fragmentShader).toContain('exp(-mix(uAguaAbsorcao, uAguaAbsorcaoTurva, turvo)');
     expect(s.fragmentShader).toContain('texture2D(tAguaFundo');
     // O desvio só vale onde o alfa da cena marca leito (aqui e no ponto desviado):
     // o lobo e os troncos não são puxados para a água ao lado.

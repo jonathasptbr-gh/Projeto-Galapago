@@ -97,7 +97,9 @@
     "refracao": 1,
     "causticas": 1,
     "reflexo_nitidez": 0.8,
-    "brilho": 0.45
+    "brilho": 0.45,
+    "turva": "#3a4024",
+    "absorcao_turva": [7, 8, 11]
   },
   "criatura": {
     "escuro": "#4d6569",
