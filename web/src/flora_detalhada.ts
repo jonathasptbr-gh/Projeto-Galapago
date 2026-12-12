@@ -38,13 +38,18 @@ import { aplicarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { aplicarNeveNoObjeto } from './neve_objetos';
 import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
 import type { ChaoUniforms } from './chao_view';
-import { escombrosDasCrateras, fundoDeCratera, type EdicaoRelevo } from './sim/mapa/edicao_relevo';
-import { hash2 } from './sim/mapa/ruido';
-import { ALTURA_NIVEL } from './sim/natureza';
-import { baseNaPegada } from './sim/mapa/altura_jogo';
 import type { MapaGerado } from './sim/mapa/janela';
-import type { ArvoreMapa, VegetacaoMapa } from './sim/mapa/vegetacao';
-import { ESPECIES_F1, type EspecieF1 } from './sim/mapa/flora_f1';
+import type { VegetacaoMapa } from './sim/mapa/vegetacao';
+import { ESPECIES_F1 } from './sim/mapa/flora_f1';
+import {
+  floraTipada,
+  planejarFlora,
+  variantesDaEspecie,
+  type FloraTipada,
+  type OpcoesPlanoFlora,
+  type PlanoFlora,
+  type TipoFlora,
+} from './sim/flora_plano';
 import superficieJson from './data/superficie.json';
 
 // --- asset ------------------------------------------------------------------
@@ -184,359 +189,33 @@ export function validarFloraEstilo(json: unknown): Record<string, MalhaFloraEsti
 }
 
 // --- planejamento (puro) ----------------------------------------------------
+// Mora em `sim/flora_plano.ts` (2026-12-12) para rodar também no Worker; daqui
+// só é reexportado, para não quebrar quem importa.
 
-export type EspecieFlora = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'palmeira' | EspecieF1;
-
-export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido';
-
-export interface ItemFlora {
-  tipo: TipoFlora;
-  /** Nome da malha no asset (`Troncos_Mata_0`, `Folhas_Mata_0`, ...). */
-  malha: string;
-  x: number;
-  y: number;
-  z: number;
-  /** Rotação em torno de Y, em radianos. */
-  giro: number;
-  /** Escala local (x, y, z) — o giro é aplicado antes dela. */
-  escala: [number, number, number];
-  /** Multiplicador de cor da instância (1 = cor da malha). */
-  cor: number;
-  /** A instância entra no mapa de sombra? */
-  sombra: boolean;
-  /** Índice em `vegetacao.arvores` quando o item é tronco/copa. */
-  arvore?: number;
-}
-
-export interface PlanoFlora {
-  itens: ItemFlora[];
-  /** Quantas árvores da vegetação ganharam tronco+copa (as duas instâncias). */
-  arvores: number;
-  /** Itens de sub-bosque (samambaias + sub-bosque + rochas + caídos). */
-  subBosque: number;
-  contagens: Record<TipoFlora, number>;
-  /** Nomes de malha do asset efetivamente usados (ordem ordenada). */
-  malhas: string[];
-  triangulos: number;
-}
-
-/**
- * Escala por espécie. Derivada da altura total da árvore simples que a F6
- * desenha (`world_gen.construirMata`, fator 1): mata 5,58 · figueira 4,95 ·
- * emergente 8,31 · arvoreta 2,99 · palmeira 4,73 unidades. Dividida pela altura
- * da malha antiga (11,77 · 8,51 · 13,75 · 5,43 · 8,29) dá 0,474 · 0,582 ·
- * 0,604 · 0,551 · 0,571. Ou seja: a troca de malha não muda a silhueta que o
- * jogador já vê; só devolve o detalhe. O `ESCALA_FLORA` abaixo é o botão único
- * de ajuste fino (1 = casar com a mata simples atual; 0,12 deixaria a árvore
- * com a altura do lobo e a samambaia com 8 cm).
- */
-export const ESCALA_ARVORE: Readonly<Record<EspecieFlora, number>> = {
-  mata: 0.474,
-  figueira: 0.582,
-  emergente: 0.604,
-  arvoreta: 0.551,
-  palmeira: 0.571,
-  carvalho: 0.55,
-  macieira: 0.55,
-  cerejeira: 0.47,
-  castanheiro: 0.55,
-  butia: 0.75,
-  conifera: 0.85,
-};
-
-/** Fator global de ajuste da árvore detalhada (1 = silhueta da mata atual). */
-export const ESCALA_FLORA = 1;
-
-/** Quantas variantes `_0/_1/...` a vegetação usa por espécie. */
-const ESPECIES: readonly EspecieFlora[] = ['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira', ...ESPECIES_F1];
-
-// Sais fixos do planejamento (mesma ideia dos sais de `sim/mapa/vegetacao`).
-const SAL_VARIANTE = 31013;
-const SAL_COR = 32003;
-const SAL_SUB_VARIANTE = 34019;
-const SAL_SUB_X = 35023;
-const SAL_SUB_Z = 36007;
-const SAL_SUB_GIRO = 37003;
-const SAL_SUB_ESCALA = 38011;
-const SAL_SUB_COR = 39019;
-
-interface SpecSubBosque {
-  tipo: TipoFlora;
-  prefixo: string;
-  /** Sal do sorteio da célula (cada tipo tem o seu). */
-  sal: number;
-  /** Probabilidade por célula de floresta/planície (densidade baixa). */
-  prob: number;
-  escalaMin: number;
-  escalaMax: number;
-  /**
-   * A instância projeta sombra? Desde a E8 todo o sub-bosque projeta (pedido
-   * do operador): ≈ +160 draw calls e +73k tri no passe de sombra.
-   */
-  sombra: boolean;
-}
-
-/**
- * Sub-bosque: probabilidades por célula (janela de 80×80 ≈ 3–6 mil células de
- * terra). Samambaia é a malha cara (800 tri), por isso é a mais rara; o
- * sub-bosque tem 119; rocha 40; caído 222.
- */
-const SUB_BOSQUE: readonly SpecSubBosque[] = [
-  { tipo: 'samambaia', prefixo: 'Samambaias', sal: 41003, prob: 0.05, escalaMin: 0.55, escalaMax: 1.13, sombra: true },
-  { tipo: 'sub_bosque', prefixo: 'Sub_bosque', sal: 42013, prob: 0.08, escalaMin: 0.55, escalaMax: 1.3, sombra: true },
-  { tipo: 'rocha', prefixo: 'Rochas', sal: 43003, prob: 0.015, escalaMin: 0.2, escalaMax: 0.69, sombra: true },
-  { tipo: 'tronco_caido', prefixo: 'Troncos_caidos', sal: 44017, prob: 0.006, escalaMin: 0.82, escalaMax: 1.2, sombra: true },
-];
-
-export interface OpcoesPlanoFlora {
-  /** Multiplica só a densidade do sub-bosque (1 = padrão; 0 = desliga). */
-  densidadeSubBosque?: number;
-  /**
-   * Altura do chão em unidades de mundo (T2 do relevo contínuo). Dada, a base
-   * da árvore é o menor chão da pegada do tronco e o sub-bosque nasce no chão do
-   * ponto; ausente, o nível da célula × `ALTURA_NIVEL` (mapa por nível).
-   */
-  alturaChao?: (x: number, z: number) => number;
-  /**
-   * Crateras do jogador (T6): no fundo delas não fica árvore nem sub-bosque, e
-   * nascem pedras pequenas de escombro (a terra vem dos pesos do chão).
-   */
-  crateras?: readonly EdicaoRelevo[];
-}
-
-/** Raio da pegada do tronco na encosta (o menor chão dela é a base). */
-const PEGADA_TRONCO = 0.25;
-
-function limitar01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
-
-/** Tronco e copa da variante `variante` da espécie, se o asset tiver o par. */
-export function parDaEspecie(
-  asset: FloraAsset,
-  especie: EspecieFlora,
-  variante: number,
-): { tronco: string; copa: string } | null {
-  const t = `Troncos_${especie[0].toUpperCase()}${especie.slice(1)}_${variante}`;
-  const par = { tronco: t, copa: t.replace('Troncos_', 'Folhas_') };
-  return asset.meshes[par.tronco] && asset.meshes[par.copa] ? par : null;
-}
-
-/** Variantes que o asset traz para a espécie (`Troncos_Mata_0/1` → 2). */
-export function variantesDaEspecie(asset: FloraAsset, especie: EspecieFlora): number[] {
-  const prefixo = `Troncos_${especie[0].toUpperCase()}${especie.slice(1)}_`;
-  const out: number[] = [];
-  for (const nome of Object.keys(asset.meshes)) {
-    if (!nome.startsWith(prefixo)) continue;
-    const sufixo = nome.slice(prefixo.length);
-    if (/^\d+$/.test(sufixo) && parDaEspecie(asset, especie, Number(sufixo))) out.push(Number(sufixo));
-  }
-  return out.sort((a, b) => a - b);
-}
-
-/**
- * Malhas de um prefixo: `Samambaias` → `Samambaias_0/1/2`; `Troncos_caidos`
- * (sem sufixo numérico) → ele mesmo. A ordem é estável para o sorteio.
- */
-export function malhasDoPrefixo(asset: FloraAsset, prefixo: string): string[] {
-  const out: string[] = [];
-  if (asset.meshes[prefixo]) out.push(prefixo);
-  for (const nome of Object.keys(asset.meshes)) {
-    if (!nome.startsWith(`${prefixo}_`)) continue;
-    if (/^\d+$/.test(nome.slice(prefixo.length + 1))) out.push(nome);
-  }
-  return out.sort();
-}
-
-/** Cor da instância a partir do `tom` da árvore (0,85–1,15 na sim). */
-function corDaArvore(a: ArvoreMapa, celulaX: number, celulaZ: number): number {
-  const tom = 0.86 + 0.14 * limitar01((a.tom - 0.85) / 0.3);
-  return tom * (0.97 + 0.06 * hash2(celulaX, celulaZ, SAL_COR));
-}
-
-/** A célula de mundo já tem POI (clareira/ninho/selo)? Evita plantar em cima. */
-function dentroDePoi(pois: VegetacaoMapa['pois'], x: number, z: number): boolean {
-  for (const poi of pois) {
-    if (Math.hypot(x - poi.x, z - poi.z) <= poi.raio + 0.8) return true;
-  }
-  return false;
-}
-
-/**
- * Lista de instâncias da flora para uma janela. Puro: mesma entrada (mapa,
- * vegetação, asset), mesma saída; sem WebGL, sem `Math.random`.
- *
- * - árvores: uma entrada de tronco e uma de copa por árvore, pareadas pela
- *   variante (`_0/_1` sorteada por hash da célula), em coordenada de MUNDO e
- *   com a base em `nivel * ALTURA_NIVEL`;
- * - sub-bosque: no máximo um item de cada tipo por célula de floresta/planície,
- *   fora de água, POI, célula de árvore e da margem de 1 célula da janela.
- *
- * A "pegada" da `Superficie` é dinâmica (nasce do que o lobo pisa em tempo de
- * jogo) e não existe no planejamento; o que dá para evitar aqui é a clareira
- * do selo, os POIs de ninho/clareira e a célula do tronco.
- */
-export function planejarFlora(
-  mapa: MapaGerado,
-  vegetacao: VegetacaoMapa,
-  asset: FloraAsset,
-  opcoes: OpcoesPlanoFlora = {},
-): PlanoFlora {
-  const densidadeSub = Math.max(0, opcoes.densidadeSubBosque ?? 1);
-  const itens: ItemFlora[] = [];
-  const contagens: Record<TipoFlora, number> = {
-    tronco: 0,
-    copa: 0,
-    samambaia: 0,
-    sub_bosque: 0,
-    rocha: 0,
-    tronco_caido: 0,
-  };
-  const usadas = new Set<string>();
-
-  // --- árvores: tronco + copa pareados -------------------------------------
-  const variantesPorEspecie = new Map<EspecieFlora, number[]>();
-  for (const especie of ESPECIES) variantesPorEspecie.set(especie, variantesDaEspecie(asset, especie));
-
-  const crs = opcoes.crateras ?? [];
-  let arvores = 0;
-  for (let i = 0; i < vegetacao.arvores.length; i++) {
-    const a = vegetacao.arvores[i];
-    if (crs.length && fundoDeCratera(crs, a.x, a.z)) continue;
-    const especie = (a.especieF1 && variantesPorEspecie.get(a.especieF1)?.length ? a.especieF1 : a.especie) as EspecieFlora;
-    const variantes = variantesPorEspecie.get(especie);
-    if (!variantes || !variantes.length) continue;
-    const celulaX = Math.floor(a.x);
-    const celulaZ = Math.floor(a.z);
-    const variante = variantes[Math.floor(hash2(celulaX, celulaZ, SAL_VARIANTE) * variantes.length) % variantes.length];
-    const par = parDaEspecie(asset, especie, variante);
-    if (!par) continue;
-    const base = ESCALA_ARVORE[especie] * ESCALA_FLORA;
-    // Os mesmos fatores da mata simples (`mundo_chunks.arvoresDaCena`), para a
-    // árvore detalhada não só ter a mesma altura média: a variedade fica igual.
-    const fatorAltura = 0.78 + 0.44 * limitar01((a.altura - 0.8) / 0.7);
-    const fatorLargura = 0.9 + 0.2 * limitar01((a.raio - 0.55) / 0.4);
-    const chao = opcoes.alturaChao;
-    const y = (chao ? baseNaPegada(chao, a.x, a.z, PEGADA_TRONCO) : a.nivel * ALTURA_NIVEL) - 0.02;
-    const cor = corDaArvore(a, celulaX, celulaZ);
-    itens.push({
-      tipo: 'tronco',
-      malha: par.tronco,
-      x: a.x,
-      y,
-      z: a.z,
-      giro: a.giro,
-      escala: [base * fatorLargura, base * fatorAltura, base * fatorLargura],
-      cor,
-      sombra: true,
-      arvore: i,
-    });
-    itens.push({
-      tipo: 'copa',
-      malha: par.copa,
-      x: a.x,
-      y,
-      z: a.z,
-      giro: a.giro,
-      escala: [base * fatorLargura, base * fatorAltura, base * fatorLargura],
-      cor,
-      sombra: true,
-      arvore: i,
-    });
-    usadas.add(par.tronco);
-    usadas.add(par.copa);
-    contagens.tronco++;
-    contagens.copa++;
-    arvores++;
-  }
-
-  // --- sub-bosque -----------------------------------------------------------
-  const celulasDeArvore = new Set<string>();
-  for (const a of vegetacao.arvores) {
-    celulasDeArvore.add(`${Math.floor(a.x)},${Math.floor(a.z)}`);
-  }
-  const malhasSub = new Map<TipoFlora, string[]>();
-  for (const spec of SUB_BOSQUE) malhasSub.set(spec.tipo, malhasDoPrefixo(asset, spec.prefixo));
-
-  let subBosque = 0;
-  const margem = 1;
-  for (let lz = margem; lz < mapa.altura - margem; lz++) {
-    for (let lx = margem; lx < mapa.largura - margem; lx++) {
-      const nivel = mapa.alturas?.[lz]?.[lx];
-      if (!Number.isFinite(nivel) || (nivel as number) <= 0) continue;
-      const celula = mapa.celulas?.[lz]?.[lx];
-      if (celula === '~') continue;
-      const bioma = mapa.biomas?.[lz]?.[lx];
-      // G2: margem e pântano também têm chão vegetado (sub-bosque de margem).
-      if (bioma !== 'floresta' && bioma !== 'planicie' && bioma !== 'margem' && bioma !== 'pantano') continue;
-      const wx = mapa.origem[0] + lx;
-      const wz = mapa.origem[1] + lz;
-      if (celulasDeArvore.has(`${wx},${wz}`)) continue;
-      if (dentroDePoi(vegetacao.pois, wx + 0.5, wz + 0.5)) continue;
-
-      for (const spec of SUB_BOSQUE) {
-        if (hash2(wx, wz, spec.sal) >= spec.prob * densidadeSub) continue;
-        const lista = malhasSub.get(spec.tipo) ?? [];
-        if (!lista.length) continue;
-        const malha = lista[Math.floor(hash2(wx, wz, SAL_SUB_VARIANTE) * lista.length) % lista.length];
-        const escala = spec.escalaMin + hash2(wx, wz, SAL_SUB_ESCALA) * (spec.escalaMax - spec.escalaMin);
-        const x = wx + 0.15 + hash2(wx, wz, SAL_SUB_X) * 0.7;
-        const z = wz + 0.15 + hash2(wx, wz, SAL_SUB_Z) * 0.7;
-        // O jitter pode encostar na clareira mesmo com o CENTRO da célula
-        // fora: o teste final é na posição da planta, não na célula.
-        if (dentroDePoi(vegetacao.pois, x, z)) continue;
-        if (crs.length && fundoDeCratera(crs, x, z)) continue;
-        itens.push({
-          tipo: spec.tipo,
-          malha,
-          x,
-          y: (opcoes.alturaChao ? opcoes.alturaChao(x, z) : (nivel as number) * ALTURA_NIVEL) - 0.02,
-          z,
-          giro: hash2(wx, wz, SAL_SUB_GIRO) * Math.PI * 2,
-          escala: [escala, escala, escala],
-          cor: 0.82 + hash2(wx, wz, SAL_SUB_COR) * 0.18,
-          sombra: spec.sombra,
-        });
-        usadas.add(malha);
-        contagens[spec.tipo]++;
-        subBosque++;
-      }
-    }
-  }
-
-  // Escombros: pedras pequenas no fundo das crateras, dentro do miolo do mapa
-  // (a margem de 1 célula é do vizinho, como no sub-bosque).
-  const rochas = malhasDoPrefixo(asset, 'Rochas');
-  if (crs.length && rochas.length) {
-    const x0 = mapa.origem[0] + margem, z0 = mapa.origem[1] + margem;
-    const x1 = mapa.origem[0] + mapa.largura - margem, z1 = mapa.origem[1] + mapa.altura - margem;
-    for (const e of escombrosDasCrateras(crs, x0, z0, x1, z1)) {
-      const malha = rochas[Math.floor(hash2(Math.floor(e.x * 10), Math.floor(e.z * 10), SAL_SUB_VARIANTE) * rochas.length) % rochas.length];
-      itens.push({
-        tipo: 'rocha',
-        malha,
-        x: e.x,
-        y: (opcoes.alturaChao ? opcoes.alturaChao(e.x, e.z) : 0) - 0.03,
-        z: e.z,
-        giro: e.giro,
-        escala: [e.escala, e.escala * 0.8, e.escala],
-        cor: 0.7,
-        sombra: true,
-      });
-      usadas.add(malha);
-      contagens.rocha++;
-    }
-  }
-
-  const malhas = [...usadas].sort();
-  let triangulos = 0;
-  for (const item of itens) {
-    const malha = asset.meshes[item.malha];
-    triangulos += malha?.tri ?? (malha ? malha.c.length / 3 : 0);
-  }
-
-  return { itens, arvores, subBosque, contagens, malhas, triangulos };
-}
+export {
+  ESCALA_ARVORE,
+  ESCALA_FLORA,
+  comporGiroY,
+  craterasDoChunk,
+  entradaFloraDoChunk,
+  floraTipada,
+  malhasDoPrefixo,
+  parDaEspecie,
+  planejarFlora,
+  resumoDaFlora,
+  variantesDaEspecie,
+} from './sim/flora_plano';
+export type {
+  AssetPlanoFlora,
+  EspecieFlora,
+  FloraTipada,
+  GrupoFloraTipado,
+  ItemFlora,
+  OpcoesPlanoFlora,
+  PlanoFlora,
+  ResumoFlora,
+  TipoFlora,
+} from './sim/flora_plano';
 
 // --- cena (three) -----------------------------------------------------------
 
@@ -600,6 +279,11 @@ export interface OpcoesSistemaFlora {
 export interface SistemaFlora {
   readonly materiais: MateriaisFlora;
   montar(mapa: MapaGerado, vegetacao: VegetacaoMapa, opcoes?: OpcoesPlanoFlora): CenaFlora;
+  /**
+   * Monta o plano que o Worker fez (`prepararJanela`): só cria os
+   * `InstancedMesh` a partir dos buffers. O `plano.itens` da cena fica vazio.
+   */
+  montarPreparada(dados: FloraTipada): CenaFlora;
   /** Remove a cena e solta os buffers de instância; geometria/material ficam. */
   descartarCena(cena: CenaFlora): void;
   /** Descarta também as geometrias e os materiais compartilhados. */
@@ -739,59 +423,40 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     aplicarEstilo();
   });
 
-  const montar = (mapa: MapaGerado, vegetacao: VegetacaoMapa, opcoesPlano: OpcoesPlanoFlora = {}): CenaFlora => {
-    const inicio = performance.now();
-    const plano = planejarFlora(mapa, vegetacao, asset, opcoesPlano);
+  /**
+   * O plano já em buffers (do Worker, ou do `floraTipada` aqui) vira um
+   * `InstancedMesh` por malha, na ordem alfabética (determinístico e fácil de
+   * ler no `children` do grupo no smoke). Só cópia de buffer: as matrizes já
+   * vêm compostas.
+   */
+  const montarTipada = (dados: FloraTipada, plano: PlanoFlora, inicio: number): CenaFlora => {
     const grupo = new THREE.Group();
     grupo.name = 'flora_detalhada';
     grupo.userData = {
-      arvores: plano.arvores,
-      subBosque: plano.subBosque,
-      triangulos: plano.triangulos,
-      malhas: plano.malhas.length,
-      contagens: plano.contagens,
+      arvores: dados.arvores,
+      subBosque: dados.subBosque,
+      triangulos: dados.triangulos,
+      malhas: dados.malhas.length,
+      contagens: dados.contagens,
     };
 
-    // Um InstancedMesh por malha, na ordem alfabética (determinístico e fácil
-    // de ler no `children` do grupo no smoke).
-    const porMalha = new Map<string, ItemFlora[]>();
-    for (const item of plano.itens) {
-      const lista = porMalha.get(item.malha);
-      if (lista) lista.push(item);
-      else porMalha.set(item.malha, [item]);
-    }
-
-    const matriz = new THREE.Matrix4();
-    const posicao = new THREE.Vector3();
-    const quat = new THREE.Quaternion();
-    const eixoY = new THREE.Vector3(0, 1, 0);
-    const escala = new THREE.Vector3();
-    const cor = new THREE.Color();
     let desenhos = 0;
-
-    for (const nome of [...porMalha.keys()].sort()) {
-      const lista = porMalha.get(nome)!;
-      const geo = geometria(nome);
+    for (const g of dados.grupos) {
+      const geo = geometria(g.malha);
       if (!geo) continue;
-      const primeiro = lista[0];
-      const mat = materialDoTipo(primeiro.tipo, materiais, nome);
-      const inst = new THREE.InstancedMesh(geo, mat, lista.length);
-      inst.name = `flora:${nome}`;
-      inst.userData = { malha: nome, tipo: primeiro.tipo, quantidade: lista.length };
+      const mat = materialDoTipo(g.tipo, materiais, g.malha);
+      const inst = new THREE.InstancedMesh(geo, mat, g.quantidade);
+      inst.name = `flora:${g.malha}`;
+      inst.userData = { malha: g.malha, tipo: g.tipo, quantidade: g.quantidade };
       inst.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-      for (let i = 0; i < lista.length; i++) {
-        const item = lista[i];
-        posicao.set(item.x, item.y, item.z);
-        quat.setFromAxisAngle(eixoY, item.giro);
-        escala.set(item.escala[0], item.escala[1], item.escala[2]);
-        matriz.compose(posicao, quat, escala);
-        inst.setMatrixAt(i, matriz);
-        cor.setScalar(item.cor);
-        inst.setColorAt(i, cor);
-      }
+      (inst.instanceMatrix.array as Float32Array).set(dados.matrizes.subarray(g.inicio * 16, (g.inicio + g.quantidade) * 16));
+      inst.instanceColor = new THREE.InstancedBufferAttribute(
+        dados.cores.slice(g.inicio * 3, (g.inicio + g.quantidade) * 3),
+        3,
+      );
       inst.instanceMatrix.needsUpdate = true;
-      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-      inst.castShadow = primeiro.sombra;
+      inst.instanceColor.needsUpdate = true;
+      inst.castShadow = g.sombra;
       inst.receiveShadow = true;
       inst.frustumCulled = true;
       if (typeof inst.computeBoundingSphere === 'function') inst.computeBoundingSphere();
@@ -812,7 +477,28 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
 
     const ms = performance.now() - inicio;
     grupo.userData.ms = Number(ms.toFixed(1));
-    return { grupo, plano, triangulos: plano.triangulos, drawCalls: desenhos, ms, descartar };
+    return { grupo, plano, triangulos: dados.triangulos, drawCalls: desenhos, ms, descartar };
+  };
+
+  // Caminho síncrono (reserva e cena inteira): planeja aqui e passa pela
+  // mesma montagem dos buffers.
+  const montar = (mapa: MapaGerado, vegetacao: VegetacaoMapa, opcoesPlano: OpcoesPlanoFlora = {}): CenaFlora => {
+    const inicio = performance.now();
+    const plano = planejarFlora(mapa, vegetacao, asset, opcoesPlano);
+    return montarTipada(floraTipada(plano), plano, inicio);
+  };
+
+  // O plano feito pelo Worker: sem a lista de itens (`plano.itens` vazio).
+  const montarPreparada = (dados: FloraTipada): CenaFlora => {
+    const plano: PlanoFlora = {
+      itens: [],
+      arvores: dados.arvores,
+      subBosque: dados.subBosque,
+      contagens: dados.contagens,
+      malhas: dados.malhas,
+      triangulos: dados.triangulos,
+    };
+    return montarTipada(dados, plano, performance.now());
   };
 
   const descartarCena = (cena: CenaFlora): void => cena.descartar();
@@ -823,5 +509,5 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     for (const mat of [materiais.casca, materiais.copa, materiais.subBosque, materiais.copaPerene]) mat?.dispose();
   };
 
-  return { materiais, montar, descartarCena, descartar };
+  return { materiais, montar, montarPreparada, descartarCena, descartar };
 }

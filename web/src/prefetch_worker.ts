@@ -12,6 +12,17 @@
 
 import { buffersDePreparo, prepararJanela } from './sim/mapa/preparo';
 import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
+import type { ResumoFlora } from './sim/flora_plano';
+
+/**
+ * Resumo do asset da flora (nomes das malhas e triângulos), mandado UMA vez
+ * pela thread principal quando o asset carrega. Sem ele o Worker não planeja a
+ * flora e a cena faz no quadro (caminho de reserva).
+ */
+export interface MensagemResumoFlora {
+  resumoFlora: ResumoFlora;
+}
+let resumoFlora: ResumoFlora | undefined;
 
 export interface PedidoPreparo {
   id: number;
@@ -31,10 +42,14 @@ export interface PedidoPreparo {
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
-escopo.onmessage = (ev: MessageEvent<PedidoPreparo>) => {
+escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora>) => {
+  if ('resumoFlora' in ev.data) {
+    resumoFlora = ev.data.resumoFlora;
+    return;
+  }
   const { id, origemX, origemZ, semente, chunks, edicoes, perfilFlora } = ev.data;
   const t0 = performance.now();
-  const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, perfilFlora);
+  const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, perfilFlora, resumoFlora);
   const ms = performance.now() - t0;
   escopo.postMessage({ id, dados, ms: Number(ms.toFixed(1)) }, buffersDePreparo(dados));
 };

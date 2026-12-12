@@ -36,6 +36,17 @@ import {
 } from './margem_chunk';
 import { aplicarEdicoes, type EdicaoRelevo } from './edicao_relevo';
 import { gerarVegetacao, type VegetacaoMapa } from './vegetacao';
+import { alturaChao } from './altura_jogo';
+import { aguaFixaEm } from './relevo';
+import { obstaculosNaAgua, type ObstaculoAgua } from '../agua_fluidez';
+import {
+  craterasDoChunk,
+  entradaFloraDoChunk,
+  floraTipada,
+  planejarFlora,
+  type FloraTipada,
+  type ResumoFlora,
+} from '../flora_plano';
 
 /**
  * Densidade de árvores do jogo: a G1 alterou as áreas de floresta e, com a
@@ -72,6 +83,8 @@ export interface TempoPreparo {
   chunks: number;
   /** Relevo + margem d'água dos chunks pedidos (a conta pesada do terreno). */
   relevoMs?: number;
+  /** Plano da flora dos chunks pedidos (com o resumo do asset). */
+  floraMs?: number;
 }
 
 /**
@@ -83,6 +96,19 @@ export interface MargemChunk {
   cz: number;
   margem: Float32Array | null;
   lamina: LaminaAgua | null;
+}
+
+/**
+ * Flora de um chunk pedido, planejada fora do quadro com as MESMAS entradas da
+ * cena (`entradaFloraDoChunk`, `craterasDoChunk`, o chão do relevo do chunk):
+ * a thread principal só cria os `InstancedMesh`.
+ */
+export interface FloraChunk {
+  cx: number;
+  cz: number;
+  flora: FloraTipada;
+  /** A5: anéis na água em volta das rochas/troncos da margem. */
+  obstaculos: ObstaculoAgua[];
 }
 
 /**
@@ -102,6 +128,11 @@ export interface DadosJanelaPreparados {
   chunksMapa?: ChunkMapa[];
   /** Margem d'água dos chunks pedidos, na mesma ordem. Ausente: a cena calcula. */
   margens?: MargemChunk[];
+  /**
+   * Flora detalhada dos chunks pedidos (plano em buffers + anéis na água), na
+   * mesma ordem. Ausente (sem o resumo do asset): a cena planeja no quadro.
+   */
+  floras?: FloraChunk[];
   ms: TempoPreparo;
 }
 
@@ -126,7 +157,9 @@ export function prepararJanela(
   semente: number,
   chunks: ReadonlyArray<readonly [number, number]> = chunksDaJanela(origemX, origemZ),
   edicoes: readonly EdicaoRelevo[] = [],
-  perfilFlora?: 'f1'
+  perfilFlora?: 'f1',
+  /** Nomes e triângulos das malhas da flora (o asset fica na thread principal). */
+  resumoFlora?: ResumoFlora
 ): DadosJanelaPreparados {
   const t0 = performance.now();
   const memo: MemoChunks = new Map();
@@ -148,8 +181,26 @@ export function prepararJanela(
   // Relevo e margem d'água de cada chunk pedido: a mesma chamada da cena
   // (`relevoDoChunkNaJanela`, com o mapa já editado), então a margem bate com a
   // que a thread principal calcularia.
+  const floras: FloraChunk[] = [];
+  let floraMs = 0;
   const margens: MargemChunk[] = chunks.map(([cx, cz]) => {
-    const { relevo } = relevoDoChunkNaJanela(cx, cz, mapa, memo, edicoes);
+    const { regiao, relevo } = relevoDoChunkNaJanela(cx, cz, mapa, memo, edicoes);
+    if (resumoFlora) {
+      // A flora do chunk: a mesma chamada da etapa "flora" de `criarChunk`.
+      const tf = performance.now();
+      const plano = planejarFlora(regiao, entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, vegetacao).vegetacao, resumoFlora, {
+        densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
+        alturaChao: (x, z) => alturaChao(relevo.campo, x, z, semente),
+        crateras: craterasDoChunk(cx, cz, TAMANHO_CHUNK, edicoes),
+      });
+      floras.push({
+        cx,
+        cz,
+        flora: floraTipada(plano),
+        obstaculos: obstaculosNaAgua(plano.itens, (x, z) => aguaFixaEm(x, z, semente)),
+      });
+      floraMs += performance.now() - tf;
+    }
     return {
       cx,
       cz,
@@ -164,13 +215,15 @@ export function prepararJanela(
     gramaChunks,
     chunksMapa: [...memo.values()],
     margens,
+    ...(resumoFlora ? { floras } : {}),
     ms: {
       mapaMs: Number((tMapa - t0).toFixed(1)),
       vegetacaoMs: Number((tVegetacao - tMapa).toFixed(1)),
       gramaMs: Number((tGrama - tVegetacao).toFixed(1)),
       totalMs: Number((tGrama - t0).toFixed(1)),
       chunks: gramaChunks.length,
-      relevoMs: Number((tRelevo - tGrama).toFixed(1)),
+      relevoMs: Number((tRelevo - tGrama - floraMs).toFixed(1)),
+      floraMs: Number(floraMs.toFixed(1)),
     },
   };
 }
@@ -185,6 +238,7 @@ export function buffersDePreparo(dados: DadosJanelaPreparados): ArrayBuffer[] {
     const l = m.lamina;
     if (l) for (const a of [l.pos, l.comNivel, l.mistura, l.alfa, l.prof, l.fluxo, l.indices]) out.push(a.buffer as ArrayBuffer);
   }
+  for (const f of dados.floras ?? []) out.push(f.flora.matrizes.buffer as ArrayBuffer, f.flora.cores.buffer as ArrayBuffer);
   for (const c of dados.chunksMapa ?? []) {
     for (const a of [c.h, c.nivel, c.bioma, c.pesos, c.haloH, c.haloNivel, c.haloBioma]) {
       out.push(a.buffer as ArrayBuffer);

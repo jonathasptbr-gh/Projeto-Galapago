@@ -10,7 +10,9 @@ com grama instanciada por baldes e descarte da câmera em
 [`grama_view.ts`](../../web/src/grama_view.ts).
 
 A flora detalhada em [`flora_detalhada.ts`](../../web/src/flora_detalhada.ts)
-carrega [`flora.json`](../../web/public/data/flora.json) (troncos e copas
+(o plano puro de onde cada planta fica mora em
+[`flora_plano.ts`](../../web/src/sim/flora_plano.ts), que o Worker da
+pré-construção também roda) carrega [`flora.json`](../../web/public/data/flora.json) (troncos e copas
 pareados, samambaias, sub-bosque, rochas e troncos caídos) e
 [`flora_f1.json`](../../web/public/data/flora_f1.json) (seis espécies F1 com
 duas variantes). Falha de carregamento usa árvores simples, sem apagar a

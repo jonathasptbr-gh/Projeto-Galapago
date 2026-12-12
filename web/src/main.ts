@@ -51,6 +51,7 @@ import {
   gerarVegetacaoDaJanela,
   definirPerfilFlora,
   perfilFloraAtual,
+  resumoFloraAtual,
   mundoDaJanela,
   origemDoSelo,
   superficieDaJanela,
@@ -1101,8 +1102,18 @@ function criarCoordenador(
         ouvinte.resposta({ ...resposta, clone: performance.now() - t });
       };
       worker.onerror = (ev) => ouvinte.erro(ev.message ?? 'worker falhou');
+      // Resumo do asset da flora (nomes + triângulos), UMA vez, antes do
+      // primeiro pedido que o encontrar pronto: daí o Worker planeja a flora.
+      let resumoEnviado = false;
       return {
-        enviar: (pedido) => worker.postMessage(pedido),
+        enviar: (pedido) => {
+          const resumo = resumoEnviado ? null : resumoFloraAtual();
+          if (resumo) {
+            worker.postMessage({ resumoFlora: resumo });
+            resumoEnviado = true;
+          }
+          worker.postMessage(pedido);
+        },
         encerrar: () => worker.terminate(),
       };
     },

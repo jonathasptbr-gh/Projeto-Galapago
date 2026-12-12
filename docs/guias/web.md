@@ -106,13 +106,17 @@ que não aparece. Conferido desenhando o mesmo quadro com e sem a mudança
   cores do terreno lidas uma vez por símbolo; rota pontilhada percorrida uma vez.
 - **Montagem dos chunks novos:** o Worker da pré-construção gera os chunks do
   mapa, a margem d'água e a lâmina de lago/rio de cada chunk novo
-  ([`margem_chunk.ts`](../../web/src/sim/mapa/margem_chunk.ts)) e devolve os
-  buffers por transferência; o quadro só monta malhas. Cada chunk sobe em sete
+  ([`margem_chunk.ts`](../../web/src/sim/mapa/margem_chunk.ts)) e o plano da
+  flora ([`flora_plano.ts`](../../web/src/sim/flora_plano.ts): matrizes e cores
+  por malha, mais os anéis na água) e devolve os buffers por transferência; o
+  quadro só monta malhas. O Worker recebe uma vez só o resumo do asset da flora
+  (nomes das malhas e triângulos), não o asset. Selo novo depois do pedido,
+  ou resumo ainda não enviado: o chunk planeja no quadro, como antes. Cada chunk sobe em sete
   etapas (relevo, margem, malha, lâmina d'água, flora, grama, POIs), uma por
   passo de ~5 ms, e a fase `dados` (Mundo, Superfície, água, preparo) também
   respeita o orçamento do quadro. A paridade é testada: as malhas feitas com os
   dados do Worker são iguais às feitas na thread principal (a lâmina, também
-  à função antiga). Medir com `?debug=1` e os registros `GALAPAGO_TAREFA`.
+  à função antiga; as instâncias da flora, também ao `Matrix4.compose`). Medir com `?debug=1` e os registros `GALAPAGO_TAREFA`.
 
 **Medir sem o teto de 60 fps.** A página não pode passar da taxa da tela: o
 navegador entrega um quadro por atualização (vsync), e isso não se destrava

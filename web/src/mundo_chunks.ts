@@ -58,8 +58,12 @@ import { criarNuvens, comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import {
   carregarFloraDetalhada,
   carregarFloraF1,
+  craterasDoChunk,
   criarSistemaFlora,
+  entradaFloraDoChunk,
+  resumoDaFlora,
   type CenaFlora,
+  type ResumoFlora,
   type SistemaFlora,
 } from './flora_detalhada';
 import { Agua } from './sim/agua';
@@ -77,6 +81,7 @@ import {
   DENSIDADE_ARVORES_JOGO,
   DENSIDADE_SUB_BOSQUE_JOGO,
   chunksDaJanela,
+  type FloraChunk,
   type MargemChunk,
 } from './sim/mapa/preparo';
 import { gramaDosChunks, type GramaChunk } from './sim/mapa/grama_chunk';
@@ -90,7 +95,6 @@ import {
   edicoesTocamChunk,
   trechoSolto,
   fundoDeCratera,
-  seloTocaArea,
   type CampoEditavel,
   type EdicaoRelevo,
 } from './sim/mapa/edicao_relevo';
@@ -135,6 +139,16 @@ export function definirPerfilFlora(perfil: 'f1' | undefined): void {
 }
 export function perfilFloraAtual(): 'f1' | undefined {
   return perfilFloraJogo;
+}
+
+/**
+ * Resumo do asset da flora que a cena usa (nomes das malhas e triângulos):
+ * a thread principal manda UMA vez ao Worker, que então planeja a flora dos
+ * chunks novos. `null` até o asset carregar (ou sem asset: mata simples).
+ */
+let resumoFloraCena: ResumoFlora | null = null;
+export function resumoFloraAtual(): ResumoFlora | null {
+  return resumoFloraCena;
 }
 
 export function gerarVegetacaoDaJanela(mapa: MapaGerado): VegetacaoMapa {
@@ -595,6 +609,8 @@ export interface DadosConteudo {
    * chunk calcula a dele, como antes.
    */
   margens?: readonly MargemChunk[];
+  /** Flora dos chunks pedidos, planejada pelo Worker (mesma regra de validade da água). */
+  floras?: readonly FloraChunk[];
 }
 
 /**
@@ -957,6 +973,7 @@ export async function construirCenaJanela(
         chao: chao.uniforms,
       })
     : null;
+  resumoFloraCena = assetFlora ? resumoDaFlora(assetFlora) : null;
 
   const waterUniforms: World['waterUniforms'] = {
     uTime: { value: 0 },
@@ -1033,7 +1050,9 @@ export async function construirCenaJanela(
     loteDado: LoteGrama | null,
     memo: MemoChunks,
     /** Água (margem + lâmina) calculada pelo Worker (`undefined`: não veio, calcula aqui). */
-    aguaDada?: MargemChunk
+    aguaDada?: MargemChunk,
+    /** Flora (plano em buffers + anéis na água) feita pelo Worker. */
+    floraDada?: FloraChunk
   ): ChunkCena => {
     const x0 = cx * TAMANHO_CHUNK;
     const z0 = cz * TAMANHO_CHUNK;
@@ -1064,19 +1083,11 @@ export async function construirCenaJanela(
     };
     // Os dados da janela que o chunk precisa (árvores e POIs DELE) são
     // copiados agora: o chunk não segura a janela que o criou.
-    const dentro = (x: number, z: number): boolean =>
-      Math.floor(x) >= x0 && Math.floor(x) < x0 + TAMANHO_CHUNK && Math.floor(z) >= z0 && Math.floor(z) < z0 + TAMANHO_CHUNK;
-    const arvoresDoChunk = vegetacaoJanela.arvores.filter((a) => dentro(a.x, a.z));
-    const poisDoChunk = vegetacaoJanela.pois.filter((p) => dentro(p.x, p.z));
-    // A flora testa a clareira de QUALQUER POI perto (um POI do vizinho pode
-    // cobrir a beira deste chunk): guarda os que alcançam o chunk.
-    const poisPerto = vegetacaoJanela.pois.filter(
-      (p) =>
-        p.x + p.raio >= x0 - 1 &&
-        p.x - p.raio <= x0 + TAMANHO_CHUNK + 1 &&
-        p.z + p.raio >= z0 - 1 &&
-        p.z - p.raio <= z0 + TAMANHO_CHUNK + 1
-    );
+    // O recorte é o mesmo do Worker (`entradaFloraDoChunk`): árvores com
+    // tronco no chunk e os POIs cuja clareira alcança a beira dele.
+    const entradaFlora = entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, vegetacaoJanela);
+    const vegetacaoFlora = entradaFlora.vegetacao;
+    const poisDoChunk = entradaFlora.poisDoChunk;
     // A altura de POIs e flora sai do relevo DO CHUNK (o mesmo em qualquer
     // janela); antes do terreno montado, do campo da janela.
     const chaoDoChunk = (x: number, z: number): number =>
@@ -1158,21 +1169,24 @@ export async function construirCenaJanela(
       () => {
         if (!sistemaFlora || !regiao) return;
         const t = performance.now();
-        flora = sistemaFlora.montar(
-          regiao,
-          { arvores: arvoresDoChunk, tufos: [], pois: poisPerto },
-          {
+        const selos = edicoesRelevo();
+        // O plano do Worker vale com a regra da água (etapa 1b) e se nenhum
+        // selo chegou desde então; senão planeja aqui (caminho de reserva).
+        const n = mapaJanela.edicoesGrama ?? 0;
+        if (floraDada && aguaDoWorker && selos.length === n) {
+          flora = sistemaFlora.montarPreparada(floraDada.flora);
+          obstaculos = floraDada.obstaculos;
+        } else {
+          flora = sistemaFlora.montar(regiao, vegetacaoFlora, {
             densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
             alturaChao: chaoDoChunk,
             // T6: o fundo das crateras fica sem planta e com escombros.
-            crateras: crateras(edicoesRelevo()).filter((e) =>
-              seloTocaArea(e, x0, z0, TAMANHO_CHUNK, TAMANHO_CHUNK),
-            ),
-          }
-        );
+            crateras: craterasDoChunk(cx, cz, TAMANHO_CHUNK, selos),
+          });
+          // A5: anéis na água em volta das rochas/troncos da margem (uma vez por chunk).
+          obstaculos = obstaculosNaAgua(flora.plano.itens, (x, z) => aguaFixaEm(x, z, mapaJanela.semente));
+        }
         grupoChunk.add(flora.grupo);
-        // A5: anéis na água em volta das rochas/troncos da margem (uma vez por chunk).
-        obstaculos = obstaculosNaAgua(flora.plano.itens, (x, z) => aguaFixaEm(x, z, mapaJanela.semente));
         medicao.floraMs += performance.now() - t;
       },
       // 3. Grama: o lote veio do Worker; sem ele (corrida rara), calcula aqui.
@@ -1331,11 +1345,13 @@ export async function construirCenaJanela(
     for (const ch of dados.chunksMapa ?? []) memo.set(chaveDe(ch.cx, ch.cz), ch);
     const margens = new Map<string, MargemChunk>();
     for (const m of dados.margens ?? []) margens.set(chaveDe(m.cx, m.cz), m);
+    const floras = new Map<string, FloraChunk>();
+    for (const f of dados.floras ?? []) floras.set(chaveDe(f.cx, f.cz), f);
     for (const [cx, cz] of chunksDaJanela(novoOrigem[0], novoOrigem[1])) {
       const chave = chaveDe(cx, cz);
       let c = cache.get(chave);
       if (!c) {
-        c = criarChunk(cx, cz, novoMapa, dados.vegetacao, lotes.get(chave) ?? null, memo, margens.get(chave));
+        c = criarChunk(cx, cz, novoMapa, dados.vegetacao, lotes.get(chave) ?? null, memo, margens.get(chave), floras.get(chave));
         cache.set(chave, c);
       }
       if (!c.pronto) aMontar.push(c);

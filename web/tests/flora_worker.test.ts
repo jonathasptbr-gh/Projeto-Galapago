@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import floraJson from '../public/data/flora.json';
+import f1Json from '../public/data/flora_f1.json';
+import folhagemJson from '../src/data/folhagem.json';
+import camera3dJson from '../src/data/camera3d.json';
+import {
+  craterasDoChunk,
+  criarSistemaFlora,
+  entradaFloraDoChunk,
+  planejarFlora,
+  resumoDaFlora,
+  validarFlora,
+  type FloraAsset,
+  type PlanoFlora,
+} from '../src/flora_detalhada';
+import { criarFolhagem } from '../src/folhagem_view';
+import { criarOclusao } from '../src/oclusao_view';
+import type { ChaoUniforms } from '../src/chao_view';
+import { origemDoSelo } from '../src/mundo_chunks';
+import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { DENSIDADE_SUB_BOSQUE_JOGO, buffersDePreparo, chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
+import { relevoDoChunkNaJanela } from '../src/sim/mapa/margem_chunk';
+import { alturaChao } from '../src/sim/mapa/altura_jogo';
+import { aguaFixaEm } from '../src/sim/mapa/relevo';
+import { obstaculosNaAgua } from '../src/sim/agua_fluidez';
+import type { EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
+
+/**
+ * FLORA NO WORKER (2026-12-12) — o plano e as instâncias que o Worker manda
+ * são os mesmos que a thread principal faria com o asset inteiro.
+ *
+ * Referência: a etapa "flora" de `criarChunk` (mesmo recorte, mesmo chão do
+ * relevo do chunk, mesmas crateras) com o `FloraAsset` completo e
+ * `sistema.montar`; as matrizes também são conferidas contra
+ * `Matrix4.compose` do three, item a item.
+ */
+
+const SEMENTE = 42;
+const ORIGEM = origemDoSelo(SEMENTE);
+const BASE = floraJson as unknown as FloraAsset;
+const UNIDA: FloraAsset = { meshes: { ...BASE.meshes, ...validarFlora(f1Json).meshes } };
+
+function sistemaDe(asset: FloraAsset) {
+  return criarSistemaFlora({
+    asset,
+    wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.3 } },
+    folhagem: criarFolhagem(folhagemJson),
+    oclusao: criarOclusao(camera3dJson),
+    chao: {} as ChaoUniforms,
+  });
+}
+
+/** Os chunks da janela com mais árvores (floresta), em ordem estável. */
+function chunksDeFloresta(perfil: 'f1' | undefined, quantos: number): Array<[number, number]> {
+  const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, [], [], perfil);
+  return chunksDaJanela(ORIGEM[0], ORIGEM[1])
+    .map(([cx, cz]) => ({ c: [cx, cz] as [number, number], n: entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, dados.vegetacao).vegetacao.arvores.length }))
+    .sort((a, b) => b.n - a.n || a.c[1] - b.c[1] || a.c[0] - b.c[0])
+    .slice(0, quantos)
+    .map((e) => e.c);
+}
+
+/** Matrizes e cores esperadas, pelo three, na ordem do `montar` (malha → item). */
+function esperadoPeloThree(plano: PlanoFlora): Map<string, { m: Float32Array; c: Float32Array }> {
+  const porMalha = new Map<string, PlanoFlora['itens']>();
+  for (const it of plano.itens) (porMalha.get(it.malha) ?? porMalha.set(it.malha, []).get(it.malha)!).push(it);
+  const out = new Map<string, { m: Float32Array; c: Float32Array }>();
+  const matriz = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const cor = new THREE.Color();
+  for (const [malha, lista] of porMalha) {
+    const m = new Float32Array(lista.length * 16);
+    const c = new Float32Array(lista.length * 3);
+    lista.forEach((it, i) => {
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), it.giro);
+      matriz.compose(new THREE.Vector3(it.x, it.y, it.z), q, new THREE.Vector3(...it.escala));
+      matriz.toArray(m, i * 16);
+      cor.setScalar(it.cor).toArray(c, i * 3);
+    });
+    out.set(malha, { m, c });
+  }
+  return out;
+}
+
+function conferir(perfil: 'f1' | undefined, asset: FloraAsset, edicoes: EdicaoRelevo[], chunks: Array<[number, number]>): number {
+  const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, chunks, edicoes, perfil, resumoDaFlora(asset));
+  // O plano atravessa o Worker por transferência: os buffers estão na lista.
+  const transferidos = new Set(buffersDePreparo(dados));
+  expect(dados.floras).toHaveLength(chunks.length);
+  const sistema = sistemaDe(asset);
+  let itens = 0;
+  for (const f of dados.floras!) {
+    expect(transferidos.has(f.flora.matrizes.buffer as ArrayBuffer)).toBe(true);
+    expect(transferidos.has(f.flora.cores.buffer as ArrayBuffer)).toBe(true);
+    // A thread principal, como na etapa "flora" de `criarChunk`.
+    const { regiao, relevo } = relevoDoChunkNaJanela(f.cx, f.cz, dados.mapa, new Map(), edicoes);
+    const opcoes = {
+      densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
+      alturaChao: (x: number, z: number) => alturaChao(relevo.campo, x, z, SEMENTE),
+      crateras: craterasDoChunk(f.cx, f.cz, TAMANHO_CHUNK, edicoes),
+    };
+    const vegetacao = entradaFloraDoChunk(f.cx, f.cz, TAMANHO_CHUNK, dados.vegetacao).vegetacao;
+    const plano = planejarFlora(regiao, vegetacao, asset, opcoes);
+    itens += plano.itens.length;
+    expect(f.obstaculos).toEqual(obstaculosNaAgua(plano.itens, (x, z) => aguaFixaEm(x, z, SEMENTE)));
+
+    const local = sistema.montar(regiao, vegetacao, opcoes);
+    const preparada = sistema.montarPreparada(f.flora);
+    const { ms: _a, ...udLocal } = local.grupo.userData;
+    const { ms: _b, ...udPrep } = preparada.grupo.userData;
+    expect(udPrep).toEqual(udLocal);
+    expect(preparada.drawCalls).toBe(local.drawCalls);
+    expect(preparada.triangulos).toBe(local.triangulos);
+    const { itens: _i, ...resto } = local.plano;
+    expect({ ...preparada.plano, itens: undefined }).toEqual({ ...resto, itens: undefined });
+
+    const three = esperadoPeloThree(plano);
+    expect(preparada.grupo.children.length).toBe(local.grupo.children.length);
+    for (let k = 0; k < local.grupo.children.length; k++) {
+      const a = local.grupo.children[k] as THREE.InstancedMesh;
+      const b = preparada.grupo.children[k] as THREE.InstancedMesh;
+      expect(b.name).toBe(a.name);
+      expect(b.userData).toEqual(a.userData);
+      expect(b.material).toBe(a.material);
+      expect(b.geometry).toBe(a.geometry);
+      expect(b.castShadow).toBe(a.castShadow);
+      expect(b.count).toBe(a.count);
+      expect(b.instanceMatrix.array).toEqual(a.instanceMatrix.array);
+      expect(b.instanceColor!.array).toEqual(a.instanceColor!.array);
+      const ref = three.get(a.userData.malha as string)!;
+      expect(Buffer.from((b.instanceMatrix.array as Float32Array).buffer.slice(0))).toEqual(
+        Buffer.from(ref.m.buffer),
+      );
+      expect(b.instanceColor!.array).toEqual(ref.c);
+    }
+    local.descartar();
+    preparada.descartar();
+  }
+  sistema.descartar();
+  return itens;
+}
+
+describe('flora no Worker — paridade com a thread principal', () => {
+  it('janela com floresta, flora-base: plano, matrizes, cores, anéis e userData iguais', () => {
+    const chunks = chunksDeFloresta(undefined, 3);
+    expect(conferir(undefined, BASE, [], chunks)).toBeGreaterThan(100);
+  }, 60_000);
+
+  it('perfil F1 com uma cratera no meio da mata: iguais também', () => {
+    const chunks = chunksDeFloresta('f1', 3);
+    const [cx, cz] = chunks[0];
+    const cratera: EdicaoRelevo = { x: cx * TAMANHO_CHUNK + 8, z: cz * TAMANHO_CHUNK + 8, raio: 3, altura: -1.2 };
+    expect(conferir('f1', UNIDA, [cratera], chunks)).toBeGreaterThan(100);
+  }, 60_000);
+
+  it('sem o resumo do asset o Worker não manda flora (a cena planeja no quadro)', () => {
+    const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, [chunksDaJanela(ORIGEM[0], ORIGEM[1])[12]]);
+    expect(dados.floras).toBeUndefined();
+  }, 30_000);
+});
