@@ -1,5 +1,5 @@
 {
- "_leia": "Legenda dos mapas por CÉLULA. altura em níveis (0 mar, 1 chão, 2 planalto; rampa 1.5 liga 1 e 2; andar só vence diferença de até 0.5). andavel/escavavel são regra de jogo (sim/mundo.gd); cores são só do MOCKUP em xadrez (jogo/), trocadas pela arte depois. p é a trilha; q (plataforma, altura 3) fica para o degrau de DOIS níveis dos testes do corpo (a extensão de parkour que a usava saiu em 2026-11-27); v é o vau de cascalho do mapa de testes NATUREZA (sim/natureza.gd).",
+ "_leia": "Legenda dos mapas por CÉLULA. altura em níveis (0 mar, 1 chão, 2 planalto; rampa 1.5 liga 1 e 2; andar só vence diferença de até 0.5). andavel/escavavel são regra de jogo (web/src/sim/mundo.ts); cores são só do MOCKUP em xadrez (jogo/), trocadas pela arte depois. p é a trilha; q (plataforma, altura 3) fica para o degrau de DOIS níveis dos testes do corpo (a extensão de parkour que a usava saiu em 2026-11-27); v é o vau de cascalho do mapa de testes NATUREZA (web/src/sim/natureza.ts).",
  "~": {"nome": "água", "altura": 0, "andavel": false, "escavavel": false, "cores": ["#2f6f9f", "#3b82b5"], "transparente": true},
  ".": {"nome": "areia", "altura": 1, "andavel": true, "escavavel": true, "cores": ["#e8d9a8", "#f3e6bd"]},
  ",": {"nome": "grama", "altura": 1, "andavel": true, "escavavel": false, "cores": ["#4f9a45", "#5cab51"]},

@@ -49,7 +49,7 @@ export interface FluidezAgua {
   aneisChuva: number;
   /** Rochas/troncos com anéis, os mais perto da criatura (0–12). */
   obstaculos: number;
-  /** Epicentros fixos, distribuídos por todo o histórico (6/12/24). */
+  /** Epicentros fixos, os mais recentes do histórico (6/12/24). */
   epicentros: number;
   marolas: boolean;
 }

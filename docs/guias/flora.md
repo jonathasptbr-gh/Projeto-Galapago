@@ -26,26 +26,28 @@ frutos existem, **os frutos ainda não aparecem**.
   emergente, arvoreta, palmeira. `node tools/flora/cli.mjs --species figueira`
   gera candidatas/relatório; `node tools/flora/cli.mjs --pack` escreve as
   cinco no asset do jogo. Samambaias, sub-bosque, rochas e troncos caídos
-  do `flora.json` continuam do material histórico (estilo antigo).
+  do `flora.json` são o material histórico: ficam como reserva enquanto o
+  `flora_estilo.json` carrega (e se ele falhar); o sub-bosque fica sempre.
 - [F1](../../tools/flora/f1.mjs) / `node tools/flora/cli-f1.mjs --pack`
   gera carvalho, macieira, cerejeira, castanheiro, butiá e conífera.
-  Conferir as pranchas/limites e rodar `node --test tools/flora/flora.test.mjs`
+  Conferir os limites de triângulos e rodar `node --test tools/flora/flora.test.mjs`
   e `node --test tools/flora/f1.test.mjs` antes de trocar malhas.
-- Estilo novo (E3): `node tools/flora/cli-estilo.mjs` refaz as copas
+- Copas (E3): `node tools/flora/cli-estilo.mjs` refaz as copas
   (`Folhas_*`, F0 e F1, mesmas sementes) em **cartões de folha** — um
   triângulo maior por folha, base no galho e ponta para fora — com **normais
   esféricas** (metade para fora do tufo, metade para fora da copa, leve viés
   para cima) e grava [`flora_estilo.json`](../../web/public/data/flora_estilo.json).
-  A cena só o busca no estilo novo e troca os atributos da geometria
-  compartilhada de cada copa (`SistemaFlora.setEstilo`), sem recriar
-  instâncias; no verso do cartão a normal não é invertida (uniforme
-  `uCopaEsferica`, 0 no antigo).
-- Estilo novo (E4): o mesmo comando grava no `flora_estilo.json`
+  A cena o busca ao iniciar e troca os atributos da geometria
+  compartilhada de cada malha (`carregarFloraEstilo` em
+  `flora_detalhada.ts`), sem recriar instâncias; no verso do cartão a
+  normal não é invertida (uniforme `uCopaEsferica`, 0 enquanto o asset não
+  chega).
+- Samambaia, rocha e tronco caído (E4): o mesmo comando grava no `flora_estilo.json`
   **samambaias, rochas e o tronco caído** refeitos (`samambaiaEstilo`,
   `rochaEstilo`, `troncoCaidoEstilo` com `OficinaSuave` em `geometry.mjs`):
   cor **e** normal por vértice. Samambaia: frondes em arco com folíolos de um
   triângulo, escuros no raque e claros na ponta, normais de cúpula (352
-  triângulos contra 800). Rocha: quatro anéis com chanfro antes do topo,
+  triângulos). Rocha: quatro anéis com chanfro antes do topo,
   base escura, topo claro, musgo em parte delas (56). Tronco caído: 8 lados
   com chanfro nas pontas, topo de madeira com anel, tocos quebrados e musgo
   (191). Normais de quina por `suavizar` (`SUAVE`: vinco e peso da faceta).

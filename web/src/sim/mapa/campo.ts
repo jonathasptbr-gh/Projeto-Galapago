@@ -54,7 +54,7 @@ const PISO_JOELHO = 0.06;
 
 /**
  * Biomas de terra da G2 do habitat (2026-12-04), na ordem dos pesos de
- * `pesosBioma`. Nomes de design ([habitat](../../../../docs/gdd/habitat.md)):
+ * `pesosBioma`. Nomes de design ([guia do mundo](../../../../docs/guias/mundo.md)):
  * `montanha` é a **serra**, `planicie` é o **campo**; `margem` (perto da água)
  * ocupa o antigo índice 0 da praia; `pantano` (banhado em volta do terminal)
  * fica no índice 5, porque o 4 continua sendo a água fixa. A **borda da mata**

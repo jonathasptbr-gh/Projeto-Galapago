@@ -146,8 +146,8 @@ export function carregarFloraF1(): Promise<FloraAsset | null> {
  * Malhas do estilo novo (`node tools/flora/cli-estilo.mjs`), todas com normais
  * (`n`) e os mesmos nomes do asset: copas `Folhas_*` em cartões de folha
  * (E3); samambaias, rochas e o tronco caído refeitos com cor e normal por
- * vértice (E4). Só é buscado quando o estilo novo é ligado; falha deixa as
- * malhas de antes.
+ * vértice (E4). É buscado ao montar o sistema; até chegar, ou se falhar,
+ * ficam as malhas do `flora.json`.
  */
 export const PREFIXOS_ESTILO = ['Folhas_', 'Samambaias_', 'Rochas_', 'Troncos_caidos'] as const;
 export function estilizavel(nome: string): boolean {

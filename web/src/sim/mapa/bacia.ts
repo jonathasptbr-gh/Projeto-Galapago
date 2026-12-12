@@ -1,7 +1,7 @@
 /**
  * BACIAS REGIONAIS (G1 do habitat, 2026-12-03) — a geometria das bacias.
  *
- * O mundo não tem mar nem borda ([habitat](../../../../docs/gdd/habitat.md)):
+ * O mundo não tem mar nem borda ([guia do mundo](../../../../docs/guias/mundo.md)):
  * cada região é uma bacia FECHADA. Aqui mora só a forma, pura em
  * `(x, z, semente)`: uma grade de `PASSO_BACIA` células com um sítio sorteado
  * por célula (Voronoi). O sítio é o fundo da bacia (lago ou pântano); a

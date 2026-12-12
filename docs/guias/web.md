@@ -17,6 +17,21 @@ de jogo em [`dados/`](../../dados/) têm cópias em
 | [`coordenador_janela.ts`](../../web/src/coordenador_janela.ts) | prefetch, rebase e troca de origem |
 | [`controls.ts`](../../web/src/controls.ts), [`render.ts`](../../web/src/render.ts) | câmera e pipeline gráfico |
 | [`hud.ts`](../../web/src/hud.ts), [`overlays.ts`](../../web/src/overlays.ts) | opções, energia e sinais no chão |
+| [`path_view.ts`](../../web/src/path_view.ts) | traço pontilhado da rota no chão |
+| [`world.ts`](../../web/src/world.ts), [`world_gen.ts`](../../web/src/world_gen.ts), [`types.ts`](../../web/src/types.ts) | contrato `World` da cena, materiais e geometria da flora, terreno e mata da janela, carga do lobo |
+| [`estilo.ts`](../../web/src/estilo.ts), [`estilo_chao.ts`](../../web/src/estilo_chao.ts), [`criatura_estilo.ts`](../../web/src/criatura_estilo.ts), [`qualidade.ts`](../../web/src/qualidade.ts) | paleta e passe do visual, chão pintado, pelo do lobo, perfis ALTA/MÉDIA/BAIXA ([arte](arte.md)) |
+| `*_view.ts`, [`nuvens.ts`](../../web/src/nuvens.ts), [`grama_textura.ts`](../../web/src/grama_textura.ts) | desenho de cada sistema; o guia do sistema aponta o seu |
+| [`metrica_quadros.ts`](../../web/src/metrica_quadros.ts), [`metrica_streaming.ts`](../../web/src/metrica_streaming.ts) | medições do `?debug=1` |
+
+Na simulação, além dos sistemas de cada guia: [`rng.ts`](../../web/src/sim/rng.ts)
+(sorteio determinístico), [`vec.ts`](../../web/src/sim/vec.ts) e
+[`vec3.ts`](../../web/src/sim/vec3.ts) (vetores),
+[`niveis.ts`](../../web/src/sim/niveis.ts) (campo de alturas que atravessa o
+worker), [`grama_lote.ts`](../../web/src/sim/grama_lote.ts) (lote de
+instâncias da grama), [`camera3d.ts`](../../web/src/sim/camera3d.ts) (giro
+automático e pitch que não deixa o morro tapar a criatura) e
+[`natureza.ts`](../../web/src/sim/natureza.ts), o mapa fixo NATUREZA que é
+base dos testes e origem padrão de `world_gen.ts`.
 
 ## Rodar e verificar
 
@@ -29,7 +44,7 @@ pnpm build               # tipos e bundle em web/dist
 pnpm run test:e2e        # Playwright: requer build e Chromium
 # na raiz do clone:
 tools/docs.sh             # links e mapa documental
-tools/testes.sh           # docs + testes + build
+tools/testes.sh           # docs + testes das ferramentas e do jogo + build
 ```
 
 O Playwright ([smoke](../../web/e2e/smoke.spec.mjs) e
@@ -51,7 +66,7 @@ desenha sem pedir captura ao operador:
 tools/captura.sh                          # jogo publicado, semente 42
 tools/captura.sh --local --semente 7      # web/dist via vite preview
 tools/captura.sh --saida /tmp/x.png --espera 4000
-tools/captura.sh --local --estilo antigo  # força o estilo (vale ?estilo= na URL)
+tools/captura.sh --local --qualidade baixa  # perfil de qualidade (vale ?qualidade=)
 tools/captura.sh --local --na-agua --zoom 0.4   # lobo no lago mais próximo, câmera perto
 ```
 

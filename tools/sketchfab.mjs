@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kit Sketchfab do padrão de modelos 3D (guia: docs/MODELOS-3D.md).
+// Kit Sketchfab do padrão de modelos 3D (guia: docs/guias/arte.md).
 //
 //   node tools/sketchfab.mjs buscar <termo...> [--todas]   busca pública (sem chave):
 //        modelos baixáveis E animados; mostra uid, nome, autor, licença, clipes,
