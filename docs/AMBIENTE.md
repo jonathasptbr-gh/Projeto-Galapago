@@ -39,6 +39,7 @@ Desde 2026-12-12 o operador também abre sessões no ambiente de nuvem
 | navegador | Chromium do container. A variável `GALAPAGO_CHROMIUM` (do ambiente) aponta para ele, porque a revisão difere da fixada pelo `@playwright/test`; vale para o smoke e para `tools/captura.sh`. Sem shim: o `jitfix` é só do proot |
 | publicação | o operador **autorizou push direto em `main`** nestas sessões (2026-12-12); o branch `claude/*` que a sessão cria não publica nada |
 | fora do clone | nada persiste entre sessões: kit `~/.dsh-github`, backups e `/sdcard` não existem; arquivo para o operador vai pelo app |
+| janela de contexto | **1M tokens no Opus 5.5, fixada no repositório** em [`.claude/settings.json`](../.claude/settings.json) (`modelSettings.claude-opus-5-5.autoCompactWindow`). O `/autocompact` grava em `~/.claude/settings.json`, que morre com o container: não basta. Não remover nem baixar sem pedido do operador; ao trocar de modelo, repetir a chave com o nome novo |
 
 Aqui o smoke e a captura rodam antes do push, em vez de esperar o CI. Tokens
 de terceiros (Sketchfab etc.) não estão no ambiente: pedir ao operador como
