@@ -3,5 +3,4 @@
 *.webp binary
 *.ogg binary
 *.wav binary
-*.ase binary
-*.aseprite binary
+*.glb binary

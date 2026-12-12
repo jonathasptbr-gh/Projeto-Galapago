@@ -30,4 +30,4 @@
 
 ## Custo
 
-- Chamadas pagas (PixelLab etc.): <!-- nenhuma / N gerações -->
+- Serviços pagos ou com token (Sketchfab etc.): <!-- nenhuma / N gerações -->

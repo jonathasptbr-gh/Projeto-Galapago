@@ -19,6 +19,8 @@ emergente, arvoreta e palmeira; também samambaia, sub-bosque, rochas e
 tronco caído. A semente padrão é `20261126`, `--seed N` a substitui. `--out`
 escreve só candidatas (JSON de malha, SVG de comparação em mesma escala e
 `comparacao.json` com caixa, triângulos, hashes e paletas), não o asset.
+Sem `--out`, a saída vai para `tools/flora/candidates/<espécie>/`, pasta
+local fora do git (`.gitignore`): regere quando precisar comparar.
 `--pack` substitui no `flora.json` **somente as árvores**, mantendo
 samambaias, sub-bosque, rochas e troncos caídos históricos. A figueira nova
 tem copa contínua, sem a cintura entre o anel baixo e a copa alta.
@@ -37,8 +39,9 @@ variantes cada, parâmetros em [`flora_especies.json`](../../dados/flora_especie
 e âncoras de fruto separadas. `f1.mjs` usa as primitivas de `geometry.mjs`:
 latifólia, palma e conífera, com orçamento de triângulos por espécie.
 As âncoras ainda não instanciam frutos; isso é item do
-[roadmap](../../docs/ROADMAP.md). Confira pranchas e comportamento visual
-antes de mudar a vegetação publicada.
+[roadmap](../../docs/ROADMAP.md). Sem `--pack`, `cli-f1.mjs` só escreve as
+pranchas SVG, as âncoras e o relatório em `candidates/f1` (local). Confira o comportamento visual antes
+de mudar a vegetação publicada.
 
 ## E3 — copas do estilo novo
 

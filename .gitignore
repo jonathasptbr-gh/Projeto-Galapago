@@ -7,12 +7,7 @@ web/test-results/
 web/playwright-report/
 *.local
 
-# Temporários e artefatos locais
-/android/
-/exportar/
-/quadros/
-/_site/
+# Temporários e saídas locais
 *.tmp
-
-# Baseline visual fora do git
-/testes/baseline/
+# Candidatas e pranchas da oficina da flora: saída local, fora do git
+/tools/flora/candidates/
