@@ -46,6 +46,11 @@ else
 fi
 
 if [ "$CI" -eq 1 ] || [ "$METRICAS" -eq 1 ]; then
+  # Atrás de proxy HTTPS (sessão na nuvem) o fetch do Node só passa por ele com
+  # NODE_USE_ENV_PROXY=1; fora disso nada muda.
+  if [ -n "${HTTPS_PROXY:-${https_proxy:-}}" ] && [ -z "${NODE_USE_ENV_PROXY:-}" ]; then
+    export NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1
+  fi
   HEAD_SHA="$HEAD_SHA" CI="$CI" METRICAS="$METRICAS" RESUMO="$RESUMO" node --input-type=module - <<'EOF'
 import fs from 'fs';
 const REPO = 'jonathasptbr-gh/Projeto-Galapago';
@@ -58,6 +63,7 @@ try {
   const m = y.match(/GITHUB_TOKEN:\s*['"]?([^'"\s]+)/); if (m) T = m[1];
 } catch {}
 if (!T) try { T = fs.readFileSync(home + '/.dsh-github/token', 'utf8').trim(); } catch {}
+if (!T) T = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 const h = { 'User-Agent': 'estado', Accept: 'application/vnd.github+json' };
 if (T) h.Authorization = 'Bearer ' + T;
 const api = async (u) => {

@@ -71,6 +71,8 @@ if (process.env.GALAPAGO_JITFIX) env.LD_PRELOAD = process.env.GALAPAGO_JITFIX;
 
 const b = await chromium.launch({
   channel: 'chromium',
+  // GALAPAGO_CHROMIUM: Chromium já instalado (sessão na nuvem); vazio = o do Playwright.
+  ...(process.env.GALAPAGO_CHROMIUM ? { executablePath: process.env.GALAPAGO_CHROMIUM } : {}),
   headless: true,
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle',
     '--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader'],

@@ -36,6 +36,9 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     launchOptions: {
+      // Chromium já instalado na máquina (ex.: sessão na nuvem, cuja revisão
+      // difere da fixada pelo @playwright/test); vazio = o do Playwright.
+      ...(process.env.GALAPAGO_CHROMIUM ? { executablePath: process.env.GALAPAGO_CHROMIUM } : {}),
       args: [
         '--use-angle=swiftshader',
         '--enable-unsafe-swiftshader',

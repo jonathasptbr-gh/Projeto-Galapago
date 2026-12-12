@@ -35,7 +35,9 @@ tools/testes.sh           # docs + testes + build
 O Playwright ([smoke](../../web/e2e/smoke.spec.mjs) e
 [PWA](../../web/e2e/pwa.spec.mjs)) abre seu próprio preview. No proot do
 celular o WebGL/SwiftShader pode falhar antes do boot; CI verifica o smoke,
-mas testes e build não certificam a imagem nem o FPS no aparelho.
+mas testes e build não certificam a imagem nem o FPS no aparelho. Onde o
+Chromium da máquina tem outra revisão (sessão na nuvem), `GALAPAGO_CHROMIUM`
+aponta o executável para o smoke e para a captura.
 `?debug=1` mostra FPS, tempos de quadro, draw calls e streaming; o relatório
 pode ser copiado pelas opções. [`metrica_quadros.ts`](../../web/src/metrica_quadros.ts)
 mede intervalo real, sem esconder travadas pelo `dt` fixo.

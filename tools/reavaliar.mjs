@@ -113,10 +113,15 @@ const veredito = {
   VERMELHO: 'revisar o método com o operador antes de continuar',
 }[nivel];
 
-const dados = { janelaDias: dias, commits: { total, produto, misto, soDocs }, docsShare, diasEntrega, ultimaEntrega, quentes, quenteShare, retrabalho, sujos, novos, nivel, sinais, veredito };
+// Clone raso (ex.: sessão na nuvem com só os últimos commits): a janela pode
+// estar cortada e os números, distorcidos. Só avisa; o script não escreve nada.
+const raso = gitOk('rev-parse --is-shallow-repository') === 'true';
+
+const dados = { janelaDias: dias, raso, commits: { total, produto, misto, soDocs }, docsShare, diasEntrega, ultimaEntrega, quentes, quenteShare, retrabalho, sujos, novos, nivel, sinais, veredito };
 if (json) { console.log(JSON.stringify(dados, null, 2)); process.exit(0); }
 
 console.log(`== Reavaliação — ${dias} dias · ${gitOk('branch --show-current') || '?'}`);
+if (raso) console.log('aviso: clone RASO — histórico cortado, veredito pode estar distorcido; rode `git fetch --unshallow origin` e repita');
 console.log(ultimaEntrega
   ? `entrega de produto: há ${diasEntrega} dia(s) — ${ultimaEntrega.data} ${ultimaEntrega.assunto.slice(0, 52)}${ultimaEntrega.foraDaJanela ? ' (fora da janela)' : ''}`
   : 'entrega de produto: nenhuma no histórico');

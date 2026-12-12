@@ -24,6 +24,26 @@ No proot o JIT do SwiftShader só executa com o shim
 em `~/.cache/galapago-captura`; é o que [`tools/captura.sh`](../tools/captura.sh)
 faz. Detalhe e limites no [guia web](guias/web.md).
 
+## Sessão na nuvem (Claude Code)
+
+Desde 2026-12-12 o operador também abre sessões no ambiente de nuvem
+**Projeto-Galapago** (pessoal, pelo app). Medido no mesmo dia: `pnpm install`
+~1 s, `tools/testes.sh` ~71 s, smoke de navegador ~3,8 min, captura ~32 s.
+
+| fato | valor |
+|---|---|
+| sistema | container Linux **efêmero** (4 núcleos, 15 GB); clone em `/home/user/Projeto-Galapago` |
+| preparo | script do ambiente, a cada container novo: completa o histórico (`git fetch --unshallow`, sem ele o `reavaliar.sh` mede errado e avisa) e roda `pnpm install` em `web/` |
+| GitHub | `gh` e `GITHUB_TOKEN` já autenticados pelo proxy do ambiente — **sem arquivo de token**. `estado.sh` e `ci-log.mjs` usam a variável e ligam `NODE_USE_ENV_PROXY` sozinhos |
+| rede | lista limitada do ambiente + `jonathasptbr-gh.github.io` (o `estado.sh --ci` lê o `version.json` do site) |
+| navegador | Chromium do container. A variável `GALAPAGO_CHROMIUM` (do ambiente) aponta para ele, porque a revisão difere da fixada pelo `@playwright/test`; vale para o smoke e para `tools/captura.sh`. Sem shim: o `jitfix` é só do proot |
+| publicação | o operador **autorizou push direto em `main`** nestas sessões (2026-12-12); o branch `claude/*` que a sessão cria não publica nada |
+| fora do clone | nada persiste entre sessões: kit `~/.dsh-github`, backups e `/sdcard` não existem; arquivo para o operador vai pelo app |
+
+Aqui o smoke e a captura rodam antes do push, em vez de esperar o CI. Tokens
+de terceiros (Sketchfab etc.) não estão no ambiente: pedir ao operador como
+segredo do ambiente, com o host liberado, quando um item precisar.
+
 ## Bootstrap em outra máquina
 
 ```bash
@@ -76,7 +96,7 @@ tools/testes.sh       # confirma o gate
 Estado **nunca** é escrito em documento: mede-se com `tools/estado.sh` (clone,
 CI, SHA servido) e `tools/reavaliar.sh` (saúde do método).
 
-## Limites desta máquina
+## Limites da máquina proot
 
 - Sem Android SDK/Gradle: build de app é no CI, não aqui.
 - O smoke de navegador (`pnpm run test:e2e`) é do CI; local é lento demais.
