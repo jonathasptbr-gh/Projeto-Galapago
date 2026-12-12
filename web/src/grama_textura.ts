@@ -138,11 +138,11 @@ export function texturaCartao(semente = SEMENTE_CARTAO): TexturaCartao {
 }
 
 /**
- * ARTE PINTADA (E5, estilo novo): menos lâminas e bem mais LARGAS — pinceladas
- * de 16–30 px em vez de 7–14 —, com cobertura parecida (o cartão não pode
- * sumir no mipmap: alfa médio acima do `alphaTest`). O gradiente gravado é
- * fraco (`CARTAO_PINTADO_TOM_BASE`): no estilo novo quem pinta a base escura e
- * fria e a ponta clara é o shader (`COR_PINTADA` em `grama_view.ts`).
+ * ARTE PINTADA (E5): poucas lâminas e LARGAS — pinceladas de 16–30 px —, com
+ * cobertura suficiente (o cartão não pode sumir no mipmap: alfa médio acima
+ * do `alphaTest`). O gradiente gravado é fraco (`CARTAO_PINTADO_TOM_BASE`):
+ * quem pinta a base escura e fria e a ponta clara é o shader (`COR_PINTADA`
+ * em `grama_view.ts`).
  */
 export const CARTAO_PINTADO_LAMINAS = 7;
 export const CARTAO_PINTADO_TOM_BASE = 0.78;

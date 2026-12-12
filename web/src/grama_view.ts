@@ -425,7 +425,7 @@ ${HASH_GLSL}
 ${GLSL_ESTILO_CHAO}`;
 
 /**
- * Cor PINTADA da lâmina (E5, estilo novo): a cor da estação com menos
+ * Cor PINTADA da lâmina (E5): a cor da estação com menos
  * variação por tufo, tingida pela mancha quente/fria, da base escura e fria
  * (\`uGramaBaseTom\` × \`uGramaBaseCor\`) à ponta clara (\`uGramaPontaTom\`).
  * Sem o grão fino: o gramado lê como pincelada, não granulado.
@@ -767,7 +767,7 @@ export function criarSistemaGrama(
     uFlorA: { value: new THREE.Vector3(...f.cores[0]) },
     uFlorB: { value: new THREE.Vector3(...(f.cores[1] ?? f.cores[0])) },
     uFlorC: { value: new THREE.Vector3(...(f.cores[2] ?? f.cores[0])) },
-    // E5 (estilo novo): a lâmina pintada. Os números vêm de `configurarEstilo`.
+    // E5: a lâmina pintada. Os números vêm de `configurarEstilo`.
     uGramaAltura: { value: 1 },
     uGramaLargura: { value: 1 },
     uGramaBaseTom: { value: 1 },

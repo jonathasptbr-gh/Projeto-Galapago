@@ -22,8 +22,8 @@ export interface NuvensUniforms {
   /** Tamanho da nuvem no chão (frequência da amostra). */
   uNuvemEscala: { value: number };
   /**
-   * Cor para onde a sombra puxa (E6): preto escurece por igual, como era; o
-   * estilo novo usa um azul-acinzentado, então a sombra da nuvem fica colorida.
+   * Cor para onde a sombra puxa (E6): preto escureceria por igual; o jogo usa
+   * um azul-acinzentado, então a sombra da nuvem fica colorida.
    */
   uNuvemTinta: { value: THREE.Color };
 }
@@ -131,8 +131,8 @@ export function comSombraDeNuvens(mat: THREE.Material, uni: NuvensUniforms): voi
       // internas da sombra, mudando de nitidez conforme a cobertura. Agora o
       // miolo da nuvem escurece mais e a borda se dissolve sem fronteira.
       float sombraNuvem = smoothstep(0.28, 0.82, nuvemMascara);
-      // Tinta preta = 1 - força × sombra, como era; colorida, o canal da
-      // tinta escurece menos (sombra azulada no estilo novo, E6).
+      // Tinta preta = 1 - força × sombra; colorida, o canal da tinta
+      // escurece menos (sombra azulada, E6).
       diffuseColor.rgb *= mix(vec3(1.0), uNuvemTinta, uNuvemForca * sombraNuvem);`
     );
   };

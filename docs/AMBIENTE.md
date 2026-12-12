@@ -73,9 +73,10 @@ tools/testes.sh       # confirma o gate
 - **Cofre do harness:** `~/.dsh/.credentials.yaml`, em `refs:`:
   `GITHUB_TOKEN` (push e Actions), `SKETCHFAB_TOKEN`
   ([`tools/sketchfab.mjs`](../tools/sketchfab.mjs)), `PIXELLAB_TOKEN`,
-  `NVIDIA_API_KEY` e `GALAPAGO_KEYSTORE_SENHA` — esta última **não é lida pelo
-  repositório hoje** (provável resíduo da assinatura de APK da fase Godot);
-  conferir antes de apagar do cofre.
+  `NVIDIA_API_KEY`. A antiga `GALAPAGO_KEYSTORE_SENHA` (assinatura de APK da
+  fase Godot) não é usada: o operador autorizou apagá-la do cofre em
+  2026-12-12; a próxima sessão no aparelho remove a entrada se ela ainda
+  estiver lá.
 - **Reserva:** `~/.dsh-github/token` (600). A ordem cofre → arquivo é a de
   [`tools/estado.sh`](../tools/estado.sh) e [`tools/ci-log.mjs`](../tools/ci-log.mjs);
   nenhum script imprime o token.

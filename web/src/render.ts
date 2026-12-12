@@ -152,8 +152,6 @@ export class Pipeline {
   private readonly material: THREE.ShaderMaterial;
   private cssW = 1;
   private cssH = 1;
-  pixelPass = false;
-  outline = false;
   scale = 100;
   dpr = 2;
   msaa = 0;
@@ -186,14 +184,8 @@ export class Pipeline {
       tScene: { value: null },
       tDepth: { value: null },
       uResolution: { value: new THREE.Vector2(1, 1) },
-      uOutline: { value: 1 },
-      uRadius: { value: 3.2 },
-      uThreshold: { value: 0.25 },
       uNear: { value: 1 },
       uFar: { value: 200 },
-      uSlope: { value: 0.6 },
-      uPixel: { value: 0 },
-      uNiveis: { value: 6 },
       // ESTILO (E1, `dados/estilo.json` → `pos`).
       uFxaa: { value: 1 },
       uExposicao: { value: 1 },
@@ -271,14 +263,8 @@ export class Pipeline {
         uniform sampler2D tScene;
         uniform sampler2D tDepth;
         uniform vec2 uResolution;
-        uniform float uOutline;
-        uniform float uRadius;
-        uniform float uThreshold;
         uniform float uNear;
         uniform float uFar;
-        uniform float uSlope;
-        uniform float uPixel;
-        uniform float uNiveis;
         uniform float uFxaa;
         uniform float uExposicao;
         uniform float uBranco;
@@ -322,13 +308,6 @@ export class Pipeline {
         vec3 lin2srgb(vec3 c) {
           return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
         }
-        float bayer2(vec2 a) {
-          a = floor(a);
-          return fract(a.x / 2.0 + a.y * a.y * 0.75);
-        }
-        float bayer4(vec2 a) {
-          return bayer2(0.5 * a) * 0.25 + bayer2(a);
-        }
 
         const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
         float lumaP(vec3 c) {
@@ -363,7 +342,7 @@ export class Pipeline {
         }
 
         void main() {
-          vec3 col = (uFxaa > 0.5 && uPixel < 0.5) ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
+          vec3 col = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
 
           // Tilt-shift (E2): longe do foco em profundidade, mistura a cena
           // desfocada do passe em meia resolução; o alfa dele são os feixes.
@@ -411,26 +390,6 @@ export class Pipeline {
           float Lt = L * (1.0 + L / (uBranco * uBranco)) / (1.0 + L);
           col *= Lt / L;
 
-          if (uOutline > 0.5) {
-            vec2 px = 1.0 / uResolution;
-            float c = lin(depthAt(vUv));
-            float gx = abs(lin(depthAt(vUv + vec2(px.x, 0.0))) - lin(depthAt(vUv - vec2(px.x, 0.0))));
-            float gy = abs(lin(depthAt(vUv + vec2(0.0, px.y))) - lin(depthAt(vUv - vec2(0.0, px.y))));
-            float slope = max(gx, gy);
-            float edge = 0.0;
-            for (int i = 0; i < 12; i++) {
-              float a = float(i) * 6.2831853 / 12.0;
-              vec2 dir = vec2(cos(a), sin(a));
-              float d1 = lin(depthAt(vUv + dir * uRadius * px));
-              float d2 = lin(depthAt(vUv + dir * uRadius * 0.55 * px));
-              float e1 = (c - d1) - slope * uSlope;
-              float e2 = (c - d2) - slope * uSlope * 0.55;
-              edge = max(edge, smoothstep(uThreshold, uThreshold * 2.2, e1));
-              edge = max(edge, smoothstep(uThreshold, uThreshold * 2.2, e2));
-            }
-            col = mix(col, vec3(0.055, 0.045, 0.085), edge * 0.92);
-          }
-
           vec3 srgb = lin2srgb(col);
           float l = dot(srgb, LUMA);
           srgb = mix(vec3(l), srgb, uSaturacao);
@@ -449,10 +408,6 @@ export class Pipeline {
           // Preto nunca é preto: o piso sobe na cor da sombra.
           srgb = uTintaSombra * uLevantar + srgb * (1.0 - uLevantar);
           srgb = clamp(srgb, 0.0, 1.0);
-          if (uPixel > 0.5) {
-            float d = (bayer4(vUv * uResolution) - 0.5) * 0.55 / uNiveis;
-            srgb = floor(clamp(srgb + d, 0.0, 1.0) * uNiveis + 0.001) / uNiveis;
-          }
           gl_FragColor = vec4(srgb, 1.0);
         }
       `,
@@ -491,16 +446,16 @@ export class Pipeline {
       stencilBuffer: false,
       samples: this.msaa,
     });
-    target.texture.minFilter = this.pixelPass ? THREE.NearestFilter : THREE.LinearFilter;
-    target.texture.magFilter = this.pixelPass ? THREE.NearestFilter : THREE.LinearFilter;
+    target.texture.minFilter = THREE.LinearFilter;
+    target.texture.magFilter = THREE.LinearFilter;
     target.texture.generateMipmaps = false;
     return target;
   }
 
   private makeFundo(w: number, h: number): THREE.FramebufferTexture {
     const t = new THREE.FramebufferTexture(w, h);
-    t.minFilter = this.pixelPass ? THREE.NearestFilter : THREE.LinearFilter;
-    t.magFilter = this.pixelPass ? THREE.NearestFilter : THREE.LinearFilter;
+    t.minFilter = THREE.LinearFilter;
+    t.magFilter = THREE.LinearFilter;
     return t;
   }
 
@@ -548,16 +503,9 @@ export class Pipeline {
 
     const buf = new THREE.Vector2();
     this.renderer.getDrawingBufferSize(buf);
-    let w: number;
-    let h: number;
-    if (this.pixelPass) {
-      h = 640;
-      w = Math.max(1, Math.round((h * buf.x) / Math.max(1, buf.y)));
-    } else {
-      const s = this.scale / 100;
-      w = Math.max(1, Math.round(buf.x * s));
-      h = Math.max(1, Math.round(buf.y * s));
-    }
+    const s = this.scale / 100;
+    const w = Math.max(1, Math.round(buf.x * s));
+    const h = Math.max(1, Math.round(buf.y * s));
 
     const old = this.target;
     this.target = this.makeTarget(w, h);
@@ -574,9 +522,6 @@ export class Pipeline {
     this.uniforms.tScene.value = this.target.texture;
     this.uniforms.tDepth.value = this.target.depthTexture;
     (this.uniforms.uResolution.value as THREE.Vector2).set(w, h);
-    this.uniforms.uOutline.value = this.outline ? 1 : 0;
-    this.uniforms.uRadius.value = this.pixelPass ? 1.15 : 3.2;
-    this.uniforms.uPixel.value = this.pixelPass ? 1 : 0;
   }
 
   /** Números fixos do estilo (`dados/estilo.json` → `pos`). */
@@ -670,7 +615,7 @@ export class Pipeline {
     u.uNevoaForca.value = a.nevoaForca * q.nevoa;
 
     const retrato = a.tiltRetrato + (1 - a.tiltRetrato) * THREE.MathUtils.smoothstep(aspecto, 0.85, 1.2);
-    u.uTilt.value = this.pixelPass || !this.tiltLigado ? 0 : a.tiltForca * retrato;
+    u.uTilt.value = !this.tiltLigado ? 0 : a.tiltForca * retrato;
     u.uTiltIni.value = a.tiltInicio;
     u.uTiltFim.value = Math.max(a.tiltFim, a.tiltInicio + 0.5);
   }
@@ -700,16 +645,6 @@ export class Pipeline {
       this.uniforms.uFeixesAtivo.value = 0;
     }
     if (!tiltShift) this.uniforms.uTilt.value = 0;
-  }
-
-  setPixelPass(on: boolean): void {
-    this.pixelPass = on;
-    this.resize(this.cssW, this.cssH);
-  }
-
-  setOutline(on: boolean): void {
-    this.outline = on;
-    this.uniforms.uOutline.value = on ? 1 : 0;
   }
 
   setScale(scale: number): void {

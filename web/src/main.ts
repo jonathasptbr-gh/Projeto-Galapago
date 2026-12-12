@@ -127,15 +127,12 @@ const hud = new Hud({
   onApagarRelevo: () => apagarEdicoesRelevo(),
   onQualidade: () => cicloQualidade(),
 });
-pipeline.setOutline(false);
 
 /**
  * ESTILO VISUAL (adaptação E1–E8, `docs/conceito/estilo.md`): os números de
- * `dados/estilo.json`. A escolha novo/antigo saiu na E8; o item que ela
- * guardava no aparelho é apagado uma vez aqui.
+ * `dados/estilo.json`.
  */
 const ESTILO = lerEstilo(estiloJson);
-localStorage.removeItem('galapago-estilo');
 pipeline.configurarEstilo(ESTILO.pos);
 pipeline.configurarAtmosfera(ESTILO.atmosfera);
 

@@ -469,7 +469,7 @@ export function criarChao(mat: THREE.Material, cfg: unknown, _nuvens?: NuvensUni
     uPegadaForca: { value: v.pegada.forca },
     uTinta: { value: new THREE.Vector3(...v.tinta.estacoes[0]) },
     uTintaForca: { value: v.tinta.forca },
-    // E5: estilo do chão pintado (desligado até a cena ligar); a grama herda.
+    // E5: chão pintado (forças em zero até `configurarEstiloChao`); a grama herda.
     ...uniformsEstiloChao(),
   };
 

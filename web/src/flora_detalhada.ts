@@ -143,7 +143,7 @@ export function carregarFloraF1(): Promise<FloraAsset | null> {
 }
 
 /**
- * Malhas do estilo novo (`node tools/flora/cli-estilo.mjs`), todas com normais
+ * Malhas do estilo (`node tools/flora/cli-estilo.mjs`), todas com normais
  * (`n`) e os mesmos nomes do asset: copas `Folhas_*` em cartões de folha
  * (E3); samambaias, rochas e o tronco caído refeitos com cor e normal por
  * vértice (E4). É buscado ao montar o sistema; até chegar, ou se falhar,
@@ -165,7 +165,7 @@ export function carregarFloraEstilo(): Promise<Record<string, MalhaFloraEstilo> 
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
       return validarFloraEstilo(await resposta.json());
     })().catch((erro: unknown) => {
-      console.warn('[flora] malhas do estilo novo indisponíveis; ficam as de antes:', erro);
+      console.warn('[flora] flora_estilo.json indisponível; ficam as malhas do flora.json:', erro);
       return null;
     });
   }
@@ -547,8 +547,9 @@ export interface MateriaisFlora {
   /** Folhagem perene da F1: neve/chuva/vento preservados, sem queda sazonal. */
   copaPerene?: THREE.MeshLambertMaterial;
   /**
-   * 1 com as copas do estilo novo: o verso do cartão NÃO inverte a normal
-   * (a normal esférica já aponta para fora da copa). 0 = como sempre foi.
+   * 1 com as copas de `flora_estilo.json`: o verso do cartão NÃO inverte a
+   * normal (a normal esférica já aponta para fora da copa). 0 enquanto só há
+   * as malhas do `flora.json`.
    */
   copaEsferica: { value: number };
 }
@@ -556,8 +557,8 @@ export interface MateriaisFlora {
 /**
  * Copa de cartões (E3): no verso de um triângulo o three inverte a normal
  * (`DoubleSide`); com normal esférica isso escureceria metade dos cartões do
- * lado do sol. Com o uniforme em 0 o resultado é o de antes, sem recompilar
- * na troca de estilo.
+ * lado do sol. Com o uniforme em 0 vale a inversão padrão, sem recompilar
+ * quando as malhas do estilo chegam.
  */
 export function aplicarCopaEsferica(mat: THREE.MeshLambertMaterial, uniforme: { value: number }): void {
   const anterior = mat.onBeforeCompile;
