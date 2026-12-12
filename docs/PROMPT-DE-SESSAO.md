@@ -8,7 +8,8 @@
 > Quando usar: o [protocolo](PROTOCOLO-AGENTES.md) pede continuar em sessão
 > nova (~120 chamadas de ferramenta) ou o operador abre outra conversa para o
 > mesmo item. Preencher o esqueleto abaixo e seguir o **encerramento de ciclo**
-> do protocolo (na nuvem: abrir a sessão nova com o prompt e ela arquiva esta;
+> do protocolo (na nuvem: perguntar antes ao operador; com o sinal verde, abrir
+> a sessão nova com o prompt e ela arquiva esta;
 > fora dela: bloco de uma linha `Leia <caminho> e execute-o.`).
 
 ## O que o prompt precisa ter

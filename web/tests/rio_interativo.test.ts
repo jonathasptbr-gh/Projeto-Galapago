@@ -33,7 +33,9 @@ const VIZ = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
 /** Todas as células de água a até `RAIO_SOLTURA` são de rio (sem lago perto)? */
 function soRio(mapa: MapaGerado, x: number, z: number): boolean {
-  for (let dz = -RAIO_SOLTURA; dz <= RAIO_SOLTURA; dz++) for (let dx = -RAIO_SOLTURA; dx <= RAIO_SOLTURA; dx++) {
+  // Inteiro: com RAIO_SOLTURA = 4,5 o laço andava em linhas fracionárias e não conferia nada.
+  const R = Math.ceil(RAIO_SOLTURA);
+  for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
     if (mapa.celulas[z + dz]?.[x + dx] !== '~') continue;
     if (aguaFixaEm(mapa.origem[0] + x + dx + 0.5, mapa.origem[1] + z + dz + 0.5, S)?.tipo !== 'rio') return false;
   }
@@ -42,7 +44,9 @@ function soRio(mapa: MapaGerado, x: number, z: number): boolean {
 
 /**
  * Uma célula de RIO longe da borda e a margem seca ao lado dela; com
- * `trechoSimples`, num trecho só de rio (sem lago no raio solto).
+ * `trechoSimples`, num trecho só de rio (sem lago no raio solto). Só trecho
+ * largo (A8: a nascente virou fio d'água de ~1 célula, onde aterro e costura
+ * não têm o que medir): ≥ 12 células de água no 5×5 em volta.
  */
 function trechoDeRio(mapa: MapaGerado, trechoSimples = false, aceita?: (x: number, z: number) => boolean) {
   for (let z = 14; z < mapa.altura - 14; z++) {
@@ -51,6 +55,9 @@ function trechoDeRio(mapa: MapaGerado, trechoSimples = false, aceita?: (x: numbe
       const f = aguaFixaEm(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, S);
       if (f?.tipo !== 'rio') continue;
       if (trechoSimples && !soRio(mapa, x, z)) continue;
+      let largura = 0;
+      for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (mapa.celulas[z + dz][x + dx] === '~') largura++;
+      if (largura < 12) continue;
       if (aceita && !aceita(x, z)) continue;
       for (const [dx, dz] of VIZ) {
         const mx = x + dx, mz = z + dz;

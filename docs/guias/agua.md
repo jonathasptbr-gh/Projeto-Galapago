@@ -591,3 +591,30 @@ shader; a pegada curta está em `superficie.test.ts` e a dobra da cerda em
 logo após passar, aos 20 s e a 1 min; chuva comum aos 10, 20 e 45 s e longe do
 animal; lama com poça nos três perfis. Não verificado: piscar e FPS reais no
 aparelho (`?debug=1`).
+
+## Rios orgânicos: hierarquia e bordas (A8)
+
+Direção B do estudo (operador, 2026-12-12), em duas fatias. **A8a, na
+[hidrografia](../../web/src/sim/mapa/hidrografia.ts):**
+
+- **Hierarquia:** a nascente é um fio d'água — lâmina de ~0,8 u (era 1,5) e
+  0,07 de fundo (era 0,18). O raio cresce pelo caminho em `s^1,35`, então o
+  trecho de cima fica riacho por mais tempo, até `RAIO_FOZ` (2,3) no rio
+  sozinho. Cada afluente chega com no máximo 0,75 do raio do principal ali e
+  boca menor (0,5). Depois da junção o principal engrossa (`engrossar`): em
+  8 pontos (16 u), o raio ganha √(r² + ra²) − r, a seção das duas águas
+  somadas. Com 1 a 3 afluentes, o rio chega ao lago mais largo que antes.
+- **Margem irregular:** a largura da lâmina e do leito é multiplicada por um
+  ruído de mundo de baixa frequência (ondas de ~10 e ~5 u), ±42% no rio e
+  ±18% no raio do lago (enseadas). São dois campos, um para cada margem,
+  misturados em 1 u em volta do eixo (`PontoRio.lado`): as margens ondulam
+  cada uma a seu modo. O ruído não estreita a lâmina abaixo de 0,6 u de meia
+  largura, porque a malha de 0,5 u faria dente num fio mais fino. As faixas
+  de terra molhada e verde úmido seguem o contorno novo sozinhas.
+
+Testes: `agua_a8.test.ts` (fio na nascente, afluente mais fino, o principal
+engrossa depois da junção, largura e assimetria das margens). O censo da A5c
+(viradas do contorno desenhado) continua valendo. **A8b (a fazer):** a margem
+viva — praia na curva de dentro e barranco na de fora, lama em manchas,
+pedras e seixos, nascente decorada, grama sem degrau na beira, espuma só onde
+há correnteza.

@@ -115,10 +115,13 @@ git, não escreve nada e imprime um veredito com o motivo. Limites:
   `~/workspace/estudos/<frente>/PROMPT-NOVA-SESSAO.md` (artefato efêmero; na
   nuvem nada persiste, então o arquivo vai ao operador pelo app).
   **Encerramento de ciclo** (operador, 2026-12-12): na sessão na nuvem, ao
-  fechar um item ou ao trocar de tarefa, o agente **abre ele mesmo a sessão
-  nova** (`create_session`, mesmo ambiente e repositório) com o prompt
-  preenchido no corpo, e a sessão nova **arquiva a anterior**
-  (`archive_session`) logo que começa. O relatório da sessão que sai diz que
-  a nova foi aberta. Onde não houver essas ferramentas (proot, celular),
+  fechar um item ou ao trocar de tarefa, o agente **primeiro pergunta** ao
+  operador se há observações ou ajustes sobre o que foi feito na sessão
+  (operador, 2026-12-12): o relatório termina com essa pergunta e nada é
+  aberto nem arquivado antes da resposta. Com o sinal verde, o agente **abre
+  ele mesmo a sessão nova** (`create_session`, mesmo ambiente e repositório)
+  com o prompt preenchido no corpo, e a sessão nova **arquiva a anterior**
+  (`archive_session`) logo que começa. Se houver ajuste, ele é feito na
+  sessão atual antes da passagem. Onde não houver essas ferramentas (proot, celular),
   terminar o relatório com **um bloco de código de uma linha** para o operador
   colar numa conversa nova: `Leia <caminho do arquivo> e execute-o.`

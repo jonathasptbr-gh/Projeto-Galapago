@@ -17,7 +17,8 @@ function passo(p: RespingosAgua, t = 0, x = 0) {
 
 describe('A5d — nível no contato e máscara da lâmina desenhada', () => {
   it('aceita água analítica na borda mesmo quando o centro da célula é seco', () => {
-    const x = 106, z = -177.5, semente = 42;
+    // A8 (margem irregular): o ponto de borda mudou de (106, −177,5) para cá.
+    const x = 125, z = -168.5, semente = 42;
     const fixa = aguaFixaEm(x, z, semente)!;
     const leito = alturaProcedural(x, z, semente, 'jogo');
     expect(fixa).not.toBeNull();

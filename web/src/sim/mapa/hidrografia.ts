@@ -22,7 +22,7 @@
 
 import { SEMENTE_MUNDO } from './campo';
 import { PASSO_BACIA, baciaEm, sitioBacia } from './bacia';
-import { hash2 } from './ruido';
+import { hash2, ruidoValor } from './ruido';
 
 export type BaseRelevo = (x: number, z: number, semente: number) => number;
 
@@ -117,8 +117,31 @@ const RIO_MIN = 24;
 /** Comprimento mínimo de um afluente (mais curto vira só ruído na margem). */
 const AFLUENTE_MIN = 56;
 const PASSO_RIO = 2;
-const RAIO_NASCENTE = 1.1;
-const RAIO_FOZ = 3.0;
+/**
+ * Hierarquia (A8, 2026-12-12): a nascente é um fio d'água (lâmina de ~0,8 u)
+ * e o rio cresce com a água que junta — pelo caminho (`CRESCIMENTO`, mais
+ * devagar no começo) e em cada confluência (`engrossar`). `RAIO_FOZ` é o rio
+ * sozinho chegando ao lago; com afluentes ele chega mais largo. Antes: 1,1 →
+ * 3,0 em linha reta, sem ligar para as confluências.
+ */
+const RAIO_NASCENTE = 0.57;
+const RAIO_FOZ = 2.3;
+/** Expoente do crescimento do raio pelo caminho (s^k): > 1 = fica riacho fino por mais tempo. */
+const CRESCIMENTO = 1.35;
+/** O afluente chega com no máximo esta fração do raio do principal ali. */
+const AFLUENTE_FRACAO = 0.75;
+/** Pontos (de 2 u) em que o principal engrossa depois de uma confluência. */
+const RAMPA_CONFLUENCIA = 8;
+/**
+ * Margem irregular (A8): a largura da lâmina e do leito varia com um ruído de
+ * mundo de baixa frequência (cada margem tem o seu), ±`IRREGULAR_RIO` da
+ * largura no rio e ±`IRREGULAR_LAGO` do raio no lago (enseadas).
+ */
+const IRREGULAR_RIO = 0.42;
+const IRREGULAR_LAGO = 0.18;
+/** Meia largura mínima a que o ruído estreita a lâmina (u). */
+const MEIA_LAMINA_MIN = 0.6;
+const S_MARGEM = 13183;
 /** A lâmina do rio ocupa esta fração do raio do leito (`aguaEm`). */
 const AGUA_NO_RAIO = 0.7;
 /** A lâmina do lago vai até esta fração do raio (o resto é a margem que sobe). */
@@ -139,7 +162,7 @@ const FOZ_TRANSICAO = 10;
 const FOZ_AMPLITUDE = 0.8;
 /** Virada máxima entre segmentos (graus) onde a boca abre: sem joelho na entrada. */
 const FOZ_VIRADA_MAX = 20;
-const FOZ_ALARGA_AFLUENTE = 0.8;
+const FOZ_ALARGA_AFLUENTE = 0.5;
 const FOZ_TRANSICAO_AFLUENTE = 5;
 /** A linha, ao chegar a esta distância da margem do destino, só se aproxima dele. */
 const FOZ_APROXIMACAO = 4;
@@ -327,7 +350,8 @@ function tracarRio(
         else if (s >= 0.85 && q < Math.min(folgaPrincipal, 0.5 * d)) falha = 'boca';
       }
       // Perto da boca, só se aproxima: cruza a margem do destino uma vez.
-      if (antes < perto && d >= antes) falha = falha ?? 'boca';
+      // (+1: a margem do principal ainda engrossa com afluentes de cima, A8.)
+      if (antes < perto + (principal ? 1 : 0) && d >= antes) falha = falha ?? 'boca';
       antes = d;
     }
     // Sem joelho na boca: nenhuma virada brusca onde a margem abre.
@@ -394,7 +418,7 @@ function tracarRio(
     const px = pontos[i * 2], pz = pontos[i * 2 + 1];
     // Boca em trombeta: (1 − u)² pelo caminho até a margem do destino.
     const u = Math.min(1, ateMargem[i] / transicao);
-    raios[i] = raio0 + (dest.raioFoz - raio0) * s + alarga * (1 - u) * (1 - u);
+    raios[i] = raio0 + (dest.raioFoz - raio0) * s ** CRESCIMENTO + alarga * (1 - u) * (1 - u);
     raioMax = Math.max(raioMax, raios[i]);
     const h = base(px, pz, semente);
     // O afluente acompanha o chão já cavado pelo vale do principal: desce pelo
@@ -408,7 +432,7 @@ function tracarRio(
     corteMax = Math.max(corteMax, h - Math.max(LEITO_MIN, niveis[i] - profundidade(s, dest.fundo)));
     x0 = Math.min(x0, px); z0 = Math.min(z0, pz); x1 = Math.max(x1, px); z1 = Math.max(z1, pz);
   }
-  const margem = raioMax + Math.max(0, corteMax) * VALE + 1;
+  const margem = raioMax * (1 + IRREGULAR_RIO) + Math.max(0, corteMax) * VALE + 1;
   const nBlocos = Math.ceil(nf / BLOCO_RIO);
   const blocos = new Float64Array(nBlocos * 4);
   for (let k = 0; k < nBlocos; k++) {
@@ -436,7 +460,8 @@ function raioRio(r: Rio, s: number): number {
   return r.raios[i] + (r.raios[i + 1] - r.raios[i]) * (t - i);
 }
 
-const PROF_NASCENTE = 0.18;
+/** A nascente é rasa (A8: era 0,18); o fundo cresce mais rápido que a largura. */
+const PROF_NASCENTE = 0.07;
 const PROF_FOZ = 0.3;
 /** Fundo máximo da lâmina do rio (o leito de projeto chega a `PROF_FOZ`). */
 const PROF_MAX_RIO = 0.35;
@@ -447,7 +472,35 @@ const PROF_MAX_RIO = 0.35;
  * mais fundo onde a boca alarga.
  */
 function profundidade(s: number, fundo1 = PROF_FOZ): number {
-  return PROF_NASCENTE + (fundo1 - PROF_NASCENTE) * s;
+  return PROF_NASCENTE + (fundo1 - PROF_NASCENTE) * Math.sqrt(Math.max(0, s));
+}
+
+/**
+ * Fator da largura da lâmina e do leito em `(x, z)` (A8): ruído de mundo de
+ * baixa frequência (comprimentos de ~10 e ~5 u), o mesmo em qualquer chunk.
+ * `margem` 0 ou 1 escolhe um de dois campos: cada margem do rio lê o seu e
+ * as duas ondulam cada uma a seu modo (o lago lê o 0).
+ */
+function fatorMargem(x: number, z: number, semente: number, amplitude: number, margem = 0): number {
+  const s = sal(S_MARGEM, semente) + margem * 7;
+  const n = 0.75 * ruidoValor(x / 10, z / 10, s) + 0.25 * ruidoValor(x / 5, z / 5, s + 1);
+  return 1 + amplitude * (2 * n - 1);
+}
+
+/**
+ * O principal engrossa depois da confluência (A8): a partir do ponto `j`, em
+ * `RAMPA_CONFLUENCIA` pontos, o raio ganha o que faz a área das duas seções
+ * somadas (√(r² + ra²) − r). Antes do ponto `j` nada muda (a foz do afluente
+ * mediu a margem ali).
+ */
+function engrossar(r: Rio, j: number, raioAfluente: number): void {
+  const n = r.raios.length - 1;
+  const ganho = Math.hypot(r.raios[j], raioAfluente) - r.raios[j];
+  for (let i = j + 1; i <= n; i++) {
+    const q = Math.min(1, (i - j) / RAMPA_CONFLUENCIA);
+    r.raios[i] += ganho * q * q * (3 - 2 * q);
+  }
+  r.caixa[0] -= ganho; r.caixa[1] -= ganho; r.caixa[2] += ganho; r.caixa[3] += ganho;
 }
 
 /** Descrição completa da bacia `(gx, gz)`: lago terminal e rios. Em cache. */
@@ -500,7 +553,8 @@ export function descreverBacia(gx: number, gz: number, semente: number, base: Ba
         const i = Math.round(p.s * (principal.niveis.length - 1));
         dest = {
           x: principal.pontos[i * 2], z: principal.pontos[i * 2 + 1], nivel: principal.niveis[i],
-          raio: raioRio(principal, p.s), raioFoz: Math.min(RAIO_FOZ * 0.75, raioRio(principal, p.s)),
+          raio: raioRio(principal, p.s),
+          raioFoz: Math.max(RAIO_NASCENTE, Math.min(RAIO_FOZ * 0.75, AFLUENTE_FRACAO * principal.raios[i])),
           margem: raioRio(principal, p.s) * AGUA_NO_RAIO, fundo: profundidade(p.s, principal.fundo1), afluente: true,
         };
       }
@@ -509,10 +563,14 @@ export function descreverBacia(gx: number, gz: number, semente: number, base: Ba
     if (rio) {
       rios.push(rio);
       usados.push(n.raio);
+      if (dest.afluente && principal) {
+        const j = Math.round(pontoNoRio(principal, dest.x, dest.z).s * (principal.niveis.length - 1));
+        engrossar(principal, j, rio.raio1);
+      }
     }
   }
 
-  const alcanceLago = pantano ? RAIO_PANTANO : raioLago + 1;
+  const alcanceLago = pantano ? RAIO_PANTANO : raioLago * (1 + IRREGULAR_LAGO) + 1;
   const caixa: [number, number, number, number] = [lx - alcanceLago, lz - alcanceLago, lx + alcanceLago, lz + alcanceLago];
   for (const r of rios) {
     caixa[0] = Math.min(caixa[0], r.caixa[0]);
@@ -576,6 +634,8 @@ interface PontoRio {
   dz: number;
   /** Queda do nível por unidade de caminho em volta do ponto (ver `AguaFixa`). */
   declive: number;
+  /** Distância com sinal ao eixo: > 0 à esquerda de quem desce o rio (A8). */
+  lado: number;
 }
 
 /** Pontos da linha antes e depois de cada ponto para medir o declive (±6 u). */
@@ -599,7 +659,7 @@ function decliveNoPonto(r: Rio, k: number): number {
  */
 function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
   const n = r.niveis.length - 1, nf = n * FINO;
-  let melhor: PontoRio = { distancia: limite, s: 0, nivel: r.niveis[0], dx: 0, dz: 0, declive: 0 };
+  let melhor: PontoRio = { distancia: limite, s: 0, nivel: r.niveis[0], dx: 0, dz: 0, declive: 0, lado: 0 };
   let achou = false;
   const nBlocos = r.blocos.length / 4;
   for (let k = 0; k < nBlocos; k++) {
@@ -616,7 +676,8 @@ function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
       const d = Math.hypot(x - (ax + sx * u), z - (az + sz * u));
       if (d < melhor.distancia) {
         const l = Math.sqrt(l2) || 1;
-        melhor = { distancia: d, s: (i + u) / nf, nivel: 0, dx: sx / l, dz: sz / l, declive: 0 };
+        const lado = ((z - az) * sx - (x - ax) * sz) / l;
+        melhor = { distancia: d, s: (i + u) / nf, nivel: 0, dx: sx / l, dz: sz / l, declive: 0, lado };
         achou = true;
       }
     }
@@ -640,8 +701,8 @@ function sino(q: number): number {
  * Chão depois do corte do rio `r` (leito e flancos do vale) sobre `original`,
  * dado o ponto `p` dele mais próximo. `leito`, se dado, substitui o do rio.
  */
-function chaoCortado(r: Rio, original: number, p: PontoRio, leito?: number): number {
-  const raio = raioRio(r, p.s);
+function chaoCortado(r: Rio, original: number, p: PontoRio, leito?: number, fator = 1): number {
+  const raio = raioRio(r, p.s) * fator;
   const corte = original - (leito ?? Math.max(LEITO_MIN, p.nivel - profundidade(p.s, r.fundo1)));
   if (corte <= 0) return original;
   const largura = raio + corte * VALE;
@@ -708,23 +769,37 @@ export function aguaEm(
   // do próprio rio.
   let perto: PontoRio | null = null, bordaPerto = -Infinity, nivelRio = Infinity;
   let turvo = 0;
-  for (const b of baciasNaArea(x, z, x, z, semente, base)) {
+  const bacias = baciasNaArea(x, z, x, z, semente, base);
+  // Margem irregular (A8): dois campos de fator, um por margem do rio (a
+  // direita lê o 0, a esquerda o 1, misturados em 1 u em volta do eixo); o
+  // lago lê o 0 com amplitude menor. O mesmo fator vale para lâmina e leito.
+  const fDireita = bacias.length ? fatorMargem(x, z, semente, IRREGULAR_RIO) : 1;
+  const fEsquerda = bacias.length ? fatorMargem(x, z, semente, IRREGULAR_RIO, 1) : 1;
+  const fLago = 1 + (fDireita - 1) * (IRREGULAR_LAGO / IRREGULAR_RIO);
+  for (const b of bacias) {
     const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
     if (b.pantano) turvo = Math.max(turvo, turbidezPantano(r, b.raioLago));
-    borda = maxSuave(borda, b.raioLago * MARGEM_LAGO - r, UNIAO);
-    if (r < b.raioLago) {
+    const raioLago = b.raioLago * fLago;
+    borda = maxSuave(borda, raioLago * MARGEM_LAGO - r, UNIAO);
+    if (r < raioLago) {
       // Fundo plano até 60% do raio; depois sobe suave até a margem.
-      const q = r / b.raioLago;
+      const q = r / raioLago;
       const k = q <= 0.6 ? 1 : sino((q - 0.6) / 0.4);
       chao = Math.min(chao, original - Math.max(0, original - Math.max(LEITO_MIN, b.nivelLago - PROF_LAGO)) * k);
-      if (r < b.raioLago * MARGEM_LAGO && chao < b.nivelLago - 0.008) {
+      if (r < raioLago * MARGEM_LAGO && chao < b.nivelLago - 0.008) {
         agua = { nivel: b.nivelLago, direcao: { x: 0, y: 0 }, declive: 0, tipo: 'lago' };
       }
     }
     for (const rr of b.rios) {
       if (!naCaixa(rr.caixa, x, z, x, z)) continue;
       const p = pontoNoRio(rr, x, z);
-      const raio = raioRio(rr, p.s);
+      // O ruído não estreita a lâmina abaixo de `MEIA_LAMINA_MIN` (a malha
+      // de 0,5 u faria dente num fio mais fino); alargar, sempre pode.
+      const raio0 = raioRio(rr, p.s);
+      const t = Math.min(1, Math.max(0, p.lado + 0.5));
+      const fRio = fDireita + (fEsquerda - fDireita) * t * t * (3 - 2 * t);
+      const fator = Math.max(fRio, Math.min(1, MEIA_LAMINA_MIN / (raio0 * AGUA_NO_RAIO)));
+      const raio = raio0 * fator;
       const contorno = raio * AGUA_NO_RAIO - p.distancia;
       borda = maxSuave(borda, contorno, UNIAO);
       nivelRio = Math.min(nivelRio, p.nivel + RAMPA_NIVEL * Math.max(0, -contorno));
@@ -734,7 +809,7 @@ export function aguaEm(
       }
       let leito = Math.max(LEITO_MIN, p.nivel - profundidade(p.s, rr.fundo1));
       if (rr.afluente) leito = leitoNaConfluencia(b.rios[0], x, z, leito, p.nivel);
-      chao = Math.min(chao, chaoCortado(rr, original, p, leito));
+      chao = Math.min(chao, chaoCortado(rr, original, p, leito, fator));
     }
   }
   // Sobre o vale mais fundo de outro canal (junção), a lâmina desce com o
