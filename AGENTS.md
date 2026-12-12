@@ -71,9 +71,14 @@
   feitos: o git guarda o passado.
 - Ao terminar um item, atualizar o guia afetado e o roadmap; não escrever
   diário de sessão.
+- Fora do produto, e fora dos três tipos acima: o manual da **máquina**
+  ([ambiente](docs/AMBIENTE.md) — bootstrap, credenciais por caminho, o que fica
+  fora do clone, limites) e o [modelo de prompt de sessão](docs/PROMPT-DE-SESSAO.md).
+  Não descrevem estado: estado se mede com `tools/estado.sh`.
 
 ### Mapa documental
 
 - Direção e método: [conceito](docs/CONCEITO.md), [estudo narrativo](docs/ESTUDO-CONCEITO-NARRATIVO.md), [roadmap](docs/ROADMAP.md), [protocolo de agentes](docs/PROTOCOLO-AGENTES.md).
 - Guias do que existe: [web](docs/guias/web.md), [mundo](docs/guias/mundo.md), [água](docs/guias/agua.md), [clima, vento e fogo](docs/guias/clima.md), [flora](docs/guias/flora.md), [criatura e controles](docs/guias/criatura.md), [arte e modelos](docs/guias/arte.md).
 - Conceitos por decidir: [ecossistema](docs/conceito/ecossistema.md), [elementos e destruição](docs/conceito/elementos.md), [calibração do mundo](docs/conceito/mundo.md), [núcleo do jogo](docs/conceito/nucleo.md), [tabela de elementos da criatura](docs/conceito/tabela-elementos-criatura.md), [estilo visual](docs/conceito/estilo.md), [água](docs/conceito/agua.md).
+- Máquina e sessão: [ambiente e credenciais](docs/AMBIENTE.md), [modelo de prompt de sessão](docs/PROMPT-DE-SESSAO.md).

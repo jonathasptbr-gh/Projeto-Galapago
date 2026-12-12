@@ -103,10 +103,12 @@ git, não escreve nada e imprime um veredito com o motivo. Limites:
   https://jonathasptbr-gh.github.io/Projeto-Galapago/ (sem debug por padrão).
   O operador já tem o PWA instalado; o encaminhamento do link ao aplicativo
   depende do Android/navegador, não é garantido pelo relatório.
-- **Passagem para sessão nova** (padrão do operador, 2026-12-09): quando o
-  ritmo da sessão pedir continuar em outra conversa, gravar o prompt completo
-  num arquivo fora do repositório (`~/workspace/estudos/<frente>/PROMPT-NOVA-SESSAO.md`:
-  estado, item a fazer, o que ler e o que pular, armadilhas já achadas) e
-  terminar o relatório com **um bloco de código de uma linha** para ele copiar
+- **Passagem para sessão nova** (padrão do operador, 2026-12-09; modelo no
+  repositório desde 2026-12-12): quando o ritmo da sessão pedir continuar em
+  outra conversa, preencher o [modelo de prompt](PROMPT-DE-SESSAO.md) — estado
+  medido, item a fazer, o que ler e pular, armadilhas já achadas — e gravar o
+  texto preenchido fora do repositório, em
+  `~/workspace/estudos/<frente>/PROMPT-NOVA-SESSAO.md` (artefato efêmero).
+  Terminar o relatório com **um bloco de código de uma linha** para ele copiar
   e colar numa conversa nova: `Leia <caminho do arquivo> e execute-o.` Não
   abrir sessão sozinho.
