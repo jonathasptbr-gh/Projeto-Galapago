@@ -35,7 +35,7 @@
   "tiro_carga_alcance_x": 1.6,
   "tiro_carga_raio_x": 1.5,
   "tiro_carga_empurrao_x": 2.0,
-  "tiro_agua": true,
+  "tiro_agua": false,
   "tiro_agua_volume": 0.35,
   "tiro_agua_raio": 0.9,
   "tiro_carga_agua_x": 2.5,

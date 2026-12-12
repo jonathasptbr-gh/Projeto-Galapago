@@ -111,10 +111,6 @@ export function celulaLocal(x: number, z: number): Vec2i {
   return { x: Math.floor(x - X0), y: Math.floor(z - Z0) };
 }
 
-export function origem3d(): Vec3 {
-  return { x: -X0, y: NIVEL_CHAO * ALTURA_NIVEL, z: -Z0 };
-}
-
 export function terrenoCelula(c: Vec2i): string {
   const p = centroLocal(c);
   if (agua(p.x, p.y)) return '~';

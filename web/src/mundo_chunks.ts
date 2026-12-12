@@ -66,8 +66,6 @@ import {
   ALTURA_JANELA,
   LARGURA_JANELA,
   TAMANHO_CHUNK,
-  elevacao,
-  nivelDeJogo,
 } from './sim/mapa/campo';
 import { inicioDoMundo } from './sim/mapa/inicio';
 import type { MapaGerado } from './sim/mapa/janela';
@@ -177,18 +175,6 @@ export function origemDoSelo(semente: number): [number, number] {
     Math.floor((x - LARGURA_JANELA / 2) / TAMANHO_CHUNK) * TAMANHO_CHUNK,
     Math.floor((z - ALTURA_JANELA / 2) / TAMANHO_CHUNK) * TAMANHO_CHUNK,
   ];
-}
-
-export function nivelDoPonto(mapa: MapaGerado, x: number, z: number): number {
-  const cx = Math.floor(x);
-  const cz = Math.floor(z);
-  const lx = cx - mapa.origem[0];
-  const lz = cz - mapa.origem[1];
-  const alturas = mapa.alturas;
-  if (alturas && lx >= 0 && lx < mapa.largura && lz >= 0 && lz < mapa.altura) {
-    return alturas[lz][lx];
-  }
-  return nivelDeJogo(elevacao(cx, cz, mapa.semente));
 }
 
 function alturaDoNivel(nivel: number): number {

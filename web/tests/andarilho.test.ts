@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { Mundo, SUPERFICIE, type Terrenos } from '../src/sim/mundo';
-import { andarNoMapa } from '../src/sim/mapa/andarilho';
+
+// Passo em UNIDADES de mundo (1 = 1 célula = 32 px) sobre a mesma colisão do
+// jogo, `Mundo.limitarSegmento`: água, falésia e borda do mapa barram.
+const PX = 32;
+function andarNoMapa(mundo: Mundo, x: number, z: number, dx: number, dz: number) {
+  if (![x, z, dx, dz].every(Number.isFinite)) return { x, z, bloqueado: true };
+  const limitado = mundo.limitarSegmento({ x: x * PX, y: z * PX }, { x: (x + dx) * PX, y: (z + dz) * PX }, SUPERFICIE);
+  const nx = limitado.x / PX;
+  const nz = limitado.y / PX;
+  return { x: nx, z: nz, bloqueado: Math.hypot(nx - (x + dx), nz - (z + dz)) > 1e-6 };
+}
 
 const TERRENOS: Terrenos = {
   '~': { altura: 0, andavel: false },

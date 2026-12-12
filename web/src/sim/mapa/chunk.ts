@@ -65,19 +65,9 @@ export interface ChunkCoord {
   cz: number;
 }
 
-/** Índice de `pesos` do chunk (plano `k`, célula local `ix, iz`). */
-export function indicePesoChunk(ix: number, iz: number, k: number): number {
-  return k * CELULAS_CONTEUDO + iz * LADO_CONTEUDO + ix;
-}
-
 /** Chunk que contém a célula de mundo `(x, z)`. */
 export function chunkDeCelula(x: number, z: number): ChunkCoord {
   return { cx: Math.floor(x / TAMANHO_CHUNK), cz: Math.floor(z / TAMANHO_CHUNK) };
-}
-
-/** Chave estável de chunk para cache local de consumidores. */
-export function chaveChunk(cx: number, cz: number): string {
-  return `${cx},${cz}`;
 }
 
 function exigirInteiro(v: number, nome: string): void {

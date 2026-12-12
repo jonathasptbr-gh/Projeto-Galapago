@@ -21,7 +21,6 @@ import { aguaEm, aguaPodeTocar, bocasNaArea, hidroEm, type AguaFixa, type BocaRi
 export type { AguaFixa, BocaRio, HidroCelula } from './hidrografia';
 
 export type PerfilRelevo = keyof typeof cfg.perfis;
-export const PERFIS_RELEVO = Object.keys(cfg.perfis) as PerfilRelevo[];
 export const RESOLUCAO_RELEVO = cfg.resolucao;
 export const NIVEL_MAR_RELEVO = cfg.nivelMar;
 export const VERSAO_RELEVO = cfg.versao;

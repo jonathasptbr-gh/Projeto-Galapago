@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { PathRibbon, WindUniforms, WolfActor, World } from './world_types';
+import type { WindUniforms, WolfActor } from './world';
 import type { Mundo } from './sim/mundo';
 import { Rng } from './sim/rng';
 import { baseNaPegada } from './sim/mapa/altura_jogo';
@@ -8,7 +8,6 @@ import {
   ALTURA,
   ALTURA_NIVEL,
   COMPRIMENTO_TRONCO,
-  FOLGA_AGUA,
   NIVEL_CHAO,
   SEMENTE,
   SUPERFICIE_RIO,
@@ -27,22 +26,18 @@ import {
 } from './sim/natureza';
 import terrenosJson from './data/terrenos.json';
 import superficieJson from './data/superficie.json';
-import folhagemJson from './data/folhagem.json';
-import { criarChao, type ChaoUniforms } from './chao_view';
-import { criarGrama } from './grama_view';
-import { criarRelevo } from './relevo_view';
-import { aplicarFolhagem, criarFolhagem, type UniformesFolhagem } from './folhagem_view';
+import { type ChaoUniforms } from './chao_view';
+import { aplicarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { aplicarNeveNoObjeto } from './neve_objetos';
-import { aplicarOclusao, criarOclusao, type UniformesOclusao } from './oclusao_view';
-import camera3dJson from './data/camera3d.json';
+import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
 
 /**
- * CONSTRUTOR DA CENA A PARTIR DA SIM (substitui `public/data/cena.json`).
- *
- * A malha do Godot exportada (8 MB, 621 mil triângulos instanciados) sai; aqui
- * o terreno, a água, a mata, o lobo e o caminho nascem de `sim/mundo.ts` e
- * `sim/natureza.ts`, com semente fixa. É uma leitura estilizada, low-poly e
- * legível do mapa NATUREZA — não tenta ser idêntica à cena do Godot.
+ * PEÇAS DE CENA A PARTIR DA SIM, usadas pela janela em chunks
+ * (`mundo_chunks.ts`): cores e malha do terreno (`construirTerreno`), mata,
+ * pedras e troncos caídos (`construirMata`) e o lobo (`carregarLobo`). A
+ * montagem da cena inteira saiu: o `main` monta a janela em `mundo_chunks.ts`.
+ * O mapa fixo NATUREZA (`sim/natureza.ts`) é a origem padrão destas funções
+ * e a base dos testes.
  *
  * Escala (a mesma da sim e do `main`):
  * - 1 célula da grade = 1 unidade = 32 px;
@@ -60,14 +55,8 @@ export const PISO_NIVEL_1 = NIVEL_CHAO * ALTURA_NIVEL;
 /** Superfície da água do riacho: −0.12 acima do leito, deslocada pelo piso. */
 export const Y_AGUA = PISO_NIVEL_1 + SUPERFICIE_RIO;
 
-/** Altura da fita do caminho: um tico acima do chão, como no `world.ts`. */
-const Y_CAMINHO = PISO_NIVEL_1 + 0.07;
-
 /** Fundo do mundo (saia da borda e chão de segurança sob o mapa). */
 const Y_FUNDO = -0.8;
-
-/** Resolução vertical da fita de água (mesma do `world.ts`). */
-const PASSO_AGUA = 0.5;
 
 // --- cores -----------------------------------------------------------------
 
@@ -302,176 +291,6 @@ export function construirTerreno(mundo: Mundo, opcoes: OpcoesTerreno = {}): Terr
   mesh.castShadow = false;
 
   return { mesh, triangulos: pos.length / 9 };
-}
-
-// --- água ------------------------------------------------------------------
-
-/**
- * Fita do rio no nível da água: segue `rioX(z)` e `larguraRio(z)` da sim, com a
- * mesma linguagem visual da água do `world.ts` (shader com uTime). É mais larga
- * que a faixa contínua do rio para cobrir também a beirada das células d'água
- * (a faixa da sim é quantizada em células); o excedente escorre sob o barranco
- * (y = 0.28 < topo do nível 1 em 0.4) e fica escondido. Nos vaus, o cascalho do
- * nível 1 cobre a fita.
- */
-function construirAgua(scene: THREE.Scene): { uniforms: { uTime: { value: number } }; triangulos: number } {
-  const z0 = Z0;
-  const z1 = Z0 + ALTURA;
-  const n = Math.ceil((z1 - z0) / PASSO_AGUA);
-  const pos: number[] = [];
-  const uv: number[] = [];
-  const idx: number[] = [];
-  const meia = (z: number): number => larguraRio(z) + FOLGA_AGUA + 0.55;
-
-  for (let i = 0; i <= n; i++) {
-    const z = z0 + ((z1 - z0) * i) / n;
-    const c = rioX(z);
-    const w = meia(z);
-    pos.push(c - w, Y_AGUA, z, c + w, Y_AGUA, z);
-    uv.push(0, i / n, 1, i / n);
-    if (i < n) {
-      const a = i * 2;
-      idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.setIndex(idx);
-  geo.computeBoundingSphere();
-
-  const uniforms = {
-    uTime: { value: 0 },
-    // Luz do relógio (`ceu_view.ts`): o shader não é iluminado sozinho.
-    uLuz: { value: new THREE.Color(1, 1, 1) },
-    fogColor: { value: new THREE.Color(0xffffff) },
-    fogNear: { value: 1 },
-    fogFar: { value: 1000 },
-    uShallow: { value: new THREE.Color('#79e0cf') },
-    uDeep: { value: new THREE.Color('#147a8c') },
-    uFoam: { value: new THREE.Color('#e0f7ee') },
-  };
-  const mat = new THREE.ShaderMaterial({
-    uniforms,
-    side: THREE.DoubleSide,
-    fog: true,
-    vertexShader: `
-      #include <fog_pars_vertex>
-      varying vec2 vUv;
-      varying vec3 vWorld;
-      void main() {
-        vUv = uv;
-        vec4 w = modelMatrix * vec4(position, 1.0);
-        vWorld = w.xyz;
-        vec4 mvPosition = viewMatrix * w;
-        gl_Position = projectionMatrix * mvPosition;
-        #include <fog_vertex>
-      }
-    `,
-    fragmentShader: `
-      #include <fog_pars_fragment>
-      uniform float uTime;
-      uniform vec3 uLuz;
-      uniform vec3 uShallow;
-      uniform vec3 uDeep;
-      uniform vec3 uFoam;
-      varying vec2 vUv;
-      varying vec3 vWorld;
-      void main() {
-        float edge = 1.0 - smoothstep(0.0, 0.22, min(vUv.x, 1.0 - vUv.x));
-        float flow = sin(vWorld.z * 3.2 - uTime * 2.4 + sin(vWorld.x * 2.0) * 0.6);
-        float ripple = smoothstep(0.55, 1.0, flow);
-        vec3 col = mix(uDeep, uShallow, 0.45 + 0.25 * sin(vWorld.z * 0.7 + uTime * 0.4));
-        col = mix(col, uFoam, edge * 0.55 + ripple * 0.10);
-        gl_FragColor = vec4(col * uLuz, 1.0);
-        #include <fog_fragment>
-      }
-    `,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.name = 'agua_rio_gerada';
-  mesh.renderOrder = 1;
-  mesh.receiveShadow = false;
-  mesh.castShadow = false;
-  scene.add(mesh);
-
-  return {
-    uniforms: uniforms as unknown as {
-      uTime: { value: number };
-      uLuz: { value: THREE.Color };
-    },
-    triangulos: idx.length / 3,
-  };
-}
-
-// --- caminho ---------------------------------------------------------------
-
-/**
- * Cópia enxuta do `makePath` que existia em `world.ts` (saiu com o mundo antigo
- * em 2026-12-02), com o y do chão gerado (0.47).
- */
-function makePath(scene: THREE.Scene): PathRibbon {
-  const MAX = 256;
-  const positions = new Float32Array(MAX * 2 * 3);
-  const indices: number[] = [];
-  for (let i = 0; i < MAX - 1; i++) {
-    const a = i * 2;
-    indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setIndex(indices);
-  geo.setDrawRange(0, 0);
-  const mat = new THREE.MeshBasicMaterial({
-    color: 0xffe066,
-    transparent: true,
-    opacity: 0.92,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 3;
-  scene.add(mesh);
-
-  return {
-    mesh,
-    update(points: THREE.Vector3[]) {
-      const n = Math.min(points.length, MAX);
-      if (n < 2) {
-        geo.setDrawRange(0, 0);
-        return;
-      }
-      const half = 0.14;
-      for (let i = 0; i < n; i++) {
-        const p = points[i];
-        const prev = points[Math.max(0, i - 1)];
-        const next = points[Math.min(n - 1, i + 1)];
-        let dx = next.x - prev.x;
-        let dz = next.z - prev.z;
-        const len = Math.hypot(dx, dz) || 1;
-        dx /= len;
-        dz /= len;
-        const nx = -dz * half;
-        const nz = dx * half;
-        const o = i * 6;
-        positions[o] = p.x + nx;
-        positions[o + 1] = Y_CAMINHO;
-        positions[o + 2] = p.z + nz;
-        positions[o + 3] = p.x - nx;
-        positions[o + 4] = Y_CAMINHO;
-        positions[o + 5] = p.z - nz;
-      }
-      geo.setDrawRange(0, (n - 1) * 6);
-      const attr = geo.getAttribute('position') as THREE.BufferAttribute;
-      attr.needsUpdate = true;
-      geo.computeBoundingSphere();
-    },
-    clear() {
-      geo.setDrawRange(0, 0);
-    },
-  };
 }
 
 // --- vento nas copas -------------------------------------------------------
@@ -897,115 +716,4 @@ export async function carregarLobo(
   trocar('Idle');
 
   return { wolf: { root, mixer, setClip: trocar, setMarcha, clips, foot }, foot };
-}
-
-// --- cena completa ---------------------------------------------------------
-
-/**
- * Monta a cena inteira a partir da sim. Interface compatível com `World` de
- * `world.ts` (o contrato que a cena antiga do `cena.json` também cumpria até
- * ser removida, em 2026-12-02). Hoje o `main` monta a janela em chunks
- * (`mundo_chunks.ts`) e não chama esta função.
- */
-export async function buildWorldGenerated(scene: THREE.Scene, mundo: Mundo): Promise<World> {
-  scene.background = new THREE.Color('#9fd3e6');
-
-  const hemi = new THREE.HemisphereLight(0xb8dcc8, 0x3a2a1a, 1.25);
-  scene.add(hemi);
-
-  const sun = new THREE.DirectionalLight(0xfff0cf, 2.2);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096);
-  sun.shadow.camera.left = -34;
-  sun.shadow.camera.right = 34;
-  sun.shadow.camera.top = 46;
-  sun.shadow.camera.bottom = -46;
-  sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 180;
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.04;
-  sun.shadow.radius = 2;
-  scene.add(sun);
-  scene.add(sun.target);
-
-  const wind: WindUniforms = {
-    time: { value: 0 },
-    dir: { value: new THREE.Vector2(1, 0.18).normalize() },
-    force: { value: 0.38 },
-  };
-
-  const group = new THREE.Group();
-  group.name = 'mundo_gerado';
-  scene.add(group);
-
-  const terreno = construirTerreno(mundo);
-  group.add(terreno.mesh);
-  // Mesmo chão da cena detalhada (detalhe + splat + tinta sazonal), agora no
-  // material do terreno gerado: sem nuvens aqui, um patch só.
-  const chao = criarChao(terreno.mesh.material as THREE.Material, superficieJson);
-  // Relevo volumétrico (C6): cópia da malha do terreno com o material próprio
-  // que levanta neve e lama; compartilha os uniforms vivos do chão (splat,
-  // detalhe, canto e tamanho), então o upload continua sendo um só.
-  const relevo = criarRelevo(terreno.mesh, chao.uniforms, superficieJson);
-  group.add(relevo.mesh);
-  // Grama volumétrica da cena gerada (mesma fatia da cena detalhada): mesmos
-  // uniforms do chão e o vento das árvores geradas.
-  // A legenda + o piso do nível 1 (0,4 aqui; 0 na cena detalhada) dão a altura
-  // certa do plantio no terreno gerado (2026-11-30).
-  // Folhagem da copa gerada (mesma fatia da cena detalhada). O `main` atualiza
-  // este conjunto no laço; aqui a mata já nasce com ele aplicado.
-  const folhagem = criarFolhagem(folhagemJson);
-  // Oclusão: um cone no eixo da câmera, até ela em qualquer zoom. Nada de
-  // máscara nem de malha — só os números de `camera3d.json` → `clareira`.
-  const oclusao = criarOclusao(camera3dJson);
-  const grama = criarGrama(mundo.celulas, chao.uniforms, superficieJson, undefined, {
-    terrenos: TERRENOS,
-    yNivel1: PISO_NIVEL_1,
-  });
-  grama.uniforms.uVentoTime = wind.time;
-  grama.uniforms.uVentoDir = wind.dir;
-  grama.uniforms.uVentoForca = wind.force;
-  group.add(grama.mesh);
-
-  const mata = construirMata(mundo, wind, folhagem, chao.uniforms, oclusao);
-  group.add(mata.grupo);
-
-  const agua = construirAgua(scene);
-  const path = makePath(scene);
-
-  const [sx, sz] = inicioLocal();
-  const chaoInicio = alturaLocal(mundo, sx, sz);
-  const { wolf, foot } = await carregarLobo(scene, sx, sz, chaoInicio);
-
-  const sunDir = new THREE.Vector3(-34, 58, 26).normalize();
-  const target = new THREE.Vector3(sx, 0, sz);
-  const updateSun = (focus: THREE.Vector3) => {
-    target.copy(focus);
-    sun.target.position.copy(target);
-    sun.position.copy(target).addScaledVector(sunDir, 70);
-    sun.target.updateMatrixWorld();
-    sun.shadow.camera.updateMatrixWorld();
-  };
-  updateSun(new THREE.Vector3(sx, 0, sz));
-
-  return {
-    group,
-    wolf,
-    waterUniforms: agua.uniforms,
-    wind,
-    path,
-    sun,
-    hemi,
-    sunDir,
-    chao,
-    grama,
-    folhagem,
-    oclusao,
-    relevo,
-    start: [sx, sz],
-    updateSun,
-    setWolfAt(x: number, z: number) {
-      wolf.root.position.set(x, alturaLocal(mundo, x, z) - foot, z);
-    },
-  };
 }

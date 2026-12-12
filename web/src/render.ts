@@ -3,15 +3,6 @@ import type { EstiloAtmosfera, EstiloPos } from './estilo';
 import type { NuvensUniforms } from './nuvens';
 import type { FundoAgua } from './agua_relevo_view';
 
-export interface Quality {
-  pixelPass: boolean;
-  outline: boolean;
-  shadow: number;
-  scale: number;
-  msaa: number;
-  dpr: number;
-}
-
 /** O que o passe do estilo lê a cada quadro (`main.ts` reutiliza o objeto). */
 export interface QuadroEstilo {
   /** Distância da câmera ao foco, na profundidade da câmera. */

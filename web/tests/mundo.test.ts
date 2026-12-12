@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { type Terrenos, Mundo, SUPERFICIE, SUBSOLO } from '../src/sim/mundo';
-import { alfaCobertura } from '../src/sim/visibilidade';
 import terrenosJson from '../src/data/terrenos.json';
 import { type Vec2, v2 } from '../src/sim/vec';
 
@@ -61,13 +60,5 @@ describe('mundo lógico', () => {
     const m = mundo([',,,~~,,']);
     expect(m.caminhoLivre(c(0, 0), c(2, 0), SUPERFICIE)).toBe(true);
     expect(m.caminhoLivre(c(0, 0), c(4, 0), SUPERFICIE)).toBe(false);
-  });
-
-  it('alfa da copa', () => {
-    expect(alfaCobertura(0, 40)).toBeCloseTo(0.28, 3);
-    expect(alfaCobertura(200, 40)).toBeCloseTo(1, 3);
-    const meio = alfaCobertura(52, 40);
-    expect(meio).toBeGreaterThan(0.28);
-    expect(meio).toBeLessThan(1);
   });
 });

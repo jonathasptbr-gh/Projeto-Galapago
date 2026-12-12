@@ -137,11 +137,6 @@ export function baseNaPegada(
   return menor;
 }
 
-/** O que fica visível em cima: chão ou, se ele estiver submerso, a superfície do mar. */
-export function alturaVisivel(chao: number): number {
-  return Math.max(chao, Y_MAR_JOGO);
-}
-
 /** Chão médio da célula de mundo `(x, z)` (a água de grade usa este). */
 export function chaoMedioDaCelula(campo: CampoNiveis, x: number, z: number): number {
   return chaoDaCelula(campo, x, z, 'media');

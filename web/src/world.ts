@@ -248,7 +248,3 @@ export const MATERIAIS_OCLUSAO: Readonly<Partial<Record<Category, TipoOclusao>>>
   bark: 'casca',
   leafTree: 'folha',
 };
-
-export function waterTime(world: World, t: number): void {
-  world.waterUniforms.uTime.value = t;
-}
