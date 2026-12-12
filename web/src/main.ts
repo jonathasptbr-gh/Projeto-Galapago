@@ -15,7 +15,7 @@ import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos
 import { fluxoVisualGrade } from './sim/agua_poca';
 import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
-  obstaculosDoPerfilAgua, type FluidezQuadro,
+  obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
 } from './agua_relevo_view';
 import { avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosPerto, rastroCriatura,
   velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
@@ -1526,13 +1526,18 @@ function loop(now: number): void {
     if (agua) {
       // Chuva LÍQUIDA, em tempo real: a neve não despeja água e o acelerador
       // do calendário não transforma uma tempestade em inundação instantânea.
-      chover(agua, mundo.celulaDe(corpo.pos), climaAgora?.chuva ?? 0, 1 / 30, passoChuva++);
+      // A7c: na janela inteira, não só em volta do animal.
+      chover(agua, climaAgora?.chuva ?? 0, 1 / 30, passoChuva++);
       agua.passo(1 / 30);
     }
     aguaAcc -= 1 / 30;
     passosAgua++;
   }
-  if (agua && mapaJanela) pocas.atualizar(agua, mapaJanela, dt);
+  // A7c: a chuva molha a janela inteira; a lâmina sai só no recorte da câmera.
+  if (agua && mapaJanela) {
+    pocas.atualizar(agua, mapaJanela, dt,
+      regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura));
+  }
   atualizarFogo(dt);
 
   livePath();

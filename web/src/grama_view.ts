@@ -60,8 +60,8 @@ import {
  *
  * O que o shader continua fazendo (e por quê):
  *
- * - **abre o caminho**: a pegada `A` do splat deita a cerda e empurra a ponta
- *   para LONGO do gradiente de `A`. Duas amostras a 0,35 unidade (−x e −z) dão
+ * - **abre o caminho**: a pegada `A` do splat INCLINA a cerda (dobra pela
+ *   base, sem encolher; A7c) para LONGE do caminho, ao longo do gradiente de `A`. Duas amostras a 0,35 unidade (−x e −z) dão
  *   a direção "para fora do caminho"; a direção nasce no MUNDO e vai para o
  *   espaço local pela rotação da instância (o mesmo truque do vento). Nos
  *   cartões, que são largos e baixos, a pegada só deita e encolhe — o empurrão
@@ -148,8 +148,20 @@ const HASH_GLSL = `float hashGrama(vec2 p) {
  */
 const PASSO_FORA = 0.35;
 
-/** Quanto a cerda é empurrada para fora, no máximo (unidade local ≈ mundo). A7b: 0,3 → 0,5. */
-const FORCA_FORA = 0.5;
+/**
+ * Quanto a cerda inteira é afastada do caminho (unidade local ≈ mundo). A7b:
+ * 0,5 na ponta (cisalhamento); A7c: 0,3 na cerda inteira — a dobra deita a
+ * lâmina, e o afastamento a tira de cima do corredor (o chão e a poça ficam à
+ * vista; deitada no lugar, ela os cobria).
+ */
+const FORCA_FORA = 0.3;
+/**
+ * A7c (operador, 2026-12-12): a pegada INCLINA a cerda (antes ela encolhia até
+ * 5% e sumia). Ângulo máximo da dobra na ponta, em radianos (~77°); na base é
+ * 55% disto, então a lâmina curva e deita para fora, deixando o chão e a poça
+ * à vista no meio do corredor, sem perder o comprimento.
+ */
+const DOBRA_TRILHA = 1.35;
 /**
  * A7b (operador, 2026-12-12): a trilha da criatura na grama bem mais forte. A
  * pegada `A` do splat abre a cerda por esta rampa — uma passada (A ≈ 0,2–0,4)
@@ -400,10 +412,12 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       vUmido = cartaoSp.g;
       float cartaoPegada = ${ABRE_GLSL}cartaoSp.a);
 
-      // Pegada deita e encolhe; neve encurta.
-      transformed.y *= 1.0 - uGramaAbre * 0.95 * cartaoPegada;
+      // Pegada amassa o cartão (o tapete baixo): até 15% da altura e 60% da
+      // largura (A7b ia a 5% e 40%). Quem mostra a trilha são as cerdas, que
+      // agora INCLINAM e voltam; neve encurta.
+      transformed.y *= 1.0 - uGramaAbre * 0.85 * cartaoPegada;
       transformed.y *= 1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve);
-      transformed.xz *= 1.0 - 0.6 * cartaoPegada;
+      transformed.xz *= 1.0 - 0.4 * cartaoPegada;
 
       // Vento: a MESMA direção e força das árvores; o topo verga mais.
       vec3 cartaoVentoMundo = vec3(uVentoDir.x, 0.0, uVentoDir.y);
@@ -520,16 +534,23 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       vec2 gramaD = vec2(${PASSO_FORA.toFixed(2)}) / max(uChaoTam, vec2(0.001));
       float gramaAx = texture2D(tSplat, gramaUv - vec2(gramaD.x, 0.0)).a;
       float gramaAz = texture2D(tSplat, gramaUv - vec2(0.0, gramaD.y)).a;
-      vec2 gramaFora = normalize(vec2(gramaAx - gramaSp.a, gramaAz - gramaSp.a) + vec2(1e-5));
+      vec2 gramaFora = vec2(gramaAx - gramaSp.a, gramaAz - gramaSp.a);
       // A direção nasce no MUNDO e vai para o local pela rotação da instância.
+      // No miolo do caminho (A plano, gradiente ~0) vale o eixo x LOCAL da
+      // instância, que o plantio sorteou: cada cerda deita para um lado.
       vec3 foraMundo = vec3(gramaFora.x, 0.0, gramaFora.y);
       vec3 foraLocal = vec3(dot(gramaRot[0], foraMundo), dot(gramaRot[1], foraMundo), dot(gramaRot[2], foraMundo));
-      vec2 foraXZ = length(foraLocal.xz) > 1e-5 ? normalize(foraLocal.xz) : vec2(0.0);
+      vec2 foraXZ = normalize(foraLocal.xz + vec2(0.03, 0.0));
 
-      // Neve encurta; a pegada abre (deita a cerda) e empurra a ponta para fora.
+      // Neve encurta. A7c: a pegada INCLINA a cerda — dobra pela base para
+      // fora do caminho, com o comprimento mantido (a ponta dobra mais) — e a
+      // afasta um pouco; ela não encolhe nem some, e volta quando a pegada
+      // solta acaba (meia-vida curta fora da neve, sim/superficie.ts).
       transformed.y *= 1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve);
-      transformed.y *= 1.0 - uGramaAbre * 0.95 * gramaA;
-      transformed.xz += foraXZ * (${FORCA_FORA.toFixed(2)} * gramaA * uv.y);
+      float gramaDobra = uGramaAbre * ${DOBRA_TRILHA.toFixed(2)} * gramaA * (0.55 + 0.45 * uv.y);
+      float gramaAlt = transformed.y;
+      transformed.y = gramaAlt * cos(gramaDobra);
+      transformed.xz += foraXZ * (gramaAlt * sin(gramaDobra) + ${FORCA_FORA.toFixed(2)} * gramaA);
 
       // Vento: mesma direção e mesma força das árvores; só a ponta anda.
       vec3 ventoMundo = vec3(uVentoDir.x, 0.0, uVentoDir.y);

@@ -195,7 +195,9 @@ const VERTICE_CODIGO = `#include <begin_vertex>
         float relevoAltura = relevoSp.r * uRelevoNeve + (1.0 - relevoCobreN) * relevoSp.g * uRelevoLama;
         // A vala só abre com A alto (várias passadas no mesmo texel): a pegada
         // isolada aparece pela cor e pelo bump do fragmento, não por geometria.
-        float relevoVala = smoothstep(uRelevoValaBorda.x, uRelevoValaBorda.y, relevoSp.a) * uRelevoVala;
+        // A7c: só na NEVE. Na lama, afundar o vértice (1 por célula) desenhava
+        // a pisada como triângulos de bordas retas.
+        float relevoVala = smoothstep(uRelevoValaBorda.x, uRelevoValaBorda.y, relevoSp.a) * uRelevoVala * relevoCobreN;
         float relevoEscalaY = 1.0;
         #ifdef USE_INSTANCING
           relevoEscalaY = max(length(instanceMatrix[1].xyz), 1e-4);

@@ -129,6 +129,16 @@ const luzAgua = {
   // perfil; marolas do lago (0/1); criatura (x, z, anéis, esteira) e a direção
   // do movimento; rochas/troncos da margem (x, z, raio), os N mais perto.
   uAguaChuva: { value: 0 },
+  // A7c: a casca de lama do chão (relevo_view) levanta `(1 − cobreNeve)·G·lama`
+  // sobre o terreno; a lâmina com contorno sobe o MESMO tanto (mais uma folga),
+  // senão a poça rasa some sob a lama e a funda corta a casca em polígonos
+  // retos (a casca é deslocada por vértice, 1 por célula). O splat é o do
+  // chão, copiado por `atualizarLuzDaAgua` (ver `ligarSplatAgua`).
+  tAguaSplat: { value: null as THREE.Texture | null },
+  uAguaSplatOrigem: { value: new THREE.Vector2(0, 0) },
+  uAguaSplatTam: { value: new THREE.Vector2(1, 1) },
+  uAguaLama: { value: 0 },
+  uAguaSplatNeve: { value: new THREE.Vector2(0.18, 0.55) },
   uAguaChuvaCamadas: { value: 2 },
   uAguaMarolas: { value: 1 },
   uAguaCriatura: { value: new THREE.Vector4(0, 0, 0, 0) },
@@ -345,6 +355,40 @@ export interface LuminaresAgua {
   raioLua: number;
 }
 
+/** A7c: os uniforms vivos do chão (splat, canto, tamanho), se ligados. */
+let splatDoChao: Record<string, THREE.IUniform> | null = null;
+
+/**
+ * A7c: liga a lâmina com contorno ao splat do chão (o mesmo objeto de
+ * uniforms do `chao_view`, que sobe a textura e muda canto/tamanho na troca
+ * de janela). `lamaAltura` e `neveBorda` são os de `visual.volume`, os mesmos
+ * da casca de relevo. Sem ligar, a lâmina não sobe (lama 0).
+ */
+export function ligarSplatAgua(
+  chao: Record<string, THREE.IUniform>, lamaAltura: number, neveBorda: readonly [number, number],
+): void {
+  splatDoChao = chao;
+  luzAgua.uAguaLama.value = Number.isFinite(lamaAltura) ? Math.max(0, lamaAltura) : 0;
+  luzAgua.uAguaSplatNeve.value.set(neveBorda[0], neveBorda[1]);
+  copiarSplatAgua();
+}
+
+function copiarSplatAgua(): void {
+  if (!splatDoChao) return;
+  luzAgua.tAguaSplat.value = (splatDoChao.tSplat?.value as THREE.Texture | undefined) ?? null;
+  const o = splatDoChao.uChaoOrigem?.value as THREE.Vector2 | undefined;
+  const t = splatDoChao.uChaoTam?.value as THREE.Vector2 | undefined;
+  if (o) luzAgua.uAguaSplatOrigem.value.copy(o);
+  if (t) luzAgua.uAguaSplatTam.value.copy(t);
+}
+
+/**
+ * A7c: folga (u) da lâmina acima da casca de lama. A casca tem
+ * `polygonOffset` −2 e a água −1: no empate a lama ganharia, e a beira rasa
+ * piscaria. 1,5 cm some na linha d'água (6 mm de profundidade desenhada).
+ */
+export const FOLGA_LAMA_AGUA = 0.015;
+
 export function atualizarLuzDaAgua(
   tempo: number, luz: THREE.Color, sol: THREE.Vector3,
   ceu: THREE.Color, camera: THREE.Camera, zenite?: THREE.Color,
@@ -357,6 +401,7 @@ export function atualizarLuzDaAgua(
   if (zenite) luzAgua.uAguaZenite.value.copy(zenite);
   luzAgua.uAguaCamera.value.copy(camera.position);
   atualizarCameraAgua(camera);
+  copiarSplatAgua();
   luzAgua.uAguaBrilhoSol.value.setRGB(0, 0, 0);
   luzAgua.uAguaBrilhoLua.value.setRGB(0, 0, 0);
   if (astros) {
@@ -418,11 +463,27 @@ varying float vMargemAgua;
 varying float vProfAgua;
 varying vec4 vFluxoAgua;
 varying float vTurvoAgua;
+uniform sampler2D tAguaSplat;
+uniform vec2 uAguaSplatOrigem;
+uniform vec2 uAguaSplatTam;
+uniform float uAguaLama;
+uniform vec2 uAguaSplatNeve;
 #endif`)
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
   vAguaMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;
+#ifdef AGUA_CONTORNO
+  {
+    // A7c: sobe com a casca de lama (mesma conta do relevo_view) e uma folga.
+    vec2 aguaSplatUv = (vAguaMundo.xz - uAguaSplatOrigem) / max(uAguaSplatTam, vec2(0.001));
+    vec4 aguaSplat = texture2D(tAguaSplat, aguaSplatUv);
+    float aguaLama = (1.0 - smoothstep(uAguaSplatNeve.x, uAguaSplatNeve.y, aguaSplat.r)) * aguaSplat.g * uAguaLama;
+    float aguaSobe = aguaLama + ${FOLGA_LAMA_AGUA.toFixed(3)} * smoothstep(0.0, 0.01, aguaLama);
+    transformed.y += aguaSobe;
+    vAguaMundo.y += aguaSobe;
+  }
+#endif
   vAguaXZ = vAguaMundo.xz;
 #ifdef AGUA_CONTORNO
   vMargemAgua = margemAgua;
@@ -1036,8 +1097,63 @@ function tabelaVertices(mapa: MapaGerado, selos: number): Map<number, VerticeFix
  * profundidade a desenhar por célula (a visual, suavizada no tempo por
  * `criarPocas`); sem ela, a da simulação.
  */
-export function geometriaPocas(agua: Agua, mapa: MapaGerado, prof: ArrayLike<number> = agua.agua): THREE.BufferGeometry {
+/**
+ * A7c: retângulo de células da janela `[x0, x1) × [z0, z1)` onde a lâmina da
+ * grade é desenhada. A chuva molha a janela inteira (80×80); a malha só sai
+ * no que a câmera mostra.
+ */
+export interface RegiaoPocas {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+}
+
+/** Margem (células) e passo de arredondamento do recorte da câmera. */
+export const MARGEM_REGIAO_POCAS = 3;
+export const PASSO_REGIAO_POCAS = 4;
+
+/**
+ * A7c: o recorte da tela (câmera ortográfica, qualquer yaw/pitch) projetado no
+ * plano `y = yChao`, em células da janela de canto `origem`, com
+ * `MARGEM_REGIAO_POCAS` de folga (morro e vale mudam um pouco o ponto) e
+ * arredondado para fora em `PASSO_REGIAO_POCAS` — andar um pouco não muda o
+ * recorte, então não força refazer a malha. Limitado à grade.
+ */
+export function regiaoDaCamera(
+  camera: THREE.OrthographicCamera, yChao: number, origem: readonly [number, number],
+  largura: number, altura: number,
+): RegiaoPocas {
+  camera.updateMatrixWorld();
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+  const p = new THREE.Vector3();
+  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+    p.set(sx, sy, -1).unproject(camera);
+    // Raios paralelos (ortográfica); o horizonte quase raso fica limitado.
+    const t = Math.abs(dir.y) > 0.05 ? (yChao - p.y) / dir.y : 0;
+    const x = p.x + dir.x * t - origem[0];
+    const z = p.z + dir.z * t - origem[1];
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+    minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+  }
+  const m = MARGEM_REGIAO_POCAS, q = PASSO_REGIAO_POCAS;
+  const baixo = (v: number): number => Math.floor((v - m) / q) * q;
+  const alto = (v: number): number => Math.ceil((v + m) / q) * q;
+  if (![minX, minZ, maxX, maxZ].every(Number.isFinite)) return { x0: 0, z0: 0, x1: largura, z1: altura };
+  return {
+    x0: Math.max(0, baixo(minX)), z0: Math.max(0, baixo(minZ)),
+    x1: Math.min(largura, alto(maxX)), z1: Math.min(altura, alto(maxZ)),
+  };
+}
+
+export function geometriaPocas(
+  agua: Agua, mapa: MapaGerado, prof: ArrayLike<number> = agua.agua, regiao?: RegiaoPocas,
+): THREE.BufferGeometry {
   const { largura, altura } = agua;
+  const rx0 = regiao?.x0 ?? 0, rz0 = regiao?.z0 ?? 0;
+  const rx1 = regiao?.x1 ?? largura, rz1 = regiao?.z1 ?? altura;
   const r = RESOLUCAO_RELEVO;
   const [ox, oz] = mapa.origem;
   const selos = (mapa.relevo as CampoEditavel | undefined)?.selos ?? [];
@@ -1058,6 +1174,8 @@ export function geometriaPocas(agua: Agua, mapa: MapaGerado, prof: ArrayLike<num
   for (let i = 0; i < prof.length; i++) {
     if (!(prof[i] > LIMIAR_POCA)) continue;
     const x = i % largura, z = Math.floor(i / largura);
+    // A7c: só o que a câmera mostra (a chuva molha a janela inteira).
+    if (x < rx0 || z < rz0 || x >= rx1 || z >= rz1) continue;
     if (!molhada(x, z)) continue;
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
@@ -1235,7 +1353,7 @@ export function geometriaPocas(agua: Agua, mapa: MapaGerado, prof: ArrayLike<num
 
 /** Uma lâmina da janela, reescrita só quando a simulação muda de versão. */
 export function criarPocas(grupo: THREE.Object3D): {
-  atualizar(agua: Agua, mapa: MapaGerado, dt: number): void;
+  atualizar(agua: Agua, mapa: MapaGerado, dt: number, regiao?: RegiaoPocas): void;
   dispose(): void;
 } {
   // A7: o mesmo material com contorno dos lagos e rios (linha d'água, A2, R2,
@@ -1257,28 +1375,35 @@ export function criarPocas(grupo: THREE.Object3D): {
   let acumulado = 0;
   /** A7b: profundidade desenhada, que segue a da simulação com atraso curto. */
   let visual = new Float32Array(0);
-  const refazer = (agua: Agua, mapa: MapaGerado): void => {
+  /** A7c: o recorte da câmera da última malha (`undefined` = janela inteira). */
+  let ultimaRegiao: RegiaoPocas | undefined;
+  const mesmaRegiao = (a?: RegiaoPocas, b?: RegiaoPocas): boolean =>
+    a === b || (!!a && !!b && a.x0 === b.x0 && a.z0 === b.z0 && a.x1 === b.x1 && a.z1 === b.z1);
+  const refazer = (agua: Agua, mapa: MapaGerado, regiao?: RegiaoPocas): void => {
     mesh.geometry.dispose();
-    mesh.geometry = geometriaPocas(agua, mapa, visual);
+    mesh.geometry = geometriaPocas(agua, mapa, visual, regiao);
     ultimaAgua = agua;
     ultimoMapa = mapa;
     ultimaVersao = agua.versao;
+    ultimaRegiao = regiao && { ...regiao };
   };
   return {
-    atualizar(agua, mapa, dt): void {
+    atualizar(agua, mapa, dt, regiao): void {
       acumulado += Math.max(0, dt);
       if (ultimaAgua !== agua || ultimoMapa !== mapa || visual.length !== agua.agua.length) {
         // Janela nova: parte da água que ela já tem (sem encher do zero).
         visual = Float32Array.from(agua.agua);
         acumulado = 0;
-        refazer(agua, mapa);
+        refazer(agua, mapa, regiao);
         return;
       }
-      if (acumulado < INTERVALO_POCAS) return;
+      // A câmera mostrou células novas: a malha acompanha já.
+      const novaRegiao = !mesmaRegiao(regiao, ultimaRegiao);
+      if (acumulado < INTERVALO_POCAS && !novaRegiao) return;
       const mudou = relaxarProfundidade(visual, agua.agua, acumulado, agua.rios);
       acumulado = 0;
-      if (mudou === 0 && ultimaVersao === agua.versao) return;
-      refazer(agua, mapa);
+      if (mudou === 0 && ultimaVersao === agua.versao && !novaRegiao) return;
+      refazer(agua, mapa, regiao);
     },
     dispose(): void {
       grupo.remove(mesh);

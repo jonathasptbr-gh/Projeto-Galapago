@@ -99,8 +99,13 @@ export interface SuperficieConfig {
     pegada?: number;
     neve_baixa?: number;
     umidade?: number;
-    /** Meia-vida da pegada, em horas de jogo. */
+    /** Meia-vida da pegada NA NEVE (trilha que compacta), em horas de jogo. */
     meia_vida_h?: number;
+    /**
+     * A7c: meia-vida da pegada FORA da neve (grama que volta, terra), em horas
+     * de jogo — curta: a cerda levanta em segundos, sem rastro sem fim.
+     */
+    meia_vida_sem_neve_h?: number;
   };
   velocidade?: {
     /**
@@ -127,9 +132,9 @@ export const PADRAO: SuperficieConfig = {
     exposicao_simbolo: { '~': 0, '#': 0.6, '.': 0.85 },
   },
   degelo: { limiar_c: 3, taxa_hora: 0.12, umidade_por_unidade: 0.8 },
-  umidade: { chuva_hora: 0.5, secagem_meia_vida_h: 6 },
+  umidade: { chuva_hora: 2, secagem_meia_vida_h: 6 },
   serapilheira: { por_estacao: [0.25, 0.15, 1, 0.4], taxa_hora: 0.25, meia_vida_h: 720 },
-  pisada: { raio: 0.4, pegada: 0.4, neve_baixa: 0.14, umidade: 0.1, meia_vida_h: 18 },
+  pisada: { raio: 0.4, pegada: 0.4, neve_baixa: 0.14, umidade: 0.1, meia_vida_h: 18, meia_vida_sem_neve_h: 0.15 },
   velocidade: { ativo: true, neve_funda: 0.5, atraso: 0.35, trilha: 0.6, ganho_energia: 0.3 },
 };
 
@@ -148,7 +153,7 @@ interface Resolvido {
   degelo: { limiar_c: number; taxa_hora: number; umidade_por_unidade: number };
   umidade: { chuva_hora: number; secagem_meia_vida_h: number };
   serapilheira: { por_estacao: number[]; taxa_hora: number; meia_vida_h: number };
-  pisada: { raio: number; pegada: number; neve_baixa: number; umidade: number; meia_vida_h: number };
+  pisada: { raio: number; pegada: number; neve_baixa: number; umidade: number; meia_vida_h: number; meia_vida_sem_neve_h: number };
   velocidade: {
     ativo: boolean;
     neve_funda: number;
@@ -244,6 +249,7 @@ function resolver(cfg: SuperficieConfig | null | undefined): Resolvido {
       neve_baixa: fracao(pi.neve_baixa, PADRAO.pisada!.neve_baixa!),
       umidade: fracao(pi.umidade, PADRAO.pisada!.umidade!),
       meia_vida_h: positivo(pi.meia_vida_h, PADRAO.pisada!.meia_vida_h!),
+      meia_vida_sem_neve_h: positivo(pi.meia_vida_sem_neve_h, PADRAO.pisada!.meia_vida_sem_neve_h!),
     },
     velocidade: {
       ativo: typeof ve.ativo === 'boolean' ? ve.ativo : PADRAO.velocidade!.ativo!,
@@ -254,6 +260,12 @@ function resolver(cfg: SuperficieConfig | null | undefined): Resolvido {
     },
   };
 }
+
+/**
+ * A7c: acima desta neve no texel a pegada é TRILHA (meia-vida longa,
+ * `meia_vida_h`); abaixo, pegada solta (`meia_vida_sem_neve_h`).
+ */
+export const NEVE_TRILHA = 0.05;
 
 /** Fator de meia-vida: `0.5 ** (dt/3600/h)`, com reserva para h inválido. */
 function meiaVida(dt: number, horas: number): number {
@@ -382,6 +394,7 @@ export class Superficie {
     const litterHora = cfg.serapilheira.taxa_hora * horas;
     const litterIdade = meiaVida(d, cfg.serapilheira.meia_vida_h);
     const pegadaIdade = meiaVida(d, cfg.pisada.meia_vida_h);
+    const pegadaSolta = meiaVida(d, cfg.pisada.meia_vida_sem_neve_h);
     const n = this.textura.length / 4;
 
     for (let k = 0; k < n; k++) {
@@ -408,7 +421,10 @@ export class Superficie {
       // é zerada por tempo (meia-vida longa), só o uso e a neve a cobrem.
       if (litterHora > 0) b += clamp(alvo - b, -litterHora, litterHora);
       if (litterIdade !== 1) b *= litterIdade;
-      if (pegadaIdade !== 1) a *= pegadaIdade;
+      // A7c: só a trilha na NEVE dura (ela compacta e é regra de marcha); na
+      // grama e na terra a pegada some em segundos e a cerda volta.
+      const idade = r0 > NEVE_TRILHA ? pegadaIdade : pegadaSolta;
+      if (idade !== 1) a *= idade;
 
       r = clamp01(r);
       g = clamp01(g);
@@ -537,6 +553,46 @@ export class Superficie {
     }
     this.sujo = true;
     return n * (j1 - j0);
+  }
+
+  /**
+   * A7c: os texels daqui que NÃO existiam na anterior (a faixa nova da troca
+   * de janela) recebem a umidade MEDIANA da anterior, se ela for maior que a
+   * deles — a chuva molha a janela inteira e a faixa nova não nasce seca. Só a
+   * umidade: neve, serapilheira e pegada seguem a regra da B1. Devolve os
+   * texels molhados.
+   */
+  preencherUmidadeFora(anterior: Superficie): number {
+    if (anterior === this) return 0;
+    const res = this.cfg.resolucao;
+    if (anterior.cfg.resolucao !== res) return 0;
+    const dx = (this.cfg.x0 - anterior.cfg.x0) * res;
+    const dz = (this.cfg.z0 - anterior.cfg.z0) * res;
+    if (!Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
+    // Mediana (pelo byte da textura, histograma de 256): a pisada molha um
+    // pouco o chão por onde passa e não pode molhar a faixa nova inteira.
+    const hist = new Uint32Array(256);
+    for (let k = 0; k < anterior.umidade.length; k++) hist[Math.round(clamp01(anterior.umidade[k]) * 255)]++;
+    let acum = 0;
+    let byte = 0;
+    while (byte < 255 && (acum += hist[byte]) * 2 < anterior.umidade.length) byte++;
+    const mediana = Math.fround(byte / 255);
+    if (!(mediana > 0)) return 0;
+    let n = 0;
+    for (let j = 0; j < this.alturaTex; j++) {
+      const jAnt = j + dz;
+      const linhaFora = jAnt < 0 || jAnt >= anterior.alturaTex;
+      for (let i = 0; i < this.larguraTex; i++) {
+        const iAnt = i + dx;
+        if (!linhaFora && iAnt >= 0 && iAnt < anterior.larguraTex) continue;
+        const k = j * this.larguraTex + i;
+        if (mediana <= this.umidade[k]) continue;
+        this.umidade[k] = mediana;
+        if (this.escreverTexel(k)) this.sujo = true;
+        n++;
+      }
+    }
+    return n;
   }
 
   /** `true` quando o conteúdo mudou desde a última chamada (limpa a marca). */

@@ -5,7 +5,7 @@ import superficieJson from '../src/data/superficie.json';
 import {
   Agua, ESCOA_LIVRE, ESCOA_MIN, EVAPORA, FATOR_ESCOA_RASO, GRAVIDADE, SECO, fatorEscoa,
 } from '../src/sim/agua';
-import { AMOSTRAS_CHUVA, LADO_CHUVA, VAZAO_CHUVA, chover } from '../src/sim/chuva_agua';
+import { CICLO_CHUVA, VAZAO_CHUVA, chover } from '../src/sim/chuva_agua';
 import { obstaculosNaAgua } from '../src/sim/agua_fluidez';
 import {
   FAIXA_AGUA, MARGEM_SOLTURA, RAIO_SOLTURA, SELO_RELEVO, pesoAguaEditavel, raioSoltura, trechoSolto,
@@ -43,11 +43,11 @@ describe('A7b — chuva lenta, lâmina rasa lenta, água calma', () => {
   it('o pulso de chuva lenta não some no corte da película: o chão plano empoça', () => {
     // Estado `chuva` (0,55): um pulso por célula a cada 0,3 s. Com o corte antigo
     // (0,002) a película sumia entre dois pulsos e a chuva comum nunca empoçava.
-    const pulso = 0.55 * VAZAO_CHUVA * (1 / 30) * (LADO_CHUVA ** 2 / AMOSTRAS_CHUVA);
+    const pulso = 0.55 * VAZAO_CHUVA * (1 / 30) * CICLO_CHUVA;
     expect(pulso - EVAPORA * 0.3).toBeGreaterThan(SECO);
     const g = new Agua(30, 30);
     for (let n = 0; n < 60 * 30; n++) {
-      chover(g, { x: 15, y: 15 }, 0.55, 1 / 30, n);
+      chover(g, 0.55, 1 / 30, n);
       g.passo(1 / 30);
     }
     // 60 s: lâmina líquida ~(0,004·0,55 − 0,0015)·60 ≈ 0,042 u.

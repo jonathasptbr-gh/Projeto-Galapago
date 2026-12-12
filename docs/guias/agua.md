@@ -531,3 +531,63 @@ visual. A forma do shader da trilha está em `vegetacao.test.ts`. Capturas por
 software (semente 42): cratera na beira do rio nos três perfis, chuva forte e
 trilha. A chuva no headless roda a ~1 fps: o piscar e o FPS reais só no
 aparelho (`?debug=1`).
+
+## Chuva, chão molhado, trilha e lama (A7c)
+
+Pedido do operador depois de ver a A7b (2026-12-12).
+
+- **Chuva na janela inteira** ([`chuva_agua.ts`](../../web/src/sim/chuva_agua.ts)).
+  Antes chovia só em 24×24 células em volta do animal; agora cada passo molha
+  1/`CICLO_CHUVA` (9) da janela de 80×80, um pulso por célula a cada 0,3 s,
+  com a mesma vazão. A **gota escorre na hora** (`Agua.chuvaEmFaixa`): desce
+  pelo maior declive do chão até `PASSOS_GOTA` (64) células e assenta na
+  primeira depressão; a que chega ao rio/mar é sorvida e a que desce até a
+  borda sai da janela. O destino por célula fica guardado até o chão ou os
+  rios mudarem (cratera e aterro refazem). Sem isso a película (que não
+  escorre abaixo de `ESCOA_MIN`) virava um lençol de 3 cm em todo plano e
+  encosta da janela — e a malha das poças passava de 40 mil triângulos (~50 ms
+  por refeita em Node). Com a gota, a água junta nas bacias e perto do rio;
+  as encostas ficam com o chão escuro do splat. Em Node, na janela da semente
+  42: o passo da água vai de 0,3 a 0,7 ms com 1–2 mil células ativas em chuva
+  longa; a chuva em si, ~0,01 ms.
+- **Lâmina só no recorte da câmera.** `regiaoDaCamera` projeta a tela
+  (ortográfica, qualquer giro) no chão, com 3 células de margem e passo de 4;
+  `geometriaPocas` só monta essas células e `criarPocas` refaz quando o
+  recorte muda. Na chuva longa: 2–4 ms por refeita (Node).
+- **Faixa nova da troca de janela** ([`continuidade.ts`](../../web/src/sim/continuidade.ts)).
+  Fora da sobreposição a água recebe a película e a umidade **medianas** da
+  janela anterior (`preencherFaixaNova`, água limitada a `ESCOA_MIN`) e o splat
+  recebe a umidade mediana (`preencherUmidadeFora`). Mediana: com chuva, a
+  janela toda está molhada e a faixa nova também; uma poça isolada ou o rastro
+  da pisada no seco não molham nada.
+- **Chão molhado antes da poça** ([`superficie.json`](../../dados/superficie.json)).
+  A umidade do chão sobe `chuva_hora` 2,0 por hora de chuva cheia (era 0,5):
+  na chuva comum o chão escurece em 10–20 s e a lama começa em seguida; a água
+  junta nas depressões depois. No plano, a película só passa da linha d'água
+  (6 mm) perto de 1 min, como na A7b.
+- **Trilha que inclina e volta.** A pegada só dura na neve: com neve no texel
+  (> `NEVE_TRILHA`, 0,05) vale `meia_vida_h` (18 h de jogo, trilha que compacta
+  e regra de marcha); fora dela, `meia_vida_sem_neve_h` = 0,15 h de jogo
+  (≈ 9 s reais): o corredor fica aberto uns 20 s e a cerda está de pé em menos
+  de 1 min. Na [grama](../../web/src/grama_view.ts) a cerda não encolhe mais:
+  **dobra pela base** para fora do caminho (até ~77° na ponta,
+  `DOBRA_TRILHA`, comprimento mantido) e é afastada 0,3 u (`FORCA_FORA`); no
+  miolo, onde a pegada é plana, cada cerda deita para o lado que o plantio
+  sorteou. O cartão (o tapete baixo) amassa até 15% da altura e 60% da
+  largura. O chão e a poça aparecem no corredor.
+- **Lama × poça.** A casca de lama ([`relevo_view.ts`](../../web/src/relevo_view.ts))
+  sobe até 5 cm por vértice (1 por célula): a poça rasa sumia sob ela e a funda
+  a cortava em polígonos retos. Agora a lâmina com contorno (poças, lagos e
+  rios) lê o mesmo splat (`ligarSplatAgua`) e sobe `(1 − cobreNeve)·G·lama`
+  mais 1,5 cm (`FOLGA_LAMA_AGUA`): a borda volta a ser a linha d'água
+  orgânica. A vala da pisada (afundar o vértice com A alto) vale só na neve;
+  na lama ela desenhava a pegada como triângulos.
+
+Os [testes](../../web/tests/agua_a7c.test.ts) cobrem a chuva na janela, a
+gota até a bacia, o rio e a borda, a cratera nova, a faixa nova (água e
+splat), o chão que escurece antes da poça, o recorte da câmera e as formas do
+shader; a pegada curta está em `superficie.test.ts` e a dobra da cerda em
+`vegetacao.test.ts`. Capturas por software (semente 42) antes/depois: trilha
+logo após passar, aos 20 s e a 1 min; chuva comum aos 10, 20 e 45 s e longe do
+animal; lama com poça nos três perfis. Não verificado: piscar e FPS reais no
+aparelho (`?debug=1`).

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  NEVE_TRILHA,
   PADRAO,
   Superficie,
   type CopaCenario,
@@ -275,13 +276,27 @@ describe('pisada', () => {
     expect(s.amostrar(p.x, p.z).pegada).toBe(1);
   });
 
-  it('a pegada decai com meia-vida de 18 h', () => {
+  it('na neve, a pegada (trilha) decai com meia-vida de 18 h', () => {
     const s = new Superficie(config(), mapa());
+    s.passo(3 * 3600, clima({ temperatura: -10, neve: 1 }), 3);
+    expect(s.amostrar(p.x, p.z).neve).toBeGreaterThan(NEVE_TRILHA + 0.14);
     expect(s.pisar(p.x, p.z)).toBe(true);
     expect(s.amostrar(p.x, p.z).pegada).toBeCloseTo(0.4, 5);
 
-    s.passo(18 * 3600, clima({ temperatura: 10 }), 0);
+    s.passo(18 * 3600, clima({ temperatura: -10 }), 3);
     expect(s.amostrar(p.x, p.z).pegada).toBeCloseTo(0.2, 5);
+  });
+
+  it('A7c: fora da neve a pegada volta em segundos (meia-vida 0,15 h de jogo ≈ 9 s reais)', () => {
+    expect(superficieJson.pisada.meia_vida_sem_neve_h).toBe(0.15);
+    const s = new Superficie(config(), mapa());
+    expect(s.pisar(p.x, p.z)).toBe(true);
+    s.passo(0.15 * 3600, clima({ temperatura: 20 }), 0);
+    expect(s.amostrar(p.x, p.z).pegada).toBeCloseTo(0.2, 5);
+    // ~1 min real (1 h de jogo): abaixo do início da rampa que abre a cerda
+    // (0,02 em grama_view): nada de rastro, a cerda já voltou de pé.
+    s.passo(0.85 * 3600, clima({ temperatura: 20 }), 0);
+    expect(s.amostrar(p.x, p.z).pegada).toBeLessThan(0.02);
   });
 
   it('é um disco de borda suave, não um quadrado', () => {

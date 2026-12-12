@@ -1213,7 +1213,14 @@ describe('vegetação — reserva e robustez', () => {
     // A7b: a trilha abre a cerda e o cartão por uma rampa curta da pegada.
     expect(shCartao.vertexShader).toContain('float cartaoPegada = smoothstep(0.02, 0.22, cartaoSp.a)');
     expect(shCerda.vertexShader).toContain('float gramaA = smoothstep(0.02, 0.22, gramaSp.a)');
-    expect(shCerda.vertexShader).toContain('foraXZ * (0.50 * gramaA');
+    // A7c: a pegada INCLINA a cerda (dobra pela base, comprimento mantido) em
+    // vez de encolhê-la, e a afasta do corredor; o cartão (tapete) amassa.
+    expect(shCerda.vertexShader).toContain('float gramaDobra = uGramaAbre * 1.35 * gramaA');
+    expect(shCerda.vertexShader).toContain('transformed.y = gramaAlt * cos(gramaDobra);');
+    expect(shCerda.vertexShader).toContain('foraXZ * (gramaAlt * sin(gramaDobra) + 0.30 * gramaA)');
+    expect(shCerda.vertexShader).not.toContain('0.95 * gramaA');
+    expect(shCartao.vertexShader).toContain('transformed.y *= 1.0 - uGramaAbre * 0.85 * cartaoPegada;');
+    expect(shCartao.vertexShader).toContain('transformed.xz *= 1.0 - 0.4 * cartaoPegada;');
     // O matiz da estação multiplica a textura nas duas camadas.
     expect(shCartao.fragmentShader).toContain('uGramaA');
     expect(shCerda.fragmentShader).toContain('uGramaB');

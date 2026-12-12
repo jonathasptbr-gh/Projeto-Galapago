@@ -1,24 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { Agua } from '../src/sim/agua';
-import { AMOSTRAS_CHUVA, LADO_CHUVA, VAZAO_CHUVA, chover } from '../src/sim/chuva_agua';
+import { CICLO_CHUVA, VAZAO_CHUVA, chover } from '../src/sim/chuva_agua';
 import { chaoDaCelula, criarCampoNiveis } from '../src/sim/niveis';
 import type { MapaGerado } from '../src/sim/mapa/janela';
 import { atualizarLuzDaAgua, criarPocas, geometriaPocas, materialAguaRasa } from '../src/agua_relevo_view';
 
 describe('T5 — chuva, encosta e poça visível', () => {
-  it('cobre a área uma vez por ciclo, sem sorteio, conservando a chuva sem evaporação', () => {
+  it('cobre a janela inteira uma vez por ciclo, sem sorteio, conservando a chuva sem evaporação', () => {
     const g = new Agua(48, 48, { campo: { evaporacao: 0 } });
     let deposito = 0;
-    for (let n = 0; n < LADO_CHUVA * LADO_CHUVA / AMOSTRAS_CHUVA; n++) {
-      deposito += chover(g, { x: 24, y: 24 }, 1, 1 / 30, n);
+    for (let n = 0; n < CICLO_CHUVA; n++) {
+      deposito += chover(g, 1, 1 / 30, n);
     }
-    const esperado = LADO_CHUVA ** 2 * VAZAO_CHUVA * (LADO_CHUVA ** 2 / AMOSTRAS_CHUVA) / 30;
+    // A7c: as 48×48 células, não mais só 24×24 em volta do animal.
+    const esperado = 48 ** 2 * VAZAO_CHUVA * CICLO_CHUVA / 30;
     expect(deposito).toBeCloseTo(esperado, 4);
     expect(g.total()).toBeCloseTo(esperado, 4);
-    expect(g.ativos()).toHaveLength(LADO_CHUVA ** 2);
-    expect(chover(g, { x: 24, y: 24 }, 0, 1 / 30, 10)).toBe(0);
-    expect(chover(g, { x: 24, y: 24 }, 1, NaN, 10)).toBe(0);
+    expect(g.ativos()).toHaveLength(48 ** 2);
+    expect(chover(g, 0, 1 / 30, 10)).toBe(0);
+    expect(chover(g, 1, NaN, 10)).toBe(0);
     for (let n = 0; n < 180; n++) g.passo(1 / 30);
     expect(g.total()).toBeCloseTo(esperado, 3);
   });

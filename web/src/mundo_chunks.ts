@@ -43,7 +43,8 @@ import {
   PALETA_AGUA_INTERIOR,
 } from './terreno_relevo_view';
 import { criarChao, type Chao } from './chao_view';
-import { configurarEstiloAgua, copiarFundoAgua, materialAguaRasa } from './agua_relevo_view';
+import { configurarEstiloAgua, copiarFundoAgua, ligarSplatAgua, materialAguaRasa } from './agua_relevo_view';
+import { lerVolume } from './sim/relevo';
 import {
   criarSistemaGrama,
   type CamadasGrama,
@@ -933,6 +934,9 @@ export async function construirCenaJanela(
   configurarEstiloChao(chao.uniforms, estiloChao);
   // E6: água e sombra das nuvens (tinta azul-acinzentada, não preta).
   configurarEstiloAgua(estiloCena.agua);
+  // A7c: a lâmina com contorno sobe junto com a casca de lama do chão.
+  const volume = lerVolume((superficieJson as { visual?: { volume?: unknown } }).visual?.volume);
+  ligarSplatAgua(chao.uniforms, volume.lama_altura, volume.neve_borda);
   nuvens.uNuvemTinta.value.set(estiloCena.ceu.nuvemSombra);
   sistemaGrama.configurarEstilo(estiloChao);
   // Recursos de cena compartilhados por TODAS as janelas: mudam só os buffers

@@ -7,6 +7,8 @@
  * que aconteceu na janela ANTERIOR só onde as duas se sobrepõem: escavações,
  * neve/umidade/serapilheira/pegada e a água com seu movimento. O que saiu da
  * janela nova se perde — não há histórico nem save guardando o mundo de fora.
+ * Exceção (A7c): a faixa nova recebe a película de chuva e a umidade TÍPICAS
+ * da anterior (medianas), porque a chuva molha a janela inteira.
  *
  * É chamada no INSTANTE da troca (não no preparo da janela seguinte): o que o
  * animal fez enquanto o preparo esperava também atravessa. Pura: sem DOM e sem
@@ -34,9 +36,15 @@ export interface Herdado {
 export function herdarSobreposicao(anterior: EstadoJanela, nova: EstadoJanela): Herdado {
   const dx = nova.origem.x - anterior.origem.x;
   const dz = nova.origem.y - anterior.origem.y;
-  return {
+  const herdado = {
     escavadas: nova.mundo.copiarEscavadasDe(anterior.mundo),
     texels: nova.superficie.copiarSobreposicaoDe(anterior.superficie),
     celulasAgua: nova.agua.copiarSobreposicaoDe(anterior.agua, dx, dz),
   };
+  // A7c: a chuva cai na janela inteira, então a faixa NOVA (fora da
+  // sobreposição) não nasce seca: recebe a película e a umidade típicas (medianas) da
+  // anterior (água de grade e chão molhado do splat).
+  nova.agua.preencherFaixaNova(anterior.agua, dx, dz);
+  nova.superficie.preencherUmidadeFora(anterior.superficie);
+  return herdado;
 }

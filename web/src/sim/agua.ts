@@ -93,6 +93,13 @@ export function fatorEscoa(a: number): number {
   if (a >= ESCOA_LIVRE) return 1;
   return FATOR_ESCOA_RASO + (1 - FATOR_ESCOA_RASO) * (a - ESCOA_MIN) / (ESCOA_LIVRE - ESCOA_MIN);
 }
+/**
+ * A7c: a gota de chuva escorre na hora até esta quantidade de células (para a
+ * vizinha cuja superfície é mais baixa por mais de `DESNIVEL_GOTA`) antes de
+ * assentar; ver `Agua.chuvaEmFaixa`.
+ */
+export const PASSOS_GOTA = 64;
+export const DESNIVEL_GOTA = 0.0005;
 /** Quanto de água deixa o chão totalmente úmido, e quanto a umidade seca por s. */
 export const ENCHARCA = 0.04;
 export const SECA_UMIDADE = 0.08;
@@ -219,6 +226,8 @@ export class Agua {
   private _novos: number[] = [];
   /** Piso permanente de umidade: índice -> valor (margens). */
   private readonly _margens = new Map<number, number>();
+  /** A7c: destino da gota de chuva por célula (cache; ver `destinosDaGota`). */
+  private _destinoGota: Int32Array | null = null;
   private _evaporacao: number;
   private _margemUmidade: number;
   private _subpassoMax: number;
@@ -268,6 +277,7 @@ export class Agua {
   definirChao(c: Vec2i, altura: number): void {
     if (!this.dentro(c)) return;
     this.chao[this.indice(c)] = altura;
+    this._destinoGota = null;
     this.versao += 1;
   }
 
@@ -282,6 +292,7 @@ export class Agua {
     if (this.rios.has(i)) return;
     if (this.chao[i] === Math.fround(altura)) return;
     this.chao[i] = altura;
+    this._destinoGota = null;
     this.marcar(i);
     for (let k = 0; k < 4; k++) this.marcar(this._viz[i * 4 + k]);
     this.versao += 1;
@@ -366,6 +377,7 @@ export class Agua {
     if (!this.dentro(c)) return;
     const i = this.indice(c);
     this.rios.set(i, Math.max(0.0, profundidade));
+    this._destinoGota = null;
     this.agua[i] = this.rios.get(i) as number;
     this.umidade[i] = 1.0;
     if (length(dir) > MIN_DIR) {
@@ -386,6 +398,7 @@ export class Agua {
     const i = this.indice(c);
     if (!this.rios.has(i)) return false;
     this.rios.delete(i);
+    this._destinoGota = null;
     this.alimentadores.delete(i);
     for (let k = 0; k < 4; k++) this.canos[i * 4 + k] = 0.0;
     this.marcar(i);
@@ -504,6 +517,129 @@ export class Agua {
     };
     ativar(anterior._lista, this._lista);
     ativar(anterior._novos, this._novos);
+    if (n > 0) this.versao += 1;
+    return n;
+  }
+
+  /**
+   * A7c: chuva em toda a grade. A gota que cai nas células de índice
+   * `i ≡ fase (mod ciclo)` ESCORRE na hora pela superfície (chão + água) para
+   * a vizinha mais baixa, até `PASSOS_GOTA` células, e assenta na primeira
+   * depressão (nenhuma vizinha mais baixa). Assim a chuva enche as bacias e as
+   * encostas não viram lençol: o chão delas escurece pelo splat (umidade), não
+   * pela lâmina. A película abaixo de `ESCOA_MIN` não escorre no passo, então
+   * sem isto a chuva da janela inteira deixava 3 cm de água em todo plano e
+   * em toda encosta (e a malha das poças com dezenas de milhares de
+   * triângulos). Gota que chega ao rio/mar é sorvida. No plano exato a gota
+   * fica onde caiu. Devolve o volume entregue à terra. Determinístico: a ordem
+   * das células e o desempate (+x, −x, +z, −z) são fixos.
+   */
+  chuvaEmFaixa(fase: number, ciclo: number, profundidade: number): number {
+    if (!(profundidade > 0) || !Number.isInteger(fase) || !Number.isInteger(ciclo) || ciclo < 1) return 0;
+    const destino = this.destinosDaGota();
+    let volume = 0;
+    for (let i = fase; i < this.agua.length; i += ciclo) {
+      const j = destino[i];
+      if (j < 0) continue;
+      this.agua[j] = this.agua[j] + profundidade;
+      this.marcar(j);
+      volume += profundidade;
+    }
+    if (volume > 0) this.versao += 1;
+    return volume;
+  }
+
+  /**
+   * Onde assenta a gota que cai em cada célula (`-1`: sorvida pelo rio/mar ou
+   * saiu pela borda da janela). Segue o maior declive do CHÃO (vizinha mais
+   * baixa por mais de `DESNIVEL_GOTA`; desempate +x, −x, +z, −z) por até
+   * `PASSOS_GOTA` células. Só o relevo: a bacia que encheu transborda pelo
+   * passo normal (água ≥ `ESCOA_MIN` escorre). Guardado até o chão ou os rios
+   * mudarem — a chuva custa uma soma por célula.
+   */
+  private destinosDaGota(): Int32Array {
+    if (this._destinoGota) return this._destinoGota;
+    const n = this.agua.length;
+    const d = new Int32Array(n);
+    const borda = (i: number): boolean => {
+      const x = i % this.largura, y = (i - x) / this.largura;
+      return x === 0 || y === 0 || x === this.largura - 1 || y === this.altura - 1;
+    };
+    for (let i = 0; i < n; i++) {
+      let j = i;
+      for (let passo = 0; passo < PASSOS_GOTA && !this.rios.has(j); passo++) {
+        let menor = this.chao[j] - DESNIVEL_GOTA;
+        let prox = -1;
+        const base = j * 4;
+        for (let k = 0; k < 4; k++) {
+          const v = this._viz[base + k];
+          if (v >= 0 && this.chao[v] < menor) {
+            menor = this.chao[v];
+            prox = v;
+          }
+        }
+        if (prox < 0) break;
+        j = prox;
+      }
+      // Assentou na borda tendo descido: a água seguiria para fora da janela.
+      d[i] = this.rios.has(j) || (j !== i && borda(j)) ? -1 : j;
+    }
+    this._destinoGota = d;
+    return d;
+  }
+
+  /**
+   * A7c: a película típica da chuva nesta janela — MEDIANA, nas células de
+   * terra sem margem, da água limitada a `ESCOA_MIN` (a lâmina que fica parada
+   * no plano) e da umidade. Mediana, não média: uma poça isolada (tiro, bola,
+   * cratera) não molha a faixa nova; a chuva, que molha a janela toda, sim.
+   */
+  filmeTipico(): { agua: number; umidade: number } {
+    const a: number[] = [];
+    const u: number[] = [];
+    for (let i = 0; i < this.agua.length; i++) {
+      if (this.rios.has(i) || this._margens.has(i)) continue;
+      a.push(Math.min(this.agua[i], ESCOA_MIN));
+      u.push(this.umidade[i]);
+    }
+    if (!a.length) return { agua: 0, umidade: 0 };
+    const mediana = (v: number[]): number => {
+      v.sort((p, q) => p - q);
+      const m = v.length >> 1;
+      return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+    };
+    return { agua: mediana(a), umidade: mediana(u) };
+  }
+
+  /**
+   * A7c (operador: "deve chover na região toda"): na troca de janela, as
+   * células daqui que NÃO existiam na anterior (a faixa nova; mesma conta de
+   * `copiarSobreposicaoDe`) recebem a película típica da anterior, em vez de
+   * nascer secas no meio da chuva. Rio/mar fixo fica como está. A água entra
+   * no conjunto ativo depois das copiadas (ordem determinística) e escorre
+   * para as bacias pelo passo normal. Devolve as células preenchidas.
+   */
+  preencherFaixaNova(anterior: Agua, dx: number, dz: number): number {
+    if (anterior === this || !Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
+    const filme = anterior.filmeTipico();
+    const agua = filme.agua >= SECO ? filme.agua : 0;
+    const umidade = clamp(filme.umidade, 0, 1);
+    if (agua <= 0 && umidade <= 0) return 0;
+    let n = 0;
+    for (let y = 0; y < this.altura; y++) {
+      const yAnt = y + dz;
+      const linhaFora = yAnt < 0 || yAnt >= anterior.altura;
+      for (let x = 0; x < this.largura; x++) {
+        const xAnt = x + dx;
+        if (!linhaFora && xAnt >= 0 && xAnt < anterior.largura) continue;
+        const i = y * this.largura + x;
+        if (this.rios.has(i)) continue;
+        if (agua > this.agua[i]) this.agua[i] = agua;
+        if (umidade > this.umidade[i]) this.umidade[i] = umidade;
+        this.marcar(i);
+        n++;
+      }
+    }
     if (n > 0) this.versao += 1;
     return n;
   }
