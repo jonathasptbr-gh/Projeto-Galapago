@@ -69,6 +69,7 @@ import {
   type RespostaPreparo,
 } from './coordenador_janela';
 import { MetricaQuadros } from './metrica_quadros';
+import { MedidorTrabalho } from './medidor_trabalho';
 import { MedidorStreaming } from './metrica_streaming';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import {
@@ -310,6 +311,18 @@ function criarPainelDebug(): void {
   painelDebug = el;
 }
 
+/** Trabalho por quadro e fps potencial (sem o teto da tela): ver `medidor_trabalho`. */
+const medidorTrabalho = new MedidorTrabalho();
+const sincronizarGpu = new URLSearchParams(location.search).get('gpu') === '1';
+const PIXEL_SYNC = new Uint8Array(4);
+function linhaTrabalho(): string {
+  const media = medidorTrabalho.mediaMs;
+  const potencial = medidorTrabalho.fpsPotencial;
+  if (media === null || potencial === null) return 'trabalho —';
+  const fonte = sincronizarGpu ? 'cpu+gpu' : 'cpu';
+  return `trabalho ${media.toFixed(1)} ms (max ${(medidorTrabalho.maximoMs ?? 0).toFixed(1)})  potencial ${Math.round(potencial)} fps [${fonte}]`;
+}
+
 function atualizarPainelDebug(): void {
   if (!painelDebug) return;
   const info = pipeline.renderer.info;
@@ -320,6 +333,7 @@ function atualizarPainelDebug(): void {
   painelDebug.textContent = [
     `fps ${lastFps.toFixed(1)}  tri ${tri}  calls ${calls}`,
     `quadro p95 ${quadro.p95.toFixed(1)}  p99 ${quadro.p99.toFixed(1)}  max ${quadro.maximo.toFixed(1)} ms`,
+    linhaTrabalho(),
     `geo ${info.memory.geometries}  tex ${info.memory.textures}  prog ${info.programs?.length ?? 0}`,
     linhaPainelStreaming(coordenador),
     `janela ${origemMundo.x},${origemMundo.y}  chunks ${cenaJanela?.chunksGuardados ?? 0}  traco perdidos ${pontosPerdidos}`,
@@ -1393,6 +1407,7 @@ function syncViews(dt: number): void {
 
 function loop(now: number): void {
   requestAnimationFrame(loop);
+  const inicioTrabalho = performance.now();
   const intervalo = now - last;
   // A métrica recebe o intervalo BRUTO, antes do grampo do `dt` abaixo.
   const janelaFpsFechou = metrica.registrar(intervalo);
@@ -1564,6 +1579,14 @@ function loop(now: number): void {
   }
   atualizarEstiloDoQuadro();
   pipeline.render(scene, rig.camera);
+  if (painelDebug) {
+    // `&gpu=1`: espera a GPU (ler 1 pixel bloqueia até o desenho acabar).
+    if (sincronizarGpu) {
+      const gl = pipeline.renderer.getContext();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL_SYNC);
+    }
+    medidorTrabalho.registrar(performance.now() - inicioTrabalho);
+  }
 
   const fpsReal = metrica.fps;
   const duracaoJanelaMs = metrica.duracaoJanelaMs;
@@ -1571,6 +1594,7 @@ function loop(now: number): void {
     // HUD e AUTO compartilham a janela real; engasgos entram sem grampo.
     lastFps = fpsReal;
     hud.setFps(lastFps);
+    medidorTrabalho.fechar();
     atualizarPainelDebug();
     hud.setEnergia(corpo.energia);
     particulas?.ajustarAuto(fpsReal, duracaoJanelaMs / 1000);

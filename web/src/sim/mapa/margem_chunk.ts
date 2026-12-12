@@ -9,14 +9,22 @@
  * byte o mesmo.
  */
 
-import { aguaComBordaEm, aguaPodeTocarArea } from './relevo';
+import { aguaComBordaEm, aguaFixaEm, aguaPodeTocarArea, bocasDoRelevo } from './relevo';
+import { fluxoVisual } from '../agua_fluidez';
+import { indiceNivel } from '../niveis';
 import { alturaChao } from './altura_jogo';
 import { MARGEM_MAX, distanciaMargem, haloMargem } from '../agua_margem';
 import { TAMANHO_CHUNK } from './campo';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import { gerarChunkRelevo, LADO_REGIAO_PESOS, type ChunkRelevo } from './relevo_chunk';
 import type { MapaGerado } from './janela';
-import type { EdicaoRelevo } from './edicao_relevo';
+import {
+  FAIXA_AGUA,
+  RAIO_SOLTURA,
+  pesoAguaEditavel,
+  seloTocaArea,
+  type EdicaoRelevo,
+} from './edicao_relevo';
 
 /**
  * Região de pesos (1 célula de margem) e relevo do chunk `(cx, cz)` dentro da
@@ -85,4 +93,124 @@ export function margemDoCampo(c: ChunkRelevo): Float32Array | null {
     res[z * (nx + 1) + x] = d[(z + h) * ladoH + x + h];
   }
   return res;
+}
+
+/**
+ * Peso visual da água editável (rio interativo) perto do chunk `(cx, cz)`, ou
+ * `undefined` sem selo perto: o trecho em volta dos selos é desenhado pela
+ * lâmina da água de grade, não pela malha fixa do chunk.
+ */
+export function pesoSoltoDoChunk(
+  edicoes: readonly EdicaoRelevo[],
+  cx: number,
+  cz: number,
+): ((x: number, z: number) => number) | undefined {
+  const x0 = cx * TAMANHO_CHUNK;
+  const z0 = cz * TAMANHO_CHUNK;
+  const perto = edicoes.filter((e) =>
+    seloTocaArea({ ...e, raio: RAIO_SOLTURA + FAIXA_AGUA }, x0, z0, TAMANHO_CHUNK, TAMANHO_CHUNK),
+  );
+  return perto.length ? (x, z) => pesoAguaEditavel(perto, x, z) : undefined;
+}
+
+/**
+ * Lâmina de lago/rio de um chunk em buffers puros (a malha é montada por
+ * `terreno_relevo_view.geometriaDaLamina`). `comNivel` marca o vértice com
+ * água (fixa ou herdada da margem); `mistura` é a fração rasa→funda da cor,
+ * em precisão dupla, para a cor sair idêntica à conta antiga.
+ */
+export interface LaminaAgua {
+  pos: Float32Array;
+  comNivel: Uint8Array;
+  mistura: Float64Array;
+  alfa: Float32Array;
+  prof: Float32Array;
+  fluxo: Float32Array;
+  indices: Uint16Array | Uint32Array;
+}
+
+/** Lâmina d'água do chunk (`null`: sem água desenhada nele). Ver `geometriaAguaInterior`. */
+export function laminaDoCampo(
+  c: ChunkRelevo,
+  /** Peso visual da água editável (0..1); aceita boolean nos testes legados. */
+  solto?: (x: number, z: number) => number | boolean,
+): LaminaAgua | null {
+  if (!aguaPodeTocarArea(c.campo.origem[0], c.campo.origem[1], c.campo.largura, c.campo.altura, c.semente)) return null;
+  const r = c.campo.resolucao;
+  const nx = c.campo.largura * r, nz = c.campo.altura * r, lado = nx + 1;
+  // Nível da água fixa na treliça com 1 vértice de halo (NaN = seco).
+  const ladoH = nx + 3;
+  const nivelH = new Float32Array(ladoH * (nz + 3)).fill(Number.NaN);
+  // A5 (fluidez): direção x/z, velocidade (u/s) e corredeira 0..1 da água fixa.
+  const fluxoH = new Float32Array(ladoH * (nz + 3) * 4);
+  // A5b: bocas dos rios nos lagos perto do chunk (uma consulta, ordem global).
+  const ox = c.campo.origem[0], oz = c.campo.origem[1];
+  const bocas = bocasDoRelevo(ox - 8, oz - 8, ox + c.campo.largura + 8, oz + c.campo.altura + 8, c.semente);
+  let algum = false;
+  for (let z = -1; z <= nz + 1; z++) for (let x = -1; x <= nx + 1; x++) {
+    const wx = (c.campo.origem[0] * r + x) / r, wz = (c.campo.origem[1] * r + z) / r;
+    const agua = aguaFixaEm(wx, wz, c.semente);
+    if (!agua) continue;
+    const k = (z + 1) * ladoH + x + 1;
+    nivelH[k] = agua.nivel;
+    fluxoH.set(fluxoVisual(agua, wx, wz, bocas), k * 4);
+    algum = true;
+  }
+  if (!algum) return null;
+  const total = lado * (nz + 1);
+  const pos = new Float32Array(total * 3);
+  const comNivel = new Uint8Array(total);
+  const mistura = new Float64Array(total);
+  const alfa = new Float32Array(total);
+  const indices: number[] = [];
+  const molhado = new Uint8Array(total);
+  // Profundidade real da coluna d'água (A2: absorção e cáusticas; a cor do
+  // vértice satura em 0,6 u).
+  const prof = new Float32Array(total);
+  const fluxo = new Float32Array(total * 4);
+  for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
+    const wx = c.campo.origem[0] + x / r, wz = c.campo.origem[1] + z / r;
+    const i = z * lado + x;
+    const h = c.campo.base[indiceNivel(c.campo, x, z)];
+    let fonte = (z + 1) * ladoH + x + 1;
+    let nivel = nivelH[fonte];
+    if (Number.isNaN(nivel)) {
+      // Margem: o maior nível entre os 8 vizinhos (ou seco de vez); o fluxo
+      // vem do mesmo vizinho (lido do halo: os chunks da divisa concordam).
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const kv = (z + 1 + dz) * ladoH + x + 1 + dx;
+        const v = nivelH[kv];
+        if (!Number.isNaN(v) && !(v <= nivel)) {
+          nivel = v;
+          fonte = kv;
+        }
+      }
+    } else {
+      molhado[i] = 1;
+    }
+    if (Number.isNaN(nivel)) {
+      pos.set([wx, h - 0.01, wz], i * 3);
+      continue;
+    }
+    pos.set([wx, nivel + 0.008, wz], i * 3);
+    fluxo.set(fluxoH.subarray(fonte * 4, fonte * 4 + 4), i * 4);
+    const d = Math.max(0, nivel - h);
+    prof[i] = d;
+    comNivel[i] = 1;
+    mistura[i] = Math.min(1, d / 0.6);
+    const visual = solto?.(wx, wz) ?? 0;
+    const peso = typeof visual === 'boolean' ? Number(visual) : Math.min(1, Math.max(0, visual));
+    // Água A1: cobertura cheia até a beira (a margem é a interseção com o chão
+    // e a `margemAgua` desenha a linha d'água); só a faixa solta esmaece.
+    alfa[i] = 1 - peso;
+  }
+  for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
+    const a = z * lado + x, b = a + 1, s = a + lado, d = s + 1;
+    if ((molhado[a] || molhado[d] || molhado[b]) && (alfa[a] + alfa[d] + alfa[b] > 0)) indices.push(a, d, b);
+    if ((molhado[a] || molhado[s] || molhado[d]) && (alfa[a] + alfa[s] + alfa[d] > 0)) indices.push(a, s, d);
+  }
+  if (!indices.length) return null;
+  // O mesmo tipo que o `setIndex(number[])` do three escolheria.
+  const idx = total > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
+  return { pos, comNivel, mistura, alfa, prof, fluxo, indices: idx };
 }

@@ -27,7 +27,13 @@ import { buffersDoLote, gramaDosChunks, type GramaChunk } from './grama_chunk';
 import { gerarJanela, type MapaGerado } from './janela';
 import type { MemoChunks } from './regiao';
 import type { ChunkMapa } from './chunk';
-import { margemDoCampo, relevoDoChunkNaJanela } from './margem_chunk';
+import {
+  laminaDoCampo,
+  margemDoCampo,
+  pesoSoltoDoChunk,
+  relevoDoChunkNaJanela,
+  type LaminaAgua,
+} from './margem_chunk';
 import { aplicarEdicoes, type EdicaoRelevo } from './edicao_relevo';
 import { gerarVegetacao, type VegetacaoMapa } from './vegetacao';
 
@@ -68,11 +74,15 @@ export interface TempoPreparo {
   relevoMs?: number;
 }
 
-/** Margem d'água de um chunk pedido, calculada fora do quadro (`margemDoCampo`). */
+/**
+ * Água de um chunk pedido, calculada fora do quadro: a margem
+ * (`margemDoCampo`) e a lâmina de lago/rio (`laminaDoCampo`).
+ */
 export interface MargemChunk {
   cx: number;
   cz: number;
   margem: Float32Array | null;
+  lamina: LaminaAgua | null;
 }
 
 /**
@@ -138,11 +148,15 @@ export function prepararJanela(
   // Relevo e margem d'água de cada chunk pedido: a mesma chamada da cena
   // (`relevoDoChunkNaJanela`, com o mapa já editado), então a margem bate com a
   // que a thread principal calcularia.
-  const margens: MargemChunk[] = chunks.map(([cx, cz]) => ({
-    cx,
-    cz,
-    margem: margemDoCampo(relevoDoChunkNaJanela(cx, cz, mapa, memo, edicoes).relevo),
-  }));
+  const margens: MargemChunk[] = chunks.map(([cx, cz]) => {
+    const { relevo } = relevoDoChunkNaJanela(cx, cz, mapa, memo, edicoes);
+    return {
+      cx,
+      cz,
+      margem: margemDoCampo(relevo),
+      lamina: laminaDoCampo(relevo, pesoSoltoDoChunk(edicoes, cx, cz)),
+    };
+  });
   const tRelevo = performance.now();
   return {
     mapa,
@@ -166,7 +180,11 @@ export function buffersDePreparo(dados: DadosJanelaPreparados): ArrayBuffer[] {
   const out: ArrayBuffer[] = [dados.mapa.pesos.buffer as ArrayBuffer];
   if (dados.mapa.relevo) out.push(dados.mapa.relevo.base.buffer as ArrayBuffer);
   for (const g of dados.gramaChunks) out.push(...buffersDoLote(g.lote));
-  for (const m of dados.margens ?? []) if (m.margem) out.push(m.margem.buffer as ArrayBuffer);
+  for (const m of dados.margens ?? []) {
+    if (m.margem) out.push(m.margem.buffer as ArrayBuffer);
+    const l = m.lamina;
+    if (l) for (const a of [l.pos, l.comNivel, l.mistura, l.alfa, l.prof, l.fluxo, l.indices]) out.push(a.buffer as ArrayBuffer);
+  }
   for (const c of dados.chunksMapa ?? []) {
     for (const a of [c.h, c.nivel, c.bioma, c.pesos, c.haloH, c.haloNivel, c.haloBioma]) {
       out.push(a.buffer as ArrayBuffer);

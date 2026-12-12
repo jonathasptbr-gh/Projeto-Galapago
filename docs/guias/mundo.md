@@ -45,7 +45,7 @@ quando o corpo chega a 24 células da borda. O
 antecipado ao [`prefetch_worker.ts`](../../web/src/prefetch_worker.ts), monta
 chunks em fatias e troca os ponteiros/rebaseia as posições uma única vez. O
 Worker entrega, além do mapa, da vegetação e da grama, os chunks do mapa já
-gerados e a margem d'água dos chunks novos
+gerados, a margem e a lâmina d'água dos chunks novos
 ([`margem_chunk.ts`](../../web/src/sim/mapa/margem_chunk.ts)); a cena só
 monta as malhas. A margem dele vale enquanto nenhum selo novo mexer no relevo;
 com selo novo, o chunk calcula a dele.

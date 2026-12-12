@@ -24,10 +24,8 @@
 import * as THREE from 'three';
 import { indiceNivel } from './sim/niveis';
 import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
-import { aguaFixaEm, aguaPodeTocarArea, bocasDoRelevo } from './sim/mapa/relevo';
-import { fluxoVisual } from './sim/agua_fluidez';
 import { MARGEM_MAX } from './sim/agua_margem';
-import { margemDoCampo } from './sim/mapa/margem_chunk';
+import { laminaDoCampo, margemDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { corDoTopo, coresDe } from './world_gen';
 
 /**
@@ -315,89 +313,35 @@ export function geometriaAguaInterior(
   /** Peso visual da água editável (0..1); aceita boolean nos testes legados. */
   solto?: (x: number, z: number) => number | boolean,
 ): THREE.BufferGeometry | null {
-  if (!aguaPodeTocarArea(c.campo.origem[0], c.campo.origem[1], c.campo.largura, c.campo.altura, c.semente)) return null;
-  const r = c.campo.resolucao;
-  const nx = c.campo.largura * r, nz = c.campo.altura * r, lado = nx + 1;
-  // Nível da água fixa na treliça com 1 vértice de halo (NaN = seco).
-  const ladoH = nx + 3;
-  const nivelH = new Float32Array(ladoH * (nz + 3)).fill(Number.NaN);
-  // A5 (fluidez): direção x/z, velocidade (u/s) e corredeira 0..1 da água fixa.
-  const fluxoH = new Float32Array(ladoH * (nz + 3) * 4);
-  // A5b: bocas dos rios nos lagos perto do chunk (uma consulta, ordem global).
-  const ox = c.campo.origem[0], oz = c.campo.origem[1];
-  const bocas = bocasDoRelevo(ox - 8, oz - 8, ox + c.campo.largura + 8, oz + c.campo.altura + 8, c.semente);
-  let algum = false;
-  for (let z = -1; z <= nz + 1; z++) for (let x = -1; x <= nx + 1; x++) {
-    const wx = (c.campo.origem[0] * r + x) / r, wz = (c.campo.origem[1] * r + z) / r;
-    const agua = aguaFixaEm(wx, wz, c.semente);
-    if (!agua) continue;
-    const k = (z + 1) * ladoH + x + 1;
-    nivelH[k] = agua.nivel;
-    fluxoH.set(fluxoVisual(agua, wx, wz, bocas), k * 4);
-    algum = true;
-  }
-  if (!algum) return null;
-  const pos = new Float32Array(lado * (nz + 1) * 3);
-  const cores = new Float32Array(lado * (nz + 1) * 4);
-  const indices: number[] = [];
-  const molhado = new Uint8Array(lado * (nz + 1));
-  // Profundidade real da coluna d'água (A2: absorção e cáusticas; a cor do
-  // vértice satura em 0,6 u).
-  const prof = new Float32Array(lado * (nz + 1));
-  const fluxo = new Float32Array(lado * (nz + 1) * 4);
+  // A conta é pura (`sim/mapa/margem_chunk.laminaDoCampo`): o Worker da
+  // pré-construção faz a mesma e a cena só monta a malha (`geometriaDaLamina`).
+  const lamina = laminaDoCampo(c, solto);
+  return lamina ? geometriaDaLamina(lamina, margemDoChunk(c)) : null;
+}
+
+/**
+ * Malha da lâmina a partir dos buffers puros (feitos no quadro ou no Worker):
+ * a cor rasa→funda por vértice, a margem d'água do chunk (sem ela, "longe da
+ * margem"), profundidade, fluxo e os triângulos.
+ */
+export function geometriaDaLamina(l: LaminaAgua, margemChunk: Float32Array | null): THREE.BufferGeometry {
+  const total = l.comNivel.length;
+  const cores = new Float32Array(total * 4);
   const cor = new THREE.Color();
   const [rasa, funda] = PALETA_AGUA_INTERIOR;
-  for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
-    const wx = c.campo.origem[0] + x / r, wz = c.campo.origem[1] + z / r;
-    const i = z * lado + x;
-    const h = c.campo.base[indiceNivel(c.campo, x, z)];
-    let fonte = (z + 1) * ladoH + x + 1;
-    let nivel = nivelH[fonte];
-    if (Number.isNaN(nivel)) {
-      // Margem: o maior nível entre os 8 vizinhos (ou seco de vez); o fluxo
-      // vem do mesmo vizinho (lido do halo: os chunks da divisa concordam).
-      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-        const kv = (z + 1 + dz) * ladoH + x + 1 + dx;
-        const v = nivelH[kv];
-        if (!Number.isNaN(v) && !(v <= nivel)) {
-          nivel = v;
-          fonte = kv;
-        }
-      }
-    } else {
-      molhado[i] = 1;
-    }
-    if (Number.isNaN(nivel)) {
-      pos.set([wx, h - 0.01, wz], i * 3);
-      continue;
-    }
-    pos.set([wx, nivel + 0.008, wz], i * 3);
-    fluxo.set(fluxoH.subarray(fonte * 4, fonte * 4 + 4), i * 4);
-    const d = Math.max(0, nivel - h);
-    prof[i] = d;
-    cor.copy(rasa).lerp(funda, Math.min(1, d / 0.6));
-    const visual = solto?.(wx, wz) ?? 0;
-    const peso = typeof visual === 'boolean' ? Number(visual) : Math.min(1, Math.max(0, visual));
-    // Água A1: cobertura cheia até a beira (a margem é a interseção com o chão
-    // e a `margemAgua` desenha a linha d'água); só a faixa solta esmaece.
-    cores.set([cor.r, cor.g, cor.b, 1 - peso], i * 4);
+  for (let i = 0; i < total; i++) {
+    if (!l.comNivel[i]) continue;
+    cor.copy(rasa).lerp(funda, l.mistura[i]);
+    cores.set([cor.r, cor.g, cor.b, l.alfa[i]], i * 4);
   }
-  for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
-    const a = z * lado + x, b = a + 1, s = a + lado, d = s + 1;
-    if ((molhado[a] || molhado[d] || molhado[b]) &&
-        (cores[a * 4 + 3] + cores[d * 4 + 3] + cores[b * 4 + 3] > 0)) indices.push(a, d, b);
-    if ((molhado[a] || molhado[s] || molhado[d]) &&
-        (cores[a * 4 + 3] + cores[s * 4 + 3] + cores[d * 4 + 3] > 0)) indices.push(a, s, d);
-  }
-  if (!indices.length) return null;
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('position', new THREE.BufferAttribute(l.pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(cores, 4));
-  const margem = margemDoChunk(c) ?? new Float32Array(lado * (nz + 1)).fill(MARGEM_MAX);
+  const margem = margemChunk ?? new Float32Array(total).fill(MARGEM_MAX);
   geo.setAttribute('margemAgua', new THREE.BufferAttribute(margem, 1));
-  geo.setAttribute('profAgua', new THREE.BufferAttribute(prof, 1));
-  geo.setAttribute('fluxoAgua', new THREE.BufferAttribute(fluxo, 4));
-  geo.setIndex(indices);
+  geo.setAttribute('profAgua', new THREE.BufferAttribute(l.prof, 1));
+  geo.setAttribute('fluxoAgua', new THREE.BufferAttribute(l.fluxo, 4));
+  geo.setIndex(new THREE.BufferAttribute(l.indices, 1));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
   return geo;

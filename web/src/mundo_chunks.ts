@@ -36,6 +36,7 @@ import {
 import {
   comBiomasRelevo,
   geometriaAguaInterior,
+  geometriaDaLamina,
   malhaTerrenoRelevo,
   margemDoChunk,
   semearMargemDoChunk,
@@ -81,13 +82,10 @@ import {
 import { gramaDosChunks, type GramaChunk } from './sim/mapa/grama_chunk';
 import { type MemoChunks } from './sim/mapa/regiao';
 import type { ChunkMapa } from './sim/mapa/chunk';
-import { relevoDoChunkNaJanela } from './sim/mapa/margem_chunk';
+import { pesoSoltoDoChunk, relevoDoChunkNaJanela } from './sim/mapa/margem_chunk';
 import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
 import {
   celulasDoSelo,
-  RAIO_SOLTURA,
-  FAIXA_AGUA,
-  pesoAguaEditavel,
   crateras,
   edicoesTocamChunk,
   trechoSolto,
@@ -1034,8 +1032,8 @@ export async function construirCenaJanela(
     vegetacaoJanela: VegetacaoMapa,
     loteDado: LoteGrama | null,
     memo: MemoChunks,
-    /** Margem d'água calculada pelo Worker (`undefined`: não veio, calcula aqui). */
-    margemDada?: Float32Array | null
+    /** Água (margem + lâmina) calculada pelo Worker (`undefined`: não veio, calcula aqui). */
+    aguaDada?: MargemChunk
   ): ChunkCena => {
     const x0 = cx * TAMANHO_CHUNK;
     const z0 = cz * TAMANHO_CHUNK;
@@ -1052,6 +1050,8 @@ export async function construirCenaJanela(
     let regiao: MapaGerado | null = null;
     let relevoChunk: ChunkRelevo | null = null;
     let selosDoRelevo: readonly EdicaoRelevo[] = [];
+    /** A água que o Worker mandou vale para este relevo (ver etapa 1b)? */
+    let aguaDoWorker = false;
     const medicao = {
       terrenoMs: 0,
       relevoMs: 0,
@@ -1111,8 +1111,9 @@ export async function construirCenaJanela(
         // janela não ganhou selo depois do pedido (nem a lista de selos).
         const n = mapaJanela.edicoesGrama ?? 0;
         const campoEdicoes = (mapaJanela.relevo as CampoEditavel | undefined)?.edicoes ?? 0;
-        if (margemDada !== undefined && campoEdicoes === n && selosDoRelevo.length === n) {
-          semearMargemDoChunk(relevoChunk, margemDada);
+        aguaDoWorker = aguaDada !== undefined && campoEdicoes === n && selosDoRelevo.length === n;
+        if (aguaDada && aguaDoWorker) {
+          semearMargemDoChunk(relevoChunk, aguaDada.margem);
         } else {
           margemDoChunk(relevoChunk);
         }
@@ -1135,15 +1136,12 @@ export async function construirCenaJanela(
       () => {
         if (!relevoChunk) return;
         const t = performance.now();
-        // Rio interativo: o trecho em volta dos selos é desenhado pela lâmina
-        // da água de grade, não por esta malha fixa.
-        const selosPerto = selosDoRelevo.filter((e) =>
-          seloTocaArea({ ...e, raio: RAIO_SOLTURA + FAIXA_AGUA }, x0, z0, TAMANHO_CHUNK, TAMANHO_CHUNK),
-        );
-        const geoAgua = geometriaAguaInterior(
-          relevoChunk,
-          selosPerto.length ? (x, z) => pesoAguaEditavel(selosPerto, x, z) : undefined,
-        );
+        // A lâmina do Worker (mesmo relevo e mesmos selos: etapa 1b) só vira
+        // malha aqui; sem ela, a conta inteira. Rio interativo: o trecho em
+        // volta dos selos é desenhado pela lâmina da água de grade.
+        const geoAgua = aguaDada && aguaDoWorker
+          ? aguaDada.lamina && geometriaDaLamina(aguaDada.lamina, margemDoChunk(relevoChunk))
+          : geometriaAguaInterior(relevoChunk, pesoSoltoDoChunk(selosDoRelevo, cx, cz));
         if (geoAgua) {
           aguaInterior = new THREE.Mesh(geoAgua, matAguaInterior);
           aguaInterior.name = 'lago_rio';
@@ -1331,8 +1329,8 @@ export async function construirCenaJanela(
     const memo: MemoChunks = new Map();
     // Os que o Worker já gerou entram prontos (a geração é pura: dá o mesmo).
     for (const ch of dados.chunksMapa ?? []) memo.set(chaveDe(ch.cx, ch.cz), ch);
-    const margens = new Map<string, Float32Array | null>();
-    for (const m of dados.margens ?? []) margens.set(chaveDe(m.cx, m.cz), m.margem);
+    const margens = new Map<string, MargemChunk>();
+    for (const m of dados.margens ?? []) margens.set(chaveDe(m.cx, m.cz), m);
     for (const [cx, cz] of chunksDaJanela(novoOrigem[0], novoOrigem[1])) {
       const chave = chaveDe(cx, cz);
       let c = cache.get(chave);

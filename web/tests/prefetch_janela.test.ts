@@ -36,9 +36,11 @@ import { buffersDoLote } from '../src/sim/mapa/grama_chunk';
 import { margemDoCampo, relevoDoChunkNaJanela } from '../src/sim/mapa/margem_chunk';
 import {
   geometriaAguaInterior,
+  geometriaDaLamina,
   geometriaTerrenoRelevo,
   semearMargemDoChunk,
 } from '../src/terreno_relevo_view';
+import { geometriaAguaInteriorAntiga } from './referencia/agua_interior_antiga';
 
 const TERRENOS = terrenosJson as unknown as Terrenos;
 const SEMENTE = 42;
@@ -253,7 +255,7 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     expect(buffers[0].byteLength).toBeGreaterThan(0);
   });
 
-  it('relevo e margem d\'água do Worker dão a MESMA malha da thread principal', () => {
+  it('relevo, margem e lâmina d\'água do Worker dão a MESMA malha da thread principal', () => {
     const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
     const mapa = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
     // O que chega do Worker: clone estruturado com os buffers transferidos.
@@ -277,12 +279,20 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
       if (m.margem) comAgua++;
       semearMargemDoChunk(doWorker.relevo, m.margem);
       iguais(geometriaTerrenoRelevo(doWorker.relevo), geometriaTerrenoRelevo(principal.relevo));
-      const laminaW = geometriaAguaInterior(doWorker.relevo);
-      const laminaP = geometriaAguaInterior(principal.relevo);
+      // A lâmina que o Worker mandou × a função antiga (antes de virar
+      // buffers puros), na thread principal.
+      const laminaW = m.lamina ? geometriaDaLamina(m.lamina, m.margem) : null;
+      const laminaP = geometriaAguaInteriorAntiga(principal.relevo);
       expect(laminaW === null).toBe(laminaP === null);
       if (laminaW && laminaP) {
         iguais(laminaW, laminaP);
         comLamina++;
+        // Com rio interativo por perto (faixa que esmaece): nova = antiga.
+        const solto = (x: number, z: number): number => Math.max(0, Math.sin(x * 0.7) * Math.cos(z * 0.4));
+        const novaSolta = geometriaAguaInterior(principal.relevo, solto);
+        const antigaSolta = geometriaAguaInteriorAntiga(principal.relevo, solto);
+        expect(novaSolta === null).toBe(antigaSolta === null);
+        if (novaSolta && antigaSolta) iguais(novaSolta, antigaSolta);
       }
     }
     // A janela do teste tem água: a comparação cobre a margem e a lâmina.

@@ -105,13 +105,24 @@ que não aparece. Conferido desenhando o mesmo quadro com e sem a mudança
   terra e espuma de obstáculo só calculam ruído onde o resultado não é zero;
   cores do terreno lidas uma vez por símbolo; rota pontilhada percorrida uma vez.
 - **Montagem dos chunks novos:** o Worker da pré-construção gera os chunks do
-  mapa e a margem d'água (as duas contas mais pesadas do terreno) e devolve os
+  mapa, a margem d'água e a lâmina de lago/rio de cada chunk novo
+  ([`margem_chunk.ts`](../../web/src/sim/mapa/margem_chunk.ts)) e devolve os
   buffers por transferência; o quadro só monta malhas. Cada chunk sobe em sete
   etapas (relevo, margem, malha, lâmina d'água, flora, grama, POIs), uma por
   passo de ~5 ms, e a fase `dados` (Mundo, Superfície, água, preparo) também
   respeita o orçamento do quadro. A paridade é testada: as malhas feitas com os
-  dados do Worker são iguais às feitas na thread principal. Medir com
-  `?debug=1` e os registros `GALAPAGO_TAREFA`.
+  dados do Worker são iguais às feitas na thread principal (a lâmina, também
+  à função antiga). Medir com `?debug=1` e os registros `GALAPAGO_TAREFA`.
+
+**Medir sem o teto de 60 fps.** A página não pode passar da taxa da tela: o
+navegador entrega um quadro por atualização (vsync), e isso não se destrava
+por código, nem no PWA. Por isso o painel `?debug=1` mostra a linha
+`trabalho X ms … potencial N fps` ([`medidor_trabalho.ts`](../../web/src/medidor_trabalho.ts)):
+o tempo que cada quadro de fato trabalha e quantos caberiam por segundo sem o
+teto. Sem parâmetro mede a CPU (lógica + envio do desenho); com
+`?debug=1&gpu=1` espera a GPU acabar a cada quadro (leitura de 1 pixel), e o
+número passa a incluir o desenho — essa espera custa, então serve para
+comparar versões, não para jogar.
 
 ## PWA e publicação
 
