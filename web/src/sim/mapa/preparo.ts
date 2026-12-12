@@ -26,6 +26,8 @@ import { CHUNKS_JANELA, TAMANHO_CHUNK } from './campo';
 import { buffersDoLote, gramaDosChunks, type GramaChunk } from './grama_chunk';
 import { gerarJanela, type MapaGerado } from './janela';
 import type { MemoChunks } from './regiao';
+import type { ChunkMapa } from './chunk';
+import { margemDoCampo, relevoDoChunkNaJanela } from './margem_chunk';
 import { aplicarEdicoes, type EdicaoRelevo } from './edicao_relevo';
 import { gerarVegetacao, type VegetacaoMapa } from './vegetacao';
 
@@ -62,6 +64,15 @@ export interface TempoPreparo {
   totalMs: number;
   /** Quantos chunks tiveram a grama preparada. */
   chunks: number;
+  /** Relevo + margem d'água dos chunks pedidos (a conta pesada do terreno). */
+  relevoMs?: number;
+}
+
+/** Margem d'água de um chunk pedido, calculada fora do quadro (`margemDoCampo`). */
+export interface MargemChunk {
+  cx: number;
+  cz: number;
+  margem: Float32Array | null;
 }
 
 /**
@@ -73,6 +84,14 @@ export interface DadosJanelaPreparados {
   mapa: MapaGerado;
   vegetacao: VegetacaoMapa;
   gramaChunks: GramaChunk[];
+  /**
+   * Os chunks do mapa que o Worker gerou (memória de `gerarRegiao`): a cena
+   * semeia a memória dela com eles e não gera de novo no quadro. Ausente nos
+   * dados montados à mão (testes): a cena gera.
+   */
+  chunksMapa?: ChunkMapa[];
+  /** Margem d'água dos chunks pedidos, na mesma ordem. Ausente: a cena calcula. */
+  margens?: MargemChunk[];
   ms: TempoPreparo;
 }
 
@@ -116,16 +135,28 @@ export function prepararJanela(
   const tVegetacao = performance.now();
   const gramaChunks = gramaDosChunks(chunks, semente, memo, mapa.relevo);
   const tGrama = performance.now();
+  // Relevo e margem d'água de cada chunk pedido: a mesma chamada da cena
+  // (`relevoDoChunkNaJanela`, com o mapa já editado), então a margem bate com a
+  // que a thread principal calcularia.
+  const margens: MargemChunk[] = chunks.map(([cx, cz]) => ({
+    cx,
+    cz,
+    margem: margemDoCampo(relevoDoChunkNaJanela(cx, cz, mapa, memo, edicoes).relevo),
+  }));
+  const tRelevo = performance.now();
   return {
     mapa,
     vegetacao,
     gramaChunks,
+    chunksMapa: [...memo.values()],
+    margens,
     ms: {
       mapaMs: Number((tMapa - t0).toFixed(1)),
       vegetacaoMs: Number((tVegetacao - tMapa).toFixed(1)),
       gramaMs: Number((tGrama - tVegetacao).toFixed(1)),
       totalMs: Number((tGrama - t0).toFixed(1)),
       chunks: gramaChunks.length,
+      relevoMs: Number((tRelevo - tGrama).toFixed(1)),
     },
   };
 }
@@ -135,5 +166,12 @@ export function buffersDePreparo(dados: DadosJanelaPreparados): ArrayBuffer[] {
   const out: ArrayBuffer[] = [dados.mapa.pesos.buffer as ArrayBuffer];
   if (dados.mapa.relevo) out.push(dados.mapa.relevo.base.buffer as ArrayBuffer);
   for (const g of dados.gramaChunks) out.push(...buffersDoLote(g.lote));
-  return out;
+  for (const m of dados.margens ?? []) if (m.margem) out.push(m.margem.buffer as ArrayBuffer);
+  for (const c of dados.chunksMapa ?? []) {
+    for (const a of [c.h, c.nivel, c.bioma, c.pesos, c.haloH, c.haloNivel, c.haloBioma]) {
+      out.push(a.buffer as ArrayBuffer);
+    }
+  }
+  // Um buffer só pode aparecer uma vez na lista de transferência.
+  return [...new Set(out)];
 }

@@ -32,6 +32,13 @@ import {
   superficieDaJanela,
 } from '../src/mundo_chunks';
 import type { Terrenos } from '../src/sim/mundo';
+import { buffersDoLote } from '../src/sim/mapa/grama_chunk';
+import { margemDoCampo, relevoDoChunkNaJanela } from '../src/sim/mapa/margem_chunk';
+import {
+  geometriaAguaInterior,
+  geometriaTerrenoRelevo,
+  semearMargemDoChunk,
+} from '../src/terreno_relevo_view';
 
 const TERRENOS = terrenosJson as unknown as Terrenos;
 const SEMENTE = 42;
@@ -231,10 +238,56 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
 
     // Os buffers que atravessam o Worker são todos buffers reais.
     const buffers = buffersDePreparo(dados);
-    // Os pesos do mapa + o relevo (T2) + 8 por chunk (3 camadas, 3 cortes, yMin, yMax).
-    expect(buffers.length).toBe(2 + 25 * 8);
+    // Os pesos do mapa + o relevo (T2) + 8 por chunk de grama (3 camadas, 3
+    // cortes, yMin, yMax); depois as margens d'água e os chunks do mapa. Cada
+    // buffer uma vez só (a transferência recusa repetidos).
+    expect(buffers.slice(0, 2 + 25 * 8)).toEqual([
+      dados.mapa.pesos.buffer,
+      dados.mapa.relevo!.base.buffer,
+      ...dados.gramaChunks.flatMap((g) => buffersDoLote(g.lote)),
+    ]);
+    expect(new Set(buffers).size).toBe(buffers.length);
+    expect(dados.margens).toHaveLength(25);
+    expect(dados.chunksMapa!.length).toBeGreaterThanOrEqual(25);
     for (const b of buffers) expect(b.byteLength).toBeGreaterThanOrEqual(0);
     expect(buffers[0].byteLength).toBeGreaterThan(0);
+  });
+
+  it('relevo e margem d\'água do Worker dão a MESMA malha da thread principal', () => {
+    const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
+    const mapa = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
+    // O que chega do Worker: clone estruturado com os buffers transferidos.
+    const recebido = structuredClone(dados, { transfer: buffersDePreparo(dados) });
+    const memoWorker = new Map(recebido.chunksMapa!.map((c) => [`${c.cx},${c.cz}`, c]));
+    const iguais = (a: THREE.BufferGeometry, b: THREE.BufferGeometry): void => {
+      expect(Object.keys(a.attributes).sort()).toEqual(Object.keys(b.attributes).sort());
+      for (const nome of Object.keys(a.attributes)) {
+        expect(a.getAttribute(nome).array, nome).toEqual(b.getAttribute(nome).array);
+      }
+      expect(a.index?.array).toEqual(b.index?.array);
+    };
+    let comAgua = 0;
+    let comLamina = 0;
+    for (const m of recebido.margens!) {
+      // Thread principal sem nada do Worker × com a memória e a margem dele.
+      const principal = relevoDoChunkNaJanela(m.cx, m.cz, mapa, new Map(), []);
+      const doWorker = relevoDoChunkNaJanela(m.cx, m.cz, recebido.mapa, memoWorker, []);
+      expect(doWorker.regiao).toEqual(principal.regiao);
+      expect(m.margem).toEqual(margemDoCampo(principal.relevo));
+      if (m.margem) comAgua++;
+      semearMargemDoChunk(doWorker.relevo, m.margem);
+      iguais(geometriaTerrenoRelevo(doWorker.relevo), geometriaTerrenoRelevo(principal.relevo));
+      const laminaW = geometriaAguaInterior(doWorker.relevo);
+      const laminaP = geometriaAguaInterior(principal.relevo);
+      expect(laminaW === null).toBe(laminaP === null);
+      if (laminaW && laminaP) {
+        iguais(laminaW, laminaP);
+        comLamina++;
+      }
+    }
+    // A janela do teste tem água: a comparação cobre a margem e a lâmina.
+    expect(comAgua).toBeGreaterThan(0);
+    expect(comLamina).toBeGreaterThan(0);
   });
 
   it('a matriz composta casa com o cartão semeado (translação e escala)', () => {

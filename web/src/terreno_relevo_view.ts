@@ -24,10 +24,10 @@
 import * as THREE from 'three';
 import { indiceNivel } from './sim/niveis';
 import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
-import { aguaComBordaEm, aguaFixaEm, aguaPodeTocarArea, bocasDoRelevo } from './sim/mapa/relevo';
+import { aguaFixaEm, aguaPodeTocarArea, bocasDoRelevo } from './sim/mapa/relevo';
 import { fluxoVisual } from './sim/agua_fluidez';
-import { alturaChao } from './sim/mapa/altura_jogo';
-import { MARGEM_MAX, distanciaMargem, haloMargem } from './sim/agua_margem';
+import { MARGEM_MAX } from './sim/agua_margem';
+import { margemDoCampo } from './sim/mapa/margem_chunk';
 import { corDoTopo, coresDe } from './world_gen';
 
 /**
@@ -39,40 +39,20 @@ import { corDoTopo, coresDe } from './world_gen';
 const MARGENS = new WeakMap<ChunkRelevo, Float32Array | null>();
 export function margemDoChunk(c: ChunkRelevo): Float32Array | null {
   if (MARGENS.has(c)) return MARGENS.get(c) ?? null;
-  const r = c.campo.resolucao;
-  const passo = 1 / r;
-  const h = haloMargem(passo);
-  const nx = c.campo.largura * r, nz = c.campo.altura * r;
-  const [ox, oz] = c.campo.origem;
-  let res: Float32Array | null = null;
-  if (aguaPodeTocarArea(ox - h * passo, oz - h * passo, c.campo.largura + 2 * h * passo,
-    c.campo.altura + 2 * h * passo, c.semente)) {
-    const ladoH = nx + 1 + 2 * h, linhasH = nz + 1 + 2 * h;
-    const nivel = new Float32Array(ladoH * linhasH).fill(Number.NaN);
-    const chao = new Float32Array(ladoH * linhasH);
-    const borda = new Float32Array(ladoH * linhasH);
-    let algum = false;
-    for (let z = 0; z < linhasH; z++) for (let x = 0; x < ladoH; x++) {
-      // Coordenada exata da treliça global (mesma conta da lâmina).
-      const wx = (ox * r + x - h) / r, wz = (oz * r + z - h) / r;
-      const i = z * ladoH + x;
-      chao[i] = alturaChao(c.campo, wx, wz, c.semente);
-      const { agua: a, borda: b } = aguaComBordaEm(wx, wz, c.semente);
-      borda[i] = b;
-      if (a) { nivel[i] = a.nivel; algum = true; }
-    }
-    if (algum) {
-      // A5c: o contorno analítico põe a linha d'água entre os vértices onde o
-      // chão segue abaixo do nível (sem ele, a margem andava em escada).
-      const d = distanciaMargem(nivel, chao, ladoH, linhasH, passo, MARGEM_MAX, borda);
-      res = new Float32Array((nx + 1) * (nz + 1));
-      for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
-        res[z * (nx + 1) + x] = d[(z + h) * ladoH + x + h];
-      }
-    }
-  }
+  // A conta é pura (`sim/mapa/margem_chunk`): o Worker da pré-construção faz a
+  // mesma e a cena só a entrega aqui (`semearMargemDoChunk`).
+  const res = margemDoCampo(c);
   MARGENS.set(c, res);
   return res;
+}
+
+/**
+ * Entrega a margem já calculada FORA do quadro (Worker) para o chunk `c`. Só
+ * vale se ela veio do mesmo relevo (mesma janela e mesmos selos): quem chama
+ * confere isso.
+ */
+export function semearMargemDoChunk(c: ChunkRelevo, margem: Float32Array | null): void {
+  MARGENS.set(c, margem);
 }
 
 /**

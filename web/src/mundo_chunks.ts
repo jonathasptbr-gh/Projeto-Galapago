@@ -38,6 +38,7 @@ import {
   geometriaAguaInterior,
   malhaTerrenoRelevo,
   margemDoChunk,
+  semearMargemDoChunk,
   PALETA_AGUA_INTERIOR,
 } from './terreno_relevo_view';
 import { criarChao, type Chao } from './chao_view';
@@ -75,10 +76,13 @@ import {
   DENSIDADE_ARVORES_JOGO,
   DENSIDADE_SUB_BOSQUE_JOGO,
   chunksDaJanela,
+  type MargemChunk,
 } from './sim/mapa/preparo';
 import { gramaDosChunks, type GramaChunk } from './sim/mapa/grama_chunk';
-import { gerarRegiao, type MemoChunks } from './sim/mapa/regiao';
-import { gerarChunkRelevo, LADO_REGIAO_PESOS } from './sim/mapa/relevo_chunk';
+import { type MemoChunks } from './sim/mapa/regiao';
+import type { ChunkMapa } from './sim/mapa/chunk';
+import { relevoDoChunkNaJanela } from './sim/mapa/margem_chunk';
+import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
 import {
   celulasDoSelo,
   RAIO_SOLTURA,
@@ -585,6 +589,14 @@ export interface DadosConteudo {
    * Chunk sem lote aqui e fora do cache tem a grama calculada na hora.
    */
   gramaChunks: GramaChunk[];
+  /** Chunks do mapa já gerados pelo Worker: semeiam a memória da janela. */
+  chunksMapa?: readonly ChunkMapa[];
+  /**
+   * Margem d'água dos chunks pedidos, calculada pelo Worker. Só é usada se
+   * nenhum selo novo apareceu depois do pedido (o relevo é o mesmo); senão o
+   * chunk calcula a dele, como antes.
+   */
+  margens?: readonly MargemChunk[];
 }
 
 /**
@@ -1021,7 +1033,9 @@ export async function construirCenaJanela(
     mapaJanela: MapaGerado,
     vegetacaoJanela: VegetacaoMapa,
     loteDado: LoteGrama | null,
-    memo: MemoChunks
+    memo: MemoChunks,
+    /** Margem d'água calculada pelo Worker (`undefined`: não veio, calcula aqui). */
+    margemDada?: Float32Array | null
   ): ChunkCena => {
     const x0 = cx * TAMANHO_CHUNK;
     const z0 = cz * TAMANHO_CHUNK;
@@ -1036,7 +1050,7 @@ export async function construirCenaJanela(
     let aguaInterior: THREE.Mesh | null = null;
     let lote = loteDado;
     let regiao: MapaGerado | null = null;
-    let relevoChunk: ReturnType<typeof gerarChunkRelevo> | null = null;
+    let relevoChunk: ChunkRelevo | null = null;
     let selosDoRelevo: readonly EdicaoRelevo[] = [];
     const medicao = {
       terrenoMs: 0,
@@ -1082,20 +1096,9 @@ export async function construirCenaJanela(
       () => {
         const t = performance.now();
         selosDoRelevo = edicoesRelevo();
-        regiao = gerarRegiao(x0 - 1, z0 - 1, LADO_REGIAO_PESOS, LADO_REGIAO_PESOS, mapaJanela.semente, memo);
-        const fonte = mapaJanela.relevo;
-        const cobre =
-          fonte &&
-          x0 >= fonte.origem[0] &&
-          z0 >= fonte.origem[1] &&
-          x0 + TAMANHO_CHUNK <= fonte.origem[0] + fonte.largura &&
-          z0 + TAMANHO_CHUNK <= fonte.origem[1] + fonte.altura;
-        relevoChunk = gerarChunkRelevo(cx, cz, mapaJanela.semente, 'jogo', {
-          fonte: cobre ? fonte : undefined,
-          regiao,
-          // T6: o campo da janela já vem editado; o chunk avulso soma os selos.
-          edicoes: cobre ? undefined : selosDoRelevo,
-        });
+        // A mesma chamada do Worker (`sim/mapa/margem_chunk`); a memória já
+        // traz os chunks do mapa que ele gerou.
+        ({ regiao, relevo: relevoChunk } = relevoDoChunkNaJanela(cx, cz, mapaJanela, memo, selosDoRelevo));
         medicao.terrenoMs += performance.now() - t;
       },
       // 1b. Distância à margem da água (um `aguaComBordaEm` por vértice do
@@ -1104,7 +1107,15 @@ export async function construirCenaJanela(
       () => {
         if (!relevoChunk) return;
         const t = performance.now();
-        margemDoChunk(relevoChunk);
+        // A margem do Worker vale se o relevo é o mesmo que ele viu: o campo da
+        // janela não ganhou selo depois do pedido (nem a lista de selos).
+        const n = mapaJanela.edicoesGrama ?? 0;
+        const campoEdicoes = (mapaJanela.relevo as CampoEditavel | undefined)?.edicoes ?? 0;
+        if (margemDada !== undefined && campoEdicoes === n && selosDoRelevo.length === n) {
+          semearMargemDoChunk(relevoChunk, margemDada);
+        } else {
+          margemDoChunk(relevoChunk);
+        }
         medicao.terrenoMs += performance.now() - t;
       },
       // 1c. Malha do terreno e casca do relevo.
@@ -1318,11 +1329,15 @@ export async function construirCenaJanela(
     // Chunks do mapa gerados para as regiões dos chunks novos desta janela
     // (vizinhos se repetem): a memória morre com a janela, não cresce.
     const memo: MemoChunks = new Map();
+    // Os que o Worker já gerou entram prontos (a geração é pura: dá o mesmo).
+    for (const ch of dados.chunksMapa ?? []) memo.set(chaveDe(ch.cx, ch.cz), ch);
+    const margens = new Map<string, Float32Array | null>();
+    for (const m of dados.margens ?? []) margens.set(chaveDe(m.cx, m.cz), m.margem);
     for (const [cx, cz] of chunksDaJanela(novoOrigem[0], novoOrigem[1])) {
       const chave = chaveDe(cx, cz);
       let c = cache.get(chave);
       if (!c) {
-        c = criarChunk(cx, cz, novoMapa, dados.vegetacao, lotes.get(chave) ?? null, memo);
+        c = criarChunk(cx, cz, novoMapa, dados.vegetacao, lotes.get(chave) ?? null, memo, margens.get(chave));
         cache.set(chave, c);
       }
       if (!c.pronto) aMontar.push(c);

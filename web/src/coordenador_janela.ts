@@ -567,6 +567,10 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
           prefetch.conteudo = cena.preparar(dados.mapa, prefetch.mundo, {
             vegetacao: dados.vegetacao,
             gramaChunks: dados.gramaChunks,
+            // O Worker também gerou os chunks do mapa e a margem d'água dos
+            // chunks novos: a montagem no quadro não refaz essa conta.
+            ...(dados.chunksMapa ? { chunksMapa: dados.chunksMapa } : {}),
+            ...(dados.margens ? { margens: dados.margens } : {}),
           });
           prefetch.fase = 'cena';
           break;

@@ -104,6 +104,14 @@ que não aparece. Conferido desenhando o mesmo quadro com e sem a mudança
 - **Cena e shaders:** matrizes dos chunks montadas uma vez; névoa, clareira de
   terra e espuma de obstáculo só calculam ruído onde o resultado não é zero;
   cores do terreno lidas uma vez por símbolo; rota pontilhada percorrida uma vez.
+- **Montagem dos chunks novos:** o Worker da pré-construção gera os chunks do
+  mapa e a margem d'água (as duas contas mais pesadas do terreno) e devolve os
+  buffers por transferência; o quadro só monta malhas. Cada chunk sobe em sete
+  etapas (relevo, margem, malha, lâmina d'água, flora, grama, POIs), uma por
+  passo de ~5 ms, e a fase `dados` (Mundo, Superfície, água, preparo) também
+  respeita o orçamento do quadro. A paridade é testada: as malhas feitas com os
+  dados do Worker são iguais às feitas na thread principal. Medir com
+  `?debug=1` e os registros `GALAPAGO_TAREFA`.
 
 ## PWA e publicação
 

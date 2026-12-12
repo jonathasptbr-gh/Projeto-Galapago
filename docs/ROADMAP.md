@@ -110,7 +110,7 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 |---|------|---------------|------------|
 | 20 | **Cenário destrutível** | vegetação removida por tiro/elementos, árvores que caem (direção por impacto), tronco vira obstáculo, regrowth, arena transformada por conflito — simulação determinística antes da animação | 13, 16 |
 | 21 | **Calibragem visual / micros ajustes** | iluminação, paletas, neblina, partículas, shaders, UI, feedback visual de todos os sistemas acima — passada única após tudo funcional | 19, 20 |
-| 22 | **Otimização de processamento** | primeira passada sem perda visual feita em 2026-12-12 ([guia](guias/web.md#trabalho-que-o-quadro-não-faz)); falta: profiling mobile, chunk culling, instancing, worker offload, LOD, texture atlasing, memory budget, frame pacing — deixar rodando 60fps em mobile alvo | 21 |
+| 22 | **Otimização de processamento** | primeira passada sem perda visual feita em 2026-12-12 ([guia](guias/web.md#trabalho-que-o-quadro-não-faz)); montagem dos chunks novos fora do quadro (Worker + etapas) em 2026-12-12; falta: profiling mobile, chunk culling, instancing, mais worker offload (malha da lâmina d'água, flora), LOD, texture atlasing, memory budget, frame pacing — deixar rodando 60fps em mobile alvo | 21 |
 
 ---
 

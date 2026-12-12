@@ -43,7 +43,12 @@ A vegetação por bioma e POIs são gerados em
 quando o corpo chega a 24 células da borda. O
 [`coordenador_janela.ts`](../../web/src/coordenador_janela.ts) pede preparo
 antecipado ao [`prefetch_worker.ts`](../../web/src/prefetch_worker.ts), monta
-chunks em fatias e troca os ponteiros/rebaseia as posições uma única vez.
+chunks em fatias e troca os ponteiros/rebaseia as posições uma única vez. O
+Worker entrega, além do mapa, da vegetação e da grama, os chunks do mapa já
+gerados e a margem d'água dos chunks novos
+([`margem_chunk.ts`](../../web/src/sim/mapa/margem_chunk.ts)); a cena só
+monta as malhas. A margem dele vale enquanto nenhum selo novo mexer no relevo;
+com selo novo, o chunk calcula a dele.
 Sem janela pronta, espera; perto da borda extrema recorre ao preparo
 síncrono, que pode travar o quadro. A cena reaproveita chunks montados e
 prepara só os novos. Estado de superfície, água e escavação da área comum é
