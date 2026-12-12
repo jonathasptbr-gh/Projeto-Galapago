@@ -37,6 +37,7 @@ import {
   comBiomasRelevo,
   geometriaAguaInterior,
   malhaTerrenoRelevo,
+  margemDoChunk,
   PALETA_AGUA_INTERIOR,
 } from './terreno_relevo_view';
 import { criarChao, type Chao } from './chao_view';
@@ -165,6 +166,13 @@ const CHUNKS_JANELA_CENA = LARGURA_JANELA / TAMANHO_CHUNK;
  * tela): voltar até 1 chunk atrás não remonta nada (2026-12-03).
  */
 export const RETENCAO_CHUNKS = 1;
+
+/**
+ * Etapas da montagem de um chunk (`criarChunk`): dados do relevo, margem da
+ * água, malha do terreno, lâmina d'água, flora, grama e POIs. Cada uma cabe
+ * num passo; o progresso da janela conta por elas.
+ */
+const JOBS_POR_CHUNK = 7;
 
 // --- conversões puras -------------------------------------------------------
 
@@ -1029,6 +1037,7 @@ export async function construirCenaJanela(
     let lote = loteDado;
     let regiao: MapaGerado | null = null;
     let relevoChunk: ReturnType<typeof gerarChunkRelevo> | null = null;
+    let selosDoRelevo: readonly EdicaoRelevo[] = [];
     const medicao = {
       terrenoMs: 0,
       relevoMs: 0,
@@ -1063,10 +1072,16 @@ export async function construirCenaJanela(
       // 1. Terreno do chunk (T2): a malha de altura do relevo contínuo, com
       //    as alturas copiadas do campo da janela (a mesma treliça global, então
       //    a divisa com o vizinho é idêntica) e os pesos das células da regra,
-      //    lidos de UMA célula de vizinhança (os vizinhos são puros). O mar do
-      //    chunk entra junto, só onde há chão submerso.
+      //    lidos de UMA célula de vizinhança (os vizinhos são puros). A água
+      //    do chunk entra depois, só onde há lago/rio.
+      //    Em QUATRO etapas (2026-12-12): dados do relevo, margem da água,
+      //    malha do terreno e lâmina d'água — cada uma num quadro, em vez de
+      //    um bloco só que estourava o orçamento do passo. Mesmas funções, na
+      //    mesma ordem e com os mesmos selos (lidos uma vez, na 1ª etapa): a
+      //    geometria sai idêntica.
       () => {
         const t = performance.now();
+        selosDoRelevo = edicoesRelevo();
         regiao = gerarRegiao(x0 - 1, z0 - 1, LADO_REGIAO_PESOS, LADO_REGIAO_PESOS, mapaJanela.semente, memo);
         const fonte = mapaJanela.relevo;
         const cobre =
@@ -1079,8 +1094,23 @@ export async function construirCenaJanela(
           fonte: cobre ? fonte : undefined,
           regiao,
           // T6: o campo da janela já vem editado; o chunk avulso soma os selos.
-          edicoes: cobre ? undefined : edicoesRelevo(),
+          edicoes: cobre ? undefined : selosDoRelevo,
         });
+        medicao.terrenoMs += performance.now() - t;
+      },
+      // 1b. Distância à margem da água (um `aguaComBordaEm` por vértice do
+      //     halo + o campo de distância): memorizada por chunk, a malha do
+      //     terreno e a lâmina leem esta mesma.
+      () => {
+        if (!relevoChunk) return;
+        const t = performance.now();
+        margemDoChunk(relevoChunk);
+        medicao.terrenoMs += performance.now() - t;
+      },
+      // 1c. Malha do terreno e casca do relevo.
+      () => {
+        if (!relevoChunk) return;
+        const t = performance.now();
         terreno = malhaTerrenoRelevo(relevoChunk, chaoMat);
         grupoChunk.add(terreno);
         medicao.triangulosTerreno = (terreno.geometry.index?.count ?? 0) / 3;
@@ -1089,9 +1119,14 @@ export async function construirCenaJanela(
         relevo = criarRelevo(terreno, chao.uniforms, superficieJson, nuvens, materialRelevo);
         grupoChunk.add(relevo.mesh);
         medicao.relevoMs += performance.now() - tr;
+      },
+      // 1d. Lâmina de lago/rio do chunk (`aguaFixaEm` e fluxo por vértice).
+      () => {
+        if (!relevoChunk) return;
+        const t = performance.now();
         // Rio interativo: o trecho em volta dos selos é desenhado pela lâmina
         // da água de grade, não por esta malha fixa.
-        const selosPerto = edicoesRelevo().filter((e) =>
+        const selosPerto = selosDoRelevo.filter((e) =>
           seloTocaArea({ ...e, raio: RAIO_SOLTURA + FAIXA_AGUA }, x0, z0, TAMANHO_CHUNK, TAMANHO_CHUNK),
         );
         const geoAgua = geometriaAguaInterior(
@@ -1107,6 +1142,7 @@ export async function construirCenaJanela(
           aguaInterior.onBeforeRender = copiarFundoAgua;
           grupoChunk.add(aguaInterior);
         }
+        medicao.marMs += performance.now() - t;
       },
       // 2. Flora detalhada: as árvores do chunk e o sub-bosque das células
       //    dele (a região tem 1 célula de margem, que o plano pula).
@@ -1347,7 +1383,7 @@ export async function construirCenaJanela(
     let feitosJanela = 0;
     let pronto = false;
     let msTrabalho = 0;
-    const totalPassos = (): number => aMontar.length * 4 + jobsJanela.length;
+    const totalPassos = (): number => aMontar.length * JOBS_POR_CHUNK + jobsJanela.length;
     let passosFeitos = 0;
 
     /** Um job: o próximo do chunk em montagem, ou o próximo da janela. */

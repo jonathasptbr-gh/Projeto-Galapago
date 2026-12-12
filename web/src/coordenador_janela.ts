@@ -544,23 +544,42 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
     }
 
     const prefetch = this._prefetch;
+    // Fase `dados` em etapas (2026-12-12): Mundo, Superfície, campo de água e o
+    // preparo da cena, uma por vez, até gastar o orçamento do quadro. A
+    // primeira etapa do quadro sempre roda (progresso garantido); as outras
+    // ficam para o quadro seguinte se o orçamento acabou. Mesmas funções e
+    // mesma ordem: o resultado é o mesmo do bloco único de antes.
+    let gastoDados = 0;
     if (prefetch.fase === 'dados' && prefetch.dados) {
-      const t = this.agora();
+      const t0 = this.agora();
       const dados = prefetch.dados;
       prefetch.mapa = dados.mapa;
       prefetch.vegetacao = dados.vegetacao;
-      prefetch.mundo = construir.mundo(dados.mapa, dados.vegetacao);
-      prefetch.superficie = construir.superficie(dados.mapa, dados.vegetacao);
-      prefetch.agua = construir.agua(dados.mapa);
-      prefetch.msDados = this.agora() - t;
-      prefetch.conteudo = cena.preparar(dados.mapa, prefetch.mundo, {
-        vegetacao: dados.vegetacao,
-        gramaChunks: dados.gramaChunks,
-      });
-      prefetch.fase = 'cena';
+      for (;;) {
+        const t = this.agora();
+        if (!prefetch.mundo) {
+          prefetch.mundo = construir.mundo(dados.mapa, dados.vegetacao);
+        } else if (!prefetch.superficie) {
+          prefetch.superficie = construir.superficie(dados.mapa, dados.vegetacao);
+        } else if (!prefetch.agua) {
+          prefetch.agua = construir.agua(dados.mapa);
+        } else {
+          prefetch.conteudo = cena.preparar(dados.mapa, prefetch.mundo, {
+            vegetacao: dados.vegetacao,
+            gramaChunks: dados.gramaChunks,
+          });
+          prefetch.fase = 'cena';
+          break;
+        }
+        prefetch.msDados += this.agora() - t;
+        if (this.agora() - t0 >= PREFETCH_ORCAMENTO_MS) break;
+      }
+      gastoDados = this.agora() - t0;
     }
 
-    if (prefetch.fase === 'cena' && prefetch.conteudo) {
+    // O primeiro passo da cena só entra no mesmo quadro se a fase `dados`
+    // deixou orçamento.
+    if (prefetch.fase === 'cena' && prefetch.conteudo && gastoDados < PREFETCH_ORCAMENTO_MS) {
       const tPasso = this.agora();
       const terminou = prefetch.conteudo.passo(PREFETCH_ORCAMENTO_MS);
       const msPasso = this.agora() - tPasso;

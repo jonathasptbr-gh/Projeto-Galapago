@@ -175,6 +175,8 @@ interface Opcoes {
   worker?: 'ok' | 'lanca';
   /** 'jogo': sem margem injetada (o coordenador usa `MARGEM_SHIFT`). */
   margem?: 'jogo';
+  /** ms que cada etapa da fase `dados` (Mundo, Superfície, água) avança o relógio. */
+  custoDados?: number;
 }
 
 function montar(opcoes: Opcoes) {
@@ -210,14 +212,17 @@ function montar(opcoes: Opcoes) {
       },
       mundo: (mapa) => {
         ordem.push('mundo');
+        relogio.t += opcoes.custoDados ?? 0;
         return { mapa } as unknown as Mundo;
       },
       superficie: (mapa) => {
         ordem.push('superficie');
+        relogio.t += opcoes.custoDados ?? 0;
         return { mapa } as unknown as Superficie;
       },
       agua: (mapa) => {
         ordem.push('agua');
+        relogio.t += opcoes.custoDados ?? 0;
         return { mapa } as unknown as Agua;
       },
     },
@@ -483,6 +488,29 @@ describe('coordenador — pré-construção', () => {
       [true, false],
       [false, true],
     ]);
+  });
+
+  it('fase dados lenta: Mundo, Superfície, água e preparo espalhados pelos quadros', () => {
+    const m = montar({ pos: [50, 40], custoDados: PREFETCH_ORCAMENTO_MS + 1 });
+    m.cena.passosPorConteudo = 3;
+    m.quadro(1);
+    m.porta().responder(m.porta().pedidos[0]);
+    expect(m.coord.prefetch?.fase).toBe('dados');
+    m.ordem.length = 0;
+    m.quadro(1);
+    expect(m.ordem).toEqual(['mundo']);
+    expect(m.coord.prefetch?.fase).toBe('dados');
+    m.quadro(1);
+    expect(m.ordem).toEqual(['mundo', 'superficie']);
+    m.quadro(1);
+    expect(m.ordem).toEqual(['mundo', 'superficie', 'agua']);
+    expect(m.coord.prefetch?.fase).toBe('dados');
+    // O preparo sai no quadro seguinte, já com o primeiro passo da cena.
+    m.quadro(1);
+    expect(m.ordem).toEqual(['mundo', 'superficie', 'agua', 'preparar']);
+    expect(m.coord.prefetch?.fase).toBe('cena');
+    expect(m.cena.preparados[0].orcamentos).toEqual([PREFETCH_ORCAMENTO_MS]);
+    expect(m.coord.prefetch?.msDados).toBe(3 * (PREFETCH_ORCAMENTO_MS + 1));
   });
 
   it('(5) mudança de direção: só descarta depois de 60 quadros e aí repede', () => {
