@@ -49,8 +49,12 @@
 
 - O guardião ([docs.mjs](../tools/docs.mjs)) confere links locais, âncoras, o
   mapa documental do contrato e o ponteiro do `CLAUDE.md`. Nada além disso.
+  A igualdade entre `dados/` e `web/src/data/` é teste do jogo
+  (`tests/dados_copias.test.ts`).
 - O CI também roda o smoke de navegador (`pnpm run test:e2e`), lento demais
-  neste celular: confiar no CI e conferir com `tools/estado.sh --ci`.
+  no celular: ali, confiar no CI e conferir com `tools/estado.sh --ci`. Na
+  [sessão na nuvem](AMBIENTE.md#sessão-na-nuvem-claude-code) ele roda antes
+  do push.
 - Teste lógico, typecheck e build não provam imagem nem FPS. Mudança visível:
   dizer ao operador o que olhar no aparelho; o item conta como pronto até ele
   relatar um erro.
@@ -108,7 +112,8 @@ git, não escreve nada e imprime um veredito com o motivo. Limites:
   outra conversa, preencher o [modelo de prompt](PROMPT-DE-SESSAO.md) — estado
   medido, item a fazer, o que ler e pular, armadilhas já achadas — e gravar o
   texto preenchido fora do repositório, em
-  `~/workspace/estudos/<frente>/PROMPT-NOVA-SESSAO.md` (artefato efêmero).
+  `~/workspace/estudos/<frente>/PROMPT-NOVA-SESSAO.md` (artefato efêmero; na
+  nuvem nada persiste, então o arquivo vai ao operador pelo app).
   Terminar o relatório com **um bloco de código de uma linha** para ele copiar
   e colar numa conversa nova: `Leia <caminho do arquivo> e execute-o.` Não
   abrir sessão sozinho.

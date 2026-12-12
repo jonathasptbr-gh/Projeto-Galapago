@@ -31,7 +31,8 @@
 
 ## Objetivo e estado
 
-Clone: /root/workspaces/Projeto-Galapago, branch main.
+Clone: <caminho> (proot: /root/workspaces/Projeto-Galapago; nuvem:
+/home/user/Projeto-Galapago), branch main.
 Executar somente **<item>** do [roadmap](<.../docs/ROADMAP.md#âncora>):
 <uma frase do que é o resultado aceitável>.
 Decisão já tomada pelo operador: <design/escopo>. O que não presumir: <...>.
