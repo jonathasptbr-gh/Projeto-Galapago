@@ -119,10 +119,14 @@ navegador entrega um quadro por atualização (vsync), e isso não se destrava
 por código, nem no PWA. Por isso o painel `?debug=1` mostra a linha
 `trabalho X ms … potencial N fps` ([`medidor_trabalho.ts`](../../web/src/medidor_trabalho.ts)):
 o tempo que cada quadro de fato trabalha e quantos caberiam por segundo sem o
-teto. Sem parâmetro mede a CPU (lógica + envio do desenho); com
-`?debug=1&gpu=1` espera a GPU acabar a cada quadro (leitura de 1 pixel), e o
-número passa a incluir o desenho — essa espera custa, então serve para
-comparar versões, não para jogar.
+teto. O medidor registra sempre (um `performance.now()` por quadro) e a HUD
+mostra `potencial N fps` logo abaixo do fps real. Mede a CPU (lógica + envio
+do desenho); com `?debug=1&gpu=1` ou o botão **ESPERAR GPU** espera a GPU
+acabar a cada quadro (leitura de 1 pixel), e o número passa a incluir o
+desenho — essa espera custa, então só age com o painel aberto e serve para
+comparar versões, não para jogar. O painel abre e fecha pelo botão **PAINEL
+DEBUG** das opções (guardado em `localStorage`, `galapago-debug` e
+`galapago-debug-gpu`); `?debug=1` no link continua abrindo.
 
 ## PWA e publicação
 

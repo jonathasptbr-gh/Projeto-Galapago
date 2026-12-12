@@ -128,6 +128,8 @@ const hud = new Hud({
   onCopy: () => copiarRegistro(),
   onApagarRelevo: () => apagarEdicoesRelevo(),
   onQualidade: () => cicloQualidade(),
+  onPainelDebug: () => togglePainelDebug(),
+  onDebugGpu: () => toggleDebugGpu(),
 });
 
 /**
@@ -288,8 +290,51 @@ function registrarQuadroLento(ms: number): void {
   if (quadrosLentos.length > MAX_LOG) quadrosLentos.shift();
 }
 
-function criarPainelDebug(): void {
-  if (new URLSearchParams(location.search).get('debug') !== '1') return;
+/** Preferência guardada (`localStorage` pode faltar: aba privada, PWA restrito). */
+function lerPreferencia(chave: string): string | null {
+  try {
+    return localStorage.getItem(chave);
+  } catch {
+    return null;
+  }
+}
+function gravarPreferencia(chave: string, valor: string): void {
+  try {
+    localStorage.setItem(chave, valor);
+  } catch {
+    /* sem armazenamento: vale só nesta visita */
+  }
+}
+
+const PARAMS_DEBUG = new URLSearchParams(location.search);
+/** `?debug=1` abre o painel sempre; sem ele vale o botão das opções. */
+function painelDebugPedido(): boolean {
+  return PARAMS_DEBUG.get('debug') === '1' || lerPreferencia('galapago-debug') === '1';
+}
+
+function togglePainelDebug(): void {
+  if (painelDebug) {
+    painelDebug.remove();
+    painelDebug = null;
+    gravarPreferencia('galapago-debug', '0');
+  } else {
+    gravarPreferencia('galapago-debug', '1');
+    criarPainelDebug(true);
+    atualizarPainelDebug();
+  }
+  hud.setPainelDebug(painelDebug !== null);
+  hud.setDebugGpu(sincronizarGpu, painelDebug !== null);
+}
+
+function toggleDebugGpu(): void {
+  sincronizarGpu = !sincronizarGpu;
+  gravarPreferencia('galapago-debug-gpu', sincronizarGpu ? '1' : '0');
+  hud.setDebugGpu(sincronizarGpu, painelDebug !== null);
+}
+
+function criarPainelDebug(forcar = false): void {
+  if (!forcar && !painelDebugPedido()) return;
+  if (painelDebug) return;
   const el = document.createElement('pre');
   el.id = 'debug';
   el.style.cssText = [
@@ -311,15 +356,22 @@ function criarPainelDebug(): void {
   painelDebug = el;
 }
 
+/** Botões das opções refletem o estado inicial (link ou escolha guardada). */
+function sincronizarBotoesDebug(): void {
+  hud.setPainelDebug(painelDebug !== null);
+  hud.setDebugGpu(sincronizarGpu, painelDebug !== null);
+}
+
 /** Trabalho por quadro e fps potencial (sem o teto da tela): ver `medidor_trabalho`. */
 const medidorTrabalho = new MedidorTrabalho();
-const sincronizarGpu = new URLSearchParams(location.search).get('gpu') === '1';
+/** Espera da GPU na medição: `&gpu=1` ou o botão ESPERAR GPU; só age com o painel aberto. */
+let sincronizarGpu = PARAMS_DEBUG.get('gpu') === '1' || lerPreferencia('galapago-debug-gpu') === '1';
 const PIXEL_SYNC = new Uint8Array(4);
 function linhaTrabalho(): string {
   const media = medidorTrabalho.mediaMs;
   const potencial = medidorTrabalho.fpsPotencial;
   if (media === null || potencial === null) return 'trabalho —';
-  const fonte = sincronizarGpu ? 'cpu+gpu' : 'cpu';
+  const fonte = sincronizarGpu && painelDebug ? 'cpu+gpu' : 'cpu';
   return `trabalho ${media.toFixed(1)} ms (max ${(medidorTrabalho.maximoMs ?? 0).toFixed(1)})  potencial ${Math.round(potencial)} fps [${fonte}]`;
 }
 
@@ -1579,14 +1631,12 @@ function loop(now: number): void {
   }
   atualizarEstiloDoQuadro();
   pipeline.render(scene, rig.camera);
-  if (painelDebug) {
-    // `&gpu=1`: espera a GPU (ler 1 pixel bloqueia até o desenho acabar).
-    if (sincronizarGpu) {
-      const gl = pipeline.renderer.getContext();
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL_SYNC);
-    }
-    medidorTrabalho.registrar(performance.now() - inicioTrabalho);
+  // `&gpu=1` (ou ESPERAR GPU), só com o painel: ler 1 pixel bloqueia até o desenho acabar.
+  if (painelDebug && sincronizarGpu) {
+    const gl = pipeline.renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL_SYNC);
   }
+  medidorTrabalho.registrar(performance.now() - inicioTrabalho);
 
   const fpsReal = metrica.fps;
   const duracaoJanelaMs = metrica.duracaoJanelaMs;
@@ -1595,6 +1645,7 @@ function loop(now: number): void {
     lastFps = fpsReal;
     hud.setFps(lastFps);
     medidorTrabalho.fechar();
+    hud.setFpsPotencial(medidorTrabalho.fpsPotencial);
     atualizarPainelDebug();
     hud.setEnergia(corpo.energia);
     particulas?.ajustarAuto(fpsReal, duracaoJanelaMs / 1000);
@@ -1941,6 +1992,7 @@ async function boot(): Promise<void> {
   resize();
   ligarEntradas();
   criarPainelDebug();
+  sincronizarBotoesDebug();
   try {
     await bootJanela();
   } catch (err) {

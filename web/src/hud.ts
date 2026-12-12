@@ -11,11 +11,18 @@ export interface HudCallbacks {
   onApagarRelevo(): void;
   /** Perfil de qualidade: ALTA → MÉDIA → BAIXA. */
   onQualidade(): void;
+  /** Abre/fecha o painel de debug (o mesmo do `?debug=1`). */
+  onPainelDebug(): void;
+  /** Liga/desliga a espera da GPU na medição (só vale com o painel aberto). */
+  onDebugGpu(): void;
 }
 
 /** HUD mínima: versão + FPS no topo, energia na base, opções escondidas. */
 export class Hud {
   private readonly fpsEl = document.getElementById('fps')!;
+  private readonly fpsPotencialEl = document.getElementById('fpsPotencial');
+  private readonly debugPainelBtn = document.getElementById('debugPainel') as HTMLButtonElement | null;
+  private readonly debugGpuBtn = document.getElementById('debugGpu') as HTMLButtonElement | null;
   private readonly energyEl = document.getElementById('energy')!;
   private readonly puloBtn = document.getElementById('puloAuto') as HTMLButtonElement;
   private readonly cameraBtn = document.getElementById('cameraAuto') as HTMLButtonElement;
@@ -36,6 +43,8 @@ export class Hud {
   constructor(cb: HudCallbacks) {
     document.getElementById('relevoLimpar')?.addEventListener('click', cb.onApagarRelevo);
     this.qualidadeBtn?.addEventListener('click', cb.onQualidade);
+    this.debugPainelBtn?.addEventListener('click', cb.onPainelDebug);
+    this.debugGpuBtn?.addEventListener('click', cb.onDebugGpu);
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
     this.cameraBtn.addEventListener('click', cb.onCameraAuto);
     this.habilidadesBtn.addEventListener('click', cb.onHabilidades);
@@ -103,6 +112,25 @@ export class Hud {
 
   setFps(v: number): void {
     this.fpsEl.textContent = `${v.toFixed(0)} fps`;
+  }
+
+  /** Fps potencial: quadros que caberiam por segundo sem o teto da tela. */
+  setFpsPotencial(v: number | null): void {
+    if (this.fpsPotencialEl) this.fpsPotencialEl.textContent = `potencial ${v === null ? '—' : Math.round(v)} fps`;
+  }
+
+  setPainelDebug(on: boolean): void {
+    if (!this.debugPainelBtn) return;
+    this.debugPainelBtn.textContent = `PAINEL DEBUG: ${on ? 'ON' : 'OFF'}`;
+    this.debugPainelBtn.classList.toggle('on', on);
+  }
+
+  /** Espera da GPU: o botão só tem efeito com o painel aberto. */
+  setDebugGpu(on: boolean, painelAberto: boolean): void {
+    if (!this.debugGpuBtn) return;
+    this.debugGpuBtn.textContent = `ESPERAR GPU: ${on ? 'ON' : 'OFF'}`;
+    this.debugGpuBtn.classList.toggle('on', on);
+    this.debugGpuBtn.disabled = !painelAberto;
   }
 }
 

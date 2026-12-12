@@ -96,6 +96,7 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       await expect(page.locator('#debug')).toContainText(/calls [1-9]\d*/);
       await expect(page.locator('#relogio')).not.toContainText('--:--');
       await expect(page.locator('#fps')).toContainText(/\d+ fps/);
+      await expect(page.locator('#fpsPotencial')).toContainText(/potencial \d+ fps/);
     });
 
     await test.step('opções abrem pela HUD real', async () => {
@@ -103,6 +104,12 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       await expect(page.locator('#configPanel')).toBeVisible();
       await expect(page.getByRole('button', { name: 'HABILIDADES DE TESTE: OFF', exact: true })).toBeVisible();
       await expect(page.getByRole('slider', { name: 'Acelerador do tempo' })).toBeVisible();
+      // O painel de debug abre e fecha pelas opções, sem mexer no link.
+      await page.getByRole('button', { name: 'PAINEL DEBUG: ON', exact: true }).click();
+      await expect(page.locator('#debug')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'ESPERAR GPU: OFF', exact: true })).toBeDisabled();
+      await page.getByRole('button', { name: 'PAINEL DEBUG: OFF', exact: true }).click();
+      await expect(page.locator('#debug')).toContainText(/calls [1-9]\d*/);
       await page.getByRole('button', { name: 'Opções', exact: true }).click();
       await expect(page.locator('#configPanel')).toBeHidden();
     });

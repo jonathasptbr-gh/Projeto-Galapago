@@ -34,6 +34,7 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
 #lua { font-size: 9px; color: var(--dim); margin-top: 1px; }
 #clima { font-size: 10px; color: #cfe6ff; margin-top: 1px; letter-spacing: 0.02em; }
 #fps { font-size: 9px; color: rgba(220,245,220,0.55); margin-top: 2px; }
+#fpsPotencial { font-size: 8px; color: rgba(220,245,220,0.4); margin-top: 1px; }
 #config {
   position: absolute; right: 5px; top: 5px;
   width: 30px; height: 30px; padding: 0;
@@ -59,17 +60,18 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
 }
 #configPanel button.on { border-color: var(--gold); color: var(--gold); }
 #configPanel button:active { background: rgba(255,224,102,0.18); }
+#configPanel button:disabled { opacity: 0.4; }
 #configPanel #record, #configPanel #copy { text-align: center; color: var(--dim); }
 
-#tempoBox, #relevoBox {
+#tempoBox, #relevoBox, #debugBox {
   display: grid; gap: 3px; margin: 0; padding: 4px 7px 6px;
   border: 1px solid var(--line); border-radius: 8px;
   font-size: 9px; color: var(--dim); letter-spacing: 0.04em;
   min-width: 0;
 }
-#relevoBox button { margin-top: 2px; }
+#relevoBox button, #debugBox button { margin-top: 2px; }
 #relevoInfo { padding: 2px 2px 0; }
-#tempoBox legend, #relevoBox legend {
+#tempoBox legend, #relevoBox legend, #debugBox legend {
   padding: 0 4px; margin-left: 2px;
   font-size: 8px; letter-spacing: 0.18em; color: var(--dim);
 }

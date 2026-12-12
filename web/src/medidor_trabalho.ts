@@ -7,7 +7,9 @@
  * (do início do `loop` ao fim do `render`) e dá o "fps potencial":
  * `1000 / ms médio` — quantos quadros caberiam por segundo sem o teto.
  *
- * Com `sincronizarGpu` (painel `?debug=1&gpu=1`), o `loop` espera a GPU acabar
+ * Registra sempre (custa um `performance.now()` por quadro); o HUD mostra o
+ * potencial embaixo do fps real. Com `sincronizarGpu` (`&gpu=1` ou o botão
+ * ESPERAR GPU, só com o painel de debug aberto), o `loop` espera a GPU acabar
  * antes de parar o relógio (leitura de 1 pixel), então o número inclui o
  * desenho. Essa espera custa: use só para comparar versões, não para jogar.
  */
