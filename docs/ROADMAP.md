@@ -10,6 +10,13 @@
 [conceito](CONCEITO.md)) e sustentar as três camadas narrativas
 ([estudo](ESTUDO-CONCEITO-NARRATIVO.md)).
 
+**Tudo é procedural** (operador, 2026-12-13): o mapa nasce por chunks
+conforme o jogador explora, então todo item de mundo é uma **regra** que se
+repete com variação — mais lagos, rios e regiões diversas aparecem à medida
+que ele avança, seguindo os padrões estabelecidos aqui. Nada é feito para um
+lugar fixo; teste prova a regra (procurando o caso pela regra em várias
+sementes e janelas), não uma coordenada.
+
 **Pedidos no meio do caminho** (operador, 2026-12-13): observação sobre a
 etapa recém-entregue vira **uma rodada de ajuste** dentro dela; desejo novo
 entra no **fim da fila** do bloco, nunca no meio; retoque cosmético vai para
@@ -27,9 +34,8 @@ mexe só na linha do próprio item.
 
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
-| Água (sequencial) | N6 (em andamento) | R5 | outra frente em `água`/hidrografia |
+| Água (sequencial) | fechamento da N6 (em andamento, a partir do branch `claude/n6-rio-no-vale`) | R5 | outra frente em `água`/hidrografia |
 | Beira e flora | R6b + lote L3 (em andamento) | T1 → item 2 → item 3 | outra frente em flora ou na camada da beira |
-| Água: chuva e poças | lote L1 (em andamento) | — | outra frente na simulação das poças |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
 ---
@@ -45,9 +51,11 @@ passa na frente de qualquer item.
 |---|-----|--------------|------|--------|
 | B5 | junco aparece fora d'água, na terra firme (fora da água e da lama); ele precisa de água: só dentro d'água ou na borda | junco (N3b/L2) | L3 | aberto |
 | B6 | plantas rasas que boiam mostram reflexo; rentes à superfície não há espaço para reflexo — remover | nenúfar, agrião, folhas (reflexo da água) | L3 | aberto |
+| B7 | o que boia segue amontoado: o próprio desenho do cartão já é um cacho de folhas coladas, não só a colocação no mapa; pode haver mais plantas, mas visualmente nenhuma colada na outra (print do operador, 2026-12-13) | nenúfar, agrião (atlas do cartão) | L3 | aberto |
+| B8 | o cruzamento dos dois cartões do junco fica marcado: vários "X" bem definidos, a economia escancarada (na grama não se nota); disfarçar pelo desenho ou pela colocação — p.ex. menos hastes por cartão, mais cartões por molho com ângulo e eixo variados, ou o método usual consagrado | junco | L3 | aberto |
 
-**Lotes:** **L1** — poças da chuva (simulação e desenho da água que acumula).
-**L3** — plantas da beira (posição do junco e reflexo do que boia); vai na
+**Lotes:** **L3** — plantas da beira (posição e desenho do junco, desenho e
+reflexo do que boia); vai na
 mesma sessão da R6b, que mexe no mesmo sistema.
 
 ---
@@ -80,7 +88,7 @@ na [análise](conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13).
 | N3b | ~~**Beira de junco: densidade e custo**~~ feito ([guia](guias/agua.md#beira-de-junco-densidade-e-custo-n3b)) | pedido do operador depois da N3 ([conceito](conceito/agua.md#beira-de-junco-densidade-e-custo-observação-2026-12-13)): ciperácea com cores bem diferentes da grama; junco em molhos densos que fecham a área (no raso e na beira, junto da ciperácea), poucas taboas; a borda do rio com pouca correnteza também ganha essa vegetação alta e fina; junco e ciperácea como cartões baratos (como a grama) no lugar das malhas 3D, se a medida confirmar, e o custo da N3 revisto; o nenúfar também vira cartão plano e boia na cheia (pedido no meio da etapa) | N3 |
 | N4 | ~~**Lago pelo relevo e delta na foz**~~ feito ([guia](guias/agua.md#lago-pelo-relevo-e-delta-na-foz-n4)) | a beira do lago segue a curva de nível do terreno (braços nos vales, pontas nos espigões, raso largo no lado manso); a foz vira delta que avança no lago, no lugar da trombeta | N1 |
 | N5 | ~~**Planície: dique e lagoas**~~ feito ([guia](guias/agua.md#planície-dique-e-lagoas-n5)) | junto ao rio lento, dique marginal um pouco mais alto e baixada encharcada atrás; lagoas alongadas e em crescente, paralelas ao rio e ligadas a ele em poucos pontos, no lugar dos dedos perpendiculares da R3; o banhado da R4 segue a mesma lógica | N2, N4 |
-| N6 | **Rio no vale** | o traçado desvia pelo relevo e o vale tem a escala do rio (sem canal cortado no plano); baixada no caminho vira lagoa ou brejo de passagem (sem nível subindo); meandro com onda pela largura e assimétrico; corte fundo só em serra, como garganta (liga à R5) | N2, N5 |
+| N6 | **Rio no vale** | o traçado desvia pelo relevo e o vale tem a escala do rio (sem canal cortado no plano); baixada no caminho vira lagoa ou brejo de passagem (sem nível subindo); meandro com onda pela largura e assimétrico; corte fundo só em serra, como garganta (liga à R5); baixada aberta **aterra a planície aluvial** em vez de ser cortada, para haver mais lagoas e brejos (operador, 2026-12-13) | N2, N5 |
 
 ---
 

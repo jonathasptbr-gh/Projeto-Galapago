@@ -123,6 +123,18 @@ git, não escreve nada e imprime um veredito com o motivo. Limites:
   relatório, resume ao operador, atualiza o roadmap, arquiva a sessão e abre
   a próxima; pergunta de design também passa por ela. O encerramento de
   ciclo abaixo vale só para sessão aberta fora da gerência.
+  **Modelo híbrido** (operador, 2026-12-13): item que escreve código,
+  roda o gate e publica vai em **sessão própria** (máquina, CPU e clone
+  isolados; sobrevive à gerência; o operador pode abrir e intervir). Tarefa
+  leve e só de leitura — investigar a causa provável de um bug para o
+  briefing, conferir CI, revisar relatório contra o código — vai em
+  **agente em segunda plano** da gerência, que não escreve no repositório.
+  Toda sessão de trabalho é filha direta da gerência e não abre outra, para
+  a cadeia de sessões não crescer (o limite observado é de ~8 em
+  sequência). **Rodízio da gerência:** só quando o contexto pesar; a
+  gerência abre a sucessora com o estado no prompt (custa um nível da
+  cadeia, então no máximo 5 ou 6 rodízios assim) ou entrega ao operador uma
+  linha para abrir a nova à mão, o que zera a cadeia.
   **Encerramento de ciclo** (operador, 2026-12-12): na sessão na nuvem, ao
   fechar um item ou ao trocar de tarefa, o agente **primeiro pergunta** ao
   operador se há observações ou ajustes sobre o que foi feito na sessão
