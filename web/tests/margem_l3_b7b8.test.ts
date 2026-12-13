@@ -138,7 +138,8 @@ describe('L3 — B7: o que boia sem folha colada', () => {
   }, 180000);
 
   it('o agrião é um tapete só por planta (o segundo colava os raminhos)', () => {
-    const p = plantas(42, JANELAS[1]).filter((q) => q.tipo === 'agriao');
+    // Procura o agrião pela regra (todas as sementes e janelas), não num recorte fixo.
+    const p = SEMENTES.flatMap((s) => JANELAS.flatMap((j) => plantas(s, j))).filter((q) => q.tipo === 'agriao');
     expect(p.length).toBeGreaterThan(3);
     expect(cartoesDaBeira(p).filter((c) => c.tipo === CARTAO_AGRIAO).length).toBe(p.length);
     expect(CARTAO_FOLHAS).toBe(5);
