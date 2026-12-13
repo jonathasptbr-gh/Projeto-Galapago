@@ -81,7 +81,7 @@ na [análise](conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13).
 ## Rios, margens e pântano
 
 Bloco único aprovado em 2026-12-13: o pântano é uma variação de rio e as
-margens mudam junto. R1–R4 feitas; a R5 e a R6 vêm **depois** do bloco
+margens mudam junto. R1–R4 e R6 feitas; a R5 vem **depois** do bloco
 [margens naturais](#margens-naturais-agora). Tipos de margem no
 [conceito](conceito/agua.md#tipos-de-margem-análise-2026-12-13); o pântano
 que o operador quer, em [mundo](conceito/mundo.md).
@@ -93,7 +93,7 @@ que o operador quer, em [mundo](conceito/mundo.md).
 | R3 | ~~**Várzea / brejo**~~ feito ([guia](guias/agua.md#várzea--brejo-r3)) | baixada perto do lago e do pântano: faixa quase no nível, água em dedos rasos, poças fixas | R1 |
 | R4 | ~~**Pântano completo**~~ feito ([guia](guias/agua.md#pântano-completo-r4)) | banhado mais comum em volta dos lagos, úmido o tempo todo: travessia lenta pela lama e pela água, neblina baixa mais provável em certas horas e climas, bonito no sol | R3 |
 | R5 | **Laje de pedra** | margem e leito de rocha onde o rio tem energia (serra, declive forte), com quedinhas d'água e as gargantas da N6 | N2, N6 |
-| R6 | **Resto da F3 e beira de mata** | agrião e o que a N3 não cobriu; árvore inclinada, raízes e folhas boiando na beira da floresta; mata de galeria ou arbustos ao longo do rio em campo aberto; troncos caídos na curva de fora | N3 |
+| R6 | ~~**Resto da F3 e beira de mata**~~ feito ([guia](guias/agua.md#beira-de-mata-e-resto-da-f3-r6)) | agrião e o que a N3 não cobriu; árvore inclinada, raízes e folhas boiando na beira da floresta; mata de galeria ou arbustos ao longo do rio em campo aberto; troncos caídos na curva de fora | N3 |
 
 **Fora da fila** (revisão de 2026-12-13): o **terraço** saiu — na escala dos
 rios do jogo lê como degrau; o dique e a baixada da N5 ocupam o lugar. A

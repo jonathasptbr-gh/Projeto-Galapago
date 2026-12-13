@@ -224,8 +224,12 @@ function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number):
  *   mais clara; na coluna 3 uma flor branca de miolo amarelo.
  */
 export const BEIRA_LADO = 128;
-/** Colunas do atlas da beira (junco, ciperácea, nenúfar, nenúfar com flor). */
-export const BEIRA_COLUNAS = 4;
+/**
+ * Colunas do atlas da beira: junco, ciperácea, nenúfar, nenúfar com flor e,
+ * desde a R6, agrião, folhas caídas (planos, vistos de cima), arbusto e
+ * arbusto com flores (em pé).
+ */
+export const BEIRA_COLUNAS = 8;
 export const SEMENTE_BEIRA = 20261213;
 
 export interface TexturaBeira {
@@ -259,7 +263,7 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
         const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
         if (dx * dx + dy * dy > raio * raio) continue;
         // A base escurece (o molho fechado faz sombra em si mesmo).
-        const sombra = col >= 2 ? 1 : 0.55 + 0.45 * Math.min(1, y / (L * 0.55));
+        const sombra = col >= 2 && col <= 5 ? 1 : 0.55 + 0.45 * Math.min(1, y / (L * 0.55));
         const k = (y * largura + col * L + x) * 4;
         dados[k] = Math.round(Math.min(255, cor[0] * sombra));
         dados[k + 1] = Math.round(Math.min(255, cor[1] * sombra));
@@ -379,6 +383,99 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
         disco(3, fx + Math.cos(a) * 3.5, fy + Math.sin(a) * 3.5, 3.6, petala);
       }
       disco(3, fx, fy, 3, miolo);
+    }
+  }
+
+  // --- R6: agrião (coluna 4), visto de cima ----------------------------------
+  // Tapete de folhinhas redondas verde-vivas, umas sobre as outras, de
+  // contorno irregular, e alguns cachinhos de flor branca.
+  const agriaoEscuro = hex('#2f6a2a'), agriaoVivo = hex('#6fb24a'), agriaoClaro = hex('#93c862');
+  const nA = 150 + Math.floor(r() * 30);
+  for (let i = 0; i < nA; i++) {
+    const a = r() * Math.PI * 2;
+    // Contorno lobado: o raio do tapete varia com o ângulo.
+    const lim = 38 + 14 * Math.sin(a * 3 + 1.3) + 8 * Math.sin(a * 5 + 0.4);
+    const d = Math.sqrt(r()) * lim;
+    const cx = 64 + Math.cos(a) * d, cy = 64 + Math.sin(a) * d;
+    const t = r();
+    const cor = t < 0.3 ? misturaCor(agriaoEscuro, agriaoVivo, r()) : misturaCor(agriaoVivo, agriaoClaro, r() * 0.8);
+    disco(4, cx, cy, 4 + r() * 3.5, cor);
+    // Um brilho no meio da folhinha (a luz na folha lisa).
+    if (r() < 0.4) disco(4, cx - 1, cy - 1, 1.4, agriaoClaro);
+  }
+  const branco = hex('#f4f2ea');
+  for (let f = 0; f < 5; f++) {
+    const a = r() * Math.PI * 2, d = r() * 30;
+    const fx = 64 + Math.cos(a) * d, fy = 64 + Math.sin(a) * d;
+    for (let p = 0; p < 6; p++) disco(4, fx + (r() - 0.5) * 7, fy + (r() - 0.5) * 7, 1.6, branco);
+  }
+
+  // --- R6: folhas caídas boiando (coluna 5), vistas de cima ------------------
+  // Folhas soltas de tons de outono e algumas verdes, elípticas com a ponta
+  // fina e a nervura, espalhadas (a água aparece entre elas).
+  const tonsFolha = [hex('#7a4a22'), hex('#a8622a'), hex('#c4923a'), hex('#8a7a34'), hex('#5e6e2e'), hex('#6b3a1e')];
+  const nFo = 9 + Math.floor(r() * 4);
+  for (let f = 0; f < nFo; f++) {
+    const a = r() * Math.PI * 2, d = 8 + Math.sqrt(r()) * 44;
+    const cx = 64 + Math.cos(a) * d, cy = 64 + Math.sin(a) * d;
+    const comp = 11 + r() * 8, larg = comp * (0.38 + 0.15 * r());
+    const rumo = r() * Math.PI;
+    const cs = Math.cos(rumo), sn = Math.sin(rumo);
+    const cor = tonsFolha[Math.floor(r() * tonsFolha.length)];
+    const ner = misturaCor(cor, hex('#e0c890'), 0.35);
+    for (let y = Math.max(0, Math.floor(cy - comp)); y <= Math.min(L - 1, Math.ceil(cy + comp)); y++) {
+      for (let x = Math.max(1, Math.floor(cx - comp)); x <= Math.min(L - 2, Math.ceil(cx + comp)); x++) {
+        const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+        const u = (dx * cs + dy * sn) / comp, v = (-dx * sn + dy * cs) / larg;
+        // Elipse com a ponta fina num lado (a folha afila para a ponta).
+        const afila = u > 0 ? 1 - 0.55 * u : 1;
+        if (u * u + (v / Math.max(0.05, afila)) * (v / Math.max(0.05, afila)) > 1) continue;
+        const c = Math.abs(v) < 0.09 ? ner : cor;
+        const borda = u * u + v * v > 0.7 ? 0.82 : 1;
+        const k = (y * largura + 5 * L + x) * 4;
+        dados[k] = Math.round(c[0] * borda);
+        dados[k + 1] = Math.round(c[1] * borda);
+        dados[k + 2] = Math.round(c[2] * borda);
+        dados[k + 3] = 255;
+      }
+    }
+  }
+
+  // --- R6: arbusto (colunas 6 e 7), de lado ----------------------------------
+  // Moita arredondada: galhos que abrem da base e muitas folhas em disco
+  // dentro de uma copa larga, mais escura embaixo (a sombra do `disco`) e
+  // mais clara no topo; a coluna 7 é mais oliva e tem flores miúdas.
+  const galho = hex('#4a3522');
+  const folhasArb: ReadonlyArray<readonly [Cor, Cor]> = [
+    [hex('#24451f'), hex('#5a8a36')],
+    [hex('#3a5a26'), hex('#86a04a')],
+  ];
+  const florArb = [hex('#efd24a'), hex('#f4efe0')];
+  for (const col of [6, 7]) {
+    const [fBase, fTopo] = folhasArb[col - 6];
+    const nG = 5 + Math.floor(r() * 3);
+    for (let g = 0; g < nG; g++) {
+      const bx = 64 + (r() - 0.5) * 14;
+      const tx = 64 + (g - (nG - 1) / 2) * 16 + (r() - 0.5) * 10;
+      traco(col, [bx, 0], [bx, 30], [tx, 70 + r() * 30], 4.5, 1.5, galho, galho);
+    }
+    const nFa = 260 + Math.floor(r() * 40);
+    for (let i = 0; i < nFa; i++) {
+      // Copa: elipse larga, achatada embaixo (a moita sai de um pé estreito).
+      const a = r() * Math.PI * 2, d = Math.sqrt(r());
+      const cx = 64 + Math.cos(a) * d * 56;
+      const cy = 60 + Math.sin(a) * d * 58;
+      if (cy < 5 + Math.abs(cx - 64) * 0.35) continue;
+      const alto = Math.min(1, cy / (L - 8));
+      disco(col, cx, Math.min(L - 4, cy), 4 + r() * 4, misturaCor(fBase, fTopo, Math.min(1, alto * 0.8 + r() * 0.35)));
+    }
+    if (col === 7) {
+      for (let f = 0; f < 34; f++) {
+        const a = r() * Math.PI * 2, d = Math.sqrt(r());
+        const fx = 64 + Math.cos(a) * d * 50, fy = 70 + Math.sin(a) * d * 46;
+        if (fy < 30) continue;
+        disco(7, fx, Math.min(L - 4, fy), 1.8 + r() * 0.8, florArb[f % 2]);
+      }
     }
   }
   return { dados, largura, altura: L };

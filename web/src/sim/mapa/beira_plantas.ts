@@ -38,8 +38,23 @@
 
 import { hash2, ruidoValor } from './ruido';
 import { aguaEm, margemVivaEm, type BaseRelevo } from './hidrografia';
+import { elevacao, ruidoBordaH, ruidoBordaU, umidade } from './campo';
 
-export type TipoPlantaBeira = 'ciperacea' | 'junco' | 'taboa' | 'nenufar';
+/**
+ * R6 (resto da F3 e beira de mata, 2026-12-13): três tipos novos, todos
+ * cartões da camada `beira` (nenhuma malha nova):
+ *
+ * - **agrião**: tapete plano de folhinhas redondas na água rasa que CORRE
+ *   (riacho e rio de declive médio, rente à margem) e em volta do olho d'água;
+ *   boia no nível como o nenúfar. Nada no meio da correnteza.
+ * - **folhas**: folhas caídas boiando rente à beira do rio e da água parada
+ *   onde a mata chega na água (`mataEm`), rareando no campo.
+ * - **arbusto**: a faixa de arbustos ao longo do rio em CAMPO ABERTO (mata
+ *   ciliar baixa: o rio se vê de longe pela linha de moitas), de 0,9 a
+ *   `ALCANCE_ARBUSTO` u da água, em moitas que se fecham e abrem (colônias),
+ *   fora do barranco, do cascalho, da descida de lama e da serra.
+ */
+export type TipoPlantaBeira = 'ciperacea' | 'junco' | 'taboa' | 'nenufar' | 'agriao' | 'folhas' | 'arbusto';
 
 export interface PlantaBeira {
   tipo: TipoPlantaBeira;
@@ -92,7 +107,67 @@ export const CORRENTE_JUNCO = 0.45;
 /** N3b: a taboa só no miolo das colônias dela (ruído > isto); poucas, entre os juncos. */
 export const TABOA_COLONIA = 0.64;
 
+/** R6, agrião: fundo máximo (u) e faixa de declive da água que corre. */
+export const AGRIAO_FUNDO = 0.18;
+export const AGRIAO_DECLIVE_MIN = 0.006;
+/** R6: fração da correnteza da seção até onde o agrião entra (rente à beira). */
+export const AGRIAO_CORRENTE = 0.5;
+/** R6, folhas boiando: até onde da linha d'água (u) e quanta correnteza aceitam. */
+export const FOLHAS_DA_BEIRA = 1.3;
+export const FOLHAS_CORRENTE = 0.6;
+/** R6: a partir de quanta mata (`mataEm`) a beira é "de mata" (folhas na água). */
+export const MATA_FOLHAS = 0.3;
+/** R6: até quanta mata a beira é "campo aberto" (faixa de arbustos). */
+export const MATA_CAMPO = 0.35;
+/** R6, arbustos: faixa da terra (u da linha d'água) e altura máxima acima da água. */
+export const ARBUSTO_DE = 0.7;
+export const ALCANCE_ARBUSTO = 3.4;
+export const ARBUSTO_ALTURA = 1.6;
+/** Até onde da água os candidatos são lidos (a faixa mais larga, a dos arbustos). */
+const ALCANCE_CANDIDATO = Math.max(ALCANCE_TERRA, ALCANCE_ARBUSTO);
+
 const S_BEIRA = 71933;
+
+function smooth(a: number, b: number, v: number): number {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * R6: quanto o ponto é de MATA pelo clima, 0..1 — o peso da floresta de
+ * `campo.pesosBioma` sem a margem (que cobre toda beira): a umidade e a
+ * altitude com o ruído de borda, sem a serra. A beira de um rio que corta a
+ * floresta dá ~1; a de um rio no campo, ~0.
+ */
+export function mataEm(x: number, z: number, semente: number): number {
+  return climaEm(x, z, semente).mata;
+}
+
+/** Mata e serra (0..1) do ponto, como em `pesosBioma` (sem a água). */
+function climaEm(x: number, z: number, semente: number): { mata: number; serra: number } {
+  const h = elevacao(x, z, semente);
+  const bordaH = h + ruidoBordaH(x, z, semente);
+  const bordaU = umidade(x, z, h, semente) + ruidoBordaU(x, z, semente);
+  const serra = smooth(0.48, 0.64, bordaH);
+  return { mata: (1 - serra) * smooth(0.54, 0.68, bordaU) * smooth(0.7, 0.52, bordaH), serra };
+}
+
+/**
+ * O clima numa grade de 2 u (o ruído de borda tem ~2,6 u): os pontos da
+ * mesma célula dividem a conta. A célula é de mundo, então o valor é o
+ * mesmo em qualquer chunk.
+ */
+const PASSO_CLIMA = 2;
+function climaNaGrade(memo: Map<number, { mata: number; serra: number }>, x: number, z: number, semente: number) {
+  const gi = Math.floor(x / PASSO_CLIMA), gk = Math.floor(z / PASSO_CLIMA);
+  const chave = gi * 1048576 + gk;
+  let c = memo.get(chave);
+  if (!c) {
+    c = climaEm((gi + 0.5) * PASSO_CLIMA, (gk + 0.5) * PASSO_CLIMA, semente);
+    memo.set(chave, c);
+  }
+  return c;
+}
 
 function rampa(a: number, b: number, v: number): number {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
@@ -123,12 +198,13 @@ export function plantasDaBeira(
   const s = (S_BEIRA + semente) | 0;
   const i0 = Math.floor(x0 / PASSO_BEIRA), i1 = Math.ceil(x1 / PASSO_BEIRA);
   const k0 = Math.floor(z0 / PASSO_BEIRA), k1 = Math.ceil(z1 / PASSO_BEIRA);
+  const clima = new Map<number, { mata: number; serra: number }>();
   for (let i = i0; i < i1; i++) {
     for (let k = k0; k < k1; k++) {
       const x = (i + 0.15 + 0.7 * hash2(i, k, s)) * PASSO_BEIRA;
       const z = (k + 0.15 + 0.7 * hash2(i, k, s + 1)) * PASSO_BEIRA;
       if (x < x0 || x >= x1 || z < z0 || z >= z1) continue;
-      const p = plantaNoPonto(x, z, i, k, s, semente, base);
+      const p = plantaNoPonto(x, z, i, k, s, semente, base, clima);
       if (p) out.push(p);
     }
   }
@@ -137,9 +213,10 @@ export function plantasDaBeira(
 
 function plantaNoPonto(
   x: number, z: number, i: number, k: number, s: number, semente: number, base: BaseRelevo,
+  clima: Map<number, { mata: number; serra: number }>,
 ): PlantaBeira | null {
   const { chao, agua, borda } = aguaEm(x, z, semente, base);
-  if (!(borda > -ALCANCE_TERRA)) return null;
+  if (!(borda > -ALCANCE_CANDIDATO)) return null;
   const sorte = hash2(i, k, s + 2);
   const giro = hash2(i, k, s + 3) * Math.PI * 2;
   const tam = hash2(i, k, s + 4);
@@ -149,10 +226,28 @@ function plantaNoPonto(
   const colNenufar = ruidoValor(x / 6, z / 6, s + 6);
   const colBeira = ruidoValor(x / 4, z / 4, s + 7);
   const mv = margemVivaEm(x, z, semente, base);
-  if (mv.nascente > 0.35) return null;
+  // R6: o olho d'água ganha agrião no raso em volta (a água que brota corre
+  // limpa); a terra dele tem as plantas dele (A8b).
+  if (mv.nascente > 0.35) {
+    if (!agua || borda <= 0) return null;
+    const fundo = agua.nivel - chao;
+    if (fundo <= 0.005 || fundo > AGRIAO_FUNDO) return null;
+    if (sorte >= 0.7 * rampa(0.3, 0.5, ruidoValor(x / 3, z / 3, s + 9))) return null;
+    return { tipo: 'agriao', x, z, escala: 0.8 + 0.4 * tam, giro, naAgua: true, nivel: agua.nivel };
+  }
   if (agua && borda > 0) {
     const fundo = agua.nivel - chao;
     if (fundo <= 0.005) return null;
+    // R6: o que sobra da água rente à beira de mata: folhas boiando.
+    const folhas = (): PlantaBeira | null => {
+      if (borda > FOLHAS_DA_BEIRA || (agua.corrente ?? 1) > FOLHAS_CORRENTE) return null;
+      const mata = climaNaGrade(clima, x, z, semente).mata;
+      if (mata < MATA_FOLHAS) return null;
+      const p = 0.55 * rampa(MATA_FOLHAS, 0.75, mata) * rampa(0.3, 0.55, ruidoValor(x / 3.5, z / 3.5, s + 10)) *
+        (1 - rampa(FOLHAS_DA_BEIRA * 0.6, FOLHAS_DA_BEIRA, borda));
+      if (hash2(i, k, s + 11) >= p) return null;
+      return { tipo: 'folhas', x, z, escala: 0.75 + 0.5 * tam, giro, naAgua: true, nivel: agua.nivel };
+    };
     const parada = aguaParada(agua);
     // Nenúfar: lago, poça funda e remanso; colônia no ruído.
     const noRemanso = !parada && remanso(agua, mv.curva);
@@ -165,32 +260,58 @@ function plantaNoPonto(
         return { tipo: 'nenufar', x, z, escala: 0.8 + 0.45 * tam, giro, naAgua: true, nivel: agua.nivel };
       }
     }
+    // R6: agrião na água rasa que corre (riacho, rio de declive médio), rente
+    // à beira, em colônias; mistura com o junco na beira mansa.
+    if (!parada && agua.tipo === 'rio' && fundo <= AGRIAO_FUNDO && agua.declive >= AGRIAO_DECLIVE_MIN &&
+      (agua.corrente ?? 1) <= AGRIAO_CORRENTE && (agua.turvo ?? 0) < 0.3) {
+      const col = rampa(0.42, 0.6, ruidoValor(x / 3, z / 3, s + 9));
+      const p = 0.8 * col * (1 - rampa(AGRIAO_CORRENTE * 0.6, AGRIAO_CORRENTE, agua.corrente ?? 1));
+      if (hash2(i, k, s + 12) < p) {
+        return { tipo: 'agriao', x, z, escala: 0.8 + 0.4 * tam, giro, naAgua: true, nivel: agua.nivel };
+      }
+    }
     // Junco (e pouca taboa) no raso parado; só junco na beira mansa do rio.
-    if (fundo > RASO_JUNCO) return null;
+    if (fundo > RASO_JUNCO) return folhas();
     const mansa = !parada && beiraMansa(agua);
-    if (!parada && !mansa) return null;
+    if (!parada && !mansa) return folhas();
     const umido = Math.max(mv.banhado, mv.varzea, (agua.poca ?? 0));
     // Molhos densos: na colônia quase todo ponto tem o seu (fecha a área); a
     // colônia do rio é um pouco mais rala que a da água parada.
     const col = mansa ? rampa(0.2, 0.36, colBeira) : rampa(0.08, 0.26, colBeira - 0.12 * umido);
     const p = (0.85 + 0.15 * umido) * col * (1 - 0.5 * rampa(RASO_JUNCO * 0.6, RASO_JUNCO, fundo));
-    if (sorte >= p) return null;
+    if (sorte >= p) return folhas();
     const taboa = !mansa && colTaboa > TABOA_COLONIA - 0.06 * umido && hash2(i, k, s + 8) < 0.45;
     return { tipo: taboa ? 'taboa' : 'junco', x, z, escala: (taboa ? 0.85 : 0.8) + 0.35 * tam, giro, naAgua: true, nivel: agua.nivel };
   }
   // Terra: a beira baixa, fora do barranco, do cascalho e da lama à vista.
   if (!Number.isFinite(mv.nivel)) return null;
   const altura = chao - mv.nivel;
-  if (altura > ALTURA_TERRA || mv.barranco > 0.4 || mv.cascalho > 0.2) return null;
-  if (mv.lama >= 0.45 && altura < 0.14) return null;
   const longe = -borda;
+  if (mv.lama >= 0.45 && altura < 0.14) return null;
+  // R6: atrás da faixa baixa (ou no alto do barranco), a linha de arbustos
+  // do rio no campo aberto.
+  const arbusto = (): PlantaBeira | null => {
+    if (longe < ARBUSTO_DE || altura > ARBUSTO_ALTURA || mv.cascalho > 0.2 || mv.banhado > 0.3) return null;
+    if (mv.barranco > 0.4 && longe < 1.4) return null;
+    const c = climaNaGrade(clima, x, z, semente);
+    if (c.mata > MATA_CAMPO || c.serra > 0.5) return null;
+    const campo = (1 - rampa(0.1, MATA_CAMPO, c.mata)) * (1 - rampa(0.2, 0.5, c.serra));
+    // Moitas que se fecham e abrem ao longo do rio (colônia de ~5 u), mais
+    // densas no meio da faixa.
+    const col = rampa(0.26, 0.42, ruidoValor(x / 5, z / 5, s + 13));
+    const faixa = rampa(ARBUSTO_DE, 1.5, longe) * (1 - rampa(ALCANCE_ARBUSTO - 1, ALCANCE_ARBUSTO, longe));
+    const p = 0.9 * campo * col * faixa;
+    if (hash2(i, k, s + 14) >= p) return null;
+    return { tipo: 'arbusto', x, z, escala: 0.8 + 0.45 * tam, giro, naAgua: false, nivel: Number.NaN };
+  };
+  if (longe > ALCANCE_TERRA || altura > ALTURA_TERRA || mv.barranco > 0.4 || mv.cascalho > 0.2) return arbusto();
   const umido = Math.max(mv.banhado, mv.varzea);
   // Mais perto da água e mais baixo = mais planta; a colônia alterna com o capim.
   const perto = 1 - rampa(0.6, ALCANCE_TERRA, longe);
   const baixo = 1 - rampa(ALTURA_TERRA * 0.5, ALTURA_TERRA, altura);
   const col = rampa(0.05, 0.22, colBeira);
   const p = (0.9 + 0.1 * umido) * perto * baixo * col;
-  if (sorte >= p) return null;
+  if (sorte >= p) return arbusto();
   // Junco rente à água (e na várzea e no banhado), ciperácea atrás dele; taboa
   // só no chão encharcado do banhado, rente à água, no miolo da colônia.
   const h = hash2(i, k, s + 8);
@@ -212,6 +333,32 @@ export const NENUFAR_LADO: readonly [number, number] = [0.8, 1.1];
 export const NENUFAR_COM_FLOR = 0.3;
 /** Quanto o nenúfar boia acima do nível fixo (a lâmina desenhada fica ~1 cm acima e ondula). */
 export const NENUFAR_BOIA = 0.04;
+/**
+ * R6: agrião (tapete plano que boia), folhas caídas (planas, boiando) e os
+ * arbustos da beira do campo (cartão cruzado em pé; um com flores miúdas).
+ * Planos: tipos 2 a 5 (`cartaoPlano`); em pé: 0, 1, 6 e 7.
+ */
+export const CARTAO_AGRIAO = 4;
+export const CARTAO_FOLHAS = 5;
+export const CARTAO_ARBUSTO = 6;
+export const CARTAO_ARBUSTO_FLOR = 7;
+/** O cartão deita no nível da água (nenúfar, agrião, folhas)? */
+export function cartaoPlano(tipo: number): boolean {
+  return tipo >= CARTAO_NENUFAR && tipo <= CARTAO_FOLHAS;
+}
+/** Lado do tapete de agrião e da mancha de folhas (u, × escala). */
+export const AGRIAO_LADO: readonly [number, number] = [0.6, 0.9];
+export const FOLHAS_LADO: readonly [number, number] = [0.5, 0.8];
+/** Arbusto: cartões por moita, largura e altura (u, × escala); a fração com flor. */
+export const ARBUSTO_CARTOES: readonly [number, number] = [1, 2];
+export const ARBUSTO_LARGURA: readonly [number, number] = [1.15, 1.55];
+/** Passa do capim alto da beira (×2,2 rente à água, CB2) e cabe na esfera do balde (1,8 u). */
+export const ARBUSTO_ALTURA_CARTAO: readonly [number, number] = [1.0, 1.4];
+export const ARBUSTO_COM_FLOR = 0.3;
+/** Lado da copa deitada do arbusto (× a largura do cartão do miolo). */
+export const ARBUSTO_COPA = 0.85;
+/** Altura do agrião e das folhas acima do nível (abaixo do nenúfar, que cobre se encostar). */
+export const AGRIAO_BOIA = 0.035;
 
 /** Um cartão cruzado de um molho de junco ou ciperácea (a camada `beira` da grama). */
 export interface CartaoBeira {
@@ -226,6 +373,12 @@ export interface CartaoBeira {
   tom: number;
   /** Nenúfar: o nível da água onde ele boia (`NaN` nos que fincam no chão). */
   nivel: number;
+  /**
+   * R6: copa do arbusto — o cartão deita a esta altura (u) acima do chão,
+   * com o desenho do arbusto visto de cima (a câmera alta vê a moita pelo
+   * topo; os cartões em pé sozinhos liam como um X fino).
+   */
+  tampa?: number;
 }
 
 /** Raio do molho (u, × escala): os molhos vizinhos a `PASSO_BEIRA` se fecham. */
@@ -260,6 +413,53 @@ export function cartoesDaBeira(plantas: readonly PlantaBeira[]): CartaoBeira[] {
         // Um pouco de altura sorteada: dois nenúfares que se tocam não piscam.
         nivel: p.nivel + NENUFAR_BOIA + 0.008 * tom,
       });
+      continue;
+    }
+    if (p.tipo === 'agriao' || p.tipo === 'folhas') {
+      // Um tapete (ou mancha de folhas) por ponto e, no agrião, um segundo
+      // menor ao lado: o contorno do tapete não repete o quadrado.
+      const agriao = p.tipo === 'agriao';
+      const [l0, l1] = agriao ? AGRIAO_LADO : FOLHAS_LADO;
+      const n = agriao ? 2 : 1;
+      for (let j = 0; j < n; j++) {
+        const a = hash2(qx + j * 29, qz, S_MOLHO + 8) * Math.PI * 2;
+        const r = j === 0 ? 0 : 0.18 * p.escala;
+        const tom = hash2(qx + j, qz, S_MOLHO + 5);
+        out.push({
+          x: p.x + Math.cos(a) * r,
+          z: p.z + Math.sin(a) * r,
+          giro: p.giro + j * 2.1,
+          largura: (l0 + (l1 - l0) * hash2(qx, qz + j * 3, S_MOLHO + 6)) * p.escala * (j === 0 ? 1 : 0.7),
+          altura: 1,
+          tipo: agriao ? CARTAO_AGRIAO : CARTAO_FOLHAS,
+          tom,
+          nivel: p.nivel + AGRIAO_BOIA + 0.006 * tom + 0.002 * j,
+        });
+      }
+      continue;
+    }
+    if (p.tipo === 'arbusto') {
+      const n = ARBUSTO_CARTOES[0] + Math.floor(hash2(qx, qz, S_MOLHO + 9) * (ARBUSTO_CARTOES[1] - ARBUSTO_CARTOES[0] + 1));
+      const flor = hash2(qx, qz, S_MOLHO + 10) < ARBUSTO_COM_FLOR;
+      const primeiro = out.length;
+      for (let j = 0; j < n; j++) {
+        const a = hash2(qx + j * 23, qz, S_MOLHO + 11) * Math.PI * 2;
+        const r = j === 0 ? 0 : 0.35 * p.escala;
+        out.push({
+          x: p.x + Math.cos(a) * r,
+          z: p.z + Math.sin(a) * r,
+          giro: p.giro + j * 0.8,
+          largura: (ARBUSTO_LARGURA[0] + (ARBUSTO_LARGURA[1] - ARBUSTO_LARGURA[0]) * hash2(qx + j, qz, S_MOLHO + 12)) * p.escala,
+          altura: (ARBUSTO_ALTURA_CARTAO[0] + (ARBUSTO_ALTURA_CARTAO[1] - ARBUSTO_ALTURA_CARTAO[0]) *
+            hash2(qx, qz + j, S_MOLHO + 13)) * p.escala * (j === 0 ? 1 : 0.85),
+          tipo: flor ? CARTAO_ARBUSTO_FLOR : CARTAO_ARBUSTO,
+          tom: hash2(qx - j, qz + j, S_MOLHO + 5),
+          nivel: Number.NaN,
+        });
+      }
+      // A copa: o cartão do miolo, deitado a ~70% da altura, um pouco menor.
+      const m = out[primeiro];
+      out.push({ ...m, giro: m.giro + 0.7, largura: m.largura * ARBUSTO_COPA, altura: 1, tampa: m.altura * 0.7 });
       continue;
     }
     if (p.tipo !== 'junco' && p.tipo !== 'ciperacea') continue;

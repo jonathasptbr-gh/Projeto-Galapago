@@ -64,3 +64,9 @@ o [guia da água](agua.md#rios-orgânicos-hierarquia-e-bordas-a8)).
 
 Frutos F1, arbustos/chão F2 e margem/pântano F3 estão no
 [roadmap](../ROADMAP.md), não no render atual.
+
+Beira de mata (R6): a árvore a até 3 u da água pende 8–24° para ela
+(`ItemFlora.inclina`, `comporInclinado`), com raízes do R2 na frente quando a
+beira é parede, e o tronco caído do asset deita da curva de fora para dentro
+do rio; o agrião, as folhas boiando e os arbustos do campo são cartões da
+grama ([guia da água](agua.md#beira-de-mata-e-resto-da-f3-r6)).

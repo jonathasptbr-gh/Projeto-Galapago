@@ -1549,3 +1549,83 @@ Não verificado: a leitura do delta e da beira no aparelho; em parte dos
 deltas o canal serpenteia dentro do lóbulo e cobre um dos lados (a terra
 fica só no outro); o FPS (o contorno usa a grade da bacia, sem amostrar o
 relevo a mais).
+
+## Beira de mata e resto da F3 (R6)
+
+Última etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano)
+(2026-12-13): o que a [N3](#vegetação-da-beira-n3) não cobriu e a beira de
+mata do [conceito](../conceito/agua.md#tipos-de-margem-análise-2026-12-13).
+Seguiu a lição de custo da [N3b](#beira-de-junco-densidade-e-custo-n3b):
+planta pequena e numerosa é cartão da camada `beira`; malha 3D só para peça
+grande e pouca, e reaproveitada (nenhuma malha nova).
+
+- **Cartões novos** ([beira_plantas](../../web/src/sim/mapa/beira_plantas.ts),
+  `plantasDaBeira` e `cartoesDaBeira`; atlas `texturaBeira` com 8 colunas,
+  1024 × 128; o shader deita os tipos 2 a 5, `cartaoPlano`):
+  - **Agrião** (coluna 4, plano): tapete de folhinhas redondas verde-vivas
+    com cachinhos brancos, boiando a 3,5 cm do nível (sobe com a cheia como
+    o nenúfar), dois tapetes por ponto. Nasce na água rasa que CORRE: rio de
+    `declive` ≥ 0,006, até `AGRIAO_FUNDO` 0,18 u de fundo, rente à beira
+    (`corrente` ≤ 0,5) e fora da água turva; e no raso em volta do olho
+    d'água. Na beira mansa (declive até 0,015) divide as colônias com o
+    junco. Nada no meio da correnteza.
+  - **Folhas boiando** (coluna 5, plana): folhas de outono soltas, até
+    `FOLHAS_DA_BEIRA` 1,3 u da linha d'água (`corrente` ≤ 0,6), onde a
+    mata chega na água: `mataEm` é o peso da floresta de `pesosBioma` sem a
+    margem (umidade e altitude com o ruído de borda), lido numa grade de 2 u.
+  - **Arbustos** (colunas 6 e 7, em pé; 30% com flores miúdas): a faixa de
+    moitas do rio em **campo aberto** (mata ≤ 0,35, fora da serra e do
+    banhado), de 0,7 a `ALCANCE_ARBUSTO` 3,4 u da água e até 1,6 u acima
+    dela (no alto do barranco também, a 1,4 u da borda), em colônias de ~5 u
+    que se fecham e abrem. Escolhido no lugar da mata de galeria de árvores:
+    a margem já é mata ciliar rala (G2) e árvore a mais pesaria. Cada moita
+    tem 1–2 cartões cruzados de 1–1,4 u (× escala) e uma **copa deitada** a
+    70% da altura (`CartaoBeira.tampa`, `instanceColor.b` = 1: o desenho do
+    arbusto sem o pé, deitado, sem a cheia) — de cima, só os cartões em pé
+    liam como um X fino perdido no capim alto da CB2.
+- **Árvore inclinada e raízes** ([beira_mata](../../web/src/sim/mapa/beira_mata.ts),
+  `inclinacaoDaArvore`; `flora_plano`): a árvore da vegetação a até 3 u da
+  linha d'água pende 8–24° para ela (90% rente à água, caindo com a
+  distância; a direção é o gradiente da `borda`). A matriz ganha a
+  inclinação depois do giro (`ItemFlora.inclina`, `comporInclinado`; sem
+  ela a matriz sai igual, bit a bit). Na frente dela, se a beira é parede,
+  duas raízes do R2 (`ancoraDaRaiz`) pendem do barranco.
+- **Troncos caídos na curva de fora** (`troncosNaCurva`): uma célula de 4 u
+  por candidato; o ponto anda até ~0,7 u da linha d'água, na margem de fora
+  (`curva` ≤ −0,3), com rio a 1,5 u à frente; probabilidade 0,7 × a curva ×
+  (0,25 + 0,75 × mata). A malha `Troncos_caidos` do asset deita da beira
+  para dentro do rio (desvio de até ±26°), a ponta descendo até ~12 cm
+  abaixo do nível. Cada tronco cai num chunk só (a varredura tem uma célula
+  de folga).
+
+Custo medido (`prepararJanela(96, 144)` com o resumo da flora, semente 42,
+janela de mata, sobre o lago da [N4](#lago-pelo-relevo-e-delta-na-foz-n4)):
+triângulos da flora 795 214 → 796 102, grupos de instância 393 → 393; camada
+`beira` 3 111 → 3 240 cartões, 14 → 16 malhas (uma por chunk); `floraMs`
+dentro do ruído (~100–200 ms). (Antes da N4: 793 077 → 793 965 e 2 562 →
+2 694.) Nas capturas: o campo do
+`--lobo 184,122` 766 mil → 770 mil triângulos e 216 → 220 draw calls; o rio
+do `--lobo 160,146` 663 → 665 mil e 296 → 299; a mata do `--lobo 131,190`
+igual (618 mil, 361).
+
+Testes: `margem_r6.test.ts` (onde nasce cada coisa: agrião só na água rasa
+que corre, nada no meio da correnteza; folhas só rente à beira de mata;
+arbustos só no campo aberto, fora da água; cartões planos no nível e copa do
+arbusto; árvore inclinada para a água; troncos na curva de fora com o rio à
+frente e o mesmo recorte por chunk; custo). Semente 42, janelas de 80 u da
+mata (131,190) e do campo (184,122): 40 agriões, folhas 48 × 2, arbustos
+129 no campo × 18 na mata, 4 troncos caídos na mata. `margem_n3` e
+`margem_n3b` contam só as plantas delas (a N3 muda pouco: ~557 juncos na
+água em vez de ~565, o agrião toma umas colônias da beira mansa).
+
+Capturas por software (semente 42) antes/depois: `--lobo 184,122` (riacho
+no campo: moitas redondas dos dois lados e um tronco caído atravessando),
+`--lobo 160,146` (tronco caído entrando do lado de fora da curva, moitas na
+margem do campo), `--lobo 154,167` (árvore pendendo sobre o rio e troncos
+na curva), `--lobo 137,195 --zoom 0.45` (tronco atravessando o rio,
+folhas de outono boiando rente à beira da mata), `--lobo 131,190`,
+`--lobo 141,203`, `--lobo 232,242` e `--na-agua` (quase iguais: no lago e
+na mata densa a R6 só soma folhas). Não verificado: o FPS no aparelho; se o
+agrião e as folhas leem no celular na escala padrão (pequenos); a copa do
+arbusto no gelo e na neve (seca para a palha como o junco); como a
+criatura trata o tronco caído na água (passa por ele ou esbarra).

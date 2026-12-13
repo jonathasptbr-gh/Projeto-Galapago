@@ -436,10 +436,12 @@ export function instanciarGrama(
   for (let i = 0; i < beira.length; i++) {
     const b = beira[i];
     // O nenúfar boia no nível dele (o cartão plano: altura 1, o shader deita).
-    const y = Number.isFinite(b.nivel) ? b.nivel : plantarEm(b.x, b.z);
+    // R6: a copa do arbusto deita na altura `tampa` acima do chão.
+    const y = Number.isFinite(b.nivel) ? b.nivel : plantarEm(b.x, b.z) + (b.tampa ?? 0);
     compor(matrizesBeira, i, b.x, y, b.z, b.giro, b.largura, b.altura, b.largura);
     tonsBeira[i * 3] = b.tipo;
     tonsBeira[i * 3 + 1] = b.tom;
+    tonsBeira[i * 3 + 2] = b.tampa ? 1 : 0;
   }
 
   // --- baldes de desenho ----------------------------------------------------

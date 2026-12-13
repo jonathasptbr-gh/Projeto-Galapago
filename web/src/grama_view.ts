@@ -3,7 +3,7 @@ import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import type { EstadoClima } from './sim/clima';
 import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from './estilo_chao';
-import { texturaBeira, texturaCartaoPintada } from './grama_textura';
+import { BEIRA_COLUNAS, texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { ALTURA, LARGURA } from './sim/natureza';
 import {
@@ -416,7 +416,8 @@ varying vec3 vNormalCima;
  * `vMapUv` (o `uv_vertex` já rodou). O vento verga o topo (`uv.y²`) na
  * direção do vento, com um vaivém por instância.
  *
- * NENÚFAR (tipo ≥ 2): o mesmo cartão cruzado, deitado — o quadrado em x vira
+ * PLANOS (tipos 2 a 5: nenúfar, agrião e folhas da R6; e a copa do arbusto,
+ * `instanceColor.b` = 1, que não sobe com a cheia): o mesmo cartão cruzado, deitado — o quadrado em x vira
  * o plano xz (o `uv.y` vai para o z) e o quadrado em z colapsa num ponto
  * (2 triângulos degenerados, que a GPU descarta). Sem vento; sobe com a cheia
  * (`uBeiraCheia` = `Agua.sobeCheia`, a mesma subida de todo rio e lago fixo:
@@ -425,15 +426,19 @@ varying vec3 vNormalCima;
  */
 const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
       float beiraCol = 0.0;
+      float beiraTampa = 0.0;
       vBeiraTom = 0.5;
       #ifdef USE_INSTANCING_COLOR
         beiraCol = instanceColor.r;
         vBeiraTom = instanceColor.g;
+        beiraTampa = instanceColor.b;
       #endif
       #ifdef USE_MAP
-        vMapUv.x = (vMapUv.x + beiraCol) * 0.25;
+        vMapUv.x = (vMapUv.x + beiraCol) * ${(1 / BEIRA_COLUNAS).toFixed(6)};
+        // A copa do arbusto: o desenho sem o pé (os galhos da base).
+        vMapUv.y = mix(vMapUv.y, 0.22 + 0.78 * vMapUv.y, step(0.5, beiraTampa));
       #endif
-      float beiraPlano = step(1.5, beiraCol);
+      float beiraPlano = max(step(1.5, beiraCol) * step(beiraCol, 5.5), step(0.5, beiraTampa));
       vBeiraY = uv.y;
       vec3 beiraBase = vec3(0.0);
       mat3 beiraRot = mat3(1.0);
@@ -448,7 +453,7 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
       float beiraOnda = 0.6 + 0.4 * sin(uVentoTime * 1.3 + beiraBase.x * 0.5 + beiraBase.z * 0.37);
       if (beiraPlano > 0.5) {
         transformed = abs(position.x) < 0.01 ? vec3(0.0) : vec3(position.x, 0.0, 0.5 - position.y);
-        transformed.y += uBeiraCheia + 0.004 * sin(uVentoTime * 0.8 + beiraBase.x * 0.9 + beiraBase.z * 0.6);
+        transformed.y += (1.0 - step(0.5, beiraTampa)) * (uBeiraCheia + 0.004 * sin(uVentoTime * 0.8 + beiraBase.x * 0.9 + beiraBase.z * 0.6));
       } else {
         transformed.xz += beiraDir * (uCartaoVento * 0.7 * beiraForca * beiraOnda * uv.y * uv.y);
       }

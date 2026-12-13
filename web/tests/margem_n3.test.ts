@@ -29,10 +29,12 @@ const S = 42;
 const AREAS: [number, number][] = [[131, 190], [141, 203], [182, 218]];
 const RAIO = 40;
 
+const N3 = new Set(['junco', 'ciperacea', 'taboa', 'nenufar']);
 const cache = new Map<string, PlantaBeira[]>();
 function plantas(cx: number, cz: number): PlantaBeira[] {
   const k = `${cx},${cz}`;
-  if (!cache.has(k)) cache.set(k, plantasDaBeiraDoRelevo(cx - RAIO, cz - RAIO, cx + RAIO, cz + RAIO, S));
+  // Só as plantas da N3 (agrião, folhas e arbusto são da R6: `margem_r6`).
+  if (!cache.has(k)) cache.set(k, plantasDaBeiraDoRelevo(cx - RAIO, cz - RAIO, cx + RAIO, cz + RAIO, S).filter((p) => N3.has(p.tipo)));
   return cache.get(k)!;
 }
 
@@ -123,11 +125,11 @@ describe('N3 — vegetação da beira', () => {
     const [cx, cz] = AREAS[0];
     const janela = plantas(cx, cz);
     const x0 = 128, z0 = 176, x1 = 144, z1 = 192;
-    const chunk = plantasDaBeiraDoRelevo(x0, z0, x1, z1, S);
+    const chunk = plantasDaBeiraDoRelevo(x0, z0, x1, z1, S).filter((p) => N3.has(p.tipo));
     const daJanela = janela.filter((p) => p.x >= x0 && p.x < x1 && p.z >= z0 && p.z < z1);
     expect(chunk.length).toBeGreaterThan(0);
     expect(chunk).toEqual(daJanela);
-    expect(plantasDaBeiraDoRelevo(x0, z0, x1, z1, S)).toEqual(chunk);
+    expect(plantasDaBeiraDoRelevo(x0, z0, x1, z1, S).filter((p) => N3.has(p.tipo))).toEqual(chunk);
   }, 60000);
 
   it('longe da água não nasce nada', () => {

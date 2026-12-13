@@ -1,0 +1,226 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import {
+  AGRIAO_BOIA,
+  AGRIAO_CORRENTE,
+  AGRIAO_FUNDO,
+  ALCANCE_ARBUSTO,
+  ARBUSTO_DE,
+  CARTAO_AGRIAO,
+  CARTAO_ARBUSTO,
+  CARTAO_ARBUSTO_FLOR,
+  CARTAO_FOLHAS,
+  FOLHAS_CORRENTE,
+  FOLHAS_DA_BEIRA,
+  MATA_CAMPO,
+  MATA_FOLHAS,
+  cartaoPlano,
+  cartoesDaBeira,
+  mataEm,
+  type PlantaBeira,
+} from '../src/sim/mapa/beira_plantas';
+import {
+  INCLINA_ALCANCE,
+  INCLINA_MAX,
+  INCLINA_MIN,
+  TRONCO_CURVA,
+  inclinacaoDaArvore,
+  troncosNaCurva,
+  type BordaEm,
+} from '../src/sim/mapa/beira_mata';
+import { aguaComBordaEm, alturaProcedural, margemVivaDoRelevo, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
+import { comporGiroY, comporInclinado, resumoDaFlora } from '../src/sim/flora_plano';
+import { prepararJanela } from '../src/sim/mapa/preparo';
+import { comRaizes } from '../src/flora_detalhada';
+
+/**
+ * R6 — resto da F3 e beira de mata. Semente 42: a mata das capturas
+ * (`--lobo 131,190`, rio que corta a floresta) e o campo do `--lobo 184,122`
+ * (riacho em campo aberto).
+ */
+const S = 42;
+const RAIO = 40;
+const MATA: [number, number] = [131, 190];
+const CAMPO: [number, number] = [184, 122];
+const cache = new Map<string, PlantaBeira[]>();
+function plantas([cx, cz]: [number, number]): PlantaBeira[] {
+  const k = `${cx},${cz}`;
+  if (!cache.has(k)) cache.set(k, plantasDaBeiraDoRelevo(cx - RAIO, cz - RAIO, cx + RAIO, cz + RAIO, S));
+  return cache.get(k)!;
+}
+const bordaEm: BordaEm = (x, z) => aguaComBordaEm(x, z, S);
+const conta = (lista: PlantaBeira[], tipo: string): number => lista.filter((p) => p.tipo === tipo).length;
+
+describe('R6 — beira de mata e resto da F3', () => {
+  it('agrião: na água rasa que corre, rente à beira (ou no olho d’água); nada no meio da correnteza', () => {
+    let n = 0;
+    for (const area of [MATA, CAMPO]) {
+      for (const p of plantas(area)) {
+        if (p.tipo !== 'agriao') continue;
+        n++;
+        const { agua, borda } = aguaComBordaEm(p.x, p.z, S);
+        expect(p.naAgua).toBe(true);
+        expect(agua).not.toBeNull();
+        expect(borda).toBeGreaterThan(0);
+        expect(p.nivel).toBe(agua!.nivel);
+        const mv = margemVivaDoRelevo(p.x, p.z, S);
+        if (mv.nascente > 0.35) continue;
+        expect(agua!.tipo).toBe('rio');
+        expect(agua!.corrente ?? 1).toBeLessThanOrEqual(AGRIAO_CORRENTE);
+        expect(agua!.nivel - alturaProcedural(p.x, p.z, S, 'jogo')).toBeLessThanOrEqual(AGRIAO_FUNDO + 1e-6);
+      }
+    }
+    process.stdout.write(`R6 agrião (2 janelas de 80 u): ${n}\n`);
+    expect(n).toBeGreaterThan(20);
+  }, 120000);
+
+  it('folhas boiando: rente à beira da água onde a mata chega, quase nada no campo', () => {
+    const mata = plantas(MATA), campo = plantas(CAMPO);
+    for (const p of [...mata, ...campo]) {
+      if (p.tipo !== 'folhas') continue;
+      const { agua, borda } = aguaComBordaEm(p.x, p.z, S);
+      expect(p.naAgua).toBe(true);
+      expect(borda).toBeGreaterThan(0);
+      expect(borda).toBeLessThanOrEqual(FOLHAS_DA_BEIRA);
+      expect(agua!.corrente ?? 1).toBeLessThanOrEqual(FOLHAS_CORRENTE);
+      // A grade do clima é de 2 u: o ponto tem mata perto.
+      expect(mataEm(Math.floor(p.x / 2) * 2 + 1, Math.floor(p.z / 2) * 2 + 1, S)).toBeGreaterThanOrEqual(MATA_FOLHAS);
+    }
+    const nm = conta(mata, 'folhas'), nc = conta(campo, 'folhas');
+    process.stdout.write(`R6 folhas boiando: mata ${nm}, campo ${nc}\n`);
+    expect(nm).toBeGreaterThan(30);
+    expect(nm).toBeGreaterThan(5 * nc);
+  }, 120000);
+
+  it('arbustos: uma faixa ao longo do rio no campo aberto, fora da água e longe da mata', () => {
+    const mata = plantas(MATA), campo = plantas(CAMPO);
+    for (const p of [...mata, ...campo]) {
+      if (p.tipo !== 'arbusto') continue;
+      const { agua, borda } = aguaComBordaEm(p.x, p.z, S);
+      expect(agua).toBeNull();
+      expect(-borda).toBeGreaterThanOrEqual(ARBUSTO_DE);
+      expect(-borda).toBeLessThanOrEqual(ALCANCE_ARBUSTO);
+      expect(mataEm(Math.floor(p.x / 2) * 2 + 1, Math.floor(p.z / 2) * 2 + 1, S)).toBeLessThanOrEqual(MATA_CAMPO);
+      const mv = margemVivaDoRelevo(p.x, p.z, S);
+      expect(mv.cascalho).toBeLessThanOrEqual(0.2);
+    }
+    const nm = conta(mata, 'arbusto'), nc = conta(campo, 'arbusto');
+    process.stdout.write(`R6 arbustos: campo ${nc}, mata ${nm}\n`);
+    expect(nc).toBeGreaterThan(80);
+    expect(nc).toBeGreaterThan(4 * nm);
+  }, 120000);
+
+  it('os cartões: agrião e folhas planos no nível, arbusto em pé com a copa deitada', () => {
+    const lista = [...plantas(MATA), ...plantas(CAMPO)].filter((p) => ['agriao', 'folhas', 'arbusto'].includes(p.tipo));
+    const cartoes = cartoesDaBeira(lista);
+    const arbustos = lista.filter((p) => p.tipo === 'arbusto').length;
+    let copas = 0;
+    for (const c of cartoes) {
+      if (c.tipo === CARTAO_AGRIAO || c.tipo === CARTAO_FOLHAS) {
+        expect(cartaoPlano(c.tipo)).toBe(true);
+        const agua = aguaComBordaEm(c.x, c.z, S).agua;
+        // O segundo tapete do agrião pode passar da linha d'água (fica no nível do ponto).
+        // (o rio desce ~1 cm entre o ponto e o tapete do lado).
+        if (agua) expect(c.nivel - agua.nivel).toBeGreaterThanOrEqual(AGRIAO_BOIA - 0.02);
+        expect(c.nivel).toBeGreaterThan(-1e9);
+        expect(c.altura).toBe(1);
+      } else {
+        expect([CARTAO_ARBUSTO, CARTAO_ARBUSTO_FLOR]).toContain(c.tipo);
+        expect(cartaoPlano(c.tipo)).toBe(false);
+        expect(Number.isNaN(c.nivel)).toBe(true);
+        if (c.tampa) {
+          copas++;
+          expect(c.tampa + 0.01).toBeLessThan(1.8);
+        } else {
+          expect(c.altura).toBeGreaterThan(0.65);
+          // Cabe na esfera do balde da grama (`ALTURA_MAX_INSTANCIA` 1,8).
+          expect(c.altura).toBeLessThanOrEqual(1.8);
+        }
+      }
+    }
+    expect(copas).toBe(arbustos);
+    expect(cartoesDaBeira(lista)).toEqual(cartoes);
+  }, 60000);
+
+  it('árvore inclinada: só rente à água, pendendo para ela, 8–24°', () => {
+    let n = 0, paraAgua = 0;
+    for (let x = MATA[0] - RAIO; x < MATA[0] + RAIO; x += 0.9) {
+      for (let z = MATA[1] - RAIO; z < MATA[1] + RAIO; z += 0.9) {
+        const inc = inclinacaoDaArvore(bordaEm, x, z);
+        if (!inc) continue;
+        n++;
+        const { agua, borda } = bordaEm(x, z);
+        expect(agua).toBeNull();
+        expect(-borda).toBeLessThanOrEqual(INCLINA_ALCANCE);
+        expect(inc.angulo).toBeGreaterThanOrEqual(INCLINA_MIN);
+        expect(inc.angulo).toBeLessThanOrEqual(INCLINA_MAX);
+        // Para a água: um passo na direção chega mais perto da linha d'água.
+        if (bordaEm(x + inc.dx * 0.5, z + inc.dz * 0.5).borda > borda) paraAgua++;
+      }
+    }
+    expect(n).toBeGreaterThan(50);
+    // Quase todas: o contorno do lago (N4) tem quinas em que o gradiente da
+    // borda não é monótono a 0,5 u.
+    expect(paraAgua / n).toBeGreaterThan(0.95);
+    // A matriz: sem inclinação é a do giro, bit a bit; com ela o +Y pende para (dx, dz).
+    const a = new Float32Array(16), b = new Float32Array(16);
+    comporGiroY(a, 0, 1, 2, 3, 0.7, 1.1, 1.2, 1.3);
+    comporInclinado(b, 0, 1, 2, 3, 0.7, 0, 0.6, 0.8, 1.1, 1.2, 1.3);
+    for (let i = 0; i < 16; i++) expect(b[i]).toBeCloseTo(a[i], 6);
+    comporInclinado(b, 0, 0, 0, 0, 0.7, 0.3, 0.6, 0.8, 1, 1, 1);
+    expect(b[4]).toBeCloseTo(0.6 * Math.sin(0.3), 5);
+    expect(b[5]).toBeCloseTo(Math.cos(0.3), 5);
+    expect(b[6]).toBeCloseTo(0.8 * Math.sin(0.3), 5);
+  }, 120000);
+
+  it('troncos caídos: na curva de fora, da beira para dentro do rio; o recorte por chunk é o mesmo', () => {
+    const chao = (x: number, z: number): number => alturaProcedural(x, z, S, 'jogo');
+    const curva = (x: number, z: number) => margemVivaDoRelevo(x, z, S);
+    const [cx, cz] = MATA;
+    const x0 = cx - RAIO, z0 = cz - RAIO, x1 = cx + RAIO, z1 = cz + RAIO;
+    const todos = troncosNaCurva(x0, z0, x1, z1, S, bordaEm, curva, chao);
+    for (const t of todos) {
+      const { agua, borda } = bordaEm(t.x, t.z);
+      expect(agua).toBeNull();
+      expect(-borda).toBeLessThanOrEqual(1.2);
+      expect(curva(t.x, t.z).curva).toBeLessThanOrEqual(-TRONCO_CURVA);
+      // O tronco (a malha deita ~3,7 u em +X) entra no rio: a 1,5 u da raiz já é rio.
+      const ponta = bordaEm(t.x + t.dx * 1.5, t.z + t.dz * 1.5).agua;
+      expect(ponta?.tipo).toBe('rio');
+    }
+    // Quatro chunks somam a janela (cada tronco num chunk só).
+    const mx = cx, mz = cz;
+    const partes = [
+      troncosNaCurva(x0, z0, mx, mz, S, bordaEm, curva, chao),
+      troncosNaCurva(mx, z0, x1, mz, S, bordaEm, curva, chao),
+      troncosNaCurva(x0, mz, mx, z1, S, bordaEm, curva, chao),
+      troncosNaCurva(mx, mz, x1, z1, S, bordaEm, curva, chao),
+    ].flat();
+    const chave = (t: { x: number; z: number }): string => `${t.x.toFixed(4)},${t.z.toFixed(4)}`;
+    expect(partes.map(chave).sort()).toEqual(todos.map(chave).sort());
+    process.stdout.write(`R6 troncos caídos na curva de fora (janela de 80 u, mata): ${todos.length}\n`);
+    expect(todos.length).toBeGreaterThanOrEqual(3);
+  }, 120000);
+
+  it('custo: poucos triângulos e grupos a mais na flora; a beira continua uma malha por chunk', () => {
+    const asset = comRaizes(JSON.parse(readFileSync('public/data/flora.json', 'utf8')));
+    const d = prepararJanela(96, 144, S, undefined, [], undefined, resumoDaFlora(asset as never));
+    let tri = 0, grupos = 0;
+    for (const f of d.floras!) {
+      tri += f.flora.triangulos;
+      grupos += f.flora.grupos.length;
+    }
+    let beira = 0, chunksBeira = 0;
+    for (const { lote } of d.gramaChunks) {
+      beira += lote.beira;
+      if (lote.beira) chunksBeira++;
+    }
+    process.stdout.write(`R6 custo (janela 96,144): flora ${tri} tri, ${grupos} grupos; beira ${beira} cartões em ${chunksBeira} chunks; floraMs ${d.ms.floraMs}\n`);
+    // Base sem a R6 (N4, b181d4f): 795 214 tri, 393 grupos, 3 111 cartões em 14
+    // chunks; com a R6, ~796 mil, 393 e ~3 240 em 16.
+    expect(tri).toBeLessThan(812000);
+    expect(grupos).toBeLessThanOrEqual(397);
+    expect(beira).toBeLessThan(3600);
+    expect(chunksBeira).toBeLessThanOrEqual(25);
+  }, 300000);
+});

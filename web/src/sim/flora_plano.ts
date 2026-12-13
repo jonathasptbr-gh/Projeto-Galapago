@@ -21,7 +21,8 @@ import {
   type EdicaoRelevo,
 } from './mapa/edicao_relevo';
 import { hash2 } from './mapa/ruido';
-import { aguaComBordaEm, decorDaMargemDoRelevo, plantasDaBeiraDoRelevo } from './mapa/relevo';
+import { aguaComBordaEm, decorDaMargemDoRelevo, margemVivaDoRelevo, plantasDaBeiraDoRelevo } from './mapa/relevo';
+import { inclinacaoDaArvore, troncosNaCurva, type BordaEm } from './mapa/beira_mata';
 import { PREFIXO_BEIRA } from './beira_malha';
 import { PREFIXO_RAIZ, RAIZ_DESCE_POR_SAIR, RAIZ_ESTICA_MAX, RAIZ_PAREDE } from './raiz_malha';
 import { ALTURA_NIVEL } from './natureza';
@@ -78,6 +79,13 @@ export interface ItemFlora {
   escombro?: boolean;
   /** A8b: peça da margem viva (pedra da beira, olho d'água): nasce pela linha do rio, não pela célula. */
   margem?: boolean;
+  /**
+   * R6: inclinação depois do giro — `[ângulo, dx, dz]`: o +Y local pende
+   * `ângulo` rad para a direção (dx, dz) do mundo (a árvore sobre a água; o
+   * tronco caído, cujo +X aponta para (dx, dz), desce a ponta). Ausente =
+   * de pé (a matriz sai igual à de antes, bit a bit).
+   */
+  inclina?: [number, number, number];
 }
 
 export interface PlanoFlora {
@@ -275,6 +283,10 @@ export function planejarFlora(
   for (const especie of ESPECIES) variantesPorEspecie.set(especie, variantesDaEspecie(asset, especie));
 
   const crs = opcoes.crateras ?? [];
+  // R6: beira de mata (árvore inclinada, raízes, troncos caídos na curva de fora).
+  const beiraDeMata = opcoes.margemViva !== false && Number.isFinite(mapa.semente);
+  const bordaEm: BordaEm = (x, z) => aguaComBordaEm(x, z, mapa.semente);
+  const raizes = malhasDoPrefixo(asset, PREFIXO_RAIZ);
   let arvores = 0;
   for (let i = 0; i < vegetacao.arvores.length; i++) {
     const a = vegetacao.arvores[i];
@@ -295,6 +307,30 @@ export function planejarFlora(
     const chao = opcoes.alturaChao;
     const y = (chao ? baseNaPegada(chao, a.x, a.z, PEGADA_TRONCO) : a.nivel * ALTURA_NIVEL) - 0.02;
     const cor = corDaArvore(a, celulaX, celulaZ);
+    // R6: a árvore rente à água pende para ela (`sim/mapa/beira_mata`); na
+    // frente dela, se a beira é parede, as raízes do R2 pendem do barranco.
+    const inc = beiraDeMata ? inclinacaoDaArvore(bordaEm, a.x, a.z) : null;
+    const inclina: [number, number, number] | undefined = inc ? [inc.angulo, inc.dx, inc.dz] : undefined;
+    if (inc && chao && raizes.length) {
+      const giroRaiz = Math.atan2(inc.dx, inc.dz);
+      const ate = Math.max(0, inc.longe - 1);
+      for (const lado of [-0.3, 0.3]) {
+        const rx = a.x + inc.dx * ate + inc.dz * lado, rz = a.z + inc.dz * ate - inc.dx * lado;
+        const qx = Math.floor(rx * 16), qz = Math.floor(rz * 16);
+        const escalaRaiz = 0.9 + 0.4 * hash2(qx, qz, SAL_SUB_ESCALA);
+        const ancora = ancoraDaRaiz(chao, rx, rz, giroRaiz, escalaRaiz);
+        if (!ancora) continue;
+        const malhaRaiz = raizes[Math.floor(hash2(qx, qz, SAL_SUB_VARIANTE) * raizes.length) % raizes.length];
+        itens.push({
+          tipo: 'raiz', malha: malhaRaiz, x: ancora[0], y: chao(ancora[0], ancora[1]) - 0.02, z: ancora[1],
+          giro: giroRaiz + (hash2(qx, qz, SAL_SUB_GIRO) - 0.5) * 0.5,
+          escala: [escalaRaiz, escalaRaiz, escalaRaiz * ancora[2]], cor: 0.85 + 0.15 * hash2(qx, qz, SAL_SUB_COR),
+          sombra: false, margem: true,
+        });
+        usadas.add(malhaRaiz);
+        contagens.raiz++;
+      }
+    }
     itens.push({
       tipo: 'tronco',
       malha: par.tronco,
@@ -306,6 +342,7 @@ export function planejarFlora(
       cor,
       sombra: true,
       arvore: i,
+      ...(inclina ? { inclina } : {}),
     });
     itens.push({
       tipo: 'copa',
@@ -318,6 +355,7 @@ export function planejarFlora(
       cor,
       sombra: true,
       arvore: i,
+      ...(inclina ? { inclina } : {}),
     });
     usadas.add(par.tronco);
     usadas.add(par.copa);
@@ -418,8 +456,6 @@ export function planejarFlora(
     const x1 = mapa.origem[0] + mapa.largura - margem, z1 = mapa.origem[1] + mapa.altura - margem;
     const plantas = malhasSub.get('sub_bosque') ?? [];
     const samambaias = malhasSub.get('samambaia') ?? [];
-    // R2: raízes do barranco (malhas geradas no jogo, `sim/raiz_malha`).
-    const raizes = malhasDoPrefixo(asset, PREFIXO_RAIZ);
     for (const d of decorDaMargemDoRelevo(x0, z0, x1, z1, mapa.semente)) {
       if (crs.length && fundoDeCratera(crs, d.x, d.z)) continue;
       const lista = d.tipo === 'rocha' ? rochas : d.tipo === 'planta' ? plantas : d.tipo === 'raiz' ? raizes : samambaias;
@@ -454,6 +490,30 @@ export function planejarFlora(
       usadas.add(malha);
       contagens[tipo]++;
       subBosque++;
+    }
+
+    // R6: troncos caídos na curva de fora (a malha do sub-bosque), da beira
+    // para dentro do rio, a ponta de dentro afundando.
+    const caidos = malhasSub.get('tronco_caido') ?? [];
+    if (caidos.length && opcoes.alturaChao) {
+      const chaoT = opcoes.alturaChao;
+      for (const t of troncosNaCurva(x0, z0, x1, z1, mapa.semente, bordaEm, (x, z) => margemVivaDoRelevo(x, z, mapa.semente), chaoT)) {
+        if (crs.length && fundoDeCratera(crs, t.x, t.z)) continue;
+        const qx = Math.floor(t.x * 16), qz = Math.floor(t.z * 16);
+        const malha = caidos[Math.floor(hash2(qx, qz, SAL_SUB_VARIANTE) * caidos.length) % caidos.length];
+        itens.push({
+          tipo: 'tronco_caido', malha, x: t.x, y: chaoT(t.x, t.z) - 0.1, z: t.z,
+          // O +X da malha aponta para dentro do rio.
+          giro: Math.atan2(-t.dz, t.dx),
+          escala: [t.escala, t.escala, t.escala],
+          cor: 0.72 + 0.16 * hash2(qx, qz, SAL_SUB_COR),
+          sombra: true, margem: true,
+          inclina: [t.angulo, t.dx, t.dz],
+        });
+        usadas.add(malha);
+        contagens.tronco_caido++;
+        subBosque++;
+      }
     }
 
     // N3: a vegetação da beira (malhas geradas no jogo, `sim/beira_malha`):
@@ -545,7 +605,33 @@ export function comporGiroY(
 ): void {
   const meio = giro / 2;
   const s = Math.sin(meio);
-  const x = 0 * s, y = 1 * s, z = 0 * s, w = Math.cos(meio);
+  comporQuaternio(out, i, px, py, pz, 0 * s, 1 * s, 0 * s, Math.cos(meio), sx, sy, sz);
+}
+
+/**
+ * R6: giro em Y e depois a inclinação de `angulo` rad para a direção
+ * `(dx, dz)` (eixo horizontal `(dz, 0, −dx)`): q = q_inclina · q_giro.
+ */
+export function comporInclinado(
+  out: Float32Array, i: number, px: number, py: number, pz: number, giro: number,
+  angulo: number, dx: number, dz: number, sx: number, sy: number, sz: number,
+): void {
+  const sy0 = Math.sin(giro / 2), cy0 = Math.cos(giro / 2);
+  const l = Math.hypot(dx, dz) || 1;
+  const kx = dz / l, kz = -dx / l;
+  const st = Math.sin(angulo / 2), ct = Math.cos(angulo / 2);
+  const x = cy0 * kx * st - kz * st * sy0;
+  const y = ct * sy0;
+  const z = cy0 * kz * st + kx * st * sy0;
+  const w = ct * cy0;
+  comporQuaternio(out, i, px, py, pz, x, y, z, w, sx, sy, sz);
+}
+
+/** `Matrix4.compose` com o quatérnio (x, y, z, w), as mesmas operações do three. */
+function comporQuaternio(
+  out: Float32Array, i: number, px: number, py: number, pz: number,
+  x: number, y: number, z: number, w: number, sx: number, sy: number, sz: number,
+): void {
   const x2 = x + x, y2 = y + y, z2 = z + z;
   const xx = x * x2, xy = x * y2, xz = x * z2;
   const yy = y * y2, yz = y * z2, zz = z * z2;
@@ -586,7 +672,12 @@ export function floraTipada(plano: PlanoFlora): FloraTipada {
     const lista = porMalha.get(malha)!;
     grupos.push({ malha, tipo: lista[0].tipo, sombra: lista[0].sombra, inicio: k, quantidade: lista.length });
     for (const item of lista) {
-      comporGiroY(matrizes, k, item.x, item.y, item.z, item.giro, item.escala[0], item.escala[1], item.escala[2]);
+      if (item.inclina) {
+        const [a, dx, dz] = item.inclina;
+        comporInclinado(matrizes, k, item.x, item.y, item.z, item.giro, a, dx, dz, item.escala[0], item.escala[1], item.escala[2]);
+      } else {
+        comporGiroY(matrizes, k, item.x, item.y, item.z, item.giro, item.escala[0], item.escala[1], item.escala[2]);
+      }
       cores[k * 3] = item.cor;
       cores[k * 3 + 1] = item.cor;
       cores[k * 3 + 2] = item.cor;

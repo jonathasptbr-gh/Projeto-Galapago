@@ -78,6 +78,8 @@ describe('N3b — beira de junco', () => {
     const nenufares = lista.filter((p) => p.tipo === 'nenufar');
     expect((conta[CARTAO_NENUFAR] ?? 0) + (conta[CARTAO_NENUFAR_FLOR] ?? 0)).toBe(nenufares.length);
     for (const c of cartoes) {
+      // R6: agrião, folhas e a copa do arbusto também deitam (`margem_r6`).
+      if (c.tipo > CARTAO_NENUFAR_FLOR || c.tampa) continue;
       if (c.tipo >= CARTAO_NENUFAR) {
         const p = nenufares.find((q) => q.x === c.x && q.z === c.z)!;
         // Boia acima do nível fixo; na cheia o shader soma `sobeCheia`.
@@ -112,7 +114,7 @@ describe('N3b — beira de junco', () => {
         // Cada cartão no chunk onde cai (o molho do vizinho entra pela folga).
         expect(Math.floor(Math.floor(x) / 16)).toBe(cx);
         expect(Math.floor(Math.floor(z) / 16)).toBe(cz);
-        if (lote.tonsBeira[i * 3] >= CARTAO_NENUFAR) {
+        if (lote.tonsBeira[i * 3] === CARTAO_NENUFAR || lote.tonsBeira[i * 3] === CARTAO_NENUFAR_FLOR) {
           planos++;
           const agua = aguaComBordaEm(x, z, S).agua!;
           expect(lote.matrizesBeira[i * 16 + 13] - agua.nivel).toBeGreaterThanOrEqual(NENUFAR_BOIA - 1e-4);
