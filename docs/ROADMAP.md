@@ -27,8 +27,8 @@ mexe só na linha do próprio item.
 
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
-| Água (sequencial) | — | N5 → N6 → R5 | outra frente em `água`/hidrografia |
-| Beira e flora | — | lote L2 → T1 → item 2 → item 3 | outra frente em flora ou na camada da beira |
+| Água (sequencial) | N5 (em andamento) | N6 → R5 | outra frente em `água`/hidrografia |
+| Beira e flora | — | lote L2 → R6b → T1 → item 2 → item 3 | outra frente em flora ou na camada da beira |
 | Água: chuva e poças | — | lote L1 | outra frente na simulação das poças |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
@@ -51,7 +51,9 @@ passa na frente de qualquer item.
 **Lotes:** **L1** — poças da chuva (simulação e desenho da água que acumula).
 **L2** — plantas da beira em cartão (rodada de ajuste da N3b, mais a R6 no
 que boia): posição na superfície que ondula, espaçamento entre as que
-boiam, molhos de junco.
+boiam, molhos de junco. Leva junto a parte flutuante da R6b (cartão que
+segue a inclinação do rio — mesma causa do B2); a R6b fica com arbustos e
+mata ciliar.
 
 ---
 

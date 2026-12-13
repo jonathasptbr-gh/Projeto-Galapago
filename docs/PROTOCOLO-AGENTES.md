@@ -114,6 +114,14 @@ git, não escreve nada e imprime um veredito com o motivo. Limites:
   texto preenchido fora do repositório, em
   `~/workspace/estudos/<frente>/PROMPT-NOVA-SESSAO.md` (artefato efêmero; na
   nuvem nada persiste, então o arquivo vai ao operador pelo app).
+  **Com gerência** (operador, 2026-12-13): a sessão de trabalho aberta pela
+  sessão de gerência entrega e **para** — não abre a sessão seguinte nem
+  arquiva outra. O último relatório segue o formato fixo: **entregue** (uma ou
+  duas frases), **commit**, **como testar** (com o link do jogo), **não
+  verificado**, **decisão pendente** (ou "nenhuma"). A gerência recolhe o
+  relatório, resume ao operador, atualiza o roadmap, arquiva a sessão e abre
+  a próxima; pergunta de design também passa por ela. O encerramento de
+  ciclo abaixo vale só para sessão aberta fora da gerência.
   **Encerramento de ciclo** (operador, 2026-12-12): na sessão na nuvem, ao
   fechar um item ou ao trocar de tarefa, o agente **primeiro pergunta** ao
   operador se há observações ou ajustes sobre o que foi feito na sessão
