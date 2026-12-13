@@ -705,19 +705,75 @@ function sino(q: number): number {
   return q >= 1 ? 0 : (1 - q * q) ** 2;
 }
 
+/** Chão sob a beira da lâmina (A8c): a água acaba rente ao chão, não suspensa. */
+const LABIO = 0.06;
+/** Faixa rasa além da beira da lâmina, antes do barranco (u). */
+const PRAIA_BEIRA = 0.4;
+/** Largura do barranco íngreme por unidade de altura (o `VALE` é a encosta mansa). */
+const VALE_BARRANCO = 0.28;
+
 /**
  * Chão depois do corte do rio `r` (leito e flancos do vale) sobre `original`,
  * dado o ponto `p` dele mais próximo. `leito`, se dado, substitui o do rio.
+ *
+ * Perfil da A8c, amarrado ao nível da água: concha do leito até a beira da
+ * lâmina (`AGUA_NO_RAIO` do raio), onde o chão fica só `LABIO` sob o nível;
+ * faixa rasa de `PRAIA_BEIRA`; depois a margem sobe do nível até o chão
+ * original em `(1 − (1 − u)^p)` — íngreme junto à água, arredondada em cima.
+ * Antes o flanco era um sino de `corte × VALE` a partir do miolo e, num leito
+ * fundo, o chão na beira da lâmina ainda estava 0,1–0,4 u abaixo do nível: a
+ * água parecia uma placa suspensa. `barranco` (0..1) estreita e empina a
+ * margem até quase parede (erosão da curva de fora, canal encaixado).
  */
-function chaoCortado(r: Rio, original: number, p: PontoRio, leito?: number, fator = 1): number {
+function chaoCortado(r: Rio, original: number, p: PontoRio, leito?: number, fator = 1, barranco = 0): number {
+  const fundo = leito ?? Math.max(LEITO_MIN, p.nivel - profundidade(p.s, r.fundo1));
+  if (original <= fundo) return original;
   const raio = raioRio(r, p.s) * fator;
-  const corte = original - (leito ?? Math.max(LEITO_MIN, p.nivel - profundidade(p.s, r.fundo1)));
-  if (corte <= 0) return original;
-  const largura = raio + corte * VALE;
-  if (p.distancia >= largura) return original;
-  const nucleo = raio * 0.4;
-  const k = p.distancia <= nucleo ? 1 : sino((p.distancia - nucleo) / (largura - nucleo));
-  return original - corte * k;
+  const d = p.distancia;
+  const nucleo = raio * 0.4, beira = raio * AGUA_NO_RAIO;
+  if (d <= nucleo) return fundo;
+  const naBeira = Math.max(fundo, p.nivel - LABIO);
+  if (d <= beira) {
+    const t = (d - nucleo) / (beira - nucleo);
+    return Math.min(original, fundo + (naBeira - fundo) * t * t);
+  }
+  // Ainda sob o nível no fim da faixa: o contorno unido por máximo suave
+  // (junção, foz) avança até `UNIAO`/4 além da beira e precisa de água ali.
+  const raso = Math.max(naBeira, p.nivel - 0.03);
+  // Pé do barranco mais largo: a parede começa a mais de uma diagonal da
+  // malha (0,71 u) da beira, senão a linha d'água cortava a treliça.
+  const fimPraia = beira + PRAIA_BEIRA * (1 + 1.5 * barranco);
+  if (d <= fimPraia) return Math.min(original, naBeira + (raso - naBeira) * (d - beira) / (fimPraia - beira));
+  if (original <= raso) return original;
+  const alto = original - raso;
+  const largura = Math.max(0.2, alto * (VALE + (VALE_BARRANCO - VALE) * barranco));
+  const u = (d - fimPraia) / largura;
+  if (u >= 1) return original;
+  return raso + alto * (1 - (1 - u) ** (1.5 + 2 * barranco));
+}
+
+const S_BARRANCO = 61507;
+
+function rampa(a: number, b: number, v: number): number {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Barranco íngreme (A8c), 0..1, na margem do rio `r` do lado de `p`: na curva
+ * de FORA, onde a correnteza escava e a margem desmorona, e no canal
+ * encaixado (chão original mais de ~1 u acima da água), dos dois lados.
+ * Ocasional: um ruído de mundo de ~9 u liga e desliga trechos, sem quina
+ * (tudo contínuo). Longe do olho d'água, que tem a sua forma.
+ */
+function barrancoEm(r: Rio, p: PontoRio, x: number, z: number, original: number, semente: number): number {
+  const n = ruidoValor(x / 9, z / 9, sal(S_BARRANCO, semente));
+  const curva = curvaDoLado(r, p.s, p.lado);
+  const fora = rampa(0.2, 0.65, -curva) * rampa(0.47, 0.62, n);
+  // No meandro encaixado, o lado de dentro continua a rampa mansa da praia.
+  const canal = rampa(0.8, 1.8, original - p.nivel) * rampa(0.6, 0.75, n) * (1 - rampa(0.02, 0.2, curva));
+  const olho = rampa(RAIO_OLHO * 3, RAIO_OLHO * 6, Math.hypot(x - r.pontos[0], z - r.pontos[1]));
+  return Math.min(1, fora + canal) * olho;
 }
 
 /**
@@ -857,7 +913,8 @@ export function aguaEm(
       }
       let leito = Math.max(LEITO_MIN, p.nivel - profundidade(p.s, rr.fundo1));
       if (rr.afluente) leito = leitoNaConfluencia(b.rios[0], x, z, leito, p.nivel);
-      chao = Math.min(chao, chaoCortado(rr, original, p, leito, fator));
+      const barranco = p.distancia < raio + 6 ? barrancoEm(rr, p, x, z, original, semente) : 0;
+      chao = Math.min(chao, chaoCortado(rr, original, p, leito, fator, barranco));
     }
   }
   // Sobre o vale mais fundo de outro canal (junção), a lâmina desce com o
@@ -887,6 +944,8 @@ export interface MargemViva {
   curva: number;
   /** 1 no olho d'água, caindo a 0 a `ALCANCE_NASCENTE` do centro dele. */
   nascente: number;
+  /** A8c: barranco íngreme (0..1) da margem — o mesmo que empina o chão. */
+  barranco: number;
 }
 
 /** Até onde a nascente decora o chão em volta (musgo), a partir do centro do olho. */
@@ -925,12 +984,12 @@ function curvaDoLado(r: Rio, s: number, lado: number): number {
 
 /** Margem viva no ponto `(x, z)` (ver `MargemViva`). */
 export function margemVivaEm(x: number, z: number, semente: number, base: BaseRelevo): MargemViva {
-  let curva = 0, nascente = 0;
+  let curva = 0, nascente = 0, barranco = 0;
   let melhor = -Infinity;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
     // O lago (água parada, margem de enseada) não tem lado de curva.
     const lago = b.raioLago * MARGEM_LAGO - Math.hypot(x - b.lagoX, z - b.lagoZ);
-    if (lago > melhor) { melhor = lago; curva = 0; }
+    if (lago > melhor) { melhor = lago; curva = 0; barranco = 0; }
     for (const rr of b.rios) {
       if (!naCaixa(rr.caixa, x, z, x, z)) continue;
       const dOlho = Math.hypot(x - rr.pontos[0], z - rr.pontos[1]);
@@ -942,11 +1001,12 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
       const contorno = raioRio(rr, p.s) * AGUA_NO_RAIO - p.distancia;
       if (contorno > melhor) {
         melhor = contorno;
+        barranco = barrancoEm(rr, p, x, z, base(x, z, semente), semente);
         curva = curvaDoLado(rr, p.s, p.lado);
       }
     }
   }
-  return { curva, nascente };
+  return { curva, nascente, barranco };
 }
 
 /** Alcance da margem viva além da beira (u): o chão do desenho só lê até 2 u. */

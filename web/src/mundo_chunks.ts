@@ -949,6 +949,9 @@ export async function construirCenaJanela(
   // criava material novo e o programa era recompilado na troca.
   const materialRelevo = criarMaterialRelevo(chao.uniforms, superficieJson, nuvens);
   const atualizarCasca = materialRelevo.userData.atualizarCasca as ((t: Uint8Array) => void) | undefined;
+  // A8c: chunk com beira d'água tem lama de beira na casca mesmo sem neve nem
+  // chuva: material próprio, que a otimização do splat não esconde.
+  const materialRelevoBeira = criarMaterialRelevo(chao.uniforms, superficieJson, nuvens);
   if (atualizarCasca) chao.aoSubirSplat(atualizarCasca);
   const geoPois = new THREE.CircleGeometry(1, 14);
   geoPois.rotateX(-Math.PI / 2);
@@ -1148,7 +1151,10 @@ export async function construirCenaJanela(
         medicao.triangulosTerreno = (terreno.geometry.index?.count ?? 0) / 3;
         medicao.terrenoMs += performance.now() - t;
         const tr = performance.now();
-        relevo = criarRelevo(terreno, chao.uniforms, superficieJson, nuvens, materialRelevo);
+        const beira = terreno.geometry.getAttribute('beiraAgua')?.array as ArrayLike<number> | undefined;
+        let temBeira = false;
+        if (beira) for (let i = 0; i < beira.length && !temBeira; i++) temBeira = beira[i] > 0 && beira[i] <= 1;
+        relevo = criarRelevo(terreno, chao.uniforms, superficieJson, nuvens, temBeira ? materialRelevoBeira : materialRelevo);
         grupoChunk.add(relevo.mesh);
         medicao.relevoMs += performance.now() - tr;
       },

@@ -112,9 +112,10 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
     const i = z * (nx + 1) + x;
     if (margem[i] <= -MARGEM_MAX + 1e-3) continue;
     const v = margemVivaDoRelevo((ox * r + x) / r, (oz * r + z) / r, c.semente);
-    res[i * 2] = v.curva;
+    // O barranco íngreme (A8c) pinta como a margem de fora: terra exposta.
+    res[i * 2] = Math.min(v.curva, v.curva * (1 - v.barranco) - v.barranco);
     res[i * 2 + 1] = v.nascente;
-    if (v.curva !== 0 || v.nascente !== 0) algum = true;
+    if (res[i * 2] !== 0 || v.nascente !== 0) algum = true;
   }
   return algum ? res : null;
 }

@@ -113,8 +113,11 @@ describe('água A5c — margem dos rios contínua', () => {
     todas.sort((a, b) => a - b);
     expect(vertices).toBeGreaterThan(2000);
     // Sem o contorno analítico (a regra antiga), a margem caía no vértice seco
-    // e seguia a treliça: dezenas de quinas de 90° por janela.
-    expect(quinasSem / verticesSem).toBeGreaterThan(0.1);
+    // e seguia a treliça: dezenas de quinas de 90° por janela. (A8c: o chão
+    // agora cruza o nível rente à beira da lâmina, então até a regra antiga
+    // erra menos — 2,5% de quinas, antes mais de 10%; o contorno segue
+    // necessário.)
+    expect(quinasSem / verticesSem).toBeGreaterThan(0.01);
     // Com ele (medido: 5 quinas em 14.108 vértices, P50 0,4°, P99 23° — as
     // janelas pegam foz e confluência de propósito): curva, não serrote.
     expect(todas[Math.floor(todas.length * 0.5)]).toBeLessThan(1);

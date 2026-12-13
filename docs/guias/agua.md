@@ -753,3 +753,57 @@ mudam):
 
 Testes: `agua_a8b.test.ts` (olho d'água redondo, praia dentro e barranco
 fora, pedras na beira e anel da nascente, grama com faixa de transição).
+
+## Margem com corpo (A8c)
+
+Observações do operador sobre a A8b (2026-12-13), mais os barrancos que ele
+pediu ao abrir a sessão.
+
+- **Nível rente ao chão** ([hidrografia](../../web/src/sim/mapa/hidrografia.ts),
+  `chaoCortado`). Causa medida: o nível do rio só desce da nascente à foz e,
+  onde o chão sobe no caminho, o rio corre num canal (semente 42: 2,6 u de
+  corte a 80 u da nascente); o flanco era um sino de `corte × VALE` a partir
+  do miolo, então na beira da lâmina (`AGUA_NO_RAIO` do raio) o chão ainda
+  estava 0,1–0,4 u abaixo do nível — a água parecia uma placa suspensa e o
+  lobo na beira ficava abaixo dela. O perfil novo é amarrado ao nível: concha
+  do leito até a beira da lâmina, onde o chão fica `LABIO` (6 cm) sob a água;
+  faixa rasa de `PRAIA_BEIRA` (0,4 u, ainda 3 cm sob o nível: o contorno
+  unido da junção e da foz avança até 0,3 u e precisa de água ali); depois a
+  margem sobe do nível ao chão original em `1 − (1 − u)^p`, íngreme junto à
+  água e arredondada em cima. Na beira, mediana de 0,13 → 0,03 u e P90 de
+  0,19 → 0,06 u. O nível ao longo do rio não mudou (degraus e canal valem).
+- **Barrancos** (`barrancoEm`, 0..1): na curva de fora, onde a correnteza
+  escava, e no canal encaixado (chão mais de ~1 u acima da água) dos dois
+  lados — menos no lado de dentro do meandro, que segue a rampa mansa da
+  praia. Um ruído de mundo de ~9 u liga e desliga trechos; tudo é contínuo,
+  sem quina. O barranco estreita a margem (`VALE_BARRANCO` 0,28 u por u de
+  altura, contra `VALE` 1,6) e empina o expoente (1,5 → 3,5): parede de terra
+  quase vertical. O pé do barranco é mais largo (até 1 u) para a linha d'água
+  não cair na treliça. `MargemViva.barranco` leva o valor ao desenho; o
+  atributo `margemViva.x` do chão mistura-o à curva (pinta como a margem de
+  fora: terra exposta). Semente 42: ~4,5% dos lados de rio têm parede acima
+  do pulo (0,8 u); o lobo nunca fica entre duas paredes mais de ~10 u ao longo
+  do rio (anda pela água até sair).
+- **Pedras e troncos na água** ([`agua_relevo_view`](../../web/src/agua_relevo_view.ts)):
+  com o chão rente ao nível, a pedra da beira atravessa a linha d'água em vez
+  de afundar no degrau. Por obstáculo: linha de contato, almofada rio acima
+  (mais larga com a correnteza) e, no rio, rastro levado pela corrente — corpo
+  que se abre rio abaixo (1,5 a 5,5 raios, pela velocidade), duas linhas de
+  cisalhamento nas bordas, espuma num ruído que corre com a água e some no
+  fim, e cristas em V na normal (até 0,03). No lago e no remanso ficam os
+  anéis. Os mesmos 12/6/0 obstáculos mais perto da criatura por perfil.
+- **Lama da beira com corpo** ([`relevo_view`](../../web/src/relevo_view.ts)):
+  a casca de lama (a mesma da chuva, splat G) lê também `beiraAgua` e
+  `margemViva` do chão do relevo: a faixa de terra molhada (largura recortada
+  por ruído largo, estreita no barranco, começando um pouco acima da linha
+  d'água) vale como lama, sobe até 5 cm com torrões de ±2,5 cm por vértice,
+  e no fragmento ganha bump de torrões e baixos mais escuros onde a água
+  junta. Chunks com beira usam um segundo material da casca, que a
+  otimização do splat seco não esconde (um draw call a mais nesses chunks).
+
+Testes: `agua_a8c.test.ts` (chão rente fora da lâmina, barrancos raros que
+não prendem o lobo, barranco na curva de fora). O censo da A5c passa; o
+controle "sem contorno analítico" caiu de >10% para 2,5% de quinas, porque o
+chão agora cruza o nível perto da beira. Capturas por software (semente 42):
+nascente, subida, barrancos, meio e trecho de baixo. Não verificado: o
+rastro dos obstáculos em movimento e o FPS no aparelho (`?debug=1`).

@@ -214,7 +214,9 @@ describe('relevo (camada de desenho C6)', () => {
     expect(sh.vertexShader).toContain('instanceMatrix');
     // O deslocamento continua por VÉRTICE, agora com a vala da trilha (que só
     // BAIXA o levantamento, nunca abaixo do terreno).
-    expect(sh.vertexShader).toContain('transformed.y += max(relevoAltura - relevoVala, 0.0) / relevoEscalaY');
+    expect(sh.vertexShader).toContain('transformed.y += max(relevoAltura - relevoVala + relevoTorrao, 0.0) / relevoEscalaY');
+    // A8c: a lama da beira dos rios entra como G do splat.
+    expect(sh.vertexShader).toContain('relevoSp.g = max(relevoSp.g, relevoBeiraL)');
     expect(sh.vertexShader).toContain('uRelevoValaBorda');
 
     // Fragmento: UM clipping_planes_fragment (com o descarte) e âncoras únicas.

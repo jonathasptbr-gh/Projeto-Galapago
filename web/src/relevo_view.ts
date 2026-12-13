@@ -149,7 +149,30 @@ function duplicar(
  */
 const BORDA_RUIDO = 0.2;
 
+/**
+ * A8c: lama da beira dos rios com corpo. A casca lê também a faixa de terra
+ * molhada do chão do relevo (`beiraAgua`, 0 seco, 1 na linha d'água, acima
+ * de 1 sob a água; `margemViva.x` < 0 no barranco): ali a lama vale como G
+ * do splat (até `LAMA_BEIRA`), com largura recortada por um ruído largo e
+ * que começa um pouco acima da linha d'água (a lâmina não a lê). Sem os
+ * atributos (o chão da cena detalhada) o WebGL lê 0 e nada muda.
+ */
+const LAMA_BEIRA_GLSL = `
+float relevoLamaBeira(float beira, float barranco, float mancha) {
+  if (beira < 0.001 || beira > 1.0) return 0.0;
+  float dist = (1.0 - beira) * 2.0;
+  float larg = 1.35 * mix(0.35, 1.4, smoothstep(0.3, 0.7, mancha)) * mix(1.0, 0.5, barranco);
+  return (1.0 - smoothstep(larg - 0.35, larg + 0.05, dist)) * smoothstep(0.06, 0.3, dist) * 0.85;
+}
+`;
+
 const VERTICE_DECL = `uniform sampler2D tSplat;
+uniform sampler2D tDetalhe;
+attribute float beiraAgua;
+attribute vec2 margemViva;
+varying float vRelevoBeira;
+varying float vRelevoBarranco;
+${LAMA_BEIRA_GLSL}
 uniform vec2 uChaoOrigem;
 uniform vec2 uChaoTam;
 uniform float uRelevoNeve;
@@ -187,6 +210,14 @@ const VERTICE_CODIGO = `#include <begin_vertex>
 
       vec2 relevoUv = (relevoMundo.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001));
       vec4 relevoSp = texture2D(tSplat, relevoUv);
+      vRelevoBeira = beiraAgua;
+      vRelevoBarranco = smoothstep(0.1, 0.7, -margemViva.x);
+      // A8c: lama da beira com corpo — vale como G e ganha torrões (±2,5 cm
+      // por vértice, onda de ~1,5 u) que a malha de 0,5 u consegue desenhar.
+      float relevoMancha = texture2D(tDetalhe, relevoMundo.xz * 0.033 + vec2(0.71, 0.13)).r;
+      float relevoBeiraL = relevoLamaBeira(beiraAgua, vRelevoBarranco, relevoMancha);
+      relevoSp.g = max(relevoSp.g, relevoBeiraL);
+      float relevoTorrao = (texture2D(tDetalhe, relevoMundo.xz * 0.11 + vec2(0.23, 0.57)).r - 0.4) * 0.05 * relevoBeiraL;
 
       // Só face para cima levanta. A parede vertical fica onde está e o
       // fragmento a descarta (senão ela sairia do lugar e abriria buraco).
@@ -204,7 +235,7 @@ const VERTICE_CODIGO = `#include <begin_vertex>
         #endif
         // A vala BAIXA o levantamento, mas nunca abaixo do terreno: se a neve
         // já está rasa, a casca encosta no chão em vez de afundar nele.
-        transformed.y += max(relevoAltura - relevoVala, 0.0) / relevoEscalaY;
+        transformed.y += max(relevoAltura - relevoVala + relevoTorrao, 0.0) / relevoEscalaY;
       }`;
 
 const FRAGMENTO_DECL = `uniform sampler2D tSplat;
@@ -224,6 +255,9 @@ uniform vec3 uRelevoCorLama;
 uniform vec3 uRelevoCorTrilha;
 varying vec2 vRelevoXZ;
 varying float vRelevoUp;
+varying float vRelevoBeira;
+varying float vRelevoBarranco;
+${LAMA_BEIRA_GLSL}
 `;
 
 /**
@@ -237,6 +271,10 @@ varying float vRelevoUp;
 const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
       vec2 relevoUv = (vRelevoXZ - uChaoOrigem) / max(uChaoTam, vec2(0.001));
       vec4 relevoSp = texture2D(tSplat, relevoUv);
+      // A8c: a lama da beira, a mesma conta do vértice, no fragmento.
+      float relevoBeiraL = relevoLamaBeira(vRelevoBeira, vRelevoBarranco,
+        texture2D(tDetalhe, vRelevoXZ * 0.033 + vec2(0.71, 0.13)).r);
+      relevoSp.g = max(relevoSp.g, relevoBeiraL);
       float relevoGrao = texture2D(tDetalhe, vRelevoXZ * uRelevoGrao).r;
       float relevoRuido = (relevoGrao - 0.5) * 2.0 * uRelevoBordaRuido;
       float relevoCobreN = smoothstep(uRelevoBordaN.x + relevoRuido, uRelevoBordaN.y + relevoRuido, relevoSp.r);
@@ -254,6 +292,9 @@ const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
  */
 const FRAGMENTO_NORMAL = `#include <normal_fragment_begin>
       normal = normalize(normal + vec3(dFdx(relevoGrao), dFdy(relevoGrao), 0.0) * uRelevoBump);
+      // A8c: torrões e poças rasas na lama da beira (onda de ~0,5 u).
+      float relevoTorraoF = texture2D(tDetalhe, vRelevoXZ * 0.45 + vec2(0.61, 0.07)).r * relevoBeiraL * relevoCobreL;
+      normal = normalize(normal + vec3(dFdx(relevoTorraoF), dFdy(relevoTorraoF), 0.0) * 2.2);
       float relevoTrilha = relevoCobreT * relevoSp.a;
       normal = normalize(normal + vec3(dFdx(relevoTrilha), dFdy(relevoTrilha), 0.0) * uRelevoTrilhaBump);`;
 
@@ -272,6 +313,9 @@ const FRAGMENTO_COR = `#include <color_fragment>
       vec3 relevoCorTrilha = uRelevoCorTrilha * (0.88 + 0.24 * relevoGrao);
       relevoCorNeve = mix(relevoCorNeve, relevoCorTrilha, relevoCobreT);\n      // Reforço de leitura: a trilha também escurece um pouco.
       vec3 relevoCorLama = uRelevoCorLama * (0.8 + 0.4 * relevoGrao);
+      // A8c: na beira, os baixos dos torrões ficam mais escuros (água junta).
+      float relevoBaixo = texture2D(tDetalhe, vRelevoXZ * 0.45 + vec2(0.61, 0.07)).r;
+      relevoCorLama *= mix(1.0, 0.72 + 0.4 * smoothstep(0.25, 0.65, relevoBaixo), relevoBeiraL);
       float relevoMistura = relevoCobreN / max(relevoCobreN + relevoCobreL, 1e-3);
       diffuseColor.rgb *= mix(relevoCorLama, relevoCorNeve, relevoMistura);\n      diffuseColor.rgb *= 1.0 - 0.16 * relevoCobreT;`;
 
