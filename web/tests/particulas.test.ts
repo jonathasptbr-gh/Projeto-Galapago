@@ -3,6 +3,8 @@ import {
   AutoqualidadeParticulas,
   coberturaDeCopa,
   intensidadesDe,
+  larguraPingo,
+  pingosDeChuva,
   topoDaCopa,
   type ParticulasConfig,
 } from '../src/particulas_view';
@@ -222,5 +224,30 @@ describe('máscara de nuvem', () => {
     }
     // A primeira e a última coluna são vizinhas no loop: não pode haver corte.
     expect(maiorSalto).toBeLessThan(40);
+  });
+});
+
+describe('A7e — chuva mais densa e visível', () => {
+  const cfg = particulasJson.chuva;
+  it('tempestade tem bem mais pingos que a chuva comum, e a garoa fica rala', () => {
+    const i = (c: number) => intensidadesDe(clima({ chuva: c }), 0).chuva;
+    const garoa = pingosDeChuva(cfg.max, i(0.2), 1, cfg.expoente);
+    const chuva = pingosDeChuva(cfg.max, i(0.55), 1, cfg.expoente);
+    const tempestade = pingosDeChuva(cfg.max, i(0.95), 1, cfg.expoente);
+    // Antes (A7d): 700 × intensidade — chuva ~400, tempestade ~700.
+    expect(chuva).toBeGreaterThan(800);
+    expect(tempestade).toBeGreaterThan(chuva * 1.8);
+    expect(tempestade).toBeGreaterThan(1800);
+    expect(garoa).toBeLessThan(chuva / 3);
+    // BAIXA (0,4) ainda passa a tempestade de antes em ALTA.
+    expect(pingosDeChuva(cfg.max, i(0.95), 0.4, cfg.expoente)).toBeGreaterThan(700);
+    expect(pingosDeChuva(cfg.max, Number.NaN, 1)).toBe(0);
+  });
+
+  it('o pingo é mais largo que a linha de 1 px e engrossa na tempestade', () => {
+    const l = cfg.largura as [number, number];
+    expect(larguraPingo(l, 0.2)).toBeGreaterThan(1);
+    expect(larguraPingo(l, 1)).toBeCloseTo(l[1], 6);
+    expect(larguraPingo(l, 1)).toBeGreaterThan(larguraPingo(l, 0.5));
   });
 });

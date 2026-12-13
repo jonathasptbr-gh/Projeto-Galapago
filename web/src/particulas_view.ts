@@ -80,6 +80,10 @@ interface Norm {
     opacidade: number;
     cor: THREE.Color;
     limiar: number;
+    /** A7e: largura do pingo em px de CSS (vezes a densidade de pixels), na chuva fraca e na tempestade. */
+    largura: [number, number];
+    /** A7e: a quantidade cresce com `intensidade^expoente` (garoa rala, tempestade cheia). */
+    expoente: number;
   };
   neve: {
     max: number;
@@ -133,6 +137,12 @@ function num(v: unknown, padrao: number): number {
   return typeof v === 'number' && Number.isFinite(v) ? v : padrao;
 }
 
+/** Par [fraca, forte] de números positivos; o que faltar vem do padrão. */
+function par(v: unknown, padrao: [number, number]): [number, number] {
+  const a = Array.isArray(v) ? v : [];
+  return [Math.max(0.1, num(a[0], padrao[0])), Math.max(0.1, num(a[1], padrao[1]))];
+}
+
 function cor(v: unknown, padrao: string): THREE.Color {
   return new THREE.Color(typeof v === 'string' && v ? v : padrao);
 }
@@ -158,6 +168,8 @@ function normalizar(cfg: ParticulasConfig): Norm {
       opacidade: Math.min(1, Math.max(0, num(chuva.opacidade, 0.45))),
       cor: cor(chuva.cor, '#cfe8f5'),
       limiar: num(chuva.limiar, 0.05),
+      largura: par(chuva.largura, [1, 1.8]),
+      expoente: Math.max(0.5, num(chuva.expoente, 1.3)),
     },
     neve: {
       max: Math.max(1, Math.round(num(neve.max, 900))),
@@ -222,9 +234,25 @@ function texturaFolha(): THREE.CanvasTexture {
 }
 
 interface Sistema {
-  mesh: THREE.LineSegments | THREE.Points;
+  mesh: THREE.Mesh | THREE.Points;
   mat: THREE.ShaderMaterial;
   max: number;
+}
+
+/**
+ * A7e: quantos pingos desenhar. A quantidade cresce mais que a intensidade
+ * (`intensidade^expoente`): a garoa fica rala e a tempestade cheia, com o
+ * teto `max` do perfil × `escala` (BAIXA 0,4).
+ */
+export function pingosDeChuva(max: number, intensidade: number, escala: number, expoente = 1.3): number {
+  const i = Math.max(0, Math.min(1, Number.isFinite(intensidade) ? intensidade : 0));
+  return Math.round(Math.max(0, max) * Math.pow(i, expoente) * Math.max(0, escala));
+}
+
+/** A7e: largura do pingo (px de CSS) na intensidade: engrossa na tempestade. */
+export function larguraPingo(largura: readonly [number, number], intensidade: number): number {
+  const i = Math.max(0, Math.min(1, Number.isFinite(intensidade) ? intensidade : 0));
+  return largura[0] + (largura[1] - largura[0]) * i;
 }
 
 /** Controle de apresentação puro: mesmos limiares/modos, sem canvas ou relógio. */
@@ -380,7 +408,7 @@ export class Particulas {
     const vx = vento.x * vento.forca;
     const vz = vento.y * vento.forca;
 
-    this.aplicar(this.chuva, inten.chuva * (1 - 0.55 * copa), this.cfg.chuva.limiar, 2);
+    this.aplicar(this.chuva, inten.chuva * (1 - 0.55 * copa), this.cfg.chuva.limiar, 6);
     this.aplicar(this.neve, inten.neve * (1 - 0.35 * copa), this.cfg.neve.limiar, 1);
     this.aplicar(this.folhas, inten.folhas, 0.02, 1);
 
@@ -424,7 +452,9 @@ export class Particulas {
 
   private aplicar(sis: Sistema, intensidade: number, limiar: number, porParticula: number): void {
     const i = Math.max(0, Math.min(1, intensidade));
-    const n = Math.round(sis.max * i * this.qualidade.escala);
+    const n = sis === this.chuva
+      ? pingosDeChuva(sis.max, i, this.qualidade.escala, this.cfg.chuva.expoente)
+      : Math.round(sis.max * i * this.qualidade.escala);
     const visivel = n >= 2 && intensidade > limiar;
     sis.mesh.visible = visivel;
     if (visivel) {
@@ -437,6 +467,7 @@ export class Particulas {
     // sozinha não passa "chuva pesada".
     if (sis === this.chuva) {
       sis.mat.uniforms.uComprimento.value = this.cfg.chuva.comprimento * (0.75 + 0.6 * i);
+      sis.mat.uniforms.uLargura.value = larguraPingo(this.cfg.chuva.largura, i);
       sis.mat.uniforms.uQueda.value = this.cfg.chuva.queda * (0.85 + 0.3 * i);
     }
     // A neve também engrossa: floco maior e queda mais rápida na nevasca.
@@ -468,24 +499,37 @@ export class Particulas {
   private criarChuva(): Sistema {
     const { max, queda, deriva, comprimento } = this.cfg.chuva;
     const caixa = this.cfg.caixa;
-    const pos = new Float32Array(max * 2 * 3);
-    const cauda = new Float32Array(max * 2);
+    // A7e: cada pingo é uma fita de 4 vértices virada para a câmera (a linha
+    // de 1 px some na tela densa do celular); `aLado` abre a largura na tela.
+    const pos = new Float32Array(max * 4 * 3);
+    const cauda = new Float32Array(max * 4);
+    const lado = new Float32Array(max * 4);
+    const fase = new Float32Array(max * 4);
+    const indices = new Uint32Array(max * 6);
     const rnd = sorteio(1301);
     for (let i = 0; i < max; i++) {
       const x = rnd() * caixa.largura;
       const y = rnd() * caixa.altura;
       const z = rnd() * caixa.profundidade;
-      for (let k = 0; k < 2; k++) {
-        const o = (i * 2 + k) * 3;
+      const f = rnd();
+      for (let k = 0; k < 4; k++) {
+        const o = (i * 4 + k) * 3;
         pos[o] = x;
         pos[o + 1] = y;
         pos[o + 2] = z;
-        cauda[i * 2 + k] = k;
+        cauda[i * 4 + k] = k >> 1;
+        lado[i * 4 + k] = (k & 1) ? 1 : -1;
+        fase[i * 4 + k] = f;
       }
+      const b = i * 4;
+      indices.set([b, b + 1, b + 2, b + 2, b + 1, b + 3], i * 6);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('aCauda', new THREE.BufferAttribute(cauda, 1));
+    geo.setAttribute('aLado', new THREE.BufferAttribute(lado, 1));
+    geo.setAttribute('aFase', new THREE.BufferAttribute(fase, 1));
+    geo.setIndex(new THREE.BufferAttribute(indices, 1));
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.max(caixa.largura, caixa.altura));
     const mat = new THREE.ShaderMaterial({
       uniforms: {
@@ -495,6 +539,9 @@ export class Particulas {
         uDesloc: { value: new THREE.Vector2() },
         uDeriva: { value: deriva },
         uComprimento: { value: comprimento },
+        uLargura: { value: this.cfg.chuva.largura[0] },
+        uTela: { value: new THREE.Vector2(1, 1) },
+        uPixel: { value: 1 },
         uOpacidade: { value: this.cfg.chuva.opacidade },
         uCentro: { value: new THREE.Vector3() },
         uCaixa: { value: new THREE.Vector3(caixa.largura, caixa.altura, caixa.profundidade) },
@@ -505,6 +552,13 @@ export class Particulas {
       },
       vertexShader: `
         attribute float aCauda;
+        attribute float aLado;
+        attribute float aFase;
+        uniform float uLargura;
+        uniform vec2 uTela;
+        uniform float uPixel;
+        varying float vLado;
+        varying float vCauda;
         uniform float uTempo;
         uniform float uQueda;
         uniform float uQuedaDesloc;
@@ -527,24 +581,50 @@ export class Particulas {
           vec3 rel = abs(p - uCentro);
           float borda = min(min(uCaixa.x * 0.5 - rel.x, uCaixa.y * 0.5 - rel.y), uCaixa.z * 0.5 - rel.z);
           vAlpha = smoothstep(0.0, 1.6, borda);
-          p -= normalize(vel) * uComprimento * aCauda;
+          // Comprimento varia um pouco por pingo (nem todos do mesmo tamanho).
+          float comp = uComprimento * (0.75 + 0.5 * aFase);
+          vec4 cabeca = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          vec4 rabo = projectionMatrix * modelViewMatrix * vec4(p - normalize(vel) * comp, 1.0);
+          vec4 clip = mix(cabeca, rabo, aCauda);
+          // Largura na TELA: perpendicular ao traço projetado, em px do buffer.
+          vec2 d = rabo.xy / rabo.w - cabeca.xy / cabeca.w;
+          d = length(d * uTela) > 1e-4 ? normalize(d * uTela) : vec2(0.0, 1.0);
+          vec2 perp = vec2(-d.y, d.x);
+          clip.xy += perp * aLado * uLargura * uPixel / uTela * clip.w;
+          vLado = aLado;
+          vCauda = aCauda;
           vCor = uCor * uLuz * (0.18 + 0.82 * uLuzForca);
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          gl_Position = clip;
         }
       `,
       fragmentShader: `
         uniform float uOpacidade;
         varying vec3 vCor;
         varying float vAlpha;
+        varying float vLado;
+        varying float vCauda;
         void main() {
-          gl_FragColor = vec4(vCor, uOpacidade * vAlpha);
+          // Miolo cheio e beira macia; a cabeça do pingo mais viva que o rastro.
+          float corpo = 1.0 - smoothstep(0.35, 1.0, abs(vLado));
+          float rastro = mix(1.0, 0.45, vCauda);
+          gl_FragColor = vec4(vCor, uOpacidade * vAlpha * corpo * rastro);
         }
       `,
       transparent: true,
       depthWrite: false,
       depthTest: true,
+      // A fita vira de lado conforme o traço na tela: as duas faces valem.
+      side: THREE.DoubleSide,
     });
-    const mesh = new THREE.LineSegments(geo, mat);
+    const mesh = new THREE.Mesh(geo, mat);
+    // `uTela` em px do buffer e `uPixel` = densidade de pixels: a largura é a
+    // mesma em px de CSS em qualquer perfil (DPR 1, 1,5 ou 2).
+    const tela = new THREE.Vector2();
+    mesh.onBeforeRender = (renderer) => {
+      renderer.getDrawingBufferSize(tela);
+      (mat.uniforms.uTela.value as THREE.Vector2).copy(tela);
+      mat.uniforms.uPixel.value = renderer.getPixelRatio();
+    };
     mesh.name = 'particulas_chuva';
     mesh.frustumCulled = false;
     mesh.renderOrder = 6;

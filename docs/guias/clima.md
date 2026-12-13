@@ -27,6 +27,22 @@ desenha chuva, neve e folhas; **partículas estão sempre ligadas** no jogo,
 sem botão de modo. A classe interna de autoqualidade permanece no módulo,
 mas o modo da partida é `ligado`.
 
+### Pingos de chuva (A7e)
+
+Pedido do operador (2026-12-13): a chuva e sobretudo a tempestade eram ralas
+demais para a água que acumulam. Cada pingo agora é uma **fita virada para a
+câmera** (antes, linha de 1 px, que some na tela densa do celular), com a
+largura em px de CSS (`largura` [1,2; 2,4], × a densidade de pixels do
+perfil), comprimento variado por pingo (±25%), miolo cheio e beira macia, a
+cabeça mais viva que o rastro. A quantidade cresce com
+`intensidade^expoente` (1,15) até `max` (3200; era 700 × intensidade): garoa
+~450 pingos, chuva ~1700, tempestade ~3200 (antes ~400 e ~700). Perfis:
+ALTA e MÉDIA desenham tudo; BAIXA, 40% (a tempestade da BAIXA ainda passa a
+da ALTA de antes). Números em [`particulas.json`](../../dados/particulas.json)
+(seção `chuva`); [testes](../../web/tests/particulas.test.ts). Capturas por
+software (semente 42) antes/depois nos três perfis. Não verificado: o FPS no
+aparelho.
+
 ## Vento e fogo
 
 [`vento.ts`](../../web/src/sim/vento.ts) calcula brisa, frentes, rajadas e
