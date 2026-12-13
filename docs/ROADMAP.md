@@ -34,7 +34,7 @@ mexe só na linha do próprio item.
 
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
-| Água (sequencial) | fechamento da N6 (em andamento, a partir do branch `claude/n6-rio-no-vale`) | R5 | outra frente em `água`/hidrografia |
+| Água (sequencial) | — (N6 publicada) | R5 | outra frente em `água`/hidrografia |
 | Beira e flora | resto do lote L3: B7, B8 (em andamento; R6b publicada) | T1 → item 2 → item 3 | outra frente em flora ou na camada da beira |
 | Abertura | S1 (em andamento) | — | outra frente na tela de abertura ou no boot |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
@@ -101,7 +101,7 @@ que o operador quer, em [mundo](conceito/mundo.md).
 | R2 | ~~**Praia de cascalho e barranco variado**~~ feito ([guia](guias/agua.md#praia-de-cascalho-e-barranco-variado-r2)) | banco de seixos maior nas curvas fortes; barranco com altura, camadas de terra e raízes expostas | R1 |
 | R3 | ~~**Várzea / brejo**~~ feito ([guia](guias/agua.md#várzea--brejo-r3)) | baixada perto do lago e do pântano: faixa quase no nível, água em dedos rasos, poças fixas | R1 |
 | R4 | ~~**Pântano completo**~~ feito ([guia](guias/agua.md#pântano-completo-r4)) | banhado mais comum em volta dos lagos, úmido o tempo todo: travessia lenta pela lama e pela água, neblina baixa mais provável em certas horas e climas, bonito no sol | R3 |
-| R5 | **Laje de pedra** | margem e leito de rocha onde o rio tem energia (serra, declive forte), com quedinhas d'água e as gargantas da N6 | N2, N6 |
+| R5 | **Laje de pedra** | margem e leito de rocha onde o rio tem energia (serra, declive forte), com quedinhas d'água e as gargantas da N6; a garganta fica transitável (hoje o lobo fica preso em trechos longos, até 146 u na semente 7, e o teste da A8c a deixa de fora — relato da N6) | N2, N6 |
 | R6b | ~~**Beira de mata: arbustos e mata ciliar**~~ feito ([guia](guias/agua.md#mata-ciliar-arbustos-vazados-e-o-lote-l3-r6b)) (o que boia seguindo o rio saiu no lote L2, [guia](guias/agua.md#o-que-boia-e-os-molhos-de-junco-lote-l2)) | pedido do operador depois da R6 ([conceito](conceito/agua.md#beira-de-mata-arbustos-flutuantes-e-mata-ciliar-observação-2026-12-13)): arbustos com muito mais painéis vazados e centros deslocados, ou modelo 3D se não ficar decente; mata ciliar volumosa com árvores em volta da água, com o custo medido; junco e plantas finas em geral um pouco mais grossas, caricatas como a grama, para ler melhor (operador, 2026-12-13) | R6 |
 | R6 | ~~**Resto da F3 e beira de mata**~~ feito ([guia](guias/agua.md#beira-de-mata-e-resto-da-f3-r6)) | agrião e o que a N3 não cobriu; árvore inclinada, raízes e folhas boiando na beira da floresta; mata de galeria ou arbustos ao longo do rio em campo aberto; troncos caídos na curva de fora | N3 |
 
