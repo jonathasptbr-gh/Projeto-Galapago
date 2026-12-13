@@ -926,27 +926,40 @@ Segunda etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-p
   ruído de ~12 u alterna a parede inteira com um degrau baixo e a rampa atrás
   (semente 42: a mediana da parede caiu de ~0,87 para ~0,5 da altura; ~14%
   dos barrancos são só degrau). Paredes acima do pulo ficam mais raras.
-  - **Camadas de terra e raízes** ([`terreno_relevo_view`](../../web/src/terreno_relevo_view.ts)):
+  - **Camadas de terra** ([`terreno_relevo_view`](../../web/src/terreno_relevo_view.ts)):
     na parede (inclinação do triângulo pelas derivadas de tela — a normal
     suave do vértice achata perto do topo), faixas paralelas ao topo pela
-    profundidade abaixo dele: húmus escuro nos primeiros ~0,25 u, depois
-    argila ocre, terra avermelhada e areia, onduladas; raízes claras penduradas
-    a cada ~0,45 u (metade delas), afinando até 0,45–1,35 u, com sombra em
-    volta. As raízes correm na distância ao longo do rio (contínua na margem;
-    projetar a posição de mundo na direção da parede, que muda de um triângulo
-    ao outro, as quebrava e serrilhava — ajuste do operador), com a borda
-    suavizada por `fwidth`; de longe, finas demais, somem.
-- **Atributos:** `vivaDoCampo` passa a 6 canais (`CANAIS_VIVA`): curva,
+    profundidade abaixo dele, como variações da própria cor do barranco
+    (`uBarranco` e uma terra um pouco mais clara e quente, `uCamada`, da
+    família da lama): duas faixas largas alternadas, onduladas, com transição
+    macia, e o topo sob a grama um pouco mais escuro. Ajuste do operador: as
+    três camadas coloridas da primeira versão (ocre, vermelha, areia) não se
+    mesclavam com a lama e o chão em volta.
+  - **Raízes** ([`raiz_malha`](../../web/src/sim/raiz_malha.ts)): objetos 3D
+    pequenos, do tamanho da grama — tufos de 3 a 5 fios de 0,15–0,35 u (tubos
+    de 3 lados, ~2,5 cm afinando), terra-raiz escura, às vezes com um
+    galhinho. Ajuste do operador: as raízes pintadas na parede eram grandes,
+    dominavam o barranco e serrilhavam. Gerados no jogo e somados ao asset da
+    flora ao carregar (`comRaizes`; o `flora.json` é o asset congelado da
+    oficina), tipo de flora `raiz` (material de casca, sem sombra, sem vento).
+    `decorDaMargem` põe 1 a 3 tufos por candidato da beira onde o barranco
+    (`barrancoEm` > 0,5) tem parede de ao menos 0,35 u (`bordaDoBarranco` anda
+    pela normal até a borda de cima), virados para a água. No plano da flora
+    (`ancoraDaRaiz`) cada tufo se ancora onde o chão DESENHADO começa a descer
+    íngreme e estica para fora o quanto a encosta pede (`esticaDaRaiz`): a
+    malha de 0,5 u arredonda a quina, e a raiz pendurada na borda do relevo
+    ficava ~90% enterrada; agora ~10% (o anel da base).
+- **Atributos:** `vivaDoCampo` passa a 5 canais (`CANAIS_VIVA`): curva,
   nascente, gramado, cascalho (o `margemViva`, agora `vec4`) e, no barranco,
-  a profundidade abaixo do topo da parede (`MargemViva.topoParede` − chão) e a
-  distância ao longo do rio (`aoLongo`) — o `margemParede`, `vec2` —, num só
-  buffer intercalado.
+  a profundidade abaixo do topo da parede (`MargemViva.topoParede` − chão; o
+  `margemCorte`), num só buffer intercalado.
 
 Testes: `margem_r2.test.ts` (banco só na curva de dentro, fora do barranco e
 do gramado; banco largo e baixo com a beira rente; paredes variadas; seixos
-até o fim do banco; os canais novos nos vértices do chunk). O
+até o fim do banco; os canais novos nos vértices do chunk; raízes pequenas,
+na borda de paredes com altura, e quase inteiras fora do chão desenhado). O
 `agua_a8b.test.ts` aceita seixos até o fim do banco. Capturas por software
 (semente 42): `tools/captura.sh --lobo 131,190` (banco de cascalho) e
-`--lobo 162,137` (barranco com camadas e raízes). Não verificado: o FPS e o
+`--lobo 162,137` / `--lobo 167,136 --zoom 0.4` (barranco com camadas e raízes). Não verificado: o FPS e o
 tempo de montagem dos chunks no aparelho (`?debug=1`); a parede vista de
 perto no celular (a câmera de cima mostra pouco dela).

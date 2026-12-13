@@ -1140,12 +1140,6 @@ export interface MargemViva {
    * raízes e começam as camadas de terra); só vale onde há `barranco`.
    */
   topoParede: number;
-  /**
-   * R2: distância (u) ao longo do rio mais perto, da nascente até o ponto:
-   * a coordenada contínua ao longo da margem (as raízes da parede correm
-   * nela sem quebrar de um triângulo ao outro).
-   */
-  aoLongo: number;
 }
 
 /** Até onde a nascente decora o chão em volta (musgo), a partir do centro do olho. */
@@ -1184,7 +1178,7 @@ function curvaDoLado(r: Rio, s: number, lado: number): number {
 
 /** Margem viva no ponto `(x, z)` (ver `MargemViva`). */
 export function margemVivaEm(x: number, z: number, semente: number, base: BaseRelevo): MargemViva {
-  let curva = 0, nascente = 0, barranco = 0, gramado = 0, cascalho = 0, topoParede = 0, aoLongo = 0;
+  let curva = 0, nascente = 0, barranco = 0, gramado = 0, cascalho = 0, topoParede = 0;
   let melhor = -Infinity;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
     // O lago (água parada, margem de enseada) não tem lado de curva.
@@ -1209,12 +1203,10 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
         // `chaoCortado`), a partir da faixa rasa logo abaixo do nível.
         const raso = p.nivel - 0.03;
         topoParede = raso + Math.max(0, original - raso) * (1 - barranco * (1 - receita.parede));
-        // A linha fina tem pontos a cada 0,5 u.
-        aoLongo = p.s * (rr.fino.length / 2 - 1) * 0.5;
       }
     }
   }
-  return { curva, nascente, barranco, gramado, cascalho, topoParede, aoLongo };
+  return { curva, nascente, barranco, gramado, cascalho, topoParede };
 }
 
 /** Alcance da margem viva além da beira (u): o chão do desenho só lê até 2 u. */
@@ -1222,13 +1214,36 @@ const MARGEM_MAX_VIVA = 3;
 
 /** O que a margem viva põe na beira: pedras, seixos e plantas baixas. */
 export interface DecorMargem {
-  tipo: 'rocha' | 'planta' | 'samambaia';
+  tipo: 'rocha' | 'planta' | 'samambaia' | 'raiz';
   x: number;
   z: number;
   escala: number;
   giro: number;
   /** Quanto a peça afunda abaixo do chão (u): a pedra assenta, não flutua. */
   afundar: number;
+}
+
+/**
+ * Distância (ao eixo, pela normal `(nx, nz)` a partir de `(px, pz)`) da borda
+ * de cima da parede do barranco, ou `null` sem parede de ao menos 0,35 u: anda
+ * da beira para fora até o chão subir íngreme (o pé) e parar de subir (a
+ * borda). R2: de onde pendem as raízes.
+ */
+function bordaDoBarranco(
+  px: number, pz: number, nx: number, nz: number, beira: number, semente: number, base: BaseRelevo,
+): number | null {
+  const passo = 0.1;
+  let anterior = Number.NaN, hPe = Number.NaN, pe = false;
+  for (let d = beira + 0.2; d < beira + 4; d += passo) {
+    const h = aguaEm(px + nx * d, pz + nz * d, semente, base).chao;
+    if (!Number.isNaN(anterior)) {
+      const sobe = h - anterior;
+      if (!pe && sobe > 0.06) { pe = true; hPe = anterior; }
+      else if (pe && sobe < 0.02) return anterior - hPe >= 0.35 ? d - passo : null;
+    }
+    anterior = h;
+  }
+  return null;
 }
 
 /** Passo, em pontos da linha fina (0,5 u), entre candidatos da beira. */
@@ -1305,6 +1320,32 @@ export function decorDaMargem(
           const curva = curvaDoLado(rr, s, lado);
           const f = fatorMargem(px + nx * raio0, pz + nz * raio0, semente, IRREGULAR_RIO, lado > 0 ? 1 : 0);
           const beira = raio0 * AGUA_NO_RAIO * Math.max(f, Math.min(1, MEIA_LAMINA_MIN / (raio0 * AGUA_NO_RAIO)));
+          // R2 (ajuste do operador): raízes pequenas, do tamanho da grama,
+          // pendendo da borda do barranco — só onde a parede tem altura.
+          if (curva < 0.3) {
+            const bx = px + nx * (beira + 0.8), bz = pz + nz * (beira + 0.8);
+            const pb = pontoNoRio(rr, bx, bz);
+            const barranco = barrancoEm(rr, pb, bx, bz, base(bx, bz, semente), semente, curva);
+            if (barranco > 0.5) {
+              const borda = bordaDoBarranco(px, pz, nx, nz, beira, semente, base);
+              if (borda) {
+                const n = 1 + Math.floor(hash2(qx, qz, s0 + 28 + lado) * 3);
+                for (let m = 0; m < n; m++) {
+                  const t = (hash2(qx + m, qz + 2 * m, s0 + 29 + lado) - 0.5) * 1.4;
+                  // Um pouco abaixo da borda, já na face: a malha do chão, de
+                  // 0,5 u, arredonda a quina (na borda exata a raiz ficava
+                  // enterrada) e a franja da grama de cima cobre o topo.
+                  const d = borda + 0.2;
+                  const x = px + nx * d + (sx / l) * t, z = pz + nz * d + (sz / l) * t;
+                  if (!dentro(x, z)) continue;
+                  out.push({ tipo: 'raiz', x, z, escala: 0.8 + 0.4 * hash2(qx - m, qz + m, s0 + 30 + lado),
+                    // +Z local da malha para a água (−normal do lado).
+                    giro: Math.atan2(-nx, -nz) + (hash2(qx + 3 * m, qz, s0 + 31 + lado) - 0.5) * 0.5,
+                    afundar: -0.02 });
+                }
+              }
+            }
+          }
           // R2: o banco de cascalho espalha seixos por toda a largura dele,
           // com um calhau maior de vez em quando.
           const cascalho = cascalhoEm(rr, s, px + nx * beira, pz + nz * beira, curva, semente);

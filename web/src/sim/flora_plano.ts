@@ -22,6 +22,7 @@ import {
 } from './mapa/edicao_relevo';
 import { hash2 } from './mapa/ruido';
 import { decorDaMargemDoRelevo } from './mapa/relevo';
+import { PREFIXO_RAIZ, RAIZ_DESCE_POR_SAIR } from './raiz_malha';
 import { ALTURA_NIVEL } from './natureza';
 import { baseNaPegada } from './mapa/altura_jogo';
 import type { MapaGerado } from './mapa/janela';
@@ -53,7 +54,7 @@ export function resumoDaFlora(asset: AssetPlanoFlora): ResumoFlora {
 
 export type EspecieFlora = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'palmeira' | EspecieF1;
 
-export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido';
+export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'raiz';
 
 export interface ItemFlora {
   tipo: TipoFlora;
@@ -263,6 +264,7 @@ export function planejarFlora(
     sub_bosque: 0,
     rocha: 0,
     tronco_caido: 0,
+    raiz: 0,
   };
   const usadas = new Set<string>();
 
@@ -408,25 +410,37 @@ export function planejarFlora(
     const x1 = mapa.origem[0] + mapa.largura - margem, z1 = mapa.origem[1] + mapa.altura - margem;
     const plantas = malhasSub.get('sub_bosque') ?? [];
     const samambaias = malhasSub.get('samambaia') ?? [];
+    // R2: raízes do barranco (malhas geradas no jogo, `sim/raiz_malha`).
+    const raizes = malhasDoPrefixo(asset, PREFIXO_RAIZ);
     for (const d of decorDaMargemDoRelevo(x0, z0, x1, z1, mapa.semente)) {
       if (crs.length && fundoDeCratera(crs, d.x, d.z)) continue;
-      const lista = d.tipo === 'rocha' ? rochas : d.tipo === 'planta' ? plantas : samambaias;
+      const lista = d.tipo === 'rocha' ? rochas : d.tipo === 'planta' ? plantas : d.tipo === 'raiz' ? raizes : samambaias;
       if (!lista.length) continue;
       const qx = Math.floor(d.x * 16), qz = Math.floor(d.z * 16);
       const malha = lista[Math.floor(hash2(qx, qz, SAL_SUB_VARIANTE) * lista.length) % lista.length];
-      const tipo: TipoFlora = d.tipo === 'rocha' ? 'rocha' : d.tipo === 'planta' ? 'sub_bosque' : 'samambaia';
+      const tipo: TipoFlora = d.tipo === 'rocha' ? 'rocha' : d.tipo === 'planta' ? 'sub_bosque' : d.tipo === 'raiz' ? 'raiz' : 'samambaia';
       // A pedra da beira é um pouco achatada (lavada pela água) e mais escura.
       const achata = d.tipo === 'rocha' ? 0.7 + 0.2 * hash2(qx, qz, SAL_SUB_ESCALA) : 1;
+      // R2: a raiz segue a encosta do chão DESENHADO (a malha de 0,5 u deixa
+      // a parede bem menos íngreme que a do relevo): estica para fora (+Z
+      // local, para a água) até descer menos que ela, senão some enterrada.
+      let estica = 1;
+      let px = d.x, pz = d.z;
+      if (d.tipo === 'raiz' && opcoes.alturaChao) {
+        const ancora = ancoraDaRaiz(opcoes.alturaChao, d.x, d.z, d.giro, d.escala);
+        if (!ancora) continue;
+        [px, pz, estica] = ancora;
+      }
       itens.push({
         tipo,
         malha,
-        x: d.x,
-        y: (opcoes.alturaChao ? opcoes.alturaChao(d.x, d.z) : 0) - 0.02 - d.afundar,
-        z: d.z,
+        x: px,
+        y: (opcoes.alturaChao ? opcoes.alturaChao(px, pz) : 0) - 0.02 - d.afundar,
+        z: pz,
         giro: d.giro,
-        escala: [d.escala, d.escala * achata, d.escala],
+        escala: [d.escala, d.escala * achata, d.escala * estica],
         cor: d.tipo === 'rocha' ? 0.66 + 0.2 * hash2(qx, qz, SAL_SUB_COR) : 0.85 + 0.15 * hash2(qx, qz, SAL_SUB_COR),
-        sombra: d.escala > 0.15,
+        sombra: d.tipo !== 'raiz' && d.escala > 0.15,
         margem: true,
       });
       usadas.add(malha);
@@ -586,4 +600,48 @@ export function entradaFloraDoChunk(
 /** T6: as crateras que tocam o chunk (o fundo fica sem planta e com escombros). */
 export function craterasDoChunk(cx: number, cz: number, tamanho: number, selos: readonly EdicaoRelevo[]): EdicaoRelevo[] {
   return crateras(selos).filter((e) => seloTocaArea(e, cx * tamanho, cz * tamanho, tamanho, tamanho));
+}
+
+/**
+ * R2: quanto a raiz do barranco precisa esticar para fora (+Z local) para não
+ * entrar no chão DESENHADO, que arredonda a quina da parede (quase plano logo
+ * na borda, íngreme mais abaixo): para cada profundidade que a raiz alcança,
+ * acha a distância para fora em que o chão já desceu tanto e pede que a raiz
+ * esteja além dela. `Infinity` se o chão não desce o bastante em 1,2 u.
+ */
+export function esticaDaRaiz(
+  alturaChao: (x: number, z: number) => number, x: number, z: number, giro: number, escala: number,
+): number {
+  const fx = Math.sin(giro), fz = Math.cos(giro);
+  const h0 = alturaChao(x, z);
+  let estica = 1;
+  let fora = 0;
+  for (const desce of [0.06, 0.12, 0.2, 0.3].map((v) => v * escala)) {
+    while (h0 - alturaChao(x + fx * fora, z + fz * fora) < desce) {
+      fora += 0.05;
+      if (fora > 1.2) return Infinity;
+    }
+    estica = Math.max(estica, (fora * RAIZ_DESCE_POR_SAIR) / desce);
+  }
+  return estica;
+}
+
+/**
+ * R2: onde pendurar a raiz no chão DESENHADO, a partir do ponto `(x, z)` da
+ * borda do relevo, olhando para a água (`giro`): o primeiro ponto, até 1 u
+ * para fora, em que o chão começa a descer íngreme (mais de 0,8 por u), e o
+ * esticão que a raiz precisa ali (`esticaDaRaiz`). `null` se não há descida
+ * íngreme perto ou se a raiz teria de deitar demais (esticão > 4).
+ */
+export function ancoraDaRaiz(
+  alturaChao: (x: number, z: number) => number, x: number, z: number, giro: number, escala: number,
+): [number, number, number] | null {
+  const fx = Math.sin(giro), fz = Math.cos(giro);
+  for (let f = -0.3; f <= 1; f += 0.05) {
+    const ax = x + fx * f, az = z + fz * f;
+    if ((alturaChao(ax, az) - alturaChao(ax + fx * 0.1, az + fz * 0.1)) / 0.1 < 0.8) continue;
+    const estica = esticaDaRaiz(alturaChao, ax, az, giro, escala);
+    return estica <= 4 ? [ax, az, estica] : null;
+  }
+  return null;
 }

@@ -120,13 +120,9 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
     res[k + 2] = v.gramado;
     // R2: o banco de cascalho alarga a praia; no barranco, quanto o chão
     // está abaixo do topo da parede (0 no topo, a altura dela no pé) — as
-    // camadas de terra e as raízes seguem essa medida.
+    // camadas de terra da parede seguem essa medida.
     res[k + 3] = v.cascalho;
-    // E a distância ao longo do rio: a coordenada das raízes ao longo da parede.
-    if (v.barranco > 0.01) {
-      res[k + 4] = Math.max(0, v.topoParede - c.campo.base[indiceNivel(c.campo, x, z)]);
-      res[k + 5] = v.aoLongo;
-    }
+    if (v.barranco > 0.01) res[k + 4] = Math.max(0, v.topoParede - c.campo.base[indiceNivel(c.campo, x, z)]);
     if (res[k] !== 0 || v.nascente !== 0 || v.gramado !== 0 || v.cascalho !== 0) algum = true;
   }
   return algum ? res : null;
@@ -134,11 +130,11 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
 
 /**
  * Canais da margem viva por vértice: curva (com o barranco), nascente,
- * gramado (R1), cascalho, e no barranco a profundidade abaixo do topo da
- * parede e a distância ao longo do rio (R2). Os 4 primeiros vão ao atributo
- * `margemViva`; os 2 do barranco, ao `margemParede`.
+ * gramado (R1), cascalho e, no barranco, a profundidade abaixo do topo da
+ * parede (R2). Os 4 primeiros vão ao atributo `margemViva`; o último, ao
+ * `margemCorte`.
  */
-export const CANAIS_VIVA = 6;
+export const CANAIS_VIVA = 5;
 
 /**
  * Peso visual da água editável (rio interativo) perto do chunk `(cx, cz)`, ou

@@ -159,13 +159,12 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   if (margem) for (let i = 0; i < total; i++) beira[i] = Math.min(2, Math.max(0, 1 + margem[i] / MARGEM_MAX));
   geo.setAttribute('beiraAgua', new THREE.BufferAttribute(beira, 1));
   // Margem viva (A8b): lado da curva (praia/barranco), nascente, gramado (R1)
-  // e cascalho (R2) num vec4; a parede do barranco (R2: profundidade abaixo
-  // do topo e distância ao longo do rio) num vec2 — o mesmo buffer
-  // intercalado, sem cópia.
+  // e cascalho (R2) num vec4; a profundidade abaixo do topo da parede do
+  // barranco (R2) num float — o mesmo buffer intercalado, sem cópia.
   const viva = margem ? vivaDoChunk(c) : null;
   const intercalado = new THREE.InterleavedBuffer(viva ?? new Float32Array(total * CANAIS_VIVA), CANAIS_VIVA);
   geo.setAttribute('margemViva', new THREE.InterleavedBufferAttribute(intercalado, 4, 0));
-  geo.setAttribute('margemParede', new THREE.InterleavedBufferAttribute(intercalado, 2, 4));
+  geo.setAttribute('margemCorte', new THREE.InterleavedBufferAttribute(intercalado, 1, 4));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
@@ -189,12 +188,11 @@ export function malhaTerrenoRelevo(c: ChunkRelevo, material: THREE.Material): TH
 const VERTICE_DECL = `attribute vec4 pesosBioma;
 attribute float beiraAgua;
 attribute vec4 margemViva;
-attribute vec2 margemParede;
+attribute float margemCorte;
 varying vec4 vPesosBioma;
 varying float vBeiraAgua;
 varying vec4 vMargemViva;
 varying float vMargemCorte;
-varying float vMargemLongo;
 varying float vChaoY;
 `;
 
@@ -202,8 +200,7 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       vPesosBioma = pesosBioma;
       vBeiraAgua = beiraAgua;
       vMargemViva = margemViva;
-      vMargemCorte = margemParede.x;
-      vMargemLongo = margemParede.y;
+      vMargemCorte = margemCorte;
       vChaoY = (modelMatrix * vec4(transformed, 1.0)).y;
 `;
 
@@ -220,14 +217,11 @@ uniform vec3 uLeitoLimo;
 uniform vec3 uPraia;
 uniform vec3 uBarranco;
 uniform vec3 uMusgo;
-uniform vec3 uHumus;
-uniform vec3 uCamadas[3];
-uniform vec3 uRaiz;
+uniform vec3 uCamada;
 varying vec4 vPesosBioma;
 varying float vBeiraAgua;
 varying vec4 vMargemViva;
 varying float vMargemCorte;
-varying float vMargemLongo;
 varying float vChaoY;
 `;
 
@@ -329,36 +323,19 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         vec3 nParede = normalize(cross(dFdx(pParede), dFdy(pParede)));
         float parede = (1.0 - smoothstep(0.55, 0.85, abs(nParede.y))) * barranco * naBeira *
           smoothstep(0.0, 0.03, vMargemCorte);
-        // Fora do if: amostras de textura e derivadas de tela (fwidth) não
-        // ficam em fluxo divergente.
+        // Fora do if: a amostra de textura com derivadas implícitas não fica
+        // em fluxo divergente.
         float ondulaParede = texture2D(tDetalhe, vChaoXZ * 0.21).r;
-        float k = vMargemCorte + (rb1 - 0.5) * 0.12 + (ondulaParede - 0.5) * 0.1;
-        // Raízes: correm na distância ao longo do rio (vMargemLongo, contínua
-        // na margem inteira). Projetar a posição de mundo numa direção que
-        // muda de um triângulo ao outro quebrava e serrilhava os fios.
-        float fio = vMargemLongo * 2.2 + sin(k * 6.0 + vMargemLongo * 1.1) * 0.12;
-        float aaFio = fwidth(fio) + 1e-4;
         if (parede > 0.001) {
-          float faixa = max(0.0, k - 0.24) / 0.26;
-          float qual = mod(floor(faixa), 3.0);
-          vec3 corCamada = qual < 0.5 ? uCamadas[0] : qual < 1.5 ? uCamadas[1] : uCamadas[2];
-          corCamada *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.08, fract(faixa)));
-          corCamada = mix(uHumus, corCamada, smoothstep(0.18, 0.27, k));
-          corCamada *= (0.82 + 0.3 * rb2) * luzBioma;
-          // Fios claros a cada ~0,45 u (metade deles), grossos no topo e
-          // afinando até o comprimento de cada um (0,45–1,35 u), com a sombra
-          // em volta; a borda é suavizada pelo fwidth e o fio some quando
-          // ficaria mais fino que uns pixels (de longe, sem serrilhado).
-          float qual2 = fract(sin(floor(fio) * 12.9898) * 43758.5453);
-          float comprimento = 0.45 + 0.9 * qual2;
-          float grossura = 0.2 * sqrt(max(0.0, 1.0 - k / comprimento)) * step(0.4, qual2) * step(0.01, k);
-          float lado = abs(fract(fio) - 0.5);
-          float aa = aaFio * 0.75;
-          float visivel = (1.0 - smoothstep(0.25, 0.5, aaFio)) * step(1e-3, grossura);
-          float raiz = (1.0 - smoothstep(grossura - aa, grossura + aa, lado)) * visivel;
-          float sombraRaiz = (1.0 - smoothstep(grossura * 1.6 - aa, grossura * 1.6 + aa, lado)) * (1.0 - raiz) * visivel;
-          corCamada *= 1.0 - 0.4 * sombraRaiz;
-          corCamada = mix(corCamada, uRaiz * (0.8 + 0.4 * qual2) * luzBioma, raiz * 0.95);
+          // Camadas de terra paralelas ao topo, pela profundidade abaixo dele:
+          // variações da própria cor do barranco (a mesma família da lama e do
+          // chão em volta), duas faixas largas alternadas com transição macia,
+          // e o topo, sob a grama, um pouco mais escuro (húmus). As raízes são
+          // objetos à parte (\`sim/raiz_malha\`), não pintura.
+          float k = vMargemCorte + (rb1 - 0.5) * 0.12 + (ondulaParede - 0.5) * 0.12;
+          float onda = 0.5 + 0.5 * cos(max(0.0, k - 0.2) * 3.14159 / 0.38);
+          vec3 corCamada = mix(corBarranco, uCamada * (0.8 + 0.3 * rb2) * luzBioma, smoothstep(0.25, 0.75, onda) * 0.55);
+          corCamada = mix(corCamada * 0.84, corCamada, smoothstep(0.08, 0.26, k));
           corBarranco = mix(corBarranco, corCamada, parede);
         }
         corBioma = mix(corBioma, corBarranco, max(max(naBarranco, encostaBeira * 0.85), parede) * naBeira);
@@ -403,11 +380,9 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     uPraia: { value: new THREE.Color('#b3a07a') },
     uBarranco: { value: new THREE.Color('#5e3f29') },
     uMusgo: { value: new THREE.Color('#41602a') },
-    // R2: parede do barranco — húmus no topo, camadas (argila ocre, terra
-    // avermelhada, areia) e raízes claras.
-    uHumus: { value: new THREE.Color('#3a2717') },
-    uCamadas: { value: [new THREE.Color('#b0703a'), new THREE.Color('#9c4a2c'), new THREE.Color('#c9a774')] },
-    uRaiz: { value: new THREE.Color('#a48a63') },
+    // R2: a faixa alternada da parede do barranco — terra um pouco mais
+    // clara e quente que o `uBarranco`, da família da lama (`uTerraMolhada`).
+    uCamada: { value: new THREE.Color('#7f5f3f') },
     uRochaNormalY: {
       value: new THREE.Vector2(
         Math.cos((Math.max(...borda.rochaEncosta) * Math.PI) / 180),

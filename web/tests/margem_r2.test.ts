@@ -2,8 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { LARGURA_BANCO, aguaEm, descreverBacia, margemVivaEm } from '../src/sim/mapa/hidrografia';
 import { aguaComBordaEm, baseJogo, decorDaMargemDoRelevo } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
-import { CANAIS_VIVA, margemDoCampo, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
+import { CANAIS_VIVA, margemDoCampo, relevoDoChunkNaJanela, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import fs from 'node:fs';
+import { VARIANTES_RAIZ, malhaRaiz, malhasDeRaiz } from '../src/sim/raiz_malha';
+import { entradaFloraDoChunk, planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
+import { prepararJanela } from '../src/sim/mapa/preparo';
+import { alturaChao } from '../src/sim/mapa/altura_jogo';
 
 /**
  * R2 — praia de cascalho e barranco variado. Dois campos novos da receita de
@@ -149,9 +154,77 @@ describe('R2 — canais da margem viva no chão', () => {
       return m;
     };
     expect(maior(canais(banco!), 3)).toBeGreaterThan(0.5);
-    // O corte do barranco: do topo (0) ao pé (a altura da margem); e a
-    // distância ao longo do rio, que as raízes seguem.
+    // O corte do barranco: do topo (0) ao pé (a altura da margem).
     expect(maior(canais(barranco!), 4)).toBeGreaterThan(0.6);
-    expect(maior(canais(barranco!), 5)).toBeGreaterThan(1);
+  });
+});
+
+describe('R2 — raízes do barranco (ajuste do operador)', () => {
+  it('pequenas, só na borda de cima de paredes com altura, viradas para a água', () => {
+    const raizes = decorDaMargemDoRelevo(-160, -160, 320, 320, S).filter((d) => d.tipo === 'raiz');
+    expect(raizes.length).toBeGreaterThan(20);
+    let naBorda = 0;
+    for (const d of raizes) {
+      // Em terra, perto da água (a parede fica a ~0,5–3 u da linha d'água).
+      const b = aguaComBordaEm(d.x, d.z, S).borda;
+      expect(b, `${d.x},${d.z}`).toBeLessThan(0);
+      expect(b, `${d.x},${d.z}`).toBeGreaterThan(-4.5);
+      expect(d.escala).toBeLessThan(1.3);
+      // Na borda: o chão logo para o lado da água (onde a malha aponta) é bem
+      // mais baixo que o do pé da raiz — ela pende sobre a parede.
+      const fx = Math.sin(d.giro), fz = Math.cos(d.giro);
+      const aqui = aguaEm(d.x, d.z, S, baseJogo).chao;
+      const frente = aguaEm(d.x + fx * 0.6, d.z + fz * 0.6, S, baseJogo).chao;
+      if (aqui - frente > 0.2) naBorda++;
+    }
+    expect(naBorda / raizes.length).toBeGreaterThan(0.8);
+  });
+
+  it('a malha da raiz é do tamanho da grama (0,34 u) e determinística', () => {
+    for (let i = 0; i < VARIANTES_RAIZ; i++) {
+      const m = malhaRaiz(i);
+      expect(m.v.length).toBe(m.c.length * 3);
+      expect(m.tri).toBeGreaterThan(20);
+      let minY = 0, maxY = -Infinity, maxH = 0;
+      for (let k = 0; k < m.v.length; k += 3) {
+        minY = Math.min(minY, m.v[k + 1]);
+        maxY = Math.max(maxY, m.v[k + 1]);
+        maxH = Math.max(maxH, Math.abs(m.v[k]), Math.abs(m.v[k + 2]));
+      }
+      expect(maxY).toBeLessThan(0.05);
+      expect(-minY).toBeGreaterThan(0.08);
+      expect(-minY).toBeLessThan(0.34);
+      expect(maxH).toBeLessThan(0.3);
+      expect(malhaRaiz(i)).toEqual(m);
+    }
+  });
+});
+
+describe('R2 — raízes no chão desenhado', () => {
+  it('pendem da quina da malha do chão, quase inteiras fora da terra', () => {
+    const flora = JSON.parse(fs.readFileSync('public/data/flora.json', 'utf8'));
+    const raizes = malhasDeRaiz();
+    const resumo = resumoDaFlora({ meshes: { ...flora.meshes, ...raizes } });
+    let n = 0;
+    for (const [px, pz] of [[168, 137], [131, 304]]) {
+      const cx = Math.floor(px / TAMANHO_CHUNK), cz = Math.floor(pz / TAMANHO_CHUNK);
+      const d = prepararJanela(cx * TAMANHO_CHUNK - 32, cz * TAMANHO_CHUNK - 32, S, [[cx, cz]], [], undefined, resumo);
+      const { regiao, relevo } = relevoDoChunkNaJanela(cx, cz, d.mapa, new Map(), []);
+      const h = (x: number, z: number): number => alturaChao(relevo.campo, x, z, S);
+      const plano = planejarFlora(regiao, entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, d.vegetacao).vegetacao, resumo, { alturaChao: h });
+      for (const it of plano.itens.filter((i) => i.tipo === 'raiz')) {
+        n++;
+        const m = raizes[it.malha];
+        const s = Math.sin(it.giro), c = Math.cos(it.giro);
+        let abaixo = 0;
+        for (let k = 0; k < m.v.length; k += 3) {
+          const lx = m.v[k] * it.escala[0], ly = m.v[k + 1] * it.escala[1], lz = m.v[k + 2] * it.escala[2];
+          if (it.y + ly < h(it.x + c * lx + s * lz, it.z - s * lx + c * lz) - 0.01) abaixo++;
+        }
+        // Medido: 7–13% (o anel da base, encostado na terra).
+        expect(abaixo / (m.v.length / 3), `${it.x},${it.z}`).toBeLessThan(0.2);
+      }
+    }
+    expect(n).toBeGreaterThan(3);
   });
 });

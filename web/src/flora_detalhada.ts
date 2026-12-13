@@ -41,6 +41,7 @@ import type { ChaoUniforms } from './chao_view';
 import type { MapaGerado } from './sim/mapa/janela';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import { ESPECIES_F1 } from './sim/mapa/flora_f1';
+import { malhasDeRaiz } from './sim/raiz_malha';
 import {
   floraTipada,
   planejarFlora,
@@ -88,13 +89,21 @@ export function carregarFloraDetalhada(): Promise<FloraAsset | null> {
       const url = `${import.meta.env.BASE_URL}data/flora.json`;
       const resposta = await fetch(url);
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
-      return validarFlora(await resposta.json());
+      return comRaizes(validarFlora(await resposta.json()));
     })().catch((erro: unknown) => {
       console.warn('[flora] asset detalhado indisponível; fica a mata simples da F6:', erro);
       return null;
     });
   }
   return promessaFlora;
+}
+
+/**
+ * R2: as raízes do barranco (`sim/raiz_malha`) somadas ao asset — geradas no
+ * jogo, porque o `flora.json` é o asset congelado da oficina.
+ */
+export function comRaizes(asset: FloraAsset): FloraAsset {
+  return { ...asset, meshes: { ...malhasDeRaiz(), ...asset.meshes } };
 }
 
 /** Confere o formato mínimo; um asset corrompido cai no caminho simples. */
