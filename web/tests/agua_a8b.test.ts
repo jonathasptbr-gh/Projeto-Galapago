@@ -34,13 +34,17 @@ describe('água A8b — margem viva', () => {
       for (const r of descreverBacia(gx, gz, semente, baseJogo).rios) {
         const nf = r.fino.length / 2 - 1;
         for (let i = 20; i < nf * 0.9; i += 40) {
-          const ax = r.fino[(i - 6) * 2], az = r.fino[(i - 6) * 2 + 1];
+          // N2: a margem lê a curva 2 u (4 pontos finos) rio acima — banco e
+          // barranco ficam rio abaixo do ápice; a virada é medida lá.
+          const j = i - 4;
+          const ax = r.fino[(j - 6) * 2], az = r.fino[(j - 6) * 2 + 1];
+          const bx0 = r.fino[j * 2], bz0 = r.fino[j * 2 + 1];
+          const cx = r.fino[(j + 6) * 2], cz = r.fino[(j + 6) * 2 + 1];
           const bx = r.fino[i * 2], bz = r.fino[i * 2 + 1];
-          const cx = r.fino[(i + 6) * 2], cz = r.fino[(i + 6) * 2 + 1];
-          const virada = (bx - ax) * (cz - bz) - (bz - az) * (cx - bx);
+          const virada = (bx0 - ax) * (cz - bz0) - (bz0 - az) * (cx - bx0);
           if (Math.abs(virada) < 0.6) continue;
           // O meio da corda fica do lado de DENTRO da curva.
-          const mx = (ax + cx) / 2 - bx, mz = (az + cz) / 2 - bz, lm = Math.hypot(mx, mz);
+          const mx = (ax + cx) / 2 - bx0, mz = (az + cz) / 2 - bz0, lm = Math.hypot(mx, mz);
           const raio = 1.5 + (r.raios[Math.round((i / nf) * (r.raios.length - 1))] ?? 1) * 0.7;
           const dentro = margemVivaDoRelevo(bx + (mx / lm) * raio, bz + (mz / lm) * raio, semente);
           const fora = margemVivaDoRelevo(bx - (mx / lm) * raio, bz - (mz / lm) * raio, semente);

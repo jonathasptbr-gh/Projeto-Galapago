@@ -1136,3 +1136,72 @@ R1–R4 não mudam. Capturas por software (semente 42) antes/depois: início,
 também longe da água: serapilheira sob copa, ao que parece), e a faixa
 cinza rente a esse lago parece o raso mostrando o fundo — a forma do lago e
 a beira dele são da N4.
+
+## Energia do rio e seção assimétrica (N2)
+
+Segunda etapa do bloco [margens naturais](../ROADMAP.md#margens-naturais-agora)
+(2026-12-13), da [revisão de naturalidade](../conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13)
+e da [análise da linha da margem](../conceito/agua.md#linha-da-margem-e-correnteza-análise-2026-12-13):
+as receitas trocavam por ruídos soltos de 9–16 u, a seção era uma concha
+simétrica e a correnteza desenhada tinha a mesma velocidade de beira a beira.
+
+- **Energia do rio** (`energiaDoRio`, na [hidrografia](../../web/src/sim/mapa/hidrografia.ts)),
+  0..1 por ponto da linha de 2 u, guardada no rio: o declive médio do trecho
+  (±10 u) em rampa de `DECLIVE_FRACO` 0,004 a `DECLIVE_FORTE` 0,06, vezes o
+  tamanho (0,35 no fio a 1 no rio de raio ≥ 1,6). Medido (sementes 42 e 7):
+  ~43% dos pontos são planos; declive mediano 0,004, P75 0,03, P90 0,07; a
+  energia tem mediana ~0,045 e P90 ~0,5–0,6. A **calma** (`calmaDoRio`) é o
+  contrário, maior no rio largo.
+- **Receitas pela energia** (no lugar dos ruídos): barranco na curva de fora
+  do rio médio sempre (o meandro é isso), no fio só com força; o canal
+  encaixado tem barranco parcial no rio calmo e cheio no forte; a parede do
+  barranco (`paredeEm`) vai do degrau baixo (rio calmo) à parede inteira
+  (energia ≥ 0,25); gramado só no rio calmo (energia < 0,12–0,3) e fora do
+  banco; banco de cascalho em quase toda curva de dentro do rio médio
+  (curva 0,3–0,7, raio 0,5–1 u), mais carregado com a energia. A várzea fica
+  com o ruído de ~16 u até a N5 (que a refaz como dique e lagoas) e o rio com
+  força não tem várzea. Semente 42, lados com a receita > 0,5 (antes da N2):
+  barranco ~15% (~9%), gramado ~16% (~19%), cascalho ~9% (~4%), várzea
+  ~1,4% (~2,9%); banco pleno em todas as 38 curvas de rio médio (51 na
+  semente 7).
+- **Rio abaixo do ápice** (`curvaAssinada`, `ATRASO_CURVA` = 2 u): a margem
+  lê a curva 2 u rio acima — banco, barranco e poço ficam depois do ápice (o
+  meio do banco a ~2 u dele). A margem viva (`curva`) lê a mesma.
+- **Seção assimétrica** (`perfilDaMargem`, campo `talvegue` da receita): na
+  curva cheia o talvegue anda `TALVEGUE_FORA` (0,45 da meia lâmina) para a
+  margem de fora; cada lado estica a concha até a sua beira — a de fora desce
+  íngreme ao poço, a de dentro sobe rasa e comprida (núcleo menor, expoente
+  ~0,9). O fundo do trecho reto sobe a `RASO_ENTRE` (0,75 da profundidade) e
+  o da curva cheia desce a `POCO_CURVA` (1,35), sem passar de `PROF_MAX_RIO`
+  − 0,02 (a lâmina desceria com o chão). Medido: o ponto mais fundo 0,2–0,55
+  da meia lâmina para fora; a meia distância da beira, ~0,31 de fundo fora
+  contra ~0,16 dentro; poço ~0,31 contra ~0,19 no reto. O contorno não muda
+  (a beira continua `LABIO` sob o nível). O traçado do afluente (`tracarRio`)
+  usa o perfil sem receita, sem essa mudança.
+- **Margem que ondula** (`fatorDoRio`): a amplitude do ruído da largura vai
+  de `IRREGULAR_FIRME` (±15%, riacho rápido) a `IRREGULAR_RIO` (±50%, trecho
+  calmo e largo) pela calma, e uma onda curta de ~4 u (`ONDA_CURTA`, até
+  0,2 u absolutos no mais calmo) faz as reentrâncias; `MEIA_LAMINA_MIN` segue
+  valendo. Medido: desvio da meia largura ~0,10 da meia lâmina no rio forte
+  e ~0,53 no calmo. A margem que segue o chão (item 3 da análise) não entrou.
+- **Correnteza na seção** (só desenho): `AguaFixa.corrente` (0..1) = `1 − q²`
+  da distância ao talvegue (`q` = 1 na beira de cada lado), 0 nas poças;
+  `fluxoVisual` multiplica a velocidade por ela. A 85% da meia lâmina, ~0,3
+  da velocidade do eixo. A regra (`velocidadeCorrenteza`, travessia,
+  respingos) não lê isto.
+- **Grama na água** (`margemDaGramaNaArea`): os fios do gramado que caem na
+  água leem a distância exata à beira — no fio de ~2 u a amostra de 1 u
+  achatava o meio e, com mais gramado no rio calmo, eles cobriam o canal.
+
+Testes: `margem_n2.test.ts` (energia, banco nas curvas e atraso, talvegue
+para fora e fundo fora × dentro, poço × raso, perfil de velocidade, ondas
+da margem; sementes 42 e 7). Ajustados com números novos: `agua_a8b` (a
+virada é medida 2 u rio acima), `margem_r2` (distribuição da parede: P25
+~0,26, P75 ~0,49, P90 ~0,86; trechos com raízes em outros chunks) e
+`rio_interativo` (o nível da costura só se compara onde há água fixa: o
+vértice seco da beira da várzea só estende a borda). Capturas por software
+(semente 42) antes/depois: `--lobo 131,190` e `--lobo 141,203`. Não
+verificado: o FPS no aparelho; na curva de `--lobo 131,190` um tufo verde
+aparece dentro d'água na margem de cima, a conferir; das ~1050 raízes do
+barranco geradas na área de 800 u, boa parte não se ancora no chão
+desenhado (parede baixa do rio calmo) e não aparece.

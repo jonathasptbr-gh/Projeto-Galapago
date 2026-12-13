@@ -110,13 +110,15 @@ describe('R2 — praia de cascalho e barranco variado', () => {
       fracoes.push(parede / alto);
     }
     fracoes.sort((a, b) => a - b);
-    // Medido na semente 42: P25 ~0,35 e P75 ~0,75; ~14% são degrau baixo
-    // (nada sobe mais que 45°). Sem a R2 (parede inteira): P25 ~0,65.
+    // Medido na semente 42 (N2, a energia do rio escolhe a parede): 110
+    // lados, P25 ~0,26, P75 ~0,49, P90 ~0,86; ~4,5% são degrau baixo (nada
+    // sobe mais que 45°). Na R2 (ruído): P25 ~0,35, P75 ~0,75, 14% baixos.
+    // Sem a R2 (parede inteira): P25 ~0,65.
     expect(fracoes.length).toBeGreaterThan(60);
     const q = (p: number): number => fracoes[Math.floor(fracoes.length * p)];
     expect(q(0.25)).toBeLessThan(0.45);
-    expect(q(0.75)).toBeGreaterThan(0.7);
-    expect(fracoes.filter((f) => f < 0.15).length / fracoes.length).toBeGreaterThan(0.06);
+    expect(q(0.9)).toBeGreaterThan(0.7);
+    expect(fracoes.filter((f) => f < 0.15).length / fracoes.length).toBeGreaterThan(0.025);
   });
 
   it('o banco de cascalho ganha seixos por toda a largura', () => {
@@ -206,7 +208,9 @@ describe('R2 — raízes no chão desenhado', () => {
     const raizes = malhasDeRaiz();
     const resumo = resumoDaFlora({ meshes: { ...flora.meshes, ...raizes } });
     let n = 0;
-    for (const [px, pz] of [[168, 137], [131, 304]]) {
+    // N2: trechos de barranco com raízes na semente 42 (a energia do rio
+    // escolhe onde; os da R2 eram [168, 137] e [131, 304]).
+    for (const [px, pz] of [[72, 184], [136, 312]]) {
       const cx = Math.floor(px / TAMANHO_CHUNK), cz = Math.floor(pz / TAMANHO_CHUNK);
       const d = prepararJanela(cx * TAMANHO_CHUNK - 32, cz * TAMANHO_CHUNK - 32, S, [[cx, cz]], [], undefined, resumo);
       const { regiao, relevo } = relevoDoChunkNaJanela(cx, cz, d.mapa, new Map(), []);

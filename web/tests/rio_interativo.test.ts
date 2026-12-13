@@ -238,7 +238,10 @@ describe('rio interativo — o trecho em volta do selo é água da grade', () =>
       if (!p || p.a < 0.05 || corF.getW(i) < 0.05) continue;
       if (Math.hypot(x - wx, z - wz) < RAIO_SOLTURA - 0.6 ||
           Math.hypot(x - wx, z - wz) > RAIO_SOLTURA + 0.6) continue;
-      expect(Math.abs(posF.getY(i) - p.y)).toBeLessThan(0.08);
+      // O nível só se compara onde há água fixa: no vértice seco da beira
+      // (N2: a margem do rio calmo ondula e chega à várzea) as duas lâminas
+      // só estendem a borda, cada uma com o seu chão. A cobertura vale sempre.
+      if (aguaFixaEm(x, z, S)) expect(Math.abs(posF.getY(i) - p.y)).toBeLessThan(0.08);
       expect(corF.getW(i) + p.a).toBeLessThanOrEqual(1.05);
       pares++;
     }

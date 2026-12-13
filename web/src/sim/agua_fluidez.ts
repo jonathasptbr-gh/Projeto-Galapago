@@ -67,6 +67,8 @@ export interface AguaFluxo {
   direcao: { x: number; y: number };
   declive: number;
   tipo: 'lago' | 'rio';
+  /** N2: fração da velocidade na seção do rio (0..1, ausente = 1); só desenho. */
+  corrente?: number;
 }
 
 /**
@@ -83,7 +85,8 @@ export function fluxoVisual(
   agua: AguaFluxo, x: number, z: number, bocas: readonly BocaPluma[],
 ): [number, number, number, number] {
   let dx = agua.direcao.x, dz = agua.direcao.y;
-  let v = velocidadeCorrenteza(agua.declive, agua.tipo);
+  // N2: a correnteza desenhada é rápida sobre o talvegue e para na beira.
+  let v = velocidadeCorrenteza(agua.declive, agua.tipo) * (agua.corrente ?? 1);
   let corr = corredeira(agua.declive, agua.tipo);
   if (agua.tipo === 'lago') { dx = 0; dz = 0; }
   const tg = Math.tan(PLUMA_ABERTURA * Math.PI / 180);

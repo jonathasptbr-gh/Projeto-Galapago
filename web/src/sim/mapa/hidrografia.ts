@@ -44,6 +44,12 @@ export interface AguaFixa {
    * Travessia, nível e hidráulica não leem isto.
    */
   turvo?: number;
+  /**
+   * N2 (só desenho): fração da velocidade da correnteza neste ponto da seção
+   * do rio, 0..1 — 1 sobre o talvegue, 0 na linha d'água e nas poças. Ausente
+   * = 1. A regra (`velocidadeCorrenteza`, travessia, respingos) não lê isto.
+   */
+  corrente?: number;
 }
 
 /** Tipo de água para o habitat (G2 e flora leem; o jogo ainda não). */
@@ -147,10 +153,16 @@ const RAMPA_CONFLUENCIA = 8;
 /**
  * Margem irregular (A8): a largura da lâmina e do leito varia com um ruído de
  * mundo de baixa frequência (cada margem tem o seu), ±`IRREGULAR_RIO` da
- * largura no rio e ±`IRREGULAR_LAGO` do raio no lago (enseadas).
+ * largura no rio e ±`IRREGULAR_LAGO` do raio no lago (enseadas). N2: no rio a
+ * amplitude vai de `IRREGULAR_FIRME` (riacho rápido, margem firme) a
+ * `IRREGULAR_RIO` (trecho calmo e largo), pela calma do rio, e uma onda curta
+ * de até `ONDA_CURTA` u absolutos faz as reentrâncias e as pontas de terra.
  */
-const IRREGULAR_RIO = 0.42;
+const IRREGULAR_RIO = 0.5;
+const IRREGULAR_FIRME = 0.15;
 const IRREGULAR_LAGO = 0.18;
+/** N2: amplitude (u) da onda curta da margem (~3 u) no trecho mais calmo. */
+const ONDA_CURTA = 0.2;
 /** Meia largura mínima a que o ruído estreita a lâmina (u). */
 const MEIA_LAMINA_MIN = 0.6;
 const S_MARGEM = 13183;
@@ -459,7 +471,7 @@ function tracarRio(
     x0 = Math.min(x0, px); z0 = Math.min(z0, pz); x1 = Math.max(x1, px); z1 = Math.max(z1, pz);
   }
   // R3: + `ALCANCE_VARZEA`: a faixa da várzea e as poças dela vão além do vale.
-  const margem = raioMax * (1 + IRREGULAR_RIO) + Math.max(0, corteMax) * VALE + 1 + ALCANCE_VARZEA;
+  const margem = raioMax * (1 + IRREGULAR_RIO) + ONDA_CURTA + Math.max(0, corteMax) * VALE + 1 + ALCANCE_VARZEA;
   const nBlocos = Math.ceil(nf / BLOCO_RIO);
   const blocos = new Float64Array(nBlocos * 4);
   for (let k = 0; k < nBlocos; k++) {
@@ -503,15 +515,32 @@ function profundidade(s: number, fundo1 = PROF_FOZ): number {
 }
 
 /**
- * Fator da largura da lâmina e do leito em `(x, z)` (A8): ruído de mundo de
- * baixa frequência (comprimentos de ~10 e ~5 u), o mesmo em qualquer chunk.
- * `margem` 0 ou 1 escolhe um de dois campos: cada margem do rio lê o seu e
- * as duas ondulam cada uma a seu modo (o lago lê o 0).
+ * Onda da largura da lâmina e do leito em `(x, z)` (A8), −1..1: ruído de
+ * mundo de baixa frequência (comprimentos de ~10 e ~5 u), o mesmo em qualquer
+ * chunk. `margem` 0 ou 1 escolhe um de dois campos: cada margem do rio lê o
+ * seu e as duas ondulam cada uma a seu modo (o lago lê o 0).
  */
-function fatorMargem(x: number, z: number, semente: number, amplitude: number, margem = 0): number {
+function ondaDaMargem(x: number, z: number, semente: number, margem: number): number {
   const s = sal(S_MARGEM, semente) + margem * 7;
-  const n = 0.75 * ruidoValor(x / 10, z / 10, s) + 0.25 * ruidoValor(x / 5, z / 5, s + 1);
-  return 1 + amplitude * (2 * n - 1);
+  return 2 * (0.75 * ruidoValor(x / 10, z / 10, s) + 0.25 * ruidoValor(x / 5, z / 5, s + 1)) - 1;
+}
+
+/** N2: a onda curta da margem (~3 u) em `(x, z)`, −1..1, a mesma para as duas margens. */
+function ondaCurta(x: number, z: number, semente: number): number {
+  return 2 * ruidoValor(x / 4, z / 4, sal(S_MARGEM, semente) + 23) - 1;
+}
+
+/**
+ * N2 (margem que ondula): fator da largura do rio `r` à fração `s`, dadas as
+ * ondas da margem (`onda`, −1..1) e a curta (`curta`, −1..1). A amplitude
+ * segue a calma do rio: riacho rápido de encosta oscila pouco (±15%), trecho
+ * lento e largo oscila mais (±50%) e ganha as reentrâncias da onda curta.
+ */
+function fatorDoRio(r: Rio, s: number, onda: number, curta: number): number {
+  const calma = calmaDoRio(r, s);
+  const meia = raioRio(r, s) * AGUA_NO_RAIO;
+  return 1 + (IRREGULAR_FIRME + (IRREGULAR_RIO - IRREGULAR_FIRME) * calma) * onda +
+    ONDA_CURTA * calma * curta / meia;
 }
 
 /**
@@ -682,6 +711,56 @@ function decliveNoPonto(r: Rio, k: number): number {
 }
 
 /**
+ * N2: pontos da linha (2 u) de cada lado na média do declive da energia
+ * (±10 u): a receita da margem vira ao longo de trechos, não a cada degrau.
+ */
+const JANELA_ENERGIA = 5;
+/**
+ * N2: declives (queda / caminho) que fazem a força do rio ir de 0 a cheia.
+ * Medido nas sementes 42 e 7 (2026-12-13): ~43% dos pontos dos rios são
+ * planos (0), mediana 0,004, p75 0,03, p90 0,07, p95 0,1.
+ */
+const DECLIVE_FRACO = 0.004;
+const DECLIVE_FORTE = 0.06;
+/** N2: raios do leito (u) em que o tamanho do rio vai de fio a rio cheio (p25 0,7, p75 1,45). */
+const TAMANHO_RIO: readonly [number, number] = [0.6, 1.6];
+const ENERGIA = new WeakMap<Rio, Float32Array>();
+
+/**
+ * Energia do rio `r` à fração `s` (N2, 2026-12-13), 0..1: força da água pelo
+ * declive médio do trecho (±10 u) vezes o tamanho (o fio tem pouca, o rio
+ * cheio tem toda a do declive). Escolhe as receitas da margem no lugar dos
+ * ruídos soltos: rio forte tem barranco, parede e cascalho; rio fraco tem
+ * gramado, várzea e margem que ondula. Contínua ao longo do rio.
+ */
+export function energiaDoRio(r: Rio, s: number): number {
+  const n = r.niveis.length - 1;
+  let e = ENERGIA.get(r);
+  if (!e) {
+    e = new Float32Array(n + 1);
+    for (let k = 0; k <= n; k++) {
+      const a = Math.max(0, k - JANELA_ENERGIA), b = Math.min(n, k + JANELA_ENERGIA);
+      let soma = 0;
+      for (let i = a; i <= b; i++) soma += decliveNoPonto(r, i);
+      const forca = rampa(DECLIVE_FRACO, DECLIVE_FORTE, soma / (b - a + 1));
+      e[k] = forca * (0.35 + 0.65 * rampa(TAMANHO_RIO[0], TAMANHO_RIO[1], r.raios[k]));
+    }
+    ENERGIA.set(r, e);
+  }
+  const t = Math.min(n, Math.max(0, s * n));
+  const i = Math.min(n - 1, Math.floor(t));
+  return e[i] + (e[i + 1] - e[i]) * (t - i);
+}
+
+/**
+ * N2: calma do rio à fração `s`, 0..1 — o contrário da energia, maior no rio
+ * largo: o trecho lento e largo é o que mais ondula na margem.
+ */
+function calmaDoRio(r: Rio, s: number): number {
+  return (1 - energiaDoRio(r, s)) * (0.5 + 0.5 * rampa(TAMANHO_RIO[0], TAMANHO_RIO[1], raioRio(r, s)));
+}
+
+/**
  * Ponto mais próximo da linha do rio, com nível e direção interpolados. Com
  * `limite`, só procura mais perto que ele (blocos além são podados) e devolve
  * `distancia = limite` se nada estiver mais perto.
@@ -725,6 +804,15 @@ function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
 function sino(q: number): number {
   return q >= 1 ? 0 : (1 - q * q) ** 2;
 }
+
+/**
+ * N2: quanto (fração da meia lâmina) o talvegue anda para a margem de fora na
+ * curva cheia; o fundo do trecho reto, em fração da profundidade do leito
+ * (raso entre as curvas), e o do poço da curva cheia.
+ */
+const TALVEGUE_FORA = 0.45;
+const RASO_ENTRE = 0.75;
+const POCO_CURVA = 1.35;
 
 /** Chão sob a beira da lâmina (A8c): a água acaba rente ao chão, não suspensa. */
 const LABIO = 0.06;
@@ -784,17 +872,36 @@ function perfilDaMargem(
   r: Rio, original: number, p: PontoRio, leito: number | undefined, fator: number, receita: ReceitaMargem,
 ): number {
   const { barranco, gramado, cascalho, parede, varzea, largVarzea } = receita;
-  const fundo = leito ?? Math.max(LEITO_MIN, p.nivel - profundidade(p.s, r.fundo1));
+  const leito0 = leito ?? Math.max(LEITO_MIN, p.nivel - profundidade(p.s, r.fundo1));
+  // N2: poço na curva e raso entre as curvas — o fundo do trecho reto sobe
+  // (`RASO_ENTRE` da profundidade) e o da curva cheia desce (`POCO_CURVA`),
+  // sem passar de `PROF_MAX_RIO` (a lâmina desceria com o chão).
+  const k = Math.abs(receita.talvegue);
+  const prof0 = Math.max(0, p.nivel - leito0);
+  const escala = receita === SEM_RECEITA ? 1 : RASO_ENTRE + (POCO_CURVA - RASO_ENTRE) * k;
+  const prof = Math.min(Math.max(prof0, PROF_MAX_RIO - 0.02), prof0 * escala);
+  const fundo = Math.max(Math.min(leito0, LEITO_MIN), p.nivel - prof);
   if (original <= fundo) return original;
   const raio = raioRio(r, p.s) * fator;
   const d = p.distancia;
-  const nucleo = raio * 0.4, beira = raio * AGUA_NO_RAIO;
-  if (d <= nucleo) return fundo;
-  const naBeira = Math.max(fundo, p.nivel - LABIO);
+  const beira = raio * AGUA_NO_RAIO;
   if (d <= beira) {
-    const t = (d - nucleo) / (beira - nucleo);
-    return Math.min(original, fundo + (naBeira - fundo) * t * t);
+    // N2: seção assimétrica — o talvegue (o fundo) anda para a margem de
+    // fora; ela desce íngreme até o poço e a de dentro sobe rasa e comprida
+    // sobre o banco. Cada lado do talvegue estica a concha até a sua beira.
+    const desloc = -receita.talvegue * TALVEGUE_FORA * beira;
+    const rel = Math.sign(p.lado || 1) * d - desloc;
+    const fora = desloc !== 0 && Math.sign(rel) === Math.sign(desloc);
+    const meia = fora ? beira - Math.abs(desloc) : beira + Math.abs(desloc);
+    const q = Math.min(1, Math.abs(rel) / meia);
+    const dentro = fora ? 0 : k;
+    const nucleo = 0.4 * (1 - 0.6 * dentro) / AGUA_NO_RAIO;
+    if (q <= nucleo) return Math.min(original, fundo);
+    const naBeira = Math.max(fundo, p.nivel - LABIO);
+    const t = (q - nucleo) / (1 - nucleo);
+    return Math.min(original, fundo + (naBeira - fundo) * t ** (2 - 1.1 * dentro));
   }
+  const naBeira = Math.max(fundo, p.nivel - LABIO);
   // Ainda sob o nível no fim da faixa: o contorno unido por máximo suave
   // (junção, foz) avança até `UNIAO`/4 além da beira e precisa de água ali.
   const raso = Math.max(naBeira, p.nivel - 0.03);
@@ -862,7 +969,6 @@ export const LARGURA_BANCO = 1.5;
 /** R2: quanto o banco de cascalho sobe (u) do pé dele à subida da margem. */
 const ALTURA_BANCO = 0.16;
 
-const S_BARRANCO = 61507;
 
 function rampa(a: number, b: number, v: number): number {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
@@ -873,38 +979,42 @@ function rampa(a: number, b: number, v: number): number {
  * Barranco íngreme (A8c), 0..1, na margem do rio `r` do lado de `p`: na curva
  * de FORA, onde a correnteza escava e a margem desmorona, e no canal
  * encaixado (chão original mais de ~1 u acima da água), dos dois lados.
- * Ocasional: um ruído de mundo de ~9 u liga e desliga trechos, sem quina
- * (tudo contínuo). Longe do olho d'água, que tem a sua forma.
+ * N2: a energia do rio decide onde (antes um ruído de ~9 u): a curva de fora
+ * do rio com força vira barranco, a do rio lento não; o canal encaixado só no
+ * rio forte. Contínuo em tudo. Longe do olho d'água, que tem a sua forma.
  */
 function barrancoEm(
-  r: Rio, p: PontoRio, x: number, z: number, original: number, semente: number, curva: number,
+  r: Rio, p: PontoRio, x: number, z: number, original: number, _semente: number, curva: number,
 ): number {
-  const n = ruidoValor(x / 9, z / 9, sal(S_BARRANCO, semente));
-  const fora = rampa(0.2, 0.65, -curva) * rampa(0.47, 0.62, n);
+  const e = energiaDoRio(r, p.s);
+  // A curva de fora do rio médio sempre escava (o meandro é isso); no fio,
+  // só com força. A energia sobe a parede (`paredeEm`).
+  const forca = Math.max(rampa(0.08, 0.3, e), (0.6 + 0.4 * rampa(0.05, 0.25, e)) * rampa(0.5, 0.9, raioRio(r, p.s)));
+  const fora = rampa(0.2, 0.65, -curva) * forca;
   // No meandro encaixado, o lado de dentro continua a rampa mansa da praia.
-  const canal = rampa(0.8, 1.8, original - p.nivel) * rampa(0.6, 0.75, n) * (1 - rampa(0.02, 0.2, curva));
+  const canal = rampa(0.8, 1.8, original - p.nivel) * (0.45 + 0.55 * rampa(0.1, 0.3, e)) * (1 - rampa(0.02, 0.2, curva));
   const olho = rampa(RAIO_OLHO * 3, RAIO_OLHO * 6, Math.hypot(x - r.pontos[0], z - r.pontos[1]));
   return Math.min(1, fora + canal) * olho;
 }
 
-const S_GRAMADO = 61531;
 
 /**
  * Receita "gramado até a água" (R1, 2026-12-13), 0..1, no lado do rio `r` em
  * que está `p`: encosta mansa e larga, a grama até a beira, sem faixa de
  * lama. Nasce onde o chão do lado mal sobe acima da água (< ~0,4 u, medido a
  * 2 u além da beira, fora do vale cortado), no trecho reto ou de remanso, em
- * campo e planície (nem serra nem mata úmida), longe do olho d'água e do
- * barranco. Um ruído de mundo de ~14 u liga e desliga trechos. Contínuo em
- * tudo: a receita do lado vira devagar ao longo do rio, sem fronteira.
+ * campo e planície (nem serra nem mata úmida), longe do olho d'água, do
+ * barranco e do banco de cascalho. N2: só no rio calmo (energia baixa; antes
+ * um ruído de ~14 u). Contínuo em tudo: a receita do lado vira devagar ao
+ * longo do rio, sem fronteira.
  */
 function gramadoEm(
-  r: Rio, p: PontoRio, x: number, z: number, curva: number, barranco: number,
+  r: Rio, p: PontoRio, x: number, z: number, curva: number, barranco: number, cascalho: number,
   semente: number, base: BaseRelevo,
 ): number {
   const reto = 1 - rampa(0.3, 0.7, Math.abs(curva));
-  if (reto <= 0 || barranco >= 1) return 0;
-  const n = rampa(0.36, 0.5, ruidoValor(x / 14, z / 14, sal(S_GRAMADO, semente)));
+  if (reto <= 0 || barranco >= 1 || cascalho >= 1) return 0;
+  const n = (1 - rampa(0.12, 0.3, energiaDoRio(r, p.s))) * (1 - cascalho);
   if (n <= 0) return 0;
   const olho = rampa(RAIO_OLHO * 3, RAIO_OLHO * 6, Math.hypot(x - r.pontos[0], z - r.pontos[1]));
   if (olho <= 0) return 0;
@@ -996,6 +1106,12 @@ export interface ReceitaMargem {
   parede: number;
   /** R3: várzea / brejo — faixa larga quase no nível, com dedos d'água e poças rasas. */
   varzea: number;
+  /**
+   * N2: curva do rio no ponto (−1..1, > 0: vira para o lado de `lado` > 0,
+   * com o atraso rio abaixo). Desloca o fundo para a margem de fora, aprofunda
+   * o poço da curva e deixa raso o trecho entre as curvas.
+   */
+  talvegue: number;
   /** R3: largura (u) da faixa da várzea além da faixa rasa (já com o peso). */
   largVarzea: number;
   /**
@@ -1007,23 +1123,24 @@ export interface ReceitaMargem {
 }
 
 const SEM_RECEITA: ReceitaMargem = {
-  barranco: 0, gramado: 0, cascalho: 0, parede: 1, varzea: 0, largVarzea: 0, poca: -Infinity,
+  barranco: 0, gramado: 0, cascalho: 0, parede: 1, varzea: 0, talvegue: 0, largVarzea: 0, poca: -Infinity,
 };
 
 function receitaEm(
   r: Rio, p: PontoRio, x: number, z: number, original: number, semente: number, base: BaseRelevo,
 ): ReceitaMargem {
-  const curva = curvaDoLado(r, p.s, p.lado);
+  const talvegue = curvaAssinada(r, p.s);
+  const curva = talvegue * Math.sign(p.lado);
   const barranco = barrancoEm(r, p, x, z, original, semente, curva);
-  const gramado = gramadoEm(r, p, x, z, curva, barranco, semente, base);
   const cascalho = cascalhoEm(r, p.s, x, z, curva, semente);
-  const parede = barranco > 0 ? paredeEm(x, z, semente) : 1;
+  const gramado = gramadoEm(r, p, x, z, curva, barranco, cascalho, semente, base);
+  const parede = barranco > 0 ? paredeEm(r, p.s) : 1;
   const varzea = varzeaEm(r, p, x, z, curva, barranco, cascalho, semente, base);
   const largVarzea = varzea > 0 ? larguraDaVarzea(varzea, x, z, semente) : 0;
   // As poças valem também fora da várzea do ponto: cada uma é decidida pela
   // receita no centro dela, e a borda dela não pode ser cortada pela do lado.
   const poca = pocaEm(r, x, z, semente, base);
-  return { barranco, gramado, cascalho, parede, varzea, largVarzea, poca };
+  return { barranco, gramado, cascalho, parede, varzea, talvegue, largVarzea, poca };
 }
 
 function larguraDaVarzea(varzea: number, x: number, z: number, semente: number): number {
@@ -1046,7 +1163,7 @@ const ALCANCE_PANTANO = 34;
  * chão do lado mal sobe acima da água (< ~0,3–0,6 u, o mesmo ponto do
  * contexto do gramado). Fora da curva forte, do barranco e do banco de
  * cascalho, e da boca da foz (a margem ali é a do lago); um ruído de ~16 u
- * apaga alguns trechos. Contínua em tudo.
+ * apaga alguns trechos e, desde a N2, o rio com força não tem. Contínua em tudo.
  */
 function varzeaEm(
   r: Rio, p: PontoRio, x: number, z: number, curva: number, barranco: number, cascalho: number,
@@ -1062,7 +1179,11 @@ function varzeaEm(
   if (boca <= 0) return 0;
   const reto = 1 - rampa(0.5, 0.9, Math.abs(curva));
   if (reto <= 0) return 0;
-  const n = rampa(0.28, 0.42, ruidoValor(x / 16, z / 16, sal(S_VARZEA, semente)));
+  // N2: o rio com força não tem várzea. O ruído de ~16 u fica até a N5, que
+  // refaz a várzea como dique e lagoas: sem ele a baixada do lago do início
+  // virava várzea inteira e as poças caíam na costura do rio editável.
+  const n = rampa(0.28, 0.42, ruidoValor(x / 16, z / 16, sal(S_VARZEA, semente))) *
+    (1 - rampa(0.05, 0.2, energiaDoRio(r, p.s)));
   if (n <= 0) return 0;
   const lado = contextoEmS(r, p.s, p.lado, 1, semente, base);
   return perto * boca * reto * n * lado * (1 - barranco) * (1 - cascalho);
@@ -1183,33 +1304,33 @@ function alternaEnseada(r: Rio, pc: PontoRio, semente: number): number {
   return rampa(-0.35, 0.35, Math.sin(fase) * Math.sign(pc.lado));
 }
 
-const S_CASCALHO = 61547;
-const S_PAREDE = 61553;
 
 /**
  * Banco de cascalho (R2, 2026-12-13), 0..1, no lado do rio `r` (à fração `s`
- * dele) cuja curva é `curva`: na curva de DENTRO forte a água perde força e deposita seixos — a
- * praia da A8b vira um banco largo e baixo. Cresce com a curvatura e com o
- * tamanho do rio (o fio da nascente quase não tem), um ruído de ~11 u
- * apaga alguns trechos; longe do olho d'água, e nada na foz (a curva já é 0
- * ali). Contínuo em tudo, como as outras receitas.
+ * dele) cuja curva é `curva`: na curva de DENTRO a água perde força e deposita seixos — a
+ * praia da A8b vira um banco largo e baixo. N2: em quase toda curva do rio
+ * médio (antes um ruído de ~11 u apagava a maioria): cresce com a curvatura
+ * e com o tamanho do rio (o fio da nascente não tem), e a energia o completa
+ * (o rio forte carrega mais seixo); longe do olho d'água, e nada na foz (a
+ * curva já é 0 ali). Contínuo em tudo, como as outras receitas.
  */
-function cascalhoEm(r: Rio, s: number, x: number, z: number, curva: number, semente: number): number {
-  const forte = rampa(0.4, 0.85, curva);
+function cascalhoEm(r: Rio, s: number, x: number, z: number, curva: number, _semente: number): number {
+  const forte = rampa(0.3, 0.7, curva);
   if (forte <= 0) return 0;
-  const tamanho = 0.35 + 0.65 * rampa(0.6, 1.6, raioRio(r, s));
-  const n = rampa(0.28, 0.42, ruidoValor(x / 11, z / 11, sal(S_CASCALHO, semente)));
+  const tamanho = rampa(0.5, 1, raioRio(r, s));
+  const carga = 0.7 + 0.3 * rampa(0, 0.25, energiaDoRio(r, s));
   const olho = rampa(RAIO_OLHO * 3, RAIO_OLHO * 6, Math.hypot(x - r.pontos[0], z - r.pontos[1]));
-  return forte * tamanho * n * olho;
+  return forte * tamanho * carga * olho;
 }
 
 /**
- * Altura da parede do barranco (R2), em fração da altura da margem: um ruído
- * de ~12 u ao longo do rio alterna a parede inteira (terra cortada do pé ao
- * gramado) com um degrau baixo, de ~30% da altura, e a encosta mansa atrás.
+ * Altura da parede do barranco (R2), em fração da altura da margem: a parede
+ * inteira (terra cortada do pé ao gramado) ou um degrau baixo, de ~30% da
+ * altura, com a encosta mansa atrás. N2: o rio de mais energia corta a parede
+ * inteira (antes um ruído de ~12 u alternava as duas).
  */
-function paredeEm(x: number, z: number, semente: number): number {
-  return 0.3 + 0.7 * rampa(0.3, 0.7, ruidoValor(x / 12, z / 12, sal(S_PAREDE, semente)));
+function paredeEm(r: Rio, s: number): number {
+  return 0.3 + 0.7 * rampa(0.04, 0.25, energiaDoRio(r, s));
 }
 
 /**
@@ -1303,12 +1424,16 @@ export function aguaEm(
   let perto: PontoRio | null = null, bordaPerto = -Infinity, nivelRio = Infinity, rioPerto = 0, poca = -Infinity;
   let turvo = 0;
   const bacias = baciasNaArea(x, z, x, z, semente, base);
-  // Margem irregular (A8): dois campos de fator, um por margem do rio (a
+  // Margem irregular (A8): dois campos de onda, um por margem do rio (a
   // direita lê o 0, a esquerda o 1, misturados em 1 u em volta do eixo); o
   // lago lê o 0 com amplitude menor. O mesmo fator vale para lâmina e leito.
-  const fDireita = bacias.length ? fatorMargem(x, z, semente, IRREGULAR_RIO) : 1;
-  const fEsquerda = bacias.length ? fatorMargem(x, z, semente, IRREGULAR_RIO, 1) : 1;
-  const fLago = 1 + (fDireita - 1) * (IRREGULAR_LAGO / IRREGULAR_RIO);
+  // N2: a amplitude no rio vem da calma dele (`fatorDoRio`), com a onda curta.
+  const oDireita = bacias.length ? ondaDaMargem(x, z, semente, 0) : 0;
+  const oEsquerda = bacias.length ? ondaDaMargem(x, z, semente, 1) : 0;
+  const oCurta = bacias.length ? ondaCurta(x, z, semente) : 0;
+  const fLago = 1 + IRREGULAR_LAGO * oDireita;
+  // N2: o rio mais perto, para o perfil de velocidade na seção.
+  let pertoRio: Rio | null = null, pertoFator = 1, pertoTalvegue = 0;
   for (const b of bacias) {
     const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
     if (b.pantano) turvo = Math.max(turvo, turbidezPantano(r, b.raioLago));
@@ -1330,7 +1455,7 @@ export function aguaEm(
       // de 0,5 u faria dente num fio mais fino); alargar, sempre pode.
       const raio0 = raioRio(rr, p.s);
       const t = Math.min(1, Math.max(0, p.lado + 0.5));
-      const fRio = fDireita + (fEsquerda - fDireita) * t * t * (3 - 2 * t);
+      const fRio = fatorDoRio(rr, p.s, oDireita + (oEsquerda - oDireita) * t * t * (3 - 2 * t), oCurta);
       const fator = Math.max(fRio, Math.min(1, MEIA_LAMINA_MIN / (raio0 * AGUA_NO_RAIO)));
       const raio = raio0 * fator;
       let contorno = raio * AGUA_NO_RAIO - p.distancia;
@@ -1352,6 +1477,9 @@ export function aguaEm(
         bordaPerto = contorno;
         perto = p;
         rioPerto = daCalha;
+        pertoRio = rr;
+        pertoFator = fator;
+        pertoTalvegue = receita.talvegue;
       }
       let leito = Math.max(LEITO_MIN, p.nivel - profundidade(p.s, rr.fundo1));
       if (rr.afluente) leito = leitoNaConfluencia(b.rios[0], x, z, leito, p.nivel);
@@ -1386,10 +1514,25 @@ export function aguaEm(
     // R3: nos dedos e nas poças da várzea a água fica parada (sem correnteza).
     const declive = perto.declive * rampa(-0.6, 0, rioPerto);
     rio = { nivel, direcao: { x: perto.dx, y: perto.dz }, declive, tipo: 'rio' };
+    if (pertoRio) rio.corrente = correnteNaSecao(pertoRio, perto, pertoFator, pertoTalvegue) * rampa(-0.6, 0, rioPerto);
   }
   const fixa = agua ?? rio;
   if (fixa && turvo > 0) fixa.turvo = turvo;
   return { chao, agua: fixa, borda };
+}
+
+/**
+ * N2 (correnteza na seção, só desenho): fração da velocidade do rio `r` no
+ * ponto `p` da lâmina, 0..1 — 1 sobre o talvegue (que anda para a margem de
+ * fora na curva), caindo como `1 − q²` até 0 na linha d'água de cada lado.
+ */
+function correnteNaSecao(r: Rio, p: PontoRio, fator: number, talvegue: number): number {
+  const beira = raioRio(r, p.s) * fator * AGUA_NO_RAIO;
+  const desloc = -talvegue * TALVEGUE_FORA * beira;
+  const rel = Math.sign(p.lado || 1) * p.distancia - desloc;
+  const fora = desloc !== 0 && Math.sign(rel) === Math.sign(desloc);
+  const q = Math.min(1, Math.abs(rel) / (fora ? beira - Math.abs(desloc) : beira + Math.abs(desloc)));
+  return 1 - q * q;
 }
 
 // --- margem viva (A8b, 2026-12-12) --------------------------------------------
@@ -1462,13 +1605,29 @@ function curvaturaNoFino(r: Rio, i: number): number {
   return angulo / ((lu + lv) / 2);
 }
 
-/** Lado da curva (−1..1) de quem está do lado `lado` (sinal) do eixo. */
-function curvaDoLado(r: Rio, s: number, lado: number): number {
+/**
+ * N2: quanto (u de caminho) o banco, o barranco e o poço ficam rio abaixo do
+ * ápice da curva: a correnteza bate na margem de fora e deposita na de
+ * dentro um pouco depois de virar.
+ */
+const ATRASO_CURVA = 2;
+
+/**
+ * Curva do rio à fração `s` (−1..1, > 0: vira para o lado de `lado` > 0, que
+ * é a margem de dentro), lida `ATRASO_CURVA` rio acima: o que a curva faz na
+ * margem e no fundo aparece rio abaixo do ápice. 0 na boca da foz.
+ */
+export function curvaAssinada(r: Rio, s: number): number {
   const nf = r.fino.length / 2 - 1;
-  const k = curvaturaNoFino(r, Math.round(s * nf)) / CURVA_CHEIA;
+  const k = curvaturaNoFino(r, Math.round(s * nf) - ATRASO_CURVA * 2) / CURVA_CHEIA;
   // Perto da foz a margem é a boca que abre no destino: sem praia nem barranco.
   const foz = 1 - Math.min(1, Math.max(0, (s - 0.94) / 0.05));
-  return Math.max(-1, Math.min(1, k)) * Math.sign(lado) * foz;
+  return Math.max(-1, Math.min(1, k)) * foz;
+}
+
+/** Lado da curva (−1..1) de quem está do lado `lado` (sinal) do eixo. */
+function curvaDoLado(r: Rio, s: number, lado: number): number {
+  return curvaAssinada(r, s) * Math.sign(lado);
 }
 
 /** Margem viva no ponto `(x, z)` (ver `MargemViva`). */
@@ -1643,7 +1802,8 @@ export function decorDaMargem(
         for (const lado of [-1, 1]) {
           const nx = (-sz / l) * lado, nz = (sx / l) * lado;
           const curva = curvaDoLado(rr, s, lado);
-          const f = fatorMargem(px + nx * raio0, pz + nz * raio0, semente, IRREGULAR_RIO, lado > 0 ? 1 : 0);
+          const mx = px + nx * raio0, mz = pz + nz * raio0;
+          const f = fatorDoRio(rr, s, ondaDaMargem(mx, mz, semente, lado > 0 ? 1 : 0), ondaCurta(mx, mz, semente));
           const beira = raio0 * AGUA_NO_RAIO * Math.max(f, Math.min(1, MEIA_LAMINA_MIN / (raio0 * AGUA_NO_RAIO)));
           // R2 (ajuste do operador): raízes pequenas, do tamanho da grama,
           // pendendo da borda do barranco — só onde a parede tem altura.

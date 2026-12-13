@@ -154,7 +154,12 @@ export function margemDaGramaNaArea(
     if (dd >= GRAMADO_BEIRA) gramado = 1;
     else if (dd >= 0) gramado = 0.6 + 0.4 * suave(dd / GRAMADO_BEIRA);
     else {
-      const w = Math.max(0, 1 + dd / GRAMADO_DENTRO);
+      // N2: dentro d'água vale a distância exata à beira — no fio de ~2 u de
+      // largura a interpolação da amostra de 1 u achata o meio e os fios
+      // cobriam o canal (mais gramado no rio calmo desde a N2). Só os fios
+      // que caem na água pagam a conta.
+      const exata = -aguaComBordaEm(x, z, semente).borda + r * 0.3;
+      const w = Math.max(0, 1 + Math.min(0, exata) / GRAMADO_DENTRO);
       const fica = hash2(Math.floor(x * 64), Math.floor(z * 64), S_GRAMADO_FIOS + semente) < GRAMADO_FIOS * w;
       gramado = fica ? 0.4 + 0.3 * w : 0;
     }
