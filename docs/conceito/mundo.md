@@ -5,10 +5,16 @@
 > [guias do mundo](../guias/mundo.md), [água](../guias/agua.md) e
 > [clima](../guias/clima.md).
 
-- **Pântano imediato:** tornar banhado mais comum ao redor dos lagos,
-  desacelerar a travessia e desenhar neblina baixa. Definir com o operador
-  intensidade, distribuição e reação da flora/água ao chegar no item do
-  [roadmap](../ROADMAP.md); não confundir pântano (terreno) com lago (água).
+- **Pântano** (R4 do [roadmap](../ROADMAP.md#rios-margens-e-pântano-agora);
+  objetivo do operador, 2026-12-13): não é um lugar de medo, é um ambiente
+  **úmido o tempo todo**, e tudo nele segue dessa umidade. Bonito nos dias
+  de sol por causa da água; inconveniente para cruzar por causa da lama e da
+  água; mais chance de névoa em certas horas do dia e em certos climas. Banhado
+  mais comum ao redor dos lagos, com a várzea (R3) como transição. Não
+  confundir pântano (terreno) com lago (água).
+- **Realidade ilustrada** (operador, 2026-12-13): o mundo parte da ecologia
+  real, simplificada e um pouco caricata. A referência é a chuva, as poças e o
+  alagamento que já existem.
 - **Clima e ciclos:** a temperatura, o relógio, neve, chuva, nuvens e vento
   existem, mas números e aparência devem ser calibrados na cena real, em
   diferentes horas, estações e aparelhos. A noite não precisa se tornar

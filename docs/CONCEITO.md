@@ -22,10 +22,11 @@ possibilidades em funcionalidades implementadas.
 
 ## Próxima construção do mundo
 
-A sequência selecionada pelo operador é: tornar o **pântano** mais presente,
-com travessia lenta e neblina baixa; mostrar **frutos F1** nas árvores e ao
-longo das estações; depois **F2** (arbustos e cobertura do chão) e **F3**
-(plantas de água e pântano). Mais adiante, fauna pequena/grande, memória do
+A sequência selecionada pelo operador (revista em 2026-12-13) é: primeiro
+**rios, margens e pântano**, um bloco só, com tipos de margem, várzea, o
+**pântano** úmido de travessia lenta e neblina baixa, e as plantas de água e
+pântano (**F3**); depois **frutos F1** nas árvores e ao longo das estações e
+**F2** (arbustos e cobertura do chão). Mais adiante, fauna pequena/grande, memória do
 mundo e zonas sazonais podem dar consequência à exploração. O alcance e a
 regra de cada item são decididos quando ele entrar em execução; ver
 [roadmap](ROADMAP.md), [ecossistema](conceito/ecossistema.md) e
