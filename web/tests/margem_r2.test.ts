@@ -52,18 +52,23 @@ function perfil(l: Lado, ate = 6): { beira: number; nivel: number; chao: number[
 
 describe('R2 — praia de cascalho e barranco variado', () => {
   it('o banco de cascalho nasce só na curva de dentro forte', () => {
-    let total = 0, banco = 0, foraDaCurva = 0, comBarranco = 0;
+    let total = 0, banco = 0, foraDaCurva = 0, comBarranco = 0, dentroForte = 0;
     for (const l of lados()) {
       const m = margemVivaEm(l.x + l.nx * 2, l.z + l.nz * 2, S, baseJogo);
       total++;
+      if (m.curva >= 0.4) dentroForte++;
       if (m.cascalho < 0.5) continue;
       banco++;
       if (m.curva < 0.4) foraDaCurva++;
       if (m.barranco > 0.05 || m.gramado > 0.05) comBarranco++;
     }
-    // Medido na semente 42: ~4% dos lados com o banco pleno.
+    // Medido na semente 42: ~4% dos lados com o banco pleno até a N6; com o
+    // meandro pela largura (N6, onda de 10–14 larguras) a curva de dentro
+    // forte passou a ~34% dos lados e o banco a ~18%. Limite mudado: o teto
+    // fixo de 12% dos lados virou fração das curvas de dentro fortes (nem
+    // toda curva forte tem banco; medido ~52%).
     expect(banco / total).toBeGreaterThan(0.02);
-    expect(banco / total).toBeLessThan(0.12);
+    expect(banco / dentroForte).toBeLessThan(0.7);
     expect(foraDaCurva).toBe(0);
     expect(comBarranco).toBe(0);
   });
@@ -75,6 +80,9 @@ describe('R2 — praia de cascalho e barranco variado', () => {
       const comBanco = m.cascalho > 0.7;
       const semBanco = m.curva > 0.5 && m.cascalho < 0.05;
       if (!comBanco && !semBanco) continue;
+      // N6: na planície aterrada e no brejo de passagem toda a beira fica
+      // rente ao nível (3 cm), com ou sem banco: ali a comparação não mede o banco.
+      if (m.banhado > 0.05) continue;
       const p = perfil(l, 2);
       if (!p) continue;
       if (comBanco) folgas.push(p.nivel - p.chao[0]);
@@ -208,9 +216,22 @@ describe('R2 — raízes no chão desenhado', () => {
     const raizes = malhasDeRaiz();
     const resumo = resumoDaFlora({ meshes: { ...flora.meshes, ...raizes } });
     let n = 0;
-    // N2: trechos de barranco com raízes na semente 42 (a energia do rio
-    // escolhe onde; os da R2 eram [168, 137] e [131, 304]).
-    for (const [px, pz] of [[72, 184], [136, 312]]) {
+    // Procedural: os chunks de duas raízes achadas pela regra (decor da
+    // margem) na semente 42 — os trechos fixos ([168, 137] e [131, 304] na
+    // R2, [72, 184] e [136, 312] na N2) mudavam a cada etapa da água.
+    const achadas = decorDaMargemDoRelevo(-400, -400, 400, 400, S).filter((d) => d.tipo === 'raiz');
+    const porChunk = new Map<string, { n: number; x: number; z: number }>();
+    for (const d of achadas) {
+      const k = `${Math.floor(d.x / TAMANHO_CHUNK)},${Math.floor(d.z / TAMANHO_CHUNK)}`;
+      const c = porChunk.get(k) ?? porChunk.set(k, { n: 0, x: d.x, z: d.z }).get(k)!;
+      c.n++;
+    }
+    // Os chunks com raiz, dos de mais raízes, até juntar amostra (N6: o vale
+    // é manso e a raiz só pendura onde o chão desenhado é parede — ancoraDaRaiz
+    // descarta a maioria; antes bastavam 6 chunks).
+    const chunks = [...porChunk.values()].sort((a, b) => b.n - a.n).slice(0, 24).map((c) => [c.x, c.z]);
+    for (const [px, pz] of chunks) {
+      if (n > 3) break;
       const cx = Math.floor(px / TAMANHO_CHUNK), cz = Math.floor(pz / TAMANHO_CHUNK);
       const d = prepararJanela(cx * TAMANHO_CHUNK - 32, cz * TAMANHO_CHUNK - 32, S, [[cx, cz]], [], undefined, resumo);
       const { regiao, relevo } = relevoDoChunkNaJanela(cx, cz, d.mapa, new Map(), []);
@@ -236,8 +257,17 @@ describe('R2 — raízes no chão desenhado', () => {
 
 describe('R2 — sem grama na parede do barranco', () => {
   it('perto da água a grama some onde o chão desenhado passa de ~58°', () => {
-    // O trecho de barranco alto medido (semente 42).
-    const cx = Math.floor(168 / TAMANHO_CHUNK), cz = Math.floor(137 / TAMANHO_CHUNK);
+    // Procedural: o chunk de um lado de barranco alto achado pela regra
+    // (barranco pleno e ≥ 0,8 u de altura), não o trecho fixo (168, 137).
+    let alvo: Lado | null = null;
+    for (const l of lados()) {
+      const m = margemVivaEm(l.x + l.nx * 2, l.z + l.nz * 2, S, baseJogo);
+      if (m.barranco < 0.9) continue;
+      const p = perfil(l, 3);
+      if (p && p.chao[p.chao.length - 1] - p.chao[0] > 0.8) { alvo = l; break; }
+    }
+    expect(alvo).toBeTruthy();
+    const cx = Math.floor((alvo!.x + alvo!.nx * 2) / TAMANHO_CHUNK), cz = Math.floor((alvo!.z + alvo!.nz * 2) / TAMANHO_CHUNK);
     const d = prepararJanela(cx * TAMANHO_CHUNK - 32, cz * TAMANHO_CHUNK - 32, S, [[cx, cz]], []);
     const { relevo } = relevoDoChunkNaJanela(cx, cz, d.mapa, new Map(), []);
     const h = (x: number, z: number): number => alturaChao(relevo.campo, x, z, S);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { aguaComBordaEm, decorDaMargemDoRelevo } from '../src/sim/mapa/relevo';
+import { aguaComBordaEm, baseJogo, decorDaMargemDoRelevo } from '../src/sim/mapa/relevo';
+import { descreverBacia } from '../src/sim/mapa/hidrografia';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { comBiomasRelevo } from '../src/terreno_relevo_view';
@@ -32,12 +33,21 @@ function posicoes(m: Float32Array, n: number): number[] {
   return out;
 }
 
-// Os dois trechos dos prints do operador (início do lobo e o rio ao lado).
-const TRECHOS: Array<[number, number]> = [[131, 190], [141, 203]];
+/**
+ * Os trechos: o do print do operador (141,203, rio ao lado do início do
+ * lobo) e, procedural, um ponto de rio achado pela regra em outra semente (o
+ * 131,190 do outro print mudou de rio na N6: o princípio é a regra, não o lugar).
+ */
+function pontoDeRio(semente: number, gx: number, gz: number, f: number): [number, number, number] {
+  const r = descreverBacia(gx, gz, semente, baseJogo).rios[0];
+  const i = Math.round((r.pontos.length / 2 - 1) * f);
+  return [r.pontos[i * 2], r.pontos[i * 2 + 1], semente];
+}
+const TRECHOS: Array<[number, number, number]> = [[141, 203, S], pontoDeRio(7, 0, 0, 0.4)];
 
 describe('chão da beira — grama, lama e tufos', () => {
-  for (const [px, pz] of TRECHOS) {
-    it(`em ${px},${pz}: nenhum fio nem cartão na água, e nenhum fio sem tapete em volta`, () => {
+  for (const [px, pz, S] of TRECHOS) {
+    it(`em ${px.toFixed(0)},${pz.toFixed(0)} (semente ${S}): nenhum fio nem cartão na água, e nenhum fio sem tapete em volta`, () => {
       let fios = 0, cartoesBeira = 0, naAgua = 0, isolados = 0;
       for (const { lote } of gramaDosChunks(chunksEm(px, pz), S)) {
         const cartoes = posicoes(lote.matrizesCartoes, lote.cartoes);

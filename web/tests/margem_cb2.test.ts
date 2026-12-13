@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { aguaComBordaEm, margemVivaDoRelevo } from '../src/sim/mapa/relevo';
+import { aguaComBordaEm, baseJogo, margemVivaDoRelevo } from '../src/sim/mapa/relevo';
+import { descreverBacia } from '../src/sim/mapa/hidrografia';
 import { gramaDosChunks, margemDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 
@@ -53,8 +54,32 @@ describe('CB2 — beira exuberante: grama alta e descidas de lama', () => {
   }
 
   it('na descida da mancha de lama a grama é baixa; ao lado, alta', () => {
-    const [px, pz] = TRECHOS[0];
-    const m = margemDaGramaNaArea(px - 20, pz - 14, 40, 28, S)!;
+    // Procedural (N6 mudou os rios de 131,190): a regra procurada em janelas
+    // de 40 × 28 u em volta de pontos de rio de várias bacias e sementes.
+    let descidas = 0, janelas = 0;
+    for (const semente of [42, 7]) for (const [gx, gz] of [[0, 0], [1, 0], [0, 1], [-1, 0]]) {
+      for (const r of descreverBacia(gx, gz, semente, baseJogo).rios) {
+        const n = r.pontos.length / 2 - 1;
+        for (const f of [0.3, 0.6]) {
+          const i = Math.round(n * f);
+          const d = descidaNaJanela(r.pontos[i * 2], r.pontos[i * 2 + 1], semente);
+          if (!d.alta) continue;
+          janelas++;
+          descidas += d.descida;
+          expect(d.descida).toBeLessThanOrEqual(d.alta / 5);
+          expect(d.comLama, `${semente} ${r.pontos[i * 2].toFixed(0)},${r.pontos[i * 2 + 1].toFixed(0)} ${d.descida}`).toBe(d.descida);
+        }
+      }
+    }
+    expect(janelas).toBeGreaterThan(10);
+    // Medido em 131,190 antes da N6: ~60 pontos de descida (0,5 u) na lama,
+    // contra ~1000 de grama alta na mesma faixa de distância.
+    expect(descidas).toBeGreaterThan(15);
+  });
+
+  function descidaNaJanela(px: number, pz: number, S: number): { descida: number; comLama: number; alta: number } {
+    const m = margemDaGramaNaArea(px - 20, pz - 14, 40, 28, S);
+    if (!m) return { descida: 0, comLama: 0, alta: 0 };
     let descida = 0, comLama = 0, alta = 0;
     for (let z = pz - 13; z < pz + 13; z += 0.5) {
       for (let x = px - 19; x < px + 19; x += 0.5) {
@@ -66,21 +91,19 @@ describe('CB2 — beira exuberante: grama alta e descidas de lama', () => {
         descida++;
         // A descida só nasce onde há lama com causa na beira, logo abaixo.
         let lama = 0;
-        for (let s = 0; s <= d + 0.5; s += 0.25) {
-          for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) {
-            const qx = x + ox * s, qz = z + oz * s;
-            if (aguaComBordaEm(qx, qz, S).borda > -0.6) lama = Math.max(lama, margemVivaDoRelevo(qx, qz, S).lama);
-          }
+        // N6: a lama da grama é lida numa grade de 1 u; a busca cobre o
+        // disco em volta (nos 8 raios de antes uma mancha estreita escapava).
+        const R = d + 1;
+        for (let oz = -R; oz <= R && lama <= 0.4; oz += 0.5) for (let ox = -R; ox <= R; ox += 0.5) {
+          if (Math.hypot(ox, oz) > R) continue;
+          const qx = x + ox, qz = z + oz;
+          if (aguaComBordaEm(qx, qz, S).borda > -0.6) lama = Math.max(lama, margemVivaDoRelevo(qx, qz, S).lama);
         }
         if (lama > 0.4) comLama++;
       }
     }
-    // Medido (2026-12-13): ~60 pontos de descida (0,5 u) na lama do lado de
-    // lá do rio, contra ~1000 de grama alta na mesma faixa de distância.
-    expect(descida).toBeGreaterThan(15);
-    expect(descida).toBeLessThan(alta / 5);
-    expect(comLama).toBe(descida);
-  });
+    return { descida, comLama, alta };
+  }
 
   it('longe da água a grama não muda (fator 1)', () => {
     const m = margemDaGramaNaArea(111, 176, 40, 28, S)!;

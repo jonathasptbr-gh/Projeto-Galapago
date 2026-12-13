@@ -1718,7 +1718,9 @@ function gramadoEm(
 ): number {
   const reto = 1 - rampa(0.3, 0.7, Math.abs(curva));
   if (reto <= 0 || barranco >= 1 || cascalho >= 1) return 0;
-  const n = (1 - rampa(0.12, 0.3, energiaDoRio(r, p.s))) * (1 - cascalho);
+  // N6: o banco de cascalho pleno (≥ 0,5) não tem gramado — com o meandro
+  // pela largura há muita curva média, onde as duas receitas se cruzavam.
+  const n = (1 - rampa(0.12, 0.3, energiaDoRio(r, p.s))) * (1 - rampa(0.2, 0.5, cascalho));
   if (n <= 0) return 0;
   const olho = rampa(RAIO_OLHO * 3, RAIO_OLHO * 6, Math.hypot(x - r.pontos[0], z - r.pontos[1]));
   if (olho <= 0) return 0;
@@ -2217,7 +2219,9 @@ function cascalhoEm(r: Rio, s: number, x: number, z: number, curva: number, _sem
   const tamanho = rampa(0.5, 1, raioRio(r, s));
   const carga = 0.7 + 0.3 * rampa(0, 0.25, energiaDoRio(r, s));
   const olho = rampa(RAIO_OLHO * 3, RAIO_OLHO * 6, Math.hypot(x - r.pontos[0], z - r.pontos[1]));
-  return forte * tamanho * carga * olho;
+  // N6: a garganta tem parede dos dois lados, sem banco (a R5 põe a laje).
+  const garganta = 1 - rampa(0, 0.05, gargantaDoRio(r, s));
+  return forte * tamanho * carga * olho * garganta;
 }
 
 /**
@@ -2812,7 +2816,8 @@ export function decorDaMargem(
             const bx = px + nx * (beira + 0.8), bz = pz + nz * (beira + 0.8);
             const pb = pontoNoRio(rr, bx, bz);
             const barranco = barrancoEm(rr, pb, bx, bz, base(bx, bz, semente), semente, curva);
-            if (barranco > 0.5) {
+            // N6: na baixada aterrada (brejo, planície) não sobra parede.
+            if (barranco > 0.5 && brejoDePassagem(bx, bz, semente, base) < 0.05) {
               const borda = bordaDoBarranco(px, pz, nx, nz, beira, semente, base);
               if (borda) {
                 const n = 1 + Math.floor(hash2(qx, qz, s0 + 28 + lado) * 3);
