@@ -118,7 +118,8 @@ git, não escreve nada e imprime um veredito com o motivo. Limites:
   sessão de gerência entrega e **para** — não abre a sessão seguinte nem
   arquiva outra. O último relatório segue o formato fixo: **entregue** (uma ou
   duas frases), **commit**, **como testar** (com o link do jogo), **não
-  verificado**, **decisão pendente** (ou "nenhuma"). A gerência recolhe o
+  verificado**, **decisão pendente** (ou "nenhuma") — enviado inteiro à
+  gerência por `send_message` (`@parent`), não só um aviso. A gerência recolhe o
   relatório, resume ao operador, atualiza o roadmap, arquiva a sessão e abre
   a próxima; pergunta de design também passa por ela. O encerramento de
   ciclo abaixo vale só para sessão aberta fora da gerência.
