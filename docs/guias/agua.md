@@ -1603,7 +1603,8 @@ janela de mata, sobre o lago da [N4](#lago-pelo-relevo-e-delta-na-foz-n4)):
 triângulos da flora 795 214 → 796 102, grupos de instância 393 → 393; camada
 `beira` 3 111 → 3 240 cartões, 14 → 16 malhas (uma por chunk); `floraMs`
 dentro do ruído (~100–200 ms). (Antes da N4: 793 077 → 793 965 e 2 562 →
-2 694.) Nas capturas: o campo do
+2 694. Com o raso do lago mais curto da correção da N4, a janela fica em
+795 360 tri, 393 grupos e 2 813 cartões.) Nas capturas: o campo do
 `--lobo 184,122` 766 mil → 770 mil triângulos e 216 → 220 draw calls; o rio
 do `--lobo 160,146` 663 → 665 mil e 296 → 299; a mata do `--lobo 131,190`
 igual (618 mil, 361).
