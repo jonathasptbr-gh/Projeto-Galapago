@@ -27,7 +27,7 @@ mexe só na linha do próprio item.
 
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
-| Água (sequencial) | N5 (em andamento) | N6 → R5 | outra frente em `água`/hidrografia |
+| Água (sequencial) | — (N5 publicada) | N6 → R5 | outra frente em `água`/hidrografia |
 | Beira e flora | lote L2 (em andamento) | R6b → T1 → item 2 → item 3 | outra frente em flora ou na camada da beira |
 | Água: chuva e poças | lote L1 (em andamento) | — | outra frente na simulação das poças |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
