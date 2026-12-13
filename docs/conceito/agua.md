@@ -68,3 +68,55 @@ desde a R1: [guia](../guias/agua.md#receita-de-margem-e-gramado-até-a-água-r1)
 entram, na ordem do [roadmap](../ROADMAP.md#rios-margens-e-pântano-agora)
 (R1 gramado, R2 cascalho e barranco, R3 várzea, R4 pântano, R5 laje, R6 beira
 de mata com a F3); o terraço fica na fila do bloco.
+
+## Linha da margem e correnteza (análise, 2026-12-13)
+
+Observação do operador depois da R1: a linha d'água do rio segue alinhada
+demais, como um canal. A margem deveria ondular de leve — alargar e afinar,
+fazer voltinhas e pequenas reentrâncias — pelas pequenas variações do
+terreno da borda. E a correnteza deveria ser rápida no meio e ir parando
+até a margem; riacho rápido de encosta forte oscila pouco na margem, rio
+lento e largo oscila mais.
+
+**O que existe hoje** (medido no código):
+
+- A largura da lâmina já varia (A8, `fatorMargem` na
+  [hidrografia](../../web/src/sim/mapa/hidrografia.ts)): dois ruídos de
+  mundo de ondas ~10 u e ~5 u, ±42% da meia largura, um campo por margem.
+  A amplitude é **a mesma em todo rio**, sem relação com declive, largura
+  ou velocidade; num fio de 0,6–1 u de meia largura isso dá ±0,3–0,4 u
+  numa onda de 10 u — pouco para o olho, que lê canal. Não há onda curta
+  (1–3 u), que é o que faz a reentrância e o "dente" de terra.
+- A correnteza desenhada (`fluxoVisual` em
+  [agua_fluidez](../../web/src/sim/agua_fluidez.ts)) tem velocidade única na
+  seção, pelo declive do nível; só a pluma da foz desacelera. O friso de
+  espuma da beira já depende da velocidade (A8b), mas não há perfil
+  centro → margem.
+
+**Proposta** (para estudo, sem implementar):
+
+1. **Amplitude pela energia do rio:** um índice de "calma" por ponto,
+   `calma = (1 − correnteza normalizada) × largura relativa`, faz a
+   amplitude do ruído da margem ir de ~±15% (riacho rápido de encosta: a
+   água corta reto, margem firme) a ~±50% (trecho lento e largo, remanso,
+   perto da foz e do lago). Contínuo ao longo do rio, sem quina.
+2. **Uma oitava curta:** somar uma onda de ~2–3 u com amplitude pequena
+   (≤ 0,25 u absolutos, também pela calma) para as reentrâncias e pontas de
+   terra; limitada pela malha de 0,5 u (`MEIA_LAMINA_MIN`) para não virar
+   dente. O contorno analítico (A5c) já desenha a linha entre os vértices,
+   então a onda curta aparece sem refazer a malha.
+3. **A margem segue o chão:** onde o terreno da borda sobe um pouco (ruído
+   do relevo), a água recua; onde baixa, ela entra — amarrando a onda à
+   altura do chão em vez de um ruído solto. Combina com a receita de
+   margem (R1): gramado e várzea ondulam mais, barranco e laje menos.
+4. **Perfil de velocidade na seção:** a velocidade desenhada cai do eixo
+   para a beira (≈ `1 − (d/meia largura)²`, chegando a ~0 na linha d'água);
+   as linhas de fluxo e a espuma andam rápido no meio e quase param na
+   margem, e as reentrâncias viram remansos parados. Só desenho: o
+   `velocidadeCorrenteza` da regra (travessia, respingos) não muda.
+
+**Riscos:** a largura mexe no contorno, então o censo da A5c, a travessia
+e o vau precisam passar de novo; os fios d'água (riacho fino) não podem
+estreitar abaixo de `MEIA_LAMINA_MIN`; a junção e a foz já usam máximo suave
+e podem pedir ajuste. Teste lógico mede a amplitude por trecho; a leitura de
+"canal" contra "rio natural" é de olho, no aparelho.

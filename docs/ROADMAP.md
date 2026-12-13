@@ -47,6 +47,7 @@ que o operador quer, em [mundo](conceito/mundo.md).
 **Fila do bloco** (entra depois da R6, na ordem):
 
 - **Terraço:** dois níveis de margem (várzea estreita e, atrás, o barranco) em rio médio e grande.
+- **Margem que ondula e correnteza na seção** (operador, 2026-12-13): a linha d'água ondula mais no rio lento e largo e menos no riacho rápido, com reentrâncias curtas; a correnteza desenhada corre no meio e para na beira ([análise](conceito/agua.md#linha-da-margem-e-correnteza-análise-2026-12-13)).
 
 ---
 
