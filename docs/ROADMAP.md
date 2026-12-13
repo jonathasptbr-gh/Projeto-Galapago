@@ -135,7 +135,7 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 
 | # | item | o que entrega | depende de |
 |---|------|---------------|------------|
-| S1 | **Semente na abertura** | pedido do operador (2026-12-13), para explorar as variações do procedural: antes de entrar no jogo, um campo para digitar a semente numérica (hoje só por `?semente=` na URL, inacessível no PWA), com a última usada lembrada e um botão de semente aleatória; a semente atual visível nas opções; o mundo de cada semente é sempre o mesmo e coerente — teste que gera várias sementes e confere as regras do mundo (rio que não sobe, junco só na água, lagoas, etc.) | — |
+| S1 | ~~**Semente na abertura**~~ feito | tela antes do jogo com o campo numérico da semente (última lembrada, botão aleatória, mesma regra da URL; link com `?semente=` entra direto), semente e TROCAR SEMENTE nas opções, save por semente; teste de coerência em 10 sementes ([guia](guias/mundo.md#semente-e-abertura-s1)) | — |
 | 1 | ~~**Pântano completo**~~ | virou a R4 do bloco de rios | — |
 | T1 | **Árvores maiores, troncos e galhos** | pedido do operador (2026-12-13): o tronco caído é maior que qualquer árvore viva; árvores maiores que justifiquem os troncos e mais faixas de tamanho entre elas; mais versões de tronco caído e de galhos ([guia](guias/flora.md)); vem antes dos frutos para que as âncoras sejam feitas já nos modelos novos (operador, 2026-12-13) | — |
 | 2 | **Frutos nas árvores F1** | frutos visíveis nas árvores (âncoras existem), aparecendo/sumindo com calendário sazonal | T1 |

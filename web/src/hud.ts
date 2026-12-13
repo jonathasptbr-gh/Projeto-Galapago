@@ -9,6 +9,8 @@ export interface HudCallbacks {
   onCopy(): void;
   /** Apaga as crateras e aterros guardados (recarrega o jogo). */
   onApagarRelevo(): void;
+  /** Volta à tela de abertura para escolher outra semente (S1). */
+  onTrocarSemente(): void;
   /** Perfil de qualidade: ALTA → MÉDIA → BAIXA. */
   onQualidade(): void;
   /** Abre/fecha o painel de debug (o mesmo do `?debug=1`). */
@@ -38,10 +40,12 @@ export class Hud {
   private readonly recordBtn = document.getElementById('record') as HTMLButtonElement;
   private readonly copyBtn = document.getElementById('copy') as HTMLButtonElement;
   private readonly relevoInfoEl = document.getElementById('relevoInfo');
+  private readonly sementeInfoEl = document.getElementById('sementeInfo');
   private readonly qualidadeBtn = document.getElementById('qualidade') as HTMLButtonElement | null;
 
   constructor(cb: HudCallbacks) {
     document.getElementById('relevoLimpar')?.addEventListener('click', cb.onApagarRelevo);
+    document.getElementById('sementeTrocar')?.addEventListener('click', cb.onTrocarSemente);
     this.qualidadeBtn?.addEventListener('click', cb.onQualidade);
     this.debugPainelBtn?.addEventListener('click', cb.onPainelDebug);
     this.debugGpuBtn?.addEventListener('click', cb.onDebugGpu);
@@ -94,6 +98,11 @@ export class Hud {
   setClimaForcado(rotulo: string | null): void {
     this.climaForcadoBtn.textContent = rotulo ? `CLIMA: ${rotulo}` : 'CLIMA: AUTO';
     this.climaForcadoBtn.classList.toggle('on', rotulo !== null);
+  }
+
+  /** A semente do mundo em jogo (S1), nas opções. */
+  setSemente(semente: number): void {
+    if (this.sementeInfoEl) this.sementeInfoEl.textContent = `SEMENTE ${semente}`;
   }
 
   /** Quantas edições do relevo existem e o resultado da última tentativa. */

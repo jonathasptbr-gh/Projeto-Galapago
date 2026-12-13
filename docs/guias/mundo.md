@@ -8,7 +8,8 @@ monta a cena. O mundo não tem borda nem mar: o limite ±2²⁰ células valida
 entrada por URL/save. Há 32 px por célula na simulação, chunks de 16×16 e
 janela de 5×5 chunks (80×80). A
 [`semente.ts`](../../web/src/sim/mapa/semente.ts) lê `?semente=`/`?seed=` e
-`?x=&z=` (origem alinhada a 16). A partida começa na margem seca do lago da
+`?x=&z=` (origem alinhada a 16); sem semente no link, a
+[tela de abertura](#semente-e-abertura-s1) pergunta. A partida começa na margem seca do lago da
 bacia que contém a origem ([`inicio.ts`](../../web/src/sim/mapa/inicio.ts));
 a [`janela.ts`](../../web/src/sim/mapa/janela.ts) monta o conteúdo de cada
 janela e procura nela uma célula andável de reserva.
@@ -57,6 +58,34 @@ pode se perder. Não mover a origem gráfica sem rebase da simulação, da rota,
 do traço e da água. Coordenadas globais e geração não devem depender de
 `Float32` de GPU longe da origem: amostre no mundo global com números JS e
 use coordenadas locais para desenhar.
+
+## Semente e abertura (S1)
+
+Antes do boot, [`abertura.ts`](../../web/src/abertura.ts) decide a semente:
+
+- **Link com semente válida** (`?semente=`/`?seed=`): entra direto, sem tela, e
+  usa o canto `?x=&z=` se houver — o link é "este mundo" e tem prioridade.
+- **Sem semente no link** (o PWA abre assim): a tela de abertura mostra o campo
+  (teclado numérico), preenchido com a última semente usada
+  (`localStorage` `galapago-semente-ultima`; na primeira vez, a padrão
+  20261130), e o botão ALEATÓRIA. ENTRAR abre o mundo no canto do selo de início.
+- **Link com semente inválida**: a tela abre com o aviso, em vez de cair calada
+  na padrão.
+
+Tela e URL passam pela mesma regra, `normalizarSemente`: inteiro de 0 a
+2147483647, sem espaços nas pontas. Vazio, fração, negativo e acima da faixa
+são recusados (na tela, com aviso; o boot não começa). Depois do boot a URL
+recebe `?semente=&x=&z=`, então recarregar a aba volta ao mesmo mundo. Nas
+opções (engrenagem), o quadro **MUNDO** mostra a semente e **TROCAR SEMENTE**
+guarda as edições e volta à tela (a URL perde semente e canto, o resto fica).
+O save continua um por semente: trocar não apaga o de outra.
+
+[`mundo_sementes.test.ts`](../../web/tests/mundo_sementes.test.ts) confere,
+em 6 sementes fixas (com 0 e o máximo) e 4 sorteadas de forma fixa, as
+regras na bacia do início e nas 8 vizinhas: a janela do boot nasce completa
+e com início seco, há lago, rios e lagoas, o rio não sobe de nível, junco e
+taboa ficam só na água ou na borda, e a mesma semente repete janela, rios e
+plantas.
 
 ## Edição e persistência
 

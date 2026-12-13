@@ -43,7 +43,7 @@ import type { Superficie } from './sim/superficie';
 import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela } from './sim/mapa/gerenciador';
-import { origemDaBusca, sementeDaBusca } from './sim/mapa/semente';
+import { escolherSemente, urlSemMundo } from './abertura';
 import {
   alvosDaJanela,
   campoAguaDaJanela,
@@ -131,6 +131,7 @@ const hud = new Hud({
   onRecord: () => gravarDados(),
   onCopy: () => copiarRegistro(),
   onApagarRelevo: () => apagarEdicoesRelevo(),
+  onTrocarSemente: () => trocarSemente(),
   onQualidade: () => cicloQualidade(),
   onPainelDebug: () => togglePainelDebug(),
   onDebugGpu: () => toggleDebugGpu(),
@@ -1070,6 +1071,16 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   console.log('GALAPAGO_RELEVO', { tipo, selo, total: edicoesRelevo.length, chunks: refeitos, ms: Number(ms.toFixed(1)) });
 }
 
+/**
+ * Volta à tela de abertura (S1) para escolher outra semente: a URL perde a
+ * semente e o canto (o link teria prioridade sobre a tela). O save desta
+ * semente fica guardado; cada semente tem o seu.
+ */
+function trocarSemente(): void {
+  salvarEdicoesRelevo();
+  location.assign(urlSemMundo(location.href));
+}
+
 /** Apaga as edições desta semente e recarrega (o campo volta a ser o procedural). */
 function apagarEdicoesRelevo(): void {
   if (!gerente) return;
@@ -1990,12 +2001,11 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
 /**
  * Boot do mundo procedural em chunks — o caminho único desde 2026-12-02, quando
  * o mundo antigo (`?mundo=antigo`, cena exportada do Godot) foi removido. A
- * semente e o canto vêm da URL; o selo mundial escolhe o início e o resto é a
- * janela + `Mundo` + cena.
+ * semente vem do link ou da tela de abertura (S1), o canto só do link; o selo
+ * mundial escolhe o início e o resto é a janela + `Mundo` + cena.
  */
-async function bootJanela(): Promise<void> {
-  const semente = sementeDaBusca(location.search);
-  const origemUrl = origemDaBusca(location.search);
+async function bootJanela(semente: number, origemUrl: [number, number] | null): Promise<void> {
+  hud.setSemente(semente);
   // Flora F1 (oficial), antes da primeira vegetação
   // — boot, Worker e fallback síncrono leem o mesmo perfil.
   definirPerfilFlora('f1');
@@ -2039,7 +2049,8 @@ async function boot(): Promise<void> {
   criarPainelDebug();
   sincronizarBotoesDebug();
   try {
-    await bootJanela();
+    const { semente, origem } = await escolherSemente();
+    await bootJanela(semente, origem);
   } catch (err) {
     console.error(err);
     const el = document.getElementById('loading');

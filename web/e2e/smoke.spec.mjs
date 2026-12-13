@@ -85,6 +85,8 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
         };
       });
       expect(boot.seed).toBe(42);
+      // S1: o link com semente tem prioridade — a tela de abertura não aparece.
+      await expect(page.locator('#abertura')).toBeHidden();
       expect(boot.body).toBe(true);
       expect(boot.route).toBe(false);
       expect(boot.wolfMeshes).toBeGreaterThan(0);
@@ -104,6 +106,8 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       await expect(page.locator('#configPanel')).toBeVisible();
       await expect(page.getByRole('button', { name: 'HABILIDADES DE TESTE: OFF', exact: true })).toBeVisible();
       await expect(page.getByRole('slider', { name: 'Acelerador do tempo' })).toBeVisible();
+      await expect(page.locator('#sementeInfo')).toHaveText('SEMENTE 42');
+      await expect(page.getByRole('button', { name: 'TROCAR SEMENTE', exact: true })).toBeVisible();
       // O painel de debug abre e fecha pelas opções, sem mexer no link.
       await page.getByRole('button', { name: 'PAINEL DEBUG: ON', exact: true }).click();
       await expect(page.locator('#debug')).toHaveCount(0);

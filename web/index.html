@@ -37,6 +37,11 @@
                  aria-label="Acelerador do tempo" />
           <button id="climaForcado">CLIMA: AUTO</button>
         </fieldset>
+        <fieldset id="mundoBox">
+          <legend>MUNDO</legend>
+          <div id="sementeInfo">SEMENTE —</div>
+          <button id="sementeTrocar">TROCAR SEMENTE</button>
+        </fieldset>
         <fieldset id="relevoBox">
           <legend>RELEVO</legend>
           <button id="relevoLimpar">APAGAR EDIÇÕES</button>
@@ -55,6 +60,21 @@
     </div>
 
     <div id="loading">carregando a mata…</div>
+
+    <div id="abertura" hidden>
+      <form id="aberturaForm" novalidate>
+        <div class="brand">GALÁPAGO</div>
+        <label for="sementeCampo">SEMENTE DO MUNDO</label>
+        <div class="aberturaLinha">
+          <input id="sementeCampo" type="text" inputmode="numeric" pattern="[0-9]*"
+                 autocomplete="off" enterkeyhint="go" aria-describedby="sementeAviso" />
+          <button type="button" id="sementeSorteio" aria-label="Semente aleatória">ALEATÓRIA</button>
+        </div>
+        <div id="sementeAviso" role="alert"></div>
+        <button type="submit" id="sementeEntrar">ENTRAR</button>
+        <div class="aberturaDica">cada semente é um mundo; as edições ficam guardadas por semente</div>
+      </form>
+    </div>
 
     <script>
       window.addEventListener('error', (e) => {
