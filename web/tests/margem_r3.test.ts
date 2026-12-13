@@ -110,6 +110,23 @@ describe('margem R3 — várzea / brejo', () => {
     expect(acima[Math.floor(acima.length * 0.8)]).toBeLessThan(0.15);
   });
 
+  it('as enseadas se alternam de lado, não ficam uma de frente para a outra', () => {
+    // Pares de lados no mesmo ponto do rio (`lados` empilha -1 e +1).
+    let um = 0, dois = 0, pares = 0;
+    for (let i = 0; i + 1 < todos.length; i += 2) {
+      const a = todos[i], b = todos[i + 1];
+      if (varzeaDe(a) < 0.6 || varzeaDe(b) < 0.6) continue;
+      pares++;
+      const molhado = (l: Lado): boolean => !!aguaEm(l.x + l.nx * (l.beira + 1.6), l.z + l.nz * (l.beira + 1.6), S, baseJogo).agua;
+      const n = Number(molhado(a)) + Number(molhado(b));
+      if (n === 1) um++;
+      if (n === 2) dois++;
+    }
+    expect(pares).toBeGreaterThan(20);
+    // Medido (semente 42), a 1,6 u da beira: 90 pares, 73 com água de um lado só, 5 dos dois.
+    expect(dois).toBeLessThan(um * 0.35);
+  });
+
   it('o canal da várzea chega aos vértices do chunk', () => {
     const l = comVarzea[0];
     const cx = Math.floor((l.x + l.nx * (l.beira + 1.5)) / TAMANHO_CHUNK);

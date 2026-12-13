@@ -995,7 +995,14 @@ Terceira etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-
   na normal do rio ±35°. Cada candidato é decidido uma vez pela receita no
   centro dele (`pesoDaPoca`): chance de 0,6 rente à água (as que tocam a
   lâmina viram dedos dela) a 0,25 no fim da faixa (poças soltas); além dela,
-  nada. Entram no contorno analítico do rio por máximo suave (1,6 u: fecha as
+  nada. **Enseadas alternadas** (ajuste do operador, `alternaEnseada`): uma
+  enseada de frente para a outra não é natural — uma onda ao longo do rio
+  (~13 u por par, fase torcida por um ruído de ~20 u) liga um lado quando
+  desliga o outro, como se o rio serpenteasse dentro da faixa enquanto o
+  meio segue reto; a chance dobra onde o lado está ligado, então a
+  quantidade fica a mesma. Semente 42, a 1,6 u da beira: de 90 pares de
+  lados com várzea, 73 com água de um lado só e 5 dos dois. Entram no
+  contorno analítico do rio por máximo suave (1,6 u: fecha as
   tiras de terra estreitas) e o chão afunda até `FUNDO_POCA` (5 cm) sob o
   nível final já no contorno, então a linha d'água é a do contorno, não a da
   treliça. Água parada (declive 0: sem correnteza), rasa (P90 do fundo < 6 cm;
@@ -1015,8 +1022,8 @@ Terceira etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-
   delas e não entra na água).
 
 Testes: `margem_r3.test.ts` (só perto do lago; dedos rente ao rio e poças no
-fim da faixa, rasas e paradas; faixa quase no nível; o canal nos vértices do
-chunk). Censo da A5c, barrancos da A8c, R1, R2, rio interativo e travessia
+fim da faixa, rasas e paradas; faixa quase no nível; enseadas alternadas; o
+canal nos vértices do chunk). Censo da A5c, barrancos da A8c, R1, R2, rio interativo e travessia
 passam iguais. Capturas por software (semente 42): `tools/captura.sh --lobo
 182,218` e `--lobo 371,113`. Não verificado: o FPS e o tempo de montagem dos
 chunks no aparelho (`?debug=1`), a leitura da cor do brejo sob a grama no

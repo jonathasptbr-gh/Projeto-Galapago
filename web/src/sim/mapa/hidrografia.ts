@@ -1139,8 +1139,9 @@ function criarPoca(r: Rio, i: number, j: number, semente: number, base: BaseRele
 /**
  * Chance (0..1) de haver poça com centro em `(cx, cz)`, a partir do ponto
  * `pc` do rio mais perto: a receita da várzea ali vezes uma chance que cai da
- * beira (0,8, os dedos) ao fim da faixa (0,3, as poças soltas). Centro dentro
- * da lâmina, fora da várzea ou além da faixa: 0.
+ * beira (0,6, os dedos) ao fim da faixa (0,25, as poças soltas), vezes a
+ * alternância das enseadas (`alternaEnseada`, média 1/2, compensada). Centro
+ * dentro da lâmina, fora da várzea ou além da faixa: 0.
  */
 function pesoDaPoca(r: Rio, pc: PontoRio, cx: number, cz: number, semente: number, base: BaseRelevo): number {
   const e = pc.distancia - raioRio(r, pc.s) * AGUA_NO_RAIO;
@@ -1153,7 +1154,25 @@ function pesoDaPoca(r: Rio, pc: PontoRio, cx: number, cz: number, semente: numbe
   if (varzea <= 0) return 0;
   const fim = PRAIA_BEIRA + larguraDaVarzea(varzea, cx, cz, semente);
   if (e > fim) return 0;
-  return varzea * (0.6 - 0.35 * (e / fim));
+  return Math.min(0.95, varzea * (0.6 - 0.35 * (e / fim)) * 2 * alternaEnseada(r, pc, semente));
+}
+
+/** R3 (ajuste do operador): comprimento (u) de um par de enseadas, uma de cada lado. */
+const ONDA_ENSEADA = 13;
+const S_ENSEADA = 61583;
+
+/**
+ * Alternância das enseadas da várzea (ajuste do operador, 2026-12-13), 0..1:
+ * uma de frente para a outra não é natural — elas se alternam de um lado e
+ * do outro, como se o rio serpenteasse dentro da faixa enquanto o meio segue
+ * reto. Uma onda ao longo do rio (`ONDA_ENSEADA`, a fase torcida por um
+ * ruído de ~20 u para não ficar regular) liga um lado quando desliga o outro.
+ */
+function alternaEnseada(r: Rio, pc: PontoRio, semente: number): number {
+  const aoLongo = pc.s * (r.fino.length / 2 - 1) * 0.5;
+  const fase = (aoLongo / ONDA_ENSEADA) * Math.PI * 2 +
+    3 * ruidoValor(aoLongo / 20, r.pontos[0], sal(S_ENSEADA, semente));
+  return rampa(-0.35, 0.35, Math.sin(fase) * Math.sign(pc.lado));
 }
 
 const S_CASCALHO = 61547;
