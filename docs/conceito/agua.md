@@ -178,3 +178,58 @@ correnteza na seção" entra na N2; o núcleo da F3 (capim alto, ciperácea,
 junco, taboa) sai da R6 e vira a N3, antes da laje; a R4 (banhado) fica, e
 a N1 tira dela a lama permanente à vista (o chão fica úmido sob vegetação),
 a N3 a cobre de plantas e a N5 a refaz como baixada atrás do dique.
+
+## Chão da beira: cor, lama e tufos (análise, 2026-12-13)
+
+Pedido do operador depois da N2 (três prints no aparelho): tufos verdes na
+água, tufinhos soltos sobre a lama, e cores demais no chão — do verde do
+limo ao laranja e aos marrons da lama. Preferência: onde o chão seria verde,
+**grama** (nem que seja um tapete de cartões em miniatura, cheio o bastante
+para não ver o solo); a lama deve variar pela **textura e pela saliência**,
+não pela cor.
+
+**Causas** (lidas no código):
+
+1. **Tufos na água.** (a) O gramado da R1 deixa fios entrarem até
+   `GRAMADO_DENTRO` (0,45 u) na água, e a N1 semeia a célula d'água rente à
+   beira; num fio d'água de ~1,2 u de largura isso cobre ~3/4 do canal. A
+   N2 só corrigiu o erro da amostra de 1 u, não a regra. (b) As "plantas
+   baixas dentro" do olho d'água (A8b, `decorDaMargem`) são de propósito,
+   mas leem como arbustos de terra plantados na água.
+2. **Tufinhos soltos na lama.** A grama tem dois limiares
+   ([grama_lote](../../web/src/sim/grama_lote.ts)): o tapete de cartões some
+   abaixo de `CARPETE_SOME` (0,8) e os fios só abaixo de `GRAMA_SOME` (0,3).
+   Na faixa 0,3–0,8 — a transição da lama com causa (`naLama`), a beira
+   rente (`GRAMA_RENTE`) e o recuo do banco — o solo fica nu com fios
+   curtos e isolados por cima: os "tufos aleatórios".
+3. **Cores do chão** ([terreno_relevo_view](../../web/src/terreno_relevo_view.ts)):
+   o chão da beira empilha ~8 cores independentes — base do bioma (verde
+   saturado onde a grama rareia), terra úmida (`uTerraMolhada` × 1,18),
+   limo/musgo em manchas (`uMusgo`, sob a grama da beira, no brejo e na
+   nascente), encharcado (× 0,82), brejo (× 0,8), lama (`uTerraMolhada` com
+   `tomBioma` 0,82–1,18), barranco (`uBarranco`), camadas (`uCamada`) e
+   praia — cada uma com o seu ruído de 0,01 a 1,7 ciclos/u. O resultado são
+   retalhos de verde, marrom, castanho e laranja. A lama já tem a **casca de
+   relevo** da C4 ([relevo_view](../../web/src/relevo_view.ts): malha que
+   levanta e recebe luz), mas o chão embaixo dela varia sobretudo pela cor.
+
+**Proposta** (para aprovar):
+
+- Sem fios dentro d'água fora do raso parado (várzea, banhado, remanso): no
+  rio, a grama para na linha d'água; as plantas do olho d'água saem para a
+  borda (o junco e a taboa da N3 ocupam o raso depois).
+- Fios e tapete com o mesmo limiar: onde a grama some, some inteira (borda
+  recortada por um ruído, não fios soltos); onde fica, tapete cheio.
+- O verde pintado no chão sai: sob a grama, terra neutra coberta pelo
+  tapete denso (o carpete ganha cobertura onde hoje o chão "fazia" o verde);
+  limo/musgo vira grama baixa ou fica só no leito sob a água e no musgo da
+  nascente, rente às pedras.
+- Lama de uma cor só (família `uTerraMolhada`, um pouco mais escura rente à
+  água), com a variação pela casca de relevo e pelo grão (normal perturbada,
+  brilho de molhado nas poças rasas), não por manchas de tom; o laranja e os
+  castanhos ficam só no corte do barranco.
+
+**Riscos:** densidade de grama (FPS no aparelho: o tapete mais cheio custa
+cartões); a N1 mede a lama à vista pela cor; os testes de grama da R1/N1
+(fios na água, grama até a beira) mudam de número. Cabe como etapa própria
+antes da N3 (ou como o começo dela, que já é a vegetação da beira).
