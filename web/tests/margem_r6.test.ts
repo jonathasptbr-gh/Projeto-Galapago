@@ -95,7 +95,46 @@ describe('R6 — beira de mata e resto da F3', () => {
   }, 120000);
 
   it('arbustos: uma faixa ao longo do rio no campo aberto, fora da água e longe da mata', () => {
-    const mata = plantas(MATA), campo = plantas(CAMPO);
+    // Procedural: as janelas de campo são achadas pela regra — a faixa
+    // elegível (fora da água, de ARBUSTO_DE a ALCANCE_ARBUSTO da beira, com
+    // pouca mata), medida em u² — até juntar ≥ 500 u² de faixa. A conta
+    // fixa (> 80 numa janela) dependia de quanto rio caía nela, e o rio da N6
+    // mudou de lugar.
+    // As janelas se sobrepõem: a faixa e os arbustos contam uma vez por lugar.
+    const celulas = new Set<string>();
+    const faixaDeCampo = ([cx, cz]: [number, number]): number => {
+      let u2 = 0;
+      for (let x = cx - RAIO + 0.5; x < cx + RAIO; x += 1) for (let z = cz - RAIO + 0.5; z < cz + RAIO; z += 1) {
+        if (celulas.has(`${x},${z}`)) continue;
+        celulas.add(`${x},${z}`);
+        const { agua, borda } = aguaComBordaEm(x, z, S);
+        if (agua || -borda < ARBUSTO_DE || -borda > ALCANCE_ARBUSTO) continue;
+        if (mataEm(Math.floor(x / 2) * 2 + 1, Math.floor(z / 2) * 2 + 1, S) > MATA_CAMPO) continue;
+        u2++;
+      }
+      return u2;
+    };
+    const campos: [number, number][] = [];
+    let faixa = 0;
+    // Janelas vizinhas de 80 u em volta do campo das capturas, da mais perto à mais longe.
+    const grade: [number, number][] = [];
+    for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) grade.push([CAMPO[0] + i * 2 * RAIO, CAMPO[1] + k * 2 * RAIO]);
+    grade.sort((a, b) => Math.hypot(a[0] - CAMPO[0], a[1] - CAMPO[1]) - Math.hypot(b[0] - CAMPO[0], b[1] - CAMPO[1]));
+    for (const area of grade) {
+      if (faixa >= 500) break;
+      const f = faixaDeCampo(area);
+      if (f < 50) continue;
+      campos.push(area);
+      faixa += f;
+    }
+    expect(faixa).toBeGreaterThanOrEqual(500);
+    const vistos = new Set<string>();
+    const mata = plantas(MATA), campo = campos.flatMap((a) => plantas(a)).filter((p) => {
+      const k = `${p.tipo},${p.x},${p.z}`;
+      if (vistos.has(k)) return false;
+      vistos.add(k);
+      return true;
+    });
     for (const p of [...mata, ...campo]) {
       if (p.tipo !== 'arbusto') continue;
       const { agua, borda } = aguaComBordaEm(p.x, p.z, S);
@@ -107,8 +146,13 @@ describe('R6 — beira de mata e resto da F3', () => {
       expect(mv.cascalho).toBeLessThanOrEqual(0.2);
     }
     const nm = conta(mata, 'arbusto'), nc = conta(campo, 'arbusto');
-    process.stdout.write(`R6 arbustos: campo ${nc}, mata ${nm}\n`);
+    process.stdout.write(`R6 arbustos: campo ${nc} em ${faixa} u² de faixa (${campos.length} janelas), mata ${nm}\n`);
+    // A faixa cheia: > 80 arbustos como antes, e agora também pela densidade
+    // na faixa elegível (medido 15,6 por 100 u² nas 3 janelas achadas; 14–29
+    // por janela): a janela fixa de antes tinha > 80 com uma faixa de tamanho
+    // não medido, então o piso da densidade é novo (12), não um afrouxamento.
     expect(nc).toBeGreaterThan(80);
+    expect((100 * nc) / faixa).toBeGreaterThan(12);
     expect(nc).toBeGreaterThan(4 * nm);
   }, 120000);
 

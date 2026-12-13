@@ -253,10 +253,27 @@ describe('flora detalhada — densidade de árvores do jogo', () => {
     console.log(
       `densidade ${DENSIDADE_ARVORES_JOGO}: árvores ${padrao.arvores.length} → ${jogo.arvores.length}`,
     );
-    expect(jogo.arvores.length).toBeGreaterThan(150);
+    // A janela do início é a mais densa da vizinhança (padrão 856). Com a N6
+    // o vale, a planície aterrada e as lagoas tomam chão dela: 137 árvores no
+    // jogo (antes > 150). O piso absoluto é do conteúdo da janela, não da
+    // regra: baixou para 120 (causa acima); a regra é a fração abaixo.
+    expect(jogo.arvores.length).toBeGreaterThan(120);
     expect(jogo.arvores.length).toBeLessThan(250);
     expect(jogo.arvores.length / padrao.arvores.length).toBeGreaterThan(0.12);
     expect(jogo.arvores.length / padrao.arvores.length).toBeLessThan(0.23);
+    // Procedural: a mesma fração, o teto e o subconjunto em outras janelas e
+    // sementes (medido 0,14–0,18).
+    for (const [s, dx, dz] of [[42, 48, 0], [7, 0, 0], [7, 96, 96]]) {
+      const [ox, oz] = origemDoSelo(s);
+      const m = gerarJanela(ox + dx, oz + dz, s);
+      const p = gerarVegetacao(m, m.semente), j = gerarVegetacaoDaJanela(m);
+      expect(p.arvores.length, `${s} ${dx},${dz}`).toBeGreaterThan(100);
+      expect(j.arvores.length).toBeLessThan(250);
+      expect(j.arvores.length / p.arvores.length).toBeGreaterThan(0.12);
+      expect(j.arvores.length / p.arvores.length).toBeLessThan(0.23);
+      const ps = new Set(p.arvores.map((a) => `${a.x},${a.z},${a.especie},${a.nivel}`));
+      for (const a of j.arvores) expect(ps.has(`${a.x},${a.z},${a.especie},${a.nivel}`)).toBe(true);
+    }
     // O jogo não gera a lista de tufos (o desenho é a grama instanciada); a
     // densidade não mexe nela onde ela existe.
     expect(jogo.tufos).toEqual([]);

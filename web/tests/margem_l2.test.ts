@@ -69,13 +69,28 @@ describe('L2 — o que boia e os molhos de junco', () => {
 
   it('B2/R6b: o cartão que boia segue a superfície — os cantos ficam no nível da água, não na horizontal', () => {
     // Os chunks dos três recortes: a matriz final (`grama_lote`) é o que a GPU desenha.
-    const chunks: [number, number][] = [];
-    for (const [cx, cz] of AREAS) {
-      for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) chunks.push([Math.floor(cx / 16) + i, Math.floor(cz / 16) + k]);
-    }
+    // Procedural: além dos três recortes, procura mais recortes (janelas de
+    // 80 u em volta do primeiro) até achar cartões inclinados — onde a lâmina
+    // tem declive sob o que boia; o rio da N6 mudou de lugar e os três
+    // recortes fixos ficaram com só 4.
+    const areas: [number, number][] = [...AREAS];
+    for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) if (i || k) areas.push([AREAS[0][0] + i * 80, AREAS[0][1] + k * 80]);
     const erros: number[] = [], errosPlano: number[] = [];
     let inclinados = 0;
-    for (const { lote } of gramaDosChunks(chunks, S)) {
+    const lotes = function* () {
+      const vistos = new Set<string>();
+      for (const [n, [cx, cz]] of areas.entries()) {
+        if (n >= AREAS.length && inclinados > 5) return;
+        const chunks: [number, number][] = [];
+        for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) {
+          const c: [number, number] = [Math.floor(cx / 16) + i, Math.floor(cz / 16) + k];
+          if (!vistos.has(c.join())) chunks.push(c);
+          vistos.add(c.join());
+        }
+        yield* gramaDosChunks(chunks, S);
+      }
+    };
+    for (const { lote } of lotes()) {
       for (let i = 0; i < lote.beira; i++) {
         const tipo = lote.tonsBeira[i * 3];
         if (!cartaoPlano(tipo) || lote.tonsBeira[i * 3 + 2] > 0.5) continue;

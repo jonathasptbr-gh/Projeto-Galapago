@@ -122,14 +122,25 @@ describe('N3 — vegetação da beira', () => {
   }, 60000);
 
   it('é determinístico por posição de mundo: o recorte de um chunk sai igual ao da janela', () => {
-    const [cx, cz] = AREAS[0];
-    const janela = plantas(cx, cz);
-    const x0 = 128, z0 = 176, x1 = 144, z1 = 192;
-    const chunk = plantasDaBeiraDoRelevo(x0, z0, x1, z1, S).filter((p) => N3.has(p.tipo));
-    const daJanela = janela.filter((p) => p.x >= x0 && p.x < x1 && p.z >= z0 && p.z < z1);
-    expect(chunk.length).toBeGreaterThan(0);
-    expect(chunk).toEqual(daJanela);
-    expect(plantasDaBeiraDoRelevo(x0, z0, x1, z1, S).filter((p) => N3.has(p.tipo))).toEqual(chunk);
+    // Procedural: procura, pela regra, os chunks de 16 u (inteiros dentro das
+    // janelas) que têm planta da beira, em vez de um chunk fixo (o rio da N6
+    // mudou de lugar e o chunk 128,176 ficou sem beira).
+    let conferidos = 0;
+    for (const [cx, cz] of AREAS) {
+      const janela = plantas(cx, cz);
+      for (let x0 = Math.ceil((cx - RAIO) / 16) * 16; x0 + 16 <= cx + RAIO; x0 += 16) {
+        for (let z0 = Math.ceil((cz - RAIO) / 16) * 16; z0 + 16 <= cz + RAIO; z0 += 16) {
+          const x1 = x0 + 16, z1 = z0 + 16;
+          const daJanela = janela.filter((p) => p.x >= x0 && p.x < x1 && p.z >= z0 && p.z < z1);
+          if (!daJanela.length || conferidos >= 4) continue;
+          const chunk = plantasDaBeiraDoRelevo(x0, z0, x1, z1, S).filter((p) => N3.has(p.tipo));
+          expect(chunk).toEqual(daJanela);
+          expect(plantasDaBeiraDoRelevo(x0, z0, x1, z1, S).filter((p) => N3.has(p.tipo))).toEqual(chunk);
+          conferidos++;
+        }
+      }
+    }
+    expect(conferidos).toBeGreaterThan(0);
   }, 60000);
 
   it('longe da água não nasce nada', () => {
