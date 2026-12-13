@@ -159,10 +159,13 @@ const BORDA_RUIDO = 0.2;
  */
 const LAMA_BEIRA_GLSL = `
 float relevoLamaBeira(float beira, float barranco, float mancha) {
-  if (beira < 0.001 || beira > 1.0) return 0.0;
+  if (beira < 0.001 || beira > 1.2) return 0.0;
+  // Distância à linha d'água: positiva em terra, negativa sob a água.
   float dist = (1.0 - beira) * 2.0;
   float larg = 1.35 * mix(0.35, 1.4, smoothstep(0.3, 0.7, mancha)) * mix(1.0, 0.5, barranco);
-  return (1.0 - smoothstep(larg - 0.35, larg + 0.05, dist)) * smoothstep(0.06, 0.3, dist) * 0.85;
+  // A lama entra na água (até ~0,35 u, recortada), sem faixa limpa na beira.
+  float sob = 1.0 - smoothstep(0.08 + 0.2 * mancha, 0.38, -dist);
+  return (1.0 - smoothstep(larg - 0.35, larg + 0.05, dist)) * sob * 0.85;
 }
 `;
 
@@ -216,8 +219,10 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       // por vértice, onda de ~1,5 u) que a malha de 0,5 u consegue desenhar.
       float relevoMancha = texture2D(tDetalhe, relevoMundo.xz * 0.033 + vec2(0.71, 0.13)).r;
       float relevoBeiraL = relevoLamaBeira(beiraAgua, vRelevoBarranco, relevoMancha);
-      relevoSp.g = max(relevoSp.g, relevoBeiraL);
-      float relevoTorrao = (texture2D(tDetalhe, relevoMundo.xz * 0.11 + vec2(0.23, 0.57)).r - 0.4) * 0.05 * relevoBeiraL;
+      // Rente à água a lama não levanta (furaria a lâmina): só cor e bump.
+      float relevoSobe = relevoBeiraL * smoothstep(0.0, 0.45, (1.0 - beiraAgua) * 2.0);
+      relevoSp.g = max(relevoSp.g, relevoSobe);
+      float relevoTorrao = (texture2D(tDetalhe, relevoMundo.xz * 0.11 + vec2(0.23, 0.57)).r - 0.4) * 0.05 * relevoSobe;
 
       // Só face para cima levanta. A parede vertical fica onde está e o
       // fragmento a descarta (senão ela sairia do lugar e abriria buraco).

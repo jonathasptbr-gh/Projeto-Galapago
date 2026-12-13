@@ -216,7 +216,7 @@ describe('relevo (camada de desenho C6)', () => {
     // BAIXA o levantamento, nunca abaixo do terreno).
     expect(sh.vertexShader).toContain('transformed.y += max(relevoAltura - relevoVala + relevoTorrao, 0.0) / relevoEscalaY');
     // A8c: a lama da beira dos rios entra como G do splat.
-    expect(sh.vertexShader).toContain('relevoSp.g = max(relevoSp.g, relevoBeiraL)');
+    expect(sh.vertexShader).toContain('relevoSp.g = max(relevoSp.g, relevoSobe)');
     expect(sh.vertexShader).toContain('uRelevoValaBorda');
 
     // Fragmento: UM clipping_planes_fragment (com o descarte) e âncoras únicas.

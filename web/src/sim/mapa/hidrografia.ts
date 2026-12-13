@@ -437,6 +437,12 @@ function tracarRio(
     nivel = Math.min(nivel, chao - (i === 0 ? 0.1 : 0.15));
     const noDestino = Math.hypot(px - dest.x, pz - dest.z) < dest.raio;
     niveis[i] = noDestino || i === n1 ? dest.nivel : Math.max(nivel, dest.nivel);
+    // A8c (ajuste do operador): o piso no nível do destino erguia a água
+    // acima do chão onde o rio corre mais baixo que ele (nascente em baixada,
+    // vale no meio do caminho) — placa até 1,4 u acima de tudo em volta.
+    // Fora dos últimos 4 u antes do destino, o nível nunca passa do chão
+    // local menos 0,1: a água desce na baixada e volta a subir com o chão.
+    if (!noDestino && i < n1 && ateMargem[i] > 4) niveis[i] = Math.min(niveis[i], chao - 0.1);
     corteMax = Math.max(corteMax, h - Math.max(LEITO_MIN, niveis[i] - profundidade(s, dest.fundo)));
     x0 = Math.min(x0, px); z0 = Math.min(z0, pz); x1 = Math.max(x1, px); z1 = Math.max(z1, pz);
   }

@@ -38,3 +38,30 @@
 - A captura por software não mostra bem brilho e movimento; o acerto fino
   pede rodadas de vídeo/olho no celular.
 - Sem gasto externo (texturas pagas, APIs) sem autorização.
+
+## Tipos de margem (análise, 2026-12-13)
+
+Pedido do operador depois da A8c: hoje quase toda margem é o mesmo perfil
+(concha + faixa rasa + subida até o chão, com lama), e lê como "valeta".
+O barranco agradou porque a grama vai até a borda dele. Possibilidades, todas
+como parâmetros contínuos do mesmo perfil (`chaoCortado`: largura da faixa
+rasa, largura e expoente da subida) mais o alcance da grama
+(`pertoDaAguaNaArea`) e da lama (casca), escolhidos por lado do rio pelo
+contexto e por um ruído largo, sem fronteira:
+
+| tipo | forma | onde nasce | o que muda |
+|---|---|---|---|
+| **gramado até a água** | encosta mansa e larga, sem faixa de lama; a grama encolhe só nos últimos 0,1–0,4 u e alguns fios ficam na água rasa | campo e planície, chão pouco acima do rio (< ~0,4 u), trecho reto ou de remanso | subida larga e de expoente baixo; faixa de grama curta; lama só em manchas raras |
+| **várzea / brejo** | faixa larga quase no nível, água espalhando em dedos rasos, juncos/taboa | baixada ao lado do rio, perto do lago e do pântano | faixa rasa de 2–4 u; poças fixas rasas; flora nova de brejo |
+| **praia de cascalho** (existe na curva de dentro) | banco de seixos largo | curva de dentro | só ampliar: banco maior nas curvas fortes |
+| **barranco** (A8c) | parede de terra, grama até a borda | curva de fora, canal encaixado | variar altura e camadas de terra; raízes expostas |
+| **laje de pedra** | margem e leito de rocha, pequenos degraus d'água | serras (chão alto e íngreme), corredeiras | rocha no lugar da lama; pedras grandes; os degraus do nível viram quedinhas |
+| **terraço** | dois níveis: um patamar baixo (várzea estreita) e, atrás, o barranco | rio médio e grande, vale largo | perfil com dois degraus em vez de um |
+| **beira de mata** | árvore inclinada sobre a água, raízes na beira, folhas boiando | floresta | decoração da flora na beira; sombra na água |
+
+Recomendação: começar pelo **gramado até a água**, que mais diversifica
+com menos peça nova (só parâmetros do perfil, da grama e da lama), e pela
+**várzea** perto do lago. Depois a laje de pedra nas serras. Cada lado do rio
+ganharia uma "receita" contínua (como o `barranco` da A8c), levada ao chão
+por mais canais do atributo `margemViva`. Decisão do operador: quais e em
+que ordem.

@@ -72,7 +72,15 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
           const x = r.pontos[2 * i], z = r.pontos[2 * i + 1];
           const pos = baciaEm(x, z, S);
           expect([pos.gx, pos.gz], `rio ${gx},${gz} ponto ${i}`).toEqual([gx, gz]);
-          if (i) expect(r.niveis[i], `nível no ponto ${i}`).toBeLessThanOrEqual(r.niveis[i - 1] + 1e-8);
+          // Nunca sobe — exceto acompanhando o chão (A8c): numa baixada mais
+          // funda que o destino o nível desce com ela e volta com o chão, em
+          // vez de ficar suspenso no nível do destino.
+          // (Na chegada — 4 u antes da margem do lago ou da junção — o nível
+          // assume o do destino.)
+          const chegada = Math.hypot(x - b.lagoX, z - b.lagoZ) < b.raioLago + 6 ||
+            (r.afluente && i > r.niveis.length - 5);
+          if (i && !chegada) expect(r.niveis[i], `nível no ponto ${i}`).toBeLessThanOrEqual(
+            Math.max(r.niveis[i - 1], baseJogo(x, z, S) - 0.1) + 1e-8);
           const agua = aguaFixaEm(x, z);
           expect(agua, `trecho molhado ${gx},${gz}:${i}`).not.toBeNull();
           expect(alturaProcedural(x, z, S, 'jogo')).toBeLessThan(agua!.nivel);

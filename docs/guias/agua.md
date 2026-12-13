@@ -771,7 +771,17 @@ pediu ao abrir a sessão.
   unido da junção e da foz avança até 0,3 u e precisa de água ali); depois a
   margem sobe do nível ao chão original em `1 − (1 − u)^p`, íngreme junto à
   água e arredondada em cima. Na beira, mediana de 0,13 → 0,03 u e P90 de
-  0,19 → 0,06 u. O nível ao longo do rio não mudou (degraus e canal valem).
+  0,19 → 0,06 u.
+- **Nível nunca acima do chão** (ajuste do operador, `tracarRio`): o nível
+  tinha piso no do destino; onde o rio corre mais baixo que o lago ou o rio
+  principal (nascente em baixada, vale no meio do caminho) a água ficava no
+  nível do destino, até 1,4 u acima do chão, e o `PROF_MAX_RIO` a cortava
+  numa placa plana 0,35 acima de tudo (nascente da semente padrão em
+  84,−163). Agora, fora dos últimos 4 u antes do destino, o nível fica no
+  máximo 0,1 abaixo do chão local: desce na baixada e volta a subir com o
+  chão (o invariante "nunca sobe" virou "nunca sobe, exceto acompanhando o
+  chão"). Sem isso, ou a água flutua ou abre um degrau na foz; aterrar a
+  baixada seria a saída física, com mudança no relevo.
 - **Barrancos** (`barrancoEm`, 0..1): na curva de fora, onde a correnteza
   escava, e no canal encaixado (chão mais de ~1 u acima da água) dos dois
   lados — menos no lado de dentro do meandro, que segue a rampa mansa da
@@ -795,8 +805,10 @@ pediu ao abrir a sessão.
 - **Lama da beira com corpo** ([`relevo_view`](../../web/src/relevo_view.ts)):
   a casca de lama (a mesma da chuva, splat G) lê também `beiraAgua` e
   `margemViva` do chão do relevo: a faixa de terra molhada (largura recortada
-  por ruído largo, estreita no barranco, começando um pouco acima da linha
-  d'água) vale como lama, sobe até 5 cm com torrões de ±2,5 cm por vértice,
+  por ruído largo, estreita no barranco) vale como lama e entra até ~0,35 u
+  sob a água, recortada (sem faixa limpa na beira); longe da linha d'água
+  sobe até 5 cm com torrões de ±2,5 cm por vértice (rente a ela só cor e bump,
+  para não furar a lâmina),
   e no fragmento ganha bump de torrões e baixos mais escuros onde a água
   junta. Chunks com beira usam um segundo material da casca, que a
   otimização do splat seco não esconde (um draw call a mais nesses chunks).
