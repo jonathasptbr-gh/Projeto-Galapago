@@ -44,8 +44,11 @@ passa na frente de qualquer item.
 |---|-----|--------------|------|--------|
 | B5 | junco aparece fora d'água, na terra firme (fora da água e da lama); ele precisa de água: só dentro d'água ou na borda | junco (N3b/L2) | L3 | aberto |
 | B6 | plantas rasas que boiam mostram reflexo; rentes à superfície não há espaço para reflexo — remover | nenúfar, agrião, folhas (reflexo da água) | L3 | aberto |
+| B7 | o que boia segue amontoado: o próprio desenho do cartão já é um cacho de folhas coladas, não só a colocação no mapa; pode haver mais plantas, mas visualmente nenhuma colada na outra (print do operador, 2026-12-13) | nenúfar, agrião (atlas do cartão) | L3 | aberto |
+| B8 | o cruzamento dos dois cartões do junco fica marcado: vários "X" bem definidos, a economia escancarada (na grama não se nota); disfarçar pelo desenho ou pela colocação — p.ex. menos hastes por cartão, mais cartões por molho com ângulo e eixo variados, ou o método usual consagrado | junco | L3 | aberto |
 
-**Lotes:** **L3** — plantas da beira (posição do junco e reflexo do que boia); vai na
+**Lotes:** **L3** — plantas da beira (posição e desenho do junco, desenho e
+reflexo do que boia); vai na
 mesma sessão da R6b, que mexe no mesmo sistema.
 
 ---
