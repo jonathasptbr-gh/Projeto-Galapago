@@ -27,7 +27,7 @@ mexe só na linha do próprio item.
 
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
-| Água (sequencial) | N6 (em andamento) | R5 | outra frente em `água`/hidrografia |
+| Água (sequencial) | N6 parcial no branch `claude/n6-rio-no-vale` (gate vermelho: 31 testes antigos com coordenadas dos rios velhos); espera decisão do operador | fechar a N6 → R5 | outra frente em `água`/hidrografia |
 | Beira e flora | R6b + lote L3 (em andamento) | T1 → item 2 → item 3 | outra frente em flora ou na camada da beira |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
