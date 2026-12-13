@@ -28,7 +28,8 @@ mexe só na linha do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — | N5 → N6 → R5 | outra frente em `água`/hidrografia |
-| Beira e flora | R6 (publicando) | item 2 → item 3 | outra frente em flora |
+| Beira e flora | — | lote L2 → item 2 → item 3 → T1 | outra frente em flora ou na camada da beira |
+| Água: chuva e poças | — | lote L1 | outra frente na simulação das poças |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
 ---
@@ -42,7 +43,15 @@ passa na frente de qualquer item.
 
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
-| — | nenhum aberto | | | |
+| B1 | na tempestade, a água das poças às vezes nasce de repente em grande volume: bolhas que sobem como onda ou nascente no meio do nada e se espalham | chuva forte, poças da simulação ([guia](guias/agua.md#água-dinâmica-no-estilo-a7)) | L1 | aberto |
+| B2 | a ondulação do lago corta as plantas que boiam: o cartão é plano e a superfície sobe e desce no efeito | nenúfar (N3b); conferir agrião e folhas boiando (R6) | L2 | aberto |
+| B3 | plantas que boiam se amontoam e se sobrepõem; redondas e flutuantes, não deveriam se cobrir | nenúfar (N3b); conferir agrião (R6) | L2 | aberto |
+| B4 | ajuste: o junco sai em fachos; dentro do molho os indivíduos ficam espaçados, e a densidade do juncal vem de sobrepor vários molhos, como já se faz na grama | junco (N3b) | L2 | aberto |
+
+**Lotes:** **L1** — poças da chuva (simulação e desenho da água que acumula).
+**L2** — plantas da beira em cartão (rodada de ajuste da N3b, mais a R6 no
+que boia): posição na superfície que ondula, espaçamento entre as que
+boiam, molhos de junco.
 
 ---
 
@@ -130,6 +139,7 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 | 3 | **F2 — arbustos e chão** | amora, framboesa, mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem, cogumelos por nicho | 2 (camada de fruto) |
 | 4 | ~~**F3 — plantas de água e pântano**~~ | virou a N3 (núcleo) e a R6 (resto) | — |
 | 5 | **Calibração de clima/estações** | números e aparência de temperatura, neve, chuva, vento, noite validados em mobile real ([conceito](conceito/mundo.md)) | — |
+| T1 | **Árvores maiores, troncos e galhos** | pedido do operador (2026-12-13): o tronco caído é maior que qualquer árvore viva; árvores maiores que justifiquem os troncos e mais faixas de tamanho entre elas; mais versões de tronco caído e de galhos ([guia](guias/flora.md)) | — |
 
 ---
 
