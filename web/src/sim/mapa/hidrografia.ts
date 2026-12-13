@@ -80,6 +80,11 @@ export interface Rio {
   fundo1: number;
   /** Afluente: desemboca no rio principal da bacia, não no lago. */
   afluente: boolean;
+  /**
+   * R3: o lago terminal da bacia (centro, raio e se é pântano), posto por
+   * `descreverBacia`: a várzea nasce perto dele.
+   */
+  terminal?: { x: number; z: number; raio: number; pantano: boolean };
 }
 
 /**
@@ -446,7 +451,8 @@ function tracarRio(
     corteMax = Math.max(corteMax, h - Math.max(LEITO_MIN, niveis[i] - profundidade(s, dest.fundo)));
     x0 = Math.min(x0, px); z0 = Math.min(z0, pz); x1 = Math.max(x1, px); z1 = Math.max(z1, pz);
   }
-  const margem = raioMax * (1 + IRREGULAR_RIO) + Math.max(0, corteMax) * VALE + 1;
+  // R3: + `ALCANCE_VARZEA`: a faixa da várzea e as poças dela vão além do vale.
+  const margem = raioMax * (1 + IRREGULAR_RIO) + Math.max(0, corteMax) * VALE + 1 + ALCANCE_VARZEA;
   const nBlocos = Math.ceil(nf / BLOCO_RIO);
   const blocos = new Float64Array(nBlocos * 4);
   for (let k = 0; k < nBlocos; k++) {
@@ -592,6 +598,7 @@ export function descreverBacia(gx: number, gz: number, semente: number, base: Ba
     caixa[2] = Math.max(caixa[2], r.caixa[2]);
     caixa[3] = Math.max(caixa[3], r.caixa[3]);
   }
+  for (const r of rios) r.terminal = { x: lx, z: lz, raio: raioLago, pantano };
   const bacia: Bacia = { gx, gz, lagoX: lx, lagoZ: lz, raioLago, nivelLago, pantano, rios, caixa };
   if (cache.size > 256) cache.clear();
   cache.set(chave, bacia);
@@ -733,12 +740,42 @@ const GRAMADO_ALARGA = 2.5;
  * água parecia uma placa suspensa. A receita do lado (`ReceitaMargem`) muda a
  * subida: `barranco` (0..1) estreita e empina a margem até quase parede
  * (erosão da curva de fora, canal encaixado); `gramado` (R1) a abre em
- * encosta mansa e larga.
+ * encosta mansa e larga; `varzea` (R3) põe antes da subida uma faixa larga
+ * quase no nível (as poças dela são cavadas em `aguaEm`, contra o nível final).
  */
 function chaoCortado(
   r: Rio, original: number, p: PontoRio, leito?: number, fator = 1, receita: ReceitaMargem = SEM_RECEITA,
 ): number {
-  const { barranco, gramado, cascalho, parede } = receita;
+  return perfilDaMargem(r, original, p, leito, fator, receita);
+}
+
+/**
+ * R3: quanto (0..1) as poças da várzea afundam o chão no ponto: inteiro já
+ * no contorno — a linha d'água é a do contorno analítico, não a da treliça
+ * —, nada 0,45 u fora dele. Perto das poças vale o contorno `unido` (o
+ * final, com o rio e o lago): o máximo suave abre uma ponte d'água entre a
+ * poça e a lâmina, e o chão ali tem de estar sob ela; longe delas (`poca` <
+ * −1,2), nada.
+ */
+function afundaPoca(poca: number, unido: number): number {
+  const perto = rampa(-1.2, -0.6, poca);
+  return perto <= 0 ? 0 : rampa(-0.45, 0, unido) * perto;
+}
+
+/** R3: fundo das poças e dos dedos d'água da várzea sob o nível (u): rasos, a criatura passa a vau. */
+const FUNDO_POCA = 0.05;
+/** R3: quanto a faixa da várzea sobe acima da faixa rasa com o peso cheio (fica ~3 cm acima do nível). */
+const ALTO_VARZEA = 0.06;
+/**
+ * R3: até onde vão as poças da várzea além da beira da lâmina (u): faixa rasa
+ * (0,4) + faixa da várzea (até 4) + a poça do fim dela (até 2,1), com folga.
+ */
+const ALCANCE_VARZEA = 7;
+
+function perfilDaMargem(
+  r: Rio, original: number, p: PontoRio, leito: number | undefined, fator: number, receita: ReceitaMargem,
+): number {
+  const { barranco, gramado, cascalho, parede, varzea, largVarzea } = receita;
   const fundo = leito ?? Math.max(LEITO_MIN, p.nivel - profundidade(p.s, r.fundo1));
   if (original <= fundo) return original;
   const raio = raioRio(r, p.s) * fator;
@@ -760,6 +797,20 @@ function chaoCortado(
   if (original <= raso) return original;
   let alto = original - raso;
   let base = raso, inicio = fimPraia;
+  // R3: várzea — faixa larga quase no nível (sobe ~6 cm no primeiro quinto e
+  // fica plana) antes da subida da margem; largura e altura crescem juntas
+  // com o peso. Os dedos d'água e as poças são cavados nela (`chaoCortado`).
+  if (varzea > 0 && largVarzea > 0) {
+    const hFaixa = Math.min(alto, ALTO_VARZEA * varzea);
+    if (d <= inicio + largVarzea) {
+      const t = Math.min(1, (d - inicio) / (largVarzea * 0.2));
+      return Math.min(original, base + hFaixa * (1 - (1 - t) ** 2));
+    }
+    base += hFaixa;
+    alto -= hFaixa;
+    inicio += largVarzea;
+    if (alto <= 0) return original;
+  }
   // R2: banco de cascalho na curva de dentro — uma rampa larga e baixa logo
   // acima da água (sobe rápido os primeiros centímetros, para a linha d'água
   // não andar sobre ele), antes da subida da margem. Altura e largura crescem
@@ -858,7 +909,17 @@ function gramadoEm(
   return reto * n * olho * lado * (1 - barranco);
 }
 
-/** Contexto do gramado por ponto da linha fina e lado (cache: NaN = ainda não calculado). */
+/** O contexto do lado (`campo` 0: gramado, 1: várzea) interpolado na linha fina em `s`. */
+function contextoEmS(r: Rio, s: number, lado: number, campo: number, semente: number, base: BaseRelevo): number {
+  const nf = r.fino.length / 2 - 1;
+  const t = s * nf;
+  const i = Math.min(nf - 1, Math.floor(t)), u = t - i;
+  const sinal = lado >= 0 ? 1 : 0;
+  return contextoDoLado(r, i, sinal, semente, base, campo) * (1 - u) +
+    contextoDoLado(r, i + 1, sinal, semente, base, campo) * u;
+}
+
+/** Contexto do gramado e da várzea por ponto da linha fina e lado (cache: NaN = ainda não calculado). */
 const CONTEXTO_LADO = new WeakMap<Rio, Float32Array>();
 
 /**
@@ -867,15 +928,18 @@ const CONTEXTO_LADO = new WeakMap<Rio, Float32Array>();
  * a menos de ~0,35–0,7 u acima da água — em campo ou planície (a serra, chão
  * alto, e a mata, úmida, têm outras margens). Calculado uma vez por ponto e
  * guardado no rio: o chão e o bioma custam caro e mudam devagar.
+ *
+ * `campo` 1 (R3) é o que a várzea pede: o mesmo ponto a menos de ~0,3–0,6 u
+ * acima da água, fora da serra (a mata úmida serve: é brejo).
  */
-function contextoDoLado(r: Rio, i: number, sinal: number, semente: number, base: BaseRelevo): number {
+function contextoDoLado(r: Rio, i: number, sinal: number, semente: number, base: BaseRelevo, campo = 0): number {
   let cache = CONTEXTO_LADO.get(r);
   if (!cache) {
-    cache = new Float32Array(r.fino.length).fill(Number.NaN);
+    cache = new Float32Array(r.fino.length * 2).fill(Number.NaN);
     CONTEXTO_LADO.set(r, cache);
   }
-  const k = i * 2 + sinal;
-  const guardado = cache[k];
+  const k = (i * 2 + sinal) * 2;
+  const guardado = cache[k + campo];
   if (!Number.isNaN(guardado)) return guardado;
   const nf = r.fino.length / 2 - 1;
   const a = Math.max(0, i - 1), b = Math.min(nf, i + 1);
@@ -889,13 +953,18 @@ function contextoDoLado(r: Rio, i: number, sinal: number, semente: number, base:
   // Normal do lado: (−sz, sx) aponta para `lado` > 0.
   const alem = (raioRio(r, s) * AGUA_NO_RAIO + 2) * (sinal ? 1 : -1);
   const rx = r.fino[i * 2] - (sz / l) * alem, rz = r.fino[i * 2 + 1] + (sx / l) * alem;
-  let v = 1 - rampa(0.35, 0.7, base(rx, rz, semente) - nivel);
-  if (v > 0) {
+  const acima = base(rx, rz, semente) - nivel;
+  let v = 1 - rampa(0.35, 0.7, acima);
+  let w = 1 - rampa(0.3, 0.6, acima);
+  if (v > 0 || w > 0) {
     const h = elevacao(rx, rz, semente);
-    v *= (1 - rampa(0.5, 0.62, h)) * (1 - rampa(0.6, 0.68, umidade(rx, rz, h, semente)));
+    const serra = 1 - rampa(0.5, 0.62, h);
+    v *= serra * (1 - rampa(0.6, 0.68, umidade(rx, rz, h, semente)));
+    w *= serra;
   }
   cache[k] = v;
-  return v;
+  cache[k + 1] = w;
+  return campo ? w : v;
 }
 
 /**
@@ -917,9 +986,21 @@ export interface ReceitaMargem {
    * resto vem em encosta mansa por cima. Só vale onde há `barranco`.
    */
   parede: number;
+  /** R3: várzea / brejo — faixa larga quase no nível, com dedos d'água e poças rasas. */
+  varzea: number;
+  /** R3: largura (u) da faixa da várzea além da faixa rasa (já com o peso). */
+  largVarzea: number;
+  /**
+   * R3: distância com sinal (u, aproximada) à beira dos dedos d'água e das
+   * poças da várzea: > 0 dentro. Entra no contorno da água (`aguaEm`) e
+   * afunda o chão (`chaoCortado`); `-Infinity` fora da várzea.
+   */
+  poca: number;
 }
 
-const SEM_RECEITA: ReceitaMargem = { barranco: 0, gramado: 0, cascalho: 0, parede: 1 };
+const SEM_RECEITA: ReceitaMargem = {
+  barranco: 0, gramado: 0, cascalho: 0, parede: 1, varzea: 0, largVarzea: 0, poca: -Infinity,
+};
 
 function receitaEm(
   r: Rio, p: PontoRio, x: number, z: number, original: number, semente: number, base: BaseRelevo,
@@ -929,7 +1010,150 @@ function receitaEm(
   const gramado = gramadoEm(r, p, x, z, curva, barranco, semente, base);
   const cascalho = cascalhoEm(r, p.s, x, z, curva, semente);
   const parede = barranco > 0 ? paredeEm(x, z, semente) : 1;
-  return { barranco, gramado, cascalho, parede };
+  const varzea = varzeaEm(r, p, x, z, curva, barranco, cascalho, semente, base);
+  const largVarzea = varzea > 0 ? larguraDaVarzea(varzea, x, z, semente) : 0;
+  // As poças valem também fora da várzea do ponto: cada uma é decidida pela
+  // receita no centro dela, e a borda dela não pode ser cortada pela do lado.
+  const poca = pocaEm(r, x, z, semente, base);
+  return { barranco, gramado, cascalho, parede, varzea, largVarzea, poca };
+}
+
+function larguraDaVarzea(varzea: number, x: number, z: number, semente: number): number {
+  return varzea * (LARG_VARZEA[0] + (LARG_VARZEA[1] - LARG_VARZEA[0]) *
+    ruidoValor(x / 9, z / 9, sal(S_LARG_VARZEA, semente)));
+}
+
+const S_VARZEA = 61561;
+const S_LARG_VARZEA = 61567;
+const S_POCA = 61571;
+/** R3: largura da faixa da várzea com o peso cheio (u), mínima e máxima, por um ruído de ~9 u. */
+const LARG_VARZEA: readonly [number, number] = [2, 4];
+/** R3: até onde, além da beira do lago terminal, a várzea alcança (u); o pântano, mais longe. */
+const ALCANCE_LAGO = 24;
+const ALCANCE_PANTANO = 34;
+
+/**
+ * Várzea / brejo (R3, 2026-12-13), 0..1, no lado do rio `r` em que está `p`:
+ * a baixada perto do lago terminal (e mais longe em volta do pântano), onde o
+ * chão do lado mal sobe acima da água (< ~0,3–0,6 u, o mesmo ponto do
+ * contexto do gramado). Fora da curva forte, do barranco e do banco de
+ * cascalho, e da boca da foz (a margem ali é a do lago); um ruído de ~16 u
+ * apaga alguns trechos. Contínua em tudo.
+ */
+function varzeaEm(
+  r: Rio, p: PontoRio, x: number, z: number, curva: number, barranco: number, cascalho: number,
+  semente: number, base: BaseRelevo,
+): number {
+  const t = r.terminal;
+  if (!t || barranco >= 1) return 0;
+  const alcance = t.pantano ? ALCANCE_PANTANO : ALCANCE_LAGO;
+  const perto = 1 - rampa(alcance * 0.5, alcance, Math.hypot(x - t.x, z - t.z) - t.raio);
+  if (perto <= 0) return 0;
+  // Na boca que abre no lago (os últimos ~5%) a margem é a do lago: sem várzea.
+  const boca = 1 - rampa(0.9, 0.95, p.s);
+  if (boca <= 0) return 0;
+  const reto = 1 - rampa(0.5, 0.9, Math.abs(curva));
+  if (reto <= 0) return 0;
+  const n = rampa(0.28, 0.42, ruidoValor(x / 16, z / 16, sal(S_VARZEA, semente)));
+  if (n <= 0) return 0;
+  const lado = contextoEmS(r, p.s, p.lado, 1, semente, base);
+  return perto * boca * reto * n * lado * (1 - barranco) * (1 - cascalho);
+}
+
+/** R3: passo (u) da grade de candidatos a poça; um candidato por célula. */
+const PASSO_POCA = 1.8;
+/**
+ * R3: raio das poças (u), mínimo e máximo — cápsulas, sempre redondas na
+ * ponta: com raio de curvatura menor que ~0,6 u a malha de 0,5 u desenha
+ * a ponta como quina.
+ */
+const RAIO_POCA: readonly [number, number] = [0.7, 1];
+/** R3: meio comprimento do eixo das cápsulas (u), mínimo e máximo: os dedos. */
+const EIXO_POCA: readonly [number, number] = [0.2, 1.1];
+/**
+ * R3: arredondamento (u) da união das poças entre si: fecha as tiras de terra
+ * mais estreitas que ~0,8 u entre duas delas (a malha as desenhava em quina).
+ */
+const UNIAO_POCAS = 1.6;
+/** R3: arredondamento (u) da união das poças com a lâmina do rio (fecha as ilhas de terra estreitas). */
+const UNIAO_POCA = 1.6;
+/** Poças da várzea por rio, por célula da grade (cache: `null` = sem poça). */
+const POCAS = new WeakMap<Rio, Map<number, Float64Array | null>>();
+
+/**
+ * Dedos d'água e poças da várzea (R3): cápsulas (raio de 0,7–1 u em volta de
+ * um eixo de até 2,2 u) em pontos sorteados de uma grade de `PASSO_POCA`,
+ * deitadas mais ou menos na normal do rio. Cada candidato é decidido uma vez, pela
+ * receita no centro dele (`pesoDaPoca`): rente à água as poças tocam a lâmina
+ * e viram dedos dela; no fim da faixa ficam soltas e raras; além dela, nada.
+ * O tamanho mínimo é de propósito: um limiar num ruído contínuo dava poças
+ * minúsculas, que a malha de 0,5 u desenhava como losangos.
+ * Devolve a distância com sinal à beira das poças, unidas por máximo suave:
+ * > 0 dentro; `-Infinity` sem poça perto.
+ */
+function pocaEm(r: Rio, x: number, z: number, semente: number, base: BaseRelevo): number {
+  const t = r.terminal;
+  if (!t) return -Infinity;
+  const alcance = t.pantano ? ALCANCE_PANTANO : ALCANCE_LAGO;
+  if (Math.hypot(x - t.x, z - t.z) - t.raio > alcance + ALCANCE_VARZEA) return -Infinity;
+  let cache = POCAS.get(r);
+  if (!cache) {
+    cache = new Map();
+    POCAS.set(r, cache);
+  }
+  let melhor = -Infinity;
+  const gi = Math.floor(x / PASSO_POCA), gj = Math.floor(z / PASSO_POCA);
+  for (let j = gj - 1; j <= gj + 1; j++) for (let i = gi - 1; i <= gi + 1; i++) {
+    const chave = chaveGrade(i, j);
+    let poca = cache.get(chave);
+    if (poca === undefined) {
+      poca = criarPoca(r, i, j, semente, base);
+      cache.set(chave, poca);
+    }
+    if (!poca) continue;
+    const dx = x - poca[0], dz = z - poca[1];
+    const u = dx * poca[4] + dz * poca[5], w = -dx * poca[5] + dz * poca[4];
+    const ao = Math.max(0, Math.abs(u) - poca[2]);
+    const d = poca[3] - Math.hypot(ao, w);
+    melhor = melhor === -Infinity ? d : maxSuave(melhor, d, UNIAO_POCAS);
+  }
+  return melhor;
+}
+
+/** A poça do candidato `(i, j)` da grade: centro, meio eixo, raio e direção do eixo (cos, sen), ou `null`. */
+function criarPoca(r: Rio, i: number, j: number, semente: number, base: BaseRelevo): Float64Array | null {
+  const s = sal(S_POCA, semente);
+  const cx = (i + 0.15 + 0.7 * hash2(i, j, s)) * PASSO_POCA;
+  const cz = (j + 0.15 + 0.7 * hash2(i, j, s + 1)) * PASSO_POCA;
+  const limite = raioRio(r, 1) + ALCANCE_VARZEA + 1;
+  const pc = pontoNoRio(r, cx, cz, limite);
+  if (pc.distancia >= limite) return null;
+  if (hash2(i, j, s + 2) >= pesoDaPoca(r, pc, cx, cz, semente, base)) return null;
+  const eixo = EIXO_POCA[0] + (EIXO_POCA[1] - EIXO_POCA[0]) * hash2(i, j, s + 3);
+  const raio = RAIO_POCA[0] + (RAIO_POCA[1] - RAIO_POCA[0]) * hash2(i, j, s + 4);
+  // O eixo na normal do rio, ±35°: os dedos apontam para fora da água.
+  const ang = Math.atan2(pc.dz, pc.dx) + Math.PI / 2 + (hash2(i, j, s + 5) - 0.5) * 1.2;
+  return Float64Array.of(cx, cz, eixo, raio, Math.cos(ang), Math.sin(ang));
+}
+
+/**
+ * Chance (0..1) de haver poça com centro em `(cx, cz)`, a partir do ponto
+ * `pc` do rio mais perto: a receita da várzea ali vezes uma chance que cai da
+ * beira (0,8, os dedos) ao fim da faixa (0,3, as poças soltas). Centro dentro
+ * da lâmina, fora da várzea ou além da faixa: 0.
+ */
+function pesoDaPoca(r: Rio, pc: PontoRio, cx: number, cz: number, semente: number, base: BaseRelevo): number {
+  const e = pc.distancia - raioRio(r, pc.s) * AGUA_NO_RAIO;
+  if (e < 0) return 0;
+  const original = base(cx, cz, semente);
+  const curva = curvaDoLado(r, pc.s, pc.lado);
+  const barranco = barrancoEm(r, pc, cx, cz, original, semente, curva);
+  const cascalho = cascalhoEm(r, pc.s, cx, cz, curva, semente);
+  const varzea = varzeaEm(r, pc, cx, cz, curva, barranco, cascalho, semente, base);
+  if (varzea <= 0) return 0;
+  const fim = PRAIA_BEIRA + larguraDaVarzea(varzea, cx, cz, semente);
+  if (e > fim) return 0;
+  return varzea * (0.6 - 0.35 * (e / fim));
 }
 
 const S_CASCALHO = 61547;
@@ -1049,7 +1273,7 @@ export function aguaEm(
   // superfície de cima desce em rampa até a de baixo, sem degrau de nível nem
   // dente na margem onde as duas lâminas se tocam; nunca sobe acima do nível
   // do próprio rio.
-  let perto: PontoRio | null = null, bordaPerto = -Infinity, nivelRio = Infinity;
+  let perto: PontoRio | null = null, bordaPerto = -Infinity, nivelRio = Infinity, rioPerto = 0, poca = -Infinity;
   let turvo = 0;
   const bacias = baciasNaArea(x, z, x, z, semente, base);
   // Margem irregular (A8): dois campos de fator, um por margem do rio (a
@@ -1090,23 +1314,37 @@ export function aguaEm(
         contorno = maxSuave(contorno, RAIO_OLHO * forma - dOlho, 0.6);
         chao = Math.min(chao, chaoDoOlho(rr, original, dOlho / forma));
       }
+      // R3: as poças da várzea vão até ~7 u além da beira da lâmina.
+      const receita = p.distancia < raio + 8 ? receitaEm(rr, p, x, z, original, semente, base) : SEM_RECEITA;
+      // R3: os dedos d'água e as poças da várzea entram no contorno do rio.
+      const daCalha = contorno;
+      if (receita.poca > -Infinity) contorno = maxSuave(contorno, receita.poca, UNIAO_POCA);
       borda = maxSuave(borda, contorno, UNIAO);
       nivelRio = Math.min(nivelRio, p.nivel + RAMPA_NIVEL * Math.max(0, -contorno));
       if (contorno > bordaPerto) {
         bordaPerto = contorno;
         perto = p;
+        rioPerto = daCalha;
       }
       let leito = Math.max(LEITO_MIN, p.nivel - profundidade(p.s, rr.fundo1));
       if (rr.afluente) leito = leitoNaConfluencia(b.rios[0], x, z, leito, p.nivel);
-      const receita = p.distancia < raio + 6 ? receitaEm(rr, p, x, z, original, semente, base) : SEM_RECEITA;
       chao = Math.min(chao, chaoCortado(rr, original, p, leito, fator, receita));
+      poca = Math.max(poca, receita.poca);
     }
   }
   // Sobre o vale mais fundo de outro canal (junção), a lâmina desce com o
   // chão em vez de ficar alta sobre ele: o rio nunca passa de `PROF_MAX_RIO`.
   const nivel = perto ? Math.min(perto.nivel, nivelRio, chao + PROF_MAX_RIO) : 0;
+  // R3: os dedos d'água e as poças da várzea afundam o chão até `FUNDO_POCA`
+  // sob o nível final (na foz e na junção ele pode ficar abaixo do rio da
+  // poça), pelo contorno final (as uniões com o lago e os outros rios
+  // também abrem pontes d'água perto delas). Nunca sobe o chão.
+  const afunda = poca > -Infinity ? afundaPoca(poca, borda) : 0;
+  if (afunda > 0 && perto) chao = Math.min(chao, chao + (nivel - FUNDO_POCA - chao) * afunda);
   if (!agua && perto && borda > 0 && chao < nivel - 0.008) {
-    rio = { nivel, direcao: { x: perto.dx, y: perto.dz }, declive: perto.declive, tipo: 'rio' };
+    // R3: nos dedos e nas poças da várzea a água fica parada (sem correnteza).
+    const declive = perto.declive * rampa(-0.6, 0, rioPerto);
+    rio = { nivel, direcao: { x: perto.dx, y: perto.dz }, declive, tipo: 'rio' };
   }
   const fixa = agua ?? rio;
   if (fixa && turvo > 0) fixa.turvo = turvo;
@@ -1140,6 +1378,8 @@ export interface MargemViva {
    * raízes e começam as camadas de terra); só vale onde há `barranco`.
    */
   topoParede: number;
+  /** R3: várzea / brejo (0..1) — a mesma que abre a faixa rasa com as poças. */
+  varzea: number;
 }
 
 /** Até onde a nascente decora o chão em volta (musgo), a partir do centro do olho. */
@@ -1178,12 +1418,12 @@ function curvaDoLado(r: Rio, s: number, lado: number): number {
 
 /** Margem viva no ponto `(x, z)` (ver `MargemViva`). */
 export function margemVivaEm(x: number, z: number, semente: number, base: BaseRelevo): MargemViva {
-  let curva = 0, nascente = 0, barranco = 0, gramado = 0, cascalho = 0, topoParede = 0;
+  let curva = 0, nascente = 0, barranco = 0, gramado = 0, cascalho = 0, topoParede = 0, varzea = 0;
   let melhor = -Infinity;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
     // O lago (água parada, margem de enseada) não tem lado de curva.
     const lago = b.raioLago * MARGEM_LAGO - Math.hypot(x - b.lagoX, z - b.lagoZ);
-    if (lago > melhor) { melhor = lago; curva = 0; barranco = 0; gramado = 0; cascalho = 0; topoParede = 0; }
+    if (lago > melhor) { melhor = lago; curva = 0; barranco = 0; gramado = 0; cascalho = 0; topoParede = 0; varzea = 0; }
     for (const rr of b.rios) {
       if (!naCaixa(rr.caixa, x, z, x, z)) continue;
       const dOlho = Math.hypot(x - rr.pontos[0], z - rr.pontos[1]);
@@ -1197,7 +1437,7 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
         melhor = contorno;
         const original = base(x, z, semente);
         const receita = receitaEm(rr, p, x, z, original, semente, base);
-        ({ barranco, gramado, cascalho } = receita);
+        ({ barranco, gramado, cascalho, varzea } = receita);
         curva = curvaDoLado(rr, p.s, p.lado);
         // Topo da parede (R2): a margem sobe `frac` da altura em parede (ver
         // `chaoCortado`), a partir da faixa rasa logo abaixo do nível.
@@ -1206,11 +1446,14 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
       }
     }
   }
-  return { curva, nascente, barranco, gramado, cascalho, topoParede };
+  return { curva, nascente, barranco, gramado, cascalho, topoParede, varzea };
 }
 
-/** Alcance da margem viva além da beira (u): o chão do desenho só lê até 2 u. */
-const MARGEM_MAX_VIVA = 3;
+/**
+ * Alcance da margem viva além da beira (u): o chão do desenho só lê até 2 u
+ * da linha d'água — e a da várzea (R3) vai até as poças do fim da faixa.
+ */
+const MARGEM_MAX_VIVA = 3 + ALCANCE_VARZEA;
 
 /** O que a margem viva põe na beira: pedras, seixos e plantas baixas. */
 export interface DecorMargem {
