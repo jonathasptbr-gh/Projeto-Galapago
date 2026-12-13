@@ -7,12 +7,13 @@ import { expect, test } from '@playwright/test';
 test('PWA: dados pela rede, atualização A→B e reabertura offline sob subpasta', async ({ browser }) => {
   const modelo = await readFile(new URL('../public/sw.js', import.meta.url), 'utf8');
   let versao = 'A';
+  let modeloVazio = false;
   const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://fixture').pathname;
     const arquivos = {
       '/pwa/index.html': ['text/html', `<!doctype html><title>${versao}</title><p id="versao">${versao}</p><script>navigator.serviceWorker.register('./sw.js').catch(()=>{});</script>`],
       '/pwa/data/flora.json': ['application/json', JSON.stringify({ versao })],
-      '/pwa/models/Lobo.glb': ['application/octet-stream', `modelo-${versao}`],
+      '/pwa/models/Lobo.glb': ['application/octet-stream', modeloVazio ? '' : `modelo-${versao}`],
       '/pwa/assets/app.js': ['text/javascript', `const versao = '${versao}';`],
       '/pwa/sw.js': ['text/javascript', modelo.replace('__GALAPAGO_BUILD__', versao).replace('__GALAPAGO_PRECACHE__', JSON.stringify(['index.html', 'data/flora.json', 'models/Lobo.glb', 'assets/app.js']))],
     };
@@ -44,6 +45,11 @@ test('PWA: dados pela rede, atualização A→B e reabertura offline sob subpast
     // Prova que os dados de URL estável não ficam presos no cache da versão A.
     expect(await page.evaluate(() => fetch('./data/flora.json').then(r => r.json()))).toEqual({ versao: 'B' });
     expect(await page.evaluate(() => fetch('./models/Lobo.glb').then(r => r.text()))).toBe('modelo-B');
+    // A rede devolve o modelo VAZIO com 200 (o Pages já fez isso): fica a cópia
+    // guardada, e o vazio não entra no cache.
+    modeloVazio = true;
+    expect(await page.evaluate(() => fetch('./models/Lobo.glb').then(r => r.text()))).toBe('modelo-B');
+    modeloVazio = false;
     await page.evaluate(async () => {
       const r = await navigator.serviceWorker.getRegistration();
       await r.update();

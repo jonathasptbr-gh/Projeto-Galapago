@@ -30,6 +30,12 @@ async function redePrimeiro(request, chave, navegacao) {
   const cache = await caches.open(CACHE);
   try {
     const response = await fetch(request, { cache: 'no-cache' });
+    // Corpo vazio com 200 (o Pages já serviu o Lobo.glb assim depois de um
+    // deploy, 2026-12-13, e o GLTFLoader quebra no boot): nenhum arquivo do
+    // jogo é vazio, então vale a cópia guardada, e o vazio não a substitui.
+    if (response.ok && !navegacao && (await response.clone().arrayBuffer()).byteLength === 0) {
+      return (await cache.match(chave)) || response;
+    }
     if (response.ok) {
       // Uma falha de quota não deve impedir a resposta que veio da rede.
       try { await cache.put(chave, response.clone()); } catch {}

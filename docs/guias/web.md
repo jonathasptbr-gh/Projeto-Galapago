@@ -138,6 +138,11 @@ DEBUG** das opções (guardado em `localStorage`, `galapago-debug` e
 O [service worker](../../web/public/sw.js) é versionado pelo
 [build](../../web/build/service_worker.ts): HTML, dados e modelo estáveis
 buscam rede primeiro, com cópia offline; bundles com hash usam cache primeiro.
+Resposta 200 com corpo vazio não substitui a cópia guardada (em 2026-12-13 o
+Pages serviu o `Lobo.glb` com 0 byte depois de um deploy, com o artefato
+inteiro, e o boot quebrou no GLTFLoader com "Invalid typed array length: 4";
+o teste `e2e/pwa.spec.mjs` cobre o caso). Se acontecer de novo no site, um
+deploy novo resolve.
 A versão nova só assume depois que as abas antigas fecham; a partida em curso
 não recarrega à força. O push em `main` dispara
 [o workflow](../../.github/workflows/web.yml): `tools/testes.sh`, Playwright,
