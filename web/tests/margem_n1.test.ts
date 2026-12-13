@@ -104,11 +104,19 @@ describe('N1 — beira pela altura e vegetação como padrão', () => {
     // Semente 42: a margem comum passa dos 0,15 u em ~0,65 u; o gramado,
     // encosta mansa, em ~1,75 u. (O barranco tem o pé raso de ~1 u da A8c,
     // por causa da treliça, e depois a parede.)
-    const comum = larg((m) => m.barranco < 0.05 && m.gramado < 0.05 && m.cascalho < 0.05 && m.varzea < 0.05);
+    // N6: fora também da planície aluvial (`banhado` do brejo de passagem):
+    // ali o chão fica rente ao nível por até 12 u de propósito — a faixa da
+    // cheia é a planície inteira, como na várzea.
+    const comum = larg((m) => m.barranco < 0.05 && m.gramado < 0.05 && m.cascalho < 0.05 && m.varzea < 0.05 && m.banhado < 0.05);
     const manso = larg((m) => m.gramado > 0.6);
     expect(comum.length).toBeGreaterThan(100);
     expect(manso.length).toBeGreaterThan(20);
-    expect(mediana(comum)).toBeLessThan(1);
+    // LIMITE MUDADO (N6, 2026-12-13): era < 1 (medido ~0,65). O rio no vale
+    // não corta mais canal de encosta 1:1,6 no plano — corre no fundo do
+    // vale e a margem comum é a encosta natural dele: medido 1,15 (P25 ~1,05).
+    // A propriedade (o gramado manso bem mais largo que a margem comum, pela
+    // altura) continua: gramado ~4 u.
+    expect(mediana(comum)).toBeLessThan(1.4);
     expect(mediana(manso)).toBeGreaterThan(mediana(comum) * 2);
   });
 
@@ -151,19 +159,25 @@ describe('N1 — beira pela altura e vegetação como padrão', () => {
   });
 
   it('a grama vai até a água na beira comum e só recua na lama com causa', () => {
-    const area = [80, 160, 64, 48] as const;
-    const perto = pertoDaAguaNaArea(...area, S)!;
-    expect(perto).toBeDefined();
+    // Pela regra: janelas de 32×24 u em volta de pontos de vários rios (era
+    // uma janela fixa em 80,160, que o rio no vale da N6 deixou com pouca beira).
+    const ls = lados();
     const comum: number[] = [], naLama: number[] = [];
-    for (let z = area[1]; z < area[1] + area[3]; z += 0.37) {
-      for (let x = area[0]; x < area[0] + area[2]; x += 0.37) {
-        const b = aguaComBordaEm(x, z, S).borda;
-        if (!(b < -0.3 && b > -1.2)) continue;
-        const m = margemVivaEm(x, z, S, baseJogo);
-        if (m.cascalho > 0.05 || m.barranco > 0.3) continue;
-        const k = perto(x, z);
-        if (m.lama < 0.15) comum.push(k);
-        else if (m.lama > 0.7) naLama.push(k);
+    for (let j = 0; j < 8; j++) {
+      const l = ls[Math.floor(((j + 0.5) / 8) * ls.length)];
+      const area = [Math.floor(l.x - 16), Math.floor(l.z - 12), 32, 24] as const;
+      const perto = pertoDaAguaNaArea(...area, S)!;
+      expect(perto).toBeDefined();
+      for (let z = area[1]; z < area[1] + area[3]; z += 0.37) {
+        for (let x = area[0]; x < area[0] + area[2]; x += 0.37) {
+          const b = aguaComBordaEm(x, z, S).borda;
+          if (!(b < -0.3 && b > -1.2)) continue;
+          const m = margemVivaEm(x, z, S, baseJogo);
+          if (m.cascalho > 0.05 || m.barranco > 0.3) continue;
+          const k = perto(x, z);
+          if (m.lama < 0.15) comum.push(k);
+          else if (m.lama > 0.7) naLama.push(k);
+        }
       }
     }
     const media = (v: number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
@@ -173,7 +187,12 @@ describe('N1 — beira pela altura e vegetação como padrão', () => {
     comum.sort((a, b) => a - b);
     // (Os poucos abaixo ficam na ponta de um banco de cascalho vizinho.)
     expect(comum[Math.floor(comum.length * 0.03)]).toBeGreaterThan(0.5);
-    expect(media(comum)).toBeGreaterThan(0.8);
+    // LIMITE MUDADO (N6, 2026-12-13): era > 0,8. A grama rente à água é
+    // mais curta até o chão passar de `GRAMA_ALTA` (0,14 u) acima dela; sem o
+    // canal cortado, a margem comum leva ~1,15 u para subir isso (era ~0,65,
+    // ver o teste da faixa da cheia), então a 0,3–1,2 u da água a grama é
+    // mais baixa: medido 0,77. Ela continua de pé até a água (o P3 acima).
+    expect(media(comum)).toBeGreaterThan(0.7);
     if (naLama.length > 5) expect(media(naLama)).toBeLessThan(media(comum));
   });
 });

@@ -12,7 +12,8 @@ import {
 } from '../src/sim/mapa/campo';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { pesosHabitat } from '../src/sim/mapa/habitat';
-import { hidroDoRelevo } from '../src/sim/mapa/relevo';
+import { baseJogo, hidroDoRelevo } from '../src/sim/mapa/relevo';
+import { brejoDePassagem } from '../src/sim/mapa/hidrografia';
 import type { Bioma } from '../src/sim/mapa/campo';
 import { type ChunkMapa, gerarChunk, hashChunk, valorComHalo, valorConteudo } from '../src/sim/mapa/chunk';
 import { gerarJanela, gerarJanelaComChunks, indicePesoJanela } from '../src/sim/mapa/janela';
@@ -429,7 +430,7 @@ describe('início do mundo', () => {
 describe('cotas globais do mundo', () => {
   it('2048² passo 24: biomas da G2 nas faixas, sem mar, e um cume de 6+ níveis', () => {
     const c = { oceano: 0, margem: 0, montanha: 0, floresta: 0, planicie: 0, pantano: 0 };
-    let amostras = 0;
+    let amostras = 0, brejos = 0;
     let maiorNivel = 0;
     let menorNivel = Infinity;
     for (let z = -1024; z < 1024; z += 24) {
@@ -437,6 +438,7 @@ describe('cotas globais do mundo', () => {
         const h = elevacao(x, z);
         const bioma = rotuloBioma(pesosHabitat(x, z, h), h);
         c[bioma]++;
+        if (bioma === 'pantano' && brejoDePassagem(x, z, SEMENTE_MUNDO, baseJogo) > 0.05) brejos++;
         amostras++;
         const nivel = nivelDeJogo(h);
         maiorNivel = Math.max(maiorNivel, nivel);
@@ -461,7 +463,13 @@ describe('cotas globais do mundo', () => {
     expect(fracao('margem')).toBeGreaterThanOrEqual(0.01);
     expect(fracao('margem')).toBeLessThanOrEqual(0.08);
     expect(fracao('pantano')).toBeGreaterThan(0);
-    expect(fracao('pantano')).toBeLessThanOrEqual(0.03);
+    // O pântano do terminal continua um anel (≤ 3%). Desde a N6 o brejo das
+    // baixadas de passagem e da planície aluvial (decisão do operador,
+    // 2026-12-13: mais lagoas e brejos) também é bioma pântano: medido 5,7%
+    // do mundo (pântano total 6,6%). Limite próprio para ele, sem afrouxar o
+    // do anel: o brejo de passagem fica abaixo de 8%.
+    expect((c.pantano - brejos) / amostras).toBeLessThanOrEqual(0.03);
+    expect(brejos / amostras).toBeLessThanOrEqual(0.08);
     expect(menorNivel).toBeGreaterThanOrEqual(1);
     expect(maiorNivel).toBeGreaterThanOrEqual(6);
     expect(maiorNivel - menorNivel).toBeGreaterThanOrEqual(4);

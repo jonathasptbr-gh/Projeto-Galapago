@@ -98,29 +98,38 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
   });
 
   it('pesos do jogo: o vértice do centro da célula é o peso da célula (água = fundo)', () => {
-    const cx = ORIGEM[0] / 16 + 2;
-    const cz = ORIGEM[1] / 16 + 2;
-    const c = gerarChunkRelevo(cx, cz, SEMENTE, 'jogo');
-    const regiao = regiaoDosPesos(cx, cz, SEMENTE);
-    const n = regiao.largura * regiao.altura;
-    let mares = 0;
-    for (let k = 0; k < 16; k++) {
-      for (let j = 0; j < 16; j++) {
-        const v = (2 * k + 1) * 33 + (2 * j + 1);
-        const bytes = [...c.pesos.slice(v * 4, v * 4 + 4)];
-        expect(bytes.reduce((a, b) => a + b)).toBe(255);
-        const ri = (k + 1) * regiao.largura + (j + 1);
-        if (regiao.biomas[k + 1][j + 1] === 'oceano') {
-          mares++;
-          expect(bytes).toEqual([255, 0, 0, 0]);
-          continue;
-        }
-        for (let p = 0; p < 4; p++) {
-          expect(bytes[p] / 255).toBeCloseTo(regiao.pesos[p * n + ri], 1);
+    // Pela regra, não por um chunk: varre uma faixa de chunks em volta da
+    // origem (água e terra). A célula de água fixa é fundo (`pesosJogo`:
+    // 0,75 do material 0 + 1/4 do bioma seco em volta) — o `[255, 0, 0, 0]`
+    // de antes nunca era exercitado: até a N6 o chunk testado não tinha água.
+    let mares = 0, terras = 0;
+    for (let dc = 0; dc < 6; dc++) {
+      const cx = ORIGEM[0] / 16 + 2 + dc;
+      const cz = ORIGEM[1] / 16 + 2;
+      const c = gerarChunkRelevo(cx, cz, SEMENTE, 'jogo');
+      const regiao = regiaoDosPesos(cx, cz, SEMENTE);
+      const n = regiao.largura * regiao.altura;
+      for (let k = 0; k < 16; k++) {
+        for (let j = 0; j < 16; j++) {
+          const v = (2 * k + 1) * 33 + (2 * j + 1);
+          const bytes = [...c.pesos.slice(v * 4, v * 4 + 4)];
+          expect(bytes.reduce((a, b) => a + b)).toBe(255);
+          const ri = (k + 1) * regiao.largura + (j + 1);
+          if (regiao.biomas[k + 1][j + 1] === 'oceano') {
+            mares++;
+            // Água = fundo: o material 0 domina com pelo menos os 3/4 da regra.
+            expect(bytes[0] / 255).toBeGreaterThanOrEqual(0.74);
+            continue;
+          }
+          terras++;
+          for (let p = 0; p < 4; p++) {
+            expect(bytes[p] / 255).toBeCloseTo(regiao.pesos[p * n + ri], 1);
+          }
         }
       }
     }
-    expect(mares).toBeGreaterThanOrEqual(0);
+    expect(terras).toBeGreaterThan(256);
+    expect(mares).toBeGreaterThan(0);
   });
 
   it('G1: chão médio em toda a grade, cada lago e rio com nível próprio', () => {

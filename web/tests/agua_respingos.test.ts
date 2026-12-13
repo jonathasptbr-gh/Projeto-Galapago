@@ -17,8 +17,21 @@ function passo(p: RespingosAgua, t = 0, x = 0) {
 
 describe('A5d — nível no contato e máscara da lâmina desenhada', () => {
   it('aceita água analítica na borda mesmo quando o centro da célula é seco', () => {
-    // A8 (margem irregular): o ponto de borda mudou de (106, −177,5) para cá.
-    const x = 125, z = -168.5, semente = 42;
+    // Pela regra (o ponto fixo mudou a cada etapa da água: A8, N6): procura
+    // na beira dos rios um ponto com água analítica funda e o centro da
+    // célula seco.
+    const semente = 42;
+    let x = Number.NaN, z = Number.NaN;
+    busca: for (let gz = -240; gz < 240; gz += 1.25) {
+      for (let gx = -240; gx < 240; gx += 1.25) {
+        const f = aguaFixaEm(gx, gz, semente);
+        if (!f || f.tipo !== 'rio') continue;
+        if (aguaFixaEm(Math.floor(gx) + 0.5, Math.floor(gz) + 0.5, semente)) continue;
+        if (f.nivel - alturaProcedural(gx, gz, semente, 'jogo') <= 0.2) continue;
+        x = gx; z = gz;
+        break busca;
+      }
+    }
     const fixa = aguaFixaEm(x, z, semente)!;
     const leito = alturaProcedural(x, z, semente, 'jogo');
     expect(fixa).not.toBeNull();

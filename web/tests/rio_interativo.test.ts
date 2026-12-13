@@ -68,9 +68,28 @@ function trechoDeRio(mapa: MapaGerado, trechoSimples = false, aceita?: (x: numbe
   throw new Error('janela sem rio');
 }
 
-function janela() {
+function janela(dx = 0, dz = 0) {
   const [ox, oz] = origemDoSelo(S);
-  return gerarJanela(ox, oz, S);
+  return gerarJanela(ox + dx, oz + dz, S);
+}
+
+/**
+ * Princípio procedural: o caso (trecho só de rio, com declive, com costura…)
+ * é procurado pela regra em várias janelas em volta do selo, não numa
+ * janela fixa — desde a N6 o rio do início passa por uma planície com
+ * lagoas e o trecho simples pode estar em outra janela.
+ */
+const JANELAS = [[0, 0], [48, 0], [-48, 0], [0, 48], [0, -48], [48, 48], [-48, -48], [48, -48], [-48, 48]] as const;
+function trechoNaRegra(trechoSimples: boolean, aceita: (mapa: MapaGerado) => (x: number, z: number) => boolean) {
+  for (const [dx, dz] of JANELAS) {
+    const mapa = janela(dx, dz);
+    try {
+      return { dx, dz, mapa, ...trechoDeRio(mapa, trechoSimples, aceita(mapa)) };
+    } catch {
+      // sem o caso nesta janela: a próxima
+    }
+  }
+  throw new Error('nenhuma janela com o trecho');
 }
 
 const mundo = (m: MapaGerado, c: { x: number; y: number }) => [m.origem[0] + c.x + 0.5, m.origem[1] + c.y + 0.5] as const;
@@ -139,17 +158,16 @@ describe('rio interativo — o trecho em volta do selo é água da grade', () =>
   });
 
   it('aterro no leito represa: o trecho abaixo dele perde água', () => {
-    const mapa = janela();
     // A7b: o trecho solto é o aterro + 1,5 célula; num rio quase plano a água
     // logo abaixo dele não tem nível mais baixo para comparar: um com declive.
-    const { rio, nivel } = trechoDeRio(mapa, true, (x, z) =>
+    const { mapa, rio, nivel, dx, dz } = trechoNaRegra(true, (mapa) => (x, z) =>
       (aguaFixaEm(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, S)?.declive ?? 0) > 0.01);
     const [wx, wz] = mundo(mapa, rio);
     // Mesmo trecho solto: chão quase intacto (selo desprezível) × aterro.
     // Um aterro largo (raio 5): o selo de teste T6 (raio 3) cobre só o miolo
     // do leito, e a água contorna pela beira dele.
     const comparar = (altura: number) => {
-      const m = janela();
+      const m = janela(dx, dz);
       aplicarEdicoes(m.relevo!, [{ x: wx, z: wz, raio: 5, altura }]);
       const a = campoAguaDaJanela(m, aguaJson);
       rodar(a, 40);
@@ -204,9 +222,8 @@ describe('rio interativo — o trecho em volta do selo é água da grade', () =>
   });
 
   it('as lâminas fixa e editável compartilham nível e cobertura na costura', () => {
-    const mapa = janela();
     // Um trecho cujo chunk ainda tem lâmina fixa fora do selo (há costura).
-    const { rio } = trechoDeRio(mapa, true, (x, z) => {
+    const { mapa, rio } = trechoNaRegra(true, (mapa) => (x, z) => {
       const [ax, az] = mundo(mapa, { x, y: z });
       const s = { x: ax, z: az, ...SELO_RELEVO.cratera };
       const { cx, cz } = chunkDeCelula(Math.floor(ax), Math.floor(az));

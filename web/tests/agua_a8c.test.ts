@@ -41,8 +41,12 @@ describe('água A8c — nível rente e barrancos', () => {
   });
 
   it('barrancos acima do pulo são ocasionais e não prendem o lobo num trecho longo', () => {
+    // Pela regra, em várias sementes (N6: sem canal cortado no plano, a
+    // semente 42 sozinha ficou com ~0,5% de paredes; o corte fundo é a
+    // garganta da serra, mais na 7). Na garganta (N6, gancho da R5) a parede
+    // dos dois lados é de propósito: o canal fechado conta só fora dela.
     let lados = 0, paredes = 0, maiorPreso = 0;
-    for (const [gx, gz] of [[0, 0], [1, 0], [0, 1], [-1, 0]]) {
+    for (const S of [42, 7, 3, 11]) for (const [gx, gz] of [[0, 0], [1, 0], [0, 1], [-1, 0]]) {
       for (const r of descreverBacia(gx, gz, S, baseJogo).rios) {
         const nf = r.fino.length / 2 - 1;
         let preso = 0;
@@ -64,12 +68,15 @@ describe('água A8c — nível rente e barrancos', () => {
             // Acima do pulo (0,8 u) a parede não se transpõe.
             if (sobe > 0.8) { paredes++; n++; }
           }
-          preso = n === 2 ? preso + 2 : 0;
+          const garganta = r.garganta[Math.round((i / nf) * (r.garganta.length - 1))] > 0.5;
+          preso = n === 2 && !garganta ? preso + 2 : 0;
           maiorPreso = Math.max(maiorPreso, preso);
         }
       }
     }
-    // Medido na semente 42: ~4,5% dos lados, nenhum canal fechado além de ~10 u.
+    // Medido na semente 42 antes da N6: ~4,5% dos lados, nenhum canal fechado
+    // além de ~10 u. Depois (6 bacias): 0,5% (42), 2,8% (7), 1,3% (3), 0,2%
+    // (11); fora da garganta, nenhum canal fechado.
     expect(paredes / lados).toBeGreaterThan(0.01);
     expect(paredes / lados).toBeLessThan(0.1);
     expect(maiorPreso).toBeLessThan(16);

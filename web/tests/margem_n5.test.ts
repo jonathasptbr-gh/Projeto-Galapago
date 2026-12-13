@@ -45,6 +45,30 @@ const ponta = (l: LagoaArco, lado: number): [number, number] => {
 const apice = (l: LagoaArco): [number, number] => [l.cx + l.raio * Math.cos(l.rumo), l.cz + l.raio * Math.sin(l.rumo)];
 
 describe('N5 — planície: dique e lagoas', () => {
+  it('a várzea tem lagoas em várias sementes, poucas ligadas e algum crescente', () => {
+    // Pela regra: 5 sementes, 9 bacias cada. Medido depois da N6: 3, 9, 5,
+    // 10 e 3 lagoas (42, 7, 3, 11, 99); antes da N6, 7 na 42 e 7 na 7.
+    let total = 0, ligadas = 0, crescentes = 0, comLagoa = 0;
+    for (const s of [42, 7, 3, 11, 99]) {
+      let aqui = 0;
+      for (const [gx, gz] of BACIAS) {
+        for (const r of descreverBacia(gx, gz, s, baseJogo).rios) {
+          for (const l of lagoasDaVarzea(r, s, baseJogo)) {
+            aqui++;
+            if (l.ligada) ligadas++;
+            if (l.meioAngulo > 0.5) crescentes++;
+          }
+        }
+      }
+      total += aqui;
+      if (aqui > 0) comLagoa++;
+    }
+    expect(comLagoa).toBe(5);
+    expect(total).toBeGreaterThan(20);
+    expect(ligadas / total).toBeLessThan(0.6);
+    expect(crescentes).toBeGreaterThan(0);
+  });
+
   for (const s of SEMENTES) {
     const todos = lados(s);
     const comVarzea = todos.filter((l) =>
@@ -119,10 +143,12 @@ describe('N5 — planície: dique e lagoas', () => {
           }
         }
       }
-      // Medido: 7 lagoas nas 9 bacias nas duas sementes; ligadas 0 (42) e 3 (7).
-      expect(total).toBeGreaterThan(4);
-      expect(ligadas / total).toBeLessThan(0.6);
-      if (s === 42) expect(crescentes).toBeGreaterThan(0);
+      // A contagem (quantas, ligadas, crescentes) é medida em várias
+      // sementes no teste abaixo: com o rio no vale (N6) o traçado muda e a
+      // várzea de uma semente pode ter poucas (medido: 3 na 42, 9 na 7).
+      expect(total).toBeGreaterThan(0);
+      expect(ligadas).toBeLessThanOrEqual(total);
+      expect(crescentes).toBeLessThanOrEqual(total);
     });
 
     it(`semente ${s}: o banhado dos lagos tem lagoas deitadas ao longo da beira, não dedos rumo ao centro`, () => {
