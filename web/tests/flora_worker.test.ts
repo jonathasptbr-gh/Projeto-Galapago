@@ -23,6 +23,7 @@ import { DENSIDADE_SUB_BOSQUE_JOGO, buffersDePreparo, chunksDaJanela, prepararJa
 import { relevoDoChunkNaJanela } from '../src/sim/mapa/margem_chunk';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
+import { comporInclinado } from '../src/sim/flora_plano';
 import { obstaculosNaAgua } from '../src/sim/agua_fluidez';
 import type { EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 
@@ -73,6 +74,14 @@ function esperadoPeloThree(plano: PlanoFlora): Map<string, { m: Float32Array; c:
     const m = new Float32Array(lista.length * 16);
     const c = new Float32Array(lista.length * 3);
     lista.forEach((it, i) => {
+      // R6/R6b: a árvore inclinada para a água (a mata ciliar põe árvores
+      // nestes chunks) usa a forma fechada, conferida contra a geometria em
+      // `margem_r6`; o resto continua contra o `compose` do three.
+      if (it.inclina) {
+        comporInclinado(m, i, it.x, it.y, it.z, it.giro, it.inclina[0], it.inclina[1], it.inclina[2], ...it.escala);
+        cor.setScalar(it.cor).toArray(c, i * 3);
+        return;
+      }
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), it.giro);
       matriz.compose(new THREE.Vector3(it.x, it.y, it.z), q, new THREE.Vector3(...it.escala));
       matriz.toArray(m, i * 16);

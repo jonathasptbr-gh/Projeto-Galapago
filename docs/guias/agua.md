@@ -1912,3 +1912,74 @@ verificado: no aparelho, se a lâmina ainda corta algo na cheia forte ou na
 chuva (o viés cobre até ~7–15 cm conforme o ângulo); se o viés deixa o
 cartão que boia aparecer na frente de uma haste ou pata muito perto dele;
 se a colônia de nenúfar ficou rala demais para o gosto do operador.
+
+## Mata ciliar, arbustos vazados e o lote L3 (R6b)
+
+Fecha a beira de mata pedida depois da [R6](#beira-de-mata-e-resto-da-f3-r6)
+([conceito](../conceito/agua.md#beira-de-mata-arbustos-flutuantes-e-mata-ciliar-observação-2026-12-13))
+e os bugs B5 e B6 do operador (2026-12-13). A densidade do que boia (lote L2)
+não mudou.
+
+- **Mata ciliar** ([vegetacao](../../web/src/sim/mapa/vegetacao.ts),
+  `chanceCiliar`): a célula com terra numa faixa estreita junto de rios e
+  lagos — de `CILIAR_DE` 1,1 a `CILIAR_ATE` 3,8 u da linha d'água, medido na
+  posição da árvore (`aguaComBordaEm`) — ganha uma segunda chance de árvore,
+  `CILIAR_DENSIDADE` 0,5 × o fator do bioma (banhado 0,25, serra 0,35), num
+  sorteio próprio: as árvores de antes não mudam, e a faixa só entra onde a
+  árvore do bioma não sairia nem com a densidade cheia (a mata reduzida do
+  jogo continua subconjunto da padrão). Só **arvoreta**, também no perfil
+  F1: espécie ou variante nova no chunk é grupo de instância novo (draw call,
+  e outro na sombra) — com um quarto de mata a captura do campo ganhava ~40
+  draw calls; com espécie F1 sorteada, +20 grupos por janela. A árvore da
+  faixa pende para a água como as outras (R6). Não foi preciso a versão
+  simplificada à distância.
+- **Arbustos vazados** ([beira_plantas](../../web/src/sim/mapa/beira_plantas.ts),
+  `cartoesDaBeira`; [grama_textura](../../web/src/grama_textura.ts)): cada
+  moita tem 5–7 painéis em pé de 0,8–1,1 u (eram 1–2 de 1,15–1,55), o miolo
+  e os outros com o CENTRO num anel de `ARBUSTO_ANEL` 0,22–0,48 u (um por
+  setor) e giros sorteados, os de fora a 70–90% da altura; duas copas
+  deitadas (o miolo a 70% da altura e uma deslocada a 50%). A arte das
+  colunas 6 e 7 virou 11–14 cachos de folhas miúdas com vãos entre eles:
+  a copa cobre ~55% do contorno (era 95–99%), a luz passa e o painel de
+  trás aparece; as flores só nascem sobre folha. Ficou decente na captura,
+  sem o modelo 3D.
+- **Plantas finas mais grossas** (pedido do operador): as hastes do junco
+  têm `JUNCO_HASTE` 6,5–8 px na base e `JUNCO_PONTA` 2,6 px na ponta (eram
+  3,6–5 e 1,1; o traço médio foi de ~3 para ~5,6 px), em 10–12 hastes por
+  cartão (eram 13–16); as folhas, hastes e brácteas da ciperácea engrossaram
+  na mesma proporção.
+- **B5 — junco só com água**: na terra o junco (e a taboa) só nasce na
+  borda, até `JUNCO_TERRA` 0,35 u da linha d'água e até
+  `JUNCO_TERRA_ALTURA` 0,12 u acima do nível; atrás é ciperácea. O molho da
+  terra abre num raio menor (`MOLHO_RAIO_JUNCO_TERRA` 0,28 u): nenhum cartão
+  passa de ~0,7 u da água (semente 42, três recortes: o mais longe a
+  0,64 u). Antes o junco ia até 1,6 u terra adentro.
+- **B6 — o que boia sem reflexo**: o cartão que boia (nenúfar, agrião,
+  folhas; não a copa do arbusto) grava no alfa da cena `ALFA_BOIA`, a mesma
+  marca do leito ([grama_view](../../web/src/grama_view.ts),
+  `comBoiaSobreALamina`). O reflexo por tela (A3) só aceita acerto com alfa
+  > 0,5, então o raio passa por ele. A refração o trata como leito.
+
+Custo medido (`prepararJanela`, semente 42, perfil F1, resumo da flora com
+as copas do estilo, como no jogo): a janela da mata (96,144) 357 mil → 382
+mil triângulos da flora e 378 → 388 grupos; o campo (144,80) 143 → 157 mil e
+241 → 249; o rio (128,112) 294 → 308 mil e 341 → 351. Cartões da beira da
+janela da mata 2 574 → 2 403 (menos junco na terra, mais painéis no arbusto).
+Nas capturas (build local): o campo do `--lobo 184,122` 758 → 777 mil
+triângulos e 201 → 219 draw calls; a mata do `--lobo 131,190` 557 → 580 mil
+e 284 → 311.
+
+Testes: `margem_l3.test.ts` (B5: nenhum junco em terra firme, molho dentro
+da borda; B6: a marca no alfa; arbusto com 5–7 painéis no anel e duas
+copas; atlas com o traço do junco > 4,5 px e a copa vazada; a chance da mata
+ciliar só na faixa, nenhuma árvore na água). `margem_l2` conta a
+sobreposição só no juncal da água; `margem_r6` com as duas copas e o custo
+novo; `flora_worker` confere a árvore inclinada pela forma fechada.
+
+Capturas por software (semente 42) antes/depois: `--lobo 184,122 --zoom 0.6`
+(o junco sai da faixa larga de terra e fica rente ao riacho, hastes que
+leem; as moitas com vãos; arvoretas pendendo sobre o riacho),
+`--lobo 131,190 --zoom 0.6` (troncos da mata ciliar dos dois lados do rio).
+Não verificado: o FPS no aparelho; o reflexo sem o que boia na tela real
+(a captura do lago não mostra o detalhe); se a mata ciliar fechou o bastante
+para o gosto do operador ou tapa o rio demais vista de cima.

@@ -69,4 +69,6 @@ Beira de mata (R6): a árvore a até 3 u da água pende 8–24° para ela
 (`ItemFlora.inclina`, `comporInclinado`), com raízes do R2 na frente quando a
 beira é parede, e o tronco caído do asset deita da curva de fora para dentro
 do rio; o agrião, as folhas boiando e os arbustos do campo são cartões da
-grama ([guia da água](agua.md#beira-de-mata-e-resto-da-f3-r6)).
+grama ([guia da água](agua.md#beira-de-mata-e-resto-da-f3-r6)). Mata ciliar
+(R6b): uma faixa de arvoretas de 1,1 a 3,8 u da água, num sorteio próprio
+(`chanceCiliar` em `vegetacao.ts`; [guia da água](agua.md#mata-ciliar-arbustos-vazados-e-o-lote-l3-r6b)).
