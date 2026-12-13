@@ -29,7 +29,6 @@ mexe só na linha do próprio item.
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | N6 (em andamento) | R5 | outra frente em `água`/hidrografia |
 | Beira e flora | R6b + lote L3 (em andamento) | T1 → item 2 → item 3 | outra frente em flora ou na camada da beira |
-| Água: chuva e poças | lote L1 (em andamento) | — | outra frente na simulação das poças |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
 ---
@@ -46,8 +45,7 @@ passa na frente de qualquer item.
 | B5 | junco aparece fora d'água, na terra firme (fora da água e da lama); ele precisa de água: só dentro d'água ou na borda | junco (N3b/L2) | L3 | aberto |
 | B6 | plantas rasas que boiam mostram reflexo; rentes à superfície não há espaço para reflexo — remover | nenúfar, agrião, folhas (reflexo da água) | L3 | aberto |
 
-**Lotes:** **L1** — poças da chuva (simulação e desenho da água que acumula).
-**L3** — plantas da beira (posição do junco e reflexo do que boia); vai na
+**Lotes:** **L3** — plantas da beira (posição do junco e reflexo do que boia); vai na
 mesma sessão da R6b, que mexe no mesmo sistema.
 
 ---
