@@ -800,7 +800,14 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     float linha = 1.0 - smoothstep(0.05, 0.12 + 0.04 * nBeira, dMargem);
     float vaivem = 0.24 + 0.05 * sin(uAguaTempo * 0.9 + nBeira * 5.0);
     float marolaBeira = exp(-pow((dMargem - vaivem) / 0.035, 2.0)) * 0.3;
-    aguaEspumaLinha = clamp(linha + marolaBeira, 0.0, 1.0) * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);
+    // A8b: o friso claro da beira só onde a correnteza bate (rio rápido, em
+    // trechos) ou a água vira branca; no remanso, no lago e na poça sobra
+    // um brilho fraco — o friso uniforme é o que dava cara de canal.
+    float manchaBeira = smoothstep(0.35, 0.7, aguaRuido(vAguaXZ * 0.21 + vec2(5.3, 1.7)));
+    float frisoVivo = clamp(smoothstep(0.55, 1.15, vFluxoAgua.z) * (0.35 + 0.65 * manchaBeira) +
+      vFluxoAgua.w, 0.0, 1.0);
+    float friso = mix(0.1, 1.0, frisoVivo);
+    aguaEspumaLinha = clamp(linha + marolaBeira, 0.0, 1.0) * friso * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);
     // Fluidez (A5): o que a água carrega ou o que bate nela vira espuma fosca,
     // como a da beira (sem reflexo nem brilho por cima).
     {

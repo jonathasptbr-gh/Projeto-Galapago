@@ -26,6 +26,8 @@ import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 import type { CampoNiveis } from '../niveis';
 import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
+import { aguaComBordaEm, aguaPodeTocarArea } from './relevo';
+import { ruidoValor } from './ruido';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import { fundoDeCratera, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
@@ -34,6 +36,53 @@ export const MARGEM_GRAMA_CHUNK = 4;
 
 /** Altura do plantio do jogo (a mesma de `preparo.Y_NIVEL_1_JOGO`). */
 const Y_NIVEL_1 = NIVEL_CHAO * ALTURA_NIVEL;
+
+/**
+ * Margem viva (A8b): onde a grama começa a encolher e onde fica inteira, em
+ * unidades de distância REAL à linha d'água (o contorno analítico de
+ * `aguaComBordaEm`). O ruído largo desencontra a faixa (lama em manchas).
+ */
+const GRAMA_BEIRA: readonly [number, number] = [0.3, 1.8];
+const S_GRAMA_BEIRA = 71023;
+
+/**
+ * Fator 0..1 da grama pela distância à água na área (`undefined` sem água
+ * perto): o contorno é amostrado numa grade de 1 u e interpolado.
+ */
+export function pertoDaAguaNaArea(
+  x0: number,
+  z0: number,
+  largura: number,
+  altura: number,
+  semente: number,
+): ((x: number, z: number) => number) | undefined {
+  if (!aguaPodeTocarArea(x0, z0, largura, altura, semente)) return undefined;
+  const nx = Math.ceil(largura) + 1;
+  const nz = Math.ceil(altura) + 1;
+  const dist = new Float32Array(nx * nz);
+  let algum = false;
+  for (let z = 0; z < nz; z++) {
+    for (let x = 0; x < nx; x++) {
+      const b = aguaComBordaEm(x0 + x, z0 + z, semente).borda;
+      dist[z * nx + x] = Number.isFinite(b) ? Math.min(8, -b) : 8;
+      if (dist[z * nx + x] < GRAMA_BEIRA[1] + 1) algum = true;
+    }
+  }
+  if (!algum) return undefined;
+  const [a, b] = GRAMA_BEIRA;
+  return (x, z) => {
+    const fx = Math.min(nx - 1.001, Math.max(0, x - x0));
+    const fz = Math.min(nz - 1.001, Math.max(0, z - z0));
+    const ix = Math.floor(fx), iz = Math.floor(fz);
+    const u = fx - ix, v = fz - iz;
+    const i = iz * nx + ix;
+    const d =
+      (dist[i] * (1 - u) + dist[i + 1] * u) * (1 - v) + (dist[i + nx] * (1 - u) + dist[i + nx + 1] * u) * v;
+    if (d >= b + 0.5) return 1;
+    const t = Math.min(1, Math.max(0, (d + (ruidoValor(x / 1.7, z / 1.7, S_GRAMA_BEIRA + semente) - 0.5) * 0.9 - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+}
 
 /** Um chunk e o seu lote. */
 export interface GramaChunk {
@@ -96,6 +145,7 @@ export function gramaDosChunks(
   const lote = instanciarGrama(campos, superficieJson, {
     semTeto: true,
     alturaChao: (x, z) => alturaChaoGrampeada(campoRelevo, x, z),
+    pertoDaAgua: pertoDaAguaNaArea(regiao.origem[0], regiao.origem[1], regiao.largura, regiao.altura, semente),
   });
   // Fundo de cratera não tem grama: o campo editado carrega as crateras.
   // Só as que tocam os chunks pedidos (o teste roda por instância).

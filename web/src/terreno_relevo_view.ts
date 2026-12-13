@@ -25,7 +25,7 @@ import * as THREE from 'three';
 import { indiceNivel } from './sim/niveis';
 import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { MARGEM_MAX } from './sim/agua_margem';
-import { laminaDoCampo, margemDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
+import { laminaDoCampo, margemDoCampo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { corDoTopo, coresDe } from './world_gen';
 
 /**
@@ -49,8 +49,21 @@ export function margemDoChunk(c: ChunkRelevo): Float32Array | null {
  * vale se ela veio do mesmo relevo (mesma janela e mesmos selos): quem chama
  * confere isso.
  */
-export function semearMargemDoChunk(c: ChunkRelevo, margem: Float32Array | null): void {
+export function semearMargemDoChunk(c: ChunkRelevo, margem: Float32Array | null, viva?: Float32Array | null): void {
   MARGENS.set(c, margem);
+  if (viva !== undefined) VIVAS.set(c, viva);
+}
+
+/**
+ * Margem viva (A8b) nos vértices do chunk: pares (curva, nascente) de
+ * `sim/mapa/margem_chunk.vivaDoCampo`, memorizados como a margem.
+ */
+const VIVAS = new WeakMap<ChunkRelevo, Float32Array | null>();
+export function vivaDoChunk(c: ChunkRelevo): Float32Array | null {
+  if (VIVAS.has(c)) return VIVAS.get(c) ?? null;
+  const res = vivaDoCampo(c, margemDoChunk(c));
+  VIVAS.set(c, res);
+  return res;
 }
 
 /**
@@ -144,6 +157,9 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   const beira = new Float32Array(total);
   if (margem) for (let i = 0; i < total; i++) beira[i] = Math.min(2, Math.max(0, 1 + margem[i] / MARGEM_MAX));
   geo.setAttribute('beiraAgua', new THREE.BufferAttribute(beira, 1));
+  // Margem viva (A8b): lado da curva (praia/barranco) e perto da nascente.
+  const viva = margem ? vivaDoChunk(c) : null;
+  geo.setAttribute('margemViva', new THREE.BufferAttribute(viva ?? new Float32Array(total * 2), 2));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
@@ -166,13 +182,16 @@ export function malhaTerrenoRelevo(c: ChunkRelevo, material: THREE.Material): TH
 
 const VERTICE_DECL = `attribute vec4 pesosBioma;
 attribute float beiraAgua;
+attribute vec2 margemViva;
 varying vec4 vPesosBioma;
 varying float vBeiraAgua;
+varying vec2 vMargemViva;
 `;
 
 const VERTICE_CODIGO = `#include <begin_vertex>
       vPesosBioma = pesosBioma;
       vBeiraAgua = beiraAgua;
+      vMargemViva = margemViva;
 `;
 
 const FRAGMENTO_DECL = `uniform vec3 uBiomaA[4];
@@ -185,8 +204,12 @@ uniform vec3 uTerraMolhada;
 uniform float uTerraMolhadaLargura;
 uniform vec3 uLeito;
 uniform vec3 uLeitoLimo;
+uniform vec3 uPraia;
+uniform vec3 uBarranco;
+uniform vec3 uMusgo;
 varying vec4 vPesosBioma;
 varying float vBeiraAgua;
+varying vec2 vMargemViva;
 `;
 
 /**
@@ -203,7 +226,12 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // Rocha pela encosta: a normal suave do chão (a do vértice) decide;
         // uRochaNormalY = (cos do ângulo cheio, cos do ângulo de início).
         float rochaEncosta = 1.0 - smoothstep(uRochaNormalY.x, uRochaNormalY.y, normalize(vChaoNormal).y);
-        pesoBase.y = max(pesoBase.y, rochaEncosta);
+        // A8b: o flanco do leito, rente à água, é barranco de terra, não
+        // rocha cinza (a grama que some na beira deixava ver a rocha pálida).
+        float beiraTerra = step(0.001, vBeiraAgua) *
+          (1.0 - smoothstep(1.3, 1.95, (1.0 - min(vBeiraAgua, 1.0)) * ${MARGEM_MAX.toFixed(1)}));
+        float encostaBeira = rochaEncosta * beiraTerra;
+        pesoBase.y = max(pesoBase.y, rochaEncosta * (1.0 - beiraTerra));
         pesoBase /= max(dot(pesoBase, vec4(1.0)), 1e-4);
         float rb1 = texture2D(tDetalhe, vChaoXZ * uBordaEscala.x).r;
         float rb2 = texture2D(tDetalhe, vChaoXZ * uBordaEscala.y + vec2(0.37, 0.71)).r;
@@ -221,25 +249,54 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // Terra molhada (água A1): pela distância real à linha d'água, não pela
         // célula — some a franja de chão nu em degraus. Sob a água, leito escuro.
         float distTerra = (1.0 - min(vBeiraAgua, 1.0)) * ${MARGEM_MAX.toFixed(1)};
-        float molhadoBeira = 1.0 - smoothstep(0.12, uTerraMolhadaLargura,
-          distTerra + (rb1 - 0.5) * 0.55);
+        float naBeira = step(0.001, vBeiraAgua);
+        float seixo = texture2D(tDetalhe, vChaoXZ * 0.37 + vec2(0.29, 0.61)).r;
+        // Margem viva (A8b): praia na curva de dentro, barranco na de fora,
+        // musgo em volta da nascente (\`sim/mapa/hidrografia.MargemViva\`).
+        float praia = smoothstep(0.1, 0.7, vMargemViva.x);
+        float barranco = smoothstep(0.1, 0.7, -vMargemViva.x);
+        float nascente = smoothstep(0.02, 0.6, vMargemViva.y);
+        // Lama em manchas: a largura da terra molhada varia com um ruído largo
+        // (0,3 a 1,55 vez a largura de base), estreita no barranco.
+        float mancha = texture2D(tDetalhe, vChaoXZ * 0.033 + vec2(0.71, 0.13)).r;
+        float largLama = uTerraMolhadaLargura * mix(0.3, 1.55, smoothstep(0.3, 0.7, mancha));
+        largLama = max(0.3, largLama * mix(1.0, 0.5, barranco));
+        // Borda da lama nítida e recortada (a grama que some aos poucos deixa
+        // ver o chão: um degradê largo aqui lia como borrão).
+        float molhadoBeira = 1.0 - smoothstep(largLama - 0.2, largLama + 0.04,
+          distTerra + (rb1 - 0.5) * 0.7 + (seixo - 0.5) * 0.25);
         vec3 corMolhada = uTerraMolhada * (0.82 + 0.36 * tomBioma) * luzBioma;
         corMolhada *= mix(1.0, 0.78, 1.0 - smoothstep(0.0, 0.35, distTerra));
-        // Além da terra molhada, o chão nu que a grama deixa (ela para pela
-        // célula) vira verde úmido escuro em vez do verde saturado de base.
-        float umidoVerde = (1.0 - smoothstep(uTerraMolhadaLargura, ${MARGEM_MAX.toFixed(1)} - 0.05,
-          distTerra + (rb2 - 0.5) * 0.4)) * step(0.001, vBeiraAgua);
-        float cinzaBioma = dot(corBioma, vec3(0.299, 0.587, 0.114));
-        corBioma = mix(corBioma, mix(vec3(cinzaBioma), corBioma, 0.7) * 0.72, umidoVerde);
-        corBioma = mix(corBioma, corMolhada, molhadoBeira * step(0.001, vBeiraAgua));
+        // Além da terra molhada, o chão nu sob a grama que some vira verde
+        // úmido escuro em vez do verde saturado de base.
+        float umidoVerde = (1.0 - smoothstep(largLama, ${MARGEM_MAX.toFixed(1)} - 0.05,
+          distTerra + (rb2 - 0.5) * 0.4)) * naBeira;
+        // A8b: verde fechado e úmido (o cinza desbotado aparecia entre os
+        // fios ralos da grama como manchas pálidas).
+        corBioma = mix(corBioma, mix(corBioma * vec3(0.56, 0.62, 0.43), uMusgo * luzBioma * 0.85, 0.22), umidoVerde);
+        corBioma = mix(corBioma, corMolhada, molhadoBeira * naBeira);
+        // Praia: cascalho e areia claros, mais escuros (molhados) rente à água.
+        float largPraia = 0.4 + 1.5 * praia;
+        float naPraia = (1.0 - smoothstep(largPraia * 0.6, largPraia, distTerra + (rb2 - 0.5) * 0.5)) * praia;
+        vec3 corPraia = uPraia * (0.8 + 0.34 * smoothstep(0.3, 0.75, seixo)) * luzBioma;
+        corPraia *= mix(0.72, 1.0, smoothstep(0.05, 0.5, distTerra));
+        corBioma = mix(corBioma, corPraia, naPraia * naBeira);
+        // Barranco: terra exposta e escura, cortada pela correnteza, rente à água.
+        float naBarranco = (1.0 - smoothstep(0.2, 0.65, distTerra + (rb1 - 0.5) * 0.35)) * barranco;
+        vec3 corBarranco = uBarranco * (0.75 + 0.4 * rb2) * luzBioma;
+        corBioma = mix(corBioma, corBarranco, max(naBarranco, encostaBeira * 0.85) * naBeira);
+        // Musgo da nascente: verde fechado sobre a lama em volta do olho d'água.
+        float musgo = nascente * smoothstep(0.35, 0.6, rb1 * 0.5 + seixo * 0.5 + 0.15);
+        corBioma = mix(corBioma, uMusgo * (0.8 + 0.4 * tomBioma) * luzBioma, musgo * naBeira);
         // Leito (água A2): a água cristalina deixa ver o fundo, então sob ela
         // o chão vira cascalho e areia claros com manchas de limo; a cor e o
         // escurecer pela profundidade são da lâmina (absorção), não daqui.
         float dentroAgua = smoothstep(1.02, 1.22, vBeiraAgua + (rb2 - 0.5) * 0.08);
-        float seixo = texture2D(tDetalhe, vChaoXZ * 0.37 + vec2(0.29, 0.61)).r;
         float limo = smoothstep(0.55, 0.72, rb1 * 0.6 + texture2D(tDetalhe, vChaoXZ * 0.09).r * 0.4);
+        limo = max(limo, nascente * 0.8);
         vec3 corLeito = mix(uLeito, uLeitoLimo, limo * 0.35) *
           (0.78 + 0.42 * smoothstep(0.25, 0.75, seixo)) * luzBioma;
+        corLeito = mix(corLeito, uPraia * (0.85 + 0.3 * seixo) * luzBioma, praia * 0.45);
         corBioma = mix(corBioma, corLeito, dentroAgua);
         leitoMarca = mix(1.0, ${ALFA_LEITO.toFixed(2)}, step(0.5, dentroAgua));
         diffuseColor.rgb = corBioma / max(vColor.rgb, vec3(1e-3));
@@ -265,6 +322,10 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     // Leito sob a água (A2): cascalho claro e limo.
     uLeito: { value: new THREE.Color('#9d9c8e') },
     uLeitoLimo: { value: new THREE.Color('#77784f') },
+    // Margem viva (A8b): praia de cascalho, barranco de terra exposta, musgo.
+    uPraia: { value: new THREE.Color('#b3a07a') },
+    uBarranco: { value: new THREE.Color('#5e3f29') },
+    uMusgo: { value: new THREE.Color('#41602a') },
     uRochaNormalY: {
       value: new THREE.Vector2(
         Math.cos((Math.max(...borda.rochaEncosta) * Math.PI) / 180),

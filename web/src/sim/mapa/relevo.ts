@@ -16,9 +16,33 @@
 import cfg from '../../data/relevo.json';
 import { SEMENTE_MUNDO, elevacao, umidade } from './campo';
 import { fbm, smoothstep } from './ruido';
-import { aguaEm, aguaPodeTocar, bocasNaArea, hidroEm, type AguaFixa, type BocaRio, type HidroCelula } from './hidrografia';
+import {
+  aguaEm,
+  aguaPodeTocar,
+  bocasNaArea,
+  decorDaMargem,
+  hidroEm,
+  margemVivaEm,
+  type AguaFixa,
+  type BocaRio,
+  type DecorMargem,
+  type HidroCelula,
+  type MargemViva,
+} from './hidrografia';
 
-export type { AguaFixa, BocaRio, HidroCelula } from './hidrografia';
+export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './hidrografia';
+
+/** Margem viva (A8b) no ponto: lado da curva do rio e perto da nascente. */
+export function margemVivaDoRelevo(x: number, z: number, semente = SEMENTE_MUNDO): MargemViva {
+  if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return { curva: 0, nascente: 0 };
+  return margemVivaEm(x, z, semente, baseJogo);
+}
+
+/** Pedras, seixos e plantas da margem viva (A8b) com centro no retângulo. */
+export function decorDaMargemDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): DecorMargem[] {
+  if (!aguaPodeTocar(x0, z0, x1 - x0, z1 - z0, semente, baseJogo)) return [];
+  return decorDaMargem(x0, z0, x1, z1, semente, baseJogo);
+}
 
 export type PerfilRelevo = keyof typeof cfg.perfis;
 export const RESOLUCAO_RELEVO = cfg.resolucao;

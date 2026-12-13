@@ -144,6 +144,14 @@ const MEIA_LAMINA_MIN = 0.6;
 const S_MARGEM = 13183;
 /** A lâmina do rio ocupa esta fração do raio do leito (`aguaEm`). */
 const AGUA_NO_RAIO = 0.7;
+/**
+ * Olho d'água (A8b, 2026-12-12): a nascente abre num poço redondo de
+ * `RAIO_OLHO` de lâmina (antes a lâmina de ~0,8 u acabava na ponta da linha,
+ * numa tampa do tamanho de uma célula da malha — um corte reto). O fundo fica
+ * `PROF_OLHO` sob o nível da nascente; o nível é o dela, nada mais muda.
+ */
+const RAIO_OLHO = 1.05;
+const PROF_OLHO = 0.1;
 /** A lâmina do lago vai até esta fração do raio (o resto é a margem que sobe). */
 const MARGEM_LAGO = 0.93;
 /**
@@ -712,6 +720,39 @@ function chaoCortado(r: Rio, original: number, p: PontoRio, leito?: number, fato
   return original - corte * k;
 }
 
+/**
+ * Forma do olho d'água (A8b): o raio no ângulo de `(x, z)` em volta da
+ * nascente, em fração de `RAIO_OLHO`. Dois lóbulos suaves (harmônicos 2 e 3,
+ * fase pela posição da nascente) e um pouco mais comprido rio acima: poço de
+ * mina, não círculo de compasso. Ondas longas: sem quina na malha de 0,5 u.
+ */
+function formaDoOlho(r: Rio, x: number, z: number): number {
+  const ox = r.pontos[0], oz = r.pontos[1];
+  const ang = Math.atan2(z - oz, x - ox);
+  const saida = Math.atan2(r.pontos[3] - oz, r.pontos[2] - ox);
+  const f1 = hash2(Math.floor(ox * 8), Math.floor(oz * 8), S_OLHO) * Math.PI * 2;
+  const f2 = hash2(Math.floor(oz * 8), Math.floor(ox * 8), S_OLHO + 1) * Math.PI * 2;
+  const montante = Math.cos(ang - saida - Math.PI);
+  return 0.9 + 0.12 * Math.cos(2 * ang + f1) + 0.08 * Math.cos(3 * ang + f2) + 0.1 * Math.max(0, montante);
+}
+const S_OLHO = 61483;
+
+/**
+ * Chão do olho d'água (A8b) a `d` da nascente: fundo plano `PROF_OLHO` sob o
+ * nível dela até metade do raio do poço, depois sobe em sino até o flanco do
+ * vale (o mesmo `VALE` do leito).
+ */
+function chaoDoOlho(r: Rio, original: number, d: number): number {
+  const corte = original - Math.max(LEITO_MIN, r.niveis[0] - PROF_OLHO);
+  if (corte <= 0) return original;
+  const raio = RAIO_OLHO / AGUA_NO_RAIO;
+  const largura = raio + corte * VALE;
+  if (d >= largura) return original;
+  const nucleo = raio * 0.5;
+  const k = d <= nucleo ? 1 : sino((d - nucleo) / (largura - nucleo));
+  return original - corte * k;
+}
+
 /** Até onde, a partir do eixo do rio principal, o afluente respeita o leito dele. */
 const ALCANCE_CONFLUENCIA = 7;
 
@@ -800,7 +841,14 @@ export function aguaEm(
       const fRio = fDireita + (fEsquerda - fDireita) * t * t * (3 - 2 * t);
       const fator = Math.max(fRio, Math.min(1, MEIA_LAMINA_MIN / (raio0 * AGUA_NO_RAIO)));
       const raio = raio0 * fator;
-      const contorno = raio * AGUA_NO_RAIO - p.distancia;
+      let contorno = raio * AGUA_NO_RAIO - p.distancia;
+      // A8b: o olho d'água da nascente, unido ao fio pelo mesmo máximo suave.
+      const dOlho = Math.hypot(x - rr.pontos[0], z - rr.pontos[1]);
+      if (dOlho < RAIO_OLHO * 4) {
+        const forma = formaDoOlho(rr, x, z);
+        contorno = maxSuave(contorno, RAIO_OLHO * forma - dOlho, 0.6);
+        chao = Math.min(chao, chaoDoOlho(rr, original, dOlho / forma));
+      }
       borda = maxSuave(borda, contorno, UNIAO);
       nivelRio = Math.min(nivelRio, p.nivel + RAMPA_NIVEL * Math.max(0, -contorno));
       if (contorno > bordaPerto) {
@@ -821,6 +869,207 @@ export function aguaEm(
   const fixa = agua ?? rio;
   if (fixa && turvo > 0) fixa.turvo = turvo;
   return { chao, agua: fixa, borda };
+}
+
+// --- margem viva (A8b, 2026-12-12) --------------------------------------------
+
+/**
+ * O que o desenho da margem lê do rio mais perto: de que lado da curva o ponto
+ * está e quão perto da nascente. Só desenho: nível, travessia e hidráulica não
+ * leem isto.
+ */
+export interface MargemViva {
+  /**
+   * +1 na margem de DENTRO da curva (a água é lenta, deposita: praia de
+   * cascalho e areia), −1 na de FORA (a correnteza escava: barranco), 0 no
+   * trecho reto e no lago.
+   */
+  curva: number;
+  /** 1 no olho d'água, caindo a 0 a `ALCANCE_NASCENTE` do centro dele. */
+  nascente: number;
+}
+
+/** Até onde a nascente decora o chão em volta (musgo), a partir do centro do olho. */
+const ALCANCE_NASCENTE = 4.5;
+/** Curvatura (1/u: radiano por unidade de caminho) que já conta como curva cheia. */
+const CURVA_CHEIA = 0.14;
+/** Pontos da linha fina (0,5 u) de cada lado na medida da curvatura (±3 u). */
+const JANELA_CURVA = 6;
+
+/**
+ * Curvatura com sinal da linha fina em volta do ponto `i` (> 0: a linha vira
+ * para a esquerda de quem desce, o lado de `PontoRio.lado` > 0). Mede a virada
+ * entre as cordas de ±`JANELA_CURVA` pontos: o meandro, não a quina da amostra.
+ */
+function curvaturaNoFino(r: Rio, i: number): number {
+  const nf = r.fino.length / 2 - 1;
+  const b = Math.min(nf, Math.max(0, i));
+  const a = Math.max(0, b - JANELA_CURVA), c = Math.min(nf, b + JANELA_CURVA);
+  if (b - a < 2 || c - b < 2) return 0;
+  const ux = r.fino[b * 2] - r.fino[a * 2], uz = r.fino[b * 2 + 1] - r.fino[a * 2 + 1];
+  const vx = r.fino[c * 2] - r.fino[b * 2], vz = r.fino[c * 2 + 1] - r.fino[b * 2 + 1];
+  const lu = Math.hypot(ux, uz), lv = Math.hypot(vx, vz);
+  if (lu < 1e-6 || lv < 1e-6) return 0;
+  const angulo = Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz);
+  return angulo / ((lu + lv) / 2);
+}
+
+/** Lado da curva (−1..1) de quem está do lado `lado` (sinal) do eixo. */
+function curvaDoLado(r: Rio, s: number, lado: number): number {
+  const nf = r.fino.length / 2 - 1;
+  const k = curvaturaNoFino(r, Math.round(s * nf)) / CURVA_CHEIA;
+  // Perto da foz a margem é a boca que abre no destino: sem praia nem barranco.
+  const foz = 1 - Math.min(1, Math.max(0, (s - 0.94) / 0.05));
+  return Math.max(-1, Math.min(1, k)) * Math.sign(lado) * foz;
+}
+
+/** Margem viva no ponto `(x, z)` (ver `MargemViva`). */
+export function margemVivaEm(x: number, z: number, semente: number, base: BaseRelevo): MargemViva {
+  let curva = 0, nascente = 0;
+  let melhor = -Infinity;
+  for (const b of baciasNaArea(x, z, x, z, semente, base)) {
+    // O lago (água parada, margem de enseada) não tem lado de curva.
+    const lago = b.raioLago * MARGEM_LAGO - Math.hypot(x - b.lagoX, z - b.lagoZ);
+    if (lago > melhor) { melhor = lago; curva = 0; }
+    for (const rr of b.rios) {
+      if (!naCaixa(rr.caixa, x, z, x, z)) continue;
+      const dOlho = Math.hypot(x - rr.pontos[0], z - rr.pontos[1]);
+      if (dOlho < ALCANCE_NASCENTE) {
+        const q = Math.max(0, (dOlho - RAIO_OLHO) / (ALCANCE_NASCENTE - RAIO_OLHO));
+        nascente = Math.max(nascente, 1 - q * q * (3 - 2 * q));
+      }
+      const p = pontoNoRio(rr, x, z, MARGEM_MAX_VIVA + raioRio(rr, 1) * 2);
+      const contorno = raioRio(rr, p.s) * AGUA_NO_RAIO - p.distancia;
+      if (contorno > melhor) {
+        melhor = contorno;
+        curva = curvaDoLado(rr, p.s, p.lado);
+      }
+    }
+  }
+  return { curva, nascente };
+}
+
+/** Alcance da margem viva além da beira (u): o chão do desenho só lê até 2 u. */
+const MARGEM_MAX_VIVA = 3;
+
+/** O que a margem viva põe na beira: pedras, seixos e plantas baixas. */
+export interface DecorMargem {
+  tipo: 'rocha' | 'planta' | 'samambaia';
+  x: number;
+  z: number;
+  escala: number;
+  giro: number;
+  /** Quanto a peça afunda abaixo do chão (u): a pedra assenta, não flutua. */
+  afundar: number;
+}
+
+/** Passo, em pontos da linha fina (0,5 u), entre candidatos da beira. */
+const PASSO_DECOR = 3;
+const S_DECOR = 52361;
+
+/**
+ * Pedras, seixos e plantas da margem viva com centro em `[x0, x1) × [z0, z1)`
+ * (A8b). Tudo sai da linha do rio e de hashes de posição de mundo: o mesmo
+ * em qualquer chunk ou janela. Na curva de fora e na correnteza há mais
+ * pedra (a água escava e lava o barranco); na de dentro, seixos miúdos na
+ * praia. A nascente ganha um anel de pedras em volta do olho d'água, plantas
+ * baixas dentro dele e samambaias em volta.
+ */
+export function decorDaMargem(
+  x0: number, z0: number, x1: number, z1: number, semente: number, base: BaseRelevo,
+): DecorMargem[] {
+  const out: DecorMargem[] = [];
+  const dentro = (x: number, z: number): boolean => x >= x0 && x < x1 && z >= z0 && z < z1;
+  const s0 = sal(S_DECOR, semente);
+  // Pedra que cairia longe dentro de outra água (junção) ou de um lago sai.
+  const aceita = (x: number, z: number, max: number): boolean => aguaEm(x, z, semente, base).borda < max;
+  const folga = 4;
+  for (const b of baciasNaArea(x0 - folga, z0 - folga, x1 + folga, z1 + folga, semente, base)) {
+    for (const rr of b.rios) {
+      if (!naCaixa(rr.caixa, x0 - folga, z0 - folga, x1 + folga, z1 + folga)) continue;
+      const nf = rr.fino.length / 2 - 1;
+      const n = rr.niveis.length - 1;
+      const ox = rr.pontos[0], oz = rr.pontos[1];
+      // Olho d'água: anel de pedras (sem fechar a saída do fio), plantas
+      // baixas dentro e samambaias em volta.
+      if (ox > x0 - folga && ox < x1 + folga && oz > z0 - folga && oz < z1 + folga) {
+        const qx = Math.floor(ox * 8), qz = Math.floor(oz * 8);
+        const saida = Math.atan2(rr.pontos[3] - oz, rr.pontos[2] - ox);
+        const nPedras = 6 + Math.floor(hash2(qx, qz, s0) * 3);
+        for (let k = 0; k < nPedras; k++) {
+          const ang = saida + 0.75 + (k + 0.2 + 0.6 * hash2(qx + k, qz, s0 + 1)) * ((Math.PI * 2 - 1.5) / nPedras);
+          const r = RAIO_OLHO * formaDoOlho(rr, ox + Math.cos(ang), oz + Math.sin(ang)) * (0.95 + 0.35 * hash2(qx, qz + k, s0 + 2));
+          const x = ox + Math.cos(ang) * r, z = oz + Math.sin(ang) * r;
+          if (!dentro(x, z)) continue;
+          out.push({ tipo: 'rocha', x, z, escala: 0.22 + 0.3 * hash2(qx + k, qz + k, s0 + 3),
+            giro: hash2(qx - k, qz, s0 + 4) * Math.PI * 2, afundar: 0.05 });
+        }
+        for (let k = 0; k < 3; k++) {
+          const ang = hash2(qx + k, qz, s0 + 5) * Math.PI * 2;
+          const r = RAIO_OLHO * (0.25 + 0.45 * hash2(qx, qz + k, s0 + 6));
+          const x = ox + Math.cos(ang) * r, z = oz + Math.sin(ang) * r;
+          if (dentro(x, z)) out.push({ tipo: 'planta', x, z, escala: 0.32 + 0.14 * hash2(qx + k, qz - k, s0 + 7),
+            giro: ang * 3.1, afundar: 0 });
+        }
+        for (let k = 0; k < 3; k++) {
+          const ang = saida + 1.2 + k * 1.3 + hash2(qx - k, qz, s0 + 8) * 0.6;
+          const r = RAIO_OLHO * 1.75 + 0.5 * hash2(qx, qz - k, s0 + 9);
+          const x = ox + Math.cos(ang) * r, z = oz + Math.sin(ang) * r;
+          if (dentro(x, z)) out.push({ tipo: 'samambaia', x, z, escala: 0.5 + 0.25 * hash2(qx + k, qz + 2 * k, s0 + 10),
+            giro: ang, afundar: 0 });
+        }
+      }
+      for (let i = PASSO_DECOR; i < nf - PASSO_DECOR; i += PASSO_DECOR) {
+        const px = rr.fino[i * 2], pz = rr.fino[i * 2 + 1];
+        if (px < x0 - folga || px > x1 + folga || pz < z0 - folga || pz > z1 + folga) continue;
+        if (Math.hypot(px - ox, pz - oz) < RAIO_OLHO * 2.2) continue;
+        const s = i / nf;
+        if (s > 0.94) continue;
+        const sx = rr.fino[i * 2 + 2] - rr.fino[i * 2 - 2], sz = rr.fino[i * 2 + 3] - rr.fino[i * 2 - 1];
+        const l = Math.hypot(sx, sz) || 1;
+        const raio0 = raioRio(rr, s);
+        const k = Math.min(n, Math.round(s * n));
+        // Correnteza: queda do nível por caminho (0 a ~0,08 nos rios do jogo).
+        const correnteza = Math.min(1, decliveNoPonto(rr, k) / 0.05);
+        const qx = Math.floor(px * 4), qz = Math.floor(pz * 4);
+        for (const lado of [-1, 1]) {
+          const nx = (-sz / l) * lado, nz = (sx / l) * lado;
+          const curva = curvaDoLado(rr, s, lado);
+          const f = fatorMargem(px + nx * raio0, pz + nz * raio0, semente, IRREGULAR_RIO, lado > 0 ? 1 : 0);
+          const beira = raio0 * AGUA_NO_RAIO * Math.max(f, Math.min(1, MEIA_LAMINA_MIN / (raio0 * AGUA_NO_RAIO)));
+          const sorte = hash2(qx, qz, s0 + 11 + lado);
+          const pRocha = 0.05 + 0.32 * Math.max(0, -curva) + 0.3 * correnteza;
+          const pSeixo = 0.45 * Math.max(0, curva);
+          if (sorte < pRocha) {
+            // Pedra da beira: meio dentro d'água, maior no barranco.
+            const d = beira + (hash2(qx, qz, s0 + 13 + lado) - 0.35) * 0.5;
+            const x = px + nx * d, z = pz + nz * d;
+            if (!dentro(x, z) || !aceita(x, z, 0.4)) continue;
+            out.push({ tipo: 'rocha', x, z, escala: 0.2 + 0.28 * hash2(qx + 1, qz, s0 + 14 + lado) * (1 + 0.4 * Math.max(0, -curva)),
+              giro: hash2(qx, qz + 1, s0 + 15 + lado) * Math.PI * 2, afundar: 0.04 });
+          } else if (sorte < pRocha + pSeixo) {
+            // Seixos da praia: miúdos, já na terra, em par.
+            for (let m = 0; m < 2; m++) {
+              const d = beira + 0.15 + hash2(qx + m, qz, s0 + 16 + lado) * 0.9;
+              const t = (hash2(qx, qz + m, s0 + 17 + lado) - 0.5) * 1.2;
+              const x = px + nx * d + (sx / l) * t, z = pz + nz * d + (sz / l) * t;
+              if (!dentro(x, z) || !aceita(x, z, -0.05)) continue;
+              out.push({ tipo: 'rocha', x, z, escala: 0.09 + 0.08 * hash2(qx - m, qz, s0 + 18 + lado),
+                giro: hash2(qx + m, qz + m, s0 + 19 + lado) * Math.PI * 2, afundar: 0.02 });
+            }
+          } else if (sorte > 0.93 && curva < 0.3) {
+            // Planta baixa de beira (fora da praia).
+            const d = beira + 0.35 + hash2(qx, qz, s0 + 20 + lado) * 0.6;
+            const x = px + nx * d, z = pz + nz * d;
+            if (!dentro(x, z) || !aceita(x, z, -0.1)) continue;
+            out.push({ tipo: 'planta', x, z, escala: 0.45 + 0.25 * hash2(qx, qz - 1, s0 + 21 + lado),
+              giro: hash2(qx - 1, qz, s0 + 22 + lado) * Math.PI * 2, afundar: 0 });
+          }
+        }
+      }
+    }
+  }
+  return out;
 }
 
 /**

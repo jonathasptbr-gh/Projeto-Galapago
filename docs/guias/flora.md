@@ -58,5 +58,9 @@ frutos existem, **os frutos ainda não aparecem**.
 - `flora.json` e `flora_f1.json` são usados pela cena, não exemplos. Malhas
   têm vértices, cores hex e triângulos sem índice; não editar os JSONs à mão.
 
+Na beira dos rios, `planejarFlora` também põe as pedras, seixos e plantas
+da margem viva (itens com `margem`, pela linha do rio e não pela célula; ver
+o [guia da água](agua.md#rios-orgânicos-hierarquia-e-bordas-a8)).
+
 Frutos F1, arbustos/chão F2 e margem/pântano F3 estão no
 [roadmap](../ROADMAP.md), não no render atual.

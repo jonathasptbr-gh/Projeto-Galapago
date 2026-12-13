@@ -101,6 +101,11 @@ export interface LoteGrama {
 }
 
 /** Opções do semeio. */
+/** Fator da margem viva abaixo do qual o fio de grama não nasce (A8b). */
+const GRAMA_SOME = 0.14;
+/** Idem para o cartão do carpete, que encolhido vira borrão. */
+const CARPETE_SOME = 0.8;
+
 export interface OpcoesInstanciar {
   /**
    * Sem o teto de orçamento da janela (2026-12-03, decisão do operador): a
@@ -116,6 +121,12 @@ export interface OpcoesInstanciar {
    * afunda na encosta.
    */
   alturaChao?: (x: number, z: number) => number;
+  /**
+   * Margem viva (A8b): fator 0..1 da grama pela distância REAL à linha d'água
+   * (0 na água, 1 longe dela). Dado, ele substitui o corte pela célula `~`: a
+   * grama encolhe aos poucos até a beira em vez de parar num degrau.
+   */
+  pertoDaAgua?: (x: number, z: number) => number;
 }
 
 /** Teto que, na prática, não corta: finito, porque o cfg só aceita finito. */
@@ -245,15 +256,35 @@ export function instanciarGrama(
     f.limite = SEM_TETO;
   }
 
+  const perto = opcoes.pertoDaAgua;
   const extras = {
     densidade: campos.densidade,
     interior: campos.interior,
-    agua: campos.agua,
+    agua: perto ? undefined : campos.agua,
     bloqueio: campos.bloqueio,
   };
-  const tufos = semearTufos(campos.mascara, campos.largura, campos.altura, g, extras);
-  const cartoes = semearCartoes(campos.mascara, campos.largura, campos.altura, g, extras);
-  const flores = semearFlores(campos.mascara, campos.largura, campos.altura, f);
+  let tufos = semearTufos(campos.mascara, campos.largura, campos.altura, g, extras);
+  let cartoes = semearCartoes(campos.mascara, campos.largura, campos.altura, g, extras);
+  let flores = semearFlores(campos.mascara, campos.largura, campos.altura, f);
+  if (perto) {
+    // A8b: a orla da água encolhe a grama (o mesmo `orla` da borda do
+    // gramado); abaixo de `GRAMA_SOME` ela sai. Flor só longe da lama.
+    // O cartão do carpete encolhido vira borrão (textura minúscula): sai
+    // antes e encolhe pouco; os fios levam o degradê até a beira.
+    const encolher = <T extends { x: number; z: number; orla: number }>(lista: T[], some: number, base: number): T[] => {
+      const out: T[] = [];
+      for (const it of lista) {
+        const k = perto(it.x, it.z);
+        if (k < some) continue;
+        it.orla *= base + (1 - base) * k;
+        out.push(it);
+      }
+      return out;
+    };
+    tufos = encolher(tufos, GRAMA_SOME, 0);
+    cartoes = encolher(cartoes, CARPETE_SOME, 0.55);
+    flores = flores.filter((fl) => perto(fl.x, fl.z) > 0.7);
+  }
 
   const chao = opcoes.alturaChao;
   const plantarEm = chao

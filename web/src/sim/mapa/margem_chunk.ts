@@ -9,7 +9,7 @@
  * byte o mesmo.
  */
 
-import { aguaComBordaEm, aguaFixaEm, aguaPodeTocarArea, bocasDoRelevo } from './relevo';
+import { aguaComBordaEm, aguaFixaEm, aguaPodeTocarArea, bocasDoRelevo, margemVivaDoRelevo } from './relevo';
 import { fluxoVisual } from '../agua_fluidez';
 import { indiceNivel } from '../niveis';
 import { alturaChao } from './altura_jogo';
@@ -93,6 +93,30 @@ export function margemDoCampo(c: ChunkRelevo): Float32Array | null {
     res[z * (nx + 1) + x] = d[(z + h) * ladoH + x + h];
   }
   return res;
+}
+
+/**
+ * Margem viva (A8b) nos vértices do chunk, em pares (curva, nascente) — ver
+ * `MargemViva` —, ou `null` sem água. Só os vértices a menos de
+ * `MARGEM_MAX` da linha d'água (ou dentro dela) consultam o rio; o resto é 0.
+ * Ponto a ponto, sem halo: os dois lados da divisa leem a mesma função.
+ */
+export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float32Array | null {
+  if (!margem) return null;
+  const r = c.campo.resolucao;
+  const nx = c.campo.largura * r, nz = c.campo.altura * r;
+  const [ox, oz] = c.campo.origem;
+  const res = new Float32Array((nx + 1) * (nz + 1) * 2);
+  let algum = false;
+  for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
+    const i = z * (nx + 1) + x;
+    if (margem[i] <= -MARGEM_MAX + 1e-3) continue;
+    const v = margemVivaDoRelevo((ox * r + x) / r, (oz * r + z) / r, c.semente);
+    res[i * 2] = v.curva;
+    res[i * 2 + 1] = v.nascente;
+    if (v.curva !== 0 || v.nascente !== 0) algum = true;
+  }
+  return algum ? res : null;
 }
 
 /**

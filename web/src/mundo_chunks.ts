@@ -1128,7 +1128,7 @@ export async function construirCenaJanela(
         const campoEdicoes = (mapaJanela.relevo as CampoEditavel | undefined)?.edicoes ?? 0;
         aguaDoWorker = aguaDada !== undefined && campoEdicoes === n && selosDoRelevo.length === n;
         if (aguaDada && aguaDoWorker) {
-          semearMargemDoChunk(relevoChunk, aguaDada.margem);
+          semearMargemDoChunk(relevoChunk, aguaDada.margem, aguaDada.viva);
         } else {
           margemDoChunk(relevoChunk);
         }

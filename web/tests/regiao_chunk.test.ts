@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarRegiao } from '../src/sim/mapa/regiao';
-import { gramaDoChunk, gramaDosChunks, MARGEM_GRAMA_CHUNK } from '../src/sim/mapa/grama_chunk';
+import { gramaDoChunk, gramaDosChunks, MARGEM_GRAMA_CHUNK, pertoDaAguaNaArea } from '../src/sim/mapa/grama_chunk';
 import { gerarJanela as gerarMapa } from '../src/sim/mapa/janela';
 import { instanciarGramaDoJogo } from '../src/sim/mapa/preparo';
 import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
@@ -54,8 +54,10 @@ describe('região e grama por chunk (etapa 2, 2026-12-03)', () => {
     const grama = instanciarGrama(campos, superficieJson, {
       semTeto: true,
       alturaChao: (x, z) => alturaChaoGrampeada(mapa.relevo!, x, z),
+      // A8b: a grama encolhe pela distância à água, a mesma conta do chunk.
+      pertoDaAgua: pertoDaAguaNaArea(mapa.origem[0], mapa.origem[1], mapa.largura, mapa.altura, SEMENTE),
     });
-    expect(instanciarGramaDoJogo(campos).cartoes).toBe(grama.cartoes);
+    expect(instanciarGramaDoJogo(campos, SEMENTE).cartoes).toBe(grama.cartoes);
     const janela = { grama };
     expect(MARGEM_GRAMA_CHUNK).toBeGreaterThanOrEqual(3);
     // Um chunk do miolo da janela (longe das bordas dela).

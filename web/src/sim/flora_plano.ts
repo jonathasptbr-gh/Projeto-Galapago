@@ -21,6 +21,7 @@ import {
   type EdicaoRelevo,
 } from './mapa/edicao_relevo';
 import { hash2 } from './mapa/ruido';
+import { decorDaMargemDoRelevo } from './mapa/relevo';
 import { ALTURA_NIVEL } from './natureza';
 import { baseNaPegada } from './mapa/altura_jogo';
 import type { MapaGerado } from './mapa/janela';
@@ -73,6 +74,8 @@ export interface ItemFlora {
   arvore?: number;
   /** A7b: pedra de escombro no fundo de uma cratera (fica sob a água que a enche). */
   escombro?: boolean;
+  /** A8b: peça da margem viva (pedra da beira, olho d'água): nasce pela linha do rio, não pela célula. */
+  margem?: boolean;
 }
 
 export interface PlanoFlora {
@@ -169,6 +172,8 @@ export interface OpcoesPlanoFlora {
    * nascem pedras pequenas de escombro (a terra vem dos pesos do chão).
    */
   crateras?: readonly EdicaoRelevo[];
+  /** Pedras e plantas da margem viva dos rios (A8b); `false` desliga. */
+  margemViva?: boolean;
 }
 
 /** Raio da pegada do tronco na encosta (o menor chão dela é a base). */
@@ -393,6 +398,40 @@ export function planejarFlora(
       });
       usadas.add(malha);
       contagens.rocha++;
+    }
+  }
+
+  // Margem viva (A8b): pedras e seixos na beira dos rios, o anel de pedras e
+  // as plantas do olho d'água — da linha do rio, não da célula.
+  if (opcoes.margemViva !== false && densidadeSub > 0 && Number.isFinite(mapa.semente)) {
+    const x0 = mapa.origem[0] + margem, z0 = mapa.origem[1] + margem;
+    const x1 = mapa.origem[0] + mapa.largura - margem, z1 = mapa.origem[1] + mapa.altura - margem;
+    const plantas = malhasSub.get('sub_bosque') ?? [];
+    const samambaias = malhasSub.get('samambaia') ?? [];
+    for (const d of decorDaMargemDoRelevo(x0, z0, x1, z1, mapa.semente)) {
+      if (crs.length && fundoDeCratera(crs, d.x, d.z)) continue;
+      const lista = d.tipo === 'rocha' ? rochas : d.tipo === 'planta' ? plantas : samambaias;
+      if (!lista.length) continue;
+      const qx = Math.floor(d.x * 16), qz = Math.floor(d.z * 16);
+      const malha = lista[Math.floor(hash2(qx, qz, SAL_SUB_VARIANTE) * lista.length) % lista.length];
+      const tipo: TipoFlora = d.tipo === 'rocha' ? 'rocha' : d.tipo === 'planta' ? 'sub_bosque' : 'samambaia';
+      // A pedra da beira é um pouco achatada (lavada pela água) e mais escura.
+      const achata = d.tipo === 'rocha' ? 0.7 + 0.2 * hash2(qx, qz, SAL_SUB_ESCALA) : 1;
+      itens.push({
+        tipo,
+        malha,
+        x: d.x,
+        y: (opcoes.alturaChao ? opcoes.alturaChao(d.x, d.z) : 0) - 0.02 - d.afundar,
+        z: d.z,
+        giro: d.giro,
+        escala: [d.escala, d.escala * achata, d.escala],
+        cor: d.tipo === 'rocha' ? 0.66 + 0.2 * hash2(qx, qz, SAL_SUB_COR) : 0.85 + 0.15 * hash2(qx, qz, SAL_SUB_COR),
+        sombra: d.escala > 0.15,
+        margem: true,
+      });
+      usadas.add(malha);
+      contagens[tipo]++;
+      subBosque++;
     }
   }
 

@@ -23,13 +23,14 @@ import superficieJson from '../../data/superficie.json';
 import { instanciarGrama, type CamposGrama, type LoteGrama } from '../grama_lote';
 import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 import { CHUNKS_JANELA, TAMANHO_CHUNK } from './campo';
-import { buffersDoLote, gramaDosChunks, type GramaChunk } from './grama_chunk';
+import { buffersDoLote, gramaDosChunks, pertoDaAguaNaArea, type GramaChunk } from './grama_chunk';
 import { gerarJanela, type MapaGerado } from './janela';
 import type { MemoChunks } from './regiao';
 import type { ChunkMapa } from './chunk';
 import {
   laminaDoCampo,
   margemDoCampo,
+  vivaDoCampo,
   pesoSoltoDoChunk,
   relevoDoChunkNaJanela,
   type LaminaAgua,
@@ -69,8 +70,11 @@ export const Y_NIVEL_1_JOGO = NIVEL_CHAO * ALTURA_NIVEL;
  * que passa pela mesma porta (`semTeto`); esta fica para quem semeia uma região
  * já preparada (testes e ferramentas).
  */
-export function instanciarGramaDoJogo(campos: CamposGrama): LoteGrama {
-  return instanciarGrama(campos, superficieJson, { semTeto: true });
+export function instanciarGramaDoJogo(campos: CamposGrama, semente?: number): LoteGrama {
+  // Com a semente, a grama encolhe pela distância à água (A8b), como nos chunks.
+  const pertoDaAgua = semente === undefined ? undefined
+    : pertoDaAguaNaArea(campos.origem[0], campos.origem[1], campos.largura, campos.altura, semente);
+  return instanciarGrama(campos, superficieJson, { semTeto: true, pertoDaAgua });
 }
 
 export interface TempoPreparo {
@@ -95,6 +99,8 @@ export interface MargemChunk {
   cx: number;
   cz: number;
   margem: Float32Array | null;
+  /** A8b: margem viva (curva, nascente) por vértice (`vivaDoCampo`). */
+  viva: Float32Array | null;
   lamina: LaminaAgua | null;
 }
 
@@ -201,10 +207,12 @@ export function prepararJanela(
       });
       floraMs += performance.now() - tf;
     }
+    const margem = margemDoCampo(relevo);
     return {
       cx,
       cz,
-      margem: margemDoCampo(relevo),
+      margem,
+      viva: vivaDoCampo(relevo, margem),
       lamina: laminaDoCampo(relevo, pesoSoltoDoChunk(edicoes, cx, cz)),
     };
   });
@@ -235,6 +243,7 @@ export function buffersDePreparo(dados: DadosJanelaPreparados): ArrayBuffer[] {
   for (const g of dados.gramaChunks) out.push(...buffersDoLote(g.lote));
   for (const m of dados.margens ?? []) {
     if (m.margem) out.push(m.margem.buffer as ArrayBuffer);
+    if (m.viva) out.push(m.viva.buffer as ArrayBuffer);
     const l = m.lamina;
     if (l) for (const a of [l.pos, l.comNivel, l.mistura, l.alfa, l.prof, l.fluxo, l.turvo, l.indices]) out.push(a.buffer as ArrayBuffer);
   }

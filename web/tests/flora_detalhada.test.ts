@@ -150,7 +150,9 @@ describe('flora detalhada — planejamento puro', () => {
       if (item.tipo === 'tronco' || item.tipo === 'copa') {
         const a = VEGETACAO.arvores[item.arvore!];
         expect(item.y).toBeCloseTo(a.nivel * 0.4 - 0.02, 6);
-      } else {
+      } else if (!item.margem) {
+        // A margem viva (A8b) nasce pela linha do rio, meio dentro d'água: teste próprio.
+
         expect(lx).toBeGreaterThanOrEqual(0);
         expect(lx).toBeLessThan(MAPA.largura);
         expect(lz).toBeGreaterThanOrEqual(0);
@@ -164,9 +166,11 @@ describe('flora detalhada — planejamento puro', () => {
   it('planta sub-bosque só em chão vegetado (floresta, campo, margem, pântano), fora de POI e de célula de árvore', () => {
     const plano = planejarFlora(MAPA, VEGETACAO, ASSET);
     const celulasDeArvore = new Set(VEGETACAO.arvores.map((a) => `${Math.floor(a.x)},${Math.floor(a.z)}`));
-    const sub = plano.itens.filter((i) => i.tipo !== 'tronco' && i.tipo !== 'copa');
+    const todos = plano.itens.filter((i) => i.tipo !== 'tronco' && i.tipo !== 'copa');
+    expect(plano.subBosque).toBe(todos.length);
+    // A margem viva (A8b) segue a linha do rio, não o bioma da célula.
+    const sub = todos.filter((i) => !i.margem);
     expect(sub.length).toBeGreaterThan(0);
-    expect(plano.subBosque).toBe(sub.length);
     expect(plano.contagens.samambaia).toBeGreaterThan(0);
     expect(plano.contagens.sub_bosque).toBeGreaterThan(0);
     expect(plano.contagens.rocha).toBeGreaterThan(0);

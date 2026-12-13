@@ -41,8 +41,8 @@ saem antes) e a entrega a duas malhas:
   ruído para quebrar trechos retos —, linha de espuma fina e uma marola que
   vai e volta, transparência pela profundidade (o leito aparece no raso).
 - **Chão** (`beiraAgua`): terra molhada escura até ~1,35 u da linha d'água e
-  verde úmido até 2 u. Isso cobre o chão nu que a grama deixa (ela para pela
-  célula `~`, a 0,6 célula).
+  verde úmido até 2 u, sob a grama que rareia pela distância à água (desde
+  a [A8b](#rios-orgânicos-hierarquia-e-bordas-a8)).
 
 A cintilação usa dois ruídos em deriva. Ordem de desenho fixa: lagos/rios
 `renderOrder` 2, poças da simulação 3, só a face de cima. Desde a
@@ -614,7 +614,39 @@ Direção B do estudo (operador, 2026-12-12), em duas fatias. **A8a, na
 
 Testes: `agua_a8.test.ts` (fio na nascente, afluente mais fino, o principal
 engrossa depois da junção, largura e assimetria das margens). O censo da A5c
-(viradas do contorno desenhado) continua valendo. **A8b (a fazer):** a margem
-viva — praia na curva de dentro e barranco na de fora, lama em manchas,
-pedras e seixos, nascente decorada, grama sem degrau na beira, espuma só onde
-há correnteza.
+(viradas do contorno desenhado) continua valendo.
+
+**A8b, a margem viva** (só desenho e flora; nível, travessia e hidráulica não
+mudam):
+
+- **Olho d'água:** a nascente abre num poço de ~1 u de raio de lâmina
+  (`RAIO_OLHO`, fundo `PROF_OLHO` sob o nível dela), unido ao fio pelo máximo
+  suave; a forma tem dois lóbulos longos e é mais comprida rio acima
+  (`formaDoOlho`). Sumiu a ponta em corte reto.
+- **Lado da curva:** `margemVivaEm` (hidrografia) dá, por ponto, `curva`
+  (+1 dentro da curva, −1 fora, pela virada da linha fina em ±3 u) e
+  `nascente` (1 no olho, 0 a 4,5 u). `vivaDoCampo` (margem_chunk, também no
+  Worker) grava os dois no atributo `margemViva` do chão, só nos vértices a
+  menos de 2 u da água.
+- **Chão** (`terreno_relevo_view`): praia de cascalho e areia na curva de
+  dentro (até ~1,9 u), barranco de terra escura na de fora, lama em manchas
+  (a largura da terra molhada varia 0,3–1,55× com um ruído largo, borda
+  nítida e recortada), musgo em volta da nascente e verde úmido escuro onde a
+  grama rareia. No flanco do leito, rente à água, a rocha por encosta vira
+  barranco de terra.
+- **Pedras e plantas** (`decorDaMargem`, entra pela flora em
+  `planejarFlora`, itens com `margem`): pedras meio dentro d'água, mais na
+  curva de fora e na correnteza; seixos miúdos na praia; plantas baixas de
+  beira; no olho d'água, anel de 6–8 pedras (sem fechar a saída), plantas
+  baixas dentro e samambaias em volta. As pedras na água ganham os anéis de
+  obstáculo da A5. Desliga com o sub-bosque (`densidadeSubBosque` 0).
+- **Grama sem degrau:** `pertoDaAguaNaArea` (grama_chunk) amostra o contorno
+  analítico numa grade de 1 u; os fios encolhem de 0,3 a 1,8 u da linha
+  d'água (com ruído) e o cartão do carpete sai antes (encolhido, virava
+  borrão). Substitui o corte pela célula `~`.
+- **Espuma:** o friso claro da beira só onde a correnteza bate (velocidade
+  0,55–1,15 u/s, em trechos) ou há corredeira; no remanso, no lago e na poça
+  fica um brilho de 10%.
+
+Testes: `agua_a8b.test.ts` (olho d'água redondo, praia dentro e barranco
+fora, pedras na beira e anel da nascente, grama com faixa de transição).
