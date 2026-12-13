@@ -18,6 +18,34 @@ detalhe mora no guia ou no conceito.
 
 ---
 
+## Frentes em paralelo
+
+Mantida pela sessão de gerência (operador, 2026-12-13). Cada frente é uma
+sessão própria; duas frentes nunca mexem no mesmo sistema ao mesmo tempo.
+Toda sessão faz `git pull --rebase` antes do push em `main` e, no roadmap,
+mexe só na linha do próprio item.
+
+| frente | agora | depois, em ordem | não pode andar junto com |
+|--------|-------|------------------|--------------------------|
+| Água (sequencial) | — | N5 → N6 → R5 | outra frente em `água`/hidrografia |
+| Beira e flora | R6 (publicando) | item 2 → item 3 | outra frente em flora |
+| Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
+
+---
+
+## Bugs
+
+Relatados pelo operador; a gerência registra e agrupa em **lotes** (mesmo
+sistema ou mesma causa provável), e cada lote é uma sessão. O lote sai da
+tabela quando é publicado — o git guarda o resto. Bug que bloqueia o jogo
+passa na frente de qualquer item.
+
+| # | bug | onde aparece | lote | estado |
+|---|-----|--------------|------|--------|
+| — | nenhum aberto | | | |
+
+---
+
 ## Água — visual e fluidez (feito)
 
 A0–A8c feitas entre 2026-12-10 e 2026-12-13: contorno, transparência,

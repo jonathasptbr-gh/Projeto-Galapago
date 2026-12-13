@@ -71,7 +71,12 @@
   (curtos, atualizados junto com o código), **conceito** (ideias ainda não
   implementadas) e o **roadmap**. O protocolo documenta apenas o método de
   trabalho. Não há histórico, fila de resíduos nem registro de pedidos
-  feitos: o git guarda o passado.
+  feitos: o git guarda o passado. Bug relatado pelo operador entra na
+  seção [Bugs](docs/ROADMAP.md#bugs) do roadmap, agrupado em lote, e sai de
+  lá quando o lote é publicado (operador, 2026-12-13).
+- **Gerência:** uma sessão de gerência mantém as seções
+  [Frentes em paralelo](docs/ROADMAP.md#frentes-em-paralelo) e Bugs do
+  roadmap e abre as sessões de trabalho; ela não escreve código.
 - Ao terminar um item, atualizar o guia afetado e o roadmap; não escrever
   diário de sessão.
 - Fora do produto, e fora dos três tipos acima: o manual da **máquina**
