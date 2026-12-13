@@ -860,7 +860,7 @@ Primeira etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-
   tipo — hoje `barranco` (A8c) e `gramado` —, escolhidos pelo contexto e por
   ruídos largos, sem fronteira. É função do mundo (chunks vizinhos
   concordam); o perfil do chão (`chaoCortado`), o desenho e a grama leem a
-  mesma receita. Os tipos seguintes entram como campos novos (a R2 trouxe `cascalho` e `parede`).
+  mesma receita. Os tipos seguintes entram como campos novos (a R2 trouxe `cascalho` e `parede`; a R3, `varzea`).
 - **Gramado até a água** (`gramadoEm`, 0..1): trecho reto ou de remanso
   (curvatura abaixo de ~0,3 da cheia), chão do lado a menos de ~0,35–0,7 u
   acima da água (medido a 2 u além da beira, na normal do eixo), campo ou
@@ -950,3 +950,53 @@ até o fim do banco; os canais novos nos vértices do chunk). O
 `--lobo 162,137` (barranco com camadas e raízes). Não verificado: o FPS e o
 tempo de montagem dos chunks no aparelho (`?debug=1`); a parede vista de
 perto no celular (a câmera de cima mostra pouco dela).
+
+## Várzea / brejo (R3)
+
+Terceira etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano-agora)
+(2026-12-13). Campo novo da `ReceitaMargem`
+([hidrografia](../../web/src/sim/mapa/hidrografia.ts)), contínuo como os outros.
+
+- **Onde nasce** (`varzeaEm`, 0..1): nos lados de rio a menos de ~24 u da
+  beira do lago terminal (34 u em volta do pântano), onde o chão do lado mal
+  sobe acima da água (< ~0,3–0,6 u, o mesmo ponto do contexto do gramado,
+  fora da serra; a mata úmida serve). Fora da curva forte, do barranco, do
+  banco de cascalho e da boca da foz (os últimos ~5% do rio: ali a margem é a
+  do lago); um ruído de ~16 u apaga trechos. Semente 42: 26% dos lados de rio
+  a menos de 14 u do lago; nenhum a mais de 40 u. A margem do próprio lago
+  não muda (pântano completo: R4).
+- **Perfil** (`chaoCortado`): depois da faixa rasa, uma faixa de 2–4 u × peso
+  (ruído de ~9 u) que sobe ~6 cm × peso no primeiro quinto e fica plana —
+  mediana 1,5 cm acima da água — antes da subida da margem (que segue a
+  receita do lado: gramado, comum). Nível do rio e do lago não mudam.
+- **Dedos d'água e poças** (`pocaEm`): cápsulas de raio 0,7–1 u em volta de
+  um eixo de até 2,2 u, em pontos sorteados de uma grade de 1,8 u, com o eixo
+  na normal do rio ±35°. Cada candidato é decidido uma vez pela receita no
+  centro dele (`pesoDaPoca`): chance de 0,6 rente à água (as que tocam a
+  lâmina viram dedos dela) a 0,25 no fim da faixa (poças soltas); além dela,
+  nada. Entram no contorno analítico do rio por máximo suave (1,6 u: fecha as
+  tiras de terra estreitas) e o chão afunda até `FUNDO_POCA` (5 cm) sob o
+  nível final já no contorno, então a linha d'água é a do contorno, não a da
+  treliça. Água parada (declive 0: sem correnteza), rasa (P90 do fundo < 6 cm;
+  onde o chão original já era mais baixo, mais funda, nunca a nado). Semente
+  42, por metro a partir da beira: 57/54/41/17% da faixa sob a água. São
+  água fixa como o rio: células `~`, travessia a vau, cheia (A7e) e respingos
+  valem nelas.
+- **Por que cápsulas:** um limiar num ruído contínuo dava poças minúsculas
+  (e tiras de terra finas) que a malha de 0,5 u desenhava como losangos; o
+  censo da A5c as pegava (P99 da virada 45–60°). Com raio mínimo, união
+  larga e sem várzea na boca da foz o censo passa sem mudança (P99 ~28°).
+- **Desenho** ([`terreno_relevo_view`](../../web/src/terreno_relevo_view.ts)):
+  `margemParede` vira `vec3` (7º canal da margem viva, `CANAIS_VIVA` = 7): na
+  faixa, terra encharcada e escura com musgo em manchas recortadas; sob os
+  dedos e as poças, fundo de lama escura com limo. A lama da beira e a grama
+  seguem as regras de sempre em volta de cada poça (a grama encolhe na beira
+  delas e não entra na água).
+
+Testes: `margem_r3.test.ts` (só perto do lago; dedos rente ao rio e poças no
+fim da faixa, rasas e paradas; faixa quase no nível; o canal nos vértices do
+chunk). Censo da A5c, barrancos da A8c, R1, R2, rio interativo e travessia
+passam iguais. Capturas por software (semente 42): `tools/captura.sh --lobo
+182,218` e `--lobo 371,113`. Não verificado: o FPS e o tempo de montagem dos
+chunks no aparelho (`?debug=1`), a leitura da cor do brejo sob a grama no
+celular e a cheia sobre a várzea.

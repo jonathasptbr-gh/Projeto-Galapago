@@ -127,7 +127,9 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
       res[k + 4] = Math.max(0, v.topoParede - c.campo.base[indiceNivel(c.campo, x, z)]);
       res[k + 5] = v.aoLongo;
     }
-    if (res[k] !== 0 || v.nascente !== 0 || v.gramado !== 0 || v.cascalho !== 0) algum = true;
+    // R3: a várzea / brejo (terra encharcada com limo, leito de lama).
+    res[k + 6] = v.varzea;
+    if (res[k] !== 0 || v.nascente !== 0 || v.gramado !== 0 || v.cascalho !== 0 || v.varzea !== 0) algum = true;
   }
   return algum ? res : null;
 }
@@ -135,10 +137,11 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
 /**
  * Canais da margem viva por vértice: curva (com o barranco), nascente,
  * gramado (R1), cascalho, e no barranco a profundidade abaixo do topo da
- * parede e a distância ao longo do rio (R2). Os 4 primeiros vão ao atributo
- * `margemViva`; os 2 do barranco, ao `margemParede`.
+ * parede e a distância ao longo do rio (R2), e a várzea (R3). Os 4 primeiros
+ * vão ao atributo `margemViva`; os 2 do barranco e a várzea, ao `margemParede`
+ * (vec3).
  */
-export const CANAIS_VIVA = 6;
+export const CANAIS_VIVA = 7;
 
 /**
  * Peso visual da água editável (rio interativo) perto do chunk `(cx, cz)`, ou

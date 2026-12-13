@@ -65,7 +65,8 @@ com menos peça nova (só parâmetros do perfil, da grama e da lama), e pela
 ganharia uma "receita" contínua (como o `barranco` da A8c), levada ao chão
 por mais canais do atributo `margemViva` (a receita e o gramado existem
 desde a R1: [guia](../guias/agua.md#receita-de-margem-e-gramado-até-a-água-r1); cascalho e barranco variado
-na R2: [guia](../guias/agua.md#praia-de-cascalho-e-barranco-variado-r2)). Decidido em 2026-12-13: todos
+na R2: [guia](../guias/agua.md#praia-de-cascalho-e-barranco-variado-r2); várzea na R3:
+[guia](../guias/agua.md#várzea--brejo-r3)). Decidido em 2026-12-13: todos
 entram, na ordem do [roadmap](../ROADMAP.md#rios-margens-e-pântano-agora)
 (R1 gramado, R2 cascalho e barranco, R3 várzea, R4 pântano, R5 laje, R6 beira
 de mata com a F3); o terraço fica na fila do bloco.

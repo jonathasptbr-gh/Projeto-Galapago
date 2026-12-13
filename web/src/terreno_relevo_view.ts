@@ -160,12 +160,12 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   geo.setAttribute('beiraAgua', new THREE.BufferAttribute(beira, 1));
   // Margem viva (A8b): lado da curva (praia/barranco), nascente, gramado (R1)
   // e cascalho (R2) num vec4; a parede do barranco (R2: profundidade abaixo
-  // do topo e distância ao longo do rio) num vec2 — o mesmo buffer
-  // intercalado, sem cópia.
+  // do topo e distância ao longo do rio) e a várzea (R3) num vec3 — o mesmo
+  // buffer intercalado, sem cópia.
   const viva = margem ? vivaDoChunk(c) : null;
   const intercalado = new THREE.InterleavedBuffer(viva ?? new Float32Array(total * CANAIS_VIVA), CANAIS_VIVA);
   geo.setAttribute('margemViva', new THREE.InterleavedBufferAttribute(intercalado, 4, 0));
-  geo.setAttribute('margemParede', new THREE.InterleavedBufferAttribute(intercalado, 2, 4));
+  geo.setAttribute('margemParede', new THREE.InterleavedBufferAttribute(intercalado, 3, 4));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
@@ -189,12 +189,13 @@ export function malhaTerrenoRelevo(c: ChunkRelevo, material: THREE.Material): TH
 const VERTICE_DECL = `attribute vec4 pesosBioma;
 attribute float beiraAgua;
 attribute vec4 margemViva;
-attribute vec2 margemParede;
+attribute vec3 margemParede;
 varying vec4 vPesosBioma;
 varying float vBeiraAgua;
 varying vec4 vMargemViva;
 varying float vMargemCorte;
 varying float vMargemLongo;
+varying float vMargemVarzea;
 varying float vChaoY;
 `;
 
@@ -204,6 +205,7 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       vMargemViva = margemViva;
       vMargemCorte = margemParede.x;
       vMargemLongo = margemParede.y;
+      vMargemVarzea = margemParede.z;
       vChaoY = (modelMatrix * vec4(transformed, 1.0)).y;
 `;
 
@@ -228,6 +230,7 @@ varying float vBeiraAgua;
 varying vec4 vMargemViva;
 varying float vMargemCorte;
 varying float vMargemLongo;
+varying float vMargemVarzea;
 varying float vChaoY;
 `;
 
@@ -305,6 +308,15 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
           texture2D(tDetalhe, vChaoXZ * 0.12 + vec2(0.17, 0.43)).r * 0.7 + seixo * 0.3);
         corUmida = mix(corUmida, uMusgo * (0.7 + 0.35 * seixo) * luzBioma, limoChao * 0.75);
         corBioma = mix(corBioma, corUmida, umidoVerde * (1.0 - 0.75 * max(gramado, cascalho)));
+        // R3: várzea / brejo — a faixa inteira, entre os dedos e as poças, é
+        // terra encharcada e escura com musgo em manchas recortadas, até o fim
+        // dela (o desenho lê até 2 u da água mais perto: as poças levam a
+        // faixa adiante). A lama da beira continua em volta de cada poça.
+        float varzea = vMargemVarzea;
+        float brejo = varzea * naBeira * (1.0 - smoothstep(1.2, 1.9, distTerra + (rb1 - 0.5) * 0.6));
+        float musgoBrejo = smoothstep(0.5, 0.64, rb2 * 0.55 + seixo * 0.25 + limoChao * 0.3);
+        vec3 corBrejo = mix(corUmida * 0.8, uMusgo * (0.62 + 0.4 * seixo) * luzBioma, musgoBrejo * 0.85);
+        corBioma = mix(corBioma, corBrejo, brejo);
         corBioma = mix(corBioma, corMolhada, molhadoBeira * lamaRara * naBeira);
         // Praia: cascalho e areia claros, mais escuros (molhados) rente à água.
         // R2: o banco de cascalho alarga a faixa até o fim dele e ganha calhaus
@@ -374,6 +386,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         vec3 corLeito = mix(uLeito, uLeitoLimo, limo * 0.35) *
           (0.78 + 0.42 * smoothstep(0.25, 0.75, seixo)) * luzBioma;
         corLeito = mix(corLeito, uPraia * (0.85 + 0.3 * seixo) * luzBioma, praia * 0.45);
+        // R3: sob os dedos e as poças da várzea o fundo é lama escura com limo.
+        corLeito = mix(corLeito, mix(uTerraMolhada * (0.5 + 0.3 * seixo), uLeitoLimo * 0.7, limo * 0.6) * luzBioma, varzea * 0.75);
         corBioma = mix(corBioma, corLeito, dentroAgua);
         leitoMarca = mix(1.0, ${ALFA_LEITO.toFixed(2)}, step(0.5, dentroAgua));
         diffuseColor.rgb = corBioma / max(vColor.rgb, vec3(1e-3));
