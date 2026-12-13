@@ -1226,6 +1226,10 @@ cor.
 - **Olho d'água** (`decorDaMargem`, na [hidrografia](../../web/src/sim/mapa/hidrografia.ts)):
   as plantas baixas saíram de dentro dele para a borda, logo além do anel de
   pedras (1,35–1,6 do raio do olho) e fora da saída do fio.
+- **Moitas do sub-bosque** ([flora_plano](../../web/src/sim/flora_plano.ts)):
+  sorteadas por célula seca, a posição podia cair dentro do contorno real da
+  água (a moita no meio do rio em `--lobo 131,190`); agora ficam a pelo
+  menos 0,4 u da linha d'água (`SUB_LONGE_AGUA`).
 - **Fios e tapete com o mesmo limiar** ([grama_lote](../../web/src/sim/grama_lote.ts)):
   `GRAMA_SOME` 0,45 para os dois (antes o cartão sumia em 0,8 e o fio em
   0,3: na faixa entre eles, solo nu com fios soltos). A borda é recortada por
@@ -1256,7 +1260,7 @@ da beira sem cartão a 0,6 u: ~16% → 0.
 
 Testes: `margem_chao.test.ts` (nenhum fio nem cartão na água e nenhum fio
 sem tapete em volta, nos dois trechos dos prints; plantas do olho d'água em
-terra; o GLSL do chão sem verde pintado nem tom em manchas, e a casca com a
+terra; nenhuma moita do sub-bosque na água; o GLSL do chão sem verde pintado nem tom em manchas, e a casca com a
 mesma cor da lama). Ajustados: `margem_r1` (nenhum fio na água; 882 fios a
 menos de 0,3 u da beira, 119 deitados, nos 5 chunks do gramado medido) e
 `agua_a8b` (fator 0 na água).

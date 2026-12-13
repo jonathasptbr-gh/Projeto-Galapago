@@ -21,7 +21,7 @@ import {
   type EdicaoRelevo,
 } from './mapa/edicao_relevo';
 import { hash2 } from './mapa/ruido';
-import { decorDaMargemDoRelevo } from './mapa/relevo';
+import { aguaComBordaEm, decorDaMargemDoRelevo } from './mapa/relevo';
 import { PREFIXO_RAIZ, RAIZ_DESCE_POR_SAIR, RAIZ_ESTICA_MAX, RAIZ_PAREDE } from './raiz_malha';
 import { ALTURA_NIVEL } from './natureza';
 import { baseNaPegada } from './mapa/altura_jogo';
@@ -325,6 +325,8 @@ export function planejarFlora(
   }
 
   // --- sub-bosque -----------------------------------------------------------
+  /** Distância mínima (u) da moita à linha d'água (o raio da copa dela). */
+  const SUB_LONGE_AGUA = 0.4;
   const celulasDeArvore = new Set<string>();
   for (const a of vegetacao.arvores) {
     celulasDeArvore.add(`${Math.floor(a.x)},${Math.floor(a.z)}`);
@@ -360,6 +362,10 @@ export function planejarFlora(
         // fora: o teste final é na posição da planta, não na célula.
         if (dentroDePoi(vegetacao.pois, x, z)) continue;
         if (crs.length && fundoDeCratera(crs, x, z)) continue;
+        // Chão da beira (2026-12-13): a célula seca pode ter a posição
+        // sorteada dentro do contorno real da água (ou rente a ele) — a moita
+        // lia como tufo plantado no rio.
+        if (Number.isFinite(mapa.semente) && aguaComBordaEm(x, z, mapa.semente).borda > -SUB_LONGE_AGUA) continue;
         itens.push({
           tipo: spec.tipo,
           malha,

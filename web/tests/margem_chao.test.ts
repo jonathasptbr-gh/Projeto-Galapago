@@ -5,6 +5,10 @@ import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { comBiomasRelevo } from '../src/terreno_relevo_view';
 import { COR_TERRA_MOLHADA, criarMaterialRelevo } from '../src/relevo_view';
+import { gerarJanela } from '../src/sim/mapa/janela';
+import { gerarVegetacaoDaJanela } from '../src/mundo_chunks';
+import { planejarFlora, type FloraAsset } from '../src/flora_detalhada';
+import floraJson from '../public/data/flora.json';
 
 /**
  * Chão da beira (2026-12-13, pedido do operador depois da N2): sem tufos na
@@ -71,6 +75,19 @@ describe('chão da beira — grama, lama e tufos', () => {
       expect(isolados).toBe(0);
     });
   }
+
+  it('nenhuma moita do sub-bosque nasce dentro d\'água (a célula seca com a posição na água)', () => {
+    // A janela do --lobo 131,190: antes, uma moita aparecia no meio do rio.
+    const mapa = gerarJanela(96, 144, S);
+    const plano = planejarFlora(mapa, gerarVegetacaoDaJanela(mapa), floraJson as unknown as FloraAsset);
+    let sub = 0;
+    for (const it of plano.itens) {
+      if (it.tipo !== 'sub_bosque' && it.tipo !== 'samambaia') continue;
+      sub++;
+      expect(aguaComBordaEm(it.x, it.z, S).borda, `${it.tipo} ${it.x},${it.z}`).toBeLessThan(0);
+    }
+    expect(sub).toBeGreaterThan(100);
+  });
 
   it("as plantas do olho d'água ficam na borda, em terra (não dentro dele)", () => {
     const plantas = decorDaMargemDoRelevo(-160, -160, 320, 320, S).filter((d) => d.tipo === 'planta');
