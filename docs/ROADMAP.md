@@ -28,10 +28,30 @@ no [conceito](conceito/agua.md).
 
 ---
 
-## Rios, margens e pântano (Agora)
+## Margens naturais (Agora)
+
+Revisão de naturalidade pedida pelo operador em 2026-12-13, depois da R4:
+contornos e arredores da água ainda leem artificiais (faixas de lama
+paralelas à beira, gramado que some perto da água, lago em disco, rio que
+corta o relevo). Entra **antes** da R5 e da R6. Causas e referência natural
+na [análise](conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13).
+
+| # | etapa | o que entrega | depende de |
+|---|-------|---------------|------------|
+| N1 | **Beira pela altura e vegetação como padrão** | terra molhada, lama e grama da beira passam a seguir a altura acima da água (faixa de centímetros no barranco, larga no plano), a beira comum vira vegetada até a água, a lama só aparece com causa (água lenta, faixa da cheia, bordas das poças), o lago ganha receita de margem pelo declive do lado e o banhado fica úmido sem lama à vista em toda parte | — |
+| N2 | **Energia do rio e seção assimétrica** | índice de energia (declive × tamanho) escolhe as receitas no lugar dos ruídos soltos; o fundo encosta na margem de fora nas curvas e há rasos entre elas; banco e barranco rio abaixo do ápice e banco na maioria das curvas de rio médio; inclui a margem que ondula e a correnteza na seção ([análise](conceito/agua.md#linha-da-margem-e-correnteza-análise-2026-12-13)) | N1 |
+| N3 | **Vegetação da beira (núcleo da F3)** | capim alto e ciperáceas na beira, junco e taboa no raso parado (várzea e banhado), nenúfar no remanso e no lago, nada na correnteza: zonação por profundidade, correnteza e declive que borra a linha d'água | N1, N2 |
+| N4 | **Lago pelo relevo e delta na foz** | a beira do lago segue a curva de nível do terreno (braços nos vales, pontas nos espigões, raso largo no lado manso); a foz vira delta que avança no lago, no lugar da trombeta | N1 |
+| N5 | **Planície: dique e lagoas** | junto ao rio lento, dique marginal um pouco mais alto e baixada encharcada atrás; lagoas alongadas e em crescente, paralelas ao rio e ligadas a ele em poucos pontos, no lugar dos dedos perpendiculares da R3; o banhado da R4 segue a mesma lógica | N2, N4 |
+| N6 | **Rio no vale** | o traçado desvia pelo relevo e o vale tem a escala do rio (sem canal cortado no plano); baixada no caminho vira lagoa ou brejo de passagem (sem nível subindo); meandro com onda pela largura e assimétrico; corte fundo só em serra, como garganta (liga à R5) | N2, N5 |
+
+---
+
+## Rios, margens e pântano
 
 Bloco único aprovado em 2026-12-13: o pântano é uma variação de rio e as
-margens mudam junto. Tipos de margem no
+margens mudam junto. R1–R4 feitas; a R5 e a R6 vêm **depois** do bloco
+[margens naturais](#margens-naturais-agora). Tipos de margem no
 [conceito](conceito/agua.md#tipos-de-margem-análise-2026-12-13); o pântano
 que o operador quer, em [mundo](conceito/mundo.md).
 
@@ -41,13 +61,12 @@ que o operador quer, em [mundo](conceito/mundo.md).
 | R2 | ~~**Praia de cascalho e barranco variado**~~ feito ([guia](guias/agua.md#praia-de-cascalho-e-barranco-variado-r2)) | banco de seixos maior nas curvas fortes; barranco com altura, camadas de terra e raízes expostas | R1 |
 | R3 | ~~**Várzea / brejo**~~ feito ([guia](guias/agua.md#várzea--brejo-r3)) | baixada perto do lago e do pântano: faixa quase no nível, água em dedos rasos, poças fixas | R1 |
 | R4 | ~~**Pântano completo**~~ feito ([guia](guias/agua.md#pântano-completo-r4)) | banhado mais comum em volta dos lagos, úmido o tempo todo: travessia lenta pela lama e pela água, neblina baixa mais provável em certas horas e climas, bonito no sol | R3 |
-| R5 | **Laje de pedra** | margem e leito de rocha nas serras, com quedinhas d'água | R1 |
-| R6 | **F3 e beira de mata** | taboa, nenúfar, agrião, junco e cascalho nos nichos de água, margem e pântano; árvore inclinada, raízes e folhas boiando na beira da floresta | R3, R4 |
+| R5 | **Laje de pedra** | margem e leito de rocha onde o rio tem energia (serra, declive forte), com quedinhas d'água e as gargantas da N6 | N2, N6 |
+| R6 | **Resto da F3 e beira de mata** | agrião e o que a N3 não cobriu; árvore inclinada, raízes e folhas boiando na beira da floresta; mata de galeria ou arbustos ao longo do rio em campo aberto; troncos caídos na curva de fora | N3 |
 
-**Fila do bloco** (entra depois da R6, na ordem):
-
-- **Terraço:** dois níveis de margem (várzea estreita e, atrás, o barranco) em rio médio e grande.
-- **Margem que ondula e correnteza na seção** (operador, 2026-12-13): a linha d'água ondula mais no rio lento e largo e menos no riacho rápido, com reentrâncias curtas; a correnteza desenhada corre no meio e para na beira ([análise](conceito/agua.md#linha-da-margem-e-correnteza-análise-2026-12-13)).
+**Fora da fila** (revisão de 2026-12-13): o **terraço** saiu — na escala dos
+rios do jogo lê como degrau; o dique e a baixada da N5 ocupam o lugar. A
+**margem que ondula e correnteza na seção** entrou na N2.
 
 ---
 
@@ -71,14 +90,14 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 
 ---
 
-## Fase 1 — Fundação do Mundo (depois do bloco de rios)
+## Fase 1 — Fundação do Mundo (depois dos blocos de margens e rios)
 
 | # | item | o que entrega | depende de |
 |---|------|---------------|------------|
 | 1 | ~~**Pântano completo**~~ | virou a R4 do bloco de rios | — |
 | 2 | **Frutos nas árvores F1** | frutos visíveis nas 6 árvores (âncoras existem), aparecendo/sumindo com calendário sazonal | — |
 | 3 | **F2 — arbustos e chão** | amora, framboesa, mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem, cogumelos por nicho | 2 (camada de fruto) |
-| 4 | ~~**F3 — plantas de água e pântano**~~ | virou a R6 do bloco de rios | R4 |
+| 4 | ~~**F3 — plantas de água e pântano**~~ | virou a N3 (núcleo) e a R6 (resto) | — |
 | 5 | **Calibração de clima/estações** | números e aparência de temperatura, neve, chuva, vento, noite validados em mobile real ([conceito](conceito/mundo.md)) | — |
 
 ---

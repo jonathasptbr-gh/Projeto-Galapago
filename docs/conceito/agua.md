@@ -22,7 +22,7 @@
 - **Gelo:** no inverno a água segue líquida. Congelar é decisão do operador
   (muda travessia e mecânica, não só aparência).
 - Margens, várzea, pântano e plantas de água formam o bloco
-  [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano-agora) (R1–R6).
+  [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano) (R1–R6).
 - **Grama sob a poça** (achado da A7): a grama é instanciada na montagem do
   chunk e não lê a água da grade, então a poça de chuva no gramado fica quase
   toda escondida pelas lâminas — antes e depois da A7. Deitar ou encurtar a
@@ -67,7 +67,7 @@ por mais canais do atributo `margemViva` (a receita e o gramado existem
 desde a R1: [guia](../guias/agua.md#receita-de-margem-e-gramado-até-a-água-r1); cascalho e barranco variado
 na R2: [guia](../guias/agua.md#praia-de-cascalho-e-barranco-variado-r2); várzea na R3:
 [guia](../guias/agua.md#várzea--brejo-r3)). Decidido em 2026-12-13: todos
-entram, na ordem do [roadmap](../ROADMAP.md#rios-margens-e-pântano-agora)
+entram, na ordem do [roadmap](../ROADMAP.md#rios-margens-e-pântano)
 (R1 gramado, R2 cascalho e barranco, R3 várzea, R4 pântano, R5 laje, R6 beira
 de mata com a F3); o terraço fica na fila do bloco.
 
@@ -122,3 +122,59 @@ e o vau precisam passar de novo; os fios d'água (riacho fino) não podem
 estreitar abaixo de `MEIA_LAMINA_MIN`; a junção e a foz já usam máximo suave
 e podem pedir ajuste. Teste lógico mede a amplitude por trecho; a leitura de
 "canal" contra "rio natural" é de olho, no aparelho.
+
+## Revisão de naturalidade (análise, 2026-12-13)
+
+Pedido do operador depois da R3: os contornos e arredores de rios e lagos
+ainda leem artificiais (enseadas, barrancos, gramado perto da água, excesso
+de bordas de lama). A análise, feita no código, aponta três causas e o
+bloco [margens naturais](../ROADMAP.md#margens-naturais-agora) (N1–N6) as
+ataca antes da R5 e da R6.
+
+**Causas:**
+
+1. **Tudo pela distância horizontal à água.** Terra molhada (~1,35 u),
+   terra úmida (até 2 u) e grama que encolhe (0,3–1,8 u) são faixas
+   paralelas à linha d'água, de largura quase fixa — leem como contorno
+   desenhado. Na natureza a umidade segue a **altura acima da água** (e o
+   solo): faixa de centímetros no barranco, larga e recortada no plano.
+2. **Água imposta ao relevo.** O rio é a reta nascente → lago com duas
+   senoides (o relevo não o desvia; onde o chão sobe, ele corta canal de até
+   2,6 u; onde baixa aquém do lago, o nível sobe de volta). O lago é um disco
+   cavado (±18% de ruído) com foz em trombeta, que lê como estuário.
+3. **Tipos de margem por ruídos independentes** (9 a 16 u), não por causa:
+   a margem troca de tipo a cada 10–15 u, em retalhos.
+
+**O que a natureza faz** (referência da "realidade ilustrada"):
+
+- **Lama é exceção**: faixa de oscilação do nível (até a cheia), água lenta
+  que deposita, bebedouro e trilha de bicho, beira de lago em seca. A beira
+  comum é **vegetada**, e a vegetação perto da água é **mais alta e densa**:
+  gramado baixo → capim alto e ciperáceas → junco e taboa no raso parado →
+  nenúfar no remanso → nada na correnteza. É ela que borra a linha d'água.
+- **Seção assimétrica na curva**: o fundo encosta na margem de fora (poço
+  azul), a de dentro é rasa e sobe devagar sobre o banco; entre as curvas,
+  rasos com corredeira. Banco e erosão ficam um pouco rio abaixo do ápice.
+- **Energia do rio** (declive × tamanho) decide o tipo: rio forte tem pedra,
+  cascalho, barranco e margem firme; rio lento tem lama fina, várzea, juncos
+  e margem que ondula.
+- **Planície**: junto ao rio, um dique marginal um pouco mais alto; atrás, a
+  baixada encharcada; lagoas alongadas e paralelas ao rio, muitas em
+  crescente (meandro abandonado), ligadas a ele em poucos pontos — não dedos
+  perpendiculares em pente.
+- **Lago**: a beira é a curva de nível do terreno no nível d'água (braços
+  nos vales que chegam, pontas nos espigões, raso largo no lado manso); na
+  foz, o rio deposita um **delta** que avança no lago.
+- **Rio no vale**: segue o fundo do vale, que tem a escala dele; baixada no
+  caminho vira lagoa ou brejo de passagem; corte fundo só em serra (garganta
+  de pedra). O meandro tem onda de ~10–14 larguras do rio e é assimétrico.
+- **Mata ciliar**: em campo aberto o rio se vê de longe pela faixa de mata
+  de galeria ou de arbustos; na curva de fora o barranco derruba árvores
+  (troncos na água).
+
+**Planos anteriores revistos:** o terraço sai da fila (na escala de 1–5 u
+lê como degrau; entra o dique + baixada da N5); a "margem que ondula e
+correnteza na seção" entra na N2; o núcleo da F3 (capim alto, ciperácea,
+junco, taboa) sai da R6 e vira a N3, antes da laje; a R4 (banhado) fica, e
+a N1 tira dela a lama permanente à vista (o chão fica úmido sob vegetação),
+a N3 a cobre de plantas e a N5 a refaz como baixada atrás do dique.

@@ -851,7 +851,7 @@ rastro dos obstáculos em movimento e o FPS no aparelho (`?debug=1`).
 
 ## Receita de margem e gramado até a água (R1)
 
-Primeira etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano-agora)
+Primeira etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano)
 (2026-12-13), da análise em
 [tipos de margem](../conceito/agua.md#tipos-de-margem-análise-2026-12-13).
 
@@ -899,7 +899,7 @@ gramado e o FPS e o tempo de montagem dos chunks (`?debug=1`).
 
 ## Praia de cascalho e barranco variado (R2)
 
-Segunda etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano-agora)
+Segunda etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano)
 (2026-12-13). Dois campos novos da `ReceitaMargem`
 ([hidrografia](../../web/src/sim/mapa/hidrografia.ts)), contínuos como os da R1.
 
@@ -974,7 +974,7 @@ perto no celular (a câmera de cima mostra pouco dela).
 
 ## Várzea / brejo (R3)
 
-Terceira etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano-agora)
+Terceira etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano)
 (2026-12-13). Campo novo da `ReceitaMargem`
 ([hidrografia](../../web/src/sim/mapa/hidrografia.ts)), contínuo como os outros.
 
@@ -1031,7 +1031,7 @@ celular e a cheia sobre a várzea.
 
 ## Pântano completo (R4)
 
-Quarta etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano-agora)
+Quarta etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano)
 (2026-12-13). Decisões do operador: banhado em parte da volta de **todo**
 lago; a lama atrasa **25%**; a névoa é **só visual**.
 
