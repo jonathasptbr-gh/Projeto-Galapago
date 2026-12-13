@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { Agua } from '../src/sim/agua';
-import { CICLO_CHUVA, VAZAO_CHUVA, chover } from '../src/sim/chuva_agua';
+import { CICLO_CHUVA, VAZAO_CHUVA, pulsoChuva } from '../src/sim/chuva_agua';
 import { chaoDaCelula, criarCampoNiveis } from '../src/sim/niveis';
 import type { MapaGerado } from '../src/sim/mapa/janela';
 import { atualizarLuzDaAgua, criarPocas, geometriaPocas, materialAguaRasa } from '../src/agua_relevo_view';
+
+/** A7d: a gota SEM o solo (a absorção, as poças rasas e o teto estão em agua_a7d.test.ts). */
+function chover(g: Agua, intensidade: number, dt: number, passo: number): number {
+  return g.chuvaEmFaixa(((passo % CICLO_CHUVA) + CICLO_CHUVA) % CICLO_CHUVA, CICLO_CHUVA, pulsoChuva(intensidade, dt));
+}
 
 describe('T5 — chuva, encosta e poça visível', () => {
   it('cobre a janela inteira uma vez por ciclo, sem sorteio, conservando a chuva sem evaporação', () => {

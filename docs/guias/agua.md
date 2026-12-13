@@ -592,6 +592,63 @@ logo após passar, aos 20 s e a 1 min; chuva comum aos 10, 20 e 45 s e longe do
 animal; lama com poça nos três perfis. Não verificado: piscar e FPS reais no
 aparelho (`?debug=1`).
 
+## Solo que absorve, poças rasas e teto da chuva (A7d)
+
+Avaliação do operador sobre a A7c (2026-12-13): a tempestade alagava o mapa
+todo, a chuva só juntava onde o animal ficava parado e a faixa nova chegava
+seca. Regras em [`chuva_agua.ts`](../../web/src/sim/chuva_agua.ts) e
+[`agua.ts`](../../web/src/sim/agua.ts); números em
+[`agua.json`](../../dados/agua.json) (seção `chuva`).
+
+- **Encharque regional** (`Agua.encharque`, 0..1): sobe com a intensidade
+  (`encharca_s` = 60 s de chuva cheia) e desce sem chuva (`seca_s` = 240 s).
+  É da região, não da célula: passa inteiro para a janela nova.
+- **Três estágios.** Com o solo seco a chuva só molha (o splat escurece, A7c).
+  De encharque 0,2 a 0,6 abrem as **poças rasas isoladas**; de 0,5 a 1 a
+  chuva começa a **correr** até as depressões, no máximo `escoa_max` (35%) —
+  o resto o solo absorve. Tempestade: poças em ~20 s, alagamento a partir de
+  ~45 s; chuva comum: poças em ~45 s, alagamento depois de ~1 min.
+- **Poças rasas isoladas** (`bolsao`, `capacidadeBolsao`): microdepressões
+  pelo ruído do mundo (manchas de ~2,4 células, limiar `bolsao_limiar`),
+  até `bolsao_max` (6 cm), só no chão quase plano e a mais de
+  `RAIO_SEM_BOLSAO` (2) células do rio/mar. A gota que cai nela ou numa
+  vizinha enche a poça; o que não cabe segue o caminho normal da gota. A
+  poça segura a água até a própria borda: acima de `ESCOA_MIN` ela continua
+  parada e só o que passa da borda escorre. São ~13% do chão da janela de
+  teste (semente 42). Mais rasas que o tapete da grama, elas aparecem no
+  chão aberto e entre as cerdas, não sob o gramado denso.
+- **Teto da chuva** (`Agua.retido`, `tetoChuva`): a água de chuva guardada na
+  janela soma o que a chuva entrega à terra e cai na proporção do que a terra
+  perde (evaporação, rio). Acima de `teto` (0,012 por célula de terra ×
+  intensidade) a chuva só molha. Na janela da semente 42, 150 s de
+  tempestade: 21% da terra molhada e 11% com mais de 5 cm, fundura máxima
+  ~0,2 u (antes: 38%, 29% e 0,96 u); chuva comum: 15%, 5% e 0,17 u.
+- **Ar úmido.** Com o solo encharcado a água parada evapora a
+  `EVAPORA_ENCHARCADO` (30%) da taxa: depois da tempestade o alagamento baixa
+  em ~1 min e as poças rasas duram ~1,5 min.
+- **Faixa nova já alagada** (`preencherFaixaNova`): além da película e da
+  umidade medianas (A7c), as poças rasas da faixa chegam tão cheias quanto as
+  da janela anterior e cada célula da faixa recebe a chuva guardada por
+  célula de lá (menos a das poças e a película), escorrida na hora até as
+  depressões daqui. Na troca de janela em tempestade: a faixa chega com 14%
+  molhada e 4% funda, 20% e 8% em 5 s (a mesma faixa com 150 s de chuva
+  própria: 26% e 12%); antes chegava sem nada fundo.
+- **Captura:** `__GALAPAGO__.simularChuva(intensidade, segundos)` adianta a
+  chuva da janela (o headless roda a ~1 fps).
+
+Os [testes](../../web/tests/agua_a7d.test.ts) cobrem o encharque, o chão que
+absorve no começo, a poça rasa que enche sem transbordar, o teto, a chuva
+guardada que cai com a evaporação, as microdepressões do mundo (fora do rio)
+e, na janela real, o alagamento limitado e a faixa nova já alagada. Capturas
+por software (semente 42): tempestade aos 32 e 150 s, perto do rio. Não
+verificado: a leitura no aparelho e o FPS (`?debug=1`).
+
+**Rio coberto pelo alagamento — a decidir.** Com o teto, a planície não
+afoga mais em volta do rio. Cobrir rios e lagos quando o alagamento passa do
+nível deles (o rio subir na cheia e transbordar, a lâmina do alagamento
+tomando a superfície) muda a hidrografia, que esta etapa não mexe: fica para
+decisão do operador ([roadmap](../ROADMAP.md)).
+
 ## Rios orgânicos: hierarquia e bordas (A8)
 
 Direção B do estudo (operador, 2026-12-12), em duas fatias. **A8a, na

@@ -66,6 +66,8 @@ export const EVAPORA = 0.0015;
  * abaixo disto ainda some de vez (evaporação).
  */
 export const SECO = 0.0001;
+/** A7d: fração da evaporação com o solo encharcado (1 = seco, sem desconto). */
+export const EVAPORA_ENCHARCADO = 0.3;
 /**
  * Fluxo (unidades³/s) a partir do qual a água conta como correnteza (evapora
  * só 15% do normal).
@@ -226,6 +228,29 @@ export class Agua {
   private _novos: number[] = [];
   /** Piso permanente de umidade: índice -> valor (margens). */
   private readonly _margens = new Map<number, number>();
+  /**
+   * A7d: encharque REGIONAL do solo (0..1). Sobe com a chuva e desce sem ela
+   * (`chuva_agua.atualizarEncharque`); decide quando nascem as poças rasas e
+   * quando a chuva começa a escorrer. Passa inteiro para a janela nova.
+   */
+  encharque = 0;
+  /**
+   * A7d: volume de água de CHUVA guardado na janela (unidades³): soma o que a
+   * chuva entrega à terra e cai na proporção do que a terra perde (evaporação,
+   * rio). O teto da chuva e a faixa nova da troca de janela leem daqui.
+   */
+  retido = 0;
+  /**
+   * A7d: capacidade da POÇA RASA ISOLADA de cada célula (unidades, abaixo de
+   * `ESCOA_MIN`): as microdepressões do chão. A gota que cai numa delas fica
+   * ali até enchê-la. `null`: sem poças rasas (testes, mapa de teste).
+   */
+  bolsao: Float32Array | null = null;
+  /** A7d: células de terra (não rio/mar), para as médias por célula. */
+  private _terra = -1;
+  /** A7d: microdepressão que recolhe a chuva de cada célula (cache). */
+  private _vizBolsao: Int32Array | null = null;
+  private _vizBolsaoDe: Float32Array | null = null;
   /** A7c: destino da gota de chuva por célula (cache; ver `destinosDaGota`). */
   private _destinoGota: Int32Array | null = null;
   private _evaporacao: number;
@@ -378,6 +403,7 @@ export class Agua {
     const i = this.indice(c);
     this.rios.set(i, Math.max(0.0, profundidade));
     this._destinoGota = null;
+    this._terra = -1;
     this.agua[i] = this.rios.get(i) as number;
     this.umidade[i] = 1.0;
     if (length(dir) > MIN_DIR) {
@@ -399,6 +425,7 @@ export class Agua {
     if (!this.rios.has(i)) return false;
     this.rios.delete(i);
     this._destinoGota = null;
+    this._terra = -1;
     this.alimentadores.delete(i);
     for (let k = 0; k < 4; k++) this.canos[i * 4 + k] = 0.0;
     this.marcar(i);
@@ -517,6 +544,11 @@ export class Agua {
     };
     ativar(anterior._lista, this._lista);
     ativar(anterior._novos, this._novos);
+    // A7d: o encharque é regional (vale para a janela nova inteira); a chuva
+    // guardada atravessa na proporção da água de terra que atravessou.
+    this.encharque = anterior.encharque;
+    const aguaAntes = anterior.retido > 0 ? anterior.aguaNaTerra() : 0;
+    this.retido = aguaAntes > 0 ? anterior.retido * Math.min(1, this.aguaNaTerra() / aguaAntes) : 0;
     if (n > 0) this.versao += 1;
     return n;
   }
@@ -534,19 +566,88 @@ export class Agua {
    * fica onde caiu. Devolve o volume entregue à terra. Determinístico: a ordem
    * das células e o desempate (+x, −x, +z, −z) são fixos.
    */
-  chuvaEmFaixa(fase: number, ciclo: number, profundidade: number): number {
+  chuvaEmFaixa(
+    fase: number, ciclo: number, profundidade: number,
+    escoa = 1, fatorBolsao = 0, teto = Infinity,
+  ): number {
     if (!(profundidade > 0) || !Number.isInteger(fase) || !Number.isInteger(ciclo) || ciclo < 1) return 0;
     const destino = this.destinosDaGota();
+    // A7d: abaixo do `teto` de água de chuva guardada na janela, a gota enche
+    // a microdepressão; o que não cabe corre a fração `escoa` (o resto o solo
+    // absorve). Acima do teto a chuva só molha (o splat), sem juntar mais.
+    if (!(this.retido < teto)) return 0;
+    const fracao = clamp(escoa, 0, 1);
+    const bolsao = fatorBolsao > 0 ? this.bolsao : null;
+    const vizBolsao = bolsao ? this.bolsaoMaisPerto(bolsao) : null;
     let volume = 0;
     for (let i = fase; i < this.agua.length; i += ciclo) {
+      // A7d: a microdepressão segura a chuva que cai nela e nas vizinhas até a
+      // borda (poça rasa isolada: não transborda nem se junta às outras).
+      let resto = profundidade;
+      const b = vizBolsao ? vizBolsao[i] : -1;
+      if (b >= 0 && bolsao) {
+        const cabe = Math.min(resto, bolsao[b] * fatorBolsao - this.agua[b]);
+        if (cabe > 0) {
+          this.agua[b] = this.agua[b] + cabe;
+          this.marcar(b);
+          volume += cabe;
+          resto -= cabe;
+        }
+      }
+      const corre = resto * fracao;
+      if (!(corre > 0)) continue;
       const j = destino[i];
       if (j < 0) continue;
-      this.agua[j] = this.agua[j] + profundidade;
+      this.agua[j] = this.agua[j] + corre;
       this.marcar(j);
-      volume += profundidade;
+      volume += corre;
     }
-    if (volume > 0) this.versao += 1;
+    if (volume > 0) {
+      this.retido += volume;
+      this.versao += 1;
+    }
     return volume;
+  }
+
+  /**
+   * A7d: para cada célula, a microdepressão que recolhe a chuva dela — ela
+   * mesma ou a vizinha (4) de maior capacidade; `-1`: nenhuma. Guardado
+   * enquanto o campo de `bolsao` for o mesmo.
+   */
+  private bolsaoMaisPerto(bolsao: Float32Array): Int32Array {
+    if (this._vizBolsao && this._vizBolsaoDe === bolsao) return this._vizBolsao;
+    const n = this.agua.length;
+    const v = new Int32Array(n).fill(-1);
+    for (let i = 0; i < n; i++) {
+      if (this.rios.has(i)) continue;
+      let melhor = bolsao[i] > 0 ? i : -1;
+      let cap = bolsao[i];
+      for (let k = 0; k < 4; k++) {
+        const j = this._viz[i * 4 + k];
+        if (j >= 0 && !this.rios.has(j) && bolsao[j] > cap) {
+          cap = bolsao[j];
+          melhor = j;
+        }
+      }
+      v[i] = melhor;
+    }
+    this._vizBolsao = v;
+    this._vizBolsaoDe = bolsao;
+    return v;
+  }
+
+  /** A7d: células de terra da janela (não rio/mar). */
+  celulasTerra(): number {
+    if (this._terra < 0) this._terra = this.agua.length - this.rios.size;
+    return this._terra;
+  }
+
+  /** A7d: água sobre a terra (fora do rio/mar fixo), nas células ativas. */
+  aguaNaTerra(): number {
+    let s = 0;
+    for (const i of this._lista) if (!this.rios.has(i)) s += this.agua[i];
+    for (const i of this._novos) if (!this.rios.has(i)) s += this.agua[i];
+    return s;
   }
 
   /**
@@ -624,8 +725,17 @@ export class Agua {
     const filme = anterior.filmeTipico();
     const agua = filme.agua >= SECO ? filme.agua : 0;
     const umidade = clamp(filme.umidade, 0, 1);
-    if (agua <= 0 && umidade <= 0) return 0;
+    // A7d (operador: "não alaga por causa do personagem estar ali"): a faixa
+    // nova chega com as poças rasas tão cheias quanto as da anterior e com a
+    // chuva guardada por célula de lá, escorrida até as depressões daqui.
+    // Só com chuva (encharque): a poça da bola ou da cratera não enche nada.
+    const bolsoes = anterior.encharque > 0 ? anterior.bolsoesCheios() : { fracao: 0, agua: 0 };
+    // A película já é parte da chuva guardada: entra só o que passa dela.
+    const porCelula = Math.max(0, (anterior.retido - bolsoes.agua) / Math.max(1, anterior.celulasTerra()) - agua);
+    if (agua <= 0 && umidade <= 0 && bolsoes.fracao <= 0 && porCelula <= 0) return 0;
+    const destino = porCelula > 0 ? this.destinosDaGota() : null;
     let n = 0;
+    let somado = 0;
     for (let y = 0; y < this.altura; y++) {
       const yAnt = y + dz;
       const linhaFora = yAnt < 0 || yAnt >= anterior.altura;
@@ -634,14 +744,45 @@ export class Agua {
         if (!linhaFora && xAnt >= 0 && xAnt < anterior.largura) continue;
         const i = y * this.largura + x;
         if (this.rios.has(i)) continue;
-        if (agua > this.agua[i]) this.agua[i] = agua;
+        if (agua > this.agua[i]) {
+          somado += agua - this.agua[i];
+          this.agua[i] = agua;
+        }
+        const cheio = this.bolsao ? this.bolsao[i] * bolsoes.fracao : 0;
+        if (cheio > this.agua[i]) {
+          somado += cheio - this.agua[i];
+          this.agua[i] = cheio;
+        }
         if (umidade > this.umidade[i]) this.umidade[i] = umidade;
-        this.marcar(i);
+        if (this.agua[i] > 0 || this.umidade[i] > 0) this.marcar(i);
         n++;
+        const j = destino ? destino[i] : -1;
+        if (j >= 0) {
+          this.agua[j] = this.agua[j] + porCelula;
+          this.marcar(j);
+          somado += porCelula;
+        }
       }
     }
+    this.retido += somado;
     if (n > 0) this.versao += 1;
     return n;
+  }
+
+  /**
+   * A7d: quanto as poças rasas estão cheias — `fracao` = água ÷ capacidade
+   * somadas nas microdepressões; `agua` = a água que elas guardam.
+   */
+  bolsoesCheios(): { fracao: number; agua: number } {
+    if (!this.bolsao) return { fracao: 0, agua: 0 };
+    let cap = 0, agua = 0;
+    for (let i = 0; i < this.bolsao.length; i++) {
+      const b = this.bolsao[i];
+      if (!(b > 0) || this.rios.has(i)) continue;
+      cap += b;
+      agua += Math.min(this.agua[i], b);
+    }
+    return { fracao: cap > 0 ? agua / cap : 0, agua };
   }
 
   /** Células no conjunto ativo (iteradas pelo passo), na ordem de iteração. */
@@ -672,11 +813,20 @@ export class Agua {
     if (dt <= 0.0 || !Number.isFinite(dt)) return;
     const n = Math.max(1, Math.ceil(dt / this._subpassoMax));
     const sub = dt / n;
+    const antes = this.retido > 0 ? this.aguaNaTerra() : 0;
     let mudou = false;
     for (let i = 0; i < n; i++) {
       if (this.subpasso(sub)) mudou = true;
     }
     if (mudou) this.versao += 1;
+    // A7d: a chuva guardada perde na proporção do que a terra perdeu
+    // (evaporação, rio); água que entrou por fonte/trecho solto não conta.
+    if (this.retido > 0) {
+      const depois = this.aguaNaTerra();
+      const fator = antes > 0 ? Math.min(1, depois / antes) : 0;
+      this.retido = Math.min(this.retido * fator, depois);
+      if (this.retido < 1e-6) this.retido = 0;
+    }
   }
 
   /**
@@ -710,7 +860,10 @@ export class Agua {
     for (const i of this._lista) {
       if (this.rios.has(i)) continue;
       const base = i * 4;
-      if (this.agua[i] < ESCOA_MIN) {
+      // A7d: a microdepressão segura a água até a própria borda (`bolsao`):
+      // só o que passa dela escorre (a poça cheia não esvazia de uma vez).
+      const livre = this.bolsao !== null ? this.agua[i] - this.bolsao[i] : this.agua[i];
+      if (this.agua[i] < ESCOA_MIN || livre <= 1e-5) {
         // lâmina fina: não escorre (o cano é zerado e a célula segura a água)
         for (let k = 0; k < 4; k++) this.canos[base + k] = 0.0;
         continue;
@@ -731,7 +884,7 @@ export class Agua {
         soma += f;
       }
       if (soma > 0.0) {
-        const escala = this.agua[i] / (soma * dt);
+        const escala = livre / (soma * dt);
         if (escala < 1.0) {
           for (let k = 0; k < 4; k++) this.canos[base + k] *= escala;
         }
@@ -763,13 +916,16 @@ export class Agua {
     // 4) as vizinhas que acabaram de receber água já secam/umedecem neste
     //    subpasso (o mesmo resultado do passo completo, sem esperar o próximo).
     this.juntar();
+    // A7d: com o solo encharcado o ar está úmido e a água parada seca devagar
+    // (a poça dura depois da chuva; a da tempestade não some em meio minuto).
+    const umido = 1 - (1 - EVAPORA_ENCHARCADO) * clamp(this.encharque, 0, 1);
     for (const i of this._lista) {
       if (this.rios.has(i)) continue;
       let a = this.agua[i];
       if (a > 0.0 && this._evaporacao > 0.0) {
         // a água PARADA é a que seca à vista; correnteza quase não perde
         const parada = 1.0 - clamp(length(this.fluxo[i]) / CORRENTE, 0.0, 0.85);
-        a = Math.max(0.0, a - this._evaporacao * parada * dt);
+        a = Math.max(0.0, a - this._evaporacao * parada * umido * dt);
         // a película fina some de vez (é evaporação: sem ela, conserva)
         if (a < SECO && !this.fontes.has(i)) a = 0.0;
       }

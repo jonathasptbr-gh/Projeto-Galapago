@@ -68,6 +68,7 @@ import {
   type SistemaFlora,
 } from './flora_detalhada';
 import { Agua } from './sim/agua';
+import { bolsoesDaJanela } from './sim/chuva_agua';
 import { obstaculosNaAgua, velocidadeCorrenteza, type ObstaculoAgua } from './sim/agua_fluidez';
 import { Superficie, type CopaCenario } from './sim/superficie';
 import {
@@ -505,8 +506,10 @@ export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}): Agua {
       }
     }
   }
+  // A7d: poças rasas isoladas nas microdepressões (ruído do mundo, sem rio).
+  bolsoesDaJanela(agua, { x: mapa.origem[0], y: mapa.origem[1] }, mapa.semente);
   // Rio interativo: o trecho em volta de cada selo é água comum da grade.
-  soltarTrechos(agua, mapa, (relevo as CampoEditavel | undefined)?.selos ?? []);
+  soltarTrechos(agua, mapa,(relevo as CampoEditavel | undefined)?.selos ?? []);
   return agua;
 }
 

@@ -1946,6 +1946,14 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
       return edicoesRelevo.map((e) => ({ ...e }));
     },
     editarRelevo: (tipo: TipoEdicaoRelevo) => editarRelevo(tipo),
+    // A7d: capturas adiantam a chuva na água da janela (o headless roda a ~1 fps).
+    simularChuva: (intensidade: number, segundos: number) => {
+      if (!agua) return;
+      for (let k = 0; k < Math.round(segundos * 30); k++) {
+        chover(agua, intensidade, 1 / 30, passoChuva++);
+        agua.passo(1 / 30);
+      }
+    },
     // `mundoModo`, `modo` e `cena` ficam por compatibilidade com quem lê o
     // estado e o log: desde a remoção do mundo antigo (2026-12-02) o único
     // valor é 'chunks'.
