@@ -1272,3 +1272,67 @@ virou tapete até a água e uma mancha de lama de uma cor) e o início. Não
 verificado: o FPS no aparelho (+9% de cartões); no início a lama com causa
 junto ao lago, já de uma cor, ainda lê marrom-alaranjada sob o sol da manhã
 (a cor `#5b4733` é decisão do operador).
+
+## Beira exuberante: grama alta e descidas de lama (CB2)
+
+Pedido do operador depois da CB (print no aparelho, 2026-12-13;
+[observação](../conceito/agua.md#beira-exuberante-observação-2026-12-13)): o
+tapete baixo leu como grama rasa, não como musgo; a grama deve ficar
+gradualmente MAIOR perto do rio, a mancha de lama ganha uma "entrada" de
+grama baixa do lado do campo (a descida para a água), e as fronteiras de cor
+da beira se suavizam. A flora diversificada da beira fica para a N3/R6.
+
+- **Grama maior perto do rio** ([grama_chunk](../../web/src/sim/mapa/grama_chunk.ts),
+  `margemDaGramaNaArea().crescer`; [grama_lote](../../web/src/sim/grama_lote.ts),
+  `crescerNaAgua`): fator da altura ×1 a `CRESCE_LONGE` 3,2 u da linha
+  d'água (ou do fim do banco de cascalho) até ×`CRESCE_MAX` 2,2 a
+  `CRESCE_PERTO` 0,5 u, com a borda desencontrada por ruído. Vale nos fios e
+  nos cartões; a largura cresce 30% disso (`CRESCE_LARGURA`). Onde cresce,
+  desfaz 75% do encolhimento da orla da beira (`CRESCE_DESFAZ_ORLA`): medido,
+  a orla deixava o fio rente à água a ~0,37 do campo — era ela o "tapete
+  raso" — e só o fator não passava de ~0,8–1,3 do campo. O limiar
+  (`GRAMA_SOME`), o recorte e "nada na água" não mudam; barranco (encosta) e
+  praia/cascalho continuam sem grama. `ALTURA_MAX_INSTANCIA` da esfera do
+  balde (grama_view) 1,2 → 1,6.
+- **Descidas de lama** (`crescer`, mesma função): do ponto, pela normal da
+  beira (gradiente da distância), acha o pé na linha d'água; se ali há lama
+  com causa (`lama` ≥ `DESCIDA_LAMA` 0,45), anda ao longo da beira até a lama
+  acabar dos dois lados (até `DESCIDA_VARRE` 6 u). O corredor é a faixa pela
+  normal que passa pelo MEIO da mancha: inteiro até 0,5 u de lado, some até
+  1 u (~1,5–2 u de largura), com a grama ×`DESCIDA_ALTURA` 0,8 até
+  `DESCIDA_ALCANCE` 3,8 u da água. Mancha menor que 1 u ou maior que 12 u
+  (as poças da várzea e do banhado) fica sem descida. Determinístico por
+  posição; a primeira forma (o nó do ruído da mancha) caía longe da lama e
+  foi trocada.
+- **Fronteiras de cor** ([relevo_view](../../web/src/relevo_view.ts),
+  [terreno_relevo_view](../../web/src/terreno_relevo_view.ts)): a casca de
+  lama começava ~20% mais escura que o chão em volta (a cor pura × grão ×
+  baixos dos torrões, contra a terra úmida ×1,18 misturada à lama do chão);
+  agora a borda dela clareia ×`BORDA_CASCA_CLARA` 1,12 e escurece para o
+  miolo (`relevoMiolo`), e os baixos e o bump dos torrões só no miolo. A
+  lama do próprio chão faz o mesmo (×1,1 na franja). A praia entra numa
+  faixa de ao menos ~0,45 u (antes ~0,16 u na praia estreita). Sem tom em
+  manchas nem verde pintado.
+
+Custo medido (`prepararJanela(96, 144)`, semente 42, janela 5×5 do
+`--lobo 131,190`): cartões 126 998 e fios 76 178 — os mesmos (só muda o
+tamanho); `gramaMs` ~1,14 s → ~1,19 s no container. Altura média (fios e
+cartões) rente à água (< 1 u): ~0,15 → ~0,65 u; a 1–2 u ~0,26 → ~0,57; no
+campo ~0,35 (igual).
+
+Testes: `margem_cb2.test.ts` (rente à água > 1,6× o campo e a 1–2 u > 1,25×,
+nenhuma instância na água nem acima da esfera do balde; a descida só onde há
+lama com causa na beira, ~60 pontos contra ~1000 de grama alta; longe da água
+fator 1). Os da beira (`margem_chao`, `margem_r1`, `margem_n1`, `agua_a8b`,
+`margem_r2`, `pantano_r4`) passam sem mudar número.
+
+Capturas por software (semente 42) antes/depois: `--lobo 131,190` (o capim
+alto chega à água nas duas margens; o banco de cascalho da curva continua
+limpo), `--lobo 141,203` (capim alto até a água; a mancha de lama da margem
+de lá lê menor, coberta em parte pela grama alta em volta) e o início (a lama
+laranja junto ao lago quase some sob a grama alta). Triângulos: iguais em
+131,190 (722 mil); em 141,203, 594 → 696 mil (a esfera maior do balde
+descarta menos baldes na borda da tela). Não verificado: o FPS no aparelho
+(mesmas instâncias, mas lâminas maiores = mais preenchimento); se a descida
+lê como trilho no print (nas capturas ela não aparece de forma clara); se a
+lama coberta pela grama alta ficou escondida demais.

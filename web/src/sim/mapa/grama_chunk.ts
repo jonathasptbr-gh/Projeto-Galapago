@@ -71,6 +71,30 @@ const PASSO_FINO = 0.5;
 const GRAMA_ALTA = 0.14;
 const GRAMA_RENTE = 0.55;
 
+/**
+ * CB2 (operador, 2026-12-13: "a grama fica gradualmente maior conforme se
+ * aproxima do rio"; o tapete baixo da CB leu como grama rasa): a altura da
+ * grama cresce de ×1 a `CRESCE_LONGE` u da linha d'água até ×`CRESCE_MAX` a
+ * `CRESCE_PERTO` u dela (rente à água a orla da N1 ainda a encurta um pouco).
+ */
+const CRESCE_MAX = 2.2;
+const CRESCE_PERTO = 0.5;
+const CRESCE_LONGE = 3.2;
+/**
+ * CB2: na descida da mancha de lama (`descidaDaLama`) a grama fica baixa —
+ * ×`DESCIDA_ALTURA` — do pé da lama até `DESCIDA_ALCANCE` u da água, onde
+ * volta ao tamanho do campo.
+ */
+const DESCIDA_ALTURA = 0.8;
+const DESCIDA_ALCANCE = 3.8;
+/** Lama com causa na beira (`margemVivaDoRelevo.lama`) que conta como mancha. */
+const DESCIDA_LAMA = 0.45;
+/** Até onde (u, de cada lado) procura o fim da mancha ao longo da beira. */
+const DESCIDA_VARRE = 6;
+/** Meia largura (u) do corredor inteiro e a borda em que ele some (~1,5–2 u de largura). */
+const DESCIDA_MEIA = 0.5;
+const DESCIDA_BORDA = 0.5;
+
 /** Receita mínima do gramado para a célula d'água rasa receber grama. */
 const GRAMADO_CELULA = 0.35;
 
@@ -85,6 +109,11 @@ export interface MargemDaGrama {
   perto: (x: number, z: number) => number;
   /** 0..1: quanto o fio deita — no gramado, rente à linha d'água (só em terra). */
   deitar: (x: number, z: number) => number;
+  /**
+   * CB2: fator da ALTURA da grama (1 longe da água, até `CRESCE_MAX` perto
+   * dela; `DESCIDA_ALTURA` na descida da lama).
+   */
+  crescer: (x: number, z: number) => number;
 }
 
 /**
@@ -189,7 +218,38 @@ export function margemDaGramaNaArea(
     if (d >= 0.3) return 0;
     return lerp(gram, x, z) * (1 - suave((d + 0.05) / 0.3));
   };
-  return { perto, deitar };
+  const crescer = (x: number, z: number): number => {
+    const di = lerp(dist, x, z);
+    if (di >= CRESCE_LONGE + 0.6) return 1;
+    const r = ruidoValor(x / 2.3, z / 2.3, S_GRAMA_BEIRA + 7 + semente) - 0.5;
+    // Da beira (ou do fim do banco de cascalho) para o campo.
+    const banco = LARGURA_BANCO * lerp(casc, x, z);
+    const t = suave((di - banco + r * 0.8 - CRESCE_PERTO) / (CRESCE_LONGE - CRESCE_PERTO));
+    let k = CRESCE_MAX + (1 - CRESCE_MAX) * t;
+    if (di >= DESCIDA_ALCANCE + 0.5) return k;
+    // A descida: do pé na beira (pela normal, o gradiente da distância), anda
+    // ao longo da beira até a lama acabar dos dois lados; o corredor é a
+    // faixa pela normal que passa pelo MEIO da mancha.
+    const gx = lerp(dist, x + 0.5, z) - lerp(dist, x - 0.5, z);
+    const gz = lerp(dist, x, z + 0.5) - lerp(dist, x, z - 0.5);
+    const gn = Math.hypot(gx, gz);
+    if (gn < 1e-3) return k;
+    const nx = gx / gn, nz = gz / gn;
+    const px = x - nx * di, pz = z - nz * di;
+    const naBeira = (s: number): boolean => lerp(lama, px - nz * s, pz + nx * s) >= DESCIDA_LAMA;
+    if (!naBeira(0)) return k;
+    let a = 0, b = 0;
+    while (a > -DESCIDA_VARRE && naBeira(a - 0.5)) a -= 0.5;
+    while (b < DESCIDA_VARRE && naBeira(b + 0.5)) b += 0.5;
+    // Mancha pequena demais, ou longa demais (a poça da várzea e do banhado).
+    if (b - a < 1 || a <= -DESCIDA_VARRE || b >= DESCIDA_VARRE) return k;
+    const lado = Math.abs((a + b) / 2);
+    const desce = (1 - suave((lado - DESCIDA_MEIA) / DESCIDA_BORDA)) *
+      (1 - suave((di - DESCIDA_ALCANCE + 0.5) / 1));
+    k += (DESCIDA_ALTURA - k) * desce;
+    return k;
+  };
+  return { perto, deitar, crescer };
 }
 
 /**
@@ -316,6 +376,7 @@ export function gramaDosChunks(
     alturaChao: (x, z) => alturaChaoGrampeada(campoRelevo, x, z),
     pertoDaAgua: beira?.perto,
     deitarNaAgua: beira?.deitar,
+    crescerNaAgua: beira?.crescer,
   });
   // Fundo de cratera não tem grama: o campo editado carrega as crateras.
   // Só as que tocam os chunks pedidos (o teste roda por instância).

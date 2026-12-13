@@ -141,6 +141,27 @@ export interface OpcoesInstanciar {
    * shader continuam sobre ele).
    */
   deitarNaAgua?: (x: number, z: number) => number;
+  /**
+   * Beira exuberante (CB2): fator da altura da grama perto da água (1 longe;
+   * maior rente a ela; baixo na descida da lama). Multiplica a altura dos
+   * fios e dos cartões; a largura cresce `CRESCE_LARGURA` disso.
+   */
+  crescerNaAgua?: (x: number, z: number) => number;
+}
+
+/** CB2: fração do crescimento da altura que vai para a largura (capim cheio, não fino). */
+const CRESCE_LARGURA = 0.3;
+/**
+ * CB2: onde a grama cresce (fator > 1), quanto do encolhimento da orla da
+ * beira (`encolher`, A8b/N1) ela desfaz. Medido na CB: rente à água a orla
+ * deixava o fio a ~0,37 do campo (era isso o "tapete raso"); sem desfazer,
+ * nem ×2,2 passava de ~0,8–1,3 do campo.
+ */
+const CRESCE_DESFAZ_ORLA = 0.75;
+/** O fator de crescimento é 1 longe da água; a orla desfeita é proporcional a `k − 1` até 1. */
+function orlaCrescida(orla: number, k: number): number {
+  const c = Math.min(1, Math.max(0, k - 1)) * CRESCE_DESFAZ_ORLA;
+  return orla + (1 - orla) * c;
 }
 
 /** Inclinação máxima (rad) do fio deitado na água rasa (R1): ~52°, a ponta ainda fura a lâmina. */
@@ -331,6 +352,7 @@ export function instanciarGrama(
     : (x: number, z: number): number => alturaEm(campos.alturaCampo, x, z) - 0.02;
 
   // --- carpete -------------------------------------------------------------
+  const crescer = opcoes.crescerNaAgua;
   const larguraCartao = g.cartao_largura * g.escala_cartao;
   const alturaCartao = g.cartao_altura * g.escala_cartao;
   const matrizesCartoes = new Float32Array(cartoes.length * 16);
@@ -339,10 +361,13 @@ export function instanciarGrama(
     // Espelhar a largura em metade dos cartões dobra a variedade da textura
     // (a mesma 128×128 serve sem repetir o padrão no olho).
     const espelho = i % 2 === 0 ? 1 : -1;
+    const k = crescer ? crescer(c.x, c.z) : 1;
+    const kw = 1 + CRESCE_LARGURA * (k - 1);
     // `orla` < 1 na fronteira do gramado: o painel de 1,05 unidade vira um tufo
     // pequeno e a borda deixa de ler como recorte de billboard.
-    const w = Math.max(0.05, larguraCartao * c.escala * c.orla) * espelho;
-    const h = Math.max(0.02, alturaCartao * c.altura * c.orla);
+    const orla = orlaCrescida(c.orla, k);
+    const w = Math.max(0.05, larguraCartao * c.escala * orla * kw) * espelho;
+    const h = Math.max(0.02, alturaCartao * c.altura * orla * k);
     compor(matrizesCartoes, i, c.x, plantarEm(c.x, c.z), c.z, c.giro, w, h, Math.abs(w));
   }
 
@@ -357,7 +382,9 @@ export function instanciarGrama(
   const deitar = opcoes.deitarNaAgua;
   for (let i = 0; i < tufos.length; i++) {
     const t: Tufo = tufos[i];
-    const escala = t.escala * t.orla;
+    const k = crescer ? crescer(t.x, t.z) : 1;
+    const orla = orlaCrescida(t.orla, k);
+    const escala = t.escala * orla * (1 + CRESCE_LARGURA * (k - 1));
     const tombo = deitar ? DEITA_MAX * deitar(t.x, t.z) : 0;
     compor(
       matrizesTufos,
@@ -367,7 +394,7 @@ export function instanciarGrama(
       t.z,
       t.giro,
       escala,
-      Math.max(0.02, alturaDe(t)),
+      Math.max(0.02, (alturaDe(t) / Math.max(t.orla, 1e-3)) * orla * k),
       escala,
       tombo
     );

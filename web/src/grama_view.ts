@@ -134,8 +134,8 @@ export interface Grama {
  * vento/pegada deslocam a ponta — 1,5 cobre tudo com sobra.
  */
 const FOLGA_BALDE = 1.5;
-/** Altura máxima de uma instância acima do plantio (cartão alto + inclinação). */
-const ALTURA_MAX_INSTANCIA = 1.2;
+/** Altura máxima de uma instância acima do plantio (cartão alto + inclinação; CB2: o fio de 0,52 u × 2,2 rente à água). */
+const ALTURA_MAX_INSTANCIA = 1.6;
 
 /** Hash GLSL 2D (o mesmo de `chao_view.ts`/`folhagem_view.ts`). */
 const HASH_GLSL = `float hashGrama(vec2 p) {

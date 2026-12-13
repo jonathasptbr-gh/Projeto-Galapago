@@ -331,13 +331,18 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         float varzea = vMargemVarzea;
         float brejo = varzea * naBeira * (1.0 - smoothstep(1.2, 1.9, distTerra + (rb1 - 0.5) * 0.6));
         corBioma = mix(corBioma, corUmida * 0.8, brejo);
+        // CB2 (operador: fronteiras sem suavização): na franja da lama a cor
+        // começa perto da terra úmida em volta e escurece para o miolo.
+        corMolhada *= mix(1.1, 1.0, smoothstep(0.2, 0.7, molhadoBeira));
         corBioma = mix(corBioma, corMolhada, molhadoBeira * naBeira);
         // Praia: cascalho e areia claros, mais escuros (molhados) rente à água.
         // R2: o banco de cascalho alarga a faixa até o fim dele e ganha calhaus
         // (manchas grossas claras com vãos escuros entre elas).
         float largPraia = max(0.4 + 1.5 * praia, 0.55 + ${LARGURA_BANCO.toFixed(2)} * cascalho);
         float praiaPeso = max(praia, cascalho);
-        float naPraia = (1.0 - smoothstep(largPraia * mix(0.6, 0.85, cascalho), largPraia, distTerra + (rb2 - 0.5) * 0.5)) * praiaPeso;
+        // CB2: a praia entra numa faixa de ao menos ~0,45 u (antes, na praia
+        // estreita, ~0,16 u: um degrau do cascalho claro para a terra úmida).
+        float naPraia = (1.0 - smoothstep(largPraia * mix(0.45, 0.7, cascalho), largPraia + 0.25, distTerra + (rb2 - 0.5) * 0.5)) * praiaPeso;
         vec3 corPraia = uPraia * (0.8 + 0.34 * smoothstep(0.3, 0.75, seixo)) * luzBioma;
         float calhau = texture2D(tDetalhe, vChaoXZ * 1.7 + vec2(0.41, 0.07)).r;
         corPraia *= mix(1.0, 0.62 + 0.5 * smoothstep(0.32, 0.6, calhau), cascalho);

@@ -157,6 +157,12 @@ function duplicar(
 const BORDA_RUIDO = 0.2;
 
 /**
+ * CB2: quanto a casca de lama da beira clareia na borda (a cor do chão em
+ * volta dela: a terra úmida ×1,18 misturada à lama do chão, ~×1,1).
+ */
+const BORDA_CASCA_CLARA = 1.12;
+
+/**
  * A8c: lama da beira dos rios com corpo. A casca lê também a beira do chão
  * do relevo (`beiraAgua`, 0 seco, 1 na linha d'água, acima de 1 sob a água)
  * e, desde a N1 (revisão de naturalidade), a altura do chão acima da água e
@@ -317,7 +323,8 @@ const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
 const FRAGMENTO_NORMAL = `#include <normal_fragment_begin>
       normal = normalize(normal + vec3(dFdx(relevoGrao), dFdy(relevoGrao), 0.0) * uRelevoBump);
       // A8c: torrões e poças rasas na lama da beira (onda de ~0,5 u).
-      float relevoTorraoF = texture2D(tDetalhe, vRelevoXZ * 0.45 + vec2(0.61, 0.07)).r * relevoBeiraL * relevoCobreL;
+      float relevoTorraoF = texture2D(tDetalhe, vRelevoXZ * 0.45 + vec2(0.61, 0.07)).r * relevoBeiraL * relevoCobreL *
+        smoothstep(0.3, 0.8, relevoBeiraL);
       normal = normalize(normal + vec3(dFdx(relevoTorraoF), dFdy(relevoTorraoF), 0.0) * 2.2);
       float relevoTrilha = relevoCobreT * relevoSp.a;
       normal = normalize(normal + vec3(dFdx(relevoTrilha), dFdy(relevoTrilha), 0.0) * uRelevoTrilhaBump);`;
@@ -340,10 +347,16 @@ const FRAGMENTO_COR = `#include <color_fragment>
       // cor, mais escura rente à água); o grão e os torrões dão a variação.
       float relevoDistBeira = (1.0 - vRelevoBeira) * 2.0;
       vec3 relevoCorBeira = uRelevoCorLamaBeira * mix(0.78, 1.0, smoothstep(0.0, 0.35, relevoDistBeira));
+      // CB2 (operador: fronteiras sem suavização): na borda da casca o chão
+      // em volta é a terra úmida (×1,18) misturada à lama; a casca começa
+      // nessa cor e escurece para o miolo, em vez de um degrau de ~20%.
+      float relevoMiolo = smoothstep(0.3, 0.8, relevoBeiraL);
+      relevoCorBeira *= mix(${BORDA_CASCA_CLARA.toFixed(2)}, 1.0, relevoMiolo);
       vec3 relevoCorLama = mix(uRelevoCorLama, relevoCorBeira, smoothstep(0.0, 0.25, relevoBeiraL)) * (0.8 + 0.4 * relevoGrao);
-      // A8c: na beira, os baixos dos torrões ficam mais escuros (água junta).
+      // A8c: na beira, os baixos dos torrões ficam mais escuros (água junta),
+      // só no miolo (CB2: na borda o escurecido lia como contorno).
       float relevoBaixo = texture2D(tDetalhe, vRelevoXZ * 0.45 + vec2(0.61, 0.07)).r;
-      relevoCorLama *= mix(1.0, 0.72 + 0.4 * smoothstep(0.25, 0.65, relevoBaixo), relevoBeiraL);
+      relevoCorLama *= mix(1.0, 0.72 + 0.4 * smoothstep(0.25, 0.65, relevoBaixo), relevoBeiraL * relevoMiolo);
       float relevoMistura = relevoCobreN / max(relevoCobreN + relevoCobreL, 1e-3);
       diffuseColor.rgb *= mix(relevoCorLama, relevoCorNeve, relevoMistura);\n      diffuseColor.rgb *= 1.0 - 0.16 * relevoCobreT;`;
 
