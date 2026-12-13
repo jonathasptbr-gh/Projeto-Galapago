@@ -181,6 +181,8 @@ a N3 a cobre de plantas e a N5 a refaz como baixada atrás do dique.
 
 ## Chão da beira: cor, lama e tufos (análise, 2026-12-13)
 
+> Executada em 2026-12-13: o que existe está no [guia da água](../guias/agua.md#chão-da-beira-grama-lama-e-tufos).
+
 Pedido do operador depois da N2 (três prints no aparelho): tufos verdes na
 água, tufinhos soltos sobre a lama, e cores demais no chão — do verde do
 limo ao laranja e aos marrons da lama. Preferência: onde o chão seria verde,

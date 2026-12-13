@@ -28,6 +28,7 @@ import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, laminaDoCampo, margemDoCampo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { corDoTopo, coresDe } from './world_gen';
+import { COR_TERRA_MOLHADA } from './relevo_view';
 
 /**
  * Distância com sinal à margem da água fixa (`sim/agua_margem`) nos vértices
@@ -304,30 +305,28 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         float zonaLama = 1.0 - smoothstep(0.04, 0.12, hAgua + (rb1 - 0.5) * 0.14 + (mancha - 0.5) * 0.12 + (seixo - 0.5) * 0.05);
         float molhadoBeira = zonaLama * lamaCausa *
           (1.0 - smoothstep(0.6, 1.7, distTerra + (rb2 - 0.5) * 0.9 + (mancha - 0.5) * 0.7));
-        vec3 corMolhada = uTerraMolhada * (0.82 + 0.36 * tomBioma) * luzBioma;
+        // Chão da beira (2026-12-13, operador): a lama é de UMA cor, a da
+        // terra molhada, só mais escura rente à água; a variação vem da
+        // casca de relevo (torrões, grão, poças) e não de manchas de tom.
+        vec3 corMolhada = uTerraMolhada * luzBioma;
         corMolhada *= mix(1.0, 0.78, 1.0 - smoothstep(0.0, 0.35, distTerra));
-        // Sob a grama da beira o chão é terra úmida (com limo), até ~0,35 u
+        // Sob a grama da beira o chão é terra úmida neutra, até ~0,35 u
         // acima da água, em vez do verde saturado de base.
         float umidoVerde = (1.0 - smoothstep(0.12, 0.4, hAgua + (rb2 - 0.5) * 0.1)) * naBeira;
         // A8b (operador): chão verde não é gramado — o gramado são os fios.
-        // Onde a grama rareia o chão é terra úmida, e o verde só aparece
-        // como limo/musgo em manchas recortadas, mais escuro que a grama.
-        vec3 corUmida = uTerraMolhada * 1.18 * (0.82 + 0.36 * tomBioma) * luzBioma;
-        float limoChao = smoothstep(0.58, 0.7,
-          texture2D(tDetalhe, vChaoXZ * 0.12 + vec2(0.17, 0.43)).r * 0.7 + seixo * 0.3);
-        corUmida = mix(corUmida, uMusgo * (0.7 + 0.35 * seixo) * luzBioma, limoChao * 0.75);
-        corBioma = mix(corBioma, corUmida, umidoVerde * (1.0 - 0.75 * max(gramado, cascalho)));
+        // Chão da beira: nem limo pintado — onde o chão seria verde, o tapete
+        // de cartões cobre a terra (mesmo limiar dos fios, \`sim/grama_lote\`).
+        vec3 corUmida = uTerraMolhada * 1.18 * luzBioma;
+        corBioma = mix(corBioma, corUmida, umidoVerde * (1.0 - 0.75 * cascalho));
         // N1: rente à água, sem lama, só o chão mais escuro do encharcado.
         corBioma = mix(corBioma, corUmida * 0.82, zonaRente * naBeira * (1.0 - cascalho) * 0.6);
         // R3: várzea / brejo — a faixa inteira, entre os dedos e as poças, é
-        // terra encharcada e escura com musgo em manchas recortadas, até o fim
-        // dela (o desenho lê até 2 u da água mais perto: as poças levam a
-        // faixa adiante). A lama da beira continua em volta de cada poça.
+        // terra encharcada e escura até o fim dela (o desenho lê até 2 u da
+        // água mais perto: as poças levam a faixa adiante). A lama da beira
+        // continua em volta de cada poça. Sem musgo pintado (chão da beira).
         float varzea = vMargemVarzea;
         float brejo = varzea * naBeira * (1.0 - smoothstep(1.2, 1.9, distTerra + (rb1 - 0.5) * 0.6));
-        float musgoBrejo = smoothstep(0.5, 0.64, rb2 * 0.55 + seixo * 0.25 + limoChao * 0.3);
-        vec3 corBrejo = mix(corUmida * 0.8, uMusgo * (0.62 + 0.4 * seixo) * luzBioma, musgoBrejo * 0.85);
-        corBioma = mix(corBioma, corBrejo, brejo);
+        corBioma = mix(corBioma, corUmida * 0.8, brejo);
         corBioma = mix(corBioma, corMolhada, molhadoBeira * naBeira);
         // Praia: cascalho e areia claros, mais escuros (molhados) rente à água.
         // R2: o banco de cascalho alarga a faixa até o fim dele e ganha calhaus
@@ -340,7 +339,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         corPraia *= mix(1.0, 0.62 + 0.5 * smoothstep(0.32, 0.6, calhau), cascalho);
         corPraia *= mix(0.72, 1.0, smoothstep(0.05, 0.5, distTerra));
         corBioma = mix(corBioma, corPraia, naPraia * naBeira);
-        // Barranco: terra exposta e escura, cortada pela correnteza, rente à água.
+        // Barranco: terra exposta e escura, cortada pela correnteza, rente à
+        // água — só no corte (a face inclinada); o pé plano é lama da beira.
         float naBarranco = (1.0 - smoothstep(0.2, 0.65, distTerra + (rb1 - 0.5) * 0.35)) * barranco;
         vec3 corBarranco = uBarranco * (0.75 + 0.4 * rb2) * luzBioma;
         // R2: na parede do barranco, camadas de terra paralelas ao topo (pelo
@@ -367,9 +367,11 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
           corCamada = mix(corCamada * 0.84, corCamada, smoothstep(0.08, 0.26, k));
           corBarranco = mix(corBarranco, corCamada, parede);
         }
-        corBioma = mix(corBioma, corBarranco, max(max(naBarranco, encostaBeira * 0.85), parede) * naBeira);
-        // Musgo da nascente: verde fechado sobre a lama em volta do olho d'água.
-        float musgo = nascente * smoothstep(0.35, 0.6, rb1 * 0.5 + seixo * 0.5 + 0.15);
+        float corte = 1.0 - smoothstep(0.8, 0.95, abs(nParede.y));
+        corBioma = mix(corBioma, corBarranco, max(max(naBarranco * corte, encostaBeira * 0.85), parede) * naBeira);
+        // Musgo da nascente: verde fechado só rente às pedras do olho d'água.
+        float musgo = nascente * smoothstep(0.35, 0.6, rb1 * 0.5 + seixo * 0.5 + 0.15) *
+          (1.0 - smoothstep(0.25, 0.6, distTerra + (rb2 - 0.5) * 0.2));
         corBioma = mix(corBioma, uMusgo * (0.8 + 0.4 * tomBioma) * luzBioma, musgo * naBeira);
         // Leito (água A2): a água cristalina deixa ver o fundo, então sob ela
         // o chão vira cascalho e areia claros com manchas de limo; a cor e o
@@ -402,7 +404,7 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     uBordaEscala: { value: new THREE.Vector2(...borda.escala) },
     uBordaRuido: { value: borda.ruido },
     uBordaFaixa: { value: Math.max(0.01, borda.faixa) },
-    uTerraMolhada: { value: new THREE.Color('#5b4733') },
+    uTerraMolhada: { value: new THREE.Color(COR_TERRA_MOLHADA) },
     // Leito sob a água (A2): cascalho claro e limo.
     uLeito: { value: new THREE.Color('#9d9c8e') },
     uLeitoLimo: { value: new THREE.Color('#77784f') },

@@ -1740,7 +1740,7 @@ const S_DECOR = 52361;
  * em qualquer chunk ou janela. Na curva de fora e na correnteza há mais
  * pedra (a água escava e lava o barranco); na de dentro, seixos miúdos na
  * praia. A nascente ganha um anel de pedras em volta do olho d'água, plantas
- * baixas dentro dele e samambaias em volta.
+ * baixas na borda dele (entre as pedras, em terra) e samambaias em volta.
  */
 export function decorDaMargem(
   x0: number, z0: number, x1: number, z1: number, semente: number, base: BaseRelevo,
@@ -1758,7 +1758,9 @@ export function decorDaMargem(
       const n = rr.niveis.length - 1;
       const ox = rr.pontos[0], oz = rr.pontos[1];
       // Olho d'água: anel de pedras (sem fechar a saída do fio), plantas
-      // baixas dentro e samambaias em volta.
+      // baixas na borda e samambaias em volta. Chão da beira (2026-12-13):
+      // as plantas saíram de dentro d'água (liam como arbustos de terra
+      // plantados no olho); o raso fica para o junco e a taboa da N3.
       if (ox > x0 - folga && ox < x1 + folga && oz > z0 - folga && oz < z1 + folga) {
         const qx = Math.floor(ox * 8), qz = Math.floor(oz * 8);
         const saida = Math.atan2(rr.pontos[3] - oz, rr.pontos[2] - ox);
@@ -1772,8 +1774,9 @@ export function decorDaMargem(
             giro: hash2(qx - k, qz, s0 + 4) * Math.PI * 2, afundar: 0.05 });
         }
         for (let k = 0; k < 3; k++) {
-          const ang = hash2(qx + k, qz, s0 + 5) * Math.PI * 2;
-          const r = RAIO_OLHO * (0.25 + 0.45 * hash2(qx, qz + k, s0 + 6));
+          // Fora da saída do fio, como as pedras, e logo além delas.
+          const ang = saida + 0.9 + hash2(qx + k, qz, s0 + 5) * (Math.PI * 2 - 1.8);
+          const r = RAIO_OLHO * formaDoOlho(rr, ox + Math.cos(ang), oz + Math.sin(ang)) * (1.35 + 0.25 * hash2(qx, qz + k, s0 + 6));
           const x = ox + Math.cos(ang) * r, z = oz + Math.sin(ang) * r;
           if (dentro(x, z)) out.push({ tipo: 'planta', x, z, escala: 0.32 + 0.14 * hash2(qx + k, qz - k, s0 + 7),
             giro: ang * 3.1, afundar: 0 });

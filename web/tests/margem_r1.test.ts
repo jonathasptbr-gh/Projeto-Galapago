@@ -82,26 +82,28 @@ describe('R1 — receita de margem e gramado até a água', () => {
     expect(folgas[Math.floor(folgas.length * 0.9)]).toBeLessThan(0.1);
   });
 
-  it('a grama vai até a beira e uns fios entram deitados na água rasa', () => {
-    // Um trecho de gramado medido na semente 42 (rio da bacia 0,0).
+  it('a grama vai até a beira, com os fios rentes deitados para a água, e não entra nela', () => {
+    // Um trecho de gramado medido na semente 42 (rio da bacia 0,0). Chão da
+    // beira (2026-12-13): os fios deitados DENTRO d'água saíram (cobriam ~3/4
+    // do fio d'água); os rentes à linha, em terra, continuam deitando.
     const cx = Math.floor(145 / TAMANHO_CHUNK), cz = Math.floor(206 / TAMANHO_CHUNK);
-    let naAgua = 0, deitados = 0, fundo = 0, beira = 0;
+    let naAgua = 0, deitados = 0, beira = 0;
     for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]]) {
       const lote = gramaDoChunk(cx + dx, cz + dz, S);
       const m = lote.matrizesTufos;
       for (let i = 0; i < lote.tufos; i++) {
         const x = m[i * 16 + 12], z = m[i * 16 + 14];
         const b = aguaComBordaEm(x, z, S).borda;
-        if (b > -0.3 && b <= 0) beira++;
-        if (b <= 0.02) continue;
-        naAgua++;
+        if (b > 0) naAgua++;
+        if (!(b > -0.3 && b <= 0)) continue;
+        beira++;
         if (Math.abs(m[i * 16 + 9]) > 0.02) deitados++;
-        if (b > 0.7) fundo++;
       }
     }
-    expect(beira).toBeGreaterThan(50);
-    expect(naAgua).toBeGreaterThan(20);
-    expect(deitados).toBeGreaterThan(naAgua * 0.6);
-    expect(fundo).toBe(0);
+    // Medido: 882 fios a menos de 0,3 u da linha d'água (toda a beira dos
+    // cinco chunks), 119 deitados (só os do gramado deitam).
+    expect(beira).toBeGreaterThan(400);
+    expect(naAgua).toBe(0);
+    expect(deitados).toBeGreaterThan(60);
   });
 });

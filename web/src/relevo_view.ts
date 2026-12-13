@@ -56,6 +56,13 @@ import { lerVolume, type Volume } from './sim/relevo';
  * `web/src/data/`); a reserva mora em `sim/relevo.ts` (`PADRAO`).
  */
 
+/**
+ * A terra molhada da beira (sRGB): a lama do chão do relevo
+ * (`terreno_relevo_view`, `uTerraMolhada`) e a da casca na beira usam a
+ * mesma — chão da beira (2026-12-13): a lama é de uma cor só.
+ */
+export const COR_TERRA_MOLHADA = '#5b4733';
+
 /** Os uniforms que o chão publica (o mesmo objeto, não uma cópia). */
 export type ChaoUniforms = Record<string, THREE.IUniform>;
 
@@ -267,6 +274,7 @@ uniform float uRelevoTrilhaBump;
 uniform float uRelevoBrilho;
 uniform vec3 uRelevoCorNeve;
 uniform vec3 uRelevoCorLama;
+uniform vec3 uRelevoCorLamaBeira;
 uniform vec3 uRelevoCorTrilha;
 varying vec2 vRelevoXZ;
 varying float vRelevoUp;
@@ -328,7 +336,11 @@ const FRAGMENTO_COR = `#include <color_fragment>
       relevoCorNeve += vec3(relevoFaisca);
       vec3 relevoCorTrilha = uRelevoCorTrilha * (0.88 + 0.24 * relevoGrao);
       relevoCorNeve = mix(relevoCorNeve, relevoCorTrilha, relevoCobreT);\n      // Reforço de leitura: a trilha também escurece um pouco.
-      vec3 relevoCorLama = uRelevoCorLama * (0.8 + 0.4 * relevoGrao);
+      // Chão da beira: na beira, a lama é a terra molhada do chão (a mesma
+      // cor, mais escura rente à água); o grão e os torrões dão a variação.
+      float relevoDistBeira = (1.0 - vRelevoBeira) * 2.0;
+      vec3 relevoCorBeira = uRelevoCorLamaBeira * mix(0.78, 1.0, smoothstep(0.0, 0.35, relevoDistBeira));
+      vec3 relevoCorLama = mix(uRelevoCorLama, relevoCorBeira, smoothstep(0.0, 0.25, relevoBeiraL)) * (0.8 + 0.4 * relevoGrao);
       // A8c: na beira, os baixos dos torrões ficam mais escuros (água junta).
       float relevoBaixo = texture2D(tDetalhe, vRelevoXZ * 0.45 + vec2(0.61, 0.07)).r;
       relevoCorLama *= mix(1.0, 0.72 + 0.4 * smoothstep(0.25, 0.65, relevoBaixo), relevoBeiraL);
@@ -368,6 +380,7 @@ export function criarMaterialRelevo(
     uRelevoBrilho: { value: v.brilho_neve },
     uRelevoCorNeve: { value: new THREE.Vector3(v.cor_neve[0], v.cor_neve[1], v.cor_neve[2]) },
     uRelevoCorLama: { value: new THREE.Vector3(v.cor_lama[0], v.cor_lama[1], v.cor_lama[2]) },
+    uRelevoCorLamaBeira: { value: new THREE.Color(COR_TERRA_MOLHADA) },
     uRelevoCorTrilha: { value: new THREE.Vector3(v.cor_trilha[0], v.cor_trilha[1], v.cor_trilha[2]) },
     uRelevoVala: { value: v.vala },
     uRelevoTrilhaBorda: {

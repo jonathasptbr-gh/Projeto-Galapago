@@ -28,7 +28,7 @@ import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
 import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo } from './relevo';
 import { LARGURA_BANCO } from './hidrografia';
-import { hash2, ruidoValor } from './ruido';
+import { ruidoValor } from './ruido';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import { fundoDeCratera, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
@@ -47,13 +47,21 @@ const GRAMA_BEIRA: readonly [number, number] = [0.3, 1.8];
 const S_GRAMA_BEIRA = 71023;
 /**
  * Gramado até a água (R1): a grama fica inteira até `GRAMADO_BEIRA` u da
- * linha d'água, encolhe pouco até ela e uns fios entram até `GRAMADO_DENTRO`
- * u na água rasa (só uma fração `GRAMADO_FIOS` deles, cada vez mais curtos).
+ * linha d'água e encolhe pouco até ela. Desde o chão da beira (2026-12-13)
+ * nenhum fio entra na água: num fio d'água de ~1,2 u os fios até 0,45 u
+ * dentro cobriam ~3/4 do canal (lia como tufos plantados no rio).
  */
 const GRAMADO_BEIRA = 0.4;
-const GRAMADO_DENTRO = 0.45;
-const GRAMADO_FIOS = 0.7;
-const S_GRAMADO_FIOS = 71039;
+/**
+ * Chão da beira: abaixo desta distância interpolada à água vale a distância
+ * EXATA (`aguaComBordaEm`) — a amostra de 1 u achata o fio d'água estreito e
+ * dava distância positiva (terra) dentro dele. E a grama só nasce a partir
+ * de `BEIRA_SECA` u da linha d'água.
+ */
+const PERTO_EXATO = 0.8;
+const BEIRA_SECA = 0.03;
+/** Passo (u) da grade fina e preguiçosa da distância exata rente à água. */
+const PASSO_FINO = 0.5;
 /**
  * N1 (revisão de naturalidade): a beira comum é vegetada até a água. A grama
  * fica inteira acima de `GRAMA_ALTA` u sobre a água e encurta até
@@ -75,7 +83,7 @@ function suave(t: number): number {
 export interface MargemDaGrama {
   /** Fator 0..1 da grama (0 na água, 1 longe dela). */
   perto: (x: number, z: number) => number;
-  /** 0..1: quanto o fio deita — 1 dentro da água rasa do gramado. */
+  /** 0..1: quanto o fio deita — no gramado, rente à linha d'água (só em terra). */
   deitar: (x: number, z: number) => number;
 }
 
@@ -125,19 +133,44 @@ export function margemDaGramaNaArea(
     const i = iz * nx + ix;
     return (campo[i] * (1 - u) + campo[i + 1] * u) * (1 - v) + (campo[i + nx] * (1 - u) + campo[i + nx + 1] * u) * v;
   };
+  // Rente à água, a distância exata numa grade fina de `PASSO_FINO`, só nos
+  // pontos pedidos (uma conta por ponto, não por instância: ~8× menos).
+  const fx = Math.ceil(largura / PASSO_FINO) + 2;
+  const fz = Math.ceil(altura / PASSO_FINO) + 2;
+  const fino = new Float32Array(fx * fz).fill(NaN);
+  const noFino = (ix: number, iz: number): number => {
+    const i = Math.min(fz - 1, Math.max(0, iz)) * fx + Math.min(fx - 1, Math.max(0, ix));
+    let v = fino[i];
+    if (Number.isNaN(v)) {
+      v = -aguaComBordaEm(x0 + (i % fx) * PASSO_FINO, z0 + Math.floor(i / fx) * PASSO_FINO, semente).borda;
+      fino[i] = v;
+    }
+    return v;
+  };
+  const exata = (x: number, z: number): number => {
+    const gx = (x - x0) / PASSO_FINO, gz = (z - z0) / PASSO_FINO;
+    const ix = Math.floor(gx), iz = Math.floor(gz);
+    const u = gx - ix, v = gz - iz;
+    return (noFino(ix, iz) * (1 - u) + noFino(ix + 1, iz) * u) * (1 - v) +
+      (noFino(ix, iz + 1) * (1 - u) + noFino(ix + 1, iz + 1) * u) * v;
+  };
   const [a, b] = GRAMA_BEIRA;
   const perto = (x: number, z: number): number => {
-    const d = lerp(dist, x, z);
+    const di = lerp(dist, x, z);
     // R2: no banco de cascalho a grama só começa onde ele acaba.
     const banco = LARGURA_BANCO * lerp(casc, x, z);
-    if (d >= b + 0.5 + banco) return 1;
+    if (di >= b + 0.5 + banco) return 1;
+    // Chão da beira: rente à água, a distância exata; na água, nada — nem
+    // no gramado (os fios deitados da R1 saíram).
+    const d = di < PERTO_EXATO ? exata(x, z) : di;
+    if (d < BEIRA_SECA) return 0;
     const r = ruidoValor(x / 1.7, z / 1.7, S_GRAMA_BEIRA + semente) - 0.5;
     // No banco de cascalho a grama recua pela distância (a faixa de antes).
     const recua = suave((d + r * 0.9 - a - banco) / (b - a));
     // N1: fora dela, vegetada até a água — inteira acima da faixa em que o
     // nível oscila, mais curta rente à água; na água, nada (só no gramado).
     const h = lerp(alto, x, z) + r * 0.05;
-    const vegetada = d + r * 0.2 < 0 ? 0 : GRAMA_RENTE + (1 - GRAMA_RENTE) * suave(h / GRAMA_ALTA);
+    const vegetada = GRAMA_RENTE + (1 - GRAMA_RENTE) * suave(h / GRAMA_ALTA);
     // Na lama com causa (a mesma faixa que o chão pinta: até ~0,1 u acima da
     // água e sumindo de 0,6 a 1,7 u) a grama sai; em volta, fica.
     const naLama = suave((lerp(lama, x, z) - 0.32) / 0.23) * (1 - suave((h - 0.04) / 0.08)) *
@@ -147,22 +180,8 @@ export function margemDaGramaNaArea(
     const normal = semBanco * (1 - naLama);
     const g = lerp(gram, x, z);
     if (g <= 0) return normal;
-    // Gramado: inteira até perto da beira, encolhe pouco até a linha d'água
-    // e, dentro dela, só alguns fios, mais curtos quanto mais fundo.
-    const dd = d + r * 0.3;
-    let gramado: number;
-    if (dd >= GRAMADO_BEIRA) gramado = 1;
-    else if (dd >= 0) gramado = 0.6 + 0.4 * suave(dd / GRAMADO_BEIRA);
-    else {
-      // N2: dentro d'água vale a distância exata à beira — no fio de ~2 u de
-      // largura a interpolação da amostra de 1 u achata o meio e os fios
-      // cobriam o canal (mais gramado no rio calmo desde a N2). Só os fios
-      // que caem na água pagam a conta.
-      const exata = -aguaComBordaEm(x, z, semente).borda + r * 0.3;
-      const w = Math.max(0, 1 + Math.min(0, exata) / GRAMADO_DENTRO);
-      const fica = hash2(Math.floor(x * 64), Math.floor(z * 64), S_GRAMADO_FIOS + semente) < GRAMADO_FIOS * w;
-      gramado = fica ? 0.4 + 0.3 * w : 0;
-    }
+    // Gramado: inteira até perto da beira e encolhe pouco até a linha d'água.
+    const gramado = 0.6 + 0.4 * suave((d + r * 0.3) / GRAMADO_BEIRA);
     return normal + (gramado - normal) * g;
   };
   const deitar = (x: number, z: number): number => {
@@ -192,8 +211,8 @@ export function pertoDaAguaNaArea(
  * lado de rio com receita de gramado — e, desde a N1, a de toda beira comum
  * (sem lama com causa, cascalho ou barranco) com o centro a menos de 0,6 u da
  * linha d'água —, vira célula de grama (`,`) para o
- * semeio — os fios que entram na água nascem dela; a distância real à linha
- * d'água (`margemDaGramaNaArea`) decide quais ficam. Só a cópia para a grama:
+ * semeio: a parte seca dela recebe o tapete cheio até a beira; a distância
+ * real à linha d'água (`margemDaGramaNaArea`) tira tudo o que cai na água. Só a cópia para a grama:
  * o mapa e a travessia não mudam.
  */
 export function celulasComGramaNaAgua(

@@ -35,6 +35,7 @@ import {
   type Flor,
   type Tufo,
 } from './vegetacao';
+import { ruidoValor } from './mapa/ruido';
 
 /** O que a cena sabe do terreno além das células (2026-11-30). */
 export interface GramaOpcoes {
@@ -100,11 +101,18 @@ export interface LoteGrama {
   baldes: BaldesGrama;
 }
 
-/** Opções do semeio. */
-/** Fator da margem viva abaixo do qual o fio de grama não nasce (A8b). */
-const GRAMA_SOME = 0.3;
-/** Idem para o cartão do carpete, que encolhido vira borrão. */
-const CARPETE_SOME = 0.8;
+/**
+ * Fator da margem viva abaixo do qual a grama não nasce (A8b). Chão da beira
+ * (2026-12-13): o MESMO limiar para os fios e o tapete — antes o cartão
+ * sumia em 0,8 e o fio só em 0,3, e na faixa entre os dois o solo ficava nu
+ * com fios curtos soltos por cima. Onde a grama some, some inteira; a borda
+ * é recortada por um ruído de ~0,6 u (`RECORTE`), não por fios avulsos.
+ */
+const GRAMA_SOME = 0.45;
+const RECORTE = 0.25;
+const S_RECORTE = 71057;
+/** Quanto o cartão encolhe no limiar (encolhido demais vira borrão). */
+const CARPETE_BASE = 0.7;
 
 export interface OpcoesInstanciar {
   /**
@@ -295,20 +303,26 @@ export function instanciarGrama(
       : (): number => 1;
     // A8b: a orla da água encolhe a grama (o mesmo `orla` da borda do
     // gramado); abaixo de `GRAMA_SOME` ela sai. Flor só longe da lama.
-    // O cartão do carpete encolhido vira borrão (textura minúscula): sai
-    // antes e encolhe pouco; os fios levam o degradê até a beira.
+    // O cartão do carpete encolhido vira borrão (textura minúscula): encolhe
+    // pouco (`CARPETE_BASE`); os fios levam o degradê até o limiar.
     const encolher = <T extends { x: number; z: number; orla: number }>(lista: T[], some: number, base: number): T[] => {
       const out: T[] = [];
       for (const it of lista) {
         const k = perto(it.x, it.z) * encosta(it.x, it.z);
-        if (k < some) continue;
+        if (k >= 1) {
+          out.push(it);
+          continue;
+        }
+        // A borda: o mesmo limiar para fios e cartões, recortado pelo ruído
+        // de posição (o fio e o cartão vizinhos somem juntos).
+        if (k + (ruidoValor(it.x / 0.6, it.z / 0.6, S_RECORTE) - 0.5) * RECORTE < some) continue;
         it.orla *= base + (1 - base) * k;
         out.push(it);
       }
       return out;
     };
     tufos = encolher(tufos, GRAMA_SOME, 0);
-    cartoes = encolher(cartoes, CARPETE_SOME, 0.55);
+    cartoes = encolher(cartoes, GRAMA_SOME, CARPETE_BASE);
     flores = flores.filter((fl) => perto(fl.x, fl.z) > 0.7 && encosta(fl.x, fl.z) > 0.7);
   }
 

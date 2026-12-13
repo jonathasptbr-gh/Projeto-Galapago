@@ -1205,3 +1205,58 @@ verificado: o FPS no aparelho; na curva de `--lobo 131,190` um tufo verde
 aparece dentro d'água na margem de cima, a conferir; das ~1050 raízes do
 barranco geradas na área de 800 u, boa parte não se ancora no chão
 desenhado (parede baixa do rio calmo) e não aparece.
+
+## Chão da beira: grama, lama e tufos
+
+Etapa própria antes da N3 (2026-12-13), da [análise do chão da beira](../conceito/agua.md#chão-da-beira-cor-lama-e-tufos-análise-2026-12-13):
+nos prints do aparelho havia tufos verdes na água, tufinhos soltos sobre a
+lama e cores demais no chão. O operador prefere grama (tapete cheio) onde o
+chão seria verde, e a lama variando pela textura e pela saliência, não pela
+cor.
+
+- **Sem grama na água** ([grama_chunk](../../web/src/sim/mapa/grama_chunk.ts),
+  `margemDaGramaNaArea`): rente à água (distância interpolada < `PERTO_EXATO`
+  0,8 u) vale a distância exata, lida numa grade fina e preguiçosa de 0,5 u
+  (`PASSO_FINO`, uma conta por ponto, não por instância); abaixo de
+  `BEIRA_SECA` (0,03 u) o fator é 0 — nada nasce na água, nem no gramado. Os
+  fios deitados dentro d'água da R1 (`GRAMADO_DENTRO`) saíram; os rentes à
+  linha, em terra, continuam deitando para a água. O semeio da célula d'água
+  rente à beira (`celulasComGramaNaAgua`) fica: é a parte seca dela que leva
+  o tapete até a beira. Fios no raso parado ficam para a N3 (junco, taboa).
+- **Olho d'água** (`decorDaMargem`, na [hidrografia](../../web/src/sim/mapa/hidrografia.ts)):
+  as plantas baixas saíram de dentro dele para a borda, logo além do anel de
+  pedras (1,35–1,6 do raio do olho) e fora da saída do fio.
+- **Fios e tapete com o mesmo limiar** ([grama_lote](../../web/src/sim/grama_lote.ts)):
+  `GRAMA_SOME` 0,45 para os dois (antes o cartão sumia em 0,8 e o fio em
+  0,3: na faixa entre eles, solo nu com fios soltos). A borda é recortada por
+  um ruído de posição de ~0,6 u (`RECORTE` ±0,125), o mesmo para o fio e o
+  cartão vizinhos; no limiar o cartão encolhe a `CARPETE_BASE` 0,7 (menos
+  vira borrão). Na beira comum o fator na linha d'água é 0,55, então o
+  tapete vai até a água.
+- **Sem verde pintado no chão** ([terreno_relevo_view](../../web/src/terreno_relevo_view.ts)):
+  sob a grama da beira (até ~0,35 u acima da água) a base é terra úmida
+  neutra (`uTerraMolhada` × 1,18), também no gramado, coberta pelo tapete;
+  saíram o limo em manchas do chão (`limoChao`) e o musgo do brejo. O musgo
+  (`uMusgo`) fica só rente às pedras da nascente (até ~0,5 u do olho) e o
+  limo só no leito sob a água.
+- **Lama de uma cor**: `corMolhada` = `uTerraMolhada` (mais escura até 0,78
+  rente à água), sem o tom em manchas do bioma (`tomBioma`). A casca de relevo
+  ([relevo_view](../../web/src/relevo_view.ts)) pinta a lama da beira com a
+  mesma cor (`COR_TERRA_MOLHADA`, uniforme `uRelevoCorLamaBeira`; a lama da
+  chuva segue com `cor_lama`) e varia pelo grão, pelos torrões e pelos baixos
+  mais escuros. O barranco (`uBarranco`, `uCamada`) só no corte: a faixa rente
+  à água da curva de fora pinta só a face inclinada (`corte`, pela normal do
+  triângulo); o pé plano é lama. Praia e cascalho como estavam.
+
+Custo medido (`prepararJanela`, semente 42, janelas 5×5 em volta do
+`--lobo 131,190`): cartões ~117 mil → ~127 mil (+9%), fios ~77 mil → ~76
+mil; a grama da janela ~2,1 s → ~1,55 s (a distância exata por instância
+dentro d'água da N2 saiu). Fios dentro d'água por janela: 390–550 → 0; fios
+da beira sem cartão a 0,6 u: ~16% → 0.
+
+Testes: `margem_chao.test.ts` (nenhum fio nem cartão na água e nenhum fio
+sem tapete em volta, nos dois trechos dos prints; plantas do olho d'água em
+terra; o GLSL do chão sem verde pintado nem tom em manchas, e a casca com a
+mesma cor da lama). Ajustados: `margem_r1` (nenhum fio na água; 882 fios a
+menos de 0,3 u da beira, 119 deitados, nos 5 chunks do gramado medido) e
+`agua_a8b` (fator 0 na água).

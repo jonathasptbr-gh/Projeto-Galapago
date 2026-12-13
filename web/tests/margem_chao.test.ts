@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { aguaComBordaEm, decorDaMargemDoRelevo } from '../src/sim/mapa/relevo';
+import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
+import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { comBiomasRelevo } from '../src/terreno_relevo_view';
+import { COR_TERRA_MOLHADA, criarMaterialRelevo } from '../src/relevo_view';
+
+/**
+ * Chão da beira (2026-12-13, pedido do operador depois da N2): sem tufos na
+ * água corrente, sem fios soltos sobre o solo nu (fios e tapete com o mesmo
+ * limiar), sem verde pintado no chão da beira e a lama de uma cor só.
+ */
+const S = 42;
+
+/** Os 3×3 chunks em volta de um ponto de mundo. */
+function chunksEm(x: number, z: number): Array<[number, number]> {
+  const cx = Math.floor(x / TAMANHO_CHUNK), cz = Math.floor(z / TAMANHO_CHUNK);
+  const out: Array<[number, number]> = [];
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) out.push([cx + dx, cz + dz]);
+  return out;
+}
+
+/** Posições (x, z) das instâncias de uma camada. */
+function posicoes(m: Float32Array, n: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) out.push(m[i * 16 + 12], m[i * 16 + 14]);
+  return out;
+}
+
+// Os dois trechos dos prints do operador (início do lobo e o rio ao lado).
+const TRECHOS: Array<[number, number]> = [[131, 190], [141, 203]];
+
+describe('chão da beira — grama, lama e tufos', () => {
+  for (const [px, pz] of TRECHOS) {
+    it(`em ${px},${pz}: nenhum fio nem cartão na água, e nenhum fio sem tapete em volta`, () => {
+      let fios = 0, cartoesBeira = 0, naAgua = 0, isolados = 0;
+      for (const { lote } of gramaDosChunks(chunksEm(px, pz), S)) {
+        const cartoes = posicoes(lote.matrizesCartoes, lote.cartoes);
+        const grade = new Map<string, number[]>();
+        for (let i = 0; i < cartoes.length; i += 2) {
+          const b = aguaComBordaEm(cartoes[i], cartoes[i + 1], S).borda;
+          if (b > 0) naAgua++;
+          if (b > -2.5) cartoesBeira++;
+          const k = `${Math.floor(cartoes[i])},${Math.floor(cartoes[i + 1])}`;
+          (grade.get(k) ?? grade.set(k, []).get(k)!).push(cartoes[i], cartoes[i + 1]);
+        }
+        const tufos = posicoes(lote.matrizesTufos, lote.tufos);
+        for (let i = 0; i < tufos.length; i += 2) {
+          const x = tufos[i], z = tufos[i + 1];
+          const b = aguaComBordaEm(x, z, S).borda;
+          if (b > 0) naAgua++;
+          if (b < -2.5) continue;
+          fios++;
+          // Fio da beira: tem de haver cartão do tapete a até 0,6 u (o cartão
+          // tem ~1 u de largura). Antes, ~16% dos fios da beira ficavam soltos
+          // sobre o solo nu (o cartão sumia em 0,8 e o fio só em 0,3).
+          let perto = false;
+          for (let dx = -1; dx <= 1 && !perto; dx++) for (let dz = -1; dz <= 1 && !perto; dz++) {
+            const l = grade.get(`${Math.floor(x) + dx},${Math.floor(z) + dz}`) ?? [];
+            for (let j = 0; j < l.length; j += 2) if (Math.hypot(l[j] - x, l[j + 1] - z) < 0.6) { perto = true; break; }
+          }
+          if (!perto) isolados++;
+        }
+      }
+      // Há beira com grama (a água está nesses chunks)...
+      expect(fios).toBeGreaterThan(2000);
+      expect(cartoesBeira).toBeGreaterThan(2000);
+      // ...e nada dela dentro d'água (antes: 390–550 fios por janela 5×5).
+      expect(naAgua).toBe(0);
+      expect(isolados).toBe(0);
+    });
+  }
+
+  it("as plantas do olho d'água ficam na borda, em terra (não dentro dele)", () => {
+    const plantas = decorDaMargemDoRelevo(-160, -160, 320, 320, S).filter((d) => d.tipo === 'planta');
+    expect(plantas.length).toBeGreaterThan(5);
+    for (const p of plantas) {
+      const b = aguaComBordaEm(p.x, p.z, S).borda;
+      expect(b, `${p.x},${p.z}`).toBeLessThan(-0.1);
+      expect(b, `${p.x},${p.z}`).toBeGreaterThan(-1.5);
+    }
+  });
+
+  it('o chão da beira não pinta verde e a lama é de uma cor (fonte do shader)', () => {
+    // Sem WebGL: o patch do material sobre um shader mínimo devolve o GLSL.
+    const mat = new THREE.MeshLambertMaterial();
+    comBiomasRelevo(mat);
+    const shader = {
+      uniforms: {} as Record<string, THREE.IUniform>,
+      vertexShader: '#include <begin_vertex>',
+      fragmentShader: '#include <map_fragment>\n#include <opaque_fragment>',
+    };
+    mat.onBeforeCompile(shader as never, undefined as never);
+    const f = shader.fragmentShader;
+    const linha = (nome: string): string => f.split('\n').find((l) => l.includes(`vec3 ${nome} =`)) ?? '';
+    // A lama: só a terra molhada (e a luz larga do bioma), sem o tom em
+    // manchas (`tomBioma`) — o mais escuro rente à água é um fator só.
+    expect(linha('corMolhada')).toMatch(/uTerraMolhada \* luzBioma;/);
+    expect(linha('corUmida')).toMatch(/uTerraMolhada \* 1\.18 \* luzBioma;/);
+    // O musgo pintado sobra só rente às pedras da nascente (uma mistura) e
+    // o limo só no leito sob a água.
+    expect(f.match(/uMusgo \*/g)?.length).toBe(1);
+    expect(f).not.toMatch(/limoChao|musgoBrejo/);
+    // Os castanhos do barranco só no corte inclinado.
+    expect(f).toMatch(/naBarranco \* corte/);
+    // A cor da lama do chão é a da casca na beira.
+    expect(shader.uniforms.uTerraMolhada.value.getHexString()).toBe(COR_TERRA_MOLHADA.slice(1));
+    const casca = criarMaterialRelevo({}, {});
+    const sh = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <clipping_planes_fragment>\n#include <normal_fragment_begin>\n#include <color_fragment>' };
+    casca.onBeforeCompile(sh as never, undefined as never);
+    expect(sh.uniforms.uRelevoCorLamaBeira.value.getHexString()).toBe(COR_TERRA_MOLHADA.slice(1));
+    expect(sh.fragmentShader).toMatch(/mix\(uRelevoCorLama, relevoCorBeira/);
+  });
+});
