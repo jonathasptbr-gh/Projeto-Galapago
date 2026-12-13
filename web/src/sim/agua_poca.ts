@@ -132,6 +132,73 @@ export function profundidadePlana(nivel: number, chao: number, profInterp: numbe
 }
 
 /**
+ * A7f: raio (células) em volta do rio/lago da cheia onde a beira da lâmina
+ * da grade segue o PLANO do nível. A A7e transborda até ~2 células.
+ */
+export const RAIO_ZONA_CHEIA = 2;
+/**
+ * A7f: na zona da cheia a lâmina não desce a menos disto (u) acima do chão
+ * fino: a casca de lama da beira (A8c: até ~4 cm, mais torrões de ~2,5 cm,
+ * descontada a subida da lâmina com a lama da chuva) ficava por
+ * cima da água e a interseção por profundidade recortava a beira em dentes.
+ * Onde ela encosta no chão a cobertura já é zero (a margem decide a beira).
+ */
+export const BEIRA_CHEIA = 0.05;
+
+/** A7f: folga (u) acima do nível do rio vizinho com que a célula ainda conta como cheia. */
+export const TOLERANCIA_NIVEL_CHEIA = 0.01;
+
+/**
+ * A7f: zona da cheia numa grade `largura × altura`: em cada célula a até
+ * `raio` (Chebyshev) de uma célula de `rios` (os da cheia), o MAIOR nível
+ * (`nivelDe`) desses rios; `-Infinity` fora da zona. Uma célula molhada da
+ * zona é da cheia se o nível dela não passa deste mais a tolerância — a
+ * película da chuva no barranco, mais alta, fica de fora.
+ */
+export function zonaDaCheia(
+  rios: Iterable<number>, nivelDe: (i: number) => number,
+  largura: number, altura: number, raio = RAIO_ZONA_CHEIA,
+): Float32Array {
+  const zona = new Float32Array(largura * altura).fill(-Infinity);
+  for (const i of rios) {
+    const n = nivelDe(i);
+    if (!Number.isFinite(n)) continue;
+    const x = i % largura, z = Math.floor(i / largura);
+    for (let dz = -raio; dz <= raio; dz++) {
+      const nz = z + dz;
+      if (nz < 0 || nz >= altura) continue;
+      for (let dx = -raio; dx <= raio; dx++) {
+        const nx = x + dx;
+        if (nx < 0 || nx >= largura) continue;
+        const j = nz * largura + nx;
+        if (n > zona[j]) zona[j] = n;
+      }
+    }
+  }
+  return zona;
+}
+
+/** A7f: a célula com nível `nivel` é água da cheia na zona de nível máximo `nivelZona`? */
+export function celulaDaCheia(nivel: number, nivelZona: number): boolean {
+  return Number.isFinite(nivelZona) && nivel <= nivelZona + TOLERANCIA_NIVEL_CHEIA;
+}
+
+/**
+ * A7f: profundidade da margem na zona da cheia. A água que transborda tem o
+ * nível do rio, mas é rasa (1–10 cm) na célula: o `profundidadePlana` limita
+ * o plano a 2× a interpolação e pesa pela célula mais funda, e onde o chão
+ * fino desce abaixo do nível a beira parava no desenho das células de 1 u.
+ * Na cheia (`peso` = `pesoCheia`) vale também o plano inteiro, `nivel −
+ * chão` com o chão fino — o maior dos dois: a faixa que a simulação alagou
+ * continua alagada e o baixio junto dela enche até o nível.
+ */
+export function profundidadeCheia(nivel: number, chao: number, pocaPlana: number, peso: number): number {
+  const w = Math.min(1, Math.max(0, peso));
+  if (!(w > 0) || !Number.isFinite(nivel - chao)) return pocaPlana;
+  return Math.max(pocaPlana, pocaPlana + (nivel - chao - pocaPlana) * w);
+}
+
+/**
  * Fluxo visual da água de grade no ponto: `[dirX, dirZ, velocidade, corredeira]`,
  * no mesmo formato do `fluxoVisual` da água fixa (atributo `fluxoAgua`).
  * `fx, fz` é a vazão interpolada (`Agua.fluxo`), `prof` a profundidade ali.

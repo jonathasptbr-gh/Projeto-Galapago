@@ -31,7 +31,7 @@ import { ESTILO_PADRAO, type EstiloAgua } from './estilo';
 import type { FluidezAgua, ModoReflexo } from './qualidade';
 import { MARGEM_MAX } from './sim/agua_margem';
 import { pesoCheia } from './sim/chuva_agua';
-import { LIMIAR_MARGEM_POCA, fluxoVisualGrade, margemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
+import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, margemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
   suavizarProfundidade } from './sim/agua_poca';
 import { fluxoVisual, MAX_EPICENTROS_AGUA, PASSO_EPICENTRO, RASTRO_ARRASTO, RASTRO_ONDA_MAX, RASTRO_RAZAO_ONDA,
@@ -1236,6 +1236,11 @@ export function geometriaPocas(
       (!agua.rios.has(i) || (pesoCh > 0 && agua.rioDeCheia.has(i)) ||
         pesoAguaEditavel(selos, ox + x + 0.5, oz + z + 0.5) > 0);
   };
+  // A7f: perto do rio/lago da cheia a beira segue o plano do nível (ver
+  // `profundidadeCheia`); a zona sai dos rios da cheia a cada malha (barato).
+  const zonaCheia = pesoCh > 0
+    ? zonaDaCheia(agua.rioDeCheia, (i) => agua.chao[i] + (agua.rios.get(i) ?? 0), largura, altura)
+    : null;
 
   // Células a desenhar: as molhadas e o anel de uma célula em volta. A7b: a
   // profundidade visual ainda molhada conta mesmo se a célula saiu do conjunto
@@ -1283,13 +1288,14 @@ export function geometriaPocas(
     const x0 = Math.floor(fx), z0 = Math.floor(fz);
     const tx = fx - x0, tz = fz - z0;
     let profAqui = 0, nivel = 0, pesoNivel = 0, vazaoX = 0, vazaoZ = 0, profMax = 0;
-    let amostraRio = false, vizinhoFixo = false;
+    let amostraRio = false, vizinhoFixo = false, nivelCheia = 0, pesoNivelCheia = 0, naZona = false;
     for (const [dx, dz, w] of [
       [0, 0, (1 - tx) * (1 - tz)], [1, 0, tx * (1 - tz)],
       [0, 1, (1 - tx) * tz], [1, 1, tx * tz],
     ] as const) {
       if (w <= 0) continue;
       const cx = x0 + dx, cz = z0 + dz;
+      if (zonaCheia && cx >= 0 && cz >= 0 && cx < largura && cz < altura && zonaCheia[cz * largura + cx] > -Infinity) naZona = true;
       if (!molhada(cx, cz)) {
         if (cx >= 0 && cz >= 0 && cx < largura && cz < altura && agua.rios.has(cz * largura + cx)) vizinhoFixo = true;
         continue;
@@ -1300,6 +1306,11 @@ export function geometriaPocas(
       profMax = Math.max(profMax, p);
       if (mapa.celulas?.[cz]?.[cx] === '~') amostraRio = true;
       nivel += w * (agua.chao[i] + p);
+      // A7f: as células da cheia (nível até o do rio vizinho) dão o plano dela.
+      if (zonaCheia && celulaDaCheia(agua.chao[i] + p, zonaCheia[i])) {
+        nivelCheia += w * (agua.chao[i] + p);
+        pesoNivelCheia += w;
+      }
       // A célula fixa guarda a velocidade do rio, não a vazão: o fluxo dela
       // entra pela água fixa (`fluxoFixo`).
       if (!agua.rios.has(i)) {
@@ -1343,10 +1354,21 @@ export function geometriaPocas(
     // encontra o chão fino, como nos lagos; a profundidade interpolada entre
     // centros de célula punha a linha d'água reta na divisa das células. A
     // película que escorre continua pela interpolação (acompanha a encosta).
-    const pocaPlana = pesoNivel > 0 ? profundidadePlana(nivel / pesoNivel, chao, profAqui, profMax) : profAqui;
+    // A7f: na zona da cheia vale também o plano do nível (a água que
+    // transborda é rasa na célula) e a lâmina fica `BEIRA_CHEIA` acima do chão
+    // fino, por cima da casca de lama: a beira é a da margem, não a interseção.
+    const pesoZona = pesoNivelCheia > 0 ? pesoCh : 0;
+    const nivelMedio = pesoNivel > 0 ? nivel / pesoNivel : chao;
+    const nivelPlano = pesoZona > 0 ? nivelMedio + (nivelCheia / pesoNivelCheia - nivelMedio) * pesoZona : nivelMedio;
+    const plana0 = pesoNivel > 0 ? profundidadePlana(nivelMedio, chao, profAqui, profMax) : profAqui;
+    const pocaPlana = pesoZona > 0 ? profundidadeCheia(nivelPlano, chao, plana0, pesoZona) : plana0;
+    // O piso vale na zona inteira, também no vértice seco do anel: o triângulo
+    // que atravessa a beira não mergulha sob a casca entre os vértices.
+    const pesoBeira = naZona ? pesoCh : 0;
+    const piso = chao + PELICULA + (BEIRA_CHEIA - PELICULA) * pesoBeira;
     const movel = pesoNivel > 0
-      ? Math.max(chao + PELICULA, Math.min(nivel / pesoNivel + 0.004, chao + Math.max(profAqui, pocaPlana) + PELICULA))
-      : chao + PELICULA;
+      ? Math.max(piso, Math.min(nivelPlano + 0.004, chao + Math.max(profAqui, pocaPlana) + PELICULA))
+      : piso;
     const y = fixa ? movel * mistura + (fixa.nivel + sobe + 0.008) * (1 - mistura) : movel;
     const profFixa = fixa ? Math.max(0, fixa.nivel + sobe - chao) : 0;
     const profGrade = fixa ? pocaPlana * mistura + profFixa * (1 - mistura) : pocaPlana;
@@ -1371,7 +1393,10 @@ export function geometriaPocas(
     turvos.push(fixa ? (fixa.turvo ?? 0) * (1 - mistura0) : 0);
     // Sobre a água fixa o vértice conta como molhado: sem linha d'água ali.
     profMargem.push(Math.max(profGrade, profFixa * (1 - mistura)));
-    empocada.push(fixa ? 0 : pesoEmpocada(profMax));
+    // A7f: na zona da cheia a margem também é desfocada (a treliça de 0,5 u
+    // desenhava a beira em segmentos retos; na vazante, a água que fica na
+    // margem acima do rio saía no desenho das células).
+    empocada.push(Math.max(fixa ? 0 : pesoEmpocada(profMax), pesoBeira));
     chaves.push(u, v);
     vertices.set(chave, n);
     return n;

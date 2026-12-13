@@ -693,6 +693,35 @@ inteira) e 90 s depois da chuva. Não verificado: a leitura no aparelho, o
 FPS com a lâmina cobrindo o rio (`?debug=1`) e a criatura nadando no rio
 cheio (o corpo usa o nível fixo; a água subida fica ~15 cm acima dele).
 
+### Borda da cheia (A7f)
+
+Pedido do operador (2026-12-13): na cheia a beira saía poligonal e afiada.
+Duas causas medidas (semente 42, margem do lago, +0,10 u): a água que
+transborda tem o nível do rio mas é rasa na célula (1–10 cm), e o
+`profundidadePlana` das poças limitava o plano a 2× a profundidade
+interpolada — a beira seguia o desenho das células de 1 u; e a lâmina ficava
+1,2 cm acima do chão fino, por baixo da casca de lama da beira (A8c: lama e
+torrões de até ~2,5 cm), então a beira visível era a interseção por
+profundidade com a casca, em dentes. Regra em
+[`agua_poca.ts`](../../web/src/sim/agua_poca.ts):
+
+- **Zona da cheia** (`zonaDaCheia`): até 2 células de um rio/lago da cheia,
+  com o nível dele. Célula molhada com nível até 1 cm acima disso é água da
+  cheia (`celulaDaCheia`); a película mais alta do barranco fica de fora.
+- **Margem:** com as células da cheia vale também o plano do nível contra o
+  chão fino (`profundidadeCheia`, o maior dos dois — a faixa que a
+  simulação alagou continua alagada, o alcance da A7e não muda), e a margem
+  ganha o mesmo desfoque das poças em toda a zona.
+- **Altura:** na zona a lâmina fica pelo menos `BEIRA_CHEIA` (5 cm) acima do
+  chão fino, por cima da casca; onde ela encosta a cobertura já é zero e a
+  beira é a da margem. Só com `pesoCheia` > 0: sem cheia nada muda.
+
+[Testes](../../web/tests/agua_a7f.test.ts): a zona, a película acima do rio
+fora dela, o plano sem baixar a faixa e a beira de uma rampa circular que
+sai num círculo (±0,1 u). Capturas por software antes/depois na cheia
+(+0,10 u) e na vazante (+0,04 u). Não verificado: a leitura no aparelho, um
+trecho de rio estreito e o FPS (`?debug=1`).
+
 ## Rios orgânicos: hierarquia e bordas (A8)
 
 Direção B do estudo (operador, 2026-12-12), em duas fatias. **A8a, na
