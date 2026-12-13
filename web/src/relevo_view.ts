@@ -175,7 +175,7 @@ float relevoLamaBeira(float beira, float barranco, float mancha, float gramado) 
 const VERTICE_DECL = `uniform sampler2D tSplat;
 uniform sampler2D tDetalhe;
 attribute float beiraAgua;
-attribute vec3 margemViva;
+attribute vec4 margemViva;
 varying float vRelevoBeira;
 varying float vRelevoBarranco;
 varying float vRelevoGramado;
@@ -219,7 +219,8 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       vec4 relevoSp = texture2D(tSplat, relevoUv);
       vRelevoBeira = beiraAgua;
       vRelevoBarranco = smoothstep(0.1, 0.7, -margemViva.x);
-      vRelevoGramado = margemViva.z;
+      // R1/R2: no gramado e no banco de cascalho a lama fica só em manchas raras.
+      vRelevoGramado = max(margemViva.z, margemViva.w);
       // A8c: lama da beira com corpo — vale como G e ganha torrões (±2,5 cm
       // por vértice, onda de ~1,5 u) que a malha de 0,5 u consegue desenhar.
       float relevoMancha = texture2D(tDetalhe, relevoMundo.xz * 0.033 + vec2(0.71, 0.13)).r;

@@ -738,7 +738,7 @@ const GRAMADO_ALARGA = 2.5;
 function chaoCortado(
   r: Rio, original: number, p: PontoRio, leito?: number, fator = 1, receita: ReceitaMargem = SEM_RECEITA,
 ): number {
-  const { barranco, gramado } = receita;
+  const { barranco, gramado, cascalho, parede } = receita;
   const fundo = leito ?? Math.max(LEITO_MIN, p.nivel - profundidade(p.s, r.fundo1));
   if (original <= fundo) return original;
   const raio = raioRio(r, p.s) * fator;
@@ -758,15 +758,50 @@ function chaoCortado(
   const fimPraia = beira + PRAIA_BEIRA * (1 + 1.5 * barranco);
   if (d <= fimPraia) return Math.min(original, naBeira + (raso - naBeira) * (d - beira) / (fimPraia - beira));
   if (original <= raso) return original;
-  const alto = original - raso;
+  let alto = original - raso;
+  let base = raso, inicio = fimPraia;
+  // R2: banco de cascalho na curva de dentro — uma rampa larga e baixa logo
+  // acima da água (sobe rápido os primeiros centímetros, para a linha d'água
+  // não andar sobre ele), antes da subida da margem. Altura e largura crescem
+  // juntas com o peso: sem degrau quando o cascalho some.
+  if (cascalho > 0) {
+    const largBanco = LARGURA_BANCO * cascalho;
+    const hBanco = Math.min(alto, ALTURA_BANCO * cascalho);
+    if (d <= inicio + largBanco) {
+      const t = (d - inicio) / largBanco;
+      return Math.min(original, base + hBanco * (1 - (1 - t) ** 2));
+    }
+    base += hBanco;
+    alto -= hBanco;
+    inicio += largBanco;
+    if (alto <= 0) return original;
+  }
+  // R2: o barranco sobe em parede só uma fração `parede` da altura; o resto
+  // vem em encosta mansa por cima (degrau baixo com a rampa atrás, ou a
+  // parede inteira). Fora do barranco a fração é 1 (perfil da A8c).
+  const frac = 1 - barranco * (1 - parede);
+  const h1 = alto * frac;
   // R1: o gramado abre a subida em encosta mansa (até `GRAMADO_ALARGA` vezes
   // mais larga, nunca menos de ~1,5 u) com expoente baixo.
   const largura = Math.max(0.2 + 1.3 * gramado,
-    alto * (VALE + (VALE_BARRANCO - VALE) * barranco) * (1 + GRAMADO_ALARGA * gramado));
-  const u = (d - fimPraia) / largura;
-  if (u >= 1) return original;
-  return raso + alto * (1 - (1 - u) ** (1.5 + 2 * barranco - 0.3 * gramado));
+    h1 * (VALE + (VALE_BARRANCO - VALE) * barranco) * (1 + GRAMADO_ALARGA * gramado));
+  const u = (d - inicio) / largura;
+  if (u < 1) return Math.min(original, base + h1 * (1 - (1 - u) ** (1.5 + 2 * barranco - 0.3 * gramado)));
+  const h2 = alto - h1;
+  if (h2 <= 1e-4) return original;
+  const v = (d - inicio - largura) / Math.max(0.3, h2 * VALE);
+  if (v >= 1) return original;
+  return Math.min(original, base + h1 + h2 * v * v * (3 - 2 * v));
 }
+
+/**
+ * R2: largura (u) do banco de cascalho com o peso cheio, além da faixa rasa:
+ * o banco acaba a ~1,9 u da linha d'água, dentro dos `MARGEM_MAX` (2 u) que o
+ * desenho do chão lê.
+ */
+export const LARGURA_BANCO = 1.5;
+/** R2: quanto o banco de cascalho sobe (u) do pé dele à subida da margem. */
+const ALTURA_BANCO = 0.16;
 
 const S_BARRANCO = 61507;
 
@@ -868,16 +903,23 @@ function contextoDoLado(r: Rio, i: number, sinal: number, semente: number, base:
  * num lado do rio, escolhido pelo contexto (curva, altura do chão do lado,
  * bioma) e por ruídos largos — sem fronteira entre um tipo e outro. O perfil
  * do chão (`chaoCortado`), a grama e a lama leem a mesma receita. Os tipos
- * das etapas seguintes (R2–R5) entram como campos novos.
+ * das etapas seguintes entram como campos novos (R2: `cascalho` e `parede`).
  */
 export interface ReceitaMargem {
   /** A8c: parede de terra na curva de fora e no canal encaixado. */
   barranco: number;
   /** R1: encosta mansa com a grama até a água (e um pouco dentro dela). */
   gramado: number;
+  /** R2: banco de seixos largo e baixo na curva de dentro forte. */
+  cascalho: number;
+  /**
+   * R2: fração (0,3..1) da altura da margem que o barranco sobe em parede; o
+   * resto vem em encosta mansa por cima. Só vale onde há `barranco`.
+   */
+  parede: number;
 }
 
-const SEM_RECEITA: ReceitaMargem = { barranco: 0, gramado: 0 };
+const SEM_RECEITA: ReceitaMargem = { barranco: 0, gramado: 0, cascalho: 0, parede: 1 };
 
 function receitaEm(
   r: Rio, p: PontoRio, x: number, z: number, original: number, semente: number, base: BaseRelevo,
@@ -885,7 +927,38 @@ function receitaEm(
   const curva = curvaDoLado(r, p.s, p.lado);
   const barranco = barrancoEm(r, p, x, z, original, semente, curva);
   const gramado = gramadoEm(r, p, x, z, curva, barranco, semente, base);
-  return { barranco, gramado };
+  const cascalho = cascalhoEm(r, p.s, x, z, curva, semente);
+  const parede = barranco > 0 ? paredeEm(x, z, semente) : 1;
+  return { barranco, gramado, cascalho, parede };
+}
+
+const S_CASCALHO = 61547;
+const S_PAREDE = 61553;
+
+/**
+ * Banco de cascalho (R2, 2026-12-13), 0..1, no lado do rio `r` (à fração `s`
+ * dele) cuja curva é `curva`: na curva de DENTRO forte a água perde força e deposita seixos — a
+ * praia da A8b vira um banco largo e baixo. Cresce com a curvatura e com o
+ * tamanho do rio (o fio da nascente quase não tem), um ruído de ~11 u
+ * apaga alguns trechos; longe do olho d'água, e nada na foz (a curva já é 0
+ * ali). Contínuo em tudo, como as outras receitas.
+ */
+function cascalhoEm(r: Rio, s: number, x: number, z: number, curva: number, semente: number): number {
+  const forte = rampa(0.4, 0.85, curva);
+  if (forte <= 0) return 0;
+  const tamanho = 0.35 + 0.65 * rampa(0.6, 1.6, raioRio(r, s));
+  const n = rampa(0.28, 0.42, ruidoValor(x / 11, z / 11, sal(S_CASCALHO, semente)));
+  const olho = rampa(RAIO_OLHO * 3, RAIO_OLHO * 6, Math.hypot(x - r.pontos[0], z - r.pontos[1]));
+  return forte * tamanho * n * olho;
+}
+
+/**
+ * Altura da parede do barranco (R2), em fração da altura da margem: um ruído
+ * de ~12 u ao longo do rio alterna a parede inteira (terra cortada do pé ao
+ * gramado) com um degrau baixo, de ~30% da altura, e a encosta mansa atrás.
+ */
+function paredeEm(x: number, z: number, semente: number): number {
+  return 0.3 + 0.7 * rampa(0.3, 0.7, ruidoValor(x / 12, z / 12, sal(S_PAREDE, semente)));
 }
 
 /**
@@ -1060,6 +1133,13 @@ export interface MargemViva {
   barranco: number;
   /** R1: gramado até a água (0..1) — o mesmo que abre a encosta mansa. */
   gramado: number;
+  /** R2: banco de cascalho (0..1) — o mesmo que alarga a praia da curva de dentro. */
+  cascalho: number;
+  /**
+   * R2: altura de mundo do topo da parede do barranco (de onde pendem as
+   * raízes e começam as camadas de terra); só vale onde há `barranco`.
+   */
+  topoParede: number;
 }
 
 /** Até onde a nascente decora o chão em volta (musgo), a partir do centro do olho. */
@@ -1098,12 +1178,12 @@ function curvaDoLado(r: Rio, s: number, lado: number): number {
 
 /** Margem viva no ponto `(x, z)` (ver `MargemViva`). */
 export function margemVivaEm(x: number, z: number, semente: number, base: BaseRelevo): MargemViva {
-  let curva = 0, nascente = 0, barranco = 0, gramado = 0;
+  let curva = 0, nascente = 0, barranco = 0, gramado = 0, cascalho = 0, topoParede = 0;
   let melhor = -Infinity;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
     // O lago (água parada, margem de enseada) não tem lado de curva.
     const lago = b.raioLago * MARGEM_LAGO - Math.hypot(x - b.lagoX, z - b.lagoZ);
-    if (lago > melhor) { melhor = lago; curva = 0; barranco = 0; gramado = 0; }
+    if (lago > melhor) { melhor = lago; curva = 0; barranco = 0; gramado = 0; cascalho = 0; topoParede = 0; }
     for (const rr of b.rios) {
       if (!naCaixa(rr.caixa, x, z, x, z)) continue;
       const dOlho = Math.hypot(x - rr.pontos[0], z - rr.pontos[1]);
@@ -1115,12 +1195,18 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
       const contorno = raioRio(rr, p.s) * AGUA_NO_RAIO - p.distancia;
       if (contorno > melhor) {
         melhor = contorno;
-        ({ barranco, gramado } = receitaEm(rr, p, x, z, base(x, z, semente), semente, base));
+        const original = base(x, z, semente);
+        const receita = receitaEm(rr, p, x, z, original, semente, base);
+        ({ barranco, gramado, cascalho } = receita);
         curva = curvaDoLado(rr, p.s, p.lado);
+        // Topo da parede (R2): a margem sobe `frac` da altura em parede (ver
+        // `chaoCortado`), a partir da faixa rasa logo abaixo do nível.
+        const raso = p.nivel - 0.03;
+        topoParede = raso + Math.max(0, original - raso) * (1 - barranco * (1 - receita.parede));
       }
     }
   }
-  return { curva, nascente, barranco, gramado };
+  return { curva, nascente, barranco, gramado, cascalho, topoParede };
 }
 
 /** Alcance da margem viva além da beira (u): o chão do desenho só lê até 2 u. */
@@ -1211,6 +1297,25 @@ export function decorDaMargem(
           const curva = curvaDoLado(rr, s, lado);
           const f = fatorMargem(px + nx * raio0, pz + nz * raio0, semente, IRREGULAR_RIO, lado > 0 ? 1 : 0);
           const beira = raio0 * AGUA_NO_RAIO * Math.max(f, Math.min(1, MEIA_LAMINA_MIN / (raio0 * AGUA_NO_RAIO)));
+          // R2: o banco de cascalho espalha seixos por toda a largura dele,
+          // com um calhau maior de vez em quando.
+          const cascalho = cascalhoEm(rr, s, px + nx * beira, pz + nz * beira, curva, semente);
+          if (cascalho > 0.05) {
+            const nSeixos = Math.round(1 + 5 * cascalho);
+            const alcance = PRAIA_BEIRA + LARGURA_BANCO * cascalho;
+            for (let m = 0; m < nSeixos; m++) {
+              const d = beira + 0.1 + hash2(qx + m, qz - m, s0 + 23 + lado) * alcance;
+              const t = (hash2(qx - m, qz + m, s0 + 24 + lado) - 0.5) * 1.5;
+              const x = px + nx * d + (sx / l) * t, z = pz + nz * d + (sz / l) * t;
+              // Na terra, mas sem passar do fim do banco (a beira daqui é estimada).
+              if (!dentro(x, z) || !aceita(x, z, -0.05)) continue;
+              if (aguaEm(x, z, semente, base).borda < -(alcance + 0.3)) continue;
+              const calhau = hash2(qx + 2 * m, qz, s0 + 25 + lado) < 0.15;
+              out.push({ tipo: 'rocha', x, z,
+                escala: calhau ? 0.17 + 0.1 * hash2(qx, qz + 2 * m, s0 + 26 + lado) : 0.07 + 0.08 * hash2(qx, qz + 2 * m, s0 + 26 + lado),
+                giro: hash2(qx + m, qz + 3 * m, s0 + 27 + lado) * Math.PI * 2, afundar: calhau ? 0.04 : 0.02 });
+            }
+          }
           const sorte = hash2(qx, qz, s0 + 11 + lado);
           const pRocha = 0.05 + 0.32 * Math.max(0, -curva) + 0.3 * correnteza;
           const pSeixo = 0.45 * Math.max(0, curva);

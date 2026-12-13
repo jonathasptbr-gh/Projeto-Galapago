@@ -100,7 +100,7 @@ export interface MargemChunk {
   cx: number;
   cz: number;
   margem: Float32Array | null;
-  /** A8b/R1: margem viva (curva, nascente, gramado) por vértice (`vivaDoCampo`). */
+  /** A8b/R1/R2: margem viva (`CANAIS_VIVA` por vértice, ver `vivaDoCampo`). */
   viva: Float32Array | null;
   lamina: LaminaAgua | null;
 }

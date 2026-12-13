@@ -860,7 +860,7 @@ Primeira etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-
   tipo — hoje `barranco` (A8c) e `gramado` —, escolhidos pelo contexto e por
   ruídos largos, sem fronteira. É função do mundo (chunks vizinhos
   concordam); o perfil do chão (`chaoCortado`), o desenho e a grama leem a
-  mesma receita. Os tipos da R2–R5 entram como campos novos.
+  mesma receita. Os tipos seguintes entram como campos novos (a R2 trouxe `cascalho` e `parede`).
 - **Gramado até a água** (`gramadoEm`, 0..1): trecho reto ou de remanso
   (curvatura abaixo de ~0,3 da cheia), chão do lado a menos de ~0,35–0,7 u
   acima da água (medido a 2 u além da beira, na normal do eixo), campo ou
@@ -896,3 +896,52 @@ vira gramado até a água; pedrinhas e plantas baixas de beira desse lado
 ficam meio escondidas na grama. Não verificado: os fios na água no aparelho
 (a captura por software mal os mostra), a lâmina da cheia (A7f) sobre o
 gramado e o FPS e o tempo de montagem dos chunks (`?debug=1`).
+
+## Praia de cascalho e barranco variado (R2)
+
+Segunda etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano-agora)
+(2026-12-13). Dois campos novos da `ReceitaMargem`
+([hidrografia](../../web/src/sim/mapa/hidrografia.ts)), contínuos como os da R1.
+
+- **Banco de cascalho** (`cascalhoEm`, 0..1): na curva de dentro forte
+  (curvatura acima de ~0,4 da cheia), crescendo com o tamanho do rio (o fio
+  da nascente quase não tem); um ruído de ~11 u apaga trechos; longe do olho
+  d'água e da foz. Semente 42: ~4% dos lados de rio com o banco pleno.
+  - **Perfil** (`chaoCortado`): depois da faixa rasa, uma rampa larga e baixa
+    (`LARGURA_BANCO` 1,5 u × peso, subindo até 0,16 u × peso) antes da
+    subida da margem; a 1,4 u da água o chão fica ~0,09 acima dela, contra
+    ~0,34 na curva de dentro sem banco. O banco acaba a ~1,9 u da linha
+    d'água, dentro dos 2 u (`MARGEM_MAX`) que o desenho do chão lê. Nível,
+    contorno e travessia não mudam.
+  - **Desenho:** a praia da A8b vai até o fim do banco, com calhaus (manchas
+    grossas claras e vãos escuros); sem lama nem terra úmida (só manchas
+    raras, como no gramado), também na casca de lama
+    ([`relevo_view`](../../web/src/relevo_view.ts)). A grama só começa onde o
+    banco acaba (`margemDaGramaNaArea`).
+  - **Seixos** (`decorDaMargem`): 1 a 6 por candidato da beira, espalhados
+    por toda a largura do banco, com um calhau maior (~15%); nenhum além do
+    fim dele.
+- **Barranco variado** (`paredeEm`, fração 0,3..1): o barranco da A8c sobe em
+  parede só essa fração da altura; o resto vem em encosta mansa por cima. Um
+  ruído de ~12 u alterna a parede inteira com um degrau baixo e a rampa atrás
+  (semente 42: a mediana da parede caiu de ~0,87 para ~0,5 da altura; ~14%
+  dos barrancos são só degrau). Paredes acima do pulo ficam mais raras.
+  - **Camadas de terra e raízes** ([`terreno_relevo_view`](../../web/src/terreno_relevo_view.ts)):
+    na parede (inclinação do triângulo pelas derivadas de tela — a normal
+    suave do vértice achata perto do topo), faixas paralelas ao topo pela
+    profundidade abaixo dele: húmus escuro nos primeiros ~0,25 u, depois
+    argila ocre, terra avermelhada e areia, onduladas; raízes claras penduradas
+    a cada ~0,3 u (metade delas), afinando até 0,45–1,35 u, com sombra em volta.
+- **Atributos:** `vivaDoCampo` passa a 5 canais (`CANAIS_VIVA`): curva,
+  nascente, gramado, cascalho (o `margemViva`, agora `vec4`) e a profundidade
+  abaixo do topo da parede (`MargemViva.topoParede` − chão; o `margemCorte`),
+  num só buffer intercalado.
+
+Testes: `margem_r2.test.ts` (banco só na curva de dentro, fora do barranco e
+do gramado; banco largo e baixo com a beira rente; paredes variadas; seixos
+até o fim do banco; os canais novos nos vértices do chunk). O
+`agua_a8b.test.ts` aceita seixos até o fim do banco. Capturas por software
+(semente 42): `tools/captura.sh --lobo 131,190` (banco de cascalho) e
+`--lobo 162,137` (barranco com camadas e raízes). Não verificado: o FPS e o
+tempo de montagem dos chunks no aparelho (`?debug=1`); a parede vista de
+perto no celular (a câmera de cima mostra pouco dela).

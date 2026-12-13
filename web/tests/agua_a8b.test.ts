@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { descreverBacia } from '../src/sim/mapa/hidrografia';
+import { LARGURA_BANCO, descreverBacia } from '../src/sim/mapa/hidrografia';
 import { aguaComBordaEm, aguaFixaEm, baseJogo, decorDaMargemDoRelevo, margemVivaDoRelevo } from '../src/sim/mapa/relevo';
 import { pertoDaAguaNaArea } from '../src/sim/mapa/grama_chunk';
 
@@ -62,10 +62,12 @@ describe('água A8b — margem viva', () => {
     const rochas = decor.filter((d) => d.tipo === 'rocha');
     expect(rochas.length).toBeGreaterThan(150);
     for (const d of rochas) {
-      // Nem longe na terra nem no meio do canal: a até ~1,2 u da linha d'água.
+      // Nem longe na terra nem no meio do canal: a até ~1,2 u da linha d'água
+      // — ou até o fim do banco de cascalho (R2), na curva de dentro.
       const b = aguaComBordaEm(d.x, d.z, 42).borda;
       expect(b, `${d.x},${d.z}`).toBeLessThan(0.45);
-      expect(b, `${d.x},${d.z}`).toBeGreaterThan(-1.3);
+      expect(b, `${d.x},${d.z}`).toBeGreaterThan(-1.3 - LARGURA_BANCO);
+      if (b < -1.3) expect(margemVivaDoRelevo(d.x, d.z, 42).curva, `${d.x},${d.z}`).toBeGreaterThanOrEqual(0);
     }
     const b0 = descreverBacia(0, 0, 42, baseJogo);
     for (const r of b0.rios) {

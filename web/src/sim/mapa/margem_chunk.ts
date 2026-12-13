@@ -96,8 +96,8 @@ export function margemDoCampo(c: ChunkRelevo): Float32Array | null {
 }
 
 /**
- * Margem viva (A8b) nos vértices do chunk, em trios (curva, nascente,
- * gramado da R1) — ver `MargemViva` —, ou `null` sem água. Só os vértices a menos de
+ * Margem viva (A8b) nos vértices do chunk, em grupos de `CANAIS_VIVA` — ver
+ * `MargemViva` —, ou `null` sem água. Só os vértices a menos de
  * `MARGEM_MAX` da linha d'água (ou dentro dela) consultam o rio; o resto é 0.
  * Ponto a ponto, sem halo: os dois lados da divisa leem a mesma função.
  */
@@ -118,13 +118,22 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
     res[k + 1] = v.nascente;
     // R1: o gramado até a água tira a lama e a terra molhada da beira.
     res[k + 2] = v.gramado;
-    if (res[k] !== 0 || v.nascente !== 0 || v.gramado !== 0) algum = true;
+    // R2: o banco de cascalho alarga a praia; no barranco, quanto o chão
+    // está abaixo do topo da parede (0 no topo, a altura dela no pé) — as
+    // camadas de terra e as raízes seguem essa medida.
+    res[k + 3] = v.cascalho;
+    if (v.barranco > 0.01) res[k + 4] = Math.max(0, v.topoParede - c.campo.base[indiceNivel(c.campo, x, z)]);
+    if (res[k] !== 0 || v.nascente !== 0 || v.gramado !== 0 || v.cascalho !== 0) algum = true;
   }
   return algum ? res : null;
 }
 
-/** Canais do atributo `margemViva` por vértice: curva, nascente, gramado (R1). */
-export const CANAIS_VIVA = 3;
+/**
+ * Canais da margem viva por vértice: curva (com o barranco), nascente,
+ * gramado (R1), cascalho e corte do barranco (R2). Os 4 primeiros vão ao
+ * atributo `margemViva`; o corte, ao `margemCorte`.
+ */
+export const CANAIS_VIVA = 5;
 
 /**
  * Peso visual da água editável (rio interativo) perto do chunk `(cx, cz)`, ou

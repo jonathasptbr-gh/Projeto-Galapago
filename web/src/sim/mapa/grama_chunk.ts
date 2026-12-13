@@ -27,6 +27,7 @@ import type { CampoNiveis } from '../niveis';
 import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
 import { aguaComBordaEm, aguaPodeTocarArea, margemVivaDoRelevo } from './relevo';
+import { LARGURA_BANCO } from './hidrografia';
 import { hash2, ruidoValor } from './ruido';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import { fundoDeCratera, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
@@ -86,14 +87,19 @@ export function margemDaGramaNaArea(
   const nz = Math.ceil(altura) + 1;
   const dist = new Float32Array(nx * nz);
   const gram = new Float32Array(nx * nz);
+  const casc = new Float32Array(nx * nz);
   let algum = false;
   for (let z = 0; z < nz; z++) {
     for (let x = 0; x < nx; x++) {
       const b = aguaComBordaEm(x0 + x, z0 + z, semente).borda;
       const i = z * nx + x;
       dist[i] = Number.isFinite(b) ? Math.min(8, -b) : 8;
-      if (dist[i] < GRAMA_BEIRA[1] + 1) algum = true;
-      if (dist[i] < 3) gram[i] = margemVivaDoRelevo(x0 + x, z0 + z, semente).gramado;
+      if (dist[i] < GRAMA_BEIRA[1] + 1 + LARGURA_BANCO) algum = true;
+      if (dist[i] < 3) {
+        const v = margemVivaDoRelevo(x0 + x, z0 + z, semente);
+        gram[i] = v.gramado;
+        casc[i] = v.cascalho;
+      }
     }
   }
   if (!algum) return undefined;
@@ -108,9 +114,11 @@ export function margemDaGramaNaArea(
   const [a, b] = GRAMA_BEIRA;
   const perto = (x: number, z: number): number => {
     const d = lerp(dist, x, z);
-    if (d >= b + 0.5) return 1;
+    // R2: no banco de cascalho a grama só começa onde ele acaba.
+    const banco = LARGURA_BANCO * lerp(casc, x, z);
+    if (d >= b + 0.5 + banco) return 1;
     const r = ruidoValor(x / 1.7, z / 1.7, S_GRAMA_BEIRA + semente) - 0.5;
-    const normal = suave((d + r * 0.9 - a) / (b - a));
+    const normal = suave((d + r * 0.9 - a - banco) / (b - a));
     const g = lerp(gram, x, z);
     if (g <= 0) return normal;
     // Gramado: inteira até perto da beira, encolhe pouco até a linha d'água
