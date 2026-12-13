@@ -356,8 +356,22 @@ const ALCANCE_PASSAGEM: readonly [number, number] = [3, 12];
 const BANDA_PASSAGEM = 3;
 /** N6: a baixada não nasce a menos disto (u) da margem do destino: ali o nível já é o dele. */
 const PERTO_DA_FOZ = 8;
-/** N6: fundo (u) a partir do qual a baixada aberta não enche (corta a soleira). */
-const FUNDO_ABERTA = 0.2;
+/**
+ * N6 (operador, 2026-12-13: mais lagoas, aterrar a planície): a baixada
+ * aberta para os lados vira planície aluvial aterrada rente ao nível até o
+ * alcance máximo; o aterro some numa rampa de `VALE_PLANO` u por u de aterro na borda
+ * (entre a faixa normal e `BANDA_PLANICIE`), sem muro de aqueduto.
+ */
+const BANDA_PLANICIE = 12;
+/** N6: dique da planície — altura (u) acima do aterro e largura (u) do lombo, a partir da beira da lâmina. */
+const DIQUE_PLANICIE = 0.1;
+const LARG_DIQUE_PLANICIE = 3;
+/** N6: lagoas da planície — passo (u) dos candidatos ao longo do trecho, um de cada lado, e a chance de cada um. */
+const PASSO_LAGOA_PLANICIE = 7;
+const CHANCE_LAGOA_PLANICIE = 0.85;
+const S_LAGOA_PLANICIE = 61609;
+/** N6: o fundo do chão original (u, sob o nível) que a lagoa da planície pede em todo o eixo: é a baixada que o aterro fecha. */
+const FUNDO_LAGOA_PLANICIE = 0.05;
 /** N6: o brejo fica este tanto (u) acima do nível da passagem: encharcado, sem água à vista. */
 const SOLEIRA_PASSAGEM = 0.03;
 /** N6: inclinação do fundo da lagoa de passagem a partir da beira (u por u) onde o relevo não fecha a beira. */
@@ -380,8 +394,17 @@ export interface Passagem {
   /** Alcance (u) além do trecho, para os lados e ao longo: até onde o relevo fica sob o nível. */
   alcance: number;
   lagoa: boolean;
-  /** Sem encosta que suba ao nível dentro do alcance máximo, para algum lado. */
+  /**
+   * Sem encosta que suba ao nível dentro do alcance máximo, para algum lado:
+   * a planície aluvial, aterrada rente ao nível, com dique e lagoas.
+   */
   aberta: boolean;
+  /** Faixa (u) além do alcance em que o aterro some. */
+  banda: number;
+  /** Meia largura (u) da lâmina do rio no trecho (a maior): onde o dique começa. */
+  beira: number;
+  /** N6: lagoas da planície (formas da N5), no nível da baixada. */
+  lagoas: Float64Array[];
   caixa: [number, number, number, number];
   /** O trecho da linha fina do rio (x, z intercalados), um ponto de 2 u além de cada ponta. */
   linha: Float64Array;
@@ -390,7 +413,7 @@ export interface Passagem {
 /** N6: as baixadas cheias de um rio, pelos pontos em que o nível passa do normal. */
 function passagensDoRio(
   pontos: Float64Array, fino: Float64Array, niveis: Float64Array, chaos: Float64Array, noDestino: Uint8Array,
-  ateMargem: Float64Array, semente: number, base: BaseRelevo,
+  ateMargem: Float64Array, raios: Float64Array, semente: number, base: BaseRelevo,
 ): Passagem[] {
   const n = niveis.length - 1;
   const out: Passagem[] = [];
@@ -412,7 +435,7 @@ function passagensDoRio(
     // Até onde a baixada vai para os lados: a encosta que passa do nível.
     // Sem encosta no alcance, a baixada é aberta (o relevo desce para outro
     // vale): não segura lagoa, fica brejo estreito ao longo do rio.
-    let alcance = ALCANCE_PASSAGEM[0], aberta = false;
+    let alcance = ALCANCE_PASSAGEM[0], aberta = false, borda = fundo;
     for (let k = i; k <= b; k++) {
       const a = Math.max(0, k - 1), c = Math.min(n, k + 1);
       const sx = pontos[c * 2] - pontos[a * 2], sz = pontos[c * 2 + 1] - pontos[a * 2 + 1];
@@ -422,27 +445,103 @@ function passagensDoRio(
         for (; d < ALCANCE_PASSAGEM[1]; d++) {
           if (base(pontos[k * 2] - (sz / l) * d * lado, pontos[k * 2 + 1] + (sx / l) * d * lado, semente) > nivel + 0.02) break;
         }
-        if (d >= ALCANCE_PASSAGEM[1]) aberta = true;
+        if (d >= ALCANCE_PASSAGEM[1]) {
+          aberta = true;
+          // O aterro na borda da planície, para o lado que desce.
+          borda = Math.max(borda, nivel - base(pontos[k * 2] - (sz / l) * d * lado, pontos[k * 2 + 1] + (sx / l) * d * lado, semente));
+        }
         alcance = Math.max(alcance, d + 1);
       }
     }
-    if (aberta) alcance = ALCANCE_PASSAGEM[0];
+    // Aberta: planície aluvial aterrada até o alcance máximo; o aterro some
+    // numa rampa de 1:`VALE_PLANO` pelo fundo (antes o rio cortava a
+    // soleira, e saía ~1 lagoa por semente).
+    if (aberta) alcance = ALCANCE_PASSAGEM[1];
+    const banda = aberta
+      ? Math.min(BANDA_PLANICIE, Math.max(BANDA_PASSAGEM, borda * VALE_PLANO)) : BANDA_PASSAGEM;
     // Longe da foz: a lagoa de cima não cobre a água de baixo (lago, junção).
-    alcance = Math.max(ALCANCE_PASSAGEM[0], Math.min(ALCANCE_PASSAGEM[1], alcance, ateMargem[b] - BANDA_PASSAGEM - 1));
-    const m = alcance + BANDA_PASSAGEM;
+    alcance = Math.max(ALCANCE_PASSAGEM[0], Math.min(ALCANCE_PASSAGEM[1], alcance, ateMargem[b] - banda - 1));
+    let beira = 0;
+    for (let k = i; k <= b; k++) beira = Math.max(beira, raios[k] * AGUA_NO_RAIO * (1 + IRREGULAR_RIO) + ONDA_CURTA);
+    const m = alcance + banda;
     const caixa: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
     for (let k = Math.max(0, i - 1); k <= Math.min(n, b + 1); k++) {
       caixa[0] = Math.min(caixa[0], pontos[k * 2] - m); caixa[1] = Math.min(caixa[1], pontos[k * 2 + 1] - m);
       caixa[2] = Math.max(caixa[2], pontos[k * 2] + m); caixa[3] = Math.max(caixa[3], pontos[k * 2 + 1] + m);
     }
     const ja = Math.max(0, i - 1) * FINO, jb = Math.min(n, b + 1) * FINO;
-    out.push({
-      s0: i / n, s1: b / n, nivel, fundo, alcance, caixa, linha: fino.slice(ja * 2, jb * 2 + 2),
-      aberta, lagoa: !aberta && fundo >= LAGOA_PASSAGEM && comp >= COMP_LAGOA_PASSAGEM,
-    });
+    const pa: Passagem = {
+      s0: i / n, s1: b / n, nivel, fundo, alcance, banda, beira, caixa, linha: fino.slice(ja * 2, jb * 2 + 2),
+      aberta, lagoa: !aberta && fundo >= LAGOA_PASSAGEM && comp >= COMP_LAGOA_PASSAGEM, lagoas: [],
+    };
+    if (aberta) pa.lagoas = lagoasDaPlanicie(pa, out, fino, semente, base);
+    out.push(pa);
     i = b + 1;
   }
   return out;
+}
+
+/**
+ * N6: lagoas da planície aluvial (a baixada aberta aterrada), pela lógica
+ * da N5: candidatos a cada `PASSO_LAGOA_PLANICIE` u ao longo do trecho, um
+ * de cada lado, o ápice atrás do dique e as pontas a `DIQUE_LAGOA` da
+ * lâmina. Cada lagoa pede o chão original abaixo do nível em todo o eixo (o
+ * aterro em volta é que a fecha), cabe no alcance e não encosta em outra
+ * (desta baixada nem das anteriores do rio).
+ */
+function lagoasDaPlanicie(
+  pa: Passagem, antes: Passagem[], fino: Float64Array, semente: number, base: BaseRelevo,
+): Float64Array[] {
+  const out: Float64Array[] = [];
+  const l = pa.linha, np = l.length / 2 - 1;
+  const acc = new Float64Array(np + 1);
+  for (let k = 1; k <= np; k++) acc[k] = acc[k - 1] + Math.hypot(l[k * 2] - l[k * 2 - 2], l[k * 2 + 1] - l[k * 2 - 1]);
+  const sl = sal(S_LAGOA_PLANICIE, semente);
+  const id = (Math.floor(l[0] * 13 + l[1] * 7) & 0xffff) * 64;
+  const outras = antes.flatMap((o) => o.lagoas);
+  // A lâmina do rio inteiro (outra volta do meandro pode passar perto).
+  const distAgua = (x: number, z: number): number => distanciaALinha(fino, x, z) - pa.beira;
+  let j = 0;
+  for (let k = 0; (k + 1) * PASSO_LAGOA_PLANICIE < acc[np]; k++) {
+    for (const sg of [-1, 1]) {
+      const hh = (q: number): number => hash2(k * 2 + (sg > 0 ? 1 : 0), id + q, sl);
+      if (hh(1) >= CHANCE_LAGOA_PLANICIE) continue;
+      const L0 = (k + 0.5 + 0.6 * (hh(0) - 0.5)) * PASSO_LAGOA_PLANICIE;
+      while (j < np - 1 && acc[j + 1] < L0) j++;
+      while (j > 0 && acc[j] > L0) j--;
+      const u = Math.min(1, Math.max(0, (L0 - acc[j]) / Math.max(1e-6, acc[j + 1] - acc[j])));
+      const sx = l[j * 2 + 2] - l[j * 2], sz = l[j * 2 + 3] - l[j * 2 + 1];
+      const ls = Math.hypot(sx, sz) || 1;
+      const px = l[j * 2] + sx * u, pz = l[j * 2 + 1] + sz * u;
+      const nx = (-sz / ls) * sg, nz = (sx / ls) * sg;
+      const meia = MEIA_LAGOA[0] + (MEIA_LAGOA[1] - MEIA_LAGOA[0]) * hh(5);
+      // O ápice entre a flecha mínima (atrás do dique) e o alcance.
+      const eMin = PONTA_LAGOA + DIQUE_LAGOA + 0.4;
+      const fim = pa.alcance - pa.beira - meia - 0.5;
+      if (fim < eMin) continue;
+      const e = eMin + (fim - eMin) * hh(2);
+      const lagoa = formaLagoa(px + nx * (pa.beira + e), pz + nz * (pa.beira + e), nx, nz, e, hh(5), hh(6));
+      if (!lagoa || !lagoaCabe(lagoa, distAgua, [...outras, ...out])) continue;
+      let cabe = true;
+      for (const [ex, ez, w] of eixoDaLagoa(lagoa)) {
+        if (distanciaAoTrecho(pa, ex, ez) > pa.alcance - w ||
+          base(ex, ez, semente) > pa.nivel - FUNDO_LAGOA_PLANICIE) { cabe = false; break; }
+      }
+      if (cabe) out.push(lagoa);
+    }
+  }
+  return out;
+}
+
+/** N6: distância com sinal (u, > 0 dentro) às lagoas da planície `pa`, unidas; `-Infinity` longe. */
+function lagoaDaPlanicie(pa: Passagem, x: number, z: number): number {
+  let melhor = -Infinity;
+  for (const l of pa.lagoas) {
+    const d = campoLagoa(l, x, z);
+    if (d === -Infinity) continue;
+    melhor = melhor === -Infinity ? d : maxSuave(melhor, d, UNIAO_POCAS);
+  }
+  return melhor;
 }
 
 /**
@@ -453,10 +552,23 @@ function passagensDoRio(
  */
 function passagemEm(
   pa: Passagem, x: number, z: number, original: number, semente: number, base: BaseRelevo,
-): { peso: number; contorno: number; chao: number } {
+): { peso: number; contorno: number; chao: number; dist: number } {
   const dist = distanciaAoTrecho(pa, x, z);
-  const peso = 1 - rampa(pa.alcance, pa.alcance + BANDA_PASSAGEM, dist);
-  if (peso <= 0) return { peso: 0, contorno: -Infinity, chao: original };
+  const peso = 1 - rampa(pa.alcance, pa.alcance + pa.banda, dist);
+  if (peso <= 0) return { peso: 0, contorno: -Infinity, chao: original, dist };
+  if (pa.aberta) {
+    // Planície: aterro rente ao nível com o dique na beira; as lagoas
+    // afundam o chão até o fundo da N5 sob o nível (o chão original já
+    // está abaixo dele, o aterro em volta é que as fecha).
+    const c = pa.lagoas.length ? lagoaDaPlanicie(pa, x, z) : -Infinity;
+    const dique = rampa(pa.beira, pa.beira + 0.8, dist) * (1 - rampa(pa.beira + 1.2, pa.beira + LARG_DIQUE_PLANICIE, dist));
+    let alvo = pa.nivel + SOLEIRA_PASSAGEM + DIQUE_PLANICIE * dique;
+    if (c > -0.6) alvo = Math.min(alvo, pa.nivel - fundoDaLagoa(c) + (SOLEIRA_PASSAGEM + FUNDO_POCA) * (1 - rampa(-0.6, 0, c)));
+    alvo = Math.max(alvo, LEITO_MIN);
+    // Na lagoa o chão também é cavado até o fundo dela (`cava` em `aguaEm`).
+    const muda = original < alvo || c > -0.6;
+    return { peso, contorno: c, dist, chao: muda ? original + (alvo - original) * peso : original };
+  }
   let contorno = -Infinity;
   if (pa.lagoa && original < pa.nivel + 0.5) {
     const gx = base(x + 0.5, z, semente) - base(x - 0.5, z, semente);
@@ -465,10 +577,10 @@ function passagemEm(
     contorno = Math.min((pa.nivel - 0.02 - original) / grad, pa.alcance - dist);
   }
   if (contorno > 0) {
-    return { peso, contorno, chao: Math.max(original, LEITO_MIN, pa.nivel - LABIO - TALUDE_PASSAGEM * contorno) };
+    return { peso, contorno, dist, chao: Math.max(original, LEITO_MIN, pa.nivel - LABIO - TALUDE_PASSAGEM * contorno) };
   }
   const aterro = pa.nivel + SOLEIRA_PASSAGEM;
-  return { peso, contorno, chao: original < aterro ? original + (aterro - original) * peso : original };
+  return { peso, contorno, dist, chao: original < aterro ? original + (aterro - original) * peso : original };
 }
 
 /**
@@ -476,8 +588,12 @@ function passagemEm(
  * volta do meandro para outra, como a do ponto mais perto do rio inteiro).
  */
 function distanciaAoTrecho(pa: Passagem, x: number, z: number): number {
+  return distanciaALinha(pa.linha, x, z);
+}
+
+/** Distância (u) à linha poligonal `l` (x, z intercalados). */
+function distanciaALinha(l: Float64Array, x: number, z: number): number {
   let dist = Infinity;
-  const l = pa.linha;
   for (let i = 0; i + 3 < l.length; i += 2) {
     const ax = l[i], az = l[i + 1], sx = l[i + 2] - ax, sz = l[i + 3] - az;
     const l2 = sx * sx + sz * sz;
@@ -503,7 +619,7 @@ export function brejoDePassagem(x: number, z: number, semente: number, base: Bas
         if (Number.isNaN(original)) original = base(x, z, semente);
         const baixo = 1 - rampa(0.05, 0.25, original - pa.nivel);
         if (baixo <= 0) continue;
-        const peso = 1 - rampa(pa.alcance, pa.alcance + BANDA_PASSAGEM, distanciaAoTrecho(pa, x, z));
+        const peso = 1 - rampa(pa.alcance, pa.alcance + pa.banda, distanciaAoTrecho(pa, x, z));
         v = Math.max(v, baixo * peso);
       }
     }
@@ -965,30 +1081,19 @@ function tracarRio(
   const cheio = new Float64Array(n1 + 1);
   cheio[n1] = dest.nivel;
   for (let i = n1 - 1; i >= 0; i--) cheio[i] = noDestino[i] ? dest.nivel : Math.max(alvo[i], cheio[i + 1]);
-  // A baixada aberta para os lados (o relevo não sobe ao nível dela) não
-  // segura água: encher faria um aterro estreito, rio em aqueduto. Ali a
-  // soleira rio abaixo é cortada (o enchimento baixa a `ENCHE_SERRA`) e o
-  // nível é refeito, até 4 vezes.
-  let passagens: Passagem[] = [];
-  for (let volta = 0; volta < 4; volta++) {
-    let cortado = Infinity;
-    nivel = Infinity;
-    for (let i = 0; i <= n1; i++) {
-      cortado = Math.min(cortado, alvo[i]);
-      const v = Math.min(cheio[i], cortado + tolera[i]);
-      nivel = Math.min(nivel, v);
-      niveis[i] = noDestino[i] ? dest.nivel : Math.max(nivel, dest.nivel);
-    }
-    passagens = noDestino.some((v, i) => !v && niveis[i] > chaos[i] - 0.1 + PASSAGEM_MIN)
-      ? passagensDoRio(pontos, fino, niveis, chaos, noDestino, ateMargem, semente, base) : [];
-    const abertas = passagens.filter((pa) => pa.aberta && pa.fundo > FUNDO_ABERTA);
-    if (!abertas.length || volta === 3) break;
-    for (const pa of abertas) {
-      for (let i = Math.max(0, Math.round(pa.s0 * n1) - 2); i <= Math.min(n1, Math.round(pa.s1 * n1) + 2); i++) {
-        tolera[i] = Math.min(tolera[i], ENCHE_SERRA);
-      }
-    }
+  // A baixada aberta para os lados (o relevo não sobe ao nível dela) fica
+  // cheia: vira planície aluvial aterrada rente ao nível, larga (até o
+  // alcance máximo) e com lagoas (`passagensDoRio`). Até 2026-12-13 a
+  // soleira era cortada ali, com vale largo, e saía ~1 lagoa por semente.
+  let cortado = Infinity;
+  for (let i = 0; i <= n1; i++) {
+    cortado = Math.min(cortado, alvo[i]);
+    const v = Math.min(cheio[i], cortado + tolera[i]);
+    nivel = Math.min(nivel, v);
+    niveis[i] = noDestino[i] ? dest.nivel : Math.max(nivel, dest.nivel);
   }
+  const passagens = noDestino.some((v, i) => !v && niveis[i] > chaos[i] - 0.1 + PASSAGEM_MIN)
+    ? passagensDoRio(pontos, fino, niveis, chaos, noDestino, ateMargem, raios, semente, base) : [];
   const garganta = new Float32Array(n1 + 1);
   for (let i = 0; i <= n1; i++) {
     const s = i / n1;
@@ -2250,22 +2355,33 @@ export function aguaEm(
   // canal depois, no chão aterrado (inclusive o de outro rio que passe ali);
   // a lagoa entra no contorno e ganha água no fim, sobre o chão final.
   let lagoaContorno = -Infinity, lagoaNivel = 0;
+  // A lagoa da planície vale sobre o aterro de outra baixada que passe ali.
+  let cava = Infinity;
   for (const b of bacias) {
     for (const rr of b.rios) {
       if (!rr.passagens.length || !naCaixa(rr.caixa, x, z, x, z)) continue;
+      // Do mesmo rio vale a baixada mais perto: a planície de cima (nível
+      // mais alto) não aterra por cima da de baixo, ao longo do rio.
+      let maisPerto = Infinity, soloRio = original;
       for (const pa of rr.passagens) {
         if (!naCaixa(pa.caixa, x, z, x, z)) continue;
         const ps = passagemEm(pa, x, z, original, semente, base);
         if (ps.peso <= 0) continue;
-        solo = Math.max(solo, ps.chao);
+        if (ps.dist < maisPerto) {
+          maisPerto = ps.dist;
+          soloRio = ps.chao;
+        }
+        if (pa.aberta && ps.contorno > -0.6) cava = Math.min(cava, ps.chao);
         if (ps.contorno > -Infinity) borda = maxSuave(borda, ps.contorno, UNIAO);
         if (ps.contorno > lagoaContorno) {
           lagoaContorno = ps.contorno;
           lagoaNivel = pa.nivel;
         }
       }
+      solo = Math.max(solo, soloRio);
     }
   }
+  solo = Math.min(solo, cava);
   chao = solo;
   for (const b of bacias) {
     const r = Math.hypot(x - b.lagoX, z - b.lagoZ);

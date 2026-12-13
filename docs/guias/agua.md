@@ -1718,13 +1718,29 @@ travessia e a cheia não mudam.
   **brejo**: o chão abaixo do nível é aterrado até 3 cm acima dele (some
   numa faixa de 3 u), o rio corta o canal por dentro e `brejoDePassagem`
   entra no banhado de `margemVivaEm` e `hidroEm` (junco, taboa, chão
-  encharcado, bioma de pântano). A **baixada aberta** (relevo que não volta
-  ao nível em 12 u, para algum lado) não segura água: com fundo > 0,2 u o
-  nível é refeito cortando a soleira (senão sairia um aterro estreito, rio
-  em aqueduto). O aterro é feito antes de qualquer corte (o canal de outro
+  encharcado, bioma de pântano). O aterro é feito antes de qualquer corte (o canal de outro
   rio que passe ali corta depois) e a lagoa não cobre a lâmina mais baixa
   de outro rio. Nenhuma baixada a menos de 8 u da foz nem nos 2 primeiros
   pontos (o olho d'água corta o chão aterrado).
+- **Planície aluvial** (operador, 2026-12-13: mais lagoas, aterrar a
+  planície): a **baixada aberta** (relevo que não volta ao nível em 12 u,
+  para algum lado) fica cheia como as outras — antes a soleira era cortada
+  com vale largo e saía ~1 lagoa por semente. O alcance vai ao máximo (12 u)
+  e o chão sob o nível é aterrado rente a ele (3 cm acima), com um **dique**
+  na beira (`DIQUE_PLANICIE`, +10 cm, da beira da lâmina a 3 u dela). O
+  aterro some numa faixa de `VALE_PLANO` u por u de aterro na borda (3–12 u,
+  `BANDA_PLANICIE`): rampa de ~1:5, sem muro de aqueduto. Do mesmo rio vale
+  a baixada mais perto (a de cima, mais alta, não aterra a de baixo).
+- **Lagoas da planície** (`lagoasDaPlanicie`, `lagoaDaPlanicie`): a forma
+  da [N5](#planície-dique-e-lagoas-n5) (arco engrossado, pontas curvadas
+  para o rio a `DIQUE_LAGOA` da lâmina), candidatos a cada
+  `PASSO_LAGOA_PLANICIE` (7 u) ao longo do trecho, um de cada lado, com
+  chance de 0,85. Cada uma pede o chão original sob o nível em todo o eixo
+  (é a baixada que o aterro fecha), cabe no alcance e não encosta em outra
+  nem na lâmina do rio inteiro. O chão é cavado até o fundo da N5 (0,32 u)
+  mesmo sobre o aterro de outra baixada; a água é de lago, parada, no nível
+  da baixada. O brejo (`brejoDePassagem`) cobre a planície: junco e taboa
+  na volta.
 - **Vale na escala do rio** (`valeEm`): onde o rio corta a soleira fora da
   serra, a encosta é `VALE_PLANO` (1:5); na serra, a `VALE` de antes (1:1,6).
 - **Garganta** (`Rio.garganta`, `gargantaDoRio`): 0..1 por ponto, o corte
@@ -1735,7 +1751,9 @@ travessia e a cheia não mudam.
 Medido (sementes 42 e 7, 3×3 bacias): pontos com o nível subindo 19 e 198
 → 0; corte fora da serra P99 3,25/3,09 u → 1,32/0,65 u (P90 0,54/0,15), e
 onde ele passa de 0,5 u o vale tem meia altura a ≥ 1,2 u por u de corte;
-gargantas 7 e 44 pontos; baixadas 1 lagoa e ~130/~75 brejos. A bacia
+gargantas 7 e 44 pontos. Lagoas por semente (9 bacias; sementes 42, 7,
+3, 11, 99): antes, só as de passagem, 1, 1, 1, 0, 0; com a planície
+aterrada, mais 29, 20, 43, 43, 36 lagoas da planície (e ~60–75 brejos). A bacia
 leva ~50–100 ms a mais (Dijkstra e sondagem do vale), uma vez por bacia.
 
 Testes: `margem_n6.test.ts` (nível que nunca sobe; corte raso e vale largo

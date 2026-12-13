@@ -127,11 +127,70 @@ describe('N6 — rio no vale', () => {
           }
         }
       }
-      // Medido: 1 lagoa e ~30 brejos por semente — a baixada aberta para os
-      // lados (o relevo não sobe do nível em 12 u) não segura lagoa.
+      // Medido: 1 lagoa de passagem (fechada) e ~60–70 brejos por semente; a
+      // baixada aberta vira planície, e as lagoas dela estão no teste abaixo.
       expect(lagoas).toBeGreaterThan(0);
       expect(brejos).toBeGreaterThan(5);
       expect(cova / amostras).toBeLessThan(0.003);
+    });
+
+    it(`semente ${s}: a baixada aberta é planície aterrada rente ao nível, com dique e lagoas`, () => {
+      // Operador (2026-12-13): mais lagoas, aterrar a planície. Antes a
+      // soleira da baixada aberta era cortada e saía 1 lagoa por semente.
+      let lagoas = 0, planicies = 0, rente = 0, raso = 0, diques = 0;
+      const quedas: number[] = [];
+      for (const r of todos) {
+        const n = r.niveis.length - 1;
+        for (const pa of r.passagens) {
+          if (!pa.aberta) continue;
+          planicies++;
+          for (const l of pa.lagoas) {
+            lagoas++;
+            // No ápice: água parada no nível da baixada.
+            const ax = l[0] + l[2] * Math.cos(l[3]), az = l[1] + l[2] * Math.sin(l[3]);
+            const a = aguaEm(ax, az, s, baseJogo);
+            expect(a.agua, `lagoa da planície seca em ${ax.toFixed(0)},${az.toFixed(0)}`).not.toBeNull();
+            expect(a.agua!.tipo).toBe('lago');
+            expect(Math.abs(a.agua!.nivel - pa.nivel)).toBeLessThan(0.02);
+            expect(pa.nivel - a.chao).toBeGreaterThan(0.2);
+            // Do ápice rumo ao rio: sai da lagoa em terra acima do nível (o
+            // dique) antes de achar a lâmina — a lagoa é solta, não um braço.
+            let terra = false;
+            for (let t = 0.25; t < 16; t += 0.25) {
+              const g = aguaEm(ax - Math.cos(l[3]) * t, az - Math.sin(l[3]) * t, s, baseJogo);
+              if (!g.agua && g.chao > pa.nivel) terra = true;
+              if (g.agua && g.agua.tipo === 'rio') break;
+            }
+            if (terra) diques++;
+          }
+          // Ao lado do rio, onde o chão original está sob o nível: o aterro rente a ele.
+          const i = Math.min(n - 1, Math.max(1, Math.round(((pa.s0 + pa.s1) / 2) * n)));
+          const vx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], vz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1];
+          const lv = Math.hypot(vx, vz);
+          for (const sg of [-1, 1]) {
+            let ant = Number.NaN;
+            for (let e = pa.beira + 3.5; e < pa.alcance + pa.banda; e += 0.5) {
+              const x = r.pontos[i * 2] - (vz / lv) * e * sg, z = r.pontos[i * 2 + 1] + (vx / lv) * e * sg;
+              const g = aguaEm(x, z, s, baseJogo), o = baseJogo(x, z, s);
+              // O aterro (chão sobre o original) não cai em muro na borda.
+              const aterro = g.chao - o;
+              if (!Number.isNaN(ant)) quedas.push((ant - aterro) / 0.5);
+              ant = aterro;
+              if (e > pa.alcance - 1 || g.agua || o > pa.nivel - 0.05) continue;
+              raso++;
+              // Rente: 3 cm acima do nível (a encosta mansa do canal pode descer um pouco).
+              if (Math.abs(g.chao - pa.nivel - 0.03) < 0.15) rente++;
+            }
+          }
+        }
+      }
+      // Medido: 29 e 20 lagoas (0–1 antes); ~57 e ~36 planícies.
+      expect(planicies).toBeGreaterThan(20);
+      expect(lagoas).toBeGreaterThan(12);
+      expect(diques / lagoas, 'dique entre a lagoa e o rio').toBeGreaterThan(0.9);
+      expect(rente / raso, 'aterro rente ao nível').toBeGreaterThan(0.9);
+      // O aterro some numa rampa de ~1:5 (P90 medido ~0,45 u por u).
+      expect(q(quedas, 0.9)).toBeLessThan(0.7);
     });
 
     it(`semente ${s}: o meandro ondula pela largura do rio e é assimétrico`, () => {
