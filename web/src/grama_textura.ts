@@ -214,14 +214,15 @@ function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number):
  * Aqui a cor é PINTADA (não neutra como a da grama): as duas plantas têm de
  * se separar do capim pela cor, pedido do operador depois da N3.
  *
- * - **Junco**: 13–16 hastes finas e quase retas, espaçadas na largura do
+ * - **Junco**: 6–8 hastes (B8) quase retas, espaçadas na largura do
  *   cartão (cada uma com a sua base; B4), verde-escuras com a ponta mais clara (umas cor
  *   de palha), algumas com o tufo marrom de flor de lado, perto do topo.
  * - **Ciperácea**: folhas arqueadas verde-azuladas escuras embaixo e 3–4
  *   hastes que passam delas com a umbela no topo — brácteas em estrela e o
  *   cacho cor de ferrugem, o que se lê de cima, acima do capim.
- * - **Nenúfar**: 3–6 folhas redondas com o corte em V, verdes com a nervura
- *   mais clara; na coluna 3 uma flor branca de miolo amarelo.
+ * - **Nenúfar**: 3–4 folhas redondas soltas (B7: vão entre elas) com o corte
+ *   em V, verdes com a nervura mais clara; na coluna 3 uma flor branca de
+ *   miolo amarelo.
  */
 export const BEIRA_LADO = 128;
 /**
@@ -238,13 +239,40 @@ export const SEMENTE_BEIRA = 20261213;
  */
 export const JUNCO_HASTE: readonly [number, number] = [6.5, 8];
 export const JUNCO_PONTA = 2.6;
+/** B8 (lote L3): hastes por cartão de junco (eram 10–12; o traço não muda). */
+export const JUNCO_HASTES: readonly [number, number] = [6, 8];
 /** R6b: cachos de folhas por arbusto no atlas (a copa vazada). */
 export const ARBUSTO_CACHOS: readonly [number, number] = [11, 14];
+/**
+ * B7 (lote L3): vão mínimo (px de 128) entre duas folhas do cartão que boia
+ * (nenúfar, agrião, folhas caídas) — nenhuma encosta na outra.
+ */
+export const BOIA_VAO = 8;
+/**
+ * B7: o desenho do que boia fica no círculo deste raio (px) em volta do
+ * centro: 64 − 4 de margem, abaixo do `ALCANCE_DESENHO` do mapa (≥ 0,5 do
+ * lado), então os cartões vizinhos também guardam um vão.
+ */
+export const BOIA_RAIO_PX = 60;
+/** B7: folhas por cartão de nenúfar (a primeira, maior, leva a flor). */
+export const NENUFAR_FOLHAS: readonly [number, number] = [3, 4];
+/** B7: raminhos soltos por cartão de agrião. */
+export const AGRIAO_RAMOS: readonly [number, number] = [5, 7];
+
+/** B7: uma folha (ou raminho) do cartão que boia: o círculo que a contém, em px da coluna. */
+export interface FolhaQueBoia {
+  col: number;
+  cx: number;
+  cy: number;
+  r: number;
+}
 
 export interface TexturaBeira {
   dados: Uint8Array;
   largura: number;
   altura: number;
+  /** B7: o círculo de cada folha desenhada nas colunas que boiam (2 a 5). */
+  folhas: FolhaQueBoia[];
 }
 
 type Cor = readonly [number, number, number];
@@ -263,6 +291,30 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   const largura = BEIRA_COLUNAS * L;
   const dados = new Uint8Array(largura * L * 4);
   const r = sorteio(semente);
+  const folhas: FolhaQueBoia[] = [];
+  /**
+   * B7: sorteia até `n` círculos dentro de `BOIA_RAIO_PX` do centro, cada par
+   * separado por `vao` px (borda a borda); o que não cabe em 160 tentativas
+   * fica de fora (a folha encolhe até 65% antes). A primeira sai perto do meio.
+   */
+  const espalhar = (rr: () => number, n: number, raioDe: (i: number) => number, vao: number): { cx: number; cy: number; r: number }[] => {
+    const out: { cx: number; cy: number; r: number }[] = [];
+    for (let i = 0; i < n; i++) {
+      const raio0 = raioDe(i);
+      for (let t = 0; t < 160; t++) {
+        // A folha que não acha lugar encolhe aos poucos (até 65%).
+        const raio = raio0 * (1 - 0.35 * (t / 160));
+        const lim = Math.max(0, BOIA_RAIO_PX - raio) * (i === 0 ? 0.35 : 1);
+        const a = rr() * Math.PI * 2, d = Math.sqrt(rr()) * lim;
+        const cx = 64 + Math.cos(a) * d, cy = 64 + Math.sin(a) * d;
+        if (out.every((o) => Math.hypot(o.cx - cx, o.cy - cy) >= o.r + raio + vao)) {
+          out.push({ cx, cy, r: raio });
+          break;
+        }
+      }
+    }
+    return out;
+  };
   /** Pinta um disco (alfa 255) na coluna `col`, com o sombreado da altura (não no nenúfar, visto de cima). */
   const disco = (col: number, cx: number, cy: number, raio: number, cor: Cor): void => {
     const y0 = Math.max(0, Math.floor(cy - raio)), y1 = Math.min(L - 1, Math.ceil(cy + raio));
@@ -301,7 +353,9 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   // leque (o "facho"). A densidade vem da sobreposição dos cartões e molhos.
   // R6b (operador, 2026-12-13): hastes mais grossas, caricatas como a grama,
   // para ler no celular — menos hastes (10–12) e cada uma ~2× mais larga.
-  const nJ = 10 + Math.floor(r() * 3);
+  // B8 (lote L3): menos hastes por cartão (JUNCO_HASTES), mais cartões por
+  // molho e soltos (`beira_plantas.cartoesDaBeira`): o X do par some.
+  const nJ = JUNCO_HASTES[0] + Math.floor(r() * (JUNCO_HASTES[1] - JUNCO_HASTES[0] + 1));
   for (let i = 0; i < nJ; i++) {
     const bx = 8 + ((i + 0.2 + 0.6 * r()) / nJ) * (L - 16);
     const alto = 72 + r() * (L - 6 - 72);
@@ -353,17 +407,20 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   }
 
   // --- nenúfar (colunas 2 e 3), visto de cima --------------------------------
+  // B7 (lote L3): folhas SOLTAS, cada uma redonda e inteira, com o vão de
+  // `BOIA_VAO` px entre elas (antes 3–6 folhas coladas e sobrepostas num
+  // cacho). Dentro do círculo de `BOIA_RAIO_PX` (a borda do alcance do
+  // cartão menos a margem): dois cartões vizinhos no mapa também não se tocam.
   const folhaN = hex('#2f5e27'), folhaClara = hex('#5c8a38'), nervura = hex('#7fa45a');
   const petala = hex('#f2efe4'), petalaSombra = hex('#d9d2c4'), miolo = hex('#e8c33a');
+  const rN = sorteio(semente + 2);
   for (const col of [2, 3]) {
-    const nf = 3 + Math.floor(r() * 4);
-    for (let f = 0; f < nf; f++) {
-      const a = (f / nf) * Math.PI * 2 + r() * 0.6;
-      const dist = f === 0 ? 0 : 22 + r() * 18;
-      const cx = 64 + Math.cos(a) * dist, cy = 64 + Math.sin(a) * dist;
-      const raio = 17 + r() * 9;
-      const corte = r() * Math.PI * 2;
-      const cor = misturaCor(folhaN, folhaClara, r() * 0.6);
+    const n = NENUFAR_FOLHAS[0] + Math.floor(rN() * (NENUFAR_FOLHAS[1] - NENUFAR_FOLHAS[0] + 1));
+    const discos = espalhar(rN, n, (i) => (i === 0 ? 19 + rN() * 5 : 11 + rN() * 7), BOIA_VAO);
+    for (const { cx, cy, r: raio } of discos) {
+      folhas.push({ col, cx, cy, r: raio });
+      const corte = rN() * Math.PI * 2;
+      const cor = misturaCor(folhaN, folhaClara, rN() * 0.6);
       // Folha redonda com o corte em V (~35°) do centro até a borda.
       for (let y = Math.max(0, Math.floor(cy - raio)); y <= Math.min(L - 1, Math.ceil(cy + raio)); y++) {
         for (let x = Math.max(1, Math.floor(cx - raio)); x <= Math.min(L - 2, Math.ceil(cx + raio)); x++) {
@@ -386,8 +443,9 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
       }
     }
     if (col === 3) {
-      // Flor: pétalas em dois anéis, miolo amarelo, perto do centro.
-      const fx = 64 + (r() - 0.5) * 20, fy = 64 + (r() - 0.5) * 20;
+      // Flor: pétalas em dois anéis e o miolo amarelo, no meio da folha
+      // maior (a primeira, ≥ 19 px: a flor de 12 px cabe dentro dela).
+      const { cx: fx, cy: fy } = discos[0];
       for (let p = 0; p < 9; p++) {
         const a = (p / 9) * Math.PI * 2;
         disco(3, fx + Math.cos(a) * 7, fy + Math.sin(a) * 7, 5, p % 2 ? petalaSombra : petala);
@@ -401,41 +459,55 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   }
 
   // --- R6: agrião (coluna 4), visto de cima ----------------------------------
-  // Tapete de folhinhas redondas verde-vivas, umas sobre as outras, de
-  // contorno irregular, e alguns cachinhos de flor branca.
+  // B7 (lote L3): raminhos SOLTOS, com o vão de `BOIA_VAO` px entre eles —
+  // cada um uma roseta de 3–5 folhinhas redondas no seu pecíolo, sem uma
+  // folhinha encostar na outra (antes ~160 discos empilhados num tapete).
+  // Alguns raminhos têm o cachinho de flor branca no meio.
   const agriaoEscuro = hex('#2f6a2a'), agriaoVivo = hex('#6fb24a'), agriaoClaro = hex('#93c862');
-  const nA = 150 + Math.floor(r() * 30);
-  for (let i = 0; i < nA; i++) {
-    const a = r() * Math.PI * 2;
-    // Contorno lobado: o raio do tapete varia com o ângulo.
-    const lim = 38 + 14 * Math.sin(a * 3 + 1.3) + 8 * Math.sin(a * 5 + 0.4);
-    const d = Math.sqrt(r()) * lim;
-    const cx = 64 + Math.cos(a) * d, cy = 64 + Math.sin(a) * d;
-    const t = r();
-    const cor = t < 0.3 ? misturaCor(agriaoEscuro, agriaoVivo, r()) : misturaCor(agriaoVivo, agriaoClaro, r() * 0.8);
-    disco(4, cx, cy, 4 + r() * 3.5, cor);
-    // Um brilho no meio da folhinha (a luz na folha lisa).
-    if (r() < 0.4) disco(4, cx - 1, cy - 1, 1.4, agriaoClaro);
-  }
-  const branco = hex('#f4f2ea');
-  for (let f = 0; f < 5; f++) {
-    const a = r() * Math.PI * 2, d = r() * 30;
-    const fx = 64 + Math.cos(a) * d, fy = 64 + Math.sin(a) * d;
-    for (let p = 0; p < 6; p++) disco(4, fx + (r() - 0.5) * 7, fy + (r() - 0.5) * 7, 1.6, branco);
+  const peciolo = hex('#3f7a2e'), branco = hex('#f4f2ea');
+  const rA = sorteio(semente + 4);
+  const nRamos = AGRIAO_RAMOS[0] + Math.floor(rA() * (AGRIAO_RAMOS[1] - AGRIAO_RAMOS[0] + 1));
+  // O raio de cada raminho: o pecíolo (ρ) mais a folhinha (até 6 px).
+  const ramos = espalhar(rA, nRamos, () => 13 + rA() * 2.5, BOIA_VAO);
+  for (const ramo of ramos) {
+    // Raio das folhinhas; no raminho encolhido, pequeno o bastante para duas caberem.
+    const rf = Math.min(4.6 + rA() * 0.8, (ramo.r - 2) / 2);
+    const rho = ramo.r - rf;
+    // Folhinhas espaçadas no círculo do pecíolo: só cabem n com a corda
+    // entre vizinhas (2ρ·sen(π/n)) acima de 2·rf + 3 px — não se tocam.
+    const cabe = Math.floor(Math.PI / Math.asin(Math.min(1, (2 * rf + 3) / (2 * rho))));
+    const nf = Math.max(2, Math.min(cabe, 3 + Math.floor(rA() * 3)));
+    const a0 = rA() * Math.PI * 2;
+    for (let j = 0; j < nf; j++) {
+      const a = a0 + (j / nf) * Math.PI * 2;
+      const fx = ramo.cx + Math.cos(a) * rho, fy = ramo.cy + Math.sin(a) * rho;
+      traco(4, [ramo.cx, ramo.cy], [(ramo.cx + fx) / 2, (ramo.cy + fy) / 2], [fx, fy], 1.6, 1.2, peciolo, peciolo);
+      const t = rA();
+      const cor = t < 0.3 ? misturaCor(agriaoEscuro, agriaoVivo, rA()) : misturaCor(agriaoVivo, agriaoClaro, rA() * 0.8);
+      disco(4, fx, fy, rf, cor);
+      folhas.push({ col: 4, cx: fx, cy: fy, r: rf });
+      // Um brilho na folhinha (a luz na folha lisa).
+      disco(4, fx - 1, fy - 1, 1.4, agriaoClaro);
+    }
+    disco(4, ramo.cx, ramo.cy, 1.8, peciolo);
+    if (rA() < 0.4) {
+      for (let p = 0; p < 4; p++) disco(4, ramo.cx + (rA() - 0.5) * 3, ramo.cy + (rA() - 0.5) * 3, 1.3, branco);
+    }
   }
 
   // --- R6: folhas caídas boiando (coluna 5), vistas de cima ------------------
   // Folhas soltas de tons de outono e algumas verdes, elípticas com a ponta
-  // fina e a nervura, espalhadas (a água aparece entre elas).
+  // fina e a nervura; B7: o círculo de cada uma separado das outras pelo
+  // `BOIA_VAO` (antes caíam umas sobre as outras).
   const tonsFolha = [hex('#7a4a22'), hex('#a8622a'), hex('#c4923a'), hex('#8a7a34'), hex('#5e6e2e'), hex('#6b3a1e')];
-  const nFo = 9 + Math.floor(r() * 4);
-  for (let f = 0; f < nFo; f++) {
-    const a = r() * Math.PI * 2, d = 8 + Math.sqrt(r()) * 44;
-    const cx = 64 + Math.cos(a) * d, cy = 64 + Math.sin(a) * d;
-    const comp = 11 + r() * 8, larg = comp * (0.38 + 0.15 * r());
-    const rumo = r() * Math.PI;
+  const rF = sorteio(semente + 5);
+  const nFo = 6 + Math.floor(rF() * 3);
+  for (const { cx, cy, r: comp } of espalhar(rF, nFo, () => 12 + rF() * 4, BOIA_VAO)) {
+    folhas.push({ col: 5, cx, cy, r: comp });
+    const larg = comp * (0.38 + 0.15 * rF());
+    const rumo = rF() * Math.PI;
     const cs = Math.cos(rumo), sn = Math.sin(rumo);
-    const cor = tonsFolha[Math.floor(r() * tonsFolha.length)];
+    const cor = tonsFolha[Math.floor(rF() * tonsFolha.length)];
     const ner = misturaCor(cor, hex('#e0c890'), 0.35);
     for (let y = Math.max(0, Math.floor(cy - comp)); y <= Math.min(L - 1, Math.ceil(cy + comp)); y++) {
       for (let x = Math.max(1, Math.floor(cx - comp)); x <= Math.min(L - 2, Math.ceil(cx + comp)); x++) {
@@ -506,5 +578,5 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
       }
     }
   }
-  return { dados, largura, altura: L };
+  return { dados, largura, altura: L, folhas };
 }

@@ -1996,3 +1996,66 @@ leem; as moitas com vãos; arvoretas pendendo sobre o riacho),
 Não verificado: o FPS no aparelho; o reflexo sem o que boia na tela real
 (a captura do lago não mostra o detalhe); se a mata ciliar fechou o bastante
 para o gosto do operador ou tapa o rio demais vista de cima.
+
+## O desenho do que boia e o junco sem X (lote L3: B7, B8)
+
+Fecha o lote L3 depois da [R6b](#mata-ciliar-arbustos-vazados-e-o-lote-l3-r6b),
+pelos bugs B7 e B8 do operador (2026-12-13). A densidade das plantas no mapa
+não mudou; o espaçamento do [lote L2](#o-que-boia-e-os-molhos-de-junco-lote-l2)
+continua.
+
+- **B7 — folhas soltas no cartão que boia**
+  ([grama_textura](../../web/src/grama_textura.ts), `texturaBeira`): o
+  nenúfar tem 3–4 folhas redondas inteiras (`NENUFAR_FOLHAS`; a maior leva a
+  flor); o agrião, 5–7 raminhos (`AGRIAO_RAMOS`), cada um uma roseta de
+  folhinhas no seu pecíolo, sem uma folhinha tocar a outra; as folhas caídas,
+  6–8 soltas. Entre duas folhas (ou raminhos) há sempre o vão `BOIA_VAO`
+  8 px de 128, e o desenho fica num círculo de `BOIA_RAIO_PX` 60 px, abaixo
+  do `ALCANCE_DESENHO` do mapa: a margem vira vão também entre cartões
+  vizinhos. O sorteio (`espalhar`) encolhe a folha que não acha lugar (até
+  65%) e larga a que não cabe. Antes era um cacho de folhas coladas e
+  sobrepostas (o agrião, ~160 discos empilhados num tapete). Cada coluna
+  tem a sua sequência de sorteio; a do junco e a do arbusto mudaram de
+  desenho (mesmo estilo).
+- **Um tapete de agrião por planta** (`cartoesDaBeira`): o segundo, a 0,18 u,
+  colava os raminhos de um nos do outro.
+- **B8 — o junco sem o X** (`cartoesDaBeira`, [grama_lote](../../web/src/sim/grama_lote.ts),
+  [grama_view](../../web/src/grama_view.ts)): cada instância de junco são
+  **dois cartões soltos** — o segundo quadrado da geometria cruzada sai
+  `PAR_AFASTA` 0,45 × a largura à frente do primeiro e `PAR_DESLIZA` 0,2 de
+  lado, girado ±0,15–0,95 rad (`JUNCO_PAR`, no canal b do `instanceColor`);
+  com o afastamento acima de 0,5 · sen(0,95) os dois nunca se cruzam
+  (`quadrosDoJunco` faz a mesma conta do shader). O giro é sorteado solto
+  (antes preso ao setor do anel) e cada cartão tomba 3–15° para a frente ou
+  para trás (`JUNCO_TOMBO`, a matriz da instância). Menos hastes por cartão
+  (`JUNCO_HASTES` 6–8, eram 10–12; o traço da R6b, ~5 px, não mudou) e
+  cartões mais estreitos (`JUNCO_LARGURA` 0,4–0,54), dois por instância: o
+  molho tem 8–12 cartões. A normal já apontava para cima. Visto de lado
+  (cosseno entre a normal e a vista abaixo de `LADO_ATE` 0,24) o cartão de
+  junco se apaga num pontilhado de tela até sumir em `LADO_DE` 0,06 — sem
+  MSAA não há alpha-to-coverage. A ciperácea e o arbusto continuam em X.
+
+Custo: o mesmo número de instâncias e de triângulos no junco (a instância
+continua com 4 triângulos); nas capturas (build local, semente 42) o lago
+do `--na-agua --zoom 0.5` 531 353 → 531 333 triângulos e 192 draw calls, a
+várzea do `--lobo 182,218 --zoom 0.5` 594 278 → 594 270 e 342, o riacho do
+`--lobo 184,122 --zoom 0.45` 343 141 → 343 133 e 190 (só os tapetes de
+agrião a menos).
+
+Testes: `margem_l3_b7b8.test.ts` — no atlas, em cinco sementes, as peças de
+cada coluna que boia separadas por ≥ `BOIA_VAO` − 2 px e dentro do círculo,
+e as folhinhas do agrião sem se tocar; no mapa (três sementes × três
+janelas) um cartão por planta que boia e um vão entre os desenhos vizinhos;
+no junco, os dois cartões da instância nunca se cruzam (a ciperácea sim),
+o eixo se espalha por seis faixas de direção, o tombo nos dois sentidos e
+menos de 5% de cruzamentos pelo meio em ângulo aberto dentro do molho
+(3,1%; antes 50%, um por instância). `margem_l2` e `margem_n3b` com as
+contas novas do atlas (6–8 hastes; o que boia pode ter < 8% de cobertura).
+
+Capturas por software (semente 42) antes/depois: `--na-agua --zoom 0.5` e
+`--zoom 0.3` (nenúfares em folhas soltas; o juncal da beira em hastes
+desencontradas, sem X), `--lobo 182,218 --zoom 0.5` (a várzea). Não
+verificado: o FPS no aparelho; o pontilhado do junco de perfil na tela real
+(na captura ele não se nota); se a colônia do que boia ficou rala (decisão
+pendente do operador); o agrião na captura (o recorte não o mostrou de
+perto).

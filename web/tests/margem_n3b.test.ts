@@ -145,7 +145,8 @@ describe('N3b — beira de junco', () => {
         for (let x = 0; x < BEIRA_LADO; x++) if (t.dados[(y * t.largura + col * BEIRA_LADO + x) * 4 + 3]) opaco++;
       }
       const frac = opaco / (BEIRA_LADO * t.altura);
-      expect(frac).toBeGreaterThan(0.08);
+      // B7 (lote L3): o que boia (colunas 2–5) tem folhas soltas com vão; a água aparece entre elas.
+      expect(frac).toBeGreaterThan(col >= 2 && col <= 5 ? 0.06 : 0.08);
       expect(frac).toBeLessThan(0.8);
       // Os cantos de cima sem alfa (nada encosta na borda do cartão).
       expect(t.dados[((t.altura - 1) * t.largura + col * BEIRA_LADO) * 4 + 3]).toBe(0);

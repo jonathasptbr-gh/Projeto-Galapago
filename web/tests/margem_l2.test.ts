@@ -166,7 +166,8 @@ describe('L2 — o que boia e os molhos de junco', () => {
       if (opaco && !dentro) bases.push(x);
       dentro = opaco;
     }
-    expect(bases.length).toBeGreaterThanOrEqual(8);
+    // B8 (lote L3): 6–8 hastes por cartão (eram 10–12), mais cartões por molho.
+    expect(bases.length).toBeGreaterThanOrEqual(6);
     expect(bases[bases.length - 1] - bases[0]).toBeGreaterThan(BEIRA_LADO * 0.7);
   });
 

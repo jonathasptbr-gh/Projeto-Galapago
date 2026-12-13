@@ -520,6 +520,18 @@ export interface CartaoBeira {
   tampa?: number;
   /** B2/R6b: o cartão que boia deita na superfície (dy/dx, dy/dz do nível; `grama_lote` inclina a matriz). */
   inclina?: readonly [number, number];
+  /**
+   * B8 (lote L3): tombo do cartão em pé (rad, em volta do eixo x local: o
+   * topo vai para a frente ou para trás do plano; `grama_lote.compor`).
+   */
+  tombo?: number;
+  /**
+   * B8: junco — a instância são DOIS cartões soltos, não o par em X: o
+   * segundo quadrado sai `PAR_AFASTA` × a largura à frente do primeiro (e
+   * `PAR_DESLIZA` de lado), girado deste ângulo (rad) em relação a ele.
+   * O shader (`grama_view`, coluna 0) faz a mesma conta de `quadrosDoJunco`.
+   */
+  par?: number;
 }
 
 /** Raio do molho (u, × escala): os molhos vizinhos a `PASSO_BEIRA` se fecham. */
@@ -533,7 +545,18 @@ export const MOLHO_RAIO_JUNCO = 0.5;
 export const MOLHO_RAIO_JUNCO_TERRA = 0.28;
 /** Junco: cartões por molho, largura e altura (u, × escala). */
 export const JUNCO_CARTOES: readonly [number, number] = [4, 6];
-export const JUNCO_LARGURA: readonly [number, number] = [0.5, 0.66];
+/** B8 (lote L3): cartões mais estreitos (eram 0,5–0,66), cada instância com dois (`par`). */
+export const JUNCO_LARGURA: readonly [number, number] = [0.4, 0.54];
+/**
+ * B8: o segundo cartão da instância de junco — afastado à frente do
+ * primeiro (× a largura) e deslizado de lado, girado ±`JUNCO_PAR` rad. Com
+ * `PAR_AFASTA` > 0,5 · sen(máx do giro) os dois nunca se cruzam.
+ */
+export const PAR_AFASTA = 0.45;
+export const PAR_DESLIZA = 0.2;
+export const JUNCO_PAR: readonly [number, number] = [0.15, 0.95];
+/** B8: tombo do cartão de junco (rad, sinal sorteado): 3–15° para a frente ou para trás. */
+export const JUNCO_TOMBO: readonly [number, number] = [0.05, 0.26];
 export const JUNCO_ALTURA: readonly [number, number] = [1.1, 1.45];
 /** Ciperácea: mais baixa e mais larga, as umbelas acima das folhas. */
 export const CIPERACEA_CARTOES: readonly [number, number] = [3, 4];
@@ -569,11 +592,12 @@ export function cartoesDaBeira(plantas: readonly PlantaBeira[]): CartaoBeira[] {
       continue;
     }
     if (p.tipo === 'agriao' || p.tipo === 'folhas') {
-      // Um tapete (ou mancha de folhas) por ponto e, no agrião, um segundo
-      // menor ao lado: o contorno do tapete não repete o quadrado.
+      // Um tapete (ou mancha de folhas) por ponto.
       const agriao = p.tipo === 'agriao';
       const [l0, l1] = agriao ? AGRIAO_LADO : FOLHAS_LADO;
-      const n = agriao ? 2 : 1;
+      // B7 (lote L3): um tapete só — o segundo, a 0,18 u, colava os
+      // raminhos de um nos do outro. O contorno já é solto (raminhos).
+      const n = 1;
       const alcance = agriao ? ALCANCE_DESENHO.agriao : ALCANCE_DESENHO.folhas;
       const partes: { r: number; a: number; lado: number }[] = [];
       let ocupa = 0;
@@ -661,7 +685,7 @@ export function cartoesDaBeira(plantas: readonly PlantaBeira[]): CartaoBeira[] {
       const v = hash2(qx - j * 11, qz + j * 5, S_MOLHO + 4);
       // O miolo do molho é mais alto que a borda (a touceira arredonda).
       const miolo = j === 0 ? 1 : 0.85 + 0.15 * (1 - r / raio);
-      out.push({
+      const c: CartaoBeira = {
         x: p.x + Math.cos(a) * r,
         z: p.z + Math.sin(a) * r,
         giro: p.giro + a + j * 1.1,
@@ -670,8 +694,37 @@ export function cartoesDaBeira(plantas: readonly PlantaBeira[]): CartaoBeira[] {
         tipo: junco ? CARTAO_JUNCO : CARTAO_CIPERACEA,
         tom: hash2(qx + j, qz - j, S_MOLHO + 5),
         nivel: Number.NaN,
-      });
+      };
+      if (junco) {
+        // B8 (lote L3): giro sorteado solto (antes preso ao setor do anel),
+        // tombo para a frente ou para trás e o segundo cartão solto (`par`):
+        // nenhum X marcado, e de qualquer ângulo os cartões variam.
+        const sorte = (k: number): number => hash2(qx + j * 37, qz - j * 41, S_MOLHO + 20 + k);
+        c.giro = sorte(0) * Math.PI * 2;
+        c.tombo = (sorte(1) < 0.5 ? -1 : 1) * (JUNCO_TOMBO[0] + (JUNCO_TOMBO[1] - JUNCO_TOMBO[0]) * sorte(2));
+        c.par = (sorte(3) < 0.5 ? -1 : 1) * (JUNCO_PAR[0] + (JUNCO_PAR[1] - JUNCO_PAR[0]) * sorte(4));
+      }
+      out.push(c);
     }
   }
   return out;
+}
+
+/**
+ * B8 (lote L3): a base de cada quadrado de um cartão em pé, em xz de mundo
+ * (sem o tombo, que gira os dois juntos): `[a0, a1]` o quadrado em x local e
+ * `[b0, b1]` o outro — o z local no par em X (ciperácea, arbusto) ou, no
+ * junco com `par`, o segundo cartão solto. É a conta do shader da beira.
+ */
+export function quadrosDoJunco(c: CartaoBeira): [number, number][][] {
+  const cs = Math.cos(c.giro), sn = Math.sin(c.giro);
+  // Local (lx, lz) × largura → mundo: x local vai para (cos, −sen), z local para (sen, cos).
+  const mundo = (lx: number, lz: number): [number, number] => [
+    c.x + c.largura * (lx * cs + lz * sn),
+    c.z + c.largura * (-lx * sn + lz * cs),
+  ];
+  const a = [mundo(-0.5, 0), mundo(0.5, 0)];
+  if (c.par === undefined) return [a, [mundo(0, -0.5), mundo(0, 0.5)]];
+  const pc = Math.cos(c.par), ps = Math.sin(c.par);
+  return [a, [mundo(PAR_DESLIZA - 0.5 * pc, PAR_AFASTA - 0.5 * ps), mundo(PAR_DESLIZA + 0.5 * pc, PAR_AFASTA + 0.5 * ps)]];
 }

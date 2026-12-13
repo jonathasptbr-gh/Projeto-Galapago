@@ -5,6 +5,7 @@ import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from './estilo_chao';
 import { BEIRA_COLUNAS, texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
+import { PAR_AFASTA, PAR_DESLIZA } from './sim/mapa/beira_plantas';
 import { ALTURA, LARGURA } from './sim/natureza';
 import {
   instanciarGrama,
@@ -407,6 +408,7 @@ uniform float uCartaoVento;
 uniform float uBeiraCheia;
 varying float vBeiraTom;
 varying float vBeiraY;
+varying float vBeiraLado;
 varying vec3 vNormalCima;
 `;
 
@@ -433,6 +435,13 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
         vBeiraTom = instanceColor.g;
         beiraTampa = instanceColor.b;
       #endif
+      // B8 (lote L3): no junco (coluna 0) o canal b é o giro do segundo cartão.
+      float beiraPar = 0.0;
+      if (beiraCol < 0.5) {
+        beiraPar = beiraTampa;
+        beiraTampa = 0.0;
+      }
+      vBeiraLado = 1.0;
       #ifdef USE_MAP
         vMapUv.x = (vMapUv.x + beiraCol) * ${(1 / BEIRA_COLUNAS).toFixed(6)};
         // A copa do arbusto: o desenho sem o pé (os galhos da base).
@@ -455,7 +464,26 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
         transformed = abs(position.x) < 0.01 ? vec3(0.0) : vec3(position.x, 0.0, 0.5 - position.y);
         transformed.y += (1.0 - step(0.5, beiraTampa)) * (uBeiraCheia + 0.004 * sin(uVentoTime * 0.8 + beiraBase.x * 0.9 + beiraBase.z * 0.6));
       } else {
+        // B8 (lote L3): o junco não é um par em X — o segundo quadrado vira
+        // um cartão solto, à frente e girado (beira_plantas.quadrosDoJunco).
+        vec3 beiraNormal = vec3(0.0, 0.0, 1.0);
+        if (beiraCol < 0.5 && abs(position.x) < 0.01) {
+          transformed = vec3(${PAR_DESLIZA.toFixed(3)} + position.z * cos(beiraPar), position.y, ${PAR_AFASTA.toFixed(3)} + position.z * sin(beiraPar));
+          beiraNormal = vec3(-sin(beiraPar), 0.0, cos(beiraPar));
+        }
         transformed.xz += beiraDir * (uCartaoVento * 0.7 * beiraForca * beiraOnda * uv.y * uv.y);
+        // Visto de lado o cartão vira uma risca: o fragmento o apaga aos
+        // poucos (vBeiraLado, o cosseno entre a normal e a vista).
+        if (beiraCol < 0.5) {
+          #ifdef USE_INSTANCING
+            vec4 beiraMundo = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+            vec3 beiraN = normalize((modelMatrix * instanceMatrix * vec4(beiraNormal, 0.0)).xyz);
+          #else
+            vec4 beiraMundo = modelMatrix * vec4(transformed, 1.0);
+            vec3 beiraN = normalize((modelMatrix * vec4(beiraNormal, 0.0)).xyz);
+          #endif
+          vBeiraLado = abs(dot(beiraN, normalize(cameraPosition - beiraMundo.xyz)));
+        }
       }
       ${NORMAL_CIMA_VERTICE}`;
 
@@ -509,15 +537,29 @@ function comBoiaSobreALamina(mat: THREE.Material): void {
 const BEIRA_FRAGMENTO_DECL = `uniform float uBeiraSecura;
 varying float vBeiraTom;
 varying float vBeiraY;
+varying float vBeiraLado;
 varying vec3 vNormalCima;
 `;
+
+/**
+ * B8 (lote L3): o cartão de junco visto de lado (cosseno entre a normal e a
+ * vista abaixo de `LADO_ATE`) se apaga num pontilhado de tela até sumir em
+ * `LADO_DE`: a risca fina e nítida do cartão de perfil era o que desenhava
+ * o X. Sem MSAA não há alpha-to-coverage; o pontilhado faz o papel dele.
+ */
+export const LADO_DE = 0.06;
+export const LADO_ATE = 0.24;
 
 /**
  * A cor é a da arte (pintada, não a da grama); o tom por instância varia
  * ±14% e a estação seca a planta para a palha, mais no alto. Substitui o
  * `color_fragment`: o `vColor` (o tipo e o tom) não pode multiplicar a cor.
  */
-const BEIRA_FRAGMENTO_CODIGO = `vec3 beiraCor = diffuseColor.rgb * (0.86 + 0.28 * vBeiraTom);
+const BEIRA_FRAGMENTO_CODIGO = `if (vBeiraLado < ${LADO_ATE.toFixed(3)}) {
+        float beiraRuido = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        if (beiraRuido > smoothstep(${LADO_DE.toFixed(3)}, ${LADO_ATE.toFixed(3)}, vBeiraLado)) discard;
+      }
+      vec3 beiraCor = diffuseColor.rgb * (0.86 + 0.28 * vBeiraTom);
       float beiraLuz = dot(beiraCor, vec3(0.3, 0.55, 0.15));
       vec3 beiraPalha = vec3(0.95, 0.72, 0.32) * (beiraLuz * 2.1 + 0.04);
       beiraCor = mix(beiraCor, beiraPalha, uBeiraSecura * (0.55 + 0.45 * vBeiraY));

@@ -50,11 +50,8 @@ passa na frente de qualquer item.
 
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
-| B7 | o que boia segue amontoado: o próprio desenho do cartão já é um cacho de folhas coladas, não só a colocação no mapa; pode haver mais plantas, mas visualmente nenhuma colada na outra (print do operador, 2026-12-13) | nenúfar, agrião (atlas do cartão) | L3 | aberto |
-| B8 | o cruzamento dos dois cartões do junco fica marcado: vários "X" bem definidos, a economia escancarada (na grama não se nota); disfarçar pelo desenho ou pela colocação — p.ex. menos hastes por cartão, mais cartões por molho com ângulo e eixo variados, ou o método usual consagrado | junco | L3 | aberto |
 
-**Lotes:** **L3** — plantas da beira: B5 e B6 publicados com a R6b; faltam
-B7 (desenho do que boia) e B8 (o X do junco).
+**Lotes:** nenhum aberto.
 
 ---
 

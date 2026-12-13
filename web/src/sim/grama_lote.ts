@@ -438,7 +438,8 @@ export function instanciarGrama(
     // O nenúfar boia no nível dele (o cartão plano: altura 1, o shader deita).
     // R6: a copa do arbusto deita na altura `tampa` acima do chão.
     const y = Number.isFinite(b.nivel) ? b.nivel : plantarEm(b.x, b.z) + (b.tampa ?? 0);
-    compor(matrizesBeira, i, b.x, y, b.z, b.giro, b.largura, b.altura, b.largura);
+    // B8 (lote L3): o junco tomba para a frente ou para trás (`tombo`).
+    compor(matrizesBeira, i, b.x, y, b.z, b.giro, b.largura, b.altura, b.largura, b.tombo ?? 0);
     // B2/R6b: o que boia deita na superfície — cisalha os eixos x e z locais
     // pela inclinação do nível (o rio desce na correnteza): y += gx·dx + gz·dz.
     if (b.inclina && !b.tampa) {
@@ -449,7 +450,8 @@ export function instanciarGrama(
     }
     tonsBeira[i * 3] = b.tipo;
     tonsBeira[i * 3 + 1] = b.tom;
-    tonsBeira[i * 3 + 2] = b.tampa ? 1 : 0;
+    // A copa do arbusto (1) ou, no junco (B8), o giro do segundo cartão (`par`, rad).
+    tonsBeira[i * 3 + 2] = b.tampa ? 1 : (b.par ?? 0);
   }
 
   // --- baldes de desenho ----------------------------------------------------
