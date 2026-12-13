@@ -107,6 +107,9 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
   const nx = c.campo.largura * r, nz = c.campo.altura * r;
   const [ox, oz] = c.campo.origem;
   const res = new Float32Array((nx + 1) * (nz + 1) * CANAIS_VIVA);
+  // N1: longe da beira a altura acima da água vale "alta" (o vértice sem
+  // conta não pode puxar a interpolação para a linha d'água).
+  for (let k = 6; k < res.length; k += CANAIS_VIVA) res[k] = ALTURA_SECA;
   let algum = false;
   for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
     const i = z * (nx + 1) + x;
@@ -125,7 +128,12 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
     if (v.barranco > 0.01) res[k + 4] = Math.max(0, v.topoParede - c.campo.base[indiceNivel(c.campo, x, z)]);
     // R3: a várzea / brejo (terra encharcada com musgo, fundo de lama).
     res[k + 5] = v.varzea;
-    if (res[k] !== 0 || v.nascente !== 0 || v.gramado !== 0 || v.cascalho !== 0 || v.varzea !== 0) algum = true;
+    // N1: altura do chão acima da água mais perto (sob a água, negativa) e a
+    // lama com causa: a beira se desenha pela altura, não pela distância.
+    const chao = c.campo.base[indiceNivel(c.campo, x, z)];
+    res[k + 6] = Number.isFinite(v.nivel) ? Math.max(-1, Math.min(ALTURA_SECA, chao - v.nivel)) : ALTURA_SECA;
+    res[k + 7] = v.lama;
+    algum = true;
   }
   return algum ? res : null;
 }
@@ -133,10 +141,14 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
 /**
  * Canais da margem viva por vértice: curva (com o barranco), nascente,
  * gramado (R1), cascalho, no barranco a profundidade abaixo do topo da
- * parede (R2) e a várzea (R3). Os 4 primeiros vão ao atributo `margemViva`;
- * os outros dois, aos `margemCorte` e `margemVarzea`.
+ * parede (R2), a várzea (R3), a altura do chão acima da água e a lama com
+ * causa (N1). Os 4 primeiros vão ao atributo `margemViva`; os dois seguintes,
+ * aos `margemCorte` e `margemVarzea`; os dois últimos, ao `margemAgua`.
  */
-export const CANAIS_VIVA = 6;
+export const CANAIS_VIVA = 8;
+
+/** N1: altura acima da água (u) dos vértices sem conta, longe da beira: "seco". */
+export const ALTURA_SECA = 2;
 
 /**
  * Peso visual da água editável (rio interativo) perto do chunk `(cx, cz)`, ou

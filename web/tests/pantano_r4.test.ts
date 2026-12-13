@@ -95,10 +95,30 @@ describe('pântano R4 — chão úmido e lama', () => {
   }
 
   it('no banhado o chão não seca abaixo do piso, nem com sol por dias', () => {
-    const s = superficie(1);
-    expect(s.amostrar(2, 2).umidade).toBeGreaterThan(0.79);
+    // N1: o piso é cheio (0,8: casca de lama) só nos baixos, ~1/3 do chão;
+    // entre eles fica em 0,35 × 0,8 (úmido e escuro, sem a casca).
+    const L = 40;
+    const s = new Superficie({ origem: { x0: 0, z0: 0 } }, {
+      largura: L, altura: L, celulas: Array(L).fill('.'.repeat(L)), banhado: new Float32Array(L * L).fill(1),
+    });
+    const medir = (): { min: number; baixos: number } => {
+      let min = Infinity, baixos = 0, n = 0;
+      for (let z = 0.25; z < L; z += 0.5) for (let x = 0.25; x < L; x += 0.5) {
+        const u = s.amostrar(x, z).umidade;
+        min = Math.min(min, u);
+        if (u > 0.79) baixos++;
+        n++;
+      }
+      return { min, baixos: baixos / n };
+    };
+    const antes = medir();
+    expect(antes.min).toBeGreaterThan(0.27);
+    expect(antes.baixos).toBeGreaterThan(0.15);
+    expect(antes.baixos).toBeLessThan(0.5);
     for (let i = 0; i < 100; i++) s.passo(3600, CLIMA_SECO, 1);
-    expect(s.amostrar(2, 2).umidade).toBeGreaterThan(0.79);
+    const depois = medir();
+    expect(depois.min).toBeGreaterThan(0.27);
+    expect(depois.baixos).toBeCloseTo(antes.baixos, 5);
     const seco = superficie(0);
     for (let i = 0; i < 10; i++) seco.passo(3600, CLIMA_SECO, 1);
     expect(seco.amostrar(2, 2).umidade).toBe(0);

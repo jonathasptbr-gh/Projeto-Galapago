@@ -40,9 +40,10 @@ saem antes) e a entrega a duas malhas:
   beira — a margem é a interseção do plano com o chão, com um leve recuo por
   ruído para quebrar trechos retos —, linha de espuma fina e uma marola que
   vai e volta, transparência pela profundidade (o leito aparece no raso).
-- **Chão** (`beiraAgua`): terra molhada escura até ~1,35 u da linha d'água e
-  terra úmida até 2 u, sob a grama que rareia pela distância à água (desde
-  a [A8b](#rios-orgânicos-hierarquia-e-bordas-a8)).
+- **Chão** (`beiraAgua`): a faixa da beira até 2 u da linha d'água. Desde a
+  [N1](#beira-pela-altura-e-vegetação-como-padrão-n1) a terra molhada, a
+  lama e a terra úmida seguem a altura do chão acima da água, não esta
+  distância (antes: terra molhada até ~1,35 u e úmida até 2 u).
 
 A cintilação usa dois ruídos em deriva. Ordem de desenho fixa: lagos/rios
 `renderOrder` 2, poças da simulação 3, só a face de cima. Desde a
@@ -772,10 +773,11 @@ mudam):
   baixas dentro e samambaias em volta. As pedras na água ganham os anéis de
   obstáculo da A5. Desliga com o sub-bosque (`densidadeSubBosque` 0).
 - **Grama sem degrau:** `pertoDaAguaNaArea` (grama_chunk) amostra o contorno
-  analítico numa grade de 1 u; os fios encolhem de 0,3 a 1,8 u da linha
-  d'água (com ruído; abaixo de 0,3 do tamanho o fio sai, senão vira halo
-  borrado) e o cartão do carpete sai antes (encolhido, virava
-  borrão). Substitui o corte pela célula `~`.
+  analítico numa grade de 1 u; abaixo de 0,3 do tamanho o fio sai (senão
+  vira halo borrado) e o cartão do carpete sai antes. Substitui o corte pela
+  célula `~`. O recuo de 0,3 a 1,8 u da linha d'água vale, desde a
+  [N1](#beira-pela-altura-e-vegetação-como-padrão-n1), só no banco de
+  cascalho; a beira comum é vegetada até a água.
 - **Espuma:** o friso claro da beira só onde a correnteza bate (velocidade
   0,55–1,15 u/s, em trechos) ou há corredeira; no remanso, no lago e na poça
   fica um brilho de 10%.
@@ -831,7 +833,9 @@ pediu ao abrir a sessão.
   cisalhamento nas bordas, espuma num ruído que corre com a água e some no
   fim, e cristas em V na normal (até 0,03). No lago e no remanso ficam os
   anéis. Os mesmos 12/6/0 obstáculos mais perto da criatura por perfil.
-- **Lama da beira com corpo** ([`relevo_view`](../../web/src/relevo_view.ts)):
+- **Lama da beira com corpo** ([`relevo_view`](../../web/src/relevo_view.ts);
+  onde e quanto, desde a [N1](#beira-pela-altura-e-vegetação-como-padrão-n1):
+  só com causa e na faixa da cheia):
   a casca de lama (a mesma da chuva, splat G) lê também `beiraAgua` e
   `margemViva` do chão do relevo: a faixa de terra molhada (largura recortada
   por ruído largo, estreita no barranco) vale como lama e entra até ~0,35 u
@@ -1059,7 +1063,9 @@ lago; a lama atrasa **25%**; a névoa é **só visual**.
   por troca de janela no desktop) e a superfície guarda a lama por texel
   (cheia de banhado 0,5 para cima). Ali a umidade nasce e nunca seca abaixo
   de `umidade.banhado` = 0,8 ([superficie.json](../../dados/superficie.json)):
-  chão escuro e a casca de lama da A7c, com sol ou chuva.
+  chão escuro e a casca de lama da A7c, com sol ou chuva (desde a
+  [N1](#beira-pela-altura-e-vegetação-como-padrão-n1), a casca só nos
+  baixos, ~1/3 do chão; entre eles, chão escuro sem ela).
 - **Travessia lenta:** `fatorVelocidade` da superfície tira `velocidade.lama`
   = 25% × lama (a neve funda, quando há, manda); na água, o vau multiplica
   por cima.
@@ -1079,3 +1085,54 @@ A5c, barrancos da A8c, R1–R3, rio interativo e travessia passam. Não
 verificado: o FPS no aparelho, a leitura do chão encharcado sob a grama (a
 grama cobre boa parte da casca de lama), a névoa na tela (a captura é sempre
 às 09:02) e a cheia sobre as poças do banhado.
+
+## Beira pela altura e vegetação como padrão (N1)
+
+Primeira etapa do bloco [margens naturais](../ROADMAP.md#margens-naturais-agora)
+(2026-12-13), da [revisão de naturalidade](../conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13):
+as faixas da beira eram paralelas à linha d'água, de largura quase fixa, e a
+lama era o padrão de todo lado sem receita (e de toda a volta dos lagos).
+
+- **Altura acima da água** (`MargemViva.nivel`, `vivaDoCampo`): cada vértice
+  a menos de 2 u da beira leva a altura do chão sobre a água mais perto (do
+  rio ou do lago cuja beira está mais perto; `ALTURA_SECA` = 2 longe dela) no
+  7º canal da margem viva (`CANAIS_VIVA` = 8, atributo `margemAgua` `vec2`).
+  A terra molhada, a lama e a grama da beira seguem essa altura, não a
+  distância horizontal: na margem comum o chão passa dos 0,15 u em ~0,65 u
+  (mediana, semente 42), no gramado em ~1,75 u; no plano a faixa some
+  recortada antes dos 2 u que o chão lê, para não virar outra linha.
+- **Lama com causa** (`lamaDaBeira`, 8º canal): manchas num ruído de ~6 u
+  (bebedouro, depósito em água lenta), as bordas das poças da várzea e do
+  banhado (0,4 × o peso, no começo da borda do desenho); o gramado quase não
+  tem, o banco de cascalho não tem. O chão (`terreno_relevo_view`) e a casca
+  de lama (`relevo_view`) só a pintam na faixa em que o nível oscila (até
+  ~0,12 u acima da água, a cheia da A7e), com a borda bem recortada. Semente
+  42, a 0,3 u da beira: lama à vista em ~21% dos lados de rio e ~26% da volta
+  dos lagos (antes: o padrão). Rente à água, sem causa, só o chão mais
+  escuro do encharcado; sob a grama, terra úmida até ~0,35 u acima da água.
+- **Grama** (`margemDaGramaNaArea`): a beira comum é vegetada até a água —
+  inteira acima de `GRAMA_ALTA` (0,14 u) sobre a água, mais curta rente a
+  ela (`GRAMA_RENTE`, 0,55 do tamanho); na água, nada (os fios deitados são
+  do gramado da R1). Só sai onde a lama com causa é pintada; o banco de
+  cascalho segue sem grama até o fim dele (o recuo antigo pela distância,
+  0,3–1,8 u, vale só ali). A célula d'água rente à beira comum (centro a
+  menos de 0,6 u dela) entra no semeio como a do gramado
+  (`celulasComGramaNaAgua`), senão a máscara rareava a grama na última
+  célula de terra. A parede do barranco segue sem grama (R2).
+- **Banhado** ([superfície](../../web/src/sim/superficie.ts)): úmido em toda
+  parte, mas o piso cheio (`umidade.banhado` = 0,8, com a casca de lama) só
+  nos baixos — manchas de ~4 u pelo mundo, ~1/3 do chão; entre eles o piso é
+  `umidade.banhado_entre` (0,35) × esse, chão escuro sem a casca
+  ([superficie.json](../../dados/superficie.json)). O atraso de 25% da marcha
+  não muda.
+
+Testes: `margem_n1.test.ts` (lama como exceção nos rios e lagos; faixa da
+cheia estreita na margem comum e larga no gramado; os dois canais nos
+vértices; grama de pé na beira comum e recuando só na lama) e o piso do
+banhado em `pantano_r4.test.ts`. Nível, contorno, travessia e as receitas
+R1–R4 não mudam. Capturas por software (semente 42) antes/depois: início,
+`--lobo 141,203` e `--lobo 182,218`. Não verificado: o FPS no aparelho
+(`?debug=1`); a mancha laranja perto do lago do início é outra coisa (some
+também longe da água: serapilheira sob copa, ao que parece), e a faixa
+cinza rente a esse lago parece o raso mostrando o fundo — a forma do lago e
+a beira dele são da N4.

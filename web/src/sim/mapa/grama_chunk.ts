@@ -26,7 +26,7 @@ import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 import type { CampoNiveis } from '../niveis';
 import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
-import { aguaComBordaEm, aguaPodeTocarArea, margemVivaDoRelevo } from './relevo';
+import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo } from './relevo';
 import { LARGURA_BANCO } from './hidrografia';
 import { hash2, ruidoValor } from './ruido';
 import { gerarRegiao, type MemoChunks } from './regiao';
@@ -54,6 +54,15 @@ const GRAMADO_BEIRA = 0.4;
 const GRAMADO_DENTRO = 0.45;
 const GRAMADO_FIOS = 0.7;
 const S_GRAMADO_FIOS = 71039;
+/**
+ * N1 (revisão de naturalidade): a beira comum é vegetada até a água. A grama
+ * fica inteira acima de `GRAMA_ALTA` u sobre a água e encurta até
+ * `GRAMA_RENTE` do tamanho na linha d'água (a faixa em que o nível oscila);
+ * só onde há lama com causa ela recua pela distância, como antes.
+ */
+const GRAMA_ALTA = 0.14;
+const GRAMA_RENTE = 0.55;
+
 /** Receita mínima do gramado para a célula d'água rasa receber grama. */
 const GRAMADO_CELULA = 0.35;
 
@@ -88,6 +97,9 @@ export function margemDaGramaNaArea(
   const dist = new Float32Array(nx * nz);
   const gram = new Float32Array(nx * nz);
   const casc = new Float32Array(nx * nz);
+  // N1: altura do chão acima da água mais perto e lama com causa.
+  const alto = new Float32Array(nx * nz).fill(1);
+  const lama = new Float32Array(nx * nz);
   let algum = false;
   for (let z = 0; z < nz; z++) {
     for (let x = 0; x < nx; x++) {
@@ -99,6 +111,8 @@ export function margemDaGramaNaArea(
         const v = margemVivaDoRelevo(x0 + x, z0 + z, semente);
         gram[i] = v.gramado;
         casc[i] = v.cascalho;
+        lama[i] = v.lama;
+        if (Number.isFinite(v.nivel)) alto[i] = Math.min(1, alturaProcedural(x0 + x, z0 + z, semente, 'jogo') - v.nivel);
       }
     }
   }
@@ -118,7 +132,19 @@ export function margemDaGramaNaArea(
     const banco = LARGURA_BANCO * lerp(casc, x, z);
     if (d >= b + 0.5 + banco) return 1;
     const r = ruidoValor(x / 1.7, z / 1.7, S_GRAMA_BEIRA + semente) - 0.5;
-    const normal = suave((d + r * 0.9 - a - banco) / (b - a));
+    // No banco de cascalho a grama recua pela distância (a faixa de antes).
+    const recua = suave((d + r * 0.9 - a - banco) / (b - a));
+    // N1: fora dela, vegetada até a água — inteira acima da faixa em que o
+    // nível oscila, mais curta rente à água; na água, nada (só no gramado).
+    const h = lerp(alto, x, z) + r * 0.05;
+    const vegetada = d + r * 0.2 < 0 ? 0 : GRAMA_RENTE + (1 - GRAMA_RENTE) * suave(h / GRAMA_ALTA);
+    // Na lama com causa (a mesma faixa que o chão pinta: até ~0,1 u acima da
+    // água e sumindo de 0,6 a 1,7 u) a grama sai; em volta, fica.
+    const naLama = suave((lerp(lama, x, z) - 0.32) / 0.23) * (1 - suave((h - 0.04) / 0.08)) *
+      (1 - suave((d + r * 0.6 - 0.6) / 1.1));
+    // O banco de cascalho continua sem grama até o fim dele.
+    const semBanco = vegetada + (recua - vegetada) * suave(lerp(casc, x, z) / 0.3);
+    const normal = semBanco * (1 - naLama);
     const g = lerp(gram, x, z);
     if (g <= 0) return normal;
     // Gramado: inteira até perto da beira, encolhe pouco até a linha d'água
@@ -158,7 +184,9 @@ export function pertoDaAguaNaArea(
 
 /**
  * Gramado até a água (R1): a célula d'água (`~`) rasa, rente à beira de um
- * lado de rio com receita de gramado, vira célula de grama (`,`) para o
+ * lado de rio com receita de gramado — e, desde a N1, a de toda beira comum
+ * (sem lama com causa, cascalho ou barranco) com o centro a menos de 0,6 u da
+ * linha d'água —, vira célula de grama (`,`) para o
  * semeio — os fios que entram na água nascem dela; a distância real à linha
  * d'água (`margemDaGramaNaArea`) decide quais ficam. Só a cópia para a grama:
  * o mapa e a travessia não mudam.
@@ -180,7 +208,13 @@ export function celulasComGramaNaAgua(
       const wx = origem[0] + x + 0.5, wz = origem[1] + z + 0.5;
       const b = aguaComBordaEm(wx, wz, semente).borda;
       if (!(b > 0 && b < 1.2)) continue;
-      if (margemVivaDoRelevo(wx, wz, semente).gramado < GRAMADO_CELULA) continue;
+      const v = margemVivaDoRelevo(wx, wz, semente);
+      // N1: a beira comum é vegetada até a água — a célula d'água rente à
+      // beira (centro a menos de 0,6 u dela) também entra no semeio, senão a
+      // densidade da máscara rareava a grama na última célula de terra; a
+      // distância real à água (`margemDaGramaNaArea`) tira os fios da água.
+      const vegetada = b < 0.6 && v.lama < 0.45 && v.cascalho < 0.3 && v.barranco < 0.5;
+      if (v.gramado < GRAMADO_CELULA && !vegetada) continue;
       nova ??= linha.split('');
       nova[x] = ',';
     }

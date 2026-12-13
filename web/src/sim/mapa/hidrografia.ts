@@ -1421,6 +1421,20 @@ export interface MargemViva {
   topoParede: number;
   /** R3: várzea / brejo (0..1) — a mesma que abre a faixa rasa com as poças. */
   varzea: number;
+  /**
+   * N1: nível da água mais perto (do rio ou do lago cuja beira está mais
+   * perto). O desenho mede a altura do chão acima dele: a terra molhada, a
+   * lama e a grama da beira seguem a altura, não a distância horizontal.
+   */
+  nivel: number;
+  /**
+   * N1: lama com causa (0..1): onde a beira pode ter lama à vista, se o chão
+   * estiver na faixa em que o nível oscila. Manchas soltas (bebedouro,
+   * depósito em água lenta), mais nas bordas das poças da várzea e do
+   * banhado; quase nada no gramado, nada no banco de cascalho. Fora dela a
+   * beira é vegetada até a água.
+   */
+  lama: number;
 }
 
 /** Até onde a nascente decora o chão em volta (musgo), a partir do centro do olho. */
@@ -1460,11 +1474,17 @@ function curvaDoLado(r: Rio, s: number, lado: number): number {
 /** Margem viva no ponto `(x, z)` (ver `MargemViva`). */
 export function margemVivaEm(x: number, z: number, semente: number, base: BaseRelevo): MargemViva {
   let curva = 0, nascente = 0, barranco = 0, gramado = 0, cascalho = 0, topoParede = 0, varzea = 0;
+  let nivel = Number.NaN, banhado = 0;
   let melhor = -Infinity;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
     // O lago (água parada, margem de enseada) não tem lado de curva.
     const lago = b.raioLago * MARGEM_LAGO - Math.hypot(x - b.lagoX, z - b.lagoZ);
-    if (lago > melhor) { melhor = lago; curva = 0; barranco = 0; gramado = 0; cascalho = 0; topoParede = 0; varzea = 0; }
+    if (lago > melhor) {
+      melhor = lago; curva = 0; barranco = 0; gramado = 0; cascalho = 0; topoParede = 0; varzea = 0;
+      nivel = b.nivelLago;
+    }
+    // N1: as bordas das poças do banhado (R4) têm lama à vista.
+    if (lago > -BANHADO_LAGO - 2 || b.pantano) banhado = Math.max(banhado, banhadoDoLago(b, x, z, base(x, z, semente), semente));
     for (const rr of b.rios) {
       if (!naCaixa(rr.caixa, x, z, x, z)) continue;
       const dOlho = Math.hypot(x - rr.pontos[0], z - rr.pontos[1]);
@@ -1479,6 +1499,7 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
         const original = base(x, z, semente);
         const receita = receitaEm(rr, p, x, z, original, semente, base);
         ({ barranco, gramado, cascalho, varzea } = receita);
+        nivel = p.nivel;
         curva = curvaDoLado(rr, p.s, p.lado);
         // Topo da parede (R2): a margem sobe `frac` da altura em parede (ver
         // `chaoCortado`), a partir da faixa rasa logo abaixo do nível.
@@ -1487,7 +1508,27 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
       }
     }
   }
-  return { curva, nascente, barranco, gramado, cascalho, topoParede, varzea };
+  const lama = lamaDaBeira(x, z, semente, gramado, cascalho, varzea, banhado);
+  return { curva, nascente, barranco, gramado, cascalho, topoParede, varzea, nivel, lama };
+}
+
+const S_LAMA = 61589;
+
+/**
+ * N1 (revisão de naturalidade, 2026-12-13): lama com causa, 0..1. Lama à
+ * vista é exceção na beira: manchas soltas (~1/5 da beira comum: bebedouro,
+ * depósito em água lenta) num ruído de ~6 u e, na várzea e no banhado, as
+ * bordas das poças em parte dos trechos (0,4 fica no começo da borda do
+ * desenho, que soma um ruído de ±0,15); o gramado quase não tem, o banco de cascalho não tem. O
+ * desenho ainda a limita à faixa em que o nível oscila (a altura do chão
+ * acima da água), então ela nunca vira faixa paralela à beira.
+ */
+function lamaDaBeira(
+  x: number, z: number, semente: number, gramado: number, cascalho: number, varzea: number, banhado: number,
+): number {
+  const mancha = rampa(0.6, 0.72, ruidoValor(x / 6, z / 6, sal(S_LAMA, semente)));
+  const poca = 0.4 * Math.max(varzea, rampa(0.3, 0.7, banhado));
+  return Math.max(mancha * (1 - 0.75 * gramado), poca) * (1 - cascalho);
 }
 
 /**
