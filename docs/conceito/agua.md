@@ -179,6 +179,28 @@ junco, taboa) sai da R6 e vira a N3, antes da laje; a R4 (banhado) fica, e
 a N1 tira dela a lama permanente à vista (o chão fica úmido sob vegetação),
 a N3 a cobre de plantas e a N5 a refaz como baixada atrás do dique.
 
+## Beira exuberante (observação, 2026-12-13)
+
+Do operador, depois da etapa do chão da beira (print no aparelho, curva de
+rio com praia de cascalho, lama e grama):
+
+- Ainda há muita variação de cor sem suavizar as fronteiras: na print, a
+  lama escura da casca de relevo, a terra úmida mais clara do chão em volta
+  dela, o cascalho amarelado da praia e a grama se encontram em bordas duras.
+  Hipótese a medir: a casca (`relevo_view`) pinta a lama sem as camadas do
+  `chao_view` (detalhe, umidade, tinta), então a mesma `#5b4733` sai mais
+  escura nela que no chão logo ao lado.
+- A grama deve ficar gradualmente **maior** conforme se aproxima do rio, no
+  lugar do tapete baixo: o operador esperava musgo ou veludo e leu como
+  grama rasa.
+- Nas manchas de lama sem grama, uma "entrada" do lado do campo com a grama
+  baixa, como o ponto de descida por onde se costuma chegar à água. Ideia,
+  não regra de ferro.
+- Mais adiante, a vegetação exuberante em volta do rio cresce com a flora
+  diversificada (N3, R6).
+
+Virou a etapa CB2 do [roadmap](../ROADMAP.md#margens-naturais-agora).
+
 ## Chão da beira: cor, lama e tufos (análise, 2026-12-13)
 
 > Executada em 2026-12-13: o que existe está no [guia da água](../guias/agua.md#chão-da-beira-grama-lama-e-tufos).
