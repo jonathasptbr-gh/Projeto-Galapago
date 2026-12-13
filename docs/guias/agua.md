@@ -1250,7 +1250,9 @@ cor.
   chuva segue com `cor_lama`) e varia pelo grão, pelos torrões e pelos baixos
   mais escuros. O barranco (`uBarranco`, `uCamada`) só no corte: a faixa rente
   à água da curva de fora pinta só a face inclinada (`corte`, pela normal do
-  triângulo); o pé plano é lama. Praia e cascalho como estavam.
+  triângulo); o pé plano é lama. Praia e cascalho como estavam. O plano de
+  terra do leito (`relevo_chunk.pesosJogo`, a terra fofa laranja) que vaza da
+  célula d'água para a terra seca vira terra úmida na beira.
 
 Custo medido (`prepararJanela`, semente 42, janelas 5×5 em volta do
 `--lobo 131,190`): cartões ~117 mil → ~127 mil (+9%), fios ~77 mil → ~76
@@ -1263,4 +1265,10 @@ sem tapete em volta, nos dois trechos dos prints; plantas do olho d'água em
 terra; nenhuma moita do sub-bosque na água; o GLSL do chão sem verde pintado nem tom em manchas, e a casca com a
 mesma cor da lama). Ajustados: `margem_r1` (nenhum fio na água; 882 fios a
 menos de 0,3 u da beira, 119 deitados, nos 5 chunks do gramado medido) e
-`agua_a8b` (fator 0 na água).
+`agua_a8b` (fator 0 na água). Capturas por software (semente 42) antes/depois:
+`--lobo 131,190` (a moita no rio saiu, a beira tem tapete até a água),
+`--lobo 141,203` (a faixa de terra escura com fios ralos e manchas verdes
+virou tapete até a água e uma mancha de lama de uma cor) e o início. Não
+verificado: o FPS no aparelho (+9% de cartões); no início a lama com causa
+junto ao lago, já de uma cor, ainda lê marrom-alaranjada sob o sol da manhã
+(a cor `#5b4733` é decisão do operador).

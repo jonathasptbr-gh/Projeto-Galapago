@@ -121,6 +121,8 @@ describe('chão da beira — grama, lama e tufos', () => {
     expect(f).not.toMatch(/limoChao|musgoBrejo/);
     // Os castanhos do barranco só no corte inclinado.
     expect(f).toMatch(/naBarranco \* corte/);
+    // O laranja da terra fofa (plano do leito) não vaza para a beira seca.
+    expect(f).toMatch(/mix\(corBioma, corUmida, pesoFino\.x \* naBeira\)/);
     // A cor da lama do chão é a da casca na beira.
     expect(shader.uniforms.uTerraMolhada.value.getHexString()).toBe(COR_TERRA_MOLHADA.slice(1));
     const casca = criarMaterialRelevo({}, {});

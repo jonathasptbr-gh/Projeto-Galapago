@@ -317,6 +317,10 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // Chão da beira: nem limo pintado — onde o chão seria verde, o tapete
         // de cartões cobre a terra (mesmo limiar dos fios, \`sim/grama_lote\`).
         vec3 corUmida = uTerraMolhada * 1.18 * luzBioma;
+        // O plano de terra (o leito, \`sim/mapa/relevo_chunk.pesosJogo\`)
+        // vaza ~1 u da célula d'água para a terra seca: na beira ele é terra
+        // úmida, não a terra fofa laranja (essa fica no fundo de cratera).
+        corBioma = mix(corBioma, corUmida, pesoFino.x * naBeira);
         corBioma = mix(corBioma, corUmida, umidoVerde * (1.0 - 0.75 * cascalho));
         // N1: rente à água, sem lama, só o chão mais escuro do encharcado.
         corBioma = mix(corBioma, corUmida * 0.82, zonaRente * naBeira * (1.0 - cascalho) * 0.6);
