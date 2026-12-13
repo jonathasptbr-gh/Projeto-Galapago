@@ -30,6 +30,7 @@ import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
 import { ESTILO_PADRAO, type EstiloAgua } from './estilo';
 import type { FluidezAgua, ModoReflexo } from './qualidade';
 import { MARGEM_MAX } from './sim/agua_margem';
+import { pesoCheia } from './sim/chuva_agua';
 import { LIMIAR_MARGEM_POCA, fluxoVisualGrade, margemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
   suavizarProfundidade } from './sim/agua_poca';
@@ -421,6 +422,27 @@ export function atualizarLuzDaAgua(
  * cobertura e recorta a borda com uma rampa curta: a margem fica irregular e
  * macia, e o miolo fica com a transparência da profundidade.
  */
+/** A7e: lâminas fixas de rio/lago (a cheia as esconde sob a lâmina da grade). */
+const materiaisFixos = new Set<THREE.Material>();
+let pesoCheiaAtual = 0;
+function aplicarPesoCheia(m: THREE.Material): void {
+  // A opacidade multiplica a cobertura do vértice, que o shader carrega até o alfa final.
+  m.opacity = 1 - pesoCheiaAtual;
+  m.visible = pesoCheiaAtual < 0.999;
+}
+
+/**
+ * A7e: peso (0..1) da cheia no desenho. A lâmina da grade cobre o rio/lago
+ * no nível da cheia (`geometriaPocas`) e a lâmina fixa esmaece por baixo
+ * dela, até sumir (sem desenho) com a cheia inteira.
+ */
+export function definirPesoCheia(peso: number): void {
+  const p = Number.isFinite(peso) ? Math.min(1, Math.max(0, peso)) : 0;
+  if (p === pesoCheiaAtual) return;
+  pesoCheiaAtual = p;
+  for (const m of materiaisFixos) aplicarPesoCheia(m);
+}
+
 export function materialAguaRasa(
   /** Extremos exatos das cores gravadas na malha (lagos e poças diferem). */
   paletaAntiga: readonly [THREE.Color, THREE.Color] = [RASA, FUNDA],
@@ -430,7 +452,7 @@ export function materialAguaRasa(
    * espuma fina e transparência pela profundidade. Sem isto (poças da
    * simulação), a borda continua saindo da cobertura.
    */
-  opcoes: { contorno?: boolean } = {},
+  opcoes: { contorno?: boolean; fixa?: boolean } = {},
 ): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
@@ -445,6 +467,11 @@ export function materialAguaRasa(
   });
   material.name = opcoes.contorno ? 'agua_contorno' : 'agua_rasa';
   if (opcoes.contorno) material.defines = { AGUA_CONTORNO: '' };
+  if (opcoes.fixa) {
+    materiaisFixos.add(material);
+    material.addEventListener('dispose', () => materiaisFixos.delete(material));
+    aplicarPesoCheia(material);
+  }
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, luzAgua, {
       uAguaRasaAntiga: { value: paletaAntiga[0] },
@@ -1165,13 +1192,18 @@ export function geometriaPocas(
   const [ox, oz] = mapa.origem;
   const selos = (mapa.relevo as CampoEditavel | undefined)?.selos ?? [];
   const fixos = tabelaVertices(mapa, selos.length);
+  // A7e: na cheia a lâmina da grade cobre o rio/lago fixo no nível subido
+  // (`peso` 1: toma a superfície inteira; a lâmina fixa esmaece por baixo).
+  const sobe = agua.sobeCheia;
+  const pesoCh = pesoCheia(sobe);
   const molhada = (x: number, z: number): boolean => {
     if (x < 0 || z < 0 || x >= largura || z >= altura) return false;
     const i = z * largura + x;
     // A borda editável precisa amostrar também a água fixa vizinha: sem isso
     // o nível interpolado cai ao chão da última célula (retângulos/degraus).
     return prof[i] > LIMIAR_POCA &&
-      (!agua.rios.has(i) || pesoAguaEditavel(selos, ox + x + 0.5, oz + z + 0.5) > 0);
+      (!agua.rios.has(i) || (pesoCh > 0 && agua.rioDeCheia.has(i)) ||
+        pesoAguaEditavel(selos, ox + x + 0.5, oz + z + 0.5) > 0);
   };
 
   // Células a desenhar: as molhadas e o anel de uma célula em volta. A7b: a
@@ -1237,8 +1269,12 @@ export function geometriaPocas(
       profMax = Math.max(profMax, p);
       if (mapa.celulas?.[cz]?.[cx] === '~') amostraRio = true;
       nivel += w * (agua.chao[i] + p);
-      vazaoX += w * agua.fluxo[i].x;
-      vazaoZ += w * agua.fluxo[i].y;
+      // A célula fixa guarda a velocidade do rio, não a vazão: o fluxo dela
+      // entra pela água fixa (`fluxoFixo`).
+      if (!agua.rios.has(i)) {
+        vazaoX += w * agua.fluxo[i].x;
+        vazaoZ += w * agua.fluxo[i].y;
+      }
       pesoNivel += w;
     }
     const wx = ox + lx, wz = oz + lz;
@@ -1265,7 +1301,10 @@ export function geometriaPocas(
     }
     const fixa = consulta ? est.fixa ?? null : null;
     const fixaPerto = consulta && !!est.fixaPerto;
-    const mistura = fixaPerto || amostraRio ? influencia : 1;
+    // `mistura0`: a do rio interativo (fluxo e turbidez); `mistura`, com a
+    // cheia, decide nível e cobertura (A7e).
+    const mistura0 = fixaPerto || amostraRio ? influencia : 1;
+    const mistura = fixaPerto || amostraRio ? Math.max(influencia, pesoCh) : 1;
     // Plana no nível da água parada, mas nunca acima de chão + profundidade
     // interpolada. Na faixa compartilhada, converge para o MESMO nível da
     // malha fixa em vez de criar uma segunda lâmina em outra altura.
@@ -1277,8 +1316,8 @@ export function geometriaPocas(
     const movel = pesoNivel > 0
       ? Math.max(chao + PELICULA, Math.min(nivel / pesoNivel + 0.004, chao + Math.max(profAqui, pocaPlana) + PELICULA))
       : chao + PELICULA;
-    const y = fixa ? movel * mistura + (fixa.nivel + 0.008) * (1 - mistura) : movel;
-    const profFixa = fixa ? Math.max(0, fixa.nivel - chao) : 0;
+    const y = fixa ? movel * mistura + (fixa.nivel + sobe + 0.008) * (1 - mistura) : movel;
+    const profFixa = fixa ? Math.max(0, fixa.nivel + sobe - chao) : 0;
     const profGrade = fixa ? pocaPlana * mistura + profFixa * (1 - mistura) : pocaPlana;
     const profVisual = Math.max(0, profGrade);
     // A7: a cobertura é a da lâmina fixa (cheia até a linha d'água, que sai da
@@ -1290,15 +1329,15 @@ export function geometriaPocas(
     const grade = pesoNivel > 0
       ? fluxoVisualGrade(vazaoX / pesoNivel, vazaoZ / pesoNivel, profAqui / pesoNivel)
       : [0, 0, 0, 0] as [number, number, number, number];
-    if (fixa && mistura < 1 && !est.fluxoFixo) est.fluxoFixo = fluxoVisual(fixa, wx, wz, []);
-    const f = fixa && mistura < 1 ? misturarFluxos(grade, est.fluxoFixo!, mistura) : grade;
+    if (fixa && mistura0 < 1 && !est.fluxoFixo) est.fluxoFixo = fluxoVisual(fixa, wx, wz, []);
+    const f = fixa && mistura0 < 1 ? misturarFluxos(grade, est.fluxoFixo!, mistura0) : grade;
     const n = pos.length / 3;
     pos.push(wx, y, wz);
     cores.push(cor.r, cor.g, cor.b, c);
     cobertura.push(c);
     profs.push(profVisual);
     fluxos.push(f[0], f[1], f[2], f[3]);
-    turvos.push(fixa ? (fixa.turvo ?? 0) * (1 - mistura) : 0);
+    turvos.push(fixa ? (fixa.turvo ?? 0) * (1 - mistura0) : 0);
     // Sobre a água fixa o vértice conta como molhado: sem linha d'água ali.
     profMargem.push(Math.max(profGrade, profFixa * (1 - mistura)));
     empocada.push(fixa ? 0 : pesoEmpocada(profMax));

@@ -13,6 +13,10 @@
  * com o solo saturado, a fração `escoa_max` que corre até as depressões e
  * alaga. A água de chuva guardada na janela tem TETO (por célula de terra, ×
  * intensidade): acima dele a chuva só repõe o que evapora.
+ *
+ * A7e (operador, 2026-12-13): CHEIA dos rios e lagos. Com o solo encharcado
+ * em chuva forte e longa, o nível deles sobe até `CHEIA_MAX` e transborda para
+ * a margem mais baixa; sem chuva, baixa e a água da margem volta ao rio.
  */
 import { clamp, type Vec2i } from './vec';
 import type { Agua } from './agua';
@@ -42,6 +46,12 @@ export const BOLSAO_LIMIAR = CHUVA.bolsao_limiar;
 export const RAIO_SEM_BOLSAO = 2;
 /** Sal do ruído das microdepressões. */
 const SAL_BOLSAO = 7717;
+/** A7e: quanto (unidades) rios e lagos sobem no máximo na cheia. */
+export const CHEIA_MAX = CHUVA.cheia_max;
+/** A7e: segundos para a cheia ir de 0 a 1 com o solo encharcado em tempestade. */
+export const CHEIA_SOBE_S = CHUVA.cheia_sobe_s;
+/** A7e: segundos para a cheia baixar de 1 a 0. */
+export const CHEIA_DESCE_S = CHUVA.cheia_desce_s;
 
 /** Profundidade de um pulso (a chuva de `CICLO_CHUVA` passos de uma vez). */
 export function pulsoChuva(intensidade: number, dt: number): number {
@@ -55,6 +65,32 @@ export function atualizarEncharque(encharque: number, intensidade: number, dt: n
   if (!Number.isFinite(dt) || dt <= 0) return clamp(s, 0, 1);
   const i = Number.isFinite(intensidade) ? Math.min(1, intensidade) : 0;
   return clamp(i > 0 ? s + i * dt / ENCHARCA_S : s - dt / SECA_SOLO_S, 0, 1);
+}
+
+/**
+ * A7e: até onde a cheia sobe com esta chuva: nada antes do solo quase
+ * encharcado (0,7) e quase nada em garoa; chuva comum (0,55) ~0,3, tempestade 1.
+ */
+export function alvoCheia(encharque: number, intensidade: number): number {
+  const s = Number.isFinite(encharque) ? encharque : 0;
+  const i = Number.isFinite(intensidade) ? intensidade : 0;
+  return smoothstep(0.7, 1, s) * smoothstep(0.3, 1, i);
+}
+
+/** A7e: cheia depois de `dt` s: anda até o alvo, devagar para subir e mais devagar para baixar. */
+export function atualizarCheia(cheia: number, encharque: number, intensidade: number, dt: number): number {
+  const c = Number.isFinite(cheia) ? clamp(cheia, 0, 1) : 0;
+  if (!Number.isFinite(dt) || dt <= 0) return c;
+  const alvo = alvoCheia(encharque, intensidade);
+  return alvo > c ? Math.min(alvo, c + dt / CHEIA_SOBE_S) : Math.max(alvo, c - dt / CHEIA_DESCE_S);
+}
+
+/**
+ * A7e: peso (0..1) da lâmina da cheia sobre o rio/lago fixo no desenho: a
+ * partir de ~1 cm de subida a superfície da água da grade toma o rio inteiro.
+ */
+export function pesoCheia(sobe: number): number {
+  return smoothstep(0.004, 0.025, sobe);
 }
 
 /** Fração da gota que corre até as depressões (0 até o solo encharcar). */
@@ -72,9 +108,17 @@ export function tetoChuva(intensidade: number, celulasTerra: number): number {
   return TETO_CHUVA * clamp(intensidade, 0, 1) * Math.max(0, celulasTerra);
 }
 
+/** A7e: a subida em degraus de 2 mm (a lâmina não é refeita a cada passo). */
+export function degrauCheia(sobe: number): number {
+  return Math.round(Math.max(0, sobe) / 0.002) * 0.002;
+}
+
 /** Devolve o volume efetivamente entregue à terra (mar/rio o absorvem). */
 export function chover(agua: Agua, intensidade: number, dt: number, passo: number): number {
   agua.encharque = atualizarEncharque(agua.encharque, intensidade, dt);
+  // A7e: a cheia anda também sem chuva (é quando ela baixa).
+  agua.cheia = atualizarCheia(agua.cheia, agua.encharque, intensidade, dt);
+  agua.aplicarCheia(degrauCheia(agua.cheia * CHEIA_MAX));
   const pulso = pulsoChuva(intensidade, dt);
   if (pulso <= 0 || !Number.isInteger(passo)) return 0;
   const fase = ((passo % CICLO_CHUVA) + CICLO_CHUVA) % CICLO_CHUVA;

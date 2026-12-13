@@ -17,6 +17,8 @@
  * - `alimentar(c)`: célula fixa de FRONTEIRA do trecho solto: além de sorver,
  *   empurra água para as vizinhas mais baixas, como um reservatório de nível
  *   constante (o rio de fora do trecho continua correndo para dentro dele).
+ * - `aplicarCheia(sobe)` (A7e): os rios/lagos de `rioDeCheia` ficam `sobe`
+ *   acima do normal e transbordam para a margem mais baixa, como a fronteira.
  * - `margem(c, valor)`: terra mantida úmida (margem do rio) — piso permanente
  *   de `umidade`, que não seca.
  * - `adicionarAgua(c, volume, raio)`: despejo instantâneo (toque parado sem
@@ -235,6 +237,22 @@ export class Agua {
    */
   encharque = 0;
   /**
+   * A7e: CHEIA regional dos rios e lagos (0..1). Sobe só com o solo encharcado
+   * em chuva forte e longa e baixa sem ela (`chuva_agua.atualizarCheia`).
+   * Passa inteira para a janela nova.
+   */
+  cheia = 0;
+  /**
+   * A7e: células fixas de rio/lago que sobem com a cheia (o mar não sobe).
+   * Com a cheia, elas também empurram água para as vizinhas mais baixas
+   * (transbordam), como a fronteira do trecho solto.
+   */
+  readonly rioDeCheia = new Set<number>();
+  /** A7e: profundidade fixa de cada célula de rio/lago sem cheia. */
+  private readonly _rioBase = new Map<number, number>();
+  /** A7e: quanto (unidades) o nível dos rios/lagos está acima do normal agora. */
+  private _sobeCheia = 0;
+  /**
    * A7d: volume de água de CHUVA guardado na janela (unidades³): soma o que a
    * chuva entrega à terra e cai na proporção do que a terra perde (evaporação,
    * rio). O teto da chuva e a faixa nova da troca de janela leem daqui.
@@ -398,10 +416,15 @@ export class Agua {
    * (`dir` unitária × `velocidade`). Recebe água e a leva embora (sorvedouro);
    * não entra no conjunto ativo. `profundidade` é limitada a >= 0.
    */
-  rio(c: Vec2i, profundidade: number, dir: Vec2 = { x: 0, y: 0 }, velocidade = 0.0): void {
+  rio(c: Vec2i, profundidade: number, dir: Vec2 = { x: 0, y: 0 }, velocidade = 0.0, enche = false): void {
     if (!this.dentro(c)) return;
     const i = this.indice(c);
-    this.rios.set(i, Math.max(0.0, profundidade));
+    // A7e: `enche` = rio/lago que sobe na cheia (o mar fica no nível dele).
+    const base = Math.max(0.0, profundidade);
+    this._rioBase.set(i, base);
+    if (enche) this.rioDeCheia.add(i);
+    else this.rioDeCheia.delete(i);
+    this.rios.set(i, enche ? base + this._sobeCheia : base);
     this._destinoGota = null;
     this._terra = -1;
     this.agua[i] = this.rios.get(i) as number;
@@ -424,6 +447,8 @@ export class Agua {
     const i = this.indice(c);
     if (!this.rios.has(i)) return false;
     this.rios.delete(i);
+    this.rioDeCheia.delete(i);
+    this._rioBase.delete(i);
     this._destinoGota = null;
     this._terra = -1;
     this.alimentadores.delete(i);
@@ -447,34 +472,69 @@ export class Agua {
    * limitados à profundidade da célula por subpasso). Não perdem água.
    */
   private alimentarVizinhas(dt: number): boolean {
-    if (this.alimentadores.size === 0) return false;
+    const cheia = this._sobeCheia > 0 && this.rioDeCheia.size > 0;
+    if (this.alimentadores.size === 0 && !cheia) return false;
     const guarda = Math.pow(ATRITO, dt);
     let mexeu = false;
-    for (const i of this.alimentadores) {
-      const base = i * 4;
-      const s = this.chao[i] + this.agua[i];
-      let soma = 0.0;
-      for (let k = 0; k < 4; k++) {
-        const viz = this._viz[base + k];
-        let f = 0.0;
-        if (viz >= 0 && !this.rios.has(viz)) {
-          f = this.canos[base + k] * guarda + dt * GRAVIDADE * (s - this.chao[viz] - this.agua[viz]);
-          if (f < 0.0) f = 0.0;
-        }
-        this.canos[base + k] = f;
-        soma += f;
+    for (const i of this.alimentadores) if (this.empurrar(i, dt, guarda)) mexeu = true;
+    // A7e: na cheia o rio/lago acima do normal transborda para a margem mais baixa.
+    if (cheia) {
+      for (const i of this.rioDeCheia) {
+        if (!this.alimentadores.has(i) && this.empurrar(i, dt, guarda)) mexeu = true;
       }
-      if (soma <= 0.0) continue;
-      const escala = this.agua[i] / (soma * dt);
-      for (let k = 0; k < 4; k++) {
-        if (escala < 1.0) this.canos[base + k] *= escala;
-        const f = this.canos[base + k];
-        if (f <= 0.0) continue;
-        const viz = this._viz[base + k];
-        this.agua[viz] = this.agua[viz] + f * dt;
-        this.marcar(viz);
-        mexeu = true;
+    }
+    return mexeu;
+  }
+
+  /**
+   * A7e: sobe (ou baixa) o nível dos rios/lagos da cheia para `sobe` unidades
+   * acima do normal. Ao baixar, a água que passou da margem volta para o rio
+   * pelo passo normal (ele sorve o que fica acima do nível dele).
+   */
+  aplicarCheia(sobe: number): void {
+    const s = Number.isFinite(sobe) ? Math.max(0, sobe) : 0;
+    if (s === this._sobeCheia) return;
+    this._sobeCheia = s;
+    for (const i of this.rioDeCheia) {
+      const p = (this._rioBase.get(i) ?? 0) + s;
+      this.rios.set(i, p);
+      this.agua[i] = p;
+      if (s === 0 && !this.alimentadores.has(i)) for (let k = 0; k < 4; k++) this.canos[i * 4 + k] = 0.0;
+    }
+    this.versao += 1;
+  }
+
+  /** A7e: quanto o nível dos rios/lagos está acima do normal (unidades). */
+  get sobeCheia(): number {
+    return this._sobeCheia;
+  }
+
+  /** Uma célula fixa empurra água para as vizinhas comuns mais baixas. */
+  private empurrar(i: number, dt: number, guarda: number): boolean {
+    let mexeu = false;
+    const base = i * 4;
+    const s = this.chao[i] + this.agua[i];
+    let soma = 0.0;
+    for (let k = 0; k < 4; k++) {
+      const viz = this._viz[base + k];
+      let f = 0.0;
+      if (viz >= 0 && !this.rios.has(viz)) {
+        f = this.canos[base + k] * guarda + dt * GRAVIDADE * (s - this.chao[viz] - this.agua[viz]);
+        if (f < 0.0) f = 0.0;
       }
+      this.canos[base + k] = f;
+      soma += f;
+    }
+    if (soma <= 0.0) return false;
+    const escala = this.agua[i] / (soma * dt);
+    for (let k = 0; k < 4; k++) {
+      if (escala < 1.0) this.canos[base + k] *= escala;
+      const f = this.canos[base + k];
+      if (f <= 0.0) continue;
+      const viz = this._viz[base + k];
+      this.agua[viz] = this.agua[viz] + f * dt;
+      this.marcar(viz);
+      mexeu = true;
     }
     return mexeu;
   }
@@ -547,6 +607,9 @@ export class Agua {
     // A7d: o encharque é regional (vale para a janela nova inteira); a chuva
     // guardada atravessa na proporção da água de terra que atravessou.
     this.encharque = anterior.encharque;
+    // A7e: a cheia também (os rios/lagos daqui chegam no mesmo nível).
+    this.cheia = anterior.cheia;
+    this.aplicarCheia(anterior.sobeCheia);
     const aguaAntes = anterior.retido > 0 ? anterior.aguaNaTerra() : 0;
     this.retido = aguaAntes > 0 ? anterior.retido * Math.min(1, this.aguaNaTerra() / aguaAntes) : 0;
     if (n > 0) this.versao += 1;

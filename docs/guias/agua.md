@@ -649,11 +649,49 @@ e, na janela real, o alagamento limitado e a faixa nova já alagada. Capturas
 por software (semente 42): tempestade aos 32 e 150 s, perto do rio. Não
 verificado: a leitura no aparelho e o FPS (`?debug=1`).
 
-**Rio coberto pelo alagamento — a decidir.** Com o teto, a planície não
-afoga mais em volta do rio. Cobrir rios e lagos quando o alagamento passa do
-nível deles (o rio subir na cheia e transbordar, a lâmina do alagamento
-tomando a superfície) muda a hidrografia, que esta etapa não mexe: fica para
-decisão do operador ([roadmap](../ROADMAP.md)).
+O rio coberto pelo alagamento virou a [A7e](#cheia-dos-rios-e-lagos-a7e).
+
+## Cheia dos rios e lagos (A7e)
+
+Pedido do operador (2026-12-13): na chuva grande a planície alagava e o rio
+e a borda dele ficavam mais baixos, à vista. Agora, na chuva longa, rios e
+lagos **sobem** e a lâmina do alagamento cobre o rio. Regras em
+[`chuva_agua.ts`](../../web/src/sim/chuva_agua.ts) e
+[`agua.ts`](../../web/src/sim/agua.ts); números em
+[`agua.json`](../../dados/agua.json) (seção `chuva`, `cheia_*`). O ritmo, o
+teto e as poças da A7d não mudam.
+
+- **Cheia regional** (`Agua.cheia`, 0..1): só sobe com o solo quase
+  encharcado (encharque 0,7 → 1) e chuva forte (`alvoCheia`: chuva comum
+  ~0,3, tempestade 1); sobe em `cheia_sobe_s` (90 s) e baixa em
+  `cheia_desce_s` (150 s). Passa inteira para a janela nova.
+- **Nível:** as células fixas de rio/lago (`rioDeCheia`; o mar não) ficam
+  `cheia × cheia_max` (15 cm) acima do normal, em degraus de 2 mm.
+  Tempestade: o rio começa a subir aos ~45 s e chega a 15 cm aos ~150 s;
+  chuva comum: ~4 cm.
+- **Transbordar:** acima do normal, o rio/lago empurra água para a margem
+  mais baixa que ele (o mesmo empurrão da fronteira do trecho solto). Na
+  janela da semente 42, 150 s de tempestade: a margem até 1 célula do rio
+  fica quase toda sob a água e ~25% da segunda; a terra funda total fica em
+  ~10% (A7d: 11%) e a fundura máxima em ~0,3 u. Ao baixar, a água acima do
+  rio volta para ele; a película e as bacias secam pelo ar úmido da A7d —
+  em ~4 min sem chuva a margem está seca.
+- **Desenho** ([`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts)):
+  a partir de ~1 cm de subida (`pesoCheia`) a lâmina da água de grade cobre
+  também o rio/lago no nível da cheia, com a correnteza, a turbidez e a
+  espuma do rio fixo; a lâmina fixa esmaece por baixo dela (opacidade do
+  material) e some com a cheia inteira. A borda nova é onde o plano da cheia
+  encontra o chão fino, como nas poças; a margem viva da A8b fica sob a
+  água. O respingo no rio usa o nível subido.
+
+[Testes](../../web/tests/agua_a7e.test.ts): o alvo e o ritmo da cheia, o rio
+que sobe e transborda só na margem baixa, a água que volta ao rio, o mar que
+não sobe, o trecho solto fora da cheia e, na janela real, a tempestade de
+150 s, a janela nova no mesmo nível e a volta ao normal. Capturas por
+software (semente 42): margem do rio aos 40 s (sem cheia), aos 150 s (cheia
+inteira) e 90 s depois da chuva. Não verificado: a leitura no aparelho, o
+FPS com a lâmina cobrindo o rio (`?debug=1`) e a criatura nadando no rio
+cheio (o corpo usa o nível fixo; a água subida fica ~15 cm acima dele).
 
 ## Rios orgânicos: hierarquia e bordas (A8)
 

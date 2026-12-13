@@ -15,12 +15,12 @@ import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos
 import { fluxoVisualGrade } from './sim/agua_poca';
 import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
-  obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
+  definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
 } from './agua_relevo_view';
 import { avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosPerto, rastroCriatura,
   velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaFixaEm, bocasDoRelevo } from './sim/mapa/relevo';
-import { chover } from './sim/chuva_agua';
+import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, montar as montarAlvos } from './sim/alvos';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
 import { traduzir } from './sim/comandos';
@@ -502,7 +502,8 @@ function superficieRespingo(c: ContatoRespingo): void {
   const fixa = aguaFixaEm(c.x, c.z, mapaJanela.semente);
   // Mesma máscara contínua que a malha usa para esconder a lâmina fixa nos selos.
   c.nivel = nivelContatoRespingo({
-    nivelFixo: fixa ? fixa.nivel + 0.008 : null,
+    // A7e: na cheia o rio/lago está `sobeCheia` acima do nível fixo.
+    nivelFixo: fixa ? fixa.nivel + agua.sobeCheia + 0.008 : null,
     nivelVivo: !agua.rios.has(i) && agua.agua[i] > 0.015 ? agua.chao[i] + agua.agua[i] + 0.004 : null,
     leito: c.leito, pesoAguaEditavel: edicoesRelevo.length ? pesoAguaEditavel(edicoesRelevo, c.x, c.z) : 0,
   });
@@ -1538,6 +1539,8 @@ function loop(now: number): void {
     pocas.atualizar(agua, mapaJanela, dt,
       regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura));
   }
+  // A7e: na cheia a lâmina da grade toma o rio/lago; a fixa esmaece por baixo.
+  definirPesoCheia(agua ? pesoCheia(agua.sobeCheia) : 0);
   atualizarFogo(dt);
 
   livePath();

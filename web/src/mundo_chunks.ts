@@ -502,7 +502,9 @@ export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}): Agua {
         const nivelFixo = interior?.nivel ?? chao;
         // A5: a velocidade sai do declive do nível (Manning), a mesma da malha.
         agua.rio(c, Math.max(0, nivelFixo - chao), interior?.direcao ?? { x: 0, y: 1 },
-          interior ? velocidadeCorrenteza(interior.declive, interior.tipo) : 0);
+          interior ? velocidadeCorrenteza(interior.declive, interior.tipo) : 0,
+          // A7e: rio e lago interiores sobem na cheia; o mar não.
+          !!interior);
       }
     }
   }
@@ -958,7 +960,7 @@ export async function construirCenaJanela(
   });
   // Lagos e afluentes: o material das poças em modo contorno (água A1: linha
   // d'água pela distância à margem, espuma fina, transparência pela profundidade).
-  const matAguaInterior = materialAguaRasa(PALETA_AGUA_INTERIOR, { contorno: true });
+  const matAguaInterior = materialAguaRasa(PALETA_AGUA_INTERIOR, { contorno: true, fixa: true });
   const folhagem: UniformesFolhagem = criarFolhagem(folhagemJson);
   const oclusao: UniformesOclusao = criarOclusao(camera3dJson);
 
