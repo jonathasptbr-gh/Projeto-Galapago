@@ -1675,6 +1675,78 @@ ler como um segundo rio; o nível da lagoa da várzea segue o do rio no ponto
 mais perto (no rio lento, poucos cm de um lado ao outro); a cheia sobre as
 lagoas.
 
+## Rio no vale (N6)
+
+Última etapa do bloco [margens naturais](../ROADMAP.md#margens-naturais-agora)
+([análise](../conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13)):
+o rio era a reta nascente → destino com duas senoides de onda longa (50–100
+u); onde o chão subia ele cortava canal de até ~3 u com encosta de 1:1,6, e
+numa baixada o nível descia com o chão e subia de volta. Tudo na
+[hidrografia](../../web/src/sim/mapa/hidrografia.ts); a regra da água, a
+travessia e a cheia não mudam.
+
+- **Espinha do vale** (`espinhaDoVale`): caminho de menor custo da nascente
+  ao destino numa grade de `PASSO_VALE` (4 u), por Dijkstra a partir do
+  destino, lendo o chão só das células visitadas. Cada u de caminho custa
+  `1 + CUSTO_ALTURA` × a altura acima do destino (puxa para o fundo do
+  vale) e cada u que a água subiria custa `CUSTO_SUBIDA` (30) u (contorna o
+  espigão). Fica na bacia e, no afluente, longe do principal até a
+  confluência. Reamostrada a 2 u e suavizada (3 médias de ±3 pontos). Sem
+  caminho, ou se a linha não couber, vale a corda reta de antes.
+- **Meandro pela largura** (`linhaPelaEspinha`): a linha é a espinha mais
+  um desvio pela normal dela. A onda é `ONDA_MEANDRO` (10–14, sorteado por
+  rio) × a largura da lâmina ali, ±20% por um ruído: curvas curtas no
+  riacho, longas no rio largo. A amplitude é `FRACAO_MEANDRO` (0,17) da
+  onda, cada curva de um tamanho (0,6–1,4), menos no declive (até −70%),
+  nunca mais que cabe no fundo do vale (meia largura até a encosta 0,5 u
+  acima do chão da espinha, menos a meia lâmina) nem que 0,6 do raio de
+  curva da espinha. **Assimetria**: a fase passa por `φ = θ + κ(1 − cos
+  2θ)/2` (`ASSIMETRIA` 0,3): o ápice de cada curva anda rio acima e os
+  zeros ficam nos múltiplos de π — a chegada na foz (A5) segue igual.
+- **Nível que não sobe** (`tracarRio`): o nível é o perfil `cheio` (cada
+  baixada cheia até a soleira rio abaixo) enquanto a baixada tem até
+  `ENCHE_PLANO` (1,6 u) de fundo; na serra (elevação 0,5–0,62,
+  `SERRA_GARGANTA`) só `ENCHE_SERRA` (0,15) e a soleira é cortada. Saiu o
+  teto da A8c (nível ≤ chão − 0,1), que fazia o nível subir de volta.
+- **Lagoa e brejo de passagem** (`Passagem`, `passagensDoRio`,
+  `passagemEm`): cada trecho em que o nível passa do normal vira uma
+  baixada com nível único. O alcance para os lados é medido no relevo
+  (onde o chão passa do nível, 3–12 u). Funda (≥ 0,22 u) e comprida (≥ 4
+  u), fechada dos lados, é **lagoa**: a beira é a curva de nível do relevo
+  no nível dela (o contorno pela diferença de altura ÷ gradiente), fechada
+  no alcance com um talude de 0,3; a água é de lago, parada. Rasa, é
+  **brejo**: o chão abaixo do nível é aterrado até 3 cm acima dele (some
+  numa faixa de 3 u), o rio corta o canal por dentro e `brejoDePassagem`
+  entra no banhado de `margemVivaEm` e `hidroEm` (junco, taboa, chão
+  encharcado, bioma de pântano). A **baixada aberta** (relevo que não volta
+  ao nível em 12 u, para algum lado) não segura água: com fundo > 0,2 u o
+  nível é refeito cortando a soleira (senão sairia um aterro estreito, rio
+  em aqueduto). O aterro é feito antes de qualquer corte (o canal de outro
+  rio que passe ali corta depois) e a lagoa não cobre a lâmina mais baixa
+  de outro rio. Nenhuma baixada a menos de 8 u da foz nem nos 2 primeiros
+  pontos (o olho d'água corta o chão aterrado).
+- **Vale na escala do rio** (`valeEm`): onde o rio corta a soleira fora da
+  serra, a encosta é `VALE_PLANO` (1:5); na serra, a `VALE` de antes (1:1,6).
+- **Garganta** (`Rio.garganta`, `gargantaDoRio`): 0..1 por ponto, o corte
+  além do normal de 0,35 a 1,1 u vezes a serra. Ali a margem é barranco dos
+  dois lados com a parede inteira. **Gancho da R5**: a laje de pedra lê
+  `gargantaDoRio` para pôr rocha na margem e no leito.
+
+Medido (sementes 42 e 7, 3×3 bacias): pontos com o nível subindo 19 e 198
+→ 0; corte fora da serra P99 3,25/3,09 u → 1,32/0,65 u (P90 0,54/0,15), e
+onde ele passa de 0,5 u o vale tem meia altura a ≥ 1,2 u por u de corte;
+gargantas 7 e 44 pontos; baixadas 1 lagoa e ~130/~75 brejos. A bacia
+leva ~50–100 ms a mais (Dijkstra e sondagem do vale), uma vez por bacia.
+
+Testes: `margem_n6.test.ts` (nível que nunca sobe; corte raso e vale largo
+no plano, garganta só na serra; água no nível da baixada, brejo rente ao
+nível e encharcado, sem cova seca; onda do meandro pela largura e ápice
+rio acima). Ajustados com a causa no comentário: `hidrografia` (a junção pode cair numa lagoa de passagem; afluentes por principal 0,88). **Em andamento:** 31 testes de etapas anteriores ainda a ajustar (coordenadas e contagens fixas nos rios antigos).
+
+Não verificado: a leitura no aparelho (lagoa, brejo e vale largo), o FPS e
+a montagem dos chunks (o vale mais largo e as baixadas leem mais chão em
+volta do rio).
+
 ## Beira de mata e resto da F3 (R6)
 
 Última etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano)

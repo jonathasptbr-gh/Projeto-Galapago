@@ -132,7 +132,9 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
     }
     expect(caminho / principais).toBeGreaterThan(150);
     expect(sinuosidade / principais).toBeGreaterThan(1.1);
-    expect(afluentes / principais).toBeGreaterThan(1);
+    // N6: o principal segue o fundo do vale e chega mais perto da nascente
+    // dos afluentes; os mais curtos que `AFLUENTE_MIN` saem (medido 0,88).
+    expect(afluentes / principais).toBeGreaterThan(0.85);
     // Lago modesto: o caminho a seguir é o rio (operador, 2026-12-04).
     expect(raioLago / lagos).toBeGreaterThan(7);
     expect(raioLago / lagos).toBeLessThan(12.5);
@@ -242,7 +244,9 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
         const n = r.niveis.length - 1, jx = r.pontos[2 * n], jz = r.pontos[2 * n + 1];
         for (let dz = -5; dz <= 5; dz += 0.5) for (let dx = -5; dx <= 5; dx += 0.5) {
           const a = aguaFixaEm(jx + dx, jz + dz, seed);
-          if (!a) continue;
+          // N6: a junção pode cair numa lagoa de passagem (água de lago,
+          // funda de propósito); o poço que este teste veda é o do canal.
+          if (!a || a.tipo === 'lago') continue;
           const fundo = a.nivel - alturaProcedural(jx + dx, jz + dz, seed, 'jogo');
           expect(fundo, `${seed} ${gx},${gz} junção +${dx},${dz}`).toBeLessThan(0.36);
         }
