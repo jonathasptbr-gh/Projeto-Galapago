@@ -900,15 +900,39 @@ function afundaPoca(poca: number, unido: number): number {
   return perto <= 0 ? 0 : rampa(-0.45, 0, unido) * perto;
 }
 
-/** R3: fundo das poças e dos dedos d'água da várzea sob o nível (u): rasos, a criatura passa a vau. */
+/** R3: fundo da beira das lagoas sob o nível (u): a linha d'água é a do contorno. */
 const FUNDO_POCA = 0.05;
-/** R3: quanto a faixa da várzea sobe acima da faixa rasa com o peso cheio (fica ~3 cm acima do nível). */
-const ALTO_VARZEA = 0.06;
+
 /**
- * R3: até onde vão as poças da várzea além da beira da lâmina (u): faixa rasa
- * (0,4) + faixa da várzea (até 4) + a poça do fim dela (até 2,1), com folga.
+ * N5: fundo (u) da lagoa a `dentro` u da beira dela: `FUNDO_POCA` na beira,
+ * `FUNDO_LAGOA` a partir de ~1,3 u (o miolo é espelho aberto, sem junco).
  */
-const ALCANCE_VARZEA = 7;
+function fundoDaLagoa(dentro: number): number {
+  return FUNDO_POCA + (FUNDO_LAGOA - FUNDO_POCA) * suave((dentro - 0.3) / 1);
+}
+/**
+ * N5: altura da crista do dique marginal acima da faixa rasa com o peso cheio
+ * (u; ~13 cm acima da água) e fração da faixa da várzea que ele ocupa.
+ */
+const DIQUE_ALTO = 0.16;
+const DIQUE_LARG = 0.3;
+/**
+ * N5: altura da baixada atrás do dique acima da faixa rasa (u; ~1,5 cm acima
+ * da água: encharcada), cheia já com 1/3 do peso — mais baixa, a faixa larga
+ * ficava sob o nível sem água (cova seca).
+ */
+const BAIXADA_ALTO = 0.045;
+/**
+ * R3/N5: até onde vai a várzea além da beira da lâmina (u): faixa rasa (0,4)
+ * + dique e baixada (até 8), onde as lagoas acabam (a borda de fora delas
+ * passa até 0,5 u do fim), com folga.
+ */
+const ALCANCE_VARZEA = 10;
+
+function suave(t: number): number {
+  const u = Math.min(1, Math.max(0, t));
+  return u * u * (3 - 2 * u);
+}
 
 function perfilDaMargem(
   r: Rio, original: number, p: PontoRio, leito: number | undefined, fator: number, receita: ReceitaMargem,
@@ -954,17 +978,27 @@ function perfilDaMargem(
   if (original <= raso) return original;
   let alto = original - raso;
   let base = raso, inicio = fimPraia;
-  // R3: várzea — faixa larga quase no nível (sobe ~6 cm no primeiro quinto e
-  // fica plana) antes da subida da margem; largura e altura crescem juntas
-  // com o peso. Os dedos d'água e as poças são cavados nela (`chaoCortado`).
+  // R3/N5: várzea — rente à água o dique marginal (a cheia deposita a areia
+  // grossa logo que sai do leito: sobe até `DIQUE_ALTO` e desce), atrás dele
+  // a baixada encharcada quase no nível até a subida da margem. Largura e
+  // alturas crescem juntas com o peso. As lagoas são cavadas na baixada (`aguaEm`).
   if (varzea > 0 && largVarzea > 0) {
-    const hFaixa = Math.min(alto, ALTO_VARZEA * varzea);
+    const hBaixada = Math.min(alto, BAIXADA_ALTO * Math.min(1, 3 * varzea));
     if (d <= inicio + largVarzea) {
-      const t = Math.min(1, (d - inicio) / (largVarzea * 0.2));
-      return Math.min(original, base + hFaixa * (1 - (1 - t) ** 2));
+      const larg = DIQUE_LARG * largVarzea;
+      const hDique = Math.min(alto, DIQUE_ALTO * varzea);
+      const t = (d - inicio) / larg;
+      if (t >= 1) return Math.min(original, base + hBaixada);
+      // Sobe em `1 − (1 − u)²` até a crista (a 30% da largura) e desce em
+      // curva suave até a baixada: sem degrau dos dois lados.
+      const c = 0.3;
+      const h = t <= c
+        ? hDique * (1 - (1 - t / c) ** 2)
+        : hBaixada + (hDique - hBaixada) * (1 - suave((t - c) / (1 - c)));
+      return Math.min(original, base + h);
     }
-    base += hFaixa;
-    alto -= hFaixa;
+    base += hBaixada;
+    alto -= hBaixada;
     inicio += largVarzea;
     if (alto <= 0) return original;
   }
@@ -1186,15 +1220,14 @@ function receitaEm(
 }
 
 function larguraDaVarzea(varzea: number, x: number, z: number, semente: number): number {
-  return varzea * (LARG_VARZEA[0] + (LARG_VARZEA[1] - LARG_VARZEA[0]) *
+  return Math.min(1, 2 * varzea) * (LARG_VARZEA[0] + (LARG_VARZEA[1] - LARG_VARZEA[0]) *
     ruidoValor(x / 9, z / 9, sal(S_LARG_VARZEA, semente)));
 }
 
 const S_VARZEA = 61561;
 const S_LARG_VARZEA = 61567;
-const S_POCA = 61571;
-/** R3: largura da faixa da várzea com o peso cheio (u), mínima e máxima, por um ruído de ~9 u. */
-const LARG_VARZEA: readonly [number, number] = [2, 4];
+/** R3/N5: largura da faixa da várzea (u), mínima e máxima, por um ruído de ~9 u; cheia já com metade do peso. */
+const LARG_VARZEA: readonly [number, number] = [5, 8];
 /** R3: até onde, além da beira do lago terminal, a várzea alcança (u); o pântano, mais longe. */
 const ALCANCE_LAGO = 24;
 const ALCANCE_PANTANO = 34;
@@ -1231,16 +1264,269 @@ function varzeaEm(
   return perto * boca * reto * n * lado * (1 - barranco) * (1 - cascalho);
 }
 
-/** R3: passo (u) da grade de candidatos a poça; um candidato por célula. */
-const PASSO_POCA = 1.8;
+// --- lagoas da planície (N5, 2026-12-13) -----------------------------------
+
 /**
- * R3: raio das poças (u), mínimo e máximo — cápsulas, sempre redondas na
- * ponta: com raio de curvatura menor que ~0,6 u a malha de 0,5 u desenha
- * a ponta como quina.
+ * N5: meia largura (u) das pontas da lagoa — redondas: abaixo de ~1,3 u a
+ * treliça de 0,5 u desenha a ponta solta como polígono de quinas (R4).
  */
-const RAIO_POCA: readonly [number, number] = [0.7, 1];
-/** R3: meio comprimento do eixo das cápsulas (u), mínimo e máximo: os dedos. */
-const EIXO_POCA: readonly [number, number] = [0.2, 1.1];
+const PONTA_LAGOA = 1.35;
+/** N5: meia largura (u) no meio da lagoa, mínima e máxima. */
+const MEIA_LAGOA: readonly [number, number] = [1.6, 2.1];
+/** N5: meio comprimento (u, ao longo do arco), mínimo e máximo. */
+const COMP_LAGOA: readonly [number, number] = [3, 6.5];
+/**
+ * N5: terra (u) entre a ponta de uma lagoa solta e a água: o dique. Com o
+ * máximo suave de 1,6 u, uma tira mais estreita que ~1 u viraria gargalo.
+ */
+const DIQUE_LAGOA = 1.6;
+/** N5: chance de a lagoa ser ligada à água por uma das pontas (as outras ficam soltas atrás do dique). */
+const LIGADA = 0.35;
+/** N5: meia largura (u) do sangradouro que liga a ponta da lagoa à água. */
+const CANAL_LAGOA = 0.8;
+/** N5: maior meio ângulo do arco (rad): o crescente fechado do meandro abandonado. */
+const ARCO_MAX = 1.45;
+/**
+ * N5: fundo (u) no miolo da lagoa — além do raso do junco (0,3 u) fica um
+ * espelho aberto, sem passar do fundo máximo do rio (a lâmina desceria).
+ */
+const FUNDO_LAGOA = 0.32;
+/** N5: passo (u) ao longo do rio entre candidatos a lagoa, por lado. */
+const PASSO_LAGOA = 8;
+/** N5: chance de lagoa por candidato com a várzea cheia (antes da alternância, média 1/2, compensada). */
+const CHANCE_LAGOA = 0.9;
+const S_LAGOA = 61589;
+/** Folga (u) da caixa da lagoa além da meia largura: fora dela o campo é < −4 e não mexe nas uniões. */
+const CAIXA_LAGOA = 4.5;
+/** Lagoas da várzea por rio (cache). */
+const LAGOAS = new WeakMap<Rio, Float64Array[]>();
+
+/**
+ * Campo da lagoa `l` (N5): distância com sinal (u, > 0 dentro) a um arco de
+ * círculo engrossado de `PONTA_LAGOA` nas pontas a `meia` no meio — a lagoa
+ * alongada (arco aberto) ou em crescente (meandro abandonado). `l` = [cx, cz,
+ * R, rumo do ápice, meio ângulo, meia, caixa x0, z0, x1, z1, ponta ligada].
+ * `-Infinity` fora da caixa.
+ */
+function campoLagoa(l: Float64Array, x: number, z: number): number {
+  if (x < l[6] || x > l[8] || z < l[7] || z > l[9]) return -Infinity;
+  const dx = x - l[0], dz = z - l[1];
+  let a = Math.atan2(dz, dx) - l[3];
+  a -= Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
+  let dist: number, q: number;
+  if (Math.abs(a) <= l[4]) {
+    dist = Math.abs(Math.hypot(dx, dz) - l[2]);
+    q = a / l[4];
+  } else {
+    const ap = l[3] + Math.sign(a) * l[4];
+    dist = Math.hypot(dx - l[2] * Math.cos(ap), dz - l[2] * Math.sin(ap));
+    q = 1;
+  }
+  const arco = PONTA_LAGOA + (l[5] - PONTA_LAGOA) * sino(q) - dist;
+  if (!l[10]) return arco;
+  // O sangradouro: cápsula da ponta ligada até dentro da água.
+  const sx = l[13] - l[11], sz = l[14] - l[12];
+  const u = Math.max(0, Math.min(1, ((x - l[11]) * sx + (z - l[12]) * sz) / (sx * sx + sz * sz || 1)));
+  const canal = CANAL_LAGOA - Math.hypot(x - l[11] - sx * u, z - l[12] - sz * u);
+  return maxSuave(arco, canal, 1);
+}
+
+/**
+ * N5: liga a lagoa `l` à água pela ponta do lado `lado` (±1): um sangradouro
+ * reto da ponta até `alvo` (dentro da lâmina) corta o dique. Só uma ponta.
+ */
+function ligaLagoa(l: Float64Array, lado: number, alvo: (x: number, z: number) => [number, number]): void {
+  const a = l[3] + lado * l[4];
+  const tx = l[0] + l[2] * Math.cos(a), tz = l[1] + l[2] * Math.sin(a);
+  const [ex, ez] = alvo(tx, tz);
+  l.set([lado, tx, tz, ex, ez], 10);
+  l[6] = Math.min(l[6], ex - CANAL_LAGOA - CAIXA_LAGOA);
+  l[7] = Math.min(l[7], ez - CANAL_LAGOA - CAIXA_LAGOA);
+  l[8] = Math.max(l[8], ex + CANAL_LAGOA + CAIXA_LAGOA);
+  l[9] = Math.max(l[9], ez + CANAL_LAGOA + CAIXA_LAGOA);
+}
+
+/** Pontos (x, z, meia largura, q de −1 a 1) ao longo do eixo da lagoa. */
+function eixoDaLagoa(l: Float64Array, n = 12): number[][] {
+  const out: number[][] = [];
+  for (let k = 0; k <= n; k++) {
+    const q = (k / n) * 2 - 1;
+    const a = l[3] + q * l[4];
+    out.push([l[0] + l[2] * Math.cos(a), l[1] + l[2] * Math.sin(a), PONTA_LAGOA + (l[5] - PONTA_LAGOA) * sino(q), q]);
+  }
+  return out;
+}
+
+/**
+ * N5: forma da lagoa com o ápice (o meio do arco) em `(ax, az)`, a `e` u da
+ * água, com a normal `(nx, nz)` apontando para longe dela. As pontas se
+ * curvam para a água — o rio cortou o colo do meandro e a volta ficou — e
+ * param a `DIQUE_LAGOA` dela: quanto mais longe o ápice, mais fechado o
+ * crescente; rente ao dique, a lagoa é quase reta, deitada ao longo da água.
+ * `h0` e `h1` são dois sorteios (largura, comprimento). `null` se não couber.
+ */
+function formaLagoa(
+  ax: number, az: number, nx: number, nz: number, e: number, h0: number, h1: number,
+): Float64Array | null {
+  const meia = MEIA_LAGOA[0] + (MEIA_LAGOA[1] - MEIA_LAGOA[0]) * h0;
+  // Flecha do arco: as pontas ficam a `DIQUE_LAGOA` da água.
+  const flecha = e - PONTA_LAGOA - DIQUE_LAGOA;
+  if (flecha < 0) return null;
+  let comp = COMP_LAGOA[0] + (COMP_LAGOA[1] - COMP_LAGOA[0]) * h1;
+  // Meio ângulo pela flecha: (1 − cos φ)/φ = flecha/comp, crescente em φ.
+  const razao = (f: number): number => (1 - Math.cos(f)) / f;
+  let phi: number;
+  if (flecha / comp >= razao(ARCO_MAX)) {
+    phi = ARCO_MAX;
+    comp = flecha / razao(ARCO_MAX);
+  } else {
+    let lo = 0, hi = ARCO_MAX;
+    for (let k = 0; k < 30; k++) {
+      const m = (lo + hi) / 2;
+      if (razao(m) < flecha / comp) lo = m;
+      else hi = m;
+    }
+    phi = Math.max(0.02, (lo + hi) / 2);
+  }
+  let R = comp / phi;
+  // A terra dentro do crescente sem tira fina: raio de dentro ≥ 1,6 u.
+  if (R < meia + 1.6) {
+    R = meia + 1.6;
+    if (flecha / R >= 1) return null;
+    phi = Math.acos(1 - flecha / R);
+  }
+  const cx = ax - nx * R, cz = az - nz * R, a0 = Math.atan2(nz, nx);
+  const l = Float64Array.of(cx, cz, R, a0, phi, meia, Infinity, Infinity, -Infinity, -Infinity, 0, 0, 0, 0, 0);
+  for (const [px, pz] of eixoDaLagoa(l)) {
+    l[6] = Math.min(l[6], px - meia - CAIXA_LAGOA);
+    l[7] = Math.min(l[7], pz - meia - CAIXA_LAGOA);
+    l[8] = Math.max(l[8], px + meia + CAIXA_LAGOA);
+    l[9] = Math.max(l[9], pz + meia + CAIXA_LAGOA);
+  }
+  return l;
+}
+
+/** N5: uma lagoa como arco (para os testes e a leitura de fora). */
+export interface LagoaArco {
+  /** Centro e raio do arco do eixo, rumo do ápice (rad) e meio ângulo. */
+  cx: number; cz: number; raio: number; rumo: number; meioAngulo: number;
+  /** Meia largura no meio (nas pontas, `PONTA_LAGOA`). */
+  meia: number;
+  /** Ponta ligada à água por sangradouro (±1) ou 0. */
+  ligada: number;
+}
+
+function comoArco(l: Float64Array): LagoaArco {
+  return { cx: l[0], cz: l[1], raio: l[2], rumo: l[3], meioAngulo: l[4], meia: l[5], ligada: l[10] };
+}
+
+/** N5: as lagoas da várzea do rio `r`. */
+export function lagoasDaVarzea(r: Rio, semente: number, base: BaseRelevo): LagoaArco[] {
+  return lagoasDoRio(r, semente, base).map(comoArco);
+}
+
+/** N5: as lagoas do banhado do lago `b`. */
+export function lagoasDoBanhado(b: Bacia, semente: number, base: BaseRelevo): LagoaArco[] {
+  const alcance = Math.max(b.pantano ? BANHADO_PANTANO : 0, b.raioLago * RELEVO_LAGO + BANHADO_LAGO);
+  const out: LagoaArco[] = [];
+  const i0 = Math.floor((b.lagoX - alcance) / PASSO_POCA_LAGO), i1 = Math.floor((b.lagoX + alcance) / PASSO_POCA_LAGO);
+  const j0 = Math.floor((b.lagoZ - alcance) / PASSO_POCA_LAGO), j1 = Math.floor((b.lagoZ + alcance) / PASSO_POCA_LAGO);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const l = criarPocaDoLago(b, i, j, semente, base);
+    if (l) out.push(comoArco(l));
+  }
+  return out;
+}
+
+/**
+ * N5: a lagoa `l` cabe? Cada ponto do eixo fica a `DIQUE_LAGOA` da água além
+ * da meia largura (`distAgua` dá a distância à beira) e longe das outras lagoas (sem se fundir em mancha).
+ */
+function lagoaCabe(l: Float64Array, distAgua: (x: number, z: number) => number, outras: Float64Array[]): boolean {
+  for (const [px, pz, w] of eixoDaLagoa(l)) {
+    if (distAgua(px, pz) < w + DIQUE_LAGOA * 0.8) return false;
+    for (const o of outras) if (campoLagoa(o, px, pz) > -(w + DIQUE_LAGOA)) return false;
+  }
+  return true;
+}
+
+/**
+ * Lagoas da várzea do rio `r` (N5), sorteadas uma vez: candidatos a cada
+ * `PASSO_LAGOA` u ao longo da linha, um de cada lado. A várzea logo atrás do
+ * dique decide a chance (com a alternância de lados da R3: o meandro antigo
+ * ia de um lado e do outro); o ápice cai na baixada, entre a flecha mínima e
+ * o fim da faixa. A beira conta com a margem que ondula (até `IRREGULAR_RIO`).
+ */
+function lagoasDoRio(r: Rio, semente: number, base: BaseRelevo): Float64Array[] {
+  const guardado = LAGOAS.get(r);
+  if (guardado) return guardado;
+  const out: Float64Array[] = [];
+  LAGOAS.set(r, out);
+  const t = r.terminal;
+  if (!t) return out;
+  const nf = r.fino.length / 2 - 1;
+  const acc = new Float64Array(nf + 1);
+  for (let i = 1; i <= nf; i++) {
+    acc[i] = acc[i - 1] + Math.hypot(r.fino[i * 2] - r.fino[i * 2 - 2], r.fino[i * 2 + 1] - r.fino[i * 2 - 1]);
+  }
+  const sl = sal(S_LAGOA, semente);
+  const id = (Math.floor(r.pontos[0] * 13 + r.pontos[1] * 7) & 0xffff) * 64;
+  const beiraLarga = (s: number): number => raioRio(r, s) * AGUA_NO_RAIO * (1 + IRREGULAR_RIO) + ONDA_CURTA;
+  const distAgua = (x: number, z: number): number => {
+    const p = pontoNoRio(r, x, z, 40);
+    const doRio = p.distancia - beiraLarga(p.s);
+    // O lago terminal: o círculo com o desvio máximo do relevo (N4).
+    const doLago = Math.hypot(x - t.x, z - t.z) - t.raio * (1 + DESLOCA_LAGO);
+    return Math.min(doRio, doLago);
+  };
+  let i = 0;
+  for (let k = 0; (k + 1) * PASSO_LAGOA < acc[nf]; k++) {
+    for (const sg of [-1, 1]) {
+      const hh = (j: number): number => hash2(k * 2 + (sg > 0 ? 1 : 0), id + j, sl);
+      const L0 = (k + 0.5 + 0.6 * (hh(0) - 0.5)) * PASSO_LAGOA;
+      while (i < nf - 1 && acc[i + 1] < L0) i = i + 1;
+      while (i > 0 && acc[i] > L0) i = i - 1;
+      const u = Math.min(1, Math.max(0, (L0 - acc[i]) / Math.max(1e-6, acc[i + 1] - acc[i])));
+      const sx = r.fino[i * 2 + 2] - r.fino[i * 2], sz = r.fino[i * 2 + 3] - r.fino[i * 2 + 1];
+      const l = Math.hypot(sx, sz) || 1;
+      const px = r.fino[i * 2] + sx * u, pz = r.fino[i * 2 + 1] + sz * u;
+      // Normal do lado: (−sz, sx) aponta para `lado` > 0.
+      const nx = (-sz / l) * sg, nz = (sx / l) * sg;
+      const s = (i + u) / nf;
+      const beira = beiraLarga(s);
+      const bx = px + nx * (beira + 2.5), bz = pz + nz * (beira + 2.5);
+      const pc = pontoNoRio(r, bx, bz);
+      if (Math.sign(pc.lado) !== sg) continue;
+      const curva = curvaDoLado(r, pc.s, pc.lado);
+      const original = base(bx, bz, semente);
+      const barranco = barrancoEm(r, pc, bx, bz, original, semente, curva);
+      const cascalho = cascalhoEm(r, pc.s, bx, bz, curva, semente);
+      const varzea = varzeaEm(r, pc, bx, bz, curva, barranco, cascalho, semente, base);
+      if (varzea < 0.35) continue;
+      if (hh(1) >= Math.min(0.95, CHANCE_LAGOA * varzea * 2 * alternaEnseada(r, pc, semente))) continue;
+      // O ápice na baixada: a borda de fora da lagoa até o fim da faixa.
+      const meia = MEIA_LAGOA[0] + (MEIA_LAGOA[1] - MEIA_LAGOA[0]) * hh(5);
+      const fim = raioRio(r, s) * AGUA_NO_RAIO + PRAIA_BEIRA + larguraDaVarzea(varzea, bx, bz, semente) + 0.5 - meia - beira;
+      const eMin = PONTA_LAGOA + DIQUE_LAGOA;
+      if (fim < eMin) continue;
+      const e = eMin + (fim - eMin) * hh(2);
+      const lagoa = formaLagoa(px + nx * (beira + e), pz + nz * (beira + e), nx, nz, e, hh(5), hh(6));
+      if (!lagoa || !lagoaCabe(lagoa, distAgua, out)) continue;
+      // O sangradouro vai até 0,6 u dentro da lâmina, no ponto do rio mais perto da ponta.
+      if (hh(3) < LIGADA) {
+        ligaLagoa(lagoa, hh(4) < 0.5 ? -1 : 1, (tx, tz) => {
+          const q = pontoNoRio(r, tx, tz);
+          const ox = -q.dz * Math.sign(q.lado || 1), oz = q.dx * Math.sign(q.lado || 1);
+          const dentro = Math.max(0, raioRio(r, q.s) * AGUA_NO_RAIO - 0.6);
+          return [tx - ox * (q.distancia - dentro), tz - oz * (q.distancia - dentro)];
+        });
+      }
+      out.push(lagoa);
+    }
+  }
+  return out;
+}
+
 /**
  * R3: arredondamento (u) da união das poças entre si: fecha as tiras de terra
  * mais estreitas que ~0,8 u entre duas delas (a malha as desenhava em quina).
@@ -1248,84 +1534,25 @@ const EIXO_POCA: readonly [number, number] = [0.2, 1.1];
 const UNIAO_POCAS = 1.6;
 /** R3: arredondamento (u) da união das poças com a lâmina do rio (fecha as ilhas de terra estreitas). */
 const UNIAO_POCA = 1.6;
-/** Poças da várzea por rio, por célula da grade (cache: `null` = sem poça). */
-const POCAS = new WeakMap<Rio, Map<number, Float64Array | null>>();
-
 /**
- * Dedos d'água e poças da várzea (R3): cápsulas (raio de 0,7–1 u em volta de
- * um eixo de até 2,2 u) em pontos sorteados de uma grade de `PASSO_POCA`,
- * deitadas mais ou menos na normal do rio. Cada candidato é decidido uma vez, pela
- * receita no centro dele (`pesoDaPoca`): rente à água as poças tocam a lâmina
- * e viram dedos dela; no fim da faixa ficam soltas e raras; além dela, nada.
- * O tamanho mínimo é de propósito: um limiar num ruído contínuo dava poças
- * minúsculas, que a malha de 0,5 u desenhava como losangos.
- * Devolve a distância com sinal à beira das poças, unidas por máximo suave:
- * > 0 dentro; `-Infinity` sem poça perto.
+ * Lagoas da várzea (N5; eram os dedos d'água e as poças da R3, cápsulas
+ * deitadas na normal do rio, que liam como pente): lagoas alongadas e em
+ * crescente atrás do dique, paralelas ao rio, ligadas a ele por uma ponta
+ * só em ~1/3 delas (`lagoasDoRio`). Devolve a distância com sinal à beira
+ * delas, unidas por máximo suave: > 0 dentro; `-Infinity` sem lagoa perto.
  */
 function pocaEm(r: Rio, x: number, z: number, semente: number, base: BaseRelevo): number {
   const t = r.terminal;
   if (!t) return -Infinity;
   const alcance = t.pantano ? ALCANCE_PANTANO : ALCANCE_LAGO;
   if (Math.hypot(x - t.x, z - t.z) - t.raio > alcance + ALCANCE_VARZEA) return -Infinity;
-  let cache = POCAS.get(r);
-  if (!cache) {
-    cache = new Map();
-    POCAS.set(r, cache);
-  }
   let melhor = -Infinity;
-  const gi = Math.floor(x / PASSO_POCA), gj = Math.floor(z / PASSO_POCA);
-  for (let j = gj - 1; j <= gj + 1; j++) for (let i = gi - 1; i <= gi + 1; i++) {
-    const chave = chaveGrade(i, j);
-    let poca = cache.get(chave);
-    if (poca === undefined) {
-      poca = criarPoca(r, i, j, semente, base);
-      cache.set(chave, poca);
-    }
-    if (!poca) continue;
-    const dx = x - poca[0], dz = z - poca[1];
-    const u = dx * poca[4] + dz * poca[5], w = -dx * poca[5] + dz * poca[4];
-    const ao = Math.max(0, Math.abs(u) - poca[2]);
-    const d = poca[3] - Math.hypot(ao, w);
+  for (const l of lagoasDoRio(r, semente, base)) {
+    const d = campoLagoa(l, x, z);
+    if (d === -Infinity) continue;
     melhor = melhor === -Infinity ? d : maxSuave(melhor, d, UNIAO_POCAS);
   }
   return melhor;
-}
-
-/** A poça do candidato `(i, j)` da grade: centro, meio eixo, raio e direção do eixo (cos, sen), ou `null`. */
-function criarPoca(r: Rio, i: number, j: number, semente: number, base: BaseRelevo): Float64Array | null {
-  const s = sal(S_POCA, semente);
-  const cx = (i + 0.15 + 0.7 * hash2(i, j, s)) * PASSO_POCA;
-  const cz = (j + 0.15 + 0.7 * hash2(i, j, s + 1)) * PASSO_POCA;
-  const limite = raioRio(r, 1) + ALCANCE_VARZEA + 1;
-  const pc = pontoNoRio(r, cx, cz, limite);
-  if (pc.distancia >= limite) return null;
-  if (hash2(i, j, s + 2) >= pesoDaPoca(r, pc, cx, cz, semente, base)) return null;
-  const eixo = EIXO_POCA[0] + (EIXO_POCA[1] - EIXO_POCA[0]) * hash2(i, j, s + 3);
-  const raio = RAIO_POCA[0] + (RAIO_POCA[1] - RAIO_POCA[0]) * hash2(i, j, s + 4);
-  // O eixo na normal do rio, ±35°: os dedos apontam para fora da água.
-  const ang = Math.atan2(pc.dz, pc.dx) + Math.PI / 2 + (hash2(i, j, s + 5) - 0.5) * 1.2;
-  return Float64Array.of(cx, cz, eixo, raio, Math.cos(ang), Math.sin(ang));
-}
-
-/**
- * Chance (0..1) de haver poça com centro em `(cx, cz)`, a partir do ponto
- * `pc` do rio mais perto: a receita da várzea ali vezes uma chance que cai da
- * beira (0,6, os dedos) ao fim da faixa (0,25, as poças soltas), vezes a
- * alternância das enseadas (`alternaEnseada`, média 1/2, compensada). Centro
- * dentro da lâmina, fora da várzea ou além da faixa: 0.
- */
-function pesoDaPoca(r: Rio, pc: PontoRio, cx: number, cz: number, semente: number, base: BaseRelevo): number {
-  const e = pc.distancia - raioRio(r, pc.s) * AGUA_NO_RAIO;
-  if (e < 0) return 0;
-  const original = base(cx, cz, semente);
-  const curva = curvaDoLado(r, pc.s, pc.lado);
-  const barranco = barrancoEm(r, pc, cx, cz, original, semente, curva);
-  const cascalho = cascalhoEm(r, pc.s, cx, cz, curva, semente);
-  const varzea = varzeaEm(r, pc, cx, cz, curva, barranco, cascalho, semente, base);
-  if (varzea <= 0) return 0;
-  const fim = PRAIA_BEIRA + larguraDaVarzea(varzea, cx, cz, semente);
-  if (e > fim) return 0;
-  return Math.min(0.95, varzea * (0.6 - 0.35 * (e / fim)) * 2 * alternaEnseada(r, pc, semente));
 }
 
 /** R3 (ajuste do operador): comprimento (u) de um par de enseadas, uma de cada lado. */
@@ -1523,8 +1750,8 @@ export function aguaEm(
         contorno = maxSuave(contorno, RAIO_OLHO * forma - dOlho, 0.6);
         chao = Math.min(chao, chaoDoOlho(rr, original, dOlho / forma));
       }
-      // R3: as poças da várzea vão até ~7 u além da beira da lâmina.
-      const receita = p.distancia < raio + 8 ? receitaEm(rr, p, x, z, original, semente, base) : SEM_RECEITA;
+      // R3/N5: a várzea e as lagoas dela vão até `ALCANCE_VARZEA` além da beira da lâmina.
+      const receita = p.distancia < raio + ALCANCE_VARZEA + 1 ? receitaEm(rr, p, x, z, original, semente, base) : SEM_RECEITA;
       // R3: os dedos d'água e as poças da várzea entram no contorno do rio.
       const daCalha = contorno;
       if (receita.poca > -Infinity) contorno = maxSuave(contorno, receita.poca, UNIAO_POCA);
@@ -1552,7 +1779,7 @@ export function aguaEm(
       // de novo pelo máximo suave inchava a margem 0,3 u.
       borda = maxSuave(borda, pl, UNIAO_POCA_LAGO);
       const afunda = afundaPoca(pl, contornoLago);
-      if (afunda > 0) chao = Math.min(chao, chao + (b.nivelLago - FUNDO_POCA - chao) * afunda);
+      if (afunda > 0) chao = Math.min(chao, chao + (b.nivelLago - fundoDaLagoa(pl) - chao) * afunda);
       if (!agua && contornoLago > 0 && chao < b.nivelLago - 0.008) {
         agua = { nivel: b.nivelLago, direcao: { x: 0, y: 0 }, declive: 0, tipo: 'lago' };
       }
@@ -1566,7 +1793,7 @@ export function aguaEm(
   // poça), pelo contorno final (as uniões com o lago e os outros rios
   // também abrem pontes d'água perto delas). Nunca sobe o chão.
   const afunda = poca > -Infinity ? afundaPoca(poca, borda) : 0;
-  if (afunda > 0 && perto) chao = Math.min(chao, chao + (nivel - FUNDO_POCA - chao) * afunda);
+  if (afunda > 0 && perto) chao = Math.min(chao, chao + (nivel - fundoDaLagoa(poca) - chao) * afunda);
   if (!agua && perto && borda > 0 && chao < nivel - 0.008) {
     // R3: nos dedos e nas poças da várzea a água fica parada (sem correnteza).
     const declive = perto.declive * rampa(-0.6, 0, rioPerto);
@@ -2247,13 +2474,12 @@ const BAIXO_BANHADO = 0.45;
 /** R4: poça do banhado só com o centro de 0 a este tanto acima do nível do lago (u): fora disso, cova ou água suspensa. */
 const ALTO_POCA_LAGO = 0.13;
 /**
- * R4: passo (u) da grade das poças do banhado, raio e meio eixo delas (u):
- * maiores que as da várzea — solta, uma poça de raio < ~1,4 u vira na
- * treliça de 0,5 u um polígono de quinas de 30°+ (o censo da A5c pega).
+ * R4/N5: passo (u) da grade dos ápices das lagoas do banhado; uma lagoa por
+ * vizinhança de ±1 célula (`criarPocaDoLago`).
  */
-const PASSO_POCA_LAGO = 2.6;
-const RAIO_POCA_LAGO: readonly [number, number] = [1.4, 2];
-const EIXO_POCA_LAGO: readonly [number, number] = [0.3, 1.5];
+const PASSO_POCA_LAGO = 4.5;
+/** N5: até onde (u) do ápice a lagoa do banhado pode chegar, com a caixa do campo. */
+const ALCANCE_LAGOA_LAGO = 16;
 /** R4: arredondamento (u) da união das poças do banhado entre si e com o lago (mais largo deixava gargalos em quina: censo da A5c). */
 const UNIAO_POCA_LAGO = 1.6;
 /** Poças do banhado por bacia, por célula da grade (cache: `null` = sem poça). */
@@ -2289,17 +2515,18 @@ function banhadoDoLago(b: Bacia, x: number, z: number, original: number, semente
 }
 
 /**
- * Poças fixas do banhado (R4): cápsulas como as da várzea, maiores (raio
- * 1,4–2 u, sorteadas na grade de `PASSO_POCA_LAGO`), em volta do lago, deitadas na direção do
- * centro dele. Cada candidato é decidido uma vez, pelo banhado no centro e pelo
- * chão ali (de 0 a `ALTO_POCA_LAGO` acima do nível): rente ao lago viram
- * dedos dele; mais longe, poças soltas. Água no nível do lago, parada e rasa.
+ * Lagoas do banhado (R4; N5: eram cápsulas deitadas rumo ao centro do lago,
+ * os dedos): as mesmas lagoas da várzea (`formaLagoa`), com o ápice sorteado
+ * na grade de `PASSO_POCA_LAGO` e deitadas ao longo da beira — alongadas ou em
+ * crescente, com as pontas para o lago, soltas atrás de uma faixa de terra ou
+ * ligadas a ele por uma ponta. Água no nível do lago, parada; raso na beira e
+ * espelho aberto no miolo (`fundoDaLagoa`).
  * Devolve a distância com sinal à beira delas (> 0 dentro), ou `-Infinity`.
  */
 function pocaDoLago(b: Bacia, x: number, z: number, semente: number, base: BaseRelevo): number {
   const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
   const alcance = Math.max(b.pantano ? BANHADO_PANTANO : 0, b.raioLago * RELEVO_LAGO + BANHADO_LAGO);
-  if (r > alcance + PASSO_POCA_LAGO + RAIO_POCA_LAGO[1] + EIXO_POCA_LAGO[1]) return -Infinity;
+  if (r > alcance + ALCANCE_LAGOA_LAGO) return -Infinity;
   let cache = POCAS_LAGO.get(b);
   if (!cache) {
     cache = new Map();
@@ -2307,7 +2534,8 @@ function pocaDoLago(b: Bacia, x: number, z: number, semente: number, base: BaseR
   }
   let melhor = -Infinity;
   const gi = Math.floor(x / PASSO_POCA_LAGO), gj = Math.floor(z / PASSO_POCA_LAGO);
-  for (let j = gj - 2; j <= gj + 2; j++) for (let i = gi - 2; i <= gi + 2; i++) {
+  const n = Math.ceil(ALCANCE_LAGOA_LAGO / PASSO_POCA_LAGO);
+  for (let j = gj - n; j <= gj + n; j++) for (let i = gi - n; i <= gi + n; i++) {
     const chave = chaveGrade(i, j);
     let poca = cache.get(chave);
     if (poca === undefined) {
@@ -2315,43 +2543,96 @@ function pocaDoLago(b: Bacia, x: number, z: number, semente: number, base: BaseR
       cache.set(chave, poca);
     }
     if (!poca) continue;
-    const dx = x - poca[0], dz = z - poca[1];
-    const u = dx * poca[4] + dz * poca[5], w = -dx * poca[5] + dz * poca[4];
-    const ao = Math.max(0, Math.abs(u) - poca[2]);
-    const d = poca[3] - Math.hypot(ao, w);
+    const d = campoLagoa(poca, x, z);
+    if (d === -Infinity) continue;
     melhor = melhor === -Infinity ? d : maxSuave(melhor, d, UNIAO_POCA_LAGO);
   }
   return melhor;
 }
 
-/** A poça do banhado no candidato `(i, j)`: centro, meio eixo, raio e direção do eixo, ou `null`. */
+/** A lagoa do banhado com o ápice no candidato `(i, j)`, ou `null`. */
 function criarPocaDoLago(b: Bacia, i: number, j: number, semente: number, base: BaseRelevo): Float64Array | null {
   const s = sal(S_POCA_LAGO, semente);
   const cx = (i + 0.15 + 0.7 * hash2(i, j, s)) * PASSO_POCA_LAGO;
   const cz = (j + 0.15 + 0.7 * hash2(i, j, s + 1)) * PASSO_POCA_LAGO;
-  const original = base(cx, cz, semente);
-  const e = -contornoDoLago(b, cx, cz, semente);
-  if (e < 0.3) return null;
-  const banhado = banhadoDoLago(b, cx, cz, original, semente);
-  if (banhado < 0.3) return null;
-  const acima = original - b.nivelLago;
-  if (!(acima > 0.01 && acima < ALTO_POCA_LAGO)) return null;
-  const eixo = EIXO_POCA_LAGO[0] + (EIXO_POCA_LAGO[1] - EIXO_POCA_LAGO[0]) * hash2(i, j, s + 3);
-  const raio = RAIO_POCA_LAGO[0] + (RAIO_POCA_LAGO[1] - RAIO_POCA_LAGO[0]) * hash2(i, j, s + 4);
-  // Longe da lâmina dos rios: água de lago colada à de rio, de nível
-  // diferente, fazia serrote na margem (censo da A5c); ali a várzea (R3) já
-  // põe as poças dela.
-  const folga = eixo + raio + 2;
-  for (const rr of b.rios) {
-    const p = pontoNoRio(rr, cx, cz, folga + 4);
-    if (p.distancia - raioRio(rr, p.s) * AGUA_NO_RAIO < folga) return null;
+  if (!candidatoDoLago(b, i, j, semente, base)) return null;
+  // Uma lagoa por vizinhança: só o candidato de maior prioridade entre os
+  // que se alcançam (sem se fundir em mancha).
+  const prio = hash2(i, j, s + 7);
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+    if ((di || dj) && candidatoDoLago(b, i + di, j + dj, semente, base) && hash2(i + di, j + dj, s + 7) > prio) return null;
   }
-  // Mais densas rente ao lago (os dedos) e soltas mais longe.
-  const chance = banhado * (0.7 - 0.35 * Math.min(1, e / BANHADO_LAGO));
-  if (hash2(i, j, s + 2) >= chance) return null;
-  // O eixo aponta para o centro do lago, ±35°.
-  const ang = Math.atan2(cz - b.lagoZ, cx - b.lagoX) + (hash2(i, j, s + 5) - 0.5) * 1.2;
-  return Float64Array.of(cx, cz, eixo, raio, Math.cos(ang), Math.sin(ang));
+  // A normal sai do lago (contra o gradiente do contorno pelo relevo).
+  const h = 0.5;
+  const gx = contornoDoLago(b, cx - h, cz, semente) - contornoDoLago(b, cx + h, cz, semente);
+  const gz = contornoDoLago(b, cx, cz - h, semente) - contornoDoLago(b, cx, cz + h, semente);
+  const g = Math.hypot(gx, gz);
+  if (g < 1e-6) return null;
+  const e = -contornoDoLago(b, cx, cz, semente);
+  const lagoa = formaLagoa(cx, cz, gx / g, gz / g, e, hash2(i, j, s + 5), hash2(i, j, s + 6));
+  if (!lagoa) return null;
+  // Longe da lâmina dos rios (1 u a mais) e das lagoas da várzea deles: água de lago
+  // colada à de rio, de nível diferente, fazia serrote na margem (censo da
+  // A5c); ali a várzea põe as lagoas dela.
+  const distAgua = (x: number, z: number): number => {
+    let d = -contornoDoLago(b, x, z, semente);
+    for (const rr of b.rios) {
+      const p = pontoNoRio(rr, x, z, 30);
+      d = Math.min(d, p.distancia - raioRio(rr, p.s) * AGUA_NO_RAIO * (1 + IRREGULAR_RIO) - ONDA_CURTA - 1,
+        -pocaEm(rr, x, z, semente, base) - 1);
+    }
+    return d;
+  };
+  if (!lagoaCabe(lagoa, distAgua, [])) return null;
+  // O corpo da lagoa no banhado (as pontas podem passar um pouco do fim do trecho).
+  for (const [px, pz, , q] of eixoDaLagoa(lagoa, 6)) {
+    if (Math.abs(q) < 0.7 && banhadoDoLago(b, px, pz, base(px, pz, semente), semente) < 0.05) return null;
+  }
+  // O sangradouro desce o gradiente do contorno até 0,6 u dentro do lago.
+  if (hash2(i, j, s + 3) < LIGADA) {
+    ligaLagoa(lagoa, hash2(i, j, s + 4) < 0.5 ? -1 : 1, (tx, tz) => {
+      const c = contornoDoLago(b, tx, tz, semente);
+      const hx = contornoDoLago(b, tx + h, tz, semente) - contornoDoLago(b, tx - h, tz, semente);
+      const hz = contornoDoLago(b, tx, tz + h, semente) - contornoDoLago(b, tx, tz - h, semente);
+      const k = (0.6 - c) / (Math.hypot(hx, hz) || 1);
+      return [tx + hx * k, tz + hz * k];
+    });
+  }
+  return lagoa;
+}
+
+/** Candidatos a lagoa do banhado já testados (posição boa, sorteio passou), por bacia. */
+const CANDIDATOS_LAGO = new WeakMap<Bacia, Map<number, boolean>>();
+
+/**
+ * R4/N5: o ápice sorteado na célula `(i, j)` serve para lagoa? Fora do lago
+ * o bastante para as pontas pararem antes dele, no banhado (≥ 0,2), num chão
+ * de 0 a `ALTO_POCA_LAGO` acima do nível (fora disso, cova ou água suspensa),
+ * e o sorteio pelo banhado — mais lagoas perto do lago.
+ */
+function candidatoDoLago(b: Bacia, i: number, j: number, semente: number, base: BaseRelevo): boolean {
+  let cache = CANDIDATOS_LAGO.get(b);
+  if (!cache) {
+    cache = new Map();
+    CANDIDATOS_LAGO.set(b, cache);
+  }
+  const chave = chaveGrade(i, j);
+  const guardado = cache.get(chave);
+  if (guardado !== undefined) return guardado;
+  const s = sal(S_POCA_LAGO, semente);
+  const cx = (i + 0.15 + 0.7 * hash2(i, j, s)) * PASSO_POCA_LAGO;
+  const cz = (j + 0.15 + 0.7 * hash2(i, j, s + 1)) * PASSO_POCA_LAGO;
+  let ok = false;
+  const e = -contornoDoLago(b, cx, cz, semente);
+  if (e >= PONTA_LAGOA + DIQUE_LAGOA) {
+    const original = base(cx, cz, semente);
+    const banhado = banhadoDoLago(b, cx, cz, original, semente);
+    const acima = original - b.nivelLago;
+    ok = banhado >= 0.2 && acima > 0.01 && acima < ALTO_POCA_LAGO &&
+      hash2(i, j, s + 2) < banhado * (0.8 - 0.4 * Math.min(1, e / BANHADO_LAGO));
+  }
+  cache.set(chave, ok);
+  return ok;
 }
 
 /**

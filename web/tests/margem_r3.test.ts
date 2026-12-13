@@ -8,8 +8,8 @@ import { PROF_NADO } from '../src/sim/agua';
 
 /**
  * R3 — várzea / brejo. Campo novo da receita de margem (`varzea`): perto do
- * lago terminal, faixa larga quase no nível com dedos d'água e poças rasas
- * (cápsulas de raio ≥ 0,7 u unidas ao contorno do rio).
+ * lago terminal, faixa larga quase no nível. N5: o dique rente ao rio e as
+ * lagoas na baixada atrás dele tomaram o lugar dos dedos d'água e das poças.
  */
 const S = 42;
 const BACIAS = [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
@@ -58,46 +58,37 @@ describe('margem R3 — várzea / brejo', () => {
     expect(fracao).toBeLessThan(0.6);
   });
 
-  it('dedos d\'água rente ao rio e poças soltas no fim da faixa, rasos e parados', () => {
+  it('lagoas paradas e rasas na baixada, atrás do dique (N5: no lugar dos dedos e das poças)', () => {
     expect(comVarzea.length).toBeGreaterThan(40);
-    const bandas = [0, 0, 0, 0], total = [0, 0, 0, 0];
+    let n = 0, molhado = 0;
     const fundos: number[] = [];
     const declives: number[] = [];
     for (const l of comVarzea) {
-      for (let e = 0.6; e < 4.5; e += 0.2) {
+      for (let e = 2.6; e < 7; e += 0.2) {
         const x = l.x + l.nx * (l.beira + e), z = l.z + l.nz * (l.beira + e);
         const a = aguaEm(x, z, S, baseJogo);
-        const b = Math.min(3, Math.floor(e));
-        total[b]++;
+        n++;
         if (!a.agua) continue;
-        bandas[b]++;
-        if (e > 1.2) {
-          fundos.push(a.agua.nivel - a.chao);
-          declives.push(a.agua.declive);
-        }
+        molhado++;
+        fundos.push(a.agua.nivel - a.chao);
+        declives.push(a.agua.declive);
       }
     }
-    const f = bandas.map((b, i) => b / total[i]);
-    // Medido (semente 42), por metro da beira: 0,57 / 0,54 / 0,41 / 0,17 sob a água.
-    expect(f[0]).toBeGreaterThan(0.2);
-    expect(f[3]).toBeGreaterThan(0.02);
-    expect(f[0]).toBeGreaterThan(f[3]);
-    expect(f[3]).toBeLessThan(0.3);
-    // Rasos: o fundo é `FUNDO_POCA` (5 cm); só onde o chão original já era
-    // mais baixo a poça fica mais funda, e a criatura nunca nada nela.
+    // Medido (semente 42): ~10% da baixada a 2,6–7 u da beira sob as lagoas.
+    expect(molhado / n).toBeGreaterThan(0.03);
+    expect(molhado / n).toBeLessThan(0.4);
+    // O miolo é espelho aberto (`FUNDO_LAGOA`, 0,32 u); a criatura nunca nada.
     fundos.sort((a, b) => a - b);
-    expect(fundos[Math.floor(fundos.length * 0.9)]).toBeLessThan(0.06);
     expect(fundos[fundos.length - 1]).toBeLessThan(PROF_NADO);
-    // Água parada: sem correnteza nas poças (a margem irregular do rio, até
-    // ~1,4× o raio, ainda alcança alguns pontos medidos).
+    // Água parada.
     declives.sort((a, b) => a - b);
     expect(declives[Math.floor(declives.length * 0.9)]).toBeLessThan(1e-4);
   });
 
-  it('faixa quase no nível entre as poças', () => {
+  it('baixada quase no nível atrás do dique', () => {
     const acima: number[] = [];
     for (const l of comVarzea) {
-      for (const e of [1, 1.4, 1.8]) {
+      for (const e of [3, 3.6, 4.2]) {
         const x = l.x + l.nx * (l.beira + e), z = l.z + l.nz * (l.beira + e);
         const a = aguaEm(x, z, S, baseJogo);
         if (!a.agua) acima.push(a.chao - l.nivel);
@@ -105,7 +96,7 @@ describe('margem R3 — várzea / brejo', () => {
     }
     acima.sort((a, b) => a - b);
     expect(acima.length).toBeGreaterThan(50);
-    // Medido: mediana 1,5 cm acima da água, P80 2,7 cm.
+    // Medido: mediana ~1,5 cm acima da água (o dique, ~12 cm, fica rente ao rio: margem_n5).
     expect(acima[acima.length >> 1]).toBeLessThan(0.06);
     expect(acima[Math.floor(acima.length * 0.8)]).toBeLessThan(0.15);
   });
@@ -117,13 +108,17 @@ describe('margem R3 — várzea / brejo', () => {
       const a = todos[i], b = todos[i + 1];
       if (varzeaDe(a) < 0.6 || varzeaDe(b) < 0.6) continue;
       pares++;
-      const molhado = (l: Lado): boolean => !!aguaEm(l.x + l.nx * (l.beira + 1.6), l.z + l.nz * (l.beira + 1.6), S, baseJogo).agua;
+      // N5: as lagoas ficam atrás do dique, a 3–5 u da beira.
+      const molhado = (l: Lado): boolean => [3, 4, 5].some((e) =>
+        !!aguaEm(l.x + l.nx * (l.beira + e), l.z + l.nz * (l.beira + e), S, baseJogo).agua);
       const n = Number(molhado(a)) + Number(molhado(b));
       if (n === 1) um++;
       if (n === 2) dois++;
     }
     expect(pares).toBeGreaterThan(20);
-    // Medido (semente 42), a 1,6 u da beira: 90 pares, 73 com água de um lado só, 5 dos dois.
+    // Medido (semente 42), a 1,6 u da beira: 90 pares, 73 com água de um lado só, 5 dos dois
+    // (R3). N5, a 3–5 u: as lagoas também alternam.
+    expect(um).toBeGreaterThan(0);
     expect(dois).toBeLessThan(um * 0.35);
   });
 

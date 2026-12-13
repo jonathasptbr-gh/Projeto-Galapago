@@ -994,7 +994,8 @@ Terceira etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-
   (ruído de ~9 u) que sobe ~6 cm × peso no primeiro quinto e fica plana —
   mediana 1,5 cm acima da água — antes da subida da margem (que segue a
   receita do lado: gramado, comum). Nível do rio e do lago não mudam.
-- **Dedos d'água e poças** (`pocaEm`): cápsulas de raio 0,7–1 u em volta de
+- **Dedos d'água e poças** (`pocaEm`; desde a [N5](#planície-dique-e-lagoas-n5)
+  são dique e lagoas — o que segue é a R3): cápsulas de raio 0,7–1 u em volta de
   um eixo de até 2,2 u, em pontos sorteados de uma grade de 1,8 u, com o eixo
   na normal do rio ±35°. Cada candidato é decidido uma vez pela receita no
   centro dele (`pesoDaPoca`): chance de 0,6 rente à água (as que tocam a
@@ -1047,7 +1048,8 @@ lago; a lama atrasa **25%**; a névoa é **só visual**.
   contorno, de ~10% a ~75%) e só no lado baixo e plano (chão até ~0,45 u
   acima da água), até `BANHADO_LAGO` = 10 u além da beira. A turbidez da A6
   continua só no pântano-terminal (`RAIO_PANTANO` = 18).
-- **Poças fixas** (`pocaDoLago`): cápsulas como as da várzea, maiores (raio
+- **Poças fixas** (`pocaDoLago`; desde a [N5](#planície-dique-e-lagoas-n5)
+  são lagoas deitadas ao longo da beira — o que segue é a R4): cápsulas como as da várzea, maiores (raio
   1,4–2 u, eixo até 3 u, grade de 2,6 u; menores viravam polígono de quinas
   na treliça e o censo da A5c pegava), deitadas rumo ao centro do lago. Cada
   candidato é decidido pelo banhado no centro (≥ 0,3) e pelo chão ali (1–13
@@ -1549,6 +1551,76 @@ Não verificado: a leitura do delta e da beira no aparelho; em parte dos
 deltas o canal serpenteia dentro do lóbulo e cobre um dos lados (a terra
 fica só no outro); o FPS (o contorno usa a grade da bacia, sem amostrar o
 relevo a mais).
+
+## Planície: dique e lagoas (N5)
+
+Etapa do bloco [margens naturais](../ROADMAP.md#margens-naturais-agora)
+([análise](../conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13)):
+a várzea da [R3](#várzea--brejo-r3) era uma faixa plana com dedos d'água
+perpendiculares ao rio (cápsulas em pente) e o banhado da
+[R4](#pântano-completo-r4), dedos rumo ao centro do lago. Tudo na
+[hidrografia](../../web/src/sim/mapa/hidrografia.ts); onde há várzea
+(`varzeaEm`) e banhado não mudou.
+
+- **Dique e baixada** (`perfilDaMargem`): depois da faixa rasa, a faixa da
+  várzea começa no dique marginal — sobe até a crista (`DIQUE_ALTO` × peso,
+  ~13 cm acima da água) a 30% de `DIQUE_LARG` × a faixa e desce em curva
+  suave — e segue na baixada encharcada (`BAIXADA_ALTO`, ~1,5 cm acima da
+  água, cheia já com 1/3 do peso: mais baixa, a faixa larga ficava sob o
+  nível sem água) até a subida da margem. A faixa ficou mais larga
+  (`LARG_VARZEA` 5–8 u, cheia com metade do peso; `ALCANCE_VARZEA` 10 u).
+  Como todo o perfil, só corta o chão: o dique é o chão que fica de pé.
+  Semente 42 (lados com várzea > 0,6): crista mediana ~0,12 u, baixada
+  ~0,02 u acima da água.
+- **Lagoas** (`formaLagoa`, `campoLagoa`): um arco de círculo engrossado de
+  `PONTA_LAGOA` (1,35 u, ponta redonda) a `MEIA_LAGOA` (1,6–2,1 u) no meio,
+  com as pontas curvadas para a água — o meandro abandonado. O ápice cai na
+  baixada; as pontas param a `DIQUE_LAGOA` (1,6 u) da água, então quanto mais
+  longe o ápice, mais fechado o crescente (até `ARCO_MAX`), e rente ao dique
+  a lagoa é quase reta, deitada ao longo do rio. ~1/3 (`LIGADA`) tem um
+  sangradouro (cápsula de 0,8 u, `ligaLagoa`) de uma ponta só até dentro da
+  lâmina; as outras ficam soltas atrás do dique.
+- **Várzea** (`lagoasDoRio`): candidatos a cada `PASSO_LAGOA` (8 u) ao longo
+  da linha, um de cada lado, decididos pela várzea logo atrás do dique (≥
+  0,35) com a alternância de lados da R3 (o meandro antigo ia de um lado e do
+  outro); a beira conta com a margem que ondula. Cada lagoa precisa caber:
+  o eixo a `DIQUE_LAGOA` da água (rio e lago) além da largura, e longe das
+  outras (sem se fundir em mancha). Semente 42: 7 lagoas nas 9 bacias (7 na
+  semente 7, 3 ligadas).
+- **Banhado** (`criarPocaDoLago`, `candidatoDoLago`): as mesmas lagoas, com o
+  ápice numa grade de `PASSO_POCA_LAGO` (4,5 u), uma por vizinhança de ±1
+  célula, a normal pelo gradiente do contorno do lago (N4) e o sangradouro
+  descendo esse gradiente. Precisa de banhado ≥ 0,2 no ápice e no corpo,
+  chão baixo, e ficar longe da lâmina dos rios e das lagoas da várzea (níveis
+  diferentes fariam serrote). Como a lagoa pede ~5 u de chão baixo e plano,
+  são poucas: 3 na semente 42, 1 na 7 (o pântano tem as dele); onde o
+  banhado é estreito, fica só o chão encharcado.
+- **Fundo** (`fundoDaLagoa`): 5 cm na beira (a linha d'água é a do
+  contorno), `FUNDO_LAGOA` (0,32 u) a partir de ~1,3 u para dentro — além do
+  raso do junco (0,3 u), um espelho aberto que o nenúfar pode ocupar; sem
+  passar do fundo máximo do rio (a lâmina desceria). Água parada, a vau.
+
+Testes: `margem_n5.test.ts` (dique mais alto que a baixada; sem água rente
+ao rio onde eram os dedos; lagoas alongadas, paralelas ao rio, paradas, com
+espelho fundo, terra entre a lagoa solta e o rio, poucas ligadas e algum
+crescente; no banhado, deitadas ao longo da beira e no nível do lago;
+sementes 42 e 7). Ajustados com a causa no comentário: `margem_r3` (lagoas
+na baixada a 2,6–7 u e baixada quase no nível no lugar dos dedos e da faixa;
+a alternância medida a 3–5 u), `pantano_r4` (fundo até 0,36), `margem_n4`
+(a cova ignora 12 u em volta dos rios: a baixada vai até ~10 u, no nível de
+um rio que pode estar abaixo do lago) e `margem_n2` (rio calmo da semente 7:
+~0,28 → ~0,17 sem os dedos colados à lâmina; fora da várzea, igual). O censo
+da A5c passa sem mudança.
+
+Capturas por software (semente 42) antes/depois: `--lobo 182,218` (o juncal
+em pente vira o rio com uma lagoa comprida ao lado, atrás de uma faixa de
+terra vegetada) e `--na-agua --zoom 0.9` (igual: o banhado do lago do início
+é estreito demais para lagoa). Não verificado: o FPS e a montagem dos chunks
+no aparelho (a várzea agora lê até 10 u do rio); a leitura do dique no
+celular (13 cm, coberto de grama e junco); a lagoa reta rente ao dique pode
+ler como um segundo rio; o nível da lagoa da várzea segue o do rio no ponto
+mais perto (no rio lento, poucos cm de um lado ao outro); a cheia sobre as
+lagoas.
 
 ## Beira de mata e resto da F3 (R6)
 

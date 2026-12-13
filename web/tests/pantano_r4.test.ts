@@ -77,9 +77,9 @@ describe('pântano R4 — banhado e poças em volta dos lagos', () => {
         if (e.agua?.tipo !== 'lago' || Math.abs(e.agua.nivel - b.nivelLago) > 1e-9) continue;
         pocas++;
         expect(e.agua.declive).toBe(0);
-        // Rasa: a criatura passa a vau (o fundo fica 5 cm sob o nível; onde o
-        // chão em volta já era um pouco mais baixo, até ~15 cm).
-        expect(e.agua.nivel - e.chao).toBeLessThan(0.2);
+        // N5: lagoa — rasa na beira (5 cm), espelho aberto no miolo (até
+        // `FUNDO_LAGOA`, 0,32 u, além do raso do junco); a criatura não nada.
+        expect(e.agua.nivel - e.chao).toBeLessThan(0.36);
         // Decididas pelo banhado no centro; a borda pode passar do fim do trecho.
         if (hidroEm(x, z, s, baseJogo).banhado > 0.05) noBanhado++;
       }

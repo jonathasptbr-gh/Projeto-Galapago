@@ -159,10 +159,11 @@ describe('N4 — lago pelo relevo e delta na foz', () => {
         const x = b.lagoX + dx, z = b.lagoZ + dz;
         const e = aguaEm(x, z, s, baseJogo);
         // Longe da água (a margem desce ao lábio dentro de ~0,5 u da beira) e
-        // fora do vale dos rios.
+        // fora do vale dos rios — N5: e da baixada da várzea, que vai até ~10 u
+        // do eixo no nível do rio (que pode estar abaixo do lago: -367,8,−99, semente 42).
         if (e.agua || e.borda > -1.5) continue;
         if (b.rios.some((r) => {
-          for (let k = 0; k < r.pontos.length; k += 2) if (Math.hypot(r.pontos[k] - x, r.pontos[k + 1] - z) < 8) return true;
+          for (let k = 0; k < r.pontos.length; k += 2) if (Math.hypot(r.pontos[k] - x, r.pontos[k + 1] - z) < 12) return true;
           return false;
         })) continue;
         pontos++;
