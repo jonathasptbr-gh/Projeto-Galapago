@@ -303,7 +303,9 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     // A janela do teste tem água: a comparação cobre a margem e a lâmina.
     expect(comAgua).toBeGreaterThan(0);
     expect(comLamina).toBeGreaterThan(0);
-  });
+    // Monta a janela inteira duas vezes (~13 s aqui; no CI já beirava os 20 s
+    // do padrão antes da R1, que somou ~4%): folga própria, não trava escondida.
+  }, 45_000);
 
   it('a matriz composta casa com o cartão semeado (translação e escala)', () => {
     const celulas = Array.from({ length: 8 }, () => ','.repeat(12));

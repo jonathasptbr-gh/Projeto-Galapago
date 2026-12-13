@@ -782,9 +782,10 @@ function rampa(a: number, b: number, v: number): number {
  * Ocasional: um ruído de mundo de ~9 u liga e desliga trechos, sem quina
  * (tudo contínuo). Longe do olho d'água, que tem a sua forma.
  */
-function barrancoEm(r: Rio, p: PontoRio, x: number, z: number, original: number, semente: number): number {
+function barrancoEm(
+  r: Rio, p: PontoRio, x: number, z: number, original: number, semente: number, curva: number,
+): number {
   const n = ruidoValor(x / 9, z / 9, sal(S_BARRANCO, semente));
-  const curva = curvaDoLado(r, p.s, p.lado);
   const fora = rampa(0.2, 0.65, -curva) * rampa(0.47, 0.62, n);
   // No meandro encaixado, o lado de dentro continua a rampa mansa da praia.
   const canal = rampa(0.8, 1.8, original - p.nivel) * rampa(0.6, 0.75, n) * (1 - rampa(0.02, 0.2, curva));
@@ -813,16 +814,53 @@ function gramadoEm(
   if (n <= 0) return 0;
   const olho = rampa(RAIO_OLHO * 3, RAIO_OLHO * 6, Math.hypot(x - r.pontos[0], z - r.pontos[1]));
   if (olho <= 0) return 0;
-  // Chão do lado: um ponto a 2 u além da beira, na normal do eixo.
-  const alem = raioRio(r, p.s) * AGUA_NO_RAIO + 2 - p.distancia;
-  const sinal = p.lado >= 0 ? 1 : -1;
-  const rx = x - p.dz * sinal * alem, rz = z + p.dx * sinal * alem;
-  const plano = 1 - rampa(0.35, 0.7, base(rx, rz, semente) - p.nivel);
-  if (plano <= 0) return 0;
-  // Campo e planície: a serra (chão alto) e a mata (úmida) têm outras margens.
-  const h = elevacao(rx, rz, semente);
-  const campo = (1 - rampa(0.5, 0.62, h)) * (1 - rampa(0.6, 0.68, umidade(rx, rz, h, semente)));
-  return reto * n * olho * plano * campo * (1 - barranco);
+  // O contexto do lado (chão e bioma) vem da linha fina, interpolado em `s`.
+  const nf = r.fino.length / 2 - 1;
+  const t = p.s * nf;
+  const i = Math.min(nf - 1, Math.floor(t)), u = t - i;
+  const sinal = p.lado >= 0 ? 1 : 0;
+  const lado = contextoDoLado(r, i, sinal, semente, base) * (1 - u) + contextoDoLado(r, i + 1, sinal, semente, base) * u;
+  return reto * n * olho * lado * (1 - barranco);
+}
+
+/** Contexto do gramado por ponto da linha fina e lado (cache: NaN = ainda não calculado). */
+const CONTEXTO_LADO = new WeakMap<Rio, Float32Array>();
+
+/**
+ * O que o gramado pede do lado `sinal` (1: `lado` > 0) no ponto `i` da linha
+ * fina, 0..1: chão baixo — um ponto a 2 u além da beira, na normal do eixo,
+ * a menos de ~0,35–0,7 u acima da água — em campo ou planície (a serra, chão
+ * alto, e a mata, úmida, têm outras margens). Calculado uma vez por ponto e
+ * guardado no rio: o chão e o bioma custam caro e mudam devagar.
+ */
+function contextoDoLado(r: Rio, i: number, sinal: number, semente: number, base: BaseRelevo): number {
+  let cache = CONTEXTO_LADO.get(r);
+  if (!cache) {
+    cache = new Float32Array(r.fino.length).fill(Number.NaN);
+    CONTEXTO_LADO.set(r, cache);
+  }
+  const k = i * 2 + sinal;
+  const guardado = cache[k];
+  if (!Number.isNaN(guardado)) return guardado;
+  const nf = r.fino.length / 2 - 1;
+  const a = Math.max(0, i - 1), b = Math.min(nf, i + 1);
+  const sx = r.fino[b * 2] - r.fino[a * 2], sz = r.fino[b * 2 + 1] - r.fino[a * 2 + 1];
+  const l = Math.hypot(sx, sz) || 1;
+  const s = i / nf;
+  const n = r.niveis.length - 1;
+  const tn = s * n;
+  const j = Math.min(n - 1, Math.floor(tn));
+  const nivel = r.niveis[j] + (r.niveis[j + 1] - r.niveis[j]) * (tn - j);
+  // Normal do lado: (−sz, sx) aponta para `lado` > 0.
+  const alem = (raioRio(r, s) * AGUA_NO_RAIO + 2) * (sinal ? 1 : -1);
+  const rx = r.fino[i * 2] - (sz / l) * alem, rz = r.fino[i * 2 + 1] + (sx / l) * alem;
+  let v = 1 - rampa(0.35, 0.7, base(rx, rz, semente) - nivel);
+  if (v > 0) {
+    const h = elevacao(rx, rz, semente);
+    v *= (1 - rampa(0.5, 0.62, h)) * (1 - rampa(0.6, 0.68, umidade(rx, rz, h, semente)));
+  }
+  cache[k] = v;
+  return v;
 }
 
 /**
@@ -844,8 +882,9 @@ const SEM_RECEITA: ReceitaMargem = { barranco: 0, gramado: 0 };
 function receitaEm(
   r: Rio, p: PontoRio, x: number, z: number, original: number, semente: number, base: BaseRelevo,
 ): ReceitaMargem {
-  const barranco = barrancoEm(r, p, x, z, original, semente);
-  const gramado = gramadoEm(r, p, x, z, curvaDoLado(r, p.s, p.lado), barranco, semente, base);
+  const curva = curvaDoLado(r, p.s, p.lado);
+  const barranco = barrancoEm(r, p, x, z, original, semente, curva);
+  const gramado = gramadoEm(r, p, x, z, curva, barranco, semente, base);
   return { barranco, gramado };
 }
 

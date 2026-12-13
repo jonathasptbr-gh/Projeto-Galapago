@@ -865,7 +865,10 @@ Primeira etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-
   (curvatura abaixo de ~0,3 da cheia), chão do lado a menos de ~0,35–0,7 u
   acima da água (medido a 2 u além da beira, na normal do eixo), campo ou
   planície (nem serra, nem mata úmida), fora do barranco e do olho d'água;
-  um ruído de ~14 u liga e desliga trechos. Semente 42: ~14% dos lados de rio
+  um ruído de ~14 u liga e desliga trechos. O contexto do lado (chão e
+  bioma, as contas caras) é calculado uma vez por ponto da linha fina e
+  interpolado (`contextoDoLado`): a montagem da janela custa ~4% a mais.
+  Semente 42: ~14% dos lados de rio
   com gramado pleno, ~15% em transição. Lago e pântano ficam de fora (R3).
 - **Perfil:** a subida da margem fica até 3,5× mais larga (no mínimo ~1,5 u)
   e com expoente mais baixo — encosta mansa. A beira segue rente à água
