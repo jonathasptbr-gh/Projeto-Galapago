@@ -257,3 +257,30 @@ não pela cor.
 cartões); a N1 mede a lama à vista pela cor; os testes de grama da R1/N1
 (fios na água, grama até a beira) mudam de número. Cabe como etapa própria
 antes da N3 (ou como o começo dela, que já é a vegetação da beira).
+
+## Beira de junco: densidade e custo (observação, 2026-12-13)
+
+Do operador, depois da [N3](../guias/agua.md#vegetação-da-beira-n3) (no
+aparelho; avaliação geral, não ao pé da letra):
+
+- A **ciperácea não se distingue da grama**: precisa de cores bem diferentes
+  do capim.
+- **Mais junco**, junto da ciperácea e na água perto dela: vegetação mais alta
+  e fina que a grama comum, com a mesma função de **preencher** as margens.
+- Nas **margens do rio, mesmo com pouca correnteza**, a borda pode ter essa
+  vegetação (a N3 deixou só a grama comum em trechos de rio e córrego).
+- Junco e taboa estão interessantes, mas **ralos dentro d'água**: o junco vive
+  em molhos e grupos densos que fecham a área, quase um gramado; poucas taboas
+  e muito mais juncos.
+- **Desempenho**: o jogo ficou pesado. Rever se as plantas precisam ser
+  objetos 3D: cartões (billboards) como os da grama devem sair muito mais
+  baratos; ver se algo na forma feita desperdiça desempenho.
+
+Medido na N3 (janela 5×5 do `--lobo 131,190`): ~400 touceiras de 54–221
+triângulos (junco ~190, ciperácea ~210), +54 mil triângulos na flora (+7%) e
++55 grupos de instância (um `InstancedMesh` por malha por chunk, material do
+sub-bosque com vento e dupla face). A grama da mesma janela tem ~127 mil
+cartões (4 triângulos) e ~76 mil fios. Um cartão cruzado de junco custaria ~4–8
+triângulos contra ~190 da malha: a densidade pedida só cabe por esse caminho.
+
+Virou a etapa N3b do [roadmap](../ROADMAP.md#margens-naturais-agora).
