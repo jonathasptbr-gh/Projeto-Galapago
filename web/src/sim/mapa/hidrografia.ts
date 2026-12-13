@@ -1140,6 +1140,12 @@ export interface MargemViva {
    * raízes e começam as camadas de terra); só vale onde há `barranco`.
    */
   topoParede: number;
+  /**
+   * R2: distância (u) ao longo do rio mais perto, da nascente até o ponto:
+   * a coordenada contínua ao longo da margem (as raízes da parede correm
+   * nela sem quebrar de um triângulo ao outro).
+   */
+  aoLongo: number;
 }
 
 /** Até onde a nascente decora o chão em volta (musgo), a partir do centro do olho. */
@@ -1178,7 +1184,7 @@ function curvaDoLado(r: Rio, s: number, lado: number): number {
 
 /** Margem viva no ponto `(x, z)` (ver `MargemViva`). */
 export function margemVivaEm(x: number, z: number, semente: number, base: BaseRelevo): MargemViva {
-  let curva = 0, nascente = 0, barranco = 0, gramado = 0, cascalho = 0, topoParede = 0;
+  let curva = 0, nascente = 0, barranco = 0, gramado = 0, cascalho = 0, topoParede = 0, aoLongo = 0;
   let melhor = -Infinity;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
     // O lago (água parada, margem de enseada) não tem lado de curva.
@@ -1203,10 +1209,12 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
         // `chaoCortado`), a partir da faixa rasa logo abaixo do nível.
         const raso = p.nivel - 0.03;
         topoParede = raso + Math.max(0, original - raso) * (1 - barranco * (1 - receita.parede));
+        // A linha fina tem pontos a cada 0,5 u.
+        aoLongo = p.s * (rr.fino.length / 2 - 1) * 0.5;
       }
     }
   }
-  return { curva, nascente, barranco, gramado, cascalho, topoParede };
+  return { curva, nascente, barranco, gramado, cascalho, topoParede, aoLongo };
 }
 
 /** Alcance da margem viva além da beira (u): o chão do desenho só lê até 2 u. */

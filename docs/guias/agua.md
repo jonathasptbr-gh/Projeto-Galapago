@@ -931,11 +931,16 @@ Segunda etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-p
     suave do vértice achata perto do topo), faixas paralelas ao topo pela
     profundidade abaixo dele: húmus escuro nos primeiros ~0,25 u, depois
     argila ocre, terra avermelhada e areia, onduladas; raízes claras penduradas
-    a cada ~0,3 u (metade delas), afinando até 0,45–1,35 u, com sombra em volta.
-- **Atributos:** `vivaDoCampo` passa a 5 canais (`CANAIS_VIVA`): curva,
-  nascente, gramado, cascalho (o `margemViva`, agora `vec4`) e a profundidade
-  abaixo do topo da parede (`MargemViva.topoParede` − chão; o `margemCorte`),
-  num só buffer intercalado.
+    a cada ~0,45 u (metade delas), afinando até 0,45–1,35 u, com sombra em
+    volta. As raízes correm na distância ao longo do rio (contínua na margem;
+    projetar a posição de mundo na direção da parede, que muda de um triângulo
+    ao outro, as quebrava e serrilhava — ajuste do operador), com a borda
+    suavizada por `fwidth`; de longe, finas demais, somem.
+- **Atributos:** `vivaDoCampo` passa a 6 canais (`CANAIS_VIVA`): curva,
+  nascente, gramado, cascalho (o `margemViva`, agora `vec4`) e, no barranco,
+  a profundidade abaixo do topo da parede (`MargemViva.topoParede` − chão) e a
+  distância ao longo do rio (`aoLongo`) — o `margemParede`, `vec2` —, num só
+  buffer intercalado.
 
 Testes: `margem_r2.test.ts` (banco só na curva de dentro, fora do barranco e
 do gramado; banco largo e baixo com a beira rente; paredes variadas; seixos

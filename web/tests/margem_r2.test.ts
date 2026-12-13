@@ -149,7 +149,9 @@ describe('R2 — canais da margem viva no chão', () => {
       return m;
     };
     expect(maior(canais(banco!), 3)).toBeGreaterThan(0.5);
-    // O corte do barranco: do topo (0) ao pé (a altura da margem).
+    // O corte do barranco: do topo (0) ao pé (a altura da margem); e a
+    // distância ao longo do rio, que as raízes seguem.
     expect(maior(canais(barranco!), 4)).toBeGreaterThan(0.6);
+    expect(maior(canais(barranco!), 5)).toBeGreaterThan(1);
   });
 });

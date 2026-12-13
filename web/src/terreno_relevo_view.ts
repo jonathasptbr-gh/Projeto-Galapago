@@ -159,12 +159,13 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   if (margem) for (let i = 0; i < total; i++) beira[i] = Math.min(2, Math.max(0, 1 + margem[i] / MARGEM_MAX));
   geo.setAttribute('beiraAgua', new THREE.BufferAttribute(beira, 1));
   // Margem viva (A8b): lado da curva (praia/barranco), nascente, gramado (R1)
-  // e cascalho (R2) num vec4; o corte do barranco (R2) num float à parte —
-  // o mesmo buffer intercalado, sem cópia.
+  // e cascalho (R2) num vec4; a parede do barranco (R2: profundidade abaixo
+  // do topo e distância ao longo do rio) num vec2 — o mesmo buffer
+  // intercalado, sem cópia.
   const viva = margem ? vivaDoChunk(c) : null;
   const intercalado = new THREE.InterleavedBuffer(viva ?? new Float32Array(total * CANAIS_VIVA), CANAIS_VIVA);
   geo.setAttribute('margemViva', new THREE.InterleavedBufferAttribute(intercalado, 4, 0));
-  geo.setAttribute('margemCorte', new THREE.InterleavedBufferAttribute(intercalado, 1, 4));
+  geo.setAttribute('margemParede', new THREE.InterleavedBufferAttribute(intercalado, 2, 4));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
@@ -188,11 +189,12 @@ export function malhaTerrenoRelevo(c: ChunkRelevo, material: THREE.Material): TH
 const VERTICE_DECL = `attribute vec4 pesosBioma;
 attribute float beiraAgua;
 attribute vec4 margemViva;
-attribute float margemCorte;
+attribute vec2 margemParede;
 varying vec4 vPesosBioma;
 varying float vBeiraAgua;
 varying vec4 vMargemViva;
 varying float vMargemCorte;
+varying float vMargemLongo;
 varying float vChaoY;
 `;
 
@@ -200,7 +202,8 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       vPesosBioma = pesosBioma;
       vBeiraAgua = beiraAgua;
       vMargemViva = margemViva;
-      vMargemCorte = margemCorte;
+      vMargemCorte = margemParede.x;
+      vMargemLongo = margemParede.y;
       vChaoY = (modelMatrix * vec4(transformed, 1.0)).y;
 `;
 
@@ -224,6 +227,7 @@ varying vec4 vPesosBioma;
 varying float vBeiraAgua;
 varying vec4 vMargemViva;
 varying float vMargemCorte;
+varying float vMargemLongo;
 varying float vChaoY;
 `;
 
@@ -325,31 +329,35 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         vec3 nParede = normalize(cross(dFdx(pParede), dFdy(pParede)));
         float parede = (1.0 - smoothstep(0.55, 0.85, abs(nParede.y))) * barranco * naBeira *
           smoothstep(0.0, 0.03, vMargemCorte);
-        // Fora do if: a amostra de textura com derivadas implícitas não fica
-        // em fluxo divergente.
+        // Fora do if: amostras de textura e derivadas de tela (fwidth) não
+        // ficam em fluxo divergente.
         float ondulaParede = texture2D(tDetalhe, vChaoXZ * 0.21).r;
+        float k = vMargemCorte + (rb1 - 0.5) * 0.12 + (ondulaParede - 0.5) * 0.1;
+        // Raízes: correm na distância ao longo do rio (vMargemLongo, contínua
+        // na margem inteira). Projetar a posição de mundo numa direção que
+        // muda de um triângulo ao outro quebrava e serrilhava os fios.
+        float fio = vMargemLongo * 2.2 + sin(k * 6.0 + vMargemLongo * 1.1) * 0.12;
+        float aaFio = fwidth(fio) + 1e-4;
         if (parede > 0.001) {
-          float ondula = (rb1 - 0.5) * 0.12 + (ondulaParede - 0.5) * 0.1;
-          float k = vMargemCorte + ondula;
           float faixa = max(0.0, k - 0.24) / 0.26;
           float qual = mod(floor(faixa), 3.0);
           vec3 corCamada = qual < 0.5 ? uCamadas[0] : qual < 1.5 ? uCamadas[1] : uCamadas[2];
           corCamada *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.08, fract(faixa)));
           corCamada = mix(uHumus, corCamada, smoothstep(0.18, 0.27, k));
           corCamada *= (0.82 + 0.3 * rb2) * luzBioma;
-          // Raízes: fios claros quase verticais (a cada ~0,3 u, metade deles),
-          // grossos no topo e afinando até o comprimento de cada um, com a
-          // sombra escura em volta — leem sobre o húmus e sobre as camadas.
-          vec2 tang = normalize(vec2(-nParede.z, nParede.x) + vec2(1e-4, 0.0));
-          float ao = dot(vChaoXZ, tang);
-          float fio = ao * 3.3 + sin(k * 9.0 + ao * 1.7) * 0.18;
+          // Fios claros a cada ~0,45 u (metade deles), grossos no topo e
+          // afinando até o comprimento de cada um (0,45–1,35 u), com a sombra
+          // em volta; a borda é suavizada pelo fwidth e o fio some quando
+          // ficaria mais fino que uns pixels (de longe, sem serrilhado).
           float qual2 = fract(sin(floor(fio) * 12.9898) * 43758.5453);
           float comprimento = 0.45 + 0.9 * qual2;
-          float grossura = 0.22 * sqrt(max(0.0, 1.0 - k / comprimento)) * step(0.4, qual2) * step(0.01, k);
+          float grossura = 0.2 * sqrt(max(0.0, 1.0 - k / comprimento)) * step(0.4, qual2) * step(0.01, k);
           float lado = abs(fract(fio) - 0.5);
-          float raiz = (1.0 - smoothstep(grossura * 0.55, grossura + 1e-4, lado)) * step(1e-3, grossura);
-          float sombraRaiz = (1.0 - smoothstep(grossura, grossura * 1.7 + 1e-4, lado)) * (1.0 - raiz) * step(1e-3, grossura);
-          corCamada *= 1.0 - 0.45 * sombraRaiz;
+          float aa = aaFio * 0.75;
+          float visivel = (1.0 - smoothstep(0.25, 0.5, aaFio)) * step(1e-3, grossura);
+          float raiz = (1.0 - smoothstep(grossura - aa, grossura + aa, lado)) * visivel;
+          float sombraRaiz = (1.0 - smoothstep(grossura * 1.6 - aa, grossura * 1.6 + aa, lado)) * (1.0 - raiz) * visivel;
+          corCamada *= 1.0 - 0.4 * sombraRaiz;
           corCamada = mix(corCamada, uRaiz * (0.8 + 0.4 * qual2) * luzBioma, raiz * 0.95);
           corBarranco = mix(corBarranco, corCamada, parede);
         }

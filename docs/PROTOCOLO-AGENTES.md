@@ -126,6 +126,10 @@ git, não escreve nada e imprime um veredito com o motivo. Limites:
   (ferramenta ausente ou limite de linhagem), o prompt preenchido vai
   **por escrito na própria resposta**, num bloco de código para copiar: o
   arquivo na nuvem fica no container desta sessão e a sessão nova não o
-  lê (operador, 2026-12-13). Onde não houver essas ferramentas (proot, celular),
+  lê (operador, 2026-12-13). Com a sessão nova aberta normalmente, o
+  relatório **não** cita nem mostra o prompt; só quando a cadeia de sessões
+  abertas pelo agente bate o limite (8 em sequência) o agente avisa o
+  operador e entrega o prompt para ele seguir à mão (operador, 2026-12-13).
+  Onde não houver essas ferramentas (proot, celular),
   terminar o relatório com **um bloco de código de uma linha** para o operador
   colar numa conversa nova: `Leia <caminho do arquivo> e execute-o.`
