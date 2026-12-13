@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SEMENTE_MUNDO } from '../src/sim/mapa/campo';
 import { baciaEm } from '../src/sim/mapa/bacia';
 import { chunkDeCelula, gerarChunk } from '../src/sim/mapa/chunk';
-import { descreverBacia } from '../src/sim/mapa/hidrografia';
+import { barraDoLago, descreverBacia } from '../src/sim/mapa/hidrografia';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { aguaFixaEm, aguaPodeTocarArea, alturaProcedural, baseJogo, hidroDoRelevo } from '../src/sim/mapa/relevo';
@@ -81,6 +81,8 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
             (r.afluente && i > r.niveis.length - 5);
           if (i && !chegada) expect(r.niveis[i], `nível no ponto ${i}`).toBeLessThanOrEqual(
             Math.max(r.niveis[i - 1], baseJogo(x, z, S) - 0.1) + 1e-8);
+          // N4: a barra de foz, na ponta do delta, é terra no eixo do rio.
+          if (barraDoLago(b, x, z) > -0.3) continue;
           const agua = aguaFixaEm(x, z);
           expect(agua, `trecho molhado ${gx},${gz}:${i}`).not.toBeNull();
           expect(alturaProcedural(x, z, S, 'jogo')).toBeLessThan(agua!.nivel);
@@ -209,7 +211,8 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
         }
         // Largura: cresce sempre (nada constante) e abre em boca antes da margem.
         for (let i = 1; i <= n; i++) expect(r.raios[i], `${nome} raio ${i}`).toBeGreaterThan(r.raios[i - 1]);
-        if (k > 6) expect(r.raios[k] - r.raios[k - 6], `${nome} boca`).toBeGreaterThan(r.afluente ? 0.5 : 1);
+        // N4: no lago a boca abre de leve (era > 1, a trombeta): o delta faz a foz.
+        if (k > 6) expect(r.raios[k] - r.raios[k - 6], `${nome} boca`).toBeGreaterThan(r.afluente ? 0.5 : 0.4);
         // O meandro não morre na boca: a linha ainda vira nos 6 pontos antes da margem.
         if (!r.afluente) {
           let soma = 0;

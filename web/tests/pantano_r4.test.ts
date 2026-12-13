@@ -13,13 +13,19 @@ import type { EstadoClima } from '../src/sim/clima';
 const BACIAS: Array<[number, number, number]> = [];
 for (const s of [42, 7]) for (let gz = -2; gz <= 2; gz++) for (let gx = -2; gx <= 2; gx++) BACIAS.push([s, gx, gz]);
 
-/** Fração da volta do lago, a 3 u da beira, com banhado > 0,3. */
+/**
+ * Fração da volta do lago, a 3 u da beira, com banhado > 0,3. N4: a beira
+ * segue o relevo (braços e pontas), então cada raio anda do centro até o
+ * contorno ficar 3 u fora (era o círculo de raio + 3).
+ */
 function voltaComBanhado(s: number, gx: number, gz: number): number {
   const b = descreverBacia(gx, gz, s, baseJogo);
   let n = 0;
   for (let i = 0; i < 72; i++) {
     const a = (i / 72) * Math.PI * 2;
-    const x = b.lagoX + (b.raioLago + 3) * Math.cos(a), z = b.lagoZ + (b.raioLago + 3) * Math.sin(a);
+    let r = b.raioLago * 0.5;
+    while (r < b.raioLago * 2.2 && aguaEm(b.lagoX + r * Math.cos(a), b.lagoZ + r * Math.sin(a), s, baseJogo).borda > -3) r += 0.25;
+    const x = b.lagoX + r * Math.cos(a), z = b.lagoZ + r * Math.sin(a);
     if (hidroEm(x, z, s, baseJogo).banhado > 0.3) n++;
   }
   return n / 72;

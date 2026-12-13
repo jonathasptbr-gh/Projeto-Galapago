@@ -119,6 +119,15 @@ export interface Bacia {
   /** O terminal é pântano: lago pequeno cercado de banhado (`RAIO_PANTANO`). */
   pantano: boolean;
   rios: Rio[];
+  /**
+   * N4: o relevo em volta do lago numa grade polar (anel `k` a cada
+   * `PASSO_PERFIL` do raio, até 2 raios; `SETORES_PERFIL` setores): a média
+   * do anel menos a altura ali — > 0 num vale, < 0 num espigão. É o relevo
+   * em escala de lago (sem o ruído miúdo), lido por `anomaliaDoLago`.
+   */
+  anomalia: Float64Array;
+  /** N4: o delta de cada rio que deságua no lago. */
+  deltas: DeltaFoz[];
   /** Caixa de tudo que a bacia altera (lago, rios, vale, banhado). */
   caixa: [number, number, number, number];
 }
@@ -166,7 +175,8 @@ const RAMPA_CONFLUENCIA = 8;
  */
 const IRREGULAR_RIO = 0.5;
 const IRREGULAR_FIRME = 0.15;
-const IRREGULAR_LAGO = 0.18;
+/** N4: no lago o ruído só faz as enseadas miúdas; a forma vem do relevo (`contornoDoLago`). Era 0,18. */
+const IRREGULAR_LAGO = 0.06;
 /** N2: amplitude (u) da onda curta da margem (~3 u) no trecho mais calmo. */
 const ONDA_CURTA = 0.2;
 /** Meia largura mínima a que o ruído estreita a lâmina (u). */
@@ -191,7 +201,8 @@ const MARGEM_LAGO = 0.93;
  * máxima (2·alarga/transição na lâmina) fica abaixo de 1: a margem abre em
  * trombeta côncava, não em bolha. Afluente: boca menor no rio principal.
  */
-const FOZ_ALARGA = 1.1;
+/** N4: a boca no lago só abre de leve (era 1,1, a "trombeta"): quem a desenha é o delta (`DeltaFoz`). */
+const FOZ_ALARGA = 0.35;
 const FOZ_TRANSICAO = 10;
 /**
  * O meandro chega à foz com esta fração da amplitude: curvas mais abertas que
@@ -590,6 +601,21 @@ export function descreverBacia(gx: number, gz: number, semente: number, base: Ba
     aro = Math.min(aro, base(lx + (raioLago - 0.2) * Math.cos(a), lz + (raioLago - 0.2) * Math.sin(a), semente));
   }
   const nivelLago = Math.max(NIVEL_MIN_LAGO, Math.min(fundo + 0.08, aro - 0.025));
+  // N4: o relevo em volta do lago, anel a anel, menos a média do anel.
+  const anomalia = new Float64Array((ANEIS_PERFIL + 1) * SETORES_PERFIL);
+  for (let k = 0; k <= ANEIS_PERFIL; k++) {
+    const rk = k * PASSO_PERFIL * raioLago;
+    let soma = 0;
+    for (let i = 0; i < SETORES_PERFIL; i++) {
+      const a = (i * Math.PI * 2) / SETORES_PERFIL;
+      const h = base(lx + rk * Math.cos(a), lz + rk * Math.sin(a), semente);
+      anomalia[k * SETORES_PERFIL + i] = h;
+      soma += h;
+    }
+    for (let i = 0; i < SETORES_PERFIL; i++) {
+      anomalia[k * SETORES_PERFIL + i] = soma / SETORES_PERFIL - anomalia[k * SETORES_PERFIL + i];
+    }
+  }
 
   // Rio principal: o raio mais comprido, da serra até o lago. Afluentes: 1 a 3
   // outros raios compridos, separados do principal e entre si, que desembocam
@@ -632,8 +658,9 @@ export function descreverBacia(gx: number, gz: number, semente: number, base: Ba
     }
   }
 
-  // R4: o banhado (e as poças dele) vai além do lago, em todo lago.
-  const alcanceLago = pantano ? BANHADO_PANTANO + 2 : raioLago * (1 + IRREGULAR_LAGO) + BANHADO_LAGO + 2;
+  // R4: o banhado (e as poças dele) vai além do lago, em todo lago. N4: o
+  // contorno pelo relevo leva a beira até `RELEVO_LAGO` do raio.
+  const alcanceLago = Math.max(pantano ? BANHADO_PANTANO + 2 : 0, raioLago * RELEVO_LAGO + BANHADO_LAGO + 2);
   const caixa: [number, number, number, number] = [lx - alcanceLago, lz - alcanceLago, lx + alcanceLago, lz + alcanceLago];
   for (const r of rios) {
     caixa[0] = Math.min(caixa[0], r.caixa[0]);
@@ -642,7 +669,16 @@ export function descreverBacia(gx: number, gz: number, semente: number, base: Ba
     caixa[3] = Math.max(caixa[3], r.caixa[3]);
   }
   for (const r of rios) r.terminal = { x: lx, z: lz, raio: raioLago, pantano };
-  const bacia: Bacia = { gx, gz, lagoX: lx, lagoZ: lz, raioLago, nivelLago, pantano, rios, caixa };
+  const bacia: Bacia = { gx, gz, lagoX: lx, lagoZ: lz, raioLago, nivelLago, pantano, rios, anomalia, deltas: [], caixa };
+  // N4: o delta de cada rio que chega ao lago, onde a linha cruza a beira
+  // pelo relevo (sem delta nenhum ainda). O terminal-pântano (lago de 5 u no
+  // meio do banhado) não tem: o rio se perde no brejo, e 2–4 lóbulos num lago
+  // desse tamanho o fechavam em gargalos.
+  for (const r of rios) {
+    if (r.afluente || pantano) continue;
+    const d = deltaDoRio(r, bacia, semente);
+    if (d) bacia.deltas.push(d);
+  }
   if (cache.size > 256) cache.clear();
   cache.set(chave, bacia);
   return bacia;
@@ -1437,21 +1473,33 @@ export function aguaEm(
   const oDireita = bacias.length ? ondaDaMargem(x, z, semente, 0) : 0;
   const oEsquerda = bacias.length ? ondaDaMargem(x, z, semente, 1) : 0;
   const oCurta = bacias.length ? ondaCurta(x, z, semente) : 0;
-  const fLago = 1 + IRREGULAR_LAGO * oDireita;
   // N2: o rio mais perto, para o perfil de velocidade na seção.
   let pertoRio: Rio | null = null, pertoFator = 1, pertoTalvegue = 0;
+  // N4: o relevo depois do lago (o delta e a soleira aterram) é o que os rios
+  // cortam; a barra de foz mais perto e o nível do lago dela.
+  let solo = original, barra = -Infinity, nivelBarra = 0;
   for (const b of bacias) {
     const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
     if (b.pantano) turvo = Math.max(turvo, turbidezPantano(r, b.raioLago));
-    const raioLago = b.raioLago * fLago;
-    borda = maxSuave(borda, raioLago * MARGEM_LAGO - r, UNIAO);
-    if (r < raioLago) {
-      // Fundo plano até 60% do raio; depois sobe suave até a margem.
-      const q = r / raioLago;
-      const k = q <= 0.6 ? 1 : sino((q - 0.6) / 0.4);
-      chao = Math.min(chao, original - Math.max(0, original - Math.max(LEITO_MIN, b.nivelLago - PROF_LAGO)) * k);
-      if (r < raioLago * MARGEM_LAGO && chao < b.nivelLago - 0.008) {
+    // N4: a beira pelo relevo, com o delta; o fundo e a margem pelo contorno.
+    const cLago = contornoDoLago(b, x, z, semente);
+    borda = maxSuave(borda, cLago, UNIAO);
+    if (r < b.raioLago * (RELEVO_LAGO + 0.6)) {
+      const g = chaoDoLago(b, x, z, cLago, original, semente, base);
+      if (g < chao) chao = g;
+      else if (cLago <= 0 && g > original) {
+        // Terra fora da água nunca abaixo do nível: a baixada rente ao lago e
+        // o delta são aterrados até a soleira (o rio corta depois).
+        chao = Math.max(chao, g);
+        solo = Math.max(solo, g);
+      }
+      if (cLago > 0 && chao < b.nivelLago - 0.008) {
         agua = { nivel: b.nivelLago, direcao: { x: 0, y: 0 }, declive: 0, tipo: 'lago' };
+      }
+      const bb = barraDoLago(b, x, z);
+      if (bb > barra) {
+        barra = bb;
+        nivelBarra = b.nivelLago;
       }
     }
     for (const rr of b.rios) {
@@ -1462,7 +1510,10 @@ export function aguaEm(
       const raio0 = raioRio(rr, p.s);
       const t = Math.min(1, Math.max(0, p.lado + 0.5));
       const fRio = fatorDoRio(rr, p.s, oDireita + (oEsquerda - oDireita) * t * t * (3 - 2 * t), oCurta);
-      const fator = Math.max(fRio, Math.min(1, MEIA_LAMINA_MIN / (raio0 * AGUA_NO_RAIO)));
+      // N4: dentro do delta o canal estreita (distributário mais fino que o
+      // tronco): o lóbulo de terra fica à vista dos dois lados.
+      const estreito = rr.afluente ? 1 : estreitoNoDelta(rr, b, p.s);
+      const fator = Math.max(fRio * estreito, Math.min(1, MEIA_LAMINA_MIN / (raio0 * AGUA_NO_RAIO)));
       const raio = raio0 * fator;
       let contorno = raio * AGUA_NO_RAIO - p.distancia;
       // A8b: o olho d'água da nascente, unido ao fio pelo mesmo máximo suave.
@@ -1489,14 +1540,14 @@ export function aguaEm(
       }
       let leito = Math.max(LEITO_MIN, p.nivel - profundidade(p.s, rr.fundo1));
       if (rr.afluente) leito = leitoNaConfluencia(b.rios[0], x, z, leito, p.nivel);
-      chao = Math.min(chao, chaoCortado(rr, original, p, leito, fator, receita));
+      chao = Math.min(chao, chaoCortado(rr, solo, p, leito, fator, receita));
       poca = Math.max(poca, receita.poca);
     }
     // R4: as poças do banhado entram no contorno do lago (dedos rente a ele,
     // soltas mais longe) e afundam o chão até `FUNDO_POCA` sob o nível dele.
     const pl = pocaDoLago(b, x, z, semente, base);
     if (pl > -1.2) {
-      const contornoLago = maxSuave(raioLago * MARGEM_LAGO - r, pl, UNIAO_POCA_LAGO);
+      const contornoLago = maxSuave(cLago, pl, UNIAO_POCA_LAGO);
       // Só a poça entra na borda: o contorno do lago já está nela, e somá-lo
       // de novo pelo máximo suave inchava a margem 0,3 u.
       borda = maxSuave(borda, pl, UNIAO_POCA_LAGO);
@@ -1522,6 +1573,20 @@ export function aguaEm(
     rio = { nivel, direcao: { x: perto.dx, y: perto.dz }, declive, tipo: 'rio' };
     if (pertoRio) rio.corrente = correnteNaSecao(pertoRio, perto, pertoFator, pertoTalvegue) * rampa(-0.6, 0, rioPerto);
     if (rioPerto < 0) rio.poca = 1 - rampa(-0.6, 0, rioPerto);
+  }
+  // N4: a barra de foz na ponta do delta é terra baixa dentro da água (do
+  // lago e do canal): tira a lâmina dali e ergue o fundo em volta num baixio
+  // que desce `BAIXIO_BARRA` por u, até encontrar o fundo.
+  if (barra > -Infinity) borda = minSuave(borda, -barra, 0.3);
+  if (barra > -1.5) {
+    const alvo = barra >= 0
+      ? nivelBarra - 0.02 + 0.07 * rampa(0, 0.5, barra)
+      : nivelBarra - 0.02 + barra * BAIXIO_BARRA;
+    chao = Math.max(chao, alvo);
+    if (borda <= 0) {
+      agua = null;
+      rio = null;
+    }
   }
   const fixa = agua ?? rio;
   if (fixa && turvo > 0) fixa.turvo = turvo;
@@ -1648,8 +1713,9 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
   let nivel = Number.NaN, banhado = 0;
   let melhor = -Infinity;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
-    // O lago (água parada, margem de enseada) não tem lado de curva.
-    const lago = b.raioLago * MARGEM_LAGO - Math.hypot(x - b.lagoX, z - b.lagoZ);
+    // O lago (água parada, margem de enseada) não tem lado de curva. N4: a
+    // beira dele é a do relevo, com o delta.
+    const lago = contornoDoLago(b, x, z, semente);
     if (lago > melhor) {
       melhor = lago; curva = 0; barranco = 0; gramado = 0; cascalho = 0; topoParede = 0; varzea = 0;
       nivel = b.nivelLago;
@@ -1911,6 +1977,267 @@ export function turbidezPantano(r: number, raioLago: number): number {
   return 1 - q * q * (3 - 2 * q);
 }
 
+// --- lago pelo relevo e delta na foz (N4, 2026-12-13) -------------------------
+
+/** N4: grade polar do relevo em volta do lago (`Bacia.anomalia`): anéis a cada `PASSO_PERFIL` do raio e setores. */
+const ANEIS_PERFIL = 16;
+const PASSO_PERFIL = 0.125;
+const SETORES_PERFIL = 32;
+/**
+ * N4: a beira anda até ±`DESLOCA_LAGO` do raio pelo relevo: o quanto o chão
+ * em volta está abaixo (vale) ou acima (espigão) da tendência da tigela
+ * naquele anel, saturado em `ANOM_LAGO` u de altura. É a curva de nível do
+ * terreno com o desvio radial exagerado: a tigela do relevo é mansa (~0,035
+ * por u) e a curva de nível crua só se afastaria ~1,5 u do círculo.
+ */
+const DESLOCA_LAGO = 0.35;
+/** N4: no terminal-pântano (lago de 5 u, o banhado em volta é que faz a forma) o relevo mexe pouco na beira. */
+const DESLOCA_PANTANO = 0.12;
+const ANOM_LAGO = 0.07;
+/** N4: passo (u) do gradiente que devolve o contorno pelo relevo à escala de distância. */
+const H_GRADIENTE = 0.5;
+/** N4: o relevo só molda a beira até esta fração do raio (some entre 1,35 e 1,8). */
+const RELEVO_LAGO = 1.8;
+/** N4: fundo junto à linha d'água do lago (u sob o nível) e subida da margem fora dela (u por u). */
+const LABIO_LAGO = 0.06;
+const TALUDE_LAGO = 0.5;
+/**
+ * N4: o raso da beira (u de largura até o fundo cheio) vai de `RASO_LAGO[0]`
+ * no lado íngreme a `RASO_LAGO[1]` no lado manso, pelo declive do chão logo
+ * além da beira (`DECLIVE_LAGO`, u por u).
+ */
+const RASO_LAGO: readonly [number, number] = [1.2, 5.5];
+const DECLIVE_LAGO: readonly [number, number] = [0.04, 0.2];
+/** N4: a terra fora do lago nunca fica abaixo do nível + isto (u): sem cova seca rente à água. */
+const SOLEIRA_LAGO = 0.03;
+/** N4: o delta sobe até isto (u) acima da soleira no miolo dele (chão de aluvião, baixo). */
+const COROA_DELTA = 0.06;
+/** N4: arredondamento (u) da união do delta com a beira (lóbulo que nasce da margem, sem quina). */
+const UNIAO_DELTA = 2;
+/** N4: amplitude dos três lóbulos da frente do delta (fração do raio do lóbulo). */
+const LOBOS_DELTA = 0.12;
+const S_DELTA = 61603;
+/** N4: o baixio em volta da barra de foz desce isto (u) por u até o fundo. */
+const BAIXIO_BARRA = 0.25;
+
+/**
+ * N4: o delta de um rio no lago. A partir da boca (`x`, `z`: onde a linha do
+ * rio cruza a beira pelo relevo), um lóbulo de terra baixa avança `comp` u no
+ * lago na direção `ux`, `uz`, com `larg` u de meia largura; o canal do rio o
+ * atravessa e, na ponta, uma barra de foz (ilhota de areia) divide a saída em
+ * duas. Só onde o rio tem `meia` (meia largura da lâmina na boca) que chegue.
+ */
+export interface DeltaFoz {
+  rio: Rio;
+  x: number;
+  z: number;
+  ux: number;
+  uz: number;
+  comp: number;
+  larg: number;
+  meia: number;
+  /** Fase dos lóbulos da frente (0..2π). */
+  fase: number;
+  /** Tem barra de foz: rio com `meia` ≥ 0,9 e espaço antes do centro do lago. */
+  barra: boolean;
+  /** Índice do ponto do rio logo depois da boca. */
+  i: number;
+}
+
+/** Catmull-Rom entre `b` e `c` (vizinhos `a` e `d`) em `t` ∈ [0, 1]. */
+function catmull(a: number, b: number, c: number, d: number, t: number): number {
+  return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+}
+
+/**
+ * N4: o relevo do lago `b` em `(x, z)` relativo ao anel (> 0 vale, < 0
+ * espigão), da grade polar por Catmull-Rom nos dois eixos: liso, sem quina
+ * nas linhas da grade.
+ */
+function anomaliaDoLago(b: Bacia, x: number, z: number): number {
+  const q = Math.hypot(x - b.lagoX, z - b.lagoZ) / b.raioLago;
+  const t = Math.min(ANEIS_PERFIL, q / PASSO_PERFIL);
+  const k = Math.min(ANEIS_PERFIL - 1, Math.floor(t));
+  const ang = Math.atan2(z - b.lagoZ, x - b.lagoX) / (Math.PI * 2) * SETORES_PERFIL;
+  const s = Math.floor(ang);
+  const u = ang - s;
+  const anel = (kk: number): number => {
+    const o = Math.min(ANEIS_PERFIL, Math.max(0, kk)) * SETORES_PERFIL;
+    const v = (j: number): number => b.anomalia[o + (((s + j) % SETORES_PERFIL) + SETORES_PERFIL) % SETORES_PERFIL];
+    return catmull(v(-1), v(0), v(1), v(2), u);
+  };
+  return catmull(anel(k - 1), anel(k), anel(k + 1), anel(k + 2), t - k);
+}
+
+/** Mínimo suave polinomial (o espelho de `maxSuave`). */
+function minSuave(a: number, b: number, k: number): number {
+  return -maxSuave(-a, -b, k);
+}
+
+/**
+ * N4: campo do lóbulo do delta `d` em `(x, z)`, em u: > 0 dentro (terra do
+ * delta), ~distância à borda perto dela. Elipse de `comp` × `larg` com o
+ * centro na boca (metade de trás cai na terra da margem) e três ondas na
+ * frente (os lóbulos de deposição).
+ */
+function campoDelta(d: DeltaFoz, x: number, z: number): number {
+  const dx = x - d.x, dz = z - d.z;
+  const a = (dx * d.ux + dz * d.uz) / d.comp;
+  const l = (-dx * d.uz + dz * d.ux) / d.larg;
+  const rho = Math.hypot(a, l);
+  const lobo = 1 + LOBOS_DELTA * Math.cos(3 * Math.atan2(l, a) + d.fase);
+  return Math.min(d.comp, d.larg) * (lobo - rho);
+}
+
+/**
+ * N4: a barra de foz na ponta do delta `d`: > 0 dentro da ilhota (u, ~
+ * distância à borda). Uma elipse deitada no eixo do rio, ~meia largura além
+ * da ponta do lóbulo, que divide a saída do canal em duas.
+ */
+function campoBarra(d: DeltaFoz, x: number, z: number): number {
+  if (!d.barra) return -Infinity;
+  const ponta = d.comp * (1 + LOBOS_DELTA * Math.cos(d.fase));
+  const cx = d.x + d.ux * (ponta + 1.3 * d.meia), cz = d.z + d.uz * (ponta + 1.3 * d.meia);
+  const dx = x - cx, dz = z - cz;
+  const ca = 0.9 * d.meia, cl = 0.6 * d.meia;
+  const a = (dx * d.ux + dz * d.uz) / ca;
+  const l = (-dx * d.uz + dz * d.ux) / cl;
+  return cl * (1 - Math.hypot(a, l));
+}
+
+/**
+ * N4 (lago pelo relevo): contorno do lago `b` em `(x, z)` — distância com
+ * sinal (u, > 0 na água) até a beira. A beira é a curva de nível do terreno
+ * na volta da tigela: onde o chão original (`original`) fica abaixo da média
+ * do anel (um vale que chega) ela avança num braço; onde fica acima (um
+ * espigão) ela recua numa ponta. O desvio vai até ±`DESLOCA_LAGO` do raio e
+ * some além de 1,35–1,8 raio (lá o contorno é o círculo). O ruído antigo
+ * (±`IRREGULAR_LAGO`) só faz as enseadas miúdas, e o delta de cada foz
+ * (`campoDelta`) entra como terra que avança no lago. Era um disco de ±18%.
+ */
+function contornoDoLago(b: Bacia, x: number, z: number, semente: number, comDelta = true): number {
+  const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
+  const q = r / b.raioLago;
+  let c = b.raioLago * (MARGEM_LAGO + IRREGULAR_LAGO * ondaDaMargem(x, z, semente, 0)) - r;
+  const w = 1 - rampa(1.35, RELEVO_LAGO, q);
+  if (w > 0) {
+    // O desvio pelo relevo é íngreme no campo (~50 u de beira por u de
+    // altura): dividido pelo gradiente (medido a `H_GRADIENTE`), o contorno
+    // volta a ser ~distância, e as uniões suaves (rio, delta) arredondam na
+    // escala certa em vez de fazer quina.
+    const desvio = (px: number, pz: number): number => {
+      const pr = Math.hypot(px - b.lagoX, pz - b.lagoZ);
+      return -pr + (1 - rampa(1.35, RELEVO_LAGO, pr / b.raioLago)) * (b.pantano ? DESLOCA_PANTANO : DESLOCA_LAGO) * b.raioLago *
+        Math.tanh(anomaliaDoLago(b, px, pz) / ANOM_LAGO);
+    };
+    const d0 = desvio(x, z);
+    const gx = (desvio(x + H_GRADIENTE, z) - d0) / H_GRADIENTE;
+    const gz = (desvio(x, z + H_GRADIENTE) - d0) / H_GRADIENTE;
+    c = (c + r + d0) / Math.max(1, Math.hypot(gx, gz));
+  }
+  if (comDelta) for (const d of b.deltas) c = minSuave(c, -campoDelta(d, x, z), UNIAO_DELTA);
+  return c;
+}
+
+/**
+ * N4: chão do lago `b` em `(x, z)` pelo contorno `c` (já com o delta). Na
+ * água, o fundo desce de `LABIO_LAGO` na beira ao fundo cheio ao longo do
+ * raso, que é largo no lado manso (chão quase plano além da beira) e curto no
+ * íngreme; fora, a margem sobe do lábio ao chão em `1 − (1 − u)²`, com
+ * inclinação inicial ~`TALUDE_LAGO`, até o relevo — ou até a soleira
+ * (`soleiraDoLago`), se ele estiver abaixo dela: a terra rente ao lago é
+ * aterrada, nunca uma cova seca abaixo do nível.
+ */
+function chaoDoLago(
+  b: Bacia, x: number, z: number, c: number, original: number, semente: number, base: BaseRelevo,
+): number {
+  if (c <= 0) {
+    const labio = b.nivelLago - LABIO_LAGO;
+    const topo = Math.max(original, b.nivelLago + soleiraDoLago(b, x, z));
+    const largura = 0.4 + (2 * (topo - labio)) / TALUDE_LAGO;
+    const u = Math.min(1, -c / largura);
+    return labio + (topo - labio) * (1 - (1 - u) * (1 - u));
+  }
+  // Declive do chão logo além da beira, na direção radial (a beira fica ~c
+  // u para fora): mede o lado manso e o íngreme.
+  const r = Math.hypot(x - b.lagoX, z - b.lagoZ) || 1;
+  const ex = (x - b.lagoX) / r, ez = (z - b.lagoZ) / r;
+  const h1 = base(x + ex * (c + 1), z + ez * (c + 1), semente);
+  const h2 = base(x + ex * (c + 3), z + ez * (c + 3), semente);
+  const manso = 1 - rampa(DECLIVE_LAGO[0], DECLIVE_LAGO[1], Math.abs(h2 - h1) / 2);
+  const raso = RASO_LAGO[0] + (RASO_LAGO[1] - RASO_LAGO[0]) * manso;
+  const fundo = Math.min(PROF_LAGO, b.nivelLago - LEITO_MIN);
+  return b.nivelLago - LABIO_LAGO - Math.max(0, fundo - LABIO_LAGO) * rampa(0, raso, c);
+}
+
+/** N4: a soleira da terra rente ao lago (u acima do nível): mais alta no miolo do delta. */
+function soleiraDoLago(b: Bacia, x: number, z: number): number {
+  let s = SOLEIRA_LAGO;
+  for (const d of b.deltas) s = Math.max(s, SOLEIRA_LAGO + COROA_DELTA * rampa(0, 2, campoDelta(d, x, z)));
+  return s;
+}
+
+/** N4: o canal dentro do delta fica com esta fração da largura do tronco. */
+const CANAL_DELTA = 0.6;
+
+/**
+ * N4: fator da largura do rio `r` à fração `s` pelo delta dele no lago `b`:
+ * 1 até 3 u antes da boca, `CANAL_DELTA` a partir de 1,5 u depois dela.
+ */
+function estreitoNoDelta(r: Rio, b: Bacia, s: number): number {
+  for (const d of b.deltas) {
+    if (d.rio !== r) continue;
+    const n = r.niveis.length - 1;
+    const sBoca = (d.i - 0.5) / n;
+    return 1 - (1 - CANAL_DELTA) * rampa(sBoca - 3 / r.comprimento, sBoca + 1.5 / r.comprimento, s);
+  }
+  return 1;
+}
+
+/** N4: a barra de foz mais perto entre os deltas do lago `b` (> 0 dentro), ou `-Infinity`. */
+export function barraDoLago(b: Bacia, x: number, z: number): number {
+  let m = -Infinity;
+  for (const d of b.deltas) m = Math.max(m, campoBarra(d, x, z));
+  return m;
+}
+
+/**
+ * N4: o delta do rio `r` no lago `b`: a boca é o primeiro ponto da linha em
+ * que o contorno pelo relevo (sem delta) fica positivo; o lóbulo cresce com a
+ * largura do rio ali (~2,5 vezes a meia largura), até metade do raio do lago.
+ */
+function deltaDoRio(r: Rio, b: Bacia, semente: number): DeltaFoz | null {
+  const n = r.niveis.length - 1;
+  let antes = -Infinity;
+  for (let i = 1; i <= n; i++) {
+    const px = r.pontos[i * 2], pz = r.pontos[i * 2 + 1];
+    const c = contornoDoLago(b, px, pz, semente, false);
+    if (i === 1 || c <= 0) {
+      antes = c;
+      continue;
+    }
+    const ax = r.pontos[i * 2 - 2], az = r.pontos[i * 2 - 1];
+    const f = antes < 0 ? -antes / (c - antes) : 0;
+    const sx = px - ax, sz = pz - az;
+    const l = Math.hypot(sx, sz) || 1;
+    const meia = (r.raios[i - 1] + (r.raios[i] - r.raios[i - 1]) * f) * AGUA_NO_RAIO;
+    // O lóbulo não chega ao meio do caminho até o centro (dois rios de lados
+    // opostos não fecham o lago); a barra, só se couber antes de 60% dele.
+    const mx = ax + sx * f, mz = az + sz * f;
+    const centro = Math.hypot(mx - b.lagoX, mz - b.lagoZ);
+    const comp = Math.min(1.5 + 1.8 * meia, 0.5 * b.raioLago, 0.5 * centro);
+    // Lóbulo que mal passa da largura do canal não se lê como delta.
+    if (comp < 1.4 * meia) return null;
+    const barra = comp * (1 + LOBOS_DELTA) + 2.2 * meia < 0.6 * centro;
+    return {
+      rio: r, x: mx, z: mz, ux: sx / l, uz: sz / l,
+      comp, larg: 1.3 * comp, meia, barra: barra && meia >= 0.9,
+      fase: hash2(b.gx, b.gz, sal(S_DELTA, semente) + i) * Math.PI * 2, i,
+    };
+  }
+  return null;
+}
+
 // --- banhado e poças do lago (R4, 2026-12-13) --------------------------------
 
 const S_BANHADO = 61577;
@@ -1942,8 +2269,13 @@ const POCAS_LAGO = new WeakMap<Bacia, Map<number, Float64Array | null>>();
  */
 function banhadoDoLago(b: Bacia, x: number, z: number, original: number, semente: number): number {
   const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
-  const anel = b.pantano ? sino(r / BANHADO_PANTANO) : 0;
-  const e = Math.max(0, r - b.raioLago);
+  // N4: o delta é aluvião baixo e encharcado: banhado cheio no lóbulo,
+  // caindo a 0 a 1,5 u dele.
+  let anel = b.pantano ? sino(r / BANHADO_PANTANO) : 0;
+  for (const d of b.deltas) anel = Math.max(anel, rampa(-1.5, 0.5, campoDelta(d, x, z)));
+  // N4: a distância conta da beira pelo relevo (era do círculo do raio, que
+  // fica 7% fora da lâmina: o mesmo recuo).
+  const e = Math.max(0, -contornoDoLago(b, x, z, semente) - (1 - MARGEM_LAGO) * b.raioLago);
   if (e >= BANHADO_LAGO) return anel;
   // Ruído no ângulo: lido num círculo de raio 2,2 em volta de um ponto da
   // bacia, periódico na volta e com 2–3 lóbulos.
@@ -1966,7 +2298,7 @@ function banhadoDoLago(b: Bacia, x: number, z: number, original: number, semente
  */
 function pocaDoLago(b: Bacia, x: number, z: number, semente: number, base: BaseRelevo): number {
   const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
-  const alcance = b.pantano ? BANHADO_PANTANO : b.raioLago + BANHADO_LAGO;
+  const alcance = Math.max(b.pantano ? BANHADO_PANTANO : 0, b.raioLago * RELEVO_LAGO + BANHADO_LAGO);
   if (r > alcance + PASSO_POCA_LAGO + RAIO_POCA_LAGO[1] + EIXO_POCA_LAGO[1]) return -Infinity;
   let cache = POCAS_LAGO.get(b);
   if (!cache) {
@@ -1997,10 +2329,9 @@ function criarPocaDoLago(b: Bacia, i: number, j: number, semente: number, base: 
   const s = sal(S_POCA_LAGO, semente);
   const cx = (i + 0.15 + 0.7 * hash2(i, j, s)) * PASSO_POCA_LAGO;
   const cz = (j + 0.15 + 0.7 * hash2(i, j, s + 1)) * PASSO_POCA_LAGO;
-  const r = Math.hypot(cx - b.lagoX, cz - b.lagoZ);
-  const e = r - b.raioLago * MARGEM_LAGO;
-  if (e < 0.3) return null;
   const original = base(cx, cz, semente);
+  const e = -contornoDoLago(b, cx, cz, semente);
+  if (e < 0.3) return null;
   const banhado = banhadoDoLago(b, cx, cz, original, semente);
   if (banhado < 0.3) return null;
   const acima = original - b.nivelLago;
@@ -2049,7 +2380,16 @@ function bocaDoRio(r: Rio, b: Bacia): BocaRio | null {
   let boca: BocaRio | null = null;
   const margem = b.raioLago * MARGEM_LAGO;
   const n = r.niveis.length - 1;
-  for (let i = 1; i <= n && !r.afluente; i++) {
+  // N4: com delta, a água do rio entra no lago na ponta do lóbulo.
+  const d = b.deltas.find((dd) => dd.rio === r);
+  if (d) {
+    const ponta = d.comp * (1 + LOBOS_DELTA * Math.cos(d.fase));
+    boca = {
+      x: d.x + d.ux * ponta, z: d.z + d.uz * ponta, dx: d.ux, dz: d.uz, meiaLargura: d.meia,
+      declive: decliveNoPonto(r, d.i), lagoX: b.lagoX, lagoZ: b.lagoZ, margem,
+    };
+  }
+  for (let i = 1; i <= n && !r.afluente && !boca; i++) {
     const db = Math.hypot(r.pontos[i * 2] - b.lagoX, r.pontos[i * 2 + 1] - b.lagoZ);
     if (db >= margem) continue;
     const ax = r.pontos[i * 2 - 2], az = r.pontos[i * 2 - 1];
@@ -2116,12 +2456,14 @@ export function hidroEm(x: number, z: number, semente: number = SEMENTE_MUNDO, b
   const a = ALCANCE_HIDRO;
   for (const b of baciasNaArea(x - a, z - a, x + a, z + a, semente, base)) {
     const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
-    const dLago = Math.max(0, r - b.raioLago);
+    // N4: da beira pelo relevo (mais o recuo de 7% que o círculo do raio tinha).
+    const dLago = r > b.raioLago * (RELEVO_LAGO + 0.5) + a ? r - b.raioLago
+      : Math.max(0, -contornoDoLago(b, x, z, semente) - (1 - MARGEM_LAGO) * b.raioLago);
     if (dLago < dist) {
       dist = dLago;
       tipo = b.pantano ? 'pantano' : 'lago';
     }
-    if (r < b.raioLago + BANHADO_LAGO + 1 || (b.pantano && r < BANHADO_PANTANO)) {
+    if (r < b.raioLago * RELEVO_LAGO + BANHADO_LAGO + 1 || (b.pantano && r < BANHADO_PANTANO)) {
       banhado = Math.max(banhado, banhadoDoLago(b, x, z, base(x, z, semente), semente));
     }
     for (const rr of b.rios) {

@@ -148,15 +148,18 @@ describe('água A5b — epicentros presos ao mapa', () => {
 
 describe('água A5b — pluma da foz (só desenho)', () => {
   const bocas = bocasDoRelevo(100, -140, 220, -20, 42);
-  const boca = bocas.find((b) => Math.abs(b.x - 160.5) < 1 && Math.abs(b.z + 76.7) < 1)!;
+  // N4: a boca é a ponta do delta, ~3–5 u lago adentro da beira (era 160,5, −76,7).
+  const boca = bocas.find((b) => Math.hypot(b.x - 160.5, b.z + 76.7) < 8)!;
   const em = (s: number, l: number): [number, number] =>
     [boca.x + boca.dx * s - boca.dz * l, boca.z + boca.dz * s + boca.dx * l];
 
   it('acha a boca do rio no lago da semente 42', () => {
     expect(boca).toBeDefined();
     expect(Math.hypot(boca.dx, boca.dz)).toBeCloseTo(1, 6);
-    // Interpolada no segmento (corda), a ~1 cm do círculo da margem.
-    expect(Math.abs(Math.hypot(boca.x - boca.lagoX, boca.z - boca.lagoZ) - boca.margem)).toBeLessThan(0.02);
+    // N4: na ponta do delta, dentro do círculo da margem e na água do lago
+    // logo à frente (este delta não tem barra: o lago é pequeno para ela).
+    expect(Math.hypot(boca.x - boca.lagoX, boca.z - boca.lagoZ)).toBeLessThan(boca.margem);
+    expect(aguaFixaEm(boca.x + boca.dx * 0.3, boca.z + boca.dz * 0.3, 42)).not.toBeNull();
   });
 
   it('atravessa a margem sem degrau, com o mesmo fluxo nos dois lados', () => {
@@ -179,7 +182,9 @@ describe('água A5b — pluma da foz (só desenho)', () => {
   });
 
   it('abre em leque e enfraquece até parar dentro do lago', () => {
-    const fluxo = (s: number, l: number) => { const [x, z] = em(s, l); return fluxoVisual(aguaFixaEm(x, z, 42)!, x, z, bocas); };
+    // N4: os dois deltas avançam no lago e a pluma do outro rio chega ao eixo
+    // deste: mede só esta boca.
+    const fluxo = (s: number, l: number) => { const [x, z] = em(s, l); return fluxoVisual(aguaFixaEm(x, z, 42)!, x, z, [boca]); };
     let antes = Infinity;
     for (const s of [1, 2, 4, 6]) {
       const v = fluxo(s, 0)[2];
@@ -187,7 +192,10 @@ describe('água A5b — pluma da foz (só desenho)', () => {
       antes = v;
     }
     expect(fluxo(1, 0)[2]).toBeGreaterThan(CORRENTEZA_MIN);
-    expect(fluxo(0.85 * boca.margem + 0.2, 0)[2]).toBe(0);
+    // N4: a boca agora fica na ponta do delta, lago adentro, e ali o eixo já
+    // entra na pluma do outro rio (o delta do outro lado): mede só esta.
+    const alem = em(0.85 * boca.margem + 0.2, 0);
+    expect(fluxoVisual(aguaFixaEm(alem[0], alem[1], 42)!, alem[0], alem[1], [boca])[2]).toBe(0);
     // Para os lados a direção diverge do eixo (leque), simétrica.
     const lat = (l: number) => { const f = fluxo(3, l); return -f[0] * boca.dz + f[1] * boca.dx; };
     expect(lat(2)).toBeGreaterThan(0.15);
@@ -196,7 +204,7 @@ describe('água A5b — pluma da foz (só desenho)', () => {
   });
 
   it('a física fica igual: lago parado na regra, hidrografia intocada', () => {
-    const [x, z] = em(3, 0);
+    const [x, z] = em(5, 0);
     const a = aguaFixaEm(x, z, 42)!;
     expect(a.tipo).toBe('lago');
     expect(a.declive).toBe(0);

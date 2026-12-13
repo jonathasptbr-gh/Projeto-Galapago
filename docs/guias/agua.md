@@ -1488,3 +1488,63 @@ lâmina sobe e avança na margem; os nenúfares ficam por cima),
 verificado: o FPS no aparelho; se o junco ainda some no capim alto da beira
 do rio na escala padrão (nas capturas do `--lobo 131,190` ele lê pouco); a
 pegada da criatura não dobra o junco (a grama dobra); o nenúfar no gelo.
+
+## Lago pelo relevo e delta na foz (N4)
+
+Etapa do bloco [margens naturais](../ROADMAP.md#margens-naturais-agora)
+([análise](../conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13)):
+o lago era um disco cavado (±18% de ruído) e a foz uma trombeta. Tudo na
+[hidrografia](../../web/src/sim/mapa/hidrografia.ts); nível, travessia e a
+regra da água não mudam.
+
+- **Beira pela curva de nível** (`contornoDoLago`): cada bacia guarda o relevo
+  em volta do lago numa grade polar (`Bacia.anomalia`: 17 anéis até 2 raios ×
+  32 setores, a média do anel menos a altura — > 0 num vale, < 0 num
+  espigão), lida por Catmull-Rom (`anomaliaDoLago`), o que tira o ruído
+  miúdo. A beira anda até ±`DESLOCA_LAGO` (35%) do raio por
+  `tanh(anomalia / 0,07)`: braço onde chega um vale, ponta no espigão; o
+  efeito some entre 1,35 e 1,8 raio. É a curva de nível com o desvio
+  exagerado: a tigela do relevo é mansa (~0,035 por u) e a curva crua mal
+  sairia do círculo. O campo é dividido pelo gradiente, para continuar
+  ~distância (as uniões suaves com rio e delta arredondam na escala certa).
+  O ruído antigo ficou em ±6% (`IRREGULAR_LAGO`, enseadas miúdas). No
+  terminal-pântano (5 u) o relevo mexe só 12%.
+- **Fundo e margem pelo contorno** (`chaoDoLago`): na água o fundo desce do
+  lábio (6 cm) ao fundo cheio ao longo de um raso de 1,2 u (lado íngreme) a
+  5,5 u (lado manso), pelo declive do chão logo além da beira. Fora, a margem
+  sobe do lábio ao chão em `1 − (1 − u)²`. A terra rente ao lago nunca fica
+  abaixo do nível: a baixada é aterrada até a soleira (3 cm acima da água) e
+  o rio corta o canal depois (`solo`).
+- **Delta** (`DeltaFoz`, `deltaDoRio`): onde a linha do rio cruza a beira
+  pelo relevo, um lóbulo elíptico de terra baixa (`comp` ≈ 1,5 + 1,8 × a meia
+  largura do rio, até metade do raio e do caminho ao centro; meia largura 1,3
+  × `comp`; três lóbulos na frente) avança no lago, unido à beira por mínimo
+  suave de 2 u. O chão dele sobe a soleira e uma coroa de 6 cm, e o banhado
+  é cheio ali (o junco e a taboa da N3 tomam o delta). O canal atravessa o
+  lóbulo com 60% da largura do tronco (`CANAL_DELTA`, distributário) e, nos
+  rios largos com lugar antes do centro, uma barra de foz (ilhota de areia
+  logo além da ponta, com baixio em volta) divide a saída em duas. A boca
+  quase não abre mais (`FOZ_ALARGA` 1,1 → 0,35): sumiu a trombeta. Lóbulo
+  que mal passa da largura do canal não entra; o terminal-pântano não tem
+  delta (o rio se perde no brejo). A pluma (`bocasNaArea`) parte da ponta do
+  delta.
+- **Quem lê a beira nova**: `margemVivaEm` (nível e banhado do desenho da
+  beira), o banhado e as poças do lago (R4, medidos da beira e não mais do
+  círculo) e `hidroEm` (distância à água da flora e do habitat). A vegetação
+  da beira (N3/N3b) acompanha sozinha.
+
+Testes: `margem_n4.test.ts` (a beira segue a anomalia do relevo — correlação
+mediana ~0,8 — e não é disco; raso mais largo no terço mais manso; o delta
+tem terra encharcada ao lado do canal, o canal tem água e a linha chega ao
+lago; barra de foz seca; sem cova seca rente ao lago). Ajustados com a causa
+no comentário: `hidrografia` (a boca no lago abre > 0,4, não > 1; a barra é
+terra no eixo), `agua_a5b` (a boca fica na ponta do delta; a pluma do outro
+delta chega ao eixo), `pantano_r4` (a volta é medida 3 u fora da beira real),
+`agua_a5c` (P99 das viradas 30° → 35°, medido 32,8°: as cúspides entre canal
+e lóbulo e a barra na treliça de 0,5 u; quinas > 60° 0,1% → 0,15%, das poças
+do banhado encostando na beira nova).
+
+Não verificado: a leitura do delta e da beira no aparelho; em parte dos
+deltas o canal serpenteia dentro do lóbulo e cobre um dos lados (a terra
+fica só no outro); o FPS (o contorno usa a grade da bacia, sem amostrar o
+relevo a mais).
