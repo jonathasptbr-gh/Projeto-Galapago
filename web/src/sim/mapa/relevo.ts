@@ -34,7 +34,7 @@ export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './
 
 /** Margem viva (A8b) no ponto: lado da curva do rio e perto da nascente. */
 export function margemVivaDoRelevo(x: number, z: number, semente = SEMENTE_MUNDO): MargemViva {
-  if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return { curva: 0, nascente: 0, barranco: 0 };
+  if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return { curva: 0, nascente: 0, barranco: 0, gramado: 0 };
   return margemVivaEm(x, z, semente, baseJogo);
 }
 

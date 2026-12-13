@@ -127,7 +127,16 @@ export interface OpcoesInstanciar {
    * grama encolhe aos poucos até a beira em vez de parar num degrau.
    */
   pertoDaAgua?: (x: number, z: number) => number;
+  /**
+   * Gramado até a água (R1): 0..1, quanto o fio deita — 1 na água rasa. O
+   * fio tomba até `DEITA_MAX` para um lado sorteado (o vento e a pegada do
+   * shader continuam sobre ele).
+   */
+  deitarNaAgua?: (x: number, z: number) => number;
 }
+
+/** Inclinação máxima (rad) do fio deitado na água rasa (R1): ~52°, a ponta ainda fura a lâmina. */
+const DEITA_MAX = 0.9;
 
 /** Teto que, na prática, não corta: finito, porque o cfg só aceita finito. */
 const SEM_TETO = 2 ** 31 - 1;
@@ -212,22 +221,27 @@ function compor(
   giro: number,
   sX: number,
   sY: number,
-  sZ: number
+  sZ: number,
+  /** R1: tombo (rad) em volta do eixo x local — o fio deita para o z local. */
+  tombo = 0
 ): void {
   const c = Math.cos(giro);
   const s = Math.sin(giro);
+  const ct = Math.cos(tombo);
+  const st = Math.sin(tombo);
   const o = i * 16;
   out[o] = sX * c;
   out[o + 1] = 0;
   out[o + 2] = -sX * s;
   out[o + 3] = 0;
-  out[o + 4] = 0;
-  out[o + 5] = sY;
-  out[o + 6] = 0;
+  // Sem tombo, os zeros exatos de antes (nada de −0 nas matrizes).
+  out[o + 4] = st ? sY * st * s : 0;
+  out[o + 5] = sY * ct;
+  out[o + 6] = st ? sY * st * c : 0;
   out[o + 7] = 0;
-  out[o + 8] = sZ * s;
-  out[o + 9] = 0;
-  out[o + 10] = sZ * c;
+  out[o + 8] = sZ * ct * s;
+  out[o + 9] = st ? -sZ * st : 0;
+  out[o + 10] = sZ * ct * c;
   out[o + 11] = 0;
   out[o + 12] = x;
   out[o + 13] = y;
@@ -315,9 +329,11 @@ export function instanciarGrama(
     return (g.altura[0] + (g.altura[1] - g.altura[0]) * u) * t.orla;
   };
   const matrizesTufos = new Float32Array(tufos.length * 16);
+  const deitar = opcoes.deitarNaAgua;
   for (let i = 0; i < tufos.length; i++) {
     const t: Tufo = tufos[i];
     const escala = t.escala * t.orla;
+    const tombo = deitar ? DEITA_MAX * deitar(t.x, t.z) : 0;
     compor(
       matrizesTufos,
       i,
@@ -327,7 +343,8 @@ export function instanciarGrama(
       t.giro,
       escala,
       Math.max(0.02, alturaDe(t)),
-      escala
+      escala,
+      tombo
     );
   }
 

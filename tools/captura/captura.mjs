@@ -25,6 +25,8 @@ const qualidade = arg('--qualidade', '');
 // aproxima a câmera (F < 1 = mais perto). Serve para ver a água com a criatura dentro.
 const naAgua = process.argv.includes('--na-agua');
 const zoom = Number(arg('--zoom', '1'));
+// --lobo X,Z: o lobo vai a esse ponto do mundo (a janela abre em volta dele) antes do print.
+const lobo = arg('--lobo', '')?.split(',').map(Number);
 const publicada = 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
 
 let servidor;
@@ -65,6 +67,12 @@ const url = new URL(base);
 if (!url.searchParams.has('semente')) url.searchParams.set('semente', semente);
 if (!url.searchParams.has('debug')) url.searchParams.set('debug', '1');
 if (qualidade) url.searchParams.set('qualidade', qualidade);
+// A origem da janela (múltipla de 16) deixa o ponto do --lobo perto do meio dela.
+const origemLobo = lobo?.length === 2 ? lobo.map((v) => Math.round((v - 40) / 16) * 16) : null;
+if (origemLobo) {
+  url.searchParams.set('x', String(origemLobo[0]));
+  url.searchParams.set('z', String(origemLobo[1]));
+}
 
 const env = { ...process.env };
 if (process.env.GALAPAGO_JITFIX) env.LD_PRELOAD = process.env.GALAPAGO_JITFIX;
@@ -105,10 +113,16 @@ try {
     null, { timeout: 180_000 });
   await p.waitForTimeout(espera);
   let aguaOk = null;
-  if (naAgua || zoom !== 1) {
-    aguaOk = await p.evaluate(({ naAgua, zoom }) => {
+  if (naAgua || zoom !== 1 || origemLobo) {
+    aguaOk = await p.evaluate(({ naAgua, zoom, lobo, origemLobo }) => {
       const G = window.__GALAPAGO__;
       let achou = !naAgua;
+      if (origemLobo) {
+        // A origem de agora: a janela pode ter andado durante a espera.
+        const [ox, oz] = G.janela?.origem ?? origemLobo;
+        G.corpo.pos.x = (lobo[0] - ox) * 32;
+        G.corpo.pos.y = (lobo[1] - oz) * 32;
+      }
       if (naAgua) {
         // Célula com ~0,3 u de água e vizinhança toda molhada, a mais próxima do lobo (px da sim = célula × 32).
         const a = G.agua;
@@ -127,7 +141,7 @@ try {
       }
       if (zoom !== 1) G.rig.zoomBy(zoom);
       return achou;
-    }, { naAgua, zoom });
+    }, { naAgua, zoom, lobo, origemLobo });
     // Dois quadros para o corpo chegar ao lugar novo, a câmera vai até ele e mais dois quadros.
     const q0 = await p.evaluate(() => window.__capQuadros);
     await p.waitForFunction((n) => window.__capQuadros >= n + 2, q0, { timeout: 180_000 });

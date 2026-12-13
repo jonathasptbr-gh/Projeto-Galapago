@@ -96,8 +96,8 @@ export function margemDoCampo(c: ChunkRelevo): Float32Array | null {
 }
 
 /**
- * Margem viva (A8b) nos vértices do chunk, em pares (curva, nascente) — ver
- * `MargemViva` —, ou `null` sem água. Só os vértices a menos de
+ * Margem viva (A8b) nos vértices do chunk, em trios (curva, nascente,
+ * gramado da R1) — ver `MargemViva` —, ou `null` sem água. Só os vértices a menos de
  * `MARGEM_MAX` da linha d'água (ou dentro dela) consultam o rio; o resto é 0.
  * Ponto a ponto, sem halo: os dois lados da divisa leem a mesma função.
  */
@@ -106,19 +106,25 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
   const r = c.campo.resolucao;
   const nx = c.campo.largura * r, nz = c.campo.altura * r;
   const [ox, oz] = c.campo.origem;
-  const res = new Float32Array((nx + 1) * (nz + 1) * 2);
+  const res = new Float32Array((nx + 1) * (nz + 1) * CANAIS_VIVA);
   let algum = false;
   for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
     const i = z * (nx + 1) + x;
     if (margem[i] <= -MARGEM_MAX + 1e-3) continue;
     const v = margemVivaDoRelevo((ox * r + x) / r, (oz * r + z) / r, c.semente);
     // O barranco íngreme (A8c) pinta como a margem de fora: terra exposta.
-    res[i * 2] = Math.min(v.curva, v.curva * (1 - v.barranco) - v.barranco);
-    res[i * 2 + 1] = v.nascente;
-    if (res[i * 2] !== 0 || v.nascente !== 0) algum = true;
+    const k = i * CANAIS_VIVA;
+    res[k] = Math.min(v.curva, v.curva * (1 - v.barranco) - v.barranco);
+    res[k + 1] = v.nascente;
+    // R1: o gramado até a água tira a lama e a terra molhada da beira.
+    res[k + 2] = v.gramado;
+    if (res[k] !== 0 || v.nascente !== 0 || v.gramado !== 0) algum = true;
   }
   return algum ? res : null;
 }
+
+/** Canais do atributo `margemViva` por vértice: curva, nascente, gramado (R1). */
+export const CANAIS_VIVA = 3;
 
 /**
  * Peso visual da água editável (rio interativo) perto do chunk `(cx, cz)`, ou

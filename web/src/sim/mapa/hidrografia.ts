@@ -20,7 +20,7 @@
  * Substitui os selos de 128 células da T5 (`agua_selo.ts`, removido).
  */
 
-import { SEMENTE_MUNDO } from './campo';
+import { SEMENTE_MUNDO, elevacao, umidade } from './campo';
 import { PASSO_BACIA, baciaEm, sitioBacia } from './bacia';
 import { hash2, ruidoValor } from './ruido';
 
@@ -717,6 +717,8 @@ const LABIO = 0.06;
 const PRAIA_BEIRA = 0.4;
 /** Largura do barranco íngreme por unidade de altura (o `VALE` é a encosta mansa). */
 const VALE_BARRANCO = 0.28;
+/** R1: quanto o gramado alarga a subida da margem além do `VALE`. */
+const GRAMADO_ALARGA = 2.5;
 
 /**
  * Chão depois do corte do rio `r` (leito e flancos do vale) sobre `original`,
@@ -728,10 +730,15 @@ const VALE_BARRANCO = 0.28;
  * original em `(1 − (1 − u)^p)` — íngreme junto à água, arredondada em cima.
  * Antes o flanco era um sino de `corte × VALE` a partir do miolo e, num leito
  * fundo, o chão na beira da lâmina ainda estava 0,1–0,4 u abaixo do nível: a
- * água parecia uma placa suspensa. `barranco` (0..1) estreita e empina a
- * margem até quase parede (erosão da curva de fora, canal encaixado).
+ * água parecia uma placa suspensa. A receita do lado (`ReceitaMargem`) muda a
+ * subida: `barranco` (0..1) estreita e empina a margem até quase parede
+ * (erosão da curva de fora, canal encaixado); `gramado` (R1) a abre em
+ * encosta mansa e larga.
  */
-function chaoCortado(r: Rio, original: number, p: PontoRio, leito?: number, fator = 1, barranco = 0): number {
+function chaoCortado(
+  r: Rio, original: number, p: PontoRio, leito?: number, fator = 1, receita: ReceitaMargem = SEM_RECEITA,
+): number {
+  const { barranco, gramado } = receita;
   const fundo = leito ?? Math.max(LEITO_MIN, p.nivel - profundidade(p.s, r.fundo1));
   if (original <= fundo) return original;
   const raio = raioRio(r, p.s) * fator;
@@ -752,10 +759,13 @@ function chaoCortado(r: Rio, original: number, p: PontoRio, leito?: number, fato
   if (d <= fimPraia) return Math.min(original, naBeira + (raso - naBeira) * (d - beira) / (fimPraia - beira));
   if (original <= raso) return original;
   const alto = original - raso;
-  const largura = Math.max(0.2, alto * (VALE + (VALE_BARRANCO - VALE) * barranco));
+  // R1: o gramado abre a subida em encosta mansa (até `GRAMADO_ALARGA` vezes
+  // mais larga, nunca menos de ~1,5 u) com expoente baixo.
+  const largura = Math.max(0.2 + 1.3 * gramado,
+    alto * (VALE + (VALE_BARRANCO - VALE) * barranco) * (1 + GRAMADO_ALARGA * gramado));
   const u = (d - fimPraia) / largura;
   if (u >= 1) return original;
-  return raso + alto * (1 - (1 - u) ** (1.5 + 2 * barranco));
+  return raso + alto * (1 - (1 - u) ** (1.5 + 2 * barranco - 0.3 * gramado));
 }
 
 const S_BARRANCO = 61507;
@@ -780,6 +790,63 @@ function barrancoEm(r: Rio, p: PontoRio, x: number, z: number, original: number,
   const canal = rampa(0.8, 1.8, original - p.nivel) * rampa(0.6, 0.75, n) * (1 - rampa(0.02, 0.2, curva));
   const olho = rampa(RAIO_OLHO * 3, RAIO_OLHO * 6, Math.hypot(x - r.pontos[0], z - r.pontos[1]));
   return Math.min(1, fora + canal) * olho;
+}
+
+const S_GRAMADO = 61531;
+
+/**
+ * Receita "gramado até a água" (R1, 2026-12-13), 0..1, no lado do rio `r` em
+ * que está `p`: encosta mansa e larga, a grama até a beira, sem faixa de
+ * lama. Nasce onde o chão do lado mal sobe acima da água (< ~0,4 u, medido a
+ * 2 u além da beira, fora do vale cortado), no trecho reto ou de remanso, em
+ * campo e planície (nem serra nem mata úmida), longe do olho d'água e do
+ * barranco. Um ruído de mundo de ~14 u liga e desliga trechos. Contínuo em
+ * tudo: a receita do lado vira devagar ao longo do rio, sem fronteira.
+ */
+function gramadoEm(
+  r: Rio, p: PontoRio, x: number, z: number, curva: number, barranco: number,
+  semente: number, base: BaseRelevo,
+): number {
+  const reto = 1 - rampa(0.3, 0.7, Math.abs(curva));
+  if (reto <= 0 || barranco >= 1) return 0;
+  const n = rampa(0.36, 0.5, ruidoValor(x / 14, z / 14, sal(S_GRAMADO, semente)));
+  if (n <= 0) return 0;
+  const olho = rampa(RAIO_OLHO * 3, RAIO_OLHO * 6, Math.hypot(x - r.pontos[0], z - r.pontos[1]));
+  if (olho <= 0) return 0;
+  // Chão do lado: um ponto a 2 u além da beira, na normal do eixo.
+  const alem = raioRio(r, p.s) * AGUA_NO_RAIO + 2 - p.distancia;
+  const sinal = p.lado >= 0 ? 1 : -1;
+  const rx = x - p.dz * sinal * alem, rz = z + p.dx * sinal * alem;
+  const plano = 1 - rampa(0.35, 0.7, base(rx, rz, semente) - p.nivel);
+  if (plano <= 0) return 0;
+  // Campo e planície: a serra (chão alto) e a mata (úmida) têm outras margens.
+  const h = elevacao(rx, rz, semente);
+  const campo = (1 - rampa(0.5, 0.62, h)) * (1 - rampa(0.6, 0.68, umidade(rx, rz, h, semente)));
+  return reto * n * olho * plano * campo * (1 - barranco);
+}
+
+/**
+ * Receita de margem (R1, 2026-12-13): o peso contínuo de cada tipo de margem
+ * num lado do rio, escolhido pelo contexto (curva, altura do chão do lado,
+ * bioma) e por ruídos largos — sem fronteira entre um tipo e outro. O perfil
+ * do chão (`chaoCortado`), a grama e a lama leem a mesma receita. Os tipos
+ * das etapas seguintes (R2–R5) entram como campos novos.
+ */
+export interface ReceitaMargem {
+  /** A8c: parede de terra na curva de fora e no canal encaixado. */
+  barranco: number;
+  /** R1: encosta mansa com a grama até a água (e um pouco dentro dela). */
+  gramado: number;
+}
+
+const SEM_RECEITA: ReceitaMargem = { barranco: 0, gramado: 0 };
+
+function receitaEm(
+  r: Rio, p: PontoRio, x: number, z: number, original: number, semente: number, base: BaseRelevo,
+): ReceitaMargem {
+  const barranco = barrancoEm(r, p, x, z, original, semente);
+  const gramado = gramadoEm(r, p, x, z, curvaDoLado(r, p.s, p.lado), barranco, semente, base);
+  return { barranco, gramado };
 }
 
 /**
@@ -919,8 +986,8 @@ export function aguaEm(
       }
       let leito = Math.max(LEITO_MIN, p.nivel - profundidade(p.s, rr.fundo1));
       if (rr.afluente) leito = leitoNaConfluencia(b.rios[0], x, z, leito, p.nivel);
-      const barranco = p.distancia < raio + 6 ? barrancoEm(rr, p, x, z, original, semente) : 0;
-      chao = Math.min(chao, chaoCortado(rr, original, p, leito, fator, barranco));
+      const receita = p.distancia < raio + 6 ? receitaEm(rr, p, x, z, original, semente, base) : SEM_RECEITA;
+      chao = Math.min(chao, chaoCortado(rr, original, p, leito, fator, receita));
     }
   }
   // Sobre o vale mais fundo de outro canal (junção), a lâmina desce com o
@@ -952,6 +1019,8 @@ export interface MargemViva {
   nascente: number;
   /** A8c: barranco íngreme (0..1) da margem — o mesmo que empina o chão. */
   barranco: number;
+  /** R1: gramado até a água (0..1) — o mesmo que abre a encosta mansa. */
+  gramado: number;
 }
 
 /** Até onde a nascente decora o chão em volta (musgo), a partir do centro do olho. */
@@ -990,12 +1059,12 @@ function curvaDoLado(r: Rio, s: number, lado: number): number {
 
 /** Margem viva no ponto `(x, z)` (ver `MargemViva`). */
 export function margemVivaEm(x: number, z: number, semente: number, base: BaseRelevo): MargemViva {
-  let curva = 0, nascente = 0, barranco = 0;
+  let curva = 0, nascente = 0, barranco = 0, gramado = 0;
   let melhor = -Infinity;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
     // O lago (água parada, margem de enseada) não tem lado de curva.
     const lago = b.raioLago * MARGEM_LAGO - Math.hypot(x - b.lagoX, z - b.lagoZ);
-    if (lago > melhor) { melhor = lago; curva = 0; barranco = 0; }
+    if (lago > melhor) { melhor = lago; curva = 0; barranco = 0; gramado = 0; }
     for (const rr of b.rios) {
       if (!naCaixa(rr.caixa, x, z, x, z)) continue;
       const dOlho = Math.hypot(x - rr.pontos[0], z - rr.pontos[1]);
@@ -1007,12 +1076,12 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
       const contorno = raioRio(rr, p.s) * AGUA_NO_RAIO - p.distancia;
       if (contorno > melhor) {
         melhor = contorno;
-        barranco = barrancoEm(rr, p, x, z, base(x, z, semente), semente);
+        ({ barranco, gramado } = receitaEm(rr, p, x, z, base(x, z, semente), semente, base));
         curva = curvaDoLado(rr, p.s, p.lado);
       }
     }
   }
-  return { curva, nascente, barranco };
+  return { curva, nascente, barranco, gramado };
 }
 
 /** Alcance da margem viva além da beira (u): o chão do desenho só lê até 2 u. */

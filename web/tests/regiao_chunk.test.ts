@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarRegiao } from '../src/sim/mapa/regiao';
-import { gramaDoChunk, gramaDosChunks, MARGEM_GRAMA_CHUNK, pertoDaAguaNaArea } from '../src/sim/mapa/grama_chunk';
+import {
+  celulasComGramaNaAgua,
+  gramaDoChunk,
+  gramaDosChunks,
+  MARGEM_GRAMA_CHUNK,
+  margemDaGramaNaArea,
+} from '../src/sim/mapa/grama_chunk';
 import { gerarJanela as gerarMapa } from '../src/sim/mapa/janela';
 import { instanciarGramaDoJogo } from '../src/sim/mapa/preparo';
 import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
@@ -50,12 +56,16 @@ describe('região e grama por chunk (etapa 2, 2026-12-03)', () => {
     // A grama da JANELA inteira (o caminho antigo), para comparar.
     const mapa = gerarMapa(ox, oz, SEMENTE);
     // T2: a grama nasce no relevo contínuo da janela (o mesmo campo do chunk).
-    const campos = prepararCamposGrama(mapa.celulas, { origem: mapa.origem, yNivel1: 0.4, niveis: mapa.alturas });
+    // R1: a água rasa do gramado recebe grama, a mesma conta do chunk.
+    const celulas = celulasComGramaNaAgua(mapa.celulas, mapa.origem, SEMENTE);
+    const campos = prepararCamposGrama(celulas, { origem: mapa.origem, yNivel1: 0.4, niveis: mapa.alturas });
+    const beira = margemDaGramaNaArea(mapa.origem[0], mapa.origem[1], mapa.largura, mapa.altura, SEMENTE);
     const grama = instanciarGrama(campos, superficieJson, {
       semTeto: true,
       alturaChao: (x, z) => alturaChaoGrampeada(mapa.relevo!, x, z),
       // A8b: a grama encolhe pela distância à água, a mesma conta do chunk.
-      pertoDaAgua: pertoDaAguaNaArea(mapa.origem[0], mapa.origem[1], mapa.largura, mapa.altura, SEMENTE),
+      pertoDaAgua: beira?.perto,
+      deitarNaAgua: beira?.deitar,
     });
     expect(instanciarGramaDoJogo(campos, SEMENTE).cartoes).toBe(grama.cartoes);
     const janela = { grama };

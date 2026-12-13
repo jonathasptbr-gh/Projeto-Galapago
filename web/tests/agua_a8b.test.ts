@@ -84,7 +84,9 @@ describe('água A8b — margem viva', () => {
     for (let z = 160; z < 208; z += 0.37) for (let x = 80; x < 144; x += 0.41) {
       const b = aguaComBordaEm(x, z, 42).borda;
       const k = perto(x, z);
-      if (b > 0.3) { expect(k).toBe(0); agua++; }
+      // R1: no gramado uns fios entram até ~0,45 u na água rasa; mais
+      // fundo, nenhum nasce (`GRAMA_SOME` = 0,3).
+      if (b > 0.65) { expect(k).toBeLessThan(0.3); agua++; }
       if (b < -3) { expect(k).toBe(1); longe++; }
       if (b < -0.8 && b > -1.2 && k > 0.05 && k < 0.95) meio++;
     }

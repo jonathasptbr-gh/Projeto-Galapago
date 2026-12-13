@@ -69,6 +69,7 @@ tools/captura.sh --local --semente 7      # web/dist via vite preview
 tools/captura.sh --saida /tmp/x.png --espera 4000
 tools/captura.sh --local --qualidade baixa  # perfil de qualidade (vale ?qualidade=)
 tools/captura.sh --local --na-agua --zoom 0.4   # lobo no lago mais próximo, câmera perto
+tools/captura.sh --local --lobo 141,203 --zoom 0.3  # lobo num ponto do mundo (x,z)
 ```
 
 Imprime uma linha JSON (`ok`, `quadros`, `draws`, `triangulos`, `perdas`,

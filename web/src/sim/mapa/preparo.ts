@@ -23,7 +23,7 @@ import superficieJson from '../../data/superficie.json';
 import { instanciarGrama, type CamposGrama, type LoteGrama } from '../grama_lote';
 import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 import { CHUNKS_JANELA, TAMANHO_CHUNK } from './campo';
-import { buffersDoLote, gramaDosChunks, pertoDaAguaNaArea, type GramaChunk } from './grama_chunk';
+import { buffersDoLote, gramaDosChunks, margemDaGramaNaArea, type GramaChunk } from './grama_chunk';
 import { gerarJanela, type MapaGerado } from './janela';
 import type { MemoChunks } from './regiao';
 import type { ChunkMapa } from './chunk';
@@ -72,9 +72,10 @@ export const Y_NIVEL_1_JOGO = NIVEL_CHAO * ALTURA_NIVEL;
  */
 export function instanciarGramaDoJogo(campos: CamposGrama, semente?: number): LoteGrama {
   // Com a semente, a grama encolhe pela distância à água (A8b), como nos chunks.
-  const pertoDaAgua = semente === undefined ? undefined
-    : pertoDaAguaNaArea(campos.origem[0], campos.origem[1], campos.largura, campos.altura, semente);
-  return instanciarGrama(campos, superficieJson, { semTeto: true, pertoDaAgua });
+  // R1: e deita na água rasa do gramado (as células já vêm de `celulasComGramaNaAgua`).
+  const beira = semente === undefined ? undefined
+    : margemDaGramaNaArea(campos.origem[0], campos.origem[1], campos.largura, campos.altura, semente);
+  return instanciarGrama(campos, superficieJson, { semTeto: true, pertoDaAgua: beira?.perto, deitarNaAgua: beira?.deitar });
 }
 
 export interface TempoPreparo {
@@ -99,7 +100,7 @@ export interface MargemChunk {
   cx: number;
   cz: number;
   margem: Float32Array | null;
-  /** A8b: margem viva (curva, nascente) por vértice (`vivaDoCampo`). */
+  /** A8b/R1: margem viva (curva, nascente, gramado) por vértice (`vivaDoCampo`). */
   viva: Float32Array | null;
   lamina: LaminaAgua | null;
 }

@@ -158,23 +158,27 @@ const BORDA_RUIDO = 0.2;
  * atributos (o chão da cena detalhada) o WebGL lê 0 e nada muda.
  */
 const LAMA_BEIRA_GLSL = `
-float relevoLamaBeira(float beira, float barranco, float mancha) {
+float relevoLamaBeira(float beira, float barranco, float mancha, float gramado) {
   if (beira < 0.001 || beira > 1.2) return 0.0;
+  // R1: no gramado até a água a lama fica só em manchas raras.
+  float rara = mix(1.0, smoothstep(0.74, 0.82, mancha), gramado);
+  if (rara <= 0.0) return 0.0;
   // Distância à linha d'água: positiva em terra, negativa sob a água.
   float dist = (1.0 - beira) * 2.0;
   float larg = 1.35 * mix(0.35, 1.4, smoothstep(0.3, 0.7, mancha)) * mix(1.0, 0.5, barranco);
   // A lama entra na água (até ~0,35 u, recortada), sem faixa limpa na beira.
   float sob = 1.0 - smoothstep(0.08 + 0.2 * mancha, 0.38, -dist);
-  return (1.0 - smoothstep(larg - 0.35, larg + 0.05, dist)) * sob * 0.85;
+  return (1.0 - smoothstep(larg - 0.35, larg + 0.05, dist)) * sob * 0.85 * rara;
 }
 `;
 
 const VERTICE_DECL = `uniform sampler2D tSplat;
 uniform sampler2D tDetalhe;
 attribute float beiraAgua;
-attribute vec2 margemViva;
+attribute vec3 margemViva;
 varying float vRelevoBeira;
 varying float vRelevoBarranco;
+varying float vRelevoGramado;
 ${LAMA_BEIRA_GLSL}
 uniform vec2 uChaoOrigem;
 uniform vec2 uChaoTam;
@@ -215,10 +219,11 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       vec4 relevoSp = texture2D(tSplat, relevoUv);
       vRelevoBeira = beiraAgua;
       vRelevoBarranco = smoothstep(0.1, 0.7, -margemViva.x);
+      vRelevoGramado = margemViva.z;
       // A8c: lama da beira com corpo — vale como G e ganha torrões (±2,5 cm
       // por vértice, onda de ~1,5 u) que a malha de 0,5 u consegue desenhar.
       float relevoMancha = texture2D(tDetalhe, relevoMundo.xz * 0.033 + vec2(0.71, 0.13)).r;
-      float relevoBeiraL = relevoLamaBeira(beiraAgua, vRelevoBarranco, relevoMancha);
+      float relevoBeiraL = relevoLamaBeira(beiraAgua, vRelevoBarranco, relevoMancha, vRelevoGramado);
       // Rente à água a lama não levanta (furaria a lâmina): só cor e bump.
       float relevoSobe = relevoBeiraL * smoothstep(0.0, 0.45, (1.0 - beiraAgua) * 2.0);
       relevoSp.g = max(relevoSp.g, relevoSobe);
@@ -262,6 +267,7 @@ varying vec2 vRelevoXZ;
 varying float vRelevoUp;
 varying float vRelevoBeira;
 varying float vRelevoBarranco;
+varying float vRelevoGramado;
 ${LAMA_BEIRA_GLSL}
 `;
 
@@ -278,7 +284,7 @@ const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
       vec4 relevoSp = texture2D(tSplat, relevoUv);
       // A8c: a lama da beira, a mesma conta do vértice, no fragmento.
       float relevoBeiraL = relevoLamaBeira(vRelevoBeira, vRelevoBarranco,
-        texture2D(tDetalhe, vRelevoXZ * 0.033 + vec2(0.71, 0.13)).r);
+        texture2D(tDetalhe, vRelevoXZ * 0.033 + vec2(0.71, 0.13)).r, vRelevoGramado);
       relevoSp.g = max(relevoSp.g, relevoBeiraL);
       float relevoGrao = texture2D(tDetalhe, vRelevoXZ * uRelevoGrao).r;
       float relevoRuido = (relevoGrao - 0.5) * 2.0 * uRelevoBordaRuido;

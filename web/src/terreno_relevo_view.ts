@@ -25,7 +25,7 @@ import * as THREE from 'three';
 import { indiceNivel } from './sim/niveis';
 import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { MARGEM_MAX } from './sim/agua_margem';
-import { laminaDoCampo, margemDoCampo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
+import { CANAIS_VIVA, laminaDoCampo, margemDoCampo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { corDoTopo, coresDe } from './world_gen';
 
 /**
@@ -55,7 +55,7 @@ export function semearMargemDoChunk(c: ChunkRelevo, margem: Float32Array | null,
 }
 
 /**
- * Margem viva (A8b) nos vértices do chunk: pares (curva, nascente) de
+ * Margem viva (A8b) nos vértices do chunk: trios (curva, nascente, gramado) de
  * `sim/mapa/margem_chunk.vivaDoCampo`, memorizados como a margem.
  */
 const VIVAS = new WeakMap<ChunkRelevo, Float32Array | null>();
@@ -159,7 +159,7 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   geo.setAttribute('beiraAgua', new THREE.BufferAttribute(beira, 1));
   // Margem viva (A8b): lado da curva (praia/barranco) e perto da nascente.
   const viva = margem ? vivaDoChunk(c) : null;
-  geo.setAttribute('margemViva', new THREE.BufferAttribute(viva ?? new Float32Array(total * 2), 2));
+  geo.setAttribute('margemViva', new THREE.BufferAttribute(viva ?? new Float32Array(total * CANAIS_VIVA), CANAIS_VIVA));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
@@ -182,10 +182,10 @@ export function malhaTerrenoRelevo(c: ChunkRelevo, material: THREE.Material): TH
 
 const VERTICE_DECL = `attribute vec4 pesosBioma;
 attribute float beiraAgua;
-attribute vec2 margemViva;
+attribute vec3 margemViva;
 varying vec4 vPesosBioma;
 varying float vBeiraAgua;
-varying vec2 vMargemViva;
+varying vec3 vMargemViva;
 `;
 
 const VERTICE_CODIGO = `#include <begin_vertex>
@@ -209,7 +209,7 @@ uniform vec3 uBarranco;
 uniform vec3 uMusgo;
 varying vec4 vPesosBioma;
 varying float vBeiraAgua;
-varying vec2 vMargemViva;
+varying vec3 vMargemViva;
 `;
 
 /**
@@ -261,6 +261,10 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         float mancha = texture2D(tDetalhe, vChaoXZ * 0.033 + vec2(0.71, 0.13)).r;
         float largLama = uTerraMolhadaLargura * mix(0.3, 1.55, smoothstep(0.3, 0.7, mancha));
         largLama = max(0.3, largLama * mix(1.0, 0.5, barranco));
+        // R1: gramado até a água — sem a faixa de lama (só manchas raras) e
+        // quase sem a terra úmida: a grama vai até a beira.
+        float gramado = vMargemViva.z;
+        float lamaRara = mix(1.0, smoothstep(0.74, 0.82, mancha), gramado);
         // Borda da lama nítida e recortada (a grama que some aos poucos deixa
         // ver o chão: um degradê largo aqui lia como borrão).
         float molhadoBeira = 1.0 - smoothstep(largLama - 0.2, largLama + 0.04,
@@ -278,8 +282,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         float limoChao = smoothstep(0.58, 0.7,
           texture2D(tDetalhe, vChaoXZ * 0.12 + vec2(0.17, 0.43)).r * 0.7 + seixo * 0.3);
         corUmida = mix(corUmida, uMusgo * (0.7 + 0.35 * seixo) * luzBioma, limoChao * 0.75);
-        corBioma = mix(corBioma, corUmida, umidoVerde);
-        corBioma = mix(corBioma, corMolhada, molhadoBeira * naBeira);
+        corBioma = mix(corBioma, corUmida, umidoVerde * (1.0 - 0.75 * gramado));
+        corBioma = mix(corBioma, corMolhada, molhadoBeira * lamaRara * naBeira);
         // Praia: cascalho e areia claros, mais escuros (molhados) rente à água.
         float largPraia = 0.4 + 1.5 * praia;
         float naPraia = (1.0 - smoothstep(largPraia * 0.6, largPraia, distTerra + (rb2 - 0.5) * 0.5)) * praia;

@@ -848,3 +848,48 @@ controle "sem contorno analítico" caiu de >10% para 2,5% de quinas, porque o
 chão agora cruza o nível perto da beira. Capturas por software (semente 42):
 nascente, subida, barrancos, meio e trecho de baixo. Não verificado: o
 rastro dos obstáculos em movimento e o FPS no aparelho (`?debug=1`).
+
+## Receita de margem e gramado até a água (R1)
+
+Primeira etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano-agora)
+(2026-12-13), da análise em
+[tipos de margem](../conceito/agua.md#tipos-de-margem-análise-2026-12-13).
+
+- **Receita de margem** ([hidrografia](../../web/src/sim/mapa/hidrografia.ts),
+  `ReceitaMargem`, `receitaEm`): cada lado do rio tem pesos contínuos por
+  tipo — hoje `barranco` (A8c) e `gramado` —, escolhidos pelo contexto e por
+  ruídos largos, sem fronteira. É função do mundo (chunks vizinhos
+  concordam); o perfil do chão (`chaoCortado`), o desenho e a grama leem a
+  mesma receita. Os tipos da R2–R5 entram como campos novos.
+- **Gramado até a água** (`gramadoEm`, 0..1): trecho reto ou de remanso
+  (curvatura abaixo de ~0,3 da cheia), chão do lado a menos de ~0,35–0,7 u
+  acima da água (medido a 2 u além da beira, na normal do eixo), campo ou
+  planície (nem serra, nem mata úmida), fora do barranco e do olho d'água;
+  um ruído de ~14 u liga e desliga trechos. Semente 42: ~14% dos lados de rio
+  com gramado pleno, ~15% em transição. Lago e pântano ficam de fora (R3).
+- **Perfil:** a subida da margem fica até 3,5× mais larga (no mínimo ~1,5 u)
+  e com expoente mais baixo — encosta mansa. A beira segue rente à água
+  (P90 da folga 0,06 u) e o lobo sai do rio andando. Nível e contorno da
+  lâmina não mudam; os testes de travessia, vau e cheia passam iguais.
+- **Chão e lama:** o atributo `margemViva` ganhou o 3º canal (gramado). No
+  gramado a terra molhada e a casca de lama da beira
+  ([`relevo_view`](../../web/src/relevo_view.ts)) só aparecem em manchas
+  raras, e a terra úmida sob a grama quase some.
+- **Grama** ([`grama_chunk`](../../web/src/sim/mapa/grama_chunk.ts),
+  `margemDaGramaNaArea`): no gramado a grama fica inteira até 0,4 u da linha
+  d'água e encolhe só até ~0,6 do tamanho na beira (o carpete vai até ~0,2 u);
+  dentro d'água, uma fração dos fios (até 70%, menos quanto mais fundo)
+  entra até ~0,45 u, mais curtos e **deitados** (`deitarNaAgua`, tombo de
+  até ~52° para um lado sorteado; o vento e a pegada do shader seguem
+  valendo). As células d'água rasas desse lado viram célula de grama só na
+  cópia do semeio (`celulasComGramaNaAgua`); o mapa não muda.
+
+Testes: `margem_r1.test.ts` (fração do gramado, fora da curva e do barranco;
+encosta mansa — mediana da maior subida em 0,25 u de 0,05 contra 0,21 da
+margem comum — e chão rente; fios deitados na água rasa e nenhum fundo). O
+censo da A5c e os barrancos da A8c passam. Capturas por software (semente
+42, `tools/captura.sh --lobo 141,203`): a faixa de lama da margem de baixo
+vira gramado até a água; pedrinhas e plantas baixas de beira desse lado
+ficam meio escondidas na grama. Não verificado: os fios na água no aparelho
+(a captura por software mal os mostra), a lâmina da cheia (A7f) sobre o
+gramado e o FPS e o tempo de montagem dos chunks (`?debug=1`).

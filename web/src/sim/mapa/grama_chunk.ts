@@ -26,8 +26,8 @@ import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 import type { CampoNiveis } from '../niveis';
 import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
-import { aguaComBordaEm, aguaPodeTocarArea } from './relevo';
-import { ruidoValor } from './ruido';
+import { aguaComBordaEm, aguaPodeTocarArea, margemVivaDoRelevo } from './relevo';
+import { hash2, ruidoValor } from './ruido';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import { fundoDeCratera, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
@@ -44,10 +44,99 @@ const Y_NIVEL_1 = NIVEL_CHAO * ALTURA_NIVEL;
  */
 const GRAMA_BEIRA: readonly [number, number] = [0.3, 1.8];
 const S_GRAMA_BEIRA = 71023;
+/**
+ * Gramado até a água (R1): a grama fica inteira até `GRAMADO_BEIRA` u da
+ * linha d'água, encolhe pouco até ela e uns fios entram até `GRAMADO_DENTRO`
+ * u na água rasa (só uma fração `GRAMADO_FIOS` deles, cada vez mais curtos).
+ */
+const GRAMADO_BEIRA = 0.4;
+const GRAMADO_DENTRO = 0.45;
+const GRAMADO_FIOS = 0.7;
+const S_GRAMADO_FIOS = 71039;
+/** Receita mínima do gramado para a célula d'água rasa receber grama. */
+const GRAMADO_CELULA = 0.35;
+
+function suave(t: number): number {
+  const u = Math.min(1, Math.max(0, t));
+  return u * u * (3 - 2 * u);
+}
+
+/** A grama pela água na área: tamanho e quanto o fio deita (R1). */
+export interface MargemDaGrama {
+  /** Fator 0..1 da grama (0 na água, 1 longe dela). */
+  perto: (x: number, z: number) => number;
+  /** 0..1: quanto o fio deita — 1 dentro da água rasa do gramado. */
+  deitar: (x: number, z: number) => number;
+}
+
+/**
+ * A grama pela distância à água na área (`undefined` sem água perto): o
+ * contorno e a receita do gramado (R1) são amostrados numa grade de 1 u e
+ * interpolados.
+ */
+export function margemDaGramaNaArea(
+  x0: number,
+  z0: number,
+  largura: number,
+  altura: number,
+  semente: number,
+): MargemDaGrama | undefined {
+  if (!aguaPodeTocarArea(x0, z0, largura, altura, semente)) return undefined;
+  const nx = Math.ceil(largura) + 1;
+  const nz = Math.ceil(altura) + 1;
+  const dist = new Float32Array(nx * nz);
+  const gram = new Float32Array(nx * nz);
+  let algum = false;
+  for (let z = 0; z < nz; z++) {
+    for (let x = 0; x < nx; x++) {
+      const b = aguaComBordaEm(x0 + x, z0 + z, semente).borda;
+      const i = z * nx + x;
+      dist[i] = Number.isFinite(b) ? Math.min(8, -b) : 8;
+      if (dist[i] < GRAMA_BEIRA[1] + 1) algum = true;
+      if (dist[i] < 3) gram[i] = margemVivaDoRelevo(x0 + x, z0 + z, semente).gramado;
+    }
+  }
+  if (!algum) return undefined;
+  const lerp = (campo: Float32Array, x: number, z: number): number => {
+    const fx = Math.min(nx - 1.001, Math.max(0, x - x0));
+    const fz = Math.min(nz - 1.001, Math.max(0, z - z0));
+    const ix = Math.floor(fx), iz = Math.floor(fz);
+    const u = fx - ix, v = fz - iz;
+    const i = iz * nx + ix;
+    return (campo[i] * (1 - u) + campo[i + 1] * u) * (1 - v) + (campo[i + nx] * (1 - u) + campo[i + nx + 1] * u) * v;
+  };
+  const [a, b] = GRAMA_BEIRA;
+  const perto = (x: number, z: number): number => {
+    const d = lerp(dist, x, z);
+    if (d >= b + 0.5) return 1;
+    const r = ruidoValor(x / 1.7, z / 1.7, S_GRAMA_BEIRA + semente) - 0.5;
+    const normal = suave((d + r * 0.9 - a) / (b - a));
+    const g = lerp(gram, x, z);
+    if (g <= 0) return normal;
+    // Gramado: inteira até perto da beira, encolhe pouco até a linha d'água
+    // e, dentro dela, só alguns fios, mais curtos quanto mais fundo.
+    const dd = d + r * 0.3;
+    let gramado: number;
+    if (dd >= GRAMADO_BEIRA) gramado = 1;
+    else if (dd >= 0) gramado = 0.6 + 0.4 * suave(dd / GRAMADO_BEIRA);
+    else {
+      const w = Math.max(0, 1 + dd / GRAMADO_DENTRO);
+      const fica = hash2(Math.floor(x * 64), Math.floor(z * 64), S_GRAMADO_FIOS + semente) < GRAMADO_FIOS * w;
+      gramado = fica ? 0.4 + 0.3 * w : 0;
+    }
+    return normal + (gramado - normal) * g;
+  };
+  const deitar = (x: number, z: number): number => {
+    const d = lerp(dist, x, z);
+    if (d >= 0.3) return 0;
+    return lerp(gram, x, z) * (1 - suave((d + 0.05) / 0.3));
+  };
+  return { perto, deitar };
+}
 
 /**
  * Fator 0..1 da grama pela distância à água na área (`undefined` sem água
- * perto): o contorno é amostrado numa grade de 1 u e interpolado.
+ * perto). Ver `margemDaGramaNaArea`.
  */
 export function pertoDaAguaNaArea(
   x0: number,
@@ -56,32 +145,43 @@ export function pertoDaAguaNaArea(
   altura: number,
   semente: number,
 ): ((x: number, z: number) => number) | undefined {
-  if (!aguaPodeTocarArea(x0, z0, largura, altura, semente)) return undefined;
-  const nx = Math.ceil(largura) + 1;
-  const nz = Math.ceil(altura) + 1;
-  const dist = new Float32Array(nx * nz);
-  let algum = false;
-  for (let z = 0; z < nz; z++) {
-    for (let x = 0; x < nx; x++) {
-      const b = aguaComBordaEm(x0 + x, z0 + z, semente).borda;
-      dist[z * nx + x] = Number.isFinite(b) ? Math.min(8, -b) : 8;
-      if (dist[z * nx + x] < GRAMA_BEIRA[1] + 1) algum = true;
+  return margemDaGramaNaArea(x0, z0, largura, altura, semente)?.perto;
+}
+
+/**
+ * Gramado até a água (R1): a célula d'água (`~`) rasa, rente à beira de um
+ * lado de rio com receita de gramado, vira célula de grama (`,`) para o
+ * semeio — os fios que entram na água nascem dela; a distância real à linha
+ * d'água (`margemDaGramaNaArea`) decide quais ficam. Só a cópia para a grama:
+ * o mapa e a travessia não mudam.
+ */
+export function celulasComGramaNaAgua(
+  celulas: string[],
+  origem: readonly [number, number],
+  semente: number,
+): string[] {
+  const altura = celulas.length;
+  const largura = celulas[0]?.length ?? 0;
+  if (!aguaPodeTocarArea(origem[0], origem[1], largura, altura, semente)) return celulas;
+  let saida: string[] | null = null;
+  for (let z = 0; z < altura; z++) {
+    const linha = celulas[z];
+    let nova: string[] | null = null;
+    for (let x = 0; x < linha.length; x++) {
+      if (linha[x] !== '~') continue;
+      const wx = origem[0] + x + 0.5, wz = origem[1] + z + 0.5;
+      const b = aguaComBordaEm(wx, wz, semente).borda;
+      if (!(b > 0 && b < 1.2)) continue;
+      if (margemVivaDoRelevo(wx, wz, semente).gramado < GRAMADO_CELULA) continue;
+      nova ??= linha.split('');
+      nova[x] = ',';
+    }
+    if (nova) {
+      saida ??= celulas.slice();
+      saida[z] = nova.join('');
     }
   }
-  if (!algum) return undefined;
-  const [a, b] = GRAMA_BEIRA;
-  return (x, z) => {
-    const fx = Math.min(nx - 1.001, Math.max(0, x - x0));
-    const fz = Math.min(nz - 1.001, Math.max(0, z - z0));
-    const ix = Math.floor(fx), iz = Math.floor(fz);
-    const u = fx - ix, v = fz - iz;
-    const i = iz * nx + ix;
-    const d =
-      (dist[i] * (1 - u) + dist[i + 1] * u) * (1 - v) + (dist[i + nx] * (1 - u) + dist[i + nx + 1] * u) * v;
-    if (d >= b + 0.5) return 1;
-    const t = Math.min(1, Math.max(0, (d + (ruidoValor(x / 1.7, z / 1.7, S_GRAMA_BEIRA + semente) - 0.5) * 0.9 - a) / (b - a)));
-    return t * t * (3 - 2 * t);
-  };
+  return saida ?? celulas;
 }
 
 /** Um chunk e o seu lote. */
@@ -124,7 +224,9 @@ export function gramaDosChunks(
     semente,
     memo
   );
-  const campos = prepararCamposGrama(regiao.celulas, {
+  // R1: a água rasa do gramado recebe grama (os fios que entram nela).
+  const celulas = celulasComGramaNaAgua(regiao.celulas, regiao.origem, semente);
+  const campos = prepararCamposGrama(celulas, {
     origem: regiao.origem,
     yNivel1: Y_NIVEL_1,
     niveis: regiao.alturas,
@@ -142,10 +244,12 @@ export function gramaDosChunks(
       (cz1 - cz0 + 1) * TAMANHO_CHUNK,
       semente
     );
+  const beira = margemDaGramaNaArea(regiao.origem[0], regiao.origem[1], regiao.largura, regiao.altura, semente);
   const lote = instanciarGrama(campos, superficieJson, {
     semTeto: true,
     alturaChao: (x, z) => alturaChaoGrampeada(campoRelevo, x, z),
-    pertoDaAgua: pertoDaAguaNaArea(regiao.origem[0], regiao.origem[1], regiao.largura, regiao.altura, semente),
+    pertoDaAgua: beira?.perto,
+    deitarNaAgua: beira?.deitar,
   });
   // Fundo de cratera não tem grama: o campo editado carrega as crateras.
   // Só as que tocam os chunks pedidos (o teste roda por instância).
