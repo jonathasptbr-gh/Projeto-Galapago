@@ -70,12 +70,17 @@ export const Y_NIVEL_1_JOGO = NIVEL_CHAO * ALTURA_NIVEL;
  * que passa pela mesma porta (`semTeto`); esta fica para quem semeia uma região
  * já preparada (testes e ferramentas).
  */
-export function instanciarGramaDoJogo(campos: CamposGrama, semente?: number): LoteGrama {
+export function instanciarGramaDoJogo(
+  campos: CamposGrama,
+  semente?: number,
+  /** R2: com o chão, a grama some na parede íngreme perto da água, como nos chunks. */
+  alturaChao?: (x: number, z: number) => number,
+): LoteGrama {
   // Com a semente, a grama encolhe pela distância à água (A8b), como nos chunks.
   // R1: e deita na água rasa do gramado (as células já vêm de `celulasComGramaNaAgua`).
   const beira = semente === undefined ? undefined
     : margemDaGramaNaArea(campos.origem[0], campos.origem[1], campos.largura, campos.altura, semente);
-  return instanciarGrama(campos, superficieJson, { semTeto: true, pertoDaAgua: beira?.perto, deitarNaAgua: beira?.deitar });
+  return instanciarGrama(campos, superficieJson, { semTeto: true, alturaChao, pertoDaAgua: beira?.perto, deitarNaAgua: beira?.deitar });
 }
 
 export interface TempoPreparo {

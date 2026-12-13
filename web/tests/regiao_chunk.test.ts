@@ -67,7 +67,7 @@ describe('região e grama por chunk (etapa 2, 2026-12-03)', () => {
       pertoDaAgua: beira?.perto,
       deitarNaAgua: beira?.deitar,
     });
-    expect(instanciarGramaDoJogo(campos, SEMENTE).cartoes).toBe(grama.cartoes);
+    expect(instanciarGramaDoJogo(campos, SEMENTE, (x, z) => alturaChaoGrampeada(mapa.relevo!, x, z)).cartoes).toBe(grama.cartoes);
     const janela = { grama };
     expect(MARGEM_GRAMA_CHUNK).toBeGreaterThanOrEqual(3);
     // Um chunk do miolo da janela (longe das bordas dela).

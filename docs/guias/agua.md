@@ -944,11 +944,18 @@ Segunda etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-p
     oficina), tipo de flora `raiz` (material de casca, sem sombra, sem vento).
     `decorDaMargem` põe 1 a 3 tufos por candidato da beira onde o barranco
     (`barrancoEm` > 0,5) tem parede de ao menos 0,35 u (`bordaDoBarranco` anda
-    pela normal até a borda de cima), virados para a água. No plano da flora
-    (`ancoraDaRaiz`) cada tufo se ancora onde o chão DESENHADO começa a descer
-    íngreme e estica para fora o quanto a encosta pede (`esticaDaRaiz`): a
-    malha de 0,5 u arredonda a quina, e a raiz pendurada na borda do relevo
-    ficava ~90% enterrada; agora ~10% (o anel da base).
+    pela normal até a borda de cima), virados para a água. A malha é quase
+    vertical (sai 0,3–0,42 para fora a cada 1 que desce). No plano da flora
+    (`ancoraDaRaiz`) cada tufo se ancora onde o chão DESENHADO já é parede
+    (desce mais de 2 por u) e estica para fora só o que a parede pede, no
+    máximo 2× (`esticaDaRaiz`, conferido no meio e nas laterais do tufo); sem
+    parede assim, não nasce. 2º ajuste do operador: ancorada na quina
+    arredondada da malha (quase plana) ela esticava até 4× e saía comprida,
+    quase na horizontal. A ponta de algumas ainda entra na terra no pé.
+  - **Sem grama na parede** ([`grama_lote`](../../web/src/sim/grama_lote.ts)):
+    perto da água, fios, carpete e flores somem onde o chão desenhado passa de
+    ~45° (de todo a ~58°) — a parede do barranco é terra exposta (ajuste do
+    operador: havia fiapos de grama na encosta).
 - **Atributos:** `vivaDoCampo` passa a 5 canais (`CANAIS_VIVA`): curva,
   nascente, gramado, cascalho (o `margemViva`, agora `vec4`) e, no barranco,
   a profundidade abaixo do topo da parede (`MargemViva.topoParede` − chão; o
@@ -957,7 +964,8 @@ Segunda etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-p
 Testes: `margem_r2.test.ts` (banco só na curva de dentro, fora do barranco e
 do gramado; banco largo e baixo com a beira rente; paredes variadas; seixos
 até o fim do banco; os canais novos nos vértices do chunk; raízes pequenas,
-na borda de paredes com altura, e quase inteiras fora do chão desenhado). O
+na borda de paredes com altura, descendo a parede desenhada; nenhum fio de
+grama na parede). O
 `agua_a8b.test.ts` aceita seixos até o fim do banco. Capturas por software
 (semente 42): `tools/captura.sh --lobo 131,190` (banco de cascalho) e
 `--lobo 162,137` / `--lobo 167,136 --zoom 0.4` (barranco com camadas e raízes). Não verificado: o FPS e o

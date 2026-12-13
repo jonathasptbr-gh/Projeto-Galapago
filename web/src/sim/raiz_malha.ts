@@ -23,10 +23,14 @@ export interface MalhaRaiz {
 export const VARIANTES_RAIZ = 3;
 /**
  * Quanto a raiz desce por unidade que sai da parede, com folga (a malha se
- * inclina ~0,45–0,7 para fora a cada 1 que desce): quem a planta estica o +Z
+ * inclina 0,3–0,42 para fora a cada 1 que desce, quase vertical): quem a planta estica o +Z
  * até a raiz descer menos que a encosta do chão desenhado.
  */
-export const RAIZ_DESCE_POR_SAIR = 2.4;
+export const RAIZ_DESCE_POR_SAIR = 3.3;
+/** Inclinação do chão desenhado (queda por u) a partir da qual ele é parede. */
+export const RAIZ_PAREDE = 2;
+/** Quanto a raiz pode esticar para fora seguindo a parede (ela não deita). */
+export const RAIZ_ESTICA_MAX = 2;
 /** Prefixo dos nomes no asset da flora. */
 export const PREFIXO_RAIZ = 'Raizes';
 
@@ -86,7 +90,7 @@ export function malhaRaiz(variante: number): MalhaRaiz {
       centros.push([
         inicio[0] + lateral * t + Math.sin(fase + t * 5) * 0.012 * t,
         inicio[1] + y,
-        inicio[2] + lean * comprimento * t * (0.7 + 0.3 * t),
+        inicio[2] + lean * comprimento * t,
       ]);
       raios.push(raio0 * (1 - 0.8 * t));
     }
@@ -118,14 +122,14 @@ export function malhaRaiz(variante: number): MalhaRaiz {
     const x = (r() - 0.5) * 0.14;
     const comprimento = 0.15 + 0.2 * r();
     const raio = 0.01 + 0.004 * r();
-    const lean = 0.45 + 0.25 * r();
+    const lean = 0.3 + 0.12 * r();
     const lateral = (r() - 0.5) * 0.06;
     fio([x, 0.02, -0.01], comprimento, raio, lean, lateral, 4);
     if (r() < 0.4) {
       // Galhinho saindo do meio do fio.
       const t = 0.35 + 0.3 * r();
       fio([x + lateral * t, 0.02 - comprimento * t, -0.01 + lean * comprimento * t * 0.8],
-        comprimento * 0.45, raio * 0.5, lean + 0.2, (r() - 0.5) * 0.08, 2);
+        comprimento * 0.45, raio * 0.5, lean + 0.15, (r() - 0.5) * 0.08, 2);
     }
   }
   return { v, c, tri: c.length / 3 };

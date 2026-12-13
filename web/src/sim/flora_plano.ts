@@ -22,7 +22,7 @@ import {
 } from './mapa/edicao_relevo';
 import { hash2 } from './mapa/ruido';
 import { decorDaMargemDoRelevo } from './mapa/relevo';
-import { PREFIXO_RAIZ, RAIZ_DESCE_POR_SAIR } from './raiz_malha';
+import { PREFIXO_RAIZ, RAIZ_DESCE_POR_SAIR, RAIZ_ESTICA_MAX, RAIZ_PAREDE } from './raiz_malha';
 import { ALTURA_NIVEL } from './natureza';
 import { baseNaPegada } from './mapa/altura_jogo';
 import type { MapaGerado } from './mapa/janela';
@@ -615,33 +615,47 @@ export function esticaDaRaiz(
   const fx = Math.sin(giro), fz = Math.cos(giro);
   const h0 = alturaChao(x, z);
   let estica = 1;
-  let fora = 0;
-  for (const desce of [0.06, 0.12, 0.2, 0.3].map((v) => v * escala)) {
-    while (h0 - alturaChao(x + fx * fora, z + fz * fora) < desce) {
-      fora += 0.05;
+  // Anda em passos de 2 cm e interpola o ponto exato em que o chão desceu
+  // `desce` (o passo grosso, perto de profundidades de centímetros, inflava
+  // o esticão).
+  let fora = 0, quedaAntes = 0;
+  for (const desce of [0.06, 0.12, 0.2, 0.3, 0.38].map((v) => v * escala)) {
+    let queda = h0 - alturaChao(x + fx * fora, z + fz * fora);
+    while (queda < desce) {
+      quedaAntes = queda;
+      fora += 0.02;
       if (fora > 1.2) return Infinity;
+      queda = h0 - alturaChao(x + fx * fora, z + fz * fora);
     }
-    estica = Math.max(estica, (fora * RAIZ_DESCE_POR_SAIR) / desce);
+    const exato = fora - 0.02 * (queda - desce) / Math.max(1e-6, queda - quedaAntes);
+    estica = Math.max(estica, (Math.max(0, exato) * RAIZ_DESCE_POR_SAIR) / desce);
   }
   return estica;
 }
 
 /**
  * R2: onde pendurar a raiz no chão DESENHADO, a partir do ponto `(x, z)` da
- * borda do relevo, olhando para a água (`giro`): o primeiro ponto, até 1 u
- * para fora, em que o chão começa a descer íngreme (mais de 0,8 por u), e o
- * esticão que a raiz precisa ali (`esticaDaRaiz`). `null` se não há descida
- * íngreme perto ou se a raiz teria de deitar demais (esticão > 4).
+ * borda do relevo, olhando para a água (`giro`): o primeiro ponto, até 1,5 u
+ * para fora, em que o chão desenhado já é parede (desce mais de `RAIZ_PAREDE`
+ * por u) e a raiz desce junto dela esticando no máximo `RAIZ_ESTICA_MAX`
+ * (`esticaDaRaiz`). `null` sem parede assim: a raiz não deita para fora
+ * (ajuste do operador — na quina arredondada ela esticava até 4× e saía
+ * comprida, quase na horizontal).
  */
 export function ancoraDaRaiz(
   alturaChao: (x: number, z: number) => number, x: number, z: number, giro: number, escala: number,
 ): [number, number, number] | null {
   const fx = Math.sin(giro), fz = Math.cos(giro);
-  for (let f = -0.3; f <= 1; f += 0.05) {
+  for (let f = -0.3; f <= 1.5; f += 0.05) {
     const ax = x + fx * f, az = z + fz * f;
-    if ((alturaChao(ax, az) - alturaChao(ax + fx * 0.1, az + fz * 0.1)) / 0.1 < 0.8) continue;
-    const estica = esticaDaRaiz(alturaChao, ax, az, giro, escala);
-    return estica <= 4 ? [ax, az, estica] : null;
+    if ((alturaChao(ax, az) - alturaChao(ax + fx * 0.1, az + fz * 0.1)) / 0.1 < RAIZ_PAREDE) continue;
+    // No meio e nas laterais do tufo (os fios se espalham ~±8 cm em X local).
+    let estica = 1;
+    for (const lado of [-0.08, 0, 0.08]) {
+      const lx = Math.cos(giro) * lado * escala, lz = -Math.sin(giro) * lado * escala;
+      estica = Math.max(estica, esticaDaRaiz(alturaChao, ax + lx, az + lz, giro, escala));
+    }
+    if (estica <= RAIZ_ESTICA_MAX) return [ax, az, estica];
   }
   return null;
 }

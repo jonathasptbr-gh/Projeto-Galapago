@@ -201,7 +201,7 @@ describe('R2 — raízes do barranco (ajuste do operador)', () => {
 });
 
 describe('R2 — raízes no chão desenhado', () => {
-  it('pendem da quina da malha do chão, quase inteiras fora da terra', () => {
+  it('descem a parede do chão desenhado, a maior parte fora da terra', () => {
     const flora = JSON.parse(fs.readFileSync('public/data/flora.json', 'utf8'));
     const raizes = malhasDeRaiz();
     const resumo = resumoDaFlora({ meshes: { ...flora.meshes, ...raizes } });
@@ -221,10 +221,33 @@ describe('R2 — raízes no chão desenhado', () => {
           const lx = m.v[k] * it.escala[0], ly = m.v[k + 1] * it.escala[1], lz = m.v[k + 2] * it.escala[2];
           if (it.y + ly < h(it.x + c * lx + s * lz, it.z - s * lx + c * lz) - 0.01) abaixo++;
         }
-        // Medido: 7–13% (o anel da base, encostado na terra).
-        expect(abaixo / (m.v.length / 3), `${it.x},${it.z}`).toBeLessThan(0.2);
+        // Medido: ~7–37% (o anel da base, encostado na terra, e a ponta de
+        // algumas, que entra no chão onde a parede desenhada amacia no pé).
+        expect(abaixo / (m.v.length / 3), `${it.x},${it.z}`).toBeLessThan(0.4);
       }
     }
     expect(n).toBeGreaterThan(3);
+  });
+});
+
+describe('R2 — sem grama na parede do barranco', () => {
+  it('perto da água a grama some onde o chão desenhado passa de ~58°', () => {
+    // O trecho de barranco alto medido (semente 42).
+    const cx = Math.floor(168 / TAMANHO_CHUNK), cz = Math.floor(137 / TAMANHO_CHUNK);
+    const d = prepararJanela(cx * TAMANHO_CHUNK - 32, cz * TAMANHO_CHUNK - 32, S, [[cx, cz]], []);
+    const { relevo } = relevoDoChunkNaJanela(cx, cz, d.mapa, new Map(), []);
+    const h = (x: number, z: number): number => alturaChao(relevo.campo, x, z, S);
+    const lote = d.gramaChunks.find((g) => g.cx === cx && g.cz === cz)!.lote;
+    const m = lote.matrizesTufos;
+    let naParede = 0, perto = 0;
+    for (let i = 0; i < lote.tufos; i++) {
+      const x = m[i * 16 + 12], z = m[i * 16 + 14];
+      if (aguaComBordaEm(x, z, S).borda < -3) continue;
+      perto++;
+      const gx = (h(x + 0.15, z) - h(x - 0.15, z)) / 0.3, gz = (h(x, z + 0.15) - h(x, z - 0.15)) / 0.3;
+      if (Math.hypot(gx, gz) > 1.6) naParede++;
+    }
+    expect(perto).toBeGreaterThan(50);
+    expect(naParede).toBe(0);
   });
 });

@@ -280,7 +280,19 @@ export function instanciarGrama(
   let tufos = semearTufos(campos.mascara, campos.largura, campos.altura, g, extras);
   let cartoes = semearCartoes(campos.mascara, campos.largura, campos.altura, g, extras);
   let flores = semearFlores(campos.mascara, campos.largura, campos.altura, f);
+  const chao = opcoes.alturaChao;
   if (perto) {
+    // R2 (ajuste do operador): na parede de terra perto da água (o barranco)
+    // não nasce grama — a encosta do chão desenhado acima de ~45° apaga o fio
+    // aos poucos até ~58°.
+    const encosta = chao
+      ? (x: number, z: number): number => {
+          const gx = (chao(x + 0.15, z) - chao(x - 0.15, z)) / 0.3;
+          const gz = (chao(x, z + 0.15) - chao(x, z - 0.15)) / 0.3;
+          const t = Math.min(1, Math.max(0, (Math.hypot(gx, gz) - 1) / 0.6));
+          return 1 - t * t * (3 - 2 * t);
+        }
+      : (): number => 1;
     // A8b: a orla da água encolhe a grama (o mesmo `orla` da borda do
     // gramado); abaixo de `GRAMA_SOME` ela sai. Flor só longe da lama.
     // O cartão do carpete encolhido vira borrão (textura minúscula): sai
@@ -288,7 +300,7 @@ export function instanciarGrama(
     const encolher = <T extends { x: number; z: number; orla: number }>(lista: T[], some: number, base: number): T[] => {
       const out: T[] = [];
       for (const it of lista) {
-        const k = perto(it.x, it.z);
+        const k = perto(it.x, it.z) * encosta(it.x, it.z);
         if (k < some) continue;
         it.orla *= base + (1 - base) * k;
         out.push(it);
@@ -297,10 +309,9 @@ export function instanciarGrama(
     };
     tufos = encolher(tufos, GRAMA_SOME, 0);
     cartoes = encolher(cartoes, CARPETE_SOME, 0.55);
-    flores = flores.filter((fl) => perto(fl.x, fl.z) > 0.7);
+    flores = flores.filter((fl) => perto(fl.x, fl.z) > 0.7 && encosta(fl.x, fl.z) > 0.7);
   }
 
-  const chao = opcoes.alturaChao;
   const plantarEm = chao
     ? (x: number, z: number): number => chao(x, z) - 0.02
     : (x: number, z: number): number => alturaEm(campos.alturaCampo, x, z) - 0.02;
