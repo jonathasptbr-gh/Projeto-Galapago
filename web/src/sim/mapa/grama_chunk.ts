@@ -26,7 +26,8 @@ import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 import type { CampoNiveis } from '../niveis';
 import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
-import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo } from './relevo';
+import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo, plantasDaBeiraDoRelevo } from './relevo';
+import { cartoesDaBeira, MOLHO_RAIO } from './beira_plantas';
 import { LARGURA_BANCO } from './hidrografia';
 import { ruidoValor } from './ruido';
 import { gerarRegiao, type MemoChunks } from './regiao';
@@ -371,7 +372,21 @@ export function gramaDosChunks(
       semente
     );
   const beira = margemDaGramaNaArea(regiao.origem[0], regiao.origem[1], regiao.largura, regiao.altura, semente);
+  // N3b: os molhos de junco e ciperácea dos chunks pedidos, com a faixa do
+  // raio do molho em volta (o molho do vizinho que entra no chunk); cada
+  // cartão fica no chunk onde cai (`repartir`).
+  const folga = MOLHO_RAIO * 1.5;
+  const cartoesBeira = cartoesDaBeira(
+    plantasDaBeiraDoRelevo(
+      cx0 * TAMANHO_CHUNK - folga,
+      cz0 * TAMANHO_CHUNK - folga,
+      (cx1 + 1) * TAMANHO_CHUNK + folga,
+      (cz1 + 1) * TAMANHO_CHUNK + folga,
+      semente,
+    ),
+  );
   const lote = instanciarGrama(campos, superficieJson, {
+    beira: cartoesBeira,
     semTeto: true,
     alturaChao: (x, z) => alturaChaoGrampeada(campoRelevo, x, z),
     pertoDaAgua: beira?.perto,
@@ -406,7 +421,11 @@ function repartir(
   const n = chunks.length;
   const yMin = new Float32Array(n).fill(Infinity);
   const yMax = new Float32Array(n).fill(-Infinity);
-  const camada = (matrizes: Float32Array, total: number): { m: Float32Array[]; n: number[] } => {
+  const camada = (
+    matrizes: Float32Array,
+    total: number,
+    extra?: Float32Array,
+  ): { m: Float32Array[]; n: number[]; e: Float32Array[] } => {
     const dono = new Int32Array(total);
     const conta = new Array<number>(n).fill(0);
     for (let i = 0; i < total; i++) {
@@ -422,17 +441,20 @@ function repartir(
       if (y > yMax[k]) yMax[k] = y;
     }
     const m = conta.map((c) => new Float32Array(c * 16));
+    const e = conta.map((c) => new Float32Array(extra ? c * 3 : 0));
     const cursor = new Array<number>(n).fill(0);
     for (let i = 0; i < total; i++) {
       const k = dono[i];
       if (k < 0) continue;
+      if (extra) e[k].set(extra.subarray(i * 3, i * 3 + 3), cursor[k] * 3);
       m[k].set(matrizes.subarray(i * 16, i * 16 + 16), cursor[k]++ * 16);
     }
-    return { m, n: conta };
+    return { m, n: conta, e };
   };
   const c = camada(lote.matrizesCartoes, lote.cartoes);
   const t = camada(lote.matrizesTufos, lote.tufos);
   const f = camada(lote.matrizesFlores, lote.flores);
+  const be = camada(lote.matrizesBeira, lote.beira, lote.tonsBeira);
   return chunks.map(([cx, cz], k) => {
     const vazio = yMin[k] > yMax[k];
     return {
@@ -445,6 +467,9 @@ function repartir(
         tufos: t.n[k],
         matrizesFlores: f.m[k],
         flores: f.n[k],
+        matrizesBeira: be.m[k],
+        tonsBeira: be.e[k],
+        beira: be.n[k],
         baldes: {
           colunas: 1,
           linhas: 1,
@@ -452,6 +477,7 @@ function repartir(
           cortesCartoes: Uint32Array.of(0, c.n[k]),
           cortesTufos: Uint32Array.of(0, t.n[k]),
           cortesFlores: Uint32Array.of(0, f.n[k]),
+          cortesBeira: Uint32Array.of(0, be.n[k]),
           yMin: Float32Array.of(vazio ? 0 : yMin[k]),
           yMax: Float32Array.of(vazio ? 0 : yMax[k]),
         },
@@ -480,6 +506,9 @@ export function buffersDoLote(lote: LoteGrama): ArrayBuffer[] {
     lote.baldes.cortesCartoes.buffer as ArrayBuffer,
     lote.baldes.cortesTufos.buffer as ArrayBuffer,
     lote.baldes.cortesFlores.buffer as ArrayBuffer,
+    lote.matrizesBeira.buffer as ArrayBuffer,
+    lote.tonsBeira.buffer as ArrayBuffer,
+    lote.baldes.cortesBeira.buffer as ArrayBuffer,
     lote.baldes.yMin.buffer as ArrayBuffer,
     lote.baldes.yMax.buffer as ArrayBuffer,
   ];

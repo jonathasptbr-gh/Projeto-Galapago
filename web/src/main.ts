@@ -1544,6 +1544,9 @@ function loop(now: number): void {
   }
   // A7e: na cheia a lâmina da grade toma o rio/lago; a fixa esmaece por baixo.
   definirPesoCheia(agua ? pesoCheia(agua.sobeCheia) : 0);
+  // N3b: o nenúfar (cartão da beira) boia na água subida.
+  const uCheiaBeira = world?.grama?.uniforms.uBeiraCheia;
+  if (uCheiaBeira) uCheiaBeira.value = agua ? agua.sobeCheia : 0;
   atualizarFogo(dt);
 
   livePath();

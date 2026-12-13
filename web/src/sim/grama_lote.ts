@@ -36,6 +36,7 @@ import {
   type Tufo,
 } from './vegetacao';
 import { ruidoValor } from './mapa/ruido';
+import type { CartaoBeira } from './mapa/beira_plantas';
 
 /** O que a cena sabe do terreno além das células (2026-11-30). */
 export interface GramaOpcoes {
@@ -86,6 +87,8 @@ export interface BaldesGrama {
   cortesCartoes: Uint32Array;
   cortesTufos: Uint32Array;
   cortesFlores: Uint32Array;
+  /** N3b: os cartões dos molhos de junco e ciperácea. */
+  cortesBeira: Uint32Array;
   yMin: Float32Array;
   yMax: Float32Array;
 }
@@ -98,6 +101,15 @@ export interface LoteGrama {
   tufos: number;
   matrizesFlores: Float32Array;
   flores: number;
+  /**
+   * N3b: a camada da beira — cartões cruzados dos molhos de junco e
+   * ciperácea (`sim/mapa/beira_plantas.cartoesDaBeira`). `tonsBeira` tem 3
+   * números por cartão (vira o `instanceColor`): o tipo (coluna do atlas), a
+   * variação de tom e 0.
+   */
+  matrizesBeira: Float32Array;
+  tonsBeira: Float32Array;
+  beira: number;
   baldes: BaldesGrama;
 }
 
@@ -147,6 +159,8 @@ export interface OpcoesInstanciar {
    * fios e dos cartões; a largura cresce `CRESCE_LARGURA` disso.
    */
   crescerNaAgua?: (x: number, z: number) => number;
+  /** N3b: os cartões da beira (junco e ciperácea), já abertos em molhos. */
+  beira?: readonly CartaoBeira[];
 }
 
 /** CB2: fração do crescimento da altura que vai para a largura (capim cheio, não fino). */
@@ -180,8 +194,10 @@ function ordenarPorBalde(
   nb: number,
   baldeDe: (x: number, z: number) => number,
   yMin: Float32Array,
-  yMax: Float32Array
-): { matrizes: Float32Array; cortes: Uint32Array } {
+  yMax: Float32Array,
+  /** N3b: um buffer paralelo (`passo` números por instância) reordenado junto. */
+  extra?: { dados: Float32Array; passo: number }
+): { matrizes: Float32Array; cortes: Uint32Array; extra?: Float32Array } {
   const balde = new Uint32Array(n);
   const contagem = new Uint32Array(nb + 1);
   for (let i = 0; i < n; i++) {
@@ -197,11 +213,14 @@ function ordenarPorBalde(
   const cortes = contagem.slice();
   const saida = new Float32Array(n * 16);
   const cursor = contagem.slice(0, nb);
+  const p = extra?.passo ?? 0;
+  const saidaExtra = extra ? new Float32Array(n * p) : undefined;
   for (let i = 0; i < n; i++) {
     const destino = cursor[balde[i]]++;
     saida.set(matrizes.subarray(i * 16, i * 16 + 16), destino * 16);
+    if (saidaExtra) saidaExtra.set(extra!.dados.subarray(i * p, i * p + p), destino * p);
   }
-  return { matrizes: saida, cortes };
+  return { matrizes: saida, cortes, extra: saidaExtra };
 }
 
 /** Opções do preparo dos campos (o necessário para semear no piso certo). */
@@ -408,6 +427,21 @@ export function instanciarGrama(
     compor(matrizesFlores, i, fl.x, plantarEm(fl.x, fl.z), fl.z, fl.giro, s, s, s);
   }
 
+  // --- beira (N3b): molhos de junco e ciperácea -----------------------------
+  // Cartão cruzado: a matriz leva a largura nos dois quadrados (x e z locais)
+  // e a altura em y; finca no chão (no raso, no fundo: o molho sai da água).
+  const beira = opcoes.beira ?? [];
+  const matrizesBeira = new Float32Array(beira.length * 16);
+  const tonsBeira = new Float32Array(beira.length * 3);
+  for (let i = 0; i < beira.length; i++) {
+    const b = beira[i];
+    // O nenúfar boia no nível dele (o cartão plano: altura 1, o shader deita).
+    const y = Number.isFinite(b.nivel) ? b.nivel : plantarEm(b.x, b.z);
+    compor(matrizesBeira, i, b.x, y, b.z, b.giro, b.largura, b.altura, b.largura);
+    tonsBeira[i * 3] = b.tipo;
+    tonsBeira[i * 3 + 1] = b.tom;
+  }
+
   // --- baldes de desenho ----------------------------------------------------
   const lado = LADO_BALDE_GRAMA;
   const colunas = Math.max(1, Math.ceil(campos.largura / lado));
@@ -423,6 +457,7 @@ export function instanciarGrama(
   const c = ordenarPorBalde(matrizesCartoes, cartoes.length, nb, baldeDe, yMin, yMax);
   const t = ordenarPorBalde(matrizesTufos, tufos.length, nb, baldeDe, yMin, yMax);
   const fl = ordenarPorBalde(matrizesFlores, flores.length, nb, baldeDe, yMin, yMax);
+  const be = ordenarPorBalde(matrizesBeira, beira.length, nb, baldeDe, yMin, yMax, { dados: tonsBeira, passo: 3 });
   for (let b = 0; b < nb; b++) {
     if (yMin[b] > yMax[b]) {
       yMin[b] = 0;
@@ -437,6 +472,9 @@ export function instanciarGrama(
     tufos: tufos.length,
     matrizesFlores: fl.matrizes,
     flores: flores.length,
+    matrizesBeira: be.matrizes,
+    tonsBeira: be.extra!,
+    beira: beira.length,
     baldes: {
       colunas,
       linhas,
@@ -444,6 +482,7 @@ export function instanciarGrama(
       cortesCartoes: c.cortes,
       cortesTufos: t.cortes,
       cortesFlores: fl.cortes,
+      cortesBeira: be.cortes,
       yMin,
       yMax,
     },

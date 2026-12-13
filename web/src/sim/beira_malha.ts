@@ -1,19 +1,22 @@
 /**
- * PLANTAS DA BEIRA (N3, 2026-12-13) — malhas geradas no jogo para a
- * ciperácea, o junco, a taboa e o nenúfar, como as raízes do barranco
+ * PLANTAS DA BEIRA (N3, 2026-12-13) — a malha gerada no jogo para a
+ * taboa, como as raízes do barranco
  * (`raiz_malha`): puras e determinísticas (sem `three`, sem `Math.random`),
  * somadas ao asset da flora quando ele carrega (`flora_detalhada.comRaizes`).
  * O `flora.json` é o asset congelado da oficina e não muda.
  *
- * Espaço local: a touceira nasce em volta da origem e sobe em +Y (o nenúfar
- * deita em y ≈ 0, a lâmina d'água). Formato do asset: `v` em trios, `c` uma
+ * Espaço local: a touceira nasce em volta da origem e sobe em +Y. Formato do asset: `v` em trios, `c` uma
  * cor por vértice. O material é o do sub-bosque (vento por altura, dupla
  * face), então folha é fita de uma face só.
  *
- * Alturas (escala 1): ciperácea ~0,9 u (a umbela), junco ~1 u, taboa ~1,6 u (a espiga
- * marrom a ~1,3 u), nenúfar folhas de 0,1–0,2 u de raio rente à água. O capim
- * alto da beira (CB2) tem ~0,65 u em média: a ciperácea mistura com ele, o
- * junco e a taboa passam dele, como na natureza.
+ * Altura (escala 1): taboa ~1,6 u (a espiga marrom a ~1,3 u).
+ *
+ * N3b: o junco, a ciperácea e o nenúfar saíram daqui. Eram touceiras de
+ * ~55–220 triângulos (e um `InstancedMesh` por variante por chunk); viraram
+ * cartões de 4 triângulos na camada `beira` da grama (molhos cruzados; o
+ * nenúfar, um cartão deitado que boia com a cheia)
+ * (`sim/mapa/beira_plantas.cartoesDaBeira`, `grama_view`), que é o que deixa
+ * a densidade de touceira fechada caber no orçamento.
  */
 
 export interface MalhaBeira {
@@ -22,9 +25,11 @@ export interface MalhaBeira {
   tri: number;
 }
 
-export type EspecieBeira = 'Ciperacea' | 'Junco' | 'Taboa' | 'Nenufar';
-export const ESPECIES_BEIRA: readonly EspecieBeira[] = ['Ciperacea', 'Junco', 'Taboa', 'Nenufar'];
-/** Variantes de cada espécie (`Beira_Junco_0`..). */
+export type EspecieBeira = 'Taboa';
+export const ESPECIES_BEIRA: readonly EspecieBeira[] = ['Taboa'];
+/** Semente de cada espécie (a mesma da N3, quando havia quatro). */
+const SEMENTE_ESPECIE: Record<EspecieBeira, number> = { Taboa: 2 };
+/** Variantes de cada espécie (`Beira_Taboa_0`..). */
 export const VARIANTES_BEIRA = 2;
 /** Prefixo dos nomes no asset da flora (`Beira_<Especie>_<n>`). */
 export const PREFIXO_BEIRA = 'Beira';
@@ -117,66 +122,6 @@ function folhaArqueada(cons: Construtor, ang: number, comp: number, larg: number
 }
 
 /**
- * Ciperácea (a tiririca grande da beira): touceira de 12–16 folhas estreitas
- * e arqueadas, verde-azulada escura, com 3–5 hastes de ~0,8–1 u que passam do
- * capim e terminam na umbela em estrela com o cacho marrom.
- */
-function ciperacea(r: () => number): MalhaBeira {
-  const cons = new Construtor();
-  const n = 12 + Math.floor(r() * 5);
-  for (let f = 0; f < n; f++) {
-    const ang = (f / n) * Math.PI * 2 + r() * 0.5;
-    const comp = 0.6 + 0.25 * r();
-    folhaArqueada(cons, ang, comp, 0.06 + 0.02 * r(), 0.15 + 0.4 * r(), 0.3 + 0.3 * r(), 3,
-      '#22402c', r() < 0.3 ? '#6f8456' : '#4c6e4a', [(r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.06]);
-  }
-  // Hastes acima do capim, cada uma com a umbela: 5–7 brácteas em estrela,
-  // vergando para fora (é ela que se lê de cima), e o cacho de espiguetas
-  // marrom no meio.
-  const hastes = 3 + Math.floor(r() * 3);
-  for (let h = 0; h < hastes; h++) {
-    const ang = r() * Math.PI * 2;
-    const alto = 0.78 + 0.22 * r();
-    const lean = 0.06 + 0.1 * r();
-    const dx = Math.cos(ang), dz = Math.sin(ang);
-    cons.fita((t) => [dx * lean * t * t, alto * t, dz * lean * t * t], () => 0.03, [-dz, dx], 2, '#2c4a30', '#4f6c42');
-    const topo: V3 = [dx * lean, alto, dz * lean];
-    const nb = 5 + Math.floor(r() * 3);
-    for (let b = 0; b < nb; b++) {
-      const a2 = ang + (b / nb) * Math.PI * 2 + r() * 0.5;
-      folhaArqueada(cons, a2, 0.26 + 0.12 * r(), 0.06, 1.1, 0.45, 2, '#2f5a3a', '#5d8a55', topo);
-    }
-    cons.prisma([topo[0], topo[1] - 0.005, topo[2]], 0.045, 0.04, 5, '#5e4428', '#7a5a34');
-  }
-  return cons.malha();
-}
-
-/**
- * Junco: moita de 18–26 hastes finas e eretas, verde-escuras, algumas com o
- * tufo marrom de flor de lado, perto do topo.
- */
-function junco(r: () => number): MalhaBeira {
-  const cons = new Construtor();
-  const n = 18 + Math.floor(r() * 9);
-  for (let f = 0; f < n; f++) {
-    const ang = r() * Math.PI * 2;
-    const raioBase = 0.07 * Math.sqrt(r());
-    const ox = Math.cos(ang) * raioBase, oz = Math.sin(ang) * raioBase;
-    const alto = 0.85 + 0.4 * r();
-    const lean = 0.04 + 0.12 * r() + raioBase * 0.8;
-    const giro = r() * Math.PI * 2;
-    const dx = Math.cos(ang), dz = Math.sin(ang);
-    cons.fita((t) => [ox + dx * lean * t * t, alto * t, oz + dz * lean * t * t], (t) => 0.026 * (1 - 0.5 * t),
-      [Math.cos(giro), Math.sin(giro)], 3, '#2f4a25', r() < 0.25 ? '#8a8a4e' : '#5f7d3a');
-    if (r() < 0.3) {
-      const t = 0.72 + 0.12 * r();
-      cons.prisma([ox + dx * lean * t * t + 0.012, alto * t, oz + dz * lean * t * t], 0.014, 0.05, 3, '#6a5434', '#7d6440');
-    }
-  }
-  return cons.malha();
-}
-
-/**
  * Taboa: 7–10 folhas longas em fita, eretas e com a ponta caindo, verde-
  * amareladas; 1–3 hastes com a espiga marrom-escura (o "charuto") e a ponta
  * fina por cima.
@@ -206,65 +151,17 @@ function taboa(r: () => number): MalhaBeira {
   return cons.malha();
 }
 
-/**
- * Nenúfar: 3–6 folhas redondas com o corte em V, deitadas rente à água, de
- * raios diferentes; às vezes uma flor branca de miolo amarelo.
- */
-function nenufar(r: () => number): MalhaBeira {
-  const cons = new Construtor();
-  const n = 3 + Math.floor(r() * 4);
-  for (let f = 0; f < n; f++) {
-    const ang = r() * Math.PI * 2;
-    const dist = f === 0 ? 0 : 0.12 + 0.2 * r();
-    const cx = Math.cos(ang) * dist, cz = Math.sin(ang) * dist;
-    const raio = 0.1 + 0.1 * r();
-    const corte = r() * Math.PI * 2;
-    const y = 0.004 + 0.003 * f;
-    const lados = 9;
-    const centro: V3 = [cx, y + 0.004, cz];
-    const meio = r() < 0.5 ? '#4f8a3a' : '#5c9440';
-    const beira = '#3c6a30';
-    const abre = 0.42;
-    for (let k = 0; k < lados; k++) {
-      const a0 = corte + abre / 2 + (k / lados) * (Math.PI * 2 - abre);
-      const a1 = corte + abre / 2 + ((k + 1) / lados) * (Math.PI * 2 - abre);
-      // Volta horária vista de cima (+Y): a convenção do asset, que o
-      // `makeGeometry` inverte para a face de cima.
-      cons.tri(centro, [cx + Math.cos(a1) * raio, y + 0.008, cz + Math.sin(a1) * raio],
-        [cx + Math.cos(a0) * raio, y + 0.008, cz + Math.sin(a0) * raio], meio, beira, beira);
-    }
-  }
-  if (r() < 0.4) {
-    const fx = (r() - 0.5) * 0.2, fz = (r() - 0.5) * 0.2;
-    const pet = 7;
-    for (let k = 0; k < pet; k++) {
-      const a = (k / pet) * Math.PI * 2;
-      const b = a + Math.PI / pet;
-      const base: V3 = [fx, 0.02, fz];
-      cons.tri(base, [fx + Math.cos(a - 0.25) * 0.035, 0.05, fz + Math.sin(a - 0.25) * 0.035],
-        [fx + Math.cos(a) * 0.07, 0.075, fz + Math.sin(a) * 0.07], '#e8e4d8', '#f4f1e8', '#fbf9f2');
-      cons.tri(base, [fx + Math.cos(a) * 0.07, 0.075, fz + Math.sin(a) * 0.07],
-        [fx + Math.cos(b) * 0.04, 0.05, fz + Math.sin(b) * 0.04], '#e8e4d8', '#fbf9f2', '#f4f1e8');
-    }
-    cons.prisma([fx, 0.03, fz], 0.016, 0.02, 5, '#d8b23a', '#e8c547');
-  }
-  return cons.malha();
-}
-
 const GERADORES: Record<EspecieBeira, (r: () => number) => MalhaBeira> = {
-  Ciperacea: ciperacea,
-  Junco: junco,
   Taboa: taboa,
-  Nenufar: nenufar,
 };
 
 /** Uma variante de uma espécie. */
 export function malhaBeira(especie: EspecieBeira, variante: number): MalhaBeira {
-  const k = ESPECIES_BEIRA.indexOf(especie);
+  const k = SEMENTE_ESPECIE[especie];
   return GERADORES[especie](sorteio(0xbe17a + k * 104729 + variante * 7919));
 }
 
-/** Todas as variantes com os nomes do asset (`Beira_Junco_0`..). */
+/** Todas as variantes com os nomes do asset (`Beira_Taboa_0`..). */
 export function malhasDaBeira(): Record<string, MalhaBeira> {
   const out: Record<string, MalhaBeira> = {};
   for (const e of ESPECIES_BEIRA) {

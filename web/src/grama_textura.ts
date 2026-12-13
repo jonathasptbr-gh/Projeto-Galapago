@@ -203,3 +203,183 @@ function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number):
 
   return { dados, lado, laminas };
 }
+
+/**
+ * N3b — ATLAS DA BEIRA: a arte dos cartões do junco e da ciperácea, gerada em
+ * código como o cartão da grama (LCG de semente fixa, alfa binário, linha 0 =
+ * base). 512 × 128: a coluna 0 (x 0..127) é o junco, a 1 a ciperácea, a 2 e
+ * a 3 o nenúfar visto de cima (sem e com flor; o cartão dele é deitado) — o
+ * `instanceColor.r` da instância escolhe a coluna (`grama_view`).
+ *
+ * Aqui a cor é PINTADA (não neutra como a da grama): as duas plantas têm de
+ * se separar do capim pela cor, pedido do operador depois da N3.
+ *
+ * - **Junco**: 22–28 hastes finas e quase retas que saem de um molho estreito
+ *   e abrem um pouco no alto, verde-escuras com a ponta mais clara (umas cor
+ *   de palha), algumas com o tufo marrom de flor de lado, perto do topo.
+ * - **Ciperácea**: folhas arqueadas verde-azuladas escuras embaixo e 3–4
+ *   hastes que passam delas com a umbela no topo — brácteas em estrela e o
+ *   cacho cor de ferrugem, o que se lê de cima, acima do capim.
+ * - **Nenúfar**: 3–6 folhas redondas com o corte em V, verdes com a nervura
+ *   mais clara; na coluna 3 uma flor branca de miolo amarelo.
+ */
+export const BEIRA_LADO = 128;
+/** Colunas do atlas da beira (junco, ciperácea, nenúfar, nenúfar com flor). */
+export const BEIRA_COLUNAS = 4;
+export const SEMENTE_BEIRA = 20261213;
+
+export interface TexturaBeira {
+  dados: Uint8Array;
+  largura: number;
+  altura: number;
+}
+
+type Cor = readonly [number, number, number];
+
+function misturaCor(a: Cor, b: Cor, t: number): Cor {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
+function hex(h: string): Cor {
+  const n = parseInt(h.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
+  const L = BEIRA_LADO;
+  const largura = BEIRA_COLUNAS * L;
+  const dados = new Uint8Array(largura * L * 4);
+  const r = sorteio(semente);
+  /** Pinta um disco (alfa 255) na coluna `col`, com o sombreado da altura (não no nenúfar, visto de cima). */
+  const disco = (col: number, cx: number, cy: number, raio: number, cor: Cor): void => {
+    const y0 = Math.max(0, Math.floor(cy - raio)), y1 = Math.min(L - 1, Math.ceil(cy + raio));
+    const x0 = Math.max(1, Math.floor(cx - raio)), x1 = Math.min(L - 2, Math.ceil(cx + raio));
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+        if (dx * dx + dy * dy > raio * raio) continue;
+        // A base escurece (o molho fechado faz sombra em si mesmo).
+        const sombra = col >= 2 ? 1 : 0.55 + 0.45 * Math.min(1, y / (L * 0.55));
+        const k = (y * largura + col * L + x) * 4;
+        dados[k] = Math.round(Math.min(255, cor[0] * sombra));
+        dados[k + 1] = Math.round(Math.min(255, cor[1] * sombra));
+        dados[k + 2] = Math.round(Math.min(255, cor[2] * sombra));
+        dados[k + 3] = 255;
+      }
+    }
+  };
+  /** Traço curvo (bezier quadrática) que afila de `w0` a `w1`. */
+  const traco = (col: number, a: [number, number], c: [number, number], b: [number, number],
+    w0: number, w1: number, cor0: Cor, cor1: Cor): void => {
+    const passos = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 1.5) + 2;
+    for (let i = 0; i <= passos; i++) {
+      const t = i / passos, u = 1 - t;
+      const x = u * u * a[0] + 2 * u * t * c[0] + t * t * b[0];
+      const y = u * u * a[1] + 2 * u * t * c[1] + t * t * b[1];
+      disco(col, x, y, Math.max(0.55, (w0 + (w1 - w0) * t) / 2), misturaCor(cor0, cor1, t));
+    }
+  };
+
+  // --- junco (coluna 0) -----------------------------------------------------
+  const juncoBase = hex('#22381f'), juncoPonta = hex('#557a38'), palha = hex('#9a9456');
+  const tufo = hex('#6e4f2c');
+  const nJ = 22 + Math.floor(r() * 7);
+  for (let i = 0; i < nJ; i++) {
+    const bx = 64 + (r() - 0.5) * 40;
+    const alto = 72 + r() * (L - 6 - 72);
+    const abre = (bx - 64) * (0.5 + 0.6 * r()) + (r() - 0.5) * 16;
+    const tx = Math.min(L - 6, Math.max(5, bx + abre));
+    const ponta = r() < 0.22 ? palha : juncoPonta;
+    traco(0, [bx, 0], [bx + abre * 0.2, alto * 0.5], [tx, alto], 3.6 + r() * 1.4, 1.1, juncoBase, ponta);
+    if (r() < 0.3) {
+      const t = 0.72 + 0.12 * r();
+      const fx = bx + (tx - bx) * t * t + (r() < 0.5 ? -2.5 : 2.5);
+      const fy = alto * t;
+      for (let j = 0; j < 4; j++) disco(0, fx + (r() - 0.5) * 2, fy + j * 2.2, 2.4 - j * 0.3, tufo);
+    }
+  }
+
+  // --- ciperácea (coluna 1) -------------------------------------------------
+  const folhaBase = hex('#173a35'), folhaPonta = hex('#3f7466');
+  const haste = hex('#244a3e');
+  const bractea = hex('#3d6e52'), bracteaPonta = hex('#6f8f4e');
+  const ferrugem = hex('#a5592a'), ocre = hex('#c08436');
+  const nF = 12 + Math.floor(r() * 4);
+  for (let i = 0; i < nF; i++) {
+    const bx = 64 + (r() - 0.5) * 26;
+    const lado = r() < 0.5 ? -1 : 1;
+    const alto = 38 + r() * 36;
+    const vai = lado * (14 + r() * 36);
+    const tx = Math.min(L - 6, Math.max(5, bx + vai));
+    // Arqueada: sobe e cai para o lado (a ponta abaixo do pico).
+    traco(1, [bx, 0], [bx + vai * 0.35, alto * 1.25], [tx, alto * (0.55 + 0.3 * r())], 6 + r() * 2.5, 1.2,
+      folhaBase, folhaPonta);
+  }
+  const nH = 3 + Math.floor(r() * 2);
+  for (let h = 0; h < nH; h++) {
+    const bx = 64 + (h - (nH - 1) / 2) * 10 + (r() - 0.5) * 6;
+    const tx = Math.min(L - 26, Math.max(26, bx + (h - (nH - 1) / 2) * 16 + (r() - 0.5) * 10));
+    const ty = 92 + r() * 24;
+    traco(1, [bx, 0], [bx, ty * 0.5], [tx, ty], 2.8, 1.8, haste, haste);
+    // Umbela: brácteas em estrela, vergando para baixo, e o cacho no meio.
+    const nb = 5 + Math.floor(r() * 3);
+    for (let b = 0; b < nb; b++) {
+      const a = Math.PI * (0.1 + 0.8 * (b / (nb - 1))) + (r() - 0.5) * 0.3;
+      const comp = 13 + r() * 9;
+      const fx = tx + Math.cos(a) * comp, fy = ty + Math.sin(a) * comp * 0.35 - comp * 0.35;
+      traco(1, [tx, ty], [tx + Math.cos(a) * comp * 0.6, ty + comp * 0.25], [fx, fy], 2.4, 1, bractea, bracteaPonta);
+    }
+    for (let j = 0; j < 7; j++) {
+      disco(1, tx + (r() - 0.5) * 9, ty + 1 + r() * 5, 2.6 + r() * 1.6, misturaCor(ferrugem, ocre, r()));
+    }
+  }
+
+  // --- nenúfar (colunas 2 e 3), visto de cima --------------------------------
+  const folhaN = hex('#2f5e27'), folhaClara = hex('#5c8a38'), nervura = hex('#7fa45a');
+  const petala = hex('#f2efe4'), petalaSombra = hex('#d9d2c4'), miolo = hex('#e8c33a');
+  for (const col of [2, 3]) {
+    const nf = 3 + Math.floor(r() * 4);
+    for (let f = 0; f < nf; f++) {
+      const a = (f / nf) * Math.PI * 2 + r() * 0.6;
+      const dist = f === 0 ? 0 : 22 + r() * 18;
+      const cx = 64 + Math.cos(a) * dist, cy = 64 + Math.sin(a) * dist;
+      const raio = 17 + r() * 9;
+      const corte = r() * Math.PI * 2;
+      const cor = misturaCor(folhaN, folhaClara, r() * 0.6);
+      // Folha redonda com o corte em V (~35°) do centro até a borda.
+      for (let y = Math.max(0, Math.floor(cy - raio)); y <= Math.min(L - 1, Math.ceil(cy + raio)); y++) {
+        for (let x = Math.max(1, Math.floor(cx - raio)); x <= Math.min(L - 2, Math.ceil(cx + raio)); x++) {
+          const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+          const d = Math.hypot(dx, dy);
+          if (d > raio) continue;
+          let da = Math.atan2(dy, dx) - corte;
+          da = Math.atan2(Math.sin(da), Math.cos(da));
+          if (Math.abs(da) < 0.3 && d > 1.5) continue;
+          // Borda um pouco mais escura e as nervuras do centro para fora.
+          const borda = d > raio - 1.6 ? 0.78 : 1;
+          const ner = Math.abs(Math.sin((Math.atan2(dy, dx) - corte) * 4.5)) < 0.09 && d > 3 && d < raio - 3;
+          const c = ner ? nervura : cor;
+          const k = (y * largura + col * L + x) * 4;
+          dados[k] = Math.round(c[0] * borda);
+          dados[k + 1] = Math.round(c[1] * borda);
+          dados[k + 2] = Math.round(c[2] * borda);
+          dados[k + 3] = 255;
+        }
+      }
+    }
+    if (col === 3) {
+      // Flor: pétalas em dois anéis, miolo amarelo, perto do centro.
+      const fx = 64 + (r() - 0.5) * 20, fy = 64 + (r() - 0.5) * 20;
+      for (let p = 0; p < 9; p++) {
+        const a = (p / 9) * Math.PI * 2;
+        disco(3, fx + Math.cos(a) * 7, fy + Math.sin(a) * 7, 5, p % 2 ? petalaSombra : petala);
+      }
+      for (let p = 0; p < 6; p++) {
+        const a = (p / 6) * Math.PI * 2 + 0.5;
+        disco(3, fx + Math.cos(a) * 3.5, fy + Math.sin(a) * 3.5, 3.6, petala);
+      }
+      disco(3, fx, fy, 3, miolo);
+    }
+  }
+  return { dados, largura, altura: L };
+}

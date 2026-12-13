@@ -1415,3 +1415,76 @@ calls a mais por janela, antes do corte de tela); se a ciperácea lê no
 celular ou some no capim alto; o nenúfar na cheia (A7e: a lâmina sobe e as
 folhas ficam por baixo) e no gelo; a cor das plantas no outono e na neve (o
 material do sub-bosque tinge pela estação).
+
+## Beira de junco: densidade e custo (N3b)
+
+Ajuste do operador depois da [N3](#vegetação-da-beira-n3) (2026-12-13;
+[observação](../conceito/agua.md#beira-de-junco-densidade-e-custo-observação-2026-12-13)):
+a ciperácea não se distinguia do capim, o junco era ralo na água, faltava
+vegetação na beira do rio de pouca correnteza, e o jogo ficou pesado. No meio
+da etapa o operador pediu também o nenúfar sem malha 3D, boiando na cheia.
+
+- **Cartões no lugar das malhas**: junco, ciperácea e nenúfar viraram a
+  camada `beira` da grama ([grama_lote](../../web/src/sim/grama_lote.ts),
+  [grama_chunk](../../web/src/sim/mapa/grama_chunk.ts),
+  [grama_view](../../web/src/grama_view.ts)): cartão cruzado de 2 quadrados
+  verticais (4 triângulos), um `InstancedMesh` por chunk com o
+  `instanceColor` levando o tipo (a coluna do atlas) e o tom. O atlas
+  `texturaBeira` ([grama_textura](../../web/src/grama_textura.ts), 512 × 128,
+  gerado em código, alfa binário) tem a cor PINTADA: junco verde-escuro com a
+  ponta clara ou de palha e o tufo marrom; ciperácea de folhas
+  verde-azuladas escuras com umbelas cor de ferrugem e ocre (é o que se lê de
+  cima, acima do capim); nenúfar visto de cima, sem e com flor. O material
+  balança o topo com o vento e seca para a palha no outono (40%) e no inverno
+  (62%). Só a taboa continua malha da flora ([beira_malha](../../web/src/sim/beira_malha.ts)).
+- **Molhos** (`cartoesDaBeira`, [beira_plantas](../../web/src/sim/mapa/beira_plantas.ts)):
+  cada ponto de junco vira 4–6 cartões de 1,1–1,45 u num raio de 0,34 u
+  (× escala), o miolo mais alto; a ciperácea 3–4 cartões de 0,85–1,05 u. Com
+  a grade de 0,7 u os molhos vizinhos se fecham (mediana de 3 vizinhos a 1 u).
+  `ALTURA_MAX_INSTANCIA` (esfera do balde) 1,6 → 1,8.
+- **Mais junco, poucas taboas**: na água parada a colônia de junco cobre a
+  maior parte do raso (até `RASO_JUNCO` 0,24 → 0,3 u; também na faixa do
+  nenúfar quando ele não sai); a taboa só no miolo da colônia dela
+  (`TABOA_COLONIA` 0,64) e em ~45% dos pontos dali. Na terra (qualquer rio ou
+  lago) a colônia cobre quase toda a beira baixa livre, junco rente à água e
+  ciperácea atrás.
+- **Beira mansa do rio** (`beiraMansa`): rio com `declive` ≤ `DECLIVE_JUNCO`
+  0,015 e `corrente` ≤ `CORRENTE_JUNCO` 0,45 (rente à margem) ganha junco na
+  água, sem taboa. No meio da correnteza continua nada.
+- **Nenúfar plano que boia na cheia**: o cartão do nenúfar (0,8–1,1 u, 30%
+  com flor) fica no nível da água + 4 cm e o shader deita o cartão cruzado
+  (o quadrado em z colapsa: 2 triângulos degenerados). Ele sobe com
+  `uBeiraCheia`, que a cena atualiza a cada quadro com `Agua.sobeCheia` (A7e:
+  a mesma subida de todo rio e lago fixo, até 15 cm) — sem isso ficaria sob a
+  lâmina da cheia.
+- **Uma consulta por chunk**: `plantasDaBeiraDoRelevo` guarda as plantas de
+  cada chunk (as últimas 96) e a grama e a flora usam a mesma lista. Medido
+  na N3: ~440 ms por janela de 80 u, quase tudo `aguaEm` perto da água (~36 µs
+  por ponto); um pré-filtro por bloco ganhava pouco e perdia plantas nas
+  poças da várzea (a `borda` ali não é distância), e saiu.
+
+Custo medido (`prepararJanela(96, 144)` com o resumo da flora, semente 42,
+janela 5×5 do `--lobo 131,190`): triângulos da flora 846 mil → 793 mil e
+grupos de instância 439 → 388; a camada `beira` soma 2 562 cartões (~10 mil
+triângulos) em 14 malhas (uma por chunk com beira) — flora + beira ~803 mil
+contra 846 mil, com ~2,5× mais plantas. `floraMs` ~600 → ~150 ms; o cálculo
+das plantas passou para a grama (`gramaMs` ~1,96 → ~2,17 s na primeira
+janela, o resto da memória). Nas capturas: o lago do início 768 mil → 749 mil
+triângulos e 245 → 233 draw calls; a várzea 798 mil → 789 mil.
+
+Testes: `margem_n3b.test.ts` (molhos fechados, junco na beira mansa e só
+ali no rio, cartões e nenúfar no nível, custo da camada no chunk, atlas);
+`margem_n3` com a regra nova (nada no meio da correnteza, junco ≥ 8× a taboa;
+semente 42, três janelas: ~565 juncos e ~28 taboas na água, ~630 juncos e
+~14 taboas na terra, ~410 ciperáceas, ~520 nenúfares); `vegetacao` e
+`prefetch_janela` contam a camada nova (4 subgrupos, 11 buffers por chunk).
+`tools/captura.sh --cheia F` força a cheia para o print.
+
+Capturas por software (semente 42) antes/depois: `--lobo 182,218` (a várzea
+vira um juncal fechado), `--na-agua` (faixa contínua de junco na beira do
+lago, nenúfares do tamanho dos antigos), `--na-agua --zoom 0.5 --cheia 1` (a
+lâmina sobe e avança na margem; os nenúfares ficam por cima),
+`--lobo 137,195 --zoom 0.45` (as umbelas de ferrugem acima do capim). Não
+verificado: o FPS no aparelho; se o junco ainda some no capim alto da beira
+do rio na escala padrão (nas capturas do `--lobo 131,190` ele lê pouco); a
+pegada da criatura não dobra o junco (a grama dobra); o nenúfar no gelo.

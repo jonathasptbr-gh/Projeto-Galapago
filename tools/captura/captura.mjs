@@ -27,6 +27,9 @@ const naAgua = process.argv.includes('--na-agua');
 const zoom = Number(arg('--zoom', '1'));
 // --lobo X,Z: o lobo vai a esse ponto do mundo (a janela abre em volta dele) antes do print.
 const lobo = arg('--lobo', '')?.split(',').map(Number);
+// --cheia F (0..1): a cheia regional (A7e) começa em F — os rios e lagos sobem
+// F × 15 cm e descem devagar (~150 s), o bastante para o print.
+const cheia = Number(arg('--cheia', '0'));
 const publicada = 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
 
 let servidor;
@@ -113,8 +116,8 @@ try {
     null, { timeout: 180_000 });
   await p.waitForTimeout(espera);
   let aguaOk = null;
-  if (naAgua || zoom !== 1 || origemLobo) {
-    aguaOk = await p.evaluate(({ naAgua, zoom, lobo, origemLobo }) => {
+  if (naAgua || zoom !== 1 || origemLobo || cheia > 0) {
+    aguaOk = await p.evaluate(({ naAgua, zoom, lobo, origemLobo, cheia }) => {
       const G = window.__GALAPAGO__;
       let achou = !naAgua;
       if (origemLobo) {
@@ -139,9 +142,14 @@ try {
         }
         if (melhor) { G.corpo.pos.x = (melhor[0] + 0.5) * 32; G.corpo.pos.y = (melhor[1] + 0.5) * 32; achou = true; }
       }
+      // Depois da busca do vau (a cheia muda os níveis que ela procura).
+      if (cheia > 0 && G.agua) {
+        G.agua.cheia = cheia;
+        G.agua.aplicarCheia(cheia * 0.15);
+      }
       if (zoom !== 1) G.rig.zoomBy(zoom);
       return achou;
-    }, { naAgua, zoom, lobo, origemLobo });
+    }, { naAgua, zoom, lobo, origemLobo, cheia });
     // Dois quadros para o corpo chegar ao lugar novo, a câmera vai até ele e mais dois quadros.
     const q0 = await p.evaluate(() => window.__capQuadros);
     await p.waitForFunction((n) => window.__capQuadros >= n + 2, q0, { timeout: 180_000 });

@@ -10,6 +10,7 @@ import {
   RASO_JUNCO,
   REMANSO_DECLIVE,
   aguaParada,
+  beiraMansa,
   remanso,
   type PlantaBeira,
 } from '../src/sim/mapa/beira_plantas';
@@ -52,12 +53,19 @@ describe('N3 — vegetação da beira', () => {
           expect(Math.abs(p.nivel - agua!.nivel)).toBeLessThan(1e-9);
           const parada = aguaParada(agua!);
           if (!parada) {
-            // Só o nenúfar sai da água parada, e só no remanso.
-            expect(p.tipo).toBe('nenufar');
-            expect(remanso(agua!, mv.curva)).toBe(true);
-            expect(agua!.declive).toBeLessThanOrEqual(REMANSO_DECLIVE);
+            // Fora da água parada: o nenúfar só no remanso; N3b: o junco só na
+            // beira mansa do rio (pouco declive, rente à margem), nunca a taboa.
+            if (p.tipo === 'nenufar') {
+              expect(remanso(agua!, mv.curva)).toBe(true);
+              expect(agua!.declive).toBeLessThanOrEqual(REMANSO_DECLIVE);
+            } else {
+              expect(p.tipo).toBe('junco');
+              expect(beiraMansa(agua!)).toBe(true);
+            }
           }
-          if (agua!.tipo === 'rio' && agua!.declive > REMANSO_DECLIVE && (agua!.poca ?? 0) < 0.5) naCorrenteza++;
+          // Nada no meio da correnteza: rio de fora da poça, com a correnteza
+          // da seção acima da do remanso (o nenúfar) e da beira mansa (o junco).
+          if (agua!.tipo === 'rio' && (agua!.poca ?? 0) < 0.5 && (agua!.corrente ?? 1) > 0.75) naCorrenteza++;
         } else {
           // Terra baixa da beira, fora do barranco e do cascalho.
           expect(borda).toBeGreaterThan(-ALCANCE_TERRA);
@@ -69,10 +77,13 @@ describe('N3 — vegetação da beira', () => {
     }
     expect(naCorrenteza).toBe(0);
     process.stdout.write(`N3 plantas (3 janelas de 80 u): ${JSON.stringify(cont)}\n`);
-    // As quatro aparecem: a ciperácea na terra, o junco e a taboa na água, o nenúfar.
+    // As quatro aparecem: a ciperácea na terra, o junco e a taboa na água, o
+    // nenúfar. N3b: muito mais junco que taboa (N3: ~190 juncos e ~55 taboas
+    // na água; agora o junco fecha a beira e a taboa fica no miolo das colônias).
     expect(cont.ciperacea ?? 0).toBeGreaterThan(50);
-    expect(cont['junco~'] ?? 0).toBeGreaterThan(50);
-    expect(cont['taboa~'] ?? 0).toBeGreaterThan(20);
+    expect(cont['junco~'] ?? 0).toBeGreaterThan(400);
+    expect(cont['taboa~'] ?? 0).toBeGreaterThan(5);
+    expect((cont['junco~'] ?? 0) + (cont.junco ?? 0)).toBeGreaterThan(8 * ((cont['taboa~'] ?? 0) + (cont.taboa ?? 0)));
     expect(cont['nenufar~'] ?? 0).toBeGreaterThan(100);
   }, 60000);
 
@@ -151,7 +162,9 @@ describe('N3 — vegetação da beira', () => {
     // Determinística.
     expect(malhaBeira('Taboa', 1)).toEqual(malhaBeira('Taboa', 1));
     const asset = comRaizes({ meshes: { X: { v: [0, 0, 0, 1, 0, 0, 0, 1, 0], c: ['#000000'] } } });
-    expect(Object.keys(asset.meshes)).toContain('Beira_Nenufar_0');
+    // N3b: só a taboa é malha (o junco, a ciperácea e o nenúfar são cartões).
+    expect(Object.keys(asset.meshes)).toContain('Beira_Taboa_0');
+    expect(Object.keys(asset.meshes).some((n) => /Junco|Ciperacea|Nenufar/.test(n))).toBe(false);
   });
 });
 

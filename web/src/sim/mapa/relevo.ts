@@ -14,7 +14,7 @@
  * que afundava a borda saiu, e a água fixa vem das bacias (`hidrografia.ts`).
  */
 import cfg from '../../data/relevo.json';
-import { SEMENTE_MUNDO, elevacao, umidade } from './campo';
+import { SEMENTE_MUNDO, TAMANHO_CHUNK, elevacao, umidade } from './campo';
 import { fbm, smoothstep } from './ruido';
 import {
   aguaEm,
@@ -46,10 +46,55 @@ export function decorDaMargemDoRelevo(x0: number, z0: number, x1: number, z1: nu
   return decorDaMargem(x0, z0, x1, z1, semente, baseJogo);
 }
 
-/** N3: ciperácea, junco, taboa e nenúfar da beira com o ponto no retângulo. */
+/**
+ * N3b: as plantas da beira de um chunk inteiro, guardadas (as últimas
+ * `MEMO_BEIRA_MAX`). A flora (taboa, nenúfar) e a grama (molhos de junco e
+ * ciperácea) pedem o mesmo chunk: medido na N3, a consulta custa ~440 ms por
+ * janela de 80 u (é o `aguaEm` perto da água, ~36 µs por ponto) e sem a
+ * memória ela rodaria duas vezes.
+ */
+const MEMO_BEIRA = new Map<string, PlantaBeira[]>();
+const MEMO_BEIRA_MAX = 96;
+function plantasDoLadrilho(tx: number, tz: number, semente: number): PlantaBeira[] {
+  const chave = `${semente}:${tx},${tz}`;
+  const memo = MEMO_BEIRA.get(chave);
+  if (memo) {
+    MEMO_BEIRA.delete(chave);
+    MEMO_BEIRA.set(chave, memo);
+    return memo;
+  }
+  const L = TAMANHO_CHUNK;
+  const x0 = tx * L, z0 = tz * L;
+  const lista = aguaPodeTocar(x0, z0, L, L, semente, baseJogo) ? plantasDaBeira(x0, z0, x0 + L, z0 + L, semente, baseJogo) : [];
+  MEMO_BEIRA.set(chave, lista);
+  if (MEMO_BEIRA.size > MEMO_BEIRA_MAX) MEMO_BEIRA.delete(MEMO_BEIRA.keys().next().value as string);
+  return lista;
+}
+
+/**
+ * N3: ciperácea, junco, taboa e nenúfar da beira com o ponto no retângulo.
+ * N3b: o retângulo é partido nos ladrilhos dos chunks; o ladrilho inteiro sai
+ * da memória e a sobra (a faixa da borda) é calculada na hora.
+ */
 export function plantasDaBeiraDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): PlantaBeira[] {
   if (!aguaPodeTocar(x0, z0, x1 - x0, z1 - z0, semente, baseJogo)) return [];
-  return plantasDaBeira(x0, z0, x1, z1, semente, baseJogo);
+  const L = TAMANHO_CHUNK;
+  const out: PlantaBeira[] = [];
+  for (let tx = Math.floor(x0 / L); tx * L < x1; tx++) {
+    for (let tz = Math.floor(z0 / L); tz * L < z1; tz++) {
+      const ax = tx * L, az = tz * L;
+      if (ax >= x0 && az >= z0 && ax + L <= x1 && az + L <= z1) {
+        for (const p of plantasDoLadrilho(tx, tz, semente)) out.push(p);
+        continue;
+      }
+      const ra = Math.max(ax, x0), rb = Math.min(ax + L, x1);
+      const sa = Math.max(az, z0), sb = Math.min(az + L, z1);
+      if (ra < rb && sa < sb && aguaPodeTocar(ra, sa, rb - ra, sb - sa, semente, baseJogo)) {
+        for (const p of plantasDaBeira(ra, sa, rb, sb, semente, baseJogo)) out.push(p);
+      }
+    }
+  }
+  return out;
 }
 
 export type PerfilRelevo = keyof typeof cfg.perfis;

@@ -900,7 +900,7 @@ describe('vegetação — altura do plantio', () => {
       if (Math.abs(pos.y + 0.02) > 1e-4) longeDeZero++;
     }
     expect(longeDeZero).toBe(0);
-    expect(grama.mesh.children.map((c) => c.name)).toEqual(['cartoes', 'tufos', 'flores']);
+    expect(grama.mesh.children.map((c) => c.name)).toEqual(['cartoes', 'tufos', 'flores', 'beira']);
   });
 });
 
@@ -1158,7 +1158,7 @@ describe('vegetação — reserva e robustez', () => {
     expect(grama.uniforms.tDetalhe).toBe(chao.uniforms.tDetalhe);
 
     // TRÊS camadas (carpete, cerdas e flores), uma malha por balde de 16×16.
-    expect(grama.mesh.children.map((c) => c.name)).toEqual(['cartoes', 'tufos', 'flores']);
+    expect(grama.mesh.children.map((c) => c.name)).toEqual(['cartoes', 'tufos', 'flores', 'beira']);
     expect(grama.cartoes).toBeGreaterThan(0);
     expect(grama.tufos).toBeGreaterThan(0);
     const malhaCartoes = grama.camadas.cartoes[0];

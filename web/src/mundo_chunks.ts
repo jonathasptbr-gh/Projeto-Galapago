@@ -1484,13 +1484,14 @@ export async function construirCenaJanela(
     };
 
     const camadas = (): CamadasGrama => {
-      const out: CamadasGrama = { cartoes: [], tufos: [], flores: [] };
+      const out: CamadasGrama = { cartoes: [], tufos: [], flores: [], beira: [] };
       for (const c of chunks) {
         const g = c.grama;
         if (!g) continue;
         out.cartoes.push(...g.camadas.cartoes);
         out.tufos.push(...g.camadas.tufos);
         out.flores.push(...g.camadas.flores);
+        out.beira.push(...g.camadas.beira);
       }
       return out;
     };

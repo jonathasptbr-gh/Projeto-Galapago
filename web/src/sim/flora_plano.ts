@@ -457,24 +457,20 @@ export function planejarFlora(
     }
 
     // N3: a vegetação da beira (malhas geradas no jogo, `sim/beira_malha`):
-    // ciperácea e junco na terra baixa, junco e taboa no raso parado e o
-    // nenúfar boiando no nível da água (`sim/mapa/beira_plantas`).
+    // a taboa no raso parado (`sim/mapa/beira_plantas`). N3b: o junco, a
+    // ciperácea e o nenúfar são cartões da grama (camada `beira`), não flora.
     const porEspecie: Record<string, string[]> = {
-      ciperacea: malhasDoPrefixo(asset, `${PREFIXO_BEIRA}_Ciperacea`),
-      junco: malhasDoPrefixo(asset, `${PREFIXO_BEIRA}_Junco`),
       taboa: malhasDoPrefixo(asset, `${PREFIXO_BEIRA}_Taboa`),
-      nenufar: malhasDoPrefixo(asset, `${PREFIXO_BEIRA}_Nenufar`),
     };
     for (const p of plantasDaBeiraDoRelevo(x0, z0, x1, z1, mapa.semente)) {
       if (crs.length && fundoDeCratera(crs, p.x, p.z)) continue;
       const lista = porEspecie[p.tipo];
-      if (!lista.length) continue;
+      if (!lista?.length) continue;
       const qx = Math.floor(p.x * 16), qz = Math.floor(p.z * 16);
       const malha = lista[Math.floor(hash2(qx, qz, SAL_SUB_VARIANTE) * lista.length) % lista.length];
       const chao = opcoes.alturaChao ? opcoes.alturaChao(p.x, p.z) : 0;
-      // O nenúfar boia um pouco acima do nível (a lâmina desenhada fica ~1 cm
-      // acima dele e ondula); o resto finca no chão (sob a água, no raso).
-      const y = p.tipo === 'nenufar' ? p.nivel + 0.04 : chao - 0.03;
+      // A taboa finca no chão (sob a água, no raso).
+      const y = chao - 0.03;
       itens.push({
         tipo: 'beira',
         malha,

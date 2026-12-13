@@ -3,7 +3,7 @@ import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import type { EstadoClima } from './sim/clima';
 import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from './estilo_chao';
-import { texturaCartaoPintada } from './grama_textura';
+import { texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { ALTURA, LARGURA } from './sim/natureza';
 import {
@@ -94,6 +94,8 @@ export interface CamadasGrama {
   cartoes: THREE.InstancedMesh[];
   tufos: THREE.InstancedMesh[];
   flores: THREE.InstancedMesh[];
+  /** N3b: os cartões dos molhos de junco e ciperácea. */
+  beira: THREE.InstancedMesh[];
 }
 
 export interface Grama {
@@ -134,8 +136,12 @@ export interface Grama {
  * vento/pegada deslocam a ponta — 1,5 cobre tudo com sobra.
  */
 const FOLGA_BALDE = 1.5;
-/** Altura máxima de uma instância acima do plantio (cartão alto + inclinação; CB2: o fio de 0,52 u × 2,2 rente à água). */
-const ALTURA_MAX_INSTANCIA = 1.6;
+/**
+ * Altura máxima de uma instância acima do plantio (cartão alto + inclinação;
+ * CB2: o fio de 0,52 u × 2,2 rente à água; N3b: o junco até 1,45 × 1,2 da
+ * escala do molho ≈ 1,75 u).
+ */
+const ALTURA_MAX_INSTANCIA = 1.8;
 
 /** Hash GLSL 2D (o mesmo de `chao_view.ts`/`folhagem_view.ts`). */
 const HASH_GLSL = `float hashGrama(vec2 p) {
@@ -369,6 +375,101 @@ const NORMAL_CIMA_VERTICE = `vNormalCima = normalize((viewMatrix * vec4(0.0, 1.0
  */
 const NORMAL_PENTEADA = (dir: string, ang: string): string =>
   `vNormalCima = normalize(vNormalCima + (viewMatrix * vec4(${dir}, 0.0)).xyz * (${BRILHO_TRILHA.toFixed(2)} * ${ang}));`;
+
+// --- N3b: cartões da beira (junco e ciperácea) ------------------------------
+
+/**
+ * Dois quadrados VERTICAIS cruzados (4 triângulos), base em y = 0 e topo em
+ * y = 1, largura 1 em x e em z: a matriz da instância dá a largura e a altura
+ * do cartão (`grama_lote`, camada `beira`). Sem inclinação: o junco é ereto.
+ */
+export function geometriaBeira(): THREE.BufferGeometry {
+  const m = 0.5;
+  const pos = [-m, 0, 0, m, 0, 0, m, 1, 0, -m, 1, 0, 0, 0, -m, 0, 0, m, 0, 1, m, 0, 1, -m];
+  const uv = [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1];
+  const nor: number[] = [];
+  for (let i = 0; i < 8; i++) nor.push(0, 1, 0);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+  return g;
+}
+
+/** Quanto o junco e a ciperácea secam (mistura para palha) por estação. */
+const BEIRA_SECURA = [0, 0.06, 0.4, 0.62];
+
+const BEIRA_VERTICE_DECL = `uniform float uVentoTime;
+uniform vec2 uVentoDir;
+uniform float uVentoForca;
+uniform float uCartaoVento;
+uniform float uBeiraCheia;
+varying float vBeiraTom;
+varying float vBeiraY;
+varying vec3 vNormalCima;
+`;
+
+/**
+ * O `instanceColor` (que o three liga sozinho com `USE_INSTANCING_COLOR`)
+ * carrega o tipo do cartão (a coluna do atlas) e o tom; a coluna desloca o
+ * `vMapUv` (o `uv_vertex` já rodou). O vento verga o topo (`uv.y²`) na
+ * direção do vento, com um vaivém por instância.
+ *
+ * NENÚFAR (tipo ≥ 2): o mesmo cartão cruzado, deitado — o quadrado em x vira
+ * o plano xz (o `uv.y` vai para o z) e o quadrado em z colapsa num ponto
+ * (2 triângulos degenerados, que a GPU descarta). Sem vento; sobe com a cheia
+ * (`uBeiraCheia` = `Agua.sobeCheia`, a mesma subida de todo rio e lago fixo:
+ * a matriz do nenúfar tem altura 1, então a subida é em unidades de mundo) e
+ * balança 4 mm, para não ficar sob a lâmina da cheia.
+ */
+const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
+      float beiraCol = 0.0;
+      vBeiraTom = 0.5;
+      #ifdef USE_INSTANCING_COLOR
+        beiraCol = instanceColor.r;
+        vBeiraTom = instanceColor.g;
+      #endif
+      #ifdef USE_MAP
+        vMapUv.x = (vMapUv.x + beiraCol) * 0.25;
+      #endif
+      float beiraPlano = step(1.5, beiraCol);
+      vBeiraY = uv.y;
+      vec3 beiraBase = vec3(0.0);
+      mat3 beiraRot = mat3(1.0);
+      #ifdef USE_INSTANCING
+        beiraBase = instanceMatrix[3].xyz;
+        beiraRot = mat3(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
+      #endif
+      vec3 beiraVentoMundo = vec3(uVentoDir.x, 0.0, uVentoDir.y);
+      vec3 beiraVentoLocal = vec3(dot(beiraRot[0], beiraVentoMundo), dot(beiraRot[1], beiraVentoMundo), dot(beiraRot[2], beiraVentoMundo));
+      vec2 beiraDir = length(beiraVentoLocal.xz) > 1e-4 ? normalize(beiraVentoLocal.xz) : vec2(0.0);
+      float beiraForca = 0.25 + clamp((uVentoForca - 0.3) / 1.2, 0.0, 1.0);
+      float beiraOnda = 0.6 + 0.4 * sin(uVentoTime * 1.3 + beiraBase.x * 0.5 + beiraBase.z * 0.37);
+      if (beiraPlano > 0.5) {
+        transformed = abs(position.x) < 0.01 ? vec3(0.0) : vec3(position.x, 0.0, 0.5 - position.y);
+        transformed.y += uBeiraCheia + 0.004 * sin(uVentoTime * 0.8 + beiraBase.x * 0.9 + beiraBase.z * 0.6);
+      } else {
+        transformed.xz += beiraDir * (uCartaoVento * 0.7 * beiraForca * beiraOnda * uv.y * uv.y);
+      }
+      ${NORMAL_CIMA_VERTICE}`;
+
+const BEIRA_FRAGMENTO_DECL = `uniform float uBeiraSecura;
+varying float vBeiraTom;
+varying float vBeiraY;
+varying vec3 vNormalCima;
+`;
+
+/**
+ * A cor é a da arte (pintada, não a da grama); o tom por instância varia
+ * ±14% e a estação seca a planta para a palha, mais no alto. Substitui o
+ * `color_fragment`: o `vColor` (o tipo e o tom) não pode multiplicar a cor.
+ */
+const BEIRA_FRAGMENTO_CODIGO = `vec3 beiraCor = diffuseColor.rgb * (0.86 + 0.28 * vBeiraTom);
+      float beiraLuz = dot(beiraCor, vec3(0.3, 0.55, 0.15));
+      vec3 beiraPalha = vec3(0.95, 0.72, 0.32) * (beiraLuz * 2.1 + 0.04);
+      beiraCor = mix(beiraCor, beiraPalha, uBeiraSecura * (0.55 + 0.45 * vBeiraY));
+      diffuseColor.rgb = beiraCor;`;
 
 // --- shader do carpete (cartões) -------------------------------------------
 
@@ -776,6 +877,8 @@ export interface MalhasGrama {
   tufos: number;
   cartoes: number;
   flores: number;
+  /** N3b: cartões da beira (junco e ciperácea). */
+  beira: number;
   /** Solta os buffers de instância (geometria/material são do sistema). */
   dispose(): void;
 }
@@ -852,6 +955,10 @@ export function criarSistemaGrama(
     uGramaVariacao: { value: 1 },
     // E8: fração do matiz pintado na estação atual (`grama_matiz_estacao`).
     uGramaMatiz: { value: 1 },
+    // N3b: o junco e a ciperácea secam para a palha no outono e no inverno.
+    uBeiraSecura: { value: 0 },
+    // N3b: a subida da cheia (A7e, `Agua.sobeCheia`): o nenúfar boia com ela.
+    uBeiraCheia: { value: 0 },
   };
   // As manchas e as clareiras são do CHÃO (mesmo objeto): piso e lâmina concordam.
   const estiloReserva = uniformsEstiloChao();
@@ -946,6 +1053,24 @@ export function criarSistemaGrama(
     compilarFlor.call(matFlor, shader, renderer);
   };
 
+  // N3b: a beira (junco e ciperácea) — atlas pintado, `alphaTest` como o
+  // carpete, sem `transparent`. Recebe sombra, não projeta.
+  const texBeiraDados = texturaBeira();
+  const texBeira = new THREE.DataTexture(texBeiraDados.dados, texBeiraDados.largura, texBeiraDados.altura, THREE.RGBAFormat);
+  texBeira.flipY = false;
+  texBeira.colorSpace = THREE.SRGBColorSpace;
+  texBeira.wrapS = THREE.ClampToEdgeWrapping;
+  texBeira.wrapT = THREE.ClampToEdgeWrapping;
+  texBeira.magFilter = THREE.LinearFilter;
+  texBeira.minFilter = THREE.LinearMipmapLinearFilter;
+  texBeira.generateMipmaps = true;
+  texBeira.needsUpdate = true;
+  const matBeira = new THREE.MeshLambertMaterial({ map: texBeira, alphaTest: 0.4, side: THREE.DoubleSide });
+  matBeira.name = 'grama-beira';
+  if (nuvens) comSombraDeNuvens(matBeira, nuvens);
+  patch(matBeira, BEIRA_VERTICE_DECL, BEIRA_VERTICE_CODIGO, BEIRA_FRAGMENTO_DECL, BEIRA_FRAGMENTO_CODIGO, 'grama-beira');
+  const geoBeira = geometriaBeira();
+
   // Geometrias fixas: a lâmina/curva não depende da janela, só das matrizes.
   const geoCartoes = geometriaCartao();
   const geoTufos = geometriaCerdas(g.largura);
@@ -977,12 +1102,14 @@ export function criarSistemaGrama(
       return new THREE.Sphere(centro, Math.sqrt(2 * horizontal * horizontal + vertical * vertical));
     };
     const camada = (
-      nome: 'cartoes' | 'tufos' | 'flores',
+      nome: 'cartoes' | 'tufos' | 'flores' | 'beira',
       geo: THREE.BufferGeometry,
       mat: THREE.Material,
       matrizes: Float32Array,
       cortes: Uint32Array,
-      recebeSombra: boolean
+      recebeSombra: boolean,
+      /** N3b: 3 números por instância para o `instanceColor` (tipo, tom). */
+      tons?: Float32Array
     ): { grupo: THREE.Group; malhas: THREE.InstancedMesh[] } => {
       const sub = new THREE.Group();
       sub.name = nome;
@@ -1006,6 +1133,7 @@ export function criarSistemaGrama(
           matrizes.subarray(inicio * 16, fim * 16),
           16
         );
+        if (tons) malha.instanceColor = new THREE.InstancedBufferAttribute(tons.subarray(inicio * 3, fim * 3), 3);
         malha.boundingSphere = esfera(b);
         malha.frustumCulled = true;
         sub.add(malha);
@@ -1031,10 +1159,20 @@ export function criarSistemaGrama(
       baldes.cortesFlores,
       false
     );
+    const beira = camada(
+      'beira',
+      geoBeira,
+      matBeira,
+      lote.matrizesBeira ?? new Float32Array(0),
+      baldes.cortesBeira ?? Uint32Array.of(0, 0),
+      true,
+      lote.tonsBeira ?? new Float32Array(0)
+    );
     const camadas: CamadasGrama = {
       cartoes: cartoes.malhas,
       tufos: tufos.malhas,
       flores: flores.malhas,
+      beira: beira.malhas,
     };
     return {
       grupo,
@@ -1042,8 +1180,9 @@ export function criarSistemaGrama(
       tufos: lote.tufos,
       cartoes: lote.cartoes,
       flores: lote.flores,
+      beira: lote.beira ?? 0,
       dispose: (): void => {
-        for (const malha of [...camadas.cartoes, ...camadas.tufos, ...camadas.flores]) malha.dispose();
+        for (const malha of [...camadas.cartoes, ...camadas.tufos, ...camadas.flores, ...camadas.beira]) malha.dispose();
       },
     };
   };
@@ -1058,6 +1197,7 @@ export function criarSistemaGrama(
       (uniforms.uGramaA.value as THREE.Vector3).set(a[0], a[1], a[2]);
       (uniforms.uGramaB.value as THREE.Vector3).set(b[0], b[1], b[2]);
       uniforms.uGramaMatiz.value = matizEstacao[Math.min(3, est)] ?? 1;
+      uniforms.uBeiraSecura.value = BEIRA_SECURA[Math.min(3, est)] ?? 0;
     }
     // Flores: só na primavera (estação 0) e nunca com neve no ar — a neve já
     // chega no splat, mas uma flor branca abrindo no meio da nevada seria

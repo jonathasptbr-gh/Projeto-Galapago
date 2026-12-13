@@ -284,3 +284,5 @@ cartões (4 triângulos) e ~76 mil fios. Um cartão cruzado de junco custaria ~4
 triângulos contra ~190 da malha: a densidade pedida só cabe por esse caminho.
 
 Virou a etapa N3b do [roadmap](../ROADMAP.md#margens-naturais-agora).
+
+Feito na N3b ([guia](../guias/agua.md#beira-de-junco-densidade-e-custo-n3b)).
