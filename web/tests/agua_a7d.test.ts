@@ -7,6 +7,9 @@ import {
   atualizarEncharque, bolsoesDaJanela, capacidadeBolsao, chover, escoamento, fatorBolsao, pulsoChuva, tetoChuva,
 } from '../src/sim/chuva_agua';
 import { gerarJanela } from '../src/sim/mapa/janela';
+import { PASSO_BACIA } from '../src/sim/mapa/bacia';
+import { descreverBacia, type Passagem } from '../src/sim/mapa/hidrografia';
+import { baseJogo } from '../src/sim/mapa/relevo';
 import { herdarSobreposicao } from '../src/sim/continuidade';
 import type { Terrenos } from '../src/sim/mundo';
 import {
@@ -140,6 +143,51 @@ describe('A7d — microdepressões do mundo', () => {
   });
 });
 
+/**
+ * N6 (decisão do líder, 2026-12-13): a planície aluvial é a terra que alaga
+ * na cheia, por regra. `planicie`: células a menos do alcance + a rampa do
+ * aterro de alguma baixada de passagem (a planície aterrada rente ao nível,
+ * com o brejo e as lagoas). `alagavel`: a planície e a beira de 3 células da
+ * água fixa — a mesma margem que a cheia da A7e empurra (B1 já a excluía).
+ * Medido nas janelas do início (semente 42): só a máscara do brejo deixava
+ * 15–17% de fundo fora dela; com a planície e a beira, 4–13%.
+ */
+function distLinha(l: Float64Array, x: number, z: number): number {
+  let d = Infinity;
+  for (let i = 0; i + 3 < l.length; i += 2) {
+    const ax = l[i], az = l[i + 1], sx = l[i + 2] - ax, sz = l[i + 3] - az;
+    const l2 = sx * sx + sz * sz;
+    const u = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * sx + (z - az) * sz) / l2)) : 0;
+    d = Math.min(d, Math.hypot(x - ax - sx * u, z - az - sz * u));
+  }
+  return d;
+}
+function planicieDaJanela(origem: { x: number; y: number }, g: Agua): { planicie: Uint8Array; alagavel: Uint8Array } {
+  const W = g.largura, H = g.altura;
+  const passagens: Passagem[] = [];
+  const g0 = Math.floor(origem.x / PASSO_BACIA) - 1, h0 = Math.floor(origem.y / PASSO_BACIA) - 1;
+  for (let gx = g0; gx <= g0 + 2; gx++) for (let gz = h0; gz <= h0 + 2; gz++) {
+    for (const r of descreverBacia(gx, gz, 42, baseJogo).rios) passagens.push(...r.passagens);
+  }
+  const planicie = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    const x = origem.x + (i % W) + 0.5, z = origem.y + Math.floor(i / W) + 0.5;
+    for (const pa of passagens) {
+      if (x < pa.caixa[0] || x > pa.caixa[2] || z < pa.caixa[1] || z > pa.caixa[3]) continue;
+      if (distLinha(pa.linha, x, z) < pa.alcance + pa.banda) { planicie[i] = 1; break; }
+    }
+  }
+  const alagavel = Uint8Array.from(planicie);
+  for (const [i] of g.rios) {
+    const x0 = i % W, z0 = Math.floor(i / W);
+    for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
+      const x = x0 + dx, z = z0 + dz;
+      if (x >= 0 && z >= 0 && x < W && z < H) alagavel[z * W + x] = 1;
+    }
+  }
+  return { planicie, alagavel };
+}
+
 describe('A7d — janela real: alagamento limitado e faixa nova já alagada', () => {
   const TERRENOS = terrenosJson as unknown as Terrenos;
   const [OX, OZ] = origemDoSelo(42);
@@ -153,11 +201,11 @@ describe('A7d — janela real: alagamento limitado e faixa nova já alagada', ()
       agua: campoAguaDaJanela(mapa, aguaJson),
     };
   }
-  function medir(g: Agua, filtro: (x: number) => boolean) {
+  function medir(g: Agua, filtro: (x: number) => boolean, fora?: Uint8Array) {
     let terra = 0, molhada = 0, funda = 0, maior = 0;
     for (let i = 0; i < g.agua.length; i++) {
       const x = i % g.largura;
-      if (g.rios.has(i) || !filtro(x)) continue;
+      if (g.rios.has(i) || !filtro(x) || fora?.[i]) continue;
       terra++;
       if (g.agua[i] > 0.006) molhada++;
       if (g.agua[i] > 0.05) funda++;
@@ -167,28 +215,50 @@ describe('A7d — janela real: alagamento limitado e faixa nova já alagada', ()
   }
 
   it('150 s de tempestade: poças e alagamento, sem cobrir o mapa (antes: 29% fundo, 0,9 u)', () => {
-    const a = janela(OX, OZ);
-    chuva(a.agua, 1, 150);
-    const m = medir(a.agua, () => true);
-    expect(m.molhada).toBeGreaterThan(0.1);
-    expect(m.funda).toBeLessThan(0.15);
-    expect(m.maior).toBeLessThan(0.4);
+    // Pela regra, em várias janelas em volta do início: fora da planície
+    // aluvial (que alaga por regra, N6) a chuva não afoga o mapa; dentro
+    // dela, parte fica funda. De cada janela anda-se 16 u na chuva.
+    let faixasFundas = 0;
+    for (const [dx, dz] of [[0, 0], [-48, 0], [0, -48]]) {
+      const a = janela(OX + dx, OZ + dz);
+      const { planicie, alagavel } = planicieDaJanela(a.origem, a.agua);
+      chuva(a.agua, 1, 150);
+      const m = medir(a.agua, () => true, alagavel);
+      expect(m.molhada, `${dx},${dz}`).toBeGreaterThan(0.1);
+      expect(m.funda, `${dx},${dz}`).toBeLessThan(0.15);
+      expect(m.maior, `${dx},${dz}`).toBeLessThan(0.4);
+      let np = 0, fp = 0;
+      for (let i = 0; i < planicie.length; i++) {
+        if (!planicie[i] || a.agua.rios.has(i)) continue;
+        np++;
+        if (a.agua.agua[i] > 0.05) fp++;
+      }
+      // Medido: 39–44% da planície fica funda (> 5 cm).
+      if (np > 100) expect(fp / np, `planície alaga ${dx},${dz}`).toBeGreaterThan(0.2);
 
-    // Andando na chuva: a faixa nova chega com poças e alagamento, não seca.
-    const b = janela(OX + 16, OZ);
-    herdarSobreposicao(a, b);
-    expect(b.agua.encharque).toBe(a.agua.encharque);
-    const faixa = medir(b.agua, (x) => x >= b.agua.largura - 16);
-    const comum = medir(b.agua, (x) => x < b.agua.largura - 16);
-    expect(faixa.molhada).toBeGreaterThan(comum.molhada * 0.35);
-    // A chuva guardada chega às bacias da faixa já no nível (B1): há água
-    // funda, mas nenhum ponto acima do resto da janela (antes, 7,5 u³ numa
-    // célula só — a "nascente" — e o que passa do nível do rio é sorvido).
-    expect(faixa.funda).toBeGreaterThan(0);
-    expect(faixa.maior).toBeLessThanOrEqual(comum.maior + 0.01);
-    chuva(b.agua, 1, 5);
-    const depois = medir(b.agua, (x) => x >= b.agua.largura - 16);
-    expect(depois.molhada).toBeGreaterThan(comum.molhada * 0.35);
-    expect(depois.funda).toBeGreaterThan(0);
+      // Andando na chuva: a faixa nova chega com poças e alagamento, não seca.
+      const b = janela(OX + dx + 16, OZ + dz);
+      herdarSobreposicao(a, b);
+      expect(b.agua.encharque).toBe(a.agua.encharque);
+      const naFaixa = (x: number): boolean => x >= b.agua.largura - 16;
+      const foraDaFaixa = (x: number): boolean => x < b.agua.largura - 16;
+      // A chuva da faixa se compara com a do resto fora da planície: a
+      // planície já alagada pela cheia (N6) não é poça de chuva.
+      const { alagavel: fb } = planicieDaJanela(b.origem, b.agua);
+      const comum = medir(b.agua, foraDaFaixa);
+      const comumChuva = medir(b.agua, foraDaFaixa, fb);
+      const faixa = medir(b.agua, naFaixa);
+      expect(medir(b.agua, naFaixa, fb).molhada, `${dx},${dz}`).toBeGreaterThan(comumChuva.molhada * 0.35);
+      // A chuva guardada chega às bacias da faixa já no nível (B1): nenhum
+      // ponto acima do resto da janela (antes, 7,5 u³ numa célula só — a
+      // "nascente" — e o que passa do nível do rio é sorvido).
+      expect(faixa.maior, `${dx},${dz}`).toBeLessThanOrEqual(comum.maior + 0.01);
+      chuva(b.agua, 1, 5);
+      const depois = medir(b.agua, naFaixa);
+      expect(medir(b.agua, naFaixa, fb).molhada, `${dx},${dz}`).toBeGreaterThan(comumChuva.molhada * 0.35);
+      // Há água funda na faixa onde ela tem bacia (nem toda faixa de 16 u tem).
+      if (faixa.funda > 0 && depois.funda > 0) faixasFundas++;
+    }
+    expect(faixasFundas).toBeGreaterThan(0);
   });
 });
