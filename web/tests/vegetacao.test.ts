@@ -1203,9 +1203,14 @@ describe('vegetação — reserva e robustez', () => {
       expect(sh.vertexShader).toContain('vec4(0.0, 1.0, 0.0, 0.0)');
     }
     const contaSplat = (s: string) => (s.match(/texture2D\(tSplat/g) ?? []).length;
-    // Cartão: UMA amostra (8 vértices × ~52 mil instâncias). Cerda: três (base +
-    // 2 do gradiente de A), que é o teto combinado e o que abre o caminho.
-    expect(contaSplat(shCartao.vertexShader)).toBe(1);
+    // Cartão: UMA amostra fora da trilha (8 vértices × ~52 mil instâncias) e as
+    // 2 do gradiente de A só no ramo da pegada. Cerda: três (base + 2 do
+    // gradiente de A), que é o teto combinado e o que penteia o caminho.
+    expect(contaSplat(shCartao.vertexShader)).toBe(3);
+    const ramoPegada = shCartao.vertexShader.indexOf('if (cartaoPegada > 0.0) {');
+    expect(ramoPegada).toBeGreaterThan(0);
+    const antesDoRamo = shCartao.vertexShader.slice(0, ramoPegada);
+    expect(contaSplat(antesDoRamo)).toBe(1);
     expect(contaSplat(shCerda.vertexShader)).toBe(3);
     expect(shCartao.vertexShader).toContain('uCartaoVento');
     expect(shCartao.vertexShader).toContain('cartaoPegada');
@@ -1213,14 +1218,28 @@ describe('vegetação — reserva e robustez', () => {
     // A7b: a trilha abre a cerda e o cartão por uma rampa curta da pegada.
     expect(shCartao.vertexShader).toContain('float cartaoPegada = smoothstep(0.02, 0.22, cartaoSp.a)');
     expect(shCerda.vertexShader).toContain('float gramaA = smoothstep(0.02, 0.22, gramaSp.a)');
-    // A7c: a pegada INCLINA a cerda (dobra pela base, comprimento mantido) em
-    // vez de encolhê-la, e a afasta do corredor; o cartão (tapete) amassa.
-    expect(shCerda.vertexShader).toContain('float gramaDobra = uGramaAbre * 1.35 * gramaA');
+    // A pegada INCLINA a cerda e o cartão de leve (0,6 rad na ponta, dobra pela
+    // base) e a normal acompanha (a luz da grama penteada desenha a trilha). O
+    // deslocamento lateral leva a razão altura/largura da instância, senão a
+    // lâmina esticava 2–5× (A7c). Sem afastar a base nem amassar o cartão: o
+    // chão não aparece (operador, 2026-12-13).
+    expect(shCerda.vertexShader).toContain('float gramaPonta = uGramaAbre * 0.60 * gramaA;');
+    expect(shCerda.vertexShader).toContain('float gramaDobra = gramaPonta * (0.55 + 0.45 * uv.y);');
     expect(shCerda.vertexShader).toContain('transformed.y = gramaAlt * cos(gramaDobra);');
-    expect(shCerda.vertexShader).toContain('foraXZ * (gramaAlt * sin(gramaDobra) + 0.30 * gramaA)');
+    expect(shCerda.vertexShader).toContain(
+      'float gramaEscalaY = length(gramaRot[1]) / max(length(gramaRot[0]), 1e-4);'
+    );
+    expect(shCerda.vertexShader).toContain('foraXZ * (gramaAlt * sin(gramaDobra) * gramaEscalaY)');
+    expect(shCerda.vertexShader).toContain('* (0.80 * gramaPonta));');
+    expect(shCerda.vertexShader).not.toContain('* gramaA);');
     expect(shCerda.vertexShader).not.toContain('0.95 * gramaA');
-    expect(shCartao.vertexShader).toContain('transformed.y *= 1.0 - uGramaAbre * 0.85 * cartaoPegada;');
-    expect(shCartao.vertexShader).toContain('transformed.xz *= 1.0 - 0.4 * cartaoPegada;');
+    expect(shCartao.vertexShader).toContain('cartaoPonta = uGramaAbre * 0.60 * cartaoPegada;');
+    expect(shCartao.vertexShader).toContain(
+      'cartaoForaXZ * (cartaoAlt * sin(cartaoDobra) * cartaoEscalaY)'
+    );
+    expect(shCartao.vertexShader).toContain('* (0.80 * cartaoPonta));');
+    expect(shCartao.vertexShader).not.toContain('transformed.y *= 1.0 - uGramaAbre');
+    expect(shCartao.vertexShader).not.toContain('transformed.xz *= 1.0 - 0.4 * cartaoPegada;');
     // O matiz da estação multiplica a textura nas duas camadas.
     expect(shCartao.fragmentShader).toContain('uGramaA');
     expect(shCerda.fragmentShader).toContain('uGramaB');
@@ -1252,5 +1271,8 @@ describe('vegetação — reserva e robustez', () => {
     expect(shader.fragmentShader).toContain('(1.0 - grama)');
     // E a trilha na neve continua fora do portão da grama.
     expect(shader.fragmentShader).toContain('pisadoChao * trilhaNeve');
+    // A pisada na grama só sombreia de leve o chão (6%): a cerda não abre mais
+    // um corredor de terra (a A7b/A7c escurecia 22%).
+    expect(shader.fragmentShader).toContain('cor *= 1.0 - 0.06 * smoothstep(0.02, 0.22, sp.a)');
   });
 });
