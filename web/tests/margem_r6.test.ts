@@ -71,7 +71,8 @@ describe('R6 — beira de mata e resto da F3', () => {
       }
     }
     process.stdout.write(`R6 agrião (2 janelas de 80 u): ${n}\n`);
-    expect(n).toBeGreaterThan(20);
+    // B3 (lote L2): só na vaga de 2 × 2 células, sem se cobrir (antes ~40, sobrepostos).
+    expect(n).toBeGreaterThan(8);
   }, 120000);
 
   it('folhas boiando: rente à beira da água onde a mata chega, quase nada no campo', () => {
@@ -88,7 +89,8 @@ describe('R6 — beira de mata e resto da F3', () => {
     }
     const nm = conta(mata, 'folhas'), nc = conta(campo, 'folhas');
     process.stdout.write(`R6 folhas boiando: mata ${nm}, campo ${nc}\n`);
-    expect(nm).toBeGreaterThan(30);
+    // B3 (lote L2): só na vaga de 2 × 2 células, sem se cobrir (antes ~48).
+    expect(nm).toBeGreaterThan(14);
     expect(nm).toBeGreaterThan(5 * nc);
   }, 120000);
 

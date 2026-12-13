@@ -67,6 +67,16 @@ export interface PlantaBeira {
   naAgua: boolean;
   /** Nível da água no ponto (o nenúfar boia nele); `NaN` na terra. */
   nivel: number;
+  /**
+   * B3 (lote L2): o que boia (nenúfar, agrião, folhas) — raio livre da vaga
+   * (u): até onde o desenho pode ir sem encostar no vizinho que boia.
+   */
+  raio?: number;
+  /**
+   * B2 e R6b (lote L2): o que boia — inclinação do nível da água no ponto
+   * (dy/dx, dy/dz): o cartão deita na superfície, não na horizontal.
+   */
+  inclina?: readonly [number, number];
 }
 
 /** Grade dos candidatos (u). */
@@ -127,6 +137,100 @@ export const ARBUSTO_ALTURA = 1.6;
 const ALCANCE_CANDIDATO = Math.max(ALCANCE_TERRA, ALCANCE_ARBUSTO);
 
 const S_BEIRA = 71933;
+
+/**
+ * B3 (lote L2, 2026-12-13): o que boia não se cobre. As plantas que boiam
+ * (nenúfar, agrião, folhas) só nascem na VAGA: a grade de candidatos é
+ * agrupada em quadras de `VAGA_CELULAS` × `VAGA_CELULAS` células e uma só
+ * célula de cada quadra (sorteada) pode ter planta que boia. O raio livre da
+ * vaga é a metade da distância ao ponto da vaga vizinha mais próxima (as 8
+ * quadras em volta) × `BOIA_FOLGA`: como r1 + r2 ≤ d para qualquer par, dois
+ * cartões que boiam nunca se sobrepõem. A conta usa só as posições sorteadas
+ * (não pergunta ao vizinho se ele boia), então sai igual em qualquer chunk.
+ * Quadra a duas de distância fica a ≥ 1,61 u, mais que 2 × `BOIA_RAIO_MAX`.
+ */
+export const VAGA_CELULAS = 2;
+/** Fração da meia-distância ao vizinho que o desenho pode ocupar (a folga entre os dois). */
+export const BOIA_FOLGA = 0.94;
+/** Raio máximo do que boia (u) e o mínimo abaixo do qual a vaga fica vazia. */
+export const BOIA_RAIO_MAX = 0.75;
+export const BOIA_RAIO_MIN = 0.22;
+/** Raio mínimo (u) das amostras do nível para a inclinação do que boia. */
+export const BOIA_PASSO_NIVEL = 0.3;
+/** Inclinação máxima do cartão que boia (dy/dx): corredeira e confluência não viram parede. */
+export const BOIA_INCLINA_MAX = 0.15;
+
+/** Posição sorteada do candidato da célula `(i, k)`. */
+function pontoDaCelula(i: number, k: number, s: number): [number, number] {
+  return [(i + 0.15 + 0.7 * hash2(i, k, s)) * PASSO_BEIRA, (k + 0.15 + 0.7 * hash2(i, k, s + 1)) * PASSO_BEIRA];
+}
+
+/** A célula da vaga da quadra `(qi, qk)`. */
+function celulaDaVaga(qi: number, qk: number, s: number): [number, number] {
+  const n = VAGA_CELULAS * VAGA_CELULAS;
+  const j = Math.min(n - 1, Math.floor(hash2(qi, qk, s + 20) * n));
+  return [qi * VAGA_CELULAS + (j % VAGA_CELULAS), qk * VAGA_CELULAS + Math.floor(j / VAGA_CELULAS)];
+}
+
+/**
+ * B3: raio livre (u) da planta que boia na célula `(i, k)` da grade de
+ * `PASSO_BEIRA`, ou 0 se a célula não é a vaga da quadra dela. `s` é a
+ * semente da beira (`S_BEIRA + semente`).
+ */
+export function raioDaVaga(i: number, k: number, s: number): number {
+  const qi = Math.floor(i / VAGA_CELULAS), qk = Math.floor(k / VAGA_CELULAS);
+  const [vi, vk] = celulaDaVaga(qi, qk, s);
+  if (vi !== i || vk !== k) return 0;
+  const [x, z] = pontoDaCelula(i, k, s);
+  let d2 = Infinity;
+  for (let a = -1; a <= 1; a++) {
+    for (let b = -1; b <= 1; b++) {
+      if (a === 0 && b === 0) continue;
+      const [ni, nk] = celulaDaVaga(qi + a, qk + b, s);
+      const [nx, nz] = pontoDaCelula(ni, nk, s);
+      d2 = Math.min(d2, (nx - x) * (nx - x) + (nz - z) * (nz - z));
+    }
+  }
+  return Math.min(BOIA_RAIO_MAX, 0.5 * Math.sqrt(d2) * BOIA_FOLGA);
+}
+
+/**
+ * B2/R6b: inclinação do nível da água em `(x, z)` (dy/dx, dy/dz): o plano
+ * pelo centro que melhor passa (mínimos quadrados) pelo nível de `aguaEm` em
+ * 8 pontos a `raio` u em volta — a escala do próprio cartão; os pontos secos
+ * ficam de fora. No lago dá 0; no rio, o declive no sentido da correnteza — é
+ * o nível que a lâmina desenha (`margem_chunk.laminaDoCampo`).
+ */
+export function inclinacaoDoNivel(
+  x: number, z: number, nivel: number, semente: number, base: BaseRelevo, raio = BOIA_PASSO_NIVEL,
+): [number, number] {
+  let sxx = 0, sxz = 0, szz = 0, sxy = 0, szy = 0;
+  for (let j = 0; j < 8; j++) {
+    const a = (j / 8) * Math.PI * 2;
+    const dx = Math.cos(a) * raio, dz = Math.sin(a) * raio;
+    const n = aguaEm(x + dx, z + dz, semente, base).agua?.nivel;
+    if (n === undefined || !Number.isFinite(n)) continue;
+    const dy = n - nivel;
+    sxx += dx * dx; sxz += dx * dz; szz += dz * dz; sxy += dx * dy; szy += dz * dy;
+  }
+  const det = sxx * szz - sxz * sxz;
+  // Poucos pontos com água (ou todos numa linha): só o eixo que dá para ler.
+  let gx = 0, gz = 0;
+  if (det > 1e-6 * raio * raio * raio * raio) {
+    gx = (sxy * szz - szy * sxz) / det;
+    gz = (szy * sxx - sxy * sxz) / det;
+  } else if (sxx + szz > 0) {
+    const g = (sxy + szy) / (sxx + szz);
+    gx = g * (sxx > 0 ? 1 : 0);
+    gz = g * (szz > 0 ? 1 : 0);
+  }
+  const m = Math.hypot(gx, gz);
+  if (m > BOIA_INCLINA_MAX) {
+    gx *= BOIA_INCLINA_MAX / m;
+    gz *= BOIA_INCLINA_MAX / m;
+  }
+  return [gx, gz];
+}
 
 function smooth(a: number, b: number, v: number): number {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
@@ -201,8 +305,7 @@ export function plantasDaBeira(
   const clima = new Map<number, { mata: number; serra: number }>();
   for (let i = i0; i < i1; i++) {
     for (let k = k0; k < k1; k++) {
-      const x = (i + 0.15 + 0.7 * hash2(i, k, s)) * PASSO_BEIRA;
-      const z = (k + 0.15 + 0.7 * hash2(i, k, s + 1)) * PASSO_BEIRA;
+      const [x, z] = pontoDaCelula(i, k, s);
       if (x < x0 || x >= x1 || z < z0 || z >= z1) continue;
       const p = plantaNoPonto(x, z, i, k, s, semente, base, clima);
       if (p) out.push(p);
@@ -226,14 +329,29 @@ function plantaNoPonto(
   const colNenufar = ruidoValor(x / 6, z / 6, s + 6);
   const colBeira = ruidoValor(x / 4, z / 4, s + 7);
   const mv = margemVivaEm(x, z, semente, base);
+  // B3: o que boia só nasce na vaga da quadra (raio livre > 0). A vaga leva a
+  // chance da quadra inteira, 1 − (1 − p)⁴ (a colônia ocupa a mesma área); a
+  // célula fora da vaga que teria planta que boia fica vazia (água aberta).
+  let raioVaga = -1;
+  const vaga = (): number => (raioVaga < 0 ? (raioVaga = raioDaVaga(i, k, s)) : raioVaga);
+  const tenta = (u: number, p: number): 'boia' | 'vazio' | 'segue' => {
+    const q = Math.min(1, Math.max(0, p));
+    if (vaga() > 0) return u < 1 - Math.pow(1 - q, VAGA_CELULAS * VAGA_CELULAS) ? 'boia' : 'segue';
+    return u < q ? 'vazio' : 'segue';
+  };
+  const boia = (tipo: TipoPlantaBeira, escala: number, nivel: number): PlantaBeira | null => {
+    const raio = vaga();
+    if (raio < BOIA_RAIO_MIN) return null;
+    return { tipo, x, z, escala, giro, naAgua: true, nivel, raio, inclina: inclinacaoDoNivel(x, z, nivel, semente, base, Math.max(BOIA_PASSO_NIVEL, raio * 0.8)) };
+  };
   // R6: o olho d'água ganha agrião no raso em volta (a água que brota corre
   // limpa); a terra dele tem as plantas dele (A8b).
   if (mv.nascente > 0.35) {
     if (!agua || borda <= 0) return null;
     const fundo = agua.nivel - chao;
     if (fundo <= 0.005 || fundo > AGRIAO_FUNDO) return null;
-    if (sorte >= 0.7 * rampa(0.3, 0.5, ruidoValor(x / 3, z / 3, s + 9))) return null;
-    return { tipo: 'agriao', x, z, escala: 0.8 + 0.4 * tam, giro, naAgua: true, nivel: agua.nivel };
+    if (tenta(sorte, 0.7 * rampa(0.3, 0.5, ruidoValor(x / 3, z / 3, s + 9))) !== 'boia') return null;
+    return boia('agriao', 0.8 + 0.4 * tam, agua.nivel);
   }
   if (agua && borda > 0) {
     const fundo = agua.nivel - chao;
@@ -245,8 +363,8 @@ function plantaNoPonto(
       if (mata < MATA_FOLHAS) return null;
       const p = 0.55 * rampa(MATA_FOLHAS, 0.75, mata) * rampa(0.3, 0.55, ruidoValor(x / 3.5, z / 3.5, s + 10)) *
         (1 - rampa(FOLHAS_DA_BEIRA * 0.6, FOLHAS_DA_BEIRA, borda));
-      if (hash2(i, k, s + 11) >= p) return null;
-      return { tipo: 'folhas', x, z, escala: 0.75 + 0.5 * tam, giro, naAgua: true, nivel: agua.nivel };
+      if (tenta(hash2(i, k, s + 11), p) !== 'boia') return null;
+      return boia('folhas', 0.75 + 0.5 * tam, agua.nivel);
     };
     const parada = aguaParada(agua);
     // Nenúfar: lago, poça funda e remanso; colônia no ruído.
@@ -256,9 +374,9 @@ function plantaNoPonto(
       (parada || noRemanso)) {
       const col = noRemanso ? rampa(0.3, 0.5, colNenufar) : rampa(0.5, 0.68, colNenufar);
       const p = 0.75 * col * rampa(fundoMin, fundoMin + 0.1, fundo);
-      if (sorte < p) {
-        return { tipo: 'nenufar', x, z, escala: 0.8 + 0.45 * tam, giro, naAgua: true, nivel: agua.nivel };
-      }
+      const t = tenta(sorte, p);
+      if (t === 'boia') return boia('nenufar', 0.8 + 0.45 * tam, agua.nivel);
+      if (t === 'vazio') return null;
     }
     // R6: agrião na água rasa que corre (riacho, rio de declive médio), rente
     // à beira, em colônias; mistura com o junco na beira mansa.
@@ -266,9 +384,9 @@ function plantaNoPonto(
       (agua.corrente ?? 1) <= AGRIAO_CORRENTE && (agua.turvo ?? 0) < 0.3) {
       const col = rampa(0.42, 0.6, ruidoValor(x / 3, z / 3, s + 9));
       const p = 0.8 * col * (1 - rampa(AGRIAO_CORRENTE * 0.6, AGRIAO_CORRENTE, agua.corrente ?? 1));
-      if (hash2(i, k, s + 12) < p) {
-        return { tipo: 'agriao', x, z, escala: 0.8 + 0.4 * tam, giro, naAgua: true, nivel: agua.nivel };
-      }
+      const t = tenta(hash2(i, k, s + 12), p);
+      if (t === 'boia') return boia('agriao', 0.8 + 0.4 * tam, agua.nivel);
+      if (t === 'vazio') return null;
     }
     // Junco (e pouca taboa) no raso parado; só junco na beira mansa do rio.
     if (fundo > RASO_JUNCO) return folhas();
@@ -357,6 +475,13 @@ export const ARBUSTO_ALTURA_CARTAO: readonly [number, number] = [1.0, 1.4];
 export const ARBUSTO_COM_FLOR = 0.3;
 /** Lado da copa deitada do arbusto (× a largura do cartão do miolo). */
 export const ARBUSTO_COPA = 0.85;
+/**
+ * B3: até onde o desenho de cada cartão plano vai do centro, em frações do
+ * lado (`grama_textura.texturaBeira`): as folhas do nenúfar e o tapete do
+ * agrião param na borda do quadrado (~0,5); as folhas caídas passam um pouco
+ * na diagonal.
+ */
+export const ALCANCE_DESENHO = { nenufar: 0.5, agriao: 0.53, folhas: 0.56 } as const;
 /** Altura do agrião e das folhas acima do nível (abaixo do nenúfar, que cobre se encostar). */
 export const AGRIAO_BOIA = 0.035;
 
@@ -379,10 +504,17 @@ export interface CartaoBeira {
    * topo; os cartões em pé sozinhos liam como um X fino).
    */
   tampa?: number;
+  /** B2/R6b: o cartão que boia deita na superfície (dy/dx, dy/dz do nível; `grama_lote` inclina a matriz). */
+  inclina?: readonly [number, number];
 }
 
 /** Raio do molho (u, × escala): os molhos vizinhos a `PASSO_BEIRA` se fecham. */
 export const MOLHO_RAIO = 0.34;
+/**
+ * B4: raio do molho do junco (u, × escala): os cartões ficam a 60–100% dele,
+ * um por setor, e os molhos vizinhos (a `PASSO_BEIRA`) se sobrepõem.
+ */
+export const MOLHO_RAIO_JUNCO = 0.5;
 /** Junco: cartões por molho, largura e altura (u, × escala). */
 export const JUNCO_CARTOES: readonly [number, number] = [4, 6];
 export const JUNCO_LARGURA: readonly [number, number] = [0.5, 0.66];
@@ -404,7 +536,11 @@ export function cartoesDaBeira(plantas: readonly PlantaBeira[]): CartaoBeira[] {
   for (const p of plantas) {
     const qx = Math.floor(p.x * 64), qz = Math.floor(p.z * 64);
     if (p.tipo === 'nenufar') {
-      const lado = (NENUFAR_LADO[0] + (NENUFAR_LADO[1] - NENUFAR_LADO[0]) * hash2(qx, qz, S_MOLHO + 6)) * p.escala;
+      // B3: o desenho (raio ≈ metade do lado) cabe no raio livre da vaga.
+      const lado = Math.min(
+        (NENUFAR_LADO[0] + (NENUFAR_LADO[1] - NENUFAR_LADO[0]) * hash2(qx, qz, S_MOLHO + 6)) * p.escala,
+        (p.raio ?? Infinity) / ALCANCE_DESENHO.nenufar,
+      );
       const tom = hash2(qx, qz, S_MOLHO + 5);
       out.push({
         x: p.x, z: p.z, giro: p.giro, largura: lado, altura: 1,
@@ -412,6 +548,7 @@ export function cartoesDaBeira(plantas: readonly PlantaBeira[]): CartaoBeira[] {
         tom,
         // Um pouco de altura sorteada: dois nenúfares que se tocam não piscam.
         nivel: p.nivel + NENUFAR_BOIA + 0.008 * tom,
+        inclina: p.inclina,
       });
       continue;
     }
@@ -421,19 +558,34 @@ export function cartoesDaBeira(plantas: readonly PlantaBeira[]): CartaoBeira[] {
       const agriao = p.tipo === 'agriao';
       const [l0, l1] = agriao ? AGRIAO_LADO : FOLHAS_LADO;
       const n = agriao ? 2 : 1;
+      const alcance = agriao ? ALCANCE_DESENHO.agriao : ALCANCE_DESENHO.folhas;
+      const partes: { r: number; a: number; lado: number }[] = [];
+      let ocupa = 0;
       for (let j = 0; j < n; j++) {
         const a = hash2(qx + j * 29, qz, S_MOLHO + 8) * Math.PI * 2;
         const r = j === 0 ? 0 : 0.18 * p.escala;
+        const lado = (l0 + (l1 - l0) * hash2(qx, qz + j * 3, S_MOLHO + 6)) * p.escala * (j === 0 ? 1 : 0.7);
+        partes.push({ r, a, lado });
+        ocupa = Math.max(ocupa, r + alcance * lado);
+      }
+      // B3: o tapete inteiro (os dois cartões) cabe no raio livre da vaga.
+      const k = p.raio !== undefined && ocupa > p.raio ? p.raio / ocupa : 1;
+      const [gx, gz] = p.inclina ?? [0, 0];
+      for (let j = 0; j < n; j++) {
+        const { r, a, lado } = partes[j];
         const tom = hash2(qx + j, qz, S_MOLHO + 5);
+        const dx = Math.cos(a) * r * k, dz = Math.sin(a) * r * k;
         out.push({
-          x: p.x + Math.cos(a) * r,
-          z: p.z + Math.sin(a) * r,
+          x: p.x + dx,
+          z: p.z + dz,
           giro: p.giro + j * 2.1,
-          largura: (l0 + (l1 - l0) * hash2(qx, qz + j * 3, S_MOLHO + 6)) * p.escala * (j === 0 ? 1 : 0.7),
+          largura: lado * k,
           altura: 1,
           tipo: agriao ? CARTAO_AGRIAO : CARTAO_FOLHAS,
           tom,
-          nivel: p.nivel + AGRIAO_BOIA + 0.006 * tom + 0.002 * j,
+          // O segundo tapete segue o nível onde está (o rio desce).
+          nivel: p.nivel + gx * dx + gz * dz + AGRIAO_BOIA + 0.006 * tom + 0.002 * j,
+          inclina: p.inclina,
         });
       }
       continue;
@@ -468,14 +620,23 @@ export function cartoesDaBeira(plantas: readonly PlantaBeira[]): CartaoBeira[] {
     const [w0, w1] = junco ? JUNCO_LARGURA : CIPERACEA_LARGURA;
     const [h0, h1] = junco ? JUNCO_ALTURA : CIPERACEA_ALTURA;
     const n = n0 + Math.floor(hash2(qx, qz, S_MOLHO) * (n1 - n0 + 1));
+    // B4 (lote L2): no junco os cartões se espalham num anel largo, cada um no
+    // seu setor (ângulos repartidos, não sorteados soltos): os indivíduos do
+    // molho ficam espaçados e o juncal fecha pela sobreposição dos molhos
+    // vizinhos, como na grama. A ciperácea continua touceira fechada.
+    const raio = (junco ? MOLHO_RAIO_JUNCO : MOLHO_RAIO) * p.escala;
+    const a0 = hash2(qx, qz, S_MOLHO + 1) * Math.PI * 2;
     for (let j = 0; j < n; j++) {
-      const a = hash2(qx + j * 31, qz, S_MOLHO + 1) * Math.PI * 2;
+      const a = junco
+        ? a0 + ((j - 1) / Math.max(1, n - 1)) * Math.PI * 2 + (hash2(qx + j * 31, qz, S_MOLHO + 1) - 0.5) * (Math.PI / n)
+        : hash2(qx + j * 31, qz, S_MOLHO + 1) * Math.PI * 2;
       // O primeiro cartão no centro; os outros num anel desencontrado.
-      const r = j === 0 ? 0 : MOLHO_RAIO * p.escala * Math.sqrt(0.25 + 0.75 * hash2(qx, qz + j * 17, S_MOLHO + 2));
+      const h = hash2(qx, qz + j * 17, S_MOLHO + 2);
+      const r = j === 0 ? 0 : raio * (junco ? 0.6 + 0.4 * h : Math.sqrt(0.25 + 0.75 * h));
       const u = hash2(qx + j * 7, qz + j * 13, S_MOLHO + 3);
       const v = hash2(qx - j * 11, qz + j * 5, S_MOLHO + 4);
       // O miolo do molho é mais alto que a borda (a touceira arredonda).
-      const miolo = j === 0 ? 1 : 0.85 + 0.15 * (1 - r / (MOLHO_RAIO * p.escala));
+      const miolo = j === 0 ? 1 : 0.85 + 0.15 * (1 - r / raio);
       out.push({
         x: p.x + Math.cos(a) * r,
         z: p.z + Math.sin(a) * r,

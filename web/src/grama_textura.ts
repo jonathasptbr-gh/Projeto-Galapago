@@ -214,8 +214,8 @@ function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number):
  * Aqui a cor é PINTADA (não neutra como a da grama): as duas plantas têm de
  * se separar do capim pela cor, pedido do operador depois da N3.
  *
- * - **Junco**: 22–28 hastes finas e quase retas que saem de um molho estreito
- *   e abrem um pouco no alto, verde-escuras com a ponta mais clara (umas cor
+ * - **Junco**: 13–16 hastes finas e quase retas, espaçadas na largura do
+ *   cartão (cada uma com a sua base; B4), verde-escuras com a ponta mais clara (umas cor
  *   de palha), algumas com o tufo marrom de flor de lado, perto do topo.
  * - **Ciperácea**: folhas arqueadas verde-azuladas escuras embaixo e 3–4
  *   hastes que passam delas com a umbela no topo — brácteas em estrela e o
@@ -287,11 +287,14 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   // --- junco (coluna 0) -----------------------------------------------------
   const juncoBase = hex('#22381f'), juncoPonta = hex('#557a38'), palha = hex('#9a9456');
   const tufo = hex('#6e4f2c');
-  const nJ = 22 + Math.floor(r() * 7);
+  // B4 (lote L2): hastes INDIVIDUAIS espaçadas na largura do cartão, cada uma
+  // na sua faixa e quase ereta — antes saíam de um molho estreito e abriam em
+  // leque (o "facho"). A densidade vem da sobreposição dos cartões e molhos.
+  const nJ = 13 + Math.floor(r() * 4);
   for (let i = 0; i < nJ; i++) {
-    const bx = 64 + (r() - 0.5) * 40;
+    const bx = 10 + ((i + 0.2 + 0.6 * r()) / nJ) * (L - 20);
     const alto = 72 + r() * (L - 6 - 72);
-    const abre = (bx - 64) * (0.5 + 0.6 * r()) + (r() - 0.5) * 16;
+    const abre = (bx - 64) * 0.12 + (r() - 0.5) * 12;
     const tx = Math.min(L - 6, Math.max(5, bx + abre));
     const ponta = r() < 0.22 ? palha : juncoPonta;
     traco(0, [bx, 0], [bx + abre * 0.2, alto * 0.5], [tx, alto], 3.6 + r() * 1.4, 1.1, juncoBase, ponta);

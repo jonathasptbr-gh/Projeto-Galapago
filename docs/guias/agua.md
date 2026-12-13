@@ -1702,3 +1702,69 @@ na mata densa a R6 só soma folhas). Não verificado: o FPS no aparelho; se o
 agrião e as folhas leem no celular na escala padrão (pequenos); a copa do
 arbusto no gelo e na neve (seca para a palha como o junco); como a
 criatura trata o tronco caído na água (passa por ele ou esbarra).
+
+## O que boia e os molhos de junco (lote L2)
+
+Rodada de ajuste da [N3b](#beira-de-junco-densidade-e-custo-n3b) e da
+[R6](#beira-de-mata-e-resto-da-f3-r6) pelos bugs B2–B4 do operador
+(2026-12-13), mais a parte flutuante da R6b
+([conceito](../conceito/agua.md#beira-de-mata-arbustos-flutuantes-e-mata-ciliar-observação-2026-12-13)).
+Tudo em [beira_plantas](../../web/src/sim/mapa/beira_plantas.ts),
+[grama_lote](../../web/src/sim/grama_lote.ts),
+[grama_view](../../web/src/grama_view.ts) e
+[grama_textura](../../web/src/grama_textura.ts).
+
+- **O cartão que boia segue a superfície** (B2, R6b): o nenúfar, o agrião e
+  as folhas guardam a inclinação do nível (`PlantaBeira.inclina`,
+  `inclinacaoDoNivel`: o plano por mínimos quadrados do nível de `aguaEm` em
+  8 pontos na escala do cartão, até `BOIA_INCLINA_MAX` 0,15) e a matriz da
+  instância cisalha os eixos deitados (`y += gx·dx + gz·dz`): no rio o
+  cartão desce com a correnteza; no lago fica plano. O segundo tapete do
+  agrião boia no nível de onde está. Nos cantos dos cartões que boiam
+  (semente 42, três recortes) o desvio ao nível caiu de 4,0 para 1,2 cm
+  (P95); o resto é a curvatura do próprio nível rente à beira.
+- **A lâmina não corta o que boia** (B2): a superfície desenhada não é um
+  plano fixo (sobe com a casca de lama e a folga, até ~3 cm; na cheia a
+  água da grade sobe e desce com a simulação; a treliça interpola o nível).
+  O shader da beira traz o cartão que boia `BOIA_VIES` 0,15 u para a frente
+  ao longo do raio da câmera (a posição na tela não muda, só a
+  profundidade): a lâmina, transparente e desenhada depois, perde o teste
+  de profundidade sobre ele até ≥ 7 cm de subida com a câmera a 30°. A copa
+  deitada do arbusto não entra.
+- **O que boia não se cobre** (B3): só nasce na **vaga** — a grade de
+  0,7 u em quadras de 2 × 2 células, uma célula sorteada por quadra
+  (`raioDaVaga`). O raio livre é a metade da distância à vaga vizinha mais
+  próxima × `BOIA_FOLGA` 0,94 (entre `BOIA_RAIO_MIN` 0,22 e
+  `BOIA_RAIO_MAX` 0,75 u); o desenho de cada cartão
+  (`ALCANCE_DESENHO` × o lado) cabe nele, então dois que boiam nunca se
+  sobrepõem, em qualquer chunk (a conta usa só posições sorteadas). A vaga
+  leva a chance da quadra inteira, 1 − (1 − p)⁴, e a célula fora da vaga
+  que teria planta que boia fica água aberta: a colônia ocupa a mesma
+  área. Menos cartões, espaçados: semente 42, a janela do `--lobo 131,190`
+  tem 39 nenúfares (antes mais de 50, sobrepostos); agrião ~13 e folhas ~21 nos
+  recortes da R6 (antes ~40 e ~48).
+- **Junco em molhos de indivíduos** (B4): a arte do junco virou 13–16
+  hastes quase eretas, cada uma com a sua base, espaçadas na largura do
+  cartão (antes 22–28 saindo de um molho estreito e abrindo em leque, o
+  "facho"); o molho espalha os 4–6 cartões num anel de 60–100% de
+  `MOLHO_RAIO_JUNCO` 0,5 u (× escala), um por setor, e os molhos vizinhos
+  se sobrepõem (~90% deles), como na grama. A ciperácea não mudou. O
+  sorteio do atlas mudou, então o desenho das outras colunas também
+  (mesmo estilo).
+
+Testes: `margem_l2.test.ts` (nenhum par que boia mais perto que a soma dos
+raios, e cada desenho dentro do raio; os cantos do cartão no nível da água
+na matriz do lote; o viés cobre 7 cm; cartões do molho de junco espaçados,
+molhos sobrepostos e as bases das hastes espalhadas no atlas);
+`margem_n3b` e `margem_r6` contam menos que boiam, com a causa no
+comentário. Custo: a janela da R6 ficou com 2 676 cartões da beira (antes
+2 813), triângulos e grupos da flora iguais.
+
+Capturas por software (semente 42): `--na-agua --zoom 0.5` (nenúfares
+soltos, sem se cobrir; o junco do lago em hastes separadas),
+`--lobo 182,218` (a várzea: juncal fechado pela sobreposição),
+`--lobo 184,122 --zoom 0.45` (agrião inteiro sobre o riacho). Não
+verificado: no aparelho, se a lâmina ainda corta algo na cheia forte ou na
+chuva (o viés cobre até ~7–15 cm conforme o ângulo); se o viés deixa o
+cartão que boia aparecer na frente de uma haste ou pata muito perto dele;
+se a colônia de nenúfar ficou rala demais para o gosto do operador.

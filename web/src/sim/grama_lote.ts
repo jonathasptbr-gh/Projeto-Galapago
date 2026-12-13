@@ -439,6 +439,14 @@ export function instanciarGrama(
     // R6: a copa do arbusto deita na altura `tampa` acima do chão.
     const y = Number.isFinite(b.nivel) ? b.nivel : plantarEm(b.x, b.z) + (b.tampa ?? 0);
     compor(matrizesBeira, i, b.x, y, b.z, b.giro, b.largura, b.altura, b.largura);
+    // B2/R6b: o que boia deita na superfície — cisalha os eixos x e z locais
+    // pela inclinação do nível (o rio desce na correnteza): y += gx·dx + gz·dz.
+    if (b.inclina && !b.tampa) {
+      const [gx, gz] = b.inclina;
+      const o = i * 16;
+      matrizesBeira[o + 1] = gx * matrizesBeira[o] + gz * matrizesBeira[o + 2];
+      matrizesBeira[o + 9] = gx * matrizesBeira[o + 8] + gz * matrizesBeira[o + 10];
+    }
     tonsBeira[i * 3] = b.tipo;
     tonsBeira[i * 3 + 1] = b.tom;
     tonsBeira[i * 3 + 2] = b.tampa ? 1 : 0;

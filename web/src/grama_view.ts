@@ -459,6 +459,37 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
       }
       ${NORMAL_CIMA_VERTICE}`;
 
+/**
+ * B2 (lote L2): quanto o cartão que boia vem para a frente da lâmina, em
+ * unidades de mundo ao longo do raio da câmera. A lâmina não é um plano fixo
+ * (a casca de lama e a folga sobem a água até ~3 cm, a água da grade na cheia
+ * sobe e desce com a simulação, a treliça interpola o nível do rio): sem isto
+ * ela cortava o nenúfar, o agrião e as folhas. Mover o vértice ao longo do
+ * raio não muda onde ele cai na tela, só a profundidade; a lâmina
+ * (transparente, desenhada depois) perde o teste de profundidade sobre o
+ * cartão até `BOIA_VIES` × o seno da inclinação da câmera de altura.
+ */
+export const BOIA_VIES = 0.15;
+
+/** B2: liga o `BOIA_VIES` nos cartões planos que boiam (não na copa do arbusto). */
+function comBoiaSobreALamina(mat: THREE.Material): void {
+  const anterior = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    anterior?.call(mat, shader, renderer);
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+      if (beiraPlano > 0.5 && beiraTampa < 0.5) {
+        float boiaDist = length(mvPosition.xyz);
+        mvPosition.xyz *= max(0.0, 1.0 - ${BOIA_VIES.toFixed(3)} / max(boiaDist, 0.001));
+        gl_Position = projectionMatrix * mvPosition;
+      }`,
+    );
+  };
+  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
+  mat.customProgramCacheKey = () => `${chaveAnterior}|boia`;
+}
+
 const BEIRA_FRAGMENTO_DECL = `uniform float uBeiraSecura;
 varying float vBeiraTom;
 varying float vBeiraY;
@@ -1074,6 +1105,7 @@ export function criarSistemaGrama(
   matBeira.name = 'grama-beira';
   if (nuvens) comSombraDeNuvens(matBeira, nuvens);
   patch(matBeira, BEIRA_VERTICE_DECL, BEIRA_VERTICE_CODIGO, BEIRA_FRAGMENTO_DECL, BEIRA_FRAGMENTO_CODIGO, 'grama-beira');
+  comBoiaSobreALamina(matBeira);
   const geoBeira = geometriaBeira();
 
   // Geometrias fixas: a lâmina/curva não depende da janela, só das matrizes.

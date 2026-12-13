@@ -127,7 +127,9 @@ describe('N3b — beira de junco', () => {
     // cartão: o dobro de plantas por menos da metade dos triângulos.
     expect(cartoes).toBeGreaterThan(1500);
     expect(cartoes * 4).toBeLessThan(27000);
-    expect(planos).toBeGreaterThan(50);
+    // B3 (lote L2): o que boia só nasce na vaga de 2 × 2 células, espaçado
+    // (antes mais de 50 nenúfares sobrepostos; agora 39 que não se cobrem).
+    expect(planos).toBeGreaterThan(25);
   }, 120000);
 
   it('o atlas: quatro colunas, fundo transparente e cada coluna pintada', () => {
