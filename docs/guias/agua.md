@@ -1739,8 +1739,9 @@ travessia e a cheia não mudam.
   (é a baixada que o aterro fecha), cabe no alcance e não encosta em outra
   nem na lâmina do rio inteiro. O chão é cavado até o fundo da N5 (0,32 u)
   mesmo sobre o aterro de outra baixada; a água é de lago, parada, no nível
-  da baixada. O brejo (`brejoDePassagem`) cobre a planície: junco e taboa
-  na volta.
+  da baixada. O brejo (`brejoDePassagem`) cobre a planície até o alcance:
+  junco e taboa na volta; a rampa do aterro já não é banhado (longe da
+  água não há banhado, R4).
 - **Vale na escala do rio** (`valeEm`): onde o rio corta a soleira fora da
   serra, a encosta é `VALE_PLANO` (1:5); na serra, a `VALE` de antes (1:1,6).
 - **Garganta** (`Rio.garganta`, `gargantaDoRio`): 0..1 por ponto, o corte

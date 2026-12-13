@@ -619,7 +619,12 @@ export function brejoDePassagem(x: number, z: number, semente: number, base: Bas
         if (Number.isNaN(original)) original = base(x, z, semente);
         const baixo = 1 - rampa(0.05, 0.25, original - pa.nivel);
         if (baixo <= 0) continue;
-        const peso = 1 - rampa(pa.alcance, pa.alcance + pa.banda, distanciaAoTrecho(pa, x, z));
+        // Na planície o brejo fica no alcance (a faixa em que o aterro some é
+        // encosta, não banhado: longe da água não há banhado, R4).
+        const d = distanciaAoTrecho(pa, x, z);
+        const peso = pa.aberta
+          ? 1 - rampa(Math.min(pa.alcance - 0.5, Math.max(pa.alcance - 2, pa.beira + 2)), pa.alcance, d)
+          : 1 - rampa(pa.alcance, pa.alcance + pa.banda, d);
         v = Math.max(v, baixo * peso);
       }
     }
