@@ -35,7 +35,7 @@ mexe só na linha do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | fechamento da N6 (em andamento, a partir do branch `claude/n6-rio-no-vale`) | R5 | outra frente em `água`/hidrografia |
-| Beira e flora | R6b + lote L3 (em andamento) | T1 → item 2 → item 3 | outra frente em flora ou na camada da beira |
+| Beira e flora | resto do lote L3: B7, B8 (em andamento; R6b publicada) | T1 → item 2 → item 3 | outra frente em flora ou na camada da beira |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
 ---
