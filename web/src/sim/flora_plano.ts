@@ -21,7 +21,8 @@ import {
   type EdicaoRelevo,
 } from './mapa/edicao_relevo';
 import { hash2 } from './mapa/ruido';
-import { aguaComBordaEm, decorDaMargemDoRelevo } from './mapa/relevo';
+import { aguaComBordaEm, decorDaMargemDoRelevo, plantasDaBeiraDoRelevo } from './mapa/relevo';
+import { PREFIXO_BEIRA } from './beira_malha';
 import { PREFIXO_RAIZ, RAIZ_DESCE_POR_SAIR, RAIZ_ESTICA_MAX, RAIZ_PAREDE } from './raiz_malha';
 import { ALTURA_NIVEL } from './natureza';
 import { baseNaPegada } from './mapa/altura_jogo';
@@ -54,7 +55,7 @@ export function resumoDaFlora(asset: AssetPlanoFlora): ResumoFlora {
 
 export type EspecieFlora = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'palmeira' | EspecieF1;
 
-export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'raiz';
+export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'raiz' | 'beira';
 
 export interface ItemFlora {
   tipo: TipoFlora;
@@ -265,6 +266,7 @@ export function planejarFlora(
     rocha: 0,
     tronco_caido: 0,
     raiz: 0,
+    beira: 0,
   };
   const usadas = new Set<string>();
 
@@ -451,6 +453,42 @@ export function planejarFlora(
       });
       usadas.add(malha);
       contagens[tipo]++;
+      subBosque++;
+    }
+
+    // N3: a vegetação da beira (malhas geradas no jogo, `sim/beira_malha`):
+    // ciperácea e junco na terra baixa, junco e taboa no raso parado e o
+    // nenúfar boiando no nível da água (`sim/mapa/beira_plantas`).
+    const porEspecie: Record<string, string[]> = {
+      ciperacea: malhasDoPrefixo(asset, `${PREFIXO_BEIRA}_Ciperacea`),
+      junco: malhasDoPrefixo(asset, `${PREFIXO_BEIRA}_Junco`),
+      taboa: malhasDoPrefixo(asset, `${PREFIXO_BEIRA}_Taboa`),
+      nenufar: malhasDoPrefixo(asset, `${PREFIXO_BEIRA}_Nenufar`),
+    };
+    for (const p of plantasDaBeiraDoRelevo(x0, z0, x1, z1, mapa.semente)) {
+      if (crs.length && fundoDeCratera(crs, p.x, p.z)) continue;
+      const lista = porEspecie[p.tipo];
+      if (!lista.length) continue;
+      const qx = Math.floor(p.x * 16), qz = Math.floor(p.z * 16);
+      const malha = lista[Math.floor(hash2(qx, qz, SAL_SUB_VARIANTE) * lista.length) % lista.length];
+      const chao = opcoes.alturaChao ? opcoes.alturaChao(p.x, p.z) : 0;
+      // O nenúfar boia um pouco acima do nível (a lâmina desenhada fica ~1 cm
+      // acima dele e ondula); o resto finca no chão (sob a água, no raso).
+      const y = p.tipo === 'nenufar' ? p.nivel + 0.04 : chao - 0.03;
+      itens.push({
+        tipo: 'beira',
+        malha,
+        x: p.x,
+        y,
+        z: p.z,
+        giro: p.giro,
+        escala: [p.escala, p.escala * (0.9 + 0.2 * hash2(qx, qz, SAL_SUB_ESCALA)), p.escala],
+        cor: 0.86 + 0.14 * hash2(qx, qz, SAL_SUB_COR),
+        sombra: false,
+        margem: true,
+      });
+      usadas.add(malha);
+      contagens.beira++;
       subBosque++;
     }
   }

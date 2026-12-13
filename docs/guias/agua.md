@@ -1336,3 +1336,82 @@ descarta menos baldes na borda da tela). Não verificado: o FPS no aparelho
 (mesmas instâncias, mas lâminas maiores = mais preenchimento); se a descida
 lê como trilho no print (nas capturas ela não aparece de forma clara); se a
 lama coberta pela grama alta ficou escondida demais.
+
+## Vegetação da beira (N3)
+
+Terceira etapa do bloco [margens naturais](../ROADMAP.md#margens-naturais-agora)
+(2026-12-13), o núcleo da F3 e a expansão que o operador pediu na CB2 ("a
+vegetação mais exuberante ao redor do rio vai ser expandida quando houver mais
+flora diversificada"). Zonação da terra para a água: capim alto (a grama da
+[CB2](#beira-exuberante-grama-alta-e-descidas-de-lama-cb2)) e ciperáceas na
+beira baixa → junco e taboa no raso parado → nenúfar no lago e no remanso →
+nada na correnteza.
+
+- **Onde nasce** ([beira_plantas](../../web/src/sim/mapa/beira_plantas.ts),
+  `plantasDaBeira`, puro): candidatos numa grade de mundo de `PASSO_BEIRA`
+  0,7 u com sorteio por célula (o mesmo ponto em qualquer chunk), lidos de
+  `aguaEm` (fundo, correnteza) e `margemVivaEm` (curva, barranco, cascalho,
+  lama, várzea e o banhado, campo novo da `MargemViva`). Em colônias: ruído de
+  ~7 u para a taboa, ~6 u para o nenúfar, ~4 u para a ciperácea e o junco.
+  - **Na água** só parada: o lago e os dedos e poças da várzea
+    (`AguaFixa.poca`, campo novo: 0..1 fora da lâmina do rio). Junco e taboa
+    até `RASO_JUNCO` 0,24 u de fundo, mais no banhado e na várzea (a taboa nas
+    colônias dela). Nenúfar de 0,1 a 0,9 u de fundo e a ≥ 0,45 u da beira.
+  - **Remanso** (só nenúfar): rio lento (`declive` ≤ 0,008), margem de dentro
+    da curva (`curva` > 0,3), perto da beira (`corrente` ≤ 0,75), a partir de
+    0,04 u de fundo e 0,2 u da beira. Com os limites do lago nenhum ponto de
+    rio servia (o rio é raso e estreito junto à margem de dentro); semente 42,
+    área de 320 × 260 u: 23 touceiras.
+  - **Correnteza**: nada. No rio fora do remanso e das poças não nasce planta.
+  - **Na terra**, até `ALCANCE_TERRA` 1,6 u da linha d'água e no máximo
+    `ALTURA_TERRA` 0,4 u acima dela (beira baixa, mais perto = mais planta):
+    ciperácea na beira comum, junco também (mais na várzea e no banhado) e
+    taboa no chão encharcado do banhado rente à água. Nada no barranco, no
+    banco de cascalho, na lama com causa à vista (a descida da CB2 fica livre)
+    nem em volta do olho d'água.
+- **Desenho** ([beira_malha](../../web/src/sim/beira_malha.ts), malhas
+  geradas no jogo como as raízes da R2, somadas ao asset da flora em
+  `flora_detalhada.comRaizes`; tipo de flora `beira`, material do sub-bosque:
+  vento pela altura, estação, dupla face; sem sombra projetada). Duas
+  variantes de cada:
+  - **Ciperácea** (a tiririca grande): touceira de folhas arqueadas
+    verde-azuladas escuras e 3–5 hastes de ~0,8–1 u com a umbela em estrela e
+    o cacho marrom — é a umbela que se lê de cima, acima do capim.
+  - **Junco**: moita de 18–26 hastes eretas de ~0,85–1,25 u, verde-escuras,
+    algumas com o tufo marrom de lado.
+  - **Taboa**: 7–10 folhas em fita de ~1,2–1,65 u com a ponta caindo e 1–3
+    hastes com a espiga marrom-escura e a ponta fina.
+  - **Nenúfar**: 3–6 folhas redondas com o corte em V, verdes, às vezes uma
+    flor branca de miolo amarelo. Boia a 4 cm acima do nível (a lâmina
+    desenhada fica ~1 cm acima dele e ondula; a 1,2 cm metade das folhas
+    sumia sob ela).
+- **Por que malha instanciada da flora e não camada da grama:** a touceira é
+  uma instância de 54–221 triângulos (a grama seria uma lâmina por instância e
+  pediria camada e shader novos por espécie), o nenúfar não é grama, e o
+  caminho das raízes já existe (plano puro no Worker, `InstancedMesh` por
+  malha e chunk). Custo medido (`prepararJanela(96, 144)`, semente 42, janela
+  5×5 do `--lobo 131,190`): 398 touceiras, triângulos da flora 792 mil → 846
+  mil (+7%), grupos de instância (draw calls antes do corte de tela) 384 →
+  439; o tempo da flora no preparo ficou dentro do ruído (~0,5–0,7 s nas
+  duas). Grama, cartões e fios não mudam.
+
+Testes: `margem_n3.test.ts` (na água só parada ou remanso, nada na
+correnteza; junco e taboa no raso, nenúfar mais fundo e longe da beira; na
+terra só na beira baixa, fora do barranco, do cascalho e da lama à vista; o
+recorte de um chunk igual ao da janela; nada longe da água; malhas leves e
+somadas ao asset). Semente 42, três janelas de 80 u: ~360 ciperáceas, ~190
+juncos e ~55 taboas na água, ~75 juncos e ~18 taboas na terra, ~520
+nenúfares. Os da beira (`margem_chao`, `margem_cb2`, `margem_r1`,
+`margem_n1`, `agua_a8b`, `margem_r2`, `pantano_r4`) e os da flora passam sem
+mudar número.
+
+Capturas por software (semente 42) antes/depois: `--lobo 182,218` (a várzea:
+junco e taboa com a espiga marrom tomam os dedos e poças rasas), `--na-agua`
+no início (colônias de nenúfar no lago e junco na beira), `--lobo 131,190` e
+`--lobo 141,203` (rio: nada na água; a ciperácea quase não se vê na escala
+padrão — de perto, `--zoom 0.45` em `137,195`, as umbelas aparecem acima do
+capim). Não verificado: o FPS no aparelho (+7% de triângulos e até ~55 draw
+calls a mais por janela, antes do corte de tela); se a ciperácea lê no
+celular ou some no capim alto; o nenúfar na cheia (A7e: a lâmina sobe e as
+folhas ficam por baixo) e no gelo; a cor das plantas no outono e na neve (o
+material do sub-bosque tinge pela estação).

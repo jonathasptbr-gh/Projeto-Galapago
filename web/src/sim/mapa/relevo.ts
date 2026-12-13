@@ -31,10 +31,12 @@ import {
 } from './hidrografia';
 
 export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './hidrografia';
+import { plantasDaBeira, type PlantaBeira } from './beira_plantas';
+export type { PlantaBeira } from './beira_plantas';
 
 /** Margem viva (A8b) no ponto: lado da curva do rio e perto da nascente. */
 export function margemVivaDoRelevo(x: number, z: number, semente = SEMENTE_MUNDO): MargemViva {
-  if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return { curva: 0, nascente: 0, barranco: 0, gramado: 0, cascalho: 0, topoParede: 0, varzea: 0, nivel: Number.NaN, lama: 0 };
+  if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return { curva: 0, nascente: 0, barranco: 0, gramado: 0, cascalho: 0, topoParede: 0, varzea: 0, nivel: Number.NaN, lama: 0, banhado: 0 };
   return margemVivaEm(x, z, semente, baseJogo);
 }
 
@@ -42,6 +44,12 @@ export function margemVivaDoRelevo(x: number, z: number, semente = SEMENTE_MUNDO
 export function decorDaMargemDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): DecorMargem[] {
   if (!aguaPodeTocar(x0, z0, x1 - x0, z1 - z0, semente, baseJogo)) return [];
   return decorDaMargem(x0, z0, x1, z1, semente, baseJogo);
+}
+
+/** N3: ciperácea, junco, taboa e nenúfar da beira com o ponto no retângulo. */
+export function plantasDaBeiraDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): PlantaBeira[] {
+  if (!aguaPodeTocar(x0, z0, x1 - x0, z1 - z0, semente, baseJogo)) return [];
+  return plantasDaBeira(x0, z0, x1, z1, semente, baseJogo);
 }
 
 export type PerfilRelevo = keyof typeof cfg.perfis;

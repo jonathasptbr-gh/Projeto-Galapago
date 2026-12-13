@@ -42,6 +42,7 @@ import type { MapaGerado } from './sim/mapa/janela';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import { ESPECIES_F1 } from './sim/mapa/flora_f1';
 import { malhasDeRaiz } from './sim/raiz_malha';
+import { malhasDaBeira } from './sim/beira_malha';
 import {
   floraTipada,
   planejarFlora,
@@ -100,10 +101,11 @@ export function carregarFloraDetalhada(): Promise<FloraAsset | null> {
 
 /**
  * R2: as raízes do barranco (`sim/raiz_malha`) somadas ao asset — geradas no
- * jogo, porque o `flora.json` é o asset congelado da oficina.
+ * jogo, porque o `flora.json` é o asset congelado da oficina. N3: e as
+ * plantas da beira (`sim/beira_malha`).
  */
 export function comRaizes(asset: FloraAsset): FloraAsset {
-  return { ...asset, meshes: { ...malhasDeRaiz(), ...asset.meshes } };
+  return { ...asset, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...asset.meshes } };
 }
 
 /** Confere o formato mínimo; um asset corrompido cai no caminho simples. */
@@ -334,7 +336,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
 function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = ''): THREE.MeshLambertMaterial {
   if (tipo === 'copa' && (nome.startsWith('Folhas_Butia_') || nome.startsWith('Folhas_Conifera_')) && materiais.copaPerene) return materiais.copaPerene;
   if (tipo === 'copa') return materiais.copa;
-  if (tipo === 'samambaia' || tipo === 'sub_bosque') return materiais.subBosque;
+  if (tipo === 'samambaia' || tipo === 'sub_bosque' || tipo === 'beira') return materiais.subBosque;
   return materiais.casca;
 }
 

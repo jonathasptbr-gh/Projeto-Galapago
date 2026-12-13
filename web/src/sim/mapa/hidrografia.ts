@@ -50,6 +50,12 @@ export interface AguaFixa {
    * = 1. A regra (`velocidadeCorrenteza`, travessia, respingos) não lê isto.
    */
   corrente?: number;
+  /**
+   * N3 (só desenho): quanto o ponto é dedo ou poça da várzea (R3) fora da
+   * lâmina do rio, 0..1 — água parada como a do lago, onde o junco e a taboa
+   * podem nascer. Ausente = 0.
+   */
+  poca?: number;
 }
 
 /** Tipo de água para o habitat (G2 e flora leem; o jogo ainda não). */
@@ -1515,6 +1521,7 @@ export function aguaEm(
     const declive = perto.declive * rampa(-0.6, 0, rioPerto);
     rio = { nivel, direcao: { x: perto.dx, y: perto.dz }, declive, tipo: 'rio' };
     if (pertoRio) rio.corrente = correnteNaSecao(pertoRio, perto, pertoFator, pertoTalvegue) * rampa(-0.6, 0, rioPerto);
+    if (rioPerto < 0) rio.poca = 1 - rampa(-0.6, 0, rioPerto);
   }
   const fixa = agua ?? rio;
   if (fixa && turvo > 0) fixa.turvo = turvo;
@@ -1578,6 +1585,11 @@ export interface MargemViva {
    * beira é vegetada até a água.
    */
   lama: number;
+  /**
+   * N3: o banhado do lago mais perto (0..1, o mesmo de `hidroEm().banhado`,
+   * só medido perto do lago): onde o junco e a taboa tomam o raso e a beira.
+   */
+  banhado: number;
 }
 
 /** Até onde a nascente decora o chão em volta (musgo), a partir do centro do olho. */
@@ -1668,7 +1680,7 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
     }
   }
   const lama = lamaDaBeira(x, z, semente, gramado, cascalho, varzea, banhado);
-  return { curva, nascente, barranco, gramado, cascalho, topoParede, varzea, nivel, lama };
+  return { curva, nascente, barranco, gramado, cascalho, topoParede, varzea, nivel, lama, banhado };
 }
 
 const S_LAMA = 61589;
