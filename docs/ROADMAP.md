@@ -43,7 +43,6 @@ passa na frente de qualquer item.
 
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
-| B1 | na tempestade, a água das poças às vezes nasce de repente em grande volume: bolhas que sobem como onda ou nascente no meio do nada e se espalham | chuva forte, poças da simulação ([guia](guias/agua.md#água-dinâmica-no-estilo-a7)) | L1 | aberto |
 
 **Lotes:** **L1** — poças da chuva (simulação e desenho da água que acumula).
 

@@ -181,9 +181,14 @@ describe('A7d — janela real: alagamento limitado e faixa nova já alagada', ()
     const faixa = medir(b.agua, (x) => x >= b.agua.largura - 16);
     const comum = medir(b.agua, (x) => x < b.agua.largura - 16);
     expect(faixa.molhada).toBeGreaterThan(comum.molhada * 0.35);
-    // Em poucos segundos a água depositada assenta nas bacias da faixa.
+    // A chuva guardada chega às bacias da faixa já no nível (B1): há água
+    // funda, mas nenhum ponto acima do resto da janela (antes, 7,5 u³ numa
+    // célula só — a "nascente" — e o que passa do nível do rio é sorvido).
+    expect(faixa.funda).toBeGreaterThan(0);
+    expect(faixa.maior).toBeLessThanOrEqual(comum.maior + 0.01);
     chuva(b.agua, 1, 5);
     const depois = medir(b.agua, (x) => x >= b.agua.largura - 16);
-    expect(depois.funda).toBeGreaterThan(comum.funda * 0.3);
+    expect(depois.molhada).toBeGreaterThan(comum.molhada * 0.35);
+    expect(depois.funda).toBeGreaterThan(0);
   });
 });

@@ -1227,6 +1227,7 @@ export function geometriaPocas(
   // (`peso` 1: toma a superfície inteira; a lâmina fixa esmaece por baixo).
   const sobe = agua.sobeCheia;
   const pesoCh = pesoCheia(sobe);
+  const bolsao = agua.bolsao;
   const molhada = (x: number, z: number): boolean => {
     if (x < 0 || z < 0 || x >= largura || z >= altura) return false;
     const i = z * largura + x;
@@ -1289,6 +1290,10 @@ export function geometriaPocas(
     const tx = fx - x0, tz = fz - z0;
     let profAqui = 0, nivel = 0, pesoNivel = 0, vazaoX = 0, vazaoZ = 0, profMax = 0;
     let amostraRio = false, vizinhoFixo = false, nivelCheia = 0, pesoNivelCheia = 0, naZona = false;
+    // B1: a água guardada na microdepressão (`bolsao`, A7d) fica abaixo do
+    // chão: só o que passa da borda dela levanta a lâmina. Contorno, cobertura
+    // e cor seguem a profundidade inteira (a poça rasa continua à vista).
+    let guardada = 0, profAcima = 0, nivelAcima = 0, profMaxAcima = 0;
     for (const [dx, dz, w] of [
       [0, 0, (1 - tx) * (1 - tz)], [1, 0, tx * (1 - tz)],
       [0, 1, (1 - tx) * tz], [1, 1, tx * tz],
@@ -1304,6 +1309,11 @@ export function geometriaPocas(
       const p = prof[i];
       profAqui += w * p;
       profMax = Math.max(profMax, p);
+      const acima = bolsao ? p - Math.min(p, bolsao[i]) : p;
+      guardada += w * (p - acima);
+      profAcima += w * acima;
+      profMaxAcima = Math.max(profMaxAcima, acima);
+      nivelAcima += w * (agua.chao[i] + acima);
       if (mapa.celulas?.[cz]?.[cx] === '~') amostraRio = true;
       nivel += w * (agua.chao[i] + p);
       // A7f: as células da cheia (nível até o do rio vizinho) dão o plano dela.
@@ -1366,8 +1376,15 @@ export function geometriaPocas(
     // que atravessa a beira não mergulha sob a casca entre os vértices.
     const pesoBeira = naZona ? pesoCh : 0;
     const piso = chao + PELICULA + (BEIRA_CHEIA - PELICULA) * pesoBeira;
+    // B1: a altura usa só a água acima das microdepressões (sem elas, a mesma).
+    let nivelAlto = nivelPlano, profAlta = Math.max(profAqui, pocaPlana);
+    if (guardada > 0 && pesoNivel > 0) {
+      const medioAcima = nivelAcima / pesoNivel;
+      nivelAlto = nivelPlano - (nivelMedio - medioAcima);
+      profAlta = Math.max(profAcima, profundidadePlana(medioAcima, chao, profAcima, profMaxAcima));
+    }
     const movel = pesoNivel > 0
-      ? Math.max(piso, Math.min(nivelPlano + 0.004, chao + Math.max(profAqui, pocaPlana) + PELICULA))
+      ? Math.max(piso, Math.min(nivelAlto + 0.004, chao + profAlta + PELICULA))
       : piso;
     const y = fixa ? movel * mistura + (fixa.nivel + sobe + 0.008) * (1 - mistura) : movel;
     const profFixa = fixa ? Math.max(0, fixa.nivel + sobe - chao) : 0;

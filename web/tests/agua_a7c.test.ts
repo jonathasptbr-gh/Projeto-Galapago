@@ -47,9 +47,16 @@ describe('A7c — chuva na janela inteira', () => {
     for (let n = 0; n < CICLO_CHUVA * 10; n++) chover(g, 1, 1 / 30, n);
     const fundo = g.agua[2 * 12 + 6];
     expect(fundo).toBeGreaterThan(0);
-    // Toda a chuva das células que descem até o fundo ficou lá; a encosta, seca.
+    // Toda a chuva das células que descem até o fundo ficou na bacia; a
+    // encosta acima do nível, seca. B1: a bacia enche PELO NÍVEL (antes os
+    // 0,72 u³ empilhavam 72 cm na célula do fundo, com a vizinha seca).
     expect(g.agua[2 * 12 + 3]).toBe(0);
-    expect(g.agua[1 * 12 + 6]).toBe(0);
+    expect(g.total()).toBeCloseTo(60 * 10 * pulsoChuva(1, 1 / 30), 5);
+    const nivel = g.chao[2 * 12 + 6] + fundo;
+    expect(g.agua[1 * 12 + 6]).toBeGreaterThan(0);
+    for (let i = 0; i < g.agua.length; i++) {
+      if (g.agua[i] > 0) expect(g.chao[i] + g.agua[i]).toBeCloseTo(nivel, 5);
+    }
     expect(PASSOS_GOTA).toBeGreaterThanOrEqual(12);
   });
 

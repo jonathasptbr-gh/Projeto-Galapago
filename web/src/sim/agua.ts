@@ -104,6 +104,22 @@ export function fatorEscoa(a: number): number {
  */
 export const PASSOS_GOTA = 64;
 export const DESNIVEL_GOTA = 0.0005;
+/**
+ * B1: a água que chega a uma depressão (gota escorrida, chuva guardada da
+ * faixa nova) enche a bacia PELO NÍVEL, até esta quantidade de células; ver
+ * `Agua.encherBacia`. Antes ela empilhava na célula de destino: a bacia de
+ * ~2 mil células subia 13 cm numa só célula em 1/30 s, e a faixa nova da troca
+ * de janela punha até 7,7 u num ponto — a "nascente" que depois se espalhava.
+ */
+export const BACIA_MAX = 256;
+/** B1: quantas bacias abaixo a água que passa do vertedouro ainda enche. */
+export const DESCIDAS_BACIA = PASSOS_GOTA;
+/**
+ * B1: desnível (unidades) que ainda conta como o mesmo lago: a superfície da
+ * água parada da simulação tem marola de décimos de milímetro (e a água é
+ * Float32). Só uma queda maior é vertedouro.
+ */
+export const DESNIVEL_LAGO = 0.005;
 /** Quanto de água deixa o chão totalmente úmido, e quanto a umidade seca por s. */
 export const ENCHARCA = 0.04;
 export const SECA_UMIDADE = 0.08;
@@ -519,7 +535,7 @@ export class Agua {
       const viz = this._viz[base + k];
       let f = 0.0;
       if (viz >= 0 && !this.rios.has(viz)) {
-        f = this.canos[base + k] * guarda + dt * GRAVIDADE * (s - this.chao[viz] - this.agua[viz]);
+        f = this.canos[base + k] * guarda + dt * GRAVIDADE * (s - this.fundo(viz) - this.agua[viz]);
         if (f < 0.0) f = 0.0;
       }
       this.canos[base + k] = f;
@@ -643,6 +659,7 @@ export class Agua {
     const bolsao = fatorBolsao > 0 ? this.bolsao : null;
     const vizBolsao = bolsao ? this.bolsaoMaisPerto(bolsao) : null;
     let volume = 0;
+    const chegada = this.chegadaVazia();
     for (let i = fase; i < this.agua.length; i += ciclo) {
       // A7d: a microdepressão segura a chuva que cai nela e nas vizinhas até a
       // borda (poça rasa isolada: não transborda nem se junta às outras).
@@ -661,10 +678,10 @@ export class Agua {
       if (!(corre > 0)) continue;
       const j = destino[i];
       if (j < 0) continue;
-      this.agua[j] = this.agua[j] + corre;
-      this.marcar(j);
-      volume += corre;
+      this.somarChegada(chegada, j, corre);
     }
+    // B1: a gota de toda a bacia chega junta à depressão; ela enche pelo nível.
+    volume += this.despejarChegada(chegada);
     if (volume > 0) {
       this.retido += volume;
       this.versao += 1;
@@ -797,6 +814,7 @@ export class Agua {
     const porCelula = Math.max(0, (anterior.retido - bolsoes.agua) / Math.max(1, anterior.celulasTerra()) - agua);
     if (agua <= 0 && umidade <= 0 && bolsoes.fracao <= 0 && porCelula <= 0) return 0;
     const destino = porCelula > 0 ? this.destinosDaGota() : null;
+    const chegada = this.chegadaVazia();
     let n = 0;
     let somado = 0;
     for (let y = 0; y < this.altura; y++) {
@@ -821,12 +839,12 @@ export class Agua {
         n++;
         const j = destino ? destino[i] : -1;
         if (j >= 0) {
-          this.agua[j] = this.agua[j] + porCelula;
-          this.marcar(j);
-          somado += porCelula;
+          this.somarChegada(chegada, j, porCelula);
         }
       }
     }
+    // B1: a chuva guardada da faixa inteira enche as bacias pelo nível.
+    somado += this.despejarChegada(chegada);
     this.retido += somado;
     if (n > 0) this.versao += 1;
     return n;
@@ -931,7 +949,9 @@ export class Agua {
         for (let k = 0; k < 4; k++) this.canos[base + k] = 0.0;
         continue;
       }
-      const s = this.chao[i] + this.agua[i];
+      // B1: a superfície conta do fundo da microdepressão (`fundo`): a poça
+      // rasa cheia fica no nível do chão e só o que passa da borda empurra.
+      const s = this.fundo(i) + this.agua[i];
       const g = GRAVIDADE * fatorEscoa(this.agua[i]);
       let soma = 0.0;
       for (let k = 0; k < 4; k++) {
@@ -940,7 +960,7 @@ export class Agua {
         if (viz >= 0) {
           f =
             this.canos[base + k] * guarda +
-            dt * g * (s - this.chao[viz] - this.agua[viz]);
+            dt * g * (s - this.fundo(viz) - this.agua[viz]);
           if (f < 0.0) f = 0.0;
         }
         this.canos[base + k] = f;
@@ -1013,6 +1033,181 @@ export class Agua {
       }
     }
     return true;
+  }
+
+  /**
+   * B1: enche a bacia em volta de `j` com `volume` (unidades³) PELO NÍVEL: a
+   * superfície sobe plana, tomando as células mais baixas ligadas a `j` em
+   * ordem de altura (fundo + água), até `BACIA_MAX` células. No vertedouro
+   * (vizinha mais baixa que o nível) o que passa desce e enche a bacia de lá,
+   * até `DESCIDAS_BACIA` vezes, sem voltar a células já vistas; no limite o
+   * resto sobe a região. Quando o nível chega a um rio/mar, o que passa é
+   * sorvido (como a gota). Se o volume cabe em `j` sem passar mais de
+   * `DESNIVEL_LAGO` da vizinha mais baixa, vai direto para ela (a película da
+   * chuva no plano continua célula a célula). Determinístico (empate pelo índice). Devolve o
+   * volume que ficou na terra.
+   */
+  encherBacia(j: number, volume: number): number {
+    if (!(volume > 0) || !Number.isFinite(volume) || !(j >= 0 && j < this.agua.length) || this.rios.has(j)) return 0;
+    const sup = (i: number): number => this.fundo(i) + this.agua[i];
+    let menorViz = Infinity;
+    for (let k = 0; k < 4; k++) {
+      const v = this._viz[j * 4 + k];
+      if (v >= 0) menorViz = Math.min(menorViz, sup(v));
+    }
+    if (sup(j) + volume <= menorViz + DESNIVEL_LAGO) {
+      this.agua[j] = this.agua[j] + volume;
+      this.marcar(j);
+      return volume;
+    }
+    // Inundação por prioridade: fronteira num heap binário (superfície, índice).
+    const hs: number[] = [];
+    const hi: number[] = [];
+    const menor = (a: number, b: number): boolean => hs[a] < hs[b] || (hs[a] === hs[b] && hi[a] < hi[b]);
+    const trocar = (a: number, b: number): void => {
+      const s = hs[a]; hs[a] = hs[b]; hs[b] = s;
+      const t = hi[a]; hi[a] = hi[b]; hi[b] = t;
+    };
+    const empurrar = (s: number, i: number): void => {
+      hs.push(s); hi.push(i);
+      let c = hs.length - 1;
+      while (c > 0) {
+        const p = (c - 1) >> 1;
+        if (!menor(c, p)) break;
+        trocar(c, p);
+        c = p;
+      }
+    };
+    const tirar = (): void => {
+      const ult = hs.length - 1;
+      trocar(0, ult);
+      hs.pop(); hi.pop();
+      let c = 0;
+      for (;;) {
+        const l = 2 * c + 1, r = l + 1;
+        let m = c;
+        if (l < hs.length && menor(l, m)) m = l;
+        if (r < hs.length && menor(r, m)) m = r;
+        if (m === c) break;
+        trocar(c, m);
+        c = m;
+      }
+    };
+    // Vistas em todas as descidas: a água que desceu não volta (sem ciclo).
+    const visto = new Set<number>([j]);
+    const vizinhosDe = (i: number): void => {
+      for (let k = 0; k < 4; k++) {
+        const v = this._viz[i * 4 + k];
+        if (v < 0 || visto.has(v)) continue;
+        visto.add(v);
+        empurrar(sup(v), v);
+      }
+    };
+    let resto = volume;
+    let sorvido = 0;
+    let inicio = j;
+    for (let descidas = 0; ; descidas++) {
+      // A fronteira da bacia de cima continua no heap: se a de baixo encher
+      // até lá, ela segue subindo por ela (sem beco sem saída).
+      const regiao = [inicio];
+      vizinhosDe(inicio);
+      let nivel = sup(inicio);
+      let descer = -1;
+      for (;;) {
+        // Sem fronteira ou no tamanho máximo: o resto sobe a região toda.
+        if (!hs.length || regiao.length >= BACIA_MAX) {
+          nivel += resto / regiao.length;
+          resto = 0;
+          break;
+        }
+        const alvo = hs[0];
+        const prox = hi[0];
+        if (this.rios.has(prox)) {
+          // O nível chegou ao rio/mar: o que passa dele é sorvido.
+          const ate = regiao.length * Math.max(0, alvo - nivel);
+          if (resto <= ate) nivel += resto / regiao.length;
+          else {
+            nivel = Math.max(nivel, alvo);
+            sorvido = resto - ate;
+          }
+          resto = 0;
+          break;
+        }
+        if (alvo < nivel - DESNIVEL_LAGO) {
+          // Vizinha bem abaixo do nível: o vertedouro.
+          if (descidas < DESCIDAS_BACIA) {
+            descer = prox;
+            tirar();
+          } else {
+            nivel += resto / regiao.length;
+            resto = 0;
+          }
+          break;
+        }
+        if (alvo < nivel) {
+          // Quase no nível (o mesmo lago, com a marola da simulação): entra na
+          // região e sobe até o nível dela.
+          const falta = nivel - alvo;
+          if (resto <= falta) {
+            // Não basta para trazê-la ao nível: fica nela (no máximo `DESNIVEL_LAGO`).
+            this.agua[prox] = this.agua[prox] + resto;
+            this.marcar(prox);
+            resto = 0;
+            break;
+          }
+          resto -= falta;
+          tirar();
+          regiao.push(prox);
+          vizinhosDe(prox);
+          continue;
+        }
+        const precisa = regiao.length * Math.max(0, alvo - nivel);
+        if (resto <= precisa) {
+          nivel += resto / regiao.length;
+          resto = 0;
+          break;
+        }
+        resto -= precisa;
+        nivel = Math.max(nivel, alvo);
+        tirar();
+        regiao.push(prox);
+        vizinhosDe(prox);
+      }
+      for (const i of regiao) {
+        const a = nivel - this.fundo(i);
+        if (a > this.agua[i]) this.agua[i] = a;
+        this.marcar(i);
+      }
+      if (descer < 0) break;
+      inicio = descer;
+    }
+    return volume - sorvido;
+  }
+
+  /**
+   * B1: fundo da célula para a superfície da água: o chão menos a
+   * microdepressão (`bolsao`, A7d). A poça rasa enche ABAIXO do chão e,
+   * cheia, fica no nível dele — antes ela ficava até 6 cm acima das vizinhas,
+   * um platô redondo de água que subia do nada e depois se espalhava.
+   */
+  fundo(i: number): number {
+    return this.bolsao !== null ? this.chao[i] - this.bolsao[i] : this.chao[i];
+  }
+
+  /** B1: soma por depressão da água que chega neste passo (ordem de chegada). */
+  private chegadaVazia(): Map<number, number> {
+    return new Map<number, number>();
+  }
+
+  private somarChegada(chegada: Map<number, number>, j: number, volume: number): void {
+    chegada.set(j, (chegada.get(j) ?? 0) + volume);
+  }
+
+  /** Devolve o volume que ficou na terra (o resto o rio/mar sorveu). */
+  private despejarChegada(chegada: Map<number, number>): number {
+    let ficou = 0;
+    for (const [j, v] of chegada) ficou += this.encherBacia(j, v);
+    return ficou;
   }
 
   /** Marca a célula como ativa (entra na lista no próximo ponto de junção). */

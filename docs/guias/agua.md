@@ -723,6 +723,59 @@ sai num círculo (±0,1 u). Capturas por software antes/depois na cheia
 (+0,10 u) e na vazante (+0,04 u). Não verificado: a leitura no aparelho, um
 trecho de rio estreito e o FPS (`?debug=1`).
 
+### Poça que cresce sem bolha (B1)
+
+Relato do operador (2026-12-13): na tempestade a água das poças às vezes
+nascia de repente em grande volume, em bolhas que subiam como nascente no
+meio do nada e se espalhavam. A causa estava na simulação; o desenho só
+mostrava o monte, suavizado pela profundidade visual de 0,8 s (A7b). Medido na
+janela da semente 42, 150 s de tempestade, longe do rio:
+
+- **A gota da bacia inteira numa célula.** Toda gota que escorre (A7c)
+  assentava na mesma célula de depressão: numa bacia de ~2 mil células, até
+  13 cm numa só célula em 1/30 s, um monte que depois se espalhava.
+- **A faixa nova da troca de janela** (A7d) despejava a chuva guardada de
+  toda a faixa nesses mesmos pontos: até 7,7 u de água numa célula.
+- **A poça rasa isolada acima do chão.** A microdepressão (`bolsao`, A7d)
+  existia só na regra: a água dela ficava até 6 cm acima das vizinhas, um
+  platô redondo que subia com a chuva e, ao passar da borda, empurrava a
+  coluna inteira.
+
+Regras em [`agua.ts`](../../web/src/sim/agua.ts) e na malha
+([`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts)):
+
+- **Enche pelo nível** (`encherBacia`). A água que chega a uma depressão no
+  passo (a soma das gotas da bacia) ou na troca de janela sobe plana: toma as
+  células mais baixas ligadas a ela, em ordem de altura, até `BACIA_MAX` (256)
+  células. Desnível de até `DESNIVEL_LAGO` (5 mm) conta como o mesmo lago; numa
+  queda maior (o vertedouro) o resto desce e enche a bacia de baixo, até
+  `DESCIDAS_BACIA` (64) vezes, sem voltar a células já vistas. Quando o nível
+  chega a um rio/mar, o que passa é sorvido, como a gota. Pouca água (até 5 mm
+  acima da vizinha mais baixa) vai direto para a célula: a película da chuva
+  no plano continua célula a célula.
+- **Fundo da poça rasa** (`fundo`): para a superfície da água vale o chão
+  menos a microdepressão. A poça rasa cheia fica no nível do chão e só o
+  excesso escorre. No desenho, a água guardada nela não levanta a lâmina
+  (fica no chão), mas contorno, cobertura e cor seguem a profundidade
+  inteira: a poça rasa continua à vista, deitada no chão.
+
+Depois: salto por passo de 8,8–13 cm → até 1,6 cm; monte de água de 6–11 cm
+→ até ~3 cm, que é a marola da enxurrada em encosta íngreme (já era 2,5 cm
+antes). Na troca de janela nenhuma célula passa da maior água da janela
+anterior. A faixa nova chega com ~17% da terra molhada e pouca água funda
+(<1%): os "8% fundos em 5 s" da A7d eram em boa parte o pico se espalhando, e o
+que passa do nível do rio agora é sorvido. A janela inteira continua com
+~12% da terra funda aos 150 s. Em Node, o passo da água com chuva fica em
+0,2–1,3 ms.
+
+[Testes](../../web/tests/agua_b1.test.ts): a bacia que enche plana e
+conserva o volume, o vertedouro, o rio que sorve, o teto de células, a poça
+rasa que fica no chão (simulação e malha, com o mesmo contorno) e, na janela
+real, a tempestade de 150 s sem salto nem monte longe do rio e a troca de
+janela sem ponto acima do resto. Não verificado: a leitura no aparelho (a
+poça rasa deitada no chão sob a grama e a casca de lama) e o FPS
+(`?debug=1`).
+
 ## Rios orgânicos: hierarquia e bordas (A8)
 
 Direção B do estudo (operador, 2026-12-12), em duas fatias. **A8a, na
