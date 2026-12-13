@@ -10,6 +10,7 @@ import {
   CARTAO_NENUFAR,
   CARTAO_NENUFAR_FLOR,
   MOLHO_RAIO_JUNCO,
+  MOLHO_RAIO_JUNCO_TERRA,
   cartaoPlano,
   cartoesDaBeira,
   type PlantaBeira,
@@ -27,6 +28,7 @@ import { BOIA_VIES } from '../src/grama_view';
 const S = 42;
 const RAIO = 40;
 const AREAS: [number, number][] = [[131, 190], [184, 122], [160, 146]];
+const raioDoMolho = (p: PlantaBeira): number => (p.naAgua ? MOLHO_RAIO_JUNCO : MOLHO_RAIO_JUNCO_TERRA) * p.escala;
 const cache = new Map<string, PlantaBeira[]>();
 function plantas([cx, cz]: [number, number]): PlantaBeira[] {
   const k = `${cx},${cz}`;
@@ -124,17 +126,21 @@ describe('L2 — o que boia e os molhos de junco', () => {
         for (let b = a + 1; b < cs.length; b++) dmin = Math.min(dmin, Math.hypot(cs[a].x - cs[b].x, cs[a].z - cs[b].z));
       }
       // Anel a 60–100% do raio, um cartão por setor: nunca encostados.
-      expect(dmin).toBeGreaterThan(0.2 * MOLHO_RAIO_JUNCO * p.escala);
+      // B5 (lote L3): o molho da terra (na borda) abre num raio menor.
+      expect(dmin).toBeGreaterThan(0.2 * raioDoMolho(p));
       molhos++;
     }
     // A densidade vem da sobreposição: os molhos (raio ~0,5 u) alcançam os vizinhos (grade de 0,7 u).
+    // B5 (lote L3): a conta é do juncal na água; na terra o junco virou só
+    // a franja da borda (`JUNCO_TERRA`), uma linha, não uma área.
+    const naAgua = juncos.filter((p) => p.naAgua);
     let sobrepostos = 0;
-    for (const p of juncos) {
-      const r = MOLHO_RAIO_JUNCO * p.escala;
-      if (juncos.some((q) => q !== p && Math.hypot(q.x - p.x, q.z - p.z) < r + MOLHO_RAIO_JUNCO * q.escala)) sobrepostos++;
+    for (const p of naAgua) {
+      const r = raioDoMolho(p);
+      if (juncos.some((q) => q !== p && Math.hypot(q.x - p.x, q.z - p.z) < r + raioDoMolho(q))) sobrepostos++;
     }
     process.stdout.write(`L2 B4: ${molhos} molhos de junco, ${sobrepostos} sobrepostos a um vizinho\n`);
-    expect(sobrepostos / juncos.length).toBeGreaterThan(0.8);
+    expect(sobrepostos / naAgua.length).toBeGreaterThan(0.8);
 
     // A arte: hastes individuais com a base espalhada pela largura (não um leque).
     const t = texturaBeira();

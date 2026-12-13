@@ -20,8 +20,8 @@
  *   `NENUFAR_DA_BEIRA` da linha d'água, no lago, na poça funda e no remanso
  *   (margem de dentro da curva de rio lento).
  * - **Na terra**, até `ALCANCE_TERRA` da beira e no máximo `ALTURA_TERRA`
- *   acima da água, em qualquer rio ou lago: junco rente à água, ciperácea
- *   atrás dele (misturados). Nada no barranco, no banco de cascalho, na lama
+ *   acima da água, em qualquer rio ou lago: junco só na borda (B5,
+ *   `JUNCO_TERRA`: ele precisa de água), ciperácea atrás dele. Nada no barranco, no banco de cascalho, na lama
  *   com causa à vista nem em volta do olho d'água (ele tem as plantas dele).
  *
  * O ponto do junco e da ciperácea é um MOLHO: `cartoesDaBeira` o abre em
@@ -85,6 +85,14 @@ export const PASSO_BEIRA = 0.7;
 export const ALCANCE_TERRA = 1.6;
 /** Altura máxima do chão acima da água para a vegetação da beira (u). */
 export const ALTURA_TERRA = 0.4;
+/**
+ * B5 (lote L3): junco (e taboa) na terra só até aqui da linha d'água (u) e
+ * no máximo `JUNCO_TERRA_ALTURA` acima do nível — a borda encharcada. O
+ * molho da terra abre num raio menor (`MOLHO_RAIO_JUNCO_TERRA`): nenhum
+ * cartão passa de ~0,7 u da água.
+ */
+export const JUNCO_TERRA = 0.35;
+export const JUNCO_TERRA_ALTURA = 0.12;
 /** Fundo máximo do raso do junco e da taboa (u). N3b: 0,24 → 0,3 (o molho sai da água). */
 export const RASO_JUNCO = 0.3;
 /** Fundo do nenúfar (u). */
@@ -432,11 +440,14 @@ function plantaNoPonto(
   if (sorte >= p) return arbusto();
   // Junco rente à água (e na várzea e no banhado), ciperácea atrás dele; taboa
   // só no chão encharcado do banhado, rente à água, no miolo da colônia.
+  // B5 (lote L3): o junco e a taboa precisam de água — na terra só na
+  // borda, rente à linha d'água e quase no nível dela; atrás, a ciperácea.
   const h = hash2(i, k, s + 8);
-  if (umido > 0.3 && longe < 0.8 && colTaboa > TABOA_COLONIA && altura < 0.08 && h < 0.35) {
+  const naBorda = longe <= JUNCO_TERRA && altura <= JUNCO_TERRA_ALTURA;
+  if (naBorda && umido > 0.3 && colTaboa > TABOA_COLONIA && altura < 0.08 && h < 0.35) {
     return { tipo: 'taboa', x, z, escala: 0.8 + 0.3 * tam, giro, naAgua: false, nivel: Number.NaN };
   }
-  const junco = h < 0.25 + 0.45 * (1 - rampa(0.3, 1.1, longe)) + 0.3 * umido;
+  const junco = naBorda && h < 0.55 + 0.45 * umido;
   return { tipo: junco ? 'junco' : 'ciperacea', x, z, escala: (junco ? 0.85 : 0.8) + 0.35 * tam, giro, naAgua: false, nivel: Number.NaN };
 }
 
@@ -468,8 +479,11 @@ export function cartaoPlano(tipo: number): boolean {
 export const AGRIAO_LADO: readonly [number, number] = [0.6, 0.9];
 export const FOLHAS_LADO: readonly [number, number] = [0.5, 0.8];
 /** Arbusto: cartões por moita, largura e altura (u, × escala); a fração com flor. */
-export const ARBUSTO_CARTOES: readonly [number, number] = [1, 2];
-export const ARBUSTO_LARGURA: readonly [number, number] = [1.15, 1.55];
+export const ARBUSTO_CARTOES: readonly [number, number] = [5, 7];
+/** R6b: painéis menores (eram 1,15–1,55 com 1–2 por moita), juntos fecham a mesma moita. */
+export const ARBUSTO_LARGURA: readonly [number, number] = [0.8, 1.1];
+/** R6b: o centro de cada painel fora do miolo, a esta distância (u, × escala). */
+export const ARBUSTO_ANEL: readonly [number, number] = [0.22, 0.48];
 /** Passa do capim alto da beira (×2,2 rente à água, CB2) e cabe na esfera do balde (1,8 u). */
 export const ARBUSTO_ALTURA_CARTAO: readonly [number, number] = [1.0, 1.4];
 export const ARBUSTO_COM_FLOR = 0.3;
@@ -515,6 +529,8 @@ export const MOLHO_RAIO = 0.34;
  * um por setor, e os molhos vizinhos (a `PASSO_BEIRA`) se sobrepõem.
  */
 export const MOLHO_RAIO_JUNCO = 0.5;
+/** B5 (lote L3): o molho de junco na terra (só na borda) abre neste raio (u, × escala). */
+export const MOLHO_RAIO_JUNCO_TERRA = 0.28;
 /** Junco: cartões por molho, largura e altura (u, × escala). */
 export const JUNCO_CARTOES: readonly [number, number] = [4, 6];
 export const JUNCO_LARGURA: readonly [number, number] = [0.5, 0.66];
@@ -594,24 +610,31 @@ export function cartoesDaBeira(plantas: readonly PlantaBeira[]): CartaoBeira[] {
       const n = ARBUSTO_CARTOES[0] + Math.floor(hash2(qx, qz, S_MOLHO + 9) * (ARBUSTO_CARTOES[1] - ARBUSTO_CARTOES[0] + 1));
       const flor = hash2(qx, qz, S_MOLHO + 10) < ARBUSTO_COM_FLOR;
       const primeiro = out.length;
+      // R6b: muitos painéis vazados, cada um com o seu CENTRO deslocado num
+      // anel (um por setor, como o molho do junco) e o seu giro: a moita tem
+      // volume de qualquer ângulo, não um X. O miolo é o mais alto.
+      const a0 = hash2(qx, qz, S_MOLHO + 11) * Math.PI * 2;
       for (let j = 0; j < n; j++) {
-        const a = hash2(qx + j * 23, qz, S_MOLHO + 11) * Math.PI * 2;
-        const r = j === 0 ? 0 : 0.35 * p.escala;
+        const a = a0 + (j / n) * Math.PI * 2 + (hash2(qx + j * 23, qz, S_MOLHO + 11) - 0.5) * (Math.PI / n);
+        const r = (j === 0 ? 0.06 : ARBUSTO_ANEL[0] + (ARBUSTO_ANEL[1] - ARBUSTO_ANEL[0]) * hash2(qx, qz + j * 19, S_MOLHO + 14)) * p.escala;
         out.push({
           x: p.x + Math.cos(a) * r,
           z: p.z + Math.sin(a) * r,
-          giro: p.giro + j * 0.8,
+          giro: p.giro + hash2(qx + j * 5, qz - j, S_MOLHO + 15) * Math.PI,
           largura: (ARBUSTO_LARGURA[0] + (ARBUSTO_LARGURA[1] - ARBUSTO_LARGURA[0]) * hash2(qx + j, qz, S_MOLHO + 12)) * p.escala,
           altura: (ARBUSTO_ALTURA_CARTAO[0] + (ARBUSTO_ALTURA_CARTAO[1] - ARBUSTO_ALTURA_CARTAO[0]) *
-            hash2(qx, qz + j, S_MOLHO + 13)) * p.escala * (j === 0 ? 1 : 0.85),
+            hash2(qx, qz + j, S_MOLHO + 13)) * p.escala * (j === 0 ? 1 : 0.7 + 0.2 * hash2(qx - j, qz, S_MOLHO + 16)),
           tipo: flor ? CARTAO_ARBUSTO_FLOR : CARTAO_ARBUSTO,
           tom: hash2(qx - j, qz + j, S_MOLHO + 5),
           nivel: Number.NaN,
         });
       }
-      // A copa: o cartão do miolo, deitado a ~70% da altura, um pouco menor.
+      // As copas deitadas (a câmera alta vê a moita pelo topo): a do miolo a
+      // ~70% da altura e uma segunda, deslocada e mais baixa, a ~50%.
       const m = out[primeiro];
       out.push({ ...m, giro: m.giro + 0.7, largura: m.largura * ARBUSTO_COPA, altura: 1, tampa: m.altura * 0.7 });
+      const b = out[primeiro + 1 + Math.floor(hash2(qx, qz, S_MOLHO + 17) * (n - 1))];
+      out.push({ ...b, giro: b.giro + 1.9, largura: b.largura * ARBUSTO_COPA, altura: 1, tampa: m.altura * 0.5 });
       continue;
     }
     if (p.tipo !== 'junco' && p.tipo !== 'ciperacea') continue;
@@ -624,7 +647,8 @@ export function cartoesDaBeira(plantas: readonly PlantaBeira[]): CartaoBeira[] {
     // seu setor (ângulos repartidos, não sorteados soltos): os indivíduos do
     // molho ficam espaçados e o juncal fecha pela sobreposição dos molhos
     // vizinhos, como na grama. A ciperácea continua touceira fechada.
-    const raio = (junco ? MOLHO_RAIO_JUNCO : MOLHO_RAIO) * p.escala;
+    // B5: o molho da terra (na borda) abre menos — não invade a terra firme.
+    const raio = (junco ? (p.naAgua ? MOLHO_RAIO_JUNCO : MOLHO_RAIO_JUNCO_TERRA) : MOLHO_RAIO) * p.escala;
     const a0 = hash2(qx, qz, S_MOLHO + 1) * Math.PI * 2;
     for (let j = 0; j < n; j++) {
       const a = junco

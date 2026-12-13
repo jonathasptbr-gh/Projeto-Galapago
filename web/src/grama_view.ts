@@ -471,19 +471,35 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
  */
 export const BOIA_VIES = 0.15;
 
-/** B2: liga o `BOIA_VIES` nos cartões planos que boiam (não na copa do arbusto). */
+/**
+ * B6 (lote L3): alfa que o cartão que boia grava na cena — o mesmo do leito
+ * (`terreno_relevo_view.ALFA_LEITO`): a lâmina não o reflete. A tela final
+ * não usa o alfa (a composição sai com alfa 1).
+ */
+export const ALFA_BOIA = 0.25;
+
+/** B2: liga o `BOIA_VIES` nos cartões planos que boiam (não na copa do arbusto); B6: tira o reflexo deles. */
 function comBoiaSobreALamina(mat: THREE.Material): void {
   const anterior = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     anterior?.call(mat, shader, renderer);
-    shader.vertexShader = shader.vertexShader.replace(
+    shader.vertexShader = 'varying float vBeiraBoia;\n' + shader.vertexShader.replace(
       '#include <project_vertex>',
       `#include <project_vertex>
+      vBeiraBoia = beiraPlano > 0.5 && beiraTampa < 0.5 ? 1.0 : 0.0;
       if (beiraPlano > 0.5 && beiraTampa < 0.5) {
         float boiaDist = length(mvPosition.xyz);
         mvPosition.xyz *= max(0.0, 1.0 - ${BOIA_VIES.toFixed(3)} / max(boiaDist, 0.001));
         gl_Position = projectionMatrix * mvPosition;
       }`,
+    );
+    // B6 (lote L3): o que boia grava no alfa da cena a marca do leito: o
+    // reflexo por tela (A3) só aceita acerto com alfa > 0,5, então o cartão
+    // rente à lâmina não vira reflexo (não há espaço entre ele e a água).
+    shader.fragmentShader = 'varying float vBeiraBoia;\n' + shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `#include <opaque_fragment>
+      if (vBeiraBoia > 0.5) gl_FragColor.a = ${ALFA_BOIA.toFixed(2)};`,
     );
   };
   const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';

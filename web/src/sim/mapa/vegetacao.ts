@@ -28,7 +28,7 @@ import { inicioDoMundo } from './inicio';
 import type { MapaGerado } from './janela';
 import { hash2 } from './ruido';
 import { inclinacaoJogoEm } from './altura_jogo';
-import { aguaFixaEm } from './relevo';
+import { aguaComBordaEm, aguaFixaEm } from './relevo';
 import { pesosHabitat } from './habitat';
 import { BASE_DA_F1, escolherArvoreF1, type EspecieF1 } from './flora_f1';
 
@@ -156,6 +156,54 @@ const ESPECIES_POR_BIOMA: Readonly<Record<string, ReadonlyArray<readonly [Especi
   ],
 };
 
+/**
+ * R6b (mata ciliar, 2026-12-13): a mata cresce junto da água (a irrigação; a
+ * mesma razão da grama alta rente à água da CB2). Além da árvore do bioma, a
+ * célula com terra numa FAIXA ESTREITA ao longo de rios e lagos (de
+ * `CILIAR_DE` a `CILIAR_ATE` u da linha d'água, medido na posição da árvore)
+ * ganha uma segunda chance de árvore, `CILIAR_DENSIDADE` (× o fator do
+ * bioma), num sorteio próprio: as árvores de antes não mudam. Espécie leve
+ * (a arvoreta, ~440 triângulos com a copa de cartões; `ESPECIE_CILIAR`).
+ * A árvore dela inclina para a
+ * água como as outras (R6, `beira_mata`).
+ */
+export const CILIAR_DE = 1.1;
+export const CILIAR_ATE = 3.8;
+export const CILIAR_DENSIDADE = 0.5;
+/** Fator da faixa por bioma: o banhado é aberto, a serra quase não tem árvore. */
+const CILIAR_BIOMA: Readonly<Record<string, number>> = {
+  margem: 1,
+  floresta: 1,
+  planicie: 0.85,
+  pantano: 0.25,
+  montanha: 0.35,
+};
+/**
+ * Só arvoreta: é a espécie que a margem já tem em quase todo chunk junto da
+ * água, e espécie (ou variante) nova no chunk é grupo de instância novo —
+ * draw call, e outro na sombra. Com um quarto de mata a captura do campo
+ * ganhava ~40 draw calls; misturar a mata só na floresta ainda abria +18
+ * grupos na janela da mata (as duas variantes dela). O volume vem da
+ * densidade e da altura sorteada.
+ */
+const ESPECIE_CILIAR: Especie = 'arvoreta';
+const SAL_CILIAR = 30011;
+
+function suave(a: number, b: number, v: number): number {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Probabilidade da árvore da mata ciliar num ponto a `longe` u da linha
+ * d'água (0 fora da faixa): plena no meio, caindo nas duas pontas.
+ */
+export function chanceCiliar(longe: number, bioma: string): number {
+  if (!(longe >= CILIAR_DE) || longe > CILIAR_ATE) return 0;
+  const faixa = suave(CILIAR_DE, CILIAR_DE + 0.6, longe) * (1 - suave(CILIAR_ATE - 0.9, CILIAR_ATE, longe));
+  return CILIAR_DENSIDADE * (CILIAR_BIOMA[bioma] ?? 0) * faixa;
+}
+
 const BIOMAS_TUFO: Readonly<Record<string, true>> = {
   planicie: true,
   floresta: true,
@@ -248,6 +296,10 @@ function decliveLocal(
 function escolherEspecie(bioma: string, sorte: number): Especie | null {
   const tabela = ESPECIES_POR_BIOMA[bioma];
   if (!tabela) return null;
+  return escolherNaTabela(tabela, sorte);
+}
+
+function escolherNaTabela(tabela: ReadonlyArray<readonly [Especie, number]>, sorte: number): Especie {
   let acumulado = 0;
   for (const [especie, probabilidade] of tabela) {
     acumulado += probabilidade;
@@ -394,6 +446,7 @@ export function gerarVegetacao(
       // Árvore: no máximo uma por célula. O filtro só baixa a probabilidade;
       // como o hash é o mesmo, a mata reduzida é um SUBCONJUNTO da padrão (a
       // mesma célula que perdeu a árvore não ganha outra).
+      let temArvore = false;
       const probabilidade = (DENSIDADE_ARVORE[celula.bioma] ?? 0) * fatorArvore;
       const acimaDaLinha =
         celula.bioma === 'montanha' && celula.nivel >= LINHA_ARVORE;
@@ -407,6 +460,7 @@ export function gerarVegetacao(
         const ax = wx + jitter(wx, wz, SAL_ARVORE_X);
         const az = wz + jitter(wx, wz, SAL_ARVORE_Z);
         if (especie && inclinacaoJogoEm(ax, az, semente) <= ENCOSTA_MAX_ARVORE) {
+          temArvore = true;
           const especieF1 = opcoes.perfilFlora === 'f1' ? escolherArvoreF1(celula.bioma, wx, wz) : null;
           arvores.push({
             x: ax,
@@ -419,6 +473,38 @@ export function gerarVegetacao(
             giro: hash2(wx, wz, SAL_GIRO) * TAU,
             tom: 0.85 + hash2(wx, wz, SAL_TOM) * 0.3,
           });
+        }
+      }
+
+      // R6b: a mata ciliar — a segunda chance de árvore na faixa junto da água.
+      // Só onde a árvore do bioma não sairia nem com a densidade cheia: a mata
+      // reduzida do jogo continua um subconjunto da padrão.
+      const principalCheia = temArvore || (
+        hash2(wx, wz, SAL_ARVORE) < (DENSIDADE_ARVORE[celula.bioma] ?? 0) && !acimaDaLinha && declive <= DECLIVE_ARVORE &&
+        inclinacaoJogoEm(wx + jitter(wx, wz, SAL_ARVORE_X), wz + jitter(wx, wz, SAL_ARVORE_Z), semente) <= ENCOSTA_MAX_ARVORE);
+      if (!principalCheia && !acimaDaLinha && declive <= DECLIVE_ARVORE && fatorArvore > 0 && CILIAR_BIOMA[celula.bioma]) {
+        const sorte = hash2(wx, wz, SAL_CILIAR);
+        // A chance máxima da faixa poda o sorteio antes da consulta da água.
+        if (sorte < CILIAR_DENSIDADE * fatorArvore) {
+          const ax = wx + jitter(wx, wz, SAL_CILIAR + 1);
+          const az = wz + jitter(wx, wz, SAL_CILIAR + 2);
+          const { agua, borda } = aguaComBordaEm(ax, az, semente);
+          const p = agua ? 0 : chanceCiliar(-borda, celula.bioma) * fatorArvore;
+          if (sorte < p && inclinacaoJogoEm(ax, az, semente) <= ENCOSTA_MAX_ARVORE) {
+            const especie = ESPECIE_CILIAR;
+            // Também no perfil F1 fica a arvoreta (as árvores antigas seguem no
+            // sorteio dele): espécie F1 sorteada abria até 12 malhas novas por chunk.
+            arvores.push({
+              x: ax,
+              z: az,
+              nivel: celula.nivel,
+              especie,
+              altura: 0.8 + hash2(wx, wz, SAL_CILIAR + 4) * 0.7,
+              raio: 0.55 + hash2(wx, wz, SAL_CILIAR + 5) * 0.4,
+              giro: hash2(wx, wz, SAL_CILIAR + 6) * TAU,
+              tom: 0.85 + hash2(wx, wz, SAL_CILIAR + 7) * 0.3,
+            });
+          }
         }
       }
 

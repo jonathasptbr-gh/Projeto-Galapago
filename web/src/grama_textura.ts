@@ -231,6 +231,15 @@ export const BEIRA_LADO = 128;
  */
 export const BEIRA_COLUNAS = 8;
 export const SEMENTE_BEIRA = 20261213;
+/**
+ * R6b: espessura das hastes do junco no atlas (px na base, de 128 por
+ * cartão) e da ponta (também a ponta das folhas da ciperácea). Antes 3,6–5 e
+ * 1,1: o traço médio tinha ~3 px e sumia no celular.
+ */
+export const JUNCO_HASTE: readonly [number, number] = [6.5, 8];
+export const JUNCO_PONTA = 2.6;
+/** R6b: cachos de folhas por arbusto no atlas (a copa vazada). */
+export const ARBUSTO_CACHOS: readonly [number, number] = [11, 14];
 
 export interface TexturaBeira {
   dados: Uint8Array;
@@ -290,14 +299,16 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   // B4 (lote L2): hastes INDIVIDUAIS espaçadas na largura do cartão, cada uma
   // na sua faixa e quase ereta — antes saíam de um molho estreito e abriam em
   // leque (o "facho"). A densidade vem da sobreposição dos cartões e molhos.
-  const nJ = 13 + Math.floor(r() * 4);
+  // R6b (operador, 2026-12-13): hastes mais grossas, caricatas como a grama,
+  // para ler no celular — menos hastes (10–12) e cada uma ~2× mais larga.
+  const nJ = 10 + Math.floor(r() * 3);
   for (let i = 0; i < nJ; i++) {
-    const bx = 10 + ((i + 0.2 + 0.6 * r()) / nJ) * (L - 20);
+    const bx = 8 + ((i + 0.2 + 0.6 * r()) / nJ) * (L - 16);
     const alto = 72 + r() * (L - 6 - 72);
     const abre = (bx - 64) * 0.12 + (r() - 0.5) * 12;
     const tx = Math.min(L - 6, Math.max(5, bx + abre));
     const ponta = r() < 0.22 ? palha : juncoPonta;
-    traco(0, [bx, 0], [bx + abre * 0.2, alto * 0.5], [tx, alto], 3.6 + r() * 1.4, 1.1, juncoBase, ponta);
+    traco(0, [bx, 0], [bx + abre * 0.2, alto * 0.5], [tx, alto], JUNCO_HASTE[0] + r() * (JUNCO_HASTE[1] - JUNCO_HASTE[0]), JUNCO_PONTA, juncoBase, ponta);
     if (r() < 0.3) {
       const t = 0.72 + 0.12 * r();
       const fx = bx + (tx - bx) * t * t + (r() < 0.5 ? -2.5 : 2.5);
@@ -319,7 +330,7 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
     const vai = lado * (14 + r() * 36);
     const tx = Math.min(L - 6, Math.max(5, bx + vai));
     // Arqueada: sobe e cai para o lado (a ponta abaixo do pico).
-    traco(1, [bx, 0], [bx + vai * 0.35, alto * 1.25], [tx, alto * (0.55 + 0.3 * r())], 6 + r() * 2.5, 1.2,
+    traco(1, [bx, 0], [bx + vai * 0.35, alto * 1.25], [tx, alto * (0.55 + 0.3 * r())], 8 + r() * 2.5, JUNCO_PONTA,
       folhaBase, folhaPonta);
   }
   const nH = 3 + Math.floor(r() * 2);
@@ -327,14 +338,14 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
     const bx = 64 + (h - (nH - 1) / 2) * 10 + (r() - 0.5) * 6;
     const tx = Math.min(L - 26, Math.max(26, bx + (h - (nH - 1) / 2) * 16 + (r() - 0.5) * 10));
     const ty = 92 + r() * 24;
-    traco(1, [bx, 0], [bx, ty * 0.5], [tx, ty], 2.8, 1.8, haste, haste);
+    traco(1, [bx, 0], [bx, ty * 0.5], [tx, ty], 4.4, 3, haste, haste);
     // Umbela: brácteas em estrela, vergando para baixo, e o cacho no meio.
     const nb = 5 + Math.floor(r() * 3);
     for (let b = 0; b < nb; b++) {
       const a = Math.PI * (0.1 + 0.8 * (b / (nb - 1))) + (r() - 0.5) * 0.3;
       const comp = 13 + r() * 9;
       const fx = tx + Math.cos(a) * comp, fy = ty + Math.sin(a) * comp * 0.35 - comp * 0.35;
-      traco(1, [tx, ty], [tx + Math.cos(a) * comp * 0.6, ty + comp * 0.25], [fx, fy], 2.4, 1, bractea, bracteaPonta);
+      traco(1, [tx, ty], [tx + Math.cos(a) * comp * 0.6, ty + comp * 0.25], [fx, fy], 3.6, 1.8, bractea, bracteaPonta);
     }
     for (let j = 0; j < 7; j++) {
       disco(1, tx + (r() - 0.5) * 9, ty + 1 + r() * 5, 2.6 + r() * 1.6, misturaCor(ferrugem, ocre, r()));
@@ -462,22 +473,36 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
       const tx = 64 + (g - (nG - 1) / 2) * 16 + (r() - 0.5) * 10;
       traco(col, [bx, 0], [bx, 30], [tx, 70 + r() * 30], 4.5, 1.5, galho, galho);
     }
-    const nFa = 260 + Math.floor(r() * 40);
-    for (let i = 0; i < nFa; i++) {
-      // Copa: elipse larga, achatada embaixo (a moita sai de um pé estreito).
-      const a = r() * Math.PI * 2, d = Math.sqrt(r());
-      const cx = 64 + Math.cos(a) * d * 56;
-      const cy = 60 + Math.sin(a) * d * 58;
-      if (cy < 5 + Math.abs(cx - 64) * 0.35) continue;
-      const alto = Math.min(1, cy / (L - 8));
-      disco(col, cx, Math.min(L - 4, cy), 4 + r() * 4, misturaCor(fBase, fTopo, Math.min(1, alto * 0.8 + r() * 0.35)));
+    // R6b: a copa VAZADA — cachos de folhas miúdas na ponta dos galhos, com
+    // vãos entre eles (a luz passa e o cartão de trás aparece). Antes era uma
+    // elipse cheia de discos (95–99% de cobertura): de qualquer ângulo o
+    // cartão lia como uma placa.
+    const nC = ARBUSTO_CACHOS[0] + Math.floor(r() * (ARBUSTO_CACHOS[1] - ARBUSTO_CACHOS[0] + 1));
+    for (let c = 0; c < nC; c++) {
+      const a = (c / nC) * Math.PI * 2 + r() * 0.5, d = 0.25 + 0.75 * Math.sqrt(r());
+      const ccx = 64 + Math.cos(a) * d * 44;
+      const ccy = 64 + Math.sin(a) * d * 44;
+      if (ccy < 22) continue;
+      const rc = 9 + r() * 7;
+      const nf = 16 + Math.floor(r() * 10);
+      for (let i = 0; i < nf; i++) {
+        const fa = r() * Math.PI * 2, fd = Math.sqrt(r()) * rc;
+        const fx = ccx + Math.cos(fa) * fd, fy = ccy + Math.sin(fa) * fd * 0.85;
+        const alto = Math.min(1, fy / (L - 8));
+        // O lado de cima do cacho mais claro (a luz vem de cima).
+        const luz = Math.min(1, alto * 0.7 + 0.35 * (fy > ccy ? 1 : 0) * r() + r() * 0.2);
+        disco(col, fx, Math.min(L - 4, fy), 2.4 + r() * 2, misturaCor(fBase, fTopo, luz));
+      }
     }
     if (col === 7) {
       for (let f = 0; f < 34; f++) {
         const a = r() * Math.PI * 2, d = Math.sqrt(r());
         const fx = 64 + Math.cos(a) * d * 50, fy = 70 + Math.sin(a) * d * 46;
-        if (fy < 30) continue;
-        disco(7, fx, Math.min(L - 4, fy), 1.8 + r() * 0.8, florArb[f % 2]);
+        const raioFlor = 1.8 + r() * 0.8;
+        // Só sobre folha: com a copa vazada, a flor no vão ficaria solta no ar.
+        const yf = Math.min(L - 4, Math.floor(fy)), xf = Math.floor(fx);
+        if (fy < 30 || xf < 0 || xf >= L || dados[(yf * largura + 7 * L + xf) * 4 + 3] === 0) continue;
+        disco(7, fx, Math.min(L - 4, fy), raioFlor, florArb[f % 2]);
       }
     }
   }
