@@ -36,6 +36,7 @@ mexe só na linha do próprio item.
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | fechamento da N6 (em andamento, a partir do branch `claude/n6-rio-no-vale`) | R5 | outra frente em `água`/hidrografia |
 | Beira e flora | resto do lote L3: B7, B8 (em andamento; R6b publicada) | T1 → item 2 → item 3 | outra frente em flora ou na camada da beira |
+| Abertura | — | S1 (próximo a abrir) | outra frente na tela de abertura ou no boot |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
 ---
@@ -137,6 +138,7 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 
 | # | item | o que entrega | depende de |
 |---|------|---------------|------------|
+| S1 | **Semente na abertura** | pedido do operador (2026-12-13), para explorar as variações do procedural: antes de entrar no jogo, um campo para digitar a semente numérica (hoje só por `?semente=` na URL, inacessível no PWA), com a última usada lembrada e um botão de semente aleatória; a semente atual visível nas opções; o mundo de cada semente é sempre o mesmo e coerente — teste que gera várias sementes e confere as regras do mundo (rio que não sobe, junco só na água, lagoas, etc.) | — |
 | 1 | ~~**Pântano completo**~~ | virou a R4 do bloco de rios | — |
 | T1 | **Árvores maiores, troncos e galhos** | pedido do operador (2026-12-13): o tronco caído é maior que qualquer árvore viva; árvores maiores que justifiquem os troncos e mais faixas de tamanho entre elas; mais versões de tronco caído e de galhos ([guia](guias/flora.md)); vem antes dos frutos para que as âncoras sejam feitas já nos modelos novos (operador, 2026-12-13) | — |
 | 2 | **Frutos nas árvores F1** | frutos visíveis nas árvores (âncoras existem), aparecendo/sumindo com calendário sazonal | T1 |
