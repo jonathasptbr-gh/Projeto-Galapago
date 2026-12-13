@@ -14,7 +14,8 @@ redesenhado com o operador ([conceito](../conceito/nucleo.md)).
   [`trajetoria.ts`](../../web/src/sim/trajetoria.ts) simplifica pontos, e
   [`corpo.ts`](../../web/src/sim/corpo.ts) acompanha/contorna objetos, água e
   desníveis. Caminho curto anda; longo trota; após a rota há inércia e,
-  após descanso, autonomia.
+  após descanso, autonomia. O terreno freia a marcha: neve funda −35%, lama
+  do banhado −25% ([água](agua.md#pântano-completo-r4)) e, na água, o vau.
 - Toque simples com destino: tiro carregado, dirigido ao alvo marcado ou fim
   da rota. Dois toques: pulo. Segurar com rota: sprint com gasto de energia;
   segurar parado em terreno escavável: escavar. Pinça controla zoom; barra

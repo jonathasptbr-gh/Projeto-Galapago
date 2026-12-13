@@ -406,7 +406,8 @@ describe('início do mundo', () => {
     expect(nivelDeJogo(h)).toBeLessThanOrEqual(4);
     expect(declive(x, z)).toBeLessThanOrEqual(0.5);
     const bioma = rotuloBioma(pesosHabitat(x, z, h), h);
-    expect(['planicie', 'floresta', 'margem']).toContain(bioma);
+    // R4: o banhado do lago comum (bioma pântano) também serve de início.
+    expect(['planicie', 'floresta', 'margem', 'pantano']).toContain(bioma);
     let menor = Infinity;
     let maior = -Infinity;
     for (let dz = -1; dz <= 1; dz++) {

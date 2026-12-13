@@ -32,6 +32,7 @@ import { passoTraco } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { distanciaMinimaCameraAuto, pitchSemOclusao } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
+import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { type AmbienteFogo, type Fogo, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
@@ -402,6 +403,8 @@ const CAMERA_AUTO_MIN_DIST = distanciaMinimaCameraAuto(25);
 let tempo: Tempo | null = null;
 let clima: Clima | null = null;
 let climaAgora: EstadoClima | null = null;
+/** R4: névoa do pântano onde a criatura está (0..1), suavizada no tempo real. */
+let nevoaPantano = 0;
 let climaForcado = 0;
 let opcoesClima: OpcaoForcar[] = [];
 let ceu: Ceu | null = null;
@@ -1266,7 +1269,7 @@ function atualizarEstiloDoQuadro(): void {
     .lerp(corFeixeLua.set(ceu.tardeAgora ? atm.feixesCorTarde : atm.feixesCorManha), hora.dourado)
     .multiplyScalar(ceu.forcaFeixes * contraste * hora.fator);
   // E6: a neblina do clima engrossa a névoa baixa (na cor do estilo).
-  q.nevoa = Math.max(hora.nevoa, (climaAgora?.neblina ?? 0) * atm.nevoaClima);
+  q.nevoa = Math.max(hora.nevoa, (climaAgora?.neblina ?? 0) * atm.nevoaClima, nevoaPantano);
   const luar = atm.feixesLuar * ceu.forcaFeixesLua * contraste;
   if (luar > 0) q.feixes.add(corFeixeLua.copy(world.sun.color).multiplyScalar(luar));
   q.tempo = time;
@@ -1550,6 +1553,13 @@ function loop(now: number): void {
     const et = tempo.estado();
     climaAgora = clima.atualizar(et);
     ceu.atualizar(et, climaAgora, rig.focus, dt);
+    // R4: no banhado a névoa baixa engrossa de madrugada e de manhã cedo, mais
+    // provável em clima úmido; entra e sai em ~3 s (andar até o pântano, ou o
+    // sorteio do dia virando ao meio-dia), nunca de estalo.
+    const lama = superficie && corpo
+      ? superficie.lamaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX) : 0;
+    const alvoPantano = nevoaDoPantano(lama, et, climaAgora);
+    nevoaPantano += (alvoPantano - nevoaPantano) * Math.min(1, dt / 3);
     // Folhagem: paleta da estação, neve nas copas (segundos de JOGO, como o
     // chão) e folha molhada (segundos reais: a chuva molha na hora e não seca
     // instantaneamente em 1000×). A direção do sol/lua é a viva do `sunDir`,

@@ -53,6 +53,12 @@ export interface MapaSuperficie {
   copas?: CopaCenario[];
   /** Símbolos que não acumulam neve; padrão `['~']`. */
   agua?: string[];
+  /**
+   * R4: banhado (0..1) por célula, linha a linha (`z * largura + x`). Onde há,
+   * o chão fica úmido o tempo todo (piso `umidade.banhado`) e a lama atrasa
+   * a marcha (`velocidade.lama`). Ausente: nada muda.
+   */
+  banhado?: ArrayLike<number>;
 }
 
 /** Configuração lida do JSON; TUDO opcional, com reserva no `PADRAO`. */
@@ -83,6 +89,8 @@ export interface SuperficieConfig {
     chuva_hora?: number;
     /** Meia-vida da secagem, em horas de jogo. */
     secagem_meia_vida_h?: number;
+    /** R4: piso da umidade no banhado cheio (o chão não seca abaixo disto). */
+    banhado?: number;
   };
   serapilheira?: {
     /** Alvo por estação: primavera, verão, outono, inverno. */
@@ -117,6 +125,8 @@ export interface SuperficieConfig {
     atraso?: number;
     trilha?: number;
     ganho_energia?: number;
+    /** R4: quanto a lama do banhado cheio atrasa a marcha (0..1). */
+    lama?: number;
   };
 }
 
@@ -132,10 +142,10 @@ export const PADRAO: SuperficieConfig = {
     exposicao_simbolo: { '~': 0, '#': 0.6, '.': 0.85 },
   },
   degelo: { limiar_c: 3, taxa_hora: 0.12, umidade_por_unidade: 0.8 },
-  umidade: { chuva_hora: 2, secagem_meia_vida_h: 6 },
+  umidade: { chuva_hora: 2, secagem_meia_vida_h: 6, banhado: 0.8 },
   serapilheira: { por_estacao: [0.25, 0.15, 1, 0.4], taxa_hora: 0.25, meia_vida_h: 720 },
   pisada: { raio: 0.4, pegada: 0.4, neve_baixa: 0.14, umidade: 0.1, meia_vida_h: 18, meia_vida_sem_neve_h: 0.15 },
-  velocidade: { ativo: true, neve_funda: 0.5, atraso: 0.35, trilha: 0.6, ganho_energia: 0.3 },
+  velocidade: { ativo: true, neve_funda: 0.5, atraso: 0.35, trilha: 0.6, ganho_energia: 0.3, lama: 0.25 },
 };
 
 /** Configuração já validada (todos os campos presentes). */
@@ -151,7 +161,7 @@ interface Resolvido {
     exposicao_simbolo: Record<string, number>;
   };
   degelo: { limiar_c: number; taxa_hora: number; umidade_por_unidade: number };
-  umidade: { chuva_hora: number; secagem_meia_vida_h: number };
+  umidade: { chuva_hora: number; secagem_meia_vida_h: number; banhado: number };
   serapilheira: { por_estacao: number[]; taxa_hora: number; meia_vida_h: number };
   pisada: { raio: number; pegada: number; neve_baixa: number; umidade: number; meia_vida_h: number; meia_vida_sem_neve_h: number };
   velocidade: {
@@ -160,6 +170,7 @@ interface Resolvido {
     atraso: number;
     trilha: number;
     ganho_energia: number;
+    lama: number;
   };
 }
 
@@ -237,6 +248,7 @@ function resolver(cfg: SuperficieConfig | null | undefined): Resolvido {
     umidade: {
       chuva_hora: taxa(um.chuva_hora, PADRAO.umidade!.chuva_hora!),
       secagem_meia_vida_h: positivo(um.secagem_meia_vida_h, PADRAO.umidade!.secagem_meia_vida_h!),
+      banhado: fracao(um.banhado, PADRAO.umidade!.banhado!),
     },
     serapilheira: {
       por_estacao: porEstacao,
@@ -257,6 +269,7 @@ function resolver(cfg: SuperficieConfig | null | undefined): Resolvido {
       atraso: fracao(ve.atraso, PADRAO.velocidade!.atraso!),
       trilha: fracao(ve.trilha, PADRAO.velocidade!.trilha!),
       ganho_energia: taxa(ve.ganho_energia, PADRAO.velocidade!.ganho_energia!),
+      lama: fracao(ve.lama, PADRAO.velocidade!.lama!),
     },
   };
 }
@@ -299,6 +312,8 @@ export class Superficie {
   private readonly umidade: Float32Array;
   private readonly serapilheira: Float32Array;
   private readonly pegada: Float32Array;
+  /** R4: lama do banhado por texel (0..1, estática): piso da umidade e atraso da marcha. */
+  private readonly lama: Float32Array;
   private sujo = false;
 
   constructor(cfg: SuperficieConfig, mapa: MapaSuperficie) {
@@ -320,6 +335,8 @@ export class Superficie {
     this.serapilheira = new Float32Array(n);
     this.pegada = new Float32Array(n);
     this.exposicao = new Float32Array(n);
+    this.lama = new Float32Array(n);
+    this.preencherLama(mapa?.banhado);
 
     const copas = Array.isArray(mapa?.copas) ? mapa.copas : [];
     const base = new Float32Array(n);
@@ -369,6 +386,38 @@ export class Superficie {
   }
 
   /**
+   * R4: lama por texel a partir do banhado por célula (bilinear entre os
+   * centros das células, para a borda não sair em degraus de 1 u): cheia a
+   * partir de banhado 0,5, nada abaixo de 0,1. O chão já nasce no piso.
+   */
+  private preencherLama(banhado: ArrayLike<number> | undefined): void {
+    if (!banhado || banhado.length < this.largura * this.altura) return;
+    const res = this.cfg.resolucao;
+    const L = this.largura, A = this.altura;
+    const cel = (x: number, z: number): number => {
+      const v = banhado[Math.min(A - 1, Math.max(0, z)) * L + Math.min(L - 1, Math.max(0, x))];
+      return Number.isFinite(v) ? v : 0;
+    };
+    const piso = this.cfg.umidade.banhado;
+    for (let j = 0; j < this.alturaTex; j++) {
+      const fz = (j + 0.5) / res - 0.5;
+      const z0 = Math.floor(fz), tz = fz - z0;
+      for (let i = 0; i < this.larguraTex; i++) {
+        const fx = (i + 0.5) / res - 0.5;
+        const x0 = Math.floor(fx), tx = fx - x0;
+        const b = (cel(x0, z0) * (1 - tx) + cel(x0 + 1, z0) * tx) * (1 - tz)
+          + (cel(x0, z0 + 1) * (1 - tx) + cel(x0 + 1, z0 + 1) * tx) * tz;
+        const lama = smoothstep(0.1, 0.5, b);
+        if (!(lama > 0)) continue;
+        const k = j * this.larguraTex + i;
+        this.lama[k] = lama;
+        this.umidade[k] = Math.fround(lama * piso);
+        this.escreverTexel(k);
+      }
+    }
+  }
+
+  /**
    * Avança neve/umidade/serapilheira/pegada.
    * `dt` em SEGUNDOS DE JOGO (já multiplicado pelo acelerador); dt não-finito
    * ou negativo não muda nada.
@@ -411,6 +460,9 @@ export class Superficie {
       if (neveHora > 0) r += horas * neveHora * this.exposicao[k];
       if (chuvaHora > 0) g += chuvaHora * horas;
       if (seca !== 1) g *= seca;
+      // R4: o banhado não seca abaixo do piso.
+      const piso = this.lama[k] * cfg.umidade.banhado;
+      if (g < piso) g = piso;
       if (degeloHora > 0 && r > 0) {
         const derrete = Math.min(r, horas * degeloHora);
         r -= derrete;
@@ -612,8 +664,18 @@ export class Superficie {
     const v = this.cfg.velocidade;
     if (!v.ativo) return 1;
     const a = this.amostrar(x, z);
+    // R4: a lama do banhado atrasa a marcha (a neve funda, quando há, manda).
     if (a.neve > v.neve_funda && a.pegada < v.trilha) return 1 - v.atraso;
-    return 1;
+    return 1 - v.lama * this.lamaEm(x, z);
+  }
+
+  /** R4: lama do banhado (0..1) no ponto em unidades de mundo; fora do mapa 0. */
+  lamaEm(x: number, z: number): number {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return 0;
+    const i = Math.floor((x - this.cfg.x0) * this.cfg.resolucao);
+    const j = Math.floor((z - this.cfg.z0) * this.cfg.resolucao);
+    if (i < 0 || j < 0 || i >= this.larguraTex || j >= this.alturaTex) return 0;
+    return this.lama[j * this.larguraTex + i];
   }
 
   /** Bônus de energia por passo na neve funda (0 com a regra desligada/na trilha). */

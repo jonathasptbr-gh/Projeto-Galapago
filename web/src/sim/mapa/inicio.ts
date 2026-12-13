@@ -18,14 +18,16 @@ import { aguaFixaEm, baseJogo, hidroDoRelevo } from './relevo';
 
 const cache = new Map<number, [number, number]>();
 
-/** Baixa, plana, campo, mata ou margem (G2), com os níveis 3×3 estáveis. */
+/** Baixa, plana, campo, mata, margem ou banhado (G2, R4), com os níveis 3×3 estáveis. */
 function celulaPlana(x: number, z: number, semente: number, hMax: number): boolean {
   const h = elevacao(x, z, semente);
   if (h > hMax) return false;
   const grad = declive(x, z, semente);
   if (grad > 0.3) return false;
   const bioma = rotuloBioma(pesosHabitat(x, z, h, umidade(x, z, h, semente), grad, undefined, undefined, semente), h);
-  if (bioma !== 'planicie' && bioma !== 'floresta' && bioma !== 'margem') return false;
+  // R4: o banhado do lago (bioma pântano) também serve: desde que todo lago
+  // tem banhado no lado baixo e plano, era justo ali que o início caía.
+  if (bioma !== 'planicie' && bioma !== 'floresta' && bioma !== 'margem' && bioma !== 'pantano') return false;
   let menor = Infinity;
   let maior = -Infinity;
   for (let dz = -1; dz <= 1; dz++) {

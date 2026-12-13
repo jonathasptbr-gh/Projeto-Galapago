@@ -14,10 +14,13 @@ O sol, a lua, as estrelas, a luz e a neblina são desenhados por
 cinzas das nuvens e névoa do cenário usam a paleta de
 [`estilo.json`](../../dados/estilo.json); a sombra de nuvem fica azul-acinzentada
 e a neblina do clima engrossa a névoa baixa ([arte](arte.md#o-visual-do-jogo)).
+No banhado, de madrugada e de manhã cedo, a névoa do pântano (R4,
+[`pantano.ts`](../../web/src/sim/pantano.ts)) também a engrossa — mais
+provável em clima úmido, só visual ([água](agua.md#pântano-completo-r4)).
 
 A [`superficie.ts`](../../web/src/sim/superficie.ts) acompanha neve,
 umidade, lama, serapilheira e pisadas; neve desacelera a criatura e aumenta
-custo de sprint. [`relevo.ts`](../../web/src/sim/relevo.ts),
+custo de sprint; no banhado (R4) o chão não seca e a lama tira 25% da marcha. [`relevo.ts`](../../web/src/sim/relevo.ts),
 [`chao_view.ts`](../../web/src/chao_view.ts) e
 [`neve_objetos.ts`](../../web/src/neve_objetos.ts) conectam regra e desenho.
 [`folhagem.ts`](../../web/src/sim/folhagem.ts) e

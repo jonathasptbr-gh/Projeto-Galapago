@@ -40,7 +40,7 @@ que o operador quer, em [mundo](conceito/mundo.md).
 | R1 | ~~**Receita de margem + gramado até a água**~~ feito ([guia](guias/agua.md#receita-de-margem-e-gramado-até-a-água-r1)) | cada lado do rio ganha uma receita contínua (contexto + ruído largo, como o barranco da A8c); primeiro tipo: encosta mansa com grama até a água; a grama deita e encurta na água rasa, com alguns fios dentro dela | — |
 | R2 | ~~**Praia de cascalho e barranco variado**~~ feito ([guia](guias/agua.md#praia-de-cascalho-e-barranco-variado-r2)) | banco de seixos maior nas curvas fortes; barranco com altura, camadas de terra e raízes expostas | R1 |
 | R3 | ~~**Várzea / brejo**~~ feito ([guia](guias/agua.md#várzea--brejo-r3)) | baixada perto do lago e do pântano: faixa quase no nível, água em dedos rasos, poças fixas | R1 |
-| R4 | **Pântano completo** | banhado mais comum em volta dos lagos, úmido o tempo todo: travessia lenta pela lama e pela água, neblina baixa mais provável em certas horas e climas, bonito no sol | R3 |
+| R4 | ~~**Pântano completo**~~ feito ([guia](guias/agua.md#pântano-completo-r4)) | banhado mais comum em volta dos lagos, úmido o tempo todo: travessia lenta pela lama e pela água, neblina baixa mais provável em certas horas e climas, bonito no sol | R3 |
 | R5 | **Laje de pedra** | margem e leito de rocha nas serras, com quedinhas d'água | R1 |
 | R6 | **F3 e beira de mata** | taboa, nenúfar, agrião, junco e cascalho nos nichos de água, margem e pântano; árvore inclinada, raízes e folhas boiando na beira da floresta | R3, R4 |
 

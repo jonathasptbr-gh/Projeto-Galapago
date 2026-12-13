@@ -117,6 +117,13 @@ const NIVEL_MIN_LAGO = 0.46;
 const LEITO_MIN = 0.34;
 const PROF_LAGO = 0.32;
 const RAIO_PANTANO = 18;
+/** R4: alcance do banhado (u do centro) em volta do terminal-pântano: anel inteiro. */
+const BANHADO_PANTANO = 22;
+/**
+ * R4: alcance do banhado (u além da beira) nos outros lagos: só em parte da
+ * volta (`banhadoDoLago`), no lado baixo e plano.
+ */
+const BANHADO_LAGO = 10;
 const CHANCE_PANTANO = 0.3;
 const RIO_MIN = 24;
 /** Comprimento mínimo de um afluente (mais curto vira só ruído na margem). */
@@ -590,7 +597,8 @@ export function descreverBacia(gx: number, gz: number, semente: number, base: Ba
     }
   }
 
-  const alcanceLago = pantano ? RAIO_PANTANO : raioLago * (1 + IRREGULAR_LAGO) + 1;
+  // R4: o banhado (e as poças dele) vai além do lago, em todo lago.
+  const alcanceLago = pantano ? BANHADO_PANTANO + 2 : raioLago * (1 + IRREGULAR_LAGO) + BANHADO_LAGO + 2;
   const caixa: [number, number, number, number] = [lx - alcanceLago, lz - alcanceLago, lx + alcanceLago, lz + alcanceLago];
   for (const r of rios) {
     caixa[0] = Math.min(caixa[0], r.caixa[0]);
@@ -1350,6 +1358,20 @@ export function aguaEm(
       chao = Math.min(chao, chaoCortado(rr, original, p, leito, fator, receita));
       poca = Math.max(poca, receita.poca);
     }
+    // R4: as poças do banhado entram no contorno do lago (dedos rente a ele,
+    // soltas mais longe) e afundam o chão até `FUNDO_POCA` sob o nível dele.
+    const pl = pocaDoLago(b, x, z, semente, base);
+    if (pl > -1.2) {
+      const contornoLago = maxSuave(raioLago * MARGEM_LAGO - r, pl, UNIAO_POCA_LAGO);
+      // Só a poça entra na borda: o contorno do lago já está nela, e somá-lo
+      // de novo pelo máximo suave inchava a margem 0,3 u.
+      borda = maxSuave(borda, pl, UNIAO_POCA_LAGO);
+      const afunda = afundaPoca(pl, contornoLago);
+      if (afunda > 0) chao = Math.min(chao, chao + (b.nivelLago - FUNDO_POCA - chao) * afunda);
+      if (!agua && contornoLago > 0 && chao < b.nivelLago - 0.008) {
+        agua = { nivel: b.nivelLago, direcao: { x: 0, y: 0 }, declive: 0, tipo: 'lago' };
+      }
+    }
   }
   // Sobre o vale mais fundo de outro canal (junção), a lâmina desce com o
   // chão em vez de ficar alta sobre ele: o rio nunca passa de `PROF_MAX_RIO`.
@@ -1673,6 +1695,118 @@ export function turbidezPantano(r: number, raioLago: number): number {
   return 1 - q * q * (3 - 2 * q);
 }
 
+// --- banhado e poças do lago (R4, 2026-12-13) --------------------------------
+
+const S_BANHADO = 61577;
+const S_POCA_LAGO = 61583;
+/** R4: o banhado do lago comum só pega o chão até esta altura acima do nível (u), cheio até a metade. */
+const BAIXO_BANHADO = 0.45;
+/** R4: poça do banhado só com o centro de 0 a este tanto acima do nível do lago (u): fora disso, cova ou água suspensa. */
+const ALTO_POCA_LAGO = 0.13;
+/**
+ * R4: passo (u) da grade das poças do banhado, raio e meio eixo delas (u):
+ * maiores que as da várzea — solta, uma poça de raio < ~1,4 u vira na
+ * treliça de 0,5 u um polígono de quinas de 30°+ (o censo da A5c pega).
+ */
+const PASSO_POCA_LAGO = 2.6;
+const RAIO_POCA_LAGO: readonly [number, number] = [1.4, 2];
+const EIXO_POCA_LAGO: readonly [number, number] = [0.3, 1.5];
+/** R4: arredondamento (u) da união das poças do banhado entre si e com o lago (mais largo deixava gargalos em quina: censo da A5c). */
+const UNIAO_POCA_LAGO = 1.6;
+/** Poças do banhado por bacia, por célula da grade (cache: `null` = sem poça). */
+const POCAS_LAGO = new WeakMap<Bacia, Map<number, Float64Array | null>>();
+
+/**
+ * Banhado (R4, 2026-12-13), 0..1, em volta do lago terminal da bacia `b`:
+ * chão de lama úmido o tempo todo. No terminal-pântano é o anel inteiro (até
+ * `BANHADO_PANTANO` do centro); nos outros lagos, só um ou dois trechos da
+ * volta (um ruído no ângulo, ~1/3–1/2 do contorno) e só no lado baixo e plano
+ * (chão até `BAIXO_BANHADO` acima da água), até `BANHADO_LAGO` além da beira.
+ * `original` é o relevo sem a água em `(x, z)`. Contínuo em tudo.
+ */
+function banhadoDoLago(b: Bacia, x: number, z: number, original: number, semente: number): number {
+  const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
+  const anel = b.pantano ? sino(r / BANHADO_PANTANO) : 0;
+  const e = Math.max(0, r - b.raioLago);
+  if (e >= BANHADO_LAGO) return anel;
+  // Ruído no ângulo: lido num círculo de raio 2,2 em volta de um ponto da
+  // bacia, periódico na volta e com 2–3 lóbulos.
+  const a = Math.atan2(z - b.lagoZ, x - b.lagoX);
+  const cx = b.gx * 37.1 + 0.5, cz = b.gz * 41.3 + 0.5;
+  const n = ruidoValor(cx + 2.2 * Math.cos(a), cz + 2.2 * Math.sin(a), sal(S_BANHADO, semente));
+  const setor = rampa(0.4, 0.55, n);
+  if (setor <= 0) return anel;
+  const baixo = 1 - rampa(BAIXO_BANHADO * 0.5, BAIXO_BANHADO, original - b.nivelLago);
+  return Math.max(anel, setor * baixo * sino(e / BANHADO_LAGO));
+}
+
+/**
+ * Poças fixas do banhado (R4): cápsulas como as da várzea, maiores (raio
+ * 1,4–2 u, sorteadas na grade de `PASSO_POCA_LAGO`), em volta do lago, deitadas na direção do
+ * centro dele. Cada candidato é decidido uma vez, pelo banhado no centro e pelo
+ * chão ali (de 0 a `ALTO_POCA_LAGO` acima do nível): rente ao lago viram
+ * dedos dele; mais longe, poças soltas. Água no nível do lago, parada e rasa.
+ * Devolve a distância com sinal à beira delas (> 0 dentro), ou `-Infinity`.
+ */
+function pocaDoLago(b: Bacia, x: number, z: number, semente: number, base: BaseRelevo): number {
+  const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
+  const alcance = b.pantano ? BANHADO_PANTANO : b.raioLago + BANHADO_LAGO;
+  if (r > alcance + PASSO_POCA_LAGO + RAIO_POCA_LAGO[1] + EIXO_POCA_LAGO[1]) return -Infinity;
+  let cache = POCAS_LAGO.get(b);
+  if (!cache) {
+    cache = new Map();
+    POCAS_LAGO.set(b, cache);
+  }
+  let melhor = -Infinity;
+  const gi = Math.floor(x / PASSO_POCA_LAGO), gj = Math.floor(z / PASSO_POCA_LAGO);
+  for (let j = gj - 2; j <= gj + 2; j++) for (let i = gi - 2; i <= gi + 2; i++) {
+    const chave = chaveGrade(i, j);
+    let poca = cache.get(chave);
+    if (poca === undefined) {
+      poca = criarPocaDoLago(b, i, j, semente, base);
+      cache.set(chave, poca);
+    }
+    if (!poca) continue;
+    const dx = x - poca[0], dz = z - poca[1];
+    const u = dx * poca[4] + dz * poca[5], w = -dx * poca[5] + dz * poca[4];
+    const ao = Math.max(0, Math.abs(u) - poca[2]);
+    const d = poca[3] - Math.hypot(ao, w);
+    melhor = melhor === -Infinity ? d : maxSuave(melhor, d, UNIAO_POCA_LAGO);
+  }
+  return melhor;
+}
+
+/** A poça do banhado no candidato `(i, j)`: centro, meio eixo, raio e direção do eixo, ou `null`. */
+function criarPocaDoLago(b: Bacia, i: number, j: number, semente: number, base: BaseRelevo): Float64Array | null {
+  const s = sal(S_POCA_LAGO, semente);
+  const cx = (i + 0.15 + 0.7 * hash2(i, j, s)) * PASSO_POCA_LAGO;
+  const cz = (j + 0.15 + 0.7 * hash2(i, j, s + 1)) * PASSO_POCA_LAGO;
+  const r = Math.hypot(cx - b.lagoX, cz - b.lagoZ);
+  const e = r - b.raioLago * MARGEM_LAGO;
+  if (e < 0.3) return null;
+  const original = base(cx, cz, semente);
+  const banhado = banhadoDoLago(b, cx, cz, original, semente);
+  if (banhado < 0.3) return null;
+  const acima = original - b.nivelLago;
+  if (!(acima > 0.01 && acima < ALTO_POCA_LAGO)) return null;
+  const eixo = EIXO_POCA_LAGO[0] + (EIXO_POCA_LAGO[1] - EIXO_POCA_LAGO[0]) * hash2(i, j, s + 3);
+  const raio = RAIO_POCA_LAGO[0] + (RAIO_POCA_LAGO[1] - RAIO_POCA_LAGO[0]) * hash2(i, j, s + 4);
+  // Longe da lâmina dos rios: água de lago colada à de rio, de nível
+  // diferente, fazia serrote na margem (censo da A5c); ali a várzea (R3) já
+  // põe as poças dela.
+  const folga = eixo + raio + 2;
+  for (const rr of b.rios) {
+    const p = pontoNoRio(rr, cx, cz, folga + 4);
+    if (p.distancia - raioRio(rr, p.s) * AGUA_NO_RAIO < folga) return null;
+  }
+  // Mais densas rente ao lago (os dedos) e soltas mais longe.
+  const chance = banhado * (0.7 - 0.35 * Math.min(1, e / BANHADO_LAGO));
+  if (hash2(i, j, s + 2) >= chance) return null;
+  // O eixo aponta para o centro do lago, ±35°.
+  const ang = Math.atan2(cz - b.lagoZ, cx - b.lagoX) + (hash2(i, j, s + 5) - 0.5) * 1.2;
+  return Float64Array.of(cx, cz, eixo, raio, Math.cos(ang), Math.sin(ang));
+}
+
 /**
  * Boca de um rio no lago (A5b, só para o DESENHO da pluma): onde a linha cruza
  * a margem da lâmina do lago, a tangente de entrada, a meia largura da lâmina
@@ -1750,7 +1884,10 @@ export interface HidroCelula {
   tipoAgua: TipoAgua | null;
   /** 0..1: 1 junto à água e no banhado, 0 além do alcance. */
   umidadeHidro: number;
-  /** 0..1: o banhado em volta do terminal-pântano (G2: bioma pântano). */
+  /**
+   * 0..1: o banhado (G2: bioma pântano) — anel inteiro em volta do
+   * terminal-pântano e, desde a R4, parte da volta de todo lago.
+   */
   banhado: number;
 }
 
@@ -1768,7 +1905,9 @@ export function hidroEm(x: number, z: number, semente: number = SEMENTE_MUNDO, b
       dist = dLago;
       tipo = b.pantano ? 'pantano' : 'lago';
     }
-    if (b.pantano) banhado = Math.max(banhado, sino(r / RAIO_PANTANO));
+    if (r < b.raioLago + BANHADO_LAGO + 1 || (b.pantano && r < BANHADO_PANTANO)) {
+      banhado = Math.max(banhado, banhadoDoLago(b, x, z, base(x, z, semente), semente));
+    }
     for (const rr of b.rios) {
       if (!naCaixa(rr.caixa, x - a, z - a, x + a, z + a)) continue;
       // Só interessa o que fica mais perto que o rio mais próximo até aqui

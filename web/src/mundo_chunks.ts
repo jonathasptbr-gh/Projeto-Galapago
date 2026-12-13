@@ -100,7 +100,7 @@ import {
   type CampoEditavel,
   type EdicaoRelevo,
 } from './sim/mapa/edicao_relevo';
-import { aguaFixaEm } from './sim/mapa/relevo';
+import { aguaFixaEm, hidroDoRelevo } from './sim/mapa/relevo';
 import {
   Y_MAR_JOGO,
   alturaChao,
@@ -475,7 +475,37 @@ export function superficieDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa): 
     altura: mapa.altura,
     celulas: mapa.celulas,
     copas: copasDaVegetacao(vegetacao),
+    banhado: banhadoDaJanela(mapa),
   });
+}
+
+/**
+ * R4: banhado (0..1) por célula da janela: o chão da superfície fica úmido o
+ * tempo todo ali e a lama atrasa a marcha. Medido a cada 2 células e
+ * interpolado (o banhado muda em metros, não em palmos; 1/4 do custo, que é
+ * pago a cada troca de janela). Recortes sem relevo (mapas antigos) não têm.
+ */
+export function banhadoDaJanela(mapa: MapaGerado): Float32Array | undefined {
+  if (!mapa.relevo) return undefined;
+  const L = mapa.largura, A = mapa.altura;
+  const gl = Math.floor((L - 1) / 2) + 2, ga = Math.floor((A - 1) / 2) + 2;
+  const grossa = new Float32Array(gl * ga);
+  for (let j = 0; j < ga; j++) {
+    for (let i = 0; i < gl; i++) {
+      grossa[j * gl + i] = hidroDoRelevo(mapa.origem[0] + i * 2 + 0.5, mapa.origem[1] + j * 2 + 0.5, mapa.semente).banhado;
+    }
+  }
+  const out = new Float32Array(L * A);
+  for (let z = 0; z < A; z++) {
+    const j = z >> 1, tz = (z & 1) * 0.5;
+    for (let x = 0; x < L; x++) {
+      const i = x >> 1, tx = (x & 1) * 0.5;
+      const a = grossa[j * gl + i], b = grossa[j * gl + i + 1];
+      const c = grossa[(j + 1) * gl + i], d = grossa[(j + 1) * gl + i + 1];
+      out[z * L + x] = (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
+    }
+  }
+  return out;
 }
 
 /**

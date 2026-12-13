@@ -985,7 +985,7 @@ Terceira etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-
   banco de cascalho e da boca da foz (os últimos ~5% do rio: ali a margem é a
   do lago); um ruído de ~16 u apaga trechos. Semente 42: 26% dos lados de rio
   a menos de 14 u do lago; nenhum a mais de 40 u. A margem do próprio lago
-  não muda (pântano completo: R4).
+  ganhou banhado e poças na [R4](#pântano-completo-r4).
 - **Perfil** (`chaoCortado`): depois da faixa rasa, uma faixa de 2–4 u × peso
   (ruído de ~9 u) que sobe ~6 cm × peso no primeiro quinto e fica plana —
   mediana 1,5 cm acima da água — antes da subida da margem (que segue a
@@ -1028,3 +1028,54 @@ passam iguais. Capturas por software (semente 42): `tools/captura.sh --lobo
 182,218` e `--lobo 371,113`. Não verificado: o FPS e o tempo de montagem dos
 chunks no aparelho (`?debug=1`), a leitura da cor do brejo sob a grama no
 celular e a cheia sobre a várzea.
+
+## Pântano completo (R4)
+
+Quarta etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano-agora)
+(2026-12-13). Decisões do operador: banhado em parte da volta de **todo**
+lago; a lama atrasa **25%**; a névoa é **só visual**.
+
+- **Banhado** (`banhadoDoLago` em [hidrografia](../../web/src/sim/mapa/hidrografia.ts),
+  0..1, lido por `hidroEm().banhado` e daí pelo bioma pântano da G2): no
+  terminal-pântano (30% das bacias, lago de raio 5) é o anel inteiro até
+  `BANHADO_PANTANO` = 22 u do centro (era 18); nos outros lagos, um ou dois
+  trechos da volta (ruído no ângulo; semente 42 e 7: mediana ~45% do
+  contorno, de ~10% a ~75%) e só no lado baixo e plano (chão até ~0,45 u
+  acima da água), até `BANHADO_LAGO` = 10 u além da beira. A turbidez da A6
+  continua só no pântano-terminal (`RAIO_PANTANO` = 18).
+- **Poças fixas** (`pocaDoLago`): cápsulas como as da várzea, maiores (raio
+  1,4–2 u, eixo até 3 u, grade de 2,6 u; menores viravam polígono de quinas
+  na treliça e o censo da A5c pegava), deitadas rumo ao centro do lago. Cada
+  candidato é decidido pelo banhado no centro (≥ 0,3) e pelo chão ali (1–13
+  cm acima do nível: fora disso seria cova ou água suspensa); chance de 0,7 ×
+  banhado rente ao lago (viram dedos dele) a 0,35 no fim. Longe da lâmina dos
+  rios (água de lago colada à de rio, de nível diferente, fazia serrote; ali
+  a várzea da R3 põe as dela). Entram na borda por máximo suave (1,6 u), o
+  chão afunda até 5 cm sob o nível do lago e a água é a do lago: parada,
+  rasa (até ~15 cm), a vau. O chão fora das poças não muda (achatá-lo rumo
+  ao nível mexia no início do mundo e no censo da A5c).
+- **Úmido o tempo todo** ([superfície](../../web/src/sim/superficie.ts)):
+  `superficieDaJanela` mede o banhado a cada 2 células (interpolado; ~8 ms
+  por troca de janela no desktop) e a superfície guarda a lama por texel
+  (cheia de banhado 0,5 para cima). Ali a umidade nasce e nunca seca abaixo
+  de `umidade.banhado` = 0,8 ([superficie.json](../../dados/superficie.json)):
+  chão escuro e a casca de lama da A7c, com sol ou chuva.
+- **Travessia lenta:** `fatorVelocidade` da superfície tira `velocidade.lama`
+  = 25% × lama (a neve funda, quando há, manda); na água, o vau multiplica
+  por cima.
+- **Névoa** ([pantano.ts](../../web/src/sim/pantano.ts), regra pura): com a
+  lama onde a criatura está, cheia da madrugada até ~1 h depois do nascer,
+  some até ~4 h depois, 45% à noite, nada de dia. Se a noite/manhã tem névoa
+  é sorteado por dia (troca ao meio-dia): 45% com tempo seco, até 100% com
+  neblina, chuva ou céu fechado. O `main` engrossa a névoa baixa da E2 (o
+  máximo com a da hora e a do clima), entrando e saindo em ~3 s.
+- **Início do mundo:** a busca do início aceita o banhado (bioma pântano):
+  o lado aberto do lago da origem virou banhado e o início ficou onde era.
+
+Testes: `pantano_r4.test.ts` (banhado em parte de todo lago e no anel do
+pântano; nada longe; poças paradas, rasas, no nível do lago; piso de umidade
+com sol por dias; lama −25%; horas, chance e sorteio da névoa). Censo da
+A5c, barrancos da A8c, R1–R3, rio interativo e travessia passam. Não
+verificado: o FPS no aparelho, a leitura do chão encharcado sob a grama (a
+grama cobre boa parte da casca de lama), a névoa na tela (a captura é sempre
+às 09:02) e a cheia sobre as poças do banhado.
