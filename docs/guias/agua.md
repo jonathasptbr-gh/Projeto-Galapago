@@ -41,7 +41,7 @@ saem antes) e a entrega a duas malhas:
   ruído para quebrar trechos retos —, linha de espuma fina e uma marola que
   vai e volta, transparência pela profundidade (o leito aparece no raso).
 - **Chão** (`beiraAgua`): terra molhada escura até ~1,35 u da linha d'água e
-  verde úmido até 2 u, sob a grama que rareia pela distância à água (desde
+  terra úmida até 2 u, sob a grama que rareia pela distância à água (desde
   a [A8b](#rios-orgânicos-hierarquia-e-bordas-a8)).
 
 A cintilação usa dois ruídos em deriva. Ordem de desenho fixa: lagos/rios
@@ -694,8 +694,9 @@ mudam):
 - **Chão** (`terreno_relevo_view`): praia de cascalho e areia na curva de
   dentro (até ~1,9 u), barranco de terra escura na de fora, lama em manchas
   (a largura da terra molhada varia 0,3–1,55× com um ruído largo, borda
-  nítida e recortada), musgo em volta da nascente e verde úmido escuro onde a
-  grama rareia. No flanco do leito, rente à água, a rocha por encosta vira
+  nítida e recortada), musgo em volta da nascente e, onde a grama rareia,
+  terra úmida com limo em manchas recortadas (chão verde não é gramado: o
+  gramado são os fios). No flanco do leito, rente à água, a rocha por encosta vira
   barranco de terra.
 - **Pedras e plantas** (`decorDaMargem`, entra pela flora em
   `planejarFlora`, itens com `margem`): pedras meio dentro d'água, mais na
@@ -705,7 +706,8 @@ mudam):
   obstáculo da A5. Desliga com o sub-bosque (`densidadeSubBosque` 0).
 - **Grama sem degrau:** `pertoDaAguaNaArea` (grama_chunk) amostra o contorno
   analítico numa grade de 1 u; os fios encolhem de 0,3 a 1,8 u da linha
-  d'água (com ruído) e o cartão do carpete sai antes (encolhido, virava
+  d'água (com ruído; abaixo de 0,3 do tamanho o fio sai, senão vira halo
+  borrado) e o cartão do carpete sai antes (encolhido, virava
   borrão). Substitui o corte pela célula `~`.
 - **Espuma:** o friso claro da beira só onde a correnteza bate (velocidade
   0,55–1,15 u/s, em trechos) ou há corredeira; no remanso, no lago e na poça

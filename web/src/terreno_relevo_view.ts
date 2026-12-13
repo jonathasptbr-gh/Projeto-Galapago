@@ -271,9 +271,14 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // úmido escuro em vez do verde saturado de base.
         float umidoVerde = (1.0 - smoothstep(largLama, ${MARGEM_MAX.toFixed(1)} - 0.05,
           distTerra + (rb2 - 0.5) * 0.4)) * naBeira;
-        // A8b: verde fechado e úmido (o cinza desbotado aparecia entre os
-        // fios ralos da grama como manchas pálidas).
-        corBioma = mix(corBioma, mix(corBioma * vec3(0.56, 0.62, 0.43), uMusgo * luzBioma * 0.85, 0.22), umidoVerde);
+        // A8b (operador): chão verde não é gramado — o gramado são os fios.
+        // Onde a grama rareia o chão é terra úmida, e o verde só aparece
+        // como limo/musgo em manchas recortadas, mais escuro que a grama.
+        vec3 corUmida = uTerraMolhada * 1.18 * (0.82 + 0.36 * tomBioma) * luzBioma;
+        float limoChao = smoothstep(0.58, 0.7,
+          texture2D(tDetalhe, vChaoXZ * 0.12 + vec2(0.17, 0.43)).r * 0.7 + seixo * 0.3);
+        corUmida = mix(corUmida, uMusgo * (0.7 + 0.35 * seixo) * luzBioma, limoChao * 0.75);
+        corBioma = mix(corBioma, corUmida, umidoVerde);
         corBioma = mix(corBioma, corMolhada, molhadoBeira * naBeira);
         // Praia: cascalho e areia claros, mais escuros (molhados) rente à água.
         float largPraia = 0.4 + 1.5 * praia;

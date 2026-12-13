@@ -102,7 +102,7 @@ export interface LoteGrama {
 
 /** Opções do semeio. */
 /** Fator da margem viva abaixo do qual o fio de grama não nasce (A8b). */
-const GRAMA_SOME = 0.14;
+const GRAMA_SOME = 0.3;
 /** Idem para o cartão do carpete, que encolhido vira borrão. */
 const CARPETE_SOME = 0.8;
 
