@@ -2006,7 +2006,7 @@ const TALUDE_LAGO = 0.5;
  * no lado íngreme a `RASO_LAGO[1]` no lado manso, pelo declive do chão logo
  * além da beira (`DECLIVE_LAGO`, u por u).
  */
-const RASO_LAGO: readonly [number, number] = [1.2, 5.5];
+const RASO_LAGO: readonly [number, number] = [0.8, 3];
 const DECLIVE_LAGO: readonly [number, number] = [0.04, 0.2];
 /** N4: a terra fora do lago nunca fica abaixo do nível + isto (u): sem cova seca rente à água. */
 const SOLEIRA_LAGO = 0.03;

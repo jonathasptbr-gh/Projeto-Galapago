@@ -1510,8 +1510,9 @@ regra da água não mudam.
   O ruído antigo ficou em ±6% (`IRREGULAR_LAGO`, enseadas miúdas). No
   terminal-pântano (5 u) o relevo mexe só 12%.
 - **Fundo e margem pelo contorno** (`chaoDoLago`): na água o fundo desce do
-  lábio (6 cm) ao fundo cheio ao longo de um raso de 1,2 u (lado íngreme) a
-  5,5 u (lado manso), pelo declive do chão logo além da beira. Fora, a margem
+  lábio (6 cm) ao fundo cheio ao longo de um raso de 0,8 u (lado íngreme) a
+  3 u (lado manso; mais largo, o junco da N3b, que ocupa todo raso até 0,3 u,
+  fechava o lago inteiro na captura), pelo declive do chão logo além da beira. Fora, a margem
   sobe do lábio ao chão em `1 − (1 − u)²`. A terra rente ao lago nunca fica
   abaixo do nível: a baixada é aterrada até a soleira (3 cm acima da água) e
   o rio corta o canal depois (`solo`).
