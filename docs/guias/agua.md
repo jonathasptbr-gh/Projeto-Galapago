@@ -516,10 +516,8 @@ igual ou melhor.
   equilíbrio não muda. A suavização do vetor de fluxo caiu de 6 para 2 por
   segundo, e a correnteza desenhada é metade de vazão ÷ profundidade.
 - **Trilha na grama** ([`grama_view.ts`](../../web/src/grama_view.ts)):
-  a pegada `A` do splat abre a cerda por `smoothstep(0,02; 0,22)`. Uma passada
-  já deita e afasta quase tudo (`abre` 1, empurrão 0,5) e o cartão encolhe
-  60%. Fica um corredor estreito que mostra o chão, e a poça quando há uma. O
-  chão descoberto escurece 22%. O disco da pisada foi de 0,3 para 0,4 u de raio
+  a pegada `A` do splat marca a cerda por `smoothstep(0,02; 0,22)` (o
+  desenho da trilha mudou na A7d: a grama inclina, sem abrir o chão). O disco da pisada foi de 0,3 para 0,4 u de raio
   ([`superficie.json`](../../dados/superficie.json)): maior que meio texel do
   splat (0,25), então o caminho entre duas linhas de texel também marca e o
   corredor não sai em manchas. A força da pegada e a regra da neve ficam
@@ -568,13 +566,8 @@ Pedido do operador depois de ver a A7b (2026-12-12).
 - **Trilha que inclina e volta.** A pegada só dura na neve: com neve no texel
   (> `NEVE_TRILHA`, 0,05) vale `meia_vida_h` (18 h de jogo, trilha que compacta
   e regra de marcha); fora dela, `meia_vida_sem_neve_h` = 0,15 h de jogo
-  (≈ 9 s reais): o corredor fica aberto uns 20 s e a cerda está de pé em menos
-  de 1 min. Na [grama](../../web/src/grama_view.ts) a cerda não encolhe mais:
-  **dobra pela base** para fora do caminho (até ~77° na ponta,
-  `DOBRA_TRILHA`, comprimento mantido) e é afastada 0,3 u (`FORCA_FORA`); no
-  miolo, onde a pegada é plana, cada cerda deita para o lado que o plantio
-  sorteou. O cartão (o tapete baixo) amassa até 15% da altura e 60% da
-  largura. O chão e a poça aparecem no corredor.
+  (≈ 9 s reais): a trilha fica marcada uns 20 s e a cerda está de pé em menos
+  de 1 min. Como a cerda se inclina está na [A7d](#solo-que-absorve-poças-rasas-e-teto-da-chuva-a7d).
 - **Lama × poça.** A casca de lama ([`relevo_view.ts`](../../web/src/relevo_view.ts))
   sobe até 5 cm por vértice (1 por célula): a poça rasa sumia sob ela e a funda
   a cortava em polígonos retos. Agora a lâmina com contorno (poças, lagos e
@@ -633,10 +626,23 @@ seca. Regras em [`chuva_agua.ts`](../../web/src/sim/chuva_agua.ts) e
   depressões daqui. Na troca de janela em tempestade: a faixa chega com 14%
   molhada e 4% funda, 20% e 8% em 5 s (a mesma faixa com 150 s de chuva
   própria: 26% e 12%); antes chegava sem nada fundo.
+- **Trilha penteada, sem abrir o chão** ([`grama_view.ts`](../../web/src/grama_view.ts)).
+  A cerda e o cartão (o tapete baixo) do caminho **inclinam de leve**
+  (`DOBRA_TRILHA` 0,6 rad, ~34° na ponta) e mantêm tamanho e desenho: as da
+  borda para fora do eixo do caminho, as do miolo para o lado que o plantio
+  sorteou. A dobra respeita a escala da instância (só a altura escala; antes a
+  ponta andava ~1 u de lado e a lâmina deitada parecia 2–5× mais longa). Sem
+  empurrar a base (`FORCA_FORA` saiu) e sem amassar o cartão; o cartão lê
+  duas amostras a mais do splat só onde há pegada. A normal acompanha a
+  inclinação (`BRILHO_TRILHA` 0,8): a grama penteada pega outra luz e é isso
+  que desenha a trilha. O chão pisado na grama escurece 6% (era 22%). A
+  trilha na neve e a duração da pegada não mudam. Capturas antes/depois
+  (semente 42, pegadas injetadas); a trilha que corre na direção da câmera é
+  a mais fraca.
 - **Captura:** `__GALAPAGO__.simularChuva(intensidade, segundos)` adianta a
   chuva da janela (o headless roda a ~1 fps).
 
-Os [testes](../../web/tests/agua_a7d.test.ts) cobrem o encharque, o chão que
+A forma do shader da trilha está em `vegetacao.test.ts`. Os [testes](../../web/tests/agua_a7d.test.ts) cobrem o encharque, o chão que
 absorve no começo, a poça rasa que enche sem transbordar, o teto, a chuva
 guardada que cai com a evaporação, as microdepressões do mundo (fora do rio)
 e, na janela real, o alagamento limitado e a faixa nova já alagada. Capturas
