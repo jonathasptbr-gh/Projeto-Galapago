@@ -90,7 +90,10 @@ describe('N3b — beira de junco', () => {
         expect(Number.isNaN(c.nivel)).toBe(true);
         // Passa do capim alto da beira (~0,65 u; ×2,2 rente à água, CB2) e
         // cabe na esfera do balde (`ALTURA_MAX_INSTANCIA` 1,8).
-        expect(c.altura).toBeGreaterThan(0.6);
+        // Limite mudado (N6): era > 0,6, mas a regra dá à ciperácea no mínimo
+        // 0,85 (CIPERACEA_ALTURA) × 0,8 (escala) × 0,85 (borda do molho) =
+        // 0,578; os rios da N6 puseram uma no mínimo (0,583).
+        expect(c.altura).toBeGreaterThanOrEqual(0.578 - 1e-6);
         expect(c.altura).toBeLessThanOrEqual(1.8);
       }
     }

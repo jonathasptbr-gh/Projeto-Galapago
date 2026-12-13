@@ -1760,7 +1760,20 @@ leva ~50–100 ms a mais (Dijkstra e sondagem do vale), uma vez por bacia.
 Testes: `margem_n6.test.ts` (nível que nunca sobe; corte raso e vale largo
 no plano, garganta só na serra; água no nível da baixada, brejo rente ao
 nível e encharcado, sem cova seca; onda do meandro pela largura e ápice
-rio acima). Ajustados com a causa no comentário: `hidrografia` (a junção pode cair numa lagoa de passagem; afluentes por principal 0,88). **Em andamento:** 31 testes de etapas anteriores ainda a ajustar (coordenadas e contagens fixas nos rios antigos).
+rio acima). Ajustados com a causa no comentário: `hidrografia` (a junção pode cair numa lagoa de passagem; afluentes por principal 0,88). Os testes de etapas anteriores com
+coordenada ou contagem fixa nos rios antigos passaram a procurar o caso
+pela regra, em várias sementes e janelas (A5d, A7d, A7e, A8b, A8c, B1, CB2,
+L2, N1, N2, N3, N5, R2, R6, T2/T4, chão da beira, rio interativo, flora
+detalhada, cotas). Limites mudados, com a causa no comentário: N1 (faixa
+da cheia < 1,4 u, grama até a água > 0,7: a encosta do vale é mansa), R2
+(banco ≤ 0,7 das curvas de dentro fortes: o meandro pela largura tem
+muita curva forte), A8b (pedra longe da água < 0,3%; grama longe ≥ 0,55,
+> 80% inteira: a planície é rente ao nível), flora detalhada (piso da
+janela do início 120 árvores: a planície tomou chão da mata), cotas (o
+brejo de passagem tem limite próprio, ≤ 8%). Na tempestade (A7d, A7e, B1)
+"não afogar o mapa" vale fora da planície aluvial, que alaga por regra
+(39–44% dela funda). Junto: sem raiz na baixada aterrada, sem gramado no
+banco de cascalho pleno e sem banco na garganta.
 
 Não verificado: a leitura no aparelho (lagoa, brejo e vale largo), o FPS e
 a montagem dos chunks (o vale mais largo e as baixadas leem mais chão em

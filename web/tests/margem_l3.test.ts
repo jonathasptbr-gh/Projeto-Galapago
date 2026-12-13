@@ -70,7 +70,15 @@ describe('L3 — plantas da beira', () => {
 
 describe('R6b — arbustos, plantas finas e mata ciliar', () => {
   it('arbusto: muitos painéis com o centro deslocado e duas copas deitadas', () => {
-    const arbustos = plantas([184, 122]).filter((p) => p.tipo === 'arbusto');
+    // Procedural (N6): a janela de campo 184,122 caiu a 68 arbustos com o
+    // rio novo; soma as janelas em volta dela até juntar a amostra.
+    const arbustos: PlantaBeira[] = [];
+    const janelas = [[0, 0]];
+    for (let r = 80; r <= 240; r += 80) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) janelas.push([a * r, b * r]);
+    for (const [dx, dz] of janelas) {
+      if (arbustos.length > 80) break;
+      arbustos.push(...plantas([184 + dx, 122 + dz]).filter((p) => p.tipo === 'arbusto'));
+    }
     expect(arbustos.length).toBeGreaterThan(80);
     for (const p of arbustos) {
       const cs = cartoesDaBeira([p]);
