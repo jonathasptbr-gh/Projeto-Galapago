@@ -286,3 +286,30 @@ triângulos contra ~190 da malha: a densidade pedida só cabe por esse caminho.
 Virou a etapa N3b do [roadmap](../ROADMAP.md#margens-naturais-agora).
 
 Feito na N3b ([guia](../guias/agua.md#beira-de-junco-densidade-e-custo-n3b)).
+
+## Beira de mata: arbustos, flutuantes e mata ciliar (observação, 2026-12-13)
+
+Observação do operador depois da R6 ([guia](../guias/agua.md#beira-de-mata-e-resto-da-f3-r6)):
+
+- **Arbustos em painéis ficaram muito ruins.** Testar muito mais painéis
+  por moita, com desenho de folhas vazado ou furado (a luz passa entre as
+  folhas), não só girando o eixo: deslocar também o centro de cada painel,
+  para a moita ter volume. Se o resultado não ficar decente, partir para
+  modelo 3D (de preferência um arbusto leve, instanciado como a flora). Hoje
+  cada moita tem 1–2 cartões cruzados e uma copa deitada (a coluna do atlas
+  é uma silhueta cheia).
+- **O que boia não segue a inclinação do rio.** O cartão plano (folhas,
+  agrião; o nenúfar do remanso também) fica no nível do ponto onde nasceu,
+  na horizontal; o rio desce ao longo da correnteza (`declive`), então
+  metade do cartão fica sob a lâmina e metade acima. Causa provável: falta
+  inclinar o cartão no sentido da correnteza (ou ler o nível nos cantos).
+  Junto do B2 (a ondulação corta o que boia).
+- **A mata da beira deve ser mata de verdade.** Em volta da água, além dos
+  arbustos e da vegetação rasteira, árvores e mata volumosa: matas e
+  florestas crescem justamente perto da água, pela irrigação (é a mesma
+  razão da grama mais alta rente à água, CB2). Hoje a margem (G2) é mata
+  ciliar rala (0,1 árvore por célula, calibrada no orçamento de triângulos
+  da janela inicial) e a R6 não pôs árvore nova. O custo pede medida: o
+  operador já achou o jogo pesado na N3b.
+
+Virou a etapa R6b do [roadmap](../ROADMAP.md#rios-margens-e-pântano).

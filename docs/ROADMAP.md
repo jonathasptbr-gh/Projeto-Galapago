@@ -102,6 +102,7 @@ que o operador quer, em [mundo](conceito/mundo.md).
 | R3 | ~~**Várzea / brejo**~~ feito ([guia](guias/agua.md#várzea--brejo-r3)) | baixada perto do lago e do pântano: faixa quase no nível, água em dedos rasos, poças fixas | R1 |
 | R4 | ~~**Pântano completo**~~ feito ([guia](guias/agua.md#pântano-completo-r4)) | banhado mais comum em volta dos lagos, úmido o tempo todo: travessia lenta pela lama e pela água, neblina baixa mais provável em certas horas e climas, bonito no sol | R3 |
 | R5 | **Laje de pedra** | margem e leito de rocha onde o rio tem energia (serra, declive forte), com quedinhas d'água e as gargantas da N6 | N2, N6 |
+| R6b | **Beira de mata: arbustos, flutuantes e mata ciliar** | pedido do operador depois da R6 ([conceito](conceito/agua.md#beira-de-mata-arbustos-flutuantes-e-mata-ciliar-observação-2026-12-13)): arbustos com muito mais painéis vazados e centros deslocados, ou modelo 3D se não ficar decente; folhas, agrião e nenúfar seguindo a inclinação do rio (junto do B2); mata ciliar volumosa com árvores em volta da água, com o custo medido | R6 |
 | R6 | ~~**Resto da F3 e beira de mata**~~ feito ([guia](guias/agua.md#beira-de-mata-e-resto-da-f3-r6)) | agrião e o que a N3 não cobriu; árvore inclinada, raízes e folhas boiando na beira da floresta; mata de galeria ou arbustos ao longo do rio em campo aberto; troncos caídos na curva de fora | N3 |
 
 **Fora da fila** (revisão de 2026-12-13): o **terraço** saiu — na escala dos
