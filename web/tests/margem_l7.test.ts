@@ -32,6 +32,12 @@ const RAIO = 30;
  * deixou 143 (7 hastes por quadrado).
  */
 const HASTES_POR_U2_L2 = 285;
+/**
+ * B23 (lote L12): a do L7 (14 hastes coladas × ~10,4 planos por ponto), a
+ * mesma conta: 297 na água. Com 8 hastes espaçadas e 5 molhos por touceira
+ * ela fica perto disso (±10%) e não abaixo da do L2 menos 5%.
+ */
+const HASTES_POR_U2_L7 = 297;
 
 const juncos: PlantaBeira[] = [];
 for (const s of SEMENTES) {
@@ -66,7 +72,7 @@ function cruza(p: [number, number][], q: [number, number][]): boolean {
 }
 
 describe('L7 — o junco depois do L3', () => {
-  it('B13: a densidade de hastes por área volta (pelo menos) à do lote L2, na água e na borda', () => {
+  it('B13/B23: a densidade de hastes por área fica perto da do L7 (e da do L2), na água e na borda', () => {
     const hastes = texturaBeira().hastesJunco;
     const area = PASSO_BEIRA * PASSO_BEIRA;
     for (const naAgua of [true, false]) {
@@ -75,9 +81,10 @@ describe('L7 — o junco depois do L3', () => {
       let planos = 0;
       for (const p of lista) for (const c of cartoesDaBeira([p])) planos += quadrosDoJunco(c).length;
       const densidade = (planos * hastes) / (lista.length * area);
-      process.stdout.write(`L7 B13 (${naAgua ? 'água' : 'borda'}): ${hastes} hastes/plano, ${(planos / lista.length).toFixed(2)} planos/ponto, ${densidade.toFixed(0)} hastes/u² (L2: ${HASTES_POR_U2_L2})\n`);
-      expect(densidade).toBeGreaterThanOrEqual(HASTES_POR_U2_L2);
-      expect(densidade).toBeLessThan(HASTES_POR_U2_L2 * 1.25);
+      process.stdout.write(`L7 B13 (${naAgua ? 'água' : 'borda'}): ${hastes} hastes/plano, ${(planos / lista.length).toFixed(2)} planos/ponto, ${densidade.toFixed(0)} hastes/u² (L2: ${HASTES_POR_U2_L2}, L7: ${HASTES_POR_U2_L7})\n`);
+      expect(densidade).toBeGreaterThanOrEqual(HASTES_POR_U2_L2 * 0.95);
+      expect(densidade).toBeGreaterThan(HASTES_POR_U2_L7 * 0.9);
+      expect(densidade).toBeLessThan(HASTES_POR_U2_L7 * 1.1);
     }
   });
 

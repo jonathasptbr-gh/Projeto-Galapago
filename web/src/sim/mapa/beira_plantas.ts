@@ -591,10 +591,12 @@ export const MOLHO_RAIO_JUNCO_TERRA = 0.28;
  * molhos, e cada molho tem 3 ou 4 PLANOS (`JUNCO_PLANOS`), como a moita da
  * R6b: o centro de cada plano deslocado no molho (até `JUNCO_ESPALHA` × o
  * raio), eixos repartidos em volta (giros espalhados, não um par no mesmo
- * eixo), alturas diferentes e sobreposição permitida. Com 14 hastes por
- * plano (`grama_textura.JUNCO_HASTES`) a densidade volta à do lote L2.
+ * eixo), alturas diferentes e sobreposição permitida. B23 (lote L12): o
+ * cartão passou a 8 hastes com vão (`grama_textura.JUNCO_HASTES`), e a
+ * touceira a 5 molhos (eram 3) — a densidade de hastes por área do juncal
+ * fica perto da do L7 pela sobreposição dos molhos, não por hastes coladas.
  */
-export const JUNCO_MOLHOS = 3;
+export const JUNCO_MOLHOS = 5;
 export const JUNCO_PLANOS: readonly [number, number] = [3, 4];
 /** L7: até onde o centro de um plano sai do centro do molho (× o raio do molho da touceira). */
 export const JUNCO_ESPALHA = 0.32;

@@ -2125,7 +2125,8 @@ perto).
 ## O junco em molhos de planos (lote L7: B12–B15)
 
 Revisão do junco depois do [lote L3](#o-desenho-do-que-boia-e-o-junco-sem-x-lote-l3-b7-b8),
-pelos bugs B12–B15 do operador (2026-12-14). Ficam a grossura da R6b
+pelos bugs B12–B15 do operador (2026-12-14); o cartão e o número de molhos
+mudaram depois no [lote L12](#hastes-espaçadas-no-cartão-do-junco-lote-l12-b23). Ficam a grossura da R6b
 (traço médio > 4,5 px), o pontilhado do cartão de perfil, o B5 (junco só
 na água ou na borda, até `JUNCO_TERRA` 0,35 u) e o junco fora da vaga do
 nenúfar. Tudo em [beira_plantas](../../web/src/sim/mapa/beira_plantas.ts)
@@ -2134,8 +2135,8 @@ nenúfar. Tudo em [beira_plantas](../../web/src/sim/mapa/beira_plantas.ts)
 [grama_textura](../../web/src/grama_textura.ts).
 
 - **B15 — molho orgânico**: cada ponto de junco é uma touceira de
-  `JUNCO_MOLHOS` 3 molhos (o primeiro perto do ponto, os outros em setores
-  de 120°, a 40–70% do raio do molho), e cada molho tem **3 ou 4 planos**
+  `JUNCO_MOLHOS` molhos (3 no L7, 5 desde o L12; o primeiro perto do ponto,
+  os outros em setores iguais, a 40–70% do raio do molho), e cada molho tem **3 ou 4 planos**
   (`JUNCO_PLANOS`), como a moita da R6b: o primeiro no pé do molho, os
   outros deslocados até `JUNCO_ESPALHA` 0,32 × o raio, eixos repartidos em
   meia volta com folga (o par mais aberto do molho abre ≥ 40° em todos),
@@ -2252,3 +2253,45 @@ Capturas por software (semente 42, `--lobo 157.05,205.59`, a grama ×2,2 e o
 juncal da lagoa) antes/depois de uma passada injetada: logo depois e aos
 3 s. Não verificado: o balanço em movimento e o FPS no aparelho (a captura
 é um quadro parado a ~0,5 fps).
+
+## Hastes espaçadas no cartão do junco (lote L12: B23)
+
+Pedido do operador (2026-12-14, depois do L7): com o traço grosso da R6b, as
+14 hastes do cartão encostavam (na base, 14 hastes viravam 7 manchas; vão
+mínimo de 1 px, 41% do cartão opaco) e cada imagem lia cheia, voltando ao
+"facho". A espessura fica (`JUNCO_HASTE` 6,5–8 px na base, `JUNCO_PONTA`
+2,6); muda a distribuição. Tudo em
+[grama_textura](../../web/src/grama_textura.ts) (`texturaBeira`, coluna 0)
+e [beira_plantas](../../web/src/sim/mapa/beira_plantas.ts) (`JUNCO_MOLHOS`).
+
+- **O cartão**: `JUNCO_HASTES` 8 hastes, cada uma na sua faixa da largura
+  (menos `JUNCO_MARGEM` 4 px de cada lado), com jitter só até onde o vão de
+  `JUNCO_VAO` 5 px, borda a borda, ainda cabe com a haste mais grossa; a
+  ponta abre em leque leve (0,1 × a distância ao meio, ± o resto da folga),
+  sem cruzar a vizinha; alturas de 64 a 122 px. Medido: vão mínimo de 6 px
+  na metade de baixo, 22,6% do cartão opaco, traço médio 4,94 px (cada
+  haste sozinha; o 6 px de antes somava hastes coladas).
+- **A densidade vem dos molhos**: a touceira passou de 3 a **5 molhos**
+  (cada um com os 3 ou 4 planos do B15, pendendo parelho, pé enterrado).
+  Hastes por u² (semente 42, 7 e 1234, as três janelas do L7): **285 na
+  água e 287 na borda** (L7 297/300, L2 285/286). De longe o juncal segue
+  fechado: na captura, a cor média do trecho de juncal muda menos de 3%
+  (um pouco mais de água entre as hastes).
+- B5, o vento por porte e a abertura na passagem do
+  [V1](#vento-e-passagem-na-vegetação-alta-v1-lote-l8-b16) não mudam: os
+  planos novos são as mesmas instâncias do mesmo shader.
+
+Custo: ~10 instâncias de junco por ponto (eram ~6), 4 triângulos cada;
+build local, semente 42: `--lobo 168,218 --zoom 0.35` 473 160 → 475 484
+triângulos e 293 → 293 draw calls; de longe (`--lobo 168,218`) 766 681 →
+770 341 e 338 → 338.
+
+Testes: `margem_l12.test.ts` (um pé por haste, vão ≥ `JUNCO_VAO` na metade
+de baixo, cartão < 30% opaco com o pé de 6,5–8 px, alturas variadas);
+`margem_l7` confere a densidade entre 0,9 e 1,1 × a do L7 (e ≥ 0,95 × a do
+L2); `margem_l2` conta 8 pés no atlas.
+
+Capturas por software (semente 42) antes/depois: `--lobo 168,218 --zoom
+0.35` (de perto: hastes soltas, com água entre elas, em vez de paredes) e
+`--lobo 168,218` (de longe: o mesmo juncal, um pouco mais leve). Não
+verificado: o FPS no aparelho e a leitura no celular.

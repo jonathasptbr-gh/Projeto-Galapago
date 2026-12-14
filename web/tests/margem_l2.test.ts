@@ -172,10 +172,10 @@ describe('L2 — o que boia e os molhos de junco', () => {
       if (opaco && !dentro) bases.push(x);
       dentro = opaco;
     }
-    // B13 (lote L7): 14 hastes por plano (`hastesJunco`); bases vizinhas
-    // podem encostar, então a largura é a do primeiro ao último pé.
-    expect(t.hastesJunco).toBe(14);
-    expect(bases.length).toBeGreaterThanOrEqual(6);
+    // B23 (lote L12): 8 hastes por plano (`hastesJunco`), cada uma com o
+    // seu pé (o vão entre elas é conferido em `margem_l12`).
+    expect(t.hastesJunco).toBe(8);
+    expect(bases.length).toBe(t.hastesJunco);
     expect(opacos[opacos.length - 1] - opacos[0]).toBeGreaterThan(BEIRA_LADO * 0.7);
   });
 

@@ -214,8 +214,8 @@ function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number):
  * Aqui a cor é PINTADA (não neutra como a da grama): as duas plantas têm de
  * se separar do capim pela cor, pedido do operador depois da N3.
  *
- * - **Junco**: 14 hastes (B13) quase retas, espaçadas na largura do
- *   cartão (cada uma com a sua base; B4), verde-escuras com a ponta mais clara (umas cor
+ * - **Junco**: 8 hastes (B23) quase retas, espaçadas na largura do
+ *   cartão com vão entre elas (cada uma com a sua base; B4), verde-escuras com a ponta mais clara (umas cor
  *   de palha), algumas com o tufo marrom de flor de lado, perto do topo.
  * - **Ciperácea**: folhas arqueadas verde-azuladas escuras embaixo e 3–4
  *   hastes que passam delas com a umbela no topo — brácteas em estrela e o
@@ -240,11 +240,19 @@ export const SEMENTE_BEIRA = 20261213;
 export const JUNCO_HASTE: readonly [number, number] = [6.5, 8];
 export const JUNCO_PONTA = 2.6;
 /**
- * Hastes por plano de junco. B13 (lote L7): 14, como no L2 (o L3 deixou 6–8 e a
- * densidade de hastes por área caiu à metade da do lote L2); o traço da
- * R6b não muda.
+ * Hastes por plano de junco. B23 (lote L12): 8, com vão (`JUNCO_VAO`) entre
+ * elas; o L7 tinha 14 coladas. A densidade de hastes por área do juncal fica
+ * perto da do L7 pelos molhos da touceira (`beira_plantas.JUNCO_MOLHOS`).
  */
-export const JUNCO_HASTES: readonly [number, number] = [14, 14];
+export const JUNCO_HASTES: readonly [number, number] = [8, 8];
+/**
+ * B23 (lote L12): vão mínimo (px de 128), borda a borda, entre duas hastes
+ * vizinhas do cartão do junco — com 14 hastes de 6,5–8 px elas encostavam e
+ * o cartão lia cheio ("facho"). A espessura (`JUNCO_HASTE`) não muda.
+ */
+export const JUNCO_VAO = 5;
+/** B23: as hastes ocupam a largura do cartão menos esta margem (px) de cada lado. */
+export const JUNCO_MARGEM = 4;
 /** R6b: cachos de folhas por arbusto no atlas (a copa vazada). */
 export const ARBUSTO_CACHOS: readonly [number, number] = [11, 14];
 /**
@@ -359,14 +367,20 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   // leque (o "facho"). A densidade vem da sobreposição dos cartões e molhos.
   // R6b (operador, 2026-12-13): hastes mais grossas, caricatas como a grama,
   // para ler no celular — menos hastes (10–12) e cada uma ~2× mais larga.
-  // B13 (lote L7): 14 hastes (JUNCO_HASTES) — a densidade do lote L2
-  // com o traço grosso; o molho tem 3–4 planos (`beira_plantas.cartoesDaBeira`).
+  // B23 (lote L12): 8 hastes com VÃO entre elas — cada uma na sua faixa de
+  // `passo` px, com jitter só até onde o vão de `JUNCO_VAO` px (borda a
+  // borda, na base, onde a haste é mais grossa) continua de pé; a ponta abre
+  // em leque leve (nunca cruza a vizinha) e as alturas variam. A densidade
+  // do juncal vem dos molhos (`beira_plantas.JUNCO_MOLHOS`), não do cartão.
   const nJ = JUNCO_HASTES[0] + Math.floor(r() * (JUNCO_HASTES[1] - JUNCO_HASTES[0] + 1));
+  const x0J = JUNCO_MARGEM, passo = (L - 2 * JUNCO_MARGEM) / nJ;
+  const folga = Math.max(0, (passo - JUNCO_HASTE[1] - JUNCO_VAO) / 2);
   for (let i = 0; i < nJ; i++) {
-    const bx = 8 + ((i + 0.2 + 0.6 * r()) / nJ) * (L - 16);
-    const alto = 72 + r() * (L - 6 - 72);
-    const abre = (bx - 64) * 0.12 + (r() - 0.5) * 12;
-    const tx = Math.min(L - 6, Math.max(5, bx + abre));
+    const bx = x0J + (i + 0.5) * passo + (r() - 0.5) * 2 * folga;
+    const alto = 64 + r() * (L - 6 - 64);
+    // Leque: a ponta sai até 0,1 × a distância ao meio, ± o resto da folga.
+    const abre = (bx - 64) * 0.1 + (r() - 0.5) * folga;
+    const tx = Math.min(L - 4, Math.max(4, bx + abre));
     const ponta = r() < 0.22 ? palha : juncoPonta;
     traco(0, [bx, 0], [bx + abre * 0.2, alto * 0.5], [tx, alto], JUNCO_HASTE[0] + r() * (JUNCO_HASTE[1] - JUNCO_HASTE[0]), JUNCO_PONTA, juncoBase, ponta);
     if (r() < 0.3) {
