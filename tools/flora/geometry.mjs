@@ -765,7 +765,7 @@ export function samambaiaEstilo(seed) {
  * escura e enterrada, topo claro, uma mancha de musgo em parte das pedras.
  * Normais de quina macias (`suavizar`).
  */
-export function rochaEstilo(seed) {
+export function rochaEstilo(seed, opcoes = {}) {
   const r = new RNG(seed), o = new OficinaSuave(), lados = 8;
   const forma = r.randf(), alt = 0.8 - forma * 0.28, largo = 1 + forma * 0.12, achata = r.range(0.66, 0.78);
   const inclina = r.range(-0.1, 0.1), pedra = mix(color('#878d8c'), color('#9b9a92'), r.randf());
@@ -780,6 +780,8 @@ export function rochaEstilo(seed) {
     return V(x, fy * alt + (j > 1 ? r.range(-0.025, 0.025) : 0) + inclina * x * fy, z);
   }));
   const cor = (j, i) => {
+    // GL3a: líquen em crosta (manchas pálidas e alaranjadas no topo) no lugar do musgo.
+    if (opcoes.liquen) return corLiquen(tons[j], j, i, seed);
     const d = (i - inicioMusgo + lados) % lados;
     const verde = musgo && j >= 2 && d < largMusgo ? (j === 2 ? 0.6 : 0.4) : 0;
     return mix(tons[j], color('#6c9a44'), verde);
@@ -800,6 +802,15 @@ export function rochaEstilo(seed) {
   }
   o.suavizar(50, 0.42);
   return o.mesh();
+}
+
+/** GL3a: a crosta de líquen da rocha fria — sem sorteio (a forma da rocha é a mesma). */
+function corLiquen(tom, j, i, seed) {
+  if (j < 1) return tom;
+  const h = Math.abs(Math.sin((i + 1) * 12.9898 + j * 78.233 + seed * 0.0137) * 43758.5453) % 1;
+  if (h < 0.42) return mix(tom, color('#b9bf9c'), j === 1 ? 0.45 : 0.7);
+  if (h < 0.58 && j >= 2) return mix(tom, color('#c98a3a'), 0.6);
+  return tom;
 }
 
 /**
@@ -891,7 +902,7 @@ export function troncoCaidoEstilo(seed) {
  * ficam entre `ancoraDe[0]` e `ancoraDe[1]` do comprimento, um pouco para
  * fora e para baixo da vara.
  */
-function moitaF2(seed, p) {
+export function moitaF2(seed, p) {
   const r = new RNG(seed), o = new Oficina(), ancoras = [];
   const haste = color(p.corHaste), folha = color(p.corFolha);
   const perfil = t => Math.sin(t * Math.PI * (0.5 + 0.5 * p.arco));

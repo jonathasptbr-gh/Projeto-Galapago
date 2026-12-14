@@ -126,5 +126,72 @@
       "comida": { "item": "ostra", "atrito": "nenhum", "scanner": "comestivel" },
       "faixas": ["temperada"]
     }
+  },
+  "_frias": "GL3a: modelos das espécies das faixas frias, só na oficina (tools/flora/frias.mjs → tools/flora/flora_frias.json, com o lenho, as copas em cartões e em ramos do T3 e as plantas; o GL3 o leva para web/public/data). O jogo ainda não as põe no mapa: a colocação por faixa e a linha de árvore são o GL3. tipo = arvore (lenho + copa, como as F1) ou planta (malha Frio_<Malha>_0, como as F2). faixas = onde vive (temperada_fria, boreal, tundra; a 'temperada' das F2 é a faixa amena de hoje). nicho = peso relativo por faixa e o ambiente dentro dela (dado para o GL3, sem regra ainda). escala = a escala da malha no mundo (como ESCALA_POR_ESPECIE do flora_plano; altura_mundo é o resultado em u). vento: 'copa' = copa rígida pela lei da altura (V3b, V2c) e perene como a conífera (sem desfolha nem cor de outono); as formas de moita são as FORMAS_F2 (baixo = vento por porte do sub-bosque e abertura na passagem, V1/L13); 'chao' = sem vento nem passagem (como a rocha). passagem = o que acontece com o animal passando.",
+  "frias": {
+    "abeto": {
+      "nome": "Abeto", "tipo": "arvore",
+      "forma": { "arquetipo": "abeto", "variantes": 2, "altura": [11.5, 13.5], "copa": 1.75, "ramos": 13, "cor_folha": "#2b5a40", "limite_triangulos": 7000 },
+      "escala": 0.72, "altura_mundo": [8.3, 9.7], "porte": "flecha estreita (altura ≈ 3,5 × a largura), copa do chão ao topo",
+      "faixas": ["temperada_fria", "boreal"],
+      "nicho": { "temperada_fria": 0.5, "boreal": 1, "ambiente": "mata fechada e úmida, encosta sombreada; some na linha de árvore" },
+      "estacoes": { "folha": "perene", "flor": "nenhuma", "fruto": "outono" },
+      "comida": { "item": "pinha", "atrito": "altura", "scanner": "nao_comestivel" },
+      "vento": "copa", "passagem": "nenhuma (tronco)"
+    },
+    "pinheiro": {
+      "nome": "Pinheiro", "tipo": "arvore",
+      "forma": { "arquetipo": "pinheiro", "variantes": 2, "altura": [13, 15], "copa": 2.9, "ramos": 9, "cor_folha": "#4f7650", "limite_triangulos": 5200 },
+      "escala": 0.68, "altura_mundo": [8.8, 10.2], "porte": "fuste alto e nu, copa alta, chata e irregular",
+      "faixas": ["temperada_fria", "boreal"],
+      "nicho": { "temperada_fria": 0.8, "boreal": 0.6, "ambiente": "chão seco e arenoso, serra e campo aberto; mata rala com líquen no chão" },
+      "estacoes": { "folha": "perene", "flor": "nenhuma", "fruto": "outono" },
+      "comida": { "item": "pinha", "atrito": "altura", "scanner": "nao_comestivel" },
+      "vento": "copa", "passagem": "nenhuma (tronco)"
+    },
+    "betula_ana": {
+      "nome": "Bétula-anã", "tipo": "planta", "malha": "Betula_ana", "forma": "baixo",
+      "escala": [0.85, 1.2], "altura_mundo": [0.3, 0.6], "porte": "moita baixa e larga (~1 u), raminhos pardo-avermelhados",
+      "sombra": false,
+      "faixas": ["boreal", "tundra"],
+      "nicho": { "boreal": 0.2, "tundra": 1, "ambiente": "tundra aberta e turfeira; acima da linha de árvore" },
+      "colonia": { "escala": 8, "limiar": 0.4 },
+      "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "nenhum" },
+      "comida": null, "fruto": "amentos miúdos, sem fruto comestível; no outono a folha fica vermelho-alaranjada",
+      "vento": "baixo", "passagem": "abre como a moita baixa da F2 (FORMAS_F2.baixo)"
+    },
+    "salgueiro_anao": {
+      "nome": "Salgueiro-anão", "tipo": "planta", "malha": "Salgueiro_anao", "forma": "baixo",
+      "escala": [0.8, 1.2], "altura_mundo": [0.08, 0.15], "porte": "tapete rasteiro (~1 u de largura, ~0,1 u de altura)",
+      "sombra": false,
+      "faixas": ["tundra"],
+      "nicho": { "tundra": 0.8, "ambiente": "baixadas úmidas e onde a neve demora a derreter" },
+      "colonia": { "escala": 6, "limiar": 0.45 },
+      "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "nenhum" },
+      "comida": null, "fruto": "amentos avermelhados na primavera (âncoras da malha), sem comida",
+      "vento": "baixo", "passagem": "quase nada (rente ao chão); pisado, não abre"
+    },
+    "musgo": {
+      "nome": "Musgo", "tipo": "planta", "malha": "Musgo", "forma": "chao",
+      "escala": [0.8, 1.4], "altura_mundo": [0.05, 0.12], "porte": "almofadas baixas num tapete de ~0,9 u",
+      "sombra": false,
+      "faixas": ["temperada_fria", "boreal", "tundra"],
+      "nicho": { "temperada_fria": 0.3, "boreal": 0.8, "tundra": 1, "ambiente": "chão úmido, sombra da mata boreal, beira de turfeira" },
+      "colonia": { "escala": 7, "limiar": 0.35 },
+      "estacoes": { "folha": "perene", "flor": "nenhuma", "fruto": "nenhum" },
+      "comida": null,
+      "vento": "chao", "passagem": "nenhuma"
+    },
+    "liquen": {
+      "nome": "Líquen", "tipo": "planta", "malha": "Liquen", "forma": "chao", "rocha": "Rocha_liquen",
+      "escala": [0.8, 1.4], "altura_mundo": [0.04, 0.1], "porte": "almofadas miúdas e grumosas, cinza-esverdeado pálido; na rocha, crosta pálida e alaranjada",
+      "sombra": false,
+      "faixas": ["boreal", "tundra"],
+      "nicho": { "boreal": 0.5, "tundra": 1, "ambiente": "chão seco e pedregoso, mata rala de pinheiro; a crosta em toda rocha das faixas frias" },
+      "colonia": { "escala": 9, "limiar": 0.4 },
+      "estacoes": { "folha": "perene", "flor": "nenhuma", "fruto": "nenhum" },
+      "comida": null,
+      "vento": "chao", "passagem": "nenhuma"
+    }
   }
 }

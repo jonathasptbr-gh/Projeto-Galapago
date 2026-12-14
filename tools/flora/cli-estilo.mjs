@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { CARTAO, GERADORES_F2, SUAVE, emCartoes, rochaEstilo, samambaiaEstilo, troncoCaidoEstilo } from './geometry.mjs';
 import { ARVORES, DEFAULT_SEED, generate } from './cli.mjs';
 import { generateF1 } from './cli-f1.mjs';
-import { atlasPng, empacotarT3 } from './t3_pack.mjs';
+import { atlasPng, copasT3, empacotarT3 } from './t3_pack.mjs';
+import { SEMENTE_FRIAS, generateFrias } from './frias.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, '../..');
@@ -19,6 +20,38 @@ export const PACK_ESTILO = path.join(ROOT, 'web/public/data/flora_estilo.json');
 /** T3: a folhagem E (qualidades alta e média) e o atlas dela. */
 export const PACK_T3 = path.join(ROOT, 'web/public/data/flora_t3.json');
 export const ATLAS_T3 = path.join(ROOT, 'web/public/data/flora_t3_atlas.png');
+/**
+ * GL3a: as espécies frias. Fica fora de `web/public` (o service worker
+ * pré-carrega tudo dali) até o GL3 pôr as espécies no mapa e levar o pacote
+ * para `web/public/data`.
+ */
+export const PACK_FRIAS = path.join(DIR, 'flora_frias.json');
+
+/**
+ * GL3a: lenho e copa clássica de abeto e pinheiro (como o `flora_f1.json`), as
+ * plantas baixas `Frio_*` (cartões e normais, como as F2) e as rochas com
+ * líquen; e as copas em cartões (`estilo`) e em ramos (`t3`, no atlas do T3).
+ */
+export function empacotarFrias(registro) {
+  const { meshes, ancoras, report } = generateFrias(registro);
+  const ordem = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b, 'en')));
+  const malhas = ordem(meshes);
+  const estilo = ordem(Object.fromEntries(Object.entries(emCartoes(() => generateFrias(registro, undefined, { plantas: false }).meshes)).filter(([n]) => n.startsWith('Folhas_'))));
+  const t3 = copasT3(registro, { frias: true });
+  let triangulos = 0;
+  for (const m of Object.values(malhas)) triangulos += m.tri;
+  for (const [nome, m] of [...Object.entries(estilo), ...Object.entries(t3)]) {
+    const k = nome.replace(/^Folhas_/, '');
+    report[k] = { ...report[k], [m.b ? 'copa_t3' : 'copa_estilo']: m.tri };
+  }
+  return {
+    _leia: 'Espécies frias do GL3a geradas por `node tools/flora/cli-estilo.mjs` (tools/flora/frias.mjs): Troncos_/Folhas_ de abeto e pinheiro em meshes (como flora_f1.json), as copas deles em cartões em estilo (E3) e em ramos e billboards em t3 (uv no flora_t3_atlas.png), plantas baixas Frio_* e rochas com líquen; âncoras (pinhas, amentos) em meta.ancoras. Dados em dados/flora_especies.json (frias). O jogo ainda não carrega este arquivo (GL3). Não editar à mão.',
+    meta: { origem: 'oficina GL3a (tools/flora/frias.mjs)', semente: SEMENTE_FRIAS, malhas: Object.keys(malhas).length, triangulos, ancoras, custo: report },
+    meshes: malhas,
+    estilo,
+    t3,
+  };
+}
 
 /** E4: as malhas históricas sem gerador, nomes e sementes da oficina (`cli.mjs`). */
 export function chaoEstilo(seed = DEFAULT_SEED) {
@@ -76,6 +109,10 @@ export function main() {
   fs.writeFileSync(PACK_T3, textoT3);
   const atlas = atlasPng();
   fs.writeFileSync(ATLAS_T3, atlas);
+  const frias = empacotarFrias(registro);
+  const textoFrias = `${JSON.stringify(frias)}\n`;
+  fs.writeFileSync(PACK_FRIAS, textoFrias);
+  console.log(`flora_frias.json: ${frias.meta.malhas} malhas, ${frias.meta.triangulos} triângulos, ${(textoFrias.length / 1e6).toFixed(2)} MB`);
   console.log(`flora_t3.json: ${t3.meta.malhas} copas, ${t3.meta.triangulos} triângulos, ${(textoT3.length / 1e6).toFixed(2)} MB; atlas ${(atlas.length / 1e3).toFixed(0)} KB`);
 }
 

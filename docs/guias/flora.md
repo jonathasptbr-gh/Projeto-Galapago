@@ -630,3 +630,95 @@ Decisão do operador (2026-12-14), opção E do
   perfil com menos cartões na média — e, por último, a média voltar às
   copas do estilo), o mip de longe (com mais vãos, a folha pode afinar
   longe) e o balanço em movimento.
+
+## Espécies frias na oficina (GL3a)
+
+Item aprovado pelo operador (2026-12-14): **só os modelos** das espécies das
+faixas frias ([biomas](../conceito/biomas.md)), na oficina; o jogo ainda
+**não** as põe no mapa — a colocação por faixa e a linha de árvore pela
+temperatura são o GL3. Gerador:
+[`frias.mjs`](../../tools/flora/frias.mjs); teste:
+`node --test tools/flora/frias.test.mjs` (3 sementes).
+
+- **Abeto** (`abeto`, `Abeto_0/1`): flecha estreita e densa (copa 2,8–3,5 ×
+  mais alta que larga), copa do chão ao topo; 13 verticilos de 7 galhos (5 no
+  alto) que pendem e erguem a ponta, com pares de raminhos de agulha que
+  pendem para os lados (mais pares no galho longo: a saia de baixo não fica
+  rala); pinhas pendentes nos galhos altos. Malha de 11,5–13,5 u, escala
+  sugerida 0,72 (~9 u).
+- **Pinheiro** (`pinheiro`, `Pinheiro_0/1`, Pinus sylvestris): fuste alto e
+  nu até ~60% da altura, casca cinza-parda embaixo e **alaranjada** em cima,
+  tocos secos; copa alta, chata e irregular — 9 galhos grossos que sobem e
+  abrem, 5 raminhos cada, cada um com um **pincel** de 14 agulhas longas.
+  Malha de 13–15 u, escala sugerida 0,68 (~9,5 u).
+- **A conífera atual** (F1, `Conifera_0/1`) é um cone largo de verticilos
+  (copa ~1,6 × mais alta que larga): lê como um abeto largo de mata
+  temperada, e não vira nenhum dos dois — o abeto é a versão estreita
+  boreal, o pinheiro é outra silhueta. Fica como está; se ela sai ou fica ao
+  lado do abeto é decisão do GL3 (o teste prova as três silhuetas distintas).
+- **Bétula-anã** (`Frio_Betula_ana_0`): moita baixa e larga (~0,45 × 1 u)
+  de raminhos pardo-avermelhados e folha miúda redonda (`moitaF2`), sem
+  fruto. **Salgueiro-anão** (`Frio_Salgueiro_anao_0`): tapete rasteiro
+  (~0,1 × 0,9 u) de caules no chão com folhas erguidas em pares; âncoras
+  nos amentos (flor da primavera, não comida).
+- **Musgo** (`Frio_Musgo_0`) e **líquen** (`Frio_Liquen_0`): tapetes de
+  almofadas baixas (`OficinaSuave`, cor e normal por vértice; 5–10 cm), o
+  musgo verde-oliva com pontas amareladas e ferrugem, o líquen
+  cinza-esverdeado pálido e grumoso. **Líquen na rocha**
+  (`Frio_Rocha_liquen_0..2`): a rocha do E4, mesma forma e sorteio
+  (`rochaEstilo(seed, { liquen: true })`), com crosta pálida e alaranjada no
+  lugar do musgo; sem a opção, a rocha é a de sempre.
+- **Folhagem**: as copas de abeto e pinheiro passam pelos mesmos modos das
+  outras — cartões do E3 (`emCartoes`) e ramos e billboards do T3/T3b
+  (`emRamos` → `copaT3`), com **agulhas no atlas** (abeto: agulha curta e
+  densa, o tufo com mais agulhas; pinheiro: agulha longa) e galhos cobertos
+  (< 2% do galho fora das folhas, como as demais). Perenes: no jogo devem
+  usar o material perene da conífera (sem desfolha nem cor de outono) —
+  hoje ele é escolhido pelo nome `Folhas_Conifera_`; o GL3 estende.
+- **Asset** ([`flora_frias.json`](../../tools/flora/flora_frias.json),
+  gerado por `node tools/flora/cli-estilo.mjs`, `empacotarFrias`): `meshes`
+  (lenho e copa clássica das árvores, como o `flora_f1.json`; plantas
+  `Frio_*`; rochas), `estilo` (copas em cartões) e `t3` (copas em ramos, uv no
+  atlas do T3); âncoras e custo em `meta`. Fica na oficina, fora de
+  `web/public` (o service worker pré-carrega tudo dali), e as copas frias
+  **não** entram no `flora_estilo.json` nem no `flora_t3.json`: nada a mais
+  no download de hoje além do atlas. O GL3 leva o pacote para
+  `web/public/data`.
+- **Dados para o GL3** ([`flora_especies.json`](../../dados/flora_especies.json),
+  chave `frias`): tipo, faixas (`temperada_fria`, `boreal`, `tundra`; a
+  `temperada` das F2 é a faixa amena), nicho por faixa com o ambiente, porte,
+  escala e altura no mundo, fenologia e comida (árvores: perenes, pinha não
+  comestível; anãs: caducas, amentos sem comida — a bétula-anã sem fruto
+  comestível; o mirtilo da F2 já sobe até a tundra), vento (`copa`: rígida
+  pela lei da altura, V3b/V2c; `baixo`: a moita baixa das `FORMAS_F2`;
+  `chao`: sem vento nem passagem, como a rocha) e passagem (V1/L13).
+
+Custo por espécie (triângulos; o jogo usa lenho + copa T3 na alta e média,
+lenho + copa do estilo na baixa):
+
+| malha | lenho | copa clássica | copa estilo (E3) | copa T3 |
+|---|---|---|---|---|
+| abeto | 2 052 | 3 808–3 824 | 952–956 | 1 786–1 794 |
+| pinheiro | 987 | 3 216 | 804 | 1 568–1 574 |
+| conífera atual (comparação) | 1 533 | 1 680 | 672 | 1 243 |
+
+Na alta, o abeto custa ~3 840 triângulos por árvore (+38% sobre a conífera,
+~2 780) e o pinheiro ~2 560 (−8%); a mata boreal densa de abeto deve ser
+medida no GL3. Plantas: bétula-anã 504, salgueiro-anão 198, musgo 280,
+líquen 405, rocha com líquen 56 (igual à rocha). **Atlas**: 2 espécies × 5
+células (3 ramos, 2 tufos) numa 9ª linha — 1024 × 1024 → 1024 × 1152
+(+12,5% de memória de textura; o PNG 415 → 493 KB, baixado pelo jogo nas
+qualidades alta e média); os uv do `flora_t3.json` mudam só pela altura
+nova. `flora_frias.json` 4,0 MB (0,63 MB com gzip), fora do jogo por ora.
+
+Pranchas (luz simplificada e neve aproximada pela normal, fora do jogo; a
+câmera do jogo é a ortográfica de giro 45°, inclinação 45° e 97,6 px/u):
+[árvores de perto](../estudos/gl3a/gl3a_arvores_perto.jpg) (as duas
+variantes e a conífera atual, verão e inverno),
+[folhas de perto](../estudos/gl3a/gl3a_arvores_folhas.jpg),
+[árvores no zoom do jogo](../estudos/gl3a/gl3a_arvores_jogo.jpg),
+[chão de perto](../estudos/gl3a/gl3a_chao_perto.jpg) e
+[chão no zoom do jogo](../estudos/gl3a/gl3a_chao_jogo.jpg) (com um bloco do
+tamanho do lobo). Não há modo de depuração que plante a amostra no jogo:
+isso pediria carregar o `flora_frias.json` e os materiais (perene, moita
+baixa, chão) na cena, que é a própria integração do GL3.

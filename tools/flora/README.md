@@ -1,4 +1,4 @@
-# Oficina da flora — F0 e F1
+# Oficina da flora — F0, F1, F2, T3 e GL3a
 
 Geometria autoral determinística em JavaScript, sem Godot, Three.js ou rede.
 Os assets do jogo são [`flora.json`](../../web/public/data/flora.json) e
@@ -98,3 +98,25 @@ fita e tufos de folha em cartões —, `azevinhoEstilo`, o cone perene,
 as tira do estilo (`f2DoEstilo` em `web/src/flora_detalhada.ts`). Nicho,
 escala e comida em [`flora_especies.json`](../../dados/flora_especies.json)
 (chave `f2`); a regra no mapa em `web/src/sim/flora_f2.ts`.
+
+## GL3a — espécies frias (só modelos)
+
+```sh
+node tools/flora/cli-estilo.mjs    # também gera tools/flora/flora_frias.json
+node --test tools/flora/frias.test.mjs
+```
+
+`frias.mjs`: `abeto` e `pinheiro` (lenho + copa, como as F1; parâmetros em
+[`flora_especies.json`](../../dados/flora_especies.json), chave `frias`),
+`betulaAnaEstilo` (`moitaF2`), `salgueiroAnaoEstilo`, `musgoEstilo` e
+`liquenEstilo` (almofadas da `OficinaSuave`) e `rochaLiquenEstilo`
+(`rochaEstilo(seed, { liquen: true })`). `generateFrias` roda no modo da
+`Oficina` em vigor; `empacotarFrias` (em `cli-estilo.mjs`) grava no
+`flora_frias.json` o lenho e as copas clássicas, as plantas `Frio_*`, as
+rochas, as copas em cartões (`estilo`) e em ramos (`t3`, com as agulhas de
+abeto e pinheiro na 9ª linha do atlas, `ATLAS.linhas` 9) e o custo de cada
+uma em `meta.custo`. O arquivo fica na oficina, fora de `web/public` (o
+service worker pré-carrega tudo dali): o GL3 o leva para `web/public/data`. O teste
+confere o pacote, as silhuetas (abeto estreito, pinheiro de fuste nu e copa
+chata, conífera atual larga), o custo, os galhos cobertos no T3, o chão
+baixo, o líquen na mesma rocha e os dados do GL3, em 3 sementes.

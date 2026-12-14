@@ -71,10 +71,10 @@ export const T3 = Object.freeze({
  * sombra, e algumas viradas mostrando o verso mais claro. Várias variantes
  * por espécie (ramo e tufo) para a copa não repetir; o salgueiro ganha
  * células de cortina (raminho pendente com folhas em lança) para as camadas
- * de dentro. Células de 128 px num atlas 8 × 8.
+ * de dentro. Células de 128 px num atlas 8 × 9 (GL3a: a 9ª linha recebe abeto e pinheiro).
  */
-export const ATLAS = Object.freeze({ celula: 128, colunas: 8, linhas: 8, largura: 1024, altura: 1024, ganho: 1.6, variantesRamo: 3, variantesTufo: 2, variantesCortina: 3 });
-export const ESPECIES_T3 = Object.freeze(['Mata', 'Tilia', 'Betula', 'Arvoreta', 'Salgueiro', 'Carvalho', 'Castanheiro', 'Macieira', 'Cerejeira', 'Pereira', 'Conifera']);
+export const ATLAS = Object.freeze({ celula: 128, colunas: 8, linhas: 9, largura: 1024, altura: 1152, ganho: 1.6, variantesRamo: 3, variantesTufo: 2, variantesCortina: 3 });
+export const ESPECIES_T3 = Object.freeze(['Mata', 'Tilia', 'Betula', 'Arvoreta', 'Salgueiro', 'Carvalho', 'Castanheiro', 'Macieira', 'Cerejeira', 'Pereira', 'Conifera', 'Abeto', 'Pinheiro']);
 const NE = ESPECIES_T3.length;
 /** Índice da célula: ramo (espécie, variante), tufo, sólida (fitas) e cortina do salgueiro. */
 export const CELULA = Object.freeze({
@@ -100,6 +100,9 @@ export const FOLHA_T3 = Object.freeze({
   Cerejeira: { forma: 'ponta', n: 9, comp: 0.33, larg: 0.46, dente: 0.08, dentes: 16 },
   Pereira: { forma: 'oval', n: 8, comp: 0.3, larg: 0.6, dente: 0.04, dentes: 10 },
   Conifera: { forma: 'agulha', n: 9, comp: 0.24, larg: 0.07, dente: 0, dentes: 0 },
+  // GL3a: o abeto tem agulha curta e densa; o pinheiro, agulha longa em pincel.
+  Abeto: { forma: 'agulha', n: 9, comp: 0.17, larg: 0.07, dente: 0, dentes: 0 },
+  Pinheiro: { forma: 'agulha', n: 9, comp: 0.27, larg: 0.05, dente: 0, dentes: 0 },
 });
 
 /** Meia-largura relativa do contorno em u ∈ [0, 1] (base → ponta). */
@@ -283,7 +286,8 @@ function pintarRamo(img, k, especie, vr) {
 function pintarTufo(img, k, especie, vt) {
   const f = FOLHA_T3[especie], cel = CELULA.tufo(k, vt), s0 = 500 + k * 71 + vt * 29;
   const agulha = f.forma === 'agulha';
-  const n = agulha ? 90 : 60;
+  // Agulha curta (GL3a: o abeto) pede mais agulhas para o tufo ler a mesma massa.
+  const n = agulha ? Math.round(90 * Math.max(1, (0.24 / f.comp) ** 1.6)) : 60;
   for (let i = 0; i < n; i++) {
     const t = i / n, s = s0 + i * 17;
     const ang = hash(s * 1.37) * Math.PI * 2, r = 0.36 * Math.sqrt(hash(s * 0.791 + 0.5));

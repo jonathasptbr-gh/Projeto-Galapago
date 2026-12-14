@@ -4,11 +4,17 @@
 import { emRamos } from './geometry.mjs';
 import { ARVORES, generate } from './cli.mjs';
 import { generateF1 } from './cli-f1.mjs';
+import { generateFrias } from './frias.mjs';
 import { ATLAS, T3, copaT3, especieDaCopa, gerarAtlas, png } from './t3.mjs';
 
-/** As copas de todas as árvores (F0 e F1), mesmas sementes e nomes dos assets do jogo. */
-export function copasT3(registro) {
+/**
+ * As copas de todas as árvores (F0 e F1), mesmas sementes e nomes dos assets
+ * do jogo; com `frias`, só as de abeto e pinheiro (GL3a), que vão no
+ * `flora_frias.json` (o jogo ainda não as usa e não as baixa).
+ */
+export function copasT3(registro, { frias = false } = {}) {
   const todas = emRamos(() => {
+    if (frias) return generateFrias(registro, undefined, { plantas: false }).meshes;
     const meshes = {};
     for (const especie of ARVORES) Object.assign(meshes, generate(especie));
     Object.assign(meshes, generateF1(registro).meshes);
