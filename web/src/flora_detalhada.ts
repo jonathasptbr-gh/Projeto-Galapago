@@ -34,7 +34,7 @@
 import * as THREE from 'three';
 import type { MeshData } from './types';
 import { makeBarkMaterial, makeGeometry, makeLeafMaterial, type WindUniforms } from './world';
-import { criarUniformesPassagem, makePlantaMaterial, type UniformesPassagem } from './flora_vento';
+import { atributoFronde, criarUniformesPassagem, makePlantaMaterial, type MalhaComFrondes, type UniformesPassagem } from './flora_vento';
 import { aplicarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { aplicarNeveNoObjeto } from './neve_objetos';
 import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
@@ -189,8 +189,13 @@ export const PREFIXOS_ESTILO = ['Folhas_', 'Samambaias_', 'Rochas_', 'Troncos_ca
 export function estilizavel(nome: string): boolean {
   return PREFIXOS_ESTILO.some((p) => nome.startsWith(p));
 }
-export interface MalhaFloraEstilo extends MalhaFlora {
+export interface MalhaFloraEstilo extends MalhaFlora, MalhaComFrondes {
   n: number[];
+  c: string[];
+}
+/** L15: as malhas com grupos de frondes (`aFronde`), que giram inteiros na passagem. */
+export function comFrondes(nome: string): boolean {
+  return nome.startsWith('Samambaias_');
 }
 let promessaEstilo: Promise<Record<string, MalhaFloraEstilo> | null> | null = null;
 export function carregarFloraEstilo(): Promise<Record<string, MalhaFloraEstilo> | null> {
@@ -459,6 +464,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     if (malha.p) geo.setAttribute('aPendulo', atributoPendulo(malha.p));
     geo.name = nome;
     geo.computeBoundingSphere();
+    // L15: o material da samambaia lê `aFronde`; a histórica leva zeros.
+    if (comFrondes(nome)) geo.setAttribute('aFronde', atributoFronde(malha));
     geometrias.set(nome, geo);
     if (estilizavel(nome)) {
       antigos.set(nome, atributosDe(geo));
@@ -476,6 +483,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     normal: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
     /** T2b: o pêndulo das cortinas (só o salgueiro). */
     pendulo?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+    /** L15: os grupos de frondes da samambaia (`flora_vento.atributoFronde`). */
+    fronde?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
     esfera: THREE.Sphere;
   }
   const antigos = new Map<string, AtributosMalha>();
@@ -488,6 +497,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       color: geo.getAttribute('color'),
       normal: geo.getAttribute('normal'),
       ...(geo.getAttribute('aPendulo') ? { pendulo: geo.getAttribute('aPendulo') } : {}),
+      ...(geo.getAttribute('aFronde') ? { fronde: geo.getAttribute('aFronde') } : {}),
       esfera: geo.boundingSphere!.clone(),
     };
   }
@@ -500,6 +510,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     if (malha) {
       const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
       if (malha.p) geo.setAttribute('aPendulo', atributoPendulo(malha.p));
+      if (comFrondes(nome)) geo.setAttribute('aFronde', atributoFronde(malha));
       feito = atributosDe(geo);
     }
     novos.set(nome, feito);
@@ -516,6 +527,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     geo.setAttribute('normal', alvo.normal);
     if (alvo.pendulo) geo.setAttribute('aPendulo', alvo.pendulo);
     else geo.deleteAttribute('aPendulo');
+    if (alvo.fronde) geo.setAttribute('aFronde', alvo.fronde);
     // Esfera que cobre as duas versões: as instâncias já montadas guardam a
     // esfera da geometria e não podem ser cortadas da tela na troca.
     const esfera = antigo.esfera.clone();

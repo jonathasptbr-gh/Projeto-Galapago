@@ -62,3 +62,6 @@ O mesmo `cli-estilo.mjs` grava `Samambaias_0..2`, `Rochas_0..2` e
 (mesmas sementes da oficina). `OficinaSuave` guarda cor e normal por vértice;
 `suavizar(vinco, facetas)` dá normais de quina macias (padrão em `SUAVE`).
 Os geradores históricos (`samambaia`, `rocha`, `tronco`) ficam como estão.
+L15: a samambaia sai também com `fr` (grupo de frondes de cada triângulo),
+`frondes` (centro de cada grupo, relativo ao pivô) e `pivo`; a geometria
+não muda. O jogo gira cada grupo inteiro na passagem (`web/src/sim/fronde.ts`).

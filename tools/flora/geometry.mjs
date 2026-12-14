@@ -607,13 +607,23 @@ export class OficinaSuave {
  * mais claras. Normais de cúpula (para cima e para fora da touceira) com um
  * pouco da face; a frente fica para cima, então o avesso visto de baixo
  * escurece como uma folha de verdade. ~45% dos triângulos da histórica.
+ *
+ * L15 (B28): as 8 frondes formam `SAMAMBAIA_GRUPOS` grupos de duas vizinhas,
+ * que o jogo gira cada um INTEIRO pela base (`web/src/sim/fronde.ts`). A
+ * malha leva `fr` (o grupo de cada triângulo), `frondes` (o centro de cada
+ * grupo, relativo ao pivô) e `pivo` (a base comum das frondes, P(0)). A
+ * geometria e o sorteio são os de antes.
  */
+export const SAMAMBAIA_GRUPOS = 4;
+export const SAMAMBAIA_PIVO = [0, 0.06, 0];
 export function samambaiaEstilo(seed) {
   const r = new RNG(seed), o = new OficinaSuave();
   const escuro = color('#2c7432'), claro = color('#93c556'), haste = color('#456f2c');
   const cupula = p => norm(V(p[0] * 0.65, 1, p[2] * 0.65));
-  const nFrondes = 8, segmentos = 11;
+  const nFrondes = 8, segmentos = 11, porGrupo = nFrondes / SAMAMBAIA_GRUPOS;
+  const fr = [];
   for (let i = 0; i < nFrondes; i++) {
+    const antes = o.vertices.length / 3;
     const ang = TAU * i / nFrondes + r.range(-0.2, 0.2);
     const radial = V(Math.cos(ang), 0, Math.sin(ang)), lateral = V(-Math.sin(ang), 0, Math.cos(ang));
     const L = r.range(0.8, 1.3), sobe = r.range(0.45, 0.58), tom = r.range(-0.05, 0.05);
@@ -637,8 +647,21 @@ export function samambaiaEstilo(seed) {
         folha(b0, b1, dest, [base, base, ponta]);
       }
     }
+    for (let k = antes; k < o.vertices.length / 3; k++) fr.push(Math.floor(i / porGrupo));
   }
-  return o.mesh();
+  const malha = o.mesh();
+  // O centro de cada grupo: a média dos vértices (já arredondados), menos o pivô.
+  const frondes = Array.from({ length: SAMAMBAIA_GRUPOS }, (_, g) => {
+    const soma = [0, 0, 0];
+    let n = 0;
+    fr.forEach((gt, t) => {
+      if (gt !== g) return;
+      for (let k = 0; k < 3; k++) for (let e = 0; e < 3; e++) soma[e] += malha.v[(t * 3 + k) * 3 + e];
+      n += 3;
+    });
+    return soma.map((s, e) => round(s / n - SAMAMBAIA_PIVO[e]));
+  });
+  return { ...malha, fr, frondes, pivo: SAMAMBAIA_PIVO.slice() };
 }
 
 /**

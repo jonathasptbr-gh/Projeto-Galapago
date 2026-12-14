@@ -24,6 +24,7 @@
  * copa (`frutos_view`).
  */
 import * as THREE from 'three';
+import { GLSL_FRONDE } from './sim/fronde';
 import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS } from './sim/passagem';
 import { BRISAS_MAX, GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX, type Porte } from './sim/vento_porte';
 import type { WindUniforms } from './world';
@@ -58,6 +59,8 @@ export interface FormaPlanta {
   /** Altura e raio da malha (escala 1, u): o peso do vértice é a fração deles. */
   altura: number;
   raio: number;
+  /** L15: a malha vem em grupos de frondes (`aFronde`) que giram inteiros na passagem. */
+  frondes?: boolean;
 }
 
 /**
@@ -69,7 +72,7 @@ export interface FormaPlanta {
  */
 export const FORMAS_FLORA = {
   taboa: { porte: PORTES.taboa, abre: 0.3, altura: 1.65, raio: 0.68 },
-  samambaia: { porte: PORTES.samambaia, abre: 0.26, altura: 0.7, raio: 1.25 },
+  samambaia: { porte: PORTES.samambaia, abre: 0.26, altura: 0.7, raio: 1.25, frondes: true },
   sub_bosque: { porte: PORTES.sub_bosque, abre: 0.16, altura: 1.05, raio: 0.68 },
 } as const satisfies Record<string, FormaPlanta>;
 
@@ -101,13 +104,45 @@ export function glslPlanta(forma: FormaPlanta): string {
         vec2 plantaEmpurra = uVentoDir * plantaVento;
         // A passagem: cada vértice no próprio ponto (dobra por contato).
         vec3 plantaRepouso = (modelMatrix * vec4(plantaBase + plantaRot * transformed, 1.0)).xyz;
-        plantaEmpurra += passagemEm(plantaRepouso.xz) * ${f3(forma.abre)};
+        ${forma.frondes ? `// L15 (B28): a fronde gira INTEIRA pela base (sim/fronde); sem o
+        // grupo (a samambaia histórica), a dobra por vértice do L13.
+        if (dot(aFronde.xyz, aFronde.xyz) > 1e-8) {
+          transformed = girarFronde(transformed, aFronde, frondeGiro(aFronde, plantaBaseMundo, plantaRot), plantaRot);
+        } else {
+          plantaEmpurra += passagemEm(plantaRepouso.xz) * ${f3(forma.abre)};
+        }` : `plantaEmpurra += passagemEm(plantaRepouso.xz) * ${f3(forma.abre)};`}
         // De volta ao local: a instância só gira em Y e escala (colunas
         // ortogonais), então basta projetar nas colunas — sem inverse().
         vec3 plantaM = vec3(plantaEmpurra.x, 0.0, plantaEmpurra.y) * plantaPeso;
         transformed.x += dot(plantaRot[0], plantaM) / max(dot(plantaRot[0], plantaRot[0]), 1e-6);
         transformed.z += dot(plantaRot[2], plantaM) / max(dot(plantaRot[2], plantaRot[2]), 1e-6);
       #endif`;
+}
+
+/** Grupos de frondes de uma malha do estilo (`samambaiaEstilo`). */
+export interface MalhaComFrondes {
+  c: unknown[];
+  fr?: number[];
+  frondes?: number[][];
+  pivo?: number[];
+}
+
+/**
+ * L15: o atributo `aFronde` (vec4 por vértice: o centro M do grupo e o y do
+ * pivô) de uma malha com frondes; sem grupos, zeros (a dobra por vértice do
+ * L13). Todo vértice de um triângulo leva o mesmo grupo.
+ */
+export function atributoFronde(malha: MalhaComFrondes): THREE.Float32BufferAttribute {
+  const n = malha.c.length;
+  const dados = new Float32Array(n * 4);
+  const { fr, frondes, pivo } = malha;
+  if (fr && frondes && pivo && fr.length * 3 === n) {
+    for (let i = 0; i < n; i++) {
+      const m = frondes[fr[Math.floor(i / 3)]];
+      dados.set([m[0], m[1], m[2], pivo[1]], i * 4);
+    }
+  }
+  return new THREE.Float32BufferAttribute(dados, 4);
 }
 
 /**
@@ -133,8 +168,9 @@ export function makePlantaMaterial(
     shader.uniforms.uRajadas = passagem.uRajadas;
     shader.uniforms.uBrisas = passagem.uBrisas;
     shader.uniforms.uVentoBase = passagem.uVentoBase;
+    const fronde = forma.frondes ? `attribute vec4 aFronde;\n${GLSL_FRONDE}` : '';
     shader.vertexShader =
-      `uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\n${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}` +
+      `uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\n${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${fronde}` +
       shader.vertexShader.replace('#include <begin_vertex>', glslPlanta(forma));
   };
   mat.customProgramCacheKey = () => `planta-${nome}`;

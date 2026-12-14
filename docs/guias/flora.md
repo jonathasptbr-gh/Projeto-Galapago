@@ -49,7 +49,8 @@ cada F1 nascem os **frutos**, que seguem o calendário (seção abaixo).
   `rochaEstilo`, `troncoCaidoEstilo` com `OficinaSuave` em `geometry.mjs`):
   cor **e** normal por vértice. Samambaia: frondes em arco com folíolos de um
   triângulo, escuros no raque e claros na ponta, normais de cúpula (352
-  triângulos). Rocha: quatro anéis com chanfro antes do topo,
+  triângulos), em 4 grupos de duas frondes vizinhas
+  ([L15](#samambaia-em-frondes-na-passagem-l15-b28)). Rocha: quatro anéis com chanfro antes do topo,
   base escura, topo claro, musgo em parte delas (56). Tronco caído: 8 lados
   com chanfro nas pontas, topo de madeira com anel, tocos quebrados e musgo
   (191). Normais de quina por `suavizar` (`SUAVE`: vinco e peso da faceta).
@@ -151,7 +152,9 @@ na passagem do animal como os cartões da beira do
   da instância).
 - **Passagem**: cada vértice consulta as amostras da passada no próprio ponto
   (dobra por contato), abre para fora e volta em ~1 s, sem trilho. Abertura
-  (`FORMAS_FLORA`): taboa 0,3 u, samambaia 0,26 u, sub-bosque 0,16 u. Os
+  (`FORMAS_FLORA`): taboa 0,3 u, sub-bosque 0,16 u; a samambaia do estilo
+  gira em frondes desde o [L15](#samambaia-em-frondes-na-passagem-l15-b28)
+  (0,26 u fica só para a histórica, sem grupos). Os
   uniformes são os mesmos da grama (`mundo_chunks` passa os da grama; o
   `main` os enche a cada quadro).
 - **Peso do vértice** (`pesoDoVertice`): (o maior entre a fração da altura
@@ -168,6 +171,46 @@ Custo (render por software, build local, semente 42, junto da lagoa em
 triângulos e 326 draw calls nos dois. Teste:
 [`flora_vento_l13.test.ts`](../../web/tests/flora_vento_l13.test.ts). Não
 verificado: o balanço em movimento e o FPS no aparelho.
+
+## Samambaia em frondes na passagem (L15, B28)
+
+Pedido do operador (2026-12-14): a samambaia grande abria como uma lupa
+passando por cima (cada vértice empurrado no próprio ponto). Agora as 8
+frondes da malha do estilo formam **4 grupos de duas vizinhas** e cada grupo
+**gira inteiro pela base**, sem deformar. Regra pura em
+[`sim/fronde`](../../web/src/sim/fronde.ts) (o shader é gerado dela); o
+vento por porte (`ventoPorte`, regra do V2/V2b) não mudou e soma depois do giro.
+
+- **Malha**: `samambaiaEstilo` grava, além da geometria de antes (idêntica),
+  `fr` (o grupo de cada triângulo), `frondes` (o centro M de cada grupo,
+  relativo ao pivô) e `pivo` (0; 0,06; 0 — a base comum das frondes). O jogo
+  vira isso no atributo `aFronde` (vec4: M e o y do pivô; `atributoFronde`
+  em `flora_vento`), trocado junto com posição, cor e normal quando o estilo
+  chega. A samambaia histórica do `flora.json` leva zeros e fica com a dobra
+  por vértice do L13.
+- **Giro**: a passada é consultada em dois pontos do eixo do grupo
+  (`FRONDE_AMOSTRAS` 0,6 e 1,6 × M). A parte do empurrão **de lado** vira o
+  grupo em torno da vertical, para longe do animal, e balança de volta com a
+  mola; a parte **ao longo do eixo** deita o grupo para fora (sempre para
+  baixo: o animal em cima da fronde a aperta contra o chão, e as amostras dos
+  dois lados dele não se anulam). O ângulo vai até `FRONDE_GIRO` 0,6 rad
+  (~34°) e some com a vida da passada (1,6 s), sem trilho.
+- **Rígido no mundo**: o giro (Rodrigues) é feito no mundo e o deslocamento
+  volta ao local projetado nas colunas da instância, então vale com qualquer
+  giro em Y e escala, inclusive não uniforme.
+
+Custo: os mesmos 352 triângulos, nenhuma instância nem draw call a mais;
+grupos 0 → 4; um vec4 por vértice a mais (1 056 vértices × 16 B ≈ 17 KB por
+malha, 3 malhas); `flora_estilo.json` 2 050 289 → 2 052 758 B. Por vértice da
+samambaia, a dobra (1 consulta à passada) dá lugar a 2 consultas do grupo e
+um Rodrigues — o laço das amostras só roda perto do animal. Teste:
+[`fronde_l15.test.ts`](../../web/tests/fronde_l15.test.ts) (4 grupos de
+2 frondes vizinhas com o centro certo; o atributo; rígido — distância ao pivô
+e entre vértices — em 3 malhas × 4 janelas/giros/escalas × posições do
+animal; abre para longe e só o grupo tocado; o animal em cima deita a
+fronde; volta ao repouso; o shader). Conferido no navegador (SwiftShader):
+as 62 malhas de samambaia da semente 42 levam os grupos e o programa
+compila. Não verificado: a abertura em movimento e o FPS no aparelho.
 
 ## Frutos nas árvores (item 2, F1)
 
