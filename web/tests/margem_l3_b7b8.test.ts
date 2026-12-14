@@ -131,7 +131,7 @@ describe('L3 — B7: o que boia sem folha colada', () => {
     process.stdout.write(`L3 B7: ${n} cartões que boiam, ${pares} pares vizinhos conferidos\n`);
     expect(n).toBeGreaterThan(60);
     expect(pares).toBeGreaterThan(20);
-  }, 180000);
+  });
 
   it('o agrião é um tapete só por planta (o segundo colava os raminhos)', () => {
     // Procura o agrião pela regra (todas as sementes e janelas), não num recorte fixo.

@@ -30,7 +30,7 @@ import {
 } from '../src/sim/mapa/beira_mata';
 import { aguaComBordaEm, alturaProcedural, margemVivaDoRelevo, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
 import { comporGiroY, comporInclinado, resumoDaFlora } from '../src/sim/flora_plano';
-import { prepararJanela } from '../src/sim/mapa/preparo';
+import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { comRaizes } from '../src/flora_detalhada';
 
 /**
@@ -73,7 +73,7 @@ describe('R6 — beira de mata e resto da F3', () => {
     process.stdout.write(`R6 agrião (2 janelas de 80 u): ${n}\n`);
     // B3 (lote L2): só na vaga de 2 × 2 células, sem se cobrir (antes ~40, sobrepostos).
     expect(n).toBeGreaterThan(8);
-  }, 120000);
+  });
 
   it('folhas boiando: rente à beira da água onde a mata chega, quase nada no campo', () => {
     const mata = plantas(MATA), campo = plantas(CAMPO);
@@ -92,7 +92,7 @@ describe('R6 — beira de mata e resto da F3', () => {
     // B3 (lote L2): só na vaga de 2 × 2 células, sem se cobrir (antes ~48).
     expect(nm).toBeGreaterThan(14);
     expect(nm).toBeGreaterThan(5 * nc);
-  }, 120000);
+  });
 
   it('arbustos: uma faixa ao longo do rio no campo aberto, fora da água e longe da mata', () => {
     // Procedural: as janelas de campo são achadas pela regra — a faixa
@@ -154,7 +154,7 @@ describe('R6 — beira de mata e resto da F3', () => {
     expect(nc).toBeGreaterThan(80);
     expect((100 * nc) / faixa).toBeGreaterThan(12);
     expect(nc).toBeGreaterThan(4 * nm);
-  }, 120000);
+  });
 
   it('os cartões: agrião e folhas planos no nível, arbusto em pé com a copa deitada', () => {
     const lista = [...plantas(MATA), ...plantas(CAMPO)].filter((p) => ['agriao', 'folhas', 'arbusto'].includes(p.tipo));
@@ -188,7 +188,7 @@ describe('R6 — beira de mata e resto da F3', () => {
     // R6b: duas copas deitadas por moita (o miolo e uma deslocada).
     expect(copas).toBe(2 * arbustos);
     expect(cartoesDaBeira(lista)).toEqual(cartoes);
-  }, 60000);
+  });
 
   it('árvore inclinada: só rente à água, pendendo para ela, 8–24°', () => {
     let n = 0, paraAgua = 0;
@@ -219,7 +219,7 @@ describe('R6 — beira de mata e resto da F3', () => {
     expect(b[4]).toBeCloseTo(0.6 * Math.sin(0.3), 5);
     expect(b[5]).toBeCloseTo(Math.cos(0.3), 5);
     expect(b[6]).toBeCloseTo(0.8 * Math.sin(0.3), 5);
-  }, 120000);
+  });
 
   it('troncos caídos: na curva de fora, da beira para dentro do rio; o recorte por chunk é o mesmo', () => {
     const chao = (x: number, z: number): number => alturaProcedural(x, z, S, 'jogo');
@@ -248,11 +248,19 @@ describe('R6 — beira de mata e resto da F3', () => {
     expect(partes.map(chave).sort()).toEqual(todos.map(chave).sort());
     process.stdout.write(`R6 troncos caídos na curva de fora (janela de 80 u, mata): ${todos.length}\n`);
     expect(todos.length).toBeGreaterThanOrEqual(3);
-  }, 120000);
+  });
 
-  it('custo: poucos triângulos e grupos a mais na flora; a beira continua uma malha por chunk', () => {
+  // A janela 96,144 em duas metades de chunks (a flora e a grama de um chunk
+  // não dependem dos outros chunks pedidos); o custo é a soma, no caso final.
+  const CUSTO: [number, number] = [96, 144];
+  const custos = new Map<number, { tri: number; grupos: number; beira: number; chunksBeira: number; floraMs: number }>();
+  function custoDaMetade(metade: number): { tri: number; grupos: number; beira: number; chunksBeira: number; floraMs: number } {
+    const memo = custos.get(metade);
+    if (memo) return memo;
     const asset = comRaizes(JSON.parse(readFileSync('public/data/flora.json', 'utf8')));
-    const d = prepararJanela(96, 144, S, undefined, [], undefined, resumoDaFlora(asset as never));
+    const todos = chunksDaJanela(CUSTO[0], CUSTO[1]);
+    const n = Math.ceil(todos.length / 2);
+    const d = prepararJanela(CUSTO[0], CUSTO[1], S, todos.slice(metade * n, (metade + 1) * n), [], undefined, resumoDaFlora(asset as never));
     let tri = 0, grupos = 0;
     for (const f of d.floras!) {
       tri += f.flora.triangulos;
@@ -263,7 +271,20 @@ describe('R6 — beira de mata e resto da F3', () => {
       beira += lote.beira;
       if (lote.beira) chunksBeira++;
     }
-    process.stdout.write(`R6 custo (janela 96,144): flora ${tri} tri, ${grupos} grupos; beira ${beira} cartões em ${chunksBeira} chunks; floraMs ${d.ms.floraMs}\n`);
+    const c = { tri, grupos, beira, chunksBeira, floraMs: d.ms.floraMs ?? 0 };
+    custos.set(metade, c);
+    return c;
+  }
+
+  it.each([0, 1])('custo, metade %i da janela 96,144: a flora e a beira de cada chunk saem do preparo', (metade) => {
+    const c = custoDaMetade(metade);
+    expect(c.tri).toBeGreaterThan(0);
+  });
+
+  it('custo: poucos triângulos e grupos a mais na flora; a beira continua uma malha por chunk', () => {
+    const [a, b] = [custoDaMetade(0), custoDaMetade(1)];
+    const tri = a.tri + b.tri, grupos = a.grupos + b.grupos, beira = a.beira + b.beira, chunksBeira = a.chunksBeira + b.chunksBeira;
+    process.stdout.write(`R6 custo (janela 96,144): flora ${tri} tri, ${grupos} grupos; beira ${beira} cartões em ${chunksBeira} chunks; floraMs ${(a.floraMs + b.floraMs).toFixed(1)}\n`);
     // Base sem a R6 (N4, b181d4f): 795 214 tri, 393 grupos, 3 111 cartões em 14
     // chunks; com a R6, ~796 mil, 393 e ~3 240 em 16. R6b (mata ciliar, só
     // arvoreta; aqui com o flora.json antigo, copas de 784 tri em vez das 196
@@ -274,5 +295,5 @@ describe('R6 — beira de mata e resto da F3', () => {
     expect(grupos).toBeLessThanOrEqual(410);
     expect(beira).toBeLessThan(3600);
     expect(chunksBeira).toBeLessThanOrEqual(25);
-  }, 300000);
+  });
 });

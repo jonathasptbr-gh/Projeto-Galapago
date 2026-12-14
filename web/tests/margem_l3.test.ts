@@ -59,7 +59,7 @@ describe('L3 — plantas da beira', () => {
     expect(naAgua).toBeGreaterThan(150);
     expect(naBorda).toBeGreaterThan(20);
     expect(JUNCO_TERRA_ALTURA).toBeLessThan(0.2);
-  }, 180000);
+  });
 
   it('B6: o que boia grava a marca do leito no alfa — o reflexo por tela não o aceita', () => {
     // O reflexo (A3, `agua_relevo_view.aguaReflexoTela`) só aceita acerto com alfa > 0,5.
@@ -97,7 +97,7 @@ describe('R6b — arbustos, plantas finas e mata ciliar', () => {
       const giros = new Set(emPe.map((c) => (((c.giro % Math.PI) + Math.PI) % Math.PI).toFixed(2)));
       expect(giros.size).toBeGreaterThanOrEqual(emPe.length - 1);
     }
-  }, 120000);
+  });
 
   it('atlas: a copa do arbusto é vazada e as hastes do junco são mais grossas', () => {
     const t = texturaBeira();
@@ -156,5 +156,5 @@ describe('R6b — arbustos, plantas finas e mata ciliar', () => {
     expect(reduzida.length).toBe(0);
     process.stdout.write(`R6b mata ciliar (janela 96,144): ${com.arvores.length} árvores, ${faixa} na faixa de ${CILIAR_DE}–${CILIAR_ATE} u\n`);
     expect(faixa).toBeGreaterThan(60);
-  }, 120000);
+  });
 });

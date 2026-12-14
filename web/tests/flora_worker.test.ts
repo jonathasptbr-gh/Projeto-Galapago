@@ -160,17 +160,17 @@ describe('flora no Worker — paridade com a thread principal', () => {
   it('janela com floresta, flora-base: plano, matrizes, cores, anéis e userData iguais', () => {
     const chunks = chunksDeFloresta(undefined, 3);
     expect(conferir(undefined, BASE, [], chunks)).toBeGreaterThan(100);
-  }, 60_000);
+  });
 
   it('perfil F1 com uma cratera no meio da mata: iguais também', () => {
     const chunks = chunksDeFloresta('f1', 3);
     const [cx, cz] = chunks[0];
     const cratera: EdicaoRelevo = { x: cx * TAMANHO_CHUNK + 8, z: cz * TAMANHO_CHUNK + 8, raio: 3, altura: -1.2 };
     expect(conferir('f1', UNIDA, [cratera], chunks)).toBeGreaterThan(100);
-  }, 60_000);
+  });
 
   it('sem o resumo do asset o Worker não manda flora (a cena planeja no quadro)', () => {
     const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, [chunksDaJanela(ORIGEM[0], ORIGEM[1])[12]]);
     expect(dados.floras).toBeUndefined();
-  }, 30_000);
+  });
 });

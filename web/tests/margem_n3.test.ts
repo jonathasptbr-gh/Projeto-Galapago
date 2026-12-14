@@ -87,7 +87,7 @@ describe('N3 — vegetação da beira', () => {
     expect(cont['taboa~'] ?? 0).toBeGreaterThan(5);
     expect((cont['junco~'] ?? 0) + (cont.junco ?? 0)).toBeGreaterThan(8 * ((cont['taboa~'] ?? 0) + (cont.taboa ?? 0)));
     expect(cont['nenufar~'] ?? 0).toBeGreaterThan(100);
-  }, 60000);
+  });
 
   it('zonação pela profundidade: junco e taboa no raso, nenúfar mais fundo e longe da beira', () => {
     for (const [cx, cz] of AREAS) {
@@ -107,7 +107,7 @@ describe('N3 — vegetação da beira', () => {
         }
       }
     }
-  }, 60000);
+  });
 
   it('na terra, só na beira baixa (altura acima da água) e fora da lama à vista', () => {
     for (const [cx, cz] of AREAS) {
@@ -119,7 +119,7 @@ describe('N3 — vegetação da beira', () => {
         expect(mv.lama >= 0.45 && altura < 0.14).toBe(false);
       }
     }
-  }, 60000);
+  });
 
   it('é determinístico por posição de mundo: o recorte de um chunk sai igual ao da janela', () => {
     // Procedural: procura, pela regra, os chunks de 16 u (inteiros dentro das
@@ -141,7 +141,7 @@ describe('N3 — vegetação da beira', () => {
       }
     }
     expect(conferidos).toBeGreaterThan(0);
-  }, 60000);
+  });
 
   it('longe da água não nasce nada', () => {
     for (const [cx, cz] of AREAS) {
@@ -149,7 +149,7 @@ describe('N3 — vegetação da beira', () => {
         expect(aguaComBordaEm(p.x, p.z, S).borda).toBeGreaterThan(-ALCANCE_TERRA);
       }
     }
-  }, 60000);
+  });
 
   it('malhas: leves, no formato do asset e somadas ao asset da flora', () => {
     const todas = malhasDaBeira();

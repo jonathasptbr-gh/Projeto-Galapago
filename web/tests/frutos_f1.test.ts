@@ -159,24 +159,23 @@ describe('item 2 — frutos nas árvores do plano', () => {
     expect(andaram / total).toBeGreaterThan(0.6);
   });
 
-  it('em toda janela as árvores F1 dão fruto, que fica na copa da árvore e cai em volta dela', () => {
-    for (const [s, x, z] of JANELAS) {
-      const pl = plano(s, x, z);
-      const p = pl.frutos;
-      expect(p.length % PASSO_FRUTO).toBe(0);
-      expect(p.length / PASSO_FRUTO, `${s} ${x},${z}`).toBeGreaterThan(200);
-      for (let o = 0; o < p.length; o += PASSO_FRUTO) {
-        const [gx, gy, gz, cx, cy, cz, bx, by, bz, sxz] = p.slice(o, o + 10);
-        // No alto da árvore, dentro do raio da copa (âncoras até ~2,6 u da malha × escala).
-        expect(gy - by).toBeGreaterThan(1.2 * sxz);
-        expect(Math.hypot(gx - bx, gz - bz)).toBeLessThan(3.2 * sxz + 2.5);
-        // O ponto no chão: em volta da projeção do galho, no chão do relevo (ou NaN = água).
-        expect(Math.hypot(cx - gx, cz - gz)).toBeLessThanOrEqual(ROLA_NO_CHAO + 1e-6);
-        if (Number.isNaN(cy)) expect(aguaComBordaEm(cx, cz, s).borda).toBeGreaterThan(0);
-        else expect(cy).toBeCloseTo(alturaJogoEm(cx, cz, s), 5);
-      }
+  // Um caso por janela: cada um gera e memoriza o plano dela, que os casos
+  // seguintes só leem.
+  it.each(JANELAS)('em toda janela as árvores F1 dão fruto, que fica na copa da árvore e cai em volta dela: semente %i, janela %i,%i', (s, x, z) => {
+    const p = plano(s, x, z).frutos;
+    expect(p.length % PASSO_FRUTO).toBe(0);
+    expect(p.length / PASSO_FRUTO, `${s} ${x},${z}`).toBeGreaterThan(200);
+    for (let o = 0; o < p.length; o += PASSO_FRUTO) {
+      const [gx, gy, gz, cx, cy, cz, bx, by, bz, sxz] = p.slice(o, o + 10);
+      // No alto da árvore, dentro do raio da copa (âncoras até ~2,6 u da malha × escala).
+      expect(gy - by).toBeGreaterThan(1.2 * sxz);
+      expect(Math.hypot(gx - bx, gz - bz)).toBeLessThan(3.2 * sxz + 2.5);
+      // O ponto no chão: em volta da projeção do galho, no chão do relevo (ou NaN = água).
+      expect(Math.hypot(cx - gx, cz - gz)).toBeLessThanOrEqual(ROLA_NO_CHAO + 1e-6);
+      if (Number.isNaN(cy)) expect(aguaComBordaEm(cx, cz, s).borda).toBeGreaterThan(0);
+      else expect(cy).toBeCloseTo(alturaJogoEm(cx, cz, s), 5);
     }
-  }, 300000);
+  });
 
   it('o fruto acompanha a árvore curvada da beira e o porte dela', () => {
     let curvadas = 0, paraAgua = 0;
@@ -228,7 +227,7 @@ describe('item 2 — frutos nas árvores do plano', () => {
     }
     expect(curvadas).toBeGreaterThan(3);
     expect(paraAgua / curvadas).toBeGreaterThan(0.9);
-  }, 300000);
+  });
 
   it('as estações se veem nas janelas: flor na primavera, verde no verão, maduro e chão no outono, árvore quase vazia no inverno', () => {
     for (const [s, x, z] of JANELAS) {
@@ -250,7 +249,7 @@ describe('item 2 — frutos nas árvores do plano', () => {
         expect(Number.isFinite(buf.matrizes[i * 16 + 13])).toBe(true);
       }
     }
-  }, 300000);
+  });
 
   it('é determinístico: a mesma janela dá os mesmos frutos', () => {
     const [s, x, z] = JANELAS[1];
@@ -258,5 +257,5 @@ describe('item 2 — frutos nas árvores do plano', () => {
     const veg = gerarVegetacao(mapa, s, { densidade: DENSIDADE_ARVORES_JOGO, semTufos: true, perfilFlora: 'f1' });
     const outro = planejarFlora(mapa, veg, RESUMO, { alturaChao: (px, pz) => alturaJogoEm(px, pz, s) }).frutos;
     expect(outro).toEqual(plano(s, x, z).frutos);
-  }, 300000);
+  });
 });

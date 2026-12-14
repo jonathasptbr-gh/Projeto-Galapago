@@ -48,7 +48,7 @@ describe('N3b — beira de junco', () => {
     const mediana = viz[viz.length >> 1];
     process.stdout.write(`N3b molhos de junco: ${viz.length}, vizinhos a 1 u (mediana) ${mediana}\n`);
     expect(mediana).toBeGreaterThanOrEqual(3);
-  }, 60000);
+  });
 
   it('a beira mansa do rio ganha junco na água; o meio da correnteza continua vazio', () => {
     let noRio = 0;
@@ -64,7 +64,7 @@ describe('N3b — beira de junco', () => {
     }
     process.stdout.write(`N3b junco na beira do rio: ${noRio}\n`);
     expect(noRio).toBeGreaterThan(30);
-  }, 60000);
+  });
 
   it('os cartões: molho de junco e ciperácea fincado, nenúfar plano no nível da água', () => {
     const lista = plantas(131, 190);
@@ -99,7 +99,7 @@ describe('N3b — beira de junco', () => {
     }
     // Determinístico.
     expect(cartoesDaBeira(lista)).toEqual(cartoes);
-  }, 60000);
+  });
 
   it('custo: a camada da beira na grama do chunk, nenúfar no nível, cartão de 4 triângulos', () => {
     // Os 25 chunks da janela do `--lobo 131,190` (origem 96,144).
@@ -133,7 +133,7 @@ describe('N3b — beira de junco', () => {
     // B3 (lote L2): o que boia só nasce na vaga de 2 × 2 células, espaçado
     // (antes mais de 50 nenúfares sobrepostos; agora 39 que não se cobrem).
     expect(planos).toBeGreaterThan(25);
-  }, 120000);
+  });
 
   it('o atlas: quatro colunas, fundo transparente e cada coluna pintada', () => {
     const t = texturaBeira();

@@ -73,11 +73,15 @@ sozinho é dividido**, não ganha limite maior. Os modos usados:
   preguiçosa, quando os casos só leem (prefetch, `edicao_relevo`,
   `cache_chunks`); quem transfere ou muta clona antes;
 - gerar só o necessário (`prepararJanela` só com os chunks que o caso olha)
-  e não amostrar duas vezes o mesmo ponto.
+  e não amostrar duas vezes o mesmo ponto;
+- quando o caso precisa da janela inteira, um caso por **metade da janela**
+  (`prepararJanela` com metade de `chunksDaJanela`: a flora e a grama de um
+  chunk não dependem dos outros pedidos) e a regra da janela num caso que lê
+  as metades da memória (`t1_porte`, custo da `margem_r6`).
 
 Medir: `pnpm vitest run --reporter=json --outputFile=<arquivo>` e ordenar
-os `assertionResults` por `duration`. Alguns testes de margem e flora ainda
-têm limite próprio (`}, 120000)`); são de outras frentes.
+os `assertionResults` por `duration`. Nenhum teste tem limite próprio: o
+de 20 s vale para todos, e caso que não cabe nele se divide.
 
 ### Print do jogo, quando precisar
 

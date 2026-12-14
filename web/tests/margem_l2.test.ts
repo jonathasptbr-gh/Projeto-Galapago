@@ -67,7 +67,7 @@ describe('L2 — o que boia e os molhos de junco', () => {
     process.stdout.write(`L2 B3: ${n} plantas que boiam, ${pares} pares vizinhos conferidos\n`);
     expect(n).toBeGreaterThan(60);
     expect(pares).toBeGreaterThan(20);
-  }, 120000);
+  });
 
   it('B2/R6b: o cartão que boia segue a superfície — os cantos ficam no nível da água, não na horizontal', () => {
     // Os chunks dos três recortes: a matriz final (`grama_lote`) é o que a GPU desenha.
@@ -128,7 +128,7 @@ describe('L2 — o que boia e os molhos de junco', () => {
     // A lâmina que ainda sobe (lama, cheia da grade) fica atrás do viés de
     // profundidade do shader: ≥ 7 cm com a câmera a 30° de altura.
     expect(BOIA_VIES * Math.sin(Math.PI / 6)).toBeGreaterThanOrEqual(0.07);
-  }, 180000);
+  });
 
   it('B4: no molho de junco os cartões ficam espaçados e os molhos vizinhos se sobrepõem', () => {
     const juncos = plantas(AREAS[0]).filter((p) => p.tipo === 'junco');

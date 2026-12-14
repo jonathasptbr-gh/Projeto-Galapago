@@ -79,7 +79,7 @@ describe('S1 — mundo coerente em qualquer semente', () => {
         const lx = sx - m.origem[0], lz = sz - m.origem[1];
         expect(lx >= 0 && lx < m.largura && lz >= 0 && lz < m.altura, 'início dentro da janela').toBe(true);
         expect(aguaFixaEm(sx + 0.5, sz + 0.5, s), 'início seco').toBeNull();
-      }, 30000);
+      });
 
       it('mesma semente, mesmo mundo: janela, rios e plantas da beira se repetem', () => {
         expect(digital(janelaDoBoot(s, true))).toEqual(digital(janelaDoBoot(s)));
@@ -91,7 +91,7 @@ describe('S1 — mundo coerente em qualquer semente', () => {
           return plantasDaBeiraDoRelevo(x - R, z - R, x + R, z + R, s);
         };
         expect(area()).toEqual(area());
-      }, 30000);
+      });
 
       it('há lago, rios e lagoas; o rio desce sem subir até o lago', () => {
         let rios = 0, lagoas = 0;
@@ -117,7 +117,7 @@ describe('S1 — mundo coerente em qualquer semente', () => {
         }
         expect(rios, 'rios nas 9 bacias').toBeGreaterThan(8);
         expect(lagoas, 'lagoas nas 9 bacias').toBeGreaterThan(0);
-      }, 30000);
+      });
 
       it('junco e taboa só na água ou na borda dela, nunca em terra firme', () => {
         const b = bacias(s)[4];
@@ -130,12 +130,12 @@ describe('S1 — mundo coerente em qualquer semente', () => {
           const ok = p.naAgua ? agua !== null || -borda <= JUNCO_TERRA + 1e-6 : agua === null && -borda <= JUNCO_TERRA + 1e-6;
           expect(ok, `${p.tipo} em ${p.x.toFixed(2)},${p.z.toFixed(2)} (borda ${borda.toFixed(2)})`).toBe(true);
         }
-      }, 30000);
+      });
     });
   }
 
   it('sementes diferentes dão mundos diferentes', () => {
     const vistos = new Set(SEMENTES.slice(0, 4).map((s) => digital(janelaDoBoot(s)).celulas));
     expect(vistos.size).toBe(4);
-  }, 30000);
+  });
 });
