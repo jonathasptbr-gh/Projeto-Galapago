@@ -62,6 +62,8 @@ quando um bloco fecha — não rodada a rodada.
 |---|---------|------|
 | — | nenhum ainda | |
 
+### Bugs abertos
+
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
 | B27 | as pegadas do P1 saem muito espaçadas e desconexas das patas do lobo: a marcha é sintética (`MarchaPatas`), não a da animação. Direção (gerência): a marca nasce **onde e quando a pata do modelo toca o chão** — ler os ossos das patas do `Lobo.glb` na apresentação (altura mínima e velocidade ~0) e passar posição/rumo à regra de `sim/pegadas.ts`; a marcha sintética fica só para animal sem esqueleto, com passada calibrada pela velocidade × ciclo do clipe | pegadas (P1) | L14 | aberto |
