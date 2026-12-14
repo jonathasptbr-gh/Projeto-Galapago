@@ -268,6 +268,8 @@ describe('R6 — beira de mata e resto da F3', () => {
     // chunks; com a R6, ~796 mil, 393 e ~3 240 em 16. R6b (mata ciliar, só
     // arvoreta; aqui com o flora.json antigo, copas de 784 tri em vez das 196
     // do estilo): 796 518 → ~856 mil tri, 394 → 406 grupos; a beira ~2 400.
+    // T1 (porte, troncos caídos e galhos novos, no máximo 2 + 1 versões por
+    // chunk): 738 867 → 746 160 tri, 385 → 409 grupos.
     expect(tri).toBeLessThan(870000);
     expect(grupos).toBeLessThanOrEqual(410);
     expect(beira).toBeLessThan(3600);

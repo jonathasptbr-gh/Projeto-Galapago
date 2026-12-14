@@ -52,7 +52,6 @@ passa na frente de qualquer item.
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
 | B9 | testes lentos estouram o limite de 20 s e derrubam o CI às vezes: água da N6 (a7d, a7e, a8c, b1) caíram nos runs #229 e #232 e passaram nos seguintes; `edicao_relevo` (T6) leva 18 de 20 s mesmo sozinho | gate e CI | L4 | aberto |
-| B10 | as árvores inclinadas da beira (R6/R6b) só tombam rígidas e leem artificiais; devem ser **curvadas** (tronco que se dobra para a água), não apenas inclinadas | árvore inclinada e arvoreta da mata ciliar | L5 | aberto |
 | B11 | mescla de chão com cortes retos: a mancha de lama e os tipos de terreno vizinhos (grama, terra, lama clara) se encontram em bordas retas e manchas chapadas (print do operador, 2026-12-14) | chão da beira, lama longe da curva | L6 | aberto |
 | B12 | depois do L3 o junco tomba cada um para um lado (vizinho caído para o lado oposto); a inclinação deve ser parelha dentro do juncal, estável, como a grama | junco | L7 | aberto |
 | B13 | o juncal parece mais espaçado depois do L3: conferir se a densidade final de hastes por área foi mantida e restaurar se caiu | junco | L7 | aberto |
@@ -61,7 +60,6 @@ passa na frente de qualquer item.
 | B16 | o trilho na grama alta da beira lê como passagem de elefante: a dobra é um ângulo fixo (~34°) decidido pela base, então a ponta da grama ×3,2 anda muito para o lado e a grama longe do lobo se curva sem ele tocar. Direção (gerência, a confirmar na sessão): limitar o deslocamento da ponta em distância do mundo (~0,2–0,25 u) em vez do ângulo, e a grama alta **abrir e voltar** na passagem (como o V1) em vez de ficar penteada; a dobra por contato no próprio vértice, se o custo couber | trilha na grama ([guia](guias/agua.md#chuva-chão-molhado-trilha-e-lama-a7c)) | L8 | aberto |
 
 **Lotes:** **L4** — tempo dos testes (deixar os lentos baratos sem perder o que provam; não só subir o limite).
-**L5** — curvar as árvores inclinadas; vai junto do **T1** (mesmos geradores de árvore).
 **L6** — bordas do chão da beira; vai junto da **CB3** (mesmo sistema).
 **L7** — revisão do junco depois do L3 (operador, 2026-12-14); mesma camada
 de cartões da grama que a CB3 mexe, então vem logo depois dela.
@@ -154,7 +152,7 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 |---|------|---------------|------------|
 | S1 | ~~**Semente na abertura**~~ feito | tela antes do jogo com o campo numérico da semente (última lembrada, botão aleatória, mesma regra da URL; link com `?semente=` entra direto), semente e TROCAR SEMENTE nas opções, save por semente; teste de coerência em 10 sementes ([guia](guias/mundo.md#semente-e-abertura-s1)) | — |
 | 1 | ~~**Pântano completo**~~ | virou a R4 do bloco de rios | — |
-| T1 | **Árvores maiores, troncos e galhos** | pedido do operador (2026-12-13): o tronco caído é maior que qualquer árvore viva; árvores maiores que justifiquem os troncos e mais faixas de tamanho entre elas; mais versões de tronco caído e de galhos; junto, o lote L5 — árvore da beira curvada, não só inclinada ([guia](guias/flora.md)); vem antes dos frutos para que as âncoras sejam feitas já nos modelos novos (operador, 2026-12-13) | — |
+| T1 | ~~**Árvores maiores, troncos e galhos**~~ feito, com o L5 ([guia](guias/flora.md#porte-troncos-caídos-e-galhos-t1-e-a-árvore-curvada-l5)) | pedido do operador (2026-12-13): o tronco caído é maior que qualquer árvore viva; árvores maiores que justifiquem os troncos e mais faixas de tamanho entre elas; mais versões de tronco caído e de galhos; junto, o lote L5 — árvore da beira curvada, não só inclinada ([guia](guias/flora.md)); vem antes dos frutos para que as âncoras sejam feitas já nos modelos novos (operador, 2026-12-13) | — |
 | 2 | **Frutos nas árvores F1** | frutos visíveis nas árvores (âncoras existem), aparecendo/sumindo com calendário sazonal | T1 |
 | 3 | **F2 — arbustos e chão** | amora, framboesa, mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem, cogumelos por nicho | 2 (camada de fruto) |
 | 4 | ~~**F3 — plantas de água e pântano**~~ | virou a N3 (núcleo) e a R6 (resto) | — |

@@ -65,10 +65,53 @@ o [guia da água](agua.md#rios-orgânicos-hierarquia-e-bordas-a8)).
 Frutos F1, arbustos/chão F2 e margem/pântano F3 estão no
 [roadmap](../ROADMAP.md), não no render atual.
 
-Beira de mata (R6): a árvore a até 3 u da água pende 8–24° para ela
-(`ItemFlora.inclina`, `comporInclinado`), com raízes do R2 na frente quando a
-beira é parede, e o tronco caído do asset deita da curva de fora para dentro
+Beira de mata (R6): a árvore a até 3 u da água se **curva** para ela (L5,
+abaixo), com raízes do R2 na frente quando a
+beira é parede, e um tronco caído deita da curva de fora para dentro
 do rio; o agrião, as folhas boiando e os arbustos do campo são cartões da
 grama ([guia da água](agua.md#beira-de-mata-e-resto-da-f3-r6)). Mata ciliar
 (R6b): uma faixa de arvoretas de 1,1 a 3,8 u da água, num sorteio próprio
 (`chanceCiliar` em `vegetacao.ts`; [guia da água](agua.md#mata-ciliar-arbustos-vazados-e-o-lote-l3-r6b)).
+
+## Porte, troncos caídos e galhos (T1) e a árvore curvada (L5)
+
+Pedido do operador (2026-12-13): o tronco caído lia maior que qualquer árvore
+viva. Tudo por regra, provado em várias sementes e janelas
+([`t1_porte.test.ts`](../../web/tests/t1_porte.test.ts)).
+
+- **Faixas de porte** ([porte](../../web/src/sim/mapa/porte.ts),
+  `porteDaArvore`): cada árvore sorteia muda 0,6 · jovem 0,85 · adulta 1,1 ·
+  grande 1,45 · anciã 1,9 (× a altura; ±8% dentro da faixa), com pesos do
+  bioma (a floresta tem mais grande e anciã; a serra, mais jovem). A **idade
+  do bosque** (ruído de ~28 u) desloca o sorteio: bosques velhos e capoeiras
+  novas. A largura cresce com porte^1,15. Arvoreta, palmeira, macieira,
+  cerejeira e butiá param na faixa grande. A árvore média ficou ~15% maior;
+  a anciã chega a ~1,9 × a de antes. O porte vale também para a mata simples
+  da F6 e para as copas da neve, chuva e partículas (`mundo_chunks`).
+- **Tronco das árvores na medida** ([tronco_grosso](../../web/src/sim/tronco_grosso.ts)):
+  carvalho e castanheiro (×2), macieira e cerejeira (×1,6) e a mata (×1,5)
+  têm o pé do tronco engrossado ao carregar o asset, suave até 85% da base da
+  copa; copa, galhos altos e âncoras de fruto não mudam (asset congelado).
+- **Troncos caídos** ([caidos_malha](../../web/src/sim/caidos_malha.ts), gerados
+  no jogo como as raízes): o de antes (`Troncos_caidos`) fica, a 0,62 da
+  escala (0,22–0,39 u de diâmetro), e entram três versões: longo com tocos de
+  galho e um galho inteiro (5,2 u), arrancado com o prato de raízes e terra
+  (4,3 u) e partido em dois com o pedaço oco (4 u); raio de 7 a 18 cm, normal
+  por vértice. A escala (0,65–1,15) segue a idade do bosque. Nenhum caído é
+  mais grosso que o tronco anciã das espécies da janela.
+- **Galhos caídos** (`Galhos_caidos_0..2`): haste seca de 0,8–1,5 u com 2–4
+  ramos, 4% das células de floresta e margem; sem sombra.
+- **Custo**: cada versão num chunk é um grupo de instância; o chunk usa no
+  máximo 2 versões de caído e 1 de galho (`VARIANTES_POR_BLOCO`), e o mundo
+  todas. Janela `prepararJanela(96, 144)`: 738 867 → 746 160 triângulos,
+  385 → 409 grupos. Árvore maior não custa triângulo (mesma malha instanciada).
+- **Árvore curvada (L5, B10)** ([curva_arvore](../../web/src/sim/curva_arvore.ts)):
+  a árvore da beira não tomba rígida — a matriz é a da árvore de pé e o
+  vertex shader dobra o tronco para a água (`aCurva` = direção local, curva
+  total e comprimento, por instância): o pé sai com 30% da curva e o resto se
+  distribui em arco até 35% da copa; acima, a copa segue reta no ângulo final.
+  A curva total é 1,6 × a inclinação da R6 (~13–38°). Vale para casca
+  (`cascaArvore`), copa e a sombra (`sombraArvore`); o tronco e a copa de cada
+  chunk têm geometria própria só para o `aCurva` (os vértices são os da
+  compartilhada). `curvarPonto` é a mesma conta em TypeScript, para pôr
+  âncoras (frutos) na árvore curvada.

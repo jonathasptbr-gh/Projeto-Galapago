@@ -230,7 +230,7 @@ export function copasDaVegetacao(vegetacao: VegetacaoMapa): CopaCenario[] {
   return vegetacao.arvores.map((a) => ({
     x: a.x,
     z: a.z,
-    raio: a.raio * 1.4,
+    raio: a.raio * 1.4 * (a.largura ?? 1),
   }));
 }
 
@@ -249,8 +249,8 @@ export function copasParaParticulas(
   return vegetacao.arvores.map((a) => ({
     x: a.x,
     z: a.z,
-    raio: a.raio * 2.2,
-    topo: (chaoEm ? chaoEm(a.x, a.z) : alturaDoNivel(a.nivel)) + (tronco[a.especie] ?? 3),
+    raio: a.raio * 2.2 * (a.largura ?? 1),
+    topo: (chaoEm ? chaoEm(a.x, a.z) : alturaDoNivel(a.nivel)) + (tronco[a.especie] ?? 3) * (a.porte ?? 1),
   }));
 }
 
@@ -261,8 +261,11 @@ export function copasParaParticulas(
  */
 export function arvoresDaCena(vegetacao: VegetacaoMapa): Arvore[] {
   return vegetacao.arvores.map((a) => {
-    const escala = 0.78 + 0.44 * Math.min(1.4, Math.max(0, (a.altura - 0.8) / 0.7));
-    const largura = 0.9 + 0.2 * Math.min(1.4, Math.max(0, (a.raio - 0.55) / 0.4));
+    // T1: o porte (`sim/mapa/porte`) multiplica a altura; a largura cresce um
+    // pouco mais (o `world_gen` já multiplica o raio pela escala).
+    const porte = a.porte ?? 1;
+    const escala = (0.78 + 0.44 * Math.min(1.4, Math.max(0, (a.altura - 0.8) / 0.7))) * porte;
+    const largura = (0.9 + 0.2 * Math.min(1.4, Math.max(0, (a.raio - 0.55) / 0.4))) * ((a.largura ?? 1) / porte);
     return {
       x: a.x,
       z: a.z,
@@ -1525,7 +1528,7 @@ export async function construirCenaJanela(
 
     const floraJanela = (): CenaFlora | null => {
       if (!sistemaFlora) return null;
-      const contagens = { tronco: 0, copa: 0, samambaia: 0, sub_bosque: 0, rocha: 0, tronco_caido: 0, raiz: 0, beira: 0 };
+      const contagens = { tronco: 0, copa: 0, samambaia: 0, sub_bosque: 0, rocha: 0, tronco_caido: 0, galho: 0, raiz: 0, beira: 0 };
       let arvores = 0;
       let subBosque = 0;
       let triangulos = 0;

@@ -30,6 +30,7 @@ import { hash2 } from './ruido';
 import { inclinacaoJogoEm } from './altura_jogo';
 import { aguaComBordaEm, aguaFixaEm } from './relevo';
 import { pesosHabitat } from './habitat';
+import { porteDaArvore } from './porte';
 import { BASE_DA_F1, escolherArvoreF1, type EspecieF1 } from './flora_f1';
 
 export type Especie = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'palmeira';
@@ -46,6 +47,13 @@ export interface ArvoreMapa {
   raio: number;
   giro: number;
   tom: number;
+  /**
+   * T1: faixa de porte (`sim/mapa/porte`): multiplicador da altura e da
+   * largura da árvore desenhada. Ausente = 1 (árvore montada à mão em teste).
+   */
+  porte?: number;
+  largura?: number;
+  faixaPorte?: number;
 }
 
 export interface TufoMapa {
@@ -416,6 +424,10 @@ export interface OpcoesVegetacao {
   perfilFlora?: 'f1';
 }
 
+function comPorte(p: { faixa: number; porte: number; largura: number }): Pick<ArvoreMapa, 'porte' | 'largura' | 'faixaPorte'> {
+  return { porte: p.porte, largura: p.largura, faixaPorte: p.faixa };
+}
+
 /**
  * Gera árvores, tufos e POIs da janela. Puro e determinístico: só lê o mapa, a
  * semente e o campo; a ordem das listas é estável (varredura z, x e, nos POIs,
@@ -472,6 +484,7 @@ export function gerarVegetacao(
             raio: 0.55 + hash2(wx, wz, SAL_RAIO) * 0.4,
             giro: hash2(wx, wz, SAL_GIRO) * TAU,
             tom: 0.85 + hash2(wx, wz, SAL_TOM) * 0.3,
+            ...comPorte(porteDaArvore(celula.bioma, especieF1 ?? especie, wx, wz, ax, az, semente)),
           });
         }
       }
@@ -503,6 +516,7 @@ export function gerarVegetacao(
               raio: 0.55 + hash2(wx, wz, SAL_CILIAR + 5) * 0.4,
               giro: hash2(wx, wz, SAL_CILIAR + 6) * TAU,
               tom: 0.85 + hash2(wx, wz, SAL_CILIAR + 7) * 0.3,
+              ...comPorte(porteDaArvore(celula.bioma, especie, wx, wz, ax, az, semente)),
             });
           }
         }

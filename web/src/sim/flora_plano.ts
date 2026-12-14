@@ -30,33 +30,68 @@ import { baseNaPegada } from './mapa/altura_jogo';
 import type { MapaGerado } from './mapa/janela';
 import type { ArvoreMapa, VegetacaoMapa } from './mapa/vegetacao';
 import { ESPECIES_F1, type EspecieF1 } from './mapa/flora_f1';
+import { CURVA_FATOR, CURVA_NA_COPA, direcaoLocal } from './curva_arvore';
+import { idadeDoBosque } from './mapa/porte';
+import { COMPRIMENTO_CAIDO } from './caidos_malha';
 
 /**
  * O que o plano lê do asset: os nomes das malhas e os triângulos de cada uma
  * (`tri`, ou `c.length / 3` no asset inteiro). O `FloraAsset` cabe aqui.
  */
 export interface AssetPlanoFlora {
-  meshes: Readonly<Record<string, { tri?: number; c?: { length: number } }>>;
+  meshes: Readonly<Record<string, MalhaPlano>>;
 }
 
-/** Resumo do asset para o Worker: nome → triângulos (o que o plano usa). */
+/**
+ * Uma malha como o plano a lê: triângulos e, para a curva da árvore da beira
+ * (L5), a faixa de altura `y0..y1` (do resumo, ou medida nos vértices `v`).
+ */
+export interface MalhaPlano {
+  tri?: number;
+  c?: { length: number };
+  v?: ArrayLike<number>;
+  y0?: number;
+  y1?: number;
+}
+
+/** Resumo do asset para o Worker: nome → triângulos e faixa de altura. */
 export interface ResumoFlora {
-  meshes: Record<string, { tri: number }>;
+  meshes: Record<string, { tri: number; y0?: number; y1?: number }>;
 }
 
 export function resumoDaFlora(asset: AssetPlanoFlora): ResumoFlora {
-  const meshes: Record<string, { tri: number }> = {};
+  const meshes: ResumoFlora['meshes'] = {};
   for (const nome of Object.keys(asset.meshes)) {
     const m = asset.meshes[nome];
-    meshes[nome] = { tri: m.tri ?? (m.c ? m.c.length / 3 : 0) };
+    const faixa = faixaYDaMalha(m);
+    meshes[nome] = { tri: m.tri ?? (m.c ? m.c.length / 3 : 0), ...(faixa ? { y0: faixa[0], y1: faixa[1] } : {}) };
   }
   return { meshes };
+}
+
+const faixasMedidas = new WeakMap<object, [number, number] | null>();
+/** Menor e maior Y da malha (do resumo, ou dos vértices, medido uma vez). */
+export function faixaYDaMalha(m: MalhaPlano | undefined): [number, number] | null {
+  if (!m) return null;
+  if (m.y0 !== undefined && m.y1 !== undefined) return [m.y0, m.y1];
+  const v = m.v;
+  if (!v || v.length < 3) return null;
+  const memo = faixasMedidas.get(m);
+  if (memo !== undefined) return memo;
+  let y0 = Infinity, y1 = -Infinity;
+  for (let i = 1; i < v.length; i += 3) {
+    if (v[i] < y0) y0 = v[i];
+    if (v[i] > y1) y1 = v[i];
+  }
+  const faixa: [number, number] | null = Number.isFinite(y0) ? [y0, y1] : null;
+  faixasMedidas.set(m, faixa);
+  return faixa;
 }
 
 
 export type EspecieFlora = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'palmeira' | EspecieF1;
 
-export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'raiz' | 'beira';
+export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'galho' | 'raiz' | 'beira';
 
 export interface ItemFlora {
   tipo: TipoFlora;
@@ -86,6 +121,12 @@ export interface ItemFlora {
    * de pé (a matriz sai igual à de antes, bit a bit).
    */
   inclina?: [number, number, number];
+  /**
+   * L5 (B10): a árvore da beira não tomba rígida, se CURVA para a água —
+   * `[dx, dz, ângulo, comprimento]` no espaço da malha (`sim/curva_arvore`),
+   * aplicado no shader. Ausente = reta.
+   */
+  curva?: [number, number, number, number];
 }
 
 export interface PlanoFlora {
@@ -165,8 +206,41 @@ const SUB_BOSQUE: readonly SpecSubBosque[] = [
   { tipo: 'samambaia', prefixo: 'Samambaias', sal: 41003, prob: 0.05, escalaMin: 0.55, escalaMax: 1.13, sombra: true },
   { tipo: 'sub_bosque', prefixo: 'Sub_bosque', sal: 42013, prob: 0.08, escalaMin: 0.55, escalaMax: 1.3, sombra: true },
   { tipo: 'rocha', prefixo: 'Rochas', sal: 43003, prob: 0.015, escalaMin: 0.2, escalaMax: 0.69, sombra: true },
-  { tipo: 'tronco_caido', prefixo: 'Troncos_caidos', sal: 44017, prob: 0.006, escalaMin: 0.82, escalaMax: 1.2, sombra: true },
+  // T1: a escala do caído é `ESCALA_CAIDO` da malha × 0,65–1,15 (a idade do
+  // bosque puxa para cima); os galhos só no chão da mata.
+  { tipo: 'tronco_caido', prefixo: 'Troncos_caidos', sal: 44017, prob: 0.006, escalaMin: 0.65, escalaMax: 1.15, sombra: true },
+  { tipo: 'galho', prefixo: 'Galhos_caidos', sal: 45007, prob: 0.04, escalaMin: 0.75, escalaMax: 1.3, sombra: false },
 ];
+
+/**
+ * T1: escala-base de cada malha de tronco caído (as outras, 1). A malha
+ * congelada `Troncos_caidos` tem 0,54 u de diâmetro e 3,7 de comprimento —
+ * mais grossa que o tronco de qualquer árvore de porte médio; a 0,62 ela fica
+ * com 0,22–0,39 u, do tronco de uma árvore grande ou anciã. As versões novas
+ * (`sim/caidos_malha`) já nascem na medida.
+ */
+export const ESCALA_CAIDO: Readonly<Record<string, number>> = { Troncos_caidos: 0.62 };
+
+/**
+ * T1, custo: cada versão de malha num chunk é um `InstancedMesh` (draw call,
+ * e outro na sombra). O bloco de `BLOCO_VARIANTE` u — o chunk — sorteia
+ * quantas versões de tronco caído e de galho ele usa (seguidas, a partir de
+ * uma sorteada): o chunk tem no máximo 2 grupos de caído e 1 de galho, e o
+ * mundo, todas as versões.
+ */
+export const BLOCO_VARIANTE = 16;
+export const VARIANTES_POR_BLOCO: Readonly<Partial<Record<TipoFlora, number>>> = { tronco_caido: 2, galho: 1 };
+const SAL_BLOCO = 46021;
+function varianteNoBloco(lista: readonly string[], wx: number, wz: number, porBloco?: number): string {
+  const sorte = hash2(wx, wz, SAL_SUB_VARIANTE);
+  if (!porBloco || porBloco >= lista.length) return lista[Math.floor(sorte * lista.length) % lista.length];
+  const bx = Math.floor(wx / BLOCO_VARIANTE), bz = Math.floor(wz / BLOCO_VARIANTE);
+  const inicio = Math.floor(hash2(bx, bz, SAL_BLOCO) * lista.length);
+  return lista[(inicio + (Math.floor(sorte * porBloco) % porBloco)) % lista.length];
+}
+
+/** Os galhos caídos nascem só no chão destes biomas (debaixo da mata). */
+const BIOMAS_GALHO: ReadonlySet<string> = new Set(['floresta', 'margem']);
 
 export interface OpcoesPlanoFlora {
   /** Multiplica só a densidade do sub-bosque (1 = padrão; 0 = desliga). */
@@ -273,6 +347,7 @@ export function planejarFlora(
     sub_bosque: 0,
     rocha: 0,
     tronco_caido: 0,
+    galho: 0,
     raiz: 0,
     beira: 0,
   };
@@ -302,15 +377,26 @@ export function planejarFlora(
     const base = ESCALA_ARVORE[especie] * ESCALA_FLORA;
     // Os mesmos fatores da mata simples (`mundo_chunks.arvoresDaCena`), para a
     // árvore detalhada não só ter a mesma altura média: a variedade fica igual.
-    const fatorAltura = 0.78 + 0.44 * limitar01((a.altura - 0.8) / 0.7);
-    const fatorLargura = 0.9 + 0.2 * limitar01((a.raio - 0.55) / 0.4);
+    // T1: e o porte da árvore (`sim/mapa/porte`), da muda à anciã.
+    const fatorAltura = (0.78 + 0.44 * limitar01((a.altura - 0.8) / 0.7)) * (a.porte ?? 1);
+    const fatorLargura = (0.9 + 0.2 * limitar01((a.raio - 0.55) / 0.4)) * (a.largura ?? 1);
     const chao = opcoes.alturaChao;
     const y = (chao ? baseNaPegada(chao, a.x, a.z, PEGADA_TRONCO) : a.nivel * ALTURA_NIVEL) - 0.02;
     const cor = corDaArvore(a, celulaX, celulaZ);
     // R6: a árvore rente à água pende para ela (`sim/mapa/beira_mata`); na
     // frente dela, se a beira é parede, as raízes do R2 pendem do barranco.
     const inc = beiraDeMata ? inclinacaoDaArvore(bordaEm, a.x, a.z) : null;
-    const inclina: [number, number, number] | undefined = inc ? [inc.angulo, inc.dx, inc.dz] : undefined;
+    // L5: a inclinação vira CURVA do tronco (`sim/curva_arvore`), até a parte
+    // baixa da copa; a matriz fica a da árvore de pé.
+    let curva: [number, number, number, number] | undefined;
+    if (inc) {
+      const [lx, lz] = direcaoLocal(inc.dx, inc.dz, a.giro);
+      const copaY = faixaYDaMalha(asset.meshes[par.copa]);
+      const troncoY = faixaYDaMalha(asset.meshes[par.tronco]);
+      const topo = troncoY ? troncoY[1] : 6;
+      const comprimento = copaY ? copaY[0] + CURVA_NA_COPA * (copaY[1] - copaY[0]) : 0.6 * topo;
+      curva = [lx, lz, inc.angulo * CURVA_FATOR, comprimento];
+    }
     if (inc && chao && raizes.length) {
       const giroRaiz = Math.atan2(inc.dx, inc.dz);
       const ate = Math.max(0, inc.longe - 1);
@@ -342,7 +428,7 @@ export function planejarFlora(
       cor,
       sombra: true,
       arvore: i,
-      ...(inclina ? { inclina } : {}),
+      ...(curva ? { curva } : {}),
     });
     itens.push({
       tipo: 'copa',
@@ -355,7 +441,7 @@ export function planejarFlora(
       cor,
       sombra: true,
       arvore: i,
-      ...(inclina ? { inclina } : {}),
+      ...(curva ? { curva } : {}),
     });
     usadas.add(par.tronco);
     usadas.add(par.copa);
@@ -394,8 +480,14 @@ export function planejarFlora(
         if (hash2(wx, wz, spec.sal) >= spec.prob * densidadeSub) continue;
         const lista = malhasSub.get(spec.tipo) ?? [];
         if (!lista.length) continue;
-        const malha = lista[Math.floor(hash2(wx, wz, SAL_SUB_VARIANTE) * lista.length) % lista.length];
-        const escala = spec.escalaMin + hash2(wx, wz, SAL_SUB_ESCALA) * (spec.escalaMax - spec.escalaMin);
+        if (spec.tipo === 'galho' && !BIOMAS_GALHO.has(bioma)) continue;
+        const malha = varianteNoBloco(lista, wx, wz, VARIANTES_POR_BLOCO[spec.tipo]);
+        let sorteioEscala = hash2(wx, wz, SAL_SUB_ESCALA);
+        if (spec.tipo === 'tronco_caido' || spec.tipo === 'galho') {
+          // T1: o caído do bosque velho é maior (mesma idade que puxa o porte).
+          sorteioEscala = 0.5 * sorteioEscala + 0.5 * idadeDoBosque(wx, wz, mapa.semente);
+        }
+        const escala = (ESCALA_CAIDO[malha] ?? 1) * (spec.escalaMin + sorteioEscala * (spec.escalaMax - spec.escalaMin));
         const x = wx + 0.15 + hash2(wx, wz, SAL_SUB_X) * 0.7;
         const z = wz + 0.15 + hash2(wx, wz, SAL_SUB_Z) * 0.7;
         // O jitter pode encostar na clareira mesmo com o CENTRO da célula
@@ -500,15 +592,20 @@ export function planejarFlora(
       for (const t of troncosNaCurva(x0, z0, x1, z1, mapa.semente, bordaEm, (x, z) => margemVivaDoRelevo(x, z, mapa.semente), chaoT)) {
         if (crs.length && fundoDeCratera(crs, t.x, t.z)) continue;
         const qx = Math.floor(t.x * 16), qz = Math.floor(t.z * 16);
-        const malha = caidos[Math.floor(hash2(qx, qz, SAL_SUB_VARIANTE) * caidos.length) % caidos.length];
+        const malha = varianteNoBloco(caidos, Math.floor(t.x), Math.floor(t.z), VARIANTES_POR_BLOCO.tronco_caido);
+        // T1: a medida da versão (`ESCALA_CAIDO`); a ponta (a ~80% do
+        // comprimento dela) desce até um pouco abaixo do nível do rio.
+        const escala = t.escala * (ESCALA_CAIDO[malha] ?? 1);
+        const queda = chaoT(t.x, t.z) - (t.nivel - 0.12);
+        const angulo = Math.max(0.03, Math.min(0.35, Math.atan2(queda, 0.8 * (COMPRIMENTO_CAIDO[malha] ?? 3.7) * escala)));
         itens.push({
           tipo: 'tronco_caido', malha, x: t.x, y: chaoT(t.x, t.z) - 0.1, z: t.z,
           // O +X da malha aponta para dentro do rio.
           giro: Math.atan2(-t.dz, t.dx),
-          escala: [t.escala, t.escala, t.escala],
+          escala: [escala, escala, escala],
           cor: 0.72 + 0.16 * hash2(qx, qz, SAL_SUB_COR),
           sombra: true, margem: true,
-          inclina: [t.angulo, t.dx, t.dz],
+          inclina: [angulo, t.dx, t.dz],
         });
         usadas.add(malha);
         contagens.tronco_caido++;
@@ -581,6 +678,8 @@ export interface FloraTipada {
   grupos: GrupoFloraTipado[];
   matrizes: Float32Array;
   cores: Float32Array;
+  /** L5: `aCurva` de cada instância (4 floats; zero = reta, e o que não é árvore). */
+  curvas: Float32Array;
   arvores: number;
   subBosque: number;
   contagens: Record<TipoFlora, number>;
@@ -666,6 +765,7 @@ export function floraTipada(plano: PlanoFlora): FloraTipada {
   const n = plano.itens.length;
   const matrizes = new Float32Array(n * 16);
   const cores = new Float32Array(n * 3);
+  const curvas = new Float32Array(n * 4);
   const grupos: GrupoFloraTipado[] = [];
   let k = 0;
   for (const malha of [...porMalha.keys()].sort()) {
@@ -681,6 +781,7 @@ export function floraTipada(plano: PlanoFlora): FloraTipada {
       cores[k * 3] = item.cor;
       cores[k * 3 + 1] = item.cor;
       cores[k * 3 + 2] = item.cor;
+      if (item.curva) curvas.set(item.curva, k * 4);
       k++;
     }
   }
@@ -688,6 +789,7 @@ export function floraTipada(plano: PlanoFlora): FloraTipada {
     grupos,
     matrizes,
     cores,
+    curvas,
     arvores: plano.arvores,
     subBosque: plano.subBosque,
     contagens: { ...plano.contagens },

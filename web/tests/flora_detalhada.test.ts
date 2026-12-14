@@ -329,12 +329,19 @@ describe('flora detalhada — cena three sem WebGL', () => {
       triangulos += (inst.geometry.getAttribute('position').count / 3) * inst.count;
     }
     expect(triangulos).toBe(cena.triangulos);
-    const geometrias = new Set(cena.grupo.children.map((c) => (c as THREE.InstancedMesh).geometry));
+    // L5: tronco e copa têm geometria própria (o `aCurva` por instância) que
+    // divide os atributos da compartilhada; guarda-se o atributo de posição.
+    const posicoes = new Set(cena.grupo.children.map((c) => (c as THREE.InstancedMesh).geometry.getAttribute('position')));
+    const envoltas = cena.grupo.children.map((c) => (c as THREE.InstancedMesh).geometry).filter((g) => g.userData.envolta);
+    expect(envoltas.length).toBeGreaterThan(0);
+    for (const g of envoltas) expect(g.getAttribute('aCurva').count).toBe(g.getAttribute('aCurva').array.length / 4);
     expect(typeof cena.descartar).toBe('function');
     cena.descartar();
     expect(cena.grupo.children.length).toBe(0);
-    // `descartarCena` não mata a geometria compartilhada: só o sistema o faz.
-    for (const geo of geometrias) expect(geo.getAttribute('position')).toBeDefined();
+    // `descartarCena` não mata a geometria compartilhada: só o sistema o faz
+    // (a própria do chunk só solta o `aCurva`).
+    for (const p of posicoes) expect(p.array.length).toBeGreaterThan(0);
+    for (const g of envoltas) expect(g.getAttribute('position')).toBeUndefined();
     sistema.descartar();
   });
 
@@ -359,6 +366,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
         // Rochas e troncos caídos também compartilham a CASCA (incluindo o cone).
         const esperado = tipo === 'copa' ? sistema.materiais.copa
           : tipo === 'samambaia' || tipo === 'sub_bosque' ? sistema.materiais.subBosque
+          : tipo === 'tronco' ? sistema.materiais.cascaArvore
           : sistema.materiais.casca;
         expect(inst.material, inst.name).toBe(esperado);
       }
@@ -416,7 +424,22 @@ describe('flora detalhada — cena three sem WebGL', () => {
         copa.vertexShader.indexOf('transformed.xz += dirCopa'),
       );
       expect(sistema.materiais.casca.customProgramCacheKey()).toBe('casca-vento|neve-obj|oclusao-casca');
-      expect(sistema.materiais.copa.customProgramCacheKey()).toBe('leaf-0.3-9-r|folhagem-r|copa-esferica|oclusao-folha');
+      expect(sistema.materiais.copa.customProgramCacheKey()).toBe('leaf-0.3-9-r|folhagem-r|copa-esferica|oclusao-folha|curva-arvore');
+      // L5: o tronco da árvore é a casca com a curva; a curva entra antes da
+      // oclusão e do vento (eles leem o ponto já curvado), e a sombra também curva.
+      expect(sistema.materiais.cascaArvore.customProgramCacheKey()).toBe('casca-vento|neve-obj|oclusao-casca|curva-arvore');
+      const cascaArvore = compilar(sistema.materiais.cascaArvore);
+      for (const shader of [cascaArvore, copa]) {
+        expect(shader.vertexShader).toContain('attribute vec4 aCurva;');
+        expect(shader.vertexShader.indexOf('transformed = curvarPonto(transformed, aCurva);')).toBeLessThan(
+          shader.vertexShader.indexOf('vOclusaoMundo ='),
+        );
+        expect(shader.vertexShader).toContain('objectNormal = curvarNormal(objectNormal, position, aCurva);');
+      }
+      expect(casca.vertexShader).not.toContain('aCurva');
+      const sombra = { uniforms: {}, vertexShader: THREE.ShaderLib.depth.vertexShader, fragmentShader: THREE.ShaderLib.depth.fragmentShader };
+      sistema.materiais.sombraArvore.onBeforeCompile(sombra as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+      expect(sombra.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');
       expect(sistema.materiais.subBosque.customProgramCacheKey()).toBe('leaf-0.22-2.2-f|folhagem-f');
     } finally {
       cena.descartar();

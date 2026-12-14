@@ -1815,9 +1815,10 @@ grande e pouca, e reaproveitada (nenhuma malha nova).
 - **Árvore inclinada e raízes** ([beira_mata](../../web/src/sim/mapa/beira_mata.ts),
   `inclinacaoDaArvore`; `flora_plano`): a árvore da vegetação a até 3 u da
   linha d'água pende 8–24° para ela (90% rente à água, caindo com a
-  distância; a direção é o gradiente da `borda`). A matriz ganha a
-  inclinação depois do giro (`ItemFlora.inclina`, `comporInclinado`; sem
-  ela a matriz sai igual, bit a bit). Na frente dela, se a beira é parede,
+  distância; a direção é o gradiente da `borda`). Desde o L5 ela não
+  tomba rígida: o tronco se **curva** para a água no shader (~13–38°, ver o
+  [guia da flora](flora.md#porte-troncos-caídos-e-galhos-t1-e-a-árvore-curvada-l5));
+  a arvoreta da mata ciliar (R6b) também. Na frente dela, se a beira é parede,
   duas raízes do R2 (`ancoraDaRaiz`) pendem do barranco.
 - **Troncos caídos na curva de fora** (`troncosNaCurva`): uma célula de 4 u
   por candidato; o ponto anda até ~0,7 u da linha d'água, na margem de fora

@@ -132,7 +132,13 @@ function conferir(perfil: 'f1' | undefined, asset: FloraAsset, edicoes: EdicaoRe
       expect(b.name).toBe(a.name);
       expect(b.userData).toEqual(a.userData);
       expect(b.material).toBe(a.material);
-      expect(b.geometry).toBe(a.geometry);
+      // L5: tronco e copa têm geometria própria por chunk, com os mesmos atributos.
+      expect(b.geometry.getAttribute('position')).toBe(a.geometry.getAttribute('position'));
+      if (a.geometry.userData.envolta) {
+        expect(b.geometry.getAttribute('aCurva').array).toEqual(a.geometry.getAttribute('aCurva').array);
+      } else {
+        expect(b.geometry).toBe(a.geometry);
+      }
       expect(b.castShadow).toBe(a.castShadow);
       expect(b.count).toBe(a.count);
       expect(b.instanceMatrix.array).toEqual(a.instanceMatrix.array);

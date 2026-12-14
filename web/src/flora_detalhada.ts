@@ -43,6 +43,9 @@ import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import { ESPECIES_F1 } from './sim/mapa/flora_f1';
 import { malhasDeRaiz } from './sim/raiz_malha';
 import { malhasDaBeira } from './sim/beira_malha';
+import { malhasDeCaidos } from './sim/caidos_malha';
+import { GLSL_CURVA } from './sim/curva_arvore';
+import { engrossarTroncosF1 } from './sim/tronco_grosso';
 import {
   floraTipada,
   planejarFlora,
@@ -63,6 +66,8 @@ export interface MalhaFlora {
   c: string[];
   /** Triângulos da malha (conveniência para orçamento; `c.length / 3`). */
   tri?: number;
+  /** Normais por vértice (só as malhas geradas no jogo, ex. `sim/caidos_malha`). */
+  n?: number[];
 }
 
 export interface FloraAsset {
@@ -105,7 +110,9 @@ export function carregarFloraDetalhada(): Promise<FloraAsset | null> {
  * plantas da beira (`sim/beira_malha`).
  */
 export function comRaizes(asset: FloraAsset): FloraAsset {
-  return { ...asset, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...asset.meshes } };
+  // T1: e as versões novas de tronco caído e os galhos (`sim/caidos_malha`).
+  // E o pé do tronco da mata engrossado por regra (`sim/tronco_grosso`).
+  return { ...asset, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...engrossarTroncosF1(asset.meshes) } };
 }
 
 /** Confere o formato mínimo; um asset corrompido cai no caminho simples. */
@@ -142,7 +149,9 @@ export function carregarFloraF1(): Promise<FloraAsset | null> {
       const url = `${import.meta.env.BASE_URL}data/flora_f1.json`;
       const resposta = await fetch(url);
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
-      const novos = validarFlora(await resposta.json());
+      const lidos = validarFlora(await resposta.json());
+      // T1: o pé do tronco das F1 engrossa por regra (`sim/tronco_grosso`).
+      const novos = { ...lidos, meshes: engrossarTroncosF1(lidos.meshes) };
       for (const especie of ESPECIES_F1) {
         if (variantesDaEspecie(novos, especie).length !== 2) throw new Error(`F1 sem par de variantes: ${especie}`);
       }
@@ -232,6 +241,10 @@ export type {
 
 export interface MateriaisFlora {
   casca: THREE.MeshLambertMaterial;
+  /** L5: a casca do tronco das árvores, com a curva da beira. */
+  cascaArvore: THREE.MeshLambertMaterial;
+  /** L5: a profundidade (sombra) do tronco e da copa, com a mesma curva. */
+  sombraArvore: THREE.MeshDepthMaterial;
   copa: THREE.MeshLambertMaterial;
   subBosque: THREE.MeshLambertMaterial;
   /** Folhagem perene da F1: neve/chuva/vento preservados, sem queda sazonal. */
@@ -311,17 +324,25 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   const casca = makeBarkMaterial(opcoes.wind);
   aplicarNeveNoObjeto(casca, opcoes.chao, superficieJson);
   aplicarOclusao(casca, opcoes.oclusao, 'casca');
+  // L5: o tronco das árvores é a mesma casca com a curva da beira (atributo
+  // `aCurva`, que só a árvore tem); rocha, caído e raiz ficam na `casca`.
+  const cascaArvore = makeBarkMaterial(opcoes.wind);
+  aplicarNeveNoObjeto(cascaArvore, opcoes.chao, superficieJson);
+  aplicarOclusao(cascaArvore, opcoes.oclusao, 'casca');
+  aplicarCurva(cascaArvore);
 
   const copaEsferica = { value: 0 };
   const copa = makeLeafMaterial(opcoes.wind, 0.3, 9, true);
   aplicarFolhagem(copa, opcoes.folhagem, true);
   aplicarCopaEsferica(copa, copaEsferica);
   aplicarOclusao(copa, opcoes.oclusao, 'folha');
+  aplicarCurva(copa);
 
   const subBosque = makeLeafMaterial(opcoes.wind, 0.22, 2.2, false);
   aplicarFolhagem(subBosque, opcoes.folhagem, false);
 
-  if (!previewF1) return { casca, copa, subBosque, copaEsferica };
+  const sombraArvore = criarSombraCurva();
+  if (!previewF1) return { casca, cascaArvore, copa, subBosque, copaEsferica, sombraArvore };
   const copaPerene = makeLeafMaterial(opcoes.wind, 0.3, 9, true);
   aplicarFolhagem(copaPerene, {
     ...opcoes.folhagem,
@@ -330,12 +351,41 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   }, true);
   aplicarCopaEsferica(copaPerene, copaEsferica);
   aplicarOclusao(copaPerene, opcoes.oclusao, 'folha');
-  return { casca, copa, subBosque, copaPerene, copaEsferica };
+  aplicarCurva(copaPerene);
+  return { casca, cascaArvore, copa, subBosque, copaPerene, copaEsferica, sombraArvore };
+}
+
+/**
+ * L5 (B10): a curva da árvore da beira (`sim/curva_arvore`) no vertex shader,
+ * antes do vento e dos outros patches (entra logo depois do `begin_vertex`).
+ * O material passa a exigir o atributo `aCurva` (vec4 por instância).
+ */
+export function aplicarCurva(mat: THREE.Material): void {
+  const anterior = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    anterior?.call(mat, shader, renderer);
+    shader.vertexShader = GLSL_CURVA + shader.vertexShader
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+      objectNormal = curvarNormal(objectNormal, position, aCurva);`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      transformed = curvarPonto(transformed, aCurva);`);
+  };
+  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
+  mat.customProgramCacheKey = () => `${chaveAnterior}|curva-arvore`;
+}
+
+/** Sombra da árvore com a mesma curva (o material de profundidade padrão a ignoraria). */
+function criarSombraCurva(): THREE.MeshDepthMaterial {
+  const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  mat.name = 'sombra-arvore';
+  aplicarCurva(mat);
+  return mat;
 }
 
 function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = ''): THREE.MeshLambertMaterial {
   if (tipo === 'copa' && (nome.startsWith('Folhas_Butia_') || nome.startsWith('Folhas_Conifera_')) && materiais.copaPerene) return materiais.copaPerene;
   if (tipo === 'copa') return materiais.copa;
+  if (tipo === 'tronco') return materiais.cascaArvore;
   if (tipo === 'samambaia' || tipo === 'sub_bosque' || tipo === 'beira') return materiais.subBosque;
   return materiais.casca;
 }
@@ -360,7 +410,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     // three anti-horário). Passar o asset direto o mutaria a cada chamada.
     const data: MeshData = {
       v: malha.v.slice(),
-      n: [],
+      n: malha.n?.slice() ?? [],
       c: malha.c.slice(),
       i: [],
       tri: malha.tri ?? malha.c.length / 3,
@@ -422,6 +472,45 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     const esfera = antigo.esfera.clone();
     if (novo) esfera.union(novo.esfera);
     geo.boundingSphere = esfera;
+    for (const e of envoltas.get(nome) ?? []) vestirEnvolta(geo, e);
+  }
+
+  /**
+   * L5: o tronco e a copa de um chunk usam uma geometria PRÓPRIA que divide
+   * os atributos da compartilhada e soma o `aCurva` por instância (atributo
+   * de instância mora na geometria, e a geometria é de todos os chunks). Sem
+   * buffer novo de vértice: só o vec4 por árvore.
+   */
+  const envoltas = new Map<string, Set<THREE.BufferGeometry>>();
+  const ATRIBUTOS_ENVOLTA = ['position', 'color', 'normal'] as const;
+  function vestirEnvolta(geo: THREE.BufferGeometry, e: THREE.BufferGeometry): void {
+    for (const nome of ATRIBUTOS_ENVOLTA) {
+      const a = geo.getAttribute(nome);
+      if (a) e.setAttribute(nome, a);
+    }
+    const esfera = geo.boundingSphere!.clone();
+    // A árvore curvada sai da esfera da reta (o topo anda até ~0,6 da altura).
+    if (e.userData.curvada) esfera.radius *= 1.8;
+    e.boundingSphere = esfera;
+  }
+  function envolver(nome: string, geo: THREE.BufferGeometry, curvas: Float32Array): THREE.BufferGeometry {
+    const e = new THREE.BufferGeometry();
+    e.name = `${nome}:curva`;
+    let curvada = false;
+    for (let i = 2; i < curvas.length; i += 4) if (curvas[i] > 0) { curvada = true; break; }
+    e.userData = { curvada, envolta: nome };
+    e.setAttribute('aCurva', new THREE.InstancedBufferAttribute(curvas, 4));
+    vestirEnvolta(geo, e);
+    let lista = envoltas.get(nome);
+    if (!lista) envoltas.set(nome, (lista = new Set()));
+    lista.add(e);
+    return e;
+  }
+  /** Solta só o `aCurva`: os atributos divididos são da geometria compartilhada. */
+  function soltarEnvolta(e: THREE.BufferGeometry): void {
+    envoltas.get(e.userData.envolta as string)?.delete(e);
+    for (const nome of ATRIBUTOS_ENVOLTA) e.deleteAttribute(nome);
+    e.dispose();
   }
   function aplicarEstilo(): void {
     for (const [nome, geo] of geometrias) vestir(nome, geo);
@@ -453,10 +542,15 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
 
     let desenhos = 0;
     for (const g of dados.grupos) {
-      const geo = geometria(g.malha);
-      if (!geo) continue;
+      const base = geometria(g.malha);
+      if (!base) continue;
+      const arvore = g.tipo === 'tronco' || g.tipo === 'copa';
+      const geo = arvore
+        ? envolver(g.malha, base, dados.curvas.slice(g.inicio * 4, (g.inicio + g.quantidade) * 4))
+        : base;
       const mat = materialDoTipo(g.tipo, materiais, g.malha);
       const inst = new THREE.InstancedMesh(geo, mat, g.quantidade);
+      if (arvore) inst.customDepthMaterial = materiais.sombraArvore;
       inst.name = `flora:${g.malha}`;
       inst.userData = { malha: g.malha, tipo: g.tipo, quantidade: g.quantidade };
       inst.instanceMatrix.setUsage(THREE.StaticDrawUsage);
@@ -481,7 +575,9 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       grupo.removeFromParent();
       grupo.traverse((o) => {
         const inst = o as THREE.InstancedMesh;
-        if (inst.isInstancedMesh) inst.dispose();
+        if (!inst.isInstancedMesh) return;
+        inst.dispose();
+        if (inst.geometry.userData.envolta) soltarEnvolta(inst.geometry);
       });
       grupo.clear();
     };
@@ -517,7 +613,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const descartar = (): void => {
     for (const geo of geometrias.values()) geo.dispose();
     geometrias.clear();
-    for (const mat of [materiais.casca, materiais.copa, materiais.subBosque, materiais.copaPerene]) mat?.dispose();
+    for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.copaPerene, materiais.sombraArvore]) mat?.dispose();
   };
 
   return { materiais, montar, montarPreparada, descartarCena, descartar };
