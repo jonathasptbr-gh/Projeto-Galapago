@@ -35,7 +35,8 @@ mexe só na linha do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (R5 publicada) | GL4 (depois do GL2) | outra frente em `água`/hidrografia |
-| Beira e flora | — (T2 df290de publicado) | lote L15 → item 3 | outra frente em flora ou na camada da beira |
+| Beira e flora | T2b (em andamento) | lote L15 → item 3 | outra frente em flora ou na camada da beira |
+| Vento | V2 (em andamento) | — | outra frente no vento da vegetação (o T2b só mexe no pêndulo do salgueiro) |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L9 publicado) | lote L16 | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
@@ -164,6 +165,8 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 | T1 | ~~**Árvores maiores, troncos e galhos**~~ feito, com o L5 ([guia](guias/flora.md#porte-troncos-caídos-e-galhos-t1-e-a-árvore-curvada-l5)) | pedido do operador (2026-12-13): o tronco caído é maior que qualquer árvore viva; árvores maiores que justifiquem os troncos e mais faixas de tamanho entre elas; mais versões de tronco caído e de galhos; junto, o lote L5 — árvore da beira curvada, não só inclinada ([guia](guias/flora.md)); vem antes dos frutos para que as âncoras sejam feitas já nos modelos novos (operador, 2026-12-13) | — |
 | 2 | ~~**Frutos nas árvores F1**~~ feito ([guia](guias/flora.md#frutos-nas-árvores-item-2-f1)) | frutos visíveis nas árvores (âncoras existem), aparecendo/sumindo com calendário sazonal | T1 |
 | T2 | ~~**Revisão das espécies antigas**~~ feito ([guia](guias/flora.md#espécies-do-ecossistema-temperado-t2)): a palmeira saiu, o **salgueiro** entra na frente da mata ciliar (curva sobre a água); o **butiá** saiu, a **pereira** entra no mesmo papel (fruto pera, mesmo calendário); o "funil de galhos" era a **latifólia** da F1 (não o butiá) — a copa ganhou tufos no miolo e no topo, mesmas espécies e mesmos triângulos; **figueira/emergente: proposta no relatório, o operador decide** | pedido do operador (2026-12-14): a árvore em "funil de galhos" com folhas só por fora é feia; a palmeira e o butiá destoam do ecossistema temperado (neve, outono, carvalho, bisão, lobo); escolher as espécies já pensando nas faixas frias do GL3 | T1, L10 |
+| T2b | **Salgueiro cheio e árvore em duas metades** | pedido do operador (2026-12-14), ajuste do T2: o salgueiro ganha mais folhas, alinhadas aos galhos (há folhas soltas do galho); a árvore deixa de inclinar inteira — o tronco (reto ou curvo) se endireita no topo e a copa encaixa ali sempre na vertical, alinhada à gravidade (hoje a copa tomba junto e as folhas "caem" de lado); as cortinas do salgueiro balançam como pêndulo, mais sensíveis à brisa que as copas | T2 |
+| V2 | **Brisa visível e rajada na grama** | pedido do operador (2026-12-14), ajuste do V1: a brisa comum não se vê nas plantas — reforçar; as rajadas ocasionais passam também pela grama, como ondas fluidas (hoje só nas árvores) | V1 |
 | 3 | **F2 — arbustos e chão** | amora, framboesa, mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem, cogumelos por nicho | 2 (camada de fruto) |
 | 4 | ~~**F3 — plantas de água e pântano**~~ | virou a N3 (núcleo) e a R6 (resto) | — |
 | 5 | **Calibração de clima/estações** | números e aparência de temperatura, neve, chuva, vento, noite validados em mobile real ([conceito](conceito/mundo.md)) | — |
