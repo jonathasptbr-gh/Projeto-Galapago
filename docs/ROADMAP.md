@@ -34,7 +34,7 @@ mexe só na linha do próprio item.
 
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
-| Água (sequencial) | estudo R7 (em andamento) | R7 (opção escolhida) → GL4 (depois do GL2) | outra frente em `água`/hidrografia |
+| Água (sequencial) | — (estudo R7 publicado em 6ec7ede; aguarda o operador) | R7 (opção escolhida) → GL4 (depois do GL2) | outra frente em `água`/hidrografia |
 | Beira e flora | T3 — folhagem E (em andamento; item 3 publicado em 4c761ee) | — | outra frente em flora ou na camada da beira |
 | Vento | — (V3 e V3b publicados: 67b8383, afb239a, 2c5a3e2, 47544da) | — | outra frente no vento ou na passagem da vegetação |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
