@@ -40,7 +40,7 @@ mexe só na linha do próprio item.
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L16 publicado em 5510ad3 e d3003b9) | — | — (só deixa testes mais baratos) |
 | Clima | item 5 (em andamento) | GL2 (depois do item 5 e do GL1) | outra frente no clima, calendário ou céu |
-| Mapa e relevo | — (estudo M0 publicado em daba480, aguarda o operador; GL1 e GL1b publicados) | M0 (opção escolhida) | outra frente na geração do mapa (`sim/mapa/`); o M0 só estuda |
+| Mapa e relevo | plano MB do bioma de montanha (em andamento; estudo M0 em daba480) | M0 (opção escolhida) | outra frente na geração do mapa (`sim/mapa/`); o M0 só estuda |
 
 ---
 
@@ -209,7 +209,8 @@ de um eixo até a calota; calota infinita e hostil com ilusão de saída; polo a
 | GL5 | **Calota infinita** | deserto de neve com nevascas e sem alimento; avançar parece infinito, voltar tira rápido (faixa repetida além da borda) | GL2, GL4 |
 | GL6 | **Sol pela latitude** (opcional) | dia longo no verão do frio, sol como bússola | GL1 |
 | GL7 | **Faixas quentes** (futuro) | o operador quer biomas quentes e secos (estepe, deserto, savana) além do eixo frio (2026-12-14); pede rever o modelo de globo (hoje só esfria para os dois lados); **tropical em hibernação** — exige mar, e não haverá vida marinha tão cedo | GL1–GL5 |
-| M0 | **Montanhas com forma** — estudo primeiro, com exemplo visual | o operador viu que serras e elevações estão vazias e sem forma (2026-12-14): relevo de 6–10 u (teto 12) espalhado na bacia dá ~10–15°, sem penhasco, paredão, terraço, encosta de rocha nem pedras soltas; a falésia de 45° existe na regra mas o gerador quase não a cria; comparar altitude maior, escarpas e terraços por regra, rocha pela inclinação, blocos e pedregulhos ao pé, leitura na câmera de cima (sombra, oclusão, névoa por altura) e impacto na criatura; o operador escolhe | GL0 |
+| M0 | ~~**Montanhas com forma — estudo**~~ feito ([estudo](ESTUDO-M0-MONTANHAS.md), daba480) | diagnóstico e opções A–E; **decisão do operador** (2026-12-14): quer altitudes elevadas, picos e montanhas de verdade; a montanha é um **bioma à parte e completo**, detalhado como a planície — cachoeiras, lagos de altitude, neve e gelo, trilhas e várias rotas de subida, penhascos e desfiladeiros — com **zonas de transição** para rios e o resto não quebrarem | GL0 |
+| MB | **Plano do bioma de montanha** | conceito e roadmap do bioma (docs/conceito/montanha.md): forma e picos, transições com planície e rios, água de altitude, neve e gelo, rotas e trilhas, penhascos e desfiladeiros, flora e rocha, criatura; itens M1… em ordem, com o que o operador decide | M0, GL1b |
 | GL3a | ~~**Modelos das espécies frias**~~ feito ([guia](guias/flora.md#espécies-frias-na-oficina-gl3a)): abeto estreito e pinheiro de fuste nu na oficina, com cartões e T3 (agulhas num atlas próprio; o do jogo não muda), bétula-anã, salgueiro-anão, musgo, líquen e líquen na rocha; dados do GL3 em `flora_especies.json` (`frias`); asset `flora_frias.json` fora do jogo; a conífera atual fica (lê como abeto largo) | abeto, pinheiro, bétula-anã, salgueiro-anão, musgo, líquen na oficina, já com a folhagem do T3/T3b, sem posicionar (a colocação por faixa é o GL3) | T3b |
 
 ---
