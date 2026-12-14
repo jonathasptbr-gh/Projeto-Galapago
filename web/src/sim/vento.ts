@@ -169,6 +169,15 @@ export class Vento {
    */
   ambiente = 1.0;
 
+  /**
+   * V2 (2026-12-14): onde nasce a próxima rajada automática (coordenadas
+   * locais; o `main` põe o animal aqui a cada quadro). Antes as bandas
+   * nasciam sempre em volta da origem do mundo: longe dela nenhuma rajada
+   * chegava ao animal (nem às árvores nem à grama). As bandas já vivas não
+   * mudam; só a próxima nasce `percurso/2` (até 22 u) atrás deste ponto.
+   */
+  centro: Vec2 = { x: 0, y: 0 };
+
   private readonly _cfg: Cfg;
   private readonly _frentes: Frente[] = [];
   private readonly _fontes: Fonte[] = [];
@@ -342,6 +351,31 @@ export class Vento {
     };
   }
 
+  /**
+   * V2: as bandas de rajada para o shader da grama (`sim/vento_porte`,
+   * `rajadaEm`): até `n` bandas, as de linha central mais perto de
+   * `referencia`, 4 números cada — `[s, forca, dx, dz]` com o rumo e a
+   * posição divididos pela largura (o peso no ponto p é
+   * `forca·exp(-(p·d - s)²)`, a mesma gaussiana de `banda`). `forca` já vem
+   * com o envelope e × `escala` (o `main` usa o mesmo fator da rajada das
+   * árvores). O resto de `saida` é zerado (forca 0: banda vazia).
+   */
+  bandasDeRajada(saida: Float32Array, n: number, referencia: Vec2, escala = 1.0): void {
+    saida.fill(0);
+    const largura = Math.max(LARGURA_MIN, num(this.secao('rajada'), 'largura', 8.5));
+    const ordem = this._frentes
+      .map((f) => ({ f, d: Math.abs(dot(sub(referencia, f.pos), f.dir)) }))
+      .sort((a, b) => a.d - b.d);
+    const k = Math.min(n, ordem.length, Math.floor(saida.length / 4));
+    for (let i = 0; i < k; i++) {
+      const f = ordem[i].f;
+      saida[i * 4] = dot(f.pos, f.dir) / largura;
+      saida[i * 4 + 1] = Math.max(0, f.forca * this.envelope(f) * escala);
+      saida[i * 4 + 2] = f.dir.x / largura;
+      saida[i * 4 + 3] = f.dir.y / largura;
+    }
+  }
+
   // --- o campo, por partes --------------------------------------------------
 
   /** Vetor da brisa/vento forte/turbulência em `p` (a base da soma). */
@@ -469,7 +503,7 @@ export class Vento {
     const dir = this.direcaoAmbiente();
     const forca = num(r, 'forca', 0.62) * (0.7 + 0.3 * Math.sin(this._frenteN * 2.39));
     const inicio = Math.min(num(r, 'percurso', 90.0) * 0.5, 22.0);
-    this.novaFrente(mul(dir, -inicio), dir, forca, ENTRADA_RAJADA);
+    this.novaFrente(add(this.centro, mul(dir, -inicio)), dir, forca, ENTRADA_RAJADA);
     this._frenteN += 1;
   }
 

@@ -2424,6 +2424,58 @@ juncal da lagoa) antes/depois de uma passada injetada: logo depois e aos
 3 s. Não verificado: o balanço em movimento e o FPS no aparelho (a captura
 é um quadro parado a ~0,5 fps).
 
+### Brisa visível e rajada na grama (V2)
+
+Pedido do operador (2026-12-14): a brisa comum não se via e a rajada só
+mexia as árvores. Diagnóstico: com a brisa do dia limpo (força ~0,2) o
+vaivém do V1 movia a ponta do capim ~1 cm e a do junco ~2 cm — menos de 1 px
+na câmera padrão (25 u de vista); as cristas só entravam acima da força
+0,45, que a rajada comum quase não alcança; e as bandas de rajada do
+[clima](clima.md#vento-e-fogo) nasciam sempre em volta da origem do mundo,
+então longe dela nenhuma rajada chegava ao animal (nem às árvores).
+Agora, em [vento_porte](../../web/src/sim/vento_porte.ts):
+
+- **Brisa** cheia já em força `BRISA_CHEIA` 0,35 e o vaivém ~5× maior
+  (`BRISA_BASE` 0,1 + `BRISA_VAIVEM` 0,9 do total): no dia limpo a ponta do
+  capim de campo (0,4 u) vai e volta ~2–3 px, a do junco (1,2 u) e a da
+  taboa ~4–6 px; o arbusto continua quase parado; tudo bem abaixo do teto
+  de cada porte.
+- **Rajada no ponto** (`rajadaEm`): o `main` copia a cada quadro as até
+  `RAJADAS_MAX` 4 bandas vivas mais perto do animal (`Vento.bandasDeRajada`,
+  com o mesmo fator da rajada das árvores) no uniforme `uRajadas`. Cada
+  planta soma a gaussiana das bandas no próprio ponto: a banda (8,5 u de
+  largura) atravessa o campo no rumo do vento a 3,2 u/s e, quando passa
+  pelo animal, as árvores dão o empurrão delas — é a mesma banda. Dentro
+  dela correm ondinhas (`RAJADA_ONDA` 3,5 u, `RAJADA_VELOCIDADE` 4,2 u/s).
+  A ponta deita `RAJADA_BASE` 0,55 + `RAJADA_ONDINHA` 0,6 × a rajada, ×
+  `flexivel` × altura: a grama baixa (0,2 u) ~1–2 px, a alta várias vezes
+  mais, longe do teto. Vale para cerda, cartão, beira, flor (que agora anda
+  com o capim) e para a taboa, samambaia e sub-bosque
+  ([flora_vento](../../web/src/flora_vento.ts)).
+- **Vento forte** (`FORTE_FAIXA` 0,8–2,0): as cristas do campo inteiro
+  ficam para a frente de vento forte e a tempestade.
+- **Rajada atrás do animal** (`Vento.centro`, posto pelo `main`): a banda
+  automática nasce atrás de onde o animal está, não da origem do mundo.
+
+Custo: nenhuma instância, textura nem draw call a mais; por vértice da
+grama e da flora baixa, 4 gaussianas (`dot` + `exp`) e um seno — leve
+perto do laço da passagem (24 amostras). Um `Float32Array` de 16 números
+sobe por quadro.
+
+Conferir no celular (movimento não aparece em print): no dia limpo, parado
+no capim, a grama inteira vai e volta devagar e o junco/taboa da beira
+balançam visivelmente. A cada ~10 s uma faixa de grama mais deitada, com
+ondinhas, atravessa a tela no rumo do vento (o mesmo das nuvens), e as
+árvores dão o empurrão quando ela passa pelo animal. Grama baixa mexe
+pouco; capim alto e junco, mais. Em qualquer ponto do mapa, não só no
+começo.
+
+Testes: `vento_v2.test.ts` (a brisa do dia limpo é ~0,2 e balança capim,
+junco e taboa alguns píxeis, abaixo do teto; arbusto quase parado; a
+calmaria não mexe; as bandas do shader dão a mesma rajada que a árvore
+sente; a rajada chega longe da origem; a banda anda na velocidade do clima
+e as ondinhas no rumo do vento; a grama alta deita mais que a baixa).
+
 ## Hastes espaçadas no cartão do junco (lote L12: B23)
 
 Pedido do operador (2026-12-14, depois do L7): com o traço grosso da R6b, as

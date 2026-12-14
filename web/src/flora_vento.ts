@@ -25,13 +25,15 @@
  */
 import * as THREE from 'three';
 import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS } from './sim/passagem';
-import { GLSL_VENTO_PORTE, PORTES, type Porte } from './sim/vento_porte';
+import { GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX, type Porte } from './sim/vento_porte';
 import type { WindUniforms } from './world';
 
 /** Os uniformes da passada: os MESMOS objetos da grama (o `main` os enche). */
 export interface UniformesPassagem {
   uPassagem: { value: Float32Array };
   uPassagemCaixa: { value: Float32Array };
+  /** V2: as bandas de rajada (`sim/vento_porte`, `rajadaEm`), as MESMAS da grama. */
+  uRajadas: { value: Float32Array };
 }
 
 /** Uniformes vazios (raio < 0: nada empurra) para quem não tem a grama. */
@@ -39,6 +41,7 @@ export function criarUniformesPassagem(): UniformesPassagem {
   return {
     uPassagem: { value: new Float32Array(PASSAGEM_AMOSTRAS * 4) },
     uPassagemCaixa: { value: new Float32Array([0, 0, -1]) },
+    uRajadas: { value: new Float32Array(RAJADAS_MAX * 4) },
   };
 }
 
@@ -88,9 +91,8 @@ export function glslPlanta(forma: FormaPlanta): string {
         float plantaAltura = max(${f3(forma.altura)} * length(plantaRot[1]), 0.05);
         float plantaFrac = clamp(max(position.y / ${f3(forma.altura)}, length(position.xz) / ${f3(forma.raio)}), 0.0, 1.0);
         float plantaPeso = pow(plantaFrac, 1.5);
-        float plantaAo = dot(plantaBaseMundo.xz, uVentoDir);
         float plantaFase = plantaBase.x * 0.5 + plantaBase.z * 0.37;
-        float plantaVento = clamp(${f3(porte.flexivel)} * plantaAltura * ventoPorte(plantaAo, plantaFase, ${f3(porte.ritmo)} / sqrt(plantaAltura)), -${f3(porte.teto)}, ${f3(porte.teto)});
+        float plantaVento = clamp(${f3(porte.flexivel)} * plantaAltura * ventoPorte(plantaBaseMundo.xz, plantaFase, ${f3(porte.ritmo)} / sqrt(plantaAltura)), -${f3(porte.teto)}, ${f3(porte.teto)});
         vec2 plantaEmpurra = uVentoDir * plantaVento;
         // A passagem: cada vértice no próprio ponto (dobra por contato).
         vec3 plantaRepouso = (modelMatrix * vec4(plantaBase + plantaRot * transformed, 1.0)).xyz;
@@ -123,6 +125,7 @@ export function makePlantaMaterial(
     shader.uniforms.uVentoForca = wind.force;
     shader.uniforms.uPassagem = passagem.uPassagem;
     shader.uniforms.uPassagemCaixa = passagem.uPassagemCaixa;
+    shader.uniforms.uRajadas = passagem.uRajadas;
     shader.vertexShader =
       `uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\n${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}` +
       shader.vertexShader.replace('#include <begin_vertex>', glslPlanta(forma));

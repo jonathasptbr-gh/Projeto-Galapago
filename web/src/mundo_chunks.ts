@@ -1021,6 +1021,7 @@ export async function construirCenaJanela(
         passagem: {
           uPassagem: sistemaGrama.uniforms.uPassagem as { value: Float32Array },
           uPassagemCaixa: sistemaGrama.uniforms.uPassagemCaixa as { value: Float32Array },
+          uRajadas: sistemaGrama.uniforms.uRajadas as { value: Float32Array },
         },
       })
     : null;

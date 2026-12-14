@@ -8,7 +8,7 @@ import {
   Passagem,
   mola,
 } from '../src/sim/passagem';
-import { CRISTA_ONDA, CRISTA_VELOCIDADE, PORTES, balancoDaPonta, partesDoVento, totalDoVento } from '../src/sim/vento_porte';
+import { CRISTA_ONDA, CRISTA_VELOCIDADE, PORTES, RAJADAS_MAX, balancoDaPonta, partesDoVento, totalDoVento } from '../src/sim/vento_porte';
 import { ABRE_PASSAGEM, DESLOCA_TRILHA, GRAMA_ALTA, criarSistemaGrama } from '../src/grama_view';
 
 /**
@@ -106,17 +106,22 @@ describe('V1 — vento por porte', () => {
     return m;
   };
 
-  it('a brisa já balança o capim (antes só a partir de força 0,35), pouco', () => {
+  it('a brisa já balança o capim (antes só a partir de força 0,35), sem virar tempestade', () => {
+    // V2: a brisa ficou ~5× maior (o vaivém do V1 não se via); a medida da
+    // brisa visível está em vento_v2.test.ts.
     const brisa = pico(PORTES.capim, 0.35, 0.15);
     expect(brisa).toBeGreaterThan(0.01);
-    expect(brisa).toBeLessThan(0.05);
+    expect(brisa).toBeLessThan(PORTES.capim.teto / 2);
   });
 
-  it('rajada e tempestade balançam mais, com teto por porte', () => {
+  it('vento forte e tempestade balançam mais, com teto por porte', () => {
+    // V2: a brisa cresceu e o capim de 1 u já bate no teto com vento forte;
+    // medido numa altura de campo (0,6 u). A rajada comum é a banda local
+    // (vento_v2.test.ts).
     for (const porte of Object.values(PORTES)) {
-      const brisa = pico(porte, 1, 0.2);
-      const rajada = pico(porte, 1, 0.9);
-      const tempestade = pico(porte, 1, 2.3);
+      const brisa = pico(porte, 0.6, 0.2);
+      const rajada = pico(porte, 0.6, 0.9);
+      const tempestade = pico(porte, 0.6, 2.3);
       expect(rajada).toBeGreaterThan(brisa * 1.5);
       expect(tempestade).toBeGreaterThan(rajada);
       expect(tempestade).toBeLessThanOrEqual(porte.teto + 1e-9);
@@ -189,7 +194,9 @@ describe('V1/B16 — os shaders da grama', () => {
     for (const nome of ['cartao', 'cerda', 'beira']) {
       const sh = patch(nome);
       expect(sh.vertexShader).toContain(`uniform vec4 uPassagem[${PASSAGEM_AMOSTRAS}];`);
-      expect(sh.vertexShader).toContain('float ventoPorte(float ao, float fase, float ritmo)');
+      expect(sh.vertexShader).toContain('float ventoPorte(vec2 p, float fase, float ritmo)');
+      expect(sh.vertexShader).toContain(`uniform vec4 uRajadas[${RAJADAS_MAX}];`);
+      expect(sh.uniforms.uRajadas).toBe(sistema.uniforms.uRajadas);
       expect(sh.vertexShader).toMatch(/passagemEm\(\w+Repouso\w*\.xz\)/);
       expect(sh.uniforms.uPassagem.value).toBeInstanceOf(Float32Array);
       expect((sh.uniforms.uPassagem.value as Float32Array).length).toBe(PASSAGEM_AMOSTRAS * 4);

@@ -59,6 +59,9 @@ plantas da beira (junco, ciperácea, capim alto, arbustos) balançam por porte
 animal passa ([V1](agua.md#vento-e-passagem-na-vegetação-alta-v1-lote-l8-b16));
 a taboa, a samambaia e as plantas do sub-bosque também
 ([L13](flora.md#vento-e-passagem-na-taboa-samambaia-e-sub-bosque-l13-b24)).
+As bandas de rajada nascem atrás do animal (`Vento.centro`) e atravessam a
+grama como ondas, as mesmas que empurram as árvores
+([V2](agua.md#brisa-visível-e-rajada-na-grama-v2)).
 As copas e os troncos seguem o vento rígido de antes.
 
 [`fogo.ts`](../../web/src/sim/fogo.ts) propaga por combustível, umidade e

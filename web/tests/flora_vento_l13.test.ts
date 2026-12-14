@@ -64,7 +64,8 @@ describe('L13 — materiais da taboa, samambaia e sub-bosque', () => {
     for (const [nome, mat] of Object.entries(mats)) {
       const forma = FORMAS_FLORA[nome as keyof typeof FORMAS_FLORA];
       const sh = compilar(mat);
-      expect(sh.vertexShader).toContain('float ventoPorte(float ao, float fase, float ritmo)');
+      expect(sh.vertexShader).toContain('float ventoPorte(vec2 p, float fase, float ritmo)');
+      expect(sh.uniforms.uRajadas).toBe(passagem.uRajadas);
       expect(sh.vertexShader).toContain(`uniform vec4 uPassagem[${PASSAGEM_AMOSTRAS}];`);
       expect(sh.vertexShader).toContain('passagemEm(plantaRepouso.xz)');
       expect(sh.vertexShader).toContain(`* ${forma.abre.toFixed(3)};`);
@@ -133,8 +134,9 @@ describe('L13 — medida e porte', () => {
       const brisa = pico(PORTES[nome], h, 0.2);
       const tempestade = pico(PORTES[nome], h, 2.3);
       expect(brisa, nome).toBeGreaterThan(0.005);
-      expect(brisa, nome).toBeLessThan(0.1);
-      expect(tempestade, nome).toBeGreaterThan(2 * brisa);
+      // V2: a brisa se vê (era < 0,1 u), mas fica longe do teto da tempestade.
+      expect(brisa, nome).toBeLessThan(0.2);
+      expect(tempestade, nome).toBeGreaterThan(1.5 * brisa);
       expect(tempestade, nome).toBeLessThanOrEqual(PORTES[nome].teto + 1e-9);
     }
     expect(PORTES.taboa.flexivel).toBeLessThanOrEqual(PORTES.junco.flexivel);

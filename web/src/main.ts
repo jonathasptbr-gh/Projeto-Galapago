@@ -38,6 +38,7 @@ import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Passagem } from './sim/passagem';
+import { RAJADAS_MAX } from './sim/vento_porte';
 import {
   MARCHA_LOBO_GALOPE,
   MARCHA_LOBO_PASSO,
@@ -1684,10 +1685,19 @@ function loop(now: number): void {
   if (vento && world) {
     // O clima escala a base do campo; as fontes de habilidade somam por cima.
     vento.ambiente = climaAgora?.vento ?? 1;
-    const u = vento.uniformizar(localDe(corpo.pos));
+    const aqui = localDe(corpo.pos);
+    // V2: a próxima rajada nasce atrás do animal (não da origem do mundo).
+    vento.centro = aqui;
+    const u = vento.uniformizar(aqui);
     // A frente de rajada entra na força visual: é ela que faz a copa (e agora
     // o tronco) dar aquele empurrão a cada tantos segundos.
-    const rajada = u.frente_total * 1.2 * (0.7 + 0.5 * (climaAgora?.vento ?? 1));
+    const escalaRajada = 1.2 * (0.7 + 0.5 * (climaAgora?.vento ?? 1));
+    const rajada = u.frente_total * escalaRajada;
+    // V2: as mesmas bandas, com o mesmo fator, atravessam a grama e a flora
+    // baixa como ondas no rumo do vento (`sim/vento_porte`, `rajadaEm`).
+    if (world.grama) {
+      vento.bandasDeRajada(world.grama.uniforms.uRajadas.value as Float32Array, RAJADAS_MAX, aqui, escalaRajada);
+    }
     // Direção com inércia (2,5 s): o campo pode virar, mas o desenho (chuva,
     // neve, folhas, tronco) não troca de lado num quadro.
     const alvoX = u.direcao.x;

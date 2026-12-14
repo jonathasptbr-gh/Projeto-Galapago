@@ -7,7 +7,7 @@ import { BEIRA_COLUNAS, texturaBeira, texturaCartaoPintada } from './grama_textu
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { PAR_ALTURA, PAR_DESLOCA } from './sim/mapa/beira_plantas';
 import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS } from './sim/passagem';
-import { GLSL_VENTO_PORTE, PORTES } from './sim/vento_porte';
+import { GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX } from './sim/vento_porte';
 import { ALTURA, LARGURA } from './sim/natureza';
 import {
   instanciarGrama,
@@ -506,7 +506,6 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
       // V1: o vento e a passagem do animal, em unidade de MUNDO, por porte
       // (junco, ciperácea, arbusto: sim/vento_porte e sim/passagem).
       vec3 beiraBaseMundo = (modelMatrix * vec4(beiraBase, 1.0)).xyz;
-      float beiraAo = dot(beiraBaseMundo.xz, uVentoDir);
       float beiraFase = beiraBase.x * 0.5 + beiraBase.z * 0.37;
       float beiraArbusto = step(5.5, beiraCol);
       float beiraFlex = beiraCol < 0.5 ? ${f3(PORTES.junco.flexivel)} : mix(${f3(PORTES.ciperacea.flexivel)}, ${f3(PORTES.arbusto.flexivel)}, beiraArbusto);
@@ -516,7 +515,7 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
       // A copa deitada do arbusto anda com o topo dos painéis (~1 u, a 60%).
       float beiraAltura = beiraTampa > 0.5 ? 1.0 : max(length(beiraRot[1]), 0.05);
       float beiraPeso = beiraTampa > 0.5 ? 0.6 : pow(uv.y, 1.5);
-      float beiraVento = clamp(beiraFlex * beiraAltura * ventoPorte(beiraAo, beiraFase, beiraRitmo / sqrt(beiraAltura)), -beiraTeto, beiraTeto);
+      float beiraVento = clamp(beiraFlex * beiraAltura * ventoPorte(beiraBaseMundo.xz, beiraFase, beiraRitmo / sqrt(beiraAltura)), -beiraTeto, beiraTeto);
       vec2 beiraEmpurra = uVentoDir * beiraVento;
       if (beiraPlano > 0.5) {
         transformed = abs(position.x) < 0.01 ? vec3(0.0) : vec3(position.x, 0.0, 0.5 - position.y);
@@ -750,7 +749,7 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       // balança, a rajada corre em cristas) e a passagem do animal na grama
       // alta, por vértice. Em unidade de MUNDO, levados ao local; o topo
       // verga mais.
-      float cartaoVento = clamp(uCartaoVento * cartaoH * ventoPorte(dot(cartaoMundo.xz, uVentoDir), cartaoBase.x * 0.45 + cartaoBase.z * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(cartaoH, 0.05))), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
+      float cartaoVento = clamp(uCartaoVento * cartaoH * ventoPorte(cartaoMundo.xz, cartaoBase.x * 0.45 + cartaoBase.z * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(cartaoH, 0.05))), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
       vec2 cartaoEmpurra = uVentoDir * cartaoVento;
       if (cartaoAlta > 0.0) {
         vec3 cartaoRepouso = (modelMatrix * vec4(cartaoBase + cartaoRot * transformed, 1.0)).xyz;
@@ -901,7 +900,7 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       // balança, a rajada corre em cristas; a planta alta anda mais e mais
       // devagar) e, na grama alta, a passagem do animal no próprio vértice.
       // Em unidade de MUNDO, levados ao local; só a ponta anda.
-      float gramaVento = clamp(uVentoAmp * gramaH * ventoPorte(dot(gramaMundo.xz, uVentoDir), gramaBase.x * 0.45 + gramaBase.z * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(gramaH, 0.05))), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
+      float gramaVento = clamp(uVentoAmp * gramaH * ventoPorte(gramaMundo.xz, gramaBase.x * 0.45 + gramaBase.z * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(gramaH, 0.05))), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
       vec2 gramaEmpurra = uVentoDir * gramaVento;
       if (gramaAltaK > 0.0) {
         vec3 gramaRepouso = (modelMatrix * vec4(gramaBase + gramaRot * transformed, 1.0)).xyz;
@@ -962,7 +961,7 @@ uniform float uFlor;
 varying float vHaste;
 varying vec2 vFlorBase;
 varying vec3 vNormalCima;
-`;
+${GLSL_VENTO_PORTE}`;
 
 const FLOR_VERTICE_CODIGO = `#include <begin_vertex>
       // Cabinhi (y < 1) x pétala (y >= 1.02): separa o verde da cor sorteada.
@@ -973,16 +972,21 @@ const FLOR_VERTICE_CODIGO = `#include <begin_vertex>
         florBase = instanceMatrix[3].xyz;
         florRot = mat3(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
       #endif
-      vFlorBase = (modelMatrix * vec4(florBase, 1.0)).xz;
+      vec2 florMundo = (modelMatrix * vec4(florBase, 1.0)).xz;
+      vFlorBase = florMundo;
       // Fora da primavera uFlor é 0 e a flor inteira colapsa na base: os
       // triângulos ficam degenerados e não chegam a rasterizar.
       transformed *= uFlor;
       vec3 ventoMundo = vec3(uVentoDir.x, 0.0, uVentoDir.y);
       vec3 ventoLocal = vec3(dot(florRot[0], ventoMundo), dot(florRot[1], ventoMundo), dot(florRot[2], ventoMundo));
       vec2 dirVento = length(ventoLocal.xz) > 1e-4 ? normalize(ventoLocal.xz) : vec2(0.0);
-      float forcaFlor = clamp((uVentoForca - 0.35) / 1.2, 0.0, 1.0);
+      // V2: a flor anda com o capim em volta (o mesmo porte, a brisa e a
+      // rajada no ponto), em unidade de MUNDO levada ao local da instância.
+      float florEscala = max(length(florRot[0]), 1e-4);
+      float florH = 1.5 * length(florRot[1]);
+      float florVento = clamp(${f3(PORTES.capim.flexivel)} * florH * ventoPorte(florMundo, florMundo.x * 0.45 + florMundo.y * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(florH, 0.05))), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
       transformed.xz += dirVento
-        * (uFlorVento * uFlor * forcaFlor * pow(max(position.y, 0.0) / 1.5, 1.5));
+        * (uFlor * florVento / florEscala * pow(max(position.y, 0.0) / 1.5, 1.5));
       ${NORMAL_CIMA_VERTICE}`;
 
 const FLOR_FRAGMENTO_DECL = `uniform vec3 uFlorA;
@@ -1169,6 +1173,9 @@ export function criarSistemaGrama(
     // `Passagem.dados` e `Passagem.caixa` aqui a cada quadro. Raio < 0: nada.
     uPassagem: { value: new Float32Array(PASSAGEM_AMOSTRAS * 4) },
     uPassagemCaixa: { value: new Float32Array([0, 0, -1]) },
+    // V2: as bandas de rajada do clima (`Vento.bandasDeRajada`), que o
+    // `main.ts` copia aqui a cada quadro. Forca 0: nenhuma banda.
+    uRajadas: { value: new Float32Array(RAJADAS_MAX * 4) },
   };
   // As manchas e as clareiras são do CHÃO (mesmo objeto): piso e lâmina concordam.
   const estiloReserva = uniformsEstiloChao();
