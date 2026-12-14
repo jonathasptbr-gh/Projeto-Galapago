@@ -48,7 +48,7 @@ import { malhasDaBeira } from './sim/beira_malha';
 import { malhasDeCaidos } from './sim/caidos_malha';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
-import { aplicarCopaT3, atributoT3, CAMADA_SOMBRA, carregarAtlasT3, criarSombraFormaT3, criarUniformesT3, formaSombraT3, maiorBillboard, validarFloraT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
+import { aplicarCopaT3, atributoT3, carregarAtlasT3, criarSombraT3, criarUniformesT3, maiorBillboard, validarFloraT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
 import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './frutos_view';
 import { ancorasDoAsset } from './sim/frutos';
@@ -622,8 +622,8 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
     copa: copaT3(opcoes.folhagem, false),
     copaSalgueiro: copaT3(opcoes.folhagem, true),
     ...(previewF1 ? { copaPerene: copaT3(perene, false) } : {}),
-    sombra: criarSombraFormaT3(opcoes.folhagem.uQuedaT3),
-    sombraPerene: criarSombraFormaT3({ value: 0 }),
+    sombra: criarSombraT3(uT3, opcoes.folhagem.uQuedaT3),
+    sombraPerene: criarSombraT3(uT3, { value: 0 }),
   };
   if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaEsferica, sombraArvore, sombraCopa, t3 };
   const copaPerene = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
@@ -854,75 +854,10 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     inst.material = materialDoTipo('copa', materiais, nome, t3);
     // B9: a sombra some com a copa que cai (a perene não cai: `sombraArvore`).
     inst.customDepthMaterial = t3
-      ? undefined
+      ? (nome.startsWith('Folhas_Conifera_') ? materiais.t3.sombraPerene : materiais.t3.sombra)
       : (inst.material === materiais.copaPerene ? materiais.sombraArvore : materiais.sombraCopa);
-    // D-L3: a T3 sombreia pela forma opaca (filha da copa, só na câmera da sombra).
-    const sombra = inst.userData.sombra === true;
-    let forma = inst.userData.formaSombra as THREE.InstancedMesh | undefined;
-    if (t3 && sombra && !forma) {
-      const base = formaDe(nome);
-      if (base) {
-        forma = criarFormaSombra(inst, base, nome.startsWith('Folhas_Conifera_') ? materiais.t3.sombraPerene : materiais.t3.sombra);
-        inst.userData.formaSombra = forma;
-        inst.add(forma);
-      }
-    }
-    if (forma) {
-      forma.visible = t3;
-      forma.geometry.boundingSphere = inst.geometry.boundingSphere?.clone() ?? null;
-      if (typeof forma.computeBoundingSphere === 'function') forma.computeBoundingSphere();
-    }
-    inst.castShadow = sombra && !(t3 && forma);
     // A esfera da copa muda quando a copa chega: a da instância acompanha.
     if (typeof inst.computeBoundingSphere === 'function') inst.computeBoundingSphere();
-  }
-  /** D-L3: a forma da sombra de cada malha T3 (geometria de todos os chunks). */
-  const formas = new Map<string, THREE.BufferGeometry | null>();
-  function formaDe(nome: string): THREE.BufferGeometry | null {
-    const pronta = formas.get(nome);
-    if (pronta !== undefined) return pronta;
-    const malha = malhasT3?.[nome];
-    let geo: THREE.BufferGeometry | null = null;
-    if (malha) {
-      const f = formaSombraT3(malha);
-      geo = new THREE.BufferGeometry();
-      geo.name = `${nome}:forma-sombra`;
-      geo.setAttribute('position', new THREE.BufferAttribute(f.posicoes, 3));
-      geo.setAttribute('aCentro', new THREE.BufferAttribute(f.centros, 3));
-      geo.setIndex(new THREE.BufferAttribute(f.indices, 1));
-    }
-    formas.set(nome, geo);
-    return geo;
-  }
-  /** Material de cena da forma: nunca desenhado (a câmera da cena não vê a camada). */
-  const materialForma = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-  function criarFormaSombra(inst: THREE.InstancedMesh, base: THREE.BufferGeometry, depth: THREE.MeshDepthMaterial): THREE.InstancedMesh {
-    // Divide a forma e o `aCurva` da copa do chunk; matrizes também divididas.
-    const geo = new THREE.BufferGeometry();
-    geo.name = base.name;
-    geo.userData = { formaSombra: true };
-    geo.setAttribute('position', base.getAttribute('position'));
-    geo.setAttribute('aCentro', base.getAttribute('aCentro'));
-    geo.setIndex(base.getIndex());
-    const curva = inst.geometry.getAttribute('aCurva');
-    if (curva) geo.setAttribute('aCurva', curva);
-    // A esfera da copa (já crescida pela curva) cobre a forma, que fica dentro dela.
-    geo.boundingSphere = inst.geometry.boundingSphere?.clone() ?? null;
-    const forma = new THREE.InstancedMesh(geo, materialForma, inst.count);
-    forma.instanceMatrix = inst.instanceMatrix;
-    forma.name = `${inst.name}:sombra`;
-    forma.layers.set(CAMADA_SOMBRA);
-    forma.castShadow = true;
-    forma.receiveShadow = false;
-    forma.customDepthMaterial = depth;
-    forma.frustumCulled = true;
-    return forma;
-  }
-  /** Solta só o que é da forma: posição, centro, índice e `aCurva` são divididos. */
-  function soltarForma(geo: THREE.BufferGeometry): void {
-    for (const nome of ['position', 'aCentro', 'aCurva']) geo.deleteAttribute(nome);
-    geo.setIndex(null);
-    geo.dispose();
   }
   function aplicarCopas(): void {
     if (folhagemT3Ligada && !folhagemT3Quebrada && !(malhasT3 && atlasT3)) {
@@ -1091,7 +1026,11 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       const inst = new THREE.InstancedMesh(geo, mat, g.quantidade);
       if (arvore) inst.customDepthMaterial = materiais.sombraArvore;
       inst.name = `flora:${g.malha}`;
-      inst.userData = { malha: g.malha, tipo: g.tipo, quantidade: g.quantidade, sombra: g.sombra };
+      inst.userData = { malha: g.malha, tipo: g.tipo, quantidade: g.quantidade };
+      if (g.tipo === 'copa') {
+        copasVivas.add(inst);
+        vestirCopa(inst);
+      }
       inst.instanceMatrix.setUsage(THREE.StaticDrawUsage);
       (inst.instanceMatrix.array as Float32Array).set(dados.matrizes.subarray(g.inicio * 16, (g.inicio + g.quantidade) * 16));
       inst.instanceColor = new THREE.InstancedBufferAttribute(
@@ -1100,15 +1039,10 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       );
       inst.instanceMatrix.needsUpdate = true;
       inst.instanceColor.needsUpdate = true;
-      // A copa decide a própria sombra em `vestirCopa` (a T3 sombreia pela forma).
-      if (g.tipo !== 'copa') inst.castShadow = g.sombra;
+      inst.castShadow = g.sombra;
       inst.receiveShadow = true;
       inst.frustumCulled = true;
       if (typeof inst.computeBoundingSphere === 'function') inst.computeBoundingSphere();
-      if (g.tipo === 'copa') {
-        copasVivas.add(inst);
-        vestirCopa(inst);
-      }
       grupo.add(inst);
       desenhos++;
     }
@@ -1129,7 +1063,6 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
         copasVivas.delete(inst);
         inst.dispose();
         if (inst.geometry.userData.envolta) soltarEnvolta(inst.geometry);
-        else if (inst.geometry.userData.formaSombra) soltarForma(inst.geometry);
       });
       grupo.clear();
     };

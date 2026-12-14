@@ -133,7 +133,7 @@ resolução e tamanho do mapa de sombra — nenhum material é recriado:
 | resolução | 2× | 1,5× | 1× |
 | feixes de luz | sim | não | não |
 | tilt-shift | sim | não | não |
-| mapa de sombra (D-L3: 2048 em todas, redesenho a cada 2 quadros) | 2048 | 2048 | 2048 |
+| mapa de sombra (redesenhado todo quadro; 2048 em todas foi tentado no D-L3 e rejeitado pelo operador) | 4096 | 2048 | 2048 |
 | FXAA (D-L9: fora com 2 px de cena ou mais por px CSS) | só com a escala abaixo de 100% | sim | não |
 | partículas (chuva, neve, folhas) | cheias | cheias | reduzidas (`escala_baixa`) |
 | água: refração do leito | sim | não | não |
