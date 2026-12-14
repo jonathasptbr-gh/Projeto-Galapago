@@ -390,6 +390,9 @@ describe('flora detalhada — cena three sem WebGL', () => {
           : tipo === 'tronco' ? sistema.materiais.cascaArvore
           : sistema.materiais.casca;
         expect(inst.material, inst.name).toBe(esperado);
+        // B9: a copa caduca sem T3 faz sombra com a queda; o tronco, só com a curva.
+        if (tipo === 'copa') expect(inst.customDepthMaterial, inst.name).toBe(sistema.materiais.sombraCopa);
+        if (tipo === 'tronco') expect(inst.customDepthMaterial, inst.name).toBe(sistema.materiais.sombraArvore);
       }
       expect([...tipos].sort()).toEqual([
         'copa', 'rocha', 'samambaia', 'sub_bosque', 'tronco', 'tronco_caido',
@@ -474,6 +477,16 @@ describe('flora detalhada — cena three sem WebGL', () => {
       const sombra = { uniforms: {}, vertexShader: THREE.ShaderLib.depth.vertexShader, fragmentShader: THREE.ShaderLib.depth.fragmentShader };
       sistema.materiais.sombraArvore.onBeforeCompile(sombra as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
       expect(sombra.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');
+      expect(sombra.vertexShader).not.toContain('uQueda');
+      // B9: a sombra da copa sem T3 some com a mesma queda (`uQueda`, hash da instância) do desenho.
+      const sombraCopa = { uniforms: {} as Record<string, unknown>, vertexShader: THREE.ShaderLib.depth.vertexShader, fragmentShader: THREE.ShaderLib.depth.fragmentShader };
+      sistema.materiais.sombraCopa.onBeforeCompile(sombraCopa as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+      expect(sombraCopa.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');
+      expect(sombraCopa.vertexShader).toContain('uniform float uQueda;');
+      expect(sombraCopa.vertexShader).toContain('vec2(12.9898, 78.233))) * 43758.5453) < uQueda) transformed = vec3(0.0);');
+      expect(sombraCopa.vertexShader.indexOf('< uQueda)')).toBeLessThan(sombraCopa.vertexShader.indexOf('#include <project_vertex>'));
+      expect(sombraCopa.uniforms.uQueda).toBe(folhagem.uQueda);
+      expect(sistema.materiais.sombraCopa.customProgramCacheKey()).not.toBe(sistema.materiais.sombraArvore.customProgramCacheKey());
       expect(sistema.materiais.subBosque.customProgramCacheKey()).toBe('planta-sub_bosque|folhagem-f');
     } finally {
       cena.descartar();

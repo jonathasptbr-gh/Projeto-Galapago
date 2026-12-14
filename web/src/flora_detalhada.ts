@@ -457,6 +457,8 @@ export interface MateriaisFlora {
   cascaArvore: THREE.MeshLambertMaterial;
   /** L5: a profundidade (sombra) do tronco e da copa, com a mesma curva. */
   sombraArvore: THREE.MeshDepthMaterial;
+  /** B9: a sombra da copa caduca sem T3 — a curva e a queda por árvore (`uQueda`). */
+  sombraCopa: THREE.MeshDepthMaterial;
   copa: THREE.MeshLambertMaterial;
   /** T2b: a copa do salgueiro — a copa comum com o pêndulo das cortinas (`pendulo_view`). */
   copaSalgueiro: THREE.MeshLambertMaterial;
@@ -600,6 +602,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarFolhagem(f2.perene, { ...opcoes.folhagem, uQueda: { value: 0 }, uMistura: { value: 0 } }, false);
 
   const sombraArvore = criarSombraCurva();
+  const sombraCopa = criarSombraCopa(opcoes.folhagem.uQueda);
   // T3: as mesmas cadeias de patch, com a queda por cartão e o atlas por último.
   const uT3 = criarUniformesT3();
   const perene = { ...opcoes.folhagem, uQueda: { value: 0 }, uQuedaT3: { value: 0 }, uMistura: { value: 0 } };
@@ -622,7 +625,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
     sombra: criarSombraT3(uT3, opcoes.folhagem.uQuedaT3),
     sombraPerene: criarSombraT3(uT3, { value: 0 }),
   };
-  if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaEsferica, sombraArvore, t3 };
+  if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaEsferica, sombraArvore, sombraCopa, t3 };
   const copaPerene = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
   aplicarFolhagem(copaPerene, {
     ...opcoes.folhagem,
@@ -632,7 +635,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarCopaEsferica(copaPerene, copaEsferica);
   aplicarOclusao(copaPerene, opcoes.oclusao, 'folha');
   aplicarCurva(copaPerene);
-  return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaPerene, copaEsferica, sombraArvore, t3 };
+  return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaPerene, copaEsferica, sombraArvore, sombraCopa, t3 };
 }
 
 /**
@@ -659,6 +662,29 @@ function criarSombraCurva(): THREE.MeshDepthMaterial {
   const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   mat.name = 'sombra-arvore';
   aplicarCurva(mat);
+  return mat;
+}
+
+/**
+ * B9: sombra da copa rígida sem T3 — a curva e a MESMA queda por árvore do
+ * desenho (`QUEDA_CODIGO` da folhagem: hash da posição da instância abaixo
+ * de `uQueda`). Sem isso, a caduca nua no inverno fazia sombra de copa cheia.
+ * A conífera e as perenes seguem com `sombraArvore` (queda 0).
+ */
+function criarSombraCopa(queda: { value: number }): THREE.MeshDepthMaterial {
+  const mat = criarSombraCurva();
+  mat.name = 'sombra-copa';
+  const anterior = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    anterior.call(mat, shader, renderer);
+    shader.uniforms.uQueda = queda;
+    shader.vertexShader = 'uniform float uQueda;\n' + shader.vertexShader.replace('#include <project_vertex>', `#ifdef USE_INSTANCING
+        if (fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453) < uQueda) transformed = vec3(0.0);
+      #endif
+      #include <project_vertex>`);
+  };
+  const chave = mat.customProgramCacheKey.call(mat);
+  mat.customProgramCacheKey = () => `${chave}|queda-copa`;
   return mat;
 }
 
@@ -826,9 +852,10 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     const nome = inst.userData.malha as string;
     const t3 = geometrias.get(nome)?.userData.copa === 't3';
     inst.material = materialDoTipo('copa', materiais, nome, t3);
+    // B9: a sombra some com a copa que cai (a perene não cai: `sombraArvore`).
     inst.customDepthMaterial = t3
       ? (nome.startsWith('Folhas_Conifera_') ? materiais.t3.sombraPerene : materiais.t3.sombra)
-      : materiais.sombraArvore;
+      : (inst.material === materiais.copaPerene ? materiais.sombraArvore : materiais.sombraCopa);
     // A esfera da copa muda quando a copa chega: a da instância acompanha.
     if (typeof inst.computeBoundingSphere === 'function') inst.computeBoundingSphere();
   }
@@ -1075,7 +1102,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     sistemasT3.delete(aplicarCopas);
     copasVivas.clear();
     for (const mat of [materiais.t3.copa, materiais.t3.copaSalgueiro, materiais.t3.copaPerene, materiais.t3.sombra, materiais.t3.sombraPerene]) mat?.dispose();
-    for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.samambaia, materiais.taboa, materiais.f2.arbusto, materiais.f2.baixo, materiais.f2.erva, materiais.f2.perene, materiais.copaPerene, materiais.sombraArvore, materialFruto, materialCogumelo]) mat?.dispose();
+    for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.samambaia, materiais.taboa, materiais.f2.arbusto, materiais.f2.baixo, materiais.f2.erva, materiais.f2.perene, materiais.copaPerene, materiais.sombraArvore, materiais.sombraCopa, materialFruto, materialCogumelo]) mat?.dispose();
   };
 
   return { materiais, montar, montarPreparada, descartarCena, descartar };

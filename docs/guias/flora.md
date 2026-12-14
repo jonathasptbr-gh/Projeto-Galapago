@@ -152,7 +152,9 @@ viva. Tudo por regra, provado em várias sementes e janelas
   L10, ~3–8°, subiu no T2b a pedido do operador, já com a copa de pé). No
   pendor máximo a raiz do lado da terra sobe menos que o pé enterrado (L10),
   e o encaixe segue sem quebra (`t2b_tilia_betula`). Vale para casca
-  (`cascaArvore`), copa e a sombra (`sombraArvore`); o tronco e a copa de cada
+  (`cascaArvore`), copa e a sombra (`sombraArvore`; a da copa caduca sem T3 é
+  a `sombraCopa`, que some com a mesma queda por árvore do desenho, `uQueda`
+  — B9; a perene fica com a `sombraArvore`); o tronco e a copa de cada
   chunk têm geometria própria só para o `aCurva` (os vértices são os da
   compartilhada). `curvarPonto` é a mesma conta em TypeScript, para pôr
   âncoras (frutos) na árvore curvada.
