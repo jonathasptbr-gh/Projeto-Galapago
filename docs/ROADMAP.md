@@ -40,7 +40,7 @@ mexe só na linha do próprio item.
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L16 publicado em 5510ad3 e d3003b9) | — | — (só deixa testes mais baratos) |
 | Clima | — (item 5 publicado: 0daff76, a305698, d625b7c, 448ca58, fc9db7e) | 5b revisão da neve (aguarda a lista do operador) → GL2 | outra frente no clima, calendário ou céu |
-| Mapa e relevo | plano MB do bioma de montanha (em andamento; estudo M0 em daba480) | M0 (opção escolhida) | outra frente na geração do mapa (`sim/mapa/`); o M0 só estuda |
+| Mapa e relevo | — (plano MB publicado em 3e72220; aguarda as 10 decisões do operador) | M0 (opção escolhida) | outra frente na geração do mapa (`sim/mapa/`); o M0 só estuda |
 
 ---
 
