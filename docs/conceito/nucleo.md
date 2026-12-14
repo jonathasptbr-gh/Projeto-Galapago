@@ -97,10 +97,26 @@ a ordem fica no [roadmap](../ROADMAP.md) e a história no
   **traços de personalidade** e **traços independentes do arquétipo**, como
   bônus ou tendências.
 
-## Perguntas ainda abertas
+## Ciclo de vida e reprodução
 
-- Como surge o descendente (reprodução, parceiro, ovo, quando na vida).
-- Envelhecimento: o ciclo de vida não segue o calendário ano a ano.
+- **Ritmo das fases:** a **bola de pelo** dura cerca de 1 semana (~45 min
+  reais), o **filhote** cerca de 1 estação (~3 h), e o resto da vida é
+  **adulto**.
+- **A vida total é proporcional à de animais reais.** Um canídeo de 10 a 13
+  anos, com o ano de 12 h, vive de 120 a 150 h reais. O jogador médio **não
+  verá a criatura morrer de velhice**: a morte comum vem de perigo, fome, frio
+  etc. A velhice existe, mas é rara.
+- **Descendente:** só na **fase adulta**, com um **parceiro da fauna** do
+  ecossistema e sob condições (estação, saúde, vínculo; a detalhar). Nasce
+  uma bola de pelo que herda traços dos dois (ver genoma).
+
+## Fonte dos elementos
+
+- **Comida rara num lugar certo** carrega o elemento. Por exemplo: fruto da
+  serra queimada, peixe do lago congelado, cogumelo do pântano. Para os
+  carnívoros, **caçar e comer são a mesma coisa**, então a caça também é
+  fonte: a presa traz o elemento do lugar onde viveu. Trocar de comida troca
+  a build.
 
 **Descartados:** evolução por vivência P5, fatia vertical P7, loop diário P8,
 afinidade do modelo antigo, adversário provisório, troca de ator P29 e
