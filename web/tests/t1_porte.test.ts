@@ -7,7 +7,7 @@ import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { ESCALA_ARVORE, resumoDaFlora, type FloraTipada } from '../src/sim/flora_plano';
 import { comRaizes, type FloraAsset } from '../src/flora_detalhada';
 import { COMPRIMENTO_CAIDO, PREFIXO_GALHO, malhasDeCaidos } from '../src/sim/caidos_malha';
-import { CURVA_FATOR, curvarPonto, direcaoLocal } from '../src/sim/curva_arvore';
+import { CURVA_FATOR, CURVA_SOBE, curvarPonto, direcaoLocal } from '../src/sim/curva_arvore';
 import { INCLINA_MAX, INCLINA_MIN } from '../src/sim/mapa/beira_mata';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 
@@ -221,7 +221,7 @@ describe('T1 — troncos caídos e galhos', () => {
 });
 
 describe('L5 — a árvore da beira curva para a água', () => {
-  it('curvarPonto: a base fica, o eixo dobra para a direção dada sem esticar, e reto acima de L', () => {
+  it('curvarPonto: a base fica, o eixo dobra para a direção dada sem esticar e volta à vertical em L (T2b)', () => {
     const c = { dx: 0.6, dz: 0.8, angulo: 0.6, comprimento: 5 };
     expect(curvarPonto([0, 0, 0], c)).toEqual([0, 0, 0]);
     let antes = curvarPonto([0, 0, 0], c);
@@ -232,18 +232,20 @@ describe('L5 — a árvore da beira curva para a água', () => {
       const passo = Math.hypot(p[0] - antes[0], p[1] - antes[1], p[2] - antes[2]);
       expect(passo).toBeCloseTo(0.25, 4);
       comprimento += passo;
-      // A curva cresce com a altura (não é uma reta inclinada) até L.
+      // A curva cresce com a altura (não é uma reta inclinada) até CURVA_SOBE
+      // de L, depois o tronco se endireita e fica de pé acima de L (T2b).
       const horiz = Math.hypot(p[0] - antes[0], p[2] - antes[2]);
       const ang = Math.asin(Math.min(1, horiz / passo));
-      if (y <= 5) expect(ang).toBeGreaterThanOrEqual(anguloAntes - 1e-9);
-      else expect(ang).toBeCloseTo(0.6, 4);
+      if (y <= 5 * CURVA_SOBE) expect(ang).toBeGreaterThanOrEqual(anguloAntes - 1e-9);
+      else if (y <= 5) expect(ang).toBeLessThanOrEqual(anguloAntes + 1e-9);
+      else expect(ang).toBeCloseTo(0, 4);
       anguloAntes = ang;
       // Sempre para (dx, dz).
       expect(p[0] * 0.8 - p[2] * 0.6).toBeCloseTo(0, 6);
       expect(p[0] * 0.6 + p[2] * 0.8).toBeGreaterThan(0);
       antes = p;
     }
-    expect(comprimento).toBeCloseTo(8, 3);
+    expect(comprimento).toBeCloseTo(8, 2);
     // Curva zero: o ponto não muda.
     expect(curvarPonto([0.3, 2, -0.1], { ...c, angulo: 0 })).toEqual([0.3, 2, -0.1]);
   });

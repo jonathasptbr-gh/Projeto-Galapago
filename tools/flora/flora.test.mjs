@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { generate, empacotar, serializar, ARVORES } from './cli.mjs';
-import { arvore, figueira, Oficina, RNG } from './geometry.mjs';
+import { arvore, emCartoes, figueira, Oficina, RNG, salgueiro } from './geometry.mjs';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const frozenPath = path.resolve(dir, '../../web/public/data/flora.json');
@@ -108,5 +108,34 @@ test('CLI creates deterministic SVG/JSON candidate and report; rejects the asset
   } finally {
     assert.equal(path.dirname(fs.realpathSync(scratch)), fs.realpathSync(dir));
     fs.rmSync(scratch, { recursive: true });
+  }
+});
+
+// T2b: o salgueiro cheio com as folhas presas no galho. Cada raminho da
+// cortina nasce NO arco (antes na corda entre dois pontos dele, solto) e
+// cada folha toca um galho ou um raminho.
+test('T2b: salgueiro — cortinas nascem no galho e nenhuma folha fica solta', () => {
+  const distSeg = (p, [a, b]) => {
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+    const t = Math.max(0, Math.min(1, (ab[0] * ap[0] + ab[1] * ap[1] + ab[2] * ap[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2 || 1)));
+    return Math.hypot(ap[0] - ab[0] * t, ap[1] - ab[1] * t, ap[2] - ab[2] * t);
+  };
+  for (const seed of [20261126, 20261227, 7, 1234]) {
+    {
+      // O jogo desenha a copa em cartões (uma folha = um triângulo com a base no galho).
+      const s = emCartoes(() => salgueiro(seed));
+      const { lenho, raminhos } = s.esqueleto;
+      assert.ok(raminhos.length >= 45, `${seed}: ${raminhos.length} cortinas`);
+      for (const r of raminhos) assert.ok(Math.min(...lenho.map(g => distSeg(r[0], g))) < 0.01, `${seed}: raminho fora do galho`);
+      const esqueleto = [...lenho, ...raminhos], v = s.folhas.v;
+      for (let t = 0; t < v.length; t += 9) {
+        let perto = Infinity;
+        for (let k = 0; k < 3; k++) {
+          const p = [v[t + k * 3], v[t + k * 3 + 1], v[t + k * 3 + 2]];
+          for (const g of esqueleto) perto = Math.min(perto, distSeg(p, g));
+        }
+        assert.ok(perto < 0.12, `${seed}: triângulo ${t / 9} a ${perto.toFixed(2)} do galho`);
+      }
+    }
   }
 });

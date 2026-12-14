@@ -61,7 +61,8 @@ describe('flora.json — o subset da cena antiga', () => {
     let valoresNaoFinitos = 0;
     let coresInvalidas = 0;
     for (const [nome, malha] of Object.entries(FLORA.meshes)) {
-      expect(Object.keys(malha).sort()).toEqual(['c', 'tri', 'v']);
+      // T2b: a copa do salgueiro leva também o pêndulo das cortinas (`p`).
+      expect(Object.keys(malha).sort()).toEqual(nome === 'Folhas_Salgueiro_0' ? ['c', 'p', 'tri', 'v'] : ['c', 'tri', 'v']);
       expect(malha).not.toHaveProperty('n');
       expect(malha).not.toHaveProperty('i');
       expect(malha.v.length % 9).toBe(0); // triângulos não indexados

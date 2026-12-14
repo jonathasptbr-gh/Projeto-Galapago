@@ -56,7 +56,13 @@ export function emCartoes(fn) {
 }
 
 export class Oficina {
-  constructor() { this.vertices = []; this.cores = []; this.cartoes = modoCartoes; this.grupos = []; this.nCartoes = 0; }
+  constructor() {
+    this.vertices = []; this.cores = []; this.cartoes = modoCartoes; this.grupos = []; this.nCartoes = 0;
+    // T2b: o pêndulo por vértice (`p` da malha: queda abaixo do ponto de
+    // pendurar, comprimento da cortina e fase), só enquanto `pendulo` está
+    // ligado; e os eixos de cada `ramo` (o esqueleto, para os testes).
+    this.pend = []; this.pendulo = null; this.segmentos = [];
+  }
   /** Fecha um tufo de folhas (vértices desde `inicio`): o centro das normais esféricas. */
   agrupar(inicio) { if (this.cartoes && this.vertices.length > inicio) this.grupos.push([inicio, this.vertices.length]); }
   tri(a, b, c, cor, normal = V()) {
@@ -64,9 +70,14 @@ export class Oficina {
     const n = dot(normal, normal) === 0 ? norm(cr) : normal;
     const pts = dot(cr, n) > 0 ? [a, c, b] : [a, b, c];
     const hex = html(cor);
-    for (const p of pts) { this.vertices.push(p); this.cores.push(hex); }
+    for (const p of pts) {
+      this.vertices.push(p); this.cores.push(hex);
+      const q = this.pendulo;
+      this.pend.push(q ? [Math.max(0, q.topo - p[1]), q.comprimento, q.fase] : null);
+    }
   }
   ramo(a, b, ra, rb, cor, lados = 7) {
+    this.segmentos.push([a, b]);
     const eixo = norm(sub(b, a));
     let u = norm(cross(eixo, V(0, 0, -1)));
     if (dot(u, u) < 0.1) u = norm(cross(eixo, V(1, 0, 0)));
@@ -80,6 +91,14 @@ export class Oficina {
       this.tri(add(a, mul(p, ra)), add(b, mul(q, rb)), add(a, mul(q, ra)), ca, n);
       this.tri(b, add(b, mul(q, rb)), add(b, mul(p, rb)), cor, eixo);
     }
+  }
+  /** T2b: raminho fino como fita de dois triângulos (de frente para `frente`, no plano xz). */
+  fita(a, b, largura, cor, frente) {
+    this.segmentos.push([a, b]);
+    let lado = cross(norm(sub(b, a)), frente);
+    lado = dot(lado, lado) < 1e-6 ? V(largura, 0, 0) : mul(norm(lado), largura);
+    this.tri(add(a, lado), sub(a, lado), sub(b, lado), cor, frente);
+    this.tri(add(a, lado), sub(b, lado), add(b, lado), cor, frente);
   }
   folha(base, ponta, largura, cor, dobra = 0.07) {
     const eixo = sub(ponta, base);
@@ -102,6 +121,7 @@ export class Oficina {
   mesh() {
     const m = { v: this.vertices.flatMap(p => p.map(round)), c: this.cores, tri: this.cores.length / 3 };
     if (this.cartoes && this.nCartoes > 0) m.n = this.normaisEsfericas().flatMap(p => p.map(x => Math.round(x * 1000) / 1000 || 0));
+    if (this.pend.some(Boolean)) m.p = this.pend.flatMap(q => (q ?? [0, 0, 0]).map(round));
     return m;
   }
   /** Por vértice: fora do tufo + fora da copa (caixas achatadas viram elipsoides) + um pouco de céu. */
@@ -366,6 +386,8 @@ export function salgueiro(seed) {
     lenho.ramo(add(mul(pe, 0.06), V(0, 0.45)), sub(mul(pe, r.range(0.55, 0.85)), V(0, 0.12)), raio * 0.6, 0.03, dark(casca, 0.14), 5);
   }
   const topoFuste = pontos.at(-1), nPernadas = r.integer(3, 4);
+  const raminho = mix(dark(casca, 0.1), verde, 0.35);
+  let nCortinas = 0;
   for (let p = 0; p < nPernadas; p++) {
     const a = TAU * p / nPernadas + r.range(-0.35, 0.35), radial = V(Math.cos(a), 0, Math.sin(a));
     const fim = add(topoFuste, add(mul(radial, r.range(0.7, 1.0)), V(0, altura * r.range(0.26, 0.32))));
@@ -380,32 +402,57 @@ export function salgueiro(seed) {
         arco.push(add(fim, add(mul(dir, alcance * t), V(0, y))));
         lenho.ramo(arco[s - 1], arco[s], 0.055 * (1 - 0.6 * (s - 1) / 4), 0.055 * (1 - 0.6 * s / 4), casca, 4);
       }
-      // A crista do arco fica coberta: tufo pendente onde a cortina começa.
-      massa(folhas, sombra, r, add(arco[2], V(0, -0.1)), r.range(0.45, 0.6), 10, 0.30, 0.42, verde, 0.7, 0.7);
-      // Cortina: raminhos pendentes ao longo do arco, caindo quase retos até perto do chão.
-      for (let c = 0; c < 4; c++) {
-        const origem = lerp(arco[1], arco[4], 0.1 + c * 0.29);
-        const lado = mul(V(-dir[2], 0, dir[0]), r.range(-0.3, 0.3));
+      // T2b: folhas AO LONGO do arco (base no galho), pendendo para os lados;
+      // antes um tufo solto cobria a crista longe do galho.
+      const inicioArco = folhas.vertices.length;
+      for (let j = 0; j < 12; j++) {
+        const base = aoLongo(arco, 0.12 + 0.88 * j / 11);
+        for (const sinal of [-1, 1]) {
+          const ang = giro + sinal * r.range(0.8, 1.6), tam = r.range(0.26, 0.36);
+          const dest = add(base, V(Math.cos(ang) * tam * 0.5, -tam * 0.8, Math.sin(ang) * tam * 0.5));
+          folhas.folha(base, dest, tam * 0.16, light(verde, r.range(0, 0.1)), 0.02);
+        }
+      }
+      proxy(sombra, folhas, inicioArco);
+      // Cortina: raminhos que nascem NO arco (antes na corda entre dois pontos
+      // dele, com um desvio de lado: soltos do galho) e caem quase retos até
+      // perto do chão, com o raminho visível e as folhas presas nele. Cada
+      // cortina grava o pêndulo (`p`) que o jogo balança com a brisa.
+      for (let c = 0; c < 5; c++) {
+        const origem = aoLongo(arco, 0.3 + c * 0.175);
         const queda = Math.max(1.2, origem[1] * r.range(0.6, 0.78));
-        const pe = add(origem, lado);
+        const fundo = add(origem, add(mul(dir, r.range(0.1, 0.25)), V(0, -queda)));
+        folhas.pendulo = { topo: origem[1], comprimento: queda, fase: (nCortinas++ * 2.399) % TAU };
         const inicioFolhas = folhas.vertices.length;
-        for (let j = 1; j <= 7; j++) {
-          const t = j / 7;
-          const p2 = add(add(pe, mul(dir, 0.22 * t)), V(0, -queda * t));
-          const tam = r.range(0.34, 0.48) * (1 - 0.3 * t);
+        folhas.fita(origem, fundo, 0.012, raminho, dir);
+        for (let j = 1; j <= 10; j++) {
+          const t = (j - 0.4) / 10;
+          const p2 = lerp(origem, fundo, t);
+          const tam = r.range(0.26, 0.36) * (1 - 0.3 * t);
           for (const sinal of [-1, 1]) {
             const ang = giro + sinal * r.range(0.9, 1.9);
             const dest = add(p2, V(Math.cos(ang) * tam * 0.4, -tam, Math.sin(ang) * tam * 0.4));
-            folhas.folha(p2, dest, tam * 0.22, light(verde, r.range(0, 0.14) + 0.06 * t), 0.02);
+            folhas.folha(p2, dest, tam * 0.16, light(verde, r.range(0, 0.14) + 0.06 * t), 0.02);
           }
         }
+        folhas.pendulo = null;
         proxy(sombra, folhas, inicioFolhas);
       }
     }
+    // Coroa: folhas na metade de cima da pernada (antes um tufo solto acima dela).
+    const inicioCoroa = folhas.vertices.length;
+    for (let j = 0; j < 8; j++) {
+      const base = lerp(topoFuste, fim, 0.45 + 0.55 * j / 7);
+      for (const sinal of [-1, 1]) {
+        const ang = a + sinal * r.range(0.7, 1.7), tam = r.range(0.28, 0.38);
+        const dest = add(base, V(Math.cos(ang) * tam * 0.7, tam * 0.35, Math.sin(ang) * tam * 0.7));
+        folhas.folha(base, dest, tam * 0.16, light(verde, r.range(0.02, 0.12)), 0.02);
+      }
+    }
+    proxy(sombra, folhas, inicioCoroa);
   }
-  // Coroa: um tufo no alto, entre as pernadas, para a copa não ficar oca.
-  massa(folhas, sombra, r, add(topoFuste, V(0, altura * 0.36)), r.range(0.8, 1.0), 18, 0.32, 0.44, verde, 0.45, 0.8);
-  return result(parts);
+  // O esqueleto (eixos de galho e raminho) não vai ao asset: serve aos testes.
+  return { ...result(parts), esqueleto: { lenho: lenho.segmentos, raminhos: folhas.segmentos } };
 }
 
 export function samambaia(seed) {

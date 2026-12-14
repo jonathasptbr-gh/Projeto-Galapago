@@ -257,7 +257,7 @@ export interface ArvoreComFruto {
   giro: number;
   /** Escala da instância (largura, altura, largura). */
   escala: readonly [number, number, number];
-  /** `[dx, dz, ângulo, comprimento]` da árvore curvada da beira (L5), ou nada. */
+  /** `[dx, dz, ângulo, −encaixe]` da copa da árvore curvada da beira (L5/T2b: só translada), ou nada. */
   curva?: readonly [number, number, number, number];
 }
 

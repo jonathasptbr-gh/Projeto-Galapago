@@ -371,7 +371,8 @@ describe('flora detalhada — cena three sem WebGL', () => {
         const tipo = inst.userData.tipo as string;
         tipos.add(tipo);
         // Rochas e troncos caídos também compartilham a CASCA (incluindo o cone).
-        const esperado = tipo === 'copa' ? sistema.materiais.copa
+        const esperado = tipo === 'copa' && inst.name.startsWith('flora:Folhas_Salgueiro_') ? sistema.materiais.copaSalgueiro
+          : tipo === 'copa' ? sistema.materiais.copa
           : tipo === 'samambaia' ? sistema.materiais.samambaia
           : tipo === 'sub_bosque' ? sistema.materiais.subBosque
           : tipo === 'beira' ? sistema.materiais.taboa
@@ -447,6 +448,17 @@ describe('flora detalhada — cena three sem WebGL', () => {
         expect(shader.vertexShader).toContain('objectNormal = curvarNormal(objectNormal, position, aCurva);');
       }
       expect(casca.vertexShader).not.toContain('aCurva');
+      // T2b: a copa do salgueiro é a copa comum mais o pêndulo, que entra
+      // depois do balanço rígido e usa os mesmos uniformes do vento.
+      expect(sistema.materiais.copaSalgueiro.customProgramCacheKey()).toBe('leaf-0.3-9-r|folhagem-r|copa-esferica|oclusao-folha|curva-arvore|pendulo');
+      const salgueiro = compilar(sistema.materiais.copaSalgueiro);
+      expect(salgueiro.vertexShader).toContain('attribute vec3 aPendulo;');
+      expect(salgueiro.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');
+      expect(salgueiro.vertexShader.indexOf('transformed.xz += dirCopa * windSway;')).toBeLessThan(
+        salgueiro.vertexShader.indexOf('transformed.xz += dirCopa * pendX;'),
+      );
+      expect(salgueiro.uniforms.uVentoForca).toBe(wind.force);
+      expect(copa.vertexShader).not.toContain('aPendulo');
       const sombra = { uniforms: {}, vertexShader: THREE.ShaderLib.depth.vertexShader, fragmentShader: THREE.ShaderLib.depth.fragmentShader };
       sistema.materiais.sombraArvore.onBeforeCompile(sombra as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
       expect(sombra.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');

@@ -30,11 +30,11 @@ import { baseNaPegada } from './mapa/altura_jogo';
 import type { MapaGerado } from './mapa/janela';
 import type { ArvoreMapa, VegetacaoMapa } from './mapa/vegetacao';
 import { ESPECIES_F1, type EspecieF1 } from './mapa/flora_f1';
-import { CURVA_FATOR, CURVA_NA_COPA, direcaoLocal } from './curva_arvore';
+import { CURVA_FATOR, direcaoLocal } from './curva_arvore';
 import { idadeDoBosque } from './mapa/porte';
 import { COMPRIMENTO_CAIDO } from './caidos_malha';
 import { pontosDoFruto } from './frutos';
-import { ENTERRA_PE, peDaMalha } from './tronco_grosso';
+import { ENTERRA_PE, encaixeDaMalha, peDaMalha } from './tronco_grosso';
 
 /**
  * O que o plano lê do asset: os nomes das malhas e os triângulos de cada uma
@@ -59,11 +59,13 @@ export interface MalhaPlano {
   /** B20: altura do pé e raio da raiz no chão (`sim/tronco_grosso.peDaMalha`), nos troncos. */
   peY?: number;
   peR?: number;
+  /** T2b: altura do encaixe da copa (`sim/tronco_grosso.encaixeDaMalha`), nos troncos. */
+  encY?: number;
 }
 
 /** Resumo do asset para o Worker: nome → triângulos, faixa de altura e pé do tronco. */
 export interface ResumoFlora {
-  meshes: Record<string, { tri: number; y0?: number; y1?: number; peY?: number; peR?: number }>;
+  meshes: Record<string, { tri: number; y0?: number; y1?: number; peY?: number; peR?: number; encY?: number }>;
   ancoras?: Record<string, readonly (readonly number[])[]>;
 }
 
@@ -77,6 +79,7 @@ export function resumoDaFlora(asset: AssetPlanoFlora): ResumoFlora {
       tri: m.tri ?? (m.c ? m.c.length / 3 : 0),
       ...(faixa ? { y0: faixa[0], y1: faixa[1] } : {}),
       ...(pe ? { peY: pe.altura, peR: pe.raio } : {}),
+      ...(pe && encaixeDoTronco(m) !== null ? { encY: encaixeDoTronco(m)! } : {}),
     };
   }
   return { meshes, ...(asset.ancoras ? { ancoras: { ...asset.ancoras } } : {}) };
@@ -94,6 +97,20 @@ export function peDoTronco(m: MalhaPlano | undefined): { altura: number; raio: n
   const pe = peDaMalha(v);
   pesMedidos.set(m, pe);
   return pe;
+}
+
+const encaixesMedidos = new WeakMap<object, number>();
+/** T2b: o encaixe da copa no tronco (do resumo, ou medido nos vértices uma vez). */
+export function encaixeDoTronco(m: MalhaPlano | undefined): number | null {
+  if (!m) return null;
+  if (m.encY !== undefined) return m.encY;
+  const v = m.v;
+  if (!v || v.length < 9) return null;
+  const memo = encaixesMedidos.get(m);
+  if (memo !== undefined) return memo;
+  const e = encaixeDaMalha(v);
+  encaixesMedidos.set(m, e);
+  return e;
 }
 
 const faixasMedidas = new WeakMap<object, [number, number] | null>();
@@ -150,8 +167,9 @@ export interface ItemFlora {
   inclina?: [number, number, number];
   /**
    * L5 (B10): a árvore da beira não tomba rígida, se CURVA para a água —
-   * `[dx, dz, ângulo, comprimento]` no espaço da malha (`sim/curva_arvore`),
-   * aplicado no shader. Ausente = reta.
+   * `[dx, dz, ângulo, encaixe]` no espaço da malha (`sim/curva_arvore`),
+   * aplicado no shader. T2b: na copa o encaixe vem negativo (ela só
+   * translada, de pé). Ausente = reta.
    */
   curva?: [number, number, number, number];
 }
@@ -427,16 +445,19 @@ export function planejarFlora(
     // R6: a árvore rente à água pende para ela (`sim/mapa/beira_mata`); na
     // frente dela, se a beira é parede, as raízes do R2 pendem do barranco.
     const inc = beiraDeMata ? inclinacaoDaArvore(bordaEm, a.x, a.z) : null;
-    // L5: a inclinação vira CURVA do tronco (`sim/curva_arvore`), até a parte
-    // baixa da copa; a matriz fica a da árvore de pé.
+    // L5/T2b: a inclinação vira CURVA do tronco (`sim/curva_arvore`), que
+    // volta à vertical no encaixe — o maior entre o fim do fuste e a base da
+    // copa; a copa só translada (fica de pé). A matriz é a da árvore de pé.
     let curva: [number, number, number, number] | undefined;
+    let curvaCopa: [number, number, number, number] | undefined;
     if (inc) {
       const [lx, lz] = direcaoLocal(inc.dx, inc.dz, a.giro);
       const copaY = faixaYDaMalha(asset.meshes[par.copa]);
       const troncoY = faixaYDaMalha(asset.meshes[par.tronco]);
-      const topo = troncoY ? troncoY[1] : 6;
-      const comprimento = copaY ? copaY[0] + CURVA_NA_COPA * (copaY[1] - copaY[0]) : 0.6 * topo;
-      curva = [lx, lz, inc.angulo * CURVA_FATOR, comprimento];
+      const fuste = encaixeDoTronco(asset.meshes[par.tronco]) ?? (troncoY ? 0.5 * troncoY[1] : 3);
+      const encaixe = Math.max(copaY ? copaY[0] : 0, fuste, 0.1);
+      curva = [lx, lz, inc.angulo * CURVA_FATOR, encaixe];
+      curvaCopa = [lx, lz, inc.angulo * CURVA_FATOR, -encaixe];
     }
     if (inc && chao && raizes.length) {
       const giroRaiz = Math.atan2(inc.dx, inc.dz);
@@ -482,7 +503,7 @@ export function planejarFlora(
       cor,
       sombra: true,
       arvore: i,
-      ...(curva ? { curva } : {}),
+      ...(curvaCopa ? { curva: curvaCopa } : {}),
     });
     const ancoras = asset.ancoras?.[par.copa.replace(/^Folhas_/, '')];
     if (ancoras) {
@@ -490,7 +511,7 @@ export function planejarFlora(
       const chaoFruto = chao ?? (() => y);
       // Só a árvore da beira (a que pende) alcança a água com o fruto que cai.
       const aguaFruto = inc ? (x: number, z: number) => bordaEm(x, z).borda > 0 : null;
-      pontosDoFruto({ especie, ancoras, x: a.x, y, z: a.z, giro: a.giro, escala, ...(curva ? { curva } : {}) }, chaoFruto, aguaFruto, frutos);
+      pontosDoFruto({ especie, ancoras, x: a.x, y, z: a.z, giro: a.giro, escala, ...(curvaCopa ? { curva: curvaCopa } : {}) }, chaoFruto, aguaFruto, frutos);
     }
     usadas.add(par.tronco);
     usadas.add(par.copa);

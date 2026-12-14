@@ -1,0 +1,45 @@
+/**
+ * PÊNDULO DAS CORTINAS DO SALGUEIRO NO SHADER (T2b) — a conta pura mora em
+ * `sim/pendulo`. O material da copa do salgueiro é o da copa comum
+ * (`makeLeafMaterial` rígido, folhagem, esférica, oclusão, curva) com este
+ * patch por cima: as cortinas balançam a mais, cada vértice pela queda dele
+ * abaixo do galho (atributo `aPendulo`). Nenhuma chamada de desenho a mais: o
+ * salgueiro já era um `InstancedMesh` próprio; é só um programa a mais.
+ */
+import * as THREE from 'three';
+import { GLSL_PENDULO_CORPO, GLSL_PENDULO_TOPO } from './sim/pendulo';
+import type { WindUniforms } from './world';
+
+/** A linha do balanço rígido da copa (`world.makeLeafMaterial`), depois da qual o pêndulo entra. */
+export const ANCORA_COPA = 'transformed.xz += dirCopa * windSway;';
+
+export function aplicarPendulo(mat: THREE.Material, wind: WindUniforms): void {
+  const anterior = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    anterior?.call(mat, shader, renderer);
+    shader.uniforms.uVentoTime = wind.time;
+    shader.uniforms.uVentoDir = wind.dir;
+    shader.uniforms.uVentoForca = wind.force;
+    if (!shader.vertexShader.includes(ANCORA_COPA)) throw new Error('pêndulo: o material não é a copa rígida');
+    shader.vertexShader = GLSL_PENDULO_TOPO + shader.vertexShader.replace(ANCORA_COPA, `${ANCORA_COPA}${GLSL_PENDULO_CORPO}`);
+  };
+  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
+  mat.customProgramCacheKey = () => `${chaveAnterior}|pendulo`;
+}
+
+/**
+ * O `p` da malha (queda, comprimento, fase por vértice) como atributo, na
+ * mesma troca de vértices que o `makeGeometry` faz (o 2.º e o 3.º de cada
+ * triângulo, do horário do Godot ao anti-horário do three).
+ */
+export function atributoPendulo(p: ArrayLike<number>): THREE.BufferAttribute {
+  const a = Float32Array.from(p);
+  for (let t = 0; t + 8 < a.length; t += 9) {
+    for (let k = 0; k < 3; k++) {
+      const x = a[t + 3 + k];
+      a[t + 3 + k] = a[t + 6 + k];
+      a[t + 6 + k] = x;
+    }
+  }
+  return new THREE.BufferAttribute(a, 3);
+}

@@ -111,3 +111,27 @@ export function peDaMalha(v: ArrayLike<number>): { altura: number; raio: number 
   }
   return { altura: PE_SEM_RAIZ, raio };
 }
+
+/**
+ * ENCAIXE DA COPA (T2b) — onde o fuste termina e os galhos abrem: a primeira
+ * altura acima do pé em que o maior raio do corte horizontal passa de
+ * `ENCAIXE_ABRE` × o raio mais estreito do fuste abaixo dela. A árvore da
+ * beira curva só até aqui (ou até a base da copa, o que for mais alto:
+ * `sim/flora_plano`); acima, tronco e copa ficam de pé. Sem abertura, o topo.
+ */
+export const ENCAIXE_ABRE = 1.4;
+
+export function encaixeDaMalha(v: ArrayLike<number>): number {
+  let y1 = -Infinity;
+  for (let i = 1; i < v.length; i += 3) y1 = Math.max(y1, v[i]);
+  if (!Number.isFinite(y1)) return 0;
+  const pe = peDaMalha(v).altura;
+  let estreito = Infinity;
+  for (let y = pe; y <= y1; y += 0.05) {
+    const r = raioNoCorte(v, y);
+    if (!(r > 0)) continue;
+    if (r > ENCAIXE_ABRE * estreito) return y;
+    estreito = Math.min(estreito, r);
+  }
+  return y1;
+}

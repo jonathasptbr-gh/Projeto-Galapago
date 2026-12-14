@@ -46,6 +46,7 @@ import { malhasDeRaiz } from './sim/raiz_malha';
 import { malhasDaBeira } from './sim/beira_malha';
 import { malhasDeCaidos } from './sim/caidos_malha';
 import { GLSL_CURVA } from './sim/curva_arvore';
+import { aplicarPendulo, atributoPendulo } from './pendulo_view';
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
 import { criarCamadaFruto, criarMaterialFruto } from './frutos_view';
 import { ancorasDoAsset } from './sim/frutos';
@@ -71,6 +72,8 @@ export interface MalhaFlora {
   tri?: number;
   /** Normais por vértice (só as malhas geradas no jogo, ex. `sim/caidos_malha`). */
   n?: number[];
+  /** T2b: pêndulo por vértice (queda, comprimento, fase) das cortinas do salgueiro. */
+  p?: number[];
 }
 
 export interface FloraAsset {
@@ -254,6 +257,8 @@ export interface MateriaisFlora {
   /** L5: a profundidade (sombra) do tronco e da copa, com a mesma curva. */
   sombraArvore: THREE.MeshDepthMaterial;
   copa: THREE.MeshLambertMaterial;
+  /** T2b: a copa do salgueiro — a copa comum com o pêndulo das cortinas (`pendulo_view`). */
+  copaSalgueiro: THREE.MeshLambertMaterial;
   /** L13: a planta do sub-bosque (vento por porte e passagem, `flora_vento`). */
   subBosque: THREE.MeshLambertMaterial;
   /** L13: a samambaia e a taboa, cada uma com o seu porte e a sua medida. */
@@ -355,6 +360,13 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarOclusao(copa, opcoes.oclusao, 'folha');
   aplicarCurva(copa);
 
+  const copaSalgueiro = makeLeafMaterial(opcoes.wind, 0.3, 9, true);
+  aplicarFolhagem(copaSalgueiro, opcoes.folhagem, true);
+  aplicarCopaEsferica(copaSalgueiro, copaEsferica);
+  aplicarOclusao(copaSalgueiro, opcoes.oclusao, 'folha');
+  aplicarCurva(copaSalgueiro);
+  aplicarPendulo(copaSalgueiro, opcoes.wind);
+
   // L13 (B24): samambaia, planta do sub-bosque e taboa, cada uma com o seu
   // material (vento por porte e passagem); as árvores não passam por aqui.
   const passagem = opcoes.passagem ?? criarUniformesPassagem();
@@ -364,7 +376,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   for (const mat of [subBosque, samambaia, taboa]) aplicarFolhagem(mat, opcoes.folhagem, false);
 
   const sombraArvore = criarSombraCurva();
-  if (!previewF1) return { casca, cascaArvore, copa, subBosque, samambaia, taboa, copaEsferica, sombraArvore };
+  if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, copaEsferica, sombraArvore };
   const copaPerene = makeLeafMaterial(opcoes.wind, 0.3, 9, true);
   aplicarFolhagem(copaPerene, {
     ...opcoes.folhagem,
@@ -374,7 +386,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarCopaEsferica(copaPerene, copaEsferica);
   aplicarOclusao(copaPerene, opcoes.oclusao, 'folha');
   aplicarCurva(copaPerene);
-  return { casca, cascaArvore, copa, subBosque, samambaia, taboa, copaPerene, copaEsferica, sombraArvore };
+  return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, copaPerene, copaEsferica, sombraArvore };
 }
 
 /**
@@ -406,6 +418,7 @@ function criarSombraCurva(): THREE.MeshDepthMaterial {
 
 function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = ''): THREE.MeshLambertMaterial {
   if (tipo === 'copa' && nome.startsWith('Folhas_Conifera_') && materiais.copaPerene) return materiais.copaPerene;
+  if (tipo === 'copa' && nome.startsWith('Folhas_Salgueiro_')) return materiais.copaSalgueiro;
   if (tipo === 'copa') return materiais.copa;
   if (tipo === 'tronco') return materiais.cascaArvore;
   if (tipo === 'samambaia') return materiais.samambaia;
@@ -442,6 +455,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       tri: malha.tri ?? malha.c.length / 3,
     };
     const geo = makeGeometry(data);
+    if (malha.p) geo.setAttribute('aPendulo', atributoPendulo(malha.p));
     geo.name = nome;
     geo.computeBoundingSphere();
     geometrias.set(nome, geo);
@@ -459,6 +473,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     position: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
     color: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
     normal: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+    /** T2b: o pêndulo das cortinas (só o salgueiro). */
+    pendulo?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
     esfera: THREE.Sphere;
   }
   const antigos = new Map<string, AtributosMalha>();
@@ -470,6 +486,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       position: geo.getAttribute('position'),
       color: geo.getAttribute('color'),
       normal: geo.getAttribute('normal'),
+      ...(geo.getAttribute('aPendulo') ? { pendulo: geo.getAttribute('aPendulo') } : {}),
       esfera: geo.boundingSphere!.clone(),
     };
   }
@@ -478,9 +495,12 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     const pronto = novos.get(nome);
     if (pronto !== undefined) return pronto;
     const malha = malhasEstilo[nome];
-    const feito = malha
-      ? atributosDe(makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 }))
-      : null;
+    let feito: AtributosMalha | null = null;
+    if (malha) {
+      const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
+      if (malha.p) geo.setAttribute('aPendulo', atributoPendulo(malha.p));
+      feito = atributosDe(geo);
+    }
     novos.set(nome, feito);
     return feito;
   }
@@ -493,6 +513,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     geo.setAttribute('position', alvo.position);
     geo.setAttribute('color', alvo.color);
     geo.setAttribute('normal', alvo.normal);
+    if (alvo.pendulo) geo.setAttribute('aPendulo', alvo.pendulo);
+    else geo.deleteAttribute('aPendulo');
     // Esfera que cobre as duas versões: as instâncias já montadas guardam a
     // esfera da geometria e não podem ser cortadas da tela na troca.
     const esfera = antigo.esfera.clone();
@@ -508,11 +530,12 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
    * buffer novo de vértice: só o vec4 por árvore.
    */
   const envoltas = new Map<string, Set<THREE.BufferGeometry>>();
-  const ATRIBUTOS_ENVOLTA = ['position', 'color', 'normal'] as const;
+  const ATRIBUTOS_ENVOLTA = ['position', 'color', 'normal', 'aPendulo'] as const;
   function vestirEnvolta(geo: THREE.BufferGeometry, e: THREE.BufferGeometry): void {
     for (const nome of ATRIBUTOS_ENVOLTA) {
       const a = geo.getAttribute(nome);
       if (a) e.setAttribute(nome, a);
+      else e.deleteAttribute(nome);
     }
     const esfera = geo.boundingSphere!.clone();
     // A árvore curvada sai da esfera da reta (o topo anda até ~0,6 da altura).

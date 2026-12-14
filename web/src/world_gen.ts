@@ -557,11 +557,12 @@ export function construirMata(
         s[1] * alturaArvore * esc,
         s[2] * larguraArvore * esc,
       )
-        .applyQuaternion(qYaw)
-        .applyQuaternion(qTilt);
+        .applyQuaternion(qYaw);
+      // T2b: a copa encaixa no topo do tronco inclinado, mas fica de pé
+      // (alinhada à gravidade); só o tronco inclina.
       copas.push({
         pos: new THREE.Vector3(topoX + off.x, topoY + off.y, topoZ + off.z),
-        quat: new THREE.Quaternion().copy(qTilt).multiply(qYaw),
+        quat: qYaw.clone(),
         escala: new THREE.Vector3(
           s[3] * larguraArvore * esc,
           s[4] * alturaArvore * esc,
