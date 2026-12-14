@@ -53,6 +53,19 @@ desenha chuva, neve e folhas; **partículas estão sempre ligadas** no jogo,
 sem botão de modo. A classe interna de autoqualidade permanece no módulo,
 mas o modo da partida é `ligado`.
 
+### Painel de calibração (`?calib=1`, item 5)
+
+Para calibrar no aparelho: `?calib=1` no link (ou `galapago-calib` = `1` no
+`localStorage`) abre, embaixo à direita, o painel
+[`calibracao_view.ts`](../../web/src/calibracao_view.ts) com o texto de
+[`sim/calibracao.ts`](../../web/src/sim/calibracao.ts): dia, estação,
+semana, hora, sol, lua, nascer/pôr, noite em minutos reais, clima (plano ou
+forçado), temperatura, canais (nuvem, chuva, neve, vento, névoa) e o chão
+sob o animal (neve, úmido, lama) e a neve na copa. Botões: **+1 h**,
+**+6 h**, **+1 dia**, **+1 semana**, **estação ▸** (mesmo dia e hora na
+próxima) e **clima ▸** (o clima forçado sem mexer no relógio, ao contrário
+do botão CLIMA das opções). Tocar no título recolhe. Atualiza a cada ~0,4 s.
+
 ### Pingos de chuva (A7e)
 
 Pedido do operador (2026-12-13): a chuva e sobretudo a tempestade eram ralas
