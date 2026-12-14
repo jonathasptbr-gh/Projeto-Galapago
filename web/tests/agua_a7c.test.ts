@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import superficieJson from '../src/data/superficie.json';
+import calendarioJson from '../src/data/calendario.json';
+/** Segundos de jogo por segundo real (item 5: dia de ~6,4 min ⇒ ~224). */
+const S_JOGO = 86400 / calendarioJson.escala.segundos_reais_por_dia;
 import { Agua, ESCOA_MIN, PASSOS_GOTA } from '../src/sim/agua';
 import { CICLO_CHUVA, VAZAO_CHUVA, pulsoChuva } from '../src/sim/chuva_agua';
 
@@ -117,7 +120,7 @@ describe('A7c — faixa nova da troca de janela não nasce seca', () => {
     const cfg = superficieJson as unknown as SuperficieConfig;
     const mapa = { largura: 10, altura: 10, celulas: Array.from({ length: 10 }, () => ','.repeat(10)) };
     const a = new Superficie(cfg, mapa);
-    a.passo(20 * 60, CHUVA, 0);
+    a.passo(20 * S_JOGO, CHUVA, 0);
     const g = a.amostrar(X0 + 1.5, Z0 + 1.5).umidade;
     expect(g).toBeGreaterThan(0.3);
     const b = new Superficie({ ...cfg, origem: { x0: X0 + 4, z0: Z0 } }, mapa);
@@ -133,12 +136,12 @@ describe('A7c — faixa nova da troca de janela não nasce seca', () => {
 });
 
 describe('A7c — chão molhado antes da poça', () => {
-  it('a umidade do chão sobe 2,0 por hora de chuva cheia: escurece em ~20 s de chuva comum', () => {
-    expect(superficieJson.umidade.chuva_hora).toBe(2.0);
+  it('a umidade do chão sobe 0,5 por hora de jogo de chuva cheia: escurece em ~20 s reais de chuva comum', () => {
+    expect(superficieJson.umidade.chuva_hora).toBe(0.5);
     const s = new Superficie(superficieJson as unknown as SuperficieConfig,
       { largura: 4, altura: 4, celulas: Array.from({ length: 4 }, () => ','.repeat(4)) });
-    // 20 s reais = 20 min de jogo; o chão escurece de 0,02 a 0,35 de G (chao_view).
-    s.passo(20 * 60, CHUVA, 0);
+    // 22 s reais ≈ 82 min de jogo; o chão escurece de 0,02 a 0,35 de G (chao_view).
+    s.passo(22 * S_JOGO, CHUVA, 0);
     expect(s.amostrar(X0 + 1.5, Z0 + 1.5).umidade).toBeGreaterThan(0.35);
     // A poça de chuva comum, no plano, só passa da linha d'água (6 mm) bem depois.
     const g = new Agua(4, 4);

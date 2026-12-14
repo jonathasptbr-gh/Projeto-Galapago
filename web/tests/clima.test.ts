@@ -19,24 +19,25 @@ function amostra(clima: Clima, dia: number, hora: number): EstadoClima {
 }
 
 describe('plano do dia', () => {
-  it('cobre 24 h em 3 a 5 segmentos de 4 a 9 h', () => {
+  it('item 5: cobre 24 h em 1 ou 2 segmentos de 10 a 24 h (~2,7 a 6,4 min reais cada)', () => {
     const clima = new Clima(cfg);
     let soma = 0;
     for (let dia = 0; dia < 200; dia++) {
       const plano = clima.plano(dia, dia % 4);
-      expect(plano.segmentos.length).toBeGreaterThanOrEqual(3);
-      expect(plano.segmentos.length).toBeLessThanOrEqual(5);
+      expect(plano.segmentos.length).toBeGreaterThanOrEqual(1);
+      expect(plano.segmentos.length).toBeLessThanOrEqual(2);
       let inicio = 0;
       for (const s of plano.segmentos) {
         expect(s.inicio).toBeCloseTo(inicio, 9);
-        expect(s.duracao).toBeGreaterThanOrEqual(4 - 1e-9);
-        expect(s.duracao).toBeLessThanOrEqual(9 + 1e-9);
+        expect(s.duracao).toBeGreaterThanOrEqual(10 - 1e-9);
+        expect(s.duracao).toBeLessThanOrEqual(24 + 1e-9);
         inicio += s.duracao;
       }
       expect(inicio).toBeCloseTo(24, 9);
       soma += plano.segmentos.length;
     }
-    expect(soma / 200).toBeGreaterThan(3.5);
+    expect(soma / 200).toBeGreaterThan(1.3);
+    expect(soma / 200).toBeLessThan(1.7);
   });
 
   it('é determinístico: o mesmo dia e a mesma estação dão o mesmo plano', () => {
@@ -189,7 +190,8 @@ describe('clima forçado (botão das opções)', () => {
     expect(e.tipo).toBe('tempestade');
     expect(e.nuvens).toBeGreaterThan(0.85);
     expect(e.precipitacao).toBeGreaterThan(0.8);
-    expect(e.vento).toBeGreaterThan(2);
+    // 2,2 do estado, menos o ruído lento (±15%).
+    expect(e.vento).toBeGreaterThan(2.2 * 0.85 - 1e-9);
   });
 
   it('forçar não mexe no plano do dia, e o AUTO volta ao plano', () => {

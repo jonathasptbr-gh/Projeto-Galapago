@@ -8,10 +8,16 @@
  * Fonte única dos números: `dados/calendario.json`. O número que manda é
  * `segundos_reais_por_dia` — todo o resto do calendário sai dele:
  *
- * | ritmo | dia    | mês (28 dias) | ano (4 meses) |
- * |-------|--------|---------------|---------------|
- * | 1×    | 24 min | 11 h 12 min   | 44 h 48 min   |
- * | 1000× | 1,44 s | 40 s          | 2 min 41 s    |
+ * | ritmo | dia     | semana (7 dias) | mês (28 dias) | ano (4 meses) |
+ * |-------|---------|-----------------|---------------|---------------|
+ * | 1×    | 6,4 min | 45 min          | ~3 h          | ~12 h         |
+ * | 1000× | 0,39 s  | 2,7 s           | 10,8 s        | 43 s          |
+ *
+ * Calendário do item 5 (design de 2026-12-14; era dia de 24 min): ano de
+ * ~12 h reais, 4 meses = 4 estações de 28 dias, cada mês uma lunação e cada
+ * semana de 7 dias um quarto de lua (`semana` 0 nova, 1 crescente, 2 cheia,
+ * 3 minguante). A noite guarda a proporção de antes (10–14 h de 24), então
+ * dura ~2,7 min no verão e ~3,8 min no inverno.
  *
  * O acelerador (`velocidade`) multiplica SÓ a passagem do tempo: o calendário
  * (mês de 28 dias, quatro estações, a lua) não muda com ele.
@@ -41,6 +47,7 @@ export interface EscalaConfig {
   segundos_reais_por_dia?: number;
   dias_por_mes?: number;
   meses_por_ano?: number;
+  dias_por_semana?: number;
 }
 
 export interface SolConfig {
@@ -77,6 +84,11 @@ export interface EstadoTempo {
   diasDaEstacao: number;
   /** Dias do ano (mês × meses): o clima usa para achar a estação do dia anterior. */
   diasPorAno: number;
+  /** Semana do mês (0–3 com mês de 28 e semana de 7): um quarto de lua. */
+  semana: number;
+  /** Dia da semana (0 a diasPorSemana − 1). */
+  diaDaSemana: number;
+  diasPorSemana: number;
   /** 0–24, com fração. */
   hora: number;
   /** Fração do dia com sol (0–1): 0,5 = 12 h, 0,583 = 14 h. */
@@ -104,6 +116,7 @@ interface Norm {
   sPorDia: number;
   diasMes: number;
   mesesAno: number;
+  diasSemana: number;
   estacoes: { nome: string; temperatura: number }[];
   lat: number;
   declMax: number;
@@ -141,9 +154,10 @@ function normalizar(cfg: CalendarioConfig): Norm {
         }))
       : ESTACOES_PADRAO.map((e) => ({ ...e }));
   return {
-    sPorDia: positivo(escala.segundos_reais_por_dia, 1440),
+    sPorDia: positivo(escala.segundos_reais_por_dia, 386),
     diasMes: Math.max(1, Math.round(positivo(escala.dias_por_mes, 28))),
     mesesAno: Math.max(1, Math.round(positivo(escala.meses_por_ano, 4))),
+    diasSemana: Math.max(1, Math.round(positivo(escala.dias_por_semana, 7))),
     estacoes,
     lat: num(sol.latitude_graus, -30),
     declMax: Math.abs(num(sol.declinacao_max_graus, 24.1)),
@@ -243,7 +257,7 @@ export class Tempo {
   /**
    * O acelerador muda SÓ quanto tempo de jogo passa por segundo real; o
    * calendário (mês, estações, lua) continua o mesmo. 1000× fecha o ano em
-   * ~2 min 41 s.
+   * ~43 s.
    */
   definirVelocidade(v: number): void {
     this._velocidade = Number.isFinite(v) ? Math.min(1000, Math.max(1, v)) : 1;
@@ -255,6 +269,10 @@ export class Tempo {
 
   get mesesPorAno(): number {
     return this.cfg.mesesAno;
+  }
+
+  get diasPorSemana(): number {
+    return this.cfg.diasSemana;
   }
 
   get diasPorAno(): number {
@@ -339,6 +357,9 @@ export class Tempo {
       diaDaEstacao,
       diasDaEstacao: this.diasPorMes,
       diasPorAno: diasAno,
+      semana: Math.floor(diaDaEstacao / this.cfg.diasSemana),
+      diaDaSemana: diaDaEstacao % this.cfg.diasSemana,
+      diasPorSemana: this.cfg.diasSemana,
       hora,
       luz,
       nascer,

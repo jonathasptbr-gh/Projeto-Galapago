@@ -2,9 +2,32 @@
 
 ## Calendário e clima
 
-[`tempo.ts`](../../web/src/sim/tempo.ts) mantém relógio, estação e fases da
-lua; os parâmetros em [`calendario.json`](../../dados/calendario.json)
-definem o dia de 24 minutos e ano com quatro estações de 28 dias.
+[`tempo.ts`](../../web/src/sim/tempo.ts) mantém relógio, estação, semana e
+fases da lua; os parâmetros em [`calendario.json`](../../dados/calendario.json)
+definem o calendário do item 5 (design de 2026-12-14; era dia de 24 min):
+
+| | dia | semana | mês = estação | ano |
+|---|---|---|---|---|
+| dias | 1 | 7 (um quarto de lua) | 28 (uma lunação) | 112 (4 meses) |
+| tempo real | ~6,4 min (`segundos_reais_por_dia` 386) | ~45 min | ~3 h | ~12 h |
+
+Cada estação começa na lua nova e tem a cheia no dia 14; a semana 0 é a da
+lua nova, a 1 a do quarto crescente, a 2 a da cheia e a 3 a do minguante. A
+noite guarda a proporção de antes (sai da declinação solar, 10 a 14 h de
+24): ~2,7 min no verão, ~3,2 nos equinócios e ~3,8 no inverno, sem degrau
+na virada do mês. Fenologia (flor, fruto, cogumelo, desfolha, serapilheira
+por estação) segue a fração do ano e encurtou junto; o HUD ainda mostra só
+hora, estação e fase da lua.
+
+**Taxas no dia curto.** O que é efeito em tempo real foi dividido por 4 (o
+dia encurtou ~3,73×), em horas ou segundos de jogo, para quase o mesmo ritmo
+real de antes: acúmulo e degelo da neve no chão e nas copas, chuva que molha
+o chão e a secagem, a aproximação da serapilheira, as meias-vidas da pisada
+e das pegadas na lama, a rampa e o ruído do clima. O plano do clima tem 1 ou
+2 segmentos de 10 a 24 h por dia (um estado dura ~2,7 a 6,4 min reais; eram
+3–5 de 4–9 h). Em segundos reais e intocados: brisas, rajadas, frentes de
+vento, água/poças/cheia (A7), folha molhada e fogo (a rebrota anda em dias
+de jogo, do calendário: o capim volta em 3 dias ≈ 19 min).
 [`clima.ts`](../../web/src/sim/clima.ts) escolhe estados e transições
 contínuas, governados por [`clima.json`](../../dados/clima.json). A opção
 **CLIMA: AUTO** permite forçar um estado para teste; não é um clima persistido.

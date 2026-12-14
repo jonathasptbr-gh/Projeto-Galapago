@@ -21,23 +21,28 @@ function diaEHora(dia: number, hora: number): number {
 }
 
 describe('calendário', () => {
-  it('normal: 1 h de jogo em 60 s reais, dia de 24 min, ano de 44 h 48 min', () => {
+  it('item 5: dia de ~6,4 min, semana de ~45 min, mês de ~3 h, ano de ~12 h reais', () => {
     const t = new Tempo(cfg);
-    expect(t.segundosReaisPorDia).toBe(1440);
-    expect(t.fator).toBe(60);
+    expect(t.segundosReaisPorDia).toBe(386);
+    expect(t.fator).toBeCloseTo(86400 / 386, 9);
     expect(t.diasPorMes).toBe(28);
+    expect(t.diasPorSemana).toBe(7);
     expect(t.diasPorAno).toBe(112);
+    expect(386 / 60).toBeCloseTo(6.4, 1);
+    expect((7 * 386) / 60).toBeCloseTo(45, 0);
+    expect((28 * 386) / 3600).toBeCloseTo(3, 1);
+    expect((112 * 386) / 3600).toBeCloseTo(12, 1);
 
-    t.avancar(60);
+    t.avancar(386 / 24);
     expect(t.estado().hora).toBeCloseTo(1, 6);
 
-    t.avancar(1440 - 60);
+    t.avancar(386 - 386 / 24);
     expect(t.estado().dia).toBe(1);
     expect(t.estado().hora).toBeCloseTo(0, 6);
 
     // Um ano inteiro em tempo real.
     const ano = new Tempo(cfg);
-    ano.avancar(112 * 1440);
+    ano.avancar(112 * 386);
     expect(ano.estado().ano).toBe(1);
     expect(ano.estado().diaNoAno).toBe(0);
   });
@@ -46,18 +51,18 @@ describe('calendário', () => {
     const t = new Tempo(cfg);
     t.definirVelocidade(1000);
     expect(t.velocidade).toBe(1000);
-    expect(t.fator).toBe(60);
+    expect(t.fator).toBeCloseTo(86400 / 386, 9);
     expect(t.diasPorMes).toBe(28);
     expect(t.diasPorAno).toBe(112);
 
-    // 1 s real a 1000× = 1000 min de jogo = 16 h 40 min.
-    t.avancar(1);
-    expect(t.estado().hora).toBeCloseTo((1000 / 60) % 24, 4);
+    // 0,1 s real a 1000× = 100 s reais de relógio = 100/386 de dia.
+    t.avancar(0.1);
+    expect(t.estado().hora).toBeCloseTo((24 * 100) / 386, 4);
 
-    // No teto, o ano inteiro fecha em menos de 5 min (2 min 41 s).
+    // No teto, o ano inteiro fecha em ~43 s.
     const ano = new Tempo(cfg);
     ano.definirVelocidade(1000);
-    ano.avancar(112 * 24 * 60 / 1000 + 1);
+    ano.avancar((112 * 386) / 1000 + 0.1);
     expect(ano.estado().ano).toBe(1);
   });
 
@@ -111,7 +116,8 @@ describe('calendário', () => {
     const padrao = new Tempo().estado();
     expect(padrao.luz).toBeCloseTo(0.5, 6);
     const torto = new Tempo({ escala: { segundos_reais_por_dia: 0, dias_por_mes: -5 } });
-    expect(torto.segundosReaisPorDia).toBe(1440);
+    expect(torto.segundosReaisPorDia).toBe(386);
+    expect(torto.diasPorSemana).toBe(7);
     expect(torto.diasPorMes).toBe(28);
   });
 });
@@ -307,5 +313,52 @@ describe('temperatura e utilidades', () => {
       expect(e.azimuteSol).toBeGreaterThanOrEqual(0);
       expect(e.azimuteSol).toBeLessThanOrEqual(360);
     }
+  });
+});
+
+describe('item 5 — calendário novo (semana, lunação, noite)', () => {
+  it('a semana tem 7 dias e é um quarto de lua: 4 por mês, nova/crescente/cheia/minguante', () => {
+    const nomes = ['lua nova', 'quarto crescente', 'lua cheia', 'quarto minguante'];
+    for (let s = 0; s < 4; s++) {
+      const e = noInstante(diaEHora(7 * s, 0)).estado();
+      expect(e.semana).toBe(s);
+      expect(e.diaDaSemana).toBe(0);
+      expect(e.faseLua).toBeCloseTo(s / 4, 9);
+      expect(e.nomeFaseLua).toBe(nomes[s]);
+    }
+    const fim = noInstante(diaEHora(27, 23)).estado();
+    expect(fim.semana).toBe(3);
+    expect(fim.diaDaSemana).toBe(6);
+    expect(fim.diasPorSemana).toBe(7);
+  });
+
+  it('cada estação é um mês e uma lunação: toda estação começa na lua nova e tem a cheia no dia 14', () => {
+    for (let est = 0; est < 4; est++) {
+      const t = new Tempo(cfg);
+      t.pularPara({ estacao: est, diaDaEstacao: 0, hora: 0 });
+      const inicio = t.estado();
+      expect(inicio.estacao).toBe(est);
+      expect(inicio.faseLua).toBeCloseTo(0, 9);
+      t.pularPara({ estacao: est, diaDaEstacao: 14, hora: 0 });
+      expect(t.estado().faseLua).toBeCloseTo(0.5, 9);
+      expect(t.estado().nomeFaseLua).toBe('lua cheia');
+    }
+    // Uma lunação dura ~3 h reais.
+    expect((28 * 386) / 3600).toBeCloseTo(3, 1);
+  });
+
+  it('a noite guarda a proporção do dia de 24 min: ~2,7 min no verão, ~3,2 nos equinócios, ~3,8 no inverno', () => {
+    const antigo = { ...cfg, escala: { ...cfg.escala, segundos_reais_por_dia: 1440 } } as CalendarioConfig;
+    const noiteMin = (e: { luz: number }): number => ((1 - e.luz) * 386) / 60;
+    for (const [dia, esperado] of [[28, 2.68], [0, 3.22], [56, 3.22], [84, 3.75]] as const) {
+      const novo = noInstante(diaEHora(dia, 0)).estado();
+      const velho = new Tempo(antigo, { segundos: diaEHora(dia, 0) }).estado();
+      expect(novo.luz).toBeCloseTo(velho.luz, 12);
+      expect(noiteMin(novo)).toBeCloseTo(esperado, 1);
+    }
+    // A noite varia sem degrau entre as estações (dia 27 → 28).
+    const a = noInstante(diaEHora(27, 23.9)).estado().luz;
+    const b = noInstante(diaEHora(28, 0.1)).estado().luz;
+    expect(Math.abs(a - b)).toBeLessThan(0.001);
   });
 });

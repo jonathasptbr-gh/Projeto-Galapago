@@ -1,13 +1,14 @@
 {
- "_leia": "Clima (plano de clima, fatia C2). O plano do dia nasce da semente do dia e dos pesos da estação; os canais são contínuos (0–1), o rótulo é só o que o HUD mostra. `vento` multiplica o campo de vento (1 = brisa de sempre). `temperatura` é o desvio somado à temperatura do relógio. Neva quando a temperatura cai abaixo de `neve.limiar_c`; a faixa é a transição neve↔chuva. `rampa_h` é quanto tempo o clima leva para trocar de estado (sem pop). `forcar` é a lista do botão de clima forçado (ferramenta de teste): cada opção aplica um ESTADO base e leva o relógio para a estação/hora em que aquele clima faz sentido; `frio_c` desloca a temperatura (a neve usa para continuar neve mesmo de dia).",
+ "_leia": "Clima (plano de clima, fatia C2). O plano do dia nasce da semente do dia e dos pesos da estação; os canais são contínuos (0–1), o rótulo é só o que o HUD mostra. `vento` multiplica o campo de vento (1 = brisa de sempre). `temperatura` é o desvio somado à temperatura do relógio. Neva quando a temperatura cai abaixo de `neve.limiar_c`; a faixa é a transição neve↔chuva. `rampa_h` é quanto tempo o clima leva para trocar de estado (sem pop). Item 5 (dia de ~6,4 min, era 24 min): 1 ou 2 segmentos por dia, de 10 a 24 h de jogo (um estado dura ~2,7 a 6,4 min reais; eram 3–5 de 4–9 h), rampa de 2,8 h (~45 s reais; eram 0,7 h, × 4 como as outras taxas) e `ruido_h` a escala do seno do ruído lento (ciclo ≈ 2,4 min reais). `forcar` é a lista do botão de clima forçado (ferramenta de teste): cada opção aplica um ESTADO base e leva o relógio para a estação/hora em que aquele clima faz sentido; `frio_c` desloca a temperatura (a neve usa para continuar neve mesmo de dia).",
  "plano": {
   "semente": 20261129,
-  "segmentos_min": 3,
-  "segmentos_max": 5,
-  "duracao_min_h": 4,
-  "duracao_max_h": 9,
-  "rampa_h": 0.7,
-  "ruido": 0.15
+  "segmentos_min": 1,
+  "segmentos_max": 2,
+  "duracao_min_h": 10,
+  "duracao_max_h": 24,
+  "rampa_h": 2.8,
+  "ruido": 0.15,
+  "ruido_h": 1.56
  },
  "neve": {"limiar_c": 1.5, "faixa_c": 3.0},
  "vento_campo": {"minimo": 0.35, "maximo": 2.6},

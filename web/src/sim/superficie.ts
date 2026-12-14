@@ -146,14 +146,18 @@ export const PADRAO: SuperficieConfig = {
   acumulo: {
     limiar_c: 1.5,
     faixa_c: 3,
-    taxa_hora: 0.5,
+    taxa_hora: 0.125,
     exposicao_copa: 0.35,
     exposicao_simbolo: { '~': 0, '#': 0.6, '.': 0.85 },
   },
-  degelo: { limiar_c: 3, taxa_hora: 0.12, umidade_por_unidade: 0.8 },
-  umidade: { chuva_hora: 2, secagem_meia_vida_h: 6, banhado: 0.8, banhado_entre: 0.35 },
-  serapilheira: { por_estacao: [0.25, 0.15, 1, 0.4], taxa_hora: 0.25, meia_vida_h: 720 },
-  pisada: { raio: 0.4, pegada: 0.4, neve_baixa: 0.14, umidade: 0.1, meia_vida_h: 18, meia_vida_sem_neve_h: 0.15 },
+  // Item 5 (dia de ~6,4 min, era 24 min): as taxas de efeito em tempo real
+  // (nevar, derreter, molhar, secar, pegada) foram divididas por 4 (o dia
+  // encurtou ~3,73×) — quase o mesmo ritmo em segundos reais de antes; a
+  // meia-vida da serapilheira segue o calendário (30 dias).
+  degelo: { limiar_c: 3, taxa_hora: 0.03, umidade_por_unidade: 0.8 },
+  umidade: { chuva_hora: 0.5, secagem_meia_vida_h: 24, banhado: 0.8, banhado_entre: 0.35 },
+  serapilheira: { por_estacao: [0.25, 0.15, 1, 0.4], taxa_hora: 0.0625, meia_vida_h: 720 },
+  pisada: { raio: 0.4, pegada: 0.4, neve_baixa: 0.14, umidade: 0.1, meia_vida_h: 72, meia_vida_sem_neve_h: 0.6 },
   velocidade: { ativo: true, neve_funda: 0.5, atraso: 0.35, trilha: 0.6, ganho_energia: 0.3, lama: 0.25 },
 };
 

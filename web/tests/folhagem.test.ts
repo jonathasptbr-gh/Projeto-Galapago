@@ -81,11 +81,11 @@ describe('folhagem (regra pura)', () => {
 
   it('a neve da copa só acumula no frio e satura em 1', () => {
     const frio = clima({ neve: 1, temperatura: -2 });
-    // A taxa é por SEGUNDO DE JOGO: 100 s de nevada cheia = 0,12 (a copa
-    // inteira leva ~14 min de jogo, como diz o `_leia` do JSON).
+    // A taxa é por SEGUNDO DE JOGO: 100 s de nevada cheia = 0,03 (a copa
+    // inteira leva ~56 min de jogo ≈ 15 s reais, como diz o `_leia` do JSON).
     let n = 0;
     for (let i = 0; i < 10; i++) n = passoNeveCopa(n, 10, frio, BASE);
-    expect(n).toBeCloseTo(0.12, 6);
+    expect(n).toBeCloseTo(0.03, 6);
 
     // Quente não acumula nada.
     let q = 0;
@@ -93,17 +93,17 @@ describe('folhagem (regra pura)', () => {
     expect(q).toBe(0);
 
     // Uma nevada longa satura em 1 (nunca passa).
-    expect(passoNeveCopa(0, 2000, frio, BASE)).toBe(1);
-    expect(passoNeveCopa(0.95, 2000, frio, BASE)).toBe(1);
+    expect(passoNeveCopa(0, 4000, frio, BASE)).toBe(1);
+    expect(passoNeveCopa(0.95, 4000, frio, BASE)).toBe(1);
   });
 
   it('o degelo começa acima de 3 °C e leva a neve a zero', () => {
     // 3,0 °C exatos: ainda não derrete.
     expect(passoNeveCopa(0.5, 10, clima({ temperatura: 3 }), BASE)).toBe(0.5);
-    // 4 °C: 0,00035 × (4 − 3) × 2 s = 0,0007; sem nevada, nada repõe.
-    expect(passoNeveCopa(0.5, 2, clima({ temperatura: 4 }), BASE)).toBeCloseTo(0.4993, 6);
-    // 5 °C por 2000 s derrete mais do que há: satura em 0.
-    expect(passoNeveCopa(0.5, 2000, clima({ temperatura: 5 }), BASE)).toBe(0);
+    // 4 °C: 0,0000875 × (4 − 3) × 2 s = 0,000175; sem nevada, nada repõe.
+    expect(passoNeveCopa(0.5, 2, clima({ temperatura: 4 }), BASE)).toBeCloseTo(0.499825, 6);
+    // 5 °C por 5000 s derrete mais do que há: satura em 0.
+    expect(passoNeveCopa(0.5, 5000, clima({ temperatura: 5 }), BASE)).toBe(0);
   });
 
   it('dt 0, negativo ou NaN não mexe em nada', () => {
@@ -282,7 +282,7 @@ describe('folhagem (patch de shader)', () => {
     expect(u.uMistura.value).toBe(outono.mistura);
     expect(u.uQueda.value).toBe(outono.queda);
     expect(u.uBrilho.value).toBe(outono.brilho);
-    expect(u.uNeveCopa.value).toBeCloseTo(0.3, 6); // 0,0012 × 1 × 250 s de jogo
+    expect(u.uNeveCopa.value).toBeCloseTo(0.075, 6); // 0,0003 × 1 × 250 s de jogo
     expect(u.uMolhado.value).toBeCloseTo(0.5, 6); // meia-vida de 1,5 s
     expect(u.uSolDir.value.toArray()).toEqual([0, -1, 0]);
     expect(u.uLuz.value.getHex()).toBe(new THREE.Color(0.5, 0.5, 0.5).getHex());
@@ -292,6 +292,6 @@ describe('folhagem (patch de shader)', () => {
     // Sem clima, o que estava na folha não muda (dt zero) e a Estação muda.
     atualizarFolhagem(u, 3, null, 0, 0, new THREE.Vector3(0, 1, 0), new THREE.Color(1, 1, 1));
     expect(u.uQueda.value).toBe(PADRAO.estacoes[3].queda);
-    expect(u.uNeveCopa.value).toBeCloseTo(0.3, 6);
+    expect(u.uNeveCopa.value).toBeCloseTo(0.075, 6);
   });
 });

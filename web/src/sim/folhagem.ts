@@ -59,7 +59,7 @@ export const PADRAO = {
     { cor_a: [0.94, 0.7, 0.24], cor_b: [0.82, 0.34, 0.2], mistura: 0.62, queda: 0.45, brilho: 0.42 },
     { cor_a: [0.46, 0.4, 0.32], cor_b: [0.38, 0.33, 0.28], mistura: 0.72, queda: 0.7, brilho: 0.3 },
   ] as PaletaFolhagem[],
-  neve_copa: { neve_por_s: 0.0012, degelo_c: 3, degelo_por_s: 0.00035, limiar_c: 4.5 },
+  neve_copa: { neve_por_s: 0.0003, degelo_c: 3, degelo_por_s: 0.0000875, limiar_c: 4.5 },
   molhado: { tempo_s: 1.5, escurece: 0.12 },
 };
 
@@ -157,8 +157,9 @@ export function paletaDaEstacao(cfg: FolhagemCfg, estacao: number): PaletaFolhag
  * - abaixo de `limiar_c` (4,5 °C) a neve pousa a `neve_por_s × clima.neve`;
  * - acima de `degelo_c` (3 °C) derrete a `degelo_por_s × (temperatura − 3)`;
  * - a taxa é por SEGUNDO DE JOGO, não por segundo real: no relógio normal
- *   1 s real = 60 s de jogo, então 0,0012/s enche a copa em ~14 min de jogo
- *   (e não em 0,3 s, que é o que a leitura em segundos reais daria);
+ *   1 s real ≈ 224 s de jogo (dia de ~6,4 min, item 5), então 0,0003/s enche
+ *   a copa em ~56 min de jogo ≈ 15 s reais, quase o ritmo real do dia de 24 min
+ *   (era 0,0012/s com 1 s real = 60 s de jogo; taxa dividida por 4);
  * - satura em 0..1; `dt` 0, negativo ou não-finito não muda nada.
  *
  * `clima.chuva` faz parte do contrato de clima mas não entra aqui: nesta fatia

@@ -438,14 +438,15 @@ export interface PegadasCfg {
 }
 
 /**
- * Seco: meia-vida de 2,5 h de jogo (1 h de jogo ≈ 1 min real no relógio
- * padrão), então a trilha some em ~10 min reais. Na chuva cheia, 11× mais
+ * Seco: meia-vida de 10 h de jogo (1 h de jogo ≈ 16 s reais no dia de
+ * ~6,4 min do item 5; eram 2,5 h com o dia de 24 min — × 4, quase o mesmo ritmo real),
+ * então a trilha some em ~10 min reais. Na chuva cheia, 11× mais
  * depressa: ~15 s reais de meia-vida, a chuva apaga a trilha num minuto.
  */
 export const PADRAO_PEGADAS: Required<PegadasCfg> = {
   lama_min: 0.2,
   funda_min: 0.45,
-  meia_vida_h: 2.5,
+  meia_vida_h: 10,
   chuva_acelera: 10,
   some_abaixo: 0.05,
   max: 384,

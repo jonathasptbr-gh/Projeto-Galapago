@@ -100,16 +100,17 @@ describe('P1 — pegadas: nascem na lama, somem com o tempo e a chuva', () => {
     const chuva = new Pegadas();
     seco.marcar(pata(0), 1);
     chuva.marcar(pata(0), 1);
-    // Meia hora de jogo, em passos de 1/30 s real a 60× (2 s de jogo).
-    for (let t = 0; t < 1800; t += 2) {
-      seco.passo(2, 0);
-      chuva.passo(2, 1);
+    // Duas horas de jogo (~32 s reais no dia de ~6,4 min), em passos de
+    // 1/30 s real a ~224× (~7,5 s de jogo; aqui 8).
+    for (let t = 0; t < 7200; t += 8) {
+      seco.passo(8, 0);
+      chuva.passo(8, 1);
     }
-    expect(seco.lista[0].forca).toBeCloseTo(Math.pow(0.5, 0.5 / seco.cfg.meia_vida_h), 6);
-    // Na chuva cheia a marca já perdeu mais da metade; em ~1 h de jogo
-    // (~1 min real) ela some.
+    expect(seco.lista[0].forca).toBeCloseTo(Math.pow(0.5, 2 / seco.cfg.meia_vida_h), 6);
+    // Na chuva cheia a marca já perdeu mais da metade; em ~5 h de jogo
+    // (~1,3 min real) ela some.
     expect(chuva.lista[0].forca).toBeLessThan(0.3);
-    chuva.passo(0.75 * 3600, 1);
+    chuva.passo(3 * 3600, 1);
     expect(chuva.lista.length).toBe(0);
     // No seco, some depois de ~4 meias-vidas (some_abaixo 0,05) e não antes.
     seco.passo(3 * 3600 * seco.cfg.meia_vida_h, 0);

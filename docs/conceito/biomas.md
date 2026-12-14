@@ -78,8 +78,9 @@
   **sazonal**: aparece no inverno em toda a janela de uma vez.
 - O **plano do dia** (segmentos de chuva, sol, ventania) também é global, por
   `(dia, estação)`.
-- **Tempo:** o dia tem 24 min reais e a estação 28 dias, ou seja, **11,2 h
-  reais por estação** (há acelerador de teste). O céu usa latitude fixa −30°.
+- **Tempo:** no estudo o dia tinha 24 min reais e a estação 28 dias (11,2 h
+  reais por estação); desde o item 5 o dia tem ~6,4 min e a estação **~3 h
+  reais** ([clima](../guias/clima.md#calendário-e-clima); há acelerador de teste). O céu usa latitude fixa −30°.
 - **Na troca de janela**, a faixa nova herda só a umidade (A7c). Neve,
   serapilheira e pegada **nascem zeradas** fora da área comum
   (`copiarSobreposicaoDe`). Isso importa para a neve permanente.

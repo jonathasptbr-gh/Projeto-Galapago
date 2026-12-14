@@ -9,7 +9,8 @@
  * névoa, temperatura) e o rótulo é só o que o HUD mostra. É isso que evita
  * chuva que liga e desliga.
  *
- * O dia nasce em 3 a 5 segmentos de 4 a 9 h, sorteados pelos pesos da estação
+ * O dia nasce em 1 ou 2 segmentos de 10 a 24 h (item 5, dia de ~6,4 min:
+ * um estado dura ~2,7 a 6,4 min reais, perto dos 4–9 min do dia de 24 min), sorteados pelos pesos da estação
  * com uma semente que depende só de (dia, estação): o mesmo dia é sempre o
  * mesmo clima, com ou sem recarga. A troca de um segmento para o outro é uma
  * rampa de `rampa_h` (sem pop) e a virada da meia-noite continua o último
@@ -114,6 +115,8 @@ interface Norm {
   durMax: number;
   rampa: number;
   ruido: number;
+  /** Escala do seno do ruído, em segundos de jogo. */
+  ruidoS: number;
   neveLimiar: number;
   neveFaixa: number;
   ventoMin: number;
@@ -192,12 +195,13 @@ function normalizar(cfg: ClimaConfig): Norm {
 
   return {
     semente: num(plano.semente, 20261129),
-    segMin: Math.max(1, Math.round(positivo(plano.segmentos_min, 3))),
-    segMax: Math.max(1, Math.round(positivo(plano.segmentos_max, 5))),
-    durMin: positivo(plano.duracao_min_h, 4),
-    durMax: positivo(plano.duracao_max_h, 9),
-    rampa: clamp(positivo(plano.rampa_h, 0.7), 0.05, 6),
+    segMin: Math.max(1, Math.round(positivo(plano.segmentos_min, 1))),
+    segMax: Math.max(1, Math.round(positivo(plano.segmentos_max, 2))),
+    durMin: positivo(plano.duracao_min_h, 10),
+    durMax: positivo(plano.duracao_max_h, 24),
+    rampa: clamp(positivo(plano.rampa_h, 2.8), 0.05, 8),
     ruido: clamp(num(plano.ruido, 0.15), 0, 0.5),
+    ruidoS: positivo(plano.ruido_h, 1.56) * 3600,
     neveLimiar: num(neve.limiar_c, 1.5),
     neveFaixa: Math.max(0.1, num(neve.faixa_c, 3)),
     ventoMin: Math.max(0, num(vento.minimo, VENTO_MIN_PADRAO)),
@@ -305,7 +309,7 @@ export class Clima {
   }
 
   /**
-   * Plano do dia (3–5 segmentos que cobrem 24 h). Determinístico: o mesmo
+   * Plano do dia (1–2 segmentos que cobrem 24 h). Determinístico: o mesmo
    * (dia, estação) devolve sempre o mesmo plano; fica em cache.
    */
   plano(dia: number, estacao: number): PlanoClima {
@@ -379,10 +383,10 @@ export class Clima {
       alvo = misturar(anterior, canais, smoothstep(0, 1, desdeInicio / this.cfg.rampa));
     }
 
-    // Ruído lento (≈2,5 h de jogo): a chuva de planilha respira um pouco. A
+    // Ruído lento (ciclo de 2π × `ruido_h`, ≈9 h de jogo ≈ 2,4 min reais): a chuva de planilha respira um pouco. A
     // fase sai dos SEGUNDOS (contínuos), nunca do número do dia — senão a
     // meia-noite daria um degrau no ruído.
-    const ruido = 1 + this.cfg.ruido * Math.sin(t.segundos / 1400);
+    const ruido = 1 + this.cfg.ruido * Math.sin(t.segundos / this.cfg.ruidoS);
     const nuvens = clamp(alvo.nuvens * ruido, 0, 1);
     const precipitacao = clamp(alvo.precipitacao * ruido, 0, 1);
     const vento = clamp(alvo.vento * ruido, 0, 3);

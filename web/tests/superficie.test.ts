@@ -12,6 +12,12 @@ import type { EstadoClima } from '../src/sim/clima';
 import superficieJson from '../src/data/superficie.json';
 
 const BASE = superficieJson as unknown as SuperficieConfig;
+/**
+ * Item 5 (dia de ~6,4 min, era 24 min): as taxas em horas de jogo foram
+ * divididas por 4, então os passos destas provas são de 4 h de jogo (≈ 1 min
+ * real, a "hora" do relógio antigo) e os resultados ficam os mesmos.
+ */
+const H = 4 * 3600;
 const LARG = 6;
 const ALT = 6;
 const RES = 2;
@@ -93,7 +99,7 @@ describe('configuração', () => {
     expect(BASE.acumulo?.exposicao_simbolo?.['.']).toBeCloseTo(0.85, 6);
     expect(BASE.degelo?.limiar_c).toBe(3);
     expect(BASE.degelo?.umidade_por_unidade).toBe(0.8);
-    expect(BASE.umidade?.secagem_meia_vida_h).toBe(6);
+    expect(BASE.umidade?.secagem_meia_vida_h).toBe(24);
     expect(BASE.serapilheira?.meia_vida_h).toBe(720);
     expect(BASE.serapilheira?.por_estacao).toHaveLength(4);
     // Pisada discreta (2026-11-30): disco pequeno e passo curto, para a
@@ -105,7 +111,7 @@ describe('configuração', () => {
       pegada: 0.4,
       neve_baixa: 0.14,
       umidade: 0.1,
-      meia_vida_h: 18,
+      meia_vida_h: 72,
     });
     expect(BASE.velocidade).toMatchObject({
       ativo: true,
@@ -141,7 +147,7 @@ describe('grade e textura', () => {
 
   it('cada byte é round(valor * 255), canal por canal', () => {
     const s = new Superficie(config(), mapa(undefined, [{ x: X0 + 2.5, z: Z0 + 2.5, raio: 2 }]));
-    s.passo(3600, clima({ temperatura: -1, neve: 1, chuva: 0.5 }), 2);
+    s.passo(H, clima({ temperatura: -1, neve: 1, chuva: 0.5 }), 2);
     s.pisar(X0 + 3.1, Z0 + 3.4);
     for (let j = 0; j < s.alturaTex; j++) {
       for (let i = 0; i < s.larguraTex; i++) {
@@ -161,27 +167,27 @@ describe('neve', () => {
 
   it('acumula só no frio', () => {
     const quente = new Superficie(config(), mapa());
-    quente.passo(3600, clima({ temperatura: 15, neve: 1 }), 0);
+    quente.passo(H, clima({ temperatura: 15, neve: 1 }), 0);
     expect(quente.amostrar(ponto.x, ponto.z).neve).toBe(0);
 
     const frio = new Superficie(config(), mapa());
-    frio.passo(3600, clima({ temperatura: 0, neve: 1 }), 0);
+    frio.passo(H, clima({ temperatura: 0, neve: 1 }), 0);
     expect(frio.amostrar(ponto.x, ponto.z).neve).toBeGreaterThan(0.4);
   });
 
   it('satura em 1 e não passa', () => {
     const s = new Superficie(config(), mapa());
-    s.passo(100 * 3600, clima({ temperatura: 0, neve: 1 }), 3);
+    s.passo(100 * H, clima({ temperatura: 0, neve: 1 }), 3);
     expect(s.amostrar(ponto.x, ponto.z).neve).toBe(1);
     expect(byte(s, 0, 0, 0)).toBe(255);
-    s.passo(10 * 3600, clima({ temperatura: 0, neve: 1 }), 3);
+    s.passo(10 * H, clima({ temperatura: 0, neve: 1 }), 3);
     expect(s.amostrar(ponto.x, ponto.z).neve).toBe(1);
   });
 
   it('acumula menos sob a copa do que no aberto', () => {
     const copas: CopaCenario[] = [{ x: X0 + 1.5, z: Z0 + 1.5, raio: 3 }];
     const s = new Superficie(config(), mapa(undefined, copas));
-    s.passo(3600, clima({ temperatura: 0, neve: 1 }), 3);
+    s.passo(H, clima({ temperatura: 0, neve: 1 }), 3);
 
     const sob = s.amostrar(centroCelula(1, 1).x, centroCelula(1, 1).z).neve;
     const aberto = s.amostrar(centroCelula(5, 5).x, centroCelula(5, 5).z).neve;
@@ -195,7 +201,7 @@ describe('neve', () => {
       cz === 0 ? '~' + ','.repeat(LARG - 1) : ','.repeat(LARG),
     );
     const s = new Superficie(config(), mapa(celulas));
-    s.passo(5 * 3600, clima({ temperatura: 0, neve: 1 }), 3);
+    s.passo(5 * H, clima({ temperatura: 0, neve: 1 }), 3);
 
     const agua = centroCelula(0, 0);
     const terra = centroCelula(1, 1);
@@ -208,11 +214,11 @@ describe('degelo e umidade', () => {
   it('o degelo derrete a neve e a converte em umidade', () => {
     const s = new Superficie(config(), mapa());
     const p = centroCelula(2, 2);
-    s.passo(3600, clima({ temperatura: 0, neve: 1 }), 3);
+    s.passo(H, clima({ temperatura: 0, neve: 1 }), 3);
     const antes = s.amostrar(p.x, p.z);
     expect(antes.neve).toBeCloseTo(0.5, 5);
 
-    s.passo(3600, clima({ temperatura: 10 }), 3);
+    s.passo(H, clima({ temperatura: 10 }), 3);
     const depois = s.amostrar(p.x, p.z);
     const derretido = antes.neve - depois.neve;
     expect(derretido).toBeCloseTo(0.5, 5);
@@ -223,11 +229,11 @@ describe('degelo e umidade', () => {
   it('a chuva molha e a umidade seca com o tempo', () => {
     const s = new Superficie(config(), mapa());
     const p = centroCelula(3, 3);
-    s.passo(3600, clima({ temperatura: 10, chuva: 1 }), 0);
+    s.passo(H, clima({ temperatura: 10, chuva: 1 }), 0);
     const molhado = s.amostrar(p.x, p.z).umidade;
     expect(molhado).toBeGreaterThan(0.3);
 
-    s.passo(3600, clima({ temperatura: 10 }), 0);
+    s.passo(H, clima({ temperatura: 10 }), 0);
     const seco = s.amostrar(p.x, p.z).umidade;
     expect(seco).toBeLessThan(molhado);
     expect(seco).toBeCloseTo(molhado * Math.pow(0.5, 1 / 6), 5);
@@ -239,7 +245,7 @@ describe('degelo e umidade', () => {
     expect(s.pisar(p.x, p.z)).toBe(true);
     expect(s.amostrar(p.x, p.z).umidade).toBeCloseTo(0.1, 5);
 
-    s.passo(6 * 3600, clima({ temperatura: 10 }), 0);
+    s.passo(6 * H, clima({ temperatura: 10 }), 0);
     expect(s.amostrar(p.x, p.z).umidade).toBeCloseTo(0.05, 5);
   });
 });
@@ -249,7 +255,7 @@ describe('pisada', () => {
 
   it('sobe A, baixa R e sobe G', () => {
     const s = new Superficie(config(), mapa());
-    s.passo(3600, clima({ temperatura: 0, neve: 1 }), 3);
+    s.passo(H, clima({ temperatura: 0, neve: 1 }), 3);
     const antes = s.amostrar(p.x, p.z);
     expect(antes.neve).toBeCloseTo(0.5, 5);
 
@@ -276,26 +282,26 @@ describe('pisada', () => {
     expect(s.amostrar(p.x, p.z).pegada).toBe(1);
   });
 
-  it('na neve, a pegada (trilha) decai com meia-vida de 18 h', () => {
+  it('na neve, a pegada (trilha) decai com meia-vida de 72 h de jogo (~19 min reais)', () => {
     const s = new Superficie(config(), mapa());
-    s.passo(3 * 3600, clima({ temperatura: -10, neve: 1 }), 3);
+    s.passo(3 * H, clima({ temperatura: -10, neve: 1 }), 3);
     expect(s.amostrar(p.x, p.z).neve).toBeGreaterThan(NEVE_TRILHA + 0.14);
     expect(s.pisar(p.x, p.z)).toBe(true);
     expect(s.amostrar(p.x, p.z).pegada).toBeCloseTo(0.4, 5);
 
-    s.passo(18 * 3600, clima({ temperatura: -10 }), 3);
+    s.passo(18 * H, clima({ temperatura: -10 }), 3);
     expect(s.amostrar(p.x, p.z).pegada).toBeCloseTo(0.2, 5);
   });
 
-  it('A7c: fora da neve a pegada volta em segundos (meia-vida 0,15 h de jogo ≈ 9 s reais)', () => {
-    expect(superficieJson.pisada.meia_vida_sem_neve_h).toBe(0.15);
+  it('A7c: fora da neve a pegada volta em segundos (meia-vida 0,6 h de jogo ≈ 10 s reais)', () => {
+    expect(superficieJson.pisada.meia_vida_sem_neve_h).toBe(0.6);
     const s = new Superficie(config(), mapa());
     expect(s.pisar(p.x, p.z)).toBe(true);
-    s.passo(0.15 * 3600, clima({ temperatura: 20 }), 0);
+    s.passo(0.15 * H, clima({ temperatura: 20 }), 0);
     expect(s.amostrar(p.x, p.z).pegada).toBeCloseTo(0.2, 5);
-    // ~1 min real (1 h de jogo): abaixo do início da rampa que abre a cerda
+    // ~1 min real (4 h de jogo): abaixo do início da rampa que abre a cerda
     // (0,02 em grama_view): nada de rastro, a cerda já voltou de pé.
-    s.passo(0.85 * 3600, clima({ temperatura: 20 }), 0);
+    s.passo(0.85 * H, clima({ temperatura: 20 }), 0);
     expect(s.amostrar(p.x, p.z).pegada).toBeLessThan(0.02);
   });
 
@@ -323,9 +329,9 @@ describe('serapilheira', () => {
     const inverno = new Superficie(config(), mapa());
     const verao = new Superficie(config(), mapa());
     for (let i = 0; i < 20; i++) {
-      outono.passo(3600, clima({ temperatura: 10 }), 2);
-      inverno.passo(3600, clima({ temperatura: 10 }), 3);
-      verao.passo(3600, clima({ temperatura: 10 }), 1);
+      outono.passo(H, clima({ temperatura: 10 }), 2);
+      inverno.passo(H, clima({ temperatura: 10 }), 3);
+      verao.passo(H, clima({ temperatura: 10 }), 1);
     }
     const bOut = outono.amostrar(ponto.x, ponto.z).serapilheira;
     const bInv = inverno.amostrar(ponto.x, ponto.z).serapilheira;
@@ -420,7 +426,7 @@ describe('gancho de velocidade', () => {
   it('é 1 com a regra desligada', () => {
     // O JSON nasce LIGADO; aqui desligamos de propósito para provar o gancho.
     const s = new Superficie(config({ velocidade: { ativo: false } }), mapa());
-    s.passo(2 * 3600, clima({ temperatura: 0, neve: 1 }), 3);
+    s.passo(2 * H, clima({ temperatura: 0, neve: 1 }), 3);
     expect(s.amostrar(p.x, p.z).neve).toBe(1);
     expect(s.fatorVelocidade(p.x, p.z)).toBe(1);
     expect(s.ganhoEnergia(p.x, p.z)).toBe(0);
@@ -428,7 +434,7 @@ describe('gancho de velocidade', () => {
 
   it('atrasa na neve funda e devolve a velocidade na trilha', () => {
     const s = new Superficie(config({ velocidade: { ativo: true } }), mapa());
-    s.passo(2 * 3600, clima({ temperatura: 0, neve: 1 }), 3);
+    s.passo(2 * H, clima({ temperatura: 0, neve: 1 }), 3);
     expect(s.amostrar(p.x, p.z).neve).toBeGreaterThan(0.5);
     expect(s.amostrar(p.x, p.z).pegada).toBe(0);
     expect(s.fatorVelocidade(p.x, p.z)).toBeCloseTo(0.65, 6);
@@ -458,10 +464,10 @@ describe('sujeira', () => {
     expect(s.consumirSujo()).toBe(false);
 
     // Sem neve, sem chuva e com alvo zero: nada muda.
-    s.passo(3600, clima({ temperatura: 10 }), 0);
+    s.passo(H, clima({ temperatura: 10 }), 0);
     expect(s.consumirSujo()).toBe(false);
 
-    s.passo(3600, clima({ temperatura: 0, neve: 1 }), 3);
+    s.passo(H, clima({ temperatura: 0, neve: 1 }), 3);
     expect(s.consumirSujo()).toBe(true);
     expect(s.consumirSujo()).toBe(false);
 
@@ -475,7 +481,7 @@ describe('sujeira', () => {
 
   it('marca só quando um BYTE da textura muda (a GPU não recebe floats)', () => {
     const s = new Superficie(config(), mapa());
-    s.passo(3600, clima({ temperatura: 0, neve: 1, chuva: 0.5 }), 3);
+    s.passo(H, clima({ temperatura: 0, neve: 1, chuva: 0.5 }), 3);
     s.consumirSujo();
     // Passos curtos: os floats andam (secagem, serapilheira), os bytes quase nunca.
     let semByte = 0;
