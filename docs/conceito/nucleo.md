@@ -63,16 +63,43 @@ a ordem fica no [roadmap](../ROADMAP.md) e a história no
 - A morte é **permanente**, mas a história permite alguns **salvamentos de
   emergência**: cargas **invisíveis**, bem exclusivas, que só se ativam em
   condições específicas. Depois de gastas as cargas, a morte não tem volta.
-- **Ainda aberto:** o que acontece depois da morte (segue a linhagem, se
-  houver descendente? nova bola de pelo?), quais condições ativam uma carga e
-  quantas cargas existem.
+- **Depois da morte:** se a criatura teve **descendente**, o jogo segue com
+  ele. Se não teve, começa uma **nova bola de pelo** no mesmo mundo.
+- **Ainda aberto:** quais condições ativam uma carga e quantas existem.
+
+## Vínculo
+
+- O vínculo leva do sinal ao controle direto e cresce com três coisas:
+  **cuidar das necessidades** (guiar até comida, água e abrigo quando ela
+  precisa), **sinais coerentes** (o sinal que leva a algo bom reforça; o que
+  leva a nada ou a perigo enfraquece) e **tempo junto e exploração**
+  (descobrir lugares, passar noites perto).
+- Proteger do perigo **não** foi escolhido como fonte de vínculo.
+
+## Elementos
+
+- A [tabela 5×5](tabela-elementos-criatura.md) **fica**, mas é outro tipo de
+  desenvolvimento, **só da fase adulta**. O corpo (arquétipo) é moldado uma
+  vez, devagar, pelo relatório. O elemento vem de **ações ativas** e pode ser
+  **feito e refeito** com mais fluidez: é a **build de habilidades**, que o
+  jogador troca com mais liberdade do que troca o corpo.
+- A fonte provável é a **comida** ou o **combate**, e deve **incentivar a
+  exploração e a atividade no ecossistema**. Ainda não está decidida.
+- A tabela de hoje foi escrita para um jogo de combate (vantagem de um
+  elemento sobre outro, ultimates). Ela precisa ser revista quando o item
+  entrar.
+
+## Genoma e linhagem
+
+- **Poucos genes legíveis.** Como todo filhote começa como bola de pelo,
+  qualquer que seja a espécie dos pais, o **corpo não é herdado**: o
+  descendente pode ter arquétipo diferente dos pais. O que passa adiante são
+  **traços de personalidade** e **traços independentes do arquétipo**, como
+  bônus ou tendências.
 
 ## Perguntas ainda abertas
 
-- Elementos ([tabela 5×5](tabela-elementos-criatura.md)): se ficam, como se
-  ligam aos arquétipos e ao relatório.
-- Genoma: profundidade, e o que a linhagem herda.
-- Vínculo: o que o aumenta e o que o reduz.
+- Como surge o descendente (reprodução, parceiro, ovo, quando na vida).
 - Envelhecimento: o ciclo de vida não segue o calendário ano a ano.
 
 **Descartados:** evolução por vivência P5, fatia vertical P7, loop diário P8,
