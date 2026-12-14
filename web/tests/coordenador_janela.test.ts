@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BORDA_ESPERA_CELULAS,
+  direcaoPeloMovimento,
   CoordenadorJanela,
   LIMIAR_TAREFA_MS,
   MARGEM_SHIFT,
@@ -917,5 +918,37 @@ describe('coordenador — M-L2 (2026-12-14)', () => {
     m.porta().responder(m.porta().pedidos[0]);
     m.quadro(1);
     expect('floras' in m.cena.dadosRecebidos[0]).toBe(false);
+  });
+});
+
+describe('coordenador — M-L7 (2026-12-14)', () => {
+  it('M-L7: andando reto para leste com desvio mínimo em z, não pede a janela de baixo', () => {
+    // Borda sul a 4 células do disparo, leste a 14: antes o desvio de 0,01 px
+    // por quadro em z bastava para mirar o sul (mais perto em distância).
+    const m = montar({ pos: [50, 60] });
+    m.quadro(32, 0.01);
+    expect(m.porta().pedidos.map((p) => [p.origemX, p.origemZ])).toEqual([[TAMANHO_CHUNK, 0]]);
+  });
+
+  it('M-L7: andando de fato na diagonal, mira a borda que chega primeiro', () => {
+    // Sul a 4 células com 1 célula/quadro; leste a 14 com 1 célula/quadro.
+    const m = montar({ pos: [50, 60] });
+    m.quadro(32, 32);
+    expect(m.porta().pedidos.map((p) => [p.origemX, p.origemZ])).toEqual([[0, TAMANHO_CHUNK]]);
+  });
+
+  it('M-L7: parado, segue a borda mais próxima (o comportamento de antes)', () => {
+    const m = montar({ pos: [50, 60] });
+    m.quadro(0, 0);
+    expect(m.porta().pedidos.map((p) => [p.origemX, p.origemZ])).toEqual([[0, TAMANHO_CHUNK]]);
+  });
+
+  it('direcaoPeloMovimento: eixo além do disparo ou parado não conta', () => {
+    expect(direcaoPeloMovimento({ x: 1, z: 0.001 }, 50, 60, 16)).toEqual({ x: 1, z: 0 });
+    expect(direcaoPeloMovimento({ x: 1, z: 1 }, 50, 60, 16)).toEqual({ x: 0, z: 1 });
+    // z já além do disparo (borda do mundo): fica o x.
+    expect(direcaoPeloMovimento({ x: 1, z: 1 }, 50, 70, 16)).toEqual({ x: 1, z: 0 });
+    // Nenhum eixo com tempo: devolve como veio.
+    expect(direcaoPeloMovimento({ x: 0, z: 0 }, 50, 60, 16)).toEqual({ x: 0, z: 0 });
   });
 });

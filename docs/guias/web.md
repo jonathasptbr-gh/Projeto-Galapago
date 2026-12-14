@@ -15,7 +15,7 @@ de jogo em [`dados/`](../../dados/) têm cópias em
 | [`main.ts`](../../web/src/main.ts) | boot, ciclo fixo, entrada, save, HUD e depuração |
 | [`abertura.ts`](../../web/src/abertura.ts) | tela de abertura: escolhe a semente antes do boot ([mundo](mundo.md#semente-e-abertura-s1)) |
 | [`mundo_chunks.ts`](../../web/src/mundo_chunks.ts) | cena 3D, vegetação, terreno e objetos por janela |
-| [`coordenador_janela.ts`](../../web/src/coordenador_janela.ts) | prefetch, rebase e troca de origem |
+| [`coordenador_janela.ts`](../../web/src/coordenador_janela.ts) | prefetch, rebase e troca de origem; andando, o prefetch mira a borda que o movimento alcança primeiro (tempo, não distância); parado, a mais próxima |
 | [`controls.ts`](../../web/src/controls.ts), [`render.ts`](../../web/src/render.ts) | câmera e pipeline gráfico |
 | [`hud.ts`](../../web/src/hud.ts), [`overlays.ts`](../../web/src/overlays.ts) | opções, energia e sinais no chão |
 | [`path_view.ts`](../../web/src/path_view.ts) | traço pontilhado da rota no chão |

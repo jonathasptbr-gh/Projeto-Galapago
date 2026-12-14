@@ -231,6 +231,30 @@ export interface PrefetchJanela<C> {
   msTotal: number;
 }
 
+/**
+ * M-L7 (2026-12-14): a direção do PREFETCH pelo movimento. Andando, cada eixo
+ * com velocidade leva um tempo até o disparo da borda para onde vai (distância
+ * ÷ componente); fica só o eixo que chega primeiro. Andando reto para leste, um
+ * desvio mínimo em z não aponta mais para a janela de baixo só porque a borda
+ * sul está mais perto em distância. Eixo parado, ou já além do disparo (borda
+ * do mundo), não conta; sem nenhum eixo, devolve a direção como veio.
+ */
+export function direcaoPeloMovimento(
+  dir: { x: number; z: number },
+  localX: number,
+  localZ: number,
+  margem: number
+): { x: number; z: number } {
+  const tempo = (v: number, antes: number, depois: number): number => {
+    const d = v > 1e-4 ? depois : v < -1e-4 ? antes : -1;
+    return d >= 0 ? d / Math.abs(v) : Infinity;
+  };
+  const tx = tempo(dir.x, localX - margem, LARGURA_JANELA - margem - localX);
+  const tz = tempo(dir.z, localZ - margem, ALTURA_JANELA - margem - localZ);
+  if (tx === Infinity && tz === Infinity) return dir;
+  return tx <= tz ? { x: dir.x, z: 0 } : { x: 0, z: dir.z };
+}
+
 /** O que o relatório, o painel e o registro de quadro lento leem. */
 export interface EstadoStreaming {
   readonly ultimoShiftMs: number;
@@ -426,7 +450,7 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
           this.margem,
           PREFETCH_DISTANCIA
         )
-      : dir;
+      : direcaoPeloMovimento(dir, localX, localZ, this.margem);
     // Com o shift PENDENTE o alvo não é previsão: é a janela que o jogo está
     // esperando para trocar. É ela que precisa ficar pronta primeiro.
     const pendente = this._janelaPendente;
