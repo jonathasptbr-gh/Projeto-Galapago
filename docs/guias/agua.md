@@ -2460,10 +2460,10 @@ e rajadas ocasionais mais fortes e mais raras.
   cada instante menos de 25% da área tem sopro (em média ~3%). Hash inteiro
   com semente (a do mundo), sem `Math.random`. O `main` copia a cada quadro
   as até `BRISAS_MAX` 6 brisas vivas das 3×3 células em volta do animal
-  (`Vento.brisasPerto`) no uniforme `uBrisas`; cada planta soma
-  `forca·(1 − d²/R²)²` (`brisaEm`). Dentro do sopro a ponta deita
-  `BRISA_DEITA` 0,5 + `BRISA_BALANCO` 0,2 × um balanço lento, × `flexivel` ×
-  altura: capim de 0,4 u ~3 px, junco de 1,2 u ~6 px (fora do sopro, < 0,5 px).
+  (`Vento.brisasPerto`) no uniforme `uBrisas`; o peso no espaço é
+  `(1 − d²/R²)²` (`brisaEm`). O que a planta faz dentro do sopro mudou no
+  [V2c](#resposta-à-brisa-pela-altura-v2c): pêndulo amortecido pela altura
+  (fora do sopro, < 0,5 px).
 - **Rajada**: `rajada.periodo_s` 34 em [vento.json](../../dados/vento.json),
   e o intervalo varia de 60% a 100% dele (20–34 s, era a cada 9,5 s);
   `forca` 0,55 (era 0,42). Na grama deita `RAJADA_DEITA` 1,5 (+ balanço
@@ -2483,8 +2483,8 @@ quadro.
 
 Conferir no celular (movimento não aparece em print): no dia limpo, parado
 no capim, a grama fica quieta; a cada ~10 s (irregular), em algum ponto da
-tela, uma mancha de grama (~14 u de largura, meia tela) deita de leve e
-volta em ~6 s, e aquele lugar fica calmo um tempo — nunca a tela inteira.
+tela, uma mancha de grama (~14 u de largura, meia tela) recebe um sopro de
+~6 s (o que cada planta faz com ele: [V2c](#resposta-à-brisa-pela-altura-v2c)), e aquele lugar fica calmo um tempo — nunca a tela inteira.
 Uma brisa no lugar exato do animal leva em média ~50 s. A rajada é a faixa larga que
 atravessa a tela deitando mais a grama, com o empurrão das árvores quando
 passa pelo animal: a cada 20–34 s (a primeira, ~7 s depois de abrir o
@@ -2500,6 +2500,85 @@ lê é a regra; as bandas dão a mesma rajada que a árvore sente; rajadas a
 cada 20–34 s, irregulares; a banda chega longe da origem e anda na
 velocidade do clima).
 
+### Resposta à brisa pela altura (V2c)
+
+Pedido do operador (2026-12-14): a grama balançava demais e por tempo
+demais — ela acompanhava o envelope do sopro (~6 s) e ficava deitada o sopro
+inteiro. Agora cada planta responde ao sopro como um **pêndulo amortecido**,
+e tudo sai de uma lei contínua pela altura `h` da planta (u do mundo), sem
+tabela por espécie — [resposta_altura](../../web/src/sim/resposta_altura.ts):
+
+- **Período** `T = 0,9·√h` s (pêndulo; entre 0,3 e 3,5 s): grama de 0,4 u
+  ~0,57 s, junco de 1,2 u ~1 s, planta de 3 u ~1,6 s.
+- **Amortecimento**: constante de tempo `τ = 1,2·h` s (entre 0,15 e 3 s): a
+  grama cala depressa, a alta oscila algumas vezes.
+- **Amplitude** `A = 0,8·√h` (entre 0,3 e 2 × 0,8): a alta inclina mais
+  também em ângulo; a ponta ainda anda `flexivel × h × total`
+  ([vento_porte](../../web/src/sim/vento_porte.ts)), com o teto do porte.
+- **Deitada** `L = 0,6·h²/(h² + 1,5²)`: a parte da resposta que acompanha o
+  envelope do sopro — quase nada na grama (4% a 0,4 u), um terço no junco
+  alto, metade numa planta de 3 u.
+
+O sopro dá um **tranco** `BRISA_TRANCO` 0,9 s depois de começar (a força
+subindo); a resposta é `A·[L·env(s) + (1−L)·e^(−u/τ)·sin(2πu/T)]`, com `u` o
+tempo desde o tranco — o balanço vai para o lado do vento e volta um pouco
+para o outro lado, cada vez menos. Na tela (câmera padrão): o capim de 0,4 u
+dá um tremido de ~2 px e assenta em ~2 s (o sopro dura 6); a grama mais alta
+(0,7 u) assenta antes do fim do sopro; o junco de 1,2 u anda ~5 px e oscila
+~5 s; a taboa e plantas maiores, mais e mais devagar.
+
+- **Cauda** ([brisas](../../web/src/sim/brisas.ts)): a brisa fica viva
+  `BRISA_CAUDA` 4,5 s depois do fim do sopro (a planta alta ainda balança;
+  força zero) e o balanço some suave no último `BRISA_SOME` 1 s. A cauda cabe
+  na calma mínima (`BRISA_FOLGA` 5 s): num ponto nunca há duas brisas vivas.
+  O espaçamento das brisas e a rajada não mudaram.
+- **Uniforme** `uBrisas`: `[x, z, pico × some, s]` por sopro (era `[x, z,
+  forca, 1/R²]`; o raio virou constante no shader). O envelope e a resposta
+  saem de `s`, o tempo desde o começo do sopro.
+- **Quem lê**: a cerda, o cartão, a flor e a beira da grama
+  ([grama_view](../../web/src/grama_view.ts)) e a taboa, samambaia e
+  sub-bosque ([flora_vento](../../web/src/flora_vento.ts)) chamam
+  `ventoPorte(p, fase, ritmo, altura)` com a altura da planta no mundo. A
+  versão de 3 argumentos `ventoPorte(p, fase, ritmo)` continua para as
+  cortinas do salgueiro ([flora](flora.md)): a altura sai do ritmo,
+  `h = (1,5 / ritmo)²` (cortina de 3 u ≈ 2,6 u). No TS, o `brisa` de
+  `totalDoVento`/`balancoDaPonta` passou a ser a **resposta** da planta
+  (`respostaBrisaEm`), não a força do sopro.
+- **Fica como estava**: a rajada no ponto (`rajadaEm`) e o vento forte
+  (frente e tempestade, força de fundo > 0,8, que ainda balança o campo
+  inteiro junto — pendente de decisão do operador). As copas e troncos das
+  árvores não leem os sopros (só a rajada no animal, `world.ts`); não
+  entraram.
+
+Custo: por vértice, a lei da altura uma vez (`sqrt`, duas divisões) e, por
+sopro, um `if` — só dentro do disco entram dois `sin` e um `exp` (num ponto
+cai no máximo um disco, já que cada um fica inteiro na sua célula); saiu o
+`brisaEm` do shader. Medido no Chromium por software (SwiftShader), 600 mil
+vértices só com o vento, mediana de 41 rodadas intercaladas: com seis sopros
+em cima de todos os vértices (pior caso) 195,6 → 185,9 ms em WebGL1 e
+163,5 → 181,7 ms em WebGL2; sem sopro, 175,2 → 186,1 e 180,5 → 191,0 —
+dentro do ruído da medida (~±10%). Compila em WebGL1 e WebGL2 (as duas
+versões de `ventoPorte`). Nenhuma instância, textura nem draw call a mais; o
+uniforme continua com 24 números.
+
+Conferir no celular (movimento não aparece em print): no dia limpo, parado
+no capim, quando uma mancha de brisa passa a grama dá um tremido rápido e
+curto e logo fica quieta, mesmo com o sopro ainda passando; perto da água, o
+junco e a taboa na mesma mancha inclinam mais e vão e voltam devagar algumas
+vezes, e ainda balançam um pouco depois que a grama já parou. As cortinas do
+salgueiro balançam lentas, como pêndulo longo.
+
+Testes: `vento_v2c.test.ts` (período, amortecimento, amplitude e a parte
+deitada crescem com a altura, contínuos; o período segue √altura e é o que a
+curva faz; a grama até 0,5 u assenta antes de 60% do sopro e a de 0,7 u
+antes do fim, com tremido de 1–3 px; a planta alta oscila algumas vezes e
+mais devagar; o mesmo sopro dá resposta proporcional — período/√h, τ/h e
+amplitude/√h constantes, força em dobro dá resposta em dobro; sem pop no
+começo nem no fim; a cauda nunca encosta no sopro seguinte; o que o shader
+lê é a regra, também na cauda; grama, cartão, flor, beira e flora passam a
+altura). `vento_v2.test.ts`, `vento_passagem_v1.test.ts` e
+`flora_vento_l13.test.ts` medem a brisa no pico da resposta pela altura
+(`picoDaResposta`).
 ## Hastes espaçadas no cartão do junco (lote L12: B23)
 
 Pedido do operador (2026-12-14, depois do L7): com o traço grosso da R6b, as

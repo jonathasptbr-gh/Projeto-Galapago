@@ -179,7 +179,8 @@ passando por cima (cada vértice empurrado no próprio ponto). Agora as 8
 frondes da malha do estilo formam **4 grupos de duas vizinhas** e cada grupo
 **gira inteiro pela base**, sem deformar. Regra pura em
 [`sim/fronde`](../../web/src/sim/fronde.ts) (o shader é gerado dela); o
-vento por porte (`ventoPorte`, regra do V2/V2b) não mudou e soma depois do giro.
+vento por porte (`ventoPorte`, regra do V2/V2b; resposta pela altura no
+[V2c](agua.md#resposta-à-brisa-pela-altura-v2c)) soma depois do giro.
 
 - **Malha**: `samambaiaEstilo` grava, além da geometria de antes (idêntica),
   `fr` (o grupo de cada triângulo), `frondes` (o centro M de cada grupo,
@@ -336,7 +337,11 @@ e janelas) e o da oficina (`node --test tools/flora/flora.test.mjs`).
   grama, V2b —, vento forte e tremor; fora de um sopro a cortina fica quase
   parada, como a grama), até o teto, com ritmo de pêndulo (÷ √comprimento),
   e cada ponto anda em proporção à queda e sobe no arco. Num sopro a
-  cortina anda várias vezes o tremor da copa.
+  cortina anda várias vezes o tremor da copa. Desde o V2c a resposta ao
+  sopro é o pêndulo amortecido pela altura
+  ([guia do vento](agua.md#resposta-à-brisa-pela-altura-v2c)); a cortina
+  usa o `ventoPorte` de 3 argumentos, com a altura tirada do ritmo
+  (`(1,5 / ritmo)²`), então cortina longa balança mais e mais devagar.
 - **Custo** (plano da flora da janela inteira, perfil F1, copas de cartões;
   outra medida que a do T2, que contava por chunk): 42/96,144 1 772 651 →
   1 836 439 triângulos (74 salgueiros); 42/0,0 195 016 → 208 808; 7/48,48
