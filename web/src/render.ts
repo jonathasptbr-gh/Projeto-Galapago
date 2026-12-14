@@ -36,6 +36,19 @@ export interface QuadroEstilo {
 }
 
 /**
+ * Gancho do estudo PX (`estilo_imagem.ts`, só com `?estilo=` no link): sem
+ * ele (`null`, o padrão) o quadro é o de sempre.
+ */
+export interface GanchoEstiloImagem {
+  /** Depois de recriar o alvo da cena (`resize`). */
+  aoRedimensionar(alvo: THREE.WebGLRenderTarget): void;
+  /** Antes do desenho da cena. */
+  antesDaCena(cena: THREE.Object3D, camera: THREE.Camera, alvo: THREE.WebGLRenderTarget): void;
+  /** Depois da cena, antes do passe em meia resolução. */
+  depoisDaCena(camera: THREE.Camera, renderer: THREE.WebGLRenderer, quadCamera: THREE.Camera): void;
+}
+
+/**
  * GLSL comum aos dois passes do estilo (E2): câmera ortográfica para
  * reconstruir o ponto do mundo pela profundidade, e ruído de valor.
  */
@@ -152,6 +165,8 @@ export class Pipeline {
   private target: THREE.WebGLRenderTarget;
   private readonly quad: THREE.Mesh;
   private readonly material: THREE.ShaderMaterial;
+  /** Estudo PX (`estilo_imagem.ts`); `null` sem `?estilo=`. */
+  estiloImagem: GanchoEstiloImagem | null = null;
   private cssW = 1;
   private cssH = 1;
   scale = 100;
@@ -529,6 +544,17 @@ export class Pipeline {
     this.uniforms.tScene.value = this.target.texture;
     this.uniforms.tDepth.value = this.target.depthTexture;
     (this.uniforms.uResolution.value as THREE.Vector2).set(w, h);
+    this.estiloImagem?.aoRedimensionar(this.target);
+  }
+
+  /** Estudo PX: o código do passe final, para o estilo montar o seu. */
+  get fragmentoFinal(): string {
+    return this.material.fragmentShader;
+  }
+
+  /** Estudo PX: troca o material do passe final (mesmos uniforms). */
+  trocarMaterialFinal(m: THREE.ShaderMaterial): void {
+    this.quad.material = m;
   }
 
   /** Números fixos do estilo (`dados/estilo.json` → `pos`). */
@@ -674,8 +700,10 @@ export class Pipeline {
     this.fundoAgua.copiado = false;
     this.renderer.setRenderTarget(this.target);
     this.renderer.clear();
+    this.estiloImagem?.antesDaCena(scene, camera, this.target);
     // GL1: vista partida (origem flutuante) — sem tremor a ~10⁵ células.
     desenharComOrigemFlutuante(this.renderer, scene, camera);
+    this.estiloImagem?.depoisDaCena(camera, this.renderer, this.quadCamera);
     const u = this.uniforms;
     const meio = u.uFeixesAtivo.value > 0.5 || u.uTilt.value > 0;
     u.uMeioAtivo.value = meio ? 1 : 0;

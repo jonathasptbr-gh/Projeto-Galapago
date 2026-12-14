@@ -127,6 +127,7 @@ import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from '
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import { PERFIS, ROTULO_QUALIDADE, proximaQualidade, qualidadeInicial, type NomeQualidade } from './qualidade';
 import { MedidorPerf, perfPedido } from './medidor_perf';
+import { instalarEstiloImagem } from './estilo_imagem';
 
 const FIXED = 1 / 60;
 const PX = PX_CELULA;
@@ -190,6 +191,8 @@ ligarFundoAgua(pipeline.fundoAgua);
 configurarQualidadeAgua(PERFIS[qualidade].refracaoAgua, PERFIS[qualidade].causticas, PERFIS[qualidade].reflexoAgua, PERFIS[qualidade].fluidezAgua);
 // Um programa extra só no boot, em qualquer perfil: voltar para ALTA não compila nada.
 pipeline.aquecer();
+// Estudo PX (`?estilo=pixel3|pixel4|pintura|meia`): sem o parâmetro não faz nada.
+instalarEstiloImagem(pipeline, location.search);
 hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
 // T3: a copa de ramos só nas qualidades alta e média (antes da flora nascer).
 definirFolhagemT3(PERFIS[qualidade].folhagemT3);
