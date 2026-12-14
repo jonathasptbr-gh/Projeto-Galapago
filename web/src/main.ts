@@ -33,7 +33,7 @@ import { type aguaMapa, X0, Z0 } from './sim/natureza';
 import { PROF_NADO, fatorVau } from './sim/agua';
 import { passoTraco } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
-import { distanciaMinimaCameraAuto, pitchSemOclusao } from './sim/camera3d';
+import { distanciaMinimaCameraAuto, PitchSemOclusaoMemo } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo } from './sim/tempo';
@@ -500,6 +500,11 @@ function alturaChaoEm(l: { x: number; z: number }): number {
   if (!mapaJanela) return GROUND_Y;
   return alturaDoPonto(mapaJanela, l.x, l.z);
 }
+
+/** D-L4: as alturas do raio da câmera, sem objeto por amostra, e a memória do quadro anterior. */
+const chaoDaCamera = (x: number, z: number): number => (mapaJanela ? alturaDoPonto(mapaJanela, x, z) : GROUND_Y);
+const pitchOclusao = new PitchSemOclusaoMemo();
+const focoOclusao = { x: 0, y: 0, z: 0 };
 
 /** Célula da água de grade da janela no ponto de MUNDO (ou -1 fora). */
 function indiceAguaEm(x: number, z: number): number {
@@ -1594,11 +1599,17 @@ function syncViews(dt: number): void {
   // MORRO NÃO TAPA A CRIATURA (T4, decisão D4): se o chão entre a câmera e o
   // animal subir acima do eixo de visão, a câmera fica mais íngreme (sobe) só o
   // necessário; sobe depressa e volta devagar, para não pulsar no relevo.
-  const pitchLivre = pitchSemOclusao(
-    (x, z) => alturaChaoEm({ x, z }),
-    { x: local.x, y: chaoY + 0.55, z: local.y },
+  // D-L4: parada e sem girar, a câmera reaproveita a conta do quadro anterior.
+  focoOclusao.x = local.x;
+  focoOclusao.y = chaoY + 0.55;
+  focoOclusao.z = local.y;
+  const pitchLivre = pitchOclusao.calcular(
+    chaoDaCamera,
+    focoOclusao,
     rig.yaw,
-    rig.pitch
+    rig.pitch,
+    mapaJanela,
+    (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0
   );
   const ajusteAlvo = pitchLivre - rig.pitch;
   const kAjuste = 1 - Math.exp(-(ajusteAlvo < rig.ajustePitch ? 10 : 2.5) * Math.max(0, dt));

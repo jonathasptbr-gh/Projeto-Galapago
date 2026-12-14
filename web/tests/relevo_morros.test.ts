@@ -4,7 +4,7 @@ import superficieJson from '../src/data/superficie.json';
 import terrenosJson from '../src/data/terrenos.json';
 import { criarChao } from '../src/chao_view';
 import { comBiomasRelevo } from '../src/terreno_relevo_view';
-import { pitchSemOclusao, SEM_OCLUSAO_PADRAO } from '../src/sim/camera3d';
+import { pitchSemOclusao, PitchSemOclusaoMemo, SEM_OCLUSAO_PADRAO } from '../src/sim/camera3d';
 import { inclinacaoEm } from '../src/sim/niveis';
 import { SUPERFICIE, type Terrenos } from '../src/sim/mundo';
 import { gerarJanela } from '../src/sim/mapa/janela';
@@ -126,5 +126,31 @@ describe('T4 — câmera não deixa o morro tapar (D4)', () => {
   it('paredão colado: para no limite', () => {
     const p = pitchSemOclusao((_x, z) => (z > 0.2 ? 40 : 1), foco, 0, pitch);
     expect(p).toBeCloseTo(SEM_OCLUSAO_PADRAO.limite, 12);
+  });
+
+  it('D-L4: a memória dá o mesmo pitch e só refaz quando foco, giro, pitch, janela ou edição mudam', () => {
+    const morro = (x: number, z: number): number => 1 + 5 * Math.exp(-((z - 4) ** 2 + x * x) / 4);
+    let consultas = 0;
+    const chao = (x: number, z: number): number => { consultas++; return morro(x, z); };
+    const memo = new PitchSemOclusaoMemo();
+    const janelaA = {}, janelaB = {};
+    const f = { ...foco };
+    const casos: Array<[typeof f, number, number, object, number]> = [
+      [f, 0, pitch, janelaA, 0],
+      [f, 0, pitch, janelaA, 0],
+      [{ ...f, x: f.x + 0.25 }, 0, pitch, janelaA, 0],
+      [{ ...f, x: f.x + 0.25 }, 0.3, pitch, janelaA, 0],
+      [{ ...f, x: f.x + 0.25 }, 0.3, pitch - 0.1, janelaA, 0],
+      [{ ...f, x: f.x + 0.25 }, 0.3, pitch - 0.1, janelaB, 0],
+      [{ ...f, x: f.x + 0.25 }, 0.3, pitch - 0.1, janelaB, 1],
+      [{ ...f, x: f.x + 0.25 }, 0.3, pitch - 0.1, janelaB, 1],
+    ];
+    const refez = [true, false, true, true, true, true, true, false];
+    casos.forEach(([fo, yaw, p, jan, versao], i) => {
+      const antes = consultas;
+      expect(memo.calcular(chao, fo, yaw, p, jan, versao)).toBe(pitchSemOclusao(morro, fo, yaw, p));
+      expect(consultas > antes).toBe(refez[i]);
+    });
+    expect(memo.contas).toBe(6);
   });
 });

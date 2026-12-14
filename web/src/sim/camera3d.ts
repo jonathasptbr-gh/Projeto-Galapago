@@ -76,3 +76,54 @@ export function pitchSemOclusao(
   }
   return Math.max(opcoes.limite, Math.min(pitch, -Math.atan(tanNecessaria)));
 }
+
+/**
+ * D-L4 (RV-D, 2026-12-14): `pitchSemOclusao` com memória do último quadro. As
+ * 48 alturas do raio custam caro perto da água (cada uma desce até `aguaEm`);
+ * com a criatura parada e a câmera sem girar, as entradas são as MESMAS e o
+ * resultado também — então só refaz quando algo muda. `fonte` é o dono das
+ * alturas (a janela do mapa) e `versao` o contador de edições do relevo dela
+ * (cratera/aterro): mudar qualquer um refaz. Mesmo resultado, bit a bit.
+ */
+export class PitchSemOclusaoMemo {
+  private fonte: object | null = null;
+  private versao = Number.NaN;
+  private fx = Number.NaN;
+  private fy = Number.NaN;
+  private fz = Number.NaN;
+  private yaw = Number.NaN;
+  private pitch = Number.NaN;
+  private opcoes: OpcoesSemOclusao | null = null;
+  private valor = 0;
+  /** Quantas vezes refez a conta (teste e medidor). */
+  contas = 0;
+
+  calcular(
+    chaoEm: (x: number, z: number) => number,
+    foco: Vec3,
+    yaw: number,
+    pitch: number,
+    fonte: object | null,
+    versao: number,
+    opcoes: OpcoesSemOclusao = SEM_OCLUSAO_PADRAO
+  ): number {
+    if (
+      fonte === this.fonte && versao === this.versao && opcoes === this.opcoes &&
+      foco.x === this.fx && foco.y === this.fy && foco.z === this.fz &&
+      yaw === this.yaw && pitch === this.pitch
+    ) {
+      return this.valor;
+    }
+    this.valor = pitchSemOclusao(chaoEm, foco, yaw, pitch, opcoes);
+    this.fonte = fonte;
+    this.versao = versao;
+    this.opcoes = opcoes;
+    this.fx = foco.x;
+    this.fy = foco.y;
+    this.fz = foco.z;
+    this.yaw = yaw;
+    this.pitch = pitch;
+    this.contas++;
+    return this.valor;
+  }
+}
