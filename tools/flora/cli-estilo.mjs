@@ -23,7 +23,7 @@ export const PACK_T3 = path.join(ROOT, 'web/public/data/flora_t3.json');
 export const ATLAS_T3 = path.join(ROOT, 'web/public/data/flora_t3_atlas.png');
 /**
  * GL3a: as espécies frias. Fica fora de `web/public` (o service worker
- * pré-carrega tudo dali) até o GL3 pôr as espécies no mapa e levar o pacote
+ * pré-carrega dali tudo o que não é sob demanda) até o GL3 pôr as espécies no mapa e levar o pacote
  * para `web/public/data`.
  */
 export const PACK_FRIAS = path.join(DIR, 'flora_frias.json');

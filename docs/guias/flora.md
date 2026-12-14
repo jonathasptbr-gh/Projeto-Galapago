@@ -695,7 +695,7 @@ temperatura são o GL3. Gerador:
   (lenho e copa clássica das árvores, como o `flora_f1.json`; plantas
   `Frio_*`; rochas), `estilo` (copas em cartões) e `t3` (copas em ramos, uv no
   atlas frio); âncoras e custo em `meta`. Fica na oficina, fora de
-  `web/public` (o service worker pré-carrega tudo dali), e as copas frias
+  `web/public` (o service worker pré-carrega dali tudo o que não é sob demanda), e as copas frias
   **não** entram no `flora_estilo.json` nem no `flora_t3.json`: nada a mais
   no download de hoje, e o atlas e o `flora_t3.json` do jogo ficam byte a
   byte os de antes (o B31 investiga a folhagem). O GL3 leva o pacote e o

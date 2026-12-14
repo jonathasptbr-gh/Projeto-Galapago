@@ -78,6 +78,7 @@ import {
   type TipoFlora,
 } from './sim/flora_plano';
 import superficieJson from './data/superficie.json';
+import { urlDoArquivo } from './arquivos';
 
 // --- asset ------------------------------------------------------------------
 
@@ -118,7 +119,7 @@ let promessaFlora: Promise<FloraAsset | null> | null = null;
 export function carregarFloraDetalhada(): Promise<FloraAsset | null> {
   if (!promessaFlora) {
     promessaFlora = (async () => {
-      const url = `${import.meta.env.BASE_URL}data/flora.json`;
+      const url = urlDoArquivo('data/flora.json');
       const resposta = await fetch(url);
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
       const lido = comRaizes(validarFlora(await resposta.json()));
@@ -177,7 +178,7 @@ export function carregarFloraF1(): Promise<FloraAsset | null> {
       const estilo = carregarEstiloLido();
       const base = await carregarFloraDetalhada();
       if (!base) return null;
-      const url = `${import.meta.env.BASE_URL}data/flora_f1.json`;
+      const url = urlDoArquivo('data/flora_f1.json');
       const resposta = await fetch(url);
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
       const lidos = validarFlora(await resposta.json());
@@ -244,7 +245,7 @@ let promessaEstilo: Promise<EstiloLido | null> | null = null;
 function carregarEstiloLido(): Promise<EstiloLido | null> {
   if (!promessaEstilo) {
     promessaEstilo = (async () => {
-      const url = `${import.meta.env.BASE_URL}data/flora_estilo.json`;
+      const url = urlDoArquivo('data/flora_estilo.json');
       const resposta = await fetch(url);
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
       const json = await resposta.json();
@@ -318,7 +319,7 @@ let promessaT3: Promise<Record<string, MalhaT3> | null> | null = null;
 export function carregarFloraT3(): Promise<Record<string, MalhaT3> | null> {
   if (!promessaT3) {
     promessaT3 = (async () => {
-      const url = `${import.meta.env.BASE_URL}data/flora_t3.json`;
+      const url = urlDoArquivo('data/flora_t3.json');
       const resposta = await fetch(url);
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
       return validarFloraT3(await resposta.json());
@@ -712,7 +713,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   }
   function aplicarT3(): void {
     if (folhagemT3Ligada && !folhagemT3Quebrada && !malhasT3) {
-      void Promise.all([carregarFloraT3(), carregarAtlasT3(`${import.meta.env.BASE_URL}data/flora_t3_atlas.png`, materiais.t3.u)])
+      void Promise.all([carregarFloraT3(), carregarAtlasT3(urlDoArquivo('data/flora_t3_atlas.png'), materiais.t3.u)])
         .then(([malhas, atlas]) => {
           if (!malhas || !atlas) {
             marcarFolhagemT3Quebrada(!malhas ? 'flora_t3.json não carregou' : 'atlas não carregou');

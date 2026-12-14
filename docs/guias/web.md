@@ -193,16 +193,39 @@ DEBUG** das opções (guardado em `localStorage`, `galapago-debug` e
 
 ## PWA e publicação
 
-O [service worker](../../web/public/sw.js) é versionado pelo
-[build](../../web/build/service_worker.ts): HTML, dados e modelo estáveis
-buscam rede primeiro, com cópia offline; bundles com hash usam cache primeiro.
-Resposta 200 com corpo vazio não substitui a cópia guardada (em 2026-12-13 o
-Pages serviu o `Lobo.glb` com 0 byte depois de um deploy, com o artefato
-inteiro, e o boot quebrou no GLTFLoader com "Invalid typed array length: 4";
-o teste `e2e/pwa.spec.mjs` cobre o caso). Se acontecer de novo no site, um
-deploy novo resolve.
-A versão nova só assume depois que as abas antigas fecham; a partida em curso
-não recarrega à força. O push em `main` dispara
+O [service worker](../../web/public/sw.js) guarda os arquivos **por conteúdo**
+(C-L4). O [build](../../web/build/service_worker.ts) grava no `sw.js` o hash
+(SHA-256) de cada arquivo do site; o cache `galapago-web-arquivos` é um só e
+persiste entre versões, com chave `arquivo?v=<hash>` (os bundles já têm hash
+no nome). Uma versão nova baixa **só os arquivos cujo hash mudou**, confere
+cada corpo pelo hash e, ao assumir, apaga o que não é dela. Medido no
+Chromium (build real, deploy que muda só o código): **0,69 MB** crus
+(0,25 MB gzip) contra 18,1 MB do SW anterior; o primeiro deploy depois do
+anterior também reaproveita o cache antigo quando o hash confere (1,3 MB).
+- A página pede dados e modelo com `?v=<hash>` (`src/arquivos.ts`; o mapa
+  vem do build em `__GALAPAGO_ARQUIVOS__`): cada versão recebe os bytes
+  dela, e a aba antiga nunca lê o dado da nova.
+- **Sob demanda** (`SOB_DEMANDA` no build): o que só uma qualidade usa
+  (a copa T3 e o atlas) não entra no precache obrigatório. A página pede
+  quando precisa e o SW guarda a cópia conferida; numa versão nova, ela é
+  atualizada junto só se o aparelho já a usava. Na baixa não é baixada.
+- O three vai num chunk próprio (`assets/three-*.js`, ~160 KB gzip), que não
+  muda entre deploys do jogo.
+- Navegação: rede primeiro (ao reabrir com rede, abre a versão publicada);
+  sem rede, o `index.html` da versão do SW, que conversa com os arquivos
+  dela. Corpo que não confere com o hash (o `Lobo.glb` vazio que o Pages
+  serviu em 2026-12-13) não entra no cache.
+- O SW não toca no `localStorage`: o save atravessa a troca de versão.
+- O GLSL não é minificado no build: o ganho (~17 KB gzip) não paga o risco
+  de um shader quebrar só no aparelho.
+
+O `e2e/pwa.spec.mjs` prova instalação, atualização só do que mudou (conta
+os pedidos ao servidor), a aba antiga sem mistura, a migração do cache
+antigo, o offline e o save.
+A versão nova do SW só assume depois que as abas antigas fecham; a partida
+em curso não recarrega à força. **Atualizar no celular:** fechar o app (tirar
+dos recentes) e abrir de novo com rede — a navegação vem da rede, então a
+versão publicada abre já nessa vez. O push em `main` dispara
 [o workflow](../../.github/workflows/web.yml): `tools/testes.sh`, Playwright,
 carimbo de SHA em `version.json` e GitHub Pages. Conferir
 `tools/estado.sh --ci`: **publicado** significa que o site serve aquele SHA,
