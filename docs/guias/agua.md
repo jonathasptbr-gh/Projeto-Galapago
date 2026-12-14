@@ -2907,6 +2907,27 @@ inteiro igual ao `aguaHash`).
   faixa molhada, da lama, da praia e do leito, e ergue o chão nas pontas
   (`hAgua + micro`); a maré escurece a **faixa de recém-molhado** (três
   instantes: agora, −1,5 s e −3 s; seca em ~4 s, na laje ~1,5 s).
+- **Recuo com teto pela meia largura** (`margem_chunk.tetoDoRecuo`, atributo
+  `beiraRecuo` da lâmina): do vértice, sobe pelo gradiente da `margemAgua`
+  até o máximo da seção (até 1 u) e tira `FOLGA_RECUO` (0,15 u), até o
+  `RECUO_MAX`. No fio estreito a maré baixa recua as duas beiras sem partir
+  o fio (o pescoço do poço de cima da garganta da laje, semente 7, partia em
+  parte do ciclo com o teto fixo); na água larga nada muda.
+- **Flora pela maré alta** (etapa 3, `hidrografia.mareAltaEm` = a receita do
+  ponto + `avancoDaMareAlta`): a grama (`grama_chunk.margemDaGramaNaArea`)
+  conta a distância da linha da maré alta, não da média (a receita numa
+  grade de 1 u, o micro-relevo exato no ponto); no decor da margem a planta
+  baixa, as plantas e samambaias do olho d'água e os seixos secos em par só
+  nascem além dela (`decorDaMargem`; os seixos do banco de cascalho e a
+  pedra da beira, meio dentro d'água, ficam); na terra das plantas da beira
+  a faixa que ela molha é do junco (no mínimo os 0,35 u de antes) e sob ela
+  não nasce ciperácea (`plantaNoPonto`). Os arbustos (de 0,7 u) já ficavam
+  além.
+- **Casca de lama** (`relevo_view`, `relevoBeiraViva`): a mesma conta do
+  chão — a borda da lama anda com o micro-relevo (parado; a maré não muda a
+  lama) e a lama sobe nas pontas. As pegadas (P1) só se desenham onde a
+  casca é lama, então seguem a mesma borda; a regra delas (`lamaDaBeira`)
+  não muda.
 - **Perfis e convivência:** `uBeiraMare` = maré ligada (ALTA e MÉDIA, com as
   marolas; no BAIXA fica o micro-contorno parado) × (1 − peso da cheia): na
   cheia (A7e/A7f) a borda é só a da lâmina da grade. Chuva, pegadas,
@@ -2924,8 +2945,24 @@ inteiro igual ao `aguaHash`).
 [Testes](../../web/tests/beira_viva.test.ts) (sementes 42, 7, 1234): hash e
 ruído, média zero do micro-relevo, fator por tipo de água (e na hidrografia
 real), maré de ~2 cm em ~11 s com fase que anda, tetos, receita por tipo e a
-inclinação dos vértices igual à do ponto. Não verificado: FPS no aparelho
-(`?debug=1`), o barranco e o gramado de perto. Falta a etapa 3 do estudo:
-grama, seixos e plantas da terra pela linha da maré alta
-(`avancoDaMareAlta`, `relevo.receitaBeiraEm` já prontos) e a casca de lama
-pelo mesmo campo.
+inclinação dos vértices igual à do ponto. Etapa 3:
+[flora](../../web/tests/beira_viva_flora.test.ts) (sementes 42, 7, 1234:
+nenhum fio nem cartão de grama, planta de terra ou ciperácea sob a maré
+alta; o junco da terra dentro da faixa que ela molha) e
+[gargalo](../../web/tests/beira_viva_gargalo.test.ts) (semente 7: numa grade
+fina, a água coberta de cada corpo d'água não se parte em nenhum instante
+do ciclo; com o teto fixo de 0,2 u se partia). Medido na captura do
+barranco (semente 42): 223 draw calls antes e depois, nenhum triângulo nem
+textura novos. Não verificado: FPS no aparelho (`?debug=1`) e a casca de
+lama em imagem (a regra dela é a do chão; o teste lógico não prova o
+shader).
+
+![Laje (semente 7): o fio inteiro nos seis instantes](../estudos/r7/r7_laje7_flora_prancha.jpg)
+
+![Beira comum (semente 42, 138,386): a grama para na maré alta](../estudos/r7/r7_comum_flora_prancha.jpg)
+
+![Barranco (semente 42, 48,202)](../estudos/r7/r7_barranco_flora_prancha.jpg)
+
+![Gramado (semente 42, 25,163)](../estudos/r7/r7_gramado_flora_prancha.jpg)
+
+[Animação da laje](../estudos/r7/r7_laje7_mare.gif).
