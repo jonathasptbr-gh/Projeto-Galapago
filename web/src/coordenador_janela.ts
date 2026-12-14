@@ -156,6 +156,12 @@ export interface ConstrutoresJanela {
   /** M-L6: `estatico` é o banhado e a água fixa que o Worker já calculou. */
   superficie(mapa: MapaGerado, vegetacao: VegetacaoMapa, estatico?: EstaticoJanela): Superficie;
   agua(mapa: MapaGerado, estatico?: EstaticoJanela): Agua;
+  /**
+   * M-L8: o que o `main` quer pronto antes da troca (fogo e copas das
+   * partículas da janela nova), calculado na fase `dados`; chega de volta em
+   * `efeitos.definirCopas`. Sem o método, nada (a troca calcula).
+   */
+  extras?(mapa: MapaGerado, vegetacao: VegetacaoMapa, estatico?: EstaticoJanela): unknown;
 }
 
 /** A janela nova que o `main` passa a usar (atribuída nesta ordem). */
@@ -176,7 +182,8 @@ export interface EfeitosShift {
   rebasear(dx: number, dz: number): void;
   trocarJanela(janela: JanelaTrocada): void;
   refazerAlvos(mapa: MapaGerado, vegetacao: VegetacaoMapa): void;
-  definirCopas(vegetacao: VegetacaoMapa): void;
+  /** M-L8: `extras` é o que `construir.extras` preparou (ausente no caminho síncrono). */
+  definirCopas(vegetacao: VegetacaoMapa, extras?: unknown): void;
   atualizarUrl(): void;
   registrarShift(dados: Record<string, unknown>): void;
 }
@@ -231,6 +238,8 @@ export interface PrefetchJanela<C> {
   mundo: Mundo | null;
   superficie: Superficie | null;
   agua: Agua | null;
+  /** M-L8: o que `construir.extras` devolveu (`undefined`: ainda não feito). */
+  extras?: unknown;
   conteudo: C | null;
   msDados: number;
   msTotal: number;
@@ -678,6 +687,9 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
           prefetch.superficie = construir.superficie(dados.mapa, dados.vegetacao, dados.estatico);
         } else if (!prefetch.agua) {
           prefetch.agua = construir.agua(dados.mapa, dados.estatico);
+        } else if (construir.extras && !('extras' in prefetch)) {
+          // M-L8: fogo e copas da janela nova saem do quadro da troca.
+          prefetch.extras = construir.extras(dados.mapa, dados.vegetacao, dados.estatico);
         } else {
           prefetch.conteudo = cena.preparar(dados.mapa, prefetch.mundo, {
             vegetacao: dados.vegetacao,
@@ -807,7 +819,7 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
       const msCena = this.agora() - tCena;
 
       const tCopas = this.agora();
-      efeitos.definirCopas(vegetacao);
+      efeitos.definirCopas(vegetacao, prefetch.extras);
       efeitos.atualizarUrl();
       const msCopas = this.agora() - tCopas;
 

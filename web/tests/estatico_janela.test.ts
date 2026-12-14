@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import aguaJson from '../src/data/agua.json';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { SELO_RELEVO, aplicarEdicoes, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
-import { estaticoDaJanela } from '../src/sim/mapa/estatico_janela';
+import { copasDeBuffer, estaticoDaJanela } from '../src/sim/mapa/estatico_janela';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import {
+  alturaDoPonto,
+  copasParaParticulas,
   campoAguaDaJanela,
   gerarVegetacaoDaJanela,
   origemDoSelo,
@@ -79,6 +81,20 @@ describe('M-L6 — estático da janela (banhado e água fixa) fora da thread pri
     const refeita = campoAguaDaJanela(mapa, aguaJson, dados.estatico);
     expect(hash(refeita)).toBe(hash(campoAguaDaJanela(mapa, aguaJson)));
     expect(hash(refeita)).not.toBe(hash(campoAguaDaJanela(janela(42, 0, antes), aguaJson)));
+  });
+
+  it('M-L8: as copas das partículas do Worker são as da thread principal (com selo no pedido)', () => {
+    for (const semente of [42, 7, 1234]) {
+      const [ox, oz] = origemDoSelo(semente);
+      const selo: EdicaoRelevo = { x: ox + 40.5, z: oz + 40.5, ...SELO_RELEVO.cratera };
+      const dados = prepararJanela(ox + 16, oz, semente, [[ox / 16 + 5, oz / 16]], [selo], undefined, undefined, { estatico: true });
+      const copas = structuredClone(dados.estatico!.copas!);
+      expect(dados.estatico!.selos).toBe(1);
+      const mapa = janela(semente, 16, [selo]);
+      const lista = copasParaParticulas(dados.vegetacao, (x, z) => alturaDoPonto(mapa, x, z));
+      expect(lista.length).toBeGreaterThan(10);
+      expect(copasDeBuffer(copas)).toEqual(lista);
+    }
   });
 
   it('sem o pedido do estático, o preparo não o calcula', () => {

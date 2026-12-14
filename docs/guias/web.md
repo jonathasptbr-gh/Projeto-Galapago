@@ -216,6 +216,15 @@ que não aparece. Conferido desenhando o mesmo quadro com e sem a mudança
   quadro depois do tiro de 200–520 ms para 17–33 ms. A paridade é testada: as malhas feitas com os
   dados do Worker são iguais às feitas na thread principal (a lâmina, também
   à função antiga; as instâncias da flora, também ao `Matrix4.compose`). Medir com `?debug=1` e os registros `GALAPAGO_TAREFA`.
+- **Quadro da troca** (M-L8): as copas das partículas da janela nova vêm
+  do Worker (`copasDaJanela`, com o chão visível já nos selos do pedido) e
+  o fogo da janela é montado na fase `dados` (`construir.extras`); na troca
+  ficam só a cópia da sobreposição do fogo e a entrega das copas. Selo novo
+  depois do pedido: a troca calcula como antes. Medido no Chromium com a
+  CPU 4× mais lenta (caminhada de 30 s): etapa `copas` da troca de 12–33 ms
+  (um caso de 240–280 ms: o `aguaFixaEm` das copas com a hidrografia fria
+  na thread principal) para 3,5–9 ms; quadro da troca de 19–63 ms para
+  10–36 ms.
 - **Memória do Worker** (M-L4): entre pedidos, o Worker guarda os chunks do
   mapa (até 100, ~0,9 MB; sai o mais antigo) e o campo de relevo sem
   edições da última janela (~0,1 MB), em

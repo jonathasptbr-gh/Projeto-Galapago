@@ -20,7 +20,8 @@ import { Agua } from '../agua';
 import { velocidadeCorrenteza } from '../agua_fluidez';
 import { bolsoesDaJanela } from '../chuva_agua';
 import type { Vec2i } from '../vec';
-import { alturaChao, chaoMedioDaCelula } from './altura_jogo';
+import { Y_MAR_JOGO, alturaChao, chaoMedioDaCelula } from './altura_jogo';
+import type { VegetacaoMapa } from './vegetacao';
 import type { CampoEditavel } from './edicao_relevo';
 import type { MapaGerado } from './janela';
 import { aguaFixaEm, hidroDoRelevo } from './relevo';
@@ -48,6 +49,10 @@ export interface EstaticoJanela {
   agua: AguaEstatica;
   /** O banhado da superfície (`banhadoDaJanela`); ausente sem relevo. */
   banhado?: Float32Array;
+  /** M-L8: copas das partículas (`copasDaJanela`), com a vegetação do preparo. */
+  copas?: Float64Array;
+  /** Quantos selos o mapa tinha (vale para as copas). */
+  selos?: number;
 }
 
 /** Selos já aplicados ao campo de relevo da janela. */
@@ -149,10 +154,63 @@ export function aplicarAguaEstatica(agua: Agua, est: AguaEstatica): void {
   if (est.bolsao.length) agua.bolsao = est.bolsao;
 }
 
+/**
+ * Altura VISÍVEL do chão num ponto de mundo: o relevo contínuo da janela, ou
+ * o nível da água fixa onde ela cobre o chão (`alturaDoPonto` da cena).
+ */
+export function alturaVisivel(mapa: MapaGerado, x: number, z: number): number {
+  const chao = alturaChao(mapa.relevo, x, z, mapa.semente);
+  // Sem mar: a água fixa tem o próprio nível; o chão abaixo dele nunca é
+  // arbitrariamente elevado até o antigo datum do mar.
+  const agua = aguaFixaEm(x, z, mapa.semente);
+  return agua ? Math.max(chao, agua.nivel) : chao;
+}
+
+const TRONCO_COPA: Record<string, number> = { mata: 3, tilia: 2.4, betula: 4.8, arvoreta: 1.4, salgueiro: 2.6 };
+
+/** Copas para as partículas (cobertura da chuva/neve e altura da folha). */
+export function copasParaParticulas(
+  vegetacao: VegetacaoMapa,
+  chaoEm?: (x: number, z: number) => number,
+): { x: number; z: number; raio: number; topo: number }[] {
+  return vegetacao.arvores.map((a) => ({
+    x: a.x,
+    z: a.z,
+    raio: a.raio * 2.2 * (a.largura ?? 1),
+    topo: (chaoEm ? chaoEm(a.x, a.z) : alturaDoNivel(a.nivel)) + (TRONCO_COPA[a.especie] ?? 3) * (a.porte ?? 1),
+  }));
+}
+
+function alturaDoNivel(nivel: number): number {
+  return Number.isFinite(nivel) && nivel > 0 ? nivel * UNIDADE_POR_NIVEL : Y_MAR_JOGO;
+}
+
+/**
+ * M-L8: as copas das partículas da janela (x, z, raio, topo por árvore), com
+ * o chão visível do mapa já com os selos do pedido.
+ */
+export function copasDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa): Float64Array {
+  const lista = copasParaParticulas(vegetacao, (x, z) => alturaVisivel(mapa, x, z));
+  const out = new Float64Array(lista.length * 4);
+  lista.forEach((c, i) => out.set([c.x, c.z, c.raio, c.topo], i * 4));
+  return out;
+}
+
+/** As copas de `copasDaJanela` de volta em objetos. */
+export function copasDeBuffer(b: Float64Array): { x: number; z: number; raio: number; topo: number }[] {
+  const out: { x: number; z: number; raio: number; topo: number }[] = [];
+  for (let i = 0; i < b.length; i += 4) out.push({ x: b[i], z: b[i + 1], raio: b[i + 2], topo: b[i + 3] });
+  return out;
+}
+
 /** O estático inteiro da janela (água e banhado), para o Worker. */
-export function estaticoDaJanela(mapa: MapaGerado, cfgAgua: unknown = {}): EstaticoJanela {
+export function estaticoDaJanela(mapa: MapaGerado, cfgAgua: unknown = {}, vegetacao?: VegetacaoMapa): EstaticoJanela {
   const banhado = banhadoDaJanela(mapa);
-  return { agua: aguaEstaticaDaJanela(mapa, cfgAgua), ...(banhado ? { banhado } : {}) };
+  return {
+    agua: aguaEstaticaDaJanela(mapa, cfgAgua),
+    ...(banhado ? { banhado } : {}),
+    ...(vegetacao ? { copas: copasDaJanela(mapa, vegetacao), selos: selosDoCampo(mapa) } : {}),
+  };
 }
 
 /** Buffers do estático (transferíveis). */
@@ -160,5 +218,6 @@ export function buffersDoEstatico(e: EstaticoJanela): ArrayBuffer[] {
   const a = e.agua;
   const out = [a.chao.buffer, a.rioIdx.buffer, a.rioPar.buffer, a.bolsao.buffer] as ArrayBuffer[];
   if (e.banhado) out.push(e.banhado.buffer as ArrayBuffer);
+  if (e.copas) out.push(e.copas.buffer as ArrayBuffer);
   return out;
 }

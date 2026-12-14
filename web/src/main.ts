@@ -63,6 +63,7 @@ import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela, origemDaJanela } from './sim/mapa/gerenciador';
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
+import { copasDeBuffer } from './sim/mapa/estatico_janela';
 import { resumoDaFlora } from './flora_detalhada';
 import { escolherSemente, urlSemMundo } from './abertura';
 import {
@@ -939,10 +940,19 @@ function rebasearJanela(dx: number, dz: number): void {
  * Fogo da janela nova: fichas do mapa/vegetação/selos e, onde as janelas se
  * sobrepõem, o fogo e a queimada da anterior (como a água na B1).
  */
-function trocarFogo(vegetacao: VegetacaoMapa): void {
+/** M-L8: o que a fase `dados` deixa pronto para a troca (ver `construir.extras`). */
+interface ExtrasJanela {
+  mapa: MapaGerado;
+  /** Quantos selos havia: com um selo novo depois, a troca refaz. */
+  selos: number;
+  copas: Array<{ x: number; z: number; raio: number; topo: number }>;
+  fogo: Fogo;
+}
+
+function trocarFogo(vegetacao: VegetacaoMapa, pronto?: Fogo): void {
   if (!mapaJanela) return;
   const anterior = fogo;
-  const novo = fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson);
+  const novo = pronto ?? fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson);
   if (anterior) {
     novo.copiarSobreposicaoDe(anterior, novo.origem[0] - anterior.origem[0], novo.origem[1] - anterior.origem[1]);
   }
@@ -1226,6 +1236,17 @@ function criarCoordenador(
       // M-L6: com o banhado e a água fixa do Worker, só repassa.
       superficie: (mapa, vegetacao, estatico) => superficieDaJanela(mapa, vegetacao, estatico),
       agua: (mapa, estatico) => campoAguaDaJanela(mapa, aguaJson, estatico),
+      // M-L8: copas das partículas e fogo da janela nova, fora do quadro da troca.
+      // As copas vêm do Worker (o chão visível lê a água fixa, cara com a
+      // memória da hidrografia fria aqui), se ele viu os mesmos selos.
+      extras: (mapa, vegetacao, estatico): ExtrasJanela => ({
+        mapa,
+        selos: edicoesRelevo.length,
+        copas: estatico?.copas && estatico.selos === edicoesRelevo.length
+          ? copasDeBuffer(estatico.copas)
+          : copasParaParticulas(vegetacao, (x, z) => alturaDoPonto(mapa, x, z)),
+        fogo: fogoDaJanela(mapa, vegetacao, edicoesRelevo, fogoJson),
+      }),
     },
     // O corpo nunca é trocado depois do boot; o rebase mexe na posição dele.
     corpo: () => c.pos,
@@ -1253,7 +1274,15 @@ function criarCoordenador(
         agua = j.agua;
       },
       refazerAlvos: (nova, vegetacao) => refazerAlvos(nova, vegetacao),
-      definirCopas: (vegetacao) => {
+      definirCopas: (vegetacao, extras) => {
+        // M-L8: preparados na fase `dados` com o mesmo mapa e os mesmos selos;
+        // selo novo desde então: a conta de sempre, aqui.
+        const pronto = extras as ExtrasJanela | undefined;
+        if (pronto && pronto.selos === edicoesRelevo.length && pronto.mapa === mapaJanela) {
+          particulas?.definirCopas(pronto.copas);
+          trocarFogo(vegetacao, pronto.fogo);
+          return;
+        }
         particulas?.definirCopas(copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));
         trocarFogo(vegetacao);
       },

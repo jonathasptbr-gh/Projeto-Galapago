@@ -182,6 +182,8 @@ interface Opcoes {
   margem?: 'jogo';
   /** ms que cada etapa da fase `dados` (Mundo, Superfície, água) avança o relógio. */
   custoDados?: number;
+  /** M-L8: com `construir.extras` (fogo e copas preparados antes da troca). */
+  extras?: boolean;
 }
 
 function montar(opcoes: Opcoes) {
@@ -191,6 +193,7 @@ function montar(opcoes: Opcoes) {
   const shifts: Record<string, unknown>[] = [];
   const rebases: Array<[number, number]> = [];
   const trocas: JanelaTrocada[] = [];
+  const copasExtras: unknown[] = [];
   const pos = { x: opcoes.pos[0] * PX_CELULA, y: opcoes.pos[1] * PX_CELULA };
   const anterior = { x: pos.x, y: pos.y };
   const [ox, oz] = opcoes.origem ?? [0, 0];
@@ -230,6 +233,14 @@ function montar(opcoes: Opcoes) {
         relogio.t += opcoes.custoDados ?? 0;
         return { mapa } as unknown as Agua;
       },
+      ...(opcoes.extras
+        ? {
+            extras: (mapa: MapaGerado) => {
+              ordem.push('extras');
+              return { extrasDe: mapa.origem };
+            },
+          }
+        : {}),
     },
     corpo: () => pos,
     corpoAnterior: () => anterior,
@@ -252,8 +263,9 @@ function montar(opcoes: Opcoes) {
       refazerAlvos: () => {
         ordem.push('alvos');
       },
-      definirCopas: () => {
+      definirCopas: (_v, extras) => {
         ordem.push('copas');
+        copasExtras.push(extras);
       },
       atualizarUrl: () => {
         ordem.push('url');
@@ -302,6 +314,7 @@ function montar(opcoes: Opcoes) {
     shifts,
     rebases,
     trocas,
+    copasExtras,
     pos,
     quadro,
     irPara,
@@ -312,8 +325,8 @@ function montar(opcoes: Opcoes) {
 }
 
 /** Corpo a leste andando para leste até a janela (16, 0) ficar pronta. */
-function prontoParaLeste(passos = 3) {
-  const m = montar({ pos: [50, 40] });
+function prontoParaLeste(passos = 3, extras = false) {
+  const m = montar({ pos: [50, 40], extras });
   m.cena.passosPorConteudo = passos;
   m.quadro(1);
   m.porta().responder(m.porta().pedidos[0]);
@@ -640,6 +653,25 @@ describe('coordenador — pré-construção', () => {
       { onde: 'passo', ms: 25, jobs: 0.2 },
       { onde: 'prefetch_frame', ms: 25 },
     ]);
+  });
+});
+
+describe('coordenador — M-L8 (2026-12-14): fogo e copas fora do quadro da troca', () => {
+  it('`construir.extras` roda na fase dados (depois da água) e a troca entrega o resultado a `definirCopas`', () => {
+    const m = prontoParaLeste(3, true);
+    expect(m.ordem.filter((o) => ['mundo', 'superficie', 'agua', 'extras', 'preparar'].includes(o))).toEqual(['mundo', 'superficie', 'agua', 'extras', 'preparar']);
+    m.ordem.length = 0;
+    m.relogio.t += 1;
+    m.irPara(DISPARO + 0.5, 40);
+    expect(m.ordem).not.toContain('extras');
+    expect(m.copasExtras).toEqual([{ extrasDe: [TAMANHO_CHUNK, 0] }]);
+  });
+
+  it('sem `construir.extras` (e no caminho síncrono) a troca recebe undefined e calcula', () => {
+    const m = prontoParaLeste();
+    m.relogio.t += 1;
+    m.irPara(DISPARO + 0.5, 40);
+    expect(m.copasExtras).toEqual([undefined]);
   });
 });
 

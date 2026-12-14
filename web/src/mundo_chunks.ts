@@ -28,7 +28,6 @@
 import * as THREE from 'three';
 import type { World } from './world';
 import {
-  PISO_NIVEL_1,
   carregarLobo,
   construirMata,
   type MataGerada,
@@ -72,8 +71,10 @@ import {
 import { Agua } from './sim/agua';
 import {
   aguaEstaticaDaJanela,
+  alturaVisivel,
   aplicarAguaEstatica,
   banhadoDaJanela,
+  copasParaParticulas,
   selosDoCampo,
   type EstaticoJanela,
 } from './sim/mapa/estatico_janela';
@@ -113,7 +114,6 @@ import {
 } from './sim/mapa/edicao_relevo';
 import { aguaFixaEm } from './sim/mapa/relevo';
 import {
-  Y_MAR_JOGO,
   alturaChao,
   chaoMedioDaCelula,
 } from './sim/mapa/altura_jogo';
@@ -130,7 +130,6 @@ import { lerEstilo } from './estilo';
 import { configurarEstiloChao } from './estilo_chao';
 import { criarEstiloCriatura } from './criatura_estilo';
 
-const UNIDADE_POR_NIVEL = PISO_NIVEL_1;
 
 /** Densidades do jogo: agora moram na camada pura (`sim/mapa/preparo.ts`). */
 export { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO };
@@ -205,21 +204,14 @@ export function origemDoSelo(semente: number): [number, number] {
   ];
 }
 
-function alturaDoNivel(nivel: number): number {
-  return Number.isFinite(nivel) && nivel > 0 ? nivel * UNIDADE_POR_NIVEL : Y_MAR_JOGO;
-}
-
 /**
  * Altura VISÍVEL do chão num ponto de mundo (T2): o relevo contínuo da janela
  * (o mesmo da malha), ou o mar onde o chão está submerso. Fora do campo da
  * janela, calculada na hora. É o que o lobo, os POIs e as partículas usam.
  */
 export function alturaDoPonto(mapa: MapaGerado, x: number, z: number): number {
-  const chao = alturaChao(mapa.relevo, x, z, mapa.semente);
-  // Sem mar: a água fixa tem o próprio nível; o chão abaixo dele nunca é
-  // arbitrariamente elevado até o antigo datum do mar.
-  const agua = aguaFixaEm(x, z, mapa.semente);
-  return agua ? Math.max(chao, agua.nivel) : chao;
+  // A regra mora na simulação (M-L8: o Worker usa a mesma nas copas).
+  return alturaVisivel(mapa, x, z);
 }
 
 /** O chão de verdade no ponto, mesmo sob a água (leito do rio/lago). */
@@ -236,25 +228,8 @@ export function copasDaVegetacao(vegetacao: VegetacaoMapa): CopaCenario[] {
   }));
 }
 
-/** Copas para as partículas (cobertura da chuva/neve e altura da folha). */
-export function copasParaParticulas(
-  vegetacao: VegetacaoMapa,
-  chaoEm?: (x: number, z: number) => number,
-): { x: number; z: number; raio: number; topo: number }[] {
-  const tronco: Record<string, number> = {
-    mata: 3,
-    tilia: 2.4,
-    betula: 4.8,
-    arvoreta: 1.4,
-    salgueiro: 2.6,
-  };
-  return vegetacao.arvores.map((a) => ({
-    x: a.x,
-    z: a.z,
-    raio: a.raio * 2.2 * (a.largura ?? 1),
-    topo: (chaoEm ? chaoEm(a.x, a.z) : alturaDoNivel(a.nivel)) + (tronco[a.especie] ?? 3) * (a.porte ?? 1),
-  }));
-}
+/** Copas para as partículas: a regra mora na simulação (M-L8). */
+export { copasParaParticulas };
 
 /**
  * Árvores da janela no formato do construtor de cena (`natureza.Arvore`).

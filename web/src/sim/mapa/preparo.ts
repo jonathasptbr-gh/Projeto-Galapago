@@ -290,7 +290,7 @@ export function prepararJanela(
   });
   const tRelevo = performance.now();
   // M-L6: o estático da fase `dados` (no campo já com os selos do pedido).
-  const estatico = opcoes.estatico ? estaticoDaJanela(mapa) : undefined;
+  const estatico = opcoes.estatico ? estaticoDaJanela(mapa, {}, vegetacao) : undefined;
   const tEstatico = performance.now();
   return {
     mapa,
