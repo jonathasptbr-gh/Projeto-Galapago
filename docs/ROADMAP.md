@@ -36,7 +36,7 @@ mexe só na linha do próprio item.
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (R5 publicada) | GL4 (depois do GL2) | outra frente em `água`/hidrografia |
 | Beira e flora | T2b (em andamento) | lote L15 → item 3 | outra frente em flora ou na camada da beira |
-| Vento | — (V2 ff94de0 publicado) | — | outra frente no vento da vegetação (o T2b só mexe no pêndulo do salgueiro) |
+| Vento | V2b (em andamento) | — | outra frente no vento da vegetação (o T2b só mexe no pêndulo do salgueiro) |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L9 publicado) | lote L16 | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
@@ -167,6 +167,7 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 | T2 | ~~**Revisão das espécies antigas**~~ feito ([guia](guias/flora.md#espécies-do-ecossistema-temperado-t2)): a palmeira saiu, o **salgueiro** entra na frente da mata ciliar (curva sobre a água); o **butiá** saiu, a **pereira** entra no mesmo papel (fruto pera, mesmo calendário); o "funil de galhos" era a **latifólia** da F1 (não o butiá) — a copa ganhou tufos no miolo e no topo, mesmas espécies e mesmos triângulos; **figueira → tília e emergente → bétula** (operador, 2026-12-14; entram no T2b) | pedido do operador (2026-12-14): a árvore em "funil de galhos" com folhas só por fora é feia; a palmeira e o butiá destoam do ecossistema temperado (neve, outono, carvalho, bisão, lobo); escolher as espécies já pensando nas faixas frias do GL3 | T1, L10 |
 | T2b | **Salgueiro cheio e árvore em duas metades** | pedido do operador (2026-12-14), ajuste do T2: o salgueiro ganha mais folhas, alinhadas aos galhos (há folhas soltas do galho); a árvore deixa de inclinar inteira — o tronco (reto ou curvo) se endireita no topo e a copa encaixa ali sempre na vertical, alinhada à gravidade (hoje a copa tomba junto e as folhas "caem" de lado); as cortinas do salgueiro balançam como pêndulo, mais sensíveis à brisa que as copas; por fim, a figueira vira **tília** (copa larga em domo, flor de verão) e a emergente vira **bétula** (tronco alto e fino de casca branca, segue nas faixas frias do GL3), mesmo papel e densidade | T2 |
 | V2 | ~~**Brisa visível e rajada na grama**~~ feito ([guia](guias/agua.md#brisa-visível-e-rajada-na-grama-v2)) | pedido do operador (2026-12-14), ajuste do V1: a brisa comum não se vê nas plantas — reforçar; as rajadas ocasionais passam também pela grama, como ondas fluidas (hoje só nas árvores) | V1 |
+| V2b | **Brisas espaçadas** | ajuste do V2 (operador, 2026-12-14): a ondulação frequente deixou a vegetação parecendo ondas de água — tirar as ondinhas contínuas; só brisas espaçadas no tempo e no espaço, e rajadas mais fortes, mais raras | V2 |
 | 3 | **F2 — arbustos e chão** | amora, framboesa, mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem, cogumelos por nicho | 2 (camada de fruto) |
 | 4 | ~~**F3 — plantas de água e pântano**~~ | virou a N3 (núcleo) e a R6 (resto) | — |
 | 5 | **Calibração de clima/estações** | números e aparência de temperatura, neve, chuva, vento, noite validados em mobile real ([conceito](conceito/mundo.md)) | — |
