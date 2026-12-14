@@ -123,6 +123,11 @@ git, não escreve nada e imprime um veredito com o motivo. Limites:
   relatório, resume ao operador, atualiza o roadmap, arquiva a sessão e abre
   a próxima; pergunta de design também passa por ela. O encerramento de
   ciclo abaixo vale só para sessão aberta fora da gerência.
+  **Um relatório por vez** (operador, 2026-12-14): a gerência leva ao operador
+  um relatório de cada vez, com as decisões dele; os outros que chegarem
+  ficam na fila (recolhidos e arquivados, mas não apresentados) até o
+  operador responder ou dar o atual por resolvido. Só entra junto o que
+  contribui para o relatório atual.
   **Modelo híbrido** (operador, 2026-12-13): item que escreve código,
   roda o gate e publica vai em **sessão própria** (máquina, CPU e clone
   isolados; sobrevive à gerência; o operador pode abrir e intervir). Tarefa
