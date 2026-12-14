@@ -216,6 +216,12 @@ que não aparece. Conferido desenhando o mesmo quadro com e sem a mudança
   quadro depois do tiro de 200–520 ms para 17–33 ms. A paridade é testada: as malhas feitas com os
   dados do Worker são iguais às feitas na thread principal (a lâmina, também
   à função antiga; as instâncias da flora, também ao `Matrix4.compose`). Medir com `?debug=1` e os registros `GALAPAGO_TAREFA`.
+- **Diagonal** (M-L10): andando na diagonal, a troca em x e z juntos
+  (`[16, 16]`) também vem pronta do Worker — o shift fica pendente, o
+  preparo passa a mirar a janela diagonal e a troca é de ponteiros. Medido
+  no Chromium com a CPU 4× mais lenta, da diagonal exata e fora dela, a 6 e
+  a 12 células/s: nenhuma troca pelo caminho síncrono (antes do M-L7, 7,2 s
+  num quadro). Teste no `coordenador_janela`.
 - **Quadro da troca** (M-L8): as copas das partículas da janela nova vêm
   do Worker (`copasDaJanela`, com o chão visível já nos selos do pedido) e
   o fogo da janela é montado na fase `dados` (`construir.extras`); na troca

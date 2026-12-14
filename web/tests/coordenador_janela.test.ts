@@ -747,6 +747,24 @@ describe('coordenador — M-L2 e M-L7 (2026-12-14)', () => {
     expect(m.porta().pedidos.map((p) => [p.origemX, p.origemZ])).toEqual([[0, TAMANHO_CHUNK]]);
   });
 
+  it('M-L10: na diagonal exata (x e z cruzam o disparo juntos) a troca [16, 16] também vem do Worker', () => {
+    const m = montar({ pos: [60, 60] });
+    m.cena.passosPorConteudo = 2;
+    // Um quadro por célula na diagonal até passar dos dois disparos juntos.
+    for (let i = 0; i < 6 && !m.coord.pendente; i++) m.quadro(PX_CELULA, PX_CELULA);
+    expect(m.coord.pendente).toEqual([TAMANHO_CHUNK, TAMANHO_CHUNK]);
+    // Parado: o preparo passa a mirar a janela diagonal que o shift espera.
+    for (let i = 0; i < 3; i++) m.quadro(0, 0);
+    const pedido = m.porta().pedidos.at(-1)!;
+    expect([pedido.origemX, pedido.origemZ]).toEqual([TAMANHO_CHUNK, TAMANHO_CHUNK]);
+    m.porta().responder(pedido);
+    for (let i = 0; i < 6 && m.gerente.origem[0] === 0; i++) m.quadro(0, 0);
+    expect(m.gerente.origem).toEqual([TAMANHO_CHUNK, TAMANHO_CHUNK]);
+    expect(m.rebases).toEqual([[TAMANHO_CHUNK, TAMANHO_CHUNK]]);
+    expect(m.cena.sincronos).toEqual([]);
+    expect(m.shifts.filter((s) => s.adiado !== true).every((s) => s.prefetch === true)).toBe(true);
+  });
+
   it('direcaoPeloMovimento: eixo além do disparo ou parado não conta', () => {
     expect(direcaoPeloMovimento({ x: 1, z: 0.001 }, 50, 60, 16)).toEqual({ x: 1, z: 0 });
     expect(direcaoPeloMovimento({ x: 1, z: 1 }, 50, 60, 16)).toEqual({ x: 0, z: 1 });
