@@ -14,6 +14,7 @@ import { fluxoVisual } from '../agua_fluidez';
 import { indiceNivel } from '../niveis';
 import { alturaChao } from './altura_jogo';
 import { MARGEM_MAX, distanciaMargem, haloMargem } from '../agua_margem';
+import { inclinacaoEm, receitaDaBeira } from '../beira_viva';
 import { TAMANHO_CHUNK } from './campo';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import { gerarChunkRelevo, LADO_REGIAO_PESOS, type ChunkRelevo } from './relevo_chunk';
@@ -107,6 +108,8 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
   const nx = c.campo.largura * r, nz = c.campo.altura * r;
   const [ox, oz] = c.campo.origem;
   const res = new Float32Array((nx + 1) * (nz + 1) * CANAIS_VIVA);
+  // R7: a inclinação lê o chão em coordenada de mundo (concorda na divisa).
+  const altura = (x: number, z: number): number => alturaChao(c.campo, x, z, c.semente);
   // N1: longe da beira a altura acima da água vale "alta" (o vértice sem
   // conta não pode puxar a interpolação para a linha d'água).
   for (let k = 6; k < res.length; k += CANAIS_VIVA) res[k] = ALTURA_SECA;
@@ -135,6 +138,14 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
     res[k + 7] = v.lama;
     // R5: laje de pedra (margem e leito de rocha).
     res[k + 8] = v.laje;
+    // R7: a receita da beira viva (inclinação do chão, fator da maré,
+    // amplitude e grão do micro-relevo) — a lâmina lê as mesmas (`beiraViva`).
+    const wx = (ox * r + x) / r, wz = (oz * r + z) / r;
+    const rb = receitaDaBeira(v, inclinacaoEm(altura, wx, wz, 1 / r));
+    res[k + 9] = rb.incl;
+    res[k + 10] = rb.fator;
+    res[k + 11] = rb.amp;
+    res[k + 12] = rb.grao;
     algum = true;
   }
   return algum ? res : null;
@@ -144,11 +155,13 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
  * Canais da margem viva por vértice: curva (com o barranco), nascente,
  * gramado (R1), cascalho, no barranco a profundidade abaixo do topo da
  * parede (R2), a várzea (R3), a altura do chão acima da água e a lama com
- * causa (N1) e a laje de pedra (R5). Os 4 primeiros vão ao atributo
- * `margemViva`; os dois seguintes, aos `margemCorte` e `margemVarzea`; os
- * dois depois, ao `margemAgua`; o último, ao `margemLaje`.
+ * causa (N1), a laje de pedra (R5) e a receita da beira viva (R7:
+ * inclinação, fator da maré, amplitude e grão do micro-relevo). Os 4
+ * primeiros vão ao atributo `margemViva`; os dois seguintes, aos
+ * `margemCorte` e `margemVarzea`; os dois depois, ao `margemAgua`; o 9º,
+ * ao `margemLaje`; os 4 últimos, ao `beiraViva` (chão e lâmina).
  */
-export const CANAIS_VIVA = 9;
+export const CANAIS_VIVA = 13;
 
 /** N1: altura acima da água (u) dos vértices sem conta, longe da beira: "seco". */
 export const ALTURA_SECA = 2;
@@ -186,6 +199,12 @@ export interface LaminaAgua {
   fluxo: Float32Array;
   /** A6: turbidez do pântano por vértice (0 = cristalina), lida da mesma fonte do fluxo. */
   turvo: Float32Array;
+  /**
+   * R7: 1 no vértice com água fixa, 0 no do anel seco que só herda o nível.
+   * Interpolado, cai a 0 na borda de fora da malha: o avanço da maré na
+   * lâmina tem teto nele (sem isso a borda reta do anel aparecia).
+   */
+  anel: Float32Array;
   indices: Uint16Array | Uint32Array;
 }
 
@@ -276,5 +295,7 @@ export function laminaDoCampo(
   if (!indices.length) return null;
   // O mesmo tipo que o `setIndex(number[])` do three escolheria.
   const idx = total > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
-  return { pos, comNivel, mistura, alfa, prof, fluxo, turvo, indices: idx };
+  const anel = new Float32Array(total);
+  for (let i = 0; i < total; i++) anel[i] = molhado[i];
+  return { pos, comNivel, mistura, alfa, prof, fluxo, turvo, anel, indices: idx };
 }

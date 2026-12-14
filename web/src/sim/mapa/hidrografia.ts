@@ -2867,6 +2867,13 @@ export interface MargemViva {
    * (serra com declive forte, garganta e a rampa da saída dela).
    */
   laje: number;
+  /**
+   * R7: a água mais perto é lago (1) ou rio (0) — a mini-maré é menor na
+   * água parada (`sim/beira_viva.fatorMare`).
+   */
+  lago: number;
+  /** R7: energia do rio mais perto (0 no lago e no remanso, 1 na corredeira). */
+  corrente: number;
 }
 
 /** Até onde a nascente decora o chão em volta (musgo), a partir do centro do olho. */
@@ -2922,7 +2929,7 @@ function curvaDoLado(r: Rio, s: number, lado: number): number {
 /** Margem viva no ponto `(x, z)` (ver `MargemViva`). */
 export function margemVivaEm(x: number, z: number, semente: number, base: BaseRelevo): MargemViva {
   let curva = 0, nascente = 0, barranco = 0, gramado = 0, cascalho = 0, topoParede = 0, varzea = 0;
-  let nivel = Number.NaN, banhado = 0, lenta = 0, laje = 0;
+  let nivel = Number.NaN, banhado = 0, lenta = 0, laje = 0, ehLago = 0, corrente = 0;
   let melhor = -Infinity;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
     // O lago (água parada, margem de enseada) não tem lado de curva. N4: a
@@ -2930,7 +2937,7 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
     const lago = contornoDoLago(b, x, z, semente);
     if (lago > melhor) {
       melhor = lago; curva = 0; barranco = 0; gramado = 0; cascalho = 0; topoParede = 0; varzea = 0;
-      nivel = b.nivelLago; lenta = 0; laje = 0;
+      nivel = b.nivelLago; lenta = 0; laje = 0; ehLago = 1; corrente = 0;
     }
     // N1: as bordas das poças do banhado (R4) têm lama à vista.
     if (lago > -BANHADO_LAGO - 2 || b.pantano) banhado = Math.max(banhado, banhadoDoLago(b, x, z, base(x, z, semente), semente));
@@ -2952,6 +2959,8 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
         curva = curvaDoLado(rr, p.s, p.lado);
         lenta = calmaDoRio(rr, p.s);
         laje = lajeDoRioEm(rr, p.s);
+        ehLago = 0;
+        corrente = energiaDoRio(rr, p.s);
         // Topo da parede (R2): a margem sobe `frac` da altura em parede (ver
         // `chaoCortado`), a partir da faixa rasa logo abaixo do nível.
         const raso = p.nivel - 0.03;
@@ -2966,7 +2975,7 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
   const causaHidrica = Math.max(rampa(CURVA_HIDRICA[0], CURVA_HIDRICA[1], Math.abs(curva)),
     rampa(LENTA_HIDRICA[0], LENTA_HIDRICA[1], lenta), rampa(0, 0.25, Math.max(varzea, cascalho)),
     rampa(0.2, 0.5, banhado));
-  return { curva, nascente, barranco, gramado, cascalho, topoParede, varzea, nivel, lama, banhado, causaHidrica, laje };
+  return { curva, nascente, barranco, gramado, cascalho, topoParede, varzea, nivel, lama, banhado, causaHidrica, laje, lago: ehLago, corrente };
 }
 
 const S_LAMA = 61589;
