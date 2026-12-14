@@ -70,3 +70,43 @@ export function engrossarTroncosF1<M extends MalhaV>(meshes: Record<string, M>):
   }
   return out;
 }
+
+/**
+ * PÉ ENTERRADO (B20, L10, print do operador) — com o pé engrossado, a raiz
+ * aberta da base ficava toda acima do chão. A árvore desce no chão uma fração
+ * (`ENTERRA_PE`) da altura do pé da malha: a raiz some em parte e a base
+ * alargada continua visível. A altura do pé é medida na malha (puro): a
+ * primeira altura em que o maior raio do corte horizontal cai a
+ * `PE_ESTREITA` do raio no chão. Malha sem pé aberto (palmeira, conífera)
+ * usa `PE_SEM_RAIZ`.
+ */
+export const ENTERRA_PE = 0.5;
+export const PE_ESTREITA = 0.55;
+export const PE_SEM_RAIZ = 0.16;
+const PE_MAX = 1.0;
+
+/** Maior raio dos lados dos triângulos que cruzam a altura `y`. */
+function raioNoCorte(v: ArrayLike<number>, y: number): number {
+  let r = 0;
+  for (let t = 0; t + 8 < v.length; t += 9) {
+    for (let e = 0; e < 3; e++) {
+      const a = t + e * 3, b = t + ((e + 1) % 3) * 3;
+      const ya = v[a + 1], yb = v[b + 1];
+      if ((ya - y) * (yb - y) > 0 || ya === yb) continue;
+      const f = (y - ya) / (yb - ya);
+      const x = v[a] + (v[b] - v[a]) * f, z = v[a + 2] + (v[b + 2] - v[a + 2]) * f;
+      r = Math.max(r, Math.hypot(x, z));
+    }
+  }
+  return r;
+}
+
+/** Altura do pé (unidades da malha) e raio da raiz no chão. */
+export function peDaMalha(v: ArrayLike<number>): { altura: number; raio: number } {
+  const raio = raioNoCorte(v, 0.02);
+  if (!(raio > 0)) return { altura: PE_SEM_RAIZ, raio: 0 };
+  for (let y = 0.05; y <= PE_MAX + 1e-9; y += 0.05) {
+    if (raioNoCorte(v, y) <= PE_ESTREITA * raio) return { altura: Math.max(PE_SEM_RAIZ, y), raio };
+  }
+  return { altura: PE_SEM_RAIZ, raio };
+}

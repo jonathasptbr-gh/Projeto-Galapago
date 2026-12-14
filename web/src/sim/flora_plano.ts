@@ -34,6 +34,7 @@ import { CURVA_FATOR, CURVA_NA_COPA, direcaoLocal } from './curva_arvore';
 import { idadeDoBosque } from './mapa/porte';
 import { COMPRIMENTO_CAIDO } from './caidos_malha';
 import { pontosDoFruto } from './frutos';
+import { ENTERRA_PE, peDaMalha } from './tronco_grosso';
 
 /**
  * O que o plano lê do asset: os nomes das malhas e os triângulos de cada uma
@@ -55,11 +56,14 @@ export interface MalhaPlano {
   v?: ArrayLike<number>;
   y0?: number;
   y1?: number;
+  /** B20: altura do pé e raio da raiz no chão (`sim/tronco_grosso.peDaMalha`), nos troncos. */
+  peY?: number;
+  peR?: number;
 }
 
-/** Resumo do asset para o Worker: nome → triângulos e faixa de altura. */
+/** Resumo do asset para o Worker: nome → triângulos, faixa de altura e pé do tronco. */
 export interface ResumoFlora {
-  meshes: Record<string, { tri: number; y0?: number; y1?: number }>;
+  meshes: Record<string, { tri: number; y0?: number; y1?: number; peY?: number; peR?: number }>;
   ancoras?: Record<string, readonly (readonly number[])[]>;
 }
 
@@ -68,9 +72,28 @@ export function resumoDaFlora(asset: AssetPlanoFlora): ResumoFlora {
   for (const nome of Object.keys(asset.meshes)) {
     const m = asset.meshes[nome];
     const faixa = faixaYDaMalha(m);
-    meshes[nome] = { tri: m.tri ?? (m.c ? m.c.length / 3 : 0), ...(faixa ? { y0: faixa[0], y1: faixa[1] } : {}) };
+    const pe = /^Troncos_(?!caidos)[A-Za-z]+_\d+$/.test(nome) ? peDoTronco(m) : null;
+    meshes[nome] = {
+      tri: m.tri ?? (m.c ? m.c.length / 3 : 0),
+      ...(faixa ? { y0: faixa[0], y1: faixa[1] } : {}),
+      ...(pe ? { peY: pe.altura, peR: pe.raio } : {}),
+    };
   }
   return { meshes, ...(asset.ancoras ? { ancoras: { ...asset.ancoras } } : {}) };
+}
+
+const pesMedidos = new WeakMap<object, { altura: number; raio: number } | null>();
+/** B20: o pé do tronco (do resumo, ou medido nos vértices uma vez). */
+export function peDoTronco(m: MalhaPlano | undefined): { altura: number; raio: number } | null {
+  if (!m) return null;
+  if (m.peY !== undefined && m.peR !== undefined) return { altura: m.peY, raio: m.peR };
+  const v = m.v;
+  if (!v || v.length < 9) return null;
+  const memo = pesMedidos.get(m);
+  if (memo !== undefined) return memo;
+  const pe = peDaMalha(v);
+  pesMedidos.set(m, pe);
+  return pe;
 }
 
 const faixasMedidas = new WeakMap<object, [number, number] | null>();
@@ -268,6 +291,8 @@ export interface OpcoesPlanoFlora {
 
 /** Raio da pegada do tronco na encosta (o menor chão dela é a base). */
 const PEGADA_TRONCO = 0.25;
+/** B20: até onde a pegada cresce com a raiz aberta (u). */
+const PEGADA_MAX = 0.45;
 
 function limitar01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
@@ -389,7 +414,13 @@ export function planejarFlora(
     const fatorAltura = (0.78 + 0.44 * limitar01((a.altura - 0.8) / 0.7)) * (a.porte ?? 1);
     const fatorLargura = (0.9 + 0.2 * limitar01((a.raio - 0.55) / 0.4)) * (a.largura ?? 1);
     const chao = opcoes.alturaChao;
-    const y = (chao ? baseNaPegada(chao, a.x, a.z, PEGADA_TRONCO) : a.nivel * ALTURA_NIVEL) - 0.02;
+    // B20: o pé desce no chão (`ENTERRA_PE` da altura do pé da malha), e a base
+    // é o menor chão sob a raiz aberta: na encosta, o lado de baixo da raiz
+    // encosta no chão e o de cima entra nele (segue o terreno).
+    const pe = peDoTronco(asset.meshes[par.tronco]);
+    const enterra = pe ? ENTERRA_PE * pe.altura * base * fatorAltura : 0;
+    const pegada = pe ? Math.min(PEGADA_MAX, Math.max(PEGADA_TRONCO, 0.5 * pe.raio * base * fatorLargura)) : PEGADA_TRONCO;
+    const y = (chao ? baseNaPegada(chao, a.x, a.z, pegada) : a.nivel * ALTURA_NIVEL) - 0.02 - enterra;
     const cor = corDaArvore(a, celulaX, celulaZ);
     // R6: a árvore rente à água pende para ela (`sim/mapa/beira_mata`); na
     // frente dela, se a beira é parede, as raízes do R2 pendem do barranco.

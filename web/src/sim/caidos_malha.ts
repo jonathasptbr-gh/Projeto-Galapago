@@ -279,29 +279,139 @@ function caidoArrancado(): MalhaCaido {
   const { centros, raios } = eixoDeitado(L, raio, 5, r, 0.12);
   const aneis = tubo(o, { centros, raios, lados, cor: corCasca(lados) });
   pontaQuebrada(o, aneis[aneis.length - 1], centros[centros.length - 1], [1, 0, 0], r, 0.18);
-  // O prato: um disco de terra em pé (plano YZ), meio enterrado, raízes na borda.
-  const c0: V3 = [0.02, 0.3, centros[0][2]];
-  const pontas = 12, R = 0.5;
-  const borda: V3[] = [];
-  for (let k = 0; k < pontas; k++) {
-    const a = (k / pontas) * TAU;
-    const rr = R * (0.75 + 0.35 * r());
-    borda.push([c0[0] + (r() - 0.5) * 0.08, c0[1] + Math.sin(a) * rr * 0.85, c0[2] + Math.cos(a) * rr]);
-  }
-  const frente: V3 = [-1, 0, 0], tras: V3 = [1, 0, 0];
-  const cf = soma(c0, [-0.1, 0, 0]), ct = soma(c0, [0.06, 0, 0]);
-  for (let k = 0; k < pontas; k++) {
-    const q = (k + 1) % pontas;
-    o.tri(cf, borda[k], borda[q], [TERRA_CLARA, TERRA, TERRA], [frente, frente, frente], frente);
-    o.tri(ct, borda[q], borda[k], [TERRA, TERRA, TERRA], [tras, tras, tras], tras);
-  }
-  for (let k = 0; k < pontas; k += 2) {
-    const a = (k / pontas) * TAU + 0.2;
-    const dir: V3 = [-0.25 + 0.5 * r(), Math.sin(a) * 0.85, Math.cos(a)];
-    galho(o, borda[k], dir, 0.25 + 0.3 * r(), 0.035, 0.008, 4, '#5a4130', '#86694c', 2);
-  }
-  musgo(o, centros, raios, r, 5);
+  pratoDeRaizes(o, [0, 0.36, centros[0][2]], r);
+  musgo(o, centros, raios, r, 3);
   return o.malha();
+}
+
+const RAIZ = '#5a4130';
+const RAIZ_CLARA = '#86694c';
+
+/**
+ * B21 (L10): o prato de raízes em 3D — um bolo de terra e raiz em pé (plano
+ * YZ, frente em −X), grosso no meio (~0,45 u) e fino na borda (~0,1 u), com a
+ * frente abaulada e o verso onde o tronco entra; raízes com espessura saem da
+ * borda e da frente e se curvam para o chão, e torrões de terra ficam presos.
+ * A metade de baixo fica sob o chão (o tronco deita com a casca em y = 0).
+ */
+function pratoDeRaizes(o: Oficina, c0: V3, r: () => number): void {
+  const pontas = 12, R = 0.55, ACHATA = 0.85;
+  const ang: number[] = [], raioBorda: number[] = [];
+  for (let k = 0; k < pontas; k++) {
+    ang.push((k / pontas) * TAU);
+    raioBorda.push(R * (0.8 + 0.3 * r()));
+  }
+  // Superfície: `t` 0 no centro, 1 na borda; `lado` −1 a frente, +1 o verso.
+  const espessura = (t: number, lado: number): number => (lado < 0 ? 0.24 : 0.14) * (1 - t * t) + 0.05;
+  const pontoEm = (k: number, t: number, lado: number): V3 => {
+    const rr = raioBorda[k % pontas] * t;
+    const a = ang[k % pontas];
+    return [c0[0] + lado * espessura(t, lado), c0[1] + Math.sin(a) * rr * ACHATA, c0[2] + Math.cos(a) * rr];
+  };
+  const normalEm = (k: number, t: number, lado: number): V3 => {
+    const a = ang[k % pontas];
+    const inc = t * 1.1;
+    return unit([lado * Math.cos(inc), Math.sin(a) * Math.sin(inc), Math.cos(a) * Math.sin(inc)]);
+  };
+  // Raiz grossa (veio) a cada três pontas; o resto terra clara e escura.
+  const corEm = (k: number, t: number, lado: number): string => {
+    if (k % 3 === 0 && t > 0.2) return misturar(RAIZ, RAIZ_CLARA, 0.3 * t);
+    const h = Math.sin(k * 12.9898 + t * 78.233 + lado * 3.1) * 43758.5453;
+    return misturar(TERRA, TERRA_CLARA, (h - Math.floor(h)) * (lado < 0 ? 0.9 : 0.5));
+  };
+  for (const lado of [-1, 1]) {
+    const ts = lado < 0 ? [0, 0.45, 0.8, 1] : [0, 0.6, 1];
+    const fora: V3 = [lado, 0, 0];
+    for (let k = 0; k < pontas; k++) {
+      const q = k + 1;
+      // Leque do centro.
+      const c = pontoEm(0, 0, lado), nc = normalEm(0, 0, lado);
+      o.tri(c, pontoEm(k, ts[1], lado), pontoEm(q, ts[1], lado),
+        [corEm(k, 0, lado), corEm(k, ts[1], lado), corEm(q, ts[1], lado)],
+        [nc, normalEm(k, ts[1], lado), normalEm(q, ts[1], lado)], fora);
+      for (let j = 1; j < ts.length - 1; j++) {
+        const t0 = ts[j], t1 = ts[j + 1];
+        const pa = pontoEm(k, t0, lado), pb = pontoEm(k, t1, lado), pc = pontoEm(q, t1, lado), pd = pontoEm(q, t0, lado);
+        const f = unit(soma(normalEm(k, (t0 + t1) / 2, lado), normalEm(q, (t0 + t1) / 2, lado)));
+        o.tri(pa, pb, pc, [corEm(k, t0, lado), corEm(k, t1, lado), corEm(q, t1, lado)],
+          [normalEm(k, t0, lado), normalEm(k, t1, lado), normalEm(q, t1, lado)], f);
+        o.tri(pa, pc, pd, [corEm(k, t0, lado), corEm(q, t1, lado), corEm(q, t0, lado)],
+          [normalEm(k, t0, lado), normalEm(q, t1, lado), normalEm(q, t0, lado)], f);
+      }
+    }
+  }
+  // A borda: a faixa que liga a frente ao verso (a espessura que se vê de lado).
+  const radial = (k: number): V3 => unit([0, Math.sin(ang[k % pontas]) * ACHATA, Math.cos(ang[k % pontas])]);
+  for (let k = 0; k < pontas; k++) {
+    const q = k + 1;
+    const a = pontoEm(k, 1, -1), b = pontoEm(k, 1, 1), c = pontoEm(q, 1, 1), d = pontoEm(q, 1, -1);
+    const nk = radial(k), nq = radial(q);
+    const f = unit(soma(nk, nq));
+    o.tri(a, b, c, [TERRA, RAIZ, RAIZ], [nk, nk, nq], f);
+    o.tri(a, c, d, [TERRA, RAIZ, TERRA], [nk, nq, nq], f);
+  }
+  // Raízes: da borda para fora e da frente para a frente, curvando para o chão.
+  for (let k = 0; k < pontas; k += 2) {
+    const de = soma(pontoEm(k, 0.95, -1), [0.03, 0, 0]);
+    const rad = radial(k);
+    const dir: V3 = [-0.2 - 0.3 * r(), rad[1], rad[2]];
+    raizCurva(o, de, dir, 0.3 + 0.25 * r(), 0.05 + 0.02 * r(), 0.008);
+  }
+  for (let m = 0; m < 4; m++) {
+    const k = (m * 3 + 1) % pontas;
+    const de = pontoEm(k, 0.5, -1);
+    const rad = radial(k);
+    const dir: V3 = [-1, rad[1] * 0.6, rad[2] * 0.6];
+    raizCurva(o, de, dir, 0.25 + 0.2 * r(), 0.04 + 0.015 * r(), 0.007);
+  }
+  // Torrões de terra presos na frente e na borda de baixo.
+  for (let m = 0; m < 5; m++) {
+    const k = Math.floor(r() * pontas);
+    const t = m < 3 ? 0.3 + 0.5 * r() : 0.95;
+    const p = pontoEm(k, t, -1);
+    const tam = 0.06 + 0.06 * r();
+    torrao(o, soma(p, mul(normalEm(k, t, -1), tam * 0.35)), tam, r);
+  }
+}
+
+/** Raiz que sai de `de` em `dir` e se curva para baixo; afina até `r1`. */
+function raizCurva(o: Oficina, de: V3, dir: V3, comprimento: number, r0: number, r1: number): void {
+  const segs = 2, lados = 4;
+  const d = unit(dir);
+  const centros: V3[] = [];
+  const raios: number[] = [];
+  for (let s = 0; s <= segs; s++) {
+    const t = s / segs;
+    centros.push(soma(soma(de, mul(d, comprimento * t)), [0, -0.35 * comprimento * t * t, 0]));
+    raios.push(r0 + (r1 - r0) * t);
+  }
+  const aneis = tubo(o, { centros, raios, lados, cor: (s) => misturar(RAIZ, RAIZ_CLARA, s / segs) });
+  const fim = aneis[segs];
+  const dFim = unit(sub(centros[segs], centros[segs - 1]));
+  const ponta = soma(centros[segs], mul(dFim, r1 * 3));
+  for (let k = 0; k < lados; k++) {
+    const q = (k + 1) % lados;
+    o.tri(fim[k], fim[q], ponta, [RAIZ_CLARA, RAIZ_CLARA, RAIZ_CLARA], [dFim, dFim, dFim], dFim);
+  }
+}
+
+/** Torrão: pirâmide dupla torta de terra (6 triângulos), normal para fora. */
+function torrao(o: Oficina, c: V3, tam: number, r: () => number): void {
+  const giro = r() * TAU;
+  const anel: V3[] = [0, 1, 2].map((i) => {
+    const a = giro + (TAU * i) / 3;
+    return soma(c, [Math.cos(a) * tam * (0.8 + 0.4 * r()), (r() - 0.5) * tam * 0.4, Math.sin(a) * tam * (0.8 + 0.4 * r())]);
+  });
+  const cima = soma(c, [(r() - 0.5) * tam * 0.3, tam * 0.75, (r() - 0.5) * tam * 0.3]);
+  const baixo = soma(c, [0, -tam * 0.6, 0]);
+  for (let i = 0; i < 3; i++) {
+    const q = (i + 1) % 3;
+    const meio = mul(soma(anel[i], anel[q]), 0.5);
+    const ns = unit(sub(meio, c));
+    const nc = unit(soma(ns, [0, 0.8, 0])), nb = unit(soma(ns, [0, -0.8, 0]));
+    o.tri(anel[i], anel[q], cima, [TERRA_CLARA, TERRA, TERRA_CLARA], [ns, ns, [0, 1, 0]], nc);
+    o.tri(anel[q], anel[i], baixo, [TERRA, TERRA, TERRA], [ns, ns, [0, -1, 0]], nb);
+  }
 }
 
 /** 3 — partido em dois, o pedaço de trás oco (a madeira podre aparece). */

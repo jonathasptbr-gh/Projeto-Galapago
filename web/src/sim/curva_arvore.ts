@@ -18,8 +18,12 @@
 
 /** Fração da curva total que a base já tem (inclinação do pé). */
 export const CURVA_BASE = 0.3;
-/** A curva total é a inclinação da R6 vezes isto: 8–24° viram ~13–38°. */
-export const CURVA_FATOR = 1.6;
+/**
+ * A curva total é a inclinação da R6 vezes isto: 8–24° viram ~3–8°. B19 (L10,
+ * print do operador): com 1,6 (~13–38°) a árvore lia "caindo"; a da beira só
+ * pende de leve, o bastante para não ficar absolutamente reta.
+ */
+export const CURVA_FATOR = 0.35;
 /** Até onde a curva vai na copa: copa_min + isto × (copa_max − copa_min). */
 export const CURVA_NA_COPA = 0.35;
 

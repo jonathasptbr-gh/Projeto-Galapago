@@ -52,16 +52,11 @@ passa na frente de qualquer item.
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
 | B17 | testes de flora e margem com limite de tempo próprio alto (60–600 s): `t1_porte` (caso de ~39 s, limite 600 s), `margem_r6`, `margem_l3`, `margem_l3_b7b8`, `margem_n3`, `flora_worker` — aplicar a regra do L4 (caso com mais de ~10 s sozinho se divide; o limite não sobe) | gate e CI | L9 | aberto |
-| B18 | faixa escura de lados retos sobre a praia da curva, igual em qualidade baixa; não é cor do chão — provável sombra projetada de árvore com borda reta (relato da CB3, semente 42 perto de 216,256); o L7 viu o mesmo padrão — manchas claras de lados retos na água rasa entre molhos de junco (168,218), provável sombra de cartão no leito raso | sombra das árvores e dos cartões | L10 | aberto |
-| B19 | a árvore da beira curva demais (~13–38°, "árvore caindo"); deve ser só uma leve inclinação, para não ficar absolutamente reta (print do operador, 2026-12-14) | árvore da beira e arvoreta da mata ciliar (T1/L5) | L10 | aberto |
-| B20 | a raiz das árvores vivas sai demais do solo (pé largo exposto); deve ficar mais enterrada, ainda visível na base — vale para vários modelos (print do operador) | pé das árvores (T1 engrossou) | L10 | aberto |
-| B21 | o tronco caído arrancado tem o prato de raízes achatado, sem volume; fazer em 3D de verdade (print do operador) | tronco caído "arrancado" (T1) | L10 | aberto |
 | B22 | na praia de cascalho da beira, o chão entre o cascalho e o gramado fica verde liso, sem grama; completar com grama, e na entrada do cascalho para o campo usar a grama baixa da descida (como o bebedouro), quando fizer sentido (print do operador) | praia de cascalho (R2) | L11 | aberto |
 | B23 | o junco engrossado (R6b) encheu o cartão: o número de cartões não subiu, mas cada imagem ficou muito preenchida e o molho volta à estética de facho; manter a espessura de cada haste e **espaçar as hastes dentro do cartão** (pedido do operador, 2026-12-14, depois do L7) | junco (atlas do cartão) | L12 | aberto |
 | B24 | a taboa ficou de fora do V1: é malha da flora (material do sub-bosque em `world.ts`/`flora_detalhada.ts`, o mesmo das árvores) e segue só com o vento antigo, sem abrir na passagem; dar a ela o balanço por porte e a abertura na passagem do V1. **Junto (operador, 2026-12-14):** samambaias e plantas do mesmo tipo no sub-bosque (frondes, folhagem baixa da mata) também abrem e voltam na passagem do animal | taboa, samambaia, sub-bosque | L13 | aberto |
 
 **Lotes:** **L9** — testes lentos de flora e margem; depois que a CB3 e o item 2 publicarem (mexem nesses testes).
-**L10** — árvores: sombra de lados retos, inclinação leve, raiz enterrada, prato de raízes 3D; depois do item 2 (mesma área das árvores).
 **L11** — chão da praia de cascalho; mesma camada da grama, então depois do L7.
 **L12** — hastes espaçadas no cartão do junco; rodada de ajuste do L7, logo depois do V1 (mesma camada).
 **L13** — taboa, samambaias e sub-bosque no vento e na passagem; depois do L10 (mesmo material das árvores).

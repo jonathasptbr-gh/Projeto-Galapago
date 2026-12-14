@@ -92,6 +92,13 @@ viva. Tudo por regra, provado em várias sementes e janelas
   carvalho e castanheiro (×2), macieira e cerejeira (×1,6) e a mata (×1,5)
   têm o pé do tronco engrossado ao carregar o asset, suave até 85% da base da
   copa; copa, galhos altos e âncoras de fruto não mudam (asset congelado).
+- **Pé enterrado (L10, B20)** (`peDaMalha` no mesmo arquivo): a altura do
+  pé aberto é medida na malha (onde o corte horizontal estreita a 55% do
+  raio no chão: ~0,55 no carvalho, castanheiro, macieira e cerejeira, 0,45
+  na mata, 0,85 na figueira; sem pé aberto, 0,16) e a árvore desce metade
+  dela (`ENTERRA_PE`) no chão; a base é o menor chão sob a raiz aberta
+  (pegada de 0,25 a 0,45 u), então na encosta a raiz de cima entra no chão
+  e a de baixo encosta nele. O resumo do Worker leva `peY`/`peR` por tronco.
 - **Troncos caídos** ([caidos_malha](../../web/src/sim/caidos_malha.ts), gerados
   no jogo como as raízes): o de antes (`Troncos_caidos`) fica, a 0,62 da
   escala (0,22–0,39 u de diâmetro), e entram três versões: longo com tocos de
@@ -99,6 +106,11 @@ viva. Tudo por regra, provado em várias sementes e janelas
   (4,3 u) e partido em dois com o pedaço oco (4 u); raio de 7 a 18 cm, normal
   por vértice. A escala (0,65–1,15) segue a idade do bosque. Nenhum caído é
   mais grosso que o tronco anciã das espécies da janela.
+  O prato do arrancado é 3D (L10, B21, `pratoDeRaizes`): um bolo de terra e
+  raiz em pé, grosso no meio (~0,45 u) e fino na borda (~0,1 u), frente
+  abaulada e verso onde o tronco entra, raízes com espessura que saem da
+  borda e da frente e se curvam para o chão, e torrões de terra presos
+  (463 triângulos). Teste: [`l10_arvores`](../../web/tests/l10_arvores.test.ts).
 - **Galhos caídos** (`Galhos_caidos_0..2`): haste seca de 0,8–1,5 u com 2–4
   ramos, 4% das células de floresta e margem; sem sombra.
 - **Custo**: cada versão num chunk é um grupo de instância; o chunk usa no
@@ -110,7 +122,8 @@ viva. Tudo por regra, provado em várias sementes e janelas
   vertex shader dobra o tronco para a água (`aCurva` = direção local, curva
   total e comprimento, por instância): o pé sai com 30% da curva e o resto se
   distribui em arco até 35% da copa; acima, a copa segue reta no ângulo final.
-  A curva total é 1,6 × a inclinação da R6 (~13–38°). Vale para casca
+  A curva total é 0,35 × a inclinação da R6 (~3–8°, B19 do L10: com 1,6 a
+  árvore lia caindo; agora só pende de leve). Vale para casca
   (`cascaArvore`), copa e a sombra (`sombraArvore`); o tronco e a copa de cada
   chunk têm geometria própria só para o `aCurva` (os vértices são os da
   compartilhada). `curvarPonto` é a mesma conta em TypeScript, para pôr

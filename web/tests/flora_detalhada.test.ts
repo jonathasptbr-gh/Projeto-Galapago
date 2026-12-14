@@ -31,6 +31,8 @@ import {
   gerarVegetacaoDaJanela,
   origemDoSelo,
 } from '../src/mundo_chunks';
+import { peDoTronco } from '../src/sim/flora_plano';
+import { ENTERRA_PE } from '../src/sim/tronco_grosso';
 
 const SEMENTE = 42;
 const ORIGEM = origemDoSelo(SEMENTE);
@@ -149,7 +151,12 @@ describe('flora detalhada — planejamento puro', () => {
       // Árvore pode estar na margem de 2 células; o sub-bosque, não.
       if (item.tipo === 'tronco' || item.tipo === 'copa') {
         const a = VEGETACAO.arvores[item.arvore!];
-        expect(item.y).toBeCloseTo(a.nivel * 0.4 - 0.02, 6);
+        // B20: o pé desce ENTERRA_PE da altura do pé da malha (na escala da árvore).
+        const pe = peDoTronco(ASSET.meshes[item.malha.replace(/^Folhas_/, 'Troncos_')]);
+        expect(pe).not.toBeNull();
+        expect(pe!.altura).toBeGreaterThan(0);
+        expect(item.y).toBeCloseTo(a.nivel * 0.4 - 0.02 - ENTERRA_PE * pe!.altura * item.escala[1], 6);
+        expect(item.y).toBeLessThan(a.nivel * 0.4 - 0.02);
       } else if (!item.margem) {
         // A margem viva (A8b) nasce pela linha do rio, meio dentro d'água: teste próprio.
 
