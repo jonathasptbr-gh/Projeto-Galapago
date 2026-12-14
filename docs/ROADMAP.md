@@ -36,7 +36,7 @@ mexe só na linha do próprio item.
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (N6 publicada) | R5 | outra frente em `água`/hidrografia |
 | Beira e flora | — (L10 publicado) | lote L13 → T2 → item 3 | outra frente em flora ou na camada da beira |
-| Chão da beira | lote L12 (em andamento) | P1 → lote L11 | a R5 (as duas mexem nas receitas de margem) |
+| Chão da beira | — (L12 publicado) | P1 → lote L11 | a R5 (as duas mexem nas receitas de margem) |
 | Testes | — (L4 publicado) | lote L9 (liberado: CB3 e item 2 publicados) | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
@@ -53,7 +53,7 @@ passa na frente de qualquer item.
 |---|-----|--------------|------|--------|
 | B17 | testes de flora e margem com limite de tempo próprio alto (60–600 s): `t1_porte` (caso de ~39 s, limite 600 s), `margem_r6`, `margem_l3`, `margem_l3_b7b8`, `margem_n3`, `flora_worker` — aplicar a regra do L4 (caso com mais de ~10 s sozinho se divide; o limite não sobe) | gate e CI | L9 | aberto |
 | B22 | na praia de cascalho da beira, o chão entre o cascalho e o gramado fica verde liso, sem grama; completar com grama, e na entrada do cascalho para o campo usar a grama baixa da descida (como o bebedouro), quando fizer sentido (print do operador) | praia de cascalho (R2) | L11 | aberto |
-| B25 | manchas claras de lados retos na água rasa entre os molhos de junco (semente 42, ~168,218); não é sombra — o L10 provou que somem só ao esconder os cartões da grama/beira | cartão do junco sobre a água | L12 | aberto |
+| B25 | manchas claras de lados retos na água rasa entre os molhos de junco (semente 42, ~168,218); não é sombra — o L10 provou que somem só ao esconder os cartões da grama/beira | cartão do junco sobre a água | L12 | aguarda o operador conferir no aparelho (sumiu nas capturas depois do L12, 78253a2) |
 | B24 | a taboa ficou de fora do V1: é malha da flora (material do sub-bosque em `world.ts`/`flora_detalhada.ts`, o mesmo das árvores) e segue só com o vento antigo, sem abrir na passagem; dar a ela o balanço por porte e a abertura na passagem do V1. **Junto (operador, 2026-12-14):** samambaias e plantas do mesmo tipo no sub-bosque (frondes, folhagem baixa da mata) também abrem e voltam na passagem do animal | taboa, samambaia, sub-bosque | L13 | aberto |
 
 **Lotes:** **L9** — testes lentos de flora e margem; depois que a CB3 e o item 2 publicarem (mexem nesses testes).
