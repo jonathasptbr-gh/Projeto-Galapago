@@ -117,7 +117,7 @@ import terrenosJson from './data/terrenos.json';
 import estiloJson from './data/estilo.json';
 import { margemDaGramaNaArea, type MargemDaGrama } from './sim/mapa/grama_chunk';
 import { feixesDoHorario, lerEstilo } from './estilo';
-import { definirFolhagemT3 } from './flora_detalhada';
+import { definirFolhagemT3, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import { PERFIS, ROTULO_QUALIDADE, proximaQualidade, qualidadeInicial, type NomeQualidade } from './qualidade';
@@ -138,6 +138,8 @@ const TERRENOS = terrenosJson as unknown as Terrenos;
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const bar = document.getElementById('bar') as HTMLElement;
 const pipeline = new Pipeline(canvas);
+// B31: copa T3 que não compila no aparelho cai para a copa do estilo.
+instalarQuedaSeguraT3(pipeline.renderer);
 const scene = new THREE.Scene();
 const pocas = criarPocas(scene);
 const respingosAgua = new RespingosAguaView(scene);

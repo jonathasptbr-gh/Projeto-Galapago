@@ -68,9 +68,8 @@ quando um bloco fecha — não rodada a rodada.
 
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
-| B31 | **as folhas das árvores não aparecem** no aparelho do operador (2026-12-14) — suspeitos: T3/T3b (`flora_t3.json` 6,4 MB, atlas 1024², alpha test, `copa_t3_view.ts`), item 5 (neve/desfolha pelo calendário novo), GL1 | copas, qualidade alta/média | L18 | em andamento — **bloqueia** |
 
-**Lotes:** **L18** — folhas das árvores sumidas (B31), passa na frente de tudo. O L12 fechou: o operador conferiu o B25 no aparelho (2026-12-14).
+**Lotes:** O L12 fechou: o operador conferiu o B25 no aparelho (2026-12-14).
 
 ---
 

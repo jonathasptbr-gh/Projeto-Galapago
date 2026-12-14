@@ -1,0 +1,175 @@
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import calendarioJson from '../src/data/calendario.json';
+import camera3dJson from '../src/data/camera3d.json';
+import folhagemJson from '../src/data/folhagem.json';
+import floraJson from '../public/data/flora.json';
+import type { ChaoUniforms } from '../src/chao_view';
+import {
+  criarSistemaFlora,
+  definirFolhagemT3,
+  folhagemT3Falhou,
+  instalarQuedaSeguraT3,
+  reiniciarFolhagemT3ParaTeste,
+  type FloraAsset,
+} from '../src/flora_detalhada';
+import { atualizarFolhagem, criarFolhagem } from '../src/folhagem_view';
+import { gerarJanela } from '../src/sim/mapa/janela';
+import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
+import { criarOclusao } from '../src/oclusao_view';
+import { PERFIS, type NomeQualidade } from '../src/qualidade';
+import { fracaoDoAno } from '../src/sim/frutos';
+import { Tempo } from '../src/sim/tempo';
+
+/**
+ * B31 (operador, 2026-12-14): "as folhas das árvores não estão aparecendo".
+ * O jogo novo começa no dia 0 da primavera, e a desfolha T3 achava que a copa
+ * ainda não tinha brotado. Estes testes garantem copa com folhas em toda
+ * estação de folha e em toda qualidade, e a queda segura para a copa do
+ * estilo quando a T3 não carrega ou não compila.
+ */
+
+const QUALIDADES = Object.keys(PERFIS) as NomeQualidade[];
+
+/** Folhas caídas (0 = copa cheia) que a copa da qualidade mostra nesse instante. */
+function caidas(q: NomeQualidade, tempo: Tempo): number {
+  const u = criarFolhagem(folhagemJson);
+  const et = tempo.estado();
+  atualizarFolhagem(u, et.estacao, null, 0, 0, new THREE.Vector3(0, 1, 0), new THREE.Color(1, 1, 1), fracaoDoAno(et));
+  // Alta e média: cartão a cartão (`uQuedaT3`); baixa: árvore inteira pela paleta (`uQueda`).
+  return PERFIS[q].folhagemT3 ? u.uQuedaT3.value : u.uQueda.value;
+}
+
+describe('B31 — copa com folhas em cada estação de folha e qualidade', () => {
+  it.each(QUALIDADES)('jogo novo (dia 0 da primavera, 9 h) — %s', (q) => {
+    const tempo = new Tempo(calendarioJson as never, { segundos: 9 * 3600 });
+    expect(tempo.estado().estacao).toBe(0);
+    expect(caidas(q, tempo)).toBeLessThan(0.1);
+  });
+
+  it.each(QUALIDADES)('primavera, verão e começo do outono, hora a hora — %s', (q) => {
+    const tempo = new Tempo(calendarioJson as never, { segundos: 0 });
+    const diasMes = tempo.diasPorAno / 4;
+    let pior = 0;
+    // Primavera e verão inteiros: copa cheia (o outono de baixa ainda tira
+    // árvores inteiras, mas não antes dele).
+    for (let h = 0; h < 2 * diasMes * 24; h++) {
+      tempo.pularPara({ estacao: 0, diaDaEstacao: 0, hora: h });
+      pior = Math.max(pior, caidas(q, tempo));
+    }
+    expect(pior).toBeLessThan(0.1);
+    // Começo do outono (a primeira semana): a maior parte da copa ainda está lá.
+    for (let d = 0; d < 7; d++) {
+      tempo.pularPara({ estacao: 2, diaDaEstacao: d, hora: 12 });
+      expect(caidas(q, tempo)).toBeLessThan(0.5);
+    }
+  });
+});
+
+const SEMENTE = 42;
+const ORIGEM = origemDoSelo(SEMENTE);
+const MAPA = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
+const VEGETACAO = gerarVegetacaoDaJanela(MAPA);
+
+function montarCopas() {
+  const sistema = criarSistemaFlora({
+    asset: floraJson as unknown as FloraAsset,
+    wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.3 } },
+    folhagem: criarFolhagem(folhagemJson),
+    oclusao: criarOclusao(camera3dJson),
+    chao: {} as ChaoUniforms,
+  });
+  const cena = sistema.montar(MAPA, VEGETACAO);
+  const copas = cena.grupo.children.filter((c) => c.name.startsWith('flora:Folhas_')) as THREE.InstancedMesh[];
+  expect(copas.length).toBeGreaterThan(0);
+  return { sistema, copas };
+}
+/** Toda copa viva com folha desenhável: material da copa e (se T3) atributos e material T3 juntos. */
+function estado(copas: THREE.InstancedMesh[]): 't3' | 'estilo' | 'misto' {
+  const t3 = copas.map((c) => (c.material as THREE.Material).name === 'copa-t3');
+  for (const c of copas) {
+    const temT3 = Boolean(c.geometry.getAttribute('aT3'));
+    expect(temT3).toBe((c.material as THREE.Material).name === 'copa-t3');
+    expect(c.geometry.getAttribute('position').count).toBeGreaterThan(0);
+    expect(c.count).toBeGreaterThan(0);
+  }
+  return t3.every(Boolean) ? 't3' : t3.some(Boolean) ? 'misto' : 'estilo';
+}
+const esperarCarga = () => new Promise((r) => setTimeout(r, 20));
+const T3_JSON = readFileSync('public/data/flora_t3.json', 'utf8');
+function servirT3(ok: boolean) {
+  vi.stubGlobal('fetch', vi.fn(async () => (ok ? new Response(T3_JSON, { status: 200 }) : new Response('', { status: 404 }))));
+}
+
+describe('B31 — queda segura: sem T3, a copa antiga (nunca árvore sem folhas)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    reiniciarFolhagemT3ParaTeste();
+    definirFolhagemT3(true);
+  });
+
+  it('com o asset e o atlas, a copa vira T3 (o caminho que as quedas desfazem)', async () => {
+    servirT3(true);
+    vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockResolvedValue(new THREE.Texture());
+    const { sistema, copas } = montarCopas();
+    await esperarCarga();
+    expect(estado(copas)).toBe('t3');
+    sistema.descartar();
+  });
+
+  it('flora_t3.json falha (404): fica a copa do estilo', async () => {
+    servirT3(false);
+    vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockResolvedValue(new THREE.Texture());
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { sistema, copas } = montarCopas();
+    await esperarCarga();
+    expect(estado(copas)).toBe('estilo');
+    expect(folhagemT3Falhou()).toBe(true);
+    sistema.descartar();
+  });
+
+  it('atlas falha: fica a copa do estilo', async () => {
+    servirT3(true);
+    vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockRejectedValue(new Error('sem rede'));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { sistema, copas } = montarCopas();
+    await esperarCarga();
+    expect(estado(copas)).toBe('estilo');
+    sistema.descartar();
+  });
+
+  it('shader T3 não compila: volta à copa do estilo; erro de outro shader não mexe na copa', async () => {
+    servirT3(true);
+    vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockResolvedValue(new THREE.Texture());
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { sistema, copas } = montarCopas();
+    await esperarCarga();
+    expect(estado(copas)).toBe('t3');
+    const renderer = { debug: { checkShaderErrors: true, onShaderError: null } } as unknown as THREE.WebGLRenderer;
+    instalarQuedaSeguraT3(renderer);
+    const fonte = new Map<object, string>();
+    const vs = {}, fsT3 = {}, fsOutro = {};
+    fonte.set(vs, 'void main(){}');
+    fonte.set(fsT3, 'uniform sampler2D uAtlasT3;');
+    fonte.set(fsOutro, 'uniform sampler2D tScene;');
+    const gl = {
+      getError: () => 0,
+      getShaderSource: (s: object) => fonte.get(s) ?? '',
+      getShaderInfoLog: () => 'ERROR: 0:1: textureSize',
+      getProgramInfoLog: () => '',
+    } as unknown as WebGLRenderingContext;
+    renderer.debug.onShaderError!(gl, {} as never, vs as WebGLShader, fsOutro as WebGLShader);
+    expect(estado(copas)).toBe('t3');
+    renderer.debug.onShaderError!(gl, {} as never, vs as WebGLShader, fsT3 as WebGLShader);
+    expect(estado(copas)).toBe('estilo');
+    // A qualidade voltando para alta/média não religa a T3 quebrada.
+    definirFolhagemT3(false);
+    definirFolhagemT3(true);
+    await esperarCarga();
+    expect(estado(copas)).toBe('estilo');
+    sistema.descartar();
+  });
+});

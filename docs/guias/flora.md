@@ -584,9 +584,19 @@ Decisão do operador (2026-12-14), opção E do
   queda — sombra rendada.
 - **Desfolha gradual** (`desfolhaGradual` em
   [`sim/folhagem`](../../web/src/sim/folhagem.ts), pela fração do ano): a
-  copa brota no começo da primavera, fica cheia no verão, perde os cartões
-  aos poucos no outono (de 0,52 a 0,74 do ano; o billboard do miolo sorteia
-  baixo e cai primeiro, então os galhos aparecem) e fica nua no inverno.
+  copa fica nua no inverno e brota no fim dele (de 0,92 a 1 do ano), fica
+  cheia na primavera e no verão e perde os cartões aos poucos no outono (de
+  0,52 a 0,74; o billboard do miolo sorteia baixo e cai primeiro, então os
+  galhos aparecem). Até o B31 a brotação era no começo da primavera, e o
+  jogo novo (dia 0 da primavera, 9 h) nascia com as árvores nuas por ~1 h
+  real; o [teste do B31](../../web/tests/b31_copa_com_folhas.test.ts) exige
+  copa cheia na primavera e no verão e quase cheia na primeira semana do
+  outono, em toda qualidade.
+- **Queda segura** (B31): se `flora_t3.json` ou o atlas não carregam, ou o
+  shader da copa T3 (ou da sombra dela) não compila no aparelho
+  (`instalarQuedaSeguraT3`, pelo `renderer.debug.onShaderError`), a T3 fica
+  desligada até recarregar e toda copa volta à do estilo (E3) — nunca
+  árvore sem folhas. O mesmo teste cobre as três falhas.
   Cada cartão some (triângulo degenerado, sem fragmento) quando o sorteio
   dele, misturado a 25% com o hash da árvore, fica abaixo de `uQuedaT3`.
   Perenes (a conífera) não desfolham. Com T3 a copa não some mais inteira

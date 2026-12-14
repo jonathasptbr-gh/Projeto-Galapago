@@ -276,6 +276,43 @@ export function definirFolhagemT3(ligada: boolean): void {
 export function folhagemT3Desejada(): boolean {
   return folhagemT3Ligada;
 }
+/**
+ * B31 — queda segura: o shader da copa T3 não compilou (GPU de celular) ou o
+ * asset não carregou. Daí até recarregar a página, toda árvore volta à copa do
+ * estilo (E3): nunca árvore sem folhas por falha da T3.
+ */
+let folhagemT3Quebrada = false;
+export function folhagemT3Falhou(): boolean {
+  return folhagemT3Quebrada;
+}
+export function marcarFolhagemT3Quebrada(motivo: string): void {
+  if (folhagemT3Quebrada) return;
+  folhagemT3Quebrada = true;
+  console.warn(`[flora] copa T3 desligada (${motivo}); ficam as copas do estilo`);
+  for (const f of sistemasT3) f();
+}
+/** Some o programa que usa o atlas T3 (copa ou sombra dela) e não compila: cai para a copa do estilo. */
+export function ehShaderT3(gl: Pick<WebGLRenderingContext, 'getShaderSource'>, vs: WebGLShader, fs: WebGLShader): boolean {
+  return /uAtlasT3/.test(`${gl.getShaderSource(vs) ?? ''}\n${gl.getShaderSource(fs) ?? ''}`);
+}
+/**
+ * Liga a queda segura no renderer: com `debug.onShaderError` o three não loga
+ * sozinho, então o log fica aqui (o mesmo `THREE.WebGLProgram` de antes).
+ */
+export function instalarQuedaSeguraT3(renderer: Pick<THREE.WebGLRenderer, 'debug'>): void {
+  renderer.debug.onShaderError = (gl, programa, vs, fs) => {
+    console.error('THREE.WebGLProgram: Shader Error', gl.getError(),
+      '\nprograma:', gl.getProgramInfoLog(programa)?.trim(),
+      '\nvértice:', gl.getShaderInfoLog(vs)?.trim(),
+      '\nfragmento:', gl.getShaderInfoLog(fs)?.trim());
+    if (ehShaderT3(gl, vs, fs)) marcarFolhagemT3Quebrada('shader não compilou');
+  };
+}
+/** Só para testes: esquece o asset buscado e a falha marcada. */
+export function reiniciarFolhagemT3ParaTeste(): void {
+  promessaT3 = null;
+  folhagemT3Quebrada = false;
+}
 let promessaT3: Promise<Record<string, MalhaT3> | null> | null = null;
 /** Busca `flora_t3.json` uma vez (só quando a qualidade pede). */
 export function carregarFloraT3(): Promise<Record<string, MalhaT3> | null> {
@@ -646,7 +683,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   let malhasT3: Record<string, MalhaT3> | null = null;
   let atlasT3 = false;
   const feitosT3 = new Map<string, AtributosMalha | null>();
-  const t3Ativo = (): boolean => folhagemT3Ligada && atlasT3 && malhasT3 !== null;
+  const t3Ativo = (): boolean => folhagemT3Ligada && !folhagemT3Quebrada && atlasT3 && malhasT3 !== null;
   function t3De(nome: string): AtributosMalha | null {
     if (!t3Ativo() || !nome.startsWith('Folhas_')) return null;
     const pronto = feitosT3.get(nome);
@@ -674,10 +711,14 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       : materiais.sombraArvore;
   }
   function aplicarT3(): void {
-    if (folhagemT3Ligada && !malhasT3) {
+    if (folhagemT3Ligada && !folhagemT3Quebrada && !malhasT3) {
       void Promise.all([carregarFloraT3(), carregarAtlasT3(`${import.meta.env.BASE_URL}data/flora_t3_atlas.png`, materiais.t3.u)])
         .then(([malhas, atlas]) => {
-          if (!malhas || !atlas || malhasT3) return;
+          if (!malhas || !atlas) {
+            marcarFolhagemT3Quebrada(!malhas ? 'flora_t3.json não carregou' : 'atlas não carregou');
+            return;
+          }
+          if (malhasT3) return;
           malhasT3 = malhas;
           atlasT3 = true;
           aplicarT3();
