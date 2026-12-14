@@ -1,9 +1,13 @@
 /**
  * PEGADAS NA LAMA — LÓGICA PURA (P1, pedido do operador em 2026-12-14).
  *
- * Duas peças, para qualquer animal com posição, rumo e patas:
+ * Três peças, para qualquer animal com posição, rumo e patas:
  *
- * - `Passada` (uma por animal): recebe a posição e o rumo a cada passo e
+ * - `ToquePatas` (uma por animal COM esqueleto, L14/B27): recebe, a cada
+ *   quadro, as quatro patas que a apresentação leu dos ossos do modelo e
+ *   devolve as que POUSARAM — a marca nasce onde e quando a pata da
+ *   animação toca o chão. A sim não lê ossos: recebe números.
+ * - `Passada` (RESERVA, animal sem esqueleto): recebe a posição e o rumo a cada passo e
  *   devolve as patas que TOCARAM o chão nesse trecho, no ritmo da marcha. A
  *   fase anda pela DISTÂNCIA (uma passada inteira = `passada` unidades), então
  *   a marca não depende do quadro nem da velocidade: o clipe do modelo já casa
@@ -14,9 +18,10 @@
  *   Abaixo de `some_abaixo` a marca sai; passando de `max`, sai a mais velha.
  *
  * Quem chama decide o que é lama (`lama` 0..1 no ponto): a sim não lê malha
- * nem textura. A regra é a mesma para o lobo e para a fauna da Fase 2: cada
- * espécie só muda a `MarchaPatas` (tamanho da passada, distância entre as
- * patas da frente e de trás, bitola e o tamanho da pata).
+ * nem textura. A regra é a mesma para o lobo e para a fauna da Fase 2: com
+ * esqueleto, cada espécie dá ao `ToquePatas` o apoio e o tamanho da pata;
+ * sem, a `MarchaPatas` (passada = velocidade × ciclo do clipe, eixo,
+ * bitola, fases e tamanho da pata).
  *
  * Coordenadas em unidades de mundo (x, z). `rumo` em radianos: a frente do
  * animal é `(cos rumo, sin rumo)` no plano (x, z); a direita é
@@ -33,10 +38,12 @@ export type IndicePata = 0 | 1 | 2 | 3;
 
 /** O jeito de andar de uma espécie numa marcha (passo, galope). */
 export interface MarchaPatas {
-  /** Uma passada inteira (as quatro patas tocam uma vez), em unidades. */
+  /** Uma passada inteira (as quatro patas tocam uma vez), em unidades: velocidade × ciclo do clipe (`marchaDoClipe`). */
   passada: number;
   /** Distância entre o apoio da frente e o de trás, ao longo do corpo. */
   eixo: number;
+  /** Quanto o meio entre os apoios fica à frente do ponto do corpo (0 se omitido). */
+  adiante?: number;
   /** Meia distância entre a pata esquerda e a direita (de lado). */
   bitola: number;
   /** Em que fração da passada cada pata toca (na ordem de `IndicePata`). */
@@ -49,33 +56,40 @@ export interface MarchaPatas {
 export const TRASEIRA = 0.85;
 
 /**
- * Lobo ao passo: a passada do clipe `Walk` (1,042 s a 28 px/s = 0,875 u/s)
- * dá 0,91 u; a pata de 14 cm é um pouco maior que a proporção do modelo,
- * para a marca ler no zoom de jogo. Sequência lateral (TE, DE, TD, DD) com `eixo` = ¾ da passada: a
- * traseira cai quase em cima da marca da dianteira do mesmo lado (registro
- * direto, como o lobo de verdade), então a trilha lê como uma fila de marcas
- * alternadas, cada uma um pouco dobrada.
+ * A passada de reserva casada com a animação (L14): uma passada inteira é o
+ * que o corpo anda num ciclo do clipe, `velocidade` (u/s) × `ciclo` (s).
  */
-export const MARCHA_LOBO_PASSO: MarchaPatas = {
-  passada: 0.91,
-  eixo: 0.66,
-  bitola: 0.07,
-  fases: [0.25, 0.75, 0, 0.5],
-  pata: 0.14,
-};
+export function marchaDoClipe(base: Omit<MarchaPatas, 'passada'>, velocidade: number, ciclo: number): MarchaPatas {
+  return { ...base, passada: velocidade * ciclo };
+}
+
+/** Clipes de marcha do `Lobo.glb`: duração (s) e a velocidade do corpo em que o jogo os toca (u/s, 28 e 110 px/s). */
+export const CLIPE_LOBO_PASSO = { ciclo: 1.0417, velocidade: 28 / 32 };
+export const CLIPE_LOBO_GALOPE = { ciclo: 0.5417, velocidade: 110 / 32 };
 
 /**
- * Lobo a galope: o clipe `Gallop` (0,542 s a 110 px/s) dá 1,86 u. Galope
- * rotatório: as traseiras tocam juntas e caem À FRENTE das dianteiras, em
- * grupos de quatro marcas.
+ * RESERVA (L14): o lobo marca pelos ossos (`ToquePatas`); esta marcha só vale
+ * para animal sem esqueleto e para comparar. Os números são os pousos do
+ * próprio `Lobo.glb` medidos pelo `ToquePatas` (teste `pegadas_toque`):
+ * ao passo, sequência lateral (TE, DE, TD, DD), dianteiras 0,44 u e
+ * traseiras 0,09 u à frente do ponto do corpo, bitola de 8 cm; a passada é
+ * a do clipe `Walk` (0,91 u). A marca de 11 cm é a do `ToquePatas`.
  */
-export const MARCHA_LOBO_GALOPE: MarchaPatas = {
-  passada: 1.86,
-  eixo: 0.66,
-  bitola: 0.08,
-  fases: [0.55, 0.45, 0, 0.08],
-  pata: 0.14,
-};
+export const MARCHA_LOBO_PASSO: MarchaPatas = marchaDoClipe(
+  { eixo: 0.35, adiante: 0.27, bitola: 0.083, fases: [0.035, 0.525, 0.885, 0.365], pata: 0.11 },
+  CLIPE_LOBO_PASSO.velocidade,
+  CLIPE_LOBO_PASSO.ciclo,
+);
+
+/**
+ * Reserva a galope (clipe `Gallop`, 1,86 u): galope rotatório, as traseiras
+ * pousam À FRENTE das marcas das dianteiras, em grupos de quatro.
+ */
+export const MARCHA_LOBO_GALOPE: MarchaPatas = marchaDoClipe(
+  { eixo: 0.36, adiante: 0.3, bitola: 0.07, fases: [0.98, 0.18, 0.47, 0.59], pata: 0.11 },
+  CLIPE_LOBO_GALOPE.velocidade,
+  CLIPE_LOBO_GALOPE.ciclo,
+);
 
 /** Uma pata que tocou o chão. */
 export interface PataNoChao {
@@ -136,7 +150,7 @@ export class Passada {
         const t = (alvo - f0) / (f1 - f0);
         const frente = p < 2;
         const lado = p % 2 === 0 ? -1 : 1;
-        const ao = frente ? marcha.eixo / 2 : -marcha.eixo / 2;
+        const ao = (marcha.adiante ?? 0) + (frente ? marcha.eixo / 2 : -marcha.eixo / 2);
         quando.push(t);
         saida.push({
           x: x0 + dx * t + fx * ao + lx * lado * marcha.bitola,
@@ -150,6 +164,148 @@ export class Passada {
     // Na ordem em que tocaram.
     const ordem = saida.map((_, i) => i).sort((a, b) => quando[a] - quando[b]);
     return ordem.map((i) => saida[i]);
+  }
+}
+
+/**
+ * Uma pata num quadro, como a apresentação leu do esqueleto (L14/B27): o
+ * centro da pata no mundo (x, z) e a altura `h` da ponta acima do plano de
+ * apoio do modelo (o chão sob a raiz), em unidades.
+ */
+export interface AmostraPata {
+  x: number;
+  z: number;
+  h: number;
+}
+
+/** Números do toque; todos opcionais, com reserva em `PADRAO_TOQUE`. */
+export interface ToqueCfg {
+  /** Altura de cada pata parada no chão (pose de descanso), na ordem de `IndicePata`. */
+  apoio?: readonly [number, number, number, number];
+  /** A pata está no chão até esta altura acima do `apoio`. */
+  contato?: number;
+  /** Subiu mais que isto acima do `apoio`: está no ar e pode tocar de novo. */
+  arma?: number;
+  /** No chão, a pata anda no mundo no máximo esta fração da velocidade do corpo… */
+  lenta?: number;
+  /** …ou isto (u/s), o que for maior (parado, a pata parada conta). */
+  lenta_min?: number;
+  /** Andando mais que esta fração da velocidade do corpo (mais `0,1` u/s), a pata está no balanço. */
+  rapida?: number;
+  /** Comprimento da marca da dianteira (a traseira é `TRASEIRA` disso). */
+  pata?: number;
+  /** A pata que pousa a menos disto (em comprimentos de `pata`) da própria marca anterior não remarca. */
+  perto?: number;
+}
+
+/**
+ * Lobo (`Lobo.glb` a 0,25): a sola tem ~9 cm × 7 cm; a marca de 11 cm é um
+ * pouco maior que a sola (a lama empurrada em volta), para ler no zoom de
+ * jogo. As alturas de descanso saem do próprio modelo, medidas na carga; a
+ * reserva aqui é a do `Lobo.glb`. O balanço do passo sobe a pata só ~2 cm
+ * (as traseiras ~1,5 cm), por isso `contato` e `arma` são de milímetros.
+ */
+export const PADRAO_TOQUE: Required<ToqueCfg> = {
+  apoio: [0.0136, 0.0136, 0.0196, 0.0196],
+  contato: 0.005,
+  arma: 0.009,
+  lenta: 0.85,
+  lenta_min: 0.3,
+  rapida: 1.3,
+  pata: 0.11,
+  perto: 1,
+};
+
+/**
+ * O TOQUE das patas de UM animal com esqueleto (L14/B27): a marca nasce onde
+ * e quando a pata do modelo pousa. A apresentação lê os ossos a cada quadro
+ * e passa as quatro `AmostraPata`; aqui só se decide, puro, quando cada uma
+ * pousou. Pousou = estava no ar (subiu acima de `apoio + arma`, ou andava
+ * bem mais depressa que o corpo — o balanço) e agora está baixa
+ * (`apoio + contato`) e quase parada no mundo (no máximo `lenta` × a
+ * velocidade do corpo: o clipe escorrega um pouco a pata no apoio). Cada
+ * pouso dá UMA marca, no ponto da pata nesse quadro; a pata só marca de novo
+ * depois de subir. Assim a trilha tem o passo, o ritmo, a curva e a parada
+ * da animação, sem marcha calculada à parte.
+ */
+export class ToquePatas {
+  readonly cfg: Required<ToqueCfg>;
+  private readonly px = [Number.NaN, Number.NaN, Number.NaN, Number.NaN];
+  private readonly pz = [Number.NaN, Number.NaN, Number.NaN, Number.NaN];
+  private readonly armada = [false, false, false, false];
+  /** Onde cada pata marcou por último. */
+  private readonly mx = [Number.NaN, Number.NaN, Number.NaN, Number.NaN];
+  private readonly mz = [Number.NaN, Number.NaN, Number.NaN, Number.NaN];
+
+  constructor(cfg: ToqueCfg = {}) {
+    const p = PADRAO_TOQUE;
+    const num = (v: number | undefined, r: number) => (typeof v === 'number' && Number.isFinite(v) ? v : r);
+    const apoio = cfg.apoio && cfg.apoio.length === 4 && cfg.apoio.every(Number.isFinite) ? cfg.apoio : p.apoio;
+    this.cfg = {
+      apoio: [apoio[0], apoio[1], apoio[2], apoio[3]],
+      contato: Math.max(0, num(cfg.contato, p.contato)),
+      arma: Math.max(0, num(cfg.arma, p.arma)),
+      lenta: Math.max(0, num(cfg.lenta, p.lenta)),
+      lenta_min: Math.max(0, num(cfg.lenta_min, p.lenta_min)),
+      rapida: Math.max(0, num(cfg.rapida, p.rapida)),
+      pata: num(cfg.pata, p.pata) > 0 ? num(cfg.pata, p.pata) : p.pata,
+      perto: Math.max(0, num(cfg.perto, p.perto)),
+    };
+  }
+
+  /** Esquece as posições (teleporte, troca de janela): o próximo quadro só ancora. */
+  reiniciar(): void {
+    for (let i = 0; i < 4; i++) {
+      this.px[i] = Number.NaN;
+      this.pz[i] = Number.NaN;
+      this.armada[i] = false;
+      this.mx[i] = Number.NaN;
+      this.mz[i] = Number.NaN;
+    }
+  }
+
+  /**
+   * Um quadro: `patas` (as quatro, na ordem de `IndicePata`), `dt` em s,
+   * `vel` a velocidade do corpo (u/s), `rumo` o do corpo agora. `noChao`
+   * falso (pulo, nado) não marca, mas deixa as patas no ar: ao pousar, marcam.
+   * Devolve as patas que pousaram neste quadro.
+   */
+  amostrar(patas: readonly AmostraPata[], dt: number, vel: number, rumo: number, noChao = true): PataNoChao[] {
+    const saida: PataNoChao[] = [];
+    if (patas.length < 4 || !(dt > 0) || !Number.isFinite(rumo)) return saida;
+    const c = this.cfg;
+    const v = Number.isFinite(vel) ? Math.max(0, vel) : 0;
+    const lenta = Math.max(c.lenta_min, c.lenta * v);
+    const rapida = c.rapida * v + 0.1;
+    for (let i = 0; i < 4; i++) {
+      const a = patas[i];
+      if (!Number.isFinite(a.x) || !Number.isFinite(a.z) || !Number.isFinite(a.h)) continue;
+      const x0 = this.px[i], z0 = this.pz[i];
+      this.px[i] = a.x;
+      this.pz[i] = a.z;
+      if (!Number.isFinite(x0)) continue;
+      const d = Math.hypot(a.x - x0, a.z - z0);
+      if (d > SALTO_MAX) {
+        this.armada[i] = false;
+        continue;
+      }
+      const vp = d / dt;
+      const acima = a.h - c.apoio[i];
+      if (!noChao || acima > c.arma || vp > rapida) {
+        this.armada[i] = true;
+        continue;
+      }
+      if (this.armada[i] && acima <= c.contato && vp <= lenta) {
+        this.armada[i] = false;
+        const tam = i < 2 ? c.pata : c.pata * TRASEIRA;
+        // A pata que só se ajeita (parada, giro no lugar) não remarca em cima da marca.
+        if (Math.hypot(a.x - this.mx[i], a.z - this.mz[i]) < c.perto * tam) continue;
+        this.mx[i] = a.x;
+        this.mz[i] = a.z;
+        saida.push({ x: a.x, z: a.z, rumo, pata: i as IndicePata, tamanho: tam });
+      }
+    }
+    return saida;
   }
 }
 

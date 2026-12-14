@@ -7,7 +7,12 @@ código, sem serviço de pixel art: [oficina](../../tools/flora/README.md) e
 [ficha de origem](../../arte/modelos/Lobo.credito.txt) na pasta de modelos.
 Clipes são escolhidos em [`main.ts`](../../web/src/main.ts) e
 [`world_gen.ts`](../../web/src/world_gen.ts); regras de jogo não dependem de
-ossos clipes ou malhas.
+ossos clipes ou malhas. A exceção visual são as pegadas: a apresentação
+([`patas_lobo.ts`](../../web/src/patas_lobo.ts)) lê os ossos dos pés
+(`FF.L`, `FF.R`, `FFB.L`, `FFB.R` e as pontas `*_end`) para a marca nascer
+no pouso da pata. Um modelo que troque o lobo precisa desses ossos, ou o
+jogo cai na marcha de reserva
+([água](agua.md#pegadas-na-lama-p1)).
 
 O visual segue o [estilo-alvo](../conceito/estilo.md) (low poly
 pintado, luz de ilustração), fechado na E8 do

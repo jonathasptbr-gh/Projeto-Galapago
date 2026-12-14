@@ -1461,24 +1461,47 @@ pegadas na lama, que somem com o tempo e com a chuva. É diferente da
 pisada do splat (o disco de 0,4 u no canal A da `Superficie`), que segue
 igual: ela deita a grama e, na neve, abre a trilha e a vala.
 
-- **Regra** ([`sim/pegadas.ts`](../../web/src/sim/pegadas.ts)). A
-  `Passada` é uma por animal. Ela recebe a posição e o rumo e devolve as
-  patas que tocaram o chão. A fase anda pela distância: as quatro patas
-  tocam uma vez a cada `passada`, cada uma na sua fração (`fases`), com a
-  dianteira `eixo/2` à frente do corpo, a traseira `eixo/2` atrás e cada
-  lado a `bitola` da linha. O lobo ao passo (`MARCHA_LOBO_PASSO`) tem a
-  passada do clipe `Walk` (0,91 u) e o eixo de ¾ dela, então a traseira
-  cai a poucos centímetros da dianteira do mesmo lado (registro direto). A
-  trilha sai numa fila de marcas alternadas. A galope (1,86 u, a do clipe
-  `Gallop`), as traseiras caem à frente das dianteiras, em grupos de quatro.
-  Trecho de mais de 3 u (troca de janela), pulo e parado não marcam. A
+- **Onde e quando a pata marca: o pouso da pata do modelo (L14/B27).** A
+  apresentação ([`patas_lobo.ts`](../../web/src/patas_lobo.ts)) lê, a cada
+  quadro e depois do `mixer`, os ossos dos pés do `Lobo.glb` (`FF.L`,
+  `FF.R`, `FFB.L`, `FFB.R` e a ponta `*_end` de cada um). Para cada pata
+  ela passa o centro (o meio do osso e da ponta) e a altura da ponta acima
+  do plano de apoio do modelo. A regra pura `ToquePatas`
+  ([`sim/pegadas.ts`](../../web/src/sim/pegadas.ts)) decide o pouso. A
+  pata pousou quando estava no ar e agora está baixa e quase parada. No ar
+  quer dizer que subiu mais de 9 mm acima da altura de descanso (`apoio`,
+  medido no modelo ao carregar) ou que andava mais de 1,3× a velocidade do
+  corpo. Baixa é até 5 mm acima do apoio; quase parada é no máximo
+  0,85× a velocidade do corpo, ou 0,3 u/s. Cada pouso dá uma marca no
+  ponto da pata nesse quadro, com o rumo do corpo. A pata só marca de novo
+  depois de subir. A que só se ajeita, a menos de um comprimento de pata
+  da própria marca, não remarca. Assim a trilha tem o ritmo, a bitola, a
+  curva e a parada do clipe: ao passo, sequência lateral (TE, DE, TD, DD)
+  com 0,91 u entre as marcas de cada pata; a galope, grupos de quatro a
+  cada 1,86 u, com as traseiras à frente das dianteiras. Pulo e nado não
+  marcam, mas a pata que pousa do pulo marca. Salto de mais de 3 u só
+  ancora. A marca tem 11 cm na dianteira e 9,4 cm na traseira: a sola do
+  modelo tem ~9 cm, e a lama empurrada em volta faz a marca ler no zoom de
+  jogo.
+- **Reserva sem esqueleto.** A `Passada` faz uma marcha sintética: a fase
+  anda pela distância e as quatro patas tocam uma vez por `passada`, cada
+  uma na sua fração (`fases`). As dianteiras ficam `adiante + eixo/2` à
+  frente do ponto do corpo, as traseiras `adiante − eixo/2`, e cada lado a
+  `bitola` da linha. A passada é a velocidade × o ciclo do clipe
+  (`marchaDoClipe`; `Walk` 1,042 s a 0,875 u/s, `Gallop` 0,542 s a
+  3,44 u/s). As fases, o eixo e a bitola do lobo (`MARCHA_LOBO_PASSO`,
+  `MARCHA_LOBO_GALOPE`) são os pousos do próprio modelo medidos pelo
+  `ToquePatas`, e o teste confere que batem (3 cm). O jogo só usa a
+  reserva se o modelo não tiver os ossos dos pés.
+- **A marca na lama** ([`sim/pegadas.ts`](../../web/src/sim/pegadas.ts)). A
   `Pegadas` é uma por mundo: a pata marca se a lama do ponto passa de
   `lama_min` 0,2, e a marca afunda mais na lama mais mole (`funda` de 0,45
   a 1). A força cai em meia-vida de 2,5 h de jogo (cerca de 10 min reais até
   sumir) e 11× mais depressa na chuva cheia (`EstadoClima.chuva`): a chuva
   apaga a trilha em cerca de 1 min real. Passando de 384 marcas, sai a mais
-  velha. A fauna da Fase 2 usa as mesmas duas peças: cada espécie só troca a
-  `MarchaPatas` (passada, eixo, bitola, fases e tamanho da pata).
+  velha. A fauna da Fase 2 usa as mesmas peças: com esqueleto, cada espécie
+  dá ao `ToquePatas` os ossos dos pés e o tamanho da pata; sem, a
+  `MarchaPatas` do clipe dela.
 - **O que é lama** ([`pegadas_lama.ts`](../../web/src/pegadas_lama.ts)).
   É o que a casca desenha. Do splat vem a umidade sob a neve
   (`cobreLama`): chuva, chão molhado e os baixos do banhado. Da beira (a dos
@@ -1492,25 +1515,41 @@ igual: ela deita a grama e, na neve, abre a trilha e a vala.
   A mistura é MAX. A casca de lama ([relevo_view](../../web/src/relevo_view.ts))
   lê essa textura só onde já é lama (× `cobreL`). Ali ela escurece o fundo
   da marca (até 50%) e afunda a marca pela normal. A malha tem 1 vértice a
-  cada 0,5 u e não cava uma pata de 14 cm. Em volta, um rebordo raso de
+  cada 0,5 u e não cava uma pata de 11 cm. Em volta, um rebordo raso de
   lama empurrada clareia um pouco (canal G). Na neve nada muda.
 - **Custo.** Antes: nada. Depois, na CPU, em Node: `Pegadas.passo` com 384
-  marcas leva ~2,5 µs por quadro, a `Passada` ~0,6 µs por passo, e a lama
+  marcas leva ~2,5 µs por quadro; ler os ossos dos pés e decidir o pouso
+  leva ~6 µs por quadro, além dos ~10 µs que o `mixer` do lobo já gastava
+  (L14; a `Passada` de reserva, ~0,6 µs por passo). A lama
   do ponto só é lida quando uma pata toca (~4 vezes por passada). Na GPU, a
   textura só é repintada quando entra ou sai marca, quando a área anda (em
   degraus de 6 u) e a cada 0,5 s enquanto houver marcas, para desbotar. Cada
   repintura é uma limpeza de 2 MB e um desenho instanciado. A casca ganha
   uma leitura de textura por pixel de lama.
 
-Os [testes](../../web/tests/pegadas_p1.test.ts) cobrem a passada (uma
-marca por pata por passada, os lados, o registro, o rumo em qualquer
-direção, o mesmo resultado com passos de quadro diferentes, e salto, pulo
-e parado sem marca), a lama mínima e a fundura, a meia-vida no seco e na
-chuva, o teto e a conta da lama da beira. Captura por software:
-`tools/captura.sh --local --pegadas` acha a lama mais perto do lobo, passa
-por ela uma trilha de ~5 u com a passada real e põe o lobo no fim dela.
-Não verificado: a leitura no aparelho (o tamanho da marca no zoom de jogo)
-e o FPS real.
+Os [testes do toque](../../web/tests/pegadas_toque.test.ts) montam o
+`Lobo.glb` de verdade no Node e o andam quadro a quadro como o jogo
+(`andarModelo`). Eles conferem, ao passo e a galope, uma marca por pata
+por ciclo, a passada do clipe (4%), os lados e a reserva batendo com o
+modelo. Conferem também o mesmo resultado a 60, 30 e 20 quadros/s e com o
+clipe a 0,6× e 1,8×, a curva (cada pata no seu arco, 3 cm) e a parada
+(sem marca em cima de marca e nada depois de parado). Testam ainda a regra
+pura: pouso, escorregão, pulo, teleporte e a pata que se ajeita. Os
+[testes do P1](../../web/tests/pegadas_p1.test.ts) cobrem a reserva, a
+lama mínima e a fundura, a meia-vida no seco e na chuva, o teto e a conta
+da lama da beira. Captura por software: `tools/captura.sh --local
+--pegadas [--galope]` acha a lama mais perto do lobo. O modelo anda por
+ela uma trilha de ~5 u, ao passo ou a galope, e para no fim; as marcas
+nascem nos pousos do clipe, e o lobo fica ao lado da trilha.
+
+O clipe escorrega a pata no apoio. Ao passo, a dianteira anda ~0,5 u/s
+para trás sob o corpo, que vai a 0,875 u/s; a traseira anda ~0,78 u/s. A
+galope, as patas andam 1,8 a 2,5 u/s, com o corpo a 3,44 u/s. Então,
+depois do pouso, a pata do modelo avança de 20 a 30 cm além da própria
+marca antes de subir. A marca fica no ponto do pouso.
+
+Não verificado: a leitura no aparelho (o tamanho da marca no zoom de
+jogo) e o FPS real.
 
 ## Vegetação da beira (N3)
 

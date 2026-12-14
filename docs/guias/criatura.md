@@ -14,8 +14,9 @@ redesenhado com o operador ([conceito](../conceito/nucleo.md)).
   [`trajetoria.ts`](../../web/src/sim/trajetoria.ts) simplifica pontos, e
   [`corpo.ts`](../../web/src/sim/corpo.ts) acompanha/contorna objetos, água e
   desníveis. Caminho curto anda; longo trota; após a rota há inércia e,
-  após descanso, autonomia. Na lama a passada deixa pegadas, pata a pata
-  ([água](agua.md#pegadas-na-lama-p1)); a regra vale para qualquer animal. O terreno freia a marcha: neve funda −35%, lama
+  após descanso, autonomia. Na lama cada pata do modelo deixa a marca onde
+  pousa: os ossos dos pés são lidos depois do clipe
+  ([água](agua.md#pegadas-na-lama-p1)). A regra vale para qualquer animal. O terreno freia a marcha: neve funda −35%, lama
   do banhado −25% ([água](agua.md#pântano-completo-r4)) e, na água, o vau.
 - Toque simples com destino: tiro carregado, dirigido ao alvo marcado ou fim
   da rota. Dois toques: pulo. Segurar com rota: sprint com gasto de energia;

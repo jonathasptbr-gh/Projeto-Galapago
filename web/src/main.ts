@@ -38,8 +38,17 @@ import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Passagem } from './sim/passagem';
-import { MARCHA_LOBO_GALOPE, MARCHA_LOBO_PASSO, Passada, Pegadas } from './sim/pegadas';
+import {
+  MARCHA_LOBO_GALOPE,
+  MARCHA_LOBO_PASSO,
+  Passada,
+  Pegadas,
+  ToquePatas,
+  type AmostraPata,
+  type PataNoChao,
+} from './sim/pegadas';
 import { criarPegadasView, type PegadasView } from './pegadas_view';
+import { andarModelo, trajetoReto } from './patas_lobo';
 import { lamaNoPonto } from './pegadas_lama';
 import { type AmbienteFogo, type Fogo, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
@@ -200,6 +209,9 @@ const passagem = new Passagem();
 /** P1: pegadas na lama (regra em `sim/pegadas`), a passada do lobo e o desenho. */
 const pegadas = new Pegadas();
 const passadaLobo = new Passada();
+/** L14: o toque das patas do modelo (a `passadaLobo` fica de reserva, sem esqueleto). */
+let toqueLobo: ToquePatas | null = null;
+const amostrasPatas: AmostraPata[] = [];
 let pegadasView: PegadasView | null = null;
 let agua: ReturnType<typeof aguaMapa> | null = null;
 let aguaAcc = 0;
@@ -1419,15 +1431,29 @@ function resize(): void {
  * P1: a passada do lobo marca a lama. A pata que toca o chão pergunta a lama
  * do ponto (`pegadas_lama`) e a regra decide se marca; as marcas desbotam no
  * tempo de JOGO e mais depressa na chuva. O desenho repinta só quando muda.
+ * L14/B27: com esqueleto, a pata que marca é a do MODELO — os ossos dos pés
+ * lidos depois do mixer (`patas_lobo`), o pouso decidido pelo `ToquePatas`;
+ * a marcha sintética (`Passada`) é só a reserva de animal sem esqueleto.
  */
+function patasQueTocaram(dt: number): PataNoChao[] {
+  if (!corpo) return [];
+  const noChao = corpo.camada === 'superficie' && !corpo.noAr();
+  const rumo = Math.atan2(corpo.olhar.y, corpo.olhar.x);
+  const leitor = world?.wolf.patas;
+  if (leitor) {
+    toqueLobo ??= new ToquePatas({ apoio: leitor.apoio });
+    return toqueLobo.amostrar(leitor.ler(amostrasPatas), dt, velMarcha / PX, rumo, noChao);
+  }
+  const c = paraCena(corpo.pos);
+  const marcha = corpo.trotando() ? MARCHA_LOBO_GALOPE : MARCHA_LOBO_PASSO;
+  return passadaLobo.avancar(c.x, c.z, rumo, marcha, noChao);
+}
+
 function atualizarPegadas(dt: number): void {
   if (!corpo) return;
   const c = paraCena(corpo.pos);
-  const noChao = corpo.camada === 'superficie' && !corpo.noAr();
-  const rumo = Math.atan2(corpo.olhar.y, corpo.olhar.x);
-  const marcha = corpo.trotando() ? MARCHA_LOBO_GALOPE : MARCHA_LOBO_PASSO;
   const chunks = cenaJanela?.conteudoAtual?.chunks;
-  for (const pata of passadaLobo.avancar(c.x, c.z, rumo, marcha, noChao)) {
+  for (const pata of patasQueTocaram(dt)) {
     pegadas.marcar(pata, lamaNoPonto(superficie, chunks, pata.x, pata.z));
   }
   if (tempo) pegadas.passo(dt * tempo.fator * tempo.velocidade, climaAgora?.chuva ?? 0);
@@ -1960,6 +1986,17 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     },
     lamaEm: (x: number, z: number) => lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z),
     andarPegadas: (x0: number, z0: number, x1: number, z1: number, galope = false) => {
+      const chunksModelo = cenaJanela?.conteudoAtual?.chunks;
+      // L14: o MODELO anda o trecho (clipe, ossos, toque) — o mesmo caminho do jogo.
+      if (world?.wolf.patas && corpo) {
+        const vel = (galope ? corpo.velocidade : corpo.velocidadeCaminhada) / PX;
+        const dt = 1 / 60;
+        let n = 0;
+        andarModelo(world.wolf, trajetoReto(x0, z0, x1, z1, galope ? 'Gallop' : 'Walk', vel, dt), dt, undefined, (pata) => {
+          if (pegadas.marcar(pata, lamaNoPonto(superficie, chunksModelo, pata.x, pata.z))) n++;
+        });
+        return n;
+      }
       const p = new Passada();
       const rumo = Math.atan2(z1 - z0, x1 - x0);
       const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.05));

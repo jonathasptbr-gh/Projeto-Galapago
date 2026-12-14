@@ -33,8 +33,11 @@ const cheia = Number(arg('--cheia', '0'));
 // --estacao N (0 primavera … 3 inverno): o relógio pula para o dia 14 dessa estação, às 11 h.
 const estacao = arg('--estacao', '');
 // --pegadas: P1 — acha a lama mais perto do lobo e passa por ela uma trilha de
-// ~5 u pela passada real (`andarPegadas`); a câmera centra na trilha.
+// ~5 u; o MODELO anda o trecho (L14: as marcas nascem no pouso das patas do
+// clipe, `andarPegadas`) e para no fim; a câmera centra na trilha.
+// --galope: com --pegadas, o trecho a galope (clipe `Gallop`) em vez de ao passo.
 const comPegadas = process.argv.includes('--pegadas');
+const galope = process.argv.includes('--galope');
 const publicada = 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
 
 let servidor;
@@ -160,7 +163,7 @@ try {
     const q0 = await p.evaluate(() => window.__capQuadros);
     await p.waitForFunction((n) => window.__capQuadros >= n + 2, q0, { timeout: 180_000 });
     const q1 = await p.evaluate(() => window.__capQuadros);
-    const trilha = comPegadas ? await p.evaluate(() => {
+    const trilha = comPegadas ? await p.evaluate((galope) => {
       const G = window.__GALAPAGO__;
       const r = G.world.wolf.root.position;
       // A lama mais perto (passo de 0,25 u, até 14 u) e a direção em que ela
@@ -179,7 +182,7 @@ try {
         if (n > conta) { conta = n; rumo = a; }
       }
       const c = Math.cos(rumo) * 2.5, s = Math.sin(rumo) * 2.5;
-      const marcou = G.andarPegadas(melhor[0] - c, melhor[1] - s, melhor[0] + c, melhor[1] + s);
+      const marcou = G.andarPegadas(melhor[0] - c, melhor[1] - s, melhor[0] + c, melhor[1] + s, galope);
       // O lobo fica ao lado da trilha, a ~0,9 u do meio dela (no lado mais seco).
       const [ox, oz] = G.janela?.origem ?? [0, 0];
       const px = -s / 2.5, pz = c / 2.5;
@@ -187,7 +190,7 @@ try {
       G.corpo.pos.x = (melhor[0] + c * 0.3 + lado * px * 0.9 - ox) * 32;
       G.corpo.pos.y = (melhor[1] + s * 0.3 + lado * pz * 0.9 - oz) * 32;
       return { marcou, centro: melhor, rumo, lama: conta };
-    }) : null;
+    }, galope) : null;
     if (trilha) console.error('pegadas:', JSON.stringify(trilha));
     await p.evaluate((centro) => {
       const G = window.__GALAPAGO__;

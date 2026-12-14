@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CLIPE_LOBO_GALOPE,
+  CLIPE_LOBO_PASSO,
   MARCHA_LOBO_GALOPE,
   MARCHA_LOBO_PASSO,
   Passada,
@@ -36,12 +38,9 @@ describe('P1 — passada: as patas no ritmo da marcha', () => {
     }
     // Lado: esquerda (pata par) num lado da linha, direita no outro.
     for (const q of patas) expect(Math.sign(q.z)).toBe(q.pata % 2 === 0 ? -1 : 1);
-    // Registro: a traseira cai a poucos centímetros da dianteira do mesmo lado.
-    const de = patas.filter((q) => q.pata === 0);
-    for (const t of patas.filter((q) => q.pata === 2)) {
-      const perto = Math.min(...de.map((d) => Math.hypot(d.x - t.x, d.z - t.z)));
-      if (t.x > 1 && t.x < 8) expect(perto).toBeLessThan(0.06);
-    }
+    // L14: a passada de reserva é a do clipe (velocidade × ciclo).
+    expect(MARCHA_LOBO_PASSO.passada).toBeCloseTo(CLIPE_LOBO_PASSO.velocidade * CLIPE_LOBO_PASSO.ciclo, 9);
+    expect(MARCHA_LOBO_GALOPE.passada).toBeCloseTo(CLIPE_LOBO_GALOPE.velocidade * CLIPE_LOBO_GALOPE.ciclo, 9);
     // Os toques saem na ordem do tempo, não marcas soltas: dianteira maior.
     expect(patas.find((q) => q.pata === 0)!.tamanho).toBeGreaterThan(patas.find((q) => q.pata === 2)!.tamanho);
   });

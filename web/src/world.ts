@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 import type { MeshData } from './types';
+import type { LeitorPatas } from './patas_lobo';
 import type { NuvensUniforms } from './nuvens';
 import type { Chao } from './chao_view';
 import type { Grama } from './grama_view';
@@ -38,6 +39,8 @@ export interface WolfActor {
   clips: string[];
   /** Altura local do ponto mais baixo do modelo: o root fica em `chão - foot`. */
   foot: number;
+  /** L14: os ossos dos pés, para a pegada nascer no toque da pata (`null` sem esqueleto). */
+  patas?: LeitorPatas | null;
 }
 
 export interface World {

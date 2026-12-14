@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { WindUniforms, WolfActor } from './world';
+import { criarLeitorPatas } from './patas_lobo';
 import type { Mundo } from './sim/mundo';
 import { Rng } from './sim/rng';
 import { baseNaPegada } from './sim/mapa/altura_jogo';
@@ -687,6 +688,17 @@ export async function carregarLobo(
 ): Promise<{ wolf: WolfActor; foot: number }> {
   const loader = new GLTFLoader();
   const gltf = await loader.loadAsync(`${import.meta.env.BASE_URL}models/Lobo.glb`);
+  return montarLobo(scene, gltf, x, z, chao);
+}
+
+/** O lobo a partir do GLB já lido (o teste das pegadas monta o mesmo lobo no Node). */
+export function montarLobo(
+  scene: THREE.Object3D,
+  gltf: { scene: THREE.Group; animations: THREE.AnimationClip[] },
+  x: number,
+  z: number,
+  chao: number,
+): { wolf: WolfActor; foot: number } {
   const root = gltf.scene;
   root.scale.setScalar(0.25);
   root.rotation.y = Math.PI;
@@ -694,6 +706,8 @@ export async function carregarLobo(
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   const foot = Number.isFinite(box.min.y) ? box.min.y : 0;
+  // L14: o apoio das patas medido aqui, na pose de descanso (antes do mixer).
+  const patas = criarLeitorPatas(root, foot);
   root.position.set(x, chao - foot, z);
 
   root.traverse((o) => {
@@ -731,5 +745,5 @@ export async function carregarLobo(
   };
   trocar('Idle');
 
-  return { wolf: { root, mixer, setClip: trocar, setMarcha, clips, foot }, foot };
+  return { wolf: { root, mixer, setClip: trocar, setMarcha, clips, foot, patas }, foot };
 }
