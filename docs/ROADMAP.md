@@ -49,6 +49,19 @@ sistema ou mesma causa provável), e cada lote é uma sessão. O lote sai da
 tabela quando é publicado — o git guarda o resto. Bug que bloqueia o jogo
 passa na frente de qualquer item.
 
+**Bug × retoque** (operador, 2026-12-14): entra aqui só o que **quebra a
+leitura ou a função** (planta na rocha, animal preso, pegada fora da pata,
+corte reto, coisa flutuando). **Retoque de gosto** (um pouco mais grosso,
+espaçado, outra cor ou outra força) vai para a lista do
+[item 21](#fase-5--polimento-finalização-e-otimização), atacada em pacote
+quando um bloco fecha — não rodada a rodada.
+
+### Retoques para o item 21
+
+| # | retoque | onde |
+|---|---------|------|
+| — | nenhum ainda | |
+
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
 | B27 | as pegadas do P1 saem muito espaçadas e desconexas das patas do lobo: a marcha é sintética (`MarchaPatas`), não a da animação. Direção (gerência): a marca nasce **onde e quando a pata do modelo toca o chão** — ler os ossos das patas do `Lobo.glb` na apresentação (altura mínima e velocidade ~0) e passar posição/rumo à regra de `sim/pegadas.ts`; a marcha sintética fica só para animal sem esqueleto, com passada calibrada pela velocidade × ciclo do clipe | pegadas (P1) | L14 | aberto |
