@@ -32,6 +32,25 @@ export const PASSAGEM_OMEGA = 4.2;
 /** Contato: inteiro até `[0]` u do ponto e nenhum a partir de `[1]` u. */
 export const PASSAGEM_RAIO: readonly [number, number] = [0.28, 0.62];
 
+/**
+ * V3b (operador, 2026-12-14: "o animal é pequeno mas o caminho se abre
+ * demais", o efeito elefante): a GRAMA BAIXA lê a passada com um contato do
+ * tamanho do animal (medido no jogo: o lobo tem ~0,27 u de largura) e uma
+ * mola que não volta para o outro lado (só a parte que abre: rígida, sem o
+ * balancinho). A alta segue com `PASSAGEM_RAIO` e a `mola` inteira.
+ */
+export const ANIMAL_MEIA_LARGURA = 0.135;
+export const PASSAGEM_RAIO_BAIXA: readonly [number, number] = [0.08, 0.24];
+
+/** O contato da grama baixa a `d` u da amostra. */
+export function contatoBaixo(d: number): number {
+  return 1 - smoothstep(PASSAGEM_RAIO_BAIXA[0], PASSAGEM_RAIO_BAIXA[1], d);
+}
+/** A mola da grama baixa: só a abertura (nunca negativa). */
+export function molaBaixa(idade: number): number {
+  return Math.max(0, mola(idade));
+}
+
 /** Resposta de uma amostra com esta idade (1 na hora, ~0 depois de ~1 s, 0 a partir da vida). */
 export function mola(idade: number): number {
   const a = Math.max(0, idade);
@@ -101,6 +120,24 @@ export class Passagem {
   }
 
   /** O empurrão (x, z) no ponto, de comprimento ≤ 1: a mesma conta do shader. */
+  /** V3b: o empurrão na grama baixa (contato estreito, mola rígida); a mesma soma, mesmo teto. */
+  empurraoBaixoEm(x: number, z: number): [number, number] {
+    let sx = 0;
+    let sz = 0;
+    for (let i = 0; i < PASSAGEM_AMOSTRAS; i++) {
+      if (this.dados[i * 4 + 3] < 0.5) continue;
+      const dx = x - this.dados[i * 4];
+      const dz = z - this.dados[i * 4 + 1];
+      const r = Math.hypot(dx, dz);
+      const k = contatoBaixo(r) * molaBaixa(this.dados[i * 4 + 2]);
+      if (k === 0 || r < 1e-3) continue;
+      sx += (dx / r) * k;
+      sz += (dz / r) * k;
+    }
+    const l = Math.hypot(sx, sz);
+    return l > 1 ? [sx / l, sz / l] : [sx, sz];
+  }
+
   empurraoEm(x: number, z: number): [number, number] {
     let sx = 0;
     let sz = 0;
@@ -185,6 +222,30 @@ vec2 passagemEm(vec2 q) {
       * (1.0 - smoothstep(${(0.6 * PASSAGEM_VIDA).toFixed(3)}, ${PASSAGEM_VIDA.toFixed(3)}, idade));
     soma += (d / r) * toque * volta;
   }
+  float l = length(soma);
+  return l > 1.0 ? soma / l : soma;
+}
+// V3b: a mesma passada para a grama alta (o retorno) e a baixa (baixa:
+// contato do tamanho do animal, mola só abrindo), num laço só.
+vec2 passagemEm(vec2 q, out vec2 baixa) {
+  vec2 soma = vec2(0.0);
+  baixa = vec2(0.0);
+  if (distance(q, uPassagemCaixa.xy) > uPassagemCaixa.z) return soma;
+  for (int i = 0; i < ${PASSAGEM_AMOSTRAS}; i++) {
+    vec4 a = uPassagem[i];
+    if (a.w < 0.5) continue;
+    vec2 d = q - a.xy;
+    float r = length(d);
+    float toque = 1.0 - smoothstep(${PASSAGEM_RAIO[0].toFixed(3)}, ${PASSAGEM_RAIO[1].toFixed(3)}, r);
+    if (toque <= 0.0 || r < 1e-3) continue;
+    float idade = max(a.z, 0.0);
+    float volta = exp(-idade / ${PASSAGEM_TAU.toFixed(3)}) * cos(${PASSAGEM_OMEGA.toFixed(3)} * idade)
+      * (1.0 - smoothstep(${(0.6 * PASSAGEM_VIDA).toFixed(3)}, ${PASSAGEM_VIDA.toFixed(3)}, idade));
+    soma += (d / r) * toque * volta;
+    baixa += (d / r) * (1.0 - smoothstep(${PASSAGEM_RAIO_BAIXA[0].toFixed(3)}, ${PASSAGEM_RAIO_BAIXA[1].toFixed(3)}, r)) * max(volta, 0.0);
+  }
+  float lb = length(baixa);
+  if (lb > 1.0) baixa /= lb;
   float l = length(soma);
   return l > 1.0 ? soma / l : soma;
 }

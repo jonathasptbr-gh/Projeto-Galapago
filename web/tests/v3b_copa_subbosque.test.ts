@@ -16,7 +16,8 @@ import { comFrondes, criarMateriaisFlora } from '../src/flora_detalhada';
 import { FORMAS_FLORA, atributoFronde, criarUniformesPassagem } from '../src/flora_vento';
 import { criarMaterialFruto } from '../src/frutos_view';
 import { FRONDE_GIRO, GLSL_FRONDE, giroDaFronde, verticeDaFronde, type InstanciaFronde, type V3 } from '../src/sim/fronde';
-import { Passagem, PASSAGEM_VIDA } from '../src/sim/passagem';
+import { ANIMAL_MEIA_LARGURA, GLSL_PASSAGEM, Passagem, PASSAGEM_RAIO_BAIXA, PASSAGEM_VIDA, contatoBaixo, molaBaixa } from '../src/sim/passagem';
+import { GLSL_TRILHA_BAIXA, RIGIDEZ_BAIXA, aberturaBaixa, empurraoBaixo, pontaDaTrilha } from '../src/sim/trilha_baixa';
 import { BRISA_CAUDA, BRISA_DURACAO, BRISAS_MAX } from '../src/sim/brisas';
 import { GLSL_RESPOSTA_ALTURA, envelopeDoSopro, leiDaAltura, respostaBrisaEm } from '../src/sim/resposta_altura';
 import {
@@ -334,5 +335,76 @@ describe('V3b (3) — copas na lei da altura, rígidas', () => {
     // A regra do shader é a do TS.
     expect(GLSL_VENTO_COPA).toContain(`brisaResposta(p, ${ALTURA_COPA.toFixed(4)}, ${RIGIDEZ_LENHOSA.toFixed(4)})`);
     expect(GLSL_RESPOSTA_ALTURA).toContain('float brisaResposta(vec2 p, float altura, float rigidez)');
+  });
+});
+
+describe('V3b — grama baixa mais rígida e trilho na largura do animal', () => {
+  /** O animal anda em linha reta no eixo x (passo de 0,05 u a 1,2 u/s) e para em x = 0. */
+  function andando(z0: number): Passagem {
+    const p = new Passagem();
+    let t = 0;
+    for (let x = -3; x <= 0 + 1e-9; x += 0.05) { p.atualizar(t, x, z0, true); t += 0.05 / 1.2; }
+    return p;
+  }
+  /** A meia-largura (u) em que o empurrão cai abaixo de `frac` do máximo, de través, atrás do animal. */
+  function meiaLargura(emp: (x: number, z: number) => [number, number], x: number, z0: number, frac: number): number {
+    let max = 0;
+    const perfil: [number, number][] = [];
+    for (let d = 0.01; d <= 1; d += 0.005) {
+      const m = Math.hypot(...emp(x, z0 + d));
+      perfil.push([d, m]);
+      max = Math.max(max, m);
+    }
+    let ultimo = 0;
+    if (max < 1e-6) return 0; // a mola já fechou (nada aberto nesse ponto)
+    for (const [d, m] of perfil) if (m >= frac * max) ultimo = d;
+    return ultimo;
+  }
+
+  it('o caminho aberto tem a largura do animal (várias janelas e pontos da passada); a alta segue larga', () => {
+    for (const z0 of [0, 206.3, -2960.7]) {
+      const p = andando(z0);
+      for (const x of [-0.2, -0.45, -0.8]) {
+        const baixa = meiaLargura((a, b) => p.empurraoBaixoEm(a, b), x, z0, 0.5);
+        const toca = meiaLargura((a, b) => p.empurraoBaixoEm(a, b), x, z0, 0.02);
+        const alta = meiaLargura((a, b) => p.empurraoEm(a, b), x, z0, 0.5);
+        // Metade da abertura dentro de ~1,3× a meia-largura do corpo; nada além de 2×.
+        expect(baixa, `x ${x}`).toBeLessThanOrEqual(1.3 * ANIMAL_MEIA_LARGURA);
+        expect(toca, `x ${x}`).toBeLessThanOrEqual(2 * ANIMAL_MEIA_LARGURA);
+        expect(alta).toBeGreaterThan(2 * baixa);
+      }
+    }
+  });
+
+  it('rígida: a baixa nunca volta para o lado do animal (sem o balancinho) e abre menos que a pegada', () => {
+    for (let a = 0; a < PASSAGEM_VIDA + 0.2; a += 0.01) {
+      expect(molaBaixa(a)).toBeGreaterThanOrEqual(0);
+      expect(molaBaixa(a)).toBeLessThanOrEqual(1);
+    }
+    const p = andando(0);
+    for (let t = 0; t < 2.5; t += 0.05) {
+      p.atualizar(1e3 + t, 0, 0, true);
+      for (const d of [0.05, 0.12, 0.2]) {
+        const [, ez] = p.empurraoBaixoEm(-0.5, d);
+        expect(ez).toBeGreaterThanOrEqual(-1e-9);
+      }
+    }
+    for (const h of [0.15, 0.3, 0.45]) {
+      expect(Math.hypot(...empurraoBaixo([1, 0], [0, 1], 0, h))).toBeCloseTo(RIGIDEZ_BAIXA * aberturaBaixa(h), 9);
+      expect(RIGIDEZ_BAIXA * aberturaBaixa(h)).toBeLessThan(pontaDaTrilha(1, h));
+    }
+    expect(contatoBaixo(PASSAGEM_RAIO_BAIXA[1])).toBe(0);
+  });
+
+  it('o tempo aberto é o de hoje: depois da mola, quem segura é a pegada, igual', () => {
+    for (const h of [0.2, 0.35]) for (const a of [0.05, 0.3, 0.8]) {
+      expect(Math.hypot(...empurraoBaixo([0, 0], [0, 1], a, h))).toBeCloseTo(pontaDaTrilha(a, h), 12);
+    }
+  });
+
+  it('o shader da grama lê a passada baixa no mesmo laço', () => {
+    expect(GLSL_PASSAGEM).toContain('vec2 passagemEm(vec2 q, out vec2 baixa)');
+    expect(GLSL_PASSAGEM).toContain(`smoothstep(${PASSAGEM_RAIO_BAIXA[0].toFixed(3)}, ${PASSAGEM_RAIO_BAIXA[1].toFixed(3)}, r)) * max(volta, 0.0)`);
+    expect(GLSL_TRILHA_BAIXA).toContain(`* ${RIGIDEZ_BAIXA.toFixed(3)};`);
   });
 });

@@ -1224,7 +1224,7 @@ describe('vegetação — reserva e robustez', () => {
     // grama penteada desenha a trilha). Sem afastar a base nem amassar o
     // cartão: o chão não aparece (operador, 2026-12-13).
     expect(shCerda.vertexShader).toContain(
-      'gramaBaixo = empurraBaixo(gramaPassa, gramaForaW2, gramaA, gramaH, uGramaAbre) * (1.0 - gramaAltaK);'
+      'gramaBaixo = empurraBaixo(gramaPassaB, gramaForaW2, gramaA, gramaH, uGramaAbre) * (1.0 - gramaAltaK);'
     );
     expect(shCerda.vertexShader).toContain('gramaPonta = asin(gramaDB);');
     expect(shCerda.vertexShader).not.toContain('gramaDobra');
@@ -1232,7 +1232,7 @@ describe('vegetação — reserva e robustez', () => {
     expect(shCerda.vertexShader).not.toContain('* gramaA);');
     expect(shCerda.vertexShader).not.toContain('0.95 * gramaA');
     expect(shCartao.vertexShader).toContain(
-      'cartaoBaixo = empurraBaixo(cartaoPassa, cartaoFora, cartaoPegada, cartaoH, uGramaAbre) * (1.0 - cartaoAlta);'
+      'cartaoBaixo = empurraBaixo(cartaoPassaB, cartaoFora, cartaoPegada, cartaoH, uGramaAbre) * (1.0 - cartaoAlta);'
     );
     expect(shCartao.vertexShader).not.toContain('cartaoDobra');
     expect(shCartao.vertexShader).toContain('* (0.80 * cartaoPonta));');

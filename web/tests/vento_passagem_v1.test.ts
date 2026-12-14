@@ -192,7 +192,7 @@ describe('V1/B16 — os shaders da grama', () => {
       expect(sh.vertexShader).toContain('float ventoPorte(vec2 p, float fase, float ritmo)');
       expect(sh.vertexShader).toContain(`uniform vec4 uRajadas[${RAJADAS_MAX}];`);
       expect(sh.uniforms.uRajadas).toBe(sistema.uniforms.uRajadas);
-      expect(sh.vertexShader).toMatch(/passagemEm\(\w+Repouso\w*\.xz\)/);
+      expect(sh.vertexShader).toMatch(/passagemEm\(\w+Repouso\w*\.xz(, \w+)?\)/);
       expect(sh.uniforms.uPassagem.value).toBeInstanceOf(Float32Array);
       expect((sh.uniforms.uPassagem.value as Float32Array).length).toBe(PASSAGEM_AMOSTRAS * 4);
     }

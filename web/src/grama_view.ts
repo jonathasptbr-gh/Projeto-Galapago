@@ -734,12 +734,14 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       float cartaoVento = clamp(uCartaoVento * cartaoH * ventoPorte(cartaoMundo.xz, cartaoBase.x * 0.45 + cartaoBase.z * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(cartaoH, 0.05)), cartaoH), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
       vec2 cartaoEmpurra = uVentoDir * cartaoVento;
       vec3 cartaoRepouso = (modelMatrix * vec4(cartaoBase + cartaoRot * transformed, 1.0)).xyz;
-      vec2 cartaoPassa = passagemEm(cartaoRepouso.xz);
+      // V3b: cartaoPassaB é a passada da grama baixa (estreita e rígida).
+      vec2 cartaoPassaB;
+      vec2 cartaoPassa = passagemEm(cartaoRepouso.xz, cartaoPassaB);
       // Só onde há pegada ou passagem (quase todo o carpete pula as contas).
       vec2 cartaoBaixo = vec2(0.0);
       float cartaoPonta = 0.0;
       if (cartaoPegada > 0.0 || dot(cartaoPassa, cartaoPassa) > 0.0) {
-        cartaoBaixo = empurraBaixo(cartaoPassa, cartaoFora, cartaoPegada, cartaoH, uGramaAbre) * (1.0 - cartaoAlta);
+        cartaoBaixo = empurraBaixo(cartaoPassaB, cartaoFora, cartaoPegada, cartaoH, uGramaAbre) * (1.0 - cartaoAlta);
         cartaoEmpurra += cartaoPassa * (${f3(ABRE_PASSAGEM.capim)} * cartaoAlta) + cartaoBaixo;
         float cartaoDB = min(0.95, length(cartaoBaixo) / max(cartaoH, 1e-3));
         cartaoPonta = asin(cartaoDB);
@@ -882,12 +884,14 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       float gramaVento = clamp(uVentoAmp * gramaH * ventoPorte(gramaMundo.xz, gramaBase.x * 0.45 + gramaBase.z * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(gramaH, 0.05)), gramaH), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
       vec2 gramaEmpurra = uVentoDir * gramaVento;
       vec3 gramaRepouso = (modelMatrix * vec4(gramaBase + gramaRot * transformed, 1.0)).xyz;
-      vec2 gramaPassa = passagemEm(gramaRepouso.xz);
+      // V3b: gramaPassaB é a passada da grama baixa (estreita e rígida).
+      vec2 gramaPassaB;
+      vec2 gramaPassa = passagemEm(gramaRepouso.xz, gramaPassaB);
       // Só onde há pegada ou passagem (quase todo o campo pula as contas).
       vec2 gramaBaixo = vec2(0.0);
       float gramaPonta = 0.0;
       if (gramaA > 0.0 || dot(gramaPassa, gramaPassa) > 0.0) {
-        gramaBaixo = empurraBaixo(gramaPassa, gramaForaW2, gramaA, gramaH, uGramaAbre) * (1.0 - gramaAltaK);
+        gramaBaixo = empurraBaixo(gramaPassaB, gramaForaW2, gramaA, gramaH, uGramaAbre) * (1.0 - gramaAltaK);
         gramaEmpurra += gramaPassa * (${f3(ABRE_PASSAGEM.capim)} * gramaAltaK) + gramaBaixo;
         float gramaDB = min(0.95, length(gramaBaixo) / max(gramaH, 1e-3));
         gramaPonta = asin(gramaDB);

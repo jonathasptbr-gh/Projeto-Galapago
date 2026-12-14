@@ -2643,6 +2643,20 @@ capim, a brisa que passa já se vê na grama baixa (um tremido curto).
   dia limpo 208 → 215 ms, tempestade 211 → 206 ms — no ruído; no vento
   forte são três `sin` e uma divisão a mais por vértice.
 
+- **Grama baixa mais rígida e trilho na largura do animal** (V3b, operador,
+  2026-12-14: "o animal é pequeno mas o caminho se abre demais", o efeito
+  elefante): na passada, a baixa lê a mesma memória da
+  [passagem](../../web/src/sim/passagem.ts) com um contato do tamanho do
+  animal (`PASSAGEM_RAIO_BAIXA` 0,08–0,24 u; o lobo medido no jogo tem
+  ~0,27 u de largura, `ANIMAL_MEIA_LARGURA` 0,135) e uma mola que só abre
+  (`molaBaixa`, sem o balanço de volta), e a ponta abre `RIGIDEZ_BAIXA` 0,6
+  da abertura de antes. Medido numa passada reta: metade da abertura a
+  ~0,15 u do caminho e nada além de ~0,22 u (a alta segue a ~0,55 u). O
+  shader calcula as duas num laço só (`passagemEm(q, out baixa)`). O caminho
+  que fica depois é o da pegada, sem mudança: o mesmo tempo aberto. Limite:
+  a pegada mora numa grade de 0,5 u (o splat), então o corredor que fica
+  depois da mola não afina abaixo disso sem mexer no chão.
+
 Testes: `vento_v3.test.ts` (o ganho da brisa por altura e a forma do V2c
 intacta; o tempo aberto igual em quatro passadas — velocidades de passo,
 trote e corrida, rumos e alturas — nos limiares de 10, 25 e 50%, e depois

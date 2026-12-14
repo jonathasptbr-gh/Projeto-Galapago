@@ -23,6 +23,7 @@ import {
 import {
   ABRE_TRILHA,
   DESLOCA_TRILHA,
+  RIGIDEZ_BAIXA,
   GLSL_TRILHA_BAIXA,
   aberturaBaixa,
   aberturaDaPegada,
@@ -229,8 +230,8 @@ describe('V3 — a grama baixa abre como a alta e fica aberta o mesmo tempo', ()
       expect(ab).toBeCloseTo(pontaDaTrilha(1, h), 9);
       ant = ab;
     }
-    // A mola sozinha abre o mesmo que a trilha inteira; a pegada não soma por cima.
-    expect(Math.hypot(...empurraoBaixo([1, 0], [0, 1], 1, 0.3))).toBeCloseTo(aberturaBaixa(0.3), 9);
+    // V3b: a mola sozinha abre só RIGIDEZ_BAIXA da trilha (rígida); a pegada não soma por cima.
+    expect(Math.hypot(...empurraoBaixo([1, 0], [0, 1], 1, 0.3))).toBeCloseTo(aberturaBaixa(0.3) * RIGIDEZ_BAIXA, 9);
     expect(Math.hypot(...empurraoBaixo([0, 0], [0, 1], 1, 0.3))).toBeCloseTo(aberturaBaixa(0.3), 9);
     // A rampa da pegada é a de antes e a lâmina mantém o comprimento.
     expect(aberturaDaPegada(ABRE_TRILHA[0])).toBe(0);

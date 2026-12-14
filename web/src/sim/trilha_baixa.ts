@@ -40,6 +40,13 @@ export const ABRE_TRILHA: readonly [number, number] = [0.02, 0.22];
 /** B16: teto do deslocamento da ponta penteada (u de mundo). */
 export const DESLOCA_TRILHA = 0.22;
 /** B16: altura (u) em que a grama vira "alta" (de, até). */
+/**
+ * V3b (operador, 2026-12-14: "mais rígida ao invés de ser tão maleável"): na
+ * passada a ponta abre só esta fração da `aberturaBaixa` (a lâmina curta mal
+ * se curva); o `passa` já vem da mola rígida e estreita
+ * (`Passagem.empurraoBaixoEm`). O caminho que fica (a pegada) não muda.
+ */
+export const RIGIDEZ_BAIXA = 0.6;
 export const GRAMA_ALTA: readonly [number, number] = [0.45, 0.7];
 
 /** Quanto da trilha a pegada `A` abre (0..1): a rampa `ABRE_TRILHA`. */
@@ -84,7 +91,7 @@ export function empurraoBaixo(
   h: number,
   abre = 1
 ): [number, number] {
-  const ab = aberturaBaixa(h, abre);
+  const ab = aberturaBaixa(h, abre) * RIGIDEZ_BAIXA;
   const m = Math.min(1, Math.hypot(passa[0], passa[1]));
   const segura = pontaDaTrilha(a, h, abre) * (1 - m);
   return [passa[0] * ab + fora[0] * segura, passa[1] * ab + fora[1] * segura];
@@ -110,7 +117,7 @@ float gramaAlta(float h) {
   return smoothstep(${f3(GRAMA_ALTA[0])}, ${f3(GRAMA_ALTA[1])}, h);
 }
 vec2 empurraBaixo(vec2 passa, vec2 fora, float k, float h, float abre) {
-  float ab = h * sin(pontaLimitada(abre * ${f3(DOBRA_TRILHA)}, h));
+  float ab = h * sin(pontaLimitada(abre * ${f3(DOBRA_TRILHA)}, h)) * ${f3(RIGIDEZ_BAIXA)};
   float segura = h * sin(pontaLimitada(abre * ${f3(DOBRA_TRILHA)} * k, h)) * (1.0 - min(1.0, length(passa)));
   return passa * ab + fora * segura;
 }
