@@ -36,7 +36,7 @@ mexe só na linha do próprio item.
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (N6 publicada) | R5 | outra frente em `água`/hidrografia |
 | Beira e flora | T1 + lote L5 (em andamento) | item 2 → item 3 | outra frente em flora ou na camada da beira |
-| Chão da beira | CB3 + lote L6 (em andamento) | lote L7 → P1 | a R5 (as duas mexem nas receitas de margem) |
+| Chão da beira | CB3 + lote L6 (em andamento) | lote L7 → P1 → V1 | a R5 (as duas mexem nas receitas de margem) |
 | Testes | lote L4 (em andamento) | — | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
@@ -98,6 +98,7 @@ na [análise](conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13).
 | N6 | ~~**Rio no vale**~~ feito ([guia](guias/agua.md#rio-no-vale-n6)) | o traçado desvia pelo relevo e o vale tem a escala do rio (sem canal cortado no plano); baixada no caminho vira lagoa ou brejo de passagem (sem nível subindo); meandro com onda pela largura e assimétrico; corte fundo só em serra, como garganta (liga à R5); baixada aberta **aterra a planície aluvial** em vez de ser cortada, para haver mais lagoas e brejos (operador, 2026-12-13) | N2, N5 |
 | CB3 | **Bebedouro: lama com trilho de grama gasta** | pedido do operador (2026-12-14), regra que refina a "descida" da CB2: a mancha de lama da beira **sem causa hídrica** (isolada, longe de curva, depósito ou cheia) é um bebedouro — onde os animais descem para beber —, então ganha um trilho de **grama baixa e gasta** da lama até o campo, no lugar da grama alta da margem; a lama com causa hídrica (curva, depósito) não ganha trilho. Junto, o lote L6 (bordas retas da lama) | CB2, N6 |
 | P1 | **Pegadas na lama** | pedido do operador (2026-12-14): a criatura (e depois a fauna) deixa pegadas na lama, que somem com o tempo e com a chuva | CB3 |
+| V1 | **Vento e passagem na vegetação alta** | pedido do operador (2026-12-14): junco, ciperácea, taboa, capim alto da beira, arbustos e as demais plantas longas novas balançam com o vento do [clima](guias/clima.md#vento-e-fogo) (brisa, rajada, frente), na força certa para cada porte — hoje só o topo do junco balança, num movimento fixo; e balançam quando o animal passa por elas, abrindo e voltando (sem trilho permanente) | L7 |
 
 ---
 
