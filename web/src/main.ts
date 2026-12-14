@@ -13,6 +13,7 @@ import { fracaoDoAno } from './sim/frutos';
 import { atualizarOclusao } from './oclusao_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
 import { RespingosAguaView } from './agua_respingos_view';
+import { NuvemCrateraView } from './nuvem_cratera_view';
 import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos';
 import { fluxoVisualGrade } from './sim/agua_poca';
 import {
@@ -148,6 +149,9 @@ instalarQuedaSeguraT3(pipeline.renderer);
 const scene = new THREE.Scene();
 const pocas = criarPocas(scene);
 const respingosAgua = new RespingosAguaView(scene);
+/** M-L9: poeira (ou respingo e névoa) que cobre a cratera enquanto os chunks dela montam. */
+const nuvemCratera = new NuvemCrateraView(scene);
+const contatoNuvem: ContatoRespingo = { x: 0, y: 0, z: 0, nivel: null, leito: 0 };
 const tamanhoRespingo = new THREE.Vector2();
 const rig = new CameraRig();
 const hud = new Hud({
@@ -566,6 +570,7 @@ function patasDoLobo(): number[] | undefined {
   }
   return patasXZ;
 }
+const refeitoPendente = (cx: number, cz: number): boolean => cenaJanela?.refeitoPendente(cx, cz) ?? false;
 let pulsoAgua = false;
 let atacavaNaAgua = false;
 function atualizarFluidez(): void {
@@ -606,6 +611,7 @@ function atualizarFluidez(): void {
   atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros: historicoAgua.epicentros, patas });
   pipeline.renderer.getDrawingBufferSize(tamanhoRespingo);
   respingosAgua.atualizar(time, tamanhoRespingo.y, ceu?.luzGotas ?? world!.hemi.color);
+  nuvemCratera.atualizar(time, refeitoPendente, tamanhoRespingo.y, ceu?.luzCena ?? world!.hemi.color);
 }
 
 /** Profundidade da água (fixa ou viva) na célula do ponto de mundo. */
@@ -1077,6 +1083,12 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
     return;
   }
   const t0 = performance.now();
+  // M-L9: a nuvem nasce no chão de ANTES do tiro (o que a cena ainda mostra)
+  // ou na lâmina, se o centro do selo está na água.
+  contatoNuvem.x = selo.x; contatoNuvem.z = selo.z;
+  superficieRespingo(contatoNuvem);
+  const nivelNuvem = contatoNuvem.nivel;
+  const chaoNuvem = alturaChaoEm(selo);
   edicoesRelevo.push(selo);
   sincronizarCampo(m);
   if (fogo) aplicarSeloAoFogo(fogo, selo);
@@ -1102,7 +1114,12 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   const temAgua = celulasDoSelo(solto).some(([x, z]) => m.celulas[z - m.origem[1]]?.[x - m.origem[0]] === '~');
   // B13: o chunk fora da janela atual que a janela em preparo usa sai do campo dela.
   const outras = pre?.mapa && pre.mapa !== m && pre.vegetacao ? [{ mapa: pre.mapa, vegetacao: pre.vegetacao }] : [];
-  const refeitos = cenaJanela.refazerChunks(chunksDoSelo(temAgua ? solto : selo), outras);
+  const sujos = chunksDoSelo(temAgua ? solto : selo);
+  const refeitos = cenaJanela.refazerChunks(sujos, outras);
+  nuvemCratera.simulacao.emitir({
+    x: selo.x, z: selo.z, raio: selo.raio, agua: nivelNuvem !== null,
+    y: nivelNuvem ?? chaoNuvem, chunks: sujos,
+  }, time);
   salvarEdicoesRelevo();
   const ms = performance.now() - t0;
   hud.setRelevo(textoRelevo(`${tipo} · ${refeitos} chunk${refeitos === 1 ? '' : 's'} · ${ms.toFixed(0)} ms`));
@@ -1645,6 +1662,8 @@ function loop(now: number): void {
   // ao shift), e a próxima começa a ser montada escondida assim que o corpo se
   // aproxima de uma borda.
   cenaJanela?.processarDescarte(2);
+  // M-L9: os chunks refeitos por crateras montam aos poucos (a nuvem cobre).
+  cenaJanela?.processarRefeitos(4);
   atualizarPrefetch();
   // Pulo → vento (habilidade de TESTE do P27): a rajada nasce na decolagem.
   const eventosCorpo = corpo.drenarEventos();
@@ -2116,6 +2135,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     clima,
     ceu,
     particulas,
+    nuvemCratera,
     get mundo() {
       return mundo;
     },

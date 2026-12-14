@@ -179,10 +179,11 @@ export const RETENCAO_CHUNKS = 1;
 
 /**
  * Etapas da montagem de um chunk (`criarChunk`): dados do relevo, margem da
- * água, malha do terreno, lâmina d'água, flora, grama e POIs. Cada uma cabe
+ * água, malha do terreno, lâmina d'água, flora, plantio da grama, malhas da
+ * grama e POIs. Cada uma cabe
  * num passo; o progresso da janela conta por elas.
  */
-const JOBS_POR_CHUNK = 7;
+const JOBS_POR_CHUNK = 8;
 
 // --- conversões puras -------------------------------------------------------
 
@@ -783,6 +784,82 @@ export function executarDescarte(
   return { janelas, etapas };
 }
 
+/** M-L9: um chunk refeito por um selo, montando escondido até trocar o velho. */
+export interface ChunkRefeito<C = ChunkCena> {
+  readonly chave: string;
+  /** O chunk que estava no cache quando o selo chegou (e continua na tela). */
+  readonly velho: C;
+  readonly novo: C & { passoJob(): boolean };
+  /** Os chunks do mesmo tiro trocam juntos (sem meia cratera com a borda do chunk). */
+  readonly lote: number;
+  /** O novo terminou de montar (espera os outros do lote). */
+  pronto?: boolean;
+}
+
+/** O que uma passada da fila de chunks refeitos fez. */
+export interface RefeitosFeitos {
+  /** Chunks trocados na cena nesta passada. */
+  trocados: number;
+  /** Chunks prontos cujo velho já tinha saído do cache (o novo foi solto). */
+  perdidos: number;
+  /** Jobs de montagem executados. */
+  jobs: number;
+}
+
+/**
+ * M-L9 (2026-12-14): MONTA OS CHUNKS REFEITOS FORA DO QUADRO DO TIRO. Antes a
+ * cratera remontava os chunks alcançados inteiros no mesmo quadro (100–550 ms
+ * medidos no node, o pior com água). Agora `refazerChunks` só enfileira e esta
+ * passada, uma por quadro, executa jobs (relevo, margem, malha, lâmina, flora,
+ * grama, POIs) até o orçamento — sempre pelo menos um, para andar. Os chunks
+ * de um mesmo tiro (`lote`) trocam juntos, quando o último fica pronto; cada
+ * um troca o velho só se o velho AINDA está no cache (`vale`) — senão ele foi
+ * despejado ou trocado, e o novo vai para o descarte (`soltar`), sem segurar
+ * o resto do lote. `agora` é injetável para o teste medir o orçamento sem
+ * relógio real.
+ */
+export function executarRefeitos<C>(
+  fila: Array<ChunkRefeito<C>>,
+  orcamentoMs: number,
+  vale: (r: ChunkRefeito<C>) => boolean,
+  trocar: (r: ChunkRefeito<C>) => void,
+  soltar: (r: ChunkRefeito<C>) => void,
+  agora: () => number = () => performance.now()
+): RefeitosFeitos {
+  const t0 = agora();
+  const feito: RefeitosFeitos = { trocados: 0, perdidos: 0, jobs: 0 };
+  while (fila.length) {
+    // O velho saiu antes da troca: não monta (nem espera) mais nada dele.
+    for (let i = fila.length - 1; i >= 0; i--) {
+      if (vale(fila[i])) continue;
+      soltar(fila[i]);
+      fila.splice(i, 1);
+      feito.perdidos++;
+    }
+    // Lotes inteiros prontos trocam juntos.
+    for (let i = 0; i < fila.length; i++) {
+      const lote = fila[i].lote;
+      if (!fila.every((r) => r.lote !== lote || r.pronto)) continue;
+      for (let j = 0; j < fila.length; ) {
+        if (fila[j].lote !== lote) {
+          j++;
+          continue;
+        }
+        trocar(fila[j]);
+        fila.splice(j, 1);
+        feito.trocados++;
+      }
+      i = -1;
+    }
+    const r = fila.find((x) => !x.pronto);
+    if (!r) break;
+    if (feito.jobs > 0 && agora() - t0 >= orcamentoMs) break;
+    feito.jobs++;
+    if (r.novo.passoJob()) r.pronto = true;
+  }
+  return feito;
+}
+
 export interface CenaJanela extends World {
   readonly origem: [number, number];
   /**
@@ -822,14 +899,24 @@ export interface CenaJanela extends World {
   /** Marca a janela que a cena está desenhando (o `main` já moveu a `Mundo`). */
   readonly grupoConteudo: THREE.Group;
   /**
-   * T6: monta de novo os chunks guardados da lista sobre o campo (já editado)
-   * da janela atual. Devolve quantos foram refeitos.
+   * T6: põe na fila os chunks guardados da lista para montar de novo sobre o
+   * campo (já editado) da janela atual. M-L9: a montagem e a troca acontecem
+   * em `processarRefeitos`, nos quadros seguintes. Devolve quantos entraram.
    */
   refazerChunks(
     chunks: ReadonlyArray<readonly [number, number]>,
     /** B13: janelas em preparo (campo já com o selo) para os chunks fora da atual. */
     outras?: ReadonlyArray<{ mapa: MapaGerado; vegetacao: VegetacaoMapa }>
   ): number;
+  /**
+   * M-L9: monta os chunks refeitos até o orçamento (pelo menos um job) e troca
+   * na cena os que ficaram prontos. Devolve quantos trocou.
+   */
+  processarRefeitos(orcamentoMs?: number): number;
+  /** Chunks refeitos ainda montando (a cena mostra o velho). */
+  readonly refeitosPendentes: number;
+  /** O chunk `(cx, cz)` está na fila de refeitos? */
+  refeitoPendente(cx: number, cz: number): boolean;
 }
 
 export function descartarObjetos(raiz: THREE.Object3D): void {
@@ -1061,6 +1148,10 @@ export async function construirCenaJanela(
   let ultimaMedicao: MedicaoJanela | null = null;
   let floraLogada = false;
   const filaDescarte: JanelaEmDescarte[] = [];
+  /** M-L9: chunks refeitos por selos, montando nos quadros seguintes ao tiro. */
+  const filaRefeitos: ChunkRefeito[] = [];
+  /** Cada chamada de `refazerChunks` (um tiro) é um lote: os chunks dele trocam juntos. */
+  let loteRefeitos = 0;
 
   // --- CACHE DE CHUNKS (etapa 2, 2026-12-03) --------------------------------
   //
@@ -1245,13 +1336,20 @@ export async function construirCenaJanela(
         grupoChunk.add(flora.grupo);
         medicao.floraMs += performance.now() - t;
       },
-      // 3. Grama: o lote veio do Worker; sem ele (corrida rara), calcula aqui.
+      // 3. Grama: o lote veio do Worker; sem ele (corrida rara, ou chunk
+      //    refeito por um selo), calcula aqui — num job só dele (M-L9: o
+      //    plantio e as malhas juntos chegavam a ~100 ms num quadro).
       () => {
         const t = performance.now();
         // T6: lote semeado antes de um selo que alcança este chunk plantaria a
         // grama no chão velho (flutuando sobre a cratera, enterrada no aterro).
         if (lote && edicoesTocamChunk(edicoesRelevo(), mapaJanela.edicoesGrama ?? 0, cx, cz)) lote = null;
         if (!lote) lote = gramaDosChunks([[cx, cz]], mapaJanela.semente, memo, mapaJanela.relevo)[0].lote;
+        medicao.gramaMs += performance.now() - t;
+      },
+      () => {
+        const t = performance.now();
+        if (!lote) return;
         grama = sistemaGrama.malhas(lote, [x0, z0]);
         grupoChunk.add(grama.grupo);
         medicao.gramaMs += performance.now() - t;
@@ -1689,7 +1787,13 @@ export async function construirCenaJanela(
    * e troca o velho no cache, na tela e nas janelas em preparo. O velho vai
    * para a fila de descarte. Chunk fora da janela atual (não acontece com o
    * selo junto da criatura) só sai do cache se ninguém o usa: quando voltar,
-   * nasce do zero com os selos. Devolve quantos chunks foram refeitos.
+   * nasce do zero com os selos.
+   *
+   * M-L9 (2026-12-14): aqui o chunk novo só ENTRA NA FILA; `processarRefeitos`
+   * monta e troca nos quadros seguintes (a cena mostra o velho até lá; o `main`
+   * cobre com a nuvem da cratera). Selo novo num chunk que ainda monta
+   * recomeça o novo: os jobs leem os selos ao rodar, mas o primeiro já pode
+   * ter rodado. Devolve quantos chunks entraram na fila.
    */
   const refazerChunks = (
     lista: ReadonlyArray<readonly [number, number]>,
@@ -1698,6 +1802,7 @@ export async function construirCenaJanela(
     const atual = conteudoAtual;
     if (!atual) return 0;
     let refeitos = 0;
+    const lote = ++loteRefeitos;
     const memoPorMapa = new Map<MapaGerado, MemoChunks>();
     const cobre = (m: MapaGerado, x0: number, z0: number): boolean => {
       const f = m.relevo;
@@ -1712,6 +1817,12 @@ export async function construirCenaJanela(
       const velho = cache.get(chave);
       if (!velho) continue;
       const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
+      // Um novo deste chunk ainda montando fica velho também: sai da fila.
+      const i = filaRefeitos.findIndex((r) => r.chave === chave);
+      if (i >= 0) {
+        const [antigo] = filaRefeitos.splice(i, 1);
+        filaDescarte.push({ passos: antigo.novo.passosDescarte(), proximo: 0 });
+      }
       // B13 (2026-12-14): fora do campo da janela atual, o chunk que a janela
       // em preparo usa é refeito com o campo dela (já com o selo); antes ficava
       // com a normal da divisa velha até ser despejado.
@@ -1728,18 +1839,20 @@ export async function construirCenaJanela(
       let memo = memoPorMapa.get(fonte.mapa);
       if (!memo) memoPorMapa.set(fonte.mapa, (memo = new Map()));
       const novo = criarChunk(cx, cz, fonte.mapa, fonte.vegetacao, null, memo);
-      while (!novo.passoJob()) {
-        // monta o chunk inteiro agora: a cratera aparece no mesmo quadro
-      }
-      novo.usos = velho.usos;
-      cache.set(chave, novo);
-      for (const trocar of trocasVivas) trocar(velho, novo);
-      if (velho.grupo.parent === chunksGrupo) chunksGrupo.add(novo.grupo);
-      velho.grupo.removeFromParent();
-      filaDescarte.push({ passos: velho.passosDescarte(), proximo: 0 });
+      filaRefeitos.push({ chave, velho, novo, lote });
       refeitos++;
     }
     return refeitos;
+  };
+
+  /** M-L9: o chunk refeito pronto troca o velho no cache, na tela e nas janelas vivas. */
+  const trocarRefeito = ({ chave, velho, novo }: ChunkRefeito): void => {
+    novo.usos = velho.usos;
+    cache.set(chave, novo);
+    for (const trocar of trocasVivas) trocar(velho, novo);
+    if (velho.grupo.parent === chunksGrupo) chunksGrupo.add(novo.grupo);
+    velho.grupo.removeFromParent();
+    filaDescarte.push({ passos: velho.passosDescarte(), proximo: 0 });
   };
 
   /** Caminho síncrono (boot e fallback): monta tudo e troca. */
@@ -1854,6 +1967,30 @@ export async function construirCenaJanela(
       outras?: ReadonlyArray<{ mapa: MapaGerado; vegetacao: VegetacaoMapa }>
     ): number {
       return refazerChunks(lista, outras);
+    },
+    processarRefeitos(orcamentoMs = 4): number {
+      if (!filaRefeitos.length) return 0;
+      const t0 = performance.now();
+      const feito = executarRefeitos(
+        filaRefeitos,
+        orcamentoMs,
+        (r) => cache.get(r.chave) === r.velho,
+        trocarRefeito,
+        (r) => filaDescarte.push({ passos: r.novo.passosDescarte(), proximo: 0 })
+      );
+      const ms = performance.now() - t0;
+      // Um job sozinho passando do orçamento (a margem perto da água) aparece aqui.
+      if (ms > 16) {
+        console.log('GALAPAGO_REFEITOS', { ...feito, restantes: filaRefeitos.length, ms: Number(ms.toFixed(1)) });
+      }
+      return feito.trocados;
+    },
+    get refeitosPendentes(): number {
+      return filaRefeitos.length;
+    },
+    refeitoPendente(cx: number, cz: number): boolean {
+      const chave = chaveDe(cx, cz);
+      return filaRefeitos.some((r) => r.chave === chave);
     },
     descartarConteudo(prep: ConteudoJanela): void {
       // DECISÃO: a janela descartada (previsão furada) entra na fila de ETAPAS,

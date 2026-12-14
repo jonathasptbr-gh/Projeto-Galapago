@@ -313,6 +313,7 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
   interface Editada {
     cena: CenaJanela; scene: THREE.Scene; selo: EdicaoRelevo; edicoes: EdicaoRelevo[];
     sujos: Array<[number, number]>; antesObjs: unknown[]; antes: number[][]; refeitos: number; depois: number[][];
+    noTiro: number[][]; pendentesNoTiro: number; objsNoTiro: unknown[]; trocadosNoPrimeiro: number;
   }
   let editada: Promise<Editada> | null = null;
   function cenaEditada(): Promise<Editada> {
@@ -327,8 +328,18 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
       edicoes.push(selo);
       aplicarEdicoes(cena.conteudoAtual!.mapa.relevo!, edicoes);
       const refeitos = cena.refazerChunks(sujos);
+      // M-L9: o quadro do tiro só enfileira — a cena ainda mostra o chão velho.
+      const noTiro = sujos.map(([cx, cz]) => terreno(cena, cx, cz));
+      const pendentesNoTiro = sujos.filter(([cx, cz]) => cena.refeitoPendente(cx, cz)).length;
+      const objsNoTiro = [...cena.conteudoAtual!.chunks];
+      // Um quadro com orçamento 0 anda um job só: ainda nada trocado.
+      const trocadosNoPrimeiro = cena.processarRefeitos(0);
+      while (cena.refeitosPendentes > 0) cena.processarRefeitos(Infinity);
       const depois = sujos.map(([cx, cz]) => terreno(cena, cx, cz));
-      return { cena, scene, selo, edicoes, sujos, antesObjs, antes, refeitos, depois };
+      return {
+        cena, scene, selo, edicoes, sujos, antesObjs, antes, refeitos, depois,
+        noTiro, pendentesNoTiro, objsNoTiro, trocadosNoPrimeiro,
+      };
     })();
     return editada;
   }
@@ -350,6 +361,18 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
     expect(trocados.map((c) => [c.cx, c.cz]).sort()).toEqual([...sujos].sort());
     expect(cena.grupoConteudo.getObjectByName('chunks')!.children).toHaveLength(25);
     expect(depois).not.toEqual(antes);
+  });
+
+  it('M-L9: o quadro do tiro não monta chunk; a troca vem nos quadros seguintes', async () => {
+    const { cena, sujos, antesObjs, antes, noTiro, pendentesNoTiro, objsNoTiro, trocadosNoPrimeiro } =
+      await cenaEditada();
+    // No tiro: todos os sujos na fila, a cena com os mesmos objetos e o chão de antes.
+    expect(pendentesNoTiro).toBe(sujos.length);
+    expect(objsNoTiro).toEqual(antesObjs);
+    expect(noTiro).toEqual(antes);
+    // Orçamento 0 = um job: um chunk tem 8, então nenhum troca no primeiro quadro.
+    expect(trocadosNoPrimeiro).toBe(0);
+    expect(cena.refeitosPendentes).toBe(0);
   });
 
   it('a janela seguinte mostra a mesma cratera da edição', async () => {
@@ -382,6 +405,13 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
     expect(cena.refazerChunks([fora])).toBe(0);
     expect(cena.chunksFaltando(prox.origem[0], prox.origem[1])).toEqual([]);
     expect(cena.refazerChunks([fora], [{ mapa: prox, vegetacao: veg }])).toBe(1);
+    // M-L9: refeito de novo antes de ficar pronto, o primeiro sai da fila (um só pendente).
+    expect(cena.refazerChunks([fora], [{ mapa: prox, vegetacao: veg }])).toBe(1);
+    expect(cena.refeitosPendentes).toBe(1);
+    const velho = prep.chunks.find((c) => c.cx === fora[0] && c.cz === fora[1])!;
+    expect(cena.processarRefeitos(Infinity)).toBe(1);
+    // A janela em preparo passou a usar o novo.
+    expect(prep.chunks.find((c) => c.cx === fora[0] && c.cz === fora[1])).not.toBe(velho);
     // Continua guardado (a janela em preparo ainda o usa).
     expect(cena.chunksFaltando(prox.origem[0], prox.origem[1])).toEqual([]);
     cena.descartarConteudo(prep);

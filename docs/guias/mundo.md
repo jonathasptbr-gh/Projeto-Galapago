@@ -151,7 +151,17 @@ plantas.
 e aterros (máximo 256 edições por save, delta limitado a 1,6). O tiro gera
 cratera **só com habilidades de teste ligadas**; fundo de cratera vira terra,
 remove plantas e recebe escombros. Perto de água, selo pode formar água de
-grade. As edições ficam em `localStorage`, por semente, via
+grade. O selo entra no campo (colisão e altura) no quadro do tiro, mas os
+chunks que ele alcança são montados de novo **nos quadros seguintes**, até
+~4 ms por quadro (`processarRefeitos` em
+[`mundo_chunks.ts`](../../web/src/mundo_chunks.ts)); a cena mostra o chunk
+velho até o novo ficar pronto, e a troca só acontece se o velho ainda está
+guardado. Uma nuvem cobre a espera
+([`nuvem_cratera.ts`](../../web/src/sim/nuvem_cratera.ts), desenhada por
+[`nuvem_cratera_view.ts`](../../web/src/nuvem_cratera_view.ts)): poeira e
+torrões em terra, névoa e gotas se o centro do selo está na água; dura
+enquanto algum chunk do selo monta (no mínimo 0,55 s, no máximo 4 s) e some
+em 0,7 s. As edições ficam em `localStorage`, por semente, via
 [`save.ts`](../../web/src/sim/mapa/save.ts) e
 [`main.ts`](../../web/src/main.ts); há botão **APAGAR EDIÇÕES** nas opções.
 Só grava quando há edição, e um save de build mais novo (versão ou gerador

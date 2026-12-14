@@ -170,8 +170,9 @@ que não aparece. Conferido desenhando o mesmo quadro com e sem a mudança
   coordenador repassa tudo isso (inclusive a flora) ao `cena.preparar` e o
   quadro só monta malhas. O Worker recebe uma vez só o resumo do asset da flora
   (nomes das malhas e triângulos), não o asset. Selo novo depois do pedido,
-  ou resumo ainda não enviado: o chunk planeja no quadro, como antes. Cada chunk sobe em sete
-  etapas (relevo, margem, malha, lâmina d'água, flora, grama, POIs), uma por
+  ou resumo ainda não enviado: o chunk planeja no quadro, como antes. Cada chunk sobe em oito
+  etapas (relevo, margem, malha, lâmina d'água, flora, plantio e malhas da
+  grama, POIs), uma por
   passo de ~5 ms, e a fase `dados` (Mundo, Superfície, água, preparo) também
   respeita o orçamento do quadro. A paridade é testada: as malhas feitas com os
   dados do Worker são iguais às feitas na thread principal (a lâmina, também
