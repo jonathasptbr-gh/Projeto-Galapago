@@ -90,9 +90,11 @@ cronômetro mede a carga, não o código. O gate prova a correção; o limite de
 desempenho mora no **bench** — [`web/bench/`](../../web/bench/tempo.test.ts),
 com [config própria](../../web/vitest.bench.config.ts) (um worker, fora do
 `include` do gate), rodado por [`tools/bench.sh`](../../tools/bench.sh)
-(`pnpm bench` em `web/`) e num passo próprio do CI, depois do gate. Hoje ele
-exige `margemDoChunk` do chunk do lago do início abaixo de 400 ms, a frio
-(~320 ms sozinho), e registra os tempos de `gerarChunk`, `gerarJanela` e da
+(`pnpm bench` em `web/`) e num passo próprio do CI, depois do gate, que
+avisa mas não bloqueia o Pages (`continue-on-error`). Hoje ele exige
+`margemDoChunk` do chunk do lago do início abaixo de 400 ms no **melhor de
+5** chamadas (no container da nuvem oscila de ~320 a ~460 ms com o host
+carregado; o melhor de 5 tira o vizinho da conta), e registra os tempos de `gerarChunk`, `gerarJanela` e da
 vegetação do selo. Limite de tempo novo vai para lá, não para `tests/`.
 
 Casos que seguem perto de 10 s sozinhos por serem **uma chamada só**:
