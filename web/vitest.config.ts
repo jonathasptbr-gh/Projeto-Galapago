@@ -5,6 +5,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    // Cede o laço de eventos entre casos (arquivo longo e síncrono derruba o RPC do worker).
+    setupFiles: ['tests/ceder_laco.ts'],
     // Um worker por núcleo (o padrão do Vitest deixa um núcleo parado). Os
     // testes são CPU pura e a thread principal só coordena: medido no B9
     // (2026-12-14, 4 núcleos como o runner do CI), 3 → 4 workers baixou o

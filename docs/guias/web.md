@@ -83,6 +83,13 @@ Medir: `pnpm vitest run --reporter=json --outputFile=<arquivo>` e ordenar
 os `assertionResults` por `duration`. Nenhum teste tem limite próprio: o
 de 20 s vale para todos, e caso que não cabe nele se divide.
 
+Entre casos o Vitest só espera microtarefas; um arquivo de casos síncronos
+que somam mais de 60 s segura a resposta do RPC do worker e o gate cai com
+`Timeout calling "onTaskUpdate"` (erro fora dos casos, todos verdes).
+Por isso [`ceder_laco.ts`](../../web/tests/ceder_laco.ts) (`setupFiles`)
+cede uma macrotarefa depois de cada caso. O arquivo mais longo
+(`t1_porte`) leva ~60 s no gate e ~67 s no CI.
+
 ### Print do jogo, quando precisar
 
 Ferramenta **opcional** (nada no gate depende dela), para ver o que o jogo
