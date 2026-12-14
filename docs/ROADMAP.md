@@ -35,11 +35,12 @@ mexe só na linha do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | R7c — ondulação da margem pela corrente (em andamento; etapas 1–3 publicadas: c45e978, 09db807, 7e15553, cb55927) | R7 (opção escolhida) → GL4 (depois do GL2) | outra frente em `água`/hidrografia |
-| Beira e flora | — (T3b publicado em 851822a; comparação com painéis de copa inteira em 0cc4c31) | — | outra frente em flora ou na camada da beira |
+| Beira e flora | GL3a — modelos das espécies frias (em andamento; T3b publicado em 851822a) | GL3 (depois do GL1) | outra frente em flora ou na camada da beira |
 | Vento | — (V3 e V3b publicados: 67b8383, afb239a, 2c5a3e2, 47544da) | — | outra frente no vento ou na passagem da vegetação |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L16 publicado em 5510ad3 e d3003b9) | — | — (só deixa testes mais baratos) |
-| Clima | item 5 (em andamento) | GL1 (temperatura por lugar) | outra frente no clima, calendário ou céu |
+| Clima | item 5 (em andamento) | GL2 (depois do item 5 e do GL1) | outra frente no clima, calendário ou céu |
+| Mapa e relevo | GL1 ∥ estudo M0 (em andamento) | M0 (opção escolhida) | outra frente na geração do mapa (`sim/mapa/`); o M0 só estuda |
 
 ---
 
@@ -199,13 +200,15 @@ de um eixo até a calota; calota infinita e hostil com ilusão de saída; polo a
 | # | item | o que entrega | depende de |
 |---|------|---------------|------------|
 | GL0 | ~~**Decisão**~~ feito (2026-12-14) | ver o conceito | — |
-| GL1 | **Campo de temperatura e escala** | temperatura média por lugar (latitude com desvio, altitude proporcional ao clima), faixa inicial igual à de hoje; **ano de 12 h** (o calendário entra antes, no item 5): 4 meses = 4 estações de 28 dias, cada mês uma lunação (~3 h), semana de 7 dias = quarto de lua; dia de ~6,4 min (`segundos_reais_por_dia` ≈ 386, hoje 1440), noite na proporção de hoje variando com a estação (~2,7–3,7 min); conferir que plano diário do clima, fogo e superfície (taxas por segundo de jogo) não ficam rápidos demais com o dia 3,7× mais curto ([calendário](conceito/biomas.md)); frutos e estações recalibrados; origem flutuante para ~390 bacias; testes de regra e de emenda | GL0 |
+| GL1 | **Campo de temperatura e escala** (em andamento) | temperatura média por lugar (latitude com desvio, altitude proporcional ao clima), faixa inicial igual à de hoje; **ano de 12 h** (o calendário entra antes, no item 5): 4 meses = 4 estações de 28 dias, cada mês uma lunação (~3 h), semana de 7 dias = quarto de lua; dia de ~6,4 min (`segundos_reais_por_dia` ≈ 386, hoje 1440), noite na proporção de hoje variando com a estação (~2,7–3,7 min); conferir que plano diário do clima, fogo e superfície (taxas por segundo de jogo) não ficam rápidos demais com o dia 3,7× mais curto ([calendário](conceito/biomas.md)); frutos e estações recalibrados; origem flutuante para ~390 bacias; testes de regra e de emenda | GL0 |
 | GL2 | **Clima pelo lugar** | temperatura, chuva e neve pela posição; neve já pronta no trecho que entra na janela; neve permanente na calota | GL1, item 5 |
 | GL3 | **Flora por faixa (completa)** | espécies por faixa (bétula, abeto, líquen, salgueiro-anão…), linha de árvore pela temperatura, tundra com chão próprio | GL1, T2, item 3 |
 | GL4 | **Água fria e gelo** | gelo sazonal e permanente no lago; anda-se por cima e o **gelo fino quebra**; rio menor no frio | GL2 |
 | GL5 | **Calota infinita** | deserto de neve com nevascas e sem alimento; avançar parece infinito, voltar tira rápido (faixa repetida além da borda) | GL2, GL4 |
 | GL6 | **Sol pela latitude** (opcional) | dia longo no verão do frio, sol como bússola | GL1 |
 | GL7 | **Faixas quentes** (futuro) | o operador quer biomas quentes e secos (estepe, deserto, savana) além do eixo frio (2026-12-14); pede rever o modelo de globo (hoje só esfria para os dois lados); **tropical em hibernação** — exige mar, e não haverá vida marinha tão cedo | GL1–GL5 |
+| M0 | **Montanhas com forma** — estudo primeiro, com exemplo visual | o operador viu que serras e elevações estão vazias e sem forma (2026-12-14): relevo de 6–10 u (teto 12) espalhado na bacia dá ~10–15°, sem penhasco, paredão, terraço, encosta de rocha nem pedras soltas; a falésia de 45° existe na regra mas o gerador quase não a cria; comparar altitude maior, escarpas e terraços por regra, rocha pela inclinação, blocos e pedregulhos ao pé, leitura na câmera de cima (sombra, oclusão, névoa por altura) e impacto na criatura; o operador escolhe | GL0 |
+| GL3a | **Modelos das espécies frias** | abeto, pinheiro, bétula-anã, salgueiro-anão, musgo, líquen na oficina, já com a folhagem do T3/T3b, sem posicionar (a colocação por faixa é o GL3) | T3b |
 
 ---
 
