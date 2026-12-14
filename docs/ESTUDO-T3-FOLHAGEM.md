@@ -226,3 +226,38 @@ copa ficou maior na tela.
 2. **Teto de custo**: aceitar ~2× de pintura na copa nas qualidades alta e
    média, com a baixa mantendo as copas de hoje?
 3. **Queda gradual** no outono (copa desfolhando aos poucos) entra junto?
+
+## T3b: painéis grandes de copa inteira (comparação, 2026-12-14)
+
+Pedido do operador ao avaliar o T3b: em vez de muitos painéis de ramo, 10–20
+painéis grandes por árvore, tirados da arquitetura dos galhos da espécie,
+verticais ou horizontais. Protótipo fora do jogo: a copa T3b com tronco e
+galhos renderizada em fatias para textura (512² por painel) e remontada na
+mesma árvore — **2a** 12 verticais cruzados (3 direções × 4 fatias), **2b**
+10 horizontais empilhados, **2c** misto (6 horizontais no miolo + 8
+verticais na casca). Capturas (colunas T3b, 2a, 2b, 2c; linhas salgueiro,
+tília, carvalho, bétula): [zoom do jogo](estudos/t3/t3b_opcoes_jogo.jpg) e
+[de perto](estudos/t3/t3b_opcoes_perto.jpg).
+
+| copa ÷ T3b (câmera do jogo) | 2a | 2b | 2c |
+|---|---|---|---|
+| silhueta | 0,98–1,19 | 0,63–0,95 | 0,89–1,04 |
+| pintura (fragmentos que passam o alfa) | 0,35–0,68 | 0,25–0,57 | 0,40–0,56 |
+| sombreados (com os recortados) | 0,61–2,28 | 1,22–2,55 | 0,68–1,82 |
+| triângulos por copa | 24 (T3b: 976–4 958) | 20 | 28 |
+| textura por copa | 3,1 M texels | 2,6 M | 3,7 M |
+
+Leitura: o painel grande **corta os galhos** na fatia (riscos escuros, a
+estrela de galhos da tília vista de cima, tocos no salgueiro), achata a copa
+e transforma as cortinas do salgueiro em faixas (2b); o T3b é o único sem
+artefato de perto. O recorte de um quad grande cobre muito vazio, então o
+custo real com `discard` não cai (sobe na bétula e no 2b). A textura é por
+copa e não se repete: as 19 copas pediriam ~50–70 M texels (200–280 MB sem
+compressão a 512²; ~4× menos a 256², borrando de perto), contra 1 M texels
+do atlas T3b compartilhado. Luz e estação ficariam assadas na textura; o
+vento e o pêndulo mexeriam folhas inteiras como lençóis (sem a cortina do
+salgueiro balançando sozinha); a curva da copa de pé (T2b) dobraria só nos
+4 vértices do painel; a desfolha gradual pediria texturas por etapa ou um
+limiar de alfa; os frutos não mudam (âncoras próprias). **Conclusão: o T3b
+fica** — melhor de perto e no zoom do jogo, com textura pequena e todos os
+efeitos por cartão; o painel grande só ganharia em triângulos.
