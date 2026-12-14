@@ -40,7 +40,7 @@ mexe só na linha do próprio item.
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L16 publicado em 5510ad3 e d3003b9) | — | — (só deixa testes mais baratos) |
 | Clima | item 5 (em andamento) | GL2 (depois do item 5 e do GL1) | outra frente no clima, calendário ou céu |
-| Mapa e relevo | estudo M0 ∥ GL1b (em andamento; GL1 publicado em e69b5f5, db8730c, 58defcb) | M0 (opção escolhida) | outra frente na geração do mapa (`sim/mapa/`); o M0 só estuda |
+| Mapa e relevo | estudo M0 (em andamento; GL1 e GL1b publicados: e69b5f5, db8730c, 58defcb, 7ac35c4) | M0 (opção escolhida) | outra frente na geração do mapa (`sim/mapa/`); o M0 só estuda |
 
 ---
 
