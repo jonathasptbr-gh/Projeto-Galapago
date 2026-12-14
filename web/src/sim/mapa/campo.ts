@@ -279,6 +279,15 @@ export function nivelDeJogo(h: number): number {
   return clamp(1 + Math.round(h * 28) / 4, 1, 8);
 }
 
+/**
+ * Nível de jogo CONTÍNUO (1..8), na mesma escala de `nivelDeJogo` sem o
+ * degrau de 0,25: para regras que precisam variar sem salto (a temperatura
+ * por altitude do GL1).
+ */
+export function nivelContinuo(h: number): number {
+  return clamp(1 + 7 * h, 1, 8);
+}
+
 /** Índice do rótulo em `ChunkMapa.bioma`: terra 0..3, água fixa 4, pântano 5. */
 export function indiceBioma(bioma: Bioma): number {
   if (bioma === 'oceano') return BIOMA_OCEANO;
