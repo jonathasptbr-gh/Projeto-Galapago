@@ -47,6 +47,14 @@
 | fechamento de código | `tools/testes.sh` |
 | publicado? | `tools/estado.sh --ci`; log de falha: `node tools/ci-log.mjs <run_id>` |
 
+**Código primeiro** (operador, 2026-12-14): o problema se acha e a correção
+se prova pela **leitura do código** e por **contadores exatos** (triângulos,
+chamadas, geometrias, hashes, tempos de CPU em Node), em testes de lógica.
+O contêiner não tem GPU: render por software (SwiftShader) só para uma
+captura visual pontual quando a mudança é visual, no máximo uma rodada antes
+e uma depois, nunca várias versões de medição. FPS e tempo de GPU reais
+ficam com o operador no aparelho (`?perf=1`).
+
 - O guardião ([docs.mjs](../tools/docs.mjs)) confere links locais (inline,
   com texto quebrado em linhas, de referência e `<a href>`), âncoras, o
   mapa documental do contrato e o ponteiro do `CLAUDE.md`. Nada além disso.
