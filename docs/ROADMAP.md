@@ -37,7 +37,7 @@ mexe só na linha do próprio item.
 | Água (sequencial) | — (N6 publicada) | R5 | outra frente em `água`/hidrografia |
 | Beira e flora | item 2 (em andamento) | item 3 | outra frente em flora ou na camada da beira |
 | Chão da beira | CB3 + lote L6 (em andamento) | lote L7 → V1 + lote L8 → P1 | a R5 (as duas mexem nas receitas de margem) |
-| Testes | lote L4 (em andamento) | — | — (só deixa testes mais baratos) |
+| Testes | — (L4 publicado) | lote L9 (depois da CB3 e do item 2) | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
 ---
@@ -56,10 +56,12 @@ passa na frente de qualquer item.
 | B14 | a base do junco é o corte reto da imagem pousado no chão; deve ficar um pouco enterrada, seguindo a curva do solo, para a base ler orgânica | junco | L7 | aberto |
 | B15 | o problema do X não era o cruzamento, e sim a estrutura fixa: sempre 2 planos no mesmo eixo; o molho deve ser orgânico como o arbusto da R6b — 3 ou 4 planos, eixos e alturas variados, **sobreposição permitida** | junco | L7 | aberto |
 | B16 | o trilho na grama alta da beira lê como passagem de elefante: a dobra é um ângulo fixo (~34°) decidido pela base, então a ponta da grama ×3,2 anda muito para o lado e a grama longe do lobo se curva sem ele tocar. Direção (gerência, a confirmar na sessão): limitar o deslocamento da ponta em distância do mundo (~0,2–0,25 u) em vez do ângulo, e a grama alta **abrir e voltar** na passagem (como o V1) em vez de ficar penteada; a dobra por contato no próprio vértice, se o custo couber | trilha na grama ([guia](guias/agua.md#chuva-chão-molhado-trilha-e-lama-a7c)) | L8 | aberto |
+| B17 | testes de flora e margem com limite de tempo próprio alto (60–600 s): `t1_porte` (caso de ~39 s, limite 600 s), `margem_r6`, `margem_l3`, `margem_l3_b7b8`, `margem_n3`, `flora_worker` — aplicar a regra do L4 (caso com mais de ~10 s sozinho se divide; o limite não sobe) | gate e CI | L9 | aberto |
 
 **Lotes:** **L7** — revisão do junco depois do L3 (operador, 2026-12-14); mesma camada
 de cartões da grama que a CB3 mexe, então vem logo depois dela.
 **L8** — trilho na grama alta; vai junto do **V1** (mesmo efeito de passagem, mesma camada).
+**L9** — testes lentos de flora e margem; depois que a CB3 e o item 2 publicarem (mexem nesses testes).
 
 ---
 
