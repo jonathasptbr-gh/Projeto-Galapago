@@ -59,6 +59,44 @@ do traço e da água. Coordenadas globais e geração não devem depender de
 `Float32` de GPU longe da origem: amostre no mundo global com números JS e
 use coordenadas locais para desenhar.
 
+## Temperatura por lugar e escala (GL1)
+
+[`temperatura.ts`](../../web/src/sim/mapa/temperatura.ts) é a porta única da
+**temperatura média por lugar** ([biomas](../conceito/biomas.md), modelo D):
+um desvio em °C, função pura de `(x, z, semente)`. Ninguém o lê ainda — clima
+(GL2), flora (GL3) e gelo (GL4) virão por ela; o mundo desenhado não muda.
+
+- **Latitude:** eixo `z`, equador ameno em `z = 0`, frio para os dois lados.
+  A latitude efetiva é `|z + desvio| / DIST_POLO`, com `DIST_POLO` = 100 000
+  células (~390 bacias, ~8,2 h de trote). O desvio soma dois `fbm` (±8 000 e
+  ±600 células), então a fronteira é uma língua.
+- **Faixas** (fração do polo → ΔT): amena até 0,1875 (ΔT = 0 exato, ~18 750
+  células), temperada fria até −9, boreal até −17, tundra até −25 e, do polo
+  em diante, **calota infinita** a −30. Interpolação linear, contínua e
+  monótona. `faixaDaLatitude` dá o rótulo.
+- **Altitude:** −1,5 °C por nível de jogo contínuo (`nivelContinuo`) acima do
+  fundo de bacia (nível 2): a serra fica até 9 °C mais fria. A elevação entra
+  por função (`elevacaoDe`, padrão `elevacao`) ou pronta (`h`), para o relevo
+  poder mudar sem constante espalhada.
+- **Garantia do início:** a borda da amena menos o maior desvio fica a
+  >10 000 células da origem; em toda semente o início e ±8 192 células em
+  volta têm ΔT de latitude 0 ([teste](../../web/tests/temperatura.test.ts)).
+
+**Escala e origem flutuante.** A simulação já anda em px locais da janela e o
+campo roda em float64; a janela e a altura a 100 000 células batem como na
+origem. O tremor era da GPU: a cena é montada em coordenada de mundo e, a
+10⁵ células, o float32 arredonda a translação da câmera em passos de 1/128
+de célula. [`origem_render.ts`](../../web/src/origem_render.ts) parte a vista
+a cada quadro: a translação vai à GPU já exata em float32 e o resto (<1/256
+de célula) entra na projeção (`P·V = P′·V′`, nenhuma malha muda). O erro de
+cada vértice fica estático. Provado por emulação float32
+([teste](../../web/tests/origem_flutuante.test.ts)) e no Chromium com
+SwiftShader (borda que andava em degraus de ~10 px num zoom de teste passou a
+andar suave). Supõe que a GPU some a translação por último em `mat4 * vec4`
+(a ordem do GLSL); a sombra do sol e efeitos por posição de mundo no
+fragmento continuam com a precisão de antes. Para conferir longe:
+`?x=0&z=100000` (múltiplos de 16; a janela abre ali).
+
 ## Semente e abertura (S1)
 
 Antes do boot, [`abertura.ts`](../../web/src/abertura.ts) decide a semente:
