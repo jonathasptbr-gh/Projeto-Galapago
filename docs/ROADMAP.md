@@ -40,7 +40,7 @@ mexe só na linha do próprio item.
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L16 publicado em 5510ad3 e d3003b9) | — | — (só deixa testes mais baratos) |
 | Clima | item 5 (em andamento) | GL2 (depois do item 5 e do GL1) | outra frente no clima, calendário ou céu |
-| Mapa e relevo | estudo M0 (em andamento; GL1 publicado em e69b5f5, db8730c, 58defcb) | M0 (opção escolhida) | outra frente na geração do mapa (`sim/mapa/`); o M0 só estuda |
+| Mapa e relevo | estudo M0 ∥ GL1b (em andamento; GL1 publicado em e69b5f5, db8730c, 58defcb) | M0 (opção escolhida) | outra frente na geração do mapa (`sim/mapa/`); o M0 só estuda |
 
 ---
 
@@ -201,8 +201,9 @@ de um eixo até a calota; calota infinita e hostil com ilusão de saída; polo a
 |---|------|---------------|------------|
 | GL0 | ~~**Decisão**~~ feito (2026-12-14) | ver o conceito | — |
 | GL1 | ~~**Campo de temperatura e escala**~~ feito (2026-12-14; [guia](guias/mundo.md#temperatura-por-lugar-e-escala-gl1); o calendário é do item 5) | temperatura média por lugar (latitude com desvio, altitude proporcional ao clima), faixa inicial igual à de hoje; **ano de 12 h** (o calendário entra antes, no item 5): 4 meses = 4 estações de 28 dias, cada mês uma lunação (~3 h), semana de 7 dias = quarto de lua; dia de ~6,4 min (`segundos_reais_por_dia` ≈ 386, hoje 1440), noite na proporção de hoje variando com a estação (~2,7–3,7 min); conferir que plano diário do clima, fogo e superfície (taxas por segundo de jogo) não ficam rápidos demais com o dia 3,7× mais curto ([calendário](conceito/biomas.md)); frutos e estações recalibrados; origem flutuante para ~390 bacias; testes de regra e de emenda | GL0 |
+| GL1b | **Altitude pesa mais no frio** | ajuste do GL1 (operador, 2026-12-14): o esfriamento pela altitude cresce nas faixas frias, em vez de taxa constante de −1,5 °C por nível; a faixa amena fica como está | GL1 |
 | GL2 | **Clima pelo lugar** | temperatura, chuva e neve pela posição; neve já pronta no trecho que entra na janela; neve permanente na calota | GL1, item 5 |
-| GL3 | **Flora por faixa (completa)** | espécies por faixa (bétula, abeto, líquen, salgueiro-anão…), linha de árvore pela temperatura, tundra com chão próprio | GL1, T2, item 3 |
+| GL3 | **Flora por faixa (completa)** | espécies por faixa (bétula, abeto, líquen, salgueiro-anão…; modelos prontos no GL3a; a **conífera atual fica ao lado do abeto** na amena e na temperada fria — operador, 2026-12-14), linha de árvore pela temperatura, tundra com chão próprio | GL1, T2, item 3 |
 | GL4 | **Água fria e gelo** | gelo sazonal e permanente no lago; anda-se por cima e o **gelo fino quebra**; rio menor no frio | GL2 |
 | GL5 | **Calota infinita** | deserto de neve com nevascas e sem alimento; avançar parece infinito, voltar tira rápido (faixa repetida além da borda) | GL2, GL4 |
 | GL6 | **Sol pela latitude** (opcional) | dia longo no verão do frio, sol como bússola | GL1 |
