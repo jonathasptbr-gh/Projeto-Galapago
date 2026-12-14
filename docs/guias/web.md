@@ -13,6 +13,7 @@ de jogo em [`dados/`](../../dados/) têm cópias em
 | Onde | Papel |
 |---|---|
 | [`main.ts`](../../web/src/main.ts) | boot, ciclo fixo, entrada, save, HUD e depuração |
+| [`armazenamento.ts`](../../web/src/armazenamento.ts) | todo acesso a `localStorage` (preferências e save); sem armazenamento, o jogo abre e a escolha vale só na visita |
 | [`abertura.ts`](../../web/src/abertura.ts) | tela de abertura: escolhe a semente antes do boot ([mundo](mundo.md#semente-e-abertura-s1)) |
 | [`mundo_chunks.ts`](../../web/src/mundo_chunks.ts) | cena 3D, vegetação, terreno e objetos por janela |
 | [`coordenador_janela.ts`](../../web/src/coordenador_janela.ts) | prefetch, rebase e troca de origem; andando, o prefetch mira a borda que o movimento alcança primeiro (tempo, não distância); parado, a mais próxima |

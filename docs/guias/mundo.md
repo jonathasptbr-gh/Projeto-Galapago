@@ -154,5 +154,7 @@ remove plantas e recebe escombros. Perto de água, selo pode formar água de
 grade. As edições ficam em `localStorage`, por semente, via
 [`save.ts`](../../web/src/sim/mapa/save.ts) e
 [`main.ts`](../../web/src/main.ts); há botão **APAGAR EDIÇÕES** nas opções.
+Só grava quando há edição, e um save de build mais novo (versão ou gerador
+acima) é recusado e fica intacto: este build não grava por cima dele.
 Isso não equivale a salvar posição, população, fogo ou toda a história do
 mundo. O desenho de memória G4/G5 ainda é [conceito](../conceito/ecossistema.md).

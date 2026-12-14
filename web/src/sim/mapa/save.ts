@@ -162,6 +162,49 @@ export function parseSave(texto: string): SaveMapa {
   return dado as SaveMapa;
 }
 
+/**
+ * O save guardado de uma semente, lido pelo jogo. `relevo` são os selos a
+ * aplicar; `protegido` marca um save de um build MAIS NOVO (versão ou
+ * gerador acima dos deste build): ele é recusado e não pode ser sobrescrito,
+ * senão as edições feitas no build novo se perdem (RV-B B18). `aviso` é o
+ * rótulo e a mensagem do log.
+ */
+export interface LeituraSave {
+  relevo: EdicaoRelevo[];
+  protegido: boolean;
+  aviso?: [string, string];
+}
+
+export function lerSaveDaSemente(texto: string | null, semente: number): LeituraSave {
+  if (!texto) return { relevo: [], protegido: false };
+  let save: SaveMapa;
+  try {
+    save = parseSave(texto);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return { relevo: [], protegido: saveMaisNovo(texto), aviso: ['GALAPAGO_SAVE_INVALIDO', msg] };
+  }
+  if (save.semente !== semente) return { relevo: [], protegido: false };
+  if (save.gerador !== VERSAO_GERADOR) {
+    return {
+      relevo: [],
+      protegido: false,
+      aviso: ['GALAPAGO_SAVE_GERADOR_ANTIGO', `gerador ${save.gerador}: edições descartadas`],
+    };
+  }
+  return { relevo: (save.relevo ?? []).map((e) => ({ ...e })), protegido: false };
+}
+
+function saveMaisNovo(texto: string): boolean {
+  try {
+    const d = JSON.parse(texto) as Record<string, unknown> | null;
+    if (typeof d !== 'object' || d === null) return false;
+    return (inteiro(d.versao) && d.versao > VERSAO_SAVE) || (inteiro(d.gerador) && d.gerador > VERSAO_GERADOR);
+  } catch {
+    return false;
+  }
+}
+
 /** Edição de uma célula de mundo, se existir. */
 export function edicaoEm(save: SaveMapa, x: number, z: number): TipoEdicao | undefined {
   return save.edits[chaveEdicao(x, z)];

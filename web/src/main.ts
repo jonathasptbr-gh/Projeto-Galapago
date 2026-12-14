@@ -107,7 +107,8 @@ import {
   type EdicaoRelevo,
   type TipoEdicaoRelevo,
 } from './sim/mapa/edicao_relevo';
-import { VERSAO_GERADOR, criarSave, parseSave, serializarSave } from './sim/mapa/save';
+import { VERSAO_GERADOR, criarSave, lerSaveDaSemente, serializarSave } from './sim/mapa/save';
+import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
 import acoesJson from './data/acoes.json';
 import gestosJson from './data/gestos.json';
 import ventoJson from './data/vento.json';
@@ -177,7 +178,7 @@ pipeline.configurarAtmosfera(ESTILO.atmosfera);
  * aparelho; `?qualidade=` na URL vence. Aplicado na partida e a cada troca;
  * o mapa de sombra e as partículas entram quando a cena existe.
  */
-let qualidade: NomeQualidade = qualidadeInicial(location.search, localStorage.getItem('galapago-qualidade'));
+let qualidade: NomeQualidade = qualidadeInicial(location.search, lerPreferencia('galapago-qualidade'));
 pipeline.dpr = PERFIS[qualidade].dpr;
 pipeline.setQualidade(PERFIS[qualidade].feixes, PERFIS[qualidade].tiltShift, PERFIS[qualidade].fxaa);
 ligarFundoAgua(pipeline.fundoAgua);
@@ -189,13 +190,8 @@ hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
 definirFolhagemT3(PERFIS[qualidade].folhagemT3);
 /** RV-D: medidor de FPS para o aparelho (`?perf=1`); desligado é `null` e não custa nada. */
 const perf = perfPedido(location.search, lerPreferencia, (k, v) => {
-  if (v === null) {
-    try {
-      localStorage.removeItem(k);
-    } catch {
-      /* sem armazenamento */
-    }
-  } else gravarPreferencia(k, v);
+  if (v === null) apagarPreferencia(k);
+  else gravarPreferencia(k, v);
 })
   ? new MedidorPerf({ pipeline, qualidade: () => qualidade, reaplicarQualidade: () => aplicarQualidade() })
   : null;
@@ -262,7 +258,7 @@ const rngRaio = new Rng(0x5eed1234);
  * vento): desligadas por padrão, ligadas nas opções (decisão do operador,
  * 2026-12-04). O raio da tempestade seca continua: é do ambiente.
  */
-let habilidadesTeste = localStorage.getItem('galapago-habilidades') === '1';
+let habilidadesTeste = lerPreferencia('galapago-habilidades') === '1';
 /** Rajada do pulo (habilidade de teste): força, raio e duração das fontes. */
 const PULO_VENTO = { fontes: 6, anel: 1.2, forca: 1.1, raio: 2.6, duracao: 1.6 };
 let ultimoCarimbo: Vec2 | null = null;
@@ -349,21 +345,6 @@ function registrarQuadroLento(ms: number): void {
   if (quadrosLentos.length > MAX_LOG) quadrosLentos.shift();
 }
 
-/** Preferência guardada (`localStorage` pode faltar: aba privada, PWA restrito). */
-function lerPreferencia(chave: string): string | null {
-  try {
-    return localStorage.getItem(chave);
-  } catch {
-    return null;
-  }
-}
-function gravarPreferencia(chave: string, valor: string): void {
-  try {
-    localStorage.setItem(chave, valor);
-  } catch {
-    /* sem armazenamento: vale só nesta visita */
-  }
-}
 
 const PARAMS_DEBUG = new URLSearchParams(location.search);
 /** `?debug=1` abre o painel sempre; sem ele vale o botão das opções. */
@@ -450,7 +431,7 @@ function atualizarPainelDebug(): void {
     `janela ${origemMundo.x},${origemMundo.y}  chunks ${cenaJanela?.chunksGuardados ?? 0}  traco perdidos ${pontosPerdidos}`,
   ].join('\n');
 }
-let cameraAuto = localStorage.getItem('galapago-camera-auto') !== '0';
+let cameraAuto = lerPreferencia('galapago-camera-auto') !== '0';
 let cameraAutoDelay = 0;
 const CAMERA_AUTO_DELAY = 0.7;
 /** Máximo da distância mínima do giro automático (altura 25). */
@@ -468,7 +449,7 @@ let particulas: Particulas | null = null;
 let modoParticulas: ModoParticulas = PERFIS[qualidade].particulas;
 let velocidade = Math.max(
   1,
-  Math.min(1000, Number(localStorage.getItem('galapago-velocidade') ?? '1') || 1)
+  Math.min(1000, Number(lerPreferencia('galapago-velocidade') ?? '1') || 1)
 );
 
 const pointers = new Map<number, Vec2>();
@@ -1030,33 +1011,29 @@ function chaveSave(semente: number): string {
   return `galapago-save-${semente}`;
 }
 
+/** B18: o save guardado é de um build mais novo; este build não grava por cima. */
+let saveProtegido = false;
+
 /**
  * Selos guardados desta semente; save ausente, inválido, de outra semente ou de
- * outro gerador (o chão mudou, G1): nenhum.
+ * outro gerador (o chão mudou, G1): nenhum (`lerSaveDaSemente`).
  */
 function carregarEdicoesRelevo(semente: number): EdicaoRelevo[] {
-  const texto = localStorage.getItem(chaveSave(semente));
-  if (!texto) return [];
-  try {
-    const save = parseSave(texto);
-    if (save.semente !== semente) return [];
-    if (save.gerador !== VERSAO_GERADOR) {
-      console.warn('GALAPAGO_SAVE_GERADOR_ANTIGO', `gerador ${save.gerador}: edições descartadas`);
-      return [];
-    }
-    return (save.relevo ?? []).map((e) => ({ ...e }));
-  } catch (err) {
-    console.warn('GALAPAGO_SAVE_INVALIDO', err instanceof Error ? err.message : String(err));
-    return [];
-  }
+  const leitura = lerSaveDaSemente(lerPreferencia(chaveSave(semente)), semente);
+  saveProtegido = leitura.protegido;
+  if (leitura.aviso) console.warn(...leitura.aviso);
+  return leitura.relevo;
 }
 
+/** Grava os selos; sem edição ou com o save protegido (B18), não grava. */
 function salvarEdicoesRelevo(): void {
-  if (!gerente || !corpo) return;
+  if (!gerente || !corpo || saveProtegido || !edicoesRelevo.length) return;
   const posicao: [number, number] = [origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX];
   try {
     const save = criarSave(gerente.semente, posicao, {}, VERSAO_GERADOR, edicoesRelevo);
-    localStorage.setItem(chaveSave(gerente.semente), serializarSave(save));
+    if (!gravarPreferencia(chaveSave(gerente.semente), serializarSave(save))) {
+      console.warn('GALAPAGO_SAVE_ERRO', 'armazenamento recusou a gravação');
+    }
   } catch (err) {
     console.warn('GALAPAGO_SAVE_ERRO', err instanceof Error ? err.message : String(err));
   }
@@ -1150,7 +1127,7 @@ function apagarEdicoesRelevo(): void {
     return;
   }
   if (!confirm('Apagar as crateras e os aterros desta semente? O jogo vai recarregar.')) return;
-  localStorage.removeItem(chaveSave(gerente.semente));
+  apagarPreferencia(chaveSave(gerente.semente));
   location.reload();
 }
 
@@ -1270,7 +1247,7 @@ function atualizarJanela(): void {
 
 function toggleHabilidades(): void {
   habilidadesTeste = !habilidadesTeste;
-  localStorage.setItem('galapago-habilidades', habilidadesTeste ? '1' : '0');
+  gravarPreferencia('galapago-habilidades', habilidadesTeste ? '1' : '0');
   hud.setHabilidades(habilidadesTeste);
 }
 
@@ -1294,8 +1271,8 @@ function aplicarQualidade(): void {
 
 function cicloQualidade(): void {
   qualidade = proximaQualidade(qualidade);
-  localStorage.setItem('galapago-qualidade', qualidade);
   aplicarQualidade();
+  gravarPreferencia('galapago-qualidade', qualidade);
 }
 
 /** Sol na tela (passe do estilo): reutilizado, sem alocar por quadro. */
@@ -1363,7 +1340,7 @@ function togglePuloAuto(): void {
 function toggleCameraAuto(): void {
   cameraAuto = !cameraAuto;
   cameraAutoDelay = cameraAuto ? CAMERA_AUTO_DELAY : 0;
-  localStorage.setItem('galapago-camera-auto', cameraAuto ? '1' : '0');
+  gravarPreferencia('galapago-camera-auto', cameraAuto ? '1' : '0');
   hud.setCameraAuto(cameraAuto);
 }
 
@@ -1441,7 +1418,7 @@ function mudarVelocidade(v: number): void {
   if (!tempo) return;
   velocidade = Math.max(1, Math.min(1000, v));
   tempo.definirVelocidade(velocidade);
-  localStorage.setItem('galapago-velocidade', String(velocidade));
+  gravarPreferencia('galapago-velocidade', String(velocidade));
 }
 
 /** NDC do alvo (reutilizado; evita alocar um Vector3 por quadro). */
@@ -2217,6 +2194,9 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     origem: origemMundo,
     semente: gerente?.semente ?? null,
   });
+  // B17: o relógio do laço parte daqui; o tempo de boot e da tela de abertura
+  // não entra como o primeiro "quadro lento".
+  last = performance.now();
   requestAnimationFrame(loop);
 }
 
