@@ -100,7 +100,7 @@ export function glslPlanta(forma: FormaPlanta): string {
         float plantaFrac = clamp(max(position.y / ${f3(forma.altura)}, length(position.xz) / ${f3(forma.raio)}), 0.0, 1.0);
         float plantaPeso = pow(plantaFrac, 1.5);
         float plantaFase = plantaBase.x * 0.5 + plantaBase.z * 0.37;
-        float plantaVento = clamp(${f3(porte.flexivel)} * plantaAltura * ventoPorte(plantaBaseMundo.xz, plantaFase, ${f3(porte.ritmo)} / sqrt(plantaAltura)), -${f3(porte.teto)}, ${f3(porte.teto)});
+        float plantaVento = clamp(${f3(porte.flexivel)} * plantaAltura * ventoPorte(plantaBaseMundo.xz, plantaFase, ${f3(porte.ritmo)} / sqrt(plantaAltura), plantaAltura), -${f3(porte.teto)}, ${f3(porte.teto)});
         vec2 plantaEmpurra = uVentoDir * plantaVento;
         // A passagem: cada vértice no próprio ponto (dobra por contato).
         vec3 plantaRepouso = (modelMatrix * vec4(plantaBase + plantaRot * transformed, 1.0)).xyz;

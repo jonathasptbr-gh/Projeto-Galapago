@@ -515,7 +515,7 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
       // A copa deitada do arbusto anda com o topo dos painéis (~1 u, a 60%).
       float beiraAltura = beiraTampa > 0.5 ? 1.0 : max(length(beiraRot[1]), 0.05);
       float beiraPeso = beiraTampa > 0.5 ? 0.6 : pow(uv.y, 1.5);
-      float beiraVento = clamp(beiraFlex * beiraAltura * ventoPorte(beiraBaseMundo.xz, beiraFase, beiraRitmo / sqrt(beiraAltura)), -beiraTeto, beiraTeto);
+      float beiraVento = clamp(beiraFlex * beiraAltura * ventoPorte(beiraBaseMundo.xz, beiraFase, beiraRitmo / sqrt(beiraAltura), beiraAltura), -beiraTeto, beiraTeto);
       vec2 beiraEmpurra = uVentoDir * beiraVento;
       if (beiraPlano > 0.5) {
         transformed = abs(position.x) < 0.01 ? vec3(0.0) : vec3(position.x, 0.0, 0.5 - position.y);
@@ -749,7 +749,7 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       // balança, a rajada corre em cristas) e a passagem do animal na grama
       // alta, por vértice. Em unidade de MUNDO, levados ao local; o topo
       // verga mais.
-      float cartaoVento = clamp(uCartaoVento * cartaoH * ventoPorte(cartaoMundo.xz, cartaoBase.x * 0.45 + cartaoBase.z * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(cartaoH, 0.05))), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
+      float cartaoVento = clamp(uCartaoVento * cartaoH * ventoPorte(cartaoMundo.xz, cartaoBase.x * 0.45 + cartaoBase.z * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(cartaoH, 0.05)), cartaoH), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
       vec2 cartaoEmpurra = uVentoDir * cartaoVento;
       if (cartaoAlta > 0.0) {
         vec3 cartaoRepouso = (modelMatrix * vec4(cartaoBase + cartaoRot * transformed, 1.0)).xyz;
@@ -900,7 +900,7 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       // balança, a rajada corre em cristas; a planta alta anda mais e mais
       // devagar) e, na grama alta, a passagem do animal no próprio vértice.
       // Em unidade de MUNDO, levados ao local; só a ponta anda.
-      float gramaVento = clamp(uVentoAmp * gramaH * ventoPorte(gramaMundo.xz, gramaBase.x * 0.45 + gramaBase.z * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(gramaH, 0.05))), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
+      float gramaVento = clamp(uVentoAmp * gramaH * ventoPorte(gramaMundo.xz, gramaBase.x * 0.45 + gramaBase.z * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(gramaH, 0.05)), gramaH), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
       vec2 gramaEmpurra = uVentoDir * gramaVento;
       if (gramaAltaK > 0.0) {
         vec3 gramaRepouso = (modelMatrix * vec4(gramaBase + gramaRot * transformed, 1.0)).xyz;
@@ -984,7 +984,7 @@ const FLOR_VERTICE_CODIGO = `#include <begin_vertex>
       // rajada no ponto), em unidade de MUNDO levada ao local da instância.
       float florEscala = max(length(florRot[0]), 1e-4);
       float florH = 1.5 * length(florRot[1]);
-      float florVento = clamp(${f3(PORTES.capim.flexivel)} * florH * ventoPorte(florMundo, florMundo.x * 0.45 + florMundo.y * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(florH, 0.05))), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
+      float florVento = clamp(${f3(PORTES.capim.flexivel)} * florH * ventoPorte(florMundo, florMundo.x * 0.45 + florMundo.y * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(florH, 0.05)), florH), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
       transformed.xz += dirVento
         * (uFlor * florVento / florEscala * pow(max(position.y, 0.0) / 1.5, 1.5));
       ${NORMAL_CIMA_VERTICE}`;

@@ -21,7 +21,7 @@
  *
  * Determinístico: tudo sai de (tempo, ponto, rumo, semente) por um hash
  * inteiro; nada de `Math.random`. O `Vento` (`brisasPerto`) entrega ao
- * shader (`sim/vento_porte`, `brisaEm`) as brisas vivas das células em volta
+ * shader (`sim/vento_porte` e `sim/resposta_altura`) as brisas vivas das células em volta
  * do animal.
  */
 
@@ -45,12 +45,27 @@ export const BRISA_PERCURSO = 6;
 export const BRISA_FORCA_MIN = 0.7;
 /** Quantas brisas o shader lê (as das células mais perto do animal). */
 export const BRISAS_MAX = 6;
+/**
+ * V2c: o tranco do sopro na planta (s depois do começo; a força subindo) e a
+ * cauda (s depois do fim) em que a planta alta ainda balança. A cauda cabe na
+ * calma (`BRISA_FOLGA`): no mesmo ponto nunca há duas brisas vivas juntas.
+ * O balanço some suave no último `BRISA_SOME` s da cauda.
+ */
+export const BRISA_TRANCO = 0.9;
+export const BRISA_CAUDA = 4.5;
+export const BRISA_SOME = 1.0;
 
 /** Uma brisa viva: centro agora, força com o envelope (0..1). */
 export interface Brisa {
   x: number;
   z: number;
   forca: number;
+}
+
+/** Um sopro vivo com a cauda (V2c): a brisa, o pico e o tempo desde o começo (s). */
+export interface Sopro extends Brisa {
+  pico: number;
+  s: number;
 }
 
 /** Hash inteiro → [0, 1) de (i, j, k, semente, canal). */
@@ -73,19 +88,31 @@ export const BRISA_JITTER = Math.max(0, BRISA_CELULA / 2 - BRISA_RAIO - BRISA_PE
  * `dir` (unitário); `null` se a célula está calma.
  */
 export function brisaDaCelula(i: number, j: number, t: number, dir: Vec2, semente = 0): Brisa | null {
+  const b = soproDaCelula(i, j, t, dir, semente);
+  return b && b.s < BRISA_DURACAO ? { x: b.x, z: b.z, forca: b.forca } : null;
+}
+
+/**
+ * O sopro da célula (i, j) no instante `t` contando a cauda (V2c): vivo de
+ * 0 a `BRISA_DURACAO + BRISA_CAUDA` s depois do começo; na cauda a força é
+ * zero e o centro fica onde o sopro acabou. `null` fora disso.
+ */
+export function soproDaCelula(i: number, j: number, t: number, dir: Vec2, semente = 0): Sopro | null {
   const defasa = hash(i, j, 0, semente, 0) * BRISA_JANELA;
   const k = Math.floor((t + defasa) / BRISA_JANELA);
   if (hash(i, j, k, semente, 1) >= BRISA_CHANCE) return null;
   const folga = Math.max(0, BRISA_JANELA - BRISA_DURACAO - BRISA_FOLGA);
   const inicio = k * BRISA_JANELA - defasa + hash(i, j, k, semente, 2) * folga;
-  const tau = (t - inicio) / BRISA_DURACAO;
-  if (!(tau > 0 && tau < 1)) return null;
-  const s = Math.sin(Math.PI * tau);
-  const forca = (BRISA_FORCA_MIN + (1 - BRISA_FORCA_MIN) * hash(i, j, k, semente, 3)) * s * s;
+  const desde = t - inicio;
+  if (!(desde > 0 && desde < BRISA_DURACAO + BRISA_CAUDA)) return null;
+  const tau = Math.min(1, desde / BRISA_DURACAO);
+  const s = tau < 1 ? Math.sin(Math.PI * tau) : 0;
+  const pico = BRISA_FORCA_MIN + (1 - BRISA_FORCA_MIN) * hash(i, j, k, semente, 3);
+  const forca = pico * s * s;
   const cx = (i + 0.5) * BRISA_CELULA + (hash(i, j, k, semente, 4) * 2 - 1) * BRISA_JITTER;
   const cz = (j + 0.5) * BRISA_CELULA + (hash(i, j, k, semente, 5) * 2 - 1) * BRISA_JITTER;
   const anda = (tau - 0.5) * BRISA_PERCURSO;
-  return { x: cx + dir.x * anda, z: cz + dir.y * anda, forca };
+  return { x: cx + dir.x * anda, z: cz + dir.y * anda, forca, pico, s: desde };
 }
 
 /** Peso (0..1) de uma brisa no ponto (x, z): `(1 - d²/R²)²`, zero além do raio. */
@@ -105,17 +132,20 @@ export function brisaNoPonto(x: number, z: number, t: number, dir: Vec2, semente
 /**
  * As brisas vivas das 3×3 células em volta de `referencia` (no espaço em que
  * o shader as lê), as mais perto primeiro, em `saida`: 4 números por brisa —
- * `[x, z, forca, 1/R²]`. O resto é zerado (forca 0: vazio). Devolve quantas.
+ * `[x, z, pico × some, s]` (V2c: o pico com o fim suave da cauda e o tempo
+ * desde o começo; o envelope e a resposta da planta saem disso,
+ * `sim/resposta_altura`; o raio é constante). O resto é zerado (peso 0:
+ * vazio). Devolve quantas.
  */
 export function brisasPerto(saida: Float32Array, n: number, referencia: Vec2, t: number, dir: Vec2, semente = 0): number {
   saida.fill(0);
   const ci = Math.floor(referencia.x / BRISA_CELULA);
   const cj = Math.floor(referencia.y / BRISA_CELULA);
-  const vivas: { b: Brisa; d: number }[] = [];
+  const vivas: { b: Sopro; d: number }[] = [];
   for (let dj = -1; dj <= 1; dj++) {
     for (let di = -1; di <= 1; di++) {
-      const b = brisaDaCelula(ci + di, cj + dj, t, dir, semente);
-      if (b && b.forca > 0) vivas.push({ b, d: (b.x - referencia.x) ** 2 + (b.z - referencia.y) ** 2 });
+      const b = soproDaCelula(ci + di, cj + dj, t, dir, semente);
+      if (b && b.pico > 0) vivas.push({ b, d: (b.x - referencia.x) ** 2 + (b.z - referencia.y) ** 2 });
     }
   }
   vivas.sort((a, c) => a.d - c.d);
@@ -124,8 +154,10 @@ export function brisasPerto(saida: Float32Array, n: number, referencia: Vec2, t:
     const b = vivas[i].b;
     saida[i * 4] = b.x;
     saida[i * 4 + 1] = b.z;
-    saida[i * 4 + 2] = b.forca;
-    saida[i * 4 + 3] = 1 / (BRISA_RAIO * BRISA_RAIO);
+    const fim = BRISA_DURACAO + BRISA_CAUDA;
+    const x = Math.min(1, Math.max(0, (b.s - (fim - BRISA_SOME)) / BRISA_SOME));
+    saida[i * 4 + 2] = b.pico * (1 - x * x * (3 - 2 * x));
+    saida[i * 4 + 3] = b.s;
   }
   return k;
 }

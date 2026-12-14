@@ -17,6 +17,7 @@ import {
   brisasPerto as brisasPertoPuro,
 } from '../src/sim/brisas';
 import { BRISAS_MAX, PORTES, RAJADAS_MAX, balancoDaPonta, brisaEm, rajadaEm, totalDoVento } from '../src/sim/vento_porte';
+import { picoDaResposta } from '../src/sim/resposta_altura';
 import ventoJson from '../src/data/vento.json';
 
 /** Um píxel na câmera padrão: 25 u de altura de vista em ~800 px de tela. */
@@ -64,18 +65,19 @@ describe('V2b — fora de um sopro a planta fica quase parada', () => {
     }
   });
 
-  it('dentro de um sopro a planta deita visivelmente e volta; a calmaria não mexe', () => {
-    const capim = amplitude(PORTES.capim, 0.4, 0.2, 0, 1);
-    expect(capim.hi).toBeGreaterThan(2 * PIXEL);
+  it('dentro de um sopro a planta mexe visivelmente e volta; a calmaria não mexe', () => {
+    // V2c: no pico da resposta da planta (pela altura) a um sopro cheio.
+    const capim = amplitude(PORTES.capim, 0.4, 0.2, 0, picoDaResposta(0.4));
+    expect(capim.hi).toBeGreaterThan(PIXEL);
     expect(capim.hi).toBeLessThan(0.6 * PORTES.capim.teto);
-    expect(amplitude(PORTES.junco, 1.2, 0.2, 0, 1).hi).toBeGreaterThan(4 * PIXEL);
-    expect(amplitude(PORTES.capim, 0.4, 0, 0, 1).hi).toBeLessThan(0.1 * PIXEL);
+    expect(amplitude(PORTES.junco, 1.2, 0.2, 0, picoDaResposta(1.2)).hi).toBeGreaterThan(4 * PIXEL);
+    expect(amplitude(PORTES.capim, 0.4, 0, 0, picoDaResposta(0.4)).hi).toBeLessThan(0.1 * PIXEL);
   });
 
   it('a rajada deita mais que a brisa; a grama alta mais que a baixa, sem teto', () => {
     // A rajada comum do dia limpo no animal: forca × o fator do `main` (~1,44).
     const r = ventoJson.rajada.forca * 0.85 * 1.44;
-    const brisa = amplitude(PORTES.capim, 0.4, 0.2, 0, 1).hi;
+    const brisa = amplitude(PORTES.capim, 0.4, 0.2, 0, picoDaResposta(0.4)).hi;
     const rajada = amplitude(PORTES.capim, 0.4, 0.2, r, 0).hi;
     expect(rajada).toBeGreaterThan(1.3 * brisa);
     const baixa = amplitude(PORTES.capim, 0.2, 0.2, r).hi;
@@ -86,9 +88,10 @@ describe('V2b — fora de um sopro a planta fica quase parada', () => {
   });
 
   it('cada porte com a sua força: o arbusto quase parado, o capim solto', () => {
-    const c = amplitude(PORTES.capim, 0.8, 0.2, 0, 1).hi;
-    const j = amplitude(PORTES.junco, 0.8, 0.2, 0, 1).hi;
-    const a = amplitude(PORTES.arbusto, 0.8, 0.2, 0, 1).hi;
+    const p = picoDaResposta(0.8);
+    const c = amplitude(PORTES.capim, 0.8, 0.2, 0, p).hi;
+    const j = amplitude(PORTES.junco, 0.8, 0.2, 0, p).hi;
+    const a = amplitude(PORTES.arbusto, 0.8, 0.2, 0, p).hi;
     expect(c).toBeGreaterThan(j);
     expect(j).toBeGreaterThan(2 * a);
   });

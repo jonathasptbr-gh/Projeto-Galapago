@@ -384,7 +384,7 @@ export class Vento {
   /**
    * V2b: as brisas espaçadas (`sim/brisas`) vivas em volta de `referencia`
    * no instante de agora, no rumo ambiente, para o shader da grama
-   * (`sim/vento_porte`, `brisaEm`): `[x, z, forca, 1/R²]` por sopro.
+   * (`sim/vento_porte`, `brisaEm`; V2c: `sim/resposta_altura`): `[x, z, pico × some, s]` por sopro.
    */
   brisasPerto(saida: Float32Array, n: number, referencia: Vec2): number {
     return brisasPerto(saida, n, referencia, this.tempo, this.direcaoAmbiente(), this.semente);

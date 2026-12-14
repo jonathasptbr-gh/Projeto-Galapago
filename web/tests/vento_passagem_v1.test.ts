@@ -9,6 +9,7 @@ import {
   mola,
 } from '../src/sim/passagem';
 import { PORTES, RAJADAS_MAX, balancoDaPonta, partesDoVento } from '../src/sim/vento_porte';
+import { picoDaResposta } from '../src/sim/resposta_altura';
 import { ABRE_PASSAGEM, DESLOCA_TRILHA, GRAMA_ALTA, criarSistemaGrama } from '../src/grama_view';
 
 /**
@@ -102,8 +103,10 @@ describe('V1 — vento por porte', () => {
   // fica quase parada (vento_v2.test.ts).
   const pico = (porte: (typeof PORTES)[keyof typeof PORTES], altura: number, forca: number): number => {
     let m = 0;
+    const sopro = picoDaResposta(altura);
     for (let t = 0; t < 30; t += 0.1) for (let ao = 0; ao < 40; ao += 2) {
-      m = Math.max(m, Math.abs(balancoDaPonta(porte, altura, forca, t, ao, ao * 0.7, 0, 1)));
+      // V2c: dentro de um sopro cheio, no pico da resposta pela altura.
+      m = Math.max(m, Math.abs(balancoDaPonta(porte, altura, forca, t, ao, ao * 0.7, 0, sopro)));
     }
     return m;
   };

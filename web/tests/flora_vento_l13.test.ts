@@ -16,6 +16,7 @@ import { criarMaterialFruto } from '../src/frutos_view';
 import { malhasDaBeira } from '../src/sim/beira_malha';
 import { Passagem, PASSAGEM_AMOSTRAS } from '../src/sim/passagem';
 import { PORTES, balancoDaPonta } from '../src/sim/vento_porte';
+import { picoDaResposta } from '../src/sim/resposta_altura';
 import floraEstilo from '../public/data/flora_estilo.json';
 import floraJson from '../public/data/flora.json';
 
@@ -126,7 +127,8 @@ describe('L13 — medida e porte', () => {
   it('vento por porte: brisa pouco, tempestade até o teto; a taboa é firme como o junco', () => {
     const pico = (p: (typeof PORTES)[keyof typeof PORTES], h: number, f: number): number => {
       let m = 0;
-      for (let t = 0; t < 20; t += 0.1) for (let ao = 0; ao < 30; ao += 3) m = Math.max(m, Math.abs(balancoDaPonta(p, h, f, t, ao, ao * 0.7, 0, 1)));
+      const sopro = picoDaResposta(h);
+      for (let t = 0; t < 20; t += 0.1) for (let ao = 0; ao < 30; ao += 3) m = Math.max(m, Math.abs(balancoDaPonta(p, h, f, t, ao, ao * 0.7, 0, sopro)));
       return m;
     };
     for (const nome of ['taboa', 'samambaia', 'sub_bosque'] as const) {
