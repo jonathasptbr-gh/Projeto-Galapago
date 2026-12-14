@@ -1612,35 +1612,72 @@ function calmaDoRio(r: Rio, s: number): number {
   return (1 - energiaDoRio(r, s)) * (0.5 + 0.5 * rampa(TAMANHO_RIO[0], TAMANHO_RIO[1], raioRio(r, s)));
 }
 
+/** M-L1: distância de cada bloco ao ponto (rascunho reaproveitado; `pontoNoRio` não é reentrante). */
+let DIST_BLOCO = new Float64Array(64);
+/**
+ * M-L1: folga relativa da poda. Um bloco só é pulado com a caixa claramente
+ * além do melhor (a conta da caixa e a do segmento arredondam diferente); a
+ * poda é conservadora, então o resultado não depende da ordem.
+ */
+const FOLGA_PODA = 1e-9;
+
 /**
  * Ponto mais próximo da linha do rio, com nível e direção interpolados. Com
  * `limite`, só procura mais perto que ele (blocos além são podados) e devolve
  * `distancia = limite` se nada estiver mais perto.
+ *
+ * M-L1 (RV-M, 2026-12-14): os blocos são visitados do mais perto (caixa) ao
+ * mais longe, e a busca para quando a caixa seguinte passa do melhor achado —
+ * antes ia na ordem do rio e o bloco certo costumava vir tarde. O resultado é o
+ * mesmo de antes, bit a bit: o segmento de menor distância e, no empate, o de
+ * menor índice (o primeiro na ordem do rio). O melhor fica em escalares; o
+ * objeto é criado uma vez, no fim.
  */
 function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
   const n = r.niveis.length - 1, nf = n * FINO;
-  let melhor: PontoRio = { distancia: limite, s: 0, nivel: r.niveis[0], dx: 0, dz: 0, declive: 0, lado: 0, espuma: 0 };
-  let achou = false;
-  const nBlocos = r.blocos.length / 4;
+  const fino = r.fino, blocos = r.blocos;
+  const nBlocos = blocos.length / 4;
+  if (DIST_BLOCO.length < nBlocos) DIST_BLOCO = new Float64Array(Math.max(nBlocos, DIST_BLOCO.length * 2));
+  const dist = DIST_BLOCO;
   for (let k = 0; k < nBlocos; k++) {
-    const ex = Math.max(r.blocos[k * 4] - x, 0, x - r.blocos[k * 4 + 2]);
-    const ez = Math.max(r.blocos[k * 4 + 1] - z, 0, z - r.blocos[k * 4 + 3]);
-    if (Math.hypot(ex, ez) >= melhor.distancia) continue;
+    const ex = Math.max(blocos[k * 4] - x, 0, x - blocos[k * 4 + 2]);
+    const ez = Math.max(blocos[k * 4 + 1] - z, 0, z - blocos[k * 4 + 3]);
+    dist[k] = Math.sqrt(ex * ex + ez * ez);
+  }
+  let melhorD = limite, melhorI = -1, melhorU = 0;
+  for (;;) {
+    // O bloco mais perto que falta (no empate, o de menor índice).
+    let k = -1, dk = Infinity;
+    for (let j = 0; j < nBlocos; j++) if (dist[j] < dk) { dk = dist[j]; k = j; }
+    if (k < 0 || dk > melhorD * (1 + FOLGA_PODA)) break;
+    dist[k] = Infinity;
+    // Filtro barato pelo quadrado; a distância exata (`hypot`) só perto do melhor.
+    const corte2 = melhorD * melhorD * (1 + 4 * FOLGA_PODA);
     const fim = Math.min(nf, (k + 1) * BLOCO_RIO);
     for (let i = k * BLOCO_RIO; i < fim; i++) {
-      const ax = r.fino[i * 2], az = r.fino[i * 2 + 1];
-      const bx = r.fino[i * 2 + 2], bz = r.fino[i * 2 + 3];
-      const sx = bx - ax, sz = bz - az;
+      const ax = fino[i * 2], az = fino[i * 2 + 1];
+      const sx = fino[i * 2 + 2] - ax, sz = fino[i * 2 + 3] - az;
       const l2 = sx * sx + sz * sz;
       const u = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * sx + (z - az) * sz) / l2)) : 0;
-      const d = Math.hypot(x - (ax + sx * u), z - (az + sz * u));
-      if (d < melhor.distancia) {
-        const l = Math.sqrt(l2) || 1;
-        const lado = ((z - az) * sx - (x - ax) * sz) / l;
-        melhor = { distancia: d, s: (i + u) / nf, nivel: 0, dx: sx / l, dz: sz / l, declive: 0, lado, espuma: 0 };
-        achou = true;
+      const qx = x - (ax + sx * u), qz = z - (az + sz * u);
+      if (qx * qx + qz * qz > corte2) continue;
+      const d = Math.hypot(qx, qz);
+      if (d < melhorD || (d === melhorD && melhorI >= 0 && i < melhorI)) {
+        melhorD = d; melhorI = i; melhorU = u;
       }
     }
+  }
+  const achou = melhorI >= 0;
+  let melhor: PontoRio;
+  if (!achou) {
+    melhor = { distancia: limite, s: 0, nivel: r.niveis[0], dx: 0, dz: 0, declive: 0, lado: 0, espuma: 0 };
+  } else {
+    const i = melhorI;
+    const ax = fino[i * 2], az = fino[i * 2 + 1];
+    const sx = fino[i * 2 + 2] - ax, sz = fino[i * 2 + 3] - az;
+    const l = Math.sqrt(sx * sx + sz * sz) || 1;
+    const lado = ((z - az) * sx - (x - ax) * sz) / l;
+    melhor = { distancia: melhorD, s: (i + melhorU) / nf, nivel: 0, dx: sx / l, dz: sz / l, declive: 0, lado, espuma: 0 };
   }
   if (achou) {
     // Nível e declive pelos pontos de 2 u, interpolados em `s`; o declive é a
