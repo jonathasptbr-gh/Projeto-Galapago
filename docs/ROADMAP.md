@@ -35,7 +35,7 @@ mexe só na linha do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | estudo R7 (em andamento) | R7 (opção escolhida) → GL4 (depois do GL2) | outra frente em `água`/hidrografia |
-| Beira e flora | item 3 (em andamento; estudo T3 publicado em 14fa90a) | T3 — implementação da opção escolhida, depois do item 3 (mexe em geometry.mjs, flora_estilo.json e material da copa) | outra frente em flora ou na camada da beira |
+| Beira e flora | T3 — folhagem E (em andamento; item 3 publicado em 4c761ee) | — | outra frente em flora ou na camada da beira |
 | Vento | — (V3 e V3b publicados: 67b8383, afb239a, 2c5a3e2, 47544da) | — | outra frente no vento ou na passagem da vegetação |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L9 publicado) | lote L16 | — (só deixa testes mais baratos) |
@@ -61,7 +61,7 @@ quando um bloco fecha — não rodada a rodada.
 
 | # | retoque | onde |
 |---|---------|------|
-| — | nenhum aberto (o R1, deslize da pata, virou o B30) | |
+| R2 | o fruto das moitas da F2 balança com a brisa da copa (V3b) sem a redução de balanço da moita — pode mexer um pouco mais que a planta; conferir no aparelho (relato do item 3) | flora F2, frutos |
 
 ### Bugs abertos
 
