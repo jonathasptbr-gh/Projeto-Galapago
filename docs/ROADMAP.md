@@ -36,7 +36,7 @@ mexe só na linha do próprio item.
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (N6 publicada) | R5 | outra frente em `água`/hidrografia |
 | Beira e flora | T1 + lote L5 (em andamento) | item 2 → item 3 | outra frente em flora ou na camada da beira |
-| Chão da beira | CB3 + lote L6 (em andamento) | lote L7 → P1 → V1 | a R5 (as duas mexem nas receitas de margem) |
+| Chão da beira | CB3 + lote L6 (em andamento) | lote L7 → V1 + lote L8 → P1 | a R5 (as duas mexem nas receitas de margem) |
 | Testes | lote L4 (em andamento) | — | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
@@ -58,12 +58,14 @@ passa na frente de qualquer item.
 | B13 | o juncal parece mais espaçado depois do L3: conferir se a densidade final de hastes por área foi mantida e restaurar se caiu | junco | L7 | aberto |
 | B14 | a base do junco é o corte reto da imagem pousado no chão; deve ficar um pouco enterrada, seguindo a curva do solo, para a base ler orgânica | junco | L7 | aberto |
 | B15 | o problema do X não era o cruzamento, e sim a estrutura fixa: sempre 2 planos no mesmo eixo; o molho deve ser orgânico como o arbusto da R6b — 3 ou 4 planos, eixos e alturas variados, **sobreposição permitida** | junco | L7 | aberto |
+| B16 | o trilho na grama alta da beira lê como passagem de elefante: a dobra é um ângulo fixo (~34°) decidido pela base, então a ponta da grama ×3,2 anda muito para o lado e a grama longe do lobo se curva sem ele tocar. Direção (gerência, a confirmar na sessão): limitar o deslocamento da ponta em distância do mundo (~0,2–0,25 u) em vez do ângulo, e a grama alta **abrir e voltar** na passagem (como o V1) em vez de ficar penteada; a dobra por contato no próprio vértice, se o custo couber | trilha na grama ([guia](guias/agua.md#trilha-penteada-sem-abrir-o-chão)) | L8 | aberto |
 
 **Lotes:** **L4** — tempo dos testes (deixar os lentos baratos sem perder o que provam; não só subir o limite).
 **L5** — curvar as árvores inclinadas; vai junto do **T1** (mesmos geradores de árvore).
 **L6** — bordas do chão da beira; vai junto da **CB3** (mesmo sistema).
 **L7** — revisão do junco depois do L3 (operador, 2026-12-14); mesma camada
 de cartões da grama que a CB3 mexe, então vem logo depois dela.
+**L8** — trilho na grama alta; vai junto do **V1** (mesmo efeito de passagem, mesma camada).
 
 ---
 
