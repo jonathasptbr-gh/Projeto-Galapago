@@ -303,3 +303,5 @@ esquerda, depois à direita) em [`estudos/rv-gpu`](../estudos/rv-gpu/).
 |---|---:|---:|---:|---:|---|
 | D-L3 antes | 353 (238 na sombra) | 845 mil (349 mil na sombra) | 646 ms, todo quadro | 1,00 | [d-l3](../estudos/rv-gpu/d-l3_antes_depois.jpg) |
 | D-L3 depois | 353 com sombra; 115 sem | 684 mil com sombra; 494 mil sem | 34 ms, a cada 2 quadros | 0,67 | |
+| grama antes (sobre D-L3) | 115 sem sombra | 494 mil sem sombra (grama 374 mil, 28 chamadas) | 35 ms | 1,00 | [grama](../estudos/rv-gpu/grama_antes_depois.jpg) |
+| grama depois (caixa + D-L5) | 107 sem sombra | 399 mil sem sombra (grama 280 mil, 20 chamadas) | 36 ms | 0,83 | diferença média 0,3/255 |

@@ -146,6 +146,21 @@ const FOLGA_BALDE = 1.5;
  * escala do molho ≈ 1,75 u).
  */
 const ALTURA_MAX_INSTANCIA = 1.8;
+const _caixaGrama = new THREE.Box3();
+
+/**
+ * D-L5: a grama lê a sombra do sol com UMA amostra (o `texture` de um
+ * `sampler2DShadow` já compara 2×2 texels com filtro), não as 5 do disco de
+ * Vogel do PCF do three. É o material com mais fragmentos por pixel (14–24
+ * camadas de cartão, todas sombreadas por causa do `discard`); a borda da
+ * sombra fica 1 texel mais dura, escondida no ruído das lâminas. O chão, os
+ * troncos e as copas seguem com as 5. Sem a âncora (outra versão do three),
+ * fica o trecho original.
+ */
+const SOMBRA_5_AMOSTRAS = /shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy \+ vogelDiskSample\( 0, 5, phi \) \* radius, shadowCoord\.z \) \) \+[\s\S]*?\) \* 0\.2;/;
+const SOMBRA_UMA_AMOSTRA = SOMBRA_5_AMOSTRAS.test(THREE.ShaderChunk.shadowmap_pars_fragment)
+  ? THREE.ShaderChunk.shadowmap_pars_fragment.replace(SOMBRA_5_AMOSTRAS, 'shadow = texture( shadowMap, shadowCoord.xyz );')
+  : '#include <shadowmap_pars_fragment>';
 
 /** Hash GLSL 2D (o mesmo de `chao_view.ts`/`folhagem_view.ts`). */
 const HASH_GLSL = `float hashGrama(vec2 p) {
@@ -1210,6 +1225,7 @@ export function criarSistemaGrama(
       shader.fragmentShader = fragDecl + shader.fragmentShader;
       shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', frag);
       shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL_CIMA);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', SOMBRA_UMA_AMOSTRA);
     };
     // A chave do programa carrega a de antes (o `|nuvem`): sem isso os dois
     // materiais disputariam o mesmo programa em cache e um perderia a nuvem.
@@ -1312,6 +1328,14 @@ export function criarSistemaGrama(
       const vertical = (yMax - yMin) / 2 + FOLGA_BALDE;
       return new THREE.Sphere(centro, Math.sqrt(2 * horizontal * horizontal + vertical * vertical));
     };
+    const caixa = (b: number): THREE.Box3 => {
+      const x0 = origemLote[0] + (b % baldes.colunas) * baldes.lado;
+      const z0 = origemLote[1] + Math.floor(b / baldes.colunas) * baldes.lado;
+      return new THREE.Box3(
+        new THREE.Vector3(x0 - FOLGA_BALDE, baldes.yMin[b] - FOLGA_BALDE, z0 - FOLGA_BALDE),
+        new THREE.Vector3(x0 + baldes.lado + FOLGA_BALDE, baldes.yMax[b] + ALTURA_MAX_INSTANCIA + FOLGA_BALDE, z0 + baldes.lado + FOLGA_BALDE)
+      );
+    };
     const camada = (
       nome: 'cartoes' | 'tufos' | 'flores' | 'beira',
       geo: THREE.BufferGeometry,
@@ -1347,6 +1371,12 @@ export function criarSistemaGrama(
         if (tons) malha.instanceColor = new THREE.InstancedBufferAttribute(tons.subarray(inicio * 3, fim * 3), 3);
         malha.boundingSphere = esfera(b);
         malha.frustumCulled = true;
+        // Recorte pela CAIXA do balde, não pela esfera (que, num balde chato,
+        // sobra ~5 u para os lados e ~13 u para cima e para baixo).
+        const caixaLocal = caixa(b);
+        malha.intersectsFrustum = function (this: THREE.InstancedMesh, frustum: THREE.Frustum): boolean {
+          return frustum.intersectsBox(_caixaGrama.copy(caixaLocal).applyMatrix4(this.matrixWorld));
+        };
         sub.add(malha);
         malhas.push(malha);
       }

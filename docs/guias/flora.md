@@ -7,7 +7,13 @@ sub-bosque respeitam seus próprios nichos. O jogo pode reduzir densidades na
 [`sim/mapa/preparo.ts`](../../web/src/sim/mapa/preparo.ts). Chunks construídos
 são retidos pela cena em [`mundo_chunks.ts`](../../web/src/mundo_chunks.ts),
 com grama instanciada por baldes e descarte da câmera em
-[`grama_view.ts`](../../web/src/grama_view.ts).
+[`grama_view.ts`](../../web/src/grama_view.ts). O descarte testa a **caixa**
+do balde (folga de 1,5 u; altura até o plantio mais alto + 1,8 u), não a
+esfera, que num balde chato sobrava ~5 u para os lados e ~13 u na vertical
+(RV-D, 2026-12-14: na mata, 8 → 6 baldes e 374 → 280 mil triângulos
+de grama). A grama lê a sombra do sol com **uma** amostra (D-L5: o
+`sampler2DShadow` já filtra 2×2), não as 5 do PCF; chão, troncos e copas
+seguem com 5.
 
 A flora detalhada em [`flora_detalhada.ts`](../../web/src/flora_detalhada.ts)
 (o plano puro de onde cada planta fica mora em
