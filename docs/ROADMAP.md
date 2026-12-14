@@ -36,7 +36,7 @@ mexe só na linha do próprio item.
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (R5 publicada) | GL4 (depois do GL2) | outra frente em `água`/hidrografia |
 | Beira e flora | T2c — tília e bétula (em andamento; T2b parte 1 e L15 publicados) | item 3 | outra frente em flora ou na camada da beira |
-| Vento | V2c (em andamento) | — | outra frente no vento da vegetação (o T2b só mexe no pêndulo do salgueiro) |
+| Vento | — (V2c bf04b99 publicado) | copas das árvores na lei da altura (se o operador pedir; depois do T2c) | outra frente no vento da vegetação (o T2b só mexe no pêndulo do salgueiro) |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L9 publicado) | lote L16 | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
