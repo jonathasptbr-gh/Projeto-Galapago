@@ -35,7 +35,7 @@ mexe só na linha do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | R7b — etapa 3, flora pela maré alta (em andamento; etapas 1 e 2 publicadas em c45e978 e 09db807) | R7 (opção escolhida) → GL4 (depois do GL2) | outra frente em `água`/hidrografia |
-| Beira e flora | T3b (em andamento; T3 publicado em 760d848 e 31a28a2) | — | outra frente em flora ou na camada da beira |
+| Beira e flora | — (T3b publicado em 851822a; comparação com painéis de copa inteira em 0cc4c31) | — | outra frente em flora ou na camada da beira |
 | Vento | — (V3 e V3b publicados: 67b8383, afb239a, 2c5a3e2, 47544da) | — | outra frente no vento ou na passagem da vegetação |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | lote L16 (em andamento) | — | — (só deixa testes mais baratos) |
