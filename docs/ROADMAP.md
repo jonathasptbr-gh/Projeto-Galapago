@@ -171,7 +171,7 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 | V2c | **Resposta à brisa pela altura** | ajuste do V2b (operador, 2026-12-14): a grama balança demais e por tempo demais — planta curta responde rápido e curto; planta alta balança mais, em pêndulo mais lento; tudo proporcional à altura | V2b |
 | 3 | **F2 — arbustos e chão** | amora, framboesa, mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem, cogumelos por nicho | 2 (camada de fruto) |
 | 4 | ~~**F3 — plantas de água e pântano**~~ | virou a N3 (núcleo) e a R6 (resto) | — |
-| 5 | **Calibração de clima/estações** | números e aparência de temperatura, neve, chuva, vento, noite validados em mobile real ([conceito](conceito/mundo.md)) | — |
+| 5 | **Calibração de clima/estações** | números e aparência de temperatura, neve, chuva, vento, noite validados em mobile real ([conceito](conceito/mundo.md)), já no dia de ~6,4 min do calendário novo (design, 2026-12-14) | — |
 
 ---
 
@@ -185,7 +185,7 @@ de um eixo até a calota; calota infinita e hostil com ilusão de saída; polo a
 | # | item | o que entrega | depende de |
 |---|------|---------------|------------|
 | GL0 | ~~**Decisão**~~ feito (2026-12-14) | ver o conceito | — |
-| GL1 | **Campo de temperatura e escala** | temperatura média por lugar (latitude com desvio, altitude proporcional ao clima), faixa inicial igual à de hoje; **ano de 12 h** com 28 dias por estação (dia de ~6,4 min; calendário, frutos e estações recalibrados); origem flutuante para ~390 bacias; testes de regra e de emenda | GL0 |
+| GL1 | **Campo de temperatura e escala** | temperatura média por lugar (latitude com desvio, altitude proporcional ao clima), faixa inicial igual à de hoje; **ano de 12 h**: 4 meses = 4 estações de 28 dias, cada mês uma lunação (~3 h), semana de 7 dias = quarto de lua; dia de ~6,4 min (`segundos_reais_por_dia` ≈ 386, hoje 1440), noite na proporção de hoje variando com a estação (~2,7–3,7 min); conferir que plano diário do clima, fogo e superfície (taxas por segundo de jogo) não ficam rápidos demais com o dia 3,7× mais curto ([calendário](conceito/biomas.md)); frutos e estações recalibrados; origem flutuante para ~390 bacias; testes de regra e de emenda | GL0 |
 | GL2 | **Clima pelo lugar** | temperatura, chuva e neve pela posição; neve já pronta no trecho que entra na janela; neve permanente na calota | GL1, item 5 |
 | GL3 | **Flora por faixa (completa)** | espécies por faixa (bétula, abeto, líquen, salgueiro-anão…), linha de árvore pela temperatura, tundra com chão próprio | GL1, T2, item 3 |
 | GL4 | **Água fria e gelo** | gelo sazonal e permanente no lago; anda-se por cima e o **gelo fino quebra**; rio menor no frio | GL2 |
@@ -208,16 +208,17 @@ de um eixo até a calota; calota infinita e hostil com ilusão de saída; polo a
 
 ## Fase 3 — Sistemas da Criatura (Núcleo de Jogo)
 
-> **Decisão de design obrigatória antes de iniciar a Fase 3.** Workshop com operador para definir: o que a criatura faz para sobreviver, como se desenvolve, papel do jogador/drone, vida/morte, progressão, empatia, genoma. Ver [conceito/nucleo.md](conceito/nucleo.md) e [estudo](ESTUDO-CONCEITO-NARRATIVO.md#nível-4--criatura-vida-desenvolvimento-treinamento-conceitonucleomd--núcleo-de-jogo-no-roadmap).
+> **Núcleo decidido com o operador (sessão de design, 2026-12-14)** — jogador é a IA do drone; uma criatura por vez; morte permanente com descendência. Ainda abertos: cargas de salvamento (condição e número), condições do par reprodutivo, categorias do relatório noturno além de locomoção, desenho da barra unificada, o que reduz o vínculo, revisão da tabela 5×5 para sobrevivência. Ver [conceito/nucleo.md](conceito/nucleo.md) e [estudo](ESTUDO-CONCEITO-NARRATIVO.md#nível-4--criatura-vida-desenvolvimento-treinamento-conceitonucleomd--núcleo-de-jogo-no-roadmap).
 
 | # | item | o que entrega | depende de |
 |---|------|---------------|------------|
-| 11 | **Sistema de saúde e dano** | vida da criatura, perigos que machucam (predadores, ambiente, fome, sede), feedback visual de ferimento, o que significa derrota (morte permanente? reinício com herança genética?) | 10, **decisão de design** |
-| 12 | **Sistema de adaptação e desenvolvimento da criatura** | crescimento físico (filhote→juvenil→adulto→velho), aprendizado por experiência (associação sinal→ação→recompensa), mudança de comportamento por vivência, necessidades por fase | 11 |
-| 13 | **Sistema de habilidades elementais e combos** | terra, ar, água, fogo como elementos da criatura (não "habilidades de teste"); desbloqueio progressivo, combinações elementais (ver [tabela 5×5](conceito/tabela-elementos-criatura.md)), uso pela criatura em sobrevivência/exploração | 11, 12 |
-| 14 | **Sistema de treinamento/guia (drone→criatura)** | gestos viram "sinais semânticos" (rota, toque, pinça = comandos); criatura associa sinal→ação; afinidade/confiança oculta afeta resposta, autonomia, busca por jogador | 12, 13 |
-| 15 | **Genoma da criatura (DNA)** | genes hereditários: tamanho, cor, metabolismo, temperamento, aptidões; mutação leve por geração; base para registro de DNA no final | 12 |
-| 16 | **Núcleo de jogo integrado** | loop completo: sobrevivência (comer, beber, dormir, fugir), desenvolvimento, treinamento, empatia, ciclo de vida, morte/herança — redesenhado do zero alinhado à narrativa | 11–15 |
+| 11 | **Sistema de saúde e dano** | **barra unificada** sempre visível (vida com estamina, fome, sede e sono entrelaçados) + temperatura e segurança/medo como necessidades; linguagem corporal mostra medo, vontades e personalidade; perigos que machucam (predadores, ambiente, fome, sede); morte permanente com cargas de salvamento ocultas e raras; depois da morte segue o descendente, ou nova bola de pelo | 10 |
+| 12 | **Sistema de adaptação e desenvolvimento da criatura** | fases **bola de pelo (~1 semana, 45 min) → filhote com arquétipo (~1 estação, 3 h) → adulto**, espécie variável; arquétipo pelo filtro do ambiente vivido + relatório noturno com 3 opções por categoria (favorece, não garante); vida total proporcional à real (~120–150 h, velhice rara); necessidades por fase | 11 |
+| 13 | **Sistema de habilidades elementais e combos** | elementos só na **fase adulta**, como build refazível vinda de ações ativas; fonte: comida rara num lugar certo (e caça, para carnívoros); uso em sobrevivência/exploração; antes, revisar a [tabela 5×5](conceito/tabela-elementos-criatura.md) para sobrevivência (sai RPS e ultimate de combate) | 11, 12 |
+| 14 | **Sistema de treinamento/guia (drone→criatura)** | controle vai **do sinal ao direto** conforme o **vínculo** cresce (cuidado das necessidades, sinais coerentes, tempo junto e exploração); gestos viram sinais semânticos e a criatura associa sinal→ação→recompensa; drone observa, sem braço, com camuflagem (constante ou ativada perto de conflito e de outros animais) | 12, 13 |
+| 15 | **Genoma da criatura (DNA)** | **poucos genes legíveis**; o corpo não é herdado — herdam-se personalidade e bônus/tendências; descendente nasce de parceiro da fauna na fase adulta (sem matilha do jogador); base para registro de DNA no final | 12 |
+| 16a | **Cenas de adoção procedurais** | cenas variadas pelo mapa e por bioma (lamaçal com a mãe enterrada, filhote tremendo numa árvore, fuga de predador), que só surgem quando o drone voa devagar observando — o jogador procura o bioma onde quer adotar; pede o drone voando sem criatura, que hoje não existe | 12 |
+| 16 | **Núcleo de jogo integrado** | loop completo: adoção, sobrevivência (comer, beber, dormir, fugir), desenvolvimento, treinamento, vínculo, ciclo de vida, morte/descendência; **relatório noturno** ao pesquisador como ritual de progressão ([núcleo](conceito/nucleo.md)) | 11–15, 16a |
 
 ---
 
@@ -225,9 +226,9 @@ de um eixo até a calota; calota infinita e hostil com ilusão de saída; polo a
 
 | # | item | o que entrega | depende de |
 |---|------|---------------|------------|
-| 17 | **Sistemas do drone: visões de foco e objetivos** | modos de visão (normal, térmica, ecológica, genética), marcação de objetivos (rastrear, analisar, proteger, coletar), HUD contextual para treinamento e pesquisa | 14 |
-| 18 | **Sistema de mensagem interativa com o "pesquisador"** | interface de logs/relatórios, diálogos ramificados, revelação gradual da natureza do pesquisador (IA que falhou em empatia), missões de observação/análise | 16 |
-| 19 | **Ordem narrativa de eventos aleatórios** | sistema de "eventos narrativos procedurais" que guiam o rumo da história: encontro com filhote (adoção), descoberta de anomalia, falha de sistema, revelação da simulação, clímax (corpo robô), final interrompido — com variações por seed | 17, 18 |
+| 17 | **Sistemas do drone: visões de foco e objetivos** | visões só para **leitura do ambiente**, rápidas e pontuais (não para o estado da criatura, que se lê pela linguagem corporal); marcação de objetivos; camuflagem do drone | 14 |
+| 18 | **Sistema de mensagem interativa com o "pesquisador"** | relatório noturno como canal principal; diálogos ramificados; pesquisador **ambíguo (humano ou IA) até o final**; missões de observação/análise | 16 |
+| 19 | **Ordem narrativa de eventos aleatórios** | eventos narrativos procedurais: as cenas de adoção (16a) abrem; descoberta de anomalia, falha de sistema; indícios da simulação **extremamente sutis**, revelada só no final ou pré-final; clímax (corpo robô, DNA) e pesquisa interrompida — com variações por seed ([estudo §10](ESTUDO-CONCEITO-NARRATIVO.md)) | 17, 18 |
 
 ---
 

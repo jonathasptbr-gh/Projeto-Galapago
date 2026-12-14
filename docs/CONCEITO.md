@@ -32,19 +32,13 @@ regra de cada item são decididos quando ele entrar em execução; ver
 [roadmap](ROADMAP.md), [ecossistema](conceito/ecossistema.md) e
 [mundo](conceito/mundo.md).
 
-## Núcleo ainda aberto
+## Núcleo decidido
 
-Quando o mundo estiver maduro, o operador decidirá: o que a criatura faz para
-se manter viva; como percebe e responde ao ambiente; como se desenvolve; qual
-o papel de quem joga; quais são riscos, efeitos de ações e linguagem visual
-desse desenvolvimento. Vida/dano/morte, destruição e terra/ar/combinações
-continuam propostas, **não** regras prontas
-([elementos](conceito/elementos.md), [perguntas do núcleo](conceito/nucleo.md)).
-A hipótese anterior de drone, dois capítulos, clone/cidade e comunicação
-sensorial não se torna cânone por ter existido em estudos passados. Evolução
-por vivência, afinidade, loop diário e adversário provisório foram retirados.
-
-**Pedido de revisão ao operador:** esta premissa está fiel? Antes de definir o
-núcleo, escolher explicitamente perspectiva do jogador, ciclo de sobrevivência,
-forma de desenvolvimento e papel da narrativa; nenhuma dessas escolhas é
-pressuposta neste rascunho.
+O operador decidiu o núcleo em 2026-12-14 (sessão de design): quem joga é a
+IA do drone, que observa e guia uma criatura por vez — do sinal ao controle
+direto conforme o vínculo cresce; a criatura nasce bola de pelo, vira filhote
+com arquétipo e depois adulto; necessidades numa barra unificada; morte
+permanente, com o jogo seguindo pelo descendente. O detalhe e o que ainda
+está aberto moram em [núcleo](conceito/nucleo.md); o calendário em
+[biomas](conceito/biomas.md); a história no
+[estudo, seção 10](ESTUDO-CONCEITO-NARRATIVO.md).
