@@ -41,6 +41,10 @@ export const PADRAO: Cfg = {
   vento_forte: { forca: 0.38, periodo_s: 57.0, duracao_s: 6.0 },
   turbulencia: { forca: 0.09, escala: 2.2, velocidade: 1.7 },
   fonte: { duracao_s: 1.6, raio: 4.0, teto: 8 },
+  // Item 5 (operador, 2026-12-14: vento da tempestade e da ventania fraco
+  // demais): acima de `acima`, o clima SOMA `ganho × (ambiente − acima)` à
+  // força de fundo — a parte que entra no vento forte em ondas (V3).
+  clima_forte: { acima: 1.0, ganho: 1.0 },
 };
 
 /** Bandas de rajada vivas ao mesmo tempo; a mais antiga sai. */
@@ -344,7 +348,7 @@ export class Vento {
       // alcance, e o desvio (seno de ~7 s) fazia chuva/folhas trocarem de lado
       // o tempo todo. O `vetor(p)`/`direcao(p)` continuam com o desvio.
       direcao: this.direcaoAmbiente(),
-      forca: Math.max(0.0, this.forcaLarga()) * Math.max(0.0, this.ambiente),
+      forca: Math.max(0.0, this.forcaLarga()) * Math.max(0.0, this.ambiente) + this.forteDoClima(),
       frente,
       frente_forca: frenteForca,
       frente2,
@@ -404,8 +408,22 @@ export class Vento {
 
   /** Vetor da brisa/vento forte/turbulência em `p` (a base da soma). */
   private baseVetor(p: Vec2): Vec2 {
-    const f = Math.max(0.0, this.forcaLarga() + this.turbulencia(p)) * Math.max(0.0, this.ambiente);
+    const f = Math.max(0.0, this.forcaLarga() + this.turbulencia(p)) * Math.max(0.0, this.ambiente) + this.forteDoClima();
     return mul(this.direcaoBase(p), f);
+  }
+
+  /**
+   * Item 5: o vento forte do CLIMA (tempestade 2,2, ventania 2,0). Só a parte
+   * do `ambiente` acima de `clima_forte.acima` (1 = chuva) soma à força de
+   * fundo; o limpo, o nublado e a chuva (ambiente ≤ 1) não mudam. Antes a
+   * tempestade ficava em ~0,45 de fundo (abaixo da faixa do vento forte,
+   * 0,8) e só os pulsos de 6 s a cada 57 s a levavam ao forte.
+   */
+  forteDoClima(): number {
+    const c = this.secao('clima_forte');
+    const acima = num(c, 'acima', 1.0);
+    const ganho = Math.max(0.0, num(c, 'ganho', 1.0));
+    return ganho * Math.max(0.0, (Number.isFinite(this.ambiente) ? this.ambiente : 1.0) - acima);
   }
 
   /**

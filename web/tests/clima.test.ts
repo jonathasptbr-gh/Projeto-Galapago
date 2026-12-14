@@ -250,6 +250,26 @@ describe('vento do clima no campo', () => {
     tempestade.ambiente = 2;
     const depois = tempestade.uniformizar({ x: 0, y: 0 }).forca;
     expect(antes).toBeGreaterThan(0);
-    expect(depois / antes).toBeCloseTo(2, 6);
+    // Item 5: acima de 1 o clima também SOMA o vento forte (ganho × (2 − 1)).
+    expect(depois - 2 * antes).toBeCloseTo(tempestade.forteDoClima(), 6);
+    expect(tempestade.forteDoClima()).toBeCloseTo(1, 6);
+  });
+
+  it('item 5: tempestade e ventania entram no vento forte; limpo, nublado e chuva não mudam', () => {
+    const v = new Vento();
+    for (let i = 0; i < 120; i++) v.avancar(1 / 60);
+    const fundo = (amb: number): number => {
+      v.ambiente = amb;
+      return v.uniformizar({ x: 0, y: 0 }).forca;
+    };
+    const base = fundo(1);
+    for (const amb of [0.25, 0.5, 0.6, 0.7, 1.0]) {
+      v.ambiente = amb;
+      expect(v.forteDoClima()).toBe(0);
+      expect(fundo(amb)).toBeCloseTo(base * amb, 9);
+    }
+    // Acima da faixa do vento forte (0,8): antes ~0,45 na tempestade.
+    expect(fundo(2.2)).toBeGreaterThan(1.5);
+    expect(fundo(2.0)).toBeGreaterThan(1.3);
   });
 });

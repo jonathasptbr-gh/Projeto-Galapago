@@ -18,7 +18,7 @@
   "nublado": {"nuvens": 0.75, "precipitacao": 0.05, "vento": 0.70, "neblina": 0.10, "temperatura": 0},
   "chuva": {"nuvens": 0.88, "precipitacao": 0.55, "vento": 1.00, "neblina": 0.25, "temperatura": -2},
   "tempestade": {"nuvens": 0.98, "precipitacao": 0.95, "vento": 2.20, "neblina": 0.35, "temperatura": -3},
-  "ventania": {"nuvens": 0.35, "precipitacao": 0.00, "vento": 1.80, "neblina": 0.08, "temperatura": -1},
+  "ventania": {"nuvens": 0.35, "precipitacao": 0.00, "vento": 2.00, "neblina": 0.08, "temperatura": -1},
   "neblina": {"nuvens": 0.55, "precipitacao": 0.05, "vento": 0.25, "neblina": 0.80, "temperatura": -1}
  },
  "pesos": [
