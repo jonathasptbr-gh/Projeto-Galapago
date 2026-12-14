@@ -36,7 +36,7 @@ mexe só na linha do próprio item.
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (R5 publicada) | GL4 (depois do GL2) | outra frente em `água`/hidrografia |
 | Beira e flora | lote L13 (em andamento) | T2 → item 3 | outra frente em flora ou na camada da beira |
-| Chão da beira | — (P1 publicado) | lote L11 | a R5 nas receitas de margem (o P1 não mexe nelas) |
+| Chão da beira | — (P1 publicado) | lote L11 ∥ lote L14 | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | lote L9 (em andamento) | — | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
@@ -53,10 +53,12 @@ passa na frente de qualquer item.
 |---|-----|--------------|------|--------|
 | B22 | na praia de cascalho da beira, o chão entre o cascalho e o gramado fica verde liso, sem grama; completar com grama, e na entrada do cascalho para o campo usar a grama baixa da descida (como o bebedouro), quando fizer sentido (print do operador) | praia de cascalho (R2) | L11 | aberto |
 | B26 | na laje de pedra da R5, a vegetação da beira e a grama continuam nascendo sobre a rocha (o riacho de pedra da semente 42, perto de 214,86, fica cheio de plantas); a laje deve barrar ou rarear beira e grama — só fendas com um pouco de musgo/capim | laje de pedra (R5) | L11 | aberto |
+| B27 | as pegadas do P1 saem muito espaçadas e desconexas das patas do lobo: a marcha é sintética (`MarchaPatas`), não a da animação. Direção (gerência): a marca nasce **onde e quando a pata do modelo toca o chão** — ler os ossos das patas do `Lobo.glb` na apresentação (altura mínima e velocidade ~0) e passar posição/rumo à regra de `sim/pegadas.ts`; a marcha sintética fica só para animal sem esqueleto, com passada calibrada pela velocidade × ciclo do clipe | pegadas (P1) | L14 | aberto |
 | B25 | manchas claras de lados retos na água rasa entre os molhos de junco (semente 42, ~168,218); não é sombra — o L10 provou que somem só ao esconder os cartões da grama/beira | cartão do junco sobre a água | L12 | aguarda o operador conferir no aparelho (sumiu nas capturas depois do L12, 78253a2) |
 
 **Lotes:** **L11** — chão mineral da beira: grama na praia de cascalho e beira/grama barradas na laje; mesma camada da grama.
 **L12** — manchas retas na água entre os juncos (B25); o B23 (hastes espaçadas) já publicou.
+**L14** — pegadas presas às patas da animação; independe do L11 (outro sistema), pode rodar junto.
 
 ---
 
