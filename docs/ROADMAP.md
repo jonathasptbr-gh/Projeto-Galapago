@@ -218,7 +218,9 @@ de um eixo até a calota; calota infinita e hostil com ilusão de saída; polo a
 | MB | ~~**Plano do bioma de montanha**~~ feito ([conceito](conceito/montanha.md)) | o bioma como regra: campo de maciço (cadeias e maciços isolados) que soma até ~36 u, pico de ~50 u, sopé de ~200 u, frio do pico por termo extra pela altura em u com teto (o nível segue saturando em 8), andares pela temperatura, rotas garantidas e anti-poço, água de altitude e cachoeiras; itens M1–M11 [abaixo](#montanha--bioma-completo-proposta-aguarda-o-operador); **10 decisões do operador** no [conceito](conceito/montanha.md#decisões-para-o-operador) | M0, GL1b |
 | GL3a | ~~**Modelos das espécies frias**~~ feito ([guia](guias/flora.md#espécies-frias-na-oficina-gl3a)): abeto estreito e pinheiro de fuste nu na oficina, com cartões e T3 (agulhas num atlas próprio; o do jogo não muda), bétula-anã, salgueiro-anão, musgo, líquen e líquen na rocha; dados do GL3 em `flora_especies.json` (`frias`); asset `flora_frias.json` fora do jogo; a conífera atual fica (lê como abeto largo) | abeto, pinheiro, bétula-anã, salgueiro-anão, musgo, líquen na oficina, já com a folhagem do T3/T3b, sem posicionar (a colocação por faixa é o GL3) | T3b |
 
-### Montanha — bioma completo (proposta; decisões adiadas pelo operador para junto da revisão da neve, 2026-12-14)
+### Montanha — bioma completo (proposta, aguarda o operador)
+
+Decisões adiadas pelo operador (2026-12-14): a montanha também lida com neve e gelo, então as 10 decisões do plano MB vêm junto da revisão da neve (5b).
 
 Plano do MB em [montanha](conceito/montanha.md#proposta-de-roadmap); a
 ordem e os números esperam as [decisões do operador](conceito/montanha.md#decisões-para-o-operador).
