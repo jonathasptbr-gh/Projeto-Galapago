@@ -39,7 +39,7 @@ mexe só na linha do próprio item.
 | Vento | — (V3 e V3b publicados: 67b8383, afb239a, 2c5a3e2, 47544da) | — | outra frente no vento ou na passagem da vegetação |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L16 publicado em 5510ad3 e d3003b9) | — | — (só deixa testes mais baratos) |
-| Revisão (RV) | onda 1: cratera (M-L9) ∥ app ∥ água determinística + M-L5 + Node (em andamento; janela feita: 5765717, 57fcb40, db42b7a; bugs feitos: 98b6b18, 6772b24, 14adba3, 0cf48d0; rio e câmera: M-L1 e D-L4 feitos, d4041f8, a127176, f4c5291) | ondas 2 e 3 | durante a execução, nenhuma outra frente no mesmo sistema |
+| Revisão (RV) | onda 1: app ∥ água determinística + M-L5 + Node (em andamento; janela feita: 5765717, 57fcb40, db42b7a; bugs feitos: 98b6b18, 6772b24, 14adba3, 0cf48d0; cratera feita: 2ca5ee6; rio e câmera: M-L1 e D-L4 feitos, d4041f8, a127176, f4c5291) | ondas 2 e 3 | durante a execução, nenhuma outra frente no mesmo sistema |
 | Estilo de imagem (PX) | estudo visual pixelado × pintura, com FPS e protótipo atrás de `?estilo=` (em andamento) | decisão do operador; se aprovado, entra junto do D-L2 (onda 2) | gancho mínimo no `render.ts`; não mexe nos sistemas da onda 1 |
 
 **Retomada da gerência** (para uma gerência nova ou depois de compactar): as frentes "em andamento" acima são as sessões filhas vivas (ids com `list_sessions` de filhas); relatórios entram **um por vez** ([protocolo](PROTOCOLO-AGENTES.md)); o operador ainda deve a **lista da neve** (5b), que vem junto das **10 decisões da montanha** (plano MB); a **onda 2** da RV abre quando as quatro sessões da onda 1 fecharem, sem nova pergunta (já aprovada).
@@ -72,6 +72,7 @@ quando um bloco fecha — não rodada a rodada.
 
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
+| B32 | cratera em terra aparece cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela, anterior ao M-L9) | cratera, grama | — | a confirmar no aparelho (achado da sessão M-L9) |
 
 **Lotes:** O L12 fechou: o operador conferiu o B25 no aparelho (2026-12-14).
 
@@ -206,11 +207,11 @@ plano antes da execução.
 | onda | sessão | lotes |
 |------|--------|-------|
 | 1 | Rio e câmera | M-L1 e D-L4 feitos (d4041f8, a127176; CI consertado em f4c5291: o hash lê Float32, porque Node 22 e 24 diferem no último bit); M-L5 desfeito (o `aguaEm` com cache frio difere em ~1e-10). Operador, 2026-12-14: corrigir esse determinismo antes, depois o M-L5, e alinhar o Node do gate ao do CI (24) — em sessão própria |
-| 1 | Janela | M-L2, M-L7 e B-L2 feitos (5765717, 57fcb40, db42b7a); M-L9 (cratera com atraso e nuvem de poeira/água) seguiu em sessão própria |
+| 1 | Janela | M-L2, M-L7 e B-L2 feitos (5765717, 57fcb40, db42b7a); M-L9 feito em sessão própria (2ca5ee6: cratera montada em fila, 4 ms por quadro, sob nuvem de poeira ou névoa) |
 | 1 | Bugs | B5, B-L1, B-L4 e B-L8 feitos (98b6b18, 6772b24, 14adba3, 0cf48d0); B18 fica como está (operador, 2026-12-14: cratera de build antigo não é gravada sobre save mais novo, sem aviso) |
 | 1 | App | C-L4 (precache incremental, three em vendor, sem baixar o que a qualidade não usa) e o fim das copas de reserva |
 | 2 | Sombra e GPU | D-L3 (sombra), D-L5 (grama com 1 amostra de sombra), D-L6 a D-L9 (T3 na média, água sem cópia na média, vento por vértice, pós), D-L2 (resolução adaptativa opcional), grama mais barata sem tirar densidade |
-| 2 | Geração | M-L3 (boot pelo worker), M-L6 (fase dados), M-L4 (memória do worker), M-L8 (fogo e copas fora da troca), M-L10 (achado da janela: andando na diagonal, a janela troca em x e z de uma vez pelo caminho síncrono — 7,2 s de quadro com CPU 4× mais lenta, antes do M-L7; medir de novo) |
+| 2 | Geração | M-L3 (boot pelo worker), M-L6 (fase dados; junto, levar ao Worker o plantio da grama, o relevo e a margem do chunk refeito pela cratera, que ainda pesam 40–110 ms num quadro), M-L4 (memória do worker), M-L8 (fogo e copas fora da troca), M-L10 (achado da janela: andando na diagonal, a janela troca em x e z de uma vez pelo caminho síncrono — 7,2 s de quadro com CPU 4× mais lenta, antes do M-L7; medir de novo) |
 | 2 | Estações e flora | B-L5 (virada suave), B-L6 (sombra da copa na baixa) |
 | 3 | Arrumação | C-L1, C-L3 (sorteadores unificados), C-L2, C-L5 (flora binária), C-L6, C-L7, C-L8; B-L7 (longe da origem) junto do GL |
 | 3 | Documentação | D7 → D2 → D8 → D1 → D3 → D4 → D5 → D6 |
