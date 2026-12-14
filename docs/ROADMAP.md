@@ -205,6 +205,7 @@ de um eixo até a calota; calota infinita e hostil com ilusão de saída; polo a
 | GL4 | **Água fria e gelo** | gelo sazonal e permanente no lago; anda-se por cima e o **gelo fino quebra**; rio menor no frio | GL2 |
 | GL5 | **Calota infinita** | deserto de neve com nevascas e sem alimento; avançar parece infinito, voltar tira rápido (faixa repetida além da borda) | GL2, GL4 |
 | GL6 | **Sol pela latitude** (opcional) | dia longo no verão do frio, sol como bússola | GL1 |
+| GL7 | **Faixas quentes** (futuro) | o operador quer biomas quentes e secos (estepe, deserto, savana) além do eixo frio (2026-12-14); pede rever o modelo de globo (hoje só esfria para os dois lados); **tropical em hibernação** — exige mar, e não haverá vida marinha tão cedo | GL1–GL5 |
 
 ---
 
