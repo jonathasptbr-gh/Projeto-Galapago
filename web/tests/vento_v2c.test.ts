@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BRISA_CAUDA, BRISA_DURACAO, BRISA_FOLGA, BRISA_TRANCO, BRISAS_MAX, brisasPerto, soproDaCelula } from '../src/sim/brisas';
-import { leiDaAltura, respostaBrisaEm, respostaDaBrisa, GLSL_RESPOSTA_ALTURA } from '../src/sim/resposta_altura';
+import { BRISA_GANHO_EXPOENTE, leiDaAltura, respostaBrisaEm, respostaDaBrisa, GLSL_RESPOSTA_ALTURA } from '../src/sim/resposta_altura';
 import { GLSL_VENTO_PORTE, PORTES, balancoDaPonta } from '../src/sim/vento_porte';
 import { Vento } from '../src/sim/vento';
 import ventoJson from '../src/data/vento.json';
@@ -118,7 +118,8 @@ describe('V2c — a lei pela altura', () => {
       const l = leiDaAltura(h);
       expect(l.periodo / Math.sqrt(h)).toBeCloseTo(leiDaAltura(0.5).periodo / Math.sqrt(0.5), 6);
       expect(l.tau / h).toBeCloseTo(leiDaAltura(0.5).tau / 0.5, 6);
-      expect(l.amplitude / Math.sqrt(h)).toBeCloseTo(leiDaAltura(0.5).amplitude / Math.sqrt(0.5), 6);
+      const e = BRISA_GANHO_EXPOENTE;
+      expect(l.amplitude / h ** e).toBeCloseTo(leiDaAltura(0.5).amplitude / 0.5 ** e, 6);
     }
     // Força proporcional: o dobro do sopro, o dobro da resposta, em qualquer altura.
     const b1 = new Float32Array(BRISAS_MAX * 4);

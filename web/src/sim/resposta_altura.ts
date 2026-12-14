@@ -10,9 +10,13 @@
  *   0,4 u ~0,6 s, junco de 1,2 u ~1 s, planta de 3 u ~1,6 s;
  * - **amortecimento**: constante de tempo `τ(h) = BRISA_AMORTECE · h` (até
  *   `BRISA_TAU_MAX`) — a grama assenta em ~1,5 s, o alto oscila algumas vezes;
- * - **amplitude** `A(h) = BRISA_GANHO · √h` (entre os limites): o alto
- *   inclina mais em ângulo, não só em distância (a ponta ainda anda
- *   `flexivel × h × total`, `sim/vento_porte`);
+ * - **amplitude** `A(h) = BRISA_GANHO · h^BRISA_GANHO_EXPOENTE` (entre os
+ *   limites): o alto inclina mais em ângulo, não só em distância (a ponta
+ *   ainda anda `flexivel × h × total`, `sim/vento_porte`). V3 (operador,
+ *   2026-12-14: a brisa quase não se via nas plantas pequenas): ganho 0,8 →
+ *   0,93 e expoente ½ → 0,3 — a grama de 0,2–0,4 u ganha ~1,4–1,6×, o junco
+ *   de 1,2 u ~1,1×, a taboa ~1,05× e de ~2 u para cima fica como estava
+ *   (±5%); a forma (período, amortecimento) não mudou;
  * - **deitada** `L(h) = BRISA_DEITA_MAX · h²/(h² + BRISA_DEITA_H²)`: a fração
  *   da resposta que acompanha o envelope do sopro; quase nada na grama, um
  *   tanto no alto.
@@ -36,8 +40,9 @@ export const BRISA_PERIODO: readonly [number, number] = [0.3, 3.5];
 /** Constante de tempo do amortecimento por altura (s/u) e o teto (s). */
 export const BRISA_AMORTECE = 1.2;
 export const BRISA_TAU: readonly [number, number] = [0.15, 3.0];
-/** Amplitude por √altura e os limites. */
-export const BRISA_GANHO = 0.8;
+/** Amplitude por altura^expoente e os limites (V3: era 0,8·√h). */
+export const BRISA_GANHO = 0.93;
+export const BRISA_GANHO_EXPOENTE = 0.3;
 export const BRISA_GANHO_LIM: readonly [number, number] = [0.3, 2.0];
 /** Quanto da resposta acompanha o envelope (deitada), saturando com a altura. */
 export const BRISA_DEITA_MAX = 0.6;
@@ -65,7 +70,7 @@ export function leiDaAltura(altura: number): LeiDaAltura {
   return {
     periodo: clamp(BRISA_PERIODO_REF * Math.sqrt(h), BRISA_PERIODO[0], BRISA_PERIODO[1]),
     tau: clamp(BRISA_AMORTECE * h, BRISA_TAU[0], BRISA_TAU[1]),
-    amplitude: BRISA_GANHO * clamp(Math.sqrt(h), BRISA_GANHO_LIM[0], BRISA_GANHO_LIM[1]),
+    amplitude: BRISA_GANHO * clamp(Math.pow(h, BRISA_GANHO_EXPOENTE), BRISA_GANHO_LIM[0], BRISA_GANHO_LIM[1]),
     deita: (BRISA_DEITA_MAX * h2) / (h2 + BRISA_DEITA_H * BRISA_DEITA_H),
   };
 }
@@ -153,6 +158,6 @@ export const GLSL_RESPOSTA_ALTURA = `float brisaResposta(vec2 p, float altura) {
       soma += b.z * q * q * (rDeita * e * e + (1.0 - rDeita) * k);
     }
   }
-  return ${f4(BRISA_GANHO)} * clamp(sqrt(rH), ${f4(BRISA_GANHO_LIM[0])}, ${f4(BRISA_GANHO_LIM[1])}) * soma;
+  return ${f4(BRISA_GANHO)} * clamp(pow(rH, ${f4(BRISA_GANHO_EXPOENTE)}), ${f4(BRISA_GANHO_LIM[0])}, ${f4(BRISA_GANHO_LIM[1])}) * soma;
 }
 `;

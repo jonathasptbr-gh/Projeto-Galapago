@@ -64,7 +64,10 @@ As bandas de rajada nascem atrás do animal (`Vento.centro`) e atravessam a
 grama, as mesmas que empurram as árvores, a cada 20–34 s; entre elas só
 brisas espaçadas no tempo e no espaço passam pela vegetação
 ([V2](agua.md#brisa-visível-e-rajada-na-grama-v2),
-[V2b](agua.md#brisas-espaçadas-e-rajada-rara-v2b)).
+[V2b](agua.md#brisas-espaçadas-e-rajada-rara-v2b)); no
+[V3](agua.md#brisa-mais-forte-e-grama-baixa-abrindo-como-a-alta-v3) a brisa
+ficou um pouco mais forte nas plantas pequenas e a grama baixa passou a abrir
+na passagem como a alta.
 As copas e os troncos seguem o vento rígido de antes.
 
 [`fogo.ts`](../../web/src/sim/fogo.ts) propaga por combustível, umidade e

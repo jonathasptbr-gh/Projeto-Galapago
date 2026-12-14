@@ -2399,7 +2399,8 @@ números).
   a da beira dobra menos graus. A grama de `GRAMA_ALTA` 0,45–0,7 u para cima
   (altura no mundo) deixa de pentear e passa a abrir e voltar com a
   passagem; entre as duas, mistura. O canal A do splat e a regra da neve não
-  mudam.
+  mudam. Desde o [V3](#brisa-mais-forte-e-grama-baixa-abrindo-como-a-alta-v3)
+  a baixa também abre na passagem, e a pegada só segura o caminho aberto.
 
 Custo: nenhuma instância, amostra de splat nem draw call a mais; por vértice,
 o vento troca algumas contas por outras e a passagem é um teste de distância
@@ -2512,8 +2513,9 @@ tabela por espécie — [resposta_altura](../../web/src/sim/resposta_altura.ts):
   ~0,57 s, junco de 1,2 u ~1 s, planta de 3 u ~1,6 s.
 - **Amortecimento**: constante de tempo `τ = 1,2·h` s (entre 0,15 e 3 s): a
   grama cala depressa, a alta oscila algumas vezes.
-- **Amplitude** `A = 0,8·√h` (entre 0,3 e 2 × 0,8): a alta inclina mais
-  também em ângulo; a ponta ainda anda `flexivel × h × total`
+- **Amplitude** `A = 0,8·√h` (entre 0,3 e 2 × 0,8; no
+  [V3](#brisa-mais-forte-e-grama-baixa-abrindo-como-a-alta-v3), `0,93·h^0,3`):
+  a alta inclina mais também em ângulo; a ponta ainda anda `flexivel × h × total`
   ([vento_porte](../../web/src/sim/vento_porte.ts)), com o teto do porte.
 - **Deitada** `L = 0,6·h²/(h² + 1,5²)`: a parte da resposta que acompanha o
   envelope do sopro — quase nada na grama (4% a 0,4 u), um terço no junco
@@ -2579,6 +2581,57 @@ lê é a regra, também na cauda; grama, cartão, flor, beira e flora passam a
 altura). `vento_v2.test.ts`, `vento_passagem_v1.test.ts` e
 `flora_vento_l13.test.ts` medem a brisa no pico da resposta pela altura
 (`picoDaResposta`).
+
+### Brisa mais forte e grama baixa abrindo como a alta (V3)
+
+Pedido do operador (2026-12-14): a brisa era quase imperceptível nas plantas
+pequenas, e a grama baixa comum abria na passagem por outro sistema, "muito
+travado".
+
+- **Brisa** ([resposta_altura](../../web/src/sim/resposta_altura.ts)): a
+  amplitude da lei da altura passou de `0,8·√h` para `0,93·h^0,3`
+  (`BRISA_GANHO`, `BRISA_GANHO_EXPOENTE`). A grama de 0,2–0,4 u ganha
+  ~1,4–1,6× (o capim de 0,4 u anda ~2,5 px no tranco, era ~1,8), o junco de
+  1,2 u ~1,1×, a taboa ~1,05×, e de ~2 u para cima fica como estava (±5%).
+  Período, amortecimento e a parte deitada não mudaram: a grama continua
+  rápida e curta, o alto pendular e lento.
+- **Grama baixa na passagem** ([trilha_baixa](../../web/src/sim/trilha_baixa.ts)):
+  a pegada `A` do splat não gira mais a lâmina inteira pela base a cada
+  carimbo da pata. A cerda e o cartão do campo usam a mesma passagem da alta
+  (`passagemEm`, dobra por contato no vértice, mola que abre na hora e dá um
+  balanço curto), abrindo a ponta até `aberturaBaixa(h)` — o deslocamento que
+  a trilha penteada já dava (`h·sin(min(0,6, asin(0,22/h)))`, proporcional à
+  altura). Quando a mola solta (1,6 s), quem segura o caminho é a pegada, só
+  no que a mola deixou: `empurrão = passa·abre + fora·ponta(A)·(1 − |passa|)`.
+  A ponta é a de antes (mesma rampa `ABRE_TRILHA`, mesma meia-vida da
+  pegada), então o caminho fica aberto o **mesmo tempo**: medido com a
+  superfície e a passagem de verdade (1×), metade aberto ~4–13 s e fechado
+  (10%) em ~11–22 s depois da passada, igual antes e depois. A lâmina mantém
+  o comprimento (a ponta desce `cos(asin(d/h))`) e a luz da grama penteada
+  continua desenhando a trilha (o ângulo sai do deslocamento). A grama alta
+  (`GRAMA_ALTA`) não mudou.
+
+Custo: na cerda e no cartão, a passagem passou a ser consultada em toda
+grama (fora da caixa das amostras é um teste de distância) e as contas da
+abertura só rodam onde há pegada ou passagem; saiu o giro (`cos`/`sin`)
+de toda cerda. Medido no Chromium por software (SwiftShader), 600 mil
+vértices com o trecho da cerda, mediana de 41 rodadas intercaladas: caso
+comum (animal num ponto, trilha numa faixa) 222,2 → 226,6 ms, no ruído; pior
+caso artificial (a caixa da passada cobrindo todo o campo) 232 → 307 ms —
+no jogo a caixa tem ~4 u de raio. Nenhuma amostra de textura, instância nem
+draw call a mais.
+
+Conferir no celular: andar devagar pelo campo de grama baixa — a grama abre
+à frente do corpo, antes da pata, com um balancinho, e o caminho fica
+aberto atrás por uns 10–20 s, voltando aos poucos, como antes. Parado no
+capim, a brisa que passa já se vê na grama baixa (um tremido curto).
+
+Testes: `vento_v3.test.ts` (o ganho da brisa por altura e a forma do V2c
+intacta; o tempo aberto igual em quatro passadas — velocidades de passo,
+trote e corrida, rumos e alturas — nos limiares de 10, 25 e 50%, e depois
+da mola a ponta é exatamente a de antes; abre antes do carimbo e sem o
+tranco dele; a abertura na proporção da baixa; o GLSL é o da regra);
+`vegetacao.test.ts` confere que a cerda e o cartão chamam `empurraBaixo`.
 ## Hastes espaçadas no cartão do junco (lote L12: B23)
 
 Pedido do operador (2026-12-14, depois do L7): com o traço grosso da R6b, as

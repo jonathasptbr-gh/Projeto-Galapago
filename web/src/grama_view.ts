@@ -7,6 +7,7 @@ import { BEIRA_COLUNAS, texturaBeira, texturaCartaoPintada } from './grama_textu
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { PAR_ALTURA, PAR_DESLOCA } from './sim/mapa/beira_plantas';
 import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS } from './sim/passagem';
+import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, GRAMA_ALTA } from './sim/trilha_baixa';
 import { BRISAS_MAX, GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX } from './sim/vento_porte';
 import { ALTURA, LARGURA } from './sim/natureza';
 import {
@@ -172,8 +173,12 @@ const PASSO_FORA = 0.35;
  * caminho e as do miolo para o lado que o plantio sorteou: a trilha é o
  * desenho da grama penteada (e a luz nela, `BRILHO_TRILHA`), e o chão
  * continua coberto.
+ *
+ * V3 (operador, 2026-12-14): o giro da lâmina pela pegada era "travado"; a
+ * grama baixa agora abre como a alta (a passagem do V1) e a pegada só segura
+ * o caminho aberto o mesmo tempo — `sim/trilha_baixa` (de onde vêm
+ * `DOBRA_TRILHA`, `ABRE_TRILHA`, `DESLOCA_TRILHA` e `GRAMA_ALTA`).
  */
-const DOBRA_TRILHA = 0.6;
 /**
  * Quanto a normal acompanha a inclinação da trilha (× o ângulo da ponta, ver
  * `NORMAL_PENTEADA`): 0,8 com a dobra máxima deita a normal ~26°. Calibrado
@@ -182,29 +187,20 @@ const DOBRA_TRILHA = 0.6;
 const BRILHO_TRILHA = 0.8;
 /**
  * A7b (operador, 2026-12-12): a trilha da criatura na grama bem mais forte. A
- * pegada `A` do splat inclina a cerda por esta rampa — uma passada (A ≈ 0,2–0,4)
- * já penteia a trilha inteira (a inclinação é suave, ver `DOBRA_TRILHA`). Só
- * desenho: o splat, a pisada e a regra da neve não mudam.
+ * pegada `A` do splat abre a grama baixa por esta rampa (`ABRE_TRILHA`) — uma
+ * passada (A ≈ 0,2–0,4) já segura a trilha inteira. Só desenho: o splat, a
+ * pisada e a regra da neve não mudam.
  */
-const ABRE_TRILHA = [0.02, 0.22] as const;
 const ABRE_GLSL = `smoothstep(${ABRE_TRILHA[0].toFixed(2)}, ${ABRE_TRILHA[1].toFixed(2)}, `;
 
 /**
- * B16 (lote L8, 2026-12-14): o quanto a ponta da grama penteada anda de lado,
- * em unidade de MUNDO. A dobra era só o ângulo `DOBRA_TRILHA` (~34°): na
- * grama ×2,2 da beira a ponta andava ~0,5 u e a trilha lia como passagem de
- * elefante. Agora o ângulo da ponta é o menor entre a dobra e o que leva a
- * ponta a esta distância (`asin(DESLOCA_TRILHA / altura)`): a grama baixa
- * (≤ ~0,4 u) dobra como antes, a alta dobra menos graus.
+ * B16 (lote L8, 2026-12-14): `DESLOCA_TRILHA` é o teto do quanto a ponta da
+ * grama baixa anda de lado na trilha, em unidade de MUNDO, e `GRAMA_ALTA` a
+ * altura (u) em que a grama vira "alta" (só abre na passagem e volta, sem a
+ * pegada segurar). O campo vai até ~0,42 u; o capim da beira (CB2) passa de
+ * 0,9 u rente à água. Os dois moram em `sim/trilha_baixa`.
  */
-export const DESLOCA_TRILHA = 0.22;
-/**
- * B16: altura da planta no mundo (u) em que a grama vira "alta" (de, até).
- * A alta não fica penteada: ela ABRE na passagem e volta (`sim/passagem`); o
- * trilho penteado (canal A do splat) fica para a baixa. O campo vai até
- * ~0,42 u; o capim da beira (CB2) passa de 0,9 u rente à água.
- */
-export const GRAMA_ALTA: readonly [number, number] = [0.45, 0.7];
+export { DESLOCA_TRILHA, GRAMA_ALTA };
 /**
  * V1/B16: quanto a ponta abre (u de mundo) quando o animal passa, por porte.
  * O arbusto é firme; o junco, o mais alto, abre mais.
@@ -220,16 +216,10 @@ const f3 = (n: number): string => n.toFixed(3);
  * de um deslocamento de MUNDO para o espaço local da instância (matriz de
  * rotação × escala: colunas ortogonais).
  */
-const GLSL_COMUM = `${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}
+const GLSL_COMUM = `${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${GLSL_TRILHA_BAIXA}
 vec2 paraLocalXZ(mat3 r, vec2 w) {
   vec3 m = vec3(w.x, 0.0, w.y);
   return vec2(dot(r[0], m) / max(dot(r[0], r[0]), 1e-6), dot(r[2], m) / max(dot(r[2], r[2]), 1e-6));
-}
-float pontaLimitada(float ang, float h) {
-  return min(ang, asin(min(1.0, ${DESLOCA_TRILHA.toFixed(3)} / max(h, 1e-3))));
-}
-float gramaAlta(float h) {
-  return smoothstep(${GRAMA_ALTA[0].toFixed(3)}, ${GRAMA_ALTA[1].toFixed(3)}, h);
 }
 `;
 
@@ -717,18 +707,16 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       vUmido = cartaoSp.g;
       float cartaoPegada = ${ABRE_GLSL}cartaoSp.a);
 
-      // Neve encurta. A pegada INCLINA o cartão (o tapete baixo) como a cerda,
-      // sem encolher nem estreitar: o chão não aparece (a A7c amassava até 15%
-      // da altura e 60% da largura e abria um corredor de terra). O gradiente
-      // de A (duas amostras a mais) só é lido onde há pegada — fora da trilha,
-      // que é quase todo o carpete, continua UMA amostra por vértice.
+      // Neve encurta, sem estreitar: o chão não aparece (a A7c amassava até
+      // 15% da altura e 60% da largura e abria um corredor de terra). O
+      // gradiente de A (duas amostras a mais) só é lido onde há pegada — fora
+      // da trilha, que é quase todo o carpete, continua UMA amostra por vértice.
       transformed.y *= 1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve);
-      // B16: a altura da planta no mundo decide se ela é "alta" (abre na
-      // passagem, sem trilho) e limita a dobra da trilha em distância.
+      // B16: a altura da planta no mundo decide se ela é "alta" (só abre na
+      // passagem) ou baixa (abre na passagem e a pegada segura o caminho).
       float cartaoH = length(cartaoRot[1]) * uGramaAltura;
       float cartaoAlta = gramaAlta(cartaoH);
-      vec3 cartaoForaW = vec3(0.0);
-      float cartaoPonta = 0.0;
+      vec2 cartaoFora = vec2(1.0, 0.0);
       if (cartaoPegada > 0.0 && cartaoAlta < 1.0) {
         vec2 cartaoD = vec2(${PASSO_FORA.toFixed(2)}) / max(uChaoTam, vec2(0.001));
         float cartaoAx = texture2D(tSplat, cartaoUv - vec2(cartaoD.x, 0.0)).a;
@@ -736,28 +724,29 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
         vec3 cartaoForaMundo = vec3(cartaoAx - cartaoSp.a, 0.0, cartaoAz - cartaoSp.a);
         vec3 cartaoForaLocal = vec3(dot(cartaoRot[0], cartaoForaMundo), dot(cartaoRot[1], cartaoForaMundo), dot(cartaoRot[2], cartaoForaMundo));
         vec2 cartaoForaXZ = normalize(cartaoForaLocal.xz + vec2(0.03, 0.0));
-        float cartaoEscalaY = length(cartaoRot[1]) / max(length(cartaoRot[0]), 1e-4);
-        cartaoPonta = pontaLimitada(uGramaAbre * ${DOBRA_TRILHA.toFixed(2)} * cartaoPegada, cartaoH) * (1.0 - cartaoAlta);
-        float cartaoDobra = cartaoPonta * (0.55 + 0.45 * uv.y);
-        float cartaoAlt = transformed.y;
-        transformed.y = cartaoAlt * cos(cartaoDobra);
-        transformed.xz += cartaoForaXZ * (cartaoAlt * sin(cartaoDobra) * cartaoEscalaY);
-        cartaoForaW = normalize(cartaoRot * vec3(cartaoForaXZ.x, 0.0, cartaoForaXZ.y));
+        cartaoFora = normalize((cartaoRot * vec3(cartaoForaXZ.x, 0.0, cartaoForaXZ.y)).xz + vec2(1e-5, 0.0));
       }
 
-      // V1: vento por porte (a direção e a força das árvores; a brisa já
-      // balança, a rajada corre em cristas) e a passagem do animal na grama
-      // alta, por vértice. Em unidade de MUNDO, levados ao local; o topo
-      // verga mais.
+      // V1: vento por porte (a direção e a força das árvores) e a passagem do
+      // animal por vértice — V3: na baixa também (sim/trilha_baixa), com a
+      // pegada segurando o caminho no que a mola deixa. Em unidade de MUNDO,
+      // levados ao local; o topo verga mais e desce o que a inclinação pede.
       float cartaoVento = clamp(uCartaoVento * cartaoH * ventoPorte(cartaoMundo.xz, cartaoBase.x * 0.45 + cartaoBase.z * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(cartaoH, 0.05)), cartaoH), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
       vec2 cartaoEmpurra = uVentoDir * cartaoVento;
-      if (cartaoAlta > 0.0) {
-        vec3 cartaoRepouso = (modelMatrix * vec4(cartaoBase + cartaoRot * transformed, 1.0)).xyz;
-        vec2 cartaoPassa = passagemEm(cartaoRepouso.xz);
-        cartaoEmpurra += cartaoPassa * (${f3(ABRE_PASSAGEM.capim)} * cartaoAlta);
-        transformed.y *= 1.0 - 0.3 * cartaoAlta * length(cartaoPassa) * uv.y;
+      vec3 cartaoRepouso = (modelMatrix * vec4(cartaoBase + cartaoRot * transformed, 1.0)).xyz;
+      vec2 cartaoPassa = passagemEm(cartaoRepouso.xz);
+      // Só onde há pegada ou passagem (quase todo o carpete pula as contas).
+      vec2 cartaoBaixo = vec2(0.0);
+      float cartaoPonta = 0.0;
+      if (cartaoPegada > 0.0 || dot(cartaoPassa, cartaoPassa) > 0.0) {
+        cartaoBaixo = empurraBaixo(cartaoPassa, cartaoFora, cartaoPegada, cartaoH, uGramaAbre) * (1.0 - cartaoAlta);
+        cartaoEmpurra += cartaoPassa * (${f3(ABRE_PASSAGEM.capim)} * cartaoAlta) + cartaoBaixo;
+        float cartaoDB = min(0.95, length(cartaoBaixo) / max(cartaoH, 1e-3));
+        cartaoPonta = asin(cartaoDB);
+        transformed.y *= 1.0 - (0.3 * cartaoAlta * length(cartaoPassa) + 1.0 - sqrt(1.0 - cartaoDB * cartaoDB)) * uv.y;
       }
       transformed.xz += paraLocalXZ(cartaoRot, cartaoEmpurra) * (uv.y * uv.y);
+      vec3 cartaoForaW = vec3(cartaoBaixo.x, 0.0, cartaoBaixo.y) / max(length(cartaoBaixo), 1e-4);
       ${NORMAL_CIMA_VERTICE}
       ${NORMAL_PENTEADA('cartaoForaW', 'cartaoPonta')}`;
 
@@ -876,41 +865,37 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       vec3 foraLocal = vec3(dot(gramaRot[0], foraMundo), dot(gramaRot[1], foraMundo), dot(gramaRot[2], foraMundo));
       vec2 foraXZ = normalize(foraLocal.xz + vec2(0.03, 0.0));
 
-      // Neve encurta. A pegada INCLINA a cerda de leve — dobra pela base para
-      // fora do caminho, com o comprimento mantido (a ponta dobra mais), sem
-      // mover a base: a grama fica no caminho, penteada, e cobre o chão. Ela
-      // volta quando a pegada solta acaba (meia-vida curta fora da neve,
-      // sim/superficie.ts).
-      // A instância escala a altura (0,18–0,52 u) e não a largura (~1): um
-      // passo em y local vale \`gramaEscalaY\` passos em xz local. Sem essa
-      // conta a dobra "de comprimento mantido" da A7c esticava a lâmina 2–5×.
+      // Neve encurta. V3 (operador, 2026-12-14): a pegada não gira mais a
+      // lâmina pela base (era "travado"); a grama baixa abre como a alta, na
+      // passagem do animal (sim/passagem), e a pegada segura o caminho aberto
+      // o mesmo tempo de antes (sim/trilha_baixa): a ponta anda o mesmo que
+      // a dobra antiga e desce o que a inclinação pede (comprimento mantido).
       transformed.y *= 1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve);
-      float gramaEscalaY = length(gramaRot[1]) / max(length(gramaRot[0]), 1e-4);
-      // B16: na grama alta a ponta anda no máximo DESLOCA_TRILHA u de lado, e
-      // a alta de vez (GRAMA_ALTA) não penteia: abre na passagem, abaixo.
+      // B16: na grama alta a passagem abre e volta sem a pegada segurar.
       float gramaH = length(gramaRot[1]) * uGramaAltura;
       float gramaAltaK = gramaAlta(gramaH);
-      float gramaPonta = pontaLimitada(uGramaAbre * ${DOBRA_TRILHA.toFixed(2)} * gramaA, gramaH) * (1.0 - gramaAltaK);
-      float gramaDobra = gramaPonta * (0.55 + 0.45 * uv.y);
-      float gramaAlt = transformed.y;
-      transformed.y = gramaAlt * cos(gramaDobra);
-      transformed.xz += foraXZ * (gramaAlt * sin(gramaDobra) * gramaEscalaY);
+      vec2 gramaForaW2 = normalize((gramaRot * vec3(foraXZ.x, 0.0, foraXZ.y)).xz + vec2(1e-5, 0.0));
 
-      // V1: vento por porte (mesma direção e força das árvores; a brisa já
-      // balança, a rajada corre em cristas; a planta alta anda mais e mais
-      // devagar) e, na grama alta, a passagem do animal no próprio vértice.
+      // V1: vento por porte (mesma direção e força das árvores; a planta alta
+      // anda mais e mais devagar) e a passagem do animal no próprio vértice.
       // Em unidade de MUNDO, levados ao local; só a ponta anda.
       float gramaVento = clamp(uVentoAmp * gramaH * ventoPorte(gramaMundo.xz, gramaBase.x * 0.45 + gramaBase.z * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(gramaH, 0.05)), gramaH), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
       vec2 gramaEmpurra = uVentoDir * gramaVento;
-      if (gramaAltaK > 0.0) {
-        vec3 gramaRepouso = (modelMatrix * vec4(gramaBase + gramaRot * transformed, 1.0)).xyz;
-        vec2 gramaPassa = passagemEm(gramaRepouso.xz);
-        gramaEmpurra += gramaPassa * (${f3(ABRE_PASSAGEM.capim)} * gramaAltaK);
-        transformed.y *= 1.0 - 0.3 * gramaAltaK * length(gramaPassa) * uv.y;
+      vec3 gramaRepouso = (modelMatrix * vec4(gramaBase + gramaRot * transformed, 1.0)).xyz;
+      vec2 gramaPassa = passagemEm(gramaRepouso.xz);
+      // Só onde há pegada ou passagem (quase todo o campo pula as contas).
+      vec2 gramaBaixo = vec2(0.0);
+      float gramaPonta = 0.0;
+      if (gramaA > 0.0 || dot(gramaPassa, gramaPassa) > 0.0) {
+        gramaBaixo = empurraBaixo(gramaPassa, gramaForaW2, gramaA, gramaH, uGramaAbre) * (1.0 - gramaAltaK);
+        gramaEmpurra += gramaPassa * (${f3(ABRE_PASSAGEM.capim)} * gramaAltaK) + gramaBaixo;
+        float gramaDB = min(0.95, length(gramaBaixo) / max(gramaH, 1e-3));
+        gramaPonta = asin(gramaDB);
+        transformed.y *= 1.0 - (0.3 * gramaAltaK * length(gramaPassa) + 1.0 - sqrt(1.0 - gramaDB * gramaDB)) * uv.y;
       }
       transformed.xz += paraLocalXZ(gramaRot, gramaEmpurra) * pow(uv.y, 1.5);
       ${NORMAL_CIMA_VERTICE}
-      vec3 gramaForaW = normalize(gramaRot * vec3(foraXZ.x, 0.0, foraXZ.y));
+      vec3 gramaForaW = vec3(gramaBaixo.x, 0.0, gramaBaixo.y) / max(length(gramaBaixo), 1e-4);
       ${NORMAL_PENTEADA('gramaForaW', 'gramaPonta')}`;
 
 const GRAMA_FRAGMENTO_DECL = `uniform sampler2D tDetalhe;

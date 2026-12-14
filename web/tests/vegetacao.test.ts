@@ -1218,30 +1218,23 @@ describe('vegetação — reserva e robustez', () => {
     // A7b: a trilha abre a cerda e o cartão por uma rampa curta da pegada.
     expect(shCartao.vertexShader).toContain('float cartaoPegada = smoothstep(0.02, 0.22, cartaoSp.a)');
     expect(shCerda.vertexShader).toContain('float gramaA = smoothstep(0.02, 0.22, gramaSp.a)');
-    // A pegada INCLINA a cerda e o cartão de leve (0,6 rad na ponta, dobra pela
-    // base) e a normal acompanha (a luz da grama penteada desenha a trilha). O
-    // deslocamento lateral leva a razão altura/largura da instância, senão a
-    // lâmina esticava 2–5× (A7c). Sem afastar a base nem amassar o cartão: o
-    // chão não aparece (operador, 2026-12-13).
-    // B16: a ponta limitada em distância de mundo e a grama alta sem pentear.
+    // V3: a pegada não gira mais a lâmina pela base — a grama baixa abre na
+    // passagem como a alta e a pegada segura o caminho (sim/trilha_baixa); a
+    // ponta desce o que a inclinação pede e a normal acompanha (a luz da
+    // grama penteada desenha a trilha). Sem afastar a base nem amassar o
+    // cartão: o chão não aparece (operador, 2026-12-13).
     expect(shCerda.vertexShader).toContain(
-      'float gramaPonta = pontaLimitada(uGramaAbre * 0.60 * gramaA, gramaH) * (1.0 - gramaAltaK);'
+      'gramaBaixo = empurraBaixo(gramaPassa, gramaForaW2, gramaA, gramaH, uGramaAbre) * (1.0 - gramaAltaK);'
     );
-    expect(shCerda.vertexShader).toContain('float gramaDobra = gramaPonta * (0.55 + 0.45 * uv.y);');
-    expect(shCerda.vertexShader).toContain('transformed.y = gramaAlt * cos(gramaDobra);');
-    expect(shCerda.vertexShader).toContain(
-      'float gramaEscalaY = length(gramaRot[1]) / max(length(gramaRot[0]), 1e-4);'
-    );
-    expect(shCerda.vertexShader).toContain('foraXZ * (gramaAlt * sin(gramaDobra) * gramaEscalaY)');
+    expect(shCerda.vertexShader).toContain('gramaPonta = asin(gramaDB);');
+    expect(shCerda.vertexShader).not.toContain('gramaDobra');
     expect(shCerda.vertexShader).toContain('* (0.80 * gramaPonta));');
     expect(shCerda.vertexShader).not.toContain('* gramaA);');
     expect(shCerda.vertexShader).not.toContain('0.95 * gramaA');
     expect(shCartao.vertexShader).toContain(
-      'cartaoPonta = pontaLimitada(uGramaAbre * 0.60 * cartaoPegada, cartaoH) * (1.0 - cartaoAlta);'
+      'cartaoBaixo = empurraBaixo(cartaoPassa, cartaoFora, cartaoPegada, cartaoH, uGramaAbre) * (1.0 - cartaoAlta);'
     );
-    expect(shCartao.vertexShader).toContain(
-      'cartaoForaXZ * (cartaoAlt * sin(cartaoDobra) * cartaoEscalaY)'
-    );
+    expect(shCartao.vertexShader).not.toContain('cartaoDobra');
     expect(shCartao.vertexShader).toContain('* (0.80 * cartaoPonta));');
     expect(shCartao.vertexShader).not.toContain('transformed.y *= 1.0 - uGramaAbre');
     expect(shCartao.vertexShader).not.toContain('transformed.xz *= 1.0 - 0.4 * cartaoPegada;');
