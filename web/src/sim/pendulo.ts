@@ -4,8 +4,8 @@
  * As cortinas de raminhos do salgueiro pendem do arco do galho e balançam
  * como pêndulo, mais soltas que a copa comum (que anda como peça única,
  * `world.makeLeafMaterial`). A conta usa o vento por porte do V1
- * (`sim/vento_porte.totalDoVento`: brisa, a rajada que passa pela árvore —
- * as bandas do V2, as mesmas da grama —, vento forte e tremor) com o
+ * (`sim/vento_porte.totalDoVento`: o sopro de brisa e a rajada que passam
+ * pela árvore — os mesmos da grama, V2/V2b —, vento forte e tremor) com o
  * porte da cortina: a ponta de uma cortina de comprimento `ℓ` anda
  * `flexivel · ℓ · total` (até `teto`), com o ritmo do pêndulo
  * (`ritmo / √ℓ`: cortina longa é mais lenta). Cada ponto da cortina gira em
@@ -30,10 +30,11 @@ export function balancoDaCortina(
   ao: number,
   fase: number,
   rajada = 0,
+  brisa = 0,
 ): { x: number; y: number } {
   if (!(queda > 0)) return { x: 0, y: 0 };
   const l = Math.max(comprimento, 0.1);
-  const total = totalDoVento(forca, tempo, ao, fase, PORTE_CORTINA.ritmo / Math.sqrt(l), rajada);
+  const total = totalDoVento(forca, tempo, ao, fase, PORTE_CORTINA.ritmo / Math.sqrt(l), rajada, brisa);
   const ponta = Math.max(-PORTE_CORTINA.teto, Math.min(PORTE_CORTINA.teto, PORTE_CORTINA.flexivel * l * total));
   const x = (ponta * Math.min(queda, l)) / l;
   return { x, y: (x * x) / (2 * Math.max(queda, 0.05)) };
@@ -43,8 +44,8 @@ const f3 = (n: number): string => n.toFixed(3);
 
 /**
  * Declarações do topo do vertex shader (uniformes do vento por porte, a função
- * dele com as bandas de rajada do V2 — a mesma faixa que deita a grama — e o
- * atributo).
+ * dele com os sopros de brisa e as bandas de rajada do V2/V2b — os mesmos
+ * que deitam a grama — e o atributo).
  */
 export const GLSL_PENDULO_TOPO = `uniform float uVentoTime;
 uniform vec2 uVentoDir;

@@ -131,7 +131,8 @@ describe('T2b — salgueiro cheio e cortinas em pêndulo', () => {
       for (const l of [1.5, 3, 4.5]) {
         let max = 0, min = Infinity;
         for (let t = 0; t < 20; t += 0.1) {
-          const b = balancoDaCortina(l, l, forca, t, 7, 1.3);
+          // Dentro de um sopro de brisa (V2b: fora dele tudo fica quase parado).
+          const b = balancoDaCortina(l, l, forca, t, 7, 1.3, 0, 1);
           max = Math.max(max, Math.abs(b.x));
           min = Math.min(min, b.x);
           expect(Math.abs(b.x)).toBeLessThanOrEqual(PORTE_CORTINA.teto + 1e-9);

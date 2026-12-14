@@ -289,9 +289,10 @@ e janelas) e o da oficina (`node --test tools/flora/flora.test.mjs`).
   (`copaSalgueiro`: a copa comum mais o pêndulo; o salgueiro já era um
   grupo próprio, então nenhuma chamada de desenho a mais). A ponta anda
   `PORTE_CORTINA.flexivel` × o comprimento × o vento por porte do V1/V2
-  (brisa, a **rajada no ponto** — as mesmas bandas que deitam a grama —,
-  vento forte e tremor), até o teto, com ritmo de pêndulo (÷ √comprimento),
-  e cada ponto anda em proporção à queda e sobe no arco. Na brisa a
+  (o **sopro de brisa** e a **rajada no ponto** — os mesmos que deitam a
+  grama, V2b —, vento forte e tremor; fora de um sopro a cortina fica quase
+  parada, como a grama), até o teto, com ritmo de pêndulo (÷ √comprimento),
+  e cada ponto anda em proporção à queda e sobe no arco. Num sopro a
   cortina anda várias vezes o tremor da copa.
 - **Custo** (plano da flora da janela inteira, perfil F1, copas de cartões;
   outra medida que a do T2, que contava por chunk): 42/96,144 1 772 651 →

@@ -458,6 +458,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
         salgueiro.vertexShader.indexOf('transformed.xz += dirCopa * pendX;'),
       );
       expect(salgueiro.uniforms.uVentoForca).toBe(wind.force);
+      for (const u of ['uRajadas', 'uBrisas', 'uVentoBase']) expect(salgueiro.uniforms[u], u).toBeDefined();
       expect(copa.vertexShader).not.toContain('aPendulo');
       const sombra = { uniforms: {}, vertexShader: THREE.ShaderLib.depth.vertexShader, fragmentShader: THREE.ShaderLib.depth.fragmentShader };
       sistema.materiais.sombraArvore.onBeforeCompile(sombra as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
