@@ -25,6 +25,17 @@
   zonas sazonais e memória ecológica são propostas de
   [ecossistema](ecossistema.md), não atributos do mapa atual.
 
+## Biomas com lógica de globo — estudo, 2026-12-14
+
+Pedido do operador: faixas de clima em padrão, como num globo, em que um eixo
+leva do início ameno até a neve permanente e o outro varia os biomas do mesmo
+clima. Veredito: **viável e barato na geração**, e **combina** se só esfriar a
+partir do início ameno (o ecossistema é temperado, T2). A recomendação é
+temperatura por latitude menos altitude, com a umidade atual escolhendo o
+bioma dentro da faixa e o mundo inicial intacto. O estudo completo, com as
+alternativas, os números de escala e a proposta de itens, está em
+[biomas](biomas.md).
+
 Os estudos detalhados anteriores continuam recuperáveis no histórico git,
 mas não devem ser tratados como instruções para replicar números ou metas do
 build antigo.
