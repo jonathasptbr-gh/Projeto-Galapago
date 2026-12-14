@@ -121,6 +121,7 @@ import { definirFolhagemT3, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import { PERFIS, ROTULO_QUALIDADE, proximaQualidade, qualidadeInicial, type NomeQualidade } from './qualidade';
+import { MedidorPerf, perfPedido } from './medidor_perf';
 
 const FIXED = 1 / 60;
 const PX = PX_CELULA;
@@ -183,6 +184,18 @@ pipeline.aquecer();
 hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
 // T3: a copa de ramos só nas qualidades alta e média (antes da flora nascer).
 definirFolhagemT3(PERFIS[qualidade].folhagemT3);
+/** RV-D: medidor de FPS para o aparelho (`?perf=1`); desligado é `null` e não custa nada. */
+const perf = perfPedido(location.search, lerPreferencia, (k, v) => {
+  if (v === null) {
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      /* sem armazenamento */
+    }
+  } else gravarPreferencia(k, v);
+})
+  ? new MedidorPerf({ pipeline, qualidade: () => qualidade, reaplicarQualidade: () => aplicarQualidade() })
+  : null;
 
 let world: World | null = null;
 let cenaJanela: CenaJanela | null = null;
@@ -1816,13 +1829,16 @@ function loop(now: number): void {
     if (nevoa instanceof THREE.Fog) world.waterUniforms.uNeblinaCor.value.copy(nevoa.color);
   }
   atualizarEstiloDoQuadro();
+  perf?.antes(scene);
   pipeline.render(scene, rig.camera);
+  perf?.depois();
   // `&gpu=1` (ou ESPERAR GPU), só com o painel: ler 1 pixel bloqueia até o desenho acabar.
   if (painelDebug && sincronizarGpu) {
     const gl = pipeline.renderer.getContext();
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL_SYNC);
   }
   medidorTrabalho.registrar(performance.now() - inicioTrabalho);
+  perf?.quadro(intervalo, performance.now() - inicioTrabalho);
 
   const fpsReal = metrica.fps;
   const duracaoJanelaMs = metrica.duracaoJanelaMs;
@@ -2043,6 +2059,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   coordenador?.iniciarPrefetch();
   (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = {
     pipeline,
+    perf,
     // Conferência da otimização da sombra: compara o quadro com e sem o corte.
     sombraSoDaTela: definirSombraSoDaTela,
     corpo,
