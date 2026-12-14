@@ -57,37 +57,74 @@ export const TRASEIRA = 0.85;
 
 /**
  * A passada de reserva casada com a animação (L14): uma passada inteira é o
- * que o corpo anda num ciclo do clipe, `velocidade` (u/s) × `ciclo` (s).
+ * que o corpo anda num ciclo do clipe. Com o ritmo casado à velocidade
+ * (`ritmoDoClipe`, L17), isso é a velocidade NATURAL do clipe (u/s) × o
+ * `ciclo` (s), em qualquer velocidade do corpo.
  */
-export function marchaDoClipe(base: Omit<MarchaPatas, 'passada'>, velocidade: number, ciclo: number): MarchaPatas {
-  return { ...base, passada: velocidade * ciclo };
+export function marchaDoClipe(base: Omit<MarchaPatas, 'passada'>, natural: number, ciclo: number): MarchaPatas {
+  return { ...base, passada: natural * ciclo };
 }
 
-/** Clipes de marcha do `Lobo.glb`: duração (s) e a velocidade do corpo em que o jogo os toca (u/s, 28 e 110 px/s). */
-export const CLIPE_LOBO_PASSO = { ciclo: 1.0417, velocidade: 28 / 32 };
-export const CLIPE_LOBO_GALOPE = { ciclo: 0.5417, velocidade: 110 / 32 };
+/**
+ * Clipes de marcha do `Lobo.glb`: `ciclo` é a duração (s), `velocidade` a do
+ * corpo no jogo (u/s, 28 e 110 px/s) e `natural` a velocidade em que o
+ * clipe, tocado a 1×, deixa a pata parada no chão durante o apoio (L17/B30,
+ * medida no próprio modelo: o deslize no apoio é mínimo nela). O clipe é
+ * tocado a `velocidade do corpo / natural`: o passo a ~2,1× e o galope a
+ * ~1,7× — antes era a 1× e a pata andava 20–40 cm depois do pouso.
+ */
+export const CLIPE_LOBO_PASSO = { ciclo: 1.0417, velocidade: 28 / 32, natural: 0.55, pouso: 0.048 };
+export const CLIPE_LOBO_GALOPE = { ciclo: 0.5417, velocidade: 110 / 32, natural: 2.0, pouso: 0.185 };
+
+/**
+ * L17: na troca entre dois clipes de marcha, em que fase (0..1) o novo entra
+ * para a passada continuar: a fração do ciclo em que a dianteira esquerda
+ * pousa (`pouso`) fica casada. `null` se algum não for de marcha do lobo.
+ */
+export function faseNaTroca(de: string, faseDe: number, para: string): number | null {
+  const clipes: Record<string, { pouso: number }> = { Walk: CLIPE_LOBO_PASSO, Gallop: CLIPE_LOBO_GALOPE };
+  const a = clipes[de], b = clipes[para];
+  if (!a || !b || !Number.isFinite(faseDe)) return null;
+  const f = faseDe - a.pouso + b.pouso;
+  return f - Math.floor(f);
+}
+
+/** O ritmo do clipe fica entre estes (fora disso o corpo está quase parado ou é um empurrão). */
+export const RITMO_MIN = 0.25;
+export const RITMO_MAX = 4;
+
+/**
+ * L17/B30: o ritmo (timeScale) do clipe para o corpo andando a `vel` (u/s):
+ * a pata no apoio recua, em relação ao corpo, na mesma velocidade em que o
+ * corpo avança, e fica parada no mundo. Vale para qualquer causa da
+ * velocidade (neve, rampa, inércia, arrancada) e na troca de marcha.
+ */
+export function ritmoDoClipe(natural: number, vel: number): number {
+  if (!(natural > 0) || !Number.isFinite(vel)) return 1;
+  return Math.min(RITMO_MAX, Math.max(RITMO_MIN, vel / natural));
+}
 
 /**
  * RESERVA (L14): o lobo marca pelos ossos (`ToquePatas`); esta marcha só vale
  * para animal sem esqueleto e para comparar. Os números são os pousos do
  * próprio `Lobo.glb` medidos pelo `ToquePatas` (teste `pegadas_toque`):
- * ao passo, sequência lateral (TE, DE, TD, DD), dianteiras 0,44 u e
+ * ao passo, sequência lateral (TE, DE, TD, DD), dianteiras 0,45 u e
  * traseiras 0,09 u à frente do ponto do corpo, bitola de 8 cm; a passada é
- * a do clipe `Walk` (0,91 u). A marca de 11 cm é a do `ToquePatas`.
+ * a do clipe `Walk` no ritmo casado (0,57 u; era 0,91 u com o clipe a 1×). A marca de 11 cm é a do `ToquePatas`.
  */
 export const MARCHA_LOBO_PASSO: MarchaPatas = marchaDoClipe(
-  { eixo: 0.35, adiante: 0.27, bitola: 0.083, fases: [0.035, 0.525, 0.885, 0.365], pata: 0.11 },
-  CLIPE_LOBO_PASSO.velocidade,
+  { eixo: 0.353, adiante: 0.27, bitola: 0.084, fases: [0.99, 0.518, 0.877, 0.361], pata: 0.11 },
+  CLIPE_LOBO_PASSO.natural,
   CLIPE_LOBO_PASSO.ciclo,
 );
 
 /**
- * Reserva a galope (clipe `Gallop`, 1,86 u): galope rotatório, as traseiras
+ * Reserva a galope (clipe `Gallop`, 1,08 u no ritmo casado; era 1,86 u): galope rotatório, as traseiras
  * pousam À FRENTE das marcas das dianteiras, em grupos de quatro.
  */
 export const MARCHA_LOBO_GALOPE: MarchaPatas = marchaDoClipe(
-  { eixo: 0.36, adiante: 0.3, bitola: 0.07, fases: [0.98, 0.18, 0.47, 0.59], pata: 0.11 },
-  CLIPE_LOBO_GALOPE.velocidade,
+  { eixo: 0.378, adiante: 0.279, bitola: 0.068, fases: [0.96, 0.165, 0.453, 0.612], pata: 0.11 },
+  CLIPE_LOBO_GALOPE.natural,
   CLIPE_LOBO_GALOPE.ciclo,
 );
 
@@ -196,6 +233,10 @@ export interface ToqueCfg {
   pata?: number;
   /** A pata que pousa a menos disto (em comprimentos de `pata`) da própria marca anterior não remarca. */
   perto?: number;
+  /** L17: a pata travada que ficaria mais longe que isto do ponto da animação solta (u). */
+  trava_max?: number;
+  /** L17: a pata que solta volta ao ponto da animação nesta constante de tempo (s). */
+  solta?: number;
 }
 
 /**
@@ -214,6 +255,8 @@ export const PADRAO_TOQUE: Required<ToqueCfg> = {
   rapida: 1.3,
   pata: 0.11,
   perto: 1,
+  trava_max: 0.3,
+  solta: 0.04,
 };
 
 /**
@@ -223,10 +266,18 @@ export const PADRAO_TOQUE: Required<ToqueCfg> = {
  * pousou. Pousou = estava no ar (subiu acima de `apoio + arma`, ou andava
  * bem mais depressa que o corpo — o balanço) e agora está baixa
  * (`apoio + contato`) e quase parada no mundo (no máximo `lenta` × a
- * velocidade do corpo: o clipe escorrega um pouco a pata no apoio). Cada
- * pouso dá UMA marca, no ponto da pata nesse quadro; a pata só marca de novo
- * depois de subir. Assim a trilha tem o passo, o ritmo, a curva e a parada
- * da animação, sem marcha calculada à parte.
+ * velocidade do corpo). Cada pouso dá UMA marca, no ponto da pata nesse
+ * quadro; a pata só marca de novo depois de subir. Assim a trilha tem o
+ * passo, o ritmo, a curva e a parada da animação, sem marcha calculada à parte.
+ *
+ * A TRAVA (L17/B30): do pouso até a pata subir de novo acima de
+ * `apoio + arma`, ela fica PRESA no ponto do pouso. O ritmo do clipe
+ * (`ritmoDoClipe`) já deixa a pata quase parada; o resto (o clipe do lobo
+ * tem dianteira e traseira com passadas diferentes, nenhum ritmo zera as
+ * duas) vira `desvio`: o quanto a apresentação empurra o pé, no mundo, para
+ * ele ficar na marca (ela dobra a perna com IK). Ao subir, a pata solta e o
+ * desvio volta a zero em `solta` s, já no ar. Desvio maior que `trava_max`
+ * (giro no lugar, tranco) também solta; salto de janela zera na hora.
  */
 export class ToquePatas {
   readonly cfg: Required<ToqueCfg>;
@@ -236,6 +287,15 @@ export class ToquePatas {
   /** Onde cada pata marcou por último. */
   private readonly mx = [Number.NaN, Number.NaN, Number.NaN, Number.NaN];
   private readonly mz = [Number.NaN, Number.NaN, Number.NaN, Number.NaN];
+  /** Onde a pata está presa (NaN: solta). */
+  private readonly tx = [Number.NaN, Number.NaN, Number.NaN, Number.NaN];
+  private readonly tz = [Number.NaN, Number.NaN, Number.NaN, Number.NaN];
+  /**
+   * Quanto empurrar cada pata no mundo para ela ficar presa (x, z de cada
+   * uma, na ordem de `IndicePata`): o ponto visível é o da animação + isto.
+   * Vale depois de cada `amostrar`.
+   */
+  readonly desvio = new Float64Array(8);
 
   constructor(cfg: ToqueCfg = {}) {
     const p = PADRAO_TOQUE;
@@ -250,6 +310,8 @@ export class ToquePatas {
       rapida: Math.max(0, num(cfg.rapida, p.rapida)),
       pata: num(cfg.pata, p.pata) > 0 ? num(cfg.pata, p.pata) : p.pata,
       perto: Math.max(0, num(cfg.perto, p.perto)),
+      trava_max: Math.max(0, num(cfg.trava_max, p.trava_max)),
+      solta: Math.max(0, num(cfg.solta, p.solta)),
     };
   }
 
@@ -261,14 +323,23 @@ export class ToquePatas {
       this.armada[i] = false;
       this.mx[i] = Number.NaN;
       this.mz[i] = Number.NaN;
+      this.tx[i] = Number.NaN;
+      this.tz[i] = Number.NaN;
     }
+    this.desvio.fill(0);
+  }
+
+  /** A pata `i` está presa no chão agora. */
+  travada(i: IndicePata): boolean {
+    return Number.isFinite(this.tx[i]);
   }
 
   /**
-   * Um quadro: `patas` (as quatro, na ordem de `IndicePata`), `dt` em s,
-   * `vel` a velocidade do corpo (u/s), `rumo` o do corpo agora. `noChao`
-   * falso (pulo, nado) não marca, mas deixa as patas no ar: ao pousar, marcam.
-   * Devolve as patas que pousaram neste quadro.
+   * Um quadro: `patas` (as quatro, na ordem de `IndicePata`, no ponto da
+   * ANIMAÇÃO), `dt` em s, `vel` a velocidade do corpo (u/s), `rumo` o do
+   * corpo agora. `noChao` falso (pulo, nado) não marca, mas deixa as patas no
+   * ar: ao pousar, marcam. Devolve as patas que pousaram neste quadro, no
+   * ponto VISÍVEL (animação + desvio), e atualiza o `desvio`.
    */
   amostrar(patas: readonly AmostraPata[], dt: number, vel: number, rumo: number, noChao = true): PataNoChao[] {
     const saida: PataNoChao[] = [];
@@ -277,33 +348,59 @@ export class ToquePatas {
     const v = Number.isFinite(vel) ? Math.max(0, vel) : 0;
     const lenta = Math.max(c.lenta_min, c.lenta * v);
     const rapida = c.rapida * v + 0.1;
+    const volta = c.solta > 0 ? Math.exp(-dt / c.solta) : 0;
+    const dv = this.desvio;
     for (let i = 0; i < 4; i++) {
       const a = patas[i];
       if (!Number.isFinite(a.x) || !Number.isFinite(a.z) || !Number.isFinite(a.h)) continue;
       const x0 = this.px[i], z0 = this.pz[i];
       this.px[i] = a.x;
       this.pz[i] = a.z;
-      if (!Number.isFinite(x0)) continue;
       const d = Math.hypot(a.x - x0, a.z - z0);
-      if (d > SALTO_MAX) {
+      if (!Number.isFinite(x0) || d > SALTO_MAX) {
         this.armada[i] = false;
+        this.tx[i] = this.tz[i] = Number.NaN;
+        dv[i * 2] = dv[i * 2 + 1] = 0;
         continue;
       }
       const vp = d / dt;
       const acima = a.h - c.apoio[i];
-      if (!noChao || acima > c.arma || vp > rapida) {
+      let presa = Number.isFinite(this.tx[i]);
+      if (!noChao || acima > c.arma) {
+        // Subiu (ou o corpo saiu do chão): solta e pode tocar de novo.
         this.armada[i] = true;
-        continue;
-      }
-      if (this.armada[i] && acima <= c.contato && vp <= lenta) {
+        presa = false;
+      } else if (!presa && vp > rapida) {
+        // Baixa mas no balanço (o passo sobe a pata só ~2 cm). Presa não arma:
+        // é o empurrão da trava, não um passo.
+        this.armada[i] = true;
+      } else if (this.armada[i] && acima <= c.contato && vp <= lenta) {
         this.armada[i] = false;
+        // Pousou: prende onde a pata está à vista (o desvio que sobrou da soltura incluso).
+        const vx = a.x + dv[i * 2], vz = a.z + dv[i * 2 + 1];
+        this.tx[i] = vx;
+        this.tz[i] = vz;
+        presa = true;
         const tam = i < 2 ? c.pata : c.pata * TRASEIRA;
         // A pata que só se ajeita (parada, giro no lugar) não remarca em cima da marca.
-        if (Math.hypot(a.x - this.mx[i], a.z - this.mz[i]) < c.perto * tam) continue;
-        this.mx[i] = a.x;
-        this.mz[i] = a.z;
-        saida.push({ x: a.x, z: a.z, rumo, pata: i as IndicePata, tamanho: tam });
+        if (!(Math.hypot(vx - this.mx[i], vz - this.mz[i]) < c.perto * tam)) {
+          this.mx[i] = vx;
+          this.mz[i] = vz;
+          saida.push({ x: vx, z: vz, rumo, pata: i as IndicePata, tamanho: tam });
+        }
       }
+      if (presa) {
+        const ox = this.tx[i] - a.x, oz = this.tz[i] - a.z;
+        if (Math.hypot(ox, oz) <= c.trava_max) {
+          dv[i * 2] = ox;
+          dv[i * 2 + 1] = oz;
+          continue;
+        }
+      }
+      // Solta: o desvio volta a zero (no ar, não se vê).
+      this.tx[i] = this.tz[i] = Number.NaN;
+      dv[i * 2] *= volta;
+      dv[i * 2 + 1] *= volta;
     }
     return saida;
   }

@@ -68,9 +68,8 @@ quando um bloco fecha — não rodada a rodada.
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
 | B29 | asserção de tempo dentro do gate: `terreno_relevo` exige `margemDoChunk < 400 ms` e falha sob carga (429–476 ms); medir desempenho fora do suite paralelo (bench próprio, com o mesmo limite) em vez de afrouxar ou apagar — relato do L9 | gate | L16 | aberto |
-| B30 | a pata do lobo desliza 20–30 cm além da marca depois do pouso (o clipe anda mais devagar que o corpo; mais visível a galope) e a pegada lê estranha — acelerar a animação (timeScale do clipe pela velocidade do corpo) para a pata não deslizar, sem mudar a velocidade de jogo, com as pegadas presas aos pés (operador, 2026-12-14; era o retoque R1) | criatura, `patas_lobo.ts` (L14) | L17 | em andamento |
 
-**Lotes:** **L17** — pata do lobo sem deslizar (B30). O L12 fechou: o operador conferiu o B25 no aparelho (2026-12-14).
+**Lotes:** O L12 fechou: o operador conferiu o B25 no aparelho (2026-12-14).
 **L16** — tempo medido fora do gate; pequeno, quando a frente de testes abrir de novo.
 
 ---

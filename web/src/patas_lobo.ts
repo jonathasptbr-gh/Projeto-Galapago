@@ -12,10 +12,29 @@
  */
 
 import * as THREE from 'three';
-import { ToquePatas, type AmostraPata, type PataNoChao } from './sim/pegadas';
+import {
+  CLIPE_LOBO_GALOPE,
+  CLIPE_LOBO_PASSO,
+  ritmoDoClipe,
+  ToquePatas,
+  type AmostraPata,
+  type PataNoChao,
+} from './sim/pegadas';
 
 /** Na ordem de `IndicePata`: DE, DD, TE, TD. */
 const PES = ['FFL', 'FFR', 'FFBL', 'FFBR'] as const;
+/**
+ * L17: a perna de cada pata para a trava. `alvo` é o osso de IK do clipe
+ * (a pata e o tornozelo pesam nele e no filho `FF*`); a cabeça dele fica
+ * sempre na ponta da canela (`baixo`), porque o IK do Blender foi cozido no
+ * clipe. Movendo o `alvo`, a perna (`cima` e `baixo`) dobra até ele.
+ */
+const PERNAS = [
+  ['FrontUpperLegL', 'FrontLowerLegL', 'IKFrontLegL'],
+  ['FrontUpperLegR', 'FrontLowerLegR', 'IKFrontLegR'],
+  ['BackUpperLegL', 'BackLowerLegL', 'IKBackLegL'],
+  ['BackUpperLegR', 'BackLowerLegR', 'IKBackLegR'],
+] as const;
 
 export interface LeitorPatas {
   /** Altura de cada pata na pose de descanso (o `apoio` do `ToquePatas`). */
@@ -25,6 +44,12 @@ export interface LeitorPatas {
    * `mixer.update` e da posição do quadro). Reusa e devolve `saida`.
    */
   ler(saida?: AmostraPata[]): AmostraPata[];
+  /**
+   * L17: empurra cada pata `desvio` (x, z no mundo, o `ToquePatas.desvio`) e
+   * dobra a perna até ela. Chamar depois do `ler` do mesmo quadro; o próximo
+   * `mixer.update` reescreve os ossos, então não acumula.
+   */
+  fixar(desvio: ArrayLike<number>): void;
 }
 
 /**
@@ -60,7 +85,105 @@ export function criarLeitorPatas(root: THREE.Object3D, foot: number): LeitorPata
     return saida;
   };
   const r = ler();
-  return { apoio: [r[0].h, r[1].h, r[2].h, r[3].h], ler };
+  const pernas = PERNAS.map(([c, bx, al]) => {
+    const cima = root.getObjectByName(c);
+    const baixo = root.getObjectByName(bx);
+    const alvo = root.getObjectByName(al);
+    return cima && baixo && alvo ? { cima, baixo, alvo } : null;
+  });
+  const fixar = pernas.every((p) => p) ? criarTrava(root, pernas as Perna[]) : () => {};
+  return { apoio: [r[0].h, r[1].h, r[2].h, r[3].h], ler, fixar };
+}
+
+interface Perna {
+  cima: THREE.Object3D;
+  baixo: THREE.Object3D;
+  alvo: THREE.Object3D;
+}
+
+/** Desvio menor que isto (u) não mexe na perna. */
+const DESVIO_MIN = 1e-4;
+
+/**
+ * L17: IK de dois ossos por perna. Para o desvio (dx, dz) da pata `i`: o
+ * osso `alvo` anda (dx, dz) no mundo; a canela gira no joelho até a perna
+ * ter o comprimento que alcança o alvo, no mesmo plano de dobra da animação;
+ * a coxa gira no quadril até a ponta da canela apontar para o alvo. Longe
+ * demais (perna esticada), a perna estica até onde dá e a pata fica no alvo.
+ */
+function criarTrava(root: THREE.Object3D, pernas: Perna[]): (desvio: ArrayLike<number>) => void {
+  root.updateMatrixWorld(true);
+  // A ponta da canela, no espaço dela: a cabeça do alvo (constante no clipe).
+  const pontas = pernas.map((p) => p.baixo.worldToLocal(new THREE.Vector3().setFromMatrixPosition(p.alvo.matrixWorld)));
+  const A = new THREE.Vector3();
+  const B = new THREE.Vector3();
+  const C = new THREE.Vector3();
+  const T = new THREE.Vector3();
+  const u = new THREE.Vector3();
+  const w = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const qMundo = new THREE.Quaternion();
+  const qPai = new THREE.Quaternion();
+  const qGiro = new THREE.Quaternion();
+  const l0 = new THREE.Vector3();
+  const l1 = new THREE.Vector3();
+  /** Gira o osso `o` por `giro` (no mundo), mantendo a posição. */
+  const girar = (o: THREE.Object3D, giro: THREE.Quaternion) => {
+    o.getWorldQuaternion(qMundo);
+    o.parent!.getWorldQuaternion(qPai);
+    o.quaternion.copy(qPai.invert().multiply(giro).multiply(qMundo));
+    o.updateMatrixWorld(true);
+  };
+  return (desvio) => {
+    let atual = false;
+    for (let i = 0; i < 4; i++) {
+      const dx = desvio[i * 2], dz = desvio[i * 2 + 1];
+      if (!(Math.abs(dx) > DESVIO_MIN || Math.abs(dz) > DESVIO_MIN)) continue;
+      if (!atual) root.updateMatrixWorld(true);
+      atual = true;
+      const { cima, baixo, alvo } = pernas[i];
+      A.setFromMatrixPosition(cima.matrixWorld);
+      B.setFromMatrixPosition(baixo.matrixWorld);
+      C.setFromMatrixPosition(alvo.matrixWorld);
+      T.set(C.x + dx, C.y, C.z + dz);
+      // A pata vai para T (no espaço do pai do alvo).
+      l0.copy(C);
+      l1.copy(T);
+      alvo.parent!.worldToLocal(l0);
+      alvo.parent!.worldToLocal(l1);
+      alvo.position.add(l1.sub(l0));
+      alvo.updateMatrixWorld(true);
+      // Joelho: o ângulo que dá a distância quadril–alvo, no plano de dobra do clipe.
+      const la = A.distanceTo(B), lb = B.distanceTo(C);
+      if (!(la > 1e-6 && lb > 1e-6)) continue;
+      const d = Math.min(la + lb - 1e-5, Math.max(Math.abs(la - lb) + 1e-5, A.distanceTo(T)));
+      u.subVectors(A, B);
+      w.subVectors(C, B);
+      n.crossVectors(u, w);
+      if (n.lengthSq() > 1e-12) {
+        const agora = u.angleTo(w);
+        const quer = Math.acos(Math.min(1, Math.max(-1, (la * la + lb * lb - d * d) / (2 * la * lb))));
+        girar(baixo, qGiro.setFromAxisAngle(n.normalize(), quer - agora));
+      }
+      // Quadril: a ponta nova da canela aponta para o alvo.
+      baixo.localToWorld(C.copy(pontas[i]));
+      u.subVectors(C, A).normalize();
+      w.subVectors(T, A).normalize();
+      girar(cima, qGiro.setFromUnitVectors(u, w));
+    }
+  };
+}
+
+/** Velocidade natural (u/s) de cada clipe de marcha do lobo (L17). */
+const CLIPES_LOBO: Record<string, { natural: number }> = { Walk: CLIPE_LOBO_PASSO, Gallop: CLIPE_LOBO_GALOPE };
+
+/**
+ * L17/B30: o ritmo do clipe do lobo com o corpo a `vel` (u/s): a pata no
+ * apoio fica parada no chão. Clipe que não é de marcha (Idle, pulo, ataque) a 1×.
+ */
+export function ritmoDoLobo(clipe: string, vel: number): number {
+  const c = CLIPES_LOBO[clipe];
+  return c ? ritmoDoClipe(c.natural, vel) : 1;
 }
 
 /** O que o andador precisa do lobo (é o `WolfActor`). */
@@ -83,7 +206,8 @@ export interface QuadroTrajeto {
 
 /**
  * Anda o MODELO por um trajeto, quadro a quadro como o jogo (raiz no ponto,
- * clipe, `mixer.update`, ossos, `ToquePatas`), e devolve as patas que
+ * clipe no ritmo da velocidade, `mixer.update`, ossos, `ToquePatas`, trava
+ * das patas), e devolve as patas que
  * pousaram. Serve à captura (`__GALAPAGO__.andarPegadas`: o render por
  * software é lento demais para andar de verdade) e ao teste. A raiz fica na
  * altura `y` (o toque é medido relativo a ela). `null` sem esqueleto.
@@ -94,23 +218,27 @@ export function andarModelo(
   dt: number,
   y = lobo.root.position.y,
   aoTocar?: (p: PataNoChao) => void,
+  aoQuadro?: (visivel: readonly AmostraPata[], toque: ToquePatas) => void,
 ): PataNoChao[] | null {
   const leitor = lobo.patas;
   if (!leitor) return null;
   const toque = new ToquePatas({ apoio: leitor.apoio });
   const amostras: AmostraPata[] = [];
+  const visiveis: AmostraPata[] = [];
   const todas: PataNoChao[] = [];
   for (const q of trajeto) {
     lobo.root.position.set(q.x, y, q.z);
     // A mesma conta do `main.ts` (olhar = frente em (x, z)).
     lobo.root.rotation.y = Math.PI + Math.atan2(-Math.cos(q.rumo), -Math.sin(q.rumo));
     lobo.setClip(q.clipe);
-    lobo.setMarcha(1);
+    lobo.setMarcha(ritmoDoLobo(q.clipe, q.vel));
     lobo.mixer.update(dt);
     for (const p of toque.amostrar(leitor.ler(amostras), dt, q.vel, q.rumo)) {
       todas.push(p);
       aoTocar?.(p);
     }
+    leitor.fixar(toque.desvio);
+    aoQuadro?.(leitor.ler(visiveis), toque);
   }
   return todas;
 }

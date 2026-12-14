@@ -39,8 +39,8 @@ describe('P1 — passada: as patas no ritmo da marcha', () => {
     // Lado: esquerda (pata par) num lado da linha, direita no outro.
     for (const q of patas) expect(Math.sign(q.z)).toBe(q.pata % 2 === 0 ? -1 : 1);
     // L14: a passada de reserva é a do clipe (velocidade × ciclo).
-    expect(MARCHA_LOBO_PASSO.passada).toBeCloseTo(CLIPE_LOBO_PASSO.velocidade * CLIPE_LOBO_PASSO.ciclo, 9);
-    expect(MARCHA_LOBO_GALOPE.passada).toBeCloseTo(CLIPE_LOBO_GALOPE.velocidade * CLIPE_LOBO_GALOPE.ciclo, 9);
+    expect(MARCHA_LOBO_PASSO.passada).toBeCloseTo(CLIPE_LOBO_PASSO.natural * CLIPE_LOBO_PASSO.ciclo, 9);
+    expect(MARCHA_LOBO_GALOPE.passada).toBeCloseTo(CLIPE_LOBO_GALOPE.natural * CLIPE_LOBO_GALOPE.ciclo, 9);
     // Os toques saem na ordem do tempo, não marcas soltas: dianteira maior.
     expect(patas.find((q) => q.pata === 0)!.tamanho).toBeGreaterThan(patas.find((q) => q.pata === 2)!.tamanho);
   });
@@ -136,8 +136,10 @@ describe('P1 — pegadas: nascem na lama, somem com o tempo e a chuva', () => {
       for (const q of p.avancar(x + 100, 50, 0, MARCHA_LOBO_PASSO)) g.marcar(q, lama(q.x - 100));
     }
     const xs = g.lista.map((m) => m.x - 100);
-    expect(xs.length).toBeGreaterThanOrEqual(11);
-    expect(xs.length).toBeLessThanOrEqual(14);
+    // Quatro marcas por passada nos 3 u de lama.
+    const esperado = (4 * 3) / MARCHA_LOBO_PASSO.passada;
+    expect(xs.length).toBeGreaterThanOrEqual(Math.floor(esperado) - 2);
+    expect(xs.length).toBeLessThanOrEqual(Math.ceil(esperado) + 1);
     for (const x of xs) expect(x > 3 && x < 6).toBe(true);
   });
 });

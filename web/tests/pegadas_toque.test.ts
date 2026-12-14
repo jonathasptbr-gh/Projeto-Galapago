@@ -10,13 +10,17 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { describe, expect, it } from 'vitest';
-import { andarModelo, trajetoReto, type QuadroTrajeto } from '../src/patas_lobo';
+import { andarModelo, ritmoDoLobo, trajetoReto, type QuadroTrajeto } from '../src/patas_lobo';
 import {
   CLIPE_LOBO_GALOPE,
   CLIPE_LOBO_PASSO,
   MARCHA_LOBO_GALOPE,
   MARCHA_LOBO_PASSO,
+  faseNaTroca,
   PADRAO_TOQUE,
+  RITMO_MAX,
+  RITMO_MIN,
+  ritmoDoClipe,
   ToquePatas,
   type AmostraPata,
   type MarchaPatas,
@@ -29,22 +33,18 @@ const PASSO = CLIPE_LOBO_PASSO.velocidade;
 const GALOPE = CLIPE_LOBO_GALOPE.velocidade;
 
 let gltf: Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }> | null = null;
-async function lobo(escala = 1) {
+async function lobo() {
   gltf ??= (async () => {
     const b = readFileSync(new URL('../public/models/Lobo.glb', import.meta.url));
     return new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '');
   })();
   const g = await gltf;
-  const w = montarLobo(new THREE.Scene(), { scene: clonarEsqueleto(g.scene) as THREE.Group, animations: g.animations }, 0, 0, 0).wolf;
-  // O jogo casa o clipe com a velocidade do corpo (`setMarcha`): `escala` faz isso aqui.
-  const setMarcha = w.setMarcha;
-  w.setMarcha = () => setMarcha(escala);
-  return w;
+  return montarLobo(new THREE.Scene(), { scene: clonarEsqueleto(g.scene) as THREE.Group, animations: g.animations }, 0, 0, 0).wolf;
 }
 
 /** As marcas de cada pata e o ponto do corpo quando ela pousou. */
 async function andar(clipe: string, vel: number, ate: number, dt = DT, escala = 1) {
-  const w = await lobo(escala);
+  const w = await lobo();
   let corpo = { x: 0, z: 0 };
   const marcas: (PataNoChao & { cx: number })[] = [];
   const traj = (function* () {
@@ -123,12 +123,13 @@ describe('L14 — ToquePatas: a marca nasce no pouso', () => {
 
 describe('L14 — o Lobo.glb andando: as marcas debaixo das patas, no ritmo do clipe', () => {
   for (const [nome, clipe, vel, ciclo, reserva] of [
-    ['passo', 'Walk', PASSO, CLIPE_LOBO_PASSO.ciclo, MARCHA_LOBO_PASSO],
-    ['galope', 'Gallop', GALOPE, CLIPE_LOBO_GALOPE.ciclo, MARCHA_LOBO_GALOPE],
+    ['passo', 'Walk', PASSO, CLIPE_LOBO_PASSO, MARCHA_LOBO_PASSO],
+    ['galope', 'Gallop', GALOPE, CLIPE_LOBO_GALOPE, MARCHA_LOBO_GALOPE],
   ] as const) {
-    it(`${nome}: cada pata marca uma vez por ciclo, uma passada (velocidade × ciclo) adiante, do seu lado`, async () => {
+    it(`${nome}: cada pata marca uma vez por ciclo, uma passada (velocidade natural × ciclo) adiante, do seu lado`, async () => {
       const { marcas } = await andar(clipe, vel, 12);
-      const passada = vel * ciclo;
+      // L17: o clipe anda no ritmo do corpo, então a passada é a natural × o ciclo.
+      const passada = ciclo.natural * ciclo.ciclo;
       for (const iv of intervalos(marcas, 1.5, 11)) {
         expect(iv.length).toBeGreaterThanOrEqual(Math.floor(9.5 / passada) - 1);
         for (const d of iv) expect(Math.abs(d - passada)).toBeLessThan(0.04 * passada);
@@ -149,13 +150,13 @@ describe('L14 — o Lobo.glb andando: as marcas debaixo das patas, no ritmo do c
     });
   }
 
-  it('o mesmo passo e galope a 60, 30 e 20 quadros/s e com o clipe a 0,6× e 1,8×', async () => {
+  it('o mesmo passo e galope a 60, 30 e 20 quadros/s e com o corpo a 0,6× e 1,8×', async () => {
     for (const [clipe, vel, ate] of [['Walk', PASSO, 8], ['Gallop', GALOPE, 16]] as const) {
       const base = (await andar(clipe, vel, ate)).marcas.length;
       for (const fps of [30, 20]) expect(Math.abs((await andar(clipe, vel, ate, 1 / fps)).marcas.length - base)).toBeLessThanOrEqual(2);
       for (const esc of [0.6, 1.8]) {
         const { marcas } = await andar(clipe, vel, ate, DT, esc);
-        // A passada não muda com o ritmo: o clipe anda junto com o corpo.
+        // A passada não muda com a velocidade: o ritmo do clipe acompanha o corpo.
         expect(Math.abs(marcas.length - base)).toBeLessThanOrEqual(3);
       }
     }
@@ -208,5 +209,251 @@ describe('L14 — o Lobo.glb andando: as marcas debaixo das patas, no ritmo do c
         for (let k = 1; k < xs.length; k++) expect(Math.hypot(xs[k].x - xs[k - 1].x, xs[k].z - xs[k - 1].z)).toBeGreaterThan(0.09);
       }
     }
+  });
+});
+
+describe('L17/B30 — ritmo do clipe e trava da pata: regra pura', () => {
+  const apoio: [number, number, number, number] = [0.01, 0.01, 0.01, 0.01];
+  const quadro = (h: number, x: number): AmostraPata[] => [0, 1, 2, 3].map((i) => ({ x: i === 0 ? x : i * 10, z: 0, h: i === 0 ? h : 0.01 }));
+
+  it('o ritmo é a velocidade do corpo ÷ a natural do clipe, dentro dos limites; fora da marcha, 1×', () => {
+    expect(ritmoDoClipe(0.5, 1)).toBeCloseTo(2, 9);
+    expect(ritmoDoClipe(2, 1)).toBeCloseTo(0.5, 9);
+    expect(ritmoDoClipe(1, 0)).toBe(RITMO_MIN);
+    expect(ritmoDoClipe(1, 100)).toBe(RITMO_MAX);
+    expect(ritmoDoClipe(0, 1)).toBe(1);
+    expect(ritmoDoClipe(1, Number.NaN)).toBe(1);
+    expect(ritmoDoLobo('Walk', PASSO)).toBeCloseTo(PASSO / CLIPE_LOBO_PASSO.natural, 9);
+    expect(ritmoDoLobo('Gallop', GALOPE)).toBeCloseTo(GALOPE / CLIPE_LOBO_GALOPE.natural, 9);
+    expect(ritmoDoLobo('Idle', 2)).toBe(1);
+    // O clipe acelera: o lobo na velocidade de jogo toca o passo e o galope acima de 1×.
+    expect(ritmoDoLobo('Walk', PASSO)).toBeGreaterThan(1.3);
+    expect(ritmoDoLobo('Gallop', GALOPE)).toBeGreaterThan(1.3);
+  });
+
+  it('na troca passo ↔ galope a fase do pouso casa; outro clipe entra do começo', () => {
+    const f = faseNaTroca('Walk', CLIPE_LOBO_PASSO.pouso, 'Gallop')!;
+    expect(f).toBeCloseTo(CLIPE_LOBO_GALOPE.pouso, 9);
+    expect(faseNaTroca('Gallop', 0.9, 'Walk')).toBeCloseTo(0.9 - CLIPE_LOBO_GALOPE.pouso + CLIPE_LOBO_PASSO.pouso, 9);
+    for (const x of [0, 0.3, 0.99]) {
+      const g = faseNaTroca('Walk', x, 'Gallop')!;
+      expect(g).toBeGreaterThanOrEqual(0);
+      expect(g).toBeLessThan(1);
+    }
+    expect(faseNaTroca('Idle', 0.2, 'Walk')).toBeNull();
+    expect(faseNaTroca('Walk', 0.2, 'Attack')).toBeNull();
+  });
+
+  it('do pouso até subir a pata fica presa na marca; ao subir solta e o desvio some no ar', () => {
+    const t = new ToquePatas({ apoio });
+    t.amostrar(quadro(0.01, 0), DT, 1, 0);
+    for (let i = 1; i <= 5; i++) t.amostrar(quadro(0.04, i * 0.05), DT, 1, 0);
+    const [m] = t.amostrar(quadro(0.012, 0.25), DT, 1, 0);
+    expect(m.x).toBeCloseTo(0.25, 9);
+    expect(t.travada(0)).toBe(true);
+    // A animação escorrega a pata 8 cm para a frente: o desvio a devolve à marca.
+    for (let i = 1; i <= 8; i++) {
+      t.amostrar(quadro(0.012, 0.25 + i * 0.01), DT, 1, 0);
+      expect(0.25 + i * 0.01 + t.desvio[0]).toBeCloseTo(0.25, 9);
+      expect(t.desvio[1]).toBe(0);
+    }
+    // Subiu: solta; o desvio volta a zero em poucos quadros (no ar).
+    t.amostrar(quadro(0.03, 0.34), DT, 1, 0);
+    expect(t.travada(0)).toBe(false);
+    expect(Math.abs(t.desvio[0])).toBeLessThan(0.08);
+    for (let i = 0; i < 12; i++) t.amostrar(quadro(0.03, 0.4 + i * 0.05), DT, 1, 0);
+    expect(Math.abs(t.desvio[0])).toBeLessThan(0.002);
+    // As patas que não pousaram nunca tiveram desvio.
+    expect([...t.desvio.slice(2)].every((d) => d === 0)).toBe(true);
+  });
+
+  it('a marca nasce no ponto à vista (animação + o desvio que sobrou), não no da animação', () => {
+    const t = new ToquePatas({ apoio });
+    t.amostrar(quadro(0.01, 0), DT, 1, 0);
+    t.amostrar(quadro(0.04, 0.05), DT, 1, 0);
+    t.amostrar(quadro(0.012, 0.1), DT, 1, 0);
+    for (let i = 1; i <= 10; i++) t.amostrar(quadro(0.012, 0.1 + i * 0.01), DT, 1, 0);
+    t.amostrar(quadro(0.04, 0.5), DT, 1, 0);
+    const sobra = t.desvio[0];
+    expect(Math.abs(sobra)).toBeGreaterThan(0.01);
+    const [m] = t.amostrar(quadro(0.012, 0.505), DT, 1, 0);
+    expect(m.x).toBeCloseTo(0.505 + sobra, 9);
+    // Presa ali: o ponto à vista continua na marca.
+    expect(0.505 + t.desvio[0]).toBeCloseTo(m.x, 9);
+  });
+
+  it('desvio maior que trava_max solta; salto de janela zera na hora', () => {
+    const t = new ToquePatas({ apoio, trava_max: 0.1 });
+    t.amostrar(quadro(0.01, 0), DT, 1, 0);
+    t.amostrar(quadro(0.04, 0.05), DT, 1, 0);
+    t.amostrar(quadro(0.012, 0.052), DT, 1, 0);
+    expect(t.travada(0)).toBe(true);
+    t.amostrar(quadro(0.012, 0.11), DT, 1, 0);
+    expect(t.travada(0)).toBe(true);
+    t.amostrar(quadro(0.012, 0.17), DT, 1, 0);
+    expect(t.travada(0)).toBe(false);
+    t.amostrar(quadro(0.012, 50), DT, 1, 0);
+    expect(t.desvio[0]).toBe(0);
+    t.reiniciar();
+    expect([...t.desvio].every((d) => d === 0)).toBe(true);
+  });
+});
+
+/**
+ * L17/B30: o deslize no apoio, por passo — do pouso (a marca) até a pata à
+ * vista subir acima do `apoio + contato`, o quanto ela se afasta da marca.
+ */
+function medidorDeslize(apoio: readonly number[]) {
+  const marca: ({ x: number; z: number } | null)[] = [null, null, null, null];
+  const passos: number[][] = [[], [], [], []];
+  let sob = 0;
+  return {
+    passos,
+    get sob() {
+      return sob;
+    },
+    marcar(p: PataNoChao) {
+      marca[p.pata] = { x: p.x, z: p.z };
+      passos[p.pata].push(0);
+    },
+    quadro(v: readonly AmostraPata[], recemMarcadas: PataNoChao[]) {
+      // A marca nasce debaixo da pata à vista, no quadro do pouso.
+      for (const p of recemMarcadas) sob = Math.max(sob, Math.hypot(v[p.pata].x - p.x, v[p.pata].z - p.z));
+      recemMarcadas.length = 0;
+      for (let i = 0; i < 4; i++) {
+        const m = marca[i];
+        if (!m) continue;
+        if (v[i].h - apoio[i] > PADRAO_TOQUE.contato) {
+          marca[i] = null;
+          continue;
+        }
+        const s = passos[i];
+        s[s.length - 1] = Math.max(s[s.length - 1], Math.hypot(v[i].x - m.x, v[i].z - m.z));
+      }
+    },
+    /** O maior deslize de um passo, de qualquer pata (sem o primeiro passo, que sai do Idle). */
+    get max() {
+      return Math.max(...passos.flatMap((s) => s.slice(1)));
+    },
+  };
+}
+
+async function deslize(trajeto: Iterable<QuadroTrajeto>, dt: number) {
+  const w = await lobo();
+  const m = medidorDeslize(w.patas!.apoio);
+  const novas: PataNoChao[] = [];
+  andarModelo(w, trajeto, dt, 0, (p) => {
+    m.marcar(p);
+    novas.push(p);
+  }, (v) => m.quadro(v, novas));
+  return m;
+}
+
+/** Como era antes do L17: o clipe a 1× na velocidade de jogo e sem trava. */
+async function deslizeAntes(clipe: string, vel: number, ate: number) {
+  const w = await lobo();
+  const leitor = w.patas!;
+  const toque = new ToquePatas({ apoio: leitor.apoio });
+  const m = medidorDeslize(leitor.apoio);
+  const a: AmostraPata[] = [];
+  const novas: PataNoChao[] = [];
+  for (const q of trajetoReto(0, 0, ate, 0, clipe, vel, DT, 0)) {
+    w.root.position.set(q.x, 0, q.z);
+    w.root.rotation.y = Math.PI + Math.atan2(-Math.cos(q.rumo), -Math.sin(q.rumo));
+    w.setClip(q.clipe);
+    w.setMarcha(1);
+    w.mixer.update(DT);
+    for (const p of toque.amostrar(leitor.ler(a), DT, q.vel, q.rumo)) {
+      m.marcar(p);
+      novas.push(p);
+    }
+    m.quadro(a, novas);
+  }
+  return m;
+}
+
+/** Curva à esquerda de raio R por 3/4 de volta. */
+function* curva(R: number, clipe: string, vel: number, dt: number): Generator<QuadroTrajeto> {
+  const volta = 1.5 * Math.PI;
+  const n = Math.ceil((R * volta) / (vel * dt));
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * volta;
+    yield { x: R * Math.sin(a), z: R - R * Math.cos(a), rumo: a, clipe, vel };
+  }
+}
+
+/** Passo → galope → passo, com a velocidade do corpo mudando em rampa (como a inércia do jogo). */
+function* trocas(dt: number): Generator<QuadroTrajeto> {
+  let x = 0, v = PASSO;
+  for (let t = 0; t < 7.5; t += dt) {
+    const galope = t >= 2.5 && t < 5;
+    v += ((galope ? GALOPE : PASSO) - v) * (1 - Math.exp(-dt / 0.3));
+    x += v * dt;
+    yield { x, z: 0, rumo: 0, clipe: galope ? 'Gallop' : 'Walk', vel: v };
+  }
+}
+
+/** Limite do deslize de um passo (o pedido do B30: abaixo de ~3 cm). */
+const DESLIZE_MAX = 0.03;
+
+describe('L17/B30 — o Lobo.glb andando: a pata não desliza no apoio e a marca fica debaixo dela', () => {
+  it('antes (clipe a 1×, sem trava) a pata andava 20–35 cm depois do pouso — a medida enxerga o bug', async () => {
+    expect((await deslizeAntes('Walk', PASSO, 6)).max).toBeGreaterThan(0.2);
+    expect((await deslizeAntes('Gallop', GALOPE, 12)).max).toBeGreaterThan(0.15);
+  });
+
+  for (const [nome, clipe, vel, ate] of [['passo', 'Walk', PASSO, 6], ['galope', 'Gallop', GALOPE, 12]] as const) {
+    it(`${nome}: deslize < 3 cm por passo a 60, 30 e 20 quadros/s; a marca nasce debaixo da pata`, async () => {
+      for (const fps of [60, 30, 20]) {
+        const m = await deslize(trajetoReto(0, 0, ate, 0, clipe, vel, 1 / fps, 1), 1 / fps);
+        expect(m.passos.every((s) => s.length >= 4)).toBe(true);
+        expect(m.max).toBeLessThan(DESLIZE_MAX);
+        expect(m.sob).toBeLessThan(0.002);
+      }
+    });
+
+    it(`${nome}: deslize < 3 cm com o corpo a 0,6× e 1,3× (o ritmo do clipe acompanha)`, async () => {
+      for (const e of [0.6, 1.3]) {
+        const m = await deslize(trajetoReto(0, 0, ate, 0, clipe, vel * e, DT, 0), DT);
+        expect(m.max).toBeLessThan(DESLIZE_MAX);
+      }
+    });
+
+    it(`${nome}: deslize < 3 cm na curva`, async () => {
+      const m = await deslize(curva(clipe === 'Walk' ? 2 : 5, clipe, vel, DT), DT);
+      expect(m.passos.every((s) => s.length >= 4)).toBe(true);
+      expect(m.max).toBeLessThan(DESLIZE_MAX);
+    });
+  }
+
+  it('passo → galope → passo: deslize < 3 cm também nas trocas, a 60 e 30 quadros/s', async () => {
+    for (const fps of [60, 30]) {
+      const m = await deslize(trocas(1 / fps), 1 / fps);
+      expect(m.max).toBeLessThan(DESLIZE_MAX);
+      expect(m.sob).toBeLessThan(0.002);
+    }
+  });
+
+  it('a perna dobra até a pata presa: a ponta da canela fica no tornozelo (IK)', async () => {
+    const w = await lobo();
+    const pares = [['FrontLowerLegL', 'IKFrontLegL'], ['BackLowerLegR', 'IKBackLegR']].map(([c, a]) => [w.root.getObjectByName(c)!, w.root.getObjectByName(a)!]);
+    w.root.updateMatrixWorld(true);
+    const pontas = pares.map(([c, a]) => c.worldToLocal(new THREE.Vector3().setFromMatrixPosition(a.matrixWorld)));
+    const p = new THREE.Vector3(), q = new THREE.Vector3();
+    let erro = 0, desvio = 0, n = 0;
+    andarModelo(w, trajetoReto(0, 0, 5, 0, 'Walk', PASSO, DT, 0), DT, 0, undefined, (_v, t) => {
+      // Fora o cruzamento da saída do Idle (o clipe mistura duas poses ali).
+      if (n++ < 30) return;
+      desvio = Math.max(desvio, Math.hypot(t.desvio[0], t.desvio[1]), Math.hypot(t.desvio[6], t.desvio[7]));
+      pares.forEach(([c, a], i) => {
+        p.setFromMatrixPosition(a.matrixWorld);
+        c.localToWorld(q.copy(pontas[i]));
+        erro = Math.max(erro, p.distanceTo(q));
+      });
+    });
+    // A trava empurra a pata de verdade (o passo do clipe não casa as quatro patas)…
+    expect(desvio).toBeGreaterThan(0.05);
+    // …e a perna acompanha: a canela não se separa da pata.
+    expect(erro).toBeLessThan(0.01);
   });
 });

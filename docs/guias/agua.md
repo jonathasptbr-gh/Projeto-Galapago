@@ -1477,8 +1477,9 @@ igual: ela deita a grama e, na neve, abre a trilha e a vala.
   depois de subir. A que só se ajeita, a menos de um comprimento de pata
   da própria marca, não remarca. Assim a trilha tem o ritmo, a bitola, a
   curva e a parada do clipe: ao passo, sequência lateral (TE, DE, TD, DD)
-  com 0,91 u entre as marcas de cada pata; a galope, grupos de quatro a
-  cada 1,86 u, com as traseiras à frente das dianteiras. Pulo e nado não
+  com 0,57 u entre as marcas de cada pata; a galope, grupos de quatro a
+  cada 1,08 u, com as traseiras à frente das dianteiras (L17: a passada é a
+  velocidade natural do clipe × o ciclo, a mesma em qualquer velocidade). Pulo e nado não
   marcam, mas a pata que pousa do pulo marca. Salto de mais de 3 u só
   ancora. A marca tem 11 cm na dianteira e 9,4 cm na traseira: a sola do
   modelo tem ~9 cm, e a lama empurrada em volta faz a marca ler no zoom de
@@ -1487,9 +1488,9 @@ igual: ela deita a grama e, na neve, abre a trilha e a vala.
   anda pela distância e as quatro patas tocam uma vez por `passada`, cada
   uma na sua fração (`fases`). As dianteiras ficam `adiante + eixo/2` à
   frente do ponto do corpo, as traseiras `adiante − eixo/2`, e cada lado a
-  `bitola` da linha. A passada é a velocidade × o ciclo do clipe
-  (`marchaDoClipe`; `Walk` 1,042 s a 0,875 u/s, `Gallop` 0,542 s a
-  3,44 u/s). As fases, o eixo e a bitola do lobo (`MARCHA_LOBO_PASSO`,
+  `bitola` da linha. A passada é a velocidade natural × o ciclo do clipe
+  (`marchaDoClipe`; `Walk` 1,042 s a 0,55 u/s, `Gallop` 0,542 s a
+  2,0 u/s). As fases, o eixo e a bitola do lobo (`MARCHA_LOBO_PASSO`,
   `MARCHA_LOBO_GALOPE`) são os pousos do próprio modelo medidos pelo
   `ToquePatas`, e o teste confere que batem (3 cm). O jogo só usa a
   reserva se o modelo não tiver os ossos dos pés.
@@ -1532,9 +1533,9 @@ Os [testes do toque](../../web/tests/pegadas_toque.test.ts) montam o
 (`andarModelo`). Eles conferem, ao passo e a galope, uma marca por pata
 por ciclo, a passada do clipe (4%), os lados e a reserva batendo com o
 modelo. Conferem também o mesmo resultado a 60, 30 e 20 quadros/s e com o
-clipe a 0,6× e 1,8×, a curva (cada pata no seu arco, 3 cm) e a parada
+corpo a 0,6× e 1,8× (o ritmo do clipe acompanha), a curva (cada pata no seu arco, 3 cm) e a parada
 (sem marca em cima de marca e nada depois de parado). Testam ainda a regra
-pura: pouso, escorregão, pulo, teleporte e a pata que se ajeita. Os
+pura: pouso, escorregão, pulo, teleporte, a pata que se ajeita e a trava. Os
 [testes do P1](../../web/tests/pegadas_p1.test.ts) cobrem a reserva, a
 lama mínima e a fundura, a meia-vida no seco e na chuva, o teto e a conta
 da lama da beira. Captura por software: `tools/captura.sh --local
@@ -1542,11 +1543,50 @@ da lama da beira. Captura por software: `tools/captura.sh --local
 ela uma trilha de ~5 u, ao passo ou a galope, e para no fim; as marcas
 nascem nos pousos do clipe, e o lobo fica ao lado da trilha.
 
-O clipe escorrega a pata no apoio. Ao passo, a dianteira anda ~0,5 u/s
-para trás sob o corpo, que vai a 0,875 u/s; a traseira anda ~0,78 u/s. A
-galope, as patas andam 1,8 a 2,5 u/s, com o corpo a 3,44 u/s. Então,
-depois do pouso, a pata do modelo avança de 20 a 30 cm além da própria
-marca antes de subir. A marca fica no ponto do pouso.
+### A pata não desliza no apoio (L17/B30)
+
+O operador viu a pata andar depois do pouso e escolheu **acelerar a
+animação** (a velocidade de jogo e a física não mudaram). Medido no
+`Lobo.glb`, do pouso até a pata subir, o quanto ela se afastava da marca
+(cm por passo, máximo/média): ao passo 34/30 nas dianteiras e 27/24 nas
+traseiras; a galope 26/20 e 13/10; na curva, até 37. Depois: 0 em todas,
+a 60, 30 e 20 quadros/s, com o corpo a 0,6× e 1,3×, na curva e na troca
+passo ↔ galope.
+
+- **Ritmo do clipe** (`ritmoDoClipe`, `ritmoDoLobo` em
+  [patas_lobo](../../web/src/patas_lobo.ts)): o clipe toca a `velocidade do
+  corpo ÷ natural`, onde `natural` (`CLIPE_LOBO_PASSO` 0,55 u/s,
+  `CLIPE_LOBO_GALOPE` 2,0 u/s) é a velocidade em que a pata do clipe a 1×
+  fica parada no apoio. Na velocidade de jogo: passo ~1,6×, galope ~1,7×.
+  A velocidade é a real do quadro (neve, rampa, inércia, sprint), limitada
+  a 0,25–4×. Antes o clipe tocava a velocidade ÷ a de jogo (1× ao andar).
+- **Trava** (`ToquePatas.desvio`): nenhum ritmo zera as quatro patas, porque
+  o passo do clipe tem a dianteira recuando ~0,5 u/s e a traseira ~1 u/s no
+  apoio. Então, do pouso até subir acima de `apoio + arma`, a pata fica
+  presa no ponto do pouso e a regra diz quanto empurrá-la (até ~19 cm na
+  traseira ao passo, ~6 cm a galope). Ao subir, solta e o desvio some em
+  `solta` (0,04 s), já no ar. Desvio acima de `trava_max` (0,3 u: giro no
+  lugar, tranco) solta; salto de janela zera. A marca nasce no ponto à
+  vista (animação + o desvio que sobrou) e fica debaixo da pata.
+- **IK da perna** (`fixar` do `LeitorPatas`): o osso de IK da pata
+  (`IKFrontLeg*`/`IKBackLeg*`, onde a pata e o tornozelo pesam; o IK do
+  Blender foi cozido no clipe, então a cabeça dele fica sempre na ponta da
+  canela) anda o desvio, e coxa e canela dobram até ele (IK de dois ossos
+  no plano de dobra do clipe). A canela fica a menos de 1 cm da pata ao
+  passo. O próximo `mixer.update` reescreve os ossos: não acumula.
+- **Troca de marcha** (`faseNaTroca`): entre `Walk` e `Gallop` o clipe novo
+  entra na fase em que a dianteira esquerda pousa no velho (`pouso` 0,048 e
+  0,185). Antes entrava do começo e o cruzamento de 0,18 s arrastava uma
+  pata 37 cm.
+- **Ordem no quadro** ([main](../../web/src/main.ts), `syncViews`): ritmo,
+  `mixer.update`, pouso e trava logo depois; as pegadas usam os pousos
+  desse quadro.
+
+Os testes do L17 (no mesmo arquivo) medem o deslize por passo da pata à
+vista, abaixo de 3 cm, e a marca a menos de 2 mm dela no pouso, em todos os
+casos acima, e mostram a medida achando o bug antigo (clipe a 1×, sem
+trava: mais de 20 cm). A captura procura lama descoberta: lama forte onde a
+regra da beira não deixa nascer grama (`__GALAPAGO__.gramaEm` < 0,45).
 
 Não verificado: a leitura no aparelho (o tamanho da marca no zoom de
 jogo) e o FPS real.

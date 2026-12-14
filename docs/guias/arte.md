@@ -10,8 +10,12 @@ Clipes são escolhidos em [`main.ts`](../../web/src/main.ts) e
 ossos clipes ou malhas. A exceção visual são as pegadas: a apresentação
 ([`patas_lobo.ts`](../../web/src/patas_lobo.ts)) lê os ossos dos pés
 (`FF.L`, `FF.R`, `FFB.L`, `FFB.R` e as pontas `*_end`) para a marca nascer
-no pouso da pata. Um modelo que troque o lobo precisa desses ossos, ou o
-jogo cai na marcha de reserva
+no pouso da pata, e prende a pata no apoio movendo o osso de IK dela
+(`IKFrontLeg*`, `IKBackLeg*`, onde a pata e o tornozelo pesam) e dobrando
+coxa e canela (`FrontUpperLeg*`/`FrontLowerLeg*`, `BackUpperLeg*`/`BackLowerLeg*`)
+até ele. Um modelo que troque o lobo precisa desses ossos e de medir a
+velocidade natural dos clipes de marcha (`CLIPE_LOBO_*`), ou o jogo cai
+na marcha de reserva
 ([água](agua.md#pegadas-na-lama-p1)).
 
 O visual segue o [estilo-alvo](../conceito/estilo.md) (low poly

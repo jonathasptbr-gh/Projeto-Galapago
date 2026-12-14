@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { WindUniforms, WolfActor } from './world';
 import { criarLeitorPatas } from './patas_lobo';
+import { faseNaTroca, RITMO_MAX, RITMO_MIN } from './sim/pegadas';
 import type { Mundo } from './sim/mundo';
 import { Rng } from './sim/rng';
 import { baseNaPegada } from './sim/mapa/altura_jogo';
@@ -734,13 +735,19 @@ export function montarLobo(
     const next = actions.get(name) ?? actions.get('Idle') ?? actions.values().next().value;
     if (!next || next === current) return;
     next.reset().setEffectiveWeight(1).play();
+    // L17: entre passo e galope o clipe novo entra na MESMA fase da passada
+    // (o pouso da dianteira esquerda casado): sem isso o cruzamento mistura
+    // uma pata no apoio com uma no ar e ela escorrega.
+    const fase = current ? faseNaTroca(current.getClip().name, current.time / current.getClip().duration, name) : null;
+    if (fase !== null) next.time = fase * next.getClip().duration;
     if (current) current.crossFadeTo(next, 0.18, false);
     current = next;
   };
-  // Marcha: o clipe acompanha a velocidade real do corpo.
+  // Marcha: o clipe acompanha a velocidade real do corpo (o ritmo vem de
+  // `ritmoDoLobo`, L17: a pata no apoio fica parada no chão).
   let marcha = 1;
   const setMarcha = (fator: number) => {
-    marcha = Number.isFinite(fator) && fator > 0 ? Math.min(2.5, Math.max(0.25, fator)) : 1;
+    marcha = Number.isFinite(fator) && fator > 0 ? Math.min(RITMO_MAX, Math.max(RITMO_MIN, fator)) : 1;
     if (current) current.setEffectiveTimeScale(marcha);
   };
   const trocar = (name: string) => {

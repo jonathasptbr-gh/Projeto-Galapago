@@ -166,19 +166,27 @@ try {
     const trilha = comPegadas ? await p.evaluate((galope) => {
       const G = window.__GALAPAGO__;
       const r = G.world.wolf.root.position;
-      // A lama mais perto (passo de 0,25 u, até 14 u) e a direção em que ela
-      // mais se estende (8 rumos, ±2,5 u).
+      // A lama DESCOBERTA mais perto (passo de 0,25 u, até 14 u; depois até 40 u): lama forte
+      // onde a regra da beira não deixa nascer grama (`gramaEm` < 0,45, o
+      // GRAMA_SOME do semeio; L17 — o L14 caiu em lama sob o tapete) — e a
+      // direção em que ela mais se estende (8 rumos, ±2,5 u).
+      const descoberta = (x, z, min) => G.lamaEm(x, z) > min && (!G.gramaEm || G.gramaEm(x, z) < 0.45);
       let melhor = null, dmin = Infinity;
       for (let dz = -14; dz <= 14; dz += 0.25) for (let dx = -14; dx <= 14; dx += 0.25) {
         const d = Math.hypot(dx, dz);
-        if (d < dmin && G.lamaEm(r.x + dx, r.z + dz) > 0.6) { dmin = d; melhor = [r.x + dx, r.z + dz]; }
+        if (d < dmin && descoberta(r.x + dx, r.z + dz, 0.6)) { dmin = d; melhor = [r.x + dx, r.z + dz]; }
+      }
+      // Sem nada perto, procura mais longe (até 40 u, passo de 0,5 u).
+      if (!melhor) for (let dz = -40; dz <= 40; dz += 0.5) for (let dx = -40; dx <= 40; dx += 0.5) {
+        const d = Math.hypot(dx, dz);
+        if (d < dmin && descoberta(r.x + dx, r.z + dz, 0.6)) { dmin = d; melhor = [r.x + dx, r.z + dz]; }
       }
       if (!melhor) return { marcou: 0 };
       let rumo = 0, conta = -1;
       for (let k = 0; k < 8; k++) {
         const a = (k * Math.PI) / 8;
         let n = 0;
-        for (let t = -2.5; t <= 2.5; t += 0.25) n += G.lamaEm(melhor[0] + Math.cos(a) * t, melhor[1] + Math.sin(a) * t) > 0.3 ? 1 : 0;
+        for (let t = -2.5; t <= 2.5; t += 0.25) n += descoberta(melhor[0] + Math.cos(a) * t, melhor[1] + Math.sin(a) * t, 0.3) ? 1 : 0;
         if (n > conta) { conta = n; rumo = a; }
       }
       const c = Math.cos(rumo) * 2.5, s = Math.sin(rumo) * 2.5;

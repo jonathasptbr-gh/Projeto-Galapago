@@ -49,7 +49,7 @@ import {
   type PataNoChao,
 } from './sim/pegadas';
 import { criarPegadasView, type PegadasView } from './pegadas_view';
-import { andarModelo, trajetoReto } from './patas_lobo';
+import { andarModelo, ritmoDoLobo, trajetoReto } from './patas_lobo';
 import { lamaNoPonto } from './pegadas_lama';
 import { type AmbienteFogo, type Fogo, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
@@ -114,6 +114,7 @@ import climaJson from './data/clima.json';
 import particulasJson from './data/particulas.json';
 import terrenosJson from './data/terrenos.json';
 import estiloJson from './data/estilo.json';
+import { margemDaGramaNaArea, type MargemDaGrama } from './sim/mapa/grama_chunk';
 import { feixesDoHorario, lerEstilo } from './estilo';
 import { PERFIS, ROTULO_QUALIDADE, proximaQualidade, qualidadeInicial, type NomeQualidade } from './qualidade';
 
@@ -213,6 +214,10 @@ const passadaLobo = new Passada();
 /** L14: o toque das patas do modelo (a `passadaLobo` fica de reserva, sem esqueleto). */
 let toqueLobo: ToquePatas | null = null;
 const amostrasPatas: AmostraPata[] = [];
+/** L17: a margem da grama por área de 32 u, para `__GALAPAGO__.gramaEm` (captura). */
+const gramaCaptura = new Map<string, MargemDaGrama | undefined>();
+/** As patas que pousaram neste quadro (lidas logo depois do mixer, em `syncViews`). */
+let pousosLobo: PataNoChao[] = [];
 let pegadasView: PegadasView | null = null;
 let agua: ReturnType<typeof aguaMapa> | null = null;
 let aguaAcc = 0;
@@ -1443,7 +1448,10 @@ function patasQueTocaram(dt: number): PataNoChao[] {
   const leitor = world?.wolf.patas;
   if (leitor) {
     toqueLobo ??= new ToquePatas({ apoio: leitor.apoio });
-    return toqueLobo.amostrar(leitor.ler(amostrasPatas), dt, velMarcha / PX, rumo, noChao);
+    const pousos = toqueLobo.amostrar(leitor.ler(amostrasPatas), dt, velMarcha / PX, rumo, noChao);
+    // L17/B30: a pata no apoio fica presa na marca (a perna dobra até ela).
+    leitor.fixar(toqueLobo.desvio);
+    return pousos;
   }
   const c = paraCena(corpo.pos);
   const marcha = corpo.trotando() ? MARCHA_LOBO_GALOPE : MARCHA_LOBO_PASSO;
@@ -1454,9 +1462,10 @@ function atualizarPegadas(dt: number): void {
   if (!corpo) return;
   const c = paraCena(corpo.pos);
   const chunks = cenaJanela?.conteudoAtual?.chunks;
-  for (const pata of patasQueTocaram(dt)) {
+  for (const pata of pousosLobo) {
     pegadas.marcar(pata, lamaNoPonto(superficie, chunks, pata.x, pata.z));
   }
+  pousosLobo = [];
   if (tempo) pegadas.passo(dt * tempo.fator * tempo.velocidade, climaAgora?.chuva ?? 0);
   pegadasView ??= criarPegadasView();
   pegadasView.atualizar(pipeline.renderer, pegadas.lista, pegadas.versao, c.x, c.z, dt);
@@ -1473,18 +1482,18 @@ function syncViews(dt: number): void {
   // VAGAR da autonomia movem o corpo com `emRota()` falso. Antes o clipe caía
   // em Idle e o lobo "travava duro" escorregando pelo chão.
   const andando = corpo.emDeslocamento();
-  world.wolf.setClip(
-    corpo.ataque
-      ? 'Attack'
-      : corpo.noAr()
-        ? 'Gallop_Jump'
-        : andando
-          ? (corpo.trotando() ? 'Gallop' : 'Walk')
-          : 'Idle'
-  );
-  // A passada do clipe é calibrada para 28 px/s (Walk) e 110 px/s (Gallop);
-  // na neve (0,65×), na rampa, na inércia e no sprint o corpo anda em outra
-  // velocidade — sem casar o clipe, o pé patina. A velocidade sai do próprio
+  const clipe = corpo.ataque
+    ? 'Attack'
+    : corpo.noAr()
+      ? 'Gallop_Jump'
+      : andando
+        ? (corpo.trotando() ? 'Gallop' : 'Walk')
+        : 'Idle';
+  world.wolf.setClip(clipe);
+  // L17/B30: o ritmo do clipe é a velocidade REAL do corpo ÷ a velocidade
+  // natural do clipe (`ritmoDoLobo`): a pata no apoio recua tão depressa
+  // quanto o corpo avança e fica parada no chão. Na neve, na rampa, na
+  // inércia e no sprint o corpo anda em outra velocidade; ela sai do próprio
   // deslocamento do quadro, então vale para qualquer causa.
   const velPx = dt > 0 ? Math.hypot(corpo.pos.x - posAnterior.x, corpo.pos.y - posAnterior.y) / dt : 0;
   posAnterior.x = corpo.pos.x;
@@ -1492,11 +1501,11 @@ function syncViews(dt: number): void {
   // Suaviza a medida: com passo fixo de 1/60 s há quadro sem passo, e sem o
   // filtro a velocidade do clipe piscava (0,65× ↔ 1×) e travava a passada.
   velMarcha += (velPx - velMarcha) * (1 - Math.exp(-Math.max(dt, 0) / 0.12));
-  const nominal = corpo.trotando() ? corpo.velocidade : corpo.velocidadeCaminhada;
-  world.wolf.setMarcha(
-    andando && !corpo.ataque && !corpo.noAr() ? velMarcha / Math.max(nominal, 1) : 1
-  );
+  world.wolf.setMarcha(andando ? ritmoDoLobo(clipe, velMarcha / PX) : 1);
   world.wolf.mixer.update(dt);
+  // As patas logo depois do mixer: o pouso e a trava (os ossos já presos
+  // para o render e para quem ler os pés depois neste quadro).
+  pousosLobo = patasQueTocaram(dt);
 
   // Eixo da câmera: no animal, mas ADIANTADO ao longo do caminho conforme o
   // trecho que falta. Caminhos longos mostram o destino; a mola abaixo evita
@@ -2000,6 +2009,16 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
       return pegadasView;
     },
     lamaEm: (x: number, z: number) => lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z),
+    // L17: o fator de crescer da grama da beira (`margemDaGramaNaArea`) no
+    // ponto — abaixo de 0,45 (`GRAMA_SOME`) não nasce grama. A captura das
+    // pegadas procura lama descoberta por ele. 1 sem água perto.
+    gramaEm: (x: number, z: number) => {
+      const x0 = Math.floor(x / 32) * 32, z0 = Math.floor(z / 32) * 32;
+      const semente = mapaJanela?.semente ?? gerente?.semente ?? 42;
+      const chave = `${semente}:${x0}:${z0}`;
+      if (!gramaCaptura.has(chave)) gramaCaptura.set(chave, margemDaGramaNaArea(x0, z0, 32, 32, semente));
+      return gramaCaptura.get(chave)?.crescer(x, z) ?? 1;
+    },
     andarPegadas: (x0: number, z0: number, x1: number, z1: number, galope = false) => {
       const chunksModelo = cenaJanela?.conteudoAtual?.chunks;
       // L14: o MODELO anda o trecho (clipe, ossos, toque) — o mesmo caminho do jogo.
