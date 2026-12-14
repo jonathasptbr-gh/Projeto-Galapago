@@ -39,10 +39,10 @@ mexe só na linha do próprio item.
 | Vento | — (V3 e V3b publicados: 67b8383, afb239a, 2c5a3e2, 47544da) | — | outra frente no vento ou na passagem da vegetação |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L16 publicado em 5510ad3 e d3003b9) | — | — (só deixa testes mais baratos) |
-| Revisão (RV) | onda 1: água determinística + M-L5 + Node (em andamento; app feito: 34b34bd, 22ed8ee; janela feita: 5765717, 57fcb40, db42b7a; bugs feitos: 98b6b18, 6772b24, 14adba3, 0cf48d0; cratera feita: 2ca5ee6; rio e câmera: M-L1 e D-L4 feitos, d4041f8, a127176, f4c5291) | ondas 2 e 3 | durante a execução, nenhuma outra frente no mesmo sistema |
+| Revisão (RV) | onda 2: geração (M-L3, M-L6, M-L4, M-L8, M-L10) ∥ estações e flora (B-L5, B-L6) (em andamento); sombra e GPU espera o B33 (mesmos sistemas) e a decisão do PX (D-L2, pós). Onda 1 feita: janela 5765717, 57fcb40, db42b7a; bugs 98b6b18, 6772b24, 14adba3, 0cf48d0; rio e câmera d4041f8, a127176, f4c5291; cratera 2ca5ee6; app 34b34bd, 22ed8ee; água determinística e M-L5 042018a, 9f5ecff; Node 24 no gate c1950d9 | onda 3 | durante a execução, nenhuma outra frente no mesmo sistema |
 | Estilo de imagem (PX) | estudo visual pixelado × pintura, com FPS e protótipo atrás de `?estilo=` (em andamento) | decisão do operador; se aprovado, entra junto do D-L2 (onda 2) | gancho mínimo no `render.ts`; não mexe nos sistemas da onda 1 |
 
-**Retomada da gerência** (para uma gerência nova ou depois de compactar): as frentes "em andamento" acima são as sessões filhas vivas (ids com `list_sessions` de filhas); relatórios entram **um por vez** ([protocolo](PROTOCOLO-AGENTES.md)); o operador ainda deve a **lista da neve** (5b), que vem junto das **10 decisões da montanha** (plano MB); a **onda 2** da RV abre quando as quatro sessões da onda 1 fecharem, sem nova pergunta (já aprovada).
+**Retomada da gerência** (para uma gerência nova ou depois de compactar): as frentes "em andamento" acima são as sessões filhas vivas (ids com `list_sessions` de filhas); relatórios entram **um por vez** ([protocolo](PROTOCOLO-AGENTES.md)); o operador ainda deve a **lista da neve** (5b), que vem junto das **10 decisões da montanha** (plano MB); a **onda 2** da RV está aberta (já aprovada); a sessão "sombra e GPU" abre quando o B33 fechar, sem nova pergunta.
 | Clima | — (item 5 publicado: 0daff76, a305698, d625b7c, 448ca58, fc9db7e) | 5b revisão da neve (aguarda a lista do operador) → GL2 | outra frente no clima, calendário ou céu |
 | Mapa e relevo | — (plano MB publicado em 3e72220; decisões junto com a neve 5b) | M0 (opção escolhida) | outra frente na geração do mapa (`sim/mapa/`); o M0 só estuda |
 
@@ -207,7 +207,7 @@ plano antes da execução.
 
 | onda | sessão | lotes |
 |------|--------|-------|
-| 1 | Rio e câmera | M-L1 e D-L4 feitos (d4041f8, a127176; CI consertado em f4c5291: o hash lê Float32, porque Node 22 e 24 diferem no último bit); M-L5 desfeito (o `aguaEm` com cache frio difere em ~1e-10). Operador, 2026-12-14: corrigir esse determinismo antes, depois o M-L5, e alinhar o Node do gate ao do CI (24) — em sessão própria |
+| 1 | Rio e câmera | M-L1 e D-L4 feitos (d4041f8, a127176; CI consertado em f4c5291: o hash lê Float32, porque Node 22 e 24 diferem no último bit); determinismo da água (042018a: `contextoDoLado` devolvia Float64 na 1ª consulta; ≤ 3e-8 u em ~0,5% dos pontos) e M-L5 (9f5ecff: janela com água 2,7 → 1,7 s no Worker, +4,4 MB) feitos; Node 24 no gate pela `.nvmrc` (c1950d9) |
 | 1 | Janela | M-L2, M-L7 e B-L2 feitos (5765717, 57fcb40, db42b7a); M-L9 feito em sessão própria (2ca5ee6: cratera montada em fila, 4 ms por quadro, sob nuvem de poeira ou névoa) |
 | 1 | Bugs | B5, B-L1, B-L4 e B-L8 feitos (98b6b18, 6772b24, 14adba3, 0cf48d0); B18 fica como está (operador, 2026-12-14: cratera de build antigo não é gravada sobre save mais novo, sem aviso) |
 | 1 | App | C-L4 e fim das copas de reserva feitos (34b34bd, 22ed8ee): deploy só de código 18,1 → 0,7 MB; flora da alta 15,7 → 9,0 MB |
