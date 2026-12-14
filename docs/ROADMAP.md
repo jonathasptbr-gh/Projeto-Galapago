@@ -209,9 +209,32 @@ de um eixo até a calota; calota infinita e hostil com ilusão de saída; polo a
 | GL5 | **Calota infinita** | deserto de neve com nevascas e sem alimento; avançar parece infinito, voltar tira rápido (faixa repetida além da borda) | GL2, GL4 |
 | GL6 | **Sol pela latitude** (opcional) | dia longo no verão do frio, sol como bússola | GL1 |
 | GL7 | **Faixas quentes** (futuro) | o operador quer biomas quentes e secos (estepe, deserto, savana) além do eixo frio (2026-12-14); pede rever o modelo de globo (hoje só esfria para os dois lados); **tropical em hibernação** — exige mar, e não haverá vida marinha tão cedo | GL1–GL5 |
-| M0 | ~~**Montanhas com forma — estudo**~~ feito ([estudo](ESTUDO-M0-MONTANHAS.md), daba480) | diagnóstico e opções A–E; **decisão do operador** (2026-12-14): quer altitudes elevadas, picos e montanhas de verdade; a montanha é um **bioma à parte e completo**, detalhado como a planície — cachoeiras, lagos de altitude, neve e gelo, trilhas e várias rotas de subida, penhascos e desfiladeiros — com **zonas de transição** para rios e o resto não quebrarem | GL0 |
-| MB | **Plano do bioma de montanha** | conceito e roadmap do bioma (docs/conceito/montanha.md): forma e picos, transições com planície e rios, água de altitude, neve e gelo, rotas e trilhas, penhascos e desfiladeiros, flora e rocha, criatura; itens M1… em ordem, com o que o operador decide | M0, GL1b |
+| M0 | ~~**Montanhas com forma — estudo**~~ feito ([estudo](ESTUDO-M0-MONTANHAS.md), daba480) | diagnóstico e opções A–E; **decisão do operador** (2026-12-14): quer altitudes elevadas, picos e montanhas de verdade; a montanha é um **bioma à parte e completo**, detalhado como a planície — cachoeiras, lagos de altitude, neve e gelo, trilhas e várias rotas de subida, penhascos e desfiladeiros — com **zonas de transição** para rios e o resto não quebrarem; as opções do M0 entram no plano MB (B na forma, C + E na leitura, D nas pedras, A trocado pelo soerguimento) | GL0 |
+| MB | ~~**Plano do bioma de montanha**~~ feito ([conceito](conceito/montanha.md)) | o bioma como regra: campo de maciço (cadeias e maciços isolados) que soma até ~36 u, pico de ~50 u, sopé de ~200 u, frio do pico por termo extra pela altura em u com teto (o nível segue saturando em 8), andares pela temperatura, rotas garantidas e anti-poço, água de altitude e cachoeiras; itens M1–M11 [abaixo](#montanha--bioma-completo-proposta-aguarda-o-operador); **10 decisões do operador** no [conceito](conceito/montanha.md#decisões-para-o-operador) | M0, GL1b |
 | GL3a | ~~**Modelos das espécies frias**~~ feito ([guia](guias/flora.md#espécies-frias-na-oficina-gl3a)): abeto estreito e pinheiro de fuste nu na oficina, com cartões e T3 (agulhas num atlas próprio; o do jogo não muda), bétula-anã, salgueiro-anão, musgo, líquen e líquen na rocha; dados do GL3 em `flora_especies.json` (`frias`); asset `flora_frias.json` fora do jogo; a conífera atual fica (lê como abeto largo) | abeto, pinheiro, bétula-anã, salgueiro-anão, musgo, líquen na oficina, já com a folhagem do T3/T3b, sem posicionar (a colocação por faixa é o GL3) | T3b |
+
+### Montanha — bioma completo (proposta, aguarda o operador)
+
+Plano do MB em [montanha](conceito/montanha.md#proposta-de-roadmap); a
+ordem e os números esperam as [decisões do operador](conceito/montanha.md#decisões-para-o-operador).
+Substitui as etapas M1–M4 do estudo M0 (não são as fatias M0–M3 da
+microfauna do item 6). Em série: M1 → M2 → M4 → M5 (geração do mapa; a M4
+também ocupa a frente Água); em paralelo: M3 com M4/M5, M6 com M5, M7 com
+M6.
+
+| # | item | o que entrega | depende de |
+|---|------|---------------|------------|
+| M1 | **Maciço e soerguimento** | campo de maciço (cadeias e maciços isolados), até ~36 u de soerguimento com sopé de ~200 u, picos sorteados, ruído girado; início intacto bit a bit; frio do pico pela altura em u com teto | GL1b |
+| M2 | **Forma alpina e anti-poço** | cristas, colos, circos, vales em U, terraços e escarpas em três escalas, duas rochas; queda limitada a ~6 u; teste de alcance e volta | M1 |
+| M3 | **Rocha e leitura** | rocha pela inclinação com estratos ou granito, grama cortada > 35°, parede escura com topo marcado, tom da altitude; silhueta do lobo atrás do relevo | M2 |
+| M4 | **Água de montanha e transições** | nascentes e lagos de circo, lago de altitude, vale em U, leque de cascalho no pé, cânion com saídas; rio que nunca sobe | M2 |
+| M5 | **Rotas e trilhas** | ≥ 2 rotas por pico (fácil em serpentina, crista, degraus), colos garantidos, rampas nas escarpas, chão gasto das trilhas de animal | M4 |
+| M6 | **Cachoeiras** | cortina, espuma, névoa, poço e trilha lateral, de 1 a ~25 u | M4 |
+| M7 | **Pedras e lapas** | tálus, matacões, campo de blocos, lapa de abrigo; ≤ +5% de triângulos | M5 |
+| M8 | **Flora alpina** | andares pela temperatura; pinheiro torto e flor alpina novos | GL3, M3 |
+| M9 | **Neve e gelo da montanha** | neve perene e sazonal pela temperatura local, lago de circo e cachoeira congelados | GL2, GL4, M6 |
+| M10 | **Clima de montanha** | vento pela altura, nevasca no alto, nuvem presa ao pico, raio na crista | GL2 (depois do item 5) |
+| M11 | **Criatura na montanha** | pouso pesado, abrigo na lapa, ganchos de fauna para os itens 7–8 | M7; o abrigo espera o núcleo |
 
 ---
 
