@@ -47,6 +47,18 @@ const SEMENTE = 42;
 const ORIGEM = origemDoSelo(SEMENTE);
 
 /**
+ * A janela do selo, preparada (caminho do Worker, ~7 s) e gerada (caminho
+ * síncrono, ~1 s), uma vez por arquivo: os casos só LEEM estes dados (quem
+ * transfere buffers clona antes). B9: antes, cada caso refazia os dois.
+ */
+let preparada: ReturnType<typeof prepararJanela> | null = null;
+let gerada: ReturnType<typeof gerarJanela> | null = null;
+const janelaPreparada = (): ReturnType<typeof prepararJanela> =>
+  (preparada ??= prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE));
+const janelaGerada = (): ReturnType<typeof gerarJanela> =>
+  (gerada ??= gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE));
+
+/**
  * PRÉ-CONSTRUÇÃO (2026-12-01) — o que dá para provar sem WebGL.
  *
  * O shift deixou de gerar tudo no quadro: a regra do streaming virou uma
@@ -200,8 +212,8 @@ describe('streaming — direção para corpo parado', () => {
 
 describe('preparo puro da janela — o que o Worker entrega', () => {
   it('mapa, vegetação e grama batem com o caminho síncrono', () => {
-    const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
-    const mapa = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
+    const dados = janelaPreparada();
+    const mapa = janelaGerada();
 
     expect(dados.mapa.celulas).toEqual(mapa.celulas);
     expect(dados.mapa.alturas).toEqual(mapa.alturas);
@@ -256,21 +268,30 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     expect(buffers[0].byteLength).toBeGreaterThan(0);
   });
 
-  it('relevo, margem e lâmina d\'água do Worker dão a MESMA malha da thread principal', () => {
-    const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
-    const mapa = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
-    // O que chega do Worker: clone estruturado com os buffers transferidos.
-    const recebido = structuredClone(dados, { transfer: buffersDePreparo(dados) });
+  /** O que chega do Worker: clone estruturado com os buffers transferidos. */
+  function recebidoDoWorker(): ReturnType<typeof prepararJanela> {
+    // O objeto do Worker é uma cópia do preparo guardado: transferir destaca
+    // os buffers dele, não os da memória que os outros casos leem.
+    const enviado = structuredClone(janelaPreparada());
+    return structuredClone(enviado, { transfer: buffersDePreparo(enviado) });
+  }
+  const iguais = (a: THREE.BufferGeometry, b: THREE.BufferGeometry): void => {
+    expect(Object.keys(a.attributes).sort()).toEqual(Object.keys(b.attributes).sort());
+    for (const nome of Object.keys(a.attributes)) {
+      expect(a.getAttribute(nome).array, nome).toEqual(b.getAttribute(nome).array);
+    }
+    expect(a.index?.array).toEqual(b.index?.array);
+  };
+
+  // B9: o caso único "relevo, margem e lâmina" levava 23 s sozinho (folga
+  // própria de 45 s); dividido em relevo+margem e lâmina, com a janela
+  // preparada uma vez só, cada parte cabe no limite padrão.
+  it('relevo e margem do Worker dão a MESMA malha da thread principal', () => {
+    const mapa = janelaGerada();
+    const recebido = recebidoDoWorker();
     const memoWorker = new Map(recebido.chunksMapa!.map((c) => [`${c.cx},${c.cz}`, c]));
-    const iguais = (a: THREE.BufferGeometry, b: THREE.BufferGeometry): void => {
-      expect(Object.keys(a.attributes).sort()).toEqual(Object.keys(b.attributes).sort());
-      for (const nome of Object.keys(a.attributes)) {
-        expect(a.getAttribute(nome).array, nome).toEqual(b.getAttribute(nome).array);
-      }
-      expect(a.index?.array).toEqual(b.index?.array);
-    };
     let comAgua = 0;
-    let comLamina = 0;
+    expect(recebido.margens).toHaveLength(25);
     for (const m of recebido.margens!) {
       // Thread principal sem nada do Worker × com a memória e a margem dele.
       const principal = relevoDoChunkNaJanela(m.cx, m.cz, mapa, new Map(), []);
@@ -280,6 +301,18 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
       if (m.margem) comAgua++;
       semearMargemDoChunk(doWorker.relevo, m.margem);
       iguais(geometriaTerrenoRelevo(doWorker.relevo), geometriaTerrenoRelevo(principal.relevo));
+    }
+    // A janela do teste tem água: a comparação cobre a margem.
+    expect(comAgua).toBeGreaterThan(0);
+  });
+
+  it('a lâmina d\'água do Worker dá a MESMA malha da thread principal', () => {
+    const mapa = janelaGerada();
+    const recebido = recebidoDoWorker();
+    let comLamina = 0;
+    expect(recebido.margens).toHaveLength(25);
+    for (const m of recebido.margens!) {
+      const principal = relevoDoChunkNaJanela(m.cx, m.cz, mapa, new Map(), []);
       // A lâmina que o Worker mandou × a função antiga (antes de virar
       // buffers puros), na thread principal.
       const laminaW = m.lamina ? geometriaDaLamina(m.lamina, m.margem) : null;
@@ -301,12 +334,9 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
         if (novaSolta && antigaSolta) iguais(novaSolta.deleteAttribute('turvoAgua'), antigaSolta);
       }
     }
-    // A janela do teste tem água: a comparação cobre a margem e a lâmina.
-    expect(comAgua).toBeGreaterThan(0);
+    // A janela do teste tem água: a comparação cobre a lâmina.
     expect(comLamina).toBeGreaterThan(0);
-    // Monta a janela inteira duas vezes (~13 s aqui; no CI já beirava os 20 s
-    // do padrão antes da R1, que somou ~4%): folga própria, não trava escondida.
-  }, 45_000);
+  });
 
   it('a matriz composta casa com o cartão semeado (translação e escala)', () => {
     const celulas = Array.from({ length: 8 }, () => ','.repeat(12));
@@ -373,7 +403,7 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
 
 describe('terreno fatiado em chunks — sem emenda', () => {
   it('25 regiões somam a mesma malha da janela inteira', () => {
-    const mapa = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
+    const mapa = janelaGerada();
     const vegetacao = gerarVegetacaoDaJanela(mapa);
     const mundo = mundoDaJanela(mapa, TERRENOS, vegetacao);
     const origem: [number, number] = [mapa.origem[0], mapa.origem[1]];

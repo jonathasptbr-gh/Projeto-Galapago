@@ -159,11 +159,13 @@ describe('A7e — janela real (semente 42)', () => {
     return { funda: funda / terra, maior, total };
   }
 
-  it('tempestade de 150 s: o rio sobe ~15 cm sem afogar o mapa; sem chuva volta ao normal', () => {
-    // Pela regra, em várias janelas em volta do início. A planície aluvial
-    // (N6) alaga na cheia por regra: "sem afogar" vale fora dela, e dentro
-    // dela parte fica funda. O volume que seca conta a janela inteira.
-    for (const [dx, dz] of [[0, 0], [-48, 0], [0, -48]]) {
+  // Pela regra, em várias janelas em volta do início. A planície aluvial
+  // (N6) alaga na cheia por regra: "sem afogar" vale fora dela, e dentro
+  // dela parte fica funda. O volume que seca conta a janela inteira.
+  // B9: um caso por janela (as três juntas passavam de 20 s no CI); cada
+  // janela é independente, nada se soma entre elas.
+  it.each([[0, 0], [-48, 0], [0, -48]])('tempestade de 150 s na janela %i,%i: o rio sobe ~15 cm sem afogar o mapa; sem chuva volta ao normal', (dx, dz) => {
+    {
       const a = janela(OX + dx, OZ + dz);
       expect(a.agua.rioDeCheia.size).toBeGreaterThan(100);
       const { planicie, alagavel } = planicieDaJanela(a.origem, a.agua);

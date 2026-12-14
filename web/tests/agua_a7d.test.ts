@@ -214,12 +214,16 @@ describe('A7d — janela real: alagamento limitado e faixa nova já alagada', ()
     return { molhada: molhada / terra, funda: funda / terra, maior };
   }
 
-  it('150 s de tempestade: poças e alagamento, sem cobrir o mapa (antes: 29% fundo, 0,9 u)', () => {
-    // Pela regra, em várias janelas em volta do início: fora da planície
-    // aluvial (que alaga por regra, N6) a chuva não afoga o mapa; dentro
-    // dela, parte fica funda. De cada janela anda-se 16 u na chuva.
-    let faixasFundas = 0;
-    for (const [dx, dz] of [[0, 0], [-48, 0], [0, -48]]) {
+  // Pela regra, em várias janelas em volta do início: fora da planície
+  // aluvial (que alaga por regra, N6) a chuva não afoga o mapa; dentro
+  // dela, parte fica funda. De cada janela anda-se 16 u na chuva.
+  // B9: um caso por janela (as três juntas passavam de 20 s no CI); a
+  // exigência de alguma faixa funda continua valendo sobre as três, no
+  // caso final, que lê o que cada janela mediu.
+  const JANELAS_A7D = [[0, 0], [-48, 0], [0, -48]] as const;
+  const faixaFunda = new Map<string, boolean>();
+  it.each(JANELAS_A7D)('150 s de tempestade na janela %i,%i: poças e alagamento, sem cobrir o mapa (antes: 29% fundo, 0,9 u)', (dx, dz) => {
+    {
       const a = janela(OX + dx, OZ + dz);
       const { planicie, alagavel } = planicieDaJanela(a.origem, a.agua);
       chuva(a.agua, 1, 150);
@@ -257,8 +261,13 @@ describe('A7d — janela real: alagamento limitado e faixa nova já alagada', ()
       const depois = medir(b.agua, naFaixa);
       expect(medir(b.agua, naFaixa, fb).molhada, `${dx},${dz}`).toBeGreaterThan(comumChuva.molhada * 0.35);
       // Há água funda na faixa onde ela tem bacia (nem toda faixa de 16 u tem).
-      if (faixa.funda > 0 && depois.funda > 0) faixasFundas++;
+      faixaFunda.set(`${dx},${dz}`, faixa.funda > 0 && depois.funda > 0);
     }
-    expect(faixasFundas).toBeGreaterThan(0);
+  });
+
+  it('alguma das três faixas novas tem água funda', () => {
+    // Depende dos casos por janela acima; rodando este sozinho, falha.
+    expect(faixaFunda.size, 'rode as três janelas antes').toBe(JANELAS_A7D.length);
+    expect([...faixaFunda.values()].some(Boolean)).toBe(true);
   });
 });

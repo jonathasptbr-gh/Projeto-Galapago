@@ -58,9 +58,12 @@ describe('água A8c — nível rente e barrancos', () => {
           for (const lado of [-1, 1]) {
             const nx = (-sz / l) * lado, nz = (sx / l) * lado;
             let sobe = 0;
+            // B9: a altura em d + 0,25 é a h0 do passo seguinte; antes cada
+            // ponto era amostrado duas vezes (mesmos pontos, mesma conta).
+            let h1 = aguaEm(px, pz, S, baseJogo).chao;
             for (let d = 0; d < 5; d += 0.25) {
-              const h0 = aguaEm(px + nx * d, pz + nz * d, S, baseJogo).chao;
-              const h1 = aguaEm(px + nx * (d + 0.25), pz + nz * (d + 0.25), S, baseJogo).chao;
+              const h0 = h1;
+              h1 = aguaEm(px + nx * (d + 0.25), pz + nz * (d + 0.25), S, baseJogo).chao;
               // Mais íngreme que andar (45°) conta como parede.
               if (h1 - h0 > 0.25) sobe += h1 - h0;
             }

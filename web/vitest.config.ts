@@ -1,11 +1,18 @@
+import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
-    // A janela de 80×80 e os testes de terreno/grama passam de 5 s quando o
-    // suite roda em paralelo; 20 s cobre sem esconder travamento real.
+    // Um worker por núcleo (o padrão do Vitest deixa um núcleo parado). Os
+    // testes são CPU pura e a thread principal só coordena: medido no B9
+    // (2026-12-14, 4 núcleos como o runner do CI), 3 → 4 workers baixou o
+    // suite de ~3 min 40 s para ~3 min, sem piorar o caso mais lento.
+    maxWorkers: availableParallelism(),
+    // Limite por caso. Caso que passa de ~10 s sozinho se divide ou
+    // reaproveita a janela gerada (guia web, "Testes lentos"); subir o
+    // limite não é a correção.
     testTimeout: 20_000,
     hookTimeout: 20_000,
   },

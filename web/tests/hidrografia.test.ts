@@ -48,14 +48,21 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
     geo!.dispose();
   });
 
-  it('sementes diferentes têm lago terminal e início seco, sem mar nem limite de 1024', () => {
-    for (const seed of [...Array.from({ length: 50 }, (_, i) => i), 777, 314159, S]) {
+  // As mesmas 53 sementes, em quatro casos (B9: juntas levavam 13–15 s
+  // sozinhas, perto do limite de 20 s com o suite em paralelo).
+  const SEMENTES_G1 = [...Array.from({ length: 50 }, (_, i) => i), 777, 314159, S];
+  it.each([0, 1, 2, 3])('sementes diferentes têm lago terminal e início seco, sem mar nem limite de 1024 (parte %i de 4)', (parte) => {
+    const n = Math.ceil(SEMENTES_G1.length / 4);
+    for (const seed of SEMENTES_G1.slice(parte * n, (parte + 1) * n)) {
       const [sx, sz] = inicioDoMundo(seed);
       const { gx, gz } = baciaEm(0, 0, seed);
       const b = descreverBacia(gx, gz, seed, baseJogo);
       expect(aguaFixaEm(b.lagoX, b.lagoZ, seed)?.tipo, `lago ${seed}`).toBe('lago');
       expect(aguaFixaEm(sx + 0.5, sz + 0.5, seed), `início seco ${seed}`).toBeNull();
     }
+  });
+
+  it('bacia remota (20, −17) tem lago, sem limite de 1024', () => {
     const remoto = descreverBacia(20, -17, S, baseJogo);
     expect(aguaFixaEm(remoto.lagoX, remoto.lagoZ)?.tipo).toBe('lago');
   });

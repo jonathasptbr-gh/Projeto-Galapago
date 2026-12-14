@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import terrenosJson from '../src/data/terrenos.json';
 import { gerarJanela } from '../src/sim/mapa/janela';
@@ -51,11 +51,37 @@ function terrenoDoChunk(cena: CenaJanela, cx: number, cz: number): Float32Array 
   return malha.geometry.getAttribute('position').array as Float32Array;
 }
 
+/** Na janela do selo, a coluna 4 é a beira leste; estas linhas dela são comparadas. */
+const COLUNA_BEIRA = 4;
+const LINHAS_BEIRA = [0, 2, 4];
+
+/**
+ * A cena do boot na janela do selo, montada uma vez para os dois casos (B9:
+ * cada montagem custa ~8 s). O terreno da beira é copiado logo ao montar,
+ * antes de qualquer troca de janela; o caso da troca usa a cena depois.
+ */
+let boot: Promise<{ cena: CenaJanela; scene: THREE.Scene; naBeira: number[][] }> | null = null;
+function cenaDoBoot() {
+  boot ??= (async () => {
+    const [ox, oz] = origemDoSelo(SEMENTE);
+    const { cena, scene } = await cenaEm([ox, oz]);
+    const naBeira = LINHAS_BEIRA.map((l) => Array.from(terrenoDoChunk(cena, ox / 16 + COLUNA_BEIRA, oz / 16 + l)));
+    return { cena, scene, naBeira };
+  })();
+  return boot;
+}
+afterAll(async () => {
+  if (!boot) return;
+  const { cena, scene } = await boot;
+  cena.conteudoAtual?.dispose();
+  scene.clear();
+});
+
 describe('cache de chunks da cena (etapa 2, 2026-12-03)', () => {
   it('a troca reaproveita os 20 chunks que continuam e monta só os 5 novos', async () => {
     const [ox, oz] = origemDoSelo(SEMENTE);
-    const { cena, scene } = await cenaEm([ox, oz]);
-    try {
+    const { cena } = await cenaDoBoot();
+    {
       expect(cena.chunksGuardados).toBe(25);
       expect(cena.chunksFaltando(ox, oz)).toEqual([]);
       const faltando = cena.chunksFaltando(ox + 16, oz);
@@ -82,22 +108,16 @@ describe('cache de chunks da cena (etapa 2, 2026-12-03)', () => {
       expect(cena.chunksFaltando(ox, oz)).toHaveLength(5 + 5 * (RETENCAO_CHUNKS + 1) - 5 * RETENCAO_CHUNKS);
       expect(cena.chunksGuardados).toBe(25 + 5 * RETENCAO_CHUNKS);
       cena.processarDescarte(Infinity);
-    } finally {
-      cena.conteudoAtual?.dispose();
-      scene.clear();
     }
-  }, 60_000);
+  });
 
   it('o chunk que nasce na BEIRA da janela tem o mesmo terreno de quando nasce no miolo', async () => {
     const [ox, oz] = origemDoSelo(SEMENTE);
     // Na janela em (ox, oz) o chunk da coluna 4 está na beira leste; na janela
     // em (ox + 32, oz) ele está no miolo (coluna 2).
-    const a = await cenaEm([ox, oz]);
-    const cx = ox / 16 + 4;
-    const linhas = [oz / 16, oz / 16 + 2, oz / 16 + 4];
-    const naBeira = linhas.map((cz) => Array.from(terrenoDoChunk(a.cena, cx, cz)));
-    a.cena.conteudoAtual?.dispose();
-    a.scene.clear();
+    const { naBeira } = await cenaDoBoot();
+    const cx = ox / 16 + COLUNA_BEIRA;
+    const linhas = LINHAS_BEIRA.map((l) => oz / 16 + l);
     vi.restoreAllMocks();
     const b = await cenaEm([ox + 32, oz]);
     try {
@@ -107,5 +127,5 @@ describe('cache de chunks da cena (etapa 2, 2026-12-03)', () => {
       b.cena.conteudoAtual?.dispose();
       b.scene.clear();
     }
-  }, 60_000);
+  });
 });

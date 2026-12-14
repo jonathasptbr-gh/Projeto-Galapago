@@ -226,12 +226,14 @@ describe('B1 — janela real em tempestade: a poça cresce aos poucos', () => {
     return g.fundo(i) + g.agua[i] - alta;
   }
 
-  it('150 s de tempestade: nenhum salto por passo nem monte de água longe do rio', () => {
-    // Antes: 8,8–13 cm numa célula num passo e montes de 5–6 cm.
-    // Pela regra, em várias janelas em volta do início. N6: a planície
-    // aluvial alaga na cheia por regra — a cheia que transborda nela num
-    // passo não é chuva nascendo: o volume por passo conta a terra fora dela.
-    for (const [ox, oz] of [[OX, OZ], [OX + 48, OZ + 16], [OX - 48, OZ], [OX, OZ - 48]]) {
+  // Antes: 8,8–13 cm numa célula num passo e montes de 5–6 cm.
+  // Pela regra, em várias janelas em volta do início. N6: a planície
+  // aluvial alaga na cheia por regra — a cheia que transborda nela num
+  // passo não é chuva nascendo: o volume por passo conta a terra fora dela.
+  // B9: um caso por janela (as quatro juntas passavam de 20 s no CI).
+  it.each([[0, 0], [48, 16], [-48, 0], [0, -48]])('150 s de tempestade na janela %i,%i do início: nenhum salto por passo nem monte de água longe do rio', (dx, dz) => {
+    const [ox, oz] = [OX + dx, OZ + dz];
+    {
       const jan = janela(ox, oz);
       const g = jan.agua;
       const { alagavel } = planicieDaJanela(jan.origem, g);

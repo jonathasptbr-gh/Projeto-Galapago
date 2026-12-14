@@ -59,6 +59,26 @@ aponta o executável para o smoke e para a captura.
 pode ser copiado pelas opções. [`metrica_quadros.ts`](../../web/src/metrica_quadros.ts)
 mede intervalo real, sem esconder travadas pelo `dt` fixo.
 
+### Testes lentos
+
+O Vitest ([config](../../web/vitest.config.ts)) usa um worker por núcleo e
+limite de 20 s por caso. Com o suite em paralelo (CI de 4 núcleos), um caso
+leva cerca do dobro do que leva sozinho; por isso **caso que passa de ~10 s
+sozinho é dividido**, não ganha limite maior. Os modos usados:
+
+- um caso por janela ou por grupo de sementes (`it.each`), quando cada
+  iteração prova sozinha o que o laço provava (água da N6, hidrografia,
+  gerenciador); o que soma entre iterações fica num caso final;
+- a janela, a cena ou o preparo gerado uma vez por arquivo, em memória
+  preguiçosa, quando os casos só leem (prefetch, `edicao_relevo`,
+  `cache_chunks`); quem transfere ou muta clona antes;
+- gerar só o necessário (`prepararJanela` só com os chunks que o caso olha)
+  e não amostrar duas vezes o mesmo ponto.
+
+Medir: `pnpm vitest run --reporter=json --outputFile=<arquivo>` e ordenar
+os `assertionResults` por `duration`. Alguns testes de margem e flora ainda
+têm limite próprio (`}, 120000)`); são de outras frentes.
+
 ### Print do jogo, quando precisar
 
 Ferramenta **opcional** (nada no gate depende dela), para ver o que o jogo

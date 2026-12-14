@@ -104,14 +104,21 @@ describe('GerenciadorJanela', () => {
     gerente.mover(0, -1);
     expect(gerente.origem).toEqual([16, -16]);
     expect(gerente.deslocamento).toEqual([0, -16]);
+  });
 
-    // 20 chunks em diagonal.
-    for (let i = 0; i < 20; i++) {
+  // B9: os 20 chunks em diagonal geram 20 janelas (~0,4 s cada); o caso
+  // único passava de 9 s sozinho. Cada `mover` gera a janela do zero na
+  // origem nova, então a caminhada se divide em dois trechos de 10 que
+  // continuam um do outro, com as mesmas 20 janelas.
+  it.each([0, 10])('mover 10 chunks em diagonal a partir do passo %i: a janela acompanha a origem', (k) => {
+    const gerente = new GerenciadorJanela(16 + k * 16, -16 + k * 16);
+    for (let i = k; i < k + 10; i++) {
       gerente.mover(1, 1);
       const [x, z] = gerente.origem;
       expect(gerente.mapa.origem).toEqual([x, z]);
     }
-    expect(gerente.origem).toEqual([16 + 20 * 16, -16 + 20 * 16]);
+    expect(gerente.origem).toEqual([16 + (k + 10) * 16, -16 + (k + 10) * 16]);
+    if (k + 10 < 20) return;
     // A antiga borda (1024) não para mais a janela.
     gerente.mover(60, 0);
     expect(gerente.origem[0]).toBe(16 + 80 * 16);
@@ -135,13 +142,14 @@ describe('GerenciadorJanela', () => {
     expect(parado.deslocamento).toEqual([0, 0]);
   });
 
-  it('mover 20 chunks para -x anda chunk a chunk', () => {
-    const gerente = new GerenciadorJanela(0, 0);
-    for (let i = 0; i < 20; i++) {
+  // B9: mesmos 20 passos, em dois trechos de 10 que continuam um do outro.
+  it.each([0, 10])('mover 20 chunks para -x anda chunk a chunk (passos %i a +10)', (k) => {
+    const gerente = new GerenciadorJanela(-k * TAMANHO_CHUNK, 0);
+    for (let i = k; i < k + 10; i++) {
       gerente.mover(-1, 0);
       expect(gerente.origem[0]).toBe(-(i + 1) * TAMANHO_CHUNK);
     }
-    expect(gerente.origem).toEqual([-20 * TAMANHO_CHUNK, 0]);
+    expect(gerente.origem).toEqual([-(k + 10) * TAMANHO_CHUNK, 0]);
   });
 
   it('a mesma célula de mundo tem a mesma altura em janelas sobrepostas', () => {

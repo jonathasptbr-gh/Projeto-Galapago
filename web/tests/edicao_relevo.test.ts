@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import terrenosJson from '../src/data/terrenos.json';
 import aguaJson from '../src/data/agua.json';
@@ -40,8 +40,22 @@ const SEMENTE = 42;
 
 afterEach(() => vi.restoreAllMocks());
 
-/** Um ponto de terra seca no miolo da janela, longe de água fixa. */
+/**
+ * Um ponto de terra seca no miolo da janela, longe de água fixa. A busca é
+ * pela regra (célula seca e `recusaEdicao`); o resultado fica em memória por
+ * janela e tipo, porque gerar a janela só para achar o ponto custa ~1 s e
+ * vários casos pedem o mesmo (B9).
+ */
+const selosAchados = new Map<string, EdicaoRelevo>();
 function seloEmTerra(origem: [number, number], tipo: 'cratera' | 'aterro', semente = SEMENTE): EdicaoRelevo {
+  const chave = `${origem[0]},${origem[1]},${tipo},${semente}`;
+  const achado = selosAchados.get(chave);
+  if (achado) return { ...achado };
+  const selo = buscarSeloEmTerra(origem, tipo, semente);
+  selosAchados.set(chave, selo);
+  return { ...selo };
+}
+function buscarSeloEmTerra(origem: [number, number], tipo: 'cratera' | 'aterro', semente: number): EdicaoRelevo {
   const mapa = gerarJanela(origem[0], origem[1], semente);
   for (let z = 30; z < 50; z++) {
     for (let x = 30; x < 50; x++) {
@@ -212,7 +226,9 @@ describe('T6 — água, troca de janela e save', () => {
     const selo = seloEmTerra([ox, oz], 'cratera');
     aplicarEdicoes(atual.relevo!, [selo]);
     // A janela 16 células a leste ainda contém o selo (x + 16 dentro dela).
-    const prox = prepararJanela(ox + 16, oz, SEMENTE, undefined, [selo]);
+    // A grama só é preparada nos chunks que o selo alcança (o caso olha só
+    // eles); a janela inteira de grama custava ~6 s a mais (B9).
+    const prox = prepararJanela(ox + 16, oz, SEMENTE, chunksDoSelo(selo), [selo]);
     expect((prox.mapa.relevo as CampoEditavel).edicoes).toBe(1);
     expect(prox.mapa.edicoesGrama).toBe(1);
     for (const [dx, dz] of [[0, 0], [1, 0.5], [-1.5, 1], [2.5, -0.5]]) {
@@ -221,7 +237,8 @@ describe('T6 — água, troca de janela e save', () => {
     }
     // A grama do preparo: o fundo da cratera fica sem ela (vira terra) e a da
     // encosta é plantada no chão editado (nada flutua sobre a cratera).
-    const sem = prepararJanela(ox + 16, oz, SEMENTE);
+    // Sem selo, só o relevo da mesma janela importa: nenhum chunk de grama.
+    const sem = prepararJanela(ox + 16, oz, SEMENTE, []);
     const [scx, scz] = [Math.floor(selo.x / 16), Math.floor(selo.z / 16)];
     const g = prox.gramaChunks.find((c) => c.cx === scx && c.cz === scz)!;
     let encosta = 0;
@@ -286,39 +303,66 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
     return Array.from(malha.geometry.getAttribute('position').array as Float32Array);
   };
 
-  it('editar refaz só os chunks alcançados; a janela seguinte e um boot com o save mostram a mesma cratera', async () => {
-    const [ox, oz] = origemDoSelo(SEMENTE);
-    const selo = seloEmTerra([ox, oz], 'cratera');
-    const edicoes: EdicaoRelevo[] = [];
-    const { cena, scene } = await cenaEm([ox, oz], () => edicoes);
-    let depois: number[][] = [];
-    const sujos = chunksDoSelo(selo);
-    try {
+  /**
+   * A cena editada ao vivo: monta a janela sem selo, põe a cratera e refaz só
+   * os chunks sujos. Montar uma cena custa ~7 s; os dois casos abaixo (troca de
+   * janela e boot com o save) comparam com o MESMO chão editado, então ela é
+   * montada uma vez e guardada (B9: antes, um caso só com as duas cenas, 18 s
+   * dos 20 s). Qualquer caso pode rodar sozinho: quem chegar primeiro monta.
+   */
+  interface Editada {
+    cena: CenaJanela; scene: THREE.Scene; selo: EdicaoRelevo; edicoes: EdicaoRelevo[];
+    sujos: Array<[number, number]>; antesObjs: unknown[]; antes: number[][]; refeitos: number; depois: number[][];
+  }
+  let editada: Promise<Editada> | null = null;
+  function cenaEditada(): Promise<Editada> {
+    editada ??= (async () => {
+      const [ox, oz] = origemDoSelo(SEMENTE);
+      const selo = seloEmTerra([ox, oz], 'cratera');
+      const edicoes: EdicaoRelevo[] = [];
+      const { cena, scene } = await cenaEm([ox, oz], () => edicoes);
+      const sujos = chunksDoSelo(selo);
       const antesObjs = [...cena.conteudoAtual!.chunks];
       const antes = sujos.map(([cx, cz]) => terreno(cena, cx, cz));
       edicoes.push(selo);
       aplicarEdicoes(cena.conteudoAtual!.mapa.relevo!, edicoes);
-      expect(cena.refazerChunks(sujos)).toBe(sujos.length);
-      const agora = cena.conteudoAtual!.chunks;
-      // Só os sujos são objetos novos; os outros 25 − n continuam os mesmos.
-      const trocados = agora.filter((c) => !antesObjs.includes(c));
-      expect(trocados.map((c) => [c.cx, c.cz]).sort()).toEqual([...sujos].sort());
-      expect(cena.grupoConteudo.getObjectByName('chunks')!.children).toHaveLength(25);
-      depois = sujos.map(([cx, cz]) => terreno(cena, cx, cz));
-      expect(depois).not.toEqual(antes);
+      const refeitos = cena.refazerChunks(sujos);
+      const depois = sujos.map(([cx, cz]) => terreno(cena, cx, cz));
+      return { cena, scene, selo, edicoes, sujos, antesObjs, antes, refeitos, depois };
+    })();
+    return editada;
+  }
+  afterAll(async () => {
+    if (!editada) return;
+    const { cena, scene } = await editada;
+    cena.conteudoAtual?.dispose();
+    scene.clear();
+  });
 
-      // A janela 16 células a leste (campo novo, editado como o `main` faz):
-      // os chunks sujos que continuam vêm do cache, já com a cratera.
-      const prox = gerarJanela(ox + 16, oz, SEMENTE);
-      aplicarEdicoes(prox.relevo!, edicoes);
-      const veg = gerarVegetacaoDaJanela(prox);
-      cena.atualizar(prox, mundoDaJanela(prox, TERRENOS, veg), veg);
-      sujos.forEach(([cx, cz], i) => expect(terreno(cena, cx, cz)).toEqual(depois[i]));
-      cena.processarDescarte(Infinity);
-    } finally {
-      cena.conteudoAtual?.dispose();
-      scene.clear();
-    }
+  it('editar refaz só os chunks alcançados; a janela seguinte mostra a mesma cratera', async () => {
+    const [ox, oz] = origemDoSelo(SEMENTE);
+    const { cena, edicoes, sujos, antesObjs, antes, refeitos, depois } = await cenaEditada();
+    expect(refeitos).toBe(sujos.length);
+    const agora = cena.conteudoAtual!.chunks;
+    // Só os sujos são objetos novos; os outros 25 − n continuam os mesmos.
+    const trocados = agora.filter((c) => !antesObjs.includes(c));
+    expect(trocados.map((c) => [c.cx, c.cz]).sort()).toEqual([...sujos].sort());
+    expect(cena.grupoConteudo.getObjectByName('chunks')!.children).toHaveLength(25);
+    expect(depois).not.toEqual(antes);
+
+    // A janela 16 células a leste (campo novo, editado como o `main` faz):
+    // os chunks sujos que continuam vêm do cache, já com a cratera.
+    const prox = gerarJanela(ox + 16, oz, SEMENTE);
+    aplicarEdicoes(prox.relevo!, edicoes);
+    const veg = gerarVegetacaoDaJanela(prox);
+    cena.atualizar(prox, mundoDaJanela(prox, TERRENOS, veg), veg);
+    sujos.forEach(([cx, cz], i) => expect(terreno(cena, cx, cz)).toEqual(depois[i]));
+    cena.processarDescarte(Infinity);
+  });
+
+  it('um boot com o save mostra a mesma cratera da edição ao vivo', async () => {
+    const [ox, oz] = origemDoSelo(SEMENTE);
+    const { selo, sujos, depois } = await cenaEditada();
     vi.restoreAllMocks();
     // "Recarregar o jogo" com o save: a cena nasce com o selo e dá o mesmo chão.
     const b = await cenaEm([ox, oz], () => [selo]);
@@ -328,5 +372,5 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
       b.cena.conteudoAtual?.dispose();
       b.scene.clear();
     }
-  }, 90_000);
+  });
 });
