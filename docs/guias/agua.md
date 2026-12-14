@@ -2374,12 +2374,10 @@ números).
 
 - **Vento por porte** (`PORTES`): a ponta anda `flexivel` × a altura da
   planta (u) × o total do vento, até um `teto`, sempre no rumo do vento das
-  árvores (`world.wind`). O total tem três partes: a **brisa** (vaivém lento
-  já no vento fraco, até `BRISA_CHEIA` 0,5; antes a grama só se mexia acima
-  de 0,35 e o junco num movimento fixo do topo), a **rajada e a frente**
-  (`FORTE_FAIXA` 0,45–1,85: cristas que correm pelo campo no rumo do vento,
-  `CRISTA_ONDA` 14 u entre elas a `CRISTA_VELOCIDADE` 5 u/s) e o
-  **tremor** rápido das folhas. Planta alta anda mais em distância e mais
+  árvores (`world.wind`). O total soma os sopros de **brisa** e as
+  **rajadas** que passam pelo ponto, o **vento forte** (frente e tempestade)
+  e o **tremor** rápido das folhas; fora de um sopro a planta fica quase
+  parada ([V2b](#brisas-espaçadas-e-rajada-rara-v2b)). Planta alta anda mais em distância e mais
   devagar (ritmo ÷ √altura). Capim `flexivel` 0,35 (o `vento` do
   `superficie.json`; o cartão 0,75 disso), ciperácea 0,26, junco 0,2,
   arbusto 0,07 (a copa deitada anda com o topo dos painéis). A taboa,
@@ -2427,54 +2425,80 @@ juncal da lagoa) antes/depois de uma passada injetada: logo depois e aos
 ### Brisa visível e rajada na grama (V2)
 
 Pedido do operador (2026-12-14): a brisa comum não se via e a rajada só
-mexia as árvores. Diagnóstico: com a brisa do dia limpo (força ~0,2) o
-vaivém do V1 movia a ponta do capim ~1 cm e a do junco ~2 cm — menos de 1 px
-na câmera padrão (25 u de vista); as cristas só entravam acima da força
-0,45, que a rajada comum quase não alcança; e as bandas de rajada do
-[clima](clima.md#vento-e-fogo) nasciam sempre em volta da origem do mundo,
-então longe dela nenhuma rajada chegava ao animal (nem às árvores).
-Agora, em [vento_porte](../../web/src/sim/vento_porte.ts):
+mexia as árvores. O vaivém contínuo que o V2 pôs em toda a vegetação foi
+trocado no [V2b](#brisas-espaçadas-e-rajada-rara-v2b) (lia como água); fica
+do V2, em [vento_porte](../../web/src/sim/vento_porte.ts):
 
-- **Brisa** cheia já em força `BRISA_CHEIA` 0,35 e o vaivém ~5× maior
-  (`BRISA_BASE` 0,1 + `BRISA_VAIVEM` 0,9 do total): no dia limpo a ponta do
-  capim de campo (0,4 u) vai e volta ~2–3 px, a do junco (1,2 u) e a da
-  taboa ~4–6 px; o arbusto continua quase parado; tudo bem abaixo do teto
-  de cada porte.
 - **Rajada no ponto** (`rajadaEm`): o `main` copia a cada quadro as até
   `RAJADAS_MAX` 4 bandas vivas mais perto do animal (`Vento.bandasDeRajada`,
   com o mesmo fator da rajada das árvores) no uniforme `uRajadas`. Cada
   planta soma a gaussiana das bandas no próprio ponto: a banda (8,5 u de
   largura) atravessa o campo no rumo do vento a 3,2 u/s e, quando passa
-  pelo animal, as árvores dão o empurrão delas — é a mesma banda. Dentro
-  dela correm ondinhas (`RAJADA_ONDA` 3,5 u, `RAJADA_VELOCIDADE` 4,2 u/s).
-  A ponta deita `RAJADA_BASE` 0,55 + `RAJADA_ONDINHA` 0,6 × a rajada, ×
-  `flexivel` × altura: a grama baixa (0,2 u) ~1–2 px, a alta várias vezes
-  mais, longe do teto. Vale para cerda, cartão, beira, flor (que agora anda
-  com o capim) e para a taboa, samambaia e sub-bosque
+  pelo animal, as árvores dão o empurrão delas — é a mesma banda. Vale para
+  cerda, cartão, beira, flor e para a taboa, samambaia e sub-bosque
   ([flora_vento](../../web/src/flora_vento.ts)).
-- **Vento forte** (`FORTE_FAIXA` 0,8–2,0): as cristas do campo inteiro
-  ficam para a frente de vento forte e a tempestade.
 - **Rajada atrás do animal** (`Vento.centro`, posto pelo `main`): a banda
   automática nasce atrás de onde o animal está, não da origem do mundo.
 
-Custo: nenhuma instância, textura nem draw call a mais; por vértice da
-grama e da flora baixa, 4 gaussianas (`dot` + `exp`) e um seno — leve
-perto do laço da passagem (24 amostras). Um `Float32Array` de 16 números
-sobe por quadro.
+### Brisas espaçadas e rajada rara (V2b)
+
+Pedido do operador (2026-12-14): a ondulação frequente do V2 deixou a
+vegetação parecendo ondas de água; só brisas espaçadas no tempo e no espaço,
+e rajadas ocasionais mais fortes e mais raras.
+
+- **Fora de um sopro, quase parada**: sem brisa nem rajada no ponto, a ponta
+  fica numa inclinação fixa mínima (`BRISA_REPOUSO`, < 1 px) — sem vaivém,
+  sem ondinhas, sem cristas correndo; o tremor das folhas só existe dentro
+  de um sopro ou no vento forte.
+- **Brisas** ([brisas](../../web/src/sim/brisas.ts)): o mundo é cortado em
+  células de `BRISA_CELULA` 28 u; cada uma tem janelas de `BRISA_JANELA`
+  16 s, defasadas por sorteio da célula, e em cada janela, com chance
+  `BRISA_CHANCE` 0,55, sopra uma brisa de `BRISA_DURACAO` 6 s: um disco de
+  `BRISA_RAIO` 7 u que anda `BRISA_PERCURSO` 6 u no rumo do vento, sobe e
+  desce em `sin²` e fica inteiro dentro da célula. Entre duas brisas no
+  mesmo ponto há sempre ≥ `BRISA_FOLGA` 5 s de calma (em média ~50 s); a
+  cada instante menos de 25% da área tem sopro (em média ~3%). Hash inteiro
+  com semente (a do mundo), sem `Math.random`. O `main` copia a cada quadro
+  as até `BRISAS_MAX` 6 brisas vivas das 3×3 células em volta do animal
+  (`Vento.brisasPerto`) no uniforme `uBrisas`; cada planta soma
+  `forca·(1 − d²/R²)²` (`brisaEm`). Dentro do sopro a ponta deita
+  `BRISA_DEITA` 0,5 + `BRISA_BALANCO` 0,2 × um balanço lento, × `flexivel` ×
+  altura: capim de 0,4 u ~3 px, junco de 1,2 u ~6 px (fora do sopro, < 0,5 px).
+- **Rajada**: `rajada.periodo_s` 34 em [vento.json](../../dados/vento.json),
+  e o intervalo varia de 60% a 100% dele (20–34 s, era a cada 9,5 s);
+  `forca` 0,55 (era 0,42). Na grama deita `RAJADA_DEITA` 1,5 (+ balanço
+  0,15), sem ondinhas: capim de 0,4 u ~5 px, junco ~9 px (~1,5× a brisa). As árvores sentem a mesma banda, então
+  o empurrão delas ficou igualmente raro e um pouco mais forte.
+- **Força de fundo sem rajada** (`uVentoBase`): o `uVentoForca` das árvores
+  tem a rajada no animal dentro, e a grama inteira mexia junto quando ela
+  passava; a grama lê o fundo (brisa + vento forte × clima, ~0,2 no limpo) e
+  a rajada só pelas bandas, no ponto. O vento forte (`FORTE_FAIXA` 0,8–2,0,
+  frente e tempestade) inclina e balança o campo todo, sem cristas — no dia
+  limpo ele não passa de ~0,6 e não entra.
+
+Custo: por vértice da grama e da flora baixa, 4 gaussianas (rajada) e 6
+discos (`dot` + `max`), sem as ondas de antes; nenhuma instância, textura nem
+draw call a mais. Dois `Float32Array` (16 e 24 números) e um número sobem por
+quadro.
 
 Conferir no celular (movimento não aparece em print): no dia limpo, parado
-no capim, a grama inteira vai e volta devagar e o junco/taboa da beira
-balançam visivelmente. A cada ~10 s uma faixa de grama mais deitada, com
-ondinhas, atravessa a tela no rumo do vento (o mesmo das nuvens), e as
-árvores dão o empurrão quando ela passa pelo animal. Grama baixa mexe
-pouco; capim alto e junco, mais. Em qualquer ponto do mapa, não só no
-começo.
+no capim, a grama fica quieta; a cada ~10 s (irregular), em algum ponto da
+tela, uma mancha de grama (~14 u de largura, meia tela) deita de leve e
+volta em ~6 s, e aquele lugar fica calmo um tempo — nunca a tela inteira.
+Uma brisa no lugar exato do animal leva em média ~50 s. A rajada é a faixa larga que
+atravessa a tela deitando mais a grama, com o empurrão das árvores quando
+passa pelo animal: a cada 20–34 s (a primeira, ~7 s depois de abrir o
+jogo). Grama baixa mexe pouco; capim alto e junco, mais.
 
-Testes: `vento_v2.test.ts` (a brisa do dia limpo é ~0,2 e balança capim,
-junco e taboa alguns píxeis, abaixo do teto; arbusto quase parado; a
-calmaria não mexe; as bandas do shader dão a mesma rajada que a árvore
-sente; a rajada chega longe da origem; a banda anda na velocidade do clima
-e as ondinhas no rumo do vento; a grama alta deita mais que a baixa).
+Testes: `vento_v2.test.ts` (sem sopro a ponta fica < 1 px e plantas em
+pontos diferentes ficam iguais; dentro do sopro capim e junco deitam alguns
+píxeis; a rajada deita mais que a brisa; em cinco sementes, a calma mínima
+entre brisas num ponto e a média > 15 s; o sopro inteiro dentro da célula;
+a fração de área com sopro a cada instante < 25% e em média < 8%; intervalos
+irregulares; o sopro anda no rumo do vento e entra sem pop; o que o shader
+lê é a regra; as bandas dão a mesma rajada que a árvore sente; rajadas a
+cada 20–34 s, irregulares; a banda chega longe da origem e anda na
+velocidade do clima).
 
 ## Hastes espaçadas no cartão do junco (lote L12: B23)
 

@@ -152,8 +152,11 @@ describe('campo de vento', () => {
     // percorreu a entrada (6 unidades): a força chega ao k0
     v.avancar(6.0 / dados.rajada.velocidade);
     perto(v.uniformizar().frente_forca, k0, 0.000001);
+    // V2b: a próxima nasce em até `periodo_s` (60% a 100% dele); a primeira
+    // já saiu (percurso ÷ velocidade < periodo_s), então a viva é nova.
     v.avancar(dados.rajada.periodo_s);
-    expect(v.frentesVivas()).toBeGreaterThanOrEqual(2);
+    expect(dados.rajada.percurso / dados.rajada.velocidade).toBeLessThan(dados.rajada.periodo_s);
+    expect(v.frentesVivas()).toBeGreaterThanOrEqual(1);
   });
 
   it('rajada varre o mapa', () => {

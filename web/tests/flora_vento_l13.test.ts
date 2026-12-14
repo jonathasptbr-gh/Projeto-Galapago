@@ -126,7 +126,7 @@ describe('L13 — medida e porte', () => {
   it('vento por porte: brisa pouco, tempestade até o teto; a taboa é firme como o junco', () => {
     const pico = (p: (typeof PORTES)[keyof typeof PORTES], h: number, f: number): number => {
       let m = 0;
-      for (let t = 0; t < 20; t += 0.1) for (let ao = 0; ao < 30; ao += 3) m = Math.max(m, Math.abs(balancoDaPonta(p, h, f, t, ao, ao * 0.7)));
+      for (let t = 0; t < 20; t += 0.1) for (let ao = 0; ao < 30; ao += 3) m = Math.max(m, Math.abs(balancoDaPonta(p, h, f, t, ao, ao * 0.7, 0, 1)));
       return m;
     };
     for (const nome of ['taboa', 'samambaia', 'sub_bosque'] as const) {
@@ -135,7 +135,8 @@ describe('L13 — medida e porte', () => {
       const tempestade = pico(PORTES[nome], h, 2.3);
       expect(brisa, nome).toBeGreaterThan(0.005);
       // V2: a brisa se vê (era < 0,1 u), mas fica longe do teto da tempestade.
-      expect(brisa, nome).toBeLessThan(0.2);
+      // V2b: medida dentro de um sopro de brisa (fora dele, quase parada).
+      expect(brisa, nome).toBeLessThan(0.25);
       expect(tempestade, nome).toBeGreaterThan(1.5 * brisa);
       expect(tempestade, nome).toBeLessThanOrEqual(PORTES[nome].teto + 1e-9);
     }

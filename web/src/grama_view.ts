@@ -7,7 +7,7 @@ import { BEIRA_COLUNAS, texturaBeira, texturaCartaoPintada } from './grama_textu
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { PAR_ALTURA, PAR_DESLOCA } from './sim/mapa/beira_plantas';
 import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS } from './sim/passagem';
-import { GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX } from './sim/vento_porte';
+import { BRISAS_MAX, GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX } from './sim/vento_porte';
 import { ALTURA, LARGURA } from './sim/natureza';
 import {
   instanciarGrama,
@@ -1176,6 +1176,10 @@ export function criarSistemaGrama(
     // V2: as bandas de rajada do clima (`Vento.bandasDeRajada`), que o
     // `main.ts` copia aqui a cada quadro. Forca 0: nenhuma banda.
     uRajadas: { value: new Float32Array(RAJADAS_MAX * 4) },
+    // V2b: as brisas espaçadas (`Vento.brisasPerto`) e a força de fundo do
+    // vento SEM a rajada (o `uVentoForca` das árvores tem a rajada dentro).
+    uBrisas: { value: new Float32Array(BRISAS_MAX * 4) },
+    uVentoBase: { value: 0.2 },
   };
   // As manchas e as clareiras são do CHÃO (mesmo objeto): piso e lâmina concordam.
   const estiloReserva = uniformsEstiloChao();

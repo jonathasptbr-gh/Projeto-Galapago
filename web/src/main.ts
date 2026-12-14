@@ -38,7 +38,7 @@ import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Passagem } from './sim/passagem';
-import { RAJADAS_MAX } from './sim/vento_porte';
+import { BRISAS_MAX, RAJADAS_MAX } from './sim/vento_porte';
 import {
   MARCHA_LOBO_GALOPE,
   MARCHA_LOBO_PASSO,
@@ -1688,6 +1688,7 @@ function loop(now: number): void {
     const aqui = localDe(corpo.pos);
     // V2: a próxima rajada nasce atrás do animal (não da origem do mundo).
     vento.centro = aqui;
+    vento.semente = gerente?.semente ?? 42;
     const u = vento.uniformizar(aqui);
     // A frente de rajada entra na força visual: é ela que faz a copa (e agora
     // o tronco) dar aquele empurrão a cada tantos segundos.
@@ -1697,6 +1698,10 @@ function loop(now: number): void {
     // baixa como ondas no rumo do vento (`sim/vento_porte`, `rajadaEm`).
     if (world.grama) {
       vento.bandasDeRajada(world.grama.uniforms.uRajadas.value as Float32Array, RAJADAS_MAX, aqui, escalaRajada);
+      // V2b: fora das rajadas, só as brisas espaçadas mexem a vegetação; o
+      // fundo vai sem a rajada (ela já entra pelas bandas, no ponto).
+      vento.brisasPerto(world.grama.uniforms.uBrisas.value as Float32Array, BRISAS_MAX, aqui);
+      world.grama.uniforms.uVentoBase.value = u.forca;
     }
     // Direção com inércia (2,5 s): o campo pode virar, mas o desenho (chuva,
     // neve, folhas, tronco) não troca de lado num quadro.

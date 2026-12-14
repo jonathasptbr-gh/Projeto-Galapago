@@ -8,7 +8,7 @@ import {
   Passagem,
   mola,
 } from '../src/sim/passagem';
-import { CRISTA_ONDA, CRISTA_VELOCIDADE, PORTES, RAJADAS_MAX, balancoDaPonta, partesDoVento, totalDoVento } from '../src/sim/vento_porte';
+import { PORTES, RAJADAS_MAX, balancoDaPonta, partesDoVento } from '../src/sim/vento_porte';
 import { ABRE_PASSAGEM, DESLOCA_TRILHA, GRAMA_ALTA, criarSistemaGrama } from '../src/grama_view';
 
 /**
@@ -98,10 +98,12 @@ describe('V1/B16 — a passada abre e volta', () => {
 
 describe('V1 — vento por porte', () => {
   /** O maior deslocamento da ponta em 30 s, numa fileira de 40 u no rumo do vento. */
+  // V2b: dentro de um sopro de brisa (brisa 1 no ponto); fora dele a planta
+  // fica quase parada (vento_v2.test.ts).
   const pico = (porte: (typeof PORTES)[keyof typeof PORTES], altura: number, forca: number): number => {
     let m = 0;
     for (let t = 0; t < 30; t += 0.1) for (let ao = 0; ao < 40; ao += 2) {
-      m = Math.max(m, Math.abs(balancoDaPonta(porte, altura, forca, t, ao, ao * 0.7)));
+      m = Math.max(m, Math.abs(balancoDaPonta(porte, altura, forca, t, ao, ao * 0.7, 0, 1)));
     }
     return m;
   };
@@ -120,10 +122,12 @@ describe('V1 — vento por porte', () => {
     // (vento_v2.test.ts).
     for (const porte of Object.values(PORTES)) {
       const brisa = pico(porte, 0.6, 0.2);
-      const rajada = pico(porte, 0.6, 0.9);
+      const forte = pico(porte, 0.6, 1.2);
       const tempestade = pico(porte, 0.6, 2.3);
-      expect(rajada).toBeGreaterThan(brisa * 1.5);
-      expect(tempestade).toBeGreaterThan(rajada);
+      // V2b: o sopro de brisa já deita bem; o vento forte soma por cima.
+      expect(forte).toBeGreaterThan(brisa * 1.15);
+      expect(tempestade).toBeGreaterThan(forte);
+      expect(tempestade).toBeGreaterThan(brisa * 1.5);
       expect(tempestade).toBeLessThanOrEqual(porte.teto + 1e-9);
     }
   });
@@ -134,7 +138,7 @@ describe('V1 — vento por porte', () => {
       let s = 0;
       let n = 0;
       for (let k = 0; k < 6000; k++) {
-        s += Math.abs(balancoDaPonta(p, 0.9, 1.2, k * 0.01, (k % 20) * 2, k % 7));
+        s += Math.abs(balancoDaPonta(p, 0.9, 1.2, k * 0.01, (k % 20) * 2, k % 7, 0, 1));
         n++;
       }
       return s / n;
@@ -146,21 +150,9 @@ describe('V1 — vento por porte', () => {
     expect(pico(PORTES.capim, 0.9, 1.2)).toBeGreaterThan(pico(PORTES.capim, 0.3, 1.2));
   });
 
-  it('a crista da rajada corre no rumo do vento', () => {
-    const forca = 1.6;
-    const crista = (t: number): number => {
-      let melhor = 0;
-      let ao = 0;
-      for (let x = 0; x < CRISTA_ONDA; x += 0.05) {
-        const v = totalDoVento(forca, t, x, 0, 0) - totalDoVento(0.6, t, x, 0, 0) * 0;
-        if (v > melhor) { melhor = v; ao = x; }
-      }
-      return ao;
-    };
-    const a = crista(1);
-    const b = crista(1.4);
-    const andou = (((b - a) % CRISTA_ONDA) + CRISTA_ONDA) % CRISTA_ONDA;
-    expect(andou).toBeCloseTo(CRISTA_VELOCIDADE * 0.4, 0);
+  it('o vento forte só entra acima da brisa comum (V2b: sem cristas correndo)', () => {
+    expect(partesDoVento(0.6).forte).toBe(0);
+    expect(partesDoVento(1.6).forte).toBeGreaterThan(0.5);
     expect(partesDoVento(0.3).forte).toBe(0);
     expect(partesDoVento(Number.NaN)).toEqual({ brisa: 0, forte: 0 });
   });

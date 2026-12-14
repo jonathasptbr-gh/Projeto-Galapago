@@ -1,27 +1,27 @@
 /**
- * VENTO POR PORTE (V1; V2 do operador, 2026-12-14) — LÓGICA PURA.
+ * VENTO POR PORTE (V1; V2 e V2b do operador, 2026-12-14) — LÓGICA PURA.
  *
  * Quanto a ponta de uma planta da grama e da beira anda com o vento, em
- * unidades de MUNDO, a partir da força visual do vento (`world.wind.force`:
- * brisa + vento forte + rajada em volta do animal, × o clima; ~0,2 no limpo a
- * ~2,3 na tempestade, `sim/vento.ts`) e da RAJADA NO PONTO (as bandas de
- * rajada do `Vento` que passam pela planta, `rajadaEm`). O shader da grama
- * (`grama_view.ts`) e o da flora (`flora_vento.ts`) repetem esta conta com os
- * MESMOS números (gerados daqui); a versão em TS é a que os testes medem.
+ * unidades de MUNDO. Entram: a força de FUNDO do vento (`uVentoBase`: brisa +
+ * vento forte × o clima, SEM a rajada; ~0,2 no limpo a ~2 na tempestade,
+ * `sim/vento.ts`), a BRISA NO PONTO (`brisaEm`: os sopros espaçados de
+ * `sim/brisas.ts`) e a RAJADA NO PONTO (`rajadaEm`: as bandas de rajada do
+ * `Vento`). O shader da grama (`grama_view.ts`) e o da flora
+ * (`flora_vento.ts`) repetem esta conta com os MESMOS números (gerados
+ * daqui); a versão em TS é a que os testes medem.
  *
- * Quatro partes, todas na direção do vento:
+ * V2b: o vaivém contínuo do V2 (o campo inteiro indo e voltando, com
+ * ondinhas e cristas correndo) lia como água. Agora, fora de uma brisa ou
+ * rajada, a planta fica quase parada (só uma inclinação mínima, fixa).
  *
- * - **brisa**: um vaivém lento em volta de uma inclinação pequena, já no
- *   vento fraco. V2: o vaivém do V1 movia a ponta do capim ~1 cm (menos de
- *   1 px na câmera de 25 u) — agora o vaivém é ~5× maior e a brisa comum
- *   (força ~0,2) já está perto de cheia (`BRISA_CHEIA` 0,35);
- * - **rajada no ponto** (V2): cada banda de rajada do clima — a MESMA que
- *   empurra as árvores quando passa pelo animal — atravessa o campo no rumo
- *   do vento e deita a grama por onde passa, com ondinhas que correm dentro
- *   dela (`RAJADA_ONDA` u entre elas, `RAJADA_VELOCIDADE` u/s);
- * - **vento forte** (frente e tempestade, força acima de `FORTE_FAIXA`):
- *   cristas que viajam pelo campo inteiro (`CRISTA_ONDA`, `CRISTA_VELOCIDADE`);
- * - **tremor**: o tremido rápido das folhas, maior com vento forte.
+ * - **brisa** (`brisaEm`, 0..1): um sopro que passa por uma área e some; a
+ *   planta ali deita de leve no rumo do vento, com um balanço lento, e volta;
+ * - **rajada** (`rajadaEm`): a banda do clima — a MESMA que empurra as
+ *   árvores quando passa pelo animal — deita mais que a brisa, sem ondinhas;
+ * - **vento forte** (frente e tempestade, força de fundo acima de
+ *   `FORTE_FAIXA`): inclinação e balanço em todo o campo — só nesse clima;
+ * - **tremor**: o tremido rápido das folhas, só dentro de um sopro ou no
+ *   vento forte.
  *
  * Cada porte tem a sua força (`PORTES`): a ponta anda `flexivel` × a altura da
  * planta × o total, até `teto` u, e o ritmo cai com a altura (planta alta é
@@ -30,29 +30,24 @@
  * altura multiplica), a alta mais.
  */
 
-/** Força visual em que a brisa já está inteira (a brisa comum é ~0,2). */
-export const BRISA_CHEIA = 0.35;
-/** A brisa: inclinação de repouso e o vaivém (fração do total). */
-export const BRISA_BASE = 0.1;
-export const BRISA_VAIVEM = 0.9;
-/**
- * Faixa da força visual em que o vento forte (frente, tempestade) entra.
- * V2: começa acima da rajada comum (que somada à brisa chega a ~0,85); a
- * rajada comum entra pela banda local (`rajadaEm`), não pela força global.
- */
+import { BRISAS_MAX } from './brisas';
+
+/** Força de fundo em que os sopros já estão inteiros (a brisa comum é ~0,2). */
+export const BRISA_CHEIA = 0.2;
+/** Inclinação mínima e fixa fora dos sopros (fração do total). */
+export const BRISA_REPOUSO = 0.04;
+/** Dentro de um sopro: quanto deita e quanto balança (lento). */
+export const BRISA_DEITA = 0.5;
+export const BRISA_BALANCO = 0.2;
+/** Faixa da força de fundo em que o vento forte (frente, tempestade) entra. */
 export const FORTE_FAIXA: readonly [number, number] = [0.8, 2.0];
-/** Distância entre cristas do vento forte (u) e a velocidade delas (u/s). */
-export const CRISTA_ONDA = 14;
-export const CRISTA_VELOCIDADE = 5;
 /** Quantas bandas de rajada o shader lê (as mais perto do animal). */
 export const RAJADAS_MAX = 4;
-/** A rajada no ponto: o quanto deita (base + ondinhas) e o teto do somatório. */
-export const RAJADA_BASE = 0.55;
-export const RAJADA_ONDINHA = 0.6;
+/** A rajada no ponto: quanto deita, quanto balança e o teto do somatório. */
+export const RAJADA_DEITA = 1.5;
+export const RAJADA_BALANCO = 0.15;
 export const RAJADA_TETO = 1.2;
-/** Ondinhas dentro da banda: distância entre elas (u) e a velocidade (u/s). */
-export const RAJADA_ONDA = 3.5;
-export const RAJADA_VELOCIDADE = 4.2;
+export { BRISAS_MAX };
 
 /** Um porte: quanto a ponta anda por unidade de altura, o teto (u) e o ritmo. */
 export interface Porte {
@@ -84,7 +79,8 @@ function clamp01(x: number): number {
   return x < 0 ? 0 : x > 1 ? 1 : x;
 }
 
-/** A brisa (0..1) e o vento forte (0..1) de uma força visual. */
+
+/** O fundo (0..1: os sopros cabem nele) e o vento forte (0..1) de uma força de fundo. */
 export function partesDoVento(forca: number): { brisa: number; forte: number } {
   const f = Number.isFinite(forca) ? Math.max(0, forca) : 0;
   return {
@@ -112,23 +108,44 @@ export function rajadaEm(bandas: ArrayLike<number>, x: number, z: number): numbe
 }
 
 /**
- * O total (adimensional, ~0..2,3) do vento numa planta: `ao` é a posição da
- * base projetada no rumo do vento (u), `fase` um sorteio por planta,
- * `ritmo` o do porte já dividido pela altura e `rajada` a do ponto
- * (`rajadaEm`; 0 sem banda).
+ * A brisa (0..1) no ponto (x, z): a soma dos sopros que o `Vento` entregou
+ * (`brisasPerto`: `[x, z, forca, 1/R²]` por sopro, `BRISAS_MAX` deles; peso
+ * `forca·(1 - d²/R²)²`, zero além do raio — `sim/brisas`, `pesoDaBrisa`).
  */
-export function totalDoVento(forca: number, tempo: number, ao: number, fase: number, ritmo: number, rajada = 0): number {
-  const { brisa, forte } = partesDoVento(forca);
+export function brisaEm(brisas: ArrayLike<number>, x: number, z: number): number {
+  let soma = 0;
+  for (let i = 0; i < BRISAS_MAX; i++) {
+    const forca = brisas[i * 4 + 2];
+    if (!(forca > 0)) continue;
+    const dx = x - brisas[i * 4];
+    const dz = z - brisas[i * 4 + 1];
+    const q = Math.max(0, 1 - (dx * dx + dz * dz) * brisas[i * 4 + 3]);
+    soma += forca * q * q;
+  }
+  return Math.min(1, soma);
+}
+
+/**
+ * O total (adimensional, ~0..2) do vento numa planta: `forca` é a força de
+ * fundo (sem rajada), `fase` um sorteio por planta, `ritmo` o do porte já
+ * dividido pela altura, `rajada` a do ponto (`rajadaEm`) e `brisa` a do
+ * ponto (`brisaEm`); 0 sem banda nem sopro. `ao` (a posição no rumo do
+ * vento) ficou sem uso no V2b — não há mais cristas correndo —, mantido na
+ * assinatura.
+ */
+export function totalDoVento(forca: number, tempo: number, ao: number, fase: number, ritmo: number, rajada = 0, brisa = 0): number {
+  void ao;
+  const { brisa: fundo, forte } = partesDoVento(forca);
   const r = Number.isFinite(rajada) ? Math.min(RAJADA_TETO, Math.max(0, rajada)) : 0;
-  const crista = Math.pow(0.5 + 0.5 * Math.sin((ao * 2 * Math.PI) / CRISTA_ONDA - (tempo * 2 * Math.PI * CRISTA_VELOCIDADE) / CRISTA_ONDA), 4);
-  const ondinha = Math.pow(0.5 + 0.5 * Math.sin((ao * 2 * Math.PI) / RAJADA_ONDA - (tempo * 2 * Math.PI * RAJADA_VELOCIDADE) / RAJADA_ONDA), 2);
+  const b = Number.isFinite(brisa) ? clamp01(brisa) * fundo : 0;
   const vaivem = 0.5 + 0.5 * Math.sin(tempo * ritmo + fase);
   const tremor = Math.sin(tempo * 7.3 + fase * 3.1);
   return (
-    brisa * (BRISA_BASE + BRISA_VAIVEM * vaivem) +
-    r * (RAJADA_BASE + RAJADA_ONDINHA * ondinha) +
-    forte * (0.3 + 0.55 * crista + 0.15 * vaivem) +
-    (0.02 + 0.06 * forte) * tremor
+    fundo * BRISA_REPOUSO +
+    b * (BRISA_DEITA + BRISA_BALANCO * vaivem) +
+    r * (RAJADA_DEITA + RAJADA_BALANCO * vaivem) +
+    forte * (0.35 + 0.25 * vaivem) +
+    (0.015 * (b + r) + 0.05 * forte) * tremor
   );
 }
 
@@ -140,23 +157,26 @@ export function balancoDaPonta(
   tempo: number,
   ao: number,
   fase: number,
-  rajada = 0
+  rajada = 0,
+  brisa = 0
 ): number {
   const h = Math.max(0.05, altura);
   const ritmo = porte.ritmo / Math.sqrt(h);
-  const d = porte.flexivel * h * totalDoVento(forca, tempo, ao, fase, ritmo, rajada);
+  const d = porte.flexivel * h * totalDoVento(forca, tempo, ao, fase, ritmo, rajada, brisa);
   return Math.max(-porte.teto, Math.min(porte.teto, d));
 }
 
-const g6 = (n: number): string => n.toFixed(6);
-
 /**
  * O mesmo em GLSL: `ventoPorte(p, fase, ritmo)` devolve o total no ponto `p`
- * (xz do mundo). `uVentoForca`/`uVentoTime`/`uVentoDir` são os uniformes do
- * vento das árvores (declarados por quem inclui); `uRajadas` (declarado aqui)
- * são as bandas que o `main` copia do `Vento` a cada quadro.
+ * (xz do mundo). `uVentoTime`/`uVentoDir` são os uniformes do vento das
+ * árvores (declarados por quem inclui; o `uVentoForca` das árvores tem a
+ * rajada dentro e não entra aqui). Declarados aqui: `uVentoBase` (a força de
+ * fundo, sem rajada), `uRajadas` (as bandas) e `uBrisas` (os sopros), que o
+ * `main` copia do `Vento` a cada quadro.
  */
-export const GLSL_VENTO_PORTE = `uniform vec4 uRajadas[${RAJADAS_MAX}];
+export const GLSL_VENTO_PORTE = `uniform float uVentoBase;
+uniform vec4 uRajadas[${RAJADAS_MAX}];
+uniform vec4 uBrisas[${BRISAS_MAX}];
 float rajadaEm(vec2 p) {
   float soma = 0.0;
   for (int i = 0; i < ${RAJADAS_MAX}; i++) {
@@ -166,16 +186,26 @@ float rajadaEm(vec2 p) {
   }
   return min(soma, ${RAJADA_TETO.toFixed(3)});
 }
+float brisaEm(vec2 p) {
+  float soma = 0.0;
+  for (int i = 0; i < ${BRISAS_MAX}; i++) {
+    vec4 b = uBrisas[i];
+    vec2 d = p - b.xy;
+    float q = max(0.0, 1.0 - dot(d, d) * b.w);
+    soma += b.z * q * q;
+  }
+  return min(soma, 1.0);
+}
 float ventoPorte(vec2 p, float fase, float ritmo) {
-  float ao = dot(p, uVentoDir);
-  float vBrisa = clamp(uVentoForca / ${BRISA_CHEIA.toFixed(3)}, 0.0, 1.0);
-  float vForte = clamp((uVentoForca - ${FORTE_FAIXA[0].toFixed(3)}) / ${(FORTE_FAIXA[1] - FORTE_FAIXA[0]).toFixed(3)}, 0.0, 1.0);
-  float vCrista = pow(0.5 + 0.5 * sin(ao * ${g6((2 * Math.PI) / CRISTA_ONDA)} - uVentoTime * ${g6((2 * Math.PI * CRISTA_VELOCIDADE) / CRISTA_ONDA)}), 4.0);
-  float vOndinha = 0.5 + 0.5 * sin(ao * ${g6((2 * Math.PI) / RAJADA_ONDA)} - uVentoTime * ${g6((2 * Math.PI * RAJADA_VELOCIDADE) / RAJADA_ONDA)});
+  float vFundo = clamp(uVentoBase / ${BRISA_CHEIA.toFixed(3)}, 0.0, 1.0);
+  float vForte = clamp((uVentoBase - ${FORTE_FAIXA[0].toFixed(3)}) / ${(FORTE_FAIXA[1] - FORTE_FAIXA[0]).toFixed(3)}, 0.0, 1.0);
+  float vBrisa = brisaEm(p) * vFundo;
+  float vRajada = rajadaEm(p);
   float vVaivem = 0.5 + 0.5 * sin(uVentoTime * ritmo + fase);
   float vTremor = sin(uVentoTime * 7.3 + fase * 3.1);
-  return vBrisa * (${BRISA_BASE.toFixed(3)} + ${BRISA_VAIVEM.toFixed(3)} * vVaivem)
-    + rajadaEm(p) * (${RAJADA_BASE.toFixed(3)} + ${RAJADA_ONDINHA.toFixed(3)} * vOndinha * vOndinha)
-    + vForte * (0.3 + 0.55 * vCrista + 0.15 * vVaivem) + (0.02 + 0.06 * vForte) * vTremor;
+  return vFundo * ${BRISA_REPOUSO.toFixed(3)}
+    + vBrisa * (${BRISA_DEITA.toFixed(3)} + ${BRISA_BALANCO.toFixed(3)} * vVaivem)
+    + vRajada * (${RAJADA_DEITA.toFixed(3)} + ${RAJADA_BALANCO.toFixed(3)} * vVaivem)
+    + vForte * (0.35 + 0.25 * vVaivem) + (0.015 * (vBrisa + vRajada) + 0.05 * vForte) * vTremor;
 }
 `;

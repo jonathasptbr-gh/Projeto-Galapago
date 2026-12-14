@@ -55,13 +55,16 @@ e propagação do fogo. O pulo gera uma rajada radial **apenas como habilidade
 de teste ligada nas opções**. Materiais visuais balançam a copa; o campo da
 simulação é quem determina a força para regras ecológicas. A grama e as
 plantas da beira (junco, ciperácea, capim alto, arbustos) balançam por porte
-— brisa, cristas de rajada que correm pelo campo e tremor — e abrem quando o
+— só quando passa um sopro de brisa ou uma rajada; fora disso ficam quase
+paradas — e abrem quando o
 animal passa ([V1](agua.md#vento-e-passagem-na-vegetação-alta-v1-lote-l8-b16));
 a taboa, a samambaia e as plantas do sub-bosque também
 ([L13](flora.md#vento-e-passagem-na-taboa-samambaia-e-sub-bosque-l13-b24)).
 As bandas de rajada nascem atrás do animal (`Vento.centro`) e atravessam a
-grama como ondas, as mesmas que empurram as árvores
-([V2](agua.md#brisa-visível-e-rajada-na-grama-v2)).
+grama, as mesmas que empurram as árvores, a cada 20–34 s; entre elas só
+brisas espaçadas no tempo e no espaço passam pela vegetação
+([V2](agua.md#brisa-visível-e-rajada-na-grama-v2),
+[V2b](agua.md#brisas-espaçadas-e-rajada-rara-v2b)).
 As copas e os troncos seguem o vento rígido de antes.
 
 [`fogo.ts`](../../web/src/sim/fogo.ts) propaga por combustível, umidade e

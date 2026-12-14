@@ -26,6 +26,7 @@
 
 import { type Vec2, add, distance, dot, fromAngle, length, mul, normalized, sub } from './vec';
 import { smoothstep } from './rng';
+import { brisasPerto } from './brisas';
 
 /** Configuração em forma de dicionário (as seções do JSON). */
 export type Cfg = Record<string, unknown>;
@@ -35,7 +36,8 @@ export const PADRAO: Cfg = {
   // Vaivém curto e lento: a direção não fica trocando de lado a todo momento
   // (o que deixava chuva, neve e folhas inconsistentes).
   brisa: { forca: 0.22, direcao_rad: 0.6, vaivem_rad: 0.25, giro_s: 120.0 },
-  rajada: { forca: 0.42, periodo_s: 9.5, largura: 8.5, velocidade: 3.2, percurso: 90.0 },
+  // V2b: rajada mais forte e mais rara (o intervalo varia de 60% a 100%).
+  rajada: { forca: 0.55, periodo_s: 34.0, largura: 8.5, velocidade: 3.2, percurso: 90.0 },
   vento_forte: { forca: 0.38, periodo_s: 57.0, duracao_s: 6.0 },
   turbulencia: { forca: 0.09, escala: 2.2, velocidade: 1.7 },
   fonte: { duracao_s: 1.6, raio: 4.0, teto: 8 },
@@ -178,6 +180,9 @@ export class Vento {
    */
   centro: Vec2 = { x: 0, y: 0 };
 
+  /** V2b: semente das brisas espaçadas (`sim/brisas`); o `main` põe a do mundo. */
+  semente = 0;
+
   private readonly _cfg: Cfg;
   private readonly _frentes: Frente[] = [];
   private readonly _fontes: Fonte[] = [];
@@ -205,7 +210,7 @@ export class Vento {
     let nascimentos = 0;
     while (this._proxFrenteS <= 0.0 && nascimentos < NASCIMENTOS_MAX) {
       this.criarFrenteAuto();
-      this._proxFrenteS += periodo;
+      this._proxFrenteS += periodo * this.fatorIntervalo();
       nascimentos += 1;
     }
     if (this._proxFrenteS <= 0.0) this._proxFrenteS = periodo;
@@ -374,6 +379,25 @@ export class Vento {
       saida[i * 4 + 2] = f.dir.x / largura;
       saida[i * 4 + 3] = f.dir.y / largura;
     }
+  }
+
+  /**
+   * V2b: as brisas espaçadas (`sim/brisas`) vivas em volta de `referencia`
+   * no instante de agora, no rumo ambiente, para o shader da grama
+   * (`sim/vento_porte`, `brisaEm`): `[x, z, forca, 1/R²]` por sopro.
+   */
+  brisasPerto(saida: Float32Array, n: number, referencia: Vec2): number {
+    return brisasPerto(saida, n, referencia, this.tempo, this.direcaoAmbiente(), this.semente);
+  }
+
+  /**
+   * V2b: o intervalo até a próxima rajada automática varia (60% a 100% do
+   * `periodo_s`), para não virar ritmo de relógio. Determinístico: sai do
+   * número da rajada.
+   */
+  private fatorIntervalo(): number {
+    const h = Math.sin(this._frenteN * 12.9898 + 78.233) * 43758.5453;
+    return 0.6 + 0.4 * (h - Math.floor(h));
   }
 
   // --- o campo, por partes --------------------------------------------------
