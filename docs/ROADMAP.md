@@ -172,6 +172,7 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 | 3 | ~~**F2 — arbustos e chão**~~ feito ([guia](guias/flora.md#arbustos-plantas-de-chão-e-cogumelos-item-3-f2)): soma ao que existia; até 2 espécies por chunk, em colônias; cogumelos só no outono (boleto, mata-moscas tóxico, ostra nos caídos); azevinho tóxico; cenoura sem a cicuta | amora, framboesa, mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem, cogumelos por nicho | 2 (camada de fruto) |
 | 4 | ~~**F3 — plantas de água e pântano**~~ | virou a N3 (núcleo) e a R6 (resto) | — |
 | 5 | **Calibração de clima/estações** | números e aparência de temperatura, neve, chuva, vento, noite validados em mobile real ([conceito](conceito/mundo.md)), já no dia de ~6,4 min do calendário novo (design, 2026-12-14); **o calendário novo entra aqui** (gerência, 2026-12-14, para não calibrar duas vezes): `segundos_reais_por_dia` ≈ 386, 4 meses = 4 estações de 28 dias, mês = lunação, semana de 7 dias, noite proporcional variando com a estação; o GL1 fica com o campo de temperatura e a escala | — |
+| 5b | **Revisão visual da neve** | o operador calibrou no aparelho (2026-12-14): a velocidade da neve está boa, mas "todos os polimentos e ajustes do clima de neve precisam ser revistos e aprimorados, há muitos problemas visuais" — levantar os problemas com capturas (chão, copas, flora, água, criatura, céu, partículas, transições), propor e corrigir; a chuva é a referência de qualidade | 5 |
 
 ---
 
