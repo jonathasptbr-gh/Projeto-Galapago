@@ -35,7 +35,7 @@ mexe só na linha do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (R5 publicada) | GL4 (depois do GL2) | outra frente em `água`/hidrografia |
-| Beira e flora | — (L13 publicado) | T2 → item 3 | outra frente em flora ou na camada da beira |
+| Beira e flora | T2 (em andamento) | lote L15 → item 3 | outra frente em flora ou na camada da beira |
 | Chão da beira | lote L11 ∥ lote L14 (em andamento) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | lote L9 (em andamento) | — | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
@@ -54,11 +54,13 @@ passa na frente de qualquer item.
 | B22 | na praia de cascalho da beira, o chão entre o cascalho e o gramado fica verde liso, sem grama; completar com grama, e na entrada do cascalho para o campo usar a grama baixa da descida (como o bebedouro), quando fizer sentido (print do operador) | praia de cascalho (R2) | L11 | aberto |
 | B26 | na laje de pedra da R5, a vegetação da beira e a grama continuam nascendo sobre a rocha (o riacho de pedra da semente 42, perto de 214,86, fica cheio de plantas); a laje deve barrar ou rarear beira e grama — só fendas com um pouco de musgo/capim | laje de pedra (R5) | L11 | aberto |
 | B27 | as pegadas do P1 saem muito espaçadas e desconexas das patas do lobo: a marcha é sintética (`MarchaPatas`), não a da animação. Direção (gerência): a marca nasce **onde e quando a pata do modelo toca o chão** — ler os ossos das patas do `Lobo.glb` na apresentação (altura mínima e velocidade ~0) e passar posição/rumo à regra de `sim/pegadas.ts`; a marcha sintética fica só para animal sem esqueleto, com passada calibrada pela velocidade × ciclo do clipe | pegadas (P1) | L14 | aberto |
+| B28 | a samambaia, sobretudo a grande, abre mal na passagem do animal: parece uma lupa passando por cima (deformação de vértice); separar a planta em frondes (~4 grupos) que giram cada uma inteira pela base, abrindo individualmente para longe do animal e voltando (operador, 2026-12-14, depois do L13) | samambaia (L13) | L15 | aberto |
 | B25 | manchas claras de lados retos na água rasa entre os molhos de junco (semente 42, ~168,218); não é sombra — o L10 provou que somem só ao esconder os cartões da grama/beira | cartão do junco sobre a água | L12 | aguarda o operador conferir no aparelho (sumiu nas capturas depois do L12, 78253a2) |
 
 **Lotes:** **L11** — chão mineral da beira: grama na praia de cascalho e beira/grama barradas na laje; mesma camada da grama.
 **L12** — manchas retas na água entre os juncos (B25); o B23 (hastes espaçadas) já publicou.
 **L14** — pegadas presas às patas da animação; independe do L11 (outro sistema), pode rodar junto.
+**L15** — samambaia em frondes na passagem; depois do T2 (mesma área da flora).
 
 ---
 
@@ -149,7 +151,7 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 | 1 | ~~**Pântano completo**~~ | virou a R4 do bloco de rios | — |
 | T1 | ~~**Árvores maiores, troncos e galhos**~~ feito, com o L5 ([guia](guias/flora.md#porte-troncos-caídos-e-galhos-t1-e-a-árvore-curvada-l5)) | pedido do operador (2026-12-13): o tronco caído é maior que qualquer árvore viva; árvores maiores que justifiquem os troncos e mais faixas de tamanho entre elas; mais versões de tronco caído e de galhos; junto, o lote L5 — árvore da beira curvada, não só inclinada ([guia](guias/flora.md)); vem antes dos frutos para que as âncoras sejam feitas já nos modelos novos (operador, 2026-12-13) | — |
 | 2 | ~~**Frutos nas árvores F1**~~ feito ([guia](guias/flora.md#frutos-nas-árvores-item-2-f1)) | frutos visíveis nas árvores (âncoras existem), aparecendo/sumindo com calendário sazonal | T1 |
-| T2 | **Revisão das espécies antigas** | pedido do operador (2026-12-14): a árvore em "funil de galhos" com folhas só por fora (uma das cinco antigas da oficina F0 — confirmar qual) é feia: trocar por espécie mais estética no mesmo papel ecológico; a **palmeira** só existe adulta e destoa do ecossistema temperado (neve, outono, carvalho, bisão, lobo). **Decisão do operador (2026-12-14): a palmeira sai**, substituída por espécies temperadas — por enquanto o **salgueiro na beira** (curva naturalmente sobre a água); o **butiá** (F1, palmeira) também sai, trocado por frutífera temperada no mesmo papel (pereira, ameixeira ou nogueira), com fruto e calendário do item 2 adaptados; escolher as espécies já pensando nas faixas frias do GL3; a árvore em funil também é trocada por espécie temperada no mesmo papel; figueira/emergente, se destoarem, a sessão propõe e o operador decide | T1, L10 |
+| T2 | **Revisão das espécies antigas** | pedido do operador (2026-12-14): a árvore em "funil de galhos" com folhas só por fora (o operador acha que é o próprio **butiá** — confirmar) é feia: trocar por espécie mais estética no mesmo papel ecológico; a **palmeira** só existe adulta e destoa do ecossistema temperado (neve, outono, carvalho, bisão, lobo). **Decisão do operador (2026-12-14): a palmeira sai**, substituída por espécies temperadas — por enquanto o **salgueiro na beira** (curva naturalmente sobre a água); o **butiá** (F1, palmeira) também sai, trocado por frutífera temperada no mesmo papel (pereira, ameixeira ou nogueira), com fruto e calendário do item 2 adaptados; escolher as espécies já pensando nas faixas frias do GL3; a árvore em funil também é trocada por espécie temperada no mesmo papel; figueira/emergente, se destoarem, a sessão propõe e o operador decide | T1, L10 |
 | 3 | **F2 — arbustos e chão** | amora, framboesa, mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem, cogumelos por nicho | 2 (camada de fruto) |
 | 4 | ~~**F3 — plantas de água e pântano**~~ | virou a N3 (núcleo) e a R6 (resto) | — |
 | 5 | **Calibração de clima/estações** | números e aparência de temperatura, neve, chuva, vento, noite validados em mobile real ([conceito](conceito/mundo.md)) | — |
