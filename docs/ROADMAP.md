@@ -160,6 +160,25 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 
 ---
 
+## Mapa global — biomas com lógica de globo (entre a Fase 1 e a 2)
+
+Estudo e decisões do operador em [biomas](conceito/biomas.md#decisões-do-operador-gl0-2026-12-14):
+modelo latitude + altitude + umidade; início ameno, frio para os dois lados
+de um eixo até a calota; calota infinita e hostil com ilusão de saída; polo a
+~68% do ano de trote; ano de 12 h reais.
+
+| # | item | o que entrega | depende de |
+|---|------|---------------|------------|
+| GL0 | ~~**Decisão**~~ feito (2026-12-14) | ver o conceito | — |
+| GL1 | **Campo de temperatura e escala** | temperatura média por lugar (latitude com desvio, altitude proporcional ao clima), faixa inicial igual à de hoje; **ano de 12 h** (calendário, frutos e estações recalibrados); origem flutuante para ~390 bacias; testes de regra e de emenda | GL0 |
+| GL2 | **Clima pelo lugar** | temperatura, chuva e neve pela posição; neve já pronta no trecho que entra na janela; neve permanente na calota | GL1, item 5 |
+| GL3 | **Flora por faixa (completa)** | espécies por faixa (bétula, abeto, líquen, salgueiro-anão…), linha de árvore pela temperatura, tundra com chão próprio | GL1, T2, item 3 |
+| GL4 | **Água fria e gelo** | gelo sazonal e permanente no lago; anda-se por cima e o **gelo fino quebra**; rio menor no frio | GL2 |
+| GL5 | **Calota infinita** | deserto de neve com nevascas e sem alimento; avançar parece infinito, voltar tira rápido (faixa repetida além da borda) | GL2, GL4 |
+| GL6 | **Sol pela latitude** (opcional) | dia longo no verão do frio, sol como bússola | GL1 |
+
+---
+
 ## Fase 2 — Ecossistema Base (Próximos, em ordem)
 
 | # | item | o que entrega | depende de |

@@ -285,6 +285,30 @@ Citadas como técnica, não como modelo a copiar:
 - **Valheim**: biomas e dificuldade por anéis a partir do centro, a referência
   da alternativa C.
 
+## Decisões do operador (GL0, 2026-12-14)
+
+- **Modelo D:** latitude + altitude + umidade.
+- **Depois do polo: calota infinita**, não periódico — deserto de neve,
+  nevascas, sem alimento, para desestimular a exploração; com uma **ilusão**:
+  avançar para o polo parece infinito, mas voltar tira o jogador dali
+  rápido (p.ex. o relevo além da borda da calota repete uma faixa estreita,
+  então a distância de volta nunca cresce).
+- **Escala pela proporção real:** a caminhada do início ao polo leva a
+  mesma fração do ano que um humano levaria do Equador ao Polo Norte
+  (~10 000 km a ~40 km/dia ≈ 250 dias ≈ **68% do ano**). O ano do jogo
+  passa a durar **12 h reais** (estação de 3 h, era 11,2 h) → o polo fica a
+  **~8,2 h de trote** ≈ 100 000 células ≈ **~390 bacias**. A essa distância
+  a precisão de ponto flutuante pede **origem flutuante** (recentrar o
+  mundo); o GL1 confere e resolve.
+- **Altitude esfria, proporcional ao clima:** na faixa amena só altitudes
+  bem altas chegam ao frio de verdade (linha de neve sobe com a temperatura
+  da faixa).
+- **Gelo do lago:** anda-se por cima; **gelo fino quebra** (borda, degelo,
+  frio fraco) e o lobo cai na água fria.
+- **Flora fria completa:** várias espécies por faixa (bétula, abeto,
+  líquen, salgueiro-anão…) e chão próprio de tundra.
+- **No roadmap:** entre a Fase 1 e a Fase 2.
+
 ## Proposta para o roadmap
 
 Em ordem, com dependências. A gerência e o operador decidem onde entram. O
