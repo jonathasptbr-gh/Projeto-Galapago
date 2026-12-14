@@ -7,9 +7,10 @@
 ## Plantas e comida
 
 As seis árvores F1 já dão fruto com calendário
-([guia](../guias/flora.md#frutos-nas-árvores-item-2-f1)). Depois, F2 propõe amora, framboesa, mirtilo,
-rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem e cogumelos em
-nichos de chão e arbusto. F3 propõe taboa, nenúfar, agrião, junco e cascalho
+([guia](../guias/flora.md#frutos-nas-árvores-item-2-f1)), e a F2 pôs
+arbustos, plantas de chão e cogumelos por nicho, com calendário e o tóxico
+marcado ([guia](../guias/flora.md#arbustos-plantas-de-chão-e-cogumelos-item-3-f2)).
+F3 propõe taboa, nenúfar, agrião, junco e cascalho
 na água/margem/pântano. Colheita, efeitos alimentares e persistência
 precisam de desenho próprio. F4 (colmeia/mel) **não foi selecionado**.
 

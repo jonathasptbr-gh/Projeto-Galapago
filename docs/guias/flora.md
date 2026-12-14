@@ -63,8 +63,9 @@ Na beira dos rios, `planejarFlora` também põe as pedras, seixos e plantas
 da margem viva (itens com `margem`, pela linha do rio e não pela célula; ver
 o [guia da água](agua.md#rios-orgânicos-hierarquia-e-bordas-a8)).
 
-Arbustos/chão F2 e margem/pântano F3 estão no
-[roadmap](../ROADMAP.md), não no render atual.
+Os arbustos, as plantas de chão e os cogumelos da F2 (amora, framboesa,
+mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem; boleto,
+mata-moscas, ostra) estão na [seção própria](#arbustos-plantas-de-chão-e-cogumelos-item-3-f2).
 
 Beira de mata (R6): a árvore a até 3 u da água se **curva** para ela (L5,
 abaixo), com raízes do R2 na frente quando a
@@ -433,3 +434,87 @@ número de árvores por janela é o mesmo). Teste:
   mil); R6 96,144 838 470 → 816 910 (teto 870 mil). Pontos de flor/fruto:
   +44–52 por tília (42/96,144: 24 101 → 26 301), visíveis só do verão ao
   começo do outono.
+
+## Arbustos, plantas de chão e cogumelos (item 3, F2)
+
+Decisões do operador (2026-12-14): a F2 **soma** ao que existe (o
+sub-bosque, a samambaia e os arbustos de cartão da beira não mudam); os
+cogumelos seguem só o calendário (outono); entram boleto, mata-moscas e
+ostra; a cenoura-selvagem entra sem a cicuta. Teste:
+[`f2_arbustos.test.ts`](../../web/tests/f2_arbustos.test.ts) (várias
+sementes e janelas, estações, tóxicos, cogumelos, material).
+
+- **Espécies** ([`flora_especies.json`](../../dados/flora_especies.json),
+  chaves `f2` e `cogumelos`): nicho por bioma, colônia, faixa de escala,
+  forma (material), sombra, comida e as faixas do GL3 (só dado por ora).
+  Regra pura em [`sim/flora_f2`](../../web/src/sim/flora_f2.ts); o plano
+  (`planejarFlora`) põe as moitas depois do sub-bosque (item `arbusto`).
+
+  | espécie | nicho | porte | flor → fruto (fração do ano) | comida |
+  |---|---|---|---|---|
+  | amora | beira, campo, pouco na mata | varas em arco que voltam ao chão, ~1,1 × 1,3 u | branca .28–.36 → verde-vermelha → preta .44, até .60 | comestível |
+  | framboesa | mata, serra baixa, campo | varas eretas ~1,3 u | branca .14–.24 → vermelha .30–.43 | comestível |
+  | mirtilo | serra (tapete; vale acima da linha de árvore), mata | moita de ~0,4 u | rosada .07–.17 → azul-escura .31–.46 | comestível |
+  | rosa-mosqueta | campo, beira | varas em arco ~1,5 u | rosa .14–.23 → laranja-vermelha .52, no galho até .95 | comestível |
+  | azevinho | mata | cone perene ~1,8 u (sem a cor do outono) | branca .05–.14 → vermelha .55, segura até a primavera | **tóxico** |
+  | morango silvestre | campo, beira, pouco na mata | roseta de ~0,16 u | branca .04–.14 → vermelho .20–.34, pende quase no chão | comestível |
+  | cenoura-selvagem | campo, beira | 3–4 hastes de ~0,9 u | umbela branca .27–.45 → seca e marrom até .70 | a **raiz** (cavar) |
+  | boleto | chão em volta de carvalho, castanheiro e conífera | chapéu marrom largo | botão .47 → aberto .52, murcha até .67 | comestível |
+  | mata-moscas | em volta de conífera e bétula | chapéu vermelho alto | botão .49 → aberto .54, murcha até .69 | **tóxico** |
+  | ostra | na casca do tronco caído | prateleira creme | .54 → .60, até .84 (começo do inverno) | comestível |
+
+  Faixas do GL3: mirtilo até a tundra; framboesa, rosa-mosqueta, morango,
+  boleto e mata-moscas até a boreal; o resto na temperada.
+- **Teto por chunk** (`especiesDoBloco`): cada bloco de 16 u (o chunk)
+  sorteia no máximo `MAX_F2_POR_BLOCO` = 2 espécies de moita, com peso pela
+  soma do nicho nos biomas de cinco pontos do bloco. Espécie nova num chunk
+  é um grupo de instância (e outro na sombra); o teto segura o custo e faz
+  as moitas aparecerem em manchas.
+- **Colônia e nicho** (`coloniaEm`, `chanceF2`): dentro do bloco, a espécie
+  só nasce onde o ruído de `colonia.escala` u (6–12) passa do limiar; ali a
+  chance por célula é `nicho[bioma]` × 2,5. Um item por célula, fora da
+  célula de árvore, das clareiras, das crateras e a mais de 0,4 u da água.
+- **Cogumelos** (`tufosDeCogumelo`, `cogumelosDoCaido`): cada árvore das
+  espécies de `perto` tem 35% de chance de um tufo (boleto 2–4, mata-moscas
+  1–3) a 0,9–1,8 u do tronco, no chão seco (a mais de 0,6 u da água); cada
+  tronco caído do chão da mata, 60% de 3–6 ostras nas âncoras do flanco
+  (`ancorasDoCaido`: vértices de normal de lado, um por faixa do
+  comprimento, alternando os lados). Nascem e murcham no lugar, sem vento.
+- **Malhas** (oficina, `GERADORES_F2` em
+  [`geometry.mjs`](../../tools/flora/geometry.mjs): `moitaF2`,
+  `azevinhoEstilo`, `morangoEstilo`, `cenouraEstilo`): hastes em fita
+  (2 triângulos por trecho) e folhas em cartões com normais esféricas por
+  tufo, como as copas do E3; uma malha por espécie (`F2_<Especie>_0`, 30 a
+  231 triângulos) e as âncoras de fruto em `meta.ancoras` do
+  [`flora_estilo.json`](../../web/public/data/flora_estilo.json). Não há
+  versão delas no `flora.json`: o jogo carrega o estilo junto das F1
+  (`carregarFloraF1`, em paralelo) e põe as `F2_*` e as âncoras dos caídos
+  no asset do plano; sem o estilo, não há F2 (o resto da flora segue).
+- **Fruto e cogumelo**: a camada do item 2
+  ([frutos](../../web/src/sim/frutos.ts)), com a fenologia de cada espécie
+  em [frutos.json](../../dados/frutos.json) (`raio_flor`: a flor miúda da
+  baga; formas `umbela`, `prateleira`, `cogumelo_largo`, `cogumelo_alto`).
+  Bagas, umbelas e ostras entram no `InstancedMesh` de frutos do chunk e
+  balançam com a conta da copa, reduzida (`balanco`, `BALANCO_FRUTO_F2`:
+  0,08–0,2; o ostra, 0); perto da água o que rola e cai nela some. Boleto e
+  mata-moscas são uma segunda instância por chunk
+  ([frutos_view](../../web/src/frutos_view.ts), `geometriaCogumelo`: chapéu
+  e pé, 40 triângulos, o pé claro e o chapéu na cor da instância), que só
+  existe no chunk com cogumelo e só desenha no outono.
+- **Vento e passagem**: quatro materiais (`FORMAS_F2` em
+  `flora_detalhada.ts`: arbusto, perene, baixo, erva) com o
+  `makePlantaMaterial` do L13 — vento por porte com a altura
+  (`ventoPorte(p, fase, ritmo, altura)`, V2c) e a abertura na passada do
+  animal. O fogo queima a moita como o sub-bosque.
+- **Custo** (plano da janela 80 × 80, perfil do jogo; antes → depois):
+  7/48,48 519 620 → 548 205 triângulos de malha (271 moitas); 42/96,144
+  962 302 → 980 921 (149); 1234/-64,32 759 907 → 803 213 (308, 184 de
+  mirtilo na serra); 99/160,-96 1 090 067 → 1 110 800 (129). Grupos de
+  instância: no máximo +2 por chunk (39–46 a mais na janela, ~+8%, mais a
+  sombra dos altos), +1 de cogumelo no chunk que os tem, só no outono.
+  Frutos visíveis no pico da F2 (fim da primavera ao começo do verão): +600
+  a +2 200 na janela (× 20 triângulos), sem chamada de desenho a mais;
+  cogumelos no outono: 10–100 por janela (× 40). `flora_estilo.json` 2,25 →
+  2,40 MB (2,33 MB com a tília e a bétula). No jogo (render por software,
+  semente 7, verão, a vista do início): 235 → 245 chamadas de desenho e
+  481 885 → 488 659 triângulos.

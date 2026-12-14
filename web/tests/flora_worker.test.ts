@@ -121,8 +121,9 @@ function conferir(perfil: 'f1' | undefined, asset: FloraAsset, edicoes: EdicaoRe
     expect(udPrep).toEqual(udLocal);
     expect(preparada.drawCalls).toBe(local.drawCalls);
     expect(preparada.triangulos).toBe(local.triangulos);
-    const { itens: _i, ...resto } = local.plano;
-    expect({ ...preparada.plano, itens: undefined }).toEqual({ ...resto, itens: undefined });
+    // Os frutos (e os cogumelos da F2) chegam pelo buffer tipado, não pelo plano.
+    const { itens: _i, frutos: _f, ...resto } = local.plano;
+    expect({ ...preparada.plano, itens: undefined, frutos: undefined }).toEqual({ ...resto, itens: undefined, frutos: undefined });
 
     const three = esperadoPeloThree(plano);
     expect(preparada.grupo.children.length).toBe(local.grupo.children.length);
@@ -131,6 +132,7 @@ function conferir(perfil: 'f1' | undefined, asset: FloraAsset, edicoes: EdicaoRe
       const b = preparada.grupo.children[k] as THREE.InstancedMesh;
       expect(b.name).toBe(a.name);
       expect(b.userData).toEqual(a.userData);
+      if (a.userData.tipo === 'fruto' || a.userData.tipo === 'cogumelo') continue;
       expect(b.material).toBe(a.material);
       // L5: tronco e copa têm geometria própria por chunk, com os mesmos atributos.
       expect(b.geometry.getAttribute('position')).toBe(a.geometry.getAttribute('position'));

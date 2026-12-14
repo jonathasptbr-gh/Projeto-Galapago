@@ -33,7 +33,8 @@ import { ESPECIES_F1, type EspecieF1 } from './mapa/flora_f1';
 import { CURVA_FATOR, direcaoLocal } from './curva_arvore';
 import { idadeDoBosque } from './mapa/porte';
 import { COMPRIMENTO_CAIDO } from './caidos_malha';
-import { pontosDoFruto } from './frutos';
+import { pontosDoCogumelo, pontosDoFruto } from './frutos';
+import { BALANCO_FRUTO_F2, cogumelosDoCaido, ESPECIES_F2, especieF2DaCelula, malhaDaEspecieF2, tufosDeCogumelo } from './flora_f2';
 import { ENTERRA_PE, encaixeDaMalha, peDaMalha } from './tronco_grosso';
 
 /**
@@ -135,7 +136,8 @@ export function faixaYDaMalha(m: MalhaPlano | undefined): [number, number] | nul
 
 export type EspecieFlora = 'mata' | 'tilia' | 'betula' | 'arvoreta' | 'salgueiro' | EspecieF1;
 
-export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'galho' | 'raiz' | 'beira';
+/** `arbusto`: as moitas e plantas de chão da F2 (item 3, `sim/flora_f2`). */
+export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'galho' | 'raiz' | 'beira' | 'arbusto';
 
 export interface ItemFlora {
   tipo: TipoFlora;
@@ -403,6 +405,7 @@ export function planejarFlora(
     galho: 0,
     raiz: 0,
     beira: 0,
+    arbusto: 0,
   };
   const usadas = new Set<string>();
 
@@ -417,6 +420,7 @@ export function planejarFlora(
   const raizes = malhasDoPrefixo(asset, PREFIXO_RAIZ);
   // Item 2: os frutos das árvores com âncora (`sim/frutos`).
   const frutos: number[] = [];
+  const cogumelosDasArvores: Array<() => void> = [];
   let arvores = 0;
   for (let i = 0; i < vegetacao.arvores.length; i++) {
     const a = vegetacao.arvores[i];
@@ -515,12 +519,24 @@ export function planejarFlora(
       const aguaFruto = inc ? (x: number, z: number) => bordaEm(x, z).borda > 0 : null;
       pontosDoFruto({ especie, ancoras, x: a.x, y, z: a.z, giro: a.giro, escala, ...(curvaCopa ? { curva: curvaCopa } : {}) }, chaoFruto, aguaFruto, frutos);
     }
+    // F2: os cogumelos em volta do tronco (boleto, mata-moscas), no chão seco;
+    // entram no buffer depois dos frutos de todas as árvores.
+    if (Number.isFinite(mapa.semente)) {
+      for (const [c, cx, cz, n] of tufosDeCogumelo(especie, a.x, a.z)) {
+        if (dentroDePoi(vegetacao.pois, cx, cz) || (crs.length && fundoDeCratera(crs, cx, cz))) continue;
+        if (bordaEm(cx, cz).borda > -0.6) continue;
+        const yArv = y;
+        cogumelosDasArvores.push(() => pontosDoCogumelo(c.chave, cx, cz, n, 0.35, chao ?? (() => yArv), frutos));
+      }
+    }
     usadas.add(par.tronco);
     usadas.add(par.copa);
     contagens.tronco++;
     contagens.copa++;
     arvores++;
   }
+
+  for (const f of cogumelosDasArvores) f();
 
   // --- sub-bosque -----------------------------------------------------------
   /** Distância mínima (u) da moita à linha d'água (o raio da copa dela). */
@@ -581,8 +597,69 @@ export function planejarFlora(
           cor: 0.82 + hash2(wx, wz, SAL_SUB_COR) * 0.18,
           sombra: spec.sombra,
         });
+        // F2: o cogumelo-ostra na casca do tronco caído (âncoras da malha).
+        const ancorasCaido = spec.tipo === 'tronco_caido' ? asset.ancoras?.[malha] : undefined;
+        const ostra = ancorasCaido?.length ? cogumelosDoCaido(x, z) : null;
+        if (ostra && ancorasCaido) {
+          const [c, n] = ostra;
+          const k0 = Math.floor(hash2(wx, wz, SAL_SUB_VARIANTE + 9) * ancorasCaido.length);
+          const sub = Array.from({ length: Math.min(n, ancorasCaido.length) }, (_, k) => ancorasCaido[(k0 + k) % ancorasCaido.length]);
+          const it = itens[itens.length - 1];
+          pontosDoFruto({ especie: c.chave, ancoras: sub, x, y: it.y, z, giro: it.giro, escala: it.escala, balanco: 0 }, opcoes.alturaChao ?? (() => it.y), null, frutos);
+        }
         usadas.add(malha);
         contagens[spec.tipo]++;
+        subBosque++;
+      }
+    }
+  }
+
+  // --- F2 (item 3): arbustos e plantas de chão ------------------------------
+  // Regra em `sim/flora_f2`: até 2 espécies por chunk, em colônias, pelo nicho
+  // do bioma. Também na serra (o mirtilo e a framboesa sobem; a linha de árvore
+  // não vale para eles). Somam ao sub-bosque, que não muda.
+  const malhasF2 = new Map(ESPECIES_F2.map((e) => [e.chave, malhaDaEspecieF2(e)] as const));
+  if (densidadeSub > 0 && Number.isFinite(mapa.semente) && ESPECIES_F2.some((e) => asset.meshes[malhasF2.get(e.chave)!])) {
+    for (let lz = margem; lz < mapa.altura - margem; lz++) {
+      for (let lx = margem; lx < mapa.largura - margem; lx++) {
+        const nivel = mapa.alturas?.[lz]?.[lx];
+        if (!Number.isFinite(nivel) || (nivel as number) <= 0) continue;
+        if (mapa.celulas?.[lz]?.[lx] === '~') continue;
+        const bioma = mapa.biomas?.[lz]?.[lx];
+        if (!bioma) continue;
+        const wx = mapa.origem[0] + lx;
+        const wz = mapa.origem[1] + lz;
+        if (celulasDeArvore.has(`${wx},${wz}`)) continue;
+        const e = especieF2DaCelula(wx, wz, bioma, mapa.semente, densidadeSub);
+        if (!e) continue;
+        const malha = malhasF2.get(e.chave)!;
+        if (!asset.meshes[malha]) continue;
+        const qx = wx * 7 + 3, qz = wz * 7 + 5;
+        const x = wx + 0.15 + hash2(qx, qz, SAL_SUB_X) * 0.7;
+        const z = wz + 0.15 + hash2(qx, qz, SAL_SUB_Z) * 0.7;
+        if (dentroDePoi(vegetacao.pois, x, z)) continue;
+        if (crs.length && fundoDeCratera(crs, x, z)) continue;
+        const borda = aguaComBordaEm(x, z, mapa.semente).borda;
+        if (borda > -SUB_LONGE_AGUA) continue;
+        const s = e.escala[0] + hash2(qx, qz, SAL_SUB_ESCALA) * (e.escala[1] - e.escala[0]);
+        const sy = s * (0.9 + 0.2 * hash2(qx, qz, SAL_SUB_ESCALA + 1));
+        const y = (opcoes.alturaChao ? opcoes.alturaChao(x, z) : (nivel as number) * ALTURA_NIVEL) - 0.02;
+        const giro = hash2(qx, qz, SAL_SUB_GIRO) * Math.PI * 2;
+        itens.push({
+          tipo: 'arbusto', malha, x, y, z, giro,
+          escala: [s, sy, s],
+          cor: 0.86 + hash2(qx, qz, SAL_SUB_COR) * 0.14,
+          sombra: e.sombra,
+        });
+        const ancoras = asset.ancoras?.[malha];
+        if (ancoras) {
+          const chaoFruto = opcoes.alturaChao ?? (() => y);
+          // Perto da água o fruto que rola pode cair nela (e some).
+          const aguaFruto = borda > -1.2 ? (px: number, pz: number) => bordaEm(px, pz).borda > 0 : null;
+          pontosDoFruto({ especie: e.chave, ancoras, x, y, z, giro, escala: [s, sy, s], balanco: BALANCO_FRUTO_F2[e.forma] }, chaoFruto, aguaFruto, frutos);
+        }
+        usadas.add(malha);
+        contagens.arbusto++;
         subBosque++;
       }
     }

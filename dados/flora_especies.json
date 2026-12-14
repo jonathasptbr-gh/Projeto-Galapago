@@ -49,5 +49,82 @@
       "estacoes": { "folha": "perene", "flor": "nenhuma", "fruto": "outono" },
       "comida": { "item": "pinha", "atrito": "altura", "scanner": "nao_comestivel" }
     }
+  },
+  "_f2": "Item 3 (F2): arbustos e plantas de chão. malha = F2_<Malha>_0 em flora_estilo.json; forma = material de vento/passagem (arbusto, perene — sem a cor do outono —, baixo, erva); escala = faixa sorteada da malha (medidas reais em u); nicho = chance por célula do bioma, dentro da colônia (ruído de `colonia.escala` u acima de `colonia.limiar`); faixas = onde a espécie vive no GL3 (só dado por ora). O fruto segue dados/frutos.json pela chave da espécie.",
+  "f2": {
+    "amora": {
+      "nome": "Amora", "malha": "Amora", "forma": "arbusto", "escala": [0.85, 1.15], "sombra": true,
+      "nicho": { "margem": 0.045, "planicie": 0.02, "floresta": 0.007 },
+      "colonia": { "escala": 9, "limiar": 0.5 },
+      "estacoes": { "folha": "caduca", "flor": "verao", "fruto": "verao_outono" },
+      "comida": { "item": "amora", "atrito": "espinho", "scanner": "comestivel" },
+      "faixas": ["temperada"]
+    },
+    "framboesa": {
+      "nome": "Framboesa", "malha": "Framboesa", "forma": "arbusto", "escala": [0.85, 1.1], "sombra": true,
+      "nicho": { "floresta": 0.015, "montanha": 0.02, "planicie": 0.007 },
+      "colonia": { "escala": 8, "limiar": 0.5 },
+      "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "verao" },
+      "comida": { "item": "framboesa", "atrito": "espinho", "scanner": "comestivel" },
+      "faixas": ["temperada", "boreal"]
+    },
+    "mirtilo": {
+      "nome": "Mirtilo", "malha": "Mirtilo", "forma": "baixo", "escala": [0.8, 1.25], "sombra": false,
+      "nicho": { "montanha": 0.06, "floresta": 0.015 },
+      "colonia": { "escala": 7, "limiar": 0.45 },
+      "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "verao" },
+      "comida": { "item": "mirtilo", "atrito": "nenhum", "scanner": "comestivel" },
+      "faixas": ["temperada", "boreal", "tundra"]
+    },
+    "rosa_mosqueta": {
+      "nome": "Rosa-mosqueta", "malha": "Rosa_mosqueta", "forma": "arbusto", "escala": [0.85, 1.1], "sombra": true,
+      "nicho": { "planicie": 0.022, "margem": 0.009 },
+      "colonia": { "escala": 10, "limiar": 0.5 },
+      "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "outono_inverno" },
+      "comida": { "item": "rosa_mosqueta", "atrito": "semente_pilosa", "scanner": "comestivel" },
+      "faixas": ["temperada", "boreal"]
+    },
+    "azevinho": {
+      "nome": "Azevinho", "malha": "Azevinho", "forma": "perene", "escala": [0.85, 1.15], "sombra": true,
+      "nicho": { "floresta": 0.012 },
+      "colonia": { "escala": 12, "limiar": 0.5 },
+      "estacoes": { "folha": "perene", "flor": "primavera", "fruto": "outono_inverno" },
+      "comida": { "item": "azevinho", "atrito": "espinho", "scanner": "toxico" },
+      "faixas": ["temperada"]
+    },
+    "morango": {
+      "nome": "Morango silvestre", "malha": "Morango", "forma": "baixo", "escala": [0.85, 1.2], "sombra": false,
+      "nicho": { "planicie": 0.03, "floresta": 0.008, "margem": 0.012 },
+      "colonia": { "escala": 6, "limiar": 0.5 },
+      "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "primavera_verao" },
+      "comida": { "item": "morango", "atrito": "nenhum", "scanner": "comestivel" },
+      "faixas": ["temperada", "boreal"]
+    },
+    "cenoura": {
+      "nome": "Cenoura-selvagem", "malha": "Cenoura", "forma": "erva", "escala": [0.85, 1.15], "sombra": false,
+      "nicho": { "planicie": 0.03, "margem": 0.01 },
+      "colonia": { "escala": 9, "limiar": 0.5 },
+      "estacoes": { "folha": "caduca", "flor": "verao", "fruto": "verao_outono" },
+      "comida": { "item": "raiz_de_cenoura", "atrito": "cavar", "scanner": "comestivel", "parte": "raiz" },
+      "faixas": ["temperada"]
+    }
+  },
+  "_cogumelos": "Item 3 (F2): cogumelos por nicho, desenhados pela camada de fruto (dados/frutos.json, chave igual). perto = espécies de árvore em volta das quais nascem (chance por árvore, tufos de `tufo` cogumelos a 0,9–1,8 u do tronco); em = 'tronco_caido' nasce na casca do tronco caído (chance por tronco). Só no calendário (outono), decisão do operador de 2026-12-14.",
+  "cogumelos": {
+    "boleto": {
+      "nome": "Boleto", "perto": ["carvalho", "castanheiro", "conifera"], "chance": 0.35, "tufo": [2, 4],
+      "comida": { "item": "boleto", "atrito": "nenhum", "scanner": "comestivel" },
+      "faixas": ["temperada", "boreal"]
+    },
+    "mata_moscas": {
+      "nome": "Mata-moscas", "perto": ["conifera", "betula"], "chance": 0.35, "tufo": [1, 3],
+      "comida": { "item": "mata_moscas", "atrito": "nenhum", "scanner": "toxico" },
+      "faixas": ["temperada", "boreal"]
+    },
+    "ostra": {
+      "nome": "Cogumelo-ostra", "em": "tronco_caido", "chance": 0.6, "tufo": [3, 6],
+      "comida": { "item": "ostra", "atrito": "nenhum", "scanner": "comestivel" },
+      "faixas": ["temperada"]
+    }
   }
 }

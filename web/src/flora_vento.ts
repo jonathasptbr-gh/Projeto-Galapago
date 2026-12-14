@@ -157,9 +157,10 @@ export function atributoFronde(malha: MalhaComFrondes): THREE.Float32BufferAttri
 export function makePlantaMaterial(
   wind: WindUniforms,
   passagem: UniformesPassagem,
-  nome: NomeForma
+  nome: NomeForma | string,
+  /** F2 (item 3): uma forma que não está em `FORMAS_FLORA` (a moita da F2), com o seu nome. */
+  forma: FormaPlanta = FORMAS_FLORA[nome as NomeForma],
 ): THREE.MeshLambertMaterial {
-  const forma: FormaPlanta = FORMAS_FLORA[nome];
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   mat.name = `planta-${nome}`;
   mat.shadowSide = THREE.DoubleSide;

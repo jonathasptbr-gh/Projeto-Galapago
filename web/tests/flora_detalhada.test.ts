@@ -313,7 +313,9 @@ describe('flora detalhada — cena three sem WebGL', () => {
     });
     const cena = sistema.montar(MAPA, VEGETACAO);
     expect(cena.grupo.name).toBe('flora_detalhada');
-    expect(cena.grupo.children.length).toBe(cena.drawCalls);
+    // Fora as camadas de fruto e de cogumelo (item 2/F2), que não contam como malha da flora.
+    const daFlora = cena.grupo.children.filter((c) => c.userData.tipo !== 'fruto' && c.userData.tipo !== 'cogumelo');
+    expect(daFlora.length).toBe(cena.drawCalls);
     expect(cena.drawCalls).toBeGreaterThan(10);
     const nomes = cena.grupo.children.map((c) => c.name);
     expect(nomes.some((n) => n.startsWith('flora:Troncos_'))).toBe(true);
@@ -321,7 +323,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
     expect(nomes.some((n) => n.startsWith('flora:Samambaias_'))).toBe(true);
     expect(nomes.some((n) => n.startsWith('flora:Sub_bosque_'))).toBe(true);
     let triangulos = 0;
-    for (const filho of cena.grupo.children) {
+    for (const filho of daFlora) {
       const inst = filho as THREE.InstancedMesh;
       expect(inst.isInstancedMesh).toBe(true);
       expect(inst.geometry.getAttribute('position')).toBeDefined();
@@ -338,7 +340,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
     expect(triangulos).toBe(cena.triangulos);
     // L5: tronco e copa têm geometria própria (o `aCurva` por instância) que
     // divide os atributos da compartilhada; guarda-se o atributo de posição.
-    const posicoes = new Set(cena.grupo.children.map((c) => (c as THREE.InstancedMesh).geometry.getAttribute('position')));
+    const posicoes = new Set(daFlora.map((c) => (c as THREE.InstancedMesh).geometry.getAttribute('position')));
     const envoltas = cena.grupo.children.map((c) => (c as THREE.InstancedMesh).geometry).filter((g) => g.userData.envolta);
     expect(envoltas.length).toBeGreaterThan(0);
     for (const g of envoltas) expect(g.getAttribute('aCurva').count).toBe(g.getAttribute('aCurva').array.length / 4);
@@ -369,6 +371,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
       for (const filho of cena.grupo.children) {
         const inst = filho as THREE.InstancedMesh;
         const tipo = inst.userData.tipo as string;
+        if (tipo === 'fruto' || tipo === 'cogumelo') continue; // a camada do item 2/F2
         tipos.add(tipo);
         // Rochas e troncos caídos também compartilham a CASCA (incluindo o cone).
         const esperado = tipo === 'copa' && inst.name.startsWith('flora:Folhas_Salgueiro_') ? sistema.materiais.copaSalgueiro

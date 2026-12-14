@@ -28,13 +28,20 @@ import { hash2 } from './mapa/ruido';
 import { curvarPonto, type CurvaArvore } from './curva_arvore';
 
 export type FaseFruto = 'nada' | 'flor' | 'verde' | 'maduro' | 'chao';
-export type FormaFruto = 'redondo' | 'oval' | 'ourico' | 'pinha' | 'pera';
+export type FormaFruto = 'redondo' | 'oval' | 'ourico' | 'pinha' | 'pera' | 'umbela' | 'cogumelo_largo' | 'cogumelo_alto' | 'prateleira';
+/**
+ * F2: as formas desenhadas com a malha de cogumelo (chapéu e pé, `frutos_view`)
+ * em vez do icosaedro — uma instância à parte por chunk.
+ */
+export const FORMAS_COGUMELO: ReadonlySet<FormaFruto> = new Set(['cogumelo_largo', 'cogumelo_alto']);
 
 export interface FenologiaFruto {
   fruto: string;
   forma: FormaFruto;
   /** Raio do fruto maduro, em unidades do mundo. */
   raio: number;
+  /** F2: raio do tufo da flor (padrão: o maior entre o raio e 0,06; a baga miúda tem flor miúda). */
+  raioFlor: number;
   porAncora: number;
   /** Raio do cacho em volta da âncora (unidades da malha). */
   cacho: number;
@@ -62,7 +69,7 @@ function hexParaRgb(hex: string): Rgb {
 }
 
 interface FrutoJson {
-  fruto: string; forma: string; raio: number; por_ancora: number; cacho: number;
+  fruto: string; forma: string; raio: number; raio_flor?: number; por_ancora: number; cacho: number;
   flor: number[] | null; verde: number; maduro: number; queda: number; chao_ate: number;
   espalhamento: number; pega: number; cai: number; tamanho_verde: number;
   cor_flor: string; cor_verde: string; cor_maduro: string; cor_chao: string;
@@ -73,6 +80,7 @@ function lerFenologia(j: FrutoJson): FenologiaFruto {
     fruto: j.fruto,
     forma: j.forma as FormaFruto,
     raio: j.raio,
+    raioFlor: j.raio_flor ?? Math.max(j.raio, 0.06),
     porAncora: j.por_ancora,
     cacho: j.cacho,
     flor: j.flor ? [j.flor[0], j.flor[1]] : null,
@@ -259,6 +267,11 @@ export interface ArvoreComFruto {
   escala: readonly [number, number, number];
   /** `[dx, dz, ângulo, −encaixe]` da copa da árvore curvada da beira (L5/T2b: só translada), ou nada. */
   curva?: readonly [number, number, number, number];
+  /**
+   * F2: quanto o fruto balança com o vento da copa (multiplica a escala
+   * horizontal do buffer; padrão 1). A moita baixa balança bem menos que a copa.
+   */
+  balanco?: number;
 }
 
 const SAL_FRUTO = 0x5f7a;
@@ -310,11 +323,39 @@ export function pontosDoFruto(
       saida.push(
         gx, gy, gz,
         cx, naAgua ? NaN : chao(cx, cz), cz,
-        arv.x, arv.y, arv.z, sx,
+        arv.x, arv.y, arv.z, sx * (arv.balanco ?? 1),
         ie, Math.floor(hash2(qx, qz, sal + 5) * 0x7fffff),
       );
       n++;
     }
+  }
+  return n;
+}
+
+/**
+ * F2: um tufo de `n` cogumelos (espécie `especie`) em volta de `(cx, cz)`,
+ * até `raio` u, no chão. Nascem e murcham no lugar: o ponto "no galho" é o
+ * próprio chão, sem vento (escala do vento 0) e sem queda. Devolve quantos.
+ */
+export function pontosDoCogumelo(
+  especie: string,
+  cx: number,
+  cz: number,
+  n: number,
+  raio: number,
+  chao: (x: number, z: number) => number,
+  saida: number[],
+): number {
+  const ie = indiceDaEspecie(especie);
+  if (ie < 0) return 0;
+  const qx = Math.floor(cx * 16), qz = Math.floor(cz * 16);
+  for (let k = 0; k < n; k++) {
+    const sal = SAL_FRUTO + 7001 + k * 17;
+    const ang = hash2(qx, qz, sal) * Math.PI * 2;
+    const r = raio * Math.sqrt(hash2(qx, qz, sal + 1));
+    const x = cx + Math.cos(ang) * r, z = cz + Math.sin(ang) * r;
+    const y = chao(x, z) - 0.01;
+    saida.push(x, y, z, x, y, z, x, y, z, 0, ie, Math.floor(hash2(qx, qz, sal + 5) * 0x7fffff));
   }
   return n;
 }
@@ -335,6 +376,12 @@ export const PROPORCAO: Readonly<Record<FormaFruto, Rgb>> = {
   pinha: [0.8, 1.55, 0.8],
   // T2: a pera, mais comprida que a maçã e mais gorda que a bolota.
   pera: [0.9, 1.35, 0.9],
+  // F2: a umbela da cenoura-selvagem (disco), os cogumelos (a malha de chapéu
+  // e pé: o boleto atarracado, o mata-moscas alto) e a prateleira do ostra.
+  umbela: [1.4, 0.4, 1.4],
+  cogumelo_largo: [1.05, 0.85, 1.05],
+  cogumelo_alto: [0.9, 1.35, 0.9],
+  prateleira: [1.4, 0.4, 1.1],
 };
 
 export interface BuffersFruto {
@@ -366,6 +413,8 @@ export function preencherFrutos(
   fracao: number,
   buf: BuffersFruto,
   contagem?: ContagemFases,
+  /** F2: só os cogumelos (`true`), só o resto (`false`) ou tudo (ausente). */
+  cogumelos?: boolean,
 ): number {
   let n = 0;
   const total = Math.floor(pontos.length / PASSO_FRUTO);
@@ -373,6 +422,7 @@ export function preencherFrutos(
     const o = i * PASSO_FRUTO;
     const fen = FENOLOGIAS[pontos[o + 10]];
     if (!fen) continue;
+    if (cogumelos !== undefined && FORMAS_COGUMELO.has(fen.forma) !== cogumelos) continue;
     const [h1, h2, h3] = sorteiosDoFruto(pontos[o + 11]);
     const e = estadoDoFruto(fen, fracao, h1, h2, h3);
     if (contagem) contagem[e.fase]++;
@@ -381,7 +431,7 @@ export function preencherFrutos(
     if (noChao && !Number.isFinite(pontos[o + 4])) continue; // caiu na água
     const flor = e.fase === 'flor';
     // A flor é um tufo claro do tamanho de um fruto médio, achatado.
-    const r = (flor ? Math.max(fen.raio, 0.06) : fen.raio) * e.tamanho;
+    const r = (flor ? fen.raioFlor : fen.raio) * e.tamanho;
     const prop = flor ? ([1.1, 0.7, 1.1] as Rgb) : PROPORCAO[fen.forma];
     const x = noChao ? pontos[o + 3] : pontos[o];
     // No chão o fruto deita meio afundado (a pinha deitada fica baixa).

@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CARTAO, SUAVE, emCartoes, rochaEstilo, samambaiaEstilo, troncoCaidoEstilo } from './geometry.mjs';
+import { CARTAO, GERADORES_F2, SUAVE, emCartoes, rochaEstilo, samambaiaEstilo, troncoCaidoEstilo } from './geometry.mjs';
 import { ARVORES, DEFAULT_SEED, generate } from './cli.mjs';
 import { generateF1 } from './cli-f1.mjs';
 
@@ -26,6 +26,20 @@ export function chaoEstilo(seed = DEFAULT_SEED) {
   return meshes;
 }
 
+/**
+ * F2 (item 3): os arbustos e plantas de chão, `F2_<Especie>_0`, com as
+ * âncoras de fruto à parte (vão em `meta.ancoras`, como as da F1).
+ */
+export function f2Estilo(seed = DEFAULT_SEED) {
+  const meshes = {}, ancoras = {};
+  for (const [nome, gerar] of Object.entries(GERADORES_F2)) {
+    const { ancoras: pontos, ...malha } = gerar(seed);
+    meshes[`F2_${nome}_0`] = malha;
+    ancoras[`F2_${nome}_0`] = pontos;
+  }
+  return { meshes, ancoras };
+}
+
 /** Puro: copas em cartões (E3) e chão (E4), mesmas sementes e nomes dos assets do jogo. */
 export function empacotarEstilo(registro) {
   const todas = emCartoes(() => {
@@ -34,14 +48,15 @@ export function empacotarEstilo(registro) {
     Object.assign(meshes, generateF1(registro).meshes);
     return meshes;
   });
-  const malhas = Object.fromEntries(Object.entries({ ...todas, ...chaoEstilo() })
+  const f2 = f2Estilo();
+  const malhas = Object.fromEntries(Object.entries({ ...todas, ...chaoEstilo(), ...f2.meshes })
     .filter(([nome]) => !nome.startsWith('Troncos_') || nome === 'Troncos_caidos')
     .sort(([a], [b]) => a.localeCompare(b, 'en')));
   let triangulos = 0;
   for (const m of Object.values(malhas)) triangulos += m.tri;
   return {
-    _leia: 'Malhas do estilo novo geradas por `node tools/flora/cli-estilo.mjs`: copas em cartões de folha com normais esféricas (E3); samambaias, rochas e tronco caído com cor e normal por vértice (E4). Substituem as malhas de mesmo nome só no estilo novo. Não editar à mão.',
-    meta: { origem: 'oficina F0 + F1 em cartões; samambaia, rocha e tronco caído (E4)', cartao: CARTAO, suave: SUAVE, malhas: Object.keys(malhas).length, triangulos },
+    _leia: 'Malhas do estilo novo geradas por `node tools/flora/cli-estilo.mjs`: copas em cartões de folha com normais esféricas (E3); samambaias, rochas e tronco caído com cor e normal por vértice (E4); arbustos e plantas de chão F2_* (item 3), com as âncoras de fruto em meta.ancoras. Substituem as malhas de mesmo nome só no estilo novo. Não editar à mão.',
+    meta: { origem: 'oficina F0 + F1 em cartões; samambaia, rocha e tronco caído (E4); arbustos e chão F2 (item 3)', cartao: CARTAO, suave: SUAVE, malhas: Object.keys(malhas).length, triangulos, ancoras: f2.ancoras },
     meshes: malhas,
   };
 }

@@ -50,6 +50,8 @@ const ESTACAO: Record<string, [number, number]> = {
 const dentro = (t: number, [a, b]: [number, number]) => t >= a && t < b;
 /** T2b: as F0 com flor (fora do registro F1): a tília floresce no verão (operador) e solta a semente no outono. */
 const ESTACOES_F0: Record<string, { flor: string; fruto: string }> = { tilia: { flor: 'verao', fruto: 'outono' } };
+/** As frutas das árvores (F1 e a tília F0); a F2 tem o próprio teste, `f2_arbustos.test.ts`. */
+const F1 = ESPECIES_FRUTO.filter((e) => e in especiesJson.especies || e in ESTACOES_F0);
 
 /** Frutos sintéticos (sorteios espalhados) de uma espécie, fase a fase ao longo do ano. */
 function anoDaEspecie(especie: string, passos = 448, frutos = 300): Map<FaseFruto, number[]> {
@@ -72,10 +74,10 @@ describe('item 2 — fenologia dos frutos', () => {
   it('toda espécie com âncora (F1, e a tília F0 desde o T2b) tem fenologia, e só elas', () => {
     const F0_ANCORAS = (base.meta as { ancoras: Record<string, number[][]> }).ancoras;
     const comAncora = new Set([...Object.keys(ANCORAS), ...Object.keys(F0_ANCORAS)].map((k) => k.split('_')[0].toLowerCase()));
-    expect([...comAncora].sort()).toEqual([...ESPECIES_FRUTO].sort());
+    expect([...comAncora].sort()).toEqual([...F1].sort());
   });
 
-  it.each(ESPECIES_FRUTO)('%s: flor na estação da flor e maduro na estação do fruto (flora_especies.json)', (especie) => {
+  it.each(F1)('%s: flor na estação da flor e maduro na estação do fruto (flora_especies.json)', (especie) => {
     const decl = (especiesJson.especies as Record<string, { estacoes: { flor: string; fruto: string } }>)[especie]?.estacoes ?? ESTACOES_F0[especie];
     const ano = anoDaEspecie(especie);
     const flor = ano.get('flor') ?? [];
@@ -92,7 +94,7 @@ describe('item 2 — fenologia dos frutos', () => {
   });
 
   it('o maduro cai no chão ou some na árvore, e o do chão some com o tempo', () => {
-    for (const especie of ESPECIES_FRUTO) {
+    for (const especie of F1) {
       const fen = fenologiaDe(especie)!;
       let caiu = 0, sumiu = 0;
       for (let i = 0; i < 400; i++) {
@@ -168,7 +170,10 @@ describe('item 2 — frutos nas árvores do plano', () => {
     const p = plano(s, x, z).frutos;
     expect(p.length % PASSO_FRUTO).toBe(0);
     expect(p.length / PASSO_FRUTO, `${s} ${x},${z}`).toBeGreaterThan(200);
+    // Só os frutos das árvores F1 (os cogumelos da F2 ficam no chão: `f2_arbustos.test.ts`).
+    const indicesF1 = new Set(F1.map((e) => ESPECIES_FRUTO.indexOf(e)));
     for (let o = 0; o < p.length; o += PASSO_FRUTO) {
+      if (!indicesF1.has(p[o + 10])) continue;
       const [gx, gy, gz, cx, cy, cz, bx, by, bz, sxz] = p.slice(o, o + 10);
       // No alto da árvore, dentro do raio da copa (âncoras até ~2,6 u da malha × escala).
       expect(gy - by).toBeGreaterThan(1.2 * sxz);
@@ -226,7 +231,11 @@ describe('item 2 — frutos nas árvores do plano', () => {
         for (let k = 0; k < n; k++) somaDot += (meus[k * PASSO_FRUTO] - t.x) * wx + (meus[k * PASSO_FRUTO + 2] - t.z) * wz;
         if (somaDot > 0) paraAgua++;
       }
-      expect(o * PASSO_FRUTO).toBe(pl.frutos.length);
+      // Depois dos frutos das árvores, só os cogumelos da F2 (no chão, sem vento).
+      for (let k = o * PASSO_FRUTO; k < pl.frutos.length; k += PASSO_FRUTO) {
+        expect(F1.includes(ESPECIES_FRUTO[pl.frutos[k + 10]])).toBe(false);
+        expect(pl.frutos[k + 9]).toBe(0);
+      }
     }
     expect(curvadas).toBeGreaterThan(3);
     expect(paraAgua / curvadas).toBeGreaterThan(0.9);

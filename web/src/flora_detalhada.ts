@@ -34,7 +34,8 @@
 import * as THREE from 'three';
 import type { MeshData } from './types';
 import { makeBarkMaterial, makeGeometry, makeLeafMaterial, type WindUniforms } from './world';
-import { atributoFronde, criarUniformesPassagem, makePlantaMaterial, type MalhaComFrondes, type UniformesPassagem } from './flora_vento';
+import { atributoFronde, criarUniformesPassagem, makePlantaMaterial, type FormaPlanta, type MalhaComFrondes, type UniformesPassagem } from './flora_vento';
+import { PORTES } from './sim/vento_porte';
 import { aplicarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { aplicarNeveNoObjeto } from './neve_objetos';
 import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
@@ -48,8 +49,24 @@ import { malhasDeCaidos } from './sim/caidos_malha';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
-import { criarCamadaFruto, criarMaterialFruto } from './frutos_view';
+import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './frutos_view';
 import { ancorasDoAsset } from './sim/frutos';
+import { ancorasDoCaido, especieDaMalhaF2, PREFIXO_F2, type FormaF2 } from './sim/flora_f2';
+
+/**
+ * F2 (item 3): as três formas das moitas — o mesmo vento por porte (com a
+ * altura, V2c) e a mesma passagem das plantas do L13 (`flora_vento`), cada
+ * uma com a medida das malhas dela (`F2_*` da oficina): arbusto (amora,
+ * framboesa, rosa-mosqueta; até ~1,6 × 1,0 u), perene (o azevinho, em cone
+ * de ~1,8 × 0,75 u, sem a cor do outono), baixo (mirtilo,
+ * ~0,45 × 0,35) e erva (haste fina).
+ */
+export const FORMAS_F2: Readonly<Record<FormaF2, FormaPlanta>> = {
+  arbusto: { porte: PORTES.arbusto, abre: 0.14, altura: 1.45, raio: 1.0 },
+  perene: { porte: PORTES.arbusto, abre: 0.12, altura: 1.6, raio: 0.75 },
+  baixo: { porte: PORTES.sub_bosque, abre: 0.07, altura: 0.42, raio: 0.35 },
+  erva: { porte: PORTES.ciperacea, abre: 0.2, altura: 0.9, raio: 0.3 },
+};
 import {
   floraTipada,
   planejarFlora,
@@ -155,6 +172,8 @@ let promessaF1: Promise<FloraAsset | null> | null = null;
 export function carregarFloraF1(): Promise<FloraAsset | null> {
   if (!promessaF1) {
     promessaF1 = (async () => {
+      // F2: o estilo vem junto (em paralelo): as moitas da F2 moram nele.
+      const estilo = carregarEstiloLido();
       const base = await carregarFloraDetalhada();
       if (!base) return null;
       const url = `${import.meta.env.BASE_URL}data/flora_f1.json`;
@@ -171,8 +190,23 @@ export function carregarFloraF1(): Promise<FloraAsset | null> {
       }
       // Item 2: as âncoras de fruto, levadas à casca da copa (`sim/frutos`).
       const brutas = lidos.meta?.ancoras as Record<string, number[][]> | undefined;
-      const ancoras = brutas || base.ancoras ? { ...base.ancoras, ...(brutas ? ancorasDoAsset(brutas, lidos.meshes) : {}) } : undefined;
-      return { meta: base.meta, meshes: { ...base.meshes, ...novos.meshes }, ...(ancoras ? { ancoras } : {}) };
+      // T2b: as âncoras da tília (F0) vêm do flora.json; as das F1, do flora_f1.json.
+      const ancorasF1 = { ...base.ancoras, ...(brutas ? ancorasDoAsset(brutas, lidos.meshes) : {}) };
+      const lido = await estilo;
+      const f2 = f2DoEstilo(lido);
+      // F2: as âncoras do cogumelo-ostra na casca de cada tronco caído (a do estilo, se houver).
+      const caidos: Record<string, number[][]> = {};
+      for (const nome of Object.keys(base.meshes)) {
+        if (!nome.startsWith('Troncos_caidos')) continue;
+        const a = ancorasDoCaido(lido?.meshes[nome] ?? base.meshes[nome]);
+        if (a.length) caidos[nome] = a;
+      }
+      const ancoras = { ...ancorasF1, ...f2.ancoras, ...caidos };
+      return {
+        meta: base.meta,
+        meshes: { ...base.meshes, ...novos.meshes, ...f2.meshes },
+        ...(Object.keys(ancoras).length ? { ancoras } : {}),
+      };
     })().catch((erro: unknown) => {
       console.warn('[flora] árvores F1 indisponíveis; fica a flora anterior:', erro);
       return null;
@@ -200,27 +234,55 @@ export interface MalhaFloraEstilo extends MalhaFlora, MalhaComFrondes {
 export function comFrondes(nome: string): boolean {
   return nome.startsWith('Samambaias_') || nome.startsWith('Sub_bosque_');
 }
-let promessaEstilo: Promise<Record<string, MalhaFloraEstilo> | null> | null = null;
-export function carregarFloraEstilo(): Promise<Record<string, MalhaFloraEstilo> | null> {
+/** O `flora_estilo.json` lido: as malhas e as âncoras de fruto da F2 (`meta.ancoras`). */
+export interface EstiloLido {
+  meshes: Record<string, MalhaFloraEstilo>;
+  ancoras: Record<string, number[][]>;
+}
+let promessaEstilo: Promise<EstiloLido | null> | null = null;
+function carregarEstiloLido(): Promise<EstiloLido | null> {
   if (!promessaEstilo) {
     promessaEstilo = (async () => {
       const url = `${import.meta.env.BASE_URL}data/flora_estilo.json`;
       const resposta = await fetch(url);
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
-      return validarFloraEstilo(await resposta.json());
+      const json = await resposta.json();
+      const ancoras = (json?.meta?.ancoras ?? {}) as Record<string, number[][]>;
+      return { meshes: validarFloraEstilo(json), ancoras };
     })().catch((erro: unknown) => {
-      console.warn('[flora] flora_estilo.json indisponível; ficam as malhas do flora.json:', erro);
+      console.warn('[flora] flora_estilo.json indisponível; ficam as malhas do flora.json (e sem a F2):', erro);
       return null;
     });
   }
   return promessaEstilo;
+}
+export function carregarFloraEstilo(): Promise<Record<string, MalhaFloraEstilo> | null> {
+  return carregarEstiloLido().then((e) => e?.meshes ?? null);
+}
+
+/**
+ * F2 (item 3): as moitas e plantas de chão (`F2_*`) e as âncoras de fruto
+ * delas, tiradas do estilo. Não há versão antiga delas no `flora.json`:
+ * entram no asset do plano já na arte nova (sem o estilo, não há F2).
+ */
+export function f2DoEstilo(estilo: EstiloLido | null): { meshes: Record<string, MalhaFlora>; ancoras: Record<string, number[][]> } {
+  const meshes: Record<string, MalhaFlora> = {};
+  const ancoras: Record<string, number[][]> = {};
+  if (!estilo) return { meshes, ancoras };
+  for (const nome of Object.keys(estilo.meshes).sort()) {
+    if (!nome.startsWith(PREFIXO_F2)) continue;
+    meshes[nome] = estilo.meshes[nome];
+    const a = estilo.ancoras[nome];
+    if (Array.isArray(a)) ancoras[nome] = a.map((p) => [p[0], p[1], p[2]]);
+  }
+  return { meshes, ancoras };
 }
 
 export function validarFloraEstilo(json: unknown): Record<string, MalhaFloraEstilo> {
   const asset = validarFlora(json);
   for (const [nome, malha] of Object.entries(asset.meshes)) {
     const n = (malha as Partial<MalhaFloraEstilo>).n;
-    if (!estilizavel(nome) || !Array.isArray(n) || n.length !== malha.v.length) {
+    if (!(estilizavel(nome) || nome.startsWith(PREFIXO_F2)) || !Array.isArray(n) || n.length !== malha.v.length) {
       throw new Error(`flora_estilo.json: ${nome} sem normais ou fora das malhas do estilo`);
     }
   }
@@ -272,6 +334,8 @@ export interface MateriaisFlora {
   /** L13: a samambaia e a taboa, cada uma com o seu porte e a sua medida. */
   samambaia: THREE.MeshLambertMaterial;
   taboa: THREE.MeshLambertMaterial;
+  /** F2 (item 3): um material por forma de moita (`FORMAS_F2`). */
+  f2: Record<FormaF2, THREE.MeshLambertMaterial>;
   /** Folhagem perene da F1: neve/chuva/vento preservados, sem queda sazonal. */
   copaPerene?: THREE.MeshLambertMaterial;
   /**
@@ -385,10 +449,18 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   const subBosque = makePlantaMaterial(opcoes.wind, passagem, 'sub_bosque');
   const samambaia = makePlantaMaterial(opcoes.wind, passagem, 'samambaia');
   const taboa = makePlantaMaterial(opcoes.wind, passagem, 'taboa');
-  for (const mat of [subBosque, samambaia, taboa]) aplicarFolhagem(mat, opcoes.folhagem, false);
+  const f2 = {
+    arbusto: makePlantaMaterial(opcoes.wind, passagem, 'f2-arbusto', FORMAS_F2.arbusto),
+    baixo: makePlantaMaterial(opcoes.wind, passagem, 'f2-baixo', FORMAS_F2.baixo),
+    erva: makePlantaMaterial(opcoes.wind, passagem, 'f2-erva', FORMAS_F2.erva),
+    perene: makePlantaMaterial(opcoes.wind, passagem, 'f2-perene', FORMAS_F2.perene),
+  };
+  for (const mat of [subBosque, samambaia, taboa, f2.arbusto, f2.baixo, f2.erva]) aplicarFolhagem(mat, opcoes.folhagem, false);
+  // O azevinho é perene: neve e chuva sim, a cor do outono não (como a conífera).
+  aplicarFolhagem(f2.perene, { ...opcoes.folhagem, uQueda: { value: 0 }, uMistura: { value: 0 } }, false);
 
   const sombraArvore = criarSombraCurva();
-  if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, copaEsferica, sombraArvore };
+  if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaEsferica, sombraArvore };
   const copaPerene = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
   aplicarFolhagem(copaPerene, {
     ...opcoes.folhagem,
@@ -398,7 +470,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarCopaEsferica(copaPerene, copaEsferica);
   aplicarOclusao(copaPerene, opcoes.oclusao, 'folha');
   aplicarCurva(copaPerene);
-  return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, copaPerene, copaEsferica, sombraArvore };
+  return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaPerene, copaEsferica, sombraArvore };
 }
 
 /**
@@ -436,6 +508,7 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = ''): 
   if (tipo === 'samambaia') return materiais.samambaia;
   if (tipo === 'sub_bosque') return materiais.subBosque;
   if (tipo === 'beira') return materiais.taboa;
+  if (tipo === 'arbusto') return materiais.f2[especieDaMalhaF2(nome)?.forma ?? 'arbusto'];
   return materiais.casca;
 }
 
@@ -450,6 +523,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const materiais = criarMateriaisFlora(opcoes, Boolean(asset.meshes.Folhas_Conifera_0));
   // Item 2: os frutos (`frutos_view`), um material para todos os chunks.
   const materialFruto = criarMaterialFruto(opcoes.wind, opcoes.passagem ?? criarUniformesPassagem());
+  const materialCogumelo = criarMaterialCogumelo();
   const geometrias = new Map<string, THREE.BufferGeometry>();
 
   const geometria = (nome: string): THREE.BufferGeometry | null => {
@@ -637,14 +711,15 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       desenhos++;
     }
     // Item 2: os frutos das árvores do chunk (uma instância; some sem fruto visível).
-    const camadaFruto = criarCamadaFruto(dados.frutos, materialFruto);
-    if (camadaFruto) grupo.add(camadaFruto.malha);
-    grupo.userData.frutos = camadaFruto?.total ?? 0;
+    // F2: e os cogumelos, noutra instância (a malha de chapéu e pé).
+    const camadasFruto = criarCamadasFruto(dados.frutos, materialFruto, materialCogumelo);
+    for (const c of camadasFruto) grupo.add(c.malha);
+    grupo.userData.frutos = camadasFruto.reduce((s, c) => s + c.total, 0);
 
     // O descarte é do GRUPO, não do sistema: geometria e materiais são
     // compartilhados entre as janelas e só morrem no `descartar()` do sistema.
     const descartar = (): void => {
-      camadaFruto?.descartar();
+      for (const c of camadasFruto) c.descartar();
       grupo.removeFromParent();
       grupo.traverse((o) => {
         const inst = o as THREE.InstancedMesh;
@@ -687,7 +762,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const descartar = (): void => {
     for (const geo of geometrias.values()) geo.dispose();
     geometrias.clear();
-    for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.samambaia, materiais.taboa, materiais.copaPerene, materiais.sombraArvore, materialFruto]) mat?.dispose();
+    for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.samambaia, materiais.taboa, materiais.f2.arbusto, materiais.f2.baixo, materiais.f2.erva, materiais.f2.perene, materiais.copaPerene, materiais.sombraArvore, materialFruto, materialCogumelo]) mat?.dispose();
   };
 
   return { materiais, montar, montarPreparada, descartarCena, descartar };

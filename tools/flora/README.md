@@ -67,3 +67,15 @@ Os geradores históricos (`samambaia`, `rocha`, `tronco`) ficam como estão.
 L15: a samambaia sai também com `fr` (grupo de frondes de cada triângulo),
 `frondes` (centro de cada grupo, relativo ao pivô) e `pivo`; a geometria
 não muda. O jogo gira cada grupo inteiro na passagem (`web/src/sim/fronde.ts`).
+
+## F2 — arbustos e plantas de chão (item 3)
+
+O mesmo `cli-estilo.mjs` grava `F2_Amora_0`, `F2_Framboesa_0`,
+`F2_Mirtilo_0`, `F2_Rosa_mosqueta_0`, `F2_Azevinho_0`, `F2_Morango_0` e
+`F2_Cenoura_0` (`GERADORES_F2` em `geometry.mjs`: `moitaF2` — varas em
+fita e tufos de folha em cartões —, `azevinhoEstilo`, o cone perene,
+`morangoEstilo`, a roseta, e `cenouraEstilo`, as hastes da umbela), e as âncoras de fruto de cada uma em
+`meta.ancoras` do `flora_estilo.json`. Não têm versão no `flora.json`: o jogo
+as tira do estilo (`f2DoEstilo` em `web/src/flora_detalhada.ts`). Nicho,
+escala e comida em [`flora_especies.json`](../../dados/flora_especies.json)
+(chave `f2`); a regra no mapa em `web/src/sim/flora_f2.ts`.

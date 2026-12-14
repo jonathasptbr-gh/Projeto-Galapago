@@ -178,7 +178,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
         tom = queimando ? 0.35 + 0.4 * copa : 1;
       } else if (idx.tipo === 'tronco') {
         tom = carbonizado ? 0.16 : queimando ? 0.45 : 1;
-      } else if (idx.tipo === 'samambaia' || idx.tipo === 'sub_bosque') {
+      } else if (idx.tipo === 'samambaia' || idx.tipo === 'sub_bosque' || idx.tipo === 'arbusto') {
         s = arbusto;
         tom = queimando ? 0.4 : 1;
       } else {
@@ -221,7 +221,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
     if (!alvo.size) return;
     for (const inst of malhasFlora()) {
       const idx = indiceDe(inst);
-      if (idx.tipo !== 'copa' && idx.tipo !== 'tronco' && idx.tipo !== 'samambaia' && idx.tipo !== 'sub_bosque') continue;
+      if (idx.tipo !== 'copa' && idx.tipo !== 'tronco' && idx.tipo !== 'samambaia' && idx.tipo !== 'sub_bosque' && idx.tipo !== 'arbusto') continue;
       let mudou = false;
       for (const [chave, e] of alvo) {
         const ids = idx.celulas.get(chave);

@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { ligarVentoCopa, topoVentoCopa, type WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
-import { novosBuffersFruto, PASSO_FRUTO, preencherFrutos, type BuffersFruto } from './sim/frutos';
+import { FORMAS_COGUMELO, fenologiaDe, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, type BuffersFruto } from './sim/frutos';
 
 /** Passo do calendário em que os frutos são reescritos (fração do ano). */
 const PASSO_ATUALIZACAO = 1 / (112 * 8);
@@ -33,6 +33,60 @@ function geometriaFruto(): THREE.BufferGeometry {
 
 /** Triângulos de um fruto (para a medição do orçamento). */
 export const TRIANGULOS_POR_FRUTO = 20;
+
+/**
+ * F2 (item 3): o cogumelo — chapéu em cúpula achatada (8 gomos, 2 anéis) e pé
+ * de 6 lados, base na origem, chapéu de raio 1 a ~1,1 de altura. O atributo
+ * `aChapeu` (1 no chapéu, 0 no pé) deixa o pé claro e o chapéu com a cor da
+ * instância (`criarMaterialCogumelo`). 40 triângulos.
+ */
+let geometriaCogumeloBase: THREE.BufferGeometry | null = null;
+export function geometriaCogumelo(): THREE.BufferGeometry {
+  if (geometriaCogumeloBase) return geometriaCogumeloBase;
+  const pos: number[] = [], chapeu: number[] = [];
+  const tri = (a: number[], b: number[], c: number[], k: number) => { pos.push(...a, ...c, ...b); chapeu.push(k, k, k); };
+  const gomos = 8, ladosPe = 6;
+  const anel = (r: number, y: number, i: number, n: number) => [Math.cos((i / n) * Math.PI * 2) * r, y, Math.sin((i / n) * Math.PI * 2) * r];
+  // Pé: de 0 a 0,8, raio 0,28 → 0,22.
+  for (let i = 0; i < ladosPe; i++) {
+    const a0 = anel(0.28, 0, i, ladosPe), a1 = anel(0.28, 0, i + 1, ladosPe);
+    const b0 = anel(0.22, 0.8, i, ladosPe), b1 = anel(0.22, 0.8, i + 1, ladosPe);
+    tri(a0, b0, b1, 0); tri(a0, b1, a1, 0);
+  }
+  // Chapéu: borda em y 0,7 (raio 1), anel em y 1,0 (raio 0,7), topo em 1,12; e o avesso.
+  const topo = [0, 1.12, 0];
+  for (let i = 0; i < gomos; i++) {
+    const e0 = anel(1, 0.7, i, gomos), e1 = anel(1, 0.7, i + 1, gomos);
+    const m0 = anel(0.7, 1.0, i, gomos), m1 = anel(0.7, 1.0, i + 1, gomos);
+    tri(e0, m0, m1, 1); tri(e0, m1, e1, 1); tri(m0, topo, m1, 1);
+    tri(e1, [0, 0.78, 0], e0, 0);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aChapeu', new THREE.Float32BufferAttribute(chapeu, 1));
+  geo.computeVertexNormals();
+  geo.name = 'cogumelo';
+  geometriaCogumeloBase = geo;
+  return geo;
+}
+export const TRIANGULOS_POR_COGUMELO = 40;
+
+/** O material dos cogumelos: o pé e o avesso do chapéu claros, o chapéu na cor da instância. */
+export function criarMaterialCogumelo(): THREE.MeshLambertMaterial {
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  mat.name = 'cogumelo';
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = 'attribute float aChapeu;\n' + shader.vertexShader.replace(
+      '#include <color_vertex>',
+      `#include <color_vertex>
+      #ifdef USE_INSTANCING_COLOR
+        vColor.rgb = mix(vec3(0.9, 0.86, 0.76), instanceColor.rgb, aChapeu);
+      #endif`,
+    );
+  };
+  mat.customProgramCacheKey = () => 'cogumelo';
+  return mat;
+}
 
 export function criarMaterialFruto(wind: WindUniforms, vento?: UniformesVentoPorte): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -89,17 +143,22 @@ class Camada implements CamadaFruto {
   private readonly buf: BuffersFruto;
   private readonly atribBase: THREE.InstancedBufferAttribute;
 
-  constructor(private readonly pontos: Float32Array, material: THREE.Material) {
-    this.total = Math.floor(pontos.length / PASSO_FRUTO);
+  constructor(
+    private readonly pontos: Float32Array,
+    material: THREE.Material,
+    /** F2: só os cogumelos (com a malha deles) ou só o resto. */
+    private readonly cogumelos = false,
+  ) {
+    this.total = contarDoGrupo(pontos, cogumelos);
     this.buf = novosBuffersFruto(this.total);
-    const base = geometriaFruto();
+    const base = cogumelos ? geometriaCogumelo() : geometriaFruto();
     const geo = new THREE.BufferGeometry();
     for (const nome of Object.keys(base.attributes)) geo.setAttribute(nome, base.attributes[nome]);
     this.atribBase = new THREE.InstancedBufferAttribute(this.buf.bases, 4);
     geo.setAttribute('aBase', this.atribBase);
     const malha = new THREE.InstancedMesh(geo, material, this.total);
-    malha.name = 'frutos';
-    malha.userData = { tipo: 'fruto', total: this.total };
+    malha.name = cogumelos ? 'cogumelos' : 'frutos';
+    malha.userData = { tipo: cogumelos ? 'cogumelo' : 'fruto', total: this.total };
     malha.instanceMatrix = new THREE.InstancedBufferAttribute(this.buf.matrizes, 16);
     malha.instanceColor = new THREE.InstancedBufferAttribute(this.buf.cores, 3);
     malha.castShadow = false;
@@ -114,7 +173,7 @@ class Camada implements CamadaFruto {
   }
 
   atualizar(fracao: number): void {
-    this.aplicarContagem(preencherFrutos(this.pontos, fracao, this.buf));
+    this.aplicarContagem(preencherFrutos(this.pontos, fracao, this.buf, undefined, this.cogumelos));
     this.malha.instanceMatrix.needsUpdate = true;
     if (this.malha.instanceColor) this.malha.instanceColor.needsUpdate = true;
     this.atribBase.needsUpdate = true;
@@ -147,12 +206,37 @@ function esferaDosPontos(p: Float32Array): THREE.Sphere {
   return esfera;
 }
 
+/** Quantos pontos do buffer são (ou não são) cogumelo. */
+function contarDoGrupo(pontos: Float32Array, cogumelos: boolean): number {
+  let n = 0;
+  for (let o = 0; o + PASSO_FRUTO <= pontos.length; o += PASSO_FRUTO) {
+    const fen = fenologiaDe(pontos[o + 10]);
+    if (fen && FORMAS_COGUMELO.has(fen.forma) === cogumelos) n++;
+  }
+  return n;
+}
+
 /** A camada de um chunk, ou `null` se o chunk não tem fruto possível. */
 export function criarCamadaFruto(pontos: Float32Array, material: THREE.Material): CamadaFruto | null {
   if (pontos.length < PASSO_FRUTO) return null;
-  const c = new Camada(pontos, material);
-  vivas.add(c);
-  return c;
+  return criarCamadasFruto(pontos, material, null)[0] ?? null;
+}
+
+/**
+ * F2: as camadas de um chunk — a dos frutos (icosaedro) e, com
+ * `materialCogumelo`, a dos cogumelos (chapéu e pé), cada uma uma instância
+ * que só aparece quando tem algo visível.
+ */
+export function criarCamadasFruto(pontos: Float32Array, material: THREE.Material, materialCogumelo: THREE.Material | null): CamadaFruto[] {
+  const out: CamadaFruto[] = [];
+  if (pontos.length < PASSO_FRUTO) return out;
+  for (const cogumelos of materialCogumelo ? [false, true] : [false]) {
+    if (!contarDoGrupo(pontos, cogumelos)) continue;
+    const c = new Camada(pontos, cogumelos ? materialCogumelo! : material, cogumelos);
+    vivas.add(c);
+    out.push(c);
+  }
+  return out;
 }
 
 /**
@@ -172,10 +256,11 @@ export function atualizarFrutos(fracao: number): void {
 
 /** Medição: camadas vivas, frutos visíveis e triângulos deles. */
 export function medirFrutos(): { camadas: number; desenhos: number; visiveis: number; triangulos: number } {
-  let desenhos = 0, visiveis = 0;
+  let desenhos = 0, visiveis = 0, triangulos = 0;
   for (const c of vivas) {
     if (c.visiveis > 0) desenhos++;
     visiveis += c.visiveis;
+    triangulos += c.visiveis * (c.malha.userData.tipo === 'cogumelo' ? TRIANGULOS_POR_COGUMELO : TRIANGULOS_POR_FRUTO);
   }
-  return { camadas: vivas.size, desenhos, visiveis, triangulos: visiveis * TRIANGULOS_POR_FRUTO };
+  return { camadas: vivas.size, desenhos, visiveis, triangulos };
 }

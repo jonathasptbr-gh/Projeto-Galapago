@@ -45,7 +45,7 @@ test('E4: samambaias, rochas e tronco caído no lugar dos históricos, com norma
   const estilo = ler('web/public/data/flora_estilo.json').meshes;
   const historicas = ler('web/public/data/flora.json').meshes;
   const nomes = ['Rochas_0', 'Rochas_1', 'Rochas_2', 'Samambaias_0', 'Samambaias_1', 'Samambaias_2', 'Troncos_caidos'];
-  assert.deepEqual(Object.keys(estilo).filter(n => !n.startsWith('Folhas_')).sort(), nomes);
+  assert.deepEqual(Object.keys(estilo).filter(n => !n.startsWith('Folhas_') && !n.startsWith('F2_')).sort(), nomes);
   for (const nome of nomes) {
     const m = estilo[nome], h = historicas[nome];
     assert.equal(m.n.length, m.v.length, nome);
