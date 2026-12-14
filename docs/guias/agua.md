@@ -2872,7 +2872,7 @@ aparelho; se as fendas leem como musgo no celular (a grama é a mesma do
 campo, só baixa e rala); a cor da laje sob o sol da manhã lê parda na
 captura.
 
-## Beira viva: micro-relevo e mini-maré (R7)
+## Beira viva: micro-relevo e ondulação da margem (R7)
 
 Pedido do operador (2026-12-14): a beira dos rios era linear e fixa. Opção D
 do [estudo](../ESTUDO-R7-BEIRA-VIVA.md) (B + C), regra pura em
@@ -2884,38 +2884,58 @@ inteiro igual ao `aguaHash`).
   ~0,33 u). Pela receita (`receitaDaBeira`): banco de cascalho o mais forte e
   de grão fino, brejo/banhado em lóbulos largos, lago médio, gramado e beira
   comum fracos; no barranco a inclinação alta segura a linha.
-- **Mini-maré** (`mareEm`): 2 cm × fator em 11 s, a fase andando ao longo da
-  margem (~25 u) com uma segunda onda mais curta. **Fator pela água**
-  (`fatorMare`, contínuo): rio correndo 1 → remanso 0,55 → lago 0,5 → brejo
-  ~0,23 → poça 0; a laje tira metade. `MargemViva` ganhou `lago` e
-  `corrente` (a energia do rio).
-- **A linha anda** `(maré − micro) ÷ inclinação` (`beiraAnda`, piso de
+- **Ondulação da margem** (`ondulacaoEm`; correção do operador: não é
+  maré, é ondulação natural da margem): **três trens de ondas** de 24, 12 e
+  8 u (`ONDA_COMP`/k) que **correm rio abaixo** — a fase anda com
+  `MargemViva.aoLongo` (o caminho desde a nascente do rio mais perto; no
+  lago, a projeção numa direção fixa, `DERIVA_LAGO`: deriva lenta). Peso e
+  fase de cada trem variam devagar ao longo da margem (`tremEm`, ruído de
+  ~11–20 u): passam grupos maiores e menores, e trechos vizinhos nunca sobem
+  em uníssono. **A corrente governa as duas coisas:** a amplitude
+  (`fatorOndulacao`, contínuo: rio correndo 1 → remanso 0,5 → lago 0,4 →
+  brejo ~0,18 → poça 0; a laje tira metade) e o **ritmo**
+  (`ritmoDaOndulacao`: a energia do rio, 0 no lago, o brejo freia): na água
+  parada os períodos são 22, 14 e 10 s; na corredeira, a metade (o trem
+  longo em 11 s), e a crista corre ao dobro da velocidade. A **espera** nos
+  extremos (a soma passa por `|s|^p`, `p` de 0,6 a 1) encurta com o ritmo.
+  A hidrografia não dá velocidade em u/s: a corrente é a energia do rio
+  (declive e tamanho). Duas frequências misturadas pelo ritmo, e não uma
+  interpolada: `ω(x)·t` variando ao longo da margem apertaria as ondas sem
+  fim com o relógio; a razão 2 exata evita o batimento lento.
+- **A linha anda** `(ondulação − micro) ÷ inclinação` (`beiraAnda`, piso de
   inclinação 0,08): até 0,4 u terra adentro e 0,2 u água adentro (o fio
   estreito da garganta não seca no meio). No rio correndo a beira anda
   ~10–25 cm.
-- **Por vértice** (`margem_chunk.vivaDoCampo`, `CANAIS_VIVA` = 13): inclinação
+- **Por vértice** (`margem_chunk.vivaDoCampo`, `CANAIS_VIVA` = 16): inclinação
   (diferenças centrais em coordenada de mundo), fator, amplitude e grão — o
-  atributo `beiraViva`, o mesmo buffer no chão e na lâmina (sem cópia). A
-  lâmina leva também `beiraAnel` (1 no vértice com água fixa, 0 no anel seco).
+  atributo `beiraViva` — e a onda (`ondaDaBeira`: cos/sen de
+  `2π·aoLongo/24` e o ritmo) — o `beiraOnda` —, o mesmo buffer no chão e na
+  lâmina (sem cópia). O par cos/sen, e não `aoLongo` cru: onde a água mais
+  perto troca (boca do afluente, rio que entra no lago) `aoLongo` salta, e o
+  par interpolado só encolhe — a ondulação some suave ali (`ondulacaoEm`
+  escala pelo tamanho do par) em vez de enfiar dezenas de ondas num
+  triângulo; os trens de 12 e 8 u saem do mesmo par (harmônicos). A lâmina
+  leva também `beiraAnel` (1 no vértice com água fixa, 0 no anel seco).
 - **Lâmina** (`agua_relevo_view`, define `BEIRA_VIVA` na água fixa): o nível
-  desenhado sobe e desce com a maré e o recorte da margem anda pela conta
+  desenhado sobe e desce com a ondulação e o recorte da margem anda pela conta
   acima. O avanço tem **teto no anel** (`AVANCO_MAX × beiraAnel`, 0 na borda
   de fora da malha): é o que corrige a costura reta do cascalho/brejo e os
   degraus da laje da garganta do protótipo. Poça e cheia (água de grade,
-  `BEIRA_POCA`): sem maré, o micro-contorno só recorta a borda para dentro.
+  `BEIRA_POCA`): sem ondulação, o micro-contorno só recorta a borda para dentro.
 - **Chão** (`terreno_relevo_view`): o micro-relevo desloca a linha média da
   faixa molhada, da lama, da praia e do leito, e ergue o chão nas pontas
-  (`hAgua + micro`); a maré escurece a **faixa de recém-molhado** (três
+  (`hAgua + micro`); a ondulação escurece a **faixa de recém-molhado** (três
   instantes: agora, −1,5 s e −3 s; seca em ~4 s, na laje ~1,5 s).
 - **Recuo com teto pela meia largura** (`margem_chunk.tetoDoRecuo`, atributo
   `beiraRecuo` da lâmina): do vértice, sobe pelo gradiente da `margemAgua`
   até o máximo da seção (até 1 u) e tira `FOLGA_RECUO` (0,15 u), até o
-  `RECUO_MAX`. No fio estreito a maré baixa recua as duas beiras sem partir
+  `RECUO_MAX`. No fio estreito o vale da ondulação recua as duas beiras sem partir
   o fio (o pescoço do poço de cima da garganta da laje, semente 7, partia em
   parte do ciclo com o teto fixo); na água larga nada muda.
-- **Flora pela maré alta** (etapa 3, `hidrografia.mareAltaEm` = a receita do
-  ponto + `avancoDaMareAlta`): a grama (`grama_chunk.margemDaGramaNaArea`)
-  conta a distância da linha da maré alta, não da média (a receita numa
+- **Flora pela crista** (etapa 3, `hidrografia.ondaAltaEm` = a receita do
+  ponto + `avancoDaOndaAlta`, a envoltória máxima `ONDA_AMP × fator` da
+  ondulação): a grama (`grama_chunk.margemDaGramaNaArea`)
+  conta a distância da linha da crista, não da média (a receita numa
   grade de 1 u, o micro-relevo exato no ponto); no decor da margem a planta
   baixa, as plantas e samambaias do olho d'água e os seixos secos em par só
   nascem além dela (`decorDaMargem`; os seixos do banco de cascalho e a
@@ -2924,31 +2944,40 @@ inteiro igual ao `aguaHash`).
   não nasce ciperácea (`plantaNoPonto`). Os arbustos (de 0,7 u) já ficavam
   além.
 - **Casca de lama** (`relevo_view`, `relevoBeiraViva`): a mesma conta do
-  chão — a borda da lama anda com o micro-relevo (parado; a maré não muda a
-  lama) e a lama sobe nas pontas. As pegadas (P1) só se desenham onde a
+  chão — a borda da lama anda com o micro-relevo (parado; a ondulação não
+  muda a lama) e a lama sobe nas pontas. As pegadas (P1) só se desenham onde a
   casca é lama, então seguem a mesma borda; a regra delas (`lamaDaBeira`)
   não muda.
-- **Perfis e convivência:** `uBeiraMare` = maré ligada (ALTA e MÉDIA, com as
+- **Perfis e convivência:** `uBeiraOnda` = ondulação ligada (ALTA e MÉDIA, com as
   marolas; no BAIXA fica o micro-contorno parado) × (1 − peso da cheia): na
   cheia (A7e/A7f) a borda é só a da lâmina da grade. Chuva, pegadas,
   travessia, nível e respingos não mudam (só desenho). Nenhum triângulo,
-  draw call nem textura novos; a lâmina ganha dois atributos (vec4 + float).
+  draw call nem textura novos; a lâmina ganha três atributos (vec4 + vec3 +
+  float) e o chão dois (vec4 + vec3).
 - **Captura:** `__GALAPAGO__.fixarTempoDaBeira(t)` congela o relógio da
-  maré; `tools/captura.sh --mare N` tira N quadros de um ciclo no mesmo
-  enquadramento.
+  ondulação; `tools/captura.sh --onda N [--passo S]` tira N quadros, S s
+  entre eles, no mesmo enquadramento.
 
-![Praia de cascalho (semente 42, 45,199), seis instantes de um ciclo](../estudos/r7/r7_cascalho_mare_prancha.jpg)
+![Praia de cascalho (semente 42, 45,199), seis instantes de um ciclo (etapa 2, ainda com a mini-maré de onda única)](../estudos/r7/r7_cascalho_mare_prancha.jpg)
 
 ![Laje na garganta (semente 7, 229,−21): sem degraus do anel](../estudos/r7/r7_laje7_mare_prancha.jpg)
 
 [Animação do cascalho](../estudos/r7/r7_cascalho_mare.gif).
 [Testes](../../web/tests/beira_viva.test.ts) (sementes 42, 7, 1234): hash e
 ruído, média zero do micro-relevo, fator por tipo de água (e na hidrografia
-real), maré de ~2 cm em ~11 s com fase que anda, tetos, receita por tipo e a
-inclinação dos vértices igual à do ponto. Etapa 3:
+real), tetos, receita por tipo e a
+inclinação dos vértices igual à do ponto; a **ondulação** (R7c): média
+zero e nunca acima da crista `ONDA_AMP × fator` (a crista é o maior avanço
+em qualquer instante; o par encolhido da junção só diminui), poça e vértice
+sem conta parados, o período encurta com a corrente (cruzamentos do zero)
+e a espera nos extremos também, a fase avança no sentido da corrente e mais
+depressa na água rápida (atraso da correlação entre pontos a 2 u), 12
+pontos vizinhos quase nunca do mesmo lado (< 5% do tempo), `aoLongo`
+cresce rio abaixo na hidrografia real e a onda dos vértices é a do ponto.
+Etapa 3:
 [flora](../../web/tests/beira_viva_flora.test.ts) (sementes 42, 7, 1234:
-nenhum fio nem cartão de grama, planta de terra ou ciperácea sob a maré
-alta; o junco da terra dentro da faixa que ela molha) e
+nenhum fio nem cartão de grama, planta de terra ou ciperácea sob a crista
+da ondulação; o junco da terra dentro da faixa que ela molha) e
 [gargalo](../../web/tests/beira_viva_gargalo.test.ts) (semente 7: numa grade
 fina, a água coberta de cada corpo d'água não se parte em nenhum instante
 do ciclo; com o teto fixo de 0,2 u se partia). Medido na captura do
@@ -2959,7 +2988,7 @@ shader).
 
 ![Laje (semente 7): o fio inteiro nos seis instantes](../estudos/r7/r7_laje7_flora_prancha.jpg)
 
-![Beira comum (semente 42, 138,386): a grama para na maré alta](../estudos/r7/r7_comum_flora_prancha.jpg)
+![Beira comum (semente 42, 138,386): a grama para na crista](../estudos/r7/r7_comum_flora_prancha.jpg)
 
 ![Barranco (semente 42, 48,202)](../estudos/r7/r7_barranco_flora_prancha.jpg)
 
