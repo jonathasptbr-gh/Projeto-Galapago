@@ -40,6 +40,8 @@ mexe só na linha do próprio item.
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L16 publicado em 5510ad3 e d3003b9) | — | — (só deixa testes mais baratos) |
 | Revisão (RV) | onda 1: rio e câmera ∥ janela ∥ bugs ∥ app (em andamento) | ondas 2 e 3 | durante a execução, nenhuma outra frente no mesmo sistema |
+
+**Retomada da gerência** (para uma gerência nova ou depois de compactar): as frentes "em andamento" acima são as sessões filhas vivas (ids com `list_sessions` de filhas); relatórios entram **um por vez** ([protocolo](PROTOCOLO-AGENTES.md)); o operador ainda deve a **lista da neve** (5b), que vem junto das **10 decisões da montanha** (plano MB); a **onda 2** da RV abre quando as quatro sessões da onda 1 fecharem, sem nova pergunta (já aprovada).
 | Clima | — (item 5 publicado: 0daff76, a305698, d625b7c, 448ca58, fc9db7e) | 5b revisão da neve (aguarda a lista do operador) → GL2 | outra frente no clima, calendário ou céu |
 | Mapa e relevo | — (plano MB publicado em 3e72220; decisões junto com a neve 5b) | M0 (opção escolhida) | outra frente na geração do mapa (`sim/mapa/`); o M0 só estuda |
 
