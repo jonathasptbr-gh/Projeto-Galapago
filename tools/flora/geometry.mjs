@@ -49,6 +49,18 @@ export class RNG {
  */
 export const CARTAO = Object.freeze({ escala: 1.25, ponta: 0.12, tufo: 0.5, copa: 0.5, cima: 0.15 });
 let modoCartoes = false;
+/**
+ * T3: `emRamos` roda o gerador como `emCartoes` (os mesmos cartões e normais
+ * do E3) e ainda guarda, por folha, o registro do cartão (`regs`) e o
+ * esqueleto (galhos e raminhos), para `tools/flora/t3.mjs` montar a copa de
+ * ramos texturizados e billboards. O sorteio é o mesmo: o tronco casa.
+ */
+let modoRamos = false;
+export function emRamos(fn) {
+  const antes = modoRamos;
+  modoRamos = true;
+  try { return emCartoes(fn); } finally { modoRamos = antes; }
+}
 export function emCartoes(fn) {
   const antes = modoCartoes;
   modoCartoes = true;
@@ -62,6 +74,7 @@ export class Oficina {
     // pendurar, comprimento da cortina e fase), só enquanto `pendulo` está
     // ligado; e os eixos de cada `ramo` (o esqueleto, para os testes).
     this.pend = []; this.pendulo = null; this.segmentos = [];
+    this.ramos = modoRamos; this.regs = []; this.emFolha = false; this.emFita = false;
   }
   /** Fecha um tufo de folhas (vértices desde `inicio`): o centro das normais esféricas. */
   agrupar(inicio) { if (this.cartoes && this.vertices.length > inicio) this.grupos.push([inicio, this.vertices.length]); }
@@ -70,6 +83,7 @@ export class Oficina {
     const n = dot(normal, normal) === 0 ? norm(cr) : normal;
     const pts = dot(cr, n) > 0 ? [a, c, b] : [a, b, c];
     const hex = html(cor);
+    if (this.ramos && !this.emFolha) this.regs.push({ k: this.emFita ? 'fita' : 'tri', i0: this.vertices.length });
     for (const p of pts) {
       this.vertices.push(p); this.cores.push(hex);
       const q = this.pendulo;
@@ -97,8 +111,10 @@ export class Oficina {
     this.segmentos.push([a, b]);
     let lado = cross(norm(sub(b, a)), frente);
     lado = dot(lado, lado) < 1e-6 ? V(largura, 0, 0) : mul(norm(lado), largura);
+    this.emFita = true;
     this.tri(add(a, lado), sub(a, lado), sub(b, lado), cor, frente);
     this.tri(add(a, lado), sub(b, lado), add(b, lado), cor, frente);
+    this.emFita = false;
   }
   folha(base, ponta, largura, cor, dobra = 0.07) {
     const eixo = sub(ponta, base);
@@ -106,7 +122,11 @@ export class Oficina {
     if (dot(lado, lado) < 0.000001) lado = V(largura, 0, 0);
     if (this.cartoes) {
       const l = mul(lado, CARTAO.escala);
-      this.tri(add(base, l), sub(base, l), add(ponta, mul(eixo, CARTAO.ponta)), cor);
+      const topo = add(ponta, mul(eixo, CARTAO.ponta));
+      if (this.ramos) this.regs.push({ k: 'folha', i0: this.vertices.length, base, topo, lado: l, cor: html(cor) });
+      this.emFolha = true;
+      this.tri(add(base, l), sub(base, l), topo, cor);
+      this.emFolha = false;
       this.nCartoes++;
       return;
     }
@@ -118,10 +138,18 @@ export class Oficina {
     this.tri(ponta, dir, meio, light(cor, 0.04));
     this.tri(dir, base, meio, light(cor, 0.04));
   }
-  mesh() {
+  /** `galhos`: o esqueleto do lenho (T3 o guarda junto da copa; os outros modos o ignoram). */
+  mesh(galhos = []) {
     const m = { v: this.vertices.flatMap(p => p.map(round)), c: this.cores, tri: this.cores.length / 3 };
-    if (this.cartoes && this.nCartoes > 0) m.n = this.normaisEsfericas().flatMap(p => p.map(x => Math.round(x * 1000) / 1000 || 0));
+    const normais = this.cartoes && this.nCartoes > 0 ? this.normaisEsfericas() : null;
+    if (normais) m.n = normais.flatMap(p => p.map(x => Math.round(x * 1000) / 1000 || 0));
     if (this.pend.some(Boolean)) m.p = this.pend.flatMap(q => (q ?? [0, 0, 0]).map(round));
+    if (this.ramos && this.regs.length) {
+      Object.defineProperty(m, 't3', {
+        enumerable: false,
+        value: { regs: this.regs, vertices: this.vertices, cores: this.cores, normais, pend: this.pend, galhos: [...galhos, ...this.segmentos] },
+      });
+    }
     return m;
   }
   /** Por vértice: fora do tufo + fora da copa (caixas achatadas viram elipsoides) + um pouco de céu. */
@@ -177,7 +205,7 @@ function massa(folhas, sombra, r, centro, raio, n, tamMin, tamMax, verde, caida 
   proxy(sombra, folhas, inicio);
 }
 function treeParts() { return [new Oficina(), new Oficina(), new Oficina()]; }
-function result([lenho, folhas, sombra]) { return { madeira: lenho.mesh(), folhas: folhas.mesh(), sombra: sombra.mesh() }; }
+function result([lenho, folhas, sombra]) { return { madeira: lenho.mesh(), folhas: folhas.mesh(lenho.segmentos), sombra: sombra.mesh() }; }
 
 export function arvore(seed, simples = false) {
   const r = new RNG(seed), parts = treeParts(), [lenho, folhas, sombra] = parts;

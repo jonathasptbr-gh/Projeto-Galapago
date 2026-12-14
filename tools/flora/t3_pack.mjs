@@ -1,0 +1,36 @@
+// T3: o pacote da folhagem E — `web/public/data/flora_t3.json` (as copas
+// `Folhas_*` em ramos + billboards) e `flora_t3_atlas.png` (o atlas). Gerado
+// junto com o estilo por `node tools/flora/cli-estilo.mjs`.
+import { emRamos } from './geometry.mjs';
+import { ARVORES, generate } from './cli.mjs';
+import { generateF1 } from './cli-f1.mjs';
+import { ATLAS, T3, copaT3, especieDaCopa, gerarAtlas, png } from './t3.mjs';
+
+/** As copas de todas as árvores (F0 e F1), mesmas sementes e nomes dos assets do jogo. */
+export function copasT3(registro) {
+  const todas = emRamos(() => {
+    const meshes = {};
+    for (const especie of ARVORES) Object.assign(meshes, generate(especie));
+    Object.assign(meshes, generateF1(registro).meshes);
+    return meshes;
+  });
+  const copas = {};
+  for (const nome of Object.keys(todas).filter(n => n.startsWith('Folhas_')).sort((a, b) => a.localeCompare(b, 'en'))) {
+    const especie = especieDaCopa(nome);
+    if (especie) copas[nome] = copaT3(todas[nome], especie);
+  }
+  return copas;
+}
+
+export function empacotarT3(registro) {
+  const meshes = copasT3(registro);
+  let triangulos = 0;
+  for (const m of Object.values(meshes)) triangulos += m.tri;
+  return {
+    _leia: 'Folhagem E (T3) gerada por `node tools/flora/cli-estilo.mjs`: as copas Folhas_* em cartões de ramo (uv no atlas flora_t3_atlas.png) e billboards de volume (b = canto x, canto y, lado, sorteio da queda; lado 0 = cartão). Substitui as copas do estilo nas qualidades alta e média. Não editar à mão.',
+    meta: { origem: 'oficina F0 + F1 em ramos (tools/flora/t3.mjs)', t3: T3, atlas: { arquivo: 'flora_t3_atlas.png', largura: ATLAS.largura, altura: ATLAS.altura, ganho: ATLAS.ganho }, malhas: Object.keys(meshes).length, triangulos },
+    meshes,
+  };
+}
+
+export function atlasPng() { return png(gerarAtlas()); }

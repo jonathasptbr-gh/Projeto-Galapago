@@ -9,7 +9,7 @@ const scale = (a, n) => a.map(v => v * n);
 const lerp = (a, b, t) => add(scale(a, 1 - t), scale(b, t));
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 const lighten = (color, f) => color.map(v => v + (1 - v) * f);
-const mesh = (wood, leaves, fruit) => ({ madeira: wood.mesh(), folhas: leaves.mesh(), ancoras: fruit });
+const mesh = (wood, leaves, fruit) => ({ madeira: wood.mesh(), folhas: leaves.mesh(wood.segmentos), ancoras: fruit });
 const anchor = p => p.map(n => Math.round(n * 1000) / 1000);
 
 function latifolia(spec, seed) {

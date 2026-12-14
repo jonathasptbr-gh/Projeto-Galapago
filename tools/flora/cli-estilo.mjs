@@ -10,11 +10,15 @@ import { fileURLToPath } from 'node:url';
 import { CARTAO, GERADORES_F2, SUAVE, emCartoes, rochaEstilo, samambaiaEstilo, troncoCaidoEstilo } from './geometry.mjs';
 import { ARVORES, DEFAULT_SEED, generate } from './cli.mjs';
 import { generateF1 } from './cli-f1.mjs';
+import { atlasPng, empacotarT3 } from './t3_pack.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, '../..');
 const REGISTRO = path.join(ROOT, 'dados/flora_especies.json');
 export const PACK_ESTILO = path.join(ROOT, 'web/public/data/flora_estilo.json');
+/** T3: a folhagem E (qualidades alta e média) e o atlas dela. */
+export const PACK_T3 = path.join(ROOT, 'web/public/data/flora_t3.json');
+export const ATLAS_T3 = path.join(ROOT, 'web/public/data/flora_t3_atlas.png');
 
 /** E4: as malhas históricas sem gerador, nomes e sementes da oficina (`cli.mjs`). */
 export function chaoEstilo(seed = DEFAULT_SEED) {
@@ -62,10 +66,17 @@ export function empacotarEstilo(registro) {
 }
 
 export function main() {
-  const asset = empacotarEstilo(JSON.parse(fs.readFileSync(REGISTRO, 'utf8')));
+  const registro = JSON.parse(fs.readFileSync(REGISTRO, 'utf8'));
+  const asset = empacotarEstilo(registro);
   const texto = `${JSON.stringify(asset)}\n`;
   fs.writeFileSync(PACK_ESTILO, texto);
   console.log(`flora_estilo.json: ${asset.meta.malhas} malhas, ${asset.meta.triangulos} triângulos, ${(texto.length / 1e6).toFixed(2)} MB`);
+  const t3 = empacotarT3(registro);
+  const textoT3 = `${JSON.stringify(t3)}\n`;
+  fs.writeFileSync(PACK_T3, textoT3);
+  const atlas = atlasPng();
+  fs.writeFileSync(ATLAS_T3, atlas);
+  console.log(`flora_t3.json: ${t3.meta.malhas} copas, ${t3.meta.triangulos} triângulos, ${(textoT3.length / 1e6).toFixed(2)} MB; atlas ${(atlas.length / 1e3).toFixed(0)} KB`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

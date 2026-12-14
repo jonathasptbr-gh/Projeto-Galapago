@@ -57,6 +57,22 @@ como um cartão triangular e normais esféricas por tufo (`agrupar`) e por
 copa; parâmetros em `CARTAO`. Fora dele a saída é a de sempre: `flora.json`
 e `flora_f1.json` continuam reproduzíveis.
 
+## T3 — folhagem de ramos e billboards
+
+```sh
+node tools/flora/cli-estilo.mjs    # também gera web/public/data/flora_t3.json e flora_t3_atlas.png
+node --test tools/flora/t3.test.mjs
+node tools/flora/medir-t3.mjs      # triângulos, silhueta e pintura da copa, antes × depois
+```
+
+`emRamos(fn)` roda o gerador como `emCartoes` e guarda o registro de cada
+folha e o esqueleto; `copaT3` (em `t3.mjs`) mantém os 55% de cartões de
+fora (1,75×, ramo do atlas), agrupa os de dentro em billboards e cobre com
+billboards todo galho que sairia do volume de folhas. Parâmetros em `T3`,
+formas das folhas em `FOLHA_T3`, atlas em `ATLAS`. O teste confere que o
+pacote e o PNG saem da oficina e que menos de 2% do comprimento de galho
+fica fora das folhas, em 3 sementes e nas 11 espécies.
+
 ## E4 — samambaia, rocha e tronco caído do estilo novo
 
 O mesmo `cli-estilo.mjs` grava `Samambaias_0..2`, `Rochas_0..2` e
