@@ -39,7 +39,7 @@ mexe só na linha do próprio item.
 | Vento | — (V3 e V3b publicados: 67b8383, afb239a, 2c5a3e2, 47544da) | — | outra frente no vento ou na passagem da vegetação |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L16 publicado em 5510ad3 e d3003b9) | — | — (só deixa testes mais baratos) |
-| Revisão (RV) | levantamento em 5 frentes: RV-D, RV-M, RV-B, RV-C, RV-Doc (em andamento; só relatórios) | execução em lotes aprovados | durante a execução, nenhuma outra frente no mesmo sistema |
+| Revisão (RV) | onda 1: rio e câmera ∥ janela ∥ bugs ∥ app (em andamento) | ondas 2 e 3 | durante a execução, nenhuma outra frente no mesmo sistema |
 | Clima | — (item 5 publicado: 0daff76, a305698, d625b7c, 448ca58, fc9db7e) | 5b revisão da neve (aguarda a lista do operador) → GL2 | outra frente no clima, calendário ou céu |
 | Mapa e relevo | — (plano MB publicado em 3e72220; decisões junto com a neve 5b) | M0 (opção escolhida) | outra frente na geração do mapa (`sim/mapa/`); o M0 só estuda |
 
@@ -193,6 +193,24 @@ plano antes da execução.
 **Como roda** (operador, 2026-12-14: "revisão profunda, serviço completo — o jogo está com FPS muito baixo"): duas etapas.
 1. **Levantamento em 5 frentes paralelas, sem mexer no jogo** (cada uma publica só o seu relatório em `docs/revisao/`, com achados medidos e lotes propostos por impacto × esforço × risco): **RV-D desempenho** (FPS, custo por quadro na GPU e na CPU, por qualidade; pode publicar um medidor de FPS para o aparelho do operador), **RV-M método** (geração de chunk, prefetch, workers, alocação, montagem da cena), **RV-B revisão e bugs** (correção, casos de borda, erros silenciosos, estado inicial — como o B31), **RV-C reciclagem e coesão** (código morto ou duplicado, assets pesados, sistemas paralelos que deveriam ser um), **RV-Doc documentação** (guias longos, roadmap, contrato, mapa documental).
 2. **Execução em lotes**: a gerência junta os relatórios num plano único, o operador aprova, e os lotes rodam um por sistema (nunca dois no mesmo arquivo), desempenho primeiro.
+
+**Medição do operador** (S24 Ultra, ALTA, 2026-12-14 — [registro](revisao/medicao-2026-12-14-s24ultra-alta.json)): ~28 FPS, quadro p95 58 ms / p99 66 ms, ~1 M triângulos, 339 chamadas; cada troca de janela custa 1,3–2,2 s de worker e dezenas de engasgos (o primeiro preparo chegou a 1,1 s num quadro).
+
+**Decisões do operador** (2026-12-14): qualidade automática **opcional** (desligada por padrão); **não reduzir a densidade da grama** (otimizar a grama por outros meios); **sombra de copa mais simples em todas as qualidades** (forma opaca, mapa 2048, redesenho a cada 2 quadros); **sem copas de reserva** — a T3 é a copa da alta e da média, a baixa usa a do estilo, nada mais é baixado; **unificar todos os sorteadores** (os mundos de cada semente mudam); **virada de estação suave**; cratera com atraso de 1–2 quadros, **disfarçado por uma nuvem de poeira (ou de água, se na água)**; roadmap só com o aberto (**itens feitos apagados**); **estudos decididos apagados** (T3, R7, narrativo já executado); o reavaliar.sh **ignora o roadmap** no sinal "um só arquivo".
+
+**Plano** ([relatórios](revisao/RV-D-desempenho.md): D, [M](revisao/RV-M-metodo.md), [B](revisao/RV-B-bugs.md), [C](revisao/RV-C-reciclagem.md), [Doc](revisao/RV-Doc-documentacao.md)):
+
+| onda | sessão | lotes |
+|------|--------|-------|
+| 1 | Rio e câmera | M-L1 (pontoNoRio ordenado), M-L5 (uma consulta de água por ponto), D-L4 (câmera sem lixo) |
+| 1 | Janela | M-L2 (repassar floras), M-L7 (prefetch pela direção), B-L2 (cratera no worker e chunks), M-L9 (cratera com atraso e nuvem de poeira/água) |
+| 1 | Bugs | B5 (espuma), B-L1 (pulo e falésia), B-L4 (boot e save), B-L8 (ferramentas) |
+| 1 | App | C-L4 (precache incremental, three em vendor, sem baixar o que a qualidade não usa) e o fim das copas de reserva |
+| 2 | Sombra e GPU | D-L3 (sombra), D-L5 (grama com 1 amostra de sombra), D-L6 a D-L9 (T3 na média, água sem cópia na média, vento por vértice, pós), D-L2 (resolução adaptativa opcional), grama mais barata sem tirar densidade |
+| 2 | Geração | M-L3 (boot pelo worker), M-L6 (fase dados), M-L4 (memória do worker), M-L8 (fogo e copas fora da troca) |
+| 2 | Estações e flora | B-L5 (virada suave), B-L6 (sombra da copa na baixa) |
+| 3 | Arrumação | C-L1, C-L3 (sorteadores unificados), C-L2, C-L5 (flora binária), C-L6, C-L7, C-L8; B-L7 (longe da origem) junto do GL |
+| 3 | Documentação | D7 → D2 → D8 → D1 → D3 → D4 → D5 → D6 |
 
 ---
 

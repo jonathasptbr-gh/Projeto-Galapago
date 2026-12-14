@@ -1,0 +1,369 @@
+{
+  "app": "galapago-port",
+  "versao": "web-0.1.0",
+  "build": "index-BOVI3Uzc.js",
+  "gerado_em": "2026-12-14T19:25:54.663Z",
+  "fps": 28.4,
+  "cena": "chunks",
+  "debug": {
+    "fps": 28.4,
+    "quadro_p95_ms": 58,
+    "quadro_p99_ms": 66.4,
+    "quadro_max_ms": 66.6,
+    "triangulos": 1026005,
+    "chamadas": 339,
+    "geometrias": 449,
+    "texturas": 21,
+    "programas": 46,
+    "ultimo_shift_ms": 14.2,
+    "deslocamentos": 6,
+    "adiamentos": 3,
+    "pendente": null,
+    "pref": {
+      "fase": "pronto",
+      "worker_ms": 345
+    },
+    "chunks": 45,
+    "traco_perdidos": 0,
+    "heranca": {
+      "escavadas": 0,
+      "texels": 20480,
+      "celulasAgua": 4981
+    }
+  },
+  "shifts": [
+    {
+      "t": 29028,
+      "origem": [
+        -224,
+        48
+      ],
+      "ms": 0,
+      "prefetch": false,
+      "adiado": true,
+      "pref": "pronto"
+    },
+    {
+      "t": 31640,
+      "origem": [
+        -224,
+        48
+      ],
+      "ms": 33.3,
+      "prefetch": true,
+      "adiado": false,
+      "worker": 2238,
+      "cena": 117.5,
+      "sim": 50.4,
+      "clone": 1.3,
+      "novos": 5,
+      "preparo": {
+        "quadros": 210,
+        "max_ms": 1114.9,
+        "max_em": 1,
+        "engasgos": 54
+      },
+      "pos": {
+        "quadros": 30,
+        "max_ms": 66.6,
+        "max_em": 28,
+        "engasgos": 15
+      }
+    },
+    {
+      "t": 37468,
+      "origem": [
+        -224,
+        64
+      ],
+      "ms": 0,
+      "prefetch": false,
+      "adiado": true,
+      "pref": "pronto"
+    },
+    {
+      "t": 39499,
+      "origem": [
+        -224,
+        64
+      ],
+      "ms": 13.9,
+      "prefetch": true,
+      "adiado": false,
+      "worker": 1768,
+      "cena": 85.9,
+      "sim": 45.7,
+      "clone": 2,
+      "novos": 5,
+      "preparo": {
+        "quadros": 100,
+        "max_ms": 116.6,
+        "max_em": 48,
+        "engasgos": 63
+      },
+      "pos": {
+        "quadros": 30,
+        "max_ms": 66.6,
+        "max_em": 5,
+        "engasgos": 15
+      }
+    },
+    {
+      "t": 45250,
+      "origem": [
+        -224,
+        80
+      ],
+      "ms": 18.5,
+      "prefetch": true,
+      "adiado": false,
+      "worker": 1746,
+      "cena": 99.3,
+      "sim": 44.9,
+      "clone": 1.1,
+      "novos": 5,
+      "preparo": {
+        "quadros": 54,
+        "max_ms": 66.6,
+        "max_em": 5,
+        "engasgos": 28
+      },
+      "pos": {
+        "quadros": 30,
+        "max_ms": 58.3,
+        "max_em": 1,
+        "engasgos": 16
+      }
+    },
+    {
+      "t": 51435,
+      "origem": [
+        -224,
+        96
+      ],
+      "ms": 23.1,
+      "prefetch": true,
+      "adiado": false,
+      "worker": 1516,
+      "cena": 98.2,
+      "sim": 39.3,
+      "clone": 2.6,
+      "novos": 5,
+      "preparo": {
+        "quadros": 85,
+        "max_ms": 58.3,
+        "max_em": 1,
+        "engasgos": 56
+      },
+      "pos": {
+        "quadros": 30,
+        "max_ms": 58.3,
+        "max_em": 1,
+        "engasgos": 16
+      }
+    },
+    {
+      "t": 59062,
+      "origem": [
+        -224,
+        112
+      ],
+      "ms": 17.1,
+      "prefetch": true,
+      "adiado": false,
+      "worker": 1312,
+      "cena": 61.1,
+      "sim": 27.1,
+      "clone": 1.3,
+      "novos": 5,
+      "preparo": {
+        "quadros": 161,
+        "max_ms": 75,
+        "max_em": 146,
+        "engasgos": 94
+      },
+      "pos": {
+        "quadros": 30,
+        "max_ms": 58.3,
+        "max_em": 8,
+        "engasgos": 29
+      }
+    },
+    {
+      "t": 67606,
+      "origem": [
+        -240,
+        112
+      ],
+      "ms": 0,
+      "prefetch": false,
+      "adiado": true,
+      "pref": "pronto"
+    },
+    {
+      "t": 68358,
+      "origem": [
+        -240,
+        112
+      ],
+      "ms": 14.2,
+      "prefetch": true,
+      "adiado": false,
+      "worker": 496,
+      "cena": 19.3,
+      "sim": 21.1,
+      "clone": 1.1,
+      "novos": 5,
+      "preparo": {
+        "quadros": 60,
+        "max_ms": 74.8,
+        "max_em": 58,
+        "engasgos": 57
+      },
+      "pos": {
+        "quadros": 30,
+        "max_ms": 83.3,
+        "max_em": 5,
+        "engasgos": 19
+      }
+    }
+  ],
+  "quadros_lentos": [
+    {
+      "t": 69002,
+      "ms": 66.3,
+      "pref": "pronto",
+      "pendente": null,
+      "desenhando": false
+    },
+    {
+      "t": 69077,
+      "ms": 58,
+      "pref": "pronto",
+      "pendente": null,
+      "desenhando": false
+    },
+    {
+      "t": 69161,
+      "ms": 66.3,
+      "pref": "pronto",
+      "pendente": null,
+      "desenhando": false
+    },
+    {
+      "t": 69244,
+      "ms": 66.3,
+      "pref": "pronto",
+      "pendente": null,
+      "desenhando": false
+    },
+    {
+      "t": 69327,
+      "ms": 66.4,
+      "pref": "pronto",
+      "pendente": null,
+      "desenhando": false
+    },
+    {
+      "t": 69408,
+      "ms": 66.4,
+      "pref": "pronto",
+      "pendente": null,
+      "desenhando": false
+    },
+    {
+      "t": 69495,
+      "ms": 66.2,
+      "pref": "pronto",
+      "pendente": null,
+      "desenhando": true
+    },
+    {
+      "t": 69653,
+      "ms": 66.4,
+      "pref": "pronto",
+      "pendente": null,
+      "desenhando": true
+    },
+    {
+      "t": 69736,
+      "ms": 66.3,
+      "pref": "pronto",
+      "pendente": null,
+      "desenhando": true
+    },
+    {
+      "t": 70018,
+      "ms": 66.6,
+      "pref": "pronto",
+      "pendente": null,
+      "desenhando": false
+    },
+    {
+      "t": 78107,
+      "ms": 66.6,
+      "pref": "pronto",
+      "pendente": null,
+      "desenhando": false
+    },
+    {
+      "t": 78792,
+      "ms": 58.4,
+      "pref": "pronto",
+      "pendente": null,
+      "desenhando": false
+    }
+  ],
+  "janela": {
+    "origem": [
+      -240,
+      112
+    ],
+    "semente": 1275792860,
+    "largura": 80,
+    "altura": 80
+  },
+  "corpo": {
+    "pos": [
+      853.82,
+      1537.33
+    ],
+    "camada": "superficie",
+    "emRota": false,
+    "rotaT": 0,
+    "totalRota": 0,
+    "energia": 1,
+    "carga": 0,
+    "carregando": false,
+    "miraFinalId": ""
+  },
+  "alvos": 223,
+  "camera": {
+    "altura": 18.75,
+    "yaw": 3.047
+  },
+  "cameraAuto": true,
+  "particulas": "ligado",
+  "qualidade": "alta",
+  "clima_forcado": null,
+  "tempo": {
+    "dia_no_ano": 9,
+    "estacao": "Primavera",
+    "hora": 13.33,
+    "velocidade": 1,
+    "lua": "crescente gibosa",
+    "iluminacao_lua": 0.771,
+    "luz_solar": 1,
+    "elevacao_sol": 64.4
+  },
+  "clima": {
+    "tipo": "limpo",
+    "rotulo": "ensolarado",
+    "nuvens": 0.09,
+    "chuva": 0,
+    "neve": 0,
+    "vento": 0.55,
+    "neblina": 0.05,
+    "temperatura": 22.6
+  }
+}
