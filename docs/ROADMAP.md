@@ -39,7 +39,7 @@ mexe só na linha do próprio item.
 | Vento | — (V3 e V3b publicados: 67b8383, afb239a, 2c5a3e2, 47544da) | — | outra frente no vento ou na passagem da vegetação |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L16 publicado em 5510ad3 e d3003b9) | — | — (só deixa testes mais baratos) |
-| Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
+| Clima | item 5 (em andamento) | GL1 (temperatura por lugar) | outra frente no clima, calendário ou céu |
 
 ---
 
@@ -170,7 +170,7 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 | V3 | ~~**Copas na lei da altura, brisa mais forte e grama baixa abrindo como a alta**~~ feito ([guia](guias/agua.md#copas-na-lei-da-altura-v3b); [grama baixa](guias/agua.md#brisa-mais-forte-e-grama-baixa-abrindo-como-a-alta-v3); [sub-bosque](guias/flora.md#sub-bosque-em-hastes-na-passagem-v3b)) | pedido do operador (2026-12-14): as copas das árvores entram na lei da altura do V2c, porém mais rígidas que a vegetação fina; a brisa um pouco mais forte (quase imperceptível nas plantas pequenas); a grama baixa comum abre na passagem com o mesmo sistema da grama alta (V1), na proporção e intensidade dela — a mecânica atual é travada — mantendo o caminho aberto pelo mesmo tempo de hoje; a planta do sub-bosque (porte da samambaia) passa a abrir em frondes/grupos rígidos pela base, como a samambaia do L15 | V2c, T2c (copas) |
 | 3 | ~~**F2 — arbustos e chão**~~ feito ([guia](guias/flora.md#arbustos-plantas-de-chão-e-cogumelos-item-3-f2)): soma ao que existia; até 2 espécies por chunk, em colônias; cogumelos só no outono (boleto, mata-moscas tóxico, ostra nos caídos); azevinho tóxico; cenoura sem a cicuta | amora, framboesa, mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem, cogumelos por nicho | 2 (camada de fruto) |
 | 4 | ~~**F3 — plantas de água e pântano**~~ | virou a N3 (núcleo) e a R6 (resto) | — |
-| 5 | **Calibração de clima/estações** | números e aparência de temperatura, neve, chuva, vento, noite validados em mobile real ([conceito](conceito/mundo.md)), já no dia de ~6,4 min do calendário novo (design, 2026-12-14) | — |
+| 5 | **Calibração de clima/estações** | números e aparência de temperatura, neve, chuva, vento, noite validados em mobile real ([conceito](conceito/mundo.md)), já no dia de ~6,4 min do calendário novo (design, 2026-12-14); **o calendário novo entra aqui** (gerência, 2026-12-14, para não calibrar duas vezes): `segundos_reais_por_dia` ≈ 386, 4 meses = 4 estações de 28 dias, mês = lunação, semana de 7 dias, noite proporcional variando com a estação; o GL1 fica com o campo de temperatura e a escala | — |
 
 ---
 
@@ -199,7 +199,7 @@ de um eixo até a calota; calota infinita e hostil com ilusão de saída; polo a
 | # | item | o que entrega | depende de |
 |---|------|---------------|------------|
 | GL0 | ~~**Decisão**~~ feito (2026-12-14) | ver o conceito | — |
-| GL1 | **Campo de temperatura e escala** | temperatura média por lugar (latitude com desvio, altitude proporcional ao clima), faixa inicial igual à de hoje; **ano de 12 h**: 4 meses = 4 estações de 28 dias, cada mês uma lunação (~3 h), semana de 7 dias = quarto de lua; dia de ~6,4 min (`segundos_reais_por_dia` ≈ 386, hoje 1440), noite na proporção de hoje variando com a estação (~2,7–3,7 min); conferir que plano diário do clima, fogo e superfície (taxas por segundo de jogo) não ficam rápidos demais com o dia 3,7× mais curto ([calendário](conceito/biomas.md)); frutos e estações recalibrados; origem flutuante para ~390 bacias; testes de regra e de emenda | GL0 |
+| GL1 | **Campo de temperatura e escala** | temperatura média por lugar (latitude com desvio, altitude proporcional ao clima), faixa inicial igual à de hoje; **ano de 12 h** (o calendário entra antes, no item 5): 4 meses = 4 estações de 28 dias, cada mês uma lunação (~3 h), semana de 7 dias = quarto de lua; dia de ~6,4 min (`segundos_reais_por_dia` ≈ 386, hoje 1440), noite na proporção de hoje variando com a estação (~2,7–3,7 min); conferir que plano diário do clima, fogo e superfície (taxas por segundo de jogo) não ficam rápidos demais com o dia 3,7× mais curto ([calendário](conceito/biomas.md)); frutos e estações recalibrados; origem flutuante para ~390 bacias; testes de regra e de emenda | GL0 |
 | GL2 | **Clima pelo lugar** | temperatura, chuva e neve pela posição; neve já pronta no trecho que entra na janela; neve permanente na calota | GL1, item 5 |
 | GL3 | **Flora por faixa (completa)** | espécies por faixa (bétula, abeto, líquen, salgueiro-anão…), linha de árvore pela temperatura, tundra com chão próprio | GL1, T2, item 3 |
 | GL4 | **Água fria e gelo** | gelo sazonal e permanente no lago; anda-se por cima e o **gelo fino quebra**; rio menor no frio | GL2 |
