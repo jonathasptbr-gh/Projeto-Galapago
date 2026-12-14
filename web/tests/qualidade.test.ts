@@ -16,8 +16,9 @@ describe('perfis de qualidade', () => {
     expect(PERFIS.baixa.fxaa).toBe(false);
     expect(PERFIS.baixa.particulas).toBe('reduzido');
     expect(PERFIS.baixa.causticas).toBe(false);
-    // Água A3: o reflexo por tela é cheio no ALTA, curto no MÉDIA e só céu no BAIXA.
-    expect(PERFIS.media.reflexoAgua).toBe('reduzido');
+    // Água A3: o reflexo por tela é cheio no ALTA e só céu no MÉDIA e no BAIXA.
+    // D-L7: a MÉDIA também sem cópia da tela (só o céu pintado).
+    expect(PERFIS.media.reflexoAgua).toBe('ceu');
     expect(PERFIS.baixa.reflexoAgua).toBe('ceu');
   });
 

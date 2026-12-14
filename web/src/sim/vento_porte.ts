@@ -227,6 +227,8 @@ float rajadaEm(vec2 p) {
   float soma = 0.0;
   for (int i = 0; i < ${RAJADAS_MAX}; i++) {
     vec4 b = uRajadas[i];
+    // D-L8: banda parada (força 0) não soma nada; pula o exp por vértice.
+    if (b.y <= 0.0) continue;
     float q = dot(p, b.zw) - b.x;
     soma += b.y * exp(-q * q);
   }

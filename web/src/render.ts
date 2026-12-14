@@ -134,12 +134,13 @@ const FRAG_MEIO = `
                     texture2D(tScene, vUv + vec2(0.5, -0.5) * px).rgb +
                     texture2D(tScene, vUv + vec2(-0.5, 0.5) * px).rgb +
                     texture2D(tScene, vUv + vec2(0.5, 0.5) * px).rgb;
+      // D-L9: anel de 6 amostras (era 8), o mesmo peso total (0,6).
       vec3 anel = vec3(0.0);
-      for (int i = 0; i < 8; i++) {
-        float a = float(i) * 0.7853982 + 0.3926991;
+      for (int i = 0; i < 6; i++) {
+        float a = float(i) * 1.0471976 + 0.5235988;
         anel += texture2D(tScene, vUv + vec2(cos(a), sin(a)) * uTiltRaio * px).rgb;
       }
-      saida.rgb = centro * 0.1 + anel * 0.075;
+      saida.rgb = centro * 0.1 + anel * 0.1;
     }
     if (uFeixesAtivo > 0.5) {
       float prof = min(uNear + texture2D(tDepth, vUv).x * (uFar - uNear), uFoco + 40.0);
@@ -147,11 +148,12 @@ const FRAG_MEIO = `
       vec3 p = pontoMundo(vUv, prof) + uSolDir * 0.3;
       float trecho = min(prof - uNear, uFeixesAltura / max(0.2, -uCamDir.y));
       float tremor = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      // D-L9: 4 passos de marcha (eram 8); o tremor por pixel cobre o vão.
       float ar = 0.0;
-      for (int k = 0; k < 8; k++) {
-        ar += aceso(p - uCamDir * (trecho * (float(k) + tremor) / 8.0));
+      for (int k = 0; k < 4; k++) {
+        ar += aceso(p - uCamDir * (trecho * (float(k) + tremor) / 4.0));
       }
-      saida.a = ar / 8.0;
+      saida.a = ar / 4.0;
     }
     gl_FragColor = saida;
   }
@@ -545,6 +547,16 @@ export class Pipeline {
     this.uniforms.tDepth.value = this.target.depthTexture;
     (this.uniforms.uResolution.value as THREE.Vector2).set(w, h);
     this.estiloImagem?.aoRedimensionar(this.target);
+    this.atualizarFxaa();
+  }
+
+  /**
+   * D-L9: o FXAA (9 amostras por pixel) sai quando a cena já tem 2 pixels ou
+   * mais por pixel CSS — o serrilhado nessa densidade some no celular.
+   */
+  private atualizarFxaa(): void {
+    const densidade = this.dpr * (this.scale / 100);
+    this.uniforms.uFxaa.value = (this.estiloPos?.fxaa ?? true) && this.fxaaLigado && densidade < 2 ? 1 : 0;
   }
 
   /** Pixel 1/3: o código do passe final, para o modo montar o seu. */
@@ -560,7 +572,6 @@ export class Pipeline {
   /** Números fixos do estilo (`dados/estilo.json` → `pos`). */
   configurarEstilo(p: EstiloPos): void {
     const u = this.uniforms;
-    u.uFxaa.value = p.fxaa && this.fxaaLigado ? 1 : 0;
     u.uExposicao.value = p.exposicao;
     u.uBranco.value = p.branco;
     u.uContraste.value = p.contraste;
@@ -573,6 +584,7 @@ export class Pipeline {
     u.uBrumaForca.value = p.brumaForca;
     u.uLadoForca.value = p.luzLadoForca;
     this.estiloPos = p;
+    this.atualizarFxaa();
   }
 
   /** Números fixos da atmosfera do estilo (`dados/estilo.json` → `atmosfera`). */
@@ -671,7 +683,7 @@ export class Pipeline {
     this.feixesLigados = feixes;
     this.tiltLigado = tiltShift;
     this.fxaaLigado = fxaa;
-    if (this.estiloPos) this.uniforms.uFxaa.value = this.estiloPos.fxaa && fxaa ? 1 : 0;
+    this.atualizarFxaa();
     if (!feixes) {
       this.uniforms.uFeixesDens.value = 0;
       this.uniforms.uFeixesSup.value = 0;

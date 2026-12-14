@@ -45,7 +45,7 @@ e a grama, a água, o céu e o material da criatura:
   preto levantado.
 - **Atmosfera** (E2, `atmosfera` nos dados, também em `render.ts`): um passe
   em **meia resolução** guarda a cena desfocada e, no alfa, os **feixes de
-  luz**: cada raio sobe 8 passos pelo ar acima do chão e soma o ar que o sol
+  luz**: cada raio sobe 4 passos (D-L9; eram 8, o tremor por pixel cobre o vão) pelo ar acima do chão e soma o ar que o sol
   alcança, lido no **mapa de sombra do sol** (as copas e troncos de verdade) e
   na sombra das nuvens. O ar vela a cena e devolve a luz só onde está aceso,
   então os volumes de sombra das copas e nuvens viram faixas escuras ligando a
@@ -58,7 +58,7 @@ e a grama, a água, o céu e o material da criatura:
   (`feixes_cor_manha`) e avermelhado no pôr (`feixes_cor_tarde`).
   Mais fortes do lado do sol. O feixe também **cai na superfície**: o que está aceso embaixo dele (folhas, arbustos, grama)
   esquenta e clareia na proporção da própria cor (`feixes_superficie`), então
-  a sombra fica como está e o efeito some com o feixe. O **tilt-shift** mistura a cena
+  a sombra fica como está e o efeito some com o feixe. O **tilt-shift** (4 amostras no centro e um anel de 6, D-L9) mistura a cena
   desfocada longe do foco em profundidade, mais fraco em retrato. A **névoa baixa** é analítica no passe final: uma camada até
   pouco acima do foco, mais densa nos vales, com manchas lentas. Segue a
   hora do feixe: cheia na hora dourada; com sol alto e à noite fica em
@@ -134,11 +134,11 @@ resolução e tamanho do mapa de sombra — nenhum material é recriado:
 | feixes de luz | sim | não | não |
 | tilt-shift | sim | não | não |
 | mapa de sombra (D-L3: 2048 em todas, redesenho a cada 2 quadros) | 2048 | 2048 | 2048 |
-| FXAA | sim | sim | não |
+| FXAA (D-L9: fora com 2 px de cena ou mais por px CSS) | só com a escala abaixo de 100% | sim | não |
 | partículas (chuva, neve, folhas) | cheias | cheias | reduzidas (`escala_baixa`) |
 | água: refração do leito | sim | não | não |
 | água: cáusticas | sim | sim | não |
-| água: [reflexo por tela (A3)](agua.md#reflexo-por-tela-a3) | cheio | reduzido | só céu |
+| água: [reflexo por tela (A3)](agua.md#reflexo-por-tela-a3) | cheio | só céu (D-L7) | só céu |
 
 O passe em meia resolução é pré-compilado no boot (`Pipeline.aquecer`), então
 voltar para ALTA no meio do jogo não compila programa novo. FPS real só se

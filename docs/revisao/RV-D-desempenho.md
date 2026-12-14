@@ -305,3 +305,14 @@ esquerda, depois à direita) em [`estudos/rv-gpu`](../estudos/rv-gpu/).
 | D-L3 depois | 353 com sombra; 115 sem | 684 mil com sombra; 494 mil sem | 34 ms, a cada 2 quadros | 0,67 | |
 | grama antes (sobre D-L3) | 115 sem sombra | 494 mil sem sombra (grama 374 mil, 28 chamadas) | 35 ms | 1,00 | [grama](../estudos/rv-gpu/grama_antes_depois.jpg) |
 | grama depois (caixa + D-L5) | 107 sem sombra | 399 mil sem sombra (grama 280 mil, 20 chamadas) | 36 ms | 0,83 | diferença média 0,3/255 |
+| D-L7–D-L9 antes, ALTA / MÉDIA | 107 / 106 | 399 mil / 399 mil | — | 1,00 / 1,00 | |
+| D-L7–D-L9 depois, ALTA / MÉDIA | 107 / 106 | 399 mil / 399 mil | — | 0,98 / 0,97 | [ALTA](../estudos/rv-gpu/d-l9_alta_antes_depois.jpg) (a câmera girou entre as duas), [água MÉDIA](../estudos/rv-gpu/d-l7_agua_media_antes_depois.jpg) |
+
+D-L7 a D-L9 não mudam triângulos nem chamadas, e o SwiftShader quase não os
+vê (−2 a −3%): o ganho deles é de GPU de celular (cópia da tela que quebra o
+passe de tiles, 9 amostras de FXAA por pixel, marcha dos feixes). D-L8 ficou
+no corte exato (rajada parada não calcula); a versão aproximada (só a rajada
+mais perto e 2 brisas na grama) não entrou. **D-L6 não entrou**: sem os
+billboards do miolo, a copa T3 da MÉDIA fica rala e mostra os galhos
+([captura](../estudos/rv-gpu/d-l6_media_sem_miolo_rejeitado.jpg)) — perda
+visual, não otimização; fica para decisão do operador.

@@ -162,8 +162,12 @@ fica por baixo do reflexo.
 | perfil | reflexo da cena | alcance | refino | desfoque |
 |---|---|---|---|---|
 | ALTA | até 32 passos | 14 u | 6 passos | pela nitidez |
-| MÉDIA | até 12 passos | 10 u | 3 passos | não |
+| MÉDIA | só céu; sem cópias (D-L7, 2026-12-14) | — | — | não |
 | BAIXA | só céu; sem cópias | — | — | não |
+
+D-L7: a cópia da tela no meio do desenho quebra o passe de render numa GPU
+de celular (de tiles); por isso só a ALTA copia. O modo `reduzido` (12
+passos, 10 u) segue no código, sem perfil que o use.
 
 A troca muda uniforms, sem programa novo. O alvo auxiliar é redimensionado
 com a cena. Com alvo multiamostrado, o raio cai no céu (a profundidade ainda

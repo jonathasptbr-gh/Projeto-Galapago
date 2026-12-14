@@ -65,7 +65,7 @@ export interface FluidezAgua {
 
 export const PERFIS: Readonly<Record<NomeQualidade, PerfilQualidade>> = {
   alta: { dpr: 2, feixes: true, tiltShift: true, sombraMapa: 2048, fxaa: true, particulas: 'ligado', refracaoAgua: true, causticas: true, reflexoAgua: 'cheio', fluidezAgua: { aneisChuva: 2, obstaculos: 12, epicentros: 24, marolas: true }, respingosAgua: { max: 96, gotas: 6 }, folhagemT3: true },
-  media: { dpr: 1.5, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: true, particulas: 'ligado', refracaoAgua: false, causticas: true, reflexoAgua: 'reduzido', fluidezAgua: { aneisChuva: 1, obstaculos: 6, epicentros: 12, marolas: true }, respingosAgua: { max: 48, gotas: 4 }, folhagemT3: true },
+  media: { dpr: 1.5, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: true, particulas: 'ligado', refracaoAgua: false, causticas: true, reflexoAgua: 'ceu', fluidezAgua: { aneisChuva: 1, obstaculos: 6, epicentros: 12, marolas: true }, respingosAgua: { max: 48, gotas: 4 }, folhagemT3: true },
   baixa: { dpr: 1, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: false, particulas: 'reduzido', refracaoAgua: false, causticas: false, reflexoAgua: 'ceu', fluidezAgua: { aneisChuva: 1, obstaculos: 0, epicentros: 6, marolas: false }, respingosAgua: { max: 24, gotas: 2 }, folhagemT3: false },
 };
 
