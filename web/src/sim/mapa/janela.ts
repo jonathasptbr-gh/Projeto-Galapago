@@ -124,11 +124,50 @@ function procurarInicio(
  * Gera a janela e devolve também os chunks usados. `gerarJanela` é a porta
  * normal; este helper existe para o teste comparar chunk isolado × janela.
  */
+/**
+ * M-L4 (2026-12-14): memória entre janelas da MESMA semente (o Worker guarda
+ * uma). Os chunks do mapa e o campo de relevo SEM edições da janela anterior
+ * não são recalculados: a geração é pura, então a janela sai igual. Os chunks
+ * guardados não podem ser transferidos nem mutados por quem os recebe.
+ */
+export interface MemoriaJanela {
+  semente: number;
+  /** Chunks do mapa, do mais antigo ao mais novo (teto: `TETO_CHUNKS_MEMORIA`). */
+  chunks: Map<string, ChunkMapa>;
+  /** Campo de relevo da última janela, antes das edições. */
+  campo: CampoNiveis | null;
+}
+
+/** Chunks do mapa guardados na memória (~9,3 KB cada: ~0,9 MB). */
+export const TETO_CHUNKS_MEMORIA = 100;
+
+export function novaMemoriaJanela(semente: number): MemoriaJanela {
+  return { semente, chunks: new Map(), campo: null };
+}
+
+/** O chunk do mapa pela memória (ou gerado e guardado, saindo o mais antigo). */
+export function chunkDaMemoria(memoria: MemoriaJanela, cx: number, cz: number): ChunkMapa {
+  const chave = `${cx},${cz}`;
+  const achado = memoria.chunks.get(chave);
+  if (achado) {
+    // Usado agora: vai para o fim (o mais novo).
+    memoria.chunks.delete(chave);
+    memoria.chunks.set(chave, achado);
+    return achado;
+  }
+  const novo = gerarChunk(cx, cz, memoria.semente);
+  if (memoria.chunks.size >= TETO_CHUNKS_MEMORIA) memoria.chunks.delete(memoria.chunks.keys().next().value as string);
+  memoria.chunks.set(chave, novo);
+  return novo;
+}
+
 export function gerarJanelaComChunks(
   origemX: number,
   origemZ: number,
   semente: number = SEMENTE_MUNDO,
+  memoria?: MemoriaJanela,
 ): JanelaGerada {
+  const mem = memoria && memoria.semente === semente ? memoria : undefined;
   exigirOrigem(origemX, 'origemX');
   exigirOrigem(origemZ, 'origemZ');
 
@@ -147,7 +186,7 @@ export function gerarJanelaComChunks(
   const baseCz = origemZ / TAMANHO_CHUNK;
   for (let cz = 0; cz < CHUNKS_JANELA; cz++) {
     for (let cx = 0; cx < CHUNKS_JANELA; cx++) {
-      const chunk = gerarChunk(baseCx + cx, baseCz + cz, semente);
+      const chunk = mem ? chunkDaMemoria(mem, baseCx + cx, baseCz + cz) : gerarChunk(baseCx + cx, baseCz + cz, semente);
       chunks.push(chunk);
       for (let iz = 0; iz < TAMANHO_CHUNK; iz++) {
         const lz = cz * TAMANHO_CHUNK + iz;
@@ -180,8 +219,13 @@ export function gerarJanelaComChunks(
     pesos,
     objetos: [],
     inicio,
-    relevo: campoDoJogo(origemX, origemZ, LARGURA_JANELA, ALTURA_JANELA, semente),
+    relevo: campoDoJogo(origemX, origemZ, LARGURA_JANELA, ALTURA_JANELA, semente, mem?.campo ?? undefined),
   };
+  if (mem && mapa.relevo) {
+    // Uma cópia sem edições (quem recebe o mapa aplica os selos no dele).
+    const r = mapa.relevo;
+    mem.campo = { origem: [r.origem[0], r.origem[1]], largura: r.largura, altura: r.altura, resolucao: r.resolucao, base: r.base.slice() };
+  }
   return { mapa, chunks };
 }
 
@@ -190,6 +234,7 @@ export function gerarJanela(
   origemX: number,
   origemZ: number,
   semente: number = SEMENTE_MUNDO,
+  memoria?: MemoriaJanela,
 ): MapaGerado {
-  return gerarJanelaComChunks(origemX, origemZ, semente).mapa;
+  return gerarJanelaComChunks(origemX, origemZ, semente, memoria).mapa;
 }

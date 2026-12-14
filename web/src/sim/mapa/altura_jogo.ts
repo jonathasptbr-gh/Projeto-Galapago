@@ -32,10 +32,12 @@ export function campoDoJogo(
   largura: number,
   altura: number,
   semente: number = SEMENTE_MUNDO,
+  /** M-L4: campo do jogo da mesma semente, sem edições, para reaproveitar. */
+  anterior?: CampoNiveis,
 ): CampoNiveis {
   return criarCampoNiveis([x0, z0], largura, altura, RESOLUCAO_RELEVO, (x, z) =>
     alturaProcedural(x, z, semente, PERFIL_JOGO),
-  );
+  anterior);
 }
 
 /**

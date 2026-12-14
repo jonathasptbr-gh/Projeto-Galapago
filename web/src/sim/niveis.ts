@@ -25,6 +25,12 @@ export function indiceNivel(c: CampoNiveis, x: number, z: number): number {
 export function criarCampoNiveis(
   origem: [number, number], largura: number, altura: number, resolucao: number,
   amostra: (x: number, z: number) => number,
+  /**
+   * M-L4: um campo da MESMA amostra (sem edições) já calculado: os vértices da
+   * treliça que ele cobre são copiados, não recalculados. A treliça é global e
+   * o valor de cada vértice só depende dele: o resultado é o mesmo.
+   */
+  anterior?: CampoNiveis,
 ): CampoNiveis {
   if (!origem.every(Number.isInteger) || ![largura, altura, resolucao].every(Number.isInteger) ||
       largura < 1 || altura < 1 || resolucao < 1 || resolucao > 4 ||
@@ -35,8 +41,20 @@ export function criarCampoNiveis(
     origem: [...origem], largura, altura, resolucao,
     base: new Float32Array((largura * resolucao + 3) * (altura * resolucao + 3)),
   };
+  const ant = anterior && anterior.resolucao === resolucao ? anterior : undefined;
+  // Deslocamento da treliça do anterior para este (em vértices) e o alcance dele.
+  const ax = ant ? origem[0] * resolucao - ant.origem[0] * resolucao : 0;
+  const az = ant ? origem[1] * resolucao - ant.origem[1] * resolucao : 0;
+  const anx = ant ? ant.largura * resolucao : 0, anz = ant ? ant.altura * resolucao : 0;
   for (let z = -1; z <= altura * resolucao + 1; z++) {
     for (let x = -1; x <= largura * resolucao + 1; x++) {
+      if (ant) {
+        const qx = x + ax, qz = z + az;
+        if (qx >= -1 && qz >= -1 && qx <= anx + 1 && qz <= anz + 1) {
+          c.base[indiceNivel(c, x, z)] = ant.base[indiceNivel(ant, qx, qz)];
+          continue;
+        }
+      }
       // Primeiro a coordenada GLOBAL da treliça, depois a divisão: emenda exata.
       const y = Math.fround(amostra((origem[0] * resolucao + x) / resolucao,
         (origem[1] * resolucao + z) / resolucao));

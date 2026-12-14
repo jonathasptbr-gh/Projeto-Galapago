@@ -12,6 +12,7 @@
 
 import { buffersDePreparo, buffersDosChunks, prepararJanela, type DadosJanelaPreparados } from './sim/mapa/preparo';
 import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
+import { novaMemoriaJanela, type MemoriaJanela } from './sim/mapa/janela';
 import type { ResumoFlora } from './sim/flora_plano';
 
 /**
@@ -23,6 +24,13 @@ export interface MensagemResumoFlora {
   resumoFlora: ResumoFlora;
 }
 let resumoFlora: ResumoFlora | undefined;
+
+/**
+ * M-L4: memória entre pedidos — os chunks do mapa (até `TETO_CHUNKS_MEMORIA`,
+ * ~0,9 MB) e o campo de relevo sem edições da última janela (~0,1 MB). Outra
+ * semente começa uma nova.
+ */
+let memoria: MemoriaJanela | null = null;
 
 export interface PedidoPreparo {
   id: number;
@@ -60,7 +68,8 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora>) => {
   }
   const { id, origemX, origemZ, semente, chunks, edicoes, perfilFlora, estatico, soChunks } = ev.data;
   const t0 = performance.now();
-  const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, perfilFlora, resumoFlora, { estatico: !!estatico && !soChunks, gramaPorChunk: !!soChunks });
+  if (!memoria || memoria.semente !== semente) memoria = novaMemoriaJanela(semente);
+  const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, perfilFlora, resumoFlora, { estatico: !!estatico && !soChunks, gramaPorChunk: !!soChunks, memoria });
   const ms = performance.now() - t0;
   if (soChunks) {
     // Só o que é dos chunks: o mapa e a vegetação ficam (não atravessam).

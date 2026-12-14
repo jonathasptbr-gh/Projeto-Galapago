@@ -186,6 +186,18 @@ que não aparece. Conferido desenhando o mesmo quadro com e sem a mudança
   quadro depois do tiro de 200–520 ms para 17–33 ms. A paridade é testada: as malhas feitas com os
   dados do Worker são iguais às feitas na thread principal (a lâmina, também
   à função antiga; as instâncias da flora, também ao `Matrix4.compose`). Medir com `?debug=1` e os registros `GALAPAGO_TAREFA`.
+- **Memória do Worker** (M-L4): entre pedidos, o Worker guarda os chunks do
+  mapa (até 100, ~0,9 MB; sai o mais antigo) e o campo de relevo sem
+  edições da última janela (~0,1 MB), em
+  [`janela.ts`](../../web/src/sim/mapa/janela.ts) (`MemoriaJanela`); os
+  vértices do campo que a janela nova repete são copiados, e as regiões da
+  grama e da margem leem os mesmos chunks. O que sai para a thread principal
+  é cópia. O cache de bacias da hidrografia, ao passar de 256, solta a mais
+  antiga (antes esvaziava inteiro). Teto de memória do Worker além do de
+  antes: ~1 MB. Medido: mapa por troca de 74–103 ms para 15–24 ms (Node);
+  Worker por troca, mediana de ~275 ms para ~196 ms (Chromium, CPU 4×,
+  caminhada de 30 s a 6 células/s). Teste: `memoria_worker` (cada preparo de
+  uma caminhada com a memória = o preparo do zero).
 - **Boot** (M-L3): o mesmo preparo, dos 25 chunks, num Worker
   ([`preparo_boot.ts`](../../web/src/preparo_boot.ts)) que depois fica como
   o do streaming; a thread principal gera mapa, `Mundo`, superfície, água e

@@ -24,7 +24,7 @@ import { instanciarGrama, type CamposGrama, type LoteGrama } from '../grama_lote
 import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 import { CHUNKS_JANELA, TAMANHO_CHUNK } from './campo';
 import { buffersDoLote, gramaDosChunks, margemDaGramaNaArea, type GramaChunk } from './grama_chunk';
-import { gerarJanela, type MapaGerado } from './janela';
+import { chunkDaMemoria, gerarJanela, type MapaGerado, type MemoriaJanela } from './janela';
 import type { MemoChunks } from './regiao';
 import type { ChunkMapa } from './chunk';
 import {
@@ -166,6 +166,45 @@ export interface OpcoesPreparo {
    * numa região não saem iguais aos de cada um sozinho.
    */
   gramaPorChunk?: boolean;
+  /**
+   * M-L4: a memória do Worker entre pedidos (chunks do mapa e campo de
+   * relevo da janela anterior). Os chunks do mapa que saem no preparo são
+   * cópias: os guardados nunca atravessam.
+   */
+  memoria?: MemoriaJanela;
+}
+
+/**
+ * M-L4: memória das regiões que lê e grava na memória do Worker: um chunk
+ * do mapa já gerado (pela janela ou por outro pedido) não é gerado de novo.
+ */
+class MemoComMemoria extends Map<string, ChunkMapa> {
+  constructor(private readonly memoria: MemoriaJanela) {
+    super();
+  }
+  override get(chave: string): ChunkMapa | undefined {
+    let c = super.get(chave);
+    if (!c) {
+      const [cx, cz] = chave.split(',').map(Number);
+      c = chunkDaMemoria(this.memoria, cx, cz);
+      super.set(chave, c);
+    }
+    return c;
+  }
+}
+
+function copiaDoChunk(c: ChunkMapa): ChunkMapa {
+  return {
+    cx: c.cx,
+    cz: c.cz,
+    h: c.h.slice(),
+    nivel: c.nivel.slice(),
+    bioma: c.bioma.slice(),
+    pesos: c.pesos.slice(),
+    haloH: c.haloH.slice(),
+    haloNivel: c.haloNivel.slice(),
+    haloBioma: c.haloBioma.slice(),
+  };
 }
 
 /** Os 25 chunks da janela de canto `(origemX, origemZ)`, em ordem z, x. */
@@ -195,8 +234,9 @@ export function prepararJanela(
   opcoes: OpcoesPreparo = {}
 ): DadosJanelaPreparados {
   const t0 = performance.now();
-  const memo: MemoChunks = new Map();
-  const mapa = gerarJanela(origemX, origemZ, semente);
+  const memoria = opcoes.memoria && opcoes.memoria.semente === semente ? opcoes.memoria : undefined;
+  const memo: MemoChunks = memoria ? new MemoComMemoria(memoria) : new Map();
+  const mapa = gerarJanela(origemX, origemZ, semente, memoria);
   // T6: cratera/aterro entram no campo antes da grama, que planta na altura dele.
   if (mapa.relevo) {
     aplicarEdicoes(mapa.relevo, edicoes);
@@ -256,7 +296,7 @@ export function prepararJanela(
     mapa,
     vegetacao,
     gramaChunks,
-    chunksMapa: [...memo.values()],
+    chunksMapa: memoria ? [...memo.values()].map(copiaDoChunk) : [...memo.values()],
     margens,
     ...(resumoFlora ? { floras } : {}),
     ...(estatico ? { estatico } : {}),

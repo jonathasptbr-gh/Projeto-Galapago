@@ -1496,7 +1496,9 @@ export function descreverBacia(gx: number, gz: number, semente: number, base: Ba
     const d = deltaDoRio(r, bacia, semente);
     if (d) bacia.deltas.push(d);
   }
-  if (cache.size > 256) cache.clear();
+  // M-L4: passando de 256, sai a bacia mais antiga (antes, o cache inteiro:
+  // uma viagem longa pagava de novo, num preparo só, as bacias em volta).
+  if (cache.size >= 256) cache.delete(cache.keys().next().value as number);
   cache.set(chave, bacia);
   return bacia;
 }
