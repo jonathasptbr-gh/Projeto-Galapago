@@ -12,6 +12,7 @@ import { ARVORES, DEFAULT_SEED, generate } from './cli.mjs';
 import { generateF1 } from './cli-f1.mjs';
 import { atlasPng, copasT3, empacotarT3 } from './t3_pack.mjs';
 import { SEMENTE_FRIAS, generateFrias } from './frias.mjs';
+import { ATLAS_FRIAS, noAtlasFrio } from './t3.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, '../..');
@@ -26,18 +27,21 @@ export const ATLAS_T3 = path.join(ROOT, 'web/public/data/flora_t3_atlas.png');
  * para `web/public/data`.
  */
 export const PACK_FRIAS = path.join(DIR, 'flora_frias.json');
+/** GL3a: o atlas das agulhas de abeto e pinheiro (o do jogo não muda). */
+export const ATLAS_FRIAS_PNG = path.join(DIR, 'flora_frias_atlas.png');
+export function atlasFriasPng() { return noAtlasFrio(() => atlasPng()); }
 
 /**
  * GL3a: lenho e copa clássica de abeto e pinheiro (como o `flora_f1.json`), as
  * plantas baixas `Frio_*` (cartões e normais, como as F2) e as rochas com
- * líquen; e as copas em cartões (`estilo`) e em ramos (`t3`, no atlas do T3).
+ * líquen; e as copas em cartões (`estilo`) e em ramos (`t3`, no atlas próprio `flora_frias_atlas.png`).
  */
 export function empacotarFrias(registro) {
   const { meshes, ancoras, report } = generateFrias(registro);
   const ordem = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b, 'en')));
   const malhas = ordem(meshes);
   const estilo = ordem(Object.fromEntries(Object.entries(emCartoes(() => generateFrias(registro, undefined, { plantas: false }).meshes)).filter(([n]) => n.startsWith('Folhas_'))));
-  const t3 = copasT3(registro, { frias: true });
+  const t3 = noAtlasFrio(() => copasT3(registro, { frias: true }));
   let triangulos = 0;
   for (const m of Object.values(malhas)) triangulos += m.tri;
   for (const [nome, m] of [...Object.entries(estilo), ...Object.entries(t3)]) {
@@ -45,8 +49,8 @@ export function empacotarFrias(registro) {
     report[k] = { ...report[k], [m.b ? 'copa_t3' : 'copa_estilo']: m.tri };
   }
   return {
-    _leia: 'Espécies frias do GL3a geradas por `node tools/flora/cli-estilo.mjs` (tools/flora/frias.mjs): Troncos_/Folhas_ de abeto e pinheiro em meshes (como flora_f1.json), as copas deles em cartões em estilo (E3) e em ramos e billboards em t3 (uv no flora_t3_atlas.png), plantas baixas Frio_* e rochas com líquen; âncoras (pinhas, amentos) em meta.ancoras. Dados em dados/flora_especies.json (frias). O jogo ainda não carrega este arquivo (GL3). Não editar à mão.',
-    meta: { origem: 'oficina GL3a (tools/flora/frias.mjs)', semente: SEMENTE_FRIAS, malhas: Object.keys(malhas).length, triangulos, ancoras, custo: report },
+    _leia: 'Espécies frias do GL3a geradas por `node tools/flora/cli-estilo.mjs` (tools/flora/frias.mjs): Troncos_/Folhas_ de abeto e pinheiro em meshes (como flora_f1.json), as copas deles em cartões em estilo (E3) e em ramos e billboards em t3 (uv no flora_frias_atlas.png, o atlas das agulhas, mesmo leiaute do flora_t3_atlas.png), plantas baixas Frio_* e rochas com líquen; âncoras (pinhas, amentos) em meta.ancoras. Dados em dados/flora_especies.json (frias). O jogo ainda não carrega este arquivo (GL3). Não editar à mão.',
+    meta: { origem: 'oficina GL3a (tools/flora/frias.mjs)', semente: SEMENTE_FRIAS, atlas: { arquivo: 'flora_frias_atlas.png', largura: ATLAS_FRIAS.largura, altura: ATLAS_FRIAS.altura, ganho: ATLAS_FRIAS.ganho }, malhas: Object.keys(malhas).length, triangulos, ancoras, custo: report },
     meshes: malhas,
     estilo,
     t3,
@@ -112,6 +116,7 @@ export function main() {
   const frias = empacotarFrias(registro);
   const textoFrias = `${JSON.stringify(frias)}\n`;
   fs.writeFileSync(PACK_FRIAS, textoFrias);
+  fs.writeFileSync(ATLAS_FRIAS_PNG, atlasFriasPng());
   console.log(`flora_frias.json: ${frias.meta.malhas} malhas, ${frias.meta.triangulos} triângulos, ${(textoFrias.length / 1e6).toFixed(2)} MB`);
   console.log(`flora_t3.json: ${t3.meta.malhas} copas, ${t3.meta.triangulos} triângulos, ${(textoT3.length / 1e6).toFixed(2)} MB; atlas ${(atlas.length / 1e3).toFixed(0)} KB`);
 }

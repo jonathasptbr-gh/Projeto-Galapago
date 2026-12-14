@@ -113,9 +113,10 @@ node --test tools/flora/frias.test.mjs
 (`rochaEstilo(seed, { liquen: true })`). `generateFrias` roda no modo da
 `Oficina` em vigor; `empacotarFrias` (em `cli-estilo.mjs`) grava no
 `flora_frias.json` o lenho e as copas clássicas, as plantas `Frio_*`, as
-rochas, as copas em cartões (`estilo`) e em ramos (`t3`, com as agulhas de
-abeto e pinheiro na 9ª linha do atlas, `ATLAS.linhas` 9) e o custo de cada
-uma em `meta.custo`. O arquivo fica na oficina, fora de `web/public` (o
+rochas, as copas em cartões (`estilo`) e em ramos (`t3`) e o custo de cada
+uma em `meta.custo`; as agulhas de abeto e pinheiro vão num atlas próprio,
+`flora_frias_atlas.png` (`noAtlasFrio` em `t3.mjs`: 1024 × 256, o mesmo
+leiaute), e o atlas do jogo não muda. O arquivo fica na oficina, fora de `web/public` (o
 service worker pré-carrega tudo dali): o GL3 o leva para `web/public/data`. O teste
 confere o pacote, as silhuetas (abeto estreito, pinheiro de fuste nu e copa
 chata, conífera atual larga), o custo, os galhos cobertos no T3, o chão

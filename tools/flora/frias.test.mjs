@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { emRamos, rochaEstilo } from './geometry.mjs';
 import { gerarArvoreF1 } from './f1.mjs';
 import { GERADORES_FRIOS, generateFrias, gerarArvoreFria } from './frias.mjs';
-import { PACK_FRIAS, empacotarFrias } from './cli-estilo.mjs';
-import { copaT3, galhoForaDaFolhagem } from './t3.mjs';
+import { ATLAS_FRIAS_PNG, PACK_FRIAS, atlasFriasPng, empacotarFrias } from './cli-estilo.mjs';
+import { ATLAS, ESPECIES_FRIAS_T3, cobertura, copaT3, galhoForaDaFolhagem, gerarAtlas, noAtlasFrio, vaosDoRamo } from './t3.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const registro = JSON.parse(fs.readFileSync(path.join(root, 'dados/flora_especies.json'), 'utf8'));
@@ -24,6 +24,29 @@ function caixa(m) {
 
 test('GL3a: o flora_frias.json sai da oficina', () => {
   assert.deepEqual(JSON.parse(fs.readFileSync(PACK_FRIAS, 'utf8')), JSON.parse(JSON.stringify(empacotarFrias(registro))));
+  assert.ok(fs.readFileSync(ATLAS_FRIAS_PNG).equals(atlasFriasPng()), 'flora_frias_atlas.png difere: rode node tools/flora/cli-estilo.mjs');
+});
+
+test('GL3a: atlas próprio das agulhas — as mesmas regras do T3b, o do jogo intacto', () => {
+  assert.equal(ATLAS.altura, 1024, 'o atlas do jogo não muda');
+  noAtlasFrio(() => {
+    assert.equal(ATLAS.altura, 256);
+    const atlas = gerarAtlas();
+    for (const e of ESPECIES_FRIAS_T3) {
+      let vaos = 0;
+      for (let v = 0; v < ATLAS.variantesRamo; v++) {
+        const c = cobertura(atlas, e, v);
+        assert.ok(c.ramo.opaco > 0.1 && c.ramo.opaco < 0.4, `${e}/${v}: ramo ${c.ramo.opaco}`);
+        assert.ok(c.ramo.brilho > 0.75 && c.ramo.brilho < 1.12, `${e}/${v}: brilho ${c.ramo.brilho}`);
+        vaos += vaosDoRamo(atlas, e, v);
+      }
+      assert.ok(vaos >= 2, `${e}: vãos`);
+      for (let v = 0; v < ATLAS.variantesTufo; v++) {
+        const c = cobertura(atlas, e, v);
+        assert.ok(c.tufo.opaco > 0.4 && c.tufo.opaco < 0.85, `${e}/${v}: tufo ${c.tufo.opaco}`);
+      }
+    }
+  });
 });
 
 test('GL3a: abeto estreito, pinheiro de fuste nu e copa chata — distintos da conífera atual', () => {
@@ -54,7 +77,7 @@ test('GL3a: a copa T3 de abeto e pinheiro cobre os galhos (< 2% de fora)', () =>
   for (const s of SEMENTES) for (const nome of ['abeto', 'pinheiro']) {
     const f = emRamos(() => gerarArvoreFria(registro.frias[nome].forma, s));
     const especie = nome[0].toUpperCase() + nome.slice(1);
-    const g = galhoForaDaFolhagem(copaT3(f.folhas, especie));
+    const g = noAtlasFrio(() => galhoForaDaFolhagem(copaT3(f.folhas, especie)));
     assert.ok(g.total > 1 && g.fracao < 0.02, `${nome} ${s}: ${(g.fracao * 100).toFixed(1)}%`);
   }
 });

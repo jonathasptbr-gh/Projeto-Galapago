@@ -670,8 +670,10 @@ temperatura são o GL3. Gerador:
   lugar do musgo; sem a opção, a rocha é a de sempre.
 - **Folhagem**: as copas de abeto e pinheiro passam pelos mesmos modos das
   outras — cartões do E3 (`emCartoes`) e ramos e billboards do T3/T3b
-  (`emRamos` → `copaT3`), com **agulhas no atlas** (abeto: agulha curta e
-  densa, o tufo com mais agulhas; pinheiro: agulha longa) e galhos cobertos
+  (`emRamos` → `copaT3`), com **agulhas num atlas próprio**
+  ([`flora_frias_atlas.png`](../../tools/flora/flora_frias_atlas.png),
+  1024 × 256, o mesmo leiaute de células; abeto: agulha curta e densa, o
+  tufo com mais agulhas; pinheiro: agulha longa) e galhos cobertos
   (< 2% do galho fora das folhas, como as demais). Perenes: no jogo devem
   usar o material perene da conífera (sem desfolha nem cor de outono) —
   hoje ele é escolhido pelo nome `Folhas_Conifera_`; o GL3 estende.
@@ -679,11 +681,13 @@ temperatura são o GL3. Gerador:
   gerado por `node tools/flora/cli-estilo.mjs`, `empacotarFrias`): `meshes`
   (lenho e copa clássica das árvores, como o `flora_f1.json`; plantas
   `Frio_*`; rochas), `estilo` (copas em cartões) e `t3` (copas em ramos, uv no
-  atlas do T3); âncoras e custo em `meta`. Fica na oficina, fora de
+  atlas frio); âncoras e custo em `meta`. Fica na oficina, fora de
   `web/public` (o service worker pré-carrega tudo dali), e as copas frias
   **não** entram no `flora_estilo.json` nem no `flora_t3.json`: nada a mais
-  no download de hoje além do atlas. O GL3 leva o pacote para
-  `web/public/data`.
+  no download de hoje, e o atlas e o `flora_t3.json` do jogo ficam byte a
+  byte os de antes (o B31 investiga a folhagem). O GL3 leva o pacote e o
+  atlas para `web/public/data` (ou junta as células ao atlas do jogo: 69
+  das 72 de um 8 × 9).
 - **Dados para o GL3** ([`flora_especies.json`](../../dados/flora_especies.json),
   chave `frias`): tipo, faixas (`temperada_fria`, `boreal`, `tundra`; a
   `temperada` das F2 é a faixa amena), nicho por faixa com o ambiente, porte,
@@ -706,10 +710,9 @@ Na alta, o abeto custa ~3 840 triângulos por árvore (+38% sobre a conífera,
 ~2 780) e o pinheiro ~2 560 (−8%); a mata boreal densa de abeto deve ser
 medida no GL3. Plantas: bétula-anã 504, salgueiro-anão 198, musgo 280,
 líquen 405, rocha com líquen 56 (igual à rocha). **Atlas**: 2 espécies × 5
-células (3 ramos, 2 tufos) numa 9ª linha — 1024 × 1024 → 1024 × 1152
-(+12,5% de memória de textura; o PNG 415 → 493 KB, baixado pelo jogo nas
-qualidades alta e média); os uv do `flora_t3.json` mudam só pela altura
-nova. `flora_frias.json` 4,0 MB (0,63 MB com gzip), fora do jogo por ora.
+células (3 ramos, 2 tufos) no atlas frio de 1024 × 256 (106 KB; 1 MB de
+textura quando entrar no jogo). `flora_frias.json` 4,0 MB (0,63 MB com
+gzip), fora do jogo por ora.
 
 Pranchas (luz simplificada e neve aproximada pela normal, fora do jogo; a
 câmera do jogo é a ortográfica de giro 45°, inclinação 45° e 97,6 px/u):

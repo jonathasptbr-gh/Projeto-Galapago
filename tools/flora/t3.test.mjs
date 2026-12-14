@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { emCartoes, emRamos } from './geometry.mjs';
 import { ARVORES, generate } from './cli.mjs';
 import { gerarArvoreF1 } from './f1.mjs';
-import { ATLAS_T3, PACK_FRIAS, PACK_T3 } from './cli-estilo.mjs';
+import { ATLAS_T3, PACK_T3 } from './cli-estilo.mjs';
 import { atlasPng, empacotarT3 } from './t3_pack.mjs';
 import { ATLAS, CELULA, ESPECIES_T3, T3, cobertura, copaT3, coberto, especieDaCopa, galhoForaDaFolhagem, gerarAtlas, vaosDoRamo } from './t3.mjs';
 
@@ -41,10 +41,7 @@ test('T3: o pacote e o atlas do jogo saem da oficina', () => {
 
 test('T3b: todas as espécies têm copa e atlas; o ramo tem folhas soltas, com vãos, em variantes', () => {
   const pack = JSON.parse(fs.readFileSync(PACK_T3, 'utf8'));
-  // GL3a: as copas de abeto e pinheiro ficam no flora_frias.json (o jogo ainda não as baixa).
-  const frias = JSON.parse(fs.readFileSync(PACK_FRIAS, 'utf8'));
-  const nomes = [...Object.keys(pack.meshes), ...Object.keys(frias.t3)];
-  for (const e of ESPECIES_T3) assert.ok(nomes.some(n => especieDaCopa(n) === e), e);
+  for (const e of ESPECIES_T3) assert.ok(Object.keys(pack.meshes).some(n => especieDaCopa(n) === e), e);
   const atlas = gerarAtlas();
   const celula = cel => { const C = ATLAS.celula, cx = cel % ATLAS.colunas, cy = Math.floor(cel / ATLAS.colunas), out = []; for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) out.push(atlas.rgba[((cy * C + y) * ATLAS.largura + cx * C + x) * 4 + 3]); return out.join(); };
   for (const e of ESPECIES_T3) {

@@ -71,11 +71,26 @@ export const T3 = Object.freeze({
  * sombra, e algumas viradas mostrando o verso mais claro. Várias variantes
  * por espécie (ramo e tufo) para a copa não repetir; o salgueiro ganha
  * células de cortina (raminho pendente com folhas em lança) para as camadas
- * de dentro. Células de 128 px num atlas 8 × 9 (GL3a: a 9ª linha recebe abeto e pinheiro).
+ * de dentro. Células de 128 px num atlas 8 × 8 (as frias do GL3a, num 8 × 2 à parte).
  */
-export const ATLAS = Object.freeze({ celula: 128, colunas: 8, linhas: 9, largura: 1024, altura: 1152, ganho: 1.6, variantesRamo: 3, variantesTufo: 2, variantesCortina: 3 });
-export const ESPECIES_T3 = Object.freeze(['Mata', 'Tilia', 'Betula', 'Arvoreta', 'Salgueiro', 'Carvalho', 'Castanheiro', 'Macieira', 'Cerejeira', 'Pereira', 'Conifera', 'Abeto', 'Pinheiro']);
-const NE = ESPECIES_T3.length;
+const ATLAS_JOGO = Object.freeze({ celula: 128, colunas: 8, linhas: 8, largura: 1024, altura: 1024, ganho: 1.6, variantesRamo: 3, variantesTufo: 2, variantesCortina: 3 });
+const ESPECIES_JOGO = Object.freeze(['Mata', 'Tilia', 'Betula', 'Arvoreta', 'Salgueiro', 'Carvalho', 'Castanheiro', 'Macieira', 'Cerejeira', 'Pereira', 'Conifera']);
+/**
+ * GL3a: as espécies frias (abeto e pinheiro) têm atlas próprio, 1024 × 256 com
+ * o mesmo leiaute de células, que vai com o pacote delas
+ * (`tools/flora/flora_frias.json`): o atlas e o `flora_t3.json` do jogo
+ * ficam como estão até o GL3. `noAtlasFrio(fn)` roda `fn` com ele.
+ */
+export const ATLAS_FRIAS = Object.freeze({ ...ATLAS_JOGO, linhas: 2, altura: 256 });
+export const ESPECIES_FRIAS_T3 = Object.freeze(['Abeto', 'Pinheiro']);
+export let ATLAS = ATLAS_JOGO;
+export let ESPECIES_T3 = ESPECIES_JOGO;
+let NE = ESPECIES_T3.length;
+export function noAtlasFrio(fn) {
+  const antes = [ATLAS, ESPECIES_T3, NE];
+  [ATLAS, ESPECIES_T3, NE] = [ATLAS_FRIAS, ESPECIES_FRIAS_T3, ESPECIES_FRIAS_T3.length];
+  try { return fn(); } finally { [ATLAS, ESPECIES_T3, NE] = antes; }
+}
 /** Índice da célula: ramo (espécie, variante), tufo, sólida (fitas) e cortina do salgueiro. */
 export const CELULA = Object.freeze({
   ramo: (k, v) => k * ATLAS.variantesRamo + (v % ATLAS.variantesRamo),
