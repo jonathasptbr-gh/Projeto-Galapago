@@ -888,7 +888,9 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     // Espuma fina: uma linha nítida na beira e uma marola que vai e volta.
     float linha = 1.0 - smoothstep(0.05, 0.12 + 0.04 * nBeira, dMargem);
     float vaivem = 0.24 + 0.05 * sin(uAguaTempo * 0.9 + nBeira * 5.0);
-    float marolaBeira = exp(-pow((dMargem - vaivem) / 0.035, 2.0)) * 0.3;
+    // B5: q*q, não pow(q, 2.0): pow de base negativa é indefinido no GLSL ES.
+    float marolaQ = (dMargem - vaivem) / 0.035;
+    float marolaBeira = exp(-marolaQ * marolaQ) * 0.3;
     // A8b: o friso claro da beira só onde a correnteza bate (rio rápido, em
     // trechos) ou a água vira branca; no remanso, no lago e na poça sobra
     // um brilho fraco — o friso uniforme é o que dava cara de canal.
@@ -1081,7 +1083,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
 #endif
   normalAgua = normalize(normalAgua);
   float luzSuperficie = clamp(max(uAguaLuz.r, max(uAguaLuz.g, uAguaLuz.b)), 0.0, 1.0);
-  float fresnelAgua = pow(1.0 - max(0.0, dot(normalAgua, vistaAgua)), 3.0);
+  float fresnelAgua = pow(1.0 - clamp(dot(normalAgua, vistaAgua), 0.0, 1.0), 3.0);
   // A espuma é branca e fosca: nem reflexo de céu nem brilho por cima dela.
   float semEspuma = 1.0 - aguaEspumaLinha;
 #ifdef AGUA_CONTORNO
