@@ -10,7 +10,7 @@
 
 /// <reference lib="webworker" />
 
-import { buffersDePreparo, prepararJanela } from './sim/mapa/preparo';
+import { buffersDePreparo, buffersDosChunks, prepararJanela, type DadosJanelaPreparados } from './sim/mapa/preparo';
 import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
 import type { ResumoFlora } from './sim/flora_plano';
 
@@ -38,7 +38,18 @@ export interface PedidoPreparo {
   edicoes?: EdicaoRelevo[];
   /** Perfil de flora (F1 oficial; ausente = flora-base): o mesmo da thread principal. */
   perfilFlora?: 'f1';
+  /** M-L6: calcular também o estático da janela (banhado e água fixa). */
+  estatico?: boolean;
+  /**
+   * M-L6: pedido só dos CHUNKS (os refeitos por uma cratera): a resposta
+   * leva grama, margem, lâmina, flora e os chunks do mapa, sem mapa nem
+   * vegetação da janela.
+   */
+  soChunks?: boolean;
 }
+
+/** Resposta de um pedido `soChunks`. */
+export type DadosChunks = Pick<DadosJanelaPreparados, 'gramaChunks' | 'margens' | 'floras' | 'chunksMapa'>;
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
@@ -47,9 +58,15 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora>) => {
     resumoFlora = ev.data.resumoFlora;
     return;
   }
-  const { id, origemX, origemZ, semente, chunks, edicoes, perfilFlora } = ev.data;
+  const { id, origemX, origemZ, semente, chunks, edicoes, perfilFlora, estatico, soChunks } = ev.data;
   const t0 = performance.now();
-  const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, perfilFlora, resumoFlora);
+  const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, perfilFlora, resumoFlora, { estatico: !!estatico && !soChunks, gramaPorChunk: !!soChunks });
   const ms = performance.now() - t0;
+  if (soChunks) {
+    // Só o que é dos chunks: o mapa e a vegetação ficam (não atravessam).
+    const parte: DadosChunks = { gramaChunks: dados.gramaChunks, margens: dados.margens, floras: dados.floras, chunksMapa: dados.chunksMapa };
+    escopo.postMessage({ id, chunks: parte, ms: Number(ms.toFixed(1)) }, [...new Set(buffersDosChunks(parte))]);
+    return;
+  }
   escopo.postMessage({ id, dados, ms: Number(ms.toFixed(1)) }, buffersDePreparo(dados));
 };

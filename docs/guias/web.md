@@ -176,7 +176,14 @@ que não aparece. Conferido desenhando o mesmo quadro com e sem a mudança
   etapas (relevo, margem, malha, lâmina d'água, flora, plantio e malhas da
   grama, POIs), uma por
   passo de ~5 ms, e a fase `dados` (Mundo, Superfície, água, preparo) também
-  respeita o orçamento do quadro. A paridade é testada: as malhas feitas com os
+  respeita o orçamento do quadro. O que ela tinha de caro — o banhado, o
+  chão médio de cada célula, o rio/lago fixo e os bolsões — vem pronto do
+  Worker ([`estatico_janela.ts`](../../web/src/sim/mapa/estatico_janela.ts),
+  M-L6); com selo novo depois do pedido, a água é refeita no quadro. Medido
+  no Chromium com a CPU 4× mais lenta: fase `dados` de 81–393 ms para
+  29–48 ms, maior quadro do preparo de ~330 ms para ≤ 40 ms. Os chunks
+  refeitos pela cratera também vêm do Worker ([mundo](mundo.md)): maior
+  quadro depois do tiro de 200–520 ms para 17–33 ms. A paridade é testada: as malhas feitas com os
   dados do Worker são iguais às feitas na thread principal (a lâmina, também
   à função antiga; as instâncias da flora, também ao `Matrix4.compose`). Medir com `?debug=1` e os registros `GALAPAGO_TAREFA`.
 - **Boot** (M-L3): o mesmo preparo, dos 25 chunks, num Worker

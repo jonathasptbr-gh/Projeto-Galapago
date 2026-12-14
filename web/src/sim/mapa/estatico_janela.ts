@@ -1,0 +1,164 @@
+/**
+ * O ESTÁTICO DA JANELA (M-L6, 2026-12-14) — a parte cara e pura da fase
+ * `dados` do streaming, calculada no Worker junto com o resto do preparo.
+ *
+ * A thread principal montava a `Superficie` e a `Agua` da janela nova inteira
+ * numa etapa só de quadro: o banhado (`hidroDoRelevo` a cada 2 células), o chão
+ * médio de cada célula, o rio/lago fixo de cada célula d'água (`aguaFixaEm`)
+ * e os bolsões. Com a memória da hidrografia fria na thread principal, a etapa
+ * passava de 250 ms com a CPU 4× mais lenta. Aqui ficam os MESMOS números,
+ * nas mesmas contas; a thread principal só os repassa às mesmas chamadas, na
+ * mesma ordem (`aplicarAguaEstatica`), então a água e a superfície saem
+ * idênticas.
+ *
+ * O chão depende dos selos de cratera/aterro: o estático guarda quantos selos
+ * o campo tinha. Se a janela ganhou selo depois do pedido, a água é refeita na
+ * thread principal (a regra da margem do chunk).
+ */
+
+import { Agua } from '../agua';
+import { velocidadeCorrenteza } from '../agua_fluidez';
+import { bolsoesDaJanela } from '../chuva_agua';
+import type { Vec2i } from '../vec';
+import { alturaChao, chaoMedioDaCelula } from './altura_jogo';
+import type { CampoEditavel } from './edicao_relevo';
+import type { MapaGerado } from './janela';
+import { aguaFixaEm, hidroDoRelevo } from './relevo';
+import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
+
+/** Altura de um nível do mapa (o `PISO_NIVEL_1` da cena). */
+const UNIDADE_POR_NIVEL = NIVEL_CHAO * ALTURA_NIVEL;
+/** Parâmetros de cada célula de rio/lago em `rioPar`. */
+const RIO_PAR = 5;
+
+export interface AguaEstatica {
+  /** O chão de cada célula (`definirChao`), linha a linha. */
+  chao: Float64Array;
+  /** Índices das células fixas (`~`), em ordem. */
+  rioIdx: Int32Array;
+  /** Por célula fixa: profundidade, direção x e z, velocidade e `enche` (0/1). */
+  rioPar: Float64Array;
+  /** Capacidade dos bolsões (`bolsoesDaJanela`) depois do chão e dos rios. */
+  bolsao: Float32Array;
+  /** Quantos selos o campo tinha quando o chão foi medido. */
+  selos: number;
+}
+
+export interface EstaticoJanela {
+  agua: AguaEstatica;
+  /** O banhado da superfície (`banhadoDaJanela`); ausente sem relevo. */
+  banhado?: Float32Array;
+}
+
+/** Selos já aplicados ao campo de relevo da janela. */
+export function selosDoCampo(mapa: MapaGerado): number {
+  return (mapa.relevo as CampoEditavel | undefined)?.edicoes ?? 0;
+}
+
+/**
+ * R4: banhado (0..1) por célula da janela: o chão da superfície fica úmido o
+ * tempo todo ali e a lama atrasa a marcha. Medido a cada 2 células e
+ * interpolado (o banhado muda em metros, não em palmos; 1/4 do custo, que é
+ * pago a cada troca de janela). Recortes sem relevo (mapas antigos) não têm.
+ */
+export function banhadoDaJanela(mapa: MapaGerado): Float32Array | undefined {
+  if (!mapa.relevo) return undefined;
+  const L = mapa.largura, A = mapa.altura;
+  const gl = Math.floor((L - 1) / 2) + 2, ga = Math.floor((A - 1) / 2) + 2;
+  const grossa = new Float32Array(gl * ga);
+  for (let j = 0; j < ga; j++) {
+    for (let i = 0; i < gl; i++) {
+      grossa[j * gl + i] = hidroDoRelevo(mapa.origem[0] + i * 2 + 0.5, mapa.origem[1] + j * 2 + 0.5, mapa.semente).banhado;
+    }
+  }
+  const out = new Float32Array(L * A);
+  for (let z = 0; z < A; z++) {
+    const j = z >> 1, tz = (z & 1) * 0.5;
+    for (let x = 0; x < L; x++) {
+      const i = x >> 1, tx = (x & 1) * 0.5;
+      const a = grossa[j * gl + i], b = grossa[j * gl + i + 1];
+      const c = grossa[(j + 1) * gl + i], d = grossa[(j + 1) * gl + i + 1];
+      out[z * L + x] = (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
+    }
+  }
+  return out;
+}
+
+/**
+ * O chão e os rios/lagos fixos da janela (as contas de `campoAguaDaJanela`),
+ * mais os bolsões, que só dependem deles.
+ */
+export function aguaEstaticaDaJanela(mapa: MapaGerado, cfg: unknown = {}): AguaEstatica {
+  const n = mapa.largura * mapa.altura;
+  const chao = new Float64Array(n);
+  const idx: number[] = [];
+  const par: number[] = [];
+  const relevo = mapa.relevo;
+  for (let z = 0; z < mapa.altura; z++) {
+    for (let x = 0; x < mapa.largura; x++) {
+      const nivel = mapa.alturas?.[z]?.[x] ?? 0;
+      // O chão real sustenta o fluxo da grade, lago e rio com níveis próprios.
+      const c = relevo
+        ? chaoMedioDaCelula(relevo, mapa.origem[0] + x, mapa.origem[1] + z)
+        : nivel <= 0 ? alturaChao(undefined, mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente) : nivel * UNIDADE_POR_NIVEL;
+      chao[z * mapa.largura + x] = c;
+      if (mapa.celulas[z]?.[x] === '~') {
+        const interior = aguaFixaEm(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente);
+        const nivelFixo = interior?.nivel ?? c;
+        const dir = interior?.direcao ?? { x: 0, y: 1 };
+        idx.push(z * mapa.largura + x);
+        // A5: a velocidade sai do declive do nível (Manning), a mesma da malha.
+        // A7e: rio e lago interiores sobem na cheia; o mar não.
+        par.push(Math.max(0, nivelFixo - c), dir.x, dir.y, interior ? velocidadeCorrenteza(interior.declive, interior.tipo) : 0, interior ? 1 : 0);
+      }
+    }
+  }
+  const est: AguaEstatica = {
+    chao,
+    rioIdx: Int32Array.from(idx),
+    rioPar: Float64Array.from(par),
+    bolsao: new Float32Array(0),
+    selos: selosDoCampo(mapa),
+  };
+  // A7d: os bolsões leem o chão e os rios: numa água só com o estático.
+  const agua = new Agua(mapa.largura, mapa.altura, cfg);
+  aplicarAguaEstatica(agua, est);
+  est.bolsao = bolsoesDaJanela(agua, { x: mapa.origem[0], y: mapa.origem[1] }, mapa.semente);
+  return est;
+}
+
+/**
+ * Repassa o estático à água, nas mesmas chamadas e na mesma ordem de antes
+ * (célula a célula: chão, e o rio logo depois do chão da célula). Com os
+ * bolsões já calculados, só os atribui.
+ */
+export function aplicarAguaEstatica(agua: Agua, est: AguaEstatica): void {
+  const L = agua.largura;
+  let k = 0;
+  const c: Vec2i = { x: 0, y: 0 };
+  for (let i = 0; i < est.chao.length; i++) {
+    c.x = i % L;
+    c.y = (i - c.x) / L;
+    agua.definirChao(c, est.chao[i]);
+    if (k < est.rioIdx.length && est.rioIdx[k] === i) {
+      const p = k * RIO_PAR;
+      agua.rio(c, est.rioPar[p], { x: est.rioPar[p + 1], y: est.rioPar[p + 2] }, est.rioPar[p + 3], est.rioPar[p + 4] === 1);
+      k++;
+    }
+  }
+  if (est.bolsao.length) agua.bolsao = est.bolsao;
+}
+
+/** O estático inteiro da janela (água e banhado), para o Worker. */
+export function estaticoDaJanela(mapa: MapaGerado, cfgAgua: unknown = {}): EstaticoJanela {
+  const banhado = banhadoDaJanela(mapa);
+  return { agua: aguaEstaticaDaJanela(mapa, cfgAgua), ...(banhado ? { banhado } : {}) };
+}
+
+/** Buffers do estático (transferíveis). */
+export function buffersDoEstatico(e: EstaticoJanela): ArrayBuffer[] {
+  const a = e.agua;
+  const out = [a.chao.buffer, a.rioIdx.buffer, a.rioPar.buffer, a.bolsao.buffer] as ArrayBuffer[];
+  if (e.banhado) out.push(e.banhado.buffer as ArrayBuffer);
+  return out;
+}

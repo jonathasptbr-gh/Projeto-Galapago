@@ -37,8 +37,9 @@ import type { Mundo } from './sim/mundo';
 import type { Superficie } from './sim/superficie';
 import type { Vec2 } from './sim/vec';
 import type { DadosConteudo, MedicaoJanela } from './mundo_chunks';
-import type { PedidoPreparo } from './prefetch_worker';
+import type { DadosChunks, PedidoPreparo } from './prefetch_worker';
 import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
+import type { EstaticoJanela } from './sim/mapa/estatico_janela';
 
 /** Px de mundo por célula (o mesmo 32 do `main` e do gerenciador). */
 export const PX_CELULA = 32;
@@ -124,7 +125,10 @@ export type GerenteStreaming = Pick<
 /** Resposta do `prefetch_worker`. */
 export interface RespostaPreparo {
   id: number;
+  /** Ausente na resposta de um pedido só de chunks (`chunks`). */
   dados: DadosJanelaPreparados;
+  /** M-L6: resposta de `pedirChunks` (os chunks refeitos por uma cratera). */
+  chunks?: DadosChunks;
   ms: number;
   /**
    * ms da thread principal para desserializar a mensagem (a parte que não é
@@ -149,8 +153,9 @@ export interface PortaPreparo {
 export interface ConstrutoresJanela {
   vegetacao(mapa: MapaGerado): VegetacaoMapa;
   mundo(mapa: MapaGerado, vegetacao: VegetacaoMapa): Mundo;
-  superficie(mapa: MapaGerado, vegetacao: VegetacaoMapa): Superficie;
-  agua(mapa: MapaGerado): Agua;
+  /** M-L6: `estatico` é o banhado e a água fixa que o Worker já calculou. */
+  superficie(mapa: MapaGerado, vegetacao: VegetacaoMapa, estatico?: EstaticoJanela): Superficie;
+  agua(mapa: MapaGerado, estatico?: EstaticoJanela): Agua;
 }
 
 /** A janela nova que o `main` passa a usar (atribuída nesta ordem). */
@@ -322,6 +327,9 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
   private _emVoo = 0;
   /** B21: um vigia estourou com pedido em voo: não enfileira outro até ele voltar. */
   private _vigiaEstourou = false;
+  /** M-L6: pedidos só de chunks em voo (id negativo → quem recebe). */
+  private readonly pedidosChunks = new Map<number, (dados: DadosChunks | null) => void>();
+  private pedidosChunksId = 0;
 
   /** Margem do shift em células (o jogo usa `MARGEM_SHIFT`). */
   private readonly margem: number;
@@ -396,6 +404,15 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
     this._emVoo = Math.max(0, this._emVoo - 1);
     if (this._emVoo === 0) this._vigiaEstourou = false;
     const prefetch = this._prefetch;
+    const chunks = this.pedidosChunks.get(resposta.id);
+    if (chunks) {
+      // M-L6: pedido só de chunks (cratera): vai a quem pediu; o registro da
+      // janela que esperava o Worker ficar livre segue agora.
+      this.pedidosChunks.delete(resposta.id);
+      chunks(resposta.chunks ?? null);
+      if (prefetch && !prefetch.enviado && !this._vigiaEstourou) this.enviarPedido(prefetch);
+      return;
+    }
     if (!prefetch || prefetch.fase !== 'pedido') return;
     // B21: a resposta atrasada (vigia estourado) da MESMA origem serve; antes
     // era jogada fora pelo id e o aparelho lento nunca recebia um preparo.
@@ -429,6 +446,8 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
     this._emVoo++;
     this.porta.enviar({
       ...(perfilFlora ? { perfilFlora } : {}),
+      // M-L6: o banhado e a água fixa vêm prontos para a fase `dados`.
+      estatico: true,
       id: prefetch.id,
       origemX: ox,
       origemZ: oz,
@@ -438,10 +457,46 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
     });
   }
 
+  /**
+   * M-L6: pede ao Worker os dados de alguns chunks (grama, relevo, margem,
+   * lâmina e flora) da janela de canto `origem`, com os selos dados. A
+   * resposta vai a `responder` (com `null` se o Worker falhar). Sem Worker,
+   * devolve `false` e não chama nada: quem pediu calcula na thread principal.
+   */
+  pedirChunks(
+    origem: [number, number],
+    chunks: ReadonlyArray<readonly [number, number]>,
+    edicoes: readonly EdicaoRelevo[],
+    responder: (dados: DadosChunks | null) => void
+  ): boolean {
+    if (!this.porta || this._workerFalhou) return false;
+    // Ids negativos: não se confundem com os da janela (o vigia e o B21 contam
+    // só o que está em voo).
+    const id = -++this.pedidosChunksId;
+    this.pedidosChunks.set(id, responder);
+    const perfilFlora = this.deps.perfilFlora?.();
+    this._emVoo++;
+    this.porta.enviar({
+      ...(perfilFlora ? { perfilFlora } : {}),
+      id,
+      origemX: origem[0],
+      origemZ: origem[1],
+      semente: this.deps.gerente.semente,
+      chunks: chunks.map(([cx, cz]) => [cx, cz] as [number, number]),
+      ...(edicoes.length ? { edicoes: edicoes.map((e) => ({ ...e })) } : {}),
+      soChunks: true,
+    });
+    return true;
+  }
+
   private falhaDoWorker(mensagem: string): void {
     this._workerFalhou = true;
     this.porta?.encerrar();
     this.porta = null;
+    // Os pedidos de chunks em voo não voltam: quem pediu calcula sozinho.
+    const pendentes = [...this.pedidosChunks.values()];
+    this.pedidosChunks.clear();
+    for (const responder of pendentes) responder(null);
     this.deps.log.aviso('GALAPAGO_PREFETCH_ERRO', mensagem);
   }
 
@@ -620,9 +675,9 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
         if (!prefetch.mundo) {
           prefetch.mundo = construir.mundo(dados.mapa, dados.vegetacao);
         } else if (!prefetch.superficie) {
-          prefetch.superficie = construir.superficie(dados.mapa, dados.vegetacao);
+          prefetch.superficie = construir.superficie(dados.mapa, dados.vegetacao, dados.estatico);
         } else if (!prefetch.agua) {
-          prefetch.agua = construir.agua(dados.mapa);
+          prefetch.agua = construir.agua(dados.mapa, dados.estatico);
         } else {
           prefetch.conteudo = cena.preparar(dados.mapa, prefetch.mundo, {
             vegetacao: dados.vegetacao,

@@ -1219,8 +1219,9 @@ function criarCoordenador(
         removerArvoresDasCrateras(vegetacao, crateras(edicoesRelevo));
         return mundoDaJanela(mapa, TERRENOS, vegetacao);
       },
-      superficie: (mapa, vegetacao) => superficieDaJanela(mapa, vegetacao),
-      agua: (mapa) => campoAguaDaJanela(mapa, aguaJson),
+      // M-L6: com o banhado e a água fixa do Worker, só repassa.
+      superficie: (mapa, vegetacao, estatico) => superficieDaJanela(mapa, vegetacao, estatico),
+      agua: (mapa, estatico) => campoAguaDaJanela(mapa, aguaJson, estatico),
     },
     // O corpo nunca é trocado depois do boot; o rebase mexe na posição dele.
     corpo: () => c.pos,
@@ -2330,6 +2331,9 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   console.log('GALAPAGO_BOOT', etapasBoot);
   cenaJanela = world as CenaJanela;
   coordenador = criarCoordenador(gerente, cenaJanela, corpo);
+  // M-L6: os chunks refeitos por uma cratera também são preparados no Worker.
+  const coord = coordenador;
+  cenaJanela.ligarPreparoDeChunks((origem, chunks, edicoes, responder) => coord.pedirChunks(origem, chunks, edicoes, responder));
   fogoView = criarFogoView(scene);
   atualizarUrl();
   iniciarSistemas(copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));

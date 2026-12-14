@@ -37,6 +37,7 @@ import {
 } from './margem_chunk';
 import { aplicarEdicoes, crateras, removerArvoresDasCrateras, type EdicaoRelevo } from './edicao_relevo';
 import { gerarVegetacao, type VegetacaoMapa } from './vegetacao';
+import { buffersDoEstatico, estaticoDaJanela, type EstaticoJanela } from './estatico_janela';
 import { alturaChao } from './altura_jogo';
 import { aguaFixaEm } from './relevo';
 import { obstaculosNaAgua, type ObstaculoAgua } from '../agua_fluidez';
@@ -95,6 +96,8 @@ export interface TempoPreparo {
   relevoMs?: number;
   /** Plano da flora dos chunks pedidos (com o resumo do asset). */
   floraMs?: number;
+  /** M-L6: banhado e água fixa da janela (o estático da fase `dados`). */
+  estaticoMs?: number;
 }
 
 /**
@@ -145,7 +148,24 @@ export interface DadosJanelaPreparados {
    * mesma ordem. Ausente (sem o resumo do asset): a cena planeja no quadro.
    */
   floras?: FloraChunk[];
+  /**
+   * M-L6: o banhado e a água fixa da janela (chão, rios, bolsões), pedidos
+   * pelo streaming: a fase `dados` da thread principal só os repassa.
+   */
+  estatico?: EstaticoJanela;
   ms: TempoPreparo;
+}
+
+/** Opções do preparo além dos chunks. */
+export interface OpcoesPreparo {
+  /** M-L6: calcular também o estático da janela (`estaticoDaJanela`). */
+  estatico?: boolean;
+  /**
+   * M-L6: a grama de cada chunk numa região só dele (a dos chunks refeitos
+   * pela cratera na thread principal). Os cartões de chunks plantados juntos
+   * numa região não saem iguais aos de cada um sozinho.
+   */
+  gramaPorChunk?: boolean;
 }
 
 /** Os 25 chunks da janela de canto `(origemX, origemZ)`, em ordem z, x. */
@@ -171,7 +191,8 @@ export function prepararJanela(
   edicoes: readonly EdicaoRelevo[] = [],
   perfilFlora?: 'f1',
   /** Nomes e triângulos das malhas da flora (o asset fica na thread principal). */
-  resumoFlora?: ResumoFlora
+  resumoFlora?: ResumoFlora,
+  opcoes: OpcoesPreparo = {}
 ): DadosJanelaPreparados {
   const t0 = performance.now();
   const memo: MemoChunks = new Map();
@@ -191,7 +212,9 @@ export function prepararJanela(
   // síncrono (`gerarVegetacaoDaJanela`); sem isto ela voltava na `Mundo`.
   removerArvoresDasCrateras(vegetacao, crateras(edicoes));
   const tVegetacao = performance.now();
-  const gramaChunks = gramaDosChunks(chunks, semente, memo, mapa.relevo);
+  const gramaChunks = opcoes.gramaPorChunk
+    ? chunks.map((c) => gramaDosChunks([c], semente, memo, mapa.relevo)[0])
+    : gramaDosChunks(chunks, semente, memo, mapa.relevo);
   const tGrama = performance.now();
   // Relevo e margem d'água de cada chunk pedido: a mesma chamada da cena
   // (`relevoDoChunkNaJanela`, com o mapa já editado), então a margem bate com a
@@ -226,6 +249,9 @@ export function prepararJanela(
     };
   });
   const tRelevo = performance.now();
+  // M-L6: o estático da fase `dados` (no campo já com os selos do pedido).
+  const estatico = opcoes.estatico ? estaticoDaJanela(mapa) : undefined;
+  const tEstatico = performance.now();
   return {
     mapa,
     vegetacao,
@@ -233,6 +259,7 @@ export function prepararJanela(
     chunksMapa: [...memo.values()],
     margens,
     ...(resumoFlora ? { floras } : {}),
+    ...(estatico ? { estatico } : {}),
     ms: {
       mapaMs: Number((tMapa - t0).toFixed(1)),
       vegetacaoMs: Number((tVegetacao - tMapa).toFixed(1)),
@@ -241,6 +268,7 @@ export function prepararJanela(
       chunks: gramaChunks.length,
       relevoMs: Number((tRelevo - tGrama - floraMs).toFixed(1)),
       floraMs: Number(floraMs.toFixed(1)),
+      ...(estatico ? { estaticoMs: Number((tEstatico - tRelevo).toFixed(1)) } : {}),
     },
   };
 }
@@ -249,6 +277,15 @@ export function prepararJanela(
 export function buffersDePreparo(dados: DadosJanelaPreparados): ArrayBuffer[] {
   const out: ArrayBuffer[] = [dados.mapa.pesos.buffer as ArrayBuffer];
   if (dados.mapa.relevo) out.push(dados.mapa.relevo.base.buffer as ArrayBuffer);
+  if (dados.estatico) out.push(...buffersDoEstatico(dados.estatico));
+  out.push(...buffersDosChunks(dados));
+  // Um buffer só pode aparecer uma vez na lista de transferência.
+  return [...new Set(out)];
+}
+
+/** Os buffers do que é por chunk (grama, margem, lâmina, flora, mapa do chunk). */
+export function buffersDosChunks(dados: Pick<DadosJanelaPreparados, 'gramaChunks' | 'margens' | 'floras' | 'chunksMapa'>): ArrayBuffer[] {
+  const out: ArrayBuffer[] = [];
   for (const g of dados.gramaChunks) out.push(...buffersDoLote(g.lote));
   for (const m of dados.margens ?? []) {
     if (m.margem) out.push(m.margem.buffer as ArrayBuffer);

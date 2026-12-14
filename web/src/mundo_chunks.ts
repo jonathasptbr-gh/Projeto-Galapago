@@ -70,8 +70,14 @@ import {
   type SistemaFlora,
 } from './flora_detalhada';
 import { Agua } from './sim/agua';
-import { bolsoesDaJanela } from './sim/chuva_agua';
-import { obstaculosNaAgua, velocidadeCorrenteza, type ObstaculoAgua } from './sim/agua_fluidez';
+import {
+  aguaEstaticaDaJanela,
+  aplicarAguaEstatica,
+  banhadoDaJanela,
+  selosDoCampo,
+  type EstaticoJanela,
+} from './sim/mapa/estatico_janela';
+import { obstaculosNaAgua, type ObstaculoAgua } from './sim/agua_fluidez';
 import { Superficie, type CopaCenario } from './sim/superficie';
 import {
   ALTURA_JANELA,
@@ -92,6 +98,7 @@ import {
 import { gramaDosChunks, type GramaChunk } from './sim/mapa/grama_chunk';
 import { type MemoChunks } from './sim/mapa/regiao';
 import type { ChunkMapa } from './sim/mapa/chunk';
+import type { DadosChunks } from './prefetch_worker';
 import { pesoSoltoDoChunk, relevoDoChunkNaJanela } from './sim/mapa/margem_chunk';
 import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
 import {
@@ -104,7 +111,7 @@ import {
   type CampoEditavel,
   type EdicaoRelevo,
 } from './sim/mapa/edicao_relevo';
-import { aguaFixaEm, hidroDoRelevo } from './sim/mapa/relevo';
+import { aguaFixaEm } from './sim/mapa/relevo';
 import {
   Y_MAR_JOGO,
   alturaChao,
@@ -463,7 +470,7 @@ export function celulaInicial(mapa: MapaGerado, mundo: Mundo, semente: number): 
 }
 
 /** Superfície do chão da janela (splat de neve/umidade/pegada e copas). */
-export function superficieDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa): Superficie {
+export function superficieDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa, estatico?: EstaticoJanela): Superficie {
   const cfg = {
     ...(superficieJson as unknown as Record<string, unknown>),
     origem: { x0: mapa.origem[0], z0: mapa.origem[1] },
@@ -473,38 +480,13 @@ export function superficieDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa): 
     altura: mapa.altura,
     celulas: mapa.celulas,
     copas: copasDaVegetacao(vegetacao),
-    banhado: banhadoDaJanela(mapa),
+    // M-L6: o banhado do Worker (não depende dos selos), ou a conta aqui.
+    banhado: estatico ? estatico.banhado : banhadoDaJanela(mapa),
   });
 }
 
-/**
- * R4: banhado (0..1) por célula da janela: o chão da superfície fica úmido o
- * tempo todo ali e a lama atrasa a marcha. Medido a cada 2 células e
- * interpolado (o banhado muda em metros, não em palmos; 1/4 do custo, que é
- * pago a cada troca de janela). Recortes sem relevo (mapas antigos) não têm.
- */
-export function banhadoDaJanela(mapa: MapaGerado): Float32Array | undefined {
-  if (!mapa.relevo) return undefined;
-  const L = mapa.largura, A = mapa.altura;
-  const gl = Math.floor((L - 1) / 2) + 2, ga = Math.floor((A - 1) / 2) + 2;
-  const grossa = new Float32Array(gl * ga);
-  for (let j = 0; j < ga; j++) {
-    for (let i = 0; i < gl; i++) {
-      grossa[j * gl + i] = hidroDoRelevo(mapa.origem[0] + i * 2 + 0.5, mapa.origem[1] + j * 2 + 0.5, mapa.semente).banhado;
-    }
-  }
-  const out = new Float32Array(L * A);
-  for (let z = 0; z < A; z++) {
-    const j = z >> 1, tz = (z & 1) * 0.5;
-    for (let x = 0; x < L; x++) {
-      const i = x >> 1, tx = (x & 1) * 0.5;
-      const a = grossa[j * gl + i], b = grossa[j * gl + i + 1];
-      const c = grossa[(j + 1) * gl + i], d = grossa[(j + 1) * gl + i + 1];
-      out[z * L + x] = (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
-    }
-  }
-  return out;
-}
+/** R4: a regra mora na simulação (M-L6: o Worker calcula o mesmo). */
+export { banhadoDaJanela };
 
 /**
  * Campo de água da janela (rio, lago, chuva e emissão do corpo).
@@ -513,33 +495,16 @@ export function banhadoDaJanela(mapa: MapaGerado): Float32Array | undefined {
  * como fronteira. O campo guarda níveis e vazão da simulação, e as duas malhas
  * compartilham a mesma faixa visual sem alterar a hidráulica.
  */
-export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}): Agua {
+export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}, estatico?: EstaticoJanela): Agua {
   const agua = new Agua(mapa.largura, mapa.altura, cfg);
-  const relevo = mapa.relevo;
-  for (let z = 0; z < mapa.altura; z++) {
-    for (let x = 0; x < mapa.largura; x++) {
-      const c: Vec2i = { x, y: z };
-      const nivel = mapa.alturas?.[z]?.[x] ?? 0;
-      // O chão real sustenta o fluxo da grade, lago e rio com níveis próprios.
-      const chao = relevo
-        ? chaoMedioDaCelula(relevo, mapa.origem[0] + x, mapa.origem[1] + z)
-        : nivel <= 0 ? alturaChao(undefined, mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente) : nivel * UNIDADE_POR_NIVEL;
-      agua.definirChao(c, chao);
-      if (mapa.celulas[z]?.[x] === '~') {
-        const interior = aguaFixaEm(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente);
-        const nivelFixo = interior?.nivel ?? chao;
-        // A5: a velocidade sai do declive do nível (Manning), a mesma da malha.
-        agua.rio(c, Math.max(0, nivelFixo - chao), interior?.direcao ?? { x: 0, y: 1 },
-          interior ? velocidadeCorrenteza(interior.declive, interior.tipo) : 0,
-          // A7e: rio e lago interiores sobem na cheia; o mar não.
-          !!interior);
-      }
-    }
-  }
-  // A7d: poças rasas isoladas nas microdepressões (ruído do mundo, sem rio).
-  bolsoesDaJanela(agua, { x: mapa.origem[0], y: mapa.origem[1] }, mapa.semente);
+  // Chão médio, rio/lago fixo (A5: velocidade de Manning; A7e: interiores
+  // sobem na cheia) e bolsões da A7d: as contas moram em
+  // `sim/mapa/estatico_janela`. M-L6: o Worker já as fez; vale se o campo tem
+  // os mesmos selos de quando ele mediu o chão, senão refaz aqui.
+  const est = estatico && estatico.agua.selos === selosDoCampo(mapa) ? estatico.agua : aguaEstaticaDaJanela(mapa, cfg);
+  aplicarAguaEstatica(agua, est);
   // Rio interativo: o trecho em volta de cada selo é água comum da grade.
-  soltarTrechos(agua, mapa,(relevo as CampoEditavel | undefined)?.selos ?? []);
+  soltarTrechos(agua, mapa, (mapa.relevo as CampoEditavel | undefined)?.selos ?? []);
   return agua;
 }
 
@@ -680,6 +645,35 @@ export interface ChunkCena {
   passoJob(): boolean;
   /** Etapas do descarte, independentes e idempotentes (como as da janela). */
   passosDescarte(): Array<() => void>;
+  /**
+   * M-L6: dados do Worker que chegaram depois da criação (chunk refeito por
+   * uma cratera). Só valem antes do primeiro job; `baseSelos` é quantos selos
+   * o Worker viu.
+   */
+  receberDados(d: DadosDoChunk): boolean;
+}
+
+/**
+ * M-L6: pede ao Worker os dados de chunks (grama, relevo, margem, lâmina,
+ * flora) da janela de canto `origem`, com os selos dados; `false` se não há
+ * Worker. `responder(null)`: ele falhou.
+ */
+export type PreparoDeChunks = (
+  origem: [number, number],
+  chunks: Array<[number, number]>,
+  edicoes: readonly EdicaoRelevo[],
+  responder: (dados: DadosChunks | null) => void
+) => boolean;
+
+/** M-L6: quanto o chunk refeito espera o Worker antes de montar na thread principal. */
+export const ESPERA_REFEITO_MS = 8000;
+
+/** M-L6: o que o Worker prepara de um chunk refeito. */
+export interface DadosDoChunk {
+  lote: LoteGrama | null;
+  agua?: MargemChunk;
+  flora?: FloraChunk;
+  baseSelos: number;
 }
 
 /**
@@ -796,6 +790,8 @@ export interface ChunkRefeito<C = ChunkCena> {
   readonly lote: number;
   /** O novo terminou de montar (espera os outros do lote). */
   pronto?: boolean;
+  /** M-L6: os dados do Worker ainda não chegaram: o novo não monta. */
+  espera?: () => boolean;
 }
 
 /** O que uma passada da fila de chunks refeitos fez. */
@@ -853,7 +849,7 @@ export function executarRefeitos<C>(
       }
       i = -1;
     }
-    const r = fila.find((x) => !x.pronto);
+    const r = fila.find((x) => !x.pronto && !x.espera?.());
     if (!r) break;
     if (feito.jobs > 0 && agora() - t0 >= orcamentoMs) break;
     feito.jobs++;
@@ -915,6 +911,11 @@ export interface CenaJanela extends World {
    * na cena os que ficaram prontos. Devolve quantos trocou.
    */
   processarRefeitos(orcamentoMs?: number): number;
+  /**
+   * M-L6: liga o pedido dos chunks refeitos ao Worker (o coordenador do
+   * streaming). Sem isto, a cena calcula tudo na thread principal.
+   */
+  ligarPreparoDeChunks(pedir: PreparoDeChunks | null): void;
   /** Chunks refeitos ainda montando (a cena mostra o velho). */
   readonly refeitosPendentes: number;
   /** O chunk `(cx, cz)` está na fila de refeitos? */
@@ -1175,6 +1176,8 @@ export async function construirCenaJanela(
   const filaRefeitos: ChunkRefeito[] = [];
   /** Cada chamada de `refazerChunks` (um tiro) é um lote: os chunks dele trocam juntos. */
   let loteRefeitos = 0;
+  /** M-L6: quem pede ao Worker os dados dos chunks refeitos. */
+  let preparoDeChunks: PreparoDeChunks | null = null;
 
   // --- CACHE DE CHUNKS (etapa 2, 2026-12-03) --------------------------------
   //
@@ -1219,7 +1222,12 @@ export async function construirCenaJanela(
     /** Água (margem + lâmina) calculada pelo Worker (`undefined`: não veio, calcula aqui). */
     aguaDada?: MargemChunk,
     /** Flora (plano em buffers + anéis na água) feita pelo Worker. */
-    floraDada?: FloraChunk
+    floraDada?: FloraChunk,
+    /**
+     * Quantos selos os dados do Worker viram. Ausente: os do mapa da janela
+     * (`edicoesGrama`, o pedido da janela inteira).
+     */
+    baseSelos?: number
   ): ChunkCena => {
     const x0 = cx * TAMANHO_CHUNK;
     const z0 = cz * TAMANHO_CHUNK;
@@ -1287,7 +1295,7 @@ export async function construirCenaJanela(
         const t = performance.now();
         // A margem do Worker vale se o relevo é o mesmo que ele viu: o campo da
         // janela não ganhou selo depois do pedido (nem a lista de selos).
-        const n = mapaJanela.edicoesGrama ?? 0;
+        const n = baseSelos ?? mapaJanela.edicoesGrama ?? 0;
         const campoEdicoes = (mapaJanela.relevo as CampoEditavel | undefined)?.edicoes ?? 0;
         aguaDoWorker = aguaDada !== undefined && campoEdicoes === n && selosDoRelevo.length === n;
         if (aguaDada && aguaDoWorker) {
@@ -1342,7 +1350,7 @@ export async function construirCenaJanela(
         const selos = edicoesRelevo();
         // O plano do Worker vale com a regra da água (etapa 1b) e se nenhum
         // selo chegou desde então; senão planeja aqui (caminho de reserva).
-        const n = mapaJanela.edicoesGrama ?? 0;
+        const n = baseSelos ?? mapaJanela.edicoesGrama ?? 0;
         if (floraDada && aguaDoWorker && selos.length === n) {
           flora = sistemaFlora.montarPreparada(floraDada.flora);
           obstaculos = floraDada.obstaculos;
@@ -1366,7 +1374,7 @@ export async function construirCenaJanela(
         const t = performance.now();
         // T6: lote semeado antes de um selo que alcança este chunk plantaria a
         // grama no chão velho (flutuando sobre a cratera, enterrada no aterro).
-        if (lote && edicoesTocamChunk(edicoesRelevo(), mapaJanela.edicoesGrama ?? 0, cx, cz)) lote = null;
+        if (lote && edicoesTocamChunk(edicoesRelevo(), baseSelos ?? mapaJanela.edicoesGrama ?? 0, cx, cz)) lote = null;
         if (!lote) lote = gramaDosChunks([[cx, cz]], mapaJanela.semente, memo, mapaJanela.relevo)[0].lote;
         medicao.gramaMs += performance.now() - t;
       },
@@ -1428,6 +1436,14 @@ export async function construirCenaJanela(
         // feita uma vez e o three deixa de recompor centenas delas por quadro.
         congelarMatrizes(grupoChunk);
         return feitos >= jobs.length;
+      },
+      receberDados(d: DadosDoChunk): boolean {
+        if (feitos > 0) return false;
+        lote = d.lote;
+        aguaDada = d.agua;
+        floraDada = d.flora;
+        baseSelos = d.baseSelos;
+        return true;
       },
       passosDescarte(): Array<() => void> {
         return [
@@ -1827,6 +1843,7 @@ export async function construirCenaJanela(
     let refeitos = 0;
     const lote = ++loteRefeitos;
     const memoPorMapa = new Map<MapaGerado, MemoChunks>();
+    const porMapa = new Map<MapaGerado, Array<{ cx: number; cz: number; entrada: ChunkRefeito; memo: MemoChunks }>>();
     const cobre = (m: MapaGerado, x0: number, z0: number): boolean => {
       const f = m.relevo;
       return !!f &&
@@ -1862,8 +1879,41 @@ export async function construirCenaJanela(
       let memo = memoPorMapa.get(fonte.mapa);
       if (!memo) memoPorMapa.set(fonte.mapa, (memo = new Map()));
       const novo = criarChunk(cx, cz, fonte.mapa, fonte.vegetacao, null, memo);
-      filaRefeitos.push({ chave, velho, novo, lote });
+      const entrada: ChunkRefeito = { chave, velho, novo, lote };
+      filaRefeitos.push(entrada);
       refeitos++;
+      if (preparoDeChunks) {
+        let grupo = porMapa.get(fonte.mapa);
+        if (!grupo) porMapa.set(fonte.mapa, (grupo = []));
+        grupo.push({ cx, cz, entrada, memo });
+      }
+    }
+    // M-L6: grama, relevo, margem, lâmina e flora dos chunks refeitos vêm do
+    // Worker; enquanto não chegam, o chunk espera na fila (a nuvem cobre).
+    // Sem Worker, ou se ele falhar ou demorar, monta aqui, como antes.
+    const pedir = preparoDeChunks;
+    if (pedir) {
+      const selos = edicoesRelevo().map((e) => ({ ...e }));
+      for (const [mapaFonte, grupo] of porMapa) {
+        const desde = performance.now();
+        const aguardando = new Set(grupo.map((g) => g.entrada));
+        for (const g of grupo) g.entrada.espera = () => aguardando.has(g.entrada) && performance.now() - desde < ESPERA_REFEITO_MS;
+        const ok = pedir([mapaFonte.origem[0], mapaFonte.origem[1]], grupo.map((g) => [g.cx, g.cz]), selos, (dados) => {
+          for (const g of grupo) {
+            aguardando.delete(g.entrada);
+            if (!dados || !filaRefeitos.includes(g.entrada)) continue;
+            for (const ch of dados.chunksMapa ?? []) if (!g.memo.has(chaveDe(ch.cx, ch.cz))) g.memo.set(chaveDe(ch.cx, ch.cz), ch);
+            const naLista = <T extends { cx: number; cz: number }>(l?: readonly T[]): T | undefined => l?.find((x) => x.cx === g.cx && x.cz === g.cz);
+            g.entrada.novo.receberDados({
+              lote: naLista(dados.gramaChunks)?.lote ?? null,
+              agua: naLista(dados.margens),
+              flora: naLista(dados.floras),
+              baseSelos: selos.length,
+            });
+          }
+        });
+        if (!ok) aguardando.clear();
+      }
     }
     return refeitos;
   };
@@ -2024,6 +2074,9 @@ export async function construirCenaJanela(
       outras?: ReadonlyArray<{ mapa: MapaGerado; vegetacao: VegetacaoMapa }>
     ): number {
       return refazerChunks(lista, outras);
+    },
+    ligarPreparoDeChunks(pedir: PreparoDeChunks | null): void {
+      preparoDeChunks = pedir;
     },
     processarRefeitos(orcamentoMs = 4): number {
       if (!filaRefeitos.length) return 0;

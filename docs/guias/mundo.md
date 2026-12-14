@@ -160,7 +160,12 @@ remove plantas e recebe escombros. Perto de água, selo pode formar água de
 grade. O selo entra no campo (colisão e altura) no quadro do tiro, mas os
 chunks que ele alcança são montados de novo **nos quadros seguintes**, até
 ~4 ms por quadro (`processarRefeitos` em
-[`mundo_chunks.ts`](../../web/src/mundo_chunks.ts)); a cena mostra o chunk
+[`mundo_chunks.ts`](../../web/src/mundo_chunks.ts)). A grama, o relevo, a
+margem, a lâmina e a flora desses chunks vêm do Worker do streaming (M-L6,
+pedido `soChunks`, com todos os selos); enquanto a resposta não chega o chunk
+espera na fila sem montar, e sem Worker (ou após 8 s) monta tudo na thread
+principal, como antes. A grama de cada chunk é plantada numa região só dele:
+chunks plantados juntos numa região não dão os mesmos cartões. A cena mostra o chunk
 velho até o novo ficar pronto, e a troca só acontece se o velho ainda está
 guardado. Uma nuvem cobre a espera
 ([`nuvem_cratera.ts`](../../web/src/sim/nuvem_cratera.ts), desenhada por

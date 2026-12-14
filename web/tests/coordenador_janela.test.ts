@@ -407,7 +407,8 @@ describe('coordenador — pré-construção', () => {
     m.cena.passosPorConteudo = 3;
     m.quadro(1);
     expect(m.porta().pedidos).toEqual([
-      { id: 1, origemX: TAMANHO_CHUNK, origemZ: 0, semente: SEMENTE },
+      // M-L6: o banhado e a água fixa vêm do Worker.
+      { id: 1, origemX: TAMANHO_CHUNK, origemZ: 0, semente: SEMENTE, estatico: true },
     ]);
     expect(m.coord.prefetch).toMatchObject({ fase: 'pedido', id: 1, pedidoEm: 1000 });
     // Sem resposta, nada de pedido repetido nem montagem.
@@ -639,6 +640,36 @@ describe('coordenador — pré-construção', () => {
       { onde: 'passo', ms: 25, jobs: 0.2 },
       { onde: 'prefetch_frame', ms: 25 },
     ]);
+  });
+});
+
+describe('coordenador — M-L6 (2026-12-14): pedidos só de chunks (cratera)', () => {
+  it('vão ao Worker com id negativo e a resposta volta a quem pediu, sem mexer no preparo da janela', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(1);
+    const janela = m.porta().pedidos[0];
+    const recebidos: unknown[] = [];
+    const selo = { x: 10, z: 10, raio: 2, altura: -1 } as never;
+    expect(m.coord.pedirChunks([0, 0], [[1, 2]], [selo], (d) => recebidos.push(d))).toBe(true);
+    const pedido = m.porta().pedidos[1];
+    expect(pedido).toMatchObject({ id: -1, origemX: 0, origemZ: 0, chunks: [[1, 2]], soChunks: true, edicoes: [selo] });
+    const chunks = { gramaChunks: [], margens: [] };
+    m.porta().ouvinte.resposta({ id: -1, chunks, ms: 1 } as never);
+    expect(recebidos).toEqual([chunks]);
+    expect(m.coord.prefetch).toMatchObject({ fase: 'pedido', id: janela.id });
+    m.porta().responder(janela);
+    m.quadro(1);
+    expect(m.coord.prefetch?.fase).not.toBe('pedido');
+  });
+
+  it('Worker com erro responde null aos pedidos de chunks em voo; sem Worker, devolve false', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(1);
+    const recebidos: unknown[] = [];
+    m.coord.pedirChunks([0, 0], [[1, 2]], [], (d) => recebidos.push(d));
+    m.porta().ouvinte.erro('boom');
+    expect(recebidos).toEqual([null]);
+    expect(m.coord.pedirChunks([0, 0], [[1, 2]], [], () => {})).toBe(false);
   });
 });
 
