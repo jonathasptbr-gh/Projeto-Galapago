@@ -1815,11 +1815,11 @@ function loop(now: number): void {
           ultimoCarimbo = { x: w.x, y: w.y };
         }
       }
-      world.chao?.atualizar(superficie, climaAgora, et.estacao);
+      world.chao?.atualizar(superficie, climaAgora, et.posicaoEstacao);
     }
     // Grama volumétrica: a estação troca a paleta das cerdas e liga a flor na
     // primavera; a neve e a umidade chegam pelo splat que o chão já subiu.
-    world.grama?.atualizar(et.estacao, climaAgora);
+    world.grama?.atualizar(et.posicaoEstacao, climaAgora);
   }
   pathView?.rotateMarker(time);
   overlays?.update(corpo, alvos, time, paraCena, (q) => alturaChaoEm(paraCena(q)));

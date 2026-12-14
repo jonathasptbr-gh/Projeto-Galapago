@@ -5,6 +5,7 @@ import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from './estilo_chao';
 import { BEIRA_COLUNAS, texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
+import { misturaDeEstacao } from './sim/tempo';
 import { PAR_ALTURA, PAR_DESLOCA } from './sim/mapa/beira_plantas';
 import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS } from './sim/passagem';
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, GRAMA_ALTA } from './sim/trilha_baixa';
@@ -147,6 +148,7 @@ const FOLGA_BALDE = 1.5;
  */
 const ALTURA_MAX_INSTANCIA = 1.8;
 const _caixaGrama = new THREE.Box3();
+const _corPara = new THREE.Vector3();
 
 /**
  * D-L5: a grama lê a sombra do sol com UMA amostra (o `texture` de um
@@ -1428,17 +1430,24 @@ export function criarSistemaGrama(
     };
   };
 
-  let estacaoAtual = -1;
+  let posicaoAtual = NaN;
   const atualizar = (estacao: number, clima: EstadoClima | null): void => {
-    const total = g.cores.length;
-    const est = Number.isFinite(estacao) ? Math.min(total - 1, Math.max(0, Math.floor(estacao))) : 0;
-    if (est !== estacaoAtual) {
-      estacaoAtual = est;
-      const [a, b] = g.cores[est];
-      (uniforms.uGramaA.value as THREE.Vector3).set(a[0], a[1], a[2]);
-      (uniforms.uGramaB.value as THREE.Vector3).set(b[0], b[1], b[2]);
-      uniforms.uGramaMatiz.value = matizEstacao[Math.min(3, est)] ?? 1;
-      uniforms.uBeiraSecura.value = BEIRA_SECURA[Math.min(3, est)] ?? 0;
+    // Virada suave (operador, 2026-12-14): `estacao` pode ser a posição
+    // contínua (`EstadoTempo.posicaoEstacao`); nos primeiros `dias_de_virada`
+    // a paleta, o matiz e a secura da beira vão da estação anterior à atual.
+    const { de, para, t, atual: est } = misturaDeEstacao(estacao, g.cores.length);
+    // Só reescreve quando anda 1/512 da rampa (os uniforms são de todos os baldes).
+    const chave = de * 1024 + Math.round(t * 512);
+    if (chave !== posicaoAtual) {
+      posicaoAtual = chave;
+      const [a0, b0] = g.cores[de];
+      const [a1, b1] = g.cores[para];
+      (uniforms.uGramaA.value as THREE.Vector3).set(a0[0], a0[1], a0[2]).lerp(_corPara.set(a1[0], a1[1], a1[2]), t);
+      (uniforms.uGramaB.value as THREE.Vector3).set(b0[0], b0[1], b0[2]).lerp(_corPara.set(b1[0], b1[1], b1[2]), t);
+      const m0 = matizEstacao[Math.min(3, de)] ?? 1, m1 = matizEstacao[Math.min(3, para)] ?? 1;
+      uniforms.uGramaMatiz.value = m0 + (m1 - m0) * t;
+      const s0 = BEIRA_SECURA[Math.min(3, de)] ?? 0, s1 = BEIRA_SECURA[Math.min(3, para)] ?? 0;
+      uniforms.uBeiraSecura.value = s0 + (s1 - s0) * t;
     }
     // Flores: só na primavera (estação 0) e nunca com neve no ar — a neve já
     // chega no splat, mas uma flor branca abrindo no meio da nevada seria

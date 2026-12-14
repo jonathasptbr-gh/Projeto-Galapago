@@ -4,6 +4,9 @@ import { GLSL_ESTILO_CHAO, uniformsEstiloChao } from './estilo_chao';
 import type { EstadoClima } from './sim/clima';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
 import type { Superficie } from './sim/superficie';
+import { misturaDeEstacao } from './sim/tempo';
+
+const _tintaPara = new THREE.Vector3();
 
 /**
  * CHÃO — a metade de desenho da superfície (fatia C4 do plano de clima).
@@ -513,12 +516,15 @@ export function criarChao(mat: THREE.Material, cfg: unknown, _nuvens?: NuvensUni
     // texels ÷ resolução), então trocar o mapa não desalinha o splat.
     (uniforms.uChaoTam.value as THREE.Vector2).set(s.larguraTex / res, s.alturaTex / res);
 
-    // Tinta da estação: só troca o uniform quando a estação muda.
-    const total = v.tinta.estacoes.length;
-    const est = Number.isFinite(estacao) ? Math.min(total - 1, Math.max(0, Math.floor(estacao))) : 0;
-    if (est !== estacaoTinta) {
-      estacaoTinta = est;
-      (uniforms.uTinta.value as THREE.Vector3).set(...v.tinta.estacoes[est]);
+    // Tinta da estação, com a virada suave (operador, 2026-12-14): `estacao`
+    // pode ser a posição contínua (`EstadoTempo.posicaoEstacao`); só reescreve
+    // o uniform quando a rampa anda 1/512.
+    const { de, para, t } = misturaDeEstacao(estacao, v.tinta.estacoes.length);
+    const chave = de * 1024 + Math.round(t * 512);
+    if (chave !== estacaoTinta) {
+      estacaoTinta = chave;
+      const [r1, g1, b1] = v.tinta.estacoes[para];
+      (uniforms.uTinta.value as THREE.Vector3).set(...v.tinta.estacoes[de]).lerp(_tintaPara.set(r1, g1, b1), t);
     }
 
     // Hoje o clima já chega desenhado no splat (R/G/B), então `clima` não
