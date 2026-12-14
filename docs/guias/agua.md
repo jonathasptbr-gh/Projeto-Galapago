@@ -489,6 +489,11 @@ igual ou melhor.
   vértice e em 8 vizinhos, refeita várias vezes por segundo, era o grosso do
   custo perto de rios e lagos: numa cratera de beira, refazer a malha caiu de
   ~32 ms para ~3 ms (Node, não o aparelho).
+- **Consulta da água barata (M-L1, 2026-12-14).** O ponto mais perto
+  da linha do rio (`pontoNoRio`) visita os blocos do rio do mais perto ao mais
+  longe e para quando a caixa seguinte passa do melhor; no empate vale o
+  segmento de menor índice, como antes. Resultado bit a bit igual:
+  `hash_agua.test` guarda os hashes gravados antes da troca.
 - **Sem transbordar.** O desfoque que arredonda a beira empoçada agia sobre a
   profundidade inteira: o rio fundo (0,3–0,8 u) contra a margem seca empurrava
   a linha d'água ~1 u para a terra. Agora a profundidade entra no desfoque

@@ -33,7 +33,8 @@ Na simulação, além dos sistemas de cada guia: [`rng.ts`](../../web/src/sim/rn
 [`niveis.ts`](../../web/src/sim/niveis.ts) (campo de alturas que atravessa o
 worker), [`grama_lote.ts`](../../web/src/sim/grama_lote.ts) (lote de
 instâncias da grama), [`camera3d.ts`](../../web/src/sim/camera3d.ts) (giro
-automático e pitch que não deixa o morro tapar a criatura) e
+automático e pitch que não deixa o morro tapar a criatura; a conta do pitch
+fica guardada enquanto foco, giro e janela não mudam) e
 [`natureza.ts`](../../web/src/sim/natureza.ts), o mapa fixo NATUREZA que é
 base dos testes e origem padrão de `world_gen.ts`.
 
