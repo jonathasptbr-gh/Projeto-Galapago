@@ -6,7 +6,7 @@ import { CANAIS_VIVA, margemDoCampo, relevoDoChunkNaJanela, vivaDoCampo } from '
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import fs from 'node:fs';
 import { VARIANTES_RAIZ, malhaRaiz, malhasDeRaiz } from '../src/sim/raiz_malha';
-import { entradaFloraDoChunk, planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
+import { ancoraDaRaiz, entradaFloraDoChunk, planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';
 
@@ -216,23 +216,43 @@ describe('R2 — raízes no chão desenhado', () => {
     const raizes = malhasDeRaiz();
     const resumo = resumoDaFlora({ meshes: { ...flora.meshes, ...raizes } });
     let n = 0;
-    // Procedural: os chunks de duas raízes achadas pela regra (decor da
-    // margem) na semente 42 — os trechos fixos ([168, 137] e [131, 304] na
-    // R2, [72, 184] e [136, 312] na N2) mudavam a cada etapa da água.
-    const achadas = decorDaMargemDoRelevo(-400, -400, 400, 400, S).filter((d) => d.tipo === 'raiz');
-    const porChunk = new Map<string, { n: number; x: number; z: number }>();
-    for (const d of achadas) {
-      const k = `${Math.floor(d.x / TAMANHO_CHUNK)},${Math.floor(d.z / TAMANHO_CHUNK)}`;
-      const c = porChunk.get(k) ?? porChunk.set(k, { n: 0, x: d.x, z: d.z }).get(k)!;
-      c.n++;
+    // Procedural: os chunks de raízes achadas pela regra (decor da margem) —
+    // os trechos fixos ([168, 137] e [131, 304] na R2, [72, 184] e [136, 312]
+    // na N2) mudavam a cada etapa da água. N6: o vale é manso e a raiz só
+    // pendura onde o chão desenhado é parede (ancoraDaRaiz descarta a
+    // maioria). R5: a parede mais alta da serra virou laje (rocha, sem raiz)
+    // e os chunks de mais raízes da semente 42 já não juntavam amostra; os
+    // chunks de 3 sementes entram juntos, pelos de mais raízes que a regra de
+    // âncora (ancoraDaRaiz) aceita no chão analítico tomado nos vértices da
+    // malha de 0,5 u (o desenhado), barato de medir.
+    const chunks: { s: number; cx: number; cz: number; n: number }[] = [];
+    for (const s of [42, 11, 3]) {
+      const porChunk = new Map<string, { s: number; cx: number; cz: number; n: number }>();
+      // O chão desenhado é o analítico nos vértices da malha de 0,5 u.
+      const vertices = new Map<number, number>();
+      const v = (i: number, j: number): number => {
+        const k = i * 100003 + j;
+        let h = vertices.get(k);
+        if (h === undefined) vertices.set(k, h = aguaEm(i * 0.5, j * 0.5, s, baseJogo).chao);
+        return h;
+      };
+      const malha = (x: number, z: number): number => {
+        const i = Math.floor(x * 2), j = Math.floor(z * 2), u = x * 2 - i, w = z * 2 - j;
+        return (v(i, j) * (1 - u) + v(i + 1, j) * u) * (1 - w) + (v(i, j + 1) * (1 - u) + v(i + 1, j + 1) * u) * w;
+      };
+      for (const d of decorDaMargemDoRelevo(-400, -400, 400, 400, s)) {
+        if (d.tipo !== 'raiz') continue;
+        if (!ancoraDaRaiz(malha, d.x, d.z, d.giro, d.escala)) continue;
+        const cx = Math.floor(d.x / TAMANHO_CHUNK), cz = Math.floor(d.z / TAMANHO_CHUNK);
+        const k = `${cx},${cz}`;
+        const c = porChunk.get(k) ?? porChunk.set(k, { s, cx, cz, n: 0 }).get(k)!;
+        c.n++;
+      }
+      chunks.push(...porChunk.values());
     }
-    // Os chunks com raiz, dos de mais raízes, até juntar amostra (N6: o vale
-    // é manso e a raiz só pendura onde o chão desenhado é parede — ancoraDaRaiz
-    // descarta a maioria; antes bastavam 6 chunks).
-    const chunks = [...porChunk.values()].sort((a, b) => b.n - a.n).slice(0, 24).map((c) => [c.x, c.z]);
-    for (const [px, pz] of chunks) {
+    chunks.sort((a, b) => b.n - a.n);
+    for (const { s: S, cx, cz } of chunks.slice(0, 8)) {
       if (n > 3) break;
-      const cx = Math.floor(px / TAMANHO_CHUNK), cz = Math.floor(pz / TAMANHO_CHUNK);
       const d = prepararJanela(cx * TAMANHO_CHUNK - 32, cz * TAMANHO_CHUNK - 32, S, [[cx, cz]], [], undefined, resumo);
       const { regiao, relevo } = relevoDoChunkNaJanela(cx, cz, d.mapa, new Map(), []);
       const h = (x: number, z: number): number => alturaChao(relevo.campo, x, z, S);

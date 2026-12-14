@@ -133,6 +133,8 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
     const chao = c.campo.base[indiceNivel(c.campo, x, z)];
     res[k + 6] = Number.isFinite(v.nivel) ? Math.max(-1, Math.min(ALTURA_SECA, chao - v.nivel)) : ALTURA_SECA;
     res[k + 7] = v.lama;
+    // R5: laje de pedra (margem e leito de rocha).
+    res[k + 8] = v.laje;
     algum = true;
   }
   return algum ? res : null;
@@ -142,10 +144,11 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
  * Canais da margem viva por vértice: curva (com o barranco), nascente,
  * gramado (R1), cascalho, no barranco a profundidade abaixo do topo da
  * parede (R2), a várzea (R3), a altura do chão acima da água e a lama com
- * causa (N1). Os 4 primeiros vão ao atributo `margemViva`; os dois seguintes,
- * aos `margemCorte` e `margemVarzea`; os dois últimos, ao `margemAgua`.
+ * causa (N1) e a laje de pedra (R5). Os 4 primeiros vão ao atributo
+ * `margemViva`; os dois seguintes, aos `margemCorte` e `margemVarzea`; os
+ * dois depois, ao `margemAgua`; o último, ao `margemLaje`.
  */
-export const CANAIS_VIVA = 8;
+export const CANAIS_VIVA = 9;
 
 /** N1: altura acima da água (u) dos vértices sem conta, longe da beira: "seco". */
 export const ALTURA_SECA = 2;

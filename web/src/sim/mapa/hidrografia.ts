@@ -56,6 +56,11 @@ export interface AguaFixa {
    * podem nascer. Ausente = 0.
    */
   poca?: number;
+  /**
+   * R5 (só desenho): água branca da quedinha d'água, 0..1 — da borda da laje
+   * ao pé da queda. Ausente = 0. A regra (travessia, correnteza) não lê isto.
+   */
+  queda?: number;
 }
 
 /** Tipo de água para o habitat (G2 e flora leem; o jogo ainda não). */
@@ -106,6 +111,23 @@ export interface Rio {
   garganta: Float32Array;
   /** N6: quanto (0..1) cada ponto de `pontos` está na serra (a encosta do vale cortado empina). */
   serra: Float32Array;
+  /**
+   * R5: laje de pedra (0..1) em cada ponto de `pontos`: margem e leito de
+   * rocha onde o rio tem energia na serra (declive forte) e em toda garganta.
+   */
+  laje: Float32Array;
+  /**
+   * R5: altura (u) da quedinha d'água no segmento `i → i + 1` de `pontos`
+   * (0: sem queda). O nível cai ali de uma vez, sobre a borda da laje, em vez
+   * de descer em rampa; entre as quedas a água fica em poço de nível único.
+   */
+  queda: Float32Array;
+  /**
+   * R5: saídas da garganta, 4 números por saída (x, z do eixo do rio e a
+   * normal unitária para o lado dela): a parede vira rampa de laje que o lobo
+   * sobe a pé, alternando os lados a cada `PASSO_SAIDA` u. Ver `saidaEm`.
+   */
+  saidas: Float64Array;
 }
 
 /**
@@ -346,6 +368,49 @@ const ENCHE_PLANO = 1.6;
 const ENCHE_SERRA = 0.15;
 /** N6: corte (u, além dos 15 cm normais) em que a garganta começa e fica cheia. */
 const GARGANTA_CORTE: readonly [number, number] = [0.35, 1.1];
+/**
+ * R5: laje de pedra — serra (0..1, `SERRA_GARGANTA`) e declive médio do nível
+ * (queda / caminho, em ±`JANELA_LAJE` pontos) em que a margem e o leito viram
+ * rocha. Medido (sementes 42, 7, 3, 11; 9 bacias): na serra o nível cai 0,14
+ * (P75) a 0,27 u (P90) a cada 2 u; o rio do campo, quase nada.
+ */
+const LAJE_SERRA: readonly [number, number] = [0.2, 0.5];
+const LAJE_DECLIVE: readonly [number, number] = [0.03, 0.07];
+const JANELA_LAJE = 4;
+/**
+ * R5: quedinhas d'água — altura (u) de cada queda (sorteada entre as duas por
+ * queda), a mínima que vale a pena (menos, o trecho segue em rampa), a máxima,
+ * e o poço mais longo entre duas quedas (pontos de 2 u).
+ */
+const QUEDA_ALVO: readonly [number, number] = [0.25, 0.45];
+const QUEDA_MIN = 0.14;
+const QUEDA_MAX = 0.6;
+const POCO_MAX = 5;
+/** R5: a queda não nasce a menos disto (u) do olho d'água nem da margem do destino. */
+const QUEDA_LONGE = 6;
+/**
+ * R5: a borda da queda ocupa `QUEDA_LARGURA` u de caminho por u de altura (o
+ * degrau do leito fica a ~34°, abaixo da falésia de 45°: o lobo desce e sobe
+ * o rio a pé). Ver `pontoNoRio`.
+ */
+const QUEDA_LARGURA = 2.2;
+const S_QUEDA = 61613;
+/**
+ * R5: saídas da garganta — distância (u de caminho) entre duas saídas, que
+ * alternam o lado, mais um sorteio de até `PASSO_SAIDA_VAR`; meio comprimento
+ * (u, do eixo da saída) da rampa cheia e de onde ela some; a largura da
+ * encosta por u de altura na rampa (`VALE` é 1,6: ~43° no pé; 2,6: ~30°).
+ */
+const PASSO_SAIDA = 10;
+const PASSO_SAIDA_VAR = 4;
+const SAIDA_CHEIA = 2.5;
+const SAIDA_FIM = 5.5;
+const VALE_SAIDA = 2.6;
+/** R5: quanto (u de largura por u para o lado) a saída abre em cima. */
+const SAIDA_LEQUE = 0.3;
+/** R5: garganta (0..1) a partir da qual o trecho conta para as saídas. */
+const GARGANTA_SAIDA = 0.2;
+const S_SAIDA = 61631;
 /** N6: o rio está numa baixada cheia se o nível passa disto do normal (u). */
 const PASSAGEM_MIN = 0.03;
 /** N6: fundo (u) e comprimento (u) a partir dos quais a baixada vira lagoa; menos, brejo. */
@@ -1011,6 +1076,111 @@ function linhaPelaEspinha(
 }
 
 /**
+ * R5: laje de pedra por ponto (0..1). A água com força na serra lava o solo
+ * e deixa a rocha à vista na margem e no leito: o declive médio do nível em
+ * ±`JANELA_LAJE` pontos vezes a serra; a garganta é toda laje. Nada no olho
+ * d'água (os 2 primeiros pontos); nos pontos marcados em `fora` (as baixadas
+ * de passagem e a volta delas), só a garganta.
+ */
+function lajeDoRio(
+  pontos: Float64Array, niveis: Float64Array, serras: Float64Array, garganta: Float32Array, fora: Uint8Array,
+): Float32Array {
+  const n = niveis.length - 1;
+  const laje = new Float32Array(n + 1);
+  for (let i = 2; i <= n; i++) {
+    laje[i] = garganta[i];
+    if (fora[i]) continue;
+    const a = Math.max(0, i - JANELA_LAJE), b = Math.min(n, i + JANELA_LAJE);
+    let caminho = 0;
+    for (let k = a; k < b; k++) caminho += Math.hypot(pontos[k * 2 + 2] - pontos[k * 2], pontos[k * 2 + 3] - pontos[k * 2 + 1]);
+    const declive = caminho > 0 ? (niveis[a] - niveis[b]) / caminho : 0;
+    const serra = rampa(LAJE_SERRA[0], LAJE_SERRA[1], serras[i]);
+    laje[i] = Math.max(garganta[i], serra * rampa(LAJE_DECLIVE[0], LAJE_DECLIVE[1], declive));
+  }
+  return laje;
+}
+
+/**
+ * R5: quedinhas d'água na laje (degrau e poço). Na rocha o rio não desce em
+ * rampa: corre num poço de nível único e cai de uma vez na borda da laje
+ * seguinte. Cada poço vai do ponto depois de uma queda até onde o nível
+ * original já desceu a altura sorteada (`QUEDA_ALVO`) ou até `POCO_MAX`
+ * pontos, e fica no nível do FIM dele — o nível só desce (nunca acima do
+ * original nem subindo): a queda na entrada do poço leva toda a descida
+ * dele. Nada na baixada de passagem (`parada`: o nível dela é o da água
+ * parada). Muda `niveis` no lugar e devolve a altura de cada queda por segmento.
+ */
+function quedasDoRio(
+  pontos: Float64Array, niveis: Float64Array, laje: Float32Array, noDestino: Uint8Array, parada: Uint8Array,
+  ateMargem: Float64Array, semente: number,
+): Float32Array {
+  const n = niveis.length - 1;
+  const queda = new Float32Array(n);
+  const s0 = sal(S_QUEDA, semente);
+  // Caminho desde a nascente, para o olho d'água.
+  let desdeOlho = 0;
+  const longe = new Uint8Array(n + 1);
+  for (let i = 1; i <= n; i++) {
+    desdeOlho += Math.hypot(pontos[i * 2] - pontos[i * 2 - 2], pontos[i * 2 + 1] - pontos[i * 2 - 1]);
+    longe[i] = desdeOlho >= QUEDA_LONGE && ateMargem[i] >= QUEDA_LONGE && !noDestino[i] && !parada[i] ? 1 : 0;
+  }
+  const naLaje = (i: number): boolean => i <= n && longe[i] === 1 && laje[i] >= 0.5;
+  let p = 1;
+  while (p < n) {
+    if (!naLaje(p)) { p++; continue; }
+    const alvo = QUEDA_ALVO[0] + (QUEDA_ALVO[1] - QUEDA_ALVO[0]) *
+      hash2(Math.floor(pontos[p * 2]), Math.floor(pontos[p * 2 + 1]), s0);
+    let e = p;
+    while (e + 1 < n && naLaje(e + 1) && e - p + 1 < POCO_MAX && niveis[p - 1] - niveis[e + 1] <= alvo) e++;
+    const h = niveis[p - 1] - niveis[e];
+    if (h < QUEDA_MIN || h > QUEDA_MAX) { p = e + 1; continue; }
+    for (let k = p; k <= e; k++) niveis[k] = niveis[e];
+    queda[p - 1] = h;
+    p = e + 1;
+  }
+  return queda;
+}
+
+/**
+ * R5: saídas da garganta, por lado. A parede dos dois lados prendia o lobo
+ * no leito (até 146 u na semente 7): a cada `PASSO_SAIDA` u (mais um sorteio)
+ * de garganta, um lado — alternando — vira uma rampa de laje e cascalho
+ * grosso (o tálus de uma grota lateral), mansa o bastante para subir a pé.
+ */
+function saidasDaGarganta(
+  pontos: Float64Array, garganta: Float32Array, semente: number,
+): Float64Array {
+  const n = garganta.length - 1;
+  const saida: number[] = [];
+  const s0 = sal(S_SAIDA, semente);
+  const arco = new Float64Array(n + 1);
+  for (let i = 1; i <= n; i++) {
+    arco[i] = arco[i - 1] + Math.hypot(pontos[i * 2] - pontos[i * 2 - 2], pontos[i * 2 + 1] - pontos[i * 2 - 1]);
+  }
+  let lado = hash2(Math.floor(pontos[0]), Math.floor(pontos[1]), s0) < 0.5 ? 0 : 1;
+  // A primeira saída vem logo que a parede fica alta (a entrada da garganta
+  // ainda é rampa: meio passo).
+  let proxima = Infinity;
+  for (let i = 0; i <= n; i++) {
+    if (garganta[i] < GARGANTA_SAIDA) {
+      proxima = Infinity;
+      continue;
+    }
+    if (proxima === Infinity) proxima = arco[i] + PASSO_SAIDA * 0.5;
+    if (arco[i] < proxima) continue;
+    const a = Math.max(0, i - 1), b = Math.min(n, i + 1);
+    const tx = pontos[b * 2] - pontos[a * 2], tz = pontos[b * 2 + 1] - pontos[a * 2 + 1];
+    const l = Math.hypot(tx, tz) || 1;
+    // Normal do lado: (−tz, tx) aponta para `lado` > 0 (ver `PontoRio.lado`).
+    const sinal = lado ? 1 : -1;
+    saida.push(pontos[i * 2], pontos[i * 2 + 1], (-tz / l) * sinal, (tx / l) * sinal);
+    lado = 1 - lado;
+    proxima = arco[i] + PASSO_SAIDA + PASSO_SAIDA_VAR * hash2(Math.floor(pontos[i * 2]), Math.floor(pontos[i * 2 + 1]), s0 + 1);
+  }
+  return Float64Array.from(saida);
+}
+
+/**
  * Linha do rio da nascente ao destino (N6): pela espinha do vale
  * (`espinhaDoVale`) e, se o caminho não existir ou a linha não couber, pela
  * corda reta, como antes da N6. Depois, nível, raio e caixa.
@@ -1106,6 +1276,19 @@ function tracarRio(
     // N6: garganta = corte além do normal, na serra (a R5 põe a laje de pedra).
     garganta[i] = rampa(GARGANTA_CORTE[0], GARGANTA_CORTE[1], alvo[i] - niveis[i]) * serras[i];
   }
+  // R5: laje de pedra e quedinhas d'água (pelo nível antes das quedas: a
+  // garganta continua sendo o corte da N6), depois o corte com os poços.
+  // A baixada de passagem (lagoa, brejo) é água parada, não laje.
+  const parada = new Uint8Array(n1 + 1);
+  for (const pa of passagens) {
+    for (let i = Math.max(0, Math.floor(pa.s0 * n1) - 2); i <= Math.min(n1, Math.ceil(pa.s1 * n1) + 2); i++) parada[i] = 1;
+  }
+  const laje = lajeDoRio(pontos, niveis, serras, garganta, parada);
+  const queda = quedasDoRio(pontos, niveis, laje, noDestino, parada, ateMargem, semente);
+  for (let i = 0; i <= n1; i++) {
+    corteMax = Math.max(corteMax, chaos[i] - Math.max(LEITO_MIN, niveis[i] - profundidade(i / n1, dest.fundo)));
+  }
+  const saidas = saidasDaGarganta(pontos, garganta, semente);
   // R3: + `ALCANCE_VARZEA`: a faixa da várzea e as poças dela vão além do vale.
   const margem = raioMax * (1 + IRREGULAR_RIO) + ONDA_CURTA + Math.max(0, corteMax) * VALE_PLANO + 1 + ALCANCE_VARZEA;
   const nBlocos = Math.ceil(nf / BLOCO_RIO);
@@ -1128,7 +1311,7 @@ function tracarRio(
   return {
     pontos, niveis, comprimento: caminho, corteMax, caixa,
     fino, blocos, raios, raio0, raio1: dest.raioFoz, fundo1: dest.fundo, afluente: dest.afluente,
-    passagens, garganta, serra: Float32Array.from(serras),
+    passagens, garganta, serra: Float32Array.from(serras), laje, queda, saidas,
   };
 }
 
@@ -1360,6 +1543,8 @@ interface PontoRio {
   declive: number;
   /** Distância com sinal ao eixo: > 0 à esquerda de quem desce o rio (A8). */
   lado: number;
+  /** R5: espuma da quedinha d'água no ponto (0..1; ver `Rio.queda`). */
+  espuma: number;
 }
 
 /** Pontos da linha antes e depois de cada ponto para medir o declive (±6 u). */
@@ -1433,7 +1618,7 @@ function calmaDoRio(r: Rio, s: number): number {
  */
 function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
   const n = r.niveis.length - 1, nf = n * FINO;
-  let melhor: PontoRio = { distancia: limite, s: 0, nivel: r.niveis[0], dx: 0, dz: 0, declive: 0, lado: 0 };
+  let melhor: PontoRio = { distancia: limite, s: 0, nivel: r.niveis[0], dx: 0, dz: 0, declive: 0, lado: 0, espuma: 0 };
   let achou = false;
   const nBlocos = r.blocos.length / 4;
   for (let k = 0; k < nBlocos; k++) {
@@ -1451,7 +1636,7 @@ function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
       if (d < melhor.distancia) {
         const l = Math.sqrt(l2) || 1;
         const lado = ((z - az) * sx - (x - ax) * sz) / l;
-        melhor = { distancia: d, s: (i + u) / nf, nivel: 0, dx: sx / l, dz: sz / l, declive: 0, lado };
+        melhor = { distancia: d, s: (i + u) / nf, nivel: 0, dx: sx / l, dz: sz / l, declive: 0, lado, espuma: 0 };
         achou = true;
       }
     }
@@ -1461,7 +1646,21 @@ function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
     // média numa janela da linha: contínuo, sem degrau de um segmento ao outro.
     const t = melhor.s * n;
     const i = Math.min(n - 1, Math.floor(t)), u = t - i;
-    melhor.nivel = r.niveis[i] + (r.niveis[i + 1] - r.niveis[i]) * u;
+    const h = r.queda[i];
+    if (h > 0) {
+      // R5: a quedinha — o nível fica no do poço de cima até a borda da laje
+      // e cai de uma vez, numa largura de `QUEDA_LARGURA` u por u de altura
+      // (o leito acompanha: degrau a ~34°, que o lobo anda). Espuma da borda
+      // ao pé, e um pouco no poço de baixo.
+      const comp = Math.hypot(r.pontos[i * 2 + 2] - r.pontos[i * 2], r.pontos[i * 2 + 3] - r.pontos[i * 2 + 1]) || 1;
+      const meia = Math.min(0.45, (QUEDA_LARGURA * h) / comp / 2);
+      const t = rampa(0.5 - meia, 0.5 + meia, u);
+      melhor.nivel = r.niveis[i] + (r.niveis[i + 1] - r.niveis[i]) * t;
+      melhor.espuma = Math.min(1, h / 0.25) * rampa(0.5 - meia - 0.05, 0.5 - meia * 0.5, u) *
+        (1 - rampa(0.5 + meia, Math.min(1, 0.5 + meia + 0.35), u));
+    } else {
+      melhor.nivel = r.niveis[i] + (r.niveis[i + 1] - r.niveis[i]) * u;
+    }
     melhor.declive = decliveNoPonto(r, i) * (1 - u) + decliveNoPonto(r, i + 1) * u;
   }
   return melhor;
@@ -1651,7 +1850,9 @@ function perfilDaMargem(
   // mais larga, nunca menos de ~1,5 u) com expoente baixo.
   // N6: o vale tem a escala do rio — onde o rio corta a soleira no plano,
   // a encosta é mansa (`VALE_PLANO`); íngreme só na serra (garganta).
-  const vale = valeEm(r, p.s);
+  // R5: na saída da garganta a encosta abre em rampa de laje (~30° no pé).
+  const vale0 = valeEm(r, p.s);
+  const vale = vale0 + Math.max(0, VALE_SAIDA - vale0) * saidaNoPonto(r, p);
   const largura = Math.max(0.2 + 1.3 * gramado,
     h1 * (vale + (VALE_BARRANCO - vale) * barranco) * (1 + GRAMADO_ALARGA * gramado));
   const u = (d - inicio) / largura;
@@ -1697,8 +1898,11 @@ function barrancoEm(
   // No meandro encaixado, o lado de dentro continua a rampa mansa da praia.
   const canal = rampa(0.8, 1.8, original - p.nivel) * (0.45 + 0.55 * rampa(0.1, 0.3, e)) * (1 - rampa(0.02, 0.2, curva));
   const olho = rampa(RAIO_OLHO * 3, RAIO_OLHO * 6, Math.hypot(x - r.pontos[0], z - r.pontos[1]));
-  // N6: na garganta, parede dos dois lados.
-  return Math.min(1, Math.max(fora + canal, gargantaDoRio(r, p.s))) * olho;
+  // N6: na garganta, parede dos dois lados. R5: menos na saída, a rampa de
+  // laje por onde o lobo sobe.
+  // Na metade da saída a parede já sumiu: a borda dela é rampa, não muro.
+  const saida = Math.min(1, 2 * saidaNoPonto(r, p));
+  return Math.min(1, Math.max(fora + canal, gargantaDoRio(r, p.s))) * olho * (1 - saida);
 }
 
 
@@ -2243,6 +2447,47 @@ export function gargantaDoRio(r: Rio, s: number): number {
   return interpolaNoRio(r.garganta, s);
 }
 
+/**
+ * R5: saída da garganta (0..1) do rio `r` no ponto de mundo `(x, z)`: a
+ * parede vira rampa de laje (ver `saidasDaGarganta`). Medida no MUNDO, pelo
+ * eixo de cada saída (do ponto do rio para o lado dela), e não pela fração do
+ * rio: no alto da rampa, numa curva, o ponto do eixo mais perto anda vários u
+ * e a parede voltava no meio dela. Cheia até `SAIDA_CHEIA` u do eixo, some em
+ * `SAIDA_FIM`, um pouco mais larga em cima (`SAIDA_LEQUE`); nada do outro lado.
+ */
+export function saidaEm(r: Rio, x: number, z: number): number {
+  const sd = r.saidas;
+  let v = 0;
+  for (let k = 0; k < sd.length; k += 4) {
+    const rx = x - sd[k], rz = z - sd[k + 1];
+    if (Math.abs(rx) > 30 || Math.abs(rz) > 30) continue;
+    const nx = sd[k + 2], nz = sd[k + 3];
+    const fora = rx * nx + rz * nz;
+    if (fora <= 0) continue;
+    const ao = Math.abs(rx * nz - rz * nx);
+    const leque = SAIDA_LEQUE * fora;
+    v = Math.max(v, 1 - rampa(SAIDA_CHEIA + leque, SAIDA_FIM + leque, ao));
+  }
+  return v;
+}
+
+/** R5: a saída da garganta (`saidaEm`) no ponto da margem `p` do rio `r` (posição refeita pelo pé no eixo). */
+function saidaNoPonto(r: Rio, p: PontoRio): number {
+  if (!r.saidas.length) return 0;
+  const nf = r.fino.length / 2 - 1;
+  const t = Math.min(nf, Math.max(0, p.s * nf));
+  const i = Math.min(nf - 1, Math.floor(t)), u = t - i;
+  const fx = r.fino[i * 2] + (r.fino[i * 2 + 2] - r.fino[i * 2]) * u;
+  const fz = r.fino[i * 2 + 1] + (r.fino[i * 2 + 3] - r.fino[i * 2 + 1]) * u;
+  // `lado` é a distância com sinal; a normal esquerda é (−dz, dx).
+  return saidaEm(r, fx - p.dz * p.lado, fz + p.dx * p.lado);
+}
+
+/** R5: laje de pedra (0..1) do rio `r` à fração `s`: margem e leito de rocha. */
+export function lajeDoRioEm(r: Rio, s: number): number {
+  return interpolaNoRio(r.laje, s);
+}
+
 /** N6: largura da encosta do vale por u de corte no ponto `s`: mansa no plano, íngreme na serra. */
 function valeEm(r: Rio, s: number): number {
   return VALE_PLANO + (VALE - VALE_PLANO) * interpolaNoRio(r.serra, s);
@@ -2495,6 +2740,7 @@ export function aguaEm(
     rio = { nivel, direcao: { x: perto.dx, y: perto.dz }, declive, tipo: 'rio' };
     if (pertoRio) rio.corrente = correnteNaSecao(pertoRio, perto, pertoFator, pertoTalvegue) * rampa(-0.6, 0, rioPerto);
     if (rioPerto < 0) rio.poca = 1 - rampa(-0.6, 0, rioPerto);
+    if (perto.espuma > 0) rio.queda = perto.espuma;
   }
   // N4: a barra de foz na ponta do delta é terra baixa dentro da água (do
   // lago e do canal): tira a lâmina dali e ergue o fundo em volta num baixio
@@ -2585,6 +2831,11 @@ export interface MargemViva {
    * descem para beber: ganha o trilho de grama gasta (`grama_chunk`).
    */
   causaHidrica: number;
+  /**
+   * R5: laje de pedra (0..1) do rio mais perto — a margem e o leito de rocha
+   * (serra com declive forte, garganta e a rampa da saída dela).
+   */
+  laje: number;
 }
 
 /** Até onde a nascente decora o chão em volta (musgo), a partir do centro do olho. */
@@ -2640,7 +2891,7 @@ function curvaDoLado(r: Rio, s: number, lado: number): number {
 /** Margem viva no ponto `(x, z)` (ver `MargemViva`). */
 export function margemVivaEm(x: number, z: number, semente: number, base: BaseRelevo): MargemViva {
   let curva = 0, nascente = 0, barranco = 0, gramado = 0, cascalho = 0, topoParede = 0, varzea = 0;
-  let nivel = Number.NaN, banhado = 0, lenta = 0;
+  let nivel = Number.NaN, banhado = 0, lenta = 0, laje = 0;
   let melhor = -Infinity;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
     // O lago (água parada, margem de enseada) não tem lado de curva. N4: a
@@ -2648,7 +2899,7 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
     const lago = contornoDoLago(b, x, z, semente);
     if (lago > melhor) {
       melhor = lago; curva = 0; barranco = 0; gramado = 0; cascalho = 0; topoParede = 0; varzea = 0;
-      nivel = b.nivelLago; lenta = 0;
+      nivel = b.nivelLago; lenta = 0; laje = 0;
     }
     // N1: as bordas das poças do banhado (R4) têm lama à vista.
     if (lago > -BANHADO_LAGO - 2 || b.pantano) banhado = Math.max(banhado, banhadoDoLago(b, x, z, base(x, z, semente), semente));
@@ -2669,6 +2920,7 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
         nivel = p.nivel;
         curva = curvaDoLado(rr, p.s, p.lado);
         lenta = calmaDoRio(rr, p.s);
+        laje = lajeDoRioEm(rr, p.s);
         // Topo da parede (R2): a margem sobe `frac` da altura em parede (ver
         // `chaoCortado`), a partir da faixa rasa logo abaixo do nível.
         const raso = p.nivel - 0.03;
@@ -2678,11 +2930,12 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
   }
   // N6: o brejo das baixadas de passagem é banhado (junco, taboa, chão encharcado).
   banhado = Math.max(banhado, brejoDePassagem(x, z, semente, base));
-  const lama = lamaDaBeira(x, z, semente, gramado, cascalho, varzea, banhado);
+  // R5: a laje é rocha lavada, sem lama.
+  const lama = lamaDaBeira(x, z, semente, gramado, cascalho, varzea, banhado) * (1 - laje);
   const causaHidrica = Math.max(rampa(CURVA_HIDRICA[0], CURVA_HIDRICA[1], Math.abs(curva)),
     rampa(LENTA_HIDRICA[0], LENTA_HIDRICA[1], lenta), rampa(0, 0.25, Math.max(varzea, cascalho)),
     rampa(0.2, 0.5, banhado));
-  return { curva, nascente, barranco, gramado, cascalho, topoParede, varzea, nivel, lama, banhado, causaHidrica };
+  return { curva, nascente, barranco, gramado, cascalho, topoParede, varzea, nivel, lama, banhado, causaHidrica, laje };
 }
 
 const S_LAMA = 61589;
@@ -2833,7 +3086,8 @@ export function decorDaMargem(
             const pb = pontoNoRio(rr, bx, bz);
             const barranco = barrancoEm(rr, pb, bx, bz, base(bx, bz, semente), semente, curva);
             // N6: na baixada aterrada (brejo, planície) não sobra parede.
-            if (barranco > 0.5 && brejoDePassagem(bx, bz, semente, base) < 0.05) {
+            // R5: na laje a parede é rocha, sem raiz.
+            if (barranco > 0.5 && lajeDoRioEm(rr, pb.s) < 0.5 && brejoDePassagem(bx, bz, semente, base) < 0.05) {
               const borda = bordaDoBarranco(px, pz, nx, nz, beira, semente, base);
               if (borda) {
                 const n = 1 + Math.floor(hash2(qx, qz, s0 + 28 + lado) * 3);

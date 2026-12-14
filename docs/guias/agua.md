@@ -1807,8 +1807,9 @@ travessia e a cheia não mudam.
   serra, a encosta é `VALE_PLANO` (1:5); na serra, a `VALE` de antes (1:1,6).
 - **Garganta** (`Rio.garganta`, `gargantaDoRio`): 0..1 por ponto, o corte
   além do normal de 0,35 a 1,1 u vezes a serra. Ali a margem é barranco dos
-  dois lados com a parede inteira. **Gancho da R5**: a laje de pedra lê
-  `gargantaDoRio` para pôr rocha na margem e no leito.
+  dois lados com a parede inteira, menos nas saídas da
+  [R5](#laje-de-pedra-quedinhas-e-garganta-transitável-r5), que também põe
+  a rocha na margem e no leito.
 
 Medido (sementes 42 e 7, 3×3 bacias): pontos com o nível subindo 19 e 198
 → 0; corte fora da serra P99 3,25/3,09 u → 1,32/0,65 u (P90 0,54/0,15), e
@@ -1839,6 +1840,76 @@ banco de cascalho pleno e sem banco na garganta.
 Não verificado: a leitura no aparelho (lagoa, brejo e vale largo), o FPS e
 a montagem dos chunks (o vale mais largo e as baixadas leem mais chão em
 volta do rio).
+
+## Laje de pedra, quedinhas e garganta transitável (R5)
+
+Bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano)
+(2026-12-14). Onde o rio tem força na serra a água lava o solo: margem e
+leito de rocha, e o rio desce em degraus. Tudo na
+[hidrografia](../../web/src/sim/mapa/hidrografia.ts), por regra; a
+travessia, a cheia e a regra da água não mudam.
+
+- **Laje** (`Rio.laje`, `lajeDoRioEm`, 0..1 por ponto): o declive médio do
+  nível em ±8 u (`JANELA_LAJE`), em rampa de 0,03 a 0,07 (`LAJE_DECLIVE`),
+  vezes a serra (`LAJE_SERRA`, 0,2–0,5 da rampa `SERRA_GARGANTA`); toda
+  garganta da N6 é laje. Nada no olho d'água; nas baixadas de passagem (e 2
+  pontos em volta) só a garganta. Medido (9 bacias): 47–89 pontos de 2 u por
+  semente (42, 7, 3, 11, 99, 5), só na serra.
+- **Quedinhas d'água** (`Rio.queda`, `quedasDoRio`): na laje o nível não
+  desce em rampa. Cada poço vai do ponto depois de uma queda até onde o nível
+  original já desceu a altura sorteada (`QUEDA_ALVO`, 0,25–0,45 u) ou até 5
+  pontos (`POCO_MAX`), e fica no nível do fim dele; a queda na entrada leva a
+  descida toda. O nível só desce e nunca passa do original (a garganta é
+  medida antes, pelo corte da N6). Quedas de 0,14 a 0,6 u (`QUEDA_MIN`,
+  `QUEDA_MAX`; fora disso o trecho segue em rampa), a 6 u ou mais do olho e
+  do destino, nunca na passagem. Medido: 16–38 quedas por semente, altura
+  mediana ~0,28 u. No eixo (`pontoNoRio`) a queda ocupa `QUEDA_LARGURA` (2,2)
+  u de caminho por u de altura no meio do segmento: o leito acompanha a ~34°,
+  abaixo da falésia de 45° da [regra do relevo](criatura.md) — o lobo sobe e
+  desce o rio a pé.
+- **Água branca** (`AguaFixa.queda`, só desenho): da borda da laje ao pé da
+  queda e um pouco no poço de baixo; `fluxoVisual` a soma à corredeira e à
+  velocidade desenhada (a regra da correnteza não lê).
+- **Saídas da garganta** (`Rio.saidas`, `saidaEm`): a parede dos dois lados
+  prendia o lobo no leito (até 146 u na semente 7). A cada 10–14 u de
+  garganta (`PASSO_SAIDA`, `PASSO_SAIDA_VAR`), alternando os lados, a parede
+  vira rampa de laje — o tálus de uma grota lateral: sem barranco já na
+  metade da saída e com a encosta a `VALE_SAIDA` (2,6) u por u de altura,
+  ~30° no pé. A saída é medida no **mundo**, pelo eixo dela (ponto do rio e
+  normal do lado), cheia até 2,5 u do eixo e sumindo em 5,5, um pouco mais
+  larga em cima: pela fração do rio, no alto da rampa numa curva, o ponto do
+  eixo mais perto andava vários u e a parede voltava no meio dela.
+- **Desenho** ([`terreno_relevo_view`](../../web/src/terreno_relevo_view.ts)):
+  canal novo da margem viva (`MargemViva.laje`, o 9º de `CANAIS_VIVA`,
+  atributo `margemLaje`). Na parede e numa faixa recortada até ~1,8 u da
+  água, rocha cinza (`uLaje`, `uLajeEscura`) em placas com fendas, estratos
+  horizontais na parede e mais escura onde a água molha; no leito, laje
+  escura com limo. Toma o lugar da terra do barranco, das camadas e da lama:
+  a laje não tem lama (`lama` × (1 − laje)) nem raiz (`decorDaMargem`).
+- **Mapa global (GL1):** a laje lê só o relevo (serra) e o rio; a
+  temperatura por lugar, quando vier, pode entrar como mais um fator da
+  receita (gelo na queda, musgo na laje úmida) sem mudar o traçado.
+
+Testes: `margem_r5.test.ts` (laje só na serra com força e em toda
+garganta; quedas na laje com o nível caindo de uma vez, leito abaixo de 45°
+e água branca; nada de espuma fora delas; a saída sobe sem passo acima de
+45°; margem de laje sem lama e sem raiz; 6 sementes, 9 bacias). A
+`agua_a8c` volta a contar a garganta no canal fechado: o maior trecho preso
+cai de 146 para ≤ 10 (semente 7). Ajustados, com a causa no comentário:
+`margem_r2` (as raízes que ancoravam na semente 42 eram parede de serra, que
+virou laje: os chunks de 3 sementes entram juntos, ordenados pelas raízes que
+`ancoraDaRaiz` aceita no chão analítico tomado na malha de 0,5 u).
+
+Custo (bench de 51 mil `aguaEm` e 25 mil `margemVivaEm` nas sementes 42 e
+7, antes → depois): `aguaEm` 23,7/16,3 → 21,3/14,4 µs, `margemVivaEm`
+8,4/5,7 → 7,0/6,2 µs, 9 bacias 298/225 → 323/221 ms — dentro do ruído; o
+chunk com margem leva um float a mais por vértice.
+
+Capturas por software: `tools/captura.sh --local --semente 7 --lobo 228,186
+--zoom 0.6` (garganta com a parede de laje e a saída) e `--semente 42 --lobo
+214,86 --zoom 0.5` (riacho da serra com as quedinhas). Não verificado: o FPS
+no aparelho; a queda vista de perto no celular (a câmera de cima mostra pouco
+do degrau); a vegetação da beira continua nascendo na laje (é da flora).
 
 ## Beira de mata e resto da F3 (R6)
 

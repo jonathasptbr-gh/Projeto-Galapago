@@ -69,6 +69,8 @@ export interface AguaFluxo {
   tipo: 'lago' | 'rio';
   /** N2: fração da velocidade na seção do rio (0..1, ausente = 1); só desenho. */
   corrente?: number;
+  /** R5: água branca da quedinha d'água (0..1, ausente = 0); só desenho. */
+  queda?: number;
 }
 
 /**
@@ -88,6 +90,12 @@ export function fluxoVisual(
   // N2: a correnteza desenhada é rápida sobre o talvegue e para na beira.
   let v = velocidadeCorrenteza(agua.declive, agua.tipo) * (agua.corrente ?? 1);
   let corr = corredeira(agua.declive, agua.tipo);
+  // R5: na quedinha d'água a lâmina despenca branca e rápida, beira a beira.
+  const queda = agua.tipo === 'rio' ? agua.queda ?? 0 : 0;
+  if (queda > 0) {
+    corr = Math.max(corr, queda);
+    v = Math.max(v, CORRENTEZA_MAX * queda);
+  }
   if (agua.tipo === 'lago') { dx = 0; dz = 0; }
   const tg = Math.tan(PLUMA_ABERTURA * Math.PI / 180);
   for (const b of bocas) {

@@ -171,6 +171,8 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   // N1: altura do chão acima da água e lama com causa (vec2). Sem margem o
   // buffer é zero, mas aí a `beiraAgua` também é: nada da beira se desenha.
   geo.setAttribute('margemAgua', new THREE.InterleavedBufferAttribute(intercalado, 2, 6));
+  // R5: laje de pedra (margem e leito de rocha).
+  geo.setAttribute('margemLaje', new THREE.InterleavedBufferAttribute(intercalado, 1, 8));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
@@ -197,12 +199,14 @@ attribute vec4 margemViva;
 attribute float margemCorte;
 attribute float margemVarzea;
 attribute vec2 margemAgua;
+attribute float margemLaje;
 varying vec4 vPesosBioma;
 varying float vBeiraAgua;
 varying vec4 vMargemViva;
 varying float vMargemCorte;
 varying float vMargemVarzea;
 varying vec2 vMargemAgua;
+varying float vMargemLaje;
 varying float vChaoY;
 `;
 
@@ -213,6 +217,7 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       vMargemCorte = margemCorte;
       vMargemVarzea = margemVarzea;
       vMargemAgua = margemAgua;
+      vMargemLaje = margemLaje;
       vChaoY = (modelMatrix * vec4(transformed, 1.0)).y;
 `;
 
@@ -230,12 +235,15 @@ uniform vec3 uPraia;
 uniform vec3 uBarranco;
 uniform vec3 uMusgo;
 uniform vec3 uCamada;
+uniform vec3 uLaje;
+uniform vec3 uLajeEscura;
 varying vec4 vPesosBioma;
 varying float vBeiraAgua;
 varying vec4 vMargemViva;
 varying float vMargemCorte;
 varying float vMargemVarzea;
 varying vec2 vMargemAgua;
+varying float vMargemLaje;
 varying float vChaoY;
 `;
 
@@ -367,6 +375,9 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // Fora do if: a amostra de textura com derivadas implícitas não fica
         // em fluxo divergente.
         float ondulaParede = texture2D(tDetalhe, vChaoXZ * 0.21).r;
+        // R5: placas e grão da laje de pedra (fora do if, pelo mesmo motivo).
+        float lajeT1 = texture2D(tDetalhe, vChaoXZ * 0.55 + vec2(0.17, 0.83)).r;
+        float lajeT2 = texture2D(tDetalhe, vChaoXZ * 1.9 + vec2(0.61, 0.29)).r;
         if (parede > 0.001) {
           // Camadas de terra paralelas ao topo, pela profundidade abaixo dele:
           // variações da própria cor do barranco (a mesma família da lama e do
@@ -381,6 +392,18 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         }
         float corte = 1.0 - smoothstep(0.8, 0.95, abs(nParede.y));
         corBioma = mix(corBioma, corBarranco, max(max(naBarranco * corte, encostaBeira * 0.85), parede) * naBeira);
+        // R5: laje de pedra — rocha lavada em placas com fendas, na parede
+        // (com estratos horizontais) e numa faixa recortada rente à água;
+        // mais escura onde a água molha. Toma o lugar da terra e da lama.
+        float laje = smoothstep(0.15, 0.6, vMargemLaje) * naBeira;
+        float ingreme = 1.0 - smoothstep(0.55, 0.85, abs(nParede.y));
+        float fenda = 1.0 - smoothstep(0.0, 0.05, abs(lajeT1 - 0.5));
+        float estrato = 0.5 + 0.5 * cos((vChaoY + (lajeT1 - 0.5) * 0.15) * 3.14159 / 0.22);
+        vec3 corLaje = mix(uLajeEscura, uLaje, 0.35 + 0.45 * lajeT2 + 0.2 * rb2) * luzBioma;
+        corLaje *= (1.0 - 0.45 * fenda) * mix(1.0, 0.82 + 0.18 * estrato, ingreme);
+        corLaje *= mix(0.72, 1.0, smoothstep(0.0, 0.12, hAgua));
+        float naLaje = max(1.0 - smoothstep(1.0, 1.8, distTerra + (lajeT1 - 0.5) * 0.8), ingreme);
+        corBioma = mix(corBioma, corLaje, laje * naLaje);
         // Musgo da nascente: verde fechado só rente às pedras do olho d'água.
         float musgo = nascente * smoothstep(0.35, 0.6, rb1 * 0.5 + seixo * 0.5 + 0.15) *
           (1.0 - smoothstep(0.25, 0.6, distTerra + (rb2 - 0.5) * 0.2));
@@ -396,6 +419,10 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         corLeito = mix(corLeito, uPraia * (0.85 + 0.3 * seixo) * luzBioma, praia * 0.45);
         // R3: sob os dedos e as poças da várzea o fundo é lama escura com limo.
         corLeito = mix(corLeito, mix(uTerraMolhada * (0.5 + 0.3 * seixo), uLeitoLimo * 0.7, limo * 0.6) * luzBioma, varzea * 0.75);
+        // R5: leito de laje — rocha escura lavada, fendas e limo nas placas.
+        vec3 corLajeLeito = mix(uLajeEscura, uLaje, 0.25 + 0.4 * lajeT2) * (1.0 - 0.35 * fenda) * luzBioma;
+        corLajeLeito = mix(corLajeLeito, uLeitoLimo * 0.8 * luzBioma, limo * 0.3);
+        corLeito = mix(corLeito, corLajeLeito, laje * 0.85);
         corBioma = mix(corBioma, corLeito, dentroAgua);
         leitoMarca = mix(1.0, ${ALFA_LEITO.toFixed(2)}, step(0.5, dentroAgua));
         diffuseColor.rgb = corBioma / max(vColor.rgb, vec3(1e-3));
@@ -427,6 +454,9 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     // R2: a faixa alternada da parede do barranco — terra um pouco mais
     // clara e quente que o `uBarranco`, da família da lama (`uTerraMolhada`).
     uCamada: { value: new THREE.Color('#7f5f3f') },
+    // R5: laje de pedra — rocha cinza-parda lavada e a da fenda/molhada.
+    uLaje: { value: new THREE.Color('#a19f98') },
+    uLajeEscura: { value: new THREE.Color('#57565a') },
     uRochaNormalY: {
       value: new THREE.Vector2(
         Math.cos((Math.max(...borda.rochaEncosta) * Math.PI) / 180),
