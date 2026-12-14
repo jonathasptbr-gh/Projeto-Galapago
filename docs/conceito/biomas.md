@@ -296,7 +296,7 @@ Citadas como técnica, não como modelo a copiar:
 - **Escala pela proporção real:** a caminhada do início ao polo leva a
   mesma fração do ano que um humano levaria do Equador ao Polo Norte
   (~10 000 km a ~40 km/dia ≈ 250 dias ≈ **68% do ano**). O ano do jogo
-  passa a durar **12 h reais** (estação de 3 h, era 11,2 h) → o polo fica a
+  passa a durar **12 h reais** (estação de 3 h, era 11,2 h; mantém 28 dias por estação, o dia cai de 24 para ~6,4 min) → o polo fica a
   **~8,2 h de trote** ≈ 100 000 células ≈ **~390 bacias**. A essa distância
   a precisão de ponto flutuante pede **origem flutuante** (recentrar o
   mundo); o GL1 confere e resolve.

@@ -35,7 +35,7 @@ mexe só na linha do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (N6 publicada) | R5 | outra frente em `água`/hidrografia |
-| Beira e flora | — (item 2 publicado) | lote L10 → T2 → item 3 | outra frente em flora ou na camada da beira |
+| Beira e flora | lote L10 (em andamento; item 2 publicado) | T2 → item 3 | outra frente em flora ou na camada da beira |
 | Chão da beira | V1 + lote L8 (em andamento; L7 publicado) | P1 → lote L11 | a R5 (as duas mexem nas receitas de margem) |
 | Testes | — (L4 publicado) | lote L9 (liberado: CB3 e item 2 publicados) | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
@@ -153,7 +153,7 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 | 1 | ~~**Pântano completo**~~ | virou a R4 do bloco de rios | — |
 | T1 | ~~**Árvores maiores, troncos e galhos**~~ feito, com o L5 ([guia](guias/flora.md#porte-troncos-caídos-e-galhos-t1-e-a-árvore-curvada-l5)) | pedido do operador (2026-12-13): o tronco caído é maior que qualquer árvore viva; árvores maiores que justifiquem os troncos e mais faixas de tamanho entre elas; mais versões de tronco caído e de galhos; junto, o lote L5 — árvore da beira curvada, não só inclinada ([guia](guias/flora.md)); vem antes dos frutos para que as âncoras sejam feitas já nos modelos novos (operador, 2026-12-13) | — |
 | 2 | ~~**Frutos nas árvores F1**~~ feito ([guia](guias/flora.md#frutos-nas-árvores-item-2-f1)) | frutos visíveis nas árvores (âncoras existem), aparecendo/sumindo com calendário sazonal | T1 |
-| T2 | **Revisão das espécies antigas** | pedido do operador (2026-12-14): a árvore em "funil de galhos" com folhas só por fora (uma das cinco antigas da oficina F0 — confirmar qual) é feia: trocar por espécie mais estética no mesmo papel ecológico; a **palmeira** só existe adulta e destoa do ecossistema temperado (neve, outono, carvalho, bisão, lobo). **Decisão do operador (2026-12-14): a palmeira sai**, substituída por espécies temperadas — por enquanto o **salgueiro na beira** (curva naturalmente sobre a água); a árvore em funil também é trocada por espécie temperada no mesmo papel; figueira/emergente, se destoarem, a sessão propõe e o operador decide | T1, L10 |
+| T2 | **Revisão das espécies antigas** | pedido do operador (2026-12-14): a árvore em "funil de galhos" com folhas só por fora (uma das cinco antigas da oficina F0 — confirmar qual) é feia: trocar por espécie mais estética no mesmo papel ecológico; a **palmeira** só existe adulta e destoa do ecossistema temperado (neve, outono, carvalho, bisão, lobo). **Decisão do operador (2026-12-14): a palmeira sai**, substituída por espécies temperadas — por enquanto o **salgueiro na beira** (curva naturalmente sobre a água); o **butiá** (F1, palmeira) também sai, trocado por frutífera temperada no mesmo papel (pereira, ameixeira ou nogueira), com fruto e calendário do item 2 adaptados; escolher as espécies já pensando nas faixas frias do GL3; a árvore em funil também é trocada por espécie temperada no mesmo papel; figueira/emergente, se destoarem, a sessão propõe e o operador decide | T1, L10 |
 | 3 | **F2 — arbustos e chão** | amora, framboesa, mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem, cogumelos por nicho | 2 (camada de fruto) |
 | 4 | ~~**F3 — plantas de água e pântano**~~ | virou a N3 (núcleo) e a R6 (resto) | — |
 | 5 | **Calibração de clima/estações** | números e aparência de temperatura, neve, chuva, vento, noite validados em mobile real ([conceito](conceito/mundo.md)) | — |
@@ -170,7 +170,7 @@ de um eixo até a calota; calota infinita e hostil com ilusão de saída; polo a
 | # | item | o que entrega | depende de |
 |---|------|---------------|------------|
 | GL0 | ~~**Decisão**~~ feito (2026-12-14) | ver o conceito | — |
-| GL1 | **Campo de temperatura e escala** | temperatura média por lugar (latitude com desvio, altitude proporcional ao clima), faixa inicial igual à de hoje; **ano de 12 h** (calendário, frutos e estações recalibrados); origem flutuante para ~390 bacias; testes de regra e de emenda | GL0 |
+| GL1 | **Campo de temperatura e escala** | temperatura média por lugar (latitude com desvio, altitude proporcional ao clima), faixa inicial igual à de hoje; **ano de 12 h** com 28 dias por estação (dia de ~6,4 min; calendário, frutos e estações recalibrados); origem flutuante para ~390 bacias; testes de regra e de emenda | GL0 |
 | GL2 | **Clima pelo lugar** | temperatura, chuva e neve pela posição; neve já pronta no trecho que entra na janela; neve permanente na calota | GL1, item 5 |
 | GL3 | **Flora por faixa (completa)** | espécies por faixa (bétula, abeto, líquen, salgueiro-anão…), linha de árvore pela temperatura, tundra com chão próprio | GL1, T2, item 3 |
 | GL4 | **Água fria e gelo** | gelo sazonal e permanente no lago; anda-se por cima e o **gelo fino quebra**; rio menor no frio | GL2 |
