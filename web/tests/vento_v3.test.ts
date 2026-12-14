@@ -31,6 +31,8 @@ import {
   pontaDaTrilha,
 } from '../src/sim/trilha_baixa';
 import { ABRE_PASSAGEM } from '../src/grama_view';
+import { FORTE_INCLINA, FORTE_ONDAS, FORTE_PROPRIO, GLSL_VENTO_PORTE, totalDoVento } from '../src/sim/vento_porte';
+import { GLSL_VENTO_FORTE, acompanha, ondasDoForte } from '../src/sim/vento_forte';
 
 describe('V3 — a brisa um pouco mais forte nas plantas pequenas', () => {
   /** A amplitude do V2c (0,8·√h, entre 0,3 e 2). */
@@ -242,5 +244,95 @@ describe('V3 — a grama baixa abre como a alta e fica aberta o mesmo tempo', ()
     expect(GLSL_TRILHA_BAIXA).toContain(`${DESLOCA_TRILHA.toFixed(3)} / max(h, 1e-3)`);
     // (O vegetacao.test confere que a cerda e o cartão chamam `empurraBaixo`
     // e não têm mais a dobra pela base.)
+  });
+});
+
+// --- parte 4 ---------------------------------------------------------------
+
+describe('V3 (parte 4) — vento forte em camadas e ondas, nunca em uníssono', () => {
+  const serie = (ao: number, at: number, h: number, forca = 2.0): number[] => {
+    const out: number[] = [];
+    for (let t = 0; t < 30; t += 0.05) out.push(totalDoVento(forca, t, ao, 0.3, 1.5 / Math.sqrt(h), 0, 0, at, h));
+    return out;
+  };
+  const correlacao = (a: number[], b: number[]): number => {
+    const ma = a.reduce((s, v) => s + v, 0) / a.length;
+    const mb = b.reduce((s, v) => s + v, 0) / b.length;
+    let ab = 0, aa = 0, bb = 0;
+    for (let i = 0; i < a.length; i++) {
+      ab += (a[i] - ma) * (b[i] - mb);
+      aa += (a[i] - ma) ** 2;
+      bb += (b[i] - mb) ** 2;
+    }
+    return ab / Math.sqrt(aa * bb);
+  };
+
+  it('no dia limpo nada muda: o total não depende do lugar nem da altura', () => {
+    for (const forca of [0, 0.2, 0.6, 0.8]) {
+      for (const t of [0, 3.3, 17]) {
+        const ref = totalDoVento(forca, t, 0, 0.3, 1.5, 0.2, 0.4);
+        for (const [ao, at, h] of [[5, 0, 0.4], [-12, 7, 1.2], [40, -3, 3]]) {
+          expect(totalDoVento(forca, t, ao, 0.3, 1.5, 0.2, 0.4, at, h)).toBe(ref);
+        }
+      }
+    }
+  });
+
+  it('pontos vizinhos no rumo do vento não ficam em fase, e o campo não anda em uníssono', () => {
+    for (const h of [0.3, 0.6, 1.2]) {
+      const a = serie(0, 0, h);
+      for (const d of [2, 4, 8]) expect(correlacao(a, serie(d, 0, h)), `h ${h} d ${d}`).toBeLessThan(0.85);
+    }
+    // Num instante, o campo (60 pontos espalhados) tem espalhamento visível.
+    for (const t of [1, 7.5, 22]) {
+      const v: number[] = [];
+      for (let i = 0; i < 60; i++) v.push(totalDoVento(2.0, t, (i * 7.3) % 40, 0.3, 1.5 / Math.sqrt(0.4), 0, 0, (i * 3.1) % 25, 0.4));
+      const m = v.reduce((s, x) => s + x, 0) / v.length;
+      const dp = Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / v.length);
+      expect(dp, `t ${t}`).toBeGreaterThan(0.03);
+    }
+  });
+
+  it('coerente: as ondas correm a favor do vento (o ponto de baixo atrasa)', () => {
+    const a = serie(0, 0, 3);
+    const b = serie(3, 0, 3);
+    let melhor = -Infinity;
+    let lag = 0;
+    for (let k = -40; k <= 40; k++) {
+      const x = k >= 0 ? a.slice(0, a.length - k) : a.slice(-k);
+      const y = k >= 0 ? b.slice(k) : b.slice(0, b.length + k);
+      const c = correlacao(x, y);
+      if (c > melhor) {
+        melhor = c;
+        lag = k;
+      }
+    }
+    expect(lag).toBeGreaterThan(0);
+    expect(melhor).toBeGreaterThan(0.8);
+  });
+
+  it('pela altura: o alto acompanha as ondas longas, a grama também as curtas', () => {
+    const rugosidade = (h: number) => {
+      let s = 0;
+      for (let t = 0; t < 30; t += 0.05) s += Math.abs(ondasDoForte(3, 1, t + 0.05, h) - ondasDoForte(3, 1, t, h));
+      return s;
+    };
+    expect(rugosidade(3)).toBeLessThan(0.9 * rugosidade(0.3));
+    expect(acompanha(0.57, 1.2)).toBeGreaterThan(0.9);
+    expect(acompanha(1.6, 1.2)).toBeLessThan(0.3);
+  });
+
+  it('entra e sai suave com a força, e o máximo fica perto do de antes', () => {
+    let salto = 0;
+    let antes = totalDoVento(0.7, 4, 3, 0.3, 1.5, 0, 0, 2, 0.4);
+    for (let f = 0.71; f <= 2.2; f += 0.01) {
+      const v = totalDoVento(f, 4, 3, 0.3, 1.5, 0, 0, 2, 0.4);
+      salto = Math.max(salto, Math.abs(v - antes));
+      antes = v;
+    }
+    expect(salto).toBeLessThan(0.02);
+    expect(FORTE_INCLINA + FORTE_ONDAS + FORTE_PROPRIO).toBeCloseTo(0.6, 6);
+    expect(GLSL_VENTO_FORTE).toContain('float ondasDoForte(vec2 p, float altura)');
+    expect(GLSL_VENTO_PORTE).toContain('ondasDoForte(p, altura)');
   });
 });

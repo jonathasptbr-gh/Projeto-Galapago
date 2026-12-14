@@ -66,8 +66,9 @@ brisas espaçadas no tempo e no espaço passam pela vegetação
 ([V2](agua.md#brisa-visível-e-rajada-na-grama-v2),
 [V2b](agua.md#brisas-espaçadas-e-rajada-rara-v2b)); no
 [V3](agua.md#brisa-mais-forte-e-grama-baixa-abrindo-como-a-alta-v3) a brisa
-ficou um pouco mais forte nas plantas pequenas e a grama baixa passou a abrir
-na passagem como a alta.
+ficou um pouco mais forte nas plantas pequenas, a grama baixa passou a abrir
+na passagem como a alta e o vento forte (frente, tempestade) balança o campo
+em ondas que correm no rumo do vento, em camadas, nunca em uníssono.
 As copas e os troncos seguem o vento rígido de antes.
 
 [`fogo.ts`](../../web/src/sim/fogo.ts) propaga por combustível, umidade e

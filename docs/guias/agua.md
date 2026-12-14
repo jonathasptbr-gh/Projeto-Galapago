@@ -2548,7 +2548,8 @@ dá um tremido de ~2 px e assenta em ~2 s (o sopro dura 6); a grama mais alta
   (`respostaBrisaEm`), não a força do sopro.
 - **Fica como estava**: a rajada no ponto (`rajadaEm`) e o vento forte
   (frente e tempestade, força de fundo > 0,8, que ainda balança o campo
-  inteiro junto — pendente de decisão do operador). As copas e troncos das
+  inteiro junto; virou ondas no
+  [V3](#brisa-mais-forte-e-grama-baixa-abrindo-como-a-alta-v3)). As copas e troncos das
   árvores não leem os sopros (só a rajada no animal, `world.ts`); não
   entraram.
 
@@ -2626,12 +2627,32 @@ Conferir no celular: andar devagar pelo campo de grama baixa — a grama abre
 aberto atrás por uns 10–20 s, voltando aos poucos, como antes. Parado no
 capim, a brisa que passa já se vê na grama baixa (um tremido curto).
 
+- **Vento forte em ondas** (parte 4, decisão do operador, 2026-12-14:
+  "pode fazer o campo todo balançar, mas não de forma sincronizada"):
+  com a força de fundo acima de 0,8 (frente, tempestade, ventania) o
+  balanço vem de três ondas que correm no rumo do vento
+  ([vento_forte](../../web/src/sim/vento_forte.ts), `CAMADAS_FORTE`: 20 u a
+  4 u/s, 7 u a 3 u/s com rumo desviado 20°, 2,4 u a 2 u/s desviada −29°) e
+  de uma modulação lenta ao longo da frente (faixas mais e menos fortes,
+  70–100%). Cada planta acompanha a onda que o seu período (lei do V2c)
+  deixa, `1/(1 + (T/P)⁴)`: a grama segue as três, o alto quase só as
+  longas. O vento forte é `0,32 + 0,22 × ondas + 0,06 × balanço próprio`
+  (era `0,35 + 0,25 × vaivém`, o campo todo em fase): mesmo máximo, mesma
+  entrada suave com a força. No dia limpo (≤ 0,8) nada muda — o `if` do
+  shader nem calcula as ondas. Custo (o mesmo banco de 600 mil vértices):
+  dia limpo 208 → 215 ms, tempestade 211 → 206 ms — no ruído; no vento
+  forte são três `sin` e uma divisão a mais por vértice.
+
 Testes: `vento_v3.test.ts` (o ganho da brisa por altura e a forma do V2c
 intacta; o tempo aberto igual em quatro passadas — velocidades de passo,
 trote e corrida, rumos e alturas — nos limiares de 10, 25 e 50%, e depois
 da mola a ponta é exatamente a de antes; abre antes do carimbo e sem o
-tranco dele; a abertura na proporção da baixa; o GLSL é o da regra);
+tranco dele; a abertura na proporção da baixa; o GLSL é o da regra; no
+vento forte, pontos a 2–8 u no rumo do vento sem correlação alta, o campo
+espalhado num instante, as ondas correndo a favor do vento, o alto mais
+liso que a grama, entrada suave com a força e nada muda no dia limpo);
 `vegetacao.test.ts` confere que a cerda e o cartão chamam `empurraBaixo`.
+
 ## Hastes espaçadas no cartão do junco (lote L12: B23)
 
 Pedido do operador (2026-12-14, depois do L7): com o traço grosso da R6b, as
