@@ -2958,6 +2958,16 @@ inteiro igual ao `aguaHash`).
   ondulação; `tools/captura.sh --onda N [--passo S]` tira N quadros, S s
   entre eles, no mesmo enquadramento.
 
+![A regra pura: altura da ondulação ao longo de 60 u de margem × 60 s, no rio correndo, no remanso e no lago — as faixas inclinadas são as cristas correndo rio abaixo, mais deitadas (rápidas) na corrente](../estudos/r7/r7c_ondulacao_espaco_tempo.jpg)
+
+![Rio correndo (semente 42, 241,257; energia ~0,4): a beira de cascalho em cinco instantes, 1,5 s entre eles](../estudos/r7/r7c_rio_onda_prancha.jpg)
+
+![Lago (semente 42, o do início): a linha quase não anda — fator 0,4, ritmo lento, e o capim cobre a beira](../estudos/r7/r7c_lago_onda_prancha.jpg)
+
+Animações: [rio](../estudos/r7/r7c_rio_onda.gif) · [lago](../estudos/r7/r7c_lago_onda.gif)
+(captura por software, câmera com pequenos saltos entre quadros; o lobo e o
+vento também mexem).
+
 ![Praia de cascalho (semente 42, 45,199), seis instantes de um ciclo (etapa 2, ainda com a mini-maré de onda única)](../estudos/r7/r7_cascalho_mare_prancha.jpg)
 
 ![Laje na garganta (semente 7, 229,−21): sem degraus do anel](../estudos/r7/r7_laje7_mare_prancha.jpg)

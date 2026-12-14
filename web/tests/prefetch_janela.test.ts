@@ -371,9 +371,9 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
           .toEqual(geometriaAguaInterior(principal.relevo)!.getAttribute('turvoAgua').array);
         laminaW.deleteAttribute('turvoAgua');
         // R7: a beira viva (receita, anel seco e teto do recuo) também nasceu
-        // depois: confere contra a lâmina atual e sai da comparação antiga.
+        // depois (R7c: a onda), confere contra a lâmina atual e sai da comparação antiga.
         const atual = geometriaAguaInterior(principal.relevo)!;
-        for (const nome of ['beiraViva', 'beiraAnel', 'beiraRecuo']) {
+        for (const nome of ['beiraViva', 'beiraOnda', 'beiraAnel', 'beiraRecuo']) {
           const a = laminaW.getAttribute(nome), b = atual.getAttribute(nome);
           for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) {
             expect(a.getComponent(i, k), nome).toBe(b.getComponent(i, k));
@@ -387,7 +387,7 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
         const novaSolta = geometriaAguaInterior(principal.relevo, solto);
         const antigaSolta = geometriaAguaInteriorAntiga(principal.relevo, solto);
         expect(novaSolta === null).toBe(antigaSolta === null);
-        if (novaSolta && antigaSolta) iguais(novaSolta.deleteAttribute('turvoAgua').deleteAttribute('beiraViva').deleteAttribute('beiraAnel').deleteAttribute('beiraRecuo'), antigaSolta);
+        if (novaSolta && antigaSolta) iguais(novaSolta.deleteAttribute('turvoAgua').deleteAttribute('beiraViva').deleteAttribute('beiraOnda').deleteAttribute('beiraAnel').deleteAttribute('beiraRecuo'), antigaSolta);
       }
     }
     laminaPorFileira.set(f, comLamina);
