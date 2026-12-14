@@ -270,6 +270,14 @@ const S_FASE = 13121;
 /** Cache por semente, chave numérica da célula de grade. */
 const caches = new Map<number, Map<number, Bacia>>();
 
+/**
+ * Esquece todas as bacias (e, com elas, as memórias presas a cada rio e
+ * lago). Para teste: a água tem de dar o mesmo com o cache frio ou quente.
+ */
+export function esquecerBacias(): void {
+  caches.clear();
+}
+
 function chaveGrade(gx: number, gz: number): number {
   return (gx + 0x8000) * 0x10000 + (gz + 0x8000);
 }
@@ -2030,7 +2038,9 @@ function contextoDoLado(r: Rio, i: number, sinal: number, semente: number, base:
   }
   cache[k] = v;
   cache[k + 1] = w;
-  return campo ? w : v;
+  // Devolve o que ficou guardado (Float32), não o Float64 da conta: a
+  // primeira consulta tem de dar o mesmo que as seguintes.
+  return cache[k + campo];
 }
 
 /**

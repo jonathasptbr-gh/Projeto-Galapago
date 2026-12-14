@@ -494,6 +494,12 @@ igual ou melhor.
   longe e para quando a caixa seguinte passa do melhor; no empate vale o
   segmento de menor índice, como antes. Resultado bit a bit igual:
   `hash_agua.test` guarda os hashes gravados antes da troca.
+- **Mesma água com memória fria ou quente.** Toda memória da água devolve
+  o valor que guardou, também na primeira consulta (`contextoDoLado` guarda
+  em Float32 e devolvia o Float64 da conta só da primeira vez).
+  `agua_ordem.test` consulta uma grade de 10 000 pontos com as bacias frias
+  (`esquecerBacias`), quente e em ordem embaralhada, em 3 sementes, e exige
+  igualdade exata.
 - **Sem transbordar.** O desfoque que arredonda a beira empoçada agia sobre a
   profundidade inteira: o rio fundo (0,3–0,8 u) contra a margem seca empurrava
   a linha d'água ~1 u para a terra. Agora a profundidade entra no desfoque
