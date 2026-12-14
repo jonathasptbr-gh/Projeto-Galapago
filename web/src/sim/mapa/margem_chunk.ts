@@ -14,7 +14,7 @@ import { fluxoVisual } from '../agua_fluidez';
 import { indiceNivel } from '../niveis';
 import { alturaChao } from './altura_jogo';
 import { MARGEM_MAX, distanciaMargem, haloMargem } from '../agua_margem';
-import { inclinacaoEm, receitaDaBeira } from '../beira_viva';
+import { RECUO_MAX, inclinacaoEm, receitaDaBeira } from '../beira_viva';
 import { TAMANHO_CHUNK } from './campo';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import { gerarChunkRelevo, LADO_REGIAO_PESOS, type ChunkRelevo } from './relevo_chunk';
@@ -205,7 +205,58 @@ export interface LaminaAgua {
    * lâmina tem teto nele (sem isso a borda reta do anel aparecia).
    */
   anel: Float32Array;
+  /** Vértices por linha da treliça (para `tetoDoRecuo`). */
+  lado: number;
   indices: Uint16Array | Uint32Array;
+}
+
+/**
+ * R7: folga (u) entre a meia largura do fio d'água e o recuo da linha: o
+ * ruído largo da borda (±0,06) e o começo do recorte (0,05) cabem nela.
+ */
+export const FOLGA_RECUO = 0.15;
+/** R7: até onde (u) a seção do fio é procurada a partir do vértice. */
+export const ALCANCE_SECAO = 1;
+
+/**
+ * R7: teto do recuo da linha d'água (u) por vértice da lâmina — a meia
+ * largura da seção da água ali menos `FOLGA_RECUO`, até `RECUO_MAX`. A meia
+ * largura é o maior `margemAgua` subindo pelo gradiente dela a partir do
+ * vértice (a seção do fio, até `ALCANCE_SECAO` u): no fio estreito (garganta
+ * da laje) a maré baixa recua as duas beiras e o fio não se parte no meio (o
+ * teto fixo de 0,2 u partia o pescoço do poço de cima, semente 7, em parte do
+ * ciclo); o máximo do 3×3 em volta não serve (pega o poço mais largo ao lado).
+ * Na água larga o teto é o `RECUO_MAX` de sempre. Sem margem: `RECUO_MAX`.
+ */
+export function tetoDoRecuo(margem: Float32Array | null, lado: number, total: number): Float32Array {
+  const res = new Float32Array(total).fill(RECUO_MAX);
+  if (!margem) return res;
+  const linhas = Math.floor(total / lado);
+  const m = (x: number, z: number): number => {
+    const fx = Math.min(lado - 1.001, Math.max(0, x)), fz = Math.min(linhas - 1.001, Math.max(0, z));
+    const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, i = iz * lado + ix;
+    return (margem[i] * (1 - u) + margem[i + 1] * u) * (1 - v) + (margem[i + lado] * (1 - u) + margem[i + lado + 1] * u) * v;
+  };
+  // Passo da caminhada (em células) e quantos: ~ALCANCE_SECAO u com a célula de 0,5 u.
+  const passo = 0.25, n = Math.ceil(ALCANCE_SECAO / (0.5 * passo));
+  for (let z = 0; z < linhas; z++) for (let x = 0; x < lado; x++) {
+    const i = z * lado + x;
+    // Longe da água ou fundo: o teto de sempre.
+    if (margem[i] < -RECUO_MAX || margem[i] > RECUO_MAX + FOLGA_RECUO) continue;
+    let gx = m(x + 0.5, z) - m(x - 0.5, z), gz = m(x, z + 0.5) - m(x, z - 0.5);
+    const g = Math.hypot(gx, gz);
+    let melhor = margem[i];
+    if (g > 1e-6) {
+      gx /= g; gz /= g;
+      for (let k = 1; k <= n; k++) {
+        const v = m(x + gx * passo * k, z + gz * passo * k);
+        if (v < melhor - 0.02) break;
+        melhor = Math.max(melhor, v);
+      }
+    }
+    res[i] = Math.min(RECUO_MAX, Math.max(0, melhor - FOLGA_RECUO));
+  }
+  return res;
 }
 
 /** Lâmina d'água do chunk (`null`: sem água desenhada nele). Ver `geometriaAguaInterior`. */
@@ -297,5 +348,5 @@ export function laminaDoCampo(
   const idx = total > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
   const anel = new Float32Array(total);
   for (let i = 0; i < total; i++) anel[i] = molhado[i];
-  return { pos, comNivel, mistura, alfa, prof, fluxo, turvo, anel, indices: idx };
+  return { pos, comNivel, mistura, alfa, prof, fluxo, turvo, anel, lado, indices: idx };
 }

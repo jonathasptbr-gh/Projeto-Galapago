@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { PEGADAS_GLSL, UNIFORMS_PEGADAS } from './pegadas_view';
+import { BEIRA_VIVA_GLSL } from './beira_viva_view';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
 import { lerVolume, type Volume } from './sim/relevo';
 
@@ -203,10 +204,29 @@ float relevoLamaBeira(float beira, float altura, float causa, float mancha, floa
 }
 `;
 
+/**
+ * R7 (etapa 3): a casca de lama pelo micro-relevo da beira viva — a MESMA
+ * conta do chão (`terreno_relevo_view`): a linha média anda `beiraAnda(−micro)`
+ * e o chão sobe `micro` nas pontas. Só o micro-relevo (parado): a maré não
+ * muda a lama. Sem o atributo `beiraViva` (o chão da cena detalhada) o WebGL
+ * lê 0 e nada muda. Devolve (beira, altura) deslocadas.
+ */
+const CASCA_VIVA_GLSL = `
+${BEIRA_VIVA_GLSL}
+vec2 relevoBeiraViva(vec4 viva, vec2 xz, float beira, float altura) {
+  if (beira < 0.001 || beira >= 1.6 || viva.z <= 0.0) return vec2(beira, altura);
+  float micro = viva.z * beiraForma(xz, viva.w);
+  return vec2(beira + beiraAnda(-micro, viva.x) * 0.5, altura + micro);
+}
+`;
+
 const VERTICE_DECL = `uniform sampler2D tSplat;
 uniform sampler2D tDetalhe;
 attribute float beiraAgua;
 attribute vec2 margemAgua;
+attribute vec4 beiraViva;
+varying vec4 vRelevoViva;
+${CASCA_VIVA_GLSL}
 varying float vRelevoBeira;
 varying float vRelevoAltura;
 varying float vRelevoCausa;
@@ -256,10 +276,12 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       // A8c: lama da beira com corpo — vale como G e ganha torrões (±2,5 cm
       // por vértice, onda de ~1,5 u) que a malha de 0,5 u consegue desenhar.
       float relevoMancha = texture2D(tDetalhe, relevoMundo.xz * 0.033 + vec2(0.71, 0.13)).r;
-      float relevoBeiraL = relevoLamaBeira(beiraAgua, vRelevoAltura, vRelevoCausa, relevoMancha,
+      vRelevoViva = beiraViva;
+      vec2 relevoBA = relevoBeiraViva(beiraViva, relevoMundo.xz, beiraAgua, vRelevoAltura);
+      float relevoBeiraL = relevoLamaBeira(relevoBA.x, relevoBA.y, vRelevoCausa, relevoMancha,
         lamaBordaRuido(tDetalhe, relevoMundo.xz));
       // Rente à água a lama não levanta (furaria a lâmina): só cor e bump.
-      float relevoSobe = relevoBeiraL * smoothstep(0.0, 0.45, (1.0 - beiraAgua) * 2.0);
+      float relevoSobe = relevoBeiraL * smoothstep(0.0, 0.45, (1.0 - relevoBA.x) * 2.0);
       relevoSp.g = max(relevoSp.g, relevoSobe);
       float relevoTorrao = (texture2D(tDetalhe, relevoMundo.xz * 0.11 + vec2(0.23, 0.57)).r - 0.4) * 0.05 * relevoSobe;
 
@@ -303,7 +325,9 @@ varying float vRelevoUp;
 varying float vRelevoBeira;
 varying float vRelevoAltura;
 varying float vRelevoCausa;
+varying vec4 vRelevoViva;
 ${LAMA_BEIRA_GLSL}
+${CASCA_VIVA_GLSL}
 ${PEGADAS_GLSL}
 `;
 
@@ -319,7 +343,8 @@ const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
       vec2 relevoUv = (vRelevoXZ - uChaoOrigem) / max(uChaoTam, vec2(0.001));
       vec4 relevoSp = texture2D(tSplat, relevoUv);
       // A8c: a lama da beira, a mesma conta do vértice, no fragmento.
-      float relevoBeiraL = relevoLamaBeira(vRelevoBeira, vRelevoAltura, vRelevoCausa,
+      vec2 relevoBA = relevoBeiraViva(vRelevoViva, vRelevoXZ, vRelevoBeira, vRelevoAltura);
+      float relevoBeiraL = relevoLamaBeira(relevoBA.x, relevoBA.y, vRelevoCausa,
         texture2D(tDetalhe, vRelevoXZ * 0.033 + vec2(0.71, 0.13)).r, lamaBordaRuido(tDetalhe, vRelevoXZ));
       relevoSp.g = max(relevoSp.g, relevoBeiraL);
       float relevoGrao = texture2D(tDetalhe, vRelevoXZ * uRelevoGrao).r;
@@ -370,7 +395,7 @@ const FRAGMENTO_COR = `#include <color_fragment>
       relevoCorNeve = mix(relevoCorNeve, relevoCorTrilha, relevoCobreT);\n      // Reforço de leitura: a trilha também escurece um pouco.
       // Chão da beira: na beira, a lama é a terra molhada do chão (a mesma
       // cor, mais escura rente à água); o grão e os torrões dão a variação.
-      float relevoDistBeira = (1.0 - vRelevoBeira) * 2.0;
+      float relevoDistBeira = (1.0 - relevoBA.x) * 2.0;
       vec3 relevoCorBeira = uRelevoCorLamaBeira * mix(0.78, 1.0, smoothstep(0.0, 0.35, relevoDistBeira));
       // CB2 (operador: fronteiras sem suavização): na borda da casca o chão
       // em volta é a terra úmida (×1,18) misturada à lama; a casca começa

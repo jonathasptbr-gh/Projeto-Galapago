@@ -38,7 +38,8 @@
  */
 
 import { hash2, ruidoValor } from './ruido';
-import { aguaEm, margemVivaEm, rochaDaLaje, type BaseRelevo } from './hidrografia';
+import { aguaEm, mareAltaEm, margemVivaEm, rochaDaLaje, type BaseRelevo } from './hidrografia';
+import { AVANCO_MAX } from '../beira_viva';
 import { elevacao, ruidoBordaH, ruidoBordaU, umidade } from './campo';
 
 /**
@@ -449,11 +450,15 @@ function plantaNoPonto(
   // B5 (lote L3): o junco e a taboa precisam de água — na terra só na
   // borda, rente à linha d'água e quase no nível dela; atrás, a ciperácea.
   const h = hash2(i, k, s + 8);
-  const naBorda = longe <= JUNCO_TERRA && altura <= JUNCO_TERRA_ALTURA;
+  // R7 (etapa 3): a faixa que a maré alta molha (`mareAltaEm`) é do junco;
+  // a borda vai até ela (no mínimo `JUNCO_TERRA`) e, sob ela, só junco.
+  const molhada = longe <= AVANCO_MAX && longe < mareAltaEm(x, z, semente, base);
+  const naBorda = altura <= JUNCO_TERRA_ALTURA && (longe <= JUNCO_TERRA || molhada);
+  if (molhada && !naBorda) return null;
   if (naBorda && umido > 0.3 && colTaboa > TABOA_COLONIA && altura < 0.08 && h < 0.35) {
     return { tipo: 'taboa', x, z, escala: 0.8 + 0.3 * tam, giro, naAgua: false, nivel: Number.NaN };
   }
-  const junco = naBorda && h < 0.55 + 0.45 * umido;
+  const junco = naBorda && (molhada || h < 0.55 + 0.45 * umido);
   return { tipo: junco ? 'junco' : 'ciperacea', x, z, escala: (junco ? 0.85 : 0.8) + 0.35 * tam, giro, naAgua: false, nivel: Number.NaN };
 }
 

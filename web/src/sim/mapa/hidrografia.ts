@@ -23,6 +23,7 @@
 import { SEMENTE_MUNDO, elevacao, umidade } from './campo';
 import { PASSO_BACIA, baciaEm, sitioBacia } from './bacia';
 import { hash2, ruidoValor } from './ruido';
+import { avancoDaMareAlta, inclinacaoEm, receitaDaBeira } from '../beira_viva';
 
 export type BaseRelevo = (x: number, z: number, semente: number) => number;
 
@@ -2926,6 +2927,18 @@ function curvaDoLado(r: Rio, s: number, lado: number): number {
   return curvaAssinada(r, s) * Math.sign(lado);
 }
 
+/**
+ * R7 (etapa 3): até onde a maré alta leva a linha d'água no ponto (u; +
+ * terra adentro) — `beira_viva.avancoDaMareAlta` com a receita do ponto (a
+ * mesma de `relevo.receitaBeiraEm`: o chão perto da água é `aguaEm().chao`).
+ * A planta de terra, o seixo seco e a grama nascem além disto.
+ */
+export function mareAltaEm(x: number, z: number, semente: number, base: BaseRelevo): number {
+  const v = margemVivaEm(x, z, semente, base);
+  const incl = inclinacaoEm((a, b) => aguaEm(a, b, semente, base).chao, x, z);
+  return avancoDaMareAlta(x, z, receitaDaBeira(v, incl));
+}
+
 /** Margem viva no ponto `(x, z)` (ver `MargemViva`). */
 export function margemVivaEm(x: number, z: number, semente: number, base: BaseRelevo): MargemViva {
   let curva = 0, nascente = 0, barranco = 0, gramado = 0, cascalho = 0, topoParede = 0, varzea = 0;
@@ -3061,6 +3074,12 @@ export function decorDaMargem(
   const s0 = sal(S_DECOR, semente);
   // Pedra que cairia longe dentro de outra água (junção) ou de um lago sai.
   const aceita = (x: number, z: number, max: number): boolean => aguaEm(x, z, semente, base).borda < max;
+  // R7 (etapa 3): planta de terra e seixo seco só além da maré alta (a linha
+  // d'água que anda com o micro-relevo e a mini-maré, `mareAltaEm`).
+  const seca = (x: number, z: number, max: number): boolean => {
+    const b = aguaEm(x, z, semente, base).borda;
+    return b < max && -b >= mareAltaEm(x, z, semente, base);
+  };
   const folga = 4;
   for (const b of baciasNaArea(x0 - folga, z0 - folga, x1 + folga, z1 + folga, semente, base)) {
     for (const rr of b.rios) {
@@ -3089,14 +3108,14 @@ export function decorDaMargem(
           const ang = saida + 0.9 + hash2(qx + k, qz, s0 + 5) * (Math.PI * 2 - 1.8);
           const r = RAIO_OLHO * formaDoOlho(rr, ox + Math.cos(ang), oz + Math.sin(ang)) * (1.35 + 0.25 * hash2(qx, qz + k, s0 + 6));
           const x = ox + Math.cos(ang) * r, z = oz + Math.sin(ang) * r;
-          if (dentro(x, z)) out.push({ tipo: 'planta', x, z, escala: 0.32 + 0.14 * hash2(qx + k, qz - k, s0 + 7),
+          if (dentro(x, z) && seca(x, z, 0)) out.push({ tipo: 'planta', x, z, escala: 0.32 + 0.14 * hash2(qx + k, qz - k, s0 + 7),
             giro: ang * 3.1, afundar: 0 });
         }
         for (let k = 0; k < 3; k++) {
           const ang = saida + 1.2 + k * 1.3 + hash2(qx - k, qz, s0 + 8) * 0.6;
           const r = RAIO_OLHO * 1.75 + 0.5 * hash2(qx, qz - k, s0 + 9);
           const x = ox + Math.cos(ang) * r, z = oz + Math.sin(ang) * r;
-          if (dentro(x, z)) out.push({ tipo: 'samambaia', x, z, escala: 0.5 + 0.25 * hash2(qx + k, qz + 2 * k, s0 + 10),
+          if (dentro(x, z) && seca(x, z, 0)) out.push({ tipo: 'samambaia', x, z, escala: 0.5 + 0.25 * hash2(qx + k, qz + 2 * k, s0 + 10),
             giro: ang, afundar: 0 });
         }
       }
@@ -3182,7 +3201,7 @@ export function decorDaMargem(
               const d = beira + 0.15 + hash2(qx + m, qz, s0 + 16 + lado) * 0.9;
               const t = (hash2(qx, qz + m, s0 + 17 + lado) - 0.5) * 1.2;
               const x = px + nx * d + (sx / l) * t, z = pz + nz * d + (sz / l) * t;
-              if (!dentro(x, z) || !aceita(x, z, -0.05)) continue;
+              if (!dentro(x, z) || !seca(x, z, -0.05)) continue;
               out.push({ tipo: 'rocha', x, z, escala: 0.09 + 0.08 * hash2(qx - m, qz, s0 + 18 + lado),
                 giro: hash2(qx + m, qz + m, s0 + 19 + lado) * Math.PI * 2, afundar: 0.02 });
             }
@@ -3190,7 +3209,7 @@ export function decorDaMargem(
             // Planta baixa de beira (fora da praia).
             const d = beira + 0.35 + hash2(qx, qz, s0 + 20 + lado) * 0.6;
             const x = px + nx * d, z = pz + nz * d;
-            if (!dentro(x, z) || !aceita(x, z, -0.1)) continue;
+            if (!dentro(x, z) || !seca(x, z, -0.1)) continue;
             out.push({ tipo: 'planta', x, z, escala: 0.45 + 0.25 * hash2(qx, qz - 1, s0 + 21 + lado),
               giro: hash2(qx - 1, qz, s0 + 22 + lado) * Math.PI * 2, afundar: 0 });
           }

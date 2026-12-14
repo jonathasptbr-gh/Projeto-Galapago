@@ -25,7 +25,7 @@ import * as THREE from 'three';
 import { indiceNivel } from './sim/niveis';
 import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { MARGEM_MAX } from './sim/agua_margem';
-import { CANAIS_VIVA, laminaDoCampo, margemDoCampo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
+import { CANAIS_VIVA, laminaDoCampo, margemDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { corDoTopo, coresDe } from './world_gen';
 import { COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL } from './relevo_view';
@@ -572,6 +572,8 @@ export function geometriaDaLamina(
   const viva = new THREE.InterleavedBuffer(vivaChunk ?? new Float32Array(total * CANAIS_VIVA), CANAIS_VIVA);
   geo.setAttribute('beiraViva', new THREE.InterleavedBufferAttribute(viva, 4, 9));
   geo.setAttribute('beiraAnel', new THREE.BufferAttribute(l.anel, 1));
+  // R7: teto do recuo pela meia largura do fio (o gargalo não se parte).
+  geo.setAttribute('beiraRecuo', new THREE.BufferAttribute(tetoDoRecuo(margemChunk, l.lado, total), 1));
   geo.setIndex(new THREE.BufferAttribute(l.indices, 1));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();

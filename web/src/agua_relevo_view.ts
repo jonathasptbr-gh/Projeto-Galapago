@@ -510,8 +510,10 @@ uniform vec2 uAguaSplatNeve;
 ${BEIRA_VIVA_GLSL}
 attribute vec4 beiraViva;
 attribute float beiraAnel;
+attribute float beiraRecuo;
 varying vec4 vBeiraViva;
 varying float vBeiraAnel;
+varying float vBeiraRecuo;
 #endif`)
       .replace(
         '#include <begin_vertex>',
@@ -537,6 +539,7 @@ varying float vBeiraAnel;
     vAguaMundo.y += beiraSobe;
     vBeiraViva = beiraViva;
     vBeiraAnel = beiraAnel;
+    vBeiraRecuo = beiraRecuo;
   }
 #endif
   vAguaXZ = vAguaMundo.xz;
@@ -560,6 +563,7 @@ ${BEIRA_VIVA_GLSL}
 #ifdef BEIRA_VIVA
 varying vec4 vBeiraViva;
 varying float vBeiraAnel;
+varying float vBeiraRecuo;
 #endif
 uniform vec3 uAguaLuz;
 uniform vec3 uAguaSol;
@@ -866,7 +870,9 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
       float bvMicro = vBeiraViva.z * beiraForma(vAguaXZ, vBeiraViva.w);
       float bvMare = beiraMare(beiraFase(vAguaXZ), uBeiraTempo, vBeiraViva.y);
       float bvAnda = beiraAnda(bvMare - bvMicro, vBeiraViva.x);
-      dMargem += min(bvAnda, ${AVANCO_MAX_GLSL} * clamp(vBeiraAnel, 0.0, 1.0));
+      // Água adentro, o recuo tem teto pela meia largura do fio
+      // (margem_chunk.tetoDoRecuo): o gargalo da garganta não se parte.
+      dMargem += min(max(bvAnda, -vBeiraRecuo), ${AVANCO_MAX_GLSL} * clamp(vBeiraAnel, 0.0, 1.0));
     }
 #endif
 #ifdef BEIRA_POCA
