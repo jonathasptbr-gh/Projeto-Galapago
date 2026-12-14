@@ -1,78 +1,47 @@
 /**
- * ESTUDO PX — estilo de imagem (protótipo atrás de parâmetro de URL).
+ * OPÇÃO DE IMAGEM nas configurações (decisão do operador, 2026-12-14, sobre o
+ * estudo PX — `docs/ESTUDO-PX-ESTILO.md`). A lógica pura (escolha, degraus,
+ * Automática) mora em `sim/imagem.ts`; aqui ela liga no `Pipeline`.
  *
- * Só existe com `?estilo=` no link; sem ele `instalarEstiloImagem` devolve
- * `null`, o `Pipeline` fica sem gancho e o quadro é o de sempre. Estudo, não
- * implementação definitiva: ver `docs/ESTUDO-PX-ESTILO.md`.
- *
- * - `pixel3` / `pixel4`: a cena num alvo de 1/3 ou 1/4 da resolução do perfil,
- *   ampliado sem suavização (cada texel vira um bloco). A câmera é travada na
- *   grade de texels (o desenho não "escorrega" meio pixel por quadro, que é o
- *   que faz a grama recortada cintilar) e o resto da posição volta como
- *   deslocamento inteiro na tela final, para o movimento não andar aos saltos.
- *   Sem FXAA e sem tilt-shift (desfoque em cima de pixel vira borrão); os
- *   feixes continuam, no passe em meia resolução do alvo pequeno.
- * - `pintura`: a cena em 1/2 da resolução + filtro de Kuwahara generalizado
- *   (8 setores, pesos polinomiais, Kyprianidis 2011) sobre a imagem menor,
- *   depois ampliada com suavização. Sem FXAA (o filtro já assenta as bordas).
- * - `pinturaleve`: a mesma ideia com o Kuwahara clássico (4 quadrantes de 3×3,
- *   25 leituras e quase nenhuma conta) — a alternativa barata.
- * - `meia`: controle do estudo — só a resolução de `pintura`, sem o filtro.
- *
- * Opções combináveis (também só no link): `&paleta=1` quantiza a cor (6 níveis
- * por canal) com pontilhado Bayer 4×4 preso ao mundo; `&alfa=a2c` liga MSAA 4×
- * no alvo pequeno e alpha-to-coverage nos materiais com recorte por alfa;
- * `&alfa=0.5` (número) troca o limiar do recorte desses materiais.
+ * - **Normal**: sem gancho e com o passe final de sempre — o quadro é o mesmo
+ *   de antes da opção existir.
+ * - **Pixel 1/3**: a cena num alvo de 1/3 da resolução do perfil, ampliada sem
+ *   suavização. Contra a cintilação da grama recortada, a câmera que desenha o
+ *   alvo pequeno anda só em degraus: posição travada na grade de texels, giro
+ *   em degraus de 1,5°, inclinação de 1° e altura da vista de 10%. O passe
+ *   final leva o alvo até a câmera de verdade por uma afim (exata no plano do
+ *   foco), então na tela o movimento continua liso e os texels só trocam de
+ *   conteúdo no degrau. Sem FXAA e sem tilt-shift (desfoque sobre pixel vira
+ *   borrão); os feixes ficam, no passe em meia resolução do alvo pequeno. O
+ *   HUD é HTML e continua nítido.
+ * - **Automática** (D-L2): DPR com teto no da tela e escala de render que
+ *   desce em degraus (100 → 85 → 70 → 50%) quando o FPS médio fica abaixo de
+ *   45 e volta quando sobra. Não troca a qualidade nem a grama.
  */
 import * as THREE from 'three';
 import type { GanchoEstiloImagem, Pipeline } from './render';
-
-export type NomeEstiloImagem = 'pixel3' | 'pixel4' | 'pintura' | 'pinturaleve' | 'meia';
-
-export interface OpcoesEstiloImagem {
-  nome: NomeEstiloImagem;
-  paleta: boolean;
-  /** `null` = recorte como está; `'a2c'` = alpha-to-coverage; número = novo limiar. */
-  alfa: 'a2c' | number | null;
-  /** Câmera travada na grade de texels (padrão); `&trava=0` solta, para comparar a cintilação. */
-  trava: boolean;
-}
-
-/** Lê `?estilo=` (e `&paleta=`, `&alfa=`). Sem estilo conhecido: `null`. Pura, testada. */
-export function estiloImagemPedido(busca: string): OpcoesEstiloImagem | null {
-  const p = new URLSearchParams(busca);
-  const nome = p.get('estilo');
-  if (nome !== 'pixel3' && nome !== 'pixel4' && nome !== 'pintura' && nome !== 'pinturaleve' && nome !== 'meia') return null;
-  const a = p.get('alfa');
-  const limiar = a !== null && a !== 'a2c' ? Number(a) : NaN;
-  return {
-    nome,
-    paleta: p.get('paleta') === '1',
-    trava: p.get('trava') !== '0',
-    alfa: a === 'a2c' ? 'a2c' : Number.isFinite(limiar) && limiar > 0 && limiar < 1 ? limiar : null,
-  };
-}
-
-/** Escala do alvo da cena (% do buffer do perfil) de cada estilo. */
-export const ESCALA_ESTILO: Record<NomeEstiloImagem, number> = {
-  pixel3: 100 / 3,
-  pixel4: 25,
-  pintura: 50,
-  pinturaleve: 50,
-  meia: 50,
-};
+import {
+  DEGRAUS_PIXEL,
+  ESCALA_PIXEL,
+  ROTULO_IMAGEM,
+  afimDeTresPontos,
+  alturaEmDegrau,
+  anguloEmDegrau,
+  dprAuto,
+  escalaAuto,
+  estadoAutoInicial,
+  passoAuto,
+  travarNaGrade,
+  type EstadoAuto,
+  type NomeImagem,
+} from './sim/imagem';
 
 /**
- * Trava a posição da câmera na grade de texels: devolve o quanto ela andou
- * para trás em texels (0–1) em cada eixo da tela e o índice inteiro do texel.
- * Pura, testada.
+ * Folga do alvo do pixel em volta da tela: o alvo desenha 6% a mais de mundo
+ * (e tem 6% a mais de texels, o texel fica do mesmo tamanho) para a afim do
+ * giro em degrau não ler fora dele nos cantos.
  */
-export function travarNaGrade(pos: number, texel: number): { travada: number; resto: number; indice: number } {
-  const t = pos / texel;
-  const indice = Math.floor(t);
-  const resto = t - indice;
-  return { travada: indice * texel, resto, indice };
-}
+export const MARGEM_PIXEL = 1.06;
 
 /** Troca `antigo` por `novo` em `fonte`; exige uma ocorrência só. */
 function trocar(fonte: string, antigo: string, novo: string): string {
@@ -91,258 +60,235 @@ const VERT_TELA = `
 
 export const LEITURA_PADRAO = 'vec3 col = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;';
 
-/** Passe final do estilo: o do `Pipeline` com a leitura da cena trocada. */
-function fragFinal(base: string, pixel: boolean, paleta: boolean): string {
-  let f = trocar(base, 'varying vec2 vUv;', `varying vec2 vUvTela;
-        uniform vec2 uPixOff;
-        uniform vec2 uPixCam;`);
-  const leitura = pixel
-    ? // O texel do alvo pequeno que cobre este pixel da tela, com o resto da
-      // câmera travada somado: tudo (profundidade, névoa, feixes) lê o centro do texel.
-      `vec2 texelPx = floor(vUvTela * uResolution + uPixOff);
+/**
+ * Passe final do pixel: o do `Pipeline` com a leitura da cena trocada. Cada
+ * pixel da tela vai, pela afim `uPixM`/`uPixT`, ao texel do alvo pequeno que o
+ * cobre, e tudo (profundidade, névoa, feixes) lê o centro desse texel.
+ */
+export function fragmentoPixel(base: string): string {
+  const f = trocar(base, 'varying vec2 vUv;', `varying vec2 vUvTela;
+        uniform vec4 uPixM;
+        uniform vec2 uPixT;`);
+  return trocar(f, LEITURA_PADRAO, `vec2 texelPx = floor(vec2(
+            uPixM.x * vUvTela.x + uPixM.y * vUvTela.y,
+            uPixM.z * vUvTela.x + uPixM.w * vUvTela.y) + uPixT);
           vec2 vUv = (texelPx + 0.5) / uResolution;
-          vec3 col = texture2D(tScene, vUv).rgb;`
-    : `vec2 vUv = vUvTela;
-          vec3 col = texture2D(tScene, vUv).rgb;`;
-  f = trocar(f, LEITURA_PADRAO, leitura);
-  if (paleta) {
-    f = trocar(f, 'gl_FragColor = vec4(srgb, 1.0);', `{
-            // Bayer 4×4 preso ao mundo: o índice do texel somado ao da câmera.
-            vec2 q = mod(${pixel ? 'texelPx' : 'floor(gl_FragCoord.xy)'} + uPixCam, 4.0);
-            vec2 q1 = mod(q, 2.0);
-            vec2 q2 = floor(q / 2.0);
-            float b = 4.0 * mod(2.0 * q1.x + 3.0 * q1.y, 4.0) + mod(2.0 * q2.x + 3.0 * q2.y, 4.0);
-            float d = (b + 0.5) / 16.0;
-            srgb = floor(srgb * 5.0 + d) / 5.0;
-          }
-          gl_FragColor = vec4(srgb, 1.0);`);
-  }
-  return f;
+          vec3 col = texture2D(tScene, vUv).rgb;`);
 }
 
-/**
- * Kuwahara generalizado (8 setores, pesos polinomiais — Kyprianidis, Semmo,
- * Kang e Döllner, 2011, versão isotrópica): para cada setor, a média e a
- * variância da vizinhança; setores de variância alta (que cruzam uma borda)
- * pesam pouco. Resultado: manchas de cor chapadas com bordas preservadas.
- */
-const FRAG_KUWAHARA = `
-  uniform sampler2D tFonte;
-  uniform vec2 uTexel;
-  varying vec2 vUvTela;
-  const int RAIO = 3;
-  const float ZETA = 2.0 / 3.0;
-  const float ETA = 0.84;
-  const float NITIDEZ = 8.0;
-
-  void main() {
-    vec4 m[8];
-    vec3 s[8];
-    for (int k = 0; k < 8; k++) { m[k] = vec4(0.0); s[k] = vec3(0.0); }
-    for (int y = -RAIO; y <= RAIO; y++) {
-      for (int x = -RAIO; x <= RAIO; x++) {
-        vec2 v = vec2(float(x), float(y)) / float(RAIO);
-        if (dot(v, v) > 1.0) continue;
-        vec3 c = texture2D(tFonte, vUvTela + vec2(float(x), float(y)) * uTexel).rgb;
-        float w[8];
-        float soma = 0.0;
-        float vxx = ZETA - ETA * v.x * v.x;
-        float vyy = ZETA - ETA * v.y * v.y;
-        float z;
-        z = max(0.0, v.y + vxx); w[0] = z * z;
-        z = max(0.0, -v.x + vyy); w[2] = z * z;
-        z = max(0.0, -v.y + vxx); w[4] = z * z;
-        z = max(0.0, v.x + vyy); w[6] = z * z;
-        vec2 r = 0.70710678 * vec2(v.x - v.y, v.x + v.y);
-        vxx = ZETA - ETA * r.x * r.x;
-        vyy = ZETA - ETA * r.y * r.y;
-        z = max(0.0, r.y + vxx); w[1] = z * z;
-        z = max(0.0, -r.x + vyy); w[3] = z * z;
-        z = max(0.0, -r.y + vxx); w[5] = z * z;
-        z = max(0.0, r.x + vyy); w[7] = z * z;
-        for (int k = 0; k < 8; k++) soma += w[k];
-        float g = exp(-3.125 * dot(v, v)) / max(soma, 1e-5);
-        for (int k = 0; k < 8; k++) {
-          float wk = w[k] * g;
-          m[k] += vec4(c * wk, wk);
-          s[k] += c * c * wk;
-        }
-      }
-    }
-    vec4 saida = vec4(0.0);
-    for (int k = 0; k < 8; k++) {
-      vec3 media = m[k].rgb / max(m[k].w, 1e-5);
-      vec3 var = abs(s[k] / max(m[k].w, 1e-5) - media * media);
-      float sigma2 = var.r + var.g + var.b;
-      float wk = 1.0 / (1.0 + pow(max(1000.0 * sigma2, 0.0), 0.5 * NITIDEZ));
-      saida += vec4(media * wk, wk);
-    }
-    gl_FragColor = vec4(saida.rgb / max(saida.a, 1e-5), 1.0);
-  }
-`;
-
-/**
- * Kuwahara clássico (raio 2): os 4 quadrantes 3×3 em volta do pixel; fica a
- * média do quadrante de menor variância (mistura suave pelos pesos 1/(1+σ²·k)).
- */
-const FRAG_KUWAHARA_LEVE = `
-  uniform sampler2D tFonte;
-  uniform vec2 uTexel;
-  varying vec2 vUvTela;
-
-  void main() {
-    vec3 c[25];
-    for (int y = 0; y < 5; y++) {
-      for (int x = 0; x < 5; x++) {
-        c[y * 5 + x] = texture2D(tFonte, vUvTela + vec2(float(x - 2), float(y - 2)) * uTexel).rgb;
-      }
-    }
-    vec4 saida = vec4(0.0);
-    for (int q = 0; q < 4; q++) {
-      int ox = (q == 1 || q == 3) ? 2 : 0;
-      int oy = q >= 2 ? 2 : 0;
-      vec3 m = vec3(0.0);
-      vec3 s = vec3(0.0);
-      for (int y = 0; y < 3; y++) {
-        for (int x = 0; x < 3; x++) {
-          vec3 v = c[(oy + y) * 5 + ox + x];
-          m += v;
-          s += v * v;
-        }
-      }
-      m /= 9.0;
-      vec3 var = abs(s / 9.0 - m * m);
-      float sigma2 = var.r + var.g + var.b;
-      float w = 1.0 / (1.0 + pow(max(1000.0 * sigma2, 0.0), 4.0));
-      saida += vec4(m * w, w);
-    }
-    gl_FragColor = vec4(saida.rgb / max(saida.a, 1e-5), 1.0);
-  }
-`;
-
-/** O gancho que o `Pipeline` chama nos três pontos do quadro. */
-class EstiloImagem implements GanchoEstiloImagem {
-  private readonly pixel: boolean;
-  private readonly materialFinal: THREE.ShaderMaterial;
-  private readonly pintura: { cena: THREE.Scene; material: THREE.ShaderMaterial; alvo: THREE.WebGLRenderTarget } | null;
-  private readonly salva = new THREE.Vector3();
-  private readonly direita = new THREE.Vector3();
+/** O gancho do Pixel 1/3, que o `Pipeline` chama nos três pontos do quadro. */
+class GanchoPixel implements GanchoEstiloImagem {
+  readonly material: THREE.ShaderMaterial;
+  private readonly salvaPos = new THREE.Vector3();
+  private readonly salvaQuat = new THREE.Quaternion();
+  private readonly salvaFr = [0, 0, 0, 0];
+  private readonly vistaReal = new THREE.Matrix4();
+  private readonly projReal = new THREE.Matrix4();
+  private readonly v = new THREE.Vector3();
+  private readonly dir = new THREE.Vector3();
   private readonly cima = new THREE.Vector3();
-  private quadros = 0;
-  private readonly materiaisVistos = new WeakSet<THREE.Material>();
+  private readonly tras = new THREE.Vector3();
+  private readonly pontos = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  private readonly de: [number, number][] = [[0, 0], [0, 0], [0, 0]];
+  private readonly para: [number, number][] = [[0, 0], [0, 0], [0, 0]];
+  /** Degraus atuais (histerese); `null` até o primeiro quadro. */
+  private giro: number | null = null;
+  private inclinacao: number | null = null;
+  private altura: number | null = null;
+  private mexeu = false;
 
-  constructor(private readonly p: Pipeline, readonly opcoes: OpcoesEstiloImagem) {
-    this.pixel = opcoes.nome === 'pixel3' || opcoes.nome === 'pixel4';
+  constructor(private readonly p: Pipeline, private readonly foco: THREE.Vector3) {
     const u = p.uniforms;
-    u.uPixOff = { value: new THREE.Vector2() };
-    u.uPixCam = { value: new THREE.Vector2() };
-    this.materialFinal = new THREE.ShaderMaterial({
+    u.uPixM = { value: new THREE.Vector4(1, 0, 0, 1) };
+    u.uPixT = { value: new THREE.Vector2() };
+    this.material = new THREE.ShaderMaterial({
       uniforms: u,
       depthTest: false,
       depthWrite: false,
       vertexShader: VERT_TELA,
-      fragmentShader: fragFinal(p.fragmentoFinal, this.pixel, opcoes.paleta),
+      fragmentShader: fragmentoPixel(p.fragmentoFinal),
     });
-    if (opcoes.nome === 'pintura' || opcoes.nome === 'pinturaleve') {
-      const material = new THREE.ShaderMaterial({
-        uniforms: { tFonte: { value: null }, uTexel: { value: new THREE.Vector2(1, 1) } },
-        depthTest: false,
-        depthWrite: false,
-        vertexShader: VERT_TELA,
-        fragmentShader: opcoes.nome === 'pintura' ? FRAG_KUWAHARA : FRAG_KUWAHARA_LEVE,
-      });
-      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
-      quad.frustumCulled = false;
-      const cena = new THREE.Scene();
-      cena.add(quad);
-      this.pintura = { cena, material, alvo: new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }) };
-    } else {
-      this.pintura = null;
-    }
-    p.trocarMaterialFinal(this.materialFinal);
+  }
+
+  /** Volta aos degraus do zero (ao religar o modo). */
+  reiniciar(): void {
+    this.giro = this.inclinacao = this.altura = null;
   }
 
   aoRedimensionar(alvo: THREE.WebGLRenderTarget): void {
-    const filtro = this.pixel ? THREE.NearestFilter : THREE.LinearFilter;
-    alvo.texture.minFilter = filtro;
-    alvo.texture.magFilter = filtro;
-    const pt = this.pintura;
-    if (!pt) return;
-    pt.alvo.dispose();
-    pt.alvo = new THREE.WebGLRenderTarget(alvo.width, alvo.height, { depthBuffer: false, stencilBuffer: false });
-    pt.alvo.texture.minFilter = THREE.LinearFilter;
-    pt.alvo.texture.magFilter = THREE.LinearFilter;
-    pt.alvo.texture.generateMipmaps = false;
-    pt.material.uniforms.tFonte.value = alvo.texture;
-    (pt.material.uniforms.uTexel.value as THREE.Vector2).set(1 / alvo.width, 1 / alvo.height);
-    // O passe final (e o tilt-shift) leem a imagem pintada.
-    this.p.uniforms.tScene.value = pt.alvo.texture;
+    alvo.texture.minFilter = THREE.NearestFilter;
+    alvo.texture.magFilter = THREE.NearestFilter;
   }
 
-  antesDaCena(cena: THREE.Object3D, camera: THREE.Camera, alvo: THREE.WebGLRenderTarget): void {
-    if (this.opcoes.alfa !== null && this.quadros++ % 90 === 0) this.ajustarRecortes(cena);
-    if (!this.pixel) return;
+  antesDaCena(_cena: THREE.Object3D, camera: THREE.Camera, alvo: THREE.WebGLRenderTarget): void {
+    const u = this.p.uniforms;
     // Desfoque sobre pixel vira borrão: sem tilt-shift (o meio fica só com os feixes).
-    this.p.uniforms.uTilt.value = 0;
-    if (!this.opcoes.trava || !(camera instanceof THREE.OrthographicCamera)) return;
+    u.uTilt.value = 0;
+    this.mexeu = false;
+    if (!(camera instanceof THREE.OrthographicCamera)) {
+      (u.uPixM.value as THREE.Vector4).set(alvo.width, 0, 0, alvo.height);
+      (u.uPixT.value as THREE.Vector2).set(0, 0);
+      return;
+    }
     camera.updateMatrixWorld();
+    this.salvaPos.copy(camera.position);
+    this.salvaQuat.copy(camera.quaternion);
+    this.salvaFr[0] = camera.left;
+    this.salvaFr[1] = camera.right;
+    this.salvaFr[2] = camera.top;
+    this.salvaFr[3] = camera.bottom;
+    this.vistaReal.copy(camera.matrixWorldInverse);
+    this.projReal.copy(camera.projectionMatrix);
+    this.mexeu = true;
+
+    // Giro e inclinação da câmera de verdade (o eixo +Z dela aponta para trás).
     const e = camera.matrixWorld.elements;
-    this.direita.set(e[0], e[1], e[2]).normalize();
-    this.cima.set(e[4], e[5], e[6]).normalize();
-    const texel = (camera.right - camera.left) / camera.zoom / alvo.width;
-    this.salva.copy(camera.position);
-    const gx = travarNaGrade(camera.position.dot(this.direita), texel);
-    const gy = travarNaGrade(camera.position.dot(this.cima), texel);
-    camera.position.addScaledVector(this.direita, -gx.resto * texel).addScaledVector(this.cima, -gy.resto * texel);
+    this.tras.set(e[8], e[9], e[10]).normalize();
+    const giro = Math.atan2(this.tras.x, this.tras.z);
+    const inclinacao = -Math.asin(THREE.MathUtils.clamp(this.tras.y, -1, 1));
+    const distancia = camera.position.distanceTo(this.foco);
+    const altura = (camera.top - camera.bottom) / camera.zoom;
+    this.giro = anguloEmDegrau(giro, this.giro, DEGRAUS_PIXEL.giro);
+    this.inclinacao = anguloEmDegrau(inclinacao, this.inclinacao, DEGRAUS_PIXEL.inclinacao);
+    this.altura = alturaEmDegrau(altura, this.altura);
+
+    // A câmera que desenha o alvo: os degraus, em volta do mesmo foco.
+    const ci = Math.cos(this.inclinacao);
+    this.tras.set(ci * Math.sin(this.giro), -Math.sin(this.inclinacao), ci * Math.cos(this.giro));
+    camera.position.copy(this.foco).addScaledVector(this.tras, distancia);
+    camera.lookAt(this.foco);
+    const k = (this.altura * MARGEM_PIXEL) / altura;
+    camera.left *= k;
+    camera.right *= k;
+    camera.top *= k;
+    camera.bottom *= k;
+    camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    (this.p.uniforms.uPixOff.value as THREE.Vector2).set(gx.resto, gy.resto);
-    (this.p.uniforms.uPixCam.value as THREE.Vector2).set(((gx.indice % 4) + 4) % 4, ((gy.indice % 4) + 4) % 4);
+
+    // Posição travada na grade de texels dessa câmera.
+    const m = camera.matrixWorld.elements;
+    this.dir.set(m[0], m[1], m[2]).normalize();
+    this.cima.set(m[4], m[5], m[6]).normalize();
+    const texel = (camera.right - camera.left) / camera.zoom / alvo.width;
+    const gx = travarNaGrade(camera.position.dot(this.dir), texel);
+    const gy = travarNaGrade(camera.position.dot(this.cima), texel);
+    camera.position.addScaledVector(this.dir, -gx.resto * texel).addScaledVector(this.cima, -gy.resto * texel);
+    camera.updateMatrixWorld();
+
+    // A afim tela → texel do alvo, pelo plano do foco (exata para posição e
+    // altura; no giro e na inclinação, exata no chão do foco).
+    const pts = this.pontos;
+    pts[0].copy(this.foco);
+    pts[1].copy(this.foco).x += 1;
+    pts[2].copy(this.foco).z += 1;
+    for (let i = 0; i < 3; i++) {
+      this.v.copy(pts[i]).applyMatrix4(this.vistaReal).applyMatrix4(this.projReal);
+      this.de[i][0] = (this.v.x + 1) / 2;
+      this.de[i][1] = (this.v.y + 1) / 2;
+      this.v.copy(pts[i]).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
+      this.para[i][0] = ((this.v.x + 1) / 2) * alvo.width;
+      this.para[i][1] = ((this.v.y + 1) / 2) * alvo.height;
+    }
+    const af = afimDeTresPontos(this.de, this.para);
+    if (af) {
+      (u.uPixM.value as THREE.Vector4).set(af.a, af.b, af.c, af.d);
+      (u.uPixT.value as THREE.Vector2).set(af.tx, af.ty);
+    }
+
+    // Névoa, bruma e feixes reconstroem o mundo pela profundidade do alvo:
+    // com a câmera que o desenhou.
+    (u.uCamPos.value as THREE.Vector3).copy(camera.position);
+    (u.uCamDireita.value as THREE.Vector3).copy(this.dir);
+    (u.uCamCima.value as THREE.Vector3).copy(this.cima);
+    (u.uCamDir.value as THREE.Vector3).set(-m[8], -m[9], -m[10]).normalize();
+    (u.uMeiaTela.value as THREE.Vector2).set(
+      (camera.right - camera.left) / (2 * camera.zoom),
+      (camera.top - camera.bottom) / (2 * camera.zoom)
+    );
   }
 
-  depoisDaCena(camera: THREE.Camera, renderer: THREE.WebGLRenderer, quadCamera: THREE.Camera): void {
-    if (this.pixel && this.opcoes.trava) {
-      camera.position.copy(this.salva);
-      camera.updateMatrixWorld();
-    }
-    const pt = this.pintura;
-    if (pt) {
-      renderer.setRenderTarget(pt.alvo);
-      renderer.render(pt.cena, quadCamera);
-    }
-  }
-
-  /** Recorte por alfa: alpha-to-coverage ou outro limiar nos materiais com `alphaTest`. */
-  private ajustarRecortes(cena: THREE.Object3D): void {
-    cena.traverse((o) => {
-      const m = (o as THREE.Mesh).material;
-      if (!m) return;
-      for (const mat of Array.isArray(m) ? m : [m]) {
-        if (this.materiaisVistos.has(mat) || !(mat.alphaTest > 0)) continue;
-        this.materiaisVistos.add(mat);
-        if (this.opcoes.alfa === 'a2c') mat.alphaToCoverage = true;
-        else if (typeof this.opcoes.alfa === 'number') mat.alphaTest = this.opcoes.alfa;
-        mat.needsUpdate = true;
-      }
-    });
+  depoisDaCena(camera: THREE.Camera): void {
+    if (!this.mexeu || !(camera instanceof THREE.OrthographicCamera)) return;
+    camera.position.copy(this.salvaPos);
+    camera.quaternion.copy(this.salvaQuat);
+    camera.left = this.salvaFr[0];
+    camera.right = this.salvaFr[1];
+    camera.top = this.salvaFr[2];
+    camera.bottom = this.salvaFr[3];
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
   }
 }
 
 /**
- * Liga o estilo pedido no link ao `Pipeline` (escala do alvo, gancho, passe
- * final próprio). Sem `?estilo=`: não faz nada e devolve `null`.
+ * A opção de imagem ligada no `Pipeline`. `aplicar` troca o modo na hora (o
+ * programa do Pixel 1/3 compila na primeira vez que ele é escolhido);
+ * `ajustarAuto` recebe o FPS medido e mexe na escala só na Automática.
  */
-export function instalarEstiloImagem(p: Pipeline, busca: string): EstiloImagem | null {
-  const opcoes = estiloImagemPedido(busca);
-  if (!opcoes) return null;
-  let estilo: EstiloImagem;
-  try {
-    estilo = new EstiloImagem(p, opcoes);
-  } catch (e) {
-    console.warn(e);
-    return null;
+export class ModoImagem {
+  nome: NomeImagem = 'normal';
+  private pixel: GanchoPixel | null = null;
+  private auto: EstadoAuto = estadoAutoInicial();
+
+  constructor(
+    private readonly p: Pipeline,
+    private readonly foco: THREE.Vector3,
+    private readonly dprTela: () => number = () => window.devicePixelRatio || 1
+  ) {}
+
+  /** O DPR a usar com o perfil de qualidade: com teto no da tela só na Automática. */
+  dprPara(dprPerfil: number): number {
+    return this.nome === 'auto' ? dprAuto(dprPerfil, this.dprTela()) : dprPerfil;
   }
-  p.estiloImagem = estilo;
-  if (opcoes.alfa === 'a2c') p.msaa = 4;
-  p.setScale(ESCALA_ESTILO[opcoes.nome]);
-  return estilo;
+
+  get rotulo(): string {
+    return this.nome === 'auto' ? `${ROTULO_IMAGEM.auto} · ${Math.round(escalaAuto(this.auto))}%` : ROTULO_IMAGEM[this.nome];
+  }
+
+  aplicar(nome: NomeImagem, dprPerfil: number): void {
+    const p = this.p;
+    if (nome === 'pixel3') {
+      if (!this.pixel) {
+        try {
+          this.pixel = new GanchoPixel(p, this.foco);
+        } catch (e) {
+          // O passe final mudou e a troca não achou o trecho: fica a Normal.
+          console.warn(e);
+          nome = 'normal';
+        }
+      }
+    }
+    this.nome = nome;
+    const dpr = this.dprPara(dprPerfil);
+    if (nome === 'pixel3' && this.pixel) {
+      this.pixel.reiniciar();
+      p.estiloImagem = this.pixel;
+      p.trocarMaterialFinal(this.pixel.material);
+      p.dpr = dpr;
+      p.setScale(ESCALA_PIXEL * MARGEM_PIXEL);
+      return;
+    }
+    p.estiloImagem = null;
+    p.trocarMaterialFinal(null);
+    this.auto = estadoAutoInicial();
+    const escala = nome === 'auto' ? escalaAuto(this.auto) : 100;
+    if (p.dpr !== dpr || p.scale !== escala) {
+      p.dpr = dpr;
+      p.setScale(escala);
+    }
+  }
+
+  /**
+   * FPS médio de uma janela de `dt` s. Na Automática, pode trocar a escala de
+   * render; devolve `true` quando trocou (o rótulo muda).
+   */
+  ajustarAuto(fps: number, dt: number): boolean {
+    if (this.nome !== 'auto') return false;
+    const antes = escalaAuto(this.auto);
+    this.auto = passoAuto(this.auto, fps, dt);
+    const escala = escalaAuto(this.auto);
+    if (escala === antes) return false;
+    this.p.setScale(escala);
+    return true;
+  }
 }

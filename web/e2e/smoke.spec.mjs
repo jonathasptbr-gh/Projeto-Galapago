@@ -114,6 +114,30 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       await expect(page.getByRole('button', { name: 'ESPERAR GPU: OFF', exact: true })).toBeDisabled();
       await page.getByRole('button', { name: 'PAINEL DEBUG: OFF', exact: true }).click();
       await expect(page.locator('#debug')).toContainText(/calls [1-9]\d*/);
+      // Opção de imagem: as três desenham (o passe do pixel compila) e a escolha fica gravada.
+      // Uma avaliação só (o quadro do SwiftShader é lento): erro de shader vira console.error.
+      await expect(page.locator('#imagem')).toHaveText('IMAGEM: NORMAL');
+      const imagem = await page.evaluate(() => {
+        const g = window.__GALAPAGO__;
+        const botao = document.getElementById('imagem');
+        const cena = g.world.group.parent;
+        const passo = () => {
+          botao.click();
+          g.pipeline.render(cena, g.rig.camera);
+          return { texto: botao.textContent, w: g.pipeline.getSize().w, calls: g.pipeline.getStats().calls, salvo: localStorage.getItem('galapago-imagem') };
+        };
+        const cheio = g.pipeline.getSize().w;
+        const r = { cheio, pixel: passo(), auto: passo(), normal: passo() };
+        r.perdido = g.pipeline.renderer.getContext().isContextLost();
+        return r;
+      });
+      expect(imagem.pixel).toMatchObject({ texto: 'IMAGEM: PIXEL 1/3', salvo: 'pixel3' });
+      expect(imagem.pixel.w).toBeLessThan(imagem.cheio * 0.4);
+      expect(imagem.auto.texto).toMatch(/^IMAGEM: AUTOMÁTICA · \d+%$/);
+      expect(imagem.auto.salvo).toBe('auto');
+      expect(imagem.normal).toMatchObject({ texto: 'IMAGEM: NORMAL', w: imagem.cheio, salvo: 'normal' });
+      for (const k of ['pixel', 'auto', 'normal']) expect(imagem[k].calls).toBeGreaterThan(0);
+      expect(imagem.perdido).toBe(false);
       await page.getByRole('button', { name: 'Opções', exact: true }).click();
       await expect(page.locator('#configPanel')).toBeHidden();
     });

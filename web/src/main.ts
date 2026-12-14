@@ -130,7 +130,8 @@ import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from '
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import { PERFIS, ROTULO_QUALIDADE, proximaQualidade, qualidadeInicial, type NomeQualidade } from './qualidade';
 import { MedidorPerf, perfPedido } from './medidor_perf';
-import { instalarEstiloImagem } from './estilo_imagem';
+import { ModoImagem } from './estilo_imagem';
+import { CHAVE_IMAGEM, imagemInicial, proximaImagem } from './sim/imagem';
 
 const FIXED = 1 / 60;
 const PX = PX_CELULA;
@@ -170,6 +171,7 @@ const hud = new Hud({
   onApagarRelevo: () => apagarEdicoesRelevo(),
   onTrocarSemente: () => trocarSemente(),
   onQualidade: () => cicloQualidade(),
+  onImagem: () => cicloImagem(),
   onPainelDebug: () => togglePainelDebug(),
   onDebugGpu: () => toggleDebugGpu(),
 });
@@ -194,8 +196,10 @@ ligarFundoAgua(pipeline.fundoAgua);
 configurarQualidadeAgua(PERFIS[qualidade].refracaoAgua, PERFIS[qualidade].causticas, PERFIS[qualidade].reflexoAgua, PERFIS[qualidade].fluidezAgua);
 // Um programa extra só no boot, em qualquer perfil: voltar para ALTA não compila nada.
 pipeline.aquecer();
-// Estudo PX (`?estilo=pixel3|pixel4|pintura|meia`): sem o parâmetro não faz nada.
-instalarEstiloImagem(pipeline, location.search);
+// Opção de imagem (Normal / Pixel 1/3 / Automática), salva no aparelho; Normal não muda nada.
+const modoImagem = new ModoImagem(pipeline, rig.focus);
+modoImagem.aplicar(imagemInicial(lerPreferencia(CHAVE_IMAGEM)), PERFIS[qualidade].dpr);
+hud.setImagem(modoImagem.rotulo, modoImagem.nome === 'normal');
 hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
 // T3: a copa de ramos só nas qualidades alta e média (antes da flora nascer).
 definirFolhagemT3(PERFIS[qualidade].folhagemT3);
@@ -1290,7 +1294,8 @@ function aplicarQualidade(): void {
   const p = PERFIS[qualidade];
   pipeline.setQualidade(p.feixes, p.tiltShift, p.fxaa);
   configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua, p.fluidezAgua);
-  if (pipeline.dpr !== p.dpr) pipeline.setDpr(p.dpr);
+  const dpr = modoImagem.dprPara(p.dpr);
+  if (pipeline.dpr !== dpr) pipeline.setDpr(dpr);
   modoParticulas = p.particulas;
   particulas?.definirModo(modoParticulas);
   definirFolhagemT3(p.folhagemT3);
@@ -1308,6 +1313,12 @@ function cicloQualidade(): void {
   qualidade = proximaQualidade(qualidade);
   aplicarQualidade();
   gravarPreferencia('galapago-qualidade', qualidade);
+}
+
+function cicloImagem(): void {
+  modoImagem.aplicar(proximaImagem(modoImagem.nome), PERFIS[qualidade].dpr);
+  hud.setImagem(modoImagem.rotulo, modoImagem.nome === 'normal');
+  gravarPreferencia(CHAVE_IMAGEM, modoImagem.nome);
 }
 
 /** Sol na tela (passe do estilo): reutilizado, sem alocar por quadro. */
@@ -1885,6 +1896,7 @@ function loop(now: number): void {
     atualizarPainelDebug();
     hud.setEnergia(corpo.energia);
     particulas?.ajustarAuto(fpsReal, duracaoJanelaMs / 1000);
+    if (modoImagem.ajustarAuto(fpsReal, duracaoJanelaMs / 1000)) hud.setImagem(modoImagem.rotulo, false);
     atualizarHudTempo();
     /* estado detalhado fica só no registro, não na tela
     hud.setState({
@@ -2094,6 +2106,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = {
     pipeline,
     perf,
+    imagem: modoImagem,
     // Conferência da otimização da sombra: compara o quadro com e sem o corte.
     sombraSoDaTela: definirSombraSoDaTela,
     corpo,

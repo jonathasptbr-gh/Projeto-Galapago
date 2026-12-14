@@ -1,10 +1,11 @@
 # Estudo PX — estilo de imagem (pixelado × pintura)
 
 > Estudo pedido pelo operador em 2026-12-14: dois estilos de imagem e o quanto
-> aliviam o desempenho. **Não é implementação definitiva**: o protótipo
-> ([`estilo_imagem.ts`](../web/src/estilo_imagem.ts)) só existe com
-> `?estilo=` no link; sem ele o jogo é o de sempre. Base: o
-> [RV-D](revisao/RV-D-desempenho.md) (o jogo é limitado pela GPU, por pixel).
+> aliviam o desempenho. Base: o [RV-D](revisao/RV-D-desempenho.md) (o jogo é
+> limitado pela GPU, por pixel). **Decidido em 2026-12-14** ([abaixo](#decisão-do-operador)):
+> virou a opção **IMAGEM** das configurações (Normal, Pixel 1/3, Automática);
+> o parâmetro `?estilo=` e as variantes descartadas saíram do código. As
+> tabelas abaixo são o registro do estudo, com os links que existiam nele.
 
 ## O que foi testado
 
@@ -144,14 +145,57 @@ degraus inteiros.
 
 ## Decisão do operador
 
-1. **Estilo da imagem:**
-   a) ficar com o atual (o estudo serve só de régua de desempenho);
-   b) pixel 1/3 como estilo novo (direção de arte muda; trava, giro e zoom em degraus);
-   c) pintura leve como estilo (perde o detalhe da grama e a chuva fina);
-   d) oferecer pixel ou pintura como **opção** nas configurações, com o atual de padrão.
-2. **Se pixel:** a) 1/3; b) 1/4; c) escala por aparelho (1/3 em ALTA, 1/4 em BAIXA).
-3. **Desempenho sem mudar o estilo:** a) baixar a resolução (1/2 suavizado,
-   `?estilo=meia`) numa qualidade; b) não, seguir pela sombra e pela grama
-   (RV-D) primeiro.
-4. **Protótipo:** a) manter atrás do link até a decisão; b) apagar depois de
-   decidir.
+**2026-12-14:** a imagem vira uma **opção nas configurações** (botão IMAGEM,
+abaixo de QUALIDADE; descrita no [guia web](guias/web.md#opção-de-imagem)),
+com Normal de padrão:
+
+- **Normal** — o quadro de sempre (sem gancho no `Pipeline`);
+- **Pixel 1/3** — o `pixel3` deste estudo, com a trava na grade e, agora,
+  giro e zoom em degraus (abaixo);
+- **Automática** — o D-L2 do RV-D: teto do DPR no da tela e escala de render
+  em degraus até a meia resolução suavizada (a `meia` deste estudo) quando o
+  FPS médio fica abaixo de ~45; opcional, desligada por padrão.
+
+Saíram do código o `?estilo=`, a pintura, a pintura leve, o pixel 1/4, a
+paleta, o recorte por alfa e a trava como parâmetro. Captura das três
+opções no jogo (semente 42, ALTA, 390×844):
+[opções](estudos/px/opcoes.jpg).
+
+### Giro e zoom em degraus (Pixel 1/3)
+
+A câmera que desenha o alvo pequeno anda em degraus — giro de 1,5°,
+inclinação de 1°, altura da vista de 10%, com histerese de ¾ de degrau —
+e a posição continua travada na grade de texels. O passe final leva o alvo
+até a câmera de verdade por uma afim (o alvo tem 6% de folga em volta para
+ela não ler fora dele nos cantos), então na tela o giro e o zoom continuam
+lisos e os texels só trocam de conteúdo no degrau.
+
+Medido num banco de prova determinístico (o `Pipeline` e a câmera do jogo,
+cena fixa com 6000 lâminas de grama recortadas por alfa e caixas; 390×844,
+DPR 2): diferença média de brilho entre quadros seguidos, depois de alinhar
+o anterior pela afim do chão (0–255), e a fração de pixels que trocam (> 24).
+Giro a 0,6° por quadro (36°/s, o ritmo da câmera automática), zoom de 1% por
+quadro (a pinça), andar a 0,37 texel por quadro.
+
+| | giro | zoom | andar |
+|---|---:|---:|---:|
+| Normal (referência: o que a própria vista muda) | 5,4 · 3,8% | 5,2 · 3,8% | 3,8 · 1,6% |
+| Pixel do estudo (só a trava) | 11,6 · 15,3% | 11,4 · 14,8% | 2,5 · 3,2% |
+| Pixel 1/3 com degraus | **6,8 · 9,0%** | **4,7 · 6,0%** | 2,6 · 3,1% |
+
+No giro, a grama só "ferve" no quadro do degrau (≈ 11,9, como antes) e nos
+outros fica em ~3 (a reamostragem dos blocos), contra ~11,6 em todo quadro
+antes; no zoom, picos de 8–12 nos degraus e ~2,5 entre eles. Andar não
+mudou. O que o jogador sente: girando, a grama pisca uma vez a cada 1,5° em
+vez de todo quadro (à velocidade da câmera automática, ~24 vezes por segundo
+em vez de 60; no fim do giro, que desacelera, bem menos); na pinça, um
+pisco a cada ~10% de zoom. Entre os degraus a imagem gira e escala inteira,
+como uma pixel art ampliada: os blocos ficam um pouco desiguais (até 10% maiores
+no meio de um degrau de zoom). Coisas altas (copas) podem "balançar" até ~1–2
+texels entre um degrau e outro do giro, porque a afim é exata só no chão do
+foco. Normal: sem nenhuma mudança (mesma soma de bytes que o build anterior
+nos três quadros do banco de prova).
+
+**Não medido:** o custo do Pixel 1/3 com a folga de 6% (estimado: 2–3 pontos
+acima dos 41–54% da tabela de custo) e a cintilação no jogo de verdade (o
+vento soma ~0,2 em qualquer opção).

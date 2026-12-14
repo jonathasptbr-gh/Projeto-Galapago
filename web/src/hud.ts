@@ -13,6 +13,8 @@ export interface HudCallbacks {
   onTrocarSemente(): void;
   /** Perfil de qualidade: ALTA → MÉDIA → BAIXA. */
   onQualidade(): void;
+  /** Opção de imagem: NORMAL → PIXEL 1/3 → AUTOMÁTICA. */
+  onImagem(): void;
   /** Abre/fecha o painel de debug (o mesmo do `?debug=1`). */
   onPainelDebug(): void;
   /** Liga/desliga a espera da GPU na medição (só vale com o painel aberto). */
@@ -43,11 +45,13 @@ export class Hud {
   private readonly relevoInfoEl = document.getElementById('relevoInfo');
   private readonly sementeInfoEl = document.getElementById('sementeInfo');
   private readonly qualidadeBtn = document.getElementById('qualidade') as HTMLButtonElement | null;
+  private readonly imagemBtn = document.getElementById('imagem') as HTMLButtonElement | null;
 
   constructor(cb: HudCallbacks) {
     document.getElementById('relevoLimpar')?.addEventListener('click', cb.onApagarRelevo);
     document.getElementById('sementeTrocar')?.addEventListener('click', cb.onTrocarSemente);
     this.qualidadeBtn?.addEventListener('click', cb.onQualidade);
+    this.imagemBtn?.addEventListener('click', cb.onImagem);
     this.debugPainelBtn?.addEventListener('click', cb.onPainelDebug);
     this.debugGpuBtn?.addEventListener('click', cb.onDebugGpu);
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
@@ -72,6 +76,13 @@ export class Hud {
   /** Rótulo do perfil de qualidade (`ROTULO_QUALIDADE`). */
   setQualidade(rotulo: string): void {
     if (this.qualidadeBtn) this.qualidadeBtn.textContent = `QUALIDADE: ${rotulo}`;
+  }
+
+  /** Rótulo da opção de imagem (`ModoImagem.rotulo`); acesa fora da Normal. */
+  setImagem(rotulo: string, normal: boolean): void {
+    if (!this.imagemBtn) return;
+    this.imagemBtn.textContent = `IMAGEM: ${rotulo}`;
+    this.imagemBtn.classList.toggle('on', !normal);
   }
 
   setCameraAuto(on: boolean): void {

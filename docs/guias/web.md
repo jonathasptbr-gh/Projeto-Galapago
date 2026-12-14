@@ -23,7 +23,7 @@ de jogo em [`dados/`](../../dados/) têm cópias em
 | [`world.ts`](../../web/src/world.ts), [`world_gen.ts`](../../web/src/world_gen.ts), [`types.ts`](../../web/src/types.ts) | contrato `World` da cena, materiais e geometria da flora, terreno e mata da janela, carga do lobo |
 | [`estilo.ts`](../../web/src/estilo.ts), [`estilo_chao.ts`](../../web/src/estilo_chao.ts), [`criatura_estilo.ts`](../../web/src/criatura_estilo.ts), [`qualidade.ts`](../../web/src/qualidade.ts) | paleta e passe do visual, chão pintado, pelo do lobo, perfis ALTA/MÉDIA/BAIXA ([arte](arte.md)) |
 | `*_view.ts`, [`nuvens.ts`](../../web/src/nuvens.ts), [`grama_textura.ts`](../../web/src/grama_textura.ts) | desenho de cada sistema; o guia do sistema aponta o seu |
-| [`estilo_imagem.ts`](../../web/src/estilo_imagem.ts) | protótipo do [estudo PX](../ESTUDO-PX-ESTILO.md): `?estilo=pixel3\|pixel4\|pintura\|pinturaleve\|meia`; sem o parâmetro o `Pipeline` fica sem gancho |
+| [`estilo_imagem.ts`](../../web/src/estilo_imagem.ts), [`sim/imagem.ts`](../../web/src/sim/imagem.ts) | opção **IMAGEM** das configurações ([abaixo](#opção-de-imagem)); a lógica pura (escolha, degraus da câmera do pixel, Automática) fica em `sim/` |
 | [`metrica_quadros.ts`](../../web/src/metrica_quadros.ts), [`metrica_streaming.ts`](../../web/src/metrica_streaming.ts) | medições do `?debug=1` |
 | [`calibracao_view.ts`](../../web/src/calibracao_view.ts) | painel `?calib=1` de clima e calendário ([clima](clima.md#painel-de-calibração-calib1-item-5)) |
 | [`sombra_tela.ts`](../../web/src/sombra_tela.ts) | mapa de sombra só com o que pode sombrear a tela |
@@ -144,6 +144,36 @@ demanda em `~/.cache/galapago-captura`. Sem `gcc` ou fora do Linux o shim não �
 aplicado (`GALAPAGO_SEM_SHIM=1` também desliga) e a captura tende a falhar no
 proot; em máquina com GPU real não é necessário.
 
+
+## Opção de imagem
+
+Botão **IMAGEM** nas configurações (⚙), logo abaixo de QUALIDADE; cada toque
+passa para a seguinte e a escolha fica no aparelho (`galapago-imagem`, por
+`lerPreferencia`/`gravarPreferencia`), valendo ao reabrir. Decisão do
+operador sobre o [estudo PX](../ESTUDO-PX-ESTILO.md), 2026-12-14.
+
+- **NORMAL** (padrão): o `Pipeline` sem gancho e com o passe final de
+  sempre — o quadro é o mesmo de antes da opção.
+- **PIXEL 1/3**: a cena num alvo de 1/3 da resolução do perfil (mais 6% de
+  folga em volta), ampliada sem suavização; sem FXAA e sem tilt-shift; os
+  feixes ficam. Contra a cintilação da grama recortada, a câmera que desenha
+  o alvo anda **em degraus**: posição travada na grade de texels, giro de
+  1,5°, inclinação de 1° e altura da vista de 10%, com histerese. O passe
+  final leva o alvo à câmera de verdade por uma afim (exata no plano do
+  foco), então o movimento na tela continua liso e os texels só trocam de
+  conteúdo no degrau; névoa, bruma e feixes reconstroem o mundo com a câmera
+  que desenhou o alvo. O HUD é HTML e continua nítido.
+- **AUTOMÁTICA** (D-L2 do [RV-D](../revisao/RV-D-desempenho.md)): o DPR do
+  perfil com teto no `devicePixelRatio` da tela, e a escala de render
+  (`pipeline.setScale`) em degraus 100 → 85 → 70 → 50%: desce um degrau com
+  3 s seguidos de FPS médio abaixo de 45 e sobe com 8 s seguidos a 56 ou
+  mais; entre os dois fica onde está. Se subir e cair de volta em menos de
+  12 s, a próxima subida espera o dobro (até 64 s). O botão mostra a escala
+  do momento (`AUTOMÁTICA · 85%`). Não troca ALTA/MÉDIA/BAIXA nem a grama.
+
+Comparar no aparelho: `?perf=1` mostra o FPS médio, o 1% pior, o DPR e a
+resolução do alvo (`w×h`); trocar a IMAGEM com o medidor aberto e esperar
+uns 5 s por opção.
 
 ## Trabalho que o quadro não faz
 
