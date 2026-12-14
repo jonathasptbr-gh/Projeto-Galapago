@@ -244,6 +244,11 @@ export function segundosDoJogoNovo(cfg: CalendarioConfig = {}): number {
   return dia * SEGUNDOS_DIA + hora * 3600;
 }
 
+/** Item 5 (operador, 2026-12-14): a data do HUD, "dia 10 · sem. 2", contando a partir de 1. */
+export function rotuloData(e: { diaDaEstacao: number; semana: number }): string {
+  return `dia ${e.diaDaEstacao + 1} · sem. ${e.semana + 1}`;
+}
+
 /** "06:32" a partir de 0–24 (arredonda para o minuto e fecha 24:00 em 00:00). */
 export function formatarHora(hora: number): string {
   const total = ((Math.round(hora * 60) % 1440) + 1440) % 1440;

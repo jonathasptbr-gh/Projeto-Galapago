@@ -36,7 +36,7 @@ import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { distanciaMinimaCameraAuto, pitchSemOclusao } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
-import { Tempo, formatarHora, segundosDoJogoNovo } from './sim/tempo';
+import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Passagem } from './sim/passagem';
 import { BRISAS_MAX, RAJADAS_MAX } from './sim/vento_porte';
@@ -1368,7 +1368,7 @@ function cicloClima(): void {
 function atualizarHudTempo(): void {
   if (!tempo) return;
   const e = tempo.estado();
-  hud.setRelogio(`${formatarHora(e.hora)} · ${e.nomeEstacao}`, e.nomeFaseLua);
+  hud.setRelogio(`${formatarHora(e.hora)} · ${e.nomeEstacao}`, e.nomeFaseLua, rotuloData(e));
   const c = clima ? clima.atualizar(e) : null;
   if (c) hud.setClima(`${c.rotulo} · ${Math.round(c.temperatura)}°C`);
   if (painelCalib) {
@@ -1698,7 +1698,7 @@ function loop(now: number): void {
       dt * tempo.fator * tempo.velocidade,
       dt,
       world.sunDir,
-      ceu.luzCena,
+      ceu.luzBrilho,
       fracaoDoAno(et)
     );
     // Item 2: frutos das árvores pelo calendário (`sim/frutos`).
@@ -2034,7 +2034,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   hud.setHabilidades(habilidadesTeste);
   hud.setClimaForcado(null);
   const inicial = tempo.estado();
-  hud.setRelogio(`${formatarHora(inicial.hora)} · ${inicial.nomeEstacao}`, inicial.nomeFaseLua);
+  hud.setRelogio(`${formatarHora(inicial.hora)} · ${inicial.nomeEstacao}`, inicial.nomeFaseLua, rotuloData(inicial));
   iniciarCalibracao();
 
   const local = localDe(corpo.pos);

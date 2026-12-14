@@ -34,6 +34,7 @@ export class Hud {
   private readonly climaForcadoBtn = document.getElementById('climaForcado') as HTMLButtonElement;
   private readonly relogioEl = document.getElementById('relogio')!;
   private readonly luaEl = document.getElementById('lua')!;
+  private readonly dataEl = document.getElementById('data');
   private readonly climaEl = document.getElementById('clima')!;
   private readonly configBtn = document.getElementById('config') as HTMLButtonElement;
   private readonly configPanel = document.getElementById('configPanel')!;
@@ -85,9 +86,14 @@ export class Hud {
     if (this.velocidadeEl.value !== String(pos)) this.velocidadeEl.value = String(pos);
   }
 
-  setRelogio(texto: string, lua: string): void {
+  /** Item 5: `data` é "dia 10 · sem. 2" (contagem a partir de 1), embaixo da hora e da estação. */
+  setRelogio(texto: string, lua: string, data = ''): void {
     this.relogioEl.textContent = texto;
     this.luaEl.textContent = lua;
+    if (this.dataEl) {
+      this.dataEl.textContent = data;
+      this.dataEl.style.display = data ? '' : 'none';
+    }
   }
 
   setHabilidades(on: boolean): void {

@@ -5,6 +5,7 @@ import {
   formatarHora,
   fracaoDeLuz,
   nomeDaFase,
+  rotuloData,
   type CalendarioConfig,
 } from '../src/sim/tempo';
 import calendarioJson from '../src/data/calendario.json';
@@ -317,6 +318,12 @@ describe('temperatura e utilidades', () => {
 });
 
 describe('item 5 — calendário novo (semana, lunação, noite)', () => {
+  it('a data do HUD conta dia e semana a partir de 1', () => {
+    expect(rotuloData(noInstante(diaEHora(0, 3)).estado())).toBe('dia 1 · sem. 1');
+    expect(rotuloData(noInstante(diaEHora(9, 9)).estado())).toBe('dia 10 · sem. 2');
+    expect(rotuloData(noInstante(diaEHora(28 + 27, 23)).estado())).toBe('dia 28 · sem. 4');
+  });
+
   it('a semana tem 7 dias e é um quarto de lua: 4 por mês, nova/crescente/cheia/minguante', () => {
     const nomes = ['lua nova', 'quarto crescente', 'lua cheia', 'quarto minguante'];
     for (let s = 0; s < 4; s++) {

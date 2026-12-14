@@ -16,8 +16,10 @@ lua nova, a 1 a do quarto crescente, a 2 a da cheia e a 3 a do minguante. A
 noite guarda a proporção de antes (sai da declinação solar, 10 a 14 h de
 24): ~2,7 min no verão, ~3,2 nos equinócios e ~3,8 no inverno, sem degrau
 na virada do mês. Fenologia (flor, fruto, cogumelo, desfolha, serapilheira
-por estação) segue a fração do ano e encurtou junto; o HUD ainda mostra só
-hora, estação e fase da lua.
+por estação) segue a fração do ano e encurtou junto. O jogo novo começa no
+dia 9 da primavera às 9 h (`inicio`), depois da brotação. O cartão do HUD
+mostra hora · estação, a data ("dia 10 · sem. 2", contando a partir de 1,
+`rotuloData`) e a fase da lua (operador, 2026-12-14).
 
 **Taxas no dia curto.** O que é efeito em tempo real foi dividido por 4 (o
 dia encurtou ~3,73×), em horas ou segundos de jogo, para quase o mesmo ritmo
@@ -106,6 +108,24 @@ ficou um pouco mais forte nas plantas pequenas, a grama baixa passou a abrir
 na passagem como a alta e o vento forte (frente, tempestade) balança o campo
 em ondas que correm no rumo do vento, em camadas, nunca em uníssono.
 As copas e os troncos seguem o vento rígido de antes.
+
+**Vento forte do clima** (item 5, operador: tempestade e ventania fracas
+demais): o multiplicador do clima só escalava a brisa de fundo (~0,2), então
+a tempestade (2,2) ficava em ~0,45 de força de fundo — abaixo da faixa do
+vento forte (0,8–2,0) — e só os pulsos de 6 s a cada 57 s chegavam lá. Agora
+a parte do multiplicador acima de 1 também SOMA à força de fundo
+(`clima_forte` em [`vento.json`](../../dados/vento.json), ganho 1): a
+tempestade fica em ~1,65 (vento forte ~0,7) e a ventania (multiplicador
+1,8 → 2,0) em ~1,4 (~0,5); limpo, nublado, neblina e chuva (≤ 1) não
+mudam. A força maior entra nas ondas do V3 da vegetação, nas copas e
+troncos e na inclinação da chuva e das partículas.
+
+**Brilho molhado e noite** (item 5): o especular da folha molhada usa
+`luzBrilho` do [`ceu_view`](../../web/src/ceu_view.ts) — só o luminar no
+céu, na proporção da força dele e apagado pelo céu fechado e pela chuva —
+em vez de `luzCena`, que tem piso de 25% da luz do meio-dia e salpicava as
+copas de cinza-claro à noite, na chuva e na tempestade
+([antes/depois](../estudos/item5/noite_antes_depois.jpg)).
 
 [`fogo.ts`](../../web/src/sim/fogo.ts) propaga por combustível, umidade e
 vento, apaga em água/chuva, varia com as estações; os parâmetros vivem em

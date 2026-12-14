@@ -210,6 +210,14 @@ export class Ceu {
    * à noite: fica um pouco mais clara que a água, como de dia.
    */
   readonly luzGotas = new THREE.Color(1, 1, 1);
+  /**
+   * Item 5 (operador, 2026-12-14: folha molhada à noite "bem estranha"): a
+   * luz do REFLEXO especular — só o luminar que está no céu, na proporção da
+   * força dele (sem o piso de 25% de `luzCena`) e apagado pelo céu fechado e
+   * pela chuva. Antes a folha molhada refletia 25% da luz do meio-dia à noite
+   * e na tempestade, salpicando a copa de cinza-claro.
+   */
+  readonly luzBrilho = new THREE.Color(0, 0, 0);
   private readonly cena: THREE.Scene;
   /** Clarão do relâmpago (0–1), só em tempestade. */
   private clarao = 0;
@@ -502,6 +510,9 @@ export class Ceu {
     this.luzCena
       .copy(this.corLuz)
       .multiplyScalar(0.25 + 0.75 * Math.min(1, intensidade / Math.max(0.001, pal.intensidadeSol)));
+    this.luzBrilho
+      .copy(this.corLuz)
+      .multiplyScalar(Math.min(1, intensidade / Math.max(0.001, pal.intensidadeSol)) * (0.3 + 0.7 * ceuAberto));
 
     // O domo brilha atrás do luminar que está no céu (sol de dia, lua de noite).
     domo.uHalo.value = pal.halo * (1 - 0.8 * nuvens);
