@@ -32,6 +32,9 @@ const lobo = arg('--lobo', '')?.split(',').map(Number);
 const cheia = Number(arg('--cheia', '0'));
 // --estacao N (0 primavera … 3 inverno): o relógio pula para o dia 14 dessa estação, às 11 h.
 const estacao = arg('--estacao', '');
+// --dia D: o relógio pula para o dia D do ano (fracionário vale; 0 = começo da
+// primavera, 56 = do outono), às 11 h. Serve para ver a virada de estação.
+const dia = arg('--dia', '');
 // --pegadas: P1 — acha a lama mais perto do lobo e passa por ela uma trilha de
 // ~5 u; o MODELO anda o trecho (L14: as marcas nascem no pouso das patas do
 // clipe, `andarPegadas`) e para no fim; a câmera centra na trilha.
@@ -130,10 +133,11 @@ try {
     null, { timeout: 180_000 });
   await p.waitForTimeout(espera);
   let aguaOk = null;
-  if (naAgua || zoom !== 1 || origemLobo || cheia > 0 || estacao !== '' || comPegadas) {
-    aguaOk = await p.evaluate(({ naAgua, zoom, lobo, origemLobo, cheia, estacao }) => {
+  if (naAgua || zoom !== 1 || origemLobo || cheia > 0 || estacao !== '' || dia !== '' || comPegadas) {
+    aguaOk = await p.evaluate(({ naAgua, zoom, lobo, origemLobo, cheia, estacao, dia }) => {
       const G = window.__GALAPAGO__;
       if (estacao !== '') G.tempo.pularPara({ estacao: Number(estacao), diaDaEstacao: 14, hora: 11 });
+      if (dia !== '') G.tempo.segundos = Number(dia) * 86400 + 11 * 3600;
       let achou = !naAgua;
       if (origemLobo) {
         // A origem de agora: a janela pode ter andado durante a espera.
@@ -164,7 +168,7 @@ try {
       }
       if (zoom !== 1) G.rig.zoomBy(zoom);
       return achou;
-    }, { naAgua, zoom, lobo, origemLobo, cheia, estacao });
+    }, { naAgua, zoom, lobo, origemLobo, cheia, estacao, dia });
     // Dois quadros para o corpo chegar ao lugar novo, a câmera vai até ele e mais dois quadros.
     const q0 = await p.evaluate(() => window.__capQuadros);
     await p.waitForFunction((n) => window.__capQuadros >= n + 2, q0, { timeout: 180_000 });

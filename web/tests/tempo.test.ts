@@ -249,8 +249,9 @@ describe('lua', () => {
 
 describe('temperatura e utilidades', () => {
   it('inverno frio de madrugada e ameno à tarde', () => {
-    const madrugada = noInstante(diaEHora(84, 3)).estado();
-    const tarde = noInstante(diaEHora(84, 15)).estado();
+    // Dia 98: meio do inverno, depois da semana de virada (B7).
+    const madrugada = noInstante(diaEHora(98, 3)).estado();
+    const tarde = noInstante(diaEHora(98, 15)).estado();
     expect(madrugada.temperatura).toBeCloseTo(-3, 6);
     expect(tarde.temperatura).toBeCloseTo(5, 6);
   });

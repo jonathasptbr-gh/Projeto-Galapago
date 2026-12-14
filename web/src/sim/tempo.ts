@@ -29,6 +29,11 @@
  * Com latitude −30° e declinação máxima 24,1° isso dá 14 h de dia no solstício
  * de verão e 10 h no de inverno.
  *
+ * A temperatura base é a da estação, mas a virada é SUAVE (B7; operador,
+ * 2026-12-14): nos primeiros `dias_de_virada` (7) dias de cada estação ela
+ * sai da base da anterior e chega à da atual em smoothstep. O meio e o fim de
+ * cada estação ficam com o número da tabela.
+ *
  * A lua usa o mesmo caminho do sol, defasada pela fase. Uma lunação = um mês,
  * então nova é o dia 0 e cheia o dia 14; no modo de teste a lua comprime junto
  * com o calendário em vez de desalinhar.
@@ -48,6 +53,8 @@ export interface EscalaConfig {
   dias_por_mes?: number;
   meses_por_ano?: number;
   dias_por_semana?: number;
+  /** Dias da rampa suave da virada de estação (B7/B8; padrão 7, 0 = degrau). */
+  dias_de_virada?: number;
 }
 
 export interface SolConfig {
@@ -119,6 +126,7 @@ interface Norm {
   diasMes: number;
   mesesAno: number;
   diasSemana: number;
+  viradaDias: number;
   estacoes: { nome: string; temperatura: number }[];
   lat: number;
   declMax: number;
@@ -160,6 +168,7 @@ function normalizar(cfg: CalendarioConfig): Norm {
     diasMes: Math.max(1, Math.round(positivo(escala.dias_por_mes, 28))),
     mesesAno: Math.max(1, Math.round(positivo(escala.meses_por_ano, 4))),
     diasSemana: Math.max(1, Math.round(positivo(escala.dias_por_semana, 7))),
+    viradaDias: Math.max(0, num(escala.dias_de_virada, DIAS_DE_VIRADA_PADRAO)),
     estacoes,
     lat: num(sol.latitude_graus, -30),
     declMax: Math.abs(num(sol.declinacao_max_graus, 24.1)),
@@ -361,8 +370,14 @@ export class Tempo {
 
     const luzSolar = suave(-6, 4, sol.elevacao);
     const luzLua = (1 - luzSolar) * iluminacaoLua;
+    // B7 (virada suave, operador 2026-12-14): a base sai da estação anterior e
+    // chega à da estação atual numa rampa suave nos primeiros `dias_de_virada`
+    // dias (contínua, sem degrau à meia-noite da virada).
+    const anterior = this.cfg.estacoes[(estacao + this.mesesPorAno - 1) % this.mesesPorAno % this.cfg.estacoes.length];
+    const virada = pesoDaVirada(fracaoDoDia - estacao * this.diasPorMes, this.cfg.viradaDias);
     const temperatura =
-      dadosEstacao.temperatura +
+      anterior.temperatura +
+      (dadosEstacao.temperatura - anterior.temperatura) * virada +
       this.cfg.ampTemp * Math.cos((2 * Math.PI * (hora - this.cfg.horaCalor)) / 24);
 
     return {
@@ -394,6 +409,26 @@ export class Tempo {
       temperatura,
     };
   }
+}
+
+/**
+ * Dias da rampa de virada de estação (uma semana): a temperatura base
+ * (`Tempo.estado`) e a paleta da folhagem (`sim/folhagem.paletaDoAno`) saem da
+ * estação anterior e chegam à atual nesses primeiros dias. Termina antes do
+ * dia 9, o do jogo novo, então a abertura vê a primavera inteira.
+ */
+export const DIAS_DE_VIRADA_PADRAO = 7;
+
+/**
+ * B7/B8: peso da estação atual (0 = ainda a anterior, 1 = já a atual) aos
+ * `diasDesdeVirada` dias (fracionários) do começo da estação, numa rampa
+ * smoothstep de `diasDeVirada` dias. Contínua e com derivada zero nas pontas;
+ * `diasDeVirada` 0 volta ao degrau.
+ */
+export function pesoDaVirada(diasDesdeVirada: number, diasDeVirada: number = DIAS_DE_VIRADA_PADRAO): number {
+  if (!Number.isFinite(diasDesdeVirada)) return 1;
+  if (!(diasDeVirada > 0)) return diasDesdeVirada >= 0 ? 1 : 0;
+  return suave(0, diasDeVirada, diasDesdeVirada);
 }
 
 /** smoothstep de `a` a `b` (fora dos extremos, 0 e 1). */

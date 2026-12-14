@@ -127,6 +127,7 @@ tools/captura.sh --local --qualidade baixa  # perfil de qualidade (vale ?qualida
 tools/captura.sh --local --na-agua --zoom 0.4   # lobo no lago mais próximo, câmera perto
 tools/captura.sh --local --lobo 141,203 --zoom 0.3  # lobo num ponto do mundo (x,z)
 tools/captura.sh --local --estacao 2       # dia 14 do outono, 11 h (0 primavera … 3 inverno)
+tools/captura.sh --local --dia 56          # dia 56 do ano (1º do outono), 11 h: virada de estação
 tools/captura.sh --local --lobo 349,363 --pegadas  # P1: trilha de pegadas na lama mais perto
 ```
 

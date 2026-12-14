@@ -6,6 +6,7 @@
 #                    [--na-agua] [--zoom F]   (lobo no lago mais próximo; F<1 aproxima a câmera)
 #                    [--cheia F]              (cheia A7e em F, 0..1: rios e lagos F × 15 cm acima)
 #                    [--estacao N]            (0 primavera … 3 inverno: dia 14 da estação, 11 h)
+#                    [--dia D]                (dia D do ano, 11 h; 56 = 1º do outono: virada de estação)
 #                    [--pegadas] [--galope]   (P1/L14: trilha de pegadas na lama mais perto do lobo, ao passo ou a galope)
 #                    [--onda N] [--passo S]   (R7: N quadros da ondulação da margem, S s entre eles, saida_k.png)
 #   (sem opção)  captura o jogo PUBLICADO (GitHub Pages), semente 42
@@ -17,7 +18,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-case " $* " in *" -h "*|*" --help "*) sed -n '2,13p' "$0"; exit 0 ;; esac
+case " $* " in *" -h "*|*" --help "*) sed -n '2,14p' "$0"; exit 0 ;; esac
 
 fonte=tools/captura/jitfix.c
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/galapago-captura"

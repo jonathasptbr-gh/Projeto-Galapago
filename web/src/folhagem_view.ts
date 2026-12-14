@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   desfolhaGradual,
   paletaDaEstacao,
+  paletaDoAno,
   passoMolhado,
   passoNeveCopa,
   type FolhagemCfg,
@@ -226,7 +227,11 @@ export function atualizarFolhagem(
 ): void {
   const cfg = CFGS.get(u) ?? {};
 
-  const p = paletaDaEstacao(cfg, estacao);
+  // B8: com a fração do ano, a paleta vira suave na primeira semana da
+  // estação (`paletaDoAno`); sem ela, a paleta cheia da estação inteira.
+  const p = fracaoAno !== undefined && Number.isFinite(fracaoAno)
+    ? paletaDoAno(cfg, fracaoAno)
+    : paletaDaEstacao(cfg, estacao);
   u.uCopaA.value.set(p.cor_a[0], p.cor_a[1], p.cor_a[2]);
   u.uCopaB.value.set(p.cor_b[0], p.cor_b[1], p.cor_b[2]);
   u.uMistura.value = p.mistura;

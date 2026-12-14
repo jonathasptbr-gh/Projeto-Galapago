@@ -21,6 +21,18 @@ dia 9 da primavera às 9 h (`inicio`), depois da brotação. O cartão do HUD
 mostra hora · estação, a data ("dia 10 · sem. 2", contando a partir de 1,
 `rotuloData`) e a fase da lua (operador, 2026-12-14).
 
+**Virada suave** (B7/B8; operador, 2026-12-14): a temperatura base é a da
+estação (18, 27, 14 e 1 °C), mas nos primeiros 7 dias de cada uma
+(`dias_de_virada`, `pesoDaVirada`) ela sai da base da estação anterior e
+chega à da atual em smoothstep; do dia 7 ao fim da estação vale a tabela.
+A paleta das copas (cor, mistura, queda da copa sem T3, brilho) segue a
+mesma semana (`paletaDoAno`): a copa amarela no começo do outono e brota no
+começo da primavera. A rampa acaba antes do dia 9, então o jogo novo é o
+mesmo; a desfolha da T3 (`desfolhaGradual`) não mudou. A grama e o chão
+ainda trocam de tom na virada (`et.estacao` inteiro). Ver a virada:
+`?calib=1`, **+1 dia** a partir do dia 28 do verão, ou
+`tools/captura.sh --local --dia 56`.
+
 **Taxas no dia curto.** O que é efeito em tempo real foi dividido por 4 (o
 dia encurtou ~3,73×), em horas ou segundos de jogo, para quase o mesmo ritmo
 real de antes: acúmulo e degelo da neve no chão e nas copas, chuva que molha
@@ -113,11 +125,11 @@ As copas e os troncos seguem o vento rígido de antes.
 demais): o multiplicador do clima só escalava a brisa de fundo (~0,2), então
 a tempestade (2,2) ficava em ~0,45 de força de fundo — abaixo da faixa do
 vento forte (0,8–2,0) — e só os pulsos de 6 s a cada 57 s chegavam lá. Agora
-a parte do multiplicador acima de 1 também SOMA à força de fundo
-(`clima_forte` em [`vento.json`](../../dados/vento.json), ganho 1): a
-tempestade fica em ~1,65 (vento forte ~0,7) e a ventania (multiplicador
-1,8 → 2,0) em ~1,4 (~0,5); limpo, nublado, neblina e chuva (≤ 1) não
-mudam. A força maior entra nas ondas do V3 da vegetação, nas copas e
+a parte do multiplicador acima do limiar também SOMA à força de fundo
+(`clima_forte` em [`vento.json`](../../dados/vento.json)). O multiplicador
+chega com o ruído lento do clima (±15%), então a chuva (1,0) vai a 1,15; o
+limiar é 1,15 e o ganho 1,15 (B15), o que deixa a tempestade com ~1,2 a
+mais e a ventania com ~1,0; limpo, nublado, neblina e chuva nunca somam. A força maior entra nas ondas do V3 da vegetação, nas copas e
 troncos e na inclinação da chuva e das partículas.
 
 **Brilho molhado e noite** (item 5): o especular da folha molhada usa

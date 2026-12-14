@@ -26,6 +26,7 @@
  */
 
 import { clamp, clamp01 } from './rng';
+import { DIAS_DE_VIRADA_PADRAO, pesoDaVirada } from './tempo';
 
 /** Paleta de desenho de UMA estação (todos os campos 0..1). */
 export interface PaletaFolhagem {
@@ -148,6 +149,40 @@ export function paletaDaEstacao(cfg: FolhagemCfg, estacao: number): PaletaFolhag
     mistura: fracao(vindo.mistura, padrao.mistura),
     queda: fracao(vindo.queda, padrao.queda),
     brilho: fracao(vindo.brilho, padrao.brilho),
+  };
+}
+
+/** Fração do ano da rampa de virada: a mesma semana do relógio (7 de 112 dias). */
+export const VIRADA_FRACAO_ANO = DIAS_DE_VIRADA_PADRAO / 112;
+
+/**
+ * B8 (virada suave; operador, 2026-12-14): a paleta na fração do ano `f`
+ * (0 = começo da primavera). Nos primeiros `virada` do ano de cada estação
+ * (uma semana, como a temperatura do `sim/tempo`) ela sai da paleta da
+ * estação anterior e chega à da atual em smoothstep — cores, mistura, queda
+ * e brilho. Assim a copa amarela no começo do outono e brota no começo da
+ * primavera, sem degrau à meia-noite da virada. Depois da semana, é a paleta
+ * da estação, igual a `paletaDaEstacao`.
+ */
+export function paletaDoAno(cfg: FolhagemCfg, f: number, virada = VIRADA_FRACAO_ANO): PaletaFolhagem {
+  const x = Number.isFinite(f) ? f - Math.floor(f) : 0;
+  const est = Math.min(3, Math.floor(x * 4));
+  const atual = paletaDaEstacao(cfg, est);
+  const peso = pesoDaVirada(x - est / 4, virada);
+  if (peso >= 1) return atual;
+  const ant = paletaDaEstacao(cfg, (est + 3) % 4);
+  const mix = (a: number, b: number): number => a + (b - a) * peso;
+  const mixCor = (a: readonly number[], b: readonly number[]): [number, number, number] => [
+    mix(a[0], b[0]),
+    mix(a[1], b[1]),
+    mix(a[2], b[2]),
+  ];
+  return {
+    cor_a: mixCor(ant.cor_a, atual.cor_a),
+    cor_b: mixCor(ant.cor_b, atual.cor_b),
+    mistura: mix(ant.mistura, atual.mistura),
+    queda: mix(ant.queda, atual.queda),
+    brilho: mix(ant.brilho, atual.brilho),
   };
 }
 

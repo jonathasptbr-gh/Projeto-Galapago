@@ -44,7 +44,7 @@ export const PADRAO: Cfg = {
   // Item 5 (operador, 2026-12-14: vento da tempestade e da ventania fraco
   // demais): acima de `acima`, o clima SOMA `ganho × (ambiente − acima)` à
   // força de fundo — a parte que entra no vento forte em ondas (V3).
-  clima_forte: { acima: 1.0, ganho: 1.0 },
+  clima_forte: { acima: 1.15, ganho: 1.15 },
 };
 
 /** Bandas de rajada vivas ao mesmo tempo; a mais antiga sai. */
@@ -414,15 +414,19 @@ export class Vento {
 
   /**
    * Item 5: o vento forte do CLIMA (tempestade 2,2, ventania 2,0). Só a parte
-   * do `ambiente` acima de `clima_forte.acima` (1 = chuva) soma à força de
-   * fundo; o limpo, o nublado e a chuva (ambiente ≤ 1) não mudam. Antes a
+   * do `ambiente` acima de `clima_forte.acima` (1,15 = teto da chuva) soma à força de
+   * fundo; o limpo, o nublado e a chuva não mudam. Antes a
    * tempestade ficava em ~0,45 de fundo (abaixo da faixa do vento forte,
    * 0,8) e só os pulsos de 6 s a cada 57 s a levavam ao forte.
+   *
+   * B15: o `ambiente` chega do clima com o ruído lento (±15%), então a chuva
+   * (1,0) vai a 1,15. O limiar é 1,15 (acima do teto da chuva) e o ganho 1,15
+   * mantém o forte da tempestade (~1,2) e da ventania (~1,0).
    */
   forteDoClima(): number {
     const c = this.secao('clima_forte');
-    const acima = num(c, 'acima', 1.0);
-    const ganho = Math.max(0.0, num(c, 'ganho', 1.0));
+    const acima = num(c, 'acima', 1.15);
+    const ganho = Math.max(0.0, num(c, 'ganho', 1.15));
     return ganho * Math.max(0.0, (Number.isFinite(this.ambiente) ? this.ambiente : 1.0) - acima);
   }
 

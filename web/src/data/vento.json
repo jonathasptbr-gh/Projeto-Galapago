@@ -1,9 +1,9 @@
 {
- "_leia": "Campo de vento da mata (web/src/sim/vento.ts). Forças adimensionais 0–2; distâncias em unidades 3D (1 = 1 célula da sim). `clima_forte` (item 5, operador: tempestade e ventania fracas): acima de `acima` o multiplicador do clima soma `ganho × (ambiente − acima)` à força de fundo, que entra no vento forte em ondas (V3); o dia limpo, nublado e de chuva (ambiente ≤ 1) não muda.",
+ "_leia": "Campo de vento da mata (web/src/sim/vento.ts). Forças adimensionais 0–2; distâncias em unidades 3D (1 = 1 célula da sim). `clima_forte` (item 5, operador: tempestade e ventania fracas): acima de `acima` o multiplicador do clima soma `ganho × (ambiente − acima)` à força de fundo, que entra no vento forte em ondas (V3); o dia limpo, nublado e de chuva não muda. B15 (2026-12-14): o clima já chega com ruído de ±15% (chuva até 1,15), então o limiar fica em 1,15 e o ganho sobe para 1,15, que mantém o forte da tempestade (2,2 → ~1,2) e da ventania (2,0 → ~1,0).",
  "brisa": {"forca": 0.22, "direcao_rad": 0.6, "vaivem_rad": 0.25, "giro_s": 120.0},
  "rajada": {"forca": 0.55, "periodo_s": 34.0, "largura": 8.5, "velocidade": 3.2, "percurso": 90.0},
  "vento_forte": {"forca": 0.38, "periodo_s": 57.0, "duracao_s": 6.0},
  "turbulencia": {"forca": 0.09, "escala": 2.2, "velocidade": 1.7},
  "fonte": {"duracao_s": 1.6, "raio": 4.0, "teto": 8},
- "clima_forte": {"acima": 1.0, "ganho": 1.0}
+ "clima_forte": {"acima": 1.15, "ganho": 1.15}
 }
