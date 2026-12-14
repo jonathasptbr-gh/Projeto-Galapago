@@ -179,6 +179,17 @@ que não aparece. Conferido desenhando o mesmo quadro com e sem a mudança
   respeita o orçamento do quadro. A paridade é testada: as malhas feitas com os
   dados do Worker são iguais às feitas na thread principal (a lâmina, também
   à função antiga; as instâncias da flora, também ao `Matrix4.compose`). Medir com `?debug=1` e os registros `GALAPAGO_TAREFA`.
+- **Boot** (M-L3): o mesmo preparo, dos 25 chunks, num Worker
+  ([`preparo_boot.ts`](../../web/src/preparo_boot.ts)) que depois fica como
+  o do streaming; a thread principal gera mapa, `Mundo`, superfície, água e
+  fogo ao mesmo tempo e monta as malhas em fatias. O primeiro desenho
+  (programas e upload da janela) roda ainda atrás da tela de carregamento.
+  Medido no Chromium com a CPU 4× mais lenta: boot de 9,1–9,5 s para
+  6,0–6,4 s, maior tarefa de 5,6–5,9 s para 1,5–1,8 s (o mapa da janela na
+  thread principal). Dividir a janela entre 2 ou 3 Workers ficou mais lento
+  (cada um refaz o mapa e as bacias frias). `GALAPAGO_BOOT` mostra as etapas.
+  A paridade é testada (`boot_worker`: a cena do boot com os dados do Worker
+  é a do boot síncrono, malha a malha).
 
 **Medir sem o teto de 60 fps.** A página não pode passar da taxa da tela: o
 navegador entrega um quadro por atualização (vsync), e isso não se destrava

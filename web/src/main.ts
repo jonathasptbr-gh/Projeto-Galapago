@@ -61,12 +61,15 @@ import { criarFogoView, type FogoView } from './fogo_view';
 import type { Superficie } from './sim/superficie';
 import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
-import { GerenciadorJanela } from './sim/mapa/gerenciador';
+import { GerenciadorJanela, origemDaJanela } from './sim/mapa/gerenciador';
+import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
+import { resumoDaFlora } from './flora_detalhada';
 import { escolherSemente, urlSemMundo } from './abertura';
 import {
   alvosDaJanela,
   campoAguaDaJanela,
   celulaInicial,
+  carregarFloraDaCena,
   construirCenaJanela,
   copasParaParticulas,
   gerarVegetacaoDaJanela,
@@ -1155,6 +1158,14 @@ function apagarEdicoesRelevo(): void {
 
 // --- streaming da janela (coordenador) -------------------------------------
 
+/** Um Worker do preparo (o `new URL` fica aqui para o Vite empacotá-lo). */
+function novoWorkerPreparo(): Worker {
+  return new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
+}
+
+/** M-L3: o preparo do boot nos Workers (o primeiro vira o do streaming). */
+let preparoBoot: PreparoBoot | null = null;
+
 /**
  * Liga o coordenador do streaming à janela que o boot montou. Tudo o que é do
  * navegador ou do `main` entra aqui: o relógio, o Worker do preparo (o
@@ -1171,9 +1182,10 @@ function criarCoordenador(
     gerente: g,
     cena,
     criarPorta: (ouvinte) => {
-      const worker = new Worker(new URL('./prefetch_worker.ts', import.meta.url), {
-        type: 'module',
-      });
+      // M-L3: o Worker que preparou o boot segue como o do streaming (JIT e
+      // cache de bacias já quentes para a primeira troca).
+      const worker = (preparoBoot?.entregarWorker() as Worker | null) ?? novoWorkerPreparo();
+      preparoBoot = null;
       worker.onmessage = (ev: MessageEvent<RespostaPreparo>) => {
         // O navegador desserializa a mensagem no PRIMEIRO acesso a `data`: é
         // esse custo, na thread principal, que o `clone` do relatório mostra.
@@ -2210,7 +2222,17 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     // valor é 'chunks'.
     mundoModo: 'chunks',
   };
+  // M-L3: o primeiro desenho (programas compilados e a janela inteira subindo
+  // à GPU, ~0,7 s no S24 Ultra) acontece ainda atrás da tela de carregamento,
+  // não no primeiro quadro do jogo.
+  const tAquecer = performance.now();
+  pipeline.render(scene, rig.camera);
+  // Ler 1 pixel espera a GPU acabar esse desenho (o envio é assíncrono).
+  const glAquecer = pipeline.renderer.getContext();
+  glAquecer.readPixels(0, 0, 1, 1, glAquecer.RGBA, glAquecer.UNSIGNED_BYTE, PIXEL_SYNC);
+  const msAquecer = performance.now() - tAquecer;
   document.getElementById('loading')?.classList.add('off');
+  console.log('GALAPAGO_BOOT', { primeiroDesenhoMs: Number(msAquecer.toFixed(1)), bootMs: Math.round(performance.now()) });
   console.log('GALAPAGO_PORT_READY', {
     modo: 'chunks',
     cena: 'chunks',
@@ -2236,13 +2258,38 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // Flora F1 (oficial), antes da primeira vegetação
   // — boot, Worker e fallback síncrono leem o mesmo perfil.
   definirPerfilFlora('f1');
-  gerente = new GerenciadorJanela(...(origemUrl ?? origemDoSelo(semente)), semente);
-  mapaJanela = gerente.mapa;
-  origemMundo = { x: mapaJanela.origem[0], y: mapaJanela.origem[1] };
+  const origemPedida = origemUrl ?? origemDoSelo(semente);
   // T6: crateras e aterros guardados desta semente entram antes de tudo.
   edicoesRelevo = carregarEdicoesRelevo(semente);
+  // M-L3: o asset da flora primeiro (o resumo dele vai ao Worker) e o preparo
+  // dos 25 chunks nos Workers; a thread principal segue com o mapa, a `Mundo`
+  // e a superfície enquanto eles trabalham. Sem Worker, `null` e a cena faz
+  // tudo aqui, como antes.
+  const etapasBoot: Record<string, number> = {};
+  let tEtapa = performance.now();
+  const marcarBoot = (nome: string): void => {
+    const t = performance.now();
+    etapasBoot[nome] = Math.round(t - tEtapa);
+    tEtapa = t;
+  };
+  const assetFlora = await carregarFloraDaCena();
+  marcarBoot('asset');
+  if (typeof Worker !== 'undefined') {
+    preparoBoot = pedirPreparoDoBoot({
+      criarWorker: () => novoWorkerPreparo() as unknown as WorkerPreparo,
+      origem: origemDaJanela(...origemPedida),
+      semente,
+      edicoes: edicoesRelevo,
+      perfilFlora: perfilFloraAtual(),
+      resumo: assetFlora ? resumoDaFlora(assetFlora) : null,
+    });
+  }
+  gerente = new GerenciadorJanela(...origemPedida, semente);
+  mapaJanela = gerente.mapa;
+  origemMundo = { x: mapaJanela.origem[0], y: mapaJanela.origem[1] };
   sincronizarCampo(mapaJanela);
   hud.setRelevo(textoRelevo());
+  marcarBoot('mapa');
 
   const vegetacao = gerarVegetacaoDaJanela(mapaJanela);
   mundo = mundoDaJanela(mapaJanela, TERRENOS, vegetacao);
@@ -2256,15 +2303,33 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
     [],
     mundo
   );
+  // Puros do mapa: calculados enquanto os Workers preparam a cena (M-L3).
+  agua = campoAguaDaJanela(mapaJanela, aguaJson);
+  fogo = fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson);
+  marcarBoot('sim');
 
+  const pedidoBoot = preparoBoot;
+  let tEspera = 0;
   world = await construirCenaJanela(scene, mapaJanela, mundo, {
     inicio: corpo.pos,
     edicoes: () => edicoesRelevo,
+    vegetacao,
+    ...(pedidoBoot
+      ? {
+          preparo: async () => {
+            const t = performance.now();
+            const dados = await pedidoBoot.dados;
+            tEspera = performance.now() - t;
+            return dados;
+          },
+        }
+      : {}),
   });
+  marcarBoot('cena');
+  etapasBoot.esperaWorker = Math.round(tEspera);
+  console.log('GALAPAGO_BOOT', etapasBoot);
   cenaJanela = world as CenaJanela;
   coordenador = criarCoordenador(gerente, cenaJanela, corpo);
-  agua = campoAguaDaJanela(mapaJanela, aguaJson);
-  fogo = fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson);
   fogoView = criarFogoView(scene);
   atualizarUrl();
   iniciarSistemas(copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));

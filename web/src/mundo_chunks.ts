@@ -65,6 +65,7 @@ import {
   entradaFloraDoChunk,
   resumoDaFlora,
   type CenaFlora,
+  type FloraAsset,
   type ResumoFlora,
   type SistemaFlora,
 } from './flora_detalhada';
@@ -84,6 +85,7 @@ import {
   DENSIDADE_ARVORES_JOGO,
   DENSIDADE_SUB_BOSQUE_JOGO,
   chunksDaJanela,
+  type DadosJanelaPreparados,
   type FloraChunk,
   type MargemChunk,
 } from './sim/mapa/preparo';
@@ -992,7 +994,29 @@ export interface OpcoesCenaJanela {
    * a grama que veio de um preparo anterior a um selo que a alcança é refeita.
    */
   edicoes?: () => readonly EdicaoRelevo[];
+  /** A vegetação da janela, se o `main` já a gerou (a cena não gera de novo). */
+  vegetacao?: VegetacaoMapa;
+  /**
+   * M-L3 (2026-12-14): os dados do boot preparados pelo Worker (grama,
+   * relevo, margem, lâmina e flora dos 25 chunks). Recebe o resumo do asset
+   * da flora assim que ele carrega; `null` (sem Worker, ou ele falhou): a cena
+   * calcula tudo na thread principal, como antes.
+   */
+  preparo?: (resumo: ResumoFlora | null) => Promise<DadosJanelaPreparados | null>;
 }
+
+/**
+ * O asset da flora que a cena usa (F1 somada ao congelado, ou só o congelado),
+ * memorizado: o boot pede cedo, para o resumo ir ao Worker antes da cena.
+ */
+export async function carregarFloraDaCena(): Promise<FloraAsset | null> {
+  return (perfilFloraJogo === 'f1' ? await carregarFloraF1() : null) ?? await carregarFloraDetalhada();
+}
+
+/** Cede a thread ao navegador (a tela de carregamento continua viva). */
+const ceder = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+/** Fatia da montagem do boot com os dados do Worker, por tarefa (ms). */
+const FATIA_BOOT_MS = 24;
 
 /**
  * Monta a cena da janela. O lobo nasce no `inicio`; o `main` o move por quadro
@@ -1093,8 +1117,7 @@ export async function construirCenaJanela(
   // simples da F6; o jogo não quebra.
   // F1 (oficial): soma as árvores novas ao asset congelado; se faltar, fica o de
   // antes (a árvore F1 cai na espécie-base, nunca some).
-  const assetFlora = (perfilFloraJogo === 'f1' ? await carregarFloraF1() : null)
-    ?? await carregarFloraDetalhada();
+  const assetFlora = await carregarFloraDaCena();
   const sistemaFlora: SistemaFlora | null = assetFlora
     ? criarSistemaFlora({
         asset: assetFlora,
@@ -1143,7 +1166,7 @@ export async function construirCenaJanela(
   sistemaGrama.uniforms.uVentoForca = wind.force;
 
   let origem: [number, number] = [mapa.origem[0], mapa.origem[1]];
-  let vegetacao: VegetacaoMapa = gerarVegetacaoDaJanela(mapa);
+  let vegetacao: VegetacaoMapa = opcoes.vegetacao ?? gerarVegetacaoDaJanela(mapa);
   let conteudoAtual: ConteudoJanela | null = null;
   let ultimaMedicao: MedicaoJanela | null = null;
   let floraLogada = false;
@@ -1878,7 +1901,41 @@ export async function construirCenaJanela(
   };
 
   // Janela inicial: a tela de carregamento paga o custo uma vez.
-  montar(mapa, mundo, vegetacao);
+  // M-L3 (2026-12-14): com os dados do Worker (grama, relevo, margem, lâmina
+  // e flora dos 25 chunks), a thread principal só monta as malhas, em fatias
+  // que devolvem a vez ao navegador; sem eles, o caminho síncrono de sempre.
+  const dadosBoot = opcoes.preparo ? await opcoes.preparo(resumoFloraCena) : null;
+  if (dadosBoot) {
+    const t0 = performance.now();
+    mapa.edicoesGrama = (mapa.relevo as CampoEditavel | undefined)?.edicoes ?? 0;
+    const prep = criarConteudo(mapa, mundo, {
+      vegetacao,
+      gramaChunks: dadosBoot.gramaChunks,
+      ...(dadosBoot.chunksMapa ? { chunksMapa: dadosBoot.chunksMapa } : {}),
+      ...(dadosBoot.margens ? { margens: dadosBoot.margens } : {}),
+      ...(dadosBoot.floras ? { floras: dadosBoot.floras } : {}),
+    });
+    let fatias = 0;
+    let maiorFatia = 0;
+    for (;;) {
+      const t = performance.now();
+      const pronto = prep.passo(FATIA_BOOT_MS);
+      maiorFatia = Math.max(maiorFatia, performance.now() - t);
+      fatias++;
+      if (pronto) break;
+      await ceder();
+    }
+    aplicar(prep);
+    console.log('GALAPAGO_BOOT', {
+      worker: true,
+      workerMs: dadosBoot.ms.totalMs,
+      montagemMs: Number((performance.now() - t0).toFixed(1)),
+      fatias,
+      maiorFatiaMs: Number(maiorFatia.toFixed(1)),
+    });
+  } else {
+    montar(mapa, mundo, vegetacao);
+  }
 
   const worldX = origem[0] + opcoes.inicio.x / 32;
   const worldZ = origem[1] + opcoes.inicio.y / 32;

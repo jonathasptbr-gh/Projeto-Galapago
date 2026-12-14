@@ -44,6 +44,14 @@ function limitar(v: number, minimo: number, maximo: number): number {
   return Math.max(minimo, Math.min(maximo, v));
 }
 
+/**
+ * A origem que a janela de canto pedido de fato usa (limitada ao mundo), sem
+ * gerar o mapa: o boot manda o pedido ao Worker antes de o gerente existir.
+ */
+export function origemDaJanela(origemX: number, origemZ: number): [number, number] {
+  return [limitar(origemX, ORIGEM_MINIMA, ORIGEM_MAXIMA_X), limitar(origemZ, ORIGEM_MINIMA, ORIGEM_MAXIMA_Z)];
+}
+
 function exigirChunk(v: number, nome: string): void {
   if (!Number.isInteger(v) || v % TAMANHO_CHUNK !== 0) {
     throw new Error(`${nome}=${v} precisa ser múltiplo de ${TAMANHO_CHUNK}`);
@@ -241,8 +249,7 @@ export class GerenciadorJanela {
     exigirChunk(origemX, 'origemX');
     exigirChunk(origemZ, 'origemZ');
     this.semente = semente;
-    this.origemX = limitar(origemX, ORIGEM_MINIMA, ORIGEM_MAXIMA_X);
-    this.origemZ = limitar(origemZ, ORIGEM_MINIMA, ORIGEM_MAXIMA_Z);
+    [this.origemX, this.origemZ] = origemDaJanela(origemX, origemZ);
     this.janela = gerarJanela(this.origemX, this.origemZ, this.semente);
   }
 

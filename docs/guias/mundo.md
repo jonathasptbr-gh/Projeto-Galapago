@@ -50,6 +50,12 @@ gerados, a margem e a lâmina d'água dos chunks novos
 ([`margem_chunk.ts`](../../web/src/sim/mapa/margem_chunk.ts)); a cena só
 monta as malhas. A margem dele vale enquanto nenhum selo novo mexer no relevo;
 com selo novo, o chunk calcula a dele.
+O **boot** usa o mesmo Worker ([`preparo_boot.ts`](../../web/src/preparo_boot.ts),
+M-L3): com o resumo do asset da flora, ele prepara os 25 chunks enquanto a
+thread principal gera o mapa, a `Mundo`, a superfície, a água e o fogo; a cena
+só monta as malhas, em fatias de ~24 ms. O Worker segue vivo como o do
+streaming. Sem Worker, com erro ou sem resposta em 120 s, o boot monta tudo
+na thread principal, como antes.
 Sem janela pronta, espera; perto da borda extrema recorre ao preparo
 síncrono, que pode travar o quadro. A cena reaproveita chunks montados e
 prepara só os novos. Estado de superfície, água e escavação da área comum é
