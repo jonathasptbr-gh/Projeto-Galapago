@@ -46,6 +46,7 @@ import {
   Passada,
   Pegadas,
   ToquePatas,
+  patasNoChao,
   type AmostraPata,
   type PataNoChao,
 } from './sim/pegadas';
@@ -1501,7 +1502,8 @@ function resize(): void {
  */
 function patasQueTocaram(dt: number): PataNoChao[] {
   if (!corpo) return [];
-  const noChao = corpo.camada === 'superficie' && !corpo.noAr();
+  const noChao = patasNoChao(corpo.camada === 'superficie', corpo.noAr(),
+    profundidadeAguaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX));
   const rumo = Math.atan2(corpo.olhar.y, corpo.olhar.x);
   const leitor = world?.wolf.patas;
   if (leitor) {

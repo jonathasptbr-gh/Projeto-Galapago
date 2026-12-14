@@ -315,6 +315,8 @@ export class Corpo {
   _puloT = 0;
   _puloDur = 0;
   _puloAltura = 0;
+  /** B1: de onde o pulo saiu — o pouso é julgado contra este ponto. */
+  _puloDecolagem: Vec2 = v2(0, 0);
   /** PULO NA FILA (v0.11.4): pedido feito NO AR, executado no pouso. */
   _puloFilaT = 0;
   ataque = ''; // "" = nenhum
@@ -1114,6 +1116,7 @@ export class Corpo {
     this._puloDur = Math.max(f[1], 0.1);
     this._puloT = this._puloDur;
     this._puloAltura = d.altura ?? 26;
+    this._puloDecolagem = { ...this.pos };
     this.eventos.push('pulo:on');
   }
 
@@ -1310,7 +1313,7 @@ export class Corpo {
     for (const k of Object.keys(this._recargas)) {
       this._recargas[k] = Math.max(0, this._recargas[k] - dt);
     }
-    this._atualizarPulo(dt);
+    this._atualizarPulo(dt, mundo);
     this._atualizarAtaque(dt);
     this._atualizarHabilidade(dt);
     this._atualizarEfeitos(dt, alvos);
@@ -2117,7 +2120,7 @@ export class Corpo {
     this._autoEspera = 1.0;
   }
 
-  _atualizarPulo(dt: number): void {
+  _atualizarPulo(dt: number, mundo?: Mundo): void {
     this._puloFilaT = Math.max(this._puloFilaT - dt, 0);
     if (this._puloT <= 0) {
       this.z = 0;
@@ -2128,6 +2131,7 @@ export class Corpo {
     this.z = Math.sin(Math.PI * u) * this._puloAltura;
     if (this._puloT <= 0) {
       this.z = 0;
+      if (mundo) this._validarPouso(mundo);
       this._recargas['pular'] = this.defs.pular?.recarga ?? 0.08;
       this.eventos.push('pulo:off');
       // o pulo PEDIDO durante o ar sai NESTE quadro (emenda o próximo)
@@ -2136,6 +2140,22 @@ export class Corpo {
         this._iniciarPulo();
       }
     }
+  }
+
+  /**
+   * B1: o pouso — do pulo manual, do automático ou da inércia no ar — segue
+   * a regra do relevo (`Mundo.pousoValido`): até `puloSobe` acima da
+   * decolagem, nunca na falésia. Fora dela, recua pela linha do salto até o
+   * pouso válido mais longe (`Mundo.pouso`), ou volta à decolagem. Sem relevo
+   * (mapas de teste antigos), nada muda.
+   */
+  _validarPouso(mundo: Mundo): void {
+    if (!mundo.relevo || this.camada === SUBSOLO) return;
+    const de = this._puloDecolagem;
+    const subida = mundo.alturaEm(this.pos) - mundo.alturaEm(de);
+    if (!mundo.falesiaEm(this.pos) && subida <= REGRA_RELEVO.puloSobe + 1e-6) return;
+    this.pos = mundo.pouso(de, this.pos, distance(de, this.pos), this.camada);
+    this._inerciaT = 0;
   }
 
   _atualizarAtaque(dt: number): void {

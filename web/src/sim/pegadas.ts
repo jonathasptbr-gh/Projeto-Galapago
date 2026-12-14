@@ -32,6 +32,7 @@
  */
 
 import { clamp01 } from './rng';
+import { PROF_NADO } from './agua';
 
 /** Patas: 0 dianteira esquerda, 1 dianteira direita, 2 traseira esquerda, 3 traseira direita. */
 export type IndicePata = 0 | 1 | 2 | 3;
@@ -140,6 +141,15 @@ export interface PataNoChao {
 
 /** Trecho maior que isto num passo é salto de janela ou teleporte: não marca. */
 export const SALTO_MAX = 3;
+
+/**
+ * B16: a pata do lobo está no chão para marcar? Na superfície, fora do pulo
+ * e dando pé: onde a água passa de `PROF_NADO` o lobo nada e não marca o
+ * leito (nem gasta vaga do teto de pegadas).
+ */
+export function patasNoChao(superficie: boolean, noAr: boolean, profundidadeAgua: number): boolean {
+  return superficie && !noAr && !(profundidadeAgua >= PROF_NADO);
+}
 
 /**
  * A fase da marcha de UM animal. `avancar` com a posição nova devolve as

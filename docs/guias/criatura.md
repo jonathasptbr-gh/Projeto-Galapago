@@ -16,14 +16,17 @@ redesenhado com o operador ([conceito](../conceito/nucleo.md)).
   desníveis. Caminho curto anda; longo trota; após a rota há inércia e,
   após descanso, autonomia. Na lama cada pata do modelo deixa a marca onde
   pousa: os ossos dos pés são lidos depois do clipe
-  ([água](agua.md#pegadas-na-lama-p1)). A regra vale para qualquer animal.
+  ([água](agua.md#pegadas-na-lama-p1)); nadando (água acima de `PROF_NADO`)
+  a pata não marca o leito. A regra vale para qualquer animal.
   O clipe de marcha anda no ritmo da velocidade real do corpo (passo ~1,6×,
   galope ~1,7× na velocidade de jogo) e a pata no apoio fica presa no chão,
   com a perna dobrando até ela (L17,
   [água](agua.md#pegadas-na-lama-p1)); a velocidade de jogo não mudou. O terreno freia a marcha: neve funda −35%, lama
   do banhado −25% ([água](agua.md#pântano-completo-r4)) e, na água, o vau.
 - Toque simples com destino: tiro carregado, dirigido ao alvo marcado ou fim
-  da rota. Dois toques: pulo. Segurar com rota: sprint com gasto de energia;
+  da rota. Dois toques: pulo; o pouso, manual ou automático, segue a regra
+  do relevo (até `puloSobe` acima da decolagem, nunca na falésia) e, fora
+  dela, recua pela linha do salto até o pouso válido. Segurar com rota: sprint com gasto de energia;
   segurar parado em terreno escavável: escavar. Pinça controla zoom; barra
   lateral gira a câmera. `pointercancel`/aba oculta cancelam o gesto inacabado,
   sem transformá-lo em tiro.
