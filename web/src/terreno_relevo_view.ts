@@ -28,7 +28,7 @@ import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, laminaDoCampo, margemDoCampo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { corDoTopo, coresDe } from './world_gen';
-import { COR_TERRA_MOLHADA } from './relevo_view';
+import { COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL } from './relevo_view';
 
 /**
  * Distância com sinal à margem da água fixa (`sim/agua_margem`) nos vértices
@@ -216,7 +216,8 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       vChaoY = (modelMatrix * vec4(transformed, 1.0)).y;
 `;
 
-const FRAGMENTO_DECL = `uniform vec3 uBiomaA[4];
+const FRAGMENTO_DECL = `${LAMA_BEIRA_GLSL}
+uniform vec3 uBiomaA[4];
 uniform vec3 uBiomaB[4];
 uniform vec2 uBordaEscala;
 uniform float uBordaRuido;
@@ -279,8 +280,11 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         float seixo = texture2D(tDetalhe, vChaoXZ * 0.37 + vec2(0.29, 0.61)).r;
         // Margem viva (A8b): praia na curva de dentro, barranco na de fora,
         // musgo em volta da nascente (\`sim/mapa/hidrografia.MargemViva\`).
-        float praia = smoothstep(0.1, 0.7, vMargemViva.x);
-        float barranco = smoothstep(0.1, 0.7, -vMargemViva.x);
+        // L6 (B11): a curva vem por vértice e muda devagar ao longo do rio —
+        // sem ruído, o começo da praia era um corte reto de través na beira.
+        float curvaRec = vMargemViva.x + (rb1 - 0.5) * 0.35 + (seixo - 0.5) * 0.2;
+        float praia = smoothstep(0.1, 0.7, curvaRec);
+        float barranco = smoothstep(0.1, 0.7, -curvaRec);
         float nascente = smoothstep(0.02, 0.6, vMargemViva.y);
         // N1 (revisão de naturalidade): a beira segue a ALTURA do chão acima da
         // água, não a distância horizontal — no barranco a faixa tem
@@ -296,15 +300,11 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         float gramado = vMargemViva.z;
         float cascalho = vMargemViva.w;
         // Lama só com causa (manchas, bordas das poças), e só na faixa da
-        // cheia: a beira comum é vegetada até a água. Borda nítida e recortada.
-        float lamaCausa = smoothstep(0.32, 0.55, vMargemAgua.y + (mancha - 0.5) * 0.3 + (rb1 - 0.5) * 0.12);
-        // No plano a faixa da cheia passa dos 2 u que o chão lê: some antes,
-        // recortada, para o corte dos 2 u não virar outra linha paralela.
-        // A borda da lama: a curva de nível da cheia, bem recortada (no plano
-        // ela seria uma linha lisa, outra faixa paralela à beira).
-        float zonaLama = 1.0 - smoothstep(0.04, 0.12, hAgua + (rb1 - 0.5) * 0.14 + (mancha - 0.5) * 0.12 + (seixo - 0.5) * 0.05);
-        float molhadoBeira = zonaLama * lamaCausa *
-          (1.0 - smoothstep(0.6, 1.7, distTerra + (rb2 - 0.5) * 0.9 + (mancha - 0.5) * 0.7));
+        // cheia: a beira comum é vegetada até a água. L6 (B11): a borda é a
+        // MESMA conta da casca de lama (\`relevo_view.lamaBordaBeira\`), com o
+        // ruído fino que tira o corte reto dos triângulos de 0,5 u.
+        float lamaBorda = lamaBordaRuido(tDetalhe, vChaoXZ);
+        float molhadoBeira = lamaBordaBeira(distTerra, hAgua, vMargemAgua.y, mancha, lamaBorda);
         // Chão da beira (2026-12-13, operador): a lama é de UMA cor, a da
         // terra molhada, só mais escura rente à água; a variação vem da
         // casca de relevo (torrões, grão, poças) e não de manchas de tom.
@@ -342,8 +342,11 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         float praiaPeso = max(praia, cascalho);
         // CB2: a praia entra numa faixa de ao menos ~0,45 u (antes, na praia
         // estreita, ~0,16 u: um degrau do cascalho claro para a terra úmida).
-        float naPraia = (1.0 - smoothstep(largPraia * mix(0.45, 0.7, cascalho), largPraia + 0.25, distTerra + (rb2 - 0.5) * 0.5)) * praiaPeso;
+        float naPraia = (1.0 - smoothstep(largPraia * mix(0.45, 0.7, cascalho), largPraia + 0.25, distTerra + (rb2 - 0.5) * 0.5 + lamaBorda * 0.5)) * praiaPeso;
         vec3 corPraia = uPraia * (0.8 + 0.34 * smoothstep(0.3, 0.75, seixo)) * luzBioma;
+        // L6 (B11): grão e areia úmida em manchas — a praia lia chapada.
+        corPraia *= 0.88 + 0.22 * texture2D(tDetalhe, vChaoXZ * 2.3 + vec2(0.13, 0.47)).r;
+        corPraia = mix(corPraia, corUmida, 0.35 * smoothstep(0.45, 0.8, rb2 * 0.6 + (1.0 - seixo) * 0.4));
         float calhau = texture2D(tDetalhe, vChaoXZ * 1.7 + vec2(0.41, 0.07)).r;
         corPraia *= mix(1.0, 0.62 + 0.5 * smoothstep(0.32, 0.6, calhau), cascalho);
         corPraia *= mix(0.72, 1.0, smoothstep(0.05, 0.5, distTerra));

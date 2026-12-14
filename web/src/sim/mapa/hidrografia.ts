@@ -2577,6 +2577,14 @@ export interface MargemViva {
    * só medido perto do lago): onde o junco e a taboa tomam o raso e a beira.
    */
   banhado: number;
+  /**
+   * CB3 (operador, 2026-12-14): causa hídrica da lama na beira, 0..1 — a
+   * curva (de dentro, onde deposita, ou de fora), a água lenta, o banco de
+   * cascalho, a várzea, as poças e o banhado. A mancha de lama sem ela
+   * (`lama` alta e `causaHidrica` baixa) é um bebedouro, onde os animais
+   * descem para beber: ganha o trilho de grama gasta (`grama_chunk`).
+   */
+  causaHidrica: number;
 }
 
 /** Até onde a nascente decora o chão em volta (musgo), a partir do centro do olho. */
@@ -2632,7 +2640,7 @@ function curvaDoLado(r: Rio, s: number, lado: number): number {
 /** Margem viva no ponto `(x, z)` (ver `MargemViva`). */
 export function margemVivaEm(x: number, z: number, semente: number, base: BaseRelevo): MargemViva {
   let curva = 0, nascente = 0, barranco = 0, gramado = 0, cascalho = 0, topoParede = 0, varzea = 0;
-  let nivel = Number.NaN, banhado = 0;
+  let nivel = Number.NaN, banhado = 0, lenta = 0;
   let melhor = -Infinity;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
     // O lago (água parada, margem de enseada) não tem lado de curva. N4: a
@@ -2640,7 +2648,7 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
     const lago = contornoDoLago(b, x, z, semente);
     if (lago > melhor) {
       melhor = lago; curva = 0; barranco = 0; gramado = 0; cascalho = 0; topoParede = 0; varzea = 0;
-      nivel = b.nivelLago;
+      nivel = b.nivelLago; lenta = 0;
     }
     // N1: as bordas das poças do banhado (R4) têm lama à vista.
     if (lago > -BANHADO_LAGO - 2 || b.pantano) banhado = Math.max(banhado, banhadoDoLago(b, x, z, base(x, z, semente), semente));
@@ -2660,6 +2668,7 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
         ({ barranco, gramado, cascalho, varzea } = receita);
         nivel = p.nivel;
         curva = curvaDoLado(rr, p.s, p.lado);
+        lenta = calmaDoRio(rr, p.s);
         // Topo da parede (R2): a margem sobe `frac` da altura em parede (ver
         // `chaoCortado`), a partir da faixa rasa logo abaixo do nível.
         const raso = p.nivel - 0.03;
@@ -2670,10 +2679,17 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
   // N6: o brejo das baixadas de passagem é banhado (junco, taboa, chão encharcado).
   banhado = Math.max(banhado, brejoDePassagem(x, z, semente, base));
   const lama = lamaDaBeira(x, z, semente, gramado, cascalho, varzea, banhado);
-  return { curva, nascente, barranco, gramado, cascalho, topoParede, varzea, nivel, lama, banhado };
+  const causaHidrica = Math.max(rampa(CURVA_HIDRICA[0], CURVA_HIDRICA[1], Math.abs(curva)),
+    rampa(LENTA_HIDRICA[0], LENTA_HIDRICA[1], lenta), rampa(0, 0.25, Math.max(varzea, cascalho)),
+    rampa(0.2, 0.5, banhado));
+  return { curva, nascente, barranco, gramado, cascalho, topoParede, varzea, nivel, lama, banhado, causaHidrica };
 }
 
 const S_LAMA = 61589;
+/** CB3: `|curva|` que já é causa hídrica da lama (a curva deposita na de dentro e escava na de fora). */
+const CURVA_HIDRICA: readonly [number, number] = [0.25, 0.5];
+/** CB3: calma do rio (`calmaDoRio`) que já é água lenta, que deposita lama. */
+const LENTA_HIDRICA: readonly [number, number] = [0.6, 0.8];
 
 /**
  * N1 (revisão de naturalidade, 2026-12-13): lama com causa, 0..1. Lama à

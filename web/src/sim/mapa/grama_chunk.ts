@@ -82,18 +82,25 @@ const CRESCE_MAX = 2.2;
 const CRESCE_PERTO = 0.5;
 const CRESCE_LONGE = 3.2;
 /**
- * CB2: na descida da mancha de lama (`descidaDaLama`) a grama fica baixa —
- * ×`DESCIDA_ALTURA` — do pé da lama até `DESCIDA_ALCANCE` u da água, onde
- * volta ao tamanho do campo.
+ * CB3 (operador, 2026-12-14; refina a descida da CB2): a mancha de lama SEM
+ * causa hídrica (`MargemViva.causaHidrica` < `BEBEDOURO_CAUSA` no trecho
+ * do meio dela) é um bebedouro — onde os animais descem para beber — e ganha um
+ * trilho de grama baixa e gasta (×`TRILHO_ALTURA`, fios ralos) da lama até
+ * `TRILHO_ALCANCE` u da água, já no campo, no lugar da grama alta da margem.
+ * A lama com causa (curva, água lenta, cascalho, várzea, banhado) não tem.
  */
-const DESCIDA_ALTURA = 0.8;
-const DESCIDA_ALCANCE = 3.8;
+const TRILHO_ALTURA = 0.42;
+const TRILHO_ALCANCE = 4.6;
+const BEBEDOURO_CAUSA = 0.5;
+/** CB3: meia extensão (u) do trecho da beira, em volta do meio da mancha, que tem de estar sem causa. */
+const BEBEDOURO_TRECHO = 2;
+const S_TRILHO = 71089;
 /** Lama com causa na beira (`margemVivaDoRelevo.lama`) que conta como mancha. */
 const DESCIDA_LAMA = 0.45;
 /** Até onde (u, de cada lado) procura o fim da mancha ao longo da beira. */
 const DESCIDA_VARRE = 6;
-/** Meia largura (u) do corredor inteiro e a borda em que ele some (~1,5–2 u de largura). */
-const DESCIDA_MEIA = 0.5;
+/** Meia largura (u) do trilho inteiro e a borda em que ele some (~1,2–1,8 u de largura). */
+const DESCIDA_MEIA = 0.4;
 const DESCIDA_BORDA = 0.5;
 
 /** Receita mínima do gramado para a célula d'água rasa receber grama. */
@@ -112,9 +119,11 @@ export interface MargemDaGrama {
   deitar: (x: number, z: number) => number;
   /**
    * CB2: fator da ALTURA da grama (1 longe da água, até `CRESCE_MAX` perto
-   * dela; `DESCIDA_ALTURA` na descida da lama).
+   * dela; `TRILHO_ALTURA` no trilho do bebedouro).
    */
   crescer: (x: number, z: number) => number;
+  /** CB3: 0..1, o trilho de grama gasta do bebedouro (1 no miolo dele). */
+  trilho: (x: number, z: number) => number;
 }
 
 /**
@@ -138,6 +147,7 @@ export function margemDaGramaNaArea(
   // N1: altura do chão acima da água mais perto e lama com causa.
   const alto = new Float32Array(nx * nz).fill(1);
   const lama = new Float32Array(nx * nz);
+  const causa = new Float32Array(nx * nz).fill(1);
   let algum = false;
   for (let z = 0; z < nz; z++) {
     for (let x = 0; x < nx; x++) {
@@ -150,6 +160,7 @@ export function margemDaGramaNaArea(
         gram[i] = v.gramado;
         casc[i] = v.cascalho;
         lama[i] = v.lama;
+        causa[i] = v.causaHidrica;
         if (Number.isFinite(v.nivel)) alto[i] = Math.min(1, alturaProcedural(x0 + x, z0 + z, semente, 'jogo') - v.nivel);
       }
     }
@@ -219,38 +230,55 @@ export function margemDaGramaNaArea(
     if (d >= 0.3) return 0;
     return lerp(gram, x, z) * (1 - suave((d + 0.05) / 0.3));
   };
-  const crescer = (x: number, z: number): number => {
+  /**
+   * CB3: o trilho do bebedouro. Do ponto, pela normal da beira (gradiente da
+   * distância), acha o pé na linha d'água; se ali há lama (`lama` ≥
+   * `DESCIDA_LAMA`), anda ao longo da beira até a mancha acabar dos dois
+   * lados (até `DESCIDA_VARRE` u) e lê a causa hídrica no trecho do meio
+   * dela (±`BEBEDOURO_TRECHO` u): sem causa ali, é bebedouro. O trilho é a faixa pela normal que passa pelo meio,
+   * serpenteando um pouco (ruído de ~3 u) e sumindo no campo.
+   */
+  const trilho = (x: number, z: number): number => {
     const di = lerp(dist, x, z);
-    if (di >= CRESCE_LONGE + 0.6) return 1;
-    const r = ruidoValor(x / 2.3, z / 2.3, S_GRAMA_BEIRA + 7 + semente) - 0.5;
-    // Da beira (ou do fim do banco de cascalho) para o campo.
-    const banco = LARGURA_BANCO * lerp(casc, x, z);
-    const t = suave((di - banco + r * 0.8 - CRESCE_PERTO) / (CRESCE_LONGE - CRESCE_PERTO));
-    let k = CRESCE_MAX + (1 - CRESCE_MAX) * t;
-    if (di >= DESCIDA_ALCANCE + 0.5) return k;
-    // A descida: do pé na beira (pela normal, o gradiente da distância), anda
-    // ao longo da beira até a lama acabar dos dois lados; o corredor é a
-    // faixa pela normal que passa pelo MEIO da mancha.
+    if (di >= TRILHO_ALCANCE + 0.8) return 0;
     const gx = lerp(dist, x + 0.5, z) - lerp(dist, x - 0.5, z);
     const gz = lerp(dist, x, z + 0.5) - lerp(dist, x, z - 0.5);
     const gn = Math.hypot(gx, gz);
-    if (gn < 1e-3) return k;
+    if (gn < 1e-3) return 0;
     const nx = gx / gn, nz = gz / gn;
     const px = x - nx * di, pz = z - nz * di;
     const naBeira = (s: number): boolean => lerp(lama, px - nz * s, pz + nx * s) >= DESCIDA_LAMA;
-    if (!naBeira(0)) return k;
+    if (!naBeira(0)) return 0;
     let a = 0, b = 0;
     while (a > -DESCIDA_VARRE && naBeira(a - 0.5)) a -= 0.5;
     while (b < DESCIDA_VARRE && naBeira(b + 0.5)) b += 0.5;
     // Mancha pequena demais, ou longa demais (a poça da várzea e do banhado).
-    if (b - a < 1 || a <= -DESCIDA_VARRE || b >= DESCIDA_VARRE) return k;
-    const lado = Math.abs((a + b) / 2);
-    const desce = (1 - suave((lado - DESCIDA_MEIA) / DESCIDA_BORDA)) *
-      (1 - suave((di - DESCIDA_ALCANCE + 0.5) / 1));
-    k += (DESCIDA_ALTURA - k) * desce;
-    return k;
+    if (b - a < 1 || a <= -DESCIDA_VARRE || b >= DESCIDA_VARRE) return 0;
+    // Isolada: no trecho da beira por onde o trilho desce (até
+    // `BEBEDOURO_TRECHO` u do meio da mancha) nenhum ponto tem causa hídrica
+    // — a mancha cujo meio já entra na curva ou na água lenta não é bebedouro.
+    const m = (a + b) / 2;
+    for (let s = Math.max(a, m - BEBEDOURO_TRECHO); s <= Math.min(b, m + BEBEDOURO_TRECHO); s += 0.5) {
+      if (lerp(causa, px - nz * s, pz + nx * s) >= BEBEDOURO_CAUSA) return 0;
+    }
+    const serpente = (ruidoValor(x / 3, z / 3, S_TRILHO + semente) - 0.5) * 0.9 * suave(di / 2);
+    const lado = Math.abs(m + serpente);
+    return (1 - suave((lado - DESCIDA_MEIA) / DESCIDA_BORDA)) *
+      (1 - suave((di - TRILHO_ALCANCE + 0.8) / 1.2));
   };
-  return { perto, deitar, crescer };
+  const crescer = (x: number, z: number): number => {
+    const di = lerp(dist, x, z);
+    if (di >= TRILHO_ALCANCE + 0.8) return 1;
+    const tr = trilho(x, z);
+    if (di >= CRESCE_LONGE + 0.6) return 1 + (TRILHO_ALTURA - 1) * tr;
+    const r = ruidoValor(x / 2.3, z / 2.3, S_GRAMA_BEIRA + 7 + semente) - 0.5;
+    // Da beira (ou do fim do banco de cascalho) para o campo.
+    const banco = LARGURA_BANCO * lerp(casc, x, z);
+    const t = suave((di - banco + r * 0.8 - CRESCE_PERTO) / (CRESCE_LONGE - CRESCE_PERTO));
+    const k = CRESCE_MAX + (1 - CRESCE_MAX) * t;
+    return tr > 0 ? k + (TRILHO_ALTURA - k) * tr : k;
+  };
+  return { perto, deitar, crescer, trilho };
 }
 
 /**
@@ -392,6 +420,7 @@ export function gramaDosChunks(
     pertoDaAgua: beira?.perto,
     deitarNaAgua: beira?.deitar,
     crescerNaAgua: beira?.crescer,
+    gastarNaAgua: beira?.trilho,
   });
   // Fundo de cratera não tem grama: o campo editado carrega as crateras.
   // Só as que tocam os chunks pedidos (o teste roda por instância).

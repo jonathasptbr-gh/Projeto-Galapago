@@ -51,15 +51,13 @@ passa na frente de qualquer item.
 
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
-| B11 | mescla de chão com cortes retos: a mancha de lama e os tipos de terreno vizinhos (grama, terra, lama clara) se encontram em bordas retas e manchas chapadas (print do operador, 2026-12-14) | chão da beira, lama longe da curva | L6 | aberto |
 | B12 | depois do L3 o junco tomba cada um para um lado (vizinho caído para o lado oposto); a inclinação deve ser parelha dentro do juncal, estável, como a grama | junco | L7 | aberto |
 | B13 | o juncal parece mais espaçado depois do L3: conferir se a densidade final de hastes por área foi mantida e restaurar se caiu | junco | L7 | aberto |
 | B14 | a base do junco é o corte reto da imagem pousado no chão; deve ficar um pouco enterrada, seguindo a curva do solo, para a base ler orgânica | junco | L7 | aberto |
 | B15 | o problema do X não era o cruzamento, e sim a estrutura fixa: sempre 2 planos no mesmo eixo; o molho deve ser orgânico como o arbusto da R6b — 3 ou 4 planos, eixos e alturas variados, **sobreposição permitida** | junco | L7 | aberto |
 | B16 | o trilho na grama alta da beira lê como passagem de elefante: a dobra é um ângulo fixo (~34°) decidido pela base, então a ponta da grama ×3,2 anda muito para o lado e a grama longe do lobo se curva sem ele tocar. Direção (gerência, a confirmar na sessão): limitar o deslocamento da ponta em distância do mundo (~0,2–0,25 u) em vez do ângulo, e a grama alta **abrir e voltar** na passagem (como o V1) em vez de ficar penteada; a dobra por contato no próprio vértice, se o custo couber | trilha na grama ([guia](guias/agua.md#chuva-chão-molhado-trilha-e-lama-a7c)) | L8 | aberto |
 
-**Lotes:** **L6** — bordas do chão da beira; vai junto da **CB3** (mesmo sistema).
-**L7** — revisão do junco depois do L3 (operador, 2026-12-14); mesma camada
+**Lotes:** **L7** — revisão do junco depois do L3 (operador, 2026-12-14); mesma camada
 de cartões da grama que a CB3 mexe, então vem logo depois dela.
 **L8** — trilho na grama alta; vai junto do **V1** (mesmo efeito de passagem, mesma camada).
 
@@ -94,7 +92,7 @@ na [análise](conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13).
 | N4 | ~~**Lago pelo relevo e delta na foz**~~ feito ([guia](guias/agua.md#lago-pelo-relevo-e-delta-na-foz-n4)) | a beira do lago segue a curva de nível do terreno (braços nos vales, pontas nos espigões, raso largo no lado manso); a foz vira delta que avança no lago, no lugar da trombeta | N1 |
 | N5 | ~~**Planície: dique e lagoas**~~ feito ([guia](guias/agua.md#planície-dique-e-lagoas-n5)) | junto ao rio lento, dique marginal um pouco mais alto e baixada encharcada atrás; lagoas alongadas e em crescente, paralelas ao rio e ligadas a ele em poucos pontos, no lugar dos dedos perpendiculares da R3; o banhado da R4 segue a mesma lógica | N2, N4 |
 | N6 | ~~**Rio no vale**~~ feito ([guia](guias/agua.md#rio-no-vale-n6)) | o traçado desvia pelo relevo e o vale tem a escala do rio (sem canal cortado no plano); baixada no caminho vira lagoa ou brejo de passagem (sem nível subindo); meandro com onda pela largura e assimétrico; corte fundo só em serra, como garganta (liga à R5); baixada aberta **aterra a planície aluvial** em vez de ser cortada, para haver mais lagoas e brejos (operador, 2026-12-13) | N2, N5 |
-| CB3 | **Bebedouro: lama com trilho de grama gasta** | pedido do operador (2026-12-14), regra que refina a "descida" da CB2: a mancha de lama da beira **sem causa hídrica** (isolada, longe de curva, depósito ou cheia) é um bebedouro — onde os animais descem para beber —, então ganha um trilho de **grama baixa e gasta** da lama até o campo, no lugar da grama alta da margem; a lama com causa hídrica (curva, depósito) não ganha trilho. Junto, o lote L6 (bordas retas da lama) | CB2, N6 |
+| CB3 | ~~**Bebedouro: lama com trilho de grama gasta**~~ feito ([guia](guias/agua.md#bebedouro-e-bordas-da-lama-cb3-lote-l6)) | a mancha de lama da beira sem causa hídrica (longe de curva, água lenta, cascalho, várzea ou banhado) é um bebedouro e ganha um trilho de grama baixa e gasta até o campo; a lama com causa não ganha; junto, o lote L6 (bordas da lama e da praia sem corte reto) | CB2, N6 |
 | P1 | **Pegadas na lama** | pedido do operador (2026-12-14): a criatura (e depois a fauna) deixa pegadas na lama, que somem com o tempo e com a chuva | CB3 |
 | V1 | **Vento e passagem na vegetação alta** | pedido do operador (2026-12-14): junco, ciperácea, taboa, capim alto da beira, arbustos e as demais plantas longas novas balançam com o vento do [clima](guias/clima.md#vento-e-fogo) (brisa, rajada, frente), na força certa para cada porte — hoje só o topo do junco balança, num movimento fixo; e balançam quando o animal passa por elas, abrindo e voltando (sem trilho permanente) | L7 |
 

@@ -173,18 +173,32 @@ const BORDA_CASCA_CLARA = 1.12;
  * lâmina não a lê). Sem os atributos (o chão da cena detalhada) o WebGL lê
  * 0 e nada muda.
  */
-const LAMA_BEIRA_GLSL = `
-float relevoLamaBeira(float beira, float altura, float causa, float mancha) {
-  if (beira < 0.001 || beira > 1.2) return 0.0;
-  float c = smoothstep(0.32, 0.55, causa + (mancha - 0.5) * 0.3);
+export const LAMA_BEIRA_GLSL = `
+// L6 (B11): a borda da mancha de lama da beira, a MESMA conta no chão
+// (\`terreno_relevo_view\`) e na casca — antes cada um tinha a sua e as duas
+// bordas não coincidiam. As entradas (altura, causa, distância) vêm por
+// vértice, a 0,5 u: sem ruído fino a borda seguia a interpolação linear dos
+// triângulos e lia reta. \`borda\` é um ruído de ~2 u e ~0,7 u
+// (\`lamaBordaRuido\`) que desloca os três limiares juntos.
+float lamaBordaRuido(sampler2D detalhe, vec2 xz) {
+  return (texture2D(detalhe, xz * 0.47 + vec2(0.17, 0.83)).r - 0.5) * 0.7 +
+    (texture2D(detalhe, xz * 1.37 + vec2(0.59, 0.31)).r - 0.5) * 0.3;
+}
+float lamaBordaBeira(float dist, float altura, float causa, float mancha, float borda) {
+  float c = smoothstep(0.32, 0.55, causa + (mancha - 0.5) * 0.3 + borda * 0.4);
   if (c <= 0.0) return 0.0;
+  // A faixa em que o nível oscila (até a cheia), recortada.
+  float zona = 1.0 - smoothstep(0.04, 0.12, altura + (mancha - 0.5) * 0.12 + borda * 0.16);
+  // No plano, some antes dos 2 u que o chão lê, recortada (sem linha paralela).
+  return c * zona * (1.0 - smoothstep(0.6, 1.7, dist + (mancha - 0.5) * 0.8 + borda * 1.3));
+}
+float relevoLamaBeira(float beira, float altura, float causa, float mancha, float borda) {
+  if (beira < 0.001 || beira > 1.2) return 0.0;
   // Distância à linha d'água: positiva em terra, negativa sob a água.
   float dist = (1.0 - beira) * 2.0;
-  float zona = 1.0 - smoothstep(0.04, 0.12, altura + (mancha - 0.5) * 0.16);
   // A lama entra na água (até ~0,35 u, recortada), sem faixa limpa na beira.
   float sob = 1.0 - smoothstep(0.08 + 0.2 * mancha, 0.38, -dist);
-  // No plano, some antes dos 2 u que o chão lê, recortada (sem linha paralela).
-  return zona * sob * (1.0 - smoothstep(0.6, 1.7, dist + (mancha - 0.5) * 1.1)) * 0.85 * c;
+  return lamaBordaBeira(dist, altura, causa, mancha, borda) * sob * 0.85;
 }
 `;
 
@@ -241,7 +255,8 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       // A8c: lama da beira com corpo — vale como G e ganha torrões (±2,5 cm
       // por vértice, onda de ~1,5 u) que a malha de 0,5 u consegue desenhar.
       float relevoMancha = texture2D(tDetalhe, relevoMundo.xz * 0.033 + vec2(0.71, 0.13)).r;
-      float relevoBeiraL = relevoLamaBeira(beiraAgua, vRelevoAltura, vRelevoCausa, relevoMancha);
+      float relevoBeiraL = relevoLamaBeira(beiraAgua, vRelevoAltura, vRelevoCausa, relevoMancha,
+        lamaBordaRuido(tDetalhe, relevoMundo.xz));
       // Rente à água a lama não levanta (furaria a lâmina): só cor e bump.
       float relevoSobe = relevoBeiraL * smoothstep(0.0, 0.45, (1.0 - beiraAgua) * 2.0);
       relevoSp.g = max(relevoSp.g, relevoSobe);
@@ -303,7 +318,7 @@ const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
       vec4 relevoSp = texture2D(tSplat, relevoUv);
       // A8c: a lama da beira, a mesma conta do vértice, no fragmento.
       float relevoBeiraL = relevoLamaBeira(vRelevoBeira, vRelevoAltura, vRelevoCausa,
-        texture2D(tDetalhe, vRelevoXZ * 0.033 + vec2(0.71, 0.13)).r);
+        texture2D(tDetalhe, vRelevoXZ * 0.033 + vec2(0.71, 0.13)).r, lamaBordaRuido(tDetalhe, vRelevoXZ));
       relevoSp.g = max(relevoSp.g, relevoBeiraL);
       float relevoGrao = texture2D(tDetalhe, vRelevoXZ * uRelevoGrao).r;
       float relevoRuido = (relevoGrao - 0.5) * 2.0 * uRelevoBordaRuido;

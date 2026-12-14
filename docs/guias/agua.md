@@ -1392,6 +1392,66 @@ descarta menos baldes na borda da tela). Não verificado: o FPS no aparelho
 lê como trilho no print (nas capturas ela não aparece de forma clara); se a
 lama coberta pela grama alta ficou escondida demais.
 
+## Bebedouro e bordas da lama (CB3, lote L6)
+
+Pedido do operador (2026-12-14): a mancha de lama da beira sem causa
+hídrica é um bebedouro, o ponto onde os animais descem para beber. Ela ganha
+um trilho de grama baixa e gasta até o campo. Junto vem o B11 (print no
+aparelho): a lama e os chãos vizinhos se encontravam em bordas retas e
+manchas chapadas.
+
+- **Causa hídrica** (`MargemViva.causaHidrica`,
+  [hidrografia](../../web/src/sim/mapa/hidrografia.ts)), de 0 a 1, é o maior
+  destes termos: curva de dentro ou de fora (`|curva|` 0,25 → 0,5,
+  `CURVA_HIDRICA`), água lenta (`calmaDoRio` 0,6 → 0,8, `LENTA_HIDRICA`),
+  banco de cascalho ou várzea (0 → 0,25) e banhado (0,2 → 0,5). No lago só
+  contam o banhado e as poças; a barra do delta ainda não conta. Ela não
+  muda a lama: decide só o trilho. Nas sementes 42, 7 e 1234, entre 0 e
+  400 u, 17–21% dos pontos de lama da beira saem sem causa, e a
+  distribuição é bimodal.
+- **Trilho** (`margemDaGramaNaArea().trilho`,
+  [grama_chunk](../../web/src/sim/mapa/grama_chunk.ts)): substitui a descida
+  da CB2. Do ponto, a regra acha o pé na beira e as pontas da mancha (de 1 a
+  12 u, como antes). O trecho de ±2 u em volta do meio
+  (`BEBEDOURO_TRECHO`) não pode ter causa em nenhum ponto
+  (`BEBEDOURO_CAUSA` 0,5): a mancha cujo meio já entra na curva não é
+  bebedouro. O trilho tem ~1,2–1,8 u de largura, serpenteia por um ruído de
+  ~3 u e vai até `TRILHO_ALCANCE` 4,6 u da água, já no campo. Ali a grama
+  fica ×`TRILHO_ALTURA` 0,42 (no lugar dos ×2,2 da margem), e no miolo
+  somem 65% dos fios e todas as flores (`gastarNaAgua`, `TRILHO_RALEIA`,
+  [grama_lote](../../web/src/sim/grama_lote.ts)). O tapete fica baixo e
+  ralo. A lama com causa não tem trilho e segue cercada de grama alta.
+- **Bordas da lama** (B11): a borda da mancha seguia os triângulos de 0,5 u.
+  A altura acima da água, a causa e a distância chegam por vértice, e o
+  ruído que as deslocava tinha ~30 u, quase nada. O chão
+  ([terreno_relevo_view](../../web/src/terreno_relevo_view.ts)) e a casca
+  de lama ([relevo_view](../../web/src/relevo_view.ts)) faziam contas
+  diferentes, então as duas bordas não coincidiam. Agora os dois usam a
+  mesma conta (`lamaBordaBeira`), com um ruído de ~2 u e ~0,7 u
+  (`lamaBordaRuido`) que desloca os três limiares juntos.
+- **Praia** (B11): o peso da praia e do barranco vinha só da curva por
+  vértice, que muda devagar ao longo do rio, e o começo da praia era um
+  corte reto de través. Agora a curva leva ruído (±0,17 e ±0,1), a borda
+  pela distância também, e a cor ganha grão fino e manchas de areia úmida.
+  Antes, a cor era chapada.
+
+Testes: `margem_cb3.test.ts` procura bebedouros em janelas de 48 u num
+quadrado de 384 u, nas sementes 42, 7 e 1234. Mede 4, 5 e 2 bebedouros para
+98, 90 e 70 manchas de lama. Nenhum ponto do trilho tem só lama com causa
+no pé, nenhum ponto em frente a lama só com causa tem trilho, e no miolo
+do trilho a grama é baixa. Os testes da beira (`margem_cb2`, `margem_chao`,
+`margem_n1`, `margem_r1`) passam sem mudar número.
+
+Capturas por software (semente 42) antes e depois: `--lobo 216,256 --zoom
+0.15` (riacho do campo com tronco caído: a praia deixou de ser chapada e a
+borda da lama deixou de seguir a grade) e `--lobo 104,212 --zoom 0.3`.
+Bebedouro: `--lobo 349,363 --zoom 0.45` (o lobo no trilho baixo). Com a cor
+dos canais pintada para depurar, ficou de fora uma faixa escura de lados
+retos sobre a praia em 216,256. Não é cor do chão nem da casca: aparece
+igual na qualidade baixa e parece sombra projetada (árvore). Não
+verificado: se o trilho lê como trilho no aparelho, e o FPS (o número de
+instâncias cai pouco no trilho).
+
 ## Vegetação da beira (N3)
 
 Terceira etapa do bloco [margens naturais](../ROADMAP.md#margens-naturais-agora)

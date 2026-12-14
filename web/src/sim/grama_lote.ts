@@ -123,6 +123,9 @@ export interface LoteGrama {
 const GRAMA_SOME = 0.45;
 const RECORTE = 0.25;
 const S_RECORTE = 71057;
+/** CB3: fração dos fios que somem no miolo do trilho do bebedouro. */
+const TRILHO_RALEIA = 0.65;
+const S_GASTO = 71093;
 /** Quanto o cartão encolhe no limiar (encolhido demais vira borrão). */
 const CARPETE_BASE = 0.7;
 
@@ -159,6 +162,11 @@ export interface OpcoesInstanciar {
    * fios e dos cartões; a largura cresce `CRESCE_LARGURA` disso.
    */
   crescerNaAgua?: (x: number, z: number) => number;
+  /**
+   * CB3: o trilho de grama gasta do bebedouro, 0..1. No miolo dele somem
+   * `TRILHO_RALEIA` dos fios (sobra o tapete baixo, ralo) e as flores.
+   */
+  gastarNaAgua?: (x: number, z: number) => number;
   /** N3b: os cartões da beira (junco e ciperácea), já abertos em molhos. */
   beira?: readonly CartaoBeira[];
 }
@@ -364,6 +372,13 @@ export function instanciarGrama(
     tufos = encolher(tufos, GRAMA_SOME, 0);
     cartoes = encolher(cartoes, GRAMA_SOME, CARPETE_BASE);
     flores = flores.filter((fl) => perto(fl.x, fl.z) > 0.7 && encosta(fl.x, fl.z) > 0.7);
+  }
+  const gastar = opcoes.gastarNaAgua;
+  if (gastar) {
+    // CB3: o trilho pisado tem fios ralos e nenhuma flor; o sorteio é pela
+    // posição (o mesmo em qualquer chunk ou janela).
+    tufos = tufos.filter((t) => ruidoValor(t.x / 0.21, t.z / 0.21, S_GASTO) >= TRILHO_RALEIA * gastar(t.x, t.z));
+    flores = flores.filter((fl) => gastar(fl.x, fl.z) < 0.15);
   }
 
   const plantarEm = chao
