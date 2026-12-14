@@ -119,10 +119,11 @@ viva. Tudo por regra, provado em várias sementes e janelas
   385 → 409 grupos. Árvore maior não custa triângulo (mesma malha instanciada).
 - **Árvore curvada (L5, B10)** ([curva_arvore](../../web/src/sim/curva_arvore.ts)):
   a árvore da beira não tomba rígida — a matriz é a da árvore de pé e o
-  vertex shader dobra o tronco para a água (`aCurva` = direção local, curva
-  total e comprimento, por instância): o pé sai com 30% da curva e o resto se
-  distribui em arco até 35% da copa; acima, a copa segue reta no ângulo final.
-  A curva total é 0,35 × a inclinação da R6 (~3–8°, B19 do L10: com 1,6 a
+  vertex shader dobra o tronco para a água (`aCurva` = direção local,
+  ângulo e encaixe, por instância). Desde o T2b a árvore tem duas metades:
+  o tronco curva e volta à vertical no encaixe e a copa fica de pé
+  ([abaixo](#árvore-em-duas-metades-e-salgueiro-cheio-t2b)).
+  O ângulo máximo é 0,35 × a inclinação da R6 (~3–8°, B19 do L10: com 1,6 a
   árvore lia caindo; agora só pende de leve). Vale para casca
   (`cascaArvore`), copa e a sombra (`sombraArvore`); o tronco e a copa de cada
   chunk têm geometria própria só para o `aCurva` (os vértices são os da
@@ -219,8 +220,8 @@ sementes e janelas).
   fuste curto e grosso com raiz aberta, 3–4 pernadas, arcos de galho que
   sobem e descem em "fonte" e cortinas de raminhos pendentes até perto do
   chão, folha estreita verde-amarelada; caduco (copa comum, cai no
-  inverno). 819 + 3 240 triângulos no `flora.json` (450 cartões na copa do
-  estilo). Nasce na **frente da faixa ciliar** (R6b): a árvore dela a até
+  inverno). 819 + 6 328 triângulos no `flora.json` (1 672 na copa de
+  cartões do estilo; cortinas e pêndulo no [T2b](#árvore-em-duas-metades-e-salgueiro-cheio-t2b)). Nasce na **frente da faixa ciliar** (R6b): a árvore dela a até
   `SALGUEIRO_ATE` (2,3 u) da água é salgueiro, a de trás segue arvoreta —
   mesmo sorteio e densidade; como fica a menos de 3 u, curva para a água
   (L5) e enterra o pé (L10). No mapa antigo (`natureza.ts`) ele toma a
@@ -248,3 +249,52 @@ sementes e janelas).
   343 → 360 mil triângulos e 437 → 445 grupos; 42/0,0 53 → 56 mil, 103 →
   109; 7/48,48 186 → 188 mil, 303 → 305; 1234/-64,32 278 → 284 mil, 310 →
   316. O número de árvores por janela é o mesmo.
+
+## Árvore em duas metades e salgueiro cheio (T2b)
+
+Pedido do operador (2026-12-14), ajuste do T2. Teste:
+[`t2b_arvore.test.ts`](../../web/tests/t2b_arvore.test.ts) (várias sementes
+e janelas) e o da oficina (`node --test tools/flora/flora.test.mjs`).
+
+- **Duas metades** ([curva_arvore](../../web/src/sim/curva_arvore.ts)): a
+  árvore da beira (L5) não inclina inteira. O **tronco** sai com 30% do
+  ângulo, chega ao máximo em `CURVA_SOBE` (55%) do encaixe e volta à
+  vertical no **encaixe** (dois arcos, tangente contínua: sem quebra); acima
+  dele os galhos altos só se deslocam, de pé. A **copa** só translada pelo
+  deslocamento do eixo no encaixe (`aCurva` com o encaixe negativo):
+  fica sempre alinhada à gravidade, e as folhas não "caem" de lado. Vale
+  para casca, copa, sombra e frutos (`curvarPonto`, a mesma conta).
+- **Encaixe** (`encaixeDaMalha` em
+  [tronco_grosso](../../web/src/sim/tronco_grosso.ts), `encY` no resumo do
+  Worker): o maior entre o fim do fuste — a primeira altura acima do pé em
+  que o corte do tronco abre 1,4 × o mais estreito abaixo — e a base da
+  copa. Medido: mata ~3,9, figueira 3,7–3,8, carvalho 3,8–3,9, macieira
+  1,9–2,0, salgueiro 3,2 (as cortinas descem abaixo dele e só transladam),
+  conífera 1,4.
+- **Árvore simples** (`world_gen`, quando o asset falha): o tronco
+  inclinado do mapa antigo segue inclinado; as massas da copa encaixam no
+  topo dele, de pé.
+- **Salgueiro cheio** (`salgueiro` em `geometry.mjs`): as cortinas
+  nascem **no** arco do galho (`aoLongo`; antes na corda entre dois pontos
+  dele, com desvio de lado, soltas no ar), 5 por arco com um raminho
+  visível (fita de 2 triângulos) e 20 folhas presas nele; 12 pares de folha
+  ao longo de cada arco e 8 na metade de cima de cada pernada, no lugar dos
+  tufos soltos. Folha mais estreita. Copa do estilo 810 → 1 672 cartões;
+  tronco + copa (2 491) segue abaixo da mata. A oficina prova que todo
+  raminho nasce num galho e toda folha toca um galho ou raminho.
+- **Pêndulo das cortinas** ([pendulo](../../web/src/sim/pendulo.ts),
+  [pendulo_view](../../web/src/pendulo_view.ts)): a oficina grava por
+  vértice da cortina a queda abaixo do galho, o comprimento e a fase (`p` da
+  malha → atributo `aPendulo`). A copa do salgueiro tem material próprio
+  (`copaSalgueiro`: a copa comum mais o pêndulo; o salgueiro já era um
+  grupo próprio, então nenhuma chamada de desenho a mais). A ponta anda
+  `PORTE_CORTINA.flexivel` × o comprimento × o vento por porte do V1/V2
+  (brisa, a **rajada no ponto** — as mesmas bandas que deitam a grama —,
+  vento forte e tremor), até o teto, com ritmo de pêndulo (÷ √comprimento),
+  e cada ponto anda em proporção à queda e sobe no arco. Na brisa a
+  cortina anda várias vezes o tremor da copa.
+- **Custo** (plano da flora da janela inteira, perfil F1, copas de cartões;
+  outra medida que a do T2, que contava por chunk): 42/96,144 1 772 651 →
+  1 836 439 triângulos (74 salgueiros); 42/0,0 195 016 → 208 808; 7/48,48
+  776 937 → 799 349; 1234/-64,32 1 437 031 → 1 464 615. Grupos (malhas
+  distintas) iguais: 52, 44, 51, 55. A curva não custa triângulo.

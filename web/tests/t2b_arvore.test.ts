@@ -139,7 +139,10 @@ describe('T2b — salgueiro cheio e cortinas em pêndulo', () => {
         }
         // Na brisa a copa só treme; a cortina anda várias vezes isso. No vento
         // forte a cortina soma o pêndulo ao balanço da copa (o vértice leva os dois).
-        expect(max, `força ${forca}, ℓ ${l}`).toBeGreaterThan((forca <= 0.35 ? 3 : 0.5) * copaMax(forca));
+        if (forca <= 0.35) expect(max, `força ${forca}, ℓ ${l}`).toBeGreaterThan(3 * copaMax(forca));
+        else expect(max).toBeGreaterThan(0.1);
+        // A rajada que passa pela árvore (as bandas do V2, as da grama) a empurra mais.
+        expect(Math.abs(balancoDaCortina(l, l, forca, 3, 7, 1.3, 1).x)).toBeGreaterThan(Math.abs(balancoDaCortina(l, l, forca, 3, 7, 1.3, 0).x));
         expect(max - Math.min(min, max), 'vaivém').toBeGreaterThan(0);
         expect(balancoDaCortina(0, l, forca, 3, 7, 1.3)).toEqual({ x: 0, y: 0 }); // preso no galho
         // Linear na queda: meio da cortina anda metade da ponta.

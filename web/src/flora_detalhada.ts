@@ -365,11 +365,12 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarCopaEsferica(copaSalgueiro, copaEsferica);
   aplicarOclusao(copaSalgueiro, opcoes.oclusao, 'folha');
   aplicarCurva(copaSalgueiro);
-  aplicarPendulo(copaSalgueiro, opcoes.wind);
 
   // L13 (B24): samambaia, planta do sub-bosque e taboa, cada uma com o seu
   // material (vento por porte e passagem); as árvores não passam por aqui.
   const passagem = opcoes.passagem ?? criarUniformesPassagem();
+  // T2b: as cortinas do salgueiro sentem a mesma rajada no ponto que a grama (V2).
+  aplicarPendulo(copaSalgueiro, opcoes.wind, passagem.uRajadas);
   const subBosque = makePlantaMaterial(opcoes.wind, passagem, 'sub_bosque');
   const samambaia = makePlantaMaterial(opcoes.wind, passagem, 'samambaia');
   const taboa = makePlantaMaterial(opcoes.wind, passagem, 'taboa');

@@ -13,13 +13,14 @@ import type { WindUniforms } from './world';
 /** A linha do balanço rígido da copa (`world.makeLeafMaterial`), depois da qual o pêndulo entra. */
 export const ANCORA_COPA = 'transformed.xz += dirCopa * windSway;';
 
-export function aplicarPendulo(mat: THREE.Material, wind: WindUniforms): void {
+export function aplicarPendulo(mat: THREE.Material, wind: WindUniforms, rajadas: { value: Float32Array }): void {
   const anterior = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     anterior?.call(mat, shader, renderer);
     shader.uniforms.uVentoTime = wind.time;
     shader.uniforms.uVentoDir = wind.dir;
     shader.uniforms.uVentoForca = wind.force;
+    shader.uniforms.uRajadas = rajadas;
     if (!shader.vertexShader.includes(ANCORA_COPA)) throw new Error('pêndulo: o material não é a copa rígida');
     shader.vertexShader = GLSL_PENDULO_TOPO + shader.vertexShader.replace(ANCORA_COPA, `${ANCORA_COPA}${GLSL_PENDULO_CORPO}`);
   };

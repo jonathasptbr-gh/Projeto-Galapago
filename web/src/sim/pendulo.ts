@@ -4,7 +4,8 @@
  * As cortinas de raminhos do salgueiro pendem do arco do galho e balançam
  * como pêndulo, mais soltas que a copa comum (que anda como peça única,
  * `world.makeLeafMaterial`). A conta usa o vento por porte do V1
- * (`sim/vento_porte.totalDoVento`: brisa, cristas da rajada e tremor) com o
+ * (`sim/vento_porte.totalDoVento`: brisa, a rajada que passa pela árvore —
+ * as bandas do V2, as mesmas da grama —, vento forte e tremor) com o
  * porte da cortina: a ponta de uma cortina de comprimento `ℓ` anda
  * `flexivel · ℓ · total` (até `teto`), com o ritmo do pêndulo
  * (`ritmo / √ℓ`: cortina longa é mais lenta). Cada ponto da cortina gira em
@@ -18,7 +19,7 @@
 import { GLSL_VENTO_PORTE, totalDoVento, type Porte } from './vento_porte';
 
 /** O porte da cortina: bem mais solta que a copa e que o capim, ritmo de pêndulo. */
-export const PORTE_CORTINA: Porte = { flexivel: 0.4, teto: 1.0, ritmo: 1.6 };
+export const PORTE_CORTINA: Porte = { flexivel: 0.15, teto: 0.8, ritmo: 1.6 };
 
 /** Deslocamento horizontal (no rumo do vento) e subida de um ponto da cortina. */
 export function balancoDaCortina(
@@ -28,10 +29,11 @@ export function balancoDaCortina(
   tempo: number,
   ao: number,
   fase: number,
+  rajada = 0,
 ): { x: number; y: number } {
   if (!(queda > 0)) return { x: 0, y: 0 };
   const l = Math.max(comprimento, 0.1);
-  const total = totalDoVento(forca, tempo, ao, fase, PORTE_CORTINA.ritmo / Math.sqrt(l));
+  const total = totalDoVento(forca, tempo, ao, fase, PORTE_CORTINA.ritmo / Math.sqrt(l), rajada);
   const ponta = Math.max(-PORTE_CORTINA.teto, Math.min(PORTE_CORTINA.teto, PORTE_CORTINA.flexivel * l * total));
   const x = (ponta * Math.min(queda, l)) / l;
   return { x, y: (x * x) / (2 * Math.max(queda, 0.05)) };
@@ -39,7 +41,11 @@ export function balancoDaCortina(
 
 const f3 = (n: number): string => n.toFixed(3);
 
-/** Declarações do topo do vertex shader (uniformes do vento por porte, a função dele e o atributo). */
+/**
+ * Declarações do topo do vertex shader (uniformes do vento por porte, a função
+ * dele com as bandas de rajada do V2 — a mesma faixa que deita a grama — e o
+ * atributo).
+ */
 export const GLSL_PENDULO_TOPO = `uniform float uVentoTime;
 uniform vec2 uVentoDir;
 uniform float uVentoForca;
@@ -55,9 +61,8 @@ export const GLSL_PENDULO_CORPO = `
       if (aPendulo.x > 0.0) {
         float pendL = max(aPendulo.y, 0.1);
         vec3 pendBase = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
-        float pendAo = dot(pendBase.xz, uVentoDir);
         float pendFase = aPendulo.z + pendBase.x * 0.5 + pendBase.z * 0.37;
-        float pendTotal = ventoPorte(pendAo, pendFase, ${f3(PORTE_CORTINA.ritmo)} / sqrt(pendL));
+        float pendTotal = ventoPorte(pendBase.xz, pendFase, ${f3(PORTE_CORTINA.ritmo)} / sqrt(pendL));
         float pendPonta = clamp(${f3(PORTE_CORTINA.flexivel)} * pendL * pendTotal, -${f3(PORTE_CORTINA.teto)}, ${f3(PORTE_CORTINA.teto)});
         float pendX = pendPonta * min(aPendulo.x, pendL) / pendL;
         transformed.xz += dirCopa * pendX;
