@@ -500,6 +500,14 @@ igual ou melhor.
   `agua_ordem.test` consulta uma grade de 10 000 pontos com as bacias frias
   (`esquecerBacias`), quente e em ordem embaralhada, em 3 sementes, e exige
   igualdade exata.
+- **Uma conta de água por ponto (M-L5, 2026-12-14).** A janela consultava
+  o mesmo ponto ~5 vezes (margem, lâmina, viva, campo de relevo,
+  `aguaFixaEm`, o halo do vizinho), sempre na treliça de 0,5 u. `aguaEm`
+  guarda esses pontos por semente, em duas gerações de até 65 536 (a velha
+  cai inteira quando a nova enche): ~4,4 MB no Worker com as duas cheias.
+  Janela da semente 42 no Node: a do selo de ~2,7 s para ~1,7 s, as
+  vizinhas com água −40 a −50%, as secas iguais. `agua_memo.test` prepara
+  a janela com e sem a memória e exige os mesmos dados, número a número.
 - **Sem transbordar.** O desfoque que arredonda a beira empoçada agia sobre a
   profundidade inteira: o rio fundo (0,3–0,8 u) contra a margem seca empurrava
   a linha d'água ~1 u para a terra. Agora a profundidade entra no desfoque

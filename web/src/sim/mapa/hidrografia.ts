@@ -276,6 +276,7 @@ const caches = new Map<number, Map<number, Bacia>>();
  */
 export function esquecerBacias(): void {
   caches.clear();
+  memoAgua = { base: null, semente: 0, nova: new Map(), velha: new Map() };
 }
 
 function chaveGrade(gx: number, gz: number): number {
@@ -2653,10 +2654,52 @@ function maxSuave(a: number, b: number, k: number): number {
  * lago (`MARGEM_LAGO`) ou da lâmina do rio (`AGUA_NO_RAIO` do raio), unidas
  * por `maxSuave` — positiva dentro, `-Infinity` longe de toda água. Onde o
  * chão ainda está abaixo do nível, é ela, e não o relevo, que faz a margem.
+ *
+ * M-L5 (2026-12-14): uma conta por ponto. A janela consulta o mesmo ponto
+ * ~5 vezes (margem, lâmina, viva, campo de relevo, `aguaFixaEm`, o halo do
+ * vizinho), sempre na treliça de 0,5 u; esses pontos ficam guardados por
+ * semente e base, em duas gerações de até `MEMO_AGUA_GERACAO` (a mais velha
+ * cai inteira quando a nova enche). O resultado é o mesmo com ou sem a
+ * memória (`agua_ordem.test`, `agua_memo.test`). Quem recebe não altera.
  */
 export function aguaEm(
   x: number, z: number, semente: number, base: BaseRelevo,
-): { chao: number; agua: AguaFixa | null; borda: number } {
+): ResultadoAgua {
+  const ix = x * 2, iz = z * 2;
+  if (!memoriaAguaLigada || !Number.isInteger(ix) || !Number.isInteger(iz) || Math.abs(ix) >= 0x1000000 || Math.abs(iz) >= 0x1000000) {
+    return calcularAguaEm(x, z, semente, base);
+  }
+  if (memoAgua.base !== base || memoAgua.semente !== semente) {
+    memoAgua = { base, semente, nova: new Map(), velha: new Map() };
+  }
+  const chave = (ix + 0x1000000) * 0x2000000 + (iz + 0x1000000);
+  let r = memoAgua.nova.get(chave);
+  if (r) return r;
+  r = memoAgua.velha.get(chave) ?? calcularAguaEm(x, z, semente, base);
+  if (memoAgua.nova.size >= MEMO_AGUA_GERACAO) {
+    memoAgua.velha = memoAgua.nova;
+    memoAgua.nova = new Map();
+  }
+  memoAgua.nova.set(chave, r);
+  return r;
+}
+
+export type ResultadoAgua = { chao: number; agua: AguaFixa | null; borda: number };
+
+/** Pontos por geração da memória de `aguaEm` (uma janela tem ~46 mil distintos). */
+const MEMO_AGUA_GERACAO = 65_536;
+let memoAgua: { base: BaseRelevo | null; semente: number; nova: Map<number, ResultadoAgua>; velha: Map<number, ResultadoAgua> } =
+  { base: null, semente: 0, nova: new Map(), velha: new Map() };
+
+/** Liga e desliga a memória de `aguaEm`, sem esvaziá-la (teste: janelas iguais com e sem). */
+export function memoriaDaAgua(ligada: boolean): void {
+  memoriaAguaLigada = ligada;
+}
+let memoriaAguaLigada = true;
+
+function calcularAguaEm(
+  x: number, z: number, semente: number, base: BaseRelevo,
+): ResultadoAgua {
   const original = base(x, z, semente);
   let chao = original;
   let agua: AguaFixa | null = null;
