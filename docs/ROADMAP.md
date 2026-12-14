@@ -35,7 +35,7 @@ mexe só na linha do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (R5 publicada) | GL4 (depois do GL2) | outra frente em `água`/hidrografia |
-| Beira e flora | lote L13 (em andamento) | T2 → item 3 | outra frente em flora ou na camada da beira |
+| Beira e flora | — (L13 publicado) | T2 → item 3 | outra frente em flora ou na camada da beira |
 | Chão da beira | lote L11 ∥ lote L14 (em andamento) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | lote L9 (em andamento) | — | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
