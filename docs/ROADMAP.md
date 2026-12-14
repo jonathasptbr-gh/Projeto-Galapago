@@ -34,7 +34,7 @@ mexe só na linha do próprio item.
 
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
-| Água (sequencial) | — (R5 publicada) | GL4 (depois do GL2) | outra frente em `água`/hidrografia |
+| Água (sequencial) | estudo R7 (em andamento) | R7 (opção escolhida) → GL4 (depois do GL2) | outra frente em `água`/hidrografia |
 | Beira e flora | item 3 (em andamento; estudo T3 publicado em 14fa90a) | T3 — implementação da opção escolhida, depois do item 3 (mexe em geometry.mjs, flora_estilo.json e material da copa) | outra frente em flora ou na camada da beira |
 | Vento | — (V3 e V3b publicados: 67b8383, afb239a, 2c5a3e2, 47544da) | — | outra frente no vento ou na passagem da vegetação |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
@@ -127,6 +127,7 @@ que o operador quer, em [mundo](conceito/mundo.md).
 | R5 | ~~**Laje de pedra**~~ feito ([guia](guias/agua.md#laje-de-pedra-quedinhas-e-garganta-transitável-r5)) | margem e leito de rocha onde o rio tem energia (serra, declive forte), com quedinhas d'água e as gargantas da N6; a garganta fica transitável (hoje o lobo fica preso em trechos longos, até 146 u na semente 7, e o teste da A8c a deixa de fora — relato da N6) | N2, N6 |
 | R6b | ~~**Beira de mata: arbustos e mata ciliar**~~ feito ([guia](guias/agua.md#mata-ciliar-arbustos-vazados-e-o-lote-l3-r6b)) (o que boia seguindo o rio saiu no lote L2, [guia](guias/agua.md#o-que-boia-e-os-molhos-de-junco-lote-l2)) | pedido do operador depois da R6 ([conceito](conceito/agua.md#beira-de-mata-arbustos-flutuantes-e-mata-ciliar-observação-2026-12-13)): arbustos com muito mais painéis vazados e centros deslocados, ou modelo 3D se não ficar decente; mata ciliar volumosa com árvores em volta da água, com o custo medido; junco e plantas finas em geral um pouco mais grossas, caricatas como a grama, para ler melhor (operador, 2026-12-13) | R6 |
 | R6 | ~~**Resto da F3 e beira de mata**~~ feito ([guia](guias/agua.md#beira-de-mata-e-resto-da-f3-r6)) | agrião e o que a N3 não cobriu; árvore inclinada, raízes e folhas boiando na beira da floresta; mata de galeria ou arbustos ao longo do rio em campo aberto; troncos caídos na curva de fora | N3 |
+| R7 | **Beira viva: ondulação lenta e margem que segue o micro-contorno** — estudo primeiro, com exemplo visual | pedido do operador (2026-12-14): a borda dos rios é linear e fixa (só muda na enchente); somar um vai e vem bem lento da linha d'água (mini-maré) e fazer a borda seguir as irregularidades pequenas da margem, não só o macro-contorno do rio; o operador escolhe a opção antes da execução | R6b, A7 |
 
 **Fora da fila** (revisão de 2026-12-13): o **terraço** saiu — na escala dos
 rios do jogo lê como degrau; o dique e a baixada da N5 ocupam o lugar. A
