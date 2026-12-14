@@ -38,7 +38,7 @@
  */
 
 import { hash2, ruidoValor } from './ruido';
-import { aguaEm, mareAltaEm, margemVivaEm, rochaDaLaje, type BaseRelevo } from './hidrografia';
+import { aguaEm, ondaAltaEm, margemVivaEm, rochaDaLaje, type BaseRelevo } from './hidrografia';
 import { AVANCO_MAX } from '../beira_viva';
 import { elevacao, ruidoBordaH, ruidoBordaU, umidade } from './campo';
 
@@ -450,9 +450,9 @@ function plantaNoPonto(
   // B5 (lote L3): o junco e a taboa precisam de água — na terra só na
   // borda, rente à linha d'água e quase no nível dela; atrás, a ciperácea.
   const h = hash2(i, k, s + 8);
-  // R7 (etapa 3): a faixa que a maré alta molha (`mareAltaEm`) é do junco;
+  // R7: a faixa que a crista da ondulação molha (`ondaAltaEm`) é do junco;
   // a borda vai até ela (no mínimo `JUNCO_TERRA`) e, sob ela, só junco.
-  const molhada = longe <= AVANCO_MAX && longe < mareAltaEm(x, z, semente, base);
+  const molhada = longe <= AVANCO_MAX && longe < ondaAltaEm(x, z, semente, base);
   const naBorda = altura <= JUNCO_TERRA_ALTURA && (longe <= JUNCO_TERRA || molhada);
   if (molhada && !naBorda) return null;
   if (naBorda && umido > 0.3 && colTaboa > TABOA_COLONIA && altura < 0.08 && h < 0.35) {

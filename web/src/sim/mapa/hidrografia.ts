@@ -23,7 +23,7 @@
 import { SEMENTE_MUNDO, elevacao, umidade } from './campo';
 import { PASSO_BACIA, baciaEm, sitioBacia } from './bacia';
 import { hash2, ruidoValor } from './ruido';
-import { avancoDaMareAlta, inclinacaoEm, receitaDaBeira } from '../beira_viva';
+import { DERIVA_LAGO, avancoDaOndaAlta, inclinacaoEm, receitaDaBeira } from '../beira_viva';
 
 export type BaseRelevo = (x: number, z: number, semente: number) => number;
 
@@ -2869,12 +2869,19 @@ export interface MargemViva {
    */
   laje: number;
   /**
-   * R7: a água mais perto é lago (1) ou rio (0) — a mini-maré é menor na
-   * água parada (`sim/beira_viva.fatorMare`).
+   * R7: a água mais perto é lago (1) ou rio (0) — a ondulação da margem é
+   * menor e mais lenta na água parada (`sim/beira_viva.fatorOndulacao`).
    */
   lago: number;
   /** R7: energia do rio mais perto (0 no lago e no remanso, 1 na corredeira). */
   corrente: number;
+  /**
+   * R7c: coordenada ao longo da corrente (u) — o caminho rio abaixo desde a
+   * nascente da água mais perto; no lago, a projeção do ponto na direção da
+   * deriva lenta (`beira_viva.DERIVA_LAGO`). A ondulação da margem corre
+   * para `aoLongo` maior.
+   */
+  aoLongo: number;
 }
 
 /** Até onde a nascente decora o chão em volta (musgo), a partir do centro do olho. */
@@ -2928,21 +2935,34 @@ function curvaDoLado(r: Rio, s: number, lado: number): number {
 }
 
 /**
- * R7 (etapa 3): até onde a maré alta leva a linha d'água no ponto (u; +
- * terra adentro) — `beira_viva.avancoDaMareAlta` com a receita do ponto (a
+ * R7: até onde a crista da ondulação leva a linha d'água no ponto (u; +
+ * terra adentro) — `beira_viva.avancoDaOndaAlta` com a receita do ponto (a
  * mesma de `relevo.receitaBeiraEm`: o chão perto da água é `aguaEm().chao`).
  * A planta de terra, o seixo seco e a grama nascem além disto.
  */
-export function mareAltaEm(x: number, z: number, semente: number, base: BaseRelevo): number {
+export function ondaAltaEm(x: number, z: number, semente: number, base: BaseRelevo): number {
   const v = margemVivaEm(x, z, semente, base);
   const incl = inclinacaoEm((a, b) => aguaEm(a, b, semente, base).chao, x, z);
-  return avancoDaMareAlta(x, z, receitaDaBeira(v, incl));
+  return avancoDaOndaAlta(x, z, receitaDaBeira(v, incl));
+}
+
+/** R7c: comprimento (u) da linha fina de cada rio, para `aoLongo`. */
+const COMPRIMENTO_FINO = new WeakMap<Rio, number>();
+function comprimentoFino(r: Rio): number {
+  let l = COMPRIMENTO_FINO.get(r);
+  if (l === undefined) {
+    l = 0;
+    for (let i = 2; i < r.fino.length; i += 2) l += Math.hypot(r.fino[i] - r.fino[i - 2], r.fino[i + 1] - r.fino[i - 1]);
+    COMPRIMENTO_FINO.set(r, l);
+  }
+  return l;
 }
 
 /** Margem viva no ponto `(x, z)` (ver `MargemViva`). */
 export function margemVivaEm(x: number, z: number, semente: number, base: BaseRelevo): MargemViva {
   let curva = 0, nascente = 0, barranco = 0, gramado = 0, cascalho = 0, topoParede = 0, varzea = 0;
   let nivel = Number.NaN, banhado = 0, lenta = 0, laje = 0, ehLago = 0, corrente = 0;
+  let aoLongo = DERIVA_LAGO[0] * x + DERIVA_LAGO[1] * z;
   let melhor = -Infinity;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
     // O lago (água parada, margem de enseada) não tem lado de curva. N4: a
@@ -2951,6 +2971,7 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
     if (lago > melhor) {
       melhor = lago; curva = 0; barranco = 0; gramado = 0; cascalho = 0; topoParede = 0; varzea = 0;
       nivel = b.nivelLago; lenta = 0; laje = 0; ehLago = 1; corrente = 0;
+      aoLongo = DERIVA_LAGO[0] * x + DERIVA_LAGO[1] * z;
     }
     // N1: as bordas das poças do banhado (R4) têm lama à vista.
     if (lago > -BANHADO_LAGO - 2 || b.pantano) banhado = Math.max(banhado, banhadoDoLago(b, x, z, base(x, z, semente), semente));
@@ -2974,6 +2995,8 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
         laje = lajeDoRioEm(rr, p.s);
         ehLago = 0;
         corrente = energiaDoRio(rr, p.s);
+        // R7c: `s` é linear no índice da linha fina (segmentos quase iguais).
+        aoLongo = p.s * comprimentoFino(rr);
         // Topo da parede (R2): a margem sobe `frac` da altura em parede (ver
         // `chaoCortado`), a partir da faixa rasa logo abaixo do nível.
         const raso = p.nivel - 0.03;
@@ -2988,7 +3011,7 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
   const causaHidrica = Math.max(rampa(CURVA_HIDRICA[0], CURVA_HIDRICA[1], Math.abs(curva)),
     rampa(LENTA_HIDRICA[0], LENTA_HIDRICA[1], lenta), rampa(0, 0.25, Math.max(varzea, cascalho)),
     rampa(0.2, 0.5, banhado));
-  return { curva, nascente, barranco, gramado, cascalho, topoParede, varzea, nivel, lama, banhado, causaHidrica, laje, lago: ehLago, corrente };
+  return { curva, nascente, barranco, gramado, cascalho, topoParede, varzea, nivel, lama, banhado, causaHidrica, laje, lago: ehLago, corrente, aoLongo };
 }
 
 const S_LAMA = 61589;
@@ -3074,11 +3097,11 @@ export function decorDaMargem(
   const s0 = sal(S_DECOR, semente);
   // Pedra que cairia longe dentro de outra água (junção) ou de um lago sai.
   const aceita = (x: number, z: number, max: number): boolean => aguaEm(x, z, semente, base).borda < max;
-  // R7 (etapa 3): planta de terra e seixo seco só além da maré alta (a linha
-  // d'água que anda com o micro-relevo e a mini-maré, `mareAltaEm`).
+  // R7: planta de terra e seixo seco só além da crista da ondulação (a linha
+  // d'água que anda com o micro-relevo e a ondulação da margem, `ondaAltaEm`).
   const seca = (x: number, z: number, max: number): boolean => {
     const b = aguaEm(x, z, semente, base).borda;
-    return b < max && -b >= mareAltaEm(x, z, semente, base);
+    return b < max && -b >= ondaAltaEm(x, z, semente, base);
   };
   const folga = 4;
   for (const b of baciasNaArea(x0 - folga, z0 - folga, x1 + folga, z1 + folga, semente, base)) {

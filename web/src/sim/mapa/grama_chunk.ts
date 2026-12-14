@@ -30,7 +30,7 @@ import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo
 import { cartoesDaBeira, MOLHO_RAIO } from './beira_plantas';
 import { fendaDaLaje, LARGURA_BANCO, rochaDaLaje } from './hidrografia';
 import { ruidoValor } from './ruido';
-import { AVANCO_MAX, MARE_AMP, beiraAnda, inclinacaoEm, microRelevoEm, receitaDaBeira } from '../beira_viva';
+import { AVANCO_MAX, ONDA_AMP, beiraAnda, inclinacaoEm, microRelevoEm, receitaDaBeira } from '../beira_viva';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import { fundoDeCratera, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
@@ -193,9 +193,9 @@ export function margemDaGramaNaArea(
   const lama = new Float32Array(nx * nz);
   const causa = new Float32Array(nx * nz).fill(1);
   const laje = new Float32Array(nx * nz);
-  // R7 (etapa 3): a receita da beira viva (subida da maré alta = `MARE_AMP`
-  // × fator, inclinação, amplitude e grão do micro-relevo) para a linha da
-  // maré alta; o micro-relevo em si é exato no ponto.
+  // R7: a receita da beira viva (subida da crista = `ONDA_AMP` × fator,
+  // inclinação, amplitude e grão do micro-relevo) para a linha da crista da
+  // ondulação; o micro-relevo em si é exato no ponto.
   const rSobe = new Float32Array(nx * nz);
   const rIncl = new Float32Array(nx * nz).fill(1);
   const rAmp = new Float32Array(nx * nz);
@@ -219,7 +219,7 @@ export function margemDaGramaNaArea(
         laje[i] = v.laje;
         if (dist[i] < AVANCO_MAX + 1.5) {
           const rb = receitaDaBeira(v, inclinacaoEm(chao, x0 + x, z0 + z));
-          rSobe[i] = MARE_AMP * rb.fator;
+          rSobe[i] = ONDA_AMP * rb.fator;
           rIncl[i] = rb.incl;
           rAmp[i] = rb.amp;
           rGrao[i] = rb.grao;
@@ -259,8 +259,8 @@ export function margemDaGramaNaArea(
       (noFino(ix, iz + 1) * (1 - u) + noFino(ix + 1, iz + 1) * u) * v;
   };
   const [a, b] = GRAMA_BEIRA;
-  /** R7: até onde a maré alta leva a linha no ponto (u terra adentro; `beira_viva.avancoDaMareAlta`). */
-  const mareAlta = (x: number, z: number): number => {
+  /** R7: até onde a crista da ondulação leva a linha no ponto (u terra adentro; `beira_viva.avancoDaOndaAlta`). */
+  const ondaAlta = (x: number, z: number): number => {
     const micro = microRelevoEm(x, z, { amp: lerp(rAmp, x, z), grao: lerp(rGrao, x, z) });
     return beiraAnda(lerp(rSobe, x, z) - micro, lerp(rIncl, x, z));
   };
@@ -284,9 +284,9 @@ export function margemDaGramaNaArea(
   const pertoSemLaje = (x: number, z: number, di: number, cb: number): number => {
     // Chão da beira: rente à água, a distância exata; na água, nada — nem
     // no gramado (os fios deitados da R1 saíram).
-    // R7 (etapa 3): a grama conta da linha da maré alta, não da média.
+    // R7: a grama conta da crista da ondulação, não da linha média.
     const d0 = di < PERTO_EXATO ? exata(x, z) : di;
-    const d = d0 < AVANCO_MAX + BEIRA_SECA ? d0 - Math.max(0, mareAlta(x, z)) : d0;
+    const d = d0 < AVANCO_MAX + BEIRA_SECA ? d0 - Math.max(0, ondaAlta(x, z)) : d0;
     if (d < BEIRA_SECA) return 0;
     const r = ruidoValor(x / 1.7, z / 1.7, S_GRAMA_BEIRA + semente) - 0.5;
     // No banco de cascalho a grama recua pela distância; B22: ela começa

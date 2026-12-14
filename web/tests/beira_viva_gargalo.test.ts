@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AVANCO_MAX, MARE_PERIODO, RECUO_MAX, beiraAnda, mareEm, microRelevoEm } from '../src/sim/beira_viva';
+import { AVANCO_MAX, ONDA_PERIODOS, RECUO_MAX, beiraAnda, microRelevoEm, ondulacaoEm, type OndaBeira } from '../src/sim/beira_viva';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { CANAIS_VIVA, laminaDoCampo, margemDoCampo, tetoDoRecuo, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
@@ -68,6 +68,7 @@ function partidos(comTeto: boolean): { cortes: number; corpos: number } {
     const am = new Float32Array(totalF), at = new Float32Array(totalF), aa = new Float32Array(totalF);
     const ai = new Float32Array(totalF), af = new Float32Array(totalF), mi = new Float32Array(totalF);
     const ax = new Float32Array(totalF), az = new Float32Array(totalF);
+    const ao: OndaBeira[] = new Array(totalF);
     for (let i = 0; i < totalF; i++) {
       const fx = (i % ladoF) / F, fz = Math.floor(i / ladoF) / F;
       am[i] = bil(margem, 1, 0, fx, fz);
@@ -79,15 +80,16 @@ function partidos(comTeto: boolean): { cortes: number; corpos: number } {
       ai[i] = bil(viva, CANAIS_VIVA, 9, fx, fz);
       af[i] = bil(viva, CANAIS_VIVA, 10, fx, fz);
       ax[i] = (ox * r + fx) / r; az[i] = (oz * r + fz) / r;
+      ao[i] = { c: bil(viva, CANAIS_VIVA, 13, fx, fz), s: bil(viva, CANAIS_VIVA, 14, fx, fz), ritmo: bil(viva, CANAIS_VIVA, 15, fx, fz) };
       mi[i] = microRelevoEm(ax[i], az[i], { amp: bil(viva, CANAIS_VIVA, 11, fx, fz), grao: bil(viva, CANAIS_VIVA, 12, fx, fz) });
     }
     const rotAgua = componentes(agua, ladoF, linhasF, 1);
     corpos += new Set(Array.from(rotAgua).filter((v) => v >= 0)).size;
-    for (let t = 0; t < MARE_PERIODO * 1.7; t += 0.25) {
+    for (let t = 0; t < ONDA_PERIODOS[0] * 1.2; t += 0.5) {
       const coberta = new Uint8Array(totalF);
       for (let i = 0; i < totalF; i++) {
         if (!agua[i]) continue;
-        const anda = beiraAnda(mareEm(ax[i], az[i], t, af[i]) - mi[i], ai[i]);
+        const anda = beiraAnda(ondulacaoEm(ax[i], az[i], t, af[i], ao[i]) - mi[i], ai[i]);
         coberta[i] = am[i] - RUIDO + Math.min(Math.max(anda, -at[i]), AVANCO_MAX * aa[i]) > CHEIO ? 1 : 0;
       }
       // Peças de ≥ 6 amostras: a ponta que some inteira não é corte.

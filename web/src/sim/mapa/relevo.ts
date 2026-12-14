@@ -37,7 +37,7 @@ export type { PlantaBeira } from './beira_plantas';
 
 /** Margem viva (A8b) no ponto: lado da curva do rio e perto da nascente. */
 export function margemVivaDoRelevo(x: number, z: number, semente = SEMENTE_MUNDO): MargemViva {
-  if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return { curva: 0, nascente: 0, barranco: 0, gramado: 0, cascalho: 0, topoParede: 0, varzea: 0, nivel: Number.NaN, lama: 0, banhado: 0, causaHidrica: 0, laje: 0, lago: 0, corrente: 0 };
+  if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return { curva: 0, nascente: 0, barranco: 0, gramado: 0, cascalho: 0, topoParede: 0, varzea: 0, nivel: Number.NaN, lama: 0, banhado: 0, causaHidrica: 0, laje: 0, lago: 0, corrente: 0, aoLongo: 0 };
   return margemVivaEm(x, z, semente, baseJogo);
 }
 

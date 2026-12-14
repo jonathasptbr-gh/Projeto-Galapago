@@ -174,8 +174,10 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   geo.setAttribute('margemAgua', new THREE.InterleavedBufferAttribute(intercalado, 2, 6));
   // R5: laje de pedra (margem e leito de rocha).
   geo.setAttribute('margemLaje', new THREE.InterleavedBufferAttribute(intercalado, 1, 8));
-  // R7: beira viva (inclinação, fator da maré, amplitude e grão do micro-relevo).
+  // R7: beira viva (inclinação, fator da ondulação, amplitude e grão do micro-relevo).
   geo.setAttribute('beiraViva', new THREE.InterleavedBufferAttribute(intercalado, 4, 9));
+  // R7c: ondulação da margem (cos/sen ao longo da corrente e o ritmo).
+  geo.setAttribute('beiraOnda', new THREE.InterleavedBufferAttribute(intercalado, 3, 13));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
@@ -204,7 +206,9 @@ attribute float margemVarzea;
 attribute vec2 margemAgua;
 attribute float margemLaje;
 attribute vec4 beiraViva;
+attribute vec3 beiraOnda;
 varying vec4 vBeiraViva;
+varying vec3 vBeiraOnda;
 varying vec4 vPesosBioma;
 varying float vBeiraAgua;
 varying vec4 vMargemViva;
@@ -224,12 +228,14 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       vMargemAgua = margemAgua;
       vMargemLaje = margemLaje;
       vBeiraViva = beiraViva;
+      vBeiraOnda = beiraOnda;
       vChaoY = (modelMatrix * vec4(transformed, 1.0)).y;
 `;
 
 const FRAGMENTO_DECL = `${LAMA_BEIRA_GLSL}
 ${BEIRA_VIVA_GLSL}
 varying vec4 vBeiraViva;
+varying vec3 vBeiraOnda;
 uniform vec3 uBiomaA[4];
 uniform vec3 uBiomaB[4];
 uniform vec2 uBordaEscala;
@@ -295,19 +301,20 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         float naBeira = step(0.001, vBeiraAgua);
         // R7: beira viva — o MESMO campo da lâmina. O micro-relevo desloca a
         // linha média (a faixa molhada, a lama, a praia e o leito seguem as
-        // reentrâncias e as pontas) e ergue o chão nas pontas; a maré só
-        // escurece a faixa de recém-molhado, que seca com atraso (~4 s; na
-        // laje, ~1,5 s). Três instantes da maré: agora, −1,5 s e −3 s.
+        // reentrâncias e as pontas) e ergue o chão nas pontas; a ondulação
+        // só escurece a faixa de recém-molhado, que seca com atraso (~4 s; na
+        // laje, ~1,5 s). Três instantes da ondulação: agora, −1,5 s e −3 s.
         float bvMicro = 0.0, bvMedio = 0.0, bvRecem = 0.0;
         float dAguaBruta = (vBeiraAgua - 1.0) * ${MARGEM_MAX.toFixed(1)};
         if (naBeira > 0.5 && vBeiraViva.z > 0.0 && vBeiraAgua < 1.6) {
           bvMicro = vBeiraViva.z * beiraForma(vChaoXZ, vBeiraViva.w);
           bvMedio = beiraAnda(-bvMicro, vBeiraViva.x);
-          if (uBeiraMare > 0.0 && vBeiraViva.y > 0.0) {
-            vec2 bvFase = beiraFase(vChaoXZ);
-            float c0 = smoothstep(-0.1, 0.02, dAguaBruta + beiraAnda(beiraMare(bvFase, uBeiraTempo, vBeiraViva.y) - bvMicro, vBeiraViva.x));
-            float c1 = smoothstep(-0.1, 0.02, dAguaBruta + beiraAnda(beiraMare(bvFase, uBeiraTempo - 1.5, vBeiraViva.y) - bvMicro, vBeiraViva.x));
-            float c2 = smoothstep(-0.1, 0.02, dAguaBruta + beiraAnda(beiraMare(bvFase, uBeiraTempo - 3.0, vBeiraViva.y) - bvMicro, vBeiraViva.x));
+          if (uBeiraOnda > 0.0 && vBeiraViva.y > 0.0) {
+            vec3 bvPeso, bvFase;
+            beiraTrem(vChaoXZ, bvPeso, bvFase);
+            float c0 = smoothstep(-0.1, 0.02, dAguaBruta + beiraAnda(beiraOndulacaoT(vBeiraOnda, bvPeso, bvFase, uBeiraTempo, vBeiraViva.y) - bvMicro, vBeiraViva.x));
+            float c1 = smoothstep(-0.1, 0.02, dAguaBruta + beiraAnda(beiraOndulacaoT(vBeiraOnda, bvPeso, bvFase, uBeiraTempo - 1.5, vBeiraViva.y) - bvMicro, vBeiraViva.x));
+            float c2 = smoothstep(-0.1, 0.02, dAguaBruta + beiraAnda(beiraOndulacaoT(vBeiraOnda, bvPeso, bvFase, uBeiraTempo - 3.0, vBeiraViva.y) - bvMicro, vBeiraViva.x));
             float idade = mix(4.0, 1.5, smoothstep(0.15, 0.6, vMargemLaje));
             bvRecem = max(c1 * max(0.0, 1.0 - 1.5 / idade), c2 * max(0.0, 1.0 - 3.0 / idade)) * (1.0 - c0);
           }
@@ -439,7 +446,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // Leito (água A2): a água cristalina deixa ver o fundo, então sob ela
         // o chão vira cascalho e areia claros com manchas de limo; a cor e o
         // escurecer pela profundidade são da lâmina (absorção), não daqui.
-        // R7: o recém-molhado — a faixa que a maré acabou de descobrir.
+        // R7: o recém-molhado — a faixa que a ondulação acabou de descobrir.
         corBioma *= 1.0 - 0.32 * bvRecem;
         float dentroAgua = smoothstep(1.02, 1.22, vBeiraAgua + bvMedio / ${MARGEM_MAX.toFixed(1)} + (rb2 - 0.5) * 0.08);
         float limo = smoothstep(0.55, 0.72, rb1 * 0.6 + texture2D(tDetalhe, vChaoXZ * 0.09).r * 0.4);
@@ -571,6 +578,7 @@ export function geometriaDaLamina(
   // R7: a receita da beira viva (a mesma do chão, sem cópia) e o anel seco.
   const viva = new THREE.InterleavedBuffer(vivaChunk ?? new Float32Array(total * CANAIS_VIVA), CANAIS_VIVA);
   geo.setAttribute('beiraViva', new THREE.InterleavedBufferAttribute(viva, 4, 9));
+  geo.setAttribute('beiraOnda', new THREE.InterleavedBufferAttribute(viva, 3, 13));
   geo.setAttribute('beiraAnel', new THREE.BufferAttribute(l.anel, 1));
   // R7: teto do recuo pela meia largura do fio (o gargalo não se parte).
   geo.setAttribute('beiraRecuo', new THREE.BufferAttribute(tetoDoRecuo(margemChunk, l.lado, total), 1));

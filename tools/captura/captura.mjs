@@ -38,9 +38,12 @@ const estacao = arg('--estacao', '');
 // --galope: com --pegadas, o trecho a galope (clipe `Gallop`) em vez de ao passo.
 const comPegadas = process.argv.includes('--pegadas');
 const galope = process.argv.includes('--galope');
-// --mare N: R7 — N quadros de um ciclo da mini-maré (11 s), com o relógio da
-// beira congelado em cada instante (`saida_k.png`); o primeiro também na `saida`.
-const mareN = Number(arg('--mare', '0'));
+// --onda N: R7 — N quadros da ondulação da margem, com o relógio da beira
+// congelado em cada instante (`saida_k.png`); o primeiro também na `saida`.
+// --passo S: segundos entre quadros (padrão: um ciclo de 11 s, o do rio
+// correndo, em N quadros). `--mare N` é o nome antigo de `--onda N`.
+const mareN = Number(arg('--onda', arg('--mare', '0')));
+const passoOnda = Number(arg('--passo', String(11 / Math.max(1, mareN))));
 const publicada = 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
 
 let servidor;
@@ -236,7 +239,7 @@ try {
         G.rig.focusOn(...f.foco);
         G.fixarTempoDaBeira?.(t);
         return window.__capQuadros;
-      }, { t: (k * 11) / mareN, k });
+      }, { t: k * passoOnda, k });
       await p.waitForFunction((n) => window.__capQuadros >= n + 2, q, { timeout: 180_000 });
       await p.screenshot({ path: saida.replace(/\.png$/, `_${k}.png`), timeout: 180_000 });
     }

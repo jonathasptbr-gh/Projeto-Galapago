@@ -11,15 +11,21 @@
  *   horizontal. Amplitude e grão pela receita da margem (`receitaDaBeira`):
  *   o banco de cascalho é o mais forte e de grão fino, o brejo tem lóbulos
  *   largos, o gramado e a beira comum são fracos.
- * - **Mini-maré** (`mareEm`): o nível desenhado sobe e desce `MARE_AMP`
- *   (2 cm) num ciclo de `MARE_PERIODO` (11 s), com a fase andando ao longo
- *   da margem (~`MARE_ONDA` u) e uma segunda onda mais curta: trechos
- *   vizinhos não sobem juntos. Vale em toda a água, menor quanto mais parada
- *   (`fatorMare`: rio correndo > remanso/lago > brejo > poça = 0).
+ * - **Ondulação da margem** (`ondulacaoEm`; operador, 2026-12-14: "não é
+ *   uma maré, é uma ondulação natural da margem"): o nível desenhado sobe e
+ *   desce até `ONDA_AMP` (2 cm) em **três trens de ondas** de comprimentos
+ *   `ONDA_COMP`, ½ e ⅓ dele, que **correm rio abaixo** ao longo da margem
+ *   (a fase anda com a coordenada ao longo do rio, `aoLongo`; no lago, uma
+ *   deriva lenta numa direção fixa). A corrente governa a amplitude
+ *   (`fatorOndulacao`: rio correndo > remanso > lago > brejo > poça = 0) e
+ *   o **ritmo** (`ritmoDaOndulacao`): água rápida sobe, desce e espera em
+ *   metade do tempo da parada, e a espera nos extremos encurta. O peso e a
+ *   fase de cada trem variam devagar ao longo da margem: trechos vizinhos
+ *   nunca sobem em uníssono.
  *
  * O deslocamento horizontal da linha é `beiraAnda(subida, inclinação)`, com
- * teto. A maré alta (`avancoDaMareAlta`) é até onde a água chega: a planta de
- * terra nasce além dela.
+ * teto. A crista (`avancoDaOndaAlta`, a envoltória máxima da ondulação) é até
+ * onde a água chega: a planta de terra nasce além dela.
  *
  * O ruído é o de valor com o hash inteiro da água (`aguaHash` do shader):
  * soma e conversão de inteiros são exatas, então o shader (GLSL em
@@ -27,16 +33,31 @@
  * Só desenho e flora: nível, travessia, respingos e hidráulica não mudam.
  */
 
-/** Amplitude da mini-maré (u) com fator 1 (rio correndo). Operador: ~2 cm. */
-export const MARE_AMP = 0.02;
-/** Ciclo da mini-maré (s). Operador: ~11 s. */
-export const MARE_PERIODO = 11;
-/** Comprimento (u) em que a fase da maré dá uma volta ao longo da margem. */
-export const MARE_ONDA = 25;
-/** Peso da onda principal e da curta (somam 1: o pico é `MARE_AMP × fator`). */
-export const MARE_PESOS: readonly [number, number] = [0.72, 0.28];
-/** Razão de frequência da onda curta (não comensurável: o padrão não se repete). */
-export const MARE_RAZAO = 1.618;
+/** Amplitude da ondulação (u) com fator 1 (rio correndo). Operador: ~2 cm. */
+export const ONDA_AMP = 0.02;
+/**
+ * Comprimento (u) do trem mais longo ao longo da margem; os outros dois têm
+ * ½ e ⅓ dele (harmônicos: o desenho os tira do mesmo par cos/sen por vértice).
+ */
+export const ONDA_COMP = 24;
+/**
+ * Período (s) de cada trem na água parada (ritmo 0). Na água mais rápida
+ * (ritmo 1) cada período cai à metade: o trem mais longo passa de 22 s a
+ * 11 s (o ciclo de ~11 s do operador é o do rio correndo). A razão 2 exata
+ * entre os dois extremos evita o batimento lento quando o desenho mistura
+ * os dois (ver `ondulacaoEm`). Os três não são comensuráveis.
+ */
+export const ONDA_PERIODOS: readonly [number, number, number] = [22, 14, 10];
+/** Peso de cada trem (somam 1: o pico nunca passa de `ONDA_AMP × fator`). */
+export const ONDA_PESOS: readonly [number, number, number] = [0.5, 0.3, 0.2];
+/**
+ * Espera nos extremos: a soma dos trens passa por `|s|^p` com `p` de
+ * `ONDA_ESPERA` (água parada: a linha fica mais tempo no alto e no baixo) a
+ * 1 (água rápida: sobe e desce sem parar).
+ */
+export const ONDA_ESPERA = 0.6;
+/** Direção (unitária) da deriva lenta do lago, sem corrente. */
+export const DERIVA_LAGO: readonly [number, number] = [0.6, 0.8];
 
 /**
  * Inclinação mínima (subida por u) usada na conta da linha: no chão quase
@@ -59,10 +80,16 @@ export const MICRO_MAX = 0.03;
 /** Ganho da soma das oitavas (−1..1 → ~P95 na amplitude) antes do grampo. */
 export const MICRO_GANHO = 2.4;
 
-/** Fator da maré: lago e remanso (água parada) e o resto do rio correndo. */
-export const FATOR_LAGO = 0.5;
-export const FATOR_REMANSO = 0.55;
-/** Quanto o brejo (várzea / banhado) e a laje tiram da maré. */
+/**
+ * Fator da ondulação: lago e remanso (água parada) e o resto do rio
+ * correndo. A hidrografia não dá velocidade em u/s: a corrente é a energia
+ * do rio (`hidrografia.energiaDoRio`: declive e tamanho, 0..1).
+ */
+export const FATOR_LAGO = 0.4;
+export const FATOR_REMANSO = 0.5;
+/** Quanto o brejo (várzea / banhado) tira do ritmo (a água ali quase não anda). */
+export const BREJO_RITMO = 0.6;
+/** Quanto o brejo (várzea / banhado) e a laje tiram da ondulação. */
 export const BREJO_TIRA = 0.55;
 export const LAJE_TIRA = 0.5;
 
@@ -116,7 +143,7 @@ export function formaMicro(x: number, z: number, grao: number): number {
 export interface ReceitaBeira {
   /** Inclinação do chão (subida por u), já com o piso `INCL_MIN`. */
   incl: number;
-  /** Fator da maré 0..1 (0 = sem maré). */
+  /** Fator (amplitude) da ondulação 0..1 (0 = parada). */
   fator: number;
   /** Amplitude do micro-relevo (u). */
   amp: number;
@@ -138,12 +165,13 @@ export interface TipoBeira {
 }
 
 /**
- * Fator da mini-maré pela água (decisão 3 do operador): quanto mais parada,
- * menor. Rio correndo 1 → remanso `FATOR_REMANSO` → lago `FATOR_LAGO` → brejo
- * (várzea, banhado) ~0,23 → poça 0 (a poça é a água de grade, que não chama
- * isto: o desenho dela usa fator 0). A laje é rocha: maré fraca.
+ * Fator (amplitude) da ondulação pela água (decisão 3 do operador): quanto
+ * mais parada, menor. Rio correndo 1 → remanso `FATOR_REMANSO` → lago
+ * `FATOR_LAGO` → brejo (várzea, banhado) ~0,18 → poça 0 (a poça é a água de
+ * grade, que não chama isto: o desenho dela não ondula). A laje é rocha:
+ * ondulação fraca.
  */
-export function fatorMare(t: Pick<TipoBeira, 'lago' | 'corrente' | 'varzea' | 'banhado' | 'laje'>): number {
+export function fatorOndulacao(t: Pick<TipoBeira, 'lago' | 'corrente' | 'varzea' | 'banhado' | 'laje'>): number {
   const c = Math.min(1, Math.max(0, t.corrente));
   const l = Math.min(1, Math.max(0, t.lago));
   const agitacao = (FATOR_REMANSO + (1 - FATOR_REMANSO) * c) * (1 - l) + FATOR_LAGO * l;
@@ -163,7 +191,7 @@ export function receitaDaBeira(t: TipoBeira, inclinacao: number): ReceitaBeira {
   const grao = Math.min(1, Math.max(0, 0.5 + 0.5 * t.cascalho - 0.5 * brejo));
   return {
     incl: Math.max(INCL_MIN, Number.isFinite(inclinacao) ? inclinacao : INCL_MIN),
-    fator: fatorMare(t),
+    fator: fatorOndulacao(t),
     amp: Math.min(MICRO_MAX, Math.max(MICRO_MIN, amp)),
     grao,
   };
@@ -176,18 +204,95 @@ export function microRelevoEm(x: number, z: number, r: Pick<ReceitaBeira, 'amp' 
 
 const DOIS_PI = Math.PI * 2;
 
-/** Fases (rad) das duas ondas da maré em `(x, z)`: andam ao longo da margem. */
-export function faseMare(x: number, z: number): [number, number] {
-  const f1 = (0.6 * x + 0.8 * z) / MARE_ONDA + 1.2 * beiraRuido(x * 0.08, z * 0.08 + 5.3);
-  const f2 = (-0.8 * x + 0.6 * z) / (0.55 * MARE_ONDA) + beiraRuido(x * 0.13 + 1.7, z * 0.13);
-  return [DOIS_PI * f1, DOIS_PI * f2];
+/**
+ * O que a ondulação de um ponto pede, por vértice (o desenho interpola):
+ * a posição ao longo da corrente como o par `(c, s)` = cos/sen de
+ * `2π·aoLongo / ONDA_COMP` e o ritmo 0..1. O par, e não `aoLongo` cru:
+ * onde a água mais perto troca (a boca do afluente, o rio que entra no
+ * lago) `aoLongo` salta, e o par interpolado só encolhe (a ondulação some
+ * suave ali) em vez de enfiar dezenas de ondas num triângulo.
+ */
+export interface OndaBeira {
+  c: number;
+  s: number;
+  /** 0 água parada (lago, brejo), 1 corredeira. */
+  ritmo: number;
 }
 
-/** Subida (u) da mini-maré em `(x, z)` no tempo `t` (s), com o fator da água. */
-export function mareEm(x: number, z: number, t: number, fator: number): number {
-  const [f1, f2] = faseMare(x, z);
-  const w = DOIS_PI / MARE_PERIODO;
-  return MARE_AMP * fator * (MARE_PESOS[0] * Math.sin(w * t - f1) + MARE_PESOS[1] * Math.sin(MARE_RAZAO * w * t - f2));
+/** O que conta para a ondulação de um ponto (campos de `MargemViva`). */
+export type TipoOnda = Pick<TipoBeira, 'lago' | 'corrente' | 'varzea' | 'banhado'> & {
+  /**
+   * Coordenada ao longo da corrente (u): o caminho rio abaixo no rio; no
+   * lago, a projeção na `DERIVA_LAGO`.
+   */
+  aoLongo: number;
+};
+
+/** Ritmo da ondulação 0..1 pela corrente: 0 no lago e no remanso, 1 na corredeira; o brejo freia. */
+export function ritmoDaOndulacao(t: Pick<TipoBeira, 'lago' | 'corrente' | 'varzea' | 'banhado'>): number {
+  const c = Math.min(1, Math.max(0, t.corrente));
+  const l = Math.min(1, Math.max(0, t.lago));
+  const brejo = Math.min(1, Math.max(0, Math.max(t.varzea, t.banhado)));
+  return c * (1 - l) * (1 - BREJO_RITMO * brejo);
+}
+
+/** A ondulação do ponto (ver `OndaBeira`). */
+export function ondaDaBeira(t: TipoOnda): OndaBeira {
+  const a = Number.isFinite(t.aoLongo) ? t.aoLongo : 0;
+  // O resto da divisão antes do cos/sen: a conta não perde dígitos longe da origem.
+  const th = (DOIS_PI * (a - ONDA_COMP * Math.floor(a / ONDA_COMP))) / ONDA_COMP;
+  return { c: Math.cos(th), s: Math.sin(th), ritmo: ritmoDaOndulacao(t) };
+}
+
+/**
+ * Peso e fase de cada trem em `(x, z)`: variam devagar ao longo da margem
+ * (ruído de ~11–20 u), então grupos de ondas maiores e menores passam e
+ * trechos vizinhos não repetem o mesmo desenho. O peso nunca passa de
+ * `ONDA_PESOS[i]`.
+ */
+export function tremEm(x: number, z: number): { pesos: [number, number, number]; fases: [number, number, number] } {
+  const n1 = beiraRuido(x * 0.05 + 2.3, z * 0.05 + 8.1);
+  const n2 = beiraRuido(x * 0.09 + 4.7, z * 0.09 + 1.9);
+  return {
+    pesos: [ONDA_PESOS[0] * (0.55 + 0.45 * n1), ONDA_PESOS[1] * (0.55 + 0.45 * n2), ONDA_PESOS[2] * (1 - 0.45 * n1)],
+    fases: [DOIS_PI * 1.3 * n1, DOIS_PI * 1.1 * n2, DOIS_PI * 0.7 * (n1 + n2)],
+  };
+}
+
+/**
+ * Subida (u) da ondulação da margem em `(x, z)` no tempo `t` (s), com o
+ * fator (amplitude) da água e a onda do ponto. Três trens de comprimentos
+ * `ONDA_COMP`/k (k = 1, 2, 3), cada um `sen(kθ + fase − ωt)`: a crista anda
+ * para `aoLongo` maior, rio abaixo. A frequência é a da água parada
+ * (`ONDA_PERIODOS`) e o dobro dela, misturadas pelo ritmo — misturar em vez
+ * de interpolar a frequência: `ω(x)·t` com `ω` variando ao longo da margem
+ * apertaria as ondas sem fim com o relógio. Média zero; nunca passa de
+ * `ONDA_AMP × fator` (a crista, `avancoDaOndaAlta`).
+ */
+export function ondulacaoEm(x: number, z: number, t: number, fator: number, onda: OndaBeira): number {
+  if (!(fator > 0)) return 0;
+  const m = Math.hypot(onda.c, onda.s);
+  if (m < 1e-4) return 0;
+  const sumico = Math.min(1, Math.max(0, (m - 0.2) / 0.6));
+  const c1 = onda.c / m, s1 = onda.s / m;
+  // Harmônicos: (cos kθ, sen kθ) pelo produto complexo.
+  const c2 = c1 * c1 - s1 * s1, s2 = 2 * c1 * s1;
+  const c3 = c2 * c1 - s2 * s1, s3 = c2 * s1 + s2 * c1;
+  const zs: ReadonlyArray<readonly [number, number]> = [[c1, s1], [c2, s2], [c3, s3]];
+  const r = Math.min(1, Math.max(0, onda.ritmo));
+  const { pesos, fases } = tremEm(x, z);
+  let soma = 0;
+  for (let i = 0; i < 3; i++) {
+    const w = DOIS_PI / ONDA_PERIODOS[i];
+    const aL = fases[i] - w * t, aR = fases[i] - 2 * w * t;
+    // sen(kθ + a) = sen kθ · cos a + cos kθ · sen a
+    const lento = zs[i][1] * Math.cos(aL) + zs[i][0] * Math.sin(aL);
+    const rapido = zs[i][1] * Math.cos(aR) + zs[i][0] * Math.sin(aR);
+    soma += pesos[i] * (lento + (rapido - lento) * r);
+  }
+  const p = ONDA_ESPERA + (1 - ONDA_ESPERA) * r;
+  const g = Math.sign(soma) * Math.pow(Math.min(1, Math.abs(soma)), p);
+  return ONDA_AMP * fator * sumico * g;
 }
 
 /**
@@ -201,21 +306,21 @@ export function beiraAnda(subida: number, inclinacao: number): number {
 }
 
 /**
- * Deslocamento da linha no ponto e no tempo: maré menos micro-relevo, pela
- * inclinação. `t` indefinido = nível médio (só o micro-relevo).
+ * Deslocamento da linha no ponto e no tempo: ondulação menos micro-relevo,
+ * pela inclinação. `t` ou `onda` indefinidos = nível médio (só o micro-relevo).
  */
-export function deslocamentoDaBeira(x: number, z: number, r: ReceitaBeira, t?: number): number {
-  const mare = t === undefined ? 0 : mareEm(x, z, t, r.fator);
-  return beiraAnda(mare - microRelevoEm(x, z, r), r.incl);
+export function deslocamentoDaBeira(x: number, z: number, r: ReceitaBeira, t?: number, onda?: OndaBeira): number {
+  const sobe = t === undefined || !onda ? 0 : ondulacaoEm(x, z, t, r.fator, onda);
+  return beiraAnda(sobe - microRelevoEm(x, z, r), r.incl);
 }
 
 /**
- * Até onde a maré alta leva a linha no ponto (u; positivo = terra adentro):
- * o pico da maré (`MARE_AMP × fator`) menos o micro-relevo. A planta de
- * terra nasce além disto; o que é da água (junco, o que boia), aquém.
+ * Até onde a crista da ondulação leva a linha no ponto (u; positivo = terra
+ * adentro): a envoltória máxima (`ONDA_AMP × fator`) menos o micro-relevo. A
+ * planta de terra nasce além disto; o que é da água (junco, o que boia), aquém.
  */
-export function avancoDaMareAlta(x: number, z: number, r: ReceitaBeira): number {
-  return beiraAnda(MARE_AMP * r.fator - microRelevoEm(x, z, r), r.incl);
+export function avancoDaOndaAlta(x: number, z: number, r: ReceitaBeira): number {
+  return beiraAnda(ONDA_AMP * r.fator - microRelevoEm(x, z, r), r.incl);
 }
 
 /**

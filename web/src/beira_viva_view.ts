@@ -1,31 +1,33 @@
 /**
  * BEIRA VIVA no desenho (R7, opção D): a mesma conta de `sim/beira_viva` em
  * GLSL, para a lâmina da água fixa, o chão da beira e a casca de lama lerem o
- * MESMO campo (micro-relevo e mini-maré). O ruído usa o hash inteiro da água
- * (exato em qualquer GPU) e os números vêm das constantes da regra pura.
+ * MESMO campo (micro-relevo e ondulação da margem). O ruído usa o hash
+ * inteiro da água (exato em qualquer GPU) e os números vêm das constantes da
+ * regra pura.
  *
- * Perfis só por uniforms: `uBeiraMare` liga a maré (ALTA e MÉDIA; no BAIXA a
- * maré fica parada e sobra o micro-contorno) e some com a cheia (A7e/A7f: na
- * cheia a borda é a da lâmina da grade, não pode haver duas linhas).
+ * Perfis só por uniforms: `uBeiraOnda` liga a ondulação (ALTA e MÉDIA; no
+ * BAIXA ela fica parada e sobra o micro-contorno) e some com a cheia
+ * (A7e/A7f: na cheia a borda é a da lâmina da grade, não pode haver duas
+ * linhas).
  */
 
 import {
-  AVANCO_MAX, INCL_MIN, MARE_AMP, MARE_ONDA, MARE_PERIODO, MARE_PESOS, MARE_RAZAO, MICRO_ESCALAS,
-  MICRO_GANHO, MICRO_PESOS_FINO, MICRO_PESOS_LARGO, RECUO_MAX,
+  AVANCO_MAX, INCL_MIN, MICRO_ESCALAS, MICRO_GANHO, MICRO_PESOS_FINO, MICRO_PESOS_LARGO, ONDA_AMP,
+  ONDA_ESPERA, ONDA_PERIODOS, ONDA_PESOS, RECUO_MAX,
 } from './sim/beira_viva';
 
 /** Uniforms compartilhados por todos os materiais que leem a beira viva. */
 export const uniformsBeira = {
   /** Relógio (s): o mesmo da água (`uAguaTempo`). */
   uBeiraTempo: { value: 0 },
-  /** 0..1: maré ligada pelo perfil × (1 − peso da cheia). */
-  uBeiraMare: { value: 1 },
+  /** 0..1: ondulação ligada pelo perfil × (1 − peso da cheia). */
+  uBeiraOnda: { value: 1 },
 };
 
-let mareDoPerfil = 1;
+let ondaDoPerfil = 1;
 let pesoDaCheia = 0;
-const aplicarMare = (): void => {
-  uniformsBeira.uBeiraMare.value = mareDoPerfil * (1 - pesoDaCheia);
+const aplicarOnda = (): void => {
+  uniformsBeira.uBeiraOnda.value = ondaDoPerfil * (1 - pesoDaCheia);
 };
 
 let tempoFixo: number | null = null;
@@ -35,22 +37,22 @@ export function atualizarBeiraViva(tempo: number): void {
   uniformsBeira.uBeiraTempo.value = tempoFixo ?? tempo;
 }
 
-/** Captura: congela o relógio da maré em `t` s (`null` volta ao relógio da água). */
+/** Captura: congela o relógio da ondulação em `t` s (`null` volta ao relógio da água). */
 export function fixarTempoDaBeira(t: number | null): void {
   tempoFixo = t;
   if (t !== null) uniformsBeira.uBeiraTempo.value = t;
 }
 
-/** Perfil de qualidade: maré ligada (ALTA e MÉDIA) ou parada (BAIXA). */
-export function definirMareDoPerfil(ligada: boolean): void {
-  mareDoPerfil = ligada ? 1 : 0;
-  aplicarMare();
+/** Perfil de qualidade: ondulação ligada (ALTA e MÉDIA) ou parada (BAIXA). */
+export function definirOndaDoPerfil(ligada: boolean): void {
+  ondaDoPerfil = ligada ? 1 : 0;
+  aplicarOnda();
 }
 
-/** A7e: a maré some com a cheia (0 sem cheia, 1 cheia inteira). */
+/** A7e: a ondulação some com a cheia (0 sem cheia, 1 cheia inteira). */
 export function definirCheiaDaBeira(peso: number): void {
   pesoDaCheia = Number.isFinite(peso) ? Math.min(1, Math.max(0, peso)) : 0;
-  aplicarMare();
+  aplicarOnda();
 }
 
 const f = (n: number): string => {
@@ -61,7 +63,7 @@ const f = (n: number): string => {
 /** Declarações GLSL (uniforms e funções) da beira viva. */
 export const BEIRA_VIVA_GLSL = `
 uniform float uBeiraTempo;
-uniform float uBeiraMare;
+uniform float uBeiraOnda;
 float beiraHash(vec2 p) {
   highp ivec2 c = ivec2(floor(p)) + ivec2(1048576);
   highp uvec2 q = uvec2(c);
@@ -86,16 +88,40 @@ float beiraForma(vec2 p, float grao) {
   float s = dot(w, vec3(o1, o2, o3) * 2.0 - 1.0);
   return clamp(${f(MICRO_GANHO)} * s, -1.0, 1.0);
 }
-// Fases das duas ondas da maré: andam ao longo da margem.
-vec2 beiraFase(vec2 p) {
-  float f1 = dot(p, vec2(0.6, 0.8)) / ${f(MARE_ONDA)} + 1.2 * beiraRuido(p * 0.08 + vec2(0.0, 5.3));
-  float f2 = dot(p, vec2(-0.8, 0.6)) / ${f(0.55 * MARE_ONDA)} + beiraRuido(p * 0.13 + vec2(1.7, 0.0));
-  return 6.2831853 * vec2(f1, f2);
+// Ondulação da margem (beira_viva.tremEm): peso e fase de cada trem,
+// que variam devagar ao longo da margem. O chão calcula uma vez e usa em
+// três instantes.
+void beiraTrem(vec2 p, out vec3 peso, out vec3 fase) {
+  float n1 = beiraRuido(p * 0.05 + vec2(2.3, 8.1));
+  float n2 = beiraRuido(p * 0.09 + vec2(4.7, 1.9));
+  peso = vec3(${f(ONDA_PESOS[0])} * (0.55 + 0.45 * n1), ${f(ONDA_PESOS[1])} * (0.55 + 0.45 * n2),
+    ${f(ONDA_PESOS[2])} * (1.0 - 0.45 * n1));
+  fase = 6.2831853 * vec3(1.3 * n1, 1.1 * n2, 0.7 * (n1 + n2));
 }
-float beiraMare(vec2 fase, float t, float fator) {
-  float w = ${f((2 * Math.PI) / MARE_PERIODO)};
-  return ${f(MARE_AMP)} * fator * uBeiraMare *
-    (${f(MARE_PESOS[0])} * sin(w * t - fase.x) + ${f(MARE_PESOS[1])} * sin(${f(MARE_RAZAO)} * w * t - fase.y));
+// beira_viva.ondulacaoEm: onda = (cos θ, sen θ, ritmo) por vértice. Três
+// trens sen(kθ + fase − ωt) (k = 1, 2, 3) correm rio abaixo; a frequência da
+// água parada e o dobro dela, misturadas pelo ritmo; a espera nos extremos
+// encolhe com ele.
+float beiraOndulacaoT(vec3 onda, vec3 peso, vec3 fase, float t, float fator) {
+  float m = length(onda.xy);
+  if (m < 1e-4 || fator <= 0.0) return 0.0;
+  vec2 z1 = onda.xy / m;
+  vec2 z2 = vec2(z1.x * z1.x - z1.y * z1.y, 2.0 * z1.x * z1.y);
+  vec2 z3 = vec2(z2.x * z1.x - z2.y * z1.y, z2.x * z1.y + z2.y * z1.x);
+  float r = clamp(onda.z, 0.0, 1.0);
+  vec3 w = vec3(${ONDA_PERIODOS.map((p) => f((2 * Math.PI) / p)).join(', ')});
+  vec3 aL = fase - w * t, aR = fase - 2.0 * w * t;
+  vec3 zc = vec3(z1.x, z2.x, z3.x), zs = vec3(z1.y, z2.y, z3.y);
+  vec3 lento = zs * cos(aL) + zc * sin(aL);
+  vec3 rapido = zs * cos(aR) + zc * sin(aR);
+  float s = dot(peso, mix(lento, rapido, r));
+  float g = sign(s) * pow(min(1.0, abs(s)), mix(${f(ONDA_ESPERA)}, 1.0, r));
+  return ${f(ONDA_AMP)} * fator * uBeiraOnda * clamp((m - 0.2) / 0.6, 0.0, 1.0) * g;
+}
+float beiraOndulacao(vec2 p, vec3 onda, float t, float fator) {
+  vec3 peso, fase;
+  beiraTrem(p, peso, fase);
+  return beiraOndulacaoT(onda, peso, fase, t, fator);
 }
 float beiraAnda(float subida, float incl) {
   return clamp(subida / max(${f(INCL_MIN)}, incl), -${f(RECUO_MAX)}, ${f(AVANCO_MAX)});

@@ -14,7 +14,7 @@ import { fluxoVisual } from '../agua_fluidez';
 import { indiceNivel } from '../niveis';
 import { alturaChao } from './altura_jogo';
 import { MARGEM_MAX, distanciaMargem, haloMargem } from '../agua_margem';
-import { RECUO_MAX, inclinacaoEm, receitaDaBeira } from '../beira_viva';
+import { RECUO_MAX, inclinacaoEm, ondaDaBeira, receitaDaBeira } from '../beira_viva';
 import { TAMANHO_CHUNK } from './campo';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import { gerarChunkRelevo, LADO_REGIAO_PESOS, type ChunkRelevo } from './relevo_chunk';
@@ -138,7 +138,7 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
     res[k + 7] = v.lama;
     // R5: laje de pedra (margem e leito de rocha).
     res[k + 8] = v.laje;
-    // R7: a receita da beira viva (inclinação do chão, fator da maré,
+    // R7: a receita da beira viva (inclinação do chão, fator da ondulação,
     // amplitude e grão do micro-relevo) — a lâmina lê as mesmas (`beiraViva`).
     const wx = (ox * r + x) / r, wz = (oz * r + z) / r;
     const rb = receitaDaBeira(v, inclinacaoEm(altura, wx, wz, 1 / r));
@@ -146,6 +146,12 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
     res[k + 10] = rb.fator;
     res[k + 11] = rb.amp;
     res[k + 12] = rb.grao;
+    // R7c: a ondulação da margem (o par cos/sen ao longo da corrente e o
+    // ritmo) — o atributo `beiraOnda` do chão e da lâmina.
+    const onda = ondaDaBeira(v);
+    res[k + 13] = onda.c;
+    res[k + 14] = onda.s;
+    res[k + 15] = onda.ritmo;
     algum = true;
   }
   return algum ? res : null;
@@ -155,13 +161,15 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
  * Canais da margem viva por vértice: curva (com o barranco), nascente,
  * gramado (R1), cascalho, no barranco a profundidade abaixo do topo da
  * parede (R2), a várzea (R3), a altura do chão acima da água e a lama com
- * causa (N1), a laje de pedra (R5) e a receita da beira viva (R7:
- * inclinação, fator da maré, amplitude e grão do micro-relevo). Os 4
+ * causa (N1), a laje de pedra (R5), a receita da beira viva (R7:
+ * inclinação, fator da ondulação, amplitude e grão do micro-relevo) e a
+ * ondulação da margem (R7c: cos/sen ao longo da corrente e o ritmo). Os 4
  * primeiros vão ao atributo `margemViva`; os dois seguintes, aos
  * `margemCorte` e `margemVarzea`; os dois depois, ao `margemAgua`; o 9º,
- * ao `margemLaje`; os 4 últimos, ao `beiraViva` (chão e lâmina).
+ * ao `margemLaje`; os 4 seguintes, ao `beiraViva`, e os 3 últimos, ao
+ * `beiraOnda` (chão e lâmina).
  */
-export const CANAIS_VIVA = 13;
+export const CANAIS_VIVA = 16;
 
 /** N1: altura acima da água (u) dos vértices sem conta, longe da beira: "seco". */
 export const ALTURA_SECA = 2;

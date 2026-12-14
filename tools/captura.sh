@@ -7,7 +7,7 @@
 #                    [--cheia F]              (cheia A7e em F, 0..1: rios e lagos F × 15 cm acima)
 #                    [--estacao N]            (0 primavera … 3 inverno: dia 14 da estação, 11 h)
 #                    [--pegadas] [--galope]   (P1/L14: trilha de pegadas na lama mais perto do lobo, ao passo ou a galope)
-#                    [--mare N]               (R7: N quadros de um ciclo da mini-maré, saida_k.png)
+#                    [--onda N] [--passo S]   (R7: N quadros da ondulação da margem, S s entre eles, saida_k.png)
 #   (sem opção)  captura o jogo PUBLICADO (GitHub Pages), semente 42
 #   --local      captura web/dist via `vite preview` (rode `pnpm build` antes)
 # Saída: uma linha JSON (ok, quadros, draws, triângulos, perdas, crashes da GPU)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SEMENTE_MUNDO } from '../src/sim/mapa/campo';
 import { baciaEm } from '../src/sim/mapa/bacia';
 import { JUNCO_TERRA } from '../src/sim/mapa/beira_plantas';
-import { descreverBacia, lagoasDaVarzea, lagoasDoBanhado, mareAltaEm } from '../src/sim/mapa/hidrografia';
+import { descreverBacia, lagoasDaVarzea, lagoasDoBanhado, ondaAltaEm } from '../src/sim/mapa/hidrografia';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { gerarJanela, type MapaGerado } from '../src/sim/mapa/janela';
 import { aguaComBordaEm, aguaFixaEm, baseJogo, plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
@@ -127,8 +127,8 @@ describe('S1 — mundo coerente em qualquer semente', () => {
         expect(plantas.length, 'juncal na margem do lago do início').toBeGreaterThan(20);
         for (const p of plantas) {
           const { agua, borda } = aguaComBordaEm(p.x, p.z, s);
-          // R7 (etapa 3): na terra, a borda vai até a maré alta (no mínimo `JUNCO_TERRA`).
-          const faixa = Math.max(JUNCO_TERRA, mareAltaEm(p.x, p.z, s, baseJogo)) + 1e-6;
+          // R7 (etapa 3): na terra, a borda vai até a crista da ondulação (no mínimo `JUNCO_TERRA`).
+          const faixa = Math.max(JUNCO_TERRA, ondaAltaEm(p.x, p.z, s, baseJogo)) + 1e-6;
           const ok = p.naAgua ? agua !== null || -borda <= faixa : agua === null && -borda <= faixa;
           expect(ok, `${p.tipo} em ${p.x.toFixed(2)},${p.z.toFixed(2)} (borda ${borda.toFixed(2)})`).toBe(true);
         }
