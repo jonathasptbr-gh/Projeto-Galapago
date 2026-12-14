@@ -207,7 +207,7 @@ plano antes da execução.
 |------|--------|-------|
 | 1 | Rio e câmera | M-L1 e D-L4 feitos (d4041f8, a127176; CI consertado em f4c5291: o hash lê Float32, porque Node 22 e 24 diferem no último bit); M-L5 desfeito: o `aguaEm` com cache frio difere em ~1e-10 — a decidir: corrigir esse determinismo antes (recomendado) ou congelar o valor frio; alinhar o Node do contêiner ao do CI (24) |
 | 1 | Janela | M-L2, M-L7 e B-L2 feitos (5765717, 57fcb40, db42b7a); M-L9 (cratera com atraso e nuvem de poeira/água) seguiu em sessão própria |
-| 1 | Bugs | B5, B-L1, B-L4 e B-L8 feitos (98b6b18, 6772b24, 14adba3, 0cf48d0); a decidir: cratera de build antigo não é gravada sobre save mais novo (B18) |
+| 1 | Bugs | B5, B-L1, B-L4 e B-L8 feitos (98b6b18, 6772b24, 14adba3, 0cf48d0); B18 fica como está (operador, 2026-12-14: cratera de build antigo não é gravada sobre save mais novo, sem aviso) |
 | 1 | App | C-L4 (precache incremental, three em vendor, sem baixar o que a qualidade não usa) e o fim das copas de reserva |
 | 2 | Sombra e GPU | D-L3 (sombra), D-L5 (grama com 1 amostra de sombra), D-L6 a D-L9 (T3 na média, água sem cópia na média, vento por vértice, pós), D-L2 (resolução adaptativa opcional), grama mais barata sem tirar densidade |
 | 2 | Geração | M-L3 (boot pelo worker), M-L6 (fase dados), M-L4 (memória do worker), M-L8 (fogo e copas fora da troca), M-L10 (achado da janela: andando na diagonal, a janela troca em x e z de uma vez pelo caminho síncrono — 7,2 s de quadro com CPU 4× mais lenta, antes do M-L7; medir de novo) |
