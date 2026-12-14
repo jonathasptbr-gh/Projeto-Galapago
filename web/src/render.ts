@@ -3,6 +3,7 @@ import type { EstiloAtmosfera, EstiloPos } from './estilo';
 import type { NuvensUniforms } from './nuvens';
 import type { FundoAgua } from './agua_relevo_view';
 import { ligarSombraSoDaTela } from './sombra_tela';
+import { desenharComOrigemFlutuante } from './origem_render';
 
 /** O que o passe do estilo lê a cada quadro (`main.ts` reutiliza o objeto). */
 export interface QuadroEstilo {
@@ -673,7 +674,8 @@ export class Pipeline {
     this.fundoAgua.copiado = false;
     this.renderer.setRenderTarget(this.target);
     this.renderer.clear();
-    this.renderer.render(scene, camera);
+    // GL1: vista partida (origem flutuante) — sem tremor a ~10⁵ células.
+    desenharComOrigemFlutuante(this.renderer, scene, camera);
     const u = this.uniforms;
     const meio = u.uFeixesAtivo.value > 0.5 || u.uTilt.value > 0;
     u.uMeioAtivo.value = meio ? 1 : 0;
