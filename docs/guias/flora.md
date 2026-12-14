@@ -124,8 +124,11 @@ viva. Tudo por regra, provado em várias sementes e janelas
   ângulo e encaixe, por instância). Desde o T2b a árvore tem duas metades:
   o tronco curva e volta à vertical no encaixe e a copa fica de pé
   ([abaixo](#árvore-em-duas-metades-e-salgueiro-cheio-t2b)).
-  O ângulo máximo é 0,35 × a inclinação da R6 (~3–8°, B19 do L10: com 1,6 a
-  árvore lia caindo; agora só pende de leve). Vale para casca
+  O ângulo máximo é `CURVA_FATOR` 0,5 × a inclinação da R6: medido na árvore
+  curvada, 4,0° a 12,0° (B19 do L10: com 1,6 a árvore lia caindo; o 0,35 do
+  L10, ~3–8°, subiu no T2b a pedido do operador, já com a copa de pé). No
+  pendor máximo a raiz do lado da terra sobe menos que o pé enterrado (L10),
+  e o encaixe segue sem quebra (`t2b_tilia_betula`). Vale para casca
   (`cascaArvore`), copa e a sombra (`sombraArvore`); o tronco e a copa de cada
   chunk têm geometria própria só para o `aCurva` (os vértices são os da
   compartilhada). `curvarPonto` é a mesma conta em TypeScript, para pôr

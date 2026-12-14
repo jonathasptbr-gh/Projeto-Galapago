@@ -4,7 +4,9 @@ import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { ESCALA_ARVORE, faixaYDaMalha, planejarFlora, resumoDaFlora, type PlanoFlora } from '../src/sim/flora_plano';
 import { comRaizes } from '../src/flora_detalhada';
-import { encaixeDaMalha, engrossarTroncosF1 } from '../src/sim/tronco_grosso';
+import { ENTERRA_PE, PE_SEM_RAIZ, encaixeDaMalha, engrossarTroncosF1, peDaMalha } from '../src/sim/tronco_grosso';
+import { CURVA_FATOR, curvarPonto, type CurvaArvore } from '../src/sim/curva_arvore';
+import { INCLINA_MAX, INCLINA_MIN } from '../src/sim/mapa/beira_mata';
 import { ancorasDoAsset, contagemVazia, fenologiaDe, indiceDaEspecie, novosBuffersFruto, PASSO_FRUTO, preencherFrutos } from '../src/sim/frutos';
 import { ESPECIES as ESPECIES_NATUREZA } from '../src/sim/natureza';
 
@@ -162,5 +164,68 @@ describe('T2b — tília e bétula no lugar da figueira e da emergente', () => {
       expect(inverno.flor + inverno.verde + inverno.maduro).toBe(0);
     }
     expect(floresVerao).toBeGreaterThan(1000);
+  });
+});
+
+describe('T2b — mais pendor no tronco (operador: "pode aumentar um pouco a inclinação")', () => {
+  const grau = 180 / Math.PI;
+  /** Ângulo do eixo do tronco curvado, medido nos pontos (não na fórmula), no pior trecho. */
+  function anguloMedido(c: CurvaArvore): number {
+    let max = 0, antes = curvarPonto([0, 0, 0], c);
+    for (let y = 0.05; y <= c.comprimento + 1e-9; y += 0.05) {
+      const p = curvarPonto([0, y, 0], c);
+      max = Math.max(max, Math.atan2(Math.hypot(p[0] - antes[0], p[2] - antes[2]), p[1] - antes[1]));
+      antes = p;
+    }
+    return max * grau;
+  }
+
+  it('o ângulo medido vai de ~4° a ~12° (era ~3–8°), e volta à vertical no encaixe sem quebra', () => {
+    expect(CURVA_FATOR).toBe(0.5);
+    for (const L of [3.6, 5.8]) {
+      const leve = anguloMedido({ dx: 1, dz: 0, angulo: INCLINA_MIN * CURVA_FATOR, comprimento: L });
+      const forte = anguloMedido({ dx: 1, dz: 0, angulo: INCLINA_MAX * CURVA_FATOR, comprimento: L });
+      expect(leve).toBeGreaterThan(3.8);
+      expect(leve).toBeLessThan(4.3);
+      expect(forte).toBeGreaterThan(11.5);
+      expect(forte).toBeLessThan(12.3);
+      // Sem quebra: de um passo de 5 cm para o outro o ângulo muda menos de 0,6°.
+      const c = { dx: 1, dz: 0, angulo: INCLINA_MAX * CURVA_FATOR, comprimento: L };
+      let a0 = curvarPonto([0, 0, 0], c), a1 = curvarPonto([0, 0.05, 0], c), ang = Math.atan2(a1[0] - a0[0], a1[1] - a0[1]);
+      for (let y = 0.1; y <= L + 1; y += 0.05) {
+        const p = curvarPonto([0, y, 0], c), novo = Math.atan2(p[0] - a1[0], p[1] - a1[1]);
+        expect(Math.abs(novo - ang) * grau).toBeLessThan(0.6);
+        ang = novo; a1 = p;
+      }
+      expect(Math.abs(ang)).toBeLessThan(1e-6); // de pé acima do encaixe
+    }
+  });
+
+  it('no pendor máximo, a raiz do lado da terra não sai do chão (sobe menos que o pé enterrado, L10)', () => {
+    const nomes = Object.keys(MESHES).filter((n) => /^Troncos_(?!caidos)[A-Za-z]+_\d+$/.test(n));
+    expect(nomes.length).toBeGreaterThan(10);
+    for (const nome of nomes) {
+      const v = MESHES[nome].v, pe = peDaMalha(v), enterra = Math.max(PE_SEM_RAIZ, pe.altura) * ENTERRA_PE;
+      for (const [dx, dz] of [[1, 0], [0, 1], [-0.6, 0.8]]) {
+        const c = { dx, dz, angulo: INCLINA_MAX * CURVA_FATOR, comprimento: 3 };
+        let sobe = 0;
+        for (let i = 0; i < v.length; i += 3) {
+          if (v[i + 1] > 0.05) continue; // a ponta da raiz, no chão da malha
+          sobe = Math.max(sobe, curvarPonto([v[i], v[i + 1], v[i + 2]], c)[1] - v[i + 1]);
+        }
+        expect(sobe, nome).toBeLessThan(enterra);
+      }
+    }
+  });
+
+  it.each(JANELAS)('no plano a curva usa o fator novo e cabe na faixa: semente %i, janela %i,%i', (s, x, z) => {
+    let curvas = 0;
+    for (const i of plano(s, x, z).itens) {
+      if (i.tipo !== 'tronco' || !i.curva) continue;
+      curvas++;
+      expect(i.curva[2]).toBeGreaterThanOrEqual(INCLINA_MIN * CURVA_FATOR - 1e-9);
+      expect(i.curva[2]).toBeLessThanOrEqual(INCLINA_MAX * CURVA_FATOR + 1e-9);
+    }
+    expect(curvas).toBeGreaterThan(0);
   });
 });

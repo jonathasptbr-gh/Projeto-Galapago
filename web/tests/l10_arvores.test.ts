@@ -12,10 +12,10 @@ const f1 = JSON.parse(readFileSync('public/data/flora_f1.json', 'utf8')) as Flor
 const MALHAS = engrossarTroncosF1({ ...base.meshes, ...f1.meshes });
 
 describe('L10 — árvores', () => {
-  it('B19: a árvore da beira só pende de leve (~3–8°), sem ficar reta', () => {
+  it('B19/T2b: a árvore da beira pende (~4–12°), sem ficar reta nem "caindo"', () => {
     const grau = 180 / Math.PI;
-    expect(INCLINA_MIN * CURVA_FATOR * grau).toBeGreaterThan(2);
-    expect(INCLINA_MAX * CURVA_FATOR * grau).toBeLessThan(9);
+    expect(INCLINA_MIN * CURVA_FATOR * grau).toBeGreaterThan(3.5);
+    expect(INCLINA_MAX * CURVA_FATOR * grau).toBeLessThan(13);
   });
 
   it('B20: o pé aberto das árvores grandes é medido na malha e desce metade dele no chão', () => {

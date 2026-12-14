@@ -26,11 +26,12 @@
 /** Fração do ângulo máximo que a base já tem (inclinação do pé). */
 export const CURVA_BASE = 0.3;
 /**
- * O ângulo máximo é a inclinação da R6 vezes isto: 8–24° viram ~3–8°. B19 (L10,
+ * O ângulo máximo é a inclinação da R6 vezes isto: 8–24° viram ~4–12°. B19 (L10,
  * print do operador): com 1,6 (~13–38°) a árvore lia "caindo"; a da beira só
- * pende de leve, o bastante para não ficar absolutamente reta.
+ * pende, o bastante para não ficar reta. T2b (operador, 2026-12-14): com a
+ * copa de pé, 0,35 (~3–8°) ficou pouco — sobe para 0,5.
  */
-export const CURVA_FATOR = 0.35;
+export const CURVA_FATOR = 0.5;
 /** T2b: em que fração do encaixe o tronco chega ao ângulo máximo e começa a se endireitar. */
 export const CURVA_SOBE = 0.55;
 
