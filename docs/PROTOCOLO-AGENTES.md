@@ -139,6 +139,12 @@ documentação. Limites:
   ficam na fila (recolhidos e arquivados, mas não apresentados) até o
   operador responder ou dar o atual por resolvido. Só entra junto o que
   contribui para o relatório atual.
+  **Uma sessão = um lote** (operador, 2026-12-14): cada sessão de trabalho
+  leva um lote só — um objetivo curto e testável —, publica, relata e
+  para; o próximo lote do mesmo sistema só abre depois que o operador
+  testa no aparelho. No máximo **2 sessões em paralelo**, em sistemas
+  diferentes. Sessões com vários lotes demoravam, misturavam assuntos e
+  escondiam qual etapa causou um problema.
   **Modelo híbrido** (operador, 2026-12-13): item que escreve código,
   roda o gate e publica vai em **sessão própria** (máquina, CPU e clone
   isolados; sobrevive à gerência; o operador pode abrir e intervir). Tarefa
