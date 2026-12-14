@@ -6,7 +6,9 @@
 // regex do `replace`) e não confere unicidade. Aqui:
 //   - o texto antigo tem que existir;
 //   - tem que aparecer UMA vez (ou pedir "all": true);
-//   - nada é gravado se a conferência falhar.
+//   - nada é gravado se a conferência de QUALQUER edição do lote falhar;
+//   - o lote se encadeia em memória: a edição seguinte vê a anterior, também
+//     no --check.
 //
 // Uso:
 //   tools/patch.mjs <arquivo> <antigo> <novo>          (curto, mesma linha)
@@ -51,10 +53,20 @@ if (resto.length === 1 && resto[0] === '-') {
 
 if (!edits.length) morrer('nenhuma edição recebida');
 
-const conta = (texto, agulha) => texto.split(agulha).length - 1;
+// Conta ocorrências SOBREPOSTAS também (B22): "}\n}" em "}\n}\n}" são duas,
+// e a troca seria ambígua.
+const conta = (texto, agulha) => {
+  let n = 0;
+  for (let i = texto.indexOf(agulha); i !== -1; i = texto.indexOf(agulha, i + 1)) n++;
+  return n;
+};
 const linhaEm = (texto, indice) => texto.slice(0, indice).split('\n').length;
 
-let mudou = 0;
+// Lote atômico (B4): as edições se aplicam em ordem sobre o texto EM MEMÓRIA
+// (a segunda vê o resultado da primeira, também no --check) e só no fim, se
+// todas passaram, os arquivos são gravados.
+const textos = new Map();
+const relatorio = [];
 for (const e of edits) {
   if (!e || typeof e.file !== 'string' || typeof e.old !== 'string' || typeof e.new !== 'string') {
     morrer('edição inválida: precisa de file, old e new (strings) — recebi ' + JSON.stringify(e).slice(0, 120));
@@ -64,8 +76,10 @@ for (const e of edits) {
 
   const alvo = path.resolve(RAIZ, e.file);
   if (!alvo.startsWith(RAIZ + path.sep)) morrer(`${e.file}: fora do repositório`);
-  let texto;
-  try { texto = fs.readFileSync(alvo, 'utf8'); } catch (err) { morrer(`${e.file}: não consegui ler (${err.code || err.message})`); }
+  let texto = textos.get(alvo);
+  if (texto === undefined) {
+    try { texto = fs.readFileSync(alvo, 'utf8'); } catch (err) { morrer(`${e.file}: não consegui ler (${err.code || err.message})`); }
+  }
 
   const n = conta(texto, e.old);
   if (n === 0) {
@@ -80,10 +94,14 @@ for (const e of edits) {
 
   const primeira = linhaEm(texto, texto.indexOf(e.old));
   const novoTexto = e.all === true ? texto.split(e.old).join(e.new) : texto.replace(e.old, () => e.new);
-  if (!conferir) fs.writeFileSync(alvo, novoTexto);
+  textos.set(alvo, novoTexto);
+  const trocas = e.all === true ? texto.split(e.old).length - 1 : 1;
   const mais = e.new.split('\n').length - 1;
   const menos = e.old.split('\n').length - 1;
-  console.log(`${conferir ? 'simulado' : 'ok'} ${e.file}:${primeira}${e.all === true ? ` (${n}×)` : ''} +${mais} −${menos}`);
-  mudou++;
+  relatorio.push(`${conferir ? 'simulado' : 'ok'} ${e.file}:${primeira}${e.all === true ? ` (${trocas}×)` : ''} +${mais} −${menos}`);
 }
-console.log(`${mudou} edição(ões) ${conferir ? 'simulada(s)' : 'aplicada(s)'}`);
+if (!conferir) {
+  for (const [alvo, texto] of textos) fs.writeFileSync(alvo, texto);
+}
+for (const linha of relatorio) console.log(linha);
+console.log(`${relatorio.length} edição(ões) ${conferir ? 'simulada(s)' : 'aplicada(s)'}`);

@@ -184,7 +184,7 @@ export const ARQUETIPOS_FRIOS = Object.freeze({ abeto, pinheiro });
 export function gerarArvoreFria(spec, seed) {
   if (!Number.isSafeInteger(seed)) throw new Error('semente inválida');
   const gerar = ARQUETIPOS_FRIOS[spec?.arquetipo];
-  if (!gerar || !Array.isArray(spec.altura) || !(spec.copa > 0) || !Number.isInteger(spec.ramos) || !/^#[0-9a-fA-F]{6}$/.test(spec.cor_folha)) {
+  if (!gerar || !Array.isArray(spec.altura) || !(spec.copa > 0) || !Number.isInteger(spec.ramos) || spec.ramos < 2 || !/^#[0-9a-fA-F]{6}$/.test(spec.cor_folha)) {
     throw new Error(`forma de árvore fria inválida: ${spec?.arquetipo}`);
   }
   return gerar(spec, seed);

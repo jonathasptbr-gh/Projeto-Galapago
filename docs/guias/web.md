@@ -229,7 +229,8 @@ versão publicada abre já nessa vez. O push em `main` dispara
 [o workflow](../../.github/workflows/web.yml): `tools/testes.sh`, Playwright,
 carimbo de SHA em `version.json` e GitHub Pages. Conferir
 `tools/estado.sh --ci`: **publicado** significa que o site serve aquele SHA,
-não apenas CI verde. Falha: `node tools/ci-log.mjs <run_id>`.
+não apenas CI verde. Consulta que falha sai como "desconhecido", também no
+`--resumo`, e o script termina com código 1. Falha: `node tools/ci-log.mjs <run_id>`.
 
 [`tools/flora/`](../../tools/flora/) gera os assets de vegetação; consulte o
 [guia da flora](flora.md). As decisões de design pendentes não estão nestes

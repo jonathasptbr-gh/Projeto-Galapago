@@ -125,3 +125,14 @@ test('Git, CLI e gate: não ignorados entram; o pnpm só roda com documentação
   assert.equal(suite.status, 1);
   assert.deepEqual(chamadas(), ['test', 'build'], 'o pnpm não pode rodar com a documentação reprovada');
 });
+
+// RV-B B23: formas de link que o guardião deixava passar.
+rejeita('texto do link quebrado em duas linhas reprova (B23)', 'LINK', a => a.set('README.md', 'Veja [a\nb](nao.md).\n'));
+rejeita('âncora com texto quebrado reprova (B23)', 'ANCORA', a => a.set('README.md', 'Veja [o\nconceito](docs/CONCEITO.md#sumiu).\n'));
+rejeita('colchete aninhado no texto reprova (B23)', 'LINK', a => a.set('README.md', '[o [x] aqui](nao.md)\n'));
+rejeita('definição de referência quebrada reprova (B23)', 'LINK', a => a.set('README.md', 'Veja [x][r].\n\n[r]: nao.md\n'));
+rejeita('referência sem definição reprova (B23)', 'LINK', a => a.set('README.md', 'Veja [x][sumida].\n'));
+rejeita('<a href> local quebrado reprova (B23)', 'LINK', a => a.set('README.md', '<a href="nao.md">x</a>\n'));
+aceita('referência, quebra de linha e href válidos passam (B23)', a => a.set('README.md',
+  'Veja [o\nconceito](docs/CONCEITO.md#conceito), [x][r], [R][] e <a href="docs/ROADMAP.md">r</a>.\n\n[r]: docs/ROADMAP.md\n[R]: <docs/CONCEITO.md>\n'));
+aceita('parágrafo não vira texto de link (B23)', a => a.set('README.md', 'um [solto\n\nfim](x) e nada mais\n'));

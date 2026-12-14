@@ -26,11 +26,38 @@ function semCodigo(texto) {
   return semBlocos(texto).replace(/(`+)(.*?)\1(?!`)/g, m => ' '.repeat(m.length));
 }
 
+// Texto de link: pode quebrar linha (a prosa é quebrada em ~78 colunas), mas
+// não atravessa parágrafo, e aceita um nível de colchete aninhado (RV-B B23).
+const TEXTO_LINK = String.raw`\[(?:[^\[\]\n]|\n(?![ \t]*\n)|\[[^\[\]\n]*\])*\]`;
+const INLINE = new RegExp(String.raw`!?${TEXTO_LINK}\((?:<([^>\n]+)>|((?:[^()\s]|\([^()\n]*\))+))(?:\s+"[^"\n]*")?\)`, 'g');
+const DEFINICAO = /^ {0,3}\[([^\]\n]+)\]:[ \t]*(?:<([^>\n]+)>|(\S+))/gm;
+const REFERENCIA = new RegExp(String.raw`!?${TEXTO_LINK}\[([^\[\]\n]*)\]`, 'g');
+const HREF = /<a\s[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+
+const rotulo = r => r.trim().replace(/\s+/g, ' ').toLowerCase();
+
 function links(texto) {
   // Inline; <destino> permite espaços e parênteses arbitrariamente aninhados.
+  // Também as definições de referência (`[r]: alvo`) e o `<a href>`.
   const limpo = semCodigo(texto);
-  return [...limpo.matchAll(/!?\[[^\]\n]*\]\((?:<([^>\n]+)>|((?:[^()\s]|\([^()\n]*\))+))(?:\s+"[^"\n]*")?\)/g)]
-    .map(m => ({ destino: m[1] ?? m[2], linha: limpo.slice(0, m.index).split('\n').length }));
+  const linhaDe = i => limpo.slice(0, i).split('\n').length;
+  return [
+    ...[...limpo.matchAll(INLINE)].map(m => ({ destino: m[1] ?? m[2], linha: linhaDe(m.index) })),
+    ...[...limpo.matchAll(DEFINICAO)].map(m => ({ destino: m[2] ?? m[3], linha: linhaDe(m.index) })),
+    ...[...limpo.matchAll(HREF)].map(m => ({ destino: m[1] ?? m[2], linha: linhaDe(m.index) })),
+  ];
+}
+
+/** Links de referência (`[x][r]`, `[r][]`) cujo rótulo não tem definição. */
+function referenciasSoltas(texto) {
+  const limpo = semCodigo(texto);
+  const definidos = new Set([...limpo.matchAll(DEFINICAO)].map(m => rotulo(m[1])));
+  const soltas = [];
+  for (const m of limpo.matchAll(REFERENCIA)) {
+    const r = rotulo(m[1] || m[0].replace(/^!?\[([\s\S]*)\]\[\]$/, '$1'));
+    if (!definidos.has(r)) soltas.push({ rotulo: r, linha: limpo.slice(0, m.index).split('\n').length });
+  }
+  return soltas;
 }
 
 function ancora(titulo) {
@@ -59,6 +86,9 @@ export function verificar(arquivos, caminhos) {
 
   for (const [arquivo, texto] of arquivos) {
     if (!arquivo.endsWith('.md')) continue;
+    for (const { rotulo: r, linha } of referenciasSoltas(texto)) {
+      erro('LINK', arquivo, linha, `referência sem definição: [${r}]`);
+    }
     for (const { destino, linha } of links(texto)) {
       if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(destino)) continue;
       let alvo, fragmento;

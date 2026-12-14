@@ -40,14 +40,15 @@
 | mudança | comando |
 |---|---|
 | só documentação | `tools/docs.sh` |
-| edição de texto/documento | `tools/patch.sh --check <arquivo> <antigo> <novo>` antes de gravar |
+| edição de texto/documento | `tools/patch.sh --check <arquivo> <antigo> <novo>` antes de gravar; o lote (`-`) é atômico e se encadeia em memória, também no `--check` |
 | saúde do método (marco, ou a cada 7 dias) | `tools/reavaliar.sh` |
 | iteração da simulação (em `web/`) | `pnpm exec vitest run tests/<arquivo>.test.ts` |
 | tipos (em `web/`) | `pnpm exec tsc --noEmit` |
 | fechamento de código | `tools/testes.sh` |
 | publicado? | `tools/estado.sh --ci`; log de falha: `node tools/ci-log.mjs <run_id>` |
 
-- O guardião ([docs.mjs](../tools/docs.mjs)) confere links locais, âncoras, o
+- O guardião ([docs.mjs](../tools/docs.mjs)) confere links locais (inline,
+  com texto quebrado em linhas, de referência e `<a href>`), âncoras, o
   mapa documental do contrato e o ponteiro do `CLAUDE.md`. Nada além disso.
   A igualdade entre `dados/` e `web/src/data/` é teste do jogo
   (`tests/dados_copias.test.ts`).
@@ -70,7 +71,9 @@
 ## Reavaliar
 
 `tools/reavaliar.sh` (janela padrão de 14 dias; `--dias N`, `--json`) lê só o
-git, não escreve nada e imprime um veredito com o motivo. Limites:
+git, não escreve nada e imprime um veredito com o motivo. Commit só de
+`tools/`, `web/public/` ou `arte/` conta como "outros", fora da parcela de
+documentação. Limites:
 
 | sinal | amarelo | vermelho |
 |---|---|---|

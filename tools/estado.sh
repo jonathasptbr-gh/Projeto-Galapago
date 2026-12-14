@@ -6,6 +6,9 @@
 #                SERVE (version.json) — publicado só se o site servir o HEAD
 #   --metricas   runs recentes concluídos: verdes/vermelhos e duração
 #   --resumo     abrevia para abrir sessão: ≤6 linhas, uma por assunto
+# Sai com 1 se alguma consulta (CI, deploy, site, métricas) falhou: o
+# "desconhecido" não passa por publicado. ESTADO_API/ESTADO_SITE trocam os
+# endereços (testes).
 # Não faz fetch nem escreve nada; para comparar com o remoto atualizado, rode
 # `git fetch origin` antes. Credencial só é lida (cofre, depois o arquivo
 # reserva) e nunca impressa.
@@ -18,7 +21,7 @@ for arg in "$@"; do
     --ci) CI=1 ;;
     --metricas) METRICAS=1 ;;
     --resumo) RESUMO=1 ;;
-    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "opção desconhecida: $arg (use --help)" >&2; exit 2 ;;
   esac
 done
@@ -54,7 +57,8 @@ if [ "$CI" -eq 1 ] || [ "$METRICAS" -eq 1 ]; then
   HEAD_SHA="$HEAD_SHA" CI="$CI" METRICAS="$METRICAS" RESUMO="$RESUMO" node --input-type=module - <<'EOF'
 import fs from 'fs';
 const REPO = 'jonathasptbr-gh/Projeto-Galapago';
-const SITE = 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
+const API = process.env.ESTADO_API || 'https://api.github.com';
+const SITE = process.env.ESTADO_SITE || 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
 const home = process.env.HOME;
 const head = process.env.HEAD_SHA || '';
 let T = '';
@@ -67,7 +71,7 @@ if (!T) T = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 const h = { 'User-Agent': 'estado', Accept: 'application/vnd.github+json' };
 if (T) h.Authorization = 'Bearer ' + T;
 const api = async (u) => {
-  const r = await fetch(`https://api.github.com/repos/${REPO}/${u}`, { headers: h });
+  const r = await fetch(`${API}/repos/${REPO}/${u}`, { headers: h });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`${r.status} ${j.message ?? ''}`.trim());
   return j;
@@ -77,7 +81,10 @@ const resumo = process.env.RESUMO === '1';
 const capturado = [];
 const logOriginal = console.log;
 if (resumo) console.log = (...a) => capturado.push(a.join(' '));
-const tenta = async (nome, f) => { try { await f(); } catch (e) { console.log(`${nome}: desconhecido (${e.message})`); } };
+// Consulta que falha imprime "desconhecido" e leva o código de saída a 1.
+const tenta = async (nome, f) => {
+  try { await f(); } catch (e) { console.log(`${nome}: desconhecido (${e.message})`); process.exitCode = 1; }
+};
 if (!T) console.log('credencial: ausente — consultas à API podem falhar por limite (sem autenticação)');
 
 if (process.env.CI === '1') {
@@ -94,7 +101,7 @@ if (process.env.CI === '1') {
     const st = (await api(`deployments/${d.id}/statuses?per_page=1`))[0];
     console.log(`último deploy do Pages: ${curto(d.sha)} em ${d.created_at} — ${st ? st.state : 'sem status'}`);
   });
-  await tenta('site', async () => {
+  await tenta('site serve', async () => {
     const r = await fetch(SITE + 'version.json?t=' + Date.now(), { cache: 'no-store', headers: { 'User-Agent': 'estado' } });
     if (r.status === 404) { console.log('site serve: sem version.json (deploy anterior ao carimbo da etapa 2) — revisão servida desconhecida'); return; }
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -122,10 +129,13 @@ if (process.env.METRICAS === '1') {
 }
 if (resumo) {
   console.log = logOriginal;
-  for (const l of capturado.filter((x) => /^(CI do HEAD|site serve|deploy do Pages|credencial)/.test(x))) logOriginal('  ' + l);
+  const assuntos = /^(CI do HEAD|site serve|deploy do Pages|credencial|runs concluídos|CI: |métricas)/;
+  for (const l of capturado.filter((x) => assuntos.test(x))) logOriginal('  ' + l);
 }
 EOF
+  SAIDA=$?
 fi
 if [ "$METRICAS" -eq 1 ] && [ -f "$HOME/.dsh-github/uso.mjs" ]; then
   echo "custo de sessão (kit da máquina): node ~/.dsh-github/uso.mjs --preco <novo> <cache> <saída>"
 fi
+exit "${SAIDA:-0}"

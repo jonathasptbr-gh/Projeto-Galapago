@@ -73,3 +73,45 @@ test('lote JSON no stdin aplica várias edições', () => {
     assert.equal(fs.readFileSync(path.join(raiz, rel), 'utf8'), 'A\nb\nC\n');
   } finally { fs.rmSync(path.join(raiz, rel), { force: true }); }
 });
+
+// RV-B B4: lote atômico — uma edição que falha não deixa as anteriores gravadas.
+test('lote com uma edição falha não grava nenhuma (B4)', () => {
+  const rel = `tools/.teste-patch-${process.pid}.md`;
+  fs.writeFileSync(path.join(raiz, rel), 'um dois\n');
+  try {
+    const lote = JSON.stringify([{ file: rel, old: 'um', new: 'UM' }, { file: rel, old: 'tres', new: '3' }]);
+    const r = rodar(raiz, ['-'], lote);
+    assert.equal(r.status, 2);
+    assert.equal(fs.readFileSync(path.join(raiz, rel), 'utf8'), 'um dois\n');
+  } finally { fs.rmSync(path.join(raiz, rel), { force: true }); }
+});
+
+// RV-B B4: o --check encadeia as edições como a execução real.
+test('--check encadeia o lote como a execução real (B4)', () => {
+  const rel = `tools/.teste-patch-${process.pid}.md`;
+  fs.writeFileSync(path.join(raiz, rel), 'aa\n');
+  try {
+    const encadeado = JSON.stringify([{ file: rel, old: 'aa', new: 'ab' }, { file: rel, old: 'ab', new: 'X' }]);
+    const sim = rodar(raiz, ['--check', '-'], encadeado);
+    assert.equal(sim.status, 0, sim.stderr);
+    assert.equal(fs.readFileSync(path.join(raiz, rel), 'utf8'), 'aa\n');
+    // o inverso: a segunda edição depende de um texto que a primeira apagou
+    const quebrado = JSON.stringify([{ file: rel, old: 'aa', new: 'X' }, { file: rel, old: 'aa', new: 'Y' }]);
+    assert.equal(rodar(raiz, ['--check', '-'], quebrado).status, 2);
+    const real = rodar(raiz, ['-'], encadeado);
+    assert.equal(real.status, 0, real.stderr);
+    assert.equal(fs.readFileSync(path.join(raiz, rel), 'utf8'), 'X\n');
+  } finally { fs.rmSync(path.join(raiz, rel), { force: true }); }
+});
+
+// RV-B B22: ocorrências sobrepostas contam como ambíguas.
+test('ocorrências sobrepostas são recusadas sem `all` (B22)', () => {
+  const rel = `tools/.teste-patch-${process.pid}.md`;
+  fs.writeFileSync(path.join(raiz, rel), 'x\n}\n}\n}');
+  try {
+    const r = rodar(raiz, [rel, '}\n}', 'Z']);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /aparece 2×/);
+    assert.equal(fs.readFileSync(path.join(raiz, rel), 'utf8'), 'x\n}\n}\n}');
+  } finally { fs.rmSync(path.join(raiz, rel), { force: true }); }
+});

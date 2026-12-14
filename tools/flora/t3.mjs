@@ -95,7 +95,8 @@ export function noAtlasFrio(fn) {
 export const CELULA = Object.freeze({
   ramo: (k, v) => k * ATLAS.variantesRamo + (v % ATLAS.variantesRamo),
   tufo: (k, v) => NE * ATLAS.variantesRamo + k * ATLAS.variantesTufo + (v % ATLAS.variantesTufo),
-  solido: NE * (ATLAS.variantesRamo + ATLAS.variantesTufo),
+  // getter (RV-B B25): lido na hora, segue o atlas ativo (`noAtlasFrio`).
+  get solido() { return NE * (ATLAS.variantesRamo + ATLAS.variantesTufo); },
   cortina: v => NE * (ATLAS.variantesRamo + ATLAS.variantesTufo) + 1 + (v % ATLAS.variantesCortina),
 });
 /**

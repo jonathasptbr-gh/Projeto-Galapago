@@ -19,6 +19,7 @@ const LIMITES = {
 import { execSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DOC, PRODUTO, contarCommits } from './reavaliar_contas.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -35,8 +36,6 @@ for (let i = 0; i < args.length; i++) {
 const git = (cmd) => execSync(`git -c safe.directory='*' ${cmd}`, { cwd: RAIZ, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const gitOk = (cmd) => { try { return git(cmd); } catch { return ''; } };
 
-const PRODUTO = /^(web\/src\/|web\/tests\/|web\/e2e\/|dados\/)/;
-const DOC = /^(docs\/|AGENTS\.md|README\.md|CLAUDE\.md|SECURITY\.md|LICENSE|\.github\/)/;
 const RETRABALHO = /\b(reverte|desfaz|refaz|conserta|corrige o que|de novo|retrabalho|revert)\b/i;
 
 const hojeIso = new Date().toISOString();
@@ -77,11 +76,8 @@ if (!ultimaEntrega) {
 const diasDesde = (data) => data ? Math.floor((Date.parse(hojeIso) - Date.parse(data + 'T12:00:00Z')) / 86400_000) : null;
 const diasEntrega = ultimaEntrega ? diasDesde(ultimaEntrega.data) : null;
 
-const total = commits.length;
-const soDocs = commits.filter((c) => c.docOnly).length;
-const produto = commits.filter((c) => c.produto && !c.docOnly).length;
-const misto = total - soDocs - produto;
-const docsShare = total ? (soDocs + misto / 2) / total : 0;
+// `outros` (só tools/, web/public/, arte/) fica fora da parcela de docs (B26).
+const { total, soDocs, produto, misto, outros, docsShare } = contarCommits(commits.map((c) => c.files));
 
 const toques = new Map();
 for (const c of commits) for (const f of c.files) toques.set(f, (toques.get(f) || 0) + 1);
@@ -117,7 +113,7 @@ const veredito = {
 // estar cortada e os números, distorcidos. Só avisa; o script não escreve nada.
 const raso = gitOk('rev-parse --is-shallow-repository') === 'true';
 
-const dados = { janelaDias: dias, raso, commits: { total, produto, misto, soDocs }, docsShare, diasEntrega, ultimaEntrega, quentes, quenteShare, retrabalho, sujos, novos, nivel, sinais, veredito };
+const dados = { janelaDias: dias, raso, commits: { total, produto, misto, soDocs, outros }, docsShare, diasEntrega, ultimaEntrega, quentes, quenteShare, retrabalho, sujos, novos, nivel, sinais, veredito };
 if (json) { console.log(JSON.stringify(dados, null, 2)); process.exit(0); }
 
 console.log(`== Reavaliação — ${dias} dias · ${gitOk('branch --show-current') || '?'}`);
@@ -125,7 +121,7 @@ if (raso) console.log('aviso: clone RASO — histórico cortado, veredito pode e
 console.log(ultimaEntrega
   ? `entrega de produto: há ${diasEntrega} dia(s) — ${ultimaEntrega.data} ${ultimaEntrega.assunto.slice(0, 52)}${ultimaEntrega.foraDaJanela ? ' (fora da janela)' : ''}`
   : 'entrega de produto: nenhuma no histórico');
-console.log(`commits: ${total} · produto ${produto} · misto ${misto} · só-docs ${soDocs} · docs ${Math.round(docsShare * 100)}%`);
+console.log(`commits: ${total} · produto ${produto} · misto ${misto} · só-docs ${soDocs} · outros ${outros} · docs ${Math.round(docsShare * 100)}%`);
 if (quentes.length) console.log('quentes: ' + quentes.map(([f, n]) => `${f} ${n}×`).join(' · '));
 console.log(`retrabalho declarado: ${retrabalho} · árvore: ${sujos} modificado(s) · ${novos} novo(s)`);
 console.log(`VEREDITO: ${nivel} — ${veredito}`);

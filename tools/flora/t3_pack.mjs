@@ -24,6 +24,7 @@ export function copasT3(registro, { frias = false } = {}) {
   for (const nome of Object.keys(todas).filter(n => n.startsWith('Folhas_')).sort((a, b) => a.localeCompare(b, 'en'))) {
     const especie = especieDaCopa(nome);
     if (especie) copas[nome] = copaT3(todas[nome], especie);
+    else console.warn(`t3: ${nome} fica fora do pacote (espécie fora do atlas ${frias ? 'frio' : 'do jogo'})`);
   }
   return copas;
 }
