@@ -15,8 +15,8 @@ import { GLSL_CURVA } from './sim/curva_arvore';
  *   que MULTIPLICA a cor depois da paleta da estação e da neve — o desenho da
  *   folha não some no outono. O alfa cresce com o mip (`t3Lod`) para a folha
  *   não afinar de longe. No billboard a normal é a de uma esfera por pixel.
- * - Sombra: material de profundidade próprio, com a curva, o mesmo recorte,
- *   a abertura e a queda.
+ * - Sombra: a copa não entra no mapa; uma forma opaca simples entra no lugar
+ *   (`formaSombraT3`, D-L3).
  */
 
 /** Ganho do brilho gravado no atlas (= `ATLAS.ganho` de `tools/flora/t3.mjs`). */
@@ -88,33 +88,6 @@ export function aplicarCopaT3(mat: THREE.MeshLambertMaterial, u: UniformesT3): v
   mat.customProgramCacheKey = () => `${chaveAnterior}|copa-t3`;
 }
 
-/**
- * Sombra da copa T3: curva da beira (como `sombraArvore`), queda gradual,
- * abertura do billboard (voltado para o sol) e o recorte do atlas.
- */
-export function criarSombraT3(u: UniformesT3, quedaT3: { value: number }): THREE.MeshDepthMaterial {
-  const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  mat.name = 'sombra-copa-t3';
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uAtlasT3 = u.uAtlasT3;
-    shader.uniforms.uQuedaT3 = quedaT3;
-    shader.vertexShader = GLSL_CURVA + VERTICE_DECL + 'uniform float uQuedaT3;\n' + shader.vertexShader
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-      transformed = curvarPonto(transformed, aCurva);
-      float t3Escala = 1.0;
-      #ifdef USE_INSTANCING
-        float t3H = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
-        if (mix(aT3.w, t3H, 0.25) < uQuedaT3) { transformed = vec3(0.0); t3Escala = 0.0; }
-      #endif`)
-      .replace('#include <project_vertex>', ABRE.replace('T3_ESCALA', 't3Escala'));
-    shader.fragmentShader = 'uniform sampler2D uAtlasT3;\nvarying vec2 vUvT3;\nvarying vec3 vBillT3;\n' + shader.fragmentShader
-      .replace('void main() {', `void main() {
-      ${RECORTE}`);
-  };
-  mat.customProgramCacheKey = () => 'sombra-copa-t3';
-  return mat;
-}
-
 /** O atlas (dados, não cor: sem conversão de espaço de cor; v para baixo). */
 export function carregarAtlasT3(url: string, u?: UniformesT3): Promise<THREE.Texture | null> {
   return new THREE.TextureLoader().loadAsync(url).then((tex) => {
@@ -177,4 +150,124 @@ export function maiorBillboard(m: MalhaT3): number {
   let max = 0;
   for (let i = 2; i < m.b.length; i += 4) max = Math.max(max, m.b[i]);
   return max;
+}
+
+/**
+ * D-L3 (operador, 2026-12-14: "sombra de copa mais simples em todas as
+ * qualidades"): a copa T3 não desenha a si mesma no mapa de sombra — os
+ * cartões recortados pelo atlas custavam ~170 mil triângulos e ~90% do passe.
+ * No lugar, um sólido OPACO de ~100 triângulos por malha, que só a câmera da
+ * sombra enxerga (`CAMADA_SOMBRA`): uma esfera em gomos cujo raio, em cada
+ * direção, é o alcance da folhagem nessa direção (o contorno da copa, sem a
+ * renda das folhas). Sem `discard` no passe de sombra.
+ */
+export const CAMADA_SOMBRA = 1;
+
+/** Gomos e anéis da esfera da forma (10 × 7: 120 triângulos). */
+const GOMOS = 10;
+const ANEIS = 7;
+/** Meio ângulo do cone em que cada direção procura a folhagem (cos 38°). */
+const COS_CONE = Math.cos((38 * Math.PI) / 180);
+/**
+ * O raio fica nesta fração do alcance: a renda da folhagem deixa passar luz
+ * na beira, e a forma cheia no alcance total escurece uma copa maior que a
+ * vista.
+ */
+const ENCOLHE = 0.86;
+
+export interface FormaSombraT3 {
+  /** Vértices (x, y, z) da forma, no espaço local da malha. */
+  posicoes: Float32Array;
+  /** O centro da copa, repetido por vértice (a queda encolhe para ele). */
+  centros: Float32Array;
+  indices: Uint16Array;
+}
+
+/** A forma opaca da sombra de uma copa T3 (pura: só a malha entra). */
+export function formaSombraT3(m: MalhaT3): FormaSombraT3 {
+  const nv = m.c.length;
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < nv; i++) {
+    const x = m.v[i * 3], y = m.v[i * 3 + 1], z = m.v[i * 3 + 2];
+    if (x < x0) x0 = x; if (x > x1) x1 = x;
+    if (y < y0) y0 = y; if (y > y1) y1 = y;
+    if (z < z0) z0 = z; if (z > z1) z1 = z;
+  }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
+  // Direção (unitária) e alcance de cada vértice; o billboard abre meio lado além do centro.
+  const dirs = new Float32Array(nv * 3);
+  const alc = new Float32Array(nv);
+  let medio = 0;
+  for (let i = 0; i < nv; i++) {
+    const dx = m.v[i * 3] - cx, dy = m.v[i * 3 + 1] - cy, dz = m.v[i * 3 + 2] - cz;
+    const r = Math.hypot(dx, dy, dz) || 1e-6;
+    dirs[i * 3] = dx / r; dirs[i * 3 + 1] = dy / r; dirs[i * 3 + 2] = dz / r;
+    alc[i] = r + Math.max(0, m.b[i * 4 + 2]) * 0.5;
+    medio += alc[i] / nv;
+  }
+  const nVert = 2 + (ANEIS - 1) * GOMOS;
+  const posicoes = new Float32Array(nVert * 3);
+  const raios = new Float32Array(nVert);
+  const ponto = (k: number, ux: number, uy: number, uz: number): void => {
+    let r = 0;
+    for (let i = 0; i < nv; i++) {
+      if (dirs[i * 3] * ux + dirs[i * 3 + 1] * uy + dirs[i * 3 + 2] * uz >= COS_CONE && alc[i] > r) r = alc[i];
+    }
+    raios[k] = r > 0 ? r : medio;
+    posicoes[k * 3] = ux; posicoes[k * 3 + 1] = uy; posicoes[k * 3 + 2] = uz;
+  };
+  ponto(0, 0, 1, 0);
+  for (let a = 1; a < ANEIS; a++) {
+    const th = (a / ANEIS) * Math.PI;
+    for (let g = 0; g < GOMOS; g++) {
+      const ph = (g / GOMOS) * Math.PI * 2;
+      ponto(1 + (a - 1) * GOMOS + g, Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph));
+    }
+  }
+  ponto(nVert - 1, 0, -1, 0);
+  const centros = new Float32Array(nVert * 3);
+  for (let k = 0; k < nVert; k++) {
+    const r = raios[k] * ENCOLHE;
+    posicoes[k * 3] = cx + posicoes[k * 3] * r;
+    posicoes[k * 3 + 1] = cy + posicoes[k * 3 + 1] * r;
+    posicoes[k * 3 + 2] = cz + posicoes[k * 3 + 2] * r;
+    centros[k * 3] = cx; centros[k * 3 + 1] = cy; centros[k * 3 + 2] = cz;
+  }
+  // Faces voltadas para fora (anti-horário visto de fora).
+  const idx: number[] = [];
+  const anel = (a: number, g: number): number => 1 + (a - 1) * GOMOS + (g % GOMOS);
+  for (let g = 0; g < GOMOS; g++) idx.push(0, anel(1, g + 1), anel(1, g));
+  for (let a = 1; a < ANEIS - 1; a++) {
+    for (let g = 0; g < GOMOS; g++) {
+      idx.push(anel(a, g), anel(a, g + 1), anel(a + 1, g));
+      idx.push(anel(a, g + 1), anel(a + 1, g + 1), anel(a + 1, g));
+    }
+  }
+  for (let g = 0; g < GOMOS; g++) idx.push(nVert - 1, anel(ANEIS - 1, g), anel(ANEIS - 1, g + 1));
+  return { posicoes, centros, indices: Uint16Array.from(idx) };
+}
+
+/**
+ * O material de profundidade da forma: a curva da beira (`aCurva`) e a queda
+ * gradual da T3. A copa perde cartões quando `mix(aT3.w, hash, 0.25)` fica
+ * abaixo de `uQuedaT3`; com `aT3.w` uniforme, a fração que resta na árvore é
+ * `1 − clamp((q − 0,25·hash) / 0,75)`, e a forma encolhe para o centro na
+ * raiz dela (a área da sombra acompanha a folhagem que resta).
+ */
+export function criarSombraFormaT3(quedaT3: { value: number }): THREE.MeshDepthMaterial {
+  const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  mat.name = 'sombra-forma-t3';
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uQuedaT3 = quedaT3;
+    shader.vertexShader = GLSL_CURVA + 'attribute vec3 aCentro;\nuniform float uQuedaT3;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        float t3H = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
+        float t3Resta = 1.0 - clamp((uQuedaT3 - 0.25 * t3H) / 0.75, 0.0, 1.0);
+        transformed = t3Resta < 0.02 ? vec3(0.0) : aCentro + (transformed - aCentro) * sqrt(max(t3Resta, 0.0));
+      #endif
+      transformed = curvarPonto(transformed, aCurva);`);
+  };
+  mat.customProgramCacheKey = () => 'sombra-forma-t3';
+  return mat;
 }

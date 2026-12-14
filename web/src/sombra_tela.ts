@@ -65,6 +65,34 @@ export function sombraPodeAparecer(
   return true;
 }
 
+/**
+ * D-L3 (operador, 2026-12-14): o mapa é redesenhado a cada `CADENCIA`
+ * quadros; no outro, a luz usa o mapa e a matriz do anterior (os dois são do
+ * mesmo instante, então a sombra fica no lugar, só um quadro atrasada no que
+ * anda). Redesenha já quando o mapa não existe (troca de qualidade), quando o
+ * foco da sombra salta (troca de origem da janela, teleporte) ou quando a
+ * direção da luz muda de vez (sol ↔ lua).
+ */
+const CADENCIA = 2;
+/** Salto do foco (u) que pede redesenho no mesmo quadro. */
+const SALTO = 2;
+const _ultAlvo = new THREE.Vector3(Infinity, 0, 0);
+const _ultDir = new THREE.Vector3();
+const _p = new THREE.Vector3();
+const _d = new THREE.Vector3();
+let _quadro = 0;
+function precisaRedesenhar(sol: THREE.DirectionalLight): boolean {
+  _quadro++;
+  _p.setFromMatrixPosition(sol.target.matrixWorld);
+  _d.setFromMatrixPosition(sol.matrixWorld).sub(_p).normalize();
+  const forcar = sol.shadow.map === null
+    || _p.distanceToSquared(_ultAlvo) > SALTO * SALTO || _d.dot(_ultDir) < 0.999;
+  if (!forcar && _quadro % CADENCIA !== 0) return false;
+  _ultAlvo.copy(_p);
+  _ultDir.copy(_d);
+  return true;
+}
+
 interface Corte {
   /** Objetos desligados neste quadro (castShadow volta a `true` depois). */
   readonly desligados: THREE.Object3D[];
@@ -113,6 +141,16 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer): void {
   const corte: Corte = { desligados: [] };
   mapa.render = (luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera): void => {
     const sol = luzes.length === 1 ? (luzes[0] as THREE.DirectionalLight) : null;
+    if (sol?.isDirectionalLight && sol.castShadow && mapa.enabled) {
+      // Só redesenha nos quadros da cadência; o mapa do quadro anterior vale.
+      const sombra = sol.shadow;
+      sombra.autoUpdate = false;
+      sombra.needsUpdate = precisaRedesenhar(sol);
+      if (!sombra.needsUpdate) {
+        original(luzes, cena, camera);
+        return;
+      }
+    }
     if (!corteLigado || !mapa.enabled || !sol || !sol.isDirectionalLight || !sol.castShadow || (!mapa.autoUpdate && !mapa.needsUpdate)) {
       original(luzes, cena, camera);
       return;

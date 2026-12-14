@@ -3,12 +3,13 @@ import { PERFIS, proximaQualidade, qualidadeInicial } from '../src/qualidade';
 
 describe('perfis de qualidade', () => {
   it('ALTA é o visual cheio; MÉDIA e BAIXA só cortam', () => {
-    expect(PERFIS.alta).toEqual({ dpr: 2, feixes: true, tiltShift: true, sombraMapa: 4096, fxaa: true, particulas: 'ligado', refracaoAgua: true, causticas: true, reflexoAgua: 'cheio', fluidezAgua: { aneisChuva: 2, obstaculos: 12, epicentros: 24, marolas: true }, respingosAgua: { max: 96, gotas: 6 }, folhagemT3: true });
+    expect(PERFIS.alta).toEqual({ dpr: 2, feixes: true, tiltShift: true, sombraMapa: 2048, fxaa: true, particulas: 'ligado', refracaoAgua: true, causticas: true, reflexoAgua: 'cheio', fluidezAgua: { aneisChuva: 2, obstaculos: 12, epicentros: 24, marolas: true }, respingosAgua: { max: 96, gotas: 6 }, folhagemT3: true });
     for (const nome of ['media', 'baixa'] as const) {
       const p = PERFIS[nome];
       expect(p.dpr).toBeLessThan(PERFIS.alta.dpr);
       expect(p.feixes || p.tiltShift).toBe(false);
-      expect(p.sombraMapa).toBeLessThan(PERFIS.alta.sombraMapa);
+      // D-L3 (operador, 2026-12-14): o mapa de sombra é 2048 em todas.
+      expect(p.sombraMapa).toBe(PERFIS.alta.sombraMapa);
       expect(p.refracaoAgua).toBe(false);
     }
     expect(PERFIS.baixa.dpr).toBeLessThan(PERFIS.media.dpr);

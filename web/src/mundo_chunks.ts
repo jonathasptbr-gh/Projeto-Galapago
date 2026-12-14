@@ -43,6 +43,7 @@ import {
   PALETA_AGUA_INTERIOR,
 } from './terreno_relevo_view';
 import { criarChao, type Chao } from './chao_view';
+import { CAMADA_SOMBRA } from './copa_t3_view';
 import { configurarEstiloAgua, copiarFundoAgua, ligarSplatAgua, materialAguaRasa } from './agua_relevo_view';
 import { lerVolume } from './sim/relevo';
 import {
@@ -1011,7 +1012,10 @@ export async function construirCenaJanela(
 
   const sun = new THREE.DirectionalLight(0xfff0cf, 2.2);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096);
+  // D-L3: 2048 em todas as qualidades; a câmera da sombra também vê a camada
+  // das formas que sombreiam no lugar da copa T3 (a cena não vê).
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.layers.enable(CAMADA_SOMBRA);
   sun.shadow.camera.left = -34;
   sun.shadow.camera.right = 34;
   sun.shadow.camera.top = 46;

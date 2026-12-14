@@ -26,7 +26,7 @@ de jogo em [`dados/`](../../dados/) têm cópias em
 | [`estilo_imagem.ts`](../../web/src/estilo_imagem.ts), [`sim/imagem.ts`](../../web/src/sim/imagem.ts) | opção **IMAGEM** das configurações ([abaixo](#opção-de-imagem)); a lógica pura (escolha, degraus da câmera do pixel, Automática) fica em `sim/` |
 | [`metrica_quadros.ts`](../../web/src/metrica_quadros.ts), [`metrica_streaming.ts`](../../web/src/metrica_streaming.ts) | medições do `?debug=1` |
 | [`calibracao_view.ts`](../../web/src/calibracao_view.ts) | painel `?calib=1` de clima e calendário ([clima](clima.md#painel-de-calibração-calib1-item-5)) |
-| [`sombra_tela.ts`](../../web/src/sombra_tela.ts) | mapa de sombra só com o que pode sombrear a tela |
+| [`sombra_tela.ts`](../../web/src/sombra_tela.ts) | mapa de sombra só com o que pode sombrear a tela, redesenhado a cada 2 quadros (D-L3; na hora quando o mapa some, o foco salta mais de 2 u ou a luz troca de direção) |
 
 Na simulação, além dos sistemas de cada guia: [`rng.ts`](../../web/src/sim/rng.ts)
 (sorteio determinístico), [`vec.ts`](../../web/src/sim/vec.ts) e

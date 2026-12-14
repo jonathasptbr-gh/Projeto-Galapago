@@ -603,9 +603,15 @@ Decisão do operador (2026-12-14), opção E do
   a folha não afinar de longe. O brilho do atlas **multiplica depois** da
   paleta da estação e da neve, então o desenho da folha não some no outono;
   `uTomT3` (1,2) acerta o tom na cena com névoa, tilt-shift e paleta. No
-  billboard a normal é a de uma esfera por pixel. A sombra tem material
-  próprio (`criarSombraT3`): curva, abertura voltada ao sol, recorte e
-  queda — sombra rendada.
+  billboard a normal é a de uma esfera por pixel. **Sombra (D-L3,
+  operador, 2026-12-14):** a copa T3 não entra no mapa de sombra; no lugar,
+  uma **forma opaca** de 120 triângulos por malha (`formaSombraT3`: esfera
+  em gomos com o raio, em cada direção, a 86% do alcance da folhagem),
+  filha da copa e na camada `CAMADA_SOMBRA`, que só a câmera da sombra vê.
+  O material dela (`criarSombraFormaT3`) segue a curva e encolhe com a
+  queda gradual (a área acompanha a fração de cartões que resta). A borda
+  da sombra fica lisa, sem a renda das folhas; o passe de sombra perdeu
+  ~160 mil triângulos e o `discard`.
 - **Desfolha gradual** (`desfolhaGradual` em
   [`sim/folhagem`](../../web/src/sim/folhagem.ts), pela fração do ano): a
   copa brota no começo da primavera (de toda caída a cheia entre 0 e 0,08

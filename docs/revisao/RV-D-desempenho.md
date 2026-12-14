@@ -289,3 +289,17 @@ aparelho mostrar.
   `medidor_trabalho`, `medidor_perf`) — dá para juntar num só depois da
   execução; o `pontoNoRio` aloca objeto por segmento (o mesmo padrão pode
   existir em outras buscas de `hidrografia.ts`).
+
+## Execução da onda 2 (sombra e GPU)
+
+Estado denso fixo para todos os lotes: semente 42, ALTA, primavera (dia 14,
+10 h), céu forçado `ensolarado`, lobo parado na mata em (131, 190), tela de
+412×915 CSS. Triângulos e chamadas são exatos (contados no
+`renderBufferDirect` do three, por passe); o tempo é do SwiftShader e só vale
+**relativo**, antes contra depois na mesma máquina. Capturas (antes à
+esquerda, depois à direita) em [`estudos/rv-gpu`](../estudos/rv-gpu/).
+
+| lote | chamadas | triângulos | passe de sombra | quadro (relativo) | captura |
+|---|---:|---:|---:|---:|---|
+| D-L3 antes | 353 (238 na sombra) | 845 mil (349 mil na sombra) | 646 ms, todo quadro | 1,00 | [d-l3](../estudos/rv-gpu/d-l3_antes_depois.jpg) |
+| D-L3 depois | 353 com sombra; 115 sem | 684 mil com sombra; 494 mil sem | 34 ms, a cada 2 quadros | 0,67 | |
