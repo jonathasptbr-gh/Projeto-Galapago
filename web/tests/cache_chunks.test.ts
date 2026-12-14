@@ -78,12 +78,19 @@ afterAll(async () => {
 });
 
 describe('cache de chunks da cena (etapa 2, 2026-12-03)', () => {
+  // L16: montar a cena do boot (~8 s) e trocar de janela num caso só passava
+  // de 10 s; a montagem e o que ela já prova ficam neste caso.
+  it('o boot guarda os 25 chunks da janela e não falta nenhum', async () => {
+    const [ox, oz] = origemDoSelo(SEMENTE);
+    const { cena } = await cenaDoBoot();
+    expect(cena.chunksGuardados).toBe(25);
+    expect(cena.chunksFaltando(ox, oz)).toEqual([]);
+  });
+
   it('a troca reaproveita os 20 chunks que continuam e monta só os 5 novos', async () => {
     const [ox, oz] = origemDoSelo(SEMENTE);
     const { cena } = await cenaDoBoot();
     {
-      expect(cena.chunksGuardados).toBe(25);
-      expect(cena.chunksFaltando(ox, oz)).toEqual([]);
       const faltando = cena.chunksFaltando(ox + 16, oz);
       expect(faltando).toHaveLength(5);
       expect(faltando.every(([cx]) => cx === ox / 16 + 5)).toBe(true);

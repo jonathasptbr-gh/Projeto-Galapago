@@ -97,18 +97,40 @@ describe('água A5c — margem dos rios contínua', () => {
     expect(maior).toBeLessThan(30);
   });
 
+  // L16: o caso passava de 10 s sozinho; cada semente mede num caso próprio
+  // (em memória) e a regra, que soma as duas, fica no caso final.
+  const SEMENTES_CONTORNO = [42, 7];
+  const viradasPorSemente = new Map<number, [number[], number[]]>();
+  function viradasDaSemente(semente: number): [number[], number[]] {
+    let r = viradasPorSemente.get(semente);
+    if (!r) {
+      r = [[], []];
+      for (const [ox, oz] of janelas(semente)) {
+        const [v, antes] = viradasDaMargem(semente, ox, oz);
+        r[0].push(...v);
+        r[1].push(...antes);
+      }
+      viradasPorSemente.set(semente, r);
+    }
+    return r;
+  }
+
+  it.each(SEMENTES_CONTORNO)('contorno da margem medido nas janelas dos rios (semente %i)', (semente) => {
+    const [v, antes] = viradasDaSemente(semente);
+    expect(v.length).toBeGreaterThan(0);
+    expect(antes.length).toBeGreaterThan(0);
+  });
+
   it('a linha d\'água não anda em escada: sem dentes nem quinas no contorno desenhado', () => {
     let vertices = 0, quinas = 0, quinasSem = 0, verticesSem = 0;
     const todas: number[] = [];
-    for (const semente of [42, 7]) {
-      for (const [ox, oz] of janelas(semente)) {
-        const [v, antes] = viradasDaMargem(semente, ox, oz);
-        vertices += v.length;
-        quinas += v.filter((a) => a > 60).length;
-        todas.push(...v);
-        verticesSem += antes.length;
-        quinasSem += antes.filter((a) => a > 60).length;
-      }
+    for (const semente of SEMENTES_CONTORNO) {
+      const [v, antes] = viradasDaSemente(semente);
+      vertices += v.length;
+      quinas += v.filter((a) => a > 60).length;
+      todas.push(...v);
+      verticesSem += antes.length;
+      quinasSem += antes.filter((a) => a > 60).length;
     }
     todas.sort((a, b) => a - b);
     expect(vertices).toBeGreaterThan(2000);

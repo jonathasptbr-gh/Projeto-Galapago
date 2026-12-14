@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "test:watch": "vitest",
+    "bench": "vitest run --config vitest.bench.config.ts",
     "test:e2e": "playwright test",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "serve": "python3 -m http.server 4173 --bind 0.0.0.0 --directory dist"

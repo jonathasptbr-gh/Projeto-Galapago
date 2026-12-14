@@ -339,9 +339,10 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
     scene.clear();
   });
 
-  it('editar refaz só os chunks alcançados; a janela seguinte mostra a mesma cratera', async () => {
-    const [ox, oz] = origemDoSelo(SEMENTE);
-    const { cena, edicoes, sujos, antesObjs, antes, refeitos, depois } = await cenaEditada();
+  // L16: montar e editar a cena (~9 s) e trocar de janela num caso só
+  // passava de 10 s; a troca é o caso seguinte, sobre a mesma cena.
+  it('editar refaz só os chunks alcançados', async () => {
+    const { cena, sujos, antesObjs, antes, refeitos, depois } = await cenaEditada();
     expect(refeitos).toBe(sujos.length);
     const agora = cena.conteudoAtual!.chunks;
     // Só os sujos são objetos novos; os outros 25 − n continuam os mesmos.
@@ -349,7 +350,11 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
     expect(trocados.map((c) => [c.cx, c.cz]).sort()).toEqual([...sujos].sort());
     expect(cena.grupoConteudo.getObjectByName('chunks')!.children).toHaveLength(25);
     expect(depois).not.toEqual(antes);
+  });
 
+  it('a janela seguinte mostra a mesma cratera da edição', async () => {
+    const [ox, oz] = origemDoSelo(SEMENTE);
+    const { cena, edicoes, sujos, depois } = await cenaEditada();
     // A janela 16 células a leste (campo novo, editado como o `main` faz):
     // os chunks sujos que continuam vêm do cache, já com a cratera.
     const prox = gerarJanela(ox + 16, oz, SEMENTE);

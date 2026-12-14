@@ -292,14 +292,12 @@ describe('vegetação e POIs por janela (F3)', () => {
     expect(perto.length).toBeGreaterThan(0);
   });
 
-  it('registra contagens e tempo da janela do selo', () => {
-    const mapa = JANELA_SELO;
-    const t0 = performance.now();
-    const vegetacao: VegetacaoMapa = gerarVegetacao(mapa);
-    const ms = performance.now() - t0;
+  it('registra contagens da janela do selo', () => {
+    // O tempo é medido sozinho em `bench/tempo.test.ts` (L16).
+    const vegetacao: VegetacaoMapa = VEGETACAO_SELO;
     console.log(
       `F3 vegetação: árvores ${vegetacao.arvores.length} · tufos ${vegetacao.tufos.length} · ` +
-        `POIs ${vegetacao.pois.length} · ${ms.toFixed(1)} ms`,
+        `POIs ${vegetacao.pois.length}`,
     );
     expect(vegetacao.arvores.length).toBeGreaterThan(0);
     expect(vegetacao.tufos.length).toBeGreaterThan(0);

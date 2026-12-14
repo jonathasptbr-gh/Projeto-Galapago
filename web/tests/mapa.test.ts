@@ -510,19 +510,4 @@ describe('Mundo com origem', () => {
   });
 });
 
-describe('tempo de geração (informativo)', () => {
-  it('mede gerarChunk e gerarJanela uma vez', () => {
-    const t0 = performance.now();
-    gerarChunk(7, -3);
-    const tempoChunk = performance.now() - t0;
-    const t1 = performance.now();
-    gerarJanela(0, 0);
-    const tempoJanela = performance.now() - t1;
-    console.log(
-      `[tempo] gerarChunk: ${tempoChunk.toFixed(2)} ms · ` +
-        `gerarJanela 5×5 (80×80): ${tempoJanela.toFixed(2)} ms`,
-    );
-    expect(tempoChunk).toBeGreaterThanOrEqual(0);
-    expect(tempoJanela).toBeGreaterThanOrEqual(0);
-  });
-});
+// O tempo de gerarChunk e gerarJanela é medido sozinho em `bench/tempo.test.ts` (L16).

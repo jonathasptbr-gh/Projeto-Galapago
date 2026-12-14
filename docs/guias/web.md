@@ -47,6 +47,7 @@ pnpm run test:e2e        # Playwright: requer build e Chromium
 # na raiz do clone:
 tools/docs.sh             # links e mapa documental
 tools/testes.sh           # docs + testes das ferramentas e do jogo + build
+tools/bench.sh            # tempo medido sozinho (fora do gate paralelo)
 ```
 
 O Playwright ([smoke](../../web/e2e/smoke.spec.mjs) e
@@ -83,6 +84,22 @@ sozinho é dividido**, não ganha limite maior. Os modos usados:
 Medir: `pnpm vitest run --reporter=json --outputFile=<arquivo>` e ordenar
 os `assertionResults` por `duration`. Nenhum teste tem limite próprio: o
 de 20 s vale para todos, e caso que não cabe nele se divide.
+
+**Tempo de parede não se afirma no gate** (L16): sob o suite paralelo o
+cronômetro mede a carga, não o código. O gate prova a correção; o limite de
+desempenho mora no **bench** — [`web/bench/`](../../web/bench/tempo.test.ts),
+com [config própria](../../web/vitest.bench.config.ts) (um worker, fora do
+`include` do gate), rodado por [`tools/bench.sh`](../../tools/bench.sh)
+(`pnpm bench` em `web/`) e num passo próprio do CI, depois do gate. Hoje ele
+exige `margemDoChunk` do chunk do lago do início abaixo de 400 ms, a frio
+(~320 ms sozinho), e registra os tempos de `gerarChunk`, `gerarJanela` e da
+vegetação do selo. Limite de tempo novo vai para lá, não para `tests/`.
+
+Casos que seguem perto de 10 s sozinhos por serem **uma chamada só**:
+montar a cena da janela (`construirCenaJanela`, ~9,5 s: `cache_chunks`,
+`edicao_relevo`) e preparar a janela inteira (`prepararJanela`, ~9,5 s:
+`prefetch_janela`). O preparo já fica num caso próprio; baixar mais pede
+deixar a montagem mais barata.
 
 Entre casos o Vitest só espera microtarefas; um arquivo de casos síncronos
 que somam mais de 60 s segura a resposta do RPC do worker e o gate cai com

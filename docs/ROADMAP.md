@@ -67,10 +67,8 @@ quando um bloco fecha — não rodada a rodada.
 
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
-| B29 | asserção de tempo dentro do gate: `terreno_relevo` exige `margemDoChunk < 400 ms` e falha sob carga (429–476 ms); medir desempenho fora do suite paralelo (bench próprio, com o mesmo limite) em vez de afrouxar ou apagar — relato do L9 | gate | L16 | aberto |
 
 **Lotes:** O L12 fechou: o operador conferiu o B25 no aparelho (2026-12-14).
-**L16** — tempo medido fora do gate; pequeno, quando a frente de testes abrir de novo.
 
 ---
 

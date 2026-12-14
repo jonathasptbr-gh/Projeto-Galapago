@@ -250,11 +250,9 @@ describe('água A1 — distância à margem nos chunks (semente 42, lago do iní
   const b = gerarChunkRelevo(9, -6, 42, 'jogo');
 
   it('a lâmina e o chão recebem a margem; o sinal segue a água fixa', () => {
-    const t0 = performance.now();
+    // O tempo (< 400 ms) é medido sozinho em `bench/tempo.test.ts` (L16).
     const m = margemDoChunk(a);
-    const ms = performance.now() - t0;
     expect(m).not.toBeNull();
-    expect(ms).toBeLessThan(400);
     const r = a.campo.resolucao, lado = a.campo.largura * r + 1;
     let dentro = 0, fora = 0;
     for (let z = 0; z < lado; z++) for (let x = 0; x < lado; x++) {

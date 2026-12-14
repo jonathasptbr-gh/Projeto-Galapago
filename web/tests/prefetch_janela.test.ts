@@ -211,13 +211,24 @@ describe('streaming — direção para corpo parado', () => {
 });
 
 describe('preparo puro da janela — o que o Worker entrega', () => {
-  it('mapa e vegetação do Worker batem com o caminho síncrono', () => {
+  // L16: "mapa e vegetação" passava de 10 s sozinho; preparar a janela, gerá-la
+  // e refazer a vegetação ficam em casos separados sobre a mesma memória.
+  it('o Worker prepara a janela da origem', () => {
+    const dados = janelaPreparada();
+    expect(dados.mapa.celulas.length).toBeGreaterThan(0);
+  });
+
+  it('o mapa do Worker bate com o caminho síncrono', () => {
     const dados = janelaPreparada();
     const mapa = janelaGerada();
-
     expect(dados.mapa.celulas).toEqual(mapa.celulas);
     expect(dados.mapa.alturas).toEqual(mapa.alturas);
     expect(dados.mapa.inicio).toEqual(mapa.inicio);
+  });
+
+  it('a vegetação do Worker bate com o caminho síncrono', () => {
+    const dados = janelaPreparada();
+    const mapa = janelaGerada();
     expect(dados.vegetacao).toEqual(
       gerarVegetacao(mapa, mapa.semente, { densidade: DENSIDADE_ARVORES_JOGO, semTufos: true })
     );
