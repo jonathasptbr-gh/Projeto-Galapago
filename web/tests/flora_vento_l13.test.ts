@@ -82,14 +82,16 @@ describe('L13 — materiais da taboa, samambaia e sub-bosque', () => {
     }
   });
 
-  it('as árvores e os frutos não mudam: copa rígida sem passagem, tronco e fruto idem', () => {
+  it('as árvores e os frutos não abrem na passagem; desde o V3b leem a brisa da copa (a casca comum não)', () => {
     const { wind, m } = materiais();
-    for (const mat of [m.copa, m.copaPerene!, m.cascaArvore, m.casca, criarMaterialFruto(wind)]) {
-      const sh = compilar(mat);
-      expect(sh.vertexShader).not.toContain('passagemEm');
-      expect(sh.vertexShader).not.toContain('ventoPorte');
+    for (const mat of [m.copa, m.copaPerene!, m.cascaArvore, m.casca, criarMaterialFruto(wind, criarUniformesPassagem())]) {
+      expect(compilar(mat).vertexShader).not.toContain('passagemEm');
     }
-    expect(m.copa.customProgramCacheKey()).toBe('leaf-0.3-9-r|folhagem-r|copa-esferica|oclusao-folha|curva-arvore');
+    for (const mat of [m.copa, m.copaPerene!, m.cascaArvore, criarMaterialFruto(wind, criarUniformesPassagem())]) {
+      expect(compilar(mat).vertexShader).toContain('copaBrisa(');
+    }
+    expect(compilar(m.casca).vertexShader).not.toContain('ventoPorte');
+    expect(m.copa.customProgramCacheKey()).toBe('leaf-0.3-9-r-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore');
     expect(compilar(m.copa).vertexShader).toContain('float forcaTronco = clamp((uWindForce - 0.35) / 1.2, 0.0, 1.0) * 0.85;');
   });
 });

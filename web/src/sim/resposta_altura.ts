@@ -64,13 +64,25 @@ export interface LeiDaAltura {
   deita: number;
 }
 
-export function leiDaAltura(altura: number): LeiDaAltura {
+/**
+ * V3b (operador, 2026-12-14): árvores são mais rígidas que a vegetação fina.
+ * A rigidez `r` (0 = haste fina, 1 = lenhoso) é um fator CONTÍNUO da mesma
+ * lei, sem tabela por espécie: a amplitude cai `1 − RIGIDEZ_AMPLITUDE·r`, a
+ * constante de tempo `1 − RIGIDEZ_AMORTECE·r` (assenta mais rápido) e o
+ * período `1 − RIGIDEZ_PERIODO·r` (o rijo volta mais depressa).
+ */
+export const RIGIDEZ_AMPLITUDE = 0.75;
+export const RIGIDEZ_AMORTECE = 0.6;
+export const RIGIDEZ_PERIODO = 0.3;
+
+export function leiDaAltura(altura: number, rigidez = 0): LeiDaAltura {
   const h = Math.max(0.05, Number.isFinite(altura) ? altura : 0.05);
+  const r = Number.isFinite(rigidez) ? clamp(rigidez, 0, 1) : 0;
   const h2 = h * h;
   return {
-    periodo: clamp(BRISA_PERIODO_REF * Math.sqrt(h), BRISA_PERIODO[0], BRISA_PERIODO[1]),
-    tau: clamp(BRISA_AMORTECE * h, BRISA_TAU[0], BRISA_TAU[1]),
-    amplitude: BRISA_GANHO * clamp(Math.pow(h, BRISA_GANHO_EXPOENTE), BRISA_GANHO_LIM[0], BRISA_GANHO_LIM[1]),
+    periodo: clamp(BRISA_PERIODO_REF * Math.sqrt(h), BRISA_PERIODO[0], BRISA_PERIODO[1]) * (1 - RIGIDEZ_PERIODO * r),
+    tau: clamp(BRISA_AMORTECE * h, BRISA_TAU[0], BRISA_TAU[1]) * (1 - RIGIDEZ_AMORTECE * r),
+    amplitude: BRISA_GANHO * clamp(Math.pow(h, BRISA_GANHO_EXPOENTE), BRISA_GANHO_LIM[0], BRISA_GANHO_LIM[1]) * (1 - RIGIDEZ_AMPLITUDE * r),
     deita: (BRISA_DEITA_MAX * h2) / (h2 + BRISA_DEITA_H * BRISA_DEITA_H),
   };
 }
@@ -114,8 +126,8 @@ export function picoDaResposta(altura: number): number {
  * peso no espaço `(1 − d²/R²)²`). Um ponto só cai num sopro por vez (o disco
  * fica inteiro na célula).
  */
-export function respostaBrisaEm(brisas: ArrayLike<number>, x: number, z: number, altura: number): number {
-  const lei = leiDaAltura(altura);
+export function respostaBrisaEm(brisas: ArrayLike<number>, x: number, z: number, altura: number, rigidez = 0): number {
+  const lei = leiDaAltura(altura, rigidez);
   const r2 = 1 / (BRISA_RAIO * BRISA_RAIO);
   let soma = 0;
   for (let i = 0; i < BRISAS_MAX; i++) {
@@ -136,14 +148,16 @@ export function respostaBrisaEm(brisas: ArrayLike<number>, x: number, z: number,
 const f4 = (n: number): string => n.toFixed(4);
 
 /**
- * O mesmo em GLSL: `brisaResposta(p, altura)` lê `uBrisas` (declarado por
- * `GLSL_VENTO_PORTE`). A lei da altura sai uma vez por vértice; por sopro,
- * dois `sin` e um `exp`, só dentro do disco.
+ * O corpo GLSL da resposta: sem rigidez (a grama e a flora fina, as contas de
+ * antes) ou com o fator `rigidez` (V3b, as copas), que entra nas três
+ * grandezas como em `leiDaAltura`.
  */
-export const GLSL_RESPOSTA_ALTURA = `float brisaResposta(vec2 p, float altura) {
-  float rH = max(altura, 0.05);
-  float rW = 6.2832 / clamp(${f4(BRISA_PERIODO_REF)} * sqrt(rH), ${f4(BRISA_PERIODO[0])}, ${f4(BRISA_PERIODO[1])});
-  float rITau = 1.0 / clamp(${f4(BRISA_AMORTECE)} * rH, ${f4(BRISA_TAU[0])}, ${f4(BRISA_TAU[1])});
+function glslResposta(assinatura: string, rigida: boolean): string {
+  const ri = (k: number): string => (rigida ? ` * (1.0 - ${f4(k)} * rR)` : "");
+  return `float brisaResposta(${assinatura}) {
+  float rH = max(altura, 0.05);${rigida ? "\n  float rR = clamp(rigidez, 0.0, 1.0);" : ""}
+  float rW = 6.2832 / (clamp(${f4(BRISA_PERIODO_REF)} * sqrt(rH), ${f4(BRISA_PERIODO[0])}, ${f4(BRISA_PERIODO[1])})${ri(RIGIDEZ_PERIODO)});
+  float rITau = 1.0 / (clamp(${f4(BRISA_AMORTECE)} * rH, ${f4(BRISA_TAU[0])}, ${f4(BRISA_TAU[1])})${ri(RIGIDEZ_AMORTECE)});
   float rH2 = rH * rH;
   float rDeita = ${f4(BRISA_DEITA_MAX)} * rH2 / (rH2 + ${f4(BRISA_DEITA_H * BRISA_DEITA_H)});
   float soma = 0.0;
@@ -158,6 +172,16 @@ export const GLSL_RESPOSTA_ALTURA = `float brisaResposta(vec2 p, float altura) {
       soma += b.z * q * q * (rDeita * e * e + (1.0 - rDeita) * k);
     }
   }
-  return ${f4(BRISA_GANHO)} * clamp(pow(rH, ${f4(BRISA_GANHO_EXPOENTE)}), ${f4(BRISA_GANHO_LIM[0])}, ${f4(BRISA_GANHO_LIM[1])}) * soma;
+  return ${f4(BRISA_GANHO)} * clamp(pow(rH, ${f4(BRISA_GANHO_EXPOENTE)}), ${f4(BRISA_GANHO_LIM[0])}, ${f4(BRISA_GANHO_LIM[1])})${ri(RIGIDEZ_AMPLITUDE)} * soma;
 }
 `;
+}
+
+/**
+ * O mesmo em GLSL: `brisaResposta(p, altura)` lê `uBrisas` (declarado por
+ * `GLSL_VENTO_PORTE`). A lei da altura sai uma vez por vértice; por sopro,
+ * dois `sin` e um `exp`, só dentro do disco. V3b: a sobrecarga
+ * `brisaResposta(p, altura, rigidez)` é a das copas (a de 2 argumentos fica
+ * idêntica, sem custo a mais na grama).
+ */
+export const GLSL_RESPOSTA_ALTURA = glslResposta("vec2 p, float altura", false) + glslResposta("vec2 p, float altura, float rigidez", true);

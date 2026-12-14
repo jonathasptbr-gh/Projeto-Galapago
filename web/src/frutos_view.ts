@@ -15,7 +15,8 @@
  */
 
 import * as THREE from 'three';
-import type { WindUniforms } from './world';
+import { ligarVentoCopa, topoVentoCopa, type WindUniforms } from './world';
+import type { UniformesVentoPorte } from './pendulo_view';
 import { novosBuffersFruto, PASSO_FRUTO, preencherFrutos, type BuffersFruto } from './sim/frutos';
 
 /** Passo do calendário em que os frutos são reescritos (fração do ano). */
@@ -33,15 +34,17 @@ function geometriaFruto(): THREE.BufferGeometry {
 /** Triângulos de um fruto (para a medição do orçamento). */
 export const TRIANGULOS_POR_FRUTO = 20;
 
-export function criarMaterialFruto(wind: WindUniforms): THREE.MeshLambertMaterial {
+export function criarMaterialFruto(wind: WindUniforms, vento?: UniformesVentoPorte): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.name = 'fruto';
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uWindTime = wind.time;
     shader.uniforms.uWindDir = wind.dir;
     shader.uniforms.uWindForce = wind.force;
+    if (vento) ligarVentoCopa(shader.uniforms, wind, vento);
     shader.vertexShader =
       'uniform float uWindTime;\nuniform vec2 uWindDir;\nuniform float uWindForce;\nattribute vec4 aBase;\n' +
+      (vento ? topoVentoCopa(shader.vertexShader, true) : '') +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -52,17 +55,18 @@ export function criarMaterialFruto(wind: WindUniforms): THREE.MeshLambertMateria
           float hCopa = clamp(baseCopa.y / 6.0, 0.0, 1.0);
           float forcaLimitada = min(uWindForce, 1.6);
           float forcaTronco = clamp((uWindForce - 0.35) / 1.2, 0.0, 1.0) * 0.85;
-          float ondaCopa = 0.75 + 0.25 * sin(uWindTime * 1.0 + baseCopa.x * 0.45 + baseCopa.z * 0.33);
+          // V3b: o vaivém e a brisa da copa (sim/vento_copa), a mesma conta.
+          float ondaCopa = ${vento ? 'copaOnda(baseCopa)' : '0.75 + 0.25 * sin(uWindTime * 1.0 + baseCopa.x * 0.45 + baseCopa.z * 0.33)'};
           float windSway = forcaTronco * hCopa * hCopa * ondaCopa
             + sin(uWindTime * 1.6 + baseCopa.x * 0.5 + baseCopa.z * 0.4) * 0.1 * forcaLimitada;
           vec2 dirV = length(uWindDir) > 0.0001 ? normalize(uWindDir) : vec2(0.0);
-          vec2 desl = dirV * windSway * aBase.w;
+          vec2 desl = dirV * (windSway * aBase.w${vento ? ' + copaBrisa(baseCopa.xz)' : ''});
           transformed.xz += desl / vec2(instanceMatrix[0][0], instanceMatrix[2][2]);
         }
         #endif`,
       );
   };
-  mat.customProgramCacheKey = () => 'fruto-vento';
+  mat.customProgramCacheKey = () => (vento ? 'fruto-vento-copa' : 'fruto-vento');
   return mat;
 }
 

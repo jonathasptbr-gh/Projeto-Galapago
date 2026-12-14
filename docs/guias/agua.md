@@ -2550,8 +2550,8 @@ dá um tremido de ~2 px e assenta em ~2 s (o sopro dura 6); a grama mais alta
   (frente e tempestade, força de fundo > 0,8, que ainda balança o campo
   inteiro junto; virou ondas no
   [V3](#brisa-mais-forte-e-grama-baixa-abrindo-como-a-alta-v3)). As copas e troncos das
-  árvores não leem os sopros (só a rajada no animal, `world.ts`); não
-  entraram.
+  árvores passaram a ler os sopros e as ondas no
+  [V3b](#copas-na-lei-da-altura-v3b), rígidos.
 
 Custo: por vértice, a lei da altura uma vez (`sqrt`, duas divisões) e, por
 sopro, um `if` — só dentro do disco entram dois `sin` e um `exp` (num ponto
@@ -2652,6 +2652,60 @@ vento forte, pontos a 2–8 u no rumo do vento sem correlação alta, o campo
 espalhado num instante, as ondas correndo a favor do vento, o alto mais
 liso que a grama, entrada suave com a força e nada muda no dia limpo);
 `vegetacao.test.ts` confere que a cerda e o cartão chamam `empurraBaixo`.
+
+### Copas na lei da altura (V3b)
+
+Pedido do operador (2026-12-14): as copas entram na lei da altura do V2c,
+"porém mais rígidas que a vegetação fina". Antes a copa, o tronco e os
+frutos só liam a força do vento com a rajada no animal (`uVentoForca`, igual
+em todas as árvores), cada árvore na sua fase.
+
+- **Rigidez** ([resposta_altura](../../web/src/sim/resposta_altura.ts)):
+  `leiDaAltura(h, r)` ganhou um fator contínuo `r` (0 = haste fina, 1 =
+  lenhoso), sem tabela por espécie: amplitude × `1 − 0,75·r`, constante de
+  tempo × `1 − 0,6·r` (assenta mais rápido) e período × `1 − 0,3·r`. No
+  shader é a sobrecarga `brisaResposta(p, altura, rigidez)`; a de 2
+  argumentos (grama e flora fina) não mudou.
+- **Copa** ([vento_copa](../../web/src/sim/vento_copa.ts)): toda árvore
+  entra com `ALTURA_COPA` 6 u (as escalas por espécie já as levam a ~5–9 u;
+  o shader não sabe a altura da malha) e `RIGIDEZ_LENHOSA` 1. A brisa no
+  lugar da árvore empurra a copa `COPA_FLEXIVEL` 0,08 × 6 × a resposta, até
+  `COPA_TETO` 0,25 u — no pico de um sopro inteiro, ~0,12 u; a planta fina de 6 u
+  responderia ~4× mais e oscilaria ~2,5× mais tempo. No vento forte (força
+  de fundo > 0,8) o vaivém da árvore deixa a fase própria e acompanha as
+  ondas que correm (`ondasDoForte`, pelo período da árvore): o bosque se
+  move em faixas, nunca em uníssono. No dia limpo o vaivém é o de antes.
+- **De pé**: o deslocamento sai só da base da instância (nenhum vértice),
+  então a copa translada inteira — as duas metades do
+  [T2b](flora.md#árvore-em-duas-metades-e-salgueiro-cheio-t2b) seguem. O
+  tronco (`cascaArvore`) curva por baixo até a mesma translação:
+  `pesoNoTronco`, 0 no pé e 1 a `TRONCO_ENCAIXE` 2,5 u do mundo, com
+  tangente zero nas pontas (reto no alto). Rocha e caído (`casca`) não
+  mudam. A inclinação da árvore curvada (`curva_arvore`) não foi tocada.
+- **Frutos** (`frutos_view`): a mesma conta da copa (`copaOnda` e
+  `copaBrisa` na base da árvore), então balançam com ela. O pêndulo das
+  cortinas do salgueiro segue por cima (o `ventoPorte` entra uma vez só).
+
+Custo: nenhuma instância, textura nem chamada de desenho a mais; três
+programas mudam de chave (copa, tronco, fruto). Por vértice da copa, do
+tronco e do fruto, a resposta da brisa (o laço dos 6 sopros, só dentro do
+disco entram dois `sin` e um `exp`) e, no vento forte, as ondas. Medido no
+Chromium por software, semente 42, build local, quadro inteiro, 2 rodadas
+A/B alternadas de 11 quadros: antes 2 483 ms, depois 2 200 ms (mediana,
+dentro do ruído). Teste:
+[`v3b_copa_subbosque.test.ts`](../../web/tests/v3b_copa_subbosque.test.ts)
+(a rigidez contínua; a copa responde menos e assenta antes que a planta fina
+da mesma altura em 2, 4, 6 e 9 u; a brisa na copa no teto, zero fora do
+sopro, em três janelas; o vaivém de antes no dia limpo e sem uníssono na
+tempestade; o peso do tronco; o trecho da copa só lê a base; fruto e copa
+com a mesma conta).
+
+Conferir no celular: parado perto de árvores num dia limpo, quando uma
+mancha de brisa passa pela grama a copa das árvores ali dá um empurrão
+curto e volta logo — bem menos que a grama e o junco, e para antes deles; as
+árvores fora da mancha ficam quietas. Na tempestade, o bosque balança em
+faixas que correm no rumo do vento. As copas continuam de pé e os frutos
+acompanham.
 
 ## Hastes espaçadas no cartão do junco (lote L12: B23)
 

@@ -61,6 +61,8 @@ export interface FormaPlanta {
   raio: number;
   /** L15: a malha vem em grupos de frondes (`aFronde`) que giram inteiros na passagem. */
   frondes?: boolean;
+  /** V3b: os grupos são hastes de pé (o sub-bosque), que tombam no rumo do empurrão (`sim/fronde`). */
+  dePe?: boolean;
 }
 
 /**
@@ -73,7 +75,9 @@ export interface FormaPlanta {
 export const FORMAS_FLORA = {
   taboa: { porte: PORTES.taboa, abre: 0.3, altura: 1.65, raio: 0.68 },
   samambaia: { porte: PORTES.samambaia, abre: 0.26, altura: 0.7, raio: 1.25, frondes: true },
-  sub_bosque: { porte: PORTES.sub_bosque, abre: 0.16, altura: 1.05, raio: 0.68 },
+  // V3b: o sub-bosque abre em hastes rígidas (`hastesDoSubBosque`); 0,16 u fica
+  // para a malha sem grupos.
+  sub_bosque: { porte: PORTES.sub_bosque, abre: 0.16, altura: 1.05, raio: 0.68, frondes: true, dePe: true },
 } as const satisfies Record<string, FormaPlanta>;
 
 export type NomeForma = keyof typeof FORMAS_FLORA;
@@ -104,10 +108,10 @@ export function glslPlanta(forma: FormaPlanta): string {
         vec2 plantaEmpurra = uVentoDir * plantaVento;
         // A passagem: cada vértice no próprio ponto (dobra por contato).
         vec3 plantaRepouso = (modelMatrix * vec4(plantaBase + plantaRot * transformed, 1.0)).xyz;
-        ${forma.frondes ? `// L15 (B28): a fronde gira INTEIRA pela base (sim/fronde); sem o
-        // grupo (a samambaia histórica), a dobra por vértice do L13.
+        ${forma.frondes ? `// L15 (B28): a fronde gira INTEIRA pela base (sim/fronde); V3b: a
+        // haste do sub-bosque tomba inteira. Sem o grupo, a dobra por vértice do L13.
         if (dot(aFronde.xyz, aFronde.xyz) > 1e-8) {
-          transformed = girarFronde(transformed, aFronde, frondeGiro(aFronde, plantaBaseMundo, plantaRot), plantaRot);
+          transformed = girarFronde(transformed, aFronde, ${forma.dePe ? 'frondeGiroDePe' : 'frondeGiro'}(aFronde, plantaBaseMundo, plantaRot), plantaRot);
         } else {
           plantaEmpurra += passagemEm(plantaRepouso.xz) * ${f3(forma.abre)};
         }` : `plantaEmpurra += passagemEm(plantaRepouso.xz) * ${f3(forma.abre)};`}

@@ -516,9 +516,37 @@ export function samambaia(seed) {
   }
   return o.mesh();
 }
+/**
+ * V3b (operador, 2026-12-14): a planta do sub-bosque abre na passagem como a
+ * samambaia do L15 — em grupos rígidos que giram pela base. A forma dela são
+ * `SUB_BOSQUE_HASTES` hastes de pé, cada uma com duas folhas, todas saindo do
+ * mesmo pé (`SUB_BOSQUE_PIVO`): cada haste com as folhas é UM grupo. A malha
+ * leva `fr` (o grupo de cada triângulo), `frondes` (o centro de cada grupo,
+ * relativo ao pivô) e `pivo`, como a `samambaiaEstilo`. `hastesDoSubBosque`
+ * também dá os grupos às malhas históricas `Sub_bosque_*` do `flora.json`,
+ * que vêm do mesmo gerador (mesma ordem: a haste e as duas folhas, haste por
+ * haste); a geometria não muda.
+ */
+export const SUB_BOSQUE_HASTES = 7;
+export const SUB_BOSQUE_PIVO = [0, 0, 0];
+export function hastesDoSubBosque(malha) {
+  const tri = malha.c.length / 3;
+  if (!Number.isInteger(tri) || tri % SUB_BOSQUE_HASTES) throw new Error(`sub-bosque: ${tri} triângulos não dividem em ${SUB_BOSQUE_HASTES} hastes`);
+  const porHaste = tri / SUB_BOSQUE_HASTES;
+  const fr = Array.from({ length: tri }, (_, t) => Math.floor(t / porHaste));
+  const frondes = Array.from({ length: SUB_BOSQUE_HASTES }, (_, g) => {
+    const soma = [0, 0, 0];
+    for (let k = g * porHaste * 3; k < (g + 1) * porHaste * 3; k++) for (let e = 0; e < 3; e++) soma[e] += malha.v[k * 3 + e];
+    return soma.map((s, e) => round(s / (porHaste * 3) - SUB_BOSQUE_PIVO[e]));
+  });
+  return { ...malha, fr, frondes, pivo: SUB_BOSQUE_PIVO.slice() };
+}
 export function sub_bosque(seed) {
+  return hastesDoSubBosque(subBosqueMalha(seed));
+}
+function subBosqueMalha(seed) {
   const r = new RNG(seed), o = new Oficina();
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < SUB_BOSQUE_HASTES; i++) {
     const a = TAU * i / 7 + r.range(-0.3, 0.3), altura = r.range(0.45, 1.2);
     const p = V(Math.cos(a) * 0.15, altura * 0.72, Math.sin(a) * 0.15);
     o.ramo(V(), p, 0.012, 0.005, color('#5f7a3c'), 3);

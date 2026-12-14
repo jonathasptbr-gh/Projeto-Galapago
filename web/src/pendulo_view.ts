@@ -31,7 +31,9 @@ export function aplicarPendulo(mat: THREE.Material, wind: WindUniforms, vento: U
     shader.uniforms.uBrisas = vento.uBrisas;
     shader.uniforms.uVentoBase = vento.uVentoBase;
     if (!shader.vertexShader.includes(ANCORA_COPA)) throw new Error('pêndulo: o material não é a copa rígida');
-    shader.vertexShader = GLSL_PENDULO_TOPO + shader.vertexShader.replace(ANCORA_COPA, `${ANCORA_COPA}${GLSL_PENDULO_CORPO}`);
+    // V3b: a copa com brisa já trouxe o `ventoPorte` e os uniformes; só falta o atributo.
+    const topo = shader.vertexShader.includes('float ventoPorte(') ? 'attribute vec3 aPendulo;\n' : GLSL_PENDULO_TOPO;
+    shader.vertexShader = topo + shader.vertexShader.replace(ANCORA_COPA, `${ANCORA_COPA}${GLSL_PENDULO_CORPO}`);
   };
   const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
   mat.customProgramCacheKey = () => `${chaveAnterior}|pendulo`;

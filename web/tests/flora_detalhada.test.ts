@@ -435,10 +435,10 @@ describe('flora detalhada — cena three sem WebGL', () => {
         copa.vertexShader.indexOf('transformed.xz += dirCopa'),
       );
       expect(sistema.materiais.casca.customProgramCacheKey()).toBe('casca-vento|neve-obj|oclusao-casca');
-      expect(sistema.materiais.copa.customProgramCacheKey()).toBe('leaf-0.3-9-r|folhagem-r|copa-esferica|oclusao-folha|curva-arvore');
+      expect(sistema.materiais.copa.customProgramCacheKey()).toBe('leaf-0.3-9-r-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore');
       // L5: o tronco da árvore é a casca com a curva; a curva entra antes da
       // oclusão e do vento (eles leem o ponto já curvado), e a sombra também curva.
-      expect(sistema.materiais.cascaArvore.customProgramCacheKey()).toBe('casca-vento|neve-obj|oclusao-casca|curva-arvore');
+      expect(sistema.materiais.cascaArvore.customProgramCacheKey()).toBe('casca-vento-copa|neve-obj|oclusao-casca|curva-arvore');
       const cascaArvore = compilar(sistema.materiais.cascaArvore);
       for (const shader of [cascaArvore, copa]) {
         expect(shader.vertexShader).toContain('attribute vec4 aCurva;');
@@ -450,7 +450,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
       expect(casca.vertexShader).not.toContain('aCurva');
       // T2b: a copa do salgueiro é a copa comum mais o pêndulo, que entra
       // depois do balanço rígido e usa os mesmos uniformes do vento.
-      expect(sistema.materiais.copaSalgueiro.customProgramCacheKey()).toBe('leaf-0.3-9-r|folhagem-r|copa-esferica|oclusao-folha|curva-arvore|pendulo');
+      expect(sistema.materiais.copaSalgueiro.customProgramCacheKey()).toBe('leaf-0.3-9-r-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore|pendulo');
       const salgueiro = compilar(sistema.materiais.copaSalgueiro);
       expect(salgueiro.vertexShader).toContain('attribute vec3 aPendulo;');
       expect(salgueiro.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { especies, samambaia, sub_bosque, rocha, tronco, capim } from './geometry.mjs';
+import { especies, hastesDoSubBosque, samambaia, sub_bosque, rocha, tronco, capim } from './geometry.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, '../..');
@@ -138,11 +138,18 @@ export function empacotar(asset, seed = DEFAULT_SEED) {
   const meshes = { ...asset.meshes };
   for (const velha of APOSENTADAS) delete meshes[velha];
   for (const especie of ARVORES) Object.assign(meshes, generate(especie, seed));
+  // V3b: as plantas do sub-bosque (cena histórica) ganham os grupos por haste,
+  // com a geometria intacta (`hastesDoSubBosque`, refeito a cada pack).
+  for (const nome of Object.keys(meshes)) {
+    if (!nome.startsWith('Sub_bosque_')) continue;
+    const { v, c, tri } = meshes[nome];
+    meshes[nome] = hastesDoSubBosque({ v, c, tri });
+  }
   const ordenadas = Object.fromEntries(Object.entries(meshes).sort(([a], [b]) => a.localeCompare(b, 'en')));
   let vertices = 0, triangulos = 0;
   for (const m of Object.values(ordenadas)) { vertices += m.c.length; triangulos += m.tri; }
   return {
-    _leia: 'Árvores (mata, tília, bétula, arvoreta, salgueiro) geradas por `node tools/flora/cli.mjs --pack`; sub-bosque, samambaias, rochas e troncos caídos vêm da cena histórica. Não editar à mão. Sem normais: o jogo recomputa.',
+    _leia: 'Árvores (mata, tília, bétula, arvoreta, salgueiro) geradas por `node tools/flora/cli.mjs --pack`; sub-bosque (com os grupos por haste do V3b), samambaias, rochas e troncos caídos vêm da cena histórica. Não editar à mão. Sem normais: o jogo recomputa.',
     meta: { fonte: 'oficina F0 (árvores) + cena histórica (resto)', mapa: 'NATUREZA', semente: seed, malhas: Object.keys(ordenadas).length, vertices, triangulos, ancoras: ancorasF0(seed) },
     meshes: ordenadas,
   };

@@ -241,16 +241,14 @@ describe('L15 — o shader da samambaia', () => {
     passagem: criarUniformesPassagem(),
   }, true);
 
-  it('a samambaia gira o grupo pelo aFronde (com a dobra do L13 só sem grupo); taboa e sub-bosque não mudam', () => {
+  it('a samambaia gira o grupo pelo aFronde (com a dobra do L13 só sem grupo); a taboa não muda', () => {
     const vs = compilar(m.samambaia).vertexShader;
     expect(vs).toContain('attribute vec4 aFronde;');
     expect(vs).toContain('vec3 frondeGiro(vec4 fronde, vec3 base, mat3 rot)');
     expect(vs).toContain('transformed = girarFronde(transformed, aFronde, frondeGiro(aFronde, plantaBaseMundo, plantaRot), plantaRot);');
     expect(vs).toContain(FRONDE_GIRO.toFixed(3));
-    for (const outro of [m.taboa, m.subBosque]) {
-      const v = compilar(outro).vertexShader;
-      expect(v).not.toContain('aFronde');
-      expect(v).toContain('passagemEm(plantaRepouso.xz)');
-    }
+    const v = compilar(m.taboa).vertexShader;
+    expect(v).not.toContain('aFronde');
+    expect(v).toContain('passagemEm(plantaRepouso.xz)');
   });
 });

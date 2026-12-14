@@ -17,6 +17,30 @@ import type { Grama } from './grama_view';
 import type { Relevo } from './relevo_view';
 import type { UniformesFolhagem } from './folhagem_view';
 import type { TipoOclusao, UniformesOclusao } from './oclusao_view';
+import type { UniformesVentoPorte } from './pendulo_view';
+import { GLSL_VENTO_PORTE } from './sim/vento_porte';
+import { GLSL_VENTO_COPA } from './sim/vento_copa';
+
+/**
+ * V3b: o topo do shader que lê a brisa e o vento forte em ondas (as funções
+ * do `sim/vento_porte` e do `sim/vento_copa`). Quem já trouxe o
+ * `ventoPorte` (o pêndulo do salgueiro) não o repete.
+ */
+export function topoVentoCopa(vertexShader: string, declaraTempo: boolean): string {
+  if (vertexShader.includes('float copaBrisa(')) return '';
+  const tempo = declaraTempo ? 'uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\n' : '';
+  return tempo + GLSL_VENTO_PORTE + GLSL_VENTO_COPA;
+}
+
+/** V3b: liga os uniformes da brisa e do vento forte (os MESMOS objetos da grama). */
+export function ligarVentoCopa(uniforms: Record<string, THREE.IUniform>, wind: WindUniforms, vento: UniformesVentoPorte): void {
+  uniforms.uVentoTime = wind.time;
+  uniforms.uVentoDir = wind.dir;
+  uniforms.uVentoForca = wind.force;
+  uniforms.uRajadas = vento.uRajadas;
+  uniforms.uBrisas = vento.uBrisas;
+  uniforms.uVentoBase = vento.uVentoBase;
+}
 
 export interface WindUniforms {
   time: { value: number };
@@ -148,15 +172,17 @@ export function makeGeometry(data: MeshData): THREE.BufferGeometry {
  * lado da sua própria rotação). Vale para a flora detalhada
  * (`flora_detalhada.ts`); o gerador (`world_gen.ts`) ainda desenha tronco rígido.
  */
-export function makeBarkMaterial(wind: WindUniforms): THREE.MeshLambertMaterial {
+export function makeBarkMaterial(wind: WindUniforms, vento?: UniformesVentoPorte): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   mat.name = 'casca';
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uVentoTime = wind.time;
     shader.uniforms.uVentoDir = wind.dir;
     shader.uniforms.uVentoForca = wind.force;
+    if (vento) ligarVentoCopa(shader.uniforms, wind, vento);
     shader.vertexShader =
-      'uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\n' + shader.vertexShader;
+      'uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\n' +
+      (vento ? topoVentoCopa(shader.vertexShader, false) : '') + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
@@ -171,12 +197,20 @@ export function makeBarkMaterial(wind: WindUniforms): THREE.MeshLambertMaterial 
         // Mesma frequência e mesma fase das copas (posição da árvore), para o
         // tronco e a folhagem balançarem juntos.
         vec3 baseArvore = instanceMatrix[3].xyz;
-        float ondaVento = 0.75 + 0.25 * sin(uVentoTime * 1.0 + baseArvore.x * 0.45 + baseArvore.z * 0.33);
-        transformed.xz += dirVento * (alturaVento * alturaVento) * forcaVento * ondaVento;
+        ${vento
+          ? `// V3b: o vaivém lê as ondas do vento forte, e o tronco curva por
+        // baixo até a translação da copa pela brisa (reto no alto: a copa de pé).
+        vec3 baseArvoreMundo = (modelMatrix * vec4(baseArvore, 1.0)).xyz;
+        float ondaVento = copaOnda(baseArvoreMundo);
+        float escalaArvore = max(length(rotBase[0]), 1e-4);
+        float brisaTronco = copaBrisa(baseArvoreMundo.xz) * copaPesoTronco(position.y * length(rotBase[1])) / escalaArvore;`
+          : `float ondaVento = 0.75 + 0.25 * sin(uVentoTime * 1.0 + baseArvore.x * 0.45 + baseArvore.z * 0.33);
+        float brisaTronco = 0.0;`}
+        transformed.xz += dirVento * ((alturaVento * alturaVento) * forcaVento * ondaVento + brisaTronco);
       #endif`
     );
   };
-  mat.customProgramCacheKey = () => 'casca-vento';
+  mat.customProgramCacheKey = () => (vento ? 'casca-vento-copa' : 'casca-vento');
   return mat;
 }
 
@@ -184,8 +218,10 @@ export function makeLeafMaterial(
   wind: WindUniforms,
   amp: number,
   height: number,
-  rigido: boolean
+  rigido: boolean,
+  vento?: UniformesVentoPorte
 ): THREE.MeshLambertMaterial {
+  const comBrisa = rigido && Boolean(vento);
   const mat = new THREE.MeshLambertMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
@@ -198,8 +234,10 @@ export function makeLeafMaterial(
     shader.uniforms.uWindForce = wind.force;
     shader.uniforms.uWindAmp = { value: amp };
     shader.uniforms.uWindHeight = { value: height };
+    if (comBrisa && vento) ligarVentoCopa(shader.uniforms, wind, vento);
     shader.vertexShader =
       'uniform float uWindTime;\nuniform vec2 uWindDir;\nuniform float uWindForce;\nuniform float uWindAmp;\nuniform float uWindHeight;\n' +
+      (comBrisa ? topoVentoCopa(shader.vertexShader, true) : '') +
       shader.vertexShader;
     // Rigidez escolhida em tempo de compilação (sem `if` com uniform): a copa
     // de árvore anda como peça única; capim e sub-bosque continuam ondulando.
@@ -210,9 +248,17 @@ export function makeLeafMaterial(
          // deslizar para o lado.
          float hCopa = clamp(baseCopa.y / 6.0, 0.0, 1.0);
          float forcaTronco = clamp((uWindForce - 0.35) / 1.2, 0.0, 1.0) * 0.85;
-         float ondaCopa = 0.75 + 0.25 * sin(uWindTime * 1.0 + baseCopa.x * 0.45 + baseCopa.z * 0.33);
+         ${comBrisa
+           ? `// V3b: as ondas do vento forte e a brisa pela lei da altura, rígida
+         // (sim/vento_copa); um deslocamento só por árvore: a copa translada de pé.
+         vec3 baseCopaMundo = (modelMatrix * vec4(baseCopa, 1.0)).xyz;
+         float ondaCopa = copaOnda(baseCopaMundo);
+         float brisaCopa = copaBrisa(baseCopaMundo.xz) / max(length(rotCopa[0]), 1e-4);`
+           : `float ondaCopa = 0.75 + 0.25 * sin(uWindTime * 1.0 + baseCopa.x * 0.45 + baseCopa.z * 0.33);
+         float brisaCopa = 0.0;`}
          float windSway = forcaTronco * hCopa * hCopa * ondaCopa
-           + sin(uWindTime * 1.6 + baseCopa.x * 0.5 + baseCopa.z * 0.4) * 0.1 * forcaLimitada;`
+           + sin(uWindTime * 1.6 + baseCopa.x * 0.5 + baseCopa.z * 0.4) * 0.1 * forcaLimitada
+           + brisaCopa;`
       : `float windH = clamp(position.y / uWindHeight, 0.0, 1.0);
          float windSway = sin(uWindTime * 1.8 + windWorld.x * 0.45 + windWorld.z * 0.33) * forcaLimitada * uWindAmp * pow(windH, 1.5);`;
     shader.vertexShader = shader.vertexShader.replace(
@@ -231,7 +277,7 @@ export function makeLeafMaterial(
       transformed.xz += dirCopa * windSway;`
     );
   };
-  mat.customProgramCacheKey = () => `leaf-${amp}-${height}-${rigido ? 'r' : 'f'}`;
+  mat.customProgramCacheKey = () => `leaf-${amp}-${height}-${rigido ? 'r' : 'f'}${comBrisa ? '-brisa' : ''}`;
   return mat;
 }
 

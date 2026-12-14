@@ -27,6 +27,15 @@
  * resto da flora baixa (`flora_vento.ts`). O shader é gerado daqui
  * (`GLSL_FRONDE`) e usa o `passagemEm` do `GLSL_PASSAGEM`.
  *
+ * **De pé** (V3b, a planta do sub-bosque): a malha vem em hastes de pé (uma
+ * haste e as suas duas folhas por grupo, `hastesDoSubBosque` na oficina). O
+ * mesmo giro rígido pela base, ajustado à forma: a haste de pé não gira em
+ * torno da vertical (não se veria) nem deita sempre para fora (iria contra o
+ * animal que chega por fora); ela TOMBA no rumo do empurrão somado nas
+ * amostras, `w = up × Σp · FRONDE_GIRO`. Com o animal em cima da planta
+ * cada haste recebe o empurrão para fora do lado dela, e a touceira se abre
+ * deitada em volta dele; ao lado, as hastes tombam para longe.
+ *
  * Atributo da malha no jogo: `aFronde` = (Mx, My, Mz, pivô y), o pivô em
  * (0, y, 0) local. `M` zero (a samambaia histórica do `flora.json`, enquanto
  * o estilo não chega) cai na dobra por vértice do L13.
@@ -75,6 +84,7 @@ export function giroDaFronde(
   m: V3,
   pivoY: number,
   empurrao: (x: number, z: number) => [number, number],
+  dePe = false,
 ): V3 {
   const pivo = noMundo(inst, [0, pivoY, 0]);
   const eixo = noMundo(inst, m);
@@ -83,13 +93,18 @@ export function giroDaFronde(
   const hx = eixo[0] / lh, hz = eixo[2] / lh;
   // lat = h girado 90° (para +lat o giro em −Y leva h; o giro em −lat deita h).
   const lx = -hz, lz = hx;
-  let lado = 0, deita = 0;
+  let lado = 0, deita = 0, sx = 0, sz = 0;
   for (const f of FRONDE_AMOSTRAS) {
     const [px, pz] = empurrao(inst.base[0] + pivo[0] + eixo[0] * f, inst.base[2] + pivo[2] + eixo[2] * f);
     lado += px * lx + pz * lz;
     deita += Math.abs(px * hx + pz * hz);
+    sx += px;
+    sz += pz;
   }
-  const w: V3 = [-lx * deita * FRONDE_GIRO, -lado * FRONDE_GIRO, -lz * deita * FRONDE_GIRO];
+  // De pé: tomba no rumo do empurrão (up × Σp); deitada: o giro do L15.
+  const w: V3 = dePe
+    ? [sz * FRONDE_GIRO, 0, -sx * FRONDE_GIRO]
+    : [-lx * deita * FRONDE_GIRO, -lado * FRONDE_GIRO, -lz * deita * FRONDE_GIRO];
   const ang = Math.hypot(w[0], w[1], w[2]);
   if (ang > FRONDE_GIRO) for (let i = 0; i < 3; i++) w[i] *= FRONDE_GIRO / ang;
   return w;
@@ -110,13 +125,10 @@ export function verticeDaFronde(inst: InstanciaFronde, pos: V3, w: V3, pivoY: nu
 
 const f3 = (n: number): string => n.toFixed(3);
 
-/**
- * GLSL: `frondeGiro(fronde, base, rot)` dá o vetor de giro no mundo e
- * `girarFronde(pos, fronde, w, rot)` o vértice local girado. Precisa do
- * `passagemEm` (`GLSL_PASSAGEM`) antes.
- */
-export const GLSL_FRONDE = `
-vec3 frondeGiro(vec4 fronde, vec3 base, mat3 rot) {
+/** O GLSL do giro de um grupo (deitado ou de pé), gerado da regra. */
+function glslGiro(nome: string, dePe: boolean): string {
+  return `
+vec3 ${nome}(vec4 fronde, vec3 base, mat3 rot) {
   vec3 pivo = rot * vec3(0.0, fronde.w, 0.0);
   vec3 eixo = rot * fronde.xyz;
   float lh = length(eixo.xz);
@@ -125,16 +137,28 @@ vec3 frondeGiro(vec4 fronde, vec3 base, mat3 rot) {
   vec2 lat = vec2(-h.y, h.x);
   float lado = 0.0;
   float deita = 0.0;
+  vec2 soma = vec2(0.0);
   ${FRONDE_AMOSTRAS.map((f) => `{
     vec2 p = passagemEm((base + pivo + eixo * ${f3(f)}).xz);
     lado += dot(p, lat);
     deita += abs(dot(p, h));
+    soma += p;
   }`).join('\n  ')}
-  vec3 w = vec3(-lat.x * deita, -lado, -lat.y * deita) * ${f3(FRONDE_GIRO)};
+  vec3 w = ${dePe ? 'vec3(soma.y, 0.0, -soma.x)' : 'vec3(-lat.x * deita, -lado, -lat.y * deita)'} * ${f3(FRONDE_GIRO)};
   float ang = length(w);
   if (ang > ${f3(FRONDE_GIRO)}) w *= ${f3(FRONDE_GIRO)} / ang;
   return w;
 }
+`;
+}
+
+/**
+ * GLSL: `frondeGiro(fronde, base, rot)` (deitada, a samambaia) e
+ * `frondeGiroDePe(…)` (de pé, o sub-bosque) dão o vetor de giro no mundo, e
+ * `girarFronde(pos, fronde, w, rot)` o vértice local girado. Precisa do
+ * `passagemEm` (`GLSL_PASSAGEM`) antes.
+ */
+export const GLSL_FRONDE = glslGiro('frondeGiro', false) + glslGiro('frondeGiroDePe', true) + `
 vec3 girarFronde(vec3 pos, vec4 fronde, vec3 w, mat3 rot) {
   float ang = length(w);
   if (ang < 1e-6) return pos;

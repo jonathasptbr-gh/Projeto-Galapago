@@ -147,17 +147,20 @@ na passagem do animal como os cartões da beira do
   samambaia e planta do sub-bosque deixam o material de folha comum
   (`makeLeafMaterial`, vaivém fixo) e ganham cada uma o seu. Não há chamada
   de desenho a mais, porque cada malha já era um `InstancedMesh`: são só três
-  programas no lugar de um. Copa, tronco, rocha e caído não mudam (copa
-  rígida, casca), e os frutos continuam balançando com a copa.
+  programas no lugar de um. Rocha e caído não mudam (casca); copa, tronco
+  e frutos não abrem na passagem e leem a brisa rígidos desde o
+  [V3b](agua.md#copas-na-lei-da-altura-v3b).
 - **Vento por porte** (`PORTES.taboa` 0,17 / teto 0,34; `samambaia` 0,2 /
   0,16; `sub_bosque` 0,09 / 0,12): brisa, cristas da rajada e tremor, a ponta
   anda `flexivel` × a altura da planta no mundo (a altura da malha × a escala
   da instância).
 - **Passagem**: cada vértice consulta as amostras da passada no próprio ponto
   (dobra por contato), abre para fora e volta em ~1 s, sem trilho. Abertura
-  (`FORMAS_FLORA`): taboa 0,3 u, sub-bosque 0,16 u; a samambaia do estilo
+  (`FORMAS_FLORA`): taboa 0,3 u; a samambaia do estilo
   gira em frondes desde o [L15](#samambaia-em-frondes-na-passagem-l15-b28)
-  (0,26 u fica só para a histórica, sem grupos). Os
+  (0,26 u fica só para a histórica, sem grupos) e o sub-bosque em hastes
+  desde o [V3b](#sub-bosque-em-hastes-na-passagem-v3b) (0,16 u fica para
+  malha sem grupos). Os
   uniformes são os mesmos da grama (`mundo_chunks` passa os da grama; o
   `main` os enche a cada quadro).
 - **Peso do vértice** (`pesoDoVertice`): (o maior entre a fração da altura
@@ -215,6 +218,43 @@ animal; abre para longe e só o grupo tocado; o animal em cima deita a
 fronde; volta ao repouso; o shader). Conferido no navegador (SwiftShader):
 as 62 malhas de samambaia da semente 42 levam os grupos e o programa
 compila. Não verificado: a abertura em movimento e o FPS no aparelho.
+
+## Sub-bosque em hastes na passagem (V3b)
+
+Pedido do operador (2026-12-14): "a outra planta de mesmo porte pode ser
+aplicada ao mesmo método da samambaia". É a planta do sub-bosque
+(`Sub_bosque_*`, 1,0–1,08 × 0,68 u, ao lado da samambaia de 0,7 × 1,25 u —
+conferido nas malhas). Antes ela dobrava por vértice (L13); agora abre como a
+[samambaia do L15](#samambaia-em-frondes-na-passagem-l15-b28): grupos rígidos
+que giram pela base, sem trilho, e voltam com a mola da passada.
+
+- **Malha** (`hastesDoSubBosque` em `tools/flora/geometry.mjs`): a planta são
+  7 hastes de pé (`SUB_BOSQUE_HASTES`), cada uma com duas folhas, todas do
+  mesmo pé (`SUB_BOSQUE_PIVO` 0, 0, 0). Cada haste com as folhas é um grupo
+  (17 triângulos). O gerador (`sub_bosque`) grava `fr`, `frondes` (o centro
+  de cada haste) e `pivo`, como a `samambaiaEstilo`; o `cli.mjs --pack` aplica
+  a mesma regra às malhas históricas do `flora.json`, que vêm do mesmo
+  gerador e na mesma ordem — a geometria não muda. O jogo lê isso no
+  `aFronde` (`comFrondes` inclui `Sub_bosque_`).
+- **Giro, ajustado à forma** ([`sim/fronde`](../../web/src/sim/fronde.ts),
+  `giroDaFronde(…, dePe)` e `frondeGiroDePe` no shader): a fronde deitada da
+  samambaia gira em torno da vertical e deita sempre para fora; a haste de pé
+  **tomba no rumo do empurrão** somado nas duas amostras do eixo, `w = up ×
+  Σp × FRONDE_GIRO` (até 0,6 rad). Ao lado do animal a haste tocada tomba
+  para longe dele (mesmo quando ele vem por fora: tomba por cima do pé); com
+  o animal em cima, cada haste recebe o empurrão para fora do lado dela e a
+  touceira se abre deitada em volta dele. O vento por porte soma depois.
+
+Custo: os mesmos 119 triângulos por malha, nenhuma instância nem chamada de
+desenho a mais; um vec4 por vértice (357 × 16 B ≈ 5,7 KB por malha, 3
+malhas); `flora.json` 2 988 691 → 2 989 973 B. Por vértice, 2 consultas à
+passada no lugar de 1 (o laço das amostras só roda perto do animal). Teste:
+[`v3b_copa_subbosque.test.ts`](../../web/tests/v3b_copa_subbosque.test.ts)
+(7 hastes de pé com o pivô no pé, o pack é a regra; rígido — distância ao
+pivô e entre vértices — em 3 malhas × 3 janelas/giros/escalas × 4 posições
+do animal; tomba para longe; o animal em cima abre a touceira; volta ao
+repouso; o shader). Não verificado: a abertura em movimento e o FPS no
+aparelho.
 
 ## Frutos nas árvores (item 2, F1)
 

@@ -196,9 +196,9 @@ export interface MalhaFloraEstilo extends MalhaFlora, MalhaComFrondes {
   n: number[];
   c: string[];
 }
-/** L15: as malhas com grupos de frondes (`aFronde`), que giram inteiros na passagem. */
+/** L15: as malhas com grupos de frondes (`aFronde`), que giram inteiros na passagem; V3b: e as hastes do sub-bosque. */
 export function comFrondes(nome: string): boolean {
-  return nome.startsWith('Samambaias_');
+  return nome.startsWith('Samambaias_') || nome.startsWith('Sub_bosque_');
 }
 let promessaEstilo: Promise<Record<string, MalhaFloraEstilo> | null> | null = null;
 export function carregarFloraEstilo(): Promise<Record<string, MalhaFloraEstilo> | null> {
@@ -351,24 +351,28 @@ export interface SistemaFlora {
  * (tabela `MATERIAIS_OCLUSAO`), como era no caminho antigo.
  */
 export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, previewF1 = false): MateriaisFlora {
+  // L13: os uniformes da passada, da brisa e do vento forte (os da grama).
+  // V3b: as copas, os troncos das árvores e os frutos também leem a brisa e o
+  // vento forte em ondas, rígidos (`sim/vento_copa`).
+  const passagem = opcoes.passagem ?? criarUniformesPassagem();
   const casca = makeBarkMaterial(opcoes.wind);
   aplicarNeveNoObjeto(casca, opcoes.chao, superficieJson);
   aplicarOclusao(casca, opcoes.oclusao, 'casca');
   // L5: o tronco das árvores é a mesma casca com a curva da beira (atributo
   // `aCurva`, que só a árvore tem); rocha, caído e raiz ficam na `casca`.
-  const cascaArvore = makeBarkMaterial(opcoes.wind);
+  const cascaArvore = makeBarkMaterial(opcoes.wind, passagem);
   aplicarNeveNoObjeto(cascaArvore, opcoes.chao, superficieJson);
   aplicarOclusao(cascaArvore, opcoes.oclusao, 'casca');
   aplicarCurva(cascaArvore);
 
   const copaEsferica = { value: 0 };
-  const copa = makeLeafMaterial(opcoes.wind, 0.3, 9, true);
+  const copa = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
   aplicarFolhagem(copa, opcoes.folhagem, true);
   aplicarCopaEsferica(copa, copaEsferica);
   aplicarOclusao(copa, opcoes.oclusao, 'folha');
   aplicarCurva(copa);
 
-  const copaSalgueiro = makeLeafMaterial(opcoes.wind, 0.3, 9, true);
+  const copaSalgueiro = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
   aplicarFolhagem(copaSalgueiro, opcoes.folhagem, true);
   aplicarCopaEsferica(copaSalgueiro, copaEsferica);
   aplicarOclusao(copaSalgueiro, opcoes.oclusao, 'folha');
@@ -376,7 +380,6 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
 
   // L13 (B24): samambaia, planta do sub-bosque e taboa, cada uma com o seu
   // material (vento por porte e passagem); as árvores não passam por aqui.
-  const passagem = opcoes.passagem ?? criarUniformesPassagem();
   // T2b: as cortinas do salgueiro sentem os mesmos sopros e rajadas no ponto que a grama (V2/V2b).
   aplicarPendulo(copaSalgueiro, opcoes.wind, passagem);
   const subBosque = makePlantaMaterial(opcoes.wind, passagem, 'sub_bosque');
@@ -386,7 +389,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
 
   const sombraArvore = criarSombraCurva();
   if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, copaEsferica, sombraArvore };
-  const copaPerene = makeLeafMaterial(opcoes.wind, 0.3, 9, true);
+  const copaPerene = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
   aplicarFolhagem(copaPerene, {
     ...opcoes.folhagem,
     uQueda: { value: 0 },
@@ -446,7 +449,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const { asset } = opcoes;
   const materiais = criarMateriaisFlora(opcoes, Boolean(asset.meshes.Folhas_Conifera_0));
   // Item 2: os frutos (`frutos_view`), um material para todos os chunks.
-  const materialFruto = criarMaterialFruto(opcoes.wind);
+  const materialFruto = criarMaterialFruto(opcoes.wind, opcoes.passagem ?? criarUniformesPassagem());
   const geometrias = new Map<string, THREE.BufferGeometry>();
 
   const geometria = (nome: string): THREE.BufferGeometry | null => {
