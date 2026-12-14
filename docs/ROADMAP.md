@@ -73,6 +73,7 @@ quando um bloco fecha — não rodada a rodada.
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
 | B32 | cratera em terra aparece cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela, anterior ao M-L9) | cratera, grama | — | a confirmar no aparelho (achado da sessão M-L9) |
+| B33 | o jogo abre a 60–120 FPS (ALTA, S24 Ultra) e, depois de segundos a minutos, cai para 20–30 FPS (relato do operador, 2026-12-14) | desempenho geral | — | a investigar: calor do aparelho × carga que cresce (janela, flora, pegadas, partículas) |
 
 **Lotes:** O L12 fechou: o operador conferiu o B25 no aparelho (2026-12-14).
 
