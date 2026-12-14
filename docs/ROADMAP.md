@@ -35,7 +35,7 @@ mexe só na linha do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (N6 publicada) | R5 | outra frente em `água`/hidrografia |
-| Beira e flora | resto do lote L3: B7, B8 (em andamento; R6b publicada) | T1 → item 2 → item 3 | outra frente em flora ou na camada da beira |
+| Beira e flora | — (L3 publicado) | T1 → item 2 → item 3 | outra frente em flora ou na camada da beira |
 | Abertura | — (S1 publicado) | — | outra frente na tela de abertura ou no boot |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
@@ -50,8 +50,9 @@ passa na frente de qualquer item.
 
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
+| B9 | testes lentos estouram o limite de 20 s e derrubam o CI às vezes: água da N6 (a7d, a7e, a8c, b1) caíram nos runs #229 e #232 e passaram nos seguintes; `edicao_relevo` (T6) leva 18 de 20 s mesmo sozinho | gate e CI | L4 | aberto |
 
-**Lotes:** nenhum aberto.
+**Lotes:** **L4** — tempo dos testes (deixar os lentos baratos sem perder o que provam; não só subir o limite).
 
 ---
 
