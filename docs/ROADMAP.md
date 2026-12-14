@@ -36,7 +36,7 @@ mexe só na linha do próprio item.
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (R5 publicada) | GL4 (depois do GL2) | outra frente em `água`/hidrografia |
 | Beira e flora | T2b ∥ lote L15 (em andamento) | item 3 | outra frente em flora ou na camada da beira |
-| Vento | — (V2b fbfb7c9 publicado) | — | outra frente no vento da vegetação (o T2b só mexe no pêndulo do salgueiro) |
+| Vento | V2c (em andamento) | — | outra frente no vento da vegetação (o T2b só mexe no pêndulo do salgueiro) |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L9 publicado) | lote L16 | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
@@ -168,6 +168,7 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 | T2b | **Salgueiro cheio e árvore em duas metades** — parte 1 feita ([guia](guias/flora.md#árvore-em-duas-metades-e-salgueiro-cheio-t2b)): tronco curva e volta à vertical no encaixe, copa de pé; salgueiro cheio com folhas presas no galho e cortinas em pêndulo (sentem a rajada da grama do V2); **falta: tília e bétula** | pedido do operador (2026-12-14), ajuste do T2: o salgueiro ganha mais folhas, alinhadas aos galhos (há folhas soltas do galho); a árvore deixa de inclinar inteira — o tronco (reto ou curvo) se endireita no topo e a copa encaixa ali sempre na vertical, alinhada à gravidade (hoje a copa tomba junto e as folhas "caem" de lado); as cortinas do salgueiro balançam como pêndulo, mais sensíveis à brisa que as copas; por fim, a figueira vira **tília** (copa larga em domo, flor de verão) e a emergente vira **bétula** (tronco alto e fino de casca branca, segue nas faixas frias do GL3), mesmo papel e densidade | T2 |
 | V2 | ~~**Brisa visível e rajada na grama**~~ feito ([guia](guias/agua.md#brisa-visível-e-rajada-na-grama-v2)) | pedido do operador (2026-12-14), ajuste do V1: a brisa comum não se vê nas plantas — reforçar; as rajadas ocasionais passam também pela grama, como ondas fluidas (hoje só nas árvores) | V1 |
 | V2b | ~~**Brisas espaçadas**~~ feito ([guia](guias/agua.md#brisas-espaçadas-e-rajada-rara-v2b)) | ajuste do V2 (operador, 2026-12-14): a ondulação frequente deixou a vegetação parecendo ondas de água — tirar as ondinhas contínuas; só brisas espaçadas no tempo e no espaço, e rajadas mais fortes, mais raras | V2 |
+| V2c | **Resposta à brisa pela altura** | ajuste do V2b (operador, 2026-12-14): a grama balança demais e por tempo demais — planta curta responde rápido e curto; planta alta balança mais, em pêndulo mais lento; tudo proporcional à altura | V2b |
 | 3 | **F2 — arbustos e chão** | amora, framboesa, mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem, cogumelos por nicho | 2 (camada de fruto) |
 | 4 | ~~**F3 — plantas de água e pântano**~~ | virou a N3 (núcleo) e a R6 (resto) | — |
 | 5 | **Calibração de clima/estações** | números e aparência de temperatura, neve, chuva, vento, noite validados em mobile real ([conceito](conceito/mundo.md)) | — |
