@@ -35,8 +35,9 @@ mexe só na linha do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (N6 publicada) | R5 | outra frente em `água`/hidrografia |
-| Beira e flora | — (L3 publicado) | T1 → item 2 → item 3 | outra frente em flora ou na camada da beira |
-| Abertura | — (S1 publicado) | — | outra frente na tela de abertura ou no boot |
+| Beira e flora | — (L3 publicado) | T1 + lote L5 → item 2 → item 3 | outra frente em flora ou na camada da beira |
+| Chão da beira | — | CB3 + lote L6 → P1 | a R5 (as duas mexem nas receitas de margem) |
+| Testes | — | lote L4 | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
 ---
@@ -51,8 +52,12 @@ passa na frente de qualquer item.
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
 | B9 | testes lentos estouram o limite de 20 s e derrubam o CI às vezes: água da N6 (a7d, a7e, a8c, b1) caíram nos runs #229 e #232 e passaram nos seguintes; `edicao_relevo` (T6) leva 18 de 20 s mesmo sozinho | gate e CI | L4 | aberto |
+| B10 | as árvores inclinadas da beira (R6/R6b) só tombam rígidas e leem artificiais; devem ser **curvadas** (tronco que se dobra para a água), não apenas inclinadas | árvore inclinada e arvoreta da mata ciliar | L5 | aberto |
+| B11 | mescla de chão com cortes retos: a mancha de lama e os tipos de terreno vizinhos (grama, terra, lama clara) se encontram em bordas retas e manchas chapadas (print do operador, 2026-12-14) | chão da beira, lama longe da curva | L6 | aberto |
 
 **Lotes:** **L4** — tempo dos testes (deixar os lentos baratos sem perder o que provam; não só subir o limite).
+**L5** — curvar as árvores inclinadas; vai junto do **T1** (mesmos geradores de árvore).
+**L6** — bordas do chão da beira; vai junto da **CB3** (mesmo sistema).
 
 ---
 
@@ -85,6 +90,8 @@ na [análise](conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13).
 | N4 | ~~**Lago pelo relevo e delta na foz**~~ feito ([guia](guias/agua.md#lago-pelo-relevo-e-delta-na-foz-n4)) | a beira do lago segue a curva de nível do terreno (braços nos vales, pontas nos espigões, raso largo no lado manso); a foz vira delta que avança no lago, no lugar da trombeta | N1 |
 | N5 | ~~**Planície: dique e lagoas**~~ feito ([guia](guias/agua.md#planície-dique-e-lagoas-n5)) | junto ao rio lento, dique marginal um pouco mais alto e baixada encharcada atrás; lagoas alongadas e em crescente, paralelas ao rio e ligadas a ele em poucos pontos, no lugar dos dedos perpendiculares da R3; o banhado da R4 segue a mesma lógica | N2, N4 |
 | N6 | ~~**Rio no vale**~~ feito ([guia](guias/agua.md#rio-no-vale-n6)) | o traçado desvia pelo relevo e o vale tem a escala do rio (sem canal cortado no plano); baixada no caminho vira lagoa ou brejo de passagem (sem nível subindo); meandro com onda pela largura e assimétrico; corte fundo só em serra, como garganta (liga à R5); baixada aberta **aterra a planície aluvial** em vez de ser cortada, para haver mais lagoas e brejos (operador, 2026-12-13) | N2, N5 |
+| CB3 | **Bebedouro: lama com trilho de grama gasta** | pedido do operador (2026-12-14), regra que refina a "descida" da CB2: a mancha de lama da beira **sem causa hídrica** (isolada, longe de curva, depósito ou cheia) é um bebedouro — onde os animais descem para beber —, então ganha um trilho de **grama baixa e gasta** da lama até o campo, no lugar da grama alta da margem; a lama com causa hídrica (curva, depósito) não ganha trilho. Junto, o lote L6 (bordas retas da lama) | CB2, N6 |
+| P1 | **Pegadas na lama** | pedido do operador (2026-12-14): a criatura (e depois a fauna) deixa pegadas na lama, que somem com o tempo e com a chuva | CB3 |
 
 ---
 
@@ -138,7 +145,7 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 |---|------|---------------|------------|
 | S1 | ~~**Semente na abertura**~~ feito | tela antes do jogo com o campo numérico da semente (última lembrada, botão aleatória, mesma regra da URL; link com `?semente=` entra direto), semente e TROCAR SEMENTE nas opções, save por semente; teste de coerência em 10 sementes ([guia](guias/mundo.md#semente-e-abertura-s1)) | — |
 | 1 | ~~**Pântano completo**~~ | virou a R4 do bloco de rios | — |
-| T1 | **Árvores maiores, troncos e galhos** | pedido do operador (2026-12-13): o tronco caído é maior que qualquer árvore viva; árvores maiores que justifiquem os troncos e mais faixas de tamanho entre elas; mais versões de tronco caído e de galhos ([guia](guias/flora.md)); vem antes dos frutos para que as âncoras sejam feitas já nos modelos novos (operador, 2026-12-13) | — |
+| T1 | **Árvores maiores, troncos e galhos** | pedido do operador (2026-12-13): o tronco caído é maior que qualquer árvore viva; árvores maiores que justifiquem os troncos e mais faixas de tamanho entre elas; mais versões de tronco caído e de galhos; junto, o lote L5 — árvore da beira curvada, não só inclinada ([guia](guias/flora.md)); vem antes dos frutos para que as âncoras sejam feitas já nos modelos novos (operador, 2026-12-13) | — |
 | 2 | **Frutos nas árvores F1** | frutos visíveis nas árvores (âncoras existem), aparecendo/sumindo com calendário sazonal | T1 |
 | 3 | **F2 — arbustos e chão** | amora, framboesa, mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem, cogumelos por nicho | 2 (camada de fruto) |
 | 4 | ~~**F3 — plantas de água e pântano**~~ | virou a N3 (núcleo) e a R6 (resto) | — |
