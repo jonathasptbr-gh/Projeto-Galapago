@@ -61,16 +61,16 @@ quando um bloco fecha — não rodada a rodada.
 
 | # | retoque | onde |
 |---|---------|------|
-| R1 | a pata do lobo desliza 20–30 cm além da marca depois do pouso (o clipe anda mais devagar que o corpo; mais visível a galope) — casar exige baixar a marcha ou o timeScale ~25–35%; o operador manteve a velocidade (2026-12-14) | criatura, `patas_lobo.ts` (L14) |
+| — | nenhum aberto (o R1, deslize da pata, virou o B30) | |
 
 ### Bugs abertos
 
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
 | B29 | asserção de tempo dentro do gate: `terreno_relevo` exige `margemDoChunk < 400 ms` e falha sob carga (429–476 ms); medir desempenho fora do suite paralelo (bench próprio, com o mesmo limite) em vez de afrouxar ou apagar — relato do L9 | gate | L16 | aberto |
-| B25 | manchas claras de lados retos na água rasa entre os molhos de junco (semente 42, ~168,218); não é sombra — o L10 provou que somem só ao esconder os cartões da grama/beira | cartão do junco sobre a água | L12 | aguarda o operador conferir no aparelho (sumiu nas capturas depois do L12, 78253a2) |
+| B30 | a pata do lobo desliza 20–30 cm além da marca depois do pouso (o clipe anda mais devagar que o corpo; mais visível a galope) e a pegada lê estranha — acelerar a animação (timeScale do clipe pela velocidade do corpo) para a pata não deslizar, sem mudar a velocidade de jogo, com as pegadas presas aos pés (operador, 2026-12-14; era o retoque R1) | criatura, `patas_lobo.ts` (L14) | L17 | em andamento |
 
-**Lotes:** **L12** — manchas retas na água entre os juncos (B25); o B23 (hastes espaçadas) já publicou.
+**Lotes:** **L17** — pata do lobo sem deslizar (B30). O L12 fechou: o operador conferiu o B25 no aparelho (2026-12-14).
 **L16** — tempo medido fora do gate; pequeno, quando a frente de testes abrir de novo.
 
 ---
@@ -172,6 +172,21 @@ iguais. Os itens 2–4 da Fase 1 nascem neste estilo.
 | 3 | **F2 — arbustos e chão** | amora, framboesa, mirtilo, rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem, cogumelos por nicho | 2 (camada de fruto) |
 | 4 | ~~**F3 — plantas de água e pântano**~~ | virou a N3 (núcleo) e a R6 (resto) | — |
 | 5 | **Calibração de clima/estações** | números e aparência de temperatura, neve, chuva, vento, noite validados em mobile real ([conceito](conceito/mundo.md)), já no dia de ~6,4 min do calendário novo (design, 2026-12-14) | — |
+
+---
+
+## Revisão depois da Fase 1 (agendada pelo operador)
+
+Pedido do operador (2026-12-14): ao fechar a Fase 1, antes do GL1, uma
+rodada de **otimização, correção de bugs e economia** — FPS no aparelho,
+custo por quadro e por chunk, código duplicado ou morto, coesão entre os
+sistemas (vento, passagem, flora, água), testes lentos (L16) e o que mais a
+medição apontar. Começa por um levantamento medido; o operador aprova o
+plano antes da execução.
+
+| # | item | o que entrega | depende de |
+|---|------|---------------|------------|
+| RV | **Revisão de otimização e coesão** | levantamento medido (FPS e perfil no aparelho do operador, custo por sistema, duplicação, código morto), plano em lotes, execução aprovada | Fase 1 fechada |
 
 ---
 
