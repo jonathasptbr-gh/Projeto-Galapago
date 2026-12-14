@@ -74,10 +74,30 @@ um desvio em °C, função pura de `(x, z, semente)`. Ninguém o lê ainda — c
   células), temperada fria até −9, boreal até −17, tundra até −25 e, do polo
   em diante, **calota infinita** a −30. Interpolação linear, contínua e
   monótona. `faixaDaLatitude` dá o rótulo.
-- **Altitude:** −1,5 °C por nível de jogo contínuo (`nivelContinuo`) acima do
-  fundo de bacia (nível 2): a serra fica até 9 °C mais fria. A elevação entra
-  por função (`elevacaoDe`, padrão `elevacao`) ou pronta (`h`), para o relevo
-  poder mudar sem constante espalhada.
+- **Altitude (GL1b):** esfria por nível de jogo contínuo (`nivelContinuo`)
+  acima do fundo de bacia (nível 2), e a **taxa cresce com o frio da
+  latitude**: `1,5 × fatorAltitude(ΔT_lat)` °C por nível, com
+  `fatorAltitude = 1 + min(1, ΔT_lat / −25)` — 1 na amena, linear no ΔT de
+  latitude, 2× (−3 °C/nível) do fim da tundra em diante. Como o ΔT de
+  latitude já é contínuo, não há degrau entre faixas; a soma é monótona na
+  altitude e na latitude. Motivo (operador, 2026-12-14): a linha de neve e a
+  de árvore descem nas faixas frias e a serra fria fica bem mais nevada (no
+  real o ar frio e seco esfria mais ao subir que o ameno e úmido). Na amena
+  nada muda, bit a bit ([teste](../../web/tests/temperatura.test.ts)). A
+  elevação entra por função (`elevacaoDe`, padrão `elevacao`) ou pronta
+  (`h`), para o relevo poder mudar (M0) sem constante espalhada.
+
+  Topo de uma serra de 8 níveis (6 acima do fundo), nas bordas frias de cada
+  faixa:
+
+  | Lugar | ΔT latitude | fator | ΔT altitude | topo da serra |
+  |---|---:|---:|---:|---:|
+  | amena | 0 | 1,00 | −9,0 | **−9,0** |
+  | fim da temperada fria | −9 | 1,36 | −12,2 | **−21,2** |
+  | fim da boreal | −17 | 1,68 | −15,1 | **−32,1** |
+  | fim da tundra | −25 | 2,00 | −18,0 | **−43,0** |
+  | calota | −30 | 2,00 | −18,0 | **−48,0** |
+
 - **Garantia do início:** a borda da amena menos o maior desvio fica a
   >10 000 células da origem; em toda semente o início e ±8 192 células em
   volta têm ΔT de latitude 0 ([teste](../../web/tests/temperatura.test.ts)).

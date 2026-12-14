@@ -4,15 +4,18 @@ import { SEMENTE_MUNDO, TAMANHO_CHUNK, elevacao, nivelContinuo, nivelDeJogo } fr
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import {
   DELTA_CALOTA,
+  DELTA_FATOR_MAX,
   DESVIO_MAX,
   DIST_POLO,
   ESFRIA_POR_NIVEL,
+  FATOR_ALTITUDE_MAX,
   FIM_AMENA,
   PERFIL_LATITUDE,
   deltaAltitude,
   deltaLatitude,
   desvioLatitude,
   faixaDaLatitude,
+  fatorAltitude,
   latitudeEfetiva,
   temperaturaDoLugar,
   temperaturaMedia,
@@ -96,7 +99,7 @@ describe('GL1 — temperatura média por lugar', () => {
     }
   });
 
-  it('a altitude esfria de forma contínua e monótona, −1,5 °C por nível', () => {
+  it('a altitude esfria de forma contínua e monótona, −1,5 °C por nível na amena', () => {
     let antes = deltaAltitude(0);
     for (let h = 0; h <= 1; h += 0.001) {
       const t = deltaAltitude(h);
@@ -108,6 +111,84 @@ describe('GL1 — temperatura média por lugar', () => {
     expect(deltaAltitude(1)).toBeCloseTo(-ESFRIA_POR_NIVEL * 6, 9);
     expect(deltaAltitude((5 - 1) / 7)).toBeCloseTo(-4.5, 9);
     expect(nivelContinuo(0.5)).toBeCloseTo(4.5, 9);
+  });
+
+  it('GL1b: na faixa amena a altitude é a de antes, bit a bit (−1,5 °C por nível)', () => {
+    const antiga = (h: number): number => {
+      const acima = nivelContinuo(h) - 2;
+      return acima > 0 ? -1.5 * acima : 0;
+    };
+    for (let h = 0; h <= 1; h += 0.0007) {
+      expect(deltaAltitude(h, 0)).toBe(antiga(h));
+      expect(deltaAltitude(h)).toBe(antiga(h));
+    }
+    for (const s of SEMENTES) {
+      const [ix, iz] = inicioDoMundo(s);
+      for (let x = -8192; x <= 8192; x += 1024) {
+        for (let z = -8192; z <= 8192; z += 1024) {
+          const t = temperaturaDoLugar(ix + x, iz + z, s);
+          expect(t.faixa).toBe('amena');
+          expect(t.deltaAltitude).toBe(antiga(elevacao(ix + x, iz + z, s)));
+        }
+      }
+    }
+  });
+
+  it('GL1b: a taxa de altitude cresce com o frio, sem degrau, até 2× no fim da tundra', () => {
+    expect(fatorAltitude(0)).toBe(1);
+    expect(fatorAltitude(DELTA_FATOR_MAX)).toBe(FATOR_ALTITUDE_MAX);
+    expect(fatorAltitude(DELTA_CALOTA)).toBe(FATOR_ALTITUDE_MAX);
+    // Pela latitude: contínuo e monótono, atravessando todas as bordas de faixa.
+    let antes = fatorAltitude(deltaLatitude(0));
+    for (let f = 0; f <= 1.5; f += 0.0005) {
+      const k = fatorAltitude(deltaLatitude(f));
+      expect(k).toBeGreaterThanOrEqual(antes);
+      expect(k - antes).toBeLessThan(0.005);
+      antes = k;
+    }
+    // Topo de serra (nível 8, 6 acima do fundo) em cada borda de faixa.
+    const topo = (dLat: number): number => dLat + deltaAltitude(1, dLat);
+    expect(topo(0)).toBeCloseTo(-9, 9);
+    expect(topo(-9)).toBeCloseTo(-21.24, 9);
+    expect(topo(-17)).toBeCloseTo(-32.12, 9);
+    expect(topo(-25)).toBeCloseTo(-43, 9);
+    expect(topo(-30)).toBeCloseTo(-48, 9);
+  });
+
+  it('GL1b: a soma é monótona na altitude e na latitude, em várias sementes', () => {
+    for (let f = 0; f <= 1.3; f += 0.01) {
+      const dLat = deltaLatitude(f);
+      let antes = Infinity;
+      for (let h = 0; h <= 1; h += 0.01) {
+        const t = dLat + deltaAltitude(h, dLat);
+        expect(t).toBeLessThanOrEqual(antes);
+        antes = t;
+      }
+    }
+    for (let h = 0; h <= 1; h += 0.05) {
+      let antes = Infinity;
+      for (let f = 0; f <= 1.3; f += 0.001) {
+        const dLat = deltaLatitude(f);
+        const t = dLat + deltaAltitude(h, dLat);
+        expect(t).toBeLessThanOrEqual(antes);
+        antes = t;
+      }
+    }
+    // No mundo: com o mesmo `h`, andar para o polo nunca esquenta.
+    const passo = 2 * DESVIO_MAX + 1;
+    for (const s of SEMENTES) {
+      for (const h of [0, 0.4, 1]) {
+        let antes = Infinity;
+        for (let d = 0; d <= 1.2 * DIST_POLO; d += passo) {
+          const t = temperaturaMedia(777, d, s, h);
+          expect(t).toBeLessThanOrEqual(antes);
+          antes = t;
+        }
+        // Na calota a serra esfria 2×.
+        const calota = temperaturaDoLugar(0, 3 * DIST_POLO, s, h);
+        expect(calota.deltaAltitude).toBeCloseTo(FATOR_ALTITUDE_MAX * deltaAltitude(h), 9);
+      }
+    }
   });
 
   it('a elevação entra por função: um relevo trocado muda a temperatura sem constante espalhada', () => {
@@ -157,7 +238,8 @@ describe('GL1 — temperatura média por lugar', () => {
         for (let x = -2 * PASSO_BACIA; x <= 2 * PASSO_BACIA; x += 0.5) {
           const a = temperaturaMedia(x, z0, s);
           const b = temperaturaMedia(x + 0.5, z0, s);
-          expect(Math.abs(b - a)).toBeLessThan(0.6);
+          // A encosta esfria até 2× mais rápido no frio (GL1b): o teto escala junto.
+          expect(Math.abs(b - a)).toBeLessThan(0.6 * FATOR_ALTITUDE_MAX);
         }
         for (let k = -4; k <= 4; k++) {
           const xe = k * TAMANHO_CHUNK * 16;

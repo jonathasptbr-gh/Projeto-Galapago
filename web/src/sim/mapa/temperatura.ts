@@ -20,10 +20,15 @@
  * - **Desvio** (domain warp): dois `fbm` de baixa frequência entortam a faixa —
  *   a escala do continente (±8 000 células) e a da região (±600) —, então a
  *   fronteira é uma língua, nunca uma régua.
- * - **Altitude:** −1,5 °C por nível de jogo acima do fundo de bacia (nível 2),
- *   contínuo. É uma taxa constante, como o gradiente real (~6,5 °C/km): o
- *   frio da serra é proporcional à altura, e a linha de neve sobe com a
- *   temperatura da faixa — na amena só o alto da serra esfria de verdade.
+ * - **Altitude (GL1b):** −1,5 °C por nível de jogo acima do fundo de bacia
+ *   (nível 2) na faixa amena, e a TAXA cresce com o frio da latitude:
+ *   `taxa = 1,5 × (1 + min(1, ΔT_lat / −25))`, até 2× (−3 °C/nível) do fim
+ *   da tundra em diante. É linear no ΔT_lat, que já é contínuo, então não há
+ *   degrau entre faixas; a soma fica monótona na altitude e na latitude.
+ *   Por quê (operador, 2026-12-14): no frio a serra pesa mais — a linha de
+ *   neve e a de árvore descem nas faixas frias e a serra fria fica bem mais
+ *   nevada (o ar frio e seco esfria mais rápido ao subir; o úmido e ameno,
+ *   menos). Na amena nada muda: o topo da serra continua 9 °C mais frio.
  *   A elevação entra por FUNÇÃO (`elevacao` por padrão, ou o `h` pronto): se o
  *   relevo mudar (estudo M0), a temperatura segue sem constante espalhada.
  *
@@ -57,8 +62,12 @@ export const FIM_AMENA = PERFIL_LATITUDE[0][0];
 /** ΔT da calota infinita (°C). */
 export const DELTA_CALOTA = PERFIL_LATITUDE[PERFIL_LATITUDE.length - 1][1];
 
-/** Esfriamento por nível de jogo acima do fundo de bacia (°C por nível). */
+/** Esfriamento por nível de jogo acima do fundo de bacia na faixa amena (°C por nível). */
 export const ESFRIA_POR_NIVEL = 1.5;
+/** Fator máximo da taxa de altitude no frio (2× = −3 °C por nível). */
+export const FATOR_ALTITUDE_MAX = 2;
+/** ΔT de latitude em que o fator chega ao máximo (o fim da tundra). */
+export const DELTA_FATOR_MAX = -25;
 /** Nível de jogo do fundo de bacia: abaixo dele a altitude não esfria. */
 export const NIVEL_FUNDO = 2;
 
@@ -106,10 +115,21 @@ export function deltaLatitude(f: number): number {
   return DELTA_CALOTA;
 }
 
-/** ΔT da altitude (°C) para a elevação `h` (0..1 do campo): −1,5 por nível acima do 2. */
-export function deltaAltitude(h: number): number {
+/**
+ * Fator da taxa de altitude pelo ΔT de latitude: 1 na amena, cresce linear
+ * até `FATOR_ALTITUDE_MAX` em `DELTA_FATOR_MAX` (fim da tundra) e fica ali.
+ */
+export function fatorAltitude(dLat: number): number {
+  return 1 + (FATOR_ALTITUDE_MAX - 1) * clamp01(dLat / DELTA_FATOR_MAX);
+}
+
+/**
+ * ΔT da altitude (°C) para a elevação `h` (0..1 do campo) num lugar com ΔT de
+ * latitude `dLat` (0 = faixa amena): −1,5 × fator por nível acima do 2.
+ */
+export function deltaAltitude(h: number, dLat: number = 0): number {
   const acima = nivelContinuo(h) - NIVEL_FUNDO;
-  return acima > 0 ? -ESFRIA_POR_NIVEL * acima : 0;
+  return acima > 0 ? -ESFRIA_POR_NIVEL * fatorAltitude(dLat) * acima : 0;
 }
 
 /** Faixa do eixo frio pela latitude efetiva. */
@@ -151,7 +171,7 @@ export function temperaturaDoLugar(
 ): TemperaturaLugar {
   const latitude = latitudeEfetiva(x, z, semente);
   const dLat = deltaLatitude(latitude);
-  const dAlt = deltaAltitude(h ?? elevacaoDe(x, z, semente));
+  const dAlt = deltaAltitude(h ?? elevacaoDe(x, z, semente), dLat);
   return { latitude, faixa: faixaDaLatitude(latitude), deltaLatitude: dLat, deltaAltitude: dAlt, media: dLat + dAlt };
 }
 
