@@ -33,6 +33,7 @@ import { ESPECIES_F1, type EspecieF1 } from './mapa/flora_f1';
 import { CURVA_FATOR, CURVA_NA_COPA, direcaoLocal } from './curva_arvore';
 import { idadeDoBosque } from './mapa/porte';
 import { COMPRIMENTO_CAIDO } from './caidos_malha';
+import { pontosDoFruto } from './frutos';
 
 /**
  * O que o plano lê do asset: os nomes das malhas e os triângulos de cada uma
@@ -40,6 +41,8 @@ import { COMPRIMENTO_CAIDO } from './caidos_malha';
  */
 export interface AssetPlanoFlora {
   meshes: Readonly<Record<string, MalhaPlano>>;
+  /** Item 2: âncoras de fruto por malha (`Macieira_0` → pontos no espaço da malha). */
+  ancoras?: Readonly<Record<string, readonly (readonly number[])[]>>;
 }
 
 /**
@@ -57,6 +60,7 @@ export interface MalhaPlano {
 /** Resumo do asset para o Worker: nome → triângulos e faixa de altura. */
 export interface ResumoFlora {
   meshes: Record<string, { tri: number; y0?: number; y1?: number }>;
+  ancoras?: Record<string, readonly (readonly number[])[]>;
 }
 
 export function resumoDaFlora(asset: AssetPlanoFlora): ResumoFlora {
@@ -66,7 +70,7 @@ export function resumoDaFlora(asset: AssetPlanoFlora): ResumoFlora {
     const faixa = faixaYDaMalha(m);
     meshes[nome] = { tri: m.tri ?? (m.c ? m.c.length / 3 : 0), ...(faixa ? { y0: faixa[0], y1: faixa[1] } : {}) };
   }
-  return { meshes };
+  return { meshes, ...(asset.ancoras ? { ancoras: { ...asset.ancoras } } : {}) };
 }
 
 const faixasMedidas = new WeakMap<object, [number, number] | null>();
@@ -139,6 +143,8 @@ export interface PlanoFlora {
   /** Nomes de malha do asset efetivamente usados (ordem ordenada). */
   malhas: string[];
   triangulos: number;
+  /** Item 2: os frutos das árvores do plano (`sim/frutos`, PASSO_FRUTO floats cada). */
+  frutos: number[];
 }
 
 /**
@@ -362,6 +368,8 @@ export function planejarFlora(
   const beiraDeMata = opcoes.margemViva !== false && Number.isFinite(mapa.semente);
   const bordaEm: BordaEm = (x, z) => aguaComBordaEm(x, z, mapa.semente);
   const raizes = malhasDoPrefixo(asset, PREFIXO_RAIZ);
+  // Item 2: os frutos das árvores com âncora (`sim/frutos`).
+  const frutos: number[] = [];
   let arvores = 0;
   for (let i = 0; i < vegetacao.arvores.length; i++) {
     const a = vegetacao.arvores[i];
@@ -443,6 +451,14 @@ export function planejarFlora(
       arvore: i,
       ...(curva ? { curva } : {}),
     });
+    const ancoras = asset.ancoras?.[par.copa.replace(/^Folhas_/, '')];
+    if (ancoras) {
+      const escala = [base * fatorLargura, base * fatorAltura, base * fatorLargura] as const;
+      const chaoFruto = chao ?? (() => y);
+      // Só a árvore da beira (a que pende) alcança a água com o fruto que cai.
+      const aguaFruto = inc ? (x: number, z: number) => bordaEm(x, z).borda > 0 : null;
+      pontosDoFruto({ especie, ancoras, x: a.x, y, z: a.z, giro: a.giro, escala, ...(curva ? { curva } : {}) }, chaoFruto, aguaFruto, frutos);
+    }
     usadas.add(par.tronco);
     usadas.add(par.copa);
     contagens.tronco++;
@@ -653,7 +669,7 @@ export function planejarFlora(
     triangulos += malha?.tri ?? (malha?.c ? malha.c.length / 3 : 0);
   }
 
-  return { itens, arvores, subBosque, contagens, malhas, triangulos };
+  return { itens, arvores, subBosque, contagens, malhas, triangulos, frutos };
 }
 
 // --- plano em arrays tipados (Worker → thread principal) --------------------
@@ -680,6 +696,8 @@ export interface FloraTipada {
   cores: Float32Array;
   /** L5: `aCurva` de cada instância (4 floats; zero = reta, e o que não é árvore). */
   curvas: Float32Array;
+  /** Item 2: os frutos do plano (`sim/frutos`, PASSO_FRUTO floats cada). */
+  frutos: Float32Array;
   arvores: number;
   subBosque: number;
   contagens: Record<TipoFlora, number>;
@@ -790,6 +808,7 @@ export function floraTipada(plano: PlanoFlora): FloraTipada {
     matrizes,
     cores,
     curvas,
+    frutos: new Float32Array(plano.frutos),
     arvores: plano.arvores,
     subBosque: plano.subBosque,
     contagens: { ...plano.contagens },

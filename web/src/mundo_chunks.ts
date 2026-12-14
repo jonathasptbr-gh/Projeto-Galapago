@@ -1548,7 +1548,7 @@ export async function construirCenaJanela(
       }
       return {
         grupo: chunksGrupo,
-        plano: { itens: [], arvores, subBosque, contagens, malhas: [...malhas].sort(), triangulos },
+        plano: { itens: [], arvores, subBosque, contagens, malhas: [...malhas].sort(), triangulos, frutos: [] },
         triangulos,
         drawCalls,
         ms,

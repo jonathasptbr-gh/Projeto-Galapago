@@ -6,8 +6,8 @@
 
 ## Plantas e comida
 
-As seis árvores F1 já têm estruturas e âncoras para frutos; ainda faltam
-frutos visíveis e sazonalidade. Depois, F2 propõe amora, framboesa, mirtilo,
+As seis árvores F1 já dão fruto com calendário
+([guia](../guias/flora.md#frutos-nas-árvores-item-2-f1)). Depois, F2 propõe amora, framboesa, mirtilo,
 rosa-mosqueta, azevinho, morango silvestre, cenoura-selvagem e cogumelos em
 nichos de chão e arbusto. F3 propõe taboa, nenúfar, agrião, junco e cascalho
 na água/margem/pântano. Colheita, efeitos alimentares e persistência

@@ -1,0 +1,41 @@
+{
+ "_leia": "Camada de fruto (item 2, F1). Fenologia por espécie em FRAÇÃO DO ANO (0 = início da primavera, 0,25 verão, 0,5 outono, 0,75 inverno; fim > 1 passa do ano). Cada fruto sorteia um atraso próprio em ±espalhamento, então a árvore floresce e amadurece aos poucos. Fases: flor → verde (cresce de tamanho_verde a 1) → maduro → (cai no chão com a chance `cai` e some no fim de `chao_ate`; senão some da árvore em `queda`). `pega` = fração das flores que vira fruto. `por_ancora` = frutos em cada âncora da malha (cacho em volta da ponta do galho); `raio` em unidades do mundo (exagerado para ler na tela: a maçã de verdade sumiria). As estações de flor e fruto seguem dados/flora_especies.json; as datas exatas dentro da estação são valores plausíveis, a calibrar no aparelho.",
+ "especies": {
+  "macieira": {
+   "fruto": "maca", "forma": "redondo", "raio": 0.085, "por_ancora": 3, "cacho": 0.38,
+   "flor": [0.04, 0.15], "verde": 0.15, "maduro": 0.52, "queda": 0.68, "chao_ate": 0.78,
+   "espalhamento": 0.03, "pega": 0.8, "cai": 0.7, "tamanho_verde": 0.45,
+   "cor_flor": "#f6e6ee", "cor_verde": "#8fbf4a", "cor_maduro": "#c8322a", "cor_chao": "#7a3a22"
+  },
+  "cerejeira": {
+   "fruto": "cereja", "forma": "redondo", "raio": 0.05, "por_ancora": 5, "cacho": 0.42,
+   "flor": [0.03, 0.12], "verde": 0.12, "maduro": 0.29, "queda": 0.42, "chao_ate": 0.47,
+   "espalhamento": 0.025, "pega": 0.75, "cai": 0.4, "tamanho_verde": 0.5,
+   "cor_flor": "#f7c6d8", "cor_verde": "#a6c14e", "cor_maduro": "#8e1424", "cor_chao": "#4e1018"
+  },
+  "carvalho": {
+   "fruto": "bolota", "forma": "oval", "raio": 0.055, "por_ancora": 4, "cacho": 0.4,
+   "flor": [0.06, 0.14], "verde": 0.14, "maduro": 0.55, "queda": 0.68, "chao_ate": 0.88,
+   "espalhamento": 0.03, "pega": 0.7, "cai": 0.9, "tamanho_verde": 0.45,
+   "cor_flor": "#c9c46a", "cor_verde": "#7f9a3c", "cor_maduro": "#8a5a2b", "cor_chao": "#6a4424"
+  },
+  "castanheiro": {
+   "fruto": "castanha", "forma": "ourico", "raio": 0.08, "por_ancora": 3, "cacho": 0.4,
+   "flor": [0.12, 0.22], "verde": 0.22, "maduro": 0.57, "queda": 0.68, "chao_ate": 0.86,
+   "espalhamento": 0.03, "pega": 0.75, "cai": 0.9, "tamanho_verde": 0.4,
+   "cor_flor": "#efe3a0", "cor_verde": "#9cbb44", "cor_maduro": "#8c6a2e", "cor_chao": "#5e3f22"
+  },
+  "butia": {
+   "fruto": "butia", "forma": "redondo", "raio": 0.045, "por_ancora": 12, "cacho": 0.32,
+   "flor": [0.1, 0.2], "verde": 0.2, "maduro": 0.42, "queda": 0.62, "chao_ate": 0.7,
+   "espalhamento": 0.04, "pega": 0.85, "cai": 0.6, "tamanho_verde": 0.55,
+   "cor_flor": "#e8d27a", "cor_verde": "#9aa845", "cor_maduro": "#e89a26", "cor_chao": "#9a6024"
+  },
+  "conifera": {
+   "fruto": "pinha", "forma": "pinha", "raio": 0.075, "por_ancora": 3, "cacho": 0.35,
+   "flor": null, "verde": 0.08, "maduro": 0.55, "queda": 0.85, "chao_ate": 1.05,
+   "espalhamento": 0.03, "pega": 0.8, "cai": 0.85, "tamanho_verde": 0.5,
+   "cor_flor": "#c9b26a", "cor_verde": "#6f8a3e", "cor_maduro": "#7a5530", "cor_chao": "#5a3e24"
+  }
+ }
+}

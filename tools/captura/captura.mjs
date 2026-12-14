@@ -30,6 +30,8 @@ const lobo = arg('--lobo', '')?.split(',').map(Number);
 // --cheia F (0..1): a cheia regional (A7e) começa em F — os rios e lagos sobem
 // F × 15 cm e descem devagar (~150 s), o bastante para o print.
 const cheia = Number(arg('--cheia', '0'));
+// --estacao N (0 primavera … 3 inverno): o relógio pula para o dia 14 dessa estação, às 11 h.
+const estacao = arg('--estacao', '');
 const publicada = 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
 
 let servidor;
@@ -116,9 +118,10 @@ try {
     null, { timeout: 180_000 });
   await p.waitForTimeout(espera);
   let aguaOk = null;
-  if (naAgua || zoom !== 1 || origemLobo || cheia > 0) {
-    aguaOk = await p.evaluate(({ naAgua, zoom, lobo, origemLobo, cheia }) => {
+  if (naAgua || zoom !== 1 || origemLobo || cheia > 0 || estacao !== '') {
+    aguaOk = await p.evaluate(({ naAgua, zoom, lobo, origemLobo, cheia, estacao }) => {
       const G = window.__GALAPAGO__;
+      if (estacao !== '') G.tempo.pularPara({ estacao: Number(estacao), diaDaEstacao: 14, hora: 11 });
       let achou = !naAgua;
       if (origemLobo) {
         // A origem de agora: a janela pode ter andado durante a espera.
@@ -149,7 +152,7 @@ try {
       }
       if (zoom !== 1) G.rig.zoomBy(zoom);
       return achou;
-    }, { naAgua, zoom, lobo, origemLobo, cheia });
+    }, { naAgua, zoom, lobo, origemLobo, cheia, estacao });
     // Dois quadros para o corpo chegar ao lugar novo, a câmera vai até ele e mais dois quadros.
     const q0 = await p.evaluate(() => window.__capQuadros);
     await p.waitForFunction((n) => window.__capQuadros >= n + 2, q0, { timeout: 180_000 });

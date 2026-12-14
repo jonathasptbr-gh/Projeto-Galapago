@@ -18,8 +18,8 @@ pareados, samambaias, sub-bosque, rochas e troncos caídos) e
 duas variantes). Falha de carregamento usa árvores simples, sem apagar a
 vegetação da simulação. A copa recebe vento, estação, neve e oclusão diante
 da criatura; parâmetros de cada F1 estão em
-[`flora_especies.json`](../../dados/flora_especies.json). As âncoras de
-frutos existem, **os frutos ainda não aparecem**.
+[`flora_especies.json`](../../dados/flora_especies.json). Nas âncoras de
+cada F1 nascem os **frutos**, que seguem o calendário (seção abaixo).
 
 ## Reproduzir a arte
 
@@ -62,7 +62,7 @@ Na beira dos rios, `planejarFlora` também põe as pedras, seixos e plantas
 da margem viva (itens com `margem`, pela linha do rio e não pela célula; ver
 o [guia da água](agua.md#rios-orgânicos-hierarquia-e-bordas-a8)).
 
-Frutos F1, arbustos/chão F2 e margem/pântano F3 estão no
+Arbustos/chão F2 e margem/pântano F3 estão no
 [roadmap](../ROADMAP.md), não no render atual.
 
 Beira de mata (R6): a árvore a até 3 u da água se **curva** para ela (L5,
@@ -115,3 +115,44 @@ viva. Tudo por regra, provado em várias sementes e janelas
   chunk têm geometria própria só para o `aCurva` (os vértices são os da
   compartilhada). `curvarPonto` é a mesma conta em TypeScript, para pôr
   âncoras (frutos) na árvore curvada.
+
+## Frutos nas árvores (item 2, F1)
+
+As seis F1 dão fruto nas âncoras da malha (`meta.ancoras` do
+`flora_f1.json`): maçã, cereja, bolota, castanha (ouriço), butiá e pinha.
+Tudo por regra, provado em várias sementes e janelas e nas quatro estações
+([`frutos_f1.test.ts`](../../web/tests/frutos_f1.test.ts)).
+
+- **Camada de fruto** ([frutos](../../web/src/sim/frutos.ts), pura): a
+  *fenologia* (`estadoDoFruto`) diz, pela fração do ano e pelo sorteio de cada
+  fruto, se ele é flor, verde, maduro, está no chão ou não existe, com tamanho
+  e cor; o *lugar* (`pontosDoFruto`) faz de cada âncora um cacho de
+  `por_ancora` frutos pendendo da ponta do galho, passado pela curva da
+  árvore da beira (`curvarPonto`), pelo porte, pelo giro e pela posição — a
+  conta da instância da copa — e sorteia onde ele cai (até 0,45 u em volta;
+  na água ele some); `preencherFrutos` escreve só os visíveis. O F2 reusa as
+  três partes com fenologia e âncoras próprias.
+- **Calendário** ([frutos.json](../../dados/frutos.json)): datas em fração
+  do ano dentro das estações de flor e fruto do `flora_especies.json`. Cada
+  fruto tem atraso próprio (±3–4% do ano), então a árvore floresce e
+  amadurece aos poucos; parte das flores não vinga (`pega`), e do maduro uma
+  parte cai (`cai`) e o resto some na árvore. No chão escurece e encolhe até
+  sumir (`chao_ate`). Nas caducas a árvore fica vazia no inverno; a pinha
+  segura até o inverno e fica no chão até o começo da primavera. As datas
+  dentro da estação e os tamanhos são valores plausíveis (raio 4,5–8,5 cm do
+  mundo, exagerado para ler na tela), a calibrar no aparelho.
+- **Desenho** ([frutos_view](../../web/src/frutos_view.ts)): uma
+  `InstancedMesh` por chunk (icosaedro de 20 triângulos, cor por instância,
+  sem sombra), montada com a flora do chunk (o Worker leva as âncoras no
+  `ResumoFlora` e devolve os frutos no `FloraTipada`). A cada 1/8 de dia de
+  jogo o laço reescreve só os visíveis; sem fruto visível a instância some
+  (sem chamada de desenho). O fruto no galho balança com a copa da árvore
+  (a mesma conta rígida da copa); o do chão fica parado.
+- **Custo** (janela `(42, 96, 144)`, 25 chunks): até ~2 900 frutos
+  visíveis no pico (fim da primavera) = +58 mil triângulos (706 → 764 mil,
+  abaixo dos 800 mil da flora) e até +23 chamadas de desenho (437 → 460);
+  no inverno, quase nada.
+- **Testar**: ⚙ → TEMPO → CLIMA pula de estação (LIMPO = primavera,
+  ENSOLARADO = verão, NUBLADO = outono, NEBLINA = inverno); o ACELERADOR
+  (até 1000×) passa o ano em ~2 min 41 s. `tools/captura.sh --estacao N`
+  faz o mesmo na captura.

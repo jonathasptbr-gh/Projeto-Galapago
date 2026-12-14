@@ -8,6 +8,8 @@ import { definirSombraSoDaTela } from './sombra_tela';
 import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
+import { atualizarFrutos } from './frutos_view';
+import { fracaoDoAno } from './sim/frutos';
 import { atualizarOclusao } from './oclusao_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
 import { RespingosAguaView } from './agua_respingos_view';
@@ -1587,6 +1589,8 @@ function loop(now: number): void {
       world.sunDir,
       ceu.luzCena
     );
+    // Item 2: frutos das árvores pelo calendário (`sim/frutos`).
+    atualizarFrutos(fracaoDoAno(et));
     if (superficie) {
       // A superfície anda em SEGUNDOS DE JOGO (o `fator` e o acelerador já
       // entram aqui, como no relógio), num passo AGREGADO só, a cada 1/30 s

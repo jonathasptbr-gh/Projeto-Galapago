@@ -46,6 +46,8 @@ import { malhasDaBeira } from './sim/beira_malha';
 import { malhasDeCaidos } from './sim/caidos_malha';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
+import { criarCamadaFruto, criarMaterialFruto } from './frutos_view';
+import { ancorasDoAsset } from './sim/frutos';
 import {
   floraTipada,
   planejarFlora,
@@ -80,6 +82,8 @@ export interface FloraAsset {
     [chave: string]: unknown;
   };
   meshes: Record<string, MalhaFlora>;
+  /** Item 2: âncoras de fruto por malha (`Macieira_0`), do `meta.ancoras` do `flora_f1.json`. */
+  ancoras?: Record<string, number[][]>;
 }
 
 /**
@@ -158,7 +162,10 @@ export function carregarFloraF1(): Promise<FloraAsset | null> {
       for (const nome of Object.keys(novos.meshes)) {
         if (base.meshes[nome]) throw new Error(`F1 colide com a malha congelada: ${nome}`);
       }
-      return { meta: base.meta, meshes: { ...base.meshes, ...novos.meshes } };
+      // Item 2: as âncoras de fruto, levadas à casca da copa (`sim/frutos`).
+      const brutas = lidos.meta?.ancoras as Record<string, number[][]> | undefined;
+      const ancoras = brutas ? ancorasDoAsset(brutas, lidos.meshes) : undefined;
+      return { meta: base.meta, meshes: { ...base.meshes, ...novos.meshes }, ...(ancoras ? { ancoras } : {}) };
     })().catch((erro: unknown) => {
       console.warn('[flora] árvores F1 indisponíveis; fica a flora anterior:', erro);
       return null;
@@ -399,6 +406,8 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = ''): 
 export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const { asset } = opcoes;
   const materiais = criarMateriaisFlora(opcoes, Boolean(asset.meshes.Folhas_Butia_0 && asset.meshes.Folhas_Conifera_0));
+  // Item 2: os frutos (`frutos_view`), um material para todos os chunks.
+  const materialFruto = criarMaterialFruto(opcoes.wind);
   const geometrias = new Map<string, THREE.BufferGeometry>();
 
   const geometria = (nome: string): THREE.BufferGeometry | null => {
@@ -568,10 +577,15 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       grupo.add(inst);
       desenhos++;
     }
+    // Item 2: os frutos das árvores do chunk (uma instância; some sem fruto visível).
+    const camadaFruto = criarCamadaFruto(dados.frutos, materialFruto);
+    if (camadaFruto) grupo.add(camadaFruto.malha);
+    grupo.userData.frutos = camadaFruto?.total ?? 0;
 
     // O descarte é do GRUPO, não do sistema: geometria e materiais são
     // compartilhados entre as janelas e só morrem no `descartar()` do sistema.
     const descartar = (): void => {
+      camadaFruto?.descartar();
       grupo.removeFromParent();
       grupo.traverse((o) => {
         const inst = o as THREE.InstancedMesh;
@@ -604,6 +618,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       contagens: dados.contagens,
       malhas: dados.malhas,
       triangulos: dados.triangulos,
+      frutos: [],
     };
     return montarTipada(dados, plano, performance.now());
   };
@@ -613,7 +628,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const descartar = (): void => {
     for (const geo of geometrias.values()) geo.dispose();
     geometrias.clear();
-    for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.copaPerene, materiais.sombraArvore]) mat?.dispose();
+    for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.copaPerene, materiais.sombraArvore, materialFruto]) mat?.dispose();
   };
 
   return { materiais, montar, montarPreparada, descartarCena, descartar };

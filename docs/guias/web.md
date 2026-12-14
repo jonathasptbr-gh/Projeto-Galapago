@@ -91,6 +91,7 @@ tools/captura.sh --saida /tmp/x.png --espera 4000
 tools/captura.sh --local --qualidade baixa  # perfil de qualidade (vale ?qualidade=)
 tools/captura.sh --local --na-agua --zoom 0.4   # lobo no lago mais próximo, câmera perto
 tools/captura.sh --local --lobo 141,203 --zoom 0.3  # lobo num ponto do mundo (x,z)
+tools/captura.sh --local --estacao 2       # dia 14 do outono, 11 h (0 primavera … 3 inverno)
 ```
 
 Imprime uma linha JSON (`ok`, `quadros`, `draws`, `triangulos`, `perdas`,

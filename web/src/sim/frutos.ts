@@ -1,0 +1,409 @@
+/**
+ * CAMADA DE FRUTO (item 2, F1) — pura e determinística.
+ *
+ * Três partes, reaproveitáveis pelo F2 (arbustos e chão), que só precisa de
+ * fenologia nova em `dados/frutos.json` e de chamar `pontosDoFruto` com as
+ * âncoras da planta dele:
+ *
+ * 1. **Fenologia** (`estadoDoFruto`): pela fração do ano e pelo sorteio do
+ *    fruto, em que fase ele está — flor, verde, maduro, no chão ou nada —, o
+ *    tamanho e a cor. Cada fruto tem um atraso próprio (±`espalhamento`), então
+ *    a árvore floresce e amadurece aos poucos; parte das flores não vinga
+ *    (`pega`) e parte do maduro some na árvore em vez de cair (`cai`).
+ * 2. **Lugar** (`pontosDoFruto`): cada âncora da malha (ponta de galho) vira
+ *    um cacho de `por_ancora` frutos no espaço da malha, que passa pela curva
+ *    da árvore da beira (`curvarPonto`), pela escala de porte, pelo giro e pela
+ *    posição — a mesma conta da instância da copa. Cada fruto guarda também o
+ *    ponto no chão onde cai (sorteado em volta da projeção do galho) e se ali
+ *    é água (o fruto que cai no rio some).
+ * 3. **Buffers** (`preencherFrutos`): os pontos de um chunk e a fração do ano
+ *    viram matrizes, cores e a base da árvore (para o vento da copa) só dos
+ *    frutos visíveis — o desenho (`frutos_view.ts`) só copia.
+ *
+ * Nada aqui sabe de `three` nem de DOM; o sorteio é `hash2` da posição.
+ */
+
+import frutosJson from '../data/frutos.json';
+import { hash2 } from './mapa/ruido';
+import { curvarPonto, type CurvaArvore } from './curva_arvore';
+
+export type FaseFruto = 'nada' | 'flor' | 'verde' | 'maduro' | 'chao';
+export type FormaFruto = 'redondo' | 'oval' | 'ourico' | 'pinha';
+
+export interface FenologiaFruto {
+  fruto: string;
+  forma: FormaFruto;
+  /** Raio do fruto maduro, em unidades do mundo. */
+  raio: number;
+  porAncora: number;
+  /** Raio do cacho em volta da âncora (unidades da malha). */
+  cacho: number;
+  /** Janela da flor (fração do ano) ou `null` (a conífera não floresce à vista). */
+  flor: [number, number] | null;
+  verde: number;
+  maduro: number;
+  queda: number;
+  chaoAte: number;
+  espalhamento: number;
+  pega: number;
+  cai: number;
+  tamanhoVerde: number;
+  corFlor: Rgb;
+  corVerde: Rgb;
+  corMaduro: Rgb;
+  corChao: Rgb;
+}
+
+export type Rgb = [number, number, number];
+
+function hexParaRgb(hex: string): Rgb {
+  const n = parseInt(hex.slice(1), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+interface FrutoJson {
+  fruto: string; forma: string; raio: number; por_ancora: number; cacho: number;
+  flor: number[] | null; verde: number; maduro: number; queda: number; chao_ate: number;
+  espalhamento: number; pega: number; cai: number; tamanho_verde: number;
+  cor_flor: string; cor_verde: string; cor_maduro: string; cor_chao: string;
+}
+
+function lerFenologia(j: FrutoJson): FenologiaFruto {
+  return {
+    fruto: j.fruto,
+    forma: j.forma as FormaFruto,
+    raio: j.raio,
+    porAncora: j.por_ancora,
+    cacho: j.cacho,
+    flor: j.flor ? [j.flor[0], j.flor[1]] : null,
+    verde: j.verde,
+    maduro: j.maduro,
+    queda: j.queda,
+    chaoAte: j.chao_ate,
+    espalhamento: j.espalhamento,
+    pega: j.pega,
+    cai: j.cai,
+    tamanhoVerde: j.tamanho_verde,
+    corFlor: hexParaRgb(j.cor_flor),
+    corVerde: hexParaRgb(j.cor_verde),
+    corMaduro: hexParaRgb(j.cor_maduro),
+    corChao: hexParaRgb(j.cor_chao),
+  };
+}
+
+const TABELA = (frutosJson as { especies: Record<string, FrutoJson> }).especies;
+/** As espécies com fruto, numa ordem fixa (o índice vai no buffer). */
+export const ESPECIES_FRUTO: readonly string[] = Object.keys(TABELA);
+const FENOLOGIAS: readonly FenologiaFruto[] = ESPECIES_FRUTO.map((e) => lerFenologia(TABELA[e]));
+
+export function indiceDaEspecie(especie: string): number {
+  return ESPECIES_FRUTO.indexOf(especie);
+}
+export function fenologiaDe(especie: string | number): FenologiaFruto | null {
+  const i = typeof especie === 'number' ? especie : indiceDaEspecie(especie);
+  return FENOLOGIAS[i] ?? null;
+}
+
+/** Fração do ano (0 = início da primavera) do estado do relógio (`Tempo.estado()`). */
+export function fracaoDoAno(e: { diaNoAno: number; diasPorAno: number; hora: number }): number {
+  const f = (e.diaNoAno + e.hora / 24) / Math.max(1, e.diasPorAno);
+  return f - Math.floor(f);
+}
+
+export interface EstadoFruto {
+  fase: FaseFruto;
+  /** Multiplica o raio (0 = invisível). */
+  tamanho: number;
+  cor: Rgb;
+}
+
+const NADA: EstadoFruto = { fase: 'nada', tamanho: 0, cor: [0, 0, 0] };
+
+const suave = (t: number): number => {
+  const x = t < 0 ? 0 : t > 1 ? 1 : t;
+  return x * x * (3 - 2 * x);
+};
+const mistura = (a: Rgb, b: Rgb, t: number): Rgb => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
+
+/** Fase de um fruto pelo tempo `u` já descontado o atraso dele (pode passar de 1). */
+function faseEm(f: FenologiaFruto, u: number, vinga: boolean, cai: boolean, queda: number): EstadoFruto | null {
+  if (f.flor && u >= f.flor[0] && u < f.flor[1]) {
+    const t = (u - f.flor[0]) / (f.flor[1] - f.flor[0]);
+    // A flor abre e murcha; a que vinga passa direto ao fruto verde pequeno.
+    const abre = suave(t / 0.2), murcha = vinga ? 1 : 1 - suave((t - 0.75) / 0.25);
+    return { fase: 'flor', tamanho: 0.85 * abre * murcha, cor: f.corFlor };
+  }
+  if (!vinga) return null;
+  if (u >= f.verde && u < f.maduro) {
+    const t = (u - f.verde) / (f.maduro - f.verde);
+    return { fase: 'verde', tamanho: f.tamanhoVerde + (1 - f.tamanhoVerde) * suave(t / 0.85), cor: f.corVerde };
+  }
+  if (u >= f.maduro && u < queda) {
+    const t = (u - f.maduro) / Math.max(1e-6, queda - f.maduro);
+    // Vira de cor no começo; o que não cai murcha (comido, seco) no fim.
+    const murcha = cai ? 1 : 1 - 0.6 * suave((t - 0.7) / 0.3);
+    return { fase: 'maduro', tamanho: murcha, cor: mistura(f.corVerde, f.corMaduro, suave(t / 0.3)) };
+  }
+  if (cai && u >= queda && u < f.chaoAte) {
+    const t = (u - queda) / Math.max(1e-6, f.chaoAte - queda);
+    // No chão escurece e encolhe até sumir (apodrece, é comido, enterra).
+    return { fase: 'chao', tamanho: 1 - 0.75 * suave((t - 0.55) / 0.45), cor: mistura(f.corMaduro, f.corChao, suave(t / 0.5)) };
+  }
+  return null;
+}
+
+/**
+ * O estado de um fruto na fração do ano `fracao`. `h1..h3` em [0, 1) são o
+ * sorteio dele (atraso, vingar/cair, dia da queda).
+ */
+export function estadoDoFruto(f: FenologiaFruto, fracao: number, h1: number, h2: number, h3: number): EstadoFruto {
+  let u = fracao - (h1 * 2 - 1) * f.espalhamento;
+  u -= Math.floor(u);
+  const vinga = h2 < f.pega;
+  // Entre os que vingam, a fração `cai` vai ao chão (o sorteio é o mesmo h2, reescalado).
+  const cai = vinga && h2 / f.pega < f.cai;
+  const queda = f.queda + (h3 - 0.5) * 0.06;
+  return faseEm(f, u, vinga, cai, queda) ?? faseEm(f, u + 1, vinga, cai, queda) ?? NADA;
+}
+
+// --- âncoras na casca da copa ---------------------------------------------------
+
+/** Folhas além da âncora que ainda a escondem (o fruto fica na casca, não fora dela). */
+const FOLHAS_POR_FORA = 3;
+/** Raio do cilindro (unidades da malha) em que se contam as folhas à frente. */
+const CILINDRO_CASCA = 0.45;
+/** Quanto a âncora pode andar para fora, no máximo (unidades da malha). */
+export const CASCA_MAX = 1.6;
+
+/**
+ * As âncoras da oficina ficam na ponta do galho, ~2 u do eixo, mas a copa de
+ * cartões vai a ~3 u: o fruto ali some dentro das folhas. Cada âncora anda
+ * para fora, na direção que sai do centro das folhas, até restarem só
+ * `FOLHAS_POR_FORA` vértices de folha à frente dela (num cilindro estreito):
+ * é a casca da copa, onde o fruto se vê. Feito uma vez por malha ao carregar.
+ */
+export function ancoraNaCasca(
+  ancoras: readonly (readonly number[])[],
+  folhas: ArrayLike<number>,
+): number[][] {
+  let cx = 0, cy = 0, cz = 0;
+  const nv = Math.floor(folhas.length / 3);
+  for (let i = 0; i < nv * 3; i += 3) { cx += folhas[i]; cy += folhas[i + 1]; cz += folhas[i + 2]; }
+  if (nv) { cx /= nv; cy /= nv; cz /= nv; }
+  const saida: number[][] = [];
+  const frente: number[] = [];
+  for (const a of ancoras) {
+    let ux = a[0] - cx, uy = a[1] - cy, uz = a[2] - cz;
+    // Para fora e um pouco para cima: o fruto aparece na borda da copa vista do alto.
+    const lh = Math.hypot(ux, uz);
+    if (lh < 1e-6) { saida.push([a[0], a[1], a[2]]); continue; }
+    uy = Math.max(uy, 0);
+    const l = Math.hypot(ux, uy, uz);
+    ux /= l; uy /= l; uz /= l;
+    frente.length = 0;
+    for (let i = 0; i < nv * 3; i += 3) {
+      const dx = folhas[i] - a[0], dy = folhas[i + 1] - a[1], dz = folhas[i + 2] - a[2];
+      const s = dx * ux + dy * uy + dz * uz;
+      if (s <= 0) continue;
+      const px = dx - ux * s, py = dy - uy * s, pz = dz - uz * s;
+      if (px * px + py * py + pz * pz < CILINDRO_CASCA * CILINDRO_CASCA) frente.push(s);
+    }
+    frente.sort((p, q) => q - p);
+    const t = frente.length > FOLHAS_POR_FORA ? Math.min(CASCA_MAX, frente[FOLHAS_POR_FORA]) : 0;
+    saida.push([a[0] + ux * t, a[1] + uy * t, a[2] + uz * t]);
+  }
+  return saida;
+}
+
+/**
+ * As âncoras de fruto do asset (`meta.ancoras` do `flora_f1.json`, por nome
+ * `Macieira_0`), já na casca da copa `Folhas_<nome>` dele.
+ */
+export function ancorasDoAsset(
+  ancoras: Readonly<Record<string, readonly (readonly number[])[]>>,
+  malhas: Readonly<Record<string, { v?: ArrayLike<number> }>>,
+): Record<string, number[][]> {
+  const out: Record<string, number[][]> = {};
+  for (const nome of Object.keys(ancoras).sort()) {
+    const folhas = malhas[`Folhas_${nome}`]?.v;
+    out[nome] = folhas ? ancoraNaCasca(ancoras[nome], folhas) : ancoras[nome].map((a) => [a[0], a[1], a[2]]);
+  }
+  return out;
+}
+
+// --- lugar dos frutos -------------------------------------------------------
+
+/** Floats por fruto no buffer de pontos. */
+export const PASSO_FRUTO = 12;
+/*
+ * Layout de um fruto (12 floats):
+ *  0..2  ponto no galho (mundo)     3..5  ponto no chão (mundo; y = chão)
+ *  6..8  base da árvore (mundo)     9     escala horizontal da árvore (vento)
+ *  10    índice da espécie          11    semente inteira do fruto (gera h1..h3)
+ * O y do chão é NaN quando o fruto cairia na água (ele some em vez de cair).
+ */
+
+export interface ArvoreComFruto {
+  especie: string;
+  /** Âncoras no espaço da malha (as do `flora_f1.json`, por variante). */
+  ancoras: readonly (readonly number[])[];
+  x: number;
+  y: number;
+  z: number;
+  giro: number;
+  /** Escala da instância (largura, altura, largura). */
+  escala: readonly [number, number, number];
+  /** `[dx, dz, ângulo, comprimento]` da árvore curvada da beira (L5), ou nada. */
+  curva?: readonly [number, number, number, number];
+}
+
+const SAL_FRUTO = 0x5f7a;
+/** Raio (mundo) em que o fruto pode rolar ao cair, além da projeção do galho. */
+export const ROLA_NO_CHAO = 0.45;
+
+/**
+ * Os frutos de uma árvore, empilhados em `saida` (PASSO_FRUTO floats cada).
+ * `chao(x, z)` dá a altura do chão; `agua(x, z)`, se o ponto é água. Devolve
+ * quantos frutos entraram.
+ */
+export function pontosDoFruto(
+  arv: ArvoreComFruto,
+  chao: (x: number, z: number) => number,
+  agua: ((x: number, z: number) => boolean) | null,
+  saida: number[],
+): number {
+  const fen = fenologiaDe(arv.especie);
+  if (!fen || !arv.ancoras.length) return 0;
+  const ie = indiceDaEspecie(arv.especie);
+  const curva: CurvaArvore | null = arv.curva && arv.curva[2] > 0
+    ? { dx: arv.curva[0], dz: arv.curva[1], angulo: arv.curva[2], comprimento: arv.curva[3] }
+    : null;
+  const c = Math.cos(arv.giro), s = Math.sin(arv.giro);
+  const [sx, sy, sz] = arv.escala;
+  // Semente da árvore pela posição (a mesma árvore, os mesmos frutos).
+  const qx = Math.floor(arv.x * 16), qz = Math.floor(arv.z * 16);
+  let n = 0;
+  for (let a = 0; a < arv.ancoras.length; a++) {
+    const p = arv.ancoras[a];
+    for (let k = 0; k < fen.porAncora; k++) {
+      const sal = SAL_FRUTO + a * 97 + k * 13;
+      // Cacho: um ponto numa bola achatada em volta da ponta, puxado para baixo
+      // (o fruto pende do galho).
+      const ang = hash2(qx, qz, sal) * Math.PI * 2;
+      const r = fen.cacho * Math.sqrt(hash2(qx, qz, sal + 1));
+      const dy = -fen.cacho * (0.15 + 0.6 * hash2(qx, qz, sal + 2));
+      const local: [number, number, number] = [p[0] + Math.cos(ang) * r, p[1] + dy, p[2] + Math.sin(ang) * r];
+      const q = curva ? curvarPonto(local, curva) : local;
+      // Escala, giro em Y (a mesma rotação de `comporGiroY`) e posição.
+      const lx = q[0] * sx, ly = q[1] * sy, lz = q[2] * sz;
+      const gx = arv.x + lx * c + lz * s;
+      const gy = arv.y + ly;
+      const gz = arv.z - lx * s + lz * c;
+      const angC = hash2(qx, qz, sal + 3) * Math.PI * 2;
+      const rc = ROLA_NO_CHAO * Math.sqrt(hash2(qx, qz, sal + 4));
+      const cx = gx + Math.cos(angC) * rc, cz = gz + Math.sin(angC) * rc;
+      const naAgua = agua ? agua(cx, cz) : false;
+      saida.push(
+        gx, gy, gz,
+        cx, naAgua ? NaN : chao(cx, cz), cz,
+        arv.x, arv.y, arv.z, sx,
+        ie, Math.floor(hash2(qx, qz, sal + 5) * 0x7fffff),
+      );
+      n++;
+    }
+  }
+  return n;
+}
+
+/** Os três sorteios de um fruto a partir da semente guardada no buffer. */
+export function sorteiosDoFruto(semente: number): [number, number, number] {
+  const s = semente | 0;
+  return [hash2(s, 1, SAL_FRUTO), hash2(s, 2, SAL_FRUTO), hash2(s, 3, SAL_FRUTO)];
+}
+
+// --- buffers do desenho ---------------------------------------------------------
+
+/** Proporção (x, y, z) do sólido por forma: a bolota é oval, a pinha comprida. */
+export const PROPORCAO: Readonly<Record<FormaFruto, Rgb>> = {
+  redondo: [1, 1, 1],
+  oval: [0.85, 1.3, 0.85],
+  ourico: [1.05, 0.95, 1.05],
+  pinha: [0.8, 1.55, 0.8],
+};
+
+export interface BuffersFruto {
+  /** 16 floats por instância (coluna a coluna, como o `instanceMatrix`). */
+  matrizes: Float32Array;
+  /** RGB por instância. */
+  cores: Float32Array;
+  /** Base da árvore e escala horizontal dela (0 = no chão, sem vento). */
+  bases: Float32Array;
+}
+
+export function novosBuffersFruto(capacidade: number): BuffersFruto {
+  return {
+    matrizes: new Float32Array(capacidade * 16),
+    cores: new Float32Array(capacidade * 3),
+    bases: new Float32Array(capacidade * 4),
+  };
+}
+
+/** Contagem por fase, para teste e medição. */
+export type ContagemFases = Record<FaseFruto, number>;
+
+/**
+ * Escreve em `buf` só os frutos visíveis em `fracao` (fração do ano) e
+ * devolve quantos são. `contagem`, se vier, soma por fase.
+ */
+export function preencherFrutos(
+  pontos: Float32Array | readonly number[],
+  fracao: number,
+  buf: BuffersFruto,
+  contagem?: ContagemFases,
+): number {
+  let n = 0;
+  const total = Math.floor(pontos.length / PASSO_FRUTO);
+  for (let i = 0; i < total; i++) {
+    const o = i * PASSO_FRUTO;
+    const fen = FENOLOGIAS[pontos[o + 10]];
+    if (!fen) continue;
+    const [h1, h2, h3] = sorteiosDoFruto(pontos[o + 11]);
+    const e = estadoDoFruto(fen, fracao, h1, h2, h3);
+    if (contagem) contagem[e.fase]++;
+    if (e.fase === 'nada' || e.tamanho <= 0.02) continue;
+    const noChao = e.fase === 'chao';
+    if (noChao && !Number.isFinite(pontos[o + 4])) continue; // caiu na água
+    const flor = e.fase === 'flor';
+    // A flor é um tufo claro do tamanho de um fruto médio, achatado.
+    const r = (flor ? Math.max(fen.raio, 0.06) : fen.raio) * e.tamanho;
+    const prop = flor ? ([1.1, 0.7, 1.1] as Rgb) : PROPORCAO[fen.forma];
+    const x = noChao ? pontos[o + 3] : pontos[o];
+    // No chão o fruto deita meio afundado (a pinha deitada fica baixa).
+    const y = noChao ? pontos[o + 4] + r * 0.55 : pontos[o + 1];
+    const z = noChao ? pontos[o + 5] : pontos[o + 2];
+    const m = n * 16;
+    const ex = r * prop[0], ez = r * prop[2];
+    const ey = noChao && fen.forma === 'pinha' ? r * 0.8 : r * prop[1];
+    buf.matrizes[m] = ex; buf.matrizes[m + 1] = 0; buf.matrizes[m + 2] = 0; buf.matrizes[m + 3] = 0;
+    buf.matrizes[m + 4] = 0; buf.matrizes[m + 5] = ey; buf.matrizes[m + 6] = 0; buf.matrizes[m + 7] = 0;
+    buf.matrizes[m + 8] = 0; buf.matrizes[m + 9] = 0; buf.matrizes[m + 10] = ez; buf.matrizes[m + 11] = 0;
+    buf.matrizes[m + 12] = x; buf.matrizes[m + 13] = y; buf.matrizes[m + 14] = z; buf.matrizes[m + 15] = 1;
+    buf.cores[n * 3] = e.cor[0];
+    buf.cores[n * 3 + 1] = e.cor[1];
+    buf.cores[n * 3 + 2] = e.cor[2];
+    buf.bases[n * 4] = pontos[o + 6];
+    buf.bases[n * 4 + 1] = pontos[o + 7];
+    buf.bases[n * 4 + 2] = pontos[o + 8];
+    buf.bases[n * 4 + 3] = noChao ? 0 : pontos[o + 9];
+    n++;
+  }
+  return n;
+}
+
+export function contagemVazia(): ContagemFases {
+  return { nada: 0, flor: 0, verde: 0, maduro: 0, chao: 0 };
+}
