@@ -135,14 +135,18 @@ describe('L2 — o que boia e os molhos de junco', () => {
     expect(juncos.length).toBeGreaterThan(200);
     let molhos = 0;
     for (const p of juncos) {
-      const cs = cartoesDaBeira([p]).filter((c) => c.tipo === CARTAO_JUNCO);
-      let dmin = Infinity;
-      for (let a = 0; a < cs.length; a++) {
-        for (let b = a + 1; b < cs.length; b++) dmin = Math.min(dmin, Math.hypot(cs[a].x - cs[b].x, cs[a].z - cs[b].z));
-      }
-      // Anel a 60–100% do raio, um cartão por setor: nunca encostados.
+      // L7 (B15): o ponto é uma touceira de molhos de 3–4 planos (duas
+      // instâncias cada); os molhos se espalham em setores, não saem todos
+      // de um pé estreito (o "facho" do B4).
       // B5 (lote L3): o molho da terra (na borda) abre num raio menor.
-      expect(dmin).toBeGreaterThan(0.2 * raioDoMolho(p));
+      const cs = cartoesDaBeira([p]).filter((c) => c.tipo === CARTAO_JUNCO);
+      const pes = cs.filter((_, i) => i % 2 === 0);
+      let dmax = 0;
+      for (let a = 0; a < pes.length; a++) {
+        for (let b = a + 1; b < pes.length; b++) dmax = Math.max(dmax, Math.hypot(pes[a].x - pes[b].x, pes[a].z - pes[b].z));
+      }
+      // Os pés dos molhos em setores de 120° (± 30°), dois a ≥ 0,4 do raio: ≥ 0,4 entre eles.
+      expect(dmax).toBeGreaterThan(0.35 * raioDoMolho(p));
       molhos++;
     }
     // A densidade vem da sobreposição: os molhos (raio ~0,5 u) alcançam os vizinhos (grade de 0,7 u).
@@ -160,15 +164,19 @@ describe('L2 — o que boia e os molhos de junco', () => {
     // A arte: hastes individuais com a base espalhada pela largura (não um leque).
     const t = texturaBeira();
     const bases: number[] = [];
+    const opacos: number[] = [];
     let dentro = false;
     for (let x = 0; x < BEIRA_LADO; x++) {
       const opaco = t.dados[x * 4 + 3] > 0;
+      if (opaco) opacos.push(x);
       if (opaco && !dentro) bases.push(x);
       dentro = opaco;
     }
-    // B8 (lote L3): 6–8 hastes por cartão (eram 10–12), mais cartões por molho.
+    // B13 (lote L7): 14 hastes por plano (`hastesJunco`); bases vizinhas
+    // podem encostar, então a largura é a do primeiro ao último pé.
+    expect(t.hastesJunco).toBe(14);
     expect(bases.length).toBeGreaterThanOrEqual(6);
-    expect(bases[bases.length - 1] - bases[0]).toBeGreaterThan(BEIRA_LADO * 0.7);
+    expect(opacos[opacos.length - 1] - opacos[0]).toBeGreaterThan(BEIRA_LADO * 0.7);
   });
 
   it('o nenúfar continua deitado no nível (sem regressão do tipo)', () => {

@@ -521,17 +521,60 @@ export interface CartaoBeira {
   /** B2/R6b: o cartão que boia deita na superfície (dy/dx, dy/dz do nível; `grama_lote` inclina a matriz). */
   inclina?: readonly [number, number];
   /**
-   * B8 (lote L3): tombo do cartão em pé (rad, em volta do eixo x local: o
-   * topo vai para a frente ou para trás do plano; `grama_lote.compor`).
+   * B12 (lote L7): junco — para onde e quanto o cartão pende: o topo sai
+   * (dx, dz) por unidade de altura (seno do ângulo × o rumo). O mesmo em todo
+   * o molho; `grama_lote` inclina o eixo y da matriz.
    */
-  tombo?: number;
+  pende?: readonly [number, number];
   /**
-   * B8: junco — a instância são DOIS cartões soltos, não o par em X: o
-   * segundo quadrado sai `PAR_AFASTA` × a largura à frente do primeiro (e
-   * `PAR_DESLIZA` de lado), girado deste ângulo (rad) em relação a ele.
-   * O shader (`grama_view`, coluna 0) faz a mesma conta de `quadrosDoJunco`.
+   * L7: junco — a instância são DOIS planos do mesmo molho: o segundo vai
+   * codificado aqui (`codificaPar`, relativo ao primeiro; `planoDoPar`
+   * decodifica). O shader (`grama_view`, coluna 0) faz a mesma conta de
+   * `quadrosDoJunco`.
    */
   par?: number;
+}
+
+/** L7: o segundo plano da instância de junco, no espaço local do primeiro (× a largura). */
+export interface PlanoPar {
+  lx: number;
+  lz: number;
+  /** Ângulo (rad) do eixo do segundo plano no espaço local: a direção dele é (cos, 0, sen). */
+  ang: number;
+  /** Altura relativa à do primeiro (0: não há segundo plano). */
+  alt: number;
+}
+
+const quant = (v: number, de: number, ate: number, passos: number): number =>
+  Math.max(0, Math.min(passos, Math.round(((v - de) / (ate - de)) * passos)));
+
+/**
+ * L7: codifica o segundo plano num número inteiro exato em float32
+ * (1 + lx + 32·lz + 1024·ângulo + 65536·altura; 5, 5, 6 e 5 bits). `null`:
+ * a instância tem um plano só.
+ */
+export function codificaPar(p: PlanoPar | null): number {
+  if (!p) return 1 + quant(0, -PAR_DESLOCA, PAR_DESLOCA, 31) * 33;
+  const qx = quant(p.lx, -PAR_DESLOCA, PAR_DESLOCA, 31);
+  const qz = quant(p.lz, -PAR_DESLOCA, PAR_DESLOCA, 31);
+  const qa = Math.round((((p.ang % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI) * 64) % 64;
+  const qh = 1 + quant(p.alt, PAR_ALTURA[0], PAR_ALTURA[1], 30);
+  return 1 + qx + 32 * qz + 1024 * qa + 65536 * qh;
+}
+
+/** L7: decodifica o canal b do junco (a mesma conta do shader da beira). */
+export function planoDoPar(codigo: number): PlanoPar {
+  let k = Math.round(codigo) - 1;
+  const qx = k % 32; k = Math.floor(k / 32);
+  const qz = k % 32; k = Math.floor(k / 32);
+  const qa = k % 64; k = Math.floor(k / 64);
+  const qh = k;
+  return {
+    lx: -PAR_DESLOCA + (2 * PAR_DESLOCA * qx) / 31,
+    lz: -PAR_DESLOCA + (2 * PAR_DESLOCA * qz) / 31,
+    ang: (qa / 64) * 2 * Math.PI,
+    alt: qh === 0 ? 0 : PAR_ALTURA[0] + ((PAR_ALTURA[1] - PAR_ALTURA[0]) * (qh - 1)) / 30,
+  };
 }
 
 /** Raio do molho (u, × escala): os molhos vizinhos a `PASSO_BEIRA` se fecham. */
@@ -543,21 +586,46 @@ export const MOLHO_RAIO = 0.34;
 export const MOLHO_RAIO_JUNCO = 0.5;
 /** B5 (lote L3): o molho de junco na terra (só na borda) abre neste raio (u, × escala). */
 export const MOLHO_RAIO_JUNCO_TERRA = 0.28;
-/** Junco: cartões por molho, largura e altura (u, × escala). */
-export const JUNCO_CARTOES: readonly [number, number] = [4, 6];
-/** B8 (lote L3): cartões mais estreitos (eram 0,5–0,66), cada instância com dois (`par`). */
-export const JUNCO_LARGURA: readonly [number, number] = [0.4, 0.54];
 /**
- * B8: o segundo cartão da instância de junco — afastado à frente do
- * primeiro (× a largura) e deslizado de lado, girado ±`JUNCO_PAR` rad. Com
- * `PAR_AFASTA` > 0,5 · sen(máx do giro) os dois nunca se cruzam.
+ * B13/B15 (lote L7): cada ponto de junco é uma touceira de `JUNCO_MOLHOS`
+ * molhos, e cada molho tem 3 ou 4 PLANOS (`JUNCO_PLANOS`), como a moita da
+ * R6b: o centro de cada plano deslocado no molho (até `JUNCO_ESPALHA` × o
+ * raio), eixos repartidos em volta (giros espalhados, não um par no mesmo
+ * eixo), alturas diferentes e sobreposição permitida. Com 14 hastes por
+ * plano (`grama_textura.JUNCO_HASTES`) a densidade volta à do lote L2.
  */
-export const PAR_AFASTA = 0.45;
-export const PAR_DESLIZA = 0.2;
-export const JUNCO_PAR: readonly [number, number] = [0.15, 0.95];
-/** B8: tombo do cartão de junco (rad, sinal sorteado): 3–15° para a frente ou para trás. */
-export const JUNCO_TOMBO: readonly [number, number] = [0.05, 0.26];
+export const JUNCO_MOLHOS = 3;
+export const JUNCO_PLANOS: readonly [number, number] = [3, 4];
+/** L7: até onde o centro de um plano sai do centro do molho (× o raio do molho da touceira). */
+export const JUNCO_ESPALHA = 0.32;
+/** Junco: largura do plano e altura do molho (u, × escala); os outros planos a 72–98% da altura. */
+export const JUNCO_LARGURA: readonly [number, number] = [0.45, 0.6];
 export const JUNCO_ALTURA: readonly [number, number] = [1.1, 1.45];
+/**
+ * B12 (lote L7): o junco pende PARELHO, como a grama — o rumo vem de um
+ * campo de ruído largo (`JUNCO_RUMO_ESCALA` u), o mesmo para todos os planos
+ * do molho e quase o mesmo para os molhos vizinhos (± `JUNCO_RUMO_VARIA`
+ * rad por molho); o quanto pende (rad) fica em `JUNCO_PENDE`.
+ */
+export const JUNCO_RUMO_ESCALA = 24;
+export const JUNCO_RUMO_VARIA = 0.12;
+export const JUNCO_PENDE: readonly [number, number] = [0.06, 0.15];
+/**
+ * B14 (lote L7): o pé do junco fica enterrado tanto (u) abaixo do chão, em
+ * todo o comprimento da base, com a base inclinada pela encosta
+ * (`grama_lote`): o corte reto do cartão some no solo e as hastes saem dele
+ * uma a uma. A altura do cartão cresce o mesmo, então a parte à vista não muda.
+ */
+export const JUNCO_ENTERRA = 0.07;
+/**
+ * L7: o segundo plano de uma instância de junco vai codificado no canal b do
+ * `instanceColor` (`codificaPar`), relativo ao primeiro, em unidades da
+ * largura: deslocamento (lx, lz) em ±`PAR_DESLOCA`, ângulo em 64 passos e
+ * altura relativa em `PAR_ALTURA` (código 0 de altura: sem segundo plano —
+ * o molho de 3 planos). O shader (`grama_view`) decodifica igual.
+ */
+export const PAR_DESLOCA = 1.2;
+export const PAR_ALTURA: readonly [number, number] = [0.5, 1.5];
 /** Ciperácea: mais baixa e mais larga, as umbelas acima das folhas. */
 export const CIPERACEA_CARTOES: readonly [number, number] = [3, 4];
 export const CIPERACEA_LARGURA: readonly [number, number] = [0.6, 0.78];
@@ -661,60 +729,131 @@ export function cartoesDaBeira(plantas: readonly PlantaBeira[]): CartaoBeira[] {
       out.push({ ...b, giro: b.giro + 1.9, largura: b.largura * ARBUSTO_COPA, altura: 1, tampa: m.altura * 0.5 });
       continue;
     }
-    if (p.tipo !== 'junco' && p.tipo !== 'ciperacea') continue;
-    const junco = p.tipo === 'junco';
-    const [n0, n1] = junco ? JUNCO_CARTOES : CIPERACEA_CARTOES;
-    const [w0, w1] = junco ? JUNCO_LARGURA : CIPERACEA_LARGURA;
-    const [h0, h1] = junco ? JUNCO_ALTURA : CIPERACEA_ALTURA;
+    if (p.tipo === 'junco') {
+      juncoEmMolhos(p, qx, qz, out);
+      continue;
+    }
+    if (p.tipo !== 'ciperacea') continue;
+    // A ciperácea é touceira fechada: cartões em X sorteados em volta do miolo.
+    const [n0, n1] = CIPERACEA_CARTOES;
+    const [w0, w1] = CIPERACEA_LARGURA;
+    const [h0, h1] = CIPERACEA_ALTURA;
     const n = n0 + Math.floor(hash2(qx, qz, S_MOLHO) * (n1 - n0 + 1));
-    // B4 (lote L2): no junco os cartões se espalham num anel largo, cada um no
-    // seu setor (ângulos repartidos, não sorteados soltos): os indivíduos do
-    // molho ficam espaçados e o juncal fecha pela sobreposição dos molhos
-    // vizinhos, como na grama. A ciperácea continua touceira fechada.
-    // B5: o molho da terra (na borda) abre menos — não invade a terra firme.
-    const raio = (junco ? (p.naAgua ? MOLHO_RAIO_JUNCO : MOLHO_RAIO_JUNCO_TERRA) : MOLHO_RAIO) * p.escala;
-    const a0 = hash2(qx, qz, S_MOLHO + 1) * Math.PI * 2;
+    const raio = MOLHO_RAIO * p.escala;
     for (let j = 0; j < n; j++) {
-      const a = junco
-        ? a0 + ((j - 1) / Math.max(1, n - 1)) * Math.PI * 2 + (hash2(qx + j * 31, qz, S_MOLHO + 1) - 0.5) * (Math.PI / n)
-        : hash2(qx + j * 31, qz, S_MOLHO + 1) * Math.PI * 2;
+      const a = hash2(qx + j * 31, qz, S_MOLHO + 1) * Math.PI * 2;
       // O primeiro cartão no centro; os outros num anel desencontrado.
       const h = hash2(qx, qz + j * 17, S_MOLHO + 2);
-      const r = j === 0 ? 0 : raio * (junco ? 0.6 + 0.4 * h : Math.sqrt(0.25 + 0.75 * h));
+      const r = j === 0 ? 0 : raio * Math.sqrt(0.25 + 0.75 * h);
       const u = hash2(qx + j * 7, qz + j * 13, S_MOLHO + 3);
       const v = hash2(qx - j * 11, qz + j * 5, S_MOLHO + 4);
       // O miolo do molho é mais alto que a borda (a touceira arredonda).
       const miolo = j === 0 ? 1 : 0.85 + 0.15 * (1 - r / raio);
-      const c: CartaoBeira = {
+      out.push({
         x: p.x + Math.cos(a) * r,
         z: p.z + Math.sin(a) * r,
         giro: p.giro + a + j * 1.1,
         largura: (w0 + (w1 - w0) * u) * p.escala,
         altura: (h0 + (h1 - h0) * v) * p.escala * miolo,
-        tipo: junco ? CARTAO_JUNCO : CARTAO_CIPERACEA,
+        tipo: CARTAO_CIPERACEA,
         tom: hash2(qx + j, qz - j, S_MOLHO + 5),
         nivel: Number.NaN,
-      };
-      if (junco) {
-        // B8 (lote L3): giro sorteado solto (antes preso ao setor do anel),
-        // tombo para a frente ou para trás e o segundo cartão solto (`par`):
-        // nenhum X marcado, e de qualquer ângulo os cartões variam.
-        const sorte = (k: number): number => hash2(qx + j * 37, qz - j * 41, S_MOLHO + 20 + k);
-        c.giro = sorte(0) * Math.PI * 2;
-        c.tombo = (sorte(1) < 0.5 ? -1 : 1) * (JUNCO_TOMBO[0] + (JUNCO_TOMBO[1] - JUNCO_TOMBO[0]) * sorte(2));
-        c.par = (sorte(3) < 0.5 ? -1 : 1) * (JUNCO_PAR[0] + (JUNCO_PAR[1] - JUNCO_PAR[0]) * sorte(4));
-      }
-      out.push(c);
+      });
     }
   }
   return out;
 }
 
+/** L7: um plano de junco antes de ir para a instância (centro, giro e altura à vista). */
+interface PlanoJunco {
+  x: number;
+  z: number;
+  giro: number;
+  altura: number;
+}
+
 /**
- * B8 (lote L3): a base de cada quadrado de um cartão em pé, em xz de mundo
- * (sem o tombo, que gira os dois juntos): `[a0, a1]` o quadrado em x local e
- * `[b0, b1]` o outro — o z local no par em X (ciperácea, arbusto) ou, no
- * junco com `par`, o segundo cartão solto. É a conta do shader da beira.
+ * L7 (B12, B13, B15): a touceira de junco — `JUNCO_MOLHOS` molhos em volta
+ * do ponto, cada um com 3 ou 4 planos de eixos repartidos (giros em volta
+ * de meia volta, com folga), centros deslocados e alturas diferentes; os
+ * planos podem se cruzar. Dois planos por instância (o segundo em `par`);
+ * o molho de 3 planos tem uma instância de um plano só. Todo o molho pende
+ * para o mesmo lado, o rumo da região (`rumoDoJunco`).
+ */
+function juncoEmMolhos(p: PlantaBeira, qx: number, qz: number, out: CartaoBeira[]): void {
+  // B5: o molho da terra (na borda) abre menos — não invade a terra firme.
+  const raio = (p.naAgua ? MOLHO_RAIO_JUNCO : MOLHO_RAIO_JUNCO_TERRA) * p.escala;
+  const a0 = hash2(qx, qz, S_MOLHO + 1) * Math.PI * 2;
+  for (let m = 0; m < JUNCO_MOLHOS; m++) {
+    const sorte = (k: number, j = 0): number => hash2(qx + m * 37 + j * 13, qz - m * 41 + j * 7, S_MOLHO + 20 + k);
+    // O primeiro molho perto do ponto; os outros em setores, mais longe.
+    const am = a0 + (m / JUNCO_MOLHOS) * Math.PI * 2 + (sorte(0) - 0.5) * (Math.PI / JUNCO_MOLHOS);
+    const rm = raio * (m === 0 ? 0.25 * sorte(1) : 0.4 + 0.3 * sorte(1));
+    const mx = p.x + Math.cos(am) * rm, mz = p.z + Math.sin(am) * rm;
+    const n = JUNCO_PLANOS[0] + Math.floor(sorte(2) * (JUNCO_PLANOS[1] - JUNCO_PLANOS[0] + 1));
+    const largura = (JUNCO_LARGURA[0] + (JUNCO_LARGURA[1] - JUNCO_LARGURA[0]) * sorte(3)) * p.escala;
+    const alto = (JUNCO_ALTURA[0] + (JUNCO_ALTURA[1] - JUNCO_ALTURA[0]) * sorte(4)) * p.escala * (m === 0 ? 1 : 0.9);
+    const g0 = sorte(5) * Math.PI * 2;
+    const pende = penderDoJunco(mx, mz, sorte(6), sorte(7));
+    const planos: PlanoJunco[] = [];
+    for (let j = 0; j < n; j++) {
+      const ap = sorte(8, j) * Math.PI * 2;
+      // O primeiro plano no pé do molho (como o miolo da moita); os outros em volta.
+      const rp = j === 0 ? 0 : raio * JUNCO_ESPALHA * Math.sqrt(0.2 + 0.8 * sorte(9, j));
+      planos.push({
+        x: mx + Math.cos(ap) * rp,
+        z: mz + Math.sin(ap) * rp,
+        // Eixos repartidos em meia volta (o cartão vale o mesmo girado de π), com folga.
+        giro: g0 + (j / n) * Math.PI + (sorte(10, j) - 0.5) * (0.7 * Math.PI / n) + (sorte(11, j) < 0.5 ? 0 : Math.PI),
+        altura: alto * (j === 0 ? 1 : 0.72 + 0.26 * sorte(12, j)),
+      });
+    }
+    for (let j = 0; j < n; j += 2) {
+      const a = planos[j];
+      const b = j + 1 < n ? planos[j + 1] : null;
+      const cs = Math.cos(a.giro), sn = Math.sin(a.giro);
+      const par = b
+        ? codificaPar({
+          lx: ((b.x - a.x) * cs - (b.z - a.z) * sn) / largura,
+          lz: ((b.x - a.x) * sn + (b.z - a.z) * cs) / largura,
+          ang: a.giro - b.giro,
+          alt: (b.altura + JUNCO_ENTERRA) / (a.altura + JUNCO_ENTERRA),
+        })
+        : codificaPar(null);
+      out.push({
+        x: a.x, z: a.z, giro: a.giro, largura, altura: a.altura,
+        tipo: CARTAO_JUNCO,
+        tom: sorte(13, j),
+        nivel: Number.NaN,
+        pende,
+        par,
+      });
+    }
+  }
+}
+
+/**
+ * B12 (lote L7): o rumo (rad) para onde o junco pende em (x, z) — um campo
+ * de ruído largo, então molhos vizinhos pendem quase igual e a região tem o
+ * seu rumo, como a grama penteada pelo vento de sempre.
+ */
+export function rumoDoJunco(x: number, z: number): number {
+  return 2 * Math.PI * ruidoValor(x / JUNCO_RUMO_ESCALA, z / JUNCO_RUMO_ESCALA, S_MOLHO + 30);
+}
+
+/** B12: o quanto e para onde o molho em (x, z) pende: (dx, dz) do topo por unidade de altura. */
+function penderDoJunco(x: number, z: number, h1: number, h2: number): readonly [number, number] {
+  const rumo = rumoDoJunco(x, z) + (h1 - 0.5) * 2 * JUNCO_RUMO_VARIA;
+  const k = ruidoValor(x / 10, z / 10, S_MOLHO + 31);
+  const ang = JUNCO_PENDE[0] + (JUNCO_PENDE[1] - JUNCO_PENDE[0]) * Math.min(1, Math.max(0, 0.75 * k + 0.25 * h2));
+  return [Math.sin(ang) * Math.cos(rumo), Math.sin(ang) * Math.sin(rumo)];
+}
+
+/**
+ * A base de cada quadrado de um cartão em pé, em xz de mundo: `[a0, a1]` o
+ * quadrado em x local e o outro — o z local no par em X (ciperácea,
+ * arbusto) ou, no junco (L7), o segundo plano do molho decodificado de
+ * `par` (nenhum, se a instância tem um plano só). É a conta do shader da beira.
  */
 export function quadrosDoJunco(c: CartaoBeira): [number, number][][] {
   const cs = Math.cos(c.giro), sn = Math.sin(c.giro);
@@ -725,6 +864,8 @@ export function quadrosDoJunco(c: CartaoBeira): [number, number][][] {
   ];
   const a = [mundo(-0.5, 0), mundo(0.5, 0)];
   if (c.par === undefined) return [a, [mundo(0, -0.5), mundo(0, 0.5)]];
-  const pc = Math.cos(c.par), ps = Math.sin(c.par);
-  return [a, [mundo(PAR_DESLIZA - 0.5 * pc, PAR_AFASTA - 0.5 * ps), mundo(PAR_DESLIZA + 0.5 * pc, PAR_AFASTA + 0.5 * ps)]];
+  const q = planoDoPar(c.par);
+  if (q.alt === 0) return [a];
+  const pc = Math.cos(q.ang), ps = Math.sin(q.ang);
+  return [a, [mundo(q.lx - 0.5 * pc, q.lz - 0.5 * ps), mundo(q.lx + 0.5 * pc, q.lz + 0.5 * ps)]];
 }

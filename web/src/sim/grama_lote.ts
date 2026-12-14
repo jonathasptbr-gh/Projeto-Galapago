@@ -36,7 +36,7 @@ import {
   type Tufo,
 } from './vegetacao';
 import { ruidoValor } from './mapa/ruido';
-import type { CartaoBeira } from './mapa/beira_plantas';
+import { CARTAO_JUNCO, JUNCO_ENTERRA, quadrosDoJunco, type CartaoBeira } from './mapa/beira_plantas';
 
 /** O que a cena sabe do terreno além das células (2026-11-30). */
 export interface GramaOpcoes {
@@ -305,6 +305,40 @@ function compor(
   out[o + 15] = 1;
 }
 
+/** L7: o junco segue a encosta até esta inclinação do chão (dy por u de distância). */
+const JUNCO_ENCOSTA_MAX = 1;
+
+/**
+ * L7 (B12, B14): a matriz de uma instância de junco. A base dos dois planos
+ * segue a encosta do chão (cisalha os eixos x e z locais pelo gradiente,
+ * como o que boia segue o nível) e fica `JUNCO_ENTERRA` abaixo do chão em
+ * TODOS os pontos da base (pontas e meio de cada plano), então o corte reto
+ * do cartão some no solo; a altura cresce o mesmo. O eixo y pende para o
+ * rumo do molho (`pende`), igual nos dois planos.
+ */
+export function juncoNoChao(out: Float32Array, i: number, b: CartaoBeira, chao: (x: number, z: number) => number): void {
+  const sY = b.altura + JUNCO_ENTERRA;
+  compor(out, i, b.x, 0, b.z, b.giro, b.largura, sY, b.largura);
+  const o = i * 16;
+  const lim = (v: number): number => Math.max(-JUNCO_ENCOSTA_MAX, Math.min(JUNCO_ENCOSTA_MAX, v));
+  const gx = lim((chao(b.x + 0.15, b.z) - chao(b.x - 0.15, b.z)) / 0.3);
+  const gz = lim((chao(b.x, b.z + 0.15) - chao(b.x, b.z - 0.15)) / 0.3);
+  out[o + 1] = gx * out[o] + gz * out[o + 2];
+  out[o + 9] = gx * out[o + 8] + gz * out[o + 10];
+  const [px, pz] = b.pende ?? [0, 0];
+  out[o + 4] = sY * px;
+  out[o + 5] = sY * Math.sqrt(Math.max(0, 1 - px * px - pz * pz));
+  out[o + 6] = sY * pz;
+  let y = Infinity;
+  for (const [p0, p1] of quadrosDoJunco(b)) {
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      const x = p0[0] + (p1[0] - p0[0]) * t, z = p0[1] + (p1[1] - p0[1]) * t;
+      y = Math.min(y, chao(x, z) - gx * (x - b.x) - gz * (z - b.z));
+    }
+  }
+  out[o + 13] = y - JUNCO_ENTERRA;
+}
+
 /**
  * Semeia as três camadas e devolve as matrizes prontas. Mesmas contas do
  * `criarGrama` (a ordem dos elementos e a semente são as mesmas), só que sem
@@ -453,8 +487,14 @@ export function instanciarGrama(
     // O nenúfar boia no nível dele (o cartão plano: altura 1, o shader deita).
     // R6: a copa do arbusto deita na altura `tampa` acima do chão.
     const y = Number.isFinite(b.nivel) ? b.nivel : plantarEm(b.x, b.z) + (b.tampa ?? 0);
-    // B8 (lote L3): o junco tomba para a frente ou para trás (`tombo`).
-    compor(matrizesBeira, i, b.x, y, b.z, b.giro, b.largura, b.altura, b.largura, b.tombo ?? 0);
+    if (b.tipo === CARTAO_JUNCO && b.pende) {
+      juncoNoChao(matrizesBeira, i, b, plantarEm);
+      tonsBeira[i * 3] = b.tipo;
+      tonsBeira[i * 3 + 1] = b.tom;
+      tonsBeira[i * 3 + 2] = b.par ?? 0;
+      continue;
+    }
+    compor(matrizesBeira, i, b.x, y, b.z, b.giro, b.largura, b.altura, b.largura);
     // B2/R6b: o que boia deita na superfície — cisalha os eixos x e z locais
     // pela inclinação do nível (o rio desce na correnteza): y += gx·dx + gz·dz.
     if (b.inclina && !b.tampa) {
@@ -465,8 +505,8 @@ export function instanciarGrama(
     }
     tonsBeira[i * 3] = b.tipo;
     tonsBeira[i * 3 + 1] = b.tom;
-    // A copa do arbusto (1) ou, no junco (B8), o giro do segundo cartão (`par`, rad).
-    tonsBeira[i * 3 + 2] = b.tampa ? 1 : (b.par ?? 0);
+    // A copa do arbusto (1); o junco (L7) leva o segundo plano em `par`, acima.
+    tonsBeira[i * 3 + 2] = b.tampa ? 1 : 0;
   }
 
   // --- baldes de desenho ----------------------------------------------------

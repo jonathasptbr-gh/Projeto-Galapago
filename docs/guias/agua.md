@@ -2080,7 +2080,7 @@ continua.
   desenho (mesmo estilo).
 - **Um tapete de agrião por planta** (`cartoesDaBeira`): o segundo, a 0,18 u,
   colava os raminhos de um nos do outro.
-- **B8 — o junco sem o X** (`cartoesDaBeira`, [grama_lote](../../web/src/sim/grama_lote.ts),
+- **B8 — o junco sem o X** (revisto no [lote L7](#o-junco-em-molhos-de-planos-lote-l7-b12b15): o par que nunca se cruza saiu) (`cartoesDaBeira`, [grama_lote](../../web/src/sim/grama_lote.ts),
   [grama_view](../../web/src/grama_view.ts)): cada instância de junco são
   **dois cartões soltos** — o segundo quadrado da geometria cruzada sai
   `PAR_AFASTA` 0,45 × a largura à frente do primeiro e `PAR_DESLIZA` 0,2 de
@@ -2120,3 +2120,71 @@ verificado: o FPS no aparelho; o pontilhado do junco de perfil na tela real
 (na captura ele não se nota); se a colônia do que boia ficou rala (decisão
 pendente do operador); o agrião na captura (o recorte não o mostrou de
 perto).
+
+## O junco em molhos de planos (lote L7: B12–B15)
+
+Revisão do junco depois do [lote L3](#o-desenho-do-que-boia-e-o-junco-sem-x-lote-l3-b7-b8),
+pelos bugs B12–B15 do operador (2026-12-14). Ficam a grossura da R6b
+(traço médio > 4,5 px), o pontilhado do cartão de perfil, o B5 (junco só
+na água ou na borda, até `JUNCO_TERRA` 0,35 u) e o junco fora da vaga do
+nenúfar. Tudo em [beira_plantas](../../web/src/sim/mapa/beira_plantas.ts)
+(`juncoEmMolhos`), [grama_lote](../../web/src/sim/grama_lote.ts)
+(`juncoNoChao`), [grama_view](../../web/src/grama_view.ts) e
+[grama_textura](../../web/src/grama_textura.ts).
+
+- **B15 — molho orgânico**: cada ponto de junco é uma touceira de
+  `JUNCO_MOLHOS` 3 molhos (o primeiro perto do ponto, os outros em setores
+  de 120°, a 40–70% do raio do molho), e cada molho tem **3 ou 4 planos**
+  (`JUNCO_PLANOS`), como a moita da R6b: o primeiro no pé do molho, os
+  outros deslocados até `JUNCO_ESPALHA` 0,32 × o raio, eixos repartidos em
+  meia volta com folga (o par mais aberto do molho abre ≥ 40° em todos),
+  alturas de 72–98% da do plano mais alto e **sobreposição permitida** (os
+  planos do molho se cruzam). Dois planos por instância: o segundo vai
+  codificado no canal b do `instanceColor` (`codificaPar`: deslocamento,
+  ângulo e altura relativos, inteiro exato em float32); o shader decodifica
+  igual a `planoDoPar`. O molho de 3 planos tem uma instância de um plano
+  só (o segundo quadrado colapsa num ponto). Largura do plano
+  `JUNCO_LARGURA` 0,45–0,6 u.
+- **B12 — pende parelho**: o junco não tomba mais para a frente ou para
+  trás de cada cartão. O molho inteiro pende para o mesmo rumo
+  (`CartaoBeira.pende`, o eixo y da matriz), tirado de um ruído largo
+  (`JUNCO_RUMO_ESCALA` 24 u) com ± `JUNCO_RUMO_VARIA` 0,12 rad por molho;
+  o quanto pende fica em `JUNCO_PENDE` 3,4–8,6°. Molhos vizinhos (< 1,5 u)
+  diferem no P90 em ~15°; regiões diferentes têm rumos diferentes.
+- **B13 — densidade do L2**: medida em hastes por u² de juncal (hastes do
+  atlas × planos por ponto ÷ 0,49 u² da célula), semente 42, 7 e 1234,
+  três janelas: **L2 (5548067) 285** na água e 286 na borda (14 hastes ×
+  ~10 quadrados); **L3 143** (7 hastes); **L7 297** na água e 300 na borda
+  (`JUNCO_HASTES` 14 por plano × ~10,4 planos por ponto). Com o traço da
+  R6b as bases de hastes vizinhas podem encostar no atlas.
+- **B14 — pé enterrado**: a base dos dois planos da instância segue a
+  encosta do chão (a matriz cisalha os eixos x e z pelo gradiente, até
+  1 u por u) e fica `JUNCO_ENTERRA` 0,07 u abaixo do chão em todos os
+  pontos amostrados da base (pontas, quartos e meio de cada plano); a
+  altura cresce o mesmo, então a parte à vista não muda. O pé escurece até
+  45% na base e volta à cor da arte em 40% da altura (`JUNCO_PE_ESCURO`,
+  `JUNCO_PE_ATE`): o molho faz sombra em si mesmo.
+
+Custo: 6 instâncias de junco por ponto (eram 5), 4 triângulos cada (2
+degenerados no plano único); nas capturas (build local, semente 42) o
+juncal do `--lobo 168,218 --zoom 0.35` 471 340 → 471 960 triângulos e
+293 → 293 draw calls; de longe (`--lobo 168,218`) 764 341 → 765 281 e
+338 → 338.
+
+Testes: `margem_l7.test.ts` (três sementes × três janelas: densidade ≥ a do
+L2 e < 1,25 × ela, na água e na borda; molhos de 3–4 planos com eixos
+abertos, alturas variadas e planos cruzados; o molho pende igual e os
+vizinhos quase igual; o pé enterrado num chão curvo de teste; o código do
+segundo plano). `margem_l3_b7b8` perdeu o teste do junco sem X (fica a
+ciperácea em X); `margem_l2` confere o espalhamento dos molhos da touceira
+e a largura do atlas do primeiro ao último pé; `margem_n3b` conta 2
+instâncias por molho.
+
+Capturas por software (semente 42) antes/depois: `--lobo 168,218 --zoom
+0.35` (o juncal da lagoa de perto: mais fechado, pendendo junto) e
+`--lobo 168,218` (de longe). Não verificado: no aparelho, o FPS e se o
+pé enterrado lê orgânico na terra (a captura é na água); na água rasa a
+captura mostra manchas claras de lados retos entre os molhos, já
+presentes, mais fracas, antes do L7 — não mudam com o pé enterrado nem com
+o pé escuro, então não são o cartão; a causa provável é a sombra dos
+cartões no leito raso (não confirmada).

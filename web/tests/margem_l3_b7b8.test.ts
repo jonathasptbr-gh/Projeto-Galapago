@@ -4,10 +4,6 @@ import {
   CARTAO_AGRIAO,
   CARTAO_CIPERACEA,
   CARTAO_FOLHAS,
-  CARTAO_JUNCO,
-  JUNCO_PAR,
-  JUNCO_TOMBO,
-  PAR_AFASTA,
   cartaoPlano,
   cartoesDaBeira,
   quadrosDoJunco,
@@ -18,8 +14,8 @@ import { plantasDaBeiraDoRelevo } from '../src/sim/mapa/relevo';
 import { BEIRA_LADO, BOIA_RAIO_PX, BOIA_VAO, SEMENTE_BEIRA, texturaBeira } from '../src/grama_textura';
 
 /**
- * Resto do lote L3: B7 (o desenho do que boia: folhas soltas, com vão) e B8
- * (o X do junco). A regra vale para qualquer semente — o atlas é conferido
+ * Resto do lote L3: B7 (o desenho do que boia: folhas soltas, com vão). O
+ * junco do B8 foi revisto no lote L7 (`margem_l7.test.ts`). A regra vale para qualquer semente — o atlas é conferido
  * em várias sementes e o mapa em várias sementes e janelas.
  */
 const SEMENTES = [42, 7, 1234];
@@ -146,77 +142,15 @@ describe('L3 — B7: o que boia sem folha colada', () => {
   });
 });
 
-describe('L3 — B8: o junco sem o X', () => {
-  it('cada instância são dois cartões soltos (não se cruzam), com giro e tombo variados', () => {
-    const juncos: CartaoBeira[] = [];
+describe('L3 — a ciperácea continua em X', () => {
+  // O junco do B8 foi revisto no lote L7 (B15: molhos de 3–4 planos, sobreposição permitida).
+  it('os dois quadrados do cartão da ciperácea se cruzam', () => {
     const ciper: CartaoBeira[] = [];
-    for (const s of SEMENTES) {
-      for (const j of JANELAS) {
-        for (const c of cartoesDaBeira(plantas(s, j))) {
-          if (c.tipo === CARTAO_JUNCO) juncos.push(c);
-          else if (c.tipo === CARTAO_CIPERACEA) ciper.push(c);
-        }
-      }
-    }
-    process.stdout.write(`L3 B8: ${juncos.length} instâncias de junco (${2 * juncos.length} cartões)\n`);
-    expect(juncos.length).toBeGreaterThan(300);
-    // Os dois quadrados da instância: no junco nunca se cruzam; na ciperácea (par em X, sem mudança) sempre.
-    for (const c of juncos) {
-      expect(c.par).toBeDefined();
-      expect(Math.abs(c.par!)).toBeGreaterThanOrEqual(JUNCO_PAR[0]);
-      expect(Math.abs(c.par!)).toBeLessThanOrEqual(JUNCO_PAR[1]);
-      const [a, b] = quadrosDoJunco(c);
-      expect(cruza(a, b)).toBeNull();
-    }
-    expect(PAR_AFASTA).toBeGreaterThan(0.5 * Math.sin(JUNCO_PAR[1]));
+    for (const s of SEMENTES) for (const c of cartoesDaBeira(plantas(s, JANELAS[0]))) if (c.tipo === CARTAO_CIPERACEA) ciper.push(c);
+    expect(ciper.length).toBeGreaterThan(50);
     for (const c of ciper.slice(0, 50)) {
       const [a, b] = quadrosDoJunco(c);
       expect(cruza(a, b)).not.toBeNull();
     }
-    // Giro: o eixo do cartão (mod π) se espalha por todas as direções — 6 faixas, cada uma com ≥ 10%.
-    const faixas = new Array(6).fill(0);
-    for (const c of juncos) faixas[Math.floor(((((c.giro % Math.PI) + Math.PI) % Math.PI) / Math.PI) * 6) % 6]++;
-    for (const f of faixas) expect(f / juncos.length).toBeGreaterThan(0.1);
-    // Tombo: nos dois sentidos, na faixa, com amplitude real.
-    const tombos = juncos.map((c) => c.tombo ?? 0);
-    const frente = tombos.filter((t) => t > 0).length / tombos.length;
-    expect(frente).toBeGreaterThan(0.35);
-    expect(frente).toBeLessThan(0.65);
-    for (const t of tombos) {
-      expect(Math.abs(t)).toBeGreaterThanOrEqual(JUNCO_TOMBO[0] - 1e-9);
-      expect(Math.abs(t)).toBeLessThanOrEqual(JUNCO_TOMBO[1] + 1e-9);
-    }
-    const mag = tombos.map(Math.abs);
-    const media = mag.reduce((a, b) => a + b, 0) / mag.length;
-    const dp = Math.sqrt(mag.reduce((a, b) => a + (b - media) ** 2, 0) / mag.length);
-    expect(dp).toBeGreaterThan(0.04);
-  }, 180000);
-
-  it('no molho, quase nenhum par de cartões se cruza pelo meio em ângulo aberto (o "X")', () => {
-    let cartoes = 0, xis = 0;
-    for (const s of SEMENTES) {
-      for (const j of JANELAS) {
-        for (const p of plantas(s, j)) {
-          if (p.tipo !== 'junco') continue;
-          const segs = cartoesDaBeira([p]).flatMap((c) => quadrosDoJunco(c));
-          cartoes += segs.length;
-          for (let a = 0; a < segs.length; a++) {
-            for (let b = a + 1; b < segs.length; b++) {
-              const k = cruza(segs[a], segs[b]);
-              if (!k || Math.abs(k[0] - 0.5) > 0.2 || Math.abs(k[1] - 0.5) > 0.2) continue;
-              const [p0, p1] = segs[a], [q0, q1] = segs[b];
-              const ang = Math.abs(
-                Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) - Math.atan2(q1[1] - q0[1], q1[0] - q0[0]),
-              ) % Math.PI;
-              if (Math.min(ang, Math.PI - ang) > Math.PI / 3) xis++;
-            }
-          }
-        }
-      }
-    }
-    // Antes cada instância era um X pelo meio (1 por 2 cartões, 50%).
-    const frac = xis / cartoes;
-    process.stdout.write(`L3 B8: ${xis} cruzamentos pelo meio em ${cartoes} cartões (${(100 * frac).toFixed(1)}%)\n`);
-    expect(frac).toBeLessThan(0.05);
-  }, 180000);
+  });
 });

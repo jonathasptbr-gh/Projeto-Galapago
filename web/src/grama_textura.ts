@@ -214,7 +214,7 @@ function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number):
  * Aqui a cor é PINTADA (não neutra como a da grama): as duas plantas têm de
  * se separar do capim pela cor, pedido do operador depois da N3.
  *
- * - **Junco**: 6–8 hastes (B8) quase retas, espaçadas na largura do
+ * - **Junco**: 14 hastes (B13) quase retas, espaçadas na largura do
  *   cartão (cada uma com a sua base; B4), verde-escuras com a ponta mais clara (umas cor
  *   de palha), algumas com o tufo marrom de flor de lado, perto do topo.
  * - **Ciperácea**: folhas arqueadas verde-azuladas escuras embaixo e 3–4
@@ -239,8 +239,12 @@ export const SEMENTE_BEIRA = 20261213;
  */
 export const JUNCO_HASTE: readonly [number, number] = [6.5, 8];
 export const JUNCO_PONTA = 2.6;
-/** B8 (lote L3): hastes por cartão de junco (eram 10–12; o traço não muda). */
-export const JUNCO_HASTES: readonly [number, number] = [6, 8];
+/**
+ * Hastes por plano de junco. B13 (lote L7): 14, como no L2 (o L3 deixou 6–8 e a
+ * densidade de hastes por área caiu à metade da do lote L2); o traço da
+ * R6b não muda.
+ */
+export const JUNCO_HASTES: readonly [number, number] = [14, 14];
 /** R6b: cachos de folhas por arbusto no atlas (a copa vazada). */
 export const ARBUSTO_CACHOS: readonly [number, number] = [11, 14];
 /**
@@ -273,6 +277,8 @@ export interface TexturaBeira {
   altura: number;
   /** B7: o círculo de cada folha desenhada nas colunas que boiam (2 a 5). */
   folhas: FolhaQueBoia[];
+  /** B13 (lote L7): quantas hastes o plano de junco (coluna 0) tem. */
+  hastesJunco: number;
 }
 
 type Cor = readonly [number, number, number];
@@ -353,8 +359,8 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   // leque (o "facho"). A densidade vem da sobreposição dos cartões e molhos.
   // R6b (operador, 2026-12-13): hastes mais grossas, caricatas como a grama,
   // para ler no celular — menos hastes (10–12) e cada uma ~2× mais larga.
-  // B8 (lote L3): menos hastes por cartão (JUNCO_HASTES), mais cartões por
-  // molho e soltos (`beira_plantas.cartoesDaBeira`): o X do par some.
+  // B13 (lote L7): 14 hastes (JUNCO_HASTES) — a densidade do lote L2
+  // com o traço grosso; o molho tem 3–4 planos (`beira_plantas.cartoesDaBeira`).
   const nJ = JUNCO_HASTES[0] + Math.floor(r() * (JUNCO_HASTES[1] - JUNCO_HASTES[0] + 1));
   for (let i = 0; i < nJ; i++) {
     const bx = 8 + ((i + 0.2 + 0.6 * r()) / nJ) * (L - 16);
@@ -578,5 +584,5 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
       }
     }
   }
-  return { dados, largura, altura: L, folhas };
+  return { dados, largura, altura: L, folhas, hastesJunco: nJ };
 }

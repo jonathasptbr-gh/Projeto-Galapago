@@ -4,7 +4,7 @@ import {
   CARTAO_JUNCO,
   CARTAO_NENUFAR,
   CARTAO_NENUFAR_FLOR,
-  JUNCO_CARTOES,
+  JUNCO_MOLHOS,
   NENUFAR_BOIA,
   beiraMansa,
   cartoesDaBeira,
@@ -72,8 +72,8 @@ describe('N3b — beira de junco', () => {
     const conta: Record<number, number> = {};
     for (const c of cartoes) conta[c.tipo] = (conta[c.tipo] ?? 0) + 1;
     const juncos = lista.filter((p) => p.tipo === 'junco').length;
-    expect(conta[CARTAO_JUNCO]).toBeGreaterThanOrEqual(juncos * JUNCO_CARTOES[0]);
-    expect(conta[CARTAO_JUNCO]).toBeLessThanOrEqual(juncos * JUNCO_CARTOES[1]);
+    // L7: cada ponto de junco tem JUNCO_MOLHOS molhos de duas instâncias (3–4 planos).
+    expect(conta[CARTAO_JUNCO]).toBe(juncos * JUNCO_MOLHOS * 2);
     expect(conta[CARTAO_CIPERACEA]).toBeGreaterThan(0);
     const nenufares = lista.filter((p) => p.tipo === 'nenufar');
     expect((conta[CARTAO_NENUFAR] ?? 0) + (conta[CARTAO_NENUFAR_FLOR] ?? 0)).toBe(nenufares.length);

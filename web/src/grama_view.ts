@@ -5,7 +5,7 @@ import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from './estilo_chao';
 import { BEIRA_COLUNAS, texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
-import { PAR_AFASTA, PAR_DESLIZA } from './sim/mapa/beira_plantas';
+import { PAR_ALTURA, PAR_DESLOCA } from './sim/mapa/beira_plantas';
 import { ALTURA, LARGURA } from './sim/natureza';
 import {
   instanciarGrama,
@@ -409,6 +409,7 @@ uniform float uBeiraCheia;
 varying float vBeiraTom;
 varying float vBeiraY;
 varying float vBeiraLado;
+varying float vBeiraJunco;
 varying vec3 vNormalCima;
 `;
 
@@ -435,13 +436,14 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
         vBeiraTom = instanceColor.g;
         beiraTampa = instanceColor.b;
       #endif
-      // B8 (lote L3): no junco (coluna 0) o canal b é o giro do segundo cartão.
+      // L7: no junco (coluna 0) o canal b é o segundo plano do molho (codificado).
       float beiraPar = 0.0;
       if (beiraCol < 0.5) {
         beiraPar = beiraTampa;
         beiraTampa = 0.0;
       }
       vBeiraLado = 1.0;
+      vBeiraJunco = beiraCol < 0.5 ? 1.0 : 0.0;
       #ifdef USE_MAP
         vMapUv.x = (vMapUv.x + beiraCol) * ${(1 / BEIRA_COLUNAS).toFixed(6)};
         // A copa do arbusto: o desenho sem o pé (os galhos da base).
@@ -464,12 +466,23 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
         transformed = abs(position.x) < 0.01 ? vec3(0.0) : vec3(position.x, 0.0, 0.5 - position.y);
         transformed.y += (1.0 - step(0.5, beiraTampa)) * (uBeiraCheia + 0.004 * sin(uVentoTime * 0.8 + beiraBase.x * 0.9 + beiraBase.z * 0.6));
       } else {
-        // B8 (lote L3): o junco não é um par em X — o segundo quadrado vira
-        // um cartão solto, à frente e girado (beira_plantas.quadrosDoJunco).
+        // L7 (B15): o junco não é um par em X — o segundo quadrado é outro
+        // plano do molho, com o deslocamento, o eixo e a altura decodificados
+        // do canal b (beira_plantas.planoDoPar; altura 0: a instância tem um
+        // plano só e o quadrado colapsa num ponto).
         vec3 beiraNormal = vec3(0.0, 0.0, 1.0);
         if (beiraCol < 0.5 && abs(position.x) < 0.01) {
-          transformed = vec3(${PAR_DESLIZA.toFixed(3)} + position.z * cos(beiraPar), position.y, ${PAR_AFASTA.toFixed(3)} + position.z * sin(beiraPar));
-          beiraNormal = vec3(-sin(beiraPar), 0.0, cos(beiraPar));
+          float parK = floor(beiraPar + 0.5) - 1.0;
+          float parX = mod(parK, 32.0); parK = floor(parK / 32.0 + 0.001);
+          float parZ = mod(parK, 32.0); parK = floor(parK / 32.0 + 0.001);
+          float parA = mod(parK, 64.0) * ${((2 * Math.PI) / 64).toFixed(7)};
+          float parH = floor(parK / 64.0 + 0.001);
+          vec2 parL = vec2(parX, parZ) * ${((2 * PAR_DESLOCA) / 31).toFixed(7)} - ${PAR_DESLOCA.toFixed(4)};
+          float parAlt = parH < 0.5 ? 0.0 : ${PAR_ALTURA[0].toFixed(4)} + (parH - 1.0) * ${((PAR_ALTURA[1] - PAR_ALTURA[0]) / 30).toFixed(7)};
+          transformed = parAlt > 0.0
+            ? vec3(parL.x + position.z * cos(parA), position.y * parAlt, parL.y + position.z * sin(parA))
+            : vec3(0.0);
+          beiraNormal = vec3(-sin(parA), 0.0, cos(parA));
         }
         transformed.xz += beiraDir * (uCartaoVento * 0.7 * beiraForca * beiraOnda * uv.y * uv.y);
         // Visto de lado o cartão vira uma risca: o fragmento o apaga aos
@@ -538,6 +551,7 @@ const BEIRA_FRAGMENTO_DECL = `uniform float uBeiraSecura;
 varying float vBeiraTom;
 varying float vBeiraY;
 varying float vBeiraLado;
+varying float vBeiraJunco;
 varying vec3 vNormalCima;
 `;
 
@@ -548,6 +562,13 @@ varying vec3 vNormalCima;
  * o X. Sem MSAA não há alpha-to-coverage; o pontilhado faz o papel dele.
  */
 export const LADO_DE = 0.06;
+/**
+ * L7: o pé do junco escurece até este fator na base do cartão e clareia até
+ * a cor da arte em `JUNCO_PE_ATE` da altura (a parte enterrada e a que fica
+ * sob a água no raso).
+ */
+export const JUNCO_PE_ESCURO = 0.45;
+export const JUNCO_PE_ATE = 0.4;
 export const LADO_ATE = 0.24;
 
 /**
@@ -560,6 +581,10 @@ const BEIRA_FRAGMENTO_CODIGO = `if (vBeiraLado < ${LADO_ATE.toFixed(3)}) {
         if (beiraRuido > smoothstep(${LADO_DE.toFixed(3)}, ${LADO_ATE.toFixed(3)}, vBeiraLado)) discard;
       }
       vec3 beiraCor = diffuseColor.rgb * (0.86 + 0.28 * vBeiraTom);
+      // L7: o pé do junco é mais escuro (o molho faz sombra em si mesmo).
+      // Com 14 hastes por plano a parte de baixo fecha quase toda; clara, a
+      // parte dela sob a água lia como uma mancha pálida sobre o leito escuro.
+      beiraCor *= mix(1.0, ${JUNCO_PE_ESCURO.toFixed(3)} + (1.0 - ${JUNCO_PE_ESCURO.toFixed(3)}) * smoothstep(0.0, ${JUNCO_PE_ATE.toFixed(3)}, vBeiraY), vBeiraJunco);
       float beiraLuz = dot(beiraCor, vec3(0.3, 0.55, 0.15));
       vec3 beiraPalha = vec3(0.95, 0.72, 0.32) * (beiraLuz * 2.1 + 0.04);
       beiraCor = mix(beiraCor, beiraPalha, uBeiraSecura * (0.55 + 0.45 * vBeiraY));
