@@ -2295,3 +2295,11 @@ Capturas por software (semente 42) antes/depois: `--lobo 168,218 --zoom
 0.35` (de perto: hastes soltas, com água entre elas, em vez de paredes) e
 `--lobo 168,218` (de longe: o mesmo juncal, um pouco mais leve). Não
 verificado: o FPS no aparelho e a leitura no celular.
+
+B25 (manchas claras de lados retos na água rasa entre os molhos, ver o
+fim do [L7](#o-junco-em-molhos-de-planos-lote-l7-b12b15)): na captura de
+perto do antes, os polígonos claros acompanham a parte submersa dos
+cartões, onde as 14 hastes coladas faziam a base quase sólida; no depois,
+com o vão entre as hastes, eles não aparecem mais. Evidência só visual
+(captura por software); a causa provável é a água ler raso sobre a base
+opaca do cartão, não confirmada no shader.
