@@ -39,8 +39,9 @@ mexe só na linha do próprio item.
 | Vento | — (V3 e V3b publicados: 67b8383, afb239a, 2c5a3e2, 47544da) | — | outra frente no vento ou na passagem da vegetação |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L16 publicado em 5510ad3 e d3003b9) | — | — (só deixa testes mais baratos) |
+| Revisão (RV) | levantamento em 5 frentes: RV-D, RV-M, RV-B, RV-C, RV-Doc (em andamento; só relatórios) | execução em lotes aprovados | durante a execução, nenhuma outra frente no mesmo sistema |
 | Clima | — (item 5 publicado: 0daff76, a305698, d625b7c, 448ca58, fc9db7e) | 5b revisão da neve (aguarda a lista do operador) → GL2 | outra frente no clima, calendário ou céu |
-| Mapa e relevo | — (plano MB publicado em 3e72220; aguarda as 10 decisões do operador) | M0 (opção escolhida) | outra frente na geração do mapa (`sim/mapa/`); o M0 só estuda |
+| Mapa e relevo | — (plano MB publicado em 3e72220; decisões junto com a neve 5b) | M0 (opção escolhida) | outra frente na geração do mapa (`sim/mapa/`); o M0 só estuda |
 
 ---
 
@@ -189,6 +190,10 @@ plano antes da execução.
 |---|------|---------------|------------|
 | RV | **Revisão de otimização e coesão** | levantamento medido (FPS e perfil no aparelho do operador, custo por sistema, duplicação, código morto), plano em lotes, execução aprovada; inclui baratear a montagem da cena da janela (`construirCenaJanela` ~9,4 s e `prepararJanela` ~9,5 s nos testes — relato do L16) | Fase 1 fechada |
 
+**Como roda** (operador, 2026-12-14: "revisão profunda, serviço completo — o jogo está com FPS muito baixo"): duas etapas.
+1. **Levantamento em 5 frentes paralelas, sem mexer no jogo** (cada uma publica só o seu relatório em `docs/revisao/`, com achados medidos e lotes propostos por impacto × esforço × risco): **RV-D desempenho** (FPS, custo por quadro na GPU e na CPU, por qualidade; pode publicar um medidor de FPS para o aparelho do operador), **RV-M método** (geração de chunk, prefetch, workers, alocação, montagem da cena), **RV-B revisão e bugs** (correção, casos de borda, erros silenciosos, estado inicial — como o B31), **RV-C reciclagem e coesão** (código morto ou duplicado, assets pesados, sistemas paralelos que deveriam ser um), **RV-Doc documentação** (guias longos, roadmap, contrato, mapa documental).
+2. **Execução em lotes**: a gerência junta os relatórios num plano único, o operador aprova, e os lotes rodam um por sistema (nunca dois no mesmo arquivo), desempenho primeiro.
+
 ---
 
 ## Mapa global — biomas com lógica de globo (entre a Fase 1 e a 2)
@@ -213,7 +218,7 @@ de um eixo até a calota; calota infinita e hostil com ilusão de saída; polo a
 | MB | ~~**Plano do bioma de montanha**~~ feito ([conceito](conceito/montanha.md)) | o bioma como regra: campo de maciço (cadeias e maciços isolados) que soma até ~36 u, pico de ~50 u, sopé de ~200 u, frio do pico por termo extra pela altura em u com teto (o nível segue saturando em 8), andares pela temperatura, rotas garantidas e anti-poço, água de altitude e cachoeiras; itens M1–M11 [abaixo](#montanha--bioma-completo-proposta-aguarda-o-operador); **10 decisões do operador** no [conceito](conceito/montanha.md#decisões-para-o-operador) | M0, GL1b |
 | GL3a | ~~**Modelos das espécies frias**~~ feito ([guia](guias/flora.md#espécies-frias-na-oficina-gl3a)): abeto estreito e pinheiro de fuste nu na oficina, com cartões e T3 (agulhas num atlas próprio; o do jogo não muda), bétula-anã, salgueiro-anão, musgo, líquen e líquen na rocha; dados do GL3 em `flora_especies.json` (`frias`); asset `flora_frias.json` fora do jogo; a conífera atual fica (lê como abeto largo) | abeto, pinheiro, bétula-anã, salgueiro-anão, musgo, líquen na oficina, já com a folhagem do T3/T3b, sem posicionar (a colocação por faixa é o GL3) | T3b |
 
-### Montanha — bioma completo (proposta, aguarda o operador)
+### Montanha — bioma completo (proposta; decisões adiadas pelo operador para junto da revisão da neve, 2026-12-14)
 
 Plano do MB em [montanha](conceito/montanha.md#proposta-de-roadmap); a
 ordem e os números esperam as [decisões do operador](conceito/montanha.md#decisões-para-o-operador).
