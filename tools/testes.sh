@@ -3,6 +3,24 @@
 # simulação + build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Node do CI (.nvmrc): o último bit do Float64 das funções `Math.*` muda
+# entre versões maiores do V8, e um hash gravado num Node pode falhar no
+# outro. Com outra versão maior no PATH, usa a certa se a máquina a tiver
+# (/opt/node<N> da nuvem, nvm); senão avisa e segue.
+quer=$(tr -dc 0-9 < .nvmrc 2>/dev/null || true)
+tem=$(node -p "process.versions.node.split(\".\")[0]")
+if [ -n "$quer" ] && [ "$tem" != "$quer" ]; then
+  alt=""
+  for d in "/opt/node$quer/bin" "${NVM_DIR:-$HOME/.nvm}"/versions/node/v"$quer".*/bin; do
+    if [ -x "$d/node" ]; then alt=$d; fi
+  done
+  if [ -n "$alt" ]; then
+    export PATH="$alt:$PATH"
+    echo "testes.sh: Node $tem no PATH; usando o Node $quer do CI ($alt)." >&2
+  else
+    echo "testes.sh: AVISO — Node $tem, mas o CI roda o Node $quer (.nvmrc); hashes podem divergir." >&2
+  fi
+fi
 tools/docs.sh
 node --test tools/*.test.mjs tools/flora/*.test.mjs
 cd web
