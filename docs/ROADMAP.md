@@ -38,7 +38,7 @@ mexe só na linha do próprio item.
 | Beira e flora | — (T3b publicado em 851822a; comparação com painéis de copa inteira em 0cc4c31) | — | outra frente em flora ou na camada da beira |
 | Vento | — (V3 e V3b publicados: 67b8383, afb239a, 2c5a3e2, 47544da) | — | outra frente no vento ou na passagem da vegetação |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
-| Testes | lote L16 (em andamento) | — | — (só deixa testes mais baratos) |
+| Testes | — (L16 publicado em 5510ad3 e d3003b9) | — | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
 ---
@@ -185,7 +185,7 @@ plano antes da execução.
 
 | # | item | o que entrega | depende de |
 |---|------|---------------|------------|
-| RV | **Revisão de otimização e coesão** | levantamento medido (FPS e perfil no aparelho do operador, custo por sistema, duplicação, código morto), plano em lotes, execução aprovada | Fase 1 fechada |
+| RV | **Revisão de otimização e coesão** | levantamento medido (FPS e perfil no aparelho do operador, custo por sistema, duplicação, código morto), plano em lotes, execução aprovada; inclui baratear a montagem da cena da janela (`construirCenaJanela` ~9,4 s e `prepararJanela` ~9,5 s nos testes — relato do L16) | Fase 1 fechada |
 
 ---
 
