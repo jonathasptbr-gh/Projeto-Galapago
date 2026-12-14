@@ -38,6 +38,9 @@ const estacao = arg('--estacao', '');
 // --galope: com --pegadas, o trecho a galope (clipe `Gallop`) em vez de ao passo.
 const comPegadas = process.argv.includes('--pegadas');
 const galope = process.argv.includes('--galope');
+// --mare N: R7 — N quadros de um ciclo da mini-maré (11 s), com o relógio da
+// beira congelado em cada instante (`saida_k.png`); o primeiro também na `saida`.
+const mareN = Number(arg('--mare', '0'));
 const publicada = 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
 
 let servidor;
@@ -218,6 +221,29 @@ try {
   }));
   const crashes = gpu.auxAttributes?.processCrashCount ?? 0;
   const ok = s.quadros >= 3 && !s.perdas && !s.contextoPerdido && !crashes && s.triangulos > 2;
+  if (mareN > 0) {
+    // Sem rota pendente (o lobo para e a câmera automática deixa de girar) e alguns quadros para assentar.
+    const q0 = await p.evaluate(() => { const G = window.__GALAPAGO__; G.corpo.rota = []; return window.__capQuadros; });
+    await p.waitForFunction((n) => window.__capQuadros >= n + 15, q0, { timeout: 300_000 });
+    for (let k = 0; k < mareN; k++) {
+      // O mesmo enquadramento em todos os quadros: o lobo e a câmera voltam ao lugar do primeiro.
+      const q = await p.evaluate(({ t, k }) => {
+        const G = window.__GALAPAGO__;
+        const r = G.world.wolf.root.position;
+        if (k === 0) window.__capFixo = { x: G.corpo.pos.x, y: G.corpo.pos.y, foco: [r.x, r.y + G.world.wolf.foot + 0.55, r.z] };
+        const f = window.__capFixo;
+        G.corpo.pos.x = f.x; G.corpo.pos.y = f.y;
+        G.rig.focusOn(...f.foco);
+        G.fixarTempoDaBeira?.(t);
+        return window.__capQuadros;
+      }, { t: (k * 11) / mareN, k });
+      await p.waitForFunction((n) => window.__capQuadros >= n + 2, q, { timeout: 180_000 });
+      await p.screenshot({ path: saida.replace(/\.png$/, `_${k}.png`), timeout: 180_000 });
+    }
+    await p.evaluate(() => window.__GALAPAGO__.fixarTempoDaBeira?.(0));
+    const q = await p.evaluate(() => window.__capQuadros);
+    await p.waitForFunction((n) => window.__capQuadros >= n + 2, q, { timeout: 180_000 });
+  }
   await p.screenshot({ path: saida, timeout: 180_000 });
   console.log(JSON.stringify({ ok, ...s, ...(aguaOk === null ? {} : { naAgua: aguaOk }), crashesGpu: crashes, erros: erros.slice(0, 3), url: url.href, saida }));
   if (!ok) console.error('Captura salva, mas NÃO é confiável (ver campos acima). Veja docs/guias/web.md.');

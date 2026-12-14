@@ -29,6 +29,7 @@ import { CANAIS_VIVA, laminaDoCampo, margemDoCampo, vivaDoCampo, type LaminaAgua
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { corDoTopo, coresDe } from './world_gen';
 import { COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL } from './relevo_view';
+import { BEIRA_VIVA_GLSL, uniformsBeira } from './beira_viva_view';
 
 /**
  * Distância com sinal à margem da água fixa (`sim/agua_margem`) nos vértices
@@ -173,6 +174,8 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   geo.setAttribute('margemAgua', new THREE.InterleavedBufferAttribute(intercalado, 2, 6));
   // R5: laje de pedra (margem e leito de rocha).
   geo.setAttribute('margemLaje', new THREE.InterleavedBufferAttribute(intercalado, 1, 8));
+  // R7: beira viva (inclinação, fator da maré, amplitude e grão do micro-relevo).
+  geo.setAttribute('beiraViva', new THREE.InterleavedBufferAttribute(intercalado, 4, 9));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
@@ -200,6 +203,8 @@ attribute float margemCorte;
 attribute float margemVarzea;
 attribute vec2 margemAgua;
 attribute float margemLaje;
+attribute vec4 beiraViva;
+varying vec4 vBeiraViva;
 varying vec4 vPesosBioma;
 varying float vBeiraAgua;
 varying vec4 vMargemViva;
@@ -218,10 +223,13 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       vMargemVarzea = margemVarzea;
       vMargemAgua = margemAgua;
       vMargemLaje = margemLaje;
+      vBeiraViva = beiraViva;
       vChaoY = (modelMatrix * vec4(transformed, 1.0)).y;
 `;
 
 const FRAGMENTO_DECL = `${LAMA_BEIRA_GLSL}
+${BEIRA_VIVA_GLSL}
+varying vec4 vBeiraViva;
 uniform vec3 uBiomaA[4];
 uniform vec3 uBiomaB[4];
 uniform vec2 uBordaEscala;
@@ -285,6 +293,26 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // célula — some a franja de chão nu em degraus. Sob a água, leito escuro.
         float distTerra = (1.0 - min(vBeiraAgua, 1.0)) * ${MARGEM_MAX.toFixed(1)};
         float naBeira = step(0.001, vBeiraAgua);
+        // R7: beira viva — o MESMO campo da lâmina. O micro-relevo desloca a
+        // linha média (a faixa molhada, a lama, a praia e o leito seguem as
+        // reentrâncias e as pontas) e ergue o chão nas pontas; a maré só
+        // escurece a faixa de recém-molhado, que seca com atraso (~4 s; na
+        // laje, ~1,5 s). Três instantes da maré: agora, −1,5 s e −3 s.
+        float bvMicro = 0.0, bvMedio = 0.0, bvRecem = 0.0;
+        float dAguaBruta = (vBeiraAgua - 1.0) * ${MARGEM_MAX.toFixed(1)};
+        if (naBeira > 0.5 && vBeiraViva.z > 0.0 && vBeiraAgua < 1.6) {
+          bvMicro = vBeiraViva.z * beiraForma(vChaoXZ, vBeiraViva.w);
+          bvMedio = beiraAnda(-bvMicro, vBeiraViva.x);
+          if (uBeiraMare > 0.0 && vBeiraViva.y > 0.0) {
+            vec2 bvFase = beiraFase(vChaoXZ);
+            float c0 = smoothstep(-0.1, 0.02, dAguaBruta + beiraAnda(beiraMare(bvFase, uBeiraTempo, vBeiraViva.y) - bvMicro, vBeiraViva.x));
+            float c1 = smoothstep(-0.1, 0.02, dAguaBruta + beiraAnda(beiraMare(bvFase, uBeiraTempo - 1.5, vBeiraViva.y) - bvMicro, vBeiraViva.x));
+            float c2 = smoothstep(-0.1, 0.02, dAguaBruta + beiraAnda(beiraMare(bvFase, uBeiraTempo - 3.0, vBeiraViva.y) - bvMicro, vBeiraViva.x));
+            float idade = mix(4.0, 1.5, smoothstep(0.15, 0.6, vMargemLaje));
+            bvRecem = max(c1 * max(0.0, 1.0 - 1.5 / idade), c2 * max(0.0, 1.0 - 3.0 / idade)) * (1.0 - c0);
+          }
+          distTerra = clamp(-(dAguaBruta + bvMedio), 0.0, ${MARGEM_MAX.toFixed(1)});
+        }
         float seixo = texture2D(tDetalhe, vChaoXZ * 0.37 + vec2(0.29, 0.61)).r;
         // Margem viva (A8b): praia na curva de dentro, barranco na de fora,
         // musgo em volta da nascente (\`sim/mapa/hidrografia.MargemViva\`).
@@ -298,7 +326,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // água, não a distância horizontal — no barranco a faixa tem
         // centímetros, no plano é larga e recortada pelo próprio relevo.
         float mancha = texture2D(tDetalhe, vChaoXZ * 0.033 + vec2(0.71, 0.13)).r;
-        float hAgua = vMargemAgua.x;
+        float hAgua = vMargemAgua.x + bvMicro;
         float hRec = hAgua + (rb1 - 0.5) * 0.06 + (seixo - 0.5) * 0.03;
         // Faixa em que o nível oscila (até a cheia, ~0,15 u acima da água).
         float zonaCheia = 1.0 - smoothstep(0.05, 0.14, hRec);
@@ -411,7 +439,9 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // Leito (água A2): a água cristalina deixa ver o fundo, então sob ela
         // o chão vira cascalho e areia claros com manchas de limo; a cor e o
         // escurecer pela profundidade são da lâmina (absorção), não daqui.
-        float dentroAgua = smoothstep(1.02, 1.22, vBeiraAgua + (rb2 - 0.5) * 0.08);
+        // R7: o recém-molhado — a faixa que a maré acabou de descobrir.
+        corBioma *= 1.0 - 0.32 * bvRecem;
+        float dentroAgua = smoothstep(1.02, 1.22, vBeiraAgua + bvMedio / ${MARGEM_MAX.toFixed(1)} + (rb2 - 0.5) * 0.08);
         float limo = smoothstep(0.55, 0.72, rb1 * 0.6 + texture2D(tDetalhe, vChaoXZ * 0.09).r * 0.4);
         limo = max(limo, nascente * 0.8);
         vec3 corLeito = mix(uLeito, uLeitoLimo, limo * 0.35) *
@@ -457,6 +487,8 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     // R5: laje de pedra — rocha cinza-parda lavada e a da fenda/molhada.
     uLaje: { value: new THREE.Color('#a19f98') },
     uLajeEscura: { value: new THREE.Color('#57565a') },
+    // R7: beira viva (os mesmos objetos da lâmina: um relógio só).
+    ...uniformsBeira,
     uRochaNormalY: {
       value: new THREE.Vector2(
         Math.cos((Math.max(...borda.rochaEncosta) * Math.PI) / 180),
@@ -508,7 +540,7 @@ export function geometriaAguaInterior(
   // A conta é pura (`sim/mapa/margem_chunk.laminaDoCampo`): o Worker da
   // pré-construção faz a mesma e a cena só monta a malha (`geometriaDaLamina`).
   const lamina = laminaDoCampo(c, solto);
-  return lamina ? geometriaDaLamina(lamina, margemDoChunk(c)) : null;
+  return lamina ? geometriaDaLamina(lamina, margemDoChunk(c), vivaDoChunk(c)) : null;
 }
 
 /**
@@ -516,7 +548,9 @@ export function geometriaAguaInterior(
  * a cor rasa→funda por vértice, a margem d'água do chunk (sem ela, "longe da
  * margem"), profundidade, fluxo e os triângulos.
  */
-export function geometriaDaLamina(l: LaminaAgua, margemChunk: Float32Array | null): THREE.BufferGeometry {
+export function geometriaDaLamina(
+  l: LaminaAgua, margemChunk: Float32Array | null, vivaChunk: Float32Array | null = null,
+): THREE.BufferGeometry {
   const total = l.comNivel.length;
   const cores = new Float32Array(total * 4);
   const cor = new THREE.Color();
@@ -534,6 +568,10 @@ export function geometriaDaLamina(l: LaminaAgua, margemChunk: Float32Array | nul
   geo.setAttribute('profAgua', new THREE.BufferAttribute(l.prof, 1));
   geo.setAttribute('fluxoAgua', new THREE.BufferAttribute(l.fluxo, 4));
   geo.setAttribute('turvoAgua', new THREE.BufferAttribute(l.turvo, 1));
+  // R7: a receita da beira viva (a mesma do chão, sem cópia) e o anel seco.
+  const viva = new THREE.InterleavedBuffer(vivaChunk ?? new Float32Array(total * CANAIS_VIVA), CANAIS_VIVA);
+  geo.setAttribute('beiraViva', new THREE.InterleavedBufferAttribute(viva, 4, 9));
+  geo.setAttribute('beiraAnel', new THREE.BufferAttribute(l.anel, 1));
   geo.setIndex(new THREE.BufferAttribute(l.indices, 1));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();

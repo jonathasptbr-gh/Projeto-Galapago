@@ -19,6 +19,7 @@ import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
 } from './agua_relevo_view';
+import { fixarTempoDaBeira } from './beira_viva_view';
 import { avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosPerto, rastroCriatura,
   velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaFixaEm, bocasDoRelevo } from './sim/mapa/relevo';
@@ -2013,6 +2014,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     get pegadasView() {
       return pegadasView;
     },
+    // R7: captura da beira viva — o relógio da maré fixo num instante (null solta).
+    fixarTempoDaBeira,
     lamaEm: (x: number, z: number) => lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z),
     // L17: o fator de crescer da grama da beira (`margemDaGramaNaArea`) no
     // ponto — abaixo de 0,45 (`GRAMA_SOME`) não nasce grama. A captura das

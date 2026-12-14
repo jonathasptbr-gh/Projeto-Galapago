@@ -45,8 +45,12 @@ export const MARE_RAZAO = 1.618;
 export const INCL_MIN = 0.08;
 /** Teto do avanço da linha terra adentro (u): a lâmina só vai até o anel seco. */
 export const AVANCO_MAX = 0.4;
-/** Teto do recuo da linha água adentro (u). */
-export const RECUO_MAX = 0.45;
+/**
+ * Teto do recuo da linha água adentro (u). Mais baixo que o avanço: o fio
+ * d'água estreito (garganta da laje) não pode secar no meio quando a maré
+ * baixa recua as duas beiras (com 0,45 o fio de ~0,8 u se partia).
+ */
+export const RECUO_MAX = 0.2;
 
 /** Micro-relevo: amplitude (u) da beira comum e os extremos. */
 export const MICRO_COMUM = 0.012;

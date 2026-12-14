@@ -2871,3 +2871,61 @@ grama alta na borda dela virou a baixa da entrada). Não verificado: o FPS no
 aparelho; se as fendas leem como musgo no celular (a grama é a mesma do
 campo, só baixa e rala); a cor da laje sob o sol da manhã lê parda na
 captura.
+
+## Beira viva: micro-relevo e mini-maré (R7)
+
+Pedido do operador (2026-12-14): a beira dos rios era linear e fixa. Opção D
+do [estudo](../ESTUDO-R7-BEIRA-VIVA.md) (B + C), regra pura em
+[`sim/beira_viva.ts`](../../web/src/sim/beira_viva.ts) e o mesmo campo em
+GLSL em [`beira_viva_view.ts`](../../web/src/beira_viva_view.ts) (hash
+inteiro igual ao `aguaHash`).
+
+- **Micro-relevo** (`microRelevoEm`): ±0,6–3 cm, três oitavas (~1,7, ~0,7 e
+  ~0,33 u). Pela receita (`receitaDaBeira`): banco de cascalho o mais forte e
+  de grão fino, brejo/banhado em lóbulos largos, lago médio, gramado e beira
+  comum fracos; no barranco a inclinação alta segura a linha.
+- **Mini-maré** (`mareEm`): 2 cm × fator em 11 s, a fase andando ao longo da
+  margem (~25 u) com uma segunda onda mais curta. **Fator pela água**
+  (`fatorMare`, contínuo): rio correndo 1 → remanso 0,55 → lago 0,5 → brejo
+  ~0,23 → poça 0; a laje tira metade. `MargemViva` ganhou `lago` e
+  `corrente` (a energia do rio).
+- **A linha anda** `(maré − micro) ÷ inclinação` (`beiraAnda`, piso de
+  inclinação 0,08): até 0,4 u terra adentro e 0,2 u água adentro (o fio
+  estreito da garganta não seca no meio). No rio correndo a beira anda
+  ~10–25 cm.
+- **Por vértice** (`margem_chunk.vivaDoCampo`, `CANAIS_VIVA` = 13): inclinação
+  (diferenças centrais em coordenada de mundo), fator, amplitude e grão — o
+  atributo `beiraViva`, o mesmo buffer no chão e na lâmina (sem cópia). A
+  lâmina leva também `beiraAnel` (1 no vértice com água fixa, 0 no anel seco).
+- **Lâmina** (`agua_relevo_view`, define `BEIRA_VIVA` na água fixa): o nível
+  desenhado sobe e desce com a maré e o recorte da margem anda pela conta
+  acima. O avanço tem **teto no anel** (`AVANCO_MAX × beiraAnel`, 0 na borda
+  de fora da malha): é o que corrige a costura reta do cascalho/brejo e os
+  degraus da laje da garganta do protótipo. Poça e cheia (água de grade,
+  `BEIRA_POCA`): sem maré, o micro-contorno só recorta a borda para dentro.
+- **Chão** (`terreno_relevo_view`): o micro-relevo desloca a linha média da
+  faixa molhada, da lama, da praia e do leito, e ergue o chão nas pontas
+  (`hAgua + micro`); a maré escurece a **faixa de recém-molhado** (três
+  instantes: agora, −1,5 s e −3 s; seca em ~4 s, na laje ~1,5 s).
+- **Perfis e convivência:** `uBeiraMare` = maré ligada (ALTA e MÉDIA, com as
+  marolas; no BAIXA fica o micro-contorno parado) × (1 − peso da cheia): na
+  cheia (A7e/A7f) a borda é só a da lâmina da grade. Chuva, pegadas,
+  travessia, nível e respingos não mudam (só desenho). Nenhum triângulo,
+  draw call nem textura novos; a lâmina ganha dois atributos (vec4 + float).
+- **Captura:** `__GALAPAGO__.fixarTempoDaBeira(t)` congela o relógio da
+  maré; `tools/captura.sh --mare N` tira N quadros de um ciclo no mesmo
+  enquadramento.
+
+![Praia de cascalho (semente 42, 45,199), seis instantes de um ciclo](../estudos/r7/r7_cascalho_mare_prancha.jpg)
+
+![Laje na garganta (semente 7, 229,−21): sem degraus do anel](../estudos/r7/r7_laje7_mare_prancha.jpg)
+
+[Animação do cascalho](../estudos/r7/r7_cascalho_mare.gif).
+[Testes](../../web/tests/beira_viva.test.ts) (sementes 42, 7, 1234): hash e
+ruído, média zero do micro-relevo, fator por tipo de água (e na hidrografia
+real), maré de ~2 cm em ~11 s com fase que anda, tetos, receita por tipo e a
+inclinação dos vértices igual à do ponto. Não verificado: FPS no aparelho
+(`?debug=1`), o barranco e o gramado de perto. Falta a etapa 3 do estudo:
+grama, seixos e plantas da terra pela linha da maré alta
+(`avancoDaMareAlta`, `relevo.receitaBeiraEm` já prontos) e a casca de lama
+pelo mesmo campo.

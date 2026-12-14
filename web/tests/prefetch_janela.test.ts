@@ -350,7 +350,7 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
       const principal = relevoDoChunkNaJanela(m.cx, m.cz, mapa, new Map(), []);
       // A lâmina que o Worker mandou × a função antiga (antes de virar
       // buffers puros), na thread principal.
-      const laminaW = m.lamina ? geometriaDaLamina(m.lamina, m.margem) : null;
+      const laminaW = m.lamina ? geometriaDaLamina(m.lamina, m.margem, m.viva) : null;
       const laminaP = geometriaAguaInteriorAntiga(principal.relevo);
       expect(laminaW === null).toBe(laminaP === null);
       if (laminaW && laminaP) {
@@ -359,6 +359,16 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
         expect(laminaW.getAttribute('turvoAgua').array)
           .toEqual(geometriaAguaInterior(principal.relevo)!.getAttribute('turvoAgua').array);
         laminaW.deleteAttribute('turvoAgua');
+        // R7: a beira viva (receita e anel seco) também nasceu depois: confere
+        // contra a lâmina atual e sai da comparação antiga.
+        const atual = geometriaAguaInterior(principal.relevo)!;
+        for (const nome of ['beiraViva', 'beiraAnel']) {
+          const a = laminaW.getAttribute(nome), b = atual.getAttribute(nome);
+          for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) {
+            expect(a.getComponent(i, k), nome).toBe(b.getComponent(i, k));
+          }
+          laminaW.deleteAttribute(nome);
+        }
         iguais(laminaW, laminaP);
         comLamina++;
         // Com rio interativo por perto (faixa que esmaece): nova = antiga.
@@ -366,7 +376,7 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
         const novaSolta = geometriaAguaInterior(principal.relevo, solto);
         const antigaSolta = geometriaAguaInteriorAntiga(principal.relevo, solto);
         expect(novaSolta === null).toBe(antigaSolta === null);
-        if (novaSolta && antigaSolta) iguais(novaSolta.deleteAttribute('turvoAgua'), antigaSolta);
+        if (novaSolta && antigaSolta) iguais(novaSolta.deleteAttribute('turvoAgua').deleteAttribute('beiraViva').deleteAttribute('beiraAnel'), antigaSolta);
       }
     }
     laminaPorFileira.set(f, comLamina);

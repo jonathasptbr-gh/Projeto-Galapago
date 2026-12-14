@@ -30,6 +30,9 @@ import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
 import { ESTILO_PADRAO, type EstiloAgua } from './estilo';
 import type { FluidezAgua, ModoReflexo } from './qualidade';
 import { MARGEM_MAX } from './sim/agua_margem';
+import {
+  AVANCO_MAX_GLSL, BEIRA_VIVA_GLSL, atualizarBeiraViva, definirCheiaDaBeira, definirMareDoPerfil, uniformsBeira,
+} from './beira_viva_view';
 import { pesoCheia } from './sim/chuva_agua';
 import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, margemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
@@ -240,6 +243,8 @@ export function configurarQualidadeAgua(
 ): void {
   luzAgua.uAguaChuvaCamadas.value = Math.max(0, Math.min(2, fluidez.aneisChuva));
   luzAgua.uAguaMarolas.value = fluidez.marolas ? 1 : 0;
+  // R7: a mini-maré anda com as marolas (ALTA e MÉDIA); no BAIXA, parada.
+  definirMareDoPerfil(fluidez.marolas);
   epicentrosPerfil = Math.max(0, Math.min(MAX_EPICENTROS_AGUA, fluidez.epicentros));
   obstaculosPerfil = Math.max(0, Math.min(MAX_OBSTACULOS_AGUA, fluidez.obstaculos));
   refracaoLigada = refracao;
@@ -396,6 +401,7 @@ export function atualizarLuzDaAgua(
   astros?: LuminaresAgua, corSol?: THREE.Color,
 ): void {
   luzAgua.uAguaTempo.value = tempo;
+  atualizarBeiraViva(tempo);
   luzAgua.uAguaLuz.value.copy(luz);
   luzAgua.uAguaSol.value.copy(sol);
   luzAgua.uAguaCeu.value.copy(ceu);
@@ -440,6 +446,7 @@ export function definirPesoCheia(peso: number): void {
   const p = Number.isFinite(peso) ? Math.min(1, Math.max(0, peso)) : 0;
   if (p === pesoCheiaAtual) return;
   pesoCheiaAtual = p;
+  definirCheiaDaBeira(p);
   for (const m of materiaisFixos) aplicarPesoCheia(m);
 }
 
@@ -466,14 +473,17 @@ export function materialAguaRasa(
     polygonOffsetUnits: -1,
   });
   material.name = opcoes.contorno ? 'agua_contorno' : 'agua_rasa';
-  if (opcoes.contorno) material.defines = { AGUA_CONTORNO: '' };
+  // R7: a beira viva — micro-relevo e mini-maré na lâmina fixa (lagos e
+  // rios); a poça e a cheia (água de grade) ficam sem maré, só com o
+  // micro-contorno recuando a borda.
+  if (opcoes.contorno) material.defines = opcoes.fixa ? { AGUA_CONTORNO: '', BEIRA_VIVA: '' } : { AGUA_CONTORNO: '', BEIRA_POCA: '' };
   if (opcoes.fixa) {
     materiaisFixos.add(material);
     material.addEventListener('dispose', () => materiaisFixos.delete(material));
     aplicarPesoCheia(material);
   }
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, luzAgua, {
+    Object.assign(shader.uniforms, luzAgua, uniformsBeira, {
       uAguaRasaAntiga: { value: paletaAntiga[0] },
       uAguaFundaAntiga: { value: paletaAntiga[1] },
     });
@@ -495,6 +505,13 @@ uniform vec2 uAguaSplatOrigem;
 uniform vec2 uAguaSplatTam;
 uniform float uAguaLama;
 uniform vec2 uAguaSplatNeve;
+#endif
+#ifdef BEIRA_VIVA
+${BEIRA_VIVA_GLSL}
+attribute vec4 beiraViva;
+attribute float beiraAnel;
+varying vec4 vBeiraViva;
+varying float vBeiraAnel;
 #endif`)
       .replace(
         '#include <begin_vertex>',
@@ -509,6 +526,17 @@ uniform vec2 uAguaSplatNeve;
     float aguaSobe = aguaLama + ${FOLGA_LAMA_AGUA.toFixed(3)} * smoothstep(0.0, 0.01, aguaLama);
     transformed.y += aguaSobe;
     vAguaMundo.y += aguaSobe;
+  }
+#endif
+#ifdef BEIRA_VIVA
+  {
+    // R7: o nível desenhado sobe e desce com a mini-maré (a lâmina inteira:
+    // o teto do avanço pelo anel seco está no fragmento).
+    float beiraSobe = beiraMare(beiraFase(vAguaMundo.xz), uBeiraTempo, beiraViva.y);
+    transformed.y += beiraSobe;
+    vAguaMundo.y += beiraSobe;
+    vBeiraViva = beiraViva;
+    vBeiraAnel = beiraAnel;
   }
 #endif
   vAguaXZ = vAguaMundo.xz;
@@ -526,6 +554,13 @@ uniform vec2 uAguaSplatNeve;
 varying vec2 vAguaXZ;
 varying vec3 vAguaMundo;
 uniform float uAguaTempo;
+#if defined(BEIRA_VIVA) || defined(BEIRA_POCA)
+${BEIRA_VIVA_GLSL}
+#endif
+#ifdef BEIRA_VIVA
+varying vec4 vBeiraViva;
+varying float vBeiraAnel;
+#endif
 uniform vec3 uAguaLuz;
 uniform vec3 uAguaSol;
 uniform vec3 uAguaCeu;
@@ -822,6 +857,23 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     // na escada não aparecia, partia a margem lisa em dentes a cada metro).
     float nBeira = aguaRuido(vAguaXZ * 0.4);
     float dMargem = vMargemAgua - (nBeira - 0.5) * 0.12;
+#ifdef BEIRA_VIVA
+    // R7: a linha anda (maré − micro-relevo) ÷ inclinação — o mesmo campo
+    // do chão molhado (terreno_relevo_view). Terra adentro, o avanço tem
+    // teto no anel seco (interpolado, 0 na borda de fora da malha): a borda
+    // reta dos triângulos do anel nunca aparece (defeito do protótipo).
+    if (vMargemAgua < 1.2) {
+      float bvMicro = vBeiraViva.z * beiraForma(vAguaXZ, vBeiraViva.w);
+      float bvMare = beiraMare(beiraFase(vAguaXZ), uBeiraTempo, vBeiraViva.y);
+      float bvAnda = beiraAnda(bvMare - bvMicro, vBeiraViva.x);
+      dMargem += min(bvAnda, ${AVANCO_MAX_GLSL} * clamp(vBeiraAnel, 0.0, 1.0));
+    }
+#endif
+#ifdef BEIRA_POCA
+    // R7: poça e cheia sem maré; o micro-contorno só recorta a borda para
+    // dentro (até ~12 cm), sem passar da malha.
+    if (vMargemAgua < 0.6) dMargem -= 0.06 * (1.0 + beiraForma(vAguaXZ, 0.5));
+#endif
     float recorte = smoothstep(-0.02, 0.05, dMargem);
     // Espuma fina: uma linha nítida na beira e uma marola que vai e volta.
     float linha = 1.0 - smoothstep(0.05, 0.12 + 0.04 * nBeira, dMargem);

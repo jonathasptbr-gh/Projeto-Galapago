@@ -37,6 +37,7 @@ import {
   comBiomasRelevo,
   geometriaAguaInterior,
   geometriaDaLamina,
+  vivaDoChunk,
   malhaTerrenoRelevo,
   margemDoChunk,
   semearMargemDoChunk,
@@ -1208,7 +1209,7 @@ export async function construirCenaJanela(
         // malha aqui; sem ela, a conta inteira. Rio interativo: o trecho em
         // volta dos selos é desenhado pela lâmina da água de grade.
         const geoAgua = aguaDada && aguaDoWorker
-          ? aguaDada.lamina && geometriaDaLamina(aguaDada.lamina, margemDoChunk(relevoChunk))
+          ? aguaDada.lamina && geometriaDaLamina(aguaDada.lamina, margemDoChunk(relevoChunk), vivaDoChunk(relevoChunk))
           : geometriaAguaInterior(relevoChunk, pesoSoltoDoChunk(selosDoRelevo, cx, cz));
         if (geoAgua) {
           aguaInterior = new THREE.Mesh(geoAgua, matAguaInterior);
