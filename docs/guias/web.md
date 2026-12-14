@@ -77,7 +77,8 @@ sozinho é dividido**, não ganha limite maior. Os modos usados:
 - quando o caso precisa da janela inteira, um caso por **metade da janela**
   (`prepararJanela` com metade de `chunksDaJanela`: a flora e a grama de um
   chunk não dependem dos outros pedidos) e a regra da janela num caso que lê
-  as metades da memória (`t1_porte`, custo da `margem_r6`).
+  as metades da memória (`t1_porte`, custo da `margem_r6`); o mesmo por
+  fileira de 5 chunks quando a comparação é chunk a chunk (`prefetch_janela`).
 
 Medir: `pnpm vitest run --reporter=json --outputFile=<arquivo>` e ordenar
 os `assertionResults` por `duration`. Nenhum teste tem limite próprio: o

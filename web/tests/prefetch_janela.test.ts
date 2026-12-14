@@ -211,7 +211,7 @@ describe('streaming — direção para corpo parado', () => {
 });
 
 describe('preparo puro da janela — o que o Worker entrega', () => {
-  it('mapa, vegetação e grama batem com o caminho síncrono', () => {
+  it('mapa e vegetação do Worker batem com o caminho síncrono', () => {
     const dados = janelaPreparada();
     const mapa = janelaGerada();
 
@@ -221,6 +221,12 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     expect(dados.vegetacao).toEqual(
       gerarVegetacao(mapa, mapa.semente, { densidade: DENSIDADE_ARVORES_JOGO, semTufos: true })
     );
+  });
+
+  // L9: o caso "mapa, vegetação e grama" passava de 10 s sozinho; as partes
+  // leem a mesma janela memorizada.
+  it('a grama vem por chunk: os 25 da janela, ou só os pedidos', () => {
+    const dados = janelaPreparada();
     // A grama vem por CHUNK (etapa 2): os 25 da janela, quando nada foi pedido.
     expect(dados.gramaChunks).toHaveLength(25);
     expect(dados.ms.chunks).toBe(25);
@@ -235,7 +241,11 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     // Pedindo só alguns chunks, só eles vêm.
     const parcial = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, [[ORIGEM[0] / 16 + 4, ORIGEM[1] / 16]]);
     expect(parcial.gramaChunks.map((g) => [g.cx, g.cz])).toEqual([[ORIGEM[0] / 16 + 4, ORIGEM[1] / 16]]);
+  });
 
+  it('colisão, alvos, superfície e água do Worker batem com o caminho síncrono', () => {
+    const dados = janelaPreparada();
+    const mapa = janelaGerada();
     // Colisão, alvos, superfície e água nascem do MESMO mapa/vegetação: o
     // jogador não cai no vazio nem vê um chão diferente do que pisa.
     const mundoWorker = mundoDaJanela(dados.mapa, TERRENOS, dados.vegetacao);
@@ -249,7 +259,10 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     expect(superficieDaJanela(dados.mapa, dados.vegetacao).larguraTex).toBe(
       superficieDaJanela(mapa, dados.vegetacao).larguraTex
     );
+  });
 
+  it('os buffers que atravessam o Worker são reais e únicos', () => {
+    const dados = janelaPreparada();
     // Os buffers que atravessam o Worker são todos buffers reais.
     const buffers = buffersDePreparo(dados);
     // Os pesos do mapa + o relevo (T2) + 11 por chunk de grama (3 camadas, 3
@@ -285,14 +298,24 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
 
   // B9: o caso único "relevo, margem e lâmina" levava 23 s sozinho (folga
   // própria de 45 s); dividido em relevo+margem e lâmina, com a janela
-  // preparada uma vez só, cada parte cabe no limite padrão.
-  it('relevo e margem do Worker dão a MESMA malha da thread principal', () => {
+  // preparada uma vez só. L9: cada um ainda chegava a 20 s no CI, então vai
+  // por fileira de 5 chunks; o que soma a janela fica no caso final, que lê
+  // a contagem de cada fileira da memória. Um clone do Worker por grupo
+  // (relevo, lâmina), como antes.
+  const FILEIRAS = [0, 1, 2, 3, 4];
+  const fileira = <T>(lista: readonly T[], f: number): T[] => lista.slice(f * 5, f * 5 + 5);
+  let recebidoRelevo: ReturnType<typeof prepararJanela> | null = null;
+  let memoWorker: Map<string, NonNullable<ReturnType<typeof prepararJanela>['chunksMapa']>[number]> | null = null;
+  const comAguaPorFileira = new Map<number, number>();
+  function relevoDaFileira(f: number): number {
+    const memo = comAguaPorFileira.get(f);
+    if (memo !== undefined) return memo;
     const mapa = janelaGerada();
-    const recebido = recebidoDoWorker();
-    const memoWorker = new Map(recebido.chunksMapa!.map((c) => [`${c.cx},${c.cz}`, c]));
+    const recebido = (recebidoRelevo ??= recebidoDoWorker());
+    memoWorker ??= new Map(recebido.chunksMapa!.map((c) => [`${c.cx},${c.cz}`, c]));
     let comAgua = 0;
     expect(recebido.margens).toHaveLength(25);
-    for (const m of recebido.margens!) {
+    for (const m of fileira(recebido.margens!, f)) {
       // Thread principal sem nada do Worker × com a memória e a margem dele.
       const principal = relevoDoChunkNaJanela(m.cx, m.cz, mapa, new Map(), []);
       const doWorker = relevoDoChunkNaJanela(m.cx, m.cz, recebido.mapa, memoWorker, []);
@@ -302,16 +325,28 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
       semearMargemDoChunk(doWorker.relevo, m.margem);
       iguais(geometriaTerrenoRelevo(doWorker.relevo), geometriaTerrenoRelevo(principal.relevo));
     }
-    // A janela do teste tem água: a comparação cobre a margem.
-    expect(comAgua).toBeGreaterThan(0);
+    comAguaPorFileira.set(f, comAgua);
+    return comAgua;
+  }
+
+  it.each(FILEIRAS)('relevo e margem do Worker dão a MESMA malha da thread principal: fileira %i de chunks', (f) => {
+    relevoDaFileira(f);
   });
 
-  it('a lâmina d\'água do Worker dá a MESMA malha da thread principal', () => {
+  it('relevo e margem: a janela do teste tem água, então a comparação cobre a margem', () => {
+    expect(FILEIRAS.reduce((t, f) => t + relevoDaFileira(f), 0)).toBeGreaterThan(0);
+  });
+
+  let recebidoLamina: ReturnType<typeof prepararJanela> | null = null;
+  const laminaPorFileira = new Map<number, number>();
+  function laminaDaFileira(f: number): number {
+    const memo = laminaPorFileira.get(f);
+    if (memo !== undefined) return memo;
     const mapa = janelaGerada();
-    const recebido = recebidoDoWorker();
+    const recebido = (recebidoLamina ??= recebidoDoWorker());
     let comLamina = 0;
     expect(recebido.margens).toHaveLength(25);
-    for (const m of recebido.margens!) {
+    for (const m of fileira(recebido.margens!, f)) {
       const principal = relevoDoChunkNaJanela(m.cx, m.cz, mapa, new Map(), []);
       // A lâmina que o Worker mandou × a função antiga (antes de virar
       // buffers puros), na thread principal.
@@ -334,8 +369,16 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
         if (novaSolta && antigaSolta) iguais(novaSolta.deleteAttribute('turvoAgua'), antigaSolta);
       }
     }
-    // A janela do teste tem água: a comparação cobre a lâmina.
-    expect(comLamina).toBeGreaterThan(0);
+    laminaPorFileira.set(f, comLamina);
+    return comLamina;
+  }
+
+  it.each(FILEIRAS)('a lâmina d\'água do Worker dá a MESMA malha da thread principal: fileira %i de chunks', (f) => {
+    laminaDaFileira(f);
+  });
+
+  it('lâmina: a janela do teste tem água, então a comparação cobre a lâmina', () => {
+    expect(FILEIRAS.reduce((t, f) => t + laminaDaFileira(f), 0)).toBeGreaterThan(0);
   });
 
   it('a matriz composta casa com o cartão semeado (translação e escala)', () => {
