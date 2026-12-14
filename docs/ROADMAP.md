@@ -51,10 +51,6 @@ passa na frente de qualquer item.
 
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
-| B12 | depois do L3 o junco tomba cada um para um lado (vizinho caído para o lado oposto); a inclinação deve ser parelha dentro do juncal, estável, como a grama | junco | L7 | aberto |
-| B13 | o juncal parece mais espaçado depois do L3: conferir se a densidade final de hastes por área foi mantida e restaurar se caiu | junco | L7 | aberto |
-| B14 | a base do junco é o corte reto da imagem pousado no chão; deve ficar um pouco enterrada, seguindo a curva do solo, para a base ler orgânica | junco | L7 | aberto |
-| B15 | o problema do X não era o cruzamento, e sim a estrutura fixa: sempre 2 planos no mesmo eixo; o molho deve ser orgânico como o arbusto da R6b — 3 ou 4 planos, eixos e alturas variados, **sobreposição permitida** | junco | L7 | aberto |
 | B16 | o trilho na grama alta da beira lê como passagem de elefante: a dobra é um ângulo fixo (~34°) decidido pela base, então a ponta da grama ×3,2 anda muito para o lado e a grama longe do lobo se curva sem ele tocar. Direção (gerência, a confirmar na sessão): limitar o deslocamento da ponta em distância do mundo (~0,2–0,25 u) em vez do ângulo, e a grama alta **abrir e voltar** na passagem (como o V1) em vez de ficar penteada; a dobra por contato no próprio vértice, se o custo couber | trilha na grama ([guia](guias/agua.md#chuva-chão-molhado-trilha-e-lama-a7c)) | L8 | aberto |
 | B17 | testes de flora e margem com limite de tempo próprio alto (60–600 s): `t1_porte` (caso de ~39 s, limite 600 s), `margem_r6`, `margem_l3`, `margem_l3_b7b8`, `margem_n3`, `flora_worker` — aplicar a regra do L4 (caso com mais de ~10 s sozinho se divide; o limite não sobe) | gate e CI | L9 | aberto |
 | B18 | faixa escura de lados retos sobre a praia da curva, igual em qualidade baixa; não é cor do chão — provável sombra projetada de árvore com borda reta (relato da CB3, semente 42 perto de 216,256) | sombra das árvores | L10 | aberto |
@@ -63,9 +59,7 @@ passa na frente de qualquer item.
 | B21 | o tronco caído arrancado tem o prato de raízes achatado, sem volume; fazer em 3D de verdade (print do operador) | tronco caído "arrancado" (T1) | L10 | aberto |
 | B22 | na praia de cascalho da beira, o chão entre o cascalho e o gramado fica verde liso, sem grama; completar com grama, e na entrada do cascalho para o campo usar a grama baixa da descida (como o bebedouro), quando fizer sentido (print do operador) | praia de cascalho (R2) | L11 | aberto |
 
-**Lotes:** **L7** — revisão do junco depois do L3 (operador, 2026-12-14); mesma camada
-de cartões da grama que a CB3 mexe, então vem logo depois dela.
-**L8** — trilho na grama alta; vai junto do **V1** (mesmo efeito de passagem, mesma camada).
+**Lotes:** **L8** — trilho na grama alta; vai junto do **V1** (mesmo efeito de passagem, mesma camada).
 **L9** — testes lentos de flora e margem; depois que a CB3 e o item 2 publicarem (mexem nesses testes).
 **L10** — árvores: sombra de lados retos, inclinação leve, raiz enterrada, prato de raízes 3D; depois do item 2 (mesma área das árvores).
 **L11** — chão da praia de cascalho; mesma camada da grama, então depois do L7.
