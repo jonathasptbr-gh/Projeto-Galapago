@@ -35,9 +35,9 @@ mexe só na linha do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (N6 publicada) | R5 | outra frente em `água`/hidrografia |
-| Beira e flora | — (L3 publicado) | T1 + lote L5 → item 2 → item 3 | outra frente em flora ou na camada da beira |
-| Chão da beira | — | CB3 + lote L6 → P1 | a R5 (as duas mexem nas receitas de margem) |
-| Testes | — | lote L4 | — (só deixa testes mais baratos) |
+| Beira e flora | T1 + lote L5 (em andamento) | item 2 → item 3 | outra frente em flora ou na camada da beira |
+| Chão da beira | CB3 + lote L6 (em andamento) | lote L7 → P1 | a R5 (as duas mexem nas receitas de margem) |
+| Testes | lote L4 (em andamento) | — | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
 ---
@@ -54,10 +54,16 @@ passa na frente de qualquer item.
 | B9 | testes lentos estouram o limite de 20 s e derrubam o CI às vezes: água da N6 (a7d, a7e, a8c, b1) caíram nos runs #229 e #232 e passaram nos seguintes; `edicao_relevo` (T6) leva 18 de 20 s mesmo sozinho | gate e CI | L4 | aberto |
 | B10 | as árvores inclinadas da beira (R6/R6b) só tombam rígidas e leem artificiais; devem ser **curvadas** (tronco que se dobra para a água), não apenas inclinadas | árvore inclinada e arvoreta da mata ciliar | L5 | aberto |
 | B11 | mescla de chão com cortes retos: a mancha de lama e os tipos de terreno vizinhos (grama, terra, lama clara) se encontram em bordas retas e manchas chapadas (print do operador, 2026-12-14) | chão da beira, lama longe da curva | L6 | aberto |
+| B12 | depois do L3 o junco tomba cada um para um lado (vizinho caído para o lado oposto); a inclinação deve ser parelha dentro do juncal, estável, como a grama | junco | L7 | aberto |
+| B13 | o juncal parece mais espaçado depois do L3: conferir se a densidade final de hastes por área foi mantida e restaurar se caiu | junco | L7 | aberto |
+| B14 | a base do junco é o corte reto da imagem pousado no chão; deve ficar um pouco enterrada, seguindo a curva do solo, para a base ler orgânica | junco | L7 | aberto |
+| B15 | o problema do X não era o cruzamento, e sim a estrutura fixa: sempre 2 planos no mesmo eixo; o molho deve ser orgânico como o arbusto da R6b — 3 ou 4 planos, eixos e alturas variados, **sobreposição permitida** | junco | L7 | aberto |
 
 **Lotes:** **L4** — tempo dos testes (deixar os lentos baratos sem perder o que provam; não só subir o limite).
 **L5** — curvar as árvores inclinadas; vai junto do **T1** (mesmos geradores de árvore).
 **L6** — bordas do chão da beira; vai junto da **CB3** (mesmo sistema).
+**L7** — revisão do junco depois do L3 (operador, 2026-12-14); mesma camada
+de cartões da grama que a CB3 mexe, então vem logo depois dela.
 
 ---
 
