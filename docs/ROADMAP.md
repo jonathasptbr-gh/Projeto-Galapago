@@ -37,7 +37,7 @@ mexe só na linha do próprio item.
 | Água (sequencial) | — (R5 publicada) | GL4 (depois do GL2) | outra frente em `água`/hidrografia |
 | Beira e flora | T2 (em andamento) | lote L15 → item 3 | outra frente em flora ou na camada da beira |
 | Chão da beira | lote L11 ∥ lote L14 (em andamento) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
-| Testes | lote L9 (em andamento) | — | — (só deixa testes mais baratos) |
+| Testes | — (L9 publicado) | lote L16 | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
 ---
@@ -53,11 +53,13 @@ passa na frente de qualquer item.
 |---|-----|--------------|------|--------|
 | B27 | as pegadas do P1 saem muito espaçadas e desconexas das patas do lobo: a marcha é sintética (`MarchaPatas`), não a da animação. Direção (gerência): a marca nasce **onde e quando a pata do modelo toca o chão** — ler os ossos das patas do `Lobo.glb` na apresentação (altura mínima e velocidade ~0) e passar posição/rumo à regra de `sim/pegadas.ts`; a marcha sintética fica só para animal sem esqueleto, com passada calibrada pela velocidade × ciclo do clipe | pegadas (P1) | L14 | aberto |
 | B28 | a samambaia, sobretudo a grande, abre mal na passagem do animal: parece uma lupa passando por cima (deformação de vértice); separar a planta em frondes (~4 grupos) que giram cada uma inteira pela base, abrindo individualmente para longe do animal e voltando (operador, 2026-12-14, depois do L13) | samambaia (L13) | L15 | aberto |
+| B29 | asserção de tempo dentro do gate: `terreno_relevo` exige `margemDoChunk < 400 ms` e falha sob carga (429–476 ms); medir desempenho fora do suite paralelo (bench próprio, com o mesmo limite) em vez de afrouxar ou apagar — relato do L9 | gate | L16 | aberto |
 | B25 | manchas claras de lados retos na água rasa entre os molhos de junco (semente 42, ~168,218); não é sombra — o L10 provou que somem só ao esconder os cartões da grama/beira | cartão do junco sobre a água | L12 | aguarda o operador conferir no aparelho (sumiu nas capturas depois do L12, 78253a2) |
 
 **Lotes:** **L12** — manchas retas na água entre os juncos (B25); o B23 (hastes espaçadas) já publicou.
 **L14** — pegadas presas às patas da animação; independe do L11 (outro sistema), pode rodar junto.
 **L15** — samambaia em frondes na passagem; depois do T2 (mesma área da flora).
+**L16** — tempo medido fora do gate; pequeno, quando a frente de testes abrir de novo.
 
 ---
 
