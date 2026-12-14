@@ -77,6 +77,16 @@ describe('CB2 — beira exuberante: grama alta e descidas de lama', () => {
     expect(descidas).toBeGreaterThan(15);
   });
 
+  /** L11: banco de cascalho ou laje num canto da célula de 1 u da grade da grama. */
+  function chaoMineral(x: number, z: number, S: number): boolean {
+    const x0 = Math.floor(x), z0 = Math.floor(z);
+    for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const v = margemVivaDoRelevo(x0 + dx, z0 + dz, S);
+      if (v.cascalho > 0.3 || v.laje > 0.15) return true;
+    }
+    return false;
+  }
+
   function descidaNaJanela(px: number, pz: number, S: number): { descida: number; comLama: number; alta: number } {
     const m = margemDaGramaNaArea(px - 20, pz - 14, 40, 28, S);
     if (!m) return { descida: 0, comLama: 0, alta: 0 };
@@ -88,6 +98,9 @@ describe('CB2 — beira exuberante: grama alta e descidas de lama', () => {
         const k = m.crescer(x, z);
         if (k > 1.6) alta++;
         if (k >= 0.95) continue;
+        // L11: a grama baixa da entrada do banco de cascalho (B22) e das
+        // fendas da laje (B26) não é descida de lama.
+        if (chaoMineral(x, z, S)) continue;
         descida++;
         // A descida só nasce onde há lama com causa na beira, logo abaixo.
         let lama = 0;

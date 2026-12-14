@@ -80,7 +80,7 @@ export function instanciarGramaDoJogo(
   // R1: e deita na água rasa do gramado (as células já vêm de `celulasComGramaNaAgua`).
   const beira = semente === undefined ? undefined
     : margemDaGramaNaArea(campos.origem[0], campos.origem[1], campos.largura, campos.altura, semente);
-  return instanciarGrama(campos, superficieJson, { semTeto: true, alturaChao, pertoDaAgua: beira?.perto, deitarNaAgua: beira?.deitar, crescerNaAgua: beira?.crescer, gastarNaAgua: beira?.trilho });
+  return instanciarGrama(campos, superficieJson, { semTeto: true, alturaChao, pertoDaAgua: beira?.perto, deitarNaAgua: beira?.deitar, crescerNaAgua: beira?.crescer, gastarNaAgua: beira?.gastar });
 }
 
 export interface TempoPreparo {

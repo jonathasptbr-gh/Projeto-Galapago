@@ -173,7 +173,8 @@ describe('N1 — beira pela altura e vegetação como padrão', () => {
           const b = aguaComBordaEm(x, z, S).borda;
           if (!(b < -0.3 && b > -1.2)) continue;
           const m = margemVivaEm(x, z, S, baseJogo);
-          if (m.cascalho > 0.05 || m.barranco > 0.3) continue;
+          // L11 (B26): a margem de laje é rocha, sem grama (só nas fendas).
+          if (m.cascalho > 0.05 || m.barranco > 0.3 || m.laje > 0.15) continue;
           const k = perto(x, z);
           if (m.lama < 0.15) comum.push(k);
           else if (m.lama > 0.7) naLama.push(k);

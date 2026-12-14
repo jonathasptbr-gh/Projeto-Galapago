@@ -2488,6 +2488,37 @@ export function lajeDoRioEm(r: Rio, s: number): number {
   return interpolaNoRio(r.laje, s);
 }
 
+/**
+ * B26 (lote L11): até onde a laje é rocha à vista na margem — a mesma faixa
+ * que o chão pinta (`terreno_relevo_view`: rocha cheia até ~1 u da água,
+ * sumindo até ~1,8 u, recortada por um ruído de ~1,8 u).
+ */
+export const LAJE_ROCHA: readonly [number, number] = [1.0, 1.8];
+const S_LAJE_ROCHA = 52817;
+const S_LAJE_FENDA = 52831;
+
+/**
+ * B26: quanto o chão da margem é rocha da laje (0..1), pela laje do rio
+ * (`MargemViva.laje`, a mesma rampa 0,15–0,6 do desenho) e pela distância
+ * `longe` (u) à linha d'água. Na rocha não nasce planta da beira nem grama
+ * (só nas fendas, `fendaDaLaje`).
+ */
+export function rochaDaLaje(laje: number, longe: number, x: number, z: number, semente: number): number {
+  if (laje <= 0.15) return 0;
+  const r = (ruidoValor(x / 1.8, z / 1.8, S_LAJE_ROCHA + semente) - 0.5) * 0.8;
+  return rampa(0.15, 0.6, laje) * (1 - rampa(LAJE_ROCHA[0], LAJE_ROCHA[1], longe + r));
+}
+
+/**
+ * B26: fendas da laje (0..1): linhas finas e tortas (um ruído de ~0,8 u perto
+ * do meio), ~1/6 da área. É ali que a rocha guarda um pouco de terra: musgo
+ * e capim baixo.
+ */
+export function fendaDaLaje(x: number, z: number, semente: number): number {
+  const n = ruidoValor(x / 0.8, z / 0.8, S_LAJE_FENDA + semente);
+  return 1 - rampa(0.04, 0.09, Math.abs(n - 0.5));
+}
+
 /** N6: largura da encosta do vale por u de corte no ponto `s`: mansa no plano, íngreme na serra. */
 function valeEm(r: Rio, s: number): number {
   return VALE_PLANO + (VALE - VALE_PLANO) * interpolaNoRio(r.serra, s);

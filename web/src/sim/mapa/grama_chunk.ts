@@ -28,7 +28,7 @@ import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
 import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo, plantasDaBeiraDoRelevo } from './relevo';
 import { cartoesDaBeira, MOLHO_RAIO } from './beira_plantas';
-import { LARGURA_BANCO } from './hidrografia';
+import { fendaDaLaje, LARGURA_BANCO, rochaDaLaje } from './hidrografia';
 import { ruidoValor } from './ruido';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import { fundoDeCratera, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
@@ -103,6 +103,44 @@ const DESCIDA_VARRE = 6;
 const DESCIDA_MEIA = 0.4;
 const DESCIDA_BORDA = 0.5;
 
+/**
+ * B22 (lote L11): no banco de cascalho a grama começa onde a praia pintada
+ * acaba, sem faixa de chão nu entre as duas. A praia (`terreno_relevo_view`)
+ * some de 0,7 a 1× a largura dela (0,55 + `LARGURA_BANCO` × cascalho) mais
+ * 0,25 u; `meioDaPraia` é o meio dessa borda. A orla da grama sobe de
+ * `BANCO_GRAMA_ANTES` u antes dele até cheia `BANCO_GRAMA_FAIXA` u depois,
+ * e já passa do limiar (`GRAMA_SOME`) no meio, com o ruído da borda. Antes
+ * ela começava 0,3 u além do fim do banco e só passava do limiar a ~2,5 u da
+ * água: sobrava ~0,6 u de chão liso (o verde do campo sem grama).
+ */
+export function meioDaPraia(cascalho: number): number {
+  const largura = 0.55 + LARGURA_BANCO * cascalho;
+  return (largura * 0.7 + largura + 0.25) / 2;
+}
+const BANCO_GRAMA_ANTES = 0.55;
+const BANCO_GRAMA_FAIXA = 0.8;
+const BANCO_GRAMA_RUIDO = 0.3;
+/**
+ * B22: na entrada do cascalho para o campo, a grama baixa do trilho do
+ * bebedouro (CB3): rente ao fim do banco ×`TRILHO_ALTURA` (no lugar da
+ * grama alta da margem) e crescendo até ×1 a `ENTRADA_ALCANCE` u dele, um
+ * pouco rala (metade do gasto do trilho). Só onde o banco é largo
+ * (cascalho de `ENTRADA_CASCALHO`): na ponta do banco a beira comum volta.
+ */
+const ENTRADA_ALCANCE = 2.6;
+const ENTRADA_CASCALHO: readonly [number, number] = [0.3, 0.7];
+const ENTRADA_GASTO = 0.5;
+/**
+ * B26 (lote L11): na rocha da laje (`rochaDaLaje`) a grama não nasce, só
+ * nas fendas (`fendaDaLaje`): ali a orla fica em `FENDA_GRAMA` (rala, perto
+ * do limiar) e a altura em ×`FENDA_ALTURA` — musgo e capim baixo, não a
+ * grama alta da margem.
+ */
+const FENDA_GRAMA = 0.62;
+/** Até onde (u da água) a grade de 1 u lê a receita da margem. */
+const AMOSTRA_RECEITA = 5;
+const FENDA_ALTURA = 0.5;
+
 /** Receita mínima do gramado para a célula d'água rasa receber grama. */
 const GRAMADO_CELULA = 0.35;
 
@@ -124,6 +162,11 @@ export interface MargemDaGrama {
   crescer: (x: number, z: number) => number;
   /** CB3: 0..1, o trilho de grama gasta do bebedouro (1 no miolo dele). */
   trilho: (x: number, z: number) => number;
+  /**
+   * 0..1, quanto a grama é gasta (fios ralos, sem flor): o trilho do
+   * bebedouro e, pela metade, a entrada do banco de cascalho (B22).
+   */
+  gastar: (x: number, z: number) => number;
 }
 
 /**
@@ -148,6 +191,7 @@ export function margemDaGramaNaArea(
   const alto = new Float32Array(nx * nz).fill(1);
   const lama = new Float32Array(nx * nz);
   const causa = new Float32Array(nx * nz).fill(1);
+  const laje = new Float32Array(nx * nz);
   let algum = false;
   for (let z = 0; z < nz; z++) {
     for (let x = 0; x < nx; x++) {
@@ -155,12 +199,15 @@ export function margemDaGramaNaArea(
       const i = z * nx + x;
       dist[i] = Number.isFinite(b) ? Math.min(8, -b) : 8;
       if (dist[i] < GRAMA_BEIRA[1] + 1 + LARGURA_BANCO) algum = true;
-      if (dist[i] < 3) {
+      // B22: a receita até `AMOSTRA_RECEITA` u (antes 3): a entrada do banco
+      // de cascalho e a grama alta que cresce do fim dele vão até ~4,5 u.
+      if (dist[i] < AMOSTRA_RECEITA) {
         const v = margemVivaDoRelevo(x0 + x, z0 + z, semente);
         gram[i] = v.gramado;
         casc[i] = v.cascalho;
         lama[i] = v.lama;
         causa[i] = v.causaHidrica;
+        laje[i] = v.laje;
         if (Number.isFinite(v.nivel)) alto[i] = Math.min(1, alturaProcedural(x0 + x, z0 + z, semente, 'jogo') - v.nivel);
       }
     }
@@ -196,18 +243,35 @@ export function margemDaGramaNaArea(
       (noFino(ix, iz + 1) * (1 - u) + noFino(ix + 1, iz + 1) * u) * v;
   };
   const [a, b] = GRAMA_BEIRA;
+  /** B26: a rocha da laje no ponto (0 fora dela). */
+  const rocha = (x: number, z: number, d: number): number => {
+    const l = lerp(laje, x, z);
+    return l > 0.15 ? rochaDaLaje(l, d, x, z, semente) : 0;
+  };
   const perto = (x: number, z: number): number => {
     const di = lerp(dist, x, z);
     // R2: no banco de cascalho a grama só começa onde ele acaba.
-    const banco = LARGURA_BANCO * lerp(casc, x, z);
+    const cb = lerp(casc, x, z);
+    const banco = LARGURA_BANCO * cb;
     if (di >= b + 0.5 + banco) return 1;
+    const g0 = pertoSemLaje(x, z, di, cb);
+    // B26: na rocha da laje, só a grama rala das fendas.
+    const ro = rocha(x, z, di);
+    if (ro <= 0) return g0;
+    return g0 + (Math.min(g0, FENDA_GRAMA * fendaDaLaje(x, z, semente)) - g0) * ro;
+  };
+  const pertoSemLaje = (x: number, z: number, di: number, cb: number): number => {
     // Chão da beira: rente à água, a distância exata; na água, nada — nem
     // no gramado (os fios deitados da R1 saíram).
     const d = di < PERTO_EXATO ? exata(x, z) : di;
     if (d < BEIRA_SECA) return 0;
     const r = ruidoValor(x / 1.7, z / 1.7, S_GRAMA_BEIRA + semente) - 0.5;
-    // No banco de cascalho a grama recua pela distância (a faixa de antes).
-    const recua = suave((d + r * 0.9 - a - banco) / (b - a));
+    // No banco de cascalho a grama recua pela distância; B22: ela começa
+    // onde a praia pintada acaba, sem a faixa de chão nu.
+    const pb = suave(cb / 0.5);
+    const de = a + (meioDaPraia(cb) - BANCO_GRAMA_ANTES - a) * pb;
+    const faixa = (b - a) + (BANCO_GRAMA_FAIXA - (b - a)) * pb;
+    const recua = suave((d + r * (0.9 + (BANCO_GRAMA_RUIDO - 0.9) * pb) - de) / faixa);
     // N1: fora dela, vegetada até a água — inteira acima da faixa em que o
     // nível oscila, mais curta rente à água; na água, nada (só no gramado).
     const h = lerp(alto, x, z) + r * 0.05;
@@ -217,7 +281,7 @@ export function margemDaGramaNaArea(
     const naLama = suave((lerp(lama, x, z) - 0.32) / 0.23) * (1 - suave((h - 0.04) / 0.08)) *
       (1 - suave((d + r * 0.6 - 0.6) / 1.1));
     // O banco de cascalho continua sem grama até o fim dele.
-    const semBanco = vegetada + (recua - vegetada) * suave(lerp(casc, x, z) / 0.3);
+    const semBanco = vegetada + (recua - vegetada) * suave(cb / 0.3);
     const normal = semBanco * (1 - naLama);
     const g = lerp(gram, x, z);
     if (g <= 0) return normal;
@@ -238,8 +302,7 @@ export function margemDaGramaNaArea(
    * dela (±`BEBEDOURO_TRECHO` u): sem causa ali, é bebedouro. O trilho é a faixa pela normal que passa pelo meio,
    * serpenteando um pouco (ruído de ~3 u) e sumindo no campo.
    */
-  const trilho = (x: number, z: number): number => {
-    const di = lerp(dist, x, z);
+  const bebedouro = (x: number, z: number, di: number): number => {
     if (di >= TRILHO_ALCANCE + 0.8) return 0;
     const gx = lerp(dist, x + 0.5, z) - lerp(dist, x - 0.5, z);
     const gz = lerp(dist, x, z + 0.5) - lerp(dist, x, z - 0.5);
@@ -266,19 +329,43 @@ export function margemDaGramaNaArea(
     return (1 - suave((lado - DESCIDA_MEIA) / DESCIDA_BORDA)) *
       (1 - suave((di - TRILHO_ALCANCE + 0.8) / 1.2));
   };
+  /**
+   * B22: a entrada do banco de cascalho para o campo — [peso do banco largo,
+   * 0..1 do fim do banco (1) até `ENTRADA_ALCANCE` u dele (0)].
+   */
+  const entrada = (x: number, z: number, di: number): [number, number] => {
+    const cb = lerp(casc, x, z);
+    const w = suave((cb - ENTRADA_CASCALHO[0]) / (ENTRADA_CASCALHO[1] - ENTRADA_CASCALHO[0]));
+    if (w <= 0) return [0, 0];
+    return [w, 1 - suave((di - meioDaPraia(cb)) / ENTRADA_ALCANCE)];
+  };
+  const trilho = (x: number, z: number): number => bebedouro(x, z, lerp(dist, x, z));
+  /** O gasto: o trilho do bebedouro e, B22, metade dele na entrada do banco de cascalho. */
+  const gastar = (x: number, z: number): number => {
+    const di = lerp(dist, x, z);
+    if (di >= TRILHO_ALCANCE + 0.8) return 0;
+    const [w, e] = entrada(x, z, di);
+    return Math.max(bebedouro(x, z, di), ENTRADA_GASTO * w * e);
+  };
   const crescer = (x: number, z: number): number => {
     const di = lerp(dist, x, z);
     if (di >= TRILHO_ALCANCE + 0.8) return 1;
-    const tr = trilho(x, z);
-    if (di >= CRESCE_LONGE + 0.6) return 1 + (TRILHO_ALTURA - 1) * tr;
+    const tr = bebedouro(x, z, di);
     const r = ruidoValor(x / 2.3, z / 2.3, S_GRAMA_BEIRA + 7 + semente) - 0.5;
     // Da beira (ou do fim do banco de cascalho) para o campo.
     const banco = LARGURA_BANCO * lerp(casc, x, z);
     const t = suave((di - banco + r * 0.8 - CRESCE_PERTO) / (CRESCE_LONGE - CRESCE_PERTO));
-    const k = CRESCE_MAX + (1 - CRESCE_MAX) * t;
+    let k = CRESCE_MAX + (1 - CRESCE_MAX) * t;
+    // B22: do banco largo para o campo, a grama baixa do trilho (no lugar da
+    // alta da margem), crescendo até a do campo.
+    const [w, e] = entrada(x, z, di);
+    if (w > 0) k += (1 + (TRILHO_ALTURA - 1) * e - k) * w;
+    // B26: na rocha da laje, o capim baixo das fendas.
+    const ro = rocha(x, z, di);
+    if (ro > 0) k += (FENDA_ALTURA - k) * ro;
     return tr > 0 ? k + (TRILHO_ALTURA - k) * tr : k;
   };
-  return { perto, deitar, crescer, trilho };
+  return { perto, deitar, crescer, trilho, gastar };
 }
 
 /**
@@ -420,7 +507,7 @@ export function gramaDosChunks(
     pertoDaAgua: beira?.perto,
     deitarNaAgua: beira?.deitar,
     crescerNaAgua: beira?.crescer,
-    gastarNaAgua: beira?.trilho,
+    gastarNaAgua: beira?.gastar,
   });
   // Fundo de cratera não tem grama: o campo editado carrega as crateras.
   // Só as que tocam os chunks pedidos (o teste roda por instância).

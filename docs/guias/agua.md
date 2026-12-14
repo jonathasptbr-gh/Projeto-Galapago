@@ -975,7 +975,8 @@ Segunda etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-p
     grossas claras e vãos escuros); sem lama nem terra úmida (só manchas
     raras, como no gramado), também na casca de lama
     ([`relevo_view`](../../web/src/relevo_view.ts)). A grama só começa onde o
-    banco acaba (`margemDaGramaNaArea`).
+    banco acaba (`margemDaGramaNaArea`), sem faixa de chão nu, e a entrada para
+    o campo é baixa ([L11](#chão-mineral-da-beira-lote-l11-b22-b26)).
   - **Seixos** (`decorDaMargem`): 1 a 6 por candidato da beira, espalhados
     por toda a largura do banco, com um calhau maior (~15%); nenhum além do
     fim dele.
@@ -1967,7 +1968,8 @@ Capturas por software: `tools/captura.sh --local --semente 7 --lobo 228,186
 --zoom 0.6` (garganta com a parede de laje e a saída) e `--semente 42 --lobo
 214,86 --zoom 0.5` (riacho da serra com as quedinhas). Não verificado: o FPS
 no aparelho; a queda vista de perto no celular (a câmera de cima mostra pouco
-do degrau); a vegetação da beira continua nascendo na laje (é da flora).
+do degrau). A vegetação da beira e a grama na laje: ver o
+[L11](#chão-mineral-da-beira-lote-l11-b22-b26).
 
 ## Beira de mata e resto da F3 (R6)
 
@@ -2432,3 +2434,64 @@ cartões, onde as 14 hastes coladas faziam a base quase sólida; no depois,
 com o vão entre as hastes, eles não aparecem mais. Evidência só visual
 (captura por software); a causa provável é a água ler raso sobre a base
 opaca do cartão, não confirmada no shader.
+
+## Chão mineral da beira (lote L11: B22, B26)
+
+Dois relatos do operador (2026-12-14) sobre o chão de rocha e cascalho da
+beira, na mesma camada da grama
+([grama_chunk](../../web/src/sim/mapa/grama_chunk.ts), `margemDaGramaNaArea`)
+e na [vegetação da beira](#vegetação-da-beira-n3).
+
+- **B22 — grama até a praia de cascalho:** a grama da
+  [R2](#praia-de-cascalho-e-barranco-variado-r2) começava 0,3 u além do fim do
+  banco e só passava do limiar (`GRAMA_SOME` 0,45) a ~2,5 u da água; a praia
+  pintada some antes (de 0,7 a 1× a largura dela + 0,25 u), e sobrava ~0,6 u
+  de chão verde liso. Agora a orla sobe de `BANCO_GRAMA_ANTES` 0,55 u antes do
+  meio da borda da praia (`meioDaPraia`, a mesma conta do shader) até cheia
+  0,8 u depois, com o ruído da borda menor (±0,15 u).
+  - **Entrada do banco para o campo** (banco largo, cascalho 0,3 → 0,7): a
+    grama baixa do trilho do bebedouro
+    ([CB3](#bebedouro-e-bordas-da-lama-cb3-lote-l6)), ×`TRILHO_ALTURA` 0,42 no
+    meio da borda da praia, crescendo até a do campo a `ENTRADA_ALCANCE` 2,6
+    u dele, no lugar da grama alta da margem (×2,2); um pouco rala
+    (`gastar`: metade do gasto do trilho, sem flor no começo). O `trilho`
+    continua só o do bebedouro.
+  - A receita da margem é lida até 5 u da água (era 3): além disso a altura
+    da grama perto de um banco saltava (o banco "sumia" a 3 u).
+- **B26 — a laje barra a beira e a grama:** a margem de laje da
+  [R5](#laje-de-pedra-quedinhas-e-garganta-transitável-r5) é rocha onde o
+  chão a pinta (`rochaDaLaje`, [hidrografia](../../web/src/sim/mapa/hidrografia.ts):
+  a laje em rampa de 0,15 a 0,6 e a faixa `LAJE_ROCHA` de 1 a 1,8 u da
+  água, recortada por um ruído de ~1,8 u).
+  - **Vegetação da beira** ([beira_plantas](../../web/src/sim/mapa/beira_plantas.ts)):
+    na terra, nada onde a rocha passa de 0,5; atrás, ciperácea, junco e
+    arbusto rareiam ao sair dela (× (1 − 2 × rocha)). Na água, o leito de
+    laje não tem junco (B5: o junco só na água ou na borda de solo). O
+    agrião (água que corre) fica.
+  - **Grama:** na rocha, só nas fendas (`fendaDaLaje`: linhas finas de um
+    ruído de ~0,8 u, ~1/6 da área), com a orla em `FENDA_GRAMA` 0,62 (rala,
+    perto do limiar, sem flor) e a altura ×`FENDA_ALTURA` 0,5 — musgo e capim
+    baixo. A parede da garganta já não tinha grama (a encosta da R2).
+
+Custo (`prepararJanela`, semente 42, mediana de 3): janela da praia (96,144)
+2,26 → 2,34 s e (96,176) 1,68 → 1,69 s, janela da laje (176,48) 0,76 →
+0,76 s — dentro do ruído; cartões e fios +1% (grama nova na borda da praia,
+menos na laje). Na caixa de 16 u em volta de (214, 86): 44 ciperáceas e 9
+juncos → 1 ciperácea.
+
+Testes: `margem_l11.test.ts` (sementes 42, 7 e 1234, lados de rio de 6
+bacias: do meio da borda da praia para fora já há grama — antes 90–94% dos
+bancos tinham falha —, a entrada é baixa e gasta e a altura cresce sem salto;
+nada da beira na rocha nem junco no leito de laje; na rocha a grama só nas
+fendas, rala e baixa — antes 86–93% dos pontos dela tinham grama; o riacho
+de 214,86 quase sem plantas). Ajustados, com a causa no comentário:
+`margem_n1` (a beira comum não conta a laje) e `margem_cb2` (a grama baixa da
+entrada do cascalho e das fendas não é descida de lama).
+
+Capturas por software (semente 42) antes/depois: `--lobo 214,86 --zoom 0.5`
+(o riacho de laje: a faixa de ciperáceas, juncos e arbustos virou rocha com
+tufinhos nas fendas) e `--lobo 44.5,202 --zoom 0.4` (praia de cascalho: a
+grama alta na borda dela virou a baixa da entrada). Não verificado: o FPS no
+aparelho; se as fendas leem como musgo no celular (a grama é a mesma do
+campo, só baixa e rala); a cor da laje sob o sol da manhã lê parda na
+captura.

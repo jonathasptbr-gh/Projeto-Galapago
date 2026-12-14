@@ -22,7 +22,8 @@
  * - **Na terra**, até `ALCANCE_TERRA` da beira e no máximo `ALTURA_TERRA`
  *   acima da água, em qualquer rio ou lago: junco só na borda (B5,
  *   `JUNCO_TERRA`: ele precisa de água), ciperácea atrás dele. Nada no barranco, no banco de cascalho, na lama
- *   com causa à vista nem em volta do olho d'água (ele tem as plantas dele).
+ *   com causa à vista, na rocha da laje (B26, `rochaDaLaje`) nem em volta do olho d'água (ele tem as
+ *   plantas dele).
  *
  * O ponto do junco e da ciperácea é um MOLHO: `cartoesDaBeira` o abre em
  * 3–6 cartões cruzados (a camada `beira` da grama, `grama_lote`), e os molhos
@@ -37,7 +38,7 @@
  */
 
 import { hash2, ruidoValor } from './ruido';
-import { aguaEm, margemVivaEm, type BaseRelevo } from './hidrografia';
+import { aguaEm, margemVivaEm, rochaDaLaje, type BaseRelevo } from './hidrografia';
 import { elevacao, ruidoBordaH, ruidoBordaU, umidade } from './campo';
 
 /**
@@ -404,7 +405,8 @@ function plantaNoPonto(
     // Molhos densos: na colônia quase todo ponto tem o seu (fecha a área); a
     // colônia do rio é um pouco mais rala que a da água parada.
     const col = mansa ? rampa(0.2, 0.36, colBeira) : rampa(0.08, 0.26, colBeira - 0.12 * umido);
-    const p = (0.85 + 0.15 * umido) * col * (1 - 0.5 * rampa(RASO_JUNCO * 0.6, RASO_JUNCO, fundo));
+    // B26: o leito de laje é rocha — o junco precisa de solo (B5).
+    const p = (0.85 + 0.15 * umido) * col * (1 - 0.5 * rampa(RASO_JUNCO * 0.6, RASO_JUNCO, fundo)) * (1 - rampa(0.15, 0.6, mv.laje));
     if (sorte >= p) return folhas();
     const taboa = !mansa && colTaboa > TABOA_COLONIA - 0.06 * umido && hash2(i, k, s + 8) < 0.45;
     return { tipo: taboa ? 'taboa' : 'junco', x, z, escala: (taboa ? 0.85 : 0.8) + 0.35 * tam, giro, naAgua: true, nivel: agua.nivel };
@@ -414,6 +416,10 @@ function plantaNoPonto(
   const altura = chao - mv.nivel;
   const longe = -borda;
   if (mv.lama >= 0.45 && altura < 0.14) return null;
+  // B26 (lote L11): na laje a margem é rocha lavada (a faixa que o chão pinta):
+  // nada da beira nasce nela; atrás, no solo, rareia ao sair da rocha.
+  const rocha = rochaDaLaje(mv.laje, longe, x, z, semente);
+  if (rocha > 0.5) return null;
   // R6: atrás da faixa baixa (ou no alto do barranco), a linha de arbustos
   // do rio no campo aberto.
   const arbusto = (): PlantaBeira | null => {
@@ -426,7 +432,7 @@ function plantaNoPonto(
     // densas no meio da faixa.
     const col = rampa(0.26, 0.42, ruidoValor(x / 5, z / 5, s + 13));
     const faixa = rampa(ARBUSTO_DE, 1.5, longe) * (1 - rampa(ALCANCE_ARBUSTO - 1, ALCANCE_ARBUSTO, longe));
-    const p = 0.9 * campo * col * faixa;
+    const p = 0.9 * campo * col * faixa * (1 - 2 * rocha);
     if (hash2(i, k, s + 14) >= p) return null;
     return { tipo: 'arbusto', x, z, escala: 0.8 + 0.45 * tam, giro, naAgua: false, nivel: Number.NaN };
   };
@@ -436,7 +442,7 @@ function plantaNoPonto(
   const perto = 1 - rampa(0.6, ALCANCE_TERRA, longe);
   const baixo = 1 - rampa(ALTURA_TERRA * 0.5, ALTURA_TERRA, altura);
   const col = rampa(0.05, 0.22, colBeira);
-  const p = (0.9 + 0.1 * umido) * perto * baixo * col;
+  const p = (0.9 + 0.1 * umido) * perto * baixo * col * (1 - 2 * rocha);
   if (sorte >= p) return arbusto();
   // Junco rente à água (e na várzea e no banhado), ciperácea atrás dele; taboa
   // só no chão encharcado do banhado, rente à água, no miolo da colônia.
