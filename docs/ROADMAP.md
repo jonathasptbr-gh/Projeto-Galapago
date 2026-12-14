@@ -36,7 +36,7 @@ mexe só na linha do próprio item.
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (N6 publicada) | R5 | outra frente em `água`/hidrografia |
 | Beira e flora | lote L10 (em andamento; item 2 publicado) | T2 → item 3 | outra frente em flora ou na camada da beira |
-| Chão da beira | V1 + lote L8 (em andamento; L7 publicado) | P1 → lote L11 | a R5 (as duas mexem nas receitas de margem) |
+| Chão da beira | V1 + lote L8 (em andamento; L7 publicado) | lote L12 → P1 → lote L11 | a R5 (as duas mexem nas receitas de margem) |
 | Testes | — (L4 publicado) | lote L9 (liberado: CB3 e item 2 publicados) | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
@@ -58,11 +58,13 @@ passa na frente de qualquer item.
 | B20 | a raiz das árvores vivas sai demais do solo (pé largo exposto); deve ficar mais enterrada, ainda visível na base — vale para vários modelos (print do operador) | pé das árvores (T1 engrossou) | L10 | aberto |
 | B21 | o tronco caído arrancado tem o prato de raízes achatado, sem volume; fazer em 3D de verdade (print do operador) | tronco caído "arrancado" (T1) | L10 | aberto |
 | B22 | na praia de cascalho da beira, o chão entre o cascalho e o gramado fica verde liso, sem grama; completar com grama, e na entrada do cascalho para o campo usar a grama baixa da descida (como o bebedouro), quando fizer sentido (print do operador) | praia de cascalho (R2) | L11 | aberto |
+| B23 | o junco engrossado (R6b) encheu o cartão: o número de cartões não subiu, mas cada imagem ficou muito preenchida e o molho volta à estética de facho; manter a espessura de cada haste e **espaçar as hastes dentro do cartão** (pedido do operador, 2026-12-14, depois do L7) | junco (atlas do cartão) | L12 | aberto |
 
 **Lotes:** **L8** — trilho na grama alta; vai junto do **V1** (mesmo efeito de passagem, mesma camada).
 **L9** — testes lentos de flora e margem; depois que a CB3 e o item 2 publicarem (mexem nesses testes).
 **L10** — árvores: sombra de lados retos, inclinação leve, raiz enterrada, prato de raízes 3D; depois do item 2 (mesma área das árvores).
 **L11** — chão da praia de cascalho; mesma camada da grama, então depois do L7.
+**L12** — hastes espaçadas no cartão do junco; rodada de ajuste do L7, logo depois do V1 (mesma camada).
 
 ---
 
