@@ -8,7 +8,7 @@ import { ARVORES, generate } from './cli.mjs';
 import { gerarArvoreF1 } from './f1.mjs';
 import { ATLAS_T3, PACK_T3 } from './cli-estilo.mjs';
 import { atlasPng, empacotarT3 } from './t3_pack.mjs';
-import { ESPECIES_T3, FOLHA_T3, T3, cobertura, copaT3, coberto, especieDaCopa, galhoForaDaFolhagem, gerarAtlas } from './t3.mjs';
+import { ATLAS, CELULA, ESPECIES_T3, T3, cobertura, copaT3, coberto, especieDaCopa, galhoForaDaFolhagem, gerarAtlas, vaosDoRamo } from './t3.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const registro = JSON.parse(fs.readFileSync(path.join(root, 'dados/flora_especies.json'), 'utf8'));
@@ -39,30 +39,47 @@ test('T3: o pacote e o atlas do jogo saem da oficina', () => {
   assert.ok(fs.readFileSync(ATLAS_T3).equals(atlasPng()), 'flora_t3_atlas.png difere: rode node tools/flora/cli-estilo.mjs');
 });
 
-test('T3: todas as espécies têm copa e atlas (ramo de 7–10 folhas; agulha na conífera)', () => {
+test('T3b: todas as espécies têm copa e atlas; o ramo tem folhas soltas, com vãos, em variantes', () => {
   const pack = JSON.parse(fs.readFileSync(PACK_T3, 'utf8'));
   for (const e of ESPECIES_T3) assert.ok(Object.keys(pack.meshes).some(n => especieDaCopa(n) === e), e);
   const atlas = gerarAtlas();
+  const celula = cel => { const C = ATLAS.celula, cx = cel % ATLAS.colunas, cy = Math.floor(cel / ATLAS.colunas), out = []; for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) out.push(atlas.rgba[((cy * C + y) * ATLAS.largura + cx * C + x) * 4 + 3]); return out.join(); };
   for (const e of ESPECIES_T3) {
-    if (FOLHA_T3[e].forma !== 'agulha') assert.ok(FOLHA_T3[e].n >= 7 && FOLHA_T3[e].n <= 10, `${e}: ${FOLHA_T3[e].n} folhas no ramo`);
-    const c = cobertura(atlas, e);
-    assert.ok(c.ramo.opaco > 0.35 && c.ramo.opaco < 0.65, `${e}: ramo ${c.ramo.opaco}`);
-    assert.ok(c.tufo.opaco > 0.6, `${e}: tufo ${c.tufo.opaco}`);
-    // O desenho não clareia a copa: brilho médio da folha perto de 1 (o tufo do miolo, mais escuro).
-    assert.ok(c.ramo.brilho > 0.85 && c.ramo.brilho < 1.05, `${e}: brilho ${c.ramo.brilho}`);
+    let vaos = 0;
+    for (let v = 0; v < ATLAS.variantesRamo; v++) {
+      const c = cobertura(atlas, e, v);
+      // Folhas soltas: nada de massa sólida (o T3 cobria ~50% do triângulo).
+      assert.ok(c.ramo.opaco > 0.1 && c.ramo.opaco < 0.4, `${e}/${v}: ramo ${c.ramo.opaco}`);
+      // O desenho não escurece nem clareia demais a copa.
+      assert.ok(c.ramo.brilho > 0.75 && c.ramo.brilho < 1.12, `${e}/${v}: brilho ${c.ramo.brilho}`);
+      vaos += vaosDoRamo(atlas, e, v);
+    }
+    assert.ok(vaos >= 2, `${e}: ${vaos} vãos fechados nos ramos`);
+    for (let v = 0; v < ATLAS.variantesTufo; v++) {
+      const c = cobertura(atlas, e, v);
+      assert.ok(c.tufo.opaco > 0.4 && c.tufo.opaco < 0.85, `${e}/${v}: tufo ${c.tufo.opaco}`);
+    }
+    const k = ESPECIES_T3.indexOf(e);
+    assert.notEqual(celula(CELULA.ramo(k, 0)), celula(CELULA.ramo(k, 1)), `${e}: variantes iguais`);
   }
 });
 
-test('T3: 55% de cartões de fora, 1,75× maiores, billboards no miolo, menos triângulos', () => {
+test('T3b: 2–3 cartões menores por folha de fora, ~2× billboards no miolo, camadas no salgueiro', () => {
   let antes = 0, depois = 0;
   for (const lista of TODAS) for (const { nome, t3, e3 } of lista) {
-    const v = t3.volume;
-    assert.ok(Math.abs(v.cartoes - v.folhas * T3.fora) <= 1, `${nome}: ${v.cartoes} cartões de ${v.folhas}`);
-    assert.ok(v.billboards >= 3, `${nome}: billboards ${v.billboards}`);
-    for (let i = 2; i < t3.b.length; i += 4) assert.ok(t3.b[i] === 0 || t3.b[i] >= 0.5, `${nome}: lado ${t3.b[i]}`);
+    const v = t3.volume, esp = especieDaCopa(nome);
+    assert.ok(Math.abs(v.folhasFora - v.folhas * T3.fora) <= 1, `${nome}: ${v.folhasFora} de fora de ${v.folhas}`);
+    assert.equal(v.cartoes, v.folhasFora * (T3.porFolhaEspecie[esp] ?? T3.porFolha), `${nome}: cartões`);
+    assert.ok(v.cartoes >= 2 * v.folhasFora, `${nome}: ${v.cartoes} cartões`);
+    // O T3 punha 1 billboard por 18 folhas de dentro; agora 1 por porBillboard (≥ 2×).
+    assert.ok(T3.porBillboard * 2 <= 18 && v.billboards - v.capa >= Math.round((v.folhas - v.folhasFora) / 18) * 2 - 1, `${nome}: billboards ${v.billboards}`);
+    if (esp === 'Salgueiro') assert.ok(v.camadas >= 30, `${nome}: ${v.camadas} camadas de cortina`);
+    else assert.equal(v.camadas, 0, nome);
+    for (let i = 2; i < t3.b.length; i += 4) assert.ok(t3.b[i] === 0 || t3.b[i] >= 0.3, `${nome}: lado ${t3.b[i]}`);
     antes += e3.tri; depois += t3.tri;
   }
-  assert.ok(depois < antes * 0.85, `${depois} ≥ 85% de ${antes}`);
+  // Orçamento: no máximo 2,5× os triângulos das copas do estilo (E3).
+  assert.ok(depois < antes * 2.5, `${depois} ≥ 2,5× ${antes}`);
 });
 
 test('T3: os galhos ficam dentro do volume de folhas (várias sementes, todas as espécies)', () => {

@@ -1,9 +1,13 @@
-// T3 — folhagem E (decisão do operador, 2026-12-14): a copa vira
-//  * cartões de RAMO: os 55% de cartões mais de fora da copa do E3, 1,75×
-//    maiores, cada um com um ramo de 7–10 folhas pequenas desenhado no atlas
-//    (alpha test; a conífera leva agulhas);
-//  * BILLBOARDS de volume no miolo: as folhas de dentro, agrupadas (~1 por 18),
-//    viram um quad voltado à câmera com um tufo de folhas desenhado;
+// T3 — folhagem E (decisão do operador, 2026-12-14), com o ajuste T3b
+// (operador, 2026-12-14: "o billboard do grupo de folhas parece uma folha
+// grande"). A copa vira
+//  * cartões de RAMO: os 55% de folhas mais de fora da copa do E3 viram, cada
+//    uma, `porFolha` cartões menores em leque, cada um com uma variante do
+//    ramo desenhado no atlas (folhas separadas, pecíolo, vãos; alpha test; a
+//    conífera leva agulhas);
+//  * BILLBOARDS de volume no miolo: as folhas de dentro, agrupadas (~1 por
+//    `porBillboard`), viram um quad voltado à câmera com folhas soltas;
+//  * no salgueiro, CAMADAS de cortina por dentro e por fora de cada cortina;
 //  * CAPA dos galhos: todo trecho de galho ou raminho acima da base da copa
 //    que fica fora do volume de folhas ganha um billboard ali, então numa
 //    árvore se veem as folhas e os galhos ficam no meio delas.
@@ -25,45 +29,77 @@ const r3 = x => { const n = Math.round(x * 1000) / 1000; return n === 0 ? 0 : n;
 const hash = i => { const s = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
 
 export const T3 = Object.freeze({
-  /** Fração de cartões mantida (os mais de fora) e quanto crescem. */
+  /** Fração de folhas do E3 que viram ramo (as mais de fora). */
   fora: 0.55,
-  escala: 1.75,
-  /** Por espécie, se alguma pedir outro tamanho (hoje nenhuma). */
+  /** T3b: cartões de ramo por folha (o primeiro no lugar dela, os outros em leque) e o tamanho de cada um. */
+  porFolha: 3,
+  escala: 1.3,
+  /** Leque: giro no plano do cartão (rad, + sorteio de 0,3) e inclinação máxima para fora dele. */
+  leque: 0.55,
+  inclinacao: 0.7,
+  /** Por espécie: outro tamanho (hoje nenhuma) e outro número de cartões (o salgueiro já ganha as camadas de cortina). */
   escalaEspecie: {},
+  porFolhaEspecie: { Salgueiro: 2 },
   /** Folhas de dentro por billboard e quanto o billboard recua para o centro. */
-  porBillboard: 18,
+  porBillboard: 8,
   recuo: 0.3,
   /** Capa dos galhos: passo da amostra (u da malha) e tamanho mínimo do billboard. */
   passo: 0.1,
-  capaMin: 0.55,
+  capaMin: 0.45,
   /** Lado do billboard: × o raio do grupo de folhas; o da capa, × a mediana dos billboards. */
   tufo: 0.6,
-  capa: 0.5,
+  capa: 0.6,
   /** Volume de folhas: raio da esfera do cartão (× comprimento) e do billboard (× lado). */
   raioCartao: 0.45,
   raioBillboard: 0.42,
   /** A base da copa: este percentil da altura das folhas (as cortinas pendentes não contam). */
   percentilBase: 0.05,
+  /**
+   * Salgueiro: camadas de cortina por cortina — [recuo radial (u; − para
+   * dentro), deslocamento de lado (u), tom (× a cor da cortina)].
+   */
+  camadas: [[-0.3, 0.2, 0.92], [-0.65, -0.18, 0.8], [0.12, -0.3, 1.02]],
 });
 
 // --- atlas ------------------------------------------------------------------
 
-/** Células de 128 px: ramo de cada espécie (0–10), tufo (11–21), sólido (23). */
-export const ATLAS = Object.freeze({ celula: 128, colunas: 6, linhas: 4, largura: 768, altura: 512, solido: 23, ganho: 1.6 });
+/**
+ * T3b (operador, 2026-12-14): o ramo do T3 lia sólido, "uma folha grande".
+ * Agora cada célula desenha folhas SEPARADAS — pecíolo e raminho à vista,
+ * vãos transparentes, borda recortada e contorno escuro (a folha de trás se
+ * separa da da frente), nervura, tom por folha, meia folha na luz e meia na
+ * sombra, e algumas viradas mostrando o verso mais claro. Várias variantes
+ * por espécie (ramo e tufo) para a copa não repetir; o salgueiro ganha
+ * células de cortina (raminho pendente com folhas em lança) para as camadas
+ * de dentro. Células de 128 px num atlas 8 × 8.
+ */
+export const ATLAS = Object.freeze({ celula: 128, colunas: 8, linhas: 8, largura: 1024, altura: 1024, ganho: 1.6, variantesRamo: 3, variantesTufo: 2, variantesCortina: 3 });
 export const ESPECIES_T3 = Object.freeze(['Mata', 'Tilia', 'Betula', 'Arvoreta', 'Salgueiro', 'Carvalho', 'Castanheiro', 'Macieira', 'Cerejeira', 'Pereira', 'Conifera']);
-/** Forma da folha por espécie: contorno, folhas no ramo, comprimento e largura (fração da célula). */
+const NE = ESPECIES_T3.length;
+/** Índice da célula: ramo (espécie, variante), tufo, sólida (fitas) e cortina do salgueiro. */
+export const CELULA = Object.freeze({
+  ramo: (k, v) => k * ATLAS.variantesRamo + (v % ATLAS.variantesRamo),
+  tufo: (k, v) => NE * ATLAS.variantesRamo + k * ATLAS.variantesTufo + (v % ATLAS.variantesTufo),
+  solido: NE * (ATLAS.variantesRamo + ATLAS.variantesTufo),
+  cortina: v => NE * (ATLAS.variantesRamo + ATLAS.variantesTufo) + 1 + (v % ATLAS.variantesCortina),
+});
+/**
+ * Folha por espécie: contorno, folhas no ramo (o ramo é menor que no T3: o
+ * cartão encolheu e dobrou), comprimento e largura (fração da célula) e o
+ * recorte da borda (amplitude e número de dentes).
+ */
 export const FOLHA_T3 = Object.freeze({
-  Mata: { forma: 'oval', n: 10, comp: 0.28, larg: 0.44 },
-  Tilia: { forma: 'coracao', n: 7, comp: 0.24, larg: 0.8 },
-  Betula: { forma: 'triangular', n: 10, comp: 0.25, larg: 0.66 },
-  Arvoreta: { forma: 'oval', n: 10, comp: 0.27, larg: 0.5 },
-  Salgueiro: { forma: 'lanca', n: 10, comp: 0.36, larg: 0.3 },
-  Carvalho: { forma: 'lobada', n: 8, comp: 0.3, larg: 0.54 },
-  Castanheiro: { forma: 'serrilhada', n: 9, comp: 0.34, larg: 0.36 },
-  Macieira: { forma: 'oval', n: 8, comp: 0.27, larg: 0.55 },
-  Cerejeira: { forma: 'ponta', n: 9, comp: 0.29, larg: 0.46 },
-  Pereira: { forma: 'oval', n: 8, comp: 0.26, larg: 0.6 },
-  Conifera: { forma: 'agulha', n: 26, comp: 0.26, larg: 0.07 },
+  Mata: { forma: 'oval', n: 9, comp: 0.31, larg: 0.46, dente: 0.06, dentes: 9 },
+  Tilia: { forma: 'coracao', n: 7, comp: 0.3, larg: 0.8, dente: 0.07, dentes: 14 },
+  Betula: { forma: 'triangular', n: 10, comp: 0.28, larg: 0.66, dente: 0.12, dentes: 11 },
+  Arvoreta: { forma: 'oval', n: 9, comp: 0.3, larg: 0.5, dente: 0.05, dentes: 8 },
+  Salgueiro: { forma: 'lanca', n: 11, comp: 0.4, larg: 0.26, dente: 0.04, dentes: 16 },
+  Carvalho: { forma: 'lobada', n: 7, comp: 0.34, larg: 0.56, dente: 0.03, dentes: 6 },
+  Castanheiro: { forma: 'serrilhada', n: 8, comp: 0.4, larg: 0.36, dente: 0.14, dentes: 18 },
+  Macieira: { forma: 'oval', n: 8, comp: 0.3, larg: 0.56, dente: 0.06, dentes: 12 },
+  Cerejeira: { forma: 'ponta', n: 9, comp: 0.33, larg: 0.46, dente: 0.08, dentes: 16 },
+  Pereira: { forma: 'oval', n: 8, comp: 0.3, larg: 0.6, dente: 0.04, dentes: 10 },
+  Conifera: { forma: 'agulha', n: 9, comp: 0.24, larg: 0.07, dente: 0, dentes: 0 },
 });
 
 /** Meia-largura relativa do contorno em u ∈ [0, 1] (base → ponta). */
@@ -73,34 +109,56 @@ function contorno(forma, u) {
     case 'coracao': return Math.pow(Math.sin(Math.PI * (0.22 + 0.78 * u)), 0.7) * Math.min(1, u / 0.06);
     case 'triangular': return Math.pow(u < 0.35 ? u / 0.35 : (1 - u) / 0.65, 0.8);
     case 'lanca': return Math.pow(s, 1.3);
-    case 'lobada': return Math.pow(s, 0.8) * (0.72 + 0.28 * Math.abs(Math.sin(u * Math.PI * 4.5)));
-    case 'serrilhada': return Math.pow(s, 1.1) * (0.88 + 0.12 * Math.abs(Math.sin(u * Math.PI * 13)));
+    case 'lobada': return Math.pow(s, 0.8) * (0.55 + 0.45 * Math.abs(Math.sin(u * Math.PI * 4.5)));
+    case 'serrilhada': return Math.pow(s, 1.1);
     case 'ponta': return Math.pow(Math.sin(Math.PI * Math.pow(u, 0.75)), 0.9);
     case 'agulha': return u < 0.85 ? 1 : (1 - u) / 0.15;
     default: return Math.pow(s, 0.8);
   }
 }
 
-/** Uma folha (ou agulha) na célula: raster com supersample 4×4, por cima do que já está. */
-function pintarFolha(img, cx, cy, origem, dir, comp, larg, forma, brilho) {
+const celulaXY = cel => [cel % ATLAS.colunas, Math.floor(cel / ATLAS.colunas)];
+
+/**
+ * Uma folha (ou agulha, ou trecho de haste) na célula, raster com supersample
+ * 4 × 4, por cima do que já está. `o` = { verso, luz (±: lado da nervura na
+ * luz), contorno (escurece a borda), ay (a célula é ay × mais alta no mundo:
+ * as cortinas) }.
+ */
+function pintarFolha(img, cel, origem, dir, comp, larg, f, brilho, o = {}) {
   const { celula: C, largura: W } = ATLAS;
+  const [cx, cy] = celulaXY(cel);
+  const ay = o.ay ?? 1, forma = f.forma ?? f;
   const [ox, oy] = origem, [dx, dy] = dir;
   const meia = larg * 0.5;
   const xs = [ox, ox + dx * comp], ys = [oy, oy + dy * comp];
   const x0 = Math.max(0, Math.floor((Math.min(...xs) - meia) * C) - 1), x1 = Math.min(C - 1, Math.ceil((Math.max(...xs) + meia) * C) + 1);
-  const y0 = Math.max(0, Math.floor((Math.min(...ys) - meia) * C) - 1), y1 = Math.min(C - 1, Math.ceil((Math.max(...ys) + meia) * C) + 1);
+  const y0 = Math.max(0, Math.floor((Math.min(...ys) - meia) / ay * C) - 1), y1 = Math.min(C - 1, Math.ceil((Math.max(...ys) + meia) / ay * C) + 1);
+  const dente = f.dente ?? 0, dentes = f.dentes ?? 0, fase = o.fase ?? 0;
+  const folha = forma !== 'agulha' && !o.haste;
   for (let py = y0; py <= y1; py++) {
     for (let px = x0; px <= x1; px++) {
       let dentro = 0, lum = 0;
       for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) {
-        const x = (px + (sx + 0.5) / 4) / C - ox, y = (py + (sy + 0.5) / 4) / C - oy;
+        const x = (px + (sx + 0.5) / 4) / C - ox, y = (py + (sy + 0.5) / 4) / C * ay - oy;
         const u = (x * dx + y * dy) / comp, v = -x * dy + y * dx;
         if (u < 0 || u > 1) continue;
-        const w = contorno(forma, u) * meia;
+        // Borda recortada: dentes (serra) e um pouco de irregularidade.
+        const serra = dente ? 1 - dente * Math.pow(Math.abs(Math.sin((u * dentes + fase) * Math.PI)), 0.6) : 1;
+        const w = contorno(forma, u) * meia * serra;
         if (w <= 0 || Math.abs(v) > w) continue;
         dentro++;
         const borda = Math.abs(v) / w;
-        lum += brilho * (1 - 0.2 * borda * borda) + (borda < 0.12 && forma !== 'agulha' ? 0.1 : 0) + (v > 0 ? 0.04 : -0.02);
+        let l = brilho * (1 - 0.18 * borda * borda);
+        if (folha) {
+          // Meia folha na luz, meia na sombra (a dobra da nervura).
+          l += (v > 0 ? 1 : -1) * (o.luz ?? 0.07);
+          // Nervura: escura na frente, clara no verso.
+          if (borda < 0.09 && u < 0.92) l += o.verso ? 0.1 : -0.16;
+          // Contorno escuro: a folha da frente se separa da de trás.
+          if (o.contorno !== false && (borda > 0.86 || u > 0.97)) l -= 0.2;
+        }
+        lum += l;
       }
       if (!dentro) continue;
       const a = dentro / 16, i = ((cy * C + py) * W + cx * C + px) * 2;
@@ -110,62 +168,175 @@ function pintarFolha(img, cx, cy, origem, dir, comp, larg, forma, brilho) {
   }
 }
 
-function pintarHaste(img, cx, cy, a, b, larg, brilho) {
-  const passos = 160;
-  for (let k = 0; k <= passos; k++) {
-    const t = k / passos, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-    pintarFolha(img, cx, cy, [p[0], p[1] - 0.004], [0, 1], 0.008, larg * (1 - 0.6 * t), 'agulha', brilho);
+/** Haste (raminho ou pecíolo) de `a` a `b`, afinando. */
+function pintarHaste(img, cel, a, b, larg, brilho, ay = 1) {
+  const d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(d[0], d[1]);
+  if (l < 1e-4) return;
+  const passos = Math.max(2, Math.ceil(l * 80));
+  for (let k = 0; k < passos; k++) {
+    const t = k / passos, p = [a[0] + d[0] * t, a[1] + d[1] * t];
+    pintarFolha(img, cel, p, [d[0] / l, d[1] / l], l / passos * 1.6, larg * (1 - 0.5 * t), 'agulha', brilho, { ay, haste: true });
   }
 }
 
-/** Ramo da espécie: haste da base (baixo, centro) ao ápice, folhas alternadas; dentro do triângulo do cartão. */
-function pintarRamo(img, k, especie) {
-  const f = FOLHA_T3[especie], cx = k % ATLAS.colunas, cy = Math.floor(k / ATLAS.colunas);
-  const base = [0.5, 0.97], apice = [0.52, 0.1];
-  pintarHaste(img, cx, cy, base, apice, 0.014, 0.6);
-  for (let i = 0; i < f.n; i++) {
-    const t = 0.1 + 0.88 * i / (f.n - 1);
-    const p = [base[0] + (apice[0] - base[0]) * t, base[1] + (apice[1] - base[1]) * t];
-    const ultima = i === f.n - 1;
-    const lado = f.forma === 'agulha' ? (i % 2 ? 1 : -1) : (i % 2 ? 1 : -1);
-    const ang = ultima ? -Math.PI / 2 : -Math.PI / 2 + lado * (0.95 + 0.3 * hash(i + k * 31));
-    // Cabe no triângulo: perto do ápice, folha menor.
-    const espaco = Math.max(0.3, p[1]);
-    const comp = f.comp * (0.6 + 1.05 * espaco) * (ultima ? 0.8 : 1);
-    pintarFolha(img, cx, cy, p, [Math.cos(ang), Math.sin(ang)], comp, comp * f.larg, f.forma, 0.88 + 0.22 * hash(i * 7 + k));
-    if (f.forma === 'agulha' && !ultima) {
-      const ang2 = -Math.PI / 2 - lado * (0.8 + 0.2 * hash(i + 99));
-      pintarFolha(img, cx, cy, p, [Math.cos(ang2), Math.sin(ang2)], comp * 0.9, comp * f.larg, f.forma, 0.82 + 0.2 * hash(i * 3 + 5));
+/** Fração já opaca ao longo do eixo de uma folha candidata (para deixar vãos). */
+function ocupado(img, cel, origem, dir, comp, larg, ay = 1) {
+  const { celula: C, largura: W } = ATLAS, [cx, cy] = celulaXY(cel);
+  let n = 0, cheio = 0;
+  for (let i = 1; i <= 6; i++) for (const s of [-0.25, 0, 0.25]) {
+    const t = i / 7, x = origem[0] + dir[0] * comp * t - dir[1] * larg * s, y = (origem[1] + dir[1] * comp * t + dir[0] * larg * s) / ay;
+    const px = Math.floor(x * C), py = Math.floor(y * C);
+    n++;
+    if (px < 0 || py < 0 || px >= C || py >= C) { cheio += 0.5; continue; }
+    if (img[((cy * C + py) * W + cx * C + px) * 2 + 1] > 0.5) cheio++;
+  }
+  return cheio / n;
+}
+
+/** Dentro do triângulo do cartão (ápice no alto, base embaixo). */
+const noTriangulo = (x, y, folga = 0) => y <= 1 - folga && Math.abs(x - 0.5) <= 0.5 * y - folga;
+
+/** Brilho, verso e luz de uma folha (sorteio estável). */
+function tomFolha(s) {
+  const verso = hash(s * 1.7 + 0.3) < 0.2;
+  return { brilho: (verso ? 1.16 : 0.92) + 0.2 * hash(s * 3.1 + 1.1), o: { verso, luz: (hash(s * 5.3) < 0.5 ? 1 : -1) * (0.05 + 0.06 * hash(s * 2.9)), fase: hash(s * 7.7) } };
+}
+
+/**
+ * Ramo da espécie (variante `vr`): raminho principal da base ao ápice, com 1
+ * ou 2 raminhos de lado; as folhas saem alternadas por pecíolo, com tamanho,
+ * ângulo e tom sorteados, e só entram onde há vão (nada de massa sólida).
+ */
+function pintarRamo(img, k, especie, vr) {
+  const f = FOLHA_T3[especie], cel = CELULA.ramo(k, vr), s0 = k * 101 + vr * 37;
+  const agulha = f.forma === 'agulha';
+  const curva = (hash(s0 + 1) - 0.5) * 0.16;
+  const base = [0.5, 0.98], apice = [0.5 + curva, 0.12];
+  const eixo = t => [base[0] + (apice[0] - base[0]) * t + Math.sin(t * Math.PI) * curva * 0.6, base[1] + (apice[1] - base[1]) * t];
+  const hastes = [];
+  for (let t = 0; t < 1; t += 0.05) hastes.push([eixo(t), eixo(t + 0.05), 0.016 * (1 - 0.5 * t)]);
+  // Raminhos de lado.
+  const nLado = agulha ? 3 : 2 + (hash(s0 + 2) < 0.5 ? 1 : 0);
+  const pontas = [];
+  for (let j = 0; j < nLado; j++) {
+    const t = 0.16 + 0.4 * j / Math.max(1, nLado - 1) + 0.06 * hash(s0 + j * 5);
+    const lado = (j + vr) % 2 ? 1 : -1, p = eixo(t);
+    const ang = -Math.PI / 2 + lado * (0.55 + 0.3 * hash(s0 + j * 7));
+    const comp = (agulha ? 0.3 : 0.26) * (1 - 0.35 * t);
+    let q = [p[0] + Math.cos(ang) * comp, p[1] + Math.sin(ang) * comp];
+    for (let tent = 0; tent < 6 && !noTriangulo(q[0], q[1], 0.04); tent++) q = [p[0] + (q[0] - p[0]) * 0.8, p[1] + (q[1] - p[1]) * 0.8];
+    hastes.push([p, q, 0.011]);
+    pontas.push({ p, q, ang });
+  }
+  for (const [a, b, l] of hastes) pintarHaste(img, cel, a, b, l, 0.52);
+  // Pontos de folha: ao longo do principal e dos de lado.
+  const pontos = [];
+  const nPrin = agulha ? 9 : Math.max(3, f.n - pontas.length * 2 + 1);
+  for (let i = 0; i < nPrin; i++) {
+    const t = 0.08 + 0.9 * i / (nPrin - 1), p = eixo(Math.min(1, t));
+    const lado = i % 2 ? 1 : -1, ultima = i === nPrin - 1;
+    pontos.push({ p, ang: ultima ? -Math.PI / 2 + curva : -Math.PI / 2 + lado * (0.5 + 0.45 * hash(s0 + i * 3)), esc: ultima ? 0.85 : 1 });
+  }
+  for (const [j, { p, q, ang }] of pontas.entries()) {
+    for (const t of agulha ? [0.3, 0.55, 0.8, 1] : [0.55, 1]) {
+      const r = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+      const lado = (t * 10 + j) % 2 < 1 ? 1 : -1;
+      pontos.push({ p: r, ang: t === 1 ? ang : ang + lado * (0.45 + 0.35 * hash(s0 + j * 11 + t * 3)), esc: 0.9 });
     }
   }
-  // Fora do triângulo do cartão (ápice no alto, base embaixo) nada aparece.
-  const C = ATLAS.celula;
+  pontos.forEach(({ p, ang, esc }, i) => {
+    const s = s0 + i * 13;
+    if (agulha) {
+      // Agulhas em leque dos dois lados, tom alternado.
+      for (const lado of [-1, 1]) {
+        const a2 = ang + lado * (0.75 + 0.35 * hash(s + lado));
+        const c = f.comp * (0.75 + 0.4 * hash(s + 2 + lado)) * (0.6 + 0.4 * p[1]);
+        pintarFolha(img, cel, p, [Math.cos(a2), Math.sin(a2)], c, c * 0.14, f, 0.72 + 0.3 * hash(s * 3 + lado), { contorno: false });
+      }
+      return;
+    }
+    const { brilho, o } = tomFolha(s);
+    // Pecíolo curto e a folha depois dele; se não cabe ou não há vão, encolhe, gira, desiste.
+    const tamanho = f.comp * esc * (0.75 + 0.45 * hash(s + 4)) * (0.5 + 0.7 * p[1]);
+    for (let tent = 0; tent < 6; tent++) {
+      const a2 = -Math.PI / 2 + (ang + Math.PI / 2) * (1 - 0.18 * tent);
+      const d = [Math.cos(a2), Math.sin(a2)], c = tamanho * (1 - 0.12 * tent), pec = c * 0.2;
+      const b = [p[0] + d[0] * pec, p[1] + d[1] * pec], ponta = [b[0] + d[0] * c, b[1] + d[1] * c];
+      if (!noTriangulo(ponta[0], ponta[1], 0.02) || ocupado(img, cel, b, d, c, c * f.larg) > 0.42) continue;
+      pintarHaste(img, cel, p, b, 0.009, 0.5);
+      pintarFolha(img, cel, b, d, c, c * f.larg, f, brilho, o);
+      return;
+    }
+  });
+  // Fora do triângulo do cartão nada aparece.
+  const C = ATLAS.celula, [cx, cy] = celulaXY(cel);
   for (let py = 0; py < C; py++) for (let px = 0; px < C; px++) {
-    const x = (px + 0.5) / C, y = (py + 0.5) / C;
-    if (Math.abs(x - 0.5) > 0.5 * y + 0.01) img[((cy * C + py) * ATLAS.largura + cx * C + px) * 2 + 1] = 0;
+    if (!noTriangulo((px + 0.5) / C, (py + 0.5) / C, -0.01)) img[((cy * C + py) * ATLAS.largura + cx * C + px) * 2 + 1] = 0;
   }
 }
 
-/** Tufo do miolo: folhas pequenas num disco, as de trás mais escuras (volume). */
-function pintarTufo(img, k, especie) {
-  const f = FOLHA_T3[especie], cx = k % ATLAS.colunas, cy = Math.floor(k / ATLAS.colunas);
-  const n = f.forma === 'agulha' ? 120 : 60;
+/**
+ * Tufo do miolo (variante `vt`): folhas pequenas soltas num disco, as de trás
+ * mais escuras e as da frente mais claras (volume), cada uma com contorno e
+ * vão em volta — de perto, folhas; de longe, a massa da copa.
+ */
+function pintarTufo(img, k, especie, vt) {
+  const f = FOLHA_T3[especie], cel = CELULA.tufo(k, vt), s0 = 500 + k * 71 + vt * 29;
+  const agulha = f.forma === 'agulha';
+  const n = agulha ? 90 : 60;
   for (let i = 0; i < n; i++) {
-    const t = i / n, ang = hash(i * 13.37 + k * 0.71) * Math.PI * 2, r = 0.34 * Math.sqrt(hash(i * 7.91 + k * 3.3 + 0.5));
+    const t = i / n, s = s0 + i * 17;
+    const ang = hash(s * 1.37) * Math.PI * 2, r = 0.36 * Math.sqrt(hash(s * 0.791 + 0.5));
     const p = [0.5 + Math.cos(ang) * r, 0.5 + Math.sin(ang) * r];
-    const a2 = ang + (hash(i * 5 + 2) - 0.5) * 1.6;
-    const comp = f.comp * (f.forma === 'agulha' ? 0.9 : 0.75) * (0.8 + 0.4 * hash(i * 23.1));
-    pintarFolha(img, cx, cy, [p[0] - Math.cos(a2) * comp * 0.3, p[1] - Math.sin(a2) * comp * 0.3], [Math.cos(a2), Math.sin(a2)], comp, comp * Math.max(f.larg, 0.1), f.forma, 0.66 + 0.32 * t);
+    // Folha aponta para fora do centro (como num tufo visto de frente), com desvio.
+    const a2 = ang + (hash(s * 0.5 + 2) - 0.5) * 1.4;
+    const d = [Math.cos(a2), Math.sin(a2)];
+    const c = f.comp * (agulha ? 0.75 : 0.62) * (0.75 + 0.5 * hash(s * 2.31));
+    const b = [p[0] - d[0] * c * 0.4, p[1] - d[1] * c * 0.4];
+    if (agulha) { pintarFolha(img, cel, b, d, c, c * 0.14, f, 0.55 + 0.45 * t, { contorno: false }); continue; }
+    if (ocupado(img, cel, b, d, c, c * f.larg) > 0.55) continue;
+    const { brilho, o } = tomFolha(s);
+    pintarFolha(img, cel, b, d, c, c * f.larg, f, brilho * (0.68 + 0.4 * t), o);
   }
+}
+
+/**
+ * Cortina do salgueiro (variante `vc`): o raminho pendente desce pelo meio
+ * (x = 0,5 em cima e embaixo, para os trechos emendarem) e solta folhas em
+ * lança dos dois lados, com um raminho curto de lado. A célula vale `AY` ×
+ * mais alta que larga no mundo.
+ */
+export const CORTINA = Object.freeze({ ay: 2, largura: 0.34 });
+function pintarCortina(img, vc) {
+  const f = FOLHA_T3.Salgueiro, cel = CELULA.cortina(vc), s0 = 900 + vc * 53, ay = CORTINA.ay;
+  const xr = y => 0.5 + 0.05 * Math.sin(y / ay * Math.PI * 2 + vc) * Math.sin(y / ay * Math.PI);
+  for (let y = 0; y < ay; y += 0.04) pintarHaste(img, cel, [xr(y), y], [xr(y + 0.04), y + 0.04], 0.022, 0.5, ay);
+  // Raminho de lado, curto, preso no meio.
+  const yl = ay * (0.3 + 0.3 * hash(s0)), lado = vc % 2 ? 1 : -1, pl = [xr(yl), yl], ql = [0.5 + lado * 0.3, yl + 0.55];
+  pintarHaste(img, cel, pl, ql, 0.014, 0.5, ay);
+  const pontos = [];
+  for (let i = 0; i < 9; i++) pontos.push([xr(ay * (i + 0.3) / 9), ay * (i + 0.3) / 9, i % 2 ? 1 : -1]);
+  for (let i = 0; i < 3; i++) { const t = 0.3 + 0.3 * i; pontos.push([pl[0] + (ql[0] - pl[0]) * t, pl[1] + (ql[1] - pl[1]) * t, i % 2 ? lado : -lado]); }
+  pontos.forEach(([x, y, l], i) => {
+    const s = s0 + i * 7;
+    const ang = Math.PI / 2 + l * (0.35 + 0.35 * hash(s)), d = [Math.cos(ang), Math.sin(ang)];
+    const c = 0.48 * (0.75 + 0.4 * hash(s + 1));
+    const { brilho, o } = tomFolha(s);
+    pintarFolha(img, cel, [x + d[0] * 0.03, y + d[1] * 0.03], d, c, c * f.larg, f, brilho, { ...o, ay });
+  });
 }
 
 /** O atlas em escala de cinza + alfa (brilho × `ganho` no shader); `rgba` para o PNG. */
 export function gerarAtlas() {
   const { largura: W, altura: H, celula: C } = ATLAS;
   const img = new Float32Array(W * H * 2);
-  for (let i = 0; i < W * H; i++) img[i * 2] = 0.9; // cor de fundo sem halo escuro no mip
-  ESPECIES_T3.forEach((e, k) => { pintarRamo(img, k, e); pintarTufo(img, k + ESPECIES_T3.length, e); });
-  const sx = ATLAS.solido % ATLAS.colunas, sy = Math.floor(ATLAS.solido / ATLAS.colunas);
+  for (let i = 0; i < W * H; i++) img[i * 2] = 0.75; // cor de fundo sem halo claro nem escuro no mip
+  ESPECIES_T3.forEach((e, k) => {
+    for (let v = 0; v < ATLAS.variantesRamo; v++) pintarRamo(img, k, e, v);
+    for (let v = 0; v < ATLAS.variantesTufo; v++) pintarTufo(img, k, e, v);
+  });
+  for (let v = 0; v < ATLAS.variantesCortina; v++) pintarCortina(img, v);
+  const [sx, sy] = celulaXY(CELULA.solido);
   for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) { const i = ((sy * C + y) * W + sx * C + x) * 2; img[i] = 1; img[i + 1] = 1; }
   const rgba = new Uint8Array(W * H * 4);
   for (let i = 0; i < W * H; i++) {
@@ -193,10 +364,10 @@ export function png({ largura, altura, rgba }) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloco('IHDR', cab), bloco('IDAT', zlib.deflateSync(cru, { level: 9 })), bloco('IEND', Buffer.alloc(0))]);
 }
 
-function uvCelula(k, x, y) {
-  const { celula: C, colunas, largura: W, altura: H } = ATLAS;
+function uvCelula(cel, x, y) {
+  const { celula: C, largura: W, altura: H } = ATLAS;
   const pad = 1.5 / C;
-  const cx = k % colunas, cy = Math.floor(k / colunas);
+  const [cx, cy] = celulaXY(cel);
   const px = pad + x * (1 - 2 * pad), py = pad + y * (1 - 2 * pad);
   return [(cx + px) * C / W, (cy + py) * C / H];
 }
@@ -208,6 +379,14 @@ export function especieDaCopa(nome) {
   const m = /^Folhas_([A-Za-z]+)_\d+$/.exec(nome);
   return m && ESPECIES_T3.includes(m[1]) ? m[1] : null;
 }
+
+/** Gira `v` em volta do eixo unitário `k` (Rodrigues). */
+function girar(v, k, a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  const kxv = [k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0]];
+  return add(add(mul(v, c), mul(kxv, s)), mul(k, dot(k, v) * (1 - c)));
+}
+const cruz = (a, b) => V(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
 
 /**
  * Monta a copa T3 a partir de uma malha feita com `emRamos` (o `t3` guardado
@@ -242,42 +421,74 @@ export function copaT3(malha, especie) {
     out.p.push(...(pd ?? [0, 0, 0]).map(r3));
   };
 
-  // 1. Cartões de ramo (os de fora), crescidos pela base.
+  // 1. Cartões de ramo (os de fora): `porFolha` cartões menores por folha
+  //    (T3b), o primeiro no lugar dela e os outros em leque — girados no
+  //    plano, inclinados para fora dele e deslocados de lado —, cada um com
+  //    uma variante sorteada do ramo.
+  let nCartoes = 0;
   for (const { f, i } of mantidas) {
-    const eixo = sub(f.topo, f.base);
     const esc = T3.escalaEspecie[especie] ?? T3.escala;
-    const l = mul(f.lado, esc);
-    const pts = [add(f.base, l), sub(f.base, l), add(f.base, mul(eixo, esc))];
-    const flip = hash(i * 3 + 1) < 0.5;
-    const uvs = [uvCelula(k, flip ? 1 : 0, 1), uvCelula(k, flip ? 0 : 1, 1), uvCelula(k, 0.5, 0)];
+    const eixo0 = sub(f.topo, f.base), lado0 = f.lado;
+    const normal = norm(cruz(lado0, eixo0));
     const q0 = pend[f.i0];
     const topoP = q0 && q0[0] > 0 ? q0[0] + vertices[f.i0][1] : null;
-    const rnd = 0.15 + 0.85 * hash(i);
-    for (let j = 0; j < 3; j++) {
-      const nrm = normais ? normais[f.i0 + j] : V(0, 1, 0);
-      const pd = q0 ? [topoP === null ? 0 : Math.max(0, topoP - pts[j][1]), q0[1], q0[2]] : null;
-      emitir(pts[j], f.cor, nrm, uvs[j], [0, 0, 0, rnd], pd);
+    for (let c = 0; c < (T3.porFolhaEspecie[especie] ?? T3.porFolha); c++) {
+      const s = i * 7 + c * 131;
+      let eixo = eixo0, lado = lado0, base = f.base, e = esc;
+      if (c > 0) {
+        const sinal = c % 2 ? 1 : -1;
+        const giro = sinal * (T3.leque + 0.3 * hash(s + 1)), incl = (hash(s + 2) - 0.5) * 2 * T3.inclinacao;
+        eixo = girar(eixo, normal, giro); lado = girar(lado, normal, giro);
+        const ne = norm(eixo);
+        lado = girar(lado, ne, incl);
+        base = add(add(base, mul(lado0, sinal * 0.5 * esc)), mul(eixo0, 0.12 + 0.15 * hash(s + 3)));
+        e = esc * (0.82 + 0.22 * hash(s + 4));
+      }
+      const l = mul(lado, e);
+      const pts = [add(base, l), sub(base, l), add(base, mul(eixo, e))];
+      const flip = hash(s * 3 + 1) < 0.5;
+      const cel = CELULA.ramo(k, Math.floor(hash(s * 5 + 2) * ATLAS.variantesRamo));
+      const uvs = [uvCelula(cel, flip ? 1 : 0, 1), uvCelula(cel, flip ? 0 : 1, 1), uvCelula(cel, 0.5, 0)];
+      const rnd = 0.15 + 0.85 * hash(i + c * 0.37);
+      for (let j = 0; j < 3; j++) {
+        const nrm = normais ? normais[f.i0 + j] : V(0, 1, 0);
+        const pd = q0 ? [topoP === null ? 0 : Math.max(0, topoP - pts[j][1]), q0[1], q0[2]] : null;
+        emitir(pts[j], f.cor, nrm, uvs[j], [0, 0, 0, rnd], pd);
+      }
+      elementos.push({ c: mul(add(add(pts[0], pts[1]), pts[2]), 1 / 3), r: T3.raioCartao * len(mul(eixo, e)) });
+      nCartoes++;
     }
-    elementos.push({ c: mul(add(add(pts[0], pts[1]), pts[2]), 1 / 3), r: T3.raioCartao * len(mul(eixo, esc)) });
   }
   // 2. Triângulos soltos (a saia da conífera: com o ramo; as fitas do salgueiro: sólidas).
+  const cortinas = new Map();
   for (const r of regs) {
     if (r.k === 'folha') continue;
     const uvs = r.k === 'fita'
-      ? [0, 1, 2].map(() => uvCelula(ATLAS.solido, 0.5, 0.5))
-      : [uvCelula(k, 0, 1), uvCelula(k, 1, 1), uvCelula(k, 0.5, 0)];
+      ? [0, 1, 2].map(() => uvCelula(CELULA.solido, 0.5, 0.5))
+      : [uvCelula(CELULA.ramo(k, 0), 0, 1), uvCelula(CELULA.ramo(k, 0), 1, 1), uvCelula(CELULA.ramo(k, 0), 0.5, 0)];
     for (let j = 0; j < 3; j++) emitir(vertices[r.i0 + j], cores[r.i0 + j], normais ? normais[r.i0 + j] : V(0, 1, 0), uvs[j], [0, 0, 0, r.k === 'fita' ? 1 : 0.15 + 0.85 * hash(r.i0)], pend[r.i0 + j]);
+    // A fita pendente (com pêndulo) é uma cortina do salgueiro: guarda o eixo dela.
+    const q = pend[r.i0];
+    if (r.k === 'fita' && q) {
+      const fase = q[2], ys = [0, 1, 2].map(j => vertices[r.i0 + j]);
+      const cort = cortinas.get(fase) ?? { pts: [], comprimento: q[1], fase, cores: [] };
+      cort.pts.push(...ys);
+      cortinas.set(fase, cort);
+    }
   }
+  for (const f of folhas) { const q = pend[f.i0]; if (q && cortinas.has(q[2])) cortinas.get(q[2]).cores.push(f.cor); }
   // 3. Billboards do miolo: k-médias determinístico das folhas de dentro.
-  const corMedia = lista => {
+  const corMedia = (lista, fator = 0.9) => {
     const s = [0, 0, 0];
-    for (const f of lista) [1, 3, 5].forEach((o, j) => { s[j] += parseInt(f.cor.slice(o, o + 2), 16); });
-    return '#' + s.map(x => Math.round(x / lista.length * 0.9).toString(16).padStart(2, '0')).join('');
+    for (const c of lista) [1, 3, 5].forEach((o, j) => { s[j] += parseInt(c.slice(o, o + 2), 16); });
+    return '#' + s.map(x => Math.min(255, Math.round(x / lista.length * fator)).toString(16).padStart(2, '0')).join('');
   };
+  let nBill = 0;
   const billboard = (c, lado, cor, rnd) => {
     const nrm = foraCopa(c);
+    const cel = CELULA.tufo(k, Math.floor(hash(nBill++ * 3.7 + 1) * ATLAS.variantesTufo));
     const cantos = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
-    for (const [x, y] of cantos) emitir(c, cor, nrm, uvCelula(k + ESPECIES_T3.length, x + 0.5, 0.5 - y), [x, y, lado, rnd], null);
+    for (const [x, y] of cantos) emitir(c, cor, nrm, uvCelula(cel, x + 0.5, 0.5 - y), [x, y, lado, rnd], null);
     elementos.push({ c, r: T3.raioBillboard * lado, billboard: true });
   };
   const nB = dentro.length ? Math.max(3, Math.round(dentro.length / T3.porBillboard)) : 0;
@@ -291,18 +502,50 @@ export function copaT3(malha, especie) {
   const tamFolha = folhas.reduce((s, f) => s + len(sub(f.topo, f.base)), 0) / Math.max(1, folhas.length);
   const lados = [];
   centros.forEach((c, j) => {
-    const membros = dentro.filter((_, i) => dono[i] === j);
-    if (!membros.length) return;
-    const raio = Math.max(...membros.map((_, n) => len(sub(mids[dentro.indexOf(membros[n])], c))));
+    const idx = dono.flatMap((d, i) => (d === j ? [i] : []));
+    if (!idx.length) return;
+    const raio = Math.max(...idx.map(i => len(sub(mids[i], c))));
     const lado = 2 * (Math.min(raio, 1.4) * T3.tufo + tamFolha * 0.5);
     lados.push(lado);
-    billboard(lerp(c, centro, T3.recuo), lado, corMedia(membros.map(m => m.f)), 0.6 * hash(j * 7 + 3));
+    billboard(lerp(c, centro, T3.recuo), lado, corMedia(idx.map(i => dentro[i].f.cor)), 0.6 * hash(j * 7 + 3));
   });
-  // 4. Capa dos galhos: o que fica fora do volume (acima da base da copa) ganha um tufo.
+  // 4. Salgueiro (T3b): camadas de cortina por dentro e por fora de cada
+  //    cortina — painéis pendentes com o raminho e as folhas em lança do
+  //    atlas, girados e recuados, que balançam com o pêndulo da cortina
+  //    (fase vizinha). A de dentro, mais escura (sombra da copa).
+  let nCamadas = 0;
+  for (const cort of [...cortinas.values()].sort((a, b) => a.fase - b.fase)) {
+    const ys = cort.pts.map(p => p[1]);
+    const yTopo = Math.max(...ys), yFundo = Math.min(...ys);
+    const meio = cort.pts.reduce(add, V()).map(x => x / cort.pts.length);
+    const radial = norm(V(meio[0] - centro[0], 0, meio[2] - centro[2]));
+    const cor0 = cort.cores.length ? corMedia(cort.cores, 1) : '#7aa04a';
+    T3.camadas.forEach(([rec, desl, fCor], ci) => {
+      const s = nCamadas * 7.3 + ci;
+      const giro = (hash(s + 1) - 0.5) * 1.2;
+      const dirR = girar(radial, V(0, 1, 0), giro);
+      const ladoV = mul(norm(cruz(V(0, 1, 0), dirR)), CORTINA.largura * 0.5);
+      const topo = add(V(meio[0], yTopo - 0.05 - 0.25 * hash(s + 2), meio[2]), add(mul(radial, rec), mul(norm(ladoV), desl)));
+      const queda = (yTopo - yFundo) * (0.75 + 0.25 * hash(s + 3));
+      const trechos = Math.max(1, Math.round(queda / (CORTINA.largura * CORTINA.ay)));
+      const passo = queda / trechos, cor = corMedia([cor0], fCor);
+      const nrm = norm(add(radial, V(0, 0.35, 0)));
+      const fase = cort.fase + 0.6 * (ci + 1), rnd = 0.15 + 0.85 * hash(s + 4);
+      for (let t = 0; t < trechos; t++) {
+        const cel = CELULA.cortina(Math.floor(hash(s * 3 + t) * ATLAS.variantesCortina));
+        const a = sub(topo, V(0, t * passo, 0)), b = sub(a, V(0, passo, 0));
+        const quad = [[add(a, ladoV), 0, 0], [sub(a, ladoV), 1, 0], [sub(b, ladoV), 1, 1], [add(a, ladoV), 0, 0], [sub(b, ladoV), 1, 1], [add(b, ladoV), 0, 1]];
+        for (const [p, u, v] of quad) emitir(p, cor, nrm, uvCelula(cel, u, v), [0, 0, 0, rnd], [Math.max(0, yTopo - p[1]), cort.comprimento, fase]);
+        elementos.push({ c: lerp(a, b, 0.5), r: CORTINA.largura * 0.6 });
+      }
+      nCamadas++;
+    });
+  }
+  // 5. Capa dos galhos: o que fica fora do volume (acima da base da copa) ganha um tufo.
   const alturas = folhas.filter(f => !pend[f.i0]).map(f => f.base[1]).sort((a, b) => a - b);
   const baseCopa = alturas.length ? alturas[Math.floor(alturas.length * T3.percentilBase)] : -Infinity;
   const ladoCapa = Math.max(T3.capaMin, lados.length ? lados.sort((a, b) => a - b)[Math.floor(lados.length / 2)] * T3.capa : T3.capaMin);
-  const corCapa = corMedia(folhas);
+  const corCapa = corMedia(folhas.map(f => f.cor));
   let nCapa = 0;
   for (const p of amostrar(t3.galhos, T3.passo, baseCopa)) {
     if (coberto(p, elementos)) continue;
@@ -310,7 +553,7 @@ export function copaT3(malha, especie) {
   }
   const m = { v: out.v, c: out.c, n: out.n, uv: out.uv, b: out.b, tri: out.c.length / 3 };
   if (temPend) m.p = out.p;
-  Object.defineProperty(m, 'volume', { enumerable: false, value: { elementos, galhos: t3.galhos, baseCopa, capa: nCapa, billboards: lados.length + nCapa, cartoes: mantidas.length, folhas: folhas.length } });
+  Object.defineProperty(m, 'volume', { enumerable: false, value: { elementos, galhos: t3.galhos, baseCopa, capa: nCapa, billboards: lados.length + nCapa, cartoes: nCartoes, folhasFora: mantidas.length, camadas: nCamadas, folhas: folhas.length } });
   return m;
 }
 
@@ -346,11 +589,14 @@ export function galhoForaDaFolhagem(malhaT3, passo = 0.04) {
   return { total, fora, fracao: total ? fora / total : 0 };
 }
 
-/** Fração opaca do triângulo do ramo e do disco do tufo de uma espécie (para o teste e o ajuste). */
-export function cobertura(atlas, especie) {
+/**
+ * Fração opaca e brilho médio do triângulo do ramo e do disco do tufo de uma
+ * espécie, na variante `v` (para o teste e o ajuste).
+ */
+export function cobertura(atlas, especie, v = 0) {
   const k = ESPECIES_T3.indexOf(especie), C = ATLAS.celula;
   const medir = (cel, dentro) => {
-    const cx = cel % ATLAS.colunas, cy = Math.floor(cel / ATLAS.colunas);
+    const [cx, cy] = celulaXY(cel);
     let n = 0, a = 0, l = 0;
     for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) {
       if (!dentro((x + 0.5) / C, (y + 0.5) / C)) continue;
@@ -360,7 +606,37 @@ export function cobertura(atlas, especie) {
     return { opaco: a / n, brilho: a ? l / a : 0 };
   };
   return {
-    ramo: medir(k, (x, y) => Math.abs(x - 0.5) <= 0.5 * y),
-    tufo: medir(k + ESPECIES_T3.length, (x, y) => Math.hypot(x - 0.5, y - 0.5) <= 0.42),
+    ramo: medir(CELULA.ramo(k, v), (x, y) => Math.abs(x - 0.5) <= 0.5 * y),
+    tufo: medir(CELULA.tufo(k, v), (x, y) => Math.hypot(x - 0.5, y - 0.5) <= 0.42),
   };
+}
+
+/**
+ * Vãos do ramo: pedaços transparentes do triângulo cercados de folha (o
+ * desenho não é uma massa só). Conta as manchas de vazio de mais de 6 px que
+ * não tocam a borda do triângulo.
+ */
+export function vaosDoRamo(atlas, especie, v = 0) {
+  const k = ESPECIES_T3.indexOf(especie), C = ATLAS.celula, [cx, cy] = celulaXY(CELULA.ramo(k, v));
+  const vazio = (x, y) => atlas.rgba[((cy * C + y) * ATLAS.largura + cx * C + x) * 4 + 3] < 128;
+  const visto = new Uint8Array(C * C);
+  let vaos = 0;
+  for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) {
+    if (visto[y * C + x] || !vazio(x, y) || !noTriangulo((x + 0.5) / C, (y + 0.5) / C)) continue;
+    let tam = 0, borda = false;
+    const pilha = [[x, y]];
+    visto[y * C + x] = 1;
+    while (pilha.length) {
+      const [px, py] = pilha.pop();
+      tam++;
+      if (!noTriangulo((px + 0.5) / C, (py + 0.5) / C, 0.03)) borda = true;
+      for (const [qx, qy] of [[px + 1, py], [px - 1, py], [px, py + 1], [px, py - 1]]) {
+        if (qx < 0 || qy < 0 || qx >= C || qy >= C || visto[qy * C + qx] || !vazio(qx, qy)) continue;
+        if (!noTriangulo((qx + 0.5) / C, (qy + 0.5) / C)) { borda = true; continue; }
+        visto[qy * C + qx] = 1; pilha.push([qx, qy]);
+      }
+    }
+    if (!borda && tam > 6) vaos++;
+  }
+  return vaos;
 }

@@ -62,14 +62,17 @@ e `flora_f1.json` continuam reproduzíveis.
 ```sh
 node tools/flora/cli-estilo.mjs    # também gera web/public/data/flora_t3.json e flora_t3_atlas.png
 node --test tools/flora/t3.test.mjs
-node tools/flora/medir-t3.mjs      # triângulos, silhueta e pintura da copa, antes × depois
+node tools/flora/medir-t3.mjs      # triângulos, silhueta, pintura e fragmentos sombreados da copa (÷ E3)
+node tools/flora/medir-t3.mjs --antes <pasta>   # idem, e a versão de outra pasta (flora_t3.json + atlas) ao lado
 ```
 
 `emRamos(fn)` roda o gerador como `emCartoes` e guarda o registro de cada
-folha e o esqueleto; `copaT3` (em `t3.mjs`) mantém os 55% de cartões de
-fora (1,75×, ramo do atlas), agrupa os de dentro em billboards e cobre com
-billboards todo galho que sairia do volume de folhas. Parâmetros em `T3`,
-formas das folhas em `FOLHA_T3`, atlas em `ATLAS`. O teste confere que o
+folha e o esqueleto; `copaT3` (em `t3.mjs`) troca os 55% de cartões de
+fora por 3 cartões de ramo menores em leque (T3b; 2 no salgueiro), agrupa
+os de dentro em billboards (~1 por 8), põe 3 camadas de cortina em cada
+cortina do salgueiro e cobre com billboards todo galho que sairia do volume
+de folhas. Parâmetros em `T3`, formas das folhas em `FOLHA_T3`, atlas
+(variantes de ramo, tufo e cortina) em `ATLAS` e `CELULA`. O teste confere que o
 pacote e o PNG saem da oficina e que menos de 2% do comprimento de galho
 fica fora das folhas, em 3 sementes e nas 11 espécies.
 

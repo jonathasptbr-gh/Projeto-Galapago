@@ -33,7 +33,7 @@ describe('T3 — folhagem E', () => {
     expect(PERFIS.baixa.folhagemT3).toBe(false);
   });
 
-  it('o asset vale e cobre todas as copas do estilo, com menos triângulos', () => {
+  it('o asset vale e cobre todas as copas do estilo, dentro do orçamento de triângulos (T3b)', () => {
     const copas = validarFloraT3(t3);
     const doEstilo = Object.keys(estilo.meshes).filter((n) => n.startsWith('Folhas_')).sort();
     expect(Object.keys(copas).sort()).toEqual(doEstilo);
@@ -44,7 +44,8 @@ describe('T3 — folhagem E', () => {
       depois += copas[n].tri;
       expect(maiorBillboard(copas[n])).toBeGreaterThan(0.5);
     }
-    expect(depois).toBeLessThan(antes * 0.85);
+    // T3b: 3 cartões menores por folha de fora e ~2× billboards — até 2,5× as copas do estilo.
+    expect(depois).toBeLessThan(antes * 2.5);
     expect(() => validarFloraT3({ meshes: { Folhas_X_0: { v: [0, 0, 0], c: ['#000000'], n: [], uv: [], b: [] } } })).toThrow();
   });
 

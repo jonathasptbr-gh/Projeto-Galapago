@@ -529,13 +529,23 @@ Decisão do operador (2026-12-14), opção E do
 - **Copa** ([`t3.mjs`](../../tools/flora/t3.mjs), `copaT3`): os geradores
   rodam em `emRamos` (o mesmo sorteio e os mesmos cartões do E3, com o
   registro de cada folha e o esqueleto). Os **55% de cartões mais de fora**
-  (distância ao centro do elipsoide da copa) ficam, **1,75× maiores** pela
-  base, e cada um mostra um **ramo de 7–10 folhas** (a conífera, agulhas) do
-  atlas, com o lado sorteado. As folhas de dentro viram **billboards de
-  volume** (k-médias, ~1 por 18 folhas, recuados 30% para o centro) com um
-  tufo de folhas pequenas. Tudo na mesma malha: o billboard é marcado por
-  `b` (canto, lado > 0, sorteio da queda), então **nenhuma chamada de desenho
-  a mais**.
+  (distância ao centro do elipsoide da copa) viram, cada um, **3 cartões de
+  ramo** (`T3.porFolha`; 2 no salgueiro, que ganha as cortinas em camadas),
+  1,3× a folha do E3 pela base: o primeiro no lugar dela, os outros em leque
+  (girados no plano, inclinados até 0,7 rad para fora dele e deslocados de
+  lado), cada um com uma das 3 variantes do ramo da espécie, com o lado
+  sorteado. As folhas de dentro viram **billboards de volume** (k-médias, ~1
+  por 8 folhas, recuados 30% para o centro) com uma das 2 variantes de tufo.
+  Ajuste **T3b** (operador, 2026-12-14: o painel do T3 lia sólido, "uma
+  folha grande"): 3× os cartões e 2,25× os billboards do T3, menores e com
+  folhas soltas. Tudo na mesma malha: o billboard é marcado por `b` (canto,
+  lado > 0, sorteio da queda), então **nenhuma chamada de desenho a mais**.
+- **Salgueiro em camadas** (T3b): cada cortina pendente ganha 3 painéis de
+  cortina (`T3.camadas`: 0,3 e 0,65 u para dentro, mais escuros, e 0,12 u
+  para fora), girados até ±0,6 rad, de 0,34 u de largura e 75–100% da queda
+  da cortina, em trechos de 0,68 u com o raminho pendente e as folhas em
+  lança do atlas. Balançam com o pêndulo da cortina (`p`, fase vizinha) e
+  desfolham como os cartões. O pêndulo do T2b/V2c continua o mesmo.
 - **Galhos cobertos**: depois disso, cada trecho de galho ou raminho acima
   da base da copa (o percentil 5 da altura das folhas sem pêndulo) que fica
   fora do **volume de folhas** — a união das esferas de cada cartão
@@ -547,11 +557,19 @@ Decisão do operador (2026-12-14), opção E do
   da copa fica à vista; no inverno, os galhos nus das caducas.
 - **Atlas** (`gerarAtlas`, PNG gerado pela oficina sem dependência:
   [`flora_t3_atlas.png`](../../web/public/data/flora_t3_atlas.png),
-  768 × 512, células de 128 px): por espécie, uma célula de ramo (folha
-  oval, coração na tília, triangular na bétula, lança no salgueiro, lobada no
-  carvalho, serrilhada no castanheiro, ponta na cerejeira, agulha na conífera)
-  e uma de tufo; mais uma sólida para as fitas das cortinas. Cinza (brilho ×
-  1,6) e alfa: a cor continua a do vértice e da instância.
+  1024 × 1024, células de 128 px, índices em `CELULA`): por espécie, **3
+  variantes de ramo** e **2 de tufo**; 3 de cortina do salgueiro; uma sólida
+  para as fitas. O ramo (T3b) tem raminho principal e 2–3 de lado, folhas
+  **separadas** por pecíolo, só onde há vão (cobertura de 10–30% do
+  triângulo, contra ~50% no T3), com borda recortada (dentes por espécie:
+  coração na tília, triangular serrilhada na bétula, lança no salgueiro,
+  lobada no carvalho, serrilhada no castanheiro, ponta na cerejeira, agulha
+  na conífera), contorno escuro (a folha da frente se separa da de trás),
+  nervura, meia folha na luz e meia na sombra, tamanho, ângulo e tom
+  sorteados e ~20% viradas mostrando o verso mais claro. O tufo do miolo
+  tem ~60 folhas soltas (as de trás mais escuras). Cinza (brilho × 1,6) e
+  alfa: a cor continua a do vértice e da instância. O teste confere
+  cobertura, brilho, vãos fechados no desenho e variantes distintas.
 - **Jogo** ([`copa_t3_view.ts`](../../web/src/copa_t3_view.ts)): o patch
   entra por último na cadeia da copa (vento, folhagem, normal esférica,
   oclusão, curva, pêndulo). O billboard abre **depois** do `project_vertex`
@@ -581,21 +599,34 @@ Decisão do operador (2026-12-14), opção E do
 - **Frutos, flores e neve**: as âncoras continuam na ponta do raminho
   (os cartões de fora ficam e os billboards recuam para dentro); a flor da
   tília idem. A neve pousa pela normal e pela altura, igual.
-- **Custo** (`node tools/flora/medir-t3.mjs`: raster por software da copa
-  sozinha, câmera do jogo e de lado, fragmentos que passam na profundidade
-  na ordem de envio ÷ pixels da copa de hoje): triângulos das copas do asset
-  13 352 → 10 682 (−20%; −26 a −35% nas latifólias, a bétula e a conífera
-  sobem um pouco pela capa dos galhos); silhueta 1,4–2,1× a de hoje (a copa fica cheia: é
-  o pedido) e pintura 2,2–2,9× nas espécies, 4,1× no salgueiro (o mais ralo
-  de hoje). Por pixel da copa nova, 1,5–2,0 camadas. Chamadas de desenho: as
-  mesmas (+0; os 3 materiais T3 são programas novos, compilados na primeira
-  copa). No jogo (render por software, semente 42, janela 112,160, verão,
-  alta): 286 chamadas nos dois; 597 → 567 mil triângulos. A baixa não muda.
-  Asset: `flora_t3.json` 2,4 MB + atlas 194 KB, só nas qualidades que usam.
-- Capturas (render por software, semente 42, lobo em 136,184; antes à
-  esquerda): [verão](../estudos/t3/t3_antes_depois_verao.jpg),
+- **Custo** (`node tools/flora/medir-t3.mjs [--antes <pasta>]`: raster
+  por software da copa sozinha, câmera do jogo e de lado, ÷ os pixels da
+  copa E3; pintura = fragmentos que passam na profundidade na ordem de
+  envio; **sombreados** = todo pixel coberto, recortado ou não — com o
+  `discard` o GPU roda o shader em todos). T3b contra T3, vista do jogo:
+  triângulos das copas do asset 10 682 → 28 040 (2,1× os 13 352 do E3);
+  silhueta 1,1–1,5× a do E3 (T3: 1,4–2,0; a copa fica rendada); pintura
+  1,6–2,3× (T3: 2,2–2,9) e 4,1× no salgueiro (igual); sombreados 1,1–1,5×
+  os do T3 nas latifólias e na conífera, 2,0× no salgueiro (as camadas). No
+  jogo (render por software, semente 42, alta, verão): chamadas de desenho
+  iguais (324 e 324; 284 e 284 de perto; 271 e 271 na água), triângulos
+  616 → 761 mil na janela 112,160, 588 → 724 mil de perto, 600 → 677 mil
+  no lago. A baixa não muda. Asset: `flora_t3.json` 6,4 MB (845 KB com
+  gzip, contra 415 KB) + atlas 415 KB, só nas qualidades que usam.
+- Capturas (render por software, semente 42; antes à esquerda):
+  [jogo, verão](../estudos/t3/t3b_jogo_verao.jpg),
+  [jogo de perto](../estudos/t3/t3b_jogo_perto.jpg),
+  [salgueiro no lago](../estudos/t3/t3b_jogo_salgueiro.jpg),
+  [outono (média) e inverno](../estudos/t3/t3b_outono_inverno.jpg); e a
+  copa sozinha com o tronco, de cima a baixo salgueiro, tília, carvalho e
+  bétula ([árvore](../estudos/t3/t3b_perto_arvores.jpg) e
+  [folhas de perto](../estudos/t3/t3b_perto_folhas.jpg); luz simplificada,
+  fora do jogo). As do T3:
+  [verão](../estudos/t3/t3_antes_depois_verao.jpg),
   [de perto](../estudos/t3/t3_antes_depois_perto.jpg) e
-  [outono (média) e inverno](../estudos/t3/t3_outono_inverno.jpg).
+  [outono e inverno](../estudos/t3/t3_outono_inverno.jpg).
 - Não verificado: o FPS no aparelho (o recorte desliga o descarte antecipado
-  do GPU móvel; se perder quadros, o recuo é a média voltar às copas do
-  estilo ou baixar `T3.fora`), o mip de longe e o balanço em movimento.
+  do GPU móvel; se perder quadros, os recuos são `T3.porFolha` 2 — ou um
+  perfil com menos cartões na média — e, por último, a média voltar às
+  copas do estilo), o mip de longe (com mais vãos, a folha pode afinar
+  longe) e o balanço em movimento.
