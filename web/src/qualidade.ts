@@ -42,6 +42,12 @@ export interface PerfilQualidade {
   fluidezAgua: FluidezAgua;
   /** A5d: teto de gotas vivas / gotas por contato, sem recompilar material. */
   respingosAgua: { max: number; gotas: number };
+  /**
+   * T3: copas de ramos texturizados e billboards de volume (`flora_t3.json`).
+   * Custa ~2× de pintura na copa (recorte por alfa); a BAIXA fica com as
+   * copas opacas do estilo (decisão do operador, 2026-12-14).
+   */
+  folhagemT3: boolean;
 }
 
 export interface FluidezAgua {
@@ -55,9 +61,9 @@ export interface FluidezAgua {
 }
 
 export const PERFIS: Readonly<Record<NomeQualidade, PerfilQualidade>> = {
-  alta: { dpr: 2, feixes: true, tiltShift: true, sombraMapa: 4096, fxaa: true, particulas: 'ligado', refracaoAgua: true, causticas: true, reflexoAgua: 'cheio', fluidezAgua: { aneisChuva: 2, obstaculos: 12, epicentros: 24, marolas: true }, respingosAgua: { max: 96, gotas: 6 } },
-  media: { dpr: 1.5, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: true, particulas: 'ligado', refracaoAgua: false, causticas: true, reflexoAgua: 'reduzido', fluidezAgua: { aneisChuva: 1, obstaculos: 6, epicentros: 12, marolas: true }, respingosAgua: { max: 48, gotas: 4 } },
-  baixa: { dpr: 1, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: false, particulas: 'reduzido', refracaoAgua: false, causticas: false, reflexoAgua: 'ceu', fluidezAgua: { aneisChuva: 1, obstaculos: 0, epicentros: 6, marolas: false }, respingosAgua: { max: 24, gotas: 2 } },
+  alta: { dpr: 2, feixes: true, tiltShift: true, sombraMapa: 4096, fxaa: true, particulas: 'ligado', refracaoAgua: true, causticas: true, reflexoAgua: 'cheio', fluidezAgua: { aneisChuva: 2, obstaculos: 12, epicentros: 24, marolas: true }, respingosAgua: { max: 96, gotas: 6 }, folhagemT3: true },
+  media: { dpr: 1.5, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: true, particulas: 'ligado', refracaoAgua: false, causticas: true, reflexoAgua: 'reduzido', fluidezAgua: { aneisChuva: 1, obstaculos: 6, epicentros: 12, marolas: true }, respingosAgua: { max: 48, gotas: 4 }, folhagemT3: true },
+  baixa: { dpr: 1, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: false, particulas: 'reduzido', refracaoAgua: false, causticas: false, reflexoAgua: 'ceu', fluidezAgua: { aneisChuva: 1, obstaculos: 0, epicentros: 6, marolas: false }, respingosAgua: { max: 24, gotas: 2 }, folhagemT3: false },
 };
 
 export const ROTULO_QUALIDADE: Readonly<Record<NomeQualidade, string>> = {

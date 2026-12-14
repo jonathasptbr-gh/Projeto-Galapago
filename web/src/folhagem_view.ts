@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  desfolhaGradual,
   paletaDaEstacao,
   passoMolhado,
   passoNeveCopa,
@@ -48,6 +49,8 @@ export interface UniformesFolhagem {
   uCopaB: { value: THREE.Vector3 };
   uMistura: { value: number };
   uQueda: { value: number };
+  /** T3: fração de folhas caídas da copa caduca (`desfolhaGradual`); 0 nas perenes. */
+  uQuedaT3: { value: number };
   uBrilho: { value: number };
   uNeveCopa: { value: number };
   uMolhado: { value: number };
@@ -69,6 +72,7 @@ const HASH_GLSL = `float hashFolha(vec2 p) {
 
 /** Declarações do vértice (antes do shader do Lambert). */
 const VERTICE_DECL = `uniform float uQueda;
+uniform float uQuedaT3;
 varying vec3 vFolhaNormal;
 varying vec2 vFolhaXZ;
 varying float vFolhaY;
@@ -106,6 +110,20 @@ const QUEDA_CODIGO = `#ifdef USE_INSTANCING
         // Queda de folha: mesmo hash da cor, para o tufo que some ser sempre o
         // mesmo dentro da estação (nada de folha piscando a cada quadro).
         if (hashFolha(instanceMatrix[3].xz) < uQueda) transformed = vec3(0.0);
+      #endif
+      #include <project_vertex>`;
+
+/**
+ * T3 (copa de ramos e billboards): a copa desfolha AOS POUCOS. Cada cartão
+ * tem o seu sorteio (`aT3.w`; o billboard do miolo sorteia baixo e cai
+ * primeiro), misturado a 25% com o hash da árvore para as copas vizinhas não
+ * desfolharem iguais. `t3Escala` zera também o quad do billboard, que abre
+ * depois (`copa_t3_view`).
+ */
+const QUEDA_T3_CODIGO = `float t3Escala = 1.0;
+      #ifdef USE_INSTANCING
+        float t3Sorteio = mix(aT3.w, hashFolha(instanceMatrix[3].xz), 0.25);
+        if (t3Sorteio < uQuedaT3) { transformed = vec3(0.0); t3Escala = 0.0; }
       #endif
       #include <project_vertex>`;
 
@@ -174,6 +192,7 @@ export function criarFolhagem(cfg: unknown): UniformesFolhagem {
     uCopaB: { value: new THREE.Vector3(p.cor_b[0], p.cor_b[1], p.cor_b[2]) },
     uMistura: { value: p.mistura },
     uQueda: { value: p.queda },
+    uQuedaT3: { value: desfolhaGradual(0.3) },
     uBrilho: { value: p.brilho },
     uNeveCopa: { value: 0 },
     uMolhado: { value: 0 },
@@ -201,7 +220,9 @@ export function atualizarFolhagem(
   dtJogo: number,
   dtReal: number,
   solDir: THREE.Vector3,
-  luz: THREE.Color
+  luz: THREE.Color,
+  /** T3: a fração do ano (contínua) para a desfolha gradual; sem ela, o meio da estação. */
+  fracaoAno?: number
 ): void {
   const cfg = CFGS.get(u) ?? {};
 
@@ -210,6 +231,7 @@ export function atualizarFolhagem(
   u.uCopaB.value.set(p.cor_b[0], p.cor_b[1], p.cor_b[2]);
   u.uMistura.value = p.mistura;
   u.uQueda.value = p.queda;
+  u.uQuedaT3.value = desfolhaGradual(fracaoAno ?? (Math.floor(Number.isFinite(estacao) ? estacao : 0) + 0.5) / 4);
   u.uBrilho.value = p.brilho;
 
   // Sem clima (antes do primeiro `plano`), nada acumula e nada molha; o que já
@@ -235,7 +257,9 @@ export function atualizarFolhagem(
 export function aplicarFolhagem(
   mat: THREE.MeshLambertMaterial,
   u: UniformesFolhagem,
-  rigido: boolean
+  rigido: boolean,
+  /** T3: a copa de ramos — queda por cartão (`aT3.w`) em vez da árvore inteira. */
+  cartoes = false
 ): void {
   const anterior = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
@@ -247,7 +271,7 @@ export function aplicarFolhagem(
     shader.vertexShader = VERTICE_DECL + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', VERTICE_CODIGO);
     if (rigido) {
-      shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', QUEDA_CODIGO);
+      shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', cartoes ? QUEDA_T3_CODIGO : QUEDA_CODIGO);
     }
 
     shader.fragmentShader = FRAGMENTO_DECL + shader.fragmentShader;
@@ -264,5 +288,5 @@ export function aplicarFolhagem(
   // Programa próprio: o material já pode ter a chave do vento (o `leaf-…` de
   // `world.ts`), então a folhagem entra como sufixo em vez de substituir.
   const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
-  mat.customProgramCacheKey = () => `${chaveAnterior}|folhagem-${rigido ? 'r' : 'f'}`;
+  mat.customProgramCacheKey = () => `${chaveAnterior}|folhagem-${rigido ? 'r' : 'f'}${cartoes ? '-t3' : ''}`;
 }

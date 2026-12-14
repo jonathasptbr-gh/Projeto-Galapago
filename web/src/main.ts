@@ -116,6 +116,7 @@ import terrenosJson from './data/terrenos.json';
 import estiloJson from './data/estilo.json';
 import { margemDaGramaNaArea, type MargemDaGrama } from './sim/mapa/grama_chunk';
 import { feixesDoHorario, lerEstilo } from './estilo';
+import { definirFolhagemT3 } from './flora_detalhada';
 import { PERFIS, ROTULO_QUALIDADE, proximaQualidade, qualidadeInicial, type NomeQualidade } from './qualidade';
 
 const FIXED = 1 / 60;
@@ -175,6 +176,8 @@ configurarQualidadeAgua(PERFIS[qualidade].refracaoAgua, PERFIS[qualidade].causti
 // Um programa extra só no boot, em qualquer perfil: voltar para ALTA não compila nada.
 pipeline.aquecer();
 hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
+// T3: a copa de ramos só nas qualidades alta e média (antes da flora nascer).
+definirFolhagemT3(PERFIS[qualidade].folhagemT3);
 
 let world: World | null = null;
 let cenaJanela: CenaJanela | null = null;
@@ -1247,6 +1250,7 @@ function aplicarQualidade(): void {
   if (pipeline.dpr !== p.dpr) pipeline.setDpr(p.dpr);
   modoParticulas = p.particulas;
   particulas?.definirModo(modoParticulas);
+  definirFolhagemT3(p.folhagemT3);
   const sombra = world?.sun.shadow;
   if (sombra && sombra.mapSize.x !== p.sombraMapa) {
     // Sem programa novo: o mapa é refeito no tamanho novo no próximo quadro.
@@ -1653,7 +1657,8 @@ function loop(now: number): void {
       dt * tempo.fator * tempo.velocidade,
       dt,
       world.sunDir,
-      ceu.luzCena
+      ceu.luzCena,
+      fracaoDoAno(et)
     );
     // Item 2: frutos das árvores pelo calendário (`sim/frutos`).
     atualizarFrutos(fracaoDoAno(et));

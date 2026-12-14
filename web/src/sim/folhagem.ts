@@ -205,3 +205,25 @@ export function passoMolhado(
   if (!Number.isFinite(k)) return atual;
   return clamp01(alvo + (atual - alvo) * k);
 }
+
+/**
+ * T3 — desfolha gradual (decisão do operador, 2026-12-14): a fração das
+ * folhas da copa caduca que já caiu, pela fração do ano `f` (primavera
+ * 0–0,25, verão até 0,5, outono até 0,75, inverno até 1). A copa brota no
+ * começo da primavera (de toda caída a cheia até 0,08), fica cheia no verão,
+ * perde as folhas aos poucos no outono (de 0,52 a 0,74, curva suave) e fica
+ * nua no inverno. O shader some com cada cartão quando o sorteio dele (o
+ * billboard do miolo primeiro) fica abaixo deste valor. Perenes não usam.
+ */
+export function desfolhaGradual(f: number): number {
+  if (!Number.isFinite(f)) return 0;
+  const x = f - Math.floor(f);
+  const suave = (a: number, b: number, v: number): number => {
+    const t = clamp((v - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  if (x < 0.25) return 1 - suave(0, 0.08, x);
+  if (x < 0.5) return 0;
+  if (x < 0.75) return suave(0.52, 0.74, x);
+  return 1;
+}

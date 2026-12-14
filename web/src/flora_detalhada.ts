@@ -48,6 +48,7 @@ import { malhasDaBeira } from './sim/beira_malha';
 import { malhasDeCaidos } from './sim/caidos_malha';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
+import { aplicarCopaT3, atributoT3, carregarAtlasT3, criarSombraT3, criarUniformesT3, maiorBillboard, validarFloraT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
 import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './frutos_view';
 import { ancorasDoAsset } from './sim/frutos';
@@ -260,6 +261,38 @@ export function carregarFloraEstilo(): Promise<Record<string, MalhaFloraEstilo> 
   return carregarEstiloLido().then((e) => e?.meshes ?? null);
 }
 
+// --- T3: folhagem E (qualidades alta e média) --------------------------------
+// A baixa fica com as copas do estilo (E3); a troca é ao vivo, como a do estilo:
+// atributos da geometria compartilhada e o material das instâncias de copa.
+
+let folhagemT3Ligada = true;
+const sistemasT3 = new Set<() => void>();
+/** Perfil de qualidade: liga (alta, média) ou desliga (baixa) a copa T3 em todos os sistemas vivos. */
+export function definirFolhagemT3(ligada: boolean): void {
+  if (folhagemT3Ligada === ligada) return;
+  folhagemT3Ligada = ligada;
+  for (const f of sistemasT3) f();
+}
+export function folhagemT3Desejada(): boolean {
+  return folhagemT3Ligada;
+}
+let promessaT3: Promise<Record<string, MalhaT3> | null> | null = null;
+/** Busca `flora_t3.json` uma vez (só quando a qualidade pede). */
+export function carregarFloraT3(): Promise<Record<string, MalhaT3> | null> {
+  if (!promessaT3) {
+    promessaT3 = (async () => {
+      const url = `${import.meta.env.BASE_URL}data/flora_t3.json`;
+      const resposta = await fetch(url);
+      if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
+      return validarFloraT3(await resposta.json());
+    })().catch((erro: unknown) => {
+      console.warn('[flora] flora_t3.json indisponível; ficam as copas do estilo:', erro);
+      return null;
+    });
+  }
+  return promessaT3;
+}
+
 /**
  * F2 (item 3): as moitas e plantas de chão (`F2_*`) e as âncoras de fruto
  * delas, tiradas do estilo. Não há versão antiga delas no `flora.json`:
@@ -344,6 +377,15 @@ export interface MateriaisFlora {
    * as malhas do `flora.json`.
    */
   copaEsferica: { value: number };
+  /** T3: as copas de ramos e billboards (comum, salgueiro, perene) e as sombras delas. */
+  t3: {
+    u: UniformesT3;
+    copa: THREE.MeshLambertMaterial;
+    copaSalgueiro: THREE.MeshLambertMaterial;
+    copaPerene?: THREE.MeshLambertMaterial;
+    sombra: THREE.MeshDepthMaterial;
+    sombraPerene: THREE.MeshDepthMaterial;
+  };
 }
 
 /**
@@ -460,7 +502,29 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarFolhagem(f2.perene, { ...opcoes.folhagem, uQueda: { value: 0 }, uMistura: { value: 0 } }, false);
 
   const sombraArvore = criarSombraCurva();
-  if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaEsferica, sombraArvore };
+  // T3: as mesmas cadeias de patch, com a queda por cartão e o atlas por último.
+  const uT3 = criarUniformesT3();
+  const perene = { ...opcoes.folhagem, uQueda: { value: 0 }, uQuedaT3: { value: 0 }, uMistura: { value: 0 } };
+  const copaT3 = (folhagem: UniformesFolhagem, salgueiro: boolean): THREE.MeshLambertMaterial => {
+    const m = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
+    m.name = 'copa-t3';
+    aplicarFolhagem(m, folhagem, true, true);
+    aplicarCopaEsferica(m, copaEsferica);
+    aplicarOclusao(m, opcoes.oclusao, 'folha');
+    aplicarCurva(m);
+    if (salgueiro) aplicarPendulo(m, opcoes.wind, passagem);
+    aplicarCopaT3(m, uT3);
+    return m;
+  };
+  const t3 = {
+    u: uT3,
+    copa: copaT3(opcoes.folhagem, false),
+    copaSalgueiro: copaT3(opcoes.folhagem, true),
+    ...(previewF1 ? { copaPerene: copaT3(perene, false) } : {}),
+    sombra: criarSombraT3(uT3, opcoes.folhagem.uQuedaT3),
+    sombraPerene: criarSombraT3(uT3, { value: 0 }),
+  };
+  if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaEsferica, sombraArvore, t3 };
   const copaPerene = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
   aplicarFolhagem(copaPerene, {
     ...opcoes.folhagem,
@@ -470,7 +534,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarCopaEsferica(copaPerene, copaEsferica);
   aplicarOclusao(copaPerene, opcoes.oclusao, 'folha');
   aplicarCurva(copaPerene);
-  return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaPerene, copaEsferica, sombraArvore };
+  return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaPerene, copaEsferica, sombraArvore, t3 };
 }
 
 /**
@@ -500,7 +564,12 @@ function criarSombraCurva(): THREE.MeshDepthMaterial {
   return mat;
 }
 
-function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = ''): THREE.MeshLambertMaterial {
+function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = '', t3 = false): THREE.MeshLambertMaterial {
+  if (t3 && tipo === 'copa') {
+    if (nome.startsWith('Folhas_Conifera_') && materiais.t3.copaPerene) return materiais.t3.copaPerene;
+    if (nome.startsWith('Folhas_Salgueiro_')) return materiais.t3.copaSalgueiro;
+    return materiais.t3.copa;
+  }
   if (tipo === 'copa' && nome.startsWith('Folhas_Conifera_') && materiais.copaPerene) return materiais.copaPerene;
   if (tipo === 'copa' && nome.startsWith('Folhas_Salgueiro_')) return materiais.copaSalgueiro;
   if (tipo === 'copa') return materiais.copa;
@@ -565,11 +634,59 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     pendulo?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
     /** L15: os grupos de frondes da samambaia (`flora_vento.atributoFronde`). */
     fronde?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+    /** T3: o lugar no atlas e o billboard (canto, lado, sorteio da queda). */
+    uvT3?: THREE.BufferAttribute;
+    bT3?: THREE.BufferAttribute;
     esfera: THREE.Sphere;
   }
   const antigos = new Map<string, AtributosMalha>();
   const novos = new Map<string, AtributosMalha | null>();
   let malhasEstilo: Record<string, MalhaFloraEstilo> | null = null;
+  // T3: as copas de ramos, prontas só com o JSON e o atlas carregados.
+  let malhasT3: Record<string, MalhaT3> | null = null;
+  let atlasT3 = false;
+  const feitosT3 = new Map<string, AtributosMalha | null>();
+  const t3Ativo = (): boolean => folhagemT3Ligada && atlasT3 && malhasT3 !== null;
+  function t3De(nome: string): AtributosMalha | null {
+    if (!t3Ativo() || !nome.startsWith('Folhas_')) return null;
+    const pronto = feitosT3.get(nome);
+    if (pronto !== undefined) return pronto;
+    const malha = malhasT3![nome];
+    let feito: AtributosMalha | null = null;
+    if (malha) {
+      const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
+      if (malha.p) geo.setAttribute('aPendulo', atributoPendulo(malha.p));
+      feito = { ...atributosDe(geo), uvT3: atributoT3(malha.uv, 2), bT3: atributoT3(malha.b, 4) };
+      // O billboard abre além do centro gravado na posição.
+      feito.esfera.radius += maiorBillboard(malha) * 0.75;
+    }
+    feitosT3.set(nome, feito);
+    return feito;
+  }
+  /** Instâncias de copa vivas, para trocar o material quando a qualidade muda. */
+  const copasVivas = new Set<THREE.InstancedMesh>();
+  function vestirCopa(inst: THREE.InstancedMesh): void {
+    const nome = inst.userData.malha as string;
+    const t3 = t3De(nome) !== null;
+    inst.material = materialDoTipo('copa', materiais, nome, t3);
+    inst.customDepthMaterial = t3
+      ? (nome.startsWith('Folhas_Conifera_') ? materiais.t3.sombraPerene : materiais.t3.sombra)
+      : materiais.sombraArvore;
+  }
+  function aplicarT3(): void {
+    if (folhagemT3Ligada && !malhasT3) {
+      void Promise.all([carregarFloraT3(), carregarAtlasT3(`${import.meta.env.BASE_URL}data/flora_t3_atlas.png`, materiais.t3.u)])
+        .then(([malhas, atlas]) => {
+          if (!malhas || !atlas || malhasT3) return;
+          malhasT3 = malhas;
+          atlasT3 = true;
+          aplicarT3();
+        });
+    }
+    for (const [nome, geo] of geometrias) if (nome.startsWith('Folhas_')) vestir(nome, geo);
+    for (const inst of copasVivas) vestirCopa(inst);
+  }
+  sistemasT3.add(aplicarT3);
 
   function atributosDe(geo: THREE.BufferGeometry): AtributosMalha {
     return {
@@ -600,8 +717,16 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     const antigo = antigos.get(nome);
     if (!antigo) return;
     const novo = novoDe(nome);
-    const alvo = novo || antigo;
+    const t3 = t3De(nome);
+    const alvo = t3 || novo || antigo;
     if (geo.getAttribute('position') === alvo.position) return;
+    if (alvo.uvT3 && alvo.bT3) {
+      geo.setAttribute('aUvT3', alvo.uvT3);
+      geo.setAttribute('aT3', alvo.bT3);
+    } else {
+      geo.deleteAttribute('aUvT3');
+      geo.deleteAttribute('aT3');
+    }
     geo.setAttribute('position', alvo.position);
     geo.setAttribute('color', alvo.color);
     geo.setAttribute('normal', alvo.normal);
@@ -612,6 +737,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     // esfera da geometria e não podem ser cortadas da tela na troca.
     const esfera = antigo.esfera.clone();
     if (novo) esfera.union(novo.esfera);
+    if (t3) esfera.union(t3.esfera);
     geo.boundingSphere = esfera;
     for (const e of envoltas.get(nome) ?? []) vestirEnvolta(geo, e);
   }
@@ -623,7 +749,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
    * buffer novo de vértice: só o vec4 por árvore.
    */
   const envoltas = new Map<string, Set<THREE.BufferGeometry>>();
-  const ATRIBUTOS_ENVOLTA = ['position', 'color', 'normal', 'aPendulo'] as const;
+  const ATRIBUTOS_ENVOLTA = ['position', 'color', 'normal', 'aPendulo', 'aUvT3', 'aT3'] as const;
   function vestirEnvolta(geo: THREE.BufferGeometry, e: THREE.BufferGeometry): void {
     for (const nome of ATRIBUTOS_ENVOLTA) {
       const a = geo.getAttribute(nome);
@@ -664,6 +790,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     malhasEstilo = malhas;
     aplicarEstilo();
   });
+  aplicarT3();
 
   /**
    * O plano já em buffers (do Worker, ou do `floraTipada` aqui) vira um
@@ -695,6 +822,10 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       if (arvore) inst.customDepthMaterial = materiais.sombraArvore;
       inst.name = `flora:${g.malha}`;
       inst.userData = { malha: g.malha, tipo: g.tipo, quantidade: g.quantidade };
+      if (g.tipo === 'copa') {
+        copasVivas.add(inst);
+        vestirCopa(inst);
+      }
       inst.instanceMatrix.setUsage(THREE.StaticDrawUsage);
       (inst.instanceMatrix.array as Float32Array).set(dados.matrizes.subarray(g.inicio * 16, (g.inicio + g.quantidade) * 16));
       inst.instanceColor = new THREE.InstancedBufferAttribute(
@@ -724,6 +855,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       grupo.traverse((o) => {
         const inst = o as THREE.InstancedMesh;
         if (!inst.isInstancedMesh) return;
+        copasVivas.delete(inst);
         inst.dispose();
         if (inst.geometry.userData.envolta) soltarEnvolta(inst.geometry);
       });
@@ -762,6 +894,9 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const descartar = (): void => {
     for (const geo of geometrias.values()) geo.dispose();
     geometrias.clear();
+    sistemasT3.delete(aplicarT3);
+    copasVivas.clear();
+    for (const mat of [materiais.t3.copa, materiais.t3.copaSalgueiro, materiais.t3.copaPerene, materiais.t3.sombra, materiais.t3.sombraPerene]) mat?.dispose();
     for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.samambaia, materiais.taboa, materiais.f2.arbusto, materiais.f2.baixo, materiais.f2.erva, materiais.f2.perene, materiais.copaPerene, materiais.sombraArvore, materialFruto, materialCogumelo]) mat?.dispose();
   };
 

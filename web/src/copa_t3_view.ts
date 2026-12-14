@@ -1,0 +1,180 @@
+import * as THREE from 'three';
+import { GLSL_CURVA } from './sim/curva_arvore';
+
+/**
+ * T3 — folhagem E (decisão do operador, 2026-12-14). A copa de
+ * `flora_t3.json` tem, NA MESMA malha, cartões de ramo (um triângulo com um
+ * ramo de 7–10 folhas desenhado no atlas) e billboards de volume no miolo
+ * (6 vértices no centro do tufo; `aT3.xy` = canto, `aT3.z` = lado). Por isso
+ * nenhuma chamada de desenho a mais: o atributo diz o que é cada vértice.
+ *
+ * - Vértice: depois do `project_vertex` (curva, vento e pêndulo já andaram o
+ *   centro), o billboard abre no espaço de visão, no lado × a escala da
+ *   instância; a queda gradual (`folhagem_view`, `t3Escala`) fecha o quad.
+ * - Fragmento: o atlas dá alfa (recorte, `discard`) e brilho (cinza × 1,6),
+ *   que MULTIPLICA a cor depois da paleta da estação e da neve — o desenho da
+ *   folha não some no outono. O alfa cresce com o mip (`t3Lod`) para a folha
+ *   não afinar de longe. No billboard a normal é a de uma esfera por pixel.
+ * - Sombra: material de profundidade próprio, com a curva, o mesmo recorte,
+ *   a abertura e a queda.
+ */
+
+/** Ganho do brilho gravado no atlas (= `ATLAS.ganho` de `tools/flora/t3.mjs`). */
+const GANHO = '1.6';
+
+export interface UniformesT3 {
+  uAtlasT3: { value: THREE.Texture | null };
+  /** Tom final da copa T3 (calibrado na cena com névoa, tilt-shift e paleta). */
+  uTomT3: { value: number };
+}
+
+export function criarUniformesT3(): UniformesT3 {
+  return { uAtlasT3: { value: null }, uTomT3: { value: 1.2 } };
+}
+
+const VERTICE_DECL = `attribute vec4 aT3;
+attribute vec2 aUvT3;
+varying vec2 vUvT3;
+varying vec3 vBillT3;
+`;
+
+/** Abre o billboard depois do `project_vertex` (o `mvPosition` segue para a névoa e a luz). */
+const ABRE = `#include <project_vertex>
+      vUvT3 = aUvT3;
+      vBillT3 = vec3(aT3.xy, step(0.001, aT3.z));
+      if (aT3.z > 0.0) {
+        #ifdef USE_INSTANCING
+          float t3Inst = length(instanceMatrix[0].xyz);
+        #else
+          float t3Inst = 1.0;
+        #endif
+        mvPosition.xy += aT3.xy * aT3.z * t3Inst * T3_ESCALA;
+        gl_Position = projectionMatrix * mvPosition;
+      }`;
+
+const FRAG_DECL = `uniform sampler2D uAtlasT3;
+uniform float uTomT3;
+varying vec2 vUvT3;
+varying vec3 vBillT3;
+`;
+
+const RECORTE = `vec4 t3Tex = texture2D(uAtlasT3, vUvT3);
+      vec2 t3Px = vUvT3 * vec2(textureSize(uAtlasT3, 0));
+      float t3Lod = 0.5 * log2(max(max(dot(dFdx(t3Px), dFdx(t3Px)), dot(dFdy(t3Px), dFdy(t3Px))), 1.0));
+      if (t3Tex.a * (1.0 + t3Lod * 0.35) < 0.5) discard;`;
+
+/** Patch da copa T3 num material de copa (depois da folhagem: ela já pôs `t3Escala`). */
+export function aplicarCopaT3(mat: THREE.MeshLambertMaterial, u: UniformesT3): void {
+  const anterior = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    anterior?.call(mat, shader, renderer);
+    shader.uniforms.uAtlasT3 = u.uAtlasT3;
+    shader.uniforms.uTomT3 = u.uTomT3;
+    shader.vertexShader = VERTICE_DECL + shader.vertexShader.replace(
+      '#include <project_vertex>',
+      ABRE.replace('T3_ESCALA', shader.vertexShader.includes('t3Escala') ? 't3Escala' : '1.0'),
+    );
+    shader.fragmentShader = FRAG_DECL + shader.fragmentShader
+      .replace('#include <alphamap_fragment>', `${RECORTE}
+      diffuseColor.rgb *= t3Tex.r * ${GANHO} * uTomT3;
+      #include <alphamap_fragment>`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if (vBillT3.z > 0.5) {
+        vec2 t3C = vBillT3.xy * 2.0;
+        normal = normalize(mix(normal, vec3(t3C, sqrt(max(0.0, 1.0 - dot(t3C, t3C)))), 0.55));
+      }`);
+  };
+  const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
+  mat.customProgramCacheKey = () => `${chaveAnterior}|copa-t3`;
+}
+
+/**
+ * Sombra da copa T3: curva da beira (como `sombraArvore`), queda gradual,
+ * abertura do billboard (voltado para o sol) e o recorte do atlas.
+ */
+export function criarSombraT3(u: UniformesT3, quedaT3: { value: number }): THREE.MeshDepthMaterial {
+  const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  mat.name = 'sombra-copa-t3';
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uAtlasT3 = u.uAtlasT3;
+    shader.uniforms.uQuedaT3 = quedaT3;
+    shader.vertexShader = GLSL_CURVA + VERTICE_DECL + 'uniform float uQuedaT3;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      transformed = curvarPonto(transformed, aCurva);
+      float t3Escala = 1.0;
+      #ifdef USE_INSTANCING
+        float t3H = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
+        if (mix(aT3.w, t3H, 0.25) < uQuedaT3) { transformed = vec3(0.0); t3Escala = 0.0; }
+      #endif`)
+      .replace('#include <project_vertex>', ABRE.replace('T3_ESCALA', 't3Escala'));
+    shader.fragmentShader = 'uniform sampler2D uAtlasT3;\nvarying vec2 vUvT3;\nvarying vec3 vBillT3;\n' + shader.fragmentShader
+      .replace('void main() {', `void main() {
+      ${RECORTE}`);
+  };
+  mat.customProgramCacheKey = () => 'sombra-copa-t3';
+  return mat;
+}
+
+/** O atlas (dados, não cor: sem conversão de espaço de cor; v para baixo). */
+export function carregarAtlasT3(url: string, u: UniformesT3): Promise<THREE.Texture | null> {
+  return new THREE.TextureLoader().loadAsync(url).then((tex) => {
+    tex.flipY = false;
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = 1;
+    tex.needsUpdate = true;
+    u.uAtlasT3.value = tex;
+    return tex;
+  }).catch((erro: unknown) => {
+    console.warn('[flora] atlas da folhagem T3 indisponível; ficam as copas do estilo:', erro);
+    return null;
+  });
+}
+
+/** Atributo por vértice com a MESMA troca de winding do `makeGeometry` (vértices 1 ↔ 2 de cada triângulo). */
+export function atributoT3(dados: ArrayLike<number>, tamanho: number): THREE.BufferAttribute {
+  const a = Float32Array.from(dados);
+  const tri = tamanho * 3;
+  for (let t = 0; t + tri - 1 < a.length; t += tri) {
+    for (let k = 0; k < tamanho; k++) {
+      const x = a[t + tamanho + k];
+      a[t + tamanho + k] = a[t + 2 * tamanho + k];
+      a[t + 2 * tamanho + k] = x;
+    }
+  }
+  return new THREE.BufferAttribute(a, tamanho);
+}
+
+/** Uma copa de `flora_t3.json`: a malha do estilo mais `uv` (atlas) e `b` (billboard e sorteio). */
+export interface MalhaT3 {
+  v: number[];
+  c: string[];
+  n: number[];
+  uv: number[];
+  b: number[];
+  p?: number[];
+  tri: number;
+}
+
+/** Confere o asset T3: só copas `Folhas_*`, atributos do tamanho certo. */
+export function validarFloraT3(json: unknown): Record<string, MalhaT3> {
+  const meshes = (json as { meshes?: Record<string, MalhaT3> } | null)?.meshes;
+  if (!meshes || typeof meshes !== 'object') throw new Error('flora_t3.json sem meshes');
+  for (const [nome, m] of Object.entries(meshes)) {
+    const nv = m?.c?.length ?? -1;
+    if (!nome.startsWith('Folhas_') || nv <= 0 || nv % 3 !== 0 || m.v?.length !== nv * 3 || m.n?.length !== nv * 3
+      || m.uv?.length !== nv * 2 || m.b?.length !== nv * 4 || (m.p && m.p.length !== nv * 3)) {
+      throw new Error(`flora_t3.json: ${nome} com atributos inválidos`);
+    }
+  }
+  return meshes;
+}
+
+/** Maior lado de billboard da malha (a esfera de corte cresce disso). */
+export function maiorBillboard(m: MalhaT3): number {
+  let max = 0;
+  for (let i = 2; i < m.b.length; i += 4) max = Math.max(max, m.b[i]);
+  return max;
+}
