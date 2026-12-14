@@ -1,0 +1,132 @@
+/**
+ * VENTO POR PORTE E PASSAGEM NAS MALHAS DA FLORA (L13, B24, 2026-12-14).
+ *
+ * A taboa, a samambaia e as plantas do sub-bosque são malhas da flora
+ * detalhada (`flora_detalhada.ts`), não cartões da grama. Antes dividiam um
+ * material de folha com um vaivém fixo (`world.makeLeafMaterial`, ramo não
+ * rígido). Agora cada uma tem o SEU material (um programa por forma; nenhuma
+ * chamada de desenho a mais: cada malha já era um `InstancedMesh`), com as
+ * mesmas contas do V1 da grama:
+ *
+ * - **vento por porte** (`sim/vento_porte`, `PORTES.taboa/samambaia/sub_bosque`):
+ *   brisa, cristas da rajada que correm no rumo do vento e tremor, a ponta
+ *   andando `flexivel` × a altura da planta no mundo, até o `teto`;
+ * - **passagem** (`sim/passagem`): cada vértice consulta as amostras da
+ *   passada do animal NO PRÓPRIO PONTO (dobra por contato), abre para fora e
+ *   volta em ~1 s, sem trilho.
+ *
+ * O peso de cada vértice é a fração da altura OU do raio da malha (o maior):
+ * a taboa dobra pela altura; a fronde da samambaia, que se abre deitada, pela
+ * distância ao centro; o pé fica preso no chão.
+ *
+ * As árvores NÃO usam isto: a copa e o tronco têm os materiais próprios
+ * (`copa`, `copaPerene`, `cascaArvore`) e os frutos seguem a conta rígida da
+ * copa (`frutos_view`).
+ */
+import * as THREE from 'three';
+import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS } from './sim/passagem';
+import { GLSL_VENTO_PORTE, PORTES, type Porte } from './sim/vento_porte';
+import type { WindUniforms } from './world';
+
+/** Os uniformes da passada: os MESMOS objetos da grama (o `main` os enche). */
+export interface UniformesPassagem {
+  uPassagem: { value: Float32Array };
+  uPassagemCaixa: { value: Float32Array };
+}
+
+/** Uniformes vazios (raio < 0: nada empurra) para quem não tem a grama. */
+export function criarUniformesPassagem(): UniformesPassagem {
+  return {
+    uPassagem: { value: new Float32Array(PASSAGEM_AMOSTRAS * 4) },
+    uPassagemCaixa: { value: new Float32Array([0, 0, -1]) },
+  };
+}
+
+/** Uma forma de planta: o porte, quanto a ponta abre na passagem e a medida da malha. */
+export interface FormaPlanta {
+  porte: Porte;
+  /** Quanto a ponta abre (u de mundo) quando o animal passa. */
+  abre: number;
+  /** Altura e raio da malha (escala 1, u): o peso do vértice é a fração deles. */
+  altura: number;
+  raio: number;
+}
+
+/**
+ * As três formas (medidas nas malhas: `Beira_Taboa_*` 1,65 × 0,68 u;
+ * `Samambaias_*` do estilo 0,63–0,73 × 1,23–1,27 u; `Sub_bosque_*`
+ * 1,0–1,08 × 0,68 u). A abertura segue a da beira do V1: a taboa como o
+ * junco (0,32), a samambaia como a ciperácea, a planta do sub-bosque pouco
+ * acima do arbusto (0,14).
+ */
+export const FORMAS_FLORA = {
+  taboa: { porte: PORTES.taboa, abre: 0.3, altura: 1.65, raio: 0.68 },
+  samambaia: { porte: PORTES.samambaia, abre: 0.26, altura: 0.7, raio: 1.25 },
+  sub_bosque: { porte: PORTES.sub_bosque, abre: 0.16, altura: 1.05, raio: 0.68 },
+} as const satisfies Record<string, FormaPlanta>;
+
+export type NomeForma = keyof typeof FORMAS_FLORA;
+
+const f3 = (n: number): string => n.toFixed(3);
+
+/** O peso (0..1) de um vértice local (x, y, z) da malha: a mesma conta do shader. */
+export function pesoDoVertice(forma: FormaPlanta, x: number, y: number, z: number): number {
+  const frac = Math.min(1, Math.max(0, Math.max(y / forma.altura, Math.hypot(x, z) / forma.raio)));
+  return Math.pow(frac, 1.5);
+}
+
+/** O trecho do vertex shader (depois do `begin_vertex`) de uma forma. */
+export function glslPlanta(forma: FormaPlanta): string {
+  const { porte } = forma;
+  return `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 plantaBase = instanceMatrix[3].xyz;
+        mat3 plantaRot = mat3(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
+        vec3 plantaBaseMundo = (modelMatrix * vec4(plantaBase, 1.0)).xyz;
+        // Altura da planta no mundo (u) e o peso do vértice: o pé preso, a
+        // ponta (no alto ou na beira da fronde) livre.
+        float plantaAltura = max(${f3(forma.altura)} * length(plantaRot[1]), 0.05);
+        float plantaFrac = clamp(max(position.y / ${f3(forma.altura)}, length(position.xz) / ${f3(forma.raio)}), 0.0, 1.0);
+        float plantaPeso = pow(plantaFrac, 1.5);
+        float plantaAo = dot(plantaBaseMundo.xz, uVentoDir);
+        float plantaFase = plantaBase.x * 0.5 + plantaBase.z * 0.37;
+        float plantaVento = clamp(${f3(porte.flexivel)} * plantaAltura * ventoPorte(plantaAo, plantaFase, ${f3(porte.ritmo)} / sqrt(plantaAltura)), -${f3(porte.teto)}, ${f3(porte.teto)});
+        vec2 plantaEmpurra = uVentoDir * plantaVento;
+        // A passagem: cada vértice no próprio ponto (dobra por contato).
+        vec3 plantaRepouso = (modelMatrix * vec4(plantaBase + plantaRot * transformed, 1.0)).xyz;
+        plantaEmpurra += passagemEm(plantaRepouso.xz) * ${f3(forma.abre)};
+        // De volta ao local: a instância só gira em Y e escala (colunas
+        // ortogonais), então basta projetar nas colunas — sem inverse().
+        vec3 plantaM = vec3(plantaEmpurra.x, 0.0, plantaEmpurra.y) * plantaPeso;
+        transformed.x += dot(plantaRot[0], plantaM) / max(dot(plantaRot[0], plantaRot[0]), 1e-6);
+        transformed.z += dot(plantaRot[2], plantaM) / max(dot(plantaRot[2], plantaRot[2]), 1e-6);
+      #endif`;
+}
+
+/**
+ * Material de uma forma: Lambert de dupla face com cor por vértice (como o
+ * de antes), vento por porte e passagem. A folhagem da estação entra depois
+ * (`aplicarFolhagem(…, false)`), como no sub-bosque antigo.
+ */
+export function makePlantaMaterial(
+  wind: WindUniforms,
+  passagem: UniformesPassagem,
+  nome: NomeForma
+): THREE.MeshLambertMaterial {
+  const forma: FormaPlanta = FORMAS_FLORA[nome];
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  mat.name = `planta-${nome}`;
+  mat.shadowSide = THREE.DoubleSide;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uVentoTime = wind.time;
+    shader.uniforms.uVentoDir = wind.dir;
+    shader.uniforms.uVentoForca = wind.force;
+    shader.uniforms.uPassagem = passagem.uPassagem;
+    shader.uniforms.uPassagemCaixa = passagem.uPassagemCaixa;
+    shader.vertexShader =
+      `uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\n${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}` +
+      shader.vertexShader.replace('#include <begin_vertex>', glslPlanta(forma));
+  };
+  mat.customProgramCacheKey = () => `planta-${nome}`;
+  return mat;
+}

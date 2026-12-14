@@ -372,7 +372,9 @@ describe('flora detalhada — cena three sem WebGL', () => {
         tipos.add(tipo);
         // Rochas e troncos caídos também compartilham a CASCA (incluindo o cone).
         const esperado = tipo === 'copa' ? sistema.materiais.copa
-          : tipo === 'samambaia' || tipo === 'sub_bosque' ? sistema.materiais.subBosque
+          : tipo === 'samambaia' ? sistema.materiais.samambaia
+          : tipo === 'sub_bosque' ? sistema.materiais.subBosque
+          : tipo === 'beira' ? sistema.materiais.taboa
           : tipo === 'tronco' ? sistema.materiais.cascaArvore
           : sistema.materiais.casca;
         expect(inst.material, inst.name).toBe(esperado);
@@ -418,9 +420,10 @@ describe('flora detalhada — cena three sem WebGL', () => {
       for (const [nome, uniforme] of Object.entries(chao)) expect(casca.uniforms[nome]).toBe(uniforme);
       expect(casca.fragmentShader).toContain('float neveCobre =');
       for (const shader of [copa, sub]) {
-        expect(shader.uniforms.uWindTime).toBe(wind.time);
-        expect(shader.uniforms.uWindDir).toBe(wind.dir);
-        expect(shader.uniforms.uWindForce).toBe(wind.force);
+        const [t, d, f] = shader === copa ? ['uWindTime', 'uWindDir', 'uWindForce'] : ['uVentoTime', 'uVentoDir', 'uVentoForca'];
+        expect(shader.uniforms[t]).toBe(wind.time);
+        expect(shader.uniforms[d]).toBe(wind.dir);
+        expect(shader.uniforms[f]).toBe(wind.force);
         for (const [nome, uniforme] of Object.entries(folhagem)) expect(shader.uniforms[nome]).toBe(uniforme);
         expect(shader.fragmentShader).toContain('float folhaNeve =');
       }
@@ -447,7 +450,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
       const sombra = { uniforms: {}, vertexShader: THREE.ShaderLib.depth.vertexShader, fragmentShader: THREE.ShaderLib.depth.fragmentShader };
       sistema.materiais.sombraArvore.onBeforeCompile(sombra as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
       expect(sombra.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');
-      expect(sistema.materiais.subBosque.customProgramCacheKey()).toBe('leaf-0.22-2.2-f|folhagem-f');
+      expect(sistema.materiais.subBosque.customProgramCacheKey()).toBe('planta-sub_bosque|folhagem-f');
     } finally {
       cena.descartar();
       sistema.descartar();

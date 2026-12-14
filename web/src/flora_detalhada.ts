@@ -34,6 +34,7 @@
 import * as THREE from 'three';
 import type { MeshData } from './types';
 import { makeBarkMaterial, makeGeometry, makeLeafMaterial, type WindUniforms } from './world';
+import { criarUniformesPassagem, makePlantaMaterial, type UniformesPassagem } from './flora_vento';
 import { aplicarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { aplicarNeveNoObjeto } from './neve_objetos';
 import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
@@ -253,7 +254,11 @@ export interface MateriaisFlora {
   /** L5: a profundidade (sombra) do tronco e da copa, com a mesma curva. */
   sombraArvore: THREE.MeshDepthMaterial;
   copa: THREE.MeshLambertMaterial;
+  /** L13: a planta do sub-bosque (vento por porte e passagem, `flora_vento`). */
   subBosque: THREE.MeshLambertMaterial;
+  /** L13: a samambaia e a taboa, cada uma com o seu porte e a sua medida. */
+  samambaia: THREE.MeshLambertMaterial;
+  taboa: THREE.MeshLambertMaterial;
   /** Folhagem perene da F1: neve/chuva/vento preservados, sem queda sazonal. */
   copaPerene?: THREE.MeshLambertMaterial;
   /**
@@ -305,6 +310,11 @@ export interface OpcoesSistemaFlora {
   folhagem: UniformesFolhagem;
   oclusao: UniformesOclusao;
   chao: ChaoUniforms;
+  /**
+   * L13: a passada do animal (os MESMOS uniformes da grama, que o `main`
+   * enche a cada quadro). Sem ela, nada abre.
+   */
+  passagem?: UniformesPassagem;
 }
 
 export interface SistemaFlora {
@@ -345,11 +355,16 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarOclusao(copa, opcoes.oclusao, 'folha');
   aplicarCurva(copa);
 
-  const subBosque = makeLeafMaterial(opcoes.wind, 0.22, 2.2, false);
-  aplicarFolhagem(subBosque, opcoes.folhagem, false);
+  // L13 (B24): samambaia, planta do sub-bosque e taboa, cada uma com o seu
+  // material (vento por porte e passagem); as árvores não passam por aqui.
+  const passagem = opcoes.passagem ?? criarUniformesPassagem();
+  const subBosque = makePlantaMaterial(opcoes.wind, passagem, 'sub_bosque');
+  const samambaia = makePlantaMaterial(opcoes.wind, passagem, 'samambaia');
+  const taboa = makePlantaMaterial(opcoes.wind, passagem, 'taboa');
+  for (const mat of [subBosque, samambaia, taboa]) aplicarFolhagem(mat, opcoes.folhagem, false);
 
   const sombraArvore = criarSombraCurva();
-  if (!previewF1) return { casca, cascaArvore, copa, subBosque, copaEsferica, sombraArvore };
+  if (!previewF1) return { casca, cascaArvore, copa, subBosque, samambaia, taboa, copaEsferica, sombraArvore };
   const copaPerene = makeLeafMaterial(opcoes.wind, 0.3, 9, true);
   aplicarFolhagem(copaPerene, {
     ...opcoes.folhagem,
@@ -359,7 +374,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarCopaEsferica(copaPerene, copaEsferica);
   aplicarOclusao(copaPerene, opcoes.oclusao, 'folha');
   aplicarCurva(copaPerene);
-  return { casca, cascaArvore, copa, subBosque, copaPerene, copaEsferica, sombraArvore };
+  return { casca, cascaArvore, copa, subBosque, samambaia, taboa, copaPerene, copaEsferica, sombraArvore };
 }
 
 /**
@@ -393,7 +408,9 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = ''): 
   if (tipo === 'copa' && (nome.startsWith('Folhas_Butia_') || nome.startsWith('Folhas_Conifera_')) && materiais.copaPerene) return materiais.copaPerene;
   if (tipo === 'copa') return materiais.copa;
   if (tipo === 'tronco') return materiais.cascaArvore;
-  if (tipo === 'samambaia' || tipo === 'sub_bosque' || tipo === 'beira') return materiais.subBosque;
+  if (tipo === 'samambaia') return materiais.samambaia;
+  if (tipo === 'sub_bosque') return materiais.subBosque;
+  if (tipo === 'beira') return materiais.taboa;
   return materiais.casca;
 }
 
@@ -628,7 +645,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const descartar = (): void => {
     for (const geo of geometrias.values()) geo.dispose();
     geometrias.clear();
-    for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.copaPerene, materiais.sombraArvore, materialFruto]) mat?.dispose();
+    for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.samambaia, materiais.taboa, materiais.copaPerene, materiais.sombraArvore, materialFruto]) mat?.dispose();
   };
 
   return { materiais, montar, montarPreparada, descartarCena, descartar };

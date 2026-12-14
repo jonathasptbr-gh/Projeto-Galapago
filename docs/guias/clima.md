@@ -56,7 +56,10 @@ de teste ligada nas opções**. Materiais visuais balançam a copa; o campo da
 simulação é quem determina a força para regras ecológicas. A grama e as
 plantas da beira (junco, ciperácea, capim alto, arbustos) balançam por porte
 — brisa, cristas de rajada que correm pelo campo e tremor — e abrem quando o
-animal passa ([V1](agua.md#vento-e-passagem-na-vegetação-alta-v1-lote-l8-b16)).
+animal passa ([V1](agua.md#vento-e-passagem-na-vegetação-alta-v1-lote-l8-b16));
+a taboa, a samambaia e as plantas do sub-bosque também
+([L13](flora.md#vento-e-passagem-na-taboa-samambaia-e-sub-bosque-l13-b24)).
+As copas e os troncos seguem o vento rígido de antes.
 
 [`fogo.ts`](../../web/src/sim/fogo.ts) propaga por combustível, umidade e
 vento, apaga em água/chuva, varia com as estações; os parâmetros vivem em

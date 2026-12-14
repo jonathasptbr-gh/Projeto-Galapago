@@ -129,6 +129,45 @@ viva. Tudo por regra, provado em várias sementes e janelas
   compartilhada). `curvarPonto` é a mesma conta em TypeScript, para pôr
   âncoras (frutos) na árvore curvada.
 
+## Vento e passagem na taboa, samambaia e sub-bosque (L13, B24)
+
+Pedido do operador (2026-12-14): as malhas baixas da flora balançam e abrem
+na passagem do animal como os cartões da beira do
+[V1](agua.md#vento-e-passagem-na-vegetação-alta-v1-lote-l8-b16). Em
+[flora_vento](../../web/src/flora_vento.ts), com as mesmas contas puras
+([vento_porte](../../web/src/sim/vento_porte.ts),
+[passagem](../../web/src/sim/passagem.ts)).
+
+- **Um material por forma** (`makePlantaMaterial`): taboa (`beira`),
+  samambaia e planta do sub-bosque deixam o material de folha comum
+  (`makeLeafMaterial`, vaivém fixo) e ganham cada uma o seu. Não há chamada
+  de desenho a mais, porque cada malha já era um `InstancedMesh`: são só três
+  programas no lugar de um. Copa, tronco, rocha e caído não mudam (copa
+  rígida, casca), e os frutos continuam balançando com a copa.
+- **Vento por porte** (`PORTES.taboa` 0,17 / teto 0,34; `samambaia` 0,2 /
+  0,16; `sub_bosque` 0,09 / 0,12): brisa, cristas da rajada e tremor, a ponta
+  anda `flexivel` × a altura da planta no mundo (a altura da malha × a escala
+  da instância).
+- **Passagem**: cada vértice consulta as amostras da passada no próprio ponto
+  (dobra por contato), abre para fora e volta em ~1 s, sem trilho. Abertura
+  (`FORMAS_FLORA`): taboa 0,3 u, samambaia 0,26 u, sub-bosque 0,16 u. Os
+  uniformes são os mesmos da grama (`mundo_chunks` passa os da grama; o
+  `main` os enche a cada quadro).
+- **Peso do vértice** (`pesoDoVertice`): (o maior entre a fração da altura
+  e a fração do raio da malha)^1,5. Assim a taboa dobra pela altura, a fronde
+  deitada da samambaia pela distância ao centro, e o pé fica preso. As
+  medidas (taboa 1,65 × 0,68 u; samambaia 0,7 × 1,25; sub-bosque
+  1,05 × 0,68) são conferidas contra as malhas no teste.
+- A volta ao espaço local projeta nas colunas da matriz (a instância só gira
+  em Y e escala), sem `inverse()` por vértice.
+
+Custo (render por software, build local, semente 42, junto da lagoa em
+153,206 com uma passada viva, mediana de 20 quadros, A/B alternado): antes
+2 283 e 2 116 ms, depois 2 244 e 2 245 ms (dentro do ruído); 714 282
+triângulos e 326 draw calls nos dois. Teste:
+[`flora_vento_l13.test.ts`](../../web/tests/flora_vento_l13.test.ts). Não
+verificado: o balanço em movimento e o FPS no aparelho.
+
 ## Frutos nas árvores (item 2, F1)
 
 As seis F1 dão fruto nas âncoras da malha (`meta.ancoras` do

@@ -46,6 +46,13 @@ export const PORTES = {
   junco: { flexivel: 0.2, teto: 0.34, ritmo: 1.2 },
   ciperacea: { flexivel: 0.26, teto: 0.32, ritmo: 1.35 },
   arbusto: { flexivel: 0.07, teto: 0.1, ritmo: 0.9 },
+  // L13 (B24): as malhas da flora com o material do sub-bosque
+  // (`flora_vento.ts`). A taboa é firme como o junco (haste grossa, mais
+  // alta); a fronde da samambaia é solta mas curta (teto baixo); a planta
+  // do sub-bosque fica entre o arbusto e a ciperácea.
+  taboa: { flexivel: 0.17, teto: 0.34, ritmo: 1.1 },
+  samambaia: { flexivel: 0.2, teto: 0.16, ritmo: 1.7 },
+  sub_bosque: { flexivel: 0.09, teto: 0.12, ritmo: 1.0 },
 } as const satisfies Record<string, Porte>;
 
 export type NomePorte = keyof typeof PORTES;

@@ -2341,9 +2341,9 @@ números).
   **tremor** rápido das folhas. Planta alta anda mais em distância e mais
   devagar (ritmo ÷ √altura). Capim `flexivel` 0,35 (o `vento` do
   `superficie.json`; o cartão 0,75 disso), ciperácea 0,26, junco 0,2,
-  arbusto 0,07 (a copa deitada anda com o topo dos painéis). A taboa
-  continua com o vento do material do sub-bosque (`world.ts`, malha da
-  flora) e não abre na passagem.
+  arbusto 0,07 (a copa deitada anda com o topo dos painéis). A taboa,
+  malha da flora, ganhou o mesmo vento e a mesma passagem no L13
+  ([guia da flora](flora.md#vento-e-passagem-na-taboa-samambaia-e-sub-bosque-l13-b24)).
 - **Passagem** (`Passagem`, uniforme `uPassagem` de `PASSAGEM_AMOSTRAS` 24
   amostras): a posição de agora do animal e as últimas por onde ele passou
   (uma a cada `PASSAGEM_PASSO` 0,3 u), cada uma com a idade. Cada **vértice**
