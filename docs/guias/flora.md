@@ -584,14 +584,17 @@ Decisão do operador (2026-12-14), opção E do
   queda — sombra rendada.
 - **Desfolha gradual** (`desfolhaGradual` em
   [`sim/folhagem`](../../web/src/sim/folhagem.ts), pela fração do ano): a
-  copa fica nua no inverno e brota no fim dele (de 0,92 a 1 do ano), fica
-  cheia na primavera e no verão e perde os cartões aos poucos no outono (de
-  0,52 a 0,74; o billboard do miolo sorteia baixo e cai primeiro, então os
-  galhos aparecem). Até o B31 a brotação era no começo da primavera, e o
-  jogo novo (dia 0 da primavera, 9 h) nascia com as árvores nuas por ~1 h
-  real; o [teste do B31](../../web/tests/b31_copa_com_folhas.test.ts) exige
-  copa cheia na primavera e no verão e quase cheia na primeira semana do
-  outono, em toda qualidade.
+  copa brota no começo da primavera (de toda caída a cheia entre 0 e 0,08
+  do ano, ~9 dias), fica cheia no verão, perde os cartões aos poucos no
+  outono (de 0,52 a 0,74; o billboard do miolo sorteia baixo e cai primeiro,
+  então os galhos aparecem) e fica nua no inverno. O jogo novo começa
+  **depois da brotação**, no dia 9 da primavera às 9 h (o primeiro dia com a
+  copa cheia; `inicio` do [`calendario.json`](../../dados/calendario.json),
+  operador, 2026-12-14) — antes começava no dia 0 e as árvores nasciam nuas
+  (B31). O [teste do B31](../../web/tests/b31_copa_com_folhas.test.ts) exige
+  copa cheia no jogo novo e do dia 9 ao fim do verão, quase cheia na
+  primeira semana do outono, em toda qualidade, e a brotação no começo da
+  primavera.
 - **Queda segura** (B31): se `flora_t3.json` ou o atlas não carregam, ou o
   shader da copa T3 (ou da sombra dela) não compila no aparelho
   (`instalarQuedaSeguraT3`, pelo `renderer.debug.onShaderError`), a T3 fica

@@ -20,14 +20,16 @@ import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { criarOclusao } from '../src/oclusao_view';
 import { PERFIS, type NomeQualidade } from '../src/qualidade';
 import { fracaoDoAno } from '../src/sim/frutos';
-import { Tempo } from '../src/sim/tempo';
+import { Tempo, segundosDoJogoNovo } from '../src/sim/tempo';
 
 /**
  * B31 (operador, 2026-12-14): "as folhas das árvores não estão aparecendo".
- * O jogo novo começa no dia 0 da primavera, e a desfolha T3 achava que a copa
- * ainda não tinha brotado. Estes testes garantem copa com folhas em toda
- * estação de folha e em toda qualidade, e a queda segura para a copa do
- * estilo quando a T3 não carrega ou não compila.
+ * O jogo novo começava no dia 0 da primavera, ainda na brotação. Decisão do
+ * operador (2026-12-14): a brotação fica no começo da primavera (0–0,08 do
+ * ano) e o jogo novo começa depois dela (dia 9, 9 h). Estes testes garantem
+ * copa cheia no jogo novo e depois da brotação em toda qualidade, a brotação
+ * no começo da primavera, e a queda segura para a copa do estilo quando a T3
+ * não carrega ou não compila.
  */
 
 const QUALIDADES = Object.keys(PERFIS) as NomeQualidade[];
@@ -42,19 +44,44 @@ function caidas(q: NomeQualidade, tempo: Tempo): number {
 }
 
 describe('B31 — copa com folhas em cada estação de folha e qualidade', () => {
-  it.each(QUALIDADES)('jogo novo (dia 0 da primavera, 9 h) — %s', (q) => {
-    const tempo = new Tempo(calendarioJson as never, { segundos: 9 * 3600 });
-    expect(tempo.estado().estacao).toBe(0);
-    expect(caidas(q, tempo)).toBeLessThan(0.1);
+  it.each(QUALIDADES)('jogo novo (dia 9 da primavera, 9 h): copa cheia — %s', (q) => {
+    const tempo = new Tempo(calendarioJson as never, { segundos: segundosDoJogoNovo(calendarioJson as never) });
+    const e = tempo.estado();
+    expect(e.estacao).toBe(0);
+    expect(e.diaDaEstacao).toBe(9);
+    expect(e.hora).toBeCloseTo(9, 6);
+    // Alta e média: nenhum cartão da T3 caído; baixa: a paleta da primavera (queda 0,04).
+    if (PERFIS[q].folhagemT3) expect(caidas(q, tempo)).toBe(0);
+    else expect(caidas(q, tempo)).toBeLessThan(0.1);
   });
 
-  it.each(QUALIDADES)('primavera, verão e começo do outono, hora a hora — %s', (q) => {
+  it('o dia 9 é o primeiro da primavera com a copa T3 cheia o dia inteiro', () => {
+    const tempo = new Tempo(calendarioJson as never);
+    tempo.pularPara({ estacao: 0, diaDaEstacao: 9, hora: 0 });
+    expect(caidas('alta', tempo)).toBe(0);
+    tempo.pularPara({ estacao: 0, diaDaEstacao: 8, hora: 9 });
+    expect(caidas('alta', tempo)).toBeGreaterThan(0);
+  });
+
+  it('a brotação é no começo da primavera: nua no dia 0, meio caminho no dia ~4', () => {
+    const tempo = new Tempo(calendarioJson as never);
+    tempo.pularPara({ estacao: 0, diaDaEstacao: 0, hora: 0 });
+    expect(caidas('alta', tempo)).toBeGreaterThan(0.95);
+    tempo.pularPara({ estacao: 0, diaDaEstacao: 4, hora: 12 });
+    expect(caidas('alta', tempo)).toBeGreaterThan(0.3);
+    expect(caidas('alta', tempo)).toBeLessThan(0.7);
+    // E o fim do inverno segue nu (a brotação não está mais lá).
+    tempo.pularPara({ estacao: 3, diaDaEstacao: 27, hora: 12 });
+    expect(caidas('alta', tempo)).toBe(1);
+  });
+
+  it.each(QUALIDADES)('primavera depois da brotação, verão e começo do outono, hora a hora — %s', (q) => {
     const tempo = new Tempo(calendarioJson as never, { segundos: 0 });
     const diasMes = tempo.diasPorAno / 4;
     let pior = 0;
-    // Primavera e verão inteiros: copa cheia (o outono de baixa ainda tira
-    // árvores inteiras, mas não antes dele).
-    for (let h = 0; h < 2 * diasMes * 24; h++) {
+    // Da brotação feita (dia 9) até o fim do verão: copa cheia (o outono de
+    // baixa ainda tira árvores inteiras, mas não antes dele).
+    for (let h = 9 * 24; h < 2 * diasMes * 24; h++) {
       tempo.pularPara({ estacao: 0, diaDaEstacao: 0, hora: h });
       pior = Math.max(pior, caidas(q, tempo));
     }

@@ -36,7 +36,7 @@ import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { distanciaMinimaCameraAuto, pitchSemOclusao } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
-import { Tempo, formatarHora } from './sim/tempo';
+import { Tempo, formatarHora, segundosDoJogoNovo } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Passagem } from './sim/passagem';
 import { BRISAS_MAX, RAJADAS_MAX } from './sim/vento_porte';
@@ -2016,7 +2016,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
       superficie ? superficie.ganhoEnergia(origemMundo.x + x / PX, origemMundo.y + y / PX) : 0,
   };
 
-  tempo = new Tempo(calendarioJson as never, { segundos: 9 * 3600 });
+  // Jogo novo depois da brotação (dia 9 da primavera, 9 h): copa já cheia.
+  tempo = new Tempo(calendarioJson as never, { segundos: segundosDoJogoNovo(calendarioJson as never) });
   tempo.definirVelocidade(velocidade);
   clima = new Clima(climaJson as never);
   opcoesClima = opcoesDeForcar(climaJson as never);

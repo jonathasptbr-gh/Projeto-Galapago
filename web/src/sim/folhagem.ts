@@ -210,17 +210,19 @@ export function passoMolhado(
 /**
  * T3 — desfolha gradual (decisão do operador, 2026-12-14): a fração das
  * folhas da copa caduca que já caiu, pela fração do ano `f` (primavera
- * 0–0,25, verão até 0,5, outono até 0,75, inverno até 1). A copa fica nua no
- * inverno, brota no FIM do inverno (de toda caída a cheia entre 0,92 e 1),
- * está cheia na primavera e no verão e perde as folhas aos poucos no outono
- * (de 0,52 a 0,74, curva suave). O shader some com cada cartão quando o
+ * 0–0,25, verão até 0,5, outono até 0,75, inverno até 1). A copa brota no
+ * começo da primavera (de toda caída a cheia até 0,08), fica cheia no verão,
+ * perde as folhas aos poucos no outono (de 0,52 a 0,74, curva suave) e fica
+ * nua no inverno. O shader some com cada cartão quando o
  * sorteio dele (o billboard do miolo primeiro) fica abaixo deste valor.
  * Perenes não usam.
  *
  * B31 (2026-12-14): a brotação era no começo da primavera (0–0,08), e o jogo
  * novo começa no dia 0 da primavera às 9 h (f ≈ 0,003): as árvores nasciam
- * nuas (0,995) e ficavam assim ~1 h de tempo real. A primavera agora já
- * começa com a copa cheia.
+ * nuas (0,995) e ficavam assim ~1 h de tempo real. Decisão do operador
+ * (2026-12-14): a brotação volta ao começo da primavera e o jogo novo começa
+ * DEPOIS dela, no dia 9 (o primeiro com a copa cheia; `inicio` do
+ * `calendario.json`).
  */
 export function desfolhaGradual(f: number): number {
   if (!Number.isFinite(f)) return 0;
@@ -229,7 +231,8 @@ export function desfolhaGradual(f: number): number {
     const t = clamp((v - a) / (b - a), 0, 1);
     return t * t * (3 - 2 * t);
   };
+  if (x < 0.25) return 1 - suave(0, 0.08, x);
   if (x < 0.5) return 0;
   if (x < 0.75) return suave(0.52, 0.74, x);
-  return 1 - suave(0.92, 1, x);
+  return 1;
 }

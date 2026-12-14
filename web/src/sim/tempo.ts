@@ -65,6 +65,8 @@ export interface LuaConfig {
 
 export interface CalendarioConfig {
   escala?: EscalaConfig;
+  /** Instante do jogo novo (dia do ano, hora). */
+  inicio?: { dia_do_ano?: number; hora?: number };
   estacoes?: EstacaoConfig[];
   sol?: SolConfig;
   lua?: LuaConfig;
@@ -229,6 +231,17 @@ export function nomeDaFase(fase: number): string {
     'minguante fina',
   ];
   return nomes[Math.round(f * 8) % 8];
+}
+
+/**
+ * Segundos de jogo do JOGO NOVO: `inicio` do calendário (padrão dia 9 da
+ * primavera, 9 h — o primeiro dia com a copa caduca cheia, depois da
+ * brotação de 0–0,08 do ano; operador, 2026-12-14).
+ */
+export function segundosDoJogoNovo(cfg: CalendarioConfig = {}): number {
+  const dia = Math.max(0, Math.floor(num(cfg.inicio?.dia_do_ano, 9)));
+  const hora = Math.min(24, Math.max(0, num(cfg.inicio?.hora, 9)));
+  return dia * SEGUNDOS_DIA + hora * 3600;
 }
 
 /** "06:32" a partir de 0–24 (arredonda para o minuto e fecha 24:00 em 00:00). */

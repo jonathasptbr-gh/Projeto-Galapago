@@ -1,11 +1,12 @@
 {
- "_leia": "Relógio do mundo (plano de clima, fatia C1). `segundos_reais_por_dia` manda: 1 h de jogo = segundos_reais_por_dia / 24 s reais. Item 5 (design de 2026-12-14; era 1440, dia de 24 min): 386 dá dia de ~6,4 min, semana de 7 dias (um quarto de lua) em ~45 min, mês de 28 dias (uma lunação, uma estação) em ~3 h e ano em ~12 h; a noite guarda a proporção (~2,7 min no verão, ~3,8 min no inverno). Taxas em horas de jogo de outros dados foram divididas por ~3,73 onde o efeito é de tempo real (molhar, nevar, pegada). O acelerador do HUD multiplica a passagem do tempo (1× a 1000×) sem mexer no calendário: a 1000× o ano fecha em ~43 s. O ano começa no equinócio de primavera; as estações estão na ordem do ano. Ângulos em graus; cores em #RRGGBB. Números de partida, calibrados no aparelho.",
+ "_leia": "Relógio do mundo (plano de clima, fatia C1). `segundos_reais_por_dia` manda: 1 h de jogo = segundos_reais_por_dia / 24 s reais. Item 5 (design de 2026-12-14; era 1440, dia de 24 min): 386 dá dia de ~6,4 min, semana de 7 dias (um quarto de lua) em ~45 min, mês de 28 dias (uma lunação, uma estação) em ~3 h e ano em ~12 h; a noite guarda a proporção (~2,7 min no verão, ~3,8 min no inverno). Taxas em horas de jogo de outros dados foram divididas por ~3,73 onde o efeito é de tempo real (molhar, nevar, pegada). O acelerador do HUD multiplica a passagem do tempo (1× a 1000×) sem mexer no calendário: a 1000× o ano fecha em ~43 s. `inicio` é o instante do jogo novo: dia 9 da primavera às 9 h, o primeiro dia com a copa caduca cheia (a brotação vai de 0 a 0,08 do ano; operador, 2026-12-14). O ano começa no equinócio de primavera; as estações estão na ordem do ano. Ângulos em graus; cores em #RRGGBB. Números de partida, calibrados no aparelho.",
  "escala": {
   "segundos_reais_por_dia": 386,
   "dias_por_mes": 28,
   "meses_por_ano": 4,
   "dias_por_semana": 7
  },
+ "inicio": {"dia_do_ano": 9, "hora": 9},
  "estacoes": [
   {"id": "primavera", "nome": "Primavera", "temperatura_base": 18},
   {"id": "verao", "nome": "Verão", "temperatura_base": 27},

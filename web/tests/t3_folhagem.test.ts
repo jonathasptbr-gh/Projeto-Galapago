@@ -10,13 +10,15 @@ const t3 = JSON.parse(readFileSync('public/data/flora_t3.json', 'utf8'));
 const estilo = JSON.parse(readFileSync('public/data/flora_estilo.json', 'utf8'));
 
 describe('T3 — folhagem E', () => {
-  it('desfolha gradual: brota no fim do inverno, cheia na primavera e no verão, cai aos poucos no outono, nua no inverno', () => {
-    // B31: a primavera já começa cheia (o jogo novo nasce no dia 0 dela).
-    expect(desfolhaGradual(0)).toBe(0);
+  it('desfolha gradual: brota no começo da primavera, cheia no verão, cai aos poucos no outono, nua no inverno', () => {
+    // Operador (2026-12-14): a brotação volta a 0–0,08; o jogo novo nasce depois dela.
+    expect(desfolhaGradual(0)).toBe(1);
+    expect(desfolhaGradual(0.04)).toBeGreaterThan(0.3);
+    expect(desfolhaGradual(0.04)).toBeLessThan(0.7);
+    expect(desfolhaGradual(0.08)).toBe(0);
     expect(desfolhaGradual(0.1)).toBe(0);
     expect(desfolhaGradual(0.9)).toBe(1);
-    expect(desfolhaGradual(0.96)).toBeGreaterThan(0.3);
-    expect(desfolhaGradual(0.96)).toBeLessThan(0.7);
+    expect(desfolhaGradual(0.99)).toBe(1);
     expect(desfolhaGradual(0.4)).toBe(0);
     let antes = 0;
     for (let f = 0.5; f < 0.75; f += 0.01) {
