@@ -39,7 +39,7 @@ mexe só na linha do próprio item.
 | Vento | — (V3 e V3b publicados: 67b8383, afb239a, 2c5a3e2, 47544da) | — | outra frente no vento ou na passagem da vegetação |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L16 publicado em 5510ad3 e d3003b9) | — | — (só deixa testes mais baratos) |
-| Revisão (RV) | onda 1: rio e câmera ∥ cratera (M-L9) ∥ app (em andamento; janela feita: 5765717, 57fcb40, db42b7a; bugs feitos: 98b6b18, 6772b24, 14adba3, 0cf48d0; CI vermelho desde d4041f8 em `hash_agua`, com a sessão rio e câmera) | ondas 2 e 3 | durante a execução, nenhuma outra frente no mesmo sistema |
+| Revisão (RV) | onda 1: cratera (M-L9) ∥ app (em andamento; janela feita: 5765717, 57fcb40, db42b7a; bugs feitos: 98b6b18, 6772b24, 14adba3, 0cf48d0; rio e câmera: M-L1 e D-L4 feitos, d4041f8, a127176, f4c5291; M-L5 aguarda o operador) | ondas 2 e 3 | durante a execução, nenhuma outra frente no mesmo sistema |
 | Estilo de imagem (PX) | estudo visual pixelado × pintura, com FPS e protótipo atrás de `?estilo=` (em andamento) | decisão do operador; se aprovado, entra junto do D-L2 (onda 2) | gancho mínimo no `render.ts`; não mexe nos sistemas da onda 1 |
 
 **Retomada da gerência** (para uma gerência nova ou depois de compactar): as frentes "em andamento" acima são as sessões filhas vivas (ids com `list_sessions` de filhas); relatórios entram **um por vez** ([protocolo](PROTOCOLO-AGENTES.md)); o operador ainda deve a **lista da neve** (5b), que vem junto das **10 decisões da montanha** (plano MB); a **onda 2** da RV abre quando as quatro sessões da onda 1 fecharem, sem nova pergunta (já aprovada).
@@ -205,7 +205,7 @@ plano antes da execução.
 
 | onda | sessão | lotes |
 |------|--------|-------|
-| 1 | Rio e câmera | M-L1 (pontoNoRio ordenado), M-L5 (uma consulta de água por ponto), D-L4 (câmera sem lixo) |
+| 1 | Rio e câmera | M-L1 e D-L4 feitos (d4041f8, a127176; CI consertado em f4c5291: o hash lê Float32, porque Node 22 e 24 diferem no último bit); M-L5 desfeito: o `aguaEm` com cache frio difere em ~1e-10 — a decidir: corrigir esse determinismo antes (recomendado) ou congelar o valor frio; alinhar o Node do contêiner ao do CI (24) |
 | 1 | Janela | M-L2, M-L7 e B-L2 feitos (5765717, 57fcb40, db42b7a); M-L9 (cratera com atraso e nuvem de poeira/água) seguiu em sessão própria |
 | 1 | Bugs | B5, B-L1, B-L4 e B-L8 feitos (98b6b18, 6772b24, 14adba3, 0cf48d0); a decidir: cratera de build antigo não é gravada sobre save mais novo (B18) |
 | 1 | App | C-L4 (precache incremental, three em vendor, sem baixar o que a qualidade não usa) e o fim das copas de reserva |
