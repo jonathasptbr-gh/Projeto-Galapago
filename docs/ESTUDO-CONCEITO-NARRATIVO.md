@@ -210,3 +210,31 @@ graph TD
 ---
 
 > **Este estudo deve ser lido junto com:** [CONCEITO.md](CONCEITO.md), [ROADMAP.md](ROADMAP.md), [conceito/ecossistema.md](conceito/ecossistema.md), [conceito/mundo.md](conceito/mundo.md), [conceito/nucleo.md](conceito/nucleo.md), [guias/mundo.md](guias/mundo.md), [guias/criatura.md](guias/criatura.md), [guias/flora.md](guias/flora.md).
+---
+
+## 10. Decisões do operador (workshop da Fase 3, 2026-12-14)
+
+O núcleo de jogo decidido está em [conceito/nucleo.md](conceito/nucleo.md). O que é história:
+
+- **Antes da adoção, o drone voa sozinho e observa.** As **cenas de adoção**
+  são eventos procedurais espalhados pelo mapa, em biomas variados. Cada
+  bola de pelo aparece **sem companhia por um motivo** que está na cena, e
+  esse motivo é parte do que leva o jogador a se aproximar. Exemplos: presa
+  num lamaçal com a mãe já enterrada na lama, encolhida e tremendo sozinha em
+  cima de uma árvore, fugindo de um predador. As variações seguem regra
+  (**Tudo é procedural**), não lugar fixo.
+- **Gatilho por atenção:** a cena só pode surgir quando o drone **voa devagar
+  para observar** uma região. Quem passa rápido rumo a um destino não a
+  encontra. Assim o jogador pode procurar o bioma onde quer adotar, e o
+  ambiente do primeiro dia já entra no filtro do arquétipo.
+- **Pesquisador:** fica **ambíguo até o fim** (humano ou IA) e é revelado no
+  final. Fala nos logs e no relatório noturno.
+- **Simulação:** a camada continua, com indícios **extremamente sutis** ao
+  longo do jogo. A revelação vem só no final ou no pré-final.
+- **Final:** a direção se mantém (corpo robô no clímax, registro de DNA,
+  pesquisa interrompida como gancho do próximo jogo). Os detalhes ficam para
+  a Fase 4.
+- A tabela do nível 5 (seção 4) passa a valer com estas mudanças: o evento de
+  adoção é **múltiplo e escolhido pelo jogador** (deixa de ser um único
+  evento), e a "revelação gradual" do pesquisador vira **ambiguidade até o
+  fim**.
