@@ -35,9 +35,9 @@ mexe só na linha do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (N6 publicada) | R5 | outra frente em `água`/hidrografia |
-| Beira e flora | item 2 (em andamento) | lote L10 → T2 → item 3 | outra frente em flora ou na camada da beira |
+| Beira e flora | — (item 2 publicado) | lote L10 → T2 → item 3 | outra frente em flora ou na camada da beira |
 | Chão da beira | lote L7 (em andamento; CB3 publicada) | V1 + lote L8 → P1 → lote L11 | a R5 (as duas mexem nas receitas de margem) |
-| Testes | — (L4 publicado) | lote L9 (depois da CB3 e do item 2) | — (só deixa testes mais baratos) |
+| Testes | — (L4 publicado) | lote L9 (liberado: CB3 e item 2 publicados) | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
 ---
