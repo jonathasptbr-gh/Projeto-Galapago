@@ -1,0 +1,75 @@
+/**
+ * P1: quanta lama há num ponto do mundo, para a regra das pegadas
+ * (`sim/pegadas.ts`) decidir se a pata marca. Lê o que a casca de lama
+ * (`relevo_view`) lê, sem a GPU:
+ *
+ * - o splat da `Superficie` (umidade G sob a neve: chuva, chão molhado e o
+ *   banhado), pela mesma cobertura da casca (`cobreLama`, `lama_borda`);
+ * - a lama da beira (a da beira dos rios, o bebedouro da CB3, a várzea), pelos
+ *   atributos `beiraAgua` e `margemAgua` da malha do chunk, interpolados no
+ *   triângulo como o WebGL faz, e a conta `lamaDaBeira` (a da casca sem o
+ *   ruído da borda).
+ *
+ * O ponto só é consultado quando uma pata toca o chão (~4 vezes por passada).
+ */
+
+import * as THREE from 'three';
+import superficieJson from './data/superficie.json';
+import type { ChunkCena } from './mundo_chunks';
+import { lamaDaBeira } from './sim/pegadas';
+import { cobreLama } from './sim/relevo';
+import type { Superficie } from './sim/superficie';
+
+const VOLUME = (superficieJson as { visual?: { volume?: unknown } }).visual?.volume ?? {};
+
+/** Lama da beira pela malha do chunk que contém (x, z); 0 fora de todos. */
+function lamaDaMalha(chunks: readonly ChunkCena[], x: number, z: number): number {
+  for (const c of chunks) {
+    const geo = c.relevo?.mesh.geometry as THREE.BufferGeometry | undefined;
+    const caixa = geo?.boundingBox;
+    if (!geo || !caixa || x < caixa.min.x || x > caixa.max.x || z < caixa.min.z || z > caixa.max.z) continue;
+    const beira = geo.getAttribute('beiraAgua') as THREE.BufferAttribute | undefined;
+    const margem = geo.getAttribute('margemAgua') as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined;
+    const pos = geo.getAttribute('position') as THREE.BufferAttribute | undefined;
+    if (!beira || !margem || !pos || pos.count < 2) return 0;
+    // A grade do terreno: (nx+1) × (nz+1) vértices, linha a linha, x crescente.
+    const passo = pos.getX(1) - pos.getX(0);
+    if (!(passo > 0)) return 0;
+    const lado = Math.round((caixa.max.x - caixa.min.x) / passo) + 1;
+    const linhas = Math.round(pos.count / lado);
+    const fx = (x - pos.getX(0)) / passo, fz = (z - pos.getZ(0)) / passo;
+    const i = Math.min(lado - 2, Math.max(0, Math.floor(fx)));
+    const j = Math.min(linhas - 2, Math.max(0, Math.floor(fz)));
+    const u = Math.min(1, Math.max(0, fx - i)), w = Math.min(1, Math.max(0, fz - j));
+    // Triângulos a→d→b e a→s→d (diagonal NW–SE), como na malha.
+    const a = j * lado + i, b = a + 1, s = a + lado, d = s + 1;
+    const pesos: Array<[number, number]> = u >= w
+      ? [[a, 1 - u], [b, u - w], [d, w]]
+      : [[a, 1 - w], [s, w - u], [d, u]];
+    let be = 0, al = 0, ca = 0;
+    for (const [k, p] of pesos) {
+      be += beira.getX(k) * p;
+      al += margem.getX(k) * p;
+      ca += margem.getY(k) * p;
+    }
+    return lamaDaBeira(be, al, ca);
+  }
+  return 0;
+}
+
+/** Lama no ponto de mundo (0..1): o maior entre o splat e a beira. */
+export function lamaNoPonto(
+  superficie: Superficie | null,
+  chunks: readonly ChunkCena[] | undefined,
+  x: number,
+  z: number
+): number {
+  let lama = 0;
+  if (superficie) {
+    const a = superficie.amostrar(x, z);
+    // O banhado chega aqui pela umidade (o piso dele): só os baixos viram casca.
+    lama = cobreLama(a.umidade, a.neve, VOLUME);
+  }
+  if (chunks && lama < 1) lama = Math.max(lama, lamaDaMalha(chunks, x, z));
+  return lama;
+}

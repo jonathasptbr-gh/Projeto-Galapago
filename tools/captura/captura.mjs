@@ -32,6 +32,9 @@ const lobo = arg('--lobo', '')?.split(',').map(Number);
 const cheia = Number(arg('--cheia', '0'));
 // --estacao N (0 primavera … 3 inverno): o relógio pula para o dia 14 dessa estação, às 11 h.
 const estacao = arg('--estacao', '');
+// --pegadas: P1 — acha a lama mais perto do lobo e passa por ela uma trilha de
+// ~5 u pela passada real (`andarPegadas`); a câmera centra na trilha.
+const comPegadas = process.argv.includes('--pegadas');
 const publicada = 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
 
 let servidor;
@@ -118,7 +121,7 @@ try {
     null, { timeout: 180_000 });
   await p.waitForTimeout(espera);
   let aguaOk = null;
-  if (naAgua || zoom !== 1 || origemLobo || cheia > 0 || estacao !== '') {
+  if (naAgua || zoom !== 1 || origemLobo || cheia > 0 || estacao !== '' || comPegadas) {
     aguaOk = await p.evaluate(({ naAgua, zoom, lobo, origemLobo, cheia, estacao }) => {
       const G = window.__GALAPAGO__;
       if (estacao !== '') G.tempo.pularPara({ estacao: Number(estacao), diaDaEstacao: 14, hora: 11 });
@@ -157,11 +160,41 @@ try {
     const q0 = await p.evaluate(() => window.__capQuadros);
     await p.waitForFunction((n) => window.__capQuadros >= n + 2, q0, { timeout: 180_000 });
     const q1 = await p.evaluate(() => window.__capQuadros);
-    await p.evaluate(() => {
+    const trilha = comPegadas ? await p.evaluate(() => {
       const G = window.__GALAPAGO__;
       const r = G.world.wolf.root.position;
-      G.rig.focusOn(r.x, r.y + G.world.wolf.foot + 0.55, r.z);
-    });
+      // A lama mais perto (passo de 0,25 u, até 14 u) e a direção em que ela
+      // mais se estende (8 rumos, ±2,5 u).
+      let melhor = null, dmin = Infinity;
+      for (let dz = -14; dz <= 14; dz += 0.25) for (let dx = -14; dx <= 14; dx += 0.25) {
+        const d = Math.hypot(dx, dz);
+        if (d < dmin && G.lamaEm(r.x + dx, r.z + dz) > 0.6) { dmin = d; melhor = [r.x + dx, r.z + dz]; }
+      }
+      if (!melhor) return { marcou: 0 };
+      let rumo = 0, conta = -1;
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 8;
+        let n = 0;
+        for (let t = -2.5; t <= 2.5; t += 0.25) n += G.lamaEm(melhor[0] + Math.cos(a) * t, melhor[1] + Math.sin(a) * t) > 0.3 ? 1 : 0;
+        if (n > conta) { conta = n; rumo = a; }
+      }
+      const c = Math.cos(rumo) * 2.5, s = Math.sin(rumo) * 2.5;
+      const marcou = G.andarPegadas(melhor[0] - c, melhor[1] - s, melhor[0] + c, melhor[1] + s);
+      // O lobo fica ao lado da trilha, a ~0,9 u do meio dela (no lado mais seco).
+      const [ox, oz] = G.janela?.origem ?? [0, 0];
+      const px = -s / 2.5, pz = c / 2.5;
+      const lado = G.lamaEm(melhor[0] + px, melhor[1] + pz) <= G.lamaEm(melhor[0] - px, melhor[1] - pz) ? 1 : -1;
+      G.corpo.pos.x = (melhor[0] + c * 0.3 + lado * px * 0.9 - ox) * 32;
+      G.corpo.pos.y = (melhor[1] + s * 0.3 + lado * pz * 0.9 - oz) * 32;
+      return { marcou, centro: melhor, rumo, lama: conta };
+    }) : null;
+    if (trilha) console.error('pegadas:', JSON.stringify(trilha));
+    await p.evaluate((centro) => {
+      const G = window.__GALAPAGO__;
+      const r = G.world.wolf.root.position;
+      if (centro) G.rig.focusOn(centro[0], r.y + 0.3, centro[1]);
+      else G.rig.focusOn(r.x, r.y + G.world.wolf.foot + 0.55, r.z);
+    }, trilha?.centro ?? null);
     await p.waitForFunction((n) => window.__capQuadros >= n + 2, q1, { timeout: 180_000 });
   }
   const gpu = (await (await b.newBrowserCDPSession()).send('SystemInfo.getInfo')).gpu;

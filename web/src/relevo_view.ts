@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
+import { PEGADAS_GLSL, UNIFORMS_PEGADAS } from './pegadas_view';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
 import { lerVolume, type Volume } from './sim/relevo';
 
@@ -303,6 +304,7 @@ varying float vRelevoBeira;
 varying float vRelevoAltura;
 varying float vRelevoCausa;
 ${LAMA_BEIRA_GLSL}
+${PEGADAS_GLSL}
 `;
 
 /**
@@ -327,7 +329,11 @@ const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
       // Trilha compactada (A): só dentro da neve, com a borda dela.
       // A trilha usa um ruído menor: a pegada inicial (A≈0,4) tem de aparecer
       // inteira, sem o ruído do detalhe comer metade dela.\n      float relevoRuidoT = (relevoGrao - 0.5) * 2.0 * 0.05;\n      float relevoCobreT = smoothstep(uRelevoTrilhaBorda.x + relevoRuidoT, uRelevoTrilhaBorda.y + relevoRuidoT, relevoSp.a) * relevoCobreN;
-      if (vRelevoUp < 0.55 || (relevoCobreN + relevoCobreL < 0.02)) discard;`;
+      if (vRelevoUp < 0.55 || (relevoCobreN + relevoCobreL < 0.02)) discard;
+      // P1: a marca da pata só existe onde a casca é lama (não na neve).
+      vec2 relevoPegadaRG = pegadaEm(vRelevoXZ) * relevoCobreL;
+      float relevoPegada = relevoPegadaRG.x;
+      float relevoRebordo = relevoPegadaRG.y;`;
 
 /**
  * Textura volumétrica: a normal (de vista, como o Lambert espera) é perturbada
@@ -342,7 +348,11 @@ const FRAGMENTO_NORMAL = `#include <normal_fragment_begin>
         smoothstep(0.3, 0.8, relevoBeiraL);
       normal = normalize(normal + vec3(dFdx(relevoTorraoF), dFdy(relevoTorraoF), 0.0) * 2.2);
       float relevoTrilha = relevoCobreT * relevoSp.a;
-      normal = normalize(normal + vec3(dFdx(relevoTrilha), dFdy(relevoTrilha), 0.0) * uRelevoTrilhaBump);`;
+      normal = normalize(normal + vec3(dFdx(relevoTrilha), dFdy(relevoTrilha), 0.0) * uRelevoTrilhaBump);
+      // P1: a pegada é um BAIXO na lama: a normal desce para dentro da marca
+      // (a borda de lá da luz clareia, a de cá escurece).
+      float relevoPegadaH = relevoPegada - 0.4 * relevoRebordo;
+      normal = normalize(normal - vec3(dFdx(relevoPegadaH), dFdy(relevoPegadaH), 0.0) * 2.4);`;
 
 /**
  * No `color_fragment`: a neve é `cor_neve` puxada para branco pelo grão, com
@@ -373,7 +383,9 @@ const FRAGMENTO_COR = `#include <color_fragment>
       float relevoBaixo = texture2D(tDetalhe, vRelevoXZ * 0.45 + vec2(0.61, 0.07)).r;
       relevoCorLama *= mix(1.0, 0.72 + 0.4 * smoothstep(0.25, 0.65, relevoBaixo), relevoBeiraL * relevoMiolo);
       float relevoMistura = relevoCobreN / max(relevoCobreN + relevoCobreL, 1e-3);
-      diffuseColor.rgb *= mix(relevoCorLama, relevoCorNeve, relevoMistura);\n      diffuseColor.rgb *= 1.0 - 0.16 * relevoCobreT;`;
+      diffuseColor.rgb *= mix(relevoCorLama, relevoCorNeve, relevoMistura);
+      // P1: o fundo da pegada é lama mais molhada e mais escura.
+      diffuseColor.rgb *= (1.0 - 0.5 * relevoPegada) * (1.0 + 0.18 * relevoRebordo);\n      diffuseColor.rgb *= 1.0 - 0.16 * relevoCobreT;`;
 
 /**
  * Cria a casca de relevo em cima de `fonte` (o `InstancedMesh` do chão, na cena
@@ -419,6 +431,10 @@ export function criarMaterialRelevo(
     // O bump da trilha usa o mesmo número do granulado: A sobe depressa na
     // borda do disco, então o gradiente já é forte sem exagerar na escala.
     uRelevoTrilhaBump: { value: v.trilha_bump },
+    // P1: as pegadas na lama (`pegadas_view`), por referência.
+    tPegadas: UNIFORMS_PEGADAS.tPegadas,
+    uPegadasOrigem: UNIFORMS_PEGADAS.uPegadasOrigem,
+    uPegadasTam: UNIFORMS_PEGADAS.uPegadasTam,
   };
 
   // Material PRÓPRIO: branco (a cor vem do patch), sem cor por vértice e sem

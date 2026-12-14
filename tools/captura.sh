@@ -6,6 +6,7 @@
 #                    [--na-agua] [--zoom F]   (lobo no lago mais próximo; F<1 aproxima a câmera)
 #                    [--cheia F]              (cheia A7e em F, 0..1: rios e lagos F × 15 cm acima)
 #                    [--estacao N]            (0 primavera … 3 inverno: dia 14 da estação, 11 h)
+#                    [--pegadas]              (P1: trilha de pegadas na lama mais perto do lobo)
 #   (sem opção)  captura o jogo PUBLICADO (GitHub Pages), semente 42
 #   --local      captura web/dist via `vite preview` (rode `pnpm build` antes)
 # Saída: uma linha JSON (ok, quadros, draws, triângulos, perdas, crashes da GPU)

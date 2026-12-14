@@ -1453,6 +1453,64 @@ igual na qualidade baixa e parece sombra projetada (árvore). Não
 verificado: se o trilho lê como trilho no aparelho, e o FPS (o número de
 instâncias cai pouco no trilho).
 
+## Pegadas na lama (P1)
+
+Pedido do operador (2026-12-14): a criatura, e depois a fauna, deixa
+pegadas na lama, que somem com o tempo e com a chuva. É diferente da
+pisada do splat (o disco de 0,4 u no canal A da `Superficie`), que segue
+igual: ela deita a grama e, na neve, abre a trilha e a vala.
+
+- **Regra** ([`sim/pegadas.ts`](../../web/src/sim/pegadas.ts)). A
+  `Passada` é uma por animal. Ela recebe a posição e o rumo e devolve as
+  patas que tocaram o chão. A fase anda pela distância: as quatro patas
+  tocam uma vez a cada `passada`, cada uma na sua fração (`fases`), com a
+  dianteira `eixo/2` à frente do corpo, a traseira `eixo/2` atrás e cada
+  lado a `bitola` da linha. O lobo ao passo (`MARCHA_LOBO_PASSO`) tem a
+  passada do clipe `Walk` (0,91 u) e o eixo de ¾ dela, então a traseira
+  cai a poucos centímetros da dianteira do mesmo lado (registro direto). A
+  trilha sai numa fila de marcas alternadas. A galope (1,86 u, a do clipe
+  `Gallop`), as traseiras caem à frente das dianteiras, em grupos de quatro.
+  Trecho de mais de 3 u (troca de janela), pulo e parado não marcam. A
+  `Pegadas` é uma por mundo: a pata marca se a lama do ponto passa de
+  `lama_min` 0,2, e a marca afunda mais na lama mais mole (`funda` de 0,45
+  a 1). A força cai em meia-vida de 2,5 h de jogo (cerca de 10 min reais até
+  sumir) e 11× mais depressa na chuva cheia (`EstadoClima.chuva`): a chuva
+  apaga a trilha em cerca de 1 min real. Passando de 384 marcas, sai a mais
+  velha. A fauna da Fase 2 usa as mesmas duas peças: cada espécie só troca a
+  `MarchaPatas` (passada, eixo, bitola, fases e tamanho da pata).
+- **O que é lama** ([`pegadas_lama.ts`](../../web/src/pegadas_lama.ts)).
+  É o que a casca desenha. Do splat vem a umidade sob a neve
+  (`cobreLama`): chuva, chão molhado e os baixos do banhado. Da beira (a dos
+  rios, o bebedouro da CB3, a várzea) vêm os atributos `beiraAgua` e
+  `margemAgua` da malha do chunk, interpolados no triângulo, com a conta
+  `lamaDaBeira`: é a da casca, sem o ruído da borda.
+- **Desenho** ([`pegadas_view.ts`](../../web/src/pegadas_view.ts)). As
+  marcas vivas são pintadas numa textura RG8 de 1024² que cobre 24 u em
+  volta do animal (~2,3 cm por texel). Cada marca é um quad com a pata:
+  almofada de dois lobos, quatro dedos e as unhas, a dianteira mais aberta.
+  A mistura é MAX. A casca de lama ([relevo_view](../../web/src/relevo_view.ts))
+  lê essa textura só onde já é lama (× `cobreL`). Ali ela escurece o fundo
+  da marca (até 50%) e afunda a marca pela normal. A malha tem 1 vértice a
+  cada 0,5 u e não cava uma pata de 14 cm. Em volta, um rebordo raso de
+  lama empurrada clareia um pouco (canal G). Na neve nada muda.
+- **Custo.** Antes: nada. Depois, na CPU, em Node: `Pegadas.passo` com 384
+  marcas leva ~2,5 µs por quadro, a `Passada` ~0,6 µs por passo, e a lama
+  do ponto só é lida quando uma pata toca (~4 vezes por passada). Na GPU, a
+  textura só é repintada quando entra ou sai marca, quando a área anda (em
+  degraus de 6 u) e a cada 0,5 s enquanto houver marcas, para desbotar. Cada
+  repintura é uma limpeza de 2 MB e um desenho instanciado. A casca ganha
+  uma leitura de textura por pixel de lama.
+
+Os [testes](../../web/tests/pegadas_p1.test.ts) cobrem a passada (uma
+marca por pata por passada, os lados, o registro, o rumo em qualquer
+direção, o mesmo resultado com passos de quadro diferentes, e salto, pulo
+e parado sem marca), a lama mínima e a fundura, a meia-vida no seco e na
+chuva, o teto e a conta da lama da beira. Captura por software:
+`tools/captura.sh --local --pegadas` acha a lama mais perto do lobo, passa
+por ela uma trilha de ~5 u com a passada real e põe o lobo no fim dela.
+Não verificado: a leitura no aparelho (o tamanho da marca no zoom de jogo)
+e o FPS real.
+
 ## Vegetação da beira (N3)
 
 Terceira etapa do bloco [margens naturais](../ROADMAP.md#margens-naturais-agora)

@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MARCHA_LOBO_GALOPE,
+  MARCHA_LOBO_PASSO,
+  Passada,
+  Pegadas,
+  lamaDaBeira,
+  type MarchaPatas,
+  type PataNoChao,
+} from '../src/sim/pegadas';
+
+/** Anda em linha reta de (0,0) no rumo dado, em passos de `passo` u. */
+function andar(m: MarchaPatas, rumo: number, distancia: number, passo = 0.0146): PataNoChao[] {
+  const p = new Passada();
+  const todas: PataNoChao[] = [];
+  const n = Math.round(distancia / passo);
+  for (let i = 0; i <= n; i++) {
+    const d = i * passo;
+    todas.push(...p.avancar(Math.cos(rumo) * d, Math.sin(rumo) * d, rumo, m));
+  }
+  return todas;
+}
+
+describe('P1 — passada: as patas no ritmo da marcha', () => {
+  it('ao passo, cada pata toca uma vez por passada, em fila alternada', () => {
+    const patas = andar(MARCHA_LOBO_PASSO, 0, 10 * MARCHA_LOBO_PASSO.passada);
+    // 10 passadas: 40 toques (±1 por pata nas pontas).
+    expect(patas.length).toBeGreaterThanOrEqual(38);
+    expect(patas.length).toBeLessThanOrEqual(41);
+    for (let p = 0; p < 4; p++) {
+      const desta = patas.filter((q) => q.pata === p);
+      expect(desta.length).toBeGreaterThanOrEqual(9);
+      for (let i = 1; i < desta.length; i++) {
+        expect(desta[i].x - desta[i - 1].x).toBeCloseTo(MARCHA_LOBO_PASSO.passada, 5);
+      }
+    }
+    // Lado: esquerda (pata par) num lado da linha, direita no outro.
+    for (const q of patas) expect(Math.sign(q.z)).toBe(q.pata % 2 === 0 ? -1 : 1);
+    // Registro: a traseira cai a poucos centímetros da dianteira do mesmo lado.
+    const de = patas.filter((q) => q.pata === 0);
+    for (const t of patas.filter((q) => q.pata === 2)) {
+      const perto = Math.min(...de.map((d) => Math.hypot(d.x - t.x, d.z - t.z)));
+      if (t.x > 1 && t.x < 8) expect(perto).toBeLessThan(0.06);
+    }
+    // Os toques saem na ordem do tempo, não marcas soltas: dianteira maior.
+    expect(patas.find((q) => q.pata === 0)!.tamanho).toBeGreaterThan(patas.find((q) => q.pata === 2)!.tamanho);
+  });
+
+  it('a marca segue o rumo, para qualquer direção', () => {
+    for (const rumo of [0.3, 1.7, -2.4]) {
+      const patas = andar(MARCHA_LOBO_PASSO, rumo, 5);
+      const fx = Math.cos(rumo), fz = Math.sin(rumo);
+      for (const q of patas) {
+        // Distância à linha do caminho: no máximo a bitola.
+        const lateral = Math.abs(-fz * q.x + fx * q.z);
+        expect(lateral).toBeCloseTo(MARCHA_LOBO_PASSO.bitola, 6);
+        expect(q.rumo).toBe(rumo);
+      }
+    }
+  });
+
+  it('não depende do tamanho do passo do quadro', () => {
+    const a = andar(MARCHA_LOBO_GALOPE, 0.4, 12, 0.01);
+    const b = andar(MARCHA_LOBO_GALOPE, 0.4, 12, 0.4);
+    expect(a.length).toBe(b.length);
+    for (let i = 0; i < a.length; i++) {
+      expect(a[i].pata).toBe(b[i].pata);
+      expect(a[i].x).toBeCloseTo(b[i].x, 6);
+      expect(a[i].z).toBeCloseTo(b[i].z, 6);
+    }
+  });
+
+  it('salto, pulo e parado não marcam', () => {
+    const p = new Passada();
+    p.avancar(0, 0, 0, MARCHA_LOBO_PASSO);
+    expect(p.avancar(20, 0, 0, MARCHA_LOBO_PASSO)).toEqual([]); // teleporte
+    expect(p.avancar(22, 0, 0, MARCHA_LOBO_PASSO, false)).toEqual([]); // no ar
+    for (let i = 0; i < 50; i++) expect(p.avancar(22, 0, 0, MARCHA_LOBO_PASSO)).toEqual([]);
+    p.reiniciar();
+    expect(p.avancar(Number.NaN, 0, 0, MARCHA_LOBO_PASSO)).toEqual([]);
+  });
+});
+
+describe('P1 — pegadas: nascem na lama, somem com o tempo e a chuva', () => {
+  const pata = (x: number): PataNoChao => ({ x, z: 0, rumo: 0, pata: 0, tamanho: 0.11 });
+
+  it('só marca na lama, e afunda mais na lama mais mole', () => {
+    const g = new Pegadas();
+    expect(g.marcar(pata(0), 0)).toBe(false);
+    expect(g.marcar(pata(0), 0.1)).toBe(false);
+    expect(g.marcar(pata(1), 0.3)).toBe(true);
+    expect(g.marcar(pata(2), 1)).toBe(true);
+    expect(g.lista.length).toBe(2);
+    expect(g.lista[1].funda).toBe(1);
+    expect(g.lista[0].funda).toBeLessThan(g.lista[1].funda);
+    expect(g.lista[0].funda).toBeGreaterThan(0.4);
+  });
+
+  it('a meia-vida no seco e bem mais depressa na chuva', () => {
+    const seco = new Pegadas();
+    const chuva = new Pegadas();
+    seco.marcar(pata(0), 1);
+    chuva.marcar(pata(0), 1);
+    // Meia hora de jogo, em passos de 1/30 s real a 60× (2 s de jogo).
+    for (let t = 0; t < 1800; t += 2) {
+      seco.passo(2, 0);
+      chuva.passo(2, 1);
+    }
+    expect(seco.lista[0].forca).toBeCloseTo(Math.pow(0.5, 0.5 / seco.cfg.meia_vida_h), 6);
+    // Na chuva cheia a marca já perdeu mais da metade; em ~1 h de jogo
+    // (~1 min real) ela some.
+    expect(chuva.lista[0].forca).toBeLessThan(0.3);
+    chuva.passo(0.75 * 3600, 1);
+    expect(chuva.lista.length).toBe(0);
+    // No seco, some depois de ~4 meias-vidas (some_abaixo 0,05) e não antes.
+    seco.passo(3 * 3600 * seco.cfg.meia_vida_h, 0);
+    expect(seco.lista.length).toBe(1);
+    const v = seco.versao;
+    seco.passo(2 * 3600 * seco.cfg.meia_vida_h, 0);
+    expect(seco.lista.length).toBe(0);
+    expect(seco.versao).toBe(v + 1);
+  });
+
+  it('o teto tira a mais velha', () => {
+    const g = new Pegadas({ max: 5 });
+    for (let i = 0; i < 8; i++) g.marcar(pata(i), 1);
+    expect(g.lista.map((m) => m.x)).toEqual([3, 4, 5, 6, 7]);
+  });
+
+  it('o lobo andando na lama deixa uma fila de marcas; fora dela, nada', () => {
+    const p = new Passada();
+    const g = new Pegadas();
+    // Lama entre x 3 e 6 (regra do chamador, qualquer lugar do mundo).
+    const lama = (x: number) => (x > 3 && x < 6 ? 0.9 : 0);
+    for (let i = 0; i <= 600; i++) {
+      const x = i * 0.015;
+      for (const q of p.avancar(x + 100, 50, 0, MARCHA_LOBO_PASSO)) g.marcar(q, lama(q.x - 100));
+    }
+    const xs = g.lista.map((m) => m.x - 100);
+    expect(xs.length).toBeGreaterThanOrEqual(11);
+    expect(xs.length).toBeLessThanOrEqual(14);
+    for (const x of xs) expect(x > 3 && x < 6).toBe(true);
+  });
+});
+
+describe('P1 — lama da beira (a conta da casca, sem o ruído da borda)', () => {
+  it('lama com causa rente à água; sem causa, longe ou no alto, nada', () => {
+    expect(lamaDaBeira(0.9, 0.02, 1)).toBeGreaterThan(0.5);
+    expect(lamaDaBeira(0.9, 0.02, 0)).toBe(0);
+    expect(lamaDaBeira(0.9, 0.5, 1)).toBe(0);
+    expect(lamaDaBeira(0, 0, 1)).toBe(0);
+    expect(lamaDaBeira(0.1, 0.02, 1)).toBe(0);
+    expect(lamaDaBeira(1.4, 0, 1)).toBe(0);
+  });
+});

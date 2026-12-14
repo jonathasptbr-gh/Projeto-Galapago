@@ -38,6 +38,9 @@ import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Passagem } from './sim/passagem';
+import { MARCHA_LOBO_GALOPE, MARCHA_LOBO_PASSO, Passada, Pegadas } from './sim/pegadas';
+import { criarPegadasView, type PegadasView } from './pegadas_view';
+import { lamaNoPonto } from './pegadas_lama';
 import { type AmbienteFogo, type Fogo, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
 import { Rng } from './sim/rng';
@@ -194,6 +197,10 @@ let overlays: Overlays | null = null;
 let vento: Vento | null = null;
 /** V1/B16: a passada do animal na vegetação alta (abre e volta). */
 const passagem = new Passagem();
+/** P1: pegadas na lama (regra em `sim/pegadas`), a passada do lobo e o desenho. */
+const pegadas = new Pegadas();
+const passadaLobo = new Passada();
+let pegadasView: PegadasView | null = null;
 let agua: ReturnType<typeof aguaMapa> | null = null;
 let aguaAcc = 0;
 let passoChuva = 0;
@@ -1408,6 +1415,26 @@ function resize(): void {
   pipeline.resize(window.innerWidth, window.innerHeight);
 }
 
+/**
+ * P1: a passada do lobo marca a lama. A pata que toca o chão pergunta a lama
+ * do ponto (`pegadas_lama`) e a regra decide se marca; as marcas desbotam no
+ * tempo de JOGO e mais depressa na chuva. O desenho repinta só quando muda.
+ */
+function atualizarPegadas(dt: number): void {
+  if (!corpo) return;
+  const c = paraCena(corpo.pos);
+  const noChao = corpo.camada === 'superficie' && !corpo.noAr();
+  const rumo = Math.atan2(corpo.olhar.y, corpo.olhar.x);
+  const marcha = corpo.trotando() ? MARCHA_LOBO_GALOPE : MARCHA_LOBO_PASSO;
+  const chunks = cenaJanela?.conteudoAtual?.chunks;
+  for (const pata of passadaLobo.avancar(c.x, c.z, rumo, marcha, noChao)) {
+    pegadas.marcar(pata, lamaNoPonto(superficie, chunks, pata.x, pata.z));
+  }
+  if (tempo) pegadas.passo(dt * tempo.fator * tempo.velocidade, climaAgora?.chuva ?? 0);
+  pegadasView ??= criarPegadasView();
+  pegadasView.atualizar(pipeline.renderer, pegadas.lista, pegadas.versao, c.x, c.z, dt);
+}
+
 function syncViews(dt: number): void {
   if (!world || !mundo || !corpo) return;
   const local = localDe(corpo.pos);
@@ -1654,6 +1681,7 @@ function loop(now: number): void {
     (world.grama.uniforms.uPassagem.value as Float32Array).set(passagem.dados);
     (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
   }
+  atualizarPegadas(dt);
   if (particulas && tempo && climaAgora && ceu && world) {
     particulas.atualizar(
       dt,
@@ -1924,6 +1952,27 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     rig,
     pathView,
     passagem,
+    // P1: as pegadas e um trecho andado pela passada do lobo (captura/testes
+    // no navegador: o render por software é lento demais para andar).
+    pegadas,
+    get pegadasView() {
+      return pegadasView;
+    },
+    lamaEm: (x: number, z: number) => lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z),
+    andarPegadas: (x0: number, z0: number, x1: number, z1: number, galope = false) => {
+      const p = new Passada();
+      const rumo = Math.atan2(z1 - z0, x1 - x0);
+      const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.05));
+      let marcou = 0;
+      const chunks = cenaJanela?.conteudoAtual?.chunks;
+      for (let i = 0; i <= n; i++) {
+        const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n;
+        for (const pata of p.avancar(x, z, rumo, galope ? MARCHA_LOBO_GALOPE : MARCHA_LOBO_PASSO)) {
+          if (pegadas.marcar(pata, lamaNoPonto(superficie, chunks, pata.x, pata.z))) marcou++;
+        }
+      }
+      return marcou;
+    },
     tempo,
     definirHabilidades: (on: boolean) => {
       habilidadesTeste = on;
