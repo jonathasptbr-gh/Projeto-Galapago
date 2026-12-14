@@ -34,7 +34,7 @@ mexe só na linha do próprio item.
 
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
-| Água (sequencial) | R7c — ondulação da margem pela corrente (em andamento; etapas 1–3 publicadas: c45e978, 09db807, 7e15553, cb55927) | R7 (opção escolhida) → GL4 (depois do GL2) | outra frente em `água`/hidrografia |
+| Água (sequencial) | — (R7 publicado: c45e978, 09db807, 7e15553, cb55927, 6558b31, 0fc63b8, eaf0c69) | GL4 (depois do GL2) | outra frente em `água`/hidrografia |
 | Beira e flora | GL3a — modelos das espécies frias (em andamento; T3b publicado em 851822a) | GL3 (depois do GL1) | outra frente em flora ou na camada da beira |
 | Vento | — (V3 e V3b publicados: 67b8383, afb239a, 2c5a3e2, 47544da) | — | outra frente no vento ou na passagem da vegetação |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
