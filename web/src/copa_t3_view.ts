@@ -116,7 +116,7 @@ export function criarSombraT3(u: UniformesT3, quedaT3: { value: number }): THREE
 }
 
 /** O atlas (dados, não cor: sem conversão de espaço de cor; v para baixo). */
-export function carregarAtlasT3(url: string, u: UniformesT3): Promise<THREE.Texture | null> {
+export function carregarAtlasT3(url: string, u?: UniformesT3): Promise<THREE.Texture | null> {
   return new THREE.TextureLoader().loadAsync(url).then((tex) => {
     tex.flipY = false;
     tex.colorSpace = THREE.NoColorSpace;
@@ -125,10 +125,10 @@ export function carregarAtlasT3(url: string, u: UniformesT3): Promise<THREE.Text
     tex.magFilter = THREE.LinearFilter;
     tex.anisotropy = 1;
     tex.needsUpdate = true;
-    u.uAtlasT3.value = tex;
+    if (u) u.uAtlasT3.value = tex;
     return tex;
   }).catch((erro: unknown) => {
-    console.warn('[flora] atlas da folhagem T3 indisponível; ficam as copas do estilo:', erro);
+    console.error('[flora] atlas da folhagem T3 indisponível (sem copa de reserva):', erro);
     return null;
   });
 }

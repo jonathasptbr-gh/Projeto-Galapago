@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { lerComCopas } from './copas_classicas';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao, SALGUEIRO_ATE, type ArvoreMapa } from '../src/sim/mapa/vegetacao';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
@@ -22,7 +22,8 @@ const JANELAS: ReadonlyArray<[number, number, number]> = [
   [1234, -64, 32],
 ];
 type Malha = { v: number[]; tri: number };
-const ler = (f: string) => JSON.parse(readFileSync(`public/data/${f}`, 'utf8')) as { meshes: Record<string, Malha> };
+// Fim das copas de reserva: a forma da copa clássica se mede na oficina.
+const ler = (f: string) => lerComCopas(f) as { meshes: Record<string, Malha> };
 const F0 = ler('flora.json').meshes, F1 = ler('flora_f1.json').meshes, ESTILO = ler('flora_estilo.json').meshes;
 
 const vegetacoes = new Map<string, ArvoreMapa[]>();

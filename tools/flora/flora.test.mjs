@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { generate, empacotar, serializar, ARVORES } from './cli.mjs';
+import { ancorasNaCasca, resumoDaCopa } from './copa_resumo.mjs';
 import { arvore, betula, emCartoes, Oficina, RNG, salgueiro, tilia } from './geometry.mjs';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
@@ -30,7 +31,10 @@ test('24 meshes: the five trees in the asset are exactly the workshop output (--
     assert.ok(mesh.tri > 0, name);
   }
   const trees = Object.fromEntries(ARVORES.flatMap(s => Object.entries(generate(s))));
-  for (const [name, mesh] of Object.entries(trees)) assert.deepEqual(frozen.meshes[name], mesh, `${name} = oficina`);
+  // Fim das copas de reserva: a copa clássica vai como resumo (tri, y0, y1).
+  for (const [name, mesh] of Object.entries(trees)) {
+    assert.deepEqual(frozen.meshes[name], name.startsWith('Folhas_') ? resumoDaCopa(mesh) : mesh, `${name} = oficina`);
+  }
   // Empacotar de novo não muda um byte.
   assert.equal(sha(serializar(empacotar(frozen))), sha(frozenBytes));
 });
@@ -101,7 +105,8 @@ test('T2b: âncoras de flor da tília no asset; bétula de casca branca, sem ân
     assert.ok(claros > 0.55, `${seed}: casca clara ${claros.toFixed(2)}`);
   }
   assert.deepEqual(Object.keys(frozen.meta.ancoras).sort(), ['Tilia_0', 'Tilia_1']);
-  assert.deepEqual(frozen.meta.ancoras.Tilia_0, tilia(20261126).ancoras);
+  // As flores já vão na casca da copa clássica (que o asset leva só como resumo).
+  assert.deepEqual(frozen.meta.ancoras.Tilia_0, ancorasNaCasca({ Tilia_0: tilia(20261126).ancoras }, generate('tilia')).Tilia_0);
 });
 
 test('CLI creates deterministic SVG/JSON candidate and report; rejects the asset as --out', () => {

@@ -207,9 +207,11 @@ anterior também reaproveita o cache antigo quando o hash confere (1,3 MB).
   vem do build em `__GALAPAGO_ARQUIVOS__`): cada versão recebe os bytes
   dela, e a aba antiga nunca lê o dado da nova.
 - **Sob demanda** (`SOB_DEMANDA` no build): o que só uma qualidade usa
-  (a copa T3 e o atlas) não entra no precache obrigatório. A página pede
+  (a copa T3 e o atlas na alta e na média; as copas em cartões,
+  `flora_estilo_copas.json`, na baixa) não entra no precache obrigatório. A página pede
   quando precisa e o SW guarda a cópia conferida; numa versão nova, ela é
-  atualizada junto só se o aparelho já a usava. Na baixa não é baixada.
+  atualizada junto só se o aparelho já a usava. Cada qualidade baixa só
+  a sua copa.
 - O three vai num chunk próprio (`assets/three-*.js`, ~160 KB gzip), que não
   muda entre deploys do jogo.
 - Navegação: rede primeiro (ao reabrir com rede, abre a versão publicada);

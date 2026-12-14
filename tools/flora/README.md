@@ -48,14 +48,16 @@ de mudar a vegetação publicada.
 ## E3 — copas do estilo novo
 
 ```sh
-node tools/flora/cli-estilo.mjs    # gera web/public/data/flora_estilo.json
+node tools/flora/cli-estilo.mjs    # gera flora_estilo.json e flora_estilo_copas.json (as copas)
 node --test tools/flora/estilo.test.mjs
 ```
 
 `emCartoes(fn)` (em `geometry.mjs`) roda qualquer gerador com cada folha
 como um cartão triangular e normais esféricas por tufo (`agrupar`) e por
 copa; parâmetros em `CARTAO`. Fora dele a saída é a de sempre: `flora.json`
-e `flora_f1.json` continuam reproduzíveis.
+e `flora_f1.json` continuam reproduzíveis. As copas `Folhas_*` desses dois
+vão só como resumo (`copa_resumo.mjs`: `tri`, `y0`, `y1` e as âncoras na
+casca): o jogo usa a copa T3 (alta e média) ou a em cartões (baixa).
 
 ## T3 — folhagem de ramos e billboards
 

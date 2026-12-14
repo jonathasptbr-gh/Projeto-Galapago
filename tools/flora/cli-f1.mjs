@@ -5,13 +5,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { bounds, preview } from './cli.mjs';
+import { bounds, generate, preview } from './cli.mjs';
+import { ancorasNaCasca, comCopasResumidas } from './copa_resumo.mjs';
 import { gerarArvoreF1 } from './f1.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, '../..');
 const REGISTRO = path.join(ROOT, 'dados/flora_especies.json');
-const FROZEN = path.join(ROOT, 'web/public/data/flora.json');
 const SAIDA = path.join(DIR, 'candidates/f1');
 const PACK = path.join(ROOT, 'web/public/data/flora_f1.json');
 const SEED = 20261126;
@@ -47,6 +47,14 @@ export function generateF1(registro, seed = SEED, only = null) {
   return { meshes, anchors, report };
 }
 
+/**
+ * O asset do jogo: lenho completo, copa clássica só como resumo e âncoras de
+ * fruto já na casca dela (fim das copas de reserva, `copa_resumo.mjs`).
+ */
+export function empacotarF1(generated, seed = SEED) {
+  return { meta: { origem: 'oficina F1', seed, ancoras: ancorasNaCasca(generated.anchors, generated.meshes) }, meshes: comCopasResumidas(generated.meshes) };
+}
+
 export function main(argv) {
   if (argv.includes('--help')) {
     console.log('uso: node tools/flora/cli-f1.mjs [--species nome] [--seed inteiro] [--pack] (saída somente em tools/flora/candidates/f1; --pack grava o asset do jogo web/public/data/flora_f1.json)');
@@ -61,7 +69,8 @@ export function main(argv) {
     opts[args[i].slice(2)] = args[i + 1];
   }
   const registro = JSON.parse(fs.readFileSync(REGISTRO, 'utf8'));
-  const reference = JSON.parse(fs.readFileSync(FROZEN, 'utf8'));
+  // A referência F0 sai da oficina (o asset leva só o resumo da copa).
+  const reference = { meshes: { ...generate('mata', SEED, 0), ...generate('betula', SEED, 0) } };
   const seed = opts.seed === undefined ? SEED : Number(opts.seed);
   const generated = generateF1(registro, seed, opts.species ?? null);
   fs.mkdirSync(SAIDA, { recursive: true });
@@ -80,7 +89,7 @@ export function main(argv) {
   fs.writeFileSync(path.join(SAIDA, 'comparacao.json'), `${JSON.stringify({ seed, report: generated.report, referencias: ANCORAS }, null, 2)}\n`);
   if (pack) {
     fs.mkdirSync(path.dirname(PACK), { recursive: true });
-    fs.writeFileSync(PACK, `${JSON.stringify({ meta: { origem: 'oficina F1', seed, ancoras: generated.anchors }, meshes: generated.meshes })}\n`);
+    fs.writeFileSync(PACK, `${JSON.stringify(empacotarF1(generated, seed))}\n`);
     console.log(`Asset F1 do jogo em ${PACK}; flora.json congelado intacto.`);
   }
   console.log(`Candidatas F1 em ${SAIDA}: ${Object.keys(generated.anchors).length} árvores, todas sob seu teto de triângulos.`);

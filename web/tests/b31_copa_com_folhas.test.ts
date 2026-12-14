@@ -9,6 +9,7 @@ import type { ChaoUniforms } from '../src/chao_view';
 import {
   criarSistemaFlora,
   definirFolhagemT3,
+  falhasDaCopa,
   folhagemT3Falhou,
   instalarQuedaSeguraT3,
   reiniciarFolhagemT3ParaTeste,
@@ -28,8 +29,8 @@ import { Tempo, segundosDoJogoNovo } from '../src/sim/tempo';
  * operador (2026-12-14): a brotação fica no começo da primavera (0–0,08 do
  * ano) e o jogo novo começa depois dela (dia 9, 9 h). Estes testes garantem
  * copa cheia no jogo novo e depois da brotação em toda qualidade, a brotação
- * no começo da primavera, e a queda segura para a copa do estilo quando a T3
- * não carrega ou não compila.
+ * no começo da primavera e, quando a T3 não carrega ou não compila, o erro
+ * visível sem copa de reserva (fim das reservas, operador, 2026-12-14).
  */
 
 const QUALIDADES = Object.keys(PERFIS) as NomeQualidade[];
@@ -112,24 +113,36 @@ function montarCopas() {
   expect(copas.length).toBeGreaterThan(0);
   return { sistema, copas };
 }
-/** Toda copa viva com folha desenhável: material da copa e (se T3) atributos e material T3 juntos. */
-function estado(copas: THREE.InstancedMesh[]): 't3' | 'estilo' | 'misto' {
+/**
+ * Estado das copas vivas: material e atributos T3 sempre juntos; `vazia` é a
+ * copa sem geometria (a T3 falhou e não há reserva).
+ */
+function estado(copas: THREE.InstancedMesh[]): 't3' | 'vazia' | 'misto' {
   const t3 = copas.map((c) => (c.material as THREE.Material).name === 'copa-t3');
   for (const c of copas) {
     const temT3 = Boolean(c.geometry.getAttribute('aT3'));
     expect(temT3).toBe((c.material as THREE.Material).name === 'copa-t3');
-    expect(c.geometry.getAttribute('position').count).toBeGreaterThan(0);
+    expect(c.geometry.getAttribute('position').count > 0).toBe(temT3);
     expect(c.count).toBeGreaterThan(0);
   }
-  return t3.every(Boolean) ? 't3' : t3.some(Boolean) ? 'misto' : 'estilo';
+  return t3.every(Boolean) ? 't3' : t3.some(Boolean) ? 'misto' : 'vazia';
 }
 const esperarCarga = () => new Promise((r) => setTimeout(r, 20));
 const T3_JSON = readFileSync('public/data/flora_t3.json', 'utf8');
+let pedidos: string[] = [];
 function servirT3(ok: boolean) {
-  vi.stubGlobal('fetch', vi.fn(async () => (ok ? new Response(T3_JSON, { status: 200 }) : new Response('', { status: 404 }))));
+  pedidos = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    pedidos.push(String(url));
+    return ok && String(url).includes('flora_t3') ? new Response(T3_JSON, { status: 200 }) : new Response('', { status: 404 });
+  }));
 }
+/** Nenhuma copa de reserva foi pedida (nem a do estilo, nem outra). */
+const semReserva = () => expect(pedidos.filter((u) => u.includes('copas') || u.includes('flora_estilo'))).toEqual(
+  pedidos.filter((u) => u.includes('flora_estilo.json')),
+);
 
-describe('B31 — queda segura: sem T3, a copa antiga (nunca árvore sem folhas)', () => {
+describe('B31 — falha da T3: erro visível e nenhuma copa de reserva (decisão do operador, 2026-12-14)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -137,37 +150,46 @@ describe('B31 — queda segura: sem T3, a copa antiga (nunca árvore sem folhas)
     definirFolhagemT3(true);
   });
 
-  it('com o asset e o atlas, a copa vira T3 (o caminho que as quedas desfazem)', async () => {
+  it('com o asset e o atlas, a copa vira T3', async () => {
     servirT3(true);
     vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockResolvedValue(new THREE.Texture());
     const { sistema, copas } = montarCopas();
     await esperarCarga();
     expect(estado(copas)).toBe('t3');
+    expect(falhasDaCopa()).toEqual([]);
+    semReserva();
     sistema.descartar();
   });
 
-  it('flora_t3.json falha (404): fica a copa do estilo', async () => {
+  it('flora_t3.json falha (404): erro no console e no painel, copa vazia, nada baixado no lugar', async () => {
     servirT3(false);
     vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockResolvedValue(new THREE.Texture());
+    const erro = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { sistema, copas } = montarCopas();
     await esperarCarga();
-    expect(estado(copas)).toBe('estilo');
+    expect(estado(copas)).toBe('vazia');
     expect(folhagemT3Falhou()).toBe(true);
+    expect(falhasDaCopa().join('\n')).toContain('flora_t3.json');
+    expect(erro.mock.calls.some((c) => String(c[0]).includes('sem copa de reserva'))).toBe(true);
+    semReserva();
     sistema.descartar();
   });
 
-  it('atlas falha: fica a copa do estilo', async () => {
+  it('atlas falha: erro registrado, copa vazia', async () => {
     servirT3(true);
     vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockRejectedValue(new Error('sem rede'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { sistema, copas } = montarCopas();
     await esperarCarga();
-    expect(estado(copas)).toBe('estilo');
+    expect(estado(copas)).toBe('vazia');
+    expect(falhasDaCopa().join('\n')).toContain('atlas');
+    semReserva();
     sistema.descartar();
   });
 
-  it('shader T3 não compila: volta à copa do estilo; erro de outro shader não mexe na copa', async () => {
+  it('shader T3 não compila: a T3 desliga sem trocar de copa; erro de outro shader não mexe na copa', async () => {
     servirT3(true);
     vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockResolvedValue(new THREE.Texture());
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -191,12 +213,13 @@ describe('B31 — queda segura: sem T3, a copa antiga (nunca árvore sem folhas)
     renderer.debug.onShaderError!(gl, {} as never, vs as WebGLShader, fsOutro as WebGLShader);
     expect(estado(copas)).toBe('t3');
     renderer.debug.onShaderError!(gl, {} as never, vs as WebGLShader, fsT3 as WebGLShader);
-    expect(estado(copas)).toBe('estilo');
+    expect(estado(copas)).toBe('vazia');
+    expect(falhasDaCopa().join('\n')).toContain('shader não compilou');
     // A qualidade voltando para alta/média não religa a T3 quebrada.
     definirFolhagemT3(false);
     definirFolhagemT3(true);
     await esperarCarga();
-    expect(estado(copas)).toBe('estilo');
+    expect(estado(copas)).toBe('vazia');
     sistema.descartar();
   });
 });

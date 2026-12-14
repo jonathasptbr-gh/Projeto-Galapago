@@ -61,9 +61,19 @@ describe('flora.json — o subset da cena antiga', () => {
     let valoresNaoFinitos = 0;
     let coresInvalidas = 0;
     for (const [nome, malha] of Object.entries(FLORA.meshes)) {
-      // T2b: a copa do salgueiro leva também o pêndulo das cortinas (`p`);
-      // V3b: o sub-bosque, os grupos por haste (`fr`, `frondes`, `pivo`).
-      const extras = nome === 'Folhas_Salgueiro_0' ? ['p'] : nome.startsWith('Sub_bosque_') ? ['fr', 'frondes', 'pivo'] : [];
+      if (nome.startsWith('Folhas_')) {
+        // Fim das copas de reserva: a copa clássica vai só como resumo.
+        const r = malha as unknown as { v: number[]; c: string[]; tri: number; y0: number; y1: number };
+        expect(Object.keys(r).sort(), nome).toEqual(['c', 'tri', 'v', 'y0', 'y1']);
+        expect(r.v).toEqual([]);
+        expect(r.c).toEqual([]);
+        expect(r.tri).toBeGreaterThan(0);
+        expect(r.y1).toBeGreaterThan(r.y0);
+        triangulos += r.tri;
+        continue;
+      }
+      // V3b: o sub-bosque leva os grupos por haste (`fr`, `frondes`, `pivo`).
+      const extras = nome.startsWith('Sub_bosque_') ? ['fr', 'frondes', 'pivo'] : [];
       expect(Object.keys(malha).sort()).toEqual(['c', 'tri', 'v', ...extras].sort());
       expect(malha).not.toHaveProperty('n');
       expect(malha).not.toHaveProperty('i');

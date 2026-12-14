@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { especies, hastesDoSubBosque, samambaia, sub_bosque, rocha, tronco, capim } from './geometry.mjs';
+import { ancorasNaCasca, comCopasResumidas } from './copa_resumo.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, '../..');
@@ -145,12 +146,15 @@ export function empacotar(asset, seed = DEFAULT_SEED) {
     const { v, c, tri } = meshes[nome];
     meshes[nome] = hastesDoSubBosque({ v, c, tri });
   }
-  const ordenadas = Object.fromEntries(Object.entries(meshes).sort(([a], [b]) => a.localeCompare(b, 'en')));
+  // Fim das copas de reserva: a copa clássica vai como resumo, e as flores
+  // da tília já na casca dela (`copa_resumo.mjs`).
+  const ancoras = ancorasNaCasca(ancorasF0(seed), meshes);
+  const ordenadas = Object.fromEntries(Object.entries(comCopasResumidas(meshes)).sort(([a], [b]) => a.localeCompare(b, 'en')));
   let vertices = 0, triangulos = 0;
   for (const m of Object.values(ordenadas)) { vertices += m.c.length; triangulos += m.tri; }
   return {
-    _leia: 'Árvores (mata, tília, bétula, arvoreta, salgueiro) geradas por `node tools/flora/cli.mjs --pack`; sub-bosque (com os grupos por haste do V3b), samambaias, rochas e troncos caídos vêm da cena histórica. Não editar à mão. Sem normais: o jogo recomputa.',
-    meta: { fonte: 'oficina F0 (árvores) + cena histórica (resto)', mapa: 'NATUREZA', semente: seed, malhas: Object.keys(ordenadas).length, vertices, triangulos, ancoras: ancorasF0(seed) },
+    _leia: 'Árvores (mata, tília, bétula, arvoreta, salgueiro) geradas por `node tools/flora/cli.mjs --pack`; sub-bosque (com os grupos por haste do V3b), samambaias, rochas e troncos caídos vêm da cena histórica. As copas Folhas_* vão só como resumo (tri, y0, y1): o jogo usa a copa T3 ou a do estilo; as âncoras da tília já estão na casca. Não editar à mão. Sem normais: o jogo recomputa.',
+    meta: { fonte: 'oficina F0 (árvores) + cena histórica (resto)', mapa: 'NATUREZA', semente: seed, malhas: Object.keys(ordenadas).length, vertices, triangulos, ancoras },
     meshes: ordenadas,
   };
 }

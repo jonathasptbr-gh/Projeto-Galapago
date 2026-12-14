@@ -7,7 +7,8 @@ import { atributoT3, maiorBillboard, validarFloraT3 } from '../src/copa_t3_view'
 import { makeGeometry } from '../src/world';
 
 const t3 = JSON.parse(readFileSync('public/data/flora_t3.json', 'utf8'));
-const estilo = JSON.parse(readFileSync('public/data/flora_estilo.json', 'utf8'));
+// As copas em cartões têm arquivo próprio (fim das copas de reserva).
+const estilo = JSON.parse(readFileSync('public/data/flora_estilo_copas.json', 'utf8'));
 
 describe('T3 — folhagem E', () => {
   it('desfolha gradual: brota no começo da primavera, cheia no verão, cai aos poucos no outono, nua no inverno', () => {

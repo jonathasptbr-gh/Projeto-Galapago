@@ -11,6 +11,8 @@ import type { Plugin } from 'vite';
 export const SOB_DEMANDA: readonly string[] = [
   'data/flora_t3.json',
   'data/flora_t3_atlas.png',
+  // Fim das copas de reserva: a copa em cartões é só da baixa.
+  'data/flora_estilo_copas.json',
 ];
 
 /** Fora da lista do SW: o próprio script e o carimbo do CI (rede sempre). */

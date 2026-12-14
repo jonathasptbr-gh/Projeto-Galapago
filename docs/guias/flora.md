@@ -16,7 +16,28 @@ pré-construção também roda) carrega [`flora.json`](../../web/public/data/flo
 pareados, samambaias, sub-bosque, rochas e troncos caídos) e
 [`flora_f1.json`](../../web/public/data/flora_f1.json) (seis espécies F1 com
 duas variantes). Falha de carregamento usa árvores simples, sem apagar a
-vegetação da simulação. A copa recebe vento, estação, neve e oclusão diante
+vegetação da simulação.
+
+**Copa sem reserva** (operador, 2026-12-14: "não precisamos de reserva, o
+objetivo é fazer a T3 funcionar"): a alta e a média baixam e usam **só a
+copa T3** (`flora_t3.json` e o atlas); a baixa, **só a copa do estilo**
+([`flora_estilo_copas.json`](../../web/public/data/flora_estilo_copas.json)).
+A copa clássica `Folhas_*` de `flora.json`/`flora_f1.json` vai **só como
+resumo** (`tri`, `y0`, `y1`, sem vértices, por
+[`copa_resumo.mjs`](../../tools/flora/copa_resumo.mjs)): é o que o plano lê
+dela (triângulos, encaixe da curva da beira, pé engrossado do tronco), e as
+âncoras de fruto e de flor já vão levadas à casca dela. O plano fica igual
+bit a bit ([teste](../../web/tests/copa_sem_reserva.test.ts)). O boot
+espera a copa da qualidade junto da flora (`carregarCopasDaQualidade`); na
+troca de qualidade a copa atual fica até a nova chegar. Medido (arquivos de
+flora, JSON.parse no node, objetos lidos; buffers de copa estimados):
+
+| qualidade | baixado (cru / gzip) | parse | objetos lidos | buffers de copa |
+|---|---|---|---|---|
+| alta e média, antes | 15,65 / 2,76 MB | 59 ms | 19,4 MB | ≤ 12,0 MB |
+| alta e média, depois | 8,99 / 1,55 MB | 31 ms | 11,7 MB | ≤ 5,0 MB |
+| baixa, antes | 8,86 / 1,49 MB | 32 ms | 10,3 MB | ≤ 7,0 MB |
+| baixa, depois | 4,19 / 0,83 MB | 16 ms | 4,9 MB | ≤ 1,4 MB | A copa recebe vento, estação, neve e oclusão diante
 da criatura; parâmetros de cada F1 estão em
 [`flora_especies.json`](../../dados/flora_especies.json). Nas âncoras de
 cada F1 nascem os **frutos**, que seguem o calendário (seção abaixo).
@@ -27,9 +48,10 @@ cada F1 nascem os **frutos**, que seguem o calendário (seção abaixo).
   gera as cinco árvores F0: mata, tília (copa em domo), bétula (casca
   branca), arvoreta, salgueiro (T2 e T2b, abaixo). `node tools/flora/cli.mjs --species tilia`
   gera candidatas/relatório; `node tools/flora/cli.mjs --pack` escreve as
-  cinco no asset do jogo. Samambaias, sub-bosque, rochas e troncos caídos
-  do `flora.json` são o material histórico: ficam como reserva enquanto o
-  `flora_estilo.json` carrega (e se ele falhar); o sub-bosque fica sempre.
+  cinco no asset do jogo (a copa como resumo). Samambaias, sub-bosque,
+  rochas e troncos caídos do `flora.json` são o material histórico: ficam
+  enquanto o `flora_estilo.json` carrega (e se ele falhar); o sub-bosque
+  fica sempre.
 - [F1](../../tools/flora/f1.mjs) / `node tools/flora/cli-f1.mjs --pack`
   gera carvalho, macieira, cerejeira, castanheiro, pereira e conífera.
   Conferir os limites de triângulos e rodar `node --test tools/flora/flora.test.mjs`
@@ -38,13 +60,12 @@ cada F1 nascem os **frutos**, que seguem o calendário (seção abaixo).
   (`Folhas_*`, F0 e F1, mesmas sementes) em **cartões de folha** — um
   triângulo maior por folha, base no galho e ponta para fora — com **normais
   esféricas** (metade para fora do tufo, metade para fora da copa, leve viés
-  para cima) e grava [`flora_estilo.json`](../../web/public/data/flora_estilo.json).
-  A cena o busca ao iniciar e troca os atributos da geometria
-  compartilhada de cada malha (`carregarFloraEstilo` em
-  `flora_detalhada.ts`), sem recriar instâncias; no verso do cartão a
-  normal não é invertida (uniforme `uCopaEsferica`, 0 enquanto o asset não
-  chega).
-- Samambaia, rocha e tronco caído (E4): o mesmo comando grava no `flora_estilo.json`
+  para cima) e grava [`flora_estilo_copas.json`](../../web/public/data/flora_estilo_copas.json),
+  a copa da qualidade baixa (`carregarCopasEstilo`). A cena veste a
+  geometria compartilhada de cada copa com ela (ou com a T3), sem recriar
+  instâncias; no verso do cartão a normal não é invertida (uniforme
+  `uCopaEsferica`, sempre 1: a T3 também tem normal esférica).
+- Samambaia, rocha e tronco caído (E4): o mesmo comando grava no [`flora_estilo.json`](../../web/public/data/flora_estilo.json)
   **samambaias, rochas e o tronco caído** refeitos (`samambaiaEstilo`,
   `rochaEstilo`, `troncoCaidoEstilo` com `OficinaSuave` em `geometry.mjs`):
   cor **e** normal por vértice. Samambaia: frondes em arco com folíolos de um
@@ -54,7 +75,8 @@ cada F1 nascem os **frutos**, que seguem o calendário (seção abaixo).
   base escura, topo claro, musgo em parte delas (56). Tronco caído: 8 lados
   com chanfro nas pontas, topo de madeira com anel, tocos quebrados e musgo
   (191). Normais de quina por `suavizar` (`SUAVE`: vinco e peso da faceta).
-  A troca é a mesma das copas, por nome. Troncos de árvore e sub-bosque não
+  A cena troca os atributos da geometria compartilhada por nome quando o
+  arquivo chega (`carregarFloraEstilo`). Troncos de árvore e sub-bosque não
   mudam. Teste: `node --test tools/flora/estilo.test.mjs`.
 - `flora.json` e `flora_f1.json` são usados pela cena, não exemplos. Malhas
   têm vértices, cores hex e triângulos sem índice; não editar os JSONs à mão.
@@ -595,11 +617,13 @@ Decisão do operador (2026-12-14), opção E do
   copa cheia no jogo novo e do dia 9 ao fim do verão, quase cheia na
   primeira semana do outono, em toda qualidade, e a brotação no começo da
   primavera.
-- **Queda segura** (B31): se `flora_t3.json` ou o atlas não carregam, ou o
-  shader da copa T3 (ou da sombra dela) não compila no aparelho
-  (`instalarQuedaSeguraT3`, pelo `renderer.debug.onShaderError`), a T3 fica
-  desligada até recarregar e toda copa volta à do estilo (E3) — nunca
-  árvore sem folhas. O mesmo teste cobre as três falhas.
+- **Falha da T3, sem reserva** (B31; operador, 2026-12-14): se
+  `flora_t3.json` ou o atlas não carregam, ou o shader da copa T3 (ou da
+  sombra dela) não compila no aparelho (`instalarQuedaSeguraT3`, pelo
+  `renderer.debug.onShaderError`), a T3 fica desligada até recarregar, o
+  erro vai ao console e ao painel `?debug=1` (linha `ERRO copa: …`,
+  `falhasDaCopa`) e a árvore fica **sem copa**: nenhuma outra copa é
+  baixada no lugar. O mesmo teste cobre as três falhas.
   Cada cartão some (triângulo degenerado, sem fragmento) quando o sorteio
   dele, misturado a 25% com o hash da árvore, fica abaixo de `uQuedaT3`.
   Perenes (a conífera) não desfolham. Com T3 a copa não some mais inteira

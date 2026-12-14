@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { lerComCopas } from './copas_classicas';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
@@ -25,8 +25,9 @@ const JANELAS: ReadonlyArray<[number, number, number]> = [
   [1234, -64, 32],
   [99, 160, -96],
 ];
-const base = JSON.parse(readFileSync('public/data/flora.json', 'utf8')) as FloraAsset;
-const f1 = JSON.parse(readFileSync('public/data/flora_f1.json', 'utf8')) as FloraAsset;
+// Fim das copas de reserva: a copa clássica e as âncoras cruas vêm da oficina.
+const base = lerComCopas('flora.json') as FloraAsset;
+const f1 = lerComCopas('flora_f1.json') as FloraAsset;
 const BRUTAS = (f1.meta as { ancoras: Record<string, number[][]> }).ancoras;
 /** As âncoras como o jogo as usa: na casca da copa (`carregarFloraF1`). */
 const ANCORAS = ancorasDoAsset(BRUTAS, f1.meshes);

@@ -53,8 +53,10 @@ function vento() {
 }
 
 function alturaDaMalha(nomeMalha: string): number {
-  const v = ASSET.meshes[nomeMalha].v;
-  let max = -Infinity;
+  // A copa vai como resumo (`y1`): fim das copas de reserva.
+  const m = ASSET.meshes[nomeMalha] as { v: number[]; y1?: number };
+  const v = m.v;
+  let max = m.y1 ?? -Infinity;
   for (let i = 1; i < v.length; i += 3) max = Math.max(max, v[i]);
   return max;
 }
@@ -335,12 +337,18 @@ describe('flora detalhada — cena three sem WebGL', () => {
       expect(inst.count).toBe(
         (inst.userData as { quantidade: number }).quantidade,
       );
-      triangulos += (inst.geometry.getAttribute('position').count / 3) * inst.count;
+      // A copa da cena é a da qualidade (T3 ou estilo, aqui sem rede: vazia); o
+      // plano conta os triângulos do resumo da copa clássica.
+      const malha = (inst.userData as { malha: string }).malha;
+      triangulos += malha.startsWith('Folhas_')
+        ? ASSET.meshes[malha].tri! * inst.count
+        : (inst.geometry.getAttribute('position').count / 3) * inst.count;
     }
     expect(triangulos).toBe(cena.triangulos);
     // L5: tronco e copa têm geometria própria (o `aCurva` por instância) que
     // divide os atributos da compartilhada; guarda-se o atributo de posição.
-    const posicoes = new Set(daFlora.map((c) => (c as THREE.InstancedMesh).geometry.getAttribute('position')));
+    // (A copa, sem rede aqui, fica vazia: fim das copas de reserva.)
+    const posicoes = new Set(daFlora.filter((c) => !c.name.startsWith('flora:Folhas_')).map((c) => (c as THREE.InstancedMesh).geometry.getAttribute('position')));
     const envoltas = cena.grupo.children.map((c) => (c as THREE.InstancedMesh).geometry).filter((g) => g.userData.envolta);
     expect(envoltas.length).toBeGreaterThan(0);
     for (const g of envoltas) expect(g.getAttribute('aCurva').count).toBe(g.getAttribute('aCurva').array.length / 4);

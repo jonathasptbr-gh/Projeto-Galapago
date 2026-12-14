@@ -67,3 +67,9 @@ test('F1: valida entradas para não criar malhas invisíveis/fora do teto', () =
   alterado.especies.carvalho.forma.altura = [-1, 0];
   assert.throws(() => generateF1(alterado, 1, 'carvalho'), /inválida/);
 });
+
+test('flora_f1.json é exatamente a saída do --pack (copa clássica como resumo, âncoras na casca)', async () => {
+  const { empacotarF1, generateF1 } = await import('./cli-f1.mjs');
+  const pack = JSON.parse(fs.readFileSync(path.resolve(dir, '../../web/public/data/flora_f1.json'), 'utf8'));
+  assert.deepEqual(pack, JSON.parse(JSON.stringify(empacotarF1(generateF1(registro)))));
+});

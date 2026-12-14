@@ -28,6 +28,8 @@ export const MIOLO_TRONCO = 0.16;
 
 interface MalhaV {
   v: number[];
+  /** O menor Y da copa resumida (fim das copas de reserva: a copa clássica vai sem vértices). */
+  y0?: number;
 }
 
 function suave(t: number): number {
@@ -65,7 +67,7 @@ export function engrossarTroncosF1<M extends MalhaV>(meshes: Record<string, M>):
     const fator = ENGROSSA_TRONCO[m[1]];
     const copa = meshes[`Folhas_${m[1]}_${m[2]}`];
     if (!fator || !copa) continue;
-    let y0 = Infinity;
+    let y0 = copa.y0 ?? Infinity;
     for (let i = 1; i < copa.v.length; i += 3) y0 = Math.min(y0, copa.v[i]);
     out[nome] = engrossarTronco(meshes[nome], fator, y0 * ENGROSSA_ATE);
   }

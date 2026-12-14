@@ -176,6 +176,8 @@ export function carregarFloraF1(): Promise<FloraAsset | null> {
     promessaF1 = (async () => {
       // F2: o estilo vem junto (em paralelo): as moitas da F2 moram nele.
       const estilo = carregarEstiloLido();
+      // E a copa da qualidade (T3 ou a do estilo), também em paralelo.
+      const copas = carregarCopasDaQualidade();
       const base = await carregarFloraDetalhada();
       if (!base) return null;
       const url = urlDoArquivo('data/flora_f1.json');
@@ -204,6 +206,7 @@ export function carregarFloraF1(): Promise<FloraAsset | null> {
         if (a.length) caidos[nome] = a;
       }
       const ancoras = { ...ancorasF1, ...f2.ancoras, ...caidos };
+      await copas;
       return {
         meta: base.meta,
         meshes: { ...base.meshes, ...novos.meshes, ...f2.meshes },
@@ -278,21 +281,36 @@ export function folhagemT3Desejada(): boolean {
   return folhagemT3Ligada;
 }
 /**
- * B31 — queda segura: o shader da copa T3 não compilou (GPU de celular) ou o
- * asset não carregou. Daí até recarregar a página, toda árvore volta à copa do
- * estilo (E3): nunca árvore sem folhas por falha da T3.
+ * Fim das copas de reserva (decisão do operador, 2026-12-14: "não precisamos
+ * de reserva, o objetivo é fazer a T3 funcionar"): a alta e a média baixam e
+ * usam SÓ a copa T3; a baixa, só a copa do estilo (`flora_estilo_copas.json`).
+ * A copa clássica de `flora.json`/`flora_f1.json` vai só como resumo
+ * (`tools/flora/copa_resumo.mjs`). Se a copa da qualidade falha (asset, atlas
+ * ou shader da T3), o erro fica no console e no painel `?debug=1`
+ * (`falhasDaCopa`) e a árvore fica sem copa até recarregar: nenhuma outra copa
+ * é baixada no lugar.
  */
 let folhagemT3Quebrada = false;
+const falhas: string[] = [];
 export function folhagemT3Falhou(): boolean {
   return folhagemT3Quebrada;
+}
+/** As falhas de copa desta sessão, para o painel `?debug=1`. */
+export function falhasDaCopa(): readonly string[] {
+  return falhas;
+}
+function registrarFalhaCopa(texto: string, erro?: unknown): void {
+  const linha = `ERRO copa: ${texto}`;
+  if (!falhas.includes(linha)) falhas.push(linha);
+  console.error(`[flora] ${texto} (sem copa de reserva)`, ...(erro === undefined ? [] : [erro]));
 }
 export function marcarFolhagemT3Quebrada(motivo: string): void {
   if (folhagemT3Quebrada) return;
   folhagemT3Quebrada = true;
-  console.warn(`[flora] copa T3 desligada (${motivo}); ficam as copas do estilo`);
+  registrarFalhaCopa(`T3 desligada: ${motivo}`);
   for (const f of sistemasT3) f();
 }
-/** Some o programa que usa o atlas T3 (copa ou sombra dela) e não compila: cai para a copa do estilo. */
+/** Some o programa que usa o atlas T3 (copa ou sombra dela) e não compila: a copa T3 fica desligada (sem reserva). */
 export function ehShaderT3(gl: Pick<WebGLRenderingContext, 'getShaderSource'>, vs: WebGLShader, fs: WebGLShader): boolean {
   return /uAtlasT3/.test(`${gl.getShaderSource(vs) ?? ''}\n${gl.getShaderSource(fs) ?? ''}`);
 }
@@ -309,10 +327,14 @@ export function instalarQuedaSeguraT3(renderer: Pick<THREE.WebGLRenderer, 'debug
     if (ehShaderT3(gl, vs, fs)) marcarFolhagemT3Quebrada('shader não compilou');
   };
 }
-/** Só para testes: esquece o asset buscado e a falha marcada. */
+/** Só para testes: esquece os assets de copa buscados e as falhas marcadas. */
 export function reiniciarFolhagemT3ParaTeste(): void {
   promessaT3 = null;
+  promessaAtlasT3 = null;
+  promessaCopasEstilo = null;
   folhagemT3Quebrada = false;
+  copasEstiloQuebradas = false;
+  falhas.length = 0;
 }
 let promessaT3: Promise<Record<string, MalhaT3> | null> | null = null;
 /** Busca `flora_t3.json` uma vez (só quando a qualidade pede). */
@@ -324,11 +346,49 @@ export function carregarFloraT3(): Promise<Record<string, MalhaT3> | null> {
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
       return validarFloraT3(await resposta.json());
     })().catch((erro: unknown) => {
-      console.warn('[flora] flora_t3.json indisponível; ficam as copas do estilo:', erro);
+      registrarFalhaCopa('flora_t3.json indisponível', erro);
       return null;
     });
   }
   return promessaT3;
+}
+let promessaAtlasT3: Promise<THREE.Texture | null> | null = null;
+/** O atlas da T3, buscado uma vez (a textura vai aos uniformes de cada sistema). */
+export function carregarTexturaAtlasT3(): Promise<THREE.Texture | null> {
+  if (!promessaAtlasT3) promessaAtlasT3 = carregarAtlasT3(urlDoArquivo('data/flora_t3_atlas.png'));
+  return promessaAtlasT3;
+}
+
+let promessaCopasEstilo: Promise<Record<string, MalhaFloraEstilo> | null> | null = null;
+let copasEstiloQuebradas = false;
+/** As copas em cartões (E3), só da qualidade baixa: `flora_estilo_copas.json`, buscado uma vez. */
+export function carregarCopasEstilo(): Promise<Record<string, MalhaFloraEstilo> | null> {
+  if (!promessaCopasEstilo) {
+    promessaCopasEstilo = (async () => {
+      const url = urlDoArquivo('data/flora_estilo_copas.json');
+      const resposta = await fetch(url);
+      if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
+      const copas = validarFloraEstilo(await resposta.json());
+      for (const nome of Object.keys(copas)) if (!nome.startsWith('Folhas_')) throw new Error(`flora_estilo_copas.json: ${nome} não é copa`);
+      return copas;
+    })().catch((erro: unknown) => {
+      copasEstiloQuebradas = true;
+      registrarFalhaCopa('flora_estilo_copas.json indisponível', erro);
+      for (const f of sistemasT3) f();
+      return null;
+    });
+  }
+  return promessaCopasEstilo;
+}
+
+/**
+ * A copa da qualidade atual, pronta (ou falha registrada): o boot espera por
+ * ela junto da flora, para a árvore nunca aparecer sem copa no começo.
+ */
+export function carregarCopasDaQualidade(): Promise<unknown> {
+  return folhagemT3Ligada
+    ? Promise.all([carregarFloraT3(), carregarTexturaAtlasT3()])
+    : carregarCopasEstilo();
 }
 
 /**
@@ -638,6 +698,16 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     if (cache) return cache;
     const malha = asset.meshes[nome];
     if (!malha) return null;
+    if (nome.startsWith('Folhas_')) {
+      // A copa clássica do asset é só resumo: a geometria nasce vazia e veste
+      // a copa da qualidade (T3 ou a do estilo) quando ela estiver pronta.
+      const geo = new THREE.BufferGeometry();
+      geo.name = nome;
+      esvaziar(geo);
+      geometrias.set(nome, geo);
+      vestirCopaGeo(nome, geo);
+      return geo;
+    }
     // Cópias: o `makeGeometry` corrige o winding NO ARRAY (Godot horário →
     // three anti-horário). Passar o asset direto o mutaria a cada chamada.
     const data: MeshData = {
@@ -684,9 +754,11 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   let malhasT3: Record<string, MalhaT3> | null = null;
   let atlasT3 = false;
   const feitosT3 = new Map<string, AtributosMalha | null>();
-  const t3Ativo = (): boolean => folhagemT3Ligada && !folhagemT3Quebrada && atlasT3 && malhasT3 !== null;
+  // Baixa: as copas em cartões (E3), de `flora_estilo_copas.json`.
+  let copasEstilo: Record<string, MalhaFloraEstilo> | null = null;
+  const feitosEstilo = new Map<string, AtributosMalha | null>();
   function t3De(nome: string): AtributosMalha | null {
-    if (!t3Ativo() || !nome.startsWith('Folhas_')) return null;
+    if (!atlasT3 || !malhasT3) return null;
     const pronto = feitosT3.get(nome);
     if (pronto !== undefined) return pronto;
     const malha = malhasT3![nome];
@@ -703,17 +775,66 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   }
   /** Instâncias de copa vivas, para trocar o material quando a qualidade muda. */
   const copasVivas = new Set<THREE.InstancedMesh>();
+  function copaEstiloDe(nome: string): AtributosMalha | null {
+    if (!copasEstilo) return null;
+    const pronto = feitosEstilo.get(nome);
+    if (pronto !== undefined) return pronto;
+    const malha = copasEstilo[nome];
+    let feito: AtributosMalha | null = null;
+    if (malha) {
+      const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
+      if (malha.p) geo.setAttribute('aPendulo', atributoPendulo(malha.p));
+      feito = atributosDe(geo);
+    }
+    feitosEstilo.set(nome, feito);
+    return feito;
+  }
+  /**
+   * A copa que a qualidade pede: T3 (alta, média) ou a do estilo (baixa).
+   * `undefined`: ainda carregando (fica a que está na geometria, na troca de
+   * qualidade); `null`: falhou ou não há essa copa — a geometria fica vazia,
+   * sem reserva.
+   */
+  function copaDesejada(nome: string): { fonte: 't3' | 'estilo'; alvo: AtributosMalha | null } | undefined {
+    if (folhagemT3Ligada) {
+      if (folhagemT3Quebrada) return { fonte: 't3', alvo: null };
+      return atlasT3 && malhasT3 ? { fonte: 't3', alvo: t3De(nome) } : undefined;
+    }
+    if (copasEstiloQuebradas) return { fonte: 'estilo', alvo: null };
+    return copasEstilo ? { fonte: 'estilo', alvo: copaEstiloDe(nome) } : undefined;
+  }
+  function esvaziar(geo: THREE.BufferGeometry): void {
+    for (const a of ['position', 'color', 'normal'] as const) geo.setAttribute(a, new THREE.BufferAttribute(new Float32Array(0), 3));
+    for (const a of ['aPendulo', 'aUvT3', 'aT3'] as const) geo.deleteAttribute(a);
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0);
+    geo.userData.copa = null;
+  }
+  function vestirCopaGeo(nome: string, geo: THREE.BufferGeometry): void {
+    const desejada = copaDesejada(nome);
+    if (desejada === undefined) return;
+    const { fonte, alvo } = desejada;
+    if (!alvo) {
+      if (geo.userData.copa !== null) esvaziar(geo);
+    } else if (geo.getAttribute('position') !== alvo.position) {
+      aplicarAtributos(geo, alvo);
+      geo.boundingSphere = alvo.esfera.clone();
+      geo.userData.copa = fonte;
+    }
+    for (const e of envoltas.get(nome) ?? []) vestirEnvolta(geo, e);
+  }
   function vestirCopa(inst: THREE.InstancedMesh): void {
     const nome = inst.userData.malha as string;
-    const t3 = t3De(nome) !== null;
+    const t3 = geometrias.get(nome)?.userData.copa === 't3';
     inst.material = materialDoTipo('copa', materiais, nome, t3);
     inst.customDepthMaterial = t3
       ? (nome.startsWith('Folhas_Conifera_') ? materiais.t3.sombraPerene : materiais.t3.sombra)
       : materiais.sombraArvore;
+    // A esfera da copa muda quando a copa chega: a da instância acompanha.
+    if (typeof inst.computeBoundingSphere === 'function') inst.computeBoundingSphere();
   }
-  function aplicarT3(): void {
-    if (folhagemT3Ligada && !folhagemT3Quebrada && !malhasT3) {
-      void Promise.all([carregarFloraT3(), carregarAtlasT3(urlDoArquivo('data/flora_t3_atlas.png'), materiais.t3.u)])
+  function aplicarCopas(): void {
+    if (folhagemT3Ligada && !folhagemT3Quebrada && !(malhasT3 && atlasT3)) {
+      void Promise.all([carregarFloraT3(), carregarTexturaAtlasT3()])
         .then(([malhas, atlas]) => {
           if (!malhas || !atlas) {
             marcarFolhagemT3Quebrada(!malhas ? 'flora_t3.json não carregou' : 'atlas não carregou');
@@ -721,14 +842,22 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
           }
           if (malhasT3) return;
           malhasT3 = malhas;
+          materiais.t3.u.uAtlasT3.value = atlas;
           atlasT3 = true;
-          aplicarT3();
+          aplicarCopas();
         });
     }
-    for (const [nome, geo] of geometrias) if (nome.startsWith('Folhas_')) vestir(nome, geo);
+    if (!folhagemT3Ligada && !copasEstiloQuebradas && !copasEstilo) {
+      void carregarCopasEstilo().then((copas) => {
+        if (!copas || copasEstilo) return;
+        copasEstilo = copas;
+        aplicarCopas();
+      });
+    }
+    for (const [nome, geo] of geometrias) if (nome.startsWith('Folhas_')) vestirCopaGeo(nome, geo);
     for (const inst of copasVivas) vestirCopa(inst);
   }
-  sistemasT3.add(aplicarT3);
+  sistemasT3.add(aplicarCopas);
 
   function atributosDe(geo: THREE.BufferGeometry): AtributosMalha {
     return {
@@ -755,13 +884,26 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     novos.set(nome, feito);
     return feito;
   }
+  /** Samambaia, rocha e tronco caído: a malha do estilo (E4) sobre a do \`flora.json\`. */
   function vestir(nome: string, geo: THREE.BufferGeometry): void {
+    if (nome.startsWith('Folhas_')) {
+      vestirCopaGeo(nome, geo);
+      return;
+    }
     const antigo = antigos.get(nome);
     if (!antigo) return;
     const novo = novoDe(nome);
-    const t3 = t3De(nome);
-    const alvo = t3 || novo || antigo;
+    const alvo = novo || antigo;
     if (geo.getAttribute('position') === alvo.position) return;
+    aplicarAtributos(geo, alvo);
+    // Esfera que cobre as duas versões: as instâncias já montadas guardam a
+    // esfera da geometria e não podem ser cortadas da tela na troca.
+    const esfera = antigo.esfera.clone();
+    if (novo) esfera.union(novo.esfera);
+    geo.boundingSphere = esfera;
+    for (const e of envoltas.get(nome) ?? []) vestirEnvolta(geo, e);
+  }
+  function aplicarAtributos(geo: THREE.BufferGeometry, alvo: AtributosMalha): void {
     if (alvo.uvT3 && alvo.bT3) {
       geo.setAttribute('aUvT3', alvo.uvT3);
       geo.setAttribute('aT3', alvo.bT3);
@@ -775,13 +917,6 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     if (alvo.pendulo) geo.setAttribute('aPendulo', alvo.pendulo);
     else geo.deleteAttribute('aPendulo');
     if (alvo.fronde) geo.setAttribute('aFronde', alvo.fronde);
-    // Esfera que cobre as duas versões: as instâncias já montadas guardam a
-    // esfera da geometria e não podem ser cortadas da tela na troca.
-    const esfera = antigo.esfera.clone();
-    if (novo) esfera.union(novo.esfera);
-    if (t3) esfera.union(t3.esfera);
-    geo.boundingSphere = esfera;
-    for (const e of envoltas.get(nome) ?? []) vestirEnvolta(geo, e);
   }
 
   /**
@@ -823,16 +958,17 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     e.dispose();
   }
   function aplicarEstilo(): void {
-    for (const [nome, geo] of geometrias) vestir(nome, geo);
-    materiais.copaEsferica.value = malhasEstilo ? 1 : 0;
+    for (const [nome, geo] of geometrias) if (!nome.startsWith('Folhas_')) vestir(nome, geo);
   }
-  // O asset-base mantém a mata enquanto a arte pintada carrega, ou se falhar.
-  // A atualização alcança inclusive chunks preparados, sem recriar instâncias.
+  // Samambaia, rocha e tronco caído: a malha do `flora.json` enquanto a do
+  // estilo (E4) carrega, ou se falhar. Alcança inclusive chunks preparados.
   void carregarFloraEstilo().then((malhas) => {
     malhasEstilo = malhas;
     aplicarEstilo();
   });
-  aplicarT3();
+  // As copas (T3 e a do estilo) têm normal esférica: o verso não inverte.
+  materiais.copaEsferica.value = 1;
+  aplicarCopas();
 
   /**
    * O plano já em buffers (do Worker, ou do `floraTipada` aqui) vira um
@@ -936,7 +1072,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const descartar = (): void => {
     for (const geo of geometrias.values()) geo.dispose();
     geometrias.clear();
-    sistemasT3.delete(aplicarT3);
+    sistemasT3.delete(aplicarCopas);
     copasVivas.clear();
     for (const mat of [materiais.t3.copa, materiais.t3.copaSalgueiro, materiais.t3.copaPerene, materiais.t3.sombra, materiais.t3.sombraPerene]) mat?.dispose();
     for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.samambaia, materiais.taboa, materiais.f2.arbusto, materiais.f2.baixo, materiais.f2.erva, materiais.f2.perene, materiais.copaPerene, materiais.sombraArvore, materialFruto, materialCogumelo]) mat?.dispose();

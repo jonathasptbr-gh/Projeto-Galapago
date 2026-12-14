@@ -238,7 +238,8 @@ export function ancorasDoAsset(
   const out: Record<string, number[][]> = {};
   for (const nome of Object.keys(ancoras).sort()) {
     const folhas = malhas[`Folhas_${nome}`]?.v;
-    out[nome] = folhas ? ancoraNaCasca(ancoras[nome], folhas) : ancoras[nome].map((a) => [a[0], a[1], a[2]]);
+    // A copa resumida (sem vértices) já traz as âncoras na casca (`tools/flora/copa_resumo.mjs`).
+    out[nome] = folhas?.length ? ancoraNaCasca(ancoras[nome], folhas) : ancoras[nome].map((a) => [a[0], a[1], a[2]]);
   }
   return out;
 }

@@ -8,6 +8,8 @@ import type { ChaoUniforms } from '../src/chao_view';
 import {
   aplicarCopaEsferica,
   criarSistemaFlora,
+  definirFolhagemT3,
+  reiniciarFolhagemT3ParaTeste,
   validarFloraEstilo,
   type FloraAsset,
 } from '../src/flora_detalhada';
@@ -15,6 +17,7 @@ import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import floraJson from '../public/data/flora.json';
 import estiloJson from '../public/data/flora_estilo.json';
+import copasJson from '../public/data/flora_estilo_copas.json';
 
 const ASSET = floraJson as unknown as FloraAsset;
 const ORIGEM = origemDoSelo(42);
@@ -31,12 +34,20 @@ function sistema() {
   });
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  reiniciarFolhagemT3ParaTeste();
+  definirFolhagemT3(true);
+});
 
 describe('E3/E4 — copas em cartões e chão da mata no estilo novo', () => {
-  it('o asset traz copas, samambaias, rochas e o tronco caído, todos com normais', () => {
+  it('o asset traz samambaias, rochas e o tronco caído; as copas em cartões vêm à parte; todos com normais', () => {
     const malhas = validarFloraEstilo(estiloJson);
-    expect(Object.keys(malhas).filter((n) => n.startsWith('Folhas_')).length).toBeGreaterThanOrEqual(7);
+    // Fim das copas de reserva: as copas em cartões (só da baixa) têm arquivo próprio.
+    expect(Object.keys(malhas).filter((n) => n.startsWith('Folhas_'))).toEqual([]);
+    const copas = validarFloraEstilo(copasJson);
+    expect(Object.keys(copas).every((n) => n.startsWith('Folhas_'))).toBe(true);
+    expect(Object.keys(copas).length).toBe(19);
     for (const n of ['Samambaias_0', 'Samambaias_1', 'Samambaias_2', 'Rochas_0', 'Rochas_1', 'Rochas_2', 'Troncos_caidos']) {
       expect(malhas[n], n).toBeDefined();
     }
@@ -55,8 +66,13 @@ describe('E3/E4 — copas em cartões e chão da mata no estilo novo', () => {
     expect(mat.customProgramCacheKey()).toBe('copa-teste|copa-esferica');
   });
 
-  it('aplica copas em cartões, samambaias e rochas quando a arte pintada chega', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(estiloJson))));
+  it('na baixa, aplica as copas em cartões e, quando a arte pintada chega, samambaias e rochas', async () => {
+    definirFolhagemT3(false);
+    const pedidos: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      pedidos.push(String(url));
+      return new Response(JSON.stringify(String(url).includes('flora_estilo_copas') ? copasJson : estiloJson));
+    }));
     const s = sistema();
     const cena = s.montar(MAPA, VEGETACAO);
     const copa = cena.grupo.children.find((c) => c.name.startsWith('flora:Folhas_')) as THREE.InstancedMesh;
@@ -66,13 +82,16 @@ describe('E3/E4 — copas em cartões e chão da mata no estilo novo', () => {
     const posTronco = tronco.geometry.getAttribute('position');
     const chao = ['Samambaias_', 'Rochas_'].map((p) => cena.grupo.children.find((c) => c.name.startsWith(`flora:${p}`)) as THREE.InstancedMesh);
     const chaoBase = chao.map((m) => m.geometry.getAttribute('normal'));
-    // A mata-base segura a cena enquanto a arte pintada carrega.
-    expect(s.materiais.copaEsferica.value).toBe(0);
+    // As copas (T3 ou estilo) têm normal esférica desde o começo.
+    expect(s.materiais.copaEsferica.value).toBe(1);
 
-    await vi.waitFor(() => expect(s.materiais.copaEsferica.value).toBe(1));
+    await vi.waitFor(() => expect(copa.geometry.getAttribute('position').count).toBeGreaterThan(0));
+    await vi.waitFor(() => expect(chao[0].geometry.getAttribute('normal')).not.toBe(chaoBase[0]));
     const pintada = copa.geometry.getAttribute('position');
     expect(pintada).not.toBe(base);
-    expect(pintada.count).toBe((estiloJson.meshes as Record<string, { c: string[] }>)[nome].c.length);
+    expect(pintada.count).toBe((copasJson.meshes as Record<string, { c: string[] }>)[nome].c.length);
+    // Na baixa a copa T3 nunca é pedida.
+    expect(pedidos.some((u) => u.includes('flora_t3'))).toBe(false);
     // O tronco da árvore não muda; samambaia e rocha (E4) trocam junto.
     expect(tronco.geometry.getAttribute('position')).toBe(posTronco);
     chao.forEach((m, i) => {

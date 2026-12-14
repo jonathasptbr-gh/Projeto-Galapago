@@ -4,20 +4,26 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { arvore, emCartoes, rochaEstilo } from './geometry.mjs';
-import { bounds } from './cli.mjs';
-import { empacotarEstilo, PACK_ESTILO } from './cli-estilo.mjs';
+import { ARVORES, bounds, generate } from './cli.mjs';
+import { generateF1 } from './cli-f1.mjs';
+import { empacotarCopasEstilo, empacotarEstilo, PACK_COPAS_ESTILO, PACK_ESTILO } from './cli-estilo.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ler = rel => JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
 
-test('E3: flora_estilo.json é exatamente a saída da oficina em cartões', () => {
-  const feito = empacotarEstilo(ler('dados/flora_especies.json'));
-  assert.equal(`${JSON.stringify(feito)}\n`, fs.readFileSync(PACK_ESTILO, 'utf8'));
+test('E3: flora_estilo.json e flora_estilo_copas.json são exatamente a saída da oficina em cartões', () => {
+  const registro = ler('dados/flora_especies.json');
+  assert.equal(`${JSON.stringify(empacotarEstilo(registro))}\n`, fs.readFileSync(PACK_ESTILO, 'utf8'));
+  assert.equal(`${JSON.stringify(empacotarCopasEstilo(registro))}\n`, fs.readFileSync(PACK_COPAS_ESTILO, 'utf8'));
 });
 
 test('E3: uma copa em cartões para cada copa do jogo, com normais unitárias e no máximo 40% dos triângulos', () => {
-  const estilo = ler('web/public/data/flora_estilo.json').meshes;
+  // Fim das copas de reserva: as copas em cartões têm arquivo próprio; a copa
+  // clássica, completa, vem da oficina (o asset do jogo leva só o resumo).
+  const estilo = ler('web/public/data/flora_estilo_copas.json').meshes;
   const antigas = { ...ler('web/public/data/flora.json').meshes, ...ler('web/public/data/flora_f1.json').meshes };
+  for (const especie of ARVORES) Object.assign(antigas, generate(especie));
+  Object.assign(antigas, generateF1(ler('dados/flora_especies.json')).meshes);
   const copas = Object.keys(antigas).filter(n => n.startsWith('Folhas_')).sort();
   assert.deepEqual(Object.keys(estilo).filter(n => n.startsWith('Folhas_')).sort(), copas);
   for (const nome of copas) {
