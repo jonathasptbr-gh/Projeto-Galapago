@@ -42,7 +42,7 @@ import floraJson from '../public/data/flora.json';
 
 const ASSET: FloraAsset = floraJson as unknown as FloraAsset;
 
-const ESPECIES = ['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira'] as const satisfies readonly EspecieFlora[];
+const ESPECIES = ['mata', 'figueira', 'emergente', 'arvoreta', 'salgueiro'] as const satisfies readonly EspecieFlora[];
 
 function vento() {
   return {

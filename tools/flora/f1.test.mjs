@@ -36,15 +36,16 @@ test('F1: seis espécies, duas variantes pareadas, sementes repetíveis e sob o 
 
 test('F1: silhuetas e nichos não são cópias da flora anterior', () => {
   const carvalho = generated.meshes.Troncos_Carvalho_0;
-  const butia = generated.meshes.Folhas_Butia_0;
+  const pereira = generated.meshes.Folhas_Pereira_0;
   const conifera = generated.meshes.Folhas_Conifera_0;
   assert.notDeepEqual(carvalho.v, frozen.meshes.Troncos_Mata_0.v);
-  assert.notDeepEqual(butia.v, frozen.meshes.Folhas_Palmeira_0.v);
+  assert.notDeepEqual(pereira.v, generated.meshes.Folhas_Macieira_0.v);
   assert.notDeepEqual(conifera.v, frozen.meshes.Folhas_Emergente_0.v);
   assert.ok(registro.especies.carvalho.nicho.floresta > registro.especies.castanheiro.nicho.floresta);
   assert.equal(registro.especies.conifera.nicho.montanha, 1);
-  assert.ok(registro.especies.butia.nicho.margem > 0);
-  assert.equal(registro.especies.butia.estacoes.folha, 'perene');
+  // T2: a pereira herda o papel do butiá (margem e campo), mas é caduca.
+  assert.ok(registro.especies.pereira.nicho.margem > 0);
+  assert.equal(registro.especies.pereira.estacoes.folha, 'caduca');
   assert.equal(registro.especies.conifera.estacoes.folha, 'perene');
 });
 

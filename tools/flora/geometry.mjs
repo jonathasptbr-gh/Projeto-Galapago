@@ -345,39 +345,66 @@ export function arvoreta(seed) {
   return result(parts);
 }
 
-export function palmeira(seed) {
+/**
+ * T2 (2026-12-14): o salgueiro da beira, no lugar da palmeira. Tronco curto e
+ * grosso que abre em 3–4 pernadas; delas saem arcos de galho que sobem, viram
+ * e caem em cortinas de raminhos até perto do chão, com folha estreita e
+ * clara ao longo de cada raminho. A curva sobre a água vem do jogo (L5).
+ */
+export function salgueiro(seed) {
   const r = new RNG(seed), parts = treeParts(), [lenho, folhas, sombra] = parts;
-  const casca = color('#7a6748'), verde = mix(color('#3f9a3c'), color('#2f8a46'), r.randf());
-  const altura = r.range(6.5, 9), raio = r.range(0.10, 0.13);
-  const topo = V(r.range(-0.35, 0.35), altura, r.range(-0.30, 0.30)), pontos = [V()];
-  for (let i = 1; i < 9; i++) {
-    const t = i / 8;
-    pontos.push(V(topo[0] * t * t + Math.sin(t * 3 + seed) * 0.05, altura * t, topo[2] * t * t + Math.cos(t * 2.2 + seed) * 0.04));
-    lenho.ramo(pontos[i - 1], pontos[i], raio * (1 - (i - 1) * 0.06), raio * (1 - i * 0.06), casca, 8);
+  const casca = color('#6a5a44'), verde = mix(color('#8db04a'), color('#6f9e3e'), r.randf());
+  const altura = r.range(6.6, 8.2), raio = r.range(0.20, 0.25), fuste = altura * r.range(0.30, 0.36);
+  const pontos = [V()];
+  for (let i = 1; i <= 4; i++) {
+    const t = i / 4;
+    pontos.push(V(Math.sin(t * 2.1 + seed) * 0.10, fuste * t, Math.cos(t * 1.7 + seed) * 0.08));
+    lenho.ramo(pontos[i - 1], pontos[i], raio * (1 - (i - 1) * 0.07), raio * (1 - i * 0.07), casca, 8);
   }
-  for (let i = 1; i < 8; i++) lenho.ramo(add(pontos[i], V(0, 0.035)), sub(pontos[i], V(0, 0.035)), raio * 1.15, raio * 1.15, dark(casca, 0.20), 8);
-  const nFolhas = r.integer(9, 11);
-  for (let i = 0; i < nFolhas; i++) {
-    const a = TAU * i / nFolhas + r.range(-0.14, 0.14);
-    const radial = V(Math.cos(a), 0, Math.sin(a)), lateral = V(-Math.sin(a), 0, Math.cos(a));
-    const comp = r.range(2, 2.8), sobe = r.range(0.35, 0.60), caida = r.range(1.15, 1.65);
-    const inicio = add(topo, V(0, 0.06)), inicioFolhas = folhas.vertices.length;
-    let anterior = inicio;
-    for (let j = 1; j <= 14; j++) {
-      const t = j / 14, h = Math.sin(t * Math.PI * 0.78) * sobe - t * t * caida;
-      const p = add(add(inicio, mul(radial, comp * t * 0.95)), V(0, h));
-      const lado = mul(lateral, 0.030 * (1 - 0.55 * t));
-      folhas.tri(sub(anterior, lado), sub(p, lado), add(p, lado), color('#5c7a3a'));
-      folhas.tri(sub(anterior, lado), add(p, lado), add(anterior, lado), color('#5c7a3a'));
-      const tam = Math.sin(t * Math.PI) * 0.42 + 0.16;
-      for (const sinal of [-1, 1]) {
-        const dest = add(add(sub(p, V(0, tam * 0.35)), mul(lateral, sinal * tam * 1.35)), mul(radial, 0.05));
-        folhas.folha(p, dest, tam * 0.24, light(verde, 0.06 + 0.10 * Math.sin(t * Math.PI)), 0.012);
+  for (let i = 0; i < 5; i++) {
+    const a = TAU * i / 5 + r.range(-0.25, 0.25), pe = V(Math.cos(a), 0, Math.sin(a));
+    lenho.ramo(add(mul(pe, 0.06), V(0, 0.45)), sub(mul(pe, r.range(0.55, 0.85)), V(0, 0.12)), raio * 0.6, 0.03, dark(casca, 0.14), 5);
+  }
+  const topoFuste = pontos.at(-1), nPernadas = r.integer(3, 4);
+  for (let p = 0; p < nPernadas; p++) {
+    const a = TAU * p / nPernadas + r.range(-0.35, 0.35), radial = V(Math.cos(a), 0, Math.sin(a));
+    const fim = add(topoFuste, add(mul(radial, r.range(0.7, 1.0)), V(0, altura * r.range(0.26, 0.32))));
+    lenho.ramo(topoFuste, fim, raio * 0.62, raio * 0.3, casca, 6);
+    for (let k = 0; k < 3; k++) {
+      const giro = a + (k - 1) * r.range(0.6, 0.9), dir = V(Math.cos(giro), 0, Math.sin(giro));
+      const alcance = r.range(1.6, 2.3), sobe = altura - fim[1] + r.range(-0.4, 0.1);
+      // Arco: sobe para fora, faz a crista a 40% e desce na ponta (a "fonte").
+      const arco = [fim];
+      for (let s = 1; s <= 4; s++) {
+        const t = s / 4, y = sobe * (Math.sin(Math.min(1, t / 0.4) * Math.PI / 2) - 0.55 * Math.max(0, (t - 0.4) / 0.6) ** 2);
+        arco.push(add(fim, add(mul(dir, alcance * t), V(0, y))));
+        lenho.ramo(arco[s - 1], arco[s], 0.055 * (1 - 0.6 * (s - 1) / 4), 0.055 * (1 - 0.6 * s / 4), casca, 4);
       }
-      anterior = p;
+      // A crista do arco fica coberta: tufo pendente onde a cortina começa.
+      massa(folhas, sombra, r, add(arco[2], V(0, -0.1)), r.range(0.45, 0.6), 10, 0.30, 0.42, verde, 0.7, 0.7);
+      // Cortina: raminhos pendentes ao longo do arco, caindo quase retos até perto do chão.
+      for (let c = 0; c < 4; c++) {
+        const origem = lerp(arco[1], arco[4], 0.1 + c * 0.29);
+        const lado = mul(V(-dir[2], 0, dir[0]), r.range(-0.3, 0.3));
+        const queda = Math.max(1.2, origem[1] * r.range(0.6, 0.78));
+        const pe = add(origem, lado);
+        const inicioFolhas = folhas.vertices.length;
+        for (let j = 1; j <= 7; j++) {
+          const t = j / 7;
+          const p2 = add(add(pe, mul(dir, 0.22 * t)), V(0, -queda * t));
+          const tam = r.range(0.34, 0.48) * (1 - 0.3 * t);
+          for (const sinal of [-1, 1]) {
+            const ang = giro + sinal * r.range(0.9, 1.9);
+            const dest = add(p2, V(Math.cos(ang) * tam * 0.4, -tam, Math.sin(ang) * tam * 0.4));
+            folhas.folha(p2, dest, tam * 0.22, light(verde, r.range(0, 0.14) + 0.06 * t), 0.02);
+          }
+        }
+        proxy(sombra, folhas, inicioFolhas);
+      }
     }
-    proxy(sombra, folhas, inicioFolhas);
   }
+  // Coroa: um tufo no alto, entre as pernadas, para a copa não ficar oca.
+  massa(folhas, sombra, r, add(topoFuste, V(0, altura * 0.36)), r.range(0.8, 1.0), 18, 0.32, 0.44, verde, 0.45, 0.8);
   return result(parts);
 }
 
@@ -459,7 +486,7 @@ export function tronco(seed) {
   return o.mesh();
 }
 
-export const especies = Object.freeze({ Mata: arvore, Figueira: figueira, Emergente: emergente, Arvoreta: arvoreta, Palmeira: palmeira });
+export const especies = Object.freeze({ Mata: arvore, Figueira: figueira, Emergente: emergente, Arvoreta: arvoreta, Salgueiro: salgueiro });
 
 // --- E4: samambaia, rocha e tronco caído do estilo novo ---------------------
 

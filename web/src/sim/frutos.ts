@@ -28,7 +28,7 @@ import { hash2 } from './mapa/ruido';
 import { curvarPonto, type CurvaArvore } from './curva_arvore';
 
 export type FaseFruto = 'nada' | 'flor' | 'verde' | 'maduro' | 'chao';
-export type FormaFruto = 'redondo' | 'oval' | 'ourico' | 'pinha';
+export type FormaFruto = 'redondo' | 'oval' | 'ourico' | 'pinha' | 'pera';
 
 export interface FenologiaFruto {
   fruto: string;
@@ -327,12 +327,14 @@ export function sorteiosDoFruto(semente: number): [number, number, number] {
 
 // --- buffers do desenho ---------------------------------------------------------
 
-/** Proporção (x, y, z) do sólido por forma: a bolota é oval, a pinha comprida. */
+/** Proporção (x, y, z) do sólido por forma: a bolota é oval, a pinha comprida, a pera alongada. */
 export const PROPORCAO: Readonly<Record<FormaFruto, Rgb>> = {
   redondo: [1, 1, 1],
   oval: [0.85, 1.3, 0.85],
   ourico: [1.05, 0.95, 1.05],
   pinha: [0.8, 1.55, 0.8],
+  // T2: a pera, mais comprida que a maçã e mais gorda que a bolota.
+  pera: [0.9, 1.35, 0.9],
 };
 
 export interface BuffersFruto {

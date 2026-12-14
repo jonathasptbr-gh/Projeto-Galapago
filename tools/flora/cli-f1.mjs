@@ -15,7 +15,7 @@ const FROZEN = path.join(ROOT, 'web/public/data/flora.json');
 const SAIDA = path.join(DIR, 'candidates/f1');
 const PACK = path.join(ROOT, 'web/public/data/flora_f1.json');
 const SEED = 20261126;
-const ANCORAS = { latifolia: 'Mata', conifera: 'Emergente', palma: 'Palmeira' };
+const ANCORAS = { latifolia: 'Mata', conifera: 'Emergente' };
 const hash = data => createHash('sha256').update(JSON.stringify(data)).digest('hex');
 const titulo = nome => nome[0].toUpperCase() + nome.slice(1);
 const total = (a, b) => ({ v: [...a.v, ...b.v], c: [...a.c, ...b.c] });

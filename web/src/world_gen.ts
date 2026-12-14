@@ -360,7 +360,7 @@ const TRONCO_BASE: Record<Especie, number> = {
   figueira: 2.4,
   emergente: 4.8,
   arvoreta: 1.4,
-  palmeira: 3.4,
+  salgueiro: 2.6,
 };
 
 const TRONCO_RAIO: Record<Especie, number> = {
@@ -368,7 +368,7 @@ const TRONCO_RAIO: Record<Especie, number> = {
   figueira: 1.45,
   emergente: 1.15,
   arvoreta: 0.7,
-  palmeira: 0.8,
+  salgueiro: 1.1,
 };
 
 const COR_TRONCO: Record<Especie, string> = {
@@ -376,7 +376,7 @@ const COR_TRONCO: Record<Especie, string> = {
   figueira: '#6a4d33',
   emergente: '#70543a',
   arvoreta: '#6b5338',
-  palmeira: '#7a6748',
+  salgueiro: '#6a5a44',
 };
 
 const COR_COPA: Record<Especie, string> = {
@@ -384,7 +384,7 @@ const COR_COPA: Record<Especie, string> = {
   figueira: '#2f7c38',
   emergente: '#6ab846',
   arvoreta: '#4a9d43',
-  palmeira: '#3f9a3c',
+  salgueiro: '#7fa646',
 };
 
 /** (dx, dy, dz, raioX, raioY, raioZ) no espaço da árvore, acima do topo do tronco. */
@@ -410,9 +410,10 @@ const COPAS: Record<Especie, readonly CopaSpec[]> = {
     [0, 0.35, 0, 0.72, 0.62, 0.72],
     [0.22, 0.82, 0.08, 0.55, 0.5, 0.55],
   ],
-  palmeira: [
-    [0, 0.22, 0, 1.5, 0.42, 1.5],
-    [0, 0.55, 0, 0.95, 0.35, 0.95],
+  // T2: o salgueiro (no lugar da palmeira) é um domo largo que desce em cortina.
+  salgueiro: [
+    [0, 0.2, 0, 1.6, 0.95, 1.6],
+    [0, 0.85, 0, 1.0, 0.6, 1.0],
   ],
 };
 

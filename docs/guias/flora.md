@@ -25,13 +25,13 @@ cada F1 nascem os **frutos**, que seguem o calendário (seção abaixo).
 
 - A [oficina F0](../../tools/flora/README.md) (`geometry.mjs`, `cli.mjs`)
   reconstrói as cinco árvores antigas: mata, figueira (copa contínua),
-  emergente, arvoreta, palmeira. `node tools/flora/cli.mjs --species figueira`
+  emergente, arvoreta, salgueiro (T2, abaixo). `node tools/flora/cli.mjs --species figueira`
   gera candidatas/relatório; `node tools/flora/cli.mjs --pack` escreve as
   cinco no asset do jogo. Samambaias, sub-bosque, rochas e troncos caídos
   do `flora.json` são o material histórico: ficam como reserva enquanto o
   `flora_estilo.json` carrega (e se ele falhar); o sub-bosque fica sempre.
 - [F1](../../tools/flora/f1.mjs) / `node tools/flora/cli-f1.mjs --pack`
-  gera carvalho, macieira, cerejeira, castanheiro, butiá e conífera.
+  gera carvalho, macieira, cerejeira, castanheiro, pereira e conífera.
   Conferir os limites de triângulos e rodar `node --test tools/flora/flora.test.mjs`
   e `node --test tools/flora/f1.test.mjs` antes de trocar malhas.
 - Copas (E3): `node tools/flora/cli-estilo.mjs` refaz as copas
@@ -84,8 +84,8 @@ viva. Tudo por regra, provado em várias sementes e janelas
   grande 1,45 · anciã 1,9 (× a altura; ±8% dentro da faixa), com pesos do
   bioma (a floresta tem mais grande e anciã; a serra, mais jovem). A **idade
   do bosque** (ruído de ~28 u) desloca o sorteio: bosques velhos e capoeiras
-  novas. A largura cresce com porte^1,15. Arvoreta, palmeira, macieira,
-  cerejeira e butiá param na faixa grande. A árvore média ficou ~15% maior;
+  novas. A largura cresce com porte^1,15. Arvoreta, salgueiro, macieira,
+  cerejeira e pereira param na faixa grande. A árvore média ficou ~15% maior;
   a anciã chega a ~1,9 × a de antes. O porte vale também para a mata simples
   da F6 e para as copas da neve, chuva e partículas (`mundo_chunks`).
 - **Tronco das árvores na medida** ([tronco_grosso](../../web/src/sim/tronco_grosso.ts)):
@@ -171,7 +171,7 @@ verificado: o balanço em movimento e o FPS no aparelho.
 ## Frutos nas árvores (item 2, F1)
 
 As seis F1 dão fruto nas âncoras da malha (`meta.ancoras` do
-`flora_f1.json`): maçã, cereja, bolota, castanha (ouriço), butiá e pinha.
+`flora_f1.json`): maçã, cereja, bolota, castanha (ouriço), pera e pinha.
 Tudo por regra, provado em várias sementes e janelas e nas quatro estações
 ([`frutos_f1.test.ts`](../../web/tests/frutos_f1.test.ts)).
 
@@ -208,3 +208,43 @@ Tudo por regra, provado em várias sementes e janelas e nas quatro estações
   ENSOLARADO = verão, NUBLADO = outono, NEBLINA = inverno); o ACELERADOR
   (até 1000×) passa o ano em ~2 min 41 s. `tools/captura.sh --estacao N`
   faz o mesmo na captura.
+
+## Espécies do ecossistema temperado (T2)
+
+Decisão do operador (2026-12-14): o ecossistema é temperado. Teste:
+[`t2_especies.test.ts`](../../web/tests/t2_especies.test.ts) (várias
+sementes e janelas).
+
+- **Salgueiro no lugar da palmeira** (F0, `salgueiro` em `geometry.mjs`):
+  fuste curto e grosso com raiz aberta, 3–4 pernadas, arcos de galho que
+  sobem e descem em "fonte" e cortinas de raminhos pendentes até perto do
+  chão, folha estreita verde-amarelada; caduco (copa comum, cai no
+  inverno). 819 + 3 240 triângulos no `flora.json` (450 cartões na copa do
+  estilo). Nasce na **frente da faixa ciliar** (R6b): a árvore dela a até
+  `SALGUEIRO_ATE` (2,3 u) da água é salgueiro, a de trás segue arvoreta —
+  mesmo sorteio e densidade; como fica a menos de 3 u, curva para a água
+  (L5) e enterra o pé (L10). No mapa antigo (`natureza.ts`) ele toma a
+  margem do rio que era da palmeira. Escala 0,6 (~5 u), faixa máxima grande.
+- **Pereira no lugar do butiá** (F1): mesmo nicho (margem 0,38, campo
+  0,22), mesma estação de fruto (`verao_outono`), comida `pera`
+  comestível. Escolhida entre pereira, ameixeira e nogueira porque a pereira
+  brava vive em beira de mata ciliar e em campo aberto (o papel do butiá),
+  tem copa alta e estreita que não se confunde com a macieira, e a pereira
+  aguenta frio (serve à faixa temperada fria do GL3); a ameixeira repetiria
+  a cerejeira (mesmo gênero e calendário) e a nogueira é árvore de mata
+  grande. Latifólia de copa 1,9 e 6,5–8,5 u de malha, escala 0,7 (~4,9 u),
+  tronco engrossado ×1,6. Fruto `pera` (`PROPORCAO.pera`, alongado): flor
+  branca no começo da primavera, madura no fim do verão (0,43), cai até o
+  começo do outono (`dados/frutos.json`).
+- **Copa sem funil** (latifólias: carvalho, macieira, cerejeira,
+  castanheiro, pereira): a árvore em "funil de galhos com folha só por fora"
+  era a latifólia da F1 (as capturas do T2 mostram; o butiá era um
+  guarda-chuva de palma). Cada galho ganha um tufo no meio, dentro da copa,
+  e o topo ganha 2–3 tufos; os raminhos de fora passam de 24 para 16
+  folhas, então o total de triângulos não muda. O miolo (40% do raio) passou
+  de ~20–27% para ~40–46% das folhas. As âncoras de fruto seguem na ponta
+  do raminho do meio.
+- **Custo** (flora de 4 janelas, perfil F1, copas de cartões): 42/96,144
+  343 → 360 mil triângulos e 437 → 445 grupos; 42/0,0 53 → 56 mil, 103 →
+  109; 7/48,48 186 → 188 mil, 303 → 305; 1234/-64,32 278 → 284 mil, 310 →
+  316. O número de árvores por janela é o mesmo.

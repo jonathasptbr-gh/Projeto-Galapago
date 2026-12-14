@@ -13,7 +13,7 @@ const FLORA = floraJson as unknown as {
   meshes: Record<string, TierFlora>;
 };
 
-const ESPECIES = ['Mata', 'Figueira', 'Emergente', 'Arvoreta', 'Palmeira'];
+const ESPECIES = ['Mata', 'Figueira', 'Emergente', 'Arvoreta', 'Salgueiro'];
 
 describe('flora.json — o subset da cena antiga', () => {
   it('não carrega o mundo nem os batches da cena exportada', () => {

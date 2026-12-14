@@ -31,13 +31,13 @@ export const TRONCOS: [number, number, number, number][] = [
   [-9.8, -13.5, 1.2, 1.2],
 ];
 export const COMPRIMENTO_TRONCO = 3.7;
-export const ESPECIES = ['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira'] as const;
+export const ESPECIES = ['mata', 'figueira', 'emergente', 'arvoreta', 'salgueiro'] as const;
 export const VARIANTES: Record<string, number> = {
   mata: 2,
   figueira: 2,
   emergente: 1,
   arvoreta: 1,
-  palmeira: 1,
+  salgueiro: 1,
 };
 export const MARGEM_ESPECIE = 5.5;
 export const RAIO_ARVORETA = 9.5;
@@ -167,7 +167,7 @@ export function arvores(semente: number = SEMENTE): Arvore[] {
   const r2 = new Rng(semente + 771);
   for (const a of out) {
     let e: Especie = 'mata';
-    if (naMargemDoRio(a.x, a.z) && r2.next() < 0.7) e = 'palmeira';
+    if (naMargemDoRio(a.x, a.z) && r2.next() < 0.7) e = 'salgueiro';
     else if (pertoDaClareira(a.x, a.z) && r2.next() < 0.55) e = 'arvoreta';
     else if (naBordaDaTrilha(a.x, a.z) && r2.next() < 0.45) e = 'arvoreta';
     else {

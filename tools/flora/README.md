@@ -15,7 +15,7 @@ node --test tools/flora/flora.test.mjs
 ```
 
 `geometry.mjs` e `cli.mjs` geram mata (2 variantes), figueira (2),
-emergente, arvoreta e palmeira; também samambaia, sub-bosque, rochas e
+emergente, arvoreta e salgueiro; também samambaia, sub-bosque, rochas e
 tronco caído. A semente padrão é `20261126`, `--seed N` a substitui. `--out`
 escreve só candidatas (JSON de malha, SVG de comparação em mesma escala e
 `comparacao.json` com caixa, triângulos, hashes e paletas), não o asset.
@@ -34,10 +34,10 @@ node tools/flora/cli-f1.mjs --pack    # gera web/public/data/flora_f1.json
 node --test tools/flora/f1.test.mjs
 ```
 
-Carvalho, macieira, cerejeira, castanheiro, butiá e conífera têm duas
-variantes cada, parâmetros em [`flora_especies.json`](../../dados/flora_especies.json)
+Carvalho, macieira, cerejeira, castanheiro, pereira e conífera têm duas
+variantes cada (a palmeira F0 e o butiá saíram no T2), parâmetros em [`flora_especies.json`](../../dados/flora_especies.json)
 e âncoras de fruto separadas. `f1.mjs` usa as primitivas de `geometry.mjs`:
-latifólia, palma e conífera, com orçamento de triângulos por espécie.
+latifólia (copa com tufos no miolo e no topo desde o T2) e conífera, com orçamento de triângulos por espécie.
 As âncoras ainda não instanciam frutos; isso é item do
 [roadmap](../../docs/ROADMAP.md). Sem `--pack`, `cli-f1.mjs` só escreve as
 pranchas SVG, as âncoras e o relatório em `candidates/f1` (local). Confira o comportamento visual antes

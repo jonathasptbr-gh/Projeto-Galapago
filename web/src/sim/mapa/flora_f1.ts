@@ -12,7 +12,7 @@ export const BASE_DA_F1: Readonly<Record<EspecieF1, EspecieAtual>> = {
   macieira: 'arvoreta',
   cerejeira: 'arvoreta',
   castanheiro: 'mata',
-  butia: 'palmeira',
+  pereira: 'arvoreta',
   conifera: 'emergente',
 };
 

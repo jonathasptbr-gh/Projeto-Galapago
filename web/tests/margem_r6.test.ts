@@ -290,9 +290,11 @@ describe('R6 — beira de mata e resto da F3', () => {
     // arvoreta; aqui com o flora.json antigo, copas de 784 tri em vez das 196
     // do estilo): 796 518 → ~856 mil tri, 394 → 406 grupos; a beira ~2 400.
     // T1 (porte, troncos caídos e galhos novos, no máximo 2 + 1 versões por
-    // chunk): 738 867 → 746 160 tri, 385 → 409 grupos.
+    // chunk): 738 867 → 746 160 tri, 385 → 409 grupos. T2 (salgueiro na
+    // frente da faixa ciliar, pereira no lugar do butiá): ~792 mil tri e
+    // 415 grupos (o salgueiro é uma espécie a mais nos chunks de beira).
     expect(tri).toBeLessThan(870000);
-    expect(grupos).toBeLessThanOrEqual(410);
+    expect(grupos).toBeLessThanOrEqual(418);
     expect(beira).toBeLessThan(3600);
     expect(chunksBeira).toBeLessThanOrEqual(25);
   });

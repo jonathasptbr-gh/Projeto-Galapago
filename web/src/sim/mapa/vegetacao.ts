@@ -33,7 +33,7 @@ import { pesosHabitat } from './habitat';
 import { porteDaArvore } from './porte';
 import { BASE_DA_F1, escolherArvoreF1, type EspecieF1 } from './flora_f1';
 
-export type Especie = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'palmeira';
+export type Especie = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'salgueiro';
 export type TipoPoi = 'inicio' | 'clareira' | 'ninho';
 
 export interface ArvoreMapa {
@@ -130,7 +130,7 @@ const SAL_POI_RAIO = 29009;
  * margem é mata ciliar rala (entre o campo e a floresta; calibrada para a
  * janela inicial da semente 42 manter as árvores e o orçamento de triângulos
  * de antes) e o pântano quase não tem árvore (banhado aberto). As espécies
- * novas e o butiá são da F1.
+ * novas e a pereira são da F1.
  */
 const DENSIDADE_ARVORE: Readonly<Record<string, number>> = {
   floresta: 0.22,
@@ -195,6 +195,14 @@ const CILIAR_BIOMA: Readonly<Record<string, number>> = {
  * densidade e da altura sorteada.
  */
 const ESPECIE_CILIAR: Especie = 'arvoreta';
+/**
+ * T2 (2026-12-14): na frente da faixa, até `SALGUEIRO_ATE` u da água, a
+ * árvore ciliar é o salgueiro (no lugar da palmeira, que saiu do ecossistema
+ * temperado): é a que se curva sobre a água (L5) e deixa a cortina pender
+ * para ela. Atrás dele segue a arvoreta. Mesmo sorteio, mesma densidade.
+ */
+export const SALGUEIRO_ATE = 2.3;
+const ESPECIE_BEIRA: Especie = 'salgueiro';
 const SAL_CILIAR = 30011;
 
 function suave(a: number, b: number, v: number): number {
@@ -504,8 +512,8 @@ export function gerarVegetacao(
           const { agua, borda } = aguaComBordaEm(ax, az, semente);
           const p = agua ? 0 : chanceCiliar(-borda, celula.bioma) * fatorArvore;
           if (sorte < p && inclinacaoJogoEm(ax, az, semente) <= ENCOSTA_MAX_ARVORE) {
-            const especie = ESPECIE_CILIAR;
-            // Também no perfil F1 fica a arvoreta (as árvores antigas seguem no
+            const especie = -borda <= SALGUEIRO_ATE ? ESPECIE_BEIRA : ESPECIE_CILIAR;
+            // Também no perfil F1 ficam o salgueiro e a arvoreta (as antigas seguem no
             // sorteio dele): espécie F1 sorteada abria até 12 malhas novas por chunk.
             arvores.push({
               x: ax,

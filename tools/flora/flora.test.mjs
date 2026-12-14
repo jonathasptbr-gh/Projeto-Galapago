@@ -17,7 +17,7 @@ const sha = b => createHash('sha256').update(b).digest('hex');
 // The fixture is read only. Scratch files live under tools/flora/ and are
 // removed only after checking their fully resolved parent path.
 test('24 meshes: the five trees in the asset are exactly the workshop output (--pack)', () => {
-  const species = ['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira', 'samambaia', 'sub_bosque', 'rocha', 'tronco'];
+  const species = ['mata', 'figueira', 'emergente', 'arvoreta', 'salgueiro', 'samambaia', 'sub_bosque', 'rocha', 'tronco'];
   const candidate = Object.fromEntries(species.flatMap(s => Object.entries(generate(s))));
   assert.equal(Object.keys(candidate).length, 24);
   assert.deepEqual(Object.keys(candidate).sort(), Object.keys(frozen.meshes).sort());

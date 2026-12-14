@@ -35,7 +35,7 @@ const TRONCO_BASE: Record<string, number> = {
   figueira: 2.4,
   emergente: 4.8,
   arvoreta: 1.4,
-  palmeira: 3.4,
+  salgueiro: 2.6,
 };
 
 /** Topo da copa de uma árvore (unidades locais da cena). */

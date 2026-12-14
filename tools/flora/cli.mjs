@@ -11,12 +11,12 @@ const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, '../..');
 const FROZEN = path.join(ROOT, 'web/public/data/flora.json');
 /** As cinco árvores antigas, refeitas pela oficina (decisão do operador, 2026-12-04). */
-export const ARVORES = Object.freeze(['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira']);
+export const ARVORES = Object.freeze(['mata', 'figueira', 'emergente', 'arvoreta', 'salgueiro']);
 export const DEFAULT_SEED = 20261126;
-const names = Object.freeze(['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira', 'samambaia', 'sub_bosque', 'rocha', 'tronco']);
-const title = Object.freeze({ mata: 'Mata', figueira: 'Figueira', emergente: 'Emergente', arvoreta: 'Arvoreta', palmeira: 'Palmeira' });
+const names = Object.freeze(['mata', 'figueira', 'emergente', 'arvoreta', 'salgueiro', 'samambaia', 'sub_bosque', 'rocha', 'tronco']);
+const title = Object.freeze({ mata: 'Mata', figueira: 'Figueira', emergente: 'Emergente', arvoreta: 'Arvoreta', salgueiro: 'Salgueiro' });
 const plural = Object.freeze({ samambaia: 'Samambaias', sub_bosque: 'Sub_bosque', rocha: 'Rochas', tronco: 'Troncos_caidos' });
-const variants = Object.freeze({ mata: 2, figueira: 2, emergente: 1, arvoreta: 1, palmeira: 1, samambaia: 3, sub_bosque: 3, rocha: 3, tronco: 1 });
+const variants = Object.freeze({ mata: 2, figueira: 2, emergente: 1, arvoreta: 1, salgueiro: 1, samambaia: 3, sub_bosque: 3, rocha: 3, tronco: 1 });
 
 export function generate(species, seed = DEFAULT_SEED, variant = null) {
   if (!names.includes(species) && species !== 'capim') throw new Error(`espécie inválida: ${species}`);
@@ -116,14 +116,18 @@ export function serializar(flora) {
  * O asset com as cinco árvores da oficina; sub-bosque, samambaias, rochas e
  * troncos caídos continuam os da cena histórica. Puro: não lê nem grava disco.
  */
+/** T2 (2026-12-14): a palmeira saiu do ecossistema temperado; o salgueiro entrou no lugar. */
+const APOSENTADAS = Object.freeze(['Folhas_Palmeira_0', 'Troncos_Palmeira_0']);
+
 export function empacotar(asset, seed = DEFAULT_SEED) {
   const meshes = { ...asset.meshes };
+  for (const velha of APOSENTADAS) delete meshes[velha];
   for (const especie of ARVORES) Object.assign(meshes, generate(especie, seed));
   const ordenadas = Object.fromEntries(Object.entries(meshes).sort(([a], [b]) => a.localeCompare(b, 'en')));
   let vertices = 0, triangulos = 0;
   for (const m of Object.values(ordenadas)) { vertices += m.c.length; triangulos += m.tri; }
   return {
-    _leia: 'Árvores (mata, figueira, emergente, arvoreta, palmeira) geradas por `node tools/flora/cli.mjs --pack`; sub-bosque, samambaias, rochas e troncos caídos vêm da cena histórica. Não editar à mão. Sem normais: o jogo recomputa.',
+    _leia: 'Árvores (mata, figueira, emergente, arvoreta, salgueiro) geradas por `node tools/flora/cli.mjs --pack`; sub-bosque, samambaias, rochas e troncos caídos vêm da cena histórica. Não editar à mão. Sem normais: o jogo recomputa.',
     meta: { fonte: 'oficina F0 (árvores) + cena histórica (resto)', mapa: 'NATUREZA', semente: seed, malhas: Object.keys(ordenadas).length, vertices, triangulos },
     meshes: ordenadas,
   };

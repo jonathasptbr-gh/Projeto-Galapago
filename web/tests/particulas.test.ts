@@ -83,7 +83,7 @@ describe('topo da copa (onde as folhas nascem)', () => {
   });
 
   it('espécie desconhecida cai na mata, sem NaN', () => {
-    expect(Number.isFinite(topoDaCopa({ especie: 'palmeira' }))).toBe(true);
+    expect(Number.isFinite(topoDaCopa({ especie: 'salgueiro' }))).toBe(true);
     expect(topoDaCopa({ especie: 'inexistente' })).toBeCloseTo(3.9, 6);
   });
 });

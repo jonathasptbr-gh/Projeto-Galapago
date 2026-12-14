@@ -33,13 +33,13 @@
       "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "outono" },
       "comida": { "item": "castanha", "atrito": "ourico", "scanner": "comestivel" }
     },
-    "butia": {
-      "nome": "Butia",
-      "forma": { "arquetipo": "palma", "variantes": 2, "altura": [5.5, 7.2], "copa": 2.5, "ramos": 11, "cor_folha": "#4a9450", "limite_triangulos": 2600 },
+    "pereira": {
+      "nome": "Pereira",
+      "forma": { "arquetipo": "latifolia", "variantes": 2, "altura": [6.5, 8.5], "copa": 1.9, "ramos": 9, "cor_folha": "#468f45", "limite_triangulos": 3700 },
       "nicho": { "margem": 0.38, "planicie": 0.22 },
       "distribuicao": { "escala_bosque": 16, "influencia_bosque": 0.24 },
-      "estacoes": { "folha": "perene", "flor": "primavera", "fruto": "verao_outono" },
-      "comida": { "item": "butia", "atrito": "altura", "scanner": "comestivel" }
+      "estacoes": { "folha": "caduca", "flor": "primavera", "fruto": "verao_outono" },
+      "comida": { "item": "pera", "atrito": "altura", "scanner": "comestivel" }
     },
     "conifera": {
       "nome": "Conifera",

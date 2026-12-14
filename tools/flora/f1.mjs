@@ -45,8 +45,8 @@ function latifolia(spec, seed) {
       madeira.ramo(start, end, 0.025, 0.004, bark, 4);
       if (j === 1) ancoras.push(anchor(end));
       const tufo = folhas.vertices.length;
-      for (let k = 0; k < 24; k++) {
-        const base = lerp(start, end, 0.08 + 0.89 * k / 24);
+      for (let k = 0; k < FOLHAS_RAMINHO; k++) {
+        const base = lerp(start, end, 0.08 + 0.89 * k / FOLHAS_RAMINHO);
         const phi = direction + (k % 2 ? 1 : -1) * r.range(0.4, 1.7);
         const length = r.range(0.39, 0.69);
         const endLeaf = add(base, P(Math.cos(phi) * length, r.range(-0.21, 0.21), Math.sin(phi) * length));
@@ -54,8 +54,38 @@ function latifolia(spec, seed) {
       }
       folhas.agrupar(tufo);
     }
+    // T2: tufo no meio do galho, dentro da copa — sem ele o galho nu sai do
+    // tronco em funil e a folha fica só na borda.
+    const dentro = add(lerp(begin, mid, 0.8), P(0, 0.25, 0));
+    tufoDeCopa(folhas, r, dentro, 0.55, FOLHAS_DENTRO, leaf);
+  }
+  // T2: o miolo e o topo da copa fecham o domo (as folhas que saíram dos
+  // raminhos de fora; o total de triângulos não muda).
+  const sobra = count * (3 * (24 - FOLHAS_RAMINHO) - FOLHAS_DENTRO);
+  const topo = Math.max(1, Math.round(sobra / 40));
+  for (let i = 0; i < topo; i++) {
+    const a = i * 2.399963 + r.range(-0.3, 0.3), rr = radius * (i === 0 ? 0.08 : r.range(0.25, 0.45));
+    const centro = P(Math.cos(a) * rr, h * r.range(0.74, 0.84), Math.sin(a) * rr);
+    tufoDeCopa(folhas, r, centro, 0.75, Math.floor(sobra / topo) + (i < sobra % topo ? 1 : 0), leaf);
   }
   return mesh(madeira, folhas, ancoras);
+}
+
+const FOLHAS_RAMINHO = 16;
+const FOLHAS_DENTRO = 16;
+
+/** Tufo esférico de folhas em volta de `centro`, ponta para fora e um pouco para baixo. */
+function tufoDeCopa(folhas, r, centro, raio, n, leaf) {
+  const tufo = folhas.vertices.length;
+  for (let k = 0; k < n; k++) {
+    const ang = TAU * k / n + r.range(-0.35, 0.35), alt = r.range(-0.6, 0.9);
+    const s = Math.sqrt(1 - alt * alt), dir = P(Math.cos(ang) * s, alt, Math.sin(ang) * s);
+    const base = add(centro, scale(dir, raio * r.range(0.2, 0.75)));
+    const length = r.range(0.39, 0.69);
+    const endLeaf = add(base, scale(add(dir, P(0, -0.25, 0)), length));
+    folhas.folha(base, endLeaf, length * 0.42, lighten(leaf, r.range(0, 0.13)), 0.045);
+  }
+  folhas.agrupar(tufo);
 }
 
 function conifera(spec, seed) {
@@ -92,40 +122,6 @@ function conifera(spec, seed) {
   return mesh(madeira, folhas, ancoras);
 }
 
-function palma(spec, seed) {
-  const r = new RNG(seed), madeira = new Oficina(), folhas = new Oficina(), ancoras = [];
-  const bark = rgb('#796447'), leaf = rgb(spec.cor_folha), h = r.range(...spec.altura);
-  let prev = P();
-  for (let i = 1; i <= 9; i++) {
-    const t = i / 9, next = P(Math.sin(t * 2.2 + seed) * 0.18, h * t, Math.cos(t * 2 + seed) * 0.13);
-    madeira.ramo(prev, next, 0.14 * (1 - 0.50 * (i - 1) / 9), 0.14 * (1 - 0.50 * i / 9), bark, 7);
-    prev = next;
-  }
-  const top = prev;
-  for (let i = 0; i < spec.ramos; i++) {
-    const a = TAU * i / spec.ramos + r.range(-0.1, 0.1), length = spec.copa * r.range(0.83, 1.13);
-    let last = top;
-    const tufo = folhas.vertices.length;
-    for (let k = 1; k <= 12; k++) {
-      const t = k / 12;
-      const next = add(top, P(Math.cos(a) * length * t, 0.6 * Math.sin(t * Math.PI) - 1.25 * t * t, Math.sin(a) * length * t));
-      madeira.ramo(last, next, 0.024 * (1 - t * 0.6), 0.012 * (1 - t * 0.5), bark, 3);
-      for (const side of [-1, 1]) {
-        const opening = 0.62 * Math.sin(t * Math.PI) + 0.08;
-        const tip = add(next, P(-Math.sin(a) * side * opening, -opening * 0.42, Math.cos(a) * side * opening));
-        folhas.folha(next, tip, opening * 0.22 + 0.035, lighten(leaf, r.range(0, 0.12)), 0.012);
-      }
-      last = next;
-    }
-    folhas.agrupar(tufo);
-  }
-  // Cachos pertencem à camada de fruto, e não ficam pintados na copa perene.
-  for (let i = 0; i < 4; i++) {
-    const a = i * TAU / 4;
-    ancoras.push(anchor(add(top, P(Math.cos(a) * 0.28, -0.55, Math.sin(a) * 0.28))));
-  }
-  return mesh(madeira, folhas, ancoras);
-}
 
 export function gerarArvoreF1(spec, seed) {
   if (!Number.isSafeInteger(seed)) throw new Error('semente inválida');
@@ -137,6 +133,5 @@ export function gerarArvoreF1(spec, seed) {
   }
   if (spec.arquetipo === 'latifolia') return latifolia(spec, seed);
   if (spec.arquetipo === 'conifera') return conifera(spec, seed);
-  if (spec.arquetipo === 'palma') return palma(spec, seed);
   throw new Error(`arquétipo F1 desconhecido: ${spec.arquetipo}`);
 }

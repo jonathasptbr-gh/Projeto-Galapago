@@ -129,7 +129,7 @@ export const PADRAO: Cfg = {
     figueira: { carga: 1.0 },
     emergente: { carga: 1.0 },
     arvoreta: { carga: 0.6 },
-    palmeira: { carga: 0.5 },
+    salgueiro: { carga: 0.5 },
   },
   foco: { raio_verde: 2.5, jitter_raio: 0.7, alcance_vento: 0.8 },
   sub_bosque_arbusto: 0.4,

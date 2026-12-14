@@ -17,6 +17,7 @@ export const ENGROSSA_TRONCO: Readonly<Record<string, number>> = {
   Castanheiro: 2.0,
   Macieira: 1.6,
   Cerejeira: 1.6,
+  Pereira: 1.6,
   // A mata antiga (`flora.json`) também tinha o tronco fino (~17 cm).
   Mata: 1.5,
 };
@@ -77,7 +78,7 @@ export function engrossarTroncosF1<M extends MalhaV>(meshes: Record<string, M>):
  * (`ENTERRA_PE`) da altura do pé da malha: a raiz some em parte e a base
  * alargada continua visível. A altura do pé é medida na malha (puro): a
  * primeira altura em que o maior raio do corte horizontal cai a
- * `PE_ESTREITA` do raio no chão. Malha sem pé aberto (palmeira, conífera)
+ * `PE_ESTREITA` do raio no chão. Malha sem pé aberto (conífera)
  * usa `PE_SEM_RAIZ`.
  */
 export const ENTERRA_PE = 0.5;

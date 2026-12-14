@@ -41,15 +41,15 @@ export const PESOS_PORTE: Readonly<Record<string, readonly number[]>> = {
 const PESOS_PADRAO = PESOS_PORTE.planicie;
 
 /**
- * Espécies de porte pequeno não chegam à faixa anciã (a arvoreta e a
- * palmeira anciãs passariam a mata); o sorteio fica na maior faixa permitida.
+ * Espécies de porte pequeno não chegam à faixa anciã (a arvoreta e o
+ * salgueiro anciãos passariam a mata); o sorteio fica na maior faixa permitida.
  */
 export const FAIXA_MAX: Readonly<Record<string, number>> = {
   arvoreta: 3,
-  palmeira: 3,
+  salgueiro: 3,
   macieira: 3,
   cerejeira: 3,
-  butia: 3,
+  pereira: 3,
 };
 
 const SAL_PORTE = 52007;

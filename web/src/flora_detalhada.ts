@@ -405,7 +405,7 @@ function criarSombraCurva(): THREE.MeshDepthMaterial {
 }
 
 function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = ''): THREE.MeshLambertMaterial {
-  if (tipo === 'copa' && (nome.startsWith('Folhas_Butia_') || nome.startsWith('Folhas_Conifera_')) && materiais.copaPerene) return materiais.copaPerene;
+  if (tipo === 'copa' && nome.startsWith('Folhas_Conifera_') && materiais.copaPerene) return materiais.copaPerene;
   if (tipo === 'copa') return materiais.copa;
   if (tipo === 'tronco') return materiais.cascaArvore;
   if (tipo === 'samambaia') return materiais.samambaia;
@@ -422,7 +422,7 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = ''): 
  */
 export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const { asset } = opcoes;
-  const materiais = criarMateriaisFlora(opcoes, Boolean(asset.meshes.Folhas_Butia_0 && asset.meshes.Folhas_Conifera_0));
+  const materiais = criarMateriaisFlora(opcoes, Boolean(asset.meshes.Folhas_Conifera_0));
   // Item 2: os frutos (`frutos_view`), um material para todos os chunks.
   const materialFruto = criarMaterialFruto(opcoes.wind);
   const geometrias = new Map<string, THREE.BufferGeometry>();

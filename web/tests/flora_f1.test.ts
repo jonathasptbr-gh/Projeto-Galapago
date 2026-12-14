@@ -48,7 +48,7 @@ describe('F1 — perfil da vegetação', () => {
     expect(gerarVegetacao(mapa, semente, perfil)).toEqual(a);
   });
 
-  it('carvalho domina a floresta, butiá ocupa margem/campo e conífera só a serra', () => {
+  it('carvalho domina a floresta, pereira ocupa margem/campo e conífera só a serra', () => {
     const contar = (bioma: string): Map<EspecieF1, number> => {
       const contagens = new Map<EspecieF1, number>();
       for (let z = 0; z < 120; z++) for (let x = 0; x < 120; x++) {
@@ -61,10 +61,10 @@ describe('F1 — perfil da vegetação', () => {
     expect(floresta.get('carvalho')).toBeGreaterThan(0);
     expect(floresta.get('carvalho')).toBeGreaterThan(floresta.get('castanheiro') ?? 0);
     expect(floresta.get('carvalho')).toBeGreaterThan(floresta.get('macieira') ?? 0);
-    expect(floresta.has('butia')).toBe(false);
+    expect(floresta.has('pereira')).toBe(false);
     expect(floresta.has('conifera')).toBe(false);
-    expect(contar('margem').has('butia')).toBe(true);
-    expect(contar('planicie').has('butia')).toBe(true);
+    expect(contar('margem').has('pereira')).toBe(true);
+    expect(contar('planicie').has('pereira')).toBe(true);
     expect(contar('montanha').get('conifera')).toBeGreaterThan(0);
     expect(escolherArvoreF1('oceano', 10, 20)).toBeNull();
     // Dominante: mais que todas as outras juntas (antigas incluídas) na floresta.
@@ -103,7 +103,7 @@ describe('F1 — oficial no jogo', () => {
     const plano = planejarFlora(mapaJogo.mapa, veg, UNIDA, { densidadeSubBosque: 0.5 });
     expect(plano.arvores).toBe(veg.arvores.length);
     expect(plano.arvores).toBe(planoBase.arvores);
-    const novas = plano.itens.filter((i) => i.tipo === 'tronco' && /_(Carvalho|Macieira|Cerejeira|Castanheiro|Butia|Conifera)_/.test(i.malha));
+    const novas = plano.itens.filter((i) => i.tipo === 'tronco' && /_(Carvalho|Macieira|Cerejeira|Castanheiro|Pereira|Conifera)_/.test(i.malha));
     expect(novas.length).toBe(veg.arvores.filter((a) => a.especieF1).length);
     expect(plano.triangulos).toBeLessThan(800_000);
     // Semente 42 (medido 2026-12-04): 721,6 mil contra 757,9 mil da flora atual.

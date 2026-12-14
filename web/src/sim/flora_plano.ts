@@ -116,7 +116,7 @@ export function faixaYDaMalha(m: MalhaPlano | undefined): [number, number] | nul
 }
 
 
-export type EspecieFlora = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'palmeira' | EspecieF1;
+export type EspecieFlora = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'salgueiro' | EspecieF1;
 
 export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'galho' | 'raiz' | 'beira';
 
@@ -173,9 +173,10 @@ export interface PlanoFlora {
 /**
  * Escala por espécie. Derivada da altura total da árvore simples que a F6
  * desenha (`world_gen.construirMata`, fator 1): mata 5,58 · figueira 4,95 ·
- * emergente 8,31 · arvoreta 2,99 · palmeira 4,73 unidades. Dividida pela altura
- * da malha antiga (11,77 · 8,51 · 13,75 · 5,43 · 8,29) dá 0,474 · 0,582 ·
- * 0,604 · 0,551 · 0,571. Ou seja: a troca de malha não muda a silhueta que o
+ * emergente 8,31 · arvoreta 2,99 unidades. Dividida pela altura
+ * da malha antiga (11,77 · 8,51 · 13,75 · 5,43) dá 0,474 · 0,582 ·
+ * 0,604 · 0,551. O salgueiro (T2, no lugar da palmeira de 4,73 u) fica
+ * com ~5 u (malha de ~8,4). Ou seja: a troca de malha não muda a silhueta que o
  * jogador já vê; só devolve o detalhe. O `ESCALA_FLORA` abaixo é o botão único
  * de ajuste fino (1 = casar com a mata simples atual; 0,12 deixaria a árvore
  * com a altura do lobo e a samambaia com 8 cm).
@@ -185,12 +186,13 @@ export const ESCALA_ARVORE: Readonly<Record<EspecieFlora, number>> = {
   figueira: 0.582,
   emergente: 0.604,
   arvoreta: 0.551,
-  palmeira: 0.571,
+  salgueiro: 0.6,
   carvalho: 0.55,
   macieira: 0.55,
   cerejeira: 0.47,
   castanheiro: 0.55,
-  butia: 0.75,
+  // T2: a pereira (malha de ~7 u) fica com ~4,9 u, a altura do butiá que ela substitui.
+  pereira: 0.7,
   conifera: 0.85,
 };
 
@@ -198,7 +200,7 @@ export const ESCALA_ARVORE: Readonly<Record<EspecieFlora, number>> = {
 export const ESCALA_FLORA = 1;
 
 /** Quantas variantes `_0/_1/...` a vegetação usa por espécie. */
-const ESPECIES: readonly EspecieFlora[] = ['mata', 'figueira', 'emergente', 'arvoreta', 'palmeira', ...ESPECIES_F1];
+const ESPECIES: readonly EspecieFlora[] = ['mata', 'figueira', 'emergente', 'arvoreta', 'salgueiro', ...ESPECIES_F1];
 
 // Sais fixos do planejamento (mesma ideia dos sais de `sim/mapa/vegetacao`).
 const SAL_VARIANTE = 31013;

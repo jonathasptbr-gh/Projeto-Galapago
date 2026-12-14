@@ -19,7 +19,7 @@ describe('L10 — árvores', () => {
   });
 
   it('B20: o pé aberto das árvores grandes é medido na malha e desce metade dele no chão', () => {
-    for (const nome of ['Troncos_Carvalho_0', 'Troncos_Castanheiro_1', 'Troncos_Macieira_0', 'Troncos_Mata_0', 'Troncos_Mata_1']) {
+    for (const nome of ['Troncos_Carvalho_0', 'Troncos_Castanheiro_1', 'Troncos_Macieira_0', 'Troncos_Mata_0', 'Troncos_Mata_1', 'Troncos_Salgueiro_0', 'Troncos_Pereira_0']) {
       const pe = peDaMalha(MALHAS[nome].v);
       // Tem pé aberto (a raiz no chão é bem mais larga que o tronco) e ele é baixo.
       expect(pe.altura, nome).toBeGreaterThan(0.3);
@@ -27,7 +27,7 @@ describe('L10 — árvores', () => {
       expect(pe.raio, nome).toBeGreaterThan(0.5);
     }
     // Sem pé aberto: só um pouco (a base não flutua).
-    expect(peDaMalha(MALHAS.Troncos_Palmeira_0.v).altura).toBe(PE_SEM_RAIZ);
+    expect(peDaMalha(MALHAS.Troncos_Conifera_0.v).altura).toBe(PE_SEM_RAIZ);
     // Ainda visível: enterra menos que o pé todo.
     expect(ENTERRA_PE).toBeGreaterThan(0.3);
     expect(ENTERRA_PE).toBeLessThan(0.8);

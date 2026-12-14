@@ -25,11 +25,11 @@
    "espalhamento": 0.03, "pega": 0.75, "cai": 0.9, "tamanho_verde": 0.4,
    "cor_flor": "#efe3a0", "cor_verde": "#9cbb44", "cor_maduro": "#8c6a2e", "cor_chao": "#5e3f22"
   },
-  "butia": {
-   "fruto": "butia", "forma": "redondo", "raio": 0.045, "por_ancora": 12, "cacho": 0.32,
-   "flor": [0.1, 0.2], "verde": 0.2, "maduro": 0.42, "queda": 0.62, "chao_ate": 0.7,
-   "espalhamento": 0.04, "pega": 0.85, "cai": 0.6, "tamanho_verde": 0.55,
-   "cor_flor": "#e8d27a", "cor_verde": "#9aa845", "cor_maduro": "#e89a26", "cor_chao": "#9a6024"
+  "pereira": {
+   "fruto": "pera", "forma": "pera", "raio": 0.08, "por_ancora": 3, "cacho": 0.38,
+   "flor": [0.02, 0.12], "verde": 0.12, "maduro": 0.43, "queda": 0.62, "chao_ate": 0.72,
+   "espalhamento": 0.035, "pega": 0.75, "cai": 0.75, "tamanho_verde": 0.45,
+   "cor_flor": "#f8f4ea", "cor_verde": "#a9c25a", "cor_maduro": "#d6c44c", "cor_chao": "#8a6a2a"
   },
   "conifera": {
    "fruto": "pinha", "forma": "pinha", "raio": 0.075, "por_ancora": 3, "cacho": 0.35,
