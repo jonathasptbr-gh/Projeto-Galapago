@@ -24,8 +24,8 @@ cada F1 nascem os **frutos**, que seguem o calendário (seção abaixo).
 ## Reproduzir a arte
 
 - A [oficina F0](../../tools/flora/README.md) (`geometry.mjs`, `cli.mjs`)
-  reconstrói as cinco árvores antigas: mata, figueira (copa contínua),
-  emergente, arvoreta, salgueiro (T2, abaixo). `node tools/flora/cli.mjs --species figueira`
+  gera as cinco árvores F0: mata, tília (copa em domo), bétula (casca
+  branca), arvoreta, salgueiro (T2 e T2b, abaixo). `node tools/flora/cli.mjs --species tilia`
   gera candidatas/relatório; `node tools/flora/cli.mjs --pack` escreve as
   cinco no asset do jogo. Samambaias, sub-bosque, rochas e troncos caídos
   do `flora.json` são o material histórico: ficam como reserva enquanto o
@@ -96,7 +96,7 @@ viva. Tudo por regra, provado em várias sementes e janelas
 - **Pé enterrado (L10, B20)** (`peDaMalha` no mesmo arquivo): a altura do
   pé aberto é medida na malha (onde o corte horizontal estreita a 55% do
   raio no chão: ~0,55 no carvalho, castanheiro, macieira e cerejeira, 0,45
-  na mata, 0,85 na figueira; sem pé aberto, 0,16) e a árvore desce metade
+  na mata, 0,6 na tília, 0,35 na bétula; sem pé aberto, 0,16) e a árvore desce metade
   dela (`ENTERRA_PE`) no chão; a base é o menor chão sob a raiz aberta
   (pegada de 0,25 a 0,45 u), então na encosta a raiz de cima entra no chão
   e a de baixo encosta nele. O resumo do Worker leva `peY`/`peR` por tronco.
@@ -312,7 +312,7 @@ e janelas) e o da oficina (`node --test tools/flora/flora.test.mjs`).
   [tronco_grosso](../../web/src/sim/tronco_grosso.ts), `encY` no resumo do
   Worker): o maior entre o fim do fuste — a primeira altura acima do pé em
   que o corte do tronco abre 1,4 × o mais estreito abaixo — e a base da
-  copa. Medido: mata ~3,9, figueira 3,7–3,8, carvalho 3,8–3,9, macieira
+  copa. Medido: mata ~3,9, tília 3,6–3,7, bétula 5,8, carvalho 3,8–3,9, macieira
   1,9–2,0, salgueiro 3,2 (as cortinas descem abaixo dele e só transladam),
   conífera 1,4.
 - **Árvore simples** (`world_gen`, quando o asset falha): o tronco
@@ -347,3 +347,46 @@ e janelas) e o da oficina (`node --test tools/flora/flora.test.mjs`).
   1 836 439 triângulos (74 salgueiros); 42/0,0 195 016 → 208 808; 7/48,48
   776 937 → 799 349; 1234/-64,32 1 437 031 → 1 464 615. Grupos (malhas
   distintas) iguais: 52, 44, 51, 55. A curva não custa triângulo.
+
+### Tília e bétula (resto do T2b)
+
+Decisão do operador (2026-12-14): a figueira vira **tília** e a emergente
+vira **bétula** — mesmo papel, nicho, sorteio e densidade (os pesos de
+`ESPECIES_POR_BIOMA`, a base das F1 e o mapa antigo só trocaram o nome; o
+número de árvores por janela é o mesmo). Teste:
+[`t2b_tilia_betula.test.ts`](../../web/tests/t2b_tilia_betula.test.ts)
+(várias sementes e janelas) e o da oficina.
+
+- **Tília** (`tilia` em `geometry.mjs`, `Tilia_0/1`): fuste curto e
+  grosso com raiz aberta, 4–5 pernadas íngremes que abrem em 4 galhos até a
+  casca de uma **copa larga em domo** (raio ~4,5 u da malha, a borda desce
+  abaixo do meio), tufos na casca, no meio dos galhos e em volta do líder
+  (o miolo não fica vazio). Malha de ~9,8 u, escala 0,49 (~4,8 u, a altura
+  da figueira). 843 triângulos de tronco e 744 cartões de copa (folha
+  larga; menos e maiores que os 1 006 da figueira). Encaixe 3,6–3,7 (a
+  base da copa), pé 0,6.
+- **Flor de verão** (camada de fruto, sem comida nova): as pontas de galho
+  da tília (11–13) são âncoras gravadas no `meta.ancoras` do `flora.json`
+  (`ancorasF0` em `cli.mjs`); o jogo as leva à casca da copa
+  (`carregarFloraDetalhada`) e as soma às da F1. O calendário
+  ([frutos.json](../../dados/frutos.json), `tilia`): cachos creme-amarelos
+  de 0,26 a 0,36 do ano (verão), semente com bráctea verde que fica parda no
+  começo do outono e cai; nada no inverno. A semente não é comida (não há
+  registro dela no `flora_especies.json`).
+- **Bétula** (`betula`, `Betula_0`): tronco alto (~14,5 u da malha, escala
+  0,604, ~8,8 u como a emergente) e fino (raio 0,17–0,2), **casca branca**
+  com faixas escuras sorteadas e o pé escuro; 12 galhos finos do 40% da
+  altura ao topo, que sobem e arqueiam, cada um com 3 raminhos pendentes
+  (fitas de 2 triângulos) de folha pequena e clara; copa estreita e oval
+  (mais de 2,5 × mais alta que larga). 684 triângulos de tronco e 396
+  cartões. Encaixe 5,8 (o primeiro galho). Serve às faixas frias do GL3.
+- **Árvore simples** (`world_gen`): a tília é um domo largo e baixo; a
+  bétula, tronco claro e fino com a copa oval no alto.
+- **Custo** (a mesma medida do T2b: plano da janela inteira, perfil F1,
+  copas de cartões): 42/96,144 1 836 439 → 1 839 143 triângulos; 42/0,0
+  208 808 → 207 288; 7/48,48 799 349 → 795 899; 1234/-64,32 1 464 615 →
+  1 465 721. Grupos iguais: 52, 44, 51, 55. Com o `flora.json` antigo
+  (orçamentos dos testes): janela 42 do jogo 781 861 → 758 725 (teto 800
+  mil); R6 96,144 838 470 → 816 910 (teto 870 mil). Pontos de flor/fruto:
+  +44–52 por tília (42/96,144: 24 101 → 26 301), visíveis só do verão ao
+  começo do outono.

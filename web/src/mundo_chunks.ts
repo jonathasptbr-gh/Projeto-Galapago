@@ -241,8 +241,8 @@ export function copasParaParticulas(
 ): { x: number; z: number; raio: number; topo: number }[] {
   const tronco: Record<string, number> = {
     mata: 3,
-    figueira: 2.4,
-    emergente: 4.8,
+    tilia: 2.4,
+    betula: 4.8,
     arvoreta: 1.4,
     salgueiro: 2.6,
   };

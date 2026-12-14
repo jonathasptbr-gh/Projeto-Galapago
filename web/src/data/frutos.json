@@ -36,6 +36,13 @@
    "flor": null, "verde": 0.08, "maduro": 0.55, "queda": 0.85, "chao_ate": 1.05,
    "espalhamento": 0.03, "pega": 0.8, "cai": 0.85, "tamanho_verde": 0.5,
    "cor_flor": "#c9b26a", "cor_verde": "#6f8a3e", "cor_maduro": "#7a5530", "cor_chao": "#5a3e24"
+  },
+  "tilia": {
+   "_leia": "T2b: a tília (F0, âncoras no meta do flora.json) floresce no verão em cachos creme-amarelos; a semente com bráctea não é comida.",
+   "fruto": "semente_tilia", "forma": "redondo", "raio": 0.06, "por_ancora": 4, "cacho": 0.4,
+   "flor": [0.26, 0.36], "verde": 0.36, "maduro": 0.52, "queda": 0.66, "chao_ate": 0.76,
+   "espalhamento": 0.03, "pega": 0.6, "cai": 0.85, "tamanho_verde": 0.5,
+   "cor_flor": "#efe39a", "cor_verde": "#9fb860", "cor_maduro": "#a08452", "cor_chao": "#6a5236"
   }
  }
 }

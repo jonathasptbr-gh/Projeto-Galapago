@@ -48,6 +48,8 @@ const ESTACAO: Record<string, [number, number]> = {
   primavera: [0, 0.25], verao: [0.25, 0.5], outono: [0.5, 0.75], inverno: [0.75, 1], verao_outono: [0.25, 0.75],
 };
 const dentro = (t: number, [a, b]: [number, number]) => t >= a && t < b;
+/** T2b: as F0 com flor (fora do registro F1): a tília floresce no verão (operador) e solta a semente no outono. */
+const ESTACOES_F0: Record<string, { flor: string; fruto: string }> = { tilia: { flor: 'verao', fruto: 'outono' } };
 
 /** Frutos sintéticos (sorteios espalhados) de uma espécie, fase a fase ao longo do ano. */
 function anoDaEspecie(especie: string, passos = 448, frutos = 300): Map<FaseFruto, number[]> {
@@ -67,13 +69,14 @@ function anoDaEspecie(especie: string, passos = 448, frutos = 300): Map<FaseFrut
 }
 
 describe('item 2 — fenologia dos frutos', () => {
-  it('toda espécie F1 com âncora tem fenologia, e só elas', () => {
-    const comAncora = new Set(Object.keys(ANCORAS).map((k) => k.split('_')[0].toLowerCase()));
+  it('toda espécie com âncora (F1, e a tília F0 desde o T2b) tem fenologia, e só elas', () => {
+    const F0_ANCORAS = (base.meta as { ancoras: Record<string, number[][]> }).ancoras;
+    const comAncora = new Set([...Object.keys(ANCORAS), ...Object.keys(F0_ANCORAS)].map((k) => k.split('_')[0].toLowerCase()));
     expect([...comAncora].sort()).toEqual([...ESPECIES_FRUTO].sort());
   });
 
   it.each(ESPECIES_FRUTO)('%s: flor na estação da flor e maduro na estação do fruto (flora_especies.json)', (especie) => {
-    const decl = (especiesJson.especies as Record<string, { estacoes: { flor: string; fruto: string } }>)[especie].estacoes;
+    const decl = (especiesJson.especies as Record<string, { estacoes: { flor: string; fruto: string } }>)[especie]?.estacoes ?? ESTACOES_F0[especie];
     const ano = anoDaEspecie(especie);
     const flor = ano.get('flor') ?? [];
     if (decl.flor === 'nenhuma') expect(flor.length).toBe(0);
@@ -108,7 +111,7 @@ describe('item 2 — fenologia dos frutos', () => {
   });
 
   it('nas caducas a árvore fica sem fruto no inverno; a fração do ano vem do relógio', () => {
-    for (const especie of ['macieira', 'cerejeira', 'carvalho', 'castanheiro']) {
+    for (const especie of ['macieira', 'cerejeira', 'carvalho', 'castanheiro', 'tilia']) {
       const ano = anoDaEspecie(especie);
       for (const fase of ['flor', 'verde', 'maduro'] as const) {
         expect((ano.get(fase) ?? []).filter((t) => t > 0.78).length, `${especie} ${fase}`).toBe(0);

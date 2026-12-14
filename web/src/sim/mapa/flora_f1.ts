@@ -8,12 +8,12 @@ export const ESPECIES_F1 = Object.keys(registro.especies) as EspecieF1[];
 
 /** Projeção de segurança: se o asset opcional faltar, não há árvore invisível. */
 export const BASE_DA_F1: Readonly<Record<EspecieF1, EspecieAtual>> = {
-  carvalho: 'figueira',
+  carvalho: 'tilia',
   macieira: 'arvoreta',
   cerejeira: 'arvoreta',
   castanheiro: 'mata',
   pereira: 'arvoreta',
-  conifera: 'emergente',
+  conifera: 'betula',
 };
 
 /** Mancha suave, ancorada em coordenada mundial, sem dependência da janela. */

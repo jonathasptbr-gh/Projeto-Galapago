@@ -13,7 +13,7 @@ const FLORA = floraJson as unknown as {
   meshes: Record<string, TierFlora>;
 };
 
-const ESPECIES = ['Mata', 'Figueira', 'Emergente', 'Arvoreta', 'Salgueiro'];
+const ESPECIES = ['Mata', 'Tilia', 'Betula', 'Arvoreta', 'Salgueiro'];
 
 describe('flora.json — o subset da cena antiga', () => {
   it('não carrega o mundo nem os batches da cena exportada', () => {
@@ -32,8 +32,8 @@ describe('flora.json — o subset da cena antiga', () => {
     }
     expect(nomes).toContain('Troncos_Mata_1');
     expect(nomes).toContain('Folhas_Mata_1');
-    expect(nomes).toContain('Troncos_Figueira_1');
-    expect(nomes).toContain('Folhas_Figueira_1');
+    expect(nomes).toContain('Troncos_Tilia_1');
+    expect(nomes).toContain('Folhas_Tilia_1');
     for (let i = 0; i < 3; i++) {
       expect(nomes).toContain(`Samambaias_${i}`);
       expect(nomes).toContain(`Sub_bosque_${i}`);

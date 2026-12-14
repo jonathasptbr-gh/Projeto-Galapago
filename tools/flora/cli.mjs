@@ -11,12 +11,12 @@ const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, '../..');
 const FROZEN = path.join(ROOT, 'web/public/data/flora.json');
 /** As cinco árvores antigas, refeitas pela oficina (decisão do operador, 2026-12-04). */
-export const ARVORES = Object.freeze(['mata', 'figueira', 'emergente', 'arvoreta', 'salgueiro']);
+export const ARVORES = Object.freeze(['mata', 'tilia', 'betula', 'arvoreta', 'salgueiro']);
 export const DEFAULT_SEED = 20261126;
-const names = Object.freeze(['mata', 'figueira', 'emergente', 'arvoreta', 'salgueiro', 'samambaia', 'sub_bosque', 'rocha', 'tronco']);
-const title = Object.freeze({ mata: 'Mata', figueira: 'Figueira', emergente: 'Emergente', arvoreta: 'Arvoreta', salgueiro: 'Salgueiro' });
+const names = Object.freeze(['mata', 'tilia', 'betula', 'arvoreta', 'salgueiro', 'samambaia', 'sub_bosque', 'rocha', 'tronco']);
+const title = Object.freeze({ mata: 'Mata', tilia: 'Tilia', betula: 'Betula', arvoreta: 'Arvoreta', salgueiro: 'Salgueiro' });
 const plural = Object.freeze({ samambaia: 'Samambaias', sub_bosque: 'Sub_bosque', rocha: 'Rochas', tronco: 'Troncos_caidos' });
-const variants = Object.freeze({ mata: 2, figueira: 2, emergente: 1, arvoreta: 1, salgueiro: 1, samambaia: 3, sub_bosque: 3, rocha: 3, tronco: 1 });
+const variants = Object.freeze({ mata: 2, tilia: 2, betula: 1, arvoreta: 1, salgueiro: 1, samambaia: 3, sub_bosque: 3, rocha: 3, tronco: 1 });
 
 export function generate(species, seed = DEFAULT_SEED, variant = null) {
   if (!names.includes(species) && species !== 'capim') throw new Error(`espécie inválida: ${species}`);
@@ -117,7 +117,22 @@ export function serializar(flora) {
  * troncos caídos continuam os da cena histórica. Puro: não lê nem grava disco.
  */
 /** T2 (2026-12-14): a palmeira saiu do ecossistema temperado; o salgueiro entrou no lugar. */
-const APOSENTADAS = Object.freeze(['Folhas_Palmeira_0', 'Troncos_Palmeira_0']);
+const APOSENTADAS = Object.freeze(['Folhas_Palmeira_0', 'Troncos_Palmeira_0',
+  // T2b (2026-12-14): a figueira e a emergente saíram; a tília e a bétula entraram.
+  'Folhas_Figueira_0', 'Folhas_Figueira_1', 'Troncos_Figueira_0', 'Troncos_Figueira_1', 'Folhas_Emergente_0', 'Troncos_Emergente_0']);
+
+/** T2b: as âncoras de flor das árvores da oficina que florescem (a tília), por nome `Tilia_0`. */
+export function ancorasF0(seed = DEFAULT_SEED) {
+  const out = {};
+  for (const especie of ARVORES) {
+    const stem = title[especie];
+    for (let i = 0; i < variants[especie]; i++) {
+      const feita = especies[stem](seed + i * 101);
+      if (feita.ancoras?.length) out[`${stem}_${i}`] = feita.ancoras;
+    }
+  }
+  return out;
+}
 
 export function empacotar(asset, seed = DEFAULT_SEED) {
   const meshes = { ...asset.meshes };
@@ -127,8 +142,8 @@ export function empacotar(asset, seed = DEFAULT_SEED) {
   let vertices = 0, triangulos = 0;
   for (const m of Object.values(ordenadas)) { vertices += m.c.length; triangulos += m.tri; }
   return {
-    _leia: 'Árvores (mata, figueira, emergente, arvoreta, salgueiro) geradas por `node tools/flora/cli.mjs --pack`; sub-bosque, samambaias, rochas e troncos caídos vêm da cena histórica. Não editar à mão. Sem normais: o jogo recomputa.',
-    meta: { fonte: 'oficina F0 (árvores) + cena histórica (resto)', mapa: 'NATUREZA', semente: seed, malhas: Object.keys(ordenadas).length, vertices, triangulos },
+    _leia: 'Árvores (mata, tília, bétula, arvoreta, salgueiro) geradas por `node tools/flora/cli.mjs --pack`; sub-bosque, samambaias, rochas e troncos caídos vêm da cena histórica. Não editar à mão. Sem normais: o jogo recomputa.',
+    meta: { fonte: 'oficina F0 (árvores) + cena histórica (resto)', mapa: 'NATUREZA', semente: seed, malhas: Object.keys(ordenadas).length, vertices, triangulos, ancoras: ancorasF0(seed) },
     meshes: ordenadas,
   };
 }

@@ -31,11 +31,11 @@ export const TRONCOS: [number, number, number, number][] = [
   [-9.8, -13.5, 1.2, 1.2],
 ];
 export const COMPRIMENTO_TRONCO = 3.7;
-export const ESPECIES = ['mata', 'figueira', 'emergente', 'arvoreta', 'salgueiro'] as const;
+export const ESPECIES = ['mata', 'tilia', 'betula', 'arvoreta', 'salgueiro'] as const;
 export const VARIANTES: Record<string, number> = {
   mata: 2,
-  figueira: 2,
-  emergente: 1,
+  tilia: 2,
+  betula: 1,
   arvoreta: 1,
   salgueiro: 1,
 };
@@ -172,8 +172,8 @@ export function arvores(semente: number = SEMENTE): Arvore[] {
     else if (naBordaDaTrilha(a.x, a.z) && r2.next() < 0.45) e = 'arvoreta';
     else {
       const sorte = r2.next();
-      if (sorte < 0.1) e = 'emergente';
-      else if (sorte < 0.3) e = 'figueira';
+      if (sorte < 0.1) e = 'betula';
+      else if (sorte < 0.3) e = 'tilia';
     }
     a.especie = e;
     const nv = VARIANTES[e];

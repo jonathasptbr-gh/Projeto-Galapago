@@ -103,7 +103,10 @@ export function carregarFloraDetalhada(): Promise<FloraAsset | null> {
       const url = `${import.meta.env.BASE_URL}data/flora.json`;
       const resposta = await fetch(url);
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
-      return comRaizes(validarFlora(await resposta.json()));
+      const lido = comRaizes(validarFlora(await resposta.json()));
+      // T2b: as âncoras de flor da tília (`meta.ancoras` do `flora.json`), na casca da copa.
+      const brutas = lido.meta?.ancoras as Record<string, number[][]> | undefined;
+      return brutas ? { ...lido, ancoras: ancorasDoAsset(brutas, lido.meshes) } : lido;
     })().catch((erro: unknown) => {
       console.warn('[flora] asset detalhado indisponível; fica a mata simples da F6:', erro);
       return null;
@@ -168,7 +171,7 @@ export function carregarFloraF1(): Promise<FloraAsset | null> {
       }
       // Item 2: as âncoras de fruto, levadas à casca da copa (`sim/frutos`).
       const brutas = lidos.meta?.ancoras as Record<string, number[][]> | undefined;
-      const ancoras = brutas ? ancorasDoAsset(brutas, lidos.meshes) : undefined;
+      const ancoras = brutas || base.ancoras ? { ...base.ancoras, ...(brutas ? ancorasDoAsset(brutas, lidos.meshes) : {}) } : undefined;
       return { meta: base.meta, meshes: { ...base.meshes, ...novos.meshes }, ...(ancoras ? { ancoras } : {}) };
     })().catch((erro: unknown) => {
       console.warn('[flora] árvores F1 indisponíveis; fica a flora anterior:', erro);

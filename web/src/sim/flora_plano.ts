@@ -133,7 +133,7 @@ export function faixaYDaMalha(m: MalhaPlano | undefined): [number, number] | nul
 }
 
 
-export type EspecieFlora = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'salgueiro' | EspecieF1;
+export type EspecieFlora = 'mata' | 'tilia' | 'betula' | 'arvoreta' | 'salgueiro' | EspecieF1;
 
 export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'galho' | 'raiz' | 'beira';
 
@@ -201,8 +201,10 @@ export interface PlanoFlora {
  */
 export const ESCALA_ARVORE: Readonly<Record<EspecieFlora, number>> = {
   mata: 0.474,
-  figueira: 0.582,
-  emergente: 0.604,
+  // T2b: a tília (malha de ~9,8 u) fica com ~4,8 u, a altura da figueira que ela
+  // substitui; a bétula (~14,6 u, como a emergente) segue com ~8,8 u.
+  tilia: 0.49,
+  betula: 0.604,
   arvoreta: 0.551,
   salgueiro: 0.6,
   carvalho: 0.55,
@@ -218,7 +220,7 @@ export const ESCALA_ARVORE: Readonly<Record<EspecieFlora, number>> = {
 export const ESCALA_FLORA = 1;
 
 /** Quantas variantes `_0/_1/...` a vegetação usa por espécie. */
-const ESPECIES: readonly EspecieFlora[] = ['mata', 'figueira', 'emergente', 'arvoreta', 'salgueiro', ...ESPECIES_F1];
+const ESPECIES: readonly EspecieFlora[] = ['mata', 'tilia', 'betula', 'arvoreta', 'salgueiro', ...ESPECIES_F1];
 
 // Sais fixos do planejamento (mesma ideia dos sais de `sim/mapa/vegetacao`).
 const SAL_VARIANTE = 31013;

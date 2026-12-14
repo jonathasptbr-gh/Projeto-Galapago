@@ -32,8 +32,8 @@ export type ModoParticulas = 'auto' | 'ligado' | 'reduzido' | 'desligado';
  */
 const TRONCO_BASE: Record<string, number> = {
   mata: 3.0,
-  figueira: 2.4,
-  emergente: 4.8,
+  tilia: 2.4,
+  betula: 4.8,
   arvoreta: 1.4,
   salgueiro: 2.6,
 };

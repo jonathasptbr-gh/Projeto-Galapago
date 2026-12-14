@@ -126,8 +126,8 @@ export const PADRAO: Cfg = {
   },
   especies: {
     mata: { carga: 1.0 },
-    figueira: { carga: 1.0 },
-    emergente: { carga: 1.0 },
+    tilia: { carga: 1.0 },
+    betula: { carga: 1.0 },
     arvoreta: { carga: 0.6 },
     salgueiro: { carga: 0.5 },
   },

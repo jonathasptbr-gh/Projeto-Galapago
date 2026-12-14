@@ -245,97 +245,136 @@ function aoLongo(pts, t) {
   return pts.at(-1);
 }
 
-export function figueira(seed, simples = false) {
-  const r = new RNG(seed), parts = treeParts(), [lenho, folhas, sombra] = parts;
-  const casca = color('#6a4d33'), verde = mix(color('#2a7434'), color('#3f8f3d'), r.randf());
-  const altura = r.range(8.5, 10.5), raio = r.range(0.32, 0.42), alcance = r.range(4.3, 4.6), pontos = [V()];
-  for (let i = 1; i < 8; i++) {
-    const t = i / 7;
-    pontos.push(V(Math.sin(t * 2.1 + seed) * 0.22, altura * 0.46 * t, Math.cos(t * 1.6 + seed) * 0.18));
-    lenho.ramo(pontos[i - 1], pontos[i], raio * (1 - (i - 1) * 0.07), raio * (1 - i * 0.07), casca, 9);
+/**
+ * T2b (operador, 2026-12-14): a tília no lugar da figueira, mesmo papel
+ * (árvore grande de mata e campo). Fuste curto e grosso com raiz aberta,
+ * 4–5 pernadas que sobem íngremes e abrem em galhos até a casca de uma
+ * **copa larga em domo** que desce baixa nas bordas; tufos na casca, no
+ * meio de cada galho (miolo cheio, sem funil) e no topo. Folha larga
+ * (coração). As pontas de galho viram `ancoras`: a **flor de verão** pela
+ * camada de fruto do jogo (`web/src/sim/frutos.ts`).
+ */
+export function tilia(seed) {
+  const r = new RNG(seed), parts = treeParts(), [lenho, folhas, sombra] = parts, ancoras = [];
+  const casca = color('#5e4c3c'), verde = mix(color('#3c8636'), color('#4e9a3e'), r.randf());
+  const altura = r.range(8.6, 9.6), raio = r.range(0.30, 0.37), fuste = r.range(2.5, 2.9);
+  const largura = r.range(4.3, 4.7), centroY = fuste + r.range(2.5, 2.8), alto = altura - centroY;
+  const pontos = [V()];
+  for (let i = 1; i <= 5; i++) {
+    const t = i / 5;
+    pontos.push(V(Math.sin(t * 2.1 + seed) * 0.12, fuste * t, Math.cos(t * 1.6 + seed) * 0.10));
+    lenho.ramo(pontos[i - 1], pontos[i], raio * (1 - (i - 1) * 0.06), raio * (1 - i * 0.06), casca, 8);
   }
-  for (let i = 0; i < 8; i++) {
-    const a = TAU * i / 8 + r.range(-0.16, 0.16), pe = V(Math.cos(a), 0, Math.sin(a));
-    const alto = V(Math.sin(a * 0.8) * 0.10, r.range(0.95, 1.45), Math.cos(a * 0.9) * 0.10);
-    lenho.ramo(alto, add(mul(pe, r.range(1.35, 1.95)), V(0, 0.02)), raio * 0.60, 0.045, dark(casca, 0.12), 5);
+  for (let i = 0; i < 6; i++) {
+    const a = TAU * i / 6 + r.range(-0.2, 0.2), pe = V(Math.cos(a), 0, Math.sin(a));
+    const sobe = V(Math.sin(a * 0.8) * 0.08, r.range(0.8, 1.2), Math.cos(a * 0.9) * 0.08);
+    lenho.ramo(sobe, add(mul(pe, r.range(1.1, 1.6)), V(0, 0.02)), raio * 0.58, 0.04, dark(casca, 0.12), 5);
   }
-  const nPernadas = r.integer(3, 4);
-  for (let i = 0; i < nPernadas; i++) {
-    const a = TAU * i / nPernadas + r.range(-0.28, 0.28);
-    const radial = V(Math.cos(a), 0, Math.sin(a)), lateral = V(-Math.sin(a), 0, Math.cos(a));
-    // Pernadas sobem em arco (não em prato): a ponta fica a ~5,5-6 m, na mesma
-    // cúpula da copa alta. A versão histórica deixava um anel a ~4,5 m e outra
-    // copa a ~8 m, com uma cintura vazia entre elas (perfil em
-    // tools/flora/README.md); a fidelidade ao asset congelado cede aqui.
-    const inicio = V(0, r.range(2.8, 3.3));
-    const p1 = add(add(inicio, mul(radial, alcance * 0.30)), V(0, r.range(1.35, 1.65)));
-    const p2 = add(add(add(inicio, mul(radial, alcance * 0.62)), V(0, r.range(2.30, 2.70))), mul(lateral, r.range(-0.30, 0.30)));
-    const p3 = add(add(add(inicio, mul(radial, alcance * 0.92)), V(0, r.range(2.45, 2.85))), mul(lateral, r.range(-0.45, 0.45)));
-    lenho.ramo(inicio, p1, raio * 0.72, raio * 0.52, casca, 7);
-    lenho.ramo(p1, p2, raio * 0.52, raio * 0.28, casca, 6);
-    lenho.ramo(p2, p3, raio * 0.28, 0.035, casca, 5);
-    const massas = simples ? 4 : 7;
-    for (let j = 0; j < massas; j++) {
-      const t = 0.34 + 0.62 * (j + 1) / (massas + 1), centro = add(aoLongo([inicio, p1, p2, p3], t), V(0, r.range(0.00, 0.20)));
-      massa(folhas, sombra, r, centro, r.range(0.80, 1.05), simples ? 16 : 19, 0.46, 0.60, verde, 0.55, 0.62);
+  // Ponto da casca do domo pela direção (azimute, elevação): a copa é um
+  // semi-elipsoide largo que desce abaixo do centro nas bordas.
+  const casco = (az, el) => V(Math.cos(az) * Math.cos(el) * largura, centroY + Math.sin(el) * (el > 0 ? alto : alto * 0.9), Math.sin(az) * Math.cos(el) * largura);
+  const topoFuste = pontos.at(-1), nPernadas = r.integer(4, 5);
+  for (let p = 0; p < nPernadas; p++) {
+    const a = TAU * p / nPernadas + r.range(-0.25, 0.25), radial = V(Math.cos(a), 0, Math.sin(a));
+    const fim = add(topoFuste, add(mul(radial, largura * r.range(0.30, 0.38)), V(0, r.range(2.0, 2.5))));
+    lenho.ramo(topoFuste, fim, raio * 0.66, raio * 0.36, casca, 7);
+    // Miolo: um tufo no fim da pernada, dentro do domo.
+    massa(folhas, sombra, r, add(fim, V(0, 0.3)), r.range(0.8, 0.95), 18, 0.44, 0.56, dark(verde, 0.04), 0.5, 0.7);
+    for (let k = 0; k < 4; k++) {
+      // Quatro galhos por pernada, em leque: da borda baixa (k = 0) ao alto.
+      const az = a + (k % 2 === 0 ? -1 : 1) * r.range(0.25, 0.55), el = -0.32 + k * 0.36 + r.range(-0.08, 0.08);
+      const ponta = casco(az, el), meio = add(lerp(fim, ponta, 0.5), V(0, 0.25 + 0.2 * (k === 0)));
+      lenho.ramo(fim, meio, raio * 0.30, raio * 0.16, casca, 5);
+      lenho.ramo(meio, ponta, raio * 0.16, 0.02, casca, 4);
+      massa(folhas, sombra, r, ponta, r.range(0.85, 1.05), 18, 0.50, 0.64, verde, 0.45, 0.66);
+      massa(folhas, sombra, r, lerp(fim, ponta, 0.3), r.range(0.70, 0.85), 14, 0.48, 0.62, dark(verde, 0.03), 0.5, 0.66);
+      // Duas pontas de galho por pernada florescem (as do alto e as do lado).
+      if (k >= 1 && k <= 2) ancoras.push(ponta.map(round));
     }
-    for (let j = 0; j < (simples ? 2 : 3); j++) {
-      const base = aoLongo([inicio, p1, p2, p3], 0.50 + j * 0.17);
-      const dir = norm(add(mul(radial, 0.55), mul(lateral, j % 2 === 0 ? 1 : -1)));
-      const fim = add(add(base, mul(dir, r.range(0.85, 1.40))), V(0, r.range(-0.10, 0.28)));
-      lenho.ramo(base, fim, raio * 0.18, 0.025, casca, 5);
-      massa(folhas, sombra, r, sub(fim, V(0, 0.15)), r.range(0.70, 0.90), simples ? 14 : 17, 0.46, 0.58, verde, 0.60, 0.62);
-    }
   }
-  const topoTronco = pontos.at(-1), lider = add(topoTronco, V(0, altura * 0.27));
-  lenho.ramo(topoTronco, lider, raio * 0.58, 0.055, casca, 7);
+  // Líder curto e o topo do domo.
+  const lider = add(topoFuste, V(0, altura - 1.4 - fuste));
+  lenho.ramo(topoFuste, lider, raio * 0.55, 0.05, casca, 7);
+  for (let j = 0; j < 5; j++) {
+    const az = TAU * j / 5 + r.range(-0.3, 0.3), ponta = casco(az, r.range(0.95, 1.2));
+    lenho.ramo(lider, ponta, raio * 0.16, 0.02, casca, 4);
+    massa(folhas, sombra, r, ponta, r.range(0.85, 1.0), 18, 0.50, 0.64, verde, 0.35, 0.66);
+    if (j % 2 === 0) ancoras.push(ponta.map(round));
+  }
+  massa(folhas, sombra, r, add(lider, V(0, 0.25)), r.range(0.8, 0.95), 16, 0.44, 0.56, verde, 0.3, 0.7);
+  // Miolo do domo: tufos em volta do líder, entre as pernadas (sem funil).
   for (let j = 0; j < 3; j++) {
-    const a = TAU * j / 3 + r.range(-0.25, 0.25);
-    const fim = add(add(lider, mul(V(Math.cos(a), 0, Math.sin(a)), alcance * 0.55)), V(0, r.range(-0.60, -0.20)));
-    lenho.ramo(lider, fim, raio * 0.24, 0.022, casca, 5);
-    massa(folhas, sombra, r, fim, r.range(0.75, 0.95), simples ? 14 : 17, 0.46, 0.58, verde, 0.35, 0.65);
-    massa(folhas, sombra, r, lerp(lider, fim, 0.60), r.range(0.55, 0.75), simples ? 12 : 15, 0.46, 0.56, verde, 0.50, 0.65);
+    const az = TAU * j / 3 + r.range(-0.3, 0.3), centro = add(lerp(topoFuste, lider, 0.45 + 0.2 * j), V(Math.cos(az) * 0.9, 0, Math.sin(az) * 0.9));
+    lenho.ramo(lerp(topoFuste, lider, 0.4 + 0.2 * j), centro, raio * 0.14, 0.02, casca, 4);
+    massa(folhas, sombra, r, centro, r.range(0.8, 0.95), 18, 0.44, 0.56, dark(verde, 0.05), 0.45, 0.7);
   }
-  for (let j = 0; j < (simples ? 2 : 3); j++) {
-    const t = 0.15 + 0.25 * j, centro = lerp(topoTronco, lider, t);
-    massa(folhas, sombra, r, centro, r.range(0.80, 1.00), simples ? 14 : 16, 0.46, 0.58, verde, 0.45, 0.62);
-  }
-  const topo = simples ? 3 : 7;
-  for (let j = 0; j < topo; j++) {
-    const a = TAU * j / topo + r.range(-0.30, 0.30), rr = alcance * r.range(0.15, 0.70);
-    // Mais baixa no anel externo: a copa desce até as pernadas, sem cintura.
-    const centro = V(Math.cos(a) * rr, altura - r.range(2.45, 2.85) - rr * 0.30, Math.sin(a) * rr);
-    massa(folhas, sombra, r, centro, r.range(0.90, 1.15), simples ? 14 : 18, 0.46, 0.60, verde, 0.35, 0.62);
-  }
-  return result(parts);
+  return { ...result(parts), ancoras };
 }
 
-export function emergente(seed) {
+/**
+ * T2b (operador, 2026-12-14): a bétula no lugar da emergente, mesmo papel (a
+ * árvore alta que passa da mata) e a que segue nas faixas frias do GL3.
+ * Tronco alto e fino de **casca branca** com faixas escuras e o pé
+ * escuro e gretado; galhos finos que sobem e arqueiam, com raminhos
+ * pendentes de folha pequena e clara; copa estreita e oval nos dois terços
+ * de cima.
+ */
+export function betula(seed) {
   const r = new RNG(seed), parts = treeParts(), [lenho, folhas, sombra] = parts;
-  const casca = color('#70543a'), verde = mix(color('#63b03e'), color('#7cc04d'), r.randf());
-  const altura = r.range(13, 14.8), raio = r.range(0.28, 0.34), pontos = [V()];
-  for (let i = 1; i < 12; i++) {
-    const t = i / 11;
-    pontos.push(V(Math.sin(t * 2.3 + seed) * 0.18, altura * 0.96 * t, Math.cos(t * 1.8 + seed) * 0.14));
-    lenho.ramo(pontos[i - 1], pontos[i], raio * (1 - (i - 1) * 0.075), raio * (1 - i * 0.075), casca, 9);
+  const branca = color('#e8e4d8'), marca = color('#34302b'), pe = color('#5a524a');
+  const galho = color('#5b4c42'), verde = mix(color('#79bb48'), color('#90c757'), r.randf());
+  const altura = r.range(13.2, 14.6), raio = r.range(0.17, 0.20), nSeg = 14, pontos = [V()];
+  for (let i = 1; i <= nSeg; i++) {
+    const t = i / nSeg;
+    pontos.push(V(Math.sin(t * 2.6 + seed) * 0.16, altura * 0.97 * t, Math.cos(t * 2.0 + seed) * 0.12));
+    // Faixas escuras (lenticelas) em segmentos sorteados; o pé fica escuro.
+    const cor = pontos[i][1] < 1.1 ? mix(pe, branca, Math.min(1, pontos[i][1] / 1.1) * 0.5) : (r.randf() < 0.35 ? mix(marca, branca, 0.25) : light(branca, r.range(0, 0.05)));
+    lenho.ramo(pontos[i - 1], pontos[i], raio * (1 - (i - 1) * 0.055), raio * (1 - i * 0.055), cor, 6);
   }
+  for (let i = 0; i < 4; i++) {
+    const a = TAU * i / 4 + r.range(-0.3, 0.3), dir = V(Math.cos(a), 0, Math.sin(a));
+    lenho.ramo(add(mul(dir, 0.04), V(0, 0.45)), sub(mul(dir, r.range(0.5, 0.75)), V(0, 0.1)), raio * 0.6, 0.025, pe, 5);
+  }
+  const nGalhos = 12;
+  for (let g = 0; g < nGalhos; g++) {
+    const t = g / (nGalhos - 1), a = g * 2.399 + r.range(-0.3, 0.3), radial = V(Math.cos(a), 0, Math.sin(a));
+    const nivel = Math.min(nSeg - 1, Math.round(nSeg * (0.4 + 0.52 * t)));
+    const base = pontos[nivel];
+    // Copa oval: galhos do meio mais longos, os de baixo e do topo curtos.
+    const alcance = (1.2 + 1.8 * Math.sin(Math.PI * (0.25 + 0.75 * t))) * r.range(0.9, 1.1);
+    const sobe = alcance * r.range(0.75, 1.0);
+    const meio = add(add(base, mul(radial, alcance * 0.45)), V(0, sobe * 0.6));
+    const ponta = add(add(base, mul(radial, alcance)), V(0, sobe * 0.7));
+    lenho.ramo(base, meio, raio * 0.32, 0.03, mix(branca, galho, 0.4), 4);
+    lenho.ramo(meio, ponta, 0.03, 0.008, galho, 3);
+    // Raminhos que pendem do galho, com folhas pequenas ao longo deles.
+    for (let j = 0; j < 3; j++) {
+      const origem = aoLongo([base, meio, ponta], 0.35 + j * 0.28), giro = a + (j - 1) * 0.75 + r.range(-0.25, 0.25);
+      const fim = add(origem, V(Math.cos(giro) * 0.6, -r.range(0.8, 1.25), Math.sin(giro) * 0.6));
+      lenho.fita(origem, fim, 0.008, galho, radial);
+      const inicio = folhas.vertices.length;
+      for (let k = 0; k < 10; k++) {
+        const p = lerp(origem, fim, 0.06 + k * 0.095), lado = giro + (k % 2 === 0 ? 1 : -1) * r.range(0.8, 1.7), tam = r.range(0.34, 0.46);
+        const dest = add(p, V(Math.cos(lado) * tam, -tam * r.range(0.2, 0.6), Math.sin(lado) * tam));
+        folhas.folha(p, dest, tam * 0.36, light(verde, r.range(0, 0.14)), 0.03);
+      }
+      proxy(sombra, folhas, inicio);
+    }
+  }
+  // Topo: raminhos curtos em volta do líder.
   const topo = pontos.at(-1);
-  for (let i = 0; i < 5; i++) {
-    const a = TAU * i / 5 + r.range(-0.25, 0.25), radial = V(Math.cos(a), 0, Math.sin(a));
-    const base = V(0, 10.8 + (altura - 1.8 - 10.8) * i / 4);
-    const fim = add(add(base, mul(radial, r.range(1.55, 1.85))), V(0, r.range(0.55, 0.95)));
-    lenho.ramo(base, fim, raio * 0.30, 0.030, casca, 5);
-    massa(folhas, sombra, r, add(fim, V(0, 0.10)), r.range(0.65, 0.85), 20, 0.30, 0.40, verde, 0.15);
-    massa(folhas, sombra, r, lerp(base, fim, 0.55), r.range(0.52, 0.70), 15, 0.30, 0.40, verde, 0.25);
-    const a2 = a + (i % 2 === 0 ? 0.7 : -0.7), meio = lerp(base, fim, 0.55);
-    const fim2 = add(meio, mul(V(Math.cos(a2), 0.35, Math.sin(a2)), r.range(0.55, 0.85)));
-    lenho.ramo(meio, fim2, raio * 0.16, 0.022, casca, 4);
-    massa(folhas, sombra, r, fim2, r.range(0.50, 0.70), 16, 0.30, 0.40, verde, 0.20);
+  for (let j = 0; j < 4; j++) {
+    const a = TAU * j / 4 + r.range(-0.3, 0.3), base = pontos[nSeg - 1 - j % 2];
+    const fim = add(base, V(Math.cos(a) * 0.6, r.range(0.2, 0.5), Math.sin(a) * 0.6));
+    lenho.ramo(base, fim, 0.02, 0.005, galho, 3);
+    const inicio = folhas.vertices.length;
+    for (let k = 0; k < 9; k++) {
+      const p = lerp(base, fim, 0.1 + k * 0.1), lado = a + (k % 2 === 0 ? 1.2 : -1.2), tam = r.range(0.2, 0.28);
+      folhas.folha(p, add(p, V(Math.cos(lado) * tam, tam * 0.2, Math.sin(lado) * tam)), tam * 0.36, light(verde, r.range(0.04, 0.16)), 0.03);
+    }
+    proxy(sombra, folhas, inicio);
   }
-  for (let j = 0; j < 3; j++) {
-    const a = TAU * j / 3 + r.randf(), centro = add(topo, V(Math.cos(a) * 0.55, -0.25, Math.sin(a) * 0.55));
-    massa(folhas, sombra, r, centro, r.range(0.70, 0.90), 18, 0.30, 0.40, verde, 0.10);
-  }
+  lenho.ramo(pontos[nSeg - 1], add(topo, V(0, 0.5)), raio * 0.2, 0.006, galho, 4);
   return result(parts);
 }
 
@@ -533,7 +572,7 @@ export function tronco(seed) {
   return o.mesh();
 }
 
-export const especies = Object.freeze({ Mata: arvore, Figueira: figueira, Emergente: emergente, Arvoreta: arvoreta, Salgueiro: salgueiro });
+export const especies = Object.freeze({ Mata: arvore, Tilia: tilia, Betula: betula, Arvoreta: arvoreta, Salgueiro: salgueiro });
 
 // --- E4: samambaia, rocha e tronco caído do estilo novo ---------------------
 

@@ -8,22 +8,24 @@ Os assets do jogo são [`flora.json`](../../web/public/data/flora.json) e
 ## F0 — cinco árvores antigas refeitas pela oficina
 
 ```sh
-node tools/flora/cli.mjs --species figueira --variant 1
+node tools/flora/cli.mjs --species tilia --variant 1
 node tools/flora/cli.mjs --species all --out tools/flora/candidates/todas
 node tools/flora/cli.mjs --pack    # regrava as 5 árvores no asset do jogo
 node --test tools/flora/flora.test.mjs
 ```
 
-`geometry.mjs` e `cli.mjs` geram mata (2 variantes), figueira (2),
-emergente, arvoreta e salgueiro; também samambaia, sub-bosque, rochas e
+`geometry.mjs` e `cli.mjs` geram mata (2 variantes), tília (2),
+bétula, arvoreta e salgueiro (a figueira e a emergente saíram no T2b); também samambaia, sub-bosque, rochas e
 tronco caído. A semente padrão é `20261126`, `--seed N` a substitui. `--out`
 escreve só candidatas (JSON de malha, SVG de comparação em mesma escala e
 `comparacao.json` com caixa, triângulos, hashes e paletas), não o asset.
 Sem `--out`, a saída vai para `tools/flora/candidates/<espécie>/`, pasta
 local fora do git (`.gitignore`): regere quando precisar comparar.
 `--pack` substitui no `flora.json` **somente as árvores**, mantendo
-samambaias, sub-bosque, rochas e troncos caídos históricos. A figueira nova
-tem copa contínua, sem a cintura entre o anel baixo e a copa alta.
+samambaias, sub-bosque, rochas e troncos caídos históricos, e grava no
+`meta.ancoras` as âncoras de flor da tília (`ancorasF0`; T2b). A tília tem
+copa contínua em domo, sem cintura entre pernadas e topo; a bétula, tronco
+branco e fino com raminhos pendentes.
 O teste verifica que o asset empacotado é reproduzível pela oficina; preview
 SVG não equivale à luz/materiais do jogo.
 

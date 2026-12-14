@@ -33,7 +33,7 @@ import { pesosHabitat } from './habitat';
 import { porteDaArvore } from './porte';
 import { BASE_DA_F1, escolherArvoreF1, type EspecieF1 } from './flora_f1';
 
-export type Especie = 'mata' | 'figueira' | 'emergente' | 'arvoreta' | 'salgueiro';
+export type Especie = 'mata' | 'tilia' | 'betula' | 'arvoreta' | 'salgueiro';
 export type TipoPoi = 'inicio' | 'clareira' | 'ninho';
 
 export interface ArvoreMapa {
@@ -149,13 +149,13 @@ const ESPECIES_POR_BIOMA: Readonly<Record<string, ReadonlyArray<readonly [Especi
   pantano: [['arvoreta', 1]],
   floresta: [
     ['mata', 0.5],
-    ['figueira', 0.25],
-    ['emergente', 0.18],
+    ['tilia', 0.25],
+    ['betula', 0.18],
     ['arvoreta', 0.07],
   ],
   planicie: [
     ['arvoreta', 0.45],
-    ['figueira', 0.3],
+    ['tilia', 0.3],
     ['mata', 0.25],
   ],
   montanha: [

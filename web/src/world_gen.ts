@@ -357,32 +357,32 @@ export interface MataGerada {
 
 const TRONCO_BASE: Record<Especie, number> = {
   mata: 3.0,
-  figueira: 2.4,
-  emergente: 4.8,
+  tilia: 2.4,
+  betula: 4.8,
   arvoreta: 1.4,
   salgueiro: 2.6,
 };
 
 const TRONCO_RAIO: Record<Especie, number> = {
   mata: 1.0,
-  figueira: 1.45,
-  emergente: 1.15,
+  tilia: 1.45,
+  betula: 0.75,
   arvoreta: 0.7,
   salgueiro: 1.1,
 };
 
 const COR_TRONCO: Record<Especie, string> = {
   mata: '#6e5134',
-  figueira: '#6a4d33',
-  emergente: '#70543a',
+  tilia: '#5e4c3c',
+  betula: '#e2ded2',
   arvoreta: '#6b5338',
   salgueiro: '#6a5a44',
 };
 
 const COR_COPA: Record<Especie, string> = {
   mata: '#4fa63a',
-  figueira: '#2f7c38',
-  emergente: '#6ab846',
+  tilia: '#3f8a3a',
+  betula: '#84c150',
   arvoreta: '#4a9d43',
   salgueiro: '#7fa646',
 };
@@ -396,15 +396,17 @@ const COPAS: Record<Especie, readonly CopaSpec[]> = {
     [0.42, 1.25, 0.18, 0.8, 0.72, 0.8],
     [-0.35, 1.45, -0.28, 0.68, 0.62, 0.68],
   ],
-  figueira: [
-    [0, 0.75, 0, 1.5, 0.85, 1.4],
-    [0.85, 0.35, 0.25, 0.85, 0.7, 0.85],
-    [-0.8, 0.5, -0.35, 0.9, 0.75, 0.9],
-    [0.05, 1.35, -0.1, 0.85, 0.75, 0.85],
+  // T2b: a tília (no lugar da figueira) é um domo largo que desce baixo nas bordas.
+  tilia: [
+    [0, 0.7, 0, 1.6, 1.05, 1.6],
+    [0.8, 0.3, 0.3, 0.9, 0.7, 0.9],
+    [-0.8, 0.35, -0.3, 0.9, 0.7, 0.9],
+    [0, 1.45, 0, 1.0, 0.7, 1.0],
   ],
-  emergente: [
-    [0, 0.9, 0, 1.3, 1.15, 1.3],
-    [0.45, 1.9, 0.2, 0.9, 0.85, 0.9],
+  // T2b: a bétula (no lugar da emergente) tem a copa estreita e oval no alto do tronco branco.
+  betula: [
+    [0, 0.6, 0, 0.95, 1.5, 0.95],
+    [0.2, 1.9, 0.1, 0.7, 0.95, 0.7],
   ],
   arvoreta: [
     [0, 0.35, 0, 0.72, 0.62, 0.72],
@@ -568,7 +570,7 @@ export function construirMata(
           s[4] * alturaArvore * esc,
           s[5] * larguraArvore * esc,
         ),
-        cor: corCopa(especie, a, (b % 2 === 0 ? 0.012 : -0.01) * (especie === 'figueira' ? 0.7 : 1)),
+        cor: corCopa(especie, a, (b % 2 === 0 ? 0.012 : -0.01) * (especie === 'tilia' ? 0.7 : 1)),
       });
     }
   }

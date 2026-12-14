@@ -78,7 +78,7 @@ describe('topo da copa (onde as folhas nascem)', () => {
   it('segue a espécie e a escala', () => {
     expect(topoDaCopa({ especie: 'mata' })).toBeCloseTo(3.9, 6);
     expect(topoDaCopa({ especie: 'arvoreta' })).toBeCloseTo(2.3, 6);
-    expect(topoDaCopa({ especie: 'emergente', escala: 2 })).toBeCloseTo(11.4, 6);
+    expect(topoDaCopa({ especie: 'betula', escala: 2 })).toBeCloseTo(11.4, 6);
     expect(topoDaCopa({})).toBeCloseTo(3.9, 6);
   });
 

@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { generate, empacotar, serializar, ARVORES } from './cli.mjs';
-import { arvore, emCartoes, figueira, Oficina, RNG, salgueiro } from './geometry.mjs';
+import { arvore, betula, emCartoes, Oficina, RNG, salgueiro, tilia } from './geometry.mjs';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const frozenPath = path.resolve(dir, '../../web/public/data/flora.json');
@@ -17,7 +17,7 @@ const sha = b => createHash('sha256').update(b).digest('hex');
 // The fixture is read only. Scratch files live under tools/flora/ and are
 // removed only after checking their fully resolved parent path.
 test('24 meshes: the five trees in the asset are exactly the workshop output (--pack)', () => {
-  const species = ['mata', 'figueira', 'emergente', 'arvoreta', 'salgueiro', 'samambaia', 'sub_bosque', 'rocha', 'tronco'];
+  const species = ['mata', 'tilia', 'betula', 'arvoreta', 'salgueiro', 'samambaia', 'sub_bosque', 'rocha', 'tronco'];
   const candidate = Object.fromEntries(species.flatMap(s => Object.entries(generate(s))));
   assert.equal(Object.keys(candidate).length, 24);
   assert.deepEqual(Object.keys(candidate).sort(), Object.keys(frozen.meshes).sort());
@@ -44,15 +44,17 @@ test('local RNG and geometry deterministic; crown proxy is exactly 8 triangles p
   assert.equal(sha(JSON.stringify(a)), sha(JSON.stringify(b)));
   assert.notEqual(sha(JSON.stringify(a)), sha(JSON.stringify(c)));
   assert.equal(a.sombra.tri, (13 * 5 + 3) * 8);
-  assert.equal(figueira(20261126).sombra.tri, (4 * (7 + 3) + 3 * 2 + 3 + 7) * 8);
+  // Tília: por pernada 1 tufo de miolo + 4 galhos × 2; topo 5 + 1; miolo do domo 3.
+  const t = tilia(20261126), nP = (t.ancoras.length - 3) / 2;
+  assert.equal(t.sombra.tri, (nP * 9 + 5 + 1 + 3) * 8);
   const o = new Oficina();
   o.folha([0, 0, 0], [1, 1, 0], 0.2, [0.4, 0.6, 0.3]);
   assert.equal(o.mesh().tri, 4);
 });
 
-// Copa da figueira numa cúpula só: em faixas de 0,75 m, nenhuma faixa entre a
-// base e o topo da copa pode ficar quase vazia ou estreita (a "cintura" que
-// separava o anel das pernadas da copa alta no asset histórico).
+// Copa da tília numa cúpula só (como a da figueira que ela substitui): em
+// faixas de 0,75 m, nenhuma faixa entre a base e o topo da copa pode ficar
+// quase vazia ou estreita (uma "cintura" entre pernadas e topo).
 function perfilCopa(m, passo = 0.75) {
   const faixas = new Map();
   for (let k = 0; k < m.v.length / 9; k++) {
@@ -72,19 +74,34 @@ function perfilCopa(m, passo = 0.75) {
   return lista;
 }
 
-test('figueira: copa contínua, sem cintura entre pernadas e topo', () => {
+test('T2b: tília — copa contínua em domo, sem cintura entre pernadas e topo', () => {
   const cintura = mesh => {
     const p = perfilCopa(mesh), largura = Math.max(...p.map(f => f.r90));
     // Só faixas internas: base e topo da cúpula podem afinar.
     return p.slice(1, -1).some(f => f.n < 0.03 || f.r90 < largura * 0.5);
   };
-  for (const name of ['Folhas_Figueira_0', 'Folhas_Figueira_1']) {
-    // Desde o --pack de 2026-12-04 o asset do jogo também não tem a cintura.
+  for (const name of ['Folhas_Tilia_0', 'Folhas_Tilia_1']) {
     assert.equal(cintura(frozen.meshes[name]), false, `${name} no asset`);
   }
-  for (const [name, mesh] of Object.entries(generate('figueira'))) {
-    if (name.startsWith('Folhas_')) assert.equal(cintura(mesh), false, name);
+  for (const seed of [20261126, 20261227, 7, 1234]) assert.equal(cintura(tilia(seed).folhas), false, `semente ${seed}`);
+});
+
+// T2b: a tília floresce nas pontas de galho (âncoras na casca do domo, no
+// meta do asset) e a bétula não; o tronco da bétula é branco e fino.
+test('T2b: âncoras de flor da tília no asset; bétula de casca branca, sem âncora', () => {
+  for (const seed of [20261126, 20261227, 7, 1234]) {
+    const t = tilia(seed), b = betula(seed);
+    assert.ok(t.ancoras.length >= 11, `${seed}: ${t.ancoras.length} âncoras`);
+    for (const a of t.ancoras) assert.ok(Math.hypot(a[0], a[2]) > 1.5 || a[1] > 8, `${seed}: âncora no miolo`);
+    assert.equal(b.ancoras, undefined);
+    const lum = h => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+    // O fuste (perto do eixo, de 1,5 a 6 m): a maior parte clara.
+    const v = b.madeira.v, fuste = b.madeira.c.filter((_, i) => v[i * 3 + 1] > 1.5 && v[i * 3 + 1] < 6 && Math.hypot(v[i * 3], v[i * 3 + 2]) < 0.4);
+    const claros = fuste.filter(c => lum(c) > 0.7).length / fuste.length;
+    assert.ok(claros > 0.55, `${seed}: casca clara ${claros.toFixed(2)}`);
   }
+  assert.deepEqual(Object.keys(frozen.meta.ancoras).sort(), ['Tilia_0', 'Tilia_1']);
+  assert.deepEqual(frozen.meta.ancoras.Tilia_0, tilia(20261126).ancoras);
 });
 
 test('CLI creates deterministic SVG/JSON candidate and report; rejects the asset as --out', () => {

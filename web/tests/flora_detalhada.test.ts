@@ -42,7 +42,7 @@ import floraJson from '../public/data/flora.json';
 
 const ASSET: FloraAsset = floraJson as unknown as FloraAsset;
 
-const ESPECIES = ['mata', 'figueira', 'emergente', 'arvoreta', 'salgueiro'] as const satisfies readonly EspecieFlora[];
+const ESPECIES = ['mata', 'tilia', 'betula', 'arvoreta', 'salgueiro'] as const satisfies readonly EspecieFlora[];
 
 function vento() {
   return {
@@ -128,7 +128,7 @@ describe('flora detalhada — planejamento puro', () => {
   it('as variantes _0/_1 saem do hash e as duas aparecem na janela', () => {
     const plano = planejarFlora(MAPA, VEGETACAO, ASSET);
     const usadas = new Set(plano.itens.filter((i) => i.tipo === 'tronco').map((i) => i.malha));
-    for (const especie of ['mata', 'figueira'] as EspecieFlora[]) {
+    for (const especie of ['mata', 'tilia'] as EspecieFlora[]) {
       const nome = especie[0].toUpperCase() + especie.slice(1);
       const variantes = variantesDaEspecie(ASSET, especie);
       expect(variantes.length).toBeGreaterThan(1);
@@ -236,8 +236,8 @@ describe('flora detalhada — planejamento puro', () => {
       // Ambos medidos ACIMA DO CHÃO (o plano assenta a base 0,02 abaixo do piso).
       const detalhada = alturaDaMalha(malha) * ESCALA_ARVORE[especie] * ESCALA_FLORA * fator;
       const simples = simple - 1 * 0.4;
-      // A figueira da oficina (2026-12-04) tem a copa numa cúpula só e ficou
-      // ~16% mais baixa que a histórica: a tolerância de baixo é 0,8.
+      // A figueira da oficina (2026-12-04) ficou ~16% mais baixa que a
+      // histórica; a tília (T2b) herda a escala dela: a tolerância de baixo é 0,8.
       expect(detalhada / simples).toBeGreaterThan(0.8);
       expect(detalhada / simples).toBeLessThan(1.15);
     }

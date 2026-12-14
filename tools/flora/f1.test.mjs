@@ -40,7 +40,7 @@ test('F1: silhuetas e nichos não são cópias da flora anterior', () => {
   const conifera = generated.meshes.Folhas_Conifera_0;
   assert.notDeepEqual(carvalho.v, frozen.meshes.Troncos_Mata_0.v);
   assert.notDeepEqual(pereira.v, generated.meshes.Folhas_Macieira_0.v);
-  assert.notDeepEqual(conifera.v, frozen.meshes.Folhas_Emergente_0.v);
+  assert.notDeepEqual(conifera.v, frozen.meshes.Folhas_Betula_0.v);
   assert.ok(registro.especies.carvalho.nicho.floresta > registro.especies.castanheiro.nicho.floresta);
   assert.equal(registro.especies.conifera.nicho.montanha, 1);
   // T2: a pereira herda o papel do butiá (margem e campo), mas é caduca.
