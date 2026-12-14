@@ -19,7 +19,7 @@ import {
   type OuvintePreparo,
   type PortaPreparo,
 } from '../src/coordenador_janela';
-import type { MedicaoJanela } from '../src/mundo_chunks';
+import type { DadosConteudo, MedicaoJanela } from '../src/mundo_chunks';
 import type { PedidoPreparo } from '../src/prefetch_worker';
 import type { Agua } from '../src/sim/agua';
 import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from '../src/sim/mapa/campo';
@@ -117,8 +117,12 @@ class CenaFalsa implements CenaStreaming<ConteudoFalso> {
 
   constructor(private readonly ordem: string[]) {}
 
-  preparar(mapa: MapaGerado, mundo: Mundo): ConteudoFalso {
+  /** O `DadosConteudo` de cada `preparar` (M-L2: a flora do Worker chega aqui). */
+  readonly dadosRecebidos: DadosConteudo[] = [];
+
+  preparar(mapa: MapaGerado, mundo: Mundo, dados: DadosConteudo): ConteudoFalso {
     this.ordem.push('preparar');
+    this.dadosRecebidos.push(dados);
     const c = new ConteudoFalso(mapa, mundo, this.passosPorConteudo, this.aoPasso);
     this.preparados.push(c);
     return c;
@@ -156,8 +160,8 @@ class PortaFalsa implements PortaPreparo {
     this.encerrada = true;
   }
 
-  responder(pedido: PedidoPreparo, ms = 12.34): void {
-    this.ouvinte.resposta({ id: pedido.id, dados: dadosFalsos(pedido), ms });
+  responder(pedido: PedidoPreparo, ms = 12.34, extra: Partial<DadosJanelaPreparados> = {}): void {
+    this.ouvinte.resposta({ id: pedido.id, dados: { ...dadosFalsos(pedido), ...extra }, ms });
   }
 }
 
@@ -891,5 +895,27 @@ describe('coordenador — shift', () => {
     expect(m.coord.pendente).toBeNull();
     expect(m.coord.adiamentos).toBe(2);
     expect(m.rebases).toEqual([]);
+  });
+});
+
+describe('coordenador — M-L2 (2026-12-14)', () => {
+  it('M-L2: a flora planejada pelo Worker chega ao `cena.preparar`', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(1);
+    const floras = [{ cx: 1, cz: 0 }] as unknown as DadosJanelaPreparados['floras'];
+    const margens = [{ cx: 1, cz: 0 }] as unknown as DadosJanelaPreparados['margens'];
+    m.porta().responder(m.porta().pedidos[0], 1, { floras, margens });
+    m.quadro(1);
+    expect(m.cena.dadosRecebidos).toHaveLength(1);
+    expect(m.cena.dadosRecebidos[0].floras).toBe(floras);
+    expect(m.cena.dadosRecebidos[0].margens).toBe(margens);
+  });
+
+  it('M-L2: sem flora no preparo (asset ainda não carregou), a cena não recebe a chave', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(1);
+    m.porta().responder(m.porta().pedidos[0]);
+    m.quadro(1);
+    expect('floras' in m.cena.dadosRecebidos[0]).toBe(false);
   });
 });

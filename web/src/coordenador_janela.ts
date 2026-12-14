@@ -571,6 +571,9 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
             // chunks novos: a montagem no quadro não refaz essa conta.
             ...(dados.chunksMapa ? { chunksMapa: dados.chunksMapa } : {}),
             ...(dados.margens ? { margens: dados.margens } : {}),
+            // M-L2 (2026-12-14): e a flora dos chunks novos já planejada; sem
+            // repassar, a cena replanejava no quadro (2–34 ms por chunk).
+            ...(dados.floras ? { floras: dados.floras } : {}),
           });
           prefetch.fase = 'cena';
           break;

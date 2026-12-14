@@ -165,6 +165,7 @@ que não aparece. Conferido desenhando o mesmo quadro com e sem a mudança
   ([`margem_chunk.ts`](../../web/src/sim/mapa/margem_chunk.ts)) e o plano da
   flora ([`flora_plano.ts`](../../web/src/sim/flora_plano.ts): matrizes e cores
   por malha, mais os anéis na água) e devolve os buffers por transferência; o
+  coordenador repassa tudo isso (inclusive a flora) ao `cena.preparar` e o
   quadro só monta malhas. O Worker recebe uma vez só o resumo do asset da flora
   (nomes das malhas e triângulos), não o asset. Selo novo depois do pedido,
   ou resumo ainda não enviado: o chunk planeja no quadro, como antes. Cada chunk sobe em sete
