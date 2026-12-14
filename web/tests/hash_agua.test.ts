@@ -20,7 +20,9 @@ class Hash {
   private readonly f = new Float64Array(1);
   private readonly b = new Uint8Array(this.f.buffer);
   num(v: number): void {
-    this.f[0] = v;
+    // Em Float32, como o jogo guarda: o último bit do Float64 muda entre
+    // versões do V8 (Node 22 do contêiner × Node 24 do CI) nas funções `Math.*`.
+    this.f[0] = Math.fround(v);
     for (let i = 0; i < 8; i++) this.h = Math.imul(this.h ^ this.b[i], 0x01000193) >>> 0;
   }
   arr(a: ArrayLike<number> | null | undefined): void {
@@ -86,9 +88,9 @@ function hashDaSemente(s: number): { chunks: string; pontos: string; n: number }
 }
 
 const GRAVADO: Record<number, { chunks: string; pontos: string; n: number }> = {
-  42: { chunks: '3cc1d20e', pontos: '585e4bcc', n: 5 },
-  7: { chunks: '40c16807', pontos: '6172f336', n: 4 },
-  2024: { chunks: '50894593', pontos: 'ac62e6c7', n: 5 },
+  42: { chunks: '2f1a3a9e', pontos: '01619fd5', n: 5 },
+  7: { chunks: '96c91077', pontos: 'a1d4b06a', n: 4 },
+  2024: { chunks: '6324704c', pontos: 'ebc68327', n: 5 },
 };
 
 describe('M-L1/M-L5 — água, margem e lâmina iguais às de antes', () => {
