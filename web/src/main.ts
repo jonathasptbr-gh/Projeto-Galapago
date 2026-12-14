@@ -37,6 +37,7 @@ import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim
 import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora } from './sim/tempo';
 import { Vento } from './sim/vento';
+import { Passagem } from './sim/passagem';
 import { type AmbienteFogo, type Fogo, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
 import { Rng } from './sim/rng';
@@ -191,6 +192,8 @@ let alvos: Alvo[] = [];
 let gestos: Gestos | null = null;
 let overlays: Overlays | null = null;
 let vento: Vento | null = null;
+/** V1/B16: a passada do animal na vegetação alta (abre e volta). */
+const passagem = new Passagem();
 let agua: ReturnType<typeof aguaMapa> | null = null;
 let aguaAcc = 0;
 let passoChuva = 0;
@@ -1644,6 +1647,13 @@ function loop(now: number): void {
     world.wind.force.value = u.forca + rajada;
     world.wind.time.value = u.tempo;
   }
+  // V1/B16: a passada do animal abre a vegetação alta e ela volta (sem trilho).
+  if (world?.grama) {
+    const c = paraCena(corpo.pos);
+    passagem.atualizar(time, c.x, c.z, !corpo.noAr() && corpo.camada === 'superficie');
+    (world.grama.uniforms.uPassagem.value as Float32Array).set(passagem.dados);
+    (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
+  }
   if (particulas && tempo && climaAgora && ceu && world) {
     particulas.atualizar(
       dt,
@@ -1913,6 +1923,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     world,
     rig,
     pathView,
+    passagem,
     tempo,
     definirHabilidades: (on: boolean) => {
       habilidadesTeste = on;

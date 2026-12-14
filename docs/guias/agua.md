@@ -639,7 +639,8 @@ seca. Regras em [`chuva_agua.ts`](../../web/src/sim/chuva_agua.ts) e
   que desenha a trilha. O chão pisado na grama escurece 6% (era 22%). A
   trilha na neve e a duração da pegada não mudam. Capturas antes/depois
   (semente 42, pegadas injetadas); a trilha que corre na direção da câmera é
-  a mais fraca.
+  a mais fraca. Na grama alta a ponta tem teto em distância e a alta de vez
+  abre e volta em vez de pentear: [V1/B16](#vento-e-passagem-na-vegetação-alta-v1-lote-l8-b16).
 - **Captura:** `__GALAPAGO__.simularChuva(intensidade, segundos)` adianta a
   chuva da janela (o headless roda a ~1 fps).
 
@@ -2188,3 +2189,66 @@ captura mostra manchas claras de lados retos entre os molhos, já
 presentes, mais fracas, antes do L7 — não mudam com o pé enterrado nem com
 o pé escuro, então não são o cartão; a causa provável é a sombra dos
 cartões no leito raso (não confirmada).
+
+## Vento e passagem na vegetação alta (V1, lote L8: B16)
+
+Pedido do operador (2026-12-14): o junco, a ciperácea, o capim alto da beira
+e os arbustos balançam com o vento do [clima](clima.md#vento-e-fogo), cada
+porte com a sua força, e abrem quando o animal passa, voltando logo depois
+(sem trilho permanente). Junto, o B16: a trilha na grama alta da beira lia
+como passagem de elefante. Tudo em [grama_view](../../web/src/grama_view.ts),
+com as contas puras em [vento_porte](../../web/src/sim/vento_porte.ts) e
+[passagem](../../web/src/sim/passagem.ts) (o shader é gerado dos mesmos
+números).
+
+- **Vento por porte** (`PORTES`): a ponta anda `flexivel` × a altura da
+  planta (u) × o total do vento, até um `teto`, sempre no rumo do vento das
+  árvores (`world.wind`). O total tem três partes: a **brisa** (vaivém lento
+  já no vento fraco, até `BRISA_CHEIA` 0,5; antes a grama só se mexia acima
+  de 0,35 e o junco num movimento fixo do topo), a **rajada e a frente**
+  (`FORTE_FAIXA` 0,45–1,85: cristas que correm pelo campo no rumo do vento,
+  `CRISTA_ONDA` 14 u entre elas a `CRISTA_VELOCIDADE` 5 u/s) e o
+  **tremor** rápido das folhas. Planta alta anda mais em distância e mais
+  devagar (ritmo ÷ √altura). Capim `flexivel` 0,35 (o `vento` do
+  `superficie.json`; o cartão 0,75 disso), ciperácea 0,26, junco 0,2,
+  arbusto 0,07 (a copa deitada anda com o topo dos painéis). A taboa
+  continua com o vento do material do sub-bosque (`world.ts`, malha da
+  flora) e não abre na passagem.
+- **Passagem** (`Passagem`, uniforme `uPassagem` de `PASSAGEM_AMOSTRAS` 24
+  amostras): a posição de agora do animal e as últimas por onde ele passou
+  (uma a cada `PASSAGEM_PASSO` 0,3 u), cada uma com a idade. Cada **vértice**
+  consulta as amostras no próprio ponto (dobra por contato: inteira até
+  `PASSAGEM_RAIO` 0,28 u, nada a 0,62 u) e é empurrado para fora delas; a
+  resposta é uma mola (abre na hora, volta em ~1 s com um balanço curto para
+  o outro lado, zera em `PASSAGEM_VIDA` 1,6 s). Fora da caixa das amostras
+  vivas o vértice não entra no laço. A ponta abre `ABRE_PASSAGEM`: capim
+  0,24 u, junco 0,32, ciperácea 0,28, arbusto 0,14. No ar ou fora da
+  superfície o animal não toca nada.
+- **B16 — a trilha só na grama baixa**: o ângulo da ponta penteada é o menor
+  entre a `DOBRA_TRILHA` e o que leva a ponta a `DESLOCA_TRILHA` 0,22 u de
+  lado (`asin(0,22 / altura)`): a grama do campo (≤ ~0,4 u) dobra como antes;
+  a da beira dobra menos graus. A grama de `GRAMA_ALTA` 0,45–0,7 u para cima
+  (altura no mundo) deixa de pentear e passa a abrir e voltar com a
+  passagem; entre as duas, mistura. O canal A do splat e a regra da neve não
+  mudam.
+
+Custo: nenhuma instância, amostra de splat nem draw call a mais; por vértice,
+o vento troca algumas contas por outras e a passagem é um teste de distância
+(o laço das 24 amostras só perto do animal). Medido no render por software
+(build local, semente 42, junto da lagoa em 157,206, passada injetada,
+mediana de 19 quadros com leitura de pixel): 1 990,9 → 1 992,2 ms, dentro
+do ruído (±3%); 682 593 triângulos e 293 draw calls nos dois.
+
+Testes: `vento_passagem_v1.test.ts` (a mola abre e some; a planta ao lado
+abre para fora e a longe não se mexe; nada empurra depois da vida; o
+trecho de trás já voltou com o da frente aberto; parado continua aberto e
+no ar não toca; a caixa cobre as amostras; a brisa já balança pouco,
+rajada e tempestade mais, com teto; capim > ciperácea > junco > arbusto;
+a crista corre no rumo do vento; os três shaders leem o vento por porte e
+a passagem no vértice; a dobra da trilha com teto em distância).
+`vegetacao.test.ts` confere a nova conta da ponta.
+
+Capturas por software (semente 42, `--lobo 157.05,205.59`, a grama ×2,2 e o
+juncal da lagoa) antes/depois de uma passada injetada: logo depois e aos
+3 s. Não verificado: o balanço em movimento e o FPS no aparelho (a captura
+é um quadro parado a ~0,5 fps).

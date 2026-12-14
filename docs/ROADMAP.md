@@ -51,7 +51,6 @@ passa na frente de qualquer item.
 
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
-| B16 | o trilho na grama alta da beira lê como passagem de elefante: a dobra é um ângulo fixo (~34°) decidido pela base, então a ponta da grama ×3,2 anda muito para o lado e a grama longe do lobo se curva sem ele tocar. Direção (gerência, a confirmar na sessão): limitar o deslocamento da ponta em distância do mundo (~0,2–0,25 u) em vez do ângulo, e a grama alta **abrir e voltar** na passagem (como o V1) em vez de ficar penteada; a dobra por contato no próprio vértice, se o custo couber | trilha na grama ([guia](guias/agua.md#chuva-chão-molhado-trilha-e-lama-a7c)) | L8 | aberto |
 | B17 | testes de flora e margem com limite de tempo próprio alto (60–600 s): `t1_porte` (caso de ~39 s, limite 600 s), `margem_r6`, `margem_l3`, `margem_l3_b7b8`, `margem_n3`, `flora_worker` — aplicar a regra do L4 (caso com mais de ~10 s sozinho se divide; o limite não sobe) | gate e CI | L9 | aberto |
 | B18 | faixa escura de lados retos sobre a praia da curva, igual em qualidade baixa; não é cor do chão — provável sombra projetada de árvore com borda reta (relato da CB3, semente 42 perto de 216,256); o L7 viu o mesmo padrão — manchas claras de lados retos na água rasa entre molhos de junco (168,218), provável sombra de cartão no leito raso | sombra das árvores e dos cartões | L10 | aberto |
 | B19 | a árvore da beira curva demais (~13–38°, "árvore caindo"); deve ser só uma leve inclinação, para não ficar absolutamente reta (print do operador, 2026-12-14) | árvore da beira e arvoreta da mata ciliar (T1/L5) | L10 | aberto |
@@ -60,8 +59,7 @@ passa na frente de qualquer item.
 | B22 | na praia de cascalho da beira, o chão entre o cascalho e o gramado fica verde liso, sem grama; completar com grama, e na entrada do cascalho para o campo usar a grama baixa da descida (como o bebedouro), quando fizer sentido (print do operador) | praia de cascalho (R2) | L11 | aberto |
 | B23 | o junco engrossado (R6b) encheu o cartão: o número de cartões não subiu, mas cada imagem ficou muito preenchida e o molho volta à estética de facho; manter a espessura de cada haste e **espaçar as hastes dentro do cartão** (pedido do operador, 2026-12-14, depois do L7) | junco (atlas do cartão) | L12 | aberto |
 
-**Lotes:** **L8** — trilho na grama alta; vai junto do **V1** (mesmo efeito de passagem, mesma camada).
-**L9** — testes lentos de flora e margem; depois que a CB3 e o item 2 publicarem (mexem nesses testes).
+**Lotes:** **L9** — testes lentos de flora e margem; depois que a CB3 e o item 2 publicarem (mexem nesses testes).
 **L10** — árvores: sombra de lados retos, inclinação leve, raiz enterrada, prato de raízes 3D; depois do item 2 (mesma área das árvores).
 **L11** — chão da praia de cascalho; mesma camada da grama, então depois do L7.
 **L12** — hastes espaçadas no cartão do junco; rodada de ajuste do L7, logo depois do V1 (mesma camada).
@@ -99,7 +97,7 @@ na [análise](conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13).
 | N6 | ~~**Rio no vale**~~ feito ([guia](guias/agua.md#rio-no-vale-n6)) | o traçado desvia pelo relevo e o vale tem a escala do rio (sem canal cortado no plano); baixada no caminho vira lagoa ou brejo de passagem (sem nível subindo); meandro com onda pela largura e assimétrico; corte fundo só em serra, como garganta (liga à R5); baixada aberta **aterra a planície aluvial** em vez de ser cortada, para haver mais lagoas e brejos (operador, 2026-12-13) | N2, N5 |
 | CB3 | ~~**Bebedouro: lama com trilho de grama gasta**~~ feito ([guia](guias/agua.md#bebedouro-e-bordas-da-lama-cb3-lote-l6)) | a mancha de lama da beira sem causa hídrica (longe de curva, água lenta, cascalho, várzea ou banhado) é um bebedouro e ganha um trilho de grama baixa e gasta até o campo; a lama com causa não ganha; junto, o lote L6 (bordas da lama e da praia sem corte reto) | CB2, N6 |
 | P1 | **Pegadas na lama** | pedido do operador (2026-12-14): a criatura (e depois a fauna) deixa pegadas na lama, que somem com o tempo e com a chuva | CB3 |
-| V1 | **Vento e passagem na vegetação alta** | pedido do operador (2026-12-14): junco, ciperácea, taboa, capim alto da beira, arbustos e as demais plantas longas novas balançam com o vento do [clima](guias/clima.md#vento-e-fogo) (brisa, rajada, frente), na força certa para cada porte — hoje só o topo do junco balança, num movimento fixo; e balançam quando o animal passa por elas, abrindo e voltando (sem trilho permanente) | L7 |
+| V1 | ~~**Vento e passagem na vegetação alta**~~ feito ([guia](guias/agua.md#vento-e-passagem-na-vegetação-alta-v1-lote-l8-b16)); a taboa (malha da flora) ficou com o vento do sub-bosque, sem abrir na passagem | pedido do operador (2026-12-14): junco, ciperácea, taboa, capim alto da beira, arbustos e as demais plantas longas novas balançam com o vento do [clima](guias/clima.md#vento-e-fogo) (brisa, rajada, frente), na força certa para cada porte — hoje só o topo do junco balança, num movimento fixo; e balançam quando o animal passa por elas, abrindo e voltando (sem trilho permanente) | L7 |
 
 ---
 

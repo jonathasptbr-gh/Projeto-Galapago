@@ -53,7 +53,10 @@ fontes locais com semente; [`vento.json`](../../dados/vento.json) tem
 intensidades e tempos. O mesmo vento influencia folhagem, nuvens, partículas
 e propagação do fogo. O pulo gera uma rajada radial **apenas como habilidade
 de teste ligada nas opções**. Materiais visuais balançam a copa; o campo da
-simulação é quem determina a força para regras ecológicas.
+simulação é quem determina a força para regras ecológicas. A grama e as
+plantas da beira (junco, ciperácea, capim alto, arbustos) balançam por porte
+— brisa, cristas de rajada que correm pelo campo e tremor — e abrem quando o
+animal passa ([V1](agua.md#vento-e-passagem-na-vegetação-alta-v1-lote-l8-b16)).
 
 [`fogo.ts`](../../web/src/sim/fogo.ts) propaga por combustível, umidade e
 vento, apaga em água/chuva, varia com as estações; os parâmetros vivem em

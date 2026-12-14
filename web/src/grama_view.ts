@@ -6,6 +6,8 @@ import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from '
 import { BEIRA_COLUNAS, texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { PAR_ALTURA, PAR_DESLOCA } from './sim/mapa/beira_plantas';
+import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS } from './sim/passagem';
+import { GLSL_VENTO_PORTE, PORTES } from './sim/vento_porte';
 import { ALTURA, LARGURA } from './sim/natureza';
 import {
   instanciarGrama,
@@ -186,6 +188,50 @@ const BRILHO_TRILHA = 0.8;
  */
 const ABRE_TRILHA = [0.02, 0.22] as const;
 const ABRE_GLSL = `smoothstep(${ABRE_TRILHA[0].toFixed(2)}, ${ABRE_TRILHA[1].toFixed(2)}, `;
+
+/**
+ * B16 (lote L8, 2026-12-14): o quanto a ponta da grama penteada anda de lado,
+ * em unidade de MUNDO. A dobra era só o ângulo `DOBRA_TRILHA` (~34°): na
+ * grama ×2,2 da beira a ponta andava ~0,5 u e a trilha lia como passagem de
+ * elefante. Agora o ângulo da ponta é o menor entre a dobra e o que leva a
+ * ponta a esta distância (`asin(DESLOCA_TRILHA / altura)`): a grama baixa
+ * (≤ ~0,4 u) dobra como antes, a alta dobra menos graus.
+ */
+export const DESLOCA_TRILHA = 0.22;
+/**
+ * B16: altura da planta no mundo (u) em que a grama vira "alta" (de, até).
+ * A alta não fica penteada: ela ABRE na passagem e volta (`sim/passagem`); o
+ * trilho penteado (canal A do splat) fica para a baixa. O campo vai até
+ * ~0,42 u; o capim da beira (CB2) passa de 0,9 u rente à água.
+ */
+export const GRAMA_ALTA: readonly [number, number] = [0.45, 0.7];
+/**
+ * V1/B16: quanto a ponta abre (u de mundo) quando o animal passa, por porte.
+ * O arbusto é firme; o junco, o mais alto, abre mais.
+ */
+export const ABRE_PASSAGEM = { capim: 0.24, junco: 0.32, ciperacea: 0.28, arbusto: 0.14 } as const;
+
+/** Número para o GLSL, com três casas. */
+const f3 = (n: number): string => n.toFixed(3);
+
+/**
+ * Funções comuns aos três shaders da grama (cartão, cerda, beira): o vento por
+ * porte (`sim/vento_porte`), a passagem do animal (`sim/passagem`) e a volta
+ * de um deslocamento de MUNDO para o espaço local da instância (matriz de
+ * rotação × escala: colunas ortogonais).
+ */
+const GLSL_COMUM = `${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}
+vec2 paraLocalXZ(mat3 r, vec2 w) {
+  vec3 m = vec3(w.x, 0.0, w.y);
+  return vec2(dot(r[0], m) / max(dot(r[0], r[0]), 1e-6), dot(r[2], m) / max(dot(r[2], r[2]), 1e-6));
+}
+float pontaLimitada(float ang, float h) {
+  return min(ang, asin(min(1.0, ${DESLOCA_TRILHA.toFixed(3)} / max(h, 1e-3))));
+}
+float gramaAlta(float h) {
+  return smoothstep(${GRAMA_ALTA[0].toFixed(3)}, ${GRAMA_ALTA[1].toFixed(3)}, h);
+}
+`;
 
 // --- geometria --------------------------------------------------------------
 
@@ -411,7 +457,7 @@ varying float vBeiraY;
 varying float vBeiraLado;
 varying float vBeiraJunco;
 varying vec3 vNormalCima;
-`;
+${GLSL_COMUM}`;
 
 /**
  * O `instanceColor` (que o three liga sozinho com `USE_INSTANCING_COLOR`)
@@ -457,14 +503,29 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
         beiraBase = instanceMatrix[3].xyz;
         beiraRot = mat3(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
       #endif
-      vec3 beiraVentoMundo = vec3(uVentoDir.x, 0.0, uVentoDir.y);
-      vec3 beiraVentoLocal = vec3(dot(beiraRot[0], beiraVentoMundo), dot(beiraRot[1], beiraVentoMundo), dot(beiraRot[2], beiraVentoMundo));
-      vec2 beiraDir = length(beiraVentoLocal.xz) > 1e-4 ? normalize(beiraVentoLocal.xz) : vec2(0.0);
-      float beiraForca = 0.25 + clamp((uVentoForca - 0.3) / 1.2, 0.0, 1.0);
-      float beiraOnda = 0.6 + 0.4 * sin(uVentoTime * 1.3 + beiraBase.x * 0.5 + beiraBase.z * 0.37);
+      // V1: o vento e a passagem do animal, em unidade de MUNDO, por porte
+      // (junco, ciperácea, arbusto: sim/vento_porte e sim/passagem).
+      vec3 beiraBaseMundo = (modelMatrix * vec4(beiraBase, 1.0)).xyz;
+      float beiraAo = dot(beiraBaseMundo.xz, uVentoDir);
+      float beiraFase = beiraBase.x * 0.5 + beiraBase.z * 0.37;
+      float beiraArbusto = step(5.5, beiraCol);
+      float beiraFlex = beiraCol < 0.5 ? ${f3(PORTES.junco.flexivel)} : mix(${f3(PORTES.ciperacea.flexivel)}, ${f3(PORTES.arbusto.flexivel)}, beiraArbusto);
+      float beiraTeto = beiraCol < 0.5 ? ${f3(PORTES.junco.teto)} : mix(${f3(PORTES.ciperacea.teto)}, ${f3(PORTES.arbusto.teto)}, beiraArbusto);
+      float beiraRitmo = beiraCol < 0.5 ? ${f3(PORTES.junco.ritmo)} : mix(${f3(PORTES.ciperacea.ritmo)}, ${f3(PORTES.arbusto.ritmo)}, beiraArbusto);
+      float beiraAbre = beiraCol < 0.5 ? ${f3(ABRE_PASSAGEM.junco)} : mix(${f3(ABRE_PASSAGEM.ciperacea)}, ${f3(ABRE_PASSAGEM.arbusto)}, beiraArbusto);
+      // A copa deitada do arbusto anda com o topo dos painéis (~1 u, a 60%).
+      float beiraAltura = beiraTampa > 0.5 ? 1.0 : max(length(beiraRot[1]), 0.05);
+      float beiraPeso = beiraTampa > 0.5 ? 0.6 : pow(uv.y, 1.5);
+      float beiraVento = clamp(beiraFlex * beiraAltura * ventoPorte(beiraAo, beiraFase, beiraRitmo / sqrt(beiraAltura)), -beiraTeto, beiraTeto);
+      vec2 beiraEmpurra = uVentoDir * beiraVento;
       if (beiraPlano > 0.5) {
         transformed = abs(position.x) < 0.01 ? vec3(0.0) : vec3(position.x, 0.0, 0.5 - position.y);
         transformed.y += (1.0 - step(0.5, beiraTampa)) * (uBeiraCheia + 0.004 * sin(uVentoTime * 0.8 + beiraBase.x * 0.9 + beiraBase.z * 0.6));
+        if (beiraTampa > 0.5) {
+          vec3 beiraRepousoCopa = (modelMatrix * vec4(beiraBase + beiraRot * transformed, 1.0)).xyz;
+          beiraEmpurra += passagemEm(beiraRepousoCopa.xz) * beiraAbre;
+          transformed += inverse(beiraRot) * vec3(beiraEmpurra.x, 0.0, beiraEmpurra.y) * beiraPeso;
+        }
       } else {
         // L7 (B15): o junco não é um par em X — o segundo quadrado é outro
         // plano do molho, com o deslocamento, o eixo e a altura decodificados
@@ -484,7 +545,11 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
             : vec3(0.0);
           beiraNormal = vec3(-sin(parA), 0.0, cos(parA));
         }
-        transformed.xz += beiraDir * (uCartaoVento * 0.7 * beiraForca * beiraOnda * uv.y * uv.y);
+        // A passagem: cada vértice no próprio ponto (dobra por contato). O
+        // junco pende e tem o pé cisalhado: a volta ao local é pela inversa.
+        vec3 beiraRepouso = (modelMatrix * vec4(beiraBase + beiraRot * transformed, 1.0)).xyz;
+        beiraEmpurra += passagemEm(beiraRepouso.xz) * beiraAbre;
+        transformed += inverse(beiraRot) * vec3(beiraEmpurra.x, 0.0, beiraEmpurra.y) * beiraPeso;
         // Visto de lado o cartão vira uma risca: o fragmento o apaga aos
         // poucos (vBeiraLado, o cosseno entre a normal e a vista).
         if (beiraCol < 0.5) {
@@ -608,7 +673,8 @@ varying float vNeve;
 varying float vUmido;
 varying vec3 vNormalCima;
 varying float vQuente;
-${GLSL_ESTILO_CHAO}`;
+${GLSL_ESTILO_CHAO}
+${GLSL_COMUM}`;
 
 /**
  * E5: mancha quente/fria e clareira de terra lidas na BASE da
@@ -658,9 +724,13 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       // de A (duas amostras a mais) só é lido onde há pegada — fora da trilha,
       // que é quase todo o carpete, continua UMA amostra por vértice.
       transformed.y *= 1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve);
+      // B16: a altura da planta no mundo decide se ela é "alta" (abre na
+      // passagem, sem trilho) e limita a dobra da trilha em distância.
+      float cartaoH = length(cartaoRot[1]) * uGramaAltura;
+      float cartaoAlta = gramaAlta(cartaoH);
       vec3 cartaoForaW = vec3(0.0);
       float cartaoPonta = 0.0;
-      if (cartaoPegada > 0.0) {
+      if (cartaoPegada > 0.0 && cartaoAlta < 1.0) {
         vec2 cartaoD = vec2(${PASSO_FORA.toFixed(2)}) / max(uChaoTam, vec2(0.001));
         float cartaoAx = texture2D(tSplat, cartaoUv - vec2(cartaoD.x, 0.0)).a;
         float cartaoAz = texture2D(tSplat, cartaoUv - vec2(0.0, cartaoD.y)).a;
@@ -668,7 +738,7 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
         vec3 cartaoForaLocal = vec3(dot(cartaoRot[0], cartaoForaMundo), dot(cartaoRot[1], cartaoForaMundo), dot(cartaoRot[2], cartaoForaMundo));
         vec2 cartaoForaXZ = normalize(cartaoForaLocal.xz + vec2(0.03, 0.0));
         float cartaoEscalaY = length(cartaoRot[1]) / max(length(cartaoRot[0]), 1e-4);
-        cartaoPonta = uGramaAbre * ${DOBRA_TRILHA.toFixed(2)} * cartaoPegada;
+        cartaoPonta = pontaLimitada(uGramaAbre * ${DOBRA_TRILHA.toFixed(2)} * cartaoPegada, cartaoH) * (1.0 - cartaoAlta);
         float cartaoDobra = cartaoPonta * (0.55 + 0.45 * uv.y);
         float cartaoAlt = transformed.y;
         transformed.y = cartaoAlt * cos(cartaoDobra);
@@ -676,13 +746,19 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
         cartaoForaW = normalize(cartaoRot * vec3(cartaoForaXZ.x, 0.0, cartaoForaXZ.y));
       }
 
-      // Vento: a MESMA direção e força das árvores; o topo verga mais.
-      vec3 cartaoVentoMundo = vec3(uVentoDir.x, 0.0, uVentoDir.y);
-      vec3 cartaoVentoLocal = vec3(dot(cartaoRot[0], cartaoVentoMundo), dot(cartaoRot[1], cartaoVentoMundo), dot(cartaoRot[2], cartaoVentoMundo));
-      vec2 cartaoDir = length(cartaoVentoLocal.xz) > 1e-4 ? normalize(cartaoVentoLocal.xz) : vec2(0.0);
-      float cartaoForca = clamp((uVentoForca - 0.35) / 1.2, 0.0, 1.0);
-      float cartaoOnda = 0.75 + 0.25 * sin(uVentoTime * 1.0 + cartaoBase.x * 0.45 + cartaoBase.z * 0.33);
-      transformed.xz += cartaoDir * (uCartaoVento * cartaoForca * cartaoOnda * uv.y * uv.y);
+      // V1: vento por porte (a direção e a força das árvores; a brisa já
+      // balança, a rajada corre em cristas) e a passagem do animal na grama
+      // alta, por vértice. Em unidade de MUNDO, levados ao local; o topo
+      // verga mais.
+      float cartaoVento = clamp(uCartaoVento * cartaoH * ventoPorte(dot(cartaoMundo.xz, uVentoDir), cartaoBase.x * 0.45 + cartaoBase.z * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(cartaoH, 0.05))), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
+      vec2 cartaoEmpurra = uVentoDir * cartaoVento;
+      if (cartaoAlta > 0.0) {
+        vec3 cartaoRepouso = (modelMatrix * vec4(cartaoBase + cartaoRot * transformed, 1.0)).xyz;
+        vec2 cartaoPassa = passagemEm(cartaoRepouso.xz);
+        cartaoEmpurra += cartaoPassa * (${f3(ABRE_PASSAGEM.capim)} * cartaoAlta);
+        transformed.y *= 1.0 - 0.3 * cartaoAlta * length(cartaoPassa) * uv.y;
+      }
+      transformed.xz += paraLocalXZ(cartaoRot, cartaoEmpurra) * (uv.y * uv.y);
       ${NORMAL_CIMA_VERTICE}
       ${NORMAL_PENTEADA('cartaoForaW', 'cartaoPonta')}`;
 
@@ -755,7 +831,8 @@ varying float vNeve;
 varying float vUmido;
 varying vec3 vNormalCima;
 varying float vQuente;
-${GLSL_ESTILO_CHAO}`;
+${GLSL_ESTILO_CHAO}
+${GLSL_COMUM}`;
 
 /**
  * Depois do `begin_vertex` (o `instanceMatrix` só entra no `project_vertex`,
@@ -810,19 +887,29 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       // conta a dobra "de comprimento mantido" da A7c esticava a lâmina 2–5×.
       transformed.y *= 1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve);
       float gramaEscalaY = length(gramaRot[1]) / max(length(gramaRot[0]), 1e-4);
-      float gramaPonta = uGramaAbre * ${DOBRA_TRILHA.toFixed(2)} * gramaA;
+      // B16: na grama alta a ponta anda no máximo DESLOCA_TRILHA u de lado, e
+      // a alta de vez (GRAMA_ALTA) não penteia: abre na passagem, abaixo.
+      float gramaH = length(gramaRot[1]) * uGramaAltura;
+      float gramaAltaK = gramaAlta(gramaH);
+      float gramaPonta = pontaLimitada(uGramaAbre * ${DOBRA_TRILHA.toFixed(2)} * gramaA, gramaH) * (1.0 - gramaAltaK);
       float gramaDobra = gramaPonta * (0.55 + 0.45 * uv.y);
       float gramaAlt = transformed.y;
       transformed.y = gramaAlt * cos(gramaDobra);
       transformed.xz += foraXZ * (gramaAlt * sin(gramaDobra) * gramaEscalaY);
 
-      // Vento: mesma direção e mesma força das árvores; só a ponta anda.
-      vec3 ventoMundo = vec3(uVentoDir.x, 0.0, uVentoDir.y);
-      vec3 ventoLocal = vec3(dot(gramaRot[0], ventoMundo), dot(gramaRot[1], ventoMundo), dot(gramaRot[2], ventoMundo));
-      vec2 dirVento = length(ventoLocal.xz) > 1e-4 ? normalize(ventoLocal.xz) : vec2(0.0);
-      float forcaGrama = clamp((uVentoForca - 0.35) / 1.2, 0.0, 1.0);
-      float ondaGrama = 0.75 + 0.25 * sin(uVentoTime * 1.0 + gramaBase.x * 0.45 + gramaBase.z * 0.33);
-      transformed.xz += dirVento * (uVentoAmp * forcaGrama * ondaGrama * pow(uv.y, 1.5));
+      // V1: vento por porte (mesma direção e força das árvores; a brisa já
+      // balança, a rajada corre em cristas; a planta alta anda mais e mais
+      // devagar) e, na grama alta, a passagem do animal no próprio vértice.
+      // Em unidade de MUNDO, levados ao local; só a ponta anda.
+      float gramaVento = clamp(uVentoAmp * gramaH * ventoPorte(dot(gramaMundo.xz, uVentoDir), gramaBase.x * 0.45 + gramaBase.z * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(gramaH, 0.05))), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
+      vec2 gramaEmpurra = uVentoDir * gramaVento;
+      if (gramaAltaK > 0.0) {
+        vec3 gramaRepouso = (modelMatrix * vec4(gramaBase + gramaRot * transformed, 1.0)).xyz;
+        vec2 gramaPassa = passagemEm(gramaRepouso.xz);
+        gramaEmpurra += gramaPassa * (${f3(ABRE_PASSAGEM.capim)} * gramaAltaK);
+        transformed.y *= 1.0 - 0.3 * gramaAltaK * length(gramaPassa) * uv.y;
+      }
+      transformed.xz += paraLocalXZ(gramaRot, gramaEmpurra) * pow(uv.y, 1.5);
       ${NORMAL_CIMA_VERTICE}
       vec3 gramaForaW = normalize(gramaRot * vec3(foraXZ.x, 0.0, foraXZ.y));
       ${NORMAL_PENTEADA('gramaForaW', 'gramaPonta')}`;
@@ -1078,6 +1165,10 @@ export function criarSistemaGrama(
     uBeiraSecura: { value: 0 },
     // N3b: a subida da cheia (A7e, `Agua.sobeCheia`): o nenúfar boia com ela.
     uBeiraCheia: { value: 0 },
+    // V1/B16: a passada do animal (`sim/passagem`): o `main.ts` copia
+    // `Passagem.dados` e `Passagem.caixa` aqui a cada quadro. Raio < 0: nada.
+    uPassagem: { value: new Float32Array(PASSAGEM_AMOSTRAS * 4) },
+    uPassagemCaixa: { value: new Float32Array([0, 0, -1]) },
   };
   // As manchas e as clareiras são do CHÃO (mesmo objeto): piso e lâmina concordam.
   const estiloReserva = uniformsEstiloChao();

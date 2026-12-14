@@ -1207,7 +1207,7 @@ describe('vegetação — reserva e robustez', () => {
     // 2 do gradiente de A só no ramo da pegada. Cerda: três (base + 2 do
     // gradiente de A), que é o teto combinado e o que penteia o caminho.
     expect(contaSplat(shCartao.vertexShader)).toBe(3);
-    const ramoPegada = shCartao.vertexShader.indexOf('if (cartaoPegada > 0.0) {');
+    const ramoPegada = shCartao.vertexShader.indexOf('if (cartaoPegada > 0.0 && cartaoAlta < 1.0) {');
     expect(ramoPegada).toBeGreaterThan(0);
     const antesDoRamo = shCartao.vertexShader.slice(0, ramoPegada);
     expect(contaSplat(antesDoRamo)).toBe(1);
@@ -1223,7 +1223,10 @@ describe('vegetação — reserva e robustez', () => {
     // deslocamento lateral leva a razão altura/largura da instância, senão a
     // lâmina esticava 2–5× (A7c). Sem afastar a base nem amassar o cartão: o
     // chão não aparece (operador, 2026-12-13).
-    expect(shCerda.vertexShader).toContain('float gramaPonta = uGramaAbre * 0.60 * gramaA;');
+    // B16: a ponta limitada em distância de mundo e a grama alta sem pentear.
+    expect(shCerda.vertexShader).toContain(
+      'float gramaPonta = pontaLimitada(uGramaAbre * 0.60 * gramaA, gramaH) * (1.0 - gramaAltaK);'
+    );
     expect(shCerda.vertexShader).toContain('float gramaDobra = gramaPonta * (0.55 + 0.45 * uv.y);');
     expect(shCerda.vertexShader).toContain('transformed.y = gramaAlt * cos(gramaDobra);');
     expect(shCerda.vertexShader).toContain(
@@ -1233,7 +1236,9 @@ describe('vegetação — reserva e robustez', () => {
     expect(shCerda.vertexShader).toContain('* (0.80 * gramaPonta));');
     expect(shCerda.vertexShader).not.toContain('* gramaA);');
     expect(shCerda.vertexShader).not.toContain('0.95 * gramaA');
-    expect(shCartao.vertexShader).toContain('cartaoPonta = uGramaAbre * 0.60 * cartaoPegada;');
+    expect(shCartao.vertexShader).toContain(
+      'cartaoPonta = pontaLimitada(uGramaAbre * 0.60 * cartaoPegada, cartaoH) * (1.0 - cartaoAlta);'
+    );
     expect(shCartao.vertexShader).toContain(
       'cartaoForaXZ * (cartaoAlt * sin(cartaoDobra) * cartaoEscalaY)'
     );

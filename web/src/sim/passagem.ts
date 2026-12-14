@@ -1,0 +1,191 @@
+/**
+ * PASSAGEM NA VEGETAÇÃO ALTA (V1 e B16, 2026-12-14) — LÓGICA PURA.
+ *
+ * A vegetação alta (capim alto da beira, junco, ciperácea, arbustos) ABRE
+ * quando o animal passa e VOLTA logo depois, sem trilho permanente. Quem
+ * guarda a passada é esta memória curta: a posição de agora do animal e as
+ * últimas `PASSAGEM_AMOSTRAS` posições por onde ele passou (uma a cada
+ * `PASSAGEM_PASSO` u), cada uma com a idade (s) desde que ele saiu dali. O
+ * shader da grama (`grama_view.ts`) lê o vetor `dados` como uniforme e faz,
+ * em CADA vértice, a mesma conta de `empurraoEm` (dobra por contato: o
+ * vértice que não chega perto do animal não se mexe).
+ *
+ * A resposta de cada amostra é uma mola amortecida (`mola`): abre inteira na
+ * hora, volta em ~1 s com um pequeno balanço para o outro lado e some de vez
+ * em `PASSAGEM_VIDA` s. Depois disso nada sobra: a trilha penteada (o canal A
+ * do splat) continua só na grama baixa.
+ *
+ * Coordenadas: as da cena (x, z), as mesmas de `paraCena` no `main.ts`.
+ */
+
+import { smoothstep } from './rng';
+
+/** Amostras da passada (o uniforme é `vec4[PASSAGEM_AMOSTRAS]`); a 0 é o animal agora. */
+export const PASSAGEM_AMOSTRAS = 24;
+/** Distância (u) entre duas amostras da passada. */
+export const PASSAGEM_PASSO = 0.3;
+/** Idade (s) em que a amostra já não empurra nada. */
+export const PASSAGEM_VIDA = 1.6;
+/** Amortecimento (s) e frequência (rad/s) da volta. */
+export const PASSAGEM_TAU = 0.42;
+export const PASSAGEM_OMEGA = 4.2;
+/** Contato: inteiro até `[0]` u do ponto e nenhum a partir de `[1]` u. */
+export const PASSAGEM_RAIO: readonly [number, number] = [0.28, 0.62];
+
+/** Resposta de uma amostra com esta idade (1 na hora, ~0 depois de ~1 s, 0 a partir da vida). */
+export function mola(idade: number): number {
+  const a = Math.max(0, idade);
+  return Math.exp(-a / PASSAGEM_TAU) * Math.cos(PASSAGEM_OMEGA * a) * (1 - smoothstep(0.6 * PASSAGEM_VIDA, PASSAGEM_VIDA, a));
+}
+
+/** O contato de uma amostra a `d` u do ponto (1 perto, 0 longe). */
+export function contato(d: number): number {
+  return 1 - smoothstep(PASSAGEM_RAIO[0], PASSAGEM_RAIO[1], d);
+}
+
+export class Passagem {
+  /** x, z, idade (s), viva (1/0) por amostra: o uniforme `uPassagem`. */
+  readonly dados = new Float32Array(PASSAGEM_AMOSTRAS * 4);
+  /** Centro (x, z) e raio da região que alguma amostra viva alcança: `uPassagemCaixa`. */
+  readonly caixa = new Float32Array(3);
+  /** Relógio (s) do último `atualizar`. */
+  agora = 0;
+  /** Histórico (sem a amostra 0): x, z e o instante em que o animal saiu dali. */
+  private readonly hx: number[] = [];
+  private readonly hz: number[] = [];
+  private readonly ht: number[] = [];
+  private animal: { x: number; z: number } | null = null;
+
+  /**
+   * Um quadro: o animal está em (x, z) no instante `tempo` (s); `noChao`
+   * falso (no ar, na água funda, fora da superfície) não toca a vegetação.
+   */
+  atualizar(tempo: number, x: number, z: number, noChao: boolean): void {
+    this.agora = tempo;
+    if (noChao && Number.isFinite(x) && Number.isFinite(z)) {
+      const n = this.hx.length;
+      const longe = n === 0 || Math.hypot(x - this.hx[n - 1], z - this.hz[n - 1]) >= PASSAGEM_PASSO;
+      if (longe) this.registrarEm(x, z, 0);
+      else this.ht[n - 1] = tempo;
+      this.animal = { x, z };
+    } else {
+      this.animal = null;
+    }
+    this.preencher();
+  }
+
+  /**
+   * Uma amostra do histórico em (x, z) com o instante `agora + atraso`
+   * (atraso ≤ 0: o animal saiu dali há −atraso s). É o que o `atualizar`
+   * usa; a captura e os testes usam para montar uma passada inteira.
+   */
+  registrarEm(x: number, z: number, atraso: number): void {
+    this.hx.push(x);
+    this.hz.push(z);
+    this.ht.push(this.agora + Math.min(0, atraso));
+    while (this.hx.length > PASSAGEM_AMOSTRAS - 1) {
+      this.hx.shift();
+      this.hz.shift();
+      this.ht.shift();
+    }
+    this.preencher();
+  }
+
+  /** Esquece a passada (troca de janela longe, teleporte). */
+  limpar(): void {
+    this.hx.length = 0;
+    this.hz.length = 0;
+    this.ht.length = 0;
+    this.animal = null;
+    this.preencher();
+  }
+
+  /** O empurrão (x, z) no ponto, de comprimento ≤ 1: a mesma conta do shader. */
+  empurraoEm(x: number, z: number): [number, number] {
+    let sx = 0;
+    let sz = 0;
+    for (let i = 0; i < PASSAGEM_AMOSTRAS; i++) {
+      if (this.dados[i * 4 + 3] < 0.5) continue;
+      const dx = x - this.dados[i * 4];
+      const dz = z - this.dados[i * 4 + 1];
+      const r = Math.hypot(dx, dz);
+      const k = contato(r) * mola(this.dados[i * 4 + 2]);
+      if (k === 0 || r < 1e-3) continue;
+      sx += (dx / r) * k;
+      sz += (dz / r) * k;
+    }
+    const l = Math.hypot(sx, sz);
+    return l > 1 ? [sx / l, sz / l] : [sx, sz];
+  }
+
+  private preencher(): void {
+    const d = this.dados;
+    d.fill(0);
+    let cx = 0;
+    let cz = 0;
+    let vivas = 0;
+    const pts: [number, number][] = [];
+    if (this.animal) {
+      d[0] = this.animal.x;
+      d[1] = this.animal.z;
+      d[2] = 0;
+      d[3] = 1;
+      pts.push([this.animal.x, this.animal.z]);
+    }
+    let k = 1;
+    for (let i = this.hx.length - 1; i >= 0 && k < PASSAGEM_AMOSTRAS; i--) {
+      const idade = this.agora - this.ht[i];
+      if (idade >= PASSAGEM_VIDA) break;
+      d[k * 4] = this.hx[i];
+      d[k * 4 + 1] = this.hz[i];
+      d[k * 4 + 2] = Math.max(0, idade);
+      d[k * 4 + 3] = 1;
+      pts.push([this.hx[i], this.hz[i]]);
+      k++;
+    }
+    for (const [x, z] of pts) {
+      cx += x;
+      cz += z;
+      vivas++;
+    }
+    if (vivas === 0) {
+      this.caixa[0] = 0;
+      this.caixa[1] = 0;
+      this.caixa[2] = -1;
+      return;
+    }
+    cx /= vivas;
+    cz /= vivas;
+    let r = 0;
+    for (const [x, z] of pts) r = Math.max(r, Math.hypot(x - cx, z - cz));
+    this.caixa[0] = cx;
+    this.caixa[1] = cz;
+    this.caixa[2] = r + PASSAGEM_RAIO[1];
+  }
+}
+
+/**
+ * O mesmo `empurraoEm` em GLSL (uniformes `uPassagem` e `uPassagemCaixa`):
+ * `passagemEm(q)` com `q` o ponto do vértice no mundo (x, z).
+ */
+export const GLSL_PASSAGEM = `uniform vec4 uPassagem[${PASSAGEM_AMOSTRAS}];
+uniform vec3 uPassagemCaixa;
+vec2 passagemEm(vec2 q) {
+  vec2 soma = vec2(0.0);
+  if (distance(q, uPassagemCaixa.xy) > uPassagemCaixa.z) return soma;
+  for (int i = 0; i < ${PASSAGEM_AMOSTRAS}; i++) {
+    vec4 a = uPassagem[i];
+    if (a.w < 0.5) continue;
+    vec2 d = q - a.xy;
+    float r = length(d);
+    float toque = 1.0 - smoothstep(${PASSAGEM_RAIO[0].toFixed(3)}, ${PASSAGEM_RAIO[1].toFixed(3)}, r);
+    if (toque <= 0.0 || r < 1e-3) continue;
+    float idade = max(a.z, 0.0);
+    float volta = exp(-idade / ${PASSAGEM_TAU.toFixed(3)}) * cos(${PASSAGEM_OMEGA.toFixed(3)} * idade)
+      * (1.0 - smoothstep(${(0.6 * PASSAGEM_VIDA).toFixed(3)}, ${PASSAGEM_VIDA.toFixed(3)}, idade));
+    soma += (d / r) * toque * volta;
+  }
+  float l = length(soma);
+  return l > 1.0 ? soma / l : soma;
+}
+`;
