@@ -35,8 +35,8 @@ mexe só na linha do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (N6 publicada) | R5 | outra frente em `água`/hidrografia |
-| Beira e flora | lote L10 (em andamento; item 2 publicado) | T2 → item 3 | outra frente em flora ou na camada da beira |
-| Chão da beira | V1 + lote L8 (em andamento; L7 publicado) | lote L12 → P1 → lote L11 | a R5 (as duas mexem nas receitas de margem) |
+| Beira e flora | lote L10 (em andamento; item 2 publicado) | lote L13 → T2 → item 3 | outra frente em flora ou na camada da beira |
+| Chão da beira | — (V1 + L8 publicados) | lote L12 → P1 → lote L11 | a R5 (as duas mexem nas receitas de margem) |
 | Testes | — (L4 publicado) | lote L9 (liberado: CB3 e item 2 publicados) | — (só deixa testes mais baratos) |
 | Clima | — | item 5 (precisa de teste no aparelho do operador) | — |
 
@@ -58,11 +58,13 @@ passa na frente de qualquer item.
 | B21 | o tronco caído arrancado tem o prato de raízes achatado, sem volume; fazer em 3D de verdade (print do operador) | tronco caído "arrancado" (T1) | L10 | aberto |
 | B22 | na praia de cascalho da beira, o chão entre o cascalho e o gramado fica verde liso, sem grama; completar com grama, e na entrada do cascalho para o campo usar a grama baixa da descida (como o bebedouro), quando fizer sentido (print do operador) | praia de cascalho (R2) | L11 | aberto |
 | B23 | o junco engrossado (R6b) encheu o cartão: o número de cartões não subiu, mas cada imagem ficou muito preenchida e o molho volta à estética de facho; manter a espessura de cada haste e **espaçar as hastes dentro do cartão** (pedido do operador, 2026-12-14, depois do L7) | junco (atlas do cartão) | L12 | aberto |
+| B24 | a taboa ficou de fora do V1: é malha da flora (material do sub-bosque em `world.ts`/`flora_detalhada.ts`, o mesmo das árvores) e segue só com o vento antigo, sem abrir na passagem; dar a ela o balanço por porte e a abertura na passagem do V1 | taboa | L13 | aberto |
 
 **Lotes:** **L9** — testes lentos de flora e margem; depois que a CB3 e o item 2 publicarem (mexem nesses testes).
 **L10** — árvores: sombra de lados retos, inclinação leve, raiz enterrada, prato de raízes 3D; depois do item 2 (mesma área das árvores).
 **L11** — chão da praia de cascalho; mesma camada da grama, então depois do L7.
 **L12** — hastes espaçadas no cartão do junco; rodada de ajuste do L7, logo depois do V1 (mesma camada).
+**L13** — taboa no vento e na passagem; depois do L10 (mesmo material das árvores).
 
 ---
 
