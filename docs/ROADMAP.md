@@ -35,7 +35,7 @@ mexe só na linha do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | Água (sequencial) | — (R5 publicada) | GL4 (depois do GL2) | outra frente em `água`/hidrografia |
-| Beira e flora | item 3 ∥ estudo T3 (em andamento; T2b, T2c e L15 publicados) | T3 (o que o operador escolher) | outra frente em flora ou na camada da beira |
+| Beira e flora | item 3 (em andamento; estudo T3 publicado em 14fa90a) | T3 — implementação da opção escolhida, depois do item 3 (mexe em geometry.mjs, flora_estilo.json e material da copa) | outra frente em flora ou na camada da beira |
 | Vento | V3b — sub-bosque em frondes e copas na lei da altura (em andamento; V3 partes 1, 2 e 4 publicadas) | — | outra frente no vento ou na passagem da vegetação |
 | Chão da beira | — (L11 ee3f1dd e L14 32ee4f6 publicados) | — | a R5 nas receitas de margem (o P1 não mexe nelas) |
 | Testes | — (L9 publicado) | lote L16 | — (só deixa testes mais baratos) |
