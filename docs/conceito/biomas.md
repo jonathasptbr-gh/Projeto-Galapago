@@ -300,6 +300,18 @@ Citadas como técnica, não como modelo a copiar:
   **~8,2 h de trote** ≈ 100 000 células ≈ **~390 bacias**. A essa distância
   a precisão de ponto flutuante pede **origem flutuante** (recentrar o
   mundo); o GL1 confere e resolve.
+- **Calendário** (revisto pelo operador em 2026-12-14): **ano de 12 h
+  reais**, com **4 meses = as 4 estações**, cada um de **28 dias** e uma
+  lunação (lua nova no dia 0, cheia no dia 14). A **semana tem 7 dias** e é
+  um quarto de lua (nova, crescente, cheia, minguante), com 4 semanas por mês.
+  O **dia tem ~6,4 min** (`segundos_reais_por_dia` ≈ 386, era 1440), a semana
+  ~45 min e o mês ~3 h. A **noite** mantém a proporção de hoje, que varia com
+  a estação (~2,7 a 3,7 min). Os **frutos** seguem a fração do ano e não
+  precisam de dados novos: só encurtam junto. O **ciclo de vida** da criatura
+  não segue o calendário ano a ano (10 anos seriam 120 h) e é decidido no
+  [núcleo](nucleo.md). Numa sessão de 45 min passam ~7 dias e ~¼ de estação.
+  O frio mais perto continua sendo a **serra** e o **inverno**: a primeira
+  faixa fria pela latitude fica a ~1,5 h de trote (~19% do caminho até o polo).
 - **Altitude esfria, proporcional ao clima:** na faixa amena só altitudes
   bem altas chegam ao frio de verdade (linha de neve sobe com a temperatura
   da faixa).
