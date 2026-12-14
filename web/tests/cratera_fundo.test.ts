@@ -13,11 +13,14 @@ import { chunkDeCelula } from '../src/sim/mapa/chunk';
 import {
   SELO_RELEVO,
   aplicarEdicoes,
+  crateras,
   fundoDeCratera,
+  removerArvoresDasCrateras,
   terraDeCratera,
   type CampoEditavel,
   type EdicaoRelevo,
 } from '../src/sim/mapa/edicao_relevo';
+import { prepararJanela } from '../src/sim/mapa/preparo';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { descreverBacia } from '../src/sim/mapa/hidrografia';
 import { baciaEm } from '../src/sim/mapa/bacia';
@@ -144,5 +147,28 @@ describe('T6 — fundo de cratera sem vegetação, chão de terra e escombros', 
     const vegNova = gerarVegetacaoDaJanela(nova);
     expect(vegNova.arvores.some((a) => fundoDeCratera([selo], a.x, a.z))).toBe(false);
     expect(vegNova.arvores.length).toBe(veg.arvores.length);
+  });
+
+  it('B2: o preparo do Worker tira a árvore do fundo como o caminho síncrono', () => {
+    const { origem, selo } = cenario();
+    // `prepararJanela` sem chunks: só mapa e vegetação (a parte que importa).
+    const pre = prepararJanela(origem[0], origem[1], SEMENTE, [], [selo]);
+    expect(pre.vegetacao.arvores.some((a) => fundoDeCratera([selo], a.x, a.z))).toBe(false);
+    const sinc = gerarJanela(origem[0], origem[1], SEMENTE);
+    aplicarEdicoes(sinc.relevo!, [selo]);
+    const vegSinc = gerarVegetacaoDaJanela(sinc);
+    expect(pre.vegetacao.arvores).toEqual(vegSinc.arvores);
+  });
+
+  it('B2: selo feito com o pedido no Worker sai na construção da Mundo (sem árvore fantasma)', () => {
+    // A corrida: o Worker preparou SEM o selo; o `main` remove as árvores das
+    // crateras de todas as edições antes da `Mundo` (`construir.mundo`).
+    const { origem, alvo, selo } = cenario();
+    const pre = prepararJanela(origem[0], origem[1], SEMENTE, [], []);
+    expect(pre.vegetacao.arvores.some((a) => fundoDeCratera([selo], a.x, a.z))).toBe(true);
+    removerArvoresDasCrateras(pre.vegetacao, crateras([selo]));
+    const mundo = mundoDaJanela(pre.mapa, terrenos, pre.vegetacao);
+    const celula = { x: Math.floor(alvo.x - origem[0]), y: Math.floor(alvo.z - origem[1]) };
+    expect(mundo.bloqueio(celula, SUPERFICIE)).not.toBe('objeto');
   });
 });

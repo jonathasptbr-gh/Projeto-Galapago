@@ -577,7 +577,7 @@ describe('coordenador — pré-construção', () => {
     expect(m.porta().pedidos.length).toBe(1);
   });
 
-  it('(6) pedido sem resposta em 15 s é descartado com aviso e repedido', () => {
+  it('(6) pedido sem resposta em 15 s é descartado com aviso; B21: a resposta tardia da mesma origem serve', () => {
     const m = montar({ pos: [50, 40] });
     m.quadro(1);
     const pedidoEm = m.coord.prefetch?.pedidoEm ?? NaN;
@@ -594,9 +594,36 @@ describe('coordenador — pré-construção', () => {
     ]);
     expect(m.porta().pedidos.length).toBe(1); // nada no mesmo quadro
 
+    // B21: o pedido 1 continua na fila do Worker; o registro novo espera por
+    // ele em vez de enfileirar outro atrás (no aparelho lento a fila crescia).
     m.quadro(1);
+    expect(m.coord.prefetch).toMatchObject({ id: 2, fase: 'pedido', enviado: false });
+    for (let i = 0; i < 5; i++) m.quadro(1);
+    expect(m.porta().pedidos.length).toBe(1);
+
+    // A resposta atrasada do pedido 1 é da mesma origem: é aceita.
+    m.porta().responder(m.porta().pedidos[0]);
+    expect(m.coord.prefetch?.fase).toBe('dados');
+    expect(m.porta().pedidos.length).toBe(1);
+  });
+
+  it('B21: resposta tardia de OUTRA origem libera o Worker e o pedido que esperava segue', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(1);
+    const velho = m.porta().pedidos[0];
+    m.relogio.t += PREFETCH_VIGIA_MS + 1;
+    m.quadro(1);
+    expect(m.coord.prefetch).toBeNull();
+    m.quadro(1);
+    // O corpo agora vai para o sul: o registro novo mira (0, 16), sem enviar.
+    m.irPara(40, 45);
+    m.quadro(0, 1);
+    expect(m.porta().pedidos.length).toBe(1);
+    m.porta().responder({ ...velho, origemX: 999 });
     expect(m.porta().pedidos.length).toBe(2);
-    expect(m.coord.prefetch).toMatchObject({ id: 2, fase: 'pedido', pedidoEm: m.relogio.t });
+    const novo = m.porta().pedidos[1];
+    expect(novo.id).toBe(m.coord.prefetch?.id);
+    expect(m.coord.prefetch?.enviado).toBe(true);
   });
 
   it('passo ou quadro acima de 20 ms vira GALAPAGO_TAREFA', () => {
@@ -612,6 +639,58 @@ describe('coordenador — pré-construção', () => {
       { onde: 'passo', ms: 25, jobs: 0.2 },
       { onde: 'prefetch_frame', ms: 25 },
     ]);
+  });
+});
+
+describe('coordenador — M-L2 e M-L7 (2026-12-14)', () => {
+  it('M-L2: a flora planejada pelo Worker chega ao `cena.preparar`', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(1);
+    const floras = [{ cx: 1, cz: 0 }] as unknown as DadosJanelaPreparados['floras'];
+    const margens = [{ cx: 1, cz: 0 }] as unknown as DadosJanelaPreparados['margens'];
+    m.porta().responder(m.porta().pedidos[0], 1, { floras, margens });
+    m.quadro(1);
+    expect(m.cena.dadosRecebidos).toHaveLength(1);
+    expect(m.cena.dadosRecebidos[0].floras).toBe(floras);
+    expect(m.cena.dadosRecebidos[0].margens).toBe(margens);
+  });
+
+  it('M-L2: sem flora no preparo (asset ainda não carregou), a cena não recebe a chave', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(1);
+    m.porta().responder(m.porta().pedidos[0]);
+    m.quadro(1);
+    expect('floras' in m.cena.dadosRecebidos[0]).toBe(false);
+  });
+
+  it('M-L7: andando reto para leste com desvio mínimo em z, não pede a janela de baixo', () => {
+    // Borda sul a 4 células do disparo, leste a 14: antes o desvio de 0,01 px
+    // por quadro em z bastava para mirar o sul (mais perto em distância).
+    const m = montar({ pos: [50, 60] });
+    m.quadro(32, 0.01);
+    expect(m.porta().pedidos.map((p) => [p.origemX, p.origemZ])).toEqual([[TAMANHO_CHUNK, 0]]);
+  });
+
+  it('M-L7: andando de fato na diagonal, mira a borda que chega primeiro', () => {
+    // Sul a 4 células com 1 célula/quadro; leste a 14 com 1 célula/quadro.
+    const m = montar({ pos: [50, 60] });
+    m.quadro(32, 32);
+    expect(m.porta().pedidos.map((p) => [p.origemX, p.origemZ])).toEqual([[0, TAMANHO_CHUNK]]);
+  });
+
+  it('M-L7: parado, segue a borda mais próxima (o comportamento de antes)', () => {
+    const m = montar({ pos: [50, 60] });
+    m.quadro(0, 0);
+    expect(m.porta().pedidos.map((p) => [p.origemX, p.origemZ])).toEqual([[0, TAMANHO_CHUNK]]);
+  });
+
+  it('direcaoPeloMovimento: eixo além do disparo ou parado não conta', () => {
+    expect(direcaoPeloMovimento({ x: 1, z: 0.001 }, 50, 60, 16)).toEqual({ x: 1, z: 0 });
+    expect(direcaoPeloMovimento({ x: 1, z: 1 }, 50, 60, 16)).toEqual({ x: 0, z: 1 });
+    // z já além do disparo (borda do mundo): fica o x.
+    expect(direcaoPeloMovimento({ x: 1, z: 1 }, 50, 70, 16)).toEqual({ x: 1, z: 0 });
+    // Nenhum eixo com tempo: devolve como veio.
+    expect(direcaoPeloMovimento({ x: 0, z: 0 }, 50, 60, 16)).toEqual({ x: 0, z: 0 });
   });
 });
 
@@ -896,59 +975,5 @@ describe('coordenador — shift', () => {
     expect(m.coord.pendente).toBeNull();
     expect(m.coord.adiamentos).toBe(2);
     expect(m.rebases).toEqual([]);
-  });
-});
-
-describe('coordenador — M-L2 (2026-12-14)', () => {
-  it('M-L2: a flora planejada pelo Worker chega ao `cena.preparar`', () => {
-    const m = montar({ pos: [50, 40] });
-    m.quadro(1);
-    const floras = [{ cx: 1, cz: 0 }] as unknown as DadosJanelaPreparados['floras'];
-    const margens = [{ cx: 1, cz: 0 }] as unknown as DadosJanelaPreparados['margens'];
-    m.porta().responder(m.porta().pedidos[0], 1, { floras, margens });
-    m.quadro(1);
-    expect(m.cena.dadosRecebidos).toHaveLength(1);
-    expect(m.cena.dadosRecebidos[0].floras).toBe(floras);
-    expect(m.cena.dadosRecebidos[0].margens).toBe(margens);
-  });
-
-  it('M-L2: sem flora no preparo (asset ainda não carregou), a cena não recebe a chave', () => {
-    const m = montar({ pos: [50, 40] });
-    m.quadro(1);
-    m.porta().responder(m.porta().pedidos[0]);
-    m.quadro(1);
-    expect('floras' in m.cena.dadosRecebidos[0]).toBe(false);
-  });
-});
-
-describe('coordenador — M-L7 (2026-12-14)', () => {
-  it('M-L7: andando reto para leste com desvio mínimo em z, não pede a janela de baixo', () => {
-    // Borda sul a 4 células do disparo, leste a 14: antes o desvio de 0,01 px
-    // por quadro em z bastava para mirar o sul (mais perto em distância).
-    const m = montar({ pos: [50, 60] });
-    m.quadro(32, 0.01);
-    expect(m.porta().pedidos.map((p) => [p.origemX, p.origemZ])).toEqual([[TAMANHO_CHUNK, 0]]);
-  });
-
-  it('M-L7: andando de fato na diagonal, mira a borda que chega primeiro', () => {
-    // Sul a 4 células com 1 célula/quadro; leste a 14 com 1 célula/quadro.
-    const m = montar({ pos: [50, 60] });
-    m.quadro(32, 32);
-    expect(m.porta().pedidos.map((p) => [p.origemX, p.origemZ])).toEqual([[0, TAMANHO_CHUNK]]);
-  });
-
-  it('M-L7: parado, segue a borda mais próxima (o comportamento de antes)', () => {
-    const m = montar({ pos: [50, 60] });
-    m.quadro(0, 0);
-    expect(m.porta().pedidos.map((p) => [p.origemX, p.origemZ])).toEqual([[0, TAMANHO_CHUNK]]);
-  });
-
-  it('direcaoPeloMovimento: eixo além do disparo ou parado não conta', () => {
-    expect(direcaoPeloMovimento({ x: 1, z: 0.001 }, 50, 60, 16)).toEqual({ x: 1, z: 0 });
-    expect(direcaoPeloMovimento({ x: 1, z: 1 }, 50, 60, 16)).toEqual({ x: 0, z: 1 });
-    // z já além do disparo (borda do mundo): fica o x.
-    expect(direcaoPeloMovimento({ x: 1, z: 1 }, 50, 70, 16)).toEqual({ x: 1, z: 0 });
-    // Nenhum eixo com tempo: devolve como veio.
-    expect(direcaoPeloMovimento({ x: 0, z: 0 }, 50, 60, 16)).toEqual({ x: 0, z: 0 });
   });
 });

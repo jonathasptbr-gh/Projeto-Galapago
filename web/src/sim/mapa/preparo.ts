@@ -35,7 +35,7 @@ import {
   relevoDoChunkNaJanela,
   type LaminaAgua,
 } from './margem_chunk';
-import { aplicarEdicoes, type EdicaoRelevo } from './edicao_relevo';
+import { aplicarEdicoes, crateras, removerArvoresDasCrateras, type EdicaoRelevo } from './edicao_relevo';
 import { gerarVegetacao, type VegetacaoMapa } from './vegetacao';
 import { alturaChao } from './altura_jogo';
 import { aguaFixaEm } from './relevo';
@@ -187,6 +187,9 @@ export function prepararJanela(
     semTufos: true,
     ...(perfilFlora ? { perfilFlora } : {}),
   });
+  // B2 (2026-12-14): árvore no fundo de cratera não existe, como no caminho
+  // síncrono (`gerarVegetacaoDaJanela`); sem isto ela voltava na `Mundo`.
+  removerArvoresDasCrateras(vegetacao, crateras(edicoes));
   const tVegetacao = performance.now();
   const gramaChunks = gramaDosChunks(chunks, semente, memo, mapa.relevo);
   const tGrama = performance.now();

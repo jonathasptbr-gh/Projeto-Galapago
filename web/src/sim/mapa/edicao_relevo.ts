@@ -172,6 +172,24 @@ export function fundoDeCratera(crs: readonly EdicaoRelevo[], x: number, z: numbe
   return crs.length > 0 && rebaixo(crs, x, z) > FUNDO_SEM_PLANTA;
 }
 
+/**
+ * Tira da lista (no lugar: a cena e a janela seguram a mesma) as árvores cujo
+ * tronco fica no fundo de uma das crateras. Devolve quantas saíram. Mora aqui
+ * (B2, 2026-12-14) para o preparo do Worker aplicar a mesma regra do caminho
+ * síncrono.
+ */
+export function removerArvoresDasCrateras(
+  vegetacao: { arvores: Array<{ x: number; z: number }> },
+  crs: readonly EdicaoRelevo[]
+): number {
+  if (!crs.length) return 0;
+  const antes = vegetacao.arvores.length;
+  const ficam = vegetacao.arvores.filter((a) => !fundoDeCratera(crs, a.x, a.z));
+  vegetacao.arvores.length = 0;
+  vegetacao.arvores.push(...ficam);
+  return antes - ficam.length;
+}
+
 /** Uma pedra de escombro no fundo de uma cratera (mundo). */
 export interface Escombro {
   x: number;

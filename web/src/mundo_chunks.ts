@@ -98,6 +98,7 @@ import {
   edicoesTocamChunk,
   trechoSolto,
   fundoDeCratera,
+  removerArvoresDasCrateras,
   type CampoEditavel,
   type EdicaoRelevo,
 } from './sim/mapa/edicao_relevo';
@@ -165,18 +166,8 @@ export function gerarVegetacaoDaJanela(mapa: MapaGerado): VegetacaoMapa {
   return vegetacao;
 }
 
-/**
- * Tira da lista (no lugar: a cena e a janela seguram a mesma) as árvores cujo
- * tronco fica no fundo de uma das crateras. Devolve quantas saíram.
- */
-export function removerArvoresDasCrateras(vegetacao: VegetacaoMapa, crs: readonly EdicaoRelevo[]): number {
-  if (!crs.length) return 0;
-  const antes = vegetacao.arvores.length;
-  const ficam = vegetacao.arvores.filter((a) => !fundoDeCratera(crs, a.x, a.z));
-  vegetacao.arvores.length = 0;
-  vegetacao.arvores.push(...ficam);
-  return antes - ficam.length;
-}
+/** A regra mora na simulação (B2): o preparo do Worker usa a mesma. */
+export { removerArvoresDasCrateras };
 
 /** Chunks por lado da janela da cena (a mesma 5×5 da simulação). */
 const CHUNKS_JANELA_CENA = LARGURA_JANELA / TAMANHO_CHUNK;
@@ -834,13 +825,20 @@ export interface CenaJanela extends World {
    * T6: monta de novo os chunks guardados da lista sobre o campo (já editado)
    * da janela atual. Devolve quantos foram refeitos.
    */
-  refazerChunks(chunks: ReadonlyArray<readonly [number, number]>): number;
+  refazerChunks(
+    chunks: ReadonlyArray<readonly [number, number]>,
+    /** B13: janelas em preparo (campo já com o selo) para os chunks fora da atual. */
+    outras?: ReadonlyArray<{ mapa: MapaGerado; vegetacao: VegetacaoMapa }>
+  ): number;
 }
 
-function descartarObjetos(raiz: THREE.Object3D): void {
+export function descartarObjetos(raiz: THREE.Object3D): void {
   raiz.traverse((o) => {
     const malha = o as THREE.Mesh;
     if (!malha.isMesh) return;
+    // B20: a `InstancedMesh` (mata simples, POIs) solta `instanceMatrix` e
+    // `instanceColor` só no `dispose` dela; sem isto sobravam para o GC.
+    if ((malha as THREE.InstancedMesh).isInstancedMesh) (malha as THREE.InstancedMesh).dispose();
     malha.geometry?.dispose();
     const materiais = Array.isArray(malha.material) ? malha.material : [malha.material];
     for (const mat of materiais) {
@@ -1693,32 +1691,43 @@ export async function construirCenaJanela(
    * selo junto da criatura) só sai do cache se ninguém o usa: quando voltar,
    * nasce do zero com os selos. Devolve quantos chunks foram refeitos.
    */
-  const refazerChunks = (lista: ReadonlyArray<readonly [number, number]>): number => {
+  const refazerChunks = (
+    lista: ReadonlyArray<readonly [number, number]>,
+    outras: ReadonlyArray<{ mapa: MapaGerado; vegetacao: VegetacaoMapa }> = []
+  ): number => {
     const atual = conteudoAtual;
     if (!atual) return 0;
-    const mapaAtual = atual.mapa;
-    const fonte = mapaAtual.relevo;
     let refeitos = 0;
-    const memo: MemoChunks = new Map();
+    const memoPorMapa = new Map<MapaGerado, MemoChunks>();
+    const cobre = (m: MapaGerado, x0: number, z0: number): boolean => {
+      const f = m.relevo;
+      return !!f &&
+        x0 >= f.origem[0] &&
+        z0 >= f.origem[1] &&
+        x0 + TAMANHO_CHUNK <= f.origem[0] + f.largura &&
+        z0 + TAMANHO_CHUNK <= f.origem[1] + f.altura;
+    };
     for (const [cx, cz] of lista) {
       const chave = chaveDe(cx, cz);
       const velho = cache.get(chave);
       if (!velho) continue;
       const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
-      const cobre =
-        fonte &&
-        x0 >= fonte.origem[0] &&
-        z0 >= fonte.origem[1] &&
-        x0 + TAMANHO_CHUNK <= fonte.origem[0] + fonte.largura &&
-        z0 + TAMANHO_CHUNK <= fonte.origem[1] + fonte.altura;
-      if (!cobre) {
+      // B13 (2026-12-14): fora do campo da janela atual, o chunk que a janela
+      // em preparo usa é refeito com o campo dela (já com o selo); antes ficava
+      // com a normal da divisa velha até ser despejado.
+      const fonte = cobre(atual.mapa, x0, z0)
+        ? { mapa: atual.mapa, vegetacao: atual.vegetacao }
+        : outras.find((o) => cobre(o.mapa, x0, z0));
+      if (!fonte) {
         if (velho.usos > 0) continue;
         cache.delete(chave);
         velho.grupo.removeFromParent();
         filaDescarte.push({ passos: velho.passosDescarte(), proximo: 0 });
         continue;
       }
-      const novo = criarChunk(cx, cz, mapaAtual, atual.vegetacao, null, memo);
+      let memo = memoPorMapa.get(fonte.mapa);
+      if (!memo) memoPorMapa.set(fonte.mapa, (memo = new Map()));
+      const novo = criarChunk(cx, cz, fonte.mapa, fonte.vegetacao, null, memo);
       while (!novo.passoJob()) {
         // monta o chunk inteiro agora: a cratera aparece no mesmo quadro
       }
@@ -1840,8 +1849,11 @@ export async function construirCenaJanela(
     aplicar(prep: ConteudoJanela): void {
       aplicar(prep);
     },
-    refazerChunks(lista: ReadonlyArray<readonly [number, number]>): number {
-      return refazerChunks(lista);
+    refazerChunks(
+      lista: ReadonlyArray<readonly [number, number]>,
+      outras?: ReadonlyArray<{ mapa: MapaGerado; vegetacao: VegetacaoMapa }>
+    ): number {
+      return refazerChunks(lista, outras);
     },
     descartarConteudo(prep: ConteudoJanela): void {
       // DECISÃO: a janela descartada (previsão furada) entra na fila de ETAPAS,

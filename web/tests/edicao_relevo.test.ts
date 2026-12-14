@@ -365,6 +365,29 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
     cena.processarDescarte(Infinity);
   });
 
+  it('B13: o chunk fora da janela atual que a janela em preparo usa é refeito com o campo dela', async () => {
+    const [ox, oz] = origemDoSelo(SEMENTE);
+    const { cena, edicoes } = await cenaEditada();
+    // A janela em preparo 16 células a leste da atual: a coluna nova de chunks
+    // fica fora do campo da atual e passa a ser usada (usos > 0).
+    const atual = cena.conteudoAtual!.mapa.origem;
+    const prox = gerarJanela(atual[0] + 16, atual[1], SEMENTE);
+    aplicarEdicoes(prox.relevo!, edicoes);
+    const veg = gerarVegetacaoDaJanela(prox);
+    const prep = cena.preparar(prox, mundoDaJanela(prox, TERRENOS, veg), { vegetacao: veg, gramaChunks: [] });
+    while (!prep.passo(Infinity)) { /* monta até o fim */ }
+    const fora: [number, number] = [(atual[0] + 80) / 16, Math.floor(oz / 16) + 2];
+    expect(ox).toBeLessThan(atual[0] + 80);
+    // Sem a janela em preparo, o chunk em uso é pulado (o comportamento de antes).
+    expect(cena.refazerChunks([fora])).toBe(0);
+    expect(cena.chunksFaltando(prox.origem[0], prox.origem[1])).toEqual([]);
+    expect(cena.refazerChunks([fora], [{ mapa: prox, vegetacao: veg }])).toBe(1);
+    // Continua guardado (a janela em preparo ainda o usa).
+    expect(cena.chunksFaltando(prox.origem[0], prox.origem[1])).toEqual([]);
+    cena.descartarConteudo(prep);
+    cena.processarDescarte(Infinity);
+  });
+
   it('um boot com o save mostra a mesma cratera da edição ao vivo', async () => {
     const [ox, oz] = origemDoSelo(SEMENTE);
     const { selo, sujos, depois } = await cenaEditada();

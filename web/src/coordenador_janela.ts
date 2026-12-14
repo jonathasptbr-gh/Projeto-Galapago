@@ -229,6 +229,11 @@ export interface PrefetchJanela<C> {
   conteudo: C | null;
   msDados: number;
   msTotal: number;
+  /**
+   * B21: o pedido já foi para o Worker? Depois de um vigia estourado o
+   * registro novo espera o Worker devolver o pedido velho antes de enviar.
+   */
+  enviado?: boolean;
 }
 
 /**
@@ -313,6 +318,10 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
   private _adiamentos = 0;
   private _deslocamentos = 0;
   private _ultimoShiftMs = 0;
+  /** B21: pedidos enviados ao Worker ainda sem resposta (o Worker é serial). */
+  private _emVoo = 0;
+  /** B21: um vigia estourou com pedido em voo: não enfileira outro até ele voltar. */
+  private _vigiaEstourou = false;
 
   /** Margem do shift em células (o jogo usa `MARGEM_SHIFT`). */
   private readonly margem: number;
@@ -384,8 +393,19 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
 
   private receberResposta(resposta: RespostaPreparo): void {
     const tMsg = this.agora();
+    this._emVoo = Math.max(0, this._emVoo - 1);
+    if (this._emVoo === 0) this._vigiaEstourou = false;
     const prefetch = this._prefetch;
-    if (!prefetch || prefetch.fase !== 'pedido' || resposta.id !== prefetch.id) return;
+    if (!prefetch || prefetch.fase !== 'pedido') return;
+    // B21: a resposta atrasada (vigia estourado) da MESMA origem serve; antes
+    // era jogada fora pelo id e o aparelho lento nunca recebia um preparo.
+    const origem = resposta.dados?.mapa?.origem;
+    const mesmaOrigem = !!origem && origem[0] === prefetch.origem[0] && origem[1] === prefetch.origem[1];
+    if (resposta.id !== prefetch.id && !mesmaOrigem) {
+      // O Worker ficou livre: o registro que esperava por ele segue agora.
+      if (!prefetch.enviado) this.enviarPedido(prefetch);
+      return;
+    }
     prefetch.dados = resposta.dados;
     prefetch.workerMs = resposta.ms;
     prefetch.cloneMs = resposta.clone ?? null;
@@ -394,6 +414,28 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
     if (msMsg > LIMIAR_TAREFA_MS) {
       this.deps.log.info('GALAPAGO_TAREFA', { onde: 'worker_msg', ms: Number(msMsg.toFixed(1)) });
     }
+  }
+
+  /** Manda ao Worker o pedido do registro (chunks e selos lidos agora). */
+  private enviarPedido(prefetch: PrefetchJanela<C>): void {
+    if (!this.porta) return;
+    const { cena, gerente } = this.deps;
+    const [ox, oz] = prefetch.origem;
+    const chunks = cena.chunksFaltando?.(ox, oz);
+    const edicoes = this.deps.edicoes?.() ?? [];
+    const perfilFlora = this.deps.perfilFlora?.();
+    prefetch.enviado = true;
+    prefetch.pedidoEm = this.agora();
+    this._emVoo++;
+    this.porta.enviar({
+      ...(perfilFlora ? { perfilFlora } : {}),
+      id: prefetch.id,
+      origemX: ox,
+      origemZ: oz,
+      semente: gerente.semente,
+      ...(chunks ? { chunks } : {}),
+      ...(edicoes.length ? { edicoes: edicoes.map((e) => ({ ...e })) } : {}),
+    });
   }
 
   private falhaDoWorker(mensagem: string): void {
@@ -486,7 +528,11 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
       this.agora() - this._prefetch.pedidoEm > PREFETCH_VIGIA_MS
     ) {
       // Worker travado/perdido: solta o pedido e deixa uma próxima tentativa.
+      // B21: se o pedido foi mesmo enviado, ele continua na fila do Worker; o
+      // próximo registro espera a resposta dele (que serve se a origem for a
+      // mesma) em vez de enfileirar outro atrás.
       log.aviso('GALAPAGO_PREFETCH_ERRO', 'pedido sem resposta em 15 s');
+      if (this._prefetch.enviado && this._emVoo > 0) this._vigiaEstourou = true;
       this.descartarPrefetch();
       return;
     }
@@ -551,19 +597,9 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
         conteudo: null,
         msDados: 0,
         msTotal: 0,
+        enviado: false,
       };
-      const chunks = cena.chunksFaltando?.(alvo.origem[0], alvo.origem[1]);
-      const edicoes = this.deps.edicoes?.() ?? [];
-      const perfilFlora = this.deps.perfilFlora?.();
-      this.porta.enviar({
-        ...(perfilFlora ? { perfilFlora } : {}),
-        id,
-        origemX: alvo.origem[0],
-        origemZ: alvo.origem[1],
-        semente: gerente.semente,
-        ...(chunks ? { chunks } : {}),
-        ...(edicoes.length ? { edicoes: edicoes.map((e) => ({ ...e })) } : {}),
-      });
+      if (!this._vigiaEstourou) this.enviarPedido(this._prefetch);
       return;
     }
 

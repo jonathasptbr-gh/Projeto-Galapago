@@ -99,9 +99,11 @@ import {
   aplicarEdicoes,
   celulasDoSelo,
   chunksDoSelo,
+  crateras,
   pesoAguaEditavel,
   raioSoltura,
   recusaEdicao,
+  removerArvoresDasCrateras,
   type EdicaoRelevo,
   type TipoEdicaoRelevo,
 } from './sim/mapa/edicao_relevo';
@@ -1121,7 +1123,9 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   // Com rio/lago no trecho solto, os chunks dele também trocam a malha fixa.
   const solto = { ...selo, raio: raioSoltura(selo) + FAIXA_AGUA };
   const temAgua = celulasDoSelo(solto).some(([x, z]) => m.celulas[z - m.origem[1]]?.[x - m.origem[0]] === '~');
-  const refeitos = cenaJanela.refazerChunks(chunksDoSelo(temAgua ? solto : selo));
+  // B13: o chunk fora da janela atual que a janela em preparo usa sai do campo dela.
+  const outras = pre?.mapa && pre.mapa !== m && pre.vegetacao ? [{ mapa: pre.mapa, vegetacao: pre.vegetacao }] : [];
+  const refeitos = cenaJanela.refazerChunks(chunksDoSelo(temAgua ? solto : selo), outras);
   salvarEdicoesRelevo();
   const ms = performance.now() - t0;
   hud.setRelevo(textoRelevo(`${tipo} · ${refeitos} chunk${refeitos === 1 ? '' : 's'} · ${ms.toFixed(0)} ms`));
@@ -1199,6 +1203,9 @@ function criarCoordenador(
       // T6: o campo recebe os selos ANTES da `Mundo`, da superfície e da água.
       mundo: (mapa, vegetacao) => {
         sincronizarCampo(mapa);
+        // B2: um selo feito com o pedido ainda no Worker (`pre.mapa` null)
+        // não passou pelo `limparCrateraDaJanela`; a lista sai limpa aqui.
+        removerArvoresDasCrateras(vegetacao, crateras(edicoesRelevo));
         return mundoDaJanela(mapa, TERRENOS, vegetacao);
       },
       superficie: (mapa, vegetacao) => superficieDaJanela(mapa, vegetacao),

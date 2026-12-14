@@ -189,8 +189,15 @@ class Camada implements CamadaFruto {
     vivas.delete(this);
     this.malha.removeFromParent();
     this.malha.dispose();
-    // Só o atributo próprio; posição e normal são da geometria compartilhada.
-    this.malha.geometry.dispose();
+    // Só o atributo próprio; posição, normal e uv são da geometria
+    // compartilhada. B19: o `dispose` apaga os buffers de TODOS os atributos
+    // presos à geometria, então os compartilhados saem antes (como no
+    // `soltarEnvolta` da flora).
+    const geo = this.malha.geometry;
+    for (const nome of Object.keys(geo.attributes)) {
+      if (nome !== 'aBase') geo.deleteAttribute(nome);
+    }
+    geo.dispose();
   }
 }
 
