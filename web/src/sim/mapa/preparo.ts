@@ -334,6 +334,48 @@ export function prepararJanela(
   };
 }
 
+/**
+ * L4: quantos pares (mapa, vegetação) o Worker guarda. A fila por chunk pede,
+ * em ordem, os dados de W1, os de W2 sozinhos, os chunks de W1 e os de W2:
+ * com um par só, cada pedido gerava de novo o mapa do anterior.
+ */
+export const TETO_PARES_WORKER = 3;
+
+/** L4: a chave do par guardado: semente, origem, número de selos e perfil da flora. */
+export function chaveDoPar(semente: number, origemX: number, origemZ: number, selos: number, perfilFlora?: string): string {
+  return `${semente}:${origemX},${origemZ}:${selos}:${perfilFlora ?? ''}`;
+}
+
+/** L4: os pares guardados por chave, até o teto; sai o usado há mais tempo (LRU). */
+export class ParesGuardados<P> {
+  private readonly pares = new Map<string, P>();
+  constructor(readonly teto = TETO_PARES_WORKER) {}
+
+  get tamanho(): number {
+    return this.pares.size;
+  }
+
+  /** O par da chave (e ele passa a ser o mais recente). */
+  pegar(chave: string): P | undefined {
+    const p = this.pares.get(chave);
+    if (p !== undefined) {
+      this.pares.delete(chave);
+      this.pares.set(chave, p);
+    }
+    return p;
+  }
+
+  guardar(chave: string, p: P): void {
+    this.pares.delete(chave);
+    this.pares.set(chave, p);
+    while (this.pares.size > this.teto) {
+      const velho = this.pares.keys().next().value;
+      if (velho === undefined) break;
+      this.pares.delete(velho);
+    }
+  }
+}
+
 /** Buffers que podem atravessar o Worker sem cópia (transferables). */
 export function buffersDePreparo(
   dados: DadosJanelaPreparados,
