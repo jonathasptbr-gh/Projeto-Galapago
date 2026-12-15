@@ -513,10 +513,17 @@ quadros).
   antes), mediana por item. Sem a vsync no meio: dá ms, não 60/30 fps. A
   sombra é redesenhada inteira a cada quadro (como explorando), menos na
   etapa "sombra guardada".
-- **Sequência:** referência, 9 etapas, referência, 9 etapas, referência. A
-  diferença de cada etapa é contra a referência interpolada entre as duas que
-  a cercam; a deriva do início ao fim (aquecimento, estrangulamento) sai no
-  resultado e no texto quando passa de 5%.
+- **Sequência (lote 6, chave `testeGpuIntercalado`, ligada):** uma
+  referência longa e, para cada etapa, 8 blocos curtos em ABBA (referência,
+  etapa, etapa, referência…; 2 quadros descartados + 6 medidos por bloco). A
+  etapa é comparada só com as referências dos blocos dela, vizinhas no tempo:
+  a deriva do clock da GPU (o regulador baixa o clock quando a carga cai) e o
+  aquecimento caem igual dos dois lados. A coluna **faixa** dá a menor e a
+  maior diferença bloco a bloco: larga ou cruzando o zero = ruído. Numa
+  simulação com regulador (custos 15/5/0/2/10/3 ms), a sequência antiga mediu
+  12,1/3,2/−0,35/1,7/8,2/2,0 e a intercalada 15,3/5,0/0,0/2,0/10,3/3,0.
+  Desligada: a de antes (referência, metade das etapas, referência, a outra
+  metade, referência; a diferença contra a referência interpolada).
 - **Etapas (ALTA):** passe da sombra do sol (`shadowMap.autoUpdate`), mapa de
   sombra 2048, sombra guardada (P1, parado), sombra sem P1/P2, sombra sem
   o lote 6 (tesoura, corte e índice; negativa = quanto eles poupam), grama, copas

@@ -200,6 +200,13 @@ export const OTIM = {
    * registro volta ao de antes (quadros lentos > 50 ms, 12 últimos).
    */
   registroDetalhado: true,
+  /**
+   * Lote 6: o TESTE DE GPU mede cada etapa em blocos curtos intercalados com a
+   * referência (ABBA, `teste_gpu.INTERCALADO_PADRAO`) e compara só com as
+   * referências vizinhas; o texto mostra a faixa bloco a bloco. Desligada: a
+   * sequência de antes (referência no início, meio e fim, interpolada).
+   */
+  testeGpuIntercalado: true,
   // --- Lote 4: núcleo do streaming ---
   /**
    * L4.1–L4.4: o streaming guarda o preparo POR CHUNK (dados do Worker e

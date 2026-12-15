@@ -50,7 +50,19 @@ export interface OpcoesTesteGpu {
   medirQuadros: number;
   /** Espera máxima pela cena parada (streaming, lobo) antes de começar mesmo assim. */
   esperaMaxMs: number;
+  /**
+   * Lote 6: blocos curtos intercalados (`null`: a sequência de antes). Cada
+   * etapa vira `blocos` blocos em ABBA (referência, etapa, etapa,
+   * referência…), cada um com `descartar` quadros de aquecimento (no mínimo 1)
+   * e `quadros` medidos; a etapa é comparada só com as referências dos blocos
+   * dela, vizinhas no tempo: a deriva (aquecimento, clock da GPU que o
+   * regulador baixa ou sobe com a carga) cai igual nos dois lados.
+   */
+  intercalado?: { blocos: number; quadros: number; descartar: number } | null;
 }
+
+/** Os blocos do modo intercalado no aparelho: 8 blocos (ABBA ×2) de 2 + 6 quadros. */
+export const INTERCALADO_PADRAO = { blocos: 8, quadros: 6, descartar: 2 };
 
 /** ~1 min no aparelho: 20 itens × (0,8 s + 2,2 s) mais a espera. */
 export const OPCOES_PADRAO: OpcoesTesteGpu = {
@@ -64,6 +76,21 @@ export const OPCOES_PADRAO: OpcoesTesteGpu = {
 /** Um item da sequência: `etapa` null é a referência (tudo como o jogo está). */
 export interface ItemTeste {
   etapa: EtapaGpu | null;
+  /** Modo intercalado: o id da etapa deste bloco (também nos blocos de referência dela). */
+  par?: string;
+}
+
+/**
+ * Modo intercalado: uma referência longa no começo (aquecimento e o quadro de
+ * referência do texto) e, para cada etapa, `blocos` blocos em ABBA.
+ */
+export function montarSequenciaIntercalada(etapas: readonly EtapaGpu[], blocos: number): ItemTeste[] {
+  const seq: ItemTeste[] = [{ etapa: null }];
+  const ABBA = [true, false, false, true];
+  for (const e of etapas) {
+    for (let b = 0; b < Math.max(2, blocos); b++) seq.push({ etapa: ABBA[b % 4] ? null : e, par: e.id });
+  }
+  return seq;
 }
 
 /** Referência, metade, referência, metade, referência. */
@@ -105,6 +132,8 @@ export interface MedidaItem {
   /** ms do envio + GPU (até a leitura de 1 pixel voltar). */
   total: number[];
   resolucao?: boolean;
+  /** Modo intercalado: a etapa do bloco (nas referências, a etapa com que se comparam). */
+  par?: string;
 }
 
 export interface LinhaResultado {
@@ -121,6 +150,11 @@ export interface LinhaResultado {
   /** `dif_ms` em % do quadro de referência. */
   pct: number;
   quadros: number;
+  /**
+   * Modo intercalado: a menor e a maior diferença entre pares vizinhos de
+   * blocos (referência − etapa). Faixa larga ou cruzando o zero = ruído.
+   */
+  faixa_ms?: [number, number];
 }
 
 export interface ResultadoCalculado {
@@ -157,8 +191,67 @@ export function referenciaEm(indice: number, refs: readonly { indice: number; ms
   return (antes ?? depois)!.ms;
 }
 
+/**
+ * Modo intercalado: cada etapa contra as referências dos blocos dela; a faixa
+ * vem das diferenças de cada bloco da etapa para a referência vizinha mais
+ * próxima. `referencias`: a longa do começo e os blocos de referência da
+ * etapa do meio e da última (início, meio, fim).
+ */
+function calcularIntercalado(medidas: readonly MedidaItem[]): ResultadoCalculado {
+  const ids: string[] = [];
+  for (const m of medidas) if (m.par !== undefined && !ids.includes(m.par)) ids.push(m.par);
+  const refsDe = (id: string) => medidas.filter((m) => m.id === 'referencia' && m.par === id && m.total.length > 0);
+  const etapas: LinhaResultado[] = [];
+  const todasRefs: number[] = [];
+  const todasCpu: number[] = [];
+  for (const id of ids) {
+    const refs = refsDe(id);
+    const blocos = medidas.filter((m) => m.id === id && m.par === id && m.total.length > 0);
+    if (refs.length === 0 || blocos.length === 0) continue;
+    const refT = refs.flatMap((m) => m.total);
+    todasRefs.push(...refT);
+    todasCpu.push(...refs.flatMap((m) => m.cpu));
+    const ref = mediana(refT);
+    const ms = mediana(blocos.flatMap((m) => m.total));
+    const difs = blocos.map((b) => {
+      let viz = refs[0];
+      for (const r of refs) if (Math.abs(r.indice - b.indice) < Math.abs(viz.indice - b.indice)) viz = r;
+      return mediana(viz.total) - mediana(b.total);
+    });
+    const dif = ref - ms;
+    etapas.push({
+      id,
+      rotulo: blocos[0].rotulo,
+      ms: r2(ms),
+      cpu_ms: r2(mediana(blocos.flatMap((m) => m.cpu))),
+      ref_ms: r2(ref),
+      dif_ms: r2(dif),
+      pct: r1(ref > 0 ? (100 * dif) / ref : NaN),
+      quadros: blocos.reduce((s, m) => s + m.total.length, 0),
+      faixa_ms: [r2(Math.min(...difs)), r2(Math.max(...difs))],
+    });
+  }
+  const longa = medidas.find((m) => m.id === 'referencia' && m.par === undefined && m.total.length > 0);
+  const grupos: { total: number[]; cpu: number[] }[] = [];
+  if (longa) grupos.push(longa);
+  for (const id of [ids[Math.floor((ids.length - 1) / 2)], ids[ids.length - 1]]) {
+    const rs = id === undefined ? [] : refsDe(id);
+    if (rs.length) grupos.push({ total: rs.flatMap((m) => m.total), cpu: rs.flatMap((m) => m.cpu) });
+  }
+  const primeira = grupos.length ? mediana(grupos[0].total) : NaN;
+  const ultima = grupos.length ? mediana(grupos[grupos.length - 1].total) : NaN;
+  return {
+    ref_ms: r2(longa ? mediana(longa.total) : mediana(todasRefs)),
+    ref_cpu_ms: r2(longa ? mediana(longa.cpu) : mediana(todasCpu)),
+    referencias: grupos.map((g) => ({ ms: r2(mediana(g.total)), p90_ms: r2(percentil(g.total, 90)), cpu_ms: r2(mediana(g.cpu)), quadros: g.total.length })),
+    deriva_pct: r1(grupos.length >= 2 && primeira > 0 ? (100 * (ultima - primeira)) / primeira : 0),
+    etapas,
+  };
+}
+
 /** Tabela a partir das medidas (referências com `id` 'referencia'). */
 export function calcularResultado(medidas: readonly MedidaItem[]): ResultadoCalculado {
+  if (medidas.some((m) => m.par !== undefined)) return calcularIntercalado(medidas);
   const refsMed = medidas.filter((m) => m.id === 'referencia' && m.total.length > 0);
   const refs = refsMed.map((m) => ({ indice: m.indice, ms: mediana(m.total) }));
   const refMs = refs.length ? refs.reduce((s, r) => s + r.ms, 0) / refs.length : NaN;
@@ -212,14 +305,16 @@ export function textoResultado(r: ResultadoCalculado): string[] {
   const ordem = [...cortes].sort((a, b) => b.dif_ms - a.dif_ms);
   for (const e of ordem) {
     if (!(e.dif_ms > 0.05)) continue;
-    linhas.push(`${e.rotulo}: custa ${fmt(e.dif_ms)} ms de ${fmt(e.ref_ms)} (${fmt(e.pct, 0)}%).`);
+    const faixa = e.faixa_ms ? ` [${fmt(e.faixa_ms[0])} a ${fmt(e.faixa_ms[1])}]` : '';
+    linhas.push(`${e.rotulo}: custa ${fmt(e.dif_ms)} ms de ${fmt(e.ref_ms)} (${fmt(e.pct, 0)}%)${faixa}.`);
   }
   const nada = ordem.filter((e) => !(e.dif_ms > 0.05)).map((e) => e.rotulo);
   if (nada.length) linhas.push(`Sem custo medível: ${nada.join(', ')}.`);
   for (const e of r.etapas) {
     if (cortes.includes(e)) continue;
     const verbo = e.dif_ms >= 0 ? 'economiza' : 'custa a mais';
-    linhas.push(`${e.rotulo}: ${verbo} ${fmt(Math.abs(e.dif_ms))} ms (${fmt(e.pct, 0)}%).`);
+    const faixa = e.faixa_ms ? ` [${fmt(e.faixa_ms[0])} a ${fmt(e.faixa_ms[1])}]` : '';
+    linhas.push(`${e.rotulo}: ${verbo} ${fmt(Math.abs(e.dif_ms))} ms (${fmt(e.pct, 0)}%)${faixa}.`);
   }
   if (Math.abs(r.deriva_pct) >= 5) {
     linhas.push(
@@ -305,7 +400,8 @@ export class TesteGpu {
 
   iniciar(etapas: readonly EtapaGpu[], agora: number): void {
     if (this.ativo) return;
-    this.seq = montarSequencia(etapas);
+    const inter = this.opcoes.intercalado;
+    this.seq = inter ? montarSequenciaIntercalada(etapas, inter.blocos) : montarSequencia(etapas);
     this.i = 0;
     this.medidas = [];
     this.erros.length = 0;
@@ -331,13 +427,18 @@ export class TesteGpu {
     }
     if (this.estado !== 'medindo') return null;
     const o = this.opcoes;
+    // Bloco do modo intercalado: só quadros (o aquecimento conta pelo menos o
+    // quadro em que o bloco entrou).
+    const bloco = this.seq[this.i]?.par !== undefined && o.intercalado ? o.intercalado : null;
+    const aqMs = bloco ? 0 : o.aquecerMs, aqQ = bloco ? bloco.descartar : o.aquecerQuadros;
+    const meMs = bloco ? 0 : o.medirMs, meQ = bloco ? bloco.quadros : o.medirQuadros;
     // Fecha as fases que já cumpriram os dois mínimos (tempo e quadros).
-    if (this.fase === 'aquecer' && agora - this.inicioItem >= o.aquecerMs && this.quadrosItem >= o.aquecerQuadros) {
+    if (this.fase === 'aquecer' && agora - this.inicioItem >= aqMs && this.quadrosItem >= aqQ) {
       this.fase = 'medir';
       this.inicioItem = agora;
       this.quadrosItem = 0;
     }
-    if (this.fase === 'medir' && agora - this.inicioItem >= o.medirMs && this.quadrosItem >= o.medirQuadros) {
+    if (this.fase === 'medir' && agora - this.inicioItem >= meMs && this.quadrosItem >= meQ) {
       this.sairDoItem();
       this.i++;
       if (this.i >= this.seq.length) {
@@ -381,8 +482,9 @@ export class TesteGpu {
       motivo: this.motivo,
       estavel: this.estavel,
       duracao_s: Math.round((Math.max(0, fim - this.inicioTeste) / 1000) * 10) / 10,
-      metodo:
-        'mediana por item do tempo do pipeline.render até a leitura de 1 pixel voltar (envio + GPU, GPU vazia antes); jogo parado; sombra redesenhada todo quadro salvo na etapa "sombra guardada"; ref = interpolada entre as referências do início, meio e fim',
+      metodo: this.opcoes.intercalado
+        ? `intercalado: cada etapa em ${this.opcoes.intercalado.blocos} blocos ABBA com a referência (${this.opcoes.intercalado.descartar} + ${this.opcoes.intercalado.quadros} quadros por bloco), mediana do tempo do pipeline.render até a leitura de 1 pixel voltar; dif = ref dos blocos da etapa − etapa; faixa = menor e maior diferença bloco a bloco`
+        : 'mediana por item do tempo do pipeline.render até a leitura de 1 pixel voltar (envio + GPU, GPU vazia antes); jogo parado; sombra redesenhada todo quadro salvo na etapa "sombra guardada"; ref = interpolada entre as referências do início, meio e fim',
       resultado: this._resultado,
       texto: this._resultado ? textoResultado(this._resultado) : [],
       erros: [...this.erros],
@@ -401,6 +503,7 @@ export class TesteGpu {
       cpu: [],
       total: [],
       resolucao: item.etapa?.resolucao,
+      ...(item.par !== undefined ? { par: item.par } : {}),
     });
     if (item.etapa) {
       try {

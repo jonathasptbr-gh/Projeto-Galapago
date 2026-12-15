@@ -21,7 +21,7 @@ import { configurarQualidadeAgua } from './agua_relevo_view';
 import { OTIM } from './otim';
 import type { PerfilQualidade } from './qualidade';
 import type { Pipeline } from './render';
-import { OPCOES_PADRAO, TesteGpu, textoResultado, type EtapaGpu, type OpcoesTesteGpu } from './teste_gpu';
+import { INTERCALADO_PADRAO, OPCOES_PADRAO, TesteGpu, textoResultado, type EtapaGpu, type OpcoesTesteGpu } from './teste_gpu';
 
 export interface ContextoTesteGpu {
   pipeline: Pipeline;
@@ -309,6 +309,8 @@ export class TesteGpuJogo {
   /** Começa (o laço parte do próximo quadro). `opcoes` só para a prova no navegador. */
   iniciar(opcoes?: Partial<OpcoesTesteGpu>): void {
     if (this.teste.ativo) return;
+    // Lote 6: blocos intercalados (chave `testeGpuIntercalado`); a prova no navegador pode pedir outro tamanho.
+    this.teste.opcoes.intercalado = OTIM.testeGpuIntercalado ? { ...INTERCALADO_PADRAO } : null;
     if (opcoes) Object.assign(this.teste.opcoes, opcoes);
     const sol = this.ctx.sol();
     const u = this.ctx.pipeline.uniforms;
@@ -406,7 +408,7 @@ export class TesteGpuJogo {
     s.replaceChildren();
     if (t.ativo) {
       const p = t.progresso;
-      linha(s, `medindo ${p.rotulo}… (~1 min; fechar o painel cancela)`);
+      linha(s, `medindo ${p.rotulo}… (~1–2 min; fechar o painel cancela)`);
       return;
     }
     if (!t.ativo && t.estado !== 'parado') {
@@ -416,16 +418,18 @@ export class TesteGpuJogo {
       if (r) {
         const tab = document.createElement('table');
         const cab = tab.insertRow();
-        for (const c of ['desligado', 'ms', 'dif', '% quadro']) {
+        const comFaixa = r.etapas.some((e) => e.faixa_ms);
+        for (const c of ['desligado', 'ms', 'dif', '% quadro', ...(comFaixa ? ['faixa'] : [])]) {
           const th = document.createElement('th');
           th.textContent = c;
           cab.appendChild(th);
         }
         const ref = tab.insertRow();
-        for (const c of ['referência', fmt(r.ref_ms), '', '100']) ref.insertCell().textContent = c;
+        for (const c of ['referência', fmt(r.ref_ms), '', '100', ...(comFaixa ? [''] : [])]) ref.insertCell().textContent = c;
         for (const e of r.etapas) {
           const row = tab.insertRow();
-          for (const c of [e.rotulo, fmt(e.ms), fmt(-e.dif_ms, true), fmt(e.pct)]) row.insertCell().textContent = c;
+          const faixa = e.faixa_ms ? [`${fmt(-e.faixa_ms[1], true)} a ${fmt(-e.faixa_ms[0], true)}`] : comFaixa ? [''] : [];
+          for (const c of [e.rotulo, fmt(e.ms), fmt(-e.dif_ms, true), fmt(e.pct), ...faixa]) row.insertCell().textContent = c;
         }
         s.appendChild(tab);
         for (const l of textoResultado(r)) linha(s, l);

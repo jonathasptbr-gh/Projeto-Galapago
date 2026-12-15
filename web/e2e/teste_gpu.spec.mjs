@@ -120,14 +120,17 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
       const g = window.__GALAPAGO__;
       window.__B = null;
       g.testeGpu.aoFim = () => { window.__B = window.__quadroParado(); window.__estadoFim = window.__estadoGpu(); };
-      g.testeGpu.iniciar({ aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0 });
+      g.testeGpu.iniciar({
+        aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0,
+        intercalado: { blocos: 4, quadros: 1, descartar: 0 },
+      });
       return g.testeGpu.teste.progresso.total;
     });
     // ALTA: 18 etapas (sombra ×5, grama, copas, flora, água ×2, chão, céu, feixes, névoa,
-    // partículas, lobo, resolução ×2) + 3 referências.
-    expect(inicio).toBe(21);
+    // partículas, lobo, resolução ×2), cada uma em 4 blocos ABBA, + a referência longa.
+    expect(inicio).toBe(73);
     const visto = new Set();
-    for (let k = 0; k < 400; k++) {
+    for (let k = 0; k < 900; k++) {
       const s = await page.evaluate(() => {
         const t = window.__GALAPAGO__.testeGpu.teste;
         return { estado: t.estado, item: t.itemAtual?.etapa?.id ?? (t.itemAtual ? 'ref' : null) };
