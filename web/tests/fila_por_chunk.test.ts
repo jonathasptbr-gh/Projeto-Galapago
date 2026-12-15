@@ -418,7 +418,7 @@ describe('fila por chunk — Worker', () => {
     expect(chavesDe(s.porta().pedidos[0])[0]).toBe(k(5, 0));
   });
 
-  it('dadosW2Antes: depois dos dados de W1, os dados de W2 sozinhos; os chunks pela urgência', () => {
+  it('dadosW2Antes: depois dos dados de W1, os dados de W2 sozinhos; depois os chunks de W1, e os de W2', () => {
     const m = montar({ pos: [50, 40] });
     m.quadro(8, 0); // leste: W1 = (16, 0), W2 = (32, 0)
     const p1 = m.porta().pedidos[0];
