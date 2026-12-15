@@ -47,6 +47,8 @@ test('abertura: recusa fora da faixa, entra pela semente digitada, lembra e volt
   });
 
   await test.step('trocar semente volta à tela com a última lembrada', async () => {
+    // Painel em categorias recolhidas (padrão): TROCAR SEMENTE mora em MUNDO E SAVE.
+    await page.locator('#configPanel summary', { hasText: 'MUNDO E SAVE' }).click();
     await page.getByRole('button', { name: 'TROCAR SEMENTE', exact: true }).click();
     await expect(page.locator('#abertura')).toBeVisible();
     await expect(campo).toHaveValue('7');
