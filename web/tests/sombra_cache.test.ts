@@ -384,7 +384,7 @@ function mundo() {
 }
 
 describe('cache do mapa de sombra no passe (L3.5)', () => {
-  // A chave nasce desligada ([reserva]); aqui o caminho novo é o testado.
+  // A chave nasce ligada (decisão do operador, 2026-12-15); aqui o caminho novo é o testado.
   const cachePadrao = OTIM.cacheSombra;
   beforeEach(() => {
     OTIM.cacheSombra = true;

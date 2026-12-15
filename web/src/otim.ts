@@ -43,7 +43,8 @@ export const OTIM = {
    */
   blocosSombra: true,
   /**
-   * L3.4 [P2] [reserva, desligada]: a câmera da sombra encaixada na grade de
+   * L3.4 [P2] LIGADA por decisão do operador (2026-12-15: no aparelho a sombra
+   * melhora um pouco e a qualidade fica igual). Histórico: a câmera da sombra encaixada na grade de
    * texels do mapa (`sombra_encaixe`), com a fase presa a uma âncora de 16 u
    * perto do foco: andando, a borda das sombras não cintila com o passo do
    * foco. Desligada porque, parado, a mudança medida contra o caminho de antes
@@ -54,9 +55,11 @@ export const OTIM = {
    * médio de fase 0,17 → 0,15 texel; parado, 0,18 nos dois). Espera nova
    * decisão do operador. Desligada: a câmera no foco contínuo, como antes.
    */
-  encaixeTexel: false,
+  encaixeTexel: true,
   /**
-   * L3.5 [P1] [reserva, desligada]: o mapa de sombra estático fica guardado
+   * L3.5 [P1] LIGADA (0,5 px) por decisão do operador (2026-12-15: no
+   * aparelho, sem perda de qualidade nem diferença de FPS percebida; o
+   * registro detalhado mede se entra). Histórico: o mapa de sombra estático fica guardado
    * (`sombra_cache`) e só é redesenhado quando algo muda (cena na região, sol
    * além de 0,5 px do buffer, foco, vista fora da região, uniforme da
    * profundidade, a cada ≤ 8 quadros, sol baixo); nos outros quadros só o lobo
@@ -67,7 +70,7 @@ export const OTIM = {
    * normal ele quase não entra. Só ligar depois de medir no aparelho.
    * Desligada: o mapa inteiro todo quadro, como antes.
    */
-  cacheSombra: false,
+  cacheSombra: true,
   /**
    * L1.11 [C]: os feixes leem a matriz e o mapa da sombra DEPOIS do passe dela
    * (os do próprio quadro). Desligada, volta a cópia de antes do passe (a

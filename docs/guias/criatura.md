@@ -54,7 +54,7 @@ sempre ligadas. Em **MEDIÇÃO**, **PAINEL DEBUG** abre o painel de números
 GPU** inclui o desenho na medição; os dois persistem. **GRAVAR DADOS** /
 **COPIAR REGISTRO** levam o registro detalhado de desempenho ([web](web.md)).
 Em **SOMBRA (TESTE)**, **SOMBRA NA GRADE** e **SOMBRA GUARDADA** (OFF → 0,5
-px → 1 px) ligam no jogo as reservas L3.4 e L3.5 da sombra para o operador
-comparar ([web](web.md)); também persistem. O cartão do topo mostra o fps real e, embaixo, o `potencial`
+px → 1 px) ligam e desligam as otimizações L3.4 e L3.5 da sombra, ligadas por
+padrão desde 2026-12-15 ([web](web.md)); a escolha persiste. O cartão do topo mostra o fps real e, embaixo, o `potencial`
 (quantos quadros caberiam sem o teto da tela, ver [web](web.md)). A HUD e os botões vivem em
 [`index.html`](../../web/index.html) / [`hud.ts`](../../web/src/hud.ts).

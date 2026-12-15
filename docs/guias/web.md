@@ -228,18 +228,19 @@ caminho antigo no mesmo build.
   só entra completo. O nível de 4×4 é opção (`niveis: 2`), fora do padrão:
   sem duplicar instâncias, poupa poucas chamadas além do 2×2 por muitos
   triângulos a mais. Chave `blocosSombra`.
-- **Câmera da sombra na grade de texels (L3.4, [`sombra_encaixe.ts`](../../web/src/sombra_encaixe.ts)) — [reserva], desligada:**
+- **Câmera da sombra na grade de texels (L3.4, [`sombra_encaixe.ts`](../../web/src/sombra_encaixe.ts)) — ligada por decisão do operador (2026-12-15), depois de comparar no aparelho:**
   a câmera da sombra anda até meio texel para uma âncora perto do foco (pula a
   cada ~16 u) cair num canto de texel; andando, a borda das sombras não
   cintila com o passo do foco (a 1x o giro do sol já cintila quase o mesmo).
-  Parado muda a fase da grade (muito acima do aprovado no P2): espera decisão. O cache do L3.5 não depende dela. Chave
+  Parado muda a fase da grade (acima do aprovado no P2 por pixel); o operador
+  julgou a qualidade igual e a sombra um pouco melhor. O cache do L3.5 não depende dela. Chave
   `encaixeTexel`; o operador compara no jogo pelo botão **SOMBRA NA GRADE**.
-- **Mapa de sombra guardado e remendo (L3.5, [`sombra_cache.ts`](../../web/src/sombra_cache.ts)) — [reserva], desligada:**
+- **Mapa de sombra guardado e remendo (L3.5, [`sombra_cache.ts`](../../web/src/sombra_cache.ts)) — ligado com 0,5 px por decisão do operador (2026-12-15: sem perda de qualidade no aparelho):**
   o mapa sem o lobo fica guardado e só o retângulo do lobo é redesenhado,
   enquanto a cena da região, o sol (até 0,5 px de atraso), a vista e o foco
   (parado ao bit: a mola da câmera leva ~10 s para assentar) não mudam; o
-  resto vai pelo caminho de antes. De dia a 1x quase não entra e custa mais:
-  só ligar depois de medir no aparelho. Chave `cacheSombra`; o botão **SOMBRA
+  resto vai pelo caminho de antes. De dia a 1x quase não entra (no SwiftShader
+  custou mais); o registro detalhado do aparelho diz se compensa. Chave `cacheSombra`; o botão **SOMBRA
   GUARDADA** liga com 0,5 ou 1 px de atraso (`AJUSTE_CACHE`) e o painel debug
   mostra a parte dos quadros que remendou.
 - **Recorte por chunk (L3.2, [`recorte_chunks.ts`](../../web/src/recorte_chunks.ts)):**

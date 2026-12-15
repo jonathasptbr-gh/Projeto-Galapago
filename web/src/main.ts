@@ -601,7 +601,8 @@ function criarPainelDebug(forcar = false): void {
  * SOMBRA (TESTE): o operador compara no aparelho o encaixe da sombra na grade
  * de texels (L3.4, P2) e o mapa de sombra guardado (L3.5, P1), ligando e
  * desligando no jogo. A escolha fica guardada; o padrão é o das chaves do
- * `otim.ts` (as duas desligadas).
+ * `otim.ts` (as duas ligadas desde 2026-12-15, decisão do operador; a guardada
+ * com 0,5 px).
  */
 const ATRASOS_SOMBRA_GUARDADA = [0.5, 1] as const;
 {
