@@ -92,12 +92,13 @@ import {
   limparCrateraDaJanela,
 } from './mundo_chunks';
 import {
-  CoordenadorJanela,
   linhaPainelStreaming,
   PX_CELULA,
   relatorioStreaming,
+  type CoordenadorStreaming,
   type RespostaPreparo,
 } from './coordenador_janela';
+import { novoCoordenador, type Caixa } from './coordenador_fila';
 import { MetricaQuadros } from './metrica_quadros';
 import { MedidorTrabalho } from './medidor_trabalho';
 import { TesteGpuJogo } from './teste_gpu_jogo';
@@ -265,7 +266,7 @@ let edicoesRelevo: EdicaoRelevo[] = [];
  * com relógio, Worker, cena e efeitos injetados (e testada em Node). O `main`
  * só a liga no boot e a chama no laço, nos mesmos pontos de antes.
  */
-let coordenador: CoordenadorJanela<ConteudoJanela> | null = null;
+let coordenador: CoordenadorStreaming | null = null;
 /**
  * Canto de MUNDO da janela: o `main` soma isto às posições locais (px) da
  * `Mundo`: a origem do `GerenciadorJanela`, que muda a cada deslocamento. O
@@ -1515,9 +1516,10 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   sincronizarCampo(m);
   if (fogo) aplicarSeloAoFogo(fogo, selo);
   aguaSobreSelo(agua, m, selo);
-  // A janela em preparo tem campo e água próprios: recebem o selo também.
-  const pre = coordenador?.prefetch;
-  if (pre?.mapa && pre.mapa !== m) {
+  // As janelas em preparo têm campo e água próprios: recebem o selo também
+  // (L4: todas, W1 e W2 na fila por chunk).
+  const preparo = (coordenador?.janelasEmPreparo() ?? []).filter((p) => p.mapa !== m);
+  for (const pre of preparo) {
     sincronizarCampo(pre.mapa);
     if (pre.agua) aguaSobreSelo(pre.agua, pre.mapa, selo);
   }
@@ -1529,13 +1531,13 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
       refazerAlvos(m, veg);
       particulas?.definirCopas(copasParaParticulas(veg, (x, z) => alturaChaoEm({ x, z })));
     }
-    if (pre?.mapa && pre.mapa !== m && pre.vegetacao) limparCrateraDaJanela(pre.mapa, pre.vegetacao, pre.mundo, selo);
+    for (const pre of preparo) limparCrateraDaJanela(pre.mapa, pre.vegetacao, pre.mundo, selo);
   }
   // Com rio/lago no trecho solto, os chunks dele também trocam a malha fixa.
   const solto = { ...selo, raio: raioSoltura(selo) + FAIXA_AGUA };
   const temAgua = celulasDoSelo(solto).some(([x, z]) => m.celulas[z - m.origem[1]]?.[x - m.origem[0]] === '~');
   // B13: o chunk fora da janela atual que a janela em preparo usa sai do campo dela.
-  const outras = pre?.mapa && pre.mapa !== m && pre.vegetacao ? [{ mapa: pre.mapa, vegetacao: pre.vegetacao }] : [];
+  const outras = preparo.map((p) => ({ mapa: p.mapa, vegetacao: p.vegetacao }));
   const sujos = chunksDoSelo(temAgua ? solto : selo);
   const refeitos = cenaJanela.refazerChunks(sujos, outras);
   nuvemCratera.simulacao.emitir({
@@ -1590,9 +1592,11 @@ function criarCoordenador(
   g: GerenciadorJanela,
   cena: CenaJanela,
   c: Corpo
-): CoordenadorJanela<ConteudoJanela> {
-  return new CoordenadorJanela<ConteudoJanela>({
+): CoordenadorStreaming {
+  return novoCoordenador<ConteudoJanela>({
     agora: () => performance.now(),
+    // L4: o chão que a câmera vê (prioridade, troca e último recurso da fila).
+    pegada: () => pegadaDaCamera(),
     gerente: g,
     cena,
     criarPorta: (ouvinte) => {
@@ -1700,6 +1704,68 @@ function criarCoordenador(
       aviso: (tag, dados) => console.warn(tag, dados),
     },
   });
+}
+
+/**
+ * L4: células de folga em volta do chão que a câmera vê, na PEGADA do
+ * streaming (o `coordenador_fila` ainda soma `MARGEM_NECESSARIA` para a troca).
+ */
+const MARGEM_PEGADA = 4;
+/**
+ * L4: altura (u) das copas que fazem sombra: a sombra de um chunk fora da tela
+ * entra nela até `ALTURA_SOMBRA_PEGADA / tan(elevação do sol)` células.
+ */
+const ALTURA_SOMBRA_PEGADA = 15;
+/** L4: teto desse alcance da sombra (sol rasante), em células. */
+const ALCANCE_SOMBRA_MAX = 32;
+/** L4: o chão vê-se entre o foco e este tanto (u) abaixo dele (vales, beira d'água). */
+const DESCIDA_PEGADA = 3;
+const PEGADA: Caixa = { x0: 0, z0: 0, x1: 0, z1: 0 };
+const PONTO_PEGADA = new THREE.Vector3();
+const DIR_PEGADA = new THREE.Vector3();
+const CANTOS_PEGADA: ReadonlyArray<readonly [number, number]> = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+
+/**
+ * L4: a PEGADA DA CÂMERA — a caixa (células de MUNDO) que envolve os 4 cantos
+ * da vista intersectados com o chão em `focus.y` e `focus.y − 3`, ampliada por
+ * `MARGEM_PEGADA` e estendida PARA O SOL (as copas dos chunks de lá projetam
+ * sombra para dentro da vista). Sem alocação por quadro (o objeto é o mesmo).
+ */
+function pegadaDaCamera(): Caixa | null {
+  if (!world) return null;
+  const camera = rig.camera;
+  camera.updateMatrixWorld();
+  camera.getWorldDirection(DIR_PEGADA);
+  if (Math.abs(DIR_PEGADA.y) < 0.05) return null;
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const [sx, sy] of CANTOS_PEGADA) {
+    PONTO_PEGADA.set(sx, sy, -1).unproject(camera);
+    for (let k = 0; k < 2; k++) {
+      const y = k === 0 ? rig.focus.y : rig.focus.y - DESCIDA_PEGADA;
+      // Raios paralelos (ortográfica) até o plano do chão.
+      const t = (y - PONTO_PEGADA.y) / DIR_PEGADA.y;
+      const x = PONTO_PEGADA.x + DIR_PEGADA.x * t;
+      const z = PONTO_PEGADA.z + DIR_PEGADA.z * t;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (z < z0) z0 = z;
+      if (z > z1) z1 = z;
+    }
+  }
+  if (!Number.isFinite(x0) || !Number.isFinite(z0) || !Number.isFinite(x1) || !Number.isFinite(z1)) return null;
+  x0 -= MARGEM_PEGADA; z0 -= MARGEM_PEGADA; x1 += MARGEM_PEGADA; z1 += MARGEM_PEGADA;
+  // Para o sol: `sunDir` aponta do chão para ele.
+  const sol = world.sunDir;
+  const horizontal = Math.hypot(sol.x, sol.z);
+  if (sol.y > 0 && horizontal > 1e-6) {
+    const alcance = Math.min(ALTURA_SOMBRA_PEGADA * horizontal / sol.y, ALCANCE_SOMBRA_MAX);
+    const ex = (sol.x / horizontal) * alcance;
+    const ez = (sol.z / horizontal) * alcance;
+    if (ex < 0) x0 += ex; else x1 += ex;
+    if (ez < 0) z0 += ez; else z1 += ez;
+  }
+  PEGADA.x0 = x0; PEGADA.z0 = z0; PEGADA.x1 = x1; PEGADA.z1 = z1;
+  return PEGADA;
 }
 
 /** Avança a pré-construção um pouco por quadro (ver `coordenador_janela`). */

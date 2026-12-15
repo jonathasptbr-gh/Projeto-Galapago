@@ -16,7 +16,8 @@ de jogo em [`dados/`](../../dados/) têm cópias em
 | [`armazenamento.ts`](../../web/src/armazenamento.ts) | todo acesso a `localStorage` (preferências e save); sem armazenamento, o jogo abre e a escolha vale só na visita |
 | [`abertura.ts`](../../web/src/abertura.ts) | tela de abertura: escolhe a semente antes do boot ([mundo](mundo.md#semente-e-abertura-s1)) |
 | [`mundo_chunks.ts`](../../web/src/mundo_chunks.ts) | cena 3D, vegetação, terreno e objetos por janela |
-| [`coordenador_janela.ts`](../../web/src/coordenador_janela.ts) | prefetch, rebase e troca de origem; andando, o prefetch mira a borda que o movimento alcança primeiro (tempo, não distância); parado, a mais próxima |
+| [`coordenador_janela.ts`](../../web/src/coordenador_janela.ts) | prefetch, rebase e troca de origem; andando, o prefetch mira a borda que o movimento alcança primeiro (tempo, não distância); parado, a mais próxima. É o caminho com `OTIM.filaPorChunk` desligada |
+| [`coordenador_fila.ts`](../../web/src/coordenador_fila.ts) | L4: o streaming do jogo — fila por chunk (W1 e W2 pela trajetória, prioridade pela pegada da câmera, troca com chunks fora da tela montando, último recurso de um chunk por quadro, troca fatiada) |
 | [`controls.ts`](../../web/src/controls.ts), [`render.ts`](../../web/src/render.ts) | câmera e pipeline gráfico |
 | [`hud.ts`](../../web/src/hud.ts), [`painel_opcoes.ts`](../../web/src/painel_opcoes.ts), [`overlays.ts`](../../web/src/overlays.ts) | opções (painel ⚙ em categorias recolhíveis, ver [criatura](criatura.md#painel-de-opções-)), energia e sinais no chão |
 | [`path_view.ts`](../../web/src/path_view.ts) | traço pontilhado da rota no chão |
@@ -364,6 +365,25 @@ caminho antigo no mesmo build.
   (um caso de 240–280 ms: o `aguaFixaEm` das copas com a hidrografia fria
   na thread principal) para 3,5–9 ms; quadro da troca de 19–63 ms para
   10–36 ms.
+- **Fila por chunk** (L4, `OTIM.filaPorChunk`): o que o Worker devolve e o
+  que a cena monta fica guardado por chunk; mudar o alvo não joga fora nem
+  dado de chunk nem chunk montado. Um pedido de janela em voo por vez (até 3
+  chunks contíguos; o Worker guarda o mapa da última janela e não o gera de
+  novo para o pedido seguinte); a resposta chegando, o próximo pedido sai na
+  hora, para a próxima janela (W1) e a seguinte pela trajetória (W2,
+  `preverSequencia`). A ordem é o tempo até a tela: a pegada da câmera no chão
+  (`pegadaDaCamera` no `main`: os cantos da vista em `focus.y` e 3 u abaixo,
+  +4 células, estendida para o sol pelo alcance da sombra das copas, até 32)
+  andando com o corpo. A troca exige os dados da janela e os chunks que
+  cruzam a pegada +8 células; os outros terminam depois e entram na tela
+  inteiros. Chunk da janela atual na pegada e não montado é montado no quadro,
+  um por quadro (`GALAPAGO_CHUNK_SINC`); o síncrono da janela inteira só sem
+  os dados da janela pendente. Troca fatiada (`OTIM.trocaFatiada`): copas e
+  fogo, URL e o `GALAPAGO_JANELA` nos quadros seguintes, um por quadro. A
+  grama de um chunk sai da região do pedido dele (1 a 3 chunks): o desenho
+  dos cartões pode diferir do de antes (região de 5), não a densidade.
+  Testes: `fila_por_chunk`, `cena_por_chunk` (o de antes segue em
+  `coordenador_janela`).
 - **Memória do Worker** (M-L4): entre pedidos, o Worker guarda os chunks do
   mapa (até 100, ~0,9 MB; sai o mais antigo) e o campo de relevo sem
   edições da última janela (~0,1 MB), em
