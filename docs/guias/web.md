@@ -256,6 +256,16 @@ caminho antigo no mesmo build.
   cabe no retângulo do redesenho. Chaves `tesouraSombra` (o retângulo) e
   `corteNaTesoura` (o corte das malhas); `__GALAPAGO__.cacheSombra.tesoura`
   e `corteSombra.pelaTesoura` dizem o retângulo e quantas saíram.
+- **Sombra indexada (lote 6, [`sombra_indexada.ts`](../../web/src/sombra_indexada.ts)):**
+  a flora vem em triângulos soltos; no passe de sombra cada malha sem índice
+  desenha uma gêmea indexada só com os atributos que o programa de
+  profundidade lê (posição, billboard da T3; os de instância são os mesmos
+  objetos), sem repetidos e com os triângulos na mesma ordem. Troncos ficam
+  com ~¼ dos vértices e samambaias com ~½; a copa T3 (~94 % únicos) fica
+  como está. Medido na mata: o mesmo quadro byte a byte, vértices únicos do
+  passe 533 → 359 mil andando e 611 → 404 mil no redesenho do cache. A
+  compactação é feita uma vez por geometria de espécie (~0,6 ms cada no
+  contêiner). Chave `sombraIndexada`; `__GALAPAGO__.sombraIndexada` conta.
 - **Recorte por chunk (L3.2, [`recorte_chunks.ts`](../../web/src/recorte_chunks.ts)):**
   o chunk cuja caixa (a união do que o three testaria por objeto) fica fora da
   vista sai do percurso da câmera sem o teste de cada filho; o passe de sombra
@@ -509,7 +519,7 @@ quadros).
   resultado e no texto quando passa de 5%.
 - **Etapas (ALTA):** passe da sombra do sol (`shadowMap.autoUpdate`), mapa de
   sombra 2048, sombra guardada (P1, parado), sombra sem P1/P2, sombra sem
-  tesoura (L5: negativa = quanto a tesoura poupa), grama, copas
+  o lote 6 (tesoura, corte e índice; negativa = quanto eles poupam), grama, copas
   (folhas), flora inteira, água (lagos, rios, poças), luz da água (refração,
   reflexo, cáusticas), chão e relevo, céu, feixes e tilt-shift (o passe em
   meia resolução), névoa e bruma do passe final, partículas e respingos,

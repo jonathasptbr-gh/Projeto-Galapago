@@ -7,6 +7,7 @@ import { Pipeline, type QuadroEstilo } from './render';
 import { definirBlocosDaSombra, definirChaoDaSombra, definirSombraSoDaTela, ultimoCorteSombra } from './sombra_tela';
 import { ultimoEncaixe } from './sombra_encaixe';
 import { AJUSTE_CACHE, definirSombraSempreRefeita, estadoCacheSombra, invalidarSombra } from './sombra_cache';
+import { estadoSombraIndexada } from './sombra_indexada';
 import { estadoRecorte, ligarRecorteDeChunks } from './recorte_chunks';
 import type { World } from './world';
 import { Ceu } from './ceu_view';
@@ -2745,6 +2746,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     encaixeSombra: ultimoEncaixe,
     // L3.5: o cache do mapa de sombra (redesenhos, remendos, motivos, atraso do sol em px do buffer).
     cacheSombra: estadoCacheSombra,
+    // Lote 6: gêmeas indexadas do passe de sombra (trocadas no último passe, compactações e ms).
+    sombraIndexada: estadoSombraIndexada,
     invalidarSombra,
     // Chaves das otimizações do quadro (antigo × novo no mesmo build, `otim.ts`).
     otim: OTIM,

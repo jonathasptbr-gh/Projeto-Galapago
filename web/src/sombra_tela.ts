@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { CronometroGpu } from './cronometro_gpu';
 import { OTIM } from './otim';
 import { encaixarSombraNoTexel } from './sombra_encaixe';
+import { estadoSombraIndexada, gemeaDeSombra } from './sombra_indexada';
 import {
   AJUSTE_CACHE,
   Assinatura,
@@ -635,6 +636,49 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       if (medir) c.trocar('cena');
     }
   };
+  /** Os atributos que os programas de um material de profundidade leem (a união, se há mais de um). */
+  const ativosDe = (mat: THREE.Material): string[] | null => {
+    if (!renderer.properties) return null;
+    const props = renderer.properties.get(mat) as { programs?: Map<unknown, { getAttributes(): Record<string, unknown> }> };
+    const programas = props.programs;
+    if (!programas || programas.size === 0) return null;
+    const nomes = new Set<string>();
+    for (const p of programas.values()) for (const n of Object.keys(p.getAttributes())) nomes.add(n);
+    return [...nomes];
+  };
+  const _trocadas: THREE.Mesh[] = [];
+  const _originais: THREE.BufferGeometry[] = [];
+  /**
+   * Lote 6 (`OTIM.sombraIndexada`): durante `desenho`, cada malha que vai ao
+   * passe com material de profundidade já compilado desenha a gêmea indexada
+   * da geometria dela (`sombra_indexada`); depois a original volta.
+   */
+  const comGemeas = (cena: THREE.Object3D, desenho: () => void): void => {
+    if (!OTIM.sombraIndexada) {
+      desenho();
+      return;
+    }
+    cena.traverseVisible((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.castShadow || (m as THREE.SkinnedMesh).isSkinnedMesh || !m.customDepthMaterial) return;
+      const ativos = ativosDe(m.customDepthMaterial);
+      if (ativos === null) return;
+      const g = gemeaDeSombra(m.geometry, ativos);
+      if (g === null) return;
+      _trocadas.push(m);
+      _originais.push(m.geometry);
+      m.geometry = g;
+    });
+    estadoSombraIndexada.trocadas = _trocadas.length;
+    try {
+      desenho();
+    } finally {
+      for (let i = 0; i < _trocadas.length; i++) _trocadas[i].geometry = _originais[i];
+      _trocadas.length = 0;
+      _originais.length = 0;
+    }
+  };
+
   /**
    * L5: o passe desenha só no retângulo `tesoura` do mapa (`null`: o mapa
    * inteiro). O clear de entrada do three continua no mapa inteiro (fora do
@@ -646,10 +690,10 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   ): void => {
     const alvo = sol.shadow.map;
     if (tesoura === null || alvo === null) {
-      passe(sol, () => original(luzes, cena, camera));
+      passe(sol, () => comGemeas(cena, () => original(luzes, cena, camera)));
       return;
     }
-    passe(sol, () => {
+    passe(sol, () => comGemeas(cena, () => {
       const limpar = renderer.clear;
       renderer.clear = (cor?: boolean, prof?: boolean, est?: boolean): void => {
         renderer.state.setScissorTest(false);
@@ -665,7 +709,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
         alvo.scissorTest = false;
         alvo.scissor.set(0, 0, alvo.width, alvo.height);
       }
-    });
+    }));
     estadoCacheSombra.tesoura = [tesoura[0], tesoura[1], tesoura[2], tesoura[3]];
   };
 

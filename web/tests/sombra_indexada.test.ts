@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { compactarVertices, gemeaDeSombra } from '../src/sombra_indexada';
+
+describe('geometria de sombra indexada (lote 6)', () => {
+  it('compactarVertices: índice na ordem de entrada, iguais bit a bit viram um', () => {
+    // 2 triângulos soltos de um quad: 6 vértices, 4 posições; a normal (fora) não conta.
+    const pos = new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0]);
+    const c = compactarVertices([pos], [3], 6);
+    expect(c.unicos).toBe(4);
+    expect([...c.indice]).toEqual([0, 1, 2, 0, 2, 3]);
+    // Reconstruir pelo índice dá exatamente a entrada.
+    for (let i = 0; i < 6; i++) for (let k = 0; k < 3; k++) expect(c.atributos[0][c.indice[i] * 3 + k]).toBe(pos[i * 3 + k]);
+    // Um segundo atributo diferente separa vértices de posição igual; −0 ≠ 0 (bits).
+    const extra = new Float32Array([1, 2, 3, 9, 3, -0]);
+    const d = compactarVertices([pos, extra], [3, 1], 6);
+    expect(d.unicos).toBe(5);
+    expect([...d.indice]).toEqual([0, 1, 2, 3, 2, 4]);
+    const e = compactarVertices([new Float32Array([0, -0, 0])], [1], 3);
+    expect([...e.indice]).toEqual([0, 1, 0]);
+  });
+
+  it('compactarVertices: muitos vértices aleatórios com repetidos reconstroem a entrada', () => {
+    const n = 70000;
+    const base = new Float32Array(500 * 4);
+    let s = 7;
+    for (let i = 0; i < base.length; i++) base[i] = ((s = (s * 16807) % 2147483647) % 1000) / 7;
+    const a = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { const j = (i * 7919) % 500; a.set(base.subarray(j * 4, j * 4 + 4), i * 4); }
+    const c = compactarVertices([a], [4], n);
+    expect(c.indice).toBeInstanceOf(Uint32Array);
+    expect(c.unicos).toBeLessThanOrEqual(500);
+    for (let i = 0; i < n; i += 97) for (let k = 0; k < 4; k++) expect(c.atributos[0][c.indice[i] * 4 + k]).toBe(a[i * 4 + k]);
+  });
+
+  it('gemeaDeSombra: só os atributos lidos, os de instância por referência, nula sem ganho ou já indexada', () => {
+    const geo = new THREE.BoxGeometry(1, 2, 1).toNonIndexed();
+    const curva = new THREE.InstancedBufferAttribute(new Float32Array(8), 4);
+    geo.setAttribute('aCurva', curva);
+    const g = gemeaDeSombra(geo, ['position', 'aCurva', 'instanceMatrix'])!;
+    expect(g).not.toBeNull();
+    expect(Object.keys(g.attributes).sort()).toEqual(['aCurva', 'position']);
+    expect(g.attributes.aCurva).toBe(curva);
+    expect(g.attributes.position.count).toBe(8);
+    expect(g.index!.count).toBe(36);
+    // A mesma gêmea no quadro seguinte; com a normal lida, nada a ganhar.
+    expect(gemeaDeSombra(geo, ['position', 'aCurva'])).toBe(g);
+    const solto = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3));
+    expect(gemeaDeSombra(solto, ['position'])).toBeNull();
+    expect(gemeaDeSombra(new THREE.BoxGeometry(), ['position'])).toBeNull();
+    // A posição mudou (versão): compactada de novo.
+    geo.attributes.position.needsUpdate = true;
+    const g2 = gemeaDeSombra(geo, ['position', 'aCurva'])!;
+    expect(g2).not.toBe(g);
+  });
+});

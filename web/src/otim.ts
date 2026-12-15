@@ -93,6 +93,14 @@ export const OTIM = {
    * Só com `tesouraSombra`. Desligada: todas as que o corte da vista deixou.
    */
   corteNaTesoura: true,
+  /**
+   * Lote 6: no passe de sombra, a malha sem índice (a flora) desenha uma gêmea
+   * indexada só com os atributos que o programa de profundidade lê, sem
+   * vértices repetidos, os triângulos na mesma ordem (`sombra_indexada`):
+   * troncos ~4× menos vértices, samambaias ~2×. Desligada: a geometria
+   * original (um vértice por canto de triângulo).
+   */
+  sombraIndexada: true,
   // --- CPU: checagens repetidas por quadro (todas com o mesmo número) ---
   /** L1.1/L1.5/N3: o teto do nível da água pula a hidrografia (câmera, chão, corpo, respingo). */
   tetoDaAgua: true,
