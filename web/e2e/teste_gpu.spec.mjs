@@ -122,13 +122,14 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
       g.testeGpu.aoFim = () => { window.__B = window.__quadroParado(); window.__estadoFim = window.__estadoGpu(); };
       g.testeGpu.iniciar({
         aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0,
-        intercalado: { blocos: 4, quadros: 1, descartar: 0 },
+        // 2 blocos (referência, etapa) de 1 quadro: o CI desenha ~1–2 s por quadro.
+        intercalado: { blocos: 2, quadros: 1, descartar: 0 },
       });
       return g.testeGpu.teste.progresso.total;
     });
     // ALTA: 18 etapas (sombra ×5, grama, copas, flora, água ×2, chão, céu, feixes, névoa,
-    // partículas, lobo, resolução ×2), cada uma em 4 blocos ABBA, + a referência longa.
-    expect(inicio).toBe(73);
+    // partículas, lobo, resolução ×2), cada uma em 2 blocos (referência, etapa), + a referência longa.
+    expect(inicio).toBe(37);
     const visto = new Set();
     for (let k = 0; k < 900; k++) {
       const s = await page.evaluate(() => {
@@ -163,7 +164,7 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(reg.dispositivo).toBeTruthy();
     expect(reg.resultado.referencias).toHaveLength(3);
     expect(reg.resultado.etapas).toHaveLength(18);
-    for (const e of reg.resultado.etapas) expect(e.quadros).toBeGreaterThanOrEqual(2);
+    for (const e of reg.resultado.etapas) expect(e.quadros).toBeGreaterThanOrEqual(1);
     await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(20);
     await expect(page.locator('#testeGpuResultado')).toContainText('teste_gpu no COPIAR REGISTRO');
   });
