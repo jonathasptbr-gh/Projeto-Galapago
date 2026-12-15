@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { OTIM } from '../src/otim';
 import {
   CoordenadorFila,
+  ANEL_GUARDA,
   LOTE_CHUNKS,
+  QUADROS_PARADO,
   chunksDeOrigem,
   novoCoordenador,
   tempoAteRetangulo,
@@ -12,6 +14,7 @@ import {
 } from '../src/coordenador_fila';
 import {
   CoordenadorJanela,
+  PREFETCH_DISCORDANCIA_QUADROS,
   PREFETCH_VIGIA_MS,
   PX_CELULA,
   type JanelaTrocada,
@@ -19,16 +22,23 @@ import {
   type PortaPreparo,
 } from '../src/coordenador_janela';
 import type { DadosDoChunk, FonteChunk, MedicaoJanela } from '../src/mundo_chunks';
-import type { PedidoPreparo } from '../src/prefetch_worker';
+import type { DadosChunks, PedidoPreparo } from '../src/prefetch_worker';
 import type { Agua } from '../src/sim/agua';
 import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { GerenciadorJanela, preverSequencia } from '../src/sim/mapa/gerenciador';
 import type { MapaGerado } from '../src/sim/mapa/janela';
-import { prepararJanela, type DadosJanelaPreparados } from '../src/sim/mapa/preparo';
+import {
+  ParesGuardados,
+  TETO_PARES_WORKER,
+  chaveDoPar,
+  prepararJanela,
+  type DadosJanelaPreparados,
+} from '../src/sim/mapa/preparo';
 import type { VegetacaoMapa } from '../src/sim/mapa/vegetacao';
 import type { Mundo } from '../src/sim/mundo';
 import type { Superficie } from '../src/sim/superficie';
 import type { LoteGrama } from '../src/sim/grama_lote';
+import { selosAlcancamChunk, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 
 /**
  * L4 (2026-12-15) — O COORDENADOR DA FILA POR CHUNK: pedido antecipado (W1 e
@@ -84,6 +94,8 @@ class ConteudoFalso implements ConteudoFila {
 interface ChunkFalso {
   temDados: boolean;
   feitos: number;
+  /** Quantos selos os dados do Worker viram. */
+  base?: number;
 }
 
 class CenaFalsa implements CenaFila<ConteudoFalso> {
@@ -100,8 +112,29 @@ class CenaFalsa implements CenaFila<ConteudoFalso> {
   readonly jobsPorQuadro: number[] = [];
   readonly ordensPasso: Array<Array<readonly [number, number]>> = [];
   protegidos: ReadonlySet<string> = new Set();
+  /** Chunks na fila de refeitos de uma cratera. */
+  readonly refeitos = new Set<string>();
+  /** Os selos que a cena vê (os mesmos do coordenador). */
+  edicoes: EdicaoRelevo[] = [];
+  readonly soltos: string[] = [];
+  /** Nenhum job roda (os chunks ficam com dados e sem começar). */
+  jobsPausados = false;
 
   constructor(private readonly ordem: string[], private readonly relogio: { t: number }) {}
+
+  refeitoPendente(cx: number, cz: number): boolean {
+    return this.refeitos.has(k(cx, cz));
+  }
+
+  soltarDadosVelhos(cx: number, cz: number): boolean {
+    const c = this.chunks.get(k(cx, cz));
+    if (!c || c.feitos > 0 || !c.temDados) return false;
+    if (!selosAlcancamChunk(this.edicoes, c.base ?? 0, cx, cz)) return false;
+    c.temDados = false;
+    c.base = undefined;
+    this.soltos.push(k(cx, cz));
+    return true;
+  }
 
   montarTodos(origem: readonly [number, number]): void {
     for (const [cx, cz] of chunksDeOrigem(origem[0], origem[1])) this.chunks.set(k(cx, cz), { temDados: true, feitos: this.jobsPorChunk });
@@ -133,11 +166,12 @@ class CenaFalsa implements CenaFila<ConteudoFalso> {
   garantirChunk(cx: number, cz: number, _fonte: FonteChunk, dados?: DadosDoChunk): boolean {
     const c = this.chunks.get(k(cx, cz));
     if (!c) {
-      this.chunks.set(k(cx, cz), { temDados: !!dados, feitos: 0 });
+      this.chunks.set(k(cx, cz), { temDados: !!dados, feitos: 0, base: dados?.baseSelos });
       return !!dados;
     }
     if (!dados || c.feitos > 0) return false;
     c.temDados = true;
+    c.base = dados.baseSelos;
     return true;
   }
 
@@ -152,6 +186,7 @@ class CenaFalsa implements CenaFila<ConteudoFalso> {
 
   passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>): number {
     this.ordensPasso.push([...ordem]);
+    if (this.jobsPausados) return 0;
     const t0 = this.relogio.t;
     let jobs = 0;
     for (const [cx, cz] of ordem) {
@@ -254,6 +289,7 @@ function montar(opcoes: Opcoes) {
     },
     corpo: () => pos,
     corpoAnterior: () => anterior,
+    edicoes: () => cena.edicoes,
     contarAlvos: () => 3,
     margem: MARGEM_TESTE,
     pegada: () => {
@@ -652,5 +688,208 @@ describe('fila por chunk — troca', () => {
     m.responderUltimo();
     m.responderUltimo();
     expect(m.coord.janelasEmPreparo().map((j) => j.mapa.origem)).toEqual([[16, 0], [32, 0]]);
+  });
+});
+
+describe('fila por chunk — revisão do lote 4', () => {
+  /**
+   * Anda `quadros` quadros alternando um com passo de física e um sem (120 Hz,
+   * ou o gesto planejando), respondendo cada pedido do Worker logo que sai.
+   * Devolve as origens em preparo de cada quadro.
+   */
+  function alternar(m: ReturnType<typeof montar>, dx: number, dz: number, quadros: number): string[][] {
+    const respondidos = new Set<number>();
+    const porQuadro: string[][] = [];
+    for (let i = 0; i < quadros; i++) {
+      m.quadro(i % 2 === 0 ? dx : 0, i % 2 === 0 ? dz : 0);
+      porQuadro.push(m.coord.origensEmPreparo.map(([x, z]) => k(x, z)));
+      const p = m.porta().pedidos.at(-1);
+      if (p && !respondidos.has(p.id)) {
+        respondidos.add(p.id);
+        m.porta().responder(p);
+      }
+    }
+    return porQuadro;
+  }
+
+  const pedidosDeJanela = (m: ReturnType<typeof montar>): string[] =>
+    m.porta().pedidos.filter((p) => p.janela !== false && !p.soChunks).map((p) => k(p.origemX, p.origemZ));
+
+  for (const [nome, pos, dx, dz] of [
+    ['reto', [50, 40], 0.1, 0],
+    ['na diagonal', [52, 46], 0.1, 0.1],
+  ] as const) {
+    it(`quadro sem passo de física andando ${nome}: nenhum pedido de janela repetido e W1/W2 ficam`, () => {
+      const m = montar({ pos: [pos[0], pos[1]] });
+      const porQuadro = alternar(m, dx * PX_CELULA, dz * PX_CELULA, 60);
+      const alvos = porQuadro[0];
+      expect(alvos).toHaveLength(2);
+      for (const origens of porQuadro) for (const a of alvos) expect(origens).toContain(a);
+      const janelas = pedidosDeJanela(m);
+      expect(new Set(janelas).size).toBe(janelas.length);
+      expect(m.cena.descartados).toHaveLength(0);
+      expect(m.coord.deslocamentos).toBe(0);
+    });
+  }
+
+  it(`parado só depois de ${QUADROS_PARADO} quadros sem andar: antes disso W2 continua alvo`, () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(8, 0);
+    for (let i = 0; i < QUADROS_PARADO - 1; i++) m.quadro(0, 0);
+    // A prioridade ainda usa a velocidade do último quadro com movimento: o
+    // pedido de W2 (dados sozinhos) sai quando os dados de W1 chegam.
+    m.responderUltimo();
+    const p2 = m.porta().pedidos[1];
+    expect([p2.origemX, p2.origemZ]).toEqual([32, 0]);
+  });
+
+  it('janela que deixa de ser alvo fica até 60 quadros (volta sem pedido novo) e depois sai', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(8, 0); // W1 = (16, 0), W2 = (32, 0)
+    m.responderUltimo(); // dados de W1 → sai o de W2
+    m.responderUltimo(); // dados de W2
+    // Parado: W2 deixa de ser alvo (W1 é a direção mais próxima, a mesma).
+    for (let i = 0; i < 30; i++) m.quadro(0, 0);
+    expect(m.coord.origensEmPreparo).toContainEqual([32, 0]);
+    // Volta a andar: W2 é a mesma janela, com os dados dela (nada pedido de novo).
+    m.quadro(8, 0);
+    expect(pedidosDeJanela(m).filter((o) => o === k(32, 0))).toHaveLength(1);
+    expect(m.coord.janelasEmPreparo().map((j) => j.mapa.origem)).toContainEqual([32, 0]);
+    // Parado por mais de 60 quadros: sai.
+    for (let i = 0; i < QUADROS_PARADO + PREFETCH_DISCORDANCIA_QUADROS + 1; i++) m.quadro(0, 0);
+    expect(m.coord.origensEmPreparo).not.toContainEqual([32, 0]);
+    expect(m.coord.origensEmPreparo).toContainEqual([16, 0]);
+  });
+
+  it(`anel ${ANEL_GUARDA}: os dados de chunk e a proteção do despejo alcançam a coluna da frente de W2`, () => {
+    const m = montar({ pos: [40, 40] });
+    m.quadro(0, 0);
+    // A janela atual (0..4) mais 2 chunks de cada lado.
+    expect(m.cena.protegidos.has(k(6, 2))).toBe(true);
+    expect(m.cena.protegidos.has(k(-2, -2))).toBe(true);
+    expect(m.cena.protegidos.has(k(7, 2))).toBe(false);
+    const guardar = (m.coord as unknown as { guardarChunks(p: DadosChunks, s: number): void }).guardarChunks.bind(m.coord);
+    guardar({ gramaChunks: [{ cx: 6, cz: 2, lote: {} as LoteGrama }, { cx: 7, cz: 2, lote: {} as LoteGrama }] }, 0);
+    m.quadro(0, 0);
+    // (6, 2) não é de nenhuma janela em preparo, mas está no anel 2: fica.
+    expect(m.coord.origensEmPreparo.every(([x]) => x + LARGURA_JANELA <= 6 * TAMANHO_CHUNK)).toBe(true);
+    expect(m.coord.chunksGuardados).toBe(1);
+    expect(m.cena.protegidos.has(k(6, 2))).toBe(true);
+  });
+
+  it('a proteção do despejo é refeita só quando muda (o mesmo conjunto em regime parado)', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(0, 0); // o pedido de W1 sai depois da proteção deste quadro
+    m.quadro(0, 0);
+    const antes = m.cena.protegidos;
+    for (let i = 0; i < 5; i++) m.quadro(0, 0);
+    expect(m.cena.protegidos).toBe(antes);
+    m.responderUltimo(); // dados de W1: muda (chunks guardados, pedido novo)
+    m.quadro(0, 0);
+    expect(m.cena.protegidos).not.toBe(antes);
+  });
+
+  describe('selo novo (cratera) e os dados de chunk do Worker', () => {
+    /** Um selo no meio do chunk `(cx, cz)`. */
+    const selo = (cx: number, cz: number): EdicaoRelevo => ({ x: cx * TAMANHO_CHUNK + 8, z: cz * TAMANHO_CHUNK + 8, raio: 3, altura: -0.8 });
+
+    it('dados guardados que o selo alcança saem; os que ele não alcança ficam', () => {
+      const m = montar({ pos: [40, 40] });
+      m.quadro(0, 0);
+      const guardar = (m.coord as unknown as { guardarChunks(p: DadosChunks, s: number): void }).guardarChunks.bind(m.coord);
+      guardar({ gramaChunks: [{ cx: 6, cz: 0, lote: {} as LoteGrama }, { cx: 6, cz: 3, lote: {} as LoteGrama }] }, 0);
+      m.quadro(0, 0);
+      expect(m.coord.chunksGuardados).toBe(2);
+      m.cena.edicoes.push(selo(6, 3));
+      m.quadro(0, 0);
+      expect(m.coord.chunksGuardados).toBe(1);
+    });
+
+    it('chunk da cena com dados e sem job que o selo alcança volta a faltar e é pedido de novo', () => {
+      const m = montar({ pos: [50, 40] });
+      m.cena.jobsPausados = true;
+      m.quadro(8, 0); // W1 = (16, 0) com 3 chunks
+      const p1 = m.responderUltimo();
+      m.quadro(0, 0);
+      const pedidos1 = chavesDe(p1);
+      expect(pedidos1.every((c) => m.cena.chunks.get(c)?.temDados)).toBe(true);
+      const [alvo, ...outros] = pedidos1;
+      const [cx, cz] = alvo.split(',').map(Number);
+      // Selo no chunk `alvo`, longe (mais de 1 chunk) dos outros na vertical.
+      m.cena.edicoes.push(selo(cx, cz));
+      const n = m.porta().pedidos.length;
+      m.quadro(0, 0);
+      expect(m.cena.soltos).toContain(alvo);
+      expect(m.cena.chunks.get(alvo)?.temDados).toBe(false);
+      for (const o of outros) {
+        const [ox, oz] = o.split(',').map(Number);
+        if (!selosAlcancamChunk(m.cena.edicoes, 0, ox, oz)) expect(m.cena.chunks.get(o)?.temDados).toBe(true);
+      }
+      // Volta a ser pedido ao Worker, com o selo.
+      for (let i = 0; i < 10 && !m.porta().pedidos.slice(n).some((p) => chavesDe(p).includes(alvo)); i++) {
+        m.responderUltimo();
+        m.quadro(0, 0);
+      }
+      const de = m.porta().pedidos.slice(n).find((p) => chavesDe(p).includes(alvo));
+      expect(de?.edicoes).toHaveLength(1);
+    });
+
+    it('resposta de um pedido feito antes do selo: o chunk que ele alcança não é guardado', () => {
+      const m = montar({ pos: [50, 40] });
+      m.cena.jobsPausados = true;
+      m.quadro(8, 0);
+      const p1 = m.porta().pedidos[0];
+      const [alvo] = chavesDe(p1);
+      const [cx, cz] = alvo.split(',').map(Number);
+      m.cena.edicoes.push(selo(cx, cz));
+      m.porta().responder(p1);
+      m.quadro(0, 0);
+      expect(m.cena.chunkTemDados(cx, cz)).toBe(false);
+      const outros = chavesDe(p1).filter((c) => !selosAlcancamChunk(m.cena.edicoes, 0, ...(c.split(',').map(Number) as [number, number])));
+      for (const o of outros) expect(m.cena.chunks.get(o)?.temDados).toBe(true);
+    });
+
+    it('a montagem e o pedido ao Worker pulam o chunk na fila de refeitos', () => {
+      const m = montar({ pos: [50, 40] });
+      m.quadro(8, 0);
+      const p1 = m.porta().pedidos[0];
+      const [refeito, ...outros] = chavesDe(p1);
+      m.cena.refeitos.add(refeito);
+      m.porta().responder(p1);
+      for (let i = 0; i < 10; i++) m.quadro(0, 0);
+      expect(m.cena.chunks.get(refeito)?.feitos ?? 0).toBe(0);
+      for (const o of outros) expect(m.cena.chunkMontado(...(o.split(',').map(Number) as [number, number]))).toBe(true);
+      expect(m.cena.ordensPasso.every((ordem) => !ordem.some(([x, z]) => k(x, z) === refeito))).toBe(true);
+      // Sem dados e refeito: a fila não pede (a cena pede os dados do refeito).
+      const semDados = k(5, 4);
+      m.cena.refeitos.add(semDados);
+      const n = m.porta().pedidos.length;
+      for (let i = 0; i < 10; i++) {
+        m.responderUltimo();
+        m.quadro(0, 0);
+      }
+      expect(m.porta().pedidos.slice(n).some((p) => chavesDe(p).includes(semDados))).toBe(false);
+    });
+  });
+
+  it(`o Worker guarda ${TETO_PARES_WORKER} pares (LRU): dados de W1, de W2, chunks de W1 e de W2 reaproveitam o mapa`, () => {
+    const pares = new ParesGuardados<string>();
+    const w1 = chaveDoPar(SEMENTE, 16, 0, 0);
+    const w2 = chaveDoPar(SEMENTE, 32, 0, 0);
+    let geradas = 0;
+    const pedir = (chave: string): void => {
+      if (pares.pegar(chave) === undefined) geradas++;
+      pares.guardar(chave, chave);
+    };
+    for (const c of [w1, w2, w1, w2]) pedir(c);
+    expect(geradas).toBe(2);
+    // Outra janela e a cratera da atual: sai a usada há mais tempo (W1).
+    pedir(chaveDoPar(SEMENTE, 0, 0, 0));
+    pedir(chaveDoPar(SEMENTE, 0, 16, 0));
+    expect(pares.tamanho).toBe(TETO_PARES_WORKER);
+    expect(pares.pegar(w1)).toBeUndefined();
+    expect(pares.pegar(w2)).toBe(w2);
+    // Outro número de selos é outra chave.
+    expect(chaveDoPar(SEMENTE, 32, 0, 1)).not.toBe(w2);
   });
 });

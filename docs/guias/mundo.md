@@ -51,8 +51,13 @@ e troca os ponteiros/rebaseia as posições uma única vez. O
 Worker entrega, além do mapa, da vegetação e da grama, os chunks do mapa já
 gerados, a margem e a lâmina d'água dos chunks novos
 ([`margem_chunk.ts`](../../web/src/sim/mapa/margem_chunk.ts)); a cena só
-monta as malhas. A margem dele vale enquanto nenhum selo novo mexer no relevo;
-com selo novo, o chunk calcula a dele.
+monta as malhas. A margem, a lâmina e a flora dele valem enquanto nenhum selo
+novo alcançar o chunk (`selosAlcancamChunk`: o disco do selo e o trecho solto
+da água); o chunk que o selo alcança e ainda não começou volta a pedir os dados
+ao Worker. O Worker guarda os 3 últimos pares (mapa, vegetação) por janela e
+número de selos; a fila guarda dados de chunk e protege do despejo a janela
+atual mais 2 chunks em volta, e a janela que deixa de ser alvo fica até 60
+quadros (um quadro sem passo de física não conta como parado: são 10 seguidos).
 O **boot** usa o mesmo Worker ([`preparo_boot.ts`](../../web/src/preparo_boot.ts),
 M-L3): com o resumo do asset da flora, ele prepara os 25 chunks enquanto a
 thread principal gera o mapa, a `Mundo`, a superfície, a água e o fogo; a cena
