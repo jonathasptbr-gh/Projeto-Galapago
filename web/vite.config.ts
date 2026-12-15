@@ -1,22 +1,47 @@
+import { writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { hashesDoPublico, serviceWorkerVersionado } from './build/service_worker.js';
+import { calcularVersao, type Versao } from './build/versao.js';
 
 const raiz = fileURLToPath(new URL('.', import.meta.url));
 
-export default defineConfig(({ command }) => ({
-  base: './',
-  plugins: [serviceWorkerVersionado()],
-  // C-L4: o hash de cada arquivo de `public/` vai na URL (`src/arquivos.ts`).
-  define: command === 'build' ? { __GALAPAGO_ARQUIVOS__: JSON.stringify(hashesDoPublico(raiz)) } : {},
-  build: {
-    target: 'es2022',
-    sourcemap: false,
-    rolldownOptions: {
-      output: {
-        // C-L4: o three num chunk próprio, que não muda entre deploys do jogo.
-        codeSplitting: { groups: [{ name: 'three', test: /[\\/]node_modules[\\/](\.pnpm[\\/])?three[@\\/]/ }] },
+/** `dist/version.json` com a versão; o CI acrescenta o SHA no carimbo. */
+function versaoNoBuild(v: Versao): Plugin {
+  return {
+    name: 'galapago-versao',
+    apply: 'build',
+    writeBundle(opcoes) {
+      const dir = resolve(opcoes.dir ?? 'dist');
+      writeFileSync(join(dir, 'version.json'), JSON.stringify({ versao: v.versao }) + '\n');
+    },
+  };
+}
+
+export default defineConfig(({ command }) => {
+  // Versão 0.S.P (build/versao.ts): só o build conta pelo git; o dev é `0.S.dev`.
+  const versao = calcularVersao(raiz, command === 'build');
+  if (command === 'build') {
+    console.log(`Galápago ${versao.versao}${versao.motivo ? ` (${versao.motivo})` : ''}`);
+  }
+  return {
+    base: './',
+    plugins: [serviceWorkerVersionado(), versaoNoBuild(versao)],
+    define: {
+      __GALAPAGO_VERSAO__: JSON.stringify(versao.versao),
+      // C-L4: o hash de cada arquivo de `public/` vai na URL (`src/arquivos.ts`).
+      ...(command === 'build' ? { __GALAPAGO_ARQUIVOS__: JSON.stringify(hashesDoPublico(raiz)) } : {}),
+    },
+    build: {
+      target: 'es2022',
+      sourcemap: false,
+      rolldownOptions: {
+        output: {
+          // C-L4: o three num chunk próprio, que não muda entre deploys do jogo.
+          codeSplitting: { groups: [{ name: 'three', test: /[\\/]node_modules[\\/](\.pnpm[\\/])?three[@\\/]/ }] },
+        },
       },
     },
-  },
-}));
+  };
+});

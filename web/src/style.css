@@ -29,7 +29,8 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
   backdrop-filter: blur(5px);
 }
 .brand { font-size: 9px; letter-spacing: 0.16em; color: var(--dim); }
-#version { font-size: 11px; color: var(--gold); margin-top: 1px; }
+#version { font-size: 11px; color: var(--gold); margin-top: 1px; user-select: text; }
+#version.desatualizada { color: #ffb36b; }
 #relogio { font-size: 11px; color: #cfe6ff; margin-top: 2px; letter-spacing: 0.02em; }
 #data { font-size: 10px; color: #cfe6ff; margin-top: 1px; letter-spacing: 0.02em; }
 #lua { font-size: 9px; color: var(--dim); margin-top: 1px; }
@@ -64,7 +65,7 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
 #configPanel button:disabled { opacity: 0.4; }
 #configPanel #record, #configPanel #copy { text-align: center; color: var(--dim); }
 
-#tempoBox, #mundoBox, #relevoBox, #debugBox, #sombraBox {
+#tempoBox, #mundoBox, #relevoBox, #debugBox, #sombraBox, #versaoBox {
   display: grid; gap: 3px; margin: 0; padding: 4px 7px 6px;
   border: 1px solid var(--line); border-radius: 8px;
   font-size: 9px; color: var(--dim); letter-spacing: 0.04em;
@@ -72,8 +73,10 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
 }
 #mundoBox button, #relevoBox button, #debugBox button, #sombraBox button { margin-top: 2px; }
 #relevoInfo { padding: 2px 2px 0; }
-#sementeInfo { padding: 2px 2px 0; color: var(--gold); user-select: text; }
-#tempoBox legend, #mundoBox legend, #relevoBox legend, #debugBox legend, #sombraBox legend {
+#sementeInfo, #versaoInfo { padding: 2px 2px 0; color: var(--gold); user-select: text; }
+#versaoBox button { margin-top: 2px; }
+#versaoBox button[hidden] { display: none; }
+#tempoBox legend, #mundoBox legend, #relevoBox legend, #debugBox legend, #sombraBox legend, #versaoBox legend {
   padding: 0 4px; margin-left: 2px;
   font-size: 8px; letter-spacing: 0.18em; color: var(--dim);
 }
