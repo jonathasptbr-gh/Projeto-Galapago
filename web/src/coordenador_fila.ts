@@ -428,22 +428,40 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       this.enviar(j1.origem, true, this.lote(this.faltandoEm([j1.origem]), j1.origem));
       return;
     }
-    // 2. Os chunks mais urgentes de W1 (e da atual, depois de uma troca forçada).
-    const grupoA = this.faltandoEm([j1.origem, atual]);
-    if (grupoA.length) {
-      const [cx, cz] = grupoA[0];
-      const origem = dentro(j1.origem, cx, cz) ? j1.origem : atual;
-      this.enviar(origem, false, this.lote(grupoA, origem));
+    if (!OTIM.dadosW2Antes) {
+      // 2. Os chunks mais urgentes de W1 (e da atual, depois de uma troca forçada).
+      const grupoA = this.faltandoEm([j1.origem, atual]);
+      if (grupoA.length) {
+        const [cx, cz] = grupoA[0];
+        const origem = dentro(j1.origem, cx, cz) ? j1.origem : atual;
+        this.enviar(origem, false, this.lote(grupoA, origem));
+        return;
+      }
+      // 3. W2 só depois de W1 inteira guardada ou pedida.
+      if (!j2) return;
+      if (!j2.dados && !j2.pedida) {
+        this.enviar(j2.origem, true, this.lote(this.faltandoEm([j2.origem]), j2.origem));
+        return;
+      }
+      const grupoB = this.faltandoEm([j2.origem]);
+      if (grupoB.length) this.enviar(j2.origem, false, this.lote(grupoB, j2.origem));
       return;
     }
-    // 3. W2 só depois de W1 inteira guardada ou pedida.
-    if (!j2) return;
-    if (!j2.dados && !j2.pedida) {
-      this.enviar(j2.origem, true, this.lote(this.faltandoEm([j2.origem]), j2.origem));
+    // L4 (medido na diagonal 8,76 / zoom 25): o Worker fica perto de 100% de uso
+    // e os chunks fora da tela de W1 seguravam os dados de W2 até a troca seguinte
+    // virar adiamento. Agora: 2. os dados de W2 SOZINHOS (mapa, vegetação e
+    // estático, ~1/3 de um pedido de 3 chunks), para a fase `dados` dela andar
+    // cedo; 3. os chunks de W1 ∪ atual ∪ W2 pela urgência (tempo até a tela).
+    if (j2 && !j2.dados && !j2.pedida) {
+      this.enviar(j2.origem, true, []);
       return;
     }
-    const grupoB = this.faltandoEm([j2.origem]);
-    if (grupoB.length) this.enviar(j2.origem, false, this.lote(grupoB, j2.origem));
+    const origens: Array<readonly [number, number]> = j2 ? [j1.origem, atual, j2.origem] : [j1.origem, atual];
+    const grupo = this.faltandoEm(origens);
+    if (!grupo.length) return;
+    const [cx, cz] = grupo[0];
+    const origem = origens.find((o) => dentro(o, cx, cz)) ?? j1.origem;
+    this.enviar(origem, false, this.lote(grupo, origem));
   }
 
   /** Chunks das janelas dadas sem dados (nem guardados, nem em voo, nem na cena), por urgência. */
