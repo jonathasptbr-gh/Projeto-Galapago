@@ -109,8 +109,23 @@ documentação. Limites:
 
 - Atualizar o guia do sistema que mudou e marcar o item no roadmap.
 - Fechando marco: rodar `tools/reavaliar.sh` e citar o veredito no relatório.
-- Relatório ao operador em português, bem curto: o que foi feito, como testar
-  no celular, próximo passo. Dizer o que não foi verificado.
+- **Mensagens ao operador** (operador, 2026-12-15), em português, cada uma
+  marcada no início:
+  - **DECISÃO**: só o que o agente não pode escolher; numerada, com a
+    recomendação e o que acontece sem resposta. É a única que pede resposta;
+    várias acumulam e o operador responde numa linha ("1 sim, 2 não").
+  - **ENTREGA**: algo publicado, sem pedir resposta; até ~5 linhas: o que
+    muda para o operador (1–3 itens perceptíveis), commit e link do jogo;
+    **onde ver** só quando não é visível (comando escondido, parâmetro de
+    endereço — botão nas configurações não conta); **risco** só se for real
+    e específico.
+  - **AVISO**: o que mudou o plano (atraso, bloqueio, limite de uso).
+  - **ESTADO**: quadro geral, quando o operador pedir.
+  Nada fica em fila escondida: entrega chega quando fica pronta. Rodapé de
+  uma linha só quando houver algo (`Rodando: … · Esperando você: …`).
+  Fora sempre: seção vazia ("o que deu errado: nada"), pedido óbvio ("teste
+  no aparelho", "avise se algo estiver errado"), número de diário que não
+  muda decisão e repetição do já dito.
 - Sem resumo de consumo ou desempenho ao fechar (tokens, custos, ferramentas,
   duração, FPS ou benchmarks), salvo pedido explícito. Medições e verificações
   técnicas continuam quando necessárias; não precisam virar rodapé do relatório.
@@ -130,15 +145,12 @@ documentação. Limites:
   arquiva outra. O último relatório segue o formato fixo: **entregue** (uma ou
   duas frases), **commit**, **como testar** (com o link do jogo), **não
   verificado**, **decisão pendente** (ou "nenhuma") — enviado inteiro à
-  gerência por `send_message` (`@parent`), não só um aviso. A gerência recolhe o
-  relatório, resume ao operador, atualiza o roadmap, arquiva a sessão e abre
-  a próxima; pergunta de design também passa por ela. O encerramento de
-  ciclo abaixo vale só para sessão aberta fora da gerência.
-  **Um relatório por vez** (operador, 2026-12-14): a gerência leva ao operador
-  um relatório de cada vez, com as decisões dele; os outros que chegarem
-  ficam na fila (recolhidos e arquivados, mas não apresentados) até o
-  operador responder ou dar o atual por resolvido. Só entra junto o que
-  contribui para o relatório atual.
+  gerência por `send_message` (`@parent`), não só um aviso. Esse relatório
+  interno é completo (a gerência confere com ele); ao operador vai só a versão
+  condensada, no formato das mensagens acima. A gerência recolhe o
+  relatório, atualiza o roadmap, arquiva a sessão e abre a próxima; pergunta
+  de design também passa por ela. O encerramento de ciclo abaixo vale só
+  para sessão aberta fora da gerência.
   **Uma sessão = um lote** (operador, 2026-12-14): cada sessão de trabalho
   leva um lote só — um objetivo curto e testável —, publica, relata e
   para; o próximo lote do mesmo sistema só abre depois que o operador
