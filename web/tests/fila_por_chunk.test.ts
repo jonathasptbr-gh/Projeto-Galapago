@@ -472,6 +472,27 @@ describe('fila por chunk — Worker', () => {
     expect(m.coord.deslocamentos).toBe(0);
   });
 
+  it('dadosW2Antes com pegada: os chunks que a troca para W1 exige vêm antes dos dados de W2', () => {
+    const m = montar({ pos: [50, 40] });
+    // A pegada já cruza a coluna nova de W1 (cx = 5, x 80–96) com a margem de 8.
+    m.estado.caixa = { x0: 40, z0: 20, x1: 76, z1: 60 };
+    m.quadro(8, 0); // leste: W1 = (16, 0), W2 = (32, 0)
+    const p1 = m.porta().pedidos[0];
+    expect([p1.origemX, p1.janela]).toEqual([16, true]);
+    m.responderUltimo();
+    const p2 = m.porta().pedidos[1];
+    expect([p2.origemX, p2.janela]).toEqual([16, false]);
+    expect(chavesDe(p2).every((c) => c.startsWith('5,'))).toBe(true);
+    // Sem mais chunk exigido de W1 pela pegada, os dados de W2 sozinhos.
+    for (let i = 0; i < 4; i++) {
+      const ult = m.porta().pedidos[m.porta().pedidos.length - 1];
+      if (ult.origemX === 32 && ult.janela) break;
+      m.responderUltimo();
+    }
+    const w2 = m.porta().pedidos.find((p) => p.origemX === 32 && p.janela);
+    expect(w2?.chunks).toEqual([]);
+  });
+
   it('mudar o alvo não joga fora dados de chunk nem chunk montado', () => {
     OTIM.dadosW2Antes = false; // a contagem de pedidos abaixo é a da ordem de antes
     const m = montar({ pos: [50, 50] });
