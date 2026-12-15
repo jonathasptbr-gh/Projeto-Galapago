@@ -194,6 +194,14 @@ export const OTIM = {
    * tudo no quadro da troca, como antes.
    */
   trocaFatiada: true,
+  /**
+   * L4.6: com a fila por chunk, o pedido seguinte aos dados de W1 é o dos dados
+   * de W2 sozinhos (sem chunks), e os chunks vêm depois pela urgência entre W1,
+   * a atual e W2. Medido na diagonal 8,76 / zoom 25 (celular emulado): os
+   * chunks fora da tela de W1 seguravam os dados de W2 e a troca seguinte saía
+   * adiada. Desligada: W1 inteira (dados e chunks) antes de W2.
+   */
+  dadosW2Antes: true,
 };
 
 export type ChaveOtim = keyof typeof OTIM;

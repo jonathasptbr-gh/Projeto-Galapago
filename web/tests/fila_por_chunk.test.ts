@@ -41,15 +41,17 @@ import type { LoteGrama } from '../src/sim/grama_lote';
 const SEMENTE = 42;
 const MARGEM_TESTE = 16;
 
-let antes = { fila: OTIM.filaPorChunk, fatiada: OTIM.trocaFatiada };
+let antes = { fila: OTIM.filaPorChunk, fatiada: OTIM.trocaFatiada, w2: OTIM.dadosW2Antes };
 beforeEach(() => {
-  antes = { fila: OTIM.filaPorChunk, fatiada: OTIM.trocaFatiada };
+  antes = { fila: OTIM.filaPorChunk, fatiada: OTIM.trocaFatiada, w2: OTIM.dadosW2Antes };
   OTIM.filaPorChunk = true;
   OTIM.trocaFatiada = true;
+  OTIM.dadosW2Antes = true;
 });
 afterEach(() => {
   OTIM.filaPorChunk = antes.fila;
   OTIM.trocaFatiada = antes.fatiada;
+  OTIM.dadosW2Antes = antes.w2;
 });
 
 const k = (cx: number, cz: number): string => `${cx},${cz}`;
@@ -369,6 +371,7 @@ describe('fila por chunk — regras puras', () => {
 
 describe('fila por chunk — Worker', () => {
   it('pede a próxima região assim que a resposta chega, antes da troca (W1 e depois W2)', () => {
+    OTIM.dadosW2Antes = false; // a ordem de antes: W1 inteira, depois W2
     const m = montar({ pos: [50, 40] });
     m.quadro(8, 0); // andando para leste: W1 = (16, 0), W2 = (32, 0)
     const p1 = m.porta().pedidos[0];
@@ -415,7 +418,26 @@ describe('fila por chunk — Worker', () => {
     expect(chavesDe(s.porta().pedidos[0])[0]).toBe(k(5, 0));
   });
 
+  it('dadosW2Antes: depois dos dados de W1, os dados de W2 sozinhos; os chunks pela urgência', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(8, 0); // leste: W1 = (16, 0), W2 = (32, 0)
+    const p1 = m.porta().pedidos[0];
+    expect([p1.origemX, p1.origemZ, p1.janela]).toEqual([16, 0, true]);
+    m.responderUltimo();
+    const p2 = m.porta().pedidos[1];
+    expect([p2.origemX, p2.origemZ, p2.janela, p2.estatico]).toEqual([32, 0, true, true]);
+    expect(p2.chunks).toEqual([]);
+    m.responderUltimo();
+    // Os chunks que faltam de W1 (a coluna cx = 5) vêm antes dos de W2 (cx = 6),
+    // que entram na tela depois andando para leste.
+    const p3 = m.porta().pedidos[2];
+    expect(p3.janela).toBe(false);
+    expect(chavesDe(p3).every((c) => c.startsWith('5,'))).toBe(true);
+    expect(m.coord.deslocamentos).toBe(0);
+  });
+
   it('mudar o alvo não joga fora dados de chunk nem chunk montado', () => {
+    OTIM.dadosW2Antes = false; // a contagem de pedidos abaixo é a da ordem de antes
     const m = montar({ pos: [50, 50] });
     m.quadro(8, 0); // leste
     // Lotes contíguos pela urgência: 3 + 1 + 1 (o (5,0) não é vizinho do (5,4)).
