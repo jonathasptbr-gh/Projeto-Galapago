@@ -115,7 +115,9 @@ documentação. Limites:
     recomendação e o que acontece sem resposta. É a única que pede resposta;
     várias acumulam e o operador responde numa linha ("1 sim, 2 não").
   - **ENTREGA**: algo publicado, sem pedir resposta; até ~5 linhas: o que
-    muda para o operador (1–3 itens perceptíveis), commit e link do jogo;
+    muda para o operador (1–3 itens perceptíveis), **a versão publicada**
+    (`0.S.P`, a do canto do jogo; [como se calcula](guias/web.md#versão-do-jogo)),
+    commit e link do jogo;
     **onde ver** só quando não é visível (comando escondido, parâmetro de
     endereço — botão nas configurações não conta); **risco** só se for real
     e específico.

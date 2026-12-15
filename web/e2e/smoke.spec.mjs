@@ -63,6 +63,8 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'));
       await expect(page.locator('#loading')).not.toHaveClass(/err/);
       await expect(page.locator('#loading')).toHaveClass(/off/);
+      // Versão 0.S.P no canto da HUD; o build do CI tem histórico, nunca `.dev`.
+      await expect(page.locator('#version')).toHaveText(/^v0\.\d+\.\d+$/);
       const boot = await page.evaluate(() => {
         const g = window.__GALAPAGO__;
         // Pausa só a autonomia enquanto o Worker prepara a janela. O laço,

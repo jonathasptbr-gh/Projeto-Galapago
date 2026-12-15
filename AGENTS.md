@@ -30,6 +30,8 @@
   item conta como pronto. Só volta a ser problema quando o operador relatar um
   erro ou o resultado de um teste. Nada fica "pendente de aceite".
 - **Relatório:** bem curto — o que foi feito, como testar, próximo passo.
+  Toda entrega cita a **versão publicada** (`0.S.P`, a que aparece no canto
+  do jogo), para o operador conferir se está jogando a atualização.
   Sem resumo de consumo ou desempenho (tokens, custos, ferramentas, duração,
   FPS ou benchmarks), salvo pedido explícito; isso não dispensa as verificações.
   Sempre incluir o link normal do jogo para testes:
