@@ -56,6 +56,7 @@ import {
   type ConteudoPreparavel,
   type CoordenadorStreaming,
   type DepsCoordenador,
+  type EtapaStreaming,
   type FasePrefetch,
   type JanelaEmPreparo,
   type PortaPreparo,
@@ -1028,21 +1029,30 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const { construir, cena } = this.deps;
     const d = j.dados;
     if (!d || j.conteudo) return false;
+    const t = this.agora();
+    let etapa: EtapaStreaming;
     if (!j.mundo) {
+      etapa = 'prep_mundo';
       j.mundo = construir.mundo(d.mapa, d.vegetacao);
     } else if (!j.superficie) {
+      etapa = 'prep_superficie';
       j.superficie = construir.superficie(d.mapa, d.vegetacao, d.estatico);
     } else if (!j.agua) {
+      etapa = 'prep_agua';
       j.agua = construir.agua(d.mapa, d.estatico);
     } else if (construir.extras && !j.extrasFeito) {
+      etapa = 'prep_extras';
       j.extras = construir.extras(d.mapa, d.vegetacao, d.estatico);
       j.extrasFeito = true;
     } else {
+      etapa = 'prep_preparar';
       this.entregarDados();
       const fonte = { mapa: d.mapa, vegetacao: d.vegetacao };
       for (const [cx, cz] of chunksDeOrigem(j.origem[0], j.origem[1])) cena.garantirChunk(cx, cz, fonte);
       j.conteudo = cena.preparar(d.mapa, j.mundo, { vegetacao: d.vegetacao, gramaChunks: [] });
     }
+    // Registro detalhado (`registro_desempenho`): as mesmas etapas do coordenador de antes.
+    this.deps.medir?.(etapa, this.agora() - t);
     return true;
   }
 
@@ -1138,6 +1148,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
         const orcamento = Math.max(0, PREFETCH_ORCAMENTO_MS - (t - t0));
         const jobs = cena.passoChunks(orcamento, ordem);
         const ms = this.agora() - t;
+        this.deps.medir?.('prep_passo', ms);
         if (janelas[0]) janelas[0].msCena += ms;
         if (ms > LIMIAR_TAREFA_MS) log.info('GALAPAGO_TAREFA', { onde: 'passo', ms: Number(ms.toFixed(1)), jobs });
       }
@@ -1201,7 +1212,10 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const comDados = cena.chunkTemDados(cx, cz);
     const t = this.agora();
     cena.montarChunkJa(cx, cz, fonte);
-    log.info('GALAPAGO_CHUNK_SINC', { chunk: [cx, cz], ms: Number((this.agora() - t).toFixed(1)), dados: comDados });
+    const ms = this.agora() - t;
+    // No registro detalhado o chunk do último recurso conta como montagem (prep_passo).
+    this.deps.medir?.('prep_passo', ms);
+    log.info('GALAPAGO_CHUNK_SINC', { chunk: [cx, cz], ms: Number(ms.toFixed(1)), dados: comDados });
   }
 
   /** A fila por chunk, um pouco por quadro (depois de `atualizarJanela`). */
@@ -1260,6 +1274,10 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const tCena = this.agora();
     cena.aplicar(conteudo);
     const msCena = this.agora() - tCena;
+    // Registro detalhado: como no coordenador de antes (troca_rebase inclui a troca dos ponteiros e a herança).
+    this.deps.medir?.('troca_rebase', msRebase);
+    this.deps.medir?.('troca_alvos', msAlvos);
+    this.deps.medir?.('troca_cena', msCena);
     this.janelas.delete(j.chave);
     this.protecaoSuja = true;
     this._janelaPendente = null;
@@ -1270,15 +1288,21 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const alvos = this.deps.contarAlvos();
     const fatiada = OTIM.trocaFatiada;
     let msCopas = 0;
+    // Registro detalhado: troca_copas no quadro em que copas e URL rodam (com a
+    // troca fatiada, nos quadros seguintes).
     const copas = (): void => {
       const t = this.agora();
       efeitos.definirCopas(vegetacao, j.extras);
-      msCopas += this.agora() - t;
+      const ms = this.agora() - t;
+      msCopas += ms;
+      this.deps.medir?.('troca_copas', ms);
     };
     const url = (): void => {
       const t = this.agora();
       efeitos.atualizarUrl();
-      msCopas += this.agora() - t;
+      const ms = this.agora() - t;
+      msCopas += ms;
+      this.deps.medir?.('troca_copas', ms);
     };
     const registro = (msTotal: number): void => {
       efeitos.registrarShift({
@@ -1426,6 +1450,15 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     efeitos.definirCopas(vegetacao);
     efeitos.atualizarUrl();
     const msCopas = this.agora() - tCopas;
+    const medir = this.deps.medir;
+    if (medir) {
+      medir('troca_rebase', msRebase);
+      medir('troca_alvos', msAlvos);
+      medir('troca_cena', msCena);
+      medir('troca_copas', msCopas);
+      medir('sinc_mundo', msVegetacao + msMundo);
+      medir('sinc_campos', msSuperficie + msAgua);
+    }
     const msTotal = this.agora() - inicioTroca;
     this._ultimoShiftMs = msTotal;
     this._deslocamentos++;

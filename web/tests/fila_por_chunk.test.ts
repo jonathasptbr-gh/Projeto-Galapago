@@ -261,6 +261,7 @@ function montar(opcoes: Opcoes) {
   const logs: Array<{ tag: string; dados: unknown }> = [];
   const shifts: Record<string, unknown>[] = [];
   const trocas: JanelaTrocada[] = [];
+  const medidas: string[] = [];
   const pos = { x: opcoes.pos[0] * PX_CELULA, y: opcoes.pos[1] * PX_CELULA };
   const anterior = { x: pos.x, y: pos.y };
   const gerente = new GerenciadorJanela(0, 0, SEMENTE);
@@ -291,6 +292,7 @@ function montar(opcoes: Opcoes) {
     corpoAnterior: () => anterior,
     edicoes: () => cena.edicoes,
     contarAlvos: () => 3,
+    medir: (etapa) => medidas.push(etapa),
     margem: MARGEM_TESTE,
     pegada: () => {
       if (estado.caixa) return estado.caixa;
@@ -345,7 +347,7 @@ function montar(opcoes: Opcoes) {
     return p;
   };
   const doTag = (tag: string) => logs.filter((l) => l.tag === tag);
-  return { coord, gerente, cena, relogio, ordem, logs, shifts, trocas, pos, estado, quadro, porta, responderUltimo, doTag };
+  return { coord, gerente, cena, relogio, ordem, logs, shifts, trocas, medidas, pos, estado, quadro, porta, responderUltimo, doTag };
 }
 
 /** Os chunks novos da janela (16, 0) vistos da (0, 0): a coluna cx = 5. */
@@ -669,6 +671,18 @@ describe('fila por chunk — troca', () => {
     m.quadro(0, 0);
     expect(m.ordem).toContain('log_janela');
     expect(m.coord.fatiasPendentes).toBe(0);
+  });
+
+  it('registro detalhado: as etapas do preparo e da troca vão a deps.medir (copas no quadro em que rodam)', () => {
+    const m = prepararLeste(6);
+    for (const e of ['prep_mundo', 'prep_superficie', 'prep_agua', 'prep_extras', 'prep_preparar', 'prep_passo']) expect(m.medidas).toContain(e);
+    m.medidas.length = 0;
+    m.quadro(6 * PX_CELULA, 0);
+    expect(m.medidas).toEqual(expect.arrayContaining(['troca_rebase', 'troca_alvos', 'troca_cena']));
+    expect(m.medidas).not.toContain('troca_copas');
+    m.medidas.length = 0;
+    m.quadro(0, 0);
+    expect(m.medidas).toContain('troca_copas');
   });
 
   it('troca fatiada desligada: tudo no quadro da troca, na ordem de antes', () => {
