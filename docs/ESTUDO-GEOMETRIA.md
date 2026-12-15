@@ -95,6 +95,39 @@ Meta somada (estimativa, a confirmar no aparelho): tela −30 a −50 %, sombra
 −50 a −70 %; levar a mata densa de ~700 mil para menos de 300 mil
 triângulos, a faixa que hoje já roda a 60 fps.
 
+## Medido no lote 9
+
+Quadro da mata (janela −768, 416; ALTA, 822 × 1678, SwiftShader), cada
+triângulo da flora desenhado com o próprio número
+([`id_triangulos.mjs`](../tools/captura/id_triangulos.mjs)): na tela, dos
+96 mil triângulos de flora enviados ganham pixel 14 mil (troncos 5 %, copas
+20 %); na sombra, troncos 11 % e copas 53 %. Juntando as instâncias de cada
+espécie, os troncos usam até 37 % dos seus triângulos na tela e até 44 % na
+sombra; as copas, 93–96 % na sombra (nas espécies com várias instâncias).
+
+- **Itens 2 e 3 (corte offline do tronco) não rendem.** A oficina
+  ([`corte.mjs`](../tools/flora/corte.mjs)) desenhou cada tronco com a copa
+  T3 de todas as direções da câmera e do sol: fica 98–100 % do tronco na tela
+  e 93–100 % na sombra (sem folga de vento e com só 8 giros, o piso otimista
+  da mata é 83 % e 87 %). Numa vista só ~30 % aparece, mas a copa T3 é
+  rendada: o que um lado esconde, outro mostra. A copa da sombra também não
+  tem o que cortar (95 % dos cartões das espécies ganham texel no mapa 4096)
+  e copa de poucos cartões muda a forma da sombra (já recusado no D-L3).
+- **Normal por face no tronco (item 3 do lote).** Com a normal tirada da
+  derivada no fragmento, o tronco indexaria por posição e cor: 57 % dos
+  vértices únicos (−43 % dos vértices do tronco na tela, ~8 % dos únicos do
+  passe). Mas a normal por vértice também desloca a leitura da sombra
+  (`normalBias` 0,04, por vértice), decide a neve na casca (`vNeveUp`) e leva
+  a curva da beira; tudo isso teria de ir para o fragmento, e não sai byte a
+  byte. Não feito.
+- **Onde está o desperdício: instâncias fora da vista.** Cada malha de flora
+  é um `InstancedMesh` por chunk e desenha todas as instâncias do chunk; as
+  que caem fora da câmera custam o vértice inteiro. Na tela, as instâncias
+  cuja esfera toca a vista somam 57 mil dos 96 mil triângulos de flora
+  (−41 %; troncos e copas −38 %, sub-bosque −71 %); com a câmera afastada
+  (zoom × 2), 92 de 123 mil (−25 %). É o recorte dos frutos (lote 6) aplicado
+  à flora: o mesmo quadro byte a byte. Candidato ao lote 10.
+
 ## Fontes
 
 - Android Developers, [Optimize geometry](https://developer.android.com/games/optimize/geometry)

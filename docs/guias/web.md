@@ -161,6 +161,12 @@ Imprime uma linha JSON (`ok`, `quadros`, `draws`, `triangulos`, `perdas`,
 quadros não desenhados, contexto WebGL perdido ou processo de GPU morto. É
 render **por software** (~2–5 s por quadro): serve para imagem, não para FPS.
 
+Para contar o que de fato ganha pixel, `node tools/captura/id_triangulos.mjs`
+(lote 9) desenha cada triângulo da flora com o próprio número, na tela e no
+mapa de sombra, e imprime por tipo de malha os triângulos enviados, os que
+ganham pixel e as instâncias na vista
+([medido](../ESTUDO-GEOMETRIA.md#medido-no-lote-9)).
+
 No proot do Android o JIT do SwiftShader executa páginas `memfd` privadas, onde
 `mprotect(PROT_EXEC)` falha com `EACCES` neste kernel, e o processo de GPU morre
 no segundo quadro. O [`jitfix.c`](../../tools/captura/jitfix.c) contorna isso
