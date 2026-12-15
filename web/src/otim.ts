@@ -99,6 +99,14 @@ export const OTIM = {
    * respeitar o `invariant` do pré-passe; ligada junto com ele não soma nada.
    */
   gramaAntesDoChao: false,
+  // --- Medição (não muda a imagem) ---
+  /**
+   * Registro detalhado de desempenho (`registro_desempenho.ts`): fases do
+   * quadro, envios à GPU, histograma, quadros lentos com causa, janelas de
+   * troca e série de 10 s no GRAVAR DADOS / COPIAR REGISTRO. Desligada: o
+   * registro volta ao de antes (quadros lentos > 50 ms, 12 últimos).
+   */
+  registroDetalhado: true,
 };
 
 export type ChaveOtim = keyof typeof OTIM;

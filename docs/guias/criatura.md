@@ -50,7 +50,8 @@ os próprios sistemas de mundo. **CLIMA: AUTO** fica nas opções como comando
 de forçar estado para examinar a cena, não por essa chave. O menu não tem
 botões de gerar cratera/aterro; mantém **APAGAR EDIÇÕES**. Partículas ficam
 sempre ligadas. Em **MEDIÇÃO**, **PAINEL DEBUG** abre o painel de números
-(o mesmo do `?debug=1`) e **ESPERAR GPU** inclui o desenho na medição; os
-dois persistem. O cartão do topo mostra o fps real e, embaixo, o `potencial`
+(o mesmo do `?debug=1`, com a linha `fases` das 4 mais caras) e **ESPERAR
+GPU** inclui o desenho na medição; os dois persistem. **GRAVAR DADOS** /
+**COPIAR REGISTRO** levam o registro detalhado de desempenho ([web](web.md)). O cartão do topo mostra o fps real e, embaixo, o `potencial`
 (quantos quadros caberiam sem o teto da tela, ver [web](web.md)). A HUD e os botões vivem em
 [`index.html`](../../web/index.html) / [`hud.ts`](../../web/src/hud.ts).

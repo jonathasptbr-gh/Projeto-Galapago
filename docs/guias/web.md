@@ -24,7 +24,7 @@ de jogo em [`dados/`](../../dados/) têm cópias em
 | [`estilo.ts`](../../web/src/estilo.ts), [`estilo_chao.ts`](../../web/src/estilo_chao.ts), [`criatura_estilo.ts`](../../web/src/criatura_estilo.ts), [`qualidade.ts`](../../web/src/qualidade.ts) | paleta e passe do visual, chão pintado, pelo do lobo, perfis ALTA/MÉDIA/BAIXA ([arte](arte.md)) |
 | `*_view.ts`, [`nuvens.ts`](../../web/src/nuvens.ts), [`grama_textura.ts`](../../web/src/grama_textura.ts) | desenho de cada sistema; o guia do sistema aponta o seu |
 | [`estilo_imagem.ts`](../../web/src/estilo_imagem.ts), [`sim/imagem.ts`](../../web/src/sim/imagem.ts) | opção **IMAGEM** das configurações ([abaixo](#opção-de-imagem)); a lógica pura (escolha, degraus da câmera do pixel, Automática) fica em `sim/` |
-| [`metrica_quadros.ts`](../../web/src/metrica_quadros.ts), [`metrica_streaming.ts`](../../web/src/metrica_streaming.ts) | medições do `?debug=1` |
+| [`metrica_quadros.ts`](../../web/src/metrica_quadros.ts), [`metrica_streaming.ts`](../../web/src/metrica_streaming.ts), [`registro_desempenho.ts`](../../web/src/registro_desempenho.ts), [`contador_gl.ts`](../../web/src/contador_gl.ts) | medições do `?debug=1` e do registro |
 | [`calibracao_view.ts`](../../web/src/calibracao_view.ts) | painel `?calib=1` de clima e calendário ([clima](clima.md#painel-de-calibração-calib1-item-5)) |
 | [`sombra_tela.ts`](../../web/src/sombra_tela.ts) | mapa de sombra só com o que pode sombrear a tela |
 
@@ -63,6 +63,30 @@ aponta o executável para o smoke e para a captura.
 `?debug=1` mostra FPS, tempos de quadro, draw calls e streaming; o relatório
 pode ser copiado pelas opções. [`metrica_quadros.ts`](../../web/src/metrica_quadros.ts)
 mede intervalo real, sem esconder travadas pelo `dt` fixo.
+
+**Registro detalhado** ([`registro_desempenho.ts`](../../web/src/registro_desempenho.ts),
+chave `OTIM.registroDetalhado`, ligada): o laço é medido em fases (`entrada`,
+`corpo`, `janela`, `preparo`, `lobo`, `camera`, `ceu`, `render`, `resto`…) e
+as etapas da troca e do preparo (`troca_*`, `prep_*`, `msg_worker`) à parte;
+[`contador_gl.ts`](../../web/src/contador_gl.ts) conta envios e bytes à GPU,
+buffers/texturas criados e programas ligados. O JSON do GRAVAR DADOS ganha
+`dispositivo`, `sessao`, `histograma` (sessão e 60 s), `fases` (média, p95,
+máx. de 10 s e da sessão), `gpu_passes` (só com a extensão de timer),
+`serie` (a cada 10 s, 30 min) e, em cada troca, `fases_preparo`/`fases_pos`.
+`quadros_lentos` passa a > 34 ms (40 últimos) com as fases do quadro anterior,
+`fora_ms` (intervalo fora do laço: GPU, compositor, coleta), heap, long task e
+`gc_grande` (canário de `FinalizationRegistry`: coletas grandes no intervalo).
+O heap é lido a cada 1 s, no quadro lento e na série (nunca por quadro). No
+celular ele **não serve para ver coleta**: sem isolamento cross-origin (o
+GitHub Pages não manda COOP/COEP) nem `--enable-precise-memory-info`, o
+Chrome dá faixas em cache por ~20 min. `dispositivo.heap` diz `quantizado`
+(`preciso` só isolado ou com o valor mudando ≥ 5 vezes), o `heap_mb` dos lentos
+sai `null` e o da `serie` é só ordem de grandeza; a coleta vem do `gc_grande`.
+`longtask_ms` soma só a parte da long task dentro do intervalo, guardada na
+vaga do quadro lento ao chegar (não some com o anel). Com a chave desligada
+no boot, o contador de GL não é instalado; desligada depois, o cronômetro de
+GPU próprio do registro sai do `Pipeline` (o do `?perf=1` fica).
+Tudo em anéis pré-alocados; o painel ganha a linha `fases` (4 mais caras).
 
 ### Testes lentos
 

@@ -222,7 +222,18 @@ export interface DepsCoordenador<C extends ConteudoPreparavel> {
   edicoes?(): EdicaoRelevo[];
   /** Perfil de flora (F1 oficial): vai no pedido para o Worker gerar a mesma vegetação do síncrono. */
   perfilFlora?(): 'f1' | undefined;
+  /**
+   * Registro detalhado (2026-12-15): ms de cada etapa da troca e do preparo,
+   * no quadro em que acontece (`registro_desempenho`). Sem o método, nada.
+   */
+  medir?(etapa: EtapaStreaming, ms: number): void;
 }
+
+/** Etapas da troca e do preparo que o coordenador mede (`deps.medir`). */
+export type EtapaStreaming =
+  | 'troca_rebase' | 'troca_alvos' | 'troca_cena' | 'troca_copas'
+  | 'sinc_mundo' | 'sinc_campos'
+  | 'prep_mundo' | 'prep_superficie' | 'prep_agua' | 'prep_extras' | 'prep_preparar' | 'prep_passo';
 
 export interface PrefetchJanela<C> {
   origem: [number, number];
@@ -392,6 +403,16 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
 
   private agora(): number {
     return this.deps.agora();
+  }
+
+  /** As quatro etapas da troca no registro detalhado (`deps.medir`). */
+  private medirTroca(rebase: number, alvos: number, cena: number, copas: number): void {
+    const medir = this.deps.medir;
+    if (!medir) return;
+    medir('troca_rebase', rebase);
+    medir('troca_alvos', alvos);
+    medir('troca_cena', cena);
+    medir('troca_copas', copas);
   }
 
   /** Liga o Worker do preparo. Falha de Worker não quebra o jogo: cai no sync. */
@@ -681,14 +702,19 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
       prefetch.vegetacao = dados.vegetacao;
       for (;;) {
         const t = this.agora();
+        let etapa: EtapaStreaming;
         if (!prefetch.mundo) {
+          etapa = 'prep_mundo';
           prefetch.mundo = construir.mundo(dados.mapa, dados.vegetacao);
         } else if (!prefetch.superficie) {
+          etapa = 'prep_superficie';
           prefetch.superficie = construir.superficie(dados.mapa, dados.vegetacao, dados.estatico);
         } else if (!prefetch.agua) {
+          etapa = 'prep_agua';
           prefetch.agua = construir.agua(dados.mapa, dados.estatico);
         } else if (construir.extras && !('extras' in prefetch)) {
           // M-L8: fogo e copas da janela nova saem do quadro da troca.
+          etapa = 'prep_extras';
           prefetch.extras = construir.extras(dados.mapa, dados.vegetacao, dados.estatico);
         } else {
           prefetch.conteudo = cena.preparar(dados.mapa, prefetch.mundo, {
@@ -703,9 +729,12 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
             ...(dados.floras ? { floras: dados.floras } : {}),
           });
           prefetch.fase = 'cena';
+          this.deps.medir?.('prep_preparar', this.agora() - t);
           break;
         }
-        prefetch.msDados += this.agora() - t;
+        const msEtapa = this.agora() - t;
+        prefetch.msDados += msEtapa;
+        this.deps.medir?.(etapa, msEtapa);
         if (this.agora() - t0 >= PREFETCH_ORCAMENTO_MS) break;
       }
       gastoDados = this.agora() - t0;
@@ -717,6 +746,7 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
       const tPasso = this.agora();
       const terminou = prefetch.conteudo.passo(PREFETCH_ORCAMENTO_MS);
       const msPasso = this.agora() - tPasso;
+      this.deps.medir?.('prep_passo', msPasso);
       if (msPasso > LIMIAR_TAREFA_MS) {
         log.info('GALAPAGO_TAREFA', {
           onde: 'passo',
@@ -822,6 +852,7 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
       efeitos.definirCopas(vegetacao, prefetch.extras);
       efeitos.atualizarUrl();
       const msCopas = this.agora() - tCopas;
+      this.medirTroca(msRebase, msAlvos, msCena, msCopas);
 
       const msTotal = this.agora() - inicioTroca;
       this._ultimoShiftMs = msTotal;
@@ -934,6 +965,9 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
     efeitos.definirCopas(vegetacao);
     efeitos.atualizarUrl();
     const msCopas = this.agora() - tCopas;
+    this.medirTroca(msRebase, msAlvos, msCena, msCopas);
+    this.deps.medir?.('sinc_mundo', msVegetacao + msMundo);
+    this.deps.medir?.('sinc_campos', msSuperficie + msAgua);
 
     const msTotal = this.agora() - inicioTroca;
     this._ultimoShiftMs = msTotal;

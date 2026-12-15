@@ -97,6 +97,20 @@ import {
 import { MetricaQuadros } from './metrica_quadros';
 import { MedidorTrabalho } from './medidor_trabalho';
 import { MedidorStreaming } from './metrica_streaming';
+import {
+  arred,
+  E,
+  F,
+  FAIXAS_HIST,
+  jsonCompacto,
+  LIMIAR_LENTO_MS,
+  RegistroDesempenho,
+  resumoHistograma,
+  type AmostraSerie,
+  type ContadoresQuadro,
+} from './registro_desempenho';
+import { ContadorGl } from './contador_gl';
+import { CronometroGpu } from './cronometro_gpu';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import {
   SELO_RELEVO,
@@ -348,9 +362,162 @@ const medidorStreaming = new MedidorStreaming();
 /** O quadro da volta do segundo plano não vira "quadro lento" (era o de 29 s). */
 let ignorarQuadroLento = false;
 
+/**
+ * REGISTRO DETALHADO (2026-12-15, `OTIM.registroDetalhado`): fases do quadro,
+ * envios à GPU, histograma, quadros lentos com causa, janelas de troca e
+ * série de 10 s (`registro_desempenho.ts`). Sempre ligado e sem alocar por
+ * quadro; só entra no JSON do GRAVAR DADOS / COPIAR REGISTRO e numa linha do
+ * painel.
+ */
+const desempenho = new RegistroDesempenho(() => performance.now());
+desempenho.ignorarProximo();
+/**
+ * Envios à GPU, buffers/texturas criados e programas ligados (invólucros no
+ * contexto). Só instalado com a chave ligada no boot: desligada desde o
+ * início, nenhum invólucro fica no caminho do GL. Desligada depois, o
+ * invólucro fica, mas só testa `ativo` e chama o original.
+ */
+const contadorGl: ContadorGl | null = OTIM.registroDetalhado ? ContadorGl.instalar(pipeline.renderer.getContext()) : null;
+/** O que o quadro passa ao fechar (reaproveitado: nada de objeto por quadro). */
+const contadoresQuadro: ContadoresQuadro = { envios: 0, bytes: 0, programas: 0, buffers: 0, texturas: 0, geo: 0, tex: 0 };
+const amostraSerie: AmostraSerie = {
+  fps: 0, p95: 0, heapMb: 0, geometrias: 0, texturas: 0, programas: 0, chunks: 0, triangulos: 0, chamadas: 0,
+};
+/** Long tasks (> 50 ms) que o navegador viu, quando a API existe (Chrome). */
+let longtaskSuportada = false;
+if (OTIM.registroDetalhado) {
+  try {
+    if (typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes?.includes('longtask')) {
+      new PerformanceObserver((lista) => {
+        for (const e of lista.getEntries()) desempenho.longtask(e.startTime, e.duration);
+      }).observe({ type: 'longtask' });
+      longtaskSuportada = true;
+    }
+  } catch {
+    longtaskSuportada = false;
+  }
+}
+
+/**
+ * Canário de coleta: um objeto vazio registrado num `FinalizationRegistry`;
+ * quando uma coleta GRANDE o recolhe, conta e registra outro (um objeto por
+ * coleta, nada por quadro). No celular o `performance.memory` é quantizado e
+ * quase parado, então é este o sinal de coleta nos quadros lentos.
+ */
+if (OTIM.registroDetalhado && typeof FinalizationRegistry !== 'undefined') {
+  const canario = new FinalizationRegistry<number>(() => {
+    desempenho.coletaGc();
+    canario.register({}, 0);
+  });
+  canario.register({}, 0);
+  desempenho.gcSuportado = true;
+}
+/** Isolada (COOP/COEP), o Chrome dá o heap preciso; o GitHub Pages não isola. */
+desempenho.heapIsolado = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated === true;
+
+type MemoriaJs = { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } };
+/**
+ * Heap JS em MB (`performance.memory`, só no Chrome; NaN sem). Cada acesso
+ * cria um `MemoryInfo`: lido a cada 1 s, no quadro lento e na série, nunca
+ * por quadro. Sem isolamento cross-origin nem `--enable-precise-memory-info`
+ * (o celular) o valor vem em faixas e fica em cache por ~20 min: não mostra
+ * coleta; o `dispositivo.heap` diz `quantizado` e os quadros lentos o omitem.
+ */
+function heapMb(): number {
+  const m = (performance as unknown as MemoriaJs).memory;
+  return m ? m.usedJSHeapSize / 1048576 : Number.NaN;
+}
+
+/**
+ * Tempo de GPU por passe no registro: o cronômetro do `?perf=1`, ou um próprio
+ * quando a extensão existe (no Chrome do Android ela costuma faltar).
+ */
+/**
+ * O cronômetro que o próprio registro criou (sem `?perf=1`): sai do `Pipeline`
+ * quando a chave é desligada em tempo de execução (nenhuma consulta
+ * `TIME_ELAPSED` nem `coletar()` por quadro) e volta quando ela é religada.
+ * O do `?perf=1` é do medidor e fica sempre.
+ */
+let cronometroDoRegistro: CronometroGpu | null = null;
+function ligarGpuNoRegistro(): boolean {
+  if (!OTIM.registroDetalhado) return false;
+  const gl = pipeline.renderer.getContext();
+  if (!pipeline.cronometro && typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext) {
+    cronometroDoRegistro = CronometroGpu.criar(gl);
+    pipeline.cronometro = cronometroDoRegistro;
+  }
+  const c = pipeline.cronometro;
+  if (!c) return false;
+  c.aoQuadro = (sombra, cena, meio, final) => {
+    if (OTIM.registroDetalhado) desempenho.quadroGpu(performance.now(), sombra, cena, meio, final);
+  };
+  return true;
+}
+ligarGpuNoRegistro();
+/** A chave mudou entre quadros: tira ou devolve o cronômetro do registro. */
+function acompanharCronometroDoRegistro(ligado: boolean): void {
+  const c = cronometroDoRegistro;
+  if (!c) return;
+  if (!ligado && pipeline.cronometro === c) pipeline.cronometro = null;
+  else if (ligado && pipeline.cronometro === null) {
+    // Os trechos pendentes de antes da pausa ainda chegam; a média recomeça.
+    c.zerar();
+    pipeline.cronometro = c;
+  }
+}
+
+/** O aparelho (fixo, lido uma vez) para o registro. */
+let dispositivoFixo: Record<string, unknown> | null = null;
+function dispositivo(): Record<string, unknown> {
+  const gl = pipeline.renderer.getContext();
+  if (!dispositivoFixo) {
+    const info = gl.getExtension('WEBGL_debug_renderer_info') as { UNMASKED_RENDERER_WEBGL: number; UNMASKED_VENDOR_WEBGL: number } | null;
+    const nav = navigator as Navigator & { deviceMemory?: number };
+    const ua = navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').replace(/ ?\(KHTML, like Gecko\)/, '');
+    dispositivoFixo = {
+      gpu: String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? ''),
+      gpu_fabricante: String(gl.getParameter(info ? info.UNMASKED_VENDOR_WEBGL : gl.VENDOR) ?? ''),
+      webgl2: typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext,
+      nucleos: navigator.hardwareConcurrency ?? null,
+      memoria_gb: nav.deviceMemory ?? null,
+      max_textura: gl.getParameter(gl.MAX_TEXTURE_SIZE) as number,
+      timer_gpu: (pipeline.cronometro ?? cronometroDoRegistro) !== null,
+      longtask: longtaskSuportada,
+      coleta_gc: desempenho.gcSuportado,
+      user_agent: ua.slice(0, 140),
+    };
+  }
+  const t = performance.now();
+  const iv = desempenho.intervalos(t);
+  const tam = pipeline.getSize();
+  const limite = (performance as unknown as MemoriaJs).memory?.jsHeapSizeLimit;
+  return {
+    ...dispositivoFixo,
+    // `quantizado`: o Chrome sem isolamento nem `--enable-precise-memory-info`
+    // (o celular) dá o heap em faixas, em cache por ~20 min; os quadros lentos
+    // o omitem e o `heap_mb` da série só serve de ordem de grandeza.
+    heap: Number.isFinite(heapMb()) ? (desempenho.heapPreciso ? 'preciso' : 'quantizado') : null,
+    heap_mudancas: desempenho.mudancasHeap,
+    cross_origin_isolado: desempenho.heapIsolado,
+    dpr_tela: window.devicePixelRatio,
+    dpr_render: pipeline.dpr,
+    tela_css: [Math.round(tam.cssW), Math.round(tam.cssH)],
+    buffer_desenho: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+    alvo_cena: [tam.w, tam.h],
+    ...(limite ? { heap_limite_mb: Math.round(limite / 1048576) } : {}),
+    // Intervalo de quadro mediano dos últimos 10 s (~16,7 a 60 Hz, ~8,3 a 120 Hz) e o p5.
+    vsync_ms: arred(iv.mediana, 2),
+    intervalo_p5_ms: arred(iv.p5, 2),
+  };
+}
+
 function registrarShift(dados: Record<string, unknown>): void {
   const registro: Record<string, unknown> = { t: Math.round(performance.now()), ...dados };
-  if (dados.adiado !== true) medidorStreaming.troca(registro);
+  if (dados.adiado !== true) {
+    medidorStreaming.troca(registro);
+    // As fases dos quadros de preparo e dos 30 pós-troca entram neste registro.
+    if (OTIM.registroDetalhado) desempenho.troca(registro, performance.now());
+  }
   shiftLog.push(registro);
   if (shiftLog.length > MAX_LOG) shiftLog.shift();
 }
@@ -439,6 +606,12 @@ function linhaTrabalho(): string {
   return `trabalho ${media.toFixed(1)} ms (max ${(medidorTrabalho.maximoMs ?? 0).toFixed(1)})  potencial ${Math.round(potencial)} fps [${fonte}]`;
 }
 
+/** As 4 fases mais caras do quadro nos últimos 10 s (média, ms). */
+function linhaFases(): string {
+  const caras = desempenho.maisCaras(performance.now(), 4);
+  return `fases ${caras.map(([nome, ms]) => `${nome} ${ms.toFixed(1)}`).join('  ')}`;
+}
+
 function atualizarPainelDebug(): void {
   if (!painelDebug) return;
   const info = pipeline.renderer.info;
@@ -450,6 +623,7 @@ function atualizarPainelDebug(): void {
     `fps ${lastFps.toFixed(1)}  tri ${tri}  calls ${calls}`,
     `quadro p95 ${quadro.p95.toFixed(1)}  p99 ${quadro.p99.toFixed(1)}  max ${quadro.maximo.toFixed(1)} ms`,
     linhaTrabalho(),
+    ...(OTIM.registroDetalhado ? [linhaFases()] : []),
     `geo ${info.memory.geometries}  tex ${info.memory.textures}  prog ${info.programs?.length ?? 0}`,
     linhaPainelStreaming(coordenador),
     `janela ${origemMundo.x},${origemMundo.y}  chunks ${cenaJanela?.chunksGuardados ?? 0}  traco perdidos ${pontosPerdidos}`,
@@ -827,8 +1001,9 @@ function snapshot(): string {
         elevacao_sol: Number(t.elevacaoSol.toFixed(1)),
       }
     : null;
-  return JSON.stringify(
-    {
+  const detalhado = OTIM.registroDetalhado;
+  const agora = performance.now();
+  const relatorio = {
       app: 'galapago-port',
       versao: 'web-0.1.0',
       build: BUILD,
@@ -855,8 +1030,29 @@ function snapshot(): string {
         traco_perdidos: pontosPerdidos,
         heranca: ultimaHeranca,
       },
+      // Registro detalhado: cada troca ganha `fases_preparo` e `fases_pos`.
       shifts: shiftLog,
-      quadros_lentos: quadrosLentos,
+      // Detalhado: > 34 ms, os 40 últimos, com as fases do quadro anterior e
+      // `fora_ms` (o intervalo fora do laço: GPU, compositor, coleta).
+      quadros_lentos: detalhado ? desempenho.lentos(longtaskSuportada) : quadrosLentos,
+      ...(detalhado
+        ? {
+            dispositivo: dispositivo(),
+            sessao: desempenho.resumoSessao(agora),
+            histograma: {
+              faixas_ms: [...FAIXAS_HIST, '>100'],
+              colunas: ['quadros', '%'],
+              sessao: resumoHistograma(desempenho.histograma.sessao),
+              ultimos_60s: resumoHistograma(desempenho.histograma.ultimos60s(agora)),
+            },
+            fases: desempenho.resumoFases(agora),
+            gpu_passes: desempenho.resumoGpu(agora),
+            gpu_envios_total: contadorGl
+              ? { chamadas: contadorGl.totalEnvios, mb: arred(contadorGl.totalBytes / 1048576, 1), programas: contadorGl.totalProgramas }
+              : null,
+            serie: desempenho.resumoSerie(),
+          }
+        : {}),
       janela: mapaJanela
         ? {
             origem: mapaJanela.origem,
@@ -885,10 +1081,9 @@ function snapshot(): string {
             temperatura: Number(climaAgora.temperatura.toFixed(1)),
           }
         : null,
-    },
-    null,
-    2
-  );
+  };
+  // Detalhado: listas e objetos simples numa linha só (cabe em ~150 KB).
+  return detalhado ? jsonCompacto(relatorio) : JSON.stringify(relatorio, null, 2);
 }
 
 function gravarDados(): void {
@@ -1319,6 +1514,8 @@ function criarCoordenador(
         const t = performance.now();
         const resposta = ev.data;
         ouvinte.resposta({ ...resposta, clone: performance.now() - t });
+        // Registro: a mensagem roda entre quadros (fica no intervalo do próximo).
+        if (OTIM.registroDetalhado) desempenho.mensagemWorker(performance.now() - t);
       };
       worker.onerror = (ev) => ouvinte.erro(ev.message ?? 'worker falhou');
       // Resumo do asset da flora (nomes + triângulos), UMA vez, antes do
@@ -1367,6 +1564,8 @@ function criarCoordenador(
     contarAlvos: () => alvos.length,
     edicoes: () => edicoesRelevo,
     perfilFlora: () => perfilFloraAtual(),
+    // Registro detalhado: as etapas da troca e do preparo no quadro corrente.
+    medir: (etapa, ms) => desempenho.etapa(E[etapa], ms),
     efeitos: {
       rebasear: (dx, dz) => rebasearJanela(dx, dz),
       trocarJanela: (j) => {
@@ -1374,10 +1573,12 @@ function criarCoordenador(
         // pegadas, umidade, água, escavações), no instante da troca.
         sincronizarCampo(j.mapa);
         if (mundo && superficie && agua && mundo !== j.mundo) {
+          const tHeranca = performance.now();
           const herdado = herdarSobreposicao(
             { origem: origemMundo, mundo, superficie, agua },
             { origem: j.origem, mundo: j.mundo, superficie: j.superficie, agua: j.agua }
           );
+          desempenho.etapa(E.troca_heranca, performance.now() - tHeranca);
           ultimaHeranca = herdado;
         }
         origemMundo = j.origem;
@@ -1734,7 +1935,10 @@ function syncViews(dt: number): void {
   // quanto o corpo avança e fica parada no chão. Na neve, na rampa, na
   // inércia e no sprint o corpo anda em outra velocidade; ela sai do próprio
   // deslocamento do quadro, então vale para qualquer causa.
-  const velPx = dt > 0 ? Math.hypot(corpo.pos.x - posAnterior.x, corpo.pos.y - posAnterior.y) / dt : 0;
+  const passoPx = Math.hypot(corpo.pos.x - posAnterior.x, corpo.pos.y - posAnterior.y);
+  const velPx = dt > 0 ? passoPx / dt : 0;
+  // Distância andada na sessão (registro; o rebase move `posAnterior` junto).
+  if (passoPx < 5 * PX) desempenho.distanciaU += passoPx / PX;
   posAnterior.x = corpo.pos.x;
   posAnterior.y = corpo.pos.y;
   // Suaviza a medida: com passo fixo de 1/60 s há quadro sem passo, e sem o
@@ -1745,6 +1949,7 @@ function syncViews(dt: number): void {
   // As patas logo depois do mixer: o pouso e a trava (os ossos já presos
   // para o render e para quem ler os pés depois neste quadro).
   pousosLobo = patasQueTocaram(dt);
+  desempenho.marca(F.lobo);
 
   // Eixo da câmera: no animal, mas ADIANTADO ao longo do caminho conforme o
   // trecho que falta. Caminhos longos mostram o destino; a mola abaixo evita
@@ -1807,12 +2012,27 @@ function loop(now: number): void {
   requestAnimationFrame(loop);
   const inicioTrabalho = performance.now();
   const intervalo = now - last;
+  // Registro detalhado: abre as fases do quadro (a chave é lida a cada quadro).
+  const detalhado = OTIM.registroDetalhado;
+  desempenho.ativo = detalhado;
+  if (contadorGl) {
+    contadorGl.ativo = detalhado;
+    contadorGl.zerarQuadro();
+  }
+  acompanharCronometroDoRegistro(detalhado);
+  const intervaloValido = detalhado && desempenho.iniciarQuadro(inicioTrabalho, intervalo);
   // A métrica recebe o intervalo BRUTO, antes do grampo do `dt` abaixo.
   const janelaFpsFechou = metrica.registrar(intervalo);
-  if (intervalo > 50 && !ignorarQuadroLento) registrarQuadroLento(intervalo);
-  ignorarQuadroLento = false;
   const fasePreparo = coordenador?.prefetch?.fase;
-  medidorStreaming.quadro(intervalo, fasePreparo !== undefined && fasePreparo !== 'pronto');
+  if (detalhado) {
+    // > 34 ms, com as fases do quadro anterior (o trabalho antes do intervalo).
+    if (intervalo > LIMIAR_LENTO_MS && intervaloValido && !ignorarQuadroLento) {
+      desempenho.quadroLento(inicioTrabalho, intervalo, fasePreparo ?? null, coordenador?.pendente ?? null, !!gestos?.desenhando(), heapMb());
+    } else if (desempenho.heapDevido(inicioTrabalho)) desempenho.leituraHeap(inicioTrabalho, heapMb());
+  } else if (intervalo > 50 && !ignorarQuadroLento) registrarQuadroLento(intervalo);
+  ignorarQuadroLento = false;
+  const preparando = fasePreparo !== undefined && fasePreparo !== 'pronto';
+  medidorStreaming.quadro(intervalo, preparando);
   const dt = Math.min(0.1, Math.max(0.0001, intervalo / 1000));
   last = now;
   time += dt;
@@ -1824,22 +2044,28 @@ function loop(now: number): void {
   if (gestos) processar(gestos.tick(now));
   const escala = gestos?.planejando() ? 0.35 : 1;
   const dtSim = dt * escala;
+  desempenho.marca(F.entrada);
   acc += dtSim;
   while (acc >= FIXED) {
     corpo.passo(FIXED, mundo, alvos);
     acc -= FIXED;
   }
+  desempenho.marca(F.corpo);
   // O streaming vem DEPOIS do passo (o corpo já se moveu) e ANTES dos efeitos
   // desta fatia: depósitos, marcas e tiros nascem na janela nova.
   atualizarJanela();
+  desempenho.marca(F.janela);
   // A janela antiga é solta aos poucos, em ETAPAS de até 2 ms por quadro (antes
   // era no mínimo uma janela inteira por quadro, e isso era o engasgo seguinte
   // ao shift), e a próxima começa a ser montada escondida assim que o corpo se
   // aproxima de uma borda.
   cenaJanela?.processarDescarte(2);
+  desempenho.marca(F.descarte);
   // M-L9: os chunks refeitos por crateras montam aos poucos (a nuvem cobre).
   cenaJanela?.processarRefeitos(4);
+  desempenho.marca(F.refeitos);
   atualizarPrefetch();
+  desempenho.marca(F.preparo);
   // Pulo → vento (habilidade de TESTE do P27): a rajada nasce na decolagem.
   const eventosCorpo = corpo.drenarEventos();
   pulsoAgua = eventosCorpo.includes('pulo:on') || eventosCorpo.includes('pulo:off') || eventosCorpo.includes('pulo:auto');
@@ -1875,10 +2101,14 @@ function loop(now: number): void {
   // N3b: o nenúfar (cartão da beira) boia na água subida.
   const uCheiaBeira = world?.grama?.uniforms.uBeiraCheia;
   if (uCheiaBeira) uCheiaBeira.value = agua ? agua.sobeCheia : 0;
+  desempenho.marca(F.agua);
   atualizarFogo(dt);
+  desempenho.marca(F.fogo);
 
   livePath();
+  desempenho.marca(F.caminho);
   syncViews(dt);
+  desempenho.marca(F.camera);
   // L1.13c: o estado do relógio depois do avanço, uma vez (as partículas o reusam).
   let etQuadro: ReturnType<Tempo['estado']> | null = null;
   if (tempo && clima && ceu) {
@@ -1910,6 +2140,7 @@ function loop(now: number): void {
     );
     // Item 2: frutos das árvores pelo calendário (`sim/frutos`).
     atualizarFrutos(fracaoDoAno(et));
+    desempenho.marca(F.ceu);
     if (superficie) {
       // A superfície anda em SEGUNDOS DE JOGO (o `fator` e o acelerador já
       // entram aqui, como no relógio), num passo AGREGADO só, a cada 1/30 s
@@ -1937,6 +2168,7 @@ function loop(now: number): void {
       }
       world.chao?.atualizar(superficie, climaAgora, et.estacao);
     }
+    desempenho.marca(F.superficie);
     // Grama volumétrica: a estação troca a paleta das cerdas e liga a flor na
     // primavera; a neve e a umidade chegam pelo splat que o chão já subiu.
     world.grama?.atualizar(et.estacao, climaAgora);
@@ -1977,6 +2209,7 @@ function loop(now: number): void {
     world.wind.force.value = u.forca + rajada;
     world.wind.time.value = u.tempo;
   }
+  desempenho.marca(F.vento);
   // V1/B16: a passada do animal abre a vegetação alta e ela volta (sem trilho).
   if (world?.grama) {
     const c = paraCena(corpo.pos);
@@ -1986,6 +2219,7 @@ function loop(now: number): void {
     (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
   }
   atualizarPegadas(dt);
+  desempenho.marca(F.pegadas);
   if (particulas && tempo && climaAgora && ceu && world) {
     particulas.atualizar(
       dt,
@@ -1996,6 +2230,7 @@ function loop(now: number): void {
       ceu.luzCena
     );
   }
+  desempenho.marca(F.particulas);
   // Nuvens: a máscara anda com o vento e fica mais densa com o céu fechado.
   if (world.nuvens) {
     const nuvensAgora = climaAgora?.nuvens ?? 0;
@@ -2023,10 +2258,13 @@ function loop(now: number): void {
     const nevoa = cena instanceof THREE.Scene ? cena.fog : null;
     if (nevoa instanceof THREE.Fog) world.waterUniforms.uNeblinaCor.value.copy(nevoa.color);
   }
+  desempenho.marca(F.luz_agua);
   atualizarEstiloDoQuadro();
   sincronizarCongelados(scene);
   perf?.antes(scene);
+  desempenho.marca(F.estilo);
   pipeline.render(scene, rig.camera);
+  desempenho.marca(F.render);
   perf?.depois();
   // `&gpu=1` (ou ESPERAR GPU), só com o painel: ler 1 pixel bloqueia até o desenho acabar.
   if (painelDebug && sincronizarGpu) {
@@ -2072,6 +2310,35 @@ function loop(now: number): void {
     });
     */
   }
+  if (detalhado) fecharQuadroDetalhado(preparando);
+}
+
+/** Fecha as fases do quadro com os contadores de GPU/memória e grava a série a cada 10 s. */
+function fecharQuadroDetalhado(preparando: boolean): void {
+  const mem = pipeline.renderer.info.memory;
+  const c = contadoresQuadro;
+  c.envios = contadorGl?.envios ?? 0;
+  c.bytes = contadorGl?.bytes ?? 0;
+  c.programas = contadorGl?.programas ?? 0;
+  c.buffers = contadorGl?.buffers ?? 0;
+  c.texturas = contadorGl?.texturas ?? 0;
+  c.geo = mem.geometries;
+  c.tex = mem.textures;
+  desempenho.fecharQuadro(c, preparando);
+  const t = performance.now();
+  if (!desempenho.serieDevida(t)) return;
+  const { calls, triangles } = pipeline.getStats();
+  const a = amostraSerie;
+  a.fps = lastFps;
+  a.p95 = metrica.percentil(95);
+  a.heapMb = heapMb();
+  a.geometrias = mem.geometries;
+  a.texturas = mem.textures;
+  a.programas = pipeline.renderer.info.programs?.length ?? 0;
+  a.chunks = cenaJanela?.chunksGuardados ?? 0;
+  a.triangulos = triangles;
+  a.chamadas = calls;
+  desempenho.amostrarSerie(t, a);
 }
 
 function onBarDown(e: PointerEvent): void {
@@ -2201,6 +2468,8 @@ function ligarEntradas(): void {
     else cancelarToquesAtivos();
     metrica.ignorarProximo();
     medidorStreaming.ignorarProximo();
+    desempenho.ignorarProximo();
+    desempenho.visibilidade(document.visibilityState === 'visible', performance.now());
     ignorarQuadroLento = true;
   });
 }
@@ -2262,6 +2531,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     sombraSoDaTela: definirSombraSoDaTela,
     // Chaves das otimizações do quadro (antigo × novo no mesmo build, `otim.ts`).
     otim: OTIM,
+    // O JSON do GRAVAR DADOS / COPIAR REGISTRO (captura e smoke).
+    registro: () => snapshot(),
     // L1.2: objetos com a matriz de mundo diferente de pai × local (0 = em dia).
     conferirMatrizes: () => conferirMatrizes(scene),
     corpo,
