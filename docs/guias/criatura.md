@@ -27,7 +27,10 @@ redesenhado com o operador ([conceito](../conceito/nucleo.md)).
   da rota. Dois toques: pulo; o pouso, manual ou automático, segue a regra
   do relevo (até `puloSobe` acima da decolagem, nunca na falésia) e, fora
   dela, recua pela linha do salto até o pouso válido. Segurar com rota: sprint com gasto de energia;
-  segurar parado em terreno escavável: escavar. Pinça controla zoom; barra
+  segurar parado em terreno escavável: escavar. Pinça controla zoom (altura
+  ortográfica de 6 a 18,75, partida na máxima; o pitch segue a reta de
+  `pitchDaAltura`, ≈ −50,8° longe e ≈ −32,1° perto — faixa do operador em
+  2026-12-15, antes 8 a 25 com partida em 18,75); barra
   lateral gira a câmera. `pointercancel`/aba oculta cancelam o gesto inacabado,
   sem transformá-lo em tiro.
 - **Teclado (computador, 2026-12-15):** W A S D andam direto, sem rota nem

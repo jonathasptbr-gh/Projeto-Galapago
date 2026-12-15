@@ -2,15 +2,24 @@ import * as THREE from 'three';
 
 const DEG = Math.PI / 180;
 
-/** Faixa da pinça: altura ortográfica da vista íntima (8) à mais afastada (25). */
-export const ALTURA_CAMERA_MIN = 8;
-export const ALTURA_CAMERA_MAX = 25;
 /**
- * Altura de partida: 75% da distância máxima (decisão do operador,
- * 2026-12-04 — o mapa parecia vazio e distante na altura 25). A pinça ainda
- * alcança os dois extremos; o pitch segue a mesma regra da pinça (≈ −51°).
+ * Faixa da pinça: altura ortográfica da vista íntima (6) à mais afastada
+ * (18,75). Operador, 2026-12-15: a altura de partida antiga (75% de 25) é a
+ * distância máxima ideal, e a pinça aproxima mais que os 8 de antes.
  */
-export const ALTURA_CAMERA_PADRAO = 0.75 * ALTURA_CAMERA_MAX;
+export const ALTURA_CAMERA_MIN = 6;
+export const ALTURA_CAMERA_MAX = 18.75;
+/** Altura de partida: a máxima (era 0,75 × 25 = 18,75 desde 2026-12-04). */
+export const ALTURA_CAMERA_PADRAO = ALTURA_CAMERA_MAX;
+
+/**
+ * Pitch pelo zoom: a mesma reta desde 2026-12-04 (altura 25 → −60°, 8 → −35°),
+ * só que estendida — 18,75 → ≈ −50,8° (o de partida de antes) e 6 → ≈ −32,1°,
+ * mais deitada na vista íntima.
+ */
+export function pitchDaAltura(altura: number): number {
+  return (-60 + (25 * (25 - altura)) / 17) * DEG;
+}
 
 export class CameraRig {
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 200);
@@ -22,7 +31,7 @@ export class CameraRig {
    * tapar a criatura (T4, D4). ≤ 0; o `main` o suaviza a cada quadro.
    */
   ajustePitch = 0;
-  height = 25;
+  height = ALTURA_CAMERA_MAX;
   distance = 60;
   aspect = 1;
   private readonly euler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -105,8 +114,7 @@ export class CameraRig {
 
   setHeight(height: number): void {
     this.height = THREE.MathUtils.clamp(height, ALTURA_CAMERA_MIN, ALTURA_CAMERA_MAX);
-    const t = (ALTURA_CAMERA_MAX - this.height) / (ALTURA_CAMERA_MAX - ALTURA_CAMERA_MIN);
-    this.pitch = (-60 + 25 * t) * DEG;
+    this.pitch = pitchDaAltura(this.height);
     this.updateProjection();
   }
 
