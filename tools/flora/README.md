@@ -138,8 +138,8 @@ faces de trás — com a razão largura/altura da instância (0,67–1,57) e uma
 folga para a copa andar em relação ao tronco (vento forte e brisa), e marca os
 triângulos do tronco que ganham ao menos um pixel. Abaixo da base da copa nada
 sai. A saída vai para `candidates/corte` (fora do git): máscaras e resumo por
-malha. Medido (lote 9, 2026-12-15): **fica 98–100 % do tronco** na tela e
-93–100 % na sombra (sem folga e só 8 giros, o piso otimista da mata: 83 % e
+malha. Medido (lote 9, 2026-12-15, 18 troncos): **fica 96–100 % do tronco**
+na tela e 93–100 % na sombra (98 % no total) (sem folga e só 8 giros, o piso otimista da mata: 83 % e
 87 %). A copa T3 é rendada: um galho escondido de um lado aparece por outro.
 O corte não foi levado ao jogo (o ganho não paga a troca por estado da copa);
 ver o [estudo GEO](../../docs/ESTUDO-GEOMETRIA.md#medido-no-lote-9).

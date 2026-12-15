@@ -107,8 +107,8 @@ sombra; as copas, 93–96 % na sombra (nas espécies com várias instâncias).
 
 - **Itens 2 e 3 (corte offline do tronco) não rendem.** A oficina
   ([`corte.mjs`](../tools/flora/corte.mjs)) desenhou cada tronco com a copa
-  T3 de todas as direções da câmera e do sol: fica 98–100 % do tronco na tela
-  e 93–100 % na sombra (sem folga de vento e com só 8 giros, o piso otimista
+  T3 de todas as direções da câmera e do sol: fica 96–100 % do tronco na tela
+  e 93–100 % na sombra (98 % dos 17 490 triângulos de 18 troncos) (sem folga de vento e com só 8 giros, o piso otimista
   da mata é 83 % e 87 %). Numa vista só ~30 % aparece, mas a copa T3 é
   rendada: o que um lado esconde, outro mostra. A copa da sombra também não
   tem o que cortar (95 % dos cartões das espécies ganham texel no mapa 4096)
