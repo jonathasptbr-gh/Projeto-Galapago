@@ -605,6 +605,14 @@ export interface ChunkCena {
   /** Quantas janelas (a atual e as em preparo) usam este chunk. */
   usos: number;
   readonly pronto: boolean;
+  /**
+   * L4: o chunk tem os dados do Worker (nasceu com o lote da grama ou os
+   * recebeu em `receberDados`). Sem eles, a fila por chunk não o monta: só o
+   * último recurso (`montarChunkJa`), que calcula tudo no quadro.
+   */
+  readonly temDados: boolean;
+  /** L4: algum job já rodou (os dados não mudam mais). */
+  readonly iniciado: boolean;
   readonly medicao: {
     terrenoMs: number;
     relevoMs: number;
@@ -681,6 +689,13 @@ export interface ConteudoJanela {
   readonly progresso: number;
   /** Avança até o orçamento (ms) ou até acabar. `Infinity` monta tudo. */
   passo(orcamentoMs: number): boolean;
+  /**
+   * L4: os trabalhos DA JANELA (máscara da grama, mata simples) feitos. Os
+   * chunks a fila por chunk consulta na cena (`chunkMontado`).
+   */
+  readonly janelaPronta: boolean;
+  /** L4: roda o próximo trabalho da janela (não os dos chunks); devolve `janelaPronta`. */
+  passoJanela(): boolean;
   /**
    * Etapas do descarte, na ordem: terreno (geometria), flora, mata (grupo e
    * objetos), POIs e grama (malhas + máscara). O mar é dos chunks (T2).
@@ -911,6 +926,51 @@ export interface CenaJanela extends World {
   marcarChaoDaSombra(): void;
   /** L3.3: a sombra da flora por bloco de 2×2 chunks (`sombra_blocos`). */
   readonly blocosSombra: GerenteBlocosSombra;
+  // --- L4: montagem por chunk (a fila do `coordenador_fila`) ---------------
+  /**
+   * Garante o chunk no cache: cria (com `fonte`, a janela cujo campo o cobre)
+   * ou, se já existe e nenhum job rodou, entrega os dados do Worker. Devolve
+   * `true` se os dados foram aceitos (sem dados: `false`).
+   */
+  garantirChunk(cx: number, cz: number, fonte: FonteChunk, dados?: DadosDoChunk): boolean;
+  /** O chunk está no cache e montado. */
+  chunkMontado(cx: number, cz: number): boolean;
+  /** O chunk está no cache com os dados do Worker (ou já montando/montado). */
+  chunkTemDados(cx: number, cz: number): boolean;
+  /**
+   * Roda jobs dos chunks da lista, na ordem, que tenham dados, até o orçamento
+   * (pelo menos um, se houver). Devolve quantos jobs rodou.
+   */
+  passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>): number;
+  /** Último recurso: monta o chunk inteiro agora (calcula o que faltar no quadro). */
+  montarChunkJa(cx: number, cz: number, fonte: FonteChunk): void;
+  /** Chunks do mapa que o Worker gerou: entram na memória da cena (com teto). */
+  guardarMapa(chunks: readonly ChunkMapa[]): void;
+  /** Chunks que `despejar` não solta (janelas em preparo, dados pedidos). */
+  protegerChunks(chaves: ReadonlySet<string>): void;
+}
+
+/** L4: a janela cujo campo e vegetação um chunk usa para nascer. */
+export interface FonteChunk {
+  mapa: MapaGerado;
+  vegetacao: VegetacaoMapa;
+}
+
+/** L4: teto da memória dos chunks do mapa da cena (entre `preparar`s). */
+export const TETO_MEMO_CENA = 160;
+
+/** L4: memória de chunks do mapa com teto (sai o mais antigo). */
+class MemoComTeto extends Map<string, ChunkMapa> {
+  teto = Infinity;
+  override set(chave: string, valor: ChunkMapa): this {
+    super.set(chave, valor);
+    while (this.size > this.teto) {
+      const primeiro = this.keys().next().value;
+      if (primeiro === undefined) break;
+      this.delete(primeiro);
+    }
+    return this;
+  }
 }
 
 export function descartarObjetos(raiz: THREE.Object3D): void {
@@ -1251,6 +1311,14 @@ export async function construirCenaJanela(
    * todas, para nenhuma pôr de volta na tela a malha de antes da cratera.
    */
   const trocasVivas = new Set<(velho: ChunkCena, novo: ChunkCena) => void>();
+  /** L4: chunks que `despejar` não solta (o coordenador da fila diz quais). */
+  let protegidos: ReadonlySet<string> = new Set();
+  /**
+   * L4: a memória dos chunks do mapa da cena, entre `preparar`s (os do
+   * Worker e os gerados aqui), com teto. Usada pelos chunks da fila por chunk.
+   */
+  const memoCena = new MemoComTeto();
+  memoCena.teto = TETO_MEMO_CENA;
 
   const chaveDe = (cx: number, cz: number): string => `${cx},${cz}`;
   const congelarMatrizes = (raiz: THREE.Object3D): void => {
@@ -1277,8 +1345,11 @@ export async function construirCenaJanela(
      * Quantos selos os dados do Worker viram. Ausente: os do mapa da janela
      * (`edicoesGrama`, o pedido da janela inteira).
      */
-    baseSelos?: number
+    baseSelos?: number,
+    /** L4: nasce com os dados do Worker (padrão: veio o lote da grama). */
+    comDados: boolean = loteDado !== null
   ): ChunkCena => {
+    let temDados = comDados;
     const x0 = cx * TAMANHO_CHUNK;
     const z0 = cz * TAMANHO_CHUNK;
     const grupoChunk = new THREE.Group();
@@ -1466,6 +1537,12 @@ export async function construirCenaJanela(
       get pronto(): boolean {
         return feitos >= jobs.length;
       },
+      get temDados(): boolean {
+        return temDados;
+      },
+      get iniciado(): boolean {
+        return feitos > 0;
+      },
       get grama(): MalhasGrama | null {
         return grama;
       },
@@ -1495,6 +1572,7 @@ export async function construirCenaJanela(
         aguaDada = d.agua;
         floraDada = d.flora;
         baseSelos = d.baseSelos;
+        temDados = true;
         return true;
       },
       passosDescarte(): Array<() => void> {
@@ -1540,13 +1618,22 @@ export async function construirCenaJanela(
     const cz0 = Math.floor(origem[1] / TAMANHO_CHUNK) - RETENCAO_CHUNKS;
     const lado = CHUNKS_JANELA_CENA + 2 * RETENCAO_CHUNKS;
     for (const [chave, c] of cache) {
-      if (c.usos > 0) continue;
+      if (c.usos > 0 || protegidos.has(chave)) continue;
       const perto = c.cx >= cx0 && c.cx < cx0 + lado && c.cz >= cz0 && c.cz < cz0 + lado;
       if (perto) continue;
       cache.delete(chave);
       c.grupo.removeFromParent();
       filaDescarte.push({ passos: c.passosDescarte(), proximo: 0 });
     }
+  };
+
+  /**
+   * L4: um chunk da janela ATUAL que terminou depois da troca entra na cena
+   * agora, inteiro (nada de chunk pela metade na tela).
+   */
+  const aoTerminarChunk = (c: ChunkCena): void => {
+    if (!c.pronto || c.grupo.parent === chunksGrupo) return;
+    if (conteudoAtual?.chunks.includes(c)) chunksGrupo.add(c.grupo);
   };
 
   /**
@@ -1675,6 +1762,7 @@ export async function construirCenaJanela(
         medicao.poisMs += c.medicao.poisMs - antes.poisMs;
         medicao.marMs += c.medicao.marMs - antes.marMs;
         passosFeitos++;
+        aoTerminarChunk(c);
         return true;
       }
       if (feitosJanela < jobsJanela.length) {
@@ -1805,6 +1893,16 @@ export async function construirCenaJanela(
         }
         return pronto;
       },
+      get janelaPronta(): boolean {
+        return feitosJanela >= jobsJanela.length;
+      },
+      passoJanela(): boolean {
+        if (feitosJanela < jobsJanela.length) {
+          jobsJanela[feitosJanela++]();
+          passosFeitos++;
+        }
+        return feitosJanela >= jobsJanela.length;
+      },
       liberar,
       // DESCARTE EM ETAPAS: só o que é DA JANELA (máscara, mata simples, mar).
       // Os chunks são do cache: `liberar` devolve o uso deles e `despejar` solta
@@ -1849,7 +1947,9 @@ export async function construirCenaJanela(
     for (const filho of [...chunksGrupo.children]) {
       if (!grupos.has(filho)) filho.removeFromParent();
     }
-    for (const c of prep.chunks) if (c.grupo.parent !== chunksGrupo) chunksGrupo.add(c.grupo);
+    // L4: só os chunks PRONTOS; os que ainda montam entram ao terminar
+    // (`aoTerminarChunk`). No caminho de antes a janela chega inteira.
+    for (const c of prep.chunks) if (c.pronto && c.grupo.parent !== chunksGrupo) chunksGrupo.add(c.grupo);
     marcarChao();
     conteudoAtual = prep;
     origem = [prep.mapa.origem[0], prep.mapa.origem[1]];
@@ -1979,7 +2079,8 @@ export async function construirCenaJanela(
     novo.usos = velho.usos;
     cache.set(chave, novo);
     for (const trocar of trocasVivas) trocar(velho, novo);
-    if (velho.grupo.parent === chunksGrupo) chunksGrupo.add(novo.grupo);
+    // L4: o velho podia ainda não estar na cena (chunk da janela atual montando).
+    if (velho.grupo.parent === chunksGrupo || conteudoAtual?.chunks.includes(novo)) chunksGrupo.add(novo.grupo);
     velho.grupo.removeFromParent();
     marcarChao();
     filaDescarte.push({ passos: velho.passosDescarte(), proximo: 0 });
@@ -2173,6 +2274,62 @@ export async function construirCenaJanela(
     chaoDaSombra,
     marcarChaoDaSombra: marcarChao,
     blocosSombra,
+    garantirChunk(cx: number, cz: number, fonte: FonteChunk, dados?: DadosDoChunk): boolean {
+      const chave = chaveDe(cx, cz);
+      const c = cache.get(chave);
+      if (!c) {
+        cache.set(
+          chave,
+          criarChunk(cx, cz, fonte.mapa, fonte.vegetacao, dados?.lote ?? null, memoCena, dados?.agua, dados?.flora, dados?.baseSelos, !!dados)
+        );
+        return !!dados;
+      }
+      return dados ? c.receberDados(dados) : false;
+    },
+    chunkMontado(cx: number, cz: number): boolean {
+      return cache.get(chaveDe(cx, cz))?.pronto ?? false;
+    },
+    chunkTemDados(cx: number, cz: number): boolean {
+      const c = cache.get(chaveDe(cx, cz));
+      return !!c && (c.pronto || c.iniciado || c.temDados);
+    },
+    passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>): number {
+      const t0 = performance.now();
+      let jobs = 0;
+      for (const [cx, cz] of ordem) {
+        const c = cache.get(chaveDe(cx, cz));
+        // Sem dados do Worker o chunk espera (calcular a grama aqui custa 200–400 ms no celular).
+        if (!c || c.pronto || !(c.temDados || c.iniciado)) continue;
+        while (!c.pronto) {
+          if (jobs > 0 && performance.now() - t0 >= orcamentoMs) return jobs;
+          c.passoJob();
+          jobs++;
+        }
+        aoTerminarChunk(c);
+      }
+      return jobs;
+    },
+    montarChunkJa(cx: number, cz: number, fonte: FonteChunk): void {
+      const chave = chaveDe(cx, cz);
+      let c = cache.get(chave);
+      if (!c) {
+        c = criarChunk(cx, cz, fonte.mapa, fonte.vegetacao, null, memoCena);
+        cache.set(chave, c);
+      }
+      while (!c.passoJob()) {
+        // todos os jobs agora
+      }
+      aoTerminarChunk(c);
+    },
+    guardarMapa(chunks: readonly ChunkMapa[]): void {
+      for (const ch of chunks) {
+        const chave = chaveDe(ch.cx, ch.cz);
+        if (!memoCena.has(chave)) memoCena.set(chave, ch);
+      }
+    },
+    protegerChunks(chaves: ReadonlySet<string>): void {
+      protegidos = chaves;
+    },
     refeitoPendente(cx: number, cz: number): boolean {
       const chave = chaveDe(cx, cz);
       return filaRefeitos.some((r) => r.chave === chave);
