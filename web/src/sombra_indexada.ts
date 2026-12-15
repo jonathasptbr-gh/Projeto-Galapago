@@ -149,6 +149,60 @@ function soltarGemea(g: Gemea): void {
  * é Float32 simples, morph, ou nada a ganhar).
  */
 export function gemeaDeSombra(geo: THREE.BufferGeometry, ativos: readonly string[]): THREE.BufferGeometry | null {
+  // Lote 9 (pedido da gerência, CPU do quadro): a mesma geometria com os mesmos
+  // atributos (objetos e versões) e a mesma lista de ativos dá a mesma resposta
+  // da última vez — sem montar listas, nomes nem procurar a compactação.
+  const lembradas = _rapido.get(geo);
+  if (lembradas !== undefined && geo.index === null) {
+    for (const r of lembradas) {
+      if (r.ativos !== ativos || !mesmosAtributos(geo, r)) continue;
+      if (r.gemea !== null) copiarDaOriginal(r.gemea, geo);
+      return r.gemea;
+    }
+  }
+  const g = gemeaLenta(geo, ativos);
+  lembrar(geo, ativos, g);
+  return g;
+}
+
+/** O que a última chamada viu e respondeu, por lista de ativos (a lista do `ativosDoMaterial`, guardada). */
+interface Lembrada {
+  ativos: readonly string[];
+  attrs: unknown[];
+  versoes: number[];
+  gemea: THREE.BufferGeometry | null;
+}
+const _rapido = new WeakMap<THREE.BufferGeometry, Lembrada[]>();
+function mesmosAtributos(geo: THREE.BufferGeometry, r: Lembrada): boolean {
+  let k = 0;
+  for (const nome in geo.attributes) {
+    const a = geo.attributes[nome] as THREE.BufferAttribute;
+    if (k >= r.attrs.length || r.attrs[k] !== a || r.versoes[k] !== a.version) return false;
+    k++;
+  }
+  return k === r.attrs.length;
+}
+function lembrar(geo: THREE.BufferGeometry, ativos: readonly string[], gemea: THREE.BufferGeometry | null): void {
+  const attrs: unknown[] = [], versoes: number[] = [];
+  for (const nome in geo.attributes) {
+    const a = geo.attributes[nome] as THREE.BufferAttribute;
+    attrs.push(a);
+    versoes.push(a.version);
+  }
+  const lista = (_rapido.get(geo) ?? []).filter((r) => r.ativos !== ativos);
+  lista.push({ ativos, attrs, versoes, gemea });
+  _rapido.set(geo, lista.slice(-4));
+}
+/** O que o three lê da geometria no passe: a esfera e a caixa (corte), o trecho e os grupos. */
+function copiarDaOriginal(ng: THREE.BufferGeometry, geo: THREE.BufferGeometry): void {
+  ng.boundingSphere = geo.boundingSphere;
+  ng.boundingBox = geo.boundingBox;
+  ng.drawRange.start = geo.drawRange.start;
+  ng.drawRange.count = geo.drawRange.count;
+  if (ng.groups !== geo.groups) ng.groups = geo.groups;
+}
+
+function gemeaLenta(geo: THREE.BufferGeometry, ativos: readonly string[]): THREE.BufferGeometry | null {
   if (geo.index !== null || !geo.attributes.position || Object.keys(geo.morphAttributes).length !== 0) return null;
   const porVertice: string[] = [];
   for (const nome of ativos) {
@@ -218,10 +272,17 @@ export function ativosDoMaterial(renderer: THREE.WebGLRenderer, mat: THREE.Mater
   const props = renderer.properties.get(mat) as { programs?: Map<unknown, { getAttributes(): Record<string, unknown> }> };
   const programas = props.programs;
   if (!programas || programas.size === 0) return null;
+  // Lote 9: a lista fica guardada enquanto o mapa de programas do material não muda
+  // (a mesma lista, o mesmo objeto: é a chave do caminho rápido da gêmea).
+  const guardada = _ativos.get(mat);
+  if (guardada !== undefined && guardada.programas === programas && guardada.n === programas.size) return guardada.nomes;
   const nomes = new Set<string>();
   for (const p of programas.values()) for (const n of Object.keys(p.getAttributes())) nomes.add(n);
-  return [...nomes];
+  const lista = [...nomes];
+  _ativos.set(mat, { programas, n: programas.size, nomes: lista });
+  return lista;
 }
+const _ativos = new WeakMap<THREE.Material, { programas: unknown; n: number; nomes: string[] }>();
 
 /*
  * NA TELA (lote 6, chave `floraIndexadaTela`, decisão 5 do operador): a

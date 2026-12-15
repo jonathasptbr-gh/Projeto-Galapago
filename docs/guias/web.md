@@ -281,6 +281,10 @@ caminho antigo no mesmo build.
   samambaias −17 %, salgueiro −22 %, galhos caídos −72 %; os troncos (faces
   chapadas, normal por face) não repetem vértice e ficam iguais. Meia
   precisão ou normal empacotada mudaria os valores (não sai byte a byte): fora.
+  A gêmea e a lista de atributos lidos ficam guardadas por geometria e por
+  material enquanto os atributos (objetos e versões) e os programas não
+  mudam (lote 9): a troca da tela caiu de ~0,25–0,33 para ~0,11–0,17 ms de
+  CPU por quadro no contêiner, e o passe de sombra usa o mesmo caminho.
 - **Recorte por chunk (L3.2, [`recorte_chunks.ts`](../../web/src/recorte_chunks.ts)):**
   o chunk cuja caixa (a união do que o three testaria por objeto) fica fora da
   vista sai do percurso da câmera sem o teste de cada filho; o passe de sombra

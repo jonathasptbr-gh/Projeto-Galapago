@@ -90,3 +90,25 @@ describe('flora indexada na tela (lote 6)', () => {
     expect(flora.geometry).toBe(geo);
   });
 });
+
+describe('caminho rápido da gêmea (lote 9, CPU do quadro)', () => {
+  it('mesma geometria e mesma lista de ativos: a mesma gêmea; atributo trocado ou com versão nova: refeita', () => {
+    const quad = new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0]);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(quad.slice(), 3));
+    const ativos = ['position'];
+    const a = gemeaDeSombra(geo, ativos);
+    expect(a).not.toBeNull();
+    expect(gemeaDeSombra(geo, ativos)).toBe(a);
+    geo.drawRange.count = 3;
+    expect(gemeaDeSombra(geo, ativos)!.drawRange.count).toBe(3);
+    // Versão nova do mesmo atributo: a compactação é refeita (outra gêmea, mesmo resultado).
+    (geo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    const b = gemeaDeSombra(geo, ativos);
+    expect(b).not.toBe(a);
+    expect([...(b!.index!.array as Uint16Array)]).toEqual([0, 1, 2, 0, 2, 3]);
+    // Atributo trocado por um sem repetidos: sem ganho, nula.
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18).map((_, i) => i), 3));
+    expect(gemeaDeSombra(geo, ativos)).toBeNull();
+  });
+});
