@@ -349,6 +349,9 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
   /** Chaves de W1 e W2 deste quadro. */
   private w1: string | null = null;
   private w2: string | null = null;
+  /** L4.6: quadros até a troca para W1 e para W2 (0 com a troca pendente; Infinity sem previsão). */
+  private t1 = Infinity;
+  private t2 = Infinity;
   /** O que sobrou da última troca (fatiada): um por quadro. */
   private readonly fatias: Array<() => void> = [];
   // Leitura do quadro para a prioridade.
@@ -639,11 +642,28 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     // misturados pela urgência com os de W1 passavam na frente dos que a troca
     // para W1 exige: na diagonal a coluna de W2 entra na pegada antes da linha
     // de W1 — medido, 6 adiamentos em vez de 2.)
+    // L4.6, por prazo: antes dos dados de W2, os chunks que a troca para W1
+    // exige (os que vão cruzar a pegada + `MARGEM_NECESSARIA` até o instante
+    // dela); depois dos dados de W2, os que a troca para W2 exige; o resto pela
+    // urgência, W1 e a atual antes de W2.
+    const grupoA = this.faltandoEm(this.candFaltaA.de(j1.origem, atual), this.bufFaltaA);
+    const exigidoA = this.primeiroExigido(grupoA, this.t1);
+    if (exigidoA) {
+      const origem = dentro(j1.origem, exigidoA[0], exigidoA[1]) ? j1.origem : atual;
+      this.enviar(origem, false, this.lote(this.exigidosPrimeiro(grupoA, this.t1), origem));
+      return;
+    }
     if (j2 && !j2.dados && !j2.pedida) {
       this.enviar(j2.origem, true, []);
       return;
     }
-    const grupoA = this.faltandoEm(this.candFaltaA.de(j1.origem, atual), this.bufFaltaA);
+    if (j2) {
+      const grupoB = this.faltandoEm(this.candFaltaB.de(j2.origem), this.bufFaltaB);
+      if (this.primeiroExigido(grupoB, this.t2)) {
+        this.enviar(j2.origem, false, this.lote(this.exigidosPrimeiro(grupoB, this.t2), j2.origem));
+        return;
+      }
+    }
     if (grupoA.length) {
       const [cx, cz] = grupoA[0];
       const origem = dentro(j1.origem, cx, cz) ? j1.origem : atual;
@@ -680,6 +700,35 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     if (idx.length > 1) idx.sort((a, b) => prio[a] - prio[b] || a - b);
     for (const i of idx) buf.push([cand.cx[i], cand.cz[i]]);
     return buf;
+  }
+
+  /**
+   * L4.6: o chunk vai estar na pegada + `MARGEM_NECESSARIA` até `prazo`
+   * quadros (a pegada andando com o corpo)? Sem pegada, todos são exigidos (a
+   * troca espera os 25).
+   */
+  private exigido(cx: number, cz: number, prazo: number): boolean {
+    const peg = this.peg;
+    if (!peg) return true;
+    const m = MARGEM_NECESSARIA;
+    const x0 = cx * TAMANHO_CHUNK;
+    const z0 = cz * TAMANHO_CHUNK;
+    return tempoAteRetanguloEm(x0 - m, z0 - m, x0 + TAMANHO_CHUNK + m, z0 + TAMANHO_CHUNK + m, peg, this.vx, this.vz) <= prazo;
+  }
+
+  /** O primeiro chunk exigido até `prazo` na lista (já pela urgência), ou null; sem pegada, null (sem prazo, a ordem de urgência). */
+  private primeiroExigido(lista: Array<[number, number]>, prazo: number): [number, number] | null {
+    if (!this.peg) return null;
+    for (const c of lista) if (this.exigido(c[0], c[1], prazo)) return c;
+    return null;
+  }
+
+  /** A lista com os exigidos até `prazo` na frente (o lote começa por eles). */
+  private exigidosPrimeiro(lista: Array<[number, number]>, prazo: number): Array<[number, number]> {
+    const sim: Array<[number, number]> = [];
+    const nao: Array<[number, number]> = [];
+    for (const c of lista) (this.exigido(c[0], c[1], prazo) ? sim : nao).push(c);
+    return sim.concat(nao);
   }
 
   /** Até `LOTE_CHUNKS` chunks contíguos (4-vizinhos), o primeiro da lista e os mais urgentes em volta. */
@@ -780,6 +829,8 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const alvo = pendente
       ? { origem: [pendente.origemX, pendente.origemZ] as [number, number], dx: pendente.origemX - ox, dz: pendente.origemZ - oz }
       : gerente.aproximacao(localX, localZ, PREFETCH_DISTANCIA, this.margem, direcao);
+    this.t1 = Infinity;
+    this.t2 = Infinity;
     if (alvo.dx === 0 && alvo.dz === 0) {
       this.w1 = null;
       this.w2 = null;
@@ -787,10 +838,18 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     }
     this.w1 = chaveOrigem(alvo.origem);
     this.w2 = null;
+    if (pendente) this.t1 = 0;
     if (parado) return;
+    if (!pendente) {
+      const [primeira] = preverSequencia(ox, oz, localX, localZ, dir, this.margem, 1);
+      if (primeira && primeira.origem[0] === alvo.origem[0] && primeira.origem[1] === alvo.origem[1]) this.t1 = primeira.tempo;
+    }
     // W2: a troca seguinte a W1 pela mesma trajetória, com o corpo rebaseado para W1.
     const [seguinte] = preverSequencia(alvo.origem[0], alvo.origem[1], localX - alvo.dx, localZ - alvo.dz, dir, this.margem, 1);
-    if (seguinte) this.w2 = chaveOrigem(seguinte.origem);
+    if (seguinte) {
+      this.w2 = chaveOrigem(seguinte.origem);
+      this.t2 = seguinte.tempo;
+    }
   }
 
   // --- janelas em preparo ---------------------------------------------------
