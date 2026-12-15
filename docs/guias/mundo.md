@@ -42,9 +42,12 @@ A vegetação por bioma e POIs são gerados em
 
 [`gerenciador.ts`](../../web/src/sim/mapa/gerenciador.ts) desloca a janela
 quando o corpo chega a 24 células da borda. O
-[`coordenador_janela.ts`](../../web/src/coordenador_janela.ts) pede preparo
-antecipado ao [`prefetch_worker.ts`](../../web/src/prefetch_worker.ts), monta
-chunks em fatias e troca os ponteiros/rebaseia as posições uma única vez. O
+[`coordenador_fila.ts`](../../web/src/coordenador_fila.ts) (L4; o de antes,
+[`coordenador_janela.ts`](../../web/src/coordenador_janela.ts), fica com
+`OTIM.filaPorChunk` desligada) pede preparo antecipado por chunk ao
+[`prefetch_worker.ts`](../../web/src/prefetch_worker.ts) para a próxima
+janela e a seguinte, monta chunks em fatias pela ordem em que entram na tela
+e troca os ponteiros/rebaseia as posições uma única vez. O
 Worker entrega, além do mapa, da vegetação e da grama, os chunks do mapa já
 gerados, a margem e a lâmina d'água dos chunks novos
 ([`margem_chunk.ts`](../../web/src/sim/mapa/margem_chunk.ts)); a cena só
