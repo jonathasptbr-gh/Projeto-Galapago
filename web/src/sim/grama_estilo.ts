@@ -1,0 +1,207 @@
+/**
+ * L2.3 — O ESTILO ESTÁTICO DA GRAMA POR INSTÂNCIA (lado puro, sem `three`).
+ *
+ * O vértice do cartão e da cerda calculava, em TODO vértice (8 no cartão, 15
+ * na cerda), a mancha quente/fria e a clareira de terra na base da instância
+ * (`estiloQuente`, `estiloTerra` e o sorteio `estiloSome` de
+ * `estilo_chao.GLSL_ESTILO_CHAO`): 17 hashes, ~55% da conta do vértice. Os
+ * três dependem só da base e de três números do `dados/estilo.json`
+ * (`manchaEscala`, `terraEscala`, `terraLimiar`), escritos uma vez na
+ * montagem da cena — nada de estação, neve nem uniform vivo. Então saem
+ * aqui, uma vez por instância, no preparo do lote (Worker ou thread
+ * principal), e a vista lê o atributo `aEstilo` = (quente, terra).
+ *
+ * As contas são as do GLSL em float32: `Math.fround` em cada operação, `mix`
+ * como `a + (b − a)·t`, `smoothstep` como `t·t·(3 − 2t)` e `mod` como
+ * `x − y·floor(x/y)`, sem FMA. Uma GPU que contraia `a·b + c` num FMA pode
+ * discordar em ±1 ulp; o sorteio `some` só troca onde o hash e a terra
+ * empatam até ~1e-7 (alguns tufos fixos na borda das clareiras, P3 aprovado).
+ *
+ * As instâncias com `some = 1` (que o shader encolhia a tamanho 0 e não
+ * pintavam nada) SAEM do lote — depois de `yMin`/`yMax`, extensão e cortes
+ * terem sido calculados com elas (C7): o recorte e a ordem dos trechos não
+ * mudam.
+ */
+
+import type { LoteGrama } from './grama_lote';
+
+/** Os números do estilo do chão que a grama lê na base (`EstiloChao` serve). */
+export interface ParamsEstiloGrama {
+  manchaEscala: number;
+  terraEscala: number;
+  terraLimiar: number;
+}
+
+/** Números por instância no `aEstilo`: quente, terra. */
+export const PASSO_ESTILO = 2;
+
+const f = Math.fround;
+const K_HASH = f(0.1031);
+const K_33 = f(33.33);
+const K_289 = f(289);
+const K_065 = f(0.65);
+const K_035 = f(0.35);
+const K_23 = f(2.3);
+const K_71 = f(7.1);
+const K_03 = f(0.3);
+const K_07 = f(0.7);
+const K_QUENTE_FAIXA = f(K_07 - K_03);
+const K_317 = f(31.7);
+const K_123 = f(12.3);
+const K_27 = f(2.7);
+const K_33T = f(3.3);
+const K_012 = f(0.12);
+const K_137 = f(1.37);
+const K_51 = f(5.1);
+const K_97 = f(9.7);
+
+/** `fract` exato em float32 (x − floor(x) de um float32 é representável). */
+function fract(x: number): number {
+  return f(x - Math.floor(x));
+}
+
+/** `mod(x, 289.0)` do GLSL: x − 289·floor(x / 289). */
+function mod289(x: number): number {
+  return f(x - f(K_289 * Math.floor(f(x / K_289))));
+}
+
+/** `estiloHash` (Hoskins, sem `sin`). Entradas em float32. */
+export function estiloHash(px: number, py: number): number {
+  const x = fract(f(px * K_HASH));
+  const y = fract(f(py * K_HASH));
+  const z = x; // p.xyx
+  // p3 += dot(p3, p3.yzx + 33.33)
+  const d = f(f(f(x * f(y + K_33)) + f(y * f(z + K_33))) + f(z * f(x + K_33)));
+  const x2 = f(x + d);
+  const y2 = f(y + d);
+  const z2 = f(z + d);
+  return fract(f(f(x2 + y2) * z2));
+}
+
+function suave(t: number): number {
+  return f(f(t * t) * f(3 - f(2 * t)));
+}
+
+function mistura(a: number, b: number, t: number): number {
+  return f(a + f(f(b - a) * t));
+}
+
+/** `estiloRuido` (ruído de valor de período 289). */
+export function estiloRuido(px: number, py: number): number {
+  const ix = Math.floor(px);
+  const iy = Math.floor(py);
+  const fx = suave(fract(px));
+  const fy = suave(fract(py));
+  const mx0 = mod289(ix);
+  const my0 = mod289(iy);
+  const mx1 = mod289(f(ix + 1));
+  const my1 = mod289(f(iy + 1));
+  const a = estiloHash(mx0, my0);
+  const b = estiloHash(mx1, my0);
+  const c = estiloHash(mx0, my1);
+  const d = estiloHash(mx1, my1);
+  return mistura(mistura(a, b, fx), mistura(c, d, fx), fy);
+}
+
+function smoothstep(e0: number, faixa: number, x: number): number {
+  const t = Math.min(1, Math.max(0, f(f(x - e0) / faixa)));
+  return suave(t);
+}
+
+/** `estiloQuente(xz)`: 0 = mancha fria, 1 = quente. */
+export function estiloQuente(x: number, z: number, p: ParamsEstiloGrama): number {
+  const e = f(p.manchaEscala);
+  const px = f(x * e);
+  const pz = f(z * e);
+  const n = f(
+    f(estiloRuido(px, pz) * K_065) + f(estiloRuido(f(f(px * K_23) + K_71), f(f(pz * K_23) + K_71)) * K_035)
+  );
+  return smoothstep(K_03, K_QUENTE_FAIXA, n);
+}
+
+/** `estiloTerra(xz)`: clareira de terra, 0–1. */
+export function estiloTerra(x: number, z: number, p: ParamsEstiloGrama): number {
+  const e = f(p.terraEscala);
+  const l = f(p.terraLimiar);
+  const px = f(f(x * e) + K_317);
+  const pz = f(f(z * e) + K_123);
+  const n = f(
+    f(estiloRuido(px, pz) * K_07) + f(estiloRuido(f(f(px * K_27) + K_33T), f(f(pz * K_27) + K_33T)) * K_03)
+  );
+  return smoothstep(l, f(f(l + K_012) - l), n);
+}
+
+/** `estiloSome`: 1 onde a clareira sorteia a instância para fora (`step(hash, terra)`). */
+export function estiloSome(x: number, z: number, terra: number): 0 | 1 {
+  const h = estiloHash(f(f(x * K_137) + K_51), f(f(z * K_137) + K_97));
+  return terra < h ? 0 : 1;
+}
+
+/** Os números com que um lote foi estilizado batem com os de agora? */
+export function mesmoEstilo(a: ParamsEstiloGrama | undefined, b: ParamsEstiloGrama): boolean {
+  return !!a && a.manchaEscala === b.manchaEscala && a.terraEscala === b.terraEscala && a.terraLimiar === b.terraLimiar;
+}
+
+/**
+ * Estilo de uma camada (cartões ou tufos): calcula (quente, terra) na base de
+ * cada instância e tira as de `some = 1`, mantendo a ordem das que ficam e
+ * refazendo os cortes por balde. Devolve as matrizes e o estilo compactados.
+ */
+export function estilizarCamada(
+  matrizes: Float32Array,
+  n: number,
+  cortes: Uint32Array,
+  p: ParamsEstiloGrama
+): { matrizes: Float32Array; estilo: Float32Array; n: number; cortes: Uint32Array; sumiram: number } {
+  const fica = new Uint8Array(n);
+  const q = new Float32Array(n);
+  const t = new Float32Array(n);
+  let m = 0;
+  for (let i = 0; i < n; i++) {
+    // A base em float32 é a do buffer (o que o `instanceMatrix[3]` dá na GPU).
+    const x = matrizes[i * 16 + 12];
+    const z = matrizes[i * 16 + 14];
+    const terra = estiloTerra(x, z, p);
+    if (estiloSome(x, z, terra)) continue;
+    fica[i] = 1;
+    q[i] = estiloQuente(x, z, p);
+    t[i] = terra;
+    m++;
+  }
+  const saida = m === n ? matrizes : new Float32Array(m * 16);
+  const estilo = new Float32Array(m * PASSO_ESTILO);
+  const novos = new Uint32Array(cortes.length);
+  let j = 0;
+  let b = 0;
+  for (let i = 0; i < n; i++) {
+    while (b + 1 < cortes.length && cortes[b + 1] <= i) novos[++b] = j;
+    if (!fica[i]) continue;
+    if (saida !== matrizes) saida.set(matrizes.subarray(i * 16, i * 16 + 16), j * 16);
+    estilo[j * 2] = q[i];
+    estilo[j * 2 + 1] = t[i];
+    j++;
+  }
+  while (b + 1 < cortes.length) novos[++b] = j;
+  return { matrizes: saida, estilo, n: m, cortes: novos, sumiram: n - m };
+}
+
+/**
+ * Estiliza o lote (cartões e tufos; flor e beira não leem o estilo). Muda o
+ * lote no lugar e o devolve. `yMin`/`yMax` e a extensão por balde ficam como
+ * vieram — calculadas com todas as instâncias (C7).
+ */
+export function estilizarLote(lote: LoteGrama, p: ParamsEstiloGrama): LoteGrama {
+  const c = estilizarCamada(lote.matrizesCartoes, lote.cartoes, lote.baldes.cortesCartoes, p);
+  const t = estilizarCamada(lote.matrizesTufos, lote.tufos, lote.baldes.cortesTufos, p);
+  lote.matrizesCartoes = c.matrizes;
+  lote.cartoes = c.n;
+  lote.baldes.cortesCartoes = c.cortes;
+  lote.matrizesTufos = t.matrizes;
+  lote.tufos = t.n;
+  lote.baldes.cortesTufos = t.cortes;
+  lote.estiloCartoes = c.estilo;
+  lote.estiloTufos = t.estilo;
+  lote.estiloDe = { manchaEscala: p.manchaEscala, terraEscala: p.terraEscala, terraLimiar: p.terraLimiar };
+  lote.estiloSumiram = (lote.estiloSumiram ?? 0) + c.sumiram + t.sumiram;
+  return lote;
+}

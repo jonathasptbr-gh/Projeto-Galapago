@@ -3,7 +3,8 @@
  *
  * Cada otimização tem o caminho antigo e o novo no mesmo build: a captura
  * (`__GALAPAGO__.otim`) desliga uma chave, desenha o MESMO quadro e compara
- * byte a byte. Ligadas por padrão; o jogo nunca as mexe. Fatias novas
+ * byte a byte. Ligadas por padrão (salvo as marcadas [reserva], caminhos
+ * alternativos prontos que nascem desligados); o jogo nunca as mexe. Fatias novas
  * acrescentam a sua chave aqui, lida no ponto da mudança.
  */
 export const OTIM = {
@@ -54,6 +55,50 @@ export const OTIM = {
   copaEmGrade: true,
   /** L1.13a: a varredura do splat para a casca sai assim que a resposta já é "aparece". */
   cascaSaiCedo: true,
+  // --- Lote 2: grama ---
+  /**
+   * L2.1: recorte da grama por TRECHO do chunk (até 8 pedaços contíguos da
+   * ordem de antes, `sim/mapa/grama_chunk`). A esfera (ordem dos opacos) e a
+   * ordem das instâncias são as de antes nos dois lados da chave. Desligada:
+   * todos os trechos usam a caixa do chunk de 16 u (o recorte de antes).
+   */
+  subBaldesGrama: true,
+  /** L2.1/C7: a caixa do trecho é a real (Worker + escala do estilo + folga do shader), não a folga fixa de 1,5 u. */
+  caixaRealGrama: true,
+  /**
+   * L2.1/C8 [reserva, desligada]: os buffers de instância da grama sobem na
+   * montagem do chunk, e não no quadro em que o trecho entra na tela. Sobe
+   * TODOS os trechos montados (os que nunca entram na tela também): mais
+   * memória de GPU e job de montagem mais longo, não medidos no aparelho.
+   */
+  subirGramaNaMontagem: false,
+  /**
+   * L2.3: o vértice do cartão e da cerda lê o estilo estático da instância
+   * (`aEstilo` = quente, terra; feito no preparo do lote, `sim/grama_estilo`)
+   * em vez de recalcular os 17 hashes por vértice. Desligada: o shader volta a
+   * calcular (troca de programa no próximo desenho). As instâncias que a
+   * clareira apaga já saem do lote nos dois casos.
+   */
+  estiloPorInstancia: true,
+  /**
+   * L2.2: pré-passe de profundidade dos cartões. Uma gêmea de cada malha de
+   * cartão (mesma geometria, mesmo buffer de instância, `renderOrder` −2) grava
+   * só a profundidade com o MESMO vértice e o mesmo teste de alfa; o cartão
+   * pinta depois com `EqualDepth` e sem gravar profundidade. O chão e as
+   * camadas de cartão escondidas deixam de ser sombreados. Os dois programas
+   * têm `invariant gl_Position` (sem isso o EQUAL abre furos pontilhados).
+   * Desligada: sem gêmea, cartão em `LessEqual` e sem `invariant` (o de antes).
+   * [reserva, desligada]: o ganho (−30%) é do SwiftShader, limitado por
+   * fragmento; no aparelho o gargalo da grama é o vértice, que o pré-passe
+   * dobra. Ligar só depois de medir ms/quadro e procurar furos no celular.
+   */
+  prepasseCartoes: false,
+  /**
+   * L2.2 [reserva, desligada]: as quatro camadas de grama com `renderOrder` −1
+   * (antes do chão) e o chão em `LessDepth`. Para o caso de um driver não
+   * respeitar o `invariant` do pré-passe; ligada junto com ele não soma nada.
+   */
+  gramaAntesDoChao: false,
 };
 
 export type ChaveOtim = keyof typeof OTIM;

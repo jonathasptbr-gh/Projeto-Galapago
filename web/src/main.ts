@@ -134,6 +134,7 @@ import { MedidorPerf, perfPedido } from './medidor_perf';
 import { esconderAposAquecer, mostrarParaAquecer } from './malhas_vazias';
 import { OTIM } from './otim';
 import { conferirMatrizes, congelarFixo, sincronizarCongelados } from './matrizes_fixas';
+import { definirSubidaDaGrama } from './grama_view';
 import { ModoImagem } from './estilo_imagem';
 import { CHAVE_IMAGEM, imagemInicial, proximaImagem } from './sim/imagem';
 
@@ -156,6 +157,8 @@ const pipeline = new Pipeline(canvas);
 // B31: copa T3 que não compila no aparelho é desligada e o erro vai ao console
 // e ao painel `?debug=1` (sem copa de reserva, decisão do operador).
 instalarQuedaSeguraT3(pipeline.renderer);
+// L2.1/C8: a grama sobe os buffers de instância na montagem do chunk.
+definirSubidaDaGrama(pipeline.renderer);
 const scene = new THREE.Scene();
 // L1.2: a cena nunca se move (o GL1 só mexe na câmera).
 congelarFixo(scene);

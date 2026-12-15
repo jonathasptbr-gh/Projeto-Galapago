@@ -111,7 +111,7 @@ describe('N3b — beira de junco', () => {
       cartoes += lote.beira;
       if (lote.beira) comBeira++;
       expect(lote.tonsBeira.length).toBe(lote.beira * 3);
-      expect(lote.baldes.cortesBeira[1]).toBe(lote.beira);
+      expect(lote.baldes.cortesBeira[lote.baldes.cortesBeira.length - 1]).toBe(lote.beira);
       for (let i = 0; i < lote.beira; i++) {
         const x = lote.matrizesBeira[i * 16 + 12], z = lote.matrizesBeira[i * 16 + 14];
         // Cada cartão no chunk onde cai (o molho do vizinho entra pela folga).

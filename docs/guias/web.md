@@ -220,6 +220,45 @@ caminho antigo no mesmo build.
   a passagem testa um círculo por grupo de 4 amostras (`uPassagemGrupos`, folga
   de 1e-3 u) e pula o grupo que não alcança o vértice. Mesma soma, mesma ordem:
   teste `grama_l112` (laço antigo × novo em float32, `Object.is`).
+- **Grama em trechos (L2.1):** cada chunk desenha a grama em até 8 trechos,
+  cada um com a caixa real da camada (C7, ver [flora](flora.md)). O trecho é
+  um pedaço CONTÍGUO da ordem de antes (balde de 16 u da região, depois o
+  semeio linha a linha, cortado na linha 8 do chunk), e todos usam a esfera
+  do chunk: as instâncias chegam à GPU na mesma ordem e os empates de
+  profundidade (cerda e beira em `DoubleSide`) dão o mesmo pixel. A 1ª
+  versão (2×2 sub-baldes de 8 u reordenados) dava 13-17 px de até 7 níveis.
+  Medido (SwiftShader, semente 42, mata e dia): 24.096 → 18.167 instâncias
+  de grama no quadro (−25%, com o L2.3), 11 → 39 desenhos; 0 px contra o
+  3a4d39c em dia, giro, andar, noite e mata. Chaves `subBaldesGrama`
+  (desligada: a caixa do chunk; 0 px também) e `caixaRealGrama`. A subida
+  dos buffers na montagem (C8, `subirGramaNaMontagem`) fica **[reserva,
+  desligada]**: subia todos os trechos da janela (~200 mil instâncias,
+  ~14 MB de GPU, contra só os desenhados) e alongava o job de montagem
+  (o `andar` saiu com 4.580 px por montagem atrasada); falta medir
+  `gramaMs` e memória no aparelho. Teste: `grama_subbaldes`.
+- **Estilo da grama por instância (L2.3):** a mancha quente/fria e a
+  clareira de terra na base do cartão e da cerda (17 hashes por vértice)
+  saem uma vez por instância no preparo do lote
+  ([`grama_estilo.ts`](../../web/src/sim/grama_estilo.ts), as contas do
+  GLSL em float32; o Worker lê o mesmo `estilo.json`) para o atributo
+  `aEstilo`, e as instâncias que a clareira apagava (~6%, tamanho 0) saem do
+  lote depois de y, caixas e cortes (C7). Uma GPU que contraia em FMA pode
+  discordar em ~0,3% das instâncias de dentro das clareiras (tufo fixo a mais
+  ou a menos) e em ≤0,03 do quente (P3). Chave `estiloPorInstancia`
+  (desligada: o shader recalcula). Teste: `grama_estilo`.
+- **Pré-passe de profundidade do carpete (L2.2):** cada malha de cartão tem
+  uma gêmea (`renderOrder` −2, mesma geometria e buffer, mesmo recorte) com o
+  clone do material: o MESMO vértice, `invariant gl_Position`, só o teste de
+  alfa e sem cor. O cartão pinta depois em `EqualDepth`, sem gravar
+  profundidade: o chão e as camadas de cartão escondidas não são mais
+  sombreados (SwiftShader: quadro −30 a −35%, 0 px). Risco no aparelho: um
+  driver que não respeite o `invariant` abre furos pontilhados no carpete; aí
+  vale a reserva `gramaAntesDoChao` (grama a −1 e chão em `LessDepth`, 0 px,
+  desligada). Chave `prepasseCartoes` **[reserva, desligada]**: o ganho
+  ainda NÃO foi provado no aparelho — o SwiftShader é limitado por
+  fragmento, e no celular o gargalo da grama é o vértice, que o pré-passe
+  dobra (8 vértices por cartão, mais o binning). Ligar só depois de medir
+  ms/quadro e procurar furos no celular. Teste: `grama_prepasse`.
 - **Água analítica:** a câmera anti-oclusão, o chão do corpo, da rota e dos
   marcadores e os respingos só chamam `aguaFixaEm` onde o teto do nível
   (`tetoNivelAguaEm`, só as caixas dos blocos do rio) passa do chão — menos de 5%

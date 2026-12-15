@@ -8,10 +8,22 @@ sub-bosque respeitam seus próprios nichos. O jogo pode reduzir densidades na
 são retidos pela cena em [`mundo_chunks.ts`](../../web/src/mundo_chunks.ts),
 com grama instanciada por baldes e descarte da câmera em
 [`grama_view.ts`](../../web/src/grama_view.ts). O descarte testa a **caixa**
-do balde (folga de 1,5 u; altura até o plantio mais alto + 1,8 u), não a
-esfera, que num balde chato sobrava ~5 u para os lados e ~13 u na vertical
-(RV-D, 2026-12-14: na mata, 8 → 6 baldes e 374 → 280 mil triângulos
-de grama). A grama lê a sombra do sol com **uma** amostra (D-L5: o
+do balde, não a esfera, que num balde chato sobrava ~5 u para os lados e
+~13 u na vertical (RV-D, 2026-12-14: na mata, 8 → 6 baldes e 374 → 280 mil
+triângulos de grama). L2.1: o balde do chunk é desenhado em **trechos** (pedaços contíguos da
+ordem de antes, até 8 por chunk; a ordem das instâncias e os pixels não
+mudam), e a caixa é a **real** de cada camada — o Worker
+mede a forma em repouso de cada instância
+([`grama_caixas.ts`](../../web/src/sim/grama_caixas.ts), com o 2º plano do
+junco) e a vista soma a escala do estilo e a folga do que o shader mexe
+(vento, passagem, trilha, cheia). A folga fixa de 1,5 u não cobria o cartão
+grande da beira com vento e passagem. A densidade e o desenho não mudam.
+L2.3: o estilo estático do cartão e da cerda (mancha, clareira e o sorteio
+de quem some nela) vem pronto do lote no atributo `aEstilo`
+([`grama_estilo.ts`](../../web/src/sim/grama_estilo.ts)); quem a clareira
+apaga nem chega à vista. L2.2 (reserva, desligada até medir no aparelho):
+o carpete grava antes a profundidade (gêmea de pré-passe, mesmo vértice com
+`invariant`) e pinta só o cartão da frente em `EqualDepth` ([web](web.md)). A grama lê a sombra do sol com **uma** amostra (D-L5: o
 `sampler2DShadow` já filtra 2×2), não as 5 do PCF; chão, troncos e copas
 seguem com 5.
 

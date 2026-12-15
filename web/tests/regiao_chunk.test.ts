@@ -7,6 +7,7 @@ import {
   gramaDosChunks,
   MARGEM_GRAMA_CHUNK,
   margemDaGramaNaArea,
+  TRECHOS_GRAMA,
 } from '../src/sim/mapa/grama_chunk';
 import { gerarJanela as gerarMapa } from '../src/sim/mapa/janela';
 import { instanciarGramaDoJogo } from '../src/sim/mapa/preparo';
@@ -78,7 +79,9 @@ describe('região e grama por chunk (etapa 2, 2026-12-03)', () => {
       const x0 = cx * TAMANHO_CHUNK;
       const z0 = cz * TAMANHO_CHUNK;
       const lote = gramaDoChunk(cx, cz, SEMENTE);
-      expect(lote.baldes.cortesTufos[1]).toBe(lote.tufos);
+      // L2.1: os trechos do chunk; o último corte é o total.
+      expect(lote.baldes.cortesTufos.length).toBe(TRECHOS_GRAMA + 1);
+      expect(lote.baldes.cortesTufos[TRECHOS_GRAMA]).toBe(lote.tufos);
       for (const k of ['Cartoes', 'Tufos', 'Flores'] as const) {
         const nJanela = janela.grama[k === 'Cartoes' ? 'cartoes' : k === 'Tufos' ? 'tufos' : 'flores'];
         const nChunk = lote[k === 'Cartoes' ? 'cartoes' : k === 'Tufos' ? 'tufos' : 'flores'];

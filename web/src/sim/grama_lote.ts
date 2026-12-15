@@ -37,6 +37,7 @@ import {
 } from './vegetacao';
 import { ruidoValor } from './mapa/ruido';
 import { CARTAO_JUNCO, JUNCO_ENTERRA, quadrosDoJunco, type CartaoBeira } from './mapa/beira_plantas';
+import type { ParamsEstiloGrama } from './grama_estilo';
 
 /** O que a cena sabe do terreno além das células (2026-11-30). */
 export interface GramaOpcoes {
@@ -91,6 +92,20 @@ export interface BaldesGrama {
   cortesBeira: Uint32Array;
   yMin: Float32Array;
   yMax: Float32Array;
+  /**
+   * L2.1/C7: o alcance real da forma em repouso por camada (cartões, tufos,
+   * flores, beira) e balde, `EXTENSAO_POR_BALDE` números cada
+   * (`sim/grama_caixas`). Só o lote por chunk tem; sem ela a vista usa a
+   * folga fixa.
+   */
+  extensao?: Float32Array;
+  /**
+   * L2.1: só no lote do chunk (`sim/mapa/grama_chunk`, um balde de 16 u): os
+   * cortes, os y e a extensão são por TRECHO contíguo da ordem do balde, e
+   * aqui vem o retângulo das posições de cada trecho (x0, z0, x1, z1 de
+   * mundo, piso das células; 0 no trecho vazio).
+   */
+  trechos?: Float32Array;
 }
 
 /** Quatro buffers de matriz (n × 16) e as contagens de cada camada. */
@@ -111,6 +126,17 @@ export interface LoteGrama {
   tonsBeira: Float32Array;
   beira: number;
   baldes: BaldesGrama;
+  /**
+   * L2.3: o estilo estático por instância (`sim/grama_estilo`), 2 números
+   * (quente, terra) por cartão e por tufo, na ordem das matrizes. Ausente: o
+   * lote não foi estilizado (a vista estiliza na montagem).
+   */
+  estiloCartoes?: Float32Array;
+  estiloTufos?: Float32Array;
+  /** L2.3: os números do estilo com que `estiloCartoes`/`estiloTufos` foram feitos. */
+  estiloDe?: ParamsEstiloGrama;
+  /** L2.3: quantas instâncias saíram por `some = 1` (contador). */
+  estiloSumiram?: number;
 }
 
 /**

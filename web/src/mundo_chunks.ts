@@ -958,6 +958,8 @@ function triangulosDoGrupo(grupo: THREE.Object3D): number {
   grupo.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || !m.geometry?.index) return;
+    // A gêmea do pré-passe (L2.2, `…:pre`) repete os triângulos do cartão.
+    if (m.name.endsWith(':pre')) return;
     total += (m.geometry.index.count / 3) * ((m as THREE.InstancedMesh).count ?? 1);
   });
   return total;
@@ -1052,6 +1054,14 @@ export async function construirCenaJanela(
   // T2: a cor de base do chão sai dos 4 pesos de material por vértice, com a
   // borda orgânica no fragmento (o patch entra DEPOIS do `chao_view`).
   comBiomasRelevo(chaoMat);
+  // L2.2 [reserva `gramaAntesDoChao`]: com a grama desenhada antes, o chão
+  // empata com ela só onde ela venceria (desenhada depois, `LessEqual`): LESS
+  // mantém a mesma imagem e não sombreia o chão sob o carpete.
+  const chaoAntes = chaoMat.onBeforeRender;
+  chaoMat.onBeforeRender = function (this: THREE.Material, ...args: Parameters<THREE.Material['onBeforeRender']>): void {
+    chaoMat.depthFunc = OTIM.gramaAntesDoChao ? THREE.LessDepth : THREE.LessEqualDepth;
+    chaoAntes.apply(this, args);
+  };
   // Um sistema de grama para a cena inteira: materiais/geometrias/textura
   // compartilhados entre a janela atual e a preparada (o shift seguinte não
   // recompila programa nem reenvia textura).
@@ -1358,7 +1368,7 @@ export async function construirCenaJanela(
         // T6: lote semeado antes de um selo que alcança este chunk plantaria a
         // grama no chão velho (flutuando sobre a cratera, enterrada no aterro).
         if (lote && edicoesTocamChunk(edicoesRelevo(), baseSelos ?? mapaJanela.edicoesGrama ?? 0, cx, cz)) lote = null;
-        if (!lote) lote = gramaDosChunks([[cx, cz]], mapaJanela.semente, memo, mapaJanela.relevo)[0].lote;
+        if (!lote) lote = gramaDosChunks([[cx, cz]], mapaJanela.semente, memo, mapaJanela.relevo, estiloChao)[0].lote;
         medicao.gramaMs += performance.now() - t;
       },
       () => {
@@ -1925,7 +1935,7 @@ export async function construirCenaJanela(
       ([cx, cz]) => !cache.has(chaveDe(cx, cz))
     );
     // Com o campo da janela (T6: já editado), a grama planta no chão de verdade.
-    const gramaChunks = gramaDosChunks(faltando, novoMapa.semente, undefined, novoMapa.relevo);
+    const gramaChunks = gramaDosChunks(faltando, novoMapa.semente, undefined, novoMapa.relevo, estiloChao);
     novoMapa.edicoesGrama = (novoMapa.relevo as CampoEditavel | undefined)?.edicoes ?? 0;
     const prep = criarConteudo(novoMapa, novoMundo, { vegetacao: dadosVegetacao, gramaChunks });
     while (!prep.passo(Infinity)) {

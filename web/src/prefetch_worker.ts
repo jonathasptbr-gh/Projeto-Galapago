@@ -14,6 +14,15 @@ import { buffersDePreparo, buffersDosChunks, prepararJanela, type DadosJanelaPre
 import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
 import { novaMemoriaJanela, type MemoriaJanela } from './sim/mapa/janela';
 import type { ResumoFlora } from './sim/flora_plano';
+import estiloJson from './data/estilo.json';
+import { lerEstilo } from './estilo';
+
+/**
+ * L2.3: os números do estilo do chão, lidos do MESMO `estilo.json` pela MESMA
+ * `lerEstilo` da cena (`mundo_chunks`): a grama sai daqui com o estilo por
+ * instância. A vista confere os números (`mesmoEstilo`) e refaz se não baterem.
+ */
+const ESTILO_GRAMA = lerEstilo(estiloJson).chao;
 
 /**
  * Resumo do asset da flora (nomes das malhas e triângulos), mandado UMA vez
@@ -69,7 +78,7 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora>) => {
   const { id, origemX, origemZ, semente, chunks, edicoes, perfilFlora, estatico, soChunks } = ev.data;
   const t0 = performance.now();
   if (!memoria || memoria.semente !== semente) memoria = novaMemoriaJanela(semente);
-  const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, perfilFlora, resumoFlora, { estatico: !!estatico && !soChunks, gramaPorChunk: !!soChunks, memoria });
+  const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, perfilFlora, resumoFlora, { estatico: !!estatico && !soChunks, gramaPorChunk: !!soChunks, memoria, estiloGrama: ESTILO_GRAMA });
   const ms = performance.now() - t0;
   if (soChunks) {
     // Só o que é dos chunks: o mapa e a vegetação ficam (não atravessam).

@@ -33,6 +33,7 @@ import {
 } from '../src/mundo_chunks';
 import type { Terrenos } from '../src/sim/mundo';
 import { buffersDoLote } from '../src/sim/mapa/grama_chunk';
+import { estilizarLote } from '../src/sim/grama_estilo';
 import { margemDoCampo, relevoDoChunkNaJanela } from '../src/sim/mapa/margem_chunk';
 import {
   geometriaAguaInterior,
@@ -276,11 +277,12 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     const dados = janelaPreparada();
     // Os buffers que atravessam o Worker são todos buffers reais.
     const buffers = buffersDePreparo(dados);
-    // Os pesos do mapa + o relevo (T2) + 11 por chunk de grama (3 camadas, 3
-    // cortes, yMin, yMax e, desde a N3b, a camada da beira: matrizes, tons e
-    // cortes); depois as margens d'água e os chunks do mapa. Cada buffer uma
-    // vez só (a transferência recusa repetidos).
-    expect(buffers.slice(0, 2 + 25 * 11)).toEqual([
+    // Os pesos do mapa + o relevo (T2) + 13 por chunk de grama (3 camadas, 3
+    // cortes, yMin, yMax, desde a N3b a camada da beira: matrizes, tons e
+    // cortes, e desde a L2.1 a extensão real e o retângulo dos trechos);
+    // depois as margens d'água e os chunks do mapa. Cada buffer uma vez só (a
+    // transferência recusa repetidos).
+    expect(buffers.slice(0, 2 + 25 * 13)).toEqual([
       dados.mapa.pesos.buffer,
       dados.mapa.relevo!.base.buffer,
       ...dados.gramaChunks.flatMap((g) => buffersDoLote(g.lote)),
@@ -453,8 +455,16 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     // O mesmo canto do chão: é ele que ancora máscara e matrizes no mundo.
     const origem = chao.uniforms.uChaoOrigem.value as THREE.Vector2;
     const campos = prepararCamposGrama(celulas, { origem: [origem.x, origem.y] });
-    const lote = instanciarGrama(campos, superficieJson);
+    // L2.3: a vista estiliza o lote da janela com os números do chão (e tira
+    // as instâncias que a clareira apaga).
+    const u = chao.uniforms;
+    const lote = estilizarLote(instanciarGrama(campos, superficieJson), {
+      manchaEscala: u.uChaoManchaEscala.value as number,
+      terraEscala: u.uChaoTerraEscala.value as number,
+      terraLimiar: u.uChaoTerraLimiar.value as number,
+    });
     expect(lote.cartoes).toBe(malhaCartoes.count);
+    expect(Array.from(malhaTufos.geometry.getAttribute('aEstilo').array)).toEqual(Array.from(lote.estiloTufos!));
     expect(lote.tufos).toBe(malhaTufos.count);
     expect(Array.from(malhaCartoes.instanceMatrix.array)).toEqual(
       Array.from(lote.matrizesCartoes)

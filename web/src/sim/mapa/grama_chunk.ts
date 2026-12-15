@@ -17,11 +17,21 @@
 
 import superficieJson from '../../data/superficie.json';
 import {
-  LADO_BALDE_GRAMA,
   instanciarGrama,
   prepararCamposGrama,
   type LoteGrama,
 } from '../grama_lote';
+import {
+  CAMADAS_EXTENSAO,
+  EXTENSAO_POR_BALDE,
+  extensaoDaBeira,
+  extensaoDaCamada,
+  pontosCartao,
+  pontosCerdas,
+  pontosFlor,
+} from '../grama_caixas';
+import { estilizarLote, type ParamsEstiloGrama } from '../grama_estilo';
+import { lerGrama } from '../vegetacao';
 import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 import type { CampoNiveis } from '../niveis';
 import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
@@ -36,6 +46,28 @@ import { fundoDeCratera, seloTocaArea, type CampoEditavel, type EdicaoRelevo } f
 
 /** Células de vizinhança dos campos da grama (os campos alcançam ~3). */
 export const MARGEM_GRAMA_CHUNK = 4;
+
+/**
+ * L2.1 (2026-12-15, corrigido): a grama de cada chunk é desenhada em TRECHOS,
+ * cada um uma malha com a sua caixa (a câmera ortográfica vê uma faixa
+ * estreita; a caixa do chunk inteiro aceitava instâncias que não tocam a tela).
+ *
+ * O trecho é um pedaço CONTÍGUO da ordem de antes (a do lote: balde de 16 u da
+ * região, depois a ordem do semeio, linha a linha). Desenhados em sequência e
+ * com a esfera do chunk (a mesma ordem dos opacos de antes), as instâncias
+ * chegam à GPU na MESMA ordem — os empates de profundidade (cerda e beira em
+ * `DoubleSide` cruzadas) dão o mesmo pixel. A 1ª versão (2×2 sub-baldes de
+ * 8 u, reordenados) trocava essa ordem: 13-17 px de até 7 níveis.
+ *
+ * Trecho `t = peca * 2 + faixa`: `peca` (0..3) é o pedaço do chunk em cada
+ * balde do lote (a região começa `MARGEM_GRAMA_CHUNK` antes do chunk, então
+ * cada chunk cai em até 2×2 baldes); `faixa` (0..1) corta a peça na linha
+ * `FAIXA_TRECHO_GRAMA` do chunk — a 1ª instância que passa dela (z local) abre
+ * a faixa 1 e o resto da peça fica nela (monótono: continua contíguo).
+ */
+export const FAIXA_TRECHO_GRAMA = 8;
+/** Trechos por chunk (4 peças × 2 faixas; os vazios não viram malha). */
+export const TRECHOS_GRAMA = 8;
 
 /** Altura do plantio do jogo (a mesma de `preparo.Y_NIVEL_1_JOGO`). */
 const Y_NIVEL_1 = NIVEL_CHAO * ALTURA_NIVEL;
@@ -467,7 +499,13 @@ export function gramaDosChunks(
   chunks: ReadonlyArray<readonly [number, number]>,
   semente: number,
   memo?: MemoChunks,
-  relevo?: CampoNiveis
+  relevo?: CampoNiveis,
+  /**
+   * L2.3: os números do estilo do chão (`dados/estilo.json`). Dados, cada
+   * chunk sai com o estilo por instância e sem as instâncias que a clareira
+   * apaga (`sim/grama_estilo`), DEPOIS dos cortes, y e extensão (C7).
+   */
+  estilo?: ParamsEstiloGrama
 ): GramaChunk[] {
   if (!chunks.length) return [];
   let cx0 = Infinity;
@@ -543,14 +581,26 @@ export function gramaDosChunks(
       (cz1 - cz0 + 1) * TAMANHO_CHUNK,
     ),
   );
-  return repartir(lote, chunks, crs);
+  const porChunk = repartir(lote, chunks, crs);
+  if (estilo) for (const g of porChunk) estilizarLote(g.lote, estilo);
+  return porChunk;
+}
+
+/** Os pontos da forma de cada camada fixa (a largura da cerda vem do mesmo JSON da vista). */
+let formas: { cartao: number[]; cerda: number[]; flor: number[] } | null = null;
+function formasDaGrama(): { cartao: number[]; cerda: number[]; flor: number[] } {
+  formas ??= { cartao: pontosCartao(), cerda: pontosCerdas(lerGrama(superficieJson).largura), flor: pontosFlor() };
+  return formas;
 }
 
 /**
  * Reparte as instâncias de `lote` entre os chunks pedidos numa passada só por
  * camada (a instância vai para o chunk onde a POSIÇÃO cai; fora de todos, sai).
+ * Dentro do chunk a ordem é a do lote (a de antes do L2.1), em
+ * `TRECHOS_GRAMA` trechos contíguos (ver `FAIXA_TRECHO_GRAMA`); `yMin`/`yMax`,
+ * o retângulo das posições e a extensão real (C7) por trecho.
  */
-function repartir(
+export function repartir(
   lote: LoteGrama,
   chunks: ReadonlyArray<readonly [number, number]>,
   crateras: readonly EdicaoRelevo[] = [],
@@ -558,44 +608,124 @@ function repartir(
   const indice = new Map<string, number>();
   chunks.forEach(([cx, cz], i) => indice.set(`${cx},${cz}`, i));
   const n = chunks.length;
-  const yMin = new Float32Array(n).fill(Infinity);
-  const yMax = new Float32Array(n).fill(-Infinity);
-  const camada = (
-    matrizes: Float32Array,
-    total: number,
-    extra?: Float32Array,
-  ): { m: Float32Array[]; n: number[]; e: Float32Array[] } => {
-    const dono = new Int32Array(total);
-    const conta = new Array<number>(n).fill(0);
-    for (let i = 0; i < total; i++) {
-      const cx = Math.floor(Math.floor(matrizes[i * 16 + 12]) / TAMANHO_CHUNK);
-      const cz = Math.floor(Math.floor(matrizes[i * 16 + 14]) / TAMANHO_CHUNK);
+  const NT = TRECHOS_GRAMA;
+  const { colunas, lado } = lote.baldes;
+  if (lado < TAMANHO_CHUNK) throw new Error(`repartir: balde do lote (${lado}) menor que o chunk`);
+  type Camada = { matrizes: Float32Array; total: number; cortes: Uint32Array; extra?: Float32Array };
+  const camadas: Camada[] = [
+    { matrizes: lote.matrizesCartoes, total: lote.cartoes, cortes: lote.baldes.cortesCartoes },
+    { matrizes: lote.matrizesTufos, total: lote.tufos, cortes: lote.baldes.cortesTufos },
+    { matrizes: lote.matrizesFlores, total: lote.flores, cortes: lote.baldes.cortesFlores },
+    { matrizes: lote.matrizesBeira, total: lote.beira, cortes: lote.baldes.cortesBeira, extra: lote.tonsBeira },
+  ];
+  // 1ª passada: o chunk e o balde do lote de cada instância; o menor balde
+  // (coluna, linha) de cada chunk em todas as camadas numera as peças igual
+  // nas quatro.
+  const dono = camadas.map((cm) => new Int32Array(cm.total));
+  const baldeLote = camadas.map((cm) => new Int32Array(cm.total));
+  const minCol = new Int32Array(n).fill(2 ** 30);
+  const minLin = new Int32Array(n).fill(2 ** 30);
+  camadas.forEach((cm, li) => {
+    let b = 0;
+    for (let i = 0; i < cm.total; i++) {
+      while (b + 1 < cm.cortes.length && cm.cortes[b + 1] <= i) b++;
+      const x = cm.matrizes[i * 16 + 12];
+      const z = cm.matrizes[i * 16 + 14];
+      const cx = Math.floor(Math.floor(x) / TAMANHO_CHUNK);
+      const cz = Math.floor(Math.floor(z) / TAMANHO_CHUNK);
       let k = indice.get(`${cx},${cz}`);
-      if (k !== undefined && crateras.length && fundoDeCratera(crateras, matrizes[i * 16 + 12], matrizes[i * 16 + 14])) k = undefined;
-      dono[i] = k ?? -1;
+      if (k !== undefined && crateras.length && fundoDeCratera(crateras, x, z)) k = undefined;
+      dono[li][i] = k ?? -1;
+      baldeLote[li][i] = b;
       if (k === undefined) continue;
-      conta[k]++;
-      const y = matrizes[i * 16 + 13];
-      if (y < yMin[k]) yMin[k] = y;
-      if (y > yMax[k]) yMax[k] = y;
+      minCol[k] = Math.min(minCol[k], b % colunas);
+      minLin[k] = Math.min(minLin[k], Math.floor(b / colunas));
     }
-    const m = conta.map((c) => new Float32Array(c * 16));
-    const e = conta.map((c) => new Float32Array(extra ? c * 3 : 0));
-    const cursor = new Array<number>(n).fill(0);
-    for (let i = 0; i < total; i++) {
-      const k = dono[i];
-      if (k < 0) continue;
-      if (extra) e[k].set(extra.subarray(i * 3, i * 3 + 3), cursor[k] * 3);
-      m[k].set(matrizes.subarray(i * 16, i * 16 + 16), cursor[k]++ * 16);
+  });
+  // Por trecho (chunk × trecho): a altura de plantio e o retângulo das
+  // posições (piso das células) das quatro camadas.
+  const yMin = new Float32Array(n * NT).fill(Infinity);
+  const yMax = new Float32Array(n * NT).fill(-Infinity);
+  const ret = new Float32Array(n * NT * 4);
+  for (let v = 0; v < n * NT; v++) ret.set([Infinity, Infinity, -Infinity, -Infinity], v * 4);
+  const reparte = (cm: Camada, li: number): { m: Float32Array[]; n: number[]; e: Float32Array[]; cortes: Uint32Array[] } => {
+    const vaga = new Int32Array(cm.total);
+    const conta = new Uint32Array(n * NT);
+    // A faixa corrente de cada peça de cada chunk (monótona na ordem do lote).
+    const faixa = new Uint8Array(n * 4);
+    for (let i = 0; i < cm.total; i++) {
+      const k = dono[li][i];
+      if (k < 0) {
+        vaga[i] = -1;
+        continue;
+      }
+      const b = baldeLote[li][i];
+      const dx = (b % colunas) - minCol[k];
+      const dz = Math.floor(b / colunas) - minLin[k];
+      if (dx > 1 || dz > 1) throw new Error('repartir: chunk em mais de 2×2 baldes do lote');
+      const peca = dz * 2 + dx;
+      const fx = Math.floor(cm.matrizes[i * 16 + 12]);
+      const fz = Math.floor(cm.matrizes[i * 16 + 14]);
+      if (fz - chunks[k][1] * TAMANHO_CHUNK >= FAIXA_TRECHO_GRAMA) faixa[k * 4 + peca] = 1;
+      const v = k * NT + peca * 2 + faixa[k * 4 + peca];
+      vaga[i] = v;
+      conta[v]++;
+      const y = cm.matrizes[i * 16 + 13];
+      if (y < yMin[v]) yMin[v] = y;
+      if (y > yMax[v]) yMax[v] = y;
+      const r = v * 4;
+      if (fx < ret[r]) ret[r] = fx;
+      if (fz < ret[r + 1]) ret[r + 1] = fz;
+      if (fx + 1 > ret[r + 2]) ret[r + 2] = fx + 1;
+      if (fz + 1 > ret[r + 3]) ret[r + 3] = fz + 1;
     }
-    return { m, n: conta, e };
+    // Cortes de cada chunk (NT + 1) e o cursor de cada trecho. O trecho cresce
+    // ao longo da ordem do lote dentro do chunk: a cópia pelos cursores
+    // devolve a MESMA sequência de antes, só com os cortes.
+    const cortes: Uint32Array[] = [];
+    const cursor = new Uint32Array(n * NT);
+    for (let k = 0; k < n; k++) {
+      const cs = new Uint32Array(NT + 1);
+      for (let s = 0; s < NT; s++) {
+        cursor[k * NT + s] = cs[s];
+        cs[s + 1] = cs[s] + conta[k * NT + s];
+      }
+      cortes.push(cs);
+    }
+    const totais = cortes.map((cs) => cs[NT]);
+    const m = totais.map((c) => new Float32Array(c * 16));
+    const e = totais.map((c) => new Float32Array(cm.extra ? c * 3 : 0));
+    for (let i = 0; i < cm.total; i++) {
+      const v = vaga[i];
+      if (v < 0) continue;
+      const k = (v / NT) | 0;
+      const destino = cursor[v]++;
+      if (cm.extra) e[k].set(cm.extra.subarray(i * 3, i * 3 + 3), destino * 3);
+      m[k].set(cm.matrizes.subarray(i * 16, i * 16 + 16), destino * 16);
+    }
+    return { m, n: totais, e, cortes };
   };
-  const c = camada(lote.matrizesCartoes, lote.cartoes);
-  const t = camada(lote.matrizesTufos, lote.tufos);
-  const f = camada(lote.matrizesFlores, lote.flores);
-  const be = camada(lote.matrizesBeira, lote.beira, lote.tonsBeira);
+  const [c, t, f, be] = camadas.map(reparte);
+  const forma = formasDaGrama();
+  const passo = NT * EXTENSAO_POR_BALDE;
   return chunks.map(([cx, cz], k) => {
-    const vazio = yMin[k] > yMax[k];
+    const ym = yMin.slice(k * NT, (k + 1) * NT);
+    const yM = yMax.slice(k * NT, (k + 1) * NT);
+    const trechos = ret.slice(k * NT * 4, (k + 1) * NT * 4);
+    for (let s = 0; s < NT; s++) {
+      if (ym[s] > yM[s]) {
+        ym[s] = 0;
+        yM[s] = 0;
+        trechos.fill(0, s * 4, s * 4 + 4);
+      }
+    }
+    // C7: o alcance real de cada camada em cada trecho (antes de qualquer
+    // descarte de instância por cima).
+    const extensao = new Float32Array(CAMADAS_EXTENSAO * passo);
+    extensaoDaCamada(extensao, 0, c.m[k], c.cortes[k], forma.cartao);
+    extensaoDaCamada(extensao, passo, t.m[k], t.cortes[k], forma.cerda);
+    extensaoDaCamada(extensao, 2 * passo, f.m[k], f.cortes[k], forma.flor);
+    extensaoDaBeira(extensao, 3 * passo, be.m[k], be.e[k], be.cortes[k]);
     return {
       cx,
       cz,
@@ -610,15 +740,19 @@ function repartir(
         tonsBeira: be.e[k],
         beira: be.n[k],
         baldes: {
+          // O chunk é UM balde de 16 u (como antes); os cortes, os y e a
+          // extensão são por trecho.
           colunas: 1,
           linhas: 1,
-          lado: LADO_BALDE_GRAMA,
-          cortesCartoes: Uint32Array.of(0, c.n[k]),
-          cortesTufos: Uint32Array.of(0, t.n[k]),
-          cortesFlores: Uint32Array.of(0, f.n[k]),
-          cortesBeira: Uint32Array.of(0, be.n[k]),
-          yMin: Float32Array.of(vazio ? 0 : yMin[k]),
-          yMax: Float32Array.of(vazio ? 0 : yMax[k]),
+          lado: TAMANHO_CHUNK,
+          cortesCartoes: c.cortes[k],
+          cortesTufos: t.cortes[k],
+          cortesFlores: f.cortes[k],
+          cortesBeira: be.cortes[k],
+          yMin: ym,
+          yMax: yM,
+          trechos,
+          extensao,
         },
       },
     };
@@ -631,9 +765,10 @@ export function gramaDoChunk(
   cz: number,
   semente: number,
   memo?: MemoChunks,
-  relevo?: CampoNiveis
+  relevo?: CampoNiveis,
+  estilo?: ParamsEstiloGrama
 ): LoteGrama {
-  return gramaDosChunks([[cx, cz]], semente, memo, relevo)[0].lote;
+  return gramaDosChunks([[cx, cz]], semente, memo, relevo, estilo)[0].lote;
 }
 
 /** Os buffers de um lote que atravessam o Worker sem cópia. */
@@ -650,5 +785,9 @@ export function buffersDoLote(lote: LoteGrama): ArrayBuffer[] {
     lote.baldes.cortesBeira.buffer as ArrayBuffer,
     lote.baldes.yMin.buffer as ArrayBuffer,
     lote.baldes.yMax.buffer as ArrayBuffer,
+    ...(lote.baldes.extensao ? [lote.baldes.extensao.buffer as ArrayBuffer] : []),
+    ...(lote.baldes.trechos ? [lote.baldes.trechos.buffer as ArrayBuffer] : []),
+    ...(lote.estiloCartoes ? [lote.estiloCartoes.buffer as ArrayBuffer] : []),
+    ...(lote.estiloTufos ? [lote.estiloTufos.buffer as ArrayBuffer] : []),
   ];
 }

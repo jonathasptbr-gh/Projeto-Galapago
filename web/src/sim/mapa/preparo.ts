@@ -21,6 +21,7 @@
 
 import superficieJson from '../../data/superficie.json';
 import { instanciarGrama, type CamposGrama, type LoteGrama } from '../grama_lote';
+import type { ParamsEstiloGrama } from '../grama_estilo';
 import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 import { CHUNKS_JANELA, TAMANHO_CHUNK } from './campo';
 import { buffersDoLote, gramaDosChunks, margemDaGramaNaArea, type GramaChunk } from './grama_chunk';
@@ -172,6 +173,12 @@ export interface OpcoesPreparo {
    * cópias: os guardados nunca atravessam.
    */
   memoria?: MemoriaJanela;
+  /**
+   * L2.3: os números do estilo do chão (`dados/estilo.json`, os mesmos da
+   * cena): a grama de cada chunk sai com o estilo por instância e sem as
+   * instâncias que a clareira apaga.
+   */
+  estiloGrama?: ParamsEstiloGrama;
 }
 
 /**
@@ -253,8 +260,8 @@ export function prepararJanela(
   removerArvoresDasCrateras(vegetacao, crateras(edicoes));
   const tVegetacao = performance.now();
   const gramaChunks = opcoes.gramaPorChunk
-    ? chunks.map((c) => gramaDosChunks([c], semente, memo, mapa.relevo)[0])
-    : gramaDosChunks(chunks, semente, memo, mapa.relevo);
+    ? chunks.map((c) => gramaDosChunks([c], semente, memo, mapa.relevo, opcoes.estiloGrama)[0])
+    : gramaDosChunks(chunks, semente, memo, mapa.relevo, opcoes.estiloGrama);
   const tGrama = performance.now();
   // Relevo e margem d'água de cada chunk pedido: a mesma chamada da cena
   // (`relevoDoChunkNaJanela`, com o mapa já editado), então a margem bate com a
