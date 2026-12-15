@@ -142,9 +142,11 @@ documentação. Limites:
   **Uma sessão = um lote** (operador, 2026-12-14): cada sessão de trabalho
   leva um lote só — um objetivo curto e testável —, publica, relata e
   para; o próximo lote do mesmo sistema só abre depois que o operador
-  testa no aparelho. No máximo **2 sessões em paralelo**, em sistemas
-  diferentes. Sessões com vários lotes demoravam, misturavam assuntos e
+  testa no aparelho. Sessões com vários lotes demoravam, misturavam assuntos e
   escondiam qual etapa causou um problema.
+  **Paralelo sem teto fixo** (operador, 2026-12-15): podem rodar várias
+  sessões ao mesmo tempo; o limite é não haver duas mexendo nos mesmos
+  arquivos e cada etapa ter a autorização do operador.
   **Modelo híbrido** (operador, 2026-12-13): item que escreve código,
   roda o gate e publica vai em **sessão própria** (máquina, CPU e clone
   isolados; sobrevive à gerência; o operador pode abrir e intervir). Tarefa
