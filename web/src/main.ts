@@ -73,6 +73,7 @@ import { resumoDaFlora } from './flora_detalhada';
 import { escolherSemente, urlSemMundo } from './abertura';
 import { VERSAO, iniciarVersao } from './versao';
 import { ligarTeclado } from './teclado';
+import { botaoDeGesto, ligarMouse } from './mouse';
 import type { ControleTeclado } from './sim/teclado';
 import {
   alvosDaJanela,
@@ -2663,7 +2664,7 @@ function onBarUp(): void {
 }
 
 function onDown(e: PointerEvent): void {
-  if (!gestos) return;
+  if (!gestos || !botaoDeGesto(e)) return; // o botão direito gira a câmera (mouse.ts)
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   canvas.setPointerCapture(e.pointerId);
   if (pointers.size >= 2) {
@@ -2768,6 +2769,7 @@ function ligarEntradas(): void {
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onCancel);
   teclado = ligarTeclado(() => document.getElementById('abertura')?.hidden === false);
+  ligarMouse(canvas, rig);
   // Aba oculta: o rAF para, e o 1º quadro de volta traria todo o tempo fora
   // como um "engasgo". Esse quadro não entra, e na volta a métrica recomeça.
   // Ir para o segundo plano também interrompe o toque em curso (B2).

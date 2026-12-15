@@ -41,6 +41,14 @@ redesenhado com o operador ([conceito](../conceito/nucleo.md)).
   Ctrl/Alt/Meta e solta tudo no `blur`; `(pointer: fine)` + `(hover: hover)`
   marcam o computador (um toque de dedo desmarca) e mostram a linha TECLADO
   nas opções. No celular nada muda.
+- **Mouse (computador, 2026-12-15):** botão direito segurado + arrastar gira
+  a câmera pelo mesmo caminho da barra lateral (`rotatePixels`, 0,35°/px), e o
+  W segue o yaw novo na hora; o menu de contexto do canvas fica bloqueado e o
+  giro solta no `pointerup`, ao sair da janela e no `blur`. A roda dá zoom
+  pelo caminho da pinça (`setHeight`, pitch junto): para frente aproxima,
+  `deltaMode` normalizado e teto por evento, para mouse e touchpad renderem
+  parecido. Só o botão esquerdo (ou dedo/caneta) vira gesto. Regras e escuta
+  em [`mouse.ts`](../../web/src/mouse.ts).
 - [`comandos.ts`](../../web/src/sim/comandos.ts),
   [`alvos.ts`](../../web/src/sim/alvos.ts),
   [`gestos.json`](../../dados/gestos.json) e
