@@ -1,0 +1,370 @@
+import { describe, expect, it } from 'vitest';
+import {
+  AcumuladorJanela,
+  AnelSerie,
+  CAP_QUADROS,
+  CAP_SERIE,
+  COLUNAS,
+  E,
+  F,
+  FASES,
+  faixaDoIntervalo,
+  HistogramaQuadros,
+  jsonCompacto,
+  CAP_LONGTASKS,
+  MAX_LENTOS,
+  MIN_MUDANCAS_HEAP,
+  N_ETAPAS,
+  N_FASES,
+  percentilNoLugar,
+  QUADROS_POS,
+  RegistroDesempenho,
+  resumoHistograma,
+  X,
+  type ContadoresQuadro,
+} from '../src/registro_desempenho';
+
+/**
+ * REGISTRO DETALHADO (2026-12-15): fases do quadro, histograma, quadros lentos,
+ * janelas de troca e série — tudo em anéis pré-alocados.
+ */
+
+/** Relógio de mentira: `passo(ms)` anda o tempo. */
+function relogio(): { agora: () => number; passo: (ms: number) => void; t: () => number } {
+  let t = 0;
+  return { agora: () => t, passo: (ms) => (t += ms), t: () => t };
+}
+
+const SEM: ContadoresQuadro = { envios: 0, bytes: 0, programas: 0, buffers: 0, texturas: 0, geo: 0, tex: 0 };
+
+/** Um quadro com `corpo` e `render` em ms; o resto do intervalo fica fora. */
+function quadro(r: RegistroDesempenho, c: ReturnType<typeof relogio>, intervalo: number, corpo: number, render: number,
+  cont: ContadoresQuadro = SEM, preparando = false): void {
+  r.iniciarQuadro(c.t(), intervalo);
+  c.passo(corpo);
+  r.marca(F.corpo);
+  c.passo(render);
+  r.marca(F.render);
+  r.fecharQuadro(cont, preparando);
+  c.passo(Math.max(0, intervalo - corpo - render));
+}
+
+describe('registro detalhado — peças puras', () => {
+  it('faixas do histograma: ≤17, ≤34, ≤50, ≤67, ≤100, >100', () => {
+    expect([10, 17, 17.1, 34, 50, 66.9, 100, 100.1, 5000].map(faixaDoIntervalo)).toEqual([0, 0, 1, 1, 2, 3, 4, 5, 5]);
+  });
+
+  it('percentil por posto mais próximo, ordenando no lugar só as n primeiras', () => {
+    const a = new Float64Array([5, 1, 4, 2, 3, 999]);
+    expect(percentilNoLugar(a, 5, 95)).toBe(5);
+    expect(percentilNoLugar(a, 5, 50)).toBe(3);
+    expect(a[5]).toBe(999);
+    expect(percentilNoLugar(a, 0, 95)).toBe(0);
+  });
+
+  it('histograma: sessão acumula; os últimos 60 s esquecem os baldes velhos', () => {
+    const h = new HistogramaQuadros();
+    for (let i = 0; i < 30; i++) h.registrar(16.7, i * 1000);
+    h.registrar(120, 30_000);
+    expect(Array.from(h.sessao)).toEqual([30, 0, 0, 0, 0, 1]);
+    expect(Array.from(h.ultimos60s(30_000))).toEqual([30, 0, 0, 0, 0, 1]);
+    // 90 s depois: só o que caiu nos últimos 60 s.
+    for (let i = 60; i < 90; i++) h.registrar(40, i * 1000);
+    const u = h.ultimos60s(89_999);
+    expect(Array.from(u)).toEqual([0, 0, 30, 0, 0, 1]);
+    expect(resumoHistograma(u)['<=50']).toEqual([30, 96.8]);
+    expect(resumoHistograma(u)['>100']).toEqual([1, 3.2]);
+  });
+
+  it('anel da série: capacidade fixa, sai a mais antiga', () => {
+    const s = new AnelSerie(['a', 'b'], 3);
+    for (let i = 0; i < 5; i++) {
+      const off = s.nova();
+      s.gravar(off, 0, i);
+      s.gravar(off, 1, i * 1.25);
+    }
+    expect(s.quantidade).toBe(3);
+    expect(s.linhas([0, 2])).toEqual([[2, 2.5], [3, 3.75], [4, 5]]);
+  });
+
+  it('jsonCompacto: o mesmo valor, listas e objetos simples numa linha', () => {
+    const v = { a: [1, 2, 3], b: { x: 1, y: 'te[x]to' }, c: [[1, 2], [3, 4]], d: 'linha\nquebrada', e: [] as number[], f: {} };
+    const s = jsonCompacto(v);
+    expect(JSON.parse(s)).toEqual(v);
+    expect(s).toContain('"a": [1, 2, 3]');
+    expect(s).toContain('[1, 2]');
+    expect(s.split('\n').length).toBeLessThan(JSON.stringify(v, null, 2).split('\n').length);
+  });
+});
+
+describe('registro detalhado — fases do quadro', () => {
+  it('as fases somam o trabalho e o resto leva o que sobra depois da última marca', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    r.iniciarQuadro(0, 16.7);
+    c.passo(2);
+    r.marca(F.entrada);
+    c.passo(3);
+    r.marca(F.corpo);
+    r.etapa(E.prep_passo, 1.5);
+    c.passo(4);
+    r.marca(F.render);
+    c.passo(0.5);
+    r.fecharQuadro(SEM, false);
+    expect(r.ultimoTrabalho).toBeCloseTo(9.5, 9);
+    const res = r.resumoFases(10) as { fases: Record<string, number[]>; etapas_streaming: Record<string, number[]>; trabalho: number[] };
+    expect(res.fases.corpo[0]).toBe(3);
+    expect(res.fases.resto[0]).toBe(0.5);
+    expect(res.trabalho[0]).toBe(9.5);
+    // A etapa conta à parte (não soma no trabalho).
+    expect(res.etapas_streaming.prep_passo).toEqual([1.5, 1.5, 1.5, 1.5]);
+    expect(Object.keys(res.fases)).toEqual([...FASES]);
+  });
+
+  it('média, p95 e máximo dos últimos 10 s; máximo da sessão fica', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    quadro(r, c, 16, 30, 0); // um pico de 30 ms no início
+    for (let i = 0; i < 99; i++) quadro(r, c, 16, i < 94 ? 1 : 2, 0);
+    let res = r.resumoFases(c.t()) as { fases: Record<string, number[]> };
+    // 100 quadros: 94×1, 5×2, 1×30 → p95 = 2, máx = 30.
+    expect(res.fases.corpo[1]).toBe(2);
+    expect(res.fases.corpo[2]).toBe(30);
+    // 11 s depois o pico saiu da janela, mas segue como máximo da sessão.
+    for (let i = 0; i < 700; i++) quadro(r, c, 16, 1, 0);
+    res = r.resumoFases(c.t()) as { fases: Record<string, number[]> };
+    expect(res.fases.corpo[2]).toBe(1);
+    expect(res.fases.corpo[3]).toBe(30);
+    expect(r.maisCaras(c.t(), 2)[0]).toEqual(['corpo', 1]);
+  });
+
+  it('anel não passa da capacidade (10 s a 120 Hz)', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    for (let i = 0; i < CAP_QUADROS + 50; i++) quadro(r, c, 1, 0.5, 0);
+    expect(r.quadrosNaJanela(c.t())).toBe(CAP_QUADROS);
+  });
+
+  it('intervalo ignorado (volta do segundo plano) não entra no histograma', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    r.ignorarProximo();
+    expect(r.iniciarQuadro(0, 30_000)).toBe(false);
+    expect(r.iniciarQuadro(16, 16)).toBe(true);
+    expect(Array.from(r.histograma.sessao)).toEqual([1, 0, 0, 0, 0, 0]);
+  });
+
+  it('mediana e p5 dos intervalos: o vsync estimado', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    for (let i = 0; i < 60; i++) quadro(r, c, i % 3 === 0 ? 33.4 : 16.7, 1, 1);
+    const iv = r.intervalos(c.t());
+    expect(iv.mediana).toBe(16.7);
+    expect(iv.p5).toBe(16.7);
+  });
+});
+
+describe('registro detalhado — quadros lentos', () => {
+  it('guarda as fases do quadro ANTERIOR, o heap e o que ficou fora do laço', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    r.heapIsolado = true; // preciso
+    r.leituraHeap(c.t(), 100);
+    quadro(r, c, 16, 2, 10, { ...SEM, envios: 3, bytes: 4096, programas: 1 });
+    // Quadro que fecha um intervalo de 80 ms: o heap é lido nele.
+    r.iniciarQuadro(c.t(), 80);
+    r.quadroLento(c.t(), 80, 'cena', null, false, 90);
+    r.longtask(c.t() - 75, 60);
+    const [l] = r.lentos(true);
+    expect(l.trabalho_ms).toBe(12);
+    expect(l.fora_ms).toBe(68);
+    expect(l.fases).toEqual({ corpo: 2, render: 10 });
+    expect(l.gpu_envios).toBe(3);
+    expect(l.gpu_kb).toBe(4);
+    expect(l.programas).toBe(1);
+    expect(l.heap_mb).toEqual([100, 90]);
+    expect(l.heap_antes_ms).toBe(16);
+    expect(l.longtask_ms).toBe(60);
+    expect(l.desde_troca_ms).toBeNull();
+    expect(r.lentos(false)[0].longtask_ms).toBeNull();
+    // Uma long task que começa antes do intervalo conta só a parte de dentro.
+    r.longtask(c.t() - 200, 150);
+    expect(r.lentos(true)[0].longtask_ms).toBe(60 + 30);
+  });
+
+  it('heap quantizado (celular: faixas em cache, muda 1-2 vezes) sai como null; coletas do canário vão no intervalo', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    r.gcSuportado = true;
+    for (let i = 0; i < 3; i++) quadro(r, c, 16, 1, 1);
+    // Uma coleta grande entre quadros: conta no intervalo que o próximo quadro fecha.
+    r.coletaGc();
+    r.iniciarQuadro(c.t(), 70);
+    r.quadroLento(c.t(), 70, null, null, false, 100);
+    r.fecharQuadro(SEM, false);
+    let [l] = r.lentos(false);
+    expect(r.heapPreciso).toBe(false);
+    expect(l.heap_mb).toBeNull();
+    expect(l.heap_antes_ms).toBeUndefined();
+    expect(l.gc_grande).toBe(1);
+    expect(r.resumoSessao(c.t()).coletas_grandes).toBe(1);
+    // O cache do Chrome expira uma vez (20 min): uma mudança só não o torna preciso.
+    r.leituraHeap(c.t() + 1, 112);
+    expect(r.mudancasHeap).toBe(1);
+    expect(r.heapPreciso).toBe(false);
+    // Mudando a cada leitura (preciso): o par antes/depois aparece.
+    for (let i = 0; i < MIN_MUDANCAS_HEAP; i++) r.leituraHeap(c.t() + 2 + i, 100 + i);
+    expect(r.heapPreciso).toBe(true);
+    c.passo(1010);
+    expect(r.heapDevido(c.t())).toBe(true);
+    r.iniciarQuadro(c.t(), 50);
+    r.quadroLento(c.t(), 50, null, null, false, 110);
+    expect(r.heapDevido(c.t())).toBe(false);
+    [, l] = r.lentos(false);
+    expect(l.gc_grande).toBe(0);
+    expect(l.heap_mb).toEqual([100 + MIN_MUDANCAS_HEAP - 1, 110]);
+    // Sem o canário: null (não "zero coletas").
+    r.gcSuportado = false;
+    expect(r.lentos(false)[0].gc_grande).toBeNull();
+    expect(r.resumoSessao(c.t()).coletas_grandes).toBeNull();
+  });
+
+  it('long tasks: só a sobreposição, cada uma uma vez, e o anel transbordando não apaga as de um quadro antigo', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    quadro(r, c, 16, 1, 1);
+    // Entregue ANTES de a vaga abrir (fica no anel): 30 ms dentro do intervalo de 80.
+    r.longtask(c.t() + 10, 30);
+    c.passo(80);
+    r.iniciarQuadro(c.t(), 80);
+    r.quadroLento(c.t(), 80, null, null, false);
+    const tA = c.t();
+    // Entregue DEPOIS (o observer atrasa): começa dentro e passa do fim (só 20 ms contam).
+    r.longtask(tA - 20, 500);
+    r.fecharQuadro(SEM, false);
+    expect(r.lentos(true)[0].longtask_ms).toBe(50);
+    // Engasgo seguido: mais de CAP_LONGTASKS long tasks depois do quadro A.
+    for (let i = 0; i < CAP_LONGTASKS * 3; i++) {
+      c.passo(600);
+      r.longtask(c.t(), 55);
+    }
+    expect(r.longtaskEm(tA - 80, tA)).toBe(0); // o anel já não as tem
+    expect(r.lentos(true)[0].longtask_ms).toBe(50); // a vaga guardou
+    // Uma vaga nova reaproveitada começa do zero.
+    c.passo(100);
+    for (let i = 0; i < MAX_LENTOS; i++) {
+      c.passo(40);
+      r.iniciarQuadro(c.t(), 40);
+      r.quadroLento(c.t(), 40, null, null, false);
+    }
+    expect(r.lentos(true).every((l) => l.longtask_ms === 0)).toBe(true);
+  });
+
+  it('só os 40 últimos, nas mesmas vagas', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    for (let i = 0; i < MAX_LENTOS + 7; i++) {
+      quadro(r, c, 16, 1, 1);
+      r.iniciarQuadro(c.t(), 40 + i);
+      r.quadroLento(c.t(), 40 + i, null, null, false);
+    }
+    const l = r.lentos(false);
+    expect(l.length).toBe(MAX_LENTOS);
+    expect(l[0].ms).toBe(47);
+    expect(l[MAX_LENTOS - 1].ms).toBe(40 + MAX_LENTOS + 6);
+  });
+});
+
+describe('registro detalhado — janelas de troca', () => {
+  it('preparo soma os quadros até a troca; o pós-troca, os 30 a partir dela', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    for (let i = 0; i < 10; i++) quadro(r, c, 16, 1, 2, { ...SEM, envios: 1, bytes: 1024 }, true);
+    const reg: Record<string, unknown> = {};
+    // Quadro da troca: pesado.
+    r.iniciarQuadro(c.t(), 16);
+    r.troca(reg, c.t());
+    c.passo(20);
+    r.marca(F.janela);
+    r.etapa(E.troca_cena, 18);
+    r.fecharQuadro({ ...SEM, envios: 50, bytes: 2 * 1048576, programas: 2 }, false);
+    expect(reg.fases_preparo).toMatchObject({ quadros: 10, soma: { corpo: 10, render: 20 }, gpu_envios: 10, gpu_kb: 10 });
+    expect(reg.fases_pos).toBeUndefined();
+    for (let i = 0; i < QUADROS_POS - 1; i++) quadro(r, c, 16, 1, 2);
+    const pos = reg.fases_pos as { quadros: number; soma: Record<string, number>; lento: { trabalho_ms: number; fases: Record<string, number> }; gpu_kb: number; programas: number };
+    expect(pos.quadros).toBe(QUADROS_POS);
+    expect(pos.soma.janela).toBe(20);
+    expect(pos.soma.corpo).toBe(QUADROS_POS - 1);
+    expect(pos.lento.trabalho_ms).toBe(20);
+    expect(pos.lento.fases).toEqual({ janela: 20, troca_cena: 18 });
+    expect(pos.gpu_kb).toBe(2048);
+    expect(pos.programas).toBe(2);
+    expect(r.desdeTroca(c.t())).toBeGreaterThan(0);
+    expect(r.trocas).toBe(1);
+  });
+
+  it('acumulador: soma, quadro mais lento e zera', () => {
+    const a = new AcumuladorJanela();
+    const linha = new Float64Array(COLUNAS * 2);
+    linha[F.render] = 5;
+    linha[X.trabalho] = 5;
+    linha[COLUNAS + F.render] = 9;
+    linha[COLUNAS + X.trabalho] = 9;
+    linha[COLUNAS + X.intervalo] = 33;
+    a.somar(linha, 0);
+    a.somar(linha, COLUNAS);
+    expect(a.soma[F.render]).toBe(14);
+    expect(a.lentoMs).toBe(9);
+    expect(a.lentoIntervalo).toBe(33);
+    a.zerar();
+    expect(a.quadros).toBe(0);
+    expect(a.soma[F.render]).toBe(0);
+  });
+});
+
+describe('registro detalhado — sessão, GPU e série', () => {
+  it('segundo plano, distância e trocas por minuto', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    quadro(r, c, 16, 1, 1);
+    r.distanciaU = 123.4;
+    r.troca({}, 1000);
+    r.troca({}, 2000);
+    r.visibilidade(false, 10_000);
+    r.visibilidade(true, 40_000);
+    const s = r.resumoSessao(120_000);
+    expect(s).toMatchObject({ segundos: 120, jogo_s: 120, segundo_plano_s: 30, distancia_u: 123, trocas: 2, trocas_por_min: 1.3 });
+  });
+
+  it('GPU por passe: média/p95/máximo e máximo da sessão', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    expect(r.resumoGpu(0)).toBeNull();
+    for (let i = 0; i < 20; i++) r.quadroGpu(i * 16, 1, i === 0 ? 20 : 4, 0.5, 1);
+    const g = r.resumoGpu(320) as Record<string, number[]>;
+    expect(g.cena[2]).toBe(20);
+    expect(g.cena[3]).toBe(20);
+    expect(g.sombra[0]).toBe(1);
+  });
+
+  it('série a cada 10 s, anel de 30 min', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    const a = { fps: 60, p95: 17, heapMb: 80.26, geometrias: 1, texturas: 2, programas: 3, chunks: 4, triangulos: 123_456, chamadas: 5 };
+    let gravadas = 0;
+    for (let t = 0; t <= 2 * 3600_000; t += 1000) if (r.serieDevida(t) && r.amostrarSerie(t, a)) gravadas++;
+    expect(gravadas).toBe(720);
+    const s = r.resumoSerie();
+    expect(s.linhas.length).toBe(CAP_SERIE);
+    expect(s.campos.length).toBe(s.linhas[0].length);
+    expect(s.linhas[0].slice(0, 9)).toEqual([5410, 60, 17, 80.3, 1, 2, 3, 4, 123]);
+  });
+
+  it('colunas: fases, etapas e extras sem sobreposição', () => {
+    expect(F.resto).toBe(N_FASES - 1);
+    expect(E.troca_rebase).toBe(N_FASES);
+    expect(E.msg_worker).toBe(N_FASES + N_ETAPAS - 1);
+    expect(X.trabalho).toBe(N_FASES + N_ETAPAS);
+    expect(X.gc).toBe(COLUNAS - 1);
+  });
+});
