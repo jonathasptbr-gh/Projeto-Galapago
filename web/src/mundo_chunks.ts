@@ -129,6 +129,9 @@ import estiloJson from './data/estilo.json';
 import { lerEstilo } from './estilo';
 import { configurarEstiloChao } from './estilo_chao';
 import { congelarFixo } from './matrizes_fixas';
+import type { ChaoDaSombra } from './sombra_tela';
+import { chaveDoBloco, criarBlocosDaSombra, type GerenteBlocosSombra } from './sombra_blocos';
+import { invalidarSombra } from './sombra_cache';
 import { OTIM } from './otim';
 import { criarEstiloCriatura } from './criatura_estilo';
 
@@ -873,6 +876,8 @@ export interface CenaJanela extends World {
   processarDescarte(orcamentoMs?: number): number;
   /** Marca a janela que a cena está desenhando (o `main` já moveu a `Mundo`). */
   readonly grupoConteudo: THREE.Group;
+  /** L3.2: o grupo cujos filhos são os chunks na cena (`recorte_chunks`). */
+  readonly grupoChunks: THREE.Group;
   /**
    * T6: põe na fila os chunks guardados da lista para montar de novo sobre o
    * campo (já editado) da janela atual. M-L9: a montagem e a troca acontecem
@@ -897,6 +902,15 @@ export interface CenaJanela extends World {
   readonly refeitosPendentes: number;
   /** O chunk `(cx, cz)` está na fila de refeitos? */
   refeitoPendente(cx: number, cz: number): boolean;
+  /**
+   * L3.1: caixas de mundo das malhas de chão na cena (`sombra_tela` limita o
+   * rastro da sombra ao chão sob a vista). Refeitas só quando o chão muda.
+   */
+  chaoDaSombra(): ChaoDaSombra;
+  /** L3.1: o chão mudou fora dos pontos que a cena já vê (rebase): refazer as caixas. */
+  marcarChaoDaSombra(): void;
+  /** L3.3: a sombra da flora por bloco de 2×2 chunks (`sombra_blocos`). */
+  readonly blocosSombra: GerenteBlocosSombra;
 }
 
 export function descartarObjetos(raiz: THREE.Object3D): void {
@@ -1186,6 +1200,49 @@ export async function construirCenaJanela(
   chunksGrupo.name = 'chunks';
   congelarFixo(chunksGrupo);
   conteudo.add(chunksGrupo);
+  // L3.1: as caixas do chão montado para o rastro da sombra (`sombra_tela`).
+  // Toda entrada e saída de chunk passa por `chunksGrupo` (aplicar, troca do
+  // refeito, despejo); `aplicar`, `refazerChunks` e o rebase também marcam.
+  // Um anel de chunks fora da janela, se vier, entra nesta mesma lista.
+  const chaoSombra: { caixas: number[] } = { caixas: [] };
+  let chaoSujo = true;
+  const marcarChao = (): void => {
+    chaoSujo = true;
+  };
+  chunksGrupo.addEventListener('childadded', marcarChao);
+  chunksGrupo.addEventListener('childremoved', marcarChao);
+  // L3.5: chunk (aplicar, refeito de cratera, despejo) ou conteúdo da janela
+  // que entra ou sai avisa o cache da sombra; só redesenha se cair na região
+  // do mapa guardado (C4). A assinatura da cena é a rede.
+  const avisarSombra = (e: { child: THREE.Object3D }): void => invalidarSombra('chunks', e.child);
+  chunksGrupo.addEventListener('childadded', avisarSombra);
+  chunksGrupo.addEventListener('childremoved', avisarSombra);
+  conteudo.addEventListener('childadded', avisarSombra);
+  conteudo.addEventListener('childremoved', avisarSombra);
+  const caixaChao = new THREE.Box3();
+  const chaoDaSombra = (): ChaoDaSombra => {
+    if (!chaoSujo) return chaoSombra;
+    chaoSujo = false;
+    const caixas = chaoSombra.caixas;
+    caixas.length = 0;
+    for (const grupoChunk of chunksGrupo.children) {
+      if (!grupoChunk.visible) continue;
+      for (const o of grupoChunk.children) {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || !m.visible || m.name !== 'terreno_gerado') continue;
+        const geo = m.geometry;
+        if (geo.boundingBox === null) geo.computeBoundingBox();
+        caixaChao.copy(geo.boundingBox!).applyMatrix4(m.matrixWorld);
+        caixas.push(caixaChao.min.x, caixaChao.min.z, caixaChao.max.x, caixaChao.max.z, caixaChao.min.y, caixaChao.max.y);
+      }
+    }
+    return chaoSombra;
+  };
+  // L3.3: as malhas só de sombra da flora por bloco de 2×2 chunks. O grupo
+  // fica invisível (nenhuma câmera o vê) e só aparece dentro do passe de
+  // sombra; os blocos são refeitos lá, quando os chunks do bloco mudam.
+  const blocosSombra = criarBlocosDaSombra();
+  conteudo.add(blocosSombra.grupo);
   const cache = new Map<string, ChunkCena>();
   const edicoesRelevo = opcoes.edicoes ?? ((): readonly EdicaoRelevo[] => []);
   /**
@@ -1226,6 +1283,8 @@ export async function construirCenaJanela(
     const z0 = cz * TAMANHO_CHUNK;
     const grupoChunk = new THREE.Group();
     grupoChunk.name = `chunk:${cx},${cz}`;
+    // L3.3: o bloco de sombra da flora deste chunk (`sombra_blocos`).
+    grupoChunk.userData.blocoSombra = chaveDoBloco(cx, cz);
     let terreno: THREE.Mesh | null = null;
     let relevo: Relevo | null = null;
     let flora: CenaFlora | null = null;
@@ -1791,6 +1850,7 @@ export async function construirCenaJanela(
       if (!grupos.has(filho)) filho.removeFromParent();
     }
     for (const c of prep.chunks) if (c.grupo.parent !== chunksGrupo) chunksGrupo.add(c.grupo);
+    marcarChao();
     conteudoAtual = prep;
     origem = [prep.mapa.origem[0], prep.mapa.origem[1]];
     vegetacao = prep.vegetacao;
@@ -1868,6 +1928,7 @@ export async function construirCenaJanela(
         if (velho.usos > 0) continue;
         cache.delete(chave);
         velho.grupo.removeFromParent();
+        marcarChao();
         filaDescarte.push({ passos: velho.passosDescarte(), proximo: 0 });
         continue;
       }
@@ -1920,6 +1981,7 @@ export async function construirCenaJanela(
     for (const trocar of trocasVivas) trocar(velho, novo);
     if (velho.grupo.parent === chunksGrupo) chunksGrupo.add(novo.grupo);
     velho.grupo.removeFromParent();
+    marcarChao();
     filaDescarte.push({ passos: velho.passosDescarte(), proximo: 0 });
   };
 
@@ -2067,6 +2129,9 @@ export async function construirCenaJanela(
     get grupoConteudo(): THREE.Group {
       return conteudo;
     },
+    get grupoChunks(): THREE.Group {
+      return chunksGrupo;
+    },
     atualizar(novoMapa: MapaGerado, novoMundo: Mundo, dados?: VegetacaoMapa): VegetacaoMapa {
       return montar(novoMapa, novoMundo, dados);
     },
@@ -2105,6 +2170,9 @@ export async function construirCenaJanela(
     get refeitosPendentes(): number {
       return filaRefeitos.length;
     },
+    chaoDaSombra,
+    marcarChaoDaSombra: marcarChao,
+    blocosSombra,
     refeitoPendente(cx: number, cz: number): boolean {
       const chave = chaveDe(cx, cz);
       return filaRefeitos.some((r) => r.chave === chave);

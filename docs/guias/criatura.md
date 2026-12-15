@@ -51,6 +51,8 @@ de forçar estado para examinar a cena, não por essa chave. O menu não tem
 botões de gerar cratera/aterro; mantém **APAGAR EDIÇÕES**. Partículas ficam
 sempre ligadas. Em **MEDIÇÃO**, **PAINEL DEBUG** abre o painel de números
 (o mesmo do `?debug=1`) e **ESPERAR GPU** inclui o desenho na medição; os
-dois persistem. O cartão do topo mostra o fps real e, embaixo, o `potencial`
+dois persistem. Em **SOMBRA (TESTE)**, **SOMBRA NA GRADE** e **SOMBRA
+GUARDADA** (OFF → 0,5 px → 1 px) ligam no jogo as reservas L3.4 e L3.5 da
+sombra para o operador comparar ([web](web.md)); também persistem. O cartão do topo mostra o fps real e, embaixo, o `potencial`
 (quantos quadros caberiam sem o teto da tela, ver [web](web.md)). A HUD e os botões vivem em
 [`index.html`](../../web/index.html) / [`hud.ts`](../../web/src/hud.ts).

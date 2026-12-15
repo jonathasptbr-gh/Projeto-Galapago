@@ -10,6 +10,7 @@ import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS, gruposDePassagemVazios } from './sim/
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, GRAMA_ALTA } from './sim/trilha_baixa';
 import { BRISAS_MAX, GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX } from './sim/vento_porte';
 import { ALTURA, LARGURA } from './sim/natureza';
+import { definirVolumeDeRecorte, volumeDeRecorte } from './recorte_chunks';
 import {
   instanciarGrama,
   prepararCamposGrama,
@@ -1342,6 +1343,9 @@ function gemeaDePrepasse(malha: THREE.InstancedMesh, mat: THREE.Material): THREE
     set: (): void => {},
   });
   g.intersectsFrustum = (frustum: THREE.Frustum): boolean => malha.intersectsFrustum(frustum);
+  // L3.2: o volume da malha (a gêmea testa o dela, com a matriz dela).
+  const volume = volumeDeRecorte(malha);
+  if (volume) definirVolumeDeRecorte(g, volume);
   // Morre com a malha (o `dispose` solta o buffer de instância compartilhado:
   // os dois morrem juntos).
   malha.addEventListener('dispose', () => g.dispose());
@@ -1730,14 +1734,16 @@ export function criarSistemaGrama(
           ? baldes.extensao.subarray((indiceCamada * nBaldes + b) * EXTENSAO_POR_BALDE, (indiceCamada * nBaldes + b + 1) * EXTENSAO_POR_BALDE)
           : null;
         const caixaReal = new THREE.Box3();
+        const caixaDoRecorte = (): THREE.Box3 => !OTIM.subBaldesGrama
+          ? formas.caixaPai
+          : real && OTIM.caixaRealGrama
+            ? caixaRealDaGrama(real, nome, uniforms, caixaReal)
+            : formas.caixa;
         malha.intersectsFrustum = function (this: THREE.InstancedMesh, frustum: THREE.Frustum): boolean {
-          const local = !OTIM.subBaldesGrama
-            ? formas.caixaPai
-            : real && OTIM.caixaRealGrama
-              ? caixaRealDaGrama(real, nome, uniforms, caixaReal)
-              : formas.caixa;
-          return frustum.intersectsBox(_caixaGrama.copy(local).applyMatrix4(this.matrixWorld));
+          return frustum.intersectsBox(_caixaGrama.copy(caixaDoRecorte()).applyMatrix4(this.matrixWorld));
         };
+        // L3.2: a mesma caixa entra na caixa do chunk (`recorte_chunks`).
+        definirVolumeDeRecorte(malha, { caixa: caixaDoRecorte, dono: malha });
         // L2.2 [reserva]: a grama antes do chão (o chão vai a `LessDepth`).
         Object.defineProperty(malha, 'renderOrder', {
           configurable: true,

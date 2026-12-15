@@ -1,0 +1,654 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
+import {
+  ATRASO_MAX_PX,
+  Assinatura,
+  REMENDOS_MAX,
+  SONDA_SOL,
+  alturaSobreOChao,
+  andarDaSombra,
+  caixaDosDinamicos,
+  definirSombraSempreRefeita,
+  escalaMaxima,
+  estadoCacheSombra,
+  guardarVigiados,
+  invalidarSombra,
+  limiarCruzado,
+  pedidosSombra,
+  pxPorUnidade,
+  retanguloNoMapa,
+  verticesDaVista,
+  vigiadosAndaram,
+  vigiadosMudaram,
+  vigiarNaSombra,
+} from '../src/sombra_cache';
+import { definirBlocosDaSombra, definirChaoDaSombra, ligarSombraSoDaTela } from '../src/sombra_tela';
+import { OTIM } from '../src/otim';
+
+/** L3.5: cache do mapa de sombra estático + remendo dos dinâmicos (P1). */
+
+describe('regras puras do cache', () => {
+  it('C3: só redesenha se a mudança do uniforme pode cruzar um limiar da faixa', () => {
+    expect(limiarCruzado(0.3, 0.3, [0, 1])).toBe(false);
+    expect(limiarCruzado(0.3, 0.30001, [0, 1])).toBe(true);
+    // Fora da faixa dos limiares (verão 0 → 0, inverno 1 → 1,2): nada muda na sombra.
+    expect(limiarCruzado(1.1, 1.2, [0, 1])).toBe(false);
+    expect(limiarCruzado(-0.2, -0.1, [0, 1])).toBe(false);
+    // A banda de 1e-4 é conservadora: encostar na faixa já redesenha.
+    expect(limiarCruzado(1.00005, 1.2, [0, 1])).toBe(true);
+    expect(limiarCruzado(-0.1, -0.00005, [0, 1])).toBe(true);
+    // Sem faixa: qualquer mudança.
+    expect(limiarCruzado(5, 6, null)).toBe(true);
+    expect(limiarCruzado(Number.NaN, 0, [0, 1])).toBe(true);
+  });
+
+  it('vigia de uniformes: compara com o valor do último redesenho', () => {
+    const queda = { value: 0 };
+    const atlas = { value: null as unknown };
+    vigiarNaSombra(queda, [0, 1]);
+    vigiarNaSombra(atlas);
+    guardarVigiados();
+    expect(vigiadosMudaram()).toBe(false);
+    queda.value = 0.2;
+    expect(vigiadosMudaram()).toBe(true);
+    guardarVigiados();
+    expect(vigiadosMudaram()).toBe(false);
+    atlas.value = {};
+    expect(vigiadosMudaram()).toBe(true);
+    guardarVigiados();
+    queda.value = 1.5;
+    guardarVigiados();
+    queda.value = 1.7;
+    expect(vigiadosMudaram()).toBe(false);
+    // Quadro a quadro: compara com o quadro anterior e guarda.
+    vigiadosAndaram();
+    expect(vigiadosAndaram()).toBe(false);
+    queda.value = 0.5;
+    expect(vigiadosAndaram()).toBe(true);
+    expect(vigiadosAndaram()).toBe(false);
+  });
+
+  it('atraso da sombra: h·|Δ(d.xz/−d.y)| e px por unidade da ortográfica', () => {
+    const d0 = new THREE.Vector3(0.3, -0.9, 0.1).normalize();
+    expect(andarDaSombra(d0, d0, 20)).toBe(0);
+    const d1 = d0.clone().applyAxisAngle(new THREE.Vector3(0, 0, 1), 1e-3);
+    const esperado = 20 * Math.hypot(d0.x / -d0.y - d1.x / -d1.y, d0.z / -d0.y - d1.z / -d1.y);
+    expect(andarDaSombra(d0, d1, 20)).toBeCloseTo(esperado, 12);
+    expect(andarDaSombra(d0, new THREE.Vector3(1, 0, 0), 1)).toBe(Infinity);
+    const cam = new THREE.OrthographicCamera(-10, 10, 20, -20, 0.1, 100);
+    // 800 px de alto para 40 u: 20 px/u (o eixo x dá 400/20 = 20 também).
+    expect(pxPorUnidade(cam, 400, 800)).toBeCloseTo(20, 12);
+    expect(Number.isNaN(pxPorUnidade(new THREE.PerspectiveCamera(), 400, 800))).toBe(true);
+  });
+
+  it('altura da sombra: do topo ao menor chão tocado pela pegada varrida, nunca abaixo do visto', () => {
+    const dir = new THREE.Vector3(1, -1, 0).normalize();
+    const caixa = new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(1, 10, 1));
+    // Chão: perto a 0, longe (no sentido da luz) a −5, atrás a −20 (a sombra não vai lá).
+    const chao = [-2, -2, 2, 2, 0, 1, 2, -2, 30, 2, -5, 0, -30, -2, -2, 2, -20, 0];
+    expect(alturaSobreOChao(caixa, 10, dir, -8, chao)).toBe(15);
+    // O chão mais baixo visto limita por baixo.
+    expect(alturaSobreOChao(caixa, 10, dir, -3, chao)).toBe(13);
+    expect(alturaSobreOChao(caixa, 10, dir, -3, null)).toBe(13);
+    expect(Number.isNaN(alturaSobreOChao(caixa, 10, dir, Number.NaN, chao))).toBe(true);
+  });
+
+  it('vértices da vista: a caixa recuada para trás do perto, cortada entre o chão e o topo', () => {
+    const cam = new THREE.OrthographicCamera(-5, 5, 5, -5, 1, 60);
+    cam.position.set(0, 30, 30);
+    cam.lookAt(0, 0, 0);
+    cam.updateMatrixWorld();
+    const pv = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    const inv = pv.clone().invert();
+    const cantos: number[] = [];
+    for (const z of [-1, 1]) for (let k = 0; k < 4; k++) {
+      const p = new THREE.Vector3(k & 1 ? 1 : -1, k & 2 ? 1 : -1, z).applyMatrix4(inv);
+      cantos.push(p.x, p.y, p.z);
+    }
+    const saida: number[] = [];
+    const n = verticesDaVista(cantos, -2, 12, saida);
+    expect(n).toBeGreaterThanOrEqual(8);
+    // Pontos sorteados dentro da caixa (com o perto recuado) e da faixa ficam no fecho:
+    // cada um está dentro dos planos que os vértices respeitam — basta conferir que a
+    // faixa de y e a caixa xz dos vértices cobrem os sorteados.
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < n; i++) {
+      x0 = Math.min(x0, saida[i * 3]); x1 = Math.max(x1, saida[i * 3]);
+      y0 = Math.min(y0, saida[i * 3 + 1]); y1 = Math.max(y1, saida[i * 3 + 1]);
+      z0 = Math.min(z0, saida[i * 3 + 2]); z1 = Math.max(z1, saida[i * 3 + 2]);
+    }
+    expect(y0).toBeCloseTo(-2, 9);
+    expect(y1).toBeCloseTo(12, 9);
+    const dirVista = new THREE.Vector3(0, -1, -1).normalize();
+    for (let s = 0; s < 500; s++) {
+      const u = Math.random() * 2 - 1, v = Math.random() * 2 - 1, t = Math.random();
+      // Ponto da vista em qualquer profundidade, inclusive atrás do perto (os feixes).
+      const p = new THREE.Vector3(u, v, t * 2 - 1).applyMatrix4(inv).addScaledVector(dirVista, -Math.random() * 40);
+      if (p.y < -2 || p.y > 12) continue;
+      expect(p.x).toBeGreaterThanOrEqual(x0 - 1e-9);
+      expect(p.x).toBeLessThanOrEqual(x1 + 1e-9);
+      expect(p.z).toBeGreaterThanOrEqual(z0 - 1e-9);
+      expect(p.z).toBeLessThanOrEqual(z1 + 1e-9);
+    }
+    // Câmera sem inclinação (olhando na horizontal): sem região limitada.
+    const plano = cantos.slice();
+    for (let i = 1; i < 24; i += 3) plano[i] = 3;
+    expect(verticesDaVista(plano, -2, 12, saida)).toBe(-1);
+  });
+
+  it('assinatura exata: iguais não mudam; matriz, versão, atributo trocado e lista mais curta mudam', () => {
+    const geo = new THREE.BoxGeometry();
+    const a = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), 3);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial());
+    const s = new Assinatura();
+    const escrever = (...ms: THREE.Mesh[]): boolean => {
+      s.comecar();
+      for (const m of ms) s.malha(m);
+      return s.terminar();
+    };
+    expect(escrever(a, b)).toBe(true);
+    expect(escrever(a, b)).toBe(false);
+    a.instanceMatrix.needsUpdate = true;
+    expect(escrever(a, b)).toBe(true);
+    expect(escrever(a, b)).toBe(false);
+    b.position.x = 1e-9;
+    b.updateMatrixWorld();
+    expect(escrever(a, b)).toBe(true);
+    expect(escrever(a, b)).toBe(false);
+    // Atributo trocado por outro de mesma versão (o caso da copa T3).
+    geo.setAttribute('position', geo.getAttribute('position').clone());
+    expect(escrever(a, b)).toBe(true);
+    a.count = 2;
+    expect(escrever(a, b)).toBe(true);
+    expect(escrever(a)).toBe(true);
+    expect(escrever(a)).toBe(false);
+    a.customDepthMaterial = new THREE.MeshDepthMaterial();
+    expect(escrever(a)).toBe(true);
+    a.customDepthMaterial.needsUpdate = true;
+    expect(escrever(a)).toBe(true);
+  });
+
+  it('escala máxima: exata em rotação × escala uniforme, cota acima no resto', () => {
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(1, 2, 3), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, 1, -2)), new THREE.Vector3(0.25, 0.25, 0.25));
+    expect(escalaMaxima(m)).toBeCloseTo(0.25, 12);
+    const n = new THREE.Matrix4().makeScale(1, 3, 1).multiply(new THREE.Matrix4().makeRotationZ(0.7));
+    const sv = 3; // maior valor singular
+    expect(escalaMaxima(n)).toBeGreaterThanOrEqual(sv - 1e-12);
+  });
+
+  it('caixa dos dinâmicos: cobre todo vértice da malha com esqueleto em poses sorteadas', () => {
+    const geo = new THREE.CylinderGeometry(0.3, 0.3, 4, 8, 8);
+    const pos = geo.attributes.position;
+    const idx: number[] = [], pes: number[] = [];
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i) + 2; // 0..4
+      const w = Math.min(1, Math.max(0, y / 4));
+      idx.push(0, 1, 0, 0);
+      pes.push(1 - w, w, 0, 0);
+    }
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(pes, 4));
+    const osso0 = new THREE.Bone();
+    const osso1 = new THREE.Bone();
+    osso0.position.y = -2;
+    osso1.position.y = 4;
+    osso0.add(osso1);
+    const malha = new THREE.SkinnedMesh(geo, new THREE.MeshBasicMaterial());
+    malha.castShadow = true;
+    const raiz = new THREE.Group();
+    raiz.add(malha, osso0);
+    raiz.scale.setScalar(0.25);
+    raiz.position.set(10, 2, -3);
+    raiz.updateMatrixWorld(true);
+    malha.bind(new THREE.Skeleton([osso0, osso1]));
+    const caixa = new THREE.Box3();
+    const v = new THREE.Vector3();
+    for (let s = 0; s < 40; s++) {
+      osso1.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      osso0.rotation.z = Math.random();
+      raiz.rotation.y = Math.random() * 6;
+      raiz.updateMatrixWorld(true);
+      malha.skeleton.update();
+      expect(caixaDosDinamicos([raiz], caixa)).toBe(true);
+      caixa.expandByScalar(1e-6);
+      for (let i = 0; i < pos.count; i++) {
+        malha.getVertexPosition(i, v);
+        v.applyMatrix4(malha.matrixWorld);
+        expect(caixa.containsPoint(v)).toBe(true);
+      }
+    }
+  });
+
+  it('retângulo no mapa: texels da caixa vista pela câmera da sombra; fora do mapa é null', () => {
+    const cam = new THREE.OrthographicCamera(-34, 34, 46, -46, 1, 180);
+    cam.position.set(0, 70, 0);
+    cam.lookAt(0, 0, 0);
+    cam.updateMatrixWorld();
+    const saida: [number, number, number, number] = [0, 0, 0, 0];
+    const caixa = new THREE.Box3(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 2, 1));
+    const r = retanguloNoMapa(caixa, cam.matrixWorldInverse, cam.projectionMatrix, 4096, 4096, 3, saida);
+    expect(r).not.toBeNull();
+    // 2 u em 68 u de 4096 texels: ~120 texels + folga.
+    expect(r![2]).toBeGreaterThanOrEqual(Math.ceil((2 / 68) * 4096));
+    expect(r![2]).toBeLessThanOrEqual(Math.ceil((2 / 68) * 4096) + 8);
+    const longe = new THREE.Box3(new THREE.Vector3(33, 0, 0), new THREE.Vector3(36, 1, 1));
+    expect(retanguloNoMapa(longe, cam.matrixWorldInverse, cam.projectionMatrix, 4096, 4096, 3, saida)).toBeNull();
+  });
+});
+
+// --- o envoltório com renderer de mentira ----------------------------------
+
+interface Passe {
+  desenhados: THREE.Object3D[];
+  tesoura: number[] | null;
+}
+
+/** Uma cópia de profundidade como a GPU a faria: de onde leu e onde gravou (os framebuffers ligados de verdade). */
+interface Copia {
+  de: object | null;
+  para: object | null;
+}
+
+function rendererFalso() {
+  const passes: Passe[] = [];
+  const copias: Copia[] = [];
+  let alvoAtual: unknown = null;
+  const alvoCena = { width: 400, height: 800 };
+  const FRAMEBUFFER = 0x8d40, READ_FRAMEBUFFER = 0x8ca8, DRAW_FRAMEBUFFER = 0x8ca9;
+  // O GL de verdade: ligar FRAMEBUFFER liga o READ e o DRAW.
+  const real = { read: null as object | null, draw: null as object | null };
+  const gl = {
+    FRAMEBUFFER, READ_FRAMEBUFFER, DRAW_FRAMEBUFFER, DEPTH_BUFFER_BIT: 0x100, NEAREST: 0x2600,
+    drawingBufferWidth: 400, drawingBufferHeight: 800,
+    invalidateFramebuffer: vi.fn(),
+    bindFramebuffer: (alvo: number, fb: object | null): void => {
+      if (alvo === FRAMEBUFFER || alvo === READ_FRAMEBUFFER) real.read = fb;
+      if (alvo === FRAMEBUFFER || alvo === DRAW_FRAMEBUFFER) real.draw = fb;
+    },
+    blitFramebuffer: vi.fn(() => {
+      copias.push({ de: real.read, para: real.draw });
+    }),
+  };
+  // O registro do `WebGLState.bindFramebuffer` do three 0.187: pula o bind igual
+  // ao anotado; FRAMEBUFFER anota também o DRAW (e vice-versa), nunca o READ.
+  const anotado = new Map<number, object | null>();
+  const bindDoThree = (alvo: number, fb: object | null): boolean => {
+    if (anotado.has(alvo) && anotado.get(alvo) === fb) return false;
+    gl.bindFramebuffer(alvo, fb);
+    anotado.set(alvo, fb);
+    if (alvo === DRAW_FRAMEBUFFER) anotado.set(FRAMEBUFFER, fb);
+    if (alvo === FRAMEBUFFER) anotado.set(DRAW_FRAMEBUFFER, fb);
+    return true;
+  };
+  const props = new Map<unknown, { __webglFramebuffer: object }>();
+  const fbDe = (alvo: unknown): object | null => (alvo === null ? null : r.properties.get(alvo).__webglFramebuffer);
+  let limpezas = 0;
+  const r = {
+    shadowMap: {
+      enabled: true,
+      autoUpdate: true,
+      needsUpdate: false,
+      type: THREE.PCFShadowMap,
+      render: (luzes: THREE.Light[], cena: THREE.Object3D) => {
+        // Como o three: cria o mapa, põe a câmera, liga o alvo, limpa e desenha quem projeta.
+        const antes = alvoAtual;
+        const sol = luzes[0] as THREE.DirectionalLight;
+        if (!sol.shadow.map) {
+          const m = new THREE.WebGLRenderTarget(sol.shadow.mapSize.x, sol.shadow.mapSize.y);
+          m.depthTexture = new THREE.DepthTexture(m.width, m.height, THREE.UnsignedIntType);
+          sol.shadow.map = m;
+        }
+        sol.shadow.updateMatrices(sol);
+        const mapa = sol.shadow.map as THREE.WebGLRenderTarget;
+        r.setRenderTarget(mapa);
+        r.clear();
+        const desenhados: THREE.Object3D[] = [];
+        const visitar = (o: THREE.Object3D): void => {
+          if (!o.visible) return;
+          if ((o as THREE.Mesh).isMesh && o.castShadow) desenhados.push(o);
+          for (const f of o.children) visitar(f);
+        };
+        visitar(cena);
+        passes.push({ desenhados, tesoura: mapa.scissorTest ? mapa.scissor.toArray() : null });
+        r.setRenderTarget(antes);
+      },
+    },
+    state: {
+      buffers: { color: { setMask: vi.fn() }, depth: { getReversed: () => false } },
+      setScissorTest: vi.fn(),
+      bindFramebuffer: bindDoThree,
+    },
+    properties: {
+      get: (o: unknown) => {
+        // Cada framebuffer com o seu número (o `toEqual` das cópias os distingue).
+        if (!props.has(o)) props.set(o, { __webglFramebuffer: { fb: props.size } });
+        return props.get(o)!;
+      },
+    },
+    getContext: () => gl,
+    getRenderTarget: () => alvoAtual,
+    setRenderTarget: (alvo: unknown) => {
+      alvoAtual = alvo;
+      // Como o three: o alvo entra por FRAMEBUFFER (a cena tem o seu framebuffer).
+      bindDoThree(FRAMEBUFFER, fbDe(alvo));
+    },
+    getActiveCubeFace: () => 0,
+    getActiveMipmapLevel: () => 0,
+    initRenderTarget: vi.fn(),
+    clear: () => {
+      limpezas++;
+    },
+  };
+  r.setRenderTarget(alvoCena);
+  return { r: r as unknown as THREE.WebGLRenderer, passes, gl, copias, fbDe, alvoCena, limpezas: () => limpezas };
+}
+
+/** O mundo do teste: sol a ~60°, chão, uma árvore, uma pedra longe e o "lobo" (dinâmico). */
+function mundo() {
+  const sol = new THREE.DirectionalLight(0xffffff, 1);
+  sol.castShadow = true;
+  sol.shadow.mapSize.set(1024, 1024);
+  const sc = sol.shadow.camera;
+  sc.left = -34; sc.right = 34; sc.top = 46; sc.bottom = -46; sc.near = 1; sc.far = 180;
+  sc.updateProjectionMatrix();
+  const dir = new THREE.Vector3(0.3, 0.85, 0.2).normalize();
+  const posicionar = (foco: THREE.Vector3, d = dir): void => {
+    sol.target.position.copy(foco);
+    sol.position.copy(foco).addScaledVector(d, 70);
+    sol.updateMatrixWorld();
+    sol.target.updateMatrixWorld();
+  };
+  posicionar(new THREE.Vector3());
+  const cena = new THREE.Scene();
+  const chao = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial());
+  chao.castShadow = true;
+  const arvore = new THREE.Mesh(new THREE.BoxGeometry(1, 8, 1).translate(0, 4, 0), new THREE.MeshLambertMaterial());
+  arvore.castShadow = true;
+  arvore.position.set(2, 0, -1);
+  const longe = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial());
+  longe.castShadow = true;
+  longe.position.set(200, 0, 200);
+  const lobo = new THREE.Group();
+  lobo.userData.sombraDinamica = true;
+  const corpoLobo = new THREE.Mesh(new THREE.BoxGeometry(1, 0.6, 0.4), new THREE.MeshLambertMaterial());
+  corpoLobo.castShadow = true;
+  lobo.add(corpoLobo);
+  lobo.position.set(0, 0.5, 0);
+  cena.add(chao, arvore, longe, lobo, sol, sol.target);
+  cena.updateMatrixWorld(true);
+  const camera = new THREE.OrthographicCamera(-8, 8, 16, -16, 1, 70);
+  camera.position.set(0, 30, 30);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  return { sol, cena, camera, chao, arvore, longe, lobo, posicionar, dir };
+}
+
+describe('cache do mapa de sombra no passe (L3.5)', () => {
+  // A chave nasce desligada ([reserva]); aqui o caminho novo é o testado.
+  const cachePadrao = OTIM.cacheSombra;
+  beforeEach(() => {
+    OTIM.cacheSombra = true;
+    // O chão montado (o rastro e a altura do atraso): uma caixa de 60 × 60 em y 0.
+    definirChaoDaSombra(() => ({ caixas: [-30, -30, 30, 30, 0, 0] }));
+    definirBlocosDaSombra(null);
+    pedidosSombra.tudo = '';
+    pedidosSombra.objetos.length = 0;
+  });
+  afterEach(() => {
+    definirChaoDaSombra(null);
+    definirSombraSempreRefeita(null);
+    OTIM.cacheSombra = cachePadrao;
+    estadoCacheSombra.referencia = false;
+  });
+
+  function quadro(f: ReturnType<typeof rendererFalso>, m: ReturnType<typeof mundo>): { ultimo: string; motivo: string; passes: Passe[] } {
+    const antes = f.passes.length;
+    m.cena.updateMatrixWorld(true);
+    f.r.shadowMap.render([m.sol], m.cena, m.camera);
+    return { ultimo: estadoCacheSombra.ultimo, motivo: estadoCacheSombra.ultimoMotivo, passes: f.passes.slice(antes) };
+  }
+
+  it('redesenha o estático, remenda só o lobo e devolve a matriz do cache', () => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    // 1º quadro: o mapa ainda não existe — o caminho de antes.
+    expect(quadro(f, m).ultimo).toBe('inteiro');
+    // 2º: redesenho (o estático sem o lobo) e o lobo por cima, na tesoura.
+    const q2 = quadro(f, m);
+    expect(q2.ultimo).toBe('redesenho');
+    expect(q2.passes).toHaveLength(2);
+    expect(q2.passes[0].desenhados).toContain(m.arvore);
+    expect(q2.passes[0].desenhados).not.toContain(m.longe);
+    expect(q2.passes[0].desenhados).not.toContain(m.lobo.children[0]);
+    expect(q2.passes[0].tesoura).toBeNull();
+    expect(q2.passes[1].desenhados).toEqual([m.lobo.children[0]]);
+    expect(q2.passes[1].tesoura).not.toBeNull();
+    const matriz = m.sol.shadow.matrix.clone();
+    // 3º: nada mudou — remendo: devolve o retângulo velho, guarda o novo, desenha o lobo.
+    f.gl.blitFramebuffer.mockClear();
+    f.gl.invalidateFramebuffer.mockClear();
+    const limpou = f.limpezas();
+    const q3 = quadro(f, m);
+    expect(q3.ultimo).toBe('remendo');
+    expect(q3.passes).toHaveLength(1);
+    expect(q3.passes[0].desenhados).toEqual([m.lobo.children[0]]);
+    expect(f.gl.blitFramebuffer).toHaveBeenCalledTimes(2);
+    // Sem limpar o mapa; a cor é descartada ao entrar (nada a carregar).
+    expect(f.limpezas()).toBe(limpou);
+    expect(f.gl.invalidateFramebuffer).toHaveBeenCalledWith(f.gl.FRAMEBUFFER, [0x8ce0]);
+    expect(m.sol.shadow.matrix.equals(matriz)).toBe(true);
+    // O lobo anda: continua remendo (ele é dinâmico).
+    m.lobo.position.x = 0.7;
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    expect(m.sol.shadow.matrix.equals(matriz)).toBe(true);
+  });
+
+  it('cada cópia lê e grava os alvos certos com a regra de bind do GL (redesenho → remendo → teto, o lobo parando em outro lugar)', () => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    quadro(f, m);
+    f.copias.length = 0;
+    // Redesenho: guarda na reserva o estático do retângulo do lobo.
+    expect(quadro(f, m).ultimo).toBe('redesenho');
+    const mapa = f.fbDe(m.sol.shadow.map);
+    expect(f.copias).toHaveLength(1);
+    const reserva = f.copias[0].para;
+    expect(reserva).not.toBeNull();
+    expect(reserva).not.toBe(mapa);
+    expect(reserva).not.toBe(f.fbDe(f.alvoCena));
+    expect(f.copias.splice(0)).toEqual([{ de: mapa, para: reserva }]);
+    const ciclo = (): void => {
+      // Remendos: devolve o velho ao mapa e guarda o novo; o teto redesenha e guarda.
+      for (let i = 0; i < REMENDOS_MAX; i++) {
+        expect(quadro(f, m).ultimo).toBe('remendo');
+        expect(f.copias.splice(0)).toEqual([
+          { de: reserva, para: mapa },
+          { de: mapa, para: reserva },
+        ]);
+      }
+      expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'teto' });
+      // Antes da correção, esta lia do alvo da cena (o READ anotado ainda era o mapa).
+      expect(f.copias.splice(0)).toEqual([{ de: mapa, para: reserva }]);
+    };
+    ciclo();
+    // O lobo anda e para em outro lugar: os mesmos alvos, ciclo após ciclo.
+    m.lobo.position.set(3, 0.5, 2);
+    ciclo();
+    m.lobo.position.set(-2, 0.5, 1);
+    ciclo();
+    ciclo();
+  });
+
+  it('redesenha pelos motivos: teto, cena, sol, uniforme, produtor, vista; o chunk longe não redesenha', () => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    quadro(f, m);
+    expect(quadro(f, m).motivo).toBe('inicio');
+    // Teto: o 8º quadro depois do redesenho redesenha.
+    for (let i = 0; i < REMENDOS_MAX; i++) expect(quadro(f, m).ultimo).toBe('remendo');
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'teto' });
+    // Cena: a árvore mexe (comparação exata da matriz).
+    m.arvore.position.x += 1e-6;
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'cena' });
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    // A pedra longe (fora da região) mexe: o mapa não muda.
+    m.longe.position.x += 3;
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    // Sol: um passo minúsculo fica no cache; um maior que 0,5 px redesenha.
+    m.posicionar(new THREE.Vector3(), m.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 1e-6));
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    expect(estadoCacheSombra.atrasoPx).toBeLessThanOrEqual(ATRASO_MAX_PX);
+    // Um passo de 1e-3 por quadro (menos de 0,5 px): o atraso soma até passar e redesenha.
+    const passo = (k: number): void => m.posicionar(new THREE.Vector3(), m.dir.clone().applyAxisAngle(new THREE.Vector3(0, 0, 1), k * 1e-3));
+    let k = 0;
+    let q = quadro(f, m);
+    while (q.ultimo === 'remendo' && k < 50) {
+      passo(++k);
+      q = quadro(f, m);
+    }
+    expect(q).toMatchObject({ ultimo: 'redesenho', motivo: 'sol' });
+    expect(k).toBeGreaterThan(1);
+    expect(estadoCacheSombra.atrasoMaxPx).toBeLessThanOrEqual(ATRASO_MAX_PX);
+    // Sol rápido: o passo de UM quadro já passa do tolerado — o caminho de antes, sem conferir.
+    passo(k + 100);
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'inteiro', motivo: 'sol' });
+    expect(estadoCacheSombra.passoSolPx).toBeGreaterThan(ATRASO_MAX_PX);
+    // O sol para: o cache volta, redesenhando pelo sol.
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'sol' });
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    // Uniforme vigiado da profundidade.
+    const queda = { value: 0 };
+    vigiarNaSombra(queda, [0, 1]);
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'inteiro', motivo: 'uniforme' });
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'uniforme' });
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    // Andando (o outono): o caminho de antes enquanto anda; parou, redesenha e volta ao remendo.
+    queda.value = 0.4;
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'inteiro', motivo: 'uniforme' });
+    queda.value = 0.41;
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'inteiro', motivo: 'uniforme' });
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'uniforme' });
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    // Fora da faixa dos limiares (inverno: 1,2 → 1,3) não muda a sombra.
+    queda.value = 1.2;
+    quadro(f, m);
+    quadro(f, m);
+    queda.value = 1.3;
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    // Sol baixo (amanhecer, entardecer): o caminho de antes todo quadro.
+    m.posicionar(new THREE.Vector3(), new THREE.Vector3(0.97, 0.2, 0).normalize());
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'inteiro', motivo: 'solBaixo' });
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'inteiro', motivo: 'solBaixo' });
+    m.posicionar(new THREE.Vector3());
+    quadro(f, m);
+    quadro(f, m);
+    // Produtores: sem objeto redesenha; com objeto, só se cair na região (C4).
+    invalidarSombra('qualidade');
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'qualidade' });
+    invalidarSombra('chunks', m.longe);
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    invalidarSombra('chunks', m.arvore);
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'produtor' });
+    // Pose: o foco anda (a câmera da sombra é outra). Andando, o caminho de
+    // antes; parou, redesenha uma vez e volta ao remendo.
+    m.posicionar(new THREE.Vector3(0.5, 0, 0));
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'inteiro', motivo: 'pose' });
+    m.posicionar(new THREE.Vector3(0.75, 0, 0));
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'inteiro', motivo: 'pose' });
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'pose' });
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    // A mola da câmera assentando: um float a menos já é outra pose.
+    m.posicionar(new THREE.Vector3(0.75 + 1e-12, 0, 0));
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'inteiro', motivo: 'pose' });
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'pose' });
+    m.posicionar(new THREE.Vector3());
+    quadro(f, m);
+    quadro(f, m);
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    // Vista: a câmera anda 1 u (dentro da folga) e depois 6 u, com o foco parado.
+    // (Zoom e giro da câmera mexem a vista sem mexer o foco.)
+    m.camera.position.x += 1;
+    m.camera.updateMatrixWorld();
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    m.camera.position.x += 5;
+    m.camera.updateMatrixWorld();
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'vista' });
+  });
+
+  it('acelerador, chave desligada, referência e pulo noturno', () => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    quadro(f, m);
+    quadro(f, m);
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    // C11: com o acelerador, o caminho de antes todo quadro.
+    let acelerado = true;
+    definirSombraSempreRefeita(() => acelerado);
+    expect(quadro(f, m).ultimo).toBe('inteiro');
+    acelerado = false;
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'inteiro' });
+    // Chave desligada: o caminho de antes; religada, redesenha.
+    OTIM.cacheSombra = false;
+    const q = quadro(f, m);
+    expect(q.ultimo).toBe('inteiro');
+    expect(q.passes[0].desenhados).toContain(m.lobo.children[0]);
+    OTIM.cacheSombra = true;
+    expect(quadro(f, m).ultimo).toBe('redesenho');
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    // Referência (captura) num mapa à parte: o cache continua valendo.
+    const mapa = m.sol.shadow.map;
+    const outro = new THREE.WebGLRenderTarget(1024, 1024);
+    outro.depthTexture = new THREE.DepthTexture(1024, 1024, THREE.UnsignedIntType);
+    m.sol.shadow.map = outro;
+    estadoCacheSombra.referencia = true;
+    quadro(f, m);
+    estadoCacheSombra.referencia = false;
+    m.sol.shadow.map = mapa;
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    // C12: o pulo noturno deixa o mapa velho; a volta da luz redesenha.
+    m.sol.intensity = 0;
+    expect(quadro(f, m).passes).toHaveLength(0);
+    m.sol.intensity = 1;
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'noite' });
+  });
+
+  it('sol rápido: caminho de antes, com uma sonda a cada SONDA_SOL quadros que mede a altura de novo', () => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    quadro(f, m);
+    quadro(f, m);
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    const eixo = new THREE.Vector3(0, 0, 1);
+    const ultimos: string[] = [];
+    for (let i = 1; i <= 2 * SONDA_SOL + 4; i++) {
+      m.posicionar(new THREE.Vector3(), m.dir.clone().applyAxisAngle(eixo, i * 0.01));
+      ultimos.push(quadro(f, m).ultimo);
+    }
+    // Só a sonda (redesenho + conferência que redesenha pelo sol) vai ao cache.
+    const noCache = ultimos.map((u, i) => (u === 'inteiro' ? -1 : i)).filter((i) => i >= 0);
+    expect(noCache).toEqual([SONDA_SOL - 1, SONDA_SOL, 2 * SONDA_SOL, 2 * SONDA_SOL + 1]);
+    expect(estadoCacheSombra.ultimoMotivo).toBe('sol');
+  });
+
+  it('C1: o redesenho corta pela região do cache (folga), o caminho de antes pela tela', () => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    // Uma pedra 4,5 u para fora do plano lateral da vista, do lado para onde a
+    // sombra se afasta (entre MARGEM e MARGEM + folga).
+    const borda = new THREE.Mesh(new THREE.SphereGeometry(0.01), new THREE.MeshLambertMaterial());
+    borda.castShadow = true;
+    borda.position.set(-(8 + 0.01 + 4.5), 0, 0);
+    m.cena.add(borda);
+    OTIM.cacheSombra = false;
+    quadro(f, m);
+    expect(quadro(f, m).passes[0].desenhados).not.toContain(borda);
+    OTIM.cacheSombra = true;
+    expect(quadro(f, m).passes[0].desenhados).toContain(borda);
+  });
+});

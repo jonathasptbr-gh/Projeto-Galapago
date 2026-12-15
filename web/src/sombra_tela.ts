@@ -1,6 +1,31 @@
 import * as THREE from 'three';
 import type { CronometroGpu } from './cronometro_gpu';
 import { OTIM } from './otim';
+import { encaixarSombraNoTexel } from './sombra_encaixe';
+import {
+  AJUSTE_CACHE,
+  Assinatura,
+  FOLGA_CACHE,
+  FOLGA_CAIXA_TEXELS,
+  FOLGA_RETANGULO,
+  REMENDOS_MAX,
+  RESERVA,
+  SOL_BAIXO,
+  SONDA_SOL,
+  alturaSobreOChao,
+  andarDaSombra,
+  caixaDosDinamicos,
+  contarMotivo,
+  estadoCacheSombra,
+  guardarVigiados,
+  pedidosSombra,
+  pxPorUnidade,
+  retanguloNoMapa,
+  sombraSempreRefeita,
+  verticesDaVista,
+  vigiadosAndaram,
+  vigiadosMudaram,
+} from './sombra_cache';
 
 /**
  * SOMBRA SÓ DO QUE PODE APARECER NA TELA (otimização, 2026-12-12).
@@ -11,7 +36,8 @@ import { OTIM } from './otim';
  * que a cena inteira. Metade deles faz sombra num chão que a câmera não vê.
  *
  * Aqui, antes de o three montar o mapa, cada objeto é varrido no sentido da luz
- * (a sombra cai do objeto para longe do sol, até o fundo da câmera da sombra):
+ * (a sombra cai do objeto para longe do sol, até o chão que a vista enxerga
+ * — L3.1, abaixo — ou, sem ele, até o fundo da câmera da sombra):
  * se nem o objeto nem esse rastro tocam o volume da câmera, a sombra dele não
  * pode cair em nenhum pixel desenhado — nem no chão, nem na água, nem no ar
  * dos feixes, que reconstroem pontos de dentro do mesmo volume. Ele fica fora
@@ -33,9 +59,13 @@ const MARGEM = 3;
 
 const _frustum = new THREE.Frustum();
 const _pv = new THREE.Matrix4();
+const _pvInv = new THREE.Matrix4();
 const _esfera = new THREE.Sphere();
 const _dir = new THREE.Vector3();
 const _alvo = new THREE.Vector3();
+const _canto = new THREE.Vector3();
+/** Os 4 cantos da vista no plano de perto e os 4 no de longe (x, y, z em sequência). */
+const _cantos = new Float64Array(24);
 /** Chave de conferência (capturas comparam o quadro com e sem o corte). */
 let corteLigado = true;
 export function definirSombraSoDaTela(ligado: boolean): void {
@@ -65,6 +95,175 @@ export function sombraPodeAparecer(
     if (Math.max(d0, d1) < -raio) return false;
   }
   return true;
+}
+
+/*
+ * RASTRO SÓ ATÉ O CHÃO (L3.1, 2026-12-15).
+ *
+ * O rastro de cada objeto ia até o fundo da câmera da sombra (179 u). Só que
+ * nenhum ponto em que a sombra é lida fica abaixo do chão que a vista enxerga:
+ * se todo raio da vista atravessa a faixa de alturas do chão montado por cima
+ * de chão (a malha de altura é contínua), ele bate no chão antes de descer
+ * abaixo do menor y desse chão — o que se desenha ali (chão, água, grama,
+ * flora) e o ar dos feixes (marcha do ponto desenhado para a câmera, que
+ * sobe) ficam acima. Então o rastro para quando o objeto, com a folga, passa
+ * abaixo desse y. Quando a vista não fica toda sobre o chão (a borda da janela
+ * na tela: os feixes leem o ar do vazio até 40 u abaixo do foco) ou o sol é
+ * rasante, volta o rastro inteiro.
+ */
+
+/**
+ * O chão montado da cena, dado pela cena (`mundo_chunks`): caixa de mundo de
+ * cada malha de chão, `[x0, z0, x1, z1, y0, y1]` em sequência. Todo chão que
+ * pode aparecer na tela entra (um anel fora da janela, se vier, também).
+ */
+export interface ChaoDaSombra {
+  readonly caixas: ArrayLike<number>;
+}
+
+/** Abaixo disto (−dir.y), o sol é rasante: o rastro fica inteiro (far − near). */
+export const DIR_Y_RASANTE = 0.02;
+
+let fonteChao: (() => ChaoDaSombra | null) | null = null;
+/** Liga (ou solta, com `null`) quem dá o chão montado. Sem ele, o rastro fica inteiro. */
+export function definirChaoDaSombra(fonte: (() => ChaoDaSombra | null) | null): void {
+  fonteChao = fonte;
+}
+
+/** O que o último passe usou (captura e testes): o y do chão (`NaN` = rastro inteiro) e quantos saíram. */
+export const ultimoCorteSombra = { yChao: Number.NaN, desligados: 0 };
+
+const _xs: number[] = [];
+const _zs: number[] = [];
+
+/** O retângulo xz fechado [x0, x1] × [z0, z1] fica inteiro dentro da união das caixas? */
+export function retanguloCoberto(caixas: ArrayLike<number>, x0: number, z0: number, x1: number, z1: number): boolean {
+  if (!(x1 >= x0 && z1 >= z0)) return false;
+  // Grade comprimida: as bordas das caixas cortam o retângulo em células;
+  // cada célula fica inteira dentro de uma caixa ou de nenhuma.
+  _xs.length = 0;
+  _zs.length = 0;
+  _xs.push(x0, x1);
+  _zs.push(z0, z1);
+  for (let i = 0; i + 5 < caixas.length; i += 6) {
+    const bx0 = caixas[i], bz0 = caixas[i + 1], bx1 = caixas[i + 2], bz1 = caixas[i + 3];
+    if (bx0 > x1 || bx1 < x0 || bz0 > z1 || bz1 < z0) continue;
+    if (bx0 > x0 && bx0 < x1) _xs.push(bx0);
+    if (bx1 > x0 && bx1 < x1) _xs.push(bx1);
+    if (bz0 > z0 && bz0 < z1) _zs.push(bz0);
+    if (bz1 > z0 && bz1 < z1) _zs.push(bz1);
+  }
+  _xs.sort((a, b) => a - b);
+  _zs.sort((a, b) => a - b);
+  for (let a = 0; a + 1 < _xs.length; a++) {
+    if (_xs[a + 1] === _xs[a] && _xs.length > 2) continue;
+    const mx = (_xs[a] + _xs[a + 1]) / 2;
+    for (let b = 0; b + 1 < _zs.length; b++) {
+      if (_zs[b + 1] === _zs[b] && _zs.length > 2) continue;
+      const mz = (_zs[b] + _zs[b + 1]) / 2;
+      let dentro = false;
+      for (let i = 0; i + 5 < caixas.length && !dentro; i += 6) {
+        dentro = caixas[i] <= mx && mx <= caixas[i + 2] && caixas[i + 1] <= mz && mz <= caixas[i + 3];
+      }
+      if (!dentro) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Menor y de chão que a vista pode enxergar, ou `NaN` se algum raio da vista
+ * pode passar sem bater no chão montado. `cantos`: os 4 cantos da vista no
+ * plano de perto e depois os 4 no de longe (mundo, x y z em sequência; o
+ * canto k de perto e o k de longe estão no mesmo raio).
+ *
+ * Os quatro raios dos cantos cruzam a faixa [menor y, maior y] do chão; o
+ * pedaço da vista dentro da faixa fica no fecho desses 8 pontos. Se a caixa xz
+ * dele está coberta pelo chão e o plano de perto fica acima da faixa e o de
+ * longe abaixo, todo raio desce sobre a malha contínua e a cruza dentro da
+ * faixa. O y devolvido é o menor das caixas que tocam esse pedaço (só elas
+ * têm chão sob a vista).
+ */
+export function chaoMinimoSobAVista(cantos: ArrayLike<number>, caixas: ArrayLike<number>): number {
+  let yMin = Infinity;
+  let yMax = -Infinity;
+  for (let i = 0; i + 5 < caixas.length; i += 6) {
+    yMin = Math.min(yMin, caixas[i + 4]);
+    yMax = Math.max(yMax, caixas[i + 5]);
+  }
+  if (!(yMin <= yMax)) return Number.NaN;
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (let k = 0; k < 4; k++) {
+    const px = cantos[k * 3], py = cantos[k * 3 + 1], pz = cantos[k * 3 + 2];
+    const lx = cantos[12 + k * 3], ly = cantos[12 + k * 3 + 1], lz = cantos[12 + k * 3 + 2];
+    if (!(py > yMax && ly < yMin)) return Number.NaN;
+    for (const y of [yMax, yMin]) {
+      const t = (py - y) / (py - ly);
+      const x = px + (lx - px) * t;
+      const z = pz + (lz - pz) * t;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (z < z0) z0 = z;
+      if (z > z1) z1 = z;
+    }
+  }
+  if (!retanguloCoberto(caixas, x0, z0, x1, z1)) return Number.NaN;
+  let yVisto = Infinity;
+  for (let i = 0; i + 5 < caixas.length; i += 6) {
+    if (caixas[i] > x1 || caixas[i + 2] < x0 || caixas[i + 1] > z1 || caixas[i + 3] < z0) continue;
+    yVisto = Math.min(yVisto, caixas[i + 4]);
+  }
+  return yVisto;
+}
+
+/**
+ * Comprimento do rastro de uma esfera (centro em `centroY`, `raio` já com a
+ * folga) no sentido da luz (`dirY` < 0 de dia): até a esfera inteira passar
+ * abaixo de `yChao`. Sem chão (`NaN`) ou com o sol rasante, `maximo`.
+ */
+export function rastroAteOChao(centroY: number, raio: number, dirY: number, yChao: number, maximo: number): number {
+  if (!Number.isFinite(yChao) || -dirY <= DIR_Y_RASANTE) return maximo;
+  return Math.min(maximo, Math.max(0, (centroY + raio - yChao) / -dirY));
+}
+
+/**
+ * O y do chão sob a vista da câmera (`pv` = projeção × vista) para o rastro,
+ * ou `NaN` (rastro inteiro).
+ */
+function chaoDaVista(pv: THREE.Matrix4, camera: THREE.Camera): number {
+  const chao = fonteChao?.() ?? null;
+  if (!chao || chao.caixas.length < 6) return Number.NaN;
+  cantosDaVista(pv, camera);
+  return chaoMinimoSobAVista(_cantos, chao.caixas);
+}
+
+/** Os 8 cantos da vista (`pv` = projeção × vista) em `_cantos`: 4 de perto, depois 4 de longe. */
+function cantosDaVista(pv: THREE.Matrix4, camera: THREE.Camera): void {
+  const reversa = (camera as { reversedDepth?: boolean }).reversedDepth === true;
+  const zPerto = reversa ? 1 : camera.coordinateSystem === THREE.WebGPUCoordinateSystem ? 0 : -1;
+  const zLonge = reversa ? 0 : 1;
+  _pvInv.copy(pv).invert();
+  for (let k = 0; k < 4; k++) {
+    const nx = k & 1 ? 1 : -1;
+    const ny = k & 2 ? 1 : -1;
+    _canto.set(nx, ny, zPerto).applyMatrix4(_pvInv);
+    _cantos[k * 3] = _canto.x;
+    _cantos[k * 3 + 1] = _canto.y;
+    _cantos[k * 3 + 2] = _canto.z;
+    _canto.set(nx, ny, zLonge).applyMatrix4(_pvInv);
+    _cantos[12 + k * 3] = _canto.x;
+    _cantos[12 + k * 3 + 1] = _canto.y;
+    _cantos[12 + k * 3 + 2] = _canto.z;
+  }
+}
+
+/** Menor y das caixas de chão montado (`NaN` sem chão): o chão mais baixo que pode aparecer. */
+function chaoMaisBaixo(): number {
+  const chao = fonteChao?.() ?? null;
+  if (!chao || chao.caixas.length < 6) return Number.NaN;
+  let y = Infinity;
+  for (let i = 4; i < chao.caixas.length; i += 6) y = Math.min(y, chao.caixas[i]);
+  return y;
 }
 
 /*
@@ -164,46 +363,145 @@ function aplicarSemCor(ligado: boolean): void {
   for (const m of materiaisSemCor) m.colorWrite = !ligado;
 }
 
+/*
+ * L3.3: a flora de cada bloco de 2×2 chunks pode ir ao passe numa malha só
+ * de sombra (`sombra_blocos`). A volta abaixo avisa ao gerente cada malha
+ * instanciada que projeta sombra sob um grupo marcado com
+ * `userData.blocoSombra` (o chunk), ANTES do corte; depois do corte o gerente
+ * decide, por bloco, se desenha o bloco no lugar dos originais que ficaram.
+ */
+
+/** O gerente dos blocos de sombra (`sombra_blocos.criarBlocosDaSombra`). */
+export interface BlocosDaSombra {
+  /** Começo da volta pela cena (antes do corte). */
+  comecar(): void;
+  /** Malha instanciada que projeta sombra, sob o chunk do bloco `bloco` (antes do corte). */
+  candidata(malha: THREE.InstancedMesh, bloco: string): void;
+  /** Depois do corte: liga os blocos que valem; os originais trocados vão para `desligados`. */
+  ativar(desligados: THREE.Object3D[]): void;
+  /** Depois do passe: apaga os blocos e refaz, com orçamento, os que mudaram. */
+  terminar(): void;
+}
+
+let blocosDaSombra: BlocosDaSombra | null = null;
+/** Liga (ou solta, com `null`) o gerente dos blocos de sombra da flora. */
+export function definirBlocosDaSombra(blocos: BlocosDaSombra | null): void {
+  blocosDaSombra = blocos;
+}
+
 interface Corte {
   /** Objetos desligados neste quadro (castShadow volta a `true` depois). */
   readonly desligados: THREE.Object3D[];
+  /** L3.1: o rastro para abaixo deste y (`NaN`: rastro inteiro). */
+  yChao: number;
+  /** L3.3: o gerente dos blocos neste passe (`null`: sem blocos). */
+  blocos: BlocosDaSombra | null;
+  /** L3.5: folga extra do raio (a região do cache; 0 no passe de antes). */
+  folga: number;
+  /** L3.5: a assinatura do que vai ao mapa (redesenho do cache; `null` no passe de antes). */
+  assinatura: Assinatura | null;
+  /** L3.5: os dinâmicos saem do mapa estático e vêm para cá (`null`: ficam no passe). */
+  dinamicos: THREE.Object3D[] | null;
+}
+
+/** Quem projeta sombra no passe do three (malha, linha ou pontos com `castShadow`). */
+function projeta(o: THREE.Object3D): boolean {
+  const x = o as THREE.Mesh & { isLine?: boolean; isPoints?: boolean };
+  return (x.isMesh === true || x.isLine === true || x.isPoints === true) && o.castShadow;
+}
+
+/**
+ * L3.5: o que se mexe sozinho a cada quadro (o lobo: esqueleto) vai ao mapa
+ * pelo remendo, não pelo estático. A raiz inteira: malha com esqueleto ou
+ * nó marcado com `userData.sombraDinamica`.
+ */
+export function ehDinamico(o: THREE.Object3D): boolean {
+  return o.userData.sombraDinamica === true || (o as THREE.SkinnedMesh).isSkinnedMesh === true;
+}
+
+/**
+ * Pode a sombra da malha alcançar o volume `frustum` (rastro em `dir` até
+ * `yChao`, raio + MARGEM + `folga`)? −1: a malha fica fora do corte (vai
+ * sempre ao mapa); 0: não alcança; 1: alcança. Deixa a esfera de mundo em
+ * `_esfera` (−1 sem esfera). O corte do passe e a região do cache usam ESTA
+ * conta: o que o redesenho cortou e o que o remendo confere são o mesmo.
+ */
+function alcanca(
+  malha: THREE.Mesh,
+  frustum: THREE.Frustum,
+  dir: THREE.Vector3,
+  yChao: number,
+  comprimento: number,
+  folga: number,
+): -1 | 0 | 1 {
+  if (!malha.isMesh || !malha.frustumCulled || (malha as THREE.SkinnedMesh).isSkinnedMesh) return -1;
+  const inst = malha as THREE.InstancedMesh;
+  let esfera: THREE.Sphere | null;
+  if (inst.isInstancedMesh) {
+    if (inst.boundingSphere === null) inst.computeBoundingSphere();
+    esfera = inst.boundingSphere;
+  } else {
+    const geo = malha.geometry;
+    if (geo.boundingSphere === null) geo.computeBoundingSphere();
+    esfera = geo.boundingSphere;
+  }
+  if (!esfera) return -1;
+  _esfera.copy(esfera).applyMatrix4(malha.matrixWorld);
+  const raio = _esfera.radius + MARGEM + folga;
+  const rastro = rastroAteOChao(_esfera.center.y, raio, dir.y, yChao, comprimento);
+  return sombraPodeAparecer(frustum, _esfera.center, raio, dir, rastro) ? 1 : 0;
+}
+
+/** Topo (y) de quem fica fora do corte: a esfera da geometria, ou infinito. */
+function topoForaDoCorte(o: THREE.Object3D): number {
+  const geo = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+  if (!geo) return Infinity;
+  if (geo.boundingSphere === null) geo.computeBoundingSphere();
+  if (!geo.boundingSphere || !(geo.boundingSphere.radius >= 0)) return Infinity;
+  _esfera.copy(geo.boundingSphere).applyMatrix4(o.matrixWorld);
+  return _esfera.center.y + _esfera.radius;
+}
+
+/** Os dinâmicos de um ramo: a variante de profundidade e, com `corte`, fora do passe estático. */
+function separarDinamico(raiz: THREE.Object3D, corte: Corte | null): void {
+  raiz.traverseVisible((o) => {
+    if (!projeta(o)) return;
+    if ((o as THREE.Mesh).isMesh) vestirProfundidade(o as THREE.Mesh, OTIM.profundidadePorVariante);
+    if (corte) {
+      o.castShadow = false;
+      corte.desligados.push(o);
+    }
+  });
 }
 
 /**
  * Uma volta pela cena antes do passe: a variante de profundidade de cada malha
  * que projeta sombra e, com `cortar`, o corte do que não alcança a tela.
  */
-function marcarForaDaTela(no: THREE.Object3D, corte: Corte, comprimento: number, cortar: boolean): void {
+function marcarForaDaTela(no: THREE.Object3D, corte: Corte, comprimento: number, cortar: boolean, bloco: string | undefined): void {
   if (!no.visible) return;
+  if (corte.dinamicos !== null && ehDinamico(no)) {
+    corte.dinamicos.push(no);
+    separarDinamico(no, corte);
+    return;
+  }
   const malha = no as THREE.Mesh;
-  if (malha.isMesh && malha.castShadow) vestirProfundidade(malha, OTIM.profundidadePorVariante);
-  if (
-    cortar &&
-    malha.isMesh &&
-    malha.castShadow &&
-    malha.frustumCulled &&
-    !(malha as THREE.SkinnedMesh).isSkinnedMesh
-  ) {
-    const inst = malha as THREE.InstancedMesh;
-    let esfera: THREE.Sphere | null;
-    if (inst.isInstancedMesh) {
-      if (inst.boundingSphere === null) inst.computeBoundingSphere();
-      esfera = inst.boundingSphere;
-    } else {
-      const geo = malha.geometry;
-      if (geo.boundingSphere === null) geo.computeBoundingSphere();
-      esfera = geo.boundingSphere;
-    }
-    if (esfera) {
-      _esfera.copy(esfera).applyMatrix4(malha.matrixWorld);
-      if (!sombraPodeAparecer(_frustum, _esfera.center, _esfera.radius + MARGEM, _dir, comprimento)) {
-        malha.castShadow = false;
-        corte.desligados.push(malha);
-      }
+  const b = (no.userData.blocoSombra as string | undefined) ?? bloco;
+  if (malha.isMesh && malha.castShadow) {
+    vestirProfundidade(malha, OTIM.profundidadePorVariante);
+    if (b !== undefined && corte.blocos !== null && (malha as THREE.InstancedMesh).isInstancedMesh) {
+      corte.blocos.candidata(malha as THREE.InstancedMesh, b);
     }
   }
+  if (cortar && malha.isMesh && malha.castShadow) {
+    if (alcanca(malha, _frustum, _dir, corte.yChao, comprimento, corte.folga) === 0) {
+      malha.castShadow = false;
+      corte.desligados.push(malha);
+    }
+  }
+  if (corte.assinatura !== null && projeta(no)) corte.assinatura.malha(malha);
   const filhos = no.children;
-  for (let i = 0; i < filhos.length; i++) marcarForaDaTela(filhos[i], corte, comprimento, cortar);
+  for (let i = 0; i < filhos.length; i++) marcarForaDaTela(filhos[i], corte, comprimento, cortar, b);
 }
 
 /** O que o envoltório precisa saber de fora (o `Pipeline`). */
@@ -244,7 +542,7 @@ const COR_DO_ALVO = [0x8ce0];
 export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: OpcoesSombraTela = {}): void {
   const mapa = renderer.shadowMap;
   const original = mapa.render.bind(mapa);
-  const corte: Corte = { desligados: [] };
+  const corte: Corte = { desligados: [], yChao: Number.NaN, blocos: null, folga: 0, assinatura: null, dinamicos: null };
   const gl = renderer.getContext() as WebGL2RenderingContext;
   const mascaraCor = renderer.state.buffers.color;
   // L1.10: a cor do mapa de sombra nunca é lida (luz e feixes leem o
@@ -260,7 +558,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     trocarAlvo(alvo, face, nivel);
   };
 
-  const desenhar = (luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera, sol: THREE.DirectionalLight): void => {
+  /** O trecho do passe de sombra: tempo de GPU, cor desligada e a máscara religada no fim (C13). */
+  const passe = (sol: THREE.DirectionalLight, desenho: () => void): void => {
     const c = opcoes.cronometro?.() ?? null;
     const medir = c !== null && c.medindo;
     if (medir) c.trocar('sombra');
@@ -272,7 +571,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       sombraEmCurso = sol.shadow;
     }
     try {
-      original(luzes, cena, camera);
+      desenho();
     } finally {
       sombraEmCurso = null;
       // C13: os materiais de profundidade desligam a máscara de cor; o próximo
@@ -281,6 +580,464 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       if (medir) c.trocar('cena');
     }
   };
+  const desenhar = (luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera, sol: THREE.DirectionalLight): void => {
+    passe(sol, () => original(luzes, cena, camera));
+  };
+
+  // --- L3.5: cache do mapa estático + remendo dos dinâmicos -----------------
+  const cache = {
+    valido: false,
+    /** Por que o cache caiu (o próximo passe redesenha com este motivo). */
+    motivo: 'inicio',
+    alvo: null as THREE.RenderTarget | null,
+    luz: null as THREE.DirectionalLight | null,
+    /** Pose da luz e do alvo no redesenho (antes do encaixe, que a refaz igual). */
+    posLuz: new THREE.Vector3(),
+    posAlvo: new THREE.Vector3(),
+    dir: new THREE.Vector3(),
+    /** A região do cache: a vista do redesenho (o corte usou raio + MARGEM + folga). */
+    frustum: new THREE.Frustum(),
+    yChao: Number.NaN,
+    comprimento: 0,
+    matriz: new THREE.Matrix4(),
+    vista: new THREE.Matrix4(),
+    parametros: [] as number[],
+    assinatura: new Assinatura(),
+    /** Onde os dinâmicos estão desenhados no mapa (a reserva guarda o estático dali). */
+    retangulo: null as [number, number, number, number] | null,
+    reserva: null as THREE.WebGLRenderTarget | null,
+  };
+  const _parametros: number[] = [];
+  const _dinamicos: THREE.Object3D[] = [];
+  const _caixaDin = new THREE.Box3();
+  const _ret: [number, number, number, number] = [0, 0, 0, 0];
+  const _verts: number[] = [];
+  const _q = new THREE.Vector3();
+  const _ex = new THREE.Vector3();
+  const _ey = new THREE.Vector3();
+  const _ez = new THREE.Vector3();
+  const _pLuz = new THREE.Vector3();
+  const _pAlvo = new THREE.Vector3();
+  const conf = {
+    dinamicos: _dinamicos,
+    /** Maior topo de quem projeta (a região lida vai até ele + MARGEM). */
+    topoTodos: -Infinity,
+    /** Maior altura de quem está no mapa sobre o chão onde a sombra dele cai (o atraso do sol). */
+    hMapa: -Infinity,
+    /** Chão mais baixo que a vista enxerga e as caixas de chão (para `hMapa`). */
+    yRef: Number.NaN,
+    chao: null as ArrayLike<number> | null,
+  };
+  const _caixaMalha = new THREE.Box3();
+  /**
+   * A caixa de mundo de uma malha cortável em `_caixaMalha` (falso sem caixa).
+   * O topo que conta é o dela + 2 u de folga, limitado pelo da esfera.
+   */
+  const caixaDaMalha = (malha: THREE.Mesh): boolean => {
+    const inst = malha as THREE.InstancedMesh;
+    let bb: THREE.Box3 | null;
+    if (inst.isInstancedMesh) {
+      if (inst.boundingBox === null) inst.computeBoundingBox();
+      bb = inst.boundingBox;
+    } else {
+      const geo = malha.geometry;
+      if (geo.boundingBox === null) geo.computeBoundingBox();
+      bb = geo.boundingBox;
+    }
+    if (!bb || bb.isEmpty()) return false;
+    _caixaMalha.copy(bb).applyMatrix4(malha.matrixWorld);
+    return true;
+  };
+  // Cena de mentira para o passe dos dinâmicos: o three só lê visível, camadas e filhos.
+  const cenaDinamica = { visible: true, layers: new THREE.Layers(), isMesh: false, children: _dinamicos } as unknown as THREE.Scene;
+
+  const soltarCache = (motivo: string): void => {
+    cache.valido = false;
+    cache.motivo = motivo;
+    cache.retangulo = null;
+  };
+
+  /** O que, se mudar, muda o mapa sem passar pela cena: projeção, tamanho, encaixe, camadas, tipo. */
+  const parametrosDaSombra = (sol: THREE.DirectionalLight, camera: THREE.Camera, saida: number[]): void => {
+    saida.length = 0;
+    const cam = sol.shadow.camera;
+    const p = cam.projectionMatrix.elements;
+    for (let i = 0; i < 16; i++) saida.push(p[i]);
+    const m = sol.shadow.map;
+    saida.push(
+      m?.width ?? -1, m?.height ?? -1, OTIM.encaixeTexel ? 1 : 0, OTIM.profundidadePorVariante ? 1 : 0,
+      cam.up.x, cam.up.y, cam.up.z, cam.layers.mask, camera.layers.mask, mapa.type,
+      renderer.state.buffers.depth.getReversed() ? 1 : 0,
+    );
+  };
+
+  /** O mapa e a câmera dão cache? (alvo 2D com profundidade, vista ortográfica, sem acelerador.) */
+  const podeCachear = (sol: THREE.DirectionalLight, camera: THREE.Camera): boolean => {
+    const m = sol.shadow.map;
+    return (
+      m !== null &&
+      m.depthTexture !== null &&
+      !(m as unknown as { isWebGLCubeRenderTarget?: boolean }).isWebGLCubeRenderTarget &&
+      m.samples === 0 &&
+      mapa.type !== THREE.VSMShadowMap &&
+      (camera as THREE.OrthographicCamera).isOrthographicCamera === true &&
+      typeof renderer.initRenderTarget === 'function' &&
+      !sombraSempreRefeita()
+    );
+  };
+
+  /**
+   * A volta do remendo pela cena: a mesma ordem e a mesma conta do corte do
+   * redesenho (`alcanca` na região do cache), escrevendo na assinatura quem vai
+   * ao mapa; junta os dinâmicos e os topos.
+   */
+  const conferirCena = (no: THREE.Object3D): void => {
+    if (!no.visible) return;
+    if (ehDinamico(no)) {
+      _dinamicos.push(no);
+      separarDinamico(no, null);
+      return;
+    }
+    if (projeta(no)) {
+      const malha = no as THREE.Mesh;
+      if (malha.isMesh) vestirProfundidade(malha, OTIM.profundidadePorVariante);
+      const a = alcanca(malha, cache.frustum, cache.dir, cache.yChao, cache.comprimento, FOLGA_CACHE);
+      let topo = a === -1 ? topoForaDoCorte(no) : _esfera.center.y + _esfera.radius;
+      // A esfera de um chão largo fica muito acima dele: a caixa aperta o topo
+      // (a região lida e a altura do atraso), só quando ela pode mudar algo.
+      const comCaixa = a !== -1 && (a === 1 || topo > conf.topoTodos) && caixaDaMalha(malha);
+      if (comCaixa) topo = Math.min(topo, _caixaMalha.max.y + 2);
+      if (topo > conf.topoTodos) conf.topoTodos = topo;
+      if (a !== 0) {
+        cache.assinatura.malha(malha);
+        const h = comCaixa ? alturaSobreOChao(_caixaMalha, topo, cache.dir, conf.yRef, conf.chao) : topo - conf.yRef;
+        if (!(h <= conf.hMapa)) conf.hMapa = h;
+      }
+    }
+    const filhos = no.children;
+    for (let i = 0; i < filhos.length; i++) conferirCena(filhos[i]);
+  };
+
+  /** C4: algum objeto avisado pelos produtores cai na região do cache? */
+  const produtorNaRegiao = (): boolean => {
+    let achou = false;
+    for (const o of pedidosSombra.objetos) {
+      o.traverse((x) => {
+        if (achou || !projeta(x) || ehDinamico(x)) return;
+        if (alcanca(x as THREE.Mesh, cache.frustum, cache.dir, cache.yChao, cache.comprimento, FOLGA_CACHE) !== 0) achou = true;
+      });
+      if (achou) return true;
+    }
+    return false;
+  };
+
+  /**
+   * A vista de agora fica dentro da região do cache? Os vértices do pedaço
+   * que pode ler a sombra (a caixa da vista entre o chão visto e o topo de
+   * quem projeta + MARGEM) ficam a até `FOLGA_CACHE` dentro dos planos do
+   * redesenho e, com folga do filtro, dentro da caixa do mapa do cache E da
+   * caixa que o mapa teria agora (a borda do mapa fica onde ficaria).
+   */
+  const vistaNaRegiao = (camera: THREE.Camera, sol: THREE.DirectionalLight, yBaixo: number, yAlto: number): boolean => {
+    if (!Number.isFinite(yAlto)) return false;
+    cantosDaVista(_pv, camera);
+    const n = verticesDaVista(_cantos, Number.isFinite(yBaixo) ? yBaixo : -Infinity, yAlto, _verts);
+    if (n <= 0) return false;
+    const p = sol.shadow.camera.projectionMatrix.elements;
+    const larg = sol.shadow.map?.width ?? sol.shadow.mapSize.x;
+    const alt = sol.shadow.map?.height ?? sol.shadow.mapSize.y;
+    const extra = Math.abs(sol.shadow.normalBias) + 0.05;
+    const mx = (2 * FOLGA_CAIXA_TEXELS) / larg + extra * Math.abs(p[0]);
+    const my = (2 * FOLGA_CAIXA_TEXELS) / alt + extra * Math.abs(p[5]);
+    // Base da câmera da sombra de agora (a do `lookAt`, sem o encaixe: ≤ meio texel).
+    _pLuz.setFromMatrixPosition(sol.matrixWorld);
+    _pAlvo.setFromMatrixPosition(sol.target.matrixWorld);
+    _ez.subVectors(_pLuz, _pAlvo).normalize();
+    _ex.crossVectors(sol.shadow.camera.up, _ez);
+    if (_ex.lengthSq() < 1e-12) return false;
+    _ex.normalize();
+    _ey.crossVectors(_ez, _ex);
+    const fora = (x: number, y: number, z: number): boolean => {
+      const nx = p[0] * x + p[12], ny = p[5] * y + p[13], nz = p[10] * z + p[14];
+      return !(Math.abs(nx) <= 1 - mx && Math.abs(ny) <= 1 - my && nz > -1 + 1e-3 && nz < 1 - 1e-3);
+    };
+    const planos = cache.frustum.planes;
+    for (let i = 0; i < n; i++) {
+      _q.set(_verts[i * 3], _verts[i * 3 + 1], _verts[i * 3 + 2]);
+      for (let k = 0; k < 5; k++) if (planos[k].distanceToPoint(_q) < -FOLGA_CACHE + 1e-6) return false;
+      const x = _q.x - _pLuz.x, y = _q.y - _pLuz.y, z = _q.z - _pLuz.z;
+      if (fora(x * _ex.x + y * _ex.y + z * _ex.z, x * _ey.x + y * _ey.y + z * _ey.z, x * _ez.x + y * _ez.y + z * _ez.z)) return false;
+      _q.applyMatrix4(cache.vista);
+      if (fora(_q.x, _q.y, _q.z)) return false;
+    }
+    return true;
+  };
+
+  /** O retângulo dos dinâmicos no mapa do cache (em `_ret`), ou `null`. */
+  const retanguloDosDinamicos = (sol: THREE.DirectionalLight): [number, number, number, number] | null => {
+    const alvo = sol.shadow.map!;
+    if (!caixaDosDinamicos(_dinamicos, _caixaDin)) return null;
+    const r = retanguloNoMapa(_caixaDin, cache.vista, sol.shadow.camera.projectionMatrix, alvo.width, alvo.height, FOLGA_RETANGULO, _ret);
+    return r !== null && r[2] <= RESERVA && r[3] <= RESERVA ? r : null;
+  };
+
+  /** Por que redesenhar o mapa neste quadro (`''`: o remendo basta). Junta os dinâmicos. */
+  const motivoParaRedesenhar = (sol: THREE.DirectionalLight, camera: THREE.Camera): string => {
+    _dinamicos.length = 0;
+    if (pedidosSombra.tudo !== '') return pedidosSombra.tudo;
+    if (!cache.valido) return cache.motivo;
+    if (sol.shadow.map !== cache.alvo) return 'mapa';
+    if (sol !== cache.luz) return 'luz';
+    // A pose da câmera da sombra segue o foco (com ou sem o encaixe do L3.4,
+    // que não deixa o mapa servir com o foco andando): o foco andou, o mapa é
+    // outro. Comparação exata: 1e-4 u de foco já muda a profundidade gravada ao
+    // longo da luz e algum px da tela (medido). A mola da câmera assenta no
+    // mesmo float alguns segundos depois do animal parar. O giro do sol fica
+    // com a tolerância do atraso, abaixo.
+    _pAlvo.setFromMatrixPosition(sol.target.matrixWorld);
+    if (!_pAlvo.equals(cache.posAlvo)) return 'pose';
+    parametrosDaSombra(sol, camera, _parametros);
+    if (_parametros.length !== cache.parametros.length) return 'parametros';
+    for (let i = 0; i < _parametros.length; i++) if (_parametros[i] !== cache.parametros[i]) return 'parametros';
+    if (estadoCacheSombra.seguidos >= REMENDOS_MAX) return 'teto';
+    if (vigiadosMudaram()) return 'uniforme';
+    if (-_dir.y < SOL_BAIXO) return 'solBaixo';
+    if (pedidosSombra.objetos.length !== 0 && produtorNaRegiao()) return 'produtor';
+    // O rastro do redesenho parou no chão dele: a vista não pode descer abaixo.
+    if (Number.isFinite(cache.yChao) && !(corte.yChao >= cache.yChao)) return 'chao';
+    conf.topoTodos = -Infinity;
+    conf.hMapa = -Infinity;
+    // P1: o chão mais baixo visto (o atraso do sol mede a sombra caindo até ele).
+    conf.yRef = Number.isFinite(corte.yChao) ? corte.yChao : chaoMaisBaixo();
+    conf.chao = fonteChao?.()?.caixas ?? null;
+    cache.assinatura.comecar();
+    conferirCena(cenaAtual!);
+    if (cache.assinatura.terminar()) return 'cena';
+    let topoDin = -Infinity;
+    if (_dinamicos.length !== 0) {
+      if (retanguloDosDinamicos(sol) === null) return 'dinamico';
+      topoDin = _caixaDin.max.y;
+    }
+    // P1: quanto a sombra mais alta do mapa andaria sobre o chão onde cai, em
+    // px do buffer da cena.
+    const h = Math.max(conf.hMapa, topoDin - conf.yRef);
+    if (Number.isNaN(h)) return 'sol';
+    const pxU = pxDaCena(camera);
+    estadoCacheSombra.hSol = h;
+    estadoCacheSombra.pxPorU = pxU;
+    const atraso = h > 0 ? andarDaSombra(cache.dir, _dir, h) * pxU : 0;
+    if (!(atraso <= AJUSTE_CACHE.atrasoMaxPx)) return 'sol';
+    if (!vistaNaRegiao(camera, sol, corte.yChao, conf.topoTodos + MARGEM)) return 'vista';
+    estadoCacheSombra.atrasoPx = atraso;
+    return '';
+  };
+  let cenaAtual: THREE.Object3D | null = null;
+
+  /** Px do buffer da cena por unidade de mundo (câmera ortográfica; `NaN` nas outras). */
+  const pxDaCena = (camera: THREE.Camera): number => {
+    const alvoCena = renderer.getRenderTarget();
+    const w = alvoCena ? alvoCena.width : gl.drawingBufferWidth;
+    const ht = alvoCena ? alvoCena.height : gl.drawingBufferHeight;
+    return pxPorUnidade(camera, w, ht);
+  };
+
+  /**
+   * O cache não seguraria o próximo quadro: o foco andou desde o quadro
+   * anterior ('pose': a câmera da sombra é outra), um uniforme vigiado andou
+   * ('uniforme'), o sol está baixo ('solBaixo') ou o passo do sol de UM
+   * quadro, na altura da última conferência, já passa do atraso tolerado
+   * ('sol'). Então o caminho de antes, sem a volta da conferência, a cópia e o
+   * passe à parte do lobo. Redesenhar é sempre seguro (o mapa sai como o de
+   * antes); a altura velha só erra no custo, e a cada `SONDA_SOL` quadros o
+   * cache confere de novo. `''`: tenta o cache.
+   */
+  const solAnterior = new THREE.Vector3();
+  const alvoAnterior = new THREE.Vector3(Number.NaN, 0, 0);
+  let rapidosSeguidos = 0;
+  /** Quadros de sonda que ainda vão ao cache: o redesenho e a conferência que mede a altura de novo. */
+  let sonda = 0;
+  /** Chamado em todo passe com o corte (fora a captura de referência), com ou sem cache. */
+  const semCache = (camera: THREE.Camera, sol: THREE.DirectionalLight): string => {
+    let motivo = '';
+    _pAlvo.setFromMatrixPosition(sol.target.matrixWorld);
+    if (!_pAlvo.equals(alvoAnterior)) motivo = 'pose';
+    alvoAnterior.copy(_pAlvo);
+    if (vigiadosAndaram() && motivo === '') motivo = 'uniforme';
+    if (-_dir.y < SOL_BAIXO && motivo === '') motivo = 'solBaixo';
+    let rapido = false;
+    if (solAnterior.lengthSq() > 0 && estadoCacheSombra.hSol > 0) {
+      const passo = andarDaSombra(solAnterior, _dir, estadoCacheSombra.hSol) * pxDaCena(camera);
+      estadoCacheSombra.passoSolPx = passo;
+      rapido = passo > AJUSTE_CACHE.atrasoMaxPx;
+    }
+    solAnterior.copy(_dir);
+    if (sonda > 0) {
+      sonda--;
+      rapido = false;
+    } else if (rapido && ++rapidosSeguidos >= SONDA_SOL) {
+      rapidosSeguidos = 0;
+      sonda = 1;
+      rapido = false;
+    }
+    if (!rapido) rapidosSeguidos = 0;
+    if (motivo === '' && rapido) motivo = 'sol';
+    return motivo;
+  };
+
+  /** Cópia de profundidade de um retângulo entre dois alvos (sem tesoura). */
+  const copiar = (
+    de: THREE.RenderTarget, para: THREE.RenderTarget,
+    x: number, y: number, w: number, h: number, dx: number, dy: number,
+  ): void => {
+    const props = renderer.properties;
+    const fbDe = (props.get(de) as { __webglFramebuffer?: WebGLFramebuffer }).__webglFramebuffer ?? null;
+    const fbPara = (props.get(para) as { __webglFramebuffer?: WebGLFramebuffer }).__webglFramebuffer ?? null;
+    if (fbDe === null || fbPara === null) throw new Error('sombra: alvo sem framebuffer');
+    renderer.state.setScissorTest(false);
+    renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, fbDe);
+    renderer.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fbPara);
+    gl.blitFramebuffer(x, y, x + w, y + h, dx, dy, dx + w, dy + h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    // O READ volta a null, como o three faz depois de cada uso dele: o
+    // `bindFramebuffer(FRAMEBUFFER, x)` do three troca o READ de verdade sem
+    // anotar, e um registro de READ parado em `fbDe` faria a próxima cópia
+    // pular o bind e ler do alvo que estiver ligado (o da cena).
+    renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    estadoCacheSombra.copiados += w * h;
+  };
+
+  /** A reserva de profundidade do remendo, no formato do mapa (a cópia exige o mesmo). */
+  const reservaPara = (alvo: THREE.RenderTarget): THREE.WebGLRenderTarget => {
+    const dt = alvo.depthTexture!;
+    const r = cache.reserva;
+    if (r && r.depthTexture!.type === dt.type && r.depthTexture!.format === dt.format) return r;
+    r?.dispose();
+    const prof = new THREE.DepthTexture(RESERVA, RESERVA, dt.type);
+    prof.format = dt.format;
+    const nova = new THREE.WebGLRenderTarget(RESERVA, RESERVA, { depthTexture: prof });
+    renderer.initRenderTarget(nova);
+    cache.reserva = nova;
+    return nova;
+  };
+
+  /**
+   * Os dinâmicos no mapa, na pose do cache: guarda na reserva o estático do
+   * retângulo deles e os desenha só ali (tesoura, sem limpar; a cor do alvo é
+   * descartada ao entrar, nada a carregar). Sem retângulo (só no redesenho):
+   * o mapa inteiro, sem limpar, e o próximo quadro redesenha.
+   */
+  const desenharDinamicos = (luzes: THREE.Light[], camera: THREE.Camera, sol: THREE.DirectionalLight, ret: [number, number, number, number] | null): void => {
+    const alvo = sol.shadow.map!;
+    cenaDinamica.layers.mask = cenaAtual!.layers.mask;
+    if (ret !== null) {
+      copiar(alvo, reservaPara(alvo), ret[0], ret[1], ret[2], ret[3], 0, 0);
+      alvo.scissor.set(ret[0], ret[1], ret[2], ret[3]);
+      alvo.scissorTest = true;
+    }
+    const limpar = renderer.clear;
+    renderer.clear = (): void => {
+      // O three limpa ao entrar no alvo: aqui ele fica, só a cor é descartada.
+      if (OTIM.sombraSemCor) gl.invalidateFramebuffer(gl.FRAMEBUFFER, COR_DO_ALVO);
+    };
+    const mL = sol.matrixWorld.elements, mA = sol.target.matrixWorld.elements;
+    const l0 = mL[12], l1 = mL[13], l2 = mL[14], a0 = mA[12], a1 = mA[13], a2 = mA[14];
+    mL[12] = cache.posLuz.x; mL[13] = cache.posLuz.y; mL[14] = cache.posLuz.z;
+    mA[12] = cache.posAlvo.x; mA[13] = cache.posAlvo.y; mA[14] = cache.posAlvo.z;
+    try {
+      original(luzes, cenaDinamica, camera);
+    } finally {
+      mL[12] = l0; mL[13] = l1; mL[14] = l2;
+      mA[12] = a0; mA[13] = a1; mA[14] = a2;
+      renderer.clear = limpar;
+      alvo.scissorTest = false;
+      alvo.scissor.set(0, 0, alvo.width, alvo.height);
+    }
+    if (ret !== null) {
+      cache.retangulo = [ret[0], ret[1], ret[2], ret[3]];
+      estadoCacheSombra.retangulo = [ret[0], ret[1], ret[2], ret[3]];
+    } else soltarCache('dinamico');
+  };
+
+  /** Redesenho: o estático inteiro, cortado pela região do cache, e os dinâmicos por cima. */
+  const redesenhar = (
+    motivo: string, luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera,
+    sol: THREE.DirectionalLight, comprimento: number, blocos: BlocosDaSombra | null,
+  ): void => {
+    contarMotivo(motivo);
+    estadoCacheSombra.redesenhos++;
+    estadoCacheSombra.ultimo = 'redesenho';
+    estadoCacheSombra.seguidos = 0;
+    estadoCacheSombra.atrasoPx = 0;
+    // C1: o corte deste redesenho vale para os quadros seguintes: raio + MARGEM + folga.
+    _dinamicos.length = 0;
+    corte.folga = FOLGA_CACHE;
+    corte.assinatura = cache.assinatura;
+    corte.dinamicos = _dinamicos;
+    cache.assinatura.comecar();
+    soltarCache(motivo);
+    corte.blocos = blocos;
+    blocos?.comecar();
+    marcarForaDaTela(cena, corte, comprimento, true, undefined);
+    cache.assinatura.terminar();
+    ultimoCorteSombra.yChao = corte.yChao;
+    ultimoCorteSombra.desligados = corte.desligados.length;
+    try {
+      blocos?.ativar(corte.desligados);
+      desenhar(luzes, cena, camera, sol);
+    } finally {
+      for (const o of corte.desligados) o.castShadow = true;
+      corte.desligados.length = 0;
+      corte.blocos = null;
+      corte.folga = 0;
+      corte.assinatura = null;
+      corte.dinamicos = null;
+      blocos?.terminar();
+    }
+    cache.valido = true;
+    cache.motivo = '';
+    cache.alvo = sol.shadow.map;
+    cache.luz = sol;
+    cache.posLuz.setFromMatrixPosition(sol.matrixWorld);
+    cache.posAlvo.setFromMatrixPosition(sol.target.matrixWorld);
+    cache.dir.copy(_dir);
+    for (let i = 0; i < 6; i++) cache.frustum.planes[i].copy(_frustum.planes[i]);
+    cache.yChao = corte.yChao;
+    cache.comprimento = comprimento;
+    cache.matriz.copy(sol.shadow.matrix);
+    cache.vista.copy(sol.shadow.camera.matrixWorldInverse);
+    parametrosDaSombra(sol, camera, cache.parametros);
+    guardarVigiados();
+    estadoCacheSombra.dinamicos = _dinamicos.length;
+    if (_dinamicos.length !== 0) {
+      passe(sol, () => desenharDinamicos(luzes, camera, sol, retanguloDosDinamicos(sol)));
+      sol.shadow.matrix.copy(cache.matriz);
+    }
+  };
+
+  /** Remendo: o mapa fica; o lugar velho dos dinâmicos volta ao estático e eles entram no novo. */
+  const remendar = (luzes: THREE.Light[], camera: THREE.Camera, sol: THREE.DirectionalLight): void => {
+    estadoCacheSombra.remendos++;
+    estadoCacheSombra.seguidos++;
+    estadoCacheSombra.ultimo = 'remendo';
+    estadoCacheSombra.dinamicos = _dinamicos.length;
+    if (estadoCacheSombra.atrasoPx > estadoCacheSombra.atrasoMaxPx) estadoCacheSombra.atrasoMaxPx = estadoCacheSombra.atrasoPx;
+    const alvoCena = renderer.getRenderTarget();
+    const face = renderer.getActiveCubeFace();
+    const nivel = renderer.getActiveMipmapLevel();
+    passe(sol, () => {
+      const alvo = sol.shadow.map!;
+      const velho = cache.retangulo;
+      if (velho !== null) {
+        copiar(reservaPara(alvo), alvo, 0, 0, velho[2], velho[3], velho[0], velho[1]);
+        cache.retangulo = null;
+      }
+      if (_dinamicos.length !== 0) {
+        // `_ret` veio da conferência deste quadro.
+        desenharDinamicos(luzes, camera, sol, _ret);
+      } else trocarAlvo(alvoCena, face, nivel);
+    });
+    // Receptores e feixes leem o mapa com a matriz da pose do cache.
+    sol.shadow.matrix.copy(cache.matriz);
+  };
 
   mapa.render = (luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera): void => {
     const sol = luzes.length === 1 ? (luzes[0] as THREE.DirectionalLight) : null;
@@ -288,10 +1045,22 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       original(luzes, cena, camera);
       return;
     }
+    const referencia = estadoCacheSombra.referencia;
     // L1.9: noite sem lua ou céu fechado, e os feixes sem ler o mapa — o mapa
     // antigo fica, multiplicado por zero.
     const leitor = opcoes.leitorDoMapa ? opcoes.leitorDoMapa() : true;
-    if (OTIM.pularSombraApagada && sombraDispensavel(sol.intensity, sol.shadow.intensity, sol.shadow.map !== null, leitor)) return;
+    if (OTIM.pularSombraApagada && sombraDispensavel(sol.intensity, sol.shadow.intensity, sol.shadow.map !== null, leitor)) {
+      // C12: o mapa fica velho; quando a luz volta, ele é redesenhado.
+      if (!referencia) {
+        soltarCache('noite');
+        estadoCacheSombra.ultimo = 'pulo';
+        pedidosSombra.tudo = '';
+        pedidosSombra.objetos.length = 0;
+      }
+      return;
+    }
+    // L3.4: a câmera da sombra presa à grade de texels (chave `encaixeTexel`).
+    encaixarSombraNoTexel(sol.shadow);
     let cortar = corteLigado;
     let comprimento = 0;
     if (cortar) {
@@ -308,12 +1077,58 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
         comprimento = Math.max(0, cam.far - cam.near);
       }
     }
-    marcarForaDaTela(cena, corte, comprimento, cortar);
+    // L3.1: o rastro só até o chão que a vista enxerga (sol rasante: inteiro).
+    corte.yChao = cortar && OTIM.rastroAteOChao && -_dir.y > DIR_Y_RASANTE ? chaoDaVista(_pv, camera) : Number.NaN;
+    // L3.3: os blocos de sombra da flora (chave desligada: os originais, como antes).
+    const blocos = OTIM.blocosSombra ? blocosDaSombra : null;
+    // L3.5: o mapa estático guardado e o remendo dos dinâmicos.
+    const cachear = !referencia && OTIM.cacheSombra && cortar && podeCachear(sol, camera);
+    const anda = cortar && !referencia ? semCache(camera, sol) : '';
+    const previsto = cachear ? anda : '';
+    if (previsto !== '') estadoCacheSombra.rapidos++;
+    if (cachear && previsto === '') {
+      estadoCacheSombra.quadros++;
+      cenaAtual = cena;
+      const t0 = performance.now();
+      const motivo = motivoParaRedesenhar(sol, camera);
+      estadoCacheSombra.msConferir = performance.now() - t0;
+      pedidosSombra.tudo = '';
+      pedidosSombra.objetos.length = 0;
+      estadoCacheSombra.copiados = 0;
+      try {
+        if (motivo === '') remendar(luzes, camera, sol);
+        else redesenhar(motivo, luzes, cena, camera, sol, comprimento, blocos);
+      } catch (e) {
+        soltarCache('erro');
+        throw e;
+      } finally {
+        cenaAtual = null;
+      }
+      return;
+    }
+    // O caminho de antes: o mapa inteiro, todo quadro. Desenhar no alvo do
+    // cache o deixa velho (a captura de referência desenha num alvo à parte).
+    if (sol.shadow.map === cache.alvo && sol.shadow.map !== null) soltarCache(referencia ? 'referencia' : previsto !== '' ? previsto : 'inteiro');
+    if (!referencia) {
+      estadoCacheSombra.inteiros++;
+      estadoCacheSombra.ultimo = 'inteiro';
+      estadoCacheSombra.ultimoMotivo = previsto;
+      pedidosSombra.tudo = '';
+      pedidosSombra.objetos.length = 0;
+    }
+    corte.blocos = blocos;
+    blocos?.comecar();
+    marcarForaDaTela(cena, corte, comprimento, cortar, undefined);
+    ultimoCorteSombra.yChao = corte.yChao;
+    ultimoCorteSombra.desligados = corte.desligados.length;
     try {
+      blocos?.ativar(corte.desligados);
       desenhar(luzes, cena, camera, sol);
     } finally {
       for (const o of corte.desligados) o.castShadow = true;
       corte.desligados.length = 0;
+      corte.blocos = null;
+      blocos?.terminar();
     }
   };
 }

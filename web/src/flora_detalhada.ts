@@ -40,6 +40,7 @@ import { aplicarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { aplicarNeveNoObjeto } from './neve_objetos';
 import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
 import { profundidadeSemCor } from './sombra_tela';
+import { invalidarSombra, vigiarNaSombra } from './sombra_cache';
 import type { ChaoUniforms } from './chao_view';
 import type { MapaGerado } from './sim/mapa/janela';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
@@ -604,6 +605,11 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
 
   const sombraArvore = criarSombraCurva();
   const sombraCopa = criarSombraCopa(opcoes.folhagem.uQueda);
+  // L3.5/C3: a queda das copas entra na profundidade; o limiar de cada tufo
+  // (`hash` da GPU, e na T3 `mix(aT3.w, hash, 0,25)`) fica em [0, 1]. O
+  // cache da sombra redesenha quando a queda anda por essa faixa.
+  vigiarNaSombra(opcoes.folhagem.uQueda, [0, 1]);
+  vigiarNaSombra(opcoes.folhagem.uQuedaT3, [0, 1]);
   // T3: as mesmas cadeias de patch, com a queda por cartão e o atlas por último.
   const uT3 = criarUniformesT3();
   const perene = { ...opcoes.folhagem, uQueda: { value: 0 }, uQuedaT3: { value: 0 }, uMistura: { value: 0 } };
@@ -884,6 +890,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     }
     for (const [nome, geo] of geometrias) if (nome.startsWith('Folhas_')) vestirCopaGeo(nome, geo);
     for (const inst of copasVivas) vestirCopa(inst);
+    // L3.5: a copa (atributos, atlas, material de sombra) mudou: o mapa guardado é refeito.
+    invalidarSombra('copas');
   }
   sistemasT3.add(aplicarCopas);
 
@@ -986,6 +994,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     e.dispose();
   }
   function aplicarEstilo(): void {
+    invalidarSombra('estilo');
     for (const [nome, geo] of geometrias) if (!nome.startsWith('Folhas_')) vestir(nome, geo);
   }
   // Samambaia, rocha e tronco caído: a malha do `flora.json` enquanto a do

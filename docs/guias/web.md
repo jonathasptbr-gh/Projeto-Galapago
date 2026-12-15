@@ -187,12 +187,42 @@ caminho antigo no mesmo build.
 
 - **Sombra:** objeto cuja sombra não alcança o volume da câmera (varrido no
   sentido da luz, com 3 u de folga para o filtro e os feixes) fica fora do mapa
-  de sombra daquele quadro — cerca de metade dos desenhos da sombra. Com o
-  sol (ou a sombra) em intensidade 0 e os feixes sem ler o mapa, o passe
-  inteiro é pulado (o mapa velho é multiplicado por zero). A profundidade
+  de sombra daquele quadro — cerca de metade dos desenhos da sombra. O rastro
+  para no chão mais baixo que a vista enxerga (L3.1, chave `rastroAteOChao`);
+  com a vista fora do chão montado ou o sol rasante, vai até o fundo da câmera
+  da sombra. Com o sol (ou a sombra) em intensidade 0 e os feixes sem ler o
+  mapa, o passe inteiro é pulado (o mapa velho é multiplicado por zero). A profundidade
   não escreve cor (o three ainda cria o alvo RGBA; a cor é descartada ao sair
   dele) e cada variante de malha tem o seu material de profundidade: o
   three não refaz a escolha do programa (`getProgram`) a cada troca de malha.
+- **Sombra da flora por bloco (L3.3, [`sombra_blocos.ts`](../../web/src/sombra_blocos.ts)):**
+  cada bloco de 2×2 chunks tem, por malha de flora, uma malha só de
+  sombra com as mesmas instâncias, que entra no passe no lugar das originais
+  quando elas conferem e as chamadas poupadas pagam os triângulos a mais;
+  senão vão as originais. O bloco que muda é remontado depois do passe aos
+  pedaços (um chunk de uma malha por passo, orçamento de 1 ms por quadro) e
+  só entra completo. O nível de 4×4 é opção (`niveis: 2`), fora do padrão:
+  sem duplicar instâncias, poupa poucas chamadas além do 2×2 por muitos
+  triângulos a mais. Chave `blocosSombra`.
+- **Câmera da sombra na grade de texels (L3.4, [`sombra_encaixe.ts`](../../web/src/sombra_encaixe.ts)) — [reserva], desligada:**
+  a câmera da sombra anda até meio texel para uma âncora perto do foco (pula a
+  cada ~16 u) cair num canto de texel; andando, a borda das sombras não
+  cintila com o passo do foco (a 1x o giro do sol já cintila quase o mesmo).
+  Parado muda a fase da grade (muito acima do aprovado no P2): espera decisão. O cache do L3.5 não depende dela. Chave
+  `encaixeTexel`; o operador compara no jogo pelo botão **SOMBRA NA GRADE**.
+- **Mapa de sombra guardado e remendo (L3.5, [`sombra_cache.ts`](../../web/src/sombra_cache.ts)) — [reserva], desligada:**
+  o mapa sem o lobo fica guardado e só o retângulo do lobo é redesenhado,
+  enquanto a cena da região, o sol (até 0,5 px de atraso), a vista e o foco
+  (parado ao bit: a mola da câmera leva ~10 s para assentar) não mudam; o
+  resto vai pelo caminho de antes. De dia a 1x quase não entra e custa mais:
+  só ligar depois de medir no aparelho. Chave `cacheSombra`; o botão **SOMBRA
+  GUARDADA** liga com 0,5 ou 1 px de atraso (`AJUSTE_CACHE`) e o painel debug
+  mostra a parte dos quadros que remendou.
+- **Recorte por chunk (L3.2, [`recorte_chunks.ts`](../../web/src/recorte_chunks.ts)):**
+  o chunk cuja caixa (a união do que o three testaria por objeto) fica fora da
+  vista sai do percurso da câmera sem o teste de cada filho; o passe de sombra
+  vê os chunks todos. Chave `recorteHierarquico`
+  (`__GALAPAGO__.recorteChunks.conferir` conta divergências: tem de dar 0).
 - **Feixes:** leem a matriz e o mapa da sombra depois do passe dela (antes,
   a matriz do quadro anterior desalinhava o feixe da copa com a câmera
   andando).

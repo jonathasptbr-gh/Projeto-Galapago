@@ -724,6 +724,9 @@ export function montarLobo(
       mesh.frustumCulled = false;
     }
   });
+  // L3.5: o lobo anda e anima todo quadro: a sombra dele entra pelo remendo,
+  // por cima do mapa estático guardado (`sombra_cache`).
+  root.userData.sombraDinamica = true;
 
   scene.add(root);
 

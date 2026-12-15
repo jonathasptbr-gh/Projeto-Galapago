@@ -21,6 +21,54 @@ export const OTIM = {
   /** L1.7: poças sem triângulo ficam invisíveis (e não copiam o fundo da água). */
   pocasVaziasInvisiveis: true,
   /**
+   * L3.1: o rastro do corte da sombra (`sombra_tela`) vai só até o chão mais
+   * baixo sob a vista, e não até o fundo da câmera da sombra. Desligada (ou
+   * com a vista fora do chão montado, ou o sol rasante): o rastro inteiro.
+   */
+  rastroAteOChao: true,
+  /**
+   * L3.2: o chunk cuja caixa (a união dos volumes que o three testa por
+   * objeto) fica fora da vista sai do percurso da câmera principal sem o
+   * three testar cada filho (`recorte_chunks`). O passe de sombra vê a cena
+   * inteira (os chunks voltam na entrada dele). Desligada: o teste objeto a
+   * objeto de antes.
+   */
+  recorteHierarquico: true,
+  /**
+   * L3.3: a flora de cada bloco de 2×2 chunks vai ao passe de sombra numa
+   * malha só de sombra por espécie (`sombra_blocos`): as mesmas instâncias,
+   * geometria e materiais, concatenadas. Entra só quando confere com os
+   * originais vistos e quando as chamadas poupadas pagam os triângulos que o
+   * corte tiraria. Desligada: uma chamada por espécie e por chunk, como antes.
+   */
+  blocosSombra: true,
+  /**
+   * L3.4 [P2] [reserva, desligada]: a câmera da sombra encaixada na grade de
+   * texels do mapa (`sombra_encaixe`), com a fase presa a uma âncora de 16 u
+   * perto do foco: andando, a borda das sombras não cintila com o passo do
+   * foco. Desligada porque, parado, a mudança medida contra o caminho de antes
+   * é muito maior que a aprovada no P2 (~5-9 px > 2 níveis, máx 4): dezenas a
+   * ~120 mil px > 2 níveis por quadro, máx 25-98 (meio texel ≈ 0,75-1 px do
+   * buffer no zoom padrão move toda borda de sombra). E o ganho a 1x é pequeno:
+   * o giro do sol já embaralha a fase perto do foco (medido andando, passo
+   * médio de fase 0,17 → 0,15 texel; parado, 0,18 nos dois). Espera nova
+   * decisão do operador. Desligada: a câmera no foco contínuo, como antes.
+   */
+  encaixeTexel: false,
+  /**
+   * L3.5 [P1] [reserva, desligada]: o mapa de sombra estático fica guardado
+   * (`sombra_cache`) e só é redesenhado quando algo muda (cena na região, sol
+   * além de 0,5 px do buffer, foco, vista fora da região, uniforme da
+   * profundidade, a cada ≤ 8 quadros, sol baixo); nos outros quadros só o lobo
+   * é redesenhado num retângulo do mapa (remendo). Desligada porque de dia a 1x
+   * o passo do sol de um quadro passa de 0,5 px na maioria das vistas, o foco
+   * precisa estar parado ao bit (a mola da câmera leva ~10 s para assentar) e o
+   * redesenho com a folga e a sonda custam mais que o passe de antes: no jogo
+   * normal ele quase não entra. Só ligar depois de medir no aparelho.
+   * Desligada: o mapa inteiro todo quadro, como antes.
+   */
+  cacheSombra: false,
+  /**
    * L1.11 [C]: os feixes leem a matriz e o mapa da sombra DEPOIS do passe dela
    * (os do próprio quadro). Desligada, volta a cópia de antes do passe (a
    * matriz do quadro anterior: desalinha em movimento).

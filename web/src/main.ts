@@ -4,7 +4,10 @@ import { Hud } from './hud';
 import { Overlays } from './overlays';
 import { PathView, comprimentoTraco, pontoEm } from './path_view';
 import { Pipeline, type QuadroEstilo } from './render';
-import { definirSombraSoDaTela } from './sombra_tela';
+import { definirBlocosDaSombra, definirChaoDaSombra, definirSombraSoDaTela, ultimoCorteSombra } from './sombra_tela';
+import { ultimoEncaixe } from './sombra_encaixe';
+import { AJUSTE_CACHE, definirSombraSempreRefeita, estadoCacheSombra, invalidarSombra } from './sombra_cache';
+import { estadoRecorte, ligarRecorteDeChunks } from './recorte_chunks';
 import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
@@ -169,6 +172,11 @@ const nuvemCratera = new NuvemCrateraView(scene);
 const contatoNuvem: ContatoRespingo = { x: 0, y: 0, z: 0, nivel: null, leito: 0 };
 const tamanhoRespingo = new THREE.Vector2();
 const rig = new CameraRig();
+// L3.2: o chunk fora da vista sai do percurso da câmera principal (não da sombra).
+ligarRecorteDeChunks(pipeline.renderer, scene, {
+  camera: () => rig.camera,
+  chunks: () => cenaJanela?.grupoChunks ?? null,
+});
 const hud = new Hud({
   onPuloAuto: () => togglePuloAuto(),
   onCameraAuto: () => toggleCameraAuto(),
@@ -183,6 +191,8 @@ const hud = new Hud({
   onImagem: () => cicloImagem(),
   onPainelDebug: () => togglePainelDebug(),
   onDebugGpu: () => toggleDebugGpu(),
+  onSombraGrade: () => toggleSombraGrade(),
+  onSombraGuardada: () => cicloSombraGuardada(),
 });
 
 /**
@@ -420,10 +430,61 @@ function criarPainelDebug(forcar = false): void {
   painelDebug = el;
 }
 
+/**
+ * SOMBRA (TESTE): o operador compara no aparelho o encaixe da sombra na grade
+ * de texels (L3.4, P2) e o mapa de sombra guardado (L3.5, P1), ligando e
+ * desligando no jogo. A escolha fica guardada; o padrão é o das chaves do
+ * `otim.ts` (as duas desligadas).
+ */
+const ATRASOS_SOMBRA_GUARDADA = [0.5, 1] as const;
+{
+  const grade = lerPreferencia('galapago-sombra-grade');
+  if (grade !== null) OTIM.encaixeTexel = grade === '1';
+  const guardada = Number(lerPreferencia('galapago-sombra-guardada') ?? 'NaN');
+  if ((ATRASOS_SOMBRA_GUARDADA as readonly number[]).includes(guardada)) {
+    OTIM.cacheSombra = true;
+    AJUSTE_CACHE.atrasoMaxPx = guardada;
+  } else if (guardada === 0) {
+    OTIM.cacheSombra = false;
+  }
+}
+
+function toggleSombraGrade(): void {
+  OTIM.encaixeTexel = !OTIM.encaixeTexel;
+  gravarPreferencia('galapago-sombra-grade', OTIM.encaixeTexel ? '1' : '0');
+  hud.setSombraGrade(OTIM.encaixeTexel);
+}
+
+/** OFF → 0,5 px → 1 px → OFF. */
+function cicloSombraGuardada(): void {
+  if (!OTIM.cacheSombra) {
+    OTIM.cacheSombra = true;
+    AJUSTE_CACHE.atrasoMaxPx = ATRASOS_SOMBRA_GUARDADA[0];
+  } else {
+    const i = ATRASOS_SOMBRA_GUARDADA.indexOf(AJUSTE_CACHE.atrasoMaxPx as (typeof ATRASOS_SOMBRA_GUARDADA)[number]);
+    if (i >= 0 && i + 1 < ATRASOS_SOMBRA_GUARDADA.length) AJUSTE_CACHE.atrasoMaxPx = ATRASOS_SOMBRA_GUARDADA[i + 1];
+    else OTIM.cacheSombra = false;
+  }
+  // O mapa guardado com o atraso velho não vale para o novo: redesenha.
+  invalidarSombra('botao');
+  gravarPreferencia('galapago-sombra-guardada', OTIM.cacheSombra ? String(AJUSTE_CACHE.atrasoMaxPx) : '0');
+  hud.setSombraGuardada(OTIM.cacheSombra ? AJUSTE_CACHE.atrasoMaxPx : null);
+}
+
+/** Linha do painel debug: o que o passe de sombra fez desde a abertura. */
+function linhaSombra(): string {
+  const c = estadoCacheSombra;
+  const total = c.redesenhos + c.remendos + c.inteiros;
+  const pct = (n: number): string => (total > 0 ? `${Math.round((100 * n) / total)}%` : '—');
+  return `sombra guardada ${OTIM.cacheSombra ? 'on' : 'off'}  remendo ${pct(c.remendos)}  redesenho ${pct(c.redesenhos + c.inteiros)}  último ${c.ultimo}${c.ultimoMotivo ? `:${c.ultimoMotivo}` : ''}`;
+}
+
 /** Botões das opções refletem o estado inicial (link ou escolha guardada). */
 function sincronizarBotoesDebug(): void {
   hud.setPainelDebug(painelDebug !== null);
   hud.setDebugGpu(sincronizarGpu, painelDebug !== null);
+  hud.setSombraGrade(OTIM.encaixeTexel);
+  hud.setSombraGuardada(OTIM.cacheSombra ? AJUSTE_CACHE.atrasoMaxPx : null);
 }
 
 /** Trabalho por quadro e fps potencial (sem o teto da tela): ver `medidor_trabalho`. */
@@ -453,6 +514,7 @@ function atualizarPainelDebug(): void {
     `geo ${info.memory.geometries}  tex ${info.memory.textures}  prog ${info.programs?.length ?? 0}`,
     linhaPainelStreaming(coordenador),
     `janela ${origemMundo.x},${origemMundo.y}  chunks ${cenaJanela?.chunksGuardados ?? 0}  traco perdidos ${pontosPerdidos}`,
+    linhaSombra(),
     ...falhasDaCopa(),
   ].join('\n');
 }
@@ -1018,6 +1080,8 @@ function atualizarUrl(): void {
 function rebasearJanela(dx: number, dz: number): void {
   if (!corpo) return;
   corpo.rebasear(dx * PX, dz * PX);
+  cenaJanela?.marcarChaoDaSombra();
+  invalidarSombra('rebase');
   posAnterior.x -= dx * PX;
   posAnterior.y -= dz * PX;
   for (const p of gestoPontosMundo) {
@@ -1448,6 +1512,8 @@ function aplicarQualidade(): void {
     sombra.map?.dispose();
     sombra.map = null;
   }
+  // L3.5: perfil novo (copa, mapa, materiais): o mapa de sombra guardado é refeito.
+  invalidarSombra('qualidade');
   hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
 }
 
@@ -2260,6 +2326,19 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     imagem: modoImagem,
     // Conferência da otimização da sombra: compara o quadro com e sem o corte.
     sombraSoDaTela: definirSombraSoDaTela,
+    // L3.1: o y do chão do último passe de sombra (NaN = rastro inteiro) e quantos saíram.
+    corteSombra: ultimoCorteSombra,
+    // L3.2: chunks e objetos fora do percurso da câmera; `conferir` liga o teste objeto a objeto.
+    recorteChunks: estadoRecorte,
+    // L3.3: blocos de sombra da flora (montados, ligados e trocados no último passe, fila).
+    get blocosSombra() {
+      return cenaJanela?.blocosSombra.estado ?? null;
+    },
+    // L3.4: o encaixe da câmera da sombra no último passe (fração de texel corrigida em x e y).
+    encaixeSombra: ultimoEncaixe,
+    // L3.5: o cache do mapa de sombra (redesenhos, remendos, motivos, atraso do sol em px do buffer).
+    cacheSombra: estadoCacheSombra,
+    invalidarSombra,
     // Chaves das otimizações do quadro (antigo × novo no mesmo build, `otim.ts`).
     otim: OTIM,
     // L1.2: objetos com a matriz de mundo diferente de pai × local (0 = em dia).
@@ -2502,6 +2581,13 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   etapasBoot.esperaWorker = Math.round(tEspera);
   console.log('GALAPAGO_BOOT', etapasBoot);
   cenaJanela = world as CenaJanela;
+  // L3.1: o rastro da sombra para no chão montado que a vista enxerga.
+  const cenaChao = cenaJanela;
+  definirChaoDaSombra(() => cenaChao.chaoDaSombra());
+  // L3.3: a sombra da flora por bloco de 2×2 chunks.
+  definirBlocosDaSombra(cenaJanela.blocosSombra);
+  // L3.5/C11: com o acelerador do tempo o sol anda rápido demais: o mapa é redesenhado todo quadro.
+  definirSombraSempreRefeita(() => (tempo?.velocidade ?? 1) > 1);
   coordenador = criarCoordenador(gerente, cenaJanela, corpo);
   // M-L6: os chunks refeitos por uma cratera também são preparados no Worker.
   const coord = coordenador;
