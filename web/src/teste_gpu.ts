@@ -1,0 +1,451 @@
+/**
+ * TESTE DE GPU (2026-12-15) — a lógica pura: sequência, fases, restauração e
+ * cálculo. Sem DOM, `three` nem GL: quem desenha é `teste_gpu_jogo.ts`.
+ *
+ * O teste desliga uma etapa do desenho por vez e mede quanto o quadro fica mais
+ * barato. Como a vsync quantiza o fps (60/30), o número medido é o do ESPERAR
+ * GPU: do início do `pipeline.render` até a leitura de 1 pixel voltar, com a
+ * GPU vazia antes (o quadro anterior também terminou numa leitura). Isso é o
+ * envio (CPU) mais o desenho inteiro na GPU, quadro a quadro, sem o teto da tela.
+ *
+ * Sequência: referência, metade das etapas, referência, a outra metade,
+ * referência. A diferença de cada etapa é contra a referência interpolada
+ * entre as duas que a cercam (aquecimento ou estrangulamento térmico no meio do
+ * teste não vira custo de etapa); a deriva entre a primeira e a última sai no
+ * resultado. Cada item aquece (descarta) e depois mede; a mediana vale.
+ *
+ * Restauração: `aplicar()` de cada etapa devolve o seu desfazer, guardado até a
+ * etapa sair. `interromper` (app em segundo plano, painel fechado, erro,
+ * contexto perdido, botão) e o fim normal passam pelo mesmo `restaurar`, que
+ * desfaz o que estiver aplicado e roda o `aoRestaurar` geral, cada um num
+ * try/catch: um desfazer que falha não impede os outros.
+ */
+
+/** Uma etapa do desenho que dá para desligar ou reduzir por alguns segundos. */
+export interface EtapaGpu {
+  id: string;
+  /** Nome curto na tabela ("sombra do sol"). */
+  rotulo: string;
+  /** Liga a mudança; devolve como desfazê-la (exatamente o estado de antes). */
+  aplicar(): () => void;
+  /** Chamado a cada quadro medido desta etapa, antes do desenho (uniforms refeitos pelo quadro). */
+  porQuadro?(): void;
+  /**
+   * A sombra fica GUARDADA (P1) nesta etapa. Nas outras o mapa é redesenhado
+   * todo quadro, como explorando (o caso que pesa no aparelho).
+   */
+  sombraGuardada?: boolean;
+  /** A etapa é uma troca de resolução (custo por pixel), não um corte. */
+  resolucao?: boolean;
+}
+
+export type EstadoTeste = 'parado' | 'esperando' | 'medindo' | 'fim' | 'interrompido';
+
+export interface OpcoesTesteGpu {
+  /** Aquecimento de cada item: os dois mínimos valem (tempo E quadros). */
+  aquecerMs: number;
+  aquecerQuadros: number;
+  /** Medição de cada item: os dois mínimos valem. */
+  medirMs: number;
+  medirQuadros: number;
+  /** Espera máxima pela cena parada (streaming, lobo) antes de começar mesmo assim. */
+  esperaMaxMs: number;
+}
+
+/** ~1 min no aparelho: 20 itens × (0,8 s + 2,2 s) mais a espera. */
+export const OPCOES_PADRAO: OpcoesTesteGpu = {
+  aquecerMs: 800,
+  aquecerQuadros: 8,
+  medirMs: 2200,
+  medirQuadros: 24,
+  esperaMaxMs: 8000,
+};
+
+/** Um item da sequência: `etapa` null é a referência (tudo como o jogo está). */
+export interface ItemTeste {
+  etapa: EtapaGpu | null;
+}
+
+/** Referência, metade, referência, metade, referência. */
+export function montarSequencia(etapas: readonly EtapaGpu[]): ItemTeste[] {
+  const meio = Math.ceil(etapas.length / 2);
+  const seq: ItemTeste[] = [{ etapa: null }];
+  for (let i = 0; i < etapas.length; i++) {
+    if (i === meio) seq.push({ etapa: null });
+    seq.push({ etapa: etapas[i] });
+  }
+  seq.push({ etapa: null });
+  return seq;
+}
+
+/** Mediana (cópia ordenada); NaN sem amostras. */
+export function mediana(v: readonly number[]): number {
+  if (v.length === 0) return NaN;
+  const s = [...v].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+/** Percentil por posto mais próximo; NaN sem amostras. */
+export function percentil(v: readonly number[], p: number): number {
+  if (v.length === 0) return NaN;
+  const s = [...v].sort((a, b) => a - b);
+  const i = Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1));
+  return s[i];
+}
+
+/** As amostras de um item já medido. */
+export interface MedidaItem {
+  /** Índice na sequência. */
+  indice: number;
+  id: string;
+  rotulo: string;
+  /** ms do envio (CPU, dentro do `render`). */
+  cpu: number[];
+  /** ms do envio + GPU (até a leitura de 1 pixel voltar). */
+  total: number[];
+  resolucao?: boolean;
+}
+
+export interface LinhaResultado {
+  id: string;
+  rotulo: string;
+  /** Mediana do desenho (envio + GPU) com a etapa desligada. */
+  ms: number;
+  /** Mediana só do envio (CPU). */
+  cpu_ms: number;
+  /** Referência interpolada contra a qual a etapa foi comparada. */
+  ref_ms: number;
+  /** Quanto a etapa custa: referência − medida (positivo = mais barato sem ela). */
+  dif_ms: number;
+  /** `dif_ms` em % do quadro de referência. */
+  pct: number;
+  quadros: number;
+}
+
+export interface ResultadoCalculado {
+  /** Média das referências (o "quadro" do texto). */
+  ref_ms: number;
+  ref_cpu_ms: number;
+  /** As referências em ordem (início, meio, fim): ms e p90. */
+  referencias: { ms: number; p90_ms: number; cpu_ms: number; quadros: number }[];
+  /** Fim − início, em % do início (positivo = ficou mais lento: aquecimento). */
+  deriva_pct: number;
+  etapas: LinhaResultado[];
+}
+
+const r1 = (v: number) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : NaN);
+const r2 = (v: number) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : NaN);
+
+/**
+ * Referência de um item: interpolação linear, pelo índice na sequência, entre
+ * a referência medida antes e a medida depois dele (só uma: ela mesma).
+ */
+export function referenciaEm(indice: number, refs: readonly { indice: number; ms: number }[]): number {
+  if (refs.length === 0) return NaN;
+  let antes: { indice: number; ms: number } | null = null;
+  let depois: { indice: number; ms: number } | null = null;
+  for (const r of refs) {
+    if (r.indice <= indice && (!antes || r.indice > antes.indice)) antes = r;
+    if (r.indice >= indice && (!depois || r.indice < depois.indice)) depois = r;
+  }
+  if (antes && depois) {
+    if (depois.indice === antes.indice) return antes.ms;
+    const t = (indice - antes.indice) / (depois.indice - antes.indice);
+    return antes.ms + (depois.ms - antes.ms) * t;
+  }
+  return (antes ?? depois)!.ms;
+}
+
+/** Tabela a partir das medidas (referências com `id` 'referencia'). */
+export function calcularResultado(medidas: readonly MedidaItem[]): ResultadoCalculado {
+  const refsMed = medidas.filter((m) => m.id === 'referencia' && m.total.length > 0);
+  const refs = refsMed.map((m) => ({ indice: m.indice, ms: mediana(m.total) }));
+  const refMs = refs.length ? refs.reduce((s, r) => s + r.ms, 0) / refs.length : NaN;
+  const refCpu = refsMed.length ? refsMed.reduce((s, m) => s + mediana(m.cpu), 0) / refsMed.length : NaN;
+  const etapas: LinhaResultado[] = [];
+  for (const m of medidas) {
+    if (m.id === 'referencia' || m.total.length === 0) continue;
+    const ms = mediana(m.total);
+    const ref = referenciaEm(m.indice, refs);
+    const dif = ref - ms;
+    etapas.push({
+      id: m.id,
+      rotulo: m.rotulo,
+      ms: r2(ms),
+      cpu_ms: r2(mediana(m.cpu)),
+      ref_ms: r2(ref),
+      dif_ms: r2(dif),
+      pct: r1(ref > 0 ? (100 * dif) / ref : NaN),
+      quadros: m.total.length,
+    });
+  }
+  const primeira = refs[0]?.ms ?? NaN;
+  const ultima = refs[refs.length - 1]?.ms ?? NaN;
+  return {
+    ref_ms: r2(refMs),
+    ref_cpu_ms: r2(refCpu),
+    referencias: refsMed.map((m) => ({
+      ms: r2(mediana(m.total)),
+      p90_ms: r2(percentil(m.total, 90)),
+      cpu_ms: r2(mediana(m.cpu)),
+      quadros: m.total.length,
+    })),
+    deriva_pct: r1(refs.length >= 2 && primeira > 0 ? (100 * (ultima - primeira)) / primeira : 0),
+    etapas,
+  };
+}
+
+const fmt = (v: number, casas = 1) => (Number.isFinite(v) ? v.toFixed(casas).replace('.', ',') : '—');
+
+/**
+ * Leitura para o operador: o quadro de referência e cada etapa como "custa X ms
+ * de Y", da mais cara para a mais barata; resolução à parte (custo por pixel).
+ */
+export function textoResultado(r: ResultadoCalculado): string[] {
+  const linhas: string[] = [];
+  if (!Number.isFinite(r.ref_ms)) return ['sem medida de referência'];
+  linhas.push(
+    `Quadro parado (referência): ${fmt(r.ref_ms)} ms de desenho (${fmt(r.ref_cpu_ms)} ms de envio na CPU, o resto é GPU).`,
+  );
+  const cortes = r.etapas.filter((e) => !e.id.startsWith('dpr') && !e.id.startsWith('sombra-mapa') && !e.id.startsWith('sombra-p'));
+  const ordem = [...cortes].sort((a, b) => b.dif_ms - a.dif_ms);
+  for (const e of ordem) {
+    if (!(e.dif_ms > 0.05)) continue;
+    linhas.push(`${e.rotulo}: custa ${fmt(e.dif_ms)} ms de ${fmt(e.ref_ms)} (${fmt(e.pct, 0)}%).`);
+  }
+  const nada = ordem.filter((e) => !(e.dif_ms > 0.05)).map((e) => e.rotulo);
+  if (nada.length) linhas.push(`Sem custo medível: ${nada.join(', ')}.`);
+  for (const e of r.etapas) {
+    if (cortes.includes(e)) continue;
+    const verbo = e.dif_ms >= 0 ? 'economiza' : 'custa a mais';
+    linhas.push(`${e.rotulo}: ${verbo} ${fmt(Math.abs(e.dif_ms))} ms (${fmt(e.pct, 0)}%).`);
+  }
+  if (Math.abs(r.deriva_pct) >= 5) {
+    linhas.push(
+      `Atenção: a referência ${r.deriva_pct > 0 ? 'piorou' : 'melhorou'} ${fmt(Math.abs(r.deriva_pct), 0)}% do início ao fim (aquecimento?); as diferenças usam a referência interpolada.`,
+    );
+  }
+  return linhas;
+}
+
+/** O que o teste guarda no COPIAR REGISTRO (`teste_gpu`). */
+export interface RegistroTesteGpu {
+  estado: EstadoTeste;
+  motivo: string | null;
+  /** A cena estava parada quando o teste começou (sem streaming nem lobo andando). */
+  estavel: boolean | null;
+  duracao_s: number;
+  metodo: string;
+  resultado: ResultadoCalculado | null;
+  texto: string[];
+  erros: string[];
+  [extra: string]: unknown;
+}
+
+/** Fase do item atual. */
+type Fase = 'aquecer' | 'medir';
+
+/**
+ * A máquina do teste. O jogo chama `quadro(agora, estavel)` no começo de cada
+ * quadro: `null` = quadro normal do jogo; senão o quadro é do teste (jogo
+ * parado) e o retorno diz se as amostras deste quadro valem (`medir`). Depois
+ * do desenho, `registrar(cpu, total)`.
+ */
+export class TesteGpu {
+  estado: EstadoTeste = 'parado';
+  motivo: string | null = null;
+  estavel: boolean | null = null;
+  readonly erros: string[] = [];
+  private seq: ItemTeste[] = [];
+  private i = 0;
+  private fase: Fase = 'aquecer';
+  private inicioItem = 0;
+  private quadrosItem = 0;
+  private inicioTeste = 0;
+  private inicioMedida = 0;
+  private fimTeste = 0;
+  private desfazer: (() => void) | null = null;
+  private medidas: MedidaItem[] = [];
+  private medindoQuadro = false;
+  private _resultado: ResultadoCalculado | null = null;
+  /** Restauração geral (sombra, métricas, base guardada), depois do desfazer da etapa. */
+  aoRestaurar: (() => void) | null = null;
+  /** Avisado a cada mudança de item ou estado (progresso na tela). */
+  aoMudar: (() => void) | null = null;
+
+  readonly opcoes: OpcoesTesteGpu;
+
+  constructor(opcoes: OpcoesTesteGpu = OPCOES_PADRAO) {
+    this.opcoes = { ...opcoes };
+  }
+
+  get ativo(): boolean {
+    return this.estado === 'esperando' || this.estado === 'medindo';
+  }
+
+  /** O item em curso (null fora da medição). */
+  get itemAtual(): ItemTeste | null {
+    return this.estado === 'medindo' ? (this.seq[this.i] ?? null) : null;
+  }
+
+  /** "7/20 grama" para o progresso. */
+  get progresso(): { feito: number; total: number; rotulo: string } {
+    const item = this.seq[this.i];
+    return {
+      feito: Math.min(this.i, this.seq.length),
+      total: this.seq.length,
+      rotulo: this.estado === 'esperando' ? 'esperando a cena parar' : item ? (item.etapa?.rotulo ?? 'referência') : '',
+    };
+  }
+
+  get resultado(): ResultadoCalculado | null {
+    return this._resultado;
+  }
+
+  iniciar(etapas: readonly EtapaGpu[], agora: number): void {
+    if (this.ativo) return;
+    this.seq = montarSequencia(etapas);
+    this.i = 0;
+    this.medidas = [];
+    this.erros.length = 0;
+    this.motivo = null;
+    this.estavel = null;
+    this._resultado = null;
+    this.desfazer = null;
+    this.inicioTeste = agora;
+    this.estado = 'esperando';
+    this.aoMudar?.();
+  }
+
+  /** Começo de cada quadro. `null`: o jogo segue normal neste quadro. */
+  quadro(agora: number, estavel: boolean): ItemTeste | null {
+    this.medindoQuadro = false;
+    if (this.estado === 'esperando') {
+      const esgotou = agora - this.inicioTeste >= this.opcoes.esperaMaxMs;
+      if (!estavel && !esgotou) return null;
+      this.estavel = estavel;
+      this.estado = 'medindo';
+      this.inicioMedida = agora;
+      if (!this.entrarNoItem(agora)) return null;
+    }
+    if (this.estado !== 'medindo') return null;
+    const o = this.opcoes;
+    // Fecha as fases que já cumpriram os dois mínimos (tempo e quadros).
+    if (this.fase === 'aquecer' && agora - this.inicioItem >= o.aquecerMs && this.quadrosItem >= o.aquecerQuadros) {
+      this.fase = 'medir';
+      this.inicioItem = agora;
+      this.quadrosItem = 0;
+    }
+    if (this.fase === 'medir' && agora - this.inicioItem >= o.medirMs && this.quadrosItem >= o.medirQuadros) {
+      this.sairDoItem();
+      this.i++;
+      if (this.i >= this.seq.length) {
+        this.terminar('fim', null, agora);
+        return null;
+      }
+      if (!this.entrarNoItem(agora)) return null;
+    }
+    this.quadrosItem++;
+    this.medindoQuadro = this.fase === 'medir';
+    return this.seq[this.i];
+  }
+
+  /** ms do envio (CPU) e do desenho inteiro (envio + GPU) deste quadro. */
+  registrar(cpuMs: number, totalMs: number): void {
+    if (!this.medindoQuadro || this.estado !== 'medindo') return;
+    const m = this.medidas[this.medidas.length - 1];
+    if (!m || m.indice !== this.i) return;
+    if (Number.isFinite(cpuMs) && Number.isFinite(totalMs)) {
+      m.cpu.push(cpuMs);
+      m.total.push(totalMs);
+    }
+  }
+
+  /** Para no meio e restaura (resultado parcial com o que já foi medido). */
+  interromper(motivo: string, agora: number): void {
+    if (!this.ativo) return;
+    this.terminar('interrompido', motivo, agora);
+  }
+
+  /** Uma falha dentro do teste: guarda, para e restaura. */
+  falhou(e: unknown, agora: number): void {
+    this.erros.push(e instanceof Error ? e.message : String(e));
+    this.interromper('erro', agora);
+  }
+
+  paraRegistro(): RegistroTesteGpu {
+    const fim = this.ativo ? this.inicioTeste : this.fimTeste;
+    return {
+      estado: this.estado,
+      motivo: this.motivo,
+      estavel: this.estavel,
+      duracao_s: Math.round((Math.max(0, fim - this.inicioTeste) / 1000) * 10) / 10,
+      metodo:
+        'mediana por item do tempo do pipeline.render até a leitura de 1 pixel voltar (envio + GPU, GPU vazia antes); jogo parado; sombra redesenhada todo quadro salvo na etapa "sombra guardada"; ref = interpolada entre as referências do início, meio e fim',
+      resultado: this._resultado,
+      texto: this._resultado ? textoResultado(this._resultado) : [],
+      erros: [...this.erros],
+    };
+  }
+
+  private entrarNoItem(agora: number): boolean {
+    const item = this.seq[this.i];
+    this.fase = 'aquecer';
+    this.inicioItem = agora;
+    this.quadrosItem = 0;
+    this.medidas.push({
+      indice: this.i,
+      id: item.etapa?.id ?? 'referencia',
+      rotulo: item.etapa?.rotulo ?? 'referência',
+      cpu: [],
+      total: [],
+      resolucao: item.etapa?.resolucao,
+    });
+    if (item.etapa) {
+      try {
+        this.desfazer = item.etapa.aplicar();
+      } catch (e) {
+        this.falhou(e, agora);
+        return false;
+      }
+    }
+    this.aoMudar?.();
+    return true;
+  }
+
+  private sairDoItem(): void {
+    const d = this.desfazer;
+    this.desfazer = null;
+    if (d) {
+      try {
+        d();
+      } catch (e) {
+        this.erros.push(e instanceof Error ? e.message : String(e));
+      }
+    }
+  }
+
+  /** O único caminho de saída: desfaz a etapa, roda o `aoRestaurar`, calcula. */
+  private terminar(estado: EstadoTeste, motivo: string | null, agora: number): void {
+    this.sairDoItem();
+    try {
+      this.aoRestaurar?.();
+    } catch (e) {
+      this.erros.push(e instanceof Error ? e.message : String(e));
+    }
+    this.estado = estado;
+    this.motivo = motivo;
+    this.fimTeste = agora;
+    this.medindoQuadro = false;
+    this._resultado = this.medidas.some((m) => m.id === 'referencia' && m.total.length > 0)
+      ? calcularResultado(this.medidas)
+      : null;
+    this.aoMudar?.();
+  }
+
+  /** Tempo desde o começo da medição (para o progresso). */
+  segundosMedindo(agora: number): number {
+    return this.estado === 'medindo' ? (agora - this.inicioMedida) / 1000 : 0;
+  }
+}

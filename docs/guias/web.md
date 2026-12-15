@@ -402,6 +402,53 @@ comparar versões, não para jogar. O painel abre e fecha pelo botão **PAINEL
 DEBUG** das opções (guardado em `localStorage`, `galapago-debug` e
 `galapago-debug-gpu`); `?debug=1` no link continua abrindo.
 
+### Teste de GPU
+
+**TESTE DE GPU** (MEDIÇÃO E TESTES; [`teste_gpu.ts`](../../web/src/teste_gpu.ts)
+lógica pura, [`teste_gpu_jogo.ts`](../../web/src/teste_gpu_jogo.ts) etapas e
+botão) mede quanto cada etapa do desenho custa no aparelho, onde não há
+`EXT_disjoint_timer_query_webgl2`. Leva ~1 min (até 8 s esperando a cena
+parar + 20 itens de 0,8 s de aquecimento e 2,2 s de medida, no mínimo 8 e 24
+quadros).
+
+- **Jogo parado:** espera não haver troca de janela nem preparo pendente e o
+  lobo sem rota (começa assim mesmo depois de 8 s; `estavel` diz qual foi).
+  Daí em diante o quadro é do teste: sem passo do corpo, streaming, relógio,
+  clima nem câmera; só o estilo do quadro é refeito com o mesmo relógio.
+- **Medida:** o caminho do ESPERAR GPU — do início do `pipeline.render` até a
+  leitura de 1 pixel voltar (envio na CPU + desenho na GPU, com a GPU vazia
+  antes), mediana por item. Sem a vsync no meio: dá ms, não 60/30 fps. A
+  sombra é redesenhada inteira a cada quadro (como explorando), menos na
+  etapa "sombra guardada".
+- **Sequência:** referência, 9 etapas, referência, 8 etapas, referência. A
+  diferença de cada etapa é contra a referência interpolada entre as duas que
+  a cercam; a deriva do início ao fim (aquecimento, estrangulamento) sai no
+  resultado e no texto quando passa de 5%.
+- **Etapas (ALTA):** passe da sombra do sol (`shadowMap.autoUpdate`), mapa de
+  sombra 2048, sombra guardada (P1, parado), sombra sem P1/P2, grama, copas
+  (folhas), flora inteira, água (lagos, rios, poças), luz da água (refração,
+  reflexo, cáusticas), chão e relevo, céu, feixes e tilt-shift (o passe em
+  meia resolução), névoa e bruma do passe final, partículas e respingos,
+  lobo, resolução 1,5× e 1× (custo por pixel × por geometria). Só `visible`,
+  uniforms, mapa de sombra, chaves OTIM e `setDpr`: nenhum programa novo.
+  Fora: o passe final em si (não dá para tirar sem quebrar a imagem), o FXAA
+  (a 2× já fica desligado), a copa T3 × a do estilo (troca de material) e o
+  passe de sombra por objeto.
+- **Restauração:** cada etapa devolve o seu desfazer; a base (OTIM, dpr, mapa,
+  `autoUpdate`, bruma) é guardada no início e conferida no fim. Fim normal,
+  cancelar (o botão vira CANCELAR TESTE), fechar o painel, tocar outra opção,
+  app em segundo plano, contexto perdido ou erro passam pelo mesmo caminho.
+- **Resultado:** tabela no painel (etapa desligada, ms, diferença, % do
+  quadro), frases ("copas: custa X ms de Y (Z%)") e `teste_gpu` no COPIAR
+  REGISTRO / GRAVAR DADOS, com versão, build, qualidade, buffer e
+  `dispositivo`. Uma etapa sem custo medível (diferença ≤ 0,05 ms ou negativa)
+  é ruído.
+- **Prova:** `tests/teste_gpu.test.ts` (sequência, restauração, interrupção,
+  erro, cálculo) e `e2e/teste_gpu.spec.mjs` (SwiftShader, relógio virtual:
+  cancelar pelo botão e o teste inteiro, estado igual e o quadro parado de
+  depois igual ao de antes, 0 bytes de diferença). No SwiftShader os números
+  não valem para o aparelho.
+
 ## Versão do jogo
 
 Versão alfa **`0.S.P`** (operador, 2026-12-15), sempre no canto superior

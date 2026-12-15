@@ -115,6 +115,12 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
 #relevoInfo { padding: 0 2px; }
 #sementeInfo, #versaoInfo { padding: 2px 2px 0; color: var(--gold); user-select: text; }
 #versaoInfo { font-size: 11px; padding: 1px 0 0; }
+/* TESTE DE GPU: progresso, tabela e texto do resultado (a lista do painel rola). */
+#testeGpuResultado { display: grid; gap: 3px; padding: 2px; color: var(--ink); user-select: text; }
+#testeGpuResultado[hidden] { display: none; }
+#testeGpuResultado table { width: 100%; border-collapse: collapse; font-size: 9px; }
+#testeGpuResultado th, #testeGpuResultado td { padding: 2px 3px; text-align: right; border-bottom: 1px solid var(--line); }
+#testeGpuResultado th:first-child, #testeGpuResultado td:first-child { text-align: left; }
 #tempoBox label { display: block; padding: 0 2px; }
 #tempoBox b { color: var(--gold); font-weight: 600; }
 #velocidade {

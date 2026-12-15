@@ -57,7 +57,7 @@ quais estão abertas fica em `localStorage` (`galapago-opcoes-abertas`):
 | CONTROLE E CÂMERA | CÂMERA AUTO, PULO AUTO, HABILIDADES DE TESTE |
 | TEMPO E CLIMA | ACELERADOR, CLIMA |
 | MUNDO E SAVE | SEMENTE / TROCAR SEMENTE; RELEVO EDITADO / APAGAR EDIÇÕES |
-| MEDIÇÃO E TESTES | PAINEL DEBUG, ESPERAR GPU, GRAVAR DADOS, COPIAR REGISTRO; SOMBRA (TESTE) |
+| MEDIÇÃO E TESTES | PAINEL DEBUG, ESPERAR GPU, TESTE DE GPU, GRAVAR DADOS, COPIAR REGISTRO; SOMBRA (TESTE) |
 
 Fecha pelo ✕, pelo ⚙, por Esc ou **tocando fora do painel**: enquanto ele
 está aberto, um fundo (`#configFundo`) cobre o jogo e engole o toque inteiro
@@ -75,7 +75,11 @@ de forçar estado para examinar a cena, não por essa chave. O menu não tem
 botões de gerar cratera/aterro; mantém **APAGAR EDIÇÕES**. Partículas ficam
 sempre ligadas. Em **MEDIÇÃO E TESTES**, **PAINEL DEBUG** abre o painel de números
 (o mesmo do `?debug=1`, com a linha `fases` das 4 mais caras) e **ESPERAR
-GPU** inclui o desenho na medição; os dois persistem. **GRAVAR DADOS** /
+GPU** inclui o desenho na medição; os dois persistem. **TESTE DE GPU** roda
+~1 min com o jogo parado e mostra quanto cada etapa do desenho custa (tabela
+e frases "a sombra custa X ms de Y"); tocar de novo cancela, e fechar o
+painel, tocar outra opção ou sair do app também — o jogo volta como estava
+([web](web.md#teste-de-gpu)). **GRAVAR DADOS** /
 **COPIAR REGISTRO** levam o registro detalhado de desempenho ([web](web.md)).
 Em **SOMBRA (TESTE)**, **SOMBRA NA GRADE** e **SOMBRA GUARDADA** (OFF → 0,5
 px → 1 px) ligam e desligam as otimizações L3.4 e L3.5 da sombra, ligadas por

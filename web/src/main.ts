@@ -100,6 +100,7 @@ import {
 } from './coordenador_janela';
 import { MetricaQuadros } from './metrica_quadros';
 import { MedidorTrabalho } from './medidor_trabalho';
+import { TesteGpuJogo } from './teste_gpu_jogo';
 import { MedidorStreaming } from './metrica_streaming';
 import {
   arred,
@@ -662,6 +663,27 @@ const medidorTrabalho = new MedidorTrabalho();
 /** Espera da GPU na medição: `&gpu=1` ou o botão ESPERAR GPU; só age com o painel aberto. */
 let sincronizarGpu = PARAMS_DEBUG.get('gpu') === '1' || lerPreferencia('galapago-debug-gpu') === '1';
 const PIXEL_SYNC = new Uint8Array(4);
+/** TESTE DE GPU (MEDIÇÃO): o jogo parado, uma etapa do desenho desligada por vez (`teste_gpu_jogo`). */
+const testeGpu = new TesteGpuJogo({
+  pipeline,
+  cena: scene,
+  camera: () => rig.camera,
+  sol: () => world?.sun ?? null,
+  lobo: () => world?.wolf.root ?? null,
+  perfil: () => PERFIS[qualidade],
+  prepararQuadro: () => atualizarEstiloDoQuadro(),
+  invalidarSombra,
+  estavel: () =>
+    !coordenador?.pendente && (coordenador?.prefetch?.fase ?? 'pronto') === 'pronto' && !corpo?.emRota() && !corpo?.emInercia(),
+  aoTerminar: () => {
+    metrica.reiniciar();
+    metrica.ignorarProximo();
+    medidorStreaming.ignorarProximo();
+    desempenho.ignorarProximo();
+    ignorarQuadroLento = true;
+  },
+  dadosRegistro: () => ({ versao: VERSAO, build: BUILD, qualidade, imagem: modoImagem.nome, buffer: pipeline.getSize(), dispositivo: dispositivo() }),
+});
 function linhaTrabalho(): string {
   const media = medidorTrabalho.mediaMs;
   const potencial = medidorTrabalho.fpsPotencial;
@@ -1119,6 +1141,8 @@ function snapshot(): string {
             serie: desempenho.resumoSerie(),
           }
         : {}),
+      // TESTE DE GPU (MEDIÇÃO): o último resultado, com dispositivo e versão.
+      teste_gpu: testeGpu.paraRegistro(),
       janela: mapaJanela
         ? {
             origem: mapaJanela.origem,
@@ -2080,6 +2104,11 @@ function syncViews(dt: number): void {
 
 function loop(now: number): void {
   requestAnimationFrame(loop);
+  // TESTE DE GPU: o quadro é do teste (jogo parado); o relógio do laço não acumula.
+  if (testeGpu.quadro(now)) {
+    last = now;
+    return;
+  }
   const inicioTrabalho = performance.now();
   const intervalo = now - last;
   // Registro detalhado: abre as fases do quadro (a chave é lida a cada quadro).
@@ -2614,6 +2643,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     invalidarSombra,
     // Chaves das otimizações do quadro (antigo × novo no mesmo build, `otim.ts`).
     otim: OTIM,
+    // TESTE DE GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.
+    testeGpu,
     // O JSON do GRAVAR DADOS / COPIAR REGISTRO (captura e smoke).
     registro: () => snapshot(),
     // L1.2: objetos com a matriz de mundo diferente de pai × local (0 = em dia).

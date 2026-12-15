@@ -1,0 +1,445 @@
+/**
+ * TESTE DE GPU no jogo (2026-12-15): as etapas da ALTA que dá para desligar por
+ * alguns segundos, o quadro parado que mede e o botão do painel ⚙ (MEDIÇÃO).
+ * A lógica (sequência, fases, restauração, cálculo) é `teste_gpu.ts`.
+ *
+ * Nada aqui troca programa WebGL: as etapas escondem objetos (`visible`),
+ * mexem em uniforms, no tamanho do mapa de sombra, no `shadowMap.autoUpdate`,
+ * em chaves `OTIM` e na resolução (`pipeline.setDpr`) — o que a troca de
+ * QUALIDADE e os botões de teste já fazem. Cada `aplicar` guarda o valor de
+ * antes e o seu desfazer o devolve; a base (OTIM, dpr, mapa, autoUpdate) também
+ * é guardada no início e conferida no fim.
+ *
+ * Quadro do teste: o jogo fica parado (sem passo do corpo, streaming, relógio,
+ * clima nem câmera); só o estilo do quadro é refeito (`prepararQuadro`, com o
+ * mesmo relógio) e a cena é desenhada. O tempo medido vai do início do
+ * `pipeline.render` até a leitura de 1 pixel voltar — o caminho do ESPERAR GPU.
+ * A leitura do fim deixa a GPU vazia para o quadro seguinte.
+ */
+import * as THREE from 'three';
+import { configurarQualidadeAgua } from './agua_relevo_view';
+import { OTIM } from './otim';
+import type { PerfilQualidade } from './qualidade';
+import type { Pipeline } from './render';
+import { OPCOES_PADRAO, TesteGpu, textoResultado, type EtapaGpu, type OpcoesTesteGpu } from './teste_gpu';
+
+export interface ContextoTesteGpu {
+  pipeline: Pipeline;
+  cena: THREE.Scene;
+  camera(): THREE.Camera;
+  sol(): THREE.DirectionalLight | null;
+  lobo(): THREE.Object3D | null;
+  perfil(): PerfilQualidade;
+  /** O estilo do quadro refeito com o estado parado (`atualizarEstiloDoQuadro`). */
+  prepararQuadro(): void;
+  invalidarSombra(motivo: string): void;
+  /** Sem streaming pendente e com o lobo parado. */
+  estavel(): boolean;
+  /** O jogo volta: métricas recomeçam (o tempo parado não vira quadro lento). */
+  aoTerminar(): void;
+  /** Para o registro: dispositivo, versão, qualidade. */
+  dadosRegistro(): Record<string, unknown>;
+}
+
+const PIXEL = new Uint8Array(4);
+/** Chaves OTIM que alguma etapa troca (a base guardada as confere no fim). */
+const CHAVES_OTIM = ['blocosSombra', 'cacheSombra', 'encaixeTexel'] as const;
+
+/** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
+function esconder(cena: THREE.Object3D, filtro: (o: THREE.Object3D) => boolean): () => void {
+  const achados: [THREE.Object3D, boolean][] = [];
+  cena.traverse((o) => {
+    if (filtro(o)) achados.push([o, o.visible]);
+  });
+  for (const [o] of achados) o.visible = false;
+  return () => {
+    for (const [o, v] of achados) o.visible = v;
+  };
+}
+
+/** Troca chaves OTIM; o desfazer devolve os valores de antes. */
+function trocarOtim(valores: Partial<Record<(typeof CHAVES_OTIM)[number], boolean>>): () => void {
+  const antes: [keyof typeof OTIM, boolean][] = [];
+  for (const [k, v] of Object.entries(valores) as [keyof typeof OTIM, boolean][]) {
+    antes.push([k, OTIM[k]]);
+    OTIM[k] = v;
+  }
+  return () => {
+    for (const [k, v] of antes) OTIM[k] = v;
+  };
+}
+
+/** Tamanho do mapa de sombra (o mesmo caminho do `aplicarQualidade`: o mapa é refeito no próximo passe). */
+function tamanhoSombra(sol: THREE.DirectionalLight | null, lado: number): void {
+  const s = sol?.shadow;
+  if (!s || s.mapSize.x === lado) return;
+  s.mapSize.set(lado, lado);
+  s.map?.dispose();
+  s.map = null;
+}
+
+/**
+ * As etapas da qualidade atual, na ordem do teste. A primeira metade é a
+ * sombra e o que está no chão; a segunda, céu, pós e resolução.
+ */
+export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
+  const { pipeline, cena } = ctx;
+  const perfil = ctx.perfil();
+  const sombraMapa = ctx.sol()?.shadow.mapSize.x ?? perfil.sombraMapa;
+  const etapas: EtapaGpu[] = [
+    {
+      id: 'sombra',
+      rotulo: 'sombra do sol (passe inteiro)',
+      aplicar: () => {
+        const mapa = pipeline.renderer.shadowMap;
+        const auto = mapa.autoUpdate;
+        mapa.autoUpdate = false;
+        mapa.needsUpdate = false;
+        return () => {
+          mapa.autoUpdate = auto;
+          mapa.needsUpdate = true;
+          ctx.invalidarSombra('teste_gpu');
+        };
+      },
+    },
+  ];
+  if (sombraMapa > 2048) {
+    etapas.push({
+      id: 'sombra-mapa-2048',
+      rotulo: `mapa de sombra 2048 (de ${sombraMapa})`,
+      aplicar: () => {
+        const lado = ctx.sol()?.shadow.mapSize.x ?? sombraMapa;
+        tamanhoSombra(ctx.sol(), 2048);
+        ctx.invalidarSombra('teste_gpu');
+        return () => {
+          tamanhoSombra(ctx.sol(), lado);
+          ctx.invalidarSombra('teste_gpu');
+        };
+      },
+    });
+  }
+  etapas.push(
+    {
+      id: 'sombra-p1',
+      rotulo: 'sombra guardada (P1, parado)',
+      sombraGuardada: true,
+      aplicar: () => () => ctx.invalidarSombra('teste_gpu'),
+    },
+    {
+      id: 'sombra-p0',
+      rotulo: 'sombra sem P1/P2 (passe de antes)',
+      aplicar: () => trocarOtim({ cacheSombra: false, encaixeTexel: false }),
+    },
+    {
+      id: 'grama',
+      rotulo: 'grama',
+      aplicar: () => esconder(cena, (o) => o.name === 'grama'),
+    },
+    {
+      id: 'copas',
+      rotulo: 'copas (folhas das árvores)',
+      // Os blocos de sombra da flora juntam as copas: sem eles, a sombra usa as originais escondidas.
+      aplicar: () => {
+        const otim = trocarOtim({ blocosSombra: false });
+        const vis = esconder(cena, (o) => o.name.startsWith('flora:Folhas_'));
+        return () => {
+          vis();
+          otim();
+        };
+      },
+    },
+    {
+      id: 'flora',
+      rotulo: 'flora inteira (árvores, plantas, rochas)',
+      aplicar: () => {
+        const otim = trocarOtim({ blocosSombra: false });
+        const vis = esconder(cena, (o) => o.name === 'flora_detalhada');
+        return () => {
+          vis();
+          otim();
+        };
+      },
+    },
+    {
+      id: 'agua',
+      rotulo: 'água (lagos, rios e poças)',
+      aplicar: () => esconder(cena, (o) => o.name === 'lago_rio' || o.name === 'pocas_relevo'),
+    },
+    {
+      id: 'agua-luz',
+      rotulo: 'luz da água (refração, reflexo, cáusticas)',
+      aplicar: () => {
+        const p = ctx.perfil();
+        configurarQualidadeAgua(false, false, 'ceu', p.fluidezAgua);
+        return () => configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua, p.fluidezAgua);
+      },
+    },
+    {
+      id: 'chao',
+      rotulo: 'chão e relevo',
+      aplicar: () => esconder(cena, (o) => o.name === 'terreno_gerado' || o.name === 'relevo'),
+    },
+    {
+      id: 'ceu',
+      rotulo: 'céu',
+      aplicar: () => esconder(cena, (o) => o.name === 'ceu_domo' || o.name === 'ceu_estrelas' || o.name === 'ceu_luminar'),
+    },
+    {
+      id: 'feixes',
+      rotulo: 'feixes e tilt-shift (passe em meia resolução)',
+      aplicar: () => {
+        const p = ctx.perfil();
+        pipeline.setQualidade(false, false, p.fxaa);
+        return () => pipeline.setQualidade(p.feixes, p.tiltShift, p.fxaa);
+      },
+    },
+    {
+      id: 'nevoa',
+      rotulo: 'névoa e bruma (passe final)',
+      aplicar: () => {
+        const u = pipeline.uniforms;
+        const bruma = u.uBrumaForca.value as number;
+        u.uBrumaForca.value = 0;
+        return () => {
+          u.uBrumaForca.value = bruma;
+        };
+      },
+      // A névoa baixa é refeita a cada quadro pelo estilo: zerada depois dele.
+      porQuadro: () => {
+        pipeline.uniforms.uNevoaForca.value = 0;
+        pipeline.uniforms.uBrumaForca.value = 0;
+      },
+    },
+    {
+      id: 'particulas',
+      rotulo: 'partículas e respingos',
+      aplicar: () =>
+        esconder(cena, (o) => o.name.startsWith('particulas_') || o.name === 'respingos-caminhada' || o.name === 'nuvem-cratera'),
+    },
+    {
+      id: 'lobo',
+      rotulo: 'lobo',
+      aplicar: () => {
+        const lobo = ctx.lobo();
+        return lobo ? esconder(lobo, (o) => o === lobo) : () => {};
+      },
+    },
+  );
+  for (const dpr of [1.5, 1]) {
+    if (pipeline.dpr <= dpr) continue;
+    etapas.push({
+      id: `dpr-${dpr}`,
+      rotulo: `resolução ${String(dpr).replace('.', ',')}× (de ${String(pipeline.dpr).replace('.', ',')}×)`,
+      resolucao: true,
+      aplicar: () => {
+        const antes = pipeline.dpr;
+        pipeline.setDpr(dpr);
+        return () => {
+          if (pipeline.dpr !== antes) pipeline.setDpr(antes);
+        };
+      },
+    });
+  }
+  return etapas;
+}
+
+/** O que o teste guarda no começo e confere no fim (além do desfazer de cada etapa). */
+interface Base {
+  otim: Record<string, boolean>;
+  dpr: number;
+  mapa: number | null;
+  autoUpdate: boolean;
+  bruma: number;
+}
+
+/**
+ * O teste no jogo: o laço chama `quadro(agora)` no começo de cada quadro e,
+ * se ele devolver `true`, não faz mais nada (o quadro foi do teste).
+ */
+export class TesteGpuJogo {
+  readonly teste: TesteGpu;
+  private base: Base | null = null;
+  private registro: Record<string, unknown> | null = null;
+  private readonly botao: HTMLButtonElement | null;
+  private readonly saida: HTMLElement | null;
+  private readonly painel: HTMLElement | null;
+  /** Gancho de prova (e2e): chamado uma vez no fim (ou na interrupção), com tudo já restaurado. */
+  aoFim: (() => void) | null = null;
+
+  constructor(
+    private readonly ctx: ContextoTesteGpu,
+    opcoes: OpcoesTesteGpu = OPCOES_PADRAO,
+  ) {
+    this.teste = new TesteGpu(opcoes);
+    this.teste.aoRestaurar = () => this.restaurarBase();
+    this.teste.aoMudar = () => this.mostrar();
+    this.botao = document.getElementById('testeGpu') as HTMLButtonElement | null;
+    this.saida = document.getElementById('testeGpuResultado');
+    this.painel = document.getElementById('configPanel');
+    this.botao?.addEventListener('click', () => (this.teste.ativo ? this.interromper('cancelado') : this.iniciar()));
+    // Outra opção tocada durante o teste: restaura ANTES de a opção agir (fase
+    // de captura). Abrir ou fechar uma categoria (`summary`) não mexe em nada.
+    this.painel?.addEventListener(
+      'click',
+      (e) => {
+        if (!this.teste.ativo || !(e.target instanceof Element)) return;
+        const alvo = e.target.closest('button, input, select');
+        if (!alvo || alvo.id === 'testeGpu') return;
+        this.interromper(alvo.id === 'configFechar' ? 'painel fechado' : 'outra opção');
+      },
+      true,
+    );
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') this.interromper('app em segundo plano');
+    });
+    window.addEventListener('pagehide', () => this.interromper('app fechado'));
+    ctx.pipeline.renderer.domElement.addEventListener('webglcontextlost', () => this.interromper('contexto perdido'));
+  }
+
+  get ativo(): boolean {
+    return this.teste.ativo;
+  }
+
+  /** Começa (o laço parte do próximo quadro). `opcoes` só para a prova no navegador. */
+  iniciar(opcoes?: Partial<OpcoesTesteGpu>): void {
+    if (this.teste.ativo) return;
+    if (opcoes) Object.assign(this.teste.opcoes, opcoes);
+    const sol = this.ctx.sol();
+    const u = this.ctx.pipeline.uniforms;
+    this.base = {
+      otim: Object.fromEntries(CHAVES_OTIM.map((k) => [k, OTIM[k]])),
+      dpr: this.ctx.pipeline.dpr,
+      mapa: sol?.shadow.mapSize.x ?? null,
+      autoUpdate: this.ctx.pipeline.renderer.shadowMap.autoUpdate,
+      bruma: u.uBrumaForca.value as number,
+    };
+    this.registro = null;
+    this.teste.iniciar(etapasDoJogo(this.ctx), performance.now());
+  }
+
+  interromper(motivo: string): void {
+    this.teste.interromper(motivo, performance.now());
+  }
+
+  /** Começo do quadro do jogo. `true`: o quadro foi do teste (o jogo não anda). */
+  quadro(agora: number): boolean {
+    if (!this.teste.ativo) return false;
+    const ctx = this.ctx;
+    if (this.painel && !this.painel.classList.contains('on')) {
+      this.interromper('painel fechado');
+      return false;
+    }
+    try {
+      const item = this.teste.quadro(agora, ctx.estavel());
+      if (!item) return false;
+      ctx.prepararQuadro();
+      item.etapa?.porQuadro?.();
+      if (!item.etapa?.sombraGuardada) ctx.invalidarSombra('teste_gpu');
+      const gl = ctx.pipeline.renderer.getContext();
+      const t0 = performance.now();
+      ctx.pipeline.render(ctx.cena, ctx.camera());
+      const t1 = performance.now();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL);
+      const t2 = performance.now();
+      this.teste.registrar(t1 - t0, t2 - t0);
+      this.mostrarProgresso(agora);
+      return true;
+    } catch (e) {
+      console.error('TESTE DE GPU: erro, estado restaurado', e);
+      this.teste.falhou(e, performance.now());
+      return false;
+    }
+  }
+
+  /** Quadro parado avulso (prova no navegador): o estilo refeito e a cena desenhada, sem medir. */
+  desenharParado(): void {
+    this.ctx.prepararQuadro();
+    this.ctx.pipeline.render(this.ctx.cena, this.ctx.camera());
+  }
+
+  /** `teste_gpu` do COPIAR REGISTRO (null se o teste nunca rodou). */
+  paraRegistro(): Record<string, unknown> | null {
+    if (this.teste.estado === 'parado') return null;
+    return { ...(this.registro ?? {}), ...this.teste.paraRegistro() };
+  }
+
+  private restaurarBase(): void {
+    const b = this.base;
+    const ctx = this.ctx;
+    if (b) {
+      for (const k of CHAVES_OTIM) if (OTIM[k] !== b.otim[k]) OTIM[k] = b.otim[k];
+      if (ctx.pipeline.dpr !== b.dpr) ctx.pipeline.setDpr(b.dpr);
+      if (b.mapa !== null) tamanhoSombra(ctx.sol(), b.mapa);
+      ctx.pipeline.renderer.shadowMap.autoUpdate = b.autoUpdate;
+      ctx.pipeline.uniforms.uBrumaForca.value = b.bruma;
+      this.base = null;
+    }
+    ctx.invalidarSombra('teste_gpu');
+    this.registro = ctx.dadosRegistro();
+    ctx.aoTerminar();
+  }
+
+  private ultimoProgresso = 0;
+  private mostrarProgresso(agora: number): void {
+    if (agora - this.ultimoProgresso < 250) return;
+    this.ultimoProgresso = agora;
+    this.mostrar();
+  }
+
+  /** Botão e área do resultado: progresso durante, tabela e texto no fim. */
+  private mostrar(): void {
+    const t = this.teste;
+    if (this.botao) {
+      const p = t.progresso;
+      this.botao.textContent = t.ativo ? `CANCELAR TESTE (${Math.min(p.feito + 1, p.total)}/${p.total})` : 'TESTE DE GPU';
+      this.botao.classList.toggle('on', t.ativo);
+    }
+    const s = this.saida;
+    if (!s) return;
+    s.hidden = false;
+    s.replaceChildren();
+    if (t.ativo) {
+      const p = t.progresso;
+      linha(s, `medindo ${p.rotulo}… (~1 min; fechar o painel cancela)`);
+      return;
+    }
+    if (!t.ativo && t.estado !== 'parado') {
+      const fim = t.estado === 'fim';
+      if (!fim) linha(s, `interrompido (${t.motivo ?? '—'}); o jogo foi restaurado.`);
+      const r = t.resultado;
+      if (r) {
+        const tab = document.createElement('table');
+        const cab = tab.insertRow();
+        for (const c of ['desligado', 'ms', 'dif', '% quadro']) {
+          const th = document.createElement('th');
+          th.textContent = c;
+          cab.appendChild(th);
+        }
+        const ref = tab.insertRow();
+        for (const c of ['referência', fmt(r.ref_ms), '', '100']) ref.insertCell().textContent = c;
+        for (const e of r.etapas) {
+          const row = tab.insertRow();
+          for (const c of [e.rotulo, fmt(e.ms), fmt(-e.dif_ms, true), fmt(e.pct)]) row.insertCell().textContent = c;
+        }
+        s.appendChild(tab);
+        for (const l of textoResultado(r)) linha(s, l);
+        linha(s, 'O resultado vai em teste_gpu no COPIAR REGISTRO.');
+      }
+      const aoFim = this.aoFim;
+      this.aoFim = null;
+      aoFim?.();
+    }
+  }
+}
+
+function fmt(v: number, sinal = false): string {
+  if (!Number.isFinite(v)) return '—';
+  const t = v.toFixed(1).replace('.', ',');
+  return sinal && v > 0 ? `+${t}` : t;
+}
+
+function linha(pai: HTMLElement, texto: string): void {
+  const d = document.createElement('div');
+  d.textContent = texto;
+  pai.appendChild(d);
+}
