@@ -466,6 +466,11 @@ export class Fogo {
     return n;
   }
 
+  /** Quantas células ativas, sem copiar a lista (L1.6: fogo apagado pula o ambiente). */
+  get nAtivos(): number {
+    return this._ativos.size;
+  }
+
   /** Células ativas (queimando, aquecendo ou rebrotando), em ordem de entrada. */
   ativos(): number[] {
     return [...this._ativos];
@@ -497,6 +502,8 @@ export class Fogo {
   }
 
   private subpasso(dt: number, amb: Readonly<AmbienteFogo>, dias: number, agua?: Agua): void {
+    // L1.6: sem célula ativa o subpasso não muda nada (nem lê o ambiente).
+    if (this._ativos.size === 0) return;
     const cp = secao(this._cfg, 'campo');
     const vt = secao(this._cfg, 'vento');
     const cl = secao(this._cfg, 'clima');

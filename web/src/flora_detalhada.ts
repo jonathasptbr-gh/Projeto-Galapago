@@ -39,6 +39,7 @@ import { PORTES } from './sim/vento_porte';
 import { aplicarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { aplicarNeveNoObjeto } from './neve_objetos';
 import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
+import { profundidadeSemCor } from './sombra_tela';
 import type { ChaoUniforms } from './chao_view';
 import type { MapaGerado } from './sim/mapa/janela';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
@@ -659,7 +660,7 @@ export function aplicarCurva(mat: THREE.Material): void {
 
 /** Sombra da árvore com a mesma curva (o material de profundidade padrão a ignoraria). */
 function criarSombraCurva(): THREE.MeshDepthMaterial {
-  const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  const mat = profundidadeSemCor(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
   mat.name = 'sombra-arvore';
   aplicarCurva(mat);
   return mat;

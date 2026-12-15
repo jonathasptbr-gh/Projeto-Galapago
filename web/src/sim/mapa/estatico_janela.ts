@@ -24,7 +24,7 @@ import { Y_MAR_JOGO, alturaChao, chaoMedioDaCelula } from './altura_jogo';
 import type { VegetacaoMapa } from './vegetacao';
 import type { CampoEditavel } from './edicao_relevo';
 import type { MapaGerado } from './janela';
-import { aguaFixaEm, hidroDoRelevo } from './relevo';
+import { aguaFixaEm, hidroDoRelevo, tetoAguaFixaEm } from './relevo';
 import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 
 /** Altura de um nível do mapa (o `PISO_NIVEL_1` da cena). */
@@ -162,6 +162,19 @@ export function alturaVisivel(mapa: MapaGerado, x: number, z: number): number {
   const chao = alturaChao(mapa.relevo, x, z, mapa.semente);
   // Sem mar: a água fixa tem o próprio nível; o chão abaixo dele nunca é
   // arbitrariamente elevado até o antigo datum do mar.
+  const agua = aguaFixaEm(x, z, mapa.semente);
+  return agua ? Math.max(chao, agua.nivel) : chao;
+}
+
+/**
+ * L1.1: o mesmo número de `alturaVisivel`, sem a água analítica onde o teto
+ * do nível (`tetoAguaFixaEm`) fica abaixo do chão — ali o máximo é o chão.
+ * Para pontos fora da treliça de 0,5 u (câmera, rota, corpo), onde a memória
+ * de `aguaEm` não acerta e o teto custa bem menos que a conta inteira.
+ */
+export function alturaVisivelPeloTeto(mapa: MapaGerado, x: number, z: number): number {
+  const chao = alturaChao(mapa.relevo, x, z, mapa.semente);
+  if (tetoAguaFixaEm(x, z, mapa.semente) < chao) return chao;
   const agua = aguaFixaEm(x, z, mapa.semente);
   return agua ? Math.max(chao, agua.nivel) : chao;
 }

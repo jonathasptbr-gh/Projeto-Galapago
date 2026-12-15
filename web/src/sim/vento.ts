@@ -27,6 +27,7 @@
 import { type Vec2, add, distance, dot, fromAngle, length, mul, normalized, sub } from './vec';
 import { smoothstep } from './rng';
 import { brisasPerto } from './brisas';
+import { juntarVagas, rajadaViva } from './vagas';
 
 /** Configuração em forma de dicionário (as seções do JSON). */
 export type Cfg = Record<string, unknown>;
@@ -367,7 +368,8 @@ export class Vento {
    * posição divididos pela largura (o peso no ponto p é
    * `forca·exp(-(p·d - s)²)`, a mesma gaussiana de `banda`). `forca` já vem
    * com o envelope e × `escala` (o `main` usa o mesmo fator da rajada das
-   * árvores). O resto de `saida` é zerado (forca 0: banda vazia).
+   * árvores). As bandas com força vêm juntas no começo e o resto de `saida`
+   * é zerado (forca 0: banda vazia).
    */
   bandasDeRajada(saida: Float32Array, n: number, referencia: Vec2, escala = 1.0): void {
     saida.fill(0);
@@ -383,6 +385,8 @@ export class Vento {
       saida[i * 4 + 2] = f.dir.x / largura;
       saida[i * 4 + 3] = f.dir.y / largura;
     }
+    // L1.12b: as bandas com força juntas no começo (o shader para na primeira vazia).
+    juntarVagas(saida, 1, rajadaViva);
   }
 
   /**

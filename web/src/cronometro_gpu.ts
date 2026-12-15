@@ -1,0 +1,109 @@
+/**
+ * TEMPO DE GPU POR PASSE (`?perf=1`, L0.5) — `EXT_disjoint_timer_query_webgl2`.
+ *
+ * Só existe com o medidor ligado e a extensão presente (no Chrome do Android
+ * ela costuma faltar: o painel diz isso e segue sem). Desligado, o `Pipeline`
+ * tem `cronometro = null` e não faz nenhuma chamada de GL a mais.
+ *
+ * Uma consulta de tempo por trecho, uma de cada vez (o GL não aninha
+ * `TIME_ELAPSED`): o passe da cena é partido em volta do da sombra, que
+ * acontece dentro do `render` dela, e os dois pedaços somam em `cena`. O
+ * resultado chega alguns quadros depois; os de um quadro com `GPU_DISJOINT`
+ * (troca de frequência, outra aba) são jogados fora.
+ */
+
+export type PasseGpu = 'sombra' | 'cena' | 'meio' | 'final';
+export const PASSES_GPU: readonly PasseGpu[] = ['sombra', 'cena', 'meio', 'final'];
+
+interface ExtTimer {
+  readonly TIME_ELAPSED_EXT: number;
+  readonly GPU_DISJOINT_EXT: number;
+}
+
+interface Pendente {
+  q: WebGLQuery;
+  passe: PasseGpu;
+  /** Último trecho do quadro: ao ler este, o quadro conta como completo. */
+  fim: boolean;
+}
+
+/** Soma por passe e quadros completos: média em ms por quadro (pura, testada). */
+export function mediaGpuMs(somaNs: Readonly<Record<PasseGpu, number>>, quadros: number): Record<PasseGpu, number> | null {
+  if (quadros <= 0) return null;
+  const r = { sombra: 0, cena: 0, meio: 0, final: 0 };
+  for (const p of PASSES_GPU) r[p] = somaNs[p] / quadros / 1e6;
+  return r;
+}
+
+export class CronometroGpu {
+  private readonly livres: WebGLQuery[] = [];
+  private readonly pendentes: Pendente[] = [];
+  private ativo: Pendente | null = null;
+  private readonly soma: Record<PasseGpu, number> = { sombra: 0, cena: 0, meio: 0, final: 0 };
+  private quadros = 0;
+
+  private constructor(
+    private readonly gl: WebGL2RenderingContext,
+    private readonly ext: ExtTimer,
+  ) {}
+
+  /** `null` sem a extensão (o painel mostra que falta). */
+  static criar(gl: WebGL2RenderingContext): CronometroGpu | null {
+    const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') as ExtTimer | null;
+    return ext ? new CronometroGpu(gl, ext) : null;
+  }
+
+  /** Há um trecho medindo (estamos dentro do `Pipeline.render`). */
+  get medindo(): boolean {
+    return this.ativo !== null;
+  }
+
+  /** Fecha o trecho aberto (se houver) e abre outro para `passe`. */
+  trocar(passe: PasseGpu): void {
+    this.fechar(false);
+    const q = this.livres.pop() ?? this.gl.createQuery();
+    if (!q) return;
+    this.gl.beginQuery(this.ext.TIME_ELAPSED_EXT, q);
+    this.ativo = { q, passe, fim: false };
+  }
+
+  /** Fecha o trecho aberto; `fimDoQuadro` marca o último do quadro. */
+  fechar(fimDoQuadro = true): void {
+    const a = this.ativo;
+    if (!a) return;
+    this.gl.endQuery(this.ext.TIME_ELAPSED_EXT);
+    a.fim = fimDoQuadro;
+    this.pendentes.push(a);
+    this.ativo = null;
+  }
+
+  /** Lê os resultados prontos, em ordem (no começo do quadro, fora de trecho). */
+  coletar(): void {
+    const gl = this.gl;
+    if (gl.getParameter(this.ext.GPU_DISJOINT_EXT)) {
+      for (const p of this.pendentes) this.livres.push(p.q);
+      this.pendentes.length = 0;
+      return;
+    }
+    let lidos = 0;
+    for (; lidos < this.pendentes.length; lidos++) {
+      const p = this.pendentes[lidos];
+      if (!gl.getQueryParameter(p.q, gl.QUERY_RESULT_AVAILABLE)) break;
+      this.soma[p.passe] += gl.getQueryParameter(p.q, gl.QUERY_RESULT) as number;
+      if (p.fim) this.quadros++;
+      this.livres.push(p.q);
+    }
+    if (lidos) this.pendentes.splice(0, lidos);
+  }
+
+  /** Recomeça a média (o medidor zera junto com a janela de quadros). */
+  zerar(): void {
+    for (const p of PASSES_GPU) this.soma[p] = 0;
+    this.quadros = 0;
+  }
+
+  /** ms de GPU por quadro em cada passe, na média desde o último `zerar`. */
+  media(): Record<PasseGpu, number> | null {
+    return mediaGpuMs(this.soma, this.quadros);
+  }
+}

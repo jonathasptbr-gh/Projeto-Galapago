@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Vec2 } from './sim/vec';
+import { mostrarSeTem } from './malhas_vazias';
 
 const STEP = 9; // px de sim entre pontinhos
 const MAX_DOTS = 420;
@@ -57,6 +58,9 @@ export class PathView {
     this.dots = new THREE.InstancedMesh(geo, mat, MAX_DOTS);
     this.dots.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.dots.count = 0;
+    mostrarSeTem(this.dots);
+    // Sem rota fica fora da lista; compila no desenho de aquecimento do boot.
+    this.dots.userData.aquecer = true;
     this.dots.frustumCulled = false;
     this.dots.renderOrder = 3;
     this.dots.name = 'caminho-pontos';
@@ -99,6 +103,7 @@ export class PathView {
     const total = comprimentoTraco(traco);
     if (!traco.length || total < 1) {
       this.dots.count = 0;
+      mostrarSeTem(this.dots);
       this.marker.visible = false;
       return;
     }
@@ -140,20 +145,25 @@ export class PathView {
     }
     // último ponto sempre aparece, mesmo se o passo não cair nele
     const fim = pontoEm(traco, total);
+    // A altura do fim serve ao último pontinho e ao marcador: uma conta só.
+    let hFim = Number.NaN;
     if (fim && n < MAX_DOTS) {
       const l = local(fim);
-      this.dummy.position.set(l.x, 0.09 + emAltura(l), l.z);
+      hFim = emAltura(l);
+      this.dummy.position.set(l.x, 0.09 + hFim, l.z);
       this.dummy.updateMatrix();
       this.dots.setMatrixAt(n++, this.dummy.matrix);
     }
     this.dots.count = n;
+    mostrarSeTem(this.dots);
     this.dots.instanceMatrix.needsUpdate = true;
 
     if (fim) {
       const l = local(fim);
       this.last.set(l.x, 0, l.z);
       this.marker.position.copy(this.last);
-      this.marker.position.y = 0.1 + emAltura(l);
+      // `emAltura` nunca dá NaN (o não finito vira 0): NaN aqui é "não calculada".
+      this.marker.position.y = 0.1 + (Number.isNaN(hFim) ? emAltura(l) : hFim);
       this.marker.visible = true;
     } else {
       this.marker.visible = false;

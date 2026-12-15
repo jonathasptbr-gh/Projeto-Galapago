@@ -33,6 +33,25 @@ export const PASSAGEM_OMEGA = 4.2;
 export const PASSAGEM_RAIO: readonly [number, number] = [0.28, 0.62];
 
 /**
+ * L1.12c: o shader testa as amostras em grupos de `PASSAGEM_GRUPO`
+ * consecutivas (`uPassagemGrupos`, um círculo por grupo) e pula o grupo
+ * inteiro quando o vértice está fora do círculo. O raio cobre o contato de
+ * todas as amostras vivas do grupo com `PASSAGEM_FOLGA_GRUPO` u de folga (o
+ * `length` do float da GPU erra ~1e-5 u na janela), então o grupo pulado só
+ * tinha amostras com toque 0, e a soma das restantes segue na mesma ordem.
+ */
+export const PASSAGEM_GRUPO = 4;
+export const PASSAGEM_GRUPOS = PASSAGEM_AMOSTRAS / PASSAGEM_GRUPO;
+export const PASSAGEM_FOLGA_GRUPO = 1e-3;
+
+/** `uPassagemGrupos` vazio (raio < 0 em todo grupo: nada empurra). */
+export function gruposDePassagemVazios(): Float32Array {
+  const g = new Float32Array(PASSAGEM_GRUPOS * 4);
+  for (let i = 0; i < PASSAGEM_GRUPOS; i++) g[i * 4 + 2] = -1;
+  return g;
+}
+
+/**
  * V3b (operador, 2026-12-14: "o animal é pequeno mas o caminho se abre
  * demais", o efeito elefante): a GRAMA BAIXA lê a passada com um contato do
  * tamanho do animal (medido no jogo: o lobo tem ~0,27 u de largura) e uma
@@ -67,6 +86,12 @@ export class Passagem {
   readonly dados = new Float32Array(PASSAGEM_AMOSTRAS * 4);
   /** Centro (x, z) e raio da região que alguma amostra viva alcança: `uPassagemCaixa`. */
   readonly caixa = new Float32Array(3);
+  /**
+   * L1.12c: por grupo de `PASSAGEM_GRUPO` amostras consecutivas, o centro
+   * (x, z) e o raio (com a folga) que as vivas alcançam, e quantas vivas:
+   * `uPassagemGrupos`. Raio < 0: grupo sem amostra viva.
+   */
+  readonly grupos = new Float32Array(PASSAGEM_GRUPOS * 4);
   /** Relógio (s) do último `atualizar`. */
   agora = 0;
   /** Histórico (sem a amostra 0): x, z e o instante em que o animal saiu dali. */
@@ -180,6 +205,7 @@ export class Passagem {
       pts.push([this.hx[i], this.hz[i]]);
       k++;
     }
+    this.preencherGrupos();
     for (const [x, z] of pts) {
       cx += x;
       cz += z;
@@ -199,19 +225,65 @@ export class Passagem {
     this.caixa[1] = cz;
     this.caixa[2] = r + PASSAGEM_RAIO[1];
   }
+
+  /**
+   * Os círculos dos grupos, a partir de `dados` JÁ em float32 (o que a GPU
+   * lê): o centro também vai arredondado ao float32 antes de medir o raio.
+   */
+  private preencherGrupos(): void {
+    const d = this.dados;
+    const g4 = this.grupos;
+    for (let g = 0; g < PASSAGEM_GRUPOS; g++) {
+      let n = 0;
+      let cx = 0;
+      let cz = 0;
+      for (let j = 0; j < PASSAGEM_GRUPO; j++) {
+        const i = g * PASSAGEM_GRUPO + j;
+        if (d[i * 4 + 3] < 0.5) continue;
+        cx += d[i * 4];
+        cz += d[i * 4 + 1];
+        n++;
+      }
+      if (n === 0) {
+        g4[g * 4] = 0;
+        g4[g * 4 + 1] = 0;
+        g4[g * 4 + 2] = -1;
+        g4[g * 4 + 3] = 0;
+        continue;
+      }
+      const fx = Math.fround(cx / n);
+      const fz = Math.fround(cz / n);
+      let r = 0;
+      for (let j = 0; j < PASSAGEM_GRUPO; j++) {
+        const i = g * PASSAGEM_GRUPO + j;
+        if (d[i * 4 + 3] < 0.5) continue;
+        r = Math.max(r, Math.hypot(d[i * 4] - fx, d[i * 4 + 1] - fz));
+      }
+      g4[g * 4] = fx;
+      g4[g * 4 + 1] = fz;
+      g4[g * 4 + 2] = r + PASSAGEM_RAIO[1] + PASSAGEM_FOLGA_GRUPO;
+      g4[g * 4 + 3] = n;
+    }
+  }
 }
 
 /**
- * O mesmo `empurraoEm` em GLSL (uniformes `uPassagem` e `uPassagemCaixa`):
- * `passagemEm(q)` com `q` o ponto do vértice no mundo (x, z).
+ * O mesmo `empurraoEm` em GLSL (uniformes `uPassagem`, `uPassagemCaixa` e
+ * `uPassagemGrupos`): `passagemEm(q)` com `q` o ponto do vértice no mundo
+ * (x, z). L1.12c: o grupo cujo círculo não contém `q` é pulado inteiro (as
+ * amostras dele dariam toque 0); as outras somam na ordem de sempre.
  */
 export const GLSL_PASSAGEM = `uniform vec4 uPassagem[${PASSAGEM_AMOSTRAS}];
 uniform vec3 uPassagemCaixa;
+uniform vec4 uPassagemGrupos[${PASSAGEM_GRUPOS}];
 vec2 passagemEm(vec2 q) {
   vec2 soma = vec2(0.0);
   if (distance(q, uPassagemCaixa.xy) > uPassagemCaixa.z) return soma;
-  for (int i = 0; i < ${PASSAGEM_AMOSTRAS}; i++) {
-    vec4 a = uPassagem[i];
+  for (int g = 0; g < ${PASSAGEM_GRUPOS}; g++) {
+  vec4 c = uPassagemGrupos[g];
+  if (distance(q, c.xy) > c.z) continue;
+  for (int j = 0; j < ${PASSAGEM_GRUPO}; j++) {
+    vec4 a = uPassagem[g * ${PASSAGEM_GRUPO} + j];
     if (a.w < 0.5) continue;
     vec2 d = q - a.xy;
     float r = length(d);
@@ -222,6 +294,7 @@ vec2 passagemEm(vec2 q) {
       * (1.0 - smoothstep(${(0.6 * PASSAGEM_VIDA).toFixed(3)}, ${PASSAGEM_VIDA.toFixed(3)}, idade));
     soma += (d / r) * toque * volta;
   }
+  }
   float l = length(soma);
   return l > 1.0 ? soma / l : soma;
 }
@@ -231,8 +304,11 @@ vec2 passagemEm(vec2 q, out vec2 baixa) {
   vec2 soma = vec2(0.0);
   baixa = vec2(0.0);
   if (distance(q, uPassagemCaixa.xy) > uPassagemCaixa.z) return soma;
-  for (int i = 0; i < ${PASSAGEM_AMOSTRAS}; i++) {
-    vec4 a = uPassagem[i];
+  for (int g = 0; g < ${PASSAGEM_GRUPOS}; g++) {
+  vec4 c = uPassagemGrupos[g];
+  if (distance(q, c.xy) > c.z) continue;
+  for (int j = 0; j < ${PASSAGEM_GRUPO}; j++) {
+    vec4 a = uPassagem[g * ${PASSAGEM_GRUPO} + j];
     if (a.w < 0.5) continue;
     vec2 d = q - a.xy;
     float r = length(d);
@@ -243,6 +319,7 @@ vec2 passagemEm(vec2 q, out vec2 baixa) {
       * (1.0 - smoothstep(${(0.6 * PASSAGEM_VIDA).toFixed(3)}, ${PASSAGEM_VIDA.toFixed(3)}, idade));
     soma += (d / r) * toque * volta;
     baixa += (d / r) * (1.0 - smoothstep(${PASSAGEM_RAIO_BAIXA[0].toFixed(3)}, ${PASSAGEM_RAIO_BAIXA[1].toFixed(3)}, r)) * max(volta, 0.0);
+  }
   }
   float lb = length(baixa);
   if (lb > 1.0) baixa /= lb;

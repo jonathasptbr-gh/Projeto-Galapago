@@ -17,6 +17,11 @@
 
 import * as THREE from 'three';
 import type { Fogo } from './sim/fogo';
+import { mostrarSeTem } from './malhas_vazias';
+import { OTIM } from './otim';
+
+/** Lista vazia de chamas escolhidas (só lida; trocada inteira quando há fogo). */
+const SEM_CHAMAS: readonly number[] = [];
 
 export const MAX_CHAMAS = 48;
 const MAX_CHAO = 2400;
@@ -86,6 +91,9 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   // O atributo de cor por instância precisa existir antes do 1º desenho.
   chao.setColorAt(0, new THREE.Color(1, 1, 1));
   chao.count = 0;
+  mostrarSeTem(chao);
+  // Invisível sem fogo, mas o programa compila no desenho de aquecimento do boot.
+  chao.userData.aquecer = true;
   chao.frustumCulled = false;
   chao.renderOrder = 2;
   grupo.add(chao);
@@ -103,6 +111,8 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   chamas.name = 'fogo:chamas';
   chamas.setColorAt(0, new THREE.Color(1, 1, 1));
   chamas.count = 0;
+  mostrarSeTem(chamas);
+  chamas.userData.aquecer = true;
   chamas.frustumCulled = false;
   chamas.renderOrder = 3;
   grupo.add(chamas);
@@ -114,7 +124,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   const esc = new THREE.Vector3();
   const cor = new THREE.Color();
 
-  let escolhidas: number[] = [];
+  let escolhidas: readonly number[] = [];
   let tChamas = 0;
   let tFlora = 0;
   let tChao = 0;
@@ -263,11 +273,17 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       n++;
     }
     chao.count = n;
+    mostrarSeTem(chao);
     chao.instanceMatrix.needsUpdate = true;
     if (chao.instanceColor) chao.instanceColor.needsUpdate = true;
   };
 
   const escolherChamas = (fogo: Fogo, foco: { x: number; z: number }): void => {
+    // L1.6: fogo apagado, nenhuma candidata (sem copiar a lista vazia).
+    if (fogo.nAtivos === 0 && OTIM.fogoApagado) {
+      escolhidas = SEM_CHAMAS;
+      return;
+    }
     const [ox, oz] = fogo.origem;
     const cand: Array<[number, number]> = [];
     for (const i of fogo.ativos()) {
@@ -300,7 +316,12 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       chamas.setColorAt(n, cor);
       n++;
     }
+    // L1.6: sem chama agora nem no quadro anterior não há o que subir (os
+    // buffers não mudaram desde a última subida, e 0 instâncias não pintam).
+    const vazioDeNovo = n === 0 && chamas.count === 0 && OTIM.fogoApagado;
     chamas.count = n;
+    mostrarSeTem(chamas);
+    if (vazioDeNovo) return;
     chamas.instanceMatrix.needsUpdate = true;
     if (chamas.instanceColor) chamas.instanceColor.needsUpdate = true;
   };
@@ -310,6 +331,8 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       if (!fogo) {
         chao.count = 0;
         chamas.count = 0;
+        mostrarSeTem(chao);
+        mostrarSeTem(chamas);
         return;
       }
       tChao -= dt;

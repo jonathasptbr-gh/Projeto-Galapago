@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLSL_CURVA } from './sim/curva_arvore';
+import { profundidadeSemCor } from './sombra_tela';
 
 /**
  * T3 — folhagem E (decisão do operador, 2026-12-14). A copa de
@@ -93,7 +94,7 @@ export function aplicarCopaT3(mat: THREE.MeshLambertMaterial, u: UniformesT3): v
  * abertura do billboard (voltado para o sol) e o recorte do atlas.
  */
 export function criarSombraT3(u: UniformesT3, quedaT3: { value: number }): THREE.MeshDepthMaterial {
-  const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  const mat = profundidadeSemCor(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
   mat.name = 'sombra-copa-t3';
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uAtlasT3 = u.uAtlasT3;

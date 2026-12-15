@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { arvores } from './sim/natureza';
 import type { EstadoClima } from './sim/clima';
 import type { EstadoTempo } from './sim/tempo';
+import { GradeCopas, coberturaDeCopa } from './sim/cobertura_copa';
+import { OTIM } from './otim';
 
 /**
  * PARTÍCULAS DO CLIMA — chuva, neve e folhas (fatia C3 do plano de clima).
@@ -104,19 +106,8 @@ interface Norm {
   qualidade: { fpsBaixo: number; fpsAlto: number; espera: number; escalaBaixa: number };
 }
 
-/** 1 = debaixo da copa; 0 = céu aberto. `lista` em unidades locais da cena. */
-export function coberturaDeCopa(
-  lista: readonly { x: number; z: number; raio: number }[],
-  x: number,
-  z: number
-): number {
-  let copa = 0;
-  for (const a of lista) {
-    const d = Math.hypot(x - a.x, z - a.z);
-    if (d < a.raio) copa = Math.max(copa, 1 - d / a.raio);
-  }
-  return copa;
-}
+/** 1 = debaixo da copa; 0 = céu aberto. `lista` em unidades locais da cena (a regra mora em `sim/cobertura_copa`). */
+export { coberturaDeCopa };
 
 /**
  * Quanto de cada sistema desenhar (0–1) a partir do clima e da estação.
@@ -304,6 +295,8 @@ export class Particulas {
   private readonly cfg: Norm;
   private readonly qualidade: AutoqualidadeParticulas;
   private readonly copas: { x: number; z: number; raio: number; topo: number }[];
+  /** L1.13f: as copas em grade (refeita quando a lista muda) e o último foco. */
+  private grade: GradeCopas | null = null;
   private readonly chuva: Sistema;
   private readonly neve: Sistema;
   private readonly folhas: Sistema;
@@ -356,6 +349,7 @@ export class Particulas {
    */
   definirCopas(lista: readonly { x: number; z: number; raio: number; topo?: number }[]): void {
     this.copas.length = 0;
+    this.grade = null;
     for (const a of lista) {
       this.copas.push({
         x: a.x,
@@ -398,7 +392,9 @@ export class Particulas {
     this.suave.neve += (alvo.neve - this.suave.neve) * kSuave;
     this.suave.folhas += (alvo.folhas - this.suave.folhas) * kSuave;
     const inten = this.suave;
-    const copa = coberturaDeCopa(this.copas, foco.x, foco.z);
+    const copa = OTIM.copaEmGrade
+      ? (this.grade ??= new GradeCopas(this.copas)).cobertura(foco.x, foco.z)
+      : coberturaDeCopa(this.copas, foco.x, foco.z);
     const caixa = this.cfg.caixa;
     this.centro.set(foco.x, foco.y + caixa.altura * 0.4, foco.z);
 

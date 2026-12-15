@@ -4,6 +4,8 @@ import type { NuvensUniforms } from './nuvens';
 import type { FundoAgua } from './agua_relevo_view';
 import { ligarSombraSoDaTela } from './sombra_tela';
 import { desenharComOrigemFlutuante } from './origem_render';
+import type { CronometroGpu } from './cronometro_gpu';
+import { OTIM } from './otim';
 
 /** O que o passe do estilo lê a cada quadro (`main.ts` reutiliza o objeto). */
 export interface QuadroEstilo {
@@ -169,6 +171,12 @@ export class Pipeline {
   private readonly material: THREE.ShaderMaterial;
   /** Opção de imagem Pixel 1/3 (`estilo_imagem.ts`); `null` nas outras. */
   estiloImagem: GanchoEstiloImagem | null = null;
+  /** Tempo de GPU por passe (`?perf=1` com a extensão); `null` não mede nada. */
+  cronometro: CronometroGpu | null = null;
+  /** Sombra do luminar que os feixes leem (L1.11: matriz e mapa lidos depois do passe). */
+  private sombraFeixes: THREE.LightShadow | null = null;
+  /** A cópia de antes do passe (caminho antigo, `OTIM.matrizFeixesDoQuadro` desligada). */
+  private readonly matrizFeixesCopia = new THREE.Matrix4();
   private cssW = 1;
   private cssH = 1;
   scale = 100;
@@ -198,7 +206,11 @@ export class Pipeline {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.info.autoReset = false;
-    ligarSombraSoDaTela(this.renderer);
+    // O passe dos feixes é o único que lê o mapa por fora da luz (L1.9).
+    ligarSombraSoDaTela(this.renderer, {
+      leitorDoMapa: () => this.uniforms.uFeixesAtivo.value > 0.5,
+      cronometro: () => this.cronometro,
+    });
 
     this.uniforms = {
       tScene: { value: null },
@@ -250,7 +262,7 @@ export class Pipeline {
       // Mapa de sombra do sol (o mesmo dos materiais) e a sombra das nuvens.
       uSombraAtiva: { value: 0 },
       tSombra: { value: null },
-      uSombraMatriz: { value: new THREE.Matrix4() },
+      uSombraMatriz: { value: this.matrizFeixesCopia },
       uSombraBias: { value: 0 },
       tNuvem: { value: null },
       uNuvemOff: { value: new THREE.Vector2() },
@@ -634,10 +646,14 @@ export class Pipeline {
 
     // Feixes: o ar aceso pelo mapa de sombra do sol e pelas nuvens.
     (u.uSolDir.value as THREE.Vector3).copy(q.solDir);
-    const mapa = q.sombra.map?.depthTexture ?? null;
-    u.uSombraAtiva.value = mapa ? 1 : 0;
-    if (mapa) u.tSombra.value = mapa;
-    (u.uSombraMatriz.value as THREE.Matrix4).copy(q.sombra.matrix);
+    this.sombraFeixes = q.sombra;
+    if (!OTIM.matrizFeixesDoQuadro) {
+      // Caminho antigo: a matriz e o mapa de ANTES do passe da sombra.
+      const mapa = q.sombra.map?.depthTexture ?? null;
+      u.uSombraAtiva.value = mapa ? 1 : 0;
+      if (mapa) u.tSombra.value = mapa;
+      u.uSombraMatriz.value = this.matrizFeixesCopia.copy(q.sombra.matrix);
+    }
     u.uSombraBias.value = q.sombra.bias;
     u.tNuvem.value = q.nuvens.tNuvem.value;
     (u.uNuvemOff.value as THREE.Vector2).copy(q.nuvens.uNuvemOff.value);
@@ -708,24 +724,43 @@ export class Pipeline {
   }
 
   render(scene: THREE.Scene, camera: THREE.Camera): void {
+    const c = this.cronometro;
+    c?.coletar();
     this.renderer.info.reset();
     this.fundoAgua.copiado = false;
     this.renderer.setRenderTarget(this.target);
-    this.renderer.clear();
+    // L1.8: o fundo da cena (`Color`) e o `autoClear` já limpam o alvo, depois
+    // do passe de sombra e com as máscaras religadas; este clear era repetido.
+    if (!OTIM.semClearsRepetidos) this.renderer.clear();
     this.estiloImagem?.antesDaCena(scene, camera, this.target);
+    // O passe da sombra acontece dentro deste `render` e parte o trecho da cena.
+    c?.trocar('cena');
     // GL1: vista partida (origem flutuante) — sem tremor a ~10⁵ células.
     desenharComOrigemFlutuante(this.renderer, scene, camera);
     this.estiloImagem?.depoisDaCena(camera);
     const u = this.uniforms;
+    const sombra = this.sombraFeixes;
+    if (OTIM.matrizFeixesDoQuadro && sombra) {
+      // L1.11: a matriz e o mapa que o passe da sombra acabou de usar (antes,
+      // os do quadro anterior: o feixe escorregava da copa com a câmera andando).
+      const mapa = sombra.map?.depthTexture ?? null;
+      u.uSombraAtiva.value = mapa ? 1 : 0;
+      if (mapa) u.tSombra.value = mapa;
+      u.uSombraMatriz.value = sombra.matrix;
+    }
     const meio = u.uFeixesAtivo.value > 0.5 || u.uTilt.value > 0;
     u.uMeioAtivo.value = meio ? 1 : 0;
     if (meio) {
+      c?.trocar('meio');
       this.renderer.setRenderTarget(this.meioTarget);
       this.renderer.render(this.meioScene, this.quadCamera);
     }
+    c?.trocar('final');
     this.renderer.setRenderTarget(null);
-    this.renderer.clear();
+    // O `quadScene` não tem fundo e o `autoClear` limpa a tela (L1.8).
+    if (!OTIM.semClearsRepetidos) this.renderer.clear();
     this.renderer.render(this.quadScene, this.quadCamera);
+    c?.fechar();
   }
 
   getSize(): { w: number; h: number; cssW: number; cssH: number; dpr: number } {

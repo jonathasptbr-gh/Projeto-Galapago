@@ -6,7 +6,7 @@ import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from '
 import { BEIRA_COLUNAS, texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { PAR_ALTURA, PAR_DESLOCA } from './sim/mapa/beira_plantas';
-import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS } from './sim/passagem';
+import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS, gruposDePassagemVazios } from './sim/passagem';
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, GRAMA_ALTA } from './sim/trilha_baixa';
 import { BRISAS_MAX, GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX } from './sim/vento_porte';
 import { ALTURA, LARGURA } from './sim/natureza';
@@ -871,16 +871,23 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       // direção é a mesma — aponta para onde A cai, longe do caminho — e o
       // gargalo da grama é o VÉRTICE, não o triângulo. Onde A é 0 a diferença é
       // nula e a cerda fica parada.
-      vec2 gramaD = vec2(${PASSO_FORA.toFixed(2)}) / max(uChaoTam, vec2(0.001));
-      float gramaAx = texture2D(tSplat, gramaUv - vec2(gramaD.x, 0.0)).a;
-      float gramaAz = texture2D(tSplat, gramaUv - vec2(0.0, gramaD.y)).a;
-      vec2 gramaFora = vec2(gramaAx - gramaSp.a, gramaAz - gramaSp.a);
-      // A direção nasce no MUNDO e vai para o local pela rotação da instância.
-      // No miolo do caminho (A plano, gradiente ~0) vale o eixo x LOCAL da
-      // instância, que o plantio sorteou: cada cerda deita para um lado.
-      vec3 foraMundo = vec3(gramaFora.x, 0.0, gramaFora.y);
-      vec3 foraLocal = vec3(dot(gramaRot[0], foraMundo), dot(gramaRot[1], foraMundo), dot(gramaRot[2], foraMundo));
-      vec2 foraXZ = normalize(foraLocal.xz + vec2(0.03, 0.0));
+      // L1.12a: as duas amostras só onde há pegada (gramaA > 0), como no
+      // cartão. Com gramaA = 0 a "segura" de empurraBaixo é +0 e a direção
+      // não entra na soma (sai igual bit a bit com qualquer direção finita).
+      vec2 gramaForaW2 = vec2(1.0, 0.0);
+      if (gramaA > 0.0) {
+        vec2 gramaD = vec2(${PASSO_FORA.toFixed(2)}) / max(uChaoTam, vec2(0.001));
+        float gramaAx = texture2D(tSplat, gramaUv - vec2(gramaD.x, 0.0)).a;
+        float gramaAz = texture2D(tSplat, gramaUv - vec2(0.0, gramaD.y)).a;
+        vec2 gramaFora = vec2(gramaAx - gramaSp.a, gramaAz - gramaSp.a);
+        // A direção nasce no MUNDO e vai para o local pela rotação da instância.
+        // No miolo do caminho (A plano, gradiente ~0) vale o eixo x LOCAL da
+        // instância, que o plantio sorteou: cada cerda deita para um lado.
+        vec3 foraMundo = vec3(gramaFora.x, 0.0, gramaFora.y);
+        vec3 foraLocal = vec3(dot(gramaRot[0], foraMundo), dot(gramaRot[1], foraMundo), dot(gramaRot[2], foraMundo));
+        vec2 foraXZ = normalize(foraLocal.xz + vec2(0.03, 0.0));
+        gramaForaW2 = normalize((gramaRot * vec3(foraXZ.x, 0.0, foraXZ.y)).xz + vec2(1e-5, 0.0));
+      }
 
       // Neve encurta. V3 (operador, 2026-12-14): a pegada não gira mais a
       // lâmina pela base (era "travado"); a grama baixa abre como a alta, na
@@ -891,7 +898,6 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       // B16: na grama alta a passagem abre e volta sem a pegada segurar.
       float gramaH = length(gramaRot[1]) * uGramaAltura;
       float gramaAltaK = gramaAlta(gramaH);
-      vec2 gramaForaW2 = normalize((gramaRot * vec3(foraXZ.x, 0.0, foraXZ.y)).xz + vec2(1e-5, 0.0));
 
       // V1: vento por porte (mesma direção e força das árvores; a planta alta
       // anda mais e mais devagar) e a passagem do animal no próprio vértice.
@@ -1174,9 +1180,11 @@ export function criarSistemaGrama(
     // N3b: a subida da cheia (A7e, `Agua.sobeCheia`): o nenúfar boia com ela.
     uBeiraCheia: { value: 0 },
     // V1/B16: a passada do animal (`sim/passagem`): o `main.ts` copia
-    // `Passagem.dados` e `Passagem.caixa` aqui a cada quadro. Raio < 0: nada.
+    // `Passagem.dados`, `Passagem.caixa` e `Passagem.grupos` (L1.12c) aqui a
+    // cada quadro. Raio < 0: nada.
     uPassagem: { value: new Float32Array(PASSAGEM_AMOSTRAS * 4) },
     uPassagemCaixa: { value: new Float32Array([0, 0, -1]) },
+    uPassagemGrupos: { value: gruposDePassagemVazios() },
     // V2: as bandas de rajada do clima (`Vento.bandasDeRajada`), que o
     // `main.ts` copia aqui a cada quadro. Forca 0: nenhuma banda.
     uRajadas: { value: new Float32Array(RAJADAS_MAX * 4) },

@@ -171,29 +171,68 @@ operador sobre o [estudo PX](../ESTUDO-PX-ESTILO.md), 2026-12-14.
   12 s, a próxima subida espera o dobro (até 64 s). O botão mostra a escala
   do momento (`AUTOMÁTICA · 85%`). Não troca ALTA/MÉDIA/BAIXA nem a grama.
 
-Comparar no aparelho: `?perf=1` mostra o FPS médio, o 1% pior, o DPR e a
-resolução do alvo (`w×h`); trocar a IMAGEM com o medidor aberto e esperar
-uns 5 s por opção.
+Comparar no aparelho: `?perf=1` mostra o FPS médio, o 1% pior, o p95 e o p99
+do quadro, o DPR e a resolução do alvo (`w×h`) e, se o navegador tiver
+`EXT_disjoint_timer_query_webgl2`, os ms de GPU por passe (sombra, cena,
+meio, final; [`cronometro_gpu.ts`](../../web/src/cronometro_gpu.ts)); trocar a
+IMAGEM com o medidor aberto e esperar uns 5 s por opção.
 
 ## Trabalho que o quadro não faz
 
 Regra das otimizações: a imagem e as mecânicas ficam iguais; sai só trabalho
 que não aparece. Conferido desenhando o mesmo quadro com e sem a mudança
-(comparação byte a byte) onde dá.
+(comparação byte a byte) onde dá. Cada uma tem a sua chave em
+[`otim.ts`](../../web/src/otim.ts) (`__GALAPAGO__.otim`): desligada, volta o
+caminho antigo no mesmo build.
 
 - **Sombra:** objeto cuja sombra não alcança o volume da câmera (varrido no
   sentido da luz, com 3 u de folga para o filtro e os feixes) fica fora do mapa
-  de sombra daquele quadro — cerca de metade dos desenhos da sombra.
+  de sombra daquele quadro — cerca de metade dos desenhos da sombra. Com o
+  sol (ou a sombra) em intensidade 0 e os feixes sem ler o mapa, o passe
+  inteiro é pulado (o mapa velho é multiplicado por zero). A profundidade
+  não escreve cor (o three ainda cria o alvo RGBA; a cor é descartada ao sair
+  dele) e cada variante de malha tem o seu material de profundidade: o
+  three não refaz a escolha do programa (`getProgram`) a cada troca de malha.
+- **Feixes:** leem a matriz e o mapa da sombra depois do passe dela (antes,
+  a matriz do quadro anterior desalinhava o feixe da copa com a câmera
+  andando).
+- **Clears:** o alvo da cena e a tela não têm `clear()` próprio; o fundo da
+  cena e o `autoClear` já limpam.
 - **Céu:** o domo é o último dos opacos, preso ao fundo da profundidade; só
   pinta onde nada foi desenhado.
 - **Escondidos quando não pintam nada:** estrelas de dia, flores fora da
   primavera, casca de relevo sem neve nem lama na janela (depois de compiladas
-  uma vez, para não travar quando voltam).
+  uma vez, para não travar quando voltam); fogo, rota e poças sem nada a
+  desenhar — a poça vazia também não copia mais o fundo da água. Elas
+  compilam no desenho de aquecimento do boot
+  ([`malhas_vazias.ts`](../../web/src/malhas_vazias.ts)).
 - **Chão vivo:** a superfície anda num passo agregado a cada 1/30 s real (antes,
   4 varreduras da grade por quadro), e a textura só sobe quando um byte muda.
 - **Cena e shaders:** matrizes dos chunks montadas uma vez; névoa, clareira de
   terra e espuma de obstáculo só calculam ruído onde o resultado não é zero;
   cores do terreno lidas uma vez por símbolo; rota pontilhada percorrida uma vez.
+  A cena e os contêineres dos chunks não recalculam a matriz (`congelarFixo`,
+  [`matrizes_fixas.ts`](../../web/src/matrizes_fixas.ts)): antes, ~980 matrizes de
+  mundo eram refeitas por quadro; `__GALAPAGO__.conferirMatrizes()` confere (0).
+- **Vértice da grama e da flora (L1.12):** o tufo só lê o gradiente da pegada
+  onde há pegada; rajadas e sopros vivos vêm juntos no começo do uniforme
+  ([`vagas.ts`](../../web/src/sim/vagas.ts)) e o laço para no primeiro vazio;
+  a passagem testa um círculo por grupo de 4 amostras (`uPassagemGrupos`, folga
+  de 1e-3 u) e pula o grupo que não alcança o vértice. Mesma soma, mesma ordem:
+  teste `grama_l112` (laço antigo × novo em float32, `Object.is`).
+- **Água analítica:** a câmera anti-oclusão, o chão do corpo, da rota e dos
+  marcadores e os respingos só chamam `aguaFixaEm` onde o teto do nível
+  (`tetoNivelAguaEm`, só as caixas dos blocos do rio) passa do chão — menos de 5%
+  das amostras da câmera no teste. A rota guarda a altura de cada pontinho (janela e
+  edições iguais); correnteza e cada pata lembram o último ponto.
+- **Por quadro, sem refazer:** fogo apagado não monta o ambiente nem sobe
+  buffers de chama; o estado do relógio sai uma vez; só o céu põe o sol no
+  foco; obstáculos da água achatados por janela e os 12 mais perto só com o
+  ponto mudando; poças de janela seca não refazem a malha vazia; respingos
+  sem gota não preenchem; a cobertura de copa das partículas usa grade de
+  4 u; a casca sai da varredura do splat assim que sabe que aparece; os
+  marcadores do corpo só leem o chão quando algum aparece. Testes:
+  `agua_teto`, `matrizes_fixas`, `quadro_cpu` (mesmo número da conta antiga).
 - **Montagem dos chunks novos:** o Worker da pré-construção gera os chunks do
   mapa, a margem d'água e a lâmina de lago/rio de cada chunk novo
   ([`margem_chunk.ts`](../../web/src/sim/mapa/margem_chunk.ts)) e o plano da

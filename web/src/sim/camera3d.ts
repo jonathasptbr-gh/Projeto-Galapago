@@ -77,6 +77,63 @@ export function pitchSemOclusao(
   return Math.max(opcoes.limite, Math.min(pitch, -Math.atan(tanNecessaria)));
 }
 
+/** As alturas do raio separadas: chão (barato), nível da água e o teto dele. */
+export interface AlturasSeparadas {
+  /** O chão sem água (o leito, na grade). */
+  chao: (x: number, z: number) => number;
+  /** O nível da água fixa no ponto, ou `null`. */
+  nivel: (x: number, z: number) => number | null;
+  /** Limite superior de `nivel` (`-Infinity`: sem água possível). */
+  teto: (x: number, z: number) => number;
+}
+
+let BUF_CHAO = new Float64Array(64);
+
+/**
+ * L1.1 (2026-12-15): o MESMO número de `pitchSemOclusao` com
+ * `chaoEm = max(chão, nível)`, sem pagar o nível da água onde ele não pode
+ * mudar o máximo. Passo 1: o termo `(h + margem − foco.y) / s` só do chão.
+ * Passo 2: o mesmo termo com o nível, só nas amostras em que o TETO dele
+ * passa do chão e do máximo corrente. O arredondamento é monotônico, então
+ * `f(max(a, b)) = max(f(a), f(b))`, e o máximo não depende da ordem.
+ */
+export function pitchSemOclusaoSeparado(
+  alturas: AlturasSeparadas,
+  foco: Vec3,
+  yaw: number,
+  pitch: number,
+  opcoes: OpcoesSemOclusao = SEM_OCLUSAO_PADRAO
+): number {
+  const sx = Math.sin(yaw);
+  const sz = Math.cos(yaw);
+  let tanNecessaria = Math.tan(-pitch);
+  const n = Math.floor(opcoes.alcance / opcoes.passo + 1e-9) + 2;
+  if (BUF_CHAO.length < n) BUF_CHAO = new Float64Array(n);
+  const hs = BUF_CHAO;
+  let k = 0;
+  for (let s = opcoes.passo; s <= opcoes.alcance + 1e-9; s += opcoes.passo) {
+    const h = alturas.chao(foco.x + sx * s, foco.z + sz * s);
+    hs[k++] = h;
+    const t = (h + opcoes.margem - foco.y) / s;
+    if (t > tanNecessaria) tanNecessaria = t;
+  }
+  k = 0;
+  for (let s = opcoes.passo; s <= opcoes.alcance + 1e-9; s += opcoes.passo) {
+    const hc = hs[k++];
+    const x = foco.x + sx * s, z = foco.z + sz * s;
+    const teto = alturas.teto(x, z);
+    // Comparações verdadeiras para pular: teto NaN cai na conta inteira.
+    if (teto <= hc || (teto + opcoes.margem - foco.y) / s <= tanNecessaria) continue;
+    const nivel = alturas.nivel(x, z);
+    // `max(chão, nível)` do original: o nível só conta acima do chão (e
+    // chão NaN anulava a amostra inteira).
+    if (nivel === null || !(nivel > hc)) continue;
+    const t = (nivel + opcoes.margem - foco.y) / s;
+    if (t > tanNecessaria) tanNecessaria = t;
+  }
+  return Math.max(opcoes.limite, Math.min(pitch, -Math.atan(tanNecessaria)));
+}
+
 /**
  * D-L4 (RV-D, 2026-12-14): `pitchSemOclusao` com memória do último quadro. As
  * 48 alturas do raio custam caro perto da água (cada uma desce até `aguaEm`);
@@ -98,8 +155,9 @@ export class PitchSemOclusaoMemo {
   /** Quantas vezes refez a conta (teste e medidor). */
   contas = 0;
 
+  /** `chaoEm` como função: a conta direta; como `AlturasSeparadas`: a do L1.1 (mesmo número). */
   calcular(
-    chaoEm: (x: number, z: number) => number,
+    chaoEm: ((x: number, z: number) => number) | AlturasSeparadas,
     foco: Vec3,
     yaw: number,
     pitch: number,
@@ -114,7 +172,9 @@ export class PitchSemOclusaoMemo {
     ) {
       return this.valor;
     }
-    this.valor = pitchSemOclusao(chaoEm, foco, yaw, pitch, opcoes);
+    this.valor = typeof chaoEm === 'function'
+      ? pitchSemOclusao(chaoEm, foco, yaw, pitch, opcoes)
+      : pitchSemOclusaoSeparado(chaoEm, foco, yaw, pitch, opcoes);
     this.fonte = fonte;
     this.versao = versao;
     this.opcoes = opcoes;

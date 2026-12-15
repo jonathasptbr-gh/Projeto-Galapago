@@ -23,6 +23,7 @@ import {
   decorDaMargem,
   hidroEm,
   margemVivaEm,
+  tetoNivelAguaEm,
   type AguaFixa,
   type BocaRio,
   type DecorMargem,
@@ -195,6 +196,15 @@ export function bocasDoRelevo(x0: number, z0: number, x1: number, z1: number, se
 export function aguaFixaEm(x: number, z: number, semente = SEMENTE_MUNDO): AguaFixa | null {
   if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return null;
   return aguaEm(x, z, semente, baseJogo).agua;
+}
+
+/**
+ * L1.1: limite superior do nível de `aguaFixaEm` (`-Infinity`: não há água
+ * fixa). Onde ele não passa do chão, a água não muda máximo nenhum com o chão.
+ */
+export function tetoAguaFixaEm(x: number, z: number, semente = SEMENTE_MUNDO): number {
+  if (!aguaPodeTocar(x, z, 0, 0, semente, baseJogo)) return -Infinity;
+  return tetoNivelAguaEm(x, z, semente, baseJogo);
 }
 
 /**

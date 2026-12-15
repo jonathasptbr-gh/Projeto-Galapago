@@ -34,6 +34,7 @@ import {
   AVANCO_MAX_GLSL, BEIRA_VIVA_GLSL, atualizarBeiraViva, definirCheiaDaBeira, definirOndaDoPerfil, uniformsBeira,
 } from './beira_viva_view';
 import { pesoCheia } from './sim/chuva_agua';
+import { OTIM } from './otim';
 import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, margemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
   suavizarProfundidade } from './sim/agua_poca';
@@ -1249,16 +1250,21 @@ export const PASSO_REGIAO_POCAS = 4;
  * arredondado para fora em `PASSO_REGIAO_POCAS` — andar um pouco não muda o
  * recorte, então não força refazer a malha. Limitado à grade.
  */
+const DIR_REGIAO = new THREE.Vector3();
+const PONTO_REGIAO = new THREE.Vector3();
+const CANTOS_REGIAO = [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
+
 export function regiaoDaCamera(
   camera: THREE.OrthographicCamera, yChao: number, origem: readonly [number, number],
   largura: number, altura: number,
 ): RegiaoPocas {
   camera.updateMatrixWorld();
-  const dir = new THREE.Vector3();
+  // N2: vetores e cantos reaproveitados (a conta é a mesma, todo quadro).
+  const dir = DIR_REGIAO;
   camera.getWorldDirection(dir);
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
-  const p = new THREE.Vector3();
-  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+  const p = PONTO_REGIAO;
+  for (const [sx, sy] of CANTOS_REGIAO) {
     p.set(sx, sy, -1).unproject(camera);
     // Raios paralelos (ortográfica); o horizonte quase raso fica limitado.
     const t = Math.abs(dir.y) > 0.05 ? (yChao - p.y) / dir.y : 0;
@@ -1534,6 +1540,12 @@ export function geometriaPocas(
   return geo;
 }
 
+/** Alguma célula com profundidade desenhada acima de `LIMIAR_POCA` (senão a malha sai vazia)? */
+function temPoca(prof: ArrayLike<number>): boolean {
+  for (let i = 0; i < prof.length; i++) if (prof[i] > LIMIAR_POCA) return true;
+  return false;
+}
+
 /** Uma lâmina da janela, reescrita só quando a simulação muda de versão. */
 export function criarPocas(grupo: THREE.Object3D): {
   atualizar(agua: Agua, mapa: MapaGerado, dt: number, regiao?: RegiaoPocas): void;
@@ -1551,6 +1563,14 @@ export function criarPocas(grupo: THREE.Object3D): {
   // profundidade (refração e R2). Com lago antes, a cópia do quadro já existe.
   mesh.onBeforeRender = copiarFundoAgua;
   mesh.frustumCulled = false;
+  // L1.7: sem triângulo a lâmina fica fora da lista — não copia o fundo (a
+  // cópia só serve a uma lâmina desenhada) e não troca de programa. Compila
+  // no desenho de aquecimento do boot (`malhas_vazias.ts`).
+  const mostrarSeTem = (): void => {
+    mesh.visible = (mesh.geometry.index?.count ?? 0) > 0 || !OTIM.pocasVaziasInvisiveis;
+  };
+  mostrarSeTem();
+  mesh.userData.aquecer = true;
   grupo.add(mesh);
   let ultimaAgua: Agua | null = null;
   let ultimoMapa: MapaGerado | null = null;
@@ -1565,6 +1585,7 @@ export function criarPocas(grupo: THREE.Object3D): {
   const refazer = (agua: Agua, mapa: MapaGerado, regiao?: RegiaoPocas): void => {
     mesh.geometry.dispose();
     mesh.geometry = geometriaPocas(agua, mapa, visual, regiao);
+    mostrarSeTem();
     ultimaAgua = agua;
     ultimoMapa = mapa;
     ultimaVersao = agua.versao;
@@ -1586,6 +1607,15 @@ export function criarPocas(grupo: THREE.Object3D): {
       const mudou = relaxarProfundidade(visual, agua.agua, acumulado, agua.rios);
       acumulado = 0;
       if (mudou === 0 && ultimaVersao === agua.versao && !novaRegiao) return;
+      // N2: janela seca (nenhuma profundidade desenhada passa do limiar) e a
+      // malha já vazia: a nova também sairia vazia. Só a memória anda.
+      if (OTIM.pocasSecas && (mesh.geometry.getAttribute('position')?.count ?? 0) === 0 && !temPoca(visual)) {
+        ultimaAgua = agua;
+        ultimoMapa = mapa;
+        ultimaVersao = agua.versao;
+        ultimaRegiao = regiao && { ...regiao };
+        return;
+      }
       refazer(agua, mapa, regiao);
     },
     dispose(): void {

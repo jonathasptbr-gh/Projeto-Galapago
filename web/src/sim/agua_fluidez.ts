@@ -299,3 +299,30 @@ export function obstaculosPerto(lista: readonly ObstaculoAgua[], x: number, z: n
     .slice(0, max)
     .map((e) => e.o);
 }
+
+/**
+ * N1 (2026-12-15): o mesmo resultado de `obstaculosPerto`, sem ordenar a
+ * lista inteira: guarda só os `max` melhores, inseridos na ordem (distância,
+ * índice) — o empate fica com o de menor índice, como no `sort` estável.
+ * Distância NaN (coordenada inválida) cai na conta antiga.
+ */
+export function obstaculosMaisPerto(lista: readonly ObstaculoAgua[], x: number, z: number, max: number): ObstaculoAgua[] {
+  if (max <= 0) return [];
+  const n = Math.min(Math.floor(max), lista.length);
+  if (!(n > 0)) return obstaculosPerto(lista, x, z, max);
+  const ds: number[] = [];
+  const os: ObstaculoAgua[] = [];
+  for (let i = 0; i < lista.length; i++) {
+    const o = lista[i];
+    const d = Math.hypot(o.x - x, o.z - z);
+    if (Number.isNaN(d)) return obstaculosPerto(lista, x, z, max);
+    if (ds.length === n && !(d < ds[n - 1])) continue;
+    // Depois de todos com distância ≤ d (os de índice menor ficam na frente).
+    let k = ds.length;
+    while (k > 0 && ds[k - 1] > d) k--;
+    ds.splice(k, 0, d);
+    os.splice(k, 0, o);
+    if (ds.length > n) { ds.pop(); os.pop(); }
+  }
+  return os;
+}

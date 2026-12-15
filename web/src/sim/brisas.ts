@@ -26,6 +26,7 @@
  */
 
 import type { Vec2 } from './vec';
+import { brisaViva, juntarVagas } from './vagas';
 
 /** Lado da célula (u). Cada célula tem no máximo uma brisa viva. */
 export const BRISA_CELULA = 28;
@@ -134,8 +135,8 @@ export function brisaNoPonto(x: number, z: number, t: number, dir: Vec2, semente
  * o shader as lê), as mais perto primeiro, em `saida`: 4 números por brisa —
  * `[x, z, pico × some, s]` (V2c: o pico com o fim suave da cauda e o tempo
  * desde o começo; o envelope e a resposta da planta saem disso,
- * `sim/resposta_altura`; o raio é constante). O resto é zerado (peso 0:
- * vazio). Devolve quantas.
+ * `sim/resposta_altura`; o raio é constante). As de peso > 0 vêm juntas no
+ * começo, e o resto é zerado (peso 0: vazio). Devolve quantas têm peso.
  */
 export function brisasPerto(saida: Float32Array, n: number, referencia: Vec2, t: number, dir: Vec2, semente = 0): number {
   saida.fill(0);
@@ -159,5 +160,6 @@ export function brisasPerto(saida: Float32Array, n: number, referencia: Vec2, t:
     saida[i * 4 + 2] = b.pico * (1 - x * x * (3 - 2 * x));
     saida[i * 4 + 3] = b.s;
   }
-  return k;
+  // L1.12b: as vivas juntas no começo (o shader para na primeira vazia).
+  return juntarVagas(saida, 2, brisaViva);
 }

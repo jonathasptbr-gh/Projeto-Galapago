@@ -2699,6 +2699,88 @@ export function memoriaDaAgua(ligada: boolean): void {
 }
 let memoriaAguaLigada = true;
 
+/** Por rio: o maior dos `niveis` que o ponto achado em cada bloco pode interpolar. */
+const TETO_BLOCOS = new WeakMap<Rio, Float64Array>();
+function tetoDosBlocos(r: Rio): Float64Array {
+  let t = TETO_BLOCOS.get(r);
+  if (t) return t;
+  const n = r.niveis.length - 1, nf = n * FINO;
+  const nB = r.blocos.length / 4;
+  t = new Float64Array(nB);
+  for (let k = 0; k < nB; k++) {
+    // `s·n` do segmento fino i ∈ [k·BLOCO, (k+1)·BLOCO] cai entre i/FINO e
+    // (i+1)/FINO; 1 índice a mais de cada lado contra o arredondamento.
+    const a = Math.max(0, Math.floor((k * BLOCO_RIO) / FINO) - 1);
+    const b = Math.min(n, Math.floor(Math.min(nf, (k + 1) * BLOCO_RIO) / FINO) + 2);
+    let m = -Infinity;
+    for (let j = a; j <= b; j++) if (!(r.niveis[j] <= m)) m = r.niveis[j];
+    t[k] = m;
+  }
+  TETO_BLOCOS.set(r, t);
+  return t;
+}
+
+/**
+ * L1.1 (2026-12-15): limite SUPERIOR de `aguaEm(x, z).agua?.nivel` — `-Infinity`
+ * onde não pode haver água fixa. Bem mais barato que `aguaEm` (só as caixas
+ * dos blocos do rio, sem a linha fina, a onda da margem nem o relevo): quem
+ * só precisa saber se a água PODE passar de uma altura pula a conta inteira.
+ *
+ * A água de `calcularAguaEm` nasce só em 4 lugares, e cada um entra aqui:
+ * lago e poça do lago (`nivelLago`, dentro do alcance de cada um), lagoa de
+ * passagem (`pa.nivel` das passagens na caixa) e rio (`min(perto.nivel, …)`,
+ * com `perto.nivel` interpolado entre dois `niveis` do bloco do ponto mais
+ * próximo). A barra de foz só tira água. Fonte nova em `aguaEm` tem de entrar
+ * aqui (`agua_teto.test`). A folga (`|teto|·2⁻⁴⁰ + 1e-9`) cobre o último bit
+ * da interpolação, que com `u = 1` pode passar do maior dos dois níveis.
+ */
+export function tetoNivelAguaEm(x: number, z: number, semente: number, base: BaseRelevo): number {
+  const bacias = baciasNaArea(x, z, x, z, semente, base);
+  let teto = -Infinity;
+  for (const b of bacias) {
+    if (b.nivelLago > teto) {
+      // Os mesmos alcances de `calcularAguaEm` (lago) e de `pocaDoLago` (poça).
+      const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
+      const alcance = Math.max(b.pantano ? BANHADO_PANTANO : 0, b.raioLago * RELEVO_LAGO + BANHADO_LAGO);
+      if (r < b.raioLago * (RELEVO_LAGO + 0.6) || !(r > alcance + ALCANCE_LAGOA_LAGO)) teto = b.nivelLago;
+    }
+    for (const rr of b.rios) {
+      if (!naCaixa(rr.caixa, x, z, x, z)) continue;
+      for (const pa of rr.passagens) if (pa.nivel > teto && naCaixa(pa.caixa, x, z, x, z)) teto = pa.nivel;
+      const blocos = rr.blocos, nB = blocos.length / 4;
+      const tb = tetoDosBlocos(rr);
+      // O bloco do ponto achado por `pontoNoRio` está a no máximo a distância
+      // dele, que não passa da maior distância a qualquer bloco (o segmento
+      // fica dentro da caixa do seu bloco).
+      let longe = Infinity;
+      for (let k = 0; k < nB; k++) {
+        const lx = Math.max(Math.abs(x - blocos[k * 4]), Math.abs(x - blocos[k * 4 + 2]));
+        const lz = Math.max(Math.abs(z - blocos[k * 4 + 1]), Math.abs(z - blocos[k * 4 + 3]));
+        const d = Math.hypot(lx, lz);
+        if (d < longe) longe = d;
+      }
+      if (!(longe < Infinity)) {
+        // Sem bloco (ou coordenada inválida): qualquer nível do rio.
+        for (let j = 0; j < rr.niveis.length; j++) if (!(rr.niveis[j] <= teto)) teto = rr.niveis[j];
+        continue;
+      }
+      longe = longe * (1 + 1e-9) + 1e-9;
+      for (let k = 0; k < nB; k++) {
+        if (tb[k] <= teto) continue;
+        const ex = Math.max(blocos[k * 4] - x, 0, x - blocos[k * 4 + 2]);
+        const ez = Math.max(blocos[k * 4 + 1] - z, 0, z - blocos[k * 4 + 3]);
+        if (!(Math.hypot(ex, ez) > longe)) teto = tb[k];
+      }
+    }
+  }
+  return teto === -Infinity ? teto : teto + Math.abs(teto) * 2 ** -40 + 1e-9;
+}
+
+/**
+ * A conta de `aguaEm`. Toda fonte nova de água (`agua = …`/`rio = …`) tem de
+ * entrar também em `tetoNivelAguaEm`: a câmera, o corpo e os respingos pulam
+ * esta conta onde o teto fica sob o chão (`agua_teto.test`).
+ */
 function calcularAguaEm(
   x: number, z: number, semente: number, base: BaseRelevo,
 ): ResultadoAgua {

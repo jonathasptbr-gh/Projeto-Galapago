@@ -21,9 +21,9 @@ import {
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
-import { avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosPerto, rastroCriatura,
+import { avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosMaisPerto, obstaculosPerto, rastroCriatura,
   velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
-import { aguaFixaEm, bocasDoRelevo } from './sim/mapa/relevo';
+import { aguaFixaEm, bocasDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, montar as montarAlvos } from './sim/alvos';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
@@ -54,7 +54,7 @@ import {
 import { criarPegadasView, type PegadasView } from './pegadas_view';
 import { andarModelo, ritmoDoLobo, trajetoReto } from './patas_lobo';
 import { lamaNoPonto } from './pegadas_lama';
-import { type AmbienteFogo, type Fogo, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
+import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
 import { Rng } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
@@ -63,7 +63,7 @@ import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela, origemDaJanela } from './sim/mapa/gerenciador';
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
-import { copasDeBuffer } from './sim/mapa/estatico_janela';
+import { alturaVisivelPeloTeto, copasDeBuffer } from './sim/mapa/estatico_janela';
 import { resumoDaFlora } from './flora_detalhada';
 import { escolherSemente, urlSemMundo } from './abertura';
 import {
@@ -131,6 +131,9 @@ import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from '
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import { PERFIS, ROTULO_QUALIDADE, proximaQualidade, qualidadeInicial, type NomeQualidade } from './qualidade';
 import { MedidorPerf, perfPedido } from './medidor_perf';
+import { esconderAposAquecer, mostrarParaAquecer } from './malhas_vazias';
+import { OTIM } from './otim';
+import { conferirMatrizes, congelarFixo, sincronizarCongelados } from './matrizes_fixas';
 import { ModoImagem } from './estilo_imagem';
 import { CHAVE_IMAGEM, imagemInicial, proximaImagem } from './sim/imagem';
 
@@ -154,6 +157,8 @@ const pipeline = new Pipeline(canvas);
 // e ao painel `?debug=1` (sem copa de reserva, decisão do operador).
 instalarQuedaSeguraT3(pipeline.renderer);
 const scene = new THREE.Scene();
+// L1.2: a cena nunca se move (o GL1 só mexe na câmera).
+congelarFixo(scene);
 const pocas = criarPocas(scene);
 const respingosAgua = new RespingosAguaView(scene);
 /** M-L9: poeira (ou respingo e névoa) que cobre a cratera enquanto os chunks dela montam. */
@@ -498,11 +503,21 @@ function paraCena(q: Vec2): { x: number; z: number } {
  */
 function alturaChaoEm(l: { x: number; z: number }): number {
   if (!mapaJanela) return GROUND_Y;
-  return alturaDoPonto(mapaJanela, l.x, l.z);
+  // L1.1: o teto do nível pula a água analítica onde ela fica sob o chão (mesmo número).
+  return OTIM.tetoDaAgua ? alturaVisivelPeloTeto(mapaJanela, l.x, l.z) : alturaDoPonto(mapaJanela, l.x, l.z);
 }
 
 /** D-L4: as alturas do raio da câmera, sem objeto por amostra, e a memória do quadro anterior. */
 const chaoDaCamera = (x: number, z: number): number => (mapaJanela ? alturaDoPonto(mapaJanela, x, z) : GROUND_Y);
+/**
+ * L1.1: as mesmas alturas separadas — o leito (grade) primeiro, a água
+ * analítica só onde o teto do nível ainda pode subir a câmera.
+ */
+const alturasDaCamera = {
+  chao: (x: number, z: number): number => alturaDoLeito(mapaJanela!, x, z),
+  nivel: (x: number, z: number): number | null => aguaFixaEm(x, z, mapaJanela!.semente)?.nivel ?? null,
+  teto: (x: number, z: number): number => tetoAguaFixaEm(x, z, mapaJanela!.semente),
+};
 const pitchOclusao = new PitchSemOclusaoMemo();
 const focoOclusao = { x: 0, y: 0, z: 0 };
 
@@ -523,17 +538,32 @@ function indiceAguaEm(x: number, z: number): number {
 let historicoAgua = criarRastroAgua();
 let bocasRastro: readonly BocaPluma[] = [];
 let chaveBocasRastro = '';
+let sementeBocas = Number.NaN, cxBocas = Number.NaN, czBocas = Number.NaN;
+
+/** Memória de 1 entrada de `aguaFixaEm` (pura em x, z, semente): parado, o mesmo ponto não refaz a hidrografia. */
+interface MemoAguaFixa { x: number; z: number; semente: number; r: ReturnType<typeof aguaFixaEm> }
+const novoMemoAgua = (): MemoAguaFixa => ({ x: Number.NaN, z: Number.NaN, semente: Number.NaN, r: null });
+function aguaFixaMemo(m: MemoAguaFixa, x: number, z: number, semente: number): ReturnType<typeof aguaFixaEm> {
+  if (!OTIM.memoDaAgua) return aguaFixaEm(x, z, semente);
+  if (x !== m.x || z !== m.z || semente !== m.semente) {
+    m.r = aguaFixaEm(x, z, semente);
+    m.x = x; m.z = z; m.semente = semente;
+  }
+  return m.r;
+}
+const memoCorrente = novoMemoAgua();
 /** Mesmo fluxo visual da lâmina fixa (pluma inclusa); grade viva como reserva.
  * Cache espacial: não procura bocas nem recria geometria a cada quadro. */
 function correnteVisualEm(x: number, z: number): [number, number] {
   const semente = gerente?.semente ?? 42;
-  const fixa = aguaFixaEm(x, z, semente);
+  const fixa = aguaFixaMemo(memoCorrente, x, z, semente);
   if (fixa) {
     const cx = Math.floor(x / 32) * 32, cz = Math.floor(z / 32) * 32;
-    const chave = `${semente}:${cx}:${cz}`;
-    if (chave !== chaveBocasRastro) {
+    // A chave das bocas sem montar texto a cada quadro (o mesmo critério).
+    if (OTIM.memoDaAgua ? semente !== sementeBocas || cx !== cxBocas || cz !== czBocas : `${semente}:${cx}:${cz}` !== chaveBocasRastro) {
       bocasRastro = bocasDoRelevo(cx - 32, cz - 32, cx + 64, cz + 64, semente);
-      chaveBocasRastro = chave;
+      chaveBocasRastro = `${semente}:${cx}:${cz}`;
+      sementeBocas = semente; cxBocas = cx; czBocas = cz;
     }
     const f = fluxoVisual(fixa, x, z, bocasRastro);
     return [f[0] * f[2], f[1] * f[2]];
@@ -552,6 +582,8 @@ const pataMundo = new THREE.Vector3();
 const patasXZ = new Array<number>(8).fill(0);
 const contatosPatas: ContatoRespingo[] = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, nivel: null, leito: 0 }));
 const contatoCorpo: ContatoRespingo = { x: 0, y: 0, z: 0, nivel: null, leito: 0 };
+/** L1.5: a memória da água fixa de cada contato (pata parada no mesmo ponto). */
+const memosContato = new WeakMap<ContatoRespingo, MemoAguaFixa>();
 /** Amostra a lâmina e o leito NO CONTATO; a célula central não prova pata na água.
  * Fixa: nível analítico da malha; trecho solto/poça: nível da grade viva. */
 function superficieRespingo(c: ContatoRespingo): void {
@@ -560,14 +592,31 @@ function superficieRespingo(c: ContatoRespingo): void {
   c.leito = alturaDoLeito(mapaJanela, c.x, c.z);
   const i = indiceAguaEm(c.x, c.z);
   if (i < 0) return;
-  const fixa = aguaFixaEm(c.x, c.z, mapaJanela.semente);
+  const vivo = !agua.rios.has(i) && agua.agua[i] > 0.015;
+  // L1.5: sem lâmina viva, o nível fixo só vale acima de `leito + 0,015`; se
+  // nem o teto dele (na mesma conta) passa disso, o contato é seco.
+  if (OTIM.tetoDaAgua && !vivo &&
+      tetoAguaFixaEm(c.x, c.z, mapaJanela.semente) + agua.sobeCheia + 0.008 <= c.leito + 0.015) return;
+  let memo = memosContato.get(c);
+  if (!memo) memosContato.set(c, (memo = novoMemoAgua()));
+  const fixa = aguaFixaMemo(memo, c.x, c.z, mapaJanela.semente);
   // Mesma máscara contínua que a malha usa para esconder a lâmina fixa nos selos.
   c.nivel = nivelContatoRespingo({
     // A7e: na cheia o rio/lago está `sobeCheia` acima do nível fixo.
     nivelFixo: fixa ? fixa.nivel + agua.sobeCheia + 0.008 : null,
-    nivelVivo: !agua.rios.has(i) && agua.agua[i] > 0.015 ? agua.chao[i] + agua.agua[i] + 0.004 : null,
+    nivelVivo: vivo ? agua.chao[i] + agua.agua[i] + 0.004 : null,
     leito: c.leito, pesoAguaEditavel: edicoesRelevo.length ? pesoAguaEditavel(edicoesRelevo, c.x, c.z) : 0,
   });
+}
+/**
+ * L1.13b: os ossos do lobo já têm a matriz de mundo do quadro quando o leitor
+ * das patas leu o modelo depois do mixer (`root.updateMatrixWorld(true)`) e a
+ * trava refez as pernas que mexeu; nada mais mexe no lobo até a fluidez.
+ */
+let ossosFrescos = false;
+function posicaoDoOsso(o: THREE.Object3D, alvo: THREE.Vector3): THREE.Vector3 {
+  // `getWorldPosition` refaria a cadeia de ancestrais com as mesmas matrizes.
+  return OTIM.ossosDoQuadro && ossosFrescos ? alvo.setFromMatrixPosition(o.matrixWorld) : o.getWorldPosition(alvo);
 }
 /** Pés do lobo após o mixer, em mundo; os mesmos x/z continuam no rastro A5b. */
 function patasDoLobo(): number[] | undefined {
@@ -575,13 +624,24 @@ function patasDoLobo(): number[] | undefined {
   patasLobo ??= OSSOS_PATAS.map((n) => world!.wolf.root.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o);
   if (patasLobo.length !== 4) return undefined;
   for (let i = 0; i < 4; i++) {
-    patasLobo[i].getWorldPosition(pataMundo);
+    posicaoDoOsso(patasLobo[i], pataMundo);
     patasXZ[i * 2] = pataMundo.x; patasXZ[i * 2 + 1] = pataMundo.z;
     const c = contatosPatas[i];
     c.x = pataMundo.x; c.y = pataMundo.y; c.z = pataMundo.z;
     superficieRespingo(c);
   }
   return patasXZ;
+}
+/** N1: os obstáculos mais perto, refeitos só quando a lista, o ponto ou o perfil mudam. */
+const memoPerto = { lista: null as readonly ObstaculoAgua[] | null, x: Number.NaN, z: Number.NaN, n: -1, r: [] as ObstaculoAgua[] };
+function obstaculosDoQuadro(lista: ObstaculoAgua[], x: number, z: number, n: number): ObstaculoAgua[] {
+  if (!OTIM.obstaculosMemo) return obstaculosPerto(lista, x, z, n);
+  const m = memoPerto;
+  if (m.lista !== lista || m.x !== x || m.z !== z || m.n !== n) {
+    m.r = obstaculosMaisPerto(lista, x, z, n);
+    m.lista = lista; m.x = x; m.z = z; m.n = n;
+  }
+  return m.r;
 }
 const refeitoPendente = (cx: number, cz: number): boolean => cenaJanela?.refeitoPendente(cx, cz) ?? false;
 let pulsoAgua = false;
@@ -607,7 +667,7 @@ function atualizarFluidez(): void {
     if (r.aneis > 0) patas = pes;
     peitoLobo ??= world?.wolf.root.getObjectByName('Torso3');
     if (peitoLobo) {
-      peitoLobo.getWorldPosition(pataMundo);
+      posicaoDoOsso(peitoLobo, pataMundo);
       contatoCorpo.x = pataMundo.x; contatoCorpo.z = pataMundo.z;
       // Torso3 é o eixo do peito (~0,42 u); a parte inferior fica 0,14 u abaixo.
       contatoCorpo.y = pataMundo.y - 0.14;
@@ -618,7 +678,7 @@ function atualizarFluidez(): void {
       noAr: corpo.noAr(), dirX: corpo.olhar.x, dirZ: corpo.olhar.y,
       contatos: pes ? contatosPatas : [], corpo: peitoLobo ? contatoCorpo : undefined }, PERFIS[qualidade].respingosAgua);
     const n = obstaculosDoPerfilAgua();
-    if (n > 0 && cenaJanela) obstaculos = obstaculosPerto(cenaJanela.obstaculosAgua(), x, z, n);
+    if (n > 0 && cenaJanela) obstaculos = obstaculosDoQuadro(cenaJanela.obstaculosAgua(), x, z, n);
   }
   pulsoAgua = false;
   atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros: historicoAgua.epicentros, patas });
@@ -642,7 +702,12 @@ function alturaCorpoEm(l: { x: number; z: number }): number {
   if (!mapaJanela) return GROUND_Y;
   const leito = alturaDoLeito(mapaJanela, l.x, l.z);
   const i = indiceAguaEm(l.x, l.z);
-  if (i < 0 || !agua || agua.agua[i] <= 0.01) return Math.max(leito, alturaChaoEm(l) - PROF_NADO);
+  if (i < 0 || !agua || agua.agua[i] <= 0.01) {
+    // L1.5: `alturaChaoEm` é `max(leito, nível)`; se nem o teto do nível
+    // menos `PROF_NADO` chega ao leito, o resultado é o próprio leito.
+    if (OTIM.tetoDaAgua && tetoAguaFixaEm(l.x, l.z, mapaJanela.semente) - PROF_NADO < leito) return leito;
+    return Math.max(leito, alturaChaoEm(l) - PROF_NADO);
+  }
   return Math.max(leito, agua.chao[i] + agua.agua[i] - PROF_NADO);
 }
 
@@ -877,8 +942,33 @@ function processar(evs: EventoGesto[]): void {
 function alturaCaminho(l: { x: number; z: number }): number {
   // O `PathView` soma +0,09 ao valor; a base do terreno entra aqui para o
   // caminho não ficar enterrado no mundo em chunks.
-  const base = alturaChaoEm(l);
+  const base = OTIM.cacheCaminho ? alturaChaoGuardada(l) : alturaChaoEm(l);
   return base + (superficie ? 0.02 + 0.26 * superficie.amostrar(l.x, l.z).neve : 0);
+}
+
+/**
+ * L1.4: os pontinhos da rota ficam nos mesmos (x, z) de um quadro ao outro
+ * (amostragem fixa desde o início do traço), e `alturaChaoEm` é pura em
+ * (x, z) para a mesma janela e as mesmas edições do relevo: a altura de cada
+ * um é guardada e só a neve (viva) é lida de novo. Janela ou edição nova
+ * esvazia a memória; o teto de pontos só a esvazia antes.
+ */
+const chaoDoCaminho = { mapa: null as MapaGerado | null, versao: -1, n: 0, m: new Map<number, Map<number, number>>() };
+function alturaChaoGuardada(l: { x: number; z: number }): number {
+  const c = chaoDoCaminho;
+  const versao = (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0;
+  if (c.mapa !== mapaJanela || c.versao !== versao || c.n >= 8192) {
+    c.mapa = mapaJanela; c.versao = versao; c.n = 0; c.m.clear();
+  }
+  let col = c.m.get(l.x);
+  if (!col) c.m.set(l.x, (col = new Map()));
+  let h = col.get(l.z);
+  if (h === undefined) {
+    h = alturaChaoEm(l);
+    col.set(l.z, h);
+    c.n++;
+  }
+  return h;
 }
 
 function livePath(): void {
@@ -1008,6 +1098,23 @@ function ambienteDoFogo(dt: number): AmbienteFogo {
  */
 function atualizarFogo(dt: number): void {
   if (!fogo || !mundo || !corpo) return;
+  if (OTIM.fogoApagado && fogo.nAtivos === 0 &&
+      !(habilidadesTeste && corpo.correndo() && !corpo.noAr() && corpo.camada === 'superficie')) {
+    // L1.6: fogo apagado. O subpasso vazio não lê o ambiente; só a chuva
+    // recente anda (a mesma conta) e o raio é sorteado igual (mesmo RNG).
+    const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dt, fogo.largura, fogo.altura);
+    if (raio) {
+      const amb = ambienteDoFogo(dt);
+      fogo.acender(raio, amb, agua ?? undefined);
+      fogo.passo(dt, amb, agua ?? undefined);
+    } else {
+      const dias = tempo ? (dt * tempo.fator * tempo.velocidade) / 86400 : 0;
+      chuvaRecente = Math.max(climaAgora?.chuva ?? 0, chuvaRecente * Math.exp(-dias));
+      fogo.passo(dt, AMBIENTE_NEUTRO, agua ?? undefined);
+    }
+    fogoView?.atualizar(fogo, time, dt, { x: rig.focus.x, z: rig.focus.z }, alturaChaoDoFogo);
+    return;
+  }
   const amb = ambienteDoFogo(dt);
   if (habilidadesTeste && corpo.correndo() && !corpo.noAr() && corpo.camada === 'superficie') {
     fogo.acender(mundo.celulaDe(corpo.pos), amb, agua ?? undefined);
@@ -1015,8 +1122,11 @@ function atualizarFogo(dt: number): void {
   const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dt, fogo.largura, fogo.altura);
   if (raio) fogo.acender(raio, amb, agua ?? undefined);
   fogo.passo(dt, amb, agua ?? undefined);
-  fogoView?.atualizar(fogo, time, dt, { x: rig.focus.x, z: rig.focus.z }, (x, z) => alturaChaoEm({ x, z }));
+  fogoView?.atualizar(fogo, time, dt, { x: rig.focus.x, z: rig.focus.z }, alturaChaoDoFogo);
 }
+const alturaChaoDoFogo = (x: number, z: number): number => alturaChaoEm({ x, z });
+/** A altura do chão num ponto da sim (px), sem fecho novo por quadro. */
+const alturaChaoDeSim = (q: Vec2): number => alturaChaoEm(paraCena(q));
 
 /** Alvos da janela nova; a mira que saiu da janela é limpa. */
 function refazerAlvos(nova: MapaGerado, vegetacao: VegetacaoMapa): void {
@@ -1575,6 +1685,7 @@ function patasQueTocaram(dt: number): PataNoChao[] {
     const pousos = toqueLobo.amostrar(leitor.ler(amostrasPatas), dt, velMarcha / PX, rumo, noChao);
     // L17/B30: a pata no apoio fica presa na marca (a perna dobra até ela).
     leitor.fixar(toqueLobo.desvio);
+    ossosFrescos = true;
     return pousos;
   }
   const c = paraCena(corpo.pos);
@@ -1596,6 +1707,7 @@ function atualizarPegadas(dt: number): void {
 }
 
 function syncViews(dt: number): void {
+  ossosFrescos = false;
   if (!world || !mundo || !corpo) return;
   const local = localDe(corpo.pos);
   const chaoY = alturaCorpoEm({ x: local.x, z: local.y });
@@ -1663,7 +1775,7 @@ function syncViews(dt: number): void {
   focoOclusao.y = chaoY + 0.55;
   focoOclusao.z = local.y;
   const pitchLivre = pitchOclusao.calcular(
-    chaoDaCamera,
+    mapaJanela && OTIM.tetoDaAgua ? alturasDaCamera : chaoDaCamera,
     focoOclusao,
     rig.yaw,
     rig.pitch,
@@ -1683,7 +1795,9 @@ function syncViews(dt: number): void {
     rig.camera.position,
     oclusaoAlvo.set(local.x, chaoY + 0.5, local.y)
   );
-  world.updateSun(rig.focus);
+  // L1.13d: com céu, o `ceu.atualizar` deste quadro reescreve a mesma luz
+  // inteira (posição, alvo e matrizes) e ninguém a lê antes dele.
+  if (!(OTIM.umSolSo && tempo && clima && ceu)) world.updateSun(rig.focus);
 }
 
 function loop(now: number): void {
@@ -1762,9 +1876,12 @@ function loop(now: number): void {
 
   livePath();
   syncViews(dt);
+  // L1.13c: o estado do relógio depois do avanço, uma vez (as partículas o reusam).
+  let etQuadro: ReturnType<Tempo['estado']> | null = null;
   if (tempo && clima && ceu) {
     tempo.avancar(dt);
     const et = tempo.estado();
+    etQuadro = et;
     climaAgora = clima.atualizar(et);
     ceu.atualizar(et, climaAgora, rig.focus, dt);
     // R4: no banhado a névoa baixa engrossa de madrugada e de manhã cedo, mais
@@ -1822,7 +1939,7 @@ function loop(now: number): void {
     world.grama?.atualizar(et.estacao, climaAgora);
   }
   pathView?.rotateMarker(time);
-  overlays?.update(corpo, alvos, time, paraCena, (q) => alturaChaoEm(paraCena(q)));
+  overlays?.update(corpo, alvos, time, paraCena, alturaChaoDeSim);
   vento?.avancar(dt);
   if (vento && world) {
     // O clima escala a base do campo; as fontes de habilidade somam por cima.
@@ -1863,12 +1980,13 @@ function loop(now: number): void {
     passagem.atualizar(time, c.x, c.z, !corpo.noAr() && corpo.camada === 'superficie');
     (world.grama.uniforms.uPassagem.value as Float32Array).set(passagem.dados);
     (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
+    (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
   }
   atualizarPegadas(dt);
   if (particulas && tempo && climaAgora && ceu && world) {
     particulas.atualizar(
       dt,
-      tempo.estado(),
+      (OTIM.estadoUmaVez ? etQuadro : null) ?? tempo.estado(),
       climaAgora,
       rig.focus,
       { x: world.wind.dir.value.x, y: world.wind.dir.value.y, forca: world.wind.force.value },
@@ -1903,6 +2021,7 @@ function loop(now: number): void {
     if (nevoa instanceof THREE.Fog) world.waterUniforms.uNeblinaCor.value.copy(nevoa.color);
   }
   atualizarEstiloDoQuadro();
+  sincronizarCongelados(scene);
   perf?.antes(scene);
   pipeline.render(scene, rig.camera);
   perf?.depois();
@@ -2138,6 +2257,10 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     imagem: modoImagem,
     // Conferência da otimização da sombra: compara o quadro com e sem o corte.
     sombraSoDaTela: definirSombraSoDaTela,
+    // Chaves das otimizações do quadro (antigo × novo no mesmo build, `otim.ts`).
+    otim: OTIM,
+    // L1.2: objetos com a matriz de mundo diferente de pai × local (0 = em dia).
+    conferirMatrizes: () => conferirMatrizes(scene),
     corpo,
     world,
     rig,
@@ -2269,7 +2392,11 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   // à GPU, ~0,7 s no S24 Ultra) acontece ainda atrás da tela de carregamento,
   // não no primeiro quadro do jogo.
   const tAquecer = performance.now();
+  // Malhas vazias (fogo, rota, poças) ficam invisíveis no jogo; aqui aparecem
+  // para o programa delas compilar junto (`malhas_vazias.ts`).
+  const aquecidas = mostrarParaAquecer(scene);
   pipeline.render(scene, rig.camera);
+  esconderAposAquecer(aquecidas);
   // Ler 1 pixel espera a GPU acabar esse desenho (o envio é assíncrono).
   const glAquecer = pipeline.renderer.getContext();
   glAquecer.readPixels(0, 0, 1, 1, glAquecer.RGBA, glAquecer.UNSIGNED_BYTE, PIXEL_SYNC);

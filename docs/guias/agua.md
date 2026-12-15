@@ -2453,7 +2453,9 @@ números).
   `PASSAGEM_RAIO` 0,28 u, nada a 0,62 u) e é empurrado para fora delas; a
   resposta é uma mola (abre na hora, volta em ~1 s com um balanço curto para
   o outro lado, zera em `PASSAGEM_VIDA` 1,6 s). Fora da caixa das amostras
-  vivas o vértice não entra no laço. A ponta abre `ABRE_PASSAGEM`: capim
+  vivas o vértice não entra no laço; dentro dela, pula cada grupo de 4
+  amostras cujo círculo (`uPassagemGrupos`) não o alcança (L1.12: a soma
+  das outras segue na mesma ordem). A ponta abre `ABRE_PASSAGEM`: capim
   0,24 u, junco 0,32, ciperácea 0,28, arbusto 0,14. No ar ou fora da
   superfície o animal não toca nada.
 - **B16 — a trilha só na grama baixa**: o ângulo da ponta penteada é o menor

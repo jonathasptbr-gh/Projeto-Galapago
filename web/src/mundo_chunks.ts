@@ -128,6 +128,8 @@ import camera3dJson from './data/camera3d.json';
 import estiloJson from './data/estilo.json';
 import { lerEstilo } from './estilo';
 import { configurarEstiloChao } from './estilo_chao';
+import { congelarFixo } from './matrizes_fixas';
+import { OTIM } from './otim';
 import { criarEstiloCriatura } from './criatura_estilo';
 
 
@@ -1033,9 +1035,11 @@ export async function construirCenaJanela(
   const nuvens: NuvensUniforms = criarNuvens();
   const grupo = new THREE.Group();
   grupo.name = 'mundo_chunks';
+  congelarFixo(grupo);
   scene.add(grupo);
   const conteudo = new THREE.Group();
   conteudo.name = 'janela_conteudo';
+  congelarFixo(conteudo);
   grupo.add(conteudo);
 
   // O chão é UM material para todas as janelas: o `chao_view` é um patch de
@@ -1106,6 +1110,7 @@ export async function construirCenaJanela(
         passagem: {
           uPassagem: sistemaGrama.uniforms.uPassagem as { value: Float32Array },
           uPassagemCaixa: sistemaGrama.uniforms.uPassagemCaixa as { value: Float32Array },
+          uPassagemGrupos: sistemaGrama.uniforms.uPassagemGrupos as { value: Float32Array },
           uRajadas: sistemaGrama.uniforms.uRajadas as { value: Float32Array },
           uBrisas: sistemaGrama.uniforms.uBrisas as { value: Float32Array },
           uVentoBase: sistemaGrama.uniforms.uVentoBase as { value: number },
@@ -1144,6 +1149,8 @@ export async function construirCenaJanela(
   let origem: [number, number] = [mapa.origem[0], mapa.origem[1]];
   let vegetacao: VegetacaoMapa = opcoes.vegetacao ?? gerarVegetacaoDaJanela(mapa);
   let conteudoAtual: ConteudoJanela | null = null;
+  /** N1: os obstáculos achatados da janela e as listas dos chunks de onde vieram. */
+  const memoObstaculos = { chunks: null as readonly ChunkCena[] | null, listas: [] as (readonly ObstaculoAgua[])[], lista: [] as ObstaculoAgua[] };
   let ultimaMedicao: MedicaoJanela | null = null;
   let floraLogada = false;
   const filaDescarte: JanelaEmDescarte[] = [];
@@ -1167,6 +1174,7 @@ export async function construirCenaJanela(
   // `RETENCAO_CHUNKS` da janela — voltar atrás não remonta nada).
   const chunksGrupo = new THREE.Group();
   chunksGrupo.name = 'chunks';
+  congelarFixo(chunksGrupo);
   conteudo.add(chunksGrupo);
   const cache = new Map<string, ChunkCena>();
   const edicoesRelevo = opcoes.edicoes ?? ((): readonly EdicaoRelevo[] => []);
@@ -1486,6 +1494,7 @@ export async function construirCenaJanela(
     const novoOrigem: [number, number] = [novoMapa.origem[0], novoMapa.origem[1]];
     const grupoJanela = new THREE.Group();
     grupoJanela.name = 'janela_conteudo_montada';
+    congelarFixo(grupoJanela);
     const medicao: MedicaoJanela = {
       descarteMs: 0,
       chunksNovos: 0,
@@ -1556,6 +1565,7 @@ export async function construirCenaJanela(
     let mata: MataGerada | null = null;
     const grupoGrama = new THREE.Group();
     grupoGrama.name = 'grama';
+    congelarFixo(grupoGrama);
     grupoJanela.add(grupoGrama);
     const jobsJanela: Array<() => void> = [
       () => {
@@ -2018,7 +2028,19 @@ export async function construirCenaJanela(
       return conteudoAtual?.flora ?? null;
     },
     obstaculosAgua(): ObstaculoAgua[] {
-      return conteudoAtual ? conteudoAtual.chunks.flatMap((c) => c.obstaculosAgua) : [];
+      if (!conteudoAtual) return [];
+      if (!OTIM.obstaculosMemo) return conteudoAtual.chunks.flatMap((c) => c.obstaculosAgua);
+      // N1: a lista achatada muda só com a janela ou com a lista de algum
+      // chunk (cada uma é trocada inteira, nunca mexida): parada, é a mesma.
+      const chunks = conteudoAtual.chunks;
+      let igual = memoObstaculos.chunks === chunks && memoObstaculos.listas.length === chunks.length;
+      for (let i = 0; igual && i < chunks.length; i++) igual = memoObstaculos.listas[i] === chunks[i].obstaculosAgua;
+      if (!igual) {
+        memoObstaculos.chunks = chunks;
+        memoObstaculos.listas = chunks.map((c) => c.obstaculosAgua);
+        memoObstaculos.lista = chunks.flatMap((c) => c.obstaculosAgua);
+      }
+      return memoObstaculos.lista;
     },
     get chunksGuardados(): number {
       return cache.size;

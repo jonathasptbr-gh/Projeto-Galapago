@@ -4,6 +4,7 @@ import { PEGADAS_GLSL, UNIFORMS_PEGADAS } from './pegadas_view';
 import { BEIRA_VIVA_GLSL } from './beira_viva_view';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
 import { lerVolume, type Volume } from './sim/relevo';
+import { OTIM } from './otim';
 
 /**
  * RELEVO VOLUMÉTRICO DO CHÃO — a metade de desenho (fatia C6 do plano de clima).
@@ -526,19 +527,25 @@ export function cascaPodeAparecer(
   bordaL: readonly [number, number],
   ruido: number
 ): boolean {
-  let rMax = 0;
-  let gMax = 0;
-  for (let p = 0; p < textura.length; p += 4) {
-    if (textura[p] > rMax) rMax = textura[p];
-    if (textura[p + 1] > gMax) gMax = textura[p + 1];
-  }
   const passo = (a: number, b: number, x: number): number => {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
     return t * t * (3 - 2 * t);
   };
-  const n = passo(bordaN[0] - ruido, bordaN[1] - ruido, (rMax + 1) / 255);
-  const l = passo(bordaL[0] - ruido, bordaL[1] - ruido, (gMax + 1) / 255);
-  return n + l >= 0.02 - 1e-3;
+  const soma = (r: number, g: number): number =>
+    passo(bordaN[0] - ruido, bordaN[1] - ruido, (r + 1) / 255) + passo(bordaL[0] - ruido, bordaL[1] - ruido, (g + 1) / 255);
+  const LIMIAR = 0.02 - 1e-3;
+  let rMax = 0;
+  let gMax = 0;
+  for (let p = 0; p < textura.length; p += 4) {
+    const r = textura[p], g = textura[p + 1];
+    if (r <= rMax && g <= gMax) continue;
+    if (r > rMax) rMax = r;
+    if (g > gMax) gMax = g;
+    // L1.13a: a soma só cresce com os máximos; passou do limiar com folga
+    // (acima do erro de arredondamento da conta), a resposta já é "sim".
+    if (OTIM.cascaSaiCedo && soma(rMax, gMax) >= LIMIAR + 1e-9) return true;
+  }
+  return soma(rMax, gMax) >= LIMIAR;
 }
 
 /**

@@ -18,12 +18,18 @@
  * - PÓS: sem feixes, tilt-shift e FXAA (o passe final continua);
  * - DPR 1: desenha a 1 pixel por pixel CSS (mede o custo da resolução).
  *
+ * Mostra também o p95 e o p99 do quadro e, se o navegador tiver
+ * `EXT_disjoint_timer_query_webgl2`, o tempo de GPU por passe (sombra, cena,
+ * meio, final; `cronometro_gpu.ts`) — no Chrome do Android ela costuma faltar.
+ *
  * MEDIR roda a sequência sozinho (base e cada sistema desligado, ~5 s cada) e
  * monta a tabela; COPIAR põe o texto na área de transferência. O medidor só
  * esconde objetos durante o desenho e devolve tudo depois: nada do jogo muda.
  */
 import type * as THREE from 'three';
 import type { Pipeline } from './render';
+import { CronometroGpu, PASSES_GPU } from './cronometro_gpu';
+import { percentilOrdenado } from './metrica_quadros';
 
 /** Resumo de uma janela de intervalos de quadro (ms). */
 export interface ResumoQuadros {
@@ -33,6 +39,9 @@ export interface ResumoQuadros {
   fps1Pior: number;
   msMedio: number;
   msMax: number;
+  /** Percentis do intervalo de quadro (ms), a mesma conta do painel `debug=1`. */
+  msP95: number;
+  msP99: number;
 }
 
 /** FPS médio e 1% pior de uma lista de intervalos (ms). Pura, testada. */
@@ -45,12 +54,15 @@ export function resumirQuadros(intervalos: readonly number[]): ResumoQuadros | n
     soma += v;
     if (v > max) max = v;
   }
-  const ordenados = [...intervalos].sort((a, b) => b - a);
+  const ordenados = Float64Array.from(intervalos).sort();
   const k = Math.max(1, Math.round(n * 0.01));
   let somaPior = 0;
-  for (let i = 0; i < k; i++) somaPior += ordenados[i];
+  for (let i = 0; i < k; i++) somaPior += ordenados[n - 1 - i];
   const msMedio = soma / n;
-  return { quadros: n, fpsMedio: 1000 / msMedio, fps1Pior: 1000 / (somaPior / k), msMedio, msMax: max };
+  return {
+    quadros: n, fpsMedio: 1000 / msMedio, fps1Pior: 1000 / (somaPior / k), msMedio, msMax: max,
+    msP95: percentilOrdenado(ordenados, 95), msP99: percentilOrdenado(ordenados, 99),
+  };
 }
 
 /** `?perf=1` liga e guarda; `?perf=0` desliga e apaga; sem parâmetro, vale o guardado. */
@@ -104,9 +116,16 @@ export class MedidorPerf {
   private ultimoTexto = 0;
   private sequencia: { etapas: Array<Chave | null>; i: number; inicio: number; linhas: string[] } | null = null;
   private resultado = '';
+  /** Tempo de GPU por passe; `null` sem a extensão. */
+  private readonly cronometro: CronometroGpu | null;
 
   constructor(d: DependenciasPerf) {
     this.d = d;
+    const gl = d.pipeline.renderer.getContext();
+    this.cronometro = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext
+      ? CronometroGpu.criar(gl)
+      : null;
+    d.pipeline.cronometro = this.cronometro;
     const p = document.createElement('div');
     p.id = 'perf';
     p.style.cssText = 'position:fixed;left:6px;top:calc(env(safe-area-inset-top) + 120px);z-index:70;max-width:calc(100vw - 12px);'
@@ -144,6 +163,7 @@ export class MedidorPerf {
     this.intervalos.length = 0;
     this.cpu.length = 0;
     this.tempos.length = 0;
+    this.cronometro?.zerar();
   }
 
   /** PÓS e DPR 1 por cima do perfil (a troca de qualidade nas opções os desfaz). */
@@ -210,7 +230,21 @@ export class MedidorPerf {
     const r = resumirQuadros(this.intervalos);
     if (!r) return `${rotulo}: —`;
     return `${rotulo.padEnd(8)} ${r.fpsMedio.toFixed(1).padStart(5)} fps  1%pior ${r.fps1Pior.toFixed(1).padStart(5)}  `
-      + `${r.msMedio.toFixed(1)} ms  cpu ${this.media(this.cpu).toFixed(1)} ms  calls ${this.calls}  tri ${Math.round(this.tris / 1000)}k`;
+      + `${r.msMedio.toFixed(1)} ms  p95 ${r.msP95.toFixed(1)}  p99 ${r.msP99.toFixed(1)}  `
+      + `cpu ${this.media(this.cpu).toFixed(1)} ms  calls ${this.calls}  tri ${Math.round(this.tris / 1000)}k${this.cronometro ? `  gpu ${this.textoGpu()}` : ''}`;
+  }
+
+  /** ms de GPU por passe (média da janela), ou o aviso de que não há como medir. */
+  private textoGpu(): string {
+    if (!this.cronometro) return 'sem EXT_disjoint_timer_query_webgl2';
+    const m = this.cronometro.media();
+    if (!m) return '—';
+    let total = 0;
+    const partes = PASSES_GPU.map((p) => {
+      total += m[p];
+      return `${p} ${m[p].toFixed(1)}`;
+    });
+    return `${partes.join(' ')} = ${total.toFixed(1)} ms`;
   }
 
   private cabecalho(): string {
@@ -224,8 +258,9 @@ export class MedidorPerf {
     const out = [this.cabecalho()];
     if (r) {
       out.push(`fps ${r.fpsMedio.toFixed(1)}  1% pior ${r.fps1Pior.toFixed(1)}  (${r.quadros} q em 5 s)`);
-      out.push(`quadro ${r.msMedio.toFixed(1)} ms (max ${r.msMax.toFixed(0)})  cpu ${this.media(this.cpu).toFixed(1)} ms`);
+      out.push(`quadro ${r.msMedio.toFixed(1)} ms  p95 ${r.msP95.toFixed(1)}  p99 ${r.msP99.toFixed(1)}  (max ${r.msMax.toFixed(0)})  cpu ${this.media(this.cpu).toFixed(1)} ms`);
     } else out.push('fps —');
+    out.push(`gpu ms/quadro: ${this.textoGpu()}`);
     out.push(`calls ${this.calls}  tri ${(this.tris / 1e6).toFixed(2)}M`);
     const desl = BOTOES.filter(([k]) => this.off[k]).map(([, r2]) => r2);
     if (desl.length) out.push(`desligado: ${desl.join(', ')}`);
@@ -257,7 +292,7 @@ export class MedidorPerf {
     if (prox !== null) this.alternar(prox, true);
     s.inicio = agora;
     // A janela só conta depois de assentar (o primeiro quadro sem o sistema é o caro).
-    setTimeout(() => { this.intervalos.length = 0; this.cpu.length = 0; this.tempos.length = 0; }, ASSENTAR_MS);
+    setTimeout(() => { this.intervalos.length = 0; this.cpu.length = 0; this.tempos.length = 0; this.cronometro?.zerar(); }, ASSENTAR_MS);
   }
 
   private copiar(): void {
@@ -286,8 +321,8 @@ export class MedidorPerf {
   }
 
   /** Captura (RV-D): resumo da janela atual. */
-  resumo(): (ResumoQuadros & { cpuMs: number; calls: number; tris: number }) | null {
+  resumo(): (ResumoQuadros & { cpuMs: number; calls: number; tris: number; gpuMs: Record<string, number> | null }) | null {
     const r = resumirQuadros(this.intervalos);
-    return r ? { ...r, cpuMs: this.media(this.cpu), calls: this.calls, tris: this.tris } : null;
+    return r ? { ...r, cpuMs: this.media(this.cpu), calls: this.calls, tris: this.tris, gpuMs: this.cronometro?.media() ?? null } : null;
   }
 }

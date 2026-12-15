@@ -228,7 +228,9 @@ float rajadaEm(vec2 p) {
   for (int i = 0; i < ${RAJADAS_MAX}; i++) {
     vec4 b = uRajadas[i];
     // D-L8: banda parada (força 0) não soma nada; pula o exp por vértice.
-    if (b.y <= 0.0) continue;
+    // L1.12b: as vivas vêm juntas no começo (sim/vagas), então a primeira
+    // vazia encerra o laço (as seguintes também são vazias).
+    if (b.y <= 0.0) break;
     float q = dot(p, b.zw) - b.x;
     soma += b.y * exp(-q * q);
   }

@@ -154,23 +154,29 @@ const f4 = (n: number): string => n.toFixed(4);
  */
 function glslResposta(assinatura: string, rigida: boolean): string {
   const ri = (k: number): string => (rigida ? ` * (1.0 - ${f4(k)} * rR)` : "");
+  // L1.12b: os sopros vivos vêm juntos no começo (sim/vagas): sem nenhum, a
+  // lei da altura nem é calculada (soma fica 0), e o laço para no primeiro
+  // vazio. As contas e a ordem da soma são as mesmas.
   return `float brisaResposta(${assinatura}) {
   float rH = max(altura, 0.05);${rigida ? "\n  float rR = clamp(rigidez, 0.0, 1.0);" : ""}
+  float soma = 0.0;
+  if (uBrisas[0].z > 0.0) {
   float rW = 6.2832 / (clamp(${f4(BRISA_PERIODO_REF)} * sqrt(rH), ${f4(BRISA_PERIODO[0])}, ${f4(BRISA_PERIODO[1])})${ri(RIGIDEZ_PERIODO)});
   float rITau = 1.0 / (clamp(${f4(BRISA_AMORTECE)} * rH, ${f4(BRISA_TAU[0])}, ${f4(BRISA_TAU[1])})${ri(RIGIDEZ_AMORTECE)});
   float rH2 = rH * rH;
   float rDeita = ${f4(BRISA_DEITA_MAX)} * rH2 / (rH2 + ${f4(BRISA_DEITA_H * BRISA_DEITA_H)});
-  float soma = 0.0;
   for (int i = 0; i < ${BRISAS_MAX}; i++) {
     vec4 b = uBrisas[i];
+    if (!(b.z > 0.0)) break;
     vec2 d = p - b.xy;
     float q = max(0.0, 1.0 - dot(d, d) * ${f4(1 / (BRISA_RAIO * BRISA_RAIO))});
-    if (b.z > 0.0 && q > 0.0) {
+    if (q > 0.0) {
       float e = sin(clamp(b.w, 0.0, ${f4(BRISA_DURACAO)}) * ${f4(Math.PI / BRISA_DURACAO)});
       float u = max(b.w - ${f4(BRISA_TRANCO)}, 0.0);
       float k = exp(-u * rITau) * sin(rW * u);
       soma += b.z * q * q * (rDeita * e * e + (1.0 - rDeita) * k);
     }
+  }
   }
   return ${f4(BRISA_GANHO)} * clamp(pow(rH, ${f4(BRISA_GANHO_EXPOENTE)}), ${f4(BRISA_GANHO_LIM[0])}, ${f4(BRISA_GANHO_LIM[1])})${ri(RIGIDEZ_AMPLITUDE)} * soma;
 }

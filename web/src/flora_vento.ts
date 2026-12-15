@@ -25,7 +25,7 @@
  */
 import * as THREE from 'three';
 import { GLSL_FRONDE } from './sim/fronde';
-import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS } from './sim/passagem';
+import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS, gruposDePassagemVazios } from './sim/passagem';
 import { BRISAS_MAX, GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX, type Porte } from './sim/vento_porte';
 import type { WindUniforms } from './world';
 
@@ -33,6 +33,8 @@ import type { WindUniforms } from './world';
 export interface UniformesPassagem {
   uPassagem: { value: Float32Array };
   uPassagemCaixa: { value: Float32Array };
+  /** L1.12c: os círculos dos grupos de amostras (`Passagem.grupos`). */
+  uPassagemGrupos: { value: Float32Array };
   /** V2: as bandas de rajada (`sim/vento_porte`, `rajadaEm`), as MESMAS da grama. */
   uRajadas: { value: Float32Array };
   /** V2b: as brisas espaçadas e a força de fundo sem rajada, as MESMAS da grama. */
@@ -45,6 +47,7 @@ export function criarUniformesPassagem(): UniformesPassagem {
   return {
     uPassagem: { value: new Float32Array(PASSAGEM_AMOSTRAS * 4) },
     uPassagemCaixa: { value: new Float32Array([0, 0, -1]) },
+    uPassagemGrupos: { value: gruposDePassagemVazios() },
     uRajadas: { value: new Float32Array(RAJADAS_MAX * 4) },
     uBrisas: { value: new Float32Array(BRISAS_MAX * 4) },
     uVentoBase: { value: 0.2 },
@@ -170,6 +173,7 @@ export function makePlantaMaterial(
     shader.uniforms.uVentoForca = wind.force;
     shader.uniforms.uPassagem = passagem.uPassagem;
     shader.uniforms.uPassagemCaixa = passagem.uPassagemCaixa;
+    shader.uniforms.uPassagemGrupos = passagem.uPassagemGrupos;
     shader.uniforms.uRajadas = passagem.uRajadas;
     shader.uniforms.uBrisas = passagem.uBrisas;
     shader.uniforms.uVentoBase = passagem.uVentoBase;
