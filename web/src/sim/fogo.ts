@@ -665,7 +665,8 @@ export class Fogo {
    * passam; a CARGA e a umidade de base são desta janela (as fichas já
    * definidas). O que sai da janela se perde (memória da queimada é da G4).
    */
-  copiarSobreposicaoDe(anterior: Fogo, dx: number, dz: number): number {
+  copiarSobreposicaoDe(anterior: Fogo, dx: number, dz: number, rapida = false): number {
+    if (rapida) return this.copiarSobreposicaoRapidaDe(anterior, dx, dz);
     if (anterior === this || !Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
     let n = 0;
     for (let iAnt = 0; iAnt < anterior.calor.length; iAnt++) {
@@ -696,6 +697,53 @@ export class Fogo {
       const y = Math.floor(iAnt / anterior.largura) - dz;
       if (x < 0 || y < 0 || x >= this.largura || y >= this.altura) continue;
       this._ativos.add(y * this.largura + x);
+    }
+    if (n > 0) this.versao++;
+    return n;
+  }
+
+  /**
+   * L4 (`OTIM.herancaRapida`): o mesmo `copiarSobreposicaoDe`, por linha da
+   * sobreposição (cópia de trecho nos arrays e o mínimo com a carga camada a
+   * camada); focos e conjunto ativo como antes, na mesma ordem.
+   */
+  private copiarSobreposicaoRapidaDe(anterior: Fogo, dx: number, dz: number): number {
+    if (anterior === this || !Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
+    const L = this.largura, La = anterior.largura;
+    const x0 = Math.max(0, -dx), x1 = Math.min(L, La - dx);
+    const y0 = Math.max(0, -dz), y1 = Math.min(this.altura, anterior.altura - dz);
+    let n = 0;
+    if (x1 > x0 && y1 > y0) {
+      const w = x1 - x0;
+      for (let y = y0; y < y1; y++) {
+        const i0 = y * L + x0;
+        const a0 = (y + dz) * La + x0 + dx;
+        for (const k of CAMADAS) {
+          const resta = this.resta[k], carga = this.carga[k], de = anterior.resta[k];
+          for (let t = 0; t < w; t++) resta[i0 + t] = Math.min(carga[i0 + t], de[a0 + t]);
+        }
+        this.calor.set(anterior.calor.subarray(a0, a0 + w), i0);
+        this.acesas.set(anterior.acesas.subarray(a0, a0 + w), i0);
+        this.aquecimento.set(anterior.aquecimento.subarray(a0, a0 + w), i0);
+        this.queimado.set(anterior.queimado.subarray(a0, a0 + w), i0);
+        this.foco.set(anterior.foco.subarray(a0, a0 + w), i0);
+      }
+      n = w * (y1 - y0);
+    }
+    for (const [id, f] of anterior._focos) this._focos.set(id, { ...f, refs: 0 });
+    this._proxFoco = Math.max(this._proxFoco, anterior._proxFoco);
+    for (let i = 0; i < this.calor.length; i++) {
+      if (this.calor[i] <= 0) continue;
+      const f = this._focos.get(this.foco[i]);
+      if (f) f.refs++;
+    }
+    for (const [id, f] of this._focos) if (f.refs <= 0) this._focos.delete(id);
+    for (const iAnt of anterior._ativos) {
+      const xa = iAnt % La;
+      const x = xa - dx;
+      const y = (iAnt - xa) / La - dz;
+      if (x < 0 || y < 0 || x >= L || y >= this.altura) continue;
+      this._ativos.add(y * L + x);
     }
     if (n > 0) this.versao++;
     return n;

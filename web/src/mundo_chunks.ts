@@ -455,6 +455,12 @@ export function superficieDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa, e
     ...(superficieJson as unknown as Record<string, unknown>),
     origem: { x0: mapa.origem[0], z0: mapa.origem[1] },
   };
+  // L4: exposição, lama e piso do Worker, se ele viu os mesmos selos (a
+  // cratera tira árvores, e com elas a copa): o construtor só os recebe.
+  const pronto = OTIM.superficieNoWorker && estatico?.superficie && estatico.superficie.selos === selosDoCampo(mapa)
+    ? estatico.superficie
+    : null;
+  if (pronto) return new Superficie(cfg as never, { largura: mapa.largura, altura: mapa.altura, celulas: mapa.celulas }, pronto);
   return new Superficie(cfg as never, {
     largura: mapa.largura,
     altura: mapa.altura,

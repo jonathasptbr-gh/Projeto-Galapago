@@ -301,6 +301,13 @@ let superficieReal = 0;
  * estado das habilidades de TESTE (corrida → rastro de fogo, pulo → vento).
  */
 let fogo: Fogo | null = null;
+/**
+ * L4: o mapa da janela de que o `fogo` é. O fogo troca NO quadro da troca
+ * (`trocarJanela`): o quadro lê a grade pelo índice local junto com a `Agua`
+ * e a `Mundo` novas, então não pode esperar as copas (`definirCopas`, que o
+ * coordenador pode chamar um quadro depois).
+ */
+let fogoDoMapa: MapaGerado | null = null;
 let fogoView: FogoView | null = null;
 let chuvaRecente = 0;
 const rngRaio = new Rng(0x5eed1234);
@@ -1306,14 +1313,25 @@ interface ExtrasJanela {
   fogo: Fogo;
 }
 
+/** L4: a vegetação e os extras de cada mapa montado (a troca acha os do mapa novo). */
+const vegetacaoDoMapa = new WeakMap<MapaGerado, VegetacaoMapa>();
+const extrasDoMapa = new WeakMap<MapaGerado, ExtrasJanela>();
+
+/** M-L8: os extras valem com o mesmo mapa e os mesmos selos de quando foram feitos. */
+function extrasValidos(extras: unknown): ExtrasJanela | undefined {
+  const pronto = extras as ExtrasJanela | undefined;
+  return pronto && pronto.selos === edicoesRelevo.length && pronto.mapa === mapaJanela ? pronto : undefined;
+}
+
 function trocarFogo(vegetacao: VegetacaoMapa, pronto?: Fogo): void {
   if (!mapaJanela) return;
   const anterior = fogo;
   const novo = pronto ?? fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson);
   if (anterior) {
-    novo.copiarSobreposicaoDe(anterior, novo.origem[0] - anterior.origem[0], novo.origem[1] - anterior.origem[1]);
+    novo.copiarSobreposicaoDe(anterior, novo.origem[0] - anterior.origem[0], novo.origem[1] - anterior.origem[1], OTIM.herancaRapida);
   }
   fogo = novo;
+  fogoDoMapa = mapaJanela;
 }
 
 /** Pulo → vento (habilidade de TESTE): um anel de rajadas para fora do corpo. */
@@ -1613,6 +1631,7 @@ function criarCoordenador(
         // B2: um selo feito com o pedido ainda no Worker (`pre.mapa` null)
         // não passou pelo `limparCrateraDaJanela`; a lista sai limpa aqui.
         removerArvoresDasCrateras(vegetacao, crateras(edicoesRelevo));
+        vegetacaoDoMapa.set(mapa, vegetacao);
         return mundoDaJanela(mapa, TERRENOS, vegetacao);
       },
       // M-L6: com o banhado e a água fixa do Worker, só repassa.
@@ -1621,14 +1640,18 @@ function criarCoordenador(
       // M-L8: copas das partículas e fogo da janela nova, fora do quadro da troca.
       // As copas vêm do Worker (o chão visível lê a água fixa, cara com a
       // memória da hidrografia fria aqui), se ele viu os mesmos selos.
-      extras: (mapa, vegetacao, estatico): ExtrasJanela => ({
-        mapa,
-        selos: edicoesRelevo.length,
-        copas: estatico?.copas && estatico.selos === edicoesRelevo.length
-          ? copasDeBuffer(estatico.copas)
-          : copasParaParticulas(vegetacao, (x, z) => alturaDoPonto(mapa, x, z)),
-        fogo: fogoDaJanela(mapa, vegetacao, edicoesRelevo, fogoJson),
-      }),
+      extras: (mapa, vegetacao, estatico): ExtrasJanela => {
+        const extras: ExtrasJanela = {
+          mapa,
+          selos: edicoesRelevo.length,
+          copas: estatico?.copas && estatico.selos === edicoesRelevo.length
+            ? copasDeBuffer(estatico.copas)
+            : copasParaParticulas(vegetacao, (x, z) => alturaDoPonto(mapa, x, z)),
+          fogo: fogoDaJanela(mapa, vegetacao, edicoesRelevo, fogoJson),
+        };
+        extrasDoMapa.set(mapa, extras);
+        return extras;
+      },
     },
     // O corpo nunca é trocado depois do boot; o rebase mexe na posição dele.
     corpo: () => c.pos,
@@ -1648,7 +1671,8 @@ function criarCoordenador(
           const tHeranca = performance.now();
           const herdado = herdarSobreposicao(
             { origem: origemMundo, mundo, superficie, agua },
-            { origem: j.origem, mundo: j.mundo, superficie: j.superficie, agua: j.agua }
+            { origem: j.origem, mundo: j.mundo, superficie: j.superficie, agua: j.agua },
+            OTIM.herancaRapida
           );
           desempenho.etapa(E.troca_heranca, performance.now() - tHeranca);
           ultimaHeranca = herdado;
@@ -1658,19 +1682,21 @@ function criarCoordenador(
         mapaJanela = j.mapa;
         superficie = j.superficie;
         agua = j.agua;
+        // L4: o fogo troca junto (ver `fogoDoMapa`): o `construir.mundo` deste
+        // mapa guardou a vegetação, e o `extras`, o fogo pronto.
+        const vegetacao = vegetacaoDoMapa.get(j.mapa);
+        if (vegetacao) trocarFogo(vegetacao, extrasValidos(extrasDoMapa.get(j.mapa))?.fogo);
       },
       refazerAlvos: (nova, vegetacao) => refazerAlvos(nova, vegetacao),
+      // As copas das partículas são de MUNDO e só mudam a cobertura sob as
+      // árvores: podem chegar um quadro depois da troca (`trocaFatiada`).
       definirCopas: (vegetacao, extras) => {
         // M-L8: preparados na fase `dados` com o mesmo mapa e os mesmos selos;
         // selo novo desde então: a conta de sempre, aqui.
-        const pronto = extras as ExtrasJanela | undefined;
-        if (pronto && pronto.selos === edicoesRelevo.length && pronto.mapa === mapaJanela) {
-          particulas?.definirCopas(pronto.copas);
-          trocarFogo(vegetacao, pronto.fogo);
-          return;
-        }
-        particulas?.definirCopas(copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));
-        trocarFogo(vegetacao);
+        const pronto = extrasValidos(extras);
+        particulas?.definirCopas(pronto ? pronto.copas : copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));
+        // Sem a vegetação do mapa na troca (não deve acontecer): o fogo aqui.
+        if (fogoDoMapa !== mapaJanela) trocarFogo(vegetacao, pronto?.fogo);
       },
       atualizarUrl: () => atualizarUrl(),
       registrarShift: (dados) => registrarShift(dados),
@@ -2899,6 +2925,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // Puros do mapa: calculados enquanto os Workers preparam a cena (M-L3).
   agua = campoAguaDaJanela(mapaJanela, aguaJson);
   fogo = fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson);
+  fogoDoMapa = mapaJanela;
   marcarBoot('sim');
 
   const pedidoBoot = preparoBoot;

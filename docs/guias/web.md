@@ -378,12 +378,25 @@ caminho antigo no mesmo build.
   cruzam a pegada +8 células; os outros terminam depois e entram na tela
   inteiros. Chunk da janela atual na pegada e não montado é montado no quadro,
   um por quadro (`GALAPAGO_CHUNK_SINC`); o síncrono da janela inteira só sem
-  os dados da janela pendente. Troca fatiada (`OTIM.trocaFatiada`): copas e
-  fogo, URL e o `GALAPAGO_JANELA` nos quadros seguintes, um por quadro. A
+  os dados da janela pendente. Troca fatiada (`OTIM.trocaFatiada`): as copas
+  das partículas, a URL e o `GALAPAGO_JANELA` nos quadros seguintes, um por
+  quadro (o fogo troca no próprio `trocarJanela`, abaixo). A
   grama de um chunk sai da região do pedido dele (1 a 3 chunks): o desenho
   dos cartões pode diferir do de antes (região de 5), não a densidade.
   Testes: `fila_por_chunk`, `cena_por_chunk` (o de antes segue em
   `coordenador_janela`).
+- **Herança e Superfície leves** (lote 4): a herança da troca
+  (`herdarSobreposicao`) vai pelo caminho barato com o mesmo resultado, bit
+  a bit (`OTIM.herancaRapida`): a textura da superfície copiada por linha
+  (ela é sempre os bytes dos floats), a umidade de fora só na faixa nova, a
+  água e o fogo por linha com a máscara do rio/mar, a película típica por
+  seleção. O fogo troca no próprio `trocarJanela` (o quadro lê a grade dele
+  pelo índice local junto com a água e a `Mundo` novas); só as copas das
+  partículas, de mundo, podem chegar um quadro depois. A exposição, a lama e
+  o piso da `Superficie` vêm do Worker (`OTIM.superficieNoWorker`,
+  `superficieEstaticaDaJanela`); selo novo depois do pedido, a conta de
+  sempre. No Node: herança 3,5–4,6 → 1,1–1,2 ms, construtor da `Superficie`
+  2,2–2,6 → 0,2 ms. Teste: `heranca_rapida.test`.
 - **Memória do Worker** (M-L4): entre pedidos, o Worker guarda os chunks do
   mapa (até 100, ~0,9 MB; sai o mais antigo) e o campo de relevo sem
   edições da última janela (~0,1 MB), em
