@@ -1,0 +1,85 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { calcularVersao, formatarVersao } from '../build/versao';
+import { versaoNova } from '../src/versao';
+
+const temporarios: string[] = [];
+const pai = resolve(homedir(), 'tmp');
+afterEach(() => {
+  for (const dir of temporarios.splice(0)) {
+    expect(dir.startsWith(join(pai, 'galapago-versao-test-'))).toBe(true);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/** Repositório de mentira: raiz com `web/` e `docs/`, como o projeto. */
+function repo() {
+  mkdirSync(pai, { recursive: true });
+  const raiz = mkdtempSync(join(pai, 'galapago-versao-test-'));
+  temporarios.push(raiz);
+  const web = join(raiz, 'web');
+  mkdirSync(web);
+  mkdirSync(join(raiz, 'docs'));
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-C', raiz, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
+      stdio: 'ignore',
+    });
+  git('init', '-q');
+  let n = 0;
+  const commit = (arquivo: string, conteudo = String(++n)) => {
+    mkdirSync(dirname(join(raiz, arquivo)), { recursive: true });
+    writeFileSync(join(raiz, arquivo), conteudo);
+    git('add', arquivo);
+    git('commit', '-q', '-m', arquivo);
+  };
+  return { web, commit };
+}
+
+describe('versão 0.S.P', () => {
+  it('formata sem zeros à esquerda e recusa P acima de 999', () => {
+    expect(formatarVersao(1, 0)).toBe('0.1.0');
+    expect(formatarVersao(1, 7)).toBe('0.1.7');
+    expect(formatarVersao(2, 999)).toBe('0.2.999');
+    expect(formatarVersao(1, null)).toBe('0.1.dev');
+    expect(() => formatarVersao(1, 1000)).toThrow(/subir a série/);
+  });
+
+  it('conta só commits de web/ desde a última mudança da série', () => {
+    const { web, commit } = repo();
+    commit('web/a.ts');
+    writeFileSync(join(web, 'versao.json'), '{"serie":1}');
+    expect(calcularVersao(web)).toMatchObject({ versao: '0.1.dev', patch: null });
+    commit('web/versao.json', '{"serie":1}');
+    expect(calcularVersao(web).versao).toBe('0.1.0');
+    commit('web/a.ts');
+    expect(calcularVersao(web).versao).toBe('0.1.1');
+    commit('docs/guia.md'); // só docs: o jogo é o mesmo
+    expect(calcularVersao(web).versao).toBe('0.1.1');
+    commit('web/sub/b.ts');
+    expect(calcularVersao(web).versao).toBe('0.1.2');
+    expect(calcularVersao(web, false)).toMatchObject({ versao: '0.1.dev', motivo: 'servidor de dev' });
+    commit('web/versao.json', '{"serie":2}');
+    expect(calcularVersao(web).versao).toBe('0.2.0');
+    commit('web/a.ts');
+    expect(calcularVersao(web)).toMatchObject({ versao: '0.2.1', serie: 2, patch: 1 });
+  });
+
+  it('série inválida não passa', () => {
+    const { web } = repo();
+    writeFileSync(join(web, 'versao.json'), '{"serie":0}');
+    expect(() => calcularVersao(web)).toThrow(/serie/);
+  });
+
+  it('avisa só de versão publicada mais nova', () => {
+    expect(versaoNova('0.1.8', '0.1.7')).toBe('0.1.8');
+    expect(versaoNova('0.2.0', '0.1.42')).toBe('0.2.0');
+    expect(versaoNova('0.1.10', '0.1.9')).toBe('0.1.10');
+    expect(versaoNova('0.1.7', '0.1.7')).toBeNull();
+    expect(versaoNova('0.1.6', '0.1.7')).toBeNull();
+    expect(versaoNova(undefined, '0.1.7')).toBeNull(); // site antes deste carimbo
+    expect(versaoNova('0.1.8', '0.1.dev')).toBeNull();
+  });
+});

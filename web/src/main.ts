@@ -69,6 +69,7 @@ import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './prep
 import { alturaVisivelPeloTeto, copasDeBuffer } from './sim/mapa/estatico_janela';
 import { resumoDaFlora } from './flora_detalhada';
 import { escolherSemente, urlSemMundo } from './abertura';
+import { VERSAO, iniciarVersao } from './versao';
 import {
   alvosDaJanela,
   campoAguaDaJanela,
@@ -168,6 +169,7 @@ const CARIMBO_PISADA = 0.3;
 const GROUND_Y = 0;
 const TERRENOS = terrenosJson as unknown as Terrenos;
 
+iniciarVersao();
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const bar = document.getElementById('bar') as HTMLElement;
 const pipeline = new Pipeline(canvas);
@@ -682,6 +684,7 @@ function atualizarPainelDebug(): void {
     triangles >= 1e6 ? `${(triangles / 1e6).toFixed(2)}M` : `${Math.round(triangles / 1000)}k`;
   const quadro = metrica.resumo();
   painelDebug.textContent = [
+    `versao ${VERSAO}  build ${BUILD}`,
     `fps ${lastFps.toFixed(1)}  tri ${tri}  calls ${calls}`,
     `quadro p95 ${quadro.p95.toFixed(1)}  p99 ${quadro.p99.toFixed(1)}  max ${quadro.maximo.toFixed(1)} ms`,
     linhaTrabalho(),
@@ -1068,7 +1071,7 @@ function snapshot(): string {
   const agora = performance.now();
   const relatorio = {
       app: 'galapago-port',
-      versao: 'web-0.1.0',
+      versao: VERSAO,
       build: BUILD,
       gerado_em: now,
       fps: Number(lastFps.toFixed(1)),

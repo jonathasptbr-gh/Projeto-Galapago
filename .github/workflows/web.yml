@@ -29,7 +29,10 @@ jobs:
       contents: read
       pages: read
     steps:
+      # Histórico inteiro: a versão 0.S.P conta commits de web/ (build/versao.ts).
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:
           version: 11
@@ -66,8 +69,11 @@ jobs:
           if-no-files-found: ignore
       - name: Carimbar a revisão no build
         run: |
-          printf '{"sha":"%s","run":%s,"ref":"%s"}\n' \
-            "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_REF_NAME" > web/dist/version.json
+          # O build já gravou {"versao":"0.S.P"}; o carimbo soma o SHA.
+          VERSAO=$(node -p "require('./web/dist/version.json').versao")
+          case "$VERSAO" in *.dev) echo "versão sem número no CI: $VERSAO"; exit 1;; esac
+          printf '{"versao":"%s","sha":"%s","run":%s,"ref":"%s"}\n' \
+            "$VERSAO" "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_REF_NAME" > web/dist/version.json
           cat web/dist/version.json
       - name: Preparar Pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

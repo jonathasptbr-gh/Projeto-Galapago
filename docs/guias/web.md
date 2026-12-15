@@ -402,6 +402,37 @@ comparar versões, não para jogar. O painel abre e fecha pelo botão **PAINEL
 DEBUG** das opções (guardado em `localStorage`, `galapago-debug` e
 `galapago-debug-gpu`); `?debug=1` no link continua abrindo.
 
+## Versão do jogo
+
+Versão alfa **`0.S.P`** (operador, 2026-12-15), sempre no canto superior
+esquerdo da HUD (`v0.1.7`, logo abaixo de GALÁPAGO), na caixa **VERSÃO** das
+opções, na tela de abertura, no registro (`versao` em COPIAR REGISTRO /
+GRAVAR DADOS, junto de `build`) e na primeira linha do painel de debug.
+Calculada no build por [`build/versao.ts`](../../web/build/versao.ts):
+
+- **S** (série, mudança grande) vem de [`web/versao.json`](../../web/versao.json).
+- **P** (correções e incrementos) = commits que tocam `web/` desde o último
+  commit que mudou `web/versao.json`
+  (`git rev-list --count <esse>..HEAD -- web/`). Commit só de docs, roadmap
+  ou ferramentas não muda o número: o jogo publicado é o mesmo. Sem zeros à
+  esquerda (`0.1.7`, `0.1.42`); P acima de 999 **falha o build**, pedindo
+  subir a série.
+- **Subir a série** é decisão do operador: trocar `"serie"` em
+  `web/versao.json` e publicar; esse commit vira `0.S.0`.
+- Servidor de dev, fora do git ou clone raso sem o commit da série:
+  `0.S.dev`. O CI faz checkout com o histórico inteiro (`fetch-depth: 0`) e
+  falha se o build sair `.dev`.
+- O build grava `dist/version.json` com `{"versao"}`; o carimbo do CI soma
+  `sha`, `run` e `ref`. `tools/estado.sh --ci` mostra a versão que o site serve.
+- **Atualização disponível:** o build publicado lê `version.json` (sem cache)
+  5 s depois de abrir, a cada 10 min e ao voltar ao app; se o site serve uma
+  versão mais nova, o canto mostra `v0.1.7 · nova 0.1.8` (laranja) e as
+  opções ganham **ATUALIZAR PARA 0.1.8**, que recarrega (a navegação vem da
+  rede, então abre a versão nova).
+
+Toda ENTREGA ao operador cita a versão publicada
+([protocolo](../PROTOCOLO-AGENTES.md#fechar)).
+
 ## PWA e publicação
 
 O [service worker](../../web/public/sw.js) guarda os arquivos **por conteúdo**

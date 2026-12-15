@@ -107,7 +107,7 @@ if (process.env.CI === '1') {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const v = await r.json();
     const igual = v.sha === head;
-    console.log(`site serve: ${curto(v.sha)} (run #${v.run}) — ${igual ? 'É o HEAD local' : 'NÃO é o HEAD local ' + curto(head)}`);
+    console.log(`site serve: ${v.versao ? "versão " + v.versao + " · " : ""}${curto(v.sha)} (run #${v.run}) — ${igual ? 'É o HEAD local' : 'NÃO é o HEAD local ' + curto(head)}`);
     if (!igual) console.log('  (o CDN do Pages pode levar alguns minutos para trocar; publicado só quando o site servir o SHA)');
   });
 }

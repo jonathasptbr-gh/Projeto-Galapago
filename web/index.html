@@ -16,7 +16,7 @@
     <div id="hud">
       <div id="topCard">
         <div class="brand">GALÁPAGO</div>
-        <div id="version">web · port</div>
+        <div id="version">v—</div>
         <div id="relogio">--:-- · —</div>
         <div id="data">—</div>
         <div id="lua">—</div>
@@ -59,6 +59,11 @@
           <button id="sombraGrade">SOMBRA NA GRADE: OFF</button>
           <button id="sombraGuardada">SOMBRA GUARDADA: OFF</button>
         </fieldset>
+        <fieldset id="versaoBox">
+          <legend>VERSÃO</legend>
+          <div id="versaoInfo">VERSÃO —</div>
+          <button id="versaoAtualizar" hidden>ATUALIZAR</button>
+        </fieldset>
         <button id="record">GRAVAR DADOS</button>
         <button id="copy">COPIAR REGISTRO</button>
       </div>
@@ -80,6 +85,7 @@
         <div id="sementeAviso" role="alert"></div>
         <button type="submit" id="sementeEntrar">ENTRAR</button>
         <div class="aberturaDica">cada semente é um mundo; as edições ficam guardadas por semente</div>
+        <div id="aberturaVersao" class="aberturaDica"></div>
       </form>
     </div>
 
