@@ -176,6 +176,72 @@ export function preverAproximacao(
   return { origem: [origemX + dx, origemZ + dz], dx, dz };
 }
 
+/** Uma troca prevista pela trajetória (`preverSequencia`). */
+export interface TrocaPrevista {
+  /** Canto da janela depois desta troca. */
+  origem: [number, number];
+  /** Deslocamento desta troca em células (um chunk por eixo, como `deslizarJanela`). */
+  dx: number;
+  dz: number;
+  /** Tempo até esta troca desde o início, na unidade da velocidade dada (ex.: quadros). */
+  tempo: number;
+}
+
+/** Folga para o ponto do disparo cair DEPOIS dele (o disparo é estrito em `deslizarJanela`). */
+const FOLGA_DISPARO = 1e-6;
+
+/**
+ * L4 (2026-12-15): AS PRÓXIMAS TROCAS PELA TRAJETÓRIA. A partir do canto
+ * `(origemX, origemZ)` e da posição LOCAL do corpo (células), andando em linha
+ * reta com a velocidade `vel` (células por unidade de tempo), devolve até `n`
+ * trocas na ordem em que acontecem: em cada uma, o eixo cujo disparo de borda
+ * (`margem`) chega primeiro — os dois, se chegam juntos — e a janela que
+ * `deslizarJanela` escolhe ali; a posição segue rebaseada para a janela nova.
+ * Parado (ou sem eixo a cruzar, ou no limite de sanidade), a lista para.
+ * É o que o streaming usa para prever a janela DEPOIS da próxima (W2).
+ */
+export function preverSequencia(
+  origemX: number,
+  origemZ: number,
+  localX: number,
+  localZ: number,
+  vel: { x: number; z: number },
+  margem = 16,
+  n = 1
+): TrocaPrevista[] {
+  const tempoAte = (v: number, p: number, lado: number): number => {
+    if (v > 1e-9) return Math.max(0, lado - margem - p) / v;
+    if (v < -1e-9) return Math.max(0, p - margem) / -v;
+    return Infinity;
+  };
+  const out: TrocaPrevista[] = [];
+  let ox = origemX;
+  let oz = origemZ;
+  let px = localX;
+  let pz = localZ;
+  let tempo = 0;
+  for (let i = 0; i < n; i++) {
+    const tx = tempoAte(vel.x, px, LARGURA_JANELA);
+    const tz = tempoAte(vel.z, pz, ALTURA_JANELA);
+    const dt = Math.min(tx, tz);
+    if (!Number.isFinite(dt)) break;
+    let nx = px + vel.x * dt;
+    let nz = pz + vel.z * dt;
+    // O eixo que dispara passa um fio do disparo (o outro anda o que andou).
+    if (tx === dt) nx += Math.sign(vel.x) * FOLGA_DISPARO;
+    if (tz === dt) nz += Math.sign(vel.z) * FOLGA_DISPARO;
+    const d = deslizarJanela(ox, oz, nx, nz, margem);
+    if (!d.mudou) break;
+    tempo += dt;
+    ox = d.origemX;
+    oz = d.origemZ;
+    px = nx - d.dx;
+    pz = nz - d.dz;
+    out.push({ origem: [ox, oz], dx: d.dx, dz: d.dz, tempo });
+  }
+  return out;
+}
+
 /**
  * DIREÇÃO PARA CORPO PARADO (2026-11-30). A pré-construção só sabia apostar na
  * borda quando o corpo andava: `preverAproximacao` depende da direção do último
