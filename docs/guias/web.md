@@ -385,10 +385,15 @@ caminho antigo no mesmo build.
   os dados da janela pendente. Troca fatiada (`OTIM.trocaFatiada`): as copas
   das partículas, a URL e o `GALAPAGO_JANELA` nos quadros seguintes, um por
   quadro (o fogo troca no próprio `trocarJanela`, abaixo). A
-  grama de um chunk sai da região do pedido dele (1 a 3 chunks): o desenho
-  dos cartões pode diferir do de antes (região de 5), não a densidade.
+  grama de um chunk sai da região do pedido dele (1 a 3 chunks): posição,
+  altura, giro e estilo são por célula do mundo e saem iguais; só o
+  espelhamento de cada cartão (`grama_lote.ts`, paridade do índice na região)
+  pode mudar quando o chunk é refeito, sempre fora da tela.
   Testes: `fila_por_chunk`, `cena_por_chunk` (o de antes segue em
-  `coordenador_janela`).
+  `coordenador_janela`). **Voltar ao caminho de antes** pede desligar
+  `filaPorChunk`, `herancaRapida` e `superficieNoWorker`, e ainda ficam sem
+  chave a validade dos dados de água/flora por chunk (`selosAlcancamChunk`) e
+  o Worker com 3 pares, copiando o mapa (revisão da gerência, 2026-12-15).
 - **Herança e Superfície leves** (lote 4): a herança da troca
   (`herdarSobreposicao`) vai pelo caminho barato com o mesmo resultado, bit
   a bit (`OTIM.herancaRapida`): a textura da superfície copiada por linha
