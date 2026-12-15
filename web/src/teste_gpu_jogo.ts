@@ -69,13 +69,31 @@ function trocarOtim(valores: Partial<Record<(typeof CHAVES_OTIM)[number], boolea
   };
 }
 
-/** Tamanho do mapa de sombra (o mesmo caminho do `aplicarQualidade`: o mapa é refeito no próximo passe). */
+/**
+ * Os mapas de sombra guardados pelo teste, por lado (lote 6): a etapa do mapa
+ * 2048 troca de tamanho a cada bloco do modo intercalado, e refazer o 4096²
+ * (64 MB de profundidade) a cada troca media a alocação, não o mapa (no
+ * aparelho saía −30 ms). Os dois ficam vivos até o fim do teste.
+ */
+const mapasGuardados = new Map<number, THREE.WebGLRenderTarget>();
+
+/** Tamanho do mapa de sombra: o mapa de agora fica guardado e o do lado pedido volta (ou é refeito no próximo passe). */
 function tamanhoSombra(sol: THREE.DirectionalLight | null, lado: number): void {
   const s = sol?.shadow;
   if (!s || s.mapSize.x === lado) return;
+  if (s.map) mapasGuardados.set(s.map.width, s.map as THREE.WebGLRenderTarget);
   s.mapSize.set(lado, lado);
-  s.map?.dispose();
-  s.map = null;
+  s.map = mapasGuardados.get(lado) ?? null;
+  mapasGuardados.delete(lado);
+}
+
+/** Fim do teste: solta os mapas guardados que não estão no sol. */
+function soltarMapasGuardados(): void {
+  for (const m of mapasGuardados.values()) {
+    m.depthTexture?.dispose();
+    m.dispose();
+  }
+  mapasGuardados.clear();
 }
 
 /**
@@ -378,6 +396,7 @@ export class TesteGpuJogo {
       for (const k of CHAVES_OTIM) if (OTIM[k] !== b.otim[k]) OTIM[k] = b.otim[k];
       if (ctx.pipeline.dpr !== b.dpr) ctx.pipeline.setDpr(b.dpr);
       if (b.mapa !== null) tamanhoSombra(ctx.sol(), b.mapa);
+      soltarMapasGuardados();
       ctx.pipeline.renderer.shadowMap.autoUpdate = b.autoUpdate;
       ctx.pipeline.uniforms.uBrumaForca.value = b.bruma;
       this.base = null;
