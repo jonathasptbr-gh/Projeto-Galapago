@@ -1,0 +1,4 @@
+tag | quadros | vazioFoco/baixo3 | folgaMin | trocas pre/sinc | adiam(pend) | sombra q/maxArv | maior | >16 (causa) | >33 (causa) | troca js[herança] | dados1ª(Mundo) | passoMax | prefetchMax | antecedência
+hora7-t1-v5.84-a0-h25 | 688 | 0/0 | 8.32 | 5/0 | 0(0) | 0/0 | 26.9 (passo) | 4 passo:1,troca:1,base:1,dados:1 | 0 - | 14.3[6.8] 15.3[8.1] 18.7[6.8] 17.6[3.4] 9.2[3.8] | 7.3 10.4 10 20.6 11.7 | 25 | 25.4 |  149 140 142 147
+hora7-t1-v8.76-a0-h25 | 475 | 0/0 | 8.33 | 5/0 | 0(0) | 0/0 | 26.1 (troca) | 4 troca:3,dados:1 | 0 - | 26.1[7.2] 18.9[7.2] 17.6[7.2] 12.1[6.3] 10.5[3.8] | 9.4 9 12.5 8.1 15.3 | 6.3 | 15.3 |  93 84 89 92
+hora7-t4-v5.84-a0-h25 | 691 | 0/0 | 8.33 | 5/0 | 0(0) | 0/0 | 69 (dados) | 18 troca:5,base:4,dados:8,passo:1 | 6 troca:4,dados:2 | 41.4[19.0] 52.6[21.5] 32.9[16.4] 43.8[9.0] 44.9[13.5] | 53.7 33.6 4.5 15.6 8.3 14.5 8.1 | 11.2 | 53.7 |  106 33 20 33
