@@ -117,6 +117,7 @@ import {
   resumoHistograma,
   type AmostraSerie,
   type ContadoresQuadro,
+  type ResumoLoaf,
 } from './registro_desempenho';
 import { ContadorGl } from './contador_gl';
 import { CronometroGpu } from './cronometro_gpu';
@@ -424,6 +425,51 @@ if (OTIM.registroDetalhado) {
   } catch {
     longtaskSuportada = false;
   }
+  // Lote 8: o quadro longo (> 50 ms) com as partes dele — scripts, estilo e
+  // pintura —, para separar trabalho do jogo de espera do navegador/GPU.
+  try {
+    if (typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')) {
+      new PerformanceObserver((lista) => {
+        for (const e of lista.getEntries()) desempenho.loaf(resumirLoaf(e));
+      }).observe({ type: 'long-animation-frame', buffered: true });
+    }
+  } catch {
+    // Sem a API (fora do Chrome): o registro só não tem a lista.
+  }
+}
+
+type EntradaLoaf = PerformanceEntry & {
+  blockingDuration?: number;
+  renderStart?: number;
+  styleAndLayoutStart?: number;
+  scripts?: Array<{ invoker?: string; invokerType?: string; duration: number; sourceFunctionName?: string }>;
+};
+/** Um `long-animation-frame` no formato do registro (aloca: só em quadro > 50 ms). */
+function resumirLoaf(bruta: PerformanceEntry): ResumoLoaf {
+  const e = bruta as EntradaLoaf;
+  let maior: NonNullable<EntradaLoaf['scripts']>[number] | null = null;
+  let soma = 0;
+  for (const s of e.scripts ?? []) {
+    soma += s.duration;
+    if (!maior || s.duration > maior.duration) maior = s;
+  }
+  const rel = (t: number | undefined): number => (t && t > 0 ? arred(t - e.startTime) : -1);
+  return {
+    t: e.startTime,
+    ms: e.duration,
+    bloqueio_ms: arred(e.blockingDuration ?? 0),
+    render_em: rel(e.renderStart),
+    estilo_em: rel(e.styleAndLayoutStart),
+    script: maior
+      ? {
+          invocador: String(maior.invoker ?? '').slice(-60),
+          tipo: String(maior.invokerType ?? ''),
+          ms: arred(maior.duration),
+          funcao: String(maior.sourceFunctionName ?? '').slice(0, 40),
+        }
+      : null,
+    scripts_ms: arred(soma),
+  };
 }
 
 /**
@@ -1148,6 +1194,10 @@ function snapshot(): string {
               sessao: resumoHistograma(desempenho.histograma.sessao),
               ultimos_60s: resumoHistograma(desempenho.histograma.ultimos60s(agora)),
             },
+            // Lote 8: os piores da sessão (os lentos acima são só os 40 últimos)
+            // e os quadros atrás da tela de carregamento.
+            piores: desempenho.piores(longtaskSuportada),
+            abertura: desempenho.resumoAbertura(),
             fases: desempenho.resumoFases(agora),
             gpu_passes: desempenho.resumoGpu(agora),
             gpu_envios_total: contadorGl
@@ -1692,6 +1742,8 @@ function criarCoordenador(
     perfilFlora: () => perfilFloraAtual(),
     // Registro detalhado: as etapas da troca e do preparo no quadro corrente.
     medir: (etapa, ms) => desempenho.etapa(E[etapa], ms),
+    // Lote 8: o job da montagem que mais pesou no quadro (piores da sessão).
+    medirPico: (etapa, p) => desempenho.picoPreparo(E[etapa], p.job, p.ms, p.cx, p.cz, p.dados, p.jobs),
     efeitos: {
       rebasear: (dx, dz) => rebasearJanela(dx, dz),
       trocarJanela: (j) => {
@@ -2212,6 +2264,29 @@ function syncViews(dt: number): void {
   if (!(OTIM.umSolSo && tempo && clima && ceu)) world.updateSun(rig.focus);
 }
 
+/** Lote 8: quadros do laço desde o boot (a abertura olha os primeiros). */
+let quadroDoLaco = 0;
+/** A tela de carregamento ainda cobre o jogo (`OTIM.telaAteSegundoQuadro`: até o 2º quadro). */
+let telaCobrindo = false;
+
+/** Tira a tela de carregamento (desvanece em 0,5 s) e anota quando, para o registro. */
+function tirarTela(): void {
+  const el = document.getElementById('loading');
+  telaCobrindo = false;
+  desempenho.emAbertura = false;
+  if (!el || (el.classList.contains('off') && !el.classList.contains('segura'))) return;
+  const m = desempenho.marcosAbertura;
+  // O desvanecer só começa quando o navegador entrega o quadro com a classe:
+  // se a thread estiver presa, começa depois (o que o registro quer ver).
+  el.addEventListener('transitionstart', () => {
+    if (m.desvanecerComecou < 0) m.desvanecerComecou = performance.now();
+  }, { once: true });
+  el.classList.remove('segura');
+  el.classList.add('off');
+  m.telaSaiu = performance.now();
+  m.quadroDaTela = quadroDoLaco;
+}
+
 function loop(now: number): void {
   requestAnimationFrame(loop);
   // TESTE DE GPU: o quadro é do teste (jogo parado); o relógio do laço não acumula.
@@ -2221,6 +2296,10 @@ function loop(now: number): void {
   }
   const inicioTrabalho = performance.now();
   const intervalo = now - last;
+  quadroDoLaco++;
+  // Lote 8: quanto o carimbo do 1º quadro é anterior ao callback (o quadro foi
+  // agendado durante a última tarefa do boot e só rodou depois dela).
+  if (quadroDoLaco === 1) desempenho.marcosAbertura.atrasoRafQ1 = Math.max(0, inicioTrabalho - now);
   // Registro detalhado: abre as fases do quadro (a chave é lida a cada quadro).
   const detalhado = OTIM.registroDetalhado;
   desempenho.ativo = detalhado;
@@ -2230,6 +2309,9 @@ function loop(now: number): void {
   }
   acompanharCronometroDoRegistro(detalhado);
   const intervaloValido = detalhado && desempenho.iniciarQuadro(inicioTrabalho, intervalo);
+  // Lote 8: o 2º quadro começa depois de tudo o que o 1º deixou (a espera da
+  // GPU, o envio): agora a tela sai e o jogo aparece já andando.
+  if (telaCobrindo && quadroDoLaco >= 2) tirarTela();
   // A métrica recebe o intervalo BRUTO, antes do grampo do `dt` abaixo.
   const janelaFpsFechou = metrica.registrar(intervalo);
   const fasePreparo = coordenador?.prefetch?.fase;
@@ -2520,6 +2602,14 @@ function loop(now: number): void {
     */
   }
   if (detalhado) fecharQuadroDetalhado(preparando);
+  if (telaCobrindo && quadroDoLaco === 1) {
+    // Lote 8: atrás da tela, espera a GPU acabar o 1º quadro (1 pixel) e
+    // anota quanto levou. Fora do trabalho do quadro.
+    const t = performance.now();
+    const gl = pipeline.renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL_SYNC);
+    desempenho.marcosAbertura.esperaGpuMs = performance.now() - t;
+  }
 }
 
 /** Fecha as fases do quadro com os contadores de GPU/memória e grava a série a cada 10 s. */
@@ -2907,7 +2997,15 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   const glAquecer = pipeline.renderer.getContext();
   glAquecer.readPixels(0, 0, 1, 1, glAquecer.RGBA, glAquecer.UNSIGNED_BYTE, PIXEL_SYNC);
   const msAquecer = performance.now() - tAquecer;
-  document.getElementById('loading')?.classList.add('off');
+  // Lote 8: com a chave, a tela sai no 2º quadro do laço (`tirarTela`).
+  if (OTIM.telaAteSegundoQuadro) {
+    telaCobrindo = true;
+    desempenho.emAbertura = true;
+    // `off` já (quem espera o boot olha a classe); `segura` a mantém opaca.
+    document.getElementById('loading')?.classList.add('off', 'segura');
+    // Rede de segurança: o laço parado (aba oculta, erro) não prende a tela.
+    setTimeout(tirarTela, 4000);
+  } else tirarTela();
   console.log('GALAPAGO_BOOT', { primeiroDesenhoMs: Number(msAquecer.toFixed(1)), bootMs: Math.round(performance.now()) });
   console.log('GALAPAGO_PORT_READY', {
     modo: 'chunks',

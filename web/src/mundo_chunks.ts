@@ -68,6 +68,7 @@ import {
   type ResumoFlora,
   type SistemaFlora,
 } from './flora_detalhada';
+import type { FloraTipada, TipoFlora } from './sim/flora_plano';
 import { Agua } from './sim/agua';
 import {
   aguaEstaticaDaJanela,
@@ -206,6 +207,21 @@ const JOBS_POR_CHUNK = 10;
  */
 const ESTIMATIVA_JOB: number[] = [];
 const PESO_ESTIMATIVA = 0.3;
+
+/** Nomes dos jobs da montagem de um chunk, na ordem (o registro detalhado usa os mesmos). */
+export const NOMES_JOBS_CHUNK = ['regiao', 'relevo', 'margem', 'malha', 'casca', 'lamina', 'flora', 'plantio', 'grama', 'pois'] as const;
+
+/** Lote 8: o job mais lento de uma chamada de montagem (índice em `NOMES_JOBS_CHUNK`; −1 = nenhum). */
+export interface PicoPasso {
+  job: number;
+  ms: number;
+  cx: number;
+  cz: number;
+  /** O chunk tinha os dados do Worker. */
+  dados: boolean;
+  /** Jobs rodados na chamada. */
+  jobs: number;
+}
 
 /**
  * Medidor opcional de cada job da montagem de chunk (índice 0–7, ms, chunk,
@@ -999,6 +1015,11 @@ export interface CenaJanela extends World {
   passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>, obrigatorio?: boolean): number;
   /** Último recurso: monta o chunk inteiro agora (calcula o que faltar no quadro). */
   montarChunkJa(cx: number, cz: number, fonte: FonteChunk): void;
+  /**
+   * Lote 8: o job mais lento do último `passoChunks`/`montarChunkJa` (o
+   * mesmo objeto, reescrito a cada chamada: nada alocado).
+   */
+  readonly picoPasso?: PicoPasso;
   /** Chunks do mapa que o Worker gerou: entram na memória da cena (com teto). */
   guardarMapa(chunks: readonly ChunkMapa[]): void;
   /** Chunks que `despejar` não solta (janelas em preparo, dados pedidos). */
@@ -1125,6 +1146,44 @@ export interface OpcoesCenaJanela {
  */
 export async function carregarFloraDaCena(): Promise<FloraAsset | null> {
   return (perfilFloraJogo === 'f1' ? await carregarFloraF1() : null) ?? await carregarFloraDetalhada();
+}
+
+/**
+ * Lote 8 (`OTIM.aquecerFlora`): a geometria compartilhada de cada malha da
+ * flora (o tronco do asset, a versão do estilo e a copa T3, ~15 mil vértices
+ * com a cor em texto) nasce na PRIMEIRA vez que a malha aparece num chunk —
+ * dentro do job `flora` da montagem. No Node isso leva 2–7 ms por malha
+ * (bench `geometria_fria`); no aparelho, ~3×, e o chunk que entra numa mata
+ * nova traz duas ou três espécies de uma vez: o `prep_passo` de 53–65 ms.
+ * Aqui, no boot, um plano sintético com um grupo vazio por malha passa pelo
+ * mesmo `montarPreparada` e é solto em seguida: as geometrias ficam no cache
+ * do sistema (iguais às que o job faria) e nenhuma instância sobra. A copa
+ * T3 que ainda não chegou é vestida pelo sistema quando chega (também no boot).
+ */
+export function aquecerGeometriasFlora(sistema: SistemaFlora, asset: FloraAsset): number {
+  const nomes = Object.keys(asset.meshes).sort();
+  const vazio = new Float32Array(0);
+  const grupos = nomes.map((malha) => ({
+    malha,
+    tipo: (malha.startsWith('Folhas_') ? 'copa' : /^Troncos_(?!caidos)/.test(malha) ? 'tronco' : 'rocha') as TipoFlora,
+    sombra: true,
+    inicio: 0,
+    quantidade: 0,
+  }));
+  const cena = sistema.montarPreparada({
+    grupos,
+    matrizes: vazio,
+    cores: vazio,
+    curvas: vazio,
+    frutos: vazio,
+    arvores: 0,
+    subBosque: 0,
+    contagens: {} as FloraTipada['contagens'],
+    malhas: nomes,
+    triangulos: 0,
+  });
+  cena.descartar();
+  return nomes.length;
 }
 
 /** Cede a thread ao navegador (a tela de carregamento continua viva). */
@@ -1740,6 +1799,23 @@ export async function construirCenaJanela(
    * L4: um chunk da janela ATUAL que terminou depois da troca entra na cena
    * agora, inteiro (nada de chunk pela metade na tela).
    */
+  /** Lote 8: o job mais lento da última chamada de montagem (reescrito, nunca recriado). */
+  const picoPasso: PicoPasso = { job: -1, ms: 0, cx: 0, cz: 0, dados: false, jobs: 0 };
+  const zerarPico = (): void => {
+    picoPasso.job = -1;
+    picoPasso.ms = 0;
+    picoPasso.jobs = 0;
+  };
+  const notarPico = (job: number, ms: number, c: ChunkCena): void => {
+    picoPasso.jobs++;
+    if (ms <= picoPasso.ms) return;
+    picoPasso.job = job;
+    picoPasso.ms = ms;
+    picoPasso.cx = c.cx;
+    picoPasso.cz = c.cz;
+    picoPasso.dados = c.temDados;
+  };
+
   const aoTerminarChunk = (c: ChunkCena): void => {
     if (!c.pronto || c.grupo.parent === chunksGrupo) return;
     if (conteudoAtual?.chunks.includes(c)) chunksGrupo.add(c.grupo);
@@ -2221,6 +2297,12 @@ export async function construirCenaJanela(
   // M-L3 (2026-12-14): com os dados do Worker (grama, relevo, margem, lâmina
   // e flora dos 25 chunks), a thread principal só monta as malhas, em fatias
   // que devolvem a vez ao navegador; sem eles, o caminho síncrono de sempre.
+  // Lote 8: as geometrias da flora antes de esperar o Worker (o tempo dele cobre).
+  if (OTIM.aquecerFlora && sistemaFlora && assetFlora) {
+    const t = performance.now();
+    const malhas = aquecerGeometriasFlora(sistemaFlora, assetFlora);
+    console.log('GALAPAGO_BOOT', { aquecerFlora: malhas, ms: Number((performance.now() - t).toFixed(1)) });
+  }
   const dadosBoot = opcoes.preparo ? await opcoes.preparo(resumoFloraCena) : null;
   if (dadosBoot) {
     const t0 = performance.now();
@@ -2406,23 +2488,24 @@ export async function construirCenaJanela(
       const t0 = performance.now();
       let jobs = 0;
       const previsto = OTIM.orcamentoPrevisto;
+      zerarPico();
       for (const [cx, cz] of ordem) {
         const c = cache.get(chaveDe(cx, cz));
         // Sem dados do Worker o chunk espera (calcular a grama aqui custa 200–400 ms no celular).
         if (!c || c.pronto || !(c.temDados || c.iniciado)) continue;
         while (!c.pronto) {
           const gasto = performance.now() - t0;
+          const k = c.proximoJob;
           if (previsto) {
-            const k = c.proximoJob;
             if ((jobs > 0 || !obrigatorio) && gasto + (ESTIMATIVA_JOB[k] ?? 0) > orcamentoMs) return jobs;
-            const tj = performance.now();
-            c.passoJob();
-            const ms = performance.now() - tj;
+          } else if (jobs > 0 && gasto >= orcamentoMs) return jobs;
+          const tj = performance.now();
+          c.passoJob();
+          const ms = performance.now() - tj;
+          if (previsto) {
             ESTIMATIVA_JOB[k] = ESTIMATIVA_JOB[k] === undefined ? ms : ESTIMATIVA_JOB[k] + (ms - ESTIMATIVA_JOB[k]) * PESO_ESTIMATIVA;
-          } else {
-            if (jobs > 0 && gasto >= orcamentoMs) return jobs;
-            c.passoJob();
           }
+          notarPico(k, ms, c);
           jobs++;
         }
         aoTerminarChunk(c);
@@ -2436,11 +2519,17 @@ export async function construirCenaJanela(
         c = criarChunk(cx, cz, fonte.mapa, fonte.vegetacao, null, memoCena);
         cache.set(chave, c);
       }
-      while (!c.passoJob()) {
-        // todos os jobs agora
+      zerarPico();
+      for (;;) {
+        const k = c.proximoJob;
+        const tj = performance.now();
+        const pronto = c.passoJob();
+        notarPico(k, performance.now() - tj, c);
+        if (pronto) break;
       }
       aoTerminarChunk(c);
     },
+    picoPasso,
     guardarMapa(chunks: readonly ChunkMapa[]): void {
       for (const ch of chunks) {
         const chave = chaveDe(ch.cx, ch.cz);

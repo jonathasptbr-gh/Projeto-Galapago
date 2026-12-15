@@ -17,7 +17,12 @@
  *   (o trabalho que precede o intervalo longo), em vagas pré-alocadas;
  * - janelas de troca: soma por fase nos quadros de preparo e pós-troca e o
  *   quadro mais lento de cada uma;
- * - série a cada 10 s (30 min, anel fixo).
+ * - série a cada 10 s (30 min, anel fixo);
+ * - lote 8: os 10 piores da sessão por intervalo, por trabalho e pela fase
+ *   `preparo` (os lentos só guardam os 40 últimos), cada quadro com o job da
+ *   montagem de chunk que mais pesou (nome, chunk, ms) e a coleta vista logo
+ *   depois; os long animation frames (scripts × navegador) e a abertura — os
+ *   quadros atrás da tela de carregamento, que não entram nos máximos.
  *
  * Custo: nada de alocação por quadro (tudo em `Float64Array` pré-alocados) e
  * um relógio por marca. Pura: sem DOM, sem `three`; o relógio vem de fora.
@@ -140,10 +145,34 @@ export const X = (() => {
      * de `FinalizationRegistry` do `main`; as pequenas, do jovem, não contam).
      */
     gc: b + 9,
+    /**
+     * Lote 8: o job mais lento da montagem de chunk neste quadro (`prep_passo`
+     * ou `prep_ultimo`): índice + 1 em `NOMES_JOBS` (0 = nenhum), ms, chunk,
+     * se tinha os dados do Worker (1/0), a etapa (índice em `E`) e quantos
+     * jobs o quadro rodou.
+     */
+    picoJob: b + 10,
+    picoMs: b + 11,
+    picoCx: b + 12,
+    picoCz: b + 13,
+    picoDados: b + 14,
+    picoEtapa: b + 15,
+    jobs: b + 16,
   } as const;
 })();
 /** Colunas por quadro no anel. */
-export const COLUNAS = N_FASES + N_ETAPAS + 10;
+export const COLUNAS = N_FASES + N_ETAPAS + 17;
+/**
+ * Nomes dos jobs da montagem de um chunk, na ordem de `mundo_chunks`
+ * (`NOMES_JOBS_CHUNK`; o registro é puro e não importa a cena).
+ */
+export const NOMES_JOBS = ['regiao', 'relevo', 'margem', 'malha', 'casca', 'lamina', 'flora', 'plantio', 'grama', 'pois'] as const;
+/** Piores quadros guardados por critério (intervalo, trabalho, preparo). */
+export const MAX_PIORES = 10;
+/** Quadros da abertura guardados (atrás da tela de carregamento). */
+export const MAX_ABERTURA = 4;
+/** Long animation frames guardados (os piores da sessão). */
+export const MAX_LOAF = 10;
 
 /** Janela das estatísticas por fase (ms de tempo real). */
 export const JANELA_FASES_MS = 10_000;
@@ -343,6 +372,120 @@ export interface VagaLenta {
   gc: number;
 }
 
+/** Copia uma vaga de quadro lento noutra (sem alocar). */
+export function copiarVaga(de: VagaLenta, para: VagaLenta): void {
+  para.t = de.t;
+  para.ms = de.ms;
+  para.pref = de.pref;
+  para.pendente = de.pendente;
+  para.desenhando = de.desenhando;
+  para.q.set(de.q);
+  para.heapAntes = de.heapAntes;
+  para.heapDepois = de.heapDepois;
+  para.heapAntesIdade = de.heapAntesIdade;
+  para.longtask = de.longtask;
+  para.desdeTroca = de.desdeTroca;
+  para.msgWorker = de.msgWorker;
+  para.gc = de.gc;
+}
+
+function novoGuardado(): QuadroGuardado {
+  return { t: 0, valor: 0, q: new Float64Array(COLUNAS), desdeTroca: -1, gcDepois: 0 };
+}
+
+function novoLoaf(): ResumoLoaf {
+  return { t: 0, ms: 0, bloqueio_ms: 0, render_em: -1, estilo_em: -1, script: null, scripts_ms: 0 };
+}
+
+export function novaVaga(): VagaLenta {
+  return {
+    t: 0, ms: 0, pref: null, pendente: null, desenhando: false,
+    q: new Float64Array(COLUNAS), heapAntes: Number.NaN, heapDepois: Number.NaN, heapAntesIdade: 0,
+    longtask: 0, desdeTroca: -1, msgWorker: 0, gc: 0,
+  };
+}
+
+/** Um quadro guardado pelo próprio trabalho (a linha dele, não a do anterior). */
+export interface QuadroGuardado {
+  t: number;
+  /** O valor pelo qual entrou (trabalho ou fase preparo, ms). */
+  valor: number;
+  readonly q: Float64Array;
+  desdeTroca: number;
+  /** Coletas grandes vistas no início do quadro SEGUINTE (o canário roda depois da coleta). */
+  gcDepois: number;
+}
+
+/**
+ * Os `cap` maiores da sessão por um valor, em vagas fixas: a menor sai quando
+ * entra uma maior. O teste de entrada é uma comparação com o menor guardado
+ * (o caminho comum não faz mais nada).
+ */
+export class Piores<T extends { t: number }> {
+  readonly vagas: T[] = [];
+  readonly valores: Float64Array;
+  n = 0;
+  /** Menor valor guardado (cheio) ou −∞ (com vaga livre). */
+  private minimo = Number.NEGATIVE_INFINITY;
+  private iMin = 0;
+  constructor(readonly cap: number, criar: () => T) {
+    this.valores = new Float64Array(cap);
+    for (let i = 0; i < cap; i++) this.vagas.push(criar());
+  }
+
+  /** A vaga para `valor` (já marcada com ele) ou `null` se não entra. */
+  oferecer(valor: number): T | null {
+    if (!(valor > this.minimo)) return null;
+    let i: number;
+    if (this.n < this.cap) i = this.n++;
+    else i = this.iMin;
+    this.valores[i] = valor;
+    if (this.n === this.cap) {
+      let m = Number.POSITIVE_INFINITY, im = 0;
+      for (let k = 0; k < this.cap; k++) if (this.valores[k] < m) { m = this.valores[k]; im = k; }
+      this.minimo = m;
+      this.iMin = im;
+    }
+    return this.vagas[i];
+  }
+
+  /** As vagas ocupadas do maior para o menor valor (aloca: só no relatório). */
+  ordenadas(): T[] {
+    const idx: number[] = [];
+    for (let i = 0; i < this.n; i++) idx.push(i);
+    idx.sort((a, b) => this.valores[b] - this.valores[a]);
+    return idx.map((i) => this.vagas[i]);
+  }
+}
+
+/** Resumo de um long animation frame (o `PerformanceLongAnimationFrameTiming` do Chrome). */
+export interface ResumoLoaf {
+  t: number;
+  ms: number;
+  bloqueio_ms: number;
+  /** ms do início até o início da renderização e do estilo/layout (−1: não houve). */
+  render_em: number;
+  estilo_em: number;
+  /** O script mais longo do quadro: quem o chamou, o tipo e ms (null: nenhum). */
+  script: { invocador: string; tipo: string; ms: number; funcao: string } | null;
+  /** Soma dos scripts (ms): o resto do quadro foi do navegador (estilo, pintura, envio). */
+  scripts_ms: number;
+}
+
+/** O pico de job de um quadro, para o relatório (`null` sem job). */
+export function picoDoQuadro(q: ArrayLike<number>): Record<string, unknown> | null {
+  const j = q[X.picoJob];
+  if (!j) return null;
+  return {
+    job: NOMES_JOBS[j - 1] ?? String(j - 1),
+    ms: arred(q[X.picoMs]),
+    chunk: [q[X.picoCx], q[X.picoCz]],
+    dados_worker: q[X.picoDados] === 1,
+    etapa: ETAPAS[q[X.picoEtapa] - N_FASES] ?? null,
+    jobs_no_quadro: q[X.jobs],
+  };
+}
+
 /** Anel de valores por coluna (a série de 10 s): sem alocar ao gravar. */
 export class AnelSerie {
   private readonly dados: Float64Array;
@@ -490,13 +633,57 @@ export class RegistroDesempenho {
 
   constructor(agora: () => number) {
     this.agora = agora;
-    for (let i = 0; i < MAX_LENTOS; i++) {
-      this.vagas.push({
-        t: 0, ms: 0, pref: null, pendente: null, desenhando: false,
-        q: new Float64Array(COLUNAS), heapAntes: Number.NaN, heapDepois: Number.NaN, heapAntesIdade: 0,
-        longtask: 0, desdeTroca: -1, msgWorker: 0, gc: 0,
-      });
-    }
+    for (let i = 0; i < MAX_LENTOS; i++) this.vagas.push(novaVaga());
+  }
+
+  // --- Lote 8: os piores da sessão, a abertura e os long animation frames ---
+
+  /** Os maiores intervalos da sessão (as fases do quadro ANTERIOR, como os lentos). */
+  readonly pioresIntervalo = new Piores<VagaLenta>(MAX_PIORES, novaVaga);
+  /** Os quadros de maior trabalho da sessão e os de maior fase `preparo` (a linha do próprio quadro). */
+  readonly pioresTrabalho = new Piores<QuadroGuardado>(MAX_PIORES, novoGuardado);
+  readonly pioresPreparo = new Piores<QuadroGuardado>(MAX_PIORES, novoGuardado);
+  /** Vagas que entraram no quadro que acabou de fechar (o canário de coleta chega depois). */
+  private gcTrabalho: QuadroGuardado | null = null;
+  private gcPreparo: QuadroGuardado | null = null;
+  /**
+   * Abertura: o jogo ainda atrás da tela de carregamento. Os intervalos não
+   * entram no histograma nem nos lentos e os quadros não entram nos máximos
+   * nem nos piores; os primeiros `MAX_ABERTURA` ficam em `abertura`.
+   */
+  emAbertura = false;
+  private readonly abertura: Array<QuadroGuardado & { intervaloDepois: number }> = [];
+  /** Instantes da abertura (ms; −1: não houve), preenchidos pelo `main`. */
+  readonly marcosAbertura = { telaSaiu: -1, desvanecerComecou: -1, esperaGpuMs: -1, quadroDaTela: -1, atrasoRafQ1: -1 };
+  /** As primeiras long tasks da sessão (não saem do anel): a abertura as lê. */
+  private readonly longasIniciais = new Float64Array(32);
+  private nLongasIniciais = 0;
+  /** Os piores long animation frames da sessão e os primeiros (a abertura). */
+  readonly pioresLoaf = new Piores<ResumoLoaf>(MAX_LOAF, novoLoaf);
+  private readonly loafIniciais: ResumoLoaf[] = [];
+
+  /**
+   * O job mais lento da montagem de chunk dentro de uma etapa (`prep_passo`
+   * ou `prep_ultimo`) deste quadro; fica o maior do quadro.
+   */
+  picoPreparo(etapa: number, job: number, ms: number, cx: number, cz: number, dados: boolean, jobs: number): void {
+    if (!this.emQuadro) return;
+    const a = this.atual;
+    a[X.jobs] += jobs;
+    if (job < 0 || ms <= a[X.picoMs]) return;
+    a[X.picoJob] = job + 1;
+    a[X.picoMs] = ms;
+    a[X.picoCx] = cx;
+    a[X.picoCz] = cz;
+    a[X.picoDados] = dados ? 1 : 0;
+    a[X.picoEtapa] = etapa;
+  }
+
+  /** Um long animation frame (> 50 ms) que o navegador entregou. */
+  loaf(r: ResumoLoaf): void {
+    if (this.loafIniciais.length < MAX_ABERTURA) this.loafIniciais.push({ ...r });
+    const v = this.pioresLoaf.oferecer(r.ms);
+    if (v) Object.assign(v, r);
   }
 
   /** O próximo intervalo não entra no histograma nem nos lentos (volta do segundo plano). */
@@ -529,7 +716,17 @@ export class RegistroDesempenho {
     this.atual[E.msg_worker] = this.msgPendente;
     this.msgPendente = 0;
     this.atual[X.gc] = this.gcPendente;
+    // A coleta que caiu dentro do quadro anterior só é vista agora.
+    if (this.gcTrabalho) this.gcTrabalho.gcDepois = this.gcPendente;
+    if (this.gcPreparo) this.gcPreparo.gcDepois = this.gcPendente;
+    this.gcTrabalho = this.gcPreparo = null;
     this.gcPendente = 0;
+    const ultAbertura = this.abertura[this.abertura.length - 1];
+    if (ultAbertura && ultAbertura.intervaloDepois < 0) ultAbertura.intervaloDepois = intervalo;
+    if (this.emAbertura) {
+      this.ignorar = false;
+      return false;
+    }
     if (this.ignorar) {
       this.ignorar = false;
       return false;
@@ -627,8 +824,25 @@ export class RegistroDesempenho {
     const off = linha * COLUNAS;
     this.anel.set(a, off);
     this.tempos[linha] = this.inicioQuadro;
-    for (let i = 0; i < N_FASES + N_ETAPAS; i++) if (a[i] > this.maxSessao[i]) this.maxSessao[i] = a[i];
-    if (trabalho > this.maxSessao[N_FASES + N_ETAPAS]) this.maxSessao[N_FASES + N_ETAPAS] = trabalho;
+    if (this.emAbertura) {
+      // Atrás da tela de carregamento: fica só na abertura.
+      if (this.abertura.length < MAX_ABERTURA) {
+        const g = { ...novoGuardado(), intervaloDepois: -1 };
+        g.t = this.inicioQuadro;
+        g.valor = trabalho;
+        g.q.set(a);
+        this.abertura.push(g);
+      }
+    } else {
+      for (let i = 0; i < N_FASES + N_ETAPAS; i++) if (a[i] > this.maxSessao[i]) this.maxSessao[i] = a[i];
+      if (trabalho > this.maxSessao[N_FASES + N_ETAPAS]) this.maxSessao[N_FASES + N_ETAPAS] = trabalho;
+      const vt = trabalho > 0 ? this.pioresTrabalho.oferecer(trabalho) : null;
+      if (vt) this.guardar(vt, a);
+      this.gcTrabalho = vt;
+      const vp = a[F.preparo] > 0 ? this.pioresPreparo.oferecer(a[F.preparo]) : null;
+      if (vp) this.guardar(vp, a);
+      this.gcPreparo = vp;
+    }
     // Janelas de troca: o quadro da troca abre o pós-troca (é o 1º dos 30).
     const troca = this.trocaNoQuadro;
     if (troca) {
@@ -648,6 +862,13 @@ export class RegistroDesempenho {
       }
     }
     if (preparando) this.preparo.somar(this.anel, off);
+  }
+
+  private guardar(v: QuadroGuardado, a: Float64Array): void {
+    v.t = this.inicioQuadro;
+    v.q.set(a);
+    v.desdeTroca = this.desdeTroca(this.inicioQuadro);
+    v.gcDepois = 0;
   }
 
   /** Deslocamento da linha mais nova do anel (−1 vazio). */
@@ -694,6 +915,8 @@ export class RegistroDesempenho {
     v.desdeTroca = this.desdeTroca(tMs);
     v.msgWorker = this.atual[E.msg_worker];
     v.gc = this.atual[X.gc];
+    const p = this.pioresIntervalo.oferecer(ms);
+    if (p) copiarVaga(v, p);
   }
 
   /** Quantos quadros lentos guardados. */
@@ -717,6 +940,17 @@ export class RegistroDesempenho {
       const v = this.vagas[(this.inicioLentos + k) % MAX_LENTOS];
       const ini = Math.max(inicio, v.t - v.ms), fim = Math.min(fimTarefa, v.t);
       if (fim > ini) v.longtask += fim - ini;
+    }
+    const piores = this.pioresIntervalo;
+    for (let k = 0; k < piores.n; k++) {
+      const v = piores.vagas[k];
+      const ini = Math.max(inicio, v.t - v.ms), fim = Math.min(fimTarefa, v.t);
+      if (fim > ini) v.longtask += fim - ini;
+    }
+    if (this.nLongasIniciais < this.longasIniciais.length / 2) {
+      this.longasIniciais[this.nLongasIniciais * 2] = inicio;
+      this.longasIniciais[this.nLongasIniciais * 2 + 1] = duracao;
+      this.nLongasIniciais++;
     }
   }
 
@@ -856,37 +1090,119 @@ export class RegistroDesempenho {
   /** Quadros lentos do mais antigo ao mais novo (relatório). */
   lentos(longtaskSuportada: boolean): Array<Record<string, unknown>> {
     const r: Array<Record<string, unknown>> = [];
-    for (let i = 0; i < this.nLentos; i++) {
-      const v = this.vagas[(this.inicioLentos + i) % MAX_LENTOS];
-      const q = v.q;
-      const trabalho = q[X.trabalho];
-      // Heap quantizado (celular): o par seria sempre igual e enganaria.
-      const heapOk = this.heapPreciso && Number.isFinite(v.heapAntes) && Number.isFinite(v.heapDepois);
-      r.push({
-        t: Math.round(v.t),
-        ms: arred(v.ms),
-        pref: v.pref,
-        pendente: v.pendente,
-        desenhando: v.desenhando,
-        // O trabalho do quadro anterior (o que precede o intervalo) e o resto
-        // do intervalo fora do laço (GPU, compositor, coleta, outras tarefas).
-        trabalho_ms: arred(trabalho),
-        fora_ms: arred(Math.max(0, v.ms - trabalho)),
-        fases: fasesNaoNulas(q, 0, 0.1),
-        ...(v.msgWorker > 0 ? { msg_worker_ms: arred(v.msgWorker) } : {}),
-        gpu_envios: q[X.envios],
-        gpu_kb: arred(q[X.bytes] / 1024, 0),
-        programas: q[X.programas],
+    for (let i = 0; i < this.nLentos; i++) r.push(this.entradaLenta(this.vagas[(this.inicioLentos + i) % MAX_LENTOS], longtaskSuportada));
+    return r;
+  }
+
+  /** Um quadro lento no formato do relatório (aloca: só no relatório). */
+  private entradaLenta(v: VagaLenta, longtaskSuportada: boolean): Record<string, unknown> {
+    const q = v.q;
+    const trabalho = q[X.trabalho];
+    // Heap quantizado (celular): o par seria sempre igual e enganaria.
+    const heapOk = this.heapPreciso && Number.isFinite(v.heapAntes) && Number.isFinite(v.heapDepois);
+    const pico = picoDoQuadro(q);
+    return {
+      t: Math.round(v.t),
+      ms: arred(v.ms),
+      pref: v.pref,
+      pendente: v.pendente,
+      desenhando: v.desenhando,
+      // O trabalho do quadro anterior (o que precede o intervalo) e o resto
+      // do intervalo fora do laço (GPU, compositor, coleta, outras tarefas).
+      trabalho_ms: arred(trabalho),
+      fora_ms: arred(Math.max(0, v.ms - trabalho)),
+      fases: fasesNaoNulas(q, 0, 0.1),
+      ...(pico ? { pico_job: pico } : {}),
+      ...(v.msgWorker > 0 ? { msg_worker_ms: arred(v.msgWorker) } : {}),
+      gpu_envios: q[X.envios],
+      gpu_kb: arred(q[X.bytes] / 1024, 0),
+      programas: q[X.programas],
+      buffers_novos: q[X.buffers],
+      texturas_novas: q[X.texturas],
+      heap_mb: heapOk ? [arred(v.heapAntes), arred(v.heapDepois)] : null,
+      ...(heapOk ? { heap_antes_ms: Math.round(v.heapAntesIdade) } : {}),
+      gc_grande: this.gcSuportado ? v.gc : null,
+      longtask_ms: longtaskSuportada ? arred(v.longtask) : null,
+      desde_troca_ms: v.desdeTroca < 0 ? null : Math.round(v.desdeTroca),
+    };
+  }
+
+  /** Um quadro guardado pelo próprio trabalho, no formato do relatório. */
+  private entradaGuardada(g: QuadroGuardado): Record<string, unknown> {
+    const q = g.q;
+    const pico = picoDoQuadro(q);
+    return {
+      t: Math.round(g.t),
+      trabalho_ms: arred(q[X.trabalho]),
+      intervalo_ms: arred(q[X.intervalo]),
+      fases: fasesNaoNulas(q, 0, 0.1),
+      ...(pico ? { pico_job: pico } : {}),
+      gpu_envios: q[X.envios],
+      buffers_novos: q[X.buffers],
+      // Coleta grande vista antes deste quadro e logo depois dele (o canário roda depois da coleta).
+      gc_grande: this.gcSuportado ? [q[X.gc], g.gcDepois] : null,
+      desde_troca_ms: g.desdeTroca < 0 ? null : Math.round(g.desdeTroca),
+    };
+  }
+
+  /**
+   * Lote 8: os piores da sessão — por intervalo (como os lentos: as fases do
+   * quadro anterior), por trabalho e pela fase `preparo` (a linha do próprio
+   * quadro, com o job da montagem que mais pesou).
+   */
+  piores(longtaskSuportada: boolean): Record<string, unknown> {
+    return {
+      por_intervalo: this.pioresIntervalo.ordenadas().map((v) => this.entradaLenta(v, longtaskSuportada)),
+      por_trabalho: this.pioresTrabalho.ordenadas().map((g) => this.entradaGuardada(g)),
+      por_preparo: this.pioresPreparo.ordenadas().map((g) => this.entradaGuardada(g)),
+      long_animation_frames: this.pioresLoaf.ordenadas().map((l) => ({ ...l, t: Math.round(l.t), ms: arred(l.ms) })),
+    };
+  }
+
+  /**
+   * Lote 8: os quadros atrás da tela de carregamento (o intervalo de cada um,
+   * o trabalho, as long tasks sobrepostas) e os marcos: quando a tela saiu,
+   * quando o desvanecer começou de fato e a espera da GPU pelo 1º quadro.
+   */
+  resumoAbertura(): Record<string, unknown> {
+    const m = this.marcosAbertura;
+    const quadros = this.abertura.map((g, i) => {
+      const q = g.q;
+      // O intervalo DEPOIS do quadro (até o seguinte começar): é nele que a
+      // trava da abertura aparecia (o trabalho do 1º quadro e ~1 s fora do laço).
+      const depois = g.intervaloDepois;
+      const fimIntervalo = g.t + Math.max(0, depois);
+      let longa = 0;
+      for (let k = 0; k < this.nLongasIniciais; k++) {
+        const a = this.longasIniciais[k * 2], d = this.longasIniciais[k * 2 + 1];
+        const fim = Math.min(a + d, fimIntervalo), comeco = Math.max(a, g.t);
+        if (fim > comeco) longa += fim - comeco;
+      }
+      return {
+        quadro: i + 1,
+        t: Math.round(g.t),
+        trabalho_ms: arred(q[X.trabalho]),
+        intervalo_depois_ms: depois < 0 ? null : arred(depois),
+        fora_ms: depois < 0 ? null : arred(Math.max(0, depois - q[X.trabalho])),
+        fases: fasesNaoNulas(q, 0, 0.5),
+        longtask_no_intervalo_ms: arred(longa),
         buffers_novos: q[X.buffers],
         texturas_novas: q[X.texturas],
-        heap_mb: heapOk ? [arred(v.heapAntes), arred(v.heapDepois)] : null,
-        ...(heapOk ? { heap_antes_ms: Math.round(v.heapAntesIdade) } : {}),
-        gc_grande: this.gcSuportado ? v.gc : null,
-        longtask_ms: longtaskSuportada ? arred(v.longtask) : null,
-        desde_troca_ms: v.desdeTroca < 0 ? null : Math.round(v.desdeTroca),
-      });
-    }
-    return r;
+        programas: q[X.programas],
+      };
+    });
+    return {
+      tela_saiu_no_quadro: m.quadroDaTela < 0 ? null : m.quadroDaTela,
+      tela_saiu_t: m.telaSaiu < 0 ? null : Math.round(m.telaSaiu),
+      desvanecer_comecou_t: m.desvanecerComecou < 0 ? null : Math.round(m.desvanecerComecou),
+      espera_gpu_q1_ms: m.esperaGpuMs < 0 ? null : arred(m.esperaGpuMs),
+      // O carimbo do rAF do 1º quadro é o do quadro agendado DURANTE a última
+      // tarefa do boot: o intervalo seguinte (now₂ − now₁) soma esse atraso, que
+      // é o fim do boot (desenho de aquecimento e leitura de pixel), não trava.
+      atraso_raf_q1_ms: m.atrasoRafQ1 < 0 ? null : arred(m.atrasoRafQ1),
+      quadros,
+      long_animation_frames: this.loafIniciais.map((l) => ({ ...l, t: Math.round(l.t), ms: arred(l.ms) })),
+    };
   }
 
   /** Já é hora da próxima linha da série? (quem chama só lê os números então). */

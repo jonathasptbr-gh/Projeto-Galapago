@@ -498,6 +498,24 @@ caminho antigo no mesmo build.
   atrasado). Imprime quadro máximo, CPU por fase e por job, adiamentos,
   último recurso e os chunk-quadros que a tela mostra sem montar.
   `GALAPAGO_OTIM_OFF=chave,…` compara com a chave desligada.
+- **Abertura e montagem sem caminho frio** (lote 8, chaves em [`otim.ts`](../../web/src/otim.ts)):
+  a "trava de 1,15 s" da abertura era, em boa parte, medida: o carimbo do rAF
+  do 1º quadro é o do quadro agendado durante a última tarefa do boot (no
+  SwiftShader, 6–7 s antes do callback), e o intervalo seguinte somava o fim
+  do boot (desenho de aquecimento e leitura de pixel), atrás da tela. Agora a
+  tela sai no começo do 2º quadro (`telaAteSegundoQuadro`); os quadros de
+  antes vão para `abertura` no registro (trabalho, intervalo depois, long
+  tasks, `atraso_raf_q1_ms`, `espera_gpu_q1_ms` — a GPU esperada por 1 pixel
+  atrás da tela — e quando o desvanecer começou) e ficam fora do histograma,
+  dos lentos e dos máximos. As geometrias compartilhadas da flora (tronco,
+  estilo e copa T3 de cada malha) são feitas no boot, enquanto o Worker
+  prepara a janela (`aquecerFlora`, ~25 ms no Node): antes nasciam no job
+  `flora` do primeiro chunk de cada espécie (até 4,7 ms no Node por job; teste
+  `aquecer_flora`: a mesma cena byte a byte, sem geometria feita no job;
+  bench `geometria_fria`). O registro guarda os 10 piores da sessão por
+  intervalo, trabalho e fase `preparo`, cada um com o job da montagem que mais
+  pesou (`pico_job`: nome, chunk, ms, dados do Worker) e a coleta vista logo
+  depois, mais os piores long animation frames (scripts × navegador).
 
 **Medir sem o teto de 60 fps.** A página não pode passar da taxa da tela: o
 navegador entrega um quadro por atualização (vsync), e isso não se destrava

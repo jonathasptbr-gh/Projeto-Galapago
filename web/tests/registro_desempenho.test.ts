@@ -13,7 +13,10 @@ import {
   jsonCompacto,
   CAP_LONGTASKS,
   MAX_LENTOS,
+  MAX_PIORES,
   MIN_MUDANCAS_HEAP,
+  NOMES_JOBS,
+  Piores,
   N_ETAPAS,
   N_FASES,
   percentilNoLugar,
@@ -365,6 +368,120 @@ describe('registro detalhado — sessão, GPU e série', () => {
     expect(E.troca_rebase).toBe(N_FASES);
     expect(E.msg_worker).toBe(N_FASES + N_ETAPAS - 1);
     expect(X.trabalho).toBe(N_FASES + N_ETAPAS);
-    expect(X.gc).toBe(COLUNAS - 1);
+    expect(X.jobs).toBe(COLUNAS - 1);
+    expect(X.picoJob).toBe(X.gc + 1);
+  });
+});
+
+describe('registro detalhado — lote 8: piores da sessão, pico de job e abertura', () => {
+  it('Piores: guarda os N maiores em vagas fixas; o menor sai quando entra um maior', () => {
+    const p = new Piores<{ t: number; v: number }>(3, () => ({ t: 0, v: 0 }));
+    const vagas = [...p.vagas];
+    for (const v of [5, 1, 9, 3, 7, 2]) {
+      const s = p.oferecer(v);
+      if (s) { s.t = v; s.v = v; }
+    }
+    expect(p.ordenadas().map((s) => s.v)).toEqual([9, 7, 5]);
+    // Nenhuma vaga nova: as mesmas três.
+    expect(p.vagas).toEqual(vagas);
+    expect(p.oferecer(5)).toBeNull();
+    expect(p.oferecer(4)).toBeNull();
+  });
+
+  it('o pior intervalo da sessão fica mesmo depois de 40 lentos novos (os lentos só guardam os 40 últimos)', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    quadro(r, c, 16, 2, 3);
+    r.iniciarQuadro(c.t(), 1148);
+    r.quadroLento(c.t(), 1148, 'pedido', null, false);
+    c.passo(5);
+    r.marca(F.render);
+    r.fecharQuadro(SEM, false);
+    c.passo(11);
+    for (let i = 0; i < 60; i++) {
+      quadro(r, c, 16, 2, 3);
+      r.iniciarQuadro(c.t(), 40 + (i % 5));
+      r.quadroLento(c.t(), 40 + (i % 5), null, null, false);
+      c.passo(16);
+      r.marca(F.render);
+      r.fecharQuadro(SEM, false);
+    }
+    expect(r.quantidadeLentos).toBe(MAX_LENTOS);
+    expect(r.lentos(true).some((l) => l.ms === 1148)).toBe(false);
+    const piores = r.piores(true) as { por_intervalo: Array<{ ms: number; pref: string }> };
+    expect(piores.por_intervalo.length).toBe(MAX_PIORES);
+    expect(piores.por_intervalo[0]).toMatchObject({ ms: 1148, pref: 'pedido' });
+  });
+
+  it('pior trabalho e pior preparo com o job da montagem que pesou e a coleta vista logo depois', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    r.gcSuportado = true;
+    for (let i = 0; i < 20; i++) quadro(r, c, 16, 2, 3);
+    // Quadro com o preparo de 53 ms: dois passos, o job mais lento ganha.
+    r.iniciarQuadro(c.t(), 16);
+    c.passo(53);
+    r.marca(F.preparo);
+    r.picoPreparo(E.prep_passo, 1, 4, 10, 20, true, 3);
+    r.picoPreparo(E.prep_passo, 6, 48.5, 11, 20, true, 1);
+    r.picoPreparo(E.prep_ultimo, 8, 2, 12, 20, false, 10);
+    r.fecharQuadro(SEM, true);
+    c.passo(1);
+    r.coletaGc();
+    quadro(r, c, 70, 2, 3);
+    const p = r.piores(true) as { por_trabalho: Array<Record<string, unknown>>; por_preparo: Array<Record<string, unknown>> };
+    expect(p.por_preparo[0]).toMatchObject({
+      trabalho_ms: 53,
+      fases: { preparo: 53 },
+      pico_job: { job: 'flora', ms: 48.5, chunk: [11, 20], dados_worker: true, etapa: 'prep_passo', jobs_no_quadro: 14 },
+      gc_grande: [0, 1],
+    });
+    expect(p.por_trabalho[0]).toMatchObject({ trabalho_ms: 53, pico_job: { job: 'flora' } });
+    // Quadro sem montagem: sem pico.
+    expect(p.por_trabalho[1].pico_job).toBeUndefined();
+    expect(NOMES_JOBS[6]).toBe('flora');
+  });
+
+  it('abertura: os quadros atrás da tela não entram no histograma, nos lentos, nos máximos nem nos piores', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    r.emAbertura = true;
+    r.longtask(c.t(), 1147);
+    // q1: 108 ms de trabalho; depois ~1 s preso fora do laço.
+    expect(r.iniciarQuadro(c.t(), 3000)).toBe(false);
+    c.passo(108);
+    r.marca(F.render);
+    r.fecharQuadro(SEM, false);
+    c.passo(1040);
+    // q2: ainda atrás da tela quando começa; a tela sai e o quadro conta.
+    expect(r.iniciarQuadro(c.t(), 1148)).toBe(false);
+    r.emAbertura = false;
+    c.passo(4);
+    r.marca(F.render);
+    r.fecharQuadro(SEM, false);
+    c.passo(12);
+    quadro(r, c, 16, 2, 3);
+    r.marcosAbertura.quadroDaTela = 2;
+    r.marcosAbertura.esperaGpuMs = 980;
+    expect(Array.from(r.histograma.sessao).reduce((a, b) => a + b, 0)).toBe(1);
+    expect(r.quantidadeLentos).toBe(0);
+    expect(r.maxSessao[F.render]).toBe(4);
+    const a = r.resumoAbertura() as { quadros: Array<Record<string, unknown>>; tela_saiu_no_quadro: number; espera_gpu_q1_ms: number };
+    expect(a.tela_saiu_no_quadro).toBe(2);
+    expect(a.espera_gpu_q1_ms).toBe(980);
+    expect(a.quadros).toHaveLength(1);
+    expect(a.quadros[0]).toMatchObject({ quadro: 1, trabalho_ms: 108, intervalo_depois_ms: 1148, fora_ms: 1040, longtask_no_intervalo_ms: 1147 });
+    const p = r.piores(true) as { por_trabalho: Array<{ trabalho_ms: number }> };
+    expect(p.por_trabalho.every((q) => q.trabalho_ms < 108)).toBe(true);
+  });
+
+  it('long animation frames: os piores da sessão e os primeiros (a abertura)', () => {
+    const r = new RegistroDesempenho(() => 0);
+    const loaf = (t: number, ms: number) => ({ t, ms, bloqueio_ms: ms - 50, render_em: 1, estilo_em: 2, script: null, scripts_ms: 0 });
+    for (let i = 0; i < 15; i++) r.loaf(loaf(i * 100, 60 + i));
+    const p = r.piores(true) as { long_animation_frames: Array<{ ms: number }> };
+    expect(p.long_animation_frames.map((l) => l.ms)).toEqual([74, 73, 72, 71, 70, 69, 68, 67, 66, 65]);
+    const a = r.resumoAbertura() as { long_animation_frames: Array<{ ms: number }> };
+    expect(a.long_animation_frames.map((l) => l.ms)).toEqual([60, 61, 62, 63]);
   });
 });

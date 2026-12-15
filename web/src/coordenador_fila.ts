@@ -37,7 +37,7 @@ import type { Superficie } from './sim/superficie';
 import { chunksAlcancados, selosAlcancamChunk, type EdicaoRelevo } from './sim/mapa/edicao_relevo';
 import type { EstaticoJanela } from './sim/mapa/estatico_janela';
 import type { ChunkMapa } from './sim/mapa/chunk';
-import type { DadosDoChunk, FonteChunk } from './mundo_chunks';
+import type { DadosDoChunk, FonteChunk, PicoPasso } from './mundo_chunks';
 import type { DadosChunks } from './prefetch_worker';
 import { OTIM } from './otim';
 import {
@@ -117,6 +117,8 @@ export interface CenaFila<C extends ConteudoFila> extends CenaStreaming<C> {
   chunkTemDados(cx: number, cz: number): boolean;
   passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>, obrigatorio?: boolean): number;
   montarChunkJa(cx: number, cz: number, fonte: FonteChunk): void;
+  /** Lote 8: o job mais lento da última chamada de montagem (sem ele, o registro não atribui). */
+  readonly picoPasso?: PicoPasso;
   guardarMapa(chunks: readonly ChunkMapa[]): void;
   protegerChunks(chaves: ReadonlySet<string>): void;
   /** O chunk está na fila de refeitos de uma cratera (a fila não o monta nem pede). */
@@ -1175,6 +1177,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
         const jobs = previsto ? cena.passoChunks(orcamento, ordem, !fez) : cena.passoChunks(orcamento, ordem);
         const ms = this.agora() - t;
         this.deps.medir?.('prep_passo', ms);
+        if (cena.picoPasso) this.deps.medirPico?.('prep_passo', cena.picoPasso);
         if (janelas[0]) janelas[0].msCena += ms;
         if (ms > LIMIAR_TAREFA_MS) log.info('GALAPAGO_TAREFA', { onde: 'passo', ms: Number(ms.toFixed(1)), jobs });
       }
@@ -1242,6 +1245,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     // L7: no registro detalhado, etapa própria (antes somava em prep_passo e
     // não dava para separar do passo da fila).
     this.deps.medir?.('prep_ultimo', ms);
+    if (cena.picoPasso) this.deps.medirPico?.('prep_ultimo', cena.picoPasso);
     log.info('GALAPAGO_CHUNK_SINC', { chunk: [cx, cz], ms: Number(ms.toFixed(1)), dados: comDados });
   }
 

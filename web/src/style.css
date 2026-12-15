@@ -154,6 +154,8 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
   transition: opacity 0.5s ease; text-align: center; padding: 24px; white-space: pre-wrap;
 }
 #loading.off { opacity: 0; pointer-events: none; }
+/* Lote 8: o jogo já começou atrás da tela; ela só desvanece no 2º quadro. */
+#loading.off.segura { opacity: 1; }
 #loading.err { color: #ff9a7a; }
 
 /* S1: tela de abertura — o campo da semente antes de entrar no jogo. */

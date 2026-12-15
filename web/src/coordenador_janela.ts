@@ -227,6 +227,11 @@ export interface DepsCoordenador<C extends ConteudoPreparavel> {
    * no quadro em que acontece (`registro_desempenho`). Sem o método, nada.
    */
   medir?(etapa: EtapaStreaming, ms: number): void;
+  /**
+   * Lote 8: o job mais lento da montagem de chunk dentro da etapa (nome em
+   * `NOMES_JOBS_CHUNK`, ms, chunk, dados do Worker), no mesmo quadro.
+   */
+  medirPico?(etapa: 'prep_passo' | 'prep_ultimo', pico: { job: number; ms: number; cx: number; cz: number; dados: boolean; jobs: number }): void;
 }
 
 /** Etapas da troca e do preparo que o coordenador mede (`deps.medir`). */

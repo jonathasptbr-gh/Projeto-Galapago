@@ -301,6 +301,27 @@ export const OTIM = {
    * ~50 ms no Node. Desligada: sem o aquecimento.
    */
   aquecerTroca: true,
+  /**
+   * Lote 8: as geometrias compartilhadas da flora (tronco, estilo e copa T3
+   * de cada malha do asset) são feitas no boot, enquanto o Worker prepara a
+   * janela (`aquecerGeometriasFlora` em `mundo_chunks`). Antes nasciam no job
+   * `flora` do primeiro chunk em que a espécie aparecia (2–7 ms por malha no
+   * Node): o `prep_passo` de 53–65 ms ao entrar numa mata nova. Desligada:
+   * cada geometria nasce no primeiro chunk que a usa, como antes.
+   */
+  aquecerFlora: true,
+  /**
+   * Lote 8: a tela de carregamento só desvanece no começo do 2º quadro do
+   * laço (a classe `off` entra no fim do boot, com `segura` a mantendo opaca).
+   * O "quadro de 1,15 s" da abertura somava o fim do boot: o carimbo do rAF do
+   * 1º quadro é o do quadro agendado durante a última tarefa do boot
+   * (`atraso_raf_q1_ms`). Assim o 1º quadro roda inteiro atrás da tela, os
+   * intervalos de antes do 2º não entram no histograma, nos lentos nem nos
+   * piores (vão para `abertura` no registro) e o 1º quadro mede a espera da
+   * GPU (`espera_gpu_q1_ms`, leitura de 1 pixel, atrás da tela). Desligada: a
+   * tela sai no fim do boot, como antes.
+   */
+  telaAteSegundoQuadro: true,
 };
 
 export type ChaveOtim = keyof typeof OTIM;
