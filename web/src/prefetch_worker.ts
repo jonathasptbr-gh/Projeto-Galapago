@@ -10,7 +10,14 @@
 
 /// <reference lib="webworker" />
 
-import { buffersDePreparo, buffersDosChunks, prepararJanela, type DadosJanelaPreparados } from './sim/mapa/preparo';
+import {
+  ParesGuardados,
+  buffersDePreparo,
+  buffersDosChunks,
+  chaveDoPar,
+  prepararJanela,
+  type DadosJanelaPreparados,
+} from './sim/mapa/preparo';
 import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
 import { novaMemoriaJanela, type MemoriaJanela } from './sim/mapa/janela';
 import type { ResumoFlora } from './sim/flora_plano';
@@ -75,11 +82,12 @@ export interface PedidoPreparo {
 export type DadosChunks = Pick<DadosJanelaPreparados, 'gramaChunks' | 'margens' | 'floras' | 'chunksMapa'>;
 
 /**
- * L4: o último par (mapa já com os selos, vegetação) por chave `origem +
- * número de selos` (e semente e perfil da flora): o pedido seguinte de chunks
- * da mesma janela não gera o mapa de novo.
+ * L4: os últimos pares (mapa já com os selos, vegetação) por chave `origem +
+ * número de selos` (e semente e perfil da flora), até `TETO_PARES_WORKER`
+ * (LRU): o pedido seguinte de chunks de W1 ou de W2 não gera o mapa de novo,
+ * mesmo com o pedido da outra janela no meio.
  */
-let par: { chave: string; mapa: DadosJanelaPreparados['mapa']; vegetacao: DadosJanelaPreparados['vegetacao'] } | null = null;
+const pares = new ParesGuardados<{ mapa: DadosJanelaPreparados['mapa']; vegetacao: DadosJanelaPreparados['vegetacao'] }>();
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
@@ -92,12 +100,12 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora>) => {
   const janela = !soChunks && ev.data.janela !== false;
   const t0 = performance.now();
   if (!memoria || memoria.semente !== semente) memoria = novaMemoriaJanela(semente);
-  const chave = `${semente}:${origemX},${origemZ}:${edicoes?.length ?? 0}:${perfilFlora ?? ''}`;
-  const reuso = par && par.chave === chave ? { mapa: par.mapa, vegetacao: par.vegetacao } : undefined;
+  const chave = chaveDoPar(semente, origemX, origemZ, edicoes?.length ?? 0, perfilFlora);
+  const reuso = pares.pegar(chave);
   const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, perfilFlora, resumoFlora, { estatico: !!estatico && janela, gramaPorChunk: !!soChunks, memoria, estiloGrama: ESTILO_GRAMA, ...(reuso ? { par: reuso } : {}) });
   const ms = performance.now() - t0;
   // O mapa fica guardado: na resposta da janela os buffers dele são copiados.
-  par = { chave, mapa: dados.mapa, vegetacao: dados.vegetacao };
+  pares.guardar(chave, { mapa: dados.mapa, vegetacao: dados.vegetacao });
   if (!janela) {
     // Só o que é dos chunks: o mapa e a vegetação ficam (não atravessam).
     const parte: DadosChunks = { gramaChunks: dados.gramaChunks, margens: dados.margens, floras: dados.floras, chunksMapa: dados.chunksMapa };
