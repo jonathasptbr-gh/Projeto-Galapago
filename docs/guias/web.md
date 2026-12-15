@@ -266,6 +266,15 @@ caminho antigo no mesmo build.
   passe 533 → 359 mil andando e 611 → 404 mil no redesenho do cache. A
   compactação é feita uma vez por geometria de espécie (~0,6 ms cada no
   contêiner). Chave `sombraIndexada`; `__GALAPAGO__.sombraIndexada` conta.
+  **Na tela** (decisão 5 do operador, chave `floraIndexadaTela`): a flora
+  (`flora:*`) desenha a gêmea com todos os atributos que o programa da tela
+  lê (normal e cor incluídas), trocada no `onBeforeRender` da cena e
+  devolvida no passe de sombra e no fim do desenho. Indexa só o que repete
+  pelo menos 3 % (o billboard da T3 de 6 vira 4). Medido na mata, o mesmo quadro
+  byte a byte, vértices únicos da tela 527 → 509 mil: copas −5 a −7 %,
+  samambaias −17 %, salgueiro −22 %, galhos caídos −72 %; os troncos (faces
+  chapadas, normal por face) não repetem vértice e ficam iguais. Meia
+  precisão ou normal empacotada mudaria os valores (não sai byte a byte): fora.
 - **Recorte por chunk (L3.2, [`recorte_chunks.ts`](../../web/src/recorte_chunks.ts)):**
   o chunk cuja caixa (a união do que o three testaria por objeto) fica fora da
   vista sai do percurso da câmera sem o teste de cada filho; o passe de sombra

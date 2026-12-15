@@ -54,3 +54,39 @@ describe('geometria de sombra indexada (lote 6)', () => {
     expect(g2).not.toBe(g);
   });
 });
+
+describe('flora indexada na tela (lote 6)', () => {
+  it('troca no onBeforeRender da cena com a câmera principal e devolve no fim; desligada, nada', async () => {
+    const { ligarIndexadaNaTela, restaurarGemeasDaTela, estadoIndexadaTela } = await import('../src/sombra_indexada');
+    const mat = new THREE.MeshLambertMaterial();
+    const programa = { getAttributes: () => ({ position: 0, normal: 1 }) };
+    const renderer = { properties: { get: (m: unknown) => (m === mat ? { programs: new Map([[1, programa]]) } : {}) } } as unknown as THREE.WebGLRenderer;
+    const cena = new THREE.Scene();
+    const geo = new THREE.BoxGeometry().toNonIndexed();
+    const flora = new THREE.Mesh(geo, mat);
+    flora.name = 'flora:Teste_0';
+    const outra = new THREE.Mesh(new THREE.BoxGeometry().toNonIndexed(), mat);
+    cena.add(flora, outra);
+    const cam = new THREE.OrthographicCamera();
+    let ligada = true;
+    ligarIndexadaNaTela(renderer, cena, () => cam, () => ligada);
+    cena.onBeforeRender(renderer, cena, cam, null as never, null as never, null as never);
+    expect(flora.geometry).not.toBe(geo);
+    expect(flora.geometry.index!.count).toBe(36);
+    expect(flora.geometry.attributes.position.count).toBe(24);
+    expect(outra.geometry.index).toBeNull();
+    expect(estadoIndexadaTela.trocadas).toBe(1);
+    // O passe de sombra devolve; o fim do desenho também.
+    restaurarGemeasDaTela();
+    expect(flora.geometry).toBe(geo);
+    cena.onBeforeRender(renderer, cena, cam, null as never, null as never, null as never);
+    cena.onAfterRender(renderer, cena, cam, null as never, null as never, null as never);
+    expect(flora.geometry).toBe(geo);
+    // Outra câmera ou chave desligada: nada.
+    cena.onBeforeRender(renderer, cena, new THREE.OrthographicCamera(), null as never, null as never, null as never);
+    expect(flora.geometry).toBe(geo);
+    ligada = false;
+    cena.onBeforeRender(renderer, cena, cam, null as never, null as never, null as never);
+    expect(flora.geometry).toBe(geo);
+  });
+});

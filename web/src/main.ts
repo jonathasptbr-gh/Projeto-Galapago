@@ -7,7 +7,7 @@ import { Pipeline, type QuadroEstilo } from './render';
 import { definirBlocosDaSombra, definirChaoDaSombra, definirSombraSoDaTela, ultimoCorteSombra } from './sombra_tela';
 import { ultimoEncaixe } from './sombra_encaixe';
 import { AJUSTE_CACHE, definirSombraSempreRefeita, estadoCacheSombra, invalidarSombra } from './sombra_cache';
-import { estadoSombraIndexada } from './sombra_indexada';
+import { estadoIndexadaTela, estadoSombraIndexada, ligarIndexadaNaTela } from './sombra_indexada';
 import { estadoRecorte, ligarRecorteDeChunks } from './recorte_chunks';
 import type { World } from './world';
 import { Ceu } from './ceu_view';
@@ -200,6 +200,8 @@ ligarRecorteDeChunks(pipeline.renderer, scene, {
 });
 // Lote 6: os frutos fora da vista saem das malhas de fruto (a mesma imagem).
 ligarRecorteDeFrutos(scene, () => rig.camera);
+// Lote 6: a flora indexada na tela (depois dos recortes: só o que sobrou na vista).
+ligarIndexadaNaTela(pipeline.renderer, scene, () => rig.camera, () => OTIM.floraIndexadaTela);
 const hud = new Hud({
   onPuloAuto: () => togglePuloAuto(),
   onCameraAuto: () => toggleCameraAuto(),
@@ -2750,6 +2752,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     cacheSombra: estadoCacheSombra,
     // Lote 6: gêmeas indexadas do passe de sombra (trocadas no último passe, compactações e ms).
     sombraIndexada: estadoSombraIndexada,
+    indexadaTela: estadoIndexadaTela,
     // Lote 6: frutos visíveis no calendário × na vista no último quadro, e as subidas.
     recorteFrutos: estadoRecorteFrutos,
     invalidarSombra,

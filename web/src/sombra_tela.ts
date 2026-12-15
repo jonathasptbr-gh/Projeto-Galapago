@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { CronometroGpu } from './cronometro_gpu';
 import { OTIM } from './otim';
 import { encaixarSombraNoTexel } from './sombra_encaixe';
-import { estadoSombraIndexada, gemeaDeSombra } from './sombra_indexada';
+import { ativosDoMaterial, estadoSombraIndexada, gemeaDeSombra, restaurarGemeasDaTela } from './sombra_indexada';
 import {
   AJUSTE_CACHE,
   Assinatura,
@@ -637,15 +637,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     }
   };
   /** Os atributos que os programas de um material de profundidade leem (a união, se há mais de um). */
-  const ativosDe = (mat: THREE.Material): string[] | null => {
-    if (!renderer.properties) return null;
-    const props = renderer.properties.get(mat) as { programs?: Map<unknown, { getAttributes(): Record<string, unknown> }> };
-    const programas = props.programs;
-    if (!programas || programas.size === 0) return null;
-    const nomes = new Set<string>();
-    for (const p of programas.values()) for (const n of Object.keys(p.getAttributes())) nomes.add(n);
-    return [...nomes];
-  };
+  const ativosDe = (mat: THREE.Material): string[] | null => ativosDoMaterial(renderer, mat);
   const _trocadas: THREE.Mesh[] = [];
   const _originais: THREE.BufferGeometry[] = [];
   /**
@@ -1263,6 +1255,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   };
 
   mapa.render = (luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera): void => {
+    // Lote 6: o passe de sombra (corte, cache, blocos) vê as geometrias originais, não as gêmeas da tela.
+    restaurarGemeasDaTela();
     const sol = luzes.length === 1 ? (luzes[0] as THREE.DirectionalLight) : null;
     if (!mapa.enabled || !sol || !sol.isDirectionalLight || !sol.castShadow || (!mapa.autoUpdate && !mapa.needsUpdate)) {
       original(luzes, cena, camera);

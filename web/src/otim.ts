@@ -102,6 +102,14 @@ export const OTIM = {
    */
   sombraIndexada: true,
   /**
+   * Lote 6 (decisão 5 do operador): na tela, a flora (`flora:*`) desenha a
+   * gêmea indexada com todos os atributos que o programa da tela lê, sem
+   * vértices repetidos (o billboard da copa T3 de 6 vira 4; troncos chapados
+   * quase não mudam). Troca no `onBeforeRender` da cena; a sombra e o fim
+   * do desenho devolvem as originais. Desligada: a geometria original.
+   */
+  floraIndexadaTela: true,
+  /**
    * Lote 6: as malhas de fruto (uma por chunk, a esfera do chunk inteiro)
    * desenham só os frutos cuja esfera + 3 u de folga (o vento da copa) toca a
    * vista, na mesma ordem (`frutos_view.recortarFrutos`, no `onBeforeRender`

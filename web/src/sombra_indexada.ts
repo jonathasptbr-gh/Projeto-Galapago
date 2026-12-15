@@ -104,7 +104,8 @@ interface Gemea {
 
 /** Compactações por atributo de posição (a mesma geometria da espécie serve todos os chunks e blocos). */
 const feitas = new WeakMap<THREE.BufferAttribute, Feita[]>();
-const gemeas = new WeakMap<THREE.BufferGeometry, Gemea>();
+/** As gêmeas de cada geometria, por conjunto de atributos lidos (a da sombra e a da tela). */
+const gemeas = new WeakMap<THREE.BufferGeometry, Map<string, Gemea>>();
 
 /** Contadores do último passe (captura, testes). */
 export const estadoSombraIndexada = { trocadas: 0, gemeas: 0, compactadas: 0, msCompactar: 0 };
@@ -164,11 +165,12 @@ export function gemeaDeSombra(geo: THREE.BufferGeometry, ativos: readonly string
   }
   const nomes = porVertice.join(',');
   const fontes = porVertice.map((n) => geo.attributes[n] as THREE.BufferAttribute);
-  let g = gemeas.get(geo);
+  let porNomes = gemeas.get(geo);
+  let g = porNomes?.get(nomes);
   const feita = compactacao(fontes);
   if (feita === null) return null;
-  // Nada a ganhar (≥ 90 % únicos): o índice só custaria.
-  if (feita.atributos[0].count * 10 >= fontes[0].count * 9) return null;
+  // Nada a ganhar (≥ 97 % únicos): o índice só custaria.
+  if (feita.atributos[0].count * 100 >= fontes[0].count * 97) return null;
   const instancias: Array<[string, THREE.BufferAttribute]> = [];
   for (const nome in geo.attributes) {
     const a = geo.attributes[nome];
@@ -186,16 +188,19 @@ export function gemeaDeSombra(geo: THREE.BufferGeometry, ativos: readonly string
     porVertice.forEach((n, k) => nova.setAttribute(n, feita.atributos[k]));
     for (const [n, a] of instancias) nova.setAttribute(n, a);
     g = { geo: nova, feita, nomes, instancias };
-    gemeas.set(geo, g);
     estadoSombraIndexada.gemeas++;
-    const original = geo;
-    const aoSoltar = (): void => {
-      original.removeEventListener('dispose', aoSoltar);
-      const atual = gemeas.get(original);
-      if (atual) soltarGemea(atual);
-      gemeas.delete(original);
-    };
-    geo.addEventListener('dispose', aoSoltar);
+    if (porNomes === undefined) {
+      porNomes = new Map();
+      gemeas.set(geo, porNomes);
+      const original = geo;
+      const aoSoltar = (): void => {
+        original.removeEventListener('dispose', aoSoltar);
+        for (const atual of gemeas.get(original)?.values() ?? []) soltarGemea(atual);
+        gemeas.delete(original);
+      };
+      geo.addEventListener('dispose', aoSoltar);
+    }
+    porNomes.set(nomes, g);
   }
   const ng = g!.geo;
   // O que o three lê da geometria no passe: a esfera e a caixa (corte), o trecho e os grupos (no mesmo índice: um vértice de antes = uma posição do índice).
@@ -205,4 +210,70 @@ export function gemeaDeSombra(geo: THREE.BufferGeometry, ativos: readonly string
   ng.drawRange.count = geo.drawRange.count;
   if (ng.groups !== geo.groups) ng.groups = geo.groups;
   return ng;
+}
+
+/** Os atributos que os programas já compilados de `mat` leem (a união, se há mais de um); `null` sem programa. */
+export function ativosDoMaterial(renderer: THREE.WebGLRenderer, mat: THREE.Material): string[] | null {
+  if (!renderer.properties) return null;
+  const props = renderer.properties.get(mat) as { programs?: Map<unknown, { getAttributes(): Record<string, unknown> }> };
+  const programas = props.programs;
+  if (!programas || programas.size === 0) return null;
+  const nomes = new Set<string>();
+  for (const p of programas.values()) for (const n of Object.keys(p.getAttributes())) nomes.add(n);
+  return [...nomes];
+}
+
+/*
+ * NA TELA (lote 6, chave `floraIndexadaTela`, decisão 5 do operador): a
+ * mesma gêmea, agora com TODOS os atributos que o programa da tela lê
+ * (normal e cor incluídas). Os cartões e os billboards da copa T3 repetem
+ * vértices iguais (o billboard de 6 vira 4), samambaias e salgueiro também;
+ * os troncos de faces chapadas quase não repetem e ficam como estão (≥ 97 %
+ * únicos). A troca é feita no `onBeforeRender` da cena (o three guarda a
+ * geometria de cada desenho ao montar a lista); o passe de sombra e o fim do
+ * desenho devolvem as originais.
+ */
+const _tela: THREE.Mesh[] = [];
+const _telaOriginais: THREE.BufferGeometry[] = [];
+
+/** Medição: malhas da tela com gêmea no último quadro. */
+export const estadoIndexadaTela = { trocadas: 0 };
+
+/** Devolve as geometrias originais da tela (no passe de sombra e no fim do desenho). */
+export function restaurarGemeasDaTela(): void {
+  for (let i = 0; i < _tela.length; i++) _tela[i].geometry = _telaOriginais[i];
+  _tela.length = 0;
+  _telaOriginais.length = 0;
+}
+
+/** Liga a gêmea indexada da flora nos desenhos de `cena` com a câmera principal. */
+export function ligarIndexadaNaTela(
+  renderer: THREE.WebGLRenderer,
+  cena: THREE.Scene,
+  cameraPrincipal: () => THREE.Camera | null,
+  ligada: () => boolean,
+): void {
+  const antes = cena.onBeforeRender;
+  cena.onBeforeRender = function (this: THREE.Scene, ...args: Parameters<THREE.Object3D['onBeforeRender']>): void {
+    antes.apply(this, args);
+    restaurarGemeasDaTela();
+    if (!ligada() || args[2] !== cameraPrincipal()) return;
+    cena.traverseVisible((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !o.name.startsWith('flora:') || Array.isArray(m.material) || (m as THREE.SkinnedMesh).isSkinnedMesh) return;
+      const ativos = ativosDoMaterial(renderer, m.material);
+      if (ativos === null) return;
+      const g = gemeaDeSombra(m.geometry, ativos);
+      if (g === null) return;
+      _tela.push(m);
+      _telaOriginais.push(m.geometry);
+      m.geometry = g;
+    });
+    estadoIndexadaTela.trocadas = _tela.length;
+  };
+  const depois = cena.onAfterRender;
+  cena.onAfterRender = function (this: THREE.Scene, ...args: Parameters<THREE.Object3D['onAfterRender']>): void {
+    restaurarGemeasDaTela();
+    depois.apply(this, args);
+  };
 }
