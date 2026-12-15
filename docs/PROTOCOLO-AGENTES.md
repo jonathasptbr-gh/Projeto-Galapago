@@ -47,13 +47,29 @@
 | fechamento de código | `tools/testes.sh` |
 | publicado? | `tools/estado.sh --ci`; log de falha: `node tools/ci-log.mjs <run_id>` |
 
-**Código primeiro** (operador, 2026-12-14): o problema se acha e a correção
-se prova pela **leitura do código** e por **contadores exatos** (triângulos,
-chamadas, geometrias, hashes, tempos de CPU em Node), em testes de lógica.
-O contêiner não tem GPU: render por software (SwiftShader) só para uma
-captura visual pontual quando a mudança é visual, no máximo uma rodada antes
-e uma depois, nunca várias versões de medição. FPS e tempo de GPU reais
-ficam com o operador no aparelho (`?perf=1`).
+**Código primeiro** (operador, 2026-12-14; reforçado em 2026-12-15 depois
+de lotes de desempenho gastarem horas em corridas desenhadas): o problema se
+acha e a correção se prova pela **leitura do código** e por **contadores
+exatos** (triângulos, chamadas, geometrias, hashes, tempos de CPU em Node).
+O contêiner não tem GPU: o SwiftShader leva 1–2 s por quadro na ALTA e seus
+tempos não dizem nada do aparelho. Ordem obrigatória, parando no primeiro
+degrau que prova o item:
+
+1. **Teste de lógica** (vitest) do que mudou.
+2. **Assinatura dos dados** no lugar do print: hash ou comparação dos
+   buffers, alturas, instâncias e grafo de cena antes × depois prova
+   "mesmo resultado" para mudança que não mexe no desenho.
+3. **Simulação sem desenho** (Node ou navegador com o render desligado) para
+   trajetos, carregamento ao correr (o pedaço visto já estava pronto?) e
+   tempo de CPU por fase: muitos trajetos e velocidades em vez de uma corrida.
+4. **Print no SwiftShader** só quando a mudança mexe no desenho (shader,
+   material, ordem de desenho, sombra): tela pequena, poucos quadros, relógio
+   virtual, uma rodada antes e uma depois; nunca medição de tempo.
+5. **Desempenho real** só no aparelho do operador (registro detalhado,
+   TESTE DE GPU, `?perf=1`).
+
+O tempo que iria para corridas desenhadas vai para mais casos dos degraus
+1–3. Workflow ou agente que precise do degrau 4 diz por quê no relatório.
 
 - O guardião ([docs.mjs](../tools/docs.mjs)) confere links locais (inline,
   com texto quebrado em linhas, de referência e `<a href>`), âncoras, o
