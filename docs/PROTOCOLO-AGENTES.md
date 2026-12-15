@@ -128,13 +128,9 @@ documentação. Limites:
   Fora sempre: seção vazia ("o que deu errado: nada"), pedido óbvio ("teste
   no aparelho", "avise se algo estiver errado"), número de diário que não
   muda decisão e repetição do já dito.
-  **Mesa do operador** (2026-12-15): a gerência também põe cada mensagem como
-  cartão numa página privada do operador ("Galápago — mesa do operador", nos
-  artefatos dele; dados no banco da página, coleção `cartoes`, e
-  `meta/estado` com o que está rodando). A resposta do operador num cartão
-  chega como comentário ao Claude e acorda a gerência; a gerência lê o
-  cartão (`resposta`), age, grava `desfecho` e fecha. Gerência nova: achar a
-  página com `list_artifacts` e religar o aviso com `watch`.
+  Tudo vai no chat da gerência. Uma página de cartões ("mesa do operador")
+  foi tentada em 2026-12-15 e abandonada pelo operador no mesmo dia: não
+  recriar.
 - Sem resumo de consumo ou desempenho ao fechar (tokens, custos, ferramentas,
   duração, FPS ou benchmarks), salvo pedido explícito. Medições e verificações
   técnicas continuam quando necessárias; não precisam virar rodapé do relatório.
