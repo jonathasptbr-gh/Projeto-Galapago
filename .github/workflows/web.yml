@@ -99,6 +99,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      contents: read
       pages: write
       id-token: write
     concurrency:
@@ -108,6 +109,27 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # Runs paralelos terminam fora de ordem: em 2026-12-15 o run de 80f0eff
+      # publicou depois do de 6eb0779 e o site voltou de 0.1.30 para 0.1.29.
+      # Não publica se o que está no ar já descende deste commit.
+      - name: Conferir se uma versão mais nova já está no ar
+        id: ordem
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+        run: |
+          servido=$(curl -fsS "$SITE/version.json?t=$(date +%s)" | jq -r '.sha // empty' || true)
+          echo "no ar: ${servido:-nada}; este run: $GITHUB_SHA"
+          if [ -n "$servido" ] && [ "$servido" != "$GITHUB_SHA" ]; then
+            estado=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$servido" --jq .status || echo erro)
+            if [ "$estado" = "ahead" ]; then
+              echo "::notice::o site já serve $servido, mais novo que este commit; não publico"
+              echo "publicar=nao" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "publicar=sim" >> "$GITHUB_OUTPUT"
       - name: Publicar no GitHub Pages
+        if: steps.ordem.outputs.publicar == 'sim'
         id: deployment
         uses: actions/deploy-pages@v4
