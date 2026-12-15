@@ -2,15 +2,17 @@
  * MOUSE no computador (2026-12-15, pedido do operador): botão DIREITO
  * segurado + arrastar gira a câmera (yaw) pelo mesmo caminho da barra lateral
  * (`CameraRig.rotatePixels`); a RODA muda o zoom pelo mesmo caminho da pinça
- * (`CameraRig.setHeight`, com o pitch seguindo a altura). O botão esquerdo
- * continua sendo o dedo (gesto/rota); o direito nunca vira gesto. No celular
- * nada disso dispara (não há botão direito nem roda).
+ * (`CameraRig.setHeight`, com o pitch seguindo a altura). No canvas o mouse
+ * NÃO começa gesto nenhum (nem rota, toque, duplo toque ou segurar): no
+ * computador o andar é direto pelo WASD (operador, 2026-12-15). O esquerdo
+ * não faz nada no jogo; a HUD e os painéis (DOM fora do canvas) seguem
+ * clicáveis. No celular nada disso dispara (não há botão direito nem roda).
  */
 import type { CameraRig } from './controls';
 
-/** O ponteiro pode começar um GESTO? Dedo e caneta sim; mouse só o esquerdo. */
+/** O ponteiro pode começar um GESTO no canvas? Só dedo e caneta; mouse nunca. */
 export function botaoDeGesto(e: { pointerType: string; button: number }): boolean {
-  return e.pointerType !== 'mouse' || e.button === 0;
+  return e.pointerType !== 'mouse';
 }
 
 /** É o começo de um giro de câmera (mouse, botão direito)? */

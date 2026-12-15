@@ -47,7 +47,9 @@ redesenhado com o operador ([conceito](../conceito/nucleo.md)).
   giro solta no `pointerup`, ao sair da janela e no `blur`. A roda dá zoom
   pelo caminho da pinça (`setHeight`, pitch junto): para frente aproxima,
   `deltaMode` normalizado e teto por evento, para mouse e touchpad renderem
-  parecido. Só o botão esquerdo (ou dedo/caneta) vira gesto. Regras e escuta
+  parecido. No canvas o mouse não faz gesto nenhum (nem rota, toque, duplo
+  toque ou segurar; o esquerdo não age no jogo): no computador o andar é o
+  WASD. HUD e painéis seguem clicáveis; dedo e caneta seguem iguais. Regras e escuta
   em [`mouse.ts`](../../web/src/mouse.ts).
 - [`comandos.ts`](../../web/src/sim/comandos.ts),
   [`alvos.ts`](../../web/src/sim/alvos.ts),

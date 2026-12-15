@@ -11,10 +11,10 @@ function evento(tipo: string, campos: Campos): Event {
 }
 
 describe('mouse: regras', () => {
-  it('só dedo, caneta e o botão ESQUERDO do mouse começam gesto', () => {
+  it('só dedo e caneta começam gesto; o mouse, nenhum botão', () => {
     expect(botaoDeGesto({ pointerType: 'touch', button: 0 })).toBe(true);
     expect(botaoDeGesto({ pointerType: 'pen', button: 0 })).toBe(true);
-    expect(botaoDeGesto({ pointerType: 'mouse', button: 0 })).toBe(true);
+    expect(botaoDeGesto({ pointerType: 'mouse', button: 0 })).toBe(false);
     expect(botaoDeGesto({ pointerType: 'mouse', button: 2 })).toBe(false);
     expect(botaoDeGesto({ pointerType: 'mouse', button: 1 })).toBe(false);
     expect(botaoDeGiro({ pointerType: 'mouse', button: 2 })).toBe(true);

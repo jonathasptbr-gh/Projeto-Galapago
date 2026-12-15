@@ -2664,7 +2664,7 @@ function onBarUp(): void {
 }
 
 function onDown(e: PointerEvent): void {
-  if (!gestos || !botaoDeGesto(e)) return; // o botão direito gira a câmera (mouse.ts)
+  if (!gestos || !botaoDeGesto(e)) return; // mouse não faz gesto; o direito gira a câmera (mouse.ts)
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   canvas.setPointerCapture(e.pointerId);
   if (pointers.size >= 2) {

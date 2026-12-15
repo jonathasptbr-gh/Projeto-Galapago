@@ -10,6 +10,22 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
   const responses = [];
   const consoleTasks = [];
   let scenario;
+  // DEDO real (2026-12-15): no canvas o mouse não faz gesto (no computador o
+  // andar é o WASD), então o arrasto vem de toques do próprio Chromium pelo
+  // CDP — `pointerType: 'touch'`, e o `touchCancel` vira `pointercancel` real.
+  let cdp;
+  const dedo = async (tipo, x = 0, y = 0) => {
+    cdp ??= await page.context().newCDPSession(page);
+    const fim = tipo === 'touchEnd' || tipo === 'touchCancel';
+    await cdp.send('Input.dispatchTouchEvent', { type: tipo, touchPoints: fim ? [] : [{ x, y, id: 0 }] });
+  };
+  const arrastarDedo = async (de, ate, passos) => {
+    await dedo('touchStart', de[0], de[1]);
+    for (let i = 1; i <= passos; i++) {
+      const u = i / passos;
+      await dedo('touchMove', de[0] + (ate[0] - de[0]) * u, de[1] + (ate[1] - de[1]) * u);
+    }
+  };
 
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.stack ?? error.message}`));
   page.on('crash', () => errors.push('A página do jogo encerrou inesperadamente'));
@@ -260,18 +276,25 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       await assertRendered();
     });
 
-    await test.step('arrasto real do mouse produz o traço do jogo', async () => {
+    await test.step('arrasto do mouse não desenha; arrasto real do dedo produz o traço do jogo', async () => {
       const before = await page.evaluate(() => JSON.stringify(window.__GALAPAGO__.corpo.traco));
       await page.mouse.move(130, 430);
       await page.mouse.down();
+      await page.mouse.move(280, 470, { steps: 6 });
+      await page.mouse.up();
+      await page.waitForTimeout(600);
+      expect(await page.evaluate((before) => {
+        const g = window.__GALAPAGO__;
+        return { mudou: JSON.stringify(g.corpo.traco) !== before, emRota: g.corpo.emRota() };
+      }, before), 'o mouse não faz gesto no canvas').toEqual({ mudou: false, emRota: false });
+      await arrastarDedo([130, 430], [280, 470], 6);
       try {
-        await page.mouse.move(280, 470, { steps: 6 });
         await expect.poll(() => page.evaluate((before) => {
           const g = window.__GALAPAGO__;
           return g.corpo.traco.length >= 2 && JSON.stringify(g.corpo.traco) !== before && g.pathView.dots.count > 0;
         }, before), { message: 'pointerdown/move → main.livePath → traço + pontos desenhados' }).toBe(true);
       } finally {
-        await page.mouse.up();
+        await dedo('touchEnd');
       }
       await assertRendered();
     });
@@ -303,22 +326,17 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
         // Captura: marca o instante ANTES de o main tratar o pointercancel.
         canvas.addEventListener('pointercancel', () => { window.__e2eInterrompido = true; }, { capture: true });
       });
-      await page.mouse.move(140, 520);
-      await page.mouse.down();
+      await arrastarDedo([140, 520], [300, 540], 6);
+      let cancelado = false;
       try {
-        await page.mouse.move(300, 540, { steps: 6 });
         await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.traco.length >= 2), {
           message: 'o desenho ao vivo já virou caminho antes da interrupção',
         }).toBe(true);
-        // O sistema interrompe o toque: evento real do navegador no canvas do
-        // jogo, com o pointerId do mouse do Playwright (1 no Chromium).
-        await page.evaluate(() => {
-          document.getElementById('game').dispatchEvent(new PointerEvent('pointercancel', {
-            pointerId: 1, pointerType: 'mouse', bubbles: true, cancelable: true,
-          }));
-        });
+        // O sistema interrompe o toque: o Chromium manda `pointercancel` real.
+        await dedo('touchCancel');
+        cancelado = true;
       } finally {
-        await page.mouse.up();
+        if (!cancelado) await dedo('touchEnd');
       }
       // A janela do toque duplo passa: nenhum toque pendente pode virar tiro.
       await page.waitForTimeout(600);
