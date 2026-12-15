@@ -88,7 +88,7 @@
 
 ### Mapa documental
 
-- Direção e método: [conceito](docs/CONCEITO.md), [estudo narrativo](docs/ESTUDO-CONCEITO-NARRATIVO.md), [estudo da folhagem T3](docs/ESTUDO-T3-FOLHAGEM.md), [estudo da beira viva R7](docs/ESTUDO-R7-BEIRA-VIVA.md), [estudo das montanhas M0](docs/ESTUDO-M0-MONTANHAS.md), [estudo PX do estilo de imagem](docs/ESTUDO-PX-ESTILO.md), [roadmap](docs/ROADMAP.md), [protocolo de agentes](docs/PROTOCOLO-AGENTES.md).
+- Direção e método: [conceito](docs/CONCEITO.md), [estudo narrativo](docs/ESTUDO-CONCEITO-NARRATIVO.md), [estudo da folhagem T3](docs/ESTUDO-T3-FOLHAGEM.md), [estudo da beira viva R7](docs/ESTUDO-R7-BEIRA-VIVA.md), [estudo das montanhas M0](docs/ESTUDO-M0-MONTANHAS.md), [estudo PX do estilo de imagem](docs/ESTUDO-PX-ESTILO.md), [estudo GEO da geometria](docs/ESTUDO-GEOMETRIA.md), [roadmap](docs/ROADMAP.md), [protocolo de agentes](docs/PROTOCOLO-AGENTES.md).
 - Guias do que existe: [web](docs/guias/web.md), [mundo](docs/guias/mundo.md), [água](docs/guias/agua.md), [clima, vento e fogo](docs/guias/clima.md), [flora](docs/guias/flora.md), [criatura e controles](docs/guias/criatura.md), [arte e modelos](docs/guias/arte.md).
 - Conceitos por decidir: [ecossistema](docs/conceito/ecossistema.md), [elementos e destruição](docs/conceito/elementos.md), [calibração do mundo](docs/conceito/mundo.md), [biomas com lógica de globo](docs/conceito/biomas.md), [montanha](docs/conceito/montanha.md), [núcleo do jogo](docs/conceito/nucleo.md), [tabela de elementos da criatura](docs/conceito/tabela-elementos-criatura.md), [estilo visual](docs/conceito/estilo.md), [água](docs/conceito/agua.md).
 - Máquina e sessão: [ambiente e credenciais](docs/AMBIENTE.md), [modelo de prompt de sessão](docs/PROMPT-DE-SESSAO.md).
