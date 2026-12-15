@@ -63,10 +63,23 @@ export interface PedidoPreparo {
    * vegetação da janela.
    */
   soChunks?: boolean;
+  /**
+   * L4 (fila por chunk): `false` = a resposta não leva os dados da JANELA
+   * (mapa, vegetação, estático), só os dos chunks pedidos (como `soChunks`,
+   * mas com a grama numa região só). Ausente: `true`, como antes.
+   */
+  janela?: boolean;
 }
 
-/** Resposta de um pedido `soChunks`. */
+/** Resposta de um pedido `soChunks` (ou `janela: false`). */
 export type DadosChunks = Pick<DadosJanelaPreparados, 'gramaChunks' | 'margens' | 'floras' | 'chunksMapa'>;
+
+/**
+ * L4: o último par (mapa já com os selos, vegetação) por chave `origem +
+ * número de selos` (e semente e perfil da flora): o pedido seguinte de chunks
+ * da mesma janela não gera o mapa de novo.
+ */
+let par: { chave: string; mapa: DadosJanelaPreparados['mapa']; vegetacao: DadosJanelaPreparados['vegetacao'] } | null = null;
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
@@ -76,15 +89,20 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora>) => {
     return;
   }
   const { id, origemX, origemZ, semente, chunks, edicoes, perfilFlora, estatico, soChunks } = ev.data;
+  const janela = !soChunks && ev.data.janela !== false;
   const t0 = performance.now();
   if (!memoria || memoria.semente !== semente) memoria = novaMemoriaJanela(semente);
-  const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, perfilFlora, resumoFlora, { estatico: !!estatico && !soChunks, gramaPorChunk: !!soChunks, memoria, estiloGrama: ESTILO_GRAMA });
+  const chave = `${semente}:${origemX},${origemZ}:${edicoes?.length ?? 0}:${perfilFlora ?? ''}`;
+  const reuso = par && par.chave === chave ? { mapa: par.mapa, vegetacao: par.vegetacao } : undefined;
+  const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, perfilFlora, resumoFlora, { estatico: !!estatico && janela, gramaPorChunk: !!soChunks, memoria, estiloGrama: ESTILO_GRAMA, ...(reuso ? { par: reuso } : {}) });
   const ms = performance.now() - t0;
-  if (soChunks) {
+  // O mapa fica guardado: na resposta da janela os buffers dele são copiados.
+  par = { chave, mapa: dados.mapa, vegetacao: dados.vegetacao };
+  if (!janela) {
     // Só o que é dos chunks: o mapa e a vegetação ficam (não atravessam).
     const parte: DadosChunks = { gramaChunks: dados.gramaChunks, margens: dados.margens, floras: dados.floras, chunksMapa: dados.chunksMapa };
     escopo.postMessage({ id, chunks: parte, ms: Number(ms.toFixed(1)) }, [...new Set(buffersDosChunks(parte))]);
     return;
   }
-  escopo.postMessage({ id, dados, ms: Number(ms.toFixed(1)) }, buffersDePreparo(dados));
+  escopo.postMessage({ id, dados, ms: Number(ms.toFixed(1)) }, buffersDePreparo(dados, true));
 };

@@ -179,6 +179,13 @@ export interface OpcoesPreparo {
    * instâncias que a clareira apaga.
    */
   estiloGrama?: ParamsEstiloGrama;
+  /**
+   * L4: o mapa (já com os selos do pedido) e a vegetação desta MESMA janela,
+   * guardados de um pedido anterior com a mesma origem e os mesmos selos: um
+   * pedido só de chunks não gera o mapa de novo. Quem passa garante a chave
+   * (origem, semente, número de selos, perfil da flora).
+   */
+  par?: { mapa: MapaGerado; vegetacao: VegetacaoMapa };
 }
 
 /**
@@ -243,21 +250,28 @@ export function prepararJanela(
   const t0 = performance.now();
   const memoria = opcoes.memoria && opcoes.memoria.semente === semente ? opcoes.memoria : undefined;
   const memo: MemoChunks = memoria ? new MemoComMemoria(memoria) : new Map();
-  const mapa = gerarJanela(origemX, origemZ, semente, memoria);
+  const par = opcoes.par && opcoes.par.mapa.origem[0] === origemX && opcoes.par.mapa.origem[1] === origemZ
+    && opcoes.par.mapa.semente === semente ? opcoes.par : undefined;
+  const mapa = par ? par.mapa : gerarJanela(origemX, origemZ, semente, memoria);
   // T6: cratera/aterro entram no campo antes da grama, que planta na altura dele.
-  if (mapa.relevo) {
+  if (mapa.relevo && !par) {
     aplicarEdicoes(mapa.relevo, edicoes);
     mapa.edicoesGrama = edicoes.length;
   }
   const tMapa = performance.now();
-  const vegetacao = gerarVegetacao(mapa, semente, {
-    densidade: DENSIDADE_ARVORES_JOGO,
-    semTufos: true,
-    ...(perfilFlora ? { perfilFlora } : {}),
-  });
-  // B2 (2026-12-14): árvore no fundo de cratera não existe, como no caminho
-  // síncrono (`gerarVegetacaoDaJanela`); sem isto ela voltava na `Mundo`.
-  removerArvoresDasCrateras(vegetacao, crateras(edicoes));
+  let vegetacao: VegetacaoMapa;
+  if (par) {
+    vegetacao = par.vegetacao;
+  } else {
+    vegetacao = gerarVegetacao(mapa, semente, {
+      densidade: DENSIDADE_ARVORES_JOGO,
+      semTufos: true,
+      ...(perfilFlora ? { perfilFlora } : {}),
+    });
+    // B2 (2026-12-14): árvore no fundo de cratera não existe, como no caminho
+    // síncrono (`gerarVegetacaoDaJanela`); sem isto ela voltava na `Mundo`.
+    removerArvoresDasCrateras(vegetacao, crateras(edicoes));
+  }
   const tVegetacao = performance.now();
   const gramaChunks = opcoes.gramaPorChunk
     ? chunks.map((c) => gramaDosChunks([c], semente, memo, mapa.relevo, opcoes.estiloGrama)[0])
@@ -321,9 +335,17 @@ export function prepararJanela(
 }
 
 /** Buffers que podem atravessar o Worker sem cópia (transferables). */
-export function buffersDePreparo(dados: DadosJanelaPreparados): ArrayBuffer[] {
-  const out: ArrayBuffer[] = [dados.mapa.pesos.buffer as ArrayBuffer];
-  if (dados.mapa.relevo) out.push(dados.mapa.relevo.base.buffer as ArrayBuffer);
+export function buffersDePreparo(
+  dados: DadosJanelaPreparados,
+  /**
+   * L4: o Worker guarda o mapa para o pedido seguinte da mesma janela: os
+   * buffers dele são copiados na mensagem, não transferidos (transferir os
+   * soltaria do lado de quem guarda).
+   */
+  manterMapa = false
+): ArrayBuffer[] {
+  const out: ArrayBuffer[] = manterMapa ? [] : [dados.mapa.pesos.buffer as ArrayBuffer];
+  if (dados.mapa.relevo && !manterMapa) out.push(dados.mapa.relevo.base.buffer as ArrayBuffer);
   if (dados.estatico) out.push(...buffersDoEstatico(dados.estatico));
   out.push(...buffersDosChunks(dados));
   // Um buffer só pode aparecer uma vez na lista de transferência.
