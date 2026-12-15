@@ -34,7 +34,7 @@ import type { DadosJanelaPreparados } from './sim/mapa/preparo';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import type { Mundo } from './sim/mundo';
 import type { Superficie } from './sim/superficie';
-import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
+import { chunksAlcancados, selosAlcancamChunk, type EdicaoRelevo } from './sim/mapa/edicao_relevo';
 import type { EstaticoJanela } from './sim/mapa/estatico_janela';
 import type { ChunkMapa } from './sim/mapa/chunk';
 import type { DadosDoChunk, FonteChunk } from './mundo_chunks';
@@ -44,6 +44,7 @@ import {
   CoordenadorJanela,
   LIMIAR_TAREFA_MS,
   MARGEM_SHIFT,
+  PREFETCH_DISCORDANCIA_QUADROS,
   PREFETCH_DISTANCIA,
   PREFETCH_FOLGA,
   PREFETCH_ORCAMENTO_MS,
@@ -73,6 +74,22 @@ export const MARGEM_NECESSARIA = 8;
 export const VEL_NOMINAL = 0.15;
 /** Penalidade (quadros) do chunk que a pegada não cruza na trajetória atual. */
 export const PENALIDADE_FORA = 600;
+/**
+ * Quadros seguidos sem o corpo andar antes de contar como PARADO. A 120 Hz
+ * (ou com jitter a 60 Hz, ou planejando o gesto) há quadros sem passo de
+ * física: `corpo − corpoAnterior` dá zero num quadro só, e W2 sumia e W1
+ * virava a direção mais próxima — as janelas preparadas iam embora. Até lá
+ * vale a velocidade do último quadro COM movimento.
+ */
+export const QUADROS_PARADO = 10;
+/** Janelas em preparo guardadas (W1, W2 e uma que deixou de ser alvo há pouco). */
+export const MAX_JANELAS = 3;
+/**
+ * Anel (chunks) em volta da janela atual onde os dados de chunk do Worker
+ * ficam guardados e os chunks ficam protegidos do despejo: a coluna da frente
+ * de W2 está a 2 chunks da janela atual.
+ */
+export const ANEL_GUARDA = 2;
 
 /** Retângulo no chão em células de MUNDO (`x1`, `z1` exclusivos). */
 export interface Caixa {
@@ -101,6 +118,10 @@ export interface CenaFila<C extends ConteudoFila> extends CenaStreaming<C> {
   montarChunkJa(cx: number, cz: number, fonte: FonteChunk): void;
   guardarMapa(chunks: readonly ChunkMapa[]): void;
   protegerChunks(chaves: ReadonlySet<string>): void;
+  /** O chunk está na fila de refeitos de uma cratera (a fila não o monta nem pede). */
+  refeitoPendente(cx: number, cz: number): boolean;
+  /** Um selo novo alcança o chunk sem jobs com dados do Worker: os dados voltam a faltar. */
+  soltarDadosVelhos(cx: number, cz: number): boolean;
 }
 
 export interface DepsFila<C extends ConteudoFila> extends DepsCoordenador<C> {
@@ -148,20 +169,119 @@ export function distanciaChebyshev(a: Caixa, b: Caixa): number {
  * cruzar a caixa `b` (teste de lajes). 0 se já cruza; `Infinity` se nunca.
  */
 export function tempoAteRetangulo(b: Caixa, r: Caixa, vx: number, vz: number): number {
+  return tempoAteRetanguloEm(b.x0, b.z0, b.x1, b.z1, r, vx, vz);
+}
+
+/** `tempoAteRetangulo` com a caixa em números (sem alocar: roda por chunk e por quadro). */
+function tempoAteRetanguloEm(bx0: number, bz0: number, bx1: number, bz1: number, r: Caixa, vx: number, vz: number): number {
   let entra = 0;
   let sai = Infinity;
-  const eixo = (b0: number, b1: number, r0: number, r1: number, v: number): boolean => {
-    if (Math.abs(v) < 1e-9) return r0 < b1 && r1 > b0;
-    // r0 + v·t < b1 e r1 + v·t > b0
-    const t1 = (b1 - r0) / v;
-    const t2 = (b0 - r1) / v;
+  // r0 + v·t < b1 e r1 + v·t > b0, eixo a eixo.
+  if (Math.abs(vx) < 1e-9) {
+    if (!(r.x0 < bx1 && r.x1 > bx0)) return Infinity;
+  } else {
+    const t1 = (bx1 - r.x0) / vx;
+    const t2 = (bx0 - r.x1) / vx;
     entra = Math.max(entra, Math.min(t1, t2));
     sai = Math.min(sai, Math.max(t1, t2));
-    return true;
-  };
-  if (!eixo(b.x0, b.x1, r.x0, r.x1, vx)) return Infinity;
-  if (!eixo(b.z0, b.z1, r.z0, r.z1, vz)) return Infinity;
+  }
+  if (Math.abs(vz) < 1e-9) {
+    if (!(r.z0 < bz1 && r.z1 > bz0)) return Infinity;
+  } else {
+    const t1 = (bz1 - r.z0) / vz;
+    const t2 = (bz0 - r.z1) / vz;
+    entra = Math.max(entra, Math.min(t1, t2));
+    sai = Math.min(sai, Math.max(t1, t2));
+  }
   return entra < sai ? entra : Infinity;
+}
+
+/** Distância Chebyshev da caixa do chunk `(cx, cz)` à caixa `a` (sem alocar). */
+function distanciaDoChunk(cx: number, cz: number, ax0: number, az0: number, ax1: number, az1: number): number {
+  const bx0 = cx * TAMANHO_CHUNK, bz0 = cz * TAMANHO_CHUNK;
+  const dx = Math.max(0, bx0 - ax1, ax0 - (bx0 + TAMANHO_CHUNK));
+  const dz = Math.max(0, bz0 - az1, az0 - (bz0 + TAMANHO_CHUNK));
+  return Math.max(dx, dz);
+}
+
+/** O chunk `(cx, cz)` cruza a caixa `r` ampliada por `margem` (sem alocar)? */
+function chunkCruza(cx: number, cz: number, r: Caixa, margem = 0): boolean {
+  const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
+  return x0 < r.x1 + margem && x0 + TAMANHO_CHUNK > r.x0 - margem && z0 < r.z1 + margem && z0 + TAMANHO_CHUNK > r.z0 - margem;
+}
+
+/**
+ * Os chunks (sem repetição) de uma lista de origens, com o grupo de cada um
+ * (para ordenar) e a chave: refeitos só quando as origens mudam (a fila os
+ * percorre todo quadro).
+ */
+class ChunksDasOrigens {
+  /** `[ox, oz, grupo]` de cada origem pedida (as `n` primeiras valem). */
+  private readonly origens: number[] = [];
+  private n = 0;
+  /** Quantas origens a lista montada tem (-1: nunca montou). */
+  private nMontada = -1;
+  private mudou = false;
+  readonly cx: number[] = [];
+  readonly cz: number[] = [];
+  readonly chave: string[] = [];
+  readonly grupo: number[] = [];
+
+  /** Começa a lista de origens deste quadro. */
+  comecar(): this {
+    this.n = 0;
+    this.mudou = false;
+    return this;
+  }
+
+  /** A origem seguinte, com o grupo dos chunks dela. */
+  somar(o: readonly [number, number], g = 0): this {
+    const i = this.n * 3;
+    const v = this.origens;
+    if (v[i] !== o[0] || v[i + 1] !== o[1] || v[i + 2] !== g) {
+      v[i] = o[0];
+      v[i + 1] = o[1];
+      v[i + 2] = g;
+      this.mudou = true;
+    }
+    this.n++;
+    return this;
+  }
+
+  /** Fecha a lista: refaz os chunks só se as origens mudaram. */
+  terminar(): this {
+    if (!this.mudou && this.n === this.nMontada) return this;
+    this.nMontada = this.n;
+    this.cx.length = 0;
+    this.cz.length = 0;
+    this.chave.length = 0;
+    this.grupo.length = 0;
+    const vistos = new Set<string>();
+    for (let i = 0; i < this.n; i++) {
+      const g = this.origens[i * 3 + 2];
+      for (const [cx, cz] of chunksDeOrigem(this.origens[i * 3], this.origens[i * 3 + 1])) {
+        const k = chaveChunk(cx, cz);
+        if (vistos.has(k)) continue;
+        vistos.add(k);
+        this.cx.push(cx);
+        this.cz.push(cz);
+        this.chave.push(k);
+        this.grupo.push(g);
+      }
+    }
+    return this;
+  }
+
+  /** Atalho: uma ou duas origens do grupo 0. */
+  de(a: readonly [number, number], b?: readonly [number, number]): this {
+    this.comecar().somar(a);
+    if (b) this.somar(b);
+    return this.terminar();
+  }
+
+  get tamanho(): number {
+    return this.cx.length;
+  }
 }
 
 /** Os dados de chunk do Worker guardados até a cena poder recebê-los. */
@@ -200,6 +320,8 @@ interface JanelaFila<C> {
   msDados: number;
   msCena: number;
   prontaLogada: boolean;
+  /** Quadros seguidos fora de W1/W2 (sai em `PREFETCH_DISCORDANCIA_QUADROS`). */
+  foraDosAlvos: number;
 }
 
 export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStreaming {
@@ -235,10 +357,33 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
   private vz = 0;
   private corpoX = 0;
   private corpoZ = 0;
+  /** A velocidade do último quadro COM movimento e quantos quadros sem mover desde ele. */
+  private ultimoVx = 0;
+  private ultimoVz = 0;
+  private quadrosSemMover = QUADROS_PARADO;
+  /** Quantos selos (`deps.edicoes`) a fila já viu. */
+  private selosVistos = 0;
+  /** O conjunto protegido do despejo mudou (refeito só então). */
+  private protecaoSuja = true;
+  private protecaoOx = Number.NaN;
+  private protecaoOz = Number.NaN;
+  // Listas reaproveitadas entre quadros (a fila roda todo quadro).
+  private readonly candFalta1 = new ChunksDasOrigens();
+  private readonly candFaltaA = new ChunksDasOrigens();
+  private readonly candFaltaB = new ChunksDasOrigens();
+  private readonly candMontagem = new ChunksDasOrigens();
+  private readonly bufFaltaA: Array<[number, number]> = [];
+  private readonly bufFaltaB: Array<[number, number]> = [];
+  private readonly bufOrdem: Array<[number, number]> = [];
+  private readonly bufIdx: number[] = [];
+  private readonly bufPrio: number[] = [];
+  private readonly bufJanelas: Array<JanelaFila<C>> = [];
 
   constructor(deps: DepsFila<C>) {
     this.deps = deps;
     this.margem = deps.margem ?? MARGEM_SHIFT;
+    // Os selos do save já estão em tudo o que nasce daqui em diante.
+    this.selosVistos = deps.edicoes?.().length ?? 0;
   }
 
   // --- estado público -------------------------------------------------------
@@ -353,6 +498,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     this.porta?.encerrar();
     this.porta = null;
     this.emVooJanela = null;
+    this.protecaoSuja = true;
     this.pedidosJanela.clear();
     const pendentes = [...this.pedidosChunks.values()];
     this.pedidosChunks.clear();
@@ -373,7 +519,10 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     }
     const meta = this.pedidosJanela.get(r.id);
     this.pedidosJanela.delete(r.id);
-    if (this.emVooJanela && this.emVooJanela.id === r.id) this.emVooJanela = null;
+    if (this.emVooJanela && this.emVooJanela.id === r.id) {
+      this.emVooJanela = null;
+      this.protecaoSuja = true;
+    }
     const d: DadosJanelaPreparados | undefined = r.dados ?? undefined;
     if (d?.mapa) {
       // Os dados da janela servem a quem tem a MESMA origem, qualquer que seja
@@ -396,9 +545,14 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     }
   }
 
-  /** Separa a resposta por chunk e guarda o que a cena ainda não tem. */
+  /**
+   * Separa a resposta por chunk e guarda o que a cena ainda não tem. Chunk que
+   * um selo feito depois do pedido alcança fica de fora (os dados dele estão
+   * velhos): volta a faltar e é pedido de novo.
+   */
   private guardarChunks(parte: DadosChunks, selos: number): void {
     const { cena } = this.deps;
+    const edicoes = this.deps.edicoes?.() ?? [];
     if (parte.chunksMapa?.length) cena.guardarMapa(parte.chunksMapa);
     const porChave = new Map<string, ChunkGuardado>();
     const de = (cx: number, cz: number): ChunkGuardado => {
@@ -412,7 +566,37 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     for (const f of parte.floras ?? []) de(f.cx, f.cz).dados.flora = f;
     for (const [k, e] of porChave) {
       if (cena.chunkTemDados(e.cx, e.cz)) continue;
+      if (selosAlcancamChunk(edicoes, selos, e.cx, e.cz)) continue;
       this.dadosChunk.set(k, e);
+      this.protecaoSuja = true;
+    }
+  }
+
+  /**
+   * Selo novo (cratera/aterro): os dados de chunk guardados que ele alcança
+   * estão velhos e saem; os chunks da cena com dados do Worker que ele alcança
+   * e que não começaram voltam a "sem dados" (a fila os pede de novo ao
+   * Worker; sem isto a cena calcularia margem, lâmina e flora no quadro). Os
+   * da fila de refeitos ficam com a cena (ela mesma pede os dados deles).
+   */
+  private verSelos(): void {
+    const edicoes = this.deps.edicoes?.();
+    const n = edicoes?.length ?? 0;
+    if (n === this.selosVistos) return;
+    const desde = this.selosVistos;
+    this.selosVistos = n;
+    if (!edicoes || n < desde) return;
+    const { cena } = this.deps;
+    for (const [k, e] of this.dadosChunk) {
+      if (!selosAlcancamChunk(edicoes, e.dados.baseSelos, e.cx, e.cz)) continue;
+      this.dadosChunk.delete(k);
+      this.protecaoSuja = true;
+    }
+    for (let s = desde; s < n; s++) {
+      for (const [cx, cz] of chunksAlcancados(edicoes[s])) {
+        if (cena.refeitoPendente(cx, cz)) continue;
+        cena.soltarDadosVelhos(cx, cz);
+      }
     }
   }
 
@@ -425,12 +609,12 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const atual = this.deps.gerente.origem;
     // 1. Os dados da janela W1 (com os chunks mais urgentes dela).
     if (!j1.dados && !j1.pedida) {
-      this.enviar(j1.origem, true, this.lote(this.faltandoEm([j1.origem]), j1.origem));
+      this.enviar(j1.origem, true, this.lote(this.faltandoEm(this.candFalta1.de(j1.origem), this.bufFaltaB), j1.origem));
       return;
     }
     if (!OTIM.dadosW2Antes) {
       // 2. Os chunks mais urgentes de W1 (e da atual, depois de uma troca forçada).
-      const grupoA = this.faltandoEm([j1.origem, atual]);
+      const grupoA = this.faltandoEm(this.candFaltaA.de(j1.origem, atual), this.bufFaltaA);
       if (grupoA.length) {
         const [cx, cz] = grupoA[0];
         const origem = dentro(j1.origem, cx, cz) ? j1.origem : atual;
@@ -439,11 +623,11 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       }
       // 3. W2 só depois de W1 inteira guardada ou pedida.
       if (!j2) return;
+      const grupoB = this.faltandoEm(this.candFaltaB.de(j2.origem), this.bufFaltaB);
       if (!j2.dados && !j2.pedida) {
-        this.enviar(j2.origem, true, this.lote(this.faltandoEm([j2.origem]), j2.origem));
+        this.enviar(j2.origem, true, this.lote(grupoB, j2.origem));
         return;
       }
-      const grupoB = this.faltandoEm([j2.origem]);
       if (grupoB.length) this.enviar(j2.origem, false, this.lote(grupoB, j2.origem));
       return;
     }
@@ -459,7 +643,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       this.enviar(j2.origem, true, []);
       return;
     }
-    const grupoA = this.faltandoEm([j1.origem, atual]);
+    const grupoA = this.faltandoEm(this.candFaltaA.de(j1.origem, atual), this.bufFaltaA);
     if (grupoA.length) {
       const [cx, cz] = grupoA[0];
       const origem = dentro(j1.origem, cx, cz) ? j1.origem : atual;
@@ -467,27 +651,35 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       return;
     }
     if (!j2) return;
-    const grupoB = this.faltandoEm([j2.origem]);
+    const grupoB = this.faltandoEm(this.candFaltaB.de(j2.origem), this.bufFaltaB);
     if (grupoB.length) this.enviar(j2.origem, false, this.lote(grupoB, j2.origem));
   }
 
-  /** Chunks das janelas dadas sem dados (nem guardados, nem em voo, nem na cena), por urgência. */
-  private faltandoEm(origens: ReadonlyArray<readonly [number, number]>): Array<[number, number]> {
+  /**
+   * Chunks das janelas dadas sem dados (nem guardados, nem em voo, nem na
+   * cena, nem refeitos de uma cratera — a cena pede os dados desses), por
+   * urgência. Devolve `buf` (reaproveitado entre quadros).
+   */
+  private faltandoEm(cand: ChunksDasOrigens, buf: Array<[number, number]>): Array<[number, number]> {
     const { cena } = this.deps;
-    const vistos = new Set<string>();
-    const lista: Array<{ c: [number, number]; p: number; i: number }> = [];
-    for (const o of origens) {
-      for (const c of chunksDeOrigem(o[0], o[1])) {
-        const k = chaveChunk(c[0], c[1]);
-        if (vistos.has(k)) continue;
-        vistos.add(k);
-        if (this.dadosChunk.has(k) || this.emVooJanela?.chaves.has(k) || cena.chunkTemDados(c[0], c[1])) continue;
-        lista.push({ c, p: this.prioridade(c[0], c[1]), i: lista.length });
-      }
+    const idx = this.bufIdx;
+    const prio = this.bufPrio;
+    idx.length = 0;
+    buf.length = 0;
+    const voo = this.emVooJanela?.chaves;
+    for (let i = 0; i < cand.tamanho; i++) {
+      const cx = cand.cx[i];
+      const cz = cand.cz[i];
+      const k = cand.chave[i];
+      if (this.dadosChunk.has(k) || voo?.has(k) || cena.chunkTemDados(cx, cz) || cena.refeitoPendente(cx, cz)) continue;
+      prio[i] = this.prioridade(cx, cz);
+      idx.push(i);
     }
+    if (!idx.length) return buf;
     // Empate: a ordem das janelas (W1 primeiro).
-    lista.sort((a, b) => a.p - b.p || a.i - b.i);
-    return lista.map((x) => x.c);
+    if (idx.length > 1) idx.sort((a, b) => prio[a] - prio[b] || a - b);
+    for (const i of idx) buf.push([cand.cx[i], cand.cz[i]]);
+    return buf;
   }
 
   /** Até `LOTE_CHUNKS` chunks contíguos (4-vizinhos), o primeiro da lista e os mais urgentes em volta. */
@@ -519,6 +711,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       enviadoEm: this.agora(),
     };
     this.emVooJanela = meta;
+    this.protecaoSuja = true;
     this.pedidosJanela.set(id, meta);
     if (janela) {
       const j = this.janelas.get(chaveOrigem(origem));
@@ -542,13 +735,14 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
 
   /** Tempo (quadros) até o chunk entrar na tela; sem pegada, a distância ao corpo. */
   private prioridade(cx: number, cz: number): number {
-    const b = caixaDoChunk(cx, cz);
-    if (this.peg) {
-      const t = tempoAteRetangulo(b, this.peg, this.vx, this.vz);
-      return Number.isFinite(t) ? t : distanciaChebyshev(b, this.peg) / VEL_NOMINAL + PENALIDADE_FORA;
+    const peg = this.peg;
+    if (peg) {
+      const x0 = cx * TAMANHO_CHUNK;
+      const z0 = cz * TAMANHO_CHUNK;
+      const t = tempoAteRetanguloEm(x0, z0, x0 + TAMANHO_CHUNK, z0 + TAMANHO_CHUNK, peg, this.vx, this.vz);
+      return Number.isFinite(t) ? t : distanciaDoChunk(cx, cz, peg.x0, peg.z0, peg.x1, peg.z1) / VEL_NOMINAL + PENALIDADE_FORA;
     }
-    const p = { x0: this.corpoX, z0: this.corpoZ, x1: this.corpoX, z1: this.corpoZ };
-    return distanciaChebyshev(b, p) / VEL_NOMINAL;
+    return distanciaDoChunk(cx, cz, this.corpoX, this.corpoZ, this.corpoX, this.corpoZ) / VEL_NOMINAL;
   }
 
   /** Lê o quadro: corpo, velocidade, pegada, W1 e W2. */
@@ -558,14 +752,27 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const anterior = this.deps.corpoAnterior();
     const localX = pos.x / PX_CELULA;
     const localZ = pos.y / PX_CELULA;
-    const dir = { x: (pos.x - anterior.x) / PX_CELULA, z: (pos.y - anterior.y) / PX_CELULA };
+    // A velocidade do último quadro COM movimento: um quadro sem passo de
+    // física (120 Hz, jitter, gesto planejando) não vira "parado"; só
+    // `QUADROS_PARADO` quadros seguidos sem andar.
+    const qx = (pos.x - anterior.x) / PX_CELULA;
+    const qz = (pos.y - anterior.y) / PX_CELULA;
+    if (Math.hypot(qx, qz) >= 1e-4) {
+      this.ultimoVx = qx;
+      this.ultimoVz = qz;
+      this.quadrosSemMover = 0;
+    } else if (this.quadrosSemMover < QUADROS_PARADO) {
+      this.quadrosSemMover++;
+    }
+    const andando = this.quadrosSemMover < QUADROS_PARADO;
+    const dir = andando ? { x: this.ultimoVx, z: this.ultimoVz } : { x: 0, z: 0 };
     const [ox, oz] = gerente.origem;
     this.vx = dir.x;
     this.vz = dir.z;
     this.corpoX = ox + localX;
     this.corpoZ = oz + localZ;
     this.peg = this.deps.pegada?.() ?? null;
-    const parado = Math.hypot(dir.x, dir.z) < 1e-4;
+    const parado = !andando;
     const direcao = parado
       ? direcaoMaisProxima(ox, oz, localX, localZ, this.margem, PREFETCH_DISTANCIA)
       : direcaoPeloMovimento(dir, localX, localZ, this.margem);
@@ -606,8 +813,10 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       msDados: 0,
       msCena: 0,
       prontaLogada: false,
+      foraDosAlvos: 0,
     };
     this.janelas.set(chave, j);
+    this.protecaoSuja = true;
     return j;
   }
 
@@ -615,6 +824,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     if (j.conteudo) this.deps.cena.descartarConteudo(j.conteudo);
     j.conteudo = null;
     this.janelas.delete(j.chave);
+    this.protecaoSuja = true;
   }
 
   /** A janela preparada ainda serve para a posição atual (corpo perto da borda dela)? */
@@ -633,19 +843,52 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     return true;
   }
 
-  /** Só W1 e W2 ficam (sem alvo: as que ainda estão perto). Dado de chunk não sai. */
+  /**
+   * W1 e W2 ficam (e nascem, se faltam). Uma janela que deixou de ser alvo (a
+   * curva, o vagar, um quadro sem passo de física) fica mais um pouco — o
+   * pedido, os dados e a montagem dela não se perdem se o alvo voltar — e sai
+   * depois de `PREFETCH_DISCORDANCIA_QUADROS` quadros seguidos fora dos alvos,
+   * quando o corpo se afasta dela (`aindaPerto`) ou para abrir lugar
+   * (`MAX_JANELAS`: sai a mais antiga fora dos alvos). Sem alvo nenhum, ficam
+   * as que ainda estão perto. Dado de chunk não sai.
+   */
   private manterJanelas(): void {
-    const alvos = [this.w1, this.w2].filter((k): k is string => k !== null);
-    for (const j of [...this.janelas.values()]) {
-      if (alvos.length ? !alvos.includes(j.chave) : !this.aindaPerto(j)) this.removerJanela(j);
+    const w1 = this.w1;
+    const w2 = this.w2;
+    // (Apagar do Map durante a iteração é seguro: a entrada só não é visitada.)
+    for (const j of this.janelas.values()) {
+      if (j.chave === w1 || j.chave === w2) {
+        j.foraDosAlvos = 0;
+        continue;
+      }
+      if (w1 !== null) j.foraDosAlvos++;
+      if (j.foraDosAlvos >= PREFETCH_DISCORDANCIA_QUADROS || !this.aindaPerto(j)) this.removerJanela(j);
     }
-    for (const k of alvos) if (!this.janelas.has(k)) this.criarJanela(k);
+    if (w1 !== null && !this.janelas.has(w1)) this.criarJanela(w1);
+    if (w2 !== null && !this.janelas.has(w2)) this.criarJanela(w2);
+    while (this.janelas.size > MAX_JANELAS) {
+      let velha: JanelaFila<C> | null = null;
+      for (const j of this.janelas.values()) {
+        if (j.chave === w1 || j.chave === w2) continue;
+        velha = j;
+        break;
+      }
+      if (!velha) break;
+      this.removerJanela(velha);
+    }
   }
 
-  /** As janelas na ordem da montagem: W1, W2 (sem alvo, as que ficaram). */
+  /**
+   * As janelas na ordem da montagem: W1, W2 (sem alvo, as que ficaram). As
+   * que deixaram de ser alvo não montam. Devolve uma lista reaproveitada.
+   */
   private ordemJanelas(): Array<JanelaFila<C>> {
-    if (!this.w1) return [...this.janelas.values()];
-    const out: Array<JanelaFila<C>> = [];
+    const out = this.bufJanelas;
+    out.length = 0;
+    if (!this.w1) {
+      for (const j of this.janelas.values()) out.push(j);
+      return out;
+    }
     const j1 = this.janelas.get(this.w1);
     if (j1) out.push(j1);
     const j2 = this.w2 ? this.janelas.get(this.w2) : undefined;
@@ -653,13 +896,26 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     return out;
   }
 
-  /** `despejar` da cena não solta chunk de W1/W2 nem com dados guardados ou pedidos. */
+  /**
+   * `despejar` da cena não solta chunk das janelas em preparo, com dados
+   * guardados ou pedidos, nem os da janela atual mais `ANEL_GUARDA` chunks
+   * (a coluna da frente de W2). Refeito só quando algo disso muda.
+   */
   private proteger(): void {
+    const [ox, oz] = this.deps.gerente.origem;
+    if (!this.protecaoSuja && ox === this.protecaoOx && oz === this.protecaoOz) return;
+    this.protecaoSuja = false;
+    this.protecaoOx = ox;
+    this.protecaoOz = oz;
     const chaves = new Set<string>(this.dadosChunk.keys());
-    for (const k of this.emVooJanela?.chaves ?? []) chaves.add(k);
+    if (this.emVooJanela) for (const k of this.emVooJanela.chaves) chaves.add(k);
     for (const j of this.janelas.values()) {
       for (const [cx, cz] of chunksDeOrigem(j.origem[0], j.origem[1])) chaves.add(chaveChunk(cx, cz));
     }
+    const cx0 = Math.floor(ox / TAMANHO_CHUNK) - ANEL_GUARDA;
+    const cz0 = Math.floor(oz / TAMANHO_CHUNK) - ANEL_GUARDA;
+    const lado = CHUNKS_JANELA + 2 * ANEL_GUARDA;
+    for (let z = 0; z < lado; z++) for (let x = 0; x < lado; x++) chaves.add(chaveChunk(cx0 + x, cz0 + z));
     this.deps.cena.protegerChunks(chaves);
   }
 
@@ -678,21 +934,30 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
 
   /** Entrega à cena os dados de chunk guardados que já têm onde nascer. */
   private entregarDados(): void {
+    if (!this.dadosChunk.size) return;
     const { gerente, cena } = this.deps;
     for (const [k, e] of this.dadosChunk) {
       const fonte = this.fonte(e.cx, e.cz);
       if (!fonte) {
         // Sem janela que o cubra agora (o alvo mudou com o pedido em voo): o
-        // dado fica enquanto o chunk está perto (a janela atual mais um anel de
-        // chunks, onde W1 e W2 nascem) ou numa janela em preparo.
-        const relevante =
-          dentro(gerente.origem, e.cx, e.cz, 1) || [...this.janelas.values()].some((j) => dentro(j.origem, e.cx, e.cz));
-        if (!relevante) this.dadosChunk.delete(k);
+        // dado fica enquanto o chunk está perto (a janela atual mais
+        // `ANEL_GUARDA` chunks: W1 e W2 nascem ali) ou numa janela em preparo.
+        if (!dentro(gerente.origem, e.cx, e.cz, ANEL_GUARDA) && !this.numaJanela(e.cx, e.cz)) {
+          this.dadosChunk.delete(k);
+          this.protecaoSuja = true;
+        }
         continue;
       }
       cena.garantirChunk(e.cx, e.cz, fonte, e.dados);
       this.dadosChunk.delete(k);
+      this.protecaoSuja = true;
     }
+  }
+
+  /** O chunk é de alguma janela em preparo? */
+  private numaJanela(cx: number, cz: number): boolean {
+    for (const j of this.janelas.values()) if (dentro(j.origem, cx, cz)) return true;
+    return false;
   }
 
   /**
@@ -730,10 +995,22 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     return todos.filter(([cx, cz]) => cruza(caixaDoChunk(cx, cz), peg, MARGEM_NECESSARIA));
   }
 
+  /** Pronta para trocar: trabalhos da janela feitos e os necessários montados (sem alocar). */
   private pronta(j: JanelaFila<C>): boolean {
     if (!j.conteudo || !j.conteudo.janelaPronta) return false;
     const { cena } = this.deps;
-    return this.necessarios(j).every(([cx, cz]) => cena.chunkMontado(cx, cz));
+    const peg = this.peg;
+    const cx0 = Math.floor(j.origem[0] / TAMANHO_CHUNK);
+    const cz0 = Math.floor(j.origem[1] / TAMANHO_CHUNK);
+    for (let z = 0; z < CHUNKS_JANELA; z++) {
+      for (let x = 0; x < CHUNKS_JANELA; x++) {
+        const cx = cx0 + x;
+        const cz = cz0 + z;
+        if (peg && !chunkCruza(cx, cz, peg, MARGEM_NECESSARIA)) continue;
+        if (!cena.chunkMontado(cx, cz)) return false;
+      }
+    }
+    return true;
   }
 
   private fase(j: JanelaFila<C>): FasePrefetch {
@@ -742,30 +1019,34 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     return this.pronta(j) ? 'pronto' : 'cena';
   }
 
-  /** Os chunks a montar, por urgência: os da atual e de W1 antes dos de W2. */
-  private ordemMontagem(): Array<[number, number]> {
+  /**
+   * Os chunks a montar, por urgência: os da atual e de W1 antes dos de W2.
+   * Chunk na fila de refeitos de uma cratera não entra (o refeito o troca; o
+   * velho montado seria trabalho jogado fora). Devolve uma lista reaproveitada.
+   */
+  private ordemMontagem(janelas: ReadonlyArray<JanelaFila<C>>): Array<[number, number]> {
     const { cena, gerente } = this.deps;
-    const janelas = this.ordemJanelas();
-    const origensA: Array<readonly [number, number]> = [gerente.origem];
-    if (janelas[0]) origensA.push(janelas[0].origem);
-    const origensB: Array<readonly [number, number]> = janelas.slice(1).map((j) => j.origem);
-    const vistos = new Set<string>();
-    const lista: Array<{ c: [number, number]; g: number; p: number }> = [];
-    const somar = (origens: Array<readonly [number, number]>, g: number): void => {
-      for (const o of origens) {
-        for (const c of chunksDeOrigem(o[0], o[1])) {
-          const k = chaveChunk(c[0], c[1]);
-          if (vistos.has(k)) continue;
-          vistos.add(k);
-          if (cena.chunkMontado(c[0], c[1]) || !cena.chunkTemDados(c[0], c[1])) continue;
-          lista.push({ c, g, p: this.prioridade(c[0], c[1]) });
-        }
-      }
-    };
-    somar(origensA, 0);
-    somar(origensB, 1);
-    lista.sort((a, b) => a.g - b.g || a.p - b.p);
-    return lista.map((x) => x.c);
+    const cand = this.candMontagem.comecar().somar(gerente.origem, 0);
+    for (let i = 0; i < janelas.length; i++) cand.somar(janelas[i].origem, i === 0 ? 0 : 1);
+    cand.terminar();
+    const idx = this.bufIdx;
+    const prio = this.bufPrio;
+    const out = this.bufOrdem;
+    idx.length = 0;
+    out.length = 0;
+    for (let i = 0; i < cand.tamanho; i++) {
+      const cx = cand.cx[i];
+      const cz = cand.cz[i];
+      if (cena.chunkMontado(cx, cz) || !cena.chunkTemDados(cx, cz) || cena.refeitoPendente(cx, cz)) continue;
+      prio[i] = this.prioridade(cx, cz);
+      idx.push(i);
+    }
+    if (!idx.length) return out;
+    const grupo = cand.grupo;
+    // Estável: no empate, a ordem das janelas.
+    if (idx.length > 1) idx.sort((a, b) => grupo[a] - grupo[b] || prio[a] - prio[b] || a - b);
+    for (const i of idx) out.push([cand.cx[i], cand.cz[i]]);
+    return out;
   }
 
   /** Fase `dados` (W1 antes de W2), trabalhos da janela e jobs de chunk, no orçamento. */
@@ -792,7 +1073,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       }
     }
     if (resta()) {
-      const ordem = this.ordemMontagem();
+      const ordem = this.ordemMontagem(janelas);
       if (ordem.length) {
         const t = this.agora();
         const orcamento = Math.max(0, PREFETCH_ORCAMENTO_MS - (t - t0));
@@ -831,25 +1112,32 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     if (!peg) return;
     const { gerente, cena, log } = this.deps;
     const [ox, oz] = gerente.origem;
-    const corpo = { x0: this.corpoX, z0: this.corpoZ, x1: this.corpoX, z1: this.corpoZ };
-    let melhor: [number, number] | null = null;
+    // Sem alocar: roda todo quadro e quase sempre não acha nada.
+    const cx0 = Math.floor(ox / TAMANHO_CHUNK);
+    const cz0 = Math.floor(oz / TAMANHO_CHUNK);
+    let cx = 0;
+    let cz = 0;
     let melhorD = Infinity;
-    for (const [cx, cz] of chunksDeOrigem(ox, oz)) {
-      const b = caixaDoChunk(cx, cz);
-      if (!cruza(b, peg) || cena.chunkMontado(cx, cz)) continue;
-      const d = distanciaChebyshev(b, corpo);
-      if (d < melhorD) {
-        melhorD = d;
-        melhor = [cx, cz];
+    for (let z = 0; z < CHUNKS_JANELA; z++) {
+      for (let x = 0; x < CHUNKS_JANELA; x++) {
+        const ix = cx0 + x;
+        const iz = cz0 + z;
+        if (!chunkCruza(ix, iz, peg) || cena.chunkMontado(ix, iz)) continue;
+        const d = distanciaDoChunk(ix, iz, this.corpoX, this.corpoZ, this.corpoX, this.corpoZ);
+        if (d < melhorD) {
+          melhorD = d;
+          cx = ix;
+          cz = iz;
+        }
       }
     }
-    if (!melhor) return;
-    const [cx, cz] = melhor;
+    if (melhorD === Infinity) return;
     const fonte = { mapa: gerente.mapa, vegetacao: cena.vegetacao };
     const guardado = this.dadosChunk.get(chaveChunk(cx, cz));
     if (guardado) {
       cena.garantirChunk(cx, cz, fonte, guardado.dados);
       this.dadosChunk.delete(chaveChunk(cx, cz));
+      this.protecaoSuja = true;
     }
     const comDados = cena.chunkTemDados(cx, cz);
     const t = this.agora();
@@ -862,6 +1150,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const { log } = this.deps;
     const t0 = this.agora();
     this.lerQuadro();
+    this.verSelos();
     this.ultimoRecurso();
     const voo = this.emVooJanela;
     if (voo && this.agora() - voo.enviadoEm > PREFETCH_VIGIA_MS) {
@@ -874,6 +1163,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
         if (j && !j.dados) j.pedida = false;
       }
       this.emVooJanela = null;
+      this.protecaoSuja = true;
     }
     this.manterJanelas();
     this.proteger();
@@ -912,6 +1202,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     cena.aplicar(conteudo);
     const msCena = this.agora() - tCena;
     this.janelas.delete(j.chave);
+    this.protecaoSuja = true;
     this._janelaPendente = null;
     this._deslocamentos++;
     const faltando = chunksDeOrigem(nova.origem[0], nova.origem[1]).filter(([cx, cz]) => !cena.chunkMontado(cx, cz)).length;

@@ -5,12 +5,17 @@ import { gerarJanela } from '../src/sim/mapa/janela';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import type { Terrenos } from '../src/sim/mundo';
 import * as worldGen from '../src/world_gen';
+import * as terrenoView from '../src/terreno_relevo_view';
+import { OTIM } from '../src/otim';
+import { estaticoDaJanela } from '../src/sim/mapa/estatico_janela';
+import type { EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import { chunksDeOrigem } from '../src/coordenador_fila';
 import {
   celulaInicial,
   construirCenaJanela,
   gerarVegetacaoDaJanela,
   mundoDaJanela,
+  superficieDaJanela,
   type CenaJanela,
 } from '../src/mundo_chunks';
 
@@ -31,6 +36,9 @@ function janela(ox: number, oz: number) {
   return { mapa, vegetacao, mundo: mundoDaJanela(mapa, TERRENOS, vegetacao) };
 }
 
+/** Os selos que a cena vê (vazio fora do teste dos selos). */
+const selosTeste: EdicaoRelevo[] = [];
+
 let boot: Promise<{ cena: CenaJanela; scene: THREE.Scene }> | null = null;
 function cenaDoBoot() {
   boot ??= (async () => {
@@ -44,7 +52,10 @@ function cenaDoBoot() {
     });
     const { mapa, mundo } = janela(0, 0);
     const scene = new THREE.Scene();
-    const cena = await construirCenaJanela(scene, mapa, mundo, { inicio: mundo.centro(celulaInicial(mapa, mundo, SEMENTE)) });
+    const cena = await construirCenaJanela(scene, mapa, mundo, {
+      inicio: mundo.centro(celulaInicial(mapa, mundo, SEMENTE)),
+      edicoes: () => selosTeste,
+    });
     return { cena, scene };
   })();
   return boot;
@@ -124,5 +135,68 @@ describe('cena — montagem por chunk (L4)', () => {
     cena.descartarConteudo(cena.preparar(viz.mapa, viz.mundo, { vegetacao: viz.vegetacao, gramaChunks: [] }));
     expect(cena.chunksGuardados).toBe(antes - 1);
     cena.processarDescarte(Infinity);
+  });
+});
+
+describe('cena — dados do Worker e selos (revisão do L4)', () => {
+  it('selo que não alcança o chunk: a água e a flora do Worker continuam valendo; o que alcança solta os dados', async () => {
+    const { cena } = await cenaDoBoot();
+    const viz = janela(32, 0);
+    const fonte = { mapa: viz.mapa, vegetacao: viz.vegetacao };
+    const d = prepararJanela(32, 0, SEMENTE, [[6, 0], [6, 1], [6, 2]]);
+    const dados = (i: number) => ({ lote: d.gramaChunks[i].lote, agua: d.margens?.[i], baseSelos: 0 });
+    expect(cena.garantirChunk(6, 0, fonte, dados(0))).toBe(true);
+    expect(cena.garantirChunk(6, 1, fonte, dados(1))).toBe(true);
+    expect(cena.garantirChunk(6, 2, fonte, dados(2))).toBe(true);
+    // Um selo no meio do chunk (6, 1): não alcança (6, 0) nem (6, 2).
+    selosTeste.push({ x: 6 * 16 + 8, z: 16 + 8, raio: 3, altura: -0.8 });
+    const semear = vi.spyOn(terrenoView, 'semearMargemDoChunk');
+    try {
+      expect(cena.soltarDadosVelhos(6, 0)).toBe(false);
+      expect(cena.soltarDadosVelhos(6, 1)).toBe(true);
+      expect(cena.chunkTemDados(6, 1)).toBe(false);
+      expect(cena.chunkTemDados(6, 0)).toBe(true);
+      // (6, 0) monta com a margem do Worker (antes: qualquer selo refazia aqui).
+      for (let i = 0; i < 20 && !cena.chunkMontado(6, 0); i++) cena.passoChunks(0, [[6, 0]]);
+      expect(cena.chunkMontado(6, 0)).toBe(true);
+      expect(semear).toHaveBeenCalledTimes(1);
+      // (6, 2), que o selo também não alcança, monta pelo último recurso com a margem do Worker.
+      semear.mockClear();
+      expect(cena.soltarDadosVelhos(6, 2)).toBe(false);
+      cena.montarChunkJa(6, 2, fonte);
+      expect(semear).toHaveBeenCalledTimes(1);
+    } finally {
+      semear.mockRestore();
+      selosTeste.length = 0;
+    }
+  });
+});
+
+describe('superficieDaJanela — estático recusado', () => {
+  it('sem o estático aceito, a conta inteira com copas e banhado (a mesma de sem estático)', () => {
+    const antes = OTIM.superficieNoWorker;
+    OTIM.superficieNoWorker = true;
+    try {
+      const { mapa, vegetacao } = janela(16, 16);
+      const est = estaticoDaJanela(mapa, {}, vegetacao);
+      expect(est.superficie).toBeDefined();
+      // Chave que o construtor recusa (como outro tamanho ou outra config).
+      est.superficie!.chave = 'outra';
+      // Os arrays estáticos são privados da `Superficie`.
+      type Estaticos = { exposicao: Float32Array; lama: Float32Array; piso: Float32Array; textura: Uint8Array };
+      const campos = (s: unknown): Estaticos => s as Estaticos;
+      const recusada = campos(superficieDaJanela(mapa, vegetacao, est));
+      const conta = campos(superficieDaJanela(mapa, vegetacao));
+      expect(vegetacao.arvores.length).toBeGreaterThan(0);
+      expect(recusada.exposicao).toEqual(conta.exposicao);
+      expect(recusada.lama).toEqual(conta.lama);
+      expect(recusada.piso).toEqual(conta.piso);
+      expect(recusada.textura).toEqual(conta.textura);
+      // E o aceito dá o mesmo resultado.
+      const aceito = campos(superficieDaJanela(mapa, vegetacao, estaticoDaJanela(mapa, {}, vegetacao)));
+      expect(aceito.exposicao).toEqual(conta.exposicao);
+    } finally {
+      OTIM.superficieNoWorker = antes;
+    }
   });
 });

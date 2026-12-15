@@ -106,6 +106,7 @@ import {
   celulasDoSelo,
   crateras,
   edicoesTocamChunk,
+  selosAlcancamChunk,
   trechoSolto,
   fundoDeCratera,
   removerArvoresDasCrateras,
@@ -460,15 +461,28 @@ export function superficieDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa, e
   const pronto = OTIM.superficieNoWorker && estatico?.superficie && estatico.superficie.selos === selosDoCampo(mapa)
     ? estatico.superficie
     : null;
-  if (pronto) return new Superficie(cfg as never, { largura: mapa.largura, altura: mapa.altura, celulas: mapa.celulas }, pronto);
+  // Copas e banhado vão também no caminho rápido: se o construtor recusar o
+  // estático (chave ou tamanho), ele faz a conta inteira com eles. Só são
+  // calculados nesse caso (getters lidos pelo construtor, uma conta cada).
+  let copas: CopaCenario[] | null = null;
+  let banhado: ReturnType<typeof banhadoDaJanela> | undefined;
+  let banhadoFeito = false;
   return new Superficie(cfg as never, {
     largura: mapa.largura,
     altura: mapa.altura,
     celulas: mapa.celulas,
-    copas: copasDaVegetacao(vegetacao),
+    get copas(): CopaCenario[] {
+      return (copas ??= copasDaVegetacao(vegetacao));
+    },
     // M-L6: o banhado do Worker (não depende dos selos), ou a conta aqui.
-    banhado: estatico ? estatico.banhado : banhadoDaJanela(mapa),
-  });
+    get banhado() {
+      if (!banhadoFeito) {
+        banhado = estatico ? estatico.banhado : banhadoDaJanela(mapa);
+        banhadoFeito = true;
+      }
+      return banhado;
+    },
+  }, pronto);
 }
 
 /** R4: a regra mora na simulação (M-L6: o Worker calcula o mesmo). */
@@ -645,6 +659,13 @@ export interface ChunkCena {
    * o Worker viu.
    */
   receberDados(d: DadosDoChunk): boolean;
+  /**
+   * L4: um selo depois dos dados do Worker alcança o chunk e nenhum job rodou:
+   * solta os dados (o chunk volta a "sem dados" e a fila pede de novo ao
+   * Worker, em vez de calcular margem, lâmina e flora no quadro). Devolve se
+   * soltou.
+   */
+  soltarDadosVelhos(): boolean;
 }
 
 /**
@@ -954,6 +975,11 @@ export interface CenaJanela extends World {
   guardarMapa(chunks: readonly ChunkMapa[]): void;
   /** Chunks que `despejar` não solta (janelas em preparo, dados pedidos). */
   protegerChunks(chaves: ReadonlySet<string>): void;
+  /**
+   * Um selo novo alcança o chunk guardado que tem dados do Worker e ainda não
+   * começou: os dados voltam a faltar (`ChunkCena.soltarDadosVelhos`).
+   */
+  soltarDadosVelhos(cx: number, cz: number): boolean;
 }
 
 /** L4: a janela cujo campo e vegetação um chunk usa para nascer. */
@@ -1396,6 +1422,16 @@ export async function construirCenaJanela(
     // janela); antes do terreno montado, do campo da janela.
     const chaoDoChunk = (x: number, z: number): number =>
       alturaChao(relevoChunk?.campo ?? mapaJanela.relevo, x, z, mapaJanela.semente);
+    /**
+     * L4: a partir de qual selo os dados do Worker podem estar velhos: os que
+     * ele viu (`baseSelos`) e os que o campo da janela já tem (o relevo do
+     * chunk sai dele), o menor dos dois.
+     */
+    const desdeDoWorker = (): number => {
+      const n = baseSelos ?? mapaJanela.edicoesGrama ?? 0;
+      const campoEdicoes = (mapaJanela.relevo as CampoEditavel | undefined)?.edicoes ?? 0;
+      return Math.min(n, campoEdicoes);
+    };
 
     const jobs: Array<() => void> = [
       // 1. Terreno do chunk (T2): a malha de altura do relevo contínuo, com
@@ -1422,11 +1458,11 @@ export async function construirCenaJanela(
       () => {
         if (!relevoChunk) return;
         const t = performance.now();
-        // A margem do Worker vale se o relevo é o mesmo que ele viu: o campo da
-        // janela não ganhou selo depois do pedido (nem a lista de selos).
-        const n = baseSelos ?? mapaJanela.edicoesGrama ?? 0;
-        const campoEdicoes = (mapaJanela.relevo as CampoEditavel | undefined)?.edicoes ?? 0;
-        aguaDoWorker = aguaDada !== undefined && campoEdicoes === n && selosDoRelevo.length === n;
+        // A margem do Worker vale se o relevo DESTE chunk é o mesmo que ele
+        // viu: nenhum selo além dos que ele e o campo da janela já têm alcança
+        // o chunk (L4: antes, qualquer selo em qualquer lugar fazia todo chunk
+        // pré-buscado refazer margem, lâmina e flora aqui).
+        aguaDoWorker = aguaDada !== undefined && !selosAlcancamChunk(selosDoRelevo, desdeDoWorker(), cx, cz);
         if (aguaDada && aguaDoWorker) {
           semearMargemDoChunk(relevoChunk, aguaDada.margem, aguaDada.viva);
         } else {
@@ -1478,9 +1514,9 @@ export async function construirCenaJanela(
         const t = performance.now();
         const selos = edicoesRelevo();
         // O plano do Worker vale com a regra da água (etapa 1b) e se nenhum
-        // selo chegou desde então; senão planeja aqui (caminho de reserva).
-        const n = baseSelos ?? mapaJanela.edicoesGrama ?? 0;
-        if (floraDada && aguaDoWorker && selos.length === n) {
+        // selo que chegou desde então alcança o chunk; senão planeja aqui
+        // (caminho de reserva).
+        if (floraDada && aguaDoWorker && !selosAlcancamChunk(selos, desdeDoWorker(), cx, cz)) {
           flora = sistemaFlora.montarPreparada(floraDada.flora);
           obstaculos = floraDada.obstaculos;
         } else {
@@ -1579,6 +1615,16 @@ export async function construirCenaJanela(
         floraDada = d.flora;
         baseSelos = d.baseSelos;
         temDados = true;
+        return true;
+      },
+      soltarDadosVelhos(): boolean {
+        if (feitos > 0 || !temDados) return false;
+        if (!selosAlcancamChunk(edicoesRelevo(), desdeDoWorker(), cx, cz)) return false;
+        lote = null;
+        aguaDada = undefined;
+        floraDada = undefined;
+        baseSelos = undefined;
+        temDados = false;
         return true;
       },
       passosDescarte(): Array<() => void> {
@@ -2336,7 +2382,12 @@ export async function construirCenaJanela(
     protegerChunks(chaves: ReadonlySet<string>): void {
       protegidos = chaves;
     },
+    soltarDadosVelhos(cx: number, cz: number): boolean {
+      return cache.get(chaveDe(cx, cz))?.soltarDadosVelhos() ?? false;
+    },
     refeitoPendente(cx: number, cz: number): boolean {
+      // L4: chamado por chunk e por quadro pela fila: sem fila, sem conta.
+      if (!filaRefeitos.length) return false;
       const chave = chaveDe(cx, cz);
       return filaRefeitos.some((r) => r.chave === chave);
     },

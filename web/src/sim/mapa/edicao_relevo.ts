@@ -251,6 +251,57 @@ export function edicoesTocamChunk(
   return false;
 }
 
+/**
+ * L4: raio (células, do centro) até onde um selo muda o que o Worker prepara
+ * de um chunk: o relevo e a grama (o disco, `edicoesTocamChunk`) e a margem,
+ * a lâmina e a flora (o trecho solto da água com a faixa de mistura, como
+ * `pesoSoltoDoChunk`). O halo de 1 célula vem de `seloTocaArea`.
+ */
+export function raioDeAlcance(e: EdicaoRelevo): number {
+  return Math.max(e.raio, raioSoltura(e) + FAIXA_AGUA);
+}
+
+/**
+ * L4: algum selo a partir do índice `desde` alcança os dados de chunk do
+ * Worker (relevo, grama, margem, lâmina, flora) do chunk `(cx, cz)`? Fora
+ * desse alcance o relevo do chunk e o trecho solto são os mesmos com ou sem
+ * o selo: os dados que o Worker preparou antes dele continuam valendo.
+ */
+export function selosAlcancamChunk(
+  edicoes: readonly EdicaoRelevo[],
+  desde: number,
+  cx: number,
+  cz: number,
+): boolean {
+  const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
+  for (let k = Math.max(0, desde); k < edicoes.length; k++) {
+    const e = edicoes[k];
+    const r = raioDeAlcance(e);
+    if (e.x + r >= x0 - 1 && e.x - r <= x0 + TAMANHO_CHUNK + 1 && e.z + r >= z0 - 1 && e.z - r <= z0 + TAMANHO_CHUNK + 1) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** L4: os chunks cujos dados do Worker o selo alcança (`selosAlcancamChunk`). */
+export function chunksAlcancados(e: EdicaoRelevo): Array<[number, number]> {
+  const r = raioDeAlcance(e);
+  const out: Array<[number, number]> = [];
+  // Um chunk a mais do lado de baixo (a divisa exata conta): o filtro decide.
+  const cx0 = Math.floor((e.x - r - 1) / TAMANHO_CHUNK) - 1;
+  const cx1 = Math.floor((e.x + r + 1) / TAMANHO_CHUNK);
+  const cz0 = Math.floor((e.z - r - 1) / TAMANHO_CHUNK) - 1;
+  const cz1 = Math.floor((e.z + r + 1) / TAMANHO_CHUNK);
+  const so = [e];
+  for (let cz = cz0; cz <= cz1; cz++) {
+    for (let cx = cx0; cx <= cx1; cx++) {
+      if (selosAlcancamChunk(so, 0, cx, cz)) out.push([cx, cz]);
+    }
+  }
+  return out;
+}
+
 /** Os chunks que um selo alcança (malha, halo das normais e grama). */
 export function chunksDoSelo(e: EdicaoRelevo): Array<[number, number]> {
   const out: Array<[number, number]> = [];
