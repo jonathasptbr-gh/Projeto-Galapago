@@ -72,6 +72,8 @@ import { alturaVisivelPeloTeto, copasDeBuffer } from './sim/mapa/estatico_janela
 import { resumoDaFlora } from './flora_detalhada';
 import { escolherSemente, urlSemMundo } from './abertura';
 import { VERSAO, iniciarVersao } from './versao';
+import { ligarTeclado } from './teclado';
+import type { ControleTeclado } from './sim/teclado';
 import {
   alvosDaJanela,
   campoAguaDaJanela,
@@ -287,6 +289,8 @@ let origemMundo: Vec2 = { x: X0, y: Z0 };
 let corpo: Corpo | null = null;
 let alvos: Alvo[] = [];
 let gestos: Gestos | null = null;
+/** WASD/Espaço/Shift no computador (`sim/teclado.ts`). */
+let teclado: ControleTeclado | null = null;
 let overlays: Overlays | null = null;
 let vento: Vento | null = null;
 /** V1/B16: a passada do animal na vegetação alta (abre e volta). */
@@ -2336,6 +2340,7 @@ function loop(now: number): void {
   }
 
   if (gestos) processar(gestos.tick(now));
+  teclado?.aplicar(corpo, mundo, alvos, rig.yaw);
   const escala = gestos?.planejando() ? 0.35 : 1;
   const dtSim = dt * escala;
   desempenho.marca(F.entrada);
@@ -2762,6 +2767,7 @@ function ligarEntradas(): void {
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onCancel);
+  teclado = ligarTeclado(() => document.getElementById('abertura')?.hidden === false);
   // Aba oculta: o rAF para, e o 1º quadro de volta traria todo o tempo fora
   // como um "engasgo". Esse quadro não entra, e na volta a métrica recomeça.
   // Ir para o segundo plano também interrompe o toque em curso (B2).

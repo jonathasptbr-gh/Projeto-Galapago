@@ -30,6 +30,17 @@ redesenhado com o operador ([conceito](../conceito/nucleo.md)).
   segurar parado em terreno escavável: escavar. Pinça controla zoom; barra
   lateral gira a câmera. `pointercancel`/aba oculta cancelam o gesto inacabado,
   sem transformá-lo em tiro.
+- **Teclado (computador, 2026-12-15):** W A S D andam direto, sem rota nem
+  traço, relativos à câmera (W = fundo da tela; diagonais normalizadas);
+  Espaço pula; Shift segurado andando é o sprint (parado não cava). A regra é
+  [`sim/teclado.ts`](../../web/src/sim/teclado.ts) e passa pelo mesmo corpo
+  (`Corpo.dirigir`): mesma velocidade, rampa, terreno, sprint, colisão; contra
+  a parede escorrega; soltar freia na inércia de fim de rota. Começar a andar
+  cancela a rota de toque. Sem contorno nem pulo automático. A escuta
+  ([`teclado.ts`](../../web/src/teclado.ts)) ignora campos de texto e
+  Ctrl/Alt/Meta e solta tudo no `blur`; `(pointer: fine)` + `(hover: hover)`
+  marcam o computador (um toque de dedo desmarca) e mostram a linha TECLADO
+  nas opções. No celular nada muda.
 - [`comandos.ts`](../../web/src/sim/comandos.ts),
   [`alvos.ts`](../../web/src/sim/alvos.ts),
   [`gestos.json`](../../dados/gestos.json) e

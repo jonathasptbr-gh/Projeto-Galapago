@@ -111,6 +111,9 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
 #configPanel #record, #configPanel #copy { text-align: center; color: var(--dim); }
 #configPanel #versaoAtualizar { flex: none; text-align: center; border-color: var(--gold); color: var(--gold); }
 #configPanel #versaoAtualizar[hidden] { display: none; }
+/* Dica do teclado: só no computador (`body.teclado`, ver src/teclado.ts). */
+#tecladoDica { display: none; font-size: 9px; color: var(--dim); }
+body.teclado #tecladoDica { display: block; }
 
 #relevoInfo { padding: 0 2px; }
 #sementeInfo, #versaoInfo { padding: 2px 2px 0; color: var(--gold); user-select: text; }
