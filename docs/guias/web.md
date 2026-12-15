@@ -368,10 +368,14 @@ caminho antigo no mesmo build.
 - **Fila por chunk** (L4, `OTIM.filaPorChunk`): o que o Worker devolve e o
   que a cena monta fica guardado por chunk; mudar o alvo não joga fora nem
   dado de chunk nem chunk montado. Um pedido de janela em voo por vez (até 3
-  chunks contíguos; o Worker guarda o mapa da última janela e não o gera de
-  novo para o pedido seguinte); a resposta chegando, o próximo pedido sai na
-  hora, para a próxima janela (W1) e a seguinte pela trajetória (W2,
-  `preverSequencia`). A ordem é o tempo até a tela: a pegada da câmera no chão
+  chunks contíguos; o Worker guarda os 3 últimos pares mapa/vegetação e não
+  os gera de novo); a resposta chegando, o próximo pedido sai na hora, para a
+  próxima janela (W1) e a seguinte pela trajetória (W2, `preverSequencia`).
+  Ordem por prazo (`OTIM.dadosW2Antes`): dados de W1, os chunks que a troca
+  para W1 exige até o instante dela, os dados de W2 sozinhos, os chunks que a
+  troca para W2 exige, e o resto pela urgência (W1 e a atual antes de W2).
+  Um quadro sem passo de física não conta como parado (só 10 seguidos), e a
+  janela que deixa de ser alvo fica até 60 quadros. A urgência é o tempo até a tela: a pegada da câmera no chão
   (`pegadaDaCamera` no `main`: os cantos da vista em `focus.y` e 3 u abaixo,
   +4 células, estendida para o sol pelo alcance da sombra das copas, até 32)
   andando com o corpo. A troca exige os dados da janela e os chunks que
