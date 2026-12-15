@@ -285,6 +285,47 @@ export function direcaoPeloMovimento(
   return tx <= tz ? { x: dir.x, z: 0 } : { x: 0, z: dir.z };
 }
 
+/** L4: uma janela em preparo com os dados já na thread principal (para os selos do relevo). */
+export interface JanelaEmPreparo {
+  mapa: MapaGerado;
+  vegetacao: VegetacaoMapa;
+  mundo: Mundo | null;
+  agua: Agua | null;
+}
+
+/** L4: o resumo da janela em preparo (a próxima troca) que o `main` lê. */
+export interface ResumoPrefetch {
+  readonly origem: readonly [number, number];
+  readonly fase: FasePrefetch;
+  readonly workerMs: number;
+  readonly mapa: MapaGerado | null;
+  readonly vegetacao: VegetacaoMapa | null;
+  readonly mundo: Mundo | null;
+  readonly agua: Agua | null;
+}
+
+/**
+ * L4: o que o `main` usa de um coordenador do streaming — o de antes
+ * (`CoordenadorJanela`, um preparo por vez) e o da fila por chunk
+ * (`CoordenadorFila`), escolhido pela chave `OTIM.filaPorChunk`.
+ */
+export interface CoordenadorStreaming extends EstadoStreaming {
+  readonly prefetch: ResumoPrefetch | null;
+  readonly workerAtivo: boolean;
+  readonly workerFalhou: boolean;
+  iniciarPrefetch(): void;
+  atualizarPrefetch(): void;
+  atualizarJanela(): void;
+  pedirChunks(
+    origem: [number, number],
+    chunks: ReadonlyArray<readonly [number, number]>,
+    edicoes: readonly EdicaoRelevo[],
+    responder: (dados: DadosChunks | null) => void
+  ): boolean;
+  /** As janelas em preparo com mapa (o selo do relevo entra no campo e na água delas). */
+  janelasEmPreparo(): JanelaEmPreparo[];
+}
+
 /** O que o relatório, o painel e o registro de quadro lento leem. */
 export interface EstadoStreaming {
   readonly ultimoShiftMs: number;
@@ -320,7 +361,7 @@ export function linhaPainelStreaming(e: EstadoStreaming | null): string {
   return `shift ${(e?.ultimoShiftMs ?? 0).toFixed(1)}ms  n ${e?.deslocamentos ?? 0}  pref ${fase}${worker}`;
 }
 
-export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoStreaming {
+export class CoordenadorJanela<C extends ConteudoPreparavel> implements CoordenadorStreaming {
   private readonly deps: DepsCoordenador<C>;
   private _prefetch: PrefetchJanela<C> | null = null;
   private prefetchId = 0;
@@ -395,6 +436,11 @@ export class CoordenadorJanela<C extends ConteudoPreparavel> implements EstadoSt
 
   get discordancia(): number {
     return this._discordancia;
+  }
+
+  janelasEmPreparo(): JanelaEmPreparo[] {
+    const p = this._prefetch;
+    return p?.mapa && p.vegetacao ? [{ mapa: p.mapa, vegetacao: p.vegetacao, mundo: p.mundo, agua: p.agua }] : [];
   }
 
   get discordanciaAlvo(): string | null {

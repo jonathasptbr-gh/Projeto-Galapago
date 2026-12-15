@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { OTIM } from '../src/otim';
 import {
   BORDA_ESPERA_CELULAS,
   direcaoPeloMovimento,
@@ -40,6 +41,20 @@ import type { Superficie } from '../src/sim/superficie';
  * Worker, cena, construtores e efeitos falsos. O mapa que o "Worker" devolve só
  * carrega o que `aplicarPrevisto` confere (origem, semente, 80×80).
  */
+
+/**
+ * L4 (2026-12-15): este arquivo caracteriza o coordenador de ANTES (um
+ * preparo por vez), o caminho com `OTIM.filaPorChunk` desligada. O da fila por
+ * chunk está em `fila_por_chunk.test.ts`.
+ */
+let filaAntes = OTIM.filaPorChunk;
+beforeEach(() => {
+  filaAntes = OTIM.filaPorChunk;
+  OTIM.filaPorChunk = false;
+});
+afterEach(() => {
+  OTIM.filaPorChunk = filaAntes;
+});
 
 const SEMENTE = 42;
 /** Disparo do shift a leste/sul em células locais (80 − 16). */

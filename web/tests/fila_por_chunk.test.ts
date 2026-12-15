@@ -1,0 +1,634 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { OTIM } from '../src/otim';
+import {
+  CoordenadorFila,
+  LOTE_CHUNKS,
+  chunksDeOrigem,
+  novoCoordenador,
+  tempoAteRetangulo,
+  type Caixa,
+  type CenaFila,
+  type ConteudoFila,
+} from '../src/coordenador_fila';
+import {
+  CoordenadorJanela,
+  PREFETCH_VIGIA_MS,
+  PX_CELULA,
+  type JanelaTrocada,
+  type OuvintePreparo,
+  type PortaPreparo,
+} from '../src/coordenador_janela';
+import type { DadosDoChunk, FonteChunk, MedicaoJanela } from '../src/mundo_chunks';
+import type { PedidoPreparo } from '../src/prefetch_worker';
+import type { Agua } from '../src/sim/agua';
+import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { GerenciadorJanela, preverSequencia } from '../src/sim/mapa/gerenciador';
+import type { MapaGerado } from '../src/sim/mapa/janela';
+import { prepararJanela, type DadosJanelaPreparados } from '../src/sim/mapa/preparo';
+import type { VegetacaoMapa } from '../src/sim/mapa/vegetacao';
+import type { Mundo } from '../src/sim/mundo';
+import type { Superficie } from '../src/sim/superficie';
+import type { LoteGrama } from '../src/sim/grama_lote';
+
+/**
+ * L4 (2026-12-15) — O COORDENADOR DA FILA POR CHUNK: pedido antecipado (W1 e
+ * W2), dados por chunk que sobrevivem à mudança de alvo, prioridade pela
+ * pegada da câmera, troca com chunks fora da tela montando, último recurso de
+ * um chunk por quadro, síncrono sem os dados da janela, vigia/B21, falha do
+ * Worker, cratera e troca fatiada. Gerente REAL; relógio, Worker e cena falsos.
+ */
+
+const SEMENTE = 42;
+const MARGEM_TESTE = 16;
+
+let antes = { fila: OTIM.filaPorChunk, fatiada: OTIM.trocaFatiada };
+beforeEach(() => {
+  antes = { fila: OTIM.filaPorChunk, fatiada: OTIM.trocaFatiada };
+  OTIM.filaPorChunk = true;
+  OTIM.trocaFatiada = true;
+});
+afterEach(() => {
+  OTIM.filaPorChunk = antes.fila;
+  OTIM.trocaFatiada = antes.fatiada;
+});
+
+const k = (cx: number, cz: number): string => `${cx},${cz}`;
+
+function medicaoFalsa(): MedicaoJanela {
+  return { descarteMs: 0, terrenoMs: 0, relevoMs: 0, floraMs: 0, poisMs: 0, gramaMs: 0, marMs: 0, totalMs: 0, triangulosTerreno: 0, triangulosGrama: 0 };
+}
+
+function mapaFalso(origemX: number, origemZ: number): MapaGerado {
+  return { origem: [origemX, origemZ], semente: SEMENTE, largura: LARGURA_JANELA, altura: ALTURA_JANELA } as unknown as MapaGerado;
+}
+
+class ConteudoFalso implements ConteudoFila {
+  readonly medicao = medicaoFalsa();
+  readonly progresso = 0;
+  private feitos = 0;
+  constructor(readonly mapa: MapaGerado) {}
+  get janelaPronta(): boolean {
+    return this.feitos >= 1;
+  }
+  passoJanela(): boolean {
+    this.feitos++;
+    return this.janelaPronta;
+  }
+  passo(): boolean {
+    return true;
+  }
+}
+
+interface ChunkFalso {
+  temDados: boolean;
+  feitos: number;
+}
+
+class CenaFalsa implements CenaFila<ConteudoFalso> {
+  ultimaMedicao: MedicaoJanela | null = null;
+  readonly vegetacao = { arvores: [] } as unknown as VegetacaoMapa;
+  readonly chunks = new Map<string, ChunkFalso>();
+  jobsPorChunk = 2;
+  custoJob = 1;
+  readonly preparados: ConteudoFalso[] = [];
+  readonly aplicados: ConteudoFalso[] = [];
+  readonly descartados: ConteudoFalso[] = [];
+  readonly sincronos: MapaGerado[] = [];
+  readonly montadosJa: string[] = [];
+  readonly jobsPorQuadro: number[] = [];
+  readonly ordensPasso: Array<Array<readonly [number, number]>> = [];
+  protegidos: ReadonlySet<string> = new Set();
+
+  constructor(private readonly ordem: string[], private readonly relogio: { t: number }) {}
+
+  montarTodos(origem: readonly [number, number]): void {
+    for (const [cx, cz] of chunksDeOrigem(origem[0], origem[1])) this.chunks.set(k(cx, cz), { temDados: true, feitos: this.jobsPorChunk });
+  }
+
+  preparar(mapa: MapaGerado): ConteudoFalso {
+    this.ordem.push('preparar');
+    const c = new ConteudoFalso(mapa);
+    this.preparados.push(c);
+    return c;
+  }
+
+  aplicar(prep: ConteudoFalso): void {
+    this.ordem.push('aplicar');
+    this.aplicados.push(prep);
+  }
+
+  descartarConteudo(prep: ConteudoFalso): void {
+    this.ordem.push('descartar');
+    this.descartados.push(prep);
+  }
+
+  atualizar(mapa: MapaGerado): void {
+    this.ordem.push('cena_sync');
+    this.sincronos.push(mapa);
+    this.montarTodos(mapa.origem);
+  }
+
+  garantirChunk(cx: number, cz: number, _fonte: FonteChunk, dados?: DadosDoChunk): boolean {
+    const c = this.chunks.get(k(cx, cz));
+    if (!c) {
+      this.chunks.set(k(cx, cz), { temDados: !!dados, feitos: 0 });
+      return !!dados;
+    }
+    if (!dados || c.feitos > 0) return false;
+    c.temDados = true;
+    return true;
+  }
+
+  chunkMontado(cx: number, cz: number): boolean {
+    return (this.chunks.get(k(cx, cz))?.feitos ?? 0) >= this.jobsPorChunk;
+  }
+
+  chunkTemDados(cx: number, cz: number): boolean {
+    const c = this.chunks.get(k(cx, cz));
+    return !!c && (c.temDados || c.feitos > 0);
+  }
+
+  passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>): number {
+    this.ordensPasso.push([...ordem]);
+    const t0 = this.relogio.t;
+    let jobs = 0;
+    for (const [cx, cz] of ordem) {
+      const c = this.chunks.get(k(cx, cz));
+      if (!c || c.feitos >= this.jobsPorChunk || !(c.temDados || c.feitos > 0)) continue;
+      while (c.feitos < this.jobsPorChunk) {
+        if (jobs > 0 && this.relogio.t - t0 >= orcamentoMs) {
+          this.jobsPorQuadro.push(jobs);
+          return jobs;
+        }
+        c.feitos++;
+        this.relogio.t += this.custoJob;
+        jobs++;
+      }
+    }
+    this.jobsPorQuadro.push(jobs);
+    return jobs;
+  }
+
+  montarChunkJa(cx: number, cz: number): void {
+    this.montadosJa.push(k(cx, cz));
+    const c = this.chunks.get(k(cx, cz));
+    if (c) c.feitos = this.jobsPorChunk;
+    else this.chunks.set(k(cx, cz), { temDados: false, feitos: this.jobsPorChunk });
+  }
+
+  guardarMapa(): void {
+    // nada: a memória do mapa é da cena de verdade
+  }
+
+  protegerChunks(chaves: ReadonlySet<string>): void {
+    this.protegidos = chaves;
+  }
+}
+
+class PortaFalsa implements PortaPreparo {
+  readonly pedidos: PedidoPreparo[] = [];
+  encerrada = false;
+  constructor(readonly ouvinte: OuvintePreparo) {}
+  enviar(pedido: PedidoPreparo): void {
+    this.pedidos.push(pedido);
+  }
+  encerrar(): void {
+    this.encerrada = true;
+  }
+  /** Responde como o Worker: dados da janela só com `janela` (padrão true), e os chunks pedidos. */
+  responder(p: PedidoPreparo, ms = 10): void {
+    const gramaChunks = (p.chunks ?? []).map(([cx, cz]) => ({ cx, cz, lote: {} as LoteGrama }));
+    if (p.soChunks || p.janela === false) {
+      this.ouvinte.resposta({ id: p.id, chunks: { gramaChunks }, ms } as never);
+      return;
+    }
+    const dados = {
+      mapa: mapaFalso(p.origemX, p.origemZ),
+      vegetacao: { arvores: [], origem: [p.origemX, p.origemZ] },
+      gramaChunks,
+      ms: {},
+    } as unknown as DadosJanelaPreparados;
+    this.ouvinte.resposta({ id: p.id, dados, ms });
+  }
+}
+
+interface Opcoes {
+  pos: [number, number];
+  /** Meio-lado (células) da pegada em volta do corpo; ausente = sem pegada. */
+  pegada?: number;
+}
+
+function montar(opcoes: Opcoes) {
+  const relogio = { t: 1000 };
+  const ordem: string[] = [];
+  const logs: Array<{ tag: string; dados: unknown }> = [];
+  const shifts: Record<string, unknown>[] = [];
+  const trocas: JanelaTrocada[] = [];
+  const pos = { x: opcoes.pos[0] * PX_CELULA, y: opcoes.pos[1] * PX_CELULA };
+  const anterior = { x: pos.x, y: pos.y };
+  const gerente = new GerenciadorJanela(0, 0, SEMENTE);
+  const cena = new CenaFalsa(ordem, relogio);
+  cena.montarTodos(gerente.origem);
+  const portas: PortaFalsa[] = [];
+  const estado = { pegada: opcoes.pegada as number | undefined, caixa: null as Caixa | null };
+  const coord = new CoordenadorFila<ConteudoFalso>({
+    agora: () => relogio.t,
+    gerente,
+    cena,
+    criarPorta: (ouvinte) => {
+      const p = new PortaFalsa(ouvinte);
+      portas.push(p);
+      return p;
+    },
+    construir: {
+      vegetacao: (mapa) => ({ arvores: [], origem: mapa.origem }) as unknown as VegetacaoMapa,
+      mundo: (mapa) => {
+        ordem.push('mundo');
+        return { mapa } as unknown as Mundo;
+      },
+      superficie: (mapa) => ({ mapa }) as unknown as Superficie,
+      agua: (mapa) => ({ mapa }) as unknown as Agua,
+      extras: (mapa) => ({ extrasDe: mapa.origem }),
+    },
+    corpo: () => pos,
+    corpoAnterior: () => anterior,
+    contarAlvos: () => 3,
+    margem: MARGEM_TESTE,
+    pegada: () => {
+      if (estado.caixa) return estado.caixa;
+      if (estado.pegada === undefined) return null;
+      const x = gerente.origem[0] + pos.x / PX_CELULA;
+      const z = gerente.origem[1] + pos.y / PX_CELULA;
+      const r = estado.pegada;
+      return { x0: x - r, z0: z - r, x1: x + r, z1: z + r };
+    },
+    efeitos: {
+      rebasear: (dx, dz) => {
+        ordem.push('rebase');
+        pos.x -= dx * PX_CELULA;
+        pos.y -= dz * PX_CELULA;
+        anterior.x -= dx * PX_CELULA;
+        anterior.y -= dz * PX_CELULA;
+      },
+      trocarJanela: (j) => {
+        ordem.push('trocar');
+        trocas.push(j);
+      },
+      refazerAlvos: () => ordem.push('alvos'),
+      definirCopas: () => ordem.push('copas'),
+      atualizarUrl: () => ordem.push('url'),
+      registrarShift: (d) => {
+        ordem.push('registro');
+        shifts.push(d);
+      },
+    },
+    log: {
+      info: (tag, dados) => {
+        logs.push({ tag, dados });
+        if (tag === 'GALAPAGO_JANELA') ordem.push('log_janela');
+      },
+      aviso: (tag, dados) => logs.push({ tag, dados }),
+    },
+  });
+  coord.iniciarPrefetch();
+  const quadro = (dxPx = 0, dzPx = 0): void => {
+    pos.x += dxPx;
+    pos.y += dzPx;
+    coord.atualizarJanela();
+    coord.atualizarPrefetch();
+    anterior.x = pos.x;
+    anterior.y = pos.y;
+  };
+  const porta = (): PortaFalsa => portas[portas.length - 1];
+  /** Responde o último pedido em aberto (o Worker é serial). */
+  const responderUltimo = (): PedidoPreparo => {
+    const p = porta().pedidos[porta().pedidos.length - 1];
+    porta().responder(p);
+    return p;
+  };
+  const doTag = (tag: string) => logs.filter((l) => l.tag === tag);
+  return { coord, gerente, cena, relogio, ordem, logs, shifts, trocas, pos, estado, quadro, porta, responderUltimo, doTag };
+}
+
+/** Os chunks novos da janela (16, 0) vistos da (0, 0): a coluna cx = 5. */
+const COLUNA_LESTE = [0, 1, 2, 3, 4].map((cz) => k(5, cz));
+const chavesDe = (p: PedidoPreparo): string[] => (p.chunks ?? []).map(([cx, cz]) => k(cx, cz));
+
+describe('fila por chunk — regras puras', () => {
+  it('preverSequencia: andando para leste, as trocas saem de 16 em 16 células', () => {
+    const seq = preverSequencia(0, 0, 50, 40, { x: 0.5, z: 0 }, 16, 2);
+    expect(seq.map((s) => s.origem)).toEqual([[16, 0], [32, 0]]);
+    expect(seq[0].dx).toBe(TAMANHO_CHUNK);
+    // 14 células até o disparo (64) a 0,5 por quadro; a seguinte, 16 depois.
+    expect(seq[0].tempo).toBeCloseTo(28, 3);
+    expect(seq[1].tempo).toBeCloseTo(60, 3);
+  });
+
+  it('preverSequencia: na diagonal o eixo que chega primeiro troca primeiro', () => {
+    const seq = preverSequencia(0, 0, 60, 50, { x: 1, z: 1 }, 16, 3);
+    // x dispara em 4 (64), z em 14 (64); depois x outra vez (16 após o 1º).
+    expect(seq.map((s) => [s.dx, s.dz])).toEqual([[16, 0], [0, 16], [16, 0]]);
+    expect(seq[2].origem).toEqual([32, 16]);
+  });
+
+  it('preverSequencia: parado, nenhuma troca', () => {
+    expect(preverSequencia(0, 0, 40, 40, { x: 0, z: 0 }, 16, 2)).toEqual([]);
+  });
+
+  it('tempoAteRetangulo: quando a pegada andando alcança a caixa', () => {
+    const chunk = { x0: 80, z0: 32, x1: 96, z1: 48 };
+    expect(tempoAteRetangulo(chunk, { x0: 40, z0: 34, x1: 70, z1: 46 }, 2, 0)).toBeCloseTo(5, 6);
+    expect(tempoAteRetangulo(chunk, { x0: 85, z0: 34, x1: 90, z1: 46 }, 0, 0)).toBe(0);
+    expect(tempoAteRetangulo(chunk, { x0: 40, z0: 0, x1: 70, z1: 10 }, 2, 0)).toBe(Infinity);
+    expect(tempoAteRetangulo(chunk, { x0: 40, z0: 34, x1: 70, z1: 46 }, -1, 0)).toBe(Infinity);
+  });
+
+  it('preparo com o par guardado (mesma janela e selos) dá os mesmos chunks sem gerar o mapa', () => {
+    const base = prepararJanela(16, 0, SEMENTE, [[5, 1]]);
+    const outro = prepararJanela(16, 0, SEMENTE, [[5, 2], [5, 3]]);
+    const comPar = prepararJanela(16, 0, SEMENTE, [[5, 2], [5, 3]], [], undefined, undefined, {
+      par: { mapa: base.mapa, vegetacao: base.vegetacao },
+    });
+    expect(comPar.mapa).toBe(base.mapa);
+    expect(comPar.gramaChunks).toEqual(outro.gramaChunks);
+    expect(comPar.margens).toEqual(outro.margens);
+    // Par de outra origem não serve: gera de novo.
+    const longe = prepararJanela(32, 0, SEMENTE, [[6, 1]], [], undefined, undefined, { par: { mapa: base.mapa, vegetacao: base.vegetacao } });
+    expect(longe.mapa).not.toBe(base.mapa);
+    expect(longe.mapa.origem).toEqual([32, 0]);
+  });
+
+  it('novoCoordenador escolhe pela chave filaPorChunk', () => {
+    const m = montar({ pos: [40, 40] });
+    const deps = (m.coord as unknown as { deps: never }).deps;
+    expect(novoCoordenador(deps)).toBeInstanceOf(CoordenadorFila);
+    OTIM.filaPorChunk = false;
+    expect(novoCoordenador(deps)).toBeInstanceOf(CoordenadorJanela);
+  });
+});
+
+describe('fila por chunk — Worker', () => {
+  it('pede a próxima região assim que a resposta chega, antes da troca (W1 e depois W2)', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(8, 0); // andando para leste: W1 = (16, 0), W2 = (32, 0)
+    const p1 = m.porta().pedidos[0];
+    expect(m.porta().pedidos).toHaveLength(1);
+    expect([p1.origemX, p1.origemZ, p1.janela, p1.estatico]).toEqual([16, 0, true, true]);
+    expect(p1.chunks).toHaveLength(LOTE_CHUNKS);
+    // Resposta → o próximo pedido sai NA HORA (sem quadro, sem troca).
+    m.responderUltimo();
+    expect(m.porta().pedidos).toHaveLength(2);
+    const p2 = m.porta().pedidos[1];
+    expect([p2.origemX, p2.janela]).toEqual([16, false]);
+    expect([...chavesDe(p1), ...chavesDe(p2)].sort()).toEqual([...COLUNA_LESTE].sort());
+    m.responderUltimo();
+    // W1 inteira guardada: entra W2, com os dados da janela dela.
+    const p3 = m.porta().pedidos[2];
+    expect([p3.origemX, p3.origemZ, p3.janela]).toEqual([32, 0, true]);
+    expect(chavesDe(p3).every((c) => c.startsWith('6,'))).toBe(true);
+    m.responderUltimo();
+    expect(m.porta().pedidos[3].janela).toBe(false);
+    expect(m.coord.deslocamentos).toBe(0);
+  });
+
+  it('os chunks de um pedido são contíguos (4-vizinhos)', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(8, 0);
+    for (let i = 0; i < 4; i++) {
+      const p = m.responderUltimo();
+      const cs = p.chunks ?? [];
+      for (let a = 1; a < cs.length; a++) {
+        const vizinho = cs.slice(0, a).some((b) => Math.abs(b[0] - cs[a][0]) + Math.abs(b[1] - cs[a][1]) === 1);
+        expect(vizinho).toBe(true);
+      }
+    }
+  });
+
+  it('prioridade pela pegada: o chunk que entra primeiro na tela vai no primeiro pedido', () => {
+    const m = montar({ pos: [50, 40] });
+    m.estado.caixa = { x0: 40, z0: 34, x1: 70, z1: 46 }; // só cruza a linha cz = 2 andando para leste
+    m.quadro(8, 0);
+    expect(chavesDe(m.porta().pedidos[0])[0]).toBe(k(5, 2));
+    // Sem pegada, a distância ao corpo (empate → ordem da janela).
+    const s = montar({ pos: [50, 40] });
+    s.quadro(8, 0);
+    expect(chavesDe(s.porta().pedidos[0])[0]).toBe(k(5, 0));
+  });
+
+  it('mudar o alvo não joga fora dados de chunk nem chunk montado', () => {
+    const m = montar({ pos: [50, 50] });
+    m.quadro(8, 0); // leste
+    // Lotes contíguos pela urgência: 3 + 1 + 1 (o (5,0) não é vizinho do (5,4)).
+    for (let i = 0; i < 3; i++) m.responderUltimo();
+    for (let i = 0; i < 20; i++) m.quadro(0, 0);
+    const comDados = COLUNA_LESTE.filter((c) => m.cena.chunkTemDados(...(c.split(',').map(Number) as [number, number])));
+    expect(comDados).toHaveLength(5);
+    // Vira para o sul: W1 = (0, 16); a janela (16, 0) sai, os chunks ficam.
+    m.quadro(0, 8);
+    expect(m.coord.origensEmPreparo.some(([x, z]) => x === 16 && z === 0)).toBe(false);
+    expect(COLUNA_LESTE.every((c) => m.cena.chunks.get(c)?.temDados)).toBe(true);
+    // Volta para leste: só os dados da janela são pedidos de novo, sem chunk.
+    const n = m.porta().pedidos.length;
+    m.quadro(8, 0);
+    const daVolta = () => m.porta().pedidos.slice(n).find((p) => p.origemX === 16 && p.origemZ === 0);
+    for (let i = 0; i < 10 && !daVolta(); i++) {
+      m.responderUltimo();
+      m.quadro(8, 0);
+    }
+    const volta = daVolta();
+    expect(volta?.janela).toBe(true);
+    expect(volta?.chunks).toEqual([]);
+    expect(COLUNA_LESTE.every((c) => m.cena.chunks.get(c)?.temDados)).toBe(true);
+  });
+
+  it('o alvo muda com o pedido em voo: os dados de chunk da resposta ficam guardados', () => {
+    const m = montar({ pos: [50, 50] });
+    m.quadro(8, 0); // leste: pede (16, 0) com 3 chunks
+    const p1 = m.porta().pedidos[0];
+    m.quadro(0, 8); // sul: a janela (16, 0) sai
+    expect(m.coord.origensEmPreparo.some(([x, z]) => x === 16 && z === 0)).toBe(false);
+    m.porta().responder(p1);
+    expect(m.coord.chunksGuardados).toBe(3);
+    // De volta a leste: a janela é pedida de novo, os 3 chunks não.
+    m.quadro(8, 0);
+    const pedidos = () => m.porta().pedidos.slice(1).filter((p) => p.origemX === 16 && p.origemZ === 0);
+    for (let i = 0; i < 10 && !pedidos().some((p) => p.janela); i++) {
+      m.responderUltimo();
+      m.quadro(8, 0);
+    }
+    const repetidos = pedidos().flatMap(chavesDe).filter((c) => chavesDe(p1).includes(c));
+    expect(repetidos).toEqual([]);
+    m.responderUltimo(); // os dados da janela (16, 0): a `Mundo` dela vira a fonte dos chunks
+    for (let i = 0; i < 5; i++) m.quadro(0, 0);
+    expect(chavesDe(p1).every((c) => m.cena.chunks.get(c)?.temDados)).toBe(true);
+  });
+
+  it('vigia de 15 s: avisa, não envia outro até o Worker responder (B21), e a resposta atrasada serve', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(8, 0);
+    const p1 = m.porta().pedidos[0];
+    m.relogio.t += PREFETCH_VIGIA_MS + 1;
+    m.quadro(0, 0);
+    expect(m.doTag('GALAPAGO_PREFETCH_ERRO')).toHaveLength(1);
+    for (let i = 0; i < 5; i++) m.quadro(0, 0);
+    expect(m.porta().pedidos).toHaveLength(1);
+    m.porta().responder(p1);
+    // A janela recebeu os dados do pedido velho e o seguinte saiu.
+    expect(m.coord.prefetch?.mapa?.origem).toEqual([16, 0]);
+    expect(m.porta().pedidos).toHaveLength(2);
+  });
+
+  it('falha do Worker: encerra, responde null às crateras e cai no síncrono na borda', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(8, 0);
+    const respostas: unknown[] = [];
+    expect(m.coord.pedirChunks([0, 0], [[1, 1]], [], (d) => respostas.push(d))).toBe(true);
+    m.porta().ouvinte.erro('quebrou');
+    expect(m.coord.workerFalhou).toBe(true);
+    expect(m.porta().encerrada).toBe(true);
+    expect(respostas).toEqual([null]);
+    expect(m.coord.pedirChunks([0, 0], [[1, 1]], [], () => {})).toBe(false);
+    m.quadro((LARGURA_JANELA - 1) * PX_CELULA - m.pos.x, 0);
+    expect(m.cena.sincronos).toHaveLength(1);
+    expect(m.gerente.origem).toEqual([16, 0]);
+  });
+
+  it('cratera (pedirChunks) sai na hora com pedido de janela em voo e não duplica o da janela', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(8, 0);
+    const recebidos: unknown[] = [];
+    m.coord.pedirChunks([0, 0], [[2, 2]], [], (d) => recebidos.push(d));
+    expect(m.porta().pedidos).toHaveLength(2);
+    const cratera = m.porta().pedidos[1];
+    expect(cratera.id).toBeLessThan(0);
+    expect(cratera.soChunks).toBe(true);
+    m.porta().responder(cratera);
+    expect(recebidos).toHaveLength(1);
+    // O pedido de janela ainda está em voo: nada novo.
+    expect(m.porta().pedidos).toHaveLength(2);
+    m.porta().responder(m.porta().pedidos[0]);
+    expect(m.porta().pedidos).toHaveLength(3);
+  });
+});
+
+describe('fila por chunk — troca', () => {
+  /** Corpo a leste com a janela (16, 0) com os dados e os 3 primeiros chunks. */
+  function prepararLeste(pegada?: number) {
+    const m = montar({ pos: [58, 40], pegada });
+    m.quadro(2, 0);
+    m.responderUltimo(); // janela + 3 chunks (o 2º pedido fica sem resposta)
+    for (let i = 0; i < 30; i++) m.quadro(0, 0);
+    return m;
+  }
+
+  it('troca com os chunks fora da tela ainda montando (os necessários estão)', () => {
+    const m = prepararLeste(6);
+    expect(m.coord.prefetch?.fase).toBe('pronto');
+    m.quadro(6 * PX_CELULA, 0); // cruza o disparo (64)
+    expect(m.gerente.origem).toEqual([16, 0]);
+    expect(m.cena.aplicados).toHaveLength(1);
+    expect(m.cena.sincronos).toHaveLength(0);
+    expect(m.shifts.at(-1)).toMatchObject({ prefetch: true, adiado: false });
+    expect(m.shifts.at(-1)?.faltando).toBeGreaterThan(0);
+  });
+
+  it('sem pegada a troca espera os 25 chunks (como antes): adia', () => {
+    const m = prepararLeste();
+    expect(m.coord.prefetch?.fase).toBe('cena');
+    m.quadro(6 * PX_CELULA, 0);
+    expect(m.gerente.origem).toEqual([0, 0]);
+    expect(m.coord.pendente).toEqual([16, 0]);
+    expect(m.coord.adiamentos).toBe(1);
+  });
+
+  it('chunk que entra na pegada sem estar montado é montado no quadro, um por quadro', () => {
+    const m = prepararLeste(6);
+    m.quadro(6 * PX_CELULA, 0);
+    expect(m.gerente.origem).toEqual([16, 0]);
+    const faltando = chunksDeOrigem(16, 0).filter(([cx, cz]) => !m.cena.chunkMontado(cx, cz));
+    expect(faltando.length).toBeGreaterThanOrEqual(2);
+    m.estado.pegada = 40; // a câmera passa a ver a janela inteira
+    const antes = m.cena.montadosJa.length;
+    m.quadro(0, 0);
+    expect(m.cena.montadosJa.length - antes).toBe(1);
+    m.quadro(0, 0);
+    expect(m.cena.montadosJa.length - antes).toBe(2);
+    expect(m.doTag('GALAPAGO_CHUNK_SINC').length).toBe(m.cena.montadosJa.length);
+  });
+
+  it('borda da Mundo com os dados da janela: troca forçada (não o síncrono inteiro)', () => {
+    const m = prepararLeste();
+    m.quadro((LARGURA_JANELA - 1) * PX_CELULA - m.pos.x, 0);
+    expect(m.cena.sincronos).toHaveLength(0);
+    expect(m.gerente.origem).toEqual([16, 0]);
+    expect(m.shifts.at(-1)).toMatchObject({ prefetch: true, forcada: true });
+  });
+
+  it('borda da Mundo sem os dados da janela: o síncrono de antes', () => {
+    const m = montar({ pos: [58, 40] });
+    m.quadro(2, 0); // pedido sai e nunca volta
+    m.quadro((LARGURA_JANELA - 1) * PX_CELULA - m.pos.x, 0);
+    expect(m.cena.sincronos).toHaveLength(1);
+    expect(m.ordem).toContain('cena_sync');
+    expect(m.gerente.origem).toEqual([16, 0]);
+  });
+
+  it('troca fatiada: copas, URL e o log grande nos quadros seguintes, um por quadro', () => {
+    const m = prepararLeste(6);
+    m.ordem.length = 0;
+    m.quadro(6 * PX_CELULA, 0);
+    const naTroca = m.ordem.filter((o) => o !== 'mundo' && o !== 'preparar' && o !== 'descartar');
+    expect(naTroca).toEqual(['rebase', 'trocar', 'alvos', 'aplicar', 'registro']);
+    m.ordem.length = 0;
+    m.quadro(0, 0);
+    expect(m.ordem).toContain('copas');
+    expect(m.ordem).not.toContain('url');
+    m.ordem.length = 0;
+    m.quadro(0, 0);
+    expect(m.ordem).toContain('url');
+    m.ordem.length = 0;
+    m.quadro(0, 0);
+    expect(m.ordem).toContain('log_janela');
+    expect(m.coord.fatiasPendentes).toBe(0);
+  });
+
+  it('troca fatiada desligada: tudo no quadro da troca, na ordem de antes', () => {
+    OTIM.trocaFatiada = false;
+    const m = prepararLeste(6);
+    m.ordem.length = 0;
+    m.quadro(6 * PX_CELULA, 0);
+    const naTroca = m.ordem.filter((o) => ['rebase', 'trocar', 'alvos', 'aplicar', 'copas', 'url', 'registro', 'log_janela'].includes(o));
+    expect(naTroca).toEqual(['rebase', 'trocar', 'alvos', 'aplicar', 'copas', 'url', 'registro', 'log_janela']);
+  });
+
+  it('montagem: pelo menos um job por quadro, e os chunks da W1 antes dos da W2', () => {
+    const m = montar({ pos: [50, 40] });
+    m.cena.custoJob = 50; // cada job estoura o orçamento sozinho
+    m.quadro(8, 0);
+    for (let i = 0; i < 4; i++) m.responderUltimo();
+    m.cena.jobsPorQuadro.length = 0;
+    for (let i = 0; i < 10; i++) m.quadro(0, 0);
+    expect(m.cena.jobsPorQuadro.every((j) => j === 1)).toBe(true);
+    const ordem = m.cena.ordensPasso.at(-1) ?? [];
+    const primeiroW2 = ordem.findIndex(([cx]) => cx === 6);
+    const ultimoW1 = ordem.map(([cx]) => cx).lastIndexOf(5);
+    if (primeiroW2 >= 0 && ultimoW1 >= 0) expect(ultimoW1).toBeLessThan(primeiroW2);
+  });
+
+  it('protege os chunks de W1 e W2 do despejo da cena', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(8, 0);
+    expect(m.cena.protegidos.has(k(5, 0))).toBe(true);
+    expect(m.cena.protegidos.has(k(6, 4))).toBe(true);
+  });
+
+  it('janelasEmPreparo: as que já têm mapa (W1 e W2)', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(8, 0);
+    expect(m.coord.janelasEmPreparo()).toHaveLength(0);
+    m.responderUltimo();
+    m.responderUltimo();
+    m.responderUltimo();
+    expect(m.coord.janelasEmPreparo().map((j) => j.mapa.origem)).toEqual([[16, 0], [32, 0]]);
+  });
+});

@@ -158,6 +158,24 @@ export const OTIM = {
    * registro volta ao de antes (quadros lentos > 50 ms, 12 últimos).
    */
   registroDetalhado: true,
+  // --- Lote 4: núcleo do streaming ---
+  /**
+   * L4.1–L4.4: o streaming guarda o preparo POR CHUNK (dados do Worker e
+   * montagem), pede a próxima região assim que a resposta anterior chega
+   * (janelas W1 e W2 pela trajetória), ordena pelo tempo até a tela, troca com
+   * os chunks fora da tela ainda montando e, em último recurso, monta UM chunk
+   * no quadro (`coordenador_fila`). Desligada: o coordenador de antes, um
+   * preparo por vez para uma janela-alvo (`coordenador_janela`). Lida quando o
+   * coordenador é criado.
+   */
+  filaPorChunk: true,
+  /**
+   * L4.5: no quadro da troca ficam rebase, ponteiros, alvos e `cena.aplicar`;
+   * copas/fogo (`definirCopas`), URL e o log `GALAPAGO_JANELA` vão para os
+   * quadros seguintes, um por quadro (só no coordenador da fila). Desligada:
+   * tudo no quadro da troca, como antes.
+   */
+  trocaFatiada: true,
 };
 
 export type ChaveOtim = keyof typeof OTIM;
