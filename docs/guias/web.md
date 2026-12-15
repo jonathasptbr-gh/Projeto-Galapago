@@ -271,6 +271,15 @@ caminho antigo no mesmo build.
   vista sai do percurso da câmera sem o teste de cada filho; o passe de sombra
   vê os chunks todos. Chave `recorteHierarquico`
   (`__GALAPAGO__.recorteChunks.conferir` conta divergências: tem de dar 0).
+- **Recorte dos frutos (lote 6, [`frutos_view.ts`](../../web/src/frutos_view.ts)):**
+  a malha de frutos de cada chunk era recortada pela esfera do chunk inteiro
+  (medido na mata: 1905 frutos desenhados, 46 na vista). No `onBeforeRender`
+  da cena, cada camada passa a desenhar só os frutos cuja esfera + 3 u (o
+  vento da copa) toca a vista, na ordem do calendário; fruto fora da vista não
+  pinta pixel, então o quadro é o mesmo byte a byte. Só sobe os buffers quando
+  a seleção muda, e o chunk já escondido pelo recorte de chunks é pulado. Na
+  mata o passe principal cai ~10 % em triângulos (259 → 232 mil) e 8
+  chamadas. Chave `recorteFrutos`; `__GALAPAGO__.recorteFrutos` conta.
 - **Feixes:** leem a matriz e o mapa da sombra depois do passe dela (antes,
   a matriz do quadro anterior desalinhava o feixe da copa com a câmera
   andando).

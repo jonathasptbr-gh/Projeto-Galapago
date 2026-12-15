@@ -15,6 +15,7 @@
  */
 
 import * as THREE from 'three';
+import { OTIM } from './otim';
 import { ligarVentoCopa, topoVentoCopa, type WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { FORMAS_COGUMELO, fenologiaDe, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, type BuffersFruto } from './sim/frutos';
@@ -136,12 +137,26 @@ export interface CamadaFruto {
 const vivas = new Set<Camada>();
 let ultimaFracao: number | null = null;
 
+/**
+ * Lote 6 (`OTIM.recorteFrutos`): folga (u) em volta de cada fruto no recorte
+ * pela vista: o raio do fruto mais o vento da copa (vaivém ≤ ~1 u e a brisa).
+ */
+export const FOLGA_RECORTE_FRUTO = 3;
+
 class Camada implements CamadaFruto {
   readonly malha: THREE.InstancedMesh;
   readonly total: number;
   visiveis = 0;
+  /** Frutos na vista no último recorte (os que a malha desenha). */
+  naVista = 0;
   private readonly buf: BuffersFruto;
   private readonly atribBase: THREE.InstancedBufferAttribute;
+  /** O que a malha desenha: os visíveis do calendário (sem recorte) ou só os da vista, na mesma ordem. */
+  private readonly desenho: { matrizes: Float32Array; cores: Float32Array; bases: Float32Array };
+  /** Índices (no buffer do calendário) do último recorte; `null`: a malha está com todos. */
+  private selecao: Int32Array | null = null;
+  private nSelecao = 0;
+  private sujo = true;
 
   constructor(
     private readonly pontos: Float32Array,
@@ -151,16 +166,17 @@ class Camada implements CamadaFruto {
   ) {
     this.total = contarDoGrupo(pontos, cogumelos);
     this.buf = novosBuffersFruto(this.total);
+    this.desenho = { matrizes: new Float32Array(this.total * 16), cores: new Float32Array(this.total * 3), bases: new Float32Array(this.total * 4) };
     const base = cogumelos ? geometriaCogumelo() : geometriaFruto();
     const geo = new THREE.BufferGeometry();
     for (const nome of Object.keys(base.attributes)) geo.setAttribute(nome, base.attributes[nome]);
-    this.atribBase = new THREE.InstancedBufferAttribute(this.buf.bases, 4);
+    this.atribBase = new THREE.InstancedBufferAttribute(this.desenho.bases, 4);
     geo.setAttribute('aBase', this.atribBase);
     const malha = new THREE.InstancedMesh(geo, material, this.total);
     malha.name = cogumelos ? 'cogumelos' : 'frutos';
     malha.userData = { tipo: cogumelos ? 'cogumelo' : 'fruto', total: this.total };
-    malha.instanceMatrix = new THREE.InstancedBufferAttribute(this.buf.matrizes, 16);
-    malha.instanceColor = new THREE.InstancedBufferAttribute(this.buf.cores, 3);
+    malha.instanceMatrix = new THREE.InstancedBufferAttribute(this.desenho.matrizes, 16);
+    malha.instanceColor = new THREE.InstancedBufferAttribute(this.desenho.cores, 3);
     malha.castShadow = false;
     malha.receiveShadow = true;
     // A esfera de todos os lugares possíveis (galho e chão): fica fixa.
@@ -174,15 +190,85 @@ class Camada implements CamadaFruto {
 
   atualizar(fracao: number): void {
     this.aplicarContagem(preencherFrutos(this.pontos, fracao, this.buf, undefined, this.cogumelos));
+  }
+
+  private aplicarContagem(n: number): void {
+    this.visiveis = n;
+    this.sujo = true;
+    // Sem recorte (ou antes do primeiro): a malha desenha todos os visíveis.
+    this.copiarTodos();
+  }
+
+  /** A malha com todos os visíveis do calendário, na ordem dele (o caminho de antes). */
+  private copiarTodos(): void {
+    const n = this.visiveis, d = this.desenho, b = this.buf;
+    d.matrizes.set(b.matrizes.subarray(0, n * 16));
+    d.cores.set(b.cores.subarray(0, n * 3));
+    d.bases.set(b.bases.subarray(0, n * 4));
+    this.selecao = null;
+    this.naVista = n;
+    this.subir(n);
+  }
+
+  private subir(n: number): void {
+    this.malha.count = n;
+    this.malha.visible = n > 0;
     this.malha.instanceMatrix.needsUpdate = true;
     if (this.malha.instanceColor) this.malha.instanceColor.needsUpdate = true;
     this.atribBase.needsUpdate = true;
   }
 
-  private aplicarContagem(n: number): void {
-    this.visiveis = n;
-    this.malha.count = n;
-    this.malha.visible = n > 0;
+  /**
+   * Lote 6: a malha fica só com os frutos cuja esfera (+ `FOLGA_RECORTE_FRUTO`)
+   * toca a vista, na MESMA ordem do calendário; fruto fora da vista não pinta
+   * pixel, então a imagem é a mesma. Só sobe os buffers quando a seleção muda.
+   */
+  recortar(vista: THREE.Frustum): void {
+    const n = this.visiveis;
+    if (n === 0) return;
+    const m = this.malha.matrixWorld.elements;
+    const escalaMundo = this.malha.matrixWorld.getMaxScaleOnAxis();
+    const b = this.buf.matrizes;
+    let sel = this.selecao;
+    if (sel === null || sel.length < n) sel = new Int32Array(this.total);
+    let k = 0, mudou = this.sujo || this.selecao === null;
+    for (let i = 0; i < n; i++) {
+      const o = i * 16;
+      const x = b[o + 12], y = b[o + 13], z = b[o + 14];
+      _esferaFruto.center.set(
+        m[0] * x + m[4] * y + m[8] * z + m[12],
+        m[1] * x + m[5] * y + m[9] * z + m[13],
+        m[2] * x + m[6] * y + m[10] * z + m[14],
+      );
+      const r2 = Math.max(
+        b[o] * b[o] + b[o + 1] * b[o + 1] + b[o + 2] * b[o + 2],
+        b[o + 4] * b[o + 4] + b[o + 5] * b[o + 5] + b[o + 6] * b[o + 6],
+        b[o + 8] * b[o + 8] + b[o + 9] * b[o + 9] + b[o + 10] * b[o + 10],
+      );
+      _esferaFruto.radius = Math.sqrt(r2) * 1.2 * escalaMundo + FOLGA_RECORTE_FRUTO;
+      if (!vista.intersectsSphere(_esferaFruto)) continue;
+      if (!mudou && (k >= this.nSelecao || sel[k] !== i)) mudou = true;
+      sel[k++] = i;
+    }
+    if (!mudou && k === this.nSelecao) return;
+    this.selecao = sel;
+    this.nSelecao = k;
+    this.sujo = false;
+    const d = this.desenho, src = this.buf;
+    for (let j = 0; j < k; j++) {
+      const i = sel[j];
+      d.matrizes.set(src.matrizes.subarray(i * 16, i * 16 + 16), j * 16);
+      d.cores.set(src.cores.subarray(i * 3, i * 3 + 3), j * 3);
+      d.bases.set(src.bases.subarray(i * 4, i * 4 + 4), j * 4);
+    }
+    this.naVista = k;
+    estadoRecorteFrutos.subidas++;
+    this.subir(k);
+  }
+
+  /** Volta ao caminho de antes (chave desligada). */
+  semRecorte(): void {
+    if (this.selecao !== null) this.copiarTodos();
   }
 
   descartar(): void {
@@ -199,6 +285,56 @@ class Camada implements CamadaFruto {
     }
     geo.dispose();
   }
+}
+
+const _esferaFruto = new THREE.Sphere();
+const _vista = new THREE.Frustum();
+const _pv = new THREE.Matrix4();
+
+/** Medição do recorte dos frutos (último quadro). */
+export const estadoRecorteFrutos = { visiveis: 0, naVista: 0, subidas: 0 };
+
+/**
+ * Lote 6 (`OTIM.recorteFrutos`): recorta os frutos de todas as camadas pela
+ * vista da `camera` (antes do percurso do three: o `onBeforeRender` da cena).
+ */
+export function recortarFrutos(camera: THREE.Camera): void {
+  let visiveis = 0, naVista = 0;
+  if (!OTIM.recorteFrutos) {
+    for (const c of vivas) {
+      c.semRecorte();
+      visiveis += c.visiveis;
+      naVista += c.naVista;
+    }
+  } else {
+    _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    _vista.setFromProjectionMatrix(_pv, camera.coordinateSystem, (camera as { reversedDepth?: boolean }).reversedDepth);
+    for (const c of vivas) {
+      // O chunk que o recorte de chunks (L3.2) já tirou da vista: nada a fazer.
+      if (paiEscondido(c.malha)) continue;
+      c.recortar(_vista);
+      visiveis += c.visiveis;
+      naVista += c.naVista;
+    }
+  }
+  estadoRecorteFrutos.visiveis = visiveis;
+  estadoRecorteFrutos.naVista = naVista;
+}
+
+/** Algum ancestral da malha está escondido (ela não vai ao percurso)? */
+function paiEscondido(o: THREE.Object3D): boolean {
+  for (let p = o.parent; p !== null; p = p.parent) if (!p.visible) return true;
+  return o.parent === null;
+}
+
+/** Liga o recorte dos frutos aos desenhos de `cena` com a câmera principal. */
+export function ligarRecorteDeFrutos(cena: THREE.Scene, cameraPrincipal: () => THREE.Camera | null): void {
+  const antes = cena.onBeforeRender;
+  cena.onBeforeRender = function (this: THREE.Scene, ...args: Parameters<THREE.Object3D['onBeforeRender']>): void {
+    antes.apply(this, args);
+    const camera = args[2];
+    if (camera === cameraPrincipal()) recortarFrutos(camera);
+  };
 }
 
 function esferaDosPontos(p: Float32Array): THREE.Sphere {

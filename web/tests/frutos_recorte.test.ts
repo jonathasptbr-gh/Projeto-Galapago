@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { criarCamadasFruto, estadoRecorteFrutos, recortarFrutos } from '../src/frutos_view';
+import { ESPECIES_FRUTO, pontosDoFruto, preencherFrutos, novosBuffersFruto } from '../src/sim/frutos';
+import { OTIM } from '../src/otim';
+
+/** Árvores de fruto numa fila em x (0..60 u), com âncoras de mentira. */
+function pontos(): Float32Array {
+  const saida: number[] = [];
+  const ancoras = [[0, 3, 0], [1, 3.2, 0.5], [-1, 2.8, -0.5], [0.5, 3.5, -1]];
+  for (let i = 0; i < 16; i++) {
+    pontosDoFruto({ especie: ESPECIES_FRUTO[0], ancoras, x: i * 4, y: 0, z: 0, giro: i, escala: [1, 1, 1] }, () => 0, null, saida);
+  }
+  return Float32Array.from(saida);
+}
+
+describe('recorte dos frutos pela vista (lote 6)', () => {
+  it('a malha fica só com os frutos da vista, na ordem do calendário; desligada, todos', () => {
+    const p = pontos();
+    // Uma época com fruto à vista na árvore.
+    let fracao = 0;
+    const buf = novosBuffersFruto(p.length / 12);
+    for (let t = 0; t < 1; t += 0.02) if (preencherFrutos(p, t, buf) > p.length / 12 / 2) { fracao = t; break; }
+    const [camada] = criarCamadasFruto(p, new THREE.MeshLambertMaterial(), null);
+    // `atualizarFrutos` é global: a camada nova nasce sem fração; força pelo caminho público.
+    (camada as unknown as { atualizar(f: number): void }).atualizar(fracao);
+    const malha = camada.malha;
+    // Como no jogo: sob o grupo do chunk (camada sem pai ou com pai escondido não é recortada).
+    const chunk = new THREE.Group();
+    chunk.add(malha);
+    chunk.updateMatrixWorld(true);
+    const todos = camada.visiveis;
+    expect(todos).toBeGreaterThan(20);
+    const fonte = Float32Array.from(malha.instanceMatrix.array.subarray(0, todos * 16));
+    // Câmera ortográfica de cima vendo só x ∈ [−6, 10].
+    const cam = new THREE.OrthographicCamera(-8, 8, 8, -8, 0.1, 100);
+    cam.position.set(2, 50, 0);
+    cam.up.set(0, 0, -1);
+    cam.lookAt(2, 0, 0);
+    cam.updateMatrixWorld();
+    OTIM.recorteFrutos = true;
+    recortarFrutos(cam);
+    const n = malha.count;
+    expect(n).toBeGreaterThan(0);
+    expect(n).toBeLessThan(todos);
+    expect(estadoRecorteFrutos.naVista).toBe(n);
+    // Os escolhidos: a esfera de cada fruto (raio × 1,2 + 3 u) tocando o quadrado da vista, na ordem de antes.
+    const esperados: number[] = [];
+    for (let i = 0; i < todos; i++) {
+      const o = i * 16;
+      const r = 1.2 * Math.max(Math.hypot(fonte[o], fonte[o + 1], fonte[o + 2]), Math.hypot(fonte[o + 4], fonte[o + 5], fonte[o + 6]), Math.hypot(fonte[o + 8], fonte[o + 9], fonte[o + 10])) + 3;
+      if (Math.abs(fonte[o + 12] - 2) <= 8 + r && Math.abs(fonte[o + 14]) <= 8 + r) esperados.push(i);
+    }
+    const xs = Array.from({ length: n }, (_, j) => malha.instanceMatrix.array[j * 16 + 12]);
+    expect(xs).toEqual(esperados.map((i) => fonte[i * 16 + 12]));
+    // Nada mudou: não sobe de novo.
+    const subidas = estadoRecorteFrutos.subidas;
+    recortarFrutos(cam);
+    expect(estadoRecorteFrutos.subidas).toBe(subidas);
+    // Desligada: de volta a todos, na mesma ordem.
+    OTIM.recorteFrutos = false;
+    recortarFrutos(cam);
+    expect(malha.count).toBe(todos);
+    expect(Array.from(malha.instanceMatrix.array.subarray(0, todos * 16))).toEqual(Array.from(fonte));
+    OTIM.recorteFrutos = true;
+    camada.descartar();
+  });
+});

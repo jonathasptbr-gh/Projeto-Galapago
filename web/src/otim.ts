@@ -101,6 +101,14 @@ export const OTIM = {
    * original (um vértice por canto de triângulo).
    */
   sombraIndexada: true,
+  /**
+   * Lote 6: as malhas de fruto (uma por chunk, a esfera do chunk inteiro)
+   * desenham só os frutos cuja esfera + 3 u de folga (o vento da copa) toca a
+   * vista, na mesma ordem (`frutos_view.recortarFrutos`, no `onBeforeRender`
+   * da cena); só sobe os buffers quando a seleção muda. Medido na mata: 1905
+   * frutos desenhados para 46 na vista. Desligada: todos os do calendário.
+   */
+  recorteFrutos: true,
   // --- CPU: checagens repetidas por quadro (todas com o mesmo número) ---
   /** L1.1/L1.5/N3: o teto do nível da água pula a hidrografia (câmera, chão, corpo, respingo). */
   tetoDaAgua: true,

@@ -12,7 +12,7 @@ import { estadoRecorte, ligarRecorteDeChunks } from './recorte_chunks';
 import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
-import { atualizarFrutos } from './frutos_view';
+import { atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos } from './frutos_view';
 import { fracaoDoAno } from './sim/frutos';
 import { atualizarOclusao } from './oclusao_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
@@ -198,6 +198,8 @@ ligarRecorteDeChunks(pipeline.renderer, scene, {
   camera: () => rig.camera,
   chunks: () => cenaJanela?.grupoChunks ?? null,
 });
+// Lote 6: os frutos fora da vista saem das malhas de fruto (a mesma imagem).
+ligarRecorteDeFrutos(scene, () => rig.camera);
 const hud = new Hud({
   onPuloAuto: () => togglePuloAuto(),
   onCameraAuto: () => toggleCameraAuto(),
@@ -2748,6 +2750,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     cacheSombra: estadoCacheSombra,
     // Lote 6: gêmeas indexadas do passe de sombra (trocadas no último passe, compactações e ms).
     sombraIndexada: estadoSombraIndexada,
+    // Lote 6: frutos visíveis no calendário × na vista no último quadro, e as subidas.
+    recorteFrutos: estadoRecorteFrutos,
     invalidarSombra,
     // Chaves das otimizações do quadro (antigo × novo no mesmo build, `otim.ts`).
     otim: OTIM,
