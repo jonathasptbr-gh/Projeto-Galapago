@@ -322,6 +322,17 @@ export const OTIM = {
    * tela sai no fim do boot, como antes.
    */
   telaAteSegundoQuadro: true,
+  // --- Lote 11: picos do job `relevo` ---
+  /**
+   * Lote 11: o relevo do chunk usa os pesos (RGBA por vértice) que o Worker já
+   * calculou junto com a margem (`MargemChunk.pesos`), com a mesma regra de
+   * validade da margem (nenhum selo novo alcança o chunk). Os pesos da célula
+   * de água fixa pedem `pesosHabitat` → `hidroDoRelevo`: na thread principal,
+   * com as bacias da área ainda frias (a memória da hidrografia é por thread),
+   * o job `relevo` levava 60–80 ms no aparelho (Node: até ~200 ms por chunk
+   * com lago; o resto, 1–3 ms). Desligada: os pesos calculados aqui, como antes.
+   */
+  pesosDoWorker: true,
 };
 
 export type ChaveOtim = keyof typeof OTIM;

@@ -101,7 +101,7 @@ import { gramaDosChunks, type GramaChunk } from './sim/mapa/grama_chunk';
 import { type MemoChunks } from './sim/mapa/regiao';
 import type { ChunkMapa } from './sim/mapa/chunk';
 import type { DadosChunks } from './prefetch_worker';
-import { pesoSoltoDoChunk, regiaoDoChunk, relevoDoChunkComRegiao, relevoDoChunkNaJanela } from './sim/mapa/margem_chunk';
+import { pesoSoltoDoChunk, regiaoDoChunk, relevoDoChunkComRegiao } from './sim/mapa/margem_chunk';
 import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
 import {
   celulasDoSelo,
@@ -1520,6 +1520,15 @@ export async function construirCenaJanela(
       return Math.min(n, campoEdicoes);
     };
 
+    /**
+     * L11 (`OTIM.pesosDoWorker`): os pesos do relevo que o Worker mandou com a
+     * margem, se valem pela regra dela (etapa 1b: nenhum selo que ele não viu
+     * alcança o chunk); senão `undefined` e o relevo os calcula aqui.
+     */
+    const pesosDoWorker = (): Uint8Array | undefined =>
+      OTIM.pesosDoWorker && aguaDada?.pesos && !selosAlcancamChunk(selosDoRelevo, desdeDoWorker(), cx, cz)
+        ? aguaDada.pesos
+        : undefined;
     /** L7: as etapas 1a e 1c divididas em duas (lido ao criar o chunk). */
     const jobsMenores = OTIM.jobsMenores;
     /** A casca do relevo sobre a malha do terreno (neve, lama). */
@@ -1550,14 +1559,14 @@ export async function construirCenaJanela(
         // A mesma chamada do Worker (`sim/mapa/margem_chunk`); a memória já
         // traz os chunks do mapa que ele gerou. L7 (`OTIM.jobsMenores`): a
         // região aqui e o relevo sobre ela no job seguinte (as mesmas contas).
-        if (jobsMenores) regiao = regiaoDoChunk(cx, cz, mapaJanela, memo);
-        else ({ regiao, relevo: relevoChunk } = relevoDoChunkNaJanela(cx, cz, mapaJanela, memo, selosDoRelevo));
+        regiao = regiaoDoChunk(cx, cz, mapaJanela, memo);
+        if (!jobsMenores) relevoChunk = relevoDoChunkComRegiao(cx, cz, mapaJanela, regiao, selosDoRelevo, pesosDoWorker());
         medicao.terrenoMs += performance.now() - t;
       },
       () => {
         if (!jobsMenores || !regiao) return;
         const t = performance.now();
-        relevoChunk = relevoDoChunkComRegiao(cx, cz, mapaJanela, regiao, selosDoRelevo);
+        relevoChunk = relevoDoChunkComRegiao(cx, cz, mapaJanela, regiao, selosDoRelevo, pesosDoWorker());
         medicao.terrenoMs += performance.now() - t;
       },
       // 1b. Distância à margem da água (um `aguaComBordaEm` por vértice do

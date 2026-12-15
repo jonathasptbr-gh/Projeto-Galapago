@@ -268,7 +268,7 @@ const S_MEANDRO = 13093;
 const S_FASE = 13121;
 
 /** Cache por semente, chave numérica da célula de grade. */
-const caches = new Map<number, Map<number, Bacia>>();
+let caches = new Map<number, Map<number, Bacia>>();
 
 /**
  * Esquece todas as bacias (e, com elas, as memórias presas a cada rio e
@@ -277,6 +277,32 @@ const caches = new Map<number, Map<number, Bacia>>();
 export function esquecerBacias(): void {
   caches.clear();
   memoAgua = { base: null, semente: 0, nova: new Map(), velha: new Map() };
+}
+
+/** O que a hidrografia guarda entre consultas (bacias, memória de `aguaEm`, vizinhança). */
+export interface MemoriaHidro {
+  caches: Map<number, Map<number, Bacia>>;
+  memoAgua: typeof memoAgua;
+  vizinhanca: [number, number, BaseRelevo | null, Bacia[]];
+}
+
+/**
+ * Lote 11 (simulação sem desenho): troca a memória da hidrografia pela dada
+ * (ausente: uma vazia) e devolve a de antes. O Worker tem a sua, separada da
+ * thread principal; a corrida do bench prepara no mesmo processo e, sem esta
+ * troca, aquecia as bacias da thread principal (o custo das bacias frias não
+ * aparecia). O resultado é o mesmo com qualquer memória (`esquecerBacias`).
+ */
+export function trocarMemoriaHidro(nova?: MemoriaHidro): MemoriaHidro {
+  const antes: MemoriaHidro = {
+    caches,
+    memoAgua,
+    vizinhanca: [vizinhancaChave, vizinhancaSemente, vizinhancaBase, vizinhanca],
+  };
+  caches = nova?.caches ?? new Map();
+  memoAgua = nova?.memoAgua ?? { base: null, semente: 0, nova: new Map(), velha: new Map() };
+  [vizinhancaChave, vizinhancaSemente, vizinhancaBase, vizinhanca] = nova?.vizinhanca ?? [NaN, NaN, null, []];
+  return antes;
 }
 
 function chaveGrade(gx: number, gz: number): number {

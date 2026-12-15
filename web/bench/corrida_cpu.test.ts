@@ -17,6 +17,7 @@ import estiloJson from '../src/data/estilo.json';
 import { GerenciadorJanela } from '../src/sim/mapa/gerenciador';
 import { prepararJanela, ParesGuardados, chaveDoPar } from '../src/sim/mapa/preparo';
 import { novaMemoriaJanela } from '../src/sim/mapa/janela';
+import { trocarMemoriaHidro, type MemoriaHidro } from '../src/sim/mapa/hidrografia';
 import type { Terrenos } from '../src/sim/mundo';
 import * as worldGen from '../src/world_gen';
 import { CoordenadorFila, chunksDeOrigem } from '../src/coordenador_fila';
@@ -183,6 +184,10 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
     log: { info: (t, d) => logs.push([t, d]), aviso: (t, d) => logs.push([t, d]) },
   });
   let livreEm = 0;
+  // Lote 11: o Worker tem a sua memória da hidrografia (bacias, `aguaEm`); a
+  // thread principal aquece só a dela. Antes, o preparo do "Worker" no mesmo
+  // processo deixava as bacias quentes para os jobs do quadro.
+  let hidroWorker: MemoriaHidro | undefined;
   const preparar = (item: (typeof fila)[number]): void => {
     const p = item.p;
     const { id, origemX, origemZ, semente, chunks, edicoes, perfilFlora, estatico, soChunks } = p;
@@ -190,9 +195,11 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
     const t0 = performance.now();
     const chave = chaveDoPar(semente, origemX, origemZ, edicoes?.length ?? 0, perfilFlora);
     const reuso = pares.pegar(chave);
+    const hidroPrincipal = trocarMemoriaHidro(hidroWorker);
     const dados = prepararJanela(origemX, origemZ, semente, chunks, edicoes, perfilFlora, resumoFloraAtual() ?? undefined, {
       estatico: !!estatico && janela, gramaPorChunk: !!soChunks, memoria, estiloGrama: ESTILO_GRAMA, ...(reuso ? { par: reuso } : {}),
     });
+    hidroWorker = trocarMemoriaHidro(hidroPrincipal);
     const ms = performance.now() - t0;
     pares.guardar(chave, { mapa: dados.mapa as never, vegetacao: dados.vegetacao as never });
     const clone = structuredClone(dados);
@@ -346,6 +353,11 @@ describe.skipIf(!process.env.GALAPAGO_CORRIDA)('corrida sem desenho (lote 7)', (
       { q: 300, vel: { x: 0, z: 0 } }, { q: 330, giro: 0.03 }, { q: 435, giro: 0 }, { q: 500, altura: 25 }, { q: 520, giro: -0.02 }, { q: 680, giro: 0 }, { q: 700, vel: { x: 0, z: -0.15 } }, { q: 900, giro: 0.03 }, { q: 1000, giro: 0 },
     ] }],
     ['sul sprint, Worker muito lento', { semente: 42, vel: { x: 0, z: 0.15 }, quadros: 900, worker: MUITO_LENTO }],
+    // Lote 11: a semente do registro do aparelho (0.1.28), zoom 25 e giro dele;
+    // e a diagonal da semente 7 em zoom 25 (relevo de 61 ms sem `pesosDoWorker`).
+    ['aparelho (semente 1691292606), zoom 25, rota com curvas', { semente: 1691292606, vel: { x: 0.1, z: 0.06 }, quadros: 1500, worker: NORMAL, altura: 25, yaw: -0.64,
+      roteiro: [{ q: 500, vel: { x: -0.05, z: 0.12 } }, { q: 1000, vel: { x: 0.12, z: -0.02 } }] }],
+    ['diagonal sprint, zoom 25, Worker lento', { semente: 7, vel: { x: 0.11, z: 0.11 }, quadros: 1200, worker: LENTO, altura: 25 }],
   ];
   it.each(casos)('%s', async (nome, c) => {
     const r = await correr(c);

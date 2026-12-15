@@ -39,6 +39,12 @@ export interface OpcoesChunkRelevo {
    * com `fonte` (já editada), só a contagem dela é herdada.
    */
   edicoes?: readonly EdicaoRelevo[];
+  /**
+   * Lote 11: os pesos finais (`pesos` de um `ChunkRelevo` do mesmo chunk,
+   * perfil `jogo`, com as crateras) já calculados — pelo Worker. Usados no lugar
+   * de `pesosJogo` + crateras (que leem a hidrografia nas células de água).
+   */
+  pesos?: Uint8Array;
 }
 
 /** Lado do recorte da regra que os pesos do perfil `jogo` leem (chunk + 1 de cada lado). */
@@ -153,7 +159,10 @@ export function gerarChunkRelevo(
     });
     if (jogo && opcoes.edicoes?.length) aplicarEdicoes(campo, opcoes.edicoes);
   }
-  if (jogo) {
+  if (jogo && opcoes.pesos) {
+    if (opcoes.pesos.length !== lado * lado * 4) throw new Error('pesos do chunk com tamanho errado');
+    pesos = opcoes.pesos;
+  } else if (jogo) {
     pesos = pesosJogo(opcoes.regiao ?? regiaoDosPesos(cx, cz, semente, opcoes.memo), r, lado);
     // Fundo de cratera: terra revolvida, sem a cor do bioma.
     const crs = fonte ? (fonte as CampoEditavel).crateras ?? [] : crateras(opcoes.edicoes ?? []);

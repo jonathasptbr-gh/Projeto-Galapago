@@ -522,6 +522,18 @@ caminho antigo no mesmo build.
   intervalo, trabalho e fase `preparo`, cada um com o job da montagem que mais
   pesou (`pico_job`: nome, chunk, ms, dados do Worker) e a coleta vista logo
   depois, mais os piores long animation frames (scripts × navegador).
+- **Pesos do relevo do Worker** (lote 11, `OTIM.pesosDoWorker`): o pico do
+  job `relevo` (60–80 ms no aparelho, `pico_job` com dados do Worker) eram as
+  bacias frias da hidrografia na thread principal: os pesos da célula de água
+  fixa pedem `pesosHabitat` → `hidroDoRelevo`, e a memória das bacias é por
+  thread (o Worker já as tinha). Não era chunk fora do campo da janela (a
+  corrida não monta nenhum). O Worker manda os pesos do relevo com a margem
+  (`MargemChunk.pesos`, ~4 KB por chunk, transferidos), válidos pela regra
+  da margem; o relevo sai igual byte a byte (teste `pesos_worker`, com lago e
+  cratera, e sem bacia lida). A corrida sem desenho agora dá ao "Worker" a
+  memória da hidrografia dele (`trocarMemoriaHidro`); sem isso o pico não
+  aparecia. Node: diagonal da semente 7 em zoom 25, `relevo` 61 → 2,6 ms e
+  quadro 62 → 5 ms; o job `relevo` p50 0,7 → 0,2 ms.
 
 **Medir sem o teto de 60 fps.** A página não pode passar da taxa da tela: o
 navegador entrega um quadro por atualização (vsync), e isso não se destrava

@@ -112,6 +112,12 @@ export interface MargemChunk {
   /** A8b/R1/R2: margem viva (`CANAIS_VIVA` por vértice, ver `vivaDoCampo`). */
   viva: Float32Array | null;
   lamina: LaminaAgua | null;
+  /**
+   * Lote 11: os pesos do relevo do chunk (`ChunkRelevo.pesos`, 33×33 RGBA) que
+   * o Worker calculou para a margem: a thread principal não lê a hidrografia
+   * para eles (`OTIM.pesosDoWorker`). Ausente em dados antigos.
+   */
+  pesos?: Uint8Array;
 }
 
 /**
@@ -307,6 +313,7 @@ export function prepararJanela(
       margem,
       viva: vivaDoCampo(relevo, margem),
       lamina: laminaDoCampo(relevo, pesoSoltoDoChunk(edicoes, cx, cz)),
+      pesos: relevo.pesos,
     };
   });
   const tRelevo = performance.now();
@@ -401,6 +408,7 @@ export function buffersDosChunks(dados: Pick<DadosJanelaPreparados, 'gramaChunks
   for (const m of dados.margens ?? []) {
     if (m.margem) out.push(m.margem.buffer as ArrayBuffer);
     if (m.viva) out.push(m.viva.buffer as ArrayBuffer);
+    if (m.pesos) out.push(m.pesos.buffer as ArrayBuffer);
     const l = m.lamina;
     if (l) for (const a of [l.pos, l.comNivel, l.mistura, l.alfa, l.prof, l.fluxo, l.turvo, l.anel, l.indices]) out.push(a.buffer as ArrayBuffer);
   }

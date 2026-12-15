@@ -55,6 +55,8 @@ export function relevoDoChunkComRegiao(
   mapa: MapaGerado,
   regiao: MapaGerado,
   edicoes: readonly EdicaoRelevo[],
+  /** Lote 11: os pesos do relevo já prontos (do Worker; ver `OpcoesChunkRelevo.pesos`). */
+  pesos?: Uint8Array,
 ): ChunkRelevo {
   const x0 = cx * TAMANHO_CHUNK;
   const z0 = cz * TAMANHO_CHUNK;
@@ -70,6 +72,7 @@ export function relevoDoChunkComRegiao(
     regiao,
     // T6: o campo da janela já vem editado; o chunk avulso soma os selos.
     edicoes: cobre ? undefined : edicoes,
+    ...(pesos ? { pesos } : {}),
   });
   return relevo;
 }
