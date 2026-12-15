@@ -25,6 +25,8 @@ export function gruposAbertosGuardados(texto: string | null, validos: readonly s
 
 /** O fundo some sozinho se o fim do toque nunca chegar (não pode travar o jogo). */
 const FUNDO_MAX_MS = 1500;
+/** Depois do dedo sair, espera o `click` sintético; sem ele, some nesse prazo. */
+const FUNDO_DEPOIS_MS = 250;
 
 export class PainelOpcoes {
   private readonly grupos: HTMLDetailsElement[];
@@ -64,13 +66,25 @@ export class PainelOpcoes {
         // gesto (arrasto, soltar) também não chegar ao jogo.
         this.fechar(true);
       });
+      // O dedo saiu: o `click` sintético do toque ainda vem logo depois e
+      // também precisa morrer no fundo, então ele some no `click` (ou, num
+      // arrasto que não gera `click`, pouco depois).
       const soltar = (e: Event): void => {
         e.preventDefault();
         e.stopPropagation();
-        if (!this.aberto) this.esconderFundo();
+        if (this.aberto) return;
+        window.clearTimeout(this.fundoTimer);
+        this.fundoTimer = window.setTimeout(() => {
+          if (!this.aberto) this.esconderFundo();
+        }, FUNDO_DEPOIS_MS);
       };
-      for (const tipo of ['pointerup', 'pointercancel', 'lostpointercapture']) fundo.addEventListener(tipo, soltar);
-      for (const tipo of ['pointermove', 'click', 'contextmenu', 'wheel']) {
+      for (const tipo of ['pointerup', 'pointercancel']) fundo.addEventListener(tipo, soltar);
+      fundo.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!this.aberto) this.esconderFundo();
+      });
+      for (const tipo of ['pointermove', 'contextmenu', 'wheel']) {
         fundo.addEventListener(tipo, (e) => {
           e.preventDefault();
           e.stopPropagation();

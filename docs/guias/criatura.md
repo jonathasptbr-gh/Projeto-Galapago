@@ -61,7 +61,7 @@ quais estão abertas fica em `localStorage` (`galapago-opcoes-abertas`):
 
 Fecha pelo ✕, pelo ⚙, por Esc ou **tocando fora do painel**: enquanto ele
 está aberto, um fundo (`#configFundo`) cobre o jogo e engole o toque inteiro
-(do dedo descer até sair), então o toque que fecha não manda o lobo andar nem
+(do dedo descer até o `click` que vem depois de soltar), então o toque que fecha não manda o lobo andar nem
 mexe a câmera. Comportamento em
 [`painel_opcoes.ts`](../../web/src/painel_opcoes.ts).
 
