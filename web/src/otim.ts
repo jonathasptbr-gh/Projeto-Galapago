@@ -77,6 +77,22 @@ export const OTIM = {
    * matriz do quadro anterior: desalinha em movimento).
    */
   matrizFeixesDoQuadro: true,
+  /**
+   * L5 (lote 6 da ALTA): o passe de sombra desenha só no retângulo do mapa
+   * que a vista pode ler (a caixa da vista entre o chão visto e o topo de quem
+   * projeta + 3 u, com a folga do filtro), em vez dos 68 × 92 u do mapa
+   * 4096² inteiro. O clear continua no mapa inteiro; fora do retângulo fica
+   * "aceso", e nenhum ponto lido cai lá. Corta fragmentos (o recorte das
+   * copas), não vértices. Desligada: o mapa inteiro, como antes.
+   */
+  tesouraSombra: true,
+  /**
+   * L5b: no passe sem cache (andando), a malha cuja esfera fica inteira fora
+   * do retângulo da tesoura sai do passe: nenhum fragmento dela passaria. Tira
+   * vértices (os blocos de sombra contam os cortados, como no corte da vista).
+   * Só com `tesouraSombra`. Desligada: todas as que o corte da vista deixou.
+   */
+  corteNaTesoura: true,
   // --- CPU: checagens repetidas por quadro (todas com o mesmo número) ---
   /** L1.1/L1.5/N3: o teto do nível da água pula a hidrografia (câmera, chão, corpo, respingo). */
   tetoDaAgua: true,

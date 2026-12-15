@@ -43,7 +43,7 @@ export interface ContextoTesteGpu {
 
 const PIXEL = new Uint8Array(4);
 /** Chaves OTIM que alguma etapa troca (a base guardada as confere no fim). */
-const CHAVES_OTIM = ['blocosSombra', 'cacheSombra', 'encaixeTexel'] as const;
+const CHAVES_OTIM = ['blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura'] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
 function esconder(cena: THREE.Object3D, filtro: (o: THREE.Object3D) => boolean): () => void {
@@ -129,6 +129,12 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'sombra-p0',
       rotulo: 'sombra sem P1/P2 (passe de antes)',
       aplicar: () => trocarOtim({ cacheSombra: false, encaixeTexel: false }),
+    },
+    {
+      // Lote 6: o custo que a tesoura e o corte pelo retângulo tiram (negativo = a sombra sem eles custa mais).
+      id: 'sombra-l5',
+      rotulo: 'sombra sem tesoura (L5, mapa inteiro)',
+      aplicar: () => trocarOtim({ tesouraSombra: false, corteNaTesoura: false }),
     },
     {
       id: 'grama',

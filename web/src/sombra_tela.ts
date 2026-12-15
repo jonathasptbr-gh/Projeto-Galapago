@@ -22,6 +22,7 @@ import {
   pxPorUnidade,
   retanguloNoMapa,
   sombraSempreRefeita,
+  tesouraDosPontos,
   verticesDaVista,
   vigiadosAndaram,
   vigiadosMudaram,
@@ -131,7 +132,7 @@ export function definirChaoDaSombra(fonte: (() => ChaoDaSombra | null) | null): 
 }
 
 /** O que o último passe usou (captura e testes): o y do chão (`NaN` = rastro inteiro) e quantos saíram. */
-export const ultimoCorteSombra = { yChao: Number.NaN, desligados: 0 };
+export const ultimoCorteSombra = { yChao: Number.NaN, desligados: 0, pelaTesoura: 0 };
 
 const _xs: number[] = [];
 const _zs: number[] = [];
@@ -398,6 +399,12 @@ interface Corte {
   blocos: BlocosDaSombra | null;
   /** L3.5: folga extra do raio (a região do cache; 0 no passe de antes). */
   folga: number;
+  /** L5: medir o topo de quem projeta (a tesoura do passe precisa dele). */
+  medirTopo: boolean;
+  /** L5: maior topo (y) de quem projeta e está visível, como o `topoTodos` do cache. */
+  topo: number;
+  /** L5b: as malhas que o corte deixou no passe (com esfera), para o corte pelo retângulo; `null`: não junta. */
+  mantidos: THREE.Mesh[] | null;
   /** L3.5: a assinatura do que vai ao mapa (redesenho do cache; `null` no passe de antes). */
   assinatura: Assinatura | null;
   /** L3.5: os dinâmicos saem do mapa estático e vêm para cá (`null`: ficam no passe). */
@@ -435,6 +442,14 @@ function alcanca(
   folga: number,
 ): -1 | 0 | 1 {
   if (!malha.isMesh || !malha.frustumCulled || (malha as THREE.SkinnedMesh).isSkinnedMesh) return -1;
+  if (!esferaDeMundo(malha)) return -1;
+  const raio = _esfera.radius + MARGEM + folga;
+  const rastro = rastroAteOChao(_esfera.center.y, raio, dir.y, yChao, comprimento);
+  return sombraPodeAparecer(frustum, _esfera.center, raio, dir, rastro) ? 1 : 0;
+}
+
+/** A esfera de mundo da malha (a das instâncias, ou a da geometria) em `_esfera`; falso sem esfera. */
+function esferaDeMundo(malha: THREE.Mesh): boolean {
   const inst = malha as THREE.InstancedMesh;
   let esfera: THREE.Sphere | null;
   if (inst.isInstancedMesh) {
@@ -445,12 +460,17 @@ function alcanca(
     if (geo.boundingSphere === null) geo.computeBoundingSphere();
     esfera = geo.boundingSphere;
   }
-  if (!esfera) return -1;
+  if (!esfera) return false;
   _esfera.copy(esfera).applyMatrix4(malha.matrixWorld);
-  const raio = _esfera.radius + MARGEM + folga;
-  const rastro = rastroAteOChao(_esfera.center.y, raio, dir.y, yChao, comprimento);
-  return sombraPodeAparecer(frustum, _esfera.center, raio, dir, rastro) ? 1 : 0;
+  return true;
 }
+
+/**
+ * L5b: folga (u) da esfera no corte pelo retângulo da tesoura. As esferas já
+ * cobrem o que o vértice de profundidade abre (billboard da copa T3, curva):
+ * é a mesma esfera em que o corte da vista confia.
+ */
+const FOLGA_ESFERA_TESOURA = 0.5;
 
 /** Topo (y) de quem fica fora do corte: a esfera da geometria, ou infinito. */
 function topoForaDoCorte(o: THREE.Object3D): number {
@@ -460,6 +480,36 @@ function topoForaDoCorte(o: THREE.Object3D): number {
   if (!geo.boundingSphere || !(geo.boundingSphere.radius >= 0)) return Infinity;
   _esfera.copy(geo.boundingSphere).applyMatrix4(o.matrixWorld);
   return _esfera.center.y + _esfera.radius;
+}
+
+const _caixaTopo = new THREE.Box3();
+/**
+ * L5: soma o topo de quem projeta ao `corte.topo`, com a conta do
+ * `conferirCena` do cache: a esfera (deixada em `_esfera` pelo `alcanca`),
+ * apertada pela caixa de mundo + 2 u quando ela subiria o máximo; fora do
+ * corte (`a` = −1), a esfera da geometria ou infinito.
+ */
+function somarTopo(corte: Corte, o: THREE.Object3D, a: -1 | 0 | 1): void {
+  if (a === -1) {
+    const t = topoForaDoCorte(o);
+    if (t > corte.topo) corte.topo = t;
+    return;
+  }
+  let topo = _esfera.center.y + _esfera.radius;
+  if (!(topo > corte.topo)) return;
+  const malha = o as THREE.Mesh;
+  const inst = malha as THREE.InstancedMesh;
+  let bb: THREE.Box3 | null;
+  if (inst.isInstancedMesh) {
+    if (inst.boundingBox === null) inst.computeBoundingBox();
+    bb = inst.boundingBox;
+  } else {
+    const geo = malha.geometry;
+    if (geo.boundingBox === null) geo.computeBoundingBox();
+    bb = geo.boundingBox;
+  }
+  if (bb && !bb.isEmpty()) topo = Math.min(topo, _caixaTopo.copy(bb).applyMatrix4(malha.matrixWorld).max.y + 2);
+  if (topo > corte.topo) corte.topo = topo;
 }
 
 /** Os dinâmicos de um ramo: a variante de profundidade e, com `corte`, fora do passe estático. */
@@ -494,11 +544,13 @@ function marcarForaDaTela(no: THREE.Object3D, corte: Corte, comprimento: number,
     }
   }
   if (cortar && malha.isMesh && malha.castShadow) {
-    if (alcanca(malha, _frustum, _dir, corte.yChao, comprimento, corte.folga) === 0) {
+    const a = alcanca(malha, _frustum, _dir, corte.yChao, comprimento, corte.folga);
+    if (corte.medirTopo) somarTopo(corte, malha, a);
+    if (a === 0) {
       malha.castShadow = false;
       corte.desligados.push(malha);
-    }
-  }
+    } else if (a === 1 && corte.mantidos !== null) corte.mantidos.push(malha);
+  } else if (corte.medirTopo && projeta(no)) somarTopo(corte, no, -1);
   if (corte.assinatura !== null && projeta(no)) corte.assinatura.malha(malha);
   const filhos = no.children;
   for (let i = 0; i < filhos.length; i++) marcarForaDaTela(filhos[i], corte, comprimento, cortar, b);
@@ -542,7 +594,10 @@ const COR_DO_ALVO = [0x8ce0];
 export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: OpcoesSombraTela = {}): void {
   const mapa = renderer.shadowMap;
   const original = mapa.render.bind(mapa);
-  const corte: Corte = { desligados: [], yChao: Number.NaN, blocos: null, folga: 0, assinatura: null, dinamicos: null };
+  const corte: Corte = {
+    desligados: [], yChao: Number.NaN, blocos: null, folga: 0, medirTopo: false, topo: -Infinity, mantidos: null,
+    assinatura: null, dinamicos: null,
+  };
   const gl = renderer.getContext() as WebGL2RenderingContext;
   const mascaraCor = renderer.state.buffers.color;
   // L1.10: a cor do mapa de sombra nunca é lida (luz e feixes leem o
@@ -580,8 +635,101 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       if (medir) c.trocar('cena');
     }
   };
-  const desenhar = (luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera, sol: THREE.DirectionalLight): void => {
-    passe(sol, () => original(luzes, cena, camera));
+  /**
+   * L5: o passe desenha só no retângulo `tesoura` do mapa (`null`: o mapa
+   * inteiro). O clear de entrada do three continua no mapa inteiro (fora do
+   * retângulo fica "longe" = aceso, nunca um resto velho).
+   */
+  const desenhar = (
+    luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera, sol: THREE.DirectionalLight,
+    tesoura: readonly number[] | null = null,
+  ): void => {
+    const alvo = sol.shadow.map;
+    if (tesoura === null || alvo === null) {
+      passe(sol, () => original(luzes, cena, camera));
+      return;
+    }
+    passe(sol, () => {
+      const limpar = renderer.clear;
+      renderer.clear = (cor?: boolean, prof?: boolean, est?: boolean): void => {
+        renderer.state.setScissorTest(false);
+        limpar.call(renderer, cor, prof, est);
+        renderer.state.setScissorTest(true);
+      };
+      alvo.scissor.set(tesoura[0], tesoura[1], tesoura[2], tesoura[3]);
+      alvo.scissorTest = true;
+      try {
+        original(luzes, cena, camera);
+      } finally {
+        renderer.clear = limpar;
+        alvo.scissorTest = false;
+        alvo.scissor.set(0, 0, alvo.width, alvo.height);
+      }
+    });
+    estadoCacheSombra.tesoura = [tesoura[0], tesoura[1], tesoura[2], tesoura[3]];
+  };
+
+  /**
+   * L5b (`OTIM.corteNaTesoura`): tira do passe as malhas de `mantidos` cuja
+   * esfera de mundo (+ `FOLGA_ESFERA_TESOURA`), vista pela base da luz que o
+   * `tesouraDaVista` acabou de montar, fica inteira fora do retângulo
+   * `tesoura`: nenhum fragmento delas passaria da tesoura. Usa `_pLuz`/`_ex`/
+   * `_ey` daquela chamada. Devolve quantas saíram.
+   */
+  const cortarPelaTesoura = (sol: THREE.DirectionalLight, tesoura: readonly number[], mantidos: THREE.Mesh[]): number => {
+    const alvo = sol.shadow.map;
+    if (alvo === null) return 0;
+    const p = sol.shadow.camera.projectionMatrix.elements;
+    const sx = (Math.abs(p[0]) * alvo.width) / 2, sy = (Math.abs(p[5]) * alvo.height) / 2;
+    const x0 = tesoura[0], x1 = tesoura[0] + tesoura[2], y0 = tesoura[1], y1 = tesoura[1] + tesoura[3];
+    let n = 0;
+    for (const malha of mantidos) {
+      if (!esferaDeMundo(malha)) continue;
+      const cx = _esfera.center.x - _pLuz.x, cy = _esfera.center.y - _pLuz.y, cz = _esfera.center.z - _pLuz.z;
+      const tx = ((p[0] * (cx * _ex.x + cy * _ex.y + cz * _ex.z) + p[12] + 1) / 2) * alvo.width;
+      const ty = ((p[5] * (cx * _ey.x + cy * _ey.y + cz * _ey.z) + p[13] + 1) / 2) * alvo.height;
+      const r = _esfera.radius + FOLGA_ESFERA_TESOURA;
+      if (tx + r * sx < x0 || tx - r * sx > x1 || ty + r * sy < y0 || ty - r * sy > y1) {
+        malha.castShadow = false;
+        corte.desligados.push(malha);
+        n++;
+      }
+    }
+    return n;
+  };
+
+  const _tes: [number, number, number, number] = [0, 0, 0, 0];
+  const _vertsTes: number[] = [];
+  /**
+   * L5 (`OTIM.tesouraSombra`): o retângulo do mapa que pode ser lido neste
+   * quadro, em `_tes` — os vértices da caixa da vista entre o chão visto
+   * (`yBaixo`) e o topo de quem projeta + MARGEM (`yAlto`), a mesma caixa que
+   * o cache usa para saber se a vista cabe na região dele, com a folga do
+   * filtro (PCF: `FOLGA_CAIXA_TEXELS` ou o raio da sombra + 2), do
+   * `normalBias`, de 1 texel do encaixe e de `folgaU` unidades. Acima do topo
+   * nada faz sombra (o sol vem de cima) e fora do retângulo o mapa fica
+   * limpo (aceso): o mesmo resultado. `null`: o mapa inteiro.
+   */
+  const tesouraDaVista = (
+    camera: THREE.Camera, sol: THREE.DirectionalLight, yBaixo: number, yAlto: number, folgaU: number,
+  ): [number, number, number, number] | null => {
+    const alvo = sol.shadow.map;
+    if (!OTIM.tesouraSombra || alvo === null || !Number.isFinite(yAlto)) return null;
+    cantosDaVista(_pv, camera);
+    const n = verticesDaVista(_cantos, Number.isFinite(yBaixo) ? yBaixo : -Infinity, yAlto, _vertsTes);
+    if (n <= 0) return null;
+    _pLuz.setFromMatrixPosition(sol.matrixWorld);
+    _pAlvo.setFromMatrixPosition(sol.target.matrixWorld);
+    _ez.subVectors(_pLuz, _pAlvo).normalize();
+    _ex.crossVectors(sol.shadow.camera.up, _ez);
+    if (_ex.lengthSq() < 1e-12) return null;
+    _ex.normalize();
+    _ey.crossVectors(_ez, _ex);
+    const p = sol.shadow.camera.projectionMatrix.elements;
+    const extra = Math.abs(sol.shadow.normalBias) + 0.05 + folgaU;
+    const folga = Math.max(FOLGA_CAIXA_TEXELS, Math.ceil(sol.shadow.radius) + 2) + 1;
+    return tesouraDosPontos(_vertsTes, n, _pLuz, _ex, _ey, p, alvo.width, alvo.height,
+      extra * Math.abs(p[0]), extra * Math.abs(p[5]), folga, _tes);
   };
 
   // --- L3.5: cache do mapa estático + remendo dos dinâmicos -----------------
@@ -606,9 +754,13 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     /** Onde os dinâmicos estão desenhados no mapa (a reserva guarda o estático dali). */
     retangulo: null as [number, number, number, number] | null,
     reserva: null as THREE.WebGLRenderTarget | null,
+    /** L5: o retângulo desenhado no redesenho (`null`: o mapa inteiro); a vista tem de caber nele. */
+    tesoura: null as [number, number, number, number] | null,
   };
   const _parametros: number[] = [];
   const _dinamicos: THREE.Object3D[] = [];
+  /** L5b: as malhas que o corte deixou no passe sem cache (o corte pelo retângulo as confere). */
+  const _mantidos: THREE.Mesh[] = [];
   const _caixaDin = new THREE.Box3();
   const _ret: [number, number, number, number] = [0, 0, 0, 0];
   const _verts: number[] = [];
@@ -769,6 +921,14 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       if (fora(x * _ex.x + y * _ex.y + z * _ex.z, x * _ey.x + y * _ey.y + z * _ey.z, x * _ez.x + y * _ez.y + z * _ez.z)) return false;
       _q.applyMatrix4(cache.vista);
       if (fora(_q.x, _q.y, _q.z)) return false;
+      // L5: e dentro do retângulo que o redesenho desenhou, com a mesma folga.
+      const t = cache.tesoura;
+      if (t !== null) {
+        const tx = ((p[0] * _q.x + p[12] + 1) / 2) * larg, ty = ((p[5] * _q.y + p[13] + 1) / 2) * alt;
+        const fT = Math.max(FOLGA_CAIXA_TEXELS, Math.ceil(sol.shadow.radius) + 2) + 1;
+        const fx = extra * Math.abs(p[0]) * larg / 2 + fT, fy = extra * Math.abs(p[5]) * alt / 2 + fT;
+        if (tx - fx < t[0] || tx + fx > t[0] + t[2] || ty - fy < t[1] || ty + fy > t[1] + t[3]) return false;
+      }
     }
     return true;
   };
@@ -827,7 +987,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     estadoCacheSombra.pxPorU = pxU;
     const atraso = h > 0 ? andarDaSombra(cache.dir, _dir, h) * pxU : 0;
     if (!(atraso <= AJUSTE_CACHE.atrasoMaxPx)) return 'sol';
-    if (!vistaNaRegiao(camera, sol, corte.yChao, conf.topoTodos + MARGEM)) return 'vista';
+    if (!vistaNaRegiao(camera, sol, corte.yChao, Math.max(conf.topoTodos, topoDin) + MARGEM)) return 'vista';
     estadoCacheSombra.atrasoPx = atraso;
     return '';
   };
@@ -976,13 +1136,31 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     soltarCache(motivo);
     corte.blocos = blocos;
     blocos?.comecar();
+    corte.medirTopo = OTIM.tesouraSombra;
+    corte.topo = -Infinity;
+    corte.mantidos = corte.medirTopo && OTIM.corteNaTesoura ? _mantidos : null;
+    _mantidos.length = 0;
     marcarForaDaTela(cena, corte, comprimento, true, undefined);
     cache.assinatura.terminar();
+    // L5: o retângulo vale para os quadros do cache: a folga da região dele.
+    // Os dinâmicos (o lobo) entram depois, no mesmo mapa: o topo conta com eles.
+    if (corte.medirTopo && _dinamicos.length !== 0 && caixaDosDinamicos(_dinamicos, _caixaDin)) {
+      corte.topo = Math.max(corte.topo, _caixaDin.max.y);
+    }
+    const tesoura = corte.medirTopo ? tesouraDaVista(camera, sol, corte.yChao, corte.topo + MARGEM, FOLGA_CACHE) : null;
+    // L5b: o corte pelo retângulo. A assinatura já anotou essas malhas (o
+    // remendo confere a cena sem o retângulo): só sai do mapa o que não pinta
+    // nada dentro dele, e a vista do remendo não sai dele (`vistaNaRegiao`).
+    ultimoCorteSombra.pelaTesoura = tesoura !== null && corte.mantidos !== null ? cortarPelaTesoura(sol, tesoura, _mantidos) : 0;
     ultimoCorteSombra.yChao = corte.yChao;
     ultimoCorteSombra.desligados = corte.desligados.length;
+    corte.medirTopo = false;
+    corte.mantidos = null;
+    _mantidos.length = 0;
+    estadoCacheSombra.tesoura = null;
     try {
       blocos?.ativar(corte.desligados);
-      desenhar(luzes, cena, camera, sol);
+      desenhar(luzes, cena, camera, sol, tesoura);
     } finally {
       for (const o of corte.desligados) o.castShadow = true;
       corte.desligados.length = 0;
@@ -1004,6 +1182,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     cache.comprimento = comprimento;
     cache.matriz.copy(sol.shadow.matrix);
     cache.vista.copy(sol.shadow.camera.matrixWorldInverse);
+    cache.tesoura = tesoura === null ? null : [tesoura[0], tesoura[1], tesoura[2], tesoura[3]];
     parametrosDaSombra(sol, camera, cache.parametros);
     guardarVigiados();
     estadoCacheSombra.dinamicos = _dinamicos.length;
@@ -1118,12 +1297,24 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     }
     corte.blocos = blocos;
     blocos?.comecar();
+    // L5: a tesoura só com o corte (a vista do quadro) e fora da captura de referência.
+    corte.medirTopo = OTIM.tesouraSombra && cortar && !referencia;
+    corte.topo = -Infinity;
+    corte.mantidos = corte.medirTopo && OTIM.corteNaTesoura ? _mantidos : null;
+    _mantidos.length = 0;
     marcarForaDaTela(cena, corte, comprimento, cortar, undefined);
+    const tesoura = corte.medirTopo ? tesouraDaVista(camera, sol, corte.yChao, corte.topo + MARGEM, 0) : null;
+    // L5b: o que fica inteiro fora do retângulo sai do passe (antes dos blocos, que contam os cortados).
+    ultimoCorteSombra.pelaTesoura = tesoura !== null && corte.mantidos !== null ? cortarPelaTesoura(sol, tesoura, _mantidos) : 0;
     ultimoCorteSombra.yChao = corte.yChao;
     ultimoCorteSombra.desligados = corte.desligados.length;
+    corte.medirTopo = false;
+    corte.mantidos = null;
+    _mantidos.length = 0;
+    if (!referencia) estadoCacheSombra.tesoura = null;
     try {
       blocos?.ativar(corte.desligados);
-      desenhar(luzes, cena, camera, sol);
+      desenhar(luzes, cena, camera, sol, tesoura);
     } finally {
       for (const o of corte.desligados) o.castShadow = true;
       corte.desligados.length = 0;

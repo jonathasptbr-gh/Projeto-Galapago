@@ -195,6 +195,8 @@ export const estadoCacheSombra = {
   retangulo: [0, 0, 0, 0] as [number, number, number, number],
   /** Texels copiados (reserva) no último passe. */
   copiados: 0,
+  /** L5: o retângulo da tesoura do último passe desenhado (`null`: o mapa inteiro). */
+  tesoura: null as [number, number, number, number] | null,
   /** ms de JS da conferência no último remendo. */
   msConferir: 0,
   /** Modo de comparação (captura): o passe faz o caminho de antes sem tocar no cache. */
@@ -556,6 +558,52 @@ export function retanguloNoMapa(
   const ty0 = Math.floor(((y0 + 1) / 2) * altura) - folga;
   const ty1 = Math.ceil(((y1 + 1) / 2) * altura) + folga;
   if (tx0 < 0 || ty0 < 0 || tx1 > largura || ty1 > altura) return null;
+  saida[0] = tx0;
+  saida[1] = ty0;
+  saida[2] = tx1 - tx0;
+  saida[3] = ty1 - ty0;
+  return saida;
+}
+
+/**
+ * L5 (tesoura da sombra, chave `tesouraSombra`): o retângulo do mapa
+ * (texels, `[x, y, w, h]`, origem embaixo como o `gl.scissor`) que cobre os
+ * `n` pontos de `verts` (mundo, x y z em sequência) na base da luz (`pLuz`,
+ * `ex`, `ey`: a do `lookAt` da câmera da sombra) e na projeção ortográfica
+ * `p` (`elements`), com `mx`/`my` de folga em NDC e `folga` texels em volta.
+ * Recortado ao mapa; `null` se não sobra nada.
+ */
+export function tesouraDosPontos(
+  verts: ArrayLike<number>,
+  n: number,
+  pLuz: THREE.Vector3,
+  ex: THREE.Vector3,
+  ey: THREE.Vector3,
+  p: ArrayLike<number>,
+  largura: number,
+  altura: number,
+  mx: number,
+  my: number,
+  folga: number,
+  saida: [number, number, number, number],
+): [number, number, number, number] | null {
+  if (n <= 0) return null;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const x = verts[i * 3] - pLuz.x, y = verts[i * 3 + 1] - pLuz.y, z = verts[i * 3 + 2] - pLuz.z;
+    const nx = p[0] * (x * ex.x + y * ex.y + z * ex.z) + p[12];
+    const ny = p[5] * (x * ey.x + y * ey.y + z * ey.z) + p[13];
+    if (nx < x0) x0 = nx;
+    if (nx > x1) x1 = nx;
+    if (ny < y0) y0 = ny;
+    if (ny > y1) y1 = ny;
+  }
+  if (!(Number.isFinite(x0) && Number.isFinite(x1) && Number.isFinite(y0) && Number.isFinite(y1))) return null;
+  const tx0 = Math.max(0, Math.floor(((x0 - mx + 1) / 2) * largura) - folga);
+  const tx1 = Math.min(largura, Math.ceil(((x1 + mx + 1) / 2) * largura) + folga);
+  const ty0 = Math.max(0, Math.floor(((y0 - my + 1) / 2) * altura) - folga);
+  const ty1 = Math.min(altura, Math.ceil(((y1 + my + 1) / 2) * altura) + folga);
+  if (!(tx1 > tx0 && ty1 > ty0)) return null;
   saida[0] = tx0;
   saida[1] = ty0;
   saida[2] = tx1 - tx0;

@@ -244,6 +244,18 @@ caminho antigo no mesmo build.
   custou mais); o registro detalhado do aparelho diz se compensa. Chave `cacheSombra`; o botão **SOMBRA
   GUARDADA** liga com 0,5 ou 1 px de atraso (`AJUSTE_CACHE`) e o painel debug
   mostra a parte dos quadros que remendou.
+- **Tesoura da sombra (L5, lote 6):** o mapa 4096² cobre 68 × 92 u, mas só
+  um retângulo dele pode ser lido: a caixa da vista entre o chão visto e o
+  topo de quem projeta + 3 u, com a folga do filtro (a mesma caixa que o cache
+  usa). O passe limpa o mapa inteiro e desenha só nesse retângulo (~20 % do
+  mapa; fora dele fica "aceso", e acima do topo nada faz sombra); a malha cuja
+  esfera fica inteira fora dele sai do passe. Medido (SwiftShader, 822 × 1678,
+  mata fechada): o mesmo quadro byte a byte, metade da área das copas no mapa
+  deixa de ser rasterizada e o passe cai ~25–30 % em triângulos (andando: 255
+  → 194 mil; redesenho do cache: 318 → 228 mil). O cache confere que a vista
+  cabe no retângulo do redesenho. Chaves `tesouraSombra` (o retângulo) e
+  `corteNaTesoura` (o corte das malhas); `__GALAPAGO__.cacheSombra.tesoura`
+  e `corteSombra.pelaTesoura` dizem o retângulo e quantas saíram.
 - **Recorte por chunk (L3.2, [`recorte_chunks.ts`](../../web/src/recorte_chunks.ts)):**
   o chunk cuja caixa (a união do que o three testaria por objeto) fica fora da
   vista sai do percurso da câmera sem o teste de cada filho; o passe de sombra
@@ -482,12 +494,13 @@ quadros).
   antes), mediana por item. Sem a vsync no meio: dá ms, não 60/30 fps. A
   sombra é redesenhada inteira a cada quadro (como explorando), menos na
   etapa "sombra guardada".
-- **Sequência:** referência, 9 etapas, referência, 8 etapas, referência. A
+- **Sequência:** referência, 9 etapas, referência, 9 etapas, referência. A
   diferença de cada etapa é contra a referência interpolada entre as duas que
   a cercam; a deriva do início ao fim (aquecimento, estrangulamento) sai no
   resultado e no texto quando passa de 5%.
 - **Etapas (ALTA):** passe da sombra do sol (`shadowMap.autoUpdate`), mapa de
-  sombra 2048, sombra guardada (P1, parado), sombra sem P1/P2, grama, copas
+  sombra 2048, sombra guardada (P1, parado), sombra sem P1/P2, sombra sem
+  tesoura (L5: negativa = quanto a tesoura poupa), grama, copas
   (folhas), flora inteira, água (lagos, rios, poças), luz da água (refração,
   reflexo, cáusticas), chão e relevo, céu, feixes e tilt-shift (o passe em
   meia resolução), névoa e bruma do passe final, partículas e respingos,

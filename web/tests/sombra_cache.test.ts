@@ -21,8 +21,9 @@ import {
   vigiadosAndaram,
   vigiadosMudaram,
   vigiarNaSombra,
+  tesouraDosPontos,
 } from '../src/sombra_cache';
-import { definirBlocosDaSombra, definirChaoDaSombra, ligarSombraSoDaTela } from '../src/sombra_tela';
+import { definirBlocosDaSombra, definirChaoDaSombra, ligarSombraSoDaTela, ultimoCorteSombra } from '../src/sombra_tela';
 import { OTIM } from '../src/otim';
 
 /** L3.5: cache do mapa de sombra estático + remendo dos dinâmicos (P1). */
@@ -421,7 +422,14 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     expect(q2.passes[0].desenhados).toContain(m.arvore);
     expect(q2.passes[0].desenhados).not.toContain(m.longe);
     expect(q2.passes[0].desenhados).not.toContain(m.lobo.children[0]);
-    expect(q2.passes[0].tesoura).toBeNull();
+    // L5: o redesenho vai só ao retângulo que a vista lê (dentro do mapa, menor que ele).
+    const t2 = q2.passes[0].tesoura!;
+    expect(t2).not.toBeNull();
+    expect(t2[0]).toBeGreaterThanOrEqual(0);
+    expect(t2[1]).toBeGreaterThanOrEqual(0);
+    expect(t2[0] + t2[2]).toBeLessThanOrEqual(m.sol.shadow.map!.width);
+    expect(t2[1] + t2[3]).toBeLessThanOrEqual(m.sol.shadow.map!.height);
+    expect(t2[2] * t2[3]).toBeLessThan(m.sol.shadow.map!.width * m.sol.shadow.map!.height);
     expect(q2.passes[1].desenhados).toEqual([m.lobo.children[0]]);
     expect(q2.passes[1].tesoura).not.toBeNull();
     const matriz = m.sol.shadow.matrix.clone();
@@ -650,5 +658,164 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     expect(quadro(f, m).passes[0].desenhados).not.toContain(borda);
     OTIM.cacheSombra = true;
     expect(quadro(f, m).passes[0].desenhados).toContain(borda);
+  });
+});
+
+describe('tesoura do passe de sombra (L5)', () => {
+  const padrao = { cache: OTIM.cacheSombra, tesoura: OTIM.tesouraSombra };
+  beforeEach(() => {
+    definirChaoDaSombra(() => ({ caixas: [-30, -30, 30, 30, 0, 0] }));
+    definirBlocosDaSombra(null);
+    pedidosSombra.tudo = '';
+    pedidosSombra.objetos.length = 0;
+  });
+  afterEach(() => {
+    definirChaoDaSombra(null);
+    OTIM.cacheSombra = padrao.cache;
+    OTIM.tesouraSombra = padrao.tesoura;
+  });
+
+  it('tesouraDosPontos: o retângulo em texels dos pontos, com folga e recortado ao mapa', () => {
+    const ex = new THREE.Vector3(1, 0, 0), ey = new THREE.Vector3(0, 1, 0);
+    const p = new THREE.Matrix4().makeOrthographic(-10, 10, 10, -10, 1, 100).elements;
+    const saida: [number, number, number, number] = [0, 0, 0, 0];
+    // x de −5 a 5 e y de 0 a 2,5 numa grade de 100 texels por 20 u: 25..75 × 50..62,5 (+1 de folga).
+    const r = tesouraDosPontos([-5, 0, 0, 5, 2.5, 0], 2, new THREE.Vector3(), ex, ey, p, 100, 100, 0, 0, 1, saida);
+    expect(r).toEqual([24, 49, 52, 15]);
+    // Folga em NDC (0,5 = 25 texels) e o recorte na borda do mapa.
+    expect(tesouraDosPontos([-12, -12, 0, 0, 0, 0], 2, new THREE.Vector3(), ex, ey, p, 100, 100, 0.5, 0.5, 0, saida)).toEqual([0, 0, 75, 75]);
+    expect(tesouraDosPontos([], 0, new THREE.Vector3(), ex, ey, p, 100, 100, 0, 0, 0, saida)).toBeNull();
+  });
+
+  function passe(f: ReturnType<typeof rendererFalso>, m: ReturnType<typeof mundo>): Passe {
+    m.cena.updateMatrixWorld(true);
+    f.r.shadowMap.render([m.sol], m.cena, m.camera);
+    return f.passes[f.passes.length - 1];
+  }
+
+  it('sem cache: só o retângulo da vista, que cobre todo ponto lido; o clear fica no mapa inteiro', () => {
+    OTIM.cacheSombra = false;
+    OTIM.tesouraSombra = true;
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => true });
+    const m = mundo();
+    // 1º quadro: o mapa nasce no passe — inteiro.
+    expect(passe(f, m).tesoura).toBeNull();
+    const setScissor = (f.r.state as unknown as { setScissorTest: ReturnType<typeof vi.fn> }).setScissorTest;
+    setScissor.mockClear();
+    const t = passe(f, m).tesoura!;
+    expect(t).not.toBeNull();
+    expect(estadoCacheSombra.tesoura).toEqual(t);
+    // O clear do three desliga a tesoura e a religa para os desenhos.
+    expect(setScissor.mock.calls.map((c) => c[0])).toEqual([false, true]);
+    const mapa = m.sol.shadow.map!;
+    expect(t[2] * t[3]).toBeLessThan(mapa.width * mapa.height);
+    expect(mapa.scissorTest).toBe(false);
+    // Todo ponto da vista entre o chão (y 0) e o topo da árvore (8) + 3 u cai
+    // dentro do retângulo, com a folga do filtro (8 texels).
+    const pv = new THREE.Matrix4().multiplyMatrices(m.camera.projectionMatrix, m.camera.matrixWorldInverse);
+    const inv = pv.clone().invert();
+    const q = new THREE.Vector3();
+    let testados = 0;
+    for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) for (let k = 0; k <= 20; k++) {
+      q.set(-1 + i / 5, -1 + j / 5, -1 + k / 10).applyMatrix4(inv);
+      if (q.y < 0 || q.y > 11) continue;
+      testados++;
+      q.applyMatrix4(m.sol.shadow.matrix);
+      const tx = q.x * mapa.width, ty = q.y * mapa.height;
+      expect(tx - 8).toBeGreaterThanOrEqual(t[0]);
+      expect(tx + 8).toBeLessThanOrEqual(t[0] + t[2]);
+      expect(ty - 8).toBeGreaterThanOrEqual(t[1]);
+      expect(ty + 8).toBeLessThanOrEqual(t[1] + t[3]);
+    }
+    expect(testados).toBeGreaterThan(100);
+  });
+
+  it('desligada: o mapa inteiro, como antes', () => {
+    OTIM.cacheSombra = false;
+    OTIM.tesouraSombra = false;
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => true });
+    const m = mundo();
+    passe(f, m);
+    expect(passe(f, m).tesoura).toBeNull();
+    expect(estadoCacheSombra.tesoura).toBeNull();
+  });
+
+  it('com cache: a vista que sai do retângulo do redesenho redesenha', () => {
+    OTIM.cacheSombra = true;
+    OTIM.tesouraSombra = true;
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    passe(f, m);
+    passe(f, m);
+    expect(estadoCacheSombra.ultimo).toBe('redesenho');
+    passe(f, m);
+    expect(estadoCacheSombra.ultimo).toBe('remendo');
+    // A câmera abre (zoom para fora) sem mexer no foco nem no sol: a vista nova passa do retângulo.
+    m.camera.left = -14; m.camera.right = 14; m.camera.top = 28; m.camera.bottom = -28;
+    m.camera.updateProjectionMatrix();
+    passe(f, m);
+    expect(estadoCacheSombra.ultimo).toBe('redesenho');
+  });
+});
+
+describe('corte pelo retângulo da tesoura (L5b)', () => {
+  const padrao = { cache: OTIM.cacheSombra, tesoura: OTIM.tesouraSombra, corte: OTIM.corteNaTesoura };
+  beforeEach(() => {
+    definirChaoDaSombra(() => ({ caixas: [-60, -60, 60, 60, 0, 0] }));
+    definirBlocosDaSombra(null);
+    OTIM.cacheSombra = false;
+    OTIM.tesouraSombra = true;
+  });
+  afterEach(() => {
+    definirChaoDaSombra(null);
+    OTIM.cacheSombra = padrao.cache;
+    OTIM.tesouraSombra = padrao.tesoura;
+    OTIM.corteNaTesoura = padrao.corte;
+  });
+
+  it('só sai quem projeta inteiro fora do retângulo; desligada, ninguém', () => {
+    const m = mundo();
+    const caixas: THREE.Mesh[] = [];
+    for (let x = -45; x <= 45; x += 3) for (let z = -45; z <= 45; z += 3) {
+      const c = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshLambertMaterial());
+      c.castShadow = true;
+      c.position.set(x, 0.25, z);
+      m.cena.add(c);
+      caixas.push(c);
+    }
+    const desenhadas = (ligado: boolean): { set: Set<THREE.Object3D>; tes: number[] } => {
+      OTIM.corteNaTesoura = ligado;
+      const f = rendererFalso();
+      ligarSombraSoDaTela(f.r, { leitorDoMapa: () => true });
+      m.cena.updateMatrixWorld(true);
+      f.r.shadowMap.render([m.sol], m.cena, m.camera);
+      f.r.shadowMap.render([m.sol], m.cena, m.camera);
+      const p = f.passes[f.passes.length - 1];
+      return { set: new Set(p.desenhados), tes: p.tesoura! };
+    };
+    const sem = desenhadas(false);
+    expect(ultimoCorteSombra.pelaTesoura).toBe(0);
+    const com = desenhadas(true);
+    const cortadas = caixas.filter((c) => sem.set.has(c) && !com.set.has(c));
+    expect(cortadas.length).toBeGreaterThan(0);
+    expect(ultimoCorteSombra.pelaTesoura).toBe(cortadas.length);
+    expect(caixas.every((c) => sem.set.has(c) || !com.set.has(c))).toBe(true);
+    // Cada cortada: a caixa inteira (8 cantos) cai fora do retângulo, no mapa do passe.
+    const mapa = m.sol.shadow.map!;
+    const t = com.tes;
+    const q = new THREE.Vector3();
+    for (const c of cortadas) {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (let i = 0; i < 8; i++) {
+        q.set(c.position.x + (i & 1 ? 0.25 : -0.25), c.position.y + (i & 2 ? 0.25 : -0.25), c.position.z + (i & 4 ? 0.25 : -0.25));
+        q.applyMatrix4(m.sol.shadow.matrix);
+        x0 = Math.min(x0, q.x * mapa.width); x1 = Math.max(x1, q.x * mapa.width);
+        y0 = Math.min(y0, q.y * mapa.height); y1 = Math.max(y1, q.y * mapa.height);
+      }
+      expect(x1 < t[0] || x0 > t[0] + t[2] || y1 < t[1] || y0 > t[1] + t[3]).toBe(true);
+    }
   });
 });

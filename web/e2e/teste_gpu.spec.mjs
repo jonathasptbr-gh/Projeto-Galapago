@@ -123,9 +123,9 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
       g.testeGpu.iniciar({ aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0 });
       return g.testeGpu.teste.progresso.total;
     });
-    // ALTA: 17 etapas (sombra ×4, grama, copas, flora, água ×2, chão, céu, feixes, névoa,
+    // ALTA: 18 etapas (sombra ×5, grama, copas, flora, água ×2, chão, céu, feixes, névoa,
     // partículas, lobo, resolução ×2) + 3 referências.
-    expect(inicio).toBe(20);
+    expect(inicio).toBe(21);
     const visto = new Set();
     for (let k = 0; k < 400; k++) {
       const s = await page.evaluate(() => {
@@ -150,7 +150,7 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(fim.motivo).toBeNull();
     expect([...visto].sort()).toEqual([
       'agua', 'agua-luz', 'ceu', 'chao', 'copas', 'dpr-1', 'dpr-1.5', 'feixes', 'flora', 'grama',
-      'lobo', 'nevoa', 'particulas', 'ref', 'sombra', 'sombra-mapa-2048', 'sombra-p0', 'sombra-p1',
+      'lobo', 'nevoa', 'particulas', 'ref', 'sombra', 'sombra-l5', 'sombra-mapa-2048', 'sombra-p0', 'sombra-p1',
     ]);
     expect(fim.estadoFim).toEqual(antes.estado);
     expect(fim.dif).toBe(0);
@@ -159,9 +159,9 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(reg.versao).toMatch(/^0\.\d+\.(\d+|dev)$/);
     expect(reg.dispositivo).toBeTruthy();
     expect(reg.resultado.referencias).toHaveLength(3);
-    expect(reg.resultado.etapas).toHaveLength(17);
+    expect(reg.resultado.etapas).toHaveLength(18);
     for (const e of reg.resultado.etapas) expect(e.quadros).toBeGreaterThanOrEqual(2);
-    await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(19);
+    await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(20);
     await expect(page.locator('#testeGpuResultado')).toContainText('teste_gpu no COPIAR REGISTRO');
   });
 
