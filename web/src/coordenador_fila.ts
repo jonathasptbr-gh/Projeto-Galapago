@@ -451,17 +451,24 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     // e os chunks fora da tela de W1 seguravam os dados de W2 até a troca seguinte
     // virar adiamento. Agora: 2. os dados de W2 SOZINHOS (mapa, vegetação e
     // estático, ~1/3 de um pedido de 3 chunks), para a fase `dados` dela andar
-    // cedo; 3. os chunks de W1 ∪ atual ∪ W2 pela urgência (tempo até a tela).
+    // cedo; 3. os chunks de W1 ∪ atual pela urgência; 4. os de W2. (Os de W2
+    // misturados pela urgência com os de W1 passavam na frente dos que a troca
+    // para W1 exige: na diagonal a coluna de W2 entra na pegada antes da linha
+    // de W1 — medido, 6 adiamentos em vez de 2.)
     if (j2 && !j2.dados && !j2.pedida) {
       this.enviar(j2.origem, true, []);
       return;
     }
-    const origens: Array<readonly [number, number]> = j2 ? [j1.origem, atual, j2.origem] : [j1.origem, atual];
-    const grupo = this.faltandoEm(origens);
-    if (!grupo.length) return;
-    const [cx, cz] = grupo[0];
-    const origem = origens.find((o) => dentro(o, cx, cz)) ?? j1.origem;
-    this.enviar(origem, false, this.lote(grupo, origem));
+    const grupoA = this.faltandoEm([j1.origem, atual]);
+    if (grupoA.length) {
+      const [cx, cz] = grupoA[0];
+      const origem = dentro(j1.origem, cx, cz) ? j1.origem : atual;
+      this.enviar(origem, false, this.lote(grupoA, origem));
+      return;
+    }
+    if (!j2) return;
+    const grupoB = this.faltandoEm([j2.origem]);
+    if (grupoB.length) this.enviar(j2.origem, false, this.lote(grupoB, j2.origem));
   }
 
   /** Chunks das janelas dadas sem dados (nem guardados, nem em voo, nem na cena), por urgência. */
