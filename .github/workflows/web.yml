@@ -24,7 +24,9 @@ permissions:
 jobs:
   verificar:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 25: o gate + bench + 4 e2e (smoke e TESTE DE GPU de 3–5 min cada no
+    # SwiftShader) já passavam de 14 min em 2026-12-15; 15 cortava o deploy.
+    timeout-minutes: 25
     permissions:
       contents: read
       pages: read
