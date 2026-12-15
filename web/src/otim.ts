@@ -252,6 +252,24 @@ export const OTIM = {
    * abaixo), como antes.
    */
   pegadaAlta: true,
+  /**
+   * L7.3: o primeiro desenho do boot (atrás da tela de carregamento) sobe a
+   * janela inteira à GPU: sem o recorte por chunk, sem o de cada malha e sem o
+   * corte da sombra pela tela, só nesse desenho (`aquecer_boot`). Medido no
+   * SwiftShader: o primeiro quadro do jogo subia 200 buffers (2,2 MB), um
+   * programa e 5 texturas; o segundo, 60 buffers. Desligada: o desenho do
+   * boot só com o que a vista daquele instante via, como antes.
+   */
+  aquecerJanelaInteira: true,
+  /**
+   * L7.4: a herança da troca (`herdarSobreposicao` e a do fogo) roda no boot,
+   * atrás da tela de carregamento, sobre cópias descartáveis da janela com o
+   * canto deslocado (`aquecer_troca`; o estado do jogo só é lido, teste
+   * `aquecer_troca`). No aparelho a primeira troca levava 14–17 ms de rebase e
+   * 11–15 ms de herança; as seguintes, 1–3 ms (código frio). Custo no boot:
+   * ~50 ms no Node. Desligada: sem o aquecimento.
+   */
+  aquecerTroca: true,
 };
 
 export type ChaveOtim = keyof typeof OTIM;

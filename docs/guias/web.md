@@ -451,7 +451,16 @@ caminho antigo no mesmo build.
   um job inteiro); a pegada da câmera também com o plano a 15 u acima do foco
   (`pegadaAlta`: a árvore de um chunk além da borda de baixo aparecia antes do
   chunk montar). O chunk do último recurso conta em `prep_ultimo` no registro
-  (antes somava em `prep_passo`).
+  (antes somava em `prep_passo`). Na abertura: o desenho do boot sobe a
+  janela inteira à GPU, sem os recortes pela vista e com as malhas vazias
+  aparecendo só nele ([`aquecer_boot`](../../web/src/aquecer_boot.ts),
+  `aquecerJanelaInteira`; medido no SwiftShader: o 1º quadro do jogo subia
+  200 buffers, 2,2 MB e um programa, o 2º mais 60 → 0 buffers e 0 programas;
+  sobra a criação de alvos de render do pipeline nos dois primeiros
+  quadros), e a herança da troca roda uma vez sobre cópias descartáveis
+  ([`aquecer_troca`](../../web/src/aquecer_troca.ts), `aquecerTroca`; a
+  primeira troca não paga o código frio; teste `aquecer_troca`: o estado só é
+  lido).
   **Simulação de corrida sem desenho**
   ([`bench/corrida_cpu`](../../web/bench/corrida_cpu.test.ts), fora do CI:
   `GALAPAGO_CORRIDA=1 tools/bench.sh bench/corrida_cpu.test.ts`): cena e fila

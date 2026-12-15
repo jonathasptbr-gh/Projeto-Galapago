@@ -99,6 +99,8 @@ import {
   type RespostaPreparo,
 } from './coordenador_janela';
 import { novoCoordenador, type Caixa } from './coordenador_fila';
+import { aquecerJanelaInteira } from './aquecer_boot';
+import { aquecerTroca } from './aquecer_troca';
 import { MetricaQuadros } from './metrica_quadros';
 import { MedidorTrabalho } from './medidor_trabalho';
 import { TesteGpuJogo } from './teste_gpu_jogo';
@@ -2886,7 +2888,10 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   // Malhas vazias (fogo, rota, poças) ficam invisíveis no jogo; aqui aparecem
   // para o programa delas compilar junto (`malhas_vazias.ts`).
   const aquecidas = mostrarParaAquecer(scene);
+  // L7: a janela inteira, sem os recortes pela vista (`aquecer_boot`).
+  const desfazerAquecer = OTIM.aquecerJanelaInteira ? aquecerJanelaInteira(scene) : null;
   pipeline.render(scene, rig.camera);
+  desfazerAquecer?.();
   esconderAposAquecer(aquecidas);
   // Ler 1 pixel espera a GPU acabar esse desenho (o envio é assíncrono).
   const glAquecer = pipeline.renderer.getContext();
@@ -2969,6 +2974,17 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   fogo = fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson, OTIM.fogoRapido);
   fogoDoMapa = mapaJanela;
   marcarBoot('sim');
+  // L7 (`aquecer_troca`): a herança da troca roda uma vez aqui, sobre cópias,
+  // para a primeira troca do jogo não pagar o código frio.
+  if (OTIM.aquecerTroca) {
+    aquecerTroca({ origem: origemMundo, mundo, superficie, agua }, fogo, mapaJanela, vegetacao, {
+      mundo: (m, v) => mundoDaJanela(m, TERRENOS, v),
+      superficie: (m, v) => superficieDaJanela(m, v),
+      agua: (m) => campoAguaDaJanela(m, aguaJson),
+      fogo: (m, v) => fogoDaJanela(m, v, [], fogoJson, OTIM.fogoRapido),
+    }, OTIM.herancaRapida);
+    marcarBoot('aquecerTroca');
+  }
 
   const pedidoBoot = preparoBoot;
   let tEspera = 0;
