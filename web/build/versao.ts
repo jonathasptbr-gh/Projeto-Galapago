@@ -64,7 +64,9 @@ function contarPatch(dirWeb: string): { patch: number | null; motivo?: string } 
     const bordas = existsSync(arquivoRaso) ? readFileSync(arquivoRaso, 'utf8').split(/\s+/) : [];
     if (bordas.includes(base)) return { patch: null, motivo: 'clone raso sem o commit da série' };
   }
-  const patch = Number(git(dirWeb, ['rev-list', '--count', `${base}..HEAD`, '--', '.']));
+  // Sem merges: o merge de integração (gerência juntando duas frentes) não é
+  // mudança nova do jogo; contá-lo faria a versão pular sem nada novo.
+  const patch = Number(git(dirWeb, ['rev-list', '--count', '--no-merges', `${base}..HEAD`, '--', '.']));
   return { patch };
 }
 
