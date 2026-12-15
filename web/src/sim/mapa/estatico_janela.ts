@@ -26,6 +26,8 @@ import type { CampoEditavel } from './edicao_relevo';
 import type { MapaGerado } from './janela';
 import { aguaFixaEm, hidroDoRelevo, tetoAguaFixaEm } from './relevo';
 import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
+import { Superficie, type CopaCenario, type SuperficieConfig, type SuperficieEstatica } from '../superficie';
+import superficieJson from '../../data/superficie.json';
 
 /** Altura de um nível do mapa (o `PISO_NIVEL_1` da cena). */
 const UNIDADE_POR_NIVEL = NIVEL_CHAO * ALTURA_NIVEL;
@@ -53,6 +55,46 @@ export interface EstaticoJanela {
   copas?: Float64Array;
   /** Quantos selos o mapa tinha (vale para as copas). */
   selos?: number;
+  /** L4: exposição, lama e piso da `Superficie` (`superficieEstaticaDaJanela`). */
+  superficie?: SuperficieEstatica;
+}
+
+/** O cfg da `Superficie` da janela: `superficie.json` com a origem dela. */
+export function cfgSuperficieDaJanela(mapa: MapaGerado): SuperficieConfig {
+  return {
+    ...(superficieJson as unknown as SuperficieConfig),
+    origem: { x0: mapa.origem[0], z0: mapa.origem[1] },
+  };
+}
+
+/**
+ * Copas da exposição de neve da `Superficie` (mundo): a regra de
+ * `copasDaVegetacao` (`mundo_chunks`), aqui para o Worker.
+ */
+export function copasDaSuperficie(vegetacao: VegetacaoMapa): CopaCenario[] {
+  return vegetacao.arvores.map((a) => ({
+    x: a.x,
+    z: a.z,
+    raio: a.raio * 1.4 * (a.largura ?? 1),
+  }));
+}
+
+/**
+ * L4 (`OTIM.superficieNoWorker`): os arrays estáticos da `Superficie` da
+ * janela (a conta do construtor), com o banhado já medido.
+ */
+export function superficieEstaticaDaJanela(
+  mapa: MapaGerado,
+  vegetacao: VegetacaoMapa,
+  banhado: Float32Array | undefined = banhadoDaJanela(mapa),
+): SuperficieEstatica {
+  return Superficie.estaticoDe(cfgSuperficieDaJanela(mapa), {
+    largura: mapa.largura,
+    altura: mapa.altura,
+    celulas: mapa.celulas,
+    copas: copasDaSuperficie(vegetacao),
+    banhado,
+  }, selosDoCampo(mapa));
 }
 
 /** Selos já aplicados ao campo de relevo da janela. */
@@ -222,7 +264,11 @@ export function estaticoDaJanela(mapa: MapaGerado, cfgAgua: unknown = {}, vegeta
   return {
     agua: aguaEstaticaDaJanela(mapa, cfgAgua),
     ...(banhado ? { banhado } : {}),
-    ...(vegetacao ? { copas: copasDaJanela(mapa, vegetacao), selos: selosDoCampo(mapa) } : {}),
+    ...(vegetacao ? {
+      copas: copasDaJanela(mapa, vegetacao),
+      selos: selosDoCampo(mapa),
+      superficie: superficieEstaticaDaJanela(mapa, vegetacao, banhado),
+    } : {}),
   };
 }
 
@@ -232,5 +278,9 @@ export function buffersDoEstatico(e: EstaticoJanela): ArrayBuffer[] {
   const out = [a.chao.buffer, a.rioIdx.buffer, a.rioPar.buffer, a.bolsao.buffer] as ArrayBuffer[];
   if (e.banhado) out.push(e.banhado.buffer as ArrayBuffer);
   if (e.copas) out.push(e.copas.buffer as ArrayBuffer);
+  if (e.superficie) {
+    const s = e.superficie;
+    out.push(s.exposicao.buffer as ArrayBuffer, s.lama.buffer as ArrayBuffer, s.piso.buffer as ArrayBuffer);
+  }
   return out;
 }

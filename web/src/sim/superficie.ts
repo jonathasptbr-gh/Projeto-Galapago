@@ -161,6 +161,22 @@ export const PADRAO: SuperficieConfig = {
   velocidade: { ativo: true, neve_funda: 0.5, atraso: 0.35, trilha: 0.6, ganho_energia: 0.3, lama: 0.25 },
 };
 
+/**
+ * L4 (`OTIM.superficieNoWorker`): os arrays ESTÁTICOS da superfície de uma
+ * janela (o que o construtor calcula por texel), feitos no Worker por
+ * `Superficie.estaticoDe` e entregues ao construtor da thread principal, que
+ * só faz a umidade e a textura. `chave` confere a grade e os números do cfg
+ * que entram na conta; `selos`, os selos que o mapa tinha (as copas mudam com
+ * a cratera).
+ */
+export interface SuperficieEstatica {
+  chave: string;
+  selos: number;
+  exposicao: Float32Array;
+  lama: Float32Array;
+  piso: Float32Array;
+}
+
 /** Configuração já validada (todos os campos presentes). */
 interface Resolvido {
   resolucao: number;
@@ -332,7 +348,13 @@ export class Superficie {
   private readonly piso: Float32Array;
   private sujo = false;
 
-  constructor(cfg: SuperficieConfig, mapa: MapaSuperficie) {
+  /**
+   * `estatico` (L4, `OTIM.superficieNoWorker`): os arrays que o Worker já
+   * calculou (`Superficie.estaticoDe`) para ESTE cfg e esta grade; passam a
+   * ser desta superfície (sem cópia). Com a chave ou o tamanho diferentes, a
+   * conta de sempre (o `mapa` precisa trazer as copas e o banhado).
+   */
+  constructor(cfg: SuperficieConfig, mapa: MapaSuperficie, estatico?: SuperficieEstatica | null) {
     this.cfg = resolver(cfg);
     const res = this.cfg.resolucao;
     const celulas = Array.isArray(mapa?.celulas) ? mapa.celulas : [];
@@ -347,9 +369,26 @@ export class Superficie {
 
     this.textura = new Uint8Array(n * 4);
     this.neve = new Float32Array(n);
-    this.umidade = new Float32Array(n);
     this.serapilheira = new Float32Array(n);
     this.pegada = new Float32Array(n);
+    if (
+      estatico && estatico.chave === this.chaveEstatica() &&
+      estatico.exposicao.length === n && estatico.lama.length === n && estatico.piso.length === n
+    ) {
+      // O que `preencherLama` deixa: a umidade no piso (0 fora do banhado) e
+      // o texel com o byte dela em G (os outros canais nascem 0).
+      this.exposicao = estatico.exposicao;
+      this.lama = estatico.lama;
+      this.piso = estatico.piso;
+      this.umidade = estatico.piso.slice();
+      const t = this.textura;
+      for (let k = 0; k < n; k++) {
+        const u = this.piso[k];
+        if (u > 0) t[k * 4 + 1] = Math.round(clamp01(u) * 255);
+      }
+      return;
+    }
+    this.umidade = new Float32Array(n);
     this.exposicao = new Float32Array(n);
     this.lama = new Float32Array(n);
     this.piso = new Float32Array(n);
@@ -400,6 +439,25 @@ export class Superficie {
     for (let k = 0; k < n; k++) {
       this.exposicao[k] = clamp01(base[k] * (1 - (1 - exposicaoCopa) * cobertura[k]));
     }
+  }
+
+  /**
+   * L4: os arrays estáticos desta grade (para o Worker): uma superfície feita
+   * pela conta de sempre, de onde saem a exposição, a lama e o piso. `selos`
+   * é o que o mapa tinha (`selosDoCampo`).
+   */
+  static estaticoDe(cfg: SuperficieConfig, mapa: MapaSuperficie, selos: number): SuperficieEstatica {
+    const s = new Superficie(cfg, mapa);
+    return { chave: s.chaveEstatica(), selos, exposicao: s.exposicao, lama: s.lama, piso: s.piso };
+  }
+
+  /** L4: a grade e os números do cfg que entram nos arrays estáticos. */
+  private chaveEstatica(): string {
+    const c = this.cfg;
+    return JSON.stringify([
+      c.resolucao, c.x0, c.z0, this.largura, this.altura, [...this.agua],
+      c.acumulo.exposicao_copa, c.acumulo.exposicao_simbolo, c.umidade.banhado, c.umidade.banhado_entre,
+    ]);
   }
 
   /**
@@ -604,7 +662,8 @@ export class Superficie {
    * exposição e as copas são desta janela e não mudam. Devolve os texels
    * copiados (0 sem sobreposição ou com grades incompatíveis).
    */
-  copiarSobreposicaoDe(anterior: Superficie): number {
+  copiarSobreposicaoDe(anterior: Superficie, rapida = false): number {
+    if (rapida) return this.copiarSobreposicaoRapidaDe(anterior);
     if (anterior === this) return 0;
     const res = this.cfg.resolucao;
     if (anterior.cfg.resolucao !== res) return 0;
@@ -638,7 +697,8 @@ export class Superficie {
    * umidade: neve, serapilheira e pegada seguem a regra da B1. Devolve os
    * texels molhados.
    */
-  preencherUmidadeFora(anterior: Superficie): number {
+  preencherUmidadeFora(anterior: Superficie, rapida = false): number {
+    if (rapida) return this.preencherUmidadeForaRapida(anterior);
     if (anterior === this) return 0;
     const res = this.cfg.resolucao;
     if (anterior.cfg.resolucao !== res) return 0;
@@ -667,6 +727,93 @@ export class Superficie {
         if (this.escreverTexel(k)) this.sujo = true;
         n++;
       }
+    }
+    return n;
+  }
+
+  /**
+   * L4 (`OTIM.herancaRapida`): o mesmo `copiarSobreposicaoDe`, com a textura
+   * copiada por linha. Vale porque a textura é SEMPRE os bytes dos floats:
+   * todo caminho que escreve neve/umidade/serapilheira/pegada (construtor,
+   * `preencherLama`, `passo`, `pisar`, as heranças) chama `escreverTexel` no
+   * texel, e o `passo` só pula o texel cujos floats não mudaram. Então
+   * `escreverTexel` dos floats copiados dá os bytes da anterior.
+   */
+  private copiarSobreposicaoRapidaDe(anterior: Superficie): number {
+    if (anterior === this) return 0;
+    const res = this.cfg.resolucao;
+    if (anterior.cfg.resolucao !== res) return 0;
+    const dx = (this.cfg.x0 - anterior.cfg.x0) * res;
+    const dz = (this.cfg.z0 - anterior.cfg.z0) * res;
+    if (!Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
+    const i0 = Math.max(0, -dx);
+    const i1 = Math.min(this.larguraTex, anterior.larguraTex - dx);
+    const j0 = Math.max(0, -dz);
+    const j1 = Math.min(this.alturaTex, anterior.alturaTex - dz);
+    if (i1 <= i0 || j1 <= j0) return 0;
+    const n = i1 - i0;
+    for (let j = j0; j < j1; j++) {
+      const destino = j * this.larguraTex + i0;
+      const origem = (j + dz) * anterior.larguraTex + i0 + dx;
+      this.neve.set(anterior.neve.subarray(origem, origem + n), destino);
+      this.umidade.set(anterior.umidade.subarray(origem, origem + n), destino);
+      this.serapilheira.set(anterior.serapilheira.subarray(origem, origem + n), destino);
+      this.pegada.set(anterior.pegada.subarray(origem, origem + n), destino);
+      this.textura.set(anterior.textura.subarray(origem * 4, (origem + n) * 4), destino * 4);
+    }
+    this.sujo = true;
+    return n * (j1 - j0);
+  }
+
+  /**
+   * L4 (`OTIM.herancaRapida`): o mesmo `preencherUmidadeFora`. A mediana sai
+   * do byte G da textura da anterior, que é `round(clamp01(umidade) * 255)`
+   * (a mesma conta do histograma de antes; ver `copiarSobreposicaoRapidaDe`),
+   * e só a faixa nova é visitada (cada texel é independente: a ordem não
+   * muda nada).
+   */
+  private preencherUmidadeForaRapida(anterior: Superficie): number {
+    if (anterior === this) return 0;
+    const res = this.cfg.resolucao;
+    if (anterior.cfg.resolucao !== res) return 0;
+    const dx = (this.cfg.x0 - anterior.cfg.x0) * res;
+    const dz = (this.cfg.z0 - anterior.cfg.z0) * res;
+    if (!Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
+    const hist = new Uint32Array(256);
+    const ta = anterior.textura;
+    for (let p = 1; p < ta.length; p += 4) hist[ta[p]]++;
+    const total = anterior.umidade.length;
+    let acum = 0;
+    let byte = 0;
+    while (byte < 255 && (acum += hist[byte]) * 2 < total) byte++;
+    const mediana = Math.fround(byte / 255);
+    if (!(mediana > 0)) return 0;
+    const L = this.larguraTex;
+    // Colunas daqui que existiam na anterior: [c0, c1).
+    const c0 = Math.min(L, Math.max(0, -dx));
+    const c1 = Math.max(c0, Math.min(L, anterior.larguraTex - dx));
+    let n = 0;
+    for (let j = 0; j < this.alturaTex; j++) {
+      const jAnt = j + dz;
+      const base = j * L;
+      if (jAnt < 0 || jAnt >= anterior.alturaTex) {
+        n += this.molharFaixa(base, base + L, mediana);
+      } else {
+        n += this.molharFaixa(base, base + c0, mediana);
+        n += this.molharFaixa(base + c1, base + L, mediana);
+      }
+    }
+    return n;
+  }
+
+  /** Os texels `[k0, k1)` sobem à umidade `u` onde estão abaixo dela. */
+  private molharFaixa(k0: number, k1: number, u: number): number {
+    let n = 0;
+    for (let k = k0; k < k1; k++) {
+      if (u <= this.umidade[k]) continue;
+      this.umidade[k] = u;
+      if (this.escreverTexel(k)) this.sujo = true;
+      n++;
     }
     return n;
   }
