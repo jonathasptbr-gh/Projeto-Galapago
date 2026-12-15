@@ -106,6 +106,24 @@ export const OTIM = {
   copaEmGrade: true,
   /** L1.13a: a varredura do splat para a casca sai assim que a resposta já é "aparece". */
   cascaSaiCedo: true,
+  // --- Lote 4: o quadro da troca de janela ---
+  /**
+   * L4: a herança da troca (`sim/continuidade`) pelo caminho barato, com o
+   * MESMO resultado: textura da superfície copiada por linha (ela é sempre os
+   * bytes dos floats), umidade de fora só na faixa nova e mediana pelo byte da
+   * textura; água e fogo por linha, sem fecho nem `{x,y}` novo por célula, a
+   * máscara do rio/mar no lugar do `Map.has` e a película típica por ordenação
+   * numérica; o destino da gota com a máscara. Desligada: o código de antes.
+   */
+  herancaRapida: true,
+  /**
+   * L4: o Worker calcula os arrays estáticos da `Superficie` (exposição com a
+   * cobertura de copa, lama e piso do banhado: `estaticoDaJanela`) e o
+   * construtor da fase `dados` só os recebe (transferidos) e faz a umidade e a
+   * textura. Sem o estático (boot, caminho síncrono, selo novo desde o pedido)
+   * ou desligada: o construtor de antes, conta inteira na thread principal.
+   */
+  superficieNoWorker: true,
   // --- Lote 2: grama ---
   /**
    * L2.1: recorte da grama por TRECHO do chunk (até 8 pedaços contíguos da
