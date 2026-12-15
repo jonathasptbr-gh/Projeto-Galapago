@@ -147,6 +147,10 @@ documentação. Limites:
   Tudo vai no chat da gerência. Uma página de cartões ("mesa do operador")
   foi tentada em 2026-12-15 e abandonada pelo operador no mesmo dia: não
   recriar.
+- **Sessões novas só com o "sim" do operador** (operador, 2026-12-15, perto
+  do limite de uso semanal): a gerência não abre sessão filha nem amplia o
+  escopo de uma que já roda sem pedido explícito; DECISÃO que abriria sessão
+  tem como padrão "não abro". Sessões que já rodam terminam o escopo que têm.
 - Sem resumo de consumo ou desempenho ao fechar (tokens, custos, ferramentas,
   duração, FPS ou benchmarks), salvo pedido explícito. Medições e verificações
   técnicas continuam quando necessárias; não precisam virar rodapé do relatório.
