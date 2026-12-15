@@ -40,7 +40,7 @@ Desde 2026-12-12 o operador também abre sessões no ambiente de nuvem
 | publicação | o operador **autorizou push direto em `main`** nestas sessões (2026-12-12); o branch `claude/*` que a sessão cria não publica nada |
 | fora do clone | nada persiste entre sessões: kit `~/.dsh-github`, backups e `/sdcard` não existem; arquivo para o operador vai pelo app |
 | Node | o contêiner traz o **Node 22** no PATH e o **24** em `/opt/node24`; o CI roda o da [`.nvmrc`](../.nvmrc) (24, também em `engines` de `web/package.json`). O último bit do Float64 das `Math.*` muda entre versões maiores do V8, então [`tools/testes.sh`](../tools/testes.sh) compara a versão maior com a `.nvmrc` e, se diferir, põe na frente do PATH o `/opt/node<N>/bin` (ou a versão do nvm) e avisa; sem ela, só avisa. Fora do gate (`pnpm test` solto), o Node é o 22 |
-| janela de contexto | **1M tokens no Opus 5.5, fixada no repositório** em [`.claude/settings.json`](../.claude/settings.json) (`modelSettings.claude-opus-5-5.autoCompactWindow`). O `/autocompact` grava em `~/.claude/settings.json`, que morre com o container: não basta. Não remover nem baixar sem pedido do operador; ao trocar de modelo, repetir a chave com o nome novo |
+| janela de contexto | a padrão do app: **400k no Opus 5.5**, com resumo automático perto do fim. O operador confirmou em 2026-12-15 que basta; o repositório não fixa janela (a chave de 1M em `.claude/settings.json` saiu) |
 
 Aqui o smoke e a captura rodam antes do push, em vez de esperar o CI. Tokens
 de terceiros (Sketchfab etc.) não estão no ambiente: pedir ao operador como
