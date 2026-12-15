@@ -13,6 +13,7 @@ import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
 import { atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos } from './frutos_view';
+import { estadoRecorteFlora, ligarRecorteFloraNaTela } from './recorte_flora';
 import { fracaoDoAno } from './sim/frutos';
 import { atualizarOclusao } from './oclusao_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
@@ -203,6 +204,8 @@ ligarRecorteDeChunks(pipeline.renderer, scene, {
 ligarRecorteDeFrutos(scene, () => rig.camera);
 // Lote 6: a flora indexada na tela (depois dos recortes: só o que sobrou na vista).
 ligarIndexadaNaTela(pipeline.renderer, scene, () => rig.camera, () => OTIM.floraIndexadaTela);
+// Lote 9b: as instâncias de flora fora da vista saem do desenho da tela (depois da gêmea; a sombra vê todas).
+ligarRecorteFloraNaTela(pipeline.renderer, scene, () => rig.camera);
 const hud = new Hud({
   onPuloAuto: () => togglePuloAuto(),
   onCameraAuto: () => toggleCameraAuto(),
@@ -2845,6 +2848,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     indexadaTela: estadoIndexadaTela,
     // Lote 6: frutos visíveis no calendário × na vista no último quadro, e as subidas.
     recorteFrutos: estadoRecorteFrutos,
+    // Lote 9b: malhas de flora cortadas por instância na tela e instâncias desenhadas no último quadro.
+    recorteFlora: estadoRecorteFlora,
     invalidarSombra,
     // Chaves das otimizações do quadro (antigo × novo no mesmo build, `otim.ts`).
     otim: OTIM,

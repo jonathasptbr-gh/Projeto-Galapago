@@ -126,7 +126,11 @@ sombra; as copas, 93–96 % na sombra (nas espécies com várias instâncias).
   cuja esfera toca a vista somam 57 mil dos 96 mil triângulos de flora
   (−41 %; troncos e copas −38 %, sub-bosque −71 %); com a câmera afastada
   (zoom × 2), 92 de 123 mil (−25 %). É o recorte dos frutos (lote 6) aplicado
-  à flora: o mesmo quadro byte a byte. Candidato ao lote 10.
+  à flora: o mesmo quadro byte a byte. Feito no lote 9b
+  ([`recorte_flora.ts`](../web/src/recorte_flora.ts), chave
+  `recorteFloraTela`): com a folga do que o vértice anda (vento, brisa,
+  pêndulo, frondes, passagem), 96 → 69 mil na tela (−28 %) e 123 → 101 mil
+  no zoom × 2 (−18 %); o quadro sai igual byte a byte.
 
 ## Fontes
 

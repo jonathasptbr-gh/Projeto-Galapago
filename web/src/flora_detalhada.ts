@@ -81,6 +81,7 @@ import {
 } from './sim/flora_plano';
 import superficieJson from './data/superficie.json';
 import { urlDoArquivo } from './arquivos';
+import { registrarRecorteFlora } from './recorte_flora';
 
 // --- asset ------------------------------------------------------------------
 
@@ -1053,6 +1054,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       inst.receiveShadow = true;
       inst.frustumCulled = true;
       if (typeof inst.computeBoundingSphere === 'function') inst.computeBoundingSphere();
+      // Lote 9b: o recorte por instância na tela (sai sozinho no `dispose`).
+      registrarRecorteFlora(inst);
       grupo.add(inst);
       desenhos++;
     }

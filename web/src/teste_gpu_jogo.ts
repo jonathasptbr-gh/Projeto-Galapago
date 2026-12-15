@@ -43,7 +43,7 @@ export interface ContextoTesteGpu {
 
 const PIXEL = new Uint8Array(4);
 /** Chaves OTIM que alguma etapa troca (a base guardada as confere no fim). */
-const CHAVES_OTIM = ['blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada'] as const;
+const CHAVES_OTIM = ['blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada', 'recorteFloraTela'] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
 function esconder(cena: THREE.Object3D, filtro: (o: THREE.Object3D) => boolean): () => void {
@@ -183,6 +183,12 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
           otim();
         };
       },
+    },
+    {
+      // Lote 9b: o que o recorte por instância tira (negativo = sem ele a flora custa mais).
+      id: 'flora-recorte',
+      rotulo: 'flora sem o recorte por instância (lote 9b)',
+      aplicar: () => trocarOtim({ recorteFloraTela: false }),
     },
     {
       id: 'agua',

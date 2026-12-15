@@ -299,6 +299,27 @@ caminho antigo no mesmo build.
   a seleção muda, e o chunk já escondido pelo recorte de chunks é pulado. Na
   mata o passe principal cai ~10 % em triângulos (259 → 232 mil) e 8
   chamadas. Chave `recorteFrutos`; `__GALAPAGO__.recorteFrutos` conta.
+- **Recorte da flora por instância na tela (lote 9b, [`recorte_flora.ts`](../../web/src/recorte_flora.ts)):**
+  cada malha `flora:*` (uma por espécie e chunk) desenhava todas as
+  instâncias do chunk. No `onBeforeRender` da cena, depois da gêmea indexada,
+  a malha cortada pela borda da vista recebe uma geometria própria que divide
+  os atributos por vértice e leva cópias compactas da matriz, da cor e do
+  `aCurva` só das instâncias cuja esfera com folga toca a vista (na mesma
+  ordem), e `count` = escolhidas; o three liga o `instanceMatrix` da
+  geometria antes do do objeto, e o objeto fica com os originais e a esfera
+  de antes. A folga cobre o que o vértice anda: árvore r + 1,05 s + 0,6 u
+  (balanço e brisa; salgueiro + 0,8 s do pêndulo), samambaia e sub-bosque
+  2,2 r + 0,6 u (fronde a 0,6 rad, vento, passagem), o resto r + 0,8 u. O
+  passe de sombra devolve geometria e `count` na entrada (a sombra vê todas)
+  e reaplica o `count` na saída; o `onAfterRender` devolve tudo. Instâncias
+  em baldes de 4 u: por quadro só os baldes são testados, e as instâncias só
+  nos cortados pela borda; câmera parada não testa; cópia e subida só quando
+  a seleção ou a fonte (fogo, estilo) muda. Medido na mata (ALTA, 822 × 1678),
+  o mesmo quadro byte a byte (parado, girado, vento forte): triângulos de
+  flora enviados na tela 96 → 69 mil (−28 %; zoom × 2: 123 → 101 mil, −18 %);
+  o recorte custa ~0,04–0,06 ms de CPU por quadro no contêiner. Chave
+  `recorteFloraTela` (etapa `flora-recorte` no TESTE DE GPU);
+  `__GALAPAGO__.recorteFlora` conta.
 - **Feixes:** leem a matriz e o mapa da sombra depois do passe dela (antes,
   a matriz do quadro anterior desalinhava o feixe da copa com a câmera
   andando).

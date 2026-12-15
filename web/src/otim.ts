@@ -117,6 +117,15 @@ export const OTIM = {
    * frutos desenhados para 46 na vista. Desligada: todos os do calendário.
    */
   recorteFrutos: true,
+  /**
+   * Lote 9b: na tela, cada malha de flora desenha só as instâncias cuja
+   * esfera (com a folga do vento, do pêndulo, da passagem e das frondes) toca
+   * a vista, na mesma ordem (`recorte_flora`): uma geometria do recorte com
+   * os atributos de instância compactados e o `count` cortado, trocados no
+   * `onBeforeRender` da cena depois da gêmea indexada. A sombra vê todas.
+   * Desligada: todas as instâncias do chunk, como antes.
+   */
+  recorteFloraTela: true,
   // --- CPU: checagens repetidas por quadro (todas com o mesmo número) ---
   /** L1.1/L1.5/N3: o teto do nível da água pula a hidrografia (câmera, chão, corpo, respingo). */
   tetoDaAgua: true,
