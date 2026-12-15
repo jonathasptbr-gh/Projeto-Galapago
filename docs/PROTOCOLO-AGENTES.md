@@ -151,6 +151,10 @@ documentação. Limites:
   do limite de uso semanal): a gerência não abre sessão filha nem amplia o
   escopo de uma que já roda sem pedido explícito; DECISÃO que abriria sessão
   tem como padrão "não abro". Sessões que já rodam terminam o escopo que têm.
+  **Fila de desempenho** (operador, 2026-12-15): lote 9b → itens baratos do
+  [estudo WEB](ESTUDO-WEB-GRAFICO.md) → lote 10, **uma sessão por vez**; depois
+  da ENTREGA de cada lote, a gerência pede autorização para abrir o próximo e
+  espera o "sim".
 - Sem resumo de consumo ou desempenho ao fechar (tokens, custos, ferramentas,
   duração, FPS ou benchmarks), salvo pedido explícito. Medições e verificações
   técnicas continuam quando necessárias; não precisam virar rodapé do relatório.
