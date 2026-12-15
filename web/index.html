@@ -26,46 +26,73 @@
         <button id="config" aria-label="Opções">⚙</button>
       </div>
 
-      <div id="configPanel">
-        <button id="qualidade">QUALIDADE: ALTA</button>
-        <button id="imagem">IMAGEM: NORMAL</button>
-        <button id="habilidades">HABILIDADES DE TESTE: OFF</button>
-        <button id="puloAuto">PULO AUTO: OFF</button>
-        <button id="cameraAuto">CÂMERA AUTO: ON</button>
-        <fieldset id="tempoBox">
-          <legend>TEMPO</legend>
-          <label for="velocidade">ACELERADOR: <b id="velocidadeValor">1×</b></label>
-          <input id="velocidade" type="range" min="0" max="100" step="1" value="0"
-                 aria-label="Acelerador do tempo" />
-          <button id="climaForcado">CLIMA: AUTO</button>
-        </fieldset>
-        <fieldset id="mundoBox">
-          <legend>MUNDO</legend>
-          <div id="sementeInfo">SEMENTE —</div>
-          <button id="sementeTrocar">TROCAR SEMENTE</button>
-        </fieldset>
-        <fieldset id="relevoBox">
-          <legend>RELEVO</legend>
-          <button id="relevoLimpar">APAGAR EDIÇÕES</button>
-          <div id="relevoInfo">0 edições</div>
-        </fieldset>
-        <fieldset id="debugBox">
-          <legend>MEDIÇÃO</legend>
-          <button id="debugPainel">PAINEL DEBUG: OFF</button>
-          <button id="debugGpu">ESPERAR GPU: OFF</button>
-        </fieldset>
-        <fieldset id="sombraBox">
-          <legend>SOMBRA (TESTE)</legend>
-          <button id="sombraGrade">SOMBRA NA GRADE: OFF</button>
-          <button id="sombraGuardada">SOMBRA GUARDADA: OFF</button>
-        </fieldset>
-        <fieldset id="versaoBox">
-          <legend>VERSÃO</legend>
-          <div id="versaoInfo">VERSÃO —</div>
-          <button id="versaoAtualizar" hidden>ATUALIZAR</button>
-        </fieldset>
-        <button id="record">GRAVAR DADOS</button>
-        <button id="copy">COPIAR REGISTRO</button>
+      <!-- Fundo do painel de opções: pega o toque fora do painel, fecha e não deixa passar ao jogo. -->
+      <div id="configFundo" hidden></div>
+      <div id="configPanel" role="dialog" aria-label="Opções">
+        <div id="configTopo">
+          <div id="versaoBox">
+            <div class="configTitulo">OPÇÕES</div>
+            <div id="versaoInfo">VERSÃO —</div>
+          </div>
+          <button id="configFechar" aria-label="Fechar opções">✕</button>
+        </div>
+        <button id="versaoAtualizar" hidden>ATUALIZAR</button>
+        <div id="configLista">
+          <details class="grupo" id="grupoImagem">
+            <summary>IMAGEM E DESEMPENHO</summary>
+            <div class="grupoCorpo">
+              <button id="qualidade">QUALIDADE: ALTA</button>
+              <button id="imagem">IMAGEM: NORMAL</button>
+            </div>
+          </details>
+          <details class="grupo" id="grupoControle">
+            <summary>CONTROLE E CÂMERA</summary>
+            <div class="grupoCorpo">
+              <button id="cameraAuto">CÂMERA AUTO: ON</button>
+              <button id="puloAuto">PULO AUTO: OFF</button>
+              <button id="habilidades">HABILIDADES DE TESTE: OFF</button>
+            </div>
+          </details>
+          <details class="grupo" id="grupoTempo">
+            <summary>TEMPO E CLIMA</summary>
+            <div class="grupoCorpo" id="tempoBox">
+              <label for="velocidade">ACELERADOR: <b id="velocidadeValor">1×</b></label>
+              <input id="velocidade" type="range" min="0" max="100" step="1" value="0"
+                     aria-label="Acelerador do tempo" />
+              <button id="climaForcado">CLIMA: AUTO</button>
+            </div>
+          </details>
+          <details class="grupo" id="grupoMundo">
+            <summary>MUNDO E SAVE</summary>
+            <div class="grupoCorpo">
+              <div class="subgrupo" id="mundoBox">
+                <div id="sementeInfo">SEMENTE —</div>
+                <button id="sementeTrocar">TROCAR SEMENTE</button>
+              </div>
+              <div class="subgrupo" id="relevoBox">
+                <div class="subtitulo">RELEVO EDITADO</div>
+                <button id="relevoLimpar">APAGAR EDIÇÕES</button>
+                <div id="relevoInfo">0 edições</div>
+              </div>
+            </div>
+          </details>
+          <details class="grupo" id="grupoMedicao">
+            <summary>MEDIÇÃO E TESTES</summary>
+            <div class="grupoCorpo">
+              <div class="subgrupo" id="debugBox">
+                <button id="debugPainel">PAINEL DEBUG: OFF</button>
+                <button id="debugGpu">ESPERAR GPU: OFF</button>
+                <button id="record">GRAVAR DADOS</button>
+                <button id="copy">COPIAR REGISTRO</button>
+              </div>
+              <div class="subgrupo" id="sombraBox">
+                <div class="subtitulo">SOMBRA (TESTE)</div>
+                <button id="sombraGrade">SOMBRA NA GRADE: OFF</button>
+                <button id="sombraGuardada">SOMBRA GUARDADA: OFF</button>
+              </div>
+            </div>
+          </details>
+        </div>
       </div>
 
       <div id="energyWrap"><i id="energy"></i></div>

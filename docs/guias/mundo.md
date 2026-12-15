@@ -140,7 +140,7 @@ Tela e URL passam pela mesma regra, `normalizarSemente`: inteiro de 0 a
 2147483647, sem espaços nas pontas. Vazio, fração, negativo e acima da faixa
 são recusados (na tela, com aviso; o boot não começa). Depois do boot a URL
 recebe `?semente=&x=&z=`, então recarregar a aba volta ao mesmo mundo. Nas
-opções (engrenagem), o quadro **MUNDO** mostra a semente e **TROCAR SEMENTE**
+opções (engrenagem), a categoria **MUNDO E SAVE** mostra a semente e **TROCAR SEMENTE**
 guarda as edições e volta à tela (a URL perde semente e canto, o resto fica).
 O save continua um por semente: trocar não apaga o de outra.
 

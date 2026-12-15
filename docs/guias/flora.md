@@ -335,7 +335,7 @@ Tudo por regra, provado em várias sementes e janelas e nas quatro estações
   visíveis no pico (fim da primavera) = +58 mil triângulos (706 → 764 mil,
   abaixo dos 800 mil da flora) e até +23 chamadas de desenho (437 → 460);
   no inverno, quase nada.
-- **Testar**: ⚙ → TEMPO → CLIMA pula de estação (LIMPO = primavera,
+- **Testar**: ⚙ → TEMPO E CLIMA → CLIMA pula de estação (LIMPO = primavera,
   ENSOLARADO = verão, NUBLADO = outono, NEBLINA = inverno); o ACELERADOR
   (até 1000×) passa o ano em ~2 min 41 s. `tools/captura.sh --estacao N`
   faz o mesmo na captura.

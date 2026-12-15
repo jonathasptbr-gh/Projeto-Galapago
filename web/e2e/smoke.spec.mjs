@@ -106,6 +106,14 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
     await test.step('opções abrem pela HUD real', async () => {
       await page.getByRole('button', { name: 'Opções', exact: true }).click();
       await expect(page.locator('#configPanel')).toBeVisible();
+      // Categorias recolhidas por padrão; a versão aparece sem abrir nada.
+      await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(0);
+      await expect(page.locator('#versaoInfo')).toHaveText(/^VERSÃO 0\.\d+\.\d+$/);
+      await expect(page.locator('#habilidades')).toBeHidden();
+      for (const grupo of ['CONTROLE E CÂMERA', 'TEMPO E CLIMA', 'MUNDO E SAVE', 'MEDIÇÃO E TESTES']) {
+        await page.locator('#configPanel summary', { hasText: grupo }).click();
+      }
+      await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(4);
       await expect(page.getByRole('button', { name: 'HABILIDADES DE TESTE: OFF', exact: true })).toBeVisible();
       await expect(page.getByRole('slider', { name: 'Acelerador do tempo' })).toBeVisible();
       await expect(page.locator('#sementeInfo')).toHaveText('SEMENTE 42');
@@ -140,8 +148,15 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       expect(imagem.normal).toMatchObject({ texto: 'IMAGEM: NORMAL', w: imagem.cheio, salvo: 'normal' });
       for (const k of ['pixel', 'auto', 'normal']) expect(imagem[k].calls).toBeGreaterThan(0);
       expect(imagem.perdido).toBe(false);
-      await page.getByRole('button', { name: 'Opções', exact: true }).click();
+      // Toque fora do painel fecha e não chega ao jogo (o lobo não ganha rota).
+      const caixa = await page.locator('#configPanel').boundingBox();
+      expect(caixa.x).toBeGreaterThan(12);
+      await page.mouse.click(6, page.viewportSize().height / 2);
       await expect(page.locator('#configPanel')).toBeHidden();
+      await expect(page.locator('#configFundo')).toBeHidden();
+      expect(await page.evaluate(() => window.__GALAPAGO__.corpo.emRota())).toBe(false);
+      // As categorias abertas ficam guardadas.
+      expect(JSON.parse(await page.evaluate(() => localStorage.getItem('galapago-opcoes-abertas')))).toHaveLength(4);
     });
 
     await test.step('cenário preparado cruza a borda pelo loop e consome o prefetch real', async () => {

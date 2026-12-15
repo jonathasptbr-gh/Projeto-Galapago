@@ -1,3 +1,5 @@
+import { PainelOpcoes } from './painel_opcoes';
+
 export interface HudCallbacks {
   onPuloAuto(): void;
   onCameraAuto(): void;
@@ -52,6 +54,8 @@ export class Hud {
   private readonly sementeInfoEl = document.getElementById('sementeInfo');
   private readonly qualidadeBtn = document.getElementById('qualidade') as HTMLButtonElement | null;
   private readonly imagemBtn = document.getElementById('imagem') as HTMLButtonElement | null;
+  /** Painel ⚙: categorias recolhíveis, toque fora fecha ([painel_opcoes](./painel_opcoes.ts)). */
+  readonly opcoes: PainelOpcoes;
 
   constructor(cb: HudCallbacks) {
     document.getElementById('relevoLimpar')?.addEventListener('click', cb.onApagarRelevo);
@@ -73,7 +77,12 @@ export class Hud {
     });
     this.recordBtn.addEventListener('click', cb.onRecord);
     this.copyBtn.addEventListener('click', cb.onCopy);
-    this.configBtn.addEventListener('click', () => this.configPanel.classList.toggle('on'));
+    this.opcoes = new PainelOpcoes(
+      this.configPanel,
+      document.getElementById('configFundo'),
+      this.configBtn,
+      document.getElementById('configFechar'),
+    );
   }
 
   setPuloAuto(on: boolean): void {

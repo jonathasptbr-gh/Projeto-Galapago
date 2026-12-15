@@ -41,6 +41,30 @@ redesenhado com o operador ([conceito](../conceito/nucleo.md)).
   [`oclusao_view.ts`](../../web/src/oclusao_view.ts). CÂMERA AUTO e PULO AUTO
   são opções separadas.
 
+## Painel de opções (⚙)
+
+O ⚙ do cartão do topo abre o painel no topo da tela, centrado, dentro das
+áreas seguras e da altura visível (`dvh`/`innerHeight`); se o conteúdo passa
+da altura, a lista rola por dentro, sem rolar o jogo. A versão fica no título
+(**OPÇÕES · VERSÃO 0.S.P**, e **ATUALIZAR PARA …** logo abaixo quando houver).
+O resto vem em cinco categorias recolhíveis (`<details>`, cabeçalho de 44 px
+com seta), todas fechadas no primeiro uso; abrir uma não fecha as outras e
+quais estão abertas fica em `localStorage` (`galapago-opcoes-abertas`):
+
+| categoria | botões |
+|---|---|
+| IMAGEM E DESEMPENHO | QUALIDADE, IMAGEM |
+| CONTROLE E CÂMERA | CÂMERA AUTO, PULO AUTO, HABILIDADES DE TESTE |
+| TEMPO E CLIMA | ACELERADOR, CLIMA |
+| MUNDO E SAVE | SEMENTE / TROCAR SEMENTE; RELEVO EDITADO / APAGAR EDIÇÕES |
+| MEDIÇÃO E TESTES | PAINEL DEBUG, ESPERAR GPU, GRAVAR DADOS, COPIAR REGISTRO; SOMBRA (TESTE) |
+
+Fecha pelo ✕, pelo ⚙, por Esc ou **tocando fora do painel**: enquanto ele
+está aberto, um fundo (`#configFundo`) cobre o jogo e engole o toque inteiro
+(do dedo descer até sair), então o toque que fecha não manda o lobo andar nem
+mexe a câmera. Comportamento em
+[`painel_opcoes.ts`](../../web/src/painel_opcoes.ts).
+
 ## Opções de teste
 
 **HABILIDADES DE TESTE** começa desligada e persiste em `localStorage`.
@@ -49,7 +73,7 @@ e pulo lança vento. A habilidade desligada não desliga clima natural, raios ou
 os próprios sistemas de mundo. **CLIMA: AUTO** fica nas opções como comando
 de forçar estado para examinar a cena, não por essa chave. O menu não tem
 botões de gerar cratera/aterro; mantém **APAGAR EDIÇÕES**. Partículas ficam
-sempre ligadas. Em **MEDIÇÃO**, **PAINEL DEBUG** abre o painel de números
+sempre ligadas. Em **MEDIÇÃO E TESTES**, **PAINEL DEBUG** abre o painel de números
 (o mesmo do `?debug=1`, com a linha `fases` das 4 mais caras) e **ESPERAR
 GPU** inclui o desenho na medição; os dois persistem. **GRAVAR DADOS** /
 **COPIAR REGISTRO** levam o registro detalhado de desempenho ([web](web.md)).

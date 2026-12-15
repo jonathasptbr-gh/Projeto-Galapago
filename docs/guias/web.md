@@ -18,7 +18,7 @@ de jogo em [`dados/`](../../dados/) têm cópias em
 | [`mundo_chunks.ts`](../../web/src/mundo_chunks.ts) | cena 3D, vegetação, terreno e objetos por janela |
 | [`coordenador_janela.ts`](../../web/src/coordenador_janela.ts) | prefetch, rebase e troca de origem; andando, o prefetch mira a borda que o movimento alcança primeiro (tempo, não distância); parado, a mais próxima |
 | [`controls.ts`](../../web/src/controls.ts), [`render.ts`](../../web/src/render.ts) | câmera e pipeline gráfico |
-| [`hud.ts`](../../web/src/hud.ts), [`overlays.ts`](../../web/src/overlays.ts) | opções, energia e sinais no chão |
+| [`hud.ts`](../../web/src/hud.ts), [`painel_opcoes.ts`](../../web/src/painel_opcoes.ts), [`overlays.ts`](../../web/src/overlays.ts) | opções (painel ⚙ em categorias recolhíveis, ver [criatura](criatura.md#painel-de-opções-)), energia e sinais no chão |
 | [`path_view.ts`](../../web/src/path_view.ts) | traço pontilhado da rota no chão |
 | [`world.ts`](../../web/src/world.ts), [`world_gen.ts`](../../web/src/world_gen.ts), [`types.ts`](../../web/src/types.ts) | contrato `World` da cena, materiais e geometria da flora, terreno e mata da janela, carga do lobo |
 | [`estilo.ts`](../../web/src/estilo.ts), [`estilo_chao.ts`](../../web/src/estilo_chao.ts), [`criatura_estilo.ts`](../../web/src/criatura_estilo.ts), [`qualidade.ts`](../../web/src/qualidade.ts) | paleta e passe do visual, chão pintado, pelo do lobo, perfis ALTA/MÉDIA/BAIXA ([arte](arte.md)) |
@@ -171,7 +171,7 @@ proot; em máquina com GPU real não é necessário.
 
 ## Opção de imagem
 
-Botão **IMAGEM** nas configurações (⚙), logo abaixo de QUALIDADE; cada toque
+Botão **IMAGEM** nas configurações (⚙, categoria IMAGEM E DESEMPENHO), logo abaixo de QUALIDADE; cada toque
 passa para a seguinte e a escolha fica no aparelho (`galapago-imagem`, por
 `lerPreferencia`/`gravarPreferencia`), valendo ao reabrir. Decisão do
 operador sobre o [estudo PX](../ESTUDO-PX-ESTILO.md), 2026-12-14.
@@ -405,8 +405,8 @@ DEBUG** das opções (guardado em `localStorage`, `galapago-debug` e
 ## Versão do jogo
 
 Versão alfa **`0.S.P`** (operador, 2026-12-15), sempre no canto superior
-esquerdo da HUD (`v0.1.7`, logo abaixo de GALÁPAGO), na caixa **VERSÃO** das
-opções, na tela de abertura, no registro (`versao` em COPIAR REGISTRO /
+esquerdo da HUD (`v0.1.7`, logo abaixo de GALÁPAGO), no topo do painel de
+opções (ao lado de OPÇÕES, sem abrir categoria), na tela de abertura, no registro (`versao` em COPIAR REGISTRO /
 GRAVAR DADOS, junto de `build`) e na primeira linha do painel de debug.
 Calculada no build por [`build/versao.ts`](../../web/build/versao.ts):
 
@@ -428,7 +428,7 @@ Calculada no build por [`build/versao.ts`](../../web/build/versao.ts):
 - **Atualização disponível:** o build publicado lê `version.json` (sem cache)
   5 s depois de abrir, a cada 10 min e ao voltar ao app; se o site serve uma
   versão mais nova, o canto mostra `v0.1.7 · nova 0.1.8` (laranja) e as
-  opções ganham **ATUALIZAR PARA 0.1.8**, que recarrega (a navegação vem da
+  opções ganham **ATUALIZAR PARA 0.1.8** logo abaixo do título, que recarrega (a navegação vem da
   rede, então abre a versão nova).
 
 Toda ENTREGA ao operador cita a versão publicada
