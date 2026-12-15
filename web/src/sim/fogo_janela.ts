@@ -10,7 +10,15 @@
  *   (aceiro), como a planta que o fundo da cratera já perde.
  */
 
-import { type AmbienteFogo, Fogo, biomaFogoDoRotulo, fichaDaCelula } from './fogo';
+import {
+  type AmbienteFogo,
+  type FichaCombustivel,
+  Fogo,
+  biomaFogoDoRotulo,
+  cfgFogoMesclada,
+  fichaDaCelula,
+  fichaDaCelulaMesclada,
+} from './fogo';
 import type { MapaGerado } from './mapa/janela';
 import type { VegetacaoMapa } from './mapa/vegetacao';
 import { type EdicaoRelevo, contribuicao } from './mapa/edicao_relevo';
@@ -28,7 +36,14 @@ export function fogoDaJanela(
   vegetacao: VegetacaoMapa | null,
   edicoes: readonly EdicaoRelevo[] = [],
   cfg: unknown = {},
+  /**
+   * L7 (`OTIM.fogoRapido`): o mesmo resultado, valor a valor, sem a chave em
+   * texto nem o objeto por célula e com a configuração mesclada uma vez
+   * (3–3,5 → ~1 ms no Node; 7–11 ms no aparelho na `prep_extras`).
+   */
+  rapido = true,
 ): Fogo {
+  if (rapido) return fogoDaJanelaRapido(mapa, vegetacao, edicoes, cfg);
   const fogo = new Fogo(mapa.largura, mapa.altura, mapa.origem, mapa.semente, cfg);
   const arvores = new Map<number, string>();
   for (const a of vegetacao?.arvores ?? []) {
@@ -55,6 +70,60 @@ export function fogoDaJanela(
         fichas.set(chave, ficha);
       }
       fogo.definirCelula({ x, y: z }, ficha);
+    }
+  }
+  for (const e of edicoes) aplicarSeloAoFogo(fogo, e);
+  return fogo;
+}
+
+/** `fogoDaJanela` pelo caminho barato: as mesmas fichas, nas mesmas células. */
+function fogoDaJanelaRapido(
+  mapa: MapaGerado,
+  vegetacao: VegetacaoMapa | null,
+  edicoes: readonly EdicaoRelevo[],
+  cfg: unknown,
+): Fogo {
+  const fogo = new Fogo(mapa.largura, mapa.altura, mapa.origem, mapa.semente, cfg);
+  const L = mapa.largura;
+  // A espécie da última árvore de cada célula (o `Map.set` de antes também fica com a última).
+  const arvores: Array<string | undefined> = new Array(L * mapa.altura);
+  for (const a of vegetacao?.arvores ?? []) {
+    const lx = Math.floor(a.x) - mapa.origem[0], lz = Math.floor(a.z) - mapa.origem[1];
+    if (lx < 0 || lz < 0 || lx >= L || lz >= mapa.altura) continue;
+    arvores[lz * L + lx] = a.especie;
+  }
+  const c = cfgFogoMesclada(cfg);
+  // Ficha gravada por (bioma, espécie, sub-bosque); sem árvore, por rótulo do mapa.
+  const porChave = new Map<string, FichaCombustivel>();
+  const ficha = (bioma: ReturnType<typeof biomaFogoDoRotulo>, arvore: string | null, subBosque: boolean): FichaCombustivel => {
+    const chave = `${bioma}|${arvore ?? ''}|${subBosque ? 1 : 0}`;
+    let f = porChave.get(chave);
+    if (!f) porChave.set(chave, (f = Fogo.fichaGravada(fichaDaCelulaMesclada(bioma, arvore, subBosque, c))));
+    return f;
+  };
+  const semArvore = new Map<string, FichaCombustivel>();
+  const fichaAgua = (): FichaCombustivel => ficha('agua', null, false);
+  for (let z = 0; z < mapa.altura; z++) {
+    const linhaBioma = mapa.biomas[z];
+    const linhaCel = mapa.celulas[z];
+    for (let x = 0; x < L; x++) {
+      const i = z * L + x;
+      const rotulo = linhaBioma?.[x] ?? 'planicie';
+      const agua = rotulo === 'oceano' || linhaCel?.[x] === '~';
+      let f: FichaCombustivel;
+      if (agua) {
+        f = fichaAgua();
+      } else {
+        const arvore = arvores[i];
+        if (arvore !== undefined) {
+          f = ficha(biomaFogoDoRotulo(rotulo), arvore, COM_SUB_BOSQUE.has(rotulo));
+        } else {
+          let g = semArvore.get(rotulo);
+          if (!g) semArvore.set(rotulo, (g = ficha(biomaFogoDoRotulo(rotulo), null, COM_SUB_BOSQUE.has(rotulo))));
+          f = g;
+        }
+      }
+      fogo.definirIndice(i, f);
     }
   }
   for (const e of edicoes) aplicarSeloAoFogo(fogo, e);

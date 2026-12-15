@@ -100,7 +100,7 @@ import { gramaDosChunks, type GramaChunk } from './sim/mapa/grama_chunk';
 import { type MemoChunks } from './sim/mapa/regiao';
 import type { ChunkMapa } from './sim/mapa/chunk';
 import type { DadosChunks } from './prefetch_worker';
-import { pesoSoltoDoChunk, relevoDoChunkNaJanela } from './sim/mapa/margem_chunk';
+import { pesoSoltoDoChunk, regiaoDoChunk, relevoDoChunkComRegiao, relevoDoChunkNaJanela } from './sim/mapa/margem_chunk';
 import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
 import {
   celulasDoSelo,
@@ -192,12 +192,31 @@ const CHUNKS_JANELA_CENA = LARGURA_JANELA / TAMANHO_CHUNK;
 export const RETENCAO_CHUNKS = 1;
 
 /**
- * Etapas da montagem de um chunk (`criarChunk`): dados do relevo, margem da
- * água, malha do terreno, lâmina d'água, flora, plantio da grama, malhas da
- * grama e POIs. Cada uma cabe
+ * Etapas da montagem de um chunk (`criarChunk`): região e relevo do chunk,
+ * margem da água, malha do terreno e casca do relevo (L7: cada par em dois
+ * jobs com `OTIM.jobsMenores`), lâmina d'água, flora, plantio da grama,
+ * malhas da grama e POIs. Cada uma cabe
  * num passo; o progresso da janela conta por elas.
  */
-const JOBS_POR_CHUNK = 8;
+const JOBS_POR_CHUNK = 10;
+
+/**
+ * L7: estimativa (ms) de cada job da montagem, média móvel do que ele levou
+ * nos últimos chunks (`passoChunks` com `OTIM.orcamentoPrevisto`).
+ */
+const ESTIMATIVA_JOB: number[] = [];
+const PESO_ESTIMATIVA = 0.3;
+
+/**
+ * Medidor opcional de cada job da montagem de chunk (índice 0–7, ms, chunk,
+ * se tinha os dados do Worker): a simulação de corrida (`bench/corrida_cpu`)
+ * o liga para achar o job que estoura o orçamento. `null` no jogo.
+ */
+export type MedidorJobs = (job: number, ms: number, cx: number, cz: number, comDados: boolean) => void;
+let medidorJobs: MedidorJobs | null = null;
+export function definirMedidorJobs(m: MedidorJobs | null): void {
+  medidorJobs = m;
+}
 
 // --- conversões puras -------------------------------------------------------
 
@@ -633,6 +652,8 @@ export interface ChunkCena {
   readonly temDados: boolean;
   /** L4: algum job já rodou (os dados não mudam mais). */
   readonly iniciado: boolean;
+  /** L7: o índice do próximo job (0 até `JOBS_POR_CHUNK`). */
+  readonly proximoJob: number;
   readonly medicao: {
     terrenoMs: number;
     relevoMs: number;
@@ -968,7 +989,14 @@ export interface CenaJanela extends World {
    * Roda jobs dos chunks da lista, na ordem, que tenham dados, até o orçamento
    * (pelo menos um, se houver). Devolve quantos jobs rodou.
    */
-  passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>): number;
+  /**
+   * L7 (`OTIM.orcamentoPrevisto`): com `obrigatorio` falso (o quadro já fez
+   * outro trabalho), nem o primeiro job roda se a estimativa dele (média
+   * móvel do mesmo job) passa do orçamento; e entre jobs, o próximo só roda
+   * se a estimativa cabe no que resta. Desligada: o laço de antes (pelo
+   * menos um job; o próximo enquanto não estourou).
+   */
+  passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>, obrigatorio?: boolean): number;
   /** Último recurso: monta o chunk inteiro agora (calcula o que faltar no quadro). */
   montarChunkJa(cx: number, cz: number, fonte: FonteChunk): void;
   /** Chunks do mapa que o Worker gerou: entram na memória da cena (com teto). */
@@ -1433,6 +1461,19 @@ export async function construirCenaJanela(
       return Math.min(n, campoEdicoes);
     };
 
+    /** L7: as etapas 1a e 1c divididas em duas (lido ao criar o chunk). */
+    const jobsMenores = OTIM.jobsMenores;
+    /** A casca do relevo sobre a malha do terreno (neve, lama). */
+    const cascaDoChunk = (): void => {
+      if (!terreno) return;
+      const tr = performance.now();
+      const beira = terreno.geometry.getAttribute('beiraAgua')?.array as ArrayLike<number> | undefined;
+      let temBeira = false;
+      if (beira) for (let i = 0; i < beira.length && !temBeira; i++) temBeira = beira[i] > 0 && beira[i] <= 1;
+      relevo = criarRelevo(terreno, chao.uniforms, superficieJson, nuvens, temBeira ? materialRelevoBeira : materialRelevo);
+      grupoChunk.add(relevo.mesh);
+      medicao.relevoMs += performance.now() - tr;
+    };
     const jobs: Array<() => void> = [
       // 1. Terreno do chunk (T2): a malha de altura do relevo contínuo, com
       //    as alturas copiadas do campo da janela (a mesma treliça global, então
@@ -1448,8 +1489,16 @@ export async function construirCenaJanela(
         const t = performance.now();
         selosDoRelevo = edicoesRelevo();
         // A mesma chamada do Worker (`sim/mapa/margem_chunk`); a memória já
-        // traz os chunks do mapa que ele gerou.
-        ({ regiao, relevo: relevoChunk } = relevoDoChunkNaJanela(cx, cz, mapaJanela, memo, selosDoRelevo));
+        // traz os chunks do mapa que ele gerou. L7 (`OTIM.jobsMenores`): a
+        // região aqui e o relevo sobre ela no job seguinte (as mesmas contas).
+        if (jobsMenores) regiao = regiaoDoChunk(cx, cz, mapaJanela, memo);
+        else ({ regiao, relevo: relevoChunk } = relevoDoChunkNaJanela(cx, cz, mapaJanela, memo, selosDoRelevo));
+        medicao.terrenoMs += performance.now() - t;
+      },
+      () => {
+        if (!jobsMenores || !regiao) return;
+        const t = performance.now();
+        relevoChunk = relevoDoChunkComRegiao(cx, cz, mapaJanela, regiao, selosDoRelevo);
         medicao.terrenoMs += performance.now() - t;
       },
       // 1b. Distância à margem da água (um `aguaComBordaEm` por vértice do
@@ -1478,14 +1527,13 @@ export async function construirCenaJanela(
         grupoChunk.add(terreno);
         medicao.triangulosTerreno = (terreno.geometry.index?.count ?? 0) / 3;
         medicao.terrenoMs += performance.now() - t;
-        const tr = performance.now();
-        const beira = terreno.geometry.getAttribute('beiraAgua')?.array as ArrayLike<number> | undefined;
-        let temBeira = false;
-        if (beira) for (let i = 0; i < beira.length && !temBeira; i++) temBeira = beira[i] > 0 && beira[i] <= 1;
-        relevo = criarRelevo(terreno, chao.uniforms, superficieJson, nuvens, temBeira ? materialRelevoBeira : materialRelevo);
-        grupoChunk.add(relevo.mesh);
-        medicao.relevoMs += performance.now() - tr;
+        if (!jobsMenores) cascaDoChunk();
       },
+      // 1c'. L7 (`OTIM.jobsMenores`): a casca do relevo no job seguinte.
+      () => {
+        if (jobsMenores) cascaDoChunk();
+      },
+
       // 1d. Lâmina de lago/rio do chunk (`aguaFixaEm` e fluxo por vértice).
       () => {
         if (!relevoChunk) return;
@@ -1585,6 +1633,9 @@ export async function construirCenaJanela(
       get iniciado(): boolean {
         return feitos > 0;
       },
+      get proximoJob(): number {
+        return feitos;
+      },
       get grama(): MalhasGrama | null {
         return grama;
       },
@@ -1601,7 +1652,13 @@ export async function construirCenaJanela(
         if (feitos >= jobs.length) return true;
         const job = jobs[feitos];
         feitos++;
-        job();
+        if (medidorJobs) {
+          const tj = performance.now();
+          job();
+          medidorJobs(feitos - 1, performance.now() - tj, cx, cz, temDados);
+        } else {
+          job();
+        }
         // Nada dentro de um chunk se move depois de montado (vento, neve, fogo
         // e oclusão mexem em shader/instâncias, não no objeto): a matriz é
         // feita uma vez e o three deixa de recompor centenas delas por quadro.
@@ -2345,16 +2402,27 @@ export async function construirCenaJanela(
       const c = cache.get(chaveDe(cx, cz));
       return !!c && (c.pronto || c.iniciado || c.temDados);
     },
-    passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>): number {
+    passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>, obrigatorio = true): number {
       const t0 = performance.now();
       let jobs = 0;
+      const previsto = OTIM.orcamentoPrevisto;
       for (const [cx, cz] of ordem) {
         const c = cache.get(chaveDe(cx, cz));
         // Sem dados do Worker o chunk espera (calcular a grama aqui custa 200–400 ms no celular).
         if (!c || c.pronto || !(c.temDados || c.iniciado)) continue;
         while (!c.pronto) {
-          if (jobs > 0 && performance.now() - t0 >= orcamentoMs) return jobs;
-          c.passoJob();
+          const gasto = performance.now() - t0;
+          if (previsto) {
+            const k = c.proximoJob;
+            if ((jobs > 0 || !obrigatorio) && gasto + (ESTIMATIVA_JOB[k] ?? 0) > orcamentoMs) return jobs;
+            const tj = performance.now();
+            c.passoJob();
+            const ms = performance.now() - tj;
+            ESTIMATIVA_JOB[k] = ESTIMATIVA_JOB[k] === undefined ? ms : ESTIMATIVA_JOB[k] + (ms - ESTIMATIVA_JOB[k]) * PESO_ESTIMATIVA;
+          } else {
+            if (jobs > 0 && gasto >= orcamentoMs) return jobs;
+            c.passoJob();
+          }
           jobs++;
         }
         aoTerminarChunk(c);

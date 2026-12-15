@@ -92,6 +92,8 @@ export const ETAPAS = [
   'prep_preparar',
   /** Preparo: um passo da montagem escondida (terreno, flora, grama, mar). */
   'prep_passo',
+  /** L7: o chunk do último recurso montado inteiro no quadro (antes contava em `prep_passo`). */
+  'prep_ultimo',
   /** Fora do quadro: a mensagem do Worker desserializada (antes deste quadro). */
   'msg_worker',
 ] as const;

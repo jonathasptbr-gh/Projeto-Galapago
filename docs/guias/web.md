@@ -430,6 +430,26 @@ caminho antigo no mesmo build.
   A paridade é testada (`boot_worker`: a cena do boot com os dados do Worker
   é a do boot síncrono, malha a malha).
 
+- **CPU do quadro na ALTA** (lote 7, chaves em [`otim.ts`](../../web/src/otim.ts)):
+  o fogo da janela (`prep_extras`) pelo caminho barato, valor a valor o mesmo
+  (`fogoRapido`, Node 3,5 → 0,6 ms; teste `fogo_rapido`); a montagem do chunk
+  em 10 jobs (região | relevo, malha | casca: `jobsMenores`); o orçamento de
+  5 ms com previsão — a etapa ou o job seguinte só começa se a média móvel
+  dele cabe no que resta (`orcamentoPrevisto`; antes o quadro levava 5 ms +
+  um job inteiro); a pegada da câmera também com o plano a 15 u acima do foco
+  (`pegadaAlta`: a árvore de um chunk além da borda de baixo aparecia antes do
+  chunk montar). O chunk do último recurso conta em `prep_ultimo` no registro
+  (antes somava em `prep_passo`).
+  **Simulação de corrida sem desenho**
+  ([`bench/corrida_cpu`](../../web/bench/corrida_cpu.test.ts), fora do CI:
+  `GALAPAGO_CORRIDA=1 tools/bench.sh bench/corrida_cpu.test.ts`): cena e fila
+  de verdade, flora do disco (T3 com atlas falso), o Worker com latência fixa
+  em quadros e a pegada de um `CameraRig` em retrato; corridas (leste, sul,
+  diagonal, gesto adiantando a câmera, giro, zoom 8/25, Worker lento e
+  atrasado). Imprime quadro máximo, CPU por fase e por job, adiamentos,
+  último recurso e os chunk-quadros que a tela mostra sem montar.
+  `GALAPAGO_OTIM_OFF=chave,…` compara com a chave desligada.
+
 **Medir sem o teto de 60 fps.** A página não pode passar da taxa da tela: o
 navegador entrega um quadro por atualização (vsync), e isso não se destrava
 por código, nem no PWA. Por isso o painel `?debug=1` mostra a linha

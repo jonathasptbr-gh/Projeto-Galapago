@@ -233,7 +233,9 @@ export interface DepsCoordenador<C extends ConteudoPreparavel> {
 export type EtapaStreaming =
   | 'troca_rebase' | 'troca_alvos' | 'troca_cena' | 'troca_copas'
   | 'sinc_mundo' | 'sinc_campos'
-  | 'prep_mundo' | 'prep_superficie' | 'prep_agua' | 'prep_extras' | 'prep_preparar' | 'prep_passo';
+  | 'prep_mundo' | 'prep_superficie' | 'prep_agua' | 'prep_extras' | 'prep_preparar' | 'prep_passo'
+  /** L7: o chunk do último recurso (fila por chunk), montado inteiro no quadro. */
+  | 'prep_ultimo';
 
 export interface PrefetchJanela<C> {
   origem: [number, number];

@@ -1350,7 +1350,7 @@ function extrasValidos(extras: unknown): ExtrasJanela | undefined {
 function trocarFogo(vegetacao: VegetacaoMapa, pronto?: Fogo): void {
   if (!mapaJanela) return;
   const anterior = fogo;
-  const novo = pronto ?? fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson);
+  const novo = pronto ?? fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson, OTIM.fogoRapido);
   if (anterior) {
     novo.copiarSobreposicaoDe(anterior, novo.origem[0] - anterior.origem[0], novo.origem[1] - anterior.origem[1], OTIM.herancaRapida);
   }
@@ -1671,7 +1671,7 @@ function criarCoordenador(
           copas: estatico?.copas && estatico.selos === edicoesRelevo.length
             ? copasDeBuffer(estatico.copas)
             : copasParaParticulas(vegetacao, (x, z) => alturaDoPonto(mapa, x, z)),
-          fogo: fogoDaJanela(mapa, vegetacao, edicoesRelevo, fogoJson),
+          fogo: fogoDaJanela(mapa, vegetacao, edicoesRelevo, fogoJson, OTIM.fogoRapido),
         };
         extrasDoMapa.set(mapa, extras);
         return extras;
@@ -1746,6 +1746,15 @@ const ALTURA_SOMBRA_PEGADA = 15;
 const ALCANCE_SOMBRA_MAX = 32;
 /** L4: o chão vê-se entre o foco e este tanto (u) abaixo dele (vales, beira d'água). */
 const DESCIDA_PEGADA = 3;
+/**
+ * L7 (`OTIM.pegadaAlta`): o objeto mais alto (árvore de ~12,4 u e folga) visto
+ * a este tanto (u) acima do foco: na borda de baixo da tela (o lado da câmera)
+ * ele aparece até `ALTURA_OBJETOS_PEGADA / tan(pitch)` células além do chão
+ * (até 21 no zoom mais perto); sem este plano, o chunk dele podia montar já na
+ * tela e a árvore surgir na borda de baixo.
+ */
+const ALTURA_OBJETOS_PEGADA = 15;
+const PLANOS_PEGADA = [0, -DESCIDA_PEGADA, ALTURA_OBJETOS_PEGADA];
 const PEGADA: Caixa = { x0: 0, z0: 0, x1: 0, z1: 0 };
 const PONTO_PEGADA = new THREE.Vector3();
 const DIR_PEGADA = new THREE.Vector3();
@@ -1753,7 +1762,8 @@ const CANTOS_PEGADA: ReadonlyArray<readonly [number, number]> = [[-1, -1], [1, -
 
 /**
  * L4: a PEGADA DA CÂMERA — a caixa (células de MUNDO) que envolve os 4 cantos
- * da vista intersectados com o chão em `focus.y` e `focus.y − 3`, ampliada por
+ * da vista intersectados com o chão em `focus.y` e `focus.y − 3` (L7: e com
+ * o plano dos objetos altos, `focus.y + 15`), ampliada por
  * `MARGEM_PEGADA` e estendida PARA O SOL (as copas dos chunks de lá projetam
  * sombra para dentro da vista). Sem alocação por quadro (o objeto é o mesmo).
  */
@@ -1766,8 +1776,9 @@ function pegadaDaCamera(): Caixa | null {
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const [sx, sy] of CANTOS_PEGADA) {
     PONTO_PEGADA.set(sx, sy, -1).unproject(camera);
-    for (let k = 0; k < 2; k++) {
-      const y = k === 0 ? rig.focus.y : rig.focus.y - DESCIDA_PEGADA;
+    const planos = OTIM.pegadaAlta ? 3 : 2;
+    for (let k = 0; k < planos; k++) {
+      const y = rig.focus.y + PLANOS_PEGADA[k];
       // Raios paralelos (ortográfica) até o plano do chão.
       const t = (y - PONTO_PEGADA.y) / DIR_PEGADA.y;
       const x = PONTO_PEGADA.x + DIR_PEGADA.x * t;
@@ -2955,7 +2966,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   );
   // Puros do mapa: calculados enquanto os Workers preparam a cena (M-L3).
   agua = campoAguaDaJanela(mapaJanela, aguaJson);
-  fogo = fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson);
+  fogo = fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson, OTIM.fogoRapido);
   fogoDoMapa = mapaJanela;
   marcarBoot('sim');
 

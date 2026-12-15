@@ -115,7 +115,7 @@ export interface CenaFila<C extends ConteudoFila> extends CenaStreaming<C> {
   garantirChunk(cx: number, cz: number, fonte: FonteChunk, dados?: DadosDoChunk): boolean;
   chunkMontado(cx: number, cz: number): boolean;
   chunkTemDados(cx: number, cz: number): boolean;
-  passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>): number;
+  passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>, obrigatorio?: boolean): number;
   montarChunkJa(cx: number, cz: number, fonte: FonteChunk): void;
   guardarMapa(chunks: readonly ChunkMapa[]): void;
   protegerChunks(chaves: ReadonlySet<string>): void;
@@ -382,6 +382,8 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
   private readonly bufIdx: number[] = [];
   private readonly bufPrio: number[] = [];
   private readonly bufJanelas: Array<JanelaFila<C>> = [];
+  /** L7: média móvel (ms) de cada etapa da fase `dados` (`OTIM.orcamentoPrevisto`). */
+  private readonly estimativas = new Map<EtapaStreaming, number>();
 
   constructor(deps: DepsFila<C>) {
     this.deps = deps;
@@ -1025,10 +1027,10 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
    * conteúdo da cena (com os 25 chunks garantidos no cache; os sem dados
    * esperam). Devolve `false` se não havia o que fazer.
    */
-  private etapaDados(j: JanelaFila<C>): boolean {
+  private etapaDados(j: JanelaFila<C>): EtapaStreaming | null {
     const { construir, cena } = this.deps;
     const d = j.dados;
-    if (!d || j.conteudo) return false;
+    if (!d || j.conteudo) return null;
     const t = this.agora();
     let etapa: EtapaStreaming;
     if (!j.mundo) {
@@ -1053,7 +1055,23 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     }
     // Registro detalhado (`registro_desempenho`): as mesmas etapas do coordenador de antes.
     this.deps.medir?.(etapa, this.agora() - t);
-    return true;
+    return etapa;
+  }
+
+  /** A próxima etapa da fase `dados` da janela (a mesma ordem de `etapaDados`). */
+  private proximaEtapaDados(j: JanelaFila<C>): EtapaStreaming | null {
+    if (!j.dados || j.conteudo) return null;
+    if (!j.mundo) return 'prep_mundo';
+    if (!j.superficie) return 'prep_superficie';
+    if (!j.agua) return 'prep_agua';
+    if (this.deps.construir.extras && !j.extrasFeito) return 'prep_extras';
+    return 'prep_preparar';
+  }
+
+  /** L7: estimativa (ms, média móvel) da próxima etapa da fase `dados`; 0 sem medida. */
+  private estimativaDados(j: JanelaFila<C>): number {
+    const e = this.proximaEtapaDados(j);
+    return e ? this.estimativas.get(e) ?? 0 : 0;
   }
 
   /** Chunks da janela que a troca exige montados (os que a câmera vê ou vai ver logo). */
@@ -1123,13 +1141,21 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const { cena, log, gerente } = this.deps;
     const t0 = this.agora();
     let fez = false;
-    const resta = (): boolean => !fez || this.agora() - t0 < PREFETCH_ORCAMENTO_MS;
+    const previsto = OTIM.orcamentoPrevisto;
+    // L7: com a previsão, a etapa seguinte só roda se a estimativa dela cabe no que resta.
+    const resta = (estimativa = 0): boolean =>
+      !fez || this.agora() - t0 + (previsto ? estimativa : 0) < PREFETCH_ORCAMENTO_MS;
     const janelas = this.ordemJanelas();
     for (const j of janelas) {
-      while (j.dados && !j.conteudo && resta()) {
+      while (j.dados && !j.conteudo && resta(this.estimativaDados(j))) {
         const t = this.agora();
-        this.etapaDados(j);
-        j.msDados += this.agora() - t;
+        const etapa = this.etapaDados(j);
+        const ms = this.agora() - t;
+        if (etapa) {
+          const e = this.estimativas.get(etapa);
+          this.estimativas.set(etapa, e === undefined ? ms : e + (ms - e) * 0.3);
+        }
+        j.msDados += ms;
         fez = true;
       }
       // A fase `dados` da seguinte só começa depois da desta.
@@ -1146,7 +1172,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       if (ordem.length) {
         const t = this.agora();
         const orcamento = Math.max(0, PREFETCH_ORCAMENTO_MS - (t - t0));
-        const jobs = cena.passoChunks(orcamento, ordem);
+        const jobs = previsto ? cena.passoChunks(orcamento, ordem, !fez) : cena.passoChunks(orcamento, ordem);
         const ms = this.agora() - t;
         this.deps.medir?.('prep_passo', ms);
         if (janelas[0]) janelas[0].msCena += ms;
@@ -1213,8 +1239,9 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const t = this.agora();
     cena.montarChunkJa(cx, cz, fonte);
     const ms = this.agora() - t;
-    // No registro detalhado o chunk do último recurso conta como montagem (prep_passo).
-    this.deps.medir?.('prep_passo', ms);
+    // L7: no registro detalhado, etapa própria (antes somava em prep_passo e
+    // não dava para separar do passo da fila).
+    this.deps.medir?.('prep_ultimo', ms);
     log.info('GALAPAGO_CHUNK_SINC', { chunk: [cx, cz], ms: Number(ms.toFixed(1)), dados: comDados });
   }
 

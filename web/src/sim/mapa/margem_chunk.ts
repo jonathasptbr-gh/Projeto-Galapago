@@ -39,9 +39,25 @@ export function relevoDoChunkNaJanela(
   memo: MemoChunks,
   edicoes: readonly EdicaoRelevo[],
 ): { regiao: MapaGerado; relevo: ChunkRelevo } {
+  const regiao = regiaoDoChunk(cx, cz, mapa, memo);
+  return { regiao, relevo: relevoDoChunkComRegiao(cx, cz, mapa, regiao, edicoes) };
+}
+
+/** L7: a primeira metade de `relevoDoChunkNaJanela` (a região de pesos do chunk), para a montagem caber em fatias. */
+export function regiaoDoChunk(cx: number, cz: number, mapa: MapaGerado, memo: MemoChunks): MapaGerado {
+  return gerarRegiao(cx * TAMANHO_CHUNK - 1, cz * TAMANHO_CHUNK - 1, LADO_REGIAO_PESOS, LADO_REGIAO_PESOS, mapa.semente, memo);
+}
+
+/** L7: a segunda metade de `relevoDoChunkNaJanela` (o relevo do chunk sobre a região dada). */
+export function relevoDoChunkComRegiao(
+  cx: number,
+  cz: number,
+  mapa: MapaGerado,
+  regiao: MapaGerado,
+  edicoes: readonly EdicaoRelevo[],
+): ChunkRelevo {
   const x0 = cx * TAMANHO_CHUNK;
   const z0 = cz * TAMANHO_CHUNK;
-  const regiao = gerarRegiao(x0 - 1, z0 - 1, LADO_REGIAO_PESOS, LADO_REGIAO_PESOS, mapa.semente, memo);
   const fonte = mapa.relevo;
   const cobre =
     fonte &&
@@ -55,7 +71,7 @@ export function relevoDoChunkNaJanela(
     // T6: o campo da janela já vem editado; o chunk avulso soma os selos.
     edicoes: cobre ? undefined : edicoes,
   });
-  return { regiao, relevo };
+  return relevo;
 }
 
 /**

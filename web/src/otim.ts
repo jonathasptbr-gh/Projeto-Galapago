@@ -202,6 +202,40 @@ export const OTIM = {
    * adiada. Desligada: W1 inteira (dados e chunks) antes de W2.
    */
   dadosW2Antes: true,
+  // --- Lote 7: CPU do quadro na ALTA ---
+  /**
+   * L7.2: o fogo da janela (`fogoDaJanela`, a maior parte da `prep_extras`)
+   * pelo caminho barato, valor a valor o mesmo: a espécie por célula num
+   * array, a ficha gravada uma vez por (bioma, espécie, sub-bosque) e a
+   * configuração mesclada uma vez. Node: 3,5 → 0,6 ms. Desligada: o de antes.
+   */
+  fogoRapido: true,
+  /**
+   * L7.1: a montagem de um chunk em 10 jobs em vez de 8: a região de pesos e o
+   * relevo do chunk em dois, a malha do terreno e a casca do relevo em dois
+   * (as mesmas funções, na mesma ordem: a geometria sai igual). Lida ao criar
+   * cada chunk. Desligada: os dois pares num job só, como antes.
+   */
+  jobsMenores: true,
+  /**
+   * L7.1: o orçamento da montagem (5 ms) com previsão: cada etapa da fase
+   * `dados` e cada job de chunk guardam a média móvel do que levaram, e a
+   * etapa ou o job seguinte só começa se a estimativa cabe no que resta do
+   * quadro (o primeiro trabalho do quadro sempre roda). Antes, o laço parava
+   * só DEPOIS de passar do orçamento: o quadro levava 5 ms + um job inteiro,
+   * e a montagem começava mesmo com a fase `dados` já tendo gasto o orçamento.
+   * Desligada: o laço de antes.
+   */
+  orcamentoPrevisto: true,
+  /**
+   * L7.5: a pegada da câmera (`main`, `pegadaDaCamera`) cobre também o plano
+   * a 15 u acima do foco: a árvore de um chunk além da borda de baixo da tela
+   * (o lado da câmera) aparece na tela antes do chão dele. Medido na corrida
+   * sem desenho (sul, zoom 8, carregamento atrasado): 569 quadros×chunk com
+   * árvore na tela e o chunk não montado → 0. Desligada: só o chão (foco e 3 u
+   * abaixo), como antes.
+   */
+  pegadaAlta: true,
 };
 
 export type ChaveOtim = keyof typeof OTIM;

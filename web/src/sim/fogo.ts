@@ -200,7 +200,16 @@ export function fichaDaCelula(
   subBosque = false,
   cfg: unknown = {},
 ): FichaCombustivel {
-  const c = mesclar(PADRAO, cfg);
+  return fichaDaCelulaMesclada(bioma, arvore, subBosque, mesclar(PADRAO, cfg));
+}
+
+/** A configuração do fogo mesclada ao padrão (para `fichaDaCelulaMesclada`). */
+export function cfgFogoMesclada(cfg: unknown = {}): Cfg {
+  return mesclar(PADRAO, cfg);
+}
+
+/** `fichaDaCelula` com a configuração já mesclada (`cfgFogoMesclada`): a mesma ficha. */
+export function fichaDaCelulaMesclada(bioma: BiomaFogo, arvore: string | null, subBosque: boolean, c: Cfg): FichaCombustivel {
   const biomas = secao(c, 'biomas');
   const b = registro(biomas[bioma]) ?? (registro((PADRAO.biomas as Cfg)[bioma]) as Cfg);
   const especies = secao(c, 'especies');
@@ -337,6 +346,26 @@ export class Fogo {
       this.resta[k][i] = v;
     }
     this.umidadeBase[i] = clamp(Number.isFinite(ficha.umidade) ? ficha.umidade : 0, 0, 1);
+  }
+
+  /**
+   * L7: a ficha como `definirCelula` a grava (cada valor saneado e preso a
+   * 0..1), feita uma vez para gravar muitas células (`definirIndice`).
+   */
+  static fichaGravada(ficha: FichaCombustivel): FichaCombustivel {
+    const v = (x: number): number => clamp(Number.isFinite(x) ? x : 0, 0, 1);
+    return { capim: v(ficha.capim), arbusto: v(ficha.arbusto), arvore: v(ficha.arvore), umidade: v(ficha.umidade) };
+  }
+
+  /** L7: `definirCelula` pelo índice, com a ficha já gravada (`fichaGravada`): os mesmos valores. */
+  definirIndice(i: number, f: FichaCombustivel): void {
+    this.carga.capim[i] = f.capim;
+    this.resta.capim[i] = f.capim;
+    this.carga.arbusto[i] = f.arbusto;
+    this.resta.arbusto[i] = f.arbusto;
+    this.carga.arvore[i] = f.arvore;
+    this.resta.arvore[i] = f.arvore;
+    this.umidadeBase[i] = f.umidade;
   }
 
   /**
