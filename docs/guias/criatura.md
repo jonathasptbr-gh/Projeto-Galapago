@@ -139,8 +139,8 @@ Primeiro item do esqueleto (2026-12-16). Regra pura em
 - **Fome, sede e sono** começam cheios e caem com o tempo e com a ação
   (parado 0,85×, andando 1×, trote 1,25×, sprint 2×, nadando 1,5×). Andando,
   a sede zera em 2,5 dias de jogo (≈ 16 min reais), a fome em 3 e o sono em
-  3,2; parado, a sede leva ≈ 19 min. Ainda não há comer, beber nem dormir
-  (E2, E3): elas só caem.
+  3,2; parado, a sede leva ≈ 19 min. Comer e beber repõem (E2, abaixo);
+  dormir ainda não (E3).
 - **Vida:** cada necessidade zerada tira a vida inteira em meio dia de jogo
   (≈ 3 min; duas zeradas, o dobro); sem nenhuma zerada ela volta em um dia.
 - **Estamina** é a energia do sprint de sempre (a barra fina da base).
@@ -162,3 +162,35 @@ Primeiro item do esqueleto (2026-12-16). Regra pura em
   de sempre — o jogo de antes. As necessidades não ficam no save: recarregar
   a página as enche de novo.
 - O registro (COPIAR REGISTRO) traz `sobrevivencia` com os valores.
+
+## Comer e beber (E2)
+
+Regra pura em [`sim/comer.ts`](../../web/src/sim/comer.ts); números
+provisórios no bloco `comer` de
+[`necessidades.json`](../../dados/necessidades.json). Só com SOBREVIVÊNCIA
+ligada.
+
+- **Forma: parar perto.** O jogador leva a criatura até a comida ou a água e
+  para; parada há 0,4 s, ela age sozinha. Não há botão: é o que dá para jogar
+  no celular sem tela nova. Andar interrompe.
+- **Beber:** na beira de qualquer água (rio, lago, poça da chuva), isto é,
+  dentro dela ou com água a até 1,2 u em volta, enche a sede em 5 s reais
+  (0,2/s, sem o relógio de teste). Tem prioridade sobre comer.
+- **Comer:** a cada 0,8 s, a mordida no comível mais perto a até 1,1 u na
+  horizontal e 1,4 u acima do chão dela: fruto **maduro** na moita ou planta
+  de chão, fruto **caído** de árvore, cogumelo (F1/F2, pelo calendário de
+  cada um em `dados/frutos.json`). O fruto alto na copa fica fora do
+  alcance; a pinha não se come. Saciada (fome ≥ 98 %), não morde. A fome
+  reposta é por espécie (maçã, pera, cenoura, boleto 0,15; amora e frutas
+  miúdas 0,03–0,05).
+- **Tóxico** (o `scanner: toxico` do registro: azevinho, mata-moscas): a
+  mordida não repõe fome e tira 25 % da vida; quatro matam ("MORREU
+  ENVENENADO"). Ela não sabe de antemão: o jogador aprende a evitar.
+- **Retorno:** uma linha curta sob as barras (COMEU AMORA, BEBENDO, SEDE
+  MATADA, AZEVINHO: FEZ MAL).
+- **O comido some** da planta (o desenho da camada de fruto pula ele) e
+  **volta pela regra da janela**: fica escondido enquanto ainda estaria
+  maduro ou no chão neste ciclo; quando o calendário o leva para fora disso,
+  o registro o esquece e no ano seguinte ele cresce de novo. O registro é só
+  da sessão (nada vai ao save; recarregar devolve tudo); desligar
+  SOBREVIVÊNCIA o limpa e o fruto volta na hora.

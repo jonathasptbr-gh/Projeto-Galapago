@@ -6,5 +6,18 @@
  "vida_dias_para_recuperar": 1,
  "relogio_teste": [1, 10, 60],
  "escala_bola_de_pelo": 0.5,
- "segundos_morto": 3
+ "segundos_morto": 3,
+ "_leia_comer": "E2 do esqueleto (2026-12-16): comer e beber ao PARAR PERTO. Parada há `parado_para_agir` s, a criatura bebe se está na beira de qualquer água (ou dentro dela, até `beira` u) e com sede — `sede_por_segundo` em segundos reais, sem o relógio de teste —; senão, se a fome está abaixo de `saciada`, morde o comível mais perto a cada `segundos_por_mordida`: fruto maduro ou caído, planta de chão ou cogumelo (F1/F2), até `alcance` u na horizontal e `alcance_alto` acima do chão dela (o fruto alto da copa fica fora; o caído não). `fome_por_mordida` por espécie da camada de fruto (`padrao` para as outras). O tóxico do registro (azevinho, mata-moscas) repõe `toxico_fome` e tira `toxico_vida` da vida. Números provisórios.",
+ "comer": {
+  "parado_para_agir": 0.4,
+  "segundos_por_mordida": 0.8,
+  "alcance": 1.1,
+  "alcance_alto": 1.4,
+  "fome_por_mordida": {"padrao": 0.05, "macieira": 0.15, "pereira": 0.15, "castanheiro": 0.1, "carvalho": 0.06, "cerejeira": 0.05, "amora": 0.04, "framboesa": 0.04, "mirtilo": 0.03, "morango": 0.04, "rosa_mosqueta": 0.04, "cenoura": 0.15, "boleto": 0.15, "ostra": 0.12},
+  "saciada": 0.98,
+  "toxico_vida": 0.25,
+  "toxico_fome": 0,
+  "sede_por_segundo": 0.2,
+  "beira": 1.2
+ }
 }

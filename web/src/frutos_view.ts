@@ -18,7 +18,8 @@ import * as THREE from 'three';
 import { OTIM } from './otim';
 import { ligarVentoCopa, topoVentoCopa, type WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
-import { FORMAS_COGUMELO, fenologiaDe, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, type BuffersFruto } from './sim/frutos';
+import { FORMAS_COGUMELO, fenologiaDe, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, ESPECIES_FRUTO, type BuffersFruto, type FaseFruto } from './sim/frutos';
+import { COMIDOS, escondidoPorComido, procurarNoBuffer, type Achado } from './sim/comer';
 
 /** Passo do calendário em que os frutos são reescritos (fração do ano). */
 const PASSO_ATUALIZACAO = 1 / (112 * 8);
@@ -189,7 +190,21 @@ class Camada implements CamadaFruto {
   }
 
   atualizar(fracao: number): void {
-    this.aplicarContagem(preencherFrutos(this.pontos, fracao, this.buf, undefined, this.cogumelos));
+    // E2: o comido some (só com algo comido: o caminho de antes fica igual).
+    const comido = COMIDOS.tamanho > 0 ? esconderComido : null;
+    this.aplicarContagem(preencherFrutos(this.pontos, fracao, this.buf, undefined, this.cogumelos, comido));
+  }
+
+  /** E2: o comível mais perto do ponto (cena), ou `melhor`. */
+  procurar(p: THREE.Vector3, chaoY: number, fracao: number, alcance: number, alto: number, melhor: AchadoCena | null): AchadoCena | null {
+    if (this.malha.parent === null) return melhor;
+    _inv.copy(this.malha.matrixWorld).invert();
+    _loc.copy(p).applyMatrix4(_inv);
+    const yLoc = chaoY + (_loc.y - p.y);
+    const r = this.malha.geometry.boundingSphere;
+    if (r && Math.hypot(r.center.x - _loc.x, r.center.z - _loc.z) > r.radius + alcance) return melhor;
+    const achado = procurarNoBuffer(this.pontos, fracao, _loc.x, yLoc, _loc.z, alcance, alto, ESPECIES_FRUTO, COMIDOS, melhor ? melhor.achado : null);
+    return achado && achado !== melhor?.achado ? { achado, camada: this } : melhor;
   }
 
   private aplicarContagem(n: number): void {
@@ -285,6 +300,37 @@ class Camada implements CamadaFruto {
     }
     geo.dispose();
   }
+}
+
+const esconderComido = (semente: number, x: number, z: number, fase: FaseFruto): boolean =>
+  escondidoPorComido(COMIDOS, semente, x, z, fase);
+const _inv = new THREE.Matrix4();
+const _loc = new THREE.Vector3();
+const _p = new THREE.Vector3();
+
+interface AchadoCena { achado: Achado; camada: Camada }
+
+/**
+ * E2: o comível mais perto da criatura (ponto da cena, chão dela em `chaoY`)
+ * nas camadas vivas, ou `null`. Devolve uma função que o come (marca e refaz
+ * a camada dele, que o esconde).
+ */
+export function procurarComida(
+  x: number, chaoY: number, z: number, fracao: number, alcance: number, alto: number,
+): { especie: string; comer: () => void } | null {
+  _p.set(x, chaoY, z);
+  let melhor: AchadoCena | null = null;
+  for (const c of vivas) melhor = c.procurar(_p, chaoY, fracao, alcance, alto, melhor);
+  if (!melhor) return null;
+  const { achado, camada } = melhor;
+  return {
+    especie: achado.especie,
+    comer: () => {
+      COMIDOS.marcar(achado.semente, achado.x, achado.z);
+      // A mesma semente e lugar podem estar na camada dos cogumelos e na outra: refaz as do chunk.
+      for (const c of vivas) if (c.malha.parent === camada.malha.parent) c.atualizar(ultimaFracao ?? fracao);
+    },
+  };
 }
 
 const _esferaFruto = new THREE.Sphere();
@@ -395,6 +441,12 @@ export function atualizarFrutos(fracao: number): void {
   }
   ultimaFracao = fracao;
   for (const c of vivas) c.atualizar(fracao);
+}
+
+/** E2: refaz todas as camadas (o registro de comidos mudou por fora: a opção desligou). */
+export function refazerFrutos(): void {
+  if (ultimaFracao === null) return;
+  for (const c of vivas) c.atualizar(ultimaFracao);
 }
 
 /** Medição: camadas vivas, frutos visíveis e triângulos deles. */

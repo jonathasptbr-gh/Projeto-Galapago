@@ -416,6 +416,11 @@ export function preencherFrutos(
   contagem?: ContagemFases,
   /** F2: só os cogumelos (`true`), só o resto (`false`) ou tudo (ausente). */
   cogumelos?: boolean,
+  /**
+   * E2: o fruto comido (`sim/comer.escondidoPorComido`): pela semente, o
+   * lugar do galho e a fase, true esconde. Ausente, nada se esconde.
+   */
+  comido?: ((semente: number, x: number, z: number, fase: FaseFruto) => boolean) | null,
 ): number {
   let n = 0;
   const total = Math.floor(pontos.length / PASSO_FRUTO);
@@ -427,6 +432,8 @@ export function preencherFrutos(
     const [h1, h2, h3] = sorteiosDoFruto(pontos[o + 11]);
     const e = estadoDoFruto(fen, fracao, h1, h2, h3);
     if (contagem) contagem[e.fase]++;
+    // E2: antes do "nada", para o registro esquecer o comido cuja janela passou.
+    if (comido && comido(pontos[o + 11] | 0, pontos[o], pontos[o + 2], e.fase)) continue;
     if (e.fase === 'nada' || e.tamanho <= 0.02) continue;
     const noChao = e.fase === 'chao';
     if (noChao && !Number.isFinite(pontos[o + 4])) continue; // caiu na água

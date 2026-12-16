@@ -167,7 +167,8 @@ body.teclado #tecladoDica { display: block; }
   background: rgba(10, 4, 4, 0.55); color: #ffd9cf; font-size: 14px; letter-spacing: 0.14em;
   text-align: center; white-space: pre-wrap;
 }
-#necessidades[hidden], #morte[hidden] { display: none; }
+#necessidades > #avisoNec { display: block; color: #e8d27a; letter-spacing: 0.08em; max-width: 124px; }
+#necessidades[hidden], #morte[hidden], #necessidades > #avisoNec[hidden] { display: none; }
 #energy { display: block; height: 100%; width: 100%; background: var(--green); transition: width 0.12s linear; }
 
 #loading {

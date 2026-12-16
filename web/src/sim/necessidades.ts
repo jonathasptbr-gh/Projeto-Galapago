@@ -3,9 +3,11 @@
  * tempo e com a ação; a necessidade zerada tira vida; vida zero é a morte.
  * Regra pura (sem DOM nem relógio): quem chama passa o tempo real já
  * multiplicado pelo relógio de teste. Números em `dados/necessidades.json`.
- * Comer, beber e dormir de fato ficam para o E2/E3: aqui só caem, e `repor`
- * é o jeito de teste de encher.
+ * E2: `comer` e `beber` repõem (a decisão de quando é `sim/comer.ts`);
+ * dormir de fato fica para o E3. `repor` é o jeito de teste de encher.
  */
+
+import type { DefsComer } from './comer';
 
 export type Necessidade = 'fome' | 'sede' | 'sono';
 export const NECESSIDADES: readonly Necessidade[] = ['fome', 'sede', 'sono'];
@@ -21,7 +23,12 @@ export interface DefsNecessidades {
   relogio_teste: number[];
   escala_bola_de_pelo: number;
   segundos_morto: number;
+  /** E2: comer e beber. */
+  comer: DefsComer;
 }
+
+/** O que matou: uma necessidade zerada ou o tóxico (E2). */
+export type CausaMorte = Necessidade | 'veneno';
 
 /** Leitura do corpo para escolher a ação (o mais caro vence). */
 export function acaoDoCorpo(c: { nadando: boolean; correndo: boolean; andando: boolean; trotando: boolean }): AcaoCorpo {
@@ -40,7 +47,7 @@ export class Necessidades {
   /** Vida zero: fica morta até o recomeço (o passo não mexe mais em nada). */
   morta = false;
   /** A necessidade que matou (a primeira zerada), para a frase da morte. */
-  causa: Necessidade | null = null;
+  causa: CausaMorte | null = null;
 
   constructor(
     private readonly defs: DefsNecessidades,
@@ -59,7 +66,7 @@ export class Necessidades {
     }
     const zeradas = NECESSIDADES.filter((n) => this[n] <= 0);
     if (zeradas.length) {
-      if (this.causa === null || this[this.causa] > 0) this.causa = zeradas[0];
+      if (this.causa === null || this.causa === 'veneno' || this[this.causa] > 0) this.causa = zeradas[0];
       this.vida = Math.max(0, this.vida - (dias * zeradas.length) / this.defs.vida_dias_por_necessidade_zerada);
     } else {
       this.vida = Math.min(1, this.vida + dias / this.defs.vida_dias_para_recuperar);
@@ -69,6 +76,30 @@ export class Necessidades {
       return true;
     }
     return false;
+  }
+
+  /**
+   * E2: uma mordida — repõe `fome` e tira `vida` (o tóxico). Devolve true se
+   * a mordida matou.
+   */
+  comer(fome: number, vida = 0): boolean {
+    if (this.morta) return false;
+    this.fome = Math.min(1, this.fome + Math.max(0, fome));
+    if (vida > 0) {
+      this.vida = Math.max(0, this.vida - vida);
+      if (this.vida <= 0) {
+        this.causa = 'veneno';
+        this.morta = true;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** E2: beber `dt` segundos a `porSegundo` de sede por segundo. */
+  beber(dt: number, porSegundo: number): void {
+    if (this.morta || !(dt > 0)) return;
+    this.sede = Math.min(1, this.sede + dt * porSegundo);
   }
 
   /** Teste: enche as três necessidades (a vida volta sozinha depois). */
@@ -93,7 +124,8 @@ export function segundosAtePerderVida(defs: DefsNecessidades, sPorDia: number, a
 }
 
 /** Frase curta da morte. */
-export function fraseDaMorte(causa: Necessidade | null): string {
+export function fraseDaMorte(causa: CausaMorte | null): string {
+  if (causa === 'veneno') return 'MORREU ENVENENADO';
   if (causa === 'fome') return 'MORREU DE FOME';
   if (causa === 'sede') return 'MORREU DE SEDE';
   if (causa === 'sono') return 'MORREU DE CANSAÇO';

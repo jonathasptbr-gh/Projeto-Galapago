@@ -16,12 +16,16 @@ import {
   type AcaoCorpo,
   type DefsNecessidades,
 } from './sim/necessidades';
+import { COMIDOS, decidirComer, ehToxico, fomeDaMordida, nomeDoItem } from './sim/comer';
 
 /**
  * SOBREVIVÊNCIA (E1 do esqueleto): a barra de vida e necessidades na tela, a
  * opção em ⚙, a morte e o recomeço. A regra é `sim/necessidades.ts`; aqui só
  * o desenho e a entrada. Desligada, nada aparece, nada cai e o lobo tem o
  * tamanho de sempre — o jogo é o de antes.
+ *
+ * E2: parada perto da comida ela come; na beira da água, bebe (`sim/comer`).
+ * O retorno é uma linha de texto curta na própria barra.
  */
 const DEFS = necessidadesJson as unknown as DefsNecessidades;
 const CHAVE_RELOGIO = 'galapago-relogio-teste';
@@ -38,7 +42,14 @@ export function criarSobrevivencia(opts: {
   sPorDia: number;
   /** A morte: guarda o que precisa antes do recomeço. */
   antesDoRecomeco: () => void;
+  /** E2: o comível mais perto ao alcance (e como comê-lo), ou `null`. */
+  procurarComida: (alcance: number, alto: number) => { especie: string; comer: () => void } | null;
+  /** E2: a criatura está na beira (ou dentro) de alguma água, até `raio` u. */
+  naBeira: (raio: number) => boolean;
+  /** E2: a opção desligou — o comido volta à planta. */
+  aoDesligar: () => void;
 }): Sobrevivencia {
+  const C = DEFS.comer;
   let ligada = sobrevivenciaLigada(lerPreferencia(CHAVE_SOBREVIVENCIA));
   const guardado = Number(lerPreferencia(CHAVE_RELOGIO));
   let relogio = DEFS.relogio_teste.includes(guardado) ? guardado : 1;
@@ -58,6 +69,14 @@ export function criarSobrevivencia(opts: {
     if (barra && valor) barras.set(nome, { barra, valor });
   }
   const morteEl = document.getElementById('morte');
+  const avisoEl = document.getElementById('avisoNec');
+  let avisoS = 0;
+  const avisar = (texto: string, s = 1.6): void => {
+    if (!avisoEl) return;
+    if (avisoEl.textContent !== texto) avisoEl.textContent = texto;
+    avisoEl.hidden = false;
+    avisoS = s;
+  };
   const botao = document.getElementById('sobrevivencia') as HTMLButtonElement | null;
   const relogioBtn = document.getElementById('relogioTeste') as HTMLButtonElement | null;
   const reporBtn = document.getElementById('reporNecessidades') as HTMLButtonElement | null;
@@ -95,6 +114,11 @@ export function criarSobrevivencia(opts: {
   botao?.addEventListener('click', () => {
     ligada = !ligada;
     gravarPreferencia(CHAVE_SOBREVIVENCIA, ligada ? '1' : '0');
+    if (!ligada && COMIDOS.tamanho > 0) {
+      COMIDOS.limpar();
+      opts.aoDesligar();
+    }
+    if (!ligada && avisoEl) avisoEl.hidden = true;
     desenharOpcoes();
     porte();
   });
@@ -110,7 +134,56 @@ export function criarSobrevivencia(opts: {
   desenharOpcoes();
   desenharBarras();
 
+  const morrer = (): void => {
+    mortoS = 0;
+    if (avisoEl) avisoEl.hidden = true;
+    if (morteEl) {
+      morteEl.textContent = `${fraseDaMorte(nec.causa)}\nrecomeça como bola de pelo`;
+      morteEl.hidden = false;
+    }
+  };
+
   let acumulado = 0;
+  let paradaS = 0;
+  let desdeMordida = 1e9;
+  let consultaS = 0;
+  let beira = false;
+  /** E2: parada perto, come ou bebe (tempo real, sem o relógio de teste). */
+  const comerEBeber = (dt: number, acao: AcaoCorpo): void => {
+    const parada = acao === 'parado';
+    paradaS = parada ? paradaS + dt : 0;
+    desdeMordida += dt;
+    if (avisoS > 0 && (avisoS -= dt) <= 0 && avisoEl) avisoEl.hidden = true;
+    if (!parada || paradaS < C.parado_para_agir) {
+      beira = false;
+      consultaS = 0;
+      return;
+    }
+    // A beira não precisa ser lida a cada quadro (17 pontos da grade de água).
+    if ((consultaS -= dt) <= 0) {
+      consultaS = 0.2;
+      beira = opts.naBeira(C.beira);
+    }
+    const base = { ligada, morta: nec.morta, parada, paradaS, desdeMordidaS: desdeMordida, fome: nec.fome, sede: nec.sede, naBeira: beira };
+    const faz = decidirComer({ ...base, temComida: true }, C);
+    if (faz === 'beber') {
+      nec.beber(dt, C.sede_por_segundo);
+      avisar(nec.sede >= 1 ? 'SEDE MATADA' : 'BEBENDO', 0.8);
+      return;
+    }
+    if (faz !== 'morder') return;
+    desdeMordida = 0;
+    const achado = opts.procurarComida(C.alcance, C.alcance_alto);
+    if (!achado) return;
+    achado.comer();
+    const toxico = ehToxico(achado.especie);
+    const nome = nomeDoItem(achado.especie);
+    const morreu = nec.comer(fomeDaMordida(C, achado.especie), toxico ? C.toxico_vida : 0);
+    avisar(toxico ? `${nome}: FEZ MAL` : `COMEU ${nome}`, toxico ? 2.4 : 1.6);
+    desenharBarras();
+    if (morreu) morrer();
+  };
+
   return {
     quadro(dt, acao) {
       if (!ligada) return;
@@ -124,13 +197,8 @@ export function criarSobrevivencia(opts: {
         }
         return;
       }
-      if (passoDaOpcao(ligada, nec, dt, relogio, acao)) {
-        mortoS = 0;
-        if (morteEl) {
-          morteEl.textContent = `${fraseDaMorte(nec.causa)}\nrecomeça como bola de pelo`;
-          morteEl.hidden = false;
-        }
-      }
+      if (passoDaOpcao(ligada, nec, dt, relogio, acao)) morrer();
+      else comerEBeber(dt, acao);
       // A barra não precisa de 60 quadros por segundo.
       acumulado += dt;
       if (acumulado >= 0.25 || nec.morta) {

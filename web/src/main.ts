@@ -14,7 +14,8 @@ import { estadoRecorte, ligarRecorteDeChunks } from './recorte_chunks';
 import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
-import { atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos } from './frutos_view';
+import { atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos, procurarComida, refazerFrutos } from './frutos_view';
+import { naBeira } from './sim/comer';
 import { estadoRecorteFlora, ligarRecorteFloraNaTela } from './recorte_flora';
 import { fracaoDoAno } from './sim/frutos';
 import { atualizarOclusao } from './oclusao_view';
@@ -243,6 +244,13 @@ const hud = new Hud({
 const sobrevivencia = criarSobrevivencia({
   sPorDia: calendarioJson.escala.segundos_reais_por_dia,
   antesDoRecomeco: () => salvarEdicoesRelevo(),
+  // E2: comer perto do lobo (cena) e beber na beira (mapa).
+  procurarComida: (alcance, alto) => {
+    const r = world?.wolf.root.position;
+    return r && tempo ? procurarComida(r.x, r.y + world!.wolf.foot, r.z, fracaoDoAno(tempo.estado()), alcance, alto) : null;
+  },
+  naBeira: (raio) => !!corpo && naBeira(profundidadeAguaEm, origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX, raio),
+  aoDesligar: () => refazerFrutos(),
 });
 
 /**
