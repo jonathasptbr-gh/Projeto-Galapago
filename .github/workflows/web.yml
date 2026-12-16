@@ -26,7 +26,9 @@ jobs:
     runs-on: ubuntu-24.04
     # 25: o gate + bench + 4 e2e (smoke e TESTE DE GPU de 3–5 min cada no
     # SwiftShader) já passavam de 14 min em 2026-12-15; 15 cortava o deploy.
-    timeout-minutes: 25
+    # 35 (2026-12-16): com o mapa de sombra do lote 12, o run 509 chegou a
+    # ~23 min com o smoke a 7 min; o teste por e2e agora vai até 10 min.
+    timeout-minutes: 35
     permissions:
       contents: read
       pages: read

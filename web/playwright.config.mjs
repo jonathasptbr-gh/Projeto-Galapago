@@ -26,8 +26,10 @@ export default defineConfig({
   // O CI renderiza por SOFTWARE (SwiftShader): um quadro pode levar ~3 s e cada
   // evento de entrada espera um quadro. O run 75 estourou 180 s por lentidão do
   // runner (o run 74, igual, levou 2,3 min). Margem para o runner lento, sem
-  // afrouxar nenhuma asserção; o job tem 15 min no total.
-  timeout: 420_000,
+  // afrouxar nenhuma asserção. 2026-12-16: o mapa de sombra do lote 12
+  // (4608×3904) levou o smoke de 3,4 para 4,5 min e, num runner lento (run
+  // 509), a 7 min; 420 s cortava. O job tem 35 min no total (web.yml).
+  timeout: 600_000,
   expect: { timeout: 45_000 },
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   use: {
