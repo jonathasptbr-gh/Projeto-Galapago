@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { LEITURA_PADRAO } from '../src/estilo_imagem';
 import { ESTILO2_INICIAL, fragmentoXbr, trocarUma } from '../src/estilo2';
 import { ESTILOS2, PINTURA_PADRAO, estilo2DaUrl, pinturaDaUrl } from '../src/sim/estilo2';
-import { LEITURA_XBR, LINHA_BRUMA, etapasPintura, fragmentoFinalPintura, fragmentoPintura } from '../src/estilo_pintura';
+import { LEITURA_XBR, LINHA_BRUMA, PALETA, etapasPintura, fragmentoFinalPintura, fragmentoPintura } from '../src/estilo_pintura';
 import type { Pipeline } from '../src/render';
 
 describe('estudo ESTILO2: parâmetro do endereço', () => {
@@ -67,6 +67,17 @@ describe('AC11a: pintura', () => {
     expect(f).toContain('float bruma = 0.0;');
   });
 
+  it('paleta própria: rampas do fundo ao claro, sem rosa nem magenta', () => {
+    for (const [nome, rampa] of Object.entries(PALETA)) {
+      const luma = rampa.map(([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b);
+      for (let i = 1; i < luma.length; i++) expect(luma[i], `${nome} ${i}`).toBeGreaterThan(luma[i - 1]);
+      for (const [r, g, b] of rampa) expect(r > g && b > g, `${nome} ${r},${g},${b}`).toBe(false);
+    }
+    // Copa e chão bem separados no meio da rampa (a massa da copa sai do campo).
+    const dif = PALETA.copa[2].map((x, i) => Math.abs(x - PALETA.chao[2][i]));
+    expect(Math.max(...dif)).toBeGreaterThan(0.15);
+  });
+
   it('passe da pintura: raio no programa, preso em 1–3', () => {
     expect(fragmentoPintura(2)).toContain('#define RAIO 2');
     expect(fragmentoPintura(9)).toContain('#define RAIO 3');
@@ -96,9 +107,10 @@ describe('AC11a: pintura', () => {
 
   it('&pinta=: padrão, ordem, faixas e valores inválidos', () => {
     expect(pinturaDaUrl('')).toEqual(PINTURA_PADRAO);
-    expect(pinturaDaUrl('?pinta=3,4,0.2,0.1,0.9,0.3')).toEqual({ raio: 3, tons: 4, frio: 0.2, quente: 0.1, longe: 0.9, borda: 0.3 });
-    expect(pinturaDaUrl('?pinta=9,1,-1,2,,x')).toEqual({ ...PINTURA_PADRAO, raio: 3, tons: 3, frio: 0, quente: 1 });
+    expect(pinturaDaUrl('?pinta=3,4,0.2,0.1,0.9,0.3,0.5')).toEqual({ raio: 3, tons: 4, frio: 0.2, quente: 0.1, longe: 0.9, borda: 0.3, paleta: 0.5 });
+    expect(pinturaDaUrl('?pinta=9,1,-1,2,,x,7')).toEqual({ ...PINTURA_PADRAO, raio: 3, tons: 3, frio: 0, quente: 1, paleta: 1 });
     expect(pinturaDaUrl('?pinta=1.6')).toEqual({ ...PINTURA_PADRAO, raio: 2 });
+    expect(pinturaDaUrl('?pinta=,,,,,,0')).toEqual({ ...PINTURA_PADRAO, paleta: 0 });
   });
 });
 

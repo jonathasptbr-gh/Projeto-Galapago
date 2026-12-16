@@ -28,7 +28,7 @@ export function estilo2DaUrl(busca: string): NomeEstilo2 | null {
 
 /**
  * Os números da pintura, para as rodadas de gosto do operador
- * (`&pinta=raio,tons,frio,quente,longe,borda`; vazio = o padrão).
+ * (`&pinta=raio,tons,frio,quente,longe,borda,paleta`; vazio = o padrão).
  */
 export interface ParamPintura {
   /** Raio do filtro de manchas (Kuwahara) em texels do alvo de 1/3: 1–3. */
@@ -41,17 +41,20 @@ export interface ParamPintura {
   quente: number;
   /** Força da perspectiva atmosférica (faixas do longe): 0–1. */
   longe: number;
-  /** Escurecido da borda de forma (na cor dela, nunca preto): 0–0,5. */
+  /** Força da linha do contorno (o tom mais fundo do material, nunca preto): 0–1. */
   borda: number;
+  /** Quanto a cor vem da paleta própria (1) ou da cor do jogo em degraus (0). */
+  paleta: number;
 }
 
 export const PINTURA_PADRAO: Readonly<ParamPintura> = {
   raio: 2,
   tons: 6,
-  frio: 0.45,
-  quente: 0.35,
+  frio: 0.2,
+  quente: 0.25,
   longe: 0.5,
-  borda: 0.18,
+  borda: 0.75,
+  paleta: 1,
 };
 
 const LIMITES: Record<keyof ParamPintura, [number, number, boolean]> = {
@@ -60,10 +63,11 @@ const LIMITES: Record<keyof ParamPintura, [number, number, boolean]> = {
   frio: [0, 1, false],
   quente: [0, 1, false],
   longe: [0, 1, false],
-  borda: [0, 0.5, false],
+  borda: [0, 1, false],
+  paleta: [0, 1, false],
 };
 
-const ORDEM: readonly (keyof ParamPintura)[] = ['raio', 'tons', 'frio', 'quente', 'longe', 'borda'];
+const ORDEM: readonly (keyof ParamPintura)[] = ['raio', 'tons', 'frio', 'quente', 'longe', 'borda', 'paleta'];
 
 /** `&pinta=` do endereço sobre o padrão; valor ausente ou inválido fica o padrão, fora da faixa é preso nela. */
 export function pinturaDaUrl(busca: string): ParamPintura {

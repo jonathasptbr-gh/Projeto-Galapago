@@ -235,14 +235,18 @@ xBR é a base do modo Artístico.
 
 **Pintura** (AC11a, [`estilo_pintura.ts`](../../web/src/estilo_pintura.ts);
 [estudo](../ESTUDO-ARTISTICO.md)): o xBR com um passe a mais no alvo de 1/3,
-entre a cena e a ampliação — Kuwahara de 4 quadrantes só com texels da mesma
-superfície (manchas chapadas), o longe em 3 faixas para a cor da bruma um pouco
-mais fria (a bruma lisa do passe final sai), o valor em degraus, sombra
-azul-esverdeada e luz dourada (nunca rosa: o vermelho não sobe na sombra),
-escurecido na borda de forma onde há salto de profundidade e o texel de matiz
-bem diferente da mancha (fruto, flor, criatura) guardado. Os números vêm de
-`&pinta=raio,tons,frio,quente,longe,borda` (padrão `2,6,0.45,0.35,0.5,0.18`;
-vazio = padrão) e trocam na hora por
+entre a cena e a ampliação. Contorno primeiro: no salto de profundidade (lado
+da frente) e de valor (fora da grama baixa) o texel fica o original e ganha
+uma linha no tom mais fundo do material; dentro, Kuwahara de 4 quadrantes só
+com texels da mesma superfície; a criatura (perto do foco, cor pouco
+saturada) fica sem mancha nem paleta, com silhueta. Cada texel cai num
+material (chão, copa pela altura sobre o foco, tronco, água, cinza, destaque
+para fruto, flor e fogo) e o valor em degraus escolhe o tom da rampa própria
+dele (`PALETA`; sem rosa: o teste confere); o longe vai em 3 faixas
+verde-azuladas com o brilho da bruma do jogo (a bruma lisa do passe final
+sai). Os números vêm de
+`&pinta=raio,tons,frio,quente,longe,borda,paleta` (padrão
+`2,6,0.2,0.25,0.5,0.75,1`; vazio = padrão) e trocam na hora por
 `__GALAPAGO__.estilo2.pintura.ajustar({...})` (o raio só ao recarregar). Um
 desenho a mais, 2 triângulos.
 

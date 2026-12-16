@@ -2,28 +2,31 @@
  * AC11a — o estilo de pintura do modo Artístico (`?estilo2=pintura`;
  * `docs/ESTUDO-ARTISTICO.md`). Parte do xBR (`estilo2.ts`): a mesma câmera
  * em degraus do Pixel 1/3, o mesmo alvo de 1/3 e a mesma ampliação xBR-lv2.
- * Entre os dois entra um passe **no alvo pequeno** (1/9 dos pixels da tela)
- * que pinta a cena:
+ * Entre os dois entra um passe **no alvo pequeno** (1/9 dos pixels da tela).
  *
- * 1. **manchas chapadas** — Kuwahara de 4 quadrantes (a média do quadrante de
- *    menor variância): a grama e a folhagem viram manchas arredondadas e a
- *    borda entre massas fica onde estava;
- * 2. **perspectiva atmosférica em faixas** — pela profundidade, o longe vai
- *    em 3 faixas para a cor da bruma (a do jogo, que segue o dia e a noite),
- *    um pouco mais fria, mais clara e menos saturada; a bruma lisa do passe
- *    final sai (ela é esta);
- * 3. **poucos tons** — o valor (claro-escuro) em degraus: cada forma fica com
- *    2–4 tons;
- * 4. **sombra colorida** — os degraus escuros puxam para azul-esverdeado frio
- *    e os claros para dourado, sem rosa nem magenta (o vermelho nunca sobe na
- *    sombra); a cor de base continua a da estação;
- * 5. **contorno de forma** — onde a forma está na frente de outra (salto de
- *    profundidade), um escurecido na cor dela, sem linha preta.
+ * Rodada 1 do operador (2026-12-16): **contorno acima de tudo**, menos
+ * detalhe perdido e **paleta própria**. A ordem do passe:
  *
- * O xBR amplia o resultado: os degraus de cor viram contornos lisos, como
- * recorte de guache. Névoa baixa, feixes e o acerto de cor do passe final
- * continuam os de sempre. Custa um desenho a mais (2 triângulos) no alvo
- * pequeno, com 4·(raio+1)² + 5 leituras por texel.
+ * 1. **borda** — salto de profundidade (do lado da forma da frente) e salto
+ *    de valor; na borda o texel fica o original (sem mancha) e ganha uma
+ *    linha no tom mais fundo da paleta da forma (nunca preto);
+ * 2. **dentro, simples** — Kuwahara (raio 2) só com texels da mesma
+ *    superfície, e só longe da borda; a criatura (perto do foco, cor pouco
+ *    saturada) fica sem mancha e sem paleta, com silhueta;
+ * 3. **material** — pelo matiz e pela altura sobre o foco: chão, copa (o
+ *    verde alto), tronco, água, cinza (rocha, lobo) e destaque (fruto, flor,
+ *    fogo: o matiz forte que não é verde nem água);
+ * 4. **paleta** — cada material tem uma rampa própria de 5 tons, bem
+ *    separadas entre si (chão quente e amarelado, copa fria e esmeralda,
+ *    água turquesa, tronco castanho, cinza azulado); o valor da cena, em
+ *    degraus, escolhe o tom; o destaque guarda o matiz dele, mais saturado;
+ * 5. **longe em faixas** — 3 faixas para a cor da bruma do jogo (que segue o
+ *    dia e a noite) puxada para o verde-azulado; a bruma lisa do passe final
+ *    sai.
+ *
+ * Nenhuma rampa tem vermelho e azul acima do verde (sem rosa nem magenta; o
+ * teste confere). O xBR amplia o resultado. Custa um desenho a mais (2
+ * triângulos) no alvo pequeno.
  */
 import * as THREE from 'three';
 import type { GanchoEstiloImagem, Pipeline } from './render';
@@ -39,6 +42,34 @@ export const LEITURA_XBR = 'return texture2D(tScene, (e + vec2(dx, dy) + 0.5) / 
 
 /** A bruma do jogo de dia (`dados/estilo.json`, `pos.bruma_forca`): a força do longe cresce e cai com ela. */
 const BRUMA_REFERENCIA = 0.08;
+
+type Cor = readonly [number, number, number];
+type Rampa = readonly [Cor, Cor, Cor, Cor, Cor];
+
+/**
+ * As rampas da paleta, do tom mais fundo ao mais claro, em cor de tela (sRGB
+ * aproximado). O tom mais fundo de cada uma é o da linha do contorno.
+ */
+export const PALETA: Readonly<Record<'chao' | 'copa' | 'tronco' | 'agua' | 'cinza', Rampa>> = {
+  // Primeiro plano quente: sombra verde-azulada funda até o dourado.
+  chao: [[0.05, 0.17, 0.19], [0.16, 0.36, 0.2], [0.42, 0.58, 0.18], [0.64, 0.72, 0.26], [0.9, 0.84, 0.46]],
+  // Copa fria e esmeralda, mais funda que o chão: a massa separa do campo.
+  copa: [[0.02, 0.11, 0.12], [0.05, 0.27, 0.2], [0.14, 0.46, 0.24], [0.42, 0.68, 0.28], [0.74, 0.86, 0.44]],
+  tronco: [[0.08, 0.07, 0.06], [0.22, 0.15, 0.09], [0.4, 0.27, 0.14], [0.6, 0.44, 0.24], [0.8, 0.66, 0.42]],
+  agua: [[0.03, 0.16, 0.24], [0.07, 0.34, 0.42], [0.2, 0.56, 0.6], [0.48, 0.78, 0.76], [0.8, 0.94, 0.88]],
+  cinza: [[0.07, 0.08, 0.12], [0.21, 0.23, 0.29], [0.42, 0.44, 0.48], [0.64, 0.64, 0.62], [0.86, 0.84, 0.78]],
+};
+
+function glslRampa(nome: string, r: Rampa): string {
+  const v = (c: Cor) => `vec3(${c.map((x) => x.toFixed(3)).join(', ')})`;
+  return `vec3 ${nome}(int k) {
+    if (k <= 0) return ${v(r[0])};
+    if (k == 1) return ${v(r[1])};
+    if (k == 2) return ${v(r[2])};
+    if (k == 3) return ${v(r[3])};
+    return ${v(r[4])};
+  }`;
+}
 
 const VERT = `
   varying vec2 vUv;
@@ -63,11 +94,18 @@ export function fragmentoPintura(raio: number): string {
   uniform float uBrumaForca;
   uniform float uBrumaIni;
   uniform float uBrumaFim;
+  uniform vec3 uCamPos;
+  uniform vec3 uCamDir;
+  uniform vec3 uCamDireita;
+  uniform vec3 uCamCima;
+  uniform vec2 uMeiaTela;
+  uniform float uFoco;
   uniform float uPinTons;
   uniform float uPinFrio;
   uniform float uPinQuente;
   uniform float uPinLonge;
   uniform float uPinBorda;
+  uniform float uPinPaleta;
   varying vec2 vUv;
 
   const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -77,18 +115,30 @@ export function fragmentoPintura(raio: number): string {
   const vec3 QUENTE = vec3(1.22, 1.04, 0.62) / 1.0479;
   const vec3 LONGE = vec3(0.80, 1.0, 1.32) / 0.9806;
 
+  ${glslRampa('rChao', PALETA.chao)}
+  ${glslRampa('rCopa', PALETA.copa)}
+  ${glslRampa('rTronco', PALETA.tronco)}
+  ${glslRampa('rAgua', PALETA.agua)}
+  ${glslRampa('rCinza', PALETA.cinza)}
+
   vec3 cena(vec2 t) {
     return texture2D(tScene, (t + 0.5) / uResolution).rgb;
   }
   float prof(vec2 t) {
     return uNear + texture2D(tDepth, (t + 0.5) / uResolution).x * (uFar - uNear);
   }
+  // Cor de tela aproximada (raiz da linear com a exposição) e de volta.
+  vec3 tela(vec3 c) {
+    return sqrt(max(c * uExposicao, 0.0));
+  }
+  vec3 linear(vec3 p) {
+    return p * p / max(uExposicao, 1e-3);
+  }
   float valor(vec3 c) {
     return sqrt(max(dot(c, LUMA) * uExposicao, 0.0));
   }
-  // Um quadrante do Kuwahara: média (rgb) e variância da cor perceptual (a).
-  // Só entram texels da mesma superfície (profundidade perto da do centro):
-  // a criatura, um fruto ou um bicho em cima da grama não se misturam com ela.
+  // Um quadrante do Kuwahara: média (rgb) e variância da cor de tela (a).
+  // Só entram texels da mesma superfície (profundidade perto da do centro).
   vec4 quadrante(vec2 t, vec2 s, float p0) {
     vec3 soma = vec3(0.0);
     vec3 sp = vec3(0.0);
@@ -99,7 +149,7 @@ export function fragmentoPintura(raio: number): string {
         vec2 o = t + s * vec2(float(i), float(j));
         float w = step(abs(prof(o) - p0), 0.35);
         vec3 c = cena(o);
-        vec3 cp = sqrt(max(c * uExposicao, 0.0));
+        vec3 cp = tela(c);
         soma += c * w;
         sp += cp * w;
         sp2 += cp * cp * w;
@@ -109,8 +159,21 @@ export function fragmentoPintura(raio: number): string {
     // O centro sempre entra (i = j = 0): n >= 1.
     vec3 m = sp / n;
     vec3 var = sp2 / n - m * m;
-    // Poucos texels da superfície = média pouco confiável: pesa como variância.
     return vec4(soma / n, var.r + var.g + var.b + 0.02 / n);
+  }
+
+  vec3 mundo(vec2 t, float pp) {
+    vec2 ndc = (t + 0.5) / uResolution * 2.0 - 1.0;
+    return uCamPos + uCamDireita * (ndc.x * uMeiaTela.x) + uCamCima * (ndc.y * uMeiaTela.y) + uCamDir * pp;
+  }
+  // A criatura: a câmera a segue (o foco está no corpo). Perto do foco no
+  // plano e de cor pouco saturada (o pelo cinza-castanho; a grama em volta
+  // tem o corpo na mesma altura, mas é verde cheio).
+  float criaturaEm(vec3 pm, vec3 foco, vec3 c) {
+    vec3 dd = pm - foco;
+    vec3 cp = tela(c);
+    float verde = cp.g - max(cp.r, cp.b);
+    return (length(dd.xz) < 1.0 && abs(dd.y) < 1.2 && verde < 0.06) ? 1.0 : 0.0;
   }
 
   void main() {
@@ -118,7 +181,40 @@ export function fragmentoPintura(raio: number): string {
     float d = texture2D(tDepth, (t + 0.5) / uResolution).x;
     bool chao = d < 0.9999;
     float p = uNear + d * (uFar - uNear);
-    // 1. Manchas chapadas.
+    vec3 c0 = cena(t);
+    float v0 = valor(c0);
+
+    // 1. Borda: a forma da frente (os vizinhos mais longe na média: o chão
+    // inclinado tem laplaciano ~0) e o salto de valor (do lado escuro).
+    float pE = prof(t + vec2(1.0, 0.0));
+    float pW = prof(t - vec2(1.0, 0.0));
+    float pN = prof(t + vec2(0.0, 1.0));
+    float pS = prof(t - vec2(0.0, 1.0));
+    float lap = 0.25 * (pE + pW + pN + pS) - p;
+    float bordaProf = chao ? smoothstep(0.2, 0.55, lap) : 0.0;
+    vec3 cE = cena(t + vec2(1.0, 0.0));
+    vec3 cW = cena(t - vec2(1.0, 0.0));
+    vec3 cN = cena(t + vec2(0.0, 1.0));
+    vec3 cS = cena(t - vec2(0.0, 1.0));
+    float vMax = max(max(valor(cE), valor(cW)), max(valor(cN), valor(cS)));
+    // Altura sobre o foco (a criatura): o verde alto é copa; no chão baixo
+    // (grama) o salto de valor de cada lâmina não vira borda.
+    vec3 focoMundo = uCamPos + uCamDir * uFoco;
+    vec3 pm = mundo(t, p);
+    // A criatura fica sem mancha nem paleta e ganha contorno na silhueta.
+    float criatura = chao ? criaturaEm(pm, focoMundo, c0) : 0.0;
+    float vizCriatura = min(min(criaturaEm(mundo(t + vec2(1.0, 0.0), pE), focoMundo, cE), criaturaEm(mundo(t - vec2(1.0, 0.0), pW), focoMundo, cW)),
+                            min(criaturaEm(mundo(t + vec2(0.0, 1.0), pN), focoMundo, cN), criaturaEm(mundo(t - vec2(0.0, 1.0), pS), focoMundo, cS)));
+    float silhueta = criatura * (1.0 - vizCriatura);
+    float alto = smoothstep(1.3, 2.6, pm.y - focoMundo.y);
+    vec3 cp0g = tela(c0);
+    float grama = (cp0g.g > max(cp0g.r, cp0g.b) ? 1.0 : 0.0) * (1.0 - alto);
+    float bordaValor = smoothstep(0.16, 0.3, vMax - v0) * (1.0 - grama);
+    float borda = max(max(bordaProf, 0.6 * bordaValor), silhueta);
+    // Perto de um salto de profundidade (dos dois lados) não há mancha.
+    float nitido = max(smoothstep(0.25, 0.6, abs(lap)), bordaValor);
+
+    // 2. Dentro, simples.
     vec4 q0 = quadrante(t, vec2(-1.0, -1.0), p);
     vec4 q1 = quadrante(t, vec2(1.0, -1.0), p);
     vec4 q2 = quadrante(t, vec2(-1.0, 1.0), p);
@@ -127,63 +223,102 @@ export function fragmentoPintura(raio: number): string {
     if (q1.a < m.a) m = q1;
     if (q2.a < m.a) m = q2;
     if (q3.a < m.a) m = q3;
-    vec3 col = m.rgb;
-    // O degrau se decide pelo valor da vizinhança (média dos 4 quadrantes),
-    // não do texel: a grama não pisca entre dois degraus.
     float vViz = 0.25 * (valor(q0.rgb) + valor(q1.rgb) + valor(q2.rgb) + valor(q3.rgb));
-    // Destaque: o texel de matiz bem diferente da mancha (fruto, flor, olho,
-    // a criatura cinza na grama verde) fica com a cor dele. Verde sobre verde
-    // continua chapado.
-    vec3 c0 = cena(t);
-    vec3 cp0 = sqrt(max(c0 * uExposicao, 0.0));
-    vec3 cpm = sqrt(max(col * uExposicao, 0.0));
+    vec3 cp0 = tela(c0);
+    vec3 cpm = tela(m.rgb);
+    // O texel de matiz bem diferente da mancha (fruto, flor, olho) fica.
     float guarda = smoothstep(0.07, 0.13, length((cp0 - dot(cp0, LUMA)) - (cpm - dot(cpm, LUMA))));
-    col = mix(col, c0, guarda);
+    guarda = max(guarda, criatura);
+    float fica = max(nitido, guarda);
+    vec3 col = mix(m.rgb, c0, fica);
 
-    // 5. Contorno: esta forma está na frente da vizinha.
-    float borda = 0.0;
+    // Perspectiva atmosférica: a faixa do longe (0, 1/3, 2/3, 1).
+    float faixa = 0.0;
     if (chao) {
-      float salto = max(max(prof(t + vec2(1.0, 0.0)), prof(t - vec2(1.0, 0.0))),
-                        max(prof(t + vec2(0.0, 1.0)), prof(t - vec2(0.0, 1.0)))) - p;
-      borda = smoothstep(0.3, 0.8, salto);
-    }
-
-    // 2. Perspectiva atmosférica em 3 faixas (a bruma do jogo, mais fria).
-    if (chao) {
-      // A tela vertical alcança só o começo da bruma: as faixas ocupam a
-      // primeira metade dela (do foco até o topo da tela, na partida).
       float a = smoothstep(uBrumaIni, mix(uBrumaIni, uBrumaFim, 0.45), p);
-      float faixa = min(floor(a * 3.0 + 0.35), 3.0) / 3.0;
-      float k = faixa * uPinLonge * clamp(uBrumaForca / ${BRUMA_REFERENCIA.toFixed(2)}, 0.0, 1.5);
-      float l = dot(col, LUMA);
-      col = mix(col, vec3(l), 0.5 * k);
-      col = mix(col, uBrumaCor * LONGE, 0.65 * k);
+      faixa = min(floor(a * 3.0 + 0.35), 3.0) / 3.0;
     }
 
-    // 3. Poucos tons: o valor em degraus, o matiz fica.
+    // 3. Poucos tons: o valor em degraus (da vizinhança, longe da borda).
     float v = valor(col);
-    float vd = mix(v, vViz, 0.65 * (1.0 - guarda));
+    float vd = mix(v, vViz, 0.5 * (1.0 - fica));
     float vq = (floor(vd * uPinTons) + 0.5) / uPinTons;
-    // O primeiro degrau não levanta o quase-preto (noite): ali o valor fica.
     vq = vd < 0.5 / uPinTons ? vd : vq;
-    col *= (vq * vq) / max(v * v, 1e-5);
-    // Frio e saturação crescem com o valor: o escuro da noite não vira azul puro.
-    float vivo = smoothstep(0.04, 0.22, vq);
+    vec3 quant = col * (vq * vq) / max(v * v, 1e-5);
 
-    // 4. Sombra fria e saturada, luz dourada.
-    float ws = (1.0 - smoothstep(0.2, 0.5, vq)) * vivo * (1.0 - 0.6 * guarda);
+    // 4. Material e paleta.
+    vec3 cp = tela(col);
+    float lp = dot(cp, LUMA);
+    float croma = length(cp - lp);
+    float verde = cp.g - max(cp.r, cp.b);
+    float azul = cp.b - cp.r;
+    // Água: azul de fato (a grama na sombra fria também puxa para o azul, mas fica abaixo do verde).
+    bool agua = cp.b > 0.6 * cp.g && azul > 0.05 && lp > 0.1;
+    // O degrau do tom: 5 na escala de valor que a cena usa.
+    int k = int(clamp(floor(vd / 0.95 * 5.0), 0.0, 4.0));
+    vec3 pal;
+    int kFundo = 0;
+    bool destaque = false;
+    if (!chao) {
+      pal = rAgua(k);
+    } else if (croma < 0.045) {
+      pal = rCinza(k);
+    } else if (agua) {
+      pal = rAgua(k);
+    } else if (verde > 0.0) {
+      pal = alto > 0.5 ? rCopa(k) : rChao(k);
+    } else if (croma > 0.2 && verde < -0.04) {
+      destaque = true;
+      pal = cp;
+    } else if (cp.r > cp.g && cp.g >= cp.b) {
+      pal = rTronco(k);
+    } else {
+      pal = rChao(k);
+    }
+    vec3 colPal;
+    if (destaque) {
+      // Fruto, flor, fogo: o matiz dele, mais cheio, no valor do degrau.
+      vec3 sat = max(mix(vec3(lp), cp, 1.35), 0.0);
+      colPal = linear(sat) * (vq * vq) / max(dot(linear(sat), LUMA) * uExposicao, 1e-5);
+    } else {
+      // O brilho fica entre o do tom e o do degrau da cena (a noite continua escura).
+      float vPal = sqrt(max(dot(pal * pal, LUMA), 0.0));
+      // No quase-preto (noite) o brilho é o da cena: a paleta só dá o matiz.
+      float vAlvo = mix(vq, vPal, 0.5 * smoothstep(0.04, 0.22, vq));
+      colPal = linear(pal * vAlvo / max(vPal, 1e-3));
+    }
+    // O texel guardado (criatura, fruto, flor) não vai para a paleta do
+    // material em volta: fica com a cor dele em degraus.
+    col = mix(quant, colPal, uPinPaleta * (1.0 - 0.85 * guarda));
+
+    // Sombra fria e luz dourada (por cima da paleta, mais leve).
+    float vivo = smoothstep(0.04, 0.22, vq);
+    float ws = (1.0 - smoothstep(0.2, 0.5, vq)) * vivo * (destaque ? 0.3 : 1.0);
     float wl = smoothstep(0.45, 0.85, vq);
     col = mix(col, col * FRIO, ws * uPinFrio);
-    float ls = dot(col, LUMA);
-    // A sombra troca parte do matiz pelo frio (multiplicar só deixa o verde mais escuro).
-    col = mix(col, ls * FRIO, 0.2 * ws * uPinFrio);
-    col = max(mix(vec3(ls), col, 1.0 + 0.35 * ws * uPinFrio), 0.0);
     col = mix(col, col * QUENTE, wl * uPinQuente);
 
-    col *= 1.0 - borda * uPinBorda;
-    // Na borda a cor fica mais cheia (guache), não mais cinza.
-    float lb = dot(col, LUMA);
-    col = max(mix(vec3(lb), col, 1.0 + 0.4 * borda * uPinBorda), 0.0);
+    // 5. Longe em faixas (a bruma do jogo, mais fria).
+    if (chao) {
+      float kL = faixa * uPinLonge * clamp(uBrumaForca / ${BRUMA_REFERENCIA.toFixed(2)}, 0.0, 1.5);
+      float l = dot(col, LUMA);
+      col = mix(col, vec3(l), 0.4 * kL);
+      // O longe vai para camadas verde-azuladas (o brilho é o da bruma do
+      // jogo, que segue o dia e a noite).
+      vec3 brumaFria = uBrumaCor * LONGE;
+      vec3 tealLin = linear(vec3(0.5, 0.72, 0.72));
+      vec3 teal = tealLin * dot(brumaFria, LUMA) / dot(tealLin, LUMA);
+      col = mix(col, mix(brumaFria, teal, 0.7 * uPinPaleta), 0.6 * kL);
+    }
+
+    // 1b. A linha do contorno: o tom mais fundo do material (a cor dela, nunca preto).
+    vec3 fundo = destaque ? linear(cp * 0.35) : linear(mix(cp * 0.3, rCopa(0) * 0.8 + rChao(0) * 0.2, 0.6));
+    if (!destaque) {
+      if (agua) fundo = linear(rAgua(0));
+      else if (croma < 0.045) fundo = linear(rCinza(0));
+      else if (verde <= 0.0 && cp.r > cp.g) fundo = linear(rTronco(0));
+    }
+    col = mix(col, fundo, borda * uPinBorda);
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -221,6 +356,7 @@ export class GanchoPintura implements GanchoEstiloImagem {
     u.uPinQuente = { value: param.quente };
     u.uPinLonge = { value: param.longe };
     u.uPinBorda = { value: param.borda };
+    u.uPinPaleta = { value: param.paleta };
     const mat = new THREE.ShaderMaterial({
       uniforms: u,
       depthTest: false,
@@ -241,6 +377,7 @@ export class GanchoPintura implements GanchoEstiloImagem {
     if (param.quente !== undefined) u.uPinQuente.value = param.quente;
     if (param.longe !== undefined) u.uPinLonge.value = param.longe;
     if (param.borda !== undefined) u.uPinBorda.value = param.borda;
+    if (param.paleta !== undefined) u.uPinPaleta.value = param.paleta;
   }
 
   reiniciar(): void {

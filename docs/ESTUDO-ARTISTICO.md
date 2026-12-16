@@ -16,7 +16,7 @@ Para abrir no celular (semente 42):
 | [`?estilo2=pintura`](https://jonathasptbr-gh.github.io/Projeto-Galapago/?semente=42&estilo2=pintura) | a pintura |
 | [`?estilo2=xbr`](https://jonathasptbr-gh.github.io/Projeto-Galapago/?semente=42&estilo2=xbr) | a base (Pixel 1/3 + xBR) |
 | [`?estilo2=normal`](https://jonathasptbr-gh.github.io/Projeto-Galapago/?semente=42&estilo2=normal) | o quadro de sempre |
-| `&pinta=2,6,0.45,0.35,0.5,0.18` | os números da pintura: raio das manchas (1–3), degraus de valor (3–10), frio da sombra, dourado da luz, força do longe, escurecido da borda (vazio = padrão) |
+| `&pinta=2,6,0.2,0.25,0.5,0.75,1` | os números da pintura: raio das manchas (1–3), degraus de valor (3–10), frio da sombra, dourado da luz, força do longe, força da linha do contorno (0–1), paleta própria (1) ou cor do jogo em degraus (0); vazio = padrão, ex.: `&pinta=,,,,,1` só muda o contorno |
 
 Código: [`estilo_pintura.ts`](../web/src/estilo_pintura.ts) (o passe e o
 gancho), [`sim/estilo2.ts`](../web/src/sim/estilo2.ts) (o parâmetro, puro),
@@ -26,59 +26,76 @@ TESTE DE GPU, uma linha (a etapa `pintura`).
 Parte do xBR inteiro (a câmera em degraus do Pixel 1/3, o alvo de 1/3 e a
 ampliação xBR-lv2). Entre a cena e a ampliação entra **um passe no alvo
 pequeno** (1/9 dos pixels da tela), na cor linear, antes do acerto de cor de
-sempre:
+sempre. Desde a **rodada 1** do operador (0.1.61 no aparelho: "tudo virou um
+verde só, a mata virou massas sem contorno, o tronco e o lago perderam a
+forma"), a ordem é **contorno primeiro, dentro simples, paleta própria**:
 
-1. **Manchas chapadas:** Kuwahara de 4 quadrantes (raio 2 = 3×3 texels por
-   quadrante, ~6 px da tela): fica a média do quadrante de menor variância
-   da cor. Só entram texels **da mesma superfície** (profundidade a menos de
-   0,35 u da do centro), para a criatura e os bichos não se misturarem com a
-   grama embaixo.
-2. **Perspectiva atmosférica em 3 faixas:** pela profundidade, o longe vai
-   para a cor da bruma do jogo (que segue o dia e a noite) puxada para o
-   frio, mais clara e menos saturada. As faixas ocupam do foco até o topo da
-   tela na partida. A bruma lisa do passe final sai (é esta).
-3. **Poucos tons:** o valor (claro-escuro) em 6 degraus na escala toda; cada
-   forma fica com 2–4. O degrau se decide pela vizinhança, e não pelo texel,
-   para a grama não piscar entre dois degraus; o primeiro degrau não levanta
-   o quase-preto (a noite continua escura).
-4. **Sombra colorida:** os degraus escuros puxam para azul-esverdeado frio e
-   mais saturado; os claros, para dourado. O vermelho nunca sobe na sombra e
-   o azul nunca sobe na luz, então nada vai para o rosa ou o magenta (o teste
-   confere os vetores). A cor de base continua a da estação.
-5. **Contorno de forma:** onde a forma está na frente da vizinha (salto de
-   profundidade de 0,3–0,8 u), um escurecido de 18 % na cor dela, mais
-   saturado. Sem linha preta.
-6. **Destaque:** o texel cujo matiz difere muito da mancha em volta (fruto,
-   flor, olho, a criatura cinza na grama verde) fica com a cor dele e com o
-   próprio valor, e quase não esfria. Verde sobre verde continua chapado.
+1. **Borda:** o salto de profundidade do lado da forma da frente (laplaciano
+   da profundidade > 0,2–0,55 u: o chão inclinado dá ~0) e o salto de valor
+   do lado escuro (fora da grama baixa, para cada lâmina não virar borda).
+   Na borda e perto de qualquer salto o texel fica o original (sem mancha) e
+   ganha uma **linha no tom mais fundo da paleta do material** (copa: verde
+   fundo; água: azul fundo; tronco: castanho fundo; nunca preto), com força
+   `borda` (padrão 0,75).
+2. **Dentro, simples:** Kuwahara de 4 quadrantes (raio 2 = 3×3 texels por
+   quadrante, ~6 px da tela), só com texels da mesma superfície
+   (profundidade a menos de 0,35 u), e só longe da borda. O texel de matiz
+   bem diferente da mancha (fruto, flor, olho) fica com a cor dele.
+3. **A criatura:** a câmera a segue; os texels a menos de 1 u do foco no
+   plano e de cor pouco saturada (o pelo; a grama em volta tem o corpo na
+   mesma altura, mas é verde cheio) ficam sem mancha e sem paleta, e a
+   silhueta ganha contorno.
+4. **Material e paleta própria:** pelo matiz e pela altura sobre o foco, cada
+   texel cai num material, e cada material tem uma rampa fixa de 5 tons
+   (`PALETA` em `estilo_pintura.ts`): **chão** quente (sombra verde-azulada
+   funda → verde-amarelado → dourado), **copa** (o verde a mais de ~2 u de
+   altura) fria e esmeralda, mais funda que o chão, **tronco** castanho,
+   **água** turquesa, **cinza** azulado (rocha) e **destaque** (o matiz forte
+   que não é verde nem água: fruto, flor, fogo), que guarda o matiz dele, mais
+   cheio. O valor da cena, em 6 degraus, escolhe o tom; o brilho fica entre o
+   do tom e o da cena, e no quase-preto é o da cena (a noite continua
+   escura). `paleta` = 0 volta à cor do jogo em degraus.
+5. **Sombra e luz:** por cima da paleta, um pouco de frio azul-esverdeado na
+   sombra e de dourado na luz (`frio`, `quente`).
+6. **Longe em 3 faixas:** pela profundidade, o longe vai para camadas
+   verde-azuladas com o brilho da bruma do jogo (que segue o dia e a noite).
+   A bruma lisa do passe final sai.
 
-O xBR amplia o resultado: os degraus viram contornos lisos, como recorte de
-guache. Névoa baixa, feixes e o acerto de cor do passe final continuam.
+Nenhuma rampa tem vermelho e azul acima do verde, então nada vai para o rosa
+ou o magenta (o teste confere a paleta e os vetores de frio, quente e
+longe). O xBR amplia o resultado. Névoa baixa, feixes e o acerto de cor do
+passe final continuam.
 
-### Como ficou
+### Como ficou (rodada 1)
 
 [Comparativo](estudos/artistico/comparativo.jpg): NORMAL × XBR × PINTURA no
 campo (onde o lobo nasce), na mata (`--lobo 131,190`), no rio
 (`--lobo 141,203`), na noite (o campo às 23 h do dia 10) e na chuva (o campo
-com chuva forçada). SwiftShader, 390×844 CSS, ALTA.
+com chuva forçada). [Contorno ampliado](estudos/artistico/contorno.jpg): a
+árvore do campo, a criatura na grama e a beira do rio. SwiftShader, 390×844
+CSS, ALTA. Referências do operador em
+[`estudos/artistico/referencia/`](estudos/artistico/referencia/).
 
-- **Bom:** grama e copas viram massas de 2–4 tons, com borda nítida; a
-  sombra das copas vira uma mancha fria inteira; o longe clareia em faixas;
-  a noite fica como no Normal (escura, fria); a água continua lisa e clara.
-- **A melhorar (rodadas de gosto):** (1) a criatura fica legível pela forma
-  e pela cor, mas com **menos contraste** que no Normal (o valor dela cai no
-  mesmo degrau da grama em volta); (2) os frutos e flores laranja ficam como
-  pontos pequenos (já eram pequenos no xBR); (3) a **chuva some**: o
-  Kuwahara apaga os riscos finos, sobra só o escurecido do tempo; (4) na
-  mata a meia-sombra vira uma massa verde-escura grande.
+- **Mudou:** a copa tem contorno fundo e se separa do campo (esmeralda contra
+  verde-amarelado); o tronco e o galho caído ficam legíveis; a água é
+  turquesa, com a forma da beira; o longe vira camadas verde-azuladas claras;
+  a criatura aparece escura, com silhueta; a noite continua escura (luar
+  azul).
+- **Ainda fraco:** (1) a grama do campo é um mosaico de dois verdes; (2) as
+  flores laranja do rio ficam castanho-avermelhadas e pequenas; (3) a
+  **chuva some** (o Kuwahara apaga os riscos); (4) a margem rasa do rio sai
+  em verde-amarelado; (5) a proteção da criatura vale só para ela (o foco da
+  câmera): predador e presa do E4 contam só com o destaque de matiz e o
+  contorno de profundidade.
 
 ### Custo
 
-Um desenho a mais por quadro (2 triângulos), no alvo pequeno, com
-4·(raio+1)² + 6 leituras por texel (42 com raio 2): ~4,7 leituras por pixel
-da tela, contra as 21 da xBR. **Tempo no aparelho: não medido.** A etapa
-`pintura` do TESTE DE GPU (só aparece com `?estilo2=pintura`) tira o passe e
-dá o custo dele. O tempo do passe soma no trecho `cena` do `?perf=1`.
+Um desenho a mais por quadro (2 triângulos), no alvo pequeno, com ~82
+leituras por texel (raio 2: cor e profundidade de 36 amostras do Kuwahara,
+mais os 4 vizinhos): ~9 leituras por pixel da tela, contra as 21 da xBR.
+**Tempo no aparelho: não medido.** A etapa `pintura` do TESTE DE GPU (só
+aparece com `?estilo2=pintura`) tira o passe e dá o custo dele. O tempo do
+passe soma no trecho `cena` do `?perf=1`.
 
 ## O que um quadro pintado não mostra
 
