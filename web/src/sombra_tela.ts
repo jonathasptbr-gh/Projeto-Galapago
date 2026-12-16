@@ -639,6 +639,13 @@ const COR_DO_ALVO = [0x8ce0];
  * Só age com uma luz direcional com sombra (o sol/lua do jogo); outro caso
  * passa direto.
  */
+/**
+ * Cria (no formato do passe: D16 + cor R8) e limpa o mapa do `mapSize` atual
+ * do sol, sem desenhar a cena. Só com a sombra ligada (`ligarSombraSoDaTela`);
+ * devolve se há mapa (com `sombraD16` desligada o three faz o dele no passe).
+ */
+export let alocarMapaDaSombra: (sol: THREE.DirectionalLight) => boolean = () => false;
+
 export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: OpcoesSombraTela = {}): void {
   const mapa = renderer.shadowMap;
   const original = mapa.render.bind(mapa);
@@ -1358,6 +1365,20 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     alvo.depthTexture = prof;
     sombra.map = alvo;
     sombra.camera.updateProjectionMatrix();
+  };
+
+  // B (2026-12-16): o mapa da outra faixa de zoom nasce e é tocado no boot,
+  // atrás da tela de carregamento (`caixa_sombra` o guarda na troca): limpar
+  // faz o driver alocar agora, não na primeira pinça.
+  alocarMapaDaSombra = (sol: THREE.DirectionalLight): boolean => {
+    prepararMapa(sol);
+    const alvo = sol.shadow.map;
+    if (alvo === null) return false;
+    const antes = renderer.getRenderTarget();
+    renderer.setRenderTarget(alvo as THREE.WebGLRenderTarget);
+    renderer.clear(true, true, false);
+    renderer.setRenderTarget(antes);
+    return true;
   };
 
   mapa.render = (luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera): void => {

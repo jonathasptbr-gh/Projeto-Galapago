@@ -128,9 +128,25 @@ export function caixaDaSombra(
 }
 
 /**
- * Aplica a caixa ao sol: limites da câmera da sombra, `mapSize` e, se o
- * tamanho mudou, o mapa velho é solto (o passe seguinte faz o novo). Com
- * `ligada` falso: a caixa e o mapa quadrado de antes. Devolve se algo mudou.
+ * Os mapas parados de cada sombra (B, 2026-12-16): o da outra faixa de zoom
+ * fica vivo, e a troca de faixa só aponta `shadow.map` para ele. Antes a
+ * troca soltava o mapa e o passe seguinte alocava ~107 MB (perto, retrato) no
+ * meio da pinça — a GPU parava 150–230 ms no S24 Ultra.
+ */
+const guardados = new WeakMap<THREE.LightShadow, THREE.RenderTarget[]>();
+
+/** Os mapas parados desta sombra (teste e registro). */
+export function mapasGuardados(sombra: THREE.LightShadow): readonly THREE.RenderTarget[] {
+  return guardados.get(sombra) ?? [];
+}
+
+/**
+ * Aplica a caixa ao sol: limites da câmera da sombra e `mapSize`. Se o tamanho
+ * mudou, o mapa em uso fica guardado quando é o de uma das `outras` faixas
+ * (alturas) neste aspecto, e um guardado do tamanho novo volta a ser o mapa;
+ * sem guardado, o passe seguinte faz o novo. Guardado de outro tamanho (giro
+ * do aparelho, outro perfil) é solto. Com `ligada` falso: a caixa e o mapa
+ * quadrado de antes, sem guardar. Devolve se algo mudou.
  */
 export function aplicarCaixaSombra(
   sombra: THREE.LightShadow,
@@ -139,10 +155,13 @@ export function aplicarCaixaSombra(
   ligada: boolean,
   maxTex = 16384,
   alturas: readonly [number, number] = [ALTURA_CAMERA_MIN, ALTURA_CAMERA_MAX],
+  outras: readonly (readonly [number, number])[] = [],
 ): boolean {
   const c: CaixaSombra = ligada
     ? caixaDaSombra(aspecto, lado, maxTex, alturas)
     : { meiaX: CAIXA_ANTIGA.meiaX, meiaY: CAIXA_ANTIGA.meiaY, mapaX: lado, mapaY: lado };
+  const manter = ligada ? outras.map((a) => caixaDaSombra(aspecto, lado, maxTex, a)) : [];
+  const vale = (m: THREE.RenderTarget): boolean => manter.some((k) => k.mapaX === m.width && k.mapaY === m.height);
   const cam = sombra.camera as THREE.OrthographicCamera;
   const mudouCaixa = cam.left !== -c.meiaX || cam.right !== c.meiaX || cam.top !== c.meiaY || cam.bottom !== -c.meiaY;
   const mudouMapa = sombra.mapSize.x !== c.mapaX || sombra.mapSize.y !== c.mapaY;
@@ -153,10 +172,27 @@ export function aplicarCaixaSombra(
     cam.bottom = -c.meiaY;
     cam.updateProjectionMatrix();
   }
+  const parados = guardados.get(sombra) ?? [];
   if (mudouMapa) {
     sombra.mapSize.set(c.mapaX, c.mapaY);
-    soltarMapa(sombra);
+    const velho = sombra.map;
+    if (velho !== null && vale(velho)) {
+      parados.push(velho);
+      sombra.map = null;
+    } else soltarMapa(sombra);
+    const i = parados.findIndex((m) => m.width === c.mapaX && m.height === c.mapaY);
+    if (i >= 0) sombra.map = parados.splice(i, 1)[0] as THREE.WebGLRenderTarget;
   }
+  // O que não serve a nenhuma faixa deste aspecto e perfil sai da memória.
+  for (let i = parados.length - 1; i >= 0; i--) {
+    const m = parados[i];
+    if (vale(m) && !(m.width === c.mapaX && m.height === c.mapaY)) continue;
+    m.depthTexture?.dispose();
+    m.dispose();
+    parados.splice(i, 1);
+  }
+  if (parados.length !== 0) guardados.set(sombra, parados);
+  else guardados.delete(sombra);
   ultimaCaixa.meiaX = c.meiaX;
   ultimaCaixa.meiaY = c.meiaY;
   ultimaCaixa.mapaX = c.mapaX;

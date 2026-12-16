@@ -6,7 +6,7 @@ import { Hud } from './hud';
 import { Overlays } from './overlays';
 import { PathView, comprimentoTraco, pontoEm } from './path_view';
 import { Pipeline, type QuadroEstilo } from './render';
-import { definirBlocosDaSombra, definirChaoDaSombra, definirSombraSoDaTela, ultimoCorteSombra } from './sombra_tela';
+import { alocarMapaDaSombra, definirBlocosDaSombra, definirChaoDaSombra, definirSombraSoDaTela, ultimoCorteSombra } from './sombra_tela';
 import { ultimoEncaixe } from './sombra_encaixe';
 import { AJUSTE_CACHE, definirSombraSempreRefeita, estadoCacheSombra, invalidarSombra } from './sombra_cache';
 import { estadoIndexadaTela, estadoSombraIndexada, ligarIndexadaNaTela } from './sombra_indexada';
@@ -2229,7 +2229,26 @@ function ajustarCaixaSombra(): boolean {
   const sombra = world?.sun.shadow;
   if (!sombra) return false;
   return aplicarCaixaSombra(sombra, rig.aspect, PERFIS[qualidade].sombraMapa, OTIM.caixaSombraPelaTela,
-    pipeline.renderer.capabilities.maxTextureSize, FAIXAS_SOMBRA[faixaSombra]);
+    pipeline.renderer.capabilities.maxTextureSize, FAIXAS_SOMBRA[faixaSombra], [FAIXAS_SOMBRA[outraFaixa(faixaSombra)]]);
+}
+
+function outraFaixa(f: FaixaSombra): FaixaSombra {
+  return f === 'perto' ? 'longe' : 'perto';
+}
+
+/**
+ * B (2026-12-16): o mapa da outra faixa nasce no boot, atrás da tela de
+ * carregamento, e fica guardado (`caixa_sombra`): a troca de faixa na pinça
+ * só aponta para ele e redesenha, sem alocar ~107 MB no meio do zoom.
+ */
+function alocarOutraFaixa(): void {
+  const sol = world?.sun;
+  if (!sol || !OTIM.caixaSombraPelaTela) return;
+  const atual = faixaSombra;
+  faixaSombra = outraFaixa(atual);
+  if (ajustarCaixaSombra()) alocarMapaDaSombra(sol);
+  faixaSombra = atual;
+  if (ajustarCaixaSombra()) invalidarSombra('caixa');
 }
 
 
@@ -3132,6 +3151,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   const desfazerAquecer = OTIM.aquecerJanelaInteira ? aquecerJanelaInteira(scene) : null;
   pipeline.render(scene, rig.camera);
   desfazerAquecer?.();
+  alocarOutraFaixa();
   esconderAposAquecer(aquecidas);
   // Ler 1 pixel espera a GPU acabar esse desenho (o envio é assíncrono).
   const glAquecer = pipeline.renderer.getContext();

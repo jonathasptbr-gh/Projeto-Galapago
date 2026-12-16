@@ -303,8 +303,15 @@ caminho antigo no mesmo build.
   (35,7 M texels, ~2× o de antes) em todo zoom. Agora a caixa é a da faixa em
   uso (`FAIXAS_SOMBRA`): `longe` (alturas 14 a 18,75, a de partida) 4224 × 3648
   em retrato (15,4 M, −15 % do mapa de antes; paisagem 17,4 M), `perto` (6 a
-  15) 6720 × 5312; a troca solta o mapa uma vez (`invalidarSombra('caixa')`),
-  com folga de 14 a 15 contra o vaivém da pinça. A sombra centra no centro da tela
+  15) 6720 × 5312, com folga de 14 a 15 contra o vaivém da pinça. Os **dois
+  mapas ficam vivos**: o da outra faixa nasce e é limpo no boot, atrás da tela
+  de carregamento (`alocarMapaDaSombra`), e a troca só aponta `shadow.map`
+  para o guardado (`mapasGuardados`) e redesenha (`invalidarSombra('caixa')`).
+  Antes ela soltava o mapa e o passe alocava ~107 MB no meio da pinça: travadas
+  de 150–230 ms de GPU no S24 (0.1.46–0.1.50). Custo: ALTA retrato 107 + 46 MB
+  sempre (antes 46 ou 107); girar o aparelho ou trocar de perfil solta o que
+  não serve mais. Uma caixa única grande não troca, mas faria todo zoom
+  redesenhar 35,7 M texels. A sombra centra no centro da tela
   (`CameraRig.centroTela`), como a conta da caixa supõe.
 - **Mapa em 16 bits, cor R8 e fragmento vazio (lote 12):** o mapa do sol
   nasce na `sombra_tela` antes do three (que o reaproveita), igual ao dele

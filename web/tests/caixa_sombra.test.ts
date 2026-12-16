@@ -8,6 +8,7 @@ import {
   aplicarCaixaSombra,
   caixaDaSombra,
   faixaDaSombra,
+  mapasGuardados,
   meiaCaixaDaVista,
 } from '../src/caixa_sombra';
 import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, pitchDaAltura } from '../src/controls';
@@ -137,5 +138,51 @@ describe('caixa da sombra pela tela (lote 12)', () => {
     expect(aplicarCaixaSombra(s, 0.49, 4096, false)).toBe(true);
     expect([cam.left, cam.right, cam.top, cam.bottom]).toEqual([-34, 34, 46, -46]);
     expect([s.mapSize.x, s.mapSize.y]).toEqual([4096, 4096]);
+  });
+
+  it('trocar de faixa não cria nem solta mapa: os dois ficam vivos, cada um no tamanho da sua faixa', () => {
+    const aspecto = 720 / 1470;
+    const s = new THREE.DirectionalLight().shadow;
+    const soltos: THREE.RenderTarget[] = [];
+    const novo = (w: number, h: number): THREE.WebGLRenderTarget => {
+      const m = new THREE.WebGLRenderTarget(w, h);
+      m.addEventListener('dispose', () => soltos.push(m));
+      return m;
+    };
+    const aplicar = (f: 'perto' | 'longe'): boolean =>
+      aplicarCaixaSombra(s, aspecto, 4096, true, 16384, FAIXAS_SOMBRA[f], [FAIXAS_SOMBRA[f === 'perto' ? 'longe' : 'perto']]);
+    const cp = caixaDaSombra(aspecto, 4096, 16384, FAIXAS_SOMBRA.perto);
+    const cl = caixaDaSombra(aspecto, 4096, 16384, FAIXAS_SOMBRA.longe);
+    // Boot: o passe faz o da faixa longe; o da perto nasce atrás da tela.
+    aplicar('longe');
+    const longe = novo(s.mapSize.x, s.mapSize.y);
+    s.map = longe;
+    aplicar('perto');
+    expect(s.map).toBeNull();
+    const perto = novo(s.mapSize.x, s.mapSize.y);
+    s.map = perto;
+    aplicar('longe');
+    expect([perto.width, perto.height]).toEqual([cp.mapaX, cp.mapaY]);
+    expect([longe.width, longe.height]).toEqual([cl.mapaX, cl.mapaY]);
+    // A pinça ida e volta: sempre um dos dois, nada solto, nada a criar.
+    for (let k = 0; k < 5; k++) {
+      expect(aplicar('perto')).toBe(true);
+      expect(s.map).toBe(perto);
+      expect(mapasGuardados(s)).toEqual([longe]);
+      expect(aplicar('longe')).toBe(true);
+      expect(s.map).toBe(longe);
+      expect(mapasGuardados(s)).toEqual([perto]);
+    }
+    expect(soltos).toEqual([]);
+    // Girar o aparelho: o longe muda de tamanho e sai da memória (o passe refaz
+    // o do aspecto novo); o perto, igual deitado (o giro livre manda), fica.
+    aplicarCaixaSombra(s, 1 / aspecto, 4096, true, 16384, FAIXAS_SOMBRA.longe, [FAIXAS_SOMBRA.perto]);
+    expect(s.map).toBeNull();
+    expect(mapasGuardados(s)).toEqual([perto]);
+    expect(soltos).toEqual([longe]);
+    // Outro perfil (lado 2048): nenhum dos guardados serve mais.
+    aplicarCaixaSombra(s, 1 / aspecto, 2048, true, 16384, FAIXAS_SOMBRA.longe, [FAIXAS_SOMBRA.perto]);
+    expect(mapasGuardados(s)).toEqual([]);
+    expect(soltos).toEqual([longe, perto]);
   });
 });
