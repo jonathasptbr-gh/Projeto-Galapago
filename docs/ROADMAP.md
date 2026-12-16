@@ -55,7 +55,7 @@ do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | **Esqueleto** (prioridade) | E2 e E4 (sessões abertas em 2026-12-16, em arquivos separados, com o "sim" do operador para rodar mais de uma; E1 publicado na 0.1.53) | E2 → E6 ([abaixo](#esqueleto--o-jogo-em-versão-crua-agora)) | mexer em `sim/corpo.ts`, `hud.ts` ou na barra; `main.ts` só ganchos curtos |
-| **Acabamento** (uma sessão) | — (AC1 publicado na 0.1.54, esperando a medida do operador; a abrir: AC2) | AC2 → AC11 ([abaixo](#acabamento--fila-única-ao-lado-do-esqueleto)) | outra sessão na sombra, grama, copas, `render.ts` ou `chao_view.ts`; `main.ts`, `otim.ts` e TESTE DE GPU só ganchos curtos |
+| **Acabamento** (uma sessão) | AC2 (sessão aberta em 2026-12-16; AC1 medido: −10 % do quadro, sem furos) | AC2 → AC11 ([abaixo](#acabamento--fila-única-ao-lado-do-esqueleto)) | outra sessão na sombra, grama, copas, `render.ts` ou `chao_view.ts`; `main.ts`, `otim.ts` e TESTE DE GPU só ganchos curtos |
 
 **Regras de pé** (operador): o PC só testa desempenho e movimento (sem
 teclas novas para ações); pré-passe da grama é padrão; resolução travada em
@@ -108,7 +108,7 @@ ABBA no TESTE DE GPU; o operador mede uma ENTREGA por vez.
 
 | # | item | o que entrega |
 |---|------|---------------|
-| AC1 | **Pré-passe nas copas T3** | a mesma exceção que deu −22 % na grama, para a folhagem recortada (copas ~30 % da GPU); etapa nova no TESTE DE GPU — **entregue em 0.1.54** (chave `prepasseCopasT3`, ligada; 0 bytes no SwiftShader); medido no S24 Ultra (2026-12-16, ALTA, mata parada): desligar custa +4,4 ms de 44 (−9,9 %, faixa −6,1 a −2,2), ou seja, o pré-passe poupa ~10 % do quadro; copas caíram para ~20 % da GPU |
+| AC1 | **Pré-passe nas copas T3** | a mesma exceção que deu −22 % na grama, para a folhagem recortada (copas ~30 % da GPU); etapa nova no TESTE DE GPU — **entregue em 0.1.54** (chave `prepasseCopasT3`, ligada; 0 bytes no SwiftShader); medido no S24 Ultra (2026-12-16, ALTA, mata parada): desligar custa +4,4 ms de 44 (−9,9 %, faixa −6,1 a −2,2), ou seja, o pré-passe poupa ~10 % do quadro; copas caíram para ~20 % da GPU; sem furos nas copas de perto (operador) |
 | AC2 | **Sombra presa ao mundo** | o lote 10 reduzido: andando, só a faixa que entra é desenhada (sombra ~19 % da GPU) |
 | AC3 | **Grama serrilhada no Natural** | espessura mínima da lâmina na tela, contínua com o zoom (recomendada); MSAA 4× com alpha-to-coverage medido como alternativa |
 | AC4 | **Nitidez no reescalonamento** | filtro de borda e nitidez no passe final (tipo FSR 1, sem IA) para os 720p parecerem a resolução de antes |
