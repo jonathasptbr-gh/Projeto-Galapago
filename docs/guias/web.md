@@ -20,6 +20,7 @@ de jogo em [`dados/`](../../dados/) têm cópias em
 | [`coordenador_fila.ts`](../../web/src/coordenador_fila.ts) | L4: o streaming do jogo — fila por chunk (W1 e W2 pela trajetória, prioridade pela pegada da câmera, troca com chunks fora da tela montando, último recurso de um chunk por quadro, troca fatiada) |
 | [`controls.ts`](../../web/src/controls.ts), [`render.ts`](../../web/src/render.ts) | câmera e pipeline gráfico |
 | [`hud.ts`](../../web/src/hud.ts), [`painel_opcoes.ts`](../../web/src/painel_opcoes.ts), [`overlays.ts`](../../web/src/overlays.ts) | opções (painel ⚙ em categorias recolhíveis, ver [criatura](criatura.md#painel-de-opções-)), energia e sinais no chão |
+| [`testes_versao.ts`](../../web/src/testes_versao.ts) | botões TESTES DA VERSÃO do ⚙ ([abaixo](#testes-da-versão)) |
 | [`path_view.ts`](../../web/src/path_view.ts) | traço pontilhado da rota no chão |
 | [`world.ts`](../../web/src/world.ts), [`world_gen.ts`](../../web/src/world_gen.ts), [`types.ts`](../../web/src/types.ts) | contrato `World` da cena, materiais e geometria da flora, terreno e mata da janela, carga do lobo |
 | [`estilo.ts`](../../web/src/estilo.ts), [`estilo_chao.ts`](../../web/src/estilo_chao.ts), [`criatura_estilo.ts`](../../web/src/criatura_estilo.ts), [`qualidade.ts`](../../web/src/qualidade.ts) | paleta e passe do visual, chão pintado, pelo do lobo, perfis ALTA/MÉDIA/BAIXA ([arte](arte.md)) |
@@ -217,7 +218,9 @@ ligada) faz duas coisas no passe final que já existe, **sem passe novo**:
   720p fica sem FXAA (9 leituras), como a 822p. MÉDIA e BAIXA seguem com o
   delas e ganham o RCAS.
 
-Força em **`?nitidez=`**, de 0 a 1 (padrão 0,6; 1 = o RCAS cheio).
+Força no botão **NITIDEZ** (⚙ > MEDIÇÃO E TESTES > TESTES DA VERSÃO) ou em
+**`?nitidez=`**, de 0 a 1 (padrão 0,6; 1 = o RCAS cheio); **FXAA NA ALTA**
+devolve o corte de 2 para comparar ([abaixo](#testes-da-versão)).
 `?nitidez=0` (ou a chave desligada) é o quadro de antes, com o FXAA, byte a
 byte. Só no modo Normal e na Automática: o Pixel 1/3 e o `?estilo2=` recebem
 o passe final sem a linha (`Pipeline.fragmentoFinal`) e a força vai a 0
@@ -835,6 +838,34 @@ desenho — essa espera custa, então só age com o painel aberto e serve para
 comparar versões, não para jogar. O painel abre e fecha pelo botão **PAINEL
 DEBUG** das opções (guardado em `localStorage`, `galapago-debug` e
 `galapago-debug-gpu`); `?debug=1` no link continua abrindo.
+
+### Testes da versão
+
+**Regra (operador, 2026-12-16): todo teste que o operador precisa fazer numa
+versão ganha um botão nas configurações** (⚙ > MEDIÇÃO E TESTES), no mesmo
+commit que cria o teste — força, liga/desliga ou comparação, com o estado no
+rótulo; nunca só um parâmetro na URL. As categorias do ⚙ abrem **sempre
+recolhidas**, também ao reabrir na mesma partida, e nada lembra quais
+estavam abertas (a chave antiga `galapago-opcoes-abertas` é apagada).
+
+[`testes_versao.ts`](../../web/src/testes_versao.ts) monta o subgrupo
+**TESTES DA VERSÃO**. Cada botão troca em tempo real o que a etapa do TESTE
+DE GPU troca (chave `OTIM` ou campo do `Pipeline`; o mapa de sombra é
+refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
+
+| botão | ciclo | testa | URL | `localStorage` |
+|---|---|---|---|---|
+| NITIDEZ | 0 → 0,4 → **0,6** → 0,8 → 1× | força do RCAS (AC4) | `?nitidez=` | `galapago-teste-nitidez` |
+| FXAA NA ALTA | **DESLIGADO** / LIGADO | FXAA na ALTA em 720p com a nitidez (corte 2 em vez de 1,7; AC4) | `?fxaaAlta=1` | `galapago-teste-fxaa-alta` |
+| LÂMINA MÍNIMA | **ON** / OFF | espessura mínima da cerda (`laminaMinima`, AC3) | `?laminaMinima=0` | `galapago-teste-lamina-minima` |
+| ORDEM DOS OPACOS | **ON** / OFF | `ordemOpacos` (AC8) | `?ordemOpacos=0` | `galapago-teste-ordem-opacos` |
+| MEDIUMP | **ON** / OFF | `mediumpFragmento` (AC5); recompila a grama, a copa e o chão no próximo quadro, sem recarregar | `?mediump=0` | `galapago-teste-mediump` |
+
+Com a NITIDEZ em 0 o FXAA da ALTA volta sozinho (o corte é 2 sem nitidez),
+qualquer que seja o FXAA NA ALTA. O teto da sombra (AC6b) fica em SOMBRA
+(TESTE) > **TETO DA SOMBRA**, com os outros testes da sombra. Ficam só na URL,
+por não serem testes de versão: `?debug`, `?gpu`, `semente`/`x`/`z`, `?perf`,
+`?calib` e a pintura `?estilo2=` (AC11a encerrado).
 
 ### Teste de GPU
 

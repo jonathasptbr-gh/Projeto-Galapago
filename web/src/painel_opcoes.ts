@@ -1,26 +1,19 @@
-import { gravarPreferencia, lerPreferencia } from './armazenamento';
+import { apagarPreferencia } from './armazenamento';
 
 /**
  * Painel de opções (⚙): categorias recolhíveis, toque fora fecha e altura
  * presa à tela visível. As categorias são `<details class="grupo">` do
- * `index.html`; quais estão abertas fica em `localStorage` (padrão: todas
- * fechadas). O fundo `#configFundo` cobre o jogo enquanto o painel está
+ * `index.html` e abrem SEMPRE recolhidas, também ao reabrir o painel na mesma
+ * partida; nada lembra quais estavam abertas (operador, 2026-12-16). O fundo `#configFundo` cobre o jogo enquanto o painel está
  * aberto: o toque fora fecha o painel e morre ali — não chega ao canvas nem à
  * barra de giro, então não manda o lobo andar nem mexe a câmera.
  */
+/** Chave antiga que lembrava as categorias abertas: apagada ao abrir o jogo. */
 export const CHAVE_GRUPOS_ABERTOS = 'galapago-opcoes-abertas';
 
-/** Lê a lista guardada; ids desconhecidos ou texto estragado são ignorados. */
-export function gruposAbertosGuardados(texto: string | null, validos: readonly string[]): string[] {
-  if (!texto) return [];
-  let lista: unknown;
-  try {
-    lista = JSON.parse(texto);
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(lista)) return [];
-  return validos.filter((id) => lista.includes(id));
+/** Recolhe todas as categorias. */
+export function recolherGrupos(grupos: readonly { open: boolean }[]): void {
+  for (const g of grupos) g.open = false;
 }
 
 /** O fundo some sozinho se o fim do toque nunca chegar (não pode travar o jogo). */
@@ -39,12 +32,8 @@ export class PainelOpcoes {
     fecharBtn: HTMLElement | null,
   ) {
     this.grupos = Array.from(painel.querySelectorAll<HTMLDetailsElement>('details.grupo'));
-    const ids = this.grupos.map((g) => g.id);
-    const abertos = gruposAbertosGuardados(lerPreferencia(CHAVE_GRUPOS_ABERTOS), ids);
-    for (const g of this.grupos) {
-      g.open = abertos.includes(g.id);
-      g.addEventListener('toggle', () => this.guardarGrupos());
-    }
+    recolherGrupos(this.grupos);
+    apagarPreferencia(CHAVE_GRUPOS_ABERTOS);
 
     abrirBtn.addEventListener('click', () => (this.aberto ? this.fechar() : this.abrir()));
     fecharBtn?.addEventListener('click', () => this.fechar());
@@ -108,6 +97,7 @@ export class PainelOpcoes {
   abrir(): void {
     window.clearTimeout(this.fundoTimer);
     if (this.fundo) this.fundo.hidden = false;
+    recolherGrupos(this.grupos);
     this.painel.classList.add('on');
   }
 
@@ -127,10 +117,5 @@ export class PainelOpcoes {
   private esconderFundo(): void {
     window.clearTimeout(this.fundoTimer);
     if (this.fundo) this.fundo.hidden = true;
-  }
-
-  private guardarGrupos(): void {
-    const abertos = this.grupos.filter((g) => g.open).map((g) => g.id);
-    gravarPreferencia(CHAVE_GRUPOS_ABERTOS, JSON.stringify(abertos));
   }
 }

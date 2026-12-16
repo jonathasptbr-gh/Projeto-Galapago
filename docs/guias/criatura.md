@@ -89,8 +89,9 @@ O ⚙ do cartão do topo abre o painel no topo da tela, centrado, dentro das
 da altura, a lista rola por dentro, sem rolar o jogo. A versão fica no título
 (**OPÇÕES · VERSÃO 0.S.P**, e **ATUALIZAR PARA …** logo abaixo quando houver).
 O resto vem em seis categorias recolhíveis (`<details>`, cabeçalho de 44 px
-com seta), todas fechadas no primeiro uso; abrir uma não fecha as outras e
-quais estão abertas fica em `localStorage` (`galapago-opcoes-abertas`):
+com seta), **sempre fechadas** ao abrir o painel, também ao reabrir na mesma
+partida (nada lembra quais estavam abertas; operador, 2026-12-16); abrir uma
+não fecha as outras:
 
 | categoria | botões |
 |---|---|
@@ -99,7 +100,7 @@ quais estão abertas fica em `localStorage` (`galapago-opcoes-abertas`):
 | SOBREVIVÊNCIA | SOBREVIVÊNCIA, RELÓGIO DE TESTE, REPOR FOME, SEDE, SONO E CALOR (TESTE) |
 | TEMPO E CLIMA | ACELERADOR, CLIMA |
 | MUNDO E SAVE | SEMENTE / TROCAR SEMENTE; RELEVO EDITADO / APAGAR EDIÇÕES |
-| MEDIÇÃO E TESTES | PAINEL DEBUG, ESPERAR GPU, TESTE DE GPU, GRAVAR DADOS, COPIAR REGISTRO; SOMBRA (TESTE) |
+| MEDIÇÃO E TESTES | PAINEL DEBUG, ESPERAR GPU, TESTE DE GPU, GRAVAR DADOS, COPIAR REGISTRO; TESTES DA VERSÃO ([web](web.md#testes-da-versão)); SOMBRA (TESTE) |
 
 Fecha pelo ✕, pelo ⚙, por Esc ou **tocando fora do painel**: enquanto ele
 está aberto, um fundo (`#configFundo`) cobre o jogo e engole o toque inteiro

@@ -1,0 +1,137 @@
+import { gravarPreferencia, lerPreferencia } from './armazenamento';
+import { NITIDEZ_PADRAO, nitidezDaUrl } from './nitidez';
+import { OTIM } from './otim';
+
+/**
+ * TESTES DA VERSÃO (operador, 2026-12-16): todo teste que o operador faz numa
+ * versão ganha um botão em ⚙ > MEDIÇÃO E TESTES, nunca só um parâmetro na URL.
+ * Cada botão troca em tempo real o que o TESTE DE GPU já troca (chaves `OTIM`,
+ * a força da nitidez, o corte do FXAA), grava a escolha como as outras
+ * preferências e mostra o estado no rótulo. A URL continua valendo e vence a
+ * preferência (como o `?tetoSombra=`). O teto da sombra (AC6b) fica no
+ * subgrupo SOMBRA (TESTE), com os outros testes da sombra.
+ */
+
+/** Onde o teste liga: as chaves OTIM e o passe final. */
+export interface AlvoTestes {
+  /** Força da nitidez (0–1) do passe final (`Pipeline.nitidez`). */
+  nitidez: number;
+  /** FXAA na ALTA com a nitidez ligada (`Pipeline.fxaaForcado`). */
+  fxaaForcado: boolean;
+}
+
+/** Forças do botão NITIDEZ (AC4). */
+export const FORCAS_NITIDEZ = [0, 0.4, 0.6, 0.8, 1] as const;
+
+/** `1`/`0` (ou `on`/`off`) da URL vence o guardado; senão o padrão. */
+export function ligadoInicial(busca: string, param: string, salvo: string | null, padrao: boolean): boolean {
+  const daUrl = new URLSearchParams(busca).get(param);
+  for (const v of [daUrl, salvo]) {
+    if (v === '1' || v === 'on') return true;
+    if (v === '0' || v === 'off') return false;
+  }
+  return padrao;
+}
+
+/** `?nitidez=` (0–1) vence o guardado; senão 0,6. */
+export function nitidezInicial(busca: string, salvo: string | null): number {
+  if (new URLSearchParams(busca).has('nitidez')) return nitidezDaUrl(busca);
+  return salvo === null ? NITIDEZ_PADRAO : nitidezDaUrl(`?nitidez=${encodeURIComponent(salvo)}`);
+}
+
+/** 0 → 0,4 → 0,6 → 0,8 → 1 → 0; um valor fora da lista vai ao próximo acima. */
+export function proximaNitidez(atual: number): number {
+  return FORCAS_NITIDEZ.find((f) => f > atual + 1e-6) ?? FORCAS_NITIDEZ[0];
+}
+
+export function rotuloNitidez(v: number): string {
+  return `${String(Math.round(v * 100) / 100).replace('.', ',')}×`;
+}
+
+/** Um botão liga/desliga sobre uma chave `OTIM` (ou outra troca booleana). */
+export interface TesteLigaDesliga {
+  /** `id` do botão no `index.html`. */
+  readonly botao: string;
+  /** Rótulo antes dos dois-pontos. */
+  readonly nome: string;
+  /** Parâmetro da URL (`?<param>=1|0`). */
+  readonly param: string;
+  /** Chave do `localStorage`. */
+  readonly chave: string;
+  readonly ler: (alvo: AlvoTestes) => boolean;
+  readonly escrever: (alvo: AlvoTestes, on: boolean) => void;
+  /** Rótulos do estado (padrão ON/OFF). */
+  readonly sim?: string;
+  readonly nao?: string;
+}
+
+/** Os liga/desliga vigentes (a nitidez, que tem 5 forças, fica à parte). */
+export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
+  {
+    // AC4: com a nitidez a ALTA em 720p fica sem FXAA; ligado, o corte volta a 2 (D-L9).
+    botao: 'testeFxaa', nome: 'FXAA NA ALTA', param: 'fxaaAlta', chave: 'galapago-teste-fxaa-alta',
+    ler: (a) => a.fxaaForcado, escrever: (a, on) => { a.fxaaForcado = on; },
+    sim: 'LIGADO', nao: 'DESLIGADO',
+  },
+  {
+    // AC3: espessura mínima da lâmina da grama na tela.
+    botao: 'testeLamina', nome: 'LÂMINA MÍNIMA', param: 'laminaMinima', chave: 'galapago-teste-lamina-minima',
+    ler: () => OTIM.laminaMinima, escrever: (_a, on) => { OTIM.laminaMinima = on; },
+  },
+  {
+    // AC8: ordem dos opacos (sem discard primeiro).
+    botao: 'testeOrdemOpacos', nome: 'ORDEM DOS OPACOS', param: 'ordemOpacos', chave: 'galapago-teste-ordem-opacos',
+    ler: () => OTIM.ordemOpacos, escrever: (_a, on) => { OTIM.ordemOpacos = on; },
+  },
+  {
+    // AC5: mediump no fragmento da grama, da copa T3 e do chão (recompila no próximo desenho).
+    botao: 'testeMediump', nome: 'MEDIUMP', param: 'mediump', chave: 'galapago-teste-mediump',
+    ler: () => OTIM.mediumpFragmento, escrever: (_a, on) => { OTIM.mediumpFragmento = on; },
+  },
+];
+
+export const CHAVE_NITIDEZ = 'galapago-teste-nitidez';
+
+export function rotuloLigaDesliga(t: TesteLigaDesliga, on: boolean): string {
+  return `${t.nome}: ${on ? (t.sim ?? 'ON') : (t.nao ?? 'OFF')}`;
+}
+
+/** Estado inicial: URL, senão guardado, senão o padrão de agora (o do código). */
+export function aplicarTestesIniciais(alvo: AlvoTestes, busca: string, ler = lerPreferencia): void {
+  alvo.nitidez = nitidezInicial(busca, ler(CHAVE_NITIDEZ));
+  for (const t of TESTES_LIGA_DESLIGA) t.escrever(alvo, ligadoInicial(busca, t.param, ler(t.chave), t.ler(alvo)));
+}
+
+/** Liga os botões do subgrupo TESTES DA VERSÃO. `aoTrocar`: o mapa de sombra refaz. */
+export function ligarBotoesTestes(alvo: AlvoTestes, aoTrocar: () => void): void {
+  const nit = document.getElementById('testeNitidez');
+  const pintarNitidez = (): void => {
+    if (!nit) return;
+    nit.textContent = `NITIDEZ: ${rotuloNitidez(alvo.nitidez)}`;
+    nit.classList.toggle('on', alvo.nitidez > 0);
+  };
+  nit?.addEventListener('click', () => {
+    alvo.nitidez = proximaNitidez(alvo.nitidez);
+    gravarPreferencia(CHAVE_NITIDEZ, String(alvo.nitidez));
+    pintarNitidez();
+    aoTrocar();
+  });
+  pintarNitidez();
+  for (const t of TESTES_LIGA_DESLIGA) {
+    const b = document.getElementById(t.botao);
+    if (!b) continue;
+    const pintar = (): void => {
+      const on = t.ler(alvo);
+      b.textContent = rotuloLigaDesliga(t, on);
+      b.classList.toggle('on', on);
+    };
+    b.addEventListener('click', () => {
+      const on = !t.ler(alvo);
+      t.escrever(alvo, on);
+      gravarPreferencia(t.chave, on ? '1' : '0');
+      pintar();
+      aoTrocar();
+    });
+    pintar();
+  }
+}

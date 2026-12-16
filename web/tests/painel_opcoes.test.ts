@@ -1,23 +1,18 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { gruposAbertosGuardados } from '../src/painel_opcoes';
-
-const IDS = ['grupoImagem', 'grupoControle', 'grupoTempo', 'grupoMundo', 'grupoMedicao'];
+import { recolherGrupos } from '../src/painel_opcoes';
 
 describe('categorias do painel de opções', () => {
-  it('começam todas fechadas sem nada guardado', () => {
-    expect(gruposAbertosGuardados(null, IDS)).toEqual([]);
-    expect(gruposAbertosGuardados('', IDS)).toEqual([]);
+  it('recolhe todas, abertas ou não', () => {
+    const grupos = [{ open: true }, { open: false }, { open: true }];
+    recolherGrupos(grupos);
+    expect(grupos.every((g) => !g.open)).toBe(true);
   });
 
-  it('devolve as abertas na ordem do painel, ignorando ids que não existem mais', () => {
-    expect(gruposAbertosGuardados('["grupoMedicao","sumiu","grupoImagem"]', IDS)).toEqual([
-      'grupoImagem',
-      'grupoMedicao',
-    ]);
-  });
-
-  it('texto estragado não quebra o painel', () => {
-    expect(gruposAbertosGuardados('{nao é json', IDS)).toEqual([]);
-    expect(gruposAbertosGuardados('{"grupoImagem":true}', IDS)).toEqual([]);
+  it('nenhuma categoria nasce aberta no index.html', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const grupos = html.match(/<details[^>]*>/g) ?? [];
+    expect(grupos.length).toBeGreaterThan(0);
+    for (const g of grupos) expect(g).not.toMatch(/\bopen\b/);
   });
 });

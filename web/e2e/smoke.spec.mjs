@@ -175,8 +175,40 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       await expect(page.locator('#configPanel')).toBeHidden();
       await expect(page.locator('#configFundo')).toBeHidden();
       expect(await page.evaluate(() => window.__GALAPAGO__.corpo.emRota())).toBe(false);
-      // As categorias abertas ficam guardadas.
-      expect(JSON.parse(await page.evaluate(() => localStorage.getItem('galapago-opcoes-abertas')))).toHaveLength(4);
+      // Reabrir: tudo recolhido de novo, nada guardado.
+      await page.getByRole('button', { name: 'Opções', exact: true }).click();
+      await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(0);
+      expect(await page.evaluate(() => localStorage.getItem('galapago-opcoes-abertas'))).toBeNull();
+      // TESTES DA VERSÃO: cada botão troca o rótulo, a chave e a preferência; dois cliques voltam.
+      await page.locator('#configPanel summary', { hasText: 'MEDIÇÃO E TESTES' }).click();
+      await expect(page.locator('#testeNitidez')).toHaveText('NITIDEZ: 0,6×');
+      const testes = await page.evaluate(() => {
+        const g = window.__GALAPAGO__;
+        const clicar = (id) => { document.getElementById(id).click(); return document.getElementById(id).textContent; };
+        const r = {
+          nitidez: [clicar('testeNitidez'), g.pipeline.nitidez, localStorage.getItem('galapago-teste-nitidez')],
+          fxaa: [clicar('testeFxaa'), g.pipeline.fxaaForcado, localStorage.getItem('galapago-teste-fxaa-alta')],
+          lamina: [clicar('testeLamina'), g.otim.laminaMinima, localStorage.getItem('galapago-teste-lamina-minima')],
+          ordem: [clicar('testeOrdemOpacos'), g.otim.ordemOpacos, localStorage.getItem('galapago-teste-ordem-opacos')],
+          mediump: [clicar('testeMediump'), g.otim.mediumpFragmento, localStorage.getItem('galapago-teste-mediump')],
+        };
+        g.pipeline.render(g.world.group.parent, g.rig.camera);
+        for (let i = 0; i < 4; i++) clicar('testeNitidez');
+        for (const id of ['testeFxaa', 'testeLamina', 'testeOrdemOpacos', 'testeMediump']) clicar(id);
+        g.pipeline.render(g.world.group.parent, g.rig.camera);
+        r.volta = [g.pipeline.nitidez, g.pipeline.fxaaForcado, g.otim.laminaMinima, g.otim.ordemOpacos, g.otim.mediumpFragmento];
+        r.perdido = g.pipeline.renderer.getContext().isContextLost();
+        return r;
+      });
+      expect(testes.nitidez).toEqual(['NITIDEZ: 0,8×', 0.8, '0.8']);
+      expect(testes.fxaa).toEqual(['FXAA NA ALTA: LIGADO', true, '1']);
+      expect(testes.lamina).toEqual(['LÂMINA MÍNIMA: OFF', false, '0']);
+      expect(testes.ordem).toEqual(['ORDEM DOS OPACOS: OFF', false, '0']);
+      expect(testes.mediump).toEqual(['MEDIUMP: OFF', false, '0']);
+      expect(testes.volta).toEqual([0.6, false, true, true, true]);
+      expect(testes.perdido).toBe(false);
+      await page.mouse.click(6, page.viewportSize().height / 2);
+      await expect(page.locator('#configPanel')).toBeHidden();
     });
 
     await test.step('cenário preparado cruza a borda pelo loop e consome o prefetch real', async () => {

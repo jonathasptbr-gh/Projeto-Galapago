@@ -180,6 +180,8 @@ export class Pipeline {
   estiloImagem: GanchoEstiloImagem | null = null;
   /** AC4: força da nitidez no passe final (0–1, `?nitidez=`; `nitidez.ts`). */
   nitidez = NITIDEZ_PADRAO;
+  /** AC4, teste do operador (⚙ FXAA NA ALTA): o FXAA volta com a nitidez (corte de 2, D-L9). */
+  fxaaForcado = false;
   /** Tempo de GPU por passe (`?perf=1` com a extensão); `null` não mede nada. */
   cronometro: CronometroGpu | null = null;
   /** Sombra do luminar que os feixes leem (L1.11: matriz e mapa lidos depois do passe). */
@@ -587,7 +589,7 @@ ${GLSL_NITIDEZ}
    */
   private atualizarFxaa(): void {
     const densidade = this.dpr * (this.scale / 100);
-    const corte = OTIM.nitidezFinal && this.nitidez > 0 ? CORTE_FXAA_NITIDEZ : 2;
+    const corte = OTIM.nitidezFinal && this.nitidez > 0 && !this.fxaaForcado ? CORTE_FXAA_NITIDEZ : 2;
     this.uniforms.uFxaa.value = (this.estiloPos?.fxaa ?? true) && this.fxaaLigado && densidade < corte ? 1 : 0;
   }
 
