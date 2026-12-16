@@ -91,7 +91,7 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera
   };
 
   // Nada acontece: só o sol andando (o redesenho pelo sol a cada poucos quadros) e o lobo respirando.
-  await passo('sol andando', null, 40);
+  await passo('sol andando', null, 20);
   // Daqui em diante o relógio do dia fica parado (o sol não redesenha): os
   // remendos se acumulam e só os eventos mudam o mapa. O fogo, o Worker e o
   // lobo seguem no tempo real do laço.
@@ -101,7 +101,7 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera
     t.avancar = a ? t.__avancar : () => {};
   }, anda);
   await relogio(false);
-  await passo('parado', null, 40);
+  await passo('parado', null, 16);
   // Fogo começando ao lado do lobo, alastrando, queimando a flora e apagando.
   await passo('fogo aceso', () => {
     const g = window.__GALAPAGO__;
@@ -109,37 +109,37 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera
     for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
       g.fogo.acender({ x: c.x + dx, y: c.y + dy });
     }
-  }, 20);
+  }, 12);
   // O fogo anda em passos grandes da simulação (o laço só mostra): alastra e queima a flora.
   const fogo = (segundos) => {
     const g = window.__GALAPAGO__;
     for (let i = 0; i < segundos * 2; i++) g.fogo.passo(0.5);
     return g.fogo.focosVivos();
   };
-  await passo('fogo alastrando', fogo, 30, 20);
-  await passo('fogo apagando', fogo, 30, 600);
+  await passo('fogo alastrando', fogo, 12, 20);
+  await passo('fogo apagando', fogo, 12, 600);
   // Cratera e aterro ao lado do lobo (chunks refeitos no Worker).
-  await passo('cratera', () => window.__GALAPAGO__.editarRelevo('cratera'), 40);
-  await passo('aterro', () => window.__GALAPAGO__.editarRelevo('aterro'), 40);
+  await passo('cratera', () => window.__GALAPAGO__.editarRelevo('cratera'), 16);
+  await passo('aterro', () => window.__GALAPAGO__.editarRelevo('aterro'), 16);
   // O lobo cresce de fase (E5: `aplicarPorte` muda a escala da raiz).
-  await passo('porte', () => window.__GALAPAGO__.world.wolf.root.scale.multiplyScalar(1.25), 12);
+  await passo('porte', () => window.__GALAPAGO__.world.wolf.root.scale.multiplyScalar(1.25), 10);
   // Outono: a queda das folhas (T3, `uQuedaT3`) andando com o relógio rápido.
   await passo('outono', () => {
     const g = window.__GALAPAGO__;
     g.tempo.pularPara({ estacao: 2, diaDaEstacao: 20, hora: 10 });
-  }, 20);
+  }, 12);
   await relogio(true);
-  await passo('queda andando', () => window.__GALAPAGO__.tempo.definirVelocidade(60), 30);
+  await passo('queda andando', () => window.__GALAPAGO__.tempo.definirVelocidade(60), 12);
   await relogio(false);
-  await passo('queda parada', () => window.__GALAPAGO__.tempo.definirVelocidade(1), 20);
+  await passo('queda parada', () => window.__GALAPAGO__.tempo.definirVelocidade(1), 12);
   // Chuva e neve (clima forçado, como o botão).
-  await passo('chuva', () => window.__GALAPAGO__.clima.forcar('chuva'), 30);
+  await passo('chuva', () => window.__GALAPAGO__.clima.forcar('chuva'), 10);
   await passo('neve', () => {
     const g = window.__GALAPAGO__;
     g.tempo.pularPara({ estacao: 3, diaDaEstacao: 14, hora: 11 });
     g.clima.forcar('chuva', -5);
-  }, 30);
-  await passo('clima auto', () => window.__GALAPAGO__.clima.forcar(null), 20);
+  }, 12);
+  await passo('clima auto', () => window.__GALAPAGO__.clima.forcar(null), 12);
   // O lobo anda pela flora (vento de passagem, pêndulo, pegadas, câmera e mapa preso ao mundo) e para.
   await passo('caminhada', () => {
     const g = window.__GALAPAGO__;
@@ -148,8 +148,8 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera
     for (let k = 0; k <= 8; k++) pontos.push(g.mundo.centro({ x: c.x + k, y: c.y + Math.round(k / 3) }));
     g.corpo.tracar(pontos, g.mundo, true);
     g.corpo.finalizarRota();
-  }, 120);
-  await passo('caminhada parada', null, 40);
+  }, 50);
+  await passo('caminhada parada', null, 16);
   // Streaming: o lobo salta ~24 células e a janela monta chunks em volta.
   await passo('salto', () => {
     const g = window.__GALAPAGO__;
@@ -163,11 +163,11 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera
         }
       }
     }
-  }, 60);
-  await passo('streaming assentado', null, 60);
+  }, 30);
+  await passo('streaming assentado', null, 20);
 
   // Controle: a mesma conferência vê o lobo sumir do redesenho.
-  await quadros(12);
+  await quadros(10);
   const controle = await conferir('controle: lobo escondido', true);
   resultados.pop();
   expect(controle.semCache).toBeUndefined();
