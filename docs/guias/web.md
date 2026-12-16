@@ -185,6 +185,20 @@ aplicado (`GALAPAGO_SEM_SHIM=1` também desliga) e a captura tende a falhar no
 proot; em máquina com GPU real não é necessário.
 
 
+## Resolução (slider)
+
+Slider **RESOLUÇÃO** nas configurações (⚙, IMAGEM E DESEMPENHO), abaixo de
+IMAGEM: multiplica o `dpr` do perfil de qualidade de 50 % a 100 %, em passos
+de 5 % (`escalaResolucao`/`dprComEscala` em `qualidade.ts`; mínimo 0,5). O
+padrão é 100 %, que deixa o quadro como antes. O rótulo mostra a escala e o
+resultado (ex.: `75% · 1,5×` na ALTA). Arrastando, só o rótulo muda; o novo
+tamanho vale ao soltar, porque cada troca refaz os alvos de render. A escolha
+fica no aparelho (`galapago-resolucao`) e vale para toda qualidade e para a
+opção IMAGEM. Na ALTA, 75 % é o 1,5× que o TESTE DE GPU mediu poupando ~21 %
+no S24 (registro 0.1.38). Pedido do operador, 2026-12-16; ele vem no lugar
+de baixar a resolução só nas bordas do tilt-shift, que o WebGL não permite
+(sem *variable rate shading*).
+
 ## Opção de imagem
 
 Botão **IMAGEM** nas configurações (⚙, categoria IMAGEM E DESEMPENHO), logo abaixo de QUALIDADE; cada toque

@@ -4,6 +4,8 @@ export interface HudCallbacks {
   onPuloAuto(): void;
   onCameraAuto(): void;
   onVelocidade(v: number): void;
+  /** Escala de resolução (0,5 a 1 do `dpr` do perfil); aplicada ao soltar o slider. */
+  onResolucao(v: number): void;
   /** Sensibilidade do traço do dedo (0,5× a 3×). */
   onSensTraco(v: number): void;
   /** Liga/desliga as habilidades de teste (água, cratera, fogo, vento). */
@@ -42,6 +44,8 @@ export class Hud {
   private readonly cameraBtn = document.getElementById('cameraAuto') as HTMLButtonElement;
   private readonly velocidadeEl = document.getElementById('velocidade') as HTMLInputElement;
   private readonly velocidadeValorEl = document.getElementById('velocidadeValor')!;
+  private readonly resolucaoEl = document.getElementById('resolucao') as HTMLInputElement | null;
+  private readonly resolucaoValorEl = document.getElementById('resolucaoValor');
   private readonly sensTracoEl = document.getElementById('sensTraco') as HTMLInputElement | null;
   private readonly sensTracoValorEl = document.getElementById('sensTracoValor');
   private readonly habilidadesBtn = document.getElementById('habilidades') as HTMLButtonElement;
@@ -79,6 +83,12 @@ export class Hud {
       this.setVelocidade(v);
       cb.onVelocidade(v);
     });
+    // Arrastando, só o rótulo muda; o tamanho do desenho muda ao soltar
+    // (`change`): cada troca refaz os alvos de render.
+    this.resolucaoEl?.addEventListener('input', () => {
+      if (this.resolucaoValorEl) this.resolucaoValorEl.textContent = `${Math.round(Number(this.resolucaoEl!.value) * 100)}%`;
+    });
+    this.resolucaoEl?.addEventListener('change', () => cb.onResolucao(Number(this.resolucaoEl!.value)));
     this.sensTracoEl?.addEventListener('input', () => {
       const v = Number(this.sensTracoEl!.value);
       this.setSensTraco(v);
@@ -121,6 +131,15 @@ export class Hud {
     this.velocidadeValorEl.textContent = `${valor % 1 === 0 ? valor : valor.toFixed(1)}×`;
     const pos = Math.round((100 * Math.log10(valor)) / 3);
     if (this.velocidadeEl.value !== String(pos)) this.velocidadeEl.value = String(pos);
+  }
+
+  /** `escala` 0,5–1; `dpr` o resultado no perfil atual (ex.: 75 % · 1,5×). */
+  setResolucao(escala: number, dpr: number): void {
+    if (this.resolucaoValorEl) {
+      this.resolucaoValorEl.textContent = `${Math.round(escala * 100)}% · ${String(dpr).replace('.', ',')}×`;
+    }
+    const v = escala.toFixed(2);
+    if (this.resolucaoEl && this.resolucaoEl.value !== v) this.resolucaoEl.value = v;
   }
 
   setSensTraco(v: number): void {
