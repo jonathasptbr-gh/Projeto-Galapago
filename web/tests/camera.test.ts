@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, ALTURA_CAMERA_PADRAO, CameraRig } from '../src/controls';
+import {
+  ALTURA_CAMERA_MAX,
+  ALTURA_CAMERA_MIN,
+  ALTURA_CAMERA_PADRAO,
+  ALTURA_INTIMA_INICIO,
+  CameraRig,
+  DESLOCA_TELA_INTIMO,
+  PITCH_INTIMO_EXTRA,
+} from '../src/controls';
 
 const DEG = Math.PI / 180;
 
@@ -28,14 +36,60 @@ describe('câmera ortográfica do port', () => {
     const rig = new CameraRig();
     rig.setHeight(0);
     expect(rig.height).toBe(6);
-    expect(rig.pitch).toBeCloseTo((-60 + 25 * (19 / 17)) * DEG, 5); // ≈ −32,1°
-    // Nos 8 de antes, o pitch continua o mesmo de antes.
-    rig.setHeight(8);
-    expect(rig.pitch).toBeCloseTo(-35 * DEG, 5);
+    // A reta (≈ −32,1°) deitada mais 6° na vista íntima (2026-12-16): ≈ −26,1°.
+    expect(rig.pitch).toBeCloseTo((-60 + 25 * (19 / 17) + PITCH_INTIMO_EXTRA) * DEG, 5);
+    // Da altura 12 para cima, a reta de antes, sem mudança.
     rig.setHeight(12);
     expect(rig.height).toBeCloseTo(12, 5);
+    expect(rig.pitch).toBeCloseTo((-60 + 25 * (13 / 17)) * DEG, 5);
     const p12 = rig.pitch;
     rig.setHeight(7);
     expect(rig.pitch).toBeGreaterThan(p12); // aproximando, deita
+    // E deita sem degrau: a cada 0,05 de altura, menos de 0,2°.
+    for (let h = 6; h < 18.75; h += 0.05) {
+      rig.setHeight(h);
+      const a = rig.pitch;
+      rig.setHeight(h + 0.05);
+      expect(Math.abs(rig.pitch - a)).toBeLessThan(0.2 * DEG);
+    }
+  });
+
+  it('na vista íntima o foco fica no terço de baixo da tela; acima de 12, no centro', () => {
+    const rig = new CameraRig();
+    rig.setViewport(411, 839);
+    for (const yaw of [0, 1.1, -2.5]) {
+      rig.yaw = yaw;
+      rig.focusOn(5, 3, -7);
+      rig.setHeight(ALTURA_CAMERA_MIN);
+      rig.camera.updateMatrixWorld();
+      const ndc = rig.focus.clone().project(rig.camera);
+      expect(ndc.x).toBeCloseTo(0, 6);
+      expect(ndc.y).toBeCloseTo(-DESLOCA_TELA_INTIMO, 6);
+      expect(ndc.y).toBeLessThan(-1 / 3); // terço de baixo
+      // O centro da tela cai no plano do foco, à frente do animal.
+      const c = rig.centroTela.clone();
+      expect(c.y).toBeCloseTo(3, 6);
+      const cn = c.clone().project(rig.camera);
+      expect(cn.x).toBeCloseTo(0, 6);
+      expect(cn.y).toBeCloseTo(0, 6);
+      const frente = new THREE.Vector3();
+      rig.camera.getWorldDirection(frente);
+      frente.y = 0;
+      expect(c.clone().sub(rig.focus).dot(frente)).toBeGreaterThan(2);
+      // A câmera continua no raio do foco (cone de oclusão, tilt-shift).
+      const dirAoFoco = rig.focus.clone().sub(rig.camera.position).normalize();
+      expect(dirAoFoco.dot(rig.camera.getWorldDirection(new THREE.Vector3()))).toBeCloseTo(1, 9);
+      // A pinça pela tela acha o mesmo chão (o raio respeita o quadro deslocado).
+      const rect = { left: 0, top: 0, width: 411, height: 839 } as DOMRect;
+      const sy = ((1 - ndc.y) / 2) * 839;
+      const chao = rig.screenToGround(205.5, sy, rect, 3);
+      expect(chao).not.toBeNull();
+      expect(chao!.distanceTo(rig.focus)).toBeLessThan(1e-4);
+
+      rig.setHeight(ALTURA_INTIMA_INICIO);
+      rig.camera.updateMatrixWorld();
+      expect(rig.focus.clone().project(rig.camera).y).toBeCloseTo(0, 6);
+      expect(rig.centroTela.distanceTo(rig.focus)).toBeLessThan(1e-9);
+    }
   });
 });

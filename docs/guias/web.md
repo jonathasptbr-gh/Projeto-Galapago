@@ -294,6 +294,14 @@ caminho antigo no mesmo build.
   Chave
   `caixaSombraPelaTela` (etapa `sombra-caixa` no TESTE DE GPU);
   `__GALAPAGO__.caixaSombra` e `cacheSombra.folgaCaixa`/`folgaCaixaMin`.
+  **Duas faixas de zoom (2026-12-16):** com a vista íntima mais deitada
+  (−26° na 6, [criatura](criatura.md)) a caixa única iria a 5888 × 4672
+  (27,5 M texels, +53 %) em todo zoom. Agora a caixa é a da faixa em uso
+  (`FAIXAS_SOMBRA`): `longe` (alturas 12 a 18,75, a de partida) 4032 × 3456
+  em retrato (13,9 M, −23 % do mapa de antes), `perto` (6 a 13) 5888 × 4672;
+  a troca solta o mapa uma vez (`invalidarSombra('caixa')`), com folga de
+  12 a 13 contra o vaivém da pinça. A sombra centra no centro da tela
+  (`CameraRig.centroTela`), como a conta da caixa supõe.
 - **Mapa em 16 bits, cor R8 e fragmento vazio (lote 12):** o mapa do sol
   nasce na `sombra_tela` antes do three (que o reaproveita), igual ao dele
   mas com profundidade `UnsignedShortType` (D16: a câmera da sombra é

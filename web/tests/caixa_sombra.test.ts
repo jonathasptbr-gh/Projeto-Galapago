@@ -4,16 +4,21 @@ import {
   ALTURA_ACIMA,
   ALTURA_ABAIXO,
   CAIXA_ANTIGA,
+  FAIXAS_SOMBRA,
   aplicarCaixaSombra,
   caixaDaSombra,
+  faixaDaSombra,
   meiaCaixaDaVista,
 } from '../src/caixa_sombra';
 import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, pitchDaAltura } from '../src/controls';
 
 /** Os pontos da vista (raio na tela a cada altura) no plano da luz, varrendo giro e sol. */
-function maiorNaLuz(aspecto: number): { x: number; y: number } {
+function maiorNaLuz(
+  aspecto: number,
+  faixa: readonly [number, number] = [ALTURA_CAMERA_MIN, ALTURA_CAMERA_MAX],
+): { x: number; y: number } {
   let mx = 0, my = 0;
-  for (let h = ALTURA_CAMERA_MIN; h <= ALTURA_CAMERA_MAX + 1e-9; h += 0.25) {
+  for (let h = faixa[0]; h <= faixa[1] + 1e-9; h += 0.25) {
     const p = Math.abs(pitchDaAltura(h));
     const meia = h / 2;
     for (const y of [ALTURA_ACIMA, -ALTURA_ABAIXO]) {
@@ -53,6 +58,42 @@ describe('caixa da sombra pela tela (lote 12)', () => {
     const so6 = meiaCaixaDaVista(0.49, ALTURA_ACIMA, ALTURA_ABAIXO, [ALTURA_CAMERA_MIN, ALTURA_CAMERA_MIN]);
     expect(so18.meiaX).toBeLessThan(toda.meiaX);
     expect(so6.meiaX).toBeCloseTo(toda.meiaX, 6);
+  });
+
+  it('duas faixas de zoom: cada caixa cobre a sua, e só a íntima paga o mapa grande', () => {
+    for (const aspecto of [0.49, 1, 2.04]) {
+      for (const f of ['perto', 'longe'] as const) {
+        const m = meiaCaixaDaVista(aspecto, ALTURA_ACIMA, ALTURA_ABAIXO, FAIXAS_SOMBRA[f]);
+        const v = maiorNaLuz(aspecto, FAIXAS_SOMBRA[f]);
+        expect(m.meiaX).toBeGreaterThanOrEqual(v.x);
+        expect(m.meiaY).toBeGreaterThanOrEqual(v.y);
+      }
+      const perto = caixaDaSombra(aspecto, 4096, 16384, FAIXAS_SOMBRA.perto);
+      const longe = caixaDaSombra(aspecto, 4096, 16384, FAIXAS_SOMBRA.longe);
+      expect(longe.mapaX * longe.mapaY).toBeLessThan(perto.mapaX * perto.mapaY);
+    }
+    // Celular em pé (ALTA): no zoom de partida, menos texels que a caixa única de 0.1.45 (4608 × 3904).
+    const longe = caixaDaSombra(411 / 839, 4096, 16384, FAIXAS_SOMBRA.longe);
+    expect(longe.mapaX * longe.mapaY).toBeLessThan(4608 * 3904);
+    // As faixas se sobrepõem e juntas cobrem a pinça toda.
+    expect(FAIXAS_SOMBRA.perto[0]).toBe(ALTURA_CAMERA_MIN);
+    expect(FAIXAS_SOMBRA.longe[1]).toBe(ALTURA_CAMERA_MAX);
+    expect(FAIXAS_SOMBRA.perto[1]).toBeGreaterThan(FAIXAS_SOMBRA.longe[0]);
+  });
+
+  it('a faixa troca só fora da em uso (folga entre 12 e 13 contra o vaivém)', () => {
+    expect(faixaDaSombra(18.75, 'longe')).toBe('longe');
+    expect(faixaDaSombra(12, 'longe')).toBe('longe');
+    expect(faixaDaSombra(11.99, 'longe')).toBe('perto');
+    expect(faixaDaSombra(12.8, 'perto')).toBe('perto');
+    expect(faixaDaSombra(13.01, 'perto')).toBe('longe');
+    // A faixa escolhida sempre contém a altura.
+    let f: 'perto' | 'longe' = 'longe';
+    for (const h of [18, 12.5, 11.9, 12.6, 13.2, 12.1, 6, 12.9, 18.75]) {
+      f = faixaDaSombra(h, f);
+      expect(h).toBeGreaterThanOrEqual(FAIXAS_SOMBRA[f][0]);
+      expect(h).toBeLessThanOrEqual(FAIXAS_SOMBRA[f][1]);
+    }
   });
 
   it('mantém a densidade de texel de antes em x e em y (o mesmo desfoque em u)', () => {

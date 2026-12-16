@@ -84,12 +84,37 @@ export function meiaCaixaDaVista(
 }
 
 /**
+ * DUAS FAIXAS DE ZOOM (2026-12-16). A vista íntima deitada (−26° na altura 6,
+ * `controls`) pede um mapa de ~27,5 M texels; o resto da pinça, ~14 M. Uma
+ * caixa só para a faixa toda faria todo zoom pagar a íntima. Então a caixa é
+ * a da faixa em uso: `longe` cobre as alturas de 12 a 18,75 (a de partida),
+ * `perto` de 6 a 13. A troca solta o mapa (um passe de sombra refeito), e a
+ * folga entre 12 e 13 evita trocar de novo a cada vaivém da pinça perto de 12.
+ */
+export type FaixaSombra = 'perto' | 'longe';
+export const FAIXAS_SOMBRA: Readonly<Record<FaixaSombra, readonly [number, number]>> = {
+  perto: [ALTURA_CAMERA_MIN, 13],
+  longe: [12, ALTURA_CAMERA_MAX],
+};
+
+/** A faixa para esta altura, partindo da em uso (troca só fora dela). */
+export function faixaDaSombra(altura: number, atual: FaixaSombra): FaixaSombra {
+  if (atual === 'longe') return altura < FAIXAS_SOMBRA.longe[0] ? 'perto' : 'longe';
+  return altura > FAIXAS_SOMBRA.perto[1] ? 'longe' : 'perto';
+}
+
+/**
  * A caixa e o mapa para o aspecto da tela e o lado do mapa do perfil
  * (`lado` é o de antes, para a caixa de 68 × 92 u: define a densidade).
  * `maxTex`: o maior lado que a GPU aceita (a densidade cai só se passar dele).
  */
-export function caixaDaSombra(aspecto: number, lado: number, maxTex = 16384): CaixaSombra {
-  const { meiaX, meiaY } = meiaCaixaDaVista(aspecto);
+export function caixaDaSombra(
+  aspecto: number,
+  lado: number,
+  maxTex = 16384,
+  alturas: readonly [number, number] = [ALTURA_CAMERA_MIN, ALTURA_CAMERA_MAX],
+): CaixaSombra {
+  const { meiaX, meiaY } = meiaCaixaDaVista(aspecto, ALTURA_ACIMA, ALTURA_ABAIXO, alturas);
   const texX = (2 * CAIXA_ANTIGA.meiaX) / lado;
   const texY = (2 * CAIXA_ANTIGA.meiaY) / lado;
   const teto = Math.max(PASSO_MAPA, Math.floor(maxTex / PASSO_MAPA) * PASSO_MAPA);
@@ -113,9 +138,10 @@ export function aplicarCaixaSombra(
   lado: number,
   ligada: boolean,
   maxTex = 16384,
+  alturas: readonly [number, number] = [ALTURA_CAMERA_MIN, ALTURA_CAMERA_MAX],
 ): boolean {
   const c: CaixaSombra = ligada
-    ? caixaDaSombra(aspecto, lado, maxTex)
+    ? caixaDaSombra(aspecto, lado, maxTex, alturas)
     : { meiaX: CAIXA_ANTIGA.meiaX, meiaY: CAIXA_ANTIGA.meiaY, mapaX: lado, mapaY: lado };
   const cam = sombra.camera as THREE.OrthographicCamera;
   const mudouCaixa = cam.left !== -c.meiaX || cam.right !== c.meiaX || cam.top !== c.meiaY || cam.bottom !== -c.meiaY;

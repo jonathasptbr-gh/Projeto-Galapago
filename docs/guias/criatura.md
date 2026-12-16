@@ -29,8 +29,17 @@ redesenhado com o operador ([conceito](../conceito/nucleo.md)).
   dela, recua pela linha do salto até o pouso válido. Segurar com rota: sprint com gasto de energia;
   segurar parado em terreno escavável: escavar. Pinça controla zoom (altura
   ortográfica de 6 a 18,75, partida na máxima; o pitch segue a reta de
-  `pitchDaAltura`, ≈ −50,8° longe e ≈ −32,1° perto — faixa do operador em
-  2026-12-15, antes 8 a 25 com partida em 18,75); barra
+  `pitchDaAltura`, ≈ −50,8° longe — faixa do operador em
+  2026-12-15, antes 8 a 25 com partida em 18,75). **Vista íntima**
+  (operador, 2026-12-16): abaixo da altura 12 a câmera deita até 6° a mais
+  (≈ −26,1° na 6, era −32,1°) e o quadro sobe até 0,4 da meia altura, com o
+  animal a 30 % da altura da tela a partir de baixo (terço de baixo): a vista
+  passa por cima dele e mostra mais do que vem à frente (na 6, o chão visto
+  à frente vai de ~5,6 a ~9,6 u). As duas entram suaves de 12 a 6; de 12 para
+  cima nada muda. O deslocamento é do quadro (`top`/`bottom` da ortográfica),
+  não da câmera: ela segue no raio do foco, então o cone de oclusão, o
+  tilt-shift pela distância e o modo pixel ficam iguais; a sombra e o céu
+  centram em `CameraRig.centroTela` (o centro da tela no plano do foco); barra
   lateral gira a câmera. `pointercancel`/aba oculta cancelam o gesto inacabado,
   sem transformá-lo em tiro.
 - **Sensibilidade do traço (2026-12-15):** slider em Opções > CONTROLE E

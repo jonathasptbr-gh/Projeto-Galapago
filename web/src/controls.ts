@@ -13,17 +13,51 @@ export const ALTURA_CAMERA_MAX = 18.75;
 export const ALTURA_CAMERA_PADRAO = ALTURA_CAMERA_MAX;
 
 /**
- * Pitch pelo zoom: a mesma reta desde 2026-12-04 (altura 25 → −60°, 8 → −35°),
- * só que estendida — 18,75 → ≈ −50,8° (o de partida de antes) e 6 → ≈ −32,1°,
- * mais deitada na vista íntima.
+ * VISTA ÍNTIMA (operador, 2026-12-16): no zoom mais próximo a câmera deita
+ * mais e o animal desce para o terço de baixo da tela — a vista passa por cima
+ * dele e mostra mais do que vem à frente. As duas coisas entram suaves entre a
+ * altura `ALTURA_INTIMA_INICIO` (nada muda daí para cima) e a mínima (tudo).
+ */
+export const ALTURA_INTIMA_INICIO = 12;
+/** Graus a mais de deitar na altura mínima (−32,1° → −26,1°). */
+export const PITCH_INTIMO_EXTRA = 6;
+/**
+ * Quanto a tela sobe na altura mínima, em fração da meia altura: o foco fica
+ * em NDC y = −0,4, a 30% da altura da tela a partir de baixo.
+ */
+export const DESLOCA_TELA_INTIMO = 0.4;
+
+/** 0 da altura `ALTURA_INTIMA_INICIO` para cima, 1 na mínima, suave entre elas. */
+export function pesoIntimo(altura: number): number {
+  const t = THREE.MathUtils.clamp(
+    (ALTURA_INTIMA_INICIO - altura) / (ALTURA_INTIMA_INICIO - ALTURA_CAMERA_MIN), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Pitch pelo zoom: a mesma reta desde 2026-12-04 (altura 25 → −60°), estendida
+ * — 18,75 → ≈ −50,8° (o de partida de antes) — e, abaixo de 12, deitada mais
+ * `PITCH_INTIMO_EXTRA` (6 → ≈ −26,1°; era −32,1°).
  */
 export function pitchDaAltura(altura: number): number {
-  return (-60 + (25 * (25 - altura)) / 17) * DEG;
+  return (-60 + (25 * (25 - altura)) / 17 + PITCH_INTIMO_EXTRA * pesoIntimo(altura)) * DEG;
+}
+
+/** Quanto a tela sobe (fração da meia altura) nesta altura: 0 acima de 12, 0,4 na mínima. */
+export function deslocamentoDaTela(altura: number): number {
+  return DESLOCA_TELA_INTIMO * pesoIntimo(altura);
 }
 
 export class CameraRig {
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 200);
   readonly focus = new THREE.Vector3();
+  /**
+   * O ponto do chão do foco (y = `focus.y`) no CENTRO da tela. É o foco,
+   * salvo na vista íntima, em que a tela sobe e o centro fica à frente do
+   * animal. A sombra do sol e o céu centram aqui (a caixa da sombra é pela
+   * tela, `caixa_sombra`).
+   */
+  readonly centroTela = new THREE.Vector3();
   yaw = 0;
   pitch = -60 * DEG;
   /**
@@ -36,6 +70,7 @@ export class CameraRig {
   aspect = 1;
   private readonly euler = new THREE.Euler(0, 0, 0, 'YXZ');
   private readonly back = new THREE.Vector3();
+  private readonly cima = new THREE.Vector3();
   private readonly raycaster = new THREE.Raycaster();
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private readonly ndc = new THREE.Vector2();
@@ -59,10 +94,14 @@ export class CameraRig {
 
   updateProjection(): void {
     const hh = this.height / 2;
+    // A tela sobe na vista íntima: a câmera continua no raio do foco (o cone
+    // de oclusão, o tilt-shift pela distância e o modo pixel seguem iguais),
+    // só o quadro é deslocado para cima e o foco desce na tela.
+    const s = hh * deslocamentoDaTela(this.height);
     this.camera.left = -hh * this.aspect;
     this.camera.right = hh * this.aspect;
-    this.camera.top = hh;
-    this.camera.bottom = -hh;
+    this.camera.top = hh + s;
+    this.camera.bottom = -hh + s;
     this.camera.near = 1;
     this.camera.far = 200;
     this.camera.updateProjectionMatrix();
@@ -74,6 +113,15 @@ export class CameraRig {
     this.back.set(0, 0, 1).applyEuler(this.euler);
     this.camera.position.copy(this.focus).addScaledVector(this.back, this.distance);
     this.camera.lookAt(this.focus);
+    // Centro da tela no plano do foco: sobe `s` no "cima" da câmera e desce
+    // pelo raio da vista (−back) até y = focus.y.
+    const s = (this.camera.top + this.camera.bottom) / 2;
+    this.centroTela.copy(this.focus);
+    if (s !== 0) {
+      this.cima.set(0, 1, 0).applyEuler(this.euler);
+      const t = this.back.y < -1e-6 || this.back.y > 1e-6 ? (this.cima.y * s) / this.back.y : 0;
+      this.centroTela.addScaledVector(this.cima, s).addScaledVector(this.back, -t);
+    }
   }
 
   follow(x: number, y: number, z: number, dt: number): void {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ALTURA_CAMERA_PADRAO, CameraRig } from './controls';
-import { aplicarCaixaSombra, ultimaCaixa } from './caixa_sombra';
+import { FAIXAS_SOMBRA, aplicarCaixaSombra, faixaDaSombra, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
 import { Overlays } from './overlays';
 import { PathView, comprimentoTraco, pontoEm } from './path_view';
@@ -201,6 +201,8 @@ const nuvemCratera = new NuvemCrateraView(scene);
 const contatoNuvem: ContatoRespingo = { x: 0, y: 0, z: 0, nivel: null, leito: 0 };
 const tamanhoRespingo = new THREE.Vector2();
 const rig = new CameraRig();
+/** A faixa de zoom da caixa da sombra em uso (`caixa_sombra`: perto 6–13, longe 12–18,75). */
+let faixaSombra: FaixaSombra = 'longe';
 // L3.2: o chunk fora da vista sai do percurso da câmera principal (não da sombra).
 ligarRecorteDeChunks(pipeline.renderer, scene, {
   camera: () => rig.camera,
@@ -2212,7 +2214,16 @@ function ajustarCaixaSombra(): boolean {
   const sombra = world?.sun.shadow;
   if (!sombra) return false;
   return aplicarCaixaSombra(sombra, rig.aspect, PERFIS[qualidade].sombraMapa, OTIM.caixaSombraPelaTela,
-    pipeline.renderer.capabilities.maxTextureSize);
+    pipeline.renderer.capabilities.maxTextureSize, FAIXAS_SOMBRA[faixaSombra]);
+}
+
+
+/** A pinça saiu da faixa da caixa: troca a caixa (e o mapa) para a outra. */
+function seguirFaixaSombra(): void {
+  const f = faixaDaSombra(rig.height, faixaSombra);
+  if (f === faixaSombra) return;
+  faixaSombra = f;
+  if (ajustarCaixaSombra()) invalidarSombra('caixa');
 }
 
 /**
@@ -2350,7 +2361,10 @@ function syncViews(dt: number): void {
   );
   // L1.13d: com céu, o `ceu.atualizar` deste quadro reescreve a mesma luz
   // inteira (posição, alvo e matrizes) e ninguém a lê antes dele.
-  if (!(OTIM.umSolSo && tempo && clima && ceu)) world.updateSun(rig.focus);
+  // A sombra centra no centro da tela (na vista íntima ele fica à frente do
+  // animal: `CameraRig.centroTela`), como a caixa dela supõe.
+  seguirFaixaSombra();
+  if (!(OTIM.umSolSo && tempo && clima && ceu)) world.updateSun(rig.centroTela);
 }
 
 /** Lote 8: quadros do laço desde o boot (a abertura olha os primeiros). */
@@ -2497,7 +2511,7 @@ function loop(now: number): void {
     const et = tempo.estado();
     etQuadro = et;
     climaAgora = clima.atualizar(et);
-    ceu.atualizar(et, climaAgora, rig.focus, dt);
+    ceu.atualizar(et, climaAgora, rig.centroTela, dt);
     // R4: no banhado a névoa baixa engrossa de madrugada e de manhã cedo, mais
     // provável em clima úmido; entra e sai em ~3 s (andar até o pântano, ou o
     // sorteio do dia virando ao meio-dia), nunca de estalo.
