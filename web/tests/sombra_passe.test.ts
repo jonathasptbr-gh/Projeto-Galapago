@@ -217,8 +217,17 @@ describe('material de profundidade por variante (L1.3a)', () => {
     const v = a.customDepthMaterial as THREE.MeshDepthMaterial;
     const padrao = new THREE.MeshDepthMaterial();
     expect(v.depthPacking).toBe(padrao.depthPacking);
+    // Lote 12: com o fragmento vazio a chave ganha o sufixo; sem ele, é a do interno (o mesmo programa).
+    expect(v.customProgramCacheKey()).toBe(padrao.customProgramCacheKey() + '|frag-vazio');
+    const shader = { fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', vertexShader: '', uniforms: {} };
+    v.onBeforeCompile(shader as never, null as never);
+    expect(shader.fragmentShader).toBe('void main() {}\n');
+    v.alphaTest = 0.5;
+    const recorte = { fragmentShader: 'x', vertexShader: '', uniforms: {} };
+    v.onBeforeCompile(recorte as never, null as never);
+    expect(recorte.fragmentShader).toBe('x');
     expect(v.customProgramCacheKey()).toBe(padrao.customProgramCacheKey());
-    expect(v.onBeforeCompile.toString()).toBe(padrao.onBeforeCompile.toString());
+    v.alphaTest = 0;
     expect(v.map).toBeNull();
     expect(v.alphaTest).toBe(0);
   });

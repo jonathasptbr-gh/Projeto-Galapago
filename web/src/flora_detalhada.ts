@@ -39,7 +39,7 @@ import { PORTES } from './sim/vento_porte';
 import { aplicarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { aplicarNeveNoObjeto } from './neve_objetos';
 import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
-import { profundidadeSemCor } from './sombra_tela';
+import { comFragmentoVazio, profundidadeSemCor } from './sombra_tela';
 import { invalidarSombra, vigiarNaSombra } from './sombra_cache';
 import type { ChaoUniforms } from './chao_view';
 import type { MapaGerado } from './sim/mapa/janela';
@@ -604,8 +604,9 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   // O azevinho é perene: neve e chuva sim, a cor do outono não (como a conífera).
   aplicarFolhagem(f2.perene, { ...opcoes.folhagem, uQueda: { value: 0 }, uMistura: { value: 0 } }, false);
 
-  const sombraArvore = criarSombraCurva();
-  const sombraCopa = criarSombraCopa(opcoes.folhagem.uQueda);
+  // Lote 12: sem `alphaTest` na malha (a flora não recorta), fragmento vazio (`OTIM.sombraFragmentoVazio`).
+  const sombraArvore = comFragmentoVazio(criarSombraCurva());
+  const sombraCopa = comFragmentoVazio(criarSombraCopa(opcoes.folhagem.uQueda));
   // L3.5/C3: a queda das copas entra na profundidade; o limiar de cada tufo
   // (`hash` da GPU, e na T3 `mix(aT3.w, hash, 0,25)`) fica em [0, 1]. O
   // cache da sombra redesenha quando a queda anda por essa faixa.

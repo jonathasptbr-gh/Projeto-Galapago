@@ -126,6 +126,29 @@ export const OTIM = {
    * Desligada: todas as instâncias do chunk, como antes.
    */
   recorteFloraTela: true,
+  /**
+   * Lote 12: a caixa da câmera da sombra sai da pegada da vista no aspecto
+   * real da tela, em toda a faixa de zoom, com giro e sol livres
+   * (`caixa_sombra`), e o mapa mantém a densidade de texel do perfil (o mesmo
+   * desfoque em unidades de mundo); refeita quando o aspecto muda. Desligada:
+   * ±34 × ±46 u e o mapa quadrado do perfil, como antes.
+   */
+  caixaSombraPelaTela: true,
+  /**
+   * Lote 12: o mapa de sombra em profundidade de 16 bits (`DepthTexture`
+   * `UnsignedShortType`, feita por nós antes do three; ele a reaproveita). A
+   * câmera da sombra é ortográfica (profundidade linear): 179 u em 65 536
+   * degraus = 0,003 u, bem abaixo do `bias` (0,07 u). Desligada: 24/32 bits.
+   */
+  sombraD16: true,
+  /**
+   * Lote 12: o material de profundidade de quem não recorta por alfa (as
+   * variantes: chão, rochas, malhas comuns; e os da árvore quando a malha não
+   * tem `alphaTest`) roda um fragmento vazio: a cor do mapa nunca é lida.
+   * Quem recorta (copa T3, cartões com `alphaTest`, planos de corte) mantém o
+   * fragmento. Desligada: o fragmento do three (empacota a profundidade).
+   */
+  sombraFragmentoVazio: true,
   // --- CPU: checagens repetidas por quadro (todas com o mesmo número) ---
   /** L1.1/L1.5/N3: o teto do nível da água pula a hidrografia (câmera, chão, corpo, respingo). */
   tetoDaAgua: true,

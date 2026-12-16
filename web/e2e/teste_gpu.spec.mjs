@@ -127,9 +127,9 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
       });
       return g.testeGpu.teste.progresso.total;
     });
-    // ALTA: 19 etapas (sombra ×5, grama, copas, flora, flora-recorte, água ×2, chão, céu, feixes,
+    // ALTA: 23 etapas (sombra ×8, grama ×2, copas, flora, flora-recorte, água ×2, chão, céu, feixes,
     // névoa, partículas, lobo, resolução ×2), cada uma em 2 blocos (referência, etapa), + a referência longa.
-    expect(inicio).toBe(39);
+    expect(inicio).toBe(47);
     const visto = new Set();
     for (let k = 0; k < 900; k++) {
       const s = await page.evaluate(() => {
@@ -154,7 +154,8 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(fim.motivo).toBeNull();
     expect([...visto].sort()).toEqual([
       'agua', 'agua-luz', 'ceu', 'chao', 'copas', 'dpr-1', 'dpr-1.5', 'feixes', 'flora', 'flora-recorte', 'grama',
-      'lobo', 'nevoa', 'particulas', 'ref', 'sombra', 'sombra-l5', 'sombra-mapa-2048', 'sombra-p0', 'sombra-p1',
+      'grama-prepasse', 'lobo', 'nevoa', 'particulas', 'ref', 'sombra', 'sombra-caixa', 'sombra-d24', 'sombra-frag',
+      'sombra-l5', 'sombra-mapa-2048', 'sombra-p0', 'sombra-p1',
     ]);
     expect(fim.estadoFim).toEqual(antes.estado);
     expect(fim.dif).toBe(0);
@@ -163,9 +164,9 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(reg.versao).toMatch(/^0\.\d+\.(\d+|dev)$/);
     expect(reg.dispositivo).toBeTruthy();
     expect(reg.resultado.referencias).toHaveLength(3);
-    expect(reg.resultado.etapas).toHaveLength(19);
+    expect(reg.resultado.etapas).toHaveLength(23);
     for (const e of reg.resultado.etapas) expect(e.quadros).toBeGreaterThanOrEqual(1);
-    await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(21);
+    await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(25);
     await expect(page.locator('#testeGpuResultado')).toContainText('teste_gpu no COPIAR REGISTRO');
   });
 

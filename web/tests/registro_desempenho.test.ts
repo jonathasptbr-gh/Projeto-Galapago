@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   AcumuladorJanela,
   AnelSerie,
+  capacidadesWebgl,
+  capacidadesWebgpu,
   CAP_QUADROS,
   CAP_SERIE,
   COLUNAS,
@@ -483,5 +485,64 @@ describe('registro detalhado — lote 8: piores da sessão, pico de job e abertu
     expect(p.long_animation_frames.map((l) => l.ms)).toEqual([74, 73, 72, 71, 70, 69, 68, 67, 66, 65]);
     const a = r.resumoAbertura() as { long_animation_frames: Array<{ ms: number }> };
     expect(a.long_animation_frames.map((l) => l.ms)).toEqual([60, 61, 62, 63]);
+  });
+});
+
+describe('capacidades e ritmo do rAF (lote 12)', () => {
+  it('ritmo: média e percentis só da janela curta', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    for (let i = 0; i < 200; i++) quadro(r, c, 33.3, 2, 2); // fora da janela de 3 s
+    for (let i = 0; i < 90; i++) quadro(r, c, i % 10 === 0 ? 25 : 16.7, 2, 2);
+    const rit = r.ritmo(c.t(), 1500);
+    expect(rit.janela_ms).toBe(1500);
+    expect(rit.n).toBeGreaterThan(50);
+    expect(rit.n).toBeLessThan(100);
+    expect(rit.p50).toBeCloseTo(16.7, 1);
+    expect(rit.max).toBeLessThanOrEqual(25);
+    expect(rit.media).toBeGreaterThan(16.7);
+    expect(rit.media).toBeLessThan(18);
+    expect(new RegistroDesempenho(c.agora).ritmo(c.t())).toEqual({ janela_ms: 3000, n: 0 });
+  });
+
+  it('WebGL: renderer sem máscara, extensões, limites e precisão de um contexto de mentira', () => {
+    const P: Record<number, unknown> = { 1: 'WebKit WebGL', 2: 'WebKit', 3: 'WebGL 2.0', 4: 'GLSL ES 3.00', 10: 'ANGLE (Qualcomm, Adreno (TM) 750)', 11: 'Google Inc. (Qualcomm)', 20: 16384, 21: 4, 22: new Int32Array([16384, 16384]), 30: null };
+    const gl = {
+      RENDERER: 1, VENDOR: 2, VERSION: 3, SHADING_LANGUAGE_VERSION: 4, MAX_TEXTURE_SIZE: 20, MAX_SAMPLES: 21, MAX_VIEWPORT_DIMS: 22,
+      COMPRESSED_TEXTURE_FORMATS: 30, FRAGMENT_SHADER: 0, VERTEX_SHADER: 1, HIGH_FLOAT: 0, MEDIUM_FLOAT: 1,
+      getExtension: (n: string) => (n === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL: 10, UNMASKED_VENDOR_WEBGL: 11 } : null),
+      getParameter: (p: number) => P[p],
+      getSupportedExtensions: () => ['EXT_color_buffer_float', 'OES_texture_float_linear'],
+      getShaderPrecisionFormat: (_s: number, t: number) => ({ rangeMin: t ? 15 : 127, rangeMax: t ? 15 : 127, precision: t ? 10 : 23 }),
+      getContextAttributes: () => ({ antialias: false }),
+    } as unknown as WebGL2RenderingContext;
+    const cap = capacidadesWebgl(gl);
+    expect(cap.renderer_sem_mascara).toBe('ANGLE (Qualcomm, Adreno (TM) 750)');
+    expect(cap.extensoes).toEqual(['EXT_color_buffer_float', 'OES_texture_float_linear']);
+    expect(cap.limites).toEqual({ MAX_TEXTURE_SIZE: 16384, MAX_SAMPLES: 4, MAX_VIEWPORT_DIMS: [16384, 16384] });
+    expect((cap.precisao as Record<string, unknown>).frag_mediump).toEqual([15, 15, 10]);
+    expect(cap.formatos_comprimidos).toBe(0);
+    expect(JSON.parse(JSON.stringify(cap))).toEqual(cap);
+  });
+
+  it('WebGPU: só o adaptador (info, recursos, limites); sem gpu é null', async () => {
+    expect(await capacidadesWebgpu({})).toBeNull();
+    let pediuDevice = false;
+    const adaptador = {
+      info: { vendor: 'qualcomm', architecture: 'adreno-7xx', device: '', description: '' },
+      features: new Set(['timestamp-query', 'float32-filterable']),
+      limits: { maxTextureDimension2D: 16384, maxBufferSize: 268435456, outro: 1 },
+      isFallbackAdapter: false,
+      requestDevice: () => { pediuDevice = true; },
+    };
+    const r = await capacidadesWebgpu({ gpu: { requestAdapter: async () => adaptador } });
+    expect(r).toEqual({
+      adaptador: { vendor: 'qualcomm', architecture: 'adreno-7xx', device: '', description: '', fallback: false },
+      recursos: ['float32-filterable', 'timestamp-query'],
+      limites: { maxTextureDimension2D: 16384, maxBufferSize: 268435456 },
+    });
+    expect(pediuDevice).toBe(false);
+    expect(await capacidadesWebgpu({ gpu: { requestAdapter: async () => null } })).toEqual({ adaptador: null });
+    expect(await capacidadesWebgpu({ gpu: { requestAdapter: async () => { throw new Error('bloqueado'); } } })).toEqual({ erro: 'bloqueado' });
   });
 });

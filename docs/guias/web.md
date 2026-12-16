@@ -88,6 +88,15 @@ vaga do quadro lento ao chegar (não some com o anel). Com a chave desligada
 no boot, o contador de GL não é instalado; desligada depois, o cronômetro de
 GPU próprio do registro sai do `Pipeline` (o do `?perf=1` fica).
 Tudo em anéis pré-alocados; o painel ganha a linha `fases` (4 mais caras).
+Lote 12: `capacidades` (colhidas uma vez, nada pede permissão): `webgl`
+(renderer e fabricante com e sem máscara, extensões, limites como
+`MAX_TEXTURE_SIZE` e `MAX_SAMPLES`, precisão do float no fragmento,
+atributos do contexto), `webgpu` (só o adaptador: info, recursos e limites,
+sem `requestDevice`; `null` sem `navigator.gpu`, `pendente` até a promessa
+voltar), `ambiente` (dpr da tela e do jogo, tela, janela, buffer,
+orientação) e `ritmo_raf` (média e p5/p50/p95/p99/máx dos intervalos do rAF
+nos últimos 3 s); e `sombra` (caixa em u, mapa, bits da profundidade,
+fragmento vazio, `folga_caixa_min_u` e a faixa de altura lida).
 
 ### Testes lentos
 
@@ -250,6 +259,35 @@ caminho antigo no mesmo build.
   custou mais); o registro detalhado do aparelho diz se compensa. Chave `cacheSombra`; o botão **SOMBRA
   GUARDADA** liga com 0,5 ou 1 px de atraso (`AJUSTE_CACHE`) e o painel debug
   mostra a parte dos quadros que remendou.
+- **Caixa da sombra pela tela (lote 12, [`caixa_sombra.ts`](../../web/src/caixa_sombra.ts)):**
+  a caixa da câmera da sombra sai da pegada da vista no aspecto real da tela,
+  em toda a faixa de zoom (cada altura com o pitch dela), com giro livre e
+  qualquer sol; o mapa mantém o texel de antes (68/4096 u em x, 92/4096 u em
+  y: o mesmo desfoque e o mesmo encaixe em u) e é refeito quando o aspecto
+  muda (giro do aparelho, janela). Quem dimensiona é a **vista íntima** (6,
+  −32°): a copa de ~20 u acima do foco na borda de baixo da tela fica a ~37 u
+  dele, além dos ±34 u de antes. Caixa ALTA: retrato 76,5 × 87,7 u, mapa
+  4608 × 3904; paisagem 1,78: 77,6 × 87,7 u, 4672 × 3904 (antes 68 × 92 u,
+  4096²). Medido (SwiftShader, campo e mata, zoom 6 e 18,75, 4 giros, 12 h e
+  17 h): a folga entre a região lida (topo de quem projeta + a margem de 3 u
+  do corte) e a borda foi de −8,3 u (caixa de antes) para −4,4 u — o que
+  falta é a margem de 3 u na vista deitada: o topo real cabe. Prova de imagem
+  (SwiftShader, mata, 822 × 1678 e 1920 × 1080; parado, girado, sol baixo e
+  zoom 6), o mesmo quadro com as chaves do lote 12 desligadas e ligadas: no
+  máximo 0,14 % dos pixels mudam, de 6 a 15 níveis (reamostragem do mapa).
+  Chave
+  `caixaSombraPelaTela` (etapa `sombra-caixa` no TESTE DE GPU);
+  `__GALAPAGO__.caixaSombra` e `cacheSombra.folgaCaixa`/`folgaCaixaMin`.
+- **Mapa em 16 bits, cor R8 e fragmento vazio (lote 12):** o mapa do sol
+  nasce na `sombra_tela` antes do three (que o reaproveita), igual ao dele
+  mas com profundidade `UnsignedShortType` (D16: a câmera da sombra é
+  ortográfica, 179 u em 65 536 degraus = 0,003 u, bem abaixo do `bias` de
+  0,07 u) e a cor, que ninguém lê, em R8. ALTA retrato: 36 + 18 MB no lugar
+  de 67 + 67 MB (−80 MB; paisagem −79 MB). Os materiais de profundidade de quem não recorta por alfa
+  (as variantes do L1.3a e os das árvores) compilam `void main() {}` no
+  fragmento; a copa T3 e quem tem `alphaTest`/planos de corte seguem com o
+  dele. Chaves `sombraD16` (etapa `sombra-d24`) e `sombraFragmentoVazio`
+  (etapa `sombra-frag`).
 - **Tesoura da sombra (L5, lote 6):** o mapa 4096² cobre 68 × 92 u, mas só
   um retângulo dele pode ser lido: a caixa da vista entre o chão visto e o
   topo de quem projeta + 3 u, com a folga do filtro (a mesma caixa que o cache
@@ -580,7 +618,7 @@ DEBUG** das opções (guardado em `localStorage`, `galapago-debug` e
 lógica pura, [`teste_gpu_jogo.ts`](../../web/src/teste_gpu_jogo.ts) etapas e
 botão) mede quanto cada etapa do desenho custa no aparelho, onde não há
 `EXT_disjoint_timer_query_webgl2`. Leva ~1 min (até 8 s esperando a cena
-parar + 20 itens de 0,8 s de aquecimento e 2,2 s de medida, no mínimo 8 e 24
+parar + 24 itens de 0,8 s de aquecimento e 2,2 s de medida, no mínimo 8 e 24
 quadros).
 
 - **Jogo parado:** espera não haver troca de janela nem preparo pendente e o
@@ -604,18 +642,24 @@ quadros).
   Desligada: a de antes (referência, metade das etapas, referência, a outra
   metade, referência; a diferença contra a referência interpolada).
 - **Etapas (ALTA):** passe da sombra do sol (`shadowMap.autoUpdate`), mapa de
-  sombra 2048, sombra guardada (P1, parado), sombra sem P1/P2, sombra sem
-  o lote 6 (tesoura, corte e índice; negativa = quanto eles poupam), grama, copas
+  sombra na densidade do 2048, caixa de antes (68 × 92 u, 4096²), sombra em
+  24 bits, sombra sem o fragmento vazio (as três do lote 12: negativa = quanto
+  a novidade poupa; a do fragmento compila o programa de antes no 1º bloco,
+  descartado), sombra guardada (P1, parado), sombra sem P1/P2, sombra sem
+  o lote 6 (tesoura, corte e índice; negativa = quanto eles poupam), grama,
+  grama com o pré-passe dos cartões (`prepasseCartoes`, reserva ligada só no
+  bloco: negativa = o pré-passe poupa), copas
   (folhas), flora inteira, água (lagos, rios, poças), luz da água (refração,
   reflexo, cáusticas), chão e relevo, céu, feixes e tilt-shift (o passe em
   meia resolução), névoa e bruma do passe final, partículas e respingos,
   lobo, resolução 1,5× e 1× (custo por pixel × por geometria). Só `visible`,
-  uniforms, mapa de sombra, chaves OTIM e `setDpr`: nenhum programa novo.
+  uniforms, mapa de sombra, chaves OTIM e `setDpr`: nenhum programa novo além
+  do fragmento de antes e do pré-passe (compilados no 1º bloco, descartado).
   Fora: o passe final em si (não dá para tirar sem quebrar a imagem), o FXAA
   (a 2× já fica desligado), a copa T3 × a do estilo (troca de material) e o
   passe de sombra por objeto.
-- **Restauração:** cada etapa devolve o seu desfazer; a base (OTIM, dpr, mapa,
-  `autoUpdate`, bruma) é guardada no início e conferida no fim. Fim normal,
+- **Restauração:** cada etapa devolve o seu desfazer; a base (OTIM, dpr, mapa
+  e caixa da sombra, `autoUpdate`, bruma) é guardada no início e conferida no fim. Fim normal,
   cancelar (o botão vira CANCELAR TESTE), fechar o painel, tocar outra opção,
   app em segundo plano, contexto perdido ou erro passam pelo mesmo caminho.
 - **Resultado:** tabela no painel (etapa desligada, ms, diferença, % do

@@ -339,10 +339,57 @@ export function profundidadeSemCor<M extends THREE.Material>(m: M): M {
   return m;
 }
 
+/*
+ * FRAGMENTO VAZIO (lote 12, `OTIM.sombraFragmentoVazio`). O mapa de sombra é
+ * lido só pela profundidade; o fragmento do `MeshDepthMaterial` empacota a
+ * profundidade numa cor que ninguém lê (e, na GPU de ladrilhos, um fragmento
+ * que não faz nada deixa o teste de profundidade correr sem sombrear). Nos
+ * materiais marcados aqui, o programa compilado sem recorte por alfa (sem
+ * `alphaTest`, `alphaMap` nem planos de corte: o three os copia da malha
+ * antes de cada desenho e eles entram na chave do programa) troca o
+ * fragmento por `void main() {}`. A profundidade vem do vértice: o mapa é o
+ * mesmo. Quem recorta (copa T3, cartões) segue com o fragmento.
+ */
+const FRAGMENTO_VAZIO = 'void main() {}\n';
+const materiaisVazios = new Set<THREE.Material>();
+let vazioAplicado = true;
+
+/** O programa deste material de profundidade pode ter o fragmento vazio? */
+function semRecorte(m: THREE.MeshDepthMaterial): boolean {
+  return !(m.alphaTest > 0) && !m.alphaMap && !m.alphaHash
+    && !(m.clipShadows && Array.isArray(m.clippingPlanes) && m.clippingPlanes.length !== 0);
+}
+
+/**
+ * Marca um material de profundidade (sem recorte próprio no fragmento) para o
+ * fragmento vazio. Chamar DEPOIS dos outros remendos (`onBeforeCompile` e
+ * `customProgramCacheKey` deles são encadeados aqui). Devolve o próprio material.
+ */
+export function comFragmentoVazio<M extends THREE.MeshDepthMaterial>(m: M): M {
+  const anterior = m.onBeforeCompile;
+  // A chave de antes, fixa (como os outros remendos fazem): sem o fragmento
+  // vazio, o programa é o mesmo de antes (a variante divide o do interno).
+  const chave = m.customProgramCacheKey.call(m);
+  m.onBeforeCompile = (shader, renderer): void => {
+    anterior.call(m, shader, renderer);
+    if (vazioAplicado && semRecorte(m)) shader.fragmentShader = FRAGMENTO_VAZIO;
+  };
+  m.customProgramCacheKey = (): string => chave + (vazioAplicado && semRecorte(m) ? '|frag-vazio' : '');
+  materiaisVazios.add(m);
+  m.addEventListener('dispose', () => materiaisVazios.delete(m));
+  return m;
+}
+
+function aplicarFragmentoVazio(ligado: boolean): void {
+  if (ligado === vazioAplicado) return;
+  vazioAplicado = ligado;
+  for (const m of materiaisVazios) m.needsUpdate = true;
+}
+
 function varianteDe(chave: number): THREE.MeshDepthMaterial {
   let m = variantes.get(chave);
   if (!m) {
-    m = profundidadeSemCor(new THREE.MeshDepthMaterial());
+    m = comFragmentoVazio(profundidadeSemCor(new THREE.MeshDepthMaterial()));
     m.name = `sombra-variante-${chave}`;
     variantes.set(chave, m);
     materiaisVariante.add(m);
@@ -621,6 +668,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (medir) c.trocar('sombra');
     const semCor = OTIM.sombraSemCor;
     aplicarSemCor(semCor);
+    aplicarFragmentoVazio(OTIM.sombraFragmentoVazio);
     if (semCor) {
       // O clear do mapa continua limpando a cor (nada a carregar da memória).
       mascaraCor.setMask(true);
@@ -736,6 +784,27 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
 
   const _tes: [number, number, number, number] = [0, 0, 0, 0];
   const _vertsTes: number[] = [];
+  const _extremos: number[] = [0, 0, 0, 0];
+  /**
+   * Lote 12: a folga (u) entre a região lida (`_extremos`, com as margens) e a
+   * borda da caixa, descontado o filtro (`folga` texels), e a faixa de altura
+   * dela em volta do foco. Só mede: o registro e a captura leem.
+   */
+  const medirFolgaCaixa = (
+    p: ArrayLike<number>, largura: number, altura: number, folga: number, yBaixo: number, yAlto: number,
+  ): void => {
+    const ax = Math.abs(p[0]), ay = Math.abs(p[5]);
+    const fx = Math.min(1 - _extremos[1], _extremos[0] + 1) / ax - (2 * folga) / (ax * largura);
+    const fy = Math.min(1 - _extremos[3], _extremos[2] + 1) / ay - (2 * folga) / (ay * altura);
+    const f = Math.min(fx, fy);
+    const e = estadoCacheSombra;
+    e.folgaCaixa = f;
+    if (f < e.folgaCaixaMin) e.folgaCaixaMin = f;
+    e.faixaY[0] = yBaixo;
+    e.faixaY[1] = yAlto;
+    if (yBaixo < e.faixaYMax[0]) e.faixaYMax[0] = yBaixo;
+    if (yAlto > e.faixaYMax[1]) e.faixaYMax[1] = yAlto;
+  };
   /**
    * L5 (`OTIM.tesouraSombra`): o retângulo do mapa que pode ser lido neste
    * quadro, em `_tes` — os vértices da caixa da vista entre o chão visto
@@ -764,8 +833,10 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const p = sol.shadow.camera.projectionMatrix.elements;
     const extra = Math.abs(sol.shadow.normalBias) + 0.05 + folgaU;
     const folga = Math.max(FOLGA_CAIXA_TEXELS, Math.ceil(sol.shadow.radius) + 2) + 1;
-    return tesouraDosPontos(_vertsTes, n, _pLuz, _ex, _ey, p, alvo.width, alvo.height,
-      extra * Math.abs(p[0]), extra * Math.abs(p[5]), folga, _tes);
+    const t = tesouraDosPontos(_vertsTes, n, _pLuz, _ex, _ey, p, alvo.width, alvo.height,
+      extra * Math.abs(p[0]), extra * Math.abs(p[5]), folga, _tes, _extremos);
+    if (t !== null) medirFolgaCaixa(p, alvo.width, alvo.height, folga, yBaixo - _pAlvo.y, yAlto - _pAlvo.y);
+    return t;
   };
 
   // --- L3.5: cache do mapa estático + remendo dos dinâmicos -----------------
@@ -853,7 +924,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     for (let i = 0; i < 16; i++) saida.push(p[i]);
     const m = sol.shadow.map;
     saida.push(
-      m?.width ?? -1, m?.height ?? -1, OTIM.encaixeTexel ? 1 : 0, OTIM.profundidadePorVariante ? 1 : 0,
+      m?.width ?? -1, m?.height ?? -1, m?.depthTexture?.type ?? -1, OTIM.encaixeTexel ? 1 : 0, OTIM.profundidadePorVariante ? 1 : 0,
       cam.up.x, cam.up.y, cam.up.z, cam.layers.mask, camera.layers.mask, mapa.type,
       renderer.state.buffers.depth.getReversed() ? 1 : 0,
     );
@@ -1254,6 +1325,41 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     sol.shadow.matrix.copy(cache.matriz);
   };
 
+  /**
+   * Lote 12 (`OTIM.sombraD16`): o three faz o mapa do PCF com profundidade
+   * `UnsignedIntType` (24 bits, 32 na memória) e reaproveita um mapa que já
+   * exista. Aqui o mapa nasce igual ao dele (mesmo alvo, formato, filtro e
+   * comparação), só que em `UnsignedShortType` (DEPTH_COMPONENT16): metade da
+   * banda e da memória da profundidade. A cor, que ninguém lê (L1.10: só se
+   * descarta), nasce em R8 em vez de RGBA8: ¼ da memória. Com a chave
+   * desligada, um mapa de 16 bits é solto e o three faz o dele.
+   */
+  const prepararMapa = (sol: THREE.DirectionalLight): void => {
+    if (mapa.type !== THREE.PCFShadowMap) return;
+    const sombra = sol.shadow;
+    const tipo = OTIM.sombraD16 ? THREE.UnsignedShortType : THREE.UnsignedIntType;
+    const atual = sombra.map;
+    if (atual !== null) {
+      if (atual.depthTexture === null || atual.depthTexture.type === tipo) return;
+      atual.depthTexture.dispose();
+      atual.dispose();
+      sombra.map = null;
+    }
+    if (!OTIM.sombraD16) return;
+    const teto = renderer.capabilities?.maxTextureSize ?? Infinity;
+    const w = Math.min(sombra.mapSize.x, teto), h = Math.min(sombra.mapSize.y, teto);
+    const alvo = new THREE.WebGLRenderTarget(w, h, { format: THREE.RedFormat });
+    const prof = new THREE.DepthTexture(w, h, THREE.UnsignedShortType);
+    prof.name = sol.name + '.shadowMap';
+    prof.format = THREE.DepthFormat;
+    prof.compareFunction = renderer.state.buffers.depth.getReversed() ? THREE.GreaterEqualCompare : THREE.LessEqualCompare;
+    prof.minFilter = THREE.LinearFilter;
+    prof.magFilter = THREE.LinearFilter;
+    alvo.depthTexture = prof;
+    sombra.map = alvo;
+    sombra.camera.updateProjectionMatrix();
+  };
+
   mapa.render = (luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera): void => {
     // Lote 6: o passe de sombra (corte, cache, blocos) vê as geometrias originais, não as gêmeas da tela.
     restaurarGemeasDaTela();
@@ -1276,6 +1382,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       }
       return;
     }
+    // Lote 12: o mapa em 16 bits (chave `sombraD16`), feito antes do three.
+    prepararMapa(sol);
     // L3.4: a câmera da sombra presa à grade de texels (chave `encaixeTexel`).
     encaixarSombraNoTexel(sol.shadow);
     let cortar = corteLigado;

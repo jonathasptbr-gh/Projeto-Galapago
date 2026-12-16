@@ -673,6 +673,29 @@ describe('tesoura do passe de sombra (L5)', () => {
     definirChaoDaSombra(null);
     OTIM.cacheSombra = padrao.cache;
     OTIM.tesouraSombra = padrao.tesoura;
+    OTIM.sombraD16 = true;
+  });
+
+  it('lote 12: o mapa em 16 bits e cor R8 nasce antes do three (já com tesoura); desligada, o do three volta', () => {
+    OTIM.cacheSombra = false;
+    OTIM.sombraD16 = true;
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => true });
+    const m = mundo();
+    m.sol.shadow.mapSize.set(1024, 768);
+    expect(passe(f, m).tesoura).not.toBeNull();
+    const mapa = m.sol.shadow.map!;
+    expect([mapa.width, mapa.height]).toEqual([1024, 768]);
+    expect(mapa.depthTexture!.type).toBe(THREE.UnsignedShortType);
+    expect(mapa.depthTexture!.format).toBe(THREE.DepthFormat);
+    expect(mapa.depthTexture!.compareFunction).toBe(THREE.LessEqualCompare);
+    expect(mapa.texture.format).toBe(THREE.RedFormat);
+    passe(f, m);
+    expect(m.sol.shadow.map).toBe(mapa);
+    OTIM.sombraD16 = false;
+    passe(f, m);
+    expect(m.sol.shadow.map).not.toBe(mapa);
+    expect(m.sol.shadow.map!.depthTexture!.type).toBe(THREE.UnsignedIntType);
   });
 
   it('tesouraDosPontos: o retângulo em texels dos pontos, com folga e recortado ao mapa', () => {
@@ -696,6 +719,8 @@ describe('tesoura do passe de sombra (L5)', () => {
   it('sem cache: só o retângulo da vista, que cobre todo ponto lido; o clear fica no mapa inteiro', () => {
     OTIM.cacheSombra = false;
     OTIM.tesouraSombra = true;
+    // O mapa do three (24 bits) nasce no passe; o de 16 bits nasceria antes (teste abaixo).
+    OTIM.sombraD16 = false;
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => true });
     const m = mundo();

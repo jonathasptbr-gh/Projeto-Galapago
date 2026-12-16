@@ -168,7 +168,7 @@
 |---|---|---|
 | renderer | three 0.187.0, `WebGLRenderer({ canvas })`: sem MSAA, `precision` highp, `depth: true` no canvas | certo. A profundidade do canvas não é usada, porque o passe final não a testa: `depth: false` tira um buffer de tela (dedução: só memória) |
 | passes (ALTA) | sombra 4096² → cena (RGBA8 + profundidade 24 bits, 822×1678) → [água: cópia da cor + blit da profundidade no meio do passe] → meia resolução (tilt 10 amostras + feixes 4 × sombra) → final (bruma, névoa, tom; FXAA desligado a dpr 2) | enxuto. A cópia da água quebra o passe de ladrilhos, mas o TESTE DE GPU no aparelho não viu custo acima do ruído: deixar |
-| mapa de sombra | `DepthTexture` UnsignedInt (24/32 bits) + cor RGBA8 que o three cria e nós descartamos (`invalidateFramebuffer`, L1.10); tesoura, cache P1, blocos, recorte por tela, índice | o descarte e os recortes já seguem a Qualcomm. Sobram o formato (**D16**) e o fragmento: o `MeshDepthMaterial` empacota a profundidade em cor mesmo com a cor desligada, o que impede o Fast-Z dos lançadores opacos. A cor de 64 MB ainda ocupa memória |
+| mapa de sombra | `DepthTexture` UnsignedInt (24/32 bits) + cor RGBA8 que o three cria e nós descartamos (`invalidateFramebuffer`, L1.10); tesoura, cache P1, blocos, recorte por tela, índice | o descarte e os recortes já seguem a Qualcomm. Sobravam o formato (**D16**) e o fragmento: o `MeshDepthMaterial` empacota a profundidade em cor mesmo com a cor desligada, o que impede o Fast-Z dos lançadores opacos. A cor de 64 MB ainda ocupava memória. **Lote 12:** D16, cor R8, fragmento vazio nos opacos e a caixa pela tela (ALTA retrato 4608 × 3904, 54 MB no lugar de 134 MB; ver o [guia web](guias/web.md#trabalho-que-o-quadro-não-faz)) |
 | leitura da sombra | PCF do r187: 5 amostras Vogel com hardware 2×2 (`sampler2DShadow`) em todo fragmento que recebe sombra | razoável; a grama já recebe sombra mais barata (D-L5) |
 | materiais | `MeshLambertMaterial` + 58 `onBeforeCompile`; copa T3 com `discard` (atlas); cartões de grama `alphaTest` 0,3 com `DoubleSide`; beira 0,4 | o `discard` é inevitável sem MSAA. A ordem entre opacos segue o three (`groupOrder` → `renderOrder` → **id do material** → z), então frente-a-trás só vale dentro do mesmo material |
 | vértice | vento: laço de até 4 rajadas (`exp`), brisas, ondas e 2 `sin` por vértice; passagem com 24 amostras (sai cedo fora da caixa). Tudo isso entra na posição, então roda no binning **e** em cada bin | ponto quente na GPU de ladrilhos |
@@ -189,8 +189,8 @@ diz se o item depende dele. Os ganhos são estimativas até o aparelho medir.
 
 | # | o quê | ganho esperado | custo | risco à imagem/mecânica | WebGPU? |
 |---|---|---|---|---|---|
-| 1 | **Sombra em D16 e fragmento vazio** para os lançadores sem recorte (troncos, rochas, chão; a T3 mantém o recorte) | passe de sombra (27 % da GPU na mata): menos banda de Z e Fast-Z nos opacos; mapa 64 → 32 MB. Estimo −10 a −25 % do passe | baixo (tipo da `DepthTexture` do mapa; material de profundidade sem saída de cor) | baixo: a sombra ortográfica é linear, 16 bits dão ~65 mil degraus na faixa da câmera. Conferir acne e `bias` | não |
-| 2 | **Medir o pré-passe da grama** (`prepasseCartoes`, já no código, desligado) | o cartão de grama (14–24 fragmentos/px, early-Z desligado pelo recorte) passa a sombrear só o visível; troca por mais vértice. Pode dar de −10 % a +5 % | quase zero (chave existe; falta o TESTE DE GPU com ela) | furos se o driver ignorar o `invariant`; já previsto | não |
+| 1 | **[feito, lote 12]** **Sombra em D16 e fragmento vazio** para os lançadores sem recorte (troncos, rochas, chão; a T3 mantém o recorte) | passe de sombra (27 % da GPU na mata): menos banda de Z e Fast-Z nos opacos; mapa 64 → 32 MB. Estimo −10 a −25 % do passe | baixo (tipo da `DepthTexture` do mapa; material de profundidade sem saída de cor) | baixo: a sombra ortográfica é linear, 16 bits dão ~65 mil degraus na faixa da câmera. Conferir acne e `bias` | não |
+| 2 | **[etapa no TESTE DE GPU, lote 12: falta a medida no aparelho]** **Medir o pré-passe da grama** (`prepasseCartoes`, já no código, desligado) | o cartão de grama (14–24 fragmentos/px, early-Z desligado pelo recorte) passa a sombrear só o visível; troca por mais vértice. Pode dar de −10 % a +5 % | quase zero (chave existe; falta o TESTE DE GPU com ela) | furos se o driver ignorar o `invariant`; já previsto | não |
 | 3 | **Ordem dos opacos**: sem `discard` primeiro (chão, troncos, rochas), recortados depois (copas, cartões) por `renderOrder`; nada muda o sentido da profundidade no passe | o LRZ e o early-Z poupam o fragmento escondido. Ganho incerto, possivelmente pequeno na A7xx (LRZ com feedback) | baixo | nenhum, se o céu e a água mantiverem os seus lugares | não |
 | 4 | **Atributos quantizados**: posição em `Float16`/`Int16` normalizado, normal `Int8`, cor `Uint8` normalizada, uv `Uint16`, `aT3` em 8/16 bits; instância em 2 `vec4` (posição, giro, escala) no lugar do mat4 | menos banda de vértice no binning e em cada bin; ~−60 % de bytes por vértice da flora e da grama. Estimo −5 a −15 % do tempo de vértice | médio (geometrias, `InstancedBufferAttribute` próprio no lugar do `instanceMatrix`, patches que leem `instanceMatrix`) | baixo: erro de ~1/1000 na posição local, abaixo de um pixel | não |
 | 5 | **Recorte por instância (9b) → uma instância por espécie na janela**: com as visíveis compactadas, cada espécie vira 1 chamada (tela) + 1 (sombra), no lugar de uma por chunk | GPU: o vértice fora da vista (−41 % da flora, lote 9). CPU: menos chamadas e trocas de estado | médio (9b em curso; juntar depois) | nenhum (o mesmo quadro) | não |
@@ -259,9 +259,10 @@ estiver mexendo nesses arquivos.
 
 ## Capacidades (proposta para o registro)
 
-Proposta, **não implementada**, porque `registro_desempenho.ts` está com
-outra sessão. Uma seção `capacidades` no GRAVAR DADOS, colhida uma vez por
-sessão, fora do laço:
+**Implementada no lote 12** (o que está no registro: [guia web](guias/web.md#rodar-e-verificar)),
+com o ritmo do rAF como média e percentis dos últimos 3 s (a separação "com
+toque" e "sem toque" ficou de fora). A proposta: uma seção `capacidades` no
+GRAVAR DADOS, colhida uma vez por sessão, fora do laço:
 
 - `webgl`: `renderer` e `vendor` (sem máscara, se a extensão existir), a
   lista de extensões, `MAX_TEXTURE_SIZE`, `MAX_SAMPLES`, os formatos

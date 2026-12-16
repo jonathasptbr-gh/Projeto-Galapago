@@ -1027,6 +1027,35 @@ export class RegistroDesempenho {
   }
 
   /** Mediana e p5 dos intervalos no anel (o vsync estimado). */
+  /**
+   * Lote 12: o ritmo do rAF numa janela curta (`janelaMs`, padrão 3 s): média,
+   * percentis e quantos intervalos (ms entre carimbos do rAF). Separa um teto
+   * de 60 Hz (~16,7) de um de 120 Hz (~8,3) e mostra o tremor do compositor.
+   */
+  ritmo(tMs: number, janelaMs = 3000): Record<string, number> {
+    let n = 0, soma = 0;
+    for (let i = 0; i < this.nAnel; i++) {
+      const l = (this.inicioAnel + i) % CAP_QUADROS;
+      if (this.tempos[l] < tMs - janelaMs) continue;
+      const v = this.anel[l * COLUNAS + X.intervalo];
+      this.rascunho[n++] = v;
+      soma += v;
+    }
+    if (!n) return { janela_ms: janelaMs, n: 0 };
+    const p5 = percentilNoLugar(this.rascunho, n, 5);
+    const ord = (p: number): number => this.rascunho[Math.min(n - 1, Math.max(0, Math.ceil((p / 100) * n) - 1))];
+    return {
+      janela_ms: janelaMs,
+      n,
+      media: arred(soma / n, 2),
+      p5: arred(p5, 2),
+      p50: arred(ord(50), 2),
+      p95: arred(ord(95), 2),
+      p99: arred(ord(99), 2),
+      max: arred(this.rascunho[n - 1], 2),
+    };
+  }
+
   intervalos(tMs: number): { mediana: number; p5: number } {
     let n = 0;
     for (let i = 0; i < this.nAnel; i++) {
@@ -1265,4 +1294,101 @@ export function jsonCompacto(valor: unknown): string {
   return JSON.stringify(valor, null, 2)
     .replace(/\[\s*\n\s*([^\[\]{}]*?)\s*\n\s*\]/g, (_m, dentro: string) => `[${dentro.replace(/,\s*\n\s*/g, ', ')}]`)
     .replace(/\{\s*\n\s*([^\[\]{}]*?)\s*\n\s*\}/g, (_m, dentro: string) => `{ ${dentro.replace(/,\s*\n\s*/g, ', ')} }`);
+}
+
+/*
+ * CAPACIDADES (lote 12). Colhidas uma vez por sessão, fora do laço do quadro,
+ * para o GRAVAR DADOS / COPIAR REGISTRO: o que a GPU e o navegador do
+ * aparelho oferecem. Nada aqui pede permissão ao usuário nem cria contexto:
+ * o WebGL é o do jogo e o WebGPU só pede o adaptador (sem `requestDevice`).
+ */
+
+/** Os limites do WebGL2 que pesam nas decisões de desenho (nome → enum). */
+export const LIMITES_WEBGL = [
+  'MAX_TEXTURE_SIZE', 'MAX_RENDERBUFFER_SIZE', 'MAX_SAMPLES', 'MAX_VIEWPORT_DIMS', 'MAX_DRAW_BUFFERS',
+  'MAX_COLOR_ATTACHMENTS', 'MAX_3D_TEXTURE_SIZE', 'MAX_ARRAY_TEXTURE_LAYERS', 'MAX_TEXTURE_IMAGE_UNITS',
+  'MAX_VERTEX_TEXTURE_IMAGE_UNITS', 'MAX_COMBINED_TEXTURE_IMAGE_UNITS', 'MAX_VERTEX_ATTRIBS',
+  'MAX_VERTEX_UNIFORM_VECTORS', 'MAX_FRAGMENT_UNIFORM_VECTORS', 'MAX_VARYING_VECTORS', 'MAX_UNIFORM_BLOCK_SIZE',
+  'MAX_UNIFORM_BUFFER_BINDINGS', 'MAX_ELEMENT_INDEX', 'MAX_TEXTURE_LOD_BIAS', 'ALIASED_POINT_SIZE_RANGE',
+] as const;
+
+/** Os limites do adaptador WebGPU guardados (os do estudo e os de textura e buffer). */
+export const LIMITES_WEBGPU = [
+  'maxTextureDimension2D', 'maxBufferSize', 'maxStorageBufferBindingSize', 'maxStorageBuffersPerShaderStage',
+  'maxComputeInvocationsPerWorkgroup', 'maxComputeWorkgroupStorageSize', 'maxColorAttachments',
+  'maxSampledTexturesPerShaderStage', 'maxVertexBuffers', 'maxBindGroups',
+] as const;
+
+/** Um valor do `getParameter` em JSON (listas tipadas viram listas). */
+function valorGl(v: unknown): unknown {
+  if (v === null || v === undefined) return null;
+  if (ArrayBuffer.isView(v)) return Array.from(v as unknown as ArrayLike<number>);
+  return v;
+}
+
+/** A precisão do float no fragmento e no vértice (`[rangeMin, rangeMax, precision]`). */
+function precisao(gl: WebGL2RenderingContext, sombreador: number, tipo: number): number[] | null {
+  const f = gl.getShaderPrecisionFormat(sombreador, tipo);
+  return f ? [f.rangeMin, f.rangeMax, f.precision] : null;
+}
+
+/**
+ * A parte WebGL das capacidades: renderer e fabricante sem máscara (se a
+ * extensão de depuração existir), extensões, limites, precisões, atributos do
+ * contexto e os formatos comprimidos.
+ */
+export function capacidadesWebgl(gl: WebGL2RenderingContext): Record<string, unknown> {
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info') as { UNMASKED_RENDERER_WEBGL: number; UNMASKED_VENDOR_WEBGL: number } | null;
+  const limites: Record<string, unknown> = {};
+  const g = gl as unknown as Record<string, number>;
+  for (const nome of LIMITES_WEBGL) if (typeof g[nome] === 'number') limites[nome] = valorGl(gl.getParameter(g[nome]));
+  const comprimidos = gl.getParameter(gl.COMPRESSED_TEXTURE_FORMATS) as ArrayLike<number> | null;
+  return {
+    renderer: String(gl.getParameter(gl.RENDERER) ?? ''),
+    vendor: String(gl.getParameter(gl.VENDOR) ?? ''),
+    renderer_sem_mascara: dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) ?? '') : null,
+    vendor_sem_mascara: dbg ? String(gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) ?? '') : null,
+    versao: String(gl.getParameter(gl.VERSION) ?? ''),
+    glsl: String(gl.getParameter(gl.SHADING_LANGUAGE_VERSION) ?? ''),
+    extensoes: gl.getSupportedExtensions() ?? [],
+    limites,
+    precisao: {
+      frag_highp: precisao(gl, gl.FRAGMENT_SHADER, gl.HIGH_FLOAT),
+      frag_mediump: precisao(gl, gl.FRAGMENT_SHADER, gl.MEDIUM_FLOAT),
+      vert_highp: precisao(gl, gl.VERTEX_SHADER, gl.HIGH_FLOAT),
+    },
+    atributos: gl.getContextAttributes(),
+    formatos_comprimidos: comprimidos ? comprimidos.length : 0,
+  };
+}
+
+/** O adaptador WebGPU, se existir: info, recursos e limites (sem criar device). `null`: sem `navigator.gpu` ou sem adaptador. */
+export async function capacidadesWebgpu(nav: { gpu?: unknown } = navigator as unknown as { gpu?: unknown }): Promise<Record<string, unknown> | null> {
+  const gpu = nav.gpu as { requestAdapter?: () => Promise<unknown> } | undefined;
+  if (!gpu || typeof gpu.requestAdapter !== 'function') return null;
+  try {
+    const ad = (await gpu.requestAdapter()) as {
+      info?: Record<string, unknown>;
+      features?: Iterable<string>;
+      limits?: Record<string, number>;
+      isFallbackAdapter?: boolean;
+    } | null;
+    if (!ad) return { adaptador: null };
+    const info = ad.info ?? {};
+    const limites: Record<string, number> = {};
+    for (const k of LIMITES_WEBGPU) if (ad.limits && typeof ad.limits[k] === 'number') limites[k] = ad.limits[k];
+    return {
+      adaptador: {
+        vendor: info.vendor ?? null,
+        architecture: info.architecture ?? null,
+        device: info.device ?? null,
+        description: info.description ?? null,
+        fallback: ad.isFallbackAdapter ?? (info as { isFallbackAdapter?: boolean }).isFallbackAdapter ?? null,
+      },
+      recursos: ad.features ? [...ad.features].sort() : [],
+      limites,
+    };
+  } catch (e) {
+    return { erro: String((e as Error)?.message ?? e).slice(0, 120) };
+  }
 }

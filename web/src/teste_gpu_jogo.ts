@@ -43,7 +43,10 @@ export interface ContextoTesteGpu {
 
 const PIXEL = new Uint8Array(4);
 /** Chaves OTIM que alguma etapa troca (a base guardada as confere no fim). */
-const CHAVES_OTIM = ['blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada', 'recorteFloraTela'] as const;
+const CHAVES_OTIM = [
+  'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada', 'recorteFloraTela',
+  'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
+] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
 function esconder(cena: THREE.Object3D, filtro: (o: THREE.Object3D) => boolean): () => void {
@@ -70,21 +73,30 @@ function trocarOtim(valores: Partial<Record<(typeof CHAVES_OTIM)[number], boolea
 }
 
 /**
- * Os mapas de sombra guardados pelo teste, por lado (lote 6): a etapa do mapa
- * 2048 troca de tamanho a cada bloco do modo intercalado, e refazer o 4096²
- * (64 MB de profundidade) a cada troca media a alocação, não o mapa (no
- * aparelho saía −30 ms). Os dois ficam vivos até o fim do teste.
+ * Os mapas de sombra guardados pelo teste, por tamanho e profundidade (lote 6;
+ * lote 12: retangulares e em 16 ou 24 bits): as etapas do mapa trocam a cada
+ * bloco do modo intercalado, e refazer o mapa (dezenas de MB) a cada troca
+ * media a alocação, não o mapa (no aparelho saía −30 ms). Ficam vivos até o
+ * fim do teste.
  */
-const mapasGuardados = new Map<number, THREE.WebGLRenderTarget>();
+const mapasGuardados = new Map<string, THREE.WebGLRenderTarget>();
 
-/** Tamanho do mapa de sombra: o mapa de agora fica guardado e o do lado pedido volta (ou é refeito no próximo passe). */
-function tamanhoSombra(sol: THREE.DirectionalLight | null, lado: number): void {
+const chaveMapa = (x: number, y: number, d16: boolean): string => `${x}x${y}:${d16 ? 16 : 24}`;
+
+/**
+ * Tamanho e profundidade do mapa de sombra: o mapa de agora fica guardado e o
+ * pedido volta (ou é refeito no próximo passe, pelo three ou pelo
+ * `prepararMapa` da `sombra_tela`, conforme `OTIM.sombraD16`).
+ */
+function trocarMapa(sol: THREE.DirectionalLight | null, x: number, y: number, d16: boolean): void {
   const s = sol?.shadow;
-  if (!s || s.mapSize.x === lado) return;
-  if (s.map) mapasGuardados.set(s.map.width, s.map as THREE.WebGLRenderTarget);
-  s.mapSize.set(lado, lado);
-  s.map = mapasGuardados.get(lado) ?? null;
-  mapasGuardados.delete(lado);
+  if (!s) return;
+  const m = s.map;
+  if (m) mapasGuardados.set(chaveMapa(m.width, m.height, m.depthTexture?.type === THREE.UnsignedShortType), m as THREE.WebGLRenderTarget);
+  s.mapSize.set(x, y);
+  const k = chaveMapa(x, y, d16);
+  s.map = mapasGuardados.get(k) ?? null;
+  mapasGuardados.delete(k);
 }
 
 /** Fim do teste: solta os mapas guardados que não estão no sol. */
@@ -103,7 +115,7 @@ function soltarMapasGuardados(): void {
 export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
   const { pipeline, cena } = ctx;
   const perfil = ctx.perfil();
-  const sombraMapa = ctx.sol()?.shadow.mapSize.x ?? perfil.sombraMapa;
+  const sombraMapa = perfil.sombraMapa;
   const etapas: EtapaGpu[] = [
     {
       id: 'sombra',
@@ -121,21 +133,65 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       },
     },
   ];
+  /** Troca o mapa (tamanho e profundidade) pelo bloco; o desfazer devolve o de antes. */
+  const comMapa = (x: (mx: number) => number, y: (my: number) => number, d16: boolean): (() => void) => {
+    const s = ctx.sol()?.shadow;
+    if (!s) return () => undefined;
+    const mx = s.mapSize.x, my = s.mapSize.y, antes = OTIM.sombraD16;
+    OTIM.sombraD16 = d16;
+    trocarMapa(ctx.sol(), x(mx), y(my), d16);
+    ctx.invalidarSombra('teste_gpu');
+    return () => {
+      OTIM.sombraD16 = antes;
+      trocarMapa(ctx.sol(), mx, my, antes);
+      ctx.invalidarSombra('teste_gpu');
+    };
+  };
   if (sombraMapa > 2048) {
+    const k = 2048 / sombraMapa;
     etapas.push({
       id: 'sombra-mapa-2048',
-      rotulo: `mapa de sombra 2048 (de ${sombraMapa})`,
-      aplicar: () => {
-        const lado = ctx.sol()?.shadow.mapSize.x ?? sombraMapa;
-        tamanhoSombra(ctx.sol(), 2048);
-        ctx.invalidarSombra('teste_gpu');
-        return () => {
-          tamanhoSombra(ctx.sol(), lado);
-          ctx.invalidarSombra('teste_gpu');
-        };
-      },
+      rotulo: `mapa de sombra na densidade do 2048 (${k} × o de ${sombraMapa})`,
+      aplicar: () => comMapa((x) => Math.round(x * k), (y) => Math.round(y * k), OTIM.sombraD16),
     });
   }
+  etapas.push(
+    {
+      // Lote 12: a caixa de antes (68 × 92 u, mapa quadrado do perfil); negativo = a caixa nova custa mais.
+      id: 'sombra-caixa',
+      rotulo: `sombra na caixa de antes (68×92 u, ${sombraMapa}²)`,
+      aplicar: () => {
+        const cam = ctx.sol()?.shadow.camera;
+        if (!cam) return () => undefined;
+        const lim = [cam.left, cam.right, cam.top, cam.bottom];
+        const otim = trocarOtim({ caixaSombraPelaTela: false });
+        cam.left = -34;
+        cam.right = 34;
+        cam.top = 46;
+        cam.bottom = -46;
+        cam.updateProjectionMatrix();
+        const mapa = comMapa(() => sombraMapa, () => sombraMapa, OTIM.sombraD16);
+        return () => {
+          mapa();
+          otim();
+          [cam.left, cam.right, cam.top, cam.bottom] = lim;
+          cam.updateProjectionMatrix();
+        };
+      },
+    },
+    {
+      // Lote 12: a profundidade de 24 bits de antes (o mapa de 16 fica guardado).
+      id: 'sombra-d24',
+      rotulo: 'sombra em 24 bits (sem D16)',
+      aplicar: () => comMapa((x) => x, (y) => y, false),
+    },
+    {
+      // Lote 12: o fragmento do three (empacota a cor) nos lançadores sem recorte.
+      id: 'sombra-frag',
+      rotulo: 'sombra sem o fragmento vazio',
+      aplicar: () => trocarOtim({ sombraFragmentoVazio: false }),
+    },
+  );
   etapas.push(
     {
       id: 'sombra-p1',
@@ -158,6 +214,12 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'grama',
       rotulo: 'grama',
       aplicar: () => esconder(cena, (o) => o.name === 'grama'),
+    },
+    {
+      // Lote 12: a reserva L2.2 LIGADA no bloco (negativo = o pré-passe dos cartões poupa).
+      id: 'grama-prepasse',
+      rotulo: 'grama com o pré-passe dos cartões (L2.2, reserva)',
+      aplicar: () => trocarOtim({ prepasseCartoes: true }),
     },
     {
       id: 'copas',
@@ -277,7 +339,9 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
 interface Base {
   otim: Record<string, boolean>;
   dpr: number;
-  mapa: number | null;
+  mapa: [number, number, boolean] | null;
+  /** Lote 12: os limites da câmera da sombra (a etapa da caixa de antes os troca). */
+  caixa: [number, number, number, number] | null;
   autoUpdate: boolean;
   bruma: number;
 }
@@ -341,7 +405,8 @@ export class TesteGpuJogo {
     this.base = {
       otim: Object.fromEntries(CHAVES_OTIM.map((k) => [k, OTIM[k]])),
       dpr: this.ctx.pipeline.dpr,
-      mapa: sol?.shadow.mapSize.x ?? null,
+      mapa: sol ? [sol.shadow.mapSize.x, sol.shadow.mapSize.y, OTIM.sombraD16] : null,
+      caixa: sol ? [sol.shadow.camera.left, sol.shadow.camera.right, sol.shadow.camera.top, sol.shadow.camera.bottom] : null,
       autoUpdate: this.ctx.pipeline.renderer.shadowMap.autoUpdate,
       bruma: u.uBrumaForca.value as number,
     };
@@ -401,7 +466,12 @@ export class TesteGpuJogo {
     if (b) {
       for (const k of CHAVES_OTIM) if (OTIM[k] !== b.otim[k]) OTIM[k] = b.otim[k];
       if (ctx.pipeline.dpr !== b.dpr) ctx.pipeline.setDpr(b.dpr);
-      if (b.mapa !== null) tamanhoSombra(ctx.sol(), b.mapa);
+      if (b.mapa !== null) trocarMapa(ctx.sol(), b.mapa[0], b.mapa[1], b.mapa[2]);
+      const cam = ctx.sol()?.shadow.camera;
+      if (cam && b.caixa !== null) {
+        [cam.left, cam.right, cam.top, cam.bottom] = b.caixa;
+        cam.updateProjectionMatrix();
+      }
       soltarMapasGuardados();
       ctx.pipeline.renderer.shadowMap.autoUpdate = b.autoUpdate;
       ctx.pipeline.uniforms.uBrumaForca.value = b.bruma;

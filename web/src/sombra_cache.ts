@@ -197,6 +197,16 @@ export const estadoCacheSombra = {
   copiados: 0,
   /** L5: o retângulo da tesoura do último passe desenhado (`null`: o mapa inteiro). */
   tesoura: null as [number, number, number, number] | null,
+  /**
+   * Lote 12: folga (u) entre a região que a vista lê (com as margens do filtro)
+   * e a borda da caixa da sombra no último passe com tesoura, e a menor desde
+   * o boot. Negativa: a vista leria fora do mapa (sombra cortada no canto).
+   */
+  folgaCaixa: Number.NaN,
+  folgaCaixaMin: Infinity,
+  /** Lote 12: a faixa de altura (u, relativa ao foco) da região lida no último passe e os extremos desde o boot. */
+  faixaY: [Number.NaN, Number.NaN] as [number, number],
+  faixaYMax: [Infinity, -Infinity] as [number, number],
   /** ms de JS da conferência no último remendo. */
   msConferir: 0,
   /** Modo de comparação (captura): o passe faz o caminho de antes sem tocar no cache. */
@@ -586,6 +596,7 @@ export function tesouraDosPontos(
   my: number,
   folga: number,
   saida: [number, number, number, number],
+  extremos?: number[],
 ): [number, number, number, number] | null {
   if (n <= 0) return null;
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -599,6 +610,13 @@ export function tesouraDosPontos(
     if (ny > y1) y1 = ny;
   }
   if (!(Number.isFinite(x0) && Number.isFinite(x1) && Number.isFinite(y0) && Number.isFinite(y1))) return null;
+  if (extremos) {
+    // Lote 12: a região lida, com as margens, em coordenadas da caixa (±1 = a borda).
+    extremos[0] = x0 - mx;
+    extremos[1] = x1 + mx;
+    extremos[2] = y0 - my;
+    extremos[3] = y1 + my;
+  }
   const tx0 = Math.max(0, Math.floor(((x0 - mx + 1) / 2) * largura) - folga);
   const tx1 = Math.min(largura, Math.ceil(((x1 + mx + 1) / 2) * largura) + folga);
   const ty0 = Math.max(0, Math.floor(((y0 - my + 1) / 2) * altura) - folga);

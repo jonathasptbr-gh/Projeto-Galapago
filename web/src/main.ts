@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ALTURA_CAMERA_PADRAO, CameraRig } from './controls';
+import { aplicarCaixaSombra, ultimaCaixa } from './caixa_sombra';
 import { Hud } from './hud';
 import { Overlays } from './overlays';
 import { PathView, comprimentoTraco, pontoEm } from './path_view';
@@ -112,6 +113,8 @@ import { TesteGpuJogo } from './teste_gpu_jogo';
 import { MedidorStreaming } from './metrica_streaming';
 import {
   arred,
+  capacidadesWebgl,
+  capacidadesWebgpu,
   E,
   F,
   FAIXAS_HIST,
@@ -554,6 +557,59 @@ function acompanharCronometroDoRegistro(ligado: boolean): void {
 
 /** O aparelho (fixo, lido uma vez) para o registro. */
 let dispositivoFixo: Record<string, unknown> | null = null;
+/**
+ * Lote 12: as capacidades do aparelho (`registro_desempenho`): o WebGL
+ * colhido uma vez, o adaptador WebGPU pedido uma vez (promessa; `pendente`
+ * até resolver), o ambiente da tela e o ritmo do rAF nos últimos 3 s.
+ */
+let capacidadesGl: Record<string, unknown> | null = null;
+let capacidadesGpu: Record<string, unknown> | null | 'pendente' = 'pendente';
+let pedidoWebgpu = false;
+function pedirWebgpu(): void {
+  if (pedidoWebgpu) return;
+  pedidoWebgpu = true;
+  void capacidadesWebgpu().then((r) => {
+    capacidadesGpu = r;
+  });
+}
+function capacidades(): Record<string, unknown> {
+  pedirWebgpu();
+  capacidadesGl ??= capacidadesWebgl(pipeline.renderer.getContext() as WebGL2RenderingContext);
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  const gl = pipeline.renderer.getContext();
+  return {
+    webgl: capacidadesGl,
+    webgpu: capacidadesGpu,
+    ambiente: {
+      dpr_tela: window.devicePixelRatio,
+      dpr_jogo: pipeline.dpr,
+      tela: [screen.width, screen.height],
+      janela: [window.innerWidth, window.innerHeight],
+      buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+      orientacao: screen.orientation?.type ?? null,
+      nucleos: navigator.hardwareConcurrency ?? null,
+      memoria_gb: nav.deviceMemory ?? null,
+      cross_origin_isolado: typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated === true,
+    },
+    ritmo_raf: desempenho.ritmo(performance.now()),
+  };
+}
+
+/** Lote 12: a caixa e o mapa da sombra em uso e a folga medida (`caixa_sombra`, `sombra_tela`). */
+function estadoSombraRegistro(): Record<string, unknown> {
+  const s = world?.sun.shadow;
+  const c = estadoCacheSombra;
+  return {
+    caixa_u: [arred(ultimaCaixa.meiaX * 2, 2), arred(ultimaCaixa.meiaY * 2, 2)],
+    mapa: s ? [s.mapSize.x, s.mapSize.y] : null,
+    profundidade_bits: s?.map?.depthTexture ? (s.map.depthTexture.type === THREE.UnsignedShortType ? 16 : 24) : null,
+    fragmento_vazio: OTIM.sombraFragmentoVazio,
+    folga_caixa_u: Number.isFinite(c.folgaCaixa) ? arred(c.folgaCaixa, 2) : null,
+    folga_caixa_min_u: Number.isFinite(c.folgaCaixaMin) ? arred(c.folgaCaixaMin, 2) : null,
+    faixa_y_u: c.faixaYMax.map((v) => (Number.isFinite(v) ? arred(v, 1) : null)),
+  };
+}
+
 function dispositivo(): Record<string, unknown> {
   const gl = pipeline.renderer.getContext();
   if (!dispositivoFixo) {
@@ -1203,6 +1259,8 @@ function snapshot(): string {
       ...(detalhado
         ? {
             dispositivo: dispositivo(),
+            capacidades: capacidades(),
+            sombra: estadoSombraRegistro(),
             sessao: desempenho.resumoSessao(agora),
             histograma: {
               faixas_ms: [...FAIXAS_HIST, '>100'],
@@ -1912,13 +1970,8 @@ function aplicarQualidade(): void {
   modoParticulas = p.particulas;
   particulas?.definirModo(modoParticulas);
   definirFolhagemT3(p.folhagemT3);
-  const sombra = world?.sun.shadow;
-  if (sombra && sombra.mapSize.x !== p.sombraMapa) {
-    // Sem programa novo: o mapa é refeito no tamanho novo no próximo quadro.
-    sombra.mapSize.set(p.sombraMapa, p.sombraMapa);
-    sombra.map?.dispose();
-    sombra.map = null;
-  }
+  // Sem programa novo: o mapa é refeito no tamanho novo no próximo quadro.
+  ajustarCaixaSombra();
   // L3.5: perfil novo (copa, mapa, materiais): o mapa de sombra guardado é refeito.
   invalidarSombra('qualidade');
   hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
@@ -2140,6 +2193,20 @@ function atualizarCameraAuto(dt: number): void {
 function resize(): void {
   rig.setViewport(window.innerWidth, window.innerHeight);
   pipeline.resize(window.innerWidth, window.innerHeight);
+  // Lote 12: a caixa da sombra segue o aspecto da tela (giro do aparelho, janela).
+  if (ajustarCaixaSombra()) invalidarSombra('caixa');
+}
+
+/**
+ * Lote 12 (`OTIM.caixaSombraPelaTela`): a caixa e o mapa da sombra pelo
+ * aspecto da tela e pela densidade do perfil (`caixa_sombra`). Desligada: a
+ * caixa de 68 × 92 u e o mapa quadrado do perfil, como antes. Devolve se mudou.
+ */
+function ajustarCaixaSombra(): boolean {
+  const sombra = world?.sun.shadow;
+  if (!sombra) return false;
+  return aplicarCaixaSombra(sombra, rig.aspect, PERFIS[qualidade].sombraMapa, OTIM.caixaSombraPelaTela,
+    pipeline.renderer.capabilities.maxTextureSize);
 }
 
 /**
@@ -2868,6 +2935,11 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     // Lote 9b: malhas de flora cortadas por instância na tela e instâncias desenhadas no último quadro.
     recorteFlora: estadoRecorteFlora,
     invalidarSombra,
+    // Lote 12: a caixa e o mapa da sombra em uso; `ajustarCaixaSombra()` reaplica depois de mexer na chave.
+    caixaSombra: ultimaCaixa,
+    ajustarCaixaSombra: () => {
+      if (ajustarCaixaSombra()) invalidarSombra('caixa');
+    },
     // Chaves das otimizações do quadro (antigo × novo no mesmo build, `otim.ts`).
     otim: OTIM,
     // TESTE DE GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.

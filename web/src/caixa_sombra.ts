@@ -1,0 +1,152 @@
+import * as THREE from 'three';
+import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, pitchDaAltura } from './controls';
+
+/**
+ * CAIXA DA SOMBRA PELA CÂMERA E PELA TELA (lote 12, `OTIM.caixaSombraPelaTela`).
+ *
+ * A câmera da sombra do sol é ortográfica, centrada no foco. Um ponto da vista
+ * que recebe sombra está em (x, y) no plano da luz; quem o sombreia está no
+ * MESMO (x, y), mais perto do sol. Então a caixa só precisa conter, no plano
+ * da luz, os pontos que a vista pode ler: o retângulo da tela entre o chão mais
+ * baixo e o topo de quem projeta (o `near` da luz cuida de quem está fora da
+ * vista e faz sombra para dentro dela).
+ *
+ * Antes: ±34 × ±46 u fixos, mapa 4096², pensados para a altura 25 no celular em
+ * pé. Agora a caixa sai da pegada da vista para o aspecto real da tela, em toda
+ * a faixa de zoom (6 a 18,75, cada altura com o pitch dela: a vista íntima é
+ * mais deitada e enxerga mais longe as copas altas), com giro livre e qualquer
+ * ângulo do sol:
+ *
+ * - na altura `y` (relativa ao foco) a vista lê um retângulo de meia largura
+ *   `w = h/2 · aspecto` e meio comprimento `L = h/2 / sen|pitch|`, deslocado
+ *   `y · cot|pitch|` no rumo da câmera; o raio dele em volta do foco é
+ *   `r(y) = √(w² + (L + |y|·cot|pitch|)²)`. Com o giro livre, a caixa cobre
+ *   esse raio: `meiaX = max r(y)`;
+ * - no plano da luz, `ly = −sen(elev)·h_rumo + cos(elev)·y`; no pior sol,
+ *   `|ly| ≤ √(r(y)² + y²)`: `meiaY = max √(r(y)² + y²)`.
+ *
+ * O mapa mantém a densidade de texel do perfil (ALTA: 68/4096 u em x e 92/4096
+ * u em y, a de antes): o tamanho é arredondado para cima em múltiplos de
+ * `PASSO_MAPA` e a caixa cresce até caber exatamente nele. Assim o desfoque
+ * (`shadow.radius`, em texels) e o encaixe na grade de texel ficam iguais em
+ * unidades de mundo.
+ */
+
+/** A caixa e o mapa de antes (e com a chave desligada). */
+export const CAIXA_ANTIGA = { meiaX: 34, meiaY: 46 } as const;
+/**
+ * Faixa de altura (u, relativa ao foco) dos pontos que leem a sombra: o topo
+ * de quem projeta + a margem do corte (3 u) acima, o chão mais baixo à vista
+ * abaixo. Medido (SwiftShader, semente 42, mata e campo): o topo de quem
+ * projeta fica até ~20 u acima do foco (`faixaY` do registro, que soma a
+ * margem de 3 u); o chão visto, ~1,5 u abaixo no plano (12 cobre vales). Na
+ * vista íntima (6, −32°) a copa de 20 u na borda de baixo da tela fica a
+ * ~37 u do foco: é ela, e não a altura máxima, que dimensiona a caixa.
+ */
+export const ALTURA_ACIMA = 20;
+export const ALTURA_ABAIXO = 12;
+/** Folga em volta (u): filtro PCF (raio + 3 texels), `normalBias` e o encaixe de 1 texel. */
+export const FOLGA_CAIXA_U = 0.6;
+/** O mapa cresce em degraus deste tamanho (texels). */
+export const PASSO_MAPA = 64;
+
+export interface CaixaSombra {
+  meiaX: number;
+  meiaY: number;
+  mapaX: number;
+  mapaY: number;
+}
+
+/** Meia caixa (u) que cobre a vista no aspecto dado, em toda a faixa de zoom, com giro e sol livres. */
+export function meiaCaixaDaVista(
+  aspecto: number,
+  acima = ALTURA_ACIMA,
+  abaixo = ALTURA_ABAIXO,
+  alturas: readonly [number, number] = [ALTURA_CAMERA_MIN, ALTURA_CAMERA_MAX],
+): { meiaX: number; meiaY: number } {
+  let mx = 0, my = 0;
+  const passos = 64;
+  for (let i = 0; i <= passos; i++) {
+    const h = alturas[0] + ((alturas[1] - alturas[0]) * i) / passos;
+    const p = Math.abs(pitchDaAltura(h));
+    const meia = h / 2;
+    const w = meia * Math.max(0.1, aspecto);
+    const L = meia / Math.sin(p);
+    const cot = Math.cos(p) / Math.sin(p);
+    for (const y of [acima, abaixo]) {
+      const r = Math.hypot(w, L + y * cot);
+      if (r > mx) mx = r;
+      const ry = Math.hypot(r, y);
+      if (ry > my) my = ry;
+    }
+  }
+  return { meiaX: mx + FOLGA_CAIXA_U, meiaY: my + FOLGA_CAIXA_U };
+}
+
+/**
+ * A caixa e o mapa para o aspecto da tela e o lado do mapa do perfil
+ * (`lado` é o de antes, para a caixa de 68 × 92 u: define a densidade).
+ * `maxTex`: o maior lado que a GPU aceita (a densidade cai só se passar dele).
+ */
+export function caixaDaSombra(aspecto: number, lado: number, maxTex = 16384): CaixaSombra {
+  const { meiaX, meiaY } = meiaCaixaDaVista(aspecto);
+  const texX = (2 * CAIXA_ANTIGA.meiaX) / lado;
+  const texY = (2 * CAIXA_ANTIGA.meiaY) / lado;
+  const teto = Math.max(PASSO_MAPA, Math.floor(maxTex / PASSO_MAPA) * PASSO_MAPA);
+  const mapaX = Math.min(teto, Math.ceil((2 * meiaX) / texX / PASSO_MAPA) * PASSO_MAPA);
+  const mapaY = Math.min(teto, Math.ceil((2 * meiaY) / texY / PASSO_MAPA) * PASSO_MAPA);
+  // A caixa cresce até o mapa arredondado: o texel continua o de antes. Só no
+  // teto da GPU ela fica a pedida (e o texel cresce).
+  const cx = mapaX * texX >= 2 * meiaX ? (mapaX * texX) / 2 : meiaX;
+  const cy = mapaY * texY >= 2 * meiaY ? (mapaY * texY) / 2 : meiaY;
+  return { meiaX: cx, meiaY: cy, mapaX, mapaY };
+}
+
+/**
+ * Aplica a caixa ao sol: limites da câmera da sombra, `mapSize` e, se o
+ * tamanho mudou, o mapa velho é solto (o passe seguinte faz o novo). Com
+ * `ligada` falso: a caixa e o mapa quadrado de antes. Devolve se algo mudou.
+ */
+export function aplicarCaixaSombra(
+  sombra: THREE.LightShadow,
+  aspecto: number,
+  lado: number,
+  ligada: boolean,
+  maxTex = 16384,
+): boolean {
+  const c: CaixaSombra = ligada
+    ? caixaDaSombra(aspecto, lado, maxTex)
+    : { meiaX: CAIXA_ANTIGA.meiaX, meiaY: CAIXA_ANTIGA.meiaY, mapaX: lado, mapaY: lado };
+  const cam = sombra.camera as THREE.OrthographicCamera;
+  const mudouCaixa = cam.left !== -c.meiaX || cam.right !== c.meiaX || cam.top !== c.meiaY || cam.bottom !== -c.meiaY;
+  const mudouMapa = sombra.mapSize.x !== c.mapaX || sombra.mapSize.y !== c.mapaY;
+  if (mudouCaixa) {
+    cam.left = -c.meiaX;
+    cam.right = c.meiaX;
+    cam.top = c.meiaY;
+    cam.bottom = -c.meiaY;
+    cam.updateProjectionMatrix();
+  }
+  if (mudouMapa) {
+    sombra.mapSize.set(c.mapaX, c.mapaY);
+    soltarMapa(sombra);
+  }
+  ultimaCaixa.meiaX = c.meiaX;
+  ultimaCaixa.meiaY = c.meiaY;
+  ultimaCaixa.mapaX = c.mapaX;
+  ultimaCaixa.mapaY = c.mapaY;
+  ultimaCaixa.aspecto = aspecto;
+  return mudouCaixa || mudouMapa;
+}
+
+/** Solta o mapa (e a profundidade dele): o passe seguinte faz um novo. */
+export function soltarMapa(sombra: THREE.LightShadow): void {
+  const m = sombra.map;
+  if (m === null) return;
+  m.depthTexture?.dispose();
+  m.dispose();
+  sombra.map = null;
+}
+
+/** A caixa em uso (registro e captura). */
+export const ultimaCaixa = { meiaX: 34 as number, meiaY: 46 as number, mapaX: 0, mapaY: 0, aspecto: 0 };
