@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { ALTURA_CAMERA_PADRAO, CameraRig } from './controls';
+import { ALTURA_CAMERA_PADRAO, CameraRig, aproximacao } from './controls';
+import { NEVOA_PERTO, alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, faixaDaSombra, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
 import { Overlays } from './overlays';
@@ -2018,6 +2019,7 @@ const quadroEstilo: QuadroEstilo = {
   nublado: 0,
   nevoa: 1,
   fechado: 0,
+  aproximacao: 0,
 };
 const corFeixeLua = new THREE.Color();
 
@@ -2047,7 +2049,15 @@ function atualizarEstiloDoQuadro(): void {
     .lerp(corFeixeLua.set(ceu.tardeAgora ? atm.feixesCorTarde : atm.feixesCorManha), hora.dourado)
     .multiplyScalar(ceu.forcaFeixes * contraste * hora.fator);
   // E6: a neblina do clima engrossa a névoa baixa (na cor do estilo).
-  q.nevoa = Math.max(hora.nevoa, (climaAgora?.neblina ?? 0) * atm.nevoaClima, nevoaPantano);
+  // Câmera próxima: a névoa da hora e o véu fraco do clima aliviam com a
+  // aproximação; a neblina de verdade (chuva, neblina) e a do pântano, não.
+  q.aproximacao = aproximacao(rig.height);
+  const resta = alivioNevoa(q.aproximacao).nevoaHora;
+  q.nevoa = Math.max(
+    hora.nevoa * resta,
+    neblinaClimaDePerto(climaAgora?.neblina ?? 0, resta) * atm.nevoaClima,
+    nevoaPantano
+  );
   const luar = atm.feixesLuar * ceu.forcaFeixesLua * contraste;
   if (luar > 0) q.feixes.add(corFeixeLua.copy(world.sun.color).multiplyScalar(luar));
   q.tempo = time;
@@ -2516,6 +2526,7 @@ function loop(now: number): void {
     const et = tempo.estado();
     etQuadro = et;
     climaAgora = clima.atualizar(et);
+    ceu.aproximacao = aproximacao(rig.height);
     ceu.atualizar(et, climaAgora, rig.centroTela, dt);
     // R4: no banhado a névoa baixa engrossa de madrugada e de manhã cedo, mais
     // provável em clima úmido; entra e sai em ~3 s (andar até o pântano, ou o
@@ -2975,6 +2986,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     },
     // Chaves das otimizações do quadro (antigo × novo no mesmo build, `otim.ts`).
     otim: OTIM,
+    // Névoa de perto: `ligada = false` volta ao caminho de antes (`nevoa_perto.ts`).
+    nevoaPerto: NEVOA_PERTO,
     // TESTE DE GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.
     testeGpu,
     // O JSON do GRAVAR DADOS / COPIAR REGISTRO (captura e smoke).

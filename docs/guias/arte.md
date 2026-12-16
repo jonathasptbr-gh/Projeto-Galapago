@@ -63,7 +63,16 @@ e a grama, a água, o céu e o material da criatura:
   pouco acima do foco, mais densa nos vales, com manchas lentas. Segue a
   hora do feixe: cheia na hora dourada; com sol alto e à noite fica em
   `nevoa_meio_dia` da força. A neblina do clima pode engrossá-la
-  até `nevoa_clima` da força cheia, sem mudar as regras do clima. O passe em
+  até `nevoa_clima` da força cheia, sem mudar as regras do clima. **Câmera
+  próxima é mais nítida** ([`nevoa_perto.ts`](../../web/src/nevoa_perto.ts),
+  operador 2026-12-16): o caminho na névoa baixa é dividido por no mínimo o
+  seno do pitch de partida (a câmera deitada da pinça não a engrossa mais), e
+  com a aproximação da pinça a névoa da hora e a bruma caem até 40 % da força
+  e a névoa da cena começa 25 u mais longe na altura 6 (menos quanto mais o
+  clima fecha). Na altura de partida nada muda; o véu fraco de todo dia do
+  clima (neblina < 0,12: limpo, nublado) alivia junto, mas a neblina de
+  verdade (chuva, tempestade, neblina) e a do pântano valem inteiras. `__GALAPAGO__.nevoaPerto.ligada = false` volta ao
+  caminho de antes no mesmo build (captura). O passe em
   meia resolução só roda quando há feixe ou tilt-shift.
 - **Árvores** (E3): copas em cartões de folha com normais esféricas, de
   [`flora_estilo.json`](../../web/public/data/flora_estilo.json); veja o

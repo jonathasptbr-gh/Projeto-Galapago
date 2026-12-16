@@ -4,6 +4,7 @@ import { direcaoDoLuminar, type EstadoTempo } from './sim/tempo';
 import type { EstadoClima } from './sim/clima';
 import type { NuvensUniforms } from './nuvens';
 import type { EstiloCeu, EstiloLuz } from './estilo';
+import { alivioNevoa, empurraCenaComClima } from './nevoa_perto';
 
 /**
  * CÉU E LUZ — a metade de desenho do relógio (`sim/tempo.ts`).
@@ -253,6 +254,8 @@ export class Ceu {
   /** Elevação do sol (graus) e se já passou do meio-dia solar (feixes). */
   elevacaoSolAgora = 0;
   tardeAgora = false;
+  /** Quanto a pinça aproximou (0 na partida, 1 na mínima): empurra a névoa da cena (`nevoa_perto.ts`). */
+  aproximacao = 0;
 
   constructor(
     scene: THREE.Scene,
@@ -587,6 +590,10 @@ export class Ceu {
       this.cena.fog.color.copy(this.corHorizonte);
       this.cena.fog.near = pal.nevoaPerto + (38 - pal.nevoaPerto) * bruma;
       this.cena.fog.far = pal.nevoaLonge + (95 - pal.nevoaLonge) * bruma;
+      // Câmera próxima: a névoa começa mais longe (menos quanto mais o clima fecha).
+      const empurra = empurraCenaComClima(alivioNevoa(this.aproximacao).empurraCena, bruma);
+      this.cena.fog.near += empurra;
+      this.cena.fog.far += empurra;
     }
     if (this.cena.background instanceof THREE.Color) this.cena.background.copy(this.corHorizonte);
 

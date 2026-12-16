@@ -50,7 +50,8 @@ O sol, a lua, as estrelas, a luz e a neblina são desenhados por
 [`nuvens.ts`](../../web/src/nuvens.ts). Céu de dia,
 cinzas das nuvens e névoa do cenário usam a paleta de
 [`estilo.json`](../../dados/estilo.json); a sombra de nuvem fica azul-acinzentada
-e a neblina do clima engrossa a névoa baixa ([arte](arte.md#o-visual-do-jogo)).
+e a neblina do clima engrossa a névoa baixa ([arte](arte.md#o-visual-do-jogo));
+de perto a névoa só fica mais leve, nunca mais grossa pelo ângulo da câmera.
 O sol e a lua são UMA luz com sombra, cuja direção mistura os dois pelo peso
 da lua. No crepúsculo com a lua do lado oposto ao sol, essa mistura passa pelo
 zênite em ~5 s a 1×, e a sombra longa varria o chão (operador, 2026-12-16).

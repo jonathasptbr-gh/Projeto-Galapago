@@ -6,6 +6,7 @@ import { ligarSombraSoDaTela } from './sombra_tela';
 import { desenharComOrigemFlutuante } from './origem_render';
 import type { CronometroGpu } from './cronometro_gpu';
 import { OTIM } from './otim';
+import { alivioNevoa } from './nevoa_perto';
 
 /** O que o passe do estilo lê a cada quadro (`main.ts` reutiliza o objeto). */
 export interface QuadroEstilo {
@@ -35,6 +36,8 @@ export interface QuadroEstilo {
   nevoa: number;
   /** E8: céu fechado (0–1; chuva, neve, nublado): a saturação vai à do nublado. */
   fechado: number;
+  /** Quanto a pinça aproximou (0 na partida, 1 na mínima): alivia a bruma e firma o piso da névoa baixa (`nevoa_perto.ts`). */
+  aproximacao: number;
 }
 
 /**
@@ -271,6 +274,7 @@ export class Pipeline {
       uNevoaCor: { value: new THREE.Color(1, 1, 1) },
       uNevoaForca: { value: 0 },
       uNevoaTopo: { value: 0 },
+      uNevoaPiso: { value: 0.2 },
       uNevoaDens: { value: 0.3 },
       uNevoaVar: { value: 0.5 },
       uNevoaEscala: { value: 0.07 },
@@ -323,6 +327,7 @@ export class Pipeline {
         uniform vec3 uNevoaCor;
         uniform float uNevoaForca;
         uniform float uNevoaTopo;
+        uniform float uNevoaPiso;
         uniform float uNevoaDens;
         uniform float uNevoaVar;
         uniform float uNevoaEscala;
@@ -395,7 +400,8 @@ export class Pipeline {
           // presas ao chão, à deriva bem lenta.
           if (uNevoaForca > 0.0 && dCru < 0.9999) {
             vec3 pm = pontoMundo(vUv, prof);
-            float dentro = max(0.0, uNevoaTopo - pm.y) / max(0.2, -uCamDir.y);
+            // O seno da partida é o piso: a câmera deitada da pinça não engrossa a névoa.
+            float dentro = max(0.0, uNevoaTopo - pm.y) / max(uNevoaPiso, -uCamDir.y);
             // Acima do topo da névoa ela é zero e o mix não muda nada: o ruído
             // (o trecho caro) só roda onde há névoa de fato.
             if (dentro > 0.0) {
@@ -619,6 +625,9 @@ export class Pipeline {
     const p = this.estiloPos;
     if (!p) return;
     const u = this.uniforms;
+    // Câmera próxima: a bruma alivia com a aproximação (`nevoa_perto.ts`).
+    const alivio = alivioNevoa(q.aproximacao);
+    u.uBrumaForca.value = p.brumaForca * alivio.bruma;
     u.uBrumaIni.value = q.distanciaFoco + p.brumaInicio;
     u.uBrumaFim.value = q.distanciaFoco + Math.max(p.brumaFim, p.brumaInicio + 0.5);
     (u.uBrumaCor.value as THREE.Color).set(p.brumaCor).multiply(q.luz);
@@ -673,6 +682,7 @@ export class Pipeline {
     const luzLum = 0.2126 * q.luz.r + 0.7152 * q.luz.g + 0.0722 * q.luz.b;
     (u.uNevoaCor.value as THREE.Color).set(a.nevoaCor).multiplyScalar(luzLum);
     u.uNevoaTopo.value = q.focoY + a.nevoaAltura;
+    u.uNevoaPiso.value = alivio.piso;
     u.uNevoaForca.value = a.nevoaForca * q.nevoa;
 
     const retrato = a.tiltRetrato + (1 - a.tiltRetrato) * THREE.MathUtils.smoothstep(aspecto, 0.85, 1.2);
