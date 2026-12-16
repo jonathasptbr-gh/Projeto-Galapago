@@ -1,0 +1,188 @@
+import { expect, test } from '@playwright/test';
+
+// AC6b: SEM o teto de 8 quadros, o mapa de sombra guardado continua igual ao
+// redesenho completo depois de cada evento do jogo. A cada conferência, o mapa
+// do último quadro (N remendos depois do último redesenho) é copiado; o mesmo
+// instante é redesenhado do zero (jogo parado, a luz na pose do mapa guardado:
+// o sol que andou dentro da tolerância não entra na conta) e as duas
+// profundidades são comparadas texel a texel na região que os dois desenharam.
+// Qualquer mudança que a assinatura, a invalidação ou os uniformes vigiados
+// deixassem passar aparece aqui como texel diferente.
+test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera, aterro, estação, chuva, neve, streaming e porte', async ({ page }) => {
+  test.setTimeout(600_000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.stack ?? error.message}`));
+  page.on('crash', () => errors.push('A página do jogo encerrou inesperadamente'));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console.error: ${message.text()}`);
+  });
+  await page.setViewportSize({ width: 240, height: 420 });
+  await page.clock.install();
+  await page.goto('/?semente=42&debug=1&qualidade=media&tetoSombra=0', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
+  await expect(page.locator('#loading')).toHaveClass(/off/);
+  await page.evaluate(() => {
+    const g = window.__GALAPAGO__;
+    g.corpo._autoEspera = 1e9;
+    g.corpo.autonomia = 'parado';
+  });
+  await expect.poll(() => page.evaluate(() => {
+    const r = JSON.parse(window.__GALAPAGO__.registro());
+    return r.debug.pendente == null && (r.debug.pref == null || r.debug.pref.fase === 'pronto') && !!window.__GALAPAGO__.cenaJanela;
+  }), { timeout: 180_000 }).toBe(true);
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 5000);
+
+  const quadros = async (n) => {
+    for (let i = 0; i < n; i++) await page.clock.runFor(16);
+  };
+  const resultados = [];
+  // O mapa do último quadro × o redesenho do mesmo instante na mesma pose.
+  // Controle: o lobo escondido só no redesenho de referência (a conferência tem de ver a diferença).
+  const conferir = async (rotulo, controle = false) => {
+    const r = await page.evaluate(([rot, ctl]) => {
+      const g = window.__GALAPAGO__;
+      const conf = (window.__confSombra ??= g.conferenciaSombra());
+      const sol = g.world.sun;
+      const c = g.cacheSombra;
+      const info = { rotulo: rot, ultimo: c.ultimo, motivo: c.ultimoMotivo, seguidos: c.seguidos, mundo: c.mundo };
+      const e = g.sombraGuardada.estado();
+      if (!e || c.ultimo === 'inteiro' || c.ultimo === 'pulo') return { ...info, semCache: true };
+      const camA = sol.shadow.camera.matrixWorld.toArray();
+      const a = conf.copiar(sol);
+      const luz = sol.position.clone(), alvo = sol.target.position.clone();
+      sol.position.copy(e.luz);
+      sol.target.position.copy(e.alvo);
+      const lobo = g.world.wolf.root;
+      if (ctl) lobo.visible = false;
+      try {
+        g.invalidarSombra('conferir');
+        g.testeGpu.desenharParado();
+      } finally {
+        sol.position.copy(luz);
+        sol.target.position.copy(alvo);
+        lobo.visible = true;
+      }
+      const e2 = g.sombraGuardada.estado();
+      const b = conf.copiar(sol);
+      const camB = sol.shadow.camera.matrixWorld.toArray();
+      const regiao = e2 ? [
+        Math.max(e.regiao[0], e2.regiao[0]), Math.max(e.regiao[1], e2.regiao[1]),
+        Math.min(e.regiao[2], e2.regiao[2]), Math.min(e.regiao[3], e2.regiao[3]),
+      ] : [0, 0, 0, 0];
+      const cmp = conf.comparar(a, b, regiao);
+      conf.soltar(a);
+      conf.soltar(b);
+      return {
+        ...info,
+        redesenhoB: `${c.ultimo}:${c.ultimoMotivo}`,
+        mesmaPose: !!e2 && e2.luz.equals(e.luz) && e2.alvo.equals(e.alvo) && camA.every((v, i) => v === camB[i]),
+        regiao,
+        ...cmp,
+      };
+    }, [rotulo, controle]);
+    resultados.push(r);
+    console.log('AC6b', JSON.stringify(r));
+    return r;
+  };
+  const passo = async (rotulo, acao, n, arg) => {
+    if (acao) await page.evaluate(acao, arg);
+    await quadros(n);
+    return conferir(rotulo);
+  };
+
+  // Nada acontece: só o sol andando (o redesenho pelo sol a cada poucos quadros) e o lobo respirando.
+  await passo('sol andando', null, 40);
+  // Daqui em diante o relógio do dia fica parado (o sol não redesenha): os
+  // remendos se acumulam e só os eventos mudam o mapa. O fogo, o Worker e o
+  // lobo seguem no tempo real do laço.
+  const relogio = (anda) => page.evaluate((a) => {
+    const t = window.__GALAPAGO__.tempo;
+    t.__avancar ??= t.avancar;
+    t.avancar = a ? t.__avancar : () => {};
+  }, anda);
+  await relogio(false);
+  await passo('parado', null, 40);
+  // Fogo começando ao lado do lobo, alastrando, queimando a flora e apagando.
+  await passo('fogo aceso', () => {
+    const g = window.__GALAPAGO__;
+    const c = g.mundo.celulaDe(g.corpo.pos);
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      g.fogo.acender({ x: c.x + dx, y: c.y + dy });
+    }
+  }, 20);
+  // O fogo anda em passos grandes da simulação (o laço só mostra): alastra e queima a flora.
+  const fogo = (segundos) => {
+    const g = window.__GALAPAGO__;
+    for (let i = 0; i < segundos * 2; i++) g.fogo.passo(0.5);
+    return g.fogo.focosVivos();
+  };
+  await passo('fogo alastrando', fogo, 30, 20);
+  await passo('fogo apagando', fogo, 30, 600);
+  // Cratera e aterro ao lado do lobo (chunks refeitos no Worker).
+  await passo('cratera', () => window.__GALAPAGO__.editarRelevo('cratera'), 40);
+  await passo('aterro', () => window.__GALAPAGO__.editarRelevo('aterro'), 40);
+  // O lobo cresce de fase (E5: `aplicarPorte` muda a escala da raiz).
+  await passo('porte', () => window.__GALAPAGO__.world.wolf.root.scale.multiplyScalar(1.25), 12);
+  // Outono: a queda das folhas (T3, `uQuedaT3`) andando com o relógio rápido.
+  await passo('outono', () => {
+    const g = window.__GALAPAGO__;
+    g.tempo.pularPara({ estacao: 2, diaDaEstacao: 20, hora: 10 });
+  }, 20);
+  await relogio(true);
+  await passo('queda andando', () => window.__GALAPAGO__.tempo.definirVelocidade(60), 30);
+  await relogio(false);
+  await passo('queda parada', () => window.__GALAPAGO__.tempo.definirVelocidade(1), 20);
+  // Chuva e neve (clima forçado, como o botão).
+  await passo('chuva', () => window.__GALAPAGO__.clima.forcar('chuva'), 30);
+  await passo('neve', () => {
+    const g = window.__GALAPAGO__;
+    g.tempo.pularPara({ estacao: 3, diaDaEstacao: 14, hora: 11 });
+    g.clima.forcar('chuva', -5);
+  }, 30);
+  await passo('clima auto', () => window.__GALAPAGO__.clima.forcar(null), 20);
+  // O lobo anda pela flora (vento de passagem, pêndulo, pegadas, câmera e mapa preso ao mundo) e para.
+  await passo('caminhada', () => {
+    const g = window.__GALAPAGO__;
+    const c = g.mundo.celulaDe(g.corpo.pos);
+    const pontos = [];
+    for (let k = 0; k <= 8; k++) pontos.push(g.mundo.centro({ x: c.x + k, y: c.y + Math.round(k / 3) }));
+    g.corpo.tracar(pontos, g.mundo, true);
+    g.corpo.finalizarRota();
+  }, 120);
+  await passo('caminhada parada', null, 40);
+  // Streaming: o lobo salta ~24 células e a janela monta chunks em volta.
+  await passo('salto', () => {
+    const g = window.__GALAPAGO__;
+    const c = g.mundo.celulaDe(g.corpo.pos);
+    for (let r = 24; r < 40; r++) {
+      for (const [dx, dy] of [[r, 0], [0, r], [-r, 0], [0, -r]]) {
+        const p = { x: c.x + dx, y: c.y + dy };
+        if (g.mundo.andavel(p, 'superficie')) {
+          g.corpo.pos = g.mundo.centro(p);
+          return;
+        }
+      }
+    }
+  }, 60);
+  await passo('streaming assentado', null, 60);
+
+  // Controle: a mesma conferência vê o lobo sumir do redesenho.
+  await quadros(12);
+  const controle = await conferir('controle: lobo escondido', true);
+  resultados.pop();
+  expect(controle.semCache).toBeUndefined();
+  expect(controle.diferentes).toBeGreaterThan(0);
+
+  console.log('AC6b motivos', JSON.stringify(await page.evaluate(() => window.__GALAPAGO__.cacheSombra.motivos)));
+  const conferidas = resultados.filter((r) => !r.semCache);
+  // A prova só vale com conferências de verdade: na mesma pose e depois de remendos.
+  expect(conferidas.length).toBeGreaterThanOrEqual(10);
+  for (const r of conferidas) {
+    expect(r.mesmaPose, `${r.rotulo}: pose`).toBe(true);
+    expect(r.redesenhoB, `${r.rotulo}: o redesenho de referência`).toBe('redesenho:conferir');
+    expect(r.desenhados, `${r.rotulo}: texels com sombra desenhada`).toBeGreaterThan(10_000);
+    expect(r.diferentes, `${r.rotulo}: texels diferentes (${JSON.stringify(r)})`).toBe(0);
+  }
+  expect(conferidas.filter((r) => r.ultimo === 'remendo' && r.seguidos >= 8).length).toBeGreaterThanOrEqual(5);
+  expect(errors).toEqual([]);
+});

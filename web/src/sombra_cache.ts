@@ -23,7 +23,8 @@ import * as THREE from 'three';
  * O mapa é redesenhado quando (o primeiro motivo que valer conta):
  * - o cache foi invalidado (`invalidarSombra` sem objeto, troca de mapa, de
  *   luz, de chave, pulo noturno) ou um objeto avisado cai na região;
- * - passaram 7 remendos seguidos (redesenho forçado a cada ≤ 8 quadros);
+ * - o teto, se houver (`AJUSTE_CACHE.remendosMax` remendos seguidos; AC6b:
+ *   padrão sem teto, opção de teste 8 ou 32 quadros);
  * - algum uniforme vigiado da profundidade cruzou um limiar (C3, `uQuedaT3`);
  * - o sol está baixo (amanhecer, entardecer) ou andou além da tolerância:
  *   a sombra do topo mais alto da região sobre o chão mais baixo visto andaria
@@ -42,8 +43,15 @@ export const ATRASO_MAX_PX = 0.5;
  * O atraso tolerado em uso: o botão SOMBRA GUARDADA das opções escolhe 0,5 ou
  * 1 px (teste do operador, que compara no aparelho). Padrão: `ATRASO_MAX_PX`.
  */
-export const AJUSTE_CACHE = { atrasoMaxPx: ATRASO_MAX_PX };
-/** Remendos seguidos antes do redesenho forçado (o 8º quadro redesenha). */
+export const AJUSTE_CACHE = { atrasoMaxPx: ATRASO_MAX_PX, remendosMax: Infinity as number };
+/**
+ * Remendos seguidos antes do redesenho forçado do teto de 8 quadros (o 8º
+ * quadro redesenha). AC6b (2026-12-16): o teto era só rede de segurança, sem
+ * mudança que ele pegasse e os outros motivos não (`e2e/sombra_teto.spec.mjs`
+ * compara o mapa guardado com o redesenho depois de cada evento do jogo). O
+ * teto em uso é `AJUSTE_CACHE.remendosMax` (`sombra_teto.ts`: 8, 32 ou sem
+ * teto; padrão sem).
+ */
 export const REMENDOS_MAX = 7;
 /** Com o sol rápido demais para o cache, a cada tantos quadros ele confere de novo (a altura muda com a vista). */
 export const SONDA_SOL = 30;

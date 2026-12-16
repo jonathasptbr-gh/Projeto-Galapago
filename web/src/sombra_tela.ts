@@ -11,7 +11,6 @@ import {
   FOLGA_CAIXA_TEXELS,
   FOLGA_MUNDO_U,
   FOLGA_RETANGULO,
-  REMENDOS_MAX,
   RESERVA,
   SOL_BAIXO,
   SONDA_SOL,
@@ -142,6 +141,15 @@ export function definirChaoDaSombra(fonte: (() => ChaoDaSombra | null) | null): 
 
 /** O que o último passe usou (captura e testes): o y do chão (`NaN` = rastro inteiro) e quantos saíram. */
 export const ultimoCorteSombra = { yChao: Number.NaN, desligados: 0, pelaTesoura: 0 };
+
+/**
+ * AC6b (conferência do mapa guardado, `sombra_conferencia`): a pose do
+ * redesenho (luz e alvo, antes do encaixe) e a região do mapa que ele
+ * desenhou (`[x0, y0, x1, y1]`, texels), ou `null` sem cache válido.
+ */
+export const sombraGuardada = {
+  estado: (): { luz: THREE.Vector3; alvo: THREE.Vector3; regiao: [number, number, number, number] } | null => null,
+};
 
 const _xs: number[] = [];
 const _zs: number[] = [];
@@ -917,6 +925,15 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   const _ez = new THREE.Vector3();
   const _pLuz = new THREE.Vector3();
   const _pAlvo = new THREE.Vector3();
+  sombraGuardada.estado = () => {
+    const alvo = cache.alvo;
+    if (!cache.valido || alvo === null) return null;
+    const t = cache.tesoura;
+    const regiao: [number, number, number, number] = cache.mundo
+      ? [cache.regiao[0], cache.regiao[1], cache.regiao[2], cache.regiao[3]]
+      : t !== null ? [t[0], t[1], t[0] + t[2], t[1] + t[3]] : [0, 0, alvo.width, alvo.height];
+    return { luz: cache.posLuz.clone(), alvo: cache.posAlvo.clone(), regiao };
+  };
   const conf = {
     dinamicos: _dinamicos,
     /** Maior topo de quem projeta (a região lida vai até ele + MARGEM). */
@@ -1111,7 +1128,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     parametrosDaSombra(sol, camera, _parametros);
     if (_parametros.length !== cache.parametros.length) return 'parametros';
     for (let i = 0; i < _parametros.length; i++) if (_parametros[i] !== cache.parametros[i]) return 'parametros';
-    if (estadoCacheSombra.seguidos >= REMENDOS_MAX) return 'teto';
+    if (estadoCacheSombra.seguidos >= AJUSTE_CACHE.remendosMax) return 'teto';
     if (vigiadosMudaram()) return 'uniforme';
     if (-_dir.y < SOL_BAIXO) return 'solBaixo';
     if (pedidosSombra.objetos.length !== 0 && produtorNaRegiao()) return 'produtor';

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
+  AJUSTE_CACHE,
   ATRASO_MAX_PX,
   Assinatura,
   REMENDOS_MAX,
@@ -410,6 +411,7 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     OTIM.cacheSombra = cachePadrao;
     OTIM.sombraPresaAoMundo = mundoPadrao;
     estadoCacheSombra.referencia = false;
+    AJUSTE_CACHE.remendosMax = Infinity;
   });
 
   function quadro(f: ReturnType<typeof rendererFalso>, m: ReturnType<typeof mundo>): { ultimo: string; motivo: string; passes: Passe[] } {
@@ -462,10 +464,29 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     expect(m.sol.shadow.matrix.equals(matriz)).toBe(true);
   });
 
+  it('AC6b: sem teto (padrão) o remendo segue enquanto nada muda; com o teto de 32 quadros, o 32º redesenha', () => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    expect(AJUSTE_CACHE.remendosMax).toBe(Infinity);
+    quadro(f, m);
+    expect(quadro(f, m).ultimo).toBe('redesenho');
+    for (let i = 0; i < 300; i++) expect(quadro(f, m).ultimo).toBe('remendo');
+    expect(estadoCacheSombra.seguidos).toBe(300);
+    expect(estadoCacheSombra.motivos.teto ?? 0).toBe(0);
+    // Uma mudança de verdade ainda redesenha na hora.
+    m.arvore.position.x += 1e-6;
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'cena' });
+    AJUSTE_CACHE.remendosMax = 31;
+    for (let i = 0; i < 31; i++) expect(quadro(f, m).ultimo).toBe('remendo');
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'teto' });
+  });
+
   it('cada cópia lê e grava os alvos certos com a regra de bind do GL (redesenho → remendo → teto, o lobo parando em outro lugar)', () => {
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
+    AJUSTE_CACHE.remendosMax = REMENDOS_MAX;
     quadro(f, m);
     f.copias.length = 0;
     // Redesenho: guarda na reserva o estático do retângulo do lobo.
@@ -505,7 +526,8 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     const m = mundo();
     quadro(f, m);
     expect(quadro(f, m).motivo).toBe('inicio');
-    // Teto: o 8º quadro depois do redesenho redesenha.
+    // Teto (opção de teste do AC6b): o 8º quadro depois do redesenho redesenha.
+    AJUSTE_CACHE.remendosMax = REMENDOS_MAX;
     for (let i = 0; i < REMENDOS_MAX; i++) expect(quadro(f, m).ultimo).toBe('remendo');
     expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'teto' });
     // Cena: a árvore mexe (comparação exata da matriz).

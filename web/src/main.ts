@@ -6,9 +6,11 @@ import { Hud } from './hud';
 import { Overlays } from './overlays';
 import { PathView, comprimentoTraco, pontoEm } from './path_view';
 import { Pipeline, type QuadroEstilo } from './render';
-import { alocarMapaDaSombra, definirBlocosDaSombra, definirChaoDaSombra, definirSombraSoDaTela, ultimoCorteSombra } from './sombra_tela';
+import { alocarMapaDaSombra, definirBlocosDaSombra, definirChaoDaSombra, definirSombraSoDaTela, sombraGuardada, ultimoCorteSombra } from './sombra_tela';
+import { criarConferenciaSombra } from './sombra_conferencia';
 import { ultimoEncaixe } from './sombra_encaixe';
 import { AJUSTE_CACHE, definirSombraSempreRefeita, estadoCacheSombra, invalidarSombra } from './sombra_cache';
+import { aplicarTeto, proximoTeto, rotuloTeto, tetoAtual, tetoInicial } from './sombra_teto';
 import { estadoIndexadaTela, estadoSombraIndexada, ligarIndexadaNaTela } from './sombra_indexada';
 import { estadoRecorte, ligarRecorteDeChunks } from './recorte_chunks';
 import type { World } from './world';
@@ -243,6 +245,7 @@ const hud = new Hud({
   onDebugGpu: () => toggleDebugGpu(),
   onSombraGrade: () => toggleSombraGrade(),
   onSombraGuardada: () => cicloSombraGuardada(),
+  onTetoSombra: () => cicloTetoSombra(),
 });
 /** E1: vida e necessidades; a morte guarda as edições e recomeça na origem da semente. */
 const sobrevivencia = criarSobrevivencia({
@@ -648,6 +651,8 @@ function estadoSombraRegistro(): Record<string, unknown> {
     folga_caixa_u: Number.isFinite(c.folgaCaixa) ? arred(c.folgaCaixa, 2) : null,
     folga_caixa_min_u: Number.isFinite(c.folgaCaixaMin) ? arred(c.folgaCaixaMin, 2) : null,
     faixa_y_u: c.faixaYMax.map((v) => (Number.isFinite(v) ? arred(v, 1) : null)),
+    // AC6b: o teto em uso (quadros; 0 = sem) e por que o mapa guardado foi redesenhado.
+    cache: { teto_quadros: tetoAtual(), redesenhos: c.redesenhos, remendos: c.remendos, inteiros: c.inteiros, motivos: { ...c.motivos } },
   };
 }
 
@@ -788,6 +793,16 @@ const ATRASOS_SOMBRA_GUARDADA = [0.5, 1] as const;
   } else if (guardada === 0) {
     OTIM.cacheSombra = false;
   }
+  // AC6b: o teto da sombra guardada (`?tetoSombra=8|32|0` ou o botão).
+  aplicarTeto(tetoInicial(location.search, lerPreferencia('galapago-teto-sombra')));
+}
+
+/** AC6b: SEM → 8 → 32 quadros (`sombra_teto`). */
+function cicloTetoSombra(): void {
+  const t = proximoTeto(tetoAtual());
+  aplicarTeto(t);
+  gravarPreferencia('galapago-teto-sombra', String(t));
+  hud.setTetoSombra(rotuloTeto(t));
 }
 
 function toggleSombraGrade(): void {
@@ -826,6 +841,7 @@ function sincronizarBotoesDebug(): void {
   hud.setDebugGpu(sincronizarGpu, painelDebug !== null);
   hud.setSombraGrade(OTIM.encaixeTexel);
   hud.setSombraGuardada(OTIM.cacheSombra ? AJUSTE_CACHE.atrasoMaxPx : null);
+  hud.setTetoSombra(rotuloTeto(tetoAtual()));
 }
 
 /** Trabalho por quadro e fps potencial (sem o teto da tela): ver `medidor_trabalho`. */
@@ -3048,6 +3064,9 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     encaixeSombra: ultimoEncaixe,
     // L3.5: o cache do mapa de sombra (redesenhos, remendos, motivos, atraso do sol em px do buffer).
     cacheSombra: estadoCacheSombra,
+    // AC6b: a pose e a região do mapa guardado, e a leitura do mapa (prova do teto, `sombra_conferencia`).
+    sombraGuardada,
+    conferenciaSombra: () => criarConferenciaSombra(pipeline.renderer),
     // Lote 6: gêmeas indexadas do passe de sombra (trocadas no último passe, compactações e ms).
     sombraIndexada: estadoSombraIndexada,
     indexadaTela: estadoIndexadaTela,

@@ -329,6 +329,22 @@ caminho antigo no mesmo build.
   custou mais); o registro detalhado do aparelho diz se compensa. Chave `cacheSombra`; o botão **SOMBRA
   GUARDADA** liga com 0,5 ou 1 px de atraso (`AJUSTE_CACHE`) e o painel debug
   mostra a parte dos quadros que remendou.
+- **Sem o teto de 8 quadros (AC6b, [`sombra_teto.ts`](../../web/src/sombra_teto.ts)):**
+  o lote 3 redesenhava o mapa guardado a cada ≤ 8 quadros mesmo sem mudança
+  (`REMENDOS_MAX = 7`, sem motivo escrito: rede de segurança). A prova
+  ([`e2e/sombra_teto.spec.mjs`](../../web/e2e/sombra_teto.spec.mjs), SwiftShader,
+  MÉDIA, sem teto) copia o mapa guardado depois de até 60 remendos e o
+  compara texel a texel ([`sombra_conferencia.ts`](../../web/src/sombra_conferencia.ts))
+  com o redesenho completo do mesmo instante na mesma pose, depois de: sol
+  andando, fogo aceso, alastrando e apagado, cratera, aterro, porte do lobo,
+  outono com a queda T3 andando e parada, chuva, neve, caminhada pela flora,
+  salto com streaming. 0 texels diferentes em ~50–250 mil texels com sombra
+  por conferência; o controle (o lobo escondido só no redesenho) acusa a
+  diferença. Frutos e o perigo do E4 não projetam sombra; o vento de passagem
+  e o pêndulo só entram no material de cor. Padrão: **sem teto**. Opção de
+  teste: ⚙ > SOMBRA (TESTE) > **TETO DA SOMBRA** (SEM → 8 → 32 quadros) ou
+  `?tetoSombra=8|32|0`; o registro traz `sombra.cache` (teto, redesenhos,
+  remendos, inteiros e `motivos`).
 - **Sombra presa ao mundo (AC2, [`sombra_tela.ts`](../../web/src/sombra_tela.ts) e [`sombra_cache.ts`](../../web/src/sombra_cache.ts)):**
   com o mapa guardado (L3.5), o foco andando não o derruba mais: o mapa fica
   na pose do redesenho, presa ao mundo, e os receptores e os feixes leem com a
@@ -341,8 +357,8 @@ caminho antigo no mesmo build.
   4 retângulos, cada um limpo e desenhado só ali, sem o lobo) e a região
   cresce. Redesenha quando a vista sai do mapa guardado (`borda`) ou da
   profundidade dele, quando as faixas passariam de 60 % da região nova
-  (`faixa`: giro ou zoom grandes) e pelos motivos de antes (teto de 8
-  quadros, sol, cena, uniforme). Na vista em que a região lida já passa da
+  (`faixa`: giro ou zoom grandes) e pelos motivos de antes (sol, cena,
+  uniforme; o teto de 8 quadros só como opção de teste desde o AC6b). Na vista em que a região lida já passa da
   caixa (a íntima deitada), andando ela sai do mapa guardado e redesenha
   (`borda`), como antes. Prova de imagem (SwiftShader, semente 42, início com árvores e lago,
   540 × 960; o mesmo quadro ligada × desligada, a câmera e a sombra andando
