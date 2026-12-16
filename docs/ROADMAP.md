@@ -50,7 +50,7 @@ Mantida pela gerência. **Duas frentes, uma sessão por vez em cada**
 fica uma só, ao lado do esqueleto). **Abertura automática** (operador, 2026-12-16, com o
 limite semanal liberado): quando uma sessão entrega, a gerência confere,
 publica e abre sozinha o próximo item que não divide arquivos com as que
-rodam, sem pedir o "sim", até 5 sessões ao mesmo tempo. Ordem: E3 depois
+rodam, sem pedir o "sim", até **4** sessões ao mesmo tempo (operador, 2026-12-16: o teto voltou de 5 para 4; com 5 rodando, nada abre até baixarem para 3). Ordem: E3 depois
 do E2; E5 depois do E3 e do E4; AC3 → AC10 em sequência na frente de
 acabamento (as medidas do operador ficam pendentes e não seguram a fila);
 AC11b só depois da fila do Natural. O E6 é o teste do operador e não abre
