@@ -56,6 +56,9 @@ Estado medido (data): HEAD <sha>, site serve <sha>, CI <verde/vermelho>,
 ## Verificação e fechamento
 
 - Gate: `tools/testes.sh`. Publicado: `tools/estado.sh --ci`.
+- Todo teste que o operador vai fazer ganha um botão em MEDIÇÃO E TESTES, no
+  mesmo commit (força, liga/desliga, comparação); parâmetro só na URL não
+  basta. O relatório diz o nome do botão.
 - Relatório curto, com o link https://jonathasptbr-gh.github.io/Projeto-Galapago/
   para testar no celular; dizer o que não foi verificado.
 ```
