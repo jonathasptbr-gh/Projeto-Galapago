@@ -9,9 +9,10 @@
 > **Desfecho (operador, 2026-12-16):** o xBR é o caminho e vira a base do
 > modo Artístico ([roteiro](ROADMAP.md), linha "Estilo de imagem (PX)"). A
 > aquarela e o chão pintado foram descartados e o código deles **saiu do
-> jogo** no mesmo dia: hoje só `?estilo2=xbr` e `?estilo2=normal` existem
+> jogo** no mesmo dia: hoje só `?estilo2=xbr`, `?estilo2=pintura` e `?estilo2=normal` existem
 > (qualquer outro valor abre o Normal), em [`estilo2.ts`](../web/src/estilo2.ts)
-> e [`sim/estilo2.ts`](../web/src/sim/estilo2.ts). O resto deste documento
+> e [`sim/estilo2.ts`](../web/src/sim/estilo2.ts); a pintura do AC11a
+> (`?estilo2=pintura`) parte dele ([estudo do modo Artístico](ESTUDO-ARTISTICO.md)). O resto deste documento
 > e as capturas em `estudos/estilo2/` ficam como registro do que foi medido.
 
 ## O que foi testado

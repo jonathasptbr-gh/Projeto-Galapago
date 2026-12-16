@@ -228,10 +228,23 @@ operador sobre o [estudo PX](../ESTUDO-PX-ESTILO.md), 2026-12-14.
   do momento (`AUTOMÁTICA · 85%`). Não troca ALTA/MÉDIA/BAIXA nem a grama.
 
 Protótipo do [estudo ESTILO2](../ESTUDO-ESTILO2.md) atrás de `?estilo2=`
-(`xbr` ou `normal`; [`estilo2.ts`](../../web/src/estilo2.ts)): sem o
+(`xbr`, `pintura` ou `normal`; [`estilo2.ts`](../../web/src/estilo2.ts)): sem o
 parâmetro o módulo nem é criado e o quadro é o de sempre. A aquarela e o
 chão pintado do estudo foram descartados pelo operador e o código saiu; o
-xBR é a base do futuro modo Artístico.
+xBR é a base do modo Artístico.
+
+**Pintura** (AC11a, [`estilo_pintura.ts`](../../web/src/estilo_pintura.ts);
+[estudo](../ESTUDO-ARTISTICO.md)): o xBR com um passe a mais no alvo de 1/3,
+entre a cena e a ampliação — Kuwahara de 4 quadrantes só com texels da mesma
+superfície (manchas chapadas), o longe em 3 faixas para a cor da bruma um pouco
+mais fria (a bruma lisa do passe final sai), o valor em degraus, sombra
+azul-esverdeada e luz dourada (nunca rosa: o vermelho não sobe na sombra),
+escurecido na borda de forma onde há salto de profundidade e o texel de matiz
+bem diferente da mancha (fruto, flor, criatura) guardado. Os números vêm de
+`&pinta=raio,tons,frio,quente,longe,borda` (padrão `2,6,0.45,0.35,0.5,0.18`;
+vazio = padrão) e trocam na hora por
+`__GALAPAGO__.estilo2.pintura.ajustar({...})` (o raio só ao recarregar). Um
+desenho a mais, 2 triângulos.
 
 Comparar no aparelho: `?perf=1` mostra o FPS médio, o 1% pior, o p95 e o p99
 do quadro, o DPR e a resolução do alvo (`w×h`) e, se o navegador tiver
@@ -737,7 +750,9 @@ quadros).
   negativa = o pré-passe das copas poupa), flora inteira, água (lagos, rios, poças), luz da água (refração,
   reflexo, cáusticas), chão e relevo, céu, feixes e tilt-shift (o passe em
   meia resolução), névoa e bruma do passe final, partículas e respingos,
-  lobo, resolução 1,5× e 1× (custo por pixel × por geometria). Só `visible`,
+  lobo, a pintura do modo Artístico (só com `?estilo2=pintura`: tira o passe
+  dela; o final lê o último alvo pintado), resolução 1,5× e 1× (custo por
+  pixel × por geometria). Só `visible`,
   uniforms, mapa de sombra, chaves OTIM e `setDpr`: nenhum programa novo além
   do fragmento de antes e do pré-passe (compilados no 1º bloco, descartado).
   Fora: o passe final em si (não dá para tirar sem quebrar a imagem), o FXAA
