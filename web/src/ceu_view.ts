@@ -147,6 +147,18 @@ function texturaRadial(paradas: [number, number][]): THREE.CanvasTexture {
   return tex;
 }
 
+/** Desvio (graus) da luz em relação ao astro dominante em que a sombra começa a sumir e some. */
+export const DESVIO_SOMBRA_TROCA: readonly [number, number] = [1.5, 8];
+
+/**
+ * Força da sombra (0–1) pelo desvio entre a luz misturada e o astro que
+ * domina: inteira até 1,5°, nada a partir de 8°. Fora da troca lua↔sol o
+ * desvio é 0 (a luz É o astro), então a sombra do dia e da noite não muda.
+ */
+export function sombraNaTrocaDeLuminar(desvioGraus: number): number {
+  return 1 - suave(DESVIO_SOMBRA_TROCA[0], DESVIO_SOMBRA_TROCA[1], desvioGraus);
+}
+
 const suave = (a: number, b: number, x: number): number => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -191,6 +203,9 @@ export class Ceu {
     raioLua: 0,
   };
   private readonly dirLuminar = new THREE.Vector3();
+  private readonly dirDominante = new THREE.Vector3();
+  /** Força da sombra na troca lua↔sol (0–1; ver `sombraNaTrocaDeLuminar`). */
+  forcaSombraTroca = 1;
   /** Cores do céu agora (o domo e o reflexo da água, A3, leem as duas). */
   readonly corZenite = new THREE.Color();
   readonly corHorizonte = new THREE.Color();
@@ -473,6 +488,16 @@ export class Ceu {
       this.dirLuminar.y = 0.1;
       this.dirLuminar.normalize();
     }
+    // Troca lua↔sol (operador, 2026-12-16): no crepúsculo com a lua do lado
+    // oposto, a direção misturada passa pelo zênite em ~5 s de jogo a 1× e a
+    // sombra longa varria o chão de um lado para o outro. A sombra só aparece
+    // com a luz perto do astro que domina; no meio da troca ela some.
+    this.dirDominante.copy(pesoLua > 0.5 ? this.dirLuaLuz : this.dirSolLuz);
+    if (this.dirDominante.y < 0.1) {
+      this.dirDominante.y = 0.1;
+      this.dirDominante.normalize();
+    }
+    this.forcaSombraTroca = sombraNaTrocaDeLuminar((this.dirLuminar.angleTo(this.dirDominante) * 180) / Math.PI);
 
     this.corSol.copy(pal.corSolNascer).lerp(pal.corSol, suave(2, 18, estado.elevacaoSol));
     this.corLuz.copy(this.corSol).lerp(pal.corLua, pesoLua * 0.85);
@@ -505,7 +530,7 @@ export class Ceu {
     this.luminaresAgua.corLua.copy(pal.corLua);
     // Nublado = sombra fraca (difusa). `shadow.intensity` não recompila o
     // material — ligar/desligar `castShadow` dava o tranco do amanhecer.
-    this.sol.shadow.intensity = pal.sombraIntensidade * (1 - suave(0.55, 0.95, nuvens));
+    this.sol.shadow.intensity = pal.sombraIntensidade * (1 - suave(0.55, 0.95, nuvens)) * this.forcaSombraTroca;
     this.dirAlvo.copy(this.dirLuminar);
     this.luzCena
       .copy(this.corLuz)

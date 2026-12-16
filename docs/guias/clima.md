@@ -51,6 +51,12 @@ O sol, a lua, as estrelas, a luz e a neblina são desenhados por
 cinzas das nuvens e névoa do cenário usam a paleta de
 [`estilo.json`](../../dados/estilo.json); a sombra de nuvem fica azul-acinzentada
 e a neblina do clima engrossa a névoa baixa ([arte](arte.md#o-visual-do-jogo)).
+O sol e a lua são UMA luz com sombra, cuja direção mistura os dois pelo peso
+da lua. No crepúsculo com a lua do lado oposto ao sol, essa mistura passa pelo
+zênite em ~5 s a 1×, e a sombra longa varria o chão (operador, 2026-12-16).
+Agora a sombra some enquanto a luz está a mais de 1,5–8° do astro que domina
+(`sombraNaTrocaDeLuminar`) e volta já na direção do novo astro; de dia e de
+noite fechada nada muda ([teste](../../web/tests/sombra_troca_luminar.test.ts)).
 No banhado, de madrugada e de manhã cedo, a névoa do pântano (R4,
 [`pantano.ts`](../../web/src/sim/pantano.ts)) também a engrossa — mais
 provável em clima úmido, só visual ([água](agua.md#pântano-completo-r4)).
