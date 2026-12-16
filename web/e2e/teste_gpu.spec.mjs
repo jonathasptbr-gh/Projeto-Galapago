@@ -129,9 +129,9 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
       });
       return g.testeGpu.teste.progresso.total;
     });
-    // ALTA: 23 etapas (sombra ×8, grama ×2, copas, flora, flora-recorte, água ×2, chão, céu, feixes,
+    // ALTA: 24 etapas (sombra ×8, grama ×2, copas ×2, flora, flora-recorte, água ×2, chão, céu, feixes,
     // névoa, partículas, lobo, resolução ×2), cada uma em 2 blocos (referência, etapa), + a referência longa.
-    expect(inicio).toBe(47);
+    expect(inicio).toBe(49);
     const visto = new Set();
     for (let k = 0; k < 900; k++) {
       const s = await page.evaluate(() => {
@@ -155,7 +155,7 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(fim.estado).toBe('fim');
     expect(fim.motivo).toBeNull();
     expect([...visto].sort()).toEqual([
-      'agua', 'agua-luz', 'ceu', 'chao', 'copas', 'dpr-1', 'dpr-1.5', 'feixes', 'flora', 'flora-recorte', 'grama',
+      'agua', 'agua-luz', 'ceu', 'chao', 'copas', 'copas-sem-prepasse', 'dpr-1', 'dpr-1.5', 'feixes', 'flora', 'flora-recorte', 'grama',
       'grama-sem-prepasse', 'lobo', 'nevoa', 'particulas', 'ref', 'sombra', 'sombra-caixa', 'sombra-d24', 'sombra-frag',
       'sombra-l5', 'sombra-mapa-2048', 'sombra-p0', 'sombra-p1',
     ]);
@@ -166,9 +166,9 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(reg.versao).toMatch(/^0\.\d+\.(\d+|dev)$/);
     expect(reg.dispositivo).toBeTruthy();
     expect(reg.resultado.referencias).toHaveLength(3);
-    expect(reg.resultado.etapas).toHaveLength(23);
+    expect(reg.resultado.etapas).toHaveLength(24);
     for (const e of reg.resultado.etapas) expect(e.quadros).toBeGreaterThanOrEqual(1);
-    await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(25);
+    await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(26);
     await expect(page.locator('#testeGpuResultado')).toContainText('teste_gpu no COPIAR REGISTRO');
   });
 

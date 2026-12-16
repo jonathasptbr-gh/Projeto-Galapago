@@ -108,7 +108,7 @@ ABBA no TESTE DE GPU; o operador mede uma ENTREGA por vez.
 
 | # | item | o que entrega |
 |---|------|---------------|
-| AC1 | **Pré-passe nas copas T3** | a mesma exceção que deu −22 % na grama, para a folhagem recortada (copas ~30 % da GPU); etapa nova no TESTE DE GPU |
+| AC1 | **Pré-passe nas copas T3** | a mesma exceção que deu −22 % na grama, para a folhagem recortada (copas ~30 % da GPU); etapa nova no TESTE DE GPU — **entregue em 0.1.54** (chave `prepasseCopasT3`, ligada; 0 bytes no SwiftShader); falta a medida no aparelho (etapa `copas-sem-prepasse`) |
 | AC2 | **Sombra presa ao mundo** | o lote 10 reduzido: andando, só a faixa que entra é desenhada (sombra ~19 % da GPU) |
 | AC3 | **Grama serrilhada no Natural** | espessura mínima da lâmina na tela, contínua com o zoom (recomendada); MSAA 4× com alpha-to-coverage medido como alternativa |
 | AC4 | **Nitidez no reescalonamento** | filtro de borda e nitidez no passe final (tipo FSR 1, sem IA) para os 720p parecerem a resolução de antes |

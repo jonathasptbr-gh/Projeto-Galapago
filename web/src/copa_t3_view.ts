@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLSL_CURVA } from './sim/curva_arvore';
+import { OTIM } from './otim';
 import { profundidadeSemCor } from './sombra_tela';
 
 /**
@@ -87,6 +88,124 @@ export function aplicarCopaT3(mat: THREE.MeshLambertMaterial, u: UniformesT3): v
   };
   const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
   mat.customProgramCacheKey = () => `${chaveAnterior}|copa-t3`;
+}
+
+/** AC1: o define que põe `invariant gl_Position` no vértice da copa T3 (cor e pré-passe). */
+export const DEFINE_INVARIANTE_T3 = 'T3_INVARIANTE';
+const INVARIANTE_T3_DECL = `#ifdef ${DEFINE_INVARIANTE_T3}
+invariant gl_Position;
+#endif
+`;
+/** `renderOrder` das gêmeas de pré-passe da copa T3 (o mesmo das da grama: antes do chão). */
+export const ORDEM_PREPASSE_T3 = -2;
+const FIM_DO_ALFA = '#include <alphatest_fragment>';
+
+/**
+ * O fragmento do pré-passe: o `main` da copa até o teste de alfa do three,
+ * inclusive, e nada depois (luz, normal, névoa, saída). Antes dele ficam TODOS
+ * os `discard` da cadeia: o dither da oclusão (`color_fragment`) e o recorte do
+ * atlas (`alphamap_fragment`, com o mesmo `t3Lod` de `dFdx`); o resto do
+ * cálculo que não chega a um `discard` o compilador tira (código morto).
+ */
+export function fragmentoDePrepasseT3(fragmento: string): string {
+  const i = fragmento.indexOf(FIM_DO_ALFA);
+  if (i < 0 || fragmento.indexOf('discard', i + FIM_DO_ALFA.length) >= 0) {
+    throw new Error('copa T3: fragmento sem o teste de alfa do three ou com discard depois dele');
+  }
+  return `${fragmento.slice(0, i + FIM_DO_ALFA.length)}
+	gl_FragColor = vec4( 0.0 );
+}
+`;
+}
+
+/**
+ * AC1: o pré-passe de profundidade da copa T3 (o L2.2 da grama). Devolve o
+ * material das gêmeas: CLONE do `mat`, compilado pelo MESMO `onBeforeCompile`
+ * (vento, brisa, pêndulo, curva, queda, oclusão, billboard: o vértice é o
+ * mesmo texto), com `invariant gl_Position`, sem cor e com o fragmento cortado
+ * depois do recorte (`fragmentoDePrepasseT3`). O `mat` passa, com a chave
+ * `OTIM.prepasseCopasT3`, a `EqualDepth` sem gravar profundidade e com
+ * `invariant`: só o fragmento da frente é sombreado. Chave desligada: o
+ * programa e o estado de antes.
+ */
+export function comPrepasseT3(mat: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {
+  const compilar = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    compilar.call(mat, shader, renderer);
+    shader.vertexShader = INVARIANTE_T3_DECL + shader.vertexShader;
+  };
+  const chaveCor = (): string => mat.customProgramCacheKey();
+  const pre = mat.clone();
+  pre.name = `${mat.name}-pre`;
+  pre.colorWrite = false;
+  pre.depthWrite = true;
+  pre.depthFunc = THREE.LessEqualDepth;
+  pre.defines = { [DEFINE_INVARIANTE_T3]: '' };
+  pre.onBeforeCompile = (shader, renderer) => {
+    mat.onBeforeCompile.call(mat, shader, renderer);
+    shader.fragmentShader = fragmentoDePrepasseT3(shader.fragmentShader);
+  };
+  pre.customProgramCacheKey = () => `${chaveCor()}|pre`;
+
+  const defines = (mat.defines ??= {}) as Record<string, string>;
+  const aplicar = (): void => {
+    const quer = OTIM.prepasseCopasT3;
+    mat.depthFunc = quer ? THREE.EqualDepth : THREE.LessEqualDepth;
+    mat.depthWrite = !quer;
+    if ((DEFINE_INVARIANTE_T3 in defines) === quer) return;
+    if (quer) defines[DEFINE_INVARIANTE_T3] = '';
+    else delete defines[DEFINE_INVARIANTE_T3];
+    mat.needsUpdate = true;
+  };
+  aplicar();
+  const anterior = mat.onBeforeRender;
+  mat.onBeforeRender = function (this: THREE.Material, ...args: Parameters<THREE.Material['onBeforeRender']>): void {
+    aplicar();
+    anterior.apply(this, args);
+  };
+  return pre;
+}
+
+/**
+ * AC1: a gêmea de pré-passe de uma malha de copa (filha dela, matriz
+ * identidade: a mesma matriz de mundo). Tudo o que o desenho lê vem da malha
+ * NA HORA: a geometria (a da copa que a qualidade pede, a indexada da tela e a
+ * compacta do recorte por instância, trocadas no `onBeforeRender` da cena
+ * antes do percurso), o `count` cortado, o buffer de instância, a cor por
+ * instância (o mesmo programa), a esfera e as camadas. O material é o
+ * pré-passe do material da malha (`preDe`); copa sem pré-passe (a do estilo,
+ * na BAIXA) ou chave desligada: invisível. Sem sombra projetada; nome fora de
+ * `flora:` (quem varre a flora não a vê).
+ */
+export function gemeaDePrepasseT3(
+  malha: THREE.InstancedMesh,
+  preDe: (m: THREE.Material | THREE.Material[]) => THREE.Material | undefined,
+): THREE.InstancedMesh {
+  const g = new THREE.InstancedMesh(malha.geometry, malha.material, 0);
+  const vivo = <K extends keyof THREE.InstancedMesh>(nome: K, ler: () => THREE.InstancedMesh[K]): void => {
+    Object.defineProperty(g, nome, { configurable: true, get: ler, set: (): void => {} });
+  };
+  vivo('geometry', () => malha.geometry);
+  vivo('instanceMatrix', () => malha.instanceMatrix);
+  vivo('instanceColor', () => malha.instanceColor);
+  vivo('count', () => malha.count);
+  vivo('boundingSphere', () => malha.boundingSphere);
+  vivo('boundingBox', () => malha.boundingBox);
+  vivo('material', () => preDe(malha.material) ?? malha.material);
+  vivo('visible', () => OTIM.prepasseCopasT3 && malha.visible && preDe(malha.material) !== undefined);
+  vivo('receiveShadow', () => malha.receiveShadow);
+  vivo('frustumCulled', () => malha.frustumCulled);
+  g.name = `prepasse:${malha.name}`;
+  g.userData = { gemeaPrepasse: true };
+  g.layers = malha.layers;
+  g.castShadow = false;
+  g.renderOrder = ORDEM_PREPASSE_T3;
+  g.matrixAutoUpdate = false;
+  g.updateMatrix();
+  // Morre com a malha (o `dispose` solta o buffer de instância compartilhado).
+  malha.addEventListener('dispose', () => g.dispose());
+  malha.add(g);
+  return g;
 }
 
 /**

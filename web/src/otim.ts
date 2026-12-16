@@ -237,6 +237,20 @@ export const OTIM = {
    */
   prepasseCartoes: true,
   /**
+   * AC1: o pré-passe de profundidade nas copas T3 (o do L2.2 na folhagem
+   * recortada, ~30 % da GPU). Uma gêmea de cada malha de copa (filha dela, a
+   * mesma geometria, `count`, buffer de instância e esfera lidos na hora,
+   * `renderOrder` −2) grava só a profundidade com o MESMO vértice (vento,
+   * brisa, pêndulo, curva, queda, billboard) e os mesmos `discard` (dither da
+   * oclusão e recorte do atlas); a copa pinta depois com `EqualDepth` e sem
+   * gravar profundidade, os dois com `invariant gl_Position`
+   * (`copa_t3_view.comPrepasseT3`). A sombra não muda (material próprio).
+   * Desligada: sem gêmea, copa em `LessEqual` e sem `invariant` (o de antes).
+   * Ligada por padrão: no SwiftShader a imagem com e sem é a mesma; o ganho
+   * se mede no aparelho (TESTE DE GPU, etapa `copas-sem-prepasse`).
+   */
+  prepasseCopasT3: true,
+  /**
    * L2.2 [reserva, desligada]: as quatro camadas de grama com `renderOrder` −1
    * (antes do chão) e o chão em `LessDepth`. Para o caso de um driver não
    * respeitar o `invariant` do pré-passe; ligada junto com ele não soma nada.

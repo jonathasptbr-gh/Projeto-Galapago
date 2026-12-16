@@ -50,7 +50,7 @@ import { malhasDaBeira } from './sim/beira_malha';
 import { malhasDeCaidos } from './sim/caidos_malha';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
-import { aplicarCopaT3, atributoT3, carregarAtlasT3, criarSombraT3, criarUniformesT3, maiorBillboard, validarFloraT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
+import { aplicarCopaT3, atributoT3, carregarAtlasT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, validarFloraT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
 import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './frutos_view';
 import { ancorasDoAsset } from './sim/frutos';
@@ -488,6 +488,8 @@ export interface MateriaisFlora {
     copaPerene?: THREE.MeshLambertMaterial;
     sombra: THREE.MeshDepthMaterial;
     sombraPerene: THREE.MeshDepthMaterial;
+    /** AC1: o material de pré-passe de profundidade de cada copa T3 (`OTIM.prepasseCopasT3`). */
+    pre: ReadonlyMap<THREE.Material, THREE.MeshLambertMaterial>;
   };
 }
 
@@ -615,6 +617,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   // T3: as mesmas cadeias de patch, com a queda por cartão e o atlas por último.
   const uT3 = criarUniformesT3();
   const perene = { ...opcoes.folhagem, uQueda: { value: 0 }, uQuedaT3: { value: 0 }, uMistura: { value: 0 } };
+  const prepassesT3 = new Map<THREE.Material, THREE.MeshLambertMaterial>();
   const copaT3 = (folhagem: UniformesFolhagem, salgueiro: boolean): THREE.MeshLambertMaterial => {
     const m = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
     m.name = 'copa-t3';
@@ -624,6 +627,8 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
     aplicarCurva(m);
     if (salgueiro) aplicarPendulo(m, opcoes.wind, passagem);
     aplicarCopaT3(m, uT3);
+    // AC1: o pré-passe de profundidade (`OTIM.prepasseCopasT3`), por último na cadeia.
+    prepassesT3.set(m, comPrepasseT3(m));
     return m;
   };
   const t3 = {
@@ -633,6 +638,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
     ...(previewF1 ? { copaPerene: copaT3(perene, false) } : {}),
     sombra: criarSombraT3(uT3, opcoes.folhagem.uQuedaT3),
     sombraPerene: criarSombraT3(uT3, { value: 0 }),
+    pre: prepassesT3,
   };
   if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaEsferica, sombraArvore, sombraCopa, t3 };
   const copaPerene = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
@@ -810,6 +816,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   }
   /** Instâncias de copa vivas, para trocar o material quando a qualidade muda. */
   const copasVivas = new Set<THREE.InstancedMesh>();
+  const preDaCopa = (m: THREE.Material | THREE.Material[]): THREE.Material | undefined =>
+    Array.isArray(m) ? undefined : materiais.t3.pre.get(m);
   function copaEstiloDe(nome: string): AtributosMalha | null {
     if (!copasEstilo) return null;
     const pronto = feitosEstilo.get(nome);
@@ -1042,6 +1050,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       if (g.tipo === 'copa') {
         copasVivas.add(inst);
         vestirCopa(inst);
+        // AC1: a gêmea do pré-passe (só desenha com a copa T3 e a chave).
+        gemeaDePrepasseT3(inst, preDaCopa);
       }
       inst.instanceMatrix.setUsage(THREE.StaticDrawUsage);
       (inst.instanceMatrix.array as Float32Array).set(dados.matrizes.subarray(g.inicio * 16, (g.inicio + g.quantidade) * 16));
@@ -1073,7 +1083,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       grupo.removeFromParent();
       grupo.traverse((o) => {
         const inst = o as THREE.InstancedMesh;
-        if (!inst.isInstancedMesh) return;
+        // A gêmea do pré-passe morre com a copa dela (lê a geometria da copa).
+        if (!inst.isInstancedMesh || inst.userData.gemeaPrepasse) return;
         copasVivas.delete(inst);
         inst.dispose();
         if (inst.geometry.userData.envolta) soltarEnvolta(inst.geometry);
@@ -1115,7 +1126,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     geometrias.clear();
     sistemasT3.delete(aplicarCopas);
     copasVivas.clear();
-    for (const mat of [materiais.t3.copa, materiais.t3.copaSalgueiro, materiais.t3.copaPerene, materiais.t3.sombra, materiais.t3.sombraPerene]) mat?.dispose();
+    for (const mat of [materiais.t3.copa, materiais.t3.copaSalgueiro, materiais.t3.copaPerene, materiais.t3.sombra, materiais.t3.sombraPerene, ...materiais.t3.pre.values()]) mat?.dispose();
     for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.samambaia, materiais.taboa, materiais.f2.arbusto, materiais.f2.baixo, materiais.f2.erva, materiais.f2.perene, materiais.copaPerene, materiais.sombraArvore, materiais.sombraCopa, materialFruto, materialCogumelo]) mat?.dispose();
   };
 

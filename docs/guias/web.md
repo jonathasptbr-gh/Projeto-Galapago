@@ -462,6 +462,22 @@ caminho antigo no mesmo build.
   21 ms) — a grama é limitada por fragmento também no celular, ao contrário
   do que se supunha; o operador não viu furos. Etapa `grama-sem-prepasse`
   no TESTE DE GPU. Teste: `grama_prepasse`.
+- **Pré-passe de profundidade das copas T3 (AC1):** a mesma exceção na
+  folhagem recortada ([`copa_t3_view.ts`](../../web/src/copa_t3_view.ts),
+  `comPrepasseT3` e `gemeaDePrepasseT3`). Cada malha de copa ganha uma gêmea
+  filha (`renderOrder` −2, nome `prepasse:flora:…`, fora de quem varre a
+  flora) que lê da copa NA HORA a geometria (a da qualidade, a indexada da
+  tela e a compacta do recorte por instância), o `count` cortado, os buffers
+  de instância e a esfera. O material é o clone da copa: o MESMO vértice
+  (vento, brisa, pêndulo do salgueiro, curva, queda, billboard) com
+  `invariant gl_Position`, e o fragmento da copa cortado logo depois do
+  `alphatest_fragment` — antes dele ficam os dois `discard` (dither da
+  oclusão e recorte do atlas com o mesmo `t3Lod`). A copa pinta depois em
+  `EqualDepth` sem gravar profundidade; a sombra (material próprio) não muda.
+  Na BAIXA (copa do estilo) a gêmea fica invisível. SwiftShader, mesmo quadro
+  parado na ALTA (720 × 1280) e na MÉDIA: 0 bytes de diferença com e sem,
+  +10 chamadas na vista. Chave `prepasseCopasT3` (ligada; desligada: o de
+  antes). Etapa `copas-sem-prepasse` no TESTE DE GPU. Teste: `copa_t3_prepasse`.
 - **Água analítica:** a câmera anti-oclusão, o chão do corpo, da rota e dos
   marcadores e os respingos só chamam `aguaFixaEm` onde o teto do nível
   (`tetoNivelAguaEm`, só as caixas dos blocos do rio) passa do chão — menos de 5%
@@ -656,7 +672,7 @@ DEBUG** das opções (guardado em `localStorage`, `galapago-debug` e
 lógica pura, [`teste_gpu_jogo.ts`](../../web/src/teste_gpu_jogo.ts) etapas e
 botão) mede quanto cada etapa do desenho custa no aparelho, onde não há
 `EXT_disjoint_timer_query_webgl2`. Leva ~1 min (até 8 s esperando a cena
-parar + 24 itens de 0,8 s de aquecimento e 2,2 s de medida, no mínimo 8 e 24
+parar + 25 itens de 0,8 s de aquecimento e 2,2 s de medida, no mínimo 8 e 24
 quadros).
 
 - **Jogo parado:** espera não haver troca de janela nem preparo pendente e o
@@ -688,7 +704,8 @@ quadros).
   grama sem o pré-passe dos cartões (`prepasseCartoes` desligado no bloco:
   negativa = o pré-passe poupa; até 0.1.38 a etapa era `grama-prepasse`, que
   LIGAVA o pré-passe, e positiva = poupava), copas
-  (folhas), flora inteira, água (lagos, rios, poças), luz da água (refração,
+  (folhas), copas sem o pré-passe (`prepasseCopasT3` desligado no bloco:
+  negativa = o pré-passe das copas poupa), flora inteira, água (lagos, rios, poças), luz da água (refração,
   reflexo, cáusticas), chão e relevo, céu, feixes e tilt-shift (o passe em
   meia resolução), névoa e bruma do passe final, partículas e respingos,
   lobo, resolução 1,5× e 1× (custo por pixel × por geometria). Só `visible`,

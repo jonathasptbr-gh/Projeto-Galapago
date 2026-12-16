@@ -46,6 +46,7 @@ const PIXEL = new Uint8Array(4);
 const CHAVES_OTIM = [
   'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
+  'prepasseCopasT3',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -234,6 +235,14 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
           otim();
         };
       },
+    },
+    {
+      // AC1: o bloco DESLIGA o pré-passe das copas T3 (a gêmea some, a copa volta a
+      // LessEqual sem invariant; o programa de antes compila no 1º bloco, descartado).
+      // Negativo = quanto o pré-passe poupa.
+      id: 'copas-sem-prepasse',
+      rotulo: 'copas sem o pré-passe de profundidade (AC1)',
+      aplicar: () => trocarOtim({ prepasseCopasT3: false }),
     },
     {
       id: 'flora',
