@@ -59,9 +59,11 @@ do próprio item.
 
 **Regras de pé** (operador): o PC só testa desempenho e movimento (sem
 teclas novas para ações); pré-passe da grama é padrão; resolução travada em
-720p no lado curto; **meta** de ~250 mil triângulos e menos de 150 chamadas
-de desenho por quadro (celular médio; o caminho é densidade e LOD, não
-resolução); critério de imagem das otimizações é **mesma qualidade visual**,
+720p no lado curto; a **meta** de ~250 mil triângulos e menos de 150
+chamadas de desenho por quadro (celular médio) é do **modo Artístico**
+(econômico, AC11); o **Natural** não tem teto de triângulos nem de chamadas,
+só otimização para o melhor desempenho possível sem perder qualidade
+(operador, 2026-12-16); critério de imagem das otimizações é **mesma qualidade visual**,
 não o mesmo pixel; não reduzir a densidade da grama; mensagens marcadas
 **DECISÃO / ENTREGA / AVISO / ESTADO**; **uma sessão = um lote**, publica,
 relata e para; **código primeiro** ([protocolo](PROTOCOLO-AGENTES.md)).
@@ -121,7 +123,7 @@ ABBA no TESTE DE GPU; o operador mede uma ENTREGA por vez.
 | AC8 | **Ordem dos opacos** | item 3 do estudo WEB; ganho provavelmente pequeno |
 | AC9 | **Atributos de vértice compactos** | item 4 do estudo WEB; −5 a −15 % do tempo de vértice |
 | AC10 | **Virada suave da grama e do chão** | aprovada na revisão: grama e chão mudam de estação aos poucos, como a flora; parte do branch `claude/virada-grama-chao` (b52da68) |
-| AC11 | **Modo Artístico** | o segundo nível do seletor (o primeiro, **Natural**, é a qualidade máxima com as otimizações acima): uma **pintura** — Pixel 1/3 + manchas chapadas (Kuwahara) + poucos tons com sombra colorida + xBR, contornos de forma definidos, sem o tom rosado das referências; corta os processos pesados que não aparecem numa pintura (ex.: movimento fino da grama); toda mecânica de gameplay continua visível (as frutas se destacam). Vem por último: mexe no passe final, na grama e na flora e parte do Natural pronto. A lista do que precisa ficar visível sai do esqueleto |
+| AC11 | **Modo Artístico** | o modo econômico, com a meta de ~250 mil triângulos e menos de 150 chamadas; o segundo nível do seletor (o primeiro, **Natural**, é a qualidade máxima com as otimizações acima): uma **pintura** — Pixel 1/3 + manchas chapadas (Kuwahara) + poucos tons com sombra colorida + xBR, contornos de forma definidos, sem o tom rosado das referências; corta os processos pesados que não aparecem numa pintura (ex.: movimento fino da grama); toda mecânica de gameplay continua visível (as frutas se destacam). Vem por último: mexe no passe final, na grama e na flora e parte do Natural pronto. A lista do que precisa ficar visível sai do esqueleto |
 
 **Em espera** (só com liberação do operador): **DECISÃO 14** — o Worker
 manda as bocas do relevo junto com os pesos, como no lote 11 (pico de 57 ms
