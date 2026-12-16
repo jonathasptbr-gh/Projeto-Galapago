@@ -36,6 +36,14 @@ export interface Sobrevivencia {
   /** Tamanho do lobo: bola de pelo depois da morte, com a opção ligada. */
   aplicarPorte(wolf: WolfActor): void;
   estado(): Record<string, unknown>;
+  /** E4 (perigo): a opção, o relógio de teste e a morte. */
+  ligada(): boolean;
+  relogio(): number;
+  morta(): boolean;
+  /** E4: dano direto (mordida, fogo), com a causa para a frase da morte. */
+  ferir(dano: number, causa: 'predador' | 'fogo'): void;
+  /** E4: comer a presa (o `comer` do E2, sem veneno). */
+  reporFome(q: number): void;
 }
 
 export function criarSobrevivencia(opts: {
@@ -137,8 +145,9 @@ export function criarSobrevivencia(opts: {
   const morrer = (): void => {
     mortoS = 0;
     if (avisoEl) avisoEl.hidden = true;
+    desenharBarras();
     if (morteEl) {
-      morteEl.textContent = `${fraseDaMorte(nec.causa)}\nrecomeça como bola de pelo`;
+      morteEl.textContent = `${fraseDaMorte(nec.causaDano ?? nec.causa)}\nrecomeça como bola de pelo`;
       morteEl.hidden = false;
     }
   };
@@ -214,6 +223,15 @@ export function criarSobrevivencia(opts: {
     },
     estado() {
       return { ligada, relogio, bolaDePelo, ...nec.estado() };
+    },
+    ligada: () => ligada,
+    relogio: () => relogio,
+    morta: () => nec.morta,
+    ferir(dano, causa) {
+      if (ligada && nec.ferir(dano, causa)) morrer();
+    },
+    reporFome(q) {
+      if (ligada) nec.comer(q);
     },
   };
 }

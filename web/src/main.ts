@@ -173,6 +173,7 @@ import { ESTILO2_INICIAL, Estilo2 } from './estilo2';
 import { CHAVE_IMAGEM, imagemInicial, proximaImagem } from './sim/imagem';
 import { criarSobrevivencia } from './sobrevivencia';
 import { acaoDoCorpo } from './sim/necessidades';
+import { criarPerigoView, type MundoDoPerigo, type PerigoView } from './perigo_view';
 
 const FIXED = 1 / 60;
 const PX = PX_CELULA;
@@ -1109,6 +1110,27 @@ function atualizarFluidez(): void {
   nuvemCratera.atualizar(time, refeitoPendente, tamanhoRespingo.y, ceu?.luzCena ?? world!.hemi.color);
 }
 
+let perigoView: PerigoView | null = null;
+/** E4: as consultas do perigo, em ponto de mundo (células). */
+const mundoDoPerigo: MundoDoPerigo = {
+  livre: (x, z) =>
+    !!mundo && mundo.andavel({ x: Math.floor(x - origemMundo.x), y: Math.floor(z - origemMundo.y) }, 'superficie') &&
+    profundidadeAguaEm(x, z) < PROF_NADO,
+  queimando: (x, z) =>
+    !!fogo && fogo.estado({ x: Math.floor(x - fogo.origem[0]), y: Math.floor(z - fogo.origem[1]) }) === 'queimando',
+  altura: (x, z) => alturaCorpoEm({ x, z }),
+};
+/** E4: um quadro do perigo mínimo (predador, presa, fogo que queima). */
+function quadroDoPerigo(dt: number): void {
+  if (!corpo || !mapaJanela) return;
+  perigoView ??= criarPerigoView(scene, sobrevivencia, mapaJanela.semente);
+  const l = localDe(corpo.pos);
+  perigoView.quadro(dt, {
+    x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr(),
+    escondido: corpo.camada !== 'superficie' || profundidadeAguaEm(l.x, l.y) >= PROF_NADO,
+  }, mundoDoPerigo);
+}
+
 /** Profundidade da água (fixa ou viva) na célula do ponto de mundo. */
 function profundidadeAguaEm(x: number, z: number): number {
   const i = indiceAguaEm(x, z);
@@ -1318,6 +1340,7 @@ function snapshot(): string {
         : null,
       corpo: body,
       sobrevivencia: sobrevivencia.estado(),
+      perigo: perigoView?.estado() ?? null,
       alvos: alvos.length,
       camera,
       cameraAuto,
@@ -2499,6 +2522,8 @@ function loop(now: number): void {
     nadando: profundidadeAguaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX) >= PROF_NADO,
     correndo: corpo.correndo(), andando: corpo.emDeslocamento(), trotando: corpo.trotando(),
   }));
+  // E4: predador, presa e o fogo que queima (`perigo_view.ts`); desligada, nada.
+  quadroDoPerigo(dt);
   desempenho.marca(F.corpo);
   // O streaming vem DEPOIS do passo (o corpo já se moveu) e ANTES dos efeitos
   // desta fatia: depósitos, marcas e tiros nascem na janela nova.

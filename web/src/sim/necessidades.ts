@@ -110,6 +110,20 @@ export class Necessidades {
     this.causa = null;
   }
 
+  /** E4: o dano que matou (mordida, fogo); vence a necessidade na frase. */
+  causaDano: 'predador' | 'fogo' | null = null;
+
+  /** E4: dano direto na vida (mordida, fogo). Devolve true no quadro da morte. */
+  ferir(dano: number, causa: 'predador' | 'fogo'): boolean {
+    if (this.morta || !(dano > 0)) return false;
+    // O resto de arredondamento (5 × 0,2 ≠ 1 em ponto flutuante) não salva.
+    this.vida = this.vida - dano > 1e-9 ? this.vida - dano : 0;
+    if (this.vida > 0) return false;
+    this.causaDano = causa;
+    this.morta = true;
+    return true;
+  }
+
   /** Para o registro e a HUD. */
   estado(): { fome: number; sede: number; sono: number; vida: number; morta: boolean } {
     const r = (v: number) => Number(v.toFixed(3));
@@ -124,8 +138,10 @@ export function segundosAtePerderVida(defs: DefsNecessidades, sPorDia: number, a
 }
 
 /** Frase curta da morte. */
-export function fraseDaMorte(causa: CausaMorte | null): string {
+export function fraseDaMorte(causa: CausaMorte | 'predador' | 'fogo' | null): string {
   if (causa === 'veneno') return 'MORREU ENVENENADO';
+  if (causa === 'predador') return 'MORTO POR PREDADOR';
+  if (causa === 'fogo') return 'QUEIMADO';
   if (causa === 'fome') return 'MORREU DE FOME';
   if (causa === 'sede') return 'MORREU DE SEDE';
   if (causa === 'sono') return 'MORREU DE CANSAÇO';

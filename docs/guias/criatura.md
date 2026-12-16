@@ -194,3 +194,30 @@ ligada.
   o registro o esquece e no ano seguinte ele cresce de novo. O registro é só
   da sessão (nada vai ao save; recarregar devolve tudo); desligar
   SOBREVIVÊNCIA o limpa e o fruto volta na hora.
+
+## Perigo mínimo (E4)
+
+Regra pura em [`sim/perigo.ts`](../../web/src/sim/perigo.ts); malhas em
+[`perigo_view.ts`](../../web/src/perigo_view.ts); números provisórios em
+[`perigo.json`](../../dados/perigo.json). Só existe com **SOBREVIVÊNCIA**
+ligada: desligada (ou morto), nada aparece, nada morde e nada queima.
+Posições em coordenada de mundo (célula = metro), sem arte nova.
+
+- **Predador** (cápsula escura com cabeça vermelha): aparece a cada 70–160 s
+  (vezes o RELÓGIO DE TESTE), a qualquer hora, a 13 m; persegue a 3,6 m/s
+  (o trote é 3,4, o sprint 5,8) e morde a 1,1 m: 0,2 de vida a cada 1,4 s
+  (parado, morre em ≈ 6 s, "MORTO POR PREDADOR"). Escapa-se **correndo**
+  (depois de chegar a menos de 4,5 m, se o lobo abre mais que isso ele
+  desiste: um sprint cheio, ≈ 2,2 s de energia, basta a partir da mordida;
+  só trotando ele segue mordendo), **pulando** perto dele (perde o rastro
+  por 2,5 s e não morde no ar) ou na **água funda** / no subsolo (não entra,
+  não morde e desiste em 3 s). Também desiste depois de 30 s e foge do fogo.
+- **Presa** (bolinha clara): aparece a cada 35–80 s a 8 m, vaga devagar e,
+  com o lobo a menos de 5 m, foge a 4,4 m/s por 4 s e cansa (2,2 m/s) por
+  4 s: o trote não a alcança na fuga, o sprint sim. Pegá-la é comê-la:
+  +0,35 de fome (dieta onívora). Some em 2 min, longe (28 m) ou no fogo.
+- **Fogo** ([`sim/fogo.ts`](../../web/src/sim/fogo.ts)): estar numa célula
+  queimando tira 0,25 de vida por segundo ("QUEIMADO").
+- Predador e presa não entram em água funda nem em célula não andável e
+  contornam com desvios curtos; fora da janela carregada ficam parados.
+- O registro traz `perigo` (estado de cada um e os relógios de aparecer).

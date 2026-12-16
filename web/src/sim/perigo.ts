@@ -1,0 +1,329 @@
+/**
+ * PERIGO MÍNIMO (E4 do esqueleto, 2026-12-16): um predador que aparece às
+ * vezes, a qualquer hora, persegue e morde; uma presa pequena que foge e pode
+ * ser comida; o fogo que queima quem está nele. Regra pura (sem DOM, `three`
+ * nem `Math.random`): quem chama passa o corpo do lobo e duas consultas do
+ * mundo. Posições em coordenada de MUNDO (células = metros), então a troca de
+ * janela não mexe aqui. Números em `dados/perigo.json`.
+ */
+
+import { Rng } from './rng';
+
+export interface DefsPerigo {
+  predador: {
+    intervalo_s: [number, number];
+    distancia_m: number;
+    velocidade: number;
+    raio_mordida_m: number;
+    dano_mordida: number;
+    intervalo_mordida_s: number;
+    desiste_m: number;
+    pausa_pulo_s: number;
+    raio_pulo_m: number;
+    desiste_escondido_s: number;
+    perseguicao_max_s: number;
+    velocidade_fuga: number;
+    some_m: number;
+  };
+  presa: {
+    intervalo_s: [number, number];
+    distancia_m: number;
+    velocidade_vagar: number;
+    raio_susto_m: number;
+    velocidade_fuga: number;
+    folego_s: number;
+    velocidade_cansada: number;
+    cansada_s: number;
+    raio_pegar_m: number;
+    fome: number;
+    vida_s: number;
+    some_m: number;
+  };
+  fogo: { dano_por_s: number };
+}
+
+/** O lobo neste quadro, em coordenada de mundo. */
+export interface JogadorPerigo {
+  x: number;
+  z: number;
+  /** Na corrida (sprint): não muda a regra, só vai para o registro. */
+  correndo: boolean;
+  noAr: boolean;
+  /** Na água funda (onde não dá pé) ou no subsolo: o predador não alcança. */
+  escondido: boolean;
+}
+
+export interface ConsultasPerigo {
+  /** Chão seco onde uma criatura pode pisar (fora da água funda). */
+  livre(x: number, z: number): boolean;
+  /** Célula queimando agora. */
+  queimando(x: number, z: number): boolean;
+}
+
+export type CausaDano = 'predador' | 'fogo';
+
+export interface Bicho {
+  x: number;
+  z: number;
+  /** Para onde olha (rad, no plano x-z: `atan2(dz, dx)`). */
+  rumo: number;
+  /** Tempo restante no estado (pausa, fôlego, cansaço). */
+  t: number;
+}
+
+export interface Predador extends Bicho {
+  estado: 'perseguindo' | 'pausado' | 'indo';
+  /** Já chegou a menos de `desiste_m`: daí em diante, abrir distância o faz desistir. */
+  perto: boolean;
+  perseguido: number;
+  escondidoT: number;
+  mordidaT: number;
+}
+
+export interface Presa extends Bicho {
+  estado: 'vagando' | 'fugindo' | 'cansada';
+  idade: number;
+  /** Troca de rumo do vagar. */
+  vagarT: number;
+}
+
+export interface ResultadoPerigo {
+  /** Vida a tirar neste quadro (0..1). */
+  dano: number;
+  causa: CausaDano | null;
+  /** Fome a repor neste quadro (0..1). */
+  fome: number;
+  eventos: string[];
+}
+
+const vazio = (): ResultadoPerigo => ({ dano: 0, causa: null, fome: 0, eventos: [] });
+
+/** Desvios tentados quando o caminho reto está fechado (água funda, rocha). */
+const DESVIOS = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8];
+
+/** Anda `passo` m na direção (dx, dz), contornando o que não é livre. */
+function mover(b: Bicho, dx: number, dz: number, passo: number, q: ConsultasPerigo): boolean {
+  if (!(passo > 0)) return false;
+  const base = Math.atan2(dz, dx);
+  for (const d of DESVIOS) {
+    const a = base + d;
+    const nx = b.x + Math.cos(a) * passo;
+    const nz = b.z + Math.sin(a) * passo;
+    if (q.livre(nx, nz)) {
+      b.x = nx;
+      b.z = nz;
+      b.rumo = a;
+      return true;
+    }
+  }
+  return false;
+}
+
+export class Perigo {
+  predador: Predador | null = null;
+  presa: Presa | null = null;
+  /** Segundos (× relógio de teste) até o próximo aparecer. */
+  proxPredador: number;
+  proxPresa: number;
+  private readonly rng: Rng;
+
+  constructor(private readonly defs: DefsPerigo, semente: number) {
+    this.rng = new Rng((semente ^ 0x5e4f1a) >>> 0);
+    this.proxPredador = this.rng.range(...defs.predador.intervalo_s);
+    this.proxPresa = this.rng.range(...defs.presa.intervalo_s);
+  }
+
+  /** Avança `dt` segundos reais; `relogio` (RELÓGIO DE TESTE) só acelera o aparecer. */
+  passo(dt: number, relogio: number, j: JogadorPerigo, q: ConsultasPerigo): ResultadoPerigo {
+    const r = vazio();
+    if (!(dt > 0)) return r;
+    this.aparecer(dt * Math.max(1, relogio), j, q, r);
+    this.passoPredador(dt, j, q, r);
+    this.passoPresa(dt, j, q, r);
+    if (q.queimando(j.x, j.z)) {
+      r.dano += this.defs.fogo.dano_por_s * dt;
+      r.causa ??= 'fogo';
+    }
+    return r;
+  }
+
+  /** Some com tudo (opção desligada, morte). Os relógios de aparecer continuam onde estavam. */
+  limpar(): void {
+    this.predador = null;
+    this.presa = null;
+  }
+
+  /** Para o registro. */
+  estado(): Record<string, unknown> {
+    const p = this.predador, s = this.presa;
+    const r1 = (v: number) => Number(v.toFixed(1));
+    return {
+      predador: p ? { estado: p.estado, x: r1(p.x), z: r1(p.z) } : null,
+      presa: s ? { estado: s.estado, x: r1(s.x), z: r1(s.z) } : null,
+      proxPredador: r1(this.proxPredador),
+      proxPresa: r1(this.proxPresa),
+    };
+  }
+
+  /** Um ponto livre a `dist` m do lobo, em direção sorteada (até 8 tentativas). */
+  private pontoEmVolta(j: JogadorPerigo, dist: number, q: ConsultasPerigo): { x: number; z: number; a: number } | null {
+    const a0 = this.rng.range(0, Math.PI * 2);
+    for (let k = 0; k < 8; k++) {
+      const a = a0 + (k * Math.PI) / 4;
+      const x = j.x + Math.cos(a) * dist;
+      const z = j.z + Math.sin(a) * dist;
+      if (q.livre(x, z)) return { x, z, a };
+    }
+    return null;
+  }
+
+  private aparecer(dtRel: number, j: JogadorPerigo, q: ConsultasPerigo, r: ResultadoPerigo): void {
+    const dp = this.defs.predador, ds = this.defs.presa;
+    if (!this.predador) {
+      this.proxPredador -= dtRel;
+      if (this.proxPredador <= 0) {
+        const p = this.pontoEmVolta(j, dp.distancia_m, q);
+        if (p) {
+          this.predador = {
+            x: p.x, z: p.z, rumo: p.a + Math.PI, t: 0,
+            estado: 'perseguindo', perto: false, perseguido: 0, escondidoT: 0, mordidaT: 0,
+          };
+          this.proxPredador = this.rng.range(...dp.intervalo_s);
+          r.eventos.push('predador:apareceu');
+        } else this.proxPredador = 2;
+      }
+    }
+    if (!this.presa) {
+      this.proxPresa -= dtRel;
+      if (this.proxPresa <= 0) {
+        const p = this.pontoEmVolta(j, ds.distancia_m, q);
+        if (p) {
+          this.presa = { x: p.x, z: p.z, rumo: this.rng.range(0, Math.PI * 2), t: 0, estado: 'vagando', idade: 0, vagarT: 0 };
+          this.proxPresa = this.rng.range(...ds.intervalo_s);
+          r.eventos.push('presa:apareceu');
+        } else this.proxPresa = 2;
+      }
+    }
+  }
+
+  private passoPredador(dt: number, j: JogadorPerigo, q: ConsultasPerigo, r: ResultadoPerigo): void {
+    const p = this.predador;
+    if (!p) return;
+    const d = this.defs.predador;
+    const dx = j.x - p.x, dz = j.z - p.z;
+    const dist = Math.hypot(dx, dz);
+    const desistir = (motivo: string): void => {
+      p.estado = 'indo';
+      r.eventos.push(`predador:desistiu:${motivo}`);
+    };
+    if (p.estado === 'indo') {
+      if (dist > d.some_m) {
+        this.predador = null;
+        return;
+      }
+      mover(p, -dx, -dz, d.velocidade_fuga * dt, q);
+      return;
+    }
+    p.perseguido += dt;
+    p.mordidaT = Math.max(0, p.mordidaT - dt);
+    if (q.queimando(p.x, p.z)) return desistir('fogo');
+    if (p.perseguido > d.perseguicao_max_s) return desistir('cansou');
+    if (dist < d.desiste_m) p.perto = true;
+    else if (p.perto) return desistir('longe');
+    if (j.escondido) {
+      p.escondidoT += dt;
+      if (p.escondidoT > d.desiste_escondido_s) return desistir('agua');
+    } else p.escondidoT = 0;
+    // O pulo perto: perde o rastro (e no ar não se morde).
+    if (j.noAr && dist < d.raio_pulo_m && p.estado === 'perseguindo') {
+      p.estado = 'pausado';
+      p.t = d.pausa_pulo_s;
+      r.eventos.push('predador:perdeu');
+    }
+    if (p.estado === 'pausado') {
+      p.t -= dt;
+      if (p.t <= 0) p.estado = 'perseguindo';
+      return;
+    }
+    // Persegue até a boca encostar (não atravessa o lobo).
+    const passo = Math.min(d.velocidade * dt, Math.max(0, dist - d.raio_mordida_m * 0.7));
+    if (passo > 0) mover(p, dx, dz, passo, q);
+    else p.rumo = Math.atan2(dz, dx);
+    const dist2 = Math.hypot(j.x - p.x, j.z - p.z);
+    if (dist2 <= d.raio_mordida_m && !j.noAr && !j.escondido && p.mordidaT <= 0) {
+      p.mordidaT = d.intervalo_mordida_s;
+      r.dano += d.dano_mordida;
+      r.causa = 'predador';
+      r.eventos.push('predador:mordeu');
+    }
+  }
+
+  private passoPresa(dt: number, j: JogadorPerigo, q: ConsultasPerigo, r: ResultadoPerigo): void {
+    const s = this.presa;
+    if (!s) return;
+    const d = this.defs.presa;
+    s.idade += dt;
+    const dx = s.x - j.x, dz = s.z - j.z;
+    const dist = Math.hypot(dx, dz);
+    if (s.idade > d.vida_s || dist > d.some_m) {
+      this.presa = null;
+      return;
+    }
+    if (q.queimando(s.x, s.z)) {
+      this.presa = null;
+      r.eventos.push('presa:queimou');
+      return;
+    }
+    if (dist <= d.raio_pegar_m) {
+      this.presa = null;
+      r.fome += d.fome;
+      r.eventos.push('presa:comida');
+      return;
+    }
+    const perto = dist < d.raio_susto_m;
+    if (s.estado === 'vagando') {
+      if (perto) {
+        s.estado = 'fugindo';
+        s.t = d.folego_s;
+      } else {
+        s.vagarT -= dt;
+        if (s.vagarT <= 0) {
+          s.vagarT = this.rng.range(1.5, 3.5);
+          s.rumo = this.rng.range(0, Math.PI * 2);
+        }
+        if (!mover(s, Math.cos(s.rumo), Math.sin(s.rumo), d.velocidade_vagar * dt, q)) s.vagarT = 0;
+        return;
+      }
+    }
+    s.t -= dt;
+    if (s.t <= 0) {
+      if (s.estado === 'fugindo') {
+        s.estado = 'cansada';
+        s.t = d.cansada_s;
+      } else if (perto) {
+        s.estado = 'fugindo';
+        s.t = d.folego_s;
+      } else {
+        s.estado = 'vagando';
+        s.vagarT = 0;
+        return;
+      }
+    }
+    const v = s.estado === 'fugindo' ? d.velocidade_fuga : d.velocidade_cansada;
+    mover(s, dx, dz, v * dt, q);
+  }
+}
+
+/**
+ * O passo do quadro com a opção SOBREVIVÊNCIA: desligada (ou morto), nada
+ * aparece, nada morde e o que havia some.
+ */
+export function passoDoPerigo(
+  ligada: boolean, perigo: Perigo, dt: number, relogio: number, j: JogadorPerigo, q: ConsultasPerigo,
+): ResultadoPerigo {
+  if (!ligada) {
+    perigo.limpar();
+    return vazio();
+  }
+  return perigo.passo(dt, relogio, j, q);
+}
