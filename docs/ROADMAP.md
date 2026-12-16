@@ -54,7 +54,7 @@ do próprio item.
 
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
-| **Esqueleto** (prioridade) | — (E1 publicado na 0.1.53; a abrir: E2) | E2 → E6 ([abaixo](#esqueleto--o-jogo-em-versão-crua-agora)) | mexer em `sim/corpo.ts`, `hud.ts` ou na barra; `main.ts` só ganchos curtos |
+| **Esqueleto** (prioridade) | E2 (sessão aberta em 2026-12-16; E1 publicado na 0.1.53) | E2 → E6 ([abaixo](#esqueleto--o-jogo-em-versão-crua-agora)) | mexer em `sim/corpo.ts`, `hud.ts` ou na barra; `main.ts` só ganchos curtos |
 | **Acabamento** (uma sessão) | AC1 (sessão aberta em 2026-12-16) | AC2 → AC11 ([abaixo](#acabamento--fila-única-ao-lado-do-esqueleto)) | outra sessão na sombra, grama, copas, `render.ts` ou `chao_view.ts`; `main.ts`, `otim.ts` e TESTE DE GPU só ganchos curtos |
 
 **Regras de pé** (operador): o PC só testa desempenho e movimento (sem
@@ -85,7 +85,7 @@ disso e dá para evitar**, jogando no celular. Tudo atrás da opção
 
 | # | item | o que entrega | depende de |
 |---|------|---------------|------------|
-| E1 | **Necessidades, barra e morte** — publicado (2026-12-16; [guia](guias/criatura.md#sobrevivência-e1)) | fome, sede e sono caem com o tempo e com a ação; a estamina é a energia de hoje; uma barra simples sempre visível; sem comer ou beber, a criatura aguenta **~2–3 dias de jogo** (15–20 min reais) até começar a perder vida; necessidade zerada tira vida; vida zero mata e o jogo recomeça com uma bola de pelo **na origem da semente** (mesmo mundo, edições guardadas) | — |
+| E1 | **Necessidades, barra e morte** — publicado (2026-12-16; [guia](guias/criatura.md#sobrevivência-e1)); o operador manteve as escolhas provisórias: necessidades no tempo real × relógio de teste, bola de pelo a 0,5× até o E5, necessidades fora do save | fome, sede e sono caem com o tempo e com a ação; a estamina é a energia de hoje; uma barra simples sempre visível; sem comer ou beber, a criatura aguenta **~2–3 dias de jogo** (15–20 min reais) até começar a perder vida; necessidade zerada tira vida; vida zero mata e o jogo recomeça com uma bola de pelo **na origem da semente** (mesmo mundo, edições guardadas) | — |
 | E2 | **Comer e beber** | a criatura come fruto maduro, planta de chão e cogumelo comestíveis (os da F1/F2, que já têm calendário e marca de tóxico); o tóxico faz mal; bebe na beira de qualquer água; o que foi comido some da planta (volta pela regra da janela, sem memória nova) | E1 |
 | E3 | **Noite, sono e frio** | dormir recupera o sono (mais rápido sob copa ou abrigo); a temperatura do lugar e da hora (GL1) vira necessidade: frio demais gasta estamina e depois vida; molhar-se na chuva ou na água piora o frio | E1 |
 | E4 | **Perigo mínimo** | um predador de forma simples aparece às vezes, **de dia ou de noite**, persegue e morde; correr, pular ou entrar na água funda faz escapar; uma presa pequena foge e pode ser comida (dieta onívora na versão crua); o fogo que já existe queima | E1 |
