@@ -169,7 +169,17 @@ body.teclado #tecladoDica { display: block; }
   text-align: center; white-space: pre-wrap;
 }
 #necessidades > #avisoNec { display: block; color: #e8d27a; letter-spacing: 0.08em; max-width: 124px; }
-#necessidades[hidden], #morte[hidden], #necessidades > #avisoNec[hidden] { display: none; }
+#necessidades > #faseNec { display: block; color: var(--dim); letter-spacing: 0.08em; }
+/* E5: relatório noturno — painel de texto simples, o jogo pausa até a escolha. */
+#relatorio {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5;
+  display: grid; gap: 8px; width: min(320px, calc(100% - 32px)); padding: 14px;
+  background: rgba(4, 12, 8, 0.88); border: 1px solid rgba(184,240,196,0.3); border-radius: 8px;
+  font-size: 10px; letter-spacing: 0.08em; color: var(--dim); text-align: center; pointer-events: auto;
+}
+#relatorio .titulo { color: #e8d27a; font-size: 12px; letter-spacing: 0.14em; }
+#relatorio button { padding: 10px; font: inherit; color: var(--green); background: rgba(184,240,196,0.08); border: 1px solid rgba(184,240,196,0.3); border-radius: 6px; }
+#relatorio[hidden], #necessidades[hidden], #morte[hidden], #necessidades > #avisoNec[hidden] { display: none; }
 #energy { display: block; height: 100%; width: 100%; background: var(--green); transition: width 0.12s linear; }
 
 #loading {

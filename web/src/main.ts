@@ -2521,7 +2521,9 @@ function loop(now: number): void {
 
   if (gestos) processar(gestos.tick(now));
   teclado?.aplicar(corpo, mundo, alvos, rig.yaw);
-  const escala = gestos?.planejando() ? 0.35 : 1;
+  // E5: o relatório noturno aberto pausa o corpo, o perigo e o relógio.
+  const pausa = sobrevivencia.pausado();
+  const escala = pausa ? 0 : gestos?.planejando() ? 0.35 : 1;
   const dtSim = dt * escala;
   desempenho.marca(F.entrada);
   acc += dtSim;
@@ -2536,8 +2538,9 @@ function loop(now: number): void {
   }));
   // E3: o frio gasta a estamina (o calor é o teto da energia do sprint).
   corpo.energia = Math.min(corpo.energia, sobrevivencia.tetoEstamina());
+  sobrevivencia.aplicarCorpo(corpo);
   // E4: predador, presa e o fogo que queima (`perigo_view.ts`); desligada, nada.
-  quadroDoPerigo(dt);
+  if (!pausa) quadroDoPerigo(dt);
   desempenho.marca(F.corpo);
   // O streaming vem DEPOIS do passo (o corpo já se moveu) e ANTES dos efeitos
   // desta fatia: depósitos, marcas e tiros nascem na janela nova.
@@ -2600,7 +2603,7 @@ function loop(now: number): void {
   // L1.13c: o estado do relógio depois do avanço, uma vez (as partículas o reusam).
   let etQuadro: ReturnType<Tempo['estado']> | null = null;
   if (tempo && clima && ceu) {
-    tempo.avancar(dt);
+    if (!pausa) tempo.avancar(dt);
     const et = tempo.estado();
     etQuadro = et;
     climaAgora = clima.atualizar(et);

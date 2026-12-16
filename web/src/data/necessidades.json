@@ -1,11 +1,10 @@
 {
- "_leia": "E1 do esqueleto (operador, 2026-12-16): fome, sede e sono caem com o tempo e com a ação; necessidade zerada tira vida; vida zero mata e o jogo recomeça com a bola de pelo na origem da semente. Números provisórios, para afinar jogando. `dias_ate_zerar` é andando (ação 1×), em dias de jogo de `segundos_reais_por_dia` do calendário (386 s): sede 2,5 dias ≈ 16 min reais andando, ≈ 19 min parado — a primeira a zerar. `fator_acao` multiplica a queda (parado gasta menos, sprint e nado gastam mais); o sono só cai, ainda não há dormir. `vida_dias_por_necessidade_zerada`: cada necessidade zerada tira a vida inteira nesse prazo (somam). `vida_dias_para_recuperar`: sem nenhuma zerada, a vida volta inteira nesse prazo. O relógio é o real (não o ACELERADOR do calendário) vezes o RELÓGIO DE TESTE das opções. `escala_bola_de_pelo`: tamanho do lobo depois da primeira morte.",
+ "_leia": "E1 do esqueleto (operador, 2026-12-16): fome, sede e sono caem com o tempo e com a ação; necessidade zerada tira vida; vida zero mata e o jogo recomeça com a bola de pelo na origem da semente. Números provisórios, para afinar jogando. `dias_ate_zerar` é andando (ação 1×), em dias de jogo de `segundos_reais_por_dia` do calendário (386 s): sede 2,5 dias ≈ 16 min reais andando, ≈ 19 min parado — a primeira a zerar. `fator_acao` multiplica a queda (parado gasta menos, sprint e nado gastam mais); o sono só cai, ainda não há dormir. `vida_dias_por_necessidade_zerada`: cada necessidade zerada tira a vida inteira nesse prazo (somam). `vida_dias_para_recuperar`: sem nenhuma zerada, a vida volta inteira nesse prazo. O relógio é o real (não o ACELERADOR do calendário) vezes o RELÓGIO DE TESTE das opções. O tamanho do lobo vem da fase (E5, bloco `fases`).",
  "dias_ate_zerar": {"fome": 3, "sede": 2.5, "sono": 3.2},
  "fator_acao": {"parado": 0.85, "andando": 1, "trote": 1.25, "sprint": 2, "nado": 1.5},
  "vida_dias_por_necessidade_zerada": 0.5,
  "vida_dias_para_recuperar": 1,
  "relogio_teste": [1, 10, 60],
- "escala_bola_de_pelo": 0.5,
  "segundos_morto": 3,
  "_leia_comer": "E2 do esqueleto (2026-12-16): comer e beber ao PARAR PERTO. Parada há `parado_para_agir` s, a criatura bebe se está na beira de qualquer água (ou dentro dela, até `beira` u) e com sede — `sede_por_segundo` em segundos reais, sem o relógio de teste —; senão, se a fome está abaixo de `saciada`, morde o comível mais perto a cada `segundos_por_mordida`: fruto maduro ou caído, planta de chão ou cogumelo (F1/F2), até `alcance` u na horizontal e `alcance_alto` acima do chão dela (o fruto alto da copa fica fora; o caído não). `fome_por_mordida` por espécie da camada de fruto (`padrao` para as outras). O tóxico do registro (azevinho, mata-moscas) repõe `toxico_fome` e tira `toxico_vida` da vida. Números provisórios.",
  "comer": {
@@ -37,5 +36,17 @@
   "secar_s": 90,
   "agua_molha": 0.2,
   "molhado_aviso": 0.3
+ },
+ "_leia_fases": "E5 do esqueleto (2026-12-16): FASES — a vida começa como bola de pelo e cresce: bola de pelo até `ate_dias` dias de jogo de idade, filhote até o seguinte, depois adulto. A idade corre no tempo do E1 (real × RELÓGIO DE TESTE): a 1× a bola de pelo dura ~6,4 min reais e o adulto chega em ~19 min; a 60×, em ~19 s. Cada fase dá `escala` (tamanho do lobo), `velocidade`, `pulo` (altura) e `frio` (resistência: divide a queda do CALOR). RELATÓRIO NOTURNO — ao anoitecer (luz do sol abaixo de `luz_anoitecer` depois de ter passado de `luz_dia`), uma vez por noite, o jogo pausa e mostra 3 opções de locomoção: velocidade, pulo ou resistência ao frio. FAVORECE, NÃO GARANTE: a escolha pega com `chance` e soma `ganho` ao traço (o número da fase × (1 + ganhos)); senão não muda nada. A morte zera idade, fase e escolhas. Números provisórios.",
+ "fases": {
+  "fases": [
+   {"nome": "BOLA DE PELO", "ate_dias": 1, "escala": 0.5, "velocidade": 0.7, "pulo": 0.6, "frio": 0.7},
+   {"nome": "FILHOTE", "ate_dias": 3, "escala": 0.75, "velocidade": 0.85, "pulo": 0.8, "frio": 0.85},
+   {"nome": "ADULTO", "ate_dias": null, "escala": 1, "velocidade": 1, "pulo": 1, "frio": 1}
+  ],
+  "luz_anoitecer": 0.3,
+  "luz_dia": 0.6,
+  "chance": 0.6,
+  "ganho": 0.1
  }
 }

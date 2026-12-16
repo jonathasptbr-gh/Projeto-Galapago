@@ -258,3 +258,37 @@ Posições em coordenada de mundo (célula = metro), sem arte nova.
 - Predador e presa não entram em água funda nem em célula não andável e
   contornam com desvios curtos; fora da janela carregada ficam parados.
 - O registro traz `perigo` (estado de cada um e os relógios de aparecer).
+
+## Fases e relatório noturno (E5)
+
+Regra pura em [`sim/fases.ts`](../../web/src/sim/fases.ts); painel e ganchos
+em [`sobrevivencia.ts`](../../web/src/sobrevivencia.ts); números provisórios
+no bloco `fases` de [`necessidades.json`](../../dados/necessidades.json). Só
+com **SOBREVIVÊNCIA** ligada: desligada, o lobo tem o tamanho normal, a
+velocidade e o pulo de sempre, e não há relatório.
+
+- **Fases:** a vida começa como **bola de pelo** (0,5× do tamanho, 0,7× da
+  velocidade, 0,6× da altura do pulo, 0,7× de resistência ao frio) e cresce:
+  **filhote** com 1 dia de jogo de idade (0,75× / 0,85× / 0,8× / 0,85×),
+  **adulto** com 3 dias (tudo 1×). A idade corre no tempo do E1 (real ×
+  RELÓGIO DE TESTE): a 1×, filhote em ~6,4 min reais e adulto em ~19 min; a
+  60×, em ~6 s e ~19 s. O lobo é o corpo de todas, só muda de escala; a troca
+  aparece na linha de aviso (VIROU FILHOTE) e a barra mostra a fase e o dia.
+- **Resistência ao frio** divide a queda do CALOR (E3): 0,7 gasta o calor
+  1/0,7 ≈ 1,4× mais rápido.
+- **Relatório noturno:** ao anoitecer (luz do sol abaixo de 0,3 depois de ter
+  passado de 0,6 — uma vez por noite; quem nasce de noite espera a próxima),
+  o jogo **pausa** (corpo, perigo, relógio do mundo e necessidades) e um
+  painel de texto oferece três opções de locomoção: VELOCIDADE, PULO ou
+  RESISTÊNCIA AO FRIO. A escolha fecha o painel.
+- **Favorece, não garante:** a escolha pega com **60 %** de chance e soma
+  **+10 %** ao traço (o número vale `fase × (1 + ganhos)`; os ganhos somam
+  noite a noite); senão nada muda. O resultado sai na linha de aviso
+  ("VELOCIDADE +10%" ou "PULO: NÃO PEGOU").
+- **Morte:** zera idade, fase e escolhas; o recomeço (E1) é a bola de pelo na
+  origem da semente. Como as necessidades, idade e escolhas ficam fora do
+  save: recarregar a página começa uma vida nova.
+- No corpo ([`sim/corpo.ts`](../../web/src/sim/corpo.ts)): `fatorVelocidade`
+  multiplica a velocidade de marcha e trote; `fatorPulo`, a altura do pulo.
+- O registro (`sobrevivencia`) traz `fase`, `idadeDias`, `relatorio`,
+  `ganhos` e `escolhas`.

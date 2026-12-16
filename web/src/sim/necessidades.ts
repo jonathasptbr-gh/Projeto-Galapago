@@ -10,6 +10,7 @@
 
 import type { DefsComer } from './comer';
 import type { DefsFrioSono } from './frio_sono';
+import type { DefsFases } from './fases';
 
 export type Necessidade = 'fome' | 'sede' | 'sono';
 export const NECESSIDADES: readonly Necessidade[] = ['fome', 'sede', 'sono'];
@@ -23,12 +24,13 @@ export interface DefsNecessidades {
   vida_dias_por_necessidade_zerada: number;
   vida_dias_para_recuperar: number;
   relogio_teste: number[];
-  escala_bola_de_pelo: number;
   segundos_morto: number;
   /** E2: comer e beber. */
   comer: DefsComer;
   /** E3: sono, frio e molhado. */
   frio_sono: DefsFrioSono;
+  /** E5: fases da vida e relatório noturno. */
+  fases: DefsFases;
 }
 
 /** E3: o que o lugar e o corpo dão ao passo (sem isto, o passo é o do E1). */
@@ -63,6 +65,8 @@ export class Necessidades {
   morta = false;
   /** A necessidade que matou (a primeira zerada), para a frase da morte. */
   causa: CausaMorte | null = null;
+  /** E5: resistência ao frio (fase × escolhas); divide a queda do calor. */
+  resistenciaFrio = 1;
 
   constructor(
     private readonly defs: DefsNecessidades,
@@ -88,7 +92,7 @@ export class Necessidades {
     if (amb && fs) {
       const falta = fs.limiar_c - amb.sentidaC;
       this.calor = falta > 0
-        ? Math.max(0, this.calor - (dias * falta) / fs.grau_dias)
+        ? Math.max(0, this.calor - (dias * falta) / (fs.grau_dias * this.resistenciaFrio))
         : Math.min(1, this.calor + dias / fs.dias_para_aquecer);
     }
     const zeradas: (Necessidade | 'frio')[] = NECESSIDADES.filter((n) => this[n] <= 0);
@@ -179,8 +183,6 @@ export function fraseDaMorte(causa: CausaMorte | 'predador' | 'fogo' | null): st
   return 'MORREU';
 }
 
-/** Chave que marca o recomeço: o próximo boot nasce bola de pelo. */
-export const CHAVE_BOLA_DE_PELO = 'galapago-bola-de-pelo';
 export const CHAVE_SOBREVIVENCIA = 'galapago-sobrevivencia';
 
 /** SOBREVIVÊNCIA começa ligada: só `'0'` guardado desliga. */
@@ -218,7 +220,7 @@ export function tetoDaEstamina(ligada: boolean, nec: Necessidades): number {
   return ligada && !nec.morta ? nec.calor : 1;
 }
 
-/** Multiplicador do tamanho do lobo: bola de pelo só com a opção ligada e depois da morte. */
-export function escalaDoPorte(ligada: boolean, bolaDePelo: boolean, defs: DefsNecessidades): number {
-  return ligada && bolaDePelo ? defs.escala_bola_de_pelo : 1;
+/** Multiplicador do tamanho do lobo: o da fase (E5) só com a opção ligada. */
+export function escalaDoPorte(ligada: boolean, escalaDaFase: number): number {
+  return ligada ? escalaDaFase : 1;
 }

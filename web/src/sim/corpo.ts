@@ -287,6 +287,9 @@ export class Corpo {
    */
   trote = false;
   velocidadeCaminhada = 28;
+  /** E5 (fases e relatório noturno): multiplicadores da velocidade e da altura do pulo; 1 = o de sempre. */
+  fatorVelocidade = 1;
+  fatorPulo = 1;
   caminhadaMaxPx = 45;
   /**
    * Regra EXTERNA de terreno (neve funda/trilha, ver `RegraTerreno`), em
@@ -636,7 +639,7 @@ export class Corpo {
 
   /** Velocidade de CRUZEIRO da marcha atual (px/s), sem sprint/rampa/embalo. */
   velocidadeBase(): number {
-    return this.trote ? this.velocidade : this.velocidadeCaminhada;
+    return (this.trote ? this.velocidade : this.velocidadeCaminhada) * this.fatorVelocidade;
   }
 
   /** Ainda no curto período de invencibilidade depois de um golpe? */
@@ -1183,7 +1186,7 @@ export class Corpo {
     const f = fasesDe(d, [0.06, 0.42, 0.06]);
     this._puloDur = Math.max(f[1], 0.1);
     this._puloT = this._puloDur;
-    this._puloAltura = d.altura ?? 26;
+    this._puloAltura = (d.altura ?? 26) * this.fatorPulo;
     this._puloDecolagem = { ...this.pos };
     this.eventos.push('pulo:on');
   }

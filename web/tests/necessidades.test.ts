@@ -107,9 +107,8 @@ describe('recomeço e opção SOBREVIVÊNCIA', () => {
     const antes = n.estado();
     for (let i = 0; i < 100; i++) expect(passoDaOpcao(false, n, 3600, 60, 'sprint')).toBe(false);
     expect(n.estado()).toEqual(antes);
-    expect(escalaDoPorte(false, true, DEFS)).toBe(1);
-    expect(escalaDoPorte(true, false, DEFS)).toBe(1);
-    expect(escalaDoPorte(true, true, DEFS)).toBe(DEFS.escala_bola_de_pelo);
+    expect(escalaDoPorte(false, 0.5)).toBe(1);
+    expect(escalaDoPorte(true, 0.5)).toBe(0.5);
     expect(passoDaOpcao(true, n, 1, 1, 'andando')).toBe(false);
     expect(n.sede).toBeLessThan(1);
   });
