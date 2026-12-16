@@ -96,7 +96,7 @@ quais estão abertas fica em `localStorage` (`galapago-opcoes-abertas`):
 |---|---|
 | IMAGEM E DESEMPENHO | QUALIDADE, IMAGEM |
 | CONTROLE E CÂMERA | CÂMERA AUTO, PULO AUTO, HABILIDADES DE TESTE |
-| SOBREVIVÊNCIA | SOBREVIVÊNCIA, RELÓGIO DE TESTE, REPOR FOME, SEDE E SONO (TESTE) |
+| SOBREVIVÊNCIA | SOBREVIVÊNCIA, RELÓGIO DE TESTE, REPOR FOME, SEDE, SONO E CALOR (TESTE) |
 | TEMPO E CLIMA | ACELERADOR, CLIMA |
 | MUNDO E SAVE | SEMENTE / TROCAR SEMENTE; RELEVO EDITADO / APAGAR EDIÇÕES |
 | MEDIÇÃO E TESTES | PAINEL DEBUG, ESPERAR GPU, TESTE DE GPU, GRAVAR DADOS, COPIAR REGISTRO; SOMBRA (TESTE) |
@@ -140,7 +140,7 @@ Primeiro item do esqueleto (2026-12-16). Regra pura em
   (parado 0,85×, andando 1×, trote 1,25×, sprint 2×, nadando 1,5×). Andando,
   a sede zera em 2,5 dias de jogo (≈ 16 min reais), a fome em 3 e o sono em
   3,2; parado, a sede leva ≈ 19 min. Comer e beber repõem (E2, abaixo);
-  dormir ainda não (E3).
+  dormir repõe o sono (E3, abaixo).
 - **Vida:** cada necessidade zerada tira a vida inteira em meio dia de jogo
   (≈ 3 min; duas zeradas, o dobro); sem nenhuma zerada ela volta em um dia.
 - **Estamina** é a energia do sprint de sempre (a barra fina da base).
@@ -194,6 +194,43 @@ ligada.
   o registro o esquece e no ano seguinte ele cresce de novo. O registro é só
   da sessão (nada vai ao save; recarregar devolve tudo); desligar
   SOBREVIVÊNCIA o limpa e o fruto volta na hora.
+
+## Noite, sono e frio (E3)
+
+Regra pura em [`sim/frio_sono.ts`](../../web/src/sim/frio_sono.ts) e no
+passo de [`sim/necessidades.ts`](../../web/src/sim/necessidades.ts);
+números provisórios no bloco `frio_sono` de
+[`necessidades.json`](../../dados/necessidades.json). Só com SOBREVIVÊNCIA
+ligada; desligada, nada muda (nem a energia do sprint).
+
+- **Dormir — forma: parar e esperar.** Parada há 3 s reais (sem estar
+  comendo ou bebendo), com o sono abaixo de 70 % **ou à noite**
+  (`luzSolar` < 0,3), ela se deita: a linha diz DORMINDO. Andar acorda; de
+  dia, com o sono cheio, ela acorda sozinha (à noite segue deitada). Sem
+  botão nem arte nova, como o "parar perto" do E2.
+- **Sono:** dormindo ao relento ele vai de 0 a 100 % em 8 h de jogo
+  (≈ 2 min reais); **sob copa cheia ou na toca (subsolo), 2× mais rápido**
+  (a copa parcial fica no meio; a cobertura é a mesma das partículas).
+  Dormindo, fome e sede caem a 0,6× e o sono não cai.
+- **Temperatura sentida** = ar (base da estação + ciclo do dia + estado do
+  clima, a mesma do HUD) + **lugar** (GL1: latitude e altitude,
+  `temperaturaMedia`) − 8 °C × molhado + 2 °C × abrigo. Na origem, a noite
+  de primavera seca (~14 °C) não esfria; o inverno, a serra fria, a chuva
+  molhada à noite sim.
+- **CALOR** (barra azul, 1 = aquecida): abaixo de **6 °C** sentidos ele cai,
+  mais depressa quanto mais frio (10 °C abaixo zera em ≈ 0,25 dia ≈ 1,6 min);
+  acima, volta em 0,1 dia (≈ 40 s). **O calor é o teto da estamina:** a
+  energia do sprint não passa dele, então o frio gasta a estamina primeiro;
+  com o calor zerado, a vida cai como numa necessidade zerada ("MORREU DE
+  FRIO"). A linha diz COM FRIO enquanto a sentida está abaixo do limiar.
+- **Molhado:** a chuva a céu aberto molha (a chuva cheia, de 0 a 1 em 20 s
+  reais; a copa e a toca abrigam), entrar em água a partir de 0,2 u molha na
+  hora; seca em 90 s. Acima de 30 % a linha diz MOLHADO.
+- **Relógio:** calor e sono andam no tempo do E1 (real × RELÓGIO DE TESTE);
+  deitar, molhar e secar são em segundos reais. **REPOR** enche também o
+  calor. O registro traz `calor`, `dormindo`, `molhado` e `sentidaC`.
+- **Fora:** calor extremo (o verão chega a ~33 °C ao meio-dia; não ficou
+  trivial dizer o que ele gasta). Necessidades seguem fora do save.
 
 ## Perigo mínimo (E4)
 

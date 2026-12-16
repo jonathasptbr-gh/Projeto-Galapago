@@ -11,12 +11,14 @@ import {
   fraseDaMorte,
   passoDaOpcao,
   proximoRelogioTeste,
+  tetoDaEstamina,
   sobrevivenciaLigada,
   urlDoRecomeco,
   type AcaoCorpo,
   type DefsNecessidades,
 } from './sim/necessidades';
 import { COMIDOS, decidirComer, ehToxico, fomeDaMordida, nomeDoItem } from './sim/comer';
+import { decidirDormir, passoMolhado, ritmoDoSono, temperaturaSentida, type Ambiente } from './sim/frio_sono';
 
 /**
  * SOBREVIVÊNCIA (E1 do esqueleto): a barra de vida e necessidades na tela, a
@@ -26,6 +28,11 @@ import { COMIDOS, decidirComer, ehToxico, fomeDaMordida, nomeDoItem } from './si
  *
  * E2: parada perto da comida ela come; na beira da água, bebe (`sim/comer`).
  * O retorno é uma linha de texto curta na própria barra.
+ *
+ * E3: parada uns segundos com sono baixo, ou à noite, ela dorme; andar
+ * acorda. O frio do ar e do lugar gasta o CALOR (teto da estamina) e depois a
+ * vida; chuva e água molham e pioram o frio (`sim/frio_sono`). A linha mostra
+ * o estado: DORMINDO · COM FRIO · MOLHADO.
  */
 const DEFS = necessidadesJson as unknown as DefsNecessidades;
 const CHAVE_RELOGIO = 'galapago-relogio-teste';
@@ -44,6 +51,8 @@ export interface Sobrevivencia {
   ferir(dano: number, causa: 'predador' | 'fogo'): void;
   /** E4: comer a presa (o `comer` do E2, sem veneno). */
   reporFome(q: number): void;
+  /** E3: teto da energia do sprint (o calor); desligada, 1. */
+  tetoEstamina(): number;
 }
 
 export function criarSobrevivencia(opts: {
@@ -56,8 +65,11 @@ export function criarSobrevivencia(opts: {
   naBeira: (raio: number) => boolean;
   /** E2: a opção desligou — o comido volta à planta. */
   aoDesligar: () => void;
+  /** E3: ar, lugar, chuva, copa, água e luz onde a criatura está (lido a cada 0,25 s). */
+  ambiente: () => Ambiente | null;
 }): Sobrevivencia {
   const C = DEFS.comer;
+  const FS = DEFS.frio_sono;
   let ligada = sobrevivenciaLigada(lerPreferencia(CHAVE_SOBREVIVENCIA));
   const guardado = Number(lerPreferencia(CHAVE_RELOGIO));
   let relogio = DEFS.relogio_teste.includes(guardado) ? guardado : 1;
@@ -70,7 +82,7 @@ export function criarSobrevivencia(opts: {
 
   const caixa = document.getElementById('necessidades');
   const barras = new Map<string, { barra: HTMLElement; valor: HTMLElement }>();
-  for (const nome of ['vida', ...NECESSIDADES]) {
+  for (const nome of ['vida', ...NECESSIDADES, 'calor']) {
     const linha = caixa?.querySelector<HTMLElement>(`[data-nec="${nome}"]`);
     const barra = linha?.querySelector<HTMLElement>('i');
     const valor = linha?.querySelector<HTMLElement>('b');
@@ -127,6 +139,7 @@ export function criarSobrevivencia(opts: {
       opts.aoDesligar();
     }
     if (!ligada && avisoEl) avisoEl.hidden = true;
+    if (!ligada) dormindo = false;
     desenharOpcoes();
     porte();
   });
@@ -157,12 +170,31 @@ export function criarSobrevivencia(opts: {
   let desdeMordida = 1e9;
   let consultaS = 0;
   let beira = false;
+  // E3: sono, frio e molhado.
+  let dormindo = false;
+  /** Segundos reais parada sem comer nem beber (para se deitar). */
+  let quietaS = 0;
+  let molhado = 0;
+  let sentidaC: number | null = null;
+  let amb: Ambiente | null = null;
+  let ambS = 0;
+  /** A linha de estado quando não há aviso de comer: DORMINDO · COM FRIO · MOLHADO. */
+  const mostrarEstado = (dt: number): void => {
+    if (!avisoEl) return;
+    if (avisoS > 0 && (avisoS -= dt) > 0) return;
+    const partes: string[] = [];
+    if (dormindo) partes.push('DORMINDO');
+    if (sentidaC !== null && sentidaC < FS.limiar_c) partes.push('COM FRIO');
+    if (molhado > FS.molhado_aviso) partes.push('MOLHADO');
+    const texto = partes.join(' · ');
+    if (avisoEl.textContent !== texto) avisoEl.textContent = texto;
+    avisoEl.hidden = !texto;
+  };
   /** E2: parada perto, come ou bebe (tempo real, sem o relógio de teste). */
   const comerEBeber = (dt: number, acao: AcaoCorpo): void => {
     const parada = acao === 'parado';
     paradaS = parada ? paradaS + dt : 0;
     desdeMordida += dt;
-    if (avisoS > 0 && (avisoS -= dt) <= 0 && avisoEl) avisoEl.hidden = true;
     if (!parada || paradaS < C.parado_para_agir) {
       beira = false;
       consultaS = 0;
@@ -176,6 +208,7 @@ export function criarSobrevivencia(opts: {
     const base = { ligada, morta: nec.morta, parada, paradaS, desdeMordidaS: desdeMordida, fome: nec.fome, sede: nec.sede, naBeira: beira };
     const faz = decidirComer({ ...base, temComida: true }, C);
     if (faz === 'beber') {
+      quietaS = 0;
       nec.beber(dt, C.sede_por_segundo);
       avisar(nec.sede >= 1 ? 'SEDE MATADA' : 'BEBENDO', 0.8);
       return;
@@ -184,6 +217,7 @@ export function criarSobrevivencia(opts: {
     desdeMordida = 0;
     const achado = opts.procurarComida(C.alcance, C.alcance_alto);
     if (!achado) return;
+    quietaS = 0;
     achado.comer();
     const toxico = ehToxico(achado.especie);
     const nome = nomeDoItem(achado.especie);
@@ -206,8 +240,24 @@ export function criarSobrevivencia(opts: {
         }
         return;
       }
-      if (passoDaOpcao(ligada, nec, dt, relogio, acao)) morrer();
-      else comerEBeber(dt, acao);
+      // E3: o ambiente não precisa ser lido a cada quadro.
+      if ((ambS -= dt) <= 0) {
+        ambS = 0.25;
+        amb = opts.ambiente();
+      }
+      const parada = acao === 'parado';
+      quietaS = parada ? quietaS + dt : 0;
+      dormindo = amb ? decidirDormir({ dormindo, parada, paradaS: quietaS, sono: nec.sono, luzSolar: amb.luzSolar }, FS) : false;
+      if (amb) {
+        molhado = passoMolhado(molhado, amb, dt, FS);
+        sentidaC = temperaturaSentida(amb, molhado, FS);
+      }
+      const ambPasso = amb && sentidaC !== null ? { sentidaC, dormindo, ritmoSono: ritmoDoSono(amb, FS) } : undefined;
+      if (passoDaOpcao(ligada, nec, dt, relogio, acao, ambPasso)) morrer();
+      else {
+        if (!dormindo) comerEBeber(dt, acao);
+        mostrarEstado(dt);
+      }
       // A barra não precisa de 60 quadros por segundo.
       acumulado += dt;
       if (acumulado >= 0.25 || nec.morta) {
@@ -222,7 +272,11 @@ export function criarSobrevivencia(opts: {
       porte();
     },
     estado() {
-      return { ligada, relogio, bolaDePelo, ...nec.estado() };
+      const r1 = (v: number) => Number(v.toFixed(2));
+      return {
+        ligada, relogio, bolaDePelo, ...nec.estado(),
+        dormindo, molhado: r1(molhado), sentidaC: sentidaC === null ? null : r1(sentidaC),
+      };
     },
     ligada: () => ligada,
     relogio: () => relogio,
@@ -233,5 +287,6 @@ export function criarSobrevivencia(opts: {
     reporFome(q) {
       if (ligada) nec.comer(q);
     },
+    tetoEstamina: () => tetoDaEstamina(ligada, nec),
   };
 }

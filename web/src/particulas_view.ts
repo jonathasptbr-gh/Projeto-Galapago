@@ -360,6 +360,11 @@ export class Particulas {
     }
   }
 
+  /** E3: cobertura de copa (0..1) num ponto de cena, a mesma das partículas. */
+  coberturaEm(x: number, z: number): number {
+    return (this.grade ??= new GradeCopas(this.copas)).cobertura(x, z);
+  }
+
   get modoAtual(): ModoParticulas {
     return this.qualidade.modoAtual;
   }

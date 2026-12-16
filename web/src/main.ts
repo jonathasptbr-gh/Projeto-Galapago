@@ -72,6 +72,7 @@ import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela, origemDaJanela } from './sim/mapa/gerenciador';
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
 import { alturaVisivelPeloTeto, copasDeBuffer } from './sim/mapa/estatico_janela';
+import { temperaturaMedia } from './sim/mapa/temperatura';
 import { resumoDaFlora } from './flora_detalhada';
 import { escolherSemente, urlSemMundo } from './abertura';
 import { VERSAO, iniciarVersao } from './versao';
@@ -252,6 +253,17 @@ const sobrevivencia = criarSobrevivencia({
   },
   naBeira: (raio) => !!corpo && naBeira(profundidadeAguaEm, origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX, raio),
   aoDesligar: () => refazerFrutos(),
+  // E3: ar (estação, hora, clima), lugar (GL1), chuva, copa, água e luz.
+  ambiente: () => {
+    if (!corpo || !world || !tempo || !climaAgora || !mapaJanela) return null;
+    const x = origemMundo.x + corpo.pos.x / PX, z = origemMundo.y + corpo.pos.y / PX;
+    const r = world.wolf.root.position;
+    return {
+      arC: climaAgora.temperatura, lugarC: temperaturaMedia(x, z, mapaJanela.semente), chuva: climaAgora.chuva,
+      copa: particulas?.coberturaEm(r.x, r.z) ?? 0, aguaProf: profundidadeAguaEm(x, z),
+      toca: corpo.camada === 'subsolo', luzSolar: tempo.estado().luzSolar,
+    };
+  },
 });
 
 /**
@@ -2522,6 +2534,8 @@ function loop(now: number): void {
     nadando: profundidadeAguaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX) >= PROF_NADO,
     correndo: corpo.correndo(), andando: corpo.emDeslocamento(), trotando: corpo.trotando(),
   }));
+  // E3: o frio gasta a estamina (o calor é o teto da energia do sprint).
+  corpo.energia = Math.min(corpo.energia, sobrevivencia.tetoEstamina());
   // E4: predador, presa e o fogo que queima (`perigo_view.ts`); desligada, nada.
   quadroDoPerigo(dt);
   desempenho.marca(F.corpo);
@@ -3044,6 +3058,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     },
     // Chaves das otimizações do quadro (antigo × novo no mesmo build, `otim.ts`).
     otim: OTIM,
+    // E1–E3: vida, necessidades, sono, frio e molhado (o mesmo do registro).
+    sobrevivencia: () => sobrevivencia.estado(),
     // Névoa de perto: `ligada = false` volta ao caminho de antes (`nevoa_perto.ts`).
     nevoaPerto: NEVOA_PERTO,
     // TESTE DE GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.

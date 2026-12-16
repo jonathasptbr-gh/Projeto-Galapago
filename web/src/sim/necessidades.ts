@@ -4,10 +4,12 @@
  * Regra pura (sem DOM nem relógio): quem chama passa o tempo real já
  * multiplicado pelo relógio de teste. Números em `dados/necessidades.json`.
  * E2: `comer` e `beber` repõem (a decisão de quando é `sim/comer.ts`);
- * dormir de fato fica para o E3. `repor` é o jeito de teste de encher.
+ * E3: dormir repõe o sono e o frio gasta o CALOR (`sim/frio_sono.ts`; sem
+ * o ambiente no passo, nada disso anda). `repor` é o jeito de teste de encher.
  */
 
 import type { DefsComer } from './comer';
+import type { DefsFrioSono } from './frio_sono';
 
 export type Necessidade = 'fome' | 'sede' | 'sono';
 export const NECESSIDADES: readonly Necessidade[] = ['fome', 'sede', 'sono'];
@@ -25,10 +27,21 @@ export interface DefsNecessidades {
   segundos_morto: number;
   /** E2: comer e beber. */
   comer: DefsComer;
+  /** E3: sono, frio e molhado. */
+  frio_sono: DefsFrioSono;
+}
+
+/** E3: o que o lugar e o corpo dão ao passo (sem isto, o passo é o do E1). */
+export interface AmbientePasso {
+  /** Temperatura sentida (°C), já com molhado e abrigo. */
+  sentidaC: number;
+  dormindo: boolean;
+  /** Multiplicador da recuperação do sono (abrigo). */
+  ritmoSono: number;
 }
 
 /** O que matou: uma necessidade zerada ou o tóxico (E2). */
-export type CausaMorte = Necessidade | 'veneno';
+export type CausaMorte = Necessidade | 'veneno' | 'frio';
 
 /** Leitura do corpo para escolher a ação (o mais caro vence). */
 export function acaoDoCorpo(c: { nadando: boolean; correndo: boolean; andando: boolean; trotando: boolean }): AcaoCorpo {
@@ -44,6 +57,8 @@ export class Necessidades {
   sede = 1;
   sono = 1;
   vida = 1;
+  /** E3: 1 = aquecida; o frio gasta, o calor do lugar repõe. É o teto da estamina. */
+  calor = 1;
   /** Vida zero: fica morta até o recomeço (o passo não mexe mais em nada). */
   morta = false;
   /** A necessidade que matou (a primeira zerada), para a frase da morte. */
@@ -56,17 +71,31 @@ export class Necessidades {
   ) {}
 
   /** Avança `dt` segundos (reais × relógio de teste). Devolve true no quadro da morte. */
-  passo(dt: number, acao: AcaoCorpo): boolean {
+  passo(dt: number, acao: AcaoCorpo, amb?: AmbientePasso): boolean {
     if (this.morta || !(dt > 0)) return false;
-    const fator = this.defs.fator_acao[acao] ?? 1;
+    const fs = this.defs.frio_sono;
+    const dormindo = !!amb?.dormindo && !!fs;
+    const fator = dormindo ? fs.fator_dormindo : (this.defs.fator_acao[acao] ?? 1);
     const dias = dt / this.sPorDia;
     for (const n of NECESSIDADES) {
+      if (n === 'sono' && dormindo) {
+        this.sono = Math.min(1, this.sono + (dias * 24 * amb!.ritmoSono) / fs.horas_para_descansar);
+        continue;
+      }
       const prazo = this.defs.dias_ate_zerar[n];
       if (prazo > 0) this[n] = Math.max(0, this[n] - (dias * fator) / prazo);
     }
-    const zeradas = NECESSIDADES.filter((n) => this[n] <= 0);
+    if (amb && fs) {
+      const falta = fs.limiar_c - amb.sentidaC;
+      this.calor = falta > 0
+        ? Math.max(0, this.calor - (dias * falta) / fs.grau_dias)
+        : Math.min(1, this.calor + dias / fs.dias_para_aquecer);
+    }
+    const zeradas: (Necessidade | 'frio')[] = NECESSIDADES.filter((n) => this[n] <= 0);
+    if (this.calor <= 0) zeradas.push('frio');
     if (zeradas.length) {
-      if (this.causa === null || this.causa === 'veneno' || this[this.causa] > 0) this.causa = zeradas[0];
+      const segue = this.causa === 'frio' ? this.calor <= 0 : this.causa !== null && this.causa !== 'veneno' && this[this.causa] <= 0;
+      if (!segue) this.causa = zeradas[0];
       this.vida = Math.max(0, this.vida - (dias * zeradas.length) / this.defs.vida_dias_por_necessidade_zerada);
     } else {
       this.vida = Math.min(1, this.vida + dias / this.defs.vida_dias_para_recuperar);
@@ -107,6 +136,7 @@ export class Necessidades {
     this.fome = 1;
     this.sede = 1;
     this.sono = 1;
+    this.calor = 1;
     this.causa = null;
   }
 
@@ -125,9 +155,9 @@ export class Necessidades {
   }
 
   /** Para o registro e a HUD. */
-  estado(): { fome: number; sede: number; sono: number; vida: number; morta: boolean } {
+  estado(): { fome: number; sede: number; sono: number; calor: number; vida: number; morta: boolean } {
     const r = (v: number) => Number(v.toFixed(3));
-    return { fome: r(this.fome), sede: r(this.sede), sono: r(this.sono), vida: r(this.vida), morta: this.morta };
+    return { fome: r(this.fome), sede: r(this.sede), sono: r(this.sono), calor: r(this.calor), vida: r(this.vida), morta: this.morta };
   }
 }
 
@@ -145,6 +175,7 @@ export function fraseDaMorte(causa: CausaMorte | 'predador' | 'fogo' | null): st
   if (causa === 'fome') return 'MORREU DE FOME';
   if (causa === 'sede') return 'MORREU DE SEDE';
   if (causa === 'sono') return 'MORREU DE CANSAÇO';
+  if (causa === 'frio') return 'MORREU DE FRIO';
   return 'MORREU';
 }
 
@@ -178,8 +209,13 @@ export function proximoRelogioTeste(atual: number, opcoes: readonly number[]): n
  * O passo do quadro com a opção: desligada, nada cai e nada morre (o jogo é o
  * de antes). `relogio` é o RELÓGIO DE TESTE (1×, 10×, 60×).
  */
-export function passoDaOpcao(ligada: boolean, nec: Necessidades, dt: number, relogio: number, acao: AcaoCorpo): boolean {
-  return ligada ? nec.passo(dt * relogio, acao) : false;
+export function passoDaOpcao(ligada: boolean, nec: Necessidades, dt: number, relogio: number, acao: AcaoCorpo, amb?: AmbientePasso): boolean {
+  return ligada ? nec.passo(dt * relogio, acao, amb) : false;
+}
+
+/** E3: o teto da estamina (energia do sprint) é o calor; desligada, 1. */
+export function tetoDaEstamina(ligada: boolean, nec: Necessidades): number {
+  return ligada && !nec.morta ? nec.calor : 1;
 }
 
 /** Multiplicador do tamanho do lobo: bola de pelo só com a opção ligada e depois da morte. */

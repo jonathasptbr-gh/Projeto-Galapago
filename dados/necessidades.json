@@ -19,5 +19,23 @@
   "toxico_fome": 0,
   "sede_por_segundo": 0.2,
   "beira": 1.2
+ },
+ "_leia_frio_sono": "E3 do esqueleto (2026-12-16): noite, sono e frio. DORMIR: parada há `parado_para_dormir` s reais sem comer nem beber, com o sono abaixo de `sono_para_deitar` ou à noite (`luzSolar` < `luz_noite`), ela se deita; andar acorda; de dia, com o sono cheio, acorda sozinha. Dormindo ao relento o sono vai de 0 a 1 em `horas_para_descansar` horas de jogo (8 h ≈ 2 min reais), `fator_abrigo_sono` vezes mais rápido sob copa cheia ou na toca; fome e sede caem a `fator_dormindo`. FRIO: sentida = ar (estação + hora + clima) + lugar (GL1) − molhado × `molhado_c` + abrigo × `abrigo_c`; abaixo de `limiar_c` o CALOR cai (zera em `grau_dias` / graus-abaixo dias de jogo: 10 °C abaixo ≈ 0,25 dia ≈ 1,6 min); acima, volta em `dias_para_aquecer`. O calor é o teto da estamina (a energia do sprint) e, zerado, tira vida como uma necessidade zerada (MORREU DE FRIO). MOLHADO: chuva cheia a céu aberto molha de 0 a 1 em `chuva_molha_s` s reais (a copa e a toca abrigam), água a partir de `agua_molha` u molha na hora, seca em `secar_s` s. Tudo no tempo do E1 (real × RELÓGIO DE TESTE), menos dormir e molhar, que são em segundos reais. Calor extremo fica fora. Números provisórios.",
+ "frio_sono": {
+  "parado_para_dormir": 3,
+  "sono_para_deitar": 0.7,
+  "luz_noite": 0.3,
+  "horas_para_descansar": 8,
+  "fator_abrigo_sono": 2,
+  "fator_dormindo": 0.6,
+  "limiar_c": 6,
+  "grau_dias": 2.5,
+  "dias_para_aquecer": 0.1,
+  "molhado_c": 8,
+  "abrigo_c": 2,
+  "chuva_molha_s": 20,
+  "secar_s": 90,
+  "agua_molha": 0.2,
+  "molhado_aviso": 0.3
  }
 }
