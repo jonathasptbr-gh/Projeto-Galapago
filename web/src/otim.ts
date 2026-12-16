@@ -266,6 +266,20 @@ export const OTIM = {
    */
   laminaMinima: true,
   /**
+   * AC8: ordem dos opacos (`ordem_opacos`). Depois da ordem do three
+   * (`renderOrder`, id do material, distância), cada trecho da lista é partido
+   * de forma estável: quem grava profundidade sem `discard` (chão, plantas sem
+   * recorte, frutos, lobo) vai antes de quem grava com `discard` (troncos e
+   * rochas com o dither da oclusão, galhos, beira, casca do relevo), para o
+   * LRZ e o early-Z da Adreno pouparem o fragmento escondido. Quem não grava
+   * profundidade (a cor dos pré-passes em `EqualDepth`) fica no lugar e fecha o
+   * trecho; `renderOrder` (pré-passes −2, água, céu) e transparentes não
+   * mudam. Ligada: no SwiftShader a imagem com e sem é a mesma; o ganho se
+   * mede no aparelho (TESTE DE GPU, etapa `opacos-sem-ordem`). Desligada: a
+   * ordem do three.
+   */
+  ordemOpacos: true,
+  /**
    * L2.2 [reserva, desligada]: as quatro camadas de grama com `renderOrder` −1
    * (antes do chão) e o chão em `LessDepth`. Para o caso de um driver não
    * respeitar o `invariant` do pré-passe; ligada junto com ele não soma nada.

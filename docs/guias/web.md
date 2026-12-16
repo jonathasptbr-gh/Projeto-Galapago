@@ -535,6 +535,31 @@ caminho antigo no mesmo build.
   usar uma ponta só (a 2ª nem é lida) e a imagem é a de antes. Etapa
   `grama-sem-lamina-minima` no TESTE DE GPU. Teste: `grama_lamina_minima`;
   prints em [`docs/estudos/ac3`](../estudos/ac3/).
+- **Ordem dos opacos (AC8):** [`ordem_opacos.ts`](../../web/src/ordem_opacos.ts),
+  gancho de uma linha no `Pipeline.render`. O three ordena os opacos por
+  grupo, `renderOrder`, **id do material** (não por programa), variante e
+  distância (perto → longe); a troca de programa só se poupa quando materiais
+  do mesmo programa nascem seguidos. O AC8 mantém essa ordem e, depois dela,
+  parte cada trecho de forma estável: quem grava profundidade **sem
+  `discard`** (classe 0: chão, sub-bosque, samambaias, taboa, arbustos,
+  frutos, lobo, tufos e flores) vai à frente de quem grava **com `discard`**
+  (classe 1: troncos, rochas e galhos com o dither da oclusão, beira,
+  casca do relevo). O `discard` é lido no fragmento compilado, com os `#if`
+  resolvidos (os trechos do three trazem `discard` atrás de `#ifdef`). Quem
+  não grava profundidade (classe 2: a cor dos pré-passes em `EqualDepth`, a
+  gêmea sem cor) não sai do lugar e fecha o trecho: num empate exato de
+  profundidade a ordem decide o pixel, e o SwiftShader mostrou a cor dos
+  cartões empatando com os tufos e a da copa com os troncos (10–64 bytes por
+  quadro quando a cor do pré-passe mudava de lugar). `renderOrder` (pré-passes
+  −2, reserva −1, água, céu), transparentes, sombra e sentido da
+  profundidade não mudam. Na prática o chão **já vinha primeiro** (o material
+  dele é o de id mais baixo no `renderOrder` 0); o que muda é a vegetação sem
+  `discard` passar à frente de troncos, rochas, galhos, beira e relevo no
+  trecho entre a cor dos cartões e a das copas. CPU: um passe linear depois
+  do `sort` do three (Node, 300 itens: sort 34 µs, partição +0–14 µs), as
+  mesmas trocas de programa e chamadas no SwiftShader. Chave `ordemOpacos`
+  (ligada: 0 bytes no SwiftShader; desligada: a ordem do three). Etapa
+  `opacos-sem-ordem` no TESTE DE GPU. Teste: `ordem_opacos`.
 - **Água analítica:** a câmera anti-oclusão, o chão do corpo, da rota e dos
   marcadores e os respingos só chamam `aguaFixaEm` onde o teto do nível
   (`tetoNivelAguaEm`, só as caixas dos blocos do rio) passa do chão — menos de 5%
@@ -767,7 +792,8 @@ quadros).
   da lâmina (AC3, `laminaMinima` desligada no bloco: negativa = quanto ela
   custa), copas
   (folhas), copas sem o pré-passe (`prepasseCopasT3` desligado no bloco:
-  negativa = o pré-passe das copas poupa), flora inteira, água (lagos, rios, poças), luz da água (refração,
+  negativa = o pré-passe das copas poupa), opacos sem a ordem do AC8
+  (`ordemOpacos` desligado no bloco: negativa = a ordem poupa), flora inteira, água (lagos, rios, poças), luz da água (refração,
   reflexo, cáusticas), chão e relevo, céu, feixes e tilt-shift (o passe em
   meia resolução), névoa e bruma do passe final, partículas e respingos,
   lobo, a pintura do modo Artístico (só com `?estilo2=pintura`: tira o passe

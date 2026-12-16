@@ -47,7 +47,7 @@ const PIXEL = new Uint8Array(4);
 const CHAVES_OTIM = [
   'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
-  'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima',
+  'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'ordemOpacos',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -261,6 +261,13 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'copas-sem-prepasse',
       rotulo: 'copas sem o pré-passe de profundidade (AC1)',
       aplicar: () => trocarOtim({ prepasseCopasT3: false }),
+    },
+    {
+      // AC8: o bloco DESLIGA a ordem dos opacos (volta a ordem do three:
+      // material e distância). Nenhum programa novo. Negativo = quanto a ordem poupa.
+      id: 'opacos-sem-ordem',
+      rotulo: 'opacos sem a ordem (sem discard primeiro, AC8)',
+      aplicar: () => trocarOtim({ ordemOpacos: false }),
     },
     {
       id: 'flora',

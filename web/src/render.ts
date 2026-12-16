@@ -7,6 +7,7 @@ import { desenharComOrigemFlutuante } from './origem_render';
 import type { CronometroGpu } from './cronometro_gpu';
 import { OTIM } from './otim';
 import { alivioNevoa } from './nevoa_perto';
+import { criarOrdemOpacos } from './ordem_opacos';
 
 /** O que o passe do estilo lê a cada quadro (`main.ts` reutiliza o objeto). */
 export interface QuadroEstilo {
@@ -166,6 +167,8 @@ const FRAG_MEIO = `
 
 export class Pipeline {
   readonly renderer: THREE.WebGLRenderer;
+  /** AC8: prepara a lista da cena para a ordem dos opacos (`ordem_opacos.ts`; lê a chave a cada quadro). */
+  private readonly ordemOpacos: ReturnType<typeof criarOrdemOpacos>;
   readonly quadScene = new THREE.Scene();
   readonly quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   readonly uniforms: Record<string, THREE.IUniform>;
@@ -209,6 +212,7 @@ export class Pipeline {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.info.autoReset = false;
+    this.ordemOpacos = criarOrdemOpacos(this.renderer, () => OTIM.ordemOpacos);
     // O passe dos feixes é o único que lê o mapa por fora da luz (L1.9).
     ligarSombraSoDaTela(this.renderer, {
       leitorDoMapa: () => this.uniforms.uFeixesAtivo.value > 0.5,
@@ -738,6 +742,8 @@ export class Pipeline {
     c?.coletar();
     this.renderer.info.reset();
     this.fundoAgua.copiado = false;
+    // AC8: opacos sem `discard` antes dos recortados, dentro de cada `renderOrder`.
+    this.ordemOpacos(scene);
     this.renderer.setRenderTarget(this.target);
     // L1.8: o fundo da cena (`Color`) e o `autoClear` já limpam o alvo, depois
     // do passe de sombra e com as máscaras religadas; este clear era repetido.
