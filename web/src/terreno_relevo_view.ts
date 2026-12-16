@@ -25,11 +25,12 @@ import * as THREE from 'three';
 import { indiceNivel } from './sim/niveis';
 import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { MARGEM_MAX } from './sim/agua_margem';
-import { CANAIS_VIVA, laminaDoCampo, margemDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
+import { CANAIS_VIVA, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { corDoTopo, coresDe } from './world_gen';
 import { COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL } from './relevo_view';
 import { BEIRA_VIVA_GLSL, uniformsBeira } from './beira_viva_view';
+import { RECUO_MAX } from './sim/beira_viva';
 
 /**
  * Distância com sinal à margem da água fixa (`sim/agua_margem`) nos vértices
@@ -38,13 +39,30 @@ import { BEIRA_VIVA_GLSL, uniformsBeira } from './beira_viva_view';
  * lâmina e o chão leem a mesma).
  */
 const MARGENS = new WeakMap<ChunkRelevo, Float32Array | null>();
+/** B6: o teto do recuo da linha d'água, saído do mesmo array com halo da margem. */
+const TETOS = new WeakMap<ChunkRelevo, Float32Array | null>();
 export function margemDoChunk(c: ChunkRelevo): Float32Array | null {
   if (MARGENS.has(c)) return MARGENS.get(c) ?? null;
   // A conta é pura (`sim/mapa/margem_chunk`): o Worker da pré-construção faz a
   // mesma e a cena só a entrega aqui (`semearMargemDoChunk`).
-  const res = margemDoCampo(c);
-  MARGENS.set(c, res);
-  return res;
+  const res = margemETetoDoCampo(c);
+  MARGENS.set(c, res?.margem ?? null);
+  TETOS.set(c, res?.teto ?? null);
+  return res?.margem ?? null;
+}
+
+/**
+ * B6: teto do recuo da linha d'água nos vértices do chunk (`null`: sem
+ * água perto, vale `RECUO_MAX`). Memorizado com a margem.
+ */
+export function tetoDoChunk(c: ChunkRelevo): Float32Array | null {
+  const margem = margemDoChunk(c);
+  if (!TETOS.has(c)) {
+    // Margem semeada sem teto (dado antigo do Worker): a conta sem halo.
+    const lado = c.campo.largura * c.campo.resolucao + 1;
+    TETOS.set(c, margem ? tetoDoRecuo(margem, lado, margem.length) : null);
+  }
+  return TETOS.get(c) ?? null;
 }
 
 /**
@@ -52,8 +70,15 @@ export function margemDoChunk(c: ChunkRelevo): Float32Array | null {
  * vale se ela veio do mesmo relevo (mesma janela e mesmos selos): quem chama
  * confere isso.
  */
-export function semearMargemDoChunk(c: ChunkRelevo, margem: Float32Array | null, viva?: Float32Array | null): void {
+export function semearMargemDoChunk(
+  c: ChunkRelevo,
+  margem: Float32Array | null,
+  viva?: Float32Array | null,
+  teto?: Float32Array | null,
+): void {
   MARGENS.set(c, margem);
+  if (teto !== undefined) TETOS.set(c, teto);
+  else TETOS.delete(c);
   if (viva !== undefined) VIVAS.set(c, viva);
 }
 
@@ -547,7 +572,7 @@ export function geometriaAguaInterior(
   // A conta é pura (`sim/mapa/margem_chunk.laminaDoCampo`): o Worker da
   // pré-construção faz a mesma e a cena só monta a malha (`geometriaDaLamina`).
   const lamina = laminaDoCampo(c, solto);
-  return lamina ? geometriaDaLamina(lamina, margemDoChunk(c), vivaDoChunk(c)) : null;
+  return lamina ? geometriaDaLamina(lamina, margemDoChunk(c), vivaDoChunk(c), tetoDoChunk(c)) : null;
 }
 
 /**
@@ -557,6 +582,8 @@ export function geometriaAguaInterior(
  */
 export function geometriaDaLamina(
   l: LaminaAgua, margemChunk: Float32Array | null, vivaChunk: Float32Array | null = null,
+  /** B6: teto do recuo (`tetoDoChunk`); sem ele, a conta sem halo (testes legados). */
+  tetoChunk?: Float32Array | null,
 ): THREE.BufferGeometry {
   const total = l.comNivel.length;
   const cores = new Float32Array(total * 4);
@@ -581,7 +608,8 @@ export function geometriaDaLamina(
   geo.setAttribute('beiraOnda', new THREE.InterleavedBufferAttribute(viva, 3, 13));
   geo.setAttribute('beiraAnel', new THREE.BufferAttribute(l.anel, 1));
   // R7: teto do recuo pela meia largura do fio (o gargalo não se parte).
-  geo.setAttribute('beiraRecuo', new THREE.BufferAttribute(tetoDoRecuo(margemChunk, l.lado, total), 1));
+  const teto = tetoChunk === undefined ? tetoDoRecuo(margemChunk, l.lado, total) : tetoChunk ?? new Float32Array(total).fill(RECUO_MAX);
+  geo.setAttribute('beiraRecuo', new THREE.BufferAttribute(teto, 1));
   geo.setIndex(new THREE.BufferAttribute(l.indices, 1));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();

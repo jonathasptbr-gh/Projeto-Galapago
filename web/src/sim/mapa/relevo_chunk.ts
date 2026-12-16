@@ -147,6 +147,9 @@ export function gerarChunkRelevo(
     }
     const feitas = (fonte as CampoEditavel).edicoes;
     if (feitas !== undefined) (campo as CampoEditavel).edicoes = feitas;
+    // B14: os selos da janela, para a altura fora do campo (`chaoDoChunk`).
+    const selos = (fonte as CampoEditavel).selos;
+    if (selos !== undefined) (campo as CampoEditavel).selos = selos;
   } else {
     campo = criarCampoNiveis([ox, oz], TAMANHO_CHUNK, TAMANHO_CHUNK, r, (x, z) => {
       if (jogo) return alturaProcedural(x, z, semente, 'jogo');

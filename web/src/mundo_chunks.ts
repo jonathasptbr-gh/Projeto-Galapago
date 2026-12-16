@@ -40,6 +40,7 @@ import {
   malhaTerrenoRelevo,
   margemDoChunk,
   semearMargemDoChunk,
+  tetoDoChunk,
   PALETA_AGUA_INTERIOR,
 } from './terreno_relevo_view';
 import { criarChao, type Chao } from './chao_view';
@@ -1581,7 +1582,7 @@ export async function construirCenaJanela(
         // pré-buscado refazer margem, lâmina e flora aqui).
         aguaDoWorker = aguaDada !== undefined && !selosAlcancamChunk(selosDoRelevo, desdeDoWorker(), cx, cz);
         if (aguaDada && aguaDoWorker) {
-          semearMargemDoChunk(relevoChunk, aguaDada.margem, aguaDada.viva);
+          semearMargemDoChunk(relevoChunk, aguaDada.margem, aguaDada.viva, aguaDada.teto);
         } else {
           margemDoChunk(relevoChunk);
         }
@@ -1610,7 +1611,7 @@ export async function construirCenaJanela(
         // malha aqui; sem ela, a conta inteira. Rio interativo: o trecho em
         // volta dos selos é desenhado pela lâmina da água de grade.
         const geoAgua = aguaDada && aguaDoWorker
-          ? aguaDada.lamina && geometriaDaLamina(aguaDada.lamina, margemDoChunk(relevoChunk), vivaDoChunk(relevoChunk))
+          ? aguaDada.lamina && geometriaDaLamina(aguaDada.lamina, margemDoChunk(relevoChunk), vivaDoChunk(relevoChunk), tetoDoChunk(relevoChunk))
           : geometriaAguaInterior(relevoChunk, pesoSoltoDoChunk(selosDoRelevo, cx, cz));
         if (geoAgua) {
           aguaInterior = new THREE.Mesh(geoAgua, matAguaInterior);

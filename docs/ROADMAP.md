@@ -231,8 +231,6 @@ corte reto, coisa flutuando). Retoque de gosto vai para o
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
 | B32 | cratera em terra aparece cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | — | a confirmar no aparelho |
-| B6 | degrau na linha d'água na divisa de chunk | água, beira | B-L3 | confirmado ([RV-B](revisao/RV-B-bugs.md)); sessão aberta em 2026-12-16 |
-| B14 | inclinação da beira na divisa com selo perto | água, beira | B-L3 | provável ([RV-B](revisao/RV-B-bugs.md)); sessão aberta em 2026-12-16 |
 
 ---
 

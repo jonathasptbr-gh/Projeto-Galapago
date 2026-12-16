@@ -12,7 +12,8 @@
 import { aguaComBordaEm, aguaFixaEm, aguaPodeTocarArea, bocasDoRelevo, margemVivaDoRelevo } from './relevo';
 import { fluxoVisual } from '../agua_fluidez';
 import { indiceNivel } from '../niveis';
-import { alturaChao } from './altura_jogo';
+import { alturaChao, alturaJogoEm, dentroDoCampo } from './altura_jogo';
+import { alturaEm } from '../niveis';
 import { MARGEM_MAX, distanciaMargem, haloMargem } from '../agua_margem';
 import { RECUO_MAX, inclinacaoEm, ondaDaBeira, receitaDaBeira } from '../beira_viva';
 import { TAMANHO_CHUNK } from './campo';
@@ -21,9 +22,11 @@ import { gerarChunkRelevo, LADO_REGIAO_PESOS, type ChunkRelevo } from './relevo_
 import type { MapaGerado } from './janela';
 import {
   FAIXA_AGUA,
+  contribuicao,
   pesoAguaEditavel,
   raioSoltura,
   seloTocaArea,
+  type CampoEditavel,
   type EdicaoRelevo,
 } from './edicao_relevo';
 
@@ -78,11 +81,34 @@ export function relevoDoChunkComRegiao(
 }
 
 /**
- * Distância com sinal à margem da água fixa (`sim/agua_margem`) nos vértices
- * do chunk (`(nx+1) × (nz+1)`), ou `null` sem água por perto. Calculada com
- * halo, então os dois lados da divisa concordam.
+ * B14: altura do chão do chunk em coordenada de mundo, também fora do campo
+ * (o halo da margem e a inclinação da beira na divisa). Fora do campo, o
+ * procedural MAIS os selos do campo (cratera/aterro), somados na mesma ordem
+ * e em Float32 como `aplicarEdicoes`: o vizinho, que tem o ponto no próprio
+ * campo, lê o mesmo valor. Sem selo é o `alturaChao` de sempre.
  */
-export function margemDoCampo(c: ChunkRelevo): Float32Array | null {
+export function chaoDoChunk(c: ChunkRelevo): (x: number, z: number) => number {
+  const selos = (c.campo as CampoEditavel).selos ?? [];
+  if (!selos.length) return (x, z) => alturaChao(c.campo, x, z, c.semente);
+  return (x, z) => {
+    if (dentroDoCampo(c.campo, x, z)) return alturaEm(c.campo, x, z);
+    let h = Math.fround(alturaJogoEm(x, z, c.semente));
+    for (const e of selos) {
+      const d = contribuicao(e, x, z);
+      if (d !== 0) h = Math.fround(h + d);
+    }
+    return h;
+  };
+}
+
+/**
+ * Margem d'água do chunk e o teto do recuo da linha d'água (`tetoDoRecuo`),
+ * ambos nos vértices do chunk (`(nx+1) × (nz+1)`), ou `null` sem água por
+ * perto. Os dois saem do mesmo array com halo, então os dois lados da divisa
+ * concordam (B6: o teto era calculado depois do recorte, com a coordenada
+ * presa à borda, e dava um degrau na linha d'água na divisa).
+ */
+export function margemETetoDoCampo(c: ChunkRelevo): { margem: Float32Array; teto: Float32Array } | null {
   const r = c.campo.resolucao;
   const passo = 1 / r;
   const h = haloMargem(passo);
@@ -94,12 +120,14 @@ export function margemDoCampo(c: ChunkRelevo): Float32Array | null {
   const nivel = new Float32Array(ladoH * linhasH).fill(Number.NaN);
   const chao = new Float32Array(ladoH * linhasH);
   const borda = new Float32Array(ladoH * linhasH);
+  // B14: o halo lê o chão com os selos (o vizinho tem o ponto no campo dele).
+  const chaoEm = chaoDoChunk(c);
   let algum = false;
   for (let z = 0; z < linhasH; z++) for (let x = 0; x < ladoH; x++) {
     // Coordenada exata da treliça global (mesma conta da lâmina).
     const wx = (ox * r + x - h) / r, wz = (oz * r + z - h) / r;
     const i = z * ladoH + x;
-    chao[i] = alturaChao(c.campo, wx, wz, c.semente);
+    chao[i] = chaoEm(wx, wz);
     const { agua: a, borda: b } = aguaComBordaEm(wx, wz, c.semente);
     borda[i] = b;
     if (a) { nivel[i] = a.nivel; algum = true; }
@@ -108,11 +136,27 @@ export function margemDoCampo(c: ChunkRelevo): Float32Array | null {
   // A5c: o contorno analítico põe a linha d'água entre os vértices onde o
   // chão segue abaixo do nível (sem ele, a margem andava em escada).
   const d = distanciaMargem(nivel, chao, ladoH, linhasH, passo, MARGEM_MAX, borda);
-  const res = new Float32Array((nx + 1) * (nz + 1));
+  // B6: o teto sobre o array com halo (o halo de 3 u cobre a caminhada de
+  // `ALCANCE_SECAO` u), recortado junto com a margem.
+  const tetoH = tetoDoRecuo(d, ladoH, ladoH * linhasH);
+  const total = (nx + 1) * (nz + 1);
+  const margem = new Float32Array(total);
+  const teto = new Float32Array(total);
   for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
-    res[z * (nx + 1) + x] = d[(z + h) * ladoH + x + h];
+    const j = (z + h) * ladoH + x + h;
+    margem[z * (nx + 1) + x] = d[j];
+    teto[z * (nx + 1) + x] = tetoH[j];
   }
-  return res;
+  return { margem, teto };
+}
+
+/**
+ * Distância com sinal à margem da água fixa (`sim/agua_margem`) nos vértices
+ * do chunk (`(nx+1) × (nz+1)`), ou `null` sem água por perto. Calculada com
+ * halo, então os dois lados da divisa concordam. Ver `margemETetoDoCampo`.
+ */
+export function margemDoCampo(c: ChunkRelevo): Float32Array | null {
+  return margemETetoDoCampo(c)?.margem ?? null;
 }
 
 /**
@@ -127,8 +171,9 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null): Float3
   const nx = c.campo.largura * r, nz = c.campo.altura * r;
   const [ox, oz] = c.campo.origem;
   const res = new Float32Array((nx + 1) * (nz + 1) * CANAIS_VIVA);
-  // R7: a inclinação lê o chão em coordenada de mundo (concorda na divisa).
-  const altura = (x: number, z: number): number => alturaChao(c.campo, x, z, c.semente);
+  // R7: a inclinação lê o chão em coordenada de mundo (concorda na divisa);
+  // B14: fora do campo, com os selos (cratera/aterro perto da divisa).
+  const altura = chaoDoChunk(c);
   // N1: longe da beira a altura acima da água vale "alta" (o vértice sem
   // conta não pode puxar a interpolação para a linha d'água).
   for (let k = 6; k < res.length; k += CANAIS_VIVA) res[k] = ALTURA_SECA;

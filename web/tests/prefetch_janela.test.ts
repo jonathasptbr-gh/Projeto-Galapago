@@ -363,7 +363,7 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
       const principal = relevoDoChunkNaJanela(m.cx, m.cz, mapa, new Map(), []);
       // A lâmina que o Worker mandou × a função antiga (antes de virar
       // buffers puros), na thread principal.
-      const laminaW = m.lamina ? geometriaDaLamina(m.lamina, m.margem, m.viva) : null;
+      const laminaW = m.lamina ? geometriaDaLamina(m.lamina, m.margem, m.viva, m.teto) : null;
       const laminaP = geometriaAguaInteriorAntiga(principal.relevo);
       expect(laminaW === null).toBe(laminaP === null);
       if (laminaW && laminaP) {

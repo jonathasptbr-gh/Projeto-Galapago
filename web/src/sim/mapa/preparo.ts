@@ -30,7 +30,7 @@ import type { MemoChunks } from './regiao';
 import type { ChunkMapa } from './chunk';
 import {
   laminaDoCampo,
-  margemDoCampo,
+  margemETetoDoCampo,
   vivaDoCampo,
   pesoSoltoDoChunk,
   relevoDoChunkNaJanela,
@@ -111,6 +111,8 @@ export interface MargemChunk {
   margem: Float32Array | null;
   /** A8b/R1/R2: margem viva (`CANAIS_VIVA` por vértice, ver `vivaDoCampo`). */
   viva: Float32Array | null;
+  /** B6: teto do recuo da linha d'água (`margemETetoDoCampo`); ausente em dados antigos. */
+  teto?: Float32Array | null;
   lamina: LaminaAgua | null;
   /**
    * Lote 11: os pesos do relevo do chunk (`ChunkRelevo.pesos`, 33×33 RGBA) que
@@ -306,11 +308,13 @@ export function prepararJanela(
       });
       floraMs += performance.now() - tf;
     }
-    const margem = margemDoCampo(relevo);
+    const mt = margemETetoDoCampo(relevo);
+    const margem = mt?.margem ?? null;
     return {
       cx,
       cz,
       margem,
+      teto: mt?.teto ?? null,
       viva: vivaDoCampo(relevo, margem),
       lamina: laminaDoCampo(relevo, pesoSoltoDoChunk(edicoes, cx, cz)),
       pesos: relevo.pesos,
@@ -408,6 +412,7 @@ export function buffersDosChunks(dados: Pick<DadosJanelaPreparados, 'gramaChunks
   for (const m of dados.margens ?? []) {
     if (m.margem) out.push(m.margem.buffer as ArrayBuffer);
     if (m.viva) out.push(m.viva.buffer as ArrayBuffer);
+    if (m.teto) out.push(m.teto.buffer as ArrayBuffer);
     if (m.pesos) out.push(m.pesos.buffer as ArrayBuffer);
     const l = m.lamina;
     if (l) for (const a of [l.pos, l.comNivel, l.mistura, l.alfa, l.prof, l.fluxo, l.turvo, l.anel, l.indices]) out.push(a.buffer as ArrayBuffer);

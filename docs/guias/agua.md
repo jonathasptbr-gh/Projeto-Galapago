@@ -2957,6 +2957,13 @@ inteiro igual ao `aguaHash`).
   `RECUO_MAX`. No fio estreito o vale da ondulação recua as duas beiras sem partir
   o fio (o pescoço do poço de cima da garganta da laje, semente 7, partia em
   parte do ciclo com o teto fixo); na água larga nada muda.
+  O teto sai do mesmo array com halo da margem, antes do recorte
+  (`margemETetoDoCampo`; o Worker o manda em `MargemChunk.teto`): a mesma
+  divisa dá o mesmo teto nos dois chunks (B6; antes a caminhada parava na
+  borda do chunk e deixava um degrau de até 0,2 u na linha d'água). Fora do
+  campo, o chão do halo e da inclinação da beira é o procedural com os selos
+  (`chaoDoChunk`, B14): cratera ou aterro na divisa não abrem degrau. Teste:
+  `costura_beira.test.ts` (sementes 42, 7 e 1234, com e sem selo).
 - **Flora pela crista** (etapa 3, `hidrografia.ondaAltaEm` = a receita do
   ponto + `avancoDaOndaAlta`, a envoltória máxima `ONDA_AMP × fator` da
   ondulação): a grama (`grama_chunk.margemDaGramaNaArea`)
