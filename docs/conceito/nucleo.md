@@ -116,9 +116,10 @@ já para o esqueleto: a versão crua pode ser simples no desenho, não na regra.
   além dela — **os três trechos perdem juntos a mesma proporção do
   máximo** (ferido a 60 %, cada um só enche até 60 %). Ferimento vira menos
   energia.
-- **Recuperar vida:** com as necessidades cheias, a caixa se expande até um
-  teto **proporcional a quanto elas estão cheias**: vida máxima só com os
-  três trechos no máximo.
+- **Recuperar vida:** a caixa se expande por **regeneração passiva**,
+  mais rápida quanto mais cheios estão os trechos e mais lenta quanto mais
+  vazios; **um trecho zerado anula a regeneração**. Não há teto além do
+  aperto do dano.
 - **Frio, calor e queimadura não são trechos:** são um **ícone no canto da
   caixa** que tira vida por segundo, pouco e constante. O **frio também
   gasta fome** e o **calor gasta sede**.
