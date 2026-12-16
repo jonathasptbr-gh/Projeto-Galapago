@@ -373,7 +373,7 @@ caminho antigo no mesmo build.
 - **Sem o teto de 8 quadros (AC6b, [`sombra_teto.ts`](../../web/src/sombra_teto.ts)):**
   o lote 3 redesenhava o mapa guardado a cada ≤ 8 quadros mesmo sem mudança
   (`REMENDOS_MAX = 7`, sem motivo escrito: rede de segurança). A prova
-  ([`e2e/sombra_teto.spec.mjs`](../../web/e2e/sombra_teto.spec.mjs), SwiftShader,
+  ([`e2e/sombra_teto.spec.mjs`](../../web/e2e/sombra_teto.spec.mjs), fora do CI por ser lenta no runner, SwiftShader,
   MÉDIA, sem teto) copia o mapa guardado depois de até 18 remendos e o
   compara texel a texel ([`sombra_conferencia.ts`](../../web/src/sombra_conferencia.ts))
   com o redesenho completo do mesmo instante na mesma pose, depois de: sol

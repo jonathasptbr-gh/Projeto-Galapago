@@ -8,6 +8,11 @@ import { expect, test } from '@playwright/test';
 // profundidades são comparadas texel a texel na região que os dois desenharam.
 // Qualquer mudança que a assinatura, a invalidação ou os uniformes vigiados
 // deixassem passar aparece aqui como texel diferente.
+//
+// Fora do CI: no runner a prova leva 5–10 min (1,7 min na sessão na nuvem) e
+// o job de 35 min já gasta ~28 com o resto. Roda na sessão antes do push
+// (`pnpm run test:e2e`) ou sozinha: `pnpm exec playwright test e2e/sombra_teto.spec.mjs`.
+test.skip(!!process.env.CI, 'prova do AC6b: lenta demais para o runner (roda na sessão)');
 test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera, aterro, estação, chuva, neve, streaming e porte', async ({ page }) => {
   test.setTimeout(600_000);
   const errors = [];
