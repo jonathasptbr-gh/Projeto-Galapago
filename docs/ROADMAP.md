@@ -79,7 +79,10 @@ Uma sessão por item, nesta ordem. **Sem arte nova**: o lobo serve de corpo
 para todas as fases (a bola de pelo é ele em escala pequena), o predador e a
 presa são formas simples, a barra e o relatório são retângulo e texto.
 Números em `dados/`, provisórios. Aceite de cada item: **dá para morrer
-disso e dá para evitar**, jogando no celular. Tudo atrás da opção
+disso e dá para evitar**, jogando no celular. **O operador testa os itens E
+de uma vez só, juntos, e não item a item** (operador, 2026-12-16): a
+gerência não pede teste de jogo entre um E e outro; cada sessão confere o
+aceite pelos testes e pelo navegador. Tudo atrás da opção
 **SOBREVIVÊNCIA** em ⚙, ligada por padrão; desligada, o jogo é o de hoje
 (para os testes de desempenho e de visual).
 
