@@ -517,6 +517,20 @@ caminho antigo no mesmo build.
   parado na ALTA (720 × 1280) e na MÉDIA: 0 bytes de diferença com e sem,
   +10 chamadas na vista. Chave `prepasseCopasT3` (ligada; desligada: o de
   antes). Etapa `copas-sem-prepasse` no TESTE DE GPU. Teste: `copa_t3_prepasse`.
+- **Espessura mínima da lâmina (AC3):** a cerda que ficaria com menos de
+  1 px de largura na tela (a ponta sempre; a lâmina inteira de perfil ou no
+  zoom afastado) serrilha e pisca andando. Depois do `project_vertex`
+  ([`grama_view.ts`](../../web/src/grama_view.ts), `comLaminaMinima`), cada
+  vértice de lado mede a meia-largura em pixels (atributo `aLado`, na
+  perpendicular ao eixo da lâmina na tela) e empurra o `gl_Position` o que
+  falta até 1 px: contínuo no zoom, sem degrau. A ponta virou dois vértices
+  no mesmo ponto, que se abrem até 1 px; para não engordar, a cor puxa para
+  a média do gramado na fração que a lâmina de verdade não cobre (largura
+  original ÷ desenhada, dividida no fragmento). O cartão e o pré-passe dele
+  não mudam. Chave `laminaMinima` (ligada); desligada, o índice volta a
+  usar uma ponta só (a 2ª nem é lida) e a imagem é a de antes. Etapa
+  `grama-sem-lamina-minima` no TESTE DE GPU. Teste: `grama_lamina_minima`;
+  prints em [`docs/estudos/ac3`](../estudos/ac3/).
 - **Água analítica:** a câmera anti-oclusão, o chão do corpo, da rota e dos
   marcadores e os respingos só chamam `aguaFixaEm` onde o teto do nível
   (`tetoNivelAguaEm`, só as caixas dos blocos do rio) passa do chão — menos de 5%
@@ -745,7 +759,9 @@ quadros).
   o lote 6 (tesoura, corte e índice; negativa = quanto eles poupam), grama,
   grama sem o pré-passe dos cartões (`prepasseCartoes` desligado no bloco:
   negativa = o pré-passe poupa; até 0.1.38 a etapa era `grama-prepasse`, que
-  LIGAVA o pré-passe, e positiva = poupava), copas
+  LIGAVA o pré-passe, e positiva = poupava), grama sem a espessura mínima
+  da lâmina (AC3, `laminaMinima` desligada no bloco: negativa = quanto ela
+  custa), copas
   (folhas), copas sem o pré-passe (`prepasseCopasT3` desligado no bloco:
   negativa = o pré-passe das copas poupa), flora inteira, água (lagos, rios, poças), luz da água (refração,
   reflexo, cáusticas), chão e relevo, céu, feixes e tilt-shift (o passe em

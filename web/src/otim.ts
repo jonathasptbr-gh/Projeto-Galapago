@@ -258,6 +258,14 @@ export const OTIM = {
    */
   prepasseCopasT3: true,
   /**
+   * AC3: espessura mínima da lâmina da cerda NA TELA (`grama_view`,
+   * `comLaminaMinima`): o vértice de lado que ficaria a menos de 1 px de
+   * largura é empurrado até 1 px (contínuo no zoom) e a cor puxa para a média
+   * do gramado na fração que a lâmina não cobriria, para não engordar. O
+   * cartão (e o pré-passe dele) não muda. Desligada: o vértice de antes.
+   */
+  laminaMinima: true,
+  /**
    * L2.2 [reserva, desligada]: as quatro camadas de grama com `renderOrder` −1
    * (antes do chão) e o chão em `LessDepth`. Para o caso de um driver não
    * respeitar o `invariant` do pré-passe; ligada junto com ele não soma nada.

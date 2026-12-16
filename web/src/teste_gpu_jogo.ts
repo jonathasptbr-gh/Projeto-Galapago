@@ -47,7 +47,7 @@ const PIXEL = new Uint8Array(4);
 const CHAVES_OTIM = [
   'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
-  'prepasseCopasT3', 'sombraPresaAoMundo',
+  'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -233,6 +233,13 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'grama-sem-prepasse',
       rotulo: 'grama sem o pré-passe dos cartões (L2.2)',
       aplicar: () => trocarOtim({ prepasseCartoes: false }),
+    },
+    {
+      // AC3: o bloco DESLIGA a espessura mínima da cerda (o programa de antes
+      // compila no 1º bloco, descartado). Negativo = quanto ela custa.
+      id: 'grama-sem-lamina-minima',
+      rotulo: 'grama sem a espessura mínima da lâmina (AC3)',
+      aplicar: () => trocarOtim({ laminaMinima: false }),
     },
     {
       id: 'copas',

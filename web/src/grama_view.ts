@@ -276,7 +276,7 @@ export function geometriaCerdas(largura: number): THREE.BufferGeometry {
   const pos: number[] = [];
   const nor: number[] = [];
   const uvs: number[] = [];
-  const idx: number[] = [];
+  const lado: number[] = [];
   for (let i = 0; i < LAMINAS_CERDA; i++) {
     const h = CERDA_ALTURA[i];
     const meia = meiaBase * CERDA_LARGURA[i];
@@ -290,30 +290,76 @@ export function geometriaCerdas(largura: number): THREE.BufferGeometry {
     const meioX = bx + px * CERDA_CURVA;
     const meioZ = bz + pz * CERDA_CURVA;
     const meiaMeio = meia * 0.62;
-    // Cinco vértices por lâmina, sempre no mesmo bloco: os índices saem daqui.
-    const base = i * 5;
-    // Base esquerda, base direita, meio esquerdo, meio direito, ponta.
+    // Seis vértices por lâmina, sempre no mesmo bloco: os índices saem de
+    // `indiceDasCerdas`. Base esquerda, base direita, meio esquerdo, meio
+    // direito e a ponta DUAS vezes no mesmo ponto (AC3: com a espessura mínima
+    // as duas se abrem até 1 px na tela; sem ela, só a primeira é usada).
     const pts: [number, number, number][] = [
       [bx - meia * ux, 0, bz - meia * uz],
       [bx + meia * ux, 0, bz + meia * uz],
       [meioX - meiaMeio * ux, CERDA_MEIO * h, meioZ - meiaMeio * uz],
       [meioX + meiaMeio * ux, CERDA_MEIO * h, meioZ + meiaMeio * uz],
       [bx + px, h, bz + pz],
+      [bx + px, h, bz + pz],
     ];
     for (const v of pts) {
       pos.push(v[0], v[1], v[2]);
       nor.push(0, 1, 0);
     }
-    uvs.push(0, 0, 1, 0, 0, CERDA_MEIO, 1, CERDA_MEIO, 0.5, 1);
-    // Quadrado base→meio e o triângulo do meio→ponta.
-    idx.push(base, base + 1, base + 2, base + 2, base + 1, base + 3, base + 2, base + 4, base + 3);
+    uvs.push(0, 0, 1, 0, 0, CERDA_MEIO, 1, CERDA_MEIO, 0, 1, 1, 1);
+    // AC3: o meio-lado da linha (para a direita), igual nos dois vértices dela.
+    // Na ponta, largura ~0 (só dá o lado da lâmina à conta do shader).
+    lado.push(meia * ux, 0, meia * uz, meia * ux, 0, meia * uz);
+    lado.push(meiaMeio * ux, 0, meiaMeio * uz, meiaMeio * ux, 0, meiaMeio * uz);
+    lado.push(PONTA_LADO * ux, 0, PONTA_LADO * uz, PONTA_LADO * ux, 0, PONTA_LADO * uz);
   }
+  const idx = indiceDasCerdas(OTIM.laminaMinima);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setAttribute(ATRIBUTO_LADO, new THREE.Float32BufferAttribute(lado, 3));
   g.setIndex(idx);
   return g;
+}
+
+/** O meio-lado (unidade local) dos dois vértices da ponta: só dá a direção. */
+const PONTA_LADO = 1e-4;
+/** Vértices por lâmina da cerda (`geometriaCerdas`). */
+export const VERTICES_LAMINA = 6;
+
+/**
+ * O índice das cerdas: o quadrado base→meio e, do meio à ponta, o triângulo
+ * de sempre (meio esquerdo, 1ª ponta, meio direito). Com a espessura mínima
+ * (AC3) entra um segundo (1ª ponta, 2ª ponta, meio direito), que a ponta
+ * aberta no shader transforma em quadrado de 1 px; sem ela, o terceiro
+ * triângulo é degenerado na 1ª ponta (a 2ª nem é lida: o custo de vértice e a
+ * imagem são os de antes). O comprimento é o mesmo nos dois casos.
+ */
+export function indiceDasCerdas(comPonta: boolean): number[] {
+  const idx: number[] = [];
+  for (let i = 0; i < LAMINAS_CERDA; i++) {
+    const b = i * VERTICES_LAMINA;
+    idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3, b + 2, b + 4, b + 3);
+    if (comPonta) idx.push(b + 4, b + 5, b + 3);
+    else idx.push(b + 4, b + 4, b + 4);
+  }
+  return idx;
+}
+
+/** Troca, no lugar, o índice da geometria das cerdas (o mesmo buffer em todas as malhas). */
+export function trocarPontaDasCerdas(geo: THREE.BufferGeometry, comPonta: boolean): void {
+  const indice = geo.index;
+  if (!indice) return;
+  const novo = indiceDasCerdas(comPonta);
+  let mudou = false;
+  for (let k = 0; k < novo.length; k++) {
+    if (indice.getX(k) !== novo[k]) {
+      indice.setX(k, novo[k]);
+      mudou = true;
+    }
+  }
+  if (mudou) indice.needsUpdate = true;
 }
 
 /**
@@ -824,7 +870,81 @@ const CARTAO_FRAGMENTO_CODIGO = `#include <color_fragment>
 
 // --- shader da cerda --------------------------------------------------------
 
-const GRAMA_VERTICE_DECL = `uniform sampler2D tSplat;
+/**
+ * AC3: espessura mínima da lâmina NA TELA (`OTIM.laminaMinima`). A cerda tem
+ * base de ~0,1 u e afila até a ponta; no zoom afastado, e sempre que a lâmina
+ * fica de perfil para a câmera, a largura projetada cai abaixo de 1 px e o
+ * rasterizador acende pixel sim, pixel não (traço serrilhado que pisca quando a
+ * câmera anda). Depois do `project_vertex`, cada vértice de lado (base e meio)
+ * mede a meia-largura da lâmina em PIXELS, na perpendicular ao eixo dela na
+ * tela, e empurra o `gl_Position` para fora o que falta para a meia-largura
+ * chegar a `uLaminaMinPx / 2`. O alargamento é contínuo no zoom (`max`, sem
+ * degrau) e simétrico (os dois vértices da linha fazem a mesma conta). A ponta
+ * (um ponto) não se mexe.
+ *
+ * Para a grama não engordar, a fração que a lâmina de verdade cobriria
+ * (largura original / largura desenhada, as duas em `vLaminaLarg` e divididas
+ * no fragmento: cada uma varia em reta ao longo da lâmina, a razão não) puxa
+ * a cor da lâmina
+ * para a cor MÉDIA do gramado atrás dela (a do carpete): é a cobertura parcial
+ * de um anti-serrilhado, feita na cor porque a cerda é opaca. Lâmina já larga:
+ * `falta` = 0, cobertura 1, o vértice e a cor de antes.
+ */
+export const DEFINE_LAMINA_MINIMA = 'GRAMA_LAMINA_MINIMA';
+/** O atributo do meio-lado da lâmina (unidade local, para a direita). */
+export const ATRIBUTO_LADO = 'aLado';
+/** Largura mínima da lâmina na tela, em pixels do buffer. */
+export const LAMINA_MINIMA_PX = 1.0;
+
+const LAMINA_MINIMA_DECL = `#ifdef ${DEFINE_LAMINA_MINIMA}
+attribute vec3 ${ATRIBUTO_LADO};
+uniform vec2 uTelaPx;
+uniform float uLaminaMinPx;
+varying vec2 vLaminaLarg;
+#endif
+`;
+
+const LAMINA_MINIMA_VERTICE = `#include <project_vertex>
+#ifdef ${DEFINE_LAMINA_MINIMA}
+      vLaminaLarg = vec2(1.0);
+      float laminaLado = uv.x * 2.0 - 1.0;
+      if (laminaLado != 0.0) {
+        mat3 laminaMV = mat3(modelViewMatrix);
+        vec3 laminaLadoV = laminaMV * (gramaRot * (${ATRIBUTO_LADO} * (uGramaLargura * (1.0 - estiloSome))));
+        vec3 laminaEixoV = laminaMV * gramaRot[1];
+        // Pixels por unidade de vista neste vértice (ortográfica: w = 1).
+        vec2 laminaEsc = 0.5 * uTelaPx * vec2(projectionMatrix[0][0], projectionMatrix[1][1]) / gl_Position.w;
+        vec2 laminaEixo = laminaEixoV.xy * laminaEsc;
+        vec2 laminaN = vec2(-laminaEixo.y, laminaEixo.x);
+        float laminaNL = length(laminaN);
+        laminaN = laminaNL > 1e-6 ? laminaN / laminaNL : vec2(1.0, 0.0);
+        float laminaMeia = dot(laminaLadoV.xy * laminaEsc, laminaN);
+        laminaN *= laminaMeia < 0.0 ? -1.0 : 1.0;
+        laminaMeia = abs(laminaMeia);
+        float laminaAlvo = 0.5 * uLaminaMinPx;
+        float laminaFalta = max(laminaAlvo - laminaMeia, 0.0);
+        vLaminaLarg = vec2(laminaMeia, laminaMeia + laminaFalta);
+        gl_Position.xy += laminaN * (laminaFalta * laminaLado * 2.0 * gl_Position.w) / uTelaPx;
+      }
+#endif`;
+
+/**
+ * A cor média do gramado atrás da lâmina fina: a da estação sem a variação por
+ * tufo, com a mancha quente/fria, num ponto baixo do gradiente
+ * (`LAMINA_FUNDO_ALTURA`) e com o AO médio, vezes o tom médio da textura do
+ * carpete (`LAMINA_FUNDO_TOM`). Calibrados no print: a média da imagem com e
+ * sem a chave fica igual (a grama não clareia nem escurece).
+ */
+const LAMINA_FUNDO_ALTURA = 0.3;
+const LAMINA_FUNDO_TOM = 0.75;
+const LAMINA_MINIMA_FRAGMENTO = `#ifdef ${DEFINE_LAMINA_MINIMA}
+      vec3 laminaFundo = mix(uGramaA, uGramaB, 0.5) * mix(vec3(1.0), estiloTinta(vQuente), uGramaMatiz);
+      laminaFundo *= mix(uGramaBaseTom * mix(vec3(1.0), uGramaBaseCor, uGramaMatiz), vec3(uGramaPontaTom), ${LAMINA_FUNDO_ALTURA.toFixed(3)});
+      laminaFundo *= ${LAMINA_FUNDO_TOM.toFixed(3)} * mix(1.0, 0.93, uGramaVariacao);
+      corPintada = mix(laminaFundo, corPintada, clamp(vLaminaLarg.x / max(vLaminaLarg.y, 1e-4), 0.0, 1.0));
+#endif`;
+
+const GRAMA_VERTICE_DECL = `${LAMINA_MINIMA_DECL}uniform sampler2D tSplat;
 uniform vec2 uChaoOrigem;
 uniform vec2 uChaoTam;
 uniform float uVentoTime;
@@ -929,7 +1049,10 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       vec3 gramaForaW = vec3(gramaBaixo.x, 0.0, gramaBaixo.y) / max(length(gramaBaixo), 1e-4);
       ${NORMAL_PENTEADA('gramaForaW', 'gramaPonta')}`;
 
-const GRAMA_FRAGMENTO_DECL = `uniform sampler2D tDetalhe;
+const GRAMA_FRAGMENTO_DECL = `#ifdef ${DEFINE_LAMINA_MINIMA}
+varying vec2 vLaminaLarg;
+#endif
+uniform sampler2D tDetalhe;
 uniform vec3 uGramaA;
 uniform vec3 uGramaB;
 uniform float uGramaMolhado;
@@ -958,6 +1081,7 @@ const GRAMA_FRAGMENTO_CODIGO = `#include <color_fragment>
       // AO por instância: tufos vizinhos não têm a mesma luz (0,86–1,0).
       float gramaAOInst = 0.86 + 0.14 * hashGrama(vBase * 0.73 + vec2(11.3, 5.7));
       ${COR_PINTADA('gramaHash', 'gramaAOInst')}
+      ${LAMINA_MINIMA_FRAGMENTO}
       vec3 corGrama = corPintada;
       corGrama *= 1.0 - uGramaMolhado * vUmido;
       corGrama = mix(
@@ -1234,6 +1358,54 @@ export function comEstiloPorInstancia(mat: THREE.Material): void {
   const anterior = mat.onBeforeRender;
   mat.onBeforeRender = function (this: THREE.Material, ...args: Parameters<THREE.Material['onBeforeRender']>): void {
     aplicar();
+    anterior.apply(this, args);
+  };
+}
+
+const TELA_PX = new THREE.Vector2();
+
+/**
+ * AC3: a espessura mínima da lâmina na cerda (`OTIM.laminaMinima`). O trecho
+ * entra depois do `project_vertex` (todos os patches de antes já rodaram) e
+ * vale só com o define, que segue a chave como o `aEstilo` (`defines` na chave
+ * do programa). `uTelaPx` é o tamanho do alvo de agora (o buffer da tela ou o
+ * alvo do passe), lido a cada desenho. `aoTrocar` acompanha a troca (o índice
+ * das cerdas: a 2ª ponta só entra com a chave).
+ */
+export function comLaminaMinima(
+  mat: THREE.Material,
+  uniforms: Record<string, THREE.IUniform>,
+  aoTrocar?: (ligada: boolean) => void
+): void {
+  uniforms.uTelaPx ??= { value: new THREE.Vector2(1, 1) };
+  uniforms.uLaminaMinPx ??= { value: LAMINA_MINIMA_PX };
+  const compilar = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    compilar.call(mat, shader, renderer);
+    shader.uniforms.uTelaPx = uniforms.uTelaPx;
+    shader.uniforms.uLaminaMinPx = uniforms.uLaminaMinPx;
+    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', LAMINA_MINIMA_VERTICE);
+  };
+  const defines = (mat.defines ??= {}) as Record<string, string>;
+  const aplicar = (): void => {
+    const quer = OTIM.laminaMinima;
+    if ((DEFINE_LAMINA_MINIMA in defines) === quer) return;
+    if (quer) defines[DEFINE_LAMINA_MINIMA] = '';
+    else delete defines[DEFINE_LAMINA_MINIMA];
+    mat.needsUpdate = true;
+    aoTrocar?.(quer);
+  };
+  aplicar();
+  const anterior = mat.onBeforeRender;
+  mat.onBeforeRender = function (this: THREE.Material, ...args: Parameters<THREE.Material['onBeforeRender']>): void {
+    aplicar();
+    const renderer = args[0] as THREE.WebGLRenderer | null;
+    if (renderer) {
+      const alvo = renderer.getRenderTarget();
+      if (alvo) TELA_PX.set(alvo.width, alvo.height);
+      else renderer.getDrawingBufferSize(TELA_PX);
+      (uniforms.uTelaPx.value as THREE.Vector2).set(Math.max(1, TELA_PX.x), Math.max(1, TELA_PX.y));
+    }
     anterior.apply(this, args);
   };
 }
@@ -1601,6 +1773,8 @@ export function criarSistemaGrama(
   // Geometrias fixas: a lâmina/curva não depende da janela, só das matrizes.
   const geoCartoes = geometriaCartao();
   const geoTufos = geometriaCerdas(g.largura);
+  // AC3: a espessura mínima na cerda; a 2ª ponta entra e sai com a chave.
+  comLaminaMinima(matGrama, uniforms, (ligada) => trocarPontaDasCerdas(geoTufos, ligada));
   const geoFlores = geometriaFlor();
 
   const malhas = (lote: LoteGrama, origemLote: [number, number]): MalhasGrama => {

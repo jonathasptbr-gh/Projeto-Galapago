@@ -67,7 +67,7 @@ export function pontosCartao(): number[] {
   return [-m, 0, 0, m, 0, 0, m, c, -s, -m, c, -s, 0, 0, -m, 0, 0, m, s, c, m, s, c, -m];
 }
 
-/** Os 15 vértices do tufo de cerdas (`geometriaCerdas(largura)`), x,y,z seguidos. */
+/** Os 15 pontos do tufo de cerdas (`geometriaCerdas(largura)` repete a ponta, AC3), x,y,z seguidos. */
 export function pontosCerdas(largura: number): number[] {
   const meiaBase = Math.max(0.008, largura) * 0.5;
   const out: number[] = [];

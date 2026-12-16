@@ -971,17 +971,20 @@ describe('grama — geometria orgânica', () => {
     const g = geometriaCerdas(0.07);
     const pos = g.getAttribute('position');
     const uv = g.getAttribute('uv');
-    // 3 lâminas × 5 vértices (base esq/dir, meio esq/dir, ponta) e 9 triângulos.
-    expect(pos.count).toBe(15);
-    expect(g.getIndex()!.count).toBe(27);
+    // 3 lâminas × 6 vértices (base esq/dir, meio esq/dir e a ponta duas vezes no
+    // mesmo ponto, AC3) e 4 triângulos por lâmina no índice (o 4º degenerado
+    // sem a espessura mínima).
+    expect(pos.count).toBe(18);
+    expect(g.getIndex()!.count).toBe(36);
     const xyz = (i: number) => [pos.getX(i), pos.getY(i), pos.getZ(i)] as [number, number, number];
     for (let l = 0; l < 3; l++) {
-      const b = l * 5;
+      const b = l * 6;
       const [x0, y0, z0] = xyz(b);
       const [x1, , z1] = xyz(b + 1);
       const [x2, y2, z2] = xyz(b + 2);
       const [x3, , z3] = xyz(b + 3);
       const [x4, y4, z4] = xyz(b + 4);
+      expect(xyz(b + 5)).toEqual([x4, y4, z4]);
       const larguraBase = Math.hypot(x1 - x0, z1 - z0);
       const larguraMeio = Math.hypot(x3 - x2, z3 - z2);
       // Base mais larga que o meio, e a ponta é um ponto.
@@ -1012,7 +1015,7 @@ describe('grama — geometria orgânica', () => {
       expect(uv.getY(b + 4)).toBe(1);
     }
     // As três pontas apontam para lados diferentes (o leque não é uma estrela).
-    const pontas = [4, 9, 14].map((i) => xyz(i));
+    const pontas = [4, 10, 16].map((i) => xyz(i));
     expect(Math.hypot(pontas[0][0] - pontas[1][0], pontas[0][2] - pontas[1][2])).toBeGreaterThan(0.02);
     expect(Math.hypot(pontas[1][0] - pontas[2][0], pontas[1][2] - pontas[2][2])).toBeGreaterThan(0.02);
   });
