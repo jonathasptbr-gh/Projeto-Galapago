@@ -8,6 +8,7 @@ import type { CronometroGpu } from './cronometro_gpu';
 import { OTIM } from './otim';
 import { alivioNevoa } from './nevoa_perto';
 import { criarOrdemOpacos } from './ordem_opacos';
+import { CORTE_FXAA_NITIDEZ, GLSL_NITIDEZ, LINHA_NITIDEZ, NITIDEZ_PADRAO } from './nitidez';
 
 /** O que o passe do estilo lê a cada quadro (`main.ts` reutiliza o objeto). */
 export interface QuadroEstilo {
@@ -177,6 +178,8 @@ export class Pipeline {
   private readonly material: THREE.ShaderMaterial;
   /** Opção de imagem Pixel 1/3 (`estilo_imagem.ts`); `null` nas outras. */
   estiloImagem: GanchoEstiloImagem | null = null;
+  /** AC4: força da nitidez no passe final (0–1, `?nitidez=`; `nitidez.ts`). */
+  nitidez = NITIDEZ_PADRAO;
   /** Tempo de GPU por passe (`?perf=1` com a extensão); `null` não mede nada. */
   cronometro: CronometroGpu | null = null;
   /** Sombra do luminar que os feixes leem (L1.11: matriz e mapa lidos depois do passe). */
@@ -227,6 +230,7 @@ export class Pipeline {
       uFar: { value: 200 },
       // ESTILO (E1, `dados/estilo.json` → `pos`).
       uFxaa: { value: 1 },
+      uNitidez: { value: 0 },
       uExposicao: { value: 1 },
       uBranco: { value: 2.6 },
       uContraste: { value: 1 },
@@ -381,9 +385,11 @@ export class Pipeline {
           float lB = lumaP(b);
           return (lB < lMin || lB > lMax) ? a : b;
         }
+${GLSL_NITIDEZ}
 
         void main() {
           vec3 col = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
+          ${LINHA_NITIDEZ}
 
           // Tilt-shift (E2): longe do foco em profundidade, mistura a cena
           // desfocada do passe em meia resolução; o alfa dele são os feixes.
@@ -574,16 +580,20 @@ export class Pipeline {
 
   /**
    * D-L9: o FXAA (9 amostras por pixel) sai quando a cena já tem 2 pixels ou
-   * mais por pixel CSS — o serrilhado nessa densidade some no celular.
+   * mais por pixel CSS — o serrilhado nessa densidade some no celular. AC4:
+   * com a nitidez ligada, o corte desce a 1,7 (a ALTA travada em 720p desenha
+   * 1,75 no S24): o FXAA amolecia a imagem que a 822p de antes, sem ele, não
+   * tinha. Chamado a cada quadro (o TESTE DE GPU troca a chave no meio).
    */
   private atualizarFxaa(): void {
     const densidade = this.dpr * (this.scale / 100);
-    this.uniforms.uFxaa.value = (this.estiloPos?.fxaa ?? true) && this.fxaaLigado && densidade < 2 ? 1 : 0;
+    const corte = OTIM.nitidezFinal && this.nitidez > 0 ? CORTE_FXAA_NITIDEZ : 2;
+    this.uniforms.uFxaa.value = (this.estiloPos?.fxaa ?? true) && this.fxaaLigado && densidade < corte ? 1 : 0;
   }
 
-  /** Pixel 1/3: o código do passe final, para o modo montar o seu. */
+  /** Pixel 1/3: o código do passe final, para o modo montar o seu (sem a nitidez do AC4). */
   get fragmentoFinal(): string {
-    return this.material.fragmentShader;
+    return this.material.fragmentShader.replace(LINHA_NITIDEZ, '');
   }
 
   /** Pixel 1/3: troca o material do passe final (mesmos uniforms); `null` volta ao de sempre. */
@@ -772,6 +782,9 @@ export class Pipeline {
       this.renderer.render(this.meioScene, this.quadCamera);
     }
     c?.trocar('final');
+    // AC4: a nitidez só no passe final do Normal (o Pixel e o estilo2 trocam o material).
+    this.atualizarFxaa();
+    u.uNitidez.value = OTIM.nitidezFinal && this.quad.material === this.material ? this.nitidez : 0;
     this.renderer.setRenderTarget(null);
     // O `quadScene` não tem fundo e o `autoClear` limpa a tela (L1.8).
     if (!OTIM.semClearsRepetidos) this.renderer.clear();

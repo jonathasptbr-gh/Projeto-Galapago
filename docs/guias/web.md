@@ -201,6 +201,37 @@ slider RESOLUÇÃO da 0.1.41 (50–100 % do `dpr`), que saiu; a preferência
 `galapago-resolucao` que tenha ficado no aparelho não é mais lida. O TESTE DE
 GPU segue com as etapas de 1,5× e 1×, abaixo do `dpr` travado (1,75 no S24).
 
+### Nitidez (AC4)
+
+A tela amplia os 720p (no S24, 720 × 1470 → 1441 × 2936) e a imagem
+amolecia — e mais do que a conta de pixels diz: com o `dpr` em 1,75, abaixo
+do corte de 2 do D-L9, o **FXAA ligou**, e a 822p de antes não o tinha. O
+AC4 ([`nitidez.ts`](../../web/src/nitidez.ts), chave `OTIM.nitidezFinal`,
+ligada) faz duas coisas no passe final que já existe, **sem passe novo**:
+
+- **RCAS** do FSR 1 (AMD, MIT) logo depois da leitura da cena: cada pixel se
+  afasta da média da cruz em volta, com o peso limitado ao mínimo e máximo
+  dos vizinhos (sem halo) e reduzido onde parece ruído; conta na cor
+  comprimida `c/(1+c)`, porque a cena é HDR. 4 leituras por pixel.
+- o corte do FXAA desce de 2 para **1,7** (`CORTE_FXAA_NITIDEZ`): a ALTA em
+  720p fica sem FXAA (9 leituras), como a 822p. MÉDIA e BAIXA seguem com o
+  delas e ganham o RCAS.
+
+Força em **`?nitidez=`**, de 0 a 1 (padrão 0,6; 1 = o RCAS cheio).
+`?nitidez=0` (ou a chave desligada) é o quadro de antes, com o FXAA, byte a
+byte. Só no modo Normal e na Automática: o Pixel 1/3 e o `?estilo2=` recebem
+o passe final sem a linha (`Pipeline.fragmentoFinal`) e a força vai a 0
+quando o material do passe não é o do `Pipeline`. O EASU (ampliar com borda
+dirigida) ficou de fora: exigiria o passe final na resolução da tela (4× os
+pixels dele) e, medido, não ganhou do RCAS na resolução do desenho.
+
+Medido no SwiftShader no tamanho do S24 (412 × 840 CSS, `dpr` 3,5; cada
+quadro ampliado bilinear até a tela, como faz o navegador, e comparado com o
+desenho na resolução nativa 1442 × 2940): gradiente médio (nitidez) 5,5 no
+720p de hoje, 8,7 na 822p, 9,4 no 720p com o AC4; SSIM 0,673 / 0,767 / 0,734
+(o resto da distância à 822p é detalhe que 720 linhas não têm). Recortes de
+copa, grama e lobo: [`docs/estudos/ac4/`](../estudos/ac4/comparativo.jpg).
+
 ## Opção de imagem
 
 Botão **IMAGEM** nas configurações (⚙, categoria IMAGEM E DESEMPENHO), logo abaixo de QUALIDADE; cada toque
@@ -795,14 +826,15 @@ quadros).
   negativa = o pré-passe das copas poupa), opacos sem a ordem do AC8
   (`ordemOpacos` desligado no bloco: negativa = a ordem poupa), flora inteira, água (lagos, rios, poças), luz da água (refração,
   reflexo, cáusticas), chão e relevo, céu, feixes e tilt-shift (o passe em
-  meia resolução), névoa e bruma do passe final, partículas e respingos,
+  meia resolução), névoa e bruma do passe final, nitidez do passe final (AC4:
+  sem o RCAS e com o FXAA de volta; negativa = a troca poupa), partículas e respingos,
   lobo, a pintura do modo Artístico (só com `?estilo2=pintura`: tira o passe
   dela; o final lê o último alvo pintado), resolução 1,5× e 1× (custo por
   pixel × por geometria). Só `visible`,
   uniforms, mapa de sombra, chaves OTIM e `setDpr`: nenhum programa novo além
   do fragmento de antes e do pré-passe (compilados no 1º bloco, descartado).
   Fora: o passe final em si (não dá para tirar sem quebrar a imagem), o FXAA
-  (a 2× já fica desligado), a copa T3 × a do estilo (troca de material) e o
+  sozinho (a 2× já fica desligado; a 720p ele volta na etapa da nitidez), a copa T3 × a do estilo (troca de material) e o
   passe de sombra por objeto.
 - **Restauração:** cada etapa devolve o seu desfazer; a base (OTIM, dpr, mapa
   e caixa da sombra, `autoUpdate`, bruma) é guardada no início e conferida no fim. Fim normal,

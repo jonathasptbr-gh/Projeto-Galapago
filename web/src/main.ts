@@ -163,6 +163,7 @@ import { feixesDoHorario, lerEstilo } from './estilo';
 import { definirFolhagemT3, falhasDaCopa, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
+import { nitidezDaUrl } from './nitidez';
 import { PERFIS, ROTULO_QUALIDADE, dprTravado, proximaQualidade, qualidadeInicial, type NomeQualidade } from './qualidade';
 import { MedidorPerf, perfPedido } from './medidor_perf';
 import { esconderAposAquecer, mostrarParaAquecer } from './malhas_vazias';
@@ -193,6 +194,7 @@ iniciarVersao();
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const bar = document.getElementById('bar') as HTMLElement;
 const pipeline = new Pipeline(canvas);
+pipeline.nitidez = nitidezDaUrl(location.search);
 // B31: copa T3 que não compila no aparelho é desligada e o erro vai ao console
 // e ao painel `?debug=1` (sem copa de reserva, decisão do operador).
 instalarQuedaSeguraT3(pipeline.renderer);

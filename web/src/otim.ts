@@ -410,6 +410,12 @@ export const OTIM = {
    * com lago; o resto, 1–3 ms). Desligada: os pesos calculados aqui, como antes.
    */
   pesosDoWorker: true,
+  /**
+   * AC4: nitidez (RCAS do FSR 1) dentro do passe final, contra o amolecido da
+   * tela ampliando os 720p (`nitidez.ts`; força em `?nitidez=`). Só no modo
+   * Normal. Desligada: o passe final de antes (a mesma imagem, byte a byte).
+   */
+  nitidezFinal: true,
 };
 
 export type ChaveOtim = keyof typeof OTIM;

@@ -47,7 +47,7 @@ const PIXEL = new Uint8Array(4);
 const CHAVES_OTIM = [
   'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
-  'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'ordemOpacos',
+  'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'ordemOpacos', 'nitidezFinal',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -336,6 +336,12 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
         pipeline.uniforms.uNevoaForca.value = 0;
         pipeline.uniforms.uBrumaForca.value = 0;
       },
+    },
+    {
+      // AC4: a nitidez (RCAS) do passe final; só uniform, o programa é o mesmo.
+      id: 'nitidez',
+      rotulo: 'nitidez do passe final (AC4, RCAS)',
+      aplicar: () => trocarOtim({ nitidezFinal: false }),
     },
     {
       id: 'particulas',
