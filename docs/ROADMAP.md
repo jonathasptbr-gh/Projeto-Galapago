@@ -55,7 +55,7 @@ do próprio item.
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
 | **Esqueleto** (prioridade) | E2 e E4 (sessões abertas em 2026-12-16, em arquivos separados, com o "sim" do operador para rodar mais de uma; E1 publicado na 0.1.53) | E2 → E6 ([abaixo](#esqueleto--o-jogo-em-versão-crua-agora)) | mexer em `sim/corpo.ts`, `hud.ts` ou na barra; `main.ts` só ganchos curtos |
-| **Acabamento** (uma sessão) | AC2 (sessão aberta em 2026-12-16; AC1 medido: −10 % do quadro, sem furos) | AC2 → AC11 ([abaixo](#acabamento--fila-única-ao-lado-do-esqueleto)) | outra sessão na sombra, grama, copas, `render.ts` ou `chao_view.ts`; `main.ts`, `otim.ts` e TESTE DE GPU só ganchos curtos |
+| **Acabamento** (uma sessão) | AC2 e AC11a (sessões abertas em 2026-12-16; o AC11a, estilo de pintura atrás de `?estilo2=pintura` e lista de cortes só escrita, roda em paralelo com o "sim" do operador e não corta nada; AC1 medido: −10 % do quadro, sem furos) | AC2 → AC11 ([abaixo](#acabamento--fila-única-ao-lado-do-esqueleto)) | outra sessão na sombra, grama, copas, `render.ts` ou `chao_view.ts`; `main.ts`, `otim.ts` e TESTE DE GPU só ganchos curtos |
 
 **Regras de pé** (operador): o PC só testa desempenho e movimento (sem
 teclas novas para ações); pré-passe da grama é padrão; resolução travada em
