@@ -1,6 +1,6 @@
 # RV-B — revisão de código e caça a bugs (levantamento)
 
-Frente RV-B da [revisão depois da Fase 1](../ROADMAP.md#revisão-depois-da-fase-1-agendada-pelo-operador).
+Frente RV-B da [revisão depois da Fase 1](../ROADMAP.md#blocos-fechados).
 Esta etapa só levanta: nenhum arquivo do jogo foi alterado. Base: `main` em
 `ce565f8` (2026-12-14). Gate verde nessa base (`tools/testes.sh`: 133
 arquivos, 1367 testes, build ok).

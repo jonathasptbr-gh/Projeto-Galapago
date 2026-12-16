@@ -3,7 +3,7 @@
 > As etapas A0–A6 estão feitas e descritas no [guia da água](../guias/agua.md);
 > a direção escolhida pelo operador em 2026-12-10 foi **cristalino**, reflexo
 > **R2** (por tela) e brilho **B2** (cintilação na direção do sol), com os
-> ajustes registrados no [roadmap](../ROADMAP.md#água--visual-e-fluidez-feito).
+> ajustes registrados no [roadmap](../ROADMAP.md#blocos-fechados).
 > Este texto vale para o que ainda vai nascer em volta da água e para ajustes
 > de aparência.
 
@@ -22,7 +22,7 @@
 - **Gelo:** no inverno a água segue líquida. Congelar é decisão do operador
   (muda travessia e mecânica, não só aparência).
 - Margens, várzea, pântano e plantas de água formam o bloco
-  [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano) (R1–R6).
+  [rios, margens e pântano](../ROADMAP.md#blocos-fechados) (R1–R6).
 - **Grama sob a poça** (achado da A7): a grama é instanciada na montagem do
   chunk e não lê a água da grade, então a poça de chuva no gramado fica quase
   toda escondida pelas lâminas — antes e depois da A7. Deitar ou encurtar a
@@ -67,7 +67,7 @@ por mais canais do atributo `margemViva` (a receita e o gramado existem
 desde a R1: [guia](../guias/agua.md#receita-de-margem-e-gramado-até-a-água-r1); cascalho e barranco variado
 na R2: [guia](../guias/agua.md#praia-de-cascalho-e-barranco-variado-r2); várzea na R3:
 [guia](../guias/agua.md#várzea--brejo-r3)). Decidido em 2026-12-13: todos
-entram, na ordem do [roadmap](../ROADMAP.md#rios-margens-e-pântano)
+entram, na ordem do [roadmap](../ROADMAP.md#blocos-fechados)
 (R1 gramado, R2 cascalho e barranco, R3 várzea, R4 pântano, R5 laje, R6 beira
 de mata com a F3); o terraço fica na fila do bloco.
 
@@ -128,7 +128,7 @@ e podem pedir ajuste. Teste lógico mede a amplitude por trecho; a leitura de
 Pedido do operador depois da R3: os contornos e arredores de rios e lagos
 ainda leem artificiais (enseadas, barrancos, gramado perto da água, excesso
 de bordas de lama). A análise, feita no código, aponta três causas e o
-bloco [margens naturais](../ROADMAP.md#margens-naturais-agora) (N1–N6) as
+bloco [margens naturais](../ROADMAP.md#blocos-fechados) (N1–N6) as
 ataca antes da R5 e da R6.
 
 **Causas:**
@@ -199,7 +199,7 @@ rio com praia de cascalho, lama e grama):
 - Mais adiante, a vegetação exuberante em volta do rio cresce com a flora
   diversificada (N3, R6).
 
-Virou a etapa CB2 do [roadmap](../ROADMAP.md#margens-naturais-agora).
+Virou a etapa CB2 do [roadmap](../ROADMAP.md#blocos-fechados).
 
 ## Chão da beira: cor, lama e tufos (análise, 2026-12-13)
 
@@ -283,7 +283,7 @@ sub-bosque com vento e dupla face). A grama da mesma janela tem ~127 mil
 cartões (4 triângulos) e ~76 mil fios. Um cartão cruzado de junco custaria ~4–8
 triângulos contra ~190 da malha: a densidade pedida só cabe por esse caminho.
 
-Virou a etapa N3b do [roadmap](../ROADMAP.md#margens-naturais-agora).
+Virou a etapa N3b do [roadmap](../ROADMAP.md#blocos-fechados).
 
 Feito na N3b ([guia](../guias/agua.md#beira-de-junco-densidade-e-custo-n3b)).
 
@@ -312,4 +312,4 @@ Observação do operador depois da R6 ([guia](../guias/agua.md#beira-de-mata-e-r
   da janela inicial) e a R6 não pôs árvore nova. O custo pede medida: o
   operador já achou o jogo pesado na N3b.
 
-Virou a etapa R6b do [roadmap](../ROADMAP.md#rios-margens-e-pântano).
+Virou a etapa R6b do [roadmap](../ROADMAP.md#blocos-fechados).

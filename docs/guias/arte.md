@@ -20,7 +20,7 @@ na marcha de reserva
 
 O visual segue o [estilo-alvo](../conceito/estilo.md) (low poly
 pintado, luz de ilustração), fechado na E8 do
-[roadmap](../ROADMAP.md#estilo-visual).
+[roadmap](../ROADMAP.md#blocos-fechados).
 
 ## O visual do jogo
 

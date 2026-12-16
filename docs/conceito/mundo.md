@@ -5,7 +5,7 @@
 > [guias do mundo](../guias/mundo.md), [água](../guias/agua.md) e
 > [clima](../guias/clima.md).
 
-- **Pântano** (R4 do [roadmap](../ROADMAP.md#rios-margens-e-pântano);
+- **Pântano** (R4 do [roadmap](../ROADMAP.md#blocos-fechados);
   objetivo do operador, 2026-12-13): não é um lugar de medo, é um ambiente
   **úmido o tempo todo**, e tudo nele segue dessa umidade. Bonito nos dias
   de sol por causa da água; inconveniente para cruzar por causa da lama e da

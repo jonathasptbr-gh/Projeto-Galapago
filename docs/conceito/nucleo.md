@@ -1,10 +1,44 @@
 # Núcleo do jogo — conceito
 
 A premissa é: a criatura se desenvolve no ecossistema para sobreviver e
-explorar, e **primeiro se constrói o mundo**. Este arquivo guarda as decisões
-do workshop da Fase 3 (operador, 2026-12-14). É conceito, não autoriza código:
-a ordem fica no [roadmap](../ROADMAP.md) e a história no
+explorar. O mundo base veio primeiro; agora o núcleo entra **em versão crua**
+(o [esqueleto](#esqueleto-jogável), operador, 2026-12-16). Este arquivo
+guarda as decisões do workshop da Fase 3 (operador, 2026-12-14). É conceito,
+não autoriza código: a ordem fica no [roadmap](../ROADMAP.md) e a história no
 [estudo narrativo](../ESTUDO-CONCEITO-NARRATIVO.md).
+
+## Esqueleto jogável
+
+Decisão do operador (2026-12-16), proposta pela direção: antes de mais mundo
+ou acabamento, o núcleo inteiro entra **cru** sobre o mundo de hoje, para
+provar o loop e descobrir o que o mundo precisa ter. Os itens são E1–E7 do
+[roadmap](../ROADMAP.md#esqueleto--o-jogo-em-versão-crua-agora).
+
+- **Pergunta que ele responde:** sobreviver guiando a criatura é
+  interessante, e o mundo de hoje dá motivo para explorar? A resposta decide
+  a ordem do músculo (fauna, genoma, elementos, mundo novo).
+- **Tudo, mas tosco:** necessidades, comer e beber, noite e frio, perigo,
+  vínculo, fases e relatório. Nenhum sistema fica de fora; nenhum fica
+  bonito.
+- **Sem arte nova:** o lobo serve de corpo para todas as fases (a bola de
+  pelo é ele pequeno); predador e presa são formas simples; barra e relatório
+  são retângulo e texto. O que ficar feio vai para o Estacionamento.
+- **Números provisórios** em `dados/`, para afinar jogando; um relógio de
+  teste acelerado deixa ver uma vida inteira numa sessão curta.
+- **Opção SOBREVIVÊNCIA** em ⚙, ligada por padrão; desligada, o jogo é o de
+  hoje, para os testes de desempenho e de visual. As habilidades de teste
+  (cratera, água, fogo, vento) continuam como ferramenta, não como mecânica.
+- **Aceite de cada item:** dá para morrer disso e dá para evitar, jogando
+  no celular.
+- **Escolhas provisórias da direção** (o operador pode trocar): dieta
+  onívora; um predador genérico, mais ativo à noite; o fruto comido some até
+  a regra da janela trazê-lo de volta (a memória do mundo é músculo); o
+  relatório começa só com a categoria locomoção.
+- **Fica para o músculo:** cargas de salvamento, descendência e genoma,
+  elementos, drone visível e camuflagem, fauna de verdade, cenas de adoção,
+  desenho final da barra, linguagem corporal.
+- **Não é a fatia vertical (P7, descartada):** a fatia é um pedaço do jogo
+  polido; o esqueleto é o jogo inteiro em versão crua.
 
 ## Jogador, drone e criatura
 

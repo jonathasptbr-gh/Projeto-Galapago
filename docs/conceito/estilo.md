@@ -1,7 +1,7 @@
 # Estilo visual — alvo
 
 > Direção estética do jogo. As etapas E0–E8 estão feitas
-> ([roadmap](../ROADMAP.md#estilo-visual)); o que existe no código está no
+> ([roadmap](../ROADMAP.md#blocos-fechados)); o que existe no código está no
 > [guia de arte](../guias/arte.md). Este texto vale para o que ainda vai
 > nascer (frutos, F2, F3, fauna) e para ajustes de aparência.
 

@@ -1,6 +1,6 @@
 # RV-C — reciclagem e coesão (levantamento)
 
-Frente RV-C da [revisão depois da Fase 1](../ROADMAP.md#revisão-depois-da-fase-1-agendada-pelo-operador).
+Frente RV-C da [revisão depois da Fase 1](../ROADMAP.md#blocos-fechados).
 Esta etapa só levanta: nenhum arquivo do jogo foi alterado. Base: `main` em
 `bdd0aaa` (2026-12-14). Cada achado traz a prova, o ganho, o risco e o lote
 proposto. Pela regra de [preservação](../../AGENTS.md#regras-do-código),

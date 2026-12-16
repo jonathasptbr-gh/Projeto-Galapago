@@ -932,7 +932,7 @@ rastro dos obstáculos em movimento e o FPS no aparelho (`?debug=1`).
 
 ## Receita de margem e gramado até a água (R1)
 
-Primeira etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano)
+Primeira etapa do bloco [rios, margens e pântano](../ROADMAP.md#blocos-fechados)
 (2026-12-13), da análise em
 [tipos de margem](../conceito/agua.md#tipos-de-margem-análise-2026-12-13).
 
@@ -980,7 +980,7 @@ gramado e o FPS e o tempo de montagem dos chunks (`?debug=1`).
 
 ## Praia de cascalho e barranco variado (R2)
 
-Segunda etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano)
+Segunda etapa do bloco [rios, margens e pântano](../ROADMAP.md#blocos-fechados)
 (2026-12-13). Dois campos novos da `ReceitaMargem`
 ([hidrografia](../../web/src/sim/mapa/hidrografia.ts)), contínuos como os da R1.
 
@@ -1056,7 +1056,7 @@ perto no celular (a câmera de cima mostra pouco dela).
 
 ## Várzea / brejo (R3)
 
-Terceira etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano)
+Terceira etapa do bloco [rios, margens e pântano](../ROADMAP.md#blocos-fechados)
 (2026-12-13). Campo novo da `ReceitaMargem`
 ([hidrografia](../../web/src/sim/mapa/hidrografia.ts)), contínuo como os outros.
 
@@ -1114,7 +1114,7 @@ celular e a cheia sobre a várzea.
 
 ## Pântano completo (R4)
 
-Quarta etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano)
+Quarta etapa do bloco [rios, margens e pântano](../ROADMAP.md#blocos-fechados)
 (2026-12-13). Decisões do operador: banhado em parte da volta de **todo**
 lago; a lama atrasa **25%**; a névoa é **só visual**.
 
@@ -1168,7 +1168,7 @@ grama cobre boa parte da casca de lama), a névoa na tela (a captura é sempre
 
 ## Beira pela altura e vegetação como padrão (N1)
 
-Primeira etapa do bloco [margens naturais](../ROADMAP.md#margens-naturais-agora)
+Primeira etapa do bloco [margens naturais](../ROADMAP.md#blocos-fechados)
 (2026-12-13), da [revisão de naturalidade](../conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13):
 as faixas da beira eram paralelas à linha d'água, de largura quase fixa, e a
 lama era o padrão de todo lado sem receita (e de toda a volta dos lagos).
@@ -1219,7 +1219,7 @@ a beira dele são da N4.
 
 ## Energia do rio e seção assimétrica (N2)
 
-Segunda etapa do bloco [margens naturais](../ROADMAP.md#margens-naturais-agora)
+Segunda etapa do bloco [margens naturais](../ROADMAP.md#blocos-fechados)
 (2026-12-13), da [revisão de naturalidade](../conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13)
 e da [análise da linha da margem](../conceito/agua.md#linha-da-margem-e-correnteza-análise-2026-12-13):
 as receitas trocavam por ruídos soltos de 9–16 u, a seção era uma concha
@@ -1616,7 +1616,7 @@ jogo) e o FPS real.
 
 ## Vegetação da beira (N3)
 
-Terceira etapa do bloco [margens naturais](../ROADMAP.md#margens-naturais-agora)
+Terceira etapa do bloco [margens naturais](../ROADMAP.md#blocos-fechados)
 (2026-12-13), o núcleo da F3 e a expansão que o operador pediu na CB2 ("a
 vegetação mais exuberante ao redor do rio vai ser expandida quando houver mais
 flora diversificada"). Zonação da terra para a água: capim alto (a grama da
@@ -1768,7 +1768,7 @@ pegada da criatura não dobra o junco (a grama dobra); o nenúfar no gelo.
 
 ## Lago pelo relevo e delta na foz (N4)
 
-Etapa do bloco [margens naturais](../ROADMAP.md#margens-naturais-agora)
+Etapa do bloco [margens naturais](../ROADMAP.md#blocos-fechados)
 ([análise](../conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13)):
 o lago era um disco cavado (±18% de ruído) e a foz uma trombeta. Tudo na
 [hidrografia](../../web/src/sim/mapa/hidrografia.ts); nível, travessia e a
@@ -1829,7 +1829,7 @@ relevo a mais).
 
 ## Planície: dique e lagoas (N5)
 
-Etapa do bloco [margens naturais](../ROADMAP.md#margens-naturais-agora)
+Etapa do bloco [margens naturais](../ROADMAP.md#blocos-fechados)
 ([análise](../conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13)):
 a várzea da [R3](#várzea--brejo-r3) era uma faixa plana com dedos d'água
 perpendiculares ao rio (cápsulas em pente) e o banhado da
@@ -1899,7 +1899,7 @@ lagoas.
 
 ## Rio no vale (N6)
 
-Última etapa do bloco [margens naturais](../ROADMAP.md#margens-naturais-agora)
+Última etapa do bloco [margens naturais](../ROADMAP.md#blocos-fechados)
 ([análise](../conceito/agua.md#revisão-de-naturalidade-análise-2026-12-13)):
 o rio era a reta nascente → destino com duas senoides de onda longa (50–100
 u); onde o chão subia ele cortava canal de até ~3 u com encosta de 1:1,6, e
@@ -2004,7 +2004,7 @@ volta do rio).
 
 ## Laje de pedra, quedinhas e garganta transitável (R5)
 
-Bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano)
+Bloco [rios, margens e pântano](../ROADMAP.md#blocos-fechados)
 (2026-12-14). Onde o rio tem força na serra a água lava o solo: margem e
 leito de rocha, e o rio desce em degraus. Tudo na
 [hidrografia](../../web/src/sim/mapa/hidrografia.ts), por regra; a
@@ -2075,7 +2075,7 @@ do degrau). A vegetação da beira e a grama na laje: ver o
 
 ## Beira de mata e resto da F3 (R6)
 
-Última etapa do bloco [rios, margens e pântano](../ROADMAP.md#rios-margens-e-pântano)
+Última etapa do bloco [rios, margens e pântano](../ROADMAP.md#blocos-fechados)
 (2026-12-13): o que a [N3](#vegetação-da-beira-n3) não cobriu e a beira de
 mata do [conceito](../conceito/agua.md#tipos-de-margem-análise-2026-12-13).
 Seguiu a lição de custo da [N3b](#beira-de-junco-densidade-e-custo-n3b):

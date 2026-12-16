@@ -20,17 +20,16 @@ nem adversário provisório ou afinidade. O que funciona hoje, inclusive seus
 limites, está nos [guias do código](guias/web.md). A visão não transforma
 possibilidades em funcionalidades implementadas.
 
-## Próxima construção do mundo
+## Ordem de agora
 
-A sequência selecionada pelo operador (revista em 2026-12-13) é: primeiro
-**rios, margens e pântano**, um bloco só, com tipos de margem, várzea, o
-**pântano** úmido de travessia lenta e neblina baixa, e as plantas de água e
-pântano (**F3**); depois **frutos F1** nas árvores e ao longo das estações e
-**F2** (arbustos e cobertura do chão). Mais adiante, fauna pequena/grande, memória do
-mundo e zonas sazonais podem dar consequência à exploração. O alcance e a
-regra de cada item são decididos quando ele entrar em execução; ver
-[roadmap](ROADMAP.md), [ecossistema](conceito/ecossistema.md) e
-[mundo](conceito/mundo.md).
+O mundo base está construído: relevo, rios, margens e pântano, clima e
+estações, flora com frutos e arbustos (ver os guias). Em 2026-12-16 o
+operador mudou o foco para o **esqueleto jogável**: o núcleo inteiro em
+versão crua sobre esse mundo, antes de mais mundo ou acabamento. O trabalho
+segue em camadas — **esqueleto → músculo → pele** — e a ordem do músculo
+(fauna, genoma, elementos, mundo novo) sai do teste do esqueleto. Ver
+[roadmap](ROADMAP.md), [núcleo](conceito/nucleo.md#esqueleto-jogável),
+[ecossistema](conceito/ecossistema.md) e [mundo](conceito/mundo.md).
 
 ## Núcleo decidido
 

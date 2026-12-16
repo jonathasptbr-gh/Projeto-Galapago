@@ -1,6 +1,6 @@
 # RV-D — levantamento de desempenho (Fase 1 fechada)
 
-> Etapa de **levantamento** da [revisão depois da Fase 1](../ROADMAP.md#revisão-depois-da-fase-1-agendada-pelo-operador).
+> Etapa de **levantamento** da [revisão depois da Fase 1](../ROADMAP.md#blocos-fechados).
 > Nada do jogo foi otimizado aqui; a única mudança de código é o medidor
 > `?perf=1` ([`medidor_perf.ts`](../../web/src/medidor_perf.ts)). Medido em
 > 2026-12-14 sobre o `main` de `ce565f8`. Os números de tempo são de

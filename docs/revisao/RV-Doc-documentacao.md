@@ -1,6 +1,6 @@
 # RV-Doc — levantamento da documentação
 
-> Frente **RV-Doc** da [revisão depois da Fase 1](../ROADMAP.md#revisão-depois-da-fase-1-agendada-pelo-operador).
+> Frente **RV-Doc** da [revisão depois da Fase 1](../ROADMAP.md#blocos-fechados).
 > Só levantamento (2026-12-14): nenhum documento foi reescrito. Os lotes no
 > fim esperam o plano único da gerência e a aprovação do operador. Números
 > medidos no clone em `ce565f8`, com o histórico completo.

@@ -1,6 +1,6 @@
 # RV-M — otimização de método (levantamento)
 
-Frente RV-M da [revisão depois da Fase 1](../ROADMAP.md#revisão-depois-da-fase-1-agendada-pelo-operador):
+Frente RV-M da [revisão depois da Fase 1](../ROADMAP.md#blocos-fechados):
 algoritmos e trabalho de CPU **fora do quadro de desenho** (geração de chunk,
 preparo no Worker, montagem da cena, streaming). Só levanta: nenhum arquivo do
 jogo foi alterado. Base: `main` em `ce565f8` (2026-12-14). O desenho por

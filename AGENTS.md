@@ -9,9 +9,10 @@
 
 - Jogo web: TypeScript + three.js, mobile-first, PWA. O Godot saiu e não volta.
 - **Visão:** um jogo sobre uma criatura e o desenvolvimento dela num
-  ecossistema, para sobreviver e explorar. Como o ambiente é o que define a
-  criatura, **o foco agora é construir o mundo**; o núcleo de jogo será
-  desenhado depois ([conceito](docs/CONCEITO.md)).
+  ecossistema, para sobreviver e explorar. O mundo base já existe; **o foco
+  agora é o esqueleto jogável** — o núcleo de jogo em versão crua sobre o
+  mundo de hoje, antes de mais mundo e acabamento (operador, 2026-12-16;
+  [conceito](docs/CONCEITO.md), [roadmap](docs/ROADMAP.md)).
 - Código em `web/`: simulação pura em `web/src/sim/`, desenho e entrada em
   `web/src/`. Dados de design em `dados/` (cópias em `web/src/data/`).
 - Rodar: `cd web && pnpm install && pnpm dev`. Fechamento: `tools/testes.sh`
@@ -79,6 +80,10 @@
 - **Gerência:** uma sessão de gerência mantém as seções
   [Frentes em paralelo](docs/ROADMAP.md#frentes-em-paralelo) e Bugs do
   roadmap e abre as sessões de trabalho; ela não escreve código.
+- **Direção:** uma sessão de direção, aberta pelo operador ao lado da
+  gerência (não acima), mantém o foco, as camadas do roadmap (esqueleto,
+  músculo, pele), o Estacionamento e o conceito; também não escreve código.
+  O que ela fecha chega à gerência pelo operador (2026-12-16).
 - Ao terminar um item, atualizar o guia afetado e o roadmap; não escrever
   diário de sessão.
 - Fora do produto, e fora dos três tipos acima: o manual da **máquina**
