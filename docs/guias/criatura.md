@@ -33,6 +33,11 @@ redesenhado com o operador ([conceito](../conceito/nucleo.md)).
   2026-12-15, antes 8 a 25 com partida em 18,75); barra
   lateral gira a câmera. `pointercancel`/aba oculta cancelam o gesto inacabado,
   sem transformá-lo em tiro.
+- **Sensibilidade do traço (2026-12-15):** slider em Opções > CONTROLE E
+  CÂMERA, de 0,5× a 3× (padrão 1×, salvo em `galapago-sens-traco`). Multiplica
+  o ganho por direção (`fatorSensibilidade`): com 2×, o mesmo arrasto de dedo
+  rende o dobro de traço. O limite do passo (`LIMITE_PASSO_TRACO_PX`) cresce
+  junto, para o arrasto rápido não ser descartado.
 - **Teclado (computador, 2026-12-15):** W A S D andam direto, sem rota nem
   traço, relativos à câmera (W = fundo da tela; diagonais normalizadas);
   Espaço pula; Shift segurado andando é o sprint (parado não cava). A regra é

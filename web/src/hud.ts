@@ -4,6 +4,8 @@ export interface HudCallbacks {
   onPuloAuto(): void;
   onCameraAuto(): void;
   onVelocidade(v: number): void;
+  /** Sensibilidade do traço do dedo (0,5× a 3×). */
+  onSensTraco(v: number): void;
   /** Liga/desliga as habilidades de teste (água, cratera, fogo, vento). */
   onHabilidades(): void;
   onClimaForcado(): void;
@@ -40,6 +42,8 @@ export class Hud {
   private readonly cameraBtn = document.getElementById('cameraAuto') as HTMLButtonElement;
   private readonly velocidadeEl = document.getElementById('velocidade') as HTMLInputElement;
   private readonly velocidadeValorEl = document.getElementById('velocidadeValor')!;
+  private readonly sensTracoEl = document.getElementById('sensTraco') as HTMLInputElement | null;
+  private readonly sensTracoValorEl = document.getElementById('sensTracoValor');
   private readonly habilidadesBtn = document.getElementById('habilidades') as HTMLButtonElement;
   private readonly climaForcadoBtn = document.getElementById('climaForcado') as HTMLButtonElement;
   private readonly relogioEl = document.getElementById('relogio')!;
@@ -74,6 +78,11 @@ export class Hud {
       const v = velocidadeDoSlider(Number(this.velocidadeEl.value));
       this.setVelocidade(v);
       cb.onVelocidade(v);
+    });
+    this.sensTracoEl?.addEventListener('input', () => {
+      const v = Number(this.sensTracoEl!.value);
+      this.setSensTraco(v);
+      cb.onSensTraco(v);
     });
     this.recordBtn.addEventListener('click', cb.onRecord);
     this.copyBtn.addEventListener('click', cb.onCopy);
@@ -112,6 +121,11 @@ export class Hud {
     this.velocidadeValorEl.textContent = `${valor % 1 === 0 ? valor : valor.toFixed(1)}×`;
     const pos = Math.round((100 * Math.log10(valor)) / 3);
     if (this.velocidadeEl.value !== String(pos)) this.velocidadeEl.value = String(pos);
+  }
+
+  setSensTraco(v: number): void {
+    if (this.sensTracoValorEl) this.sensTracoValorEl.textContent = `${v.toFixed(1).replace('.', ',')}×`;
+    if (this.sensTracoEl && this.sensTracoEl.value !== v.toFixed(1)) this.sensTracoEl.value = v.toFixed(1);
   }
 
   /** Item 5: `data` é "dia 10 · sem. 2" (contagem a partir de 1), embaixo da hora e da estação. */

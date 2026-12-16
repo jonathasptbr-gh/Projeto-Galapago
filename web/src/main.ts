@@ -33,7 +33,7 @@ import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, montar as montarAlvos } from './sim/alvos';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
 import { traduzir } from './sim/comandos';
-import { fatorSensibilidade, Gestos, type EventoGesto, type GestoCancelado } from './sim/gestos';
+import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type GestoCancelado } from './sim/gestos';
 import type { Mundo, Terrenos } from './sim/mundo';
 import { type aguaMapa, X0, Z0 } from './sim/natureza';
 import { PROF_NADO, fatorVau } from './sim/agua';
@@ -213,6 +213,10 @@ const hud = new Hud({
   onPuloAuto: () => togglePuloAuto(),
   onCameraAuto: () => toggleCameraAuto(),
   onVelocidade: (v: number) => mudarVelocidade(v),
+  onSensTraco: (v: number) => {
+    sensTraco = sensibilidadeTraco(v);
+    gravarPreferencia('galapago-sens-traco', String(sensTraco));
+  },
   onHabilidades: () => toggleHabilidades(),
   onClimaForcado: () => cicloClima(),
   onRecord: () => gravarDados(),
@@ -807,6 +811,8 @@ let velocidade = Math.max(
   1,
   Math.min(1000, Number(lerPreferencia('galapago-velocidade') ?? '1') || 1)
 );
+/** Sensibilidade do traço do dedo (slider em CONTROLE E CÂMERA, 2026-12-15). */
+let sensTraco = sensibilidadeTraco(lerPreferencia('galapago-sens-traco'));
 
 const pointers = new Map<number, Vec2>();
 let pinching = false;
@@ -1110,11 +1116,13 @@ function pontosMundoGest(): Vec2[] {
       // (2× para os lados e para baixo, 1× para cima) e ele multiplica o delta
       // de mundo. No retrato, o traço lateral e o para baixo param de morrer na
       // borda antes de a câmera girar.
+      // Sensibilidade do traço (slider, 2026-12-15) multiplica o ganho; o limite
+      // do passo cresce junto para o arrasto rápido não ser descartado.
       const ganho = fatorSensibilidade(
         screen[i].x - screen[i - 1].x,
         screen[i].y - screen[i - 1].y
-      );
-      const passo = passoTraco(last, a, b, ganho, LIMITE_PASSO_TRACO_PX);
+      ) * sensTraco;
+      const passo = passoTraco(last, a, b, ganho, LIMITE_PASSO_TRACO_PX * Math.max(1, sensTraco));
       if (!passo) {
         gestoIndice = i + 1;
         pontosPerdidos++;
@@ -2823,6 +2831,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   hud.setPuloAuto(corpo.puloAuto);
   hud.setCameraAuto(cameraAuto);
   hud.setVelocidade(velocidade);
+  hud.setSensTraco(sensTraco);
   hud.setHabilidades(habilidadesTeste);
   hud.setClimaForcado(null);
   const inicial = tempo.estado();

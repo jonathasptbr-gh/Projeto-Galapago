@@ -62,6 +62,24 @@ export function fatorSensibilidade(dx: number, dy: number): number {
   return 1 + Math.max(lado, baixo);
 }
 
+/**
+ * SENSIBILIDADE DO TRAÇO (operador, 2026-12-15): multiplicador do jogador,
+ * no slider de CONTROLE E CÂMERA, sobre o ganho por direção acima. 1× é o
+ * de sempre; maior, o mesmo arrasto de dedo rende traço mais longo.
+ */
+export const SENSIBILIDADE_TRACO_MIN = 0.5;
+export const SENSIBILIDADE_TRACO_MAX = 3;
+export const SENSIBILIDADE_TRACO_PADRAO = 1;
+
+/** Valor salvo ou do slider → multiplicador válido (passo 0,1; inválido → padrão). */
+export function sensibilidadeTraco(valor: unknown): number {
+  const n =
+    typeof valor === 'string' ? Number(valor.trim() || NaN) : typeof valor === 'number' ? valor : NaN;
+  if (!Number.isFinite(n)) return SENSIBILIDADE_TRACO_PADRAO;
+  const c = Math.min(SENSIBILIDADE_TRACO_MAX, Math.max(SENSIBILIDADE_TRACO_MIN, n));
+  return Math.round(c * 10) / 10;
+}
+
 export class Gestos {
   readonly lim: Limiares;
   private agora = 0;
