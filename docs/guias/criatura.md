@@ -34,10 +34,11 @@ redesenhado com o operador ([conceito](../conceito/nucleo.md)).
   (operador, 2026-12-16): o pitch é uma reta da altura 18,75 (≈ −50,8°, o de
   partida de sempre) à 6 (−23°; era −32,1° até a 0.1.45 e −26,1° na 0.1.46,
   que deitava só de 12 a 6, de repente no meio), ≈ 2,2° por unidade de altura
-  em toda a pinça. Abaixo da altura 12 o quadro sobe até 0,4 da meia altura,
-  com o animal a 30 % da altura da tela a partir de baixo (terço de baixo): a
-  vista passa por cima dele e mostra mais do que vem à frente. O deslocamento
-  entra suave de 12 a 6; de 12 para cima o animal fica no centro. O deslocamento é do quadro (`top`/`bottom` da ortográfica),
+  em toda a pinça. O quadro sobe também em reta com a pinça (`aproximacao`):
+  0 na altura de partida, 0,4 da meia altura na 6, com o animal a 30 % da
+  altura da tela a partir de baixo (terço de baixo): a vista passa por cima
+  dele e mostra mais do que vem à frente (na 0.1.46–0.1.47 o deslocamento
+  entrava só de 12 a 6). O deslocamento é do quadro (`top`/`bottom` da ortográfica),
   não da câmera: ela segue no raio do foco, então o cone de oclusão, o
   tilt-shift pela distância e o modo pixel ficam iguais; a sombra e o céu
   centram em `CameraRig.centroTela` (o centro da tela no plano do foco); barra

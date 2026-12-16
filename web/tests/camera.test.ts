@@ -4,7 +4,6 @@ import {
   ALTURA_CAMERA_MAX,
   ALTURA_CAMERA_MIN,
   ALTURA_CAMERA_PADRAO,
-  ALTURA_INTIMA_INICIO,
   CameraRig,
   DESLOCA_TELA_INTIMO,
   PITCH_LONGE_GRAUS,
@@ -56,7 +55,7 @@ describe('câmera ortográfica do port', () => {
     expect(passo / DEG).toBeLessThan(2.3);
   });
 
-  it('na vista íntima o foco fica no terço de baixo da tela; acima de 12, no centro', () => {
+  it('na vista íntima o foco fica no terço de baixo da tela; na de partida, no centro', () => {
     const rig = new CameraRig();
     rig.setViewport(411, 839);
     for (const yaw of [0, 1.1, -2.5]) {
@@ -88,10 +87,21 @@ describe('câmera ortográfica do port', () => {
       expect(chao).not.toBeNull();
       expect(chao!.distanceTo(rig.focus)).toBeLessThan(1e-4);
 
-      rig.setHeight(ALTURA_INTIMA_INICIO);
+      rig.setHeight(ALTURA_CAMERA_MAX);
       rig.camera.updateMatrixWorld();
       expect(rig.focus.clone().project(rig.camera).y).toBeCloseTo(0, 6);
       expect(rig.centroTela.distanceTo(rig.focus)).toBeLessThan(1e-9);
+      // Gradual desde o início da pinça: o foco desce na tela em reta com a altura.
+      let antes = 0;
+      for (let h = ALTURA_CAMERA_MAX - 0.5; h >= ALTURA_CAMERA_MIN; h -= 0.5) {
+        rig.setHeight(h);
+        rig.camera.updateMatrixWorld();
+        const y = rig.focus.clone().project(rig.camera).y;
+        const t = (ALTURA_CAMERA_MAX - h) / (ALTURA_CAMERA_MAX - ALTURA_CAMERA_MIN);
+        expect(y).toBeCloseTo(-DESLOCA_TELA_INTIMO * t, 6);
+        expect(y).toBeLessThan(antes);
+        antes = y;
+      }
     }
   });
 });

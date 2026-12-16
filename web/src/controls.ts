@@ -15,11 +15,10 @@ export const ALTURA_CAMERA_PADRAO = ALTURA_CAMERA_MAX;
 /**
  * VISTA ÍNTIMA (operador, 2026-12-16): no zoom mais próximo a câmera deita
  * mais e o animal desce para o terço de baixo da tela — a vista passa por cima
- * dele e mostra mais do que vem à frente. O deslocamento da tela entra suave
- * entre a altura `ALTURA_INTIMA_INICIO` (nada daí para cima) e a mínima; o
- * deitar vem na pinça toda, a passo constante (`pitchDaAltura`).
+ * dele e mostra mais do que vem à frente. O deitar e o deslocamento da tela
+ * vêm na pinça toda, a passo constante (`aproximacao`): nada na altura de
+ * partida, tudo na mínima.
  */
-export const ALTURA_INTIMA_INICIO = 12;
 /** Pitch (graus) na altura máxima, a de partida: o de sempre (a reta 25 → −60°, 8 → −35°). */
 export const PITCH_LONGE_GRAUS = -60 + (25 * (25 - ALTURA_CAMERA_MAX)) / 17;
 /** Pitch (graus) na altura mínima (era −32,1° até a 0.1.45 e −26,1° na 0.1.46). */
@@ -30,11 +29,10 @@ export const PITCH_PERTO_GRAUS = -23;
  */
 export const DESLOCA_TELA_INTIMO = 0.4;
 
-/** 0 da altura `ALTURA_INTIMA_INICIO` para cima, 1 na mínima, suave entre elas. */
-export function pesoIntimo(altura: number): number {
-  const t = THREE.MathUtils.clamp(
-    (ALTURA_INTIMA_INICIO - altura) / (ALTURA_INTIMA_INICIO - ALTURA_CAMERA_MIN), 0, 1);
-  return t * t * (3 - 2 * t);
+/** Quanto a pinça aproximou: 0 na altura máxima (a de partida), 1 na mínima, em reta. */
+export function aproximacao(altura: number): number {
+  const h = THREE.MathUtils.clamp(altura, ALTURA_CAMERA_MIN, ALTURA_CAMERA_MAX);
+  return (ALTURA_CAMERA_MAX - h) / (ALTURA_CAMERA_MAX - ALTURA_CAMERA_MIN);
 }
 
 /**
@@ -43,14 +41,16 @@ export function pesoIntimo(altura: number): number {
  * (operador, 2026-12-16: deitar gradativo, sem trecho que vire depressa).
  */
 export function pitchDaAltura(altura: number): number {
-  const h = THREE.MathUtils.clamp(altura, ALTURA_CAMERA_MIN, ALTURA_CAMERA_MAX);
-  const t = (ALTURA_CAMERA_MAX - h) / (ALTURA_CAMERA_MAX - ALTURA_CAMERA_MIN);
-  return (PITCH_LONGE_GRAUS + (PITCH_PERTO_GRAUS - PITCH_LONGE_GRAUS) * t) * DEG;
+  return (PITCH_LONGE_GRAUS + (PITCH_PERTO_GRAUS - PITCH_LONGE_GRAUS) * aproximacao(altura)) * DEG;
 }
 
-/** Quanto a tela sobe (fração da meia altura) nesta altura: 0 acima de 12, 0,4 na mínima. */
+/**
+ * Quanto a tela sobe (fração da meia altura) nesta altura: 0 na de partida,
+ * 0,4 na mínima, em reta (operador, 2026-12-16: gradual desde o início da
+ * pinça; na 0.1.46–0.1.47 entrava só de 12 a 6).
+ */
 export function deslocamentoDaTela(altura: number): number {
-  return DESLOCA_TELA_INTIMO * pesoIntimo(altura);
+  return DESLOCA_TELA_INTIMO * aproximacao(altura);
 }
 
 export class CameraRig {
