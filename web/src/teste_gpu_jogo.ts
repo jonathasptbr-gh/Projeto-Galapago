@@ -216,10 +216,11 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: () => esconder(cena, (o) => o.name === 'grama'),
     },
     {
-      // Lote 12: a reserva L2.2 LIGADA no bloco (negativo = o pré-passe dos cartões poupa).
-      id: 'grama-prepasse',
-      rotulo: 'grama com o pré-passe dos cartões (L2.2, reserva)',
-      aplicar: () => trocarOtim({ prepasseCartoes: true }),
+      // L2.2 ligado por padrão desde 2026-12-16 (aparelho, 0.1.38: −14,9 ms, os 8
+      // blocos de 3 a 21 ms). O bloco DESLIGA o pré-passe: negativo = quanto ele poupa.
+      id: 'grama-sem-prepasse',
+      rotulo: 'grama sem o pré-passe dos cartões (L2.2)',
+      aplicar: () => trocarOtim({ prepasseCartoes: false }),
     },
     {
       id: 'copas',

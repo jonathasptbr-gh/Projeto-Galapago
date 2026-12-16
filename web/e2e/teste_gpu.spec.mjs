@@ -154,7 +154,7 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(fim.motivo).toBeNull();
     expect([...visto].sort()).toEqual([
       'agua', 'agua-luz', 'ceu', 'chao', 'copas', 'dpr-1', 'dpr-1.5', 'feixes', 'flora', 'flora-recorte', 'grama',
-      'grama-prepasse', 'lobo', 'nevoa', 'particulas', 'ref', 'sombra', 'sombra-caixa', 'sombra-d24', 'sombra-frag',
+      'grama-sem-prepasse', 'lobo', 'nevoa', 'particulas', 'ref', 'sombra', 'sombra-caixa', 'sombra-d24', 'sombra-frag',
       'sombra-l5', 'sombra-mapa-2048', 'sombra-p0', 'sombra-p1',
     ]);
     expect(fim.estadoFim).toEqual(antes.estado);

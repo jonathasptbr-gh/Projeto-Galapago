@@ -229,11 +229,13 @@ export const OTIM = {
    * camadas de cartão escondidas deixam de ser sombreados. Os dois programas
    * têm `invariant gl_Position` (sem isso o EQUAL abre furos pontilhados).
    * Desligada: sem gêmea, cartão em `LessEqual` e sem `invariant` (o de antes).
-   * [reserva, desligada]: o ganho (−30%) é do SwiftShader, limitado por
-   * fragmento; no aparelho o gargalo da grama é o vértice, que o pré-passe
-   * dobra. Ligar só depois de medir ms/quadro e procurar furos no celular.
+   * Ligada por padrão desde 2026-12-16 (operador): no aparelho (S24 Ultra,
+   * 0.1.38, TESTE DE GPU na mata) o pré-passe poupou 14,9 ms do quadro medido
+   * (−22 %), com os 8 blocos entre 3 e 21 ms — a grama é limitada por
+   * fragmento também no celular. Sem furos vistos pelo operador; se aparecerem
+   * (driver que ignore o `invariant`), a reserva é `gramaAntesDoChao`.
    */
-  prepasseCartoes: false,
+  prepasseCartoes: true,
   /**
    * L2.2 [reserva, desligada]: as quatro camadas de grama com `renderOrder` −1
    * (antes do chão) e o chão em `LessDepth`. Para o caso de um driver não

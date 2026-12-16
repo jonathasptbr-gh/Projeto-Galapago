@@ -49,13 +49,13 @@ function montar() {
   return { sis, m, cartao, grupo, gemeas };
 }
 
-// A chave nasce desligada ([reserva] até medir no aparelho): o teste liga.
+// A chave nasce ligada (2026-12-16, medida no aparelho); o teste garante e devolve o padrão.
 beforeEach(() => {
   OTIM.prepasseCartoes = true;
 });
 
 afterEach(() => {
-  OTIM.prepasseCartoes = false;
+  OTIM.prepasseCartoes = true;
   OTIM.gramaAntesDoChao = false;
   OTIM.estiloPorInstancia = true;
 });

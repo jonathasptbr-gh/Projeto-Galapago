@@ -419,11 +419,12 @@ caminho antigo no mesmo build.
   sombreados (SwiftShader: quadro −30 a −35%, 0 px). Risco no aparelho: um
   driver que não respeite o `invariant` abre furos pontilhados no carpete; aí
   vale a reserva `gramaAntesDoChao` (grama a −1 e chão em `LessDepth`, 0 px,
-  desligada). Chave `prepasseCartoes` **[reserva, desligada]**: o ganho
-  ainda NÃO foi provado no aparelho — o SwiftShader é limitado por
-  fragmento, e no celular o gargalo da grama é o vértice, que o pré-passe
-  dobra (8 vértices por cartão, mais o binning). Ligar só depois de medir
-  ms/quadro e procurar furos no celular. Teste: `grama_prepasse`.
+  desligada). Chave `prepasseCartoes` **ligada por padrão desde
+  2026-12-16**: no aparelho (0.1.38, TESTE DE GPU parado na mata) o
+  pré-passe poupou 14,9 ms do quadro medido (−22 %, os 8 blocos de 3 a
+  21 ms) — a grama é limitada por fragmento também no celular, ao contrário
+  do que se supunha; o operador não viu furos. Etapa `grama-sem-prepasse`
+  no TESTE DE GPU. Teste: `grama_prepasse`.
 - **Água analítica:** a câmera anti-oclusão, o chão do corpo, da rota e dos
   marcadores e os respingos só chamam `aguaFixaEm` onde o teto do nível
   (`tetoNivelAguaEm`, só as caixas dos blocos do rio) passa do chão — menos de 5%
@@ -647,8 +648,9 @@ quadros).
   a novidade poupa; a do fragmento compila o programa de antes no 1º bloco,
   descartado), sombra guardada (P1, parado), sombra sem P1/P2, sombra sem
   o lote 6 (tesoura, corte e índice; negativa = quanto eles poupam), grama,
-  grama com o pré-passe dos cartões (`prepasseCartoes`, reserva ligada só no
-  bloco: negativa = o pré-passe poupa), copas
+  grama sem o pré-passe dos cartões (`prepasseCartoes` desligado no bloco:
+  negativa = o pré-passe poupa; até 0.1.38 a etapa era `grama-prepasse`, que
+  LIGAVA o pré-passe, e positiva = poupava), copas
   (folhas), flora inteira, água (lagos, rios, poças), luz da água (refração,
   reflexo, cáusticas), chão e relevo, céu, feixes e tilt-shift (o passe em
   meia resolução), névoa e bruma do passe final, partículas e respingos,
