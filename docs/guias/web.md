@@ -227,6 +227,10 @@ operador sobre o [estudo PX](../ESTUDO-PX-ESTILO.md), 2026-12-14.
   12 s, a próxima subida espera o dobro (até 64 s). O botão mostra a escala
   do momento (`AUTOMÁTICA · 85%`). Não troca ALTA/MÉDIA/BAIXA nem a grama.
 
+Protótipo do [estudo ESTILO2](../ESTUDO-ESTILO2.md) atrás de `?estilo2=`
+(`xbr`, `aquarela`, `chao`, `aquarelachao`, `normal`): sem o parâmetro
+nenhum trecho dele compila e o quadro é o de sempre.
+
 Comparar no aparelho: `?perf=1` mostra o FPS médio, o 1% pior, o p95 e o p99
 do quadro, o DPR e a resolução do alvo (`w×h`) e, se o navegador tiver
 `EXT_disjoint_timer_query_webgl2`, os ms de GPU por passe (sombra, cena,

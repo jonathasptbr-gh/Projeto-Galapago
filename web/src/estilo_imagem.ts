@@ -76,8 +76,12 @@ export function fragmentoPixel(base: string): string {
           vec3 col = texture2D(tScene, vUv).rgb;`);
 }
 
-/** O gancho do Pixel 1/3, que o `Pipeline` chama nos três pontos do quadro. */
-class GanchoPixel implements GanchoEstiloImagem {
+/**
+ * O gancho do Pixel 1/3, que o `Pipeline` chama nos três pontos do quadro.
+ * `fragmento` monta o passe final (o estudo ESTILO2 troca a ampliação crua
+ * pela xBR; `estilo2.ts`).
+ */
+export class GanchoPixel implements GanchoEstiloImagem {
   readonly material: THREE.ShaderMaterial;
   private readonly salvaPos = new THREE.Vector3();
   private readonly salvaQuat = new THREE.Quaternion();
@@ -97,7 +101,11 @@ class GanchoPixel implements GanchoEstiloImagem {
   private altura: number | null = null;
   private mexeu = false;
 
-  constructor(private readonly p: Pipeline, private readonly foco: THREE.Vector3) {
+  constructor(
+    private readonly p: Pipeline,
+    private readonly foco: THREE.Vector3,
+    fragmento: (base: string) => string = fragmentoPixel
+  ) {
     const u = p.uniforms;
     u.uPixM = { value: new THREE.Vector4(1, 0, 0, 1) };
     u.uPixT = { value: new THREE.Vector2() };
@@ -106,7 +114,7 @@ class GanchoPixel implements GanchoEstiloImagem {
       depthTest: false,
       depthWrite: false,
       vertexShader: VERT_TELA,
-      fragmentShader: fragmentoPixel(p.fragmentoFinal),
+      fragmentShader: fragmento(p.fragmentoFinal),
     });
   }
 

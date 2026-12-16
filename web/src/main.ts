@@ -167,6 +167,8 @@ import { OTIM } from './otim';
 import { conferirMatrizes, congelarFixo, sincronizarCongelados } from './matrizes_fixas';
 import { definirSubidaDaGrama } from './grama_view';
 import { ModoImagem } from './estilo_imagem';
+import { Estilo2 } from './estilo2';
+import { ESTILO2_INICIAL } from './estilo2_glsl';
 import { CHAVE_IMAGEM, imagemInicial, proximaImagem } from './sim/imagem';
 
 const FIXED = 1 / 60;
@@ -264,6 +266,9 @@ pipeline.aquecer();
 const modoImagem = new ModoImagem(pipeline, rig.focus);
 modoImagem.aplicar(imagemInicial(lerPreferencia(CHAVE_IMAGEM)), dprDoPerfil());
 hud.setImagem(modoImagem.rotulo, modoImagem.nome === 'normal');
+// Estudo ESTILO2 (docs/ESTUDO-ESTILO2.md): só com `?estilo2=`; sem ele, null.
+const estilo2 = ESTILO2_INICIAL !== null ? new Estilo2(pipeline, rig.focus) : null;
+estilo2?.usar(ESTILO2_INICIAL ?? 'normal');
 hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
 // T3: a copa de ramos só nas qualidades alta e média (antes da flora nascer).
 definirFolhagemT3(PERFIS[qualidade].folhagemT3);
@@ -2612,6 +2617,12 @@ function loop(now: number): void {
     (world.grama.uniforms.uPassagem.value as Float32Array).set(passagem.dados);
     (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
     (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
+    estilo2?.quadro({
+      loboX: c.x,
+      loboZ: c.z,
+      vento: { dir: world.wind.dir.value, forca: world.wind.force.value, tempo: world.wind.time.value },
+      grama: world.grama.uniforms,
+    });
   }
   atualizarPegadas(dt);
   desempenho.marca(F.pegadas);
@@ -2933,6 +2944,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     pipeline,
     perf,
     imagem: modoImagem,
+    // Estudo ESTILO2: `usar(nome)` troca na hora (null sem `?estilo2=`).
+    estilo2,
     // Conferência da otimização da sombra: compara o quadro com e sem o corte.
     sombraSoDaTela: definirSombraSoDaTela,
     // L3.1: o y do chão do último passe de sombra (NaN = rastro inteiro) e quantos saíram.
