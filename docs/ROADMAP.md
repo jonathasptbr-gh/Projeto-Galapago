@@ -120,7 +120,7 @@ ABBA no TESTE DE GPU; o operador mede uma ENTREGA por vez.
 | # | item | o que entrega |
 |---|------|---------------|
 | AC1 | **Pré-passe nas copas T3** | a mesma exceção que deu −22 % na grama, para a folhagem recortada (copas ~30 % da GPU); etapa nova no TESTE DE GPU — **entregue em 0.1.54** (chave `prepasseCopasT3`, ligada; 0 bytes no SwiftShader); medido no S24 Ultra (2026-12-16, ALTA, mata parada): desligar custa +4,4 ms de 44 (−9,9 %, faixa −6,1 a −2,2), ou seja, o pré-passe poupa ~10 % do quadro; copas caíram para ~20 % da GPU; sem furos nas copas de perto (operador) |
-| AC2 | **Sombra presa ao mundo** | o lote 10 reduzido: andando, só a faixa que entra é desenhada (sombra ~19 % da GPU) |
+| AC2 | **Sombra presa ao mundo** — entregue em 0.1.59 (2026-12-16; afdcefc, e2e em e0af025) | o lote 10 reduzido: andando, o mapa guardado fica preso ao mundo e só a faixa que entra é desenhada (chave `sombraPresaAoMundo`, ligada); o sol e o teto de 8 quadros seguem redesenhando a região inteira; medir no aparelho pela etapa `sombra-andando` do TESTE DE GPU |
 | AC3 | **Grama serrilhada no Natural** | espessura mínima da lâmina na tela, contínua com o zoom (recomendada); MSAA 4× com alpha-to-coverage medido como alternativa |
 | AC4 | **Nitidez no reescalonamento** | filtro de borda e nitidez no passe final (tipo FSR 1, sem IA) para os 720p parecerem a resolução de antes |
 | AC5 | **`mediump` no fragmento** | grama, copa e chão, variável a variável ([estudo WEB](ESTUDO-WEB-GRAFICO.md), item 8; risco de faixas e sombra errada) |
