@@ -47,8 +47,14 @@ escreve código. O que a direção fecha chega à gerência pelo operador.
 
 Mantida pela gerência. **Duas frentes, uma sessão por vez em cada**
 (operador, 2026-12-16: a fila de otimização deixa de rodar em 4 frentes;
-fica uma só, ao lado do esqueleto). A próxima sessão de uma frente só abre
-com o "sim" do operador depois da ENTREGA da anterior. Toda sessão faz
+fica uma só, ao lado do esqueleto). **Abertura automática** (operador, 2026-12-16, com o
+limite semanal liberado): quando uma sessão entrega, a gerência confere,
+publica e abre sozinha o próximo item que não divide arquivos com as que
+rodam, sem pedir o "sim", até 5 sessões ao mesmo tempo. Ordem: E3 depois
+do E2; E5 depois do E3 e do E4; AC3 → AC10 em sequência na frente de
+acabamento (as medidas do operador ficam pendentes e não seguram a fila);
+AC11b só depois da fila do Natural. O E6 é o teste do operador e não abre
+sessão. Toda sessão faz
 `git pull --rebase` antes do push em `main` e, no roadmap, mexe só na linha
 do próprio item.
 
