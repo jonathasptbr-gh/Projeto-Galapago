@@ -50,6 +50,10 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
     }
   });
   await page.addInitScript(() => {
+    // O smoke mede boot, gesto e streaming com o lobo de sempre: SOBREVIVÊNCIA
+    // desligada (E5: senão nasce bola de pelo, mais lenta, e o relatório da
+    // noite pausa o jogo).
+    localStorage.setItem('galapago-sobrevivencia', '0');
     window.__e2eContextLosses = 0;
     document.addEventListener('webglcontextlost', () => window.__e2eContextLosses++, true);
   });
