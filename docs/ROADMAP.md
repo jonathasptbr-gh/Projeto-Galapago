@@ -124,7 +124,7 @@ ABBA no TESTE DE GPU; o operador mede uma ENTREGA por vez.
 | AC3 | **Grama serrilhada no Natural** | espessura mínima da lâmina na tela, contínua com o zoom (recomendada); MSAA 4× com alpha-to-coverage medido como alternativa |
 | AC4 | **Nitidez no reescalonamento** | filtro de borda e nitidez no passe final (tipo FSR 1, sem IA) para os 720p parecerem a resolução de antes |
 | AC5 | **`mediump` no fragmento** | grama, copa e chão, variável a variável ([estudo WEB](ESTUDO-WEB-GRAFICO.md), item 8; risco de faixas e sombra errada) |
-| AC6 | **Sombra a cada 2 quadros parado** | sem mudar a forma (proposta aberta desde o D-L3) |
+| AC6 | ~~**Sombra a cada 2 quadros parado**~~ — **retirado** (operador, 2026-12-16) | coberto pela sombra guardada (P1, −10,8 ms parado) e pelo AC2 (−6,4 ms andando) |
 | AC7 | **Estudo de cartões ajustados ao contorno** | mais triângulos, menos pixel vazio na grama e na folhagem |
 | AC8 | **Ordem dos opacos** | item 3 do estudo WEB; ganho provavelmente pequeno |
 | AC9 | **Atributos de vértice compactos** | item 4 do estudo WEB; −5 a −15 % do tempo de vértice |
