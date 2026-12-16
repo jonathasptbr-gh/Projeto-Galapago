@@ -81,15 +81,15 @@ describe('caixa da sombra pela tela (lote 12)', () => {
     expect(FAIXAS_SOMBRA.perto[1]).toBeGreaterThan(FAIXAS_SOMBRA.longe[0]);
   });
 
-  it('a faixa troca só fora da em uso (folga entre 12 e 13 contra o vaivém)', () => {
+  it('a faixa troca só fora da em uso (folga entre 14 e 15 contra o vaivém)', () => {
     expect(faixaDaSombra(18.75, 'longe')).toBe('longe');
-    expect(faixaDaSombra(12, 'longe')).toBe('longe');
-    expect(faixaDaSombra(11.99, 'longe')).toBe('perto');
-    expect(faixaDaSombra(12.8, 'perto')).toBe('perto');
-    expect(faixaDaSombra(13.01, 'perto')).toBe('longe');
+    expect(faixaDaSombra(14, 'longe')).toBe('longe');
+    expect(faixaDaSombra(13.99, 'longe')).toBe('perto');
+    expect(faixaDaSombra(14.8, 'perto')).toBe('perto');
+    expect(faixaDaSombra(15.01, 'perto')).toBe('longe');
     // A faixa escolhida sempre contém a altura.
     let f: 'perto' | 'longe' = 'longe';
-    for (const h of [18, 12.5, 11.9, 12.6, 13.2, 12.1, 6, 12.9, 18.75]) {
+    for (const h of [18, 14.5, 13.9, 14.6, 15.2, 14.1, 6, 14.9, 18.75]) {
       f = faixaDaSombra(h, f);
       expect(h).toBeGreaterThanOrEqual(FAIXAS_SOMBRA[f][0]);
       expect(h).toBeLessThanOrEqual(FAIXAS_SOMBRA[f][1]);

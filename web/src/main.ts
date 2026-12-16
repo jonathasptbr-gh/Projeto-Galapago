@@ -201,7 +201,7 @@ const nuvemCratera = new NuvemCrateraView(scene);
 const contatoNuvem: ContatoRespingo = { x: 0, y: 0, z: 0, nivel: null, leito: 0 };
 const tamanhoRespingo = new THREE.Vector2();
 const rig = new CameraRig();
-/** A faixa de zoom da caixa da sombra em uso (`caixa_sombra`: perto 6–13, longe 12–18,75). */
+/** A faixa de zoom da caixa da sombra em uso (`caixa_sombra`: perto 6–15, longe 14–18,75). */
 let faixaSombra: FaixaSombra = 'longe';
 // L3.2: o chunk fora da vista sai do percurso da câmera principal (não da sombra).
 ligarRecorteDeChunks(pipeline.renderer, scene, {

@@ -31,12 +31,13 @@ redesenhado com o operador ([conceito](../conceito/nucleo.md)).
   ortográfica de 6 a 18,75, partida na máxima; o pitch segue a reta de
   `pitchDaAltura`, ≈ −50,8° longe — faixa do operador em
   2026-12-15, antes 8 a 25 com partida em 18,75). **Vista íntima**
-  (operador, 2026-12-16): abaixo da altura 12 a câmera deita até 6° a mais
-  (≈ −26,1° na 6, era −32,1°) e o quadro sobe até 0,4 da meia altura, com o
-  animal a 30 % da altura da tela a partir de baixo (terço de baixo): a vista
-  passa por cima dele e mostra mais do que vem à frente (na 6, o chão visto
-  à frente vai de ~5,6 a ~9,6 u). As duas entram suaves de 12 a 6; de 12 para
-  cima nada muda. O deslocamento é do quadro (`top`/`bottom` da ortográfica),
+  (operador, 2026-12-16): o pitch é uma reta da altura 18,75 (≈ −50,8°, o de
+  partida de sempre) à 6 (−23°; era −32,1° até a 0.1.45 e −26,1° na 0.1.46,
+  que deitava só de 12 a 6, de repente no meio), ≈ 2,2° por unidade de altura
+  em toda a pinça. Abaixo da altura 12 o quadro sobe até 0,4 da meia altura,
+  com o animal a 30 % da altura da tela a partir de baixo (terço de baixo): a
+  vista passa por cima dele e mostra mais do que vem à frente. O deslocamento
+  entra suave de 12 a 6; de 12 para cima o animal fica no centro. O deslocamento é do quadro (`top`/`bottom` da ortográfica),
   não da câmera: ela segue no raio do foco, então o cone de oclusão, o
   tilt-shift pela distância e o modo pixel ficam iguais; a sombra e o céu
   centram em `CameraRig.centroTela` (o centro da tela no plano do foco); barra

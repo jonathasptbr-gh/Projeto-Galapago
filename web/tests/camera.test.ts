@@ -7,7 +7,8 @@ import {
   ALTURA_INTIMA_INICIO,
   CameraRig,
   DESLOCA_TELA_INTIMO,
-  PITCH_INTIMO_EXTRA,
+  PITCH_LONGE_GRAUS,
+  PITCH_PERTO_GRAUS,
 } from '../src/controls';
 
 const DEG = Math.PI / 180;
@@ -36,22 +37,23 @@ describe('câmera ortográfica do port', () => {
     const rig = new CameraRig();
     rig.setHeight(0);
     expect(rig.height).toBe(6);
-    // A reta (≈ −32,1°) deitada mais 6° na vista íntima (2026-12-16): ≈ −26,1°.
-    expect(rig.pitch).toBeCloseTo((-60 + 25 * (19 / 17) + PITCH_INTIMO_EXTRA) * DEG, 5);
-    // Da altura 12 para cima, a reta de antes, sem mudança.
+    // Vista íntima (2026-12-16): −23° (era −32,1° até a 0.1.45).
+    expect(PITCH_PERTO_GRAUS).toBe(-23);
+    expect(rig.pitch).toBeCloseTo(-23 * DEG, 5);
     rig.setHeight(12);
     expect(rig.height).toBeCloseTo(12, 5);
-    expect(rig.pitch).toBeCloseTo((-60 + 25 * (13 / 17)) * DEG, 5);
     const p12 = rig.pitch;
     rig.setHeight(7);
     expect(rig.pitch).toBeGreaterThan(p12); // aproximando, deita
-    // E deita sem degrau: a cada 0,05 de altura, menos de 0,2°.
-    for (let h = 6; h < 18.75; h += 0.05) {
+    // Gradativo: o mesmo passo em toda a pinça (≈ 2,2° por unidade de altura).
+    const passo = ((PITCH_PERTO_GRAUS - PITCH_LONGE_GRAUS) / (18.75 - 6)) * DEG;
+    for (let h = 6; h < 18.7; h += 0.25) {
       rig.setHeight(h);
       const a = rig.pitch;
-      rig.setHeight(h + 0.05);
-      expect(Math.abs(rig.pitch - a)).toBeLessThan(0.2 * DEG);
+      rig.setHeight(h + 0.25);
+      expect(a - rig.pitch).toBeCloseTo(passo * 0.25, 9);
     }
+    expect(passo / DEG).toBeLessThan(2.3);
   });
 
   it('na vista íntima o foco fica no terço de baixo da tela; acima de 12, no centro', () => {

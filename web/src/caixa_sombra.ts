@@ -84,17 +84,17 @@ export function meiaCaixaDaVista(
 }
 
 /**
- * DUAS FAIXAS DE ZOOM (2026-12-16). A vista íntima deitada (−26° na altura 6,
- * `controls`) pede um mapa de ~27,5 M texels; o resto da pinça, ~14 M. Uma
- * caixa só para a faixa toda faria todo zoom pagar a íntima. Então a caixa é
- * a da faixa em uso: `longe` cobre as alturas de 12 a 18,75 (a de partida),
- * `perto` de 6 a 13. A troca solta o mapa (um passe de sombra refeito), e a
- * folga entre 12 e 13 evita trocar de novo a cada vaivém da pinça perto de 12.
+ * DUAS FAIXAS DE ZOOM (2026-12-16). A vista íntima deitada (−23° na altura 6,
+ * `controls`) pede um mapa de ~35,7 M texels; a ponta longe da pinça, ~15 M.
+ * Uma caixa só para a faixa toda faria todo zoom pagar a íntima. Então a caixa
+ * é a da faixa em uso: `longe` cobre as alturas de 14 a 18,75 (a de partida),
+ * `perto` de 6 a 15. A troca solta o mapa (um passe de sombra refeito), e a
+ * folga entre 14 e 15 evita trocar de novo a cada vaivém da pinça perto de 14.
  */
 export type FaixaSombra = 'perto' | 'longe';
 export const FAIXAS_SOMBRA: Readonly<Record<FaixaSombra, readonly [number, number]>> = {
-  perto: [ALTURA_CAMERA_MIN, 13],
-  longe: [12, ALTURA_CAMERA_MAX],
+  perto: [ALTURA_CAMERA_MIN, 15],
+  longe: [14, ALTURA_CAMERA_MAX],
 };
 
 /** A faixa para esta altura, partindo da em uso (troca só fora dela). */
