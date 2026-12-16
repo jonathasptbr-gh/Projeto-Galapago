@@ -3,9 +3,10 @@
 A criatura visível é o [Lobo.glb](../../web/public/models/Lobo.glb), ator
 provisório. O [corpo](../../web/src/sim/corpo.ts) decide caminho, movimento,
 colisão, saltos, energia, autonomia e ações; os clipes do modelo são apenas
-apresentação em [`main.ts`](../../web/src/main.ts). Não há progressão,
-afinidade, vida/dano/morte nem adversário ativo: o futuro núcleo será
-redesenhado com o operador ([conceito](../conceito/nucleo.md)).
+apresentação em [`main.ts`](../../web/src/main.ts). Vida, fome, sede, sono e
+morte existem em versão crua ([sobrevivência](#sobrevivência-e1)); não há
+progressão, afinidade, dano nem adversário ativo: o resto do núcleo entra no
+esqueleto ([conceito](../conceito/nucleo.md#esqueleto-jogável)).
 
 ## Gestos e ações
 
@@ -87,7 +88,7 @@ O ⚙ do cartão do topo abre o painel no topo da tela, centrado, dentro das
 áreas seguras e da altura visível (`dvh`/`innerHeight`); se o conteúdo passa
 da altura, a lista rola por dentro, sem rolar o jogo. A versão fica no título
 (**OPÇÕES · VERSÃO 0.S.P**, e **ATUALIZAR PARA …** logo abaixo quando houver).
-O resto vem em cinco categorias recolhíveis (`<details>`, cabeçalho de 44 px
+O resto vem em seis categorias recolhíveis (`<details>`, cabeçalho de 44 px
 com seta), todas fechadas no primeiro uso; abrir uma não fecha as outras e
 quais estão abertas fica em `localStorage` (`galapago-opcoes-abertas`):
 
@@ -95,6 +96,7 @@ quais estão abertas fica em `localStorage` (`galapago-opcoes-abertas`):
 |---|---|
 | IMAGEM E DESEMPENHO | QUALIDADE, IMAGEM |
 | CONTROLE E CÂMERA | CÂMERA AUTO, PULO AUTO, HABILIDADES DE TESTE |
+| SOBREVIVÊNCIA | SOBREVIVÊNCIA, RELÓGIO DE TESTE, REPOR FOME, SEDE E SONO (TESTE) |
 | TEMPO E CLIMA | ACELERADOR, CLIMA |
 | MUNDO E SAVE | SEMENTE / TROCAR SEMENTE; RELEVO EDITADO / APAGAR EDIÇÕES |
 | MEDIÇÃO E TESTES | PAINEL DEBUG, ESPERAR GPU, TESTE DE GPU, GRAVAR DADOS, COPIAR REGISTRO; SOMBRA (TESTE) |
@@ -126,3 +128,37 @@ px → 1 px) ligam e desligam as otimizações L3.4 e L3.5 da sombra, ligadas po
 padrão desde 2026-12-15 ([web](web.md)); a escolha persiste. O cartão do topo mostra o fps real e, embaixo, o `potencial`
 (quantos quadros caberiam sem o teto da tela, ver [web](web.md)). A HUD e os botões vivem em
 [`index.html`](../../web/index.html) / [`hud.ts`](../../web/src/hud.ts).
+
+## Sobrevivência (E1)
+
+Primeiro item do esqueleto (2026-12-16). Regra pura em
+[`sim/necessidades.ts`](../../web/src/sim/necessidades.ts); tela e opção em
+[`sobrevivencia.ts`](../../web/src/sobrevivencia.ts); números provisórios em
+[`necessidades.json`](../../dados/necessidades.json).
+
+- **Fome, sede e sono** começam cheios e caem com o tempo e com a ação
+  (parado 0,85×, andando 1×, trote 1,25×, sprint 2×, nadando 1,5×). Andando,
+  a sede zera em 2,5 dias de jogo (≈ 16 min reais), a fome em 3 e o sono em
+  3,2; parado, a sede leva ≈ 19 min. Ainda não há comer, beber nem dormir
+  (E2, E3): elas só caem.
+- **Vida:** cada necessidade zerada tira a vida inteira em meio dia de jogo
+  (≈ 3 min; duas zeradas, o dobro); sem nenhuma zerada ela volta em um dia.
+- **Estamina** é a energia do sprint de sempre (a barra fina da base).
+- **Barra:** retângulos com rótulo e número (VIDA, FOME, SEDE, SONO), acima
+  da energia, à esquerda, sempre visíveis com a opção ligada; abaixo de 25 %
+  ficam vermelhos.
+- **Morte:** vida zero escurece a tela com a causa ("MORREU DE SEDE") por
+  3 s; as edições do relevo são gravadas e o jogo recarrega na mesma semente
+  sem o canto da janela, isto é, na origem da semente
+  (`urlDoRecomeco`). Daí em diante o lobo nasce **bola de pelo** (metade do
+  tamanho, `galapago-bola-de-pelo`); as fases (E5) ainda não existem, então
+  ele fica pequeno. O recomeço volta o calendário ao dia 9 da primavera.
+- **Relógio:** as necessidades andam no tempo **real**, não no ACELERADOR
+  do calendário (que serve para ver estações). **RELÓGIO DE TESTE** (1× →
+  10× → 60×, salvo em `galapago-relogio-teste`) acelera só a sobrevivência:
+  a 60× a sede zera em ≈ 16 s. **REPOR (TESTE)** enche as três.
+- **SOBREVIVÊNCIA: OFF** (salvo em `galapago-sobrevivencia`, ligada por
+  padrão): a barra some, nada cai, ninguém morre e o lobo volta ao tamanho
+  de sempre — o jogo de antes. As necessidades não ficam no save: recarregar
+  a página as enche de novo.
+- O registro (COPIAR REGISTRO) traz `sobrevivencia` com os valores.

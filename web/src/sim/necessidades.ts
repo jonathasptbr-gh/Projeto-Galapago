@@ -1,0 +1,140 @@
+/**
+ * NECESSIDADES (E1 do esqueleto, 2026-12-16): fome, sede e sono caem com o
+ * tempo e com a ação; a necessidade zerada tira vida; vida zero é a morte.
+ * Regra pura (sem DOM nem relógio): quem chama passa o tempo real já
+ * multiplicado pelo relógio de teste. Números em `dados/necessidades.json`.
+ * Comer, beber e dormir de fato ficam para o E2/E3: aqui só caem, e `repor`
+ * é o jeito de teste de encher.
+ */
+
+export type Necessidade = 'fome' | 'sede' | 'sono';
+export const NECESSIDADES: readonly Necessidade[] = ['fome', 'sede', 'sono'];
+
+/** O que o corpo está fazendo, do mais barato ao mais caro. */
+export type AcaoCorpo = 'parado' | 'andando' | 'trote' | 'sprint' | 'nado';
+
+export interface DefsNecessidades {
+  dias_ate_zerar: Record<Necessidade, number>;
+  fator_acao: Record<AcaoCorpo, number>;
+  vida_dias_por_necessidade_zerada: number;
+  vida_dias_para_recuperar: number;
+  relogio_teste: number[];
+  escala_bola_de_pelo: number;
+  segundos_morto: number;
+}
+
+/** Leitura do corpo para escolher a ação (o mais caro vence). */
+export function acaoDoCorpo(c: { nadando: boolean; correndo: boolean; andando: boolean; trotando: boolean }): AcaoCorpo {
+  if (c.nadando) return 'nado';
+  if (c.correndo && c.andando) return 'sprint';
+  if (!c.andando) return 'parado';
+  return c.trotando ? 'trote' : 'andando';
+}
+
+export class Necessidades {
+  /** 1 = cheio, 0 = zerado. "Fome 1" é saciado. */
+  fome = 1;
+  sede = 1;
+  sono = 1;
+  vida = 1;
+  /** Vida zero: fica morta até o recomeço (o passo não mexe mais em nada). */
+  morta = false;
+  /** A necessidade que matou (a primeira zerada), para a frase da morte. */
+  causa: Necessidade | null = null;
+
+  constructor(
+    private readonly defs: DefsNecessidades,
+    /** Segundos reais de um dia de jogo a 1× (`segundos_reais_por_dia`). */
+    private readonly sPorDia: number,
+  ) {}
+
+  /** Avança `dt` segundos (reais × relógio de teste). Devolve true no quadro da morte. */
+  passo(dt: number, acao: AcaoCorpo): boolean {
+    if (this.morta || !(dt > 0)) return false;
+    const fator = this.defs.fator_acao[acao] ?? 1;
+    const dias = dt / this.sPorDia;
+    for (const n of NECESSIDADES) {
+      const prazo = this.defs.dias_ate_zerar[n];
+      if (prazo > 0) this[n] = Math.max(0, this[n] - (dias * fator) / prazo);
+    }
+    const zeradas = NECESSIDADES.filter((n) => this[n] <= 0);
+    if (zeradas.length) {
+      if (this.causa === null || this[this.causa] > 0) this.causa = zeradas[0];
+      this.vida = Math.max(0, this.vida - (dias * zeradas.length) / this.defs.vida_dias_por_necessidade_zerada);
+    } else {
+      this.vida = Math.min(1, this.vida + dias / this.defs.vida_dias_para_recuperar);
+    }
+    if (this.vida <= 0) {
+      this.morta = true;
+      return true;
+    }
+    return false;
+  }
+
+  /** Teste: enche as três necessidades (a vida volta sozinha depois). */
+  repor(): void {
+    this.fome = 1;
+    this.sede = 1;
+    this.sono = 1;
+    this.causa = null;
+  }
+
+  /** Para o registro e a HUD. */
+  estado(): { fome: number; sede: number; sono: number; vida: number; morta: boolean } {
+    const r = (v: number) => Number(v.toFixed(3));
+    return { fome: r(this.fome), sede: r(this.sede), sono: r(this.sono), vida: r(this.vida), morta: this.morta };
+  }
+}
+
+/** Segundos reais, numa ação constante, da partida cheia até começar a perder vida. */
+export function segundosAtePerderVida(defs: DefsNecessidades, sPorDia: number, acao: AcaoCorpo): number {
+  const menor = Math.min(...NECESSIDADES.map((n) => defs.dias_ate_zerar[n]));
+  return (menor * sPorDia) / (defs.fator_acao[acao] ?? 1);
+}
+
+/** Frase curta da morte. */
+export function fraseDaMorte(causa: Necessidade | null): string {
+  if (causa === 'fome') return 'MORREU DE FOME';
+  if (causa === 'sede') return 'MORREU DE SEDE';
+  if (causa === 'sono') return 'MORREU DE CANSAÇO';
+  return 'MORREU';
+}
+
+/** Chave que marca o recomeço: o próximo boot nasce bola de pelo. */
+export const CHAVE_BOLA_DE_PELO = 'galapago-bola-de-pelo';
+export const CHAVE_SOBREVIVENCIA = 'galapago-sobrevivencia';
+
+/** SOBREVIVÊNCIA começa ligada: só `'0'` guardado desliga. */
+export function sobrevivenciaLigada(guardado: string | null): boolean {
+  return guardado !== '0';
+}
+
+/**
+ * URL do recomeço: a mesma semente, sem o canto da janela (`x`, `z`). Sem o
+ * canto, o boot cai na origem da semente (`origemDoSelo`), no mesmo mundo.
+ */
+export function urlDoRecomeco(href: string): string {
+  const url = new URL(href);
+  url.searchParams.delete('x');
+  url.searchParams.delete('z');
+  return url.toString();
+}
+
+/** Próximo passo do relógio de teste (1× → 10× → 60× → 1×). */
+export function proximoRelogioTeste(atual: number, opcoes: readonly number[]): number {
+  const i = opcoes.indexOf(atual);
+  return opcoes[(i + 1) % opcoes.length] ?? 1;
+}
+
+/**
+ * O passo do quadro com a opção: desligada, nada cai e nada morre (o jogo é o
+ * de antes). `relogio` é o RELÓGIO DE TESTE (1×, 10×, 60×).
+ */
+export function passoDaOpcao(ligada: boolean, nec: Necessidades, dt: number, relogio: number, acao: AcaoCorpo): boolean {
+  return ligada ? nec.passo(dt * relogio, acao) : false;
+}
+
+/** Multiplicador do tamanho do lobo: bola de pelo só com a opção ligada e depois da morte. */
+export function escalaDoPorte(ligada: boolean, bolaDePelo: boolean, defs: DefsNecessidades): number {
+  return ligada && bolaDePelo ? defs.escala_bola_de_pelo : 1;
+}

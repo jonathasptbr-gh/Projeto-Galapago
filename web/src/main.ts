@@ -170,6 +170,8 @@ import { definirSubidaDaGrama } from './grama_view';
 import { ModoImagem } from './estilo_imagem';
 import { ESTILO2_INICIAL, Estilo2 } from './estilo2';
 import { CHAVE_IMAGEM, imagemInicial, proximaImagem } from './sim/imagem';
+import { criarSobrevivencia } from './sobrevivencia';
+import { acaoDoCorpo } from './sim/necessidades';
 
 const FIXED = 1 / 60;
 const PX = PX_CELULA;
@@ -236,6 +238,11 @@ const hud = new Hud({
   onDebugGpu: () => toggleDebugGpu(),
   onSombraGrade: () => toggleSombraGrade(),
   onSombraGuardada: () => cicloSombraGuardada(),
+});
+/** E1: vida e necessidades; a morte guarda as edições e recomeça na origem da semente. */
+const sobrevivencia = criarSobrevivencia({
+  sPorDia: calendarioJson.escala.segundos_reais_por_dia,
+  antesDoRecomeco: () => salvarEdicoesRelevo(),
 });
 
 /**
@@ -1302,6 +1309,7 @@ function snapshot(): string {
           }
         : null,
       corpo: body,
+      sobrevivencia: sobrevivencia.estado(),
       alvos: alvos.length,
       camera,
       cameraAuto,
@@ -2478,6 +2486,11 @@ function loop(now: number): void {
     corpo.passo(FIXED, mundo, alvos);
     acc -= FIXED;
   }
+  // E1: fome, sede, sono e vida (`sobrevivencia.ts`); desligada, não faz nada.
+  sobrevivencia.quadro(dt, acaoDoCorpo({
+    nadando: profundidadeAguaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX) >= PROF_NADO,
+    correndo: corpo.correndo(), andando: corpo.emDeslocamento(), trotando: corpo.trotando(),
+  }));
   desempenho.marca(F.corpo);
   // O streaming vem DEPOIS do passo (o corpo já se moveu) e ANTES dos efeitos
   // desta fatia: depósitos, marcas e tiros nascem na janela nova.
@@ -3268,6 +3281,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   etapasBoot.esperaWorker = Math.round(tEspera);
   console.log('GALAPAGO_BOOT', etapasBoot);
   cenaJanela = world as CenaJanela;
+  sobrevivencia.aplicarPorte(world.wolf);
   // L3.1: o rastro da sombra para no chão montado que a vista enxerga.
   const cenaChao = cenaJanela;
   definirChaoDaSombra(() => cenaChao.chaoDaSombra());

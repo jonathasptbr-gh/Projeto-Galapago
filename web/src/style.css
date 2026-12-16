@@ -149,6 +149,25 @@ body.teclado #tecladoDica { display: block; }
   background: rgba(4, 12, 8, 0.55); border: 1px solid rgba(184,240,196,0.16);
   pointer-events: none;
 }
+/* E1: vida e necessidades — retângulo e texto, acima da energia, à esquerda. */
+#necessidades {
+  position: absolute; left: 12%; bottom: calc(26px + env(safe-area-inset-bottom));
+  display: grid; gap: 3px; padding: 5px 7px; border-radius: 6px; pointer-events: none;
+  background: rgba(4, 12, 8, 0.55); border: 1px solid rgba(184,240,196,0.16);
+  font-size: 8px; letter-spacing: 0.1em; color: var(--dim);
+}
+#necessidades > div { display: grid; grid-template-columns: 30px 64px 20px; align-items: center; gap: 5px; }
+#necessidades s { display: block; height: 5px; border-radius: 3px; overflow: hidden; background: rgba(184,240,196,0.12); text-decoration: none; }
+#necessidades i { display: block; height: 100%; width: 100%; background: var(--green); }
+#necessidades [data-nec="vida"] i { background: #e8d27a; }
+#necessidades i.baixo { background: #ef7c6a; }
+#necessidades b { font-weight: 400; text-align: right; }
+#morte {
+  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  background: rgba(10, 4, 4, 0.55); color: #ffd9cf; font-size: 14px; letter-spacing: 0.14em;
+  text-align: center; white-space: pre-wrap;
+}
+#necessidades[hidden], #morte[hidden] { display: none; }
 #energy { display: block; height: 100%; width: 100%; background: var(--green); transition: width 0.12s linear; }
 
 #loading {

@@ -59,6 +59,14 @@
               <button id="habilidades">HABILIDADES DE TESTE: OFF</button>
             </div>
           </details>
+          <details class="grupo" id="grupoSobrevivencia">
+            <summary>SOBREVIVÊNCIA</summary>
+            <div class="grupoCorpo">
+              <button id="sobrevivencia">SOBREVIVÊNCIA: ON</button>
+              <button id="relogioTeste">RELÓGIO DE TESTE: 1×</button>
+              <button id="reporNecessidades">REPOR FOME, SEDE E SONO (TESTE)</button>
+            </div>
+          </details>
           <details class="grupo" id="grupoTempo">
             <summary>TEMPO E CLIMA</summary>
             <div class="grupoCorpo" id="tempoBox">
@@ -103,6 +111,13 @@
         </div>
       </div>
 
+      <div id="necessidades" hidden>
+        <div data-nec="vida"><span>VIDA</span><s><i></i></s><b>100</b></div>
+        <div data-nec="fome"><span>FOME</span><s><i></i></s><b>100</b></div>
+        <div data-nec="sede"><span>SEDE</span><s><i></i></s><b>100</b></div>
+        <div data-nec="sono"><span>SONO</span><s><i></i></s><b>100</b></div>
+      </div>
+      <div id="morte" hidden></div>
       <div id="energyWrap"><i id="energy"></i></div>
     </div>
 

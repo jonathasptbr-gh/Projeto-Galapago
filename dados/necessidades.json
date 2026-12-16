@@ -1,0 +1,10 @@
+{
+ "_leia": "E1 do esqueleto (operador, 2026-12-16): fome, sede e sono caem com o tempo e com a ação; necessidade zerada tira vida; vida zero mata e o jogo recomeça com a bola de pelo na origem da semente. Números provisórios, para afinar jogando. `dias_ate_zerar` é andando (ação 1×), em dias de jogo de `segundos_reais_por_dia` do calendário (386 s): sede 2,5 dias ≈ 16 min reais andando, ≈ 19 min parado — a primeira a zerar. `fator_acao` multiplica a queda (parado gasta menos, sprint e nado gastam mais); o sono só cai, ainda não há dormir. `vida_dias_por_necessidade_zerada`: cada necessidade zerada tira a vida inteira nesse prazo (somam). `vida_dias_para_recuperar`: sem nenhuma zerada, a vida volta inteira nesse prazo. O relógio é o real (não o ACELERADOR do calendário) vezes o RELÓGIO DE TESTE das opções. `escala_bola_de_pelo`: tamanho do lobo depois da primeira morte.",
+ "dias_ate_zerar": {"fome": 3, "sede": 2.5, "sono": 3.2},
+ "fator_acao": {"parado": 0.85, "andando": 1, "trote": 1.25, "sprint": 2, "nado": 1.5},
+ "vida_dias_por_necessidade_zerada": 0.5,
+ "vida_dias_para_recuperar": 1,
+ "relogio_teste": [1, 10, 60],
+ "escala_bola_de_pelo": 0.5,
+ "segundos_morto": 3
+}
