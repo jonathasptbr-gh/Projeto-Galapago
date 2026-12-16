@@ -54,7 +54,7 @@ do próprio item.
 
 | frente | agora | depois, em ordem | não pode andar junto com |
 |--------|-------|------------------|--------------------------|
-| **Esqueleto** (prioridade) | E2 (sessão aberta em 2026-12-16; E1 publicado na 0.1.53) | E2 → E6 ([abaixo](#esqueleto--o-jogo-em-versão-crua-agora)) | mexer em `sim/corpo.ts`, `hud.ts` ou na barra; `main.ts` só ganchos curtos |
+| **Esqueleto** (prioridade) | E2 e E4 (sessões abertas em 2026-12-16, em arquivos separados, com o "sim" do operador para rodar mais de uma; E1 publicado na 0.1.53) | E2 → E6 ([abaixo](#esqueleto--o-jogo-em-versão-crua-agora)) | mexer em `sim/corpo.ts`, `hud.ts` ou na barra; `main.ts` só ganchos curtos |
 | **Acabamento** (uma sessão) | AC1 (sessão aberta em 2026-12-16) | AC2 → AC11 ([abaixo](#acabamento--fila-única-ao-lado-do-esqueleto)) | outra sessão na sombra, grama, copas, `render.ts` ou `chao_view.ts`; `main.ts`, `otim.ts` e TESTE DE GPU só ganchos curtos |
 
 **Regras de pé** (operador): o PC só testa desempenho e movimento (sem
@@ -220,8 +220,8 @@ corte reto, coisa flutuando). Retoque de gosto vai para o
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
 | B32 | cratera em terra aparece cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | — | a confirmar no aparelho |
-| B6 | degrau na linha d'água na divisa de chunk | água, beira | B-L3 | confirmado ([RV-B](revisao/RV-B-bugs.md)) |
-| B14 | inclinação da beira na divisa com selo perto | água, beira | B-L3 | provável ([RV-B](revisao/RV-B-bugs.md)) |
+| B6 | degrau na linha d'água na divisa de chunk | água, beira | B-L3 | confirmado ([RV-B](revisao/RV-B-bugs.md)); sessão aberta em 2026-12-16 |
+| B14 | inclinação da beira na divisa com selo perto | água, beira | B-L3 | provável ([RV-B](revisao/RV-B-bugs.md)); sessão aberta em 2026-12-16 |
 
 ---
 
