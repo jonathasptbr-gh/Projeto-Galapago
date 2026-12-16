@@ -170,6 +170,7 @@ import { PERFIS, ROTULO_QUALIDADE, dprTravado, proximaQualidade, qualidadeInicia
 import { MedidorPerf, perfPedido } from './medidor_perf';
 import { esconderAposAquecer, mostrarParaAquecer } from './malhas_vazias';
 import { OTIM } from './otim';
+import { EMULACAO_MEDIUMP, ULTIMO_MEDIUMP } from './fragmento_mediump';
 import { conferirMatrizes, congelarFixo, sincronizarCongelados } from './matrizes_fixas';
 import { definirSubidaDaGrama } from './grama_view';
 import { ModoImagem } from './estilo_imagem';
@@ -3082,6 +3083,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     },
     // Chaves das otimizações do quadro (antigo × novo no mesmo build, `otim.ts`).
     otim: OTIM,
+    // AC5: a emulação do mediump (bits da mantissa, só captura) e o que cada material pôs em mediump.
+    mediump: { emulacao: EMULACAO_MEDIUMP, ultimo: ULTIMO_MEDIUMP },
     // E1–E3: vida, necessidades, sono, frio e molhado (o mesmo do registro).
     sobrevivencia: () => sobrevivencia.estado(),
     // Névoa de perto: `ligada = false` volta ao caminho de antes (`nevoa_perto.ts`).

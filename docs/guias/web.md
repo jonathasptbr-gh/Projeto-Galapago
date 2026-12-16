@@ -232,6 +232,47 @@ desenho na resolução nativa 1442 × 2940): gradiente médio (nitidez) 5,5 no
 (o resto da distância à 822p é detalhe que 720 linhas não têm). Recortes de
 copa, grama e lobo: [`docs/estudos/ac4/`](../estudos/ac4/comparativo.jpg).
 
+### `mediump` no fragmento (AC5)
+
+[`fragmento_mediump.ts`](../../web/src/fragmento_mediump.ts) (chave
+`OTIM.mediumpFragmento`, ligada) põe em `mediump` (fp16, até 2× de ALU no
+fragmento da Adreno), **nome a nome**, o fragmento da grama (cerda, cartão,
+flor, beira), da copa T3 e do chão; não há `precision mediump float` geral.
+Entra por último na cadeia de patches de cada material e só troca o
+qualificador (o teste prova que, tirando os `mediump`, o texto é o de antes);
+o vértice não muda.
+
+- **`mediump`:** a cor e os pesos de mistura em [0, 1] (`corPintada`,
+  `corGrama`, `corCartao`, `corFlor`, `beiraCor`, `folhaAlvo`, `folhaNeve`,
+  `cor`, `corBioma`, `corPraia`, `neveChao`, `sombraNuvem`…), os uniforms de
+  cor e força que só o fragmento declara (os que o vértice também declara,
+  como `uNuvemForca`, ficam `highp` sozinhos), os varyings de cor da grama
+  (`vUvY`, `vNeve`, `vUmido`, `vQuente`, `vNormalCima`…) e, do Lambert do
+  three, `IncidentLight`, `ReflectedLight`, `LambertMaterial`, `dotNL`,
+  `irradiance`, `geometryNormal`, `geometryViewDir`, `outgoingLight` e o
+  `fogFactor`. As listas estão no arquivo.
+- **`highp`:** posição de mundo e de visão, UV do splat e dos atlas,
+  coordenada e profundidade da sombra (o `getShadow` inteiro), a profundidade
+  da névoa, as entradas de hash e ruído, distâncias e alturas da beira
+  d'água, os pesos de borda dos biomas (divididos por uma faixa estreita),
+  a `normal` (o brilho da copa a eleva à 28ª) e tudo o que decide `discard`
+  (dither da oclusão, recorte do atlas, `alphaTest`, junco de lado): o
+  pré-passe recorta com o mesmo texto.
+
+O SwiftShader calcula `mediump` em 32 bits (nem
+`--emulate-shader-precision` muda isso no ANGLE/Vulkan): ali a imagem com e
+sem é a mesma, 0 px. Para ver a precisão, `__GALAPAGO__.mediump.emulacao.bits`
+(só captura; entra na chave do programa) arredonda a mantissa de cada escrita
+de variável `mediump` e de cada leitura de uniform e varying `mediump`: 10
+bits = fp16, 8 bits = pessimista (cobre as operações intermediárias, que a
+emulação não arredonda). Em 720 × 1280, vista padrão e de perto: com 10 bits,
+99,3 % dos pixels têm a mesma luminância, a média é igual e o resto são
+pontos soltos de 1–4 níveis (um degrau do alvo da cena, RGBA8 **linear**, que
+o passe final leva ao sRGB); com 8 bits, 97,1 % iguais e o mesmo máximo.
+Nenhuma faixa em névoa sobre copa, borda de sombra, margem nem grama de perto
+([recortes](../estudos/ac5/recortes.jpg)). O aparelho é o juiz (etapa
+`sem-mediump` do TESTE DE GPU; `frag_mediump` do S24: 10 bits).
+
 ## Opção de imagem
 
 Botão **IMAGEM** nas configurações (⚙, categoria IMAGEM E DESEMPENHO), logo abaixo de QUALIDADE; cada toque
@@ -840,7 +881,10 @@ quadros).
   custa), copas
   (folhas), copas sem o pré-passe (`prepasseCopasT3` desligado no bloco:
   negativa = o pré-passe das copas poupa), opacos sem a ordem do AC8
-  (`ordemOpacos` desligado no bloco: negativa = a ordem poupa), flora inteira, água (lagos, rios, poças), luz da água (refração,
+  (`ordemOpacos` desligado no bloco: negativa = a ordem poupa), grama, copa e
+  chão sem o `mediump` no fragmento (AC5, `mediumpFragmento` desligado no
+  bloco; o programa todo `highp` compila no 1º bloco, descartado: negativa =
+  quanto o `mediump` poupa), flora inteira, água (lagos, rios, poças), luz da água (refração,
   reflexo, cáusticas), chão e relevo, céu, feixes e tilt-shift (o passe em
   meia resolução), névoa e bruma do passe final, nitidez do passe final (AC4:
   sem o RCAS e com o FXAA de volta; negativa = a troca poupa), partículas e respingos,

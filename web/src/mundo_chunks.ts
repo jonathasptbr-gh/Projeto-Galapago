@@ -136,6 +136,7 @@ import type { ChaoDaSombra } from './sombra_tela';
 import { chaveDoBloco, criarBlocosDaSombra, type GerenteBlocosSombra } from './sombra_blocos';
 import { invalidarSombra } from './sombra_cache';
 import { OTIM } from './otim';
+import { MEDIUMP_CHAO, comMediumpNoFragmento } from './fragmento_mediump';
 import { criarEstiloCriatura } from './criatura_estilo';
 
 
@@ -1248,6 +1249,8 @@ export async function construirCenaJanela(
   // T2: a cor de base do chão sai dos 4 pesos de material por vértice, com a
   // borda orgânica no fragmento (o patch entra DEPOIS do `chao_view`).
   comBiomasRelevo(chaoMat);
+  // AC5: mediump no fragmento do chão, por último na cadeia.
+  comMediumpNoFragmento(chaoMat, MEDIUMP_CHAO);
   // L2.2 [reserva `gramaAntesDoChao`]: com a grama desenhada antes, o chão
   // empata com ela só onde ela venceria (desenhada depois, `LessEqual`): LESS
   // mantém a mesma imagem e não sombreia o chão sob o carpete.

@@ -129,9 +129,9 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
       });
       return g.testeGpu.teste.progresso.total;
     });
-    // ALTA: 28 etapas (sombra ×9, grama ×3, copas ×2, opacos sem ordem, flora, flora-recorte, água ×2, chão,
+    // ALTA: 29 etapas (sombra ×9, grama ×3, copas ×2, opacos sem ordem, sem mediump, flora, flora-recorte, água ×2, chão,
     // céu, feixes, névoa, nitidez, partículas, lobo, resolução ×2), cada uma em 2 blocos (referência, etapa), + a referência longa.
-    expect(inicio).toBe(57);
+    expect(inicio).toBe(59);
     const visto = new Set();
     for (let k = 0; k < 900; k++) {
       const s = await page.evaluate(() => {
@@ -156,7 +156,7 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(fim.motivo).toBeNull();
     expect([...visto].sort()).toEqual([
       'agua', 'agua-luz', 'ceu', 'chao', 'copas', 'copas-sem-prepasse', 'dpr-1', 'dpr-1.5', 'feixes', 'flora', 'flora-recorte', 'grama',
-      'grama-sem-lamina-minima', 'grama-sem-prepasse', 'lobo', 'nevoa', 'nitidez', 'opacos-sem-ordem', 'particulas', 'ref', 'sombra', 'sombra-andando',
+      'grama-sem-lamina-minima', 'grama-sem-prepasse', 'lobo', 'nevoa', 'nitidez', 'opacos-sem-ordem', 'particulas', 'ref', 'sem-mediump', 'sombra', 'sombra-andando',
       'sombra-caixa', 'sombra-d24', 'sombra-frag', 'sombra-l5', 'sombra-mapa-2048', 'sombra-p0', 'sombra-p1',
     ]);
     expect(fim.estadoFim).toEqual(antes.estado);
@@ -166,9 +166,9 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(reg.versao).toMatch(/^0\.\d+\.(\d+|dev)$/);
     expect(reg.dispositivo).toBeTruthy();
     expect(reg.resultado.referencias).toHaveLength(3);
-    expect(reg.resultado.etapas).toHaveLength(28);
+    expect(reg.resultado.etapas).toHaveLength(29);
     for (const e of reg.resultado.etapas) expect(e.quadros).toBeGreaterThanOrEqual(1);
-    await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(30);
+    await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(31);
     await expect(page.locator('#testeGpuResultado')).toContainText('teste_gpu no COPIAR REGISTRO');
   });
 

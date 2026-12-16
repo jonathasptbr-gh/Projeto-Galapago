@@ -82,6 +82,7 @@ import {
 import superficieJson from './data/superficie.json';
 import { urlDoArquivo } from './arquivos';
 import { registrarRecorteFlora } from './recorte_flora';
+import { MEDIUMP_COPA, comMediumpNoFragmento } from './fragmento_mediump';
 
 // --- asset ------------------------------------------------------------------
 
@@ -627,6 +628,8 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
     aplicarCurva(m);
     if (salgueiro) aplicarPendulo(m, opcoes.wind, passagem);
     aplicarCopaT3(m, uT3);
+    // AC5: mediump no fragmento (cor e luz; o recorte e o dither que o pré-passe repete seguem highp).
+    comMediumpNoFragmento(m, MEDIUMP_COPA);
     // AC1: o pré-passe de profundidade (`OTIM.prepasseCopasT3`), por último na cadeia.
     prepassesT3.set(m, comPrepasseT3(m));
     return m;

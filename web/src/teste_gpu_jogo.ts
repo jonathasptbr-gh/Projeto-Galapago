@@ -48,6 +48,7 @@ const CHAVES_OTIM = [
   'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'ordemOpacos', 'nitidezFinal',
+  'mediumpFragmento',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -268,6 +269,14 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'opacos-sem-ordem',
       rotulo: 'opacos sem a ordem (sem discard primeiro, AC8)',
       aplicar: () => trocarOtim({ ordemOpacos: false }),
+    },
+    {
+      // AC5: o bloco DESLIGA o mediump no fragmento da grama, da copa e do chão
+      // (o programa todo highp compila no 1º bloco, descartado). Negativo =
+      // quanto o mediump poupa.
+      id: 'sem-mediump',
+      rotulo: 'grama, copa e chão sem o mediump no fragmento (AC5)',
+      aplicar: () => trocarOtim({ mediumpFragmento: false }),
     },
     {
       id: 'flora',

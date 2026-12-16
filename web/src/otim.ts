@@ -280,6 +280,19 @@ export const OTIM = {
    */
   ordemOpacos: true,
   /**
+   * AC5: `mediump` no fragmento da grama, da copa T3 e do chão, nome a nome
+   * (`fragmento_mediump`): cor, pesos de mistura, luz difusa e o fator da
+   * névoa em 16 bits; posição, UV, sombra, profundidade da névoa, hashes e
+   * tudo o que decide um `discard` em `highp`. Só o fragmento muda. Ligada: no
+   * SwiftShader (que calcula em 32 bits) a imagem é a mesma (0 px) e, com o
+   * arredondamento do fp16 emulado, 99,3 % dos pixels ficam com a mesma
+   * luminância, a média igual e o resto em pontos soltos de 1–4 níveis (um
+   * degrau do alvo RGBA8 linear), sem faixa; o ganho se mede no aparelho
+   * (TESTE DE GPU, etapa `sem-mediump`).
+   * Desligada: o fragmento de antes, todo `highp`.
+   */
+  mediumpFragmento: true,
+  /**
    * L2.2 [reserva, desligada]: as quatro camadas de grama com `renderOrder` −1
    * (antes do chão) e o chão em `LessDepth`. Para o caso de um driver não
    * respeitar o `invariant` do pré-passe; ligada junto com ele não soma nada.

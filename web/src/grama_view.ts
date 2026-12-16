@@ -30,6 +30,7 @@ import {
   LAMINAS_CERDA,
 } from './sim/grama_caixas';
 import { OTIM } from './otim';
+import { MEDIUMP_GRAMA, comMediumpNoFragmento } from './fragmento_mediump';
 import { CHEIA_MAX } from './sim/chuva_agua';
 import { PASSO_ESTILO, estilizarLote, mesmoEstilo, type ParamsEstiloGrama } from './sim/grama_estilo';
 
@@ -1776,6 +1777,8 @@ export function criarSistemaGrama(
   // AC3: a espessura mínima na cerda; a 2ª ponta entra e sai com a chave.
   comLaminaMinima(matGrama, uniforms, (ligada) => trocarPontaDasCerdas(geoTufos, ligada));
   const geoFlores = geometriaFlor();
+  // AC5: mediump no fragmento, por último na cadeia (o texto de todos os patches já está lá).
+  for (const m of [matCartao, matGrama, matFlor, matBeira]) comMediumpNoFragmento(m, MEDIUMP_GRAMA);
 
   const malhas = (lote: LoteGrama, origemLote: [number, number]): MalhasGrama => {
     const grupo = new THREE.Group();
