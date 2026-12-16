@@ -160,7 +160,7 @@ import { feixesDoHorario, lerEstilo } from './estilo';
 import { definirFolhagemT3, falhasDaCopa, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
-import { PERFIS, ROTULO_QUALIDADE, dprComEscala, escalaResolucao, proximaQualidade, qualidadeInicial, type NomeQualidade } from './qualidade';
+import { PERFIS, ROTULO_QUALIDADE, dprTravado, proximaQualidade, qualidadeInicial, type NomeQualidade } from './qualidade';
 import { MedidorPerf, perfPedido } from './medidor_perf';
 import { esconderAposAquecer, mostrarParaAquecer } from './malhas_vazias';
 import { OTIM } from './otim';
@@ -216,13 +216,6 @@ const hud = new Hud({
   onPuloAuto: () => togglePuloAuto(),
   onCameraAuto: () => toggleCameraAuto(),
   onVelocidade: (v: number) => mudarVelocidade(v),
-  onResolucao: (v: number) => {
-    escalaRes = escalaResolucao(v);
-    gravarPreferencia('galapago-resolucao', String(escalaRes));
-    const dpr = modoImagem.dprPara(dprDoPerfil());
-    if (pipeline.dpr !== dpr) pipeline.setDpr(dpr);
-    hud.setResolucao(escalaRes, dprDoPerfil());
-  },
   onSensTraco: (v: number) => {
     sensTraco = sensibilidadeTraco(v);
     gravarPreferencia('galapago-sens-traco', String(sensTraco));
@@ -255,11 +248,9 @@ pipeline.configurarAtmosfera(ESTILO.atmosfera);
  * o mapa de sombra e as partículas entram quando a cena existe.
  */
 let qualidade: NomeQualidade = qualidadeInicial(location.search, lerPreferencia('galapago-qualidade'));
-/** Escala de resolução do slider (50–100 % do `dpr` do perfil, 2026-12-16). */
-let escalaRes = escalaResolucao(lerPreferencia('galapago-resolucao'));
-/** O `dpr` do perfil atual com a escala do slider. */
+/** O `dpr` do perfil atual, com o lado menor do desenho travado em 720 px (2026-12-16). */
 function dprDoPerfil(): number {
-  return dprComEscala(PERFIS[qualidade].dpr, escalaRes);
+  return dprTravado(PERFIS[qualidade].dpr, window.innerWidth, window.innerHeight);
 }
 pipeline.dpr = dprDoPerfil();
 pipeline.setQualidade(PERFIS[qualidade].feixes, PERFIS[qualidade].tiltShift, PERFIS[qualidade].fxaa);
@@ -271,7 +262,6 @@ pipeline.aquecer();
 const modoImagem = new ModoImagem(pipeline, rig.focus);
 modoImagem.aplicar(imagemInicial(lerPreferencia(CHAVE_IMAGEM)), dprDoPerfil());
 hud.setImagem(modoImagem.rotulo, modoImagem.nome === 'normal');
-hud.setResolucao(escalaRes, dprDoPerfil());
 hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
 // T3: a copa de ramos só nas qualidades alta e média (antes da flora nascer).
 definirFolhagemT3(PERFIS[qualidade].folhagemT3);
@@ -1981,7 +1971,6 @@ function aplicarQualidade(): void {
   configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua, p.fluidezAgua);
   const dpr = modoImagem.dprPara(dprDoPerfil());
   if (pipeline.dpr !== dpr) pipeline.setDpr(dpr);
-  hud.setResolucao(escalaRes, dprDoPerfil());
   modoParticulas = p.particulas;
   particulas?.definirModo(modoParticulas);
   definirFolhagemT3(p.folhagemT3);
@@ -2207,6 +2196,8 @@ function atualizarCameraAuto(dt: number): void {
 
 function resize(): void {
   rig.setViewport(window.innerWidth, window.innerHeight);
+  // 720p no lado menor: a janela (PC) ou o giro do aparelho mudam o `dpr`.
+  pipeline.dpr = modoImagem.dprPara(dprDoPerfil());
   pipeline.resize(window.innerWidth, window.innerHeight);
   // Lote 12: a caixa da sombra segue o aspecto da tela (giro do aparelho, janela).
   if (ajustarCaixaSombra()) invalidarSombra('caixa');

@@ -82,7 +82,7 @@ quais estão abertas fica em `localStorage` (`galapago-opcoes-abertas`):
 
 | categoria | botões |
 |---|---|
-| IMAGEM E DESEMPENHO | QUALIDADE, IMAGEM, RESOLUÇÃO (slider) |
+| IMAGEM E DESEMPENHO | QUALIDADE, IMAGEM |
 | CONTROLE E CÂMERA | CÂMERA AUTO, PULO AUTO, HABILIDADES DE TESTE |
 | TEMPO E CLIMA | ACELERADOR, CLIMA |
 | MUNDO E SAVE | SEMENTE / TROCAR SEMENTE; RELEVO EDITADO / APAGAR EDIÇÕES |

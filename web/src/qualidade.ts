@@ -92,23 +92,17 @@ export function proximaQualidade(q: NomeQualidade): NomeQualidade {
 }
 
 /**
- * ESCALA DE RESOLUÇÃO (slider em IMAGEM E DESEMPENHO, operador, 2026-12-16):
- * multiplica o `dpr` do perfil, de 50 % a 100 % em passos de 5 % (ALTA: 1× a
- * 2×). 100 % é o de sempre; o TESTE DE GPU mediu 1,5× poupando ~21 %.
+ * RESOLUÇÃO TRAVADA EM 720p (operador, 2026-12-16; substitui o slider da
+ * 0.1.41): o lado MENOR do desenho tem no máximo 720 px, na proporção da tela
+ * (no S24 em pé, 720 × 1470 no lugar de 822 × 1678). O perfil que já desenha
+ * menos (MÉDIA, BAIXA) segue com o dele. A meia unidade garante que o
+ * `Math.floor` do three dê 720, não 719.
  */
-export const ESCALA_RES_MIN = 0.5;
-export const ESCALA_RES_MAX = 1;
-export const ESCALA_RES_PADRAO = 1;
+export const LADO_MENOR_MAX = 720;
 
-/** Valor salvo ou do slider → escala válida (passo 0,05; inválido → 100 %). */
-export function escalaResolucao(valor: unknown): number {
-  const n = typeof valor === 'string' ? Number(valor.trim() || NaN) : typeof valor === 'number' ? valor : NaN;
-  if (!Number.isFinite(n)) return ESCALA_RES_PADRAO;
-  const c = Math.min(ESCALA_RES_MAX, Math.max(ESCALA_RES_MIN, n));
-  return Math.round(c * 20) / 20;
-}
-
-/** O `dpr` do perfil com a escala, arredondado a 0,01 (nunca abaixo de 0,5). */
-export function dprComEscala(dprPerfil: number, escala: number): number {
-  return Math.max(0.5, Math.round(dprPerfil * escalaResolucao(escala) * 100) / 100);
+/** O `dpr` do perfil, com o lado menor do desenho travado em `LADO_MENOR_MAX`. */
+export function dprTravado(dprPerfil: number, cssW: number, cssH: number): number {
+  const menor = Math.max(1, Math.min(cssW, cssH));
+  const teto = Math.round(((LADO_MENOR_MAX + 0.5) / menor) * 10000) / 10000;
+  return Math.min(dprPerfil, teto);
 }

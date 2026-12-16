@@ -185,19 +185,21 @@ aplicado (`GALAPAGO_SEM_SHIM=1` também desliga) e a captura tende a falhar no
 proot; em máquina com GPU real não é necessário.
 
 
-## Resolução (slider)
+## Resolução travada em 720p
 
-Slider **RESOLUÇÃO** nas configurações (⚙, IMAGEM E DESEMPENHO), abaixo de
-IMAGEM: multiplica o `dpr` do perfil de qualidade de 50 % a 100 %, em passos
-de 5 % (`escalaResolucao`/`dprComEscala` em `qualidade.ts`; mínimo 0,5). O
-padrão é 100 %, que deixa o quadro como antes. O rótulo mostra a escala e o
-resultado (ex.: `75% · 1,5×` na ALTA). Arrastando, só o rótulo muda; o novo
-tamanho vale ao soltar, porque cada troca refaz os alvos de render. A escolha
-fica no aparelho (`galapago-resolucao`) e vale para toda qualidade e para a
-opção IMAGEM. Na ALTA, 75 % é o 1,5× que o TESTE DE GPU mediu poupando ~21 %
-no S24 (registro 0.1.38). Pedido do operador, 2026-12-16; ele vem no lugar
-de baixar a resolução só nas bordas do tilt-shift, que o WebGL não permite
-(sem *variable rate shading*).
+O lado **menor** do desenho tem no máximo 720 px, na proporção da tela
+(`dprTravado` e `LADO_MENOR_MAX` em `qualidade.ts`): no S24 em pé, a ALTA
+desenha 720 × 1470 (antes, 822 × 1678 com `dpr` 2: −23 % de pixels); deitado
+ou num monitor, o lado menor é a altura. O perfil que já desenha menos (MÉDIA
+1,5×, BAIXA 1×) segue com o dele. O `resize` recalcula o `dpr` a cada giro
+do aparelho ou mudança de janela; a opção IMAGEM parte desse `dpr`. A meia
+unidade no cálculo faz o `Math.floor` do three dar 720, não 719
+([teste](../../web/tests/resolucao_720p.test.ts)).
+
+Decisão do operador, 2026-12-16: não descer abaixo de 720p. Ela substitui o
+slider RESOLUÇÃO da 0.1.41 (50–100 % do `dpr`), que saiu; a preferência
+`galapago-resolucao` que tenha ficado no aparelho não é mais lida. O TESTE DE
+GPU segue com as etapas de 1,5× e 1×, abaixo do `dpr` travado (1,75 no S24).
 
 ## Opção de imagem
 
