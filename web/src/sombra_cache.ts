@@ -211,6 +211,11 @@ export const estadoCacheSombra = {
   msConferir: 0,
   /** Modo de comparação (captura): o passe faz o caminho de antes sem tocar no cache. */
   referencia: false,
+  /** AC2: o mapa guardado está preso ao mundo; faixas desenhadas, texels delas e a região desenhada (`[x0, y0, x1, y1]`). */
+  mundo: false,
+  faixas: 0,
+  texelsFaixas: 0,
+  regiao: null as [number, number, number, number] | null,
 };
 
 export function contarMotivo(motivo: string): void {
@@ -627,4 +632,109 @@ export function tesouraDosPontos(
   saida[2] = tx1 - tx0;
   saida[3] = ty1 - ty0;
   return saida;
+}
+
+/*
+ * SOMBRA PRESA AO MUNDO (AC2, `OTIM.sombraPresaAoMundo`).
+ *
+ * O mapa guardado fica na pose do redesenho (presa ao mundo); o foco andando
+ * não o derruba. O redesenho desenha a região que a vista lê com uma folga em
+ * volta (`FOLGA_MUNDO_U`); a cada quadro a região que o passe de antes
+ * desenharia (a lida, cortada pela caixa centrada no foco de agora) é levada
+ * à pose do mapa e tem de caber na REGIÃO DESENHADA. Quando ela chega a menos
+ * da metade da folga da borda, só a faixa que entra é desenhada (tesoura,
+ * limpando só ali), e a região cresce até o retângulo que cobre as duas.
+ * Retângulos aqui: `[x0, y0, x1, y1]` em texels do mapa, inteiros, x1/y1 fora.
+ */
+
+/** Folga (u) em volta da região lida que o redesenho e as faixas desenham. */
+export const FOLGA_MUNDO_U = 2;
+/** Faixa maior que esta parte da região nova: o redesenho sai mais barato. */
+export const FAIXA_MAX_PARTE = 0.6;
+
+export type Ret = [number, number, number, number];
+
+/**
+ * Retângulo de texels (sem cortar no mapa) que cobre os `n` pontos de `verts`
+ * (mundo, x y z em sequência) na base da câmera da sombra (`pLuz`, `ex`, `ey`)
+ * e na projeção ortográfica `p` (`elements`), com `mx`/`my` de folga em NDC e
+ * `folga` texels. A mesma conta da `tesouraDosPontos`, sem o corte.
+ */
+export function retanguloDosPontos(
+  verts: ArrayLike<number>,
+  n: number,
+  pLuz: THREE.Vector3,
+  ex: THREE.Vector3,
+  ey: THREE.Vector3,
+  p: ArrayLike<number>,
+  largura: number,
+  altura: number,
+  mx: number,
+  my: number,
+  folga: number,
+  saida: Ret,
+): Ret | null {
+  if (n <= 0) return null;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const x = verts[i * 3] - pLuz.x, y = verts[i * 3 + 1] - pLuz.y, z = verts[i * 3 + 2] - pLuz.z;
+    const nx = p[0] * (x * ex.x + y * ex.y + z * ex.z) + p[12];
+    const ny = p[5] * (x * ey.x + y * ey.y + z * ey.z) + p[13];
+    if (nx < x0) x0 = nx;
+    if (nx > x1) x1 = nx;
+    if (ny < y0) y0 = ny;
+    if (ny > y1) y1 = ny;
+  }
+  if (!(Number.isFinite(x0) && Number.isFinite(x1) && Number.isFinite(y0) && Number.isFinite(y1))) return null;
+  saida[0] = Math.floor(((x0 - mx + 1) / 2) * largura) - folga;
+  saida[1] = Math.floor(((y0 - my + 1) / 2) * altura) - folga;
+  saida[2] = Math.ceil(((x1 + mx + 1) / 2) * largura) + folga;
+  saida[3] = Math.ceil(((y1 + my + 1) / 2) * altura) + folga;
+  return saida;
+}
+
+/** `a ∩ b` em `saida` (pode ser `a`); `null` se vazio. */
+export function intersecao(a: Readonly<Ret>, b: Readonly<Ret>, saida: Ret): Ret | null {
+  const x0 = Math.max(a[0], b[0]), y0 = Math.max(a[1], b[1]);
+  const x1 = Math.min(a[2], b[2]), y1 = Math.min(a[3], b[3]);
+  if (!(x1 > x0 && y1 > y0)) return null;
+  saida[0] = x0;
+  saida[1] = y0;
+  saida[2] = x1;
+  saida[3] = y1;
+  return saida;
+}
+
+/** `a` fica inteiro dentro de `b`? */
+export function contido(a: Readonly<Ret>, b: Readonly<Ret>): boolean {
+  return a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3];
+}
+
+export function area(r: Readonly<Ret>): number {
+  return Math.max(0, r[2] - r[0]) * Math.max(0, r[3] - r[1]);
+}
+
+/**
+ * As faixas que levam a região desenhada `v` ao retângulo `u` que cobre `v` e
+ * `n`: embaixo e em cima na largura toda de `u`, à esquerda e à direita na
+ * altura de `v`. Juntas cobrem `u − v` sem se sobrepor. Grava `u` em
+ * `cobre` e as faixas (4 números cada) em `faixas`; devolve a área delas.
+ */
+export function faixasNovas(v: Readonly<Ret>, n: Readonly<Ret>, cobre: Ret, faixas: number[]): number {
+  faixas.length = 0;
+  cobre[0] = Math.min(v[0], n[0]);
+  cobre[1] = Math.min(v[1], n[1]);
+  cobre[2] = Math.max(v[2], n[2]);
+  cobre[3] = Math.max(v[3], n[3]);
+  let soma = 0;
+  const juntar = (x0: number, y0: number, x1: number, y1: number): void => {
+    if (!(x1 > x0 && y1 > y0)) return;
+    faixas.push(x0, y0, x1, y1);
+    soma += (x1 - x0) * (y1 - y0);
+  };
+  juntar(cobre[0], cobre[1], cobre[2], v[1]);
+  juntar(cobre[0], v[3], cobre[2], cobre[3]);
+  juntar(cobre[0], v[1], v[0], v[3]);
+  juntar(v[2], v[1], cobre[2], v[3]);
+  return soma;
 }

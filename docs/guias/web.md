@@ -281,6 +281,32 @@ caminho antigo no mesmo build.
   custou mais); o registro detalhado do aparelho diz se compensa. Chave `cacheSombra`; o botão **SOMBRA
   GUARDADA** liga com 0,5 ou 1 px de atraso (`AJUSTE_CACHE`) e o painel debug
   mostra a parte dos quadros que remendou.
+- **Sombra presa ao mundo (AC2, [`sombra_tela.ts`](../../web/src/sombra_tela.ts) e [`sombra_cache.ts`](../../web/src/sombra_cache.ts)):**
+  com o mapa guardado (L3.5), o foco andando não o derruba mais: o mapa fica
+  na pose do redesenho, presa ao mundo, e os receptores e os feixes leem com a
+  matriz dela. O redesenho desenha a região que a vista lê com 2 u de folga
+  em volta (`FOLGA_MUNDO_U`), sem o corte da vista (a vista vai andar): só o
+  corte pelo retângulo, e a assinatura confere quem cai nessa região. A cada
+  quadro, a região que o passe de antes desenharia (a lida, cortada pela caixa
+  centrada no foco de agora) é levada à pose do mapa; quando chega a menos de
+  1 u da borda da região desenhada, **só a faixa que entra** é desenhada (até
+  4 retângulos, cada um limpo e desenhado só ali, sem o lobo) e a região
+  cresce. Redesenha quando a vista sai do mapa guardado (`borda`) ou da
+  profundidade dele, quando as faixas passariam de 60 % da região nova
+  (`faixa`: giro ou zoom grandes) e pelos motivos de antes (teto de 8
+  quadros, sol, cena, uniforme). Na vista em que a região lida já passa da
+  caixa (a íntima deitada), andando ela sai do mapa guardado e redesenha
+  (`borda`), como antes. Prova de imagem (SwiftShader, semente 42, início com árvores e lago,
+  540 × 960; o mesmo quadro ligada × desligada, a câmera e a sombra andando
+  0,4 u por quadro, faixas desenhadas entre os redesenhos): parado e no
+  redesenho, 0 a 1 nível; andando na diagonal, até 46 níveis em ≤ 0,24 % dos
+  bytes, pontos soltos na auto-sombra das copas — o caminho de antes muda a
+  origem da profundidade (D16) a cada passo e reamostra a borda dela; com a
+  origem fixa, ≤ 28 níveis em ≤ 0,09 %, e andando só no plano da luz, ≤ 7
+  níveis em ≤ 0,007 %. Mesmo mapa, mesmo texel, mesmo PCF. Chave
+  `sombraPresaAoMundo` (pede `cacheSombra`, `tesouraSombra` e
+  `corteNaTesoura`); `__GALAPAGO__.cacheSombra.mundo`, `regiao`, `faixas` e
+  `texelsFaixas`; etapa `sombra-andando` no TESTE DE GPU.
 - **Caixa da sombra pela tela (lote 12, [`caixa_sombra.ts`](../../web/src/caixa_sombra.ts)):**
   a caixa da câmera da sombra sai da pegada da vista no aspecto real da tela,
   em toda a faixa de zoom (cada altura com o pitch dela), com giro livre e
@@ -699,7 +725,10 @@ quadros).
   sombra na densidade do 2048, caixa de antes (68 × 92 u, 4096²), sombra em
   24 bits, sombra sem o fragmento vazio (as três do lote 12: negativa = quanto
   a novidade poupa; a do fragmento compila o programa de antes no 1º bloco,
-  descartado), sombra guardada (P1, parado), sombra sem P1/P2, sombra sem
+  descartado), sombra guardada (P1, parado), sombra andando sem a presa ao
+  mundo (AC2: nos blocos dela e nas referências deles, a câmera e a sombra
+  andam 0,1 u por quadro num vaivém de 6 u na diagonal, sem o redesenho
+  forçado; negativa = quanto a presa ao mundo poupa andando), sombra sem P1/P2, sombra sem
   o lote 6 (tesoura, corte e índice; negativa = quanto eles poupam), grama,
   grama sem o pré-passe dos cartões (`prepasseCartoes` desligado no bloco:
   negativa = o pré-passe poupa; até 0.1.38 a etapa era `grama-prepasse`, que

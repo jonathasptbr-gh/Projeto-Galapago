@@ -22,6 +22,12 @@ import {
   vigiadosMudaram,
   vigiarNaSombra,
   tesouraDosPontos,
+  area,
+  contido,
+  faixasNovas,
+  intersecao,
+  retanguloDosPontos,
+  type Ret,
 } from '../src/sombra_cache';
 import { definirBlocosDaSombra, definirChaoDaSombra, ligarSombraSoDaTela, ultimoCorteSombra } from '../src/sombra_tela';
 import { OTIM } from '../src/otim';
@@ -387,8 +393,11 @@ function mundo() {
 describe('cache do mapa de sombra no passe (L3.5)', () => {
   // A chave nasce ligada (decisão do operador, 2026-12-15); aqui o caminho novo é o testado.
   const cachePadrao = OTIM.cacheSombra;
+  const mundoPadrao = OTIM.sombraPresaAoMundo;
   beforeEach(() => {
     OTIM.cacheSombra = true;
+    // O cache seguindo o foco (L3.5); o preso ao mundo (AC2) tem o bloco dele.
+    OTIM.sombraPresaAoMundo = false;
     // O chão montado (o rastro e a altura do atraso): uma caixa de 60 × 60 em y 0.
     definirChaoDaSombra(() => ({ caixas: [-30, -30, 30, 30, 0, 0] }));
     definirBlocosDaSombra(null);
@@ -399,6 +408,7 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     definirChaoDaSombra(null);
     definirSombraSempreRefeita(null);
     OTIM.cacheSombra = cachePadrao;
+    OTIM.sombraPresaAoMundo = mundoPadrao;
     estadoCacheSombra.referencia = false;
   });
 
@@ -662,7 +672,7 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
 });
 
 describe('tesoura do passe de sombra (L5)', () => {
-  const padrao = { cache: OTIM.cacheSombra, tesoura: OTIM.tesouraSombra };
+  const padrao = { cache: OTIM.cacheSombra, tesoura: OTIM.tesouraSombra, mundo: OTIM.sombraPresaAoMundo };
   beforeEach(() => {
     definirChaoDaSombra(() => ({ caixas: [-30, -30, 30, 30, 0, 0] }));
     definirBlocosDaSombra(null);
@@ -673,6 +683,7 @@ describe('tesoura do passe de sombra (L5)', () => {
     definirChaoDaSombra(null);
     OTIM.cacheSombra = padrao.cache;
     OTIM.tesouraSombra = padrao.tesoura;
+    OTIM.sombraPresaAoMundo = padrao.mundo;
     OTIM.sombraD16 = true;
   });
 
@@ -770,6 +781,7 @@ describe('tesoura do passe de sombra (L5)', () => {
   it('com cache: a vista que sai do retângulo do redesenho redesenha', () => {
     OTIM.cacheSombra = true;
     OTIM.tesouraSombra = true;
+    OTIM.sombraPresaAoMundo = false;
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
@@ -842,5 +854,180 @@ describe('corte pelo retângulo da tesoura (L5b)', () => {
       }
       expect(x1 < t[0] || x0 > t[0] + t[2] || y1 < t[1] || y0 > t[1] + t[3]).toBe(true);
     }
+  });
+});
+
+describe('sombra presa ao mundo (AC2): regras puras', () => {
+  it('faixasNovas cobre o retângulo que junta as duas regiões, sem sobrepor a desenhada nem as faixas entre si', () => {
+    const casos: [Ret, Ret][] = [
+      [[10, 10, 50, 40], [20, 15, 70, 45]],
+      [[10, 10, 50, 40], [0, 0, 30, 20]],
+      [[10, 10, 50, 40], [12, 12, 48, 38]],
+      [[10, 10, 50, 40], [-5, 20, 60, 30]],
+      [[0, 0, 8, 8], [20, 20, 30, 30]],
+    ];
+    for (const [v, n] of casos) {
+      const u: Ret = [0, 0, 0, 0];
+      const faixas: number[] = [];
+      const soma = faixasNovas(v, n, u, faixas);
+      expect(u).toEqual([Math.min(v[0], n[0]), Math.min(v[1], n[1]), Math.max(v[2], n[2]), Math.max(v[3], n[3])]);
+      // Célula a célula: cada texel de u está em v ou em exatamente uma faixa.
+      let contados = 0;
+      for (let x = u[0]; x < u[2]; x++) {
+        for (let y = u[1]; y < u[3]; y++) {
+          const emV = x >= v[0] && x < v[2] && y >= v[1] && y < v[3] ? 1 : 0;
+          let emF = 0;
+          for (let i = 0; i < faixas.length; i += 4) {
+            if (x >= faixas[i] && x < faixas[i + 2] && y >= faixas[i + 1] && y < faixas[i + 3]) emF++;
+          }
+          expect(emV + emF).toBe(1);
+          contados += emF;
+        }
+      }
+      expect(soma).toBe(contados);
+      expect(soma).toBe(area(u) - area(v));
+    }
+  });
+
+  it('contido, intersecao e retanguloDosPontos (o da tesoura sem o corte no mapa)', () => {
+    expect(contido([2, 2, 5, 5], [0, 0, 5, 5])).toBe(true);
+    expect(contido([2, 2, 6, 5], [0, 0, 5, 5])).toBe(false);
+    const s: Ret = [0, 0, 0, 0];
+    expect(intersecao([0, 0, 10, 10], [5, -3, 20, 4], s)).toEqual([5, 0, 10, 4]);
+    expect(intersecao([0, 0, 10, 10], [10, 0, 20, 4], s)).toBeNull();
+    const pLuz = new THREE.Vector3(1, 50, -2);
+    const ex = new THREE.Vector3(1, 0, 0), ey = new THREE.Vector3(0, 0, -1);
+    const p = new THREE.OrthographicCamera(-34, 34, 46, -46, 1, 180).projectionMatrix.elements;
+    const dentro = [0, 0, 0, 5, 0, 3, -4, 0, -6];
+    const fora = [0, 0, 0, 60, 0, 3, -4, 0, -70];
+    const t: [number, number, number, number] = [0, 0, 0, 0];
+    for (const v of [dentro, fora]) {
+      const r = retanguloDosPontos(v, 3, pLuz, ex, ey, p, 1024, 1024, 0.01, 0.01, 9, s)!;
+      const c = tesouraDosPontos(v, 3, pLuz, ex, ey, p, 1024, 1024, 0.01, 0.01, 9, t)!;
+      const cortado: Ret = [Math.max(0, r[0]), Math.max(0, r[1]), Math.min(1024, r[2]), Math.min(1024, r[3])];
+      expect([c[0], c[1], c[0] + c[2], c[1] + c[3]]).toEqual(cortado);
+    }
+    expect(retanguloDosPontos(fora, 3, pLuz, ex, ey, p, 1024, 1024, 0.01, 0.01, 9, s)![2]).toBeGreaterThan(1024);
+  });
+});
+
+describe('sombra presa ao mundo (AC2) no passe', () => {
+  const padrao = { cache: OTIM.cacheSombra, tesoura: OTIM.tesouraSombra, mundo: OTIM.sombraPresaAoMundo, corte: OTIM.corteNaTesoura };
+  beforeEach(() => {
+    OTIM.cacheSombra = true;
+    OTIM.tesouraSombra = true;
+    OTIM.corteNaTesoura = true;
+    OTIM.sombraPresaAoMundo = true;
+    definirChaoDaSombra(() => ({ caixas: [-30, -30, 30, 30, 0, 0] }));
+    definirBlocosDaSombra(null);
+    pedidosSombra.tudo = '';
+    pedidosSombra.objetos.length = 0;
+  });
+  afterEach(() => {
+    definirChaoDaSombra(null);
+    OTIM.cacheSombra = padrao.cache;
+    OTIM.tesouraSombra = padrao.tesoura;
+    OTIM.sombraPresaAoMundo = padrao.mundo;
+    OTIM.corteNaTesoura = padrao.corte;
+  });
+
+  function quadro(f: ReturnType<typeof rendererFalso>, m: ReturnType<typeof mundo>): { ultimo: string; motivo: string; passes: Passe[] } {
+    const antes = f.passes.length;
+    m.cena.updateMatrixWorld(true);
+    f.r.shadowMap.render([m.sol], m.cena, m.camera);
+    return { ultimo: estadoCacheSombra.ultimo, motivo: estadoCacheSombra.ultimoMotivo, passes: f.passes.slice(antes) };
+  }
+  /** Anda o foco (luz, alvo, câmera e lobo juntos) `dx` u em x. */
+  function andar(m: ReturnType<typeof mundo>, dx: number): void {
+    const foco = m.sol.target.position.clone();
+    foco.x += dx;
+    m.posicionar(foco);
+    m.camera.position.x += dx;
+    m.camera.updateMatrixWorld();
+    m.lobo.position.x += dx;
+  }
+
+  it('o foco andando não derruba o mapa: remenda o lobo e a matriz fica a do redesenho', () => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    // O mapa de 16 bits nasce antes do three: o 1º quadro já redesenha (preso ao mundo, o foco novo não conta).
+    const q = quadro(f, m);
+    expect(q.ultimo).toBe('redesenho');
+    expect(estadoCacheSombra.mundo).toBe(true);
+    const matriz = m.sol.shadow.matrix.clone();
+    andar(m, 0.3);
+    const r = quadro(f, m);
+    expect(r.ultimo).toBe('remendo');
+    // Só o lobo vai ao mapa; a matriz dos receptores é a do redesenho (presa ao mundo).
+    expect(r.passes).toHaveLength(1);
+    expect(r.passes[0].desenhados).toEqual([m.lobo.children[0]]);
+    expect(m.sol.shadow.matrix.equals(matriz)).toBe(true);
+  });
+
+  it('andando além da meia folga, só a faixa que entra é desenhada; a região cresce e a conferência segue', () => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    quadro(f, m);
+    quadro(f, m);
+    const antes = estadoCacheSombra.regiao!.slice();
+    const faixas0 = estadoCacheSombra.faixas;
+    andar(m, 3);
+    const r = quadro(f, m);
+    expect(r.ultimo).toBe('remendo');
+    expect(estadoCacheSombra.faixas).toBeGreaterThan(faixas0);
+    const depois = estadoCacheSombra.regiao! as Ret;
+    // A região cresce (contém a de antes) e cada faixa é pedaço novo dela, fora da de antes.
+    expect(contido(antes as Ret, depois)).toBe(true);
+    expect(area(depois)).toBeGreaterThan(area(antes as Ret));
+    const faixas = r.passes.filter((p) => p.desenhados.includes(m.chao));
+    expect(faixas.length).toBe(estadoCacheSombra.faixas - faixas0);
+    let novos = 0;
+    for (const p of faixas) {
+      const t = p.tesoura!;
+      const ret: Ret = [t[0], t[1], t[0] + t[2], t[1] + t[3]];
+      expect(contido(ret, depois)).toBe(true);
+      expect(intersecao(ret, antes as Ret, [0, 0, 0, 0])).toBeNull();
+      expect(p.desenhados).not.toContain(m.lobo.children[0]);
+      novos += area(ret);
+    }
+    expect(novos).toBe(area(depois) - area(antes as Ret));
+    // O quadro seguinte, parado, só remenda (a assinatura já tem a região nova).
+    const s = quadro(f, m);
+    expect(s.ultimo).toBe('remendo');
+    expect(s.passes).toHaveLength(1);
+  });
+
+  it('a vista que sai do mapa guardado redesenha (borda); desligada, o foco andando redesenha (pose)', () => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    quadro(f, m);
+    quadro(f, m);
+    for (let i = 0; i < 4; i++) {
+      andar(m, 1.5);
+      expect(quadro(f, m).ultimo).toBe('remendo');
+    }
+    andar(m, 30);
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'borda' });
+    OTIM.sombraPresaAoMundo = false;
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'parametros' });
+    andar(m, 0.3);
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'inteiro', motivo: 'pose' });
+  });
+
+  it('a árvore que mexe dentro da região redesenha; a pedra longe, fora dela, não', () => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    quadro(f, m);
+    quadro(f, m);
+    andar(m, 0.2);
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    m.longe.position.x += 1;
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    m.arvore.position.x += 0.01;
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'cena' });
   });
 });

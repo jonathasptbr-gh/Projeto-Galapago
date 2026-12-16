@@ -72,6 +72,13 @@ export const OTIM = {
    */
   cacheSombra: true,
   /**
+   * AC2: com `cacheSombra`, o mapa guardado fica preso ao mundo (na pose do
+   * redesenho) e o foco andando não o derruba: o redesenho desenha a vista com
+   * folga em volta e, andando, só a faixa que entra é desenhada
+   * (`sombra_tela`). Desligada: o foco andou, o mapa é redesenhado inteiro.
+   */
+  sombraPresaAoMundo: true,
+  /**
    * L1.11 [C]: os feixes leem a matriz e o mapa da sombra DEPOIS do passe dela
    * (os do próprio quadro). Desligada, volta a cópia de antes do passe (a
    * matriz do quadro anterior: desalinha em movimento).

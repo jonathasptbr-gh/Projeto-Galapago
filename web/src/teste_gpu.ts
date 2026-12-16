@@ -35,6 +35,12 @@ export interface EtapaGpu {
    * todo quadro, como explorando (o caso que pesa no aparelho).
    */
   sombraGuardada?: boolean;
+  /**
+   * AC2: nos quadros desta etapa E das referências dela, a câmera e a sombra
+   * andam um passo fixo (ida e volta), sem o redesenho forçado: mede o caso
+   * andando, que o mapa guardado parado não cobre.
+   */
+  andando?: boolean;
   /** A etapa é uma troca de resolução (custo por pixel), não um corte. */
   resolucao?: boolean;
 }

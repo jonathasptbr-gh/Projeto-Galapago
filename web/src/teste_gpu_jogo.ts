@@ -46,7 +46,7 @@ const PIXEL = new Uint8Array(4);
 const CHAVES_OTIM = [
   'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
-  'prepasseCopasT3',
+  'prepasseCopasT3', 'sombraPresaAoMundo',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -199,6 +199,16 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       rotulo: 'sombra guardada (P1, parado)',
       sombraGuardada: true,
       aplicar: () => () => ctx.invalidarSombra('teste_gpu'),
+    },
+    {
+      // AC2: andando (a câmera e a sombra num vaivém fixo, também nas referências
+      // dela), o mapa preso ao mundo × o de antes, redesenhado a cada passo.
+      // Negativo = quanto o preso ao mundo poupa andando.
+      id: 'sombra-andando',
+      rotulo: 'sombra andando sem a presa ao mundo (AC2)',
+      sombraGuardada: true,
+      andando: true,
+      aplicar: () => trocarOtim({ sombraPresaAoMundo: false }),
     },
     {
       id: 'sombra-p0',
@@ -421,7 +431,10 @@ export class TesteGpuJogo {
       bruma: u.uBrumaForca.value as number,
     };
     this.registro = null;
-    this.teste.iniciar(etapasDoJogo(this.ctx), performance.now());
+    const etapas = etapasDoJogo(this.ctx);
+    this.andantes = new Set(etapas.filter((e) => e.andando).map((e) => e.id));
+    this.passo = 0;
+    this.teste.iniciar(etapas, performance.now());
   }
 
   interromper(motivo: string): void {
@@ -441,11 +454,18 @@ export class TesteGpuJogo {
       if (!item) return false;
       ctx.prepararQuadro();
       item.etapa?.porQuadro?.();
-      if (!item.etapa?.sombraGuardada) ctx.invalidarSombra('teste_gpu');
+      const anda = item.etapa ? item.etapa.andando === true : item.par !== undefined && this.andantes.has(item.par);
+      if (!item.etapa?.sombraGuardada && !anda) ctx.invalidarSombra('teste_gpu');
       const gl = ctx.pipeline.renderer.getContext();
+      const volta = anda ? this.darPasso() : null;
       const t0 = performance.now();
-      ctx.pipeline.render(ctx.cena, ctx.camera());
-      const t1 = performance.now();
+      let t1 = t0;
+      try {
+        ctx.pipeline.render(ctx.cena, ctx.camera());
+        t1 = performance.now();
+      } finally {
+        volta?.();
+      }
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL);
       const t2 = performance.now();
       this.teste.registrar(t1 - t0, t2 - t0);
@@ -456,6 +476,37 @@ export class TesteGpuJogo {
       this.teste.falhou(e, performance.now());
       return false;
     }
+  }
+
+  /** AC2: as etapas `andando` (as referências delas também andam) e o passo do vaivém. */
+  private andantes = new Set<string>();
+  private passo = 0;
+
+  /**
+   * AC2: a câmera e a sombra (luz e alvo) andam juntas no vaivém fixo do
+   * quadro `passo` — 0,1 u por quadro (~6 u/s, o lobo correndo) até 6 u e de
+   * volta, na diagonal do chão —; devolve o desfazer (a pose parada volta).
+   */
+  private darPasso(): () => void {
+    const k = this.passo++ % 120;
+    const d = (k < 60 ? k : 120 - k) * 0.1 * Math.SQRT1_2;
+    const cam = this.ctx.camera();
+    const sol = this.ctx.sol();
+    const mover = (s: number): void => {
+      cam.position.x += d * s;
+      cam.position.z += d * s;
+      cam.updateMatrixWorld();
+      if (sol) {
+        sol.position.x += d * s;
+        sol.position.z += d * s;
+        sol.target.position.x += d * s;
+        sol.target.position.z += d * s;
+        sol.updateMatrixWorld();
+        sol.target.updateMatrixWorld();
+      }
+    };
+    mover(1);
+    return () => mover(-1);
   }
 
   /** Quadro parado avulso (prova no navegador): o estilo refeito e a cena desenhada, sem medir. */
