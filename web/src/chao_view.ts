@@ -4,7 +4,6 @@ import { GLSL_ESTILO_CHAO, uniformsEstiloChao } from './estilo_chao';
 import type { EstadoClima } from './sim/clima';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
 import type { Superficie } from './sim/superficie';
-import { ESTILO2_LIGADO, PINTADO_CHAO, PINTADO_CHAO_ANCORA, PINTADO_CHAO_DECL, UNIFORMS_PINTADO, trocarUma } from './estilo2_glsl';
 
 /**
  * CHÃO — a metade de desenho da superfície (fatia C4 do plano de clima).
@@ -491,14 +490,9 @@ export function criarChao(mat: THREE.Material, cfg: unknown, _nuvens?: NuvensUni
 
     shader.fragmentShader = FRAGMENTO_DECL + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', FRAGMENTO_CODIGO);
-    // Estudo ESTILO2 (só com `?estilo2=`): a pincelada da grama no chão.
-    if (ESTILO2_LIGADO) {
-      Object.assign(shader.uniforms, UNIFORMS_PINTADO);
-      shader.fragmentShader = PINTADO_CHAO_DECL + trocarUma(shader.fragmentShader, PINTADO_CHAO_ANCORA, PINTADO_CHAO);
-    }
   };
   const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
-  mat.customProgramCacheKey = () => `${chaveAnterior}|chao${ESTILO2_LIGADO ? '-e2' : ''}`;
+  mat.customProgramCacheKey = () => `${chaveAnterior}|chao`;
 
   const atualizar = (s: Superficie, _clima: EstadoClima | null, estacao: number): void => {
     if (!s || !s.textura) return;

@@ -32,15 +32,6 @@ import {
 import { OTIM } from './otim';
 import { CHEIA_MAX } from './sim/chuva_agua';
 import { PASSO_ESTILO, estilizarLote, mesmoEstilo, type ParamsEstiloGrama } from './sim/grama_estilo';
-import {
-  ESTILO2_LIGADO,
-  PINTADO_CARTAO,
-  PINTADO_CERDA,
-  PINTADO_VERTICE_DECL,
-  UNIFORMS_PINTADO,
-  alturaMaxima,
-  pintadoEscondeTrecho,
-} from './estilo2_glsl';
 
 /**
  * GRAMA — a metade de desenho (fatia de 2026-11-29; gramado CHEIO em 2026-11-30).
@@ -1530,8 +1521,6 @@ export function criarSistemaGrama(
       shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', frag);
       shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL_CIMA);
       shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', SOMBRA_UMA_AMOSTRA);
-      // Estudo ESTILO2 (só com `?estilo2=`): os uniforms do chão pintado.
-      if (ESTILO2_LIGADO) Object.assign(shader.uniforms, UNIFORMS_PINTADO);
     };
     // A chave do programa carrega a de antes (o `|nuvem`): sem isso os dois
     // materiais disputariam o mesmo programa em cache e um perderia a nuvem.
@@ -1553,11 +1542,11 @@ export function criarSistemaGrama(
   if (nuvens) comSombraDeNuvens(matCartao, nuvens);
   patch(
     matCartao,
-    ESTILO2_LIGADO ? CARTAO_VERTICE_DECL + PINTADO_VERTICE_DECL : CARTAO_VERTICE_DECL,
-    ESTILO2_LIGADO ? CARTAO_VERTICE_CODIGO + PINTADO_CARTAO : CARTAO_VERTICE_CODIGO,
+    CARTAO_VERTICE_DECL,
+    CARTAO_VERTICE_CODIGO,
     CARTAO_FRAGMENTO_DECL,
     CARTAO_FRAGMENTO_CODIGO,
-    ESTILO2_LIGADO ? 'grama-cartao-e2' : 'grama-cartao'
+    'grama-cartao'
   );
   comEstiloPorInstancia(matCartao);
   // L2.2: o pré-passe de profundidade do carpete (depois de TODOS os patches
@@ -1569,11 +1558,11 @@ export function criarSistemaGrama(
   if (nuvens) comSombraDeNuvens(matGrama, nuvens);
   patch(
     matGrama,
-    ESTILO2_LIGADO ? GRAMA_VERTICE_DECL + PINTADO_VERTICE_DECL : GRAMA_VERTICE_DECL,
-    ESTILO2_LIGADO ? GRAMA_VERTICE_CODIGO + PINTADO_CERDA : GRAMA_VERTICE_CODIGO,
+    GRAMA_VERTICE_DECL,
+    GRAMA_VERTICE_CODIGO,
     GRAMA_FRAGMENTO_DECL,
     GRAMA_FRAGMENTO_CODIGO,
-    ESTILO2_LIGADO ? 'grama-e2' : 'grama'
+    'grama'
   );
   comEstiloPorInstancia(matGrama);
 
@@ -1753,16 +1742,6 @@ export function criarSistemaGrama(
         malha.intersectsFrustum = function (this: THREE.InstancedMesh, frustum: THREE.Frustum): boolean {
           return frustum.intersectsBox(_caixaGrama.copy(caixaDoRecorte()).applyMatrix4(this.matrixWorld));
         };
-        if (ESTILO2_LIGADO && (nome === 'cartoes' || nome === 'tufos')) {
-          // Estudo ESTILO2 (chão pintado): o trecho longe do lobo sai inteiro.
-          const alturaMax = alturaMaxima(matrizes, inicio, fim);
-          const recorte = malha.intersectsFrustum;
-          malha.intersectsFrustum = function (this: THREE.InstancedMesh, frustum: THREE.Frustum): boolean {
-            if (!recorte.call(this, frustum)) return false;
-            const alta = GRAMA_ALTA[0] / Math.max(1e-3, uniforms.uGramaAltura.value as number);
-            return !pintadoEscondeTrecho(_caixaGrama, alturaMax, alta, nome === 'tufos');
-          };
-        }
         // L3.2: a mesma caixa entra na caixa do chunk (`recorte_chunks`).
         definirVolumeDeRecorte(malha, { caixa: caixaDoRecorte, dono: malha });
         // L2.2 [reserva]: a grama antes do chão (o chão vai a `LessDepth`).

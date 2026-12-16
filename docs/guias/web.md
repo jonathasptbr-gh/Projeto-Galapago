@@ -228,8 +228,10 @@ operador sobre o [estudo PX](../ESTUDO-PX-ESTILO.md), 2026-12-14.
   do momento (`AUTOMÁTICA · 85%`). Não troca ALTA/MÉDIA/BAIXA nem a grama.
 
 Protótipo do [estudo ESTILO2](../ESTUDO-ESTILO2.md) atrás de `?estilo2=`
-(`xbr`, `aquarela`, `chao`, `aquarelachao`, `normal`): sem o parâmetro
-nenhum trecho dele compila e o quadro é o de sempre.
+(`xbr` ou `normal`; [`estilo2.ts`](../../web/src/estilo2.ts)): sem o
+parâmetro o módulo nem é criado e o quadro é o de sempre. A aquarela e o
+chão pintado do estudo foram descartados pelo operador e o código saiu; o
+xBR é a base do futuro modo Artístico.
 
 Comparar no aparelho: `?perf=1` mostra o FPS médio, o 1% pior, o p95 e o p99
 do quadro, o DPR e a resolução do alvo (`w×h`) e, se o navegador tiver

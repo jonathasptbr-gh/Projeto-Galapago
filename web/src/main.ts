@@ -168,8 +168,7 @@ import { OTIM } from './otim';
 import { conferirMatrizes, congelarFixo, sincronizarCongelados } from './matrizes_fixas';
 import { definirSubidaDaGrama } from './grama_view';
 import { ModoImagem } from './estilo_imagem';
-import { Estilo2 } from './estilo2';
-import { ESTILO2_INICIAL } from './estilo2_glsl';
+import { ESTILO2_INICIAL, Estilo2 } from './estilo2';
 import { CHAVE_IMAGEM, imagemInicial, proximaImagem } from './sim/imagem';
 
 const FIXED = 1 / 60;
@@ -267,7 +266,7 @@ pipeline.aquecer();
 const modoImagem = new ModoImagem(pipeline, rig.focus);
 modoImagem.aplicar(imagemInicial(lerPreferencia(CHAVE_IMAGEM)), dprDoPerfil());
 hud.setImagem(modoImagem.rotulo, modoImagem.nome === 'normal');
-// Estudo ESTILO2 (docs/ESTUDO-ESTILO2.md): só com `?estilo2=`; sem ele, null.
+// ESTILO2 (docs/ESTUDO-ESTILO2.md): o xBR só com `?estilo2=`; sem ele, null.
 const estilo2 = ESTILO2_INICIAL !== null ? new Estilo2(pipeline, rig.focus) : null;
 estilo2?.usar(ESTILO2_INICIAL ?? 'normal');
 hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
@@ -2647,12 +2646,6 @@ function loop(now: number): void {
     (world.grama.uniforms.uPassagem.value as Float32Array).set(passagem.dados);
     (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
     (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
-    estilo2?.quadro({
-      loboX: c.x,
-      loboZ: c.z,
-      vento: { dir: world.wind.dir.value, forca: world.wind.force.value, tempo: world.wind.time.value },
-      grama: world.grama.uniforms,
-    });
   }
   atualizarPegadas(dt);
   desempenho.marca(F.pegadas);

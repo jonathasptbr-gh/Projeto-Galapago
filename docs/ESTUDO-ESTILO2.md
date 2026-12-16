@@ -5,6 +5,14 @@
 > documento de decisão; o operador escolhe o que vira opção do jogo. O
 > protótipo está publicado atrás do parâmetro `?estilo2=`. Sem o parâmetro,
 > nada muda: o padrão e a opção IMAGEM ficam como estavam.
+>
+> **Desfecho (operador, 2026-12-16):** o xBR é o caminho e vira a base do
+> modo Artístico ([roteiro](ROADMAP.md), linha "Estilo de imagem (PX)"). A
+> aquarela e o chão pintado foram descartados e o código deles **saiu do
+> jogo** no mesmo dia: hoje só `?estilo2=xbr` e `?estilo2=normal` existem
+> (qualquer outro valor abre o Normal), em [`estilo2.ts`](../web/src/estilo2.ts)
+> e [`sim/estilo2.ts`](../web/src/sim/estilo2.ts). O resto deste documento
+> e as capturas em `estudos/estilo2/` ficam como registro do que foi medido.
 
 ## O que foi testado
 
@@ -23,8 +31,8 @@ Para abrir no celular (semente 42; troque o valor de `estilo2`):
 Com o parâmetro, não mexa na opção IMAGEM: ela troca o passe final e
 desfaz o estilo do estudo até recarregar. O HUD continua nítido em todos (é
 HTML). Código: [`estilo2.ts`](../web/src/estilo2.ts) (passes finais e troca
-na hora), [`estilo2_glsl.ts`](../web/src/estilo2_glsl.ts) (chão pintado nos
-shaders da grama e do chão) e [`sim/estilo2.ts`](../web/src/sim/estilo2.ts)
+na hora), `estilo2_glsl.ts` (chão pintado nos shaders da grama e do chão,
+removido) e [`sim/estilo2.ts`](../web/src/sim/estilo2.ts)
 (regras puras, com [testes](../web/tests/estilo2.test.ts)).
 
 ### Pixel 1/3 com xBR

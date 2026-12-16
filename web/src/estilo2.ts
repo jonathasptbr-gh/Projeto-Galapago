@@ -1,31 +1,31 @@
 /**
- * ESTUDO ESTILO2 (pedido do operador, 2026-12-16; `docs/ESTUDO-ESTILO2.md`):
- * protótipo atrás de `?estilo2=`, no `Pipeline` e nos shaders da grama e do
- * chão. Sem o parâmetro este módulo nem é criado (`main.ts`) e os trechos de
- * `estilo2_glsl.ts` não entram em shader nenhum: o quadro é o de sempre.
+ * ESTILO2 (estudo do operador, 2026-12-16; `docs/ESTUDO-ESTILO2.md`): o xBR,
+ * atrás de `?estilo2=xbr`, base do futuro modo Artístico. Sem o parâmetro
+ * este módulo nem é criado (`main.ts`): o quadro é o de sempre. A aquarela e
+ * o chão pintado do estudo foram descartados pelo operador e o código saiu.
  *
- * - **xbr**: o Pixel 1/3 da opção IMAGEM (a mesma câmera em degraus, travada
- *   na grade) com a ampliação **xBR nível 2** (Hyllian) no lugar da crua.
- *   Escolhida contra o MMPX (só 2×, grade inteira) e o ScaleFX (3× exato e em
- *   4–5 passes com alvos intermediários): o xBR-lv2 é um passe só, decide a
- *   borda pela fração do texel e por isso aceita a escala não inteira e a
- *   afim do giro em degraus do Pixel 1/3. 21 leituras por pixel da tela.
- * - **aquarela**: a cena em 1/2 e, no passe final, borda escurecida onde a
- *   cor muda, granulação do pigmento no relevo do papel, um leve vazamento
- *   (a leitura escorre ~1 texel por um campo lento) e o papel por cima em
- *   resolução CHEIA (`sim/estilo2.papelAquarela`). O modelo da cor é o de
- *   Bousseau et al. (2006): `C' = C − (C − C²)(d − 1)`, densidade `d` — a
- *   borda e o vale do papel escurecem na própria cor, sem contorno preto.
- * - **chao**: a grama baixa de cartões vira pincelada no shader do chão,
- *   longe do lobo (`estilo2_glsl.ts`).
- * - **aquarelachao**: aquarela + chão pintado.
+ * O Pixel 1/3 da opção IMAGEM (a mesma câmera em degraus, travada na grade)
+ * com a ampliação **xBR nível 2** (Hyllian) no lugar da crua. Escolhida contra
+ * o MMPX (só 2×, grade inteira) e o ScaleFX (3× exato e em 4–5 passes com
+ * alvos intermediários): o xBR-lv2 é um passe só, decide a borda pela fração
+ * do texel e por isso aceita a escala não inteira e a afim do giro em degraus
+ * do Pixel 1/3. 21 leituras por pixel da tela.
  */
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import type { Pipeline } from './render';
 import { GanchoPixel, LEITURA_PADRAO, MARGEM_PIXEL } from './estilo_imagem';
 import { ESCALA_PIXEL } from './sim/imagem';
-import { ESCALA_AQUARELA, papelAquarela, partesEstilo2, type NomeEstilo2 } from './sim/estilo2';
-import { UNIFORMS_PINTADO, trocarUma } from './estilo2_glsl';
+import { estilo2DaUrl, type NomeEstilo2 } from './sim/estilo2';
+
+/** O estilo do endereço; `null` = o jogo de sempre. */
+export const ESTILO2_INICIAL = estilo2DaUrl(typeof location !== 'undefined' ? location.search : '');
+
+/** Troca exata de uma ocorrência (o trecho do shader mudou → erro claro). */
+export function trocarUma(fonte: string, antigo: string, novo: string): string {
+  const i = fonte.indexOf(antigo);
+  if (i < 0 || fonte.indexOf(antigo, i + 1) >= 0) throw new Error(`estilo2: trecho mudou: ${antigo.slice(0, 40)}`);
+  return fonte.slice(0, i) + novo + fonte.slice(i + antigo.length);
+}
 
 /** xBR-lv2 sobre o alvo pequeno; `p` é a posição contínua em texels (y para cima). */
 const GLSL_XBR = `
@@ -117,93 +117,17 @@ export function fragmentoXbr(base: string): string {
           vec3 col = xbr(texelCont);`);
 }
 
-/** Lado da textura do papel (1 texel = 1 pixel da tela). */
-const LADO_PAPEL = 256;
-
-/** Passe final da aquarela: leitura com vazamento e borda; pigmento e papel no fim. */
-export function fragmentoAquarela(base: string): string {
-  let f = trocarUma(base, 'varying vec2 vUv;', `varying vec2 vUv;
-        uniform sampler2D tPapel;
-        uniform vec4 uAquarela;`);
-  f = trocarUma(f, LEITURA_PADRAO, `vec2 aqPx = 1.0 / uResolution;
-          vec4 aqPapel = texture2D(tPapel, gl_FragCoord.xy / ${LADO_PAPEL.toFixed(1)});
-          vec4 aqLento = texture2D(tPapel, gl_FragCoord.xy / 1024.0 + vec2(0.31, 0.17));
-          float aqAguada = texture2D(tPapel, gl_FragCoord.xy / 2900.0 + vec2(0.63, 0.41)).g;
-          // Vazamento: a cor escorre ~1 texel por um campo lento (não é desfoque).
-          vec2 aqVaza = (aqLento.gb - 0.5) * (2.0 * uAquarela.z) * aqPx;
-          vec3 col = texture2D(tScene, vUv + aqVaza).rgb;
-          // Borda: onde a FORMA muda (copa × chão, água × margem) o pigmento se
-          // acumula nos dois lados. Média perto (1,5 texel) contra média longe
-          // (3,5 texels): a lâmina de grama sozinha não conta como borda.
-          vec3 aqPerto = texture2D(tScene, vUv + vec2(1.5, 1.5) * aqPx).rgb + texture2D(tScene, vUv + vec2(-1.5, 1.5) * aqPx).rgb +
-                         texture2D(tScene, vUv + vec2(1.5, -1.5) * aqPx).rgb + texture2D(tScene, vUv + vec2(-1.5, -1.5) * aqPx).rgb;
-          vec3 aqLonge = texture2D(tScene, vUv + vec2(3.5, 0.0) * aqPx).rgb + texture2D(tScene, vUv - vec2(3.5, 0.0) * aqPx).rgb +
-                         texture2D(tScene, vUv + vec2(0.0, 3.5) * aqPx).rgb + texture2D(tScene, vUv - vec2(0.0, 3.5) * aqPx).rgb;
-          float aqBorda = smoothstep(0.03, 0.12, length(sqrt(max(aqPerto * 0.25, 0.0)) - sqrt(max(aqLonge * 0.25, 0.0))));`);
-  return trocarUma(f, 'gl_FragColor = vec4(srgb, 1.0);', `float aqL = dot(srgb, LUMA);
-          float aqD = 1.0 + uAquarela.x * (aqBorda - 0.2)
-            + uAquarela.y * (0.5 - aqPapel.r) * (1.0 - 0.6 * aqL)
-            + 0.22 * (aqAguada - 0.5);
-          srgb = clamp(srgb - (srgb - srgb * srgb) * (aqD - 1.0), 0.0, 1.0);
-          // O papel em resolução cheia: o relevo iluminado de lado.
-          srgb = clamp(srgb * (1.0 + uAquarela.w * (aqPapel.a - 0.5)), 0.0, 1.0);
-          gl_FragColor = vec4(srgb, 1.0);`);
-}
-
-function texturaPapel(): THREE.DataTexture {
-  const t = new THREE.DataTexture(papelAquarela(LADO_PAPEL), LADO_PAPEL, LADO_PAPEL, THREE.RGBAFormat);
-  t.wrapS = THREE.RepeatWrapping;
-  t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearFilter;
-  t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = false;
-  t.colorSpace = THREE.NoColorSpace;
-  t.needsUpdate = true;
-  return t;
-}
-
-const VERT_TELA = `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = vec4(position.xy, 0.0, 1.0);
-  }
-`;
-
-/** As forças da aquarela (borda, granulação, vazamento em texels, papel); `&aq=b,g,v,p` muda. */
-function forcasAquarela(): THREE.Vector4 {
-  const v = new THREE.Vector4(0.45, 0.6, 1.0, 0.16);
-  const s = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('aq') : null;
-  const n = (s ?? '').split(',').map(Number);
-  if (n.length === 4 && n.every(Number.isFinite)) v.set(n[0], n[1], n[2], n[3]);
-  return v;
-}
-
-/** O que o laço passa por quadro (vento das árvores e a grama da janela). */
-export interface QuadroEstilo2 {
-  loboX: number;
-  loboZ: number;
-  vento: { dir: THREE.Vector2; forca: number; tempo: number };
-  grama: Record<string, THREE.IUniform> | null;
-}
-
-/** O estudo ligado: troca de estilo na hora e os uniforms do chão pintado. */
+/** O estudo ligado: troca de estilo na hora (`__GALAPAGO__.estilo2.usar`). */
 export class Estilo2 {
   nome: NomeEstilo2 = 'normal';
-  /** Os uniforms do chão pintado (captura e calibração no navegador). */
-  readonly pintado = UNIFORMS_PINTADO;
   private xbr: GanchoPixel | null = null;
-  private aquarela: THREE.ShaderMaterial | null = null;
 
   constructor(private readonly p: Pipeline, private readonly foco: THREE.Vector3) {}
 
   usar(nome: NomeEstilo2): void {
     const p = this.p;
-    const partes = partesEstilo2(nome);
-    const liga = UNIFORMS_PINTADO.uPintado.value as THREE.Vector3;
-    liga.x = liga.z = partes.chao ? 1 : 0;
     this.nome = nome;
-    if (partes.pixel) {
+    if (nome === 'xbr') {
       this.xbr ??= new GanchoPixel(p, this.foco, fragmentoXbr);
       this.xbr.reiniciar();
       p.estiloImagem = this.xbr;
@@ -212,40 +136,7 @@ export class Estilo2 {
       return;
     }
     p.estiloImagem = null;
-    if (partes.aquarela) {
-      if (!this.aquarela) {
-        p.uniforms.tPapel = { value: texturaPapel() };
-        p.uniforms.uAquarela = { value: forcasAquarela() };
-        this.aquarela = new THREE.ShaderMaterial({
-          uniforms: p.uniforms,
-          depthTest: false,
-          depthWrite: false,
-          vertexShader: VERT_TELA,
-          fragmentShader: fragmentoAquarela(p.fragmentoFinal),
-        });
-      }
-      p.trocarMaterialFinal(this.aquarela);
-      p.setScale(ESCALA_AQUARELA);
-      return;
-    }
     p.trocarMaterialFinal(null);
     p.setScale(100);
-  }
-
-  /** Por quadro: o lobo, o vento e as cores da grama para o chão pintado. */
-  quadro(q: QuadroEstilo2): void {
-    const u = UNIFORMS_PINTADO;
-    const lobo = u.uPintadoLobo.value as THREE.Vector4;
-    lobo.x = q.loboX;
-    lobo.y = q.loboZ;
-    (u.uPintadoVento.value as THREE.Vector4).set(q.vento.dir.x, q.vento.dir.y, q.vento.forca, q.vento.tempo);
-    const g = q.grama;
-    if (!g) return;
-    (u.uPintadoGramaA.value as THREE.Vector3).copy(g.uGramaA.value as THREE.Vector3);
-    (u.uPintadoGramaB.value as THREE.Vector3).copy(g.uGramaB.value as THREE.Vector3);
-    (u.uPintadoBaseCor.value as THREE.Vector3).copy(g.uGramaBaseCor.value as THREE.Vector3);
-    const tom = u.uPintadoTom.value as THREE.Vector3;
-    tom.x = g.uGramaBaseTom.value as number;
-    tom.y = g.uGramaPontaTom.value as number;
   }
 }
