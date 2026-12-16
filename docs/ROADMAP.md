@@ -66,8 +66,8 @@ não o mesmo pixel; não reduzir a densidade da grama; mensagens marcadas
 **DECISÃO / ENTREGA / AVISO / ESTADO**; **uma sessão = um lote**, publica,
 relata e para; **código primeiro** ([protocolo](PROTOCOLO-AGENTES.md)).
 
-**Esperando o operador** (estado de 2026-12-16, versão 0.1.52): testar a
-pinça do zoom (0.1.51+); TESTE DE GPU e registro andando na mata do lote 9b
+**Esperando o operador** (estado de 2026-12-16, versão 0.1.52; a pinça do zoom
+da 0.1.51 foi dada como ok pelo operador até aviso em contrário): TESTE DE GPU e registro andando na mata do lote 9b
 (0.1.34); registro em zoom 25 passando por lagos (lote 11, 0.1.29); conferir
 a opção IMAGEM, boot e trocas da geração, nuvem da cratera e o B32.
 
