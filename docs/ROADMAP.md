@@ -40,6 +40,10 @@ não acima) mantém o foco, as camadas, o Estacionamento e o conceito; a
 **gerência** mantém [Frentes em paralelo](#frentes-em-paralelo) e
 [Bugs](#bugs), transforma itens em lotes e abre as sessões. Nenhuma das duas
 escreve código. O que a direção fecha chega à gerência pelo operador.
+**Nenhum item entra na fila sem o conceito polido com o operador**
+(operador, 2026-12-16): a direção pergunta o design de cada peça antes de
+liberar; versão crua é execução barata de um conceito sólido, não conceito
+raso — só assim a sessão sabe o que pode economizar ou deixar para depois.
 
 ---
 
@@ -101,6 +105,7 @@ aceite pelos testes e pelo navegador. Tudo atrás da opção
 | E3 | **Noite, sono e frio** — publicado (2026-12-16; [guia](guias/criatura.md#noite-sono-e-frio-e3)): parar 3 s com sono baixo ou à noite dorme, andar acorda; barra CALOR é o teto da estamina; calor extremo fora | dormir recupera o sono (mais rápido sob copa ou abrigo); a temperatura do lugar e da hora (GL1) vira necessidade: frio demais gasta estamina e depois vida; molhar-se na chuva ou na água piora o frio | E1 |
 | E4 | **Perigo mínimo** — publicado (2026-12-16; [guia](guias/criatura.md#perigo-mínimo-e4)) | um predador de forma simples aparece às vezes, **de dia ou de noite**, persegue e morde; correr, pular ou entrar na água funda faz escapar; uma presa pequena foge e pode ser comida (dieta onívora na versão crua); o fogo que já existe queima | E1 |
 | E5 | **Fases e relatório noturno** — publicado (2026-12-16; [guia](guias/criatura.md#fases-e-relatório-noturno-e5)): bola de pelo 1 dia, filhote até 3 dias, adulto; a escolha pega com 60 % de chance (+10 % no traço), senão nada; o relatório pausa o jogo; idade e escolhas fora do save | bola de pelo → filhote → adulto, com relógio de teste acelerado como opção; ao anoitecer, relatório em texto com 3 opções numa categoria (locomoção) que mudam um número (velocidade, pulo ou resistência ao frio); a escolha favorece, não garante | E3, E4 |
+| E1b | **Barra unificada** — conceito fechado com o operador (2026-12-16), espera o "sim" | refaz a barra e a energia do E1/E3 pelo [conceito](conceito/nucleo.md#necessidades-e-barra-unificada): caixa de vida com a linha fome \| sede \| sono (cor + ícone), sem estamina separada; cada ação gasta pela sua receita (fome = habilidades, sede = movimento, sono = estar acordado e cada comando); trecho zerado tira vida e bloqueia (habilidades, corrida e pulo; sono zerado: ela vai dormir sozinha); a caixa ferida aperta os três trechos; frio, calor e queimadura viram ícone com dano baixo | E1–E5 |
 | E6 | **Jogar o esqueleto** | o operador joga algumas vidas inteiras; a direção leva um roteiro curto de perguntas (do que senti falta, o que foi chato, onde o mundo ajudou ou atrapalhou); as respostas decidem a ordem do músculo | E1–E5 |
 
 No esqueleto o **controle é direto**, como hoje (operador, 2026-12-16): sinal

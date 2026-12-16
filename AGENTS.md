@@ -83,7 +83,8 @@
 - **Direção:** uma sessão de direção, aberta pelo operador ao lado da
   gerência (não acima), mantém o foco, as camadas do roadmap (esqueleto,
   músculo, pele), o Estacionamento e o conceito; também não escreve código.
-  O que ela fecha chega à gerência pelo operador (2026-12-16).
+  O que ela fecha chega à gerência pelo operador (2026-12-16), e nada entra
+  na fila sem o conceito polido com o operador.
 - Ao terminar um item, atualizar o guia afetado e o roadmap; não escrever
   diário de sessão.
 - Fora do produto, e fora dos três tipos acima: o manual da **máquina**

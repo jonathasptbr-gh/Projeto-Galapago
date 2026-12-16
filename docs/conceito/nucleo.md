@@ -87,13 +87,42 @@ provar o loop e descobrir o que o mundo precisa ter. Os itens são E1–E6 do
 
 ## Necessidades e barra unificada
 
-- **Necessidades:** fome, sede, sono, temperatura (frio e calor pelo lugar,
-  ligados ao mapa global) e segurança (medo de predador, fogo, tempestade).
-- **Barra unificada, sempre visível:** uma barra grande de **vida geral** com
-  as barras internas de **estamina, fome, sede e sono** dentro dela. Tudo é
-  entrelaçado: perder vida reduz a estamina, e fome, sede ou sono sem
-  reposição descontam vida e estamina. O desenho visual da barra é um item
-  próprio.
+Conceito polido com o operador em 2026-12-16 (perguntas da direção). Vale
+já para o esqueleto: a versão crua pode ser simples no desenho, não na regra.
+
+- **Uma barra só, na base da tela.** A **vida é a caixa**. Dentro dela, uma
+  **linha com três trechos lado a lado — fome | sede | sono** —, cada um com
+  a sua cor e um ícone pequeno, sem texto nem número.
+- **As necessidades são a energia.** Não há estamina separada: toda ação,
+  de caminhar a usar habilidade, gasta um ou mais trechos; ficar parado
+  quase não gasta. Cada ação tem a sua **receita**, desproporcional: puxa
+  sobretudo o trecho do seu tipo e um pouco dos outros.
+  - **Fome = habilidades e ataque.** As habilidades (no esqueleto, as de
+    teste: cratera, água, fogo, vento) gastam fome.
+  - **Sede = movimento:** correr, acrobacias (pulo), nadar, andar.
+  - **Sono = respostas e instintos:** cai devagar enquanto ela está
+    acordada, e **cada comando do jogador custa um pouco** — quanto mais se
+    controla o animal, mais ele cansa (no músculo: mandar contra a vontade
+    dela cansa mais). Dormir repõe.
+- **Trecho vazio, ação fraca:** a ação que precisa de um trecho zerado ainda
+  sai, mas fraca — salvo os bloqueios abaixo.
+- **Trecho zerado tira vida** e traz o seu efeito:
+  - **fome zerada:** não usa habilidades, ataque com dano reduzido;
+  - **sede zerada:** não corre nem faz acrobacias;
+  - **sono zerado:** perde quase todo o controle — ela decide sozinha: na
+    versão crua, ignora a maior parte dos comandos, procura a copa ou toca
+    mais perto e deita; se demorar, desmaia onde estiver.
+- **Caixa e linha se apertam:** o dano encolhe a caixa, e a linha não cabe
+  além dela — **os três trechos perdem juntos a mesma proporção do
+  máximo** (ferido a 60 %, cada um só enche até 60 %). Ferimento vira menos
+  energia.
+- **Recuperar vida:** com as necessidades cheias, a caixa se expande até um
+  teto **proporcional a quanto elas estão cheias**: vida máxima só com os
+  três trechos no máximo.
+- **Frio, calor e queimadura não são trechos:** são um **ícone no canto da
+  caixa** que tira vida por segundo, pouco e constante. O **frio também
+  gasta fome** e o **calor gasta sede**.
+- **Segurança (medo)** não entra na barra: fica para a linguagem corporal.
 - **Linguagem corporal** para o que não está na barra: medo, vontades e
   personalidade (postura, orelhas, andar, som).
 - **Leitura do drone:** serve **só para o ambiente** (uma leitura rápida e
