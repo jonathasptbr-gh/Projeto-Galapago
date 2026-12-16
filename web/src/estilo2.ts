@@ -1,6 +1,7 @@
 /**
  * ESTILO2 (estudo do operador, 2026-12-16; `docs/ESTUDO-ESTILO2.md`): o xBR,
- * atrás de `?estilo2=xbr`, base do futuro modo Artístico. Sem o parâmetro
+ * atrás de `?estilo2=xbr`, base do modo Artístico, e a pintura dele (AC11a,
+ * `?estilo2=pintura`, `estilo_pintura.ts`). Sem o parâmetro
  * este módulo nem é criado (`main.ts`): o quadro é o de sempre. A aquarela e
  * o chão pintado do estudo foram descartados pelo operador e o código saiu.
  *
@@ -15,7 +16,8 @@ import type * as THREE from 'three';
 import type { Pipeline } from './render';
 import { GanchoPixel, LEITURA_PADRAO, MARGEM_PIXEL } from './estilo_imagem';
 import { ESCALA_PIXEL } from './sim/imagem';
-import { estilo2DaUrl, type NomeEstilo2 } from './sim/estilo2';
+import { estilo2DaUrl, pinturaDaUrl, type NomeEstilo2 } from './sim/estilo2';
+import { GanchoPintura } from './estilo_pintura';
 
 /** O estilo do endereço; `null` = o jogo de sempre. */
 export const ESTILO2_INICIAL = estilo2DaUrl(typeof location !== 'undefined' ? location.search : '');
@@ -121,12 +123,22 @@ export function fragmentoXbr(base: string): string {
 export class Estilo2 {
   nome: NomeEstilo2 = 'normal';
   private xbr: GanchoPixel | null = null;
+  /** AC11a: a pintura (`estilo_pintura.ts`); `ajustar` troca os números na hora. */
+  pintura: GanchoPintura | null = null;
 
   constructor(private readonly p: Pipeline, private readonly foco: THREE.Vector3) {}
 
   usar(nome: NomeEstilo2): void {
     const p = this.p;
     this.nome = nome;
+    if (nome === 'pintura') {
+      this.pintura ??= new GanchoPintura(p, this.foco, pinturaDaUrl(typeof location !== 'undefined' ? location.search : ''));
+      this.pintura.reiniciar();
+      p.estiloImagem = this.pintura;
+      p.trocarMaterialFinal(this.pintura.material);
+      p.setScale(ESCALA_PIXEL * MARGEM_PIXEL);
+      return;
+    }
     if (nome === 'xbr') {
       this.xbr ??= new GanchoPixel(p, this.foco, fragmentoXbr);
       this.xbr.reiniciar();

@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { configurarQualidadeAgua } from './agua_relevo_view';
 import { OTIM } from './otim';
+import { etapasPintura } from './estilo_pintura';
 import type { PerfilQualidade } from './qualidade';
 import type { Pipeline } from './render';
 import { INTERCALADO_PADRAO, OPCOES_PADRAO, TesteGpu, textoResultado, type EtapaGpu, type OpcoesTesteGpu } from './teste_gpu';
@@ -337,6 +338,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       },
     },
   );
+  etapas.push(...etapasPintura(pipeline));
   for (const dpr of [1.5, 1]) {
     if (pipeline.dpr <= dpr) continue;
     etapas.push({

@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEITURA_PADRAO } from '../src/estilo_imagem';
 import { ESTILO2_INICIAL, fragmentoXbr, trocarUma } from '../src/estilo2';
-import { ESTILOS2, estilo2DaUrl } from '../src/sim/estilo2';
+import { ESTILOS2, PINTURA_PADRAO, estilo2DaUrl, pinturaDaUrl } from '../src/sim/estilo2';
+import { LEITURA_XBR, LINHA_BRUMA, etapasPintura, fragmentoFinalPintura, fragmentoPintura } from '../src/estilo_pintura';
+import type { Pipeline } from '../src/render';
 
 describe('estudo ESTILO2: parâmetro do endereço', () => {
   it('sem ?estilo2= o estudo fica desligado (nada compila)', () => {
@@ -18,8 +20,8 @@ describe('estudo ESTILO2: parâmetro do endereço', () => {
     expect(estilo2DaUrl('?estilo2=pixel9')).toBe('normal');
   });
 
-  it('só o xBR e o Normal sobraram (aquarela e chão pintado descartados)', () => {
-    expect([...ESTILOS2]).toEqual(['normal', 'xbr']);
+  it('normal, xBR e pintura (aquarela e chão pintado descartados)', () => {
+    expect([...ESTILOS2]).toEqual(['normal', 'xbr', 'pintura']);
     expect(estilo2DaUrl('?estilo2=aquarela')).toBe('normal');
     expect(estilo2DaUrl('?estilo2=chao')).toBe('normal');
   });
@@ -45,5 +47,63 @@ describe('estudo ESTILO2: trechos de shader', () => {
     expect(trocarUma('a X b', 'X', 'Y')).toBe('a Y b');
     expect(() => trocarUma('nada', 'X', 'Y')).toThrow();
     expect(() => trocarUma('X X', 'X', 'Y')).toThrow();
+  });
+});
+
+describe('AC11a: pintura', () => {
+  const render = readFileSync(new URL('../src/render.ts', import.meta.url), 'utf8');
+  const base = `varying vec2 vUv;\nconst vec3 LUMA = vec3(1.0);\nvoid main() { ${LEITURA_PADRAO}\n  ${LINHA_BRUMA}\n  gl_FragColor = vec4(srgb, 1.0);\n}`;
+
+  it('a linha da bruma lisa existe uma vez no render.ts', () => {
+    expect(render.split(LINHA_BRUMA).length - 1).toBe(1);
+  });
+
+  it('passe final: xBR lendo o alvo pintado, sem a bruma lisa', () => {
+    const f = fragmentoFinalPintura(base);
+    expect(f).toContain('uniform sampler2D tPintura;');
+    expect(f).toContain('texture2D(tPintura, (e + vec2(dx, dy) + 0.5) / uResolution)');
+    expect(f).not.toContain(LEITURA_XBR);
+    expect(f).not.toContain(LINHA_BRUMA);
+    expect(f).toContain('float bruma = 0.0;');
+  });
+
+  it('passe da pintura: raio no programa, preso em 1–3', () => {
+    expect(fragmentoPintura(2)).toContain('#define RAIO 2');
+    expect(fragmentoPintura(9)).toContain('#define RAIO 3');
+    expect(fragmentoPintura(0)).toContain('#define RAIO 1');
+  });
+
+  it('sem rosa: a sombra fria nunca sobe o vermelho e a luz quente nunca sobe o azul', () => {
+    const f = fragmentoPintura(2);
+    const vetor = (nome: string) => {
+      const m = f.match(new RegExp(`const vec3 ${nome} = vec3\\(([^)]*)\\) / ([0-9.]+);`));
+      expect(m).not.toBeNull();
+      const [r, g, b] = m![1].split(',').map(Number);
+      const k = Number(m![2]);
+      return { r: r / k, g: g / k, b: b / k, luma: (0.2126 * r + 0.7152 * g + 0.0722 * b) / k };
+    };
+    const frio = vetor('FRIO');
+    const quente = vetor('QUENTE');
+    const longe = vetor('LONGE');
+    for (const v of [frio, quente, longe]) expect(v.luma).toBeCloseTo(1, 2);
+    expect(frio.r).toBeLessThan(1);
+    expect(frio.b).toBeGreaterThan(frio.g);
+    expect(quente.b).toBeLessThan(1);
+    expect(quente.r).toBeGreaterThan(quente.g);
+    // Magenta = vermelho e azul acima do verde: nenhum dos três é.
+    for (const v of [frio, quente, longe]) expect(v.r > v.g && v.b > v.g).toBe(false);
+  });
+
+  it('&pinta=: padrão, ordem, faixas e valores inválidos', () => {
+    expect(pinturaDaUrl('')).toEqual(PINTURA_PADRAO);
+    expect(pinturaDaUrl('?pinta=3,4,0.2,0.1,0.9,0.3')).toEqual({ raio: 3, tons: 4, frio: 0.2, quente: 0.1, longe: 0.9, borda: 0.3 });
+    expect(pinturaDaUrl('?pinta=9,1,-1,2,,x')).toEqual({ ...PINTURA_PADRAO, raio: 3, tons: 3, frio: 0, quente: 1 });
+    expect(pinturaDaUrl('?pinta=1.6')).toEqual({ ...PINTURA_PADRAO, raio: 2 });
+  });
+});
+
+describe('AC11a: etapa do TESTE DE GPU', () => {
+  it('sem a pintura ligada, nenhuma etapa a mais', () => {
+    expect(etapasPintura({ estiloImagem: null } as unknown as Pipeline)).toEqual([]);
   });
 });
