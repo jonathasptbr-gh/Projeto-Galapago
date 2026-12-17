@@ -31,7 +31,8 @@ provar o loop e descobrir o que o mundo precisa ter. Os itens são E1–E6 do
 - **Aceite de cada item:** dá para morrer disso e dá para evitar, jogando
   no celular.
 - **Decisões do operador para o esqueleto** (2026-12-16): **controle
-  direto**, como hoje — sinal e vínculo ficam para o músculo; sem comer ou
+  direto** pelo traço, com uma [afinidade mínima](#afinidade-mínima)
+  (2026-12-17) — o vínculo completo fica para o músculo; sem comer ou
   beber, a criatura aguenta **~2–3 dias de jogo** (15–20 min reais) até
   perder vida; a nova bola de pelo nasce **na origem da semente**, no mesmo
   mundo; um predador genérico que aparece **a qualquer hora**, sem
@@ -40,7 +41,7 @@ provar o loop e descobrir o que o mundo precisa ter. Os itens são E1–E6 do
   onívora; o fruto comido some até a regra da janela trazê-lo de volta (a
   memória do mundo é músculo); o relatório começa só com a categoria
   locomoção.
-- **Fica para o músculo:** sinal e vínculo, cargas de salvamento,
+- **Fica para o músculo:** o vínculo completo, cargas de salvamento,
   descendência e genoma,
   elementos, drone visível e camuflagem, fauna de verdade, cenas de adoção,
   desenho final da barra, linguagem corporal.
@@ -128,6 +129,73 @@ já para o esqueleto: a versão crua pode ser simples no desenho, não na regra.
   personalidade (postura, orelhas, andar, som).
 - **Leitura do drone:** serve **só para o ambiente** (uma leitura rápida e
   pontual), não para o estado da criatura.
+
+## Toque, marca e habilidades
+
+Conceito polido com o operador em 2026-12-17. Vale já para o esqueleto e
+substitui o mapa de gestos de hoje.
+
+- **O toque marca, não anda.** Um toque só vale **num alvo válido**
+  ("tocável": comida, presa, predador, elemento interativo, o próprio
+  animal). Toque em lugar nenhum não cria caminho. Andar é só pelo **traço**
+  (a rota desenhada), o comando forte.
+- **A marca é uma trava de mira** ("foque aqui"):
+  - **em inimigo:** com alvo marcado, **cada toque fora de um tocável
+    atira** nele, sem mirar de novo. Sem alvo marcado não há tiro;
+  - **em comida ou elemento interativo:** ela anda até lá sozinha se a
+    afinidade estiver alta ou o sono controlado (o sono é um modificador
+    temporário da afinidade); senão a marca fica e é preciso levá-la com o
+    traço, que também depende da afinidade.
+- **Gestos:** traço = andar (curto anda, longo trota); segurar com traço =
+  correr; dois toques = pular; segurar parado = habilidade do chão; toque
+  fora de tocável com alvo marcado = tiro.
+- **Habilidades por gesto, todas gastam fome:**
+  - **tiro = fogo**;
+  - **segurar parado = cavar cratera** (o "escavar" antigo deixa de
+    existir);
+  - **correr = água:** no seco deixa rastro de água; sobre a água, corre por
+    cima dela;
+  - **pular = vento**, com força de **duas vezes um vendaval** (o de hoje
+    está fraco demais).
+  Cada uma liga e desliga num **seletor de habilidades** nas configurações.
+- **Traço e afinidade:** com afinidade baixa ela **hesita e às vezes larga a
+  rota**; com alta segue na hora. Nunca trava o jogo por completo.
+
+## Comer, beber e dormir
+
+Conceito polido com o operador em 2026-12-17.
+
+- **Comer com fome controlada:** tocar no comível o marca, e ela vai comer
+  (pela regra da marca, acima).
+- **Instinto de fome:** fraco enquanto a fome não está baixa e cada vez mais
+  forte conforme ela cai: ela **desvia sozinha para o comível conhecido mais
+  perto** e ignora cada vez mais os comandos que a afastam dele.
+- **O que repõe:** tudo repõe fome pelo tamanho; **fruta suculenta dá também
+  um pouco de sede**; a **presa (carne) dá mais fome**.
+- **Beber é automático** na beira da água.
+- **Tóxico:** liga o **ícone de envenenado** no canto da caixa (dano baixo
+  por segundo por um tempo, gastando sede), como frio e queimadura.
+- **Recusa em graus:** depois de passar mal, ela recusa aquela espécie, e o
+  grau de recusa cresce a cada repetição. No grau alto, só obedece com
+  afinidade muito alta — e mandar comer veneno **reduz a afinidade**.
+- **Dormir é com toque no animal:** com o sono abaixo da metade (ou à noite
+  com menos de 80 %), tocar nela a faz deitar. **Sombra de árvore** e **mata
+  fechada** são os lugares bons; em **campo aberto** ela também deita, mas
+  recupera mais devagar e fica exposta. Sono zerado: ela vai dormir sozinha
+  (ver a barra).
+
+## Afinidade mínima
+
+Decisão do operador (2026-12-17): o esqueleto tem controle direto, mas uma
+**afinidade oculta e mínima** já entra, com mudanças sutis para cima e para
+baixo. É o começo do [vínculo](#vínculo); o resto dele segue no músculo.
+
+- **Sobe:** necessidade atendida (levá-la a comida, água ou lugar de dormir
+  quando precisa) e tempo junto explorando.
+- **Desce:** sobretudo **tempo com necessidades baixas sem atender**; também
+  comandos demais e mandar comer o que ela recusa.
+- **Pesa em:** seguir a marca sozinha, hesitar no traço, obedecer comer o
+  recusado. O sono controlado sobe a afinidade de forma temporária.
 
 ## Vida e morte
 
