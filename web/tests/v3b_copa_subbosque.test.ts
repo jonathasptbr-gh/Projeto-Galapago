@@ -331,7 +331,8 @@ describe('V3b (3) — copas na lei da altura, rígidas', () => {
     expect(tronco).toContain('copaBrisa(baseArvoreMundo.xz) * copaPesoTronco(position.y * length(rotBase[1]))');
     const fruto = compilar(criarMaterialFruto(wind, criarUniformesPassagem())).vertexShader;
     expect(fruto).toContain('float ondaCopa = copaOnda(baseCopa);');
-    expect(fruto).toContain('vec2 desl = dirV * (windSway * aBase.w + copaBrisa(baseCopa.xz));');
+    // B38: o sopro do bote soma por cima, como na copa.
+    expect(fruto).toContain('vec2 desl = dirV * (windSway * aBase.w + copaBrisa(baseCopa.xz)) + soproCopa(baseCopa.xz);');
     // A regra do shader é a do TS.
     expect(GLSL_VENTO_COPA).toContain(`brisaResposta(p, ${ALTURA_COPA.toFixed(4)}, ${RIGIDEZ_LENHOSA.toFixed(4)})`);
     expect(GLSL_RESPOSTA_ALTURA).toContain('float brisaResposta(vec2 p, float altura, float rigidez)');

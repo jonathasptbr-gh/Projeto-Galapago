@@ -170,7 +170,8 @@ import { feixesDoHorario, lerEstilo } from './estilo';
 import { definirFolhagemT3, falhasDaCopa, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
-import { aplicarTestesIniciais, ligarBotoesTestes } from './testes_versao';
+import { ESTILO_SOPRO, aplicarTestesIniciais, ligarBotoesTestes } from './testes_versao';
+import { dadosDoSopro } from './sim/sopro';
 import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
 import { MedidorPerf, perfPedido } from './medidor_perf';
 import { esconderAposAquecer, mostrarParaAquecer } from './malhas_vazias';
@@ -1836,8 +1837,23 @@ function trocarFogo(vegetacao: VegetacaoMapa, pronto?: Fogo): void {
 }
 
 /** Pulo → vento (habilidade de TESTE): um anel de rajadas para fora do corpo. */
+/**
+ * B38: o SOPRO do bote que a grama, a flora e as copas veem (`sim/sopro`):
+ * a linha do bote (m, coordenadas da cena), a idade (s) e a força. As fontes
+ * do `Vento` (abaixo) só mexem o campo da CPU; sem isto nada se mexia na tela.
+ */
+let soproBote: { a: Vec2; b: Vec2; idade: number; forca: number } | null = null;
+
 function ventoDoPulo(): void {
   if (!vento || !corpo) return;
+  if (ESTILO_SOPRO.fator > 0) {
+    soproBote = {
+      a: localDe(corpo._boteDe),
+      b: localDe(corpo._boteAte),
+      idade: 0,
+      forca: PULO_VENTO.forca * ESTILO_SOPRO.fator,
+    };
+  }
   const c = localDe(corpo.pos);
   for (let k = 0; k < PULO_VENTO.fontes; k++) {
     const a = (k / PULO_VENTO.fontes) * Math.PI * 2;
@@ -2992,6 +3008,13 @@ function loop(now: number): void {
       // fundo vai sem a rajada (ela já entra pelas bandas, no ponto).
       vento.brisasPerto(world.grama.uniforms.uBrisas.value as Float32Array, BRISAS_MAX, aqui);
       world.grama.uniforms.uVentoBase.value = u.forca;
+      // B38: o sopro do bote envelhece e chega aos materiais (força 0: nada).
+      const dSopro = world.grama.uniforms.uSopro.value as Float32Array;
+      if (soproBote) {
+        soproBote.idade += Math.max(0, dt);
+        dadosDoSopro(dSopro, soproBote.a, soproBote.b, soproBote.idade, soproBote.forca);
+        if (dSopro[5] <= 0) soproBote = null;
+      } else if (dSopro[5] !== 0) dSopro.fill(0);
     }
     // Direção com inércia (2,5 s): o campo pode virar, mas o desenho (chuva,
     // neve, folhas, tronco) não troca de lado num quadro.
@@ -3448,6 +3471,16 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     definirHabilidades: (on: boolean) => {
       habilidades = { fogo: on, cratera: on, agua: on, vento: on };
       hud.setHabilidades(habilidades);
+    },
+    // B38: o sopro do bote em curso (linha, idade, força) e, para a captura
+    // antes/depois, um sopro posto à mão na linha do olhar (3 m) com a idade dada.
+    sopro: () => soproBote,
+    soprar: (idade = 0, fator = 1) => {
+      if (!corpo) return;
+      const o = corpo.olhar;
+      const a = localDe({ x: corpo.pos.x - o.x * 48, y: corpo.pos.y - o.y * 48 });
+      const b = localDe({ x: corpo.pos.x + o.x * 48, y: corpo.pos.y + o.y * 48 });
+      soproBote = { a, b, idade, forca: PULO_VENTO.forca * fator };
     },
     clima,
     ceu,

@@ -38,6 +38,7 @@
 import { BRISAS_MAX, BRISA_RAIO } from './brisas';
 import { GLSL_RESPOSTA_ALTURA, envelopeDoSopro } from './resposta_altura';
 import { GLSL_VENTO_FORTE, ondasDoForte } from './vento_forte';
+import { GLSL_SOPRO } from './sopro';
 
 /** Força de fundo em que os sopros já estão inteiros (a brisa comum é ~0,2). */
 export const BRISA_CHEIA = 0.2;
@@ -218,9 +219,10 @@ export function balancoDaPonta(
  * inclui; o `uVentoForca` das árvores tem a rajada dentro e não entra aqui).
  * Declarados aqui: `uVentoBase` (a força de fundo, sem rajada), `uRajadas`
  * (as bandas) e `uBrisas` (os sopros), que o `main` copia do `Vento` a cada
- * quadro.
+ * quadro. B38: também o sopro do bote (`uSopro`, `soproPonta`/`soproCopa`,
+ * `sim/sopro`), que cada material soma ao seu empurrão.
  */
-export const GLSL_VENTO_PORTE = `uniform float uVentoBase;
+export const GLSL_VENTO_PORTE = `${GLSL_SOPRO}uniform float uVentoBase;
 uniform vec4 uRajadas[${RAJADAS_MAX}];
 uniform vec4 uBrisas[${BRISAS_MAX}];
 float rajadaEm(vec2 p) {

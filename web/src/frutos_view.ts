@@ -116,7 +116,7 @@ export function criarMaterialFruto(wind: WindUniforms, vento?: UniformesVentoPor
           float windSway = forcaTronco * hCopa * hCopa * ondaCopa
             + sin(uWindTime * 1.6 + baseCopa.x * 0.5 + baseCopa.z * 0.4) * 0.1 * forcaLimitada;
           vec2 dirV = length(uWindDir) > 0.0001 ? normalize(uWindDir) : vec2(0.0);
-          vec2 desl = dirV * (windSway * aBase.w${vento ? ' + copaBrisa(baseCopa.xz)' : ''});
+          vec2 desl = dirV * (windSway * aBase.w${vento ? ' + copaBrisa(baseCopa.xz)' : ''})${vento ? ' + soproCopa(baseCopa.xz)' : ''}; // B38: o sopro do bote, como a copa
           transformed.xz += desl / vec2(instanceMatrix[0][0], instanceMatrix[2][2]);
         }
         #endif`,

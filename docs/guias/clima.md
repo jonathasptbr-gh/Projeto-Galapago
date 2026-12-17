@@ -108,8 +108,12 @@ aparelho.
 [`vento.ts`](../../web/src/sim/vento.ts) calcula brisa, frentes, rajadas e
 fontes locais com semente; [`vento.json`](../../dados/vento.json) tem
 intensidades e tempos. O mesmo vento influencia folhagem, nuvens, partículas
-e propagação do fogo. O pulo gera uma rajada radial **apenas como habilidade
-de teste ligada nas opções**. Materiais visuais balançam a copa; o campo da
+e propagação do fogo. O bote gera uma rajada radial **só com a habilidade
+VENTO ligada nas opções**; as fontes locais (`adicionarFonte`) só entram no
+campo da CPU, e o que a tela mostra é o **sopro** do bote
+([`sopro.ts`](../../web/src/sim/sopro.ts), B38: onda radial a partir da
+linha do bote no uniforme `uSopro`, que todo material de vento lê; ver o
+[guia da criatura](criatura.md#toque-marca-e-habilidades-e2b)). Materiais visuais balançam a copa; o campo da
 simulação é quem determina a força para regras ecológicas. A grama e as
 plantas da beira (junco, ciperácea, capim alto, arbustos) balançam por porte
 — só quando passa um sopro de brisa ou uma rajada; fora disso ficam quase

@@ -553,7 +553,8 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
       float beiraAltura = beiraTampa > 0.5 ? 1.0 : max(length(beiraRot[1]), 0.05);
       float beiraPeso = beiraTampa > 0.5 ? 0.6 : pow(uv.y, 1.5);
       float beiraVento = clamp(beiraFlex * beiraAltura * ventoPorte(beiraBaseMundo.xz, beiraFase, beiraRitmo / sqrt(beiraAltura), beiraAltura), -beiraTeto, beiraTeto);
-      vec2 beiraEmpurra = uVentoDir * beiraVento;
+      // B38: o sopro do bote (sim/sopro), radial a partir da linha do bote.
+      vec2 beiraEmpurra = uVentoDir * beiraVento + soproPonta(beiraBaseMundo.xz, beiraAltura);
       if (beiraPlano > 0.5) {
         transformed = abs(position.x) < 0.01 ? vec3(0.0) : vec3(position.x, 0.0, 0.5 - position.y);
         transformed.y += (1.0 - step(0.5, beiraTampa)) * (uBeiraCheia + 0.004 * sin(uVentoTime * 0.8 + beiraBase.x * 0.9 + beiraBase.z * 0.6));
@@ -922,7 +923,7 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       // pegada segurando o caminho no que a mola deixa. Em unidade de MUNDO,
       // levados ao local; o topo verga mais e desce o que a inclinação pede.
       float cartaoVento = clamp(uCartaoVento * cartaoH * ventoPorte(cartaoMundo.xz, cartaoBase.x * 0.45 + cartaoBase.z * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(cartaoH, 0.05)), cartaoH), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
-      vec2 cartaoEmpurra = uVentoDir * cartaoVento;
+      vec2 cartaoEmpurra = uVentoDir * cartaoVento + soproPonta(cartaoMundo.xz, cartaoH); // B38: o sopro do bote
       vec3 cartaoRepouso = (modelMatrix * vec4(cartaoBase + cartaoRot * transformed, 1.0)).xyz;
       // V3b: cartaoPassaB é a passada da grama baixa (estreita e rígida).
       vec2 cartaoPassaB;
@@ -1153,7 +1154,10 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       // anda mais e mais devagar) e a passagem do animal no próprio vértice.
       // Em unidade de MUNDO, levados ao local; só a ponta anda.
       float gramaVento = clamp(uVentoAmp * gramaH * ventoPorte(gramaMundo.xz, gramaBase.x * 0.45 + gramaBase.z * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(gramaH, 0.05)), gramaH), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
-      vec2 gramaEmpurra = uVentoDir * gramaVento;
+      // B38: o sopro do bote (sim/sopro) dobra a lâmina para fora da linha
+      // do bote; ela encurta o que a inclinação pede (não estica).
+      vec2 gramaSopro = soproPonta(gramaMundo.xz, gramaH);
+      vec2 gramaEmpurra = uVentoDir * gramaVento + gramaSopro;
       vec3 gramaRepouso = (modelMatrix * vec4(gramaBase + gramaRot * transformed, 1.0)).xyz;
       // V3b: gramaPassaB é a passada da grama baixa (estreita e rígida).
       vec2 gramaPassaB;
@@ -1168,6 +1172,8 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
         gramaPonta = asin(gramaDB);
         transformed.y *= 1.0 - (0.3 * gramaAltaK * length(gramaPassa) + 1.0 - sqrt(1.0 - gramaDB * gramaDB)) * uv.y;
       }
+      float gramaSK = min(0.95, length(gramaSopro) / max(gramaH, 1e-3));
+      transformed.y *= 1.0 - (1.0 - sqrt(max(1.0 - gramaSK * gramaSK, 0.0))) * uv.y;
       transformed.xz += paraLocalXZ(gramaRot, gramaEmpurra) * pow(uv.y, 1.5);
       ${NORMAL_CIMA_VERTICE}
       vec3 gramaForaW = vec3(gramaBaixo.x, 0.0, gramaBaixo.y) / max(length(gramaBaixo), 1e-4);
@@ -1251,6 +1257,11 @@ const FLOR_VERTICE_CODIGO = `#include <begin_vertex>
       float florVento = clamp(${f3(PORTES.capim.flexivel)} * florH * ventoPorte(florMundo, florMundo.x * 0.45 + florMundo.y * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(florH, 0.05)), florH), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
       transformed.xz += dirVento
         * (uFlor * florVento / florEscala * pow(max(position.y, 0.0) / 1.5, 1.5));
+      // B38: o sopro do bote, como o capim em volta (do mundo ao local).
+      vec2 florSopro = soproPonta(florMundo, florH);
+      vec3 florSoproM = vec3(florSopro.x, 0.0, florSopro.y);
+      transformed.xz += vec2(dot(florRot[0], florSoproM), dot(florRot[2], florSoproM)) / (florEscala * florEscala)
+        * (uFlor * pow(max(position.y, 0.0) / 1.5, 1.5));
       ${NORMAL_CIMA_VERTICE}`;
 
 const FLOR_FRAGMENTO_DECL = `uniform vec3 uFlorA;
@@ -1775,6 +1786,9 @@ export function criarSistemaGrama(
     // vento SEM a rajada (o `uVentoForca` das árvores tem a rajada dentro).
     uBrisas: { value: new Float32Array(BRISAS_MAX * 4) },
     uVentoBase: { value: 0.2 },
+    // B38: o sopro do bote (`sim/sopro`, `dadosDoSopro`): o `main` enche a
+    // cada quadro; força 0, nada.
+    uSopro: { value: new Float32Array(8) },
   };
   // As manchas e as clareiras são do CHÃO (mesmo objeto): piso e lâmina concordam.
   const estiloReserva = uniformsEstiloChao();

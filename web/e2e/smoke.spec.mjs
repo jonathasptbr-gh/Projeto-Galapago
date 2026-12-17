@@ -209,6 +209,8 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
           contorno: [clicar('testeCaminhoContorno'), g.otim.caminhoContorno, localStorage.getItem('galapago-teste-caminho-contorno')],
           juncoLonge: [clicar('testeJuncoLonge'), g.otim.juncoLonge, localStorage.getItem('galapago-teste-junco-longe')],
           sombraJunco: [clicar('testeSombraJunco'), g.otim.sombraJunco, localStorage.getItem('galapago-teste-sombra-junco')],
+          // B38: a força do sopro do bote (1× → 2× → DESLIGADO → 1×).
+          sopro: [clicar('testeSoproBote'), localStorage.getItem('galapago-teste-sopro-bote'), clicar('testeSoproBote'), clicar('testeSoproBote')],
         };
         g.pipeline.render(g.world.group.parent, g.rig.camera);
         for (let i = 0; i < 4; i++) clicar('testeNitidez');
@@ -230,6 +232,7 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       expect(testes.contorno).toEqual(['CONTORNO DO CAMINHO: ON', true, '1']);
       expect(testes.juncoLonge).toEqual(['JUNCO DE LONGE: ANTIGO', false, '0']);
       expect(testes.sombraJunco).toEqual(['SOMBRA DO JUNCO: OFF', false, '0']);
+      expect(testes.sopro).toEqual(['SOPRO DO BOTE: 2×', '2', 'SOPRO DO BOTE: DESLIGADO', 'SOPRO DO BOTE: 1×']);
       expect(testes.volta).toEqual([1, true, true, true, true, true, false, true, true]);
       expect(testes.perdido).toBe(false);
       // CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador em CONTROLE E CÂMERA, 2026-12-17).

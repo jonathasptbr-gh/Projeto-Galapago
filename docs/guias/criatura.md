@@ -291,7 +291,24 @@ nas receitas `bote`, `fogo` e `agua` de
   [`b36_b37_bote.test.ts`](../../web/tests/b36_b37_bote.test.ts).
 - **Bote = vento:** com VENTO ligado o bote solta o anel de rajadas, agora a
   2,2 de força (2× um vendaval: VENTANIA multiplica o campo por 2, e a
-  rajada base é 0,55); gasta fome 0,04.
+  rajada base é 0,55); gasta fome 0,04. **B38:** esse anel (fontes do
+  `Vento`) só mexia o campo da CPU (fogo, partículas); a grama, a flora e as
+  copas leem só bandas, brisas e a força de fundo, então nada se mexia na
+  tela. Agora o bote também solta o **sopro**
+  ([`sim/sopro.ts`](../../web/src/sim/sopro.ts)): uma onda que sai da linha
+  do bote (decolagem ao pouso) a 3,2 m/s, empurra para fora dela até 5,5 m,
+  com um balanço de volta atrás da crista, e some em 1,7 s. Chega a todo
+  material de vento por um uniforme (`uSopro`, dois `vec4`, no
+  `GLSL_VENTO_PORTE`): a grama (cerda, cartão, flor) e a beira (junco,
+  ciperácea, arbusto) dobram a ponta até 0,85 da altura, a taboa, a
+  samambaia e o sub-bosque também, e a copa anda até 0,8 u com o tronco
+  curvando junto (frutos e cortinas do salgueiro acompanham). Sem passe
+  novo. Comparar: ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO › **SOPRO DO
+  BOTE** (1× → 2× → DESLIGADO, que é o de antes). Testes em
+  [`b38_sopro.test.ts`](../../web/tests/b38_sopro.test.ts); capturas em
+  [`docs/estudos/bote/`](../estudos/bote/) (mesmo instante desenhado sem e
+  com o sopro, em 0,35, 0,7 e 1,1 s, e a diferença: só a grama até 5,5 m
+  muda; de cima, numa foto parada, a dobra é discreta).
 - **Segurar parado = cratera** à frente (3 células), com recarga de 0,8 s;
   gasta fome 0,04. O escavar antigo (descer à toca) saiu do gesto.
 - **Correr = água:** correndo (sprint ou cauda) com ÁGUA ligada, no seco ela

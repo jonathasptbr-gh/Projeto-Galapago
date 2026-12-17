@@ -116,6 +116,35 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
 
 export const CHAVE_NITIDEZ = 'galapago-teste-nitidez';
 
+/**
+ * B38: a força do SOPRO DO BOTE (a onda visível na grama, na flora e nas
+ * copas; `sim/sopro`) para comparar: 1× (a de agora), 2× e DESLIGADO (como
+ * antes: o bote só mexia o campo da CPU, nada na tela). O `main` lê
+ * `ESTILO_SOPRO.fator` a cada bote.
+ */
+export const FATORES_SOPRO = [1, 2, 0] as const;
+export const ESTILO_SOPRO = { fator: 1 as number };
+export const CHAVE_SOPRO = 'galapago-teste-sopro-bote';
+
+/** 1× → 2× → DESLIGADO → 1×; um valor fora da lista volta a 1×. */
+export function proximoSopro(atual: number): number {
+  const i = FATORES_SOPRO.findIndex((f) => Math.abs(f - atual) < 1e-6);
+  return i < 0 ? 1 : FATORES_SOPRO[(i + 1) % FATORES_SOPRO.length];
+}
+
+export function rotuloSopro(f: number): string {
+  return `SOPRO DO BOTE: ${f > 0 ? `${String(f).replace('.', ',')}×` : 'DESLIGADO'}`;
+}
+
+/** `?soproBote=` vence o guardado; senão 1×. Só valores da lista. */
+export function soproInicial(busca: string, salvo: string | null): number {
+  for (const v of [new URLSearchParams(busca).get('soproBote'), salvo]) {
+    const n = v === null ? NaN : Number(v);
+    if ((FATORES_SOPRO as readonly number[]).includes(n)) return n;
+  }
+  return 1;
+}
+
 export function rotuloLigaDesliga(t: TesteLigaDesliga, on: boolean): string {
   return `${t.nome}: ${on ? (t.sim ?? 'ON') : (t.nao ?? 'OFF')}`;
 }
@@ -124,6 +153,7 @@ export function rotuloLigaDesliga(t: TesteLigaDesliga, on: boolean): string {
 export function aplicarTestesIniciais(alvo: AlvoTestes, busca: string, ler = lerPreferencia): void {
   alvo.nitidez = nitidezInicial(busca, ler(CHAVE_NITIDEZ));
   ESTILO_CAMINHO.cor = corCaminhoInicial(busca, ler(CHAVE_COR_CAMINHO));
+  ESTILO_SOPRO.fator = soproInicial(busca, ler(CHAVE_SOPRO));
   for (const t of TESTES_LIGA_DESLIGA) t.escrever(alvo, ligadoInicial(busca, t.param, ler(t.chave), t.ler(alvo)));
 }
 
@@ -153,6 +183,19 @@ export function ligarBotoesTestes(alvo: AlvoTestes, aoTrocar: () => void): void 
     pintarCor();
   });
   pintarCor();
+  // B38: SOPRO DO BOTE: 1× → 2× → DESLIGADO (o `main` lê a cada bote).
+  const sopro = document.getElementById('testeSoproBote');
+  const pintarSopro = (): void => {
+    if (!sopro) return;
+    sopro.textContent = rotuloSopro(ESTILO_SOPRO.fator);
+    sopro.classList.toggle('on', ESTILO_SOPRO.fator > 0);
+  };
+  sopro?.addEventListener('click', () => {
+    ESTILO_SOPRO.fator = proximoSopro(ESTILO_SOPRO.fator);
+    gravarPreferencia(CHAVE_SOPRO, String(ESTILO_SOPRO.fator));
+    pintarSopro();
+  });
+  pintarSopro();
   for (const t of TESTES_LIGA_DESLIGA) {
     const b = document.getElementById(t.botao);
     if (!b) continue;

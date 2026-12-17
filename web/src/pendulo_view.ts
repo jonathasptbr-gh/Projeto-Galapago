@@ -18,6 +18,8 @@ export interface UniformesVentoPorte {
   uRajadas: { value: Float32Array };
   uBrisas: { value: Float32Array };
   uVentoBase: { value: number };
+  /** B38: o sopro do bote (`sim/sopro`); sem ele, nada sopra. */
+  uSopro?: { value: Float32Array };
 }
 
 export function aplicarPendulo(mat: THREE.Material, wind: WindUniforms, vento: UniformesVentoPorte): void {
@@ -30,6 +32,7 @@ export function aplicarPendulo(mat: THREE.Material, wind: WindUniforms, vento: U
     shader.uniforms.uRajadas = vento.uRajadas;
     shader.uniforms.uBrisas = vento.uBrisas;
     shader.uniforms.uVentoBase = vento.uVentoBase;
+    shader.uniforms.uSopro = vento.uSopro ?? { value: new Float32Array(8) };
     if (!shader.vertexShader.includes(ANCORA_COPA)) throw new Error('pêndulo: o material não é a copa rígida');
     // V3b: a copa com brisa já trouxe o `ventoPorte` e os uniformes; só falta o atributo.
     const topo = shader.vertexShader.includes('float ventoPorte(') ? 'attribute vec3 aPendulo;\n' : GLSL_PENDULO_TOPO;

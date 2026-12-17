@@ -40,6 +40,7 @@ export function ligarVentoCopa(uniforms: Record<string, THREE.IUniform>, wind: W
   uniforms.uRajadas = vento.uRajadas;
   uniforms.uBrisas = vento.uBrisas;
   uniforms.uVentoBase = vento.uVentoBase;
+  uniforms.uSopro = vento.uSopro ?? { value: new Float32Array(8) };
 }
 
 export interface WindUniforms {
@@ -206,10 +207,16 @@ export function makeBarkMaterial(wind: WindUniforms, vento?: UniformesVentoPorte
         vec3 baseArvoreMundo = (modelMatrix * vec4(baseArvore, 1.0)).xyz;
         float ondaVento = copaOnda(baseArvoreMundo);
         float escalaArvore = max(length(rotBase[0]), 1e-4);
-        float brisaTronco = copaBrisa(baseArvoreMundo.xz) * copaPesoTronco(position.y * length(rotBase[1])) / escalaArvore;`
+        float brisaTronco = copaBrisa(baseArvoreMundo.xz) * copaPesoTronco(position.y * length(rotBase[1])) / escalaArvore;
+        // B38: o tronco curva até a copa empurrada pelo sopro do bote (do mundo ao local).
+        vec2 soproTroncoW = soproCopa(baseArvoreMundo.xz) * copaPesoTronco(position.y * length(rotBase[1]));
+        vec3 soproTroncoM = vec3(soproTroncoW.x, 0.0, soproTroncoW.y);
+        vec2 soproTronco = vec2(dot(rotBase[0], soproTroncoM) / max(dot(rotBase[0], rotBase[0]), 1e-6),
+          dot(rotBase[2], soproTroncoM) / max(dot(rotBase[2], rotBase[2]), 1e-6));`
           : `float ondaVento = 0.75 + 0.25 * sin(uVentoTime * 1.0 + baseArvore.x * 0.45 + baseArvore.z * 0.33);
-        float brisaTronco = 0.0;`}
-        transformed.xz += dirVento * ((alturaVento * alturaVento) * forcaVento * ondaVento + brisaTronco);
+        float brisaTronco = 0.0;
+        vec2 soproTronco = vec2(0.0);`}
+        transformed.xz += dirVento * ((alturaVento * alturaVento) * forcaVento * ondaVento + brisaTronco) + soproTronco;
       #endif`
     );
   };
@@ -256,14 +263,21 @@ export function makeLeafMaterial(
          // (sim/vento_copa); um deslocamento só por árvore: a copa translada de pé.
          vec3 baseCopaMundo = (modelMatrix * vec4(baseCopa, 1.0)).xyz;
          float ondaCopa = copaOnda(baseCopaMundo);
-         float brisaCopa = copaBrisa(baseCopaMundo.xz) / max(length(rotCopa[0]), 1e-4);`
+         float brisaCopa = copaBrisa(baseCopaMundo.xz) / max(length(rotCopa[0]), 1e-4);
+         // B38: o sopro do bote empurra a copa inteira para fora da linha do bote (do mundo ao local).
+         vec2 soproCopaW = soproCopa(baseCopaMundo.xz);
+         vec3 soproCopaM = vec3(soproCopaW.x, 0.0, soproCopaW.y);
+         vec2 soproCopaL = vec2(dot(rotCopa[0], soproCopaM) / max(dot(rotCopa[0], rotCopa[0]), 1e-6),
+           dot(rotCopa[2], soproCopaM) / max(dot(rotCopa[2], rotCopa[2]), 1e-6));`
            : `float ondaCopa = 0.75 + 0.25 * sin(uWindTime * 1.0 + baseCopa.x * 0.45 + baseCopa.z * 0.33);
-         float brisaCopa = 0.0;`}
+         float brisaCopa = 0.0;
+         vec2 soproCopaL = vec2(0.0);`}
          float windSway = forcaTronco * hCopa * hCopa * ondaCopa
            + sin(uWindTime * 1.6 + baseCopa.x * 0.5 + baseCopa.z * 0.4) * 0.1 * forcaLimitada
            + brisaCopa;`
       : `float windH = clamp(position.y / uWindHeight, 0.0, 1.0);
-         float windSway = sin(uWindTime * 1.8 + windWorld.x * 0.45 + windWorld.z * 0.33) * forcaLimitada * uWindAmp * pow(windH, 1.5);`;
+         float windSway = sin(uWindTime * 1.8 + windWorld.x * 0.45 + windWorld.z * 0.33) * forcaLimitada * uWindAmp * pow(windH, 1.5);
+         vec2 soproCopaL = vec2(0.0);`;
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
@@ -277,7 +291,8 @@ export function makeLeafMaterial(
       vec2 dirCopa = length(ventoLocal.xz) > 0.0001 ? normalize(ventoLocal.xz) : vec2(0.0);
       float forcaLimitada = min(uWindForce, 1.6);
       ${balanco}
-      transformed.xz += dirCopa * windSway;`
+      transformed.xz += dirCopa * windSway;
+      transformed.xz += soproCopaL;`
     );
   };
   mat.customProgramCacheKey = () => `leaf-${amp}-${height}-${rigido ? 'r' : 'f'}${comBrisa ? '-brisa' : ''}`;

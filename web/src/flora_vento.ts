@@ -40,6 +40,8 @@ export interface UniformesPassagem {
   /** V2b: as brisas espaçadas e a força de fundo sem rajada, as MESMAS da grama. */
   uBrisas: { value: Float32Array };
   uVentoBase: { value: number };
+  /** B38: o sopro do bote (`sim/sopro`), o MESMO da grama. */
+  uSopro?: { value: Float32Array };
 }
 
 /** Uniformes vazios (raio < 0: nada empurra) para quem não tem a grama. */
@@ -51,6 +53,7 @@ export function criarUniformesPassagem(): UniformesPassagem {
     uRajadas: { value: new Float32Array(RAJADAS_MAX * 4) },
     uBrisas: { value: new Float32Array(BRISAS_MAX * 4) },
     uVentoBase: { value: 0.2 },
+    uSopro: { value: new Float32Array(8) },
   };
 }
 
@@ -108,7 +111,8 @@ export function glslPlanta(forma: FormaPlanta): string {
         float plantaPeso = pow(plantaFrac, 1.5);
         float plantaFase = plantaBase.x * 0.5 + plantaBase.z * 0.37;
         float plantaVento = clamp(${f3(porte.flexivel)} * plantaAltura * ventoPorte(plantaBaseMundo.xz, plantaFase, ${f3(porte.ritmo)} / sqrt(plantaAltura), plantaAltura), -${f3(porte.teto)}, ${f3(porte.teto)});
-        vec2 plantaEmpurra = uVentoDir * plantaVento;
+        // B38: o sopro do bote (sim/sopro), radial a partir da linha do bote.
+        vec2 plantaEmpurra = uVentoDir * plantaVento + soproPonta(plantaBaseMundo.xz, plantaAltura);
         // A passagem: cada vértice no próprio ponto (dobra por contato).
         vec3 plantaRepouso = (modelMatrix * vec4(plantaBase + plantaRot * transformed, 1.0)).xyz;
         ${forma.frondes ? `// L15 (B28): a fronde gira INTEIRA pela base (sim/fronde); V3b: a
@@ -177,6 +181,7 @@ export function makePlantaMaterial(
     shader.uniforms.uRajadas = passagem.uRajadas;
     shader.uniforms.uBrisas = passagem.uBrisas;
     shader.uniforms.uVentoBase = passagem.uVentoBase;
+    shader.uniforms.uSopro = passagem.uSopro ?? { value: new Float32Array(8) };
     const fronde = forma.frondes ? `attribute vec4 aFronde;\n${GLSL_FRONDE}` : '';
     shader.vertexShader =
       `uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\n${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${fronde}` +
