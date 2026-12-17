@@ -464,6 +464,13 @@ export const OTIM = {
    * água). Desligada: sem a faixa (botão SOMBRA DO JUNCO: OFF).
    */
   sombraJunco: true,
+  /**
+   * AC12: o vento visível (`vento_visivel_view`: linhas de vento, folhas,
+   * poeira e gotículas, e as cristas na água) no sopro do bote e nas rajadas
+   * fortes. Desligado: nada nasce e o que estava vivo some (botão VENTO
+   * VISÍVEL: OFF). O vaivém das cortinas do salgueiro não depende disto.
+   */
+  ventoVisivel: true,
 };
 
 export type ChaveOtim = keyof typeof OTIM;

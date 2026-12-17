@@ -7,7 +7,7 @@
  * salgueiro já era um `InstancedMesh` próprio; é só um programa a mais.
  */
 import * as THREE from 'three';
-import { GLSL_PENDULO_CORPO, GLSL_PENDULO_TOPO } from './sim/pendulo';
+import { GLSL_PENDULO_CORPO, GLSL_PENDULO_FUNCOES, GLSL_PENDULO_TOPO } from './sim/pendulo';
 import type { WindUniforms } from './world';
 
 /** A linha do balanço rígido da copa (`world.makeLeafMaterial`), depois da qual o pêndulo entra. */
@@ -36,7 +36,9 @@ export function aplicarPendulo(mat: THREE.Material, wind: WindUniforms, vento: U
     if (!shader.vertexShader.includes(ANCORA_COPA)) throw new Error('pêndulo: o material não é a copa rígida');
     // V3b: a copa com brisa já trouxe o `ventoPorte` e os uniformes; só falta o atributo.
     const topo = shader.vertexShader.includes('float ventoPorte(') ? 'attribute vec3 aPendulo;\n' : GLSL_PENDULO_TOPO;
-    shader.vertexShader = topo + shader.vertexShader.replace(ANCORA_COPA, `${ANCORA_COPA}${GLSL_PENDULO_CORPO}`);
+    // AC12: o sopro atrasado por mecha (`pendSopro`) vai antes do main (depois dos uniformes).
+    shader.vertexShader = (topo + shader.vertexShader.replace(ANCORA_COPA, `${ANCORA_COPA}${GLSL_PENDULO_CORPO}`))
+      .replace('void main() {', `${GLSL_PENDULO_FUNCOES}void main() {`);
   };
   const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';
   mat.customProgramCacheKey = () => `${chaveAnterior}|pendulo`;

@@ -469,8 +469,11 @@ describe('flora detalhada — cena three sem WebGL', () => {
       expect(salgueiro.vertexShader).toContain('attribute vec3 aPendulo;');
       expect(salgueiro.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');
       expect(salgueiro.vertexShader.indexOf('transformed.xz += dirCopa * windSway;')).toBeLessThan(
-        salgueiro.vertexShader.indexOf('transformed.xz += dirCopa * pendX;'),
+        salgueiro.vertexShader.indexOf('transformed.xz += pendDesl;'),
       );
+      // AC12: o sopro atrasado por mecha é declarado antes do main, depois dos uniformes do sopro.
+      expect(salgueiro.vertexShader.indexOf('uniform vec4 uSopro[2];')).toBeLessThan(salgueiro.vertexShader.indexOf('vec2 pendSopro('));
+      expect(salgueiro.vertexShader.indexOf('vec2 pendSopro(')).toBeLessThan(salgueiro.vertexShader.indexOf('void main() {'));
       expect(salgueiro.uniforms.uVentoForca).toBe(wind.force);
       for (const u of ['uRajadas', 'uBrisas', 'uVentoBase']) expect(salgueiro.uniforms[u], u).toBeDefined();
       expect(copa.vertexShader).not.toContain('aPendulo');

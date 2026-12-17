@@ -112,7 +112,24 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     botao: 'testeSombraJunco', nome: 'SOMBRA DO JUNCO', param: 'sombraJunco', chave: 'galapago-teste-sombra-junco',
     ler: () => OTIM.sombraJunco, escrever: (_a, on) => { OTIM.sombraJunco = on; },
   },
+  {
+    // AC12: linhas de vento, folhas, poeira e gotículas no sopro e nas rajadas fortes.
+    botao: 'testeVentoVisivel', nome: 'VENTO VISÍVEL', param: 'ventoVisivel', chave: 'galapago-teste-vento-visivel',
+    ler: () => OTIM.ventoVisivel, escrever: (_a, on) => { OTIM.ventoVisivel = on; },
+  },
 ];
+
+/**
+ * AC12: RAJADA FORTE AGORA solta uma banda de rajada forte atrás do animal,
+ * no rumo do vento, que passa por ele em ~2 s (sem esperar o clima). A força
+ * vai ao `Vento.criarFrente` e, como as outras bandas, sai × o fator do clima
+ * no `main` (no dia limpo ~1,2: acima do limiar do vento visível, 0,7–1,1).
+ */
+export const RAJADA_TESTE = { forca: 1.05, atras: 9, entrada: 3 } as const;
+
+export function rotuloRajadaTeste(n: number): string {
+  return n > 0 ? `RAJADA FORTE AGORA (${n})` : 'RAJADA FORTE AGORA';
+}
 
 export const CHAVE_NITIDEZ = 'galapago-teste-nitidez';
 

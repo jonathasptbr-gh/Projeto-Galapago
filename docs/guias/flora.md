@@ -434,6 +434,18 @@ e janelas) e o da oficina (`node --test tools/flora/flora.test.mjs`).
   ([guia do vento](agua.md#resposta-à-brisa-pela-altura-v2c)); a cortina
   usa o `ventoPorte` de 3 argumentos, com a altura tirada do ritmo
   (`(1,5 / ritmo)²`), então cortina longa balança mais e mais devagar.
+  **AC12** (operador, 2026-12-17: as cortinas reagiam pouco): por cima da
+  inclinação, a ponta **vai e volta sempre** (`vaivemDaCortina`) no ritmo
+  do pêndulo, com amplitude `0,045 + 0,16 × vento` do comprimento, em que
+  o vento é a rajada no ponto + a parte forte do fundo + 0,6 × o sopro do
+  bote (teto 1,8); com vento entra um segundo harmônico mais rápido. Na
+  brisa é curto e lento; na rajada e no sopro, largo. Cada mecha tem a
+  fase dela (atraso entre as mechas). O **sopro do bote** empurra a mecha
+  para fora da linha do bote (o rumo da onda, não o do vento), com a onda
+  do B38 (crista e volta) atrasada 0,05–0,35 s por mecha
+  (`soproNaCortina`, `pendSopro` no shader). O deslocamento todo fica no
+  teto de 0,8 u (a folga do recorte). Testes em
+  [`ac12_vento_visivel.test.ts`](../../web/tests/ac12_vento_visivel.test.ts).
 - **Custo** (plano da flora da janela inteira, perfil F1, copas de cartões;
   outra medida que a do T2, que contava por chunk): 42/96,144 1 772 651 →
   1 836 439 triângulos (74 salgueiros); 42/0,0 195 016 → 208 808; 7/48,48

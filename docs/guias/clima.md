@@ -151,6 +151,47 @@ limiar é 1,15 e o ganho 1,15 (B15), o que deixa a tempestade com ~1,2 a
 mais e a ventania com ~1,0; limpo, nublado, neblina e chuva nunca somam. A força maior entra nas ondas do V3 da vegetação, nas copas e
 troncos e na inclinação da chuva e das partículas.
 
+### Vento visível (AC12)
+
+Pedido do operador (2026-12-17): o vento forte explícito na tela, só no
+**sopro do bote** e nas **rajadas fortes**; a brisa calma fica limpa.
+[`sim/vento_visivel.ts`](../../web/src/sim/vento_visivel.ts) (lógica pura,
+semente fixa) e [`vento_visivel_view.ts`](../../web/src/vento_visivel_view.ts)
+(desenho):
+
+- **Limiar**: a rajada no ponto, na escala das bandas da grama (`rajadaEm`,
+  já × o fator do clima), + 0,6 × a parte forte do fundo; o efeito começa
+  em **0,7** e fica inteiro em 1,1. A rajada do dia limpo chega a ~0,63 e
+  nunca passa; na chuva só as mais fortes (~0,8) acendem de leve; na
+  tempestade e na ventania toda rajada acende, e entre elas fica limpo. O
+  sopro conta pelo empurrão dele (0,15 a 0,9).
+- **Linhas de vento**: traços brancos de 1,6 px de CSS (× a densidade de
+  pixels), curvos (a cabeça serpenteia e o rabo segue a trilha), de 1,6 a
+  2,8 m, que correm no rumo do vento (no sopro, para fora da linha do bote,
+  junto da crista) e somem em 0,45–0,85 s. Na água viram **cristas**: arcos
+  curtos deitados na lâmina, de través ao vento, que andam devagar a favor
+  dele (a ondulação).
+- **Partículas** (pixels quadrados, como as gotículas): **folha** onde há
+  copa, mata ou campo, na cor da estação (verde-claro na primavera, verde
+  no verão, alaranjada no outono, parda no inverno, na mesma rampa da
+  virada, `corDaFolha`); **poeira** só da terra dominante (margem, leito
+  seco, fundo de cratera), sem grama, umidade nem neve (`tipoDoChao`);
+  **microgotículas** respingando onde passa sobre a água.
+- **Custo**: orçamento fixo (pool) de 28 traços × 8 pontos e 160
+  partículas (metade na BAIXA); duas chamadas de desenho (uma malha de
+  fitas abertas na tela e um `Points`), escondidas quando nada vive; nada
+  de passe de tela. A CPU (nascer + encher os buffers com o pool cheio) mede
+  ~0,011 ms por quadro no Node; o chão só é consultado para o candidato que
+  o vento já aceitou (na calmaria, nunca).
+- **Testar**: ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO › **VENTO VISÍVEL**
+  (ON/OFF) e **RAJADA FORTE AGORA** (uma banda de força 1,05 nasce 9 m atrás
+  do animal no rumo do vento; no dia limpo sai ~1,2, acima do limiar); o
+  **SOPRO DO BOTE** (1×/2×/DESLIGADO) já existia. As cortinas do salgueiro
+  também pendulam sempre ([flora](flora.md#árvore-em-duas-metades-e-salgueiro-cheio-t2b)).
+  Testes em [`ac12_vento_visivel.test.ts`](../../web/tests/ac12_vento_visivel.test.ts).
+
+### Folha molhada e fogo
+
 **Brilho molhado e noite** (item 5): o especular da folha molhada usa
 `luzBrilho` do [`ceu_view`](../../web/src/ceu_view.ts) — só o luminar no
 céu, na proporção da força dele e apagado pelo céu fechado e pela chuva —

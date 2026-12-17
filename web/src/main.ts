@@ -23,6 +23,9 @@ import { fracaoDoAno } from './sim/frutos';
 import { atualizarOclusao } from './oclusao_view';
 import { Particulas, type ModoParticulas } from './particulas_view';
 import { RespingosAguaView } from './agua_respingos_view';
+import { VentoVisivelView } from './vento_visivel_view';
+import type { AmostraChao } from './sim/vento_visivel';
+import { indicePesoJanela } from './sim/mapa/janela';
 import { NuvemCrateraView } from './nuvem_cratera_view';
 import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos';
 import { fluxoVisualGrade } from './sim/agua_poca';
@@ -149,6 +152,7 @@ import {
   raioSoltura,
   recusaEdicao,
   removerArvoresDasCrateras,
+  terraDeCratera,
   type EdicaoRelevo,
   type TipoEdicaoRelevo,
 } from './sim/mapa/edicao_relevo';
@@ -170,7 +174,9 @@ import { feixesDoHorario, lerEstilo } from './estilo';
 import { definirFolhagemT3, falhasDaCopa, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
-import { ESTILO_SOPRO, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, rotuloVirada } from './testes_versao';
+import {
+  ESTILO_SOPRO, RAJADA_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, rotuloRajadaTeste, rotuloVirada,
+} from './testes_versao';
 import { dadosDoSopro } from './sim/sopro';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
 import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
@@ -216,6 +222,9 @@ const scene = new THREE.Scene();
 congelarFixo(scene);
 const pocas = criarPocas(scene);
 const respingosAgua = new RespingosAguaView(scene);
+/** AC12: o vento visível (linhas, folhas, poeira, gotículas e cristas) no sopro e nas rajadas fortes. */
+const ventoVisivel = new VentoVisivelView(scene);
+const telaVento = new THREE.Vector2();
 /** M-L9: poeira (ou respingo e névoa) que cobre a cratera enquanto os chunks dela montam. */
 const nuvemCratera = new NuvemCrateraView(scene);
 const contatoNuvem: ContatoRespingo = { x: 0, y: 0, z: 0, nivel: null, leito: 0 };
@@ -1145,6 +1154,66 @@ function superficieRespingo(c: ContatoRespingo): void {
     leito: c.leito, pesoAguaEditavel: edicoesRelevo.length ? pesoAguaEditavel(edicoesRelevo, c.x, c.z) : 0,
   });
 }
+/**
+ * AC12: o que há no chão num ponto de MUNDO para o vento visível: a lâmina
+ * (a altura visível acima do leito), os pesos de material da janela, a
+ * umidade e a neve da superfície e a cobertura de copa. Só é chamado para os
+ * candidatos que o vento já aceitou (na brisa calma, nunca).
+ */
+const amostraVento: AmostraChao = { agua: false, y: 0, terra: 0, rocha: 0, mata: 0, campo: 0, umidade: 0, neve: 0, copa: 0 };
+function amostraChaoVento(x: number, z: number): AmostraChao | null {
+  const m = mapaJanela;
+  if (!m) return null;
+  const lx = Math.floor(x - m.origem[0]);
+  const lz = Math.floor(z - m.origem[1]);
+  if (lx < 0 || lz < 0 || lx >= m.largura || lz >= m.altura) return null;
+  const a = amostraVento;
+  const visivel = alturaDoPonto(m, x, z);
+  a.agua = visivel > alturaDoLeito(m, x, z) + 0.02;
+  a.y = visivel;
+  a.terra = m.pesos[indicePesoJanela(lx, lz, 0)] ?? 0;
+  a.rocha = m.pesos[indicePesoJanela(lx, lz, 1)] ?? 0;
+  a.mata = m.pesos[indicePesoJanela(lx, lz, 2)] ?? 0;
+  a.campo = m.pesos[indicePesoJanela(lx, lz, 3)] ?? 0;
+  const s = superficie?.amostrar(x, z);
+  a.umidade = s?.umidade ?? 0;
+  a.neve = s?.neve ?? 0;
+  a.copa = particulas?.coberturaEm(x, z) ?? 0;
+  // O fundo da cratera é terra revolvida (o chão do chunk usa a mesma conta);
+  // os pesos da janela não mudam com a edição.
+  if (edicoesRelevo.length) {
+    if (crateraVentoDe !== edicoesRelevo || crateraVentoN !== edicoesRelevo.length) {
+      crateraVento = crateras(edicoesRelevo);
+      crateraVentoDe = edicoesRelevo;
+      crateraVentoN = edicoesRelevo.length;
+    }
+    const t = terraDeCratera(crateraVento, x, z);
+    if (t > 0) {
+      a.terra = Math.max(a.terra, t);
+      a.campo *= 1 - t;
+      a.mata *= 1 - t;
+    }
+  }
+  return a;
+}
+let crateraVento: EdicaoRelevo[] = [];
+let crateraVentoDe: EdicaoRelevo[] | null = null;
+let crateraVentoN = 0;
+
+/** AC12: um passo do vento visível com os MESMOS dados que a grama (bandas, fundo, sopro). */
+function passoVentoVisivel(dt: number, aqui: Vec2, posicaoEstacao: number): void {
+  if (!world?.grama) return;
+  const g = world.grama.uniforms;
+  ventoVisivel.simulacao.atualizar({
+    dt, focoX: aqui.x, focoZ: aqui.y,
+    vento: { bandas: g.uRajadas.value as Float32Array, base: g.uVentoBase.value as number,
+      dirX: world.wind.dir.value.x, dirZ: world.wind.dir.value.y, sopro: g.uSopro.value as Float32Array },
+    posicaoEstacao,
+    ligado: OTIM.ventoVisivel,
+    orcamento: qualidade === 'baixa' ? 0.5 : 1,
+  }, amostraChaoVento);
+}
+
 /**
  * L1.13b: os ossos do lobo já têm a matriz de mundo do quadro quando o leitor
  * das patas leu o modelo depois do mixer (`root.updateMatrixWorld(true)`) e a
@@ -3037,6 +3106,7 @@ function loop(now: number): void {
         dadosDoSopro(dSopro, soproBote.a, soproBote.b, soproBote.idade, soproBote.forca);
         if (dSopro[5] <= 0) soproBote = null;
       } else if (dSopro[5] !== 0) dSopro.fill(0);
+      passoVentoVisivel(dt, aqui, etQuadro?.posicaoEstacao ?? 0);
     }
     // Direção com inércia (2,5 s): o campo pode virar, mas o desenho (chuva,
     // neve, folhas, tronco) não troca de lado num quadro.
@@ -3071,6 +3141,9 @@ function loop(now: number): void {
       ceu.luzCena
     );
   }
+  // AC12: os buffers do vento visível (escondido quando nada vive: custo zero na calmaria).
+  pipeline.renderer.getDrawingBufferSize(telaVento);
+  ventoVisivel.atualizar(telaVento.x, telaVento.y, pipeline.renderer.getPixelRatio(), ceu?.luzCena ?? world!.hemi.color);
   desempenho.marca(F.particulas);
   // Nuvens: a máscara anda com o vento e fica mais densa com o céu fechado.
   if (world.nuvens) {
@@ -3504,6 +3577,23 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
       const p = corpo ? paraCena(corpo.pos) : null;
       return p ? arvoresDeFrutoPerto(p.x, p.z, raio).map((a) => ({ chave: a.chave, x: a.x, z: a.z })) : [];
     },
+    // AC12: o vento visível (contadores do pool) e o botão RAJADA FORTE AGORA.
+    ventoVisivel: ventoVisivel.simulacao,
+    rajadaForte: () => document.getElementById('testeRajada')?.click(),
+    // Captura por software (~1 quadro/s): avança o vento visível (e o sopro) em
+    // `n` passos de 1/60 s, como no aparelho, sem mexer no resto do jogo.
+    ventoPassos: (n = 30) => {
+      if (!world?.grama || !corpo) return;
+      const d = world.grama.uniforms.uSopro.value as Float32Array;
+      const aqui = localDe(corpo.pos);
+      for (let i = 0; i < n; i++) {
+        if (soproBote) {
+          soproBote.idade += 1 / 60;
+          dadosDoSopro(d, soproBote.a, soproBote.b, soproBote.idade, soproBote.forca);
+        }
+        passoVentoVisivel(1 / 60, aqui, tempo?.estado().posicaoEstacao ?? 0);
+      }
+    },
     soprar: (idade = 0, fator = 1) => {
       if (!corpo) return;
       const o = corpo.olhar;
@@ -3799,6 +3889,17 @@ async function boot(): Promise<void> {
     atualizarHudTempo();
   });
   ligarBotoesFrutos(() => (tempo ? fracaoDoAno(tempo.estado()) : null));
+  // AC12: RAJADA FORTE AGORA — uma banda forte atrás do animal, no rumo do vento.
+  const rajadaBotao = document.getElementById('testeRajada');
+  let rajadasTeste = 0;
+  rajadaBotao?.addEventListener('click', () => {
+    if (!vento || !corpo) return;
+    const aqui = localDe(corpo.pos);
+    const d = vento.uniformizar(aqui).direcao;
+    vento.criarFrente({ x: aqui.x - d.x * RAJADA_TESTE.atras, y: aqui.y - d.y * RAJADA_TESTE.atras },
+      RAJADA_TESTE.forca, RAJADA_TESTE.entrada);
+    rajadaBotao.textContent = rotuloRajadaTeste(++rajadasTeste);
+  });
   ligarModoCaminho();
   try {
     const { semente, origem } = await escolherSemente();
