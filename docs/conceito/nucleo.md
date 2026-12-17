@@ -41,6 +41,7 @@ provar o loop e descobrir o que o mundo precisa ter. Os itens são E1–E6 do
   vivem num lugar e atacam por um motivo.
 - **Comida mínima** em todo lugar, pela [microfauna e pela grama](ecossistema.md#comida-mínima-e-microfauna)
   (2026-12-17).
+- **Salvar a vida** (operador, 2026-12-17): a vida inteira vai ao save, e recarregar a página continua de onde parou. Entram vida, fome, sede, sono e estados; fase, idade, as escolhas e os pesos do relatório; afinidade e recusas; e o relógio do jogo. A morte apaga essa vida guardada. Caçadores e microfauna voltam pela regra da janela, sem memória nova.
 - **Escolhas provisórias da direção**, mantidas pelo operador: dieta
   onívora (com opção nas configurações para trocar a dieta); o fruto comido some até a regra da janela trazê-lo de volta (a
   memória do mundo é músculo); o relatório começa só com a categoria
