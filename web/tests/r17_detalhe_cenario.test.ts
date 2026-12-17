@@ -214,3 +214,41 @@ describe('R17 — movimento', () => {
     expect(metades.filter((w) => w === 1)).toHaveLength(0);
   });
 });
+
+describe('R17 (d) — flores na cratera', () => {
+  it('o chão muda: a flor desce ao chão novo; no fundo da cratera ela sai', () => {
+    const cena = new THREE.Scene();
+    const v = criarCenarioVivoView(cena, 9);
+    let fundo = 0;
+    let cratera = false;
+    const m: MundoCenaView = {
+      ...mundo(), grama: () => 1,
+      altura: (x, z) => (cratera && Math.hypot(x + 100, z) < 6 ? fundo : 0),
+      semPlanta: (x, z) => cratera && Math.hypot(x + 100, z) < 3,
+    };
+    v.sim.refazer(-100, 0, m, dia);
+    const ras = cena.getObjectByName('cenario-rasteira') as THREE.InstancedMesh;
+    const ys = (): number[] => {
+      const mt = new THREE.Matrix4(), p = new THREE.Vector3();
+      return Array.from({ length: ras.count }, (_, i) => { ras.getMatrixAt(i, mt); return p.setFromMatrixPosition(mt).y; });
+    };
+    v.quadro(0.016, jog({ x: -100 }), dia, m, []);
+    const antes = ras.count;
+    expect(antes).toBeGreaterThan(0);
+    expect(Math.min(...ys())).toBeGreaterThan(0);
+    // A cratera de 1 m: sem o aviso, a planta guardada fica onde estava (no ar).
+    cratera = true;
+    fundo = -1;
+    v.quadro(0.016, jog({ x: -100 }), dia, m, []);
+    expect(Math.min(...ys())).toBeGreaterThan(0);
+    // Com o aviso: as da borda descem ao chão novo e as do fundo saem.
+    v.chaoMudou();
+    v.quadro(0.016, jog({ x: -100 }), dia, m, []);
+    const plantas = v.sim.plantas.filter((p) => Math.hypot(p.x + 100, p.z) <= DEFS_CENA.desenho.flor_perto_m);
+    const noFundo = plantas.filter((p) => Math.hypot(p.x + 100, p.z) < 3).length;
+    const naBorda = plantas.filter((p) => { const d = Math.hypot(p.x + 100, p.z); return d >= 3 && d < 6; }).length;
+    expect(noFundo + naBorda).toBeGreaterThan(0);
+    expect(ras.count).toBe(antes - noFundo);
+    expect(ys().filter((y) => y < 0)).toHaveLength(naBorda);
+  });
+});

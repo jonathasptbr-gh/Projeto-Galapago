@@ -43,6 +43,11 @@ export interface MundoCenaView extends MundoCena {
    * 0,45 ela não nasce). Sem ele, 1.
    */
   grama?(x: number, z: number): number;
+  /**
+   * R17 (d): a planta não fica aqui (o fundo da cratera, onde grama,
+   * sub-bosque e árvore também saem). Sem ele, fica em todo lugar.
+   */
+  semPlanta?(x: number, z: number): boolean;
 }
 
 /** Grama abaixo deste crescer não nasce (o `GRAMA_SOME` do `grama_lote`). */
@@ -195,6 +200,11 @@ export function geometriaRasteira(cartao: number): THREE.BufferGeometry {
 export interface CenarioVivoView {
   quadro(dt: number, j: JogadorMicro, ctx: ContextoCena, m: MundoCenaView, fugindo: readonly { x: number; z: number }[]): void;
   chamar(x: number, z: number, m: MundoCenaView, noite: boolean): number;
+  /**
+   * R17 (d): o chão mudou (cratera, aterro): relê a altura das plantas e dos
+   * seres no próximo quadro (antes a flor ficava no ar sobre a cratera).
+   */
+  chaoMudou(): void;
   readonly sim: CenarioVivo;
   estado(): Record<string, unknown>;
 }
@@ -415,11 +425,11 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     alturas.set(s.id, { x, z, y });
     return y;
   };
-  let chaoPlantas = new WeakMap<Planta, { chao: number; crescer: number }>();
-  const chaoPlanta = (p: Planta, m: MundoCenaView): { chao: number; crescer: number } => {
+  let chaoPlantas = new WeakMap<Planta, { chao: number; crescer: number; fora: boolean }>();
+  const chaoPlanta = (p: Planta, m: MundoCenaView): { chao: number; crescer: number; fora: boolean } => {
     let a = chaoPlantas.get(p);
     if (a === undefined) {
-      a = { chao: m.altura(p.x, p.z), crescer: m.grama ? m.grama(p.x, p.z) : 1 };
+      a = { chao: m.altura(p.x, p.z), crescer: m.grama ? m.grama(p.x, p.z) : 1, fora: m.semPlanta?.(p.x, p.z) ?? false };
       chaoPlantas.set(p, a);
     }
     return a;
@@ -448,7 +458,8 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     for (const p of sim.plantas) {
       const longe = Math.hypot(p.x - j.x, p.z - j.z) > D.flor_perto_m;
       if (longe && !p.flor) continue;
-      const { chao, crescer } = chaoPlanta(p, m);
+      const { chao, crescer, fora } = chaoPlanta(p, m);
+      if (fora) continue;
       // Fração fixa por planta (o lugar dela): umas mais escondidas que outras.
       const h = (Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453)) % 1;
       const topo = topoDaPlanta(crescer, h);
@@ -619,6 +630,11 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     },
     chamar(x, z, m, noite) {
       return sim.chamar(x, z, m, noite);
+    },
+    chaoMudou() {
+      chaoPlantas = new WeakMap();
+      alturas.clear();
+      versaoDesenhada = -1;
     },
     estado() {
       return { ...sim.estado(), desenho: { ...ultimos } };

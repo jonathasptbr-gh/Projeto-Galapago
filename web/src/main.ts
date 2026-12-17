@@ -156,6 +156,7 @@ import {
   celulasDoSelo,
   chunksDoSelo,
   crateras,
+  fundoDeCratera,
   pesoAguaEditavel,
   raioSoltura,
   recusaEdicao,
@@ -1506,6 +1507,8 @@ const mundoCena: MundoCenaView = {
   ...mundoMicro,
   // R10: as flores ficam dentro da grama local (mais alta na beira).
   grama: crescerDaGramaEm,
+  // R17 (d): no fundo da cratera a flor e a moita saem, como a grama.
+  semPlanta: (x, z) => edicoesRelevo.length > 0 && fundoDeCratera(crateras(edicoesRelevo), x, z),
   tronco: (x, z, raio) => {
     let melhor: { x: number; z: number } | null = null;
     let dMin = raio;
@@ -2487,6 +2490,8 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   const outras = preparo.map((p) => ({ mapa: p.mapa, vegetacao: p.vegetacao }));
   const sujos = chunksDoSelo(temAgua ? solto : selo);
   const refeitos = cenaJanela.refazerChunks(sujos, outras);
+  // R17 (d): as flores do cenário vivo relêem o chão (não ficam no ar).
+  cenarioVivo?.chaoMudou();
   nuvemCratera.simulacao.emitir({
     x: selo.x, z: selo.z, raio: selo.raio, agua: nivelNuvem !== null,
     y: nivelNuvem ?? chaoNuvem, chunks: sujos,

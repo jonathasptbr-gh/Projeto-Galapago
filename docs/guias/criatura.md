@@ -729,7 +729,11 @@ em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
   uma das pétalas cruzadas pelo mesmo cartão (pétalas e miolo no
   fragmento: castanho na amarela, amarelo-ouro nas outras), nos mesmos 6
   triângulos. Custo: a rasteira manda 10 triângulos por planta (eram 8; a
-  flor desenha 2, a moita 8), a libélula 8 nas asas (eram 4), o resto igual
+  flor desenha 2, a moita 8), a libélula 8 nas asas (eram 4), o resto igual.
+  **R17 (d):** a altura do chão de cada planta fica guardada; a cratera (e
+  o aterro) avisa o cenário vivo (`chaoMudou`), que relê o chão: a flor e a
+  moita da borda descem com ele, e as do fundo da cratera saem
+  (`semPlanta` = `fundoDeCratera`, a regra da grama e das árvores)
   ([testes](../../web/tests/r17_detalhe_cenario.test.ts)). O registro traz `cenarioVivo` (seres por espécie, plantas, flores,
   e no `desenho` instâncias e chamadas).
 - O cenário vivo, o R10 (vagalume, borboleta, libélula, flores na grama) e
