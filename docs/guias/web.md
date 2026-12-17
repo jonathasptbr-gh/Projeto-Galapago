@@ -75,6 +75,8 @@ buffers/texturas criados e programas ligados. O JSON do GRAVAR DADOS ganha
 `dispositivo`, `sessao`, `histograma` (sessão e 60 s), `fases` (média, p95,
 máx. de 10 s e da sessão), `gpu_passes` (só com a extensão de timer),
 `serie` (a cada 10 s, 30 min) e, em cada troca, `fases_preparo`/`fases_pos`.
+A fase `luz_agua` sai também em etapas (B39): `agua_luz`, `agua_fluidez`
+(com `agua_bocas` dentro) e `agua_neblina`.
 `quadros_lentos` passa a > 34 ms (40 últimos) com as fases do quadro anterior,
 `fora_ms` (intervalo fora do laço: GPU, compositor, coleta), heap, long task e
 `gc_grande` (canário de `FinalizationRegistry`: coletas grandes no intervalo).

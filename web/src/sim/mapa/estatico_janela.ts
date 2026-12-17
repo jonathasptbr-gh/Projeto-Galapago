@@ -24,6 +24,7 @@ import { Y_MAR_JOGO, alturaChao, chaoMedioDaCelula } from './altura_jogo';
 import type { VegetacaoMapa } from './vegetacao';
 import type { CampoEditavel } from './edicao_relevo';
 import type { MapaGerado } from './janela';
+import { bocasDaJanela, type BocasJanela } from './bocas_janela';
 import { aguaFixaEm, hidroDoRelevo, tetoAguaFixaEm } from './relevo';
 import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 import { Superficie, type CopaCenario, type SuperficieConfig, type SuperficieEstatica } from '../superficie';
@@ -57,6 +58,8 @@ export interface EstaticoJanela {
   selos?: number;
   /** L4: exposição, lama e piso da `Superficie` (`superficieEstaticaDaJanela`). */
   superficie?: SuperficieEstatica;
+  /** As bocas dos rios do rastro, por célula da janela (`bocas_janela`). */
+  bocas?: BocasJanela;
 }
 
 /** O cfg da `Superficie` da janela: `superficie.json` com a origem dela. */
@@ -263,6 +266,7 @@ export function estaticoDaJanela(mapa: MapaGerado, cfgAgua: unknown = {}, vegeta
   const banhado = banhadoDaJanela(mapa);
   return {
     agua: aguaEstaticaDaJanela(mapa, cfgAgua),
+    bocas: bocasDaJanela(mapa.origem, mapa.largura, mapa.altura, mapa.semente),
     ...(banhado ? { banhado } : {}),
     ...(vegetacao ? {
       copas: copasDaJanela(mapa, vegetacao),
@@ -278,6 +282,7 @@ export function buffersDoEstatico(e: EstaticoJanela): ArrayBuffer[] {
   const out = [a.chao.buffer, a.rioIdx.buffer, a.rioPar.buffer, a.bolsao.buffer] as ArrayBuffer[];
   if (e.banhado) out.push(e.banhado.buffer as ArrayBuffer);
   if (e.copas) out.push(e.copas.buffer as ArrayBuffer);
+  if (e.bocas) out.push(e.bocas.inicio.buffer as ArrayBuffer, e.bocas.dados.buffer as ArrayBuffer);
   if (e.superficie) {
     const s = e.superficie;
     out.push(s.exposicao.buffer as ArrayBuffer, s.lama.buffer as ArrayBuffer, s.piso.buffer as ArrayBuffer);

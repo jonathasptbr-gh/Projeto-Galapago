@@ -332,6 +332,13 @@ emissão ativa (até 48 no ALTA), além da fluidez existente; chamadas iguais
 não significam custo por pixel igual. Consulta CPU local de água fixa + fluxo
 visual com duas bocas: ~0,043 ms; avanço do histórico: ~0,005 ms (médias de
 10 mil consultas em Node, não FPS de GPU). Bocas têm cache espacial de 32 u.
+**B39:** as bocas de cada célula de 32 u da janela saem do Worker, no
+estático da janela ([`bocas_janela`](../../web/src/sim/mapa/bocas_janela.ts),
+chave `OTIM.bocasDoWorker`), com as mesmas bocas na mesma ordem; a thread
+principal só copia (fora da tabela, consulta como antes). Perto da divisa de
+uma bacia (256 u), a caixa de 96 u da consulta pedia uma fileira de bacias
+frias na thread principal: ~65–80 ms em Node e 90 ms de `luz_agua` no S24
+([teste](../../web/tests/bocas_janela.test.ts)).
 FPS e custo por pixel na GPU do celular não foram medidos: conferir
 `?debug=1` no aparelho.
 Os [testes](../../web/tests/agua_fluidez.test.ts) cobrem as regras, o declive

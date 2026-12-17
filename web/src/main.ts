@@ -33,7 +33,8 @@ import {
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosMaisPerto, obstaculosPerto, rastroCriatura,
   velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
-import { aguaFixaEm, bocasDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
+import { aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
+import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
 import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, type AlvoReativo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
 import {
@@ -1087,12 +1088,17 @@ function correnteVisualEm(x: number, z: number): [number, number] {
   const semente = gerente?.semente ?? 42;
   const fixa = aguaFixaMemo(memoCorrente, x, z, semente);
   if (fixa) {
-    const cx = Math.floor(x / 32) * 32, cz = Math.floor(z / 32) * 32;
+    const cx = chaveBocas(x), cz = chaveBocas(z);
     // A chave das bocas sem montar texto a cada quadro (o mesmo critério).
     if (OTIM.memoDaAgua ? semente !== sementeBocas || cx !== cxBocas || cz !== czBocas : `${semente}:${cx}:${cz}` !== chaveBocasRastro) {
-      bocasRastro = bocasDoRelevo(cx - 32, cz - 32, cx + 64, cz + 64, semente);
+      const tBocas = performance.now();
+      // B39: a tabela do Worker (as mesmas bocas, na mesma ordem); fora dela,
+      // a consulta aqui, que com as bacias frias custava ~90 ms num quadro.
+      const tabela = OTIM.bocasDoWorker && mapaJanela ? bocasDoMapa.get(mapaJanela) : undefined;
+      bocasRastro = (tabela && bocasDaTabela(tabela, cx, cz, semente)) ?? bocasDaChave(cx, cz, semente);
       chaveBocasRastro = `${semente}:${cx}:${cz}`;
       sementeBocas = semente; cxBocas = cx; czBocas = cz;
+      desempenho.etapa(E.agua_bocas, performance.now() - tBocas);
     }
     const f = fluxoVisual(fixa, x, z, bocasRastro);
     return [f[0] * f[2], f[1] * f[2]];
@@ -1809,6 +1815,8 @@ interface ExtrasJanela {
 /** L4: a vegetação e os extras de cada mapa montado (a troca acha os do mapa novo). */
 const vegetacaoDoMapa = new WeakMap<MapaGerado, VegetacaoMapa>();
 const extrasDoMapa = new WeakMap<MapaGerado, ExtrasJanela>();
+/** B39: as bocas do rastro que o Worker calculou para cada mapa (não dependem dos selos). */
+const bocasDoMapa = new WeakMap<MapaGerado, BocasJanela>();
 
 /** M-L8: os extras valem com o mesmo mapa e os mesmos selos de quando foram feitos. */
 function extrasValidos(extras: unknown): ExtrasJanela | undefined {
@@ -2130,6 +2138,7 @@ function criarCoordenador(
       // As copas vêm do Worker (o chão visível lê a água fixa, cara com a
       // memória da hidrografia fria aqui), se ele viu os mesmos selos.
       extras: (mapa, vegetacao, estatico): ExtrasJanela => {
+        if (estatico?.bocas) bocasDoMapa.set(mapa, estatico.bocas);
         const extras: ExtrasJanela = {
           mapa,
           selos: edicoesRelevo.length,
@@ -3029,6 +3038,8 @@ function loop(now: number): void {
     world.nuvens.uNuvemOff.value.y = (world.nuvens.uNuvemOff.value.y + world.wind.dir.value.y * passo) % 1000;
   }
   world.waterUniforms.uTime.value = time;
+  // B39: a fase em etapas (luz, fluidez, neblina), para o registro dizer onde pesou.
+  const tLuzAgua = performance.now();
   if (ceu) {
     const corCeu = scene.fog instanceof THREE.Fog ? scene.fog.color : ceu.luzCena;
     // B2 reaproveita a hora dourada e suas tintas, sem outro relógio solar.
@@ -3038,13 +3049,18 @@ function loop(now: number): void {
     atualizarLuzDaAgua(time, ceu.luzCena, world.sunDir, corCeu, rig.camera, ceu.corZenite,
       ceu.luminaresAgua, corFeixeLua);
   }
+  const tFluidez = performance.now();
+  desempenho.etapa(E.agua_luz, tFluidez - tLuzAgua);
   atualizarFluidez();
+  const tNeblina = performance.now();
+  desempenho.etapa(E.agua_fluidez, tNeblina - tFluidez);
   if (world.waterUniforms.uNeblina && world.waterUniforms.uNeblinaCor) {
     world.waterUniforms.uNeblina.value = climaAgora?.neblina ?? 0;
     const cena = world.group.parent;
     const nevoa = cena instanceof THREE.Scene ? cena.fog : null;
     if (nevoa instanceof THREE.Fog) world.waterUniforms.uNeblinaCor.value.copy(nevoa.color);
   }
+  desempenho.etapa(E.agua_neblina, performance.now() - tNeblina);
   desempenho.marca(F.luz_agua);
   atualizarEstiloDoQuadro();
   sincronizarCongelados(scene);

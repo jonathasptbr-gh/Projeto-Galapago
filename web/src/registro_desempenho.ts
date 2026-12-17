@@ -72,7 +72,7 @@ export const FASES = [
   'resto',
 ] as const;
 
-/** Etapas do streaming (dentro de `janela`/`preparo`; não somam no total). */
+/** Etapas do streaming (dentro de `janela`/`preparo`) e as partes de `luz_agua` (`agua_*`); não somam no total. */
 export const ETAPAS = [
   /** Troca: rebase + troca da janela (inclui a herança). */
   'troca_rebase',
@@ -99,6 +99,14 @@ export const ETAPAS = [
   'prep_passo',
   /** L7: o chunk do último recurso montado inteiro no quadro (antes contava em `prep_passo`). */
   'prep_ultimo',
+  /** B39: dentro de `luz_agua` — a luz da água (uniforms, beira viva, câmera). */
+  'agua_luz',
+  /** B39: dentro de `luz_agua` — `atualizarFluidez` (correnteza, patas, respingos, anéis, rastro). */
+  'agua_fluidez',
+  /** B39: dentro de `luz_agua` — a neblina da água. */
+  'agua_neblina',
+  /** B39: dentro de `agua_fluidez` — as bocas do rastro, quando o animal muda de célula de 32. */
+  'agua_bocas',
   /** Fora do quadro: a mensagem do Worker desserializada (antes deste quadro). */
   'msg_worker',
 ] as const;

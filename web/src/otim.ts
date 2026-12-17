@@ -161,6 +161,13 @@ export const OTIM = {
   tetoDaAgua: true,
   /** L1.5: memória de 1 entrada da água fixa por ponto (correnteza, cada pata) e chave das bocas sem texto. */
   memoDaAgua: true,
+  /**
+   * B39: as bocas dos rios que a correnteza do rastro lê vêm do Worker, por
+   * célula de 32 da janela (`sim/mapa/bocas_janela`), no estático da janela.
+   * Perto da divisa de uma bacia a consulta daqui pedia bacias frias (~90 ms
+   * na fase `luz_agua`). Desligada: a consulta na thread principal, como antes.
+   */
+  bocasDoWorker: true,
   /** L1.5: os marcadores do corpo só leem a altura do chão quando algum aparece. */
   alturaSoComMarcador: true,
   /** L1.13b: patas e peito pela matriz de mundo já feita no quadro (sem refazer a cadeia). */
