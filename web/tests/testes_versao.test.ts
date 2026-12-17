@@ -78,7 +78,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     const ids = (trecho: string): string[] => [...trecho.matchAll(/<button id="(\w+)"/g)].map((m) => m[1]);
     expect(ids(corte('id="lugaresBox"', 'id="momentosBox"'))).toEqual([
       'testeRioPedra', 'testeTroncoAgua', 'testeNadaRio', 'testeNadaLago', 'testeCaidaRecente', 'testeCaidaAntiga',
-      'testePonte', 'testeLevarMoita', 'testeAguaPeixes', 'testeCorrerArvore', 'testeSalgueiro',
+      'testePonte', 'testeLevarMoita', 'testeAguaPeixes', 'testeLevarBichos', 'testeCorrerArvore', 'testeSalgueiro',
     ]);
     expect(ids(corte('id="momentosBox"', '<details class="grupo" id="grupoMedicao">'))).toEqual([
       'testeNoiteVagalumes', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons',

@@ -86,6 +86,7 @@ export const LUGARES_GUIADOS: Readonly<Record<string, LugarGuiado>> = {
   ponte: { nome: 'LEVAR À PONTE', botao: 'testePonte', depois: 'parar', repetirSe: 'APERTE DE NOVO' },
   moita: { nome: 'LEVAR A UMA MOITA', botao: 'testeLevarMoita', depois: 'ao_destino' },
   'agua-peixes': { nome: 'LEVAR À ÁGUA COM PEIXES', botao: 'testeAguaPeixes', depois: 'fica' },
+  bichos: { nome: 'LEVAR AOS BICHOS', botao: 'testeLevarBichos', depois: 'fica' },
   arvore: { nome: 'CORRER CONTRA ÁRVORE', botao: 'testeCorrerArvore', depois: 'parar' },
   salgueiro: { nome: 'LEVAR A UM SALGUEIRO', botao: 'testeSalgueiro', depois: 'fica' },
 };

@@ -188,7 +188,8 @@ import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './
 import {
   ESTILO_SOPRO, RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
 } from './testes_versao';
-import { UNIFORME_BATIDA, baterArvore, dadosDaBatida, dadosDoSopro, passoDasBatidas, type Batida } from './sim/sopro';
+import { UNIFORME_BATIDA, baterArvore, dadosDaBatida, dadosDoSopro, passoDasBatidas, soproEm, type Batida } from './sim/sopro';
+import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
 import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
 import { MedidorPerf, perfPedido } from './medidor_perf';
@@ -210,7 +211,7 @@ import { corridaMaxima } from './sim/perigo';
 import { CACADORES_TESTE } from './sim/cacadores';
 import perigoDadosJson from './data/perigo.json';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
-import { aguaComPeixes, type ContextoMicro, type JogadorMicro } from './sim/microfauna';
+import { aguaComPeixes, lugarComBichos, type ContextoMicro, type JogadorMicro } from './sim/microfauna';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { biomaNoPonto } from './sim/flora_f2';
@@ -1434,6 +1435,27 @@ const mundoMicro: MundoMicroView = {
   borda: (x, z) => (mapaJanela ? aguaComBordaEm(x, z, mapaJanela.semente).borda : -Infinity),
   // R6: larvas e insetos (e a lagartixa) na casca do tronco caído antigo.
   troncoAntigo: (x, z) => troncoAntigoEm(caidasDaJanela(), x, z),
+  // R18: fugindo de um abalo, o bicho do chão procura a consulta única de esconder-se.
+  abrigo: (x, z) => abrigoParaEsconder(x, z),
+  // R18: o fogo queima quem está numa célula em chamas.
+  queimando: (x, z) => {
+    if (!fogo || !mapaJanela || !fogo.nAtivos) return false;
+    return fogo.estado({ x: Math.floor(x - mapaJanela.origem[0]), y: Math.floor(z - mapaJanela.origem[1]) }) === 'queimando';
+  },
+  // R18: o pássaro pousa no alto de uma copa perto (a altura onde a copa começa).
+  copa: (x, z, raio) => {
+    let melhor: { x: number; z: number; raio: number; topo: number } | null = null;
+    let dMin = raio;
+    for (const c of copasCenario) {
+      if (c.topo === undefined || Math.abs(c.x - x) > dMin || Math.abs(c.z - z) > dMin) continue;
+      const d = Math.hypot(c.x - x, c.z - z);
+      if (d <= dMin) {
+        dMin = d;
+        melhor = { x: c.x, z: c.z, raio: c.raio, topo: c.topo };
+      }
+    }
+    return melhor;
+  },
   bioma: (x, z) => (mapaJanela ? biomaNoPonto(x, z, mapaJanela.semente) : 'planicie'),
   junco: (x, z, raio) => {
     if (!mapaJanela) return null;
@@ -1449,6 +1471,24 @@ const mundoMicro: MundoMicroView = {
     return melhor;
   },
   altura: (x, z) => alturaChaoEm({ x, z }),
+};
+/**
+ * R18: os ABALOS do quadro (o pouso do pulo e do bote, o fogo, a água, a
+ * cratera e o vento da habilidade), lidos pela microfauna e pelo cenário vivo
+ * no quadro seguinte (`sim/abalo`).
+ */
+const abalosMicro: Abalo[] = [];
+function abalar(tipo: TipoAbalo, x: number, z: number): void {
+  if (abalosMicro.length < 16) abalosMicro.push({ tipo, x, z });
+}
+/** R18: o sopro do pulo lido na CPU pelos voadores (o mesmo da grama). */
+const soproMicro = new Float32Array(8);
+let rumoVentoMicro = { x: 1, y: 0 };
+/** R18: o vento que leva os voadores — a rajada no ponto (no rumo do vento) mais o sopro do pulo. */
+const ventoMicro: VentoMicro = (x, z) => {
+  const r = vento ? vento.rajada({ x, y: z }) : 0;
+  const s = soproMicro[5] > 0 ? soproEm(soproMicro, x, z) : { x: 0, z: 0 };
+  return { x: rumoVentoMicro.x * r + s.x, z: rumoVentoMicro.y * r + s.z };
 };
 /** E3d: estação, noite, dias de jogo e a dieta (avança o relógio da microfauna: uma vez por quadro). */
 function contextoMicro(): ContextoMicro {
@@ -1488,11 +1528,17 @@ function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
     escondidaAgora = parada && abrigoParaEsconder(l.x, l.y);
   }
   const pouso = eventos.includes('bote:pouso') ? { x: l.x, z: l.y } : null;
+  // R18: o pouso do bote (ou de um pulo) espanta no raio; o pulo em cheio pega o bicho do chão.
+  if (pouso) abalar('bote', l.x, l.y);
+  else if (eventos.includes('pulo:off')) abalar('pouso', l.x, l.y);
+  if (soproBote) dadosDoSopro(soproMicro, soproBote.a, soproBote.b, soproBote.idade, soproBote.forca);
+  else soproMicro[5] = 0;
+  if (vento) rumoVentoMicro = vento.direcao(l);
   microJogador = {
     x: l.x, z: l.y, movendo: !parada, correndo: corpo.correndo(), noAr: corpo.noAr(),
     nadando: !correSobreAgua() && profundidadeAguaEm(l.x, l.y) >= PROF_NADO, escondida: escondidaAgora,
   };
-  const comidos = microfauna.quadro(dt, microJogador, microCtx, mundoMicro, pouso);
+  const comidos = microfauna.quadro(dt, microJogador, microCtx, mundoMicro, pouso, { abalos: abalosMicro, vento: ventoMicro });
   for (const c of comidos) sobrevivencia.comerMicro(c.esp);
 }
 document.getElementById('chamarMicro')?.addEventListener('click', (ev) => {
@@ -1516,11 +1562,26 @@ document.getElementById('testeAguaPeixes')?.addEventListener('click', (ev) => {
   microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
   b.textContent = `LEVAR À ÁGUA COM PEIXES: ${r.n} A ${Math.round(Math.hypot(r.peixe.x - aqui.x, r.peixe.z - aqui.y))} M`;
 });
+// R18 (TELEPORTE › LUGARES): o lugar com pássaro e bichos de terra mais perto; ela fica parada no seco a 4 m.
+document.getElementById('testeLevarBichos')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!corpo || !microfauna || !microCtx) return;
+  const aqui = localDe(corpo.pos);
+  const r = lugarComBichos(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx);
+  if (!r) {
+    b.textContent = 'LEVAR AOS BICHOS: NENHUM ATÉ 80 M';
+    return;
+  }
+  corpo.cancelarRota();
+  corpo.pos = simDeMundo(r.lobo.x, r.lobo.z);
+  microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
+  b.textContent = `LEVAR AOS BICHOS: ${r.n} (${r.passaros} PÁSSARO${r.passaros > 1 ? 'S' : ''}) A ${Math.round(Math.hypot(r.centro.x - aqui.x, r.centro.z - aqui.y))} M`;
+});
 
 /** E3e: o cenário vivo (vagalumes, borboletas, libélulas, esquilos e manchas; `cenario_vivo_view.ts`). Só visual. */
 let cenarioVivo: CenarioVivoView | null = null;
 /** E3e: as copas da janela (m, mundo), para o tronco do esquilo; as mesmas das partículas. */
-let copasCenario: readonly { x: number; z: number }[] = [];
+let copasCenario: readonly { x: number; z: number; raio: number; topo?: number }[] = [];
 const fugindoMicro: { x: number; z: number }[] = [];
 const mundoCena: MundoCenaView = {
   ...mundoMicro,
@@ -1556,7 +1617,10 @@ function quadroDoCenario(dt: number): void {
   fugindoMicro.length = 0;
   if (microfauna) for (const b of microfauna.sim.bichos.values()) if (b.estado === 'fugindo') fugindoMicro.push(b);
   const e = tempo?.estado();
-  cenarioVivo.quadro(dt, microJogador, { posicao: e?.posicaoEstacao ?? e?.estacao ?? 0, noite: microCtx.noite }, mundoCena, fugindoMicro);
+  cenarioVivo.quadro(dt, microJogador, { posicao: e?.posicaoEstacao ?? e?.estacao ?? 0, noite: microCtx.noite }, mundoCena, fugindoMicro,
+    { abalos: abalosMicro, vento: ventoMicro });
+  // R18: os abalos foram lidos pelos dois.
+  abalosMicro.length = 0;
 }
 /** E3e: os botões de teste — noite com vagalumes e primavera florida (põem vagalumes, ou borboletas, esquilo e libélula, em volta dela). */
 function ligarBotoesCenario(): void {
@@ -1612,6 +1676,8 @@ function rastroDeAgua(dt: number): void {
   if (rastroAguaT < RASTRO_AGUA.passo_s) return;
   rastroAguaT = 0;
   const l = localDe(corpo.pos);
+  // R18: a água só espanta (no seco e correndo por cima da água).
+  abalar('agua', l.x, l.y);
   // no seco deixa rastro; sobre a água só corre por cima
   if (profundidadeAguaEm(l.x, l.y) > 0.05) return;
   agua.adicionarAgua(mundo.celulaDe(corpo.pos), RASTRO_AGUA.volume, RASTRO_AGUA.raio);
@@ -2319,6 +2385,8 @@ function ventoDoPulo(): void {
     };
   }
   const c = localDe(corpo.pos);
+  // R18: o vento da habilidade empurra a microfauna como uma rajada forte.
+  abalar('vento', c.x, c.y);
   for (let k = 0; k < PULO_VENTO.fontes; k++) {
     const a = (k / PULO_VENTO.fontes) * Math.PI * 2;
     const dir = { x: Math.cos(a), y: Math.sin(a) };
@@ -2484,6 +2552,8 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   const nivelNuvem = contatoNuvem.nivel;
   const chaoNuvem = alturaChaoEm(selo);
   edicoesRelevo.push(selo);
+  // R18: a cratera só espanta (o aterro também sacode o chão).
+  abalar('cratera', selo.x, selo.z);
   sincronizarCampo(m);
   if (fogo) aplicarSeloAoFogo(fogo, selo);
   aguaSobreSelo(agua, m, selo);
@@ -3439,6 +3509,11 @@ function loop(now: number): void {
   // posição vem rebaseada após o shift acima.
   for (const p of corpo.drenarImpactos()) {
     if (fogo) ultimoImpacto = { celula: mundo.celulaDe(p), acendeu: fogo.acender(mundo.celulaDe(p), ambienteDoFogo(0), agua ?? undefined) };
+    // R18: o fogo espanta e queima a microfauna perto do impacto.
+    if (corpo.tiroComElemento) {
+      const li = localDe(p);
+      abalar('fogo', li.x, li.y);
+    }
   }
   corpo.drenarDepositos();
   rastroDeAgua(dt);
@@ -3997,6 +4072,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     mundoMicro,
     // E3e: o cenário vivo (a sim em `.sim`).
     cenarioVivo: () => cenarioVivo,
+    // R18: as consultas do mundo do cenário vivo (censo de pássaros e esquilos por janela).
+    mundoCena,
     // Névoa de perto: `ligada = false` volta ao caminho de antes (`nevoa_perto.ts`).
     nevoaPerto: NEVOA_PERTO,
     // TESTE DE GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.

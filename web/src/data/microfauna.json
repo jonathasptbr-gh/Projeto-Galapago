@@ -26,7 +26,7 @@
     "insetos": { "captura": "passar", "habitat": ["campo", "beira", "mata", "tronco"], "densidade": 0.16, "estacao": [1, 1.3, 0.8, 0.25], "noite": 0.6, "susto_m": 0, "fuga_ms": 0, "refugio_m": 0 },
     "cigarra": { "captura": "passar", "habitat": ["mata", "campo"], "densidade": 0.06, "estacao": [0.6, 1.6, 0.6, 0.05], "noite": 0.3, "susto_m": 0, "fuga_ms": 0, "refugio_m": 0 },
     "rato": { "captura": "caca", "habitat": ["campo", "mata"], "densidade": 0.07, "estacao": [1, 1, 1.2, 1.6], "noite": 1.2, "susto_m": 3.5, "fuga_ms": 2.6, "refugio_m": 1.8 },
-    "passaro": { "captura": "caca", "habitat": ["campo", "beira"], "densidade": 0.06, "estacao": [1.2, 1, 1, 0.7], "noite": 0.15, "susto_m": 4.5, "fuga_ms": 4, "refugio_m": 7 },
+    "passaro": { "captura": "caca", "habitat": ["campo", "beira", "mata"], "densidade": 0.16, "estacao": [1.2, 1, 1, 0.7], "noite": 0.15, "susto_m": 2.5, "fuga_ms": 4, "refugio_m": 7, "copa": 0.6 },
     "lagartixa": { "captura": "caca", "habitat": ["pedra", "tronco"], "densidade": 0.12, "estacao": [1, 1.3, 0.9, 0.3], "noite": 0.4, "susto_m": 3, "fuga_ms": 3, "refugio_m": 1.2 },
     "sapo": { "captura": "caca", "habitat": ["beira"], "densidade": 0.18, "estacao": [1.2, 1, 0.9, 0.25], "noite": 1.3, "susto_m": 3, "fuga_ms": 2.4, "refugio_m": 2.5 },
     "peixe": { "captura": "agua", "habitat": ["raso"], "densidade": 0.5, "estacao": [1, 1, 1, 0.7], "noite": 1, "susto_m": 3, "fuga_ms": 3, "refugio_m": 2, "cardume": [1, 4] },
@@ -49,5 +49,24 @@
     "mira_cone_graus": 50
   },
   "volta": { "longe_m": 8, "seguro_s": 5 },
+  "_leia_reacao": "R18 (operador, 2026-12-17; lido por web/src/sim/abalo.ts): a microfauna e o cenário vivo reagem a ABALOS — `raio` do susto por tipo (pouso de um pulo, pouso do bote, fogo, água, cratera, vento da habilidade): no raio, o bicho do chão foge para o refúgio dele ou para o primeiro abrigo (consulta de esconder-se) até `abrigo_busca_m`, o pássaro levanta voo e pousa longe, o voador é empurrado (`empurrao` por `empurrao_s` s; o vento da habilidade `vento_forca` por `vento_s`, como rajada forte) e a nuvem se desfaz; `cheio_m`: o pulo em cheio pega o bicho do chão (o bote usa `captura.raio_bote_m`). FOGO: queima a até `queima_m` do impacto por `queima_s` s e em toda célula em chamas (o ser do cenário volta em `volta_queimado_s` s; a microfauna, como o comido). DERIVA dos voadores: vento (rajada × rumo + sopro) acima de `limiar` leva a `empurra_ms` m/s por unidade (resposta `reage_s`), a nuvem se desfaz em `dispersa_s` s por unidade e, sem vento, tudo volta para casa em ~`junta_s` s (teto `deriva_max_m`). PÁSSARO: `copa` é a fração dos pássaros que pousam no alto de uma copa a até 4 m da célula.",
+  "reacao": {
+    "raio": { "pouso": 3, "bote": 4.5, "fogo": 6, "agua": 3.5, "cratera": 6, "vento": 6 },
+    "cheio_m": 0.7,
+    "abrigo_busca_m": 5,
+    "queima_m": 2,
+    "queima_s": 4,
+    "volta_queimado_s": 240,
+    "empurrao": 1.6,
+    "empurrao_s": 0.8,
+    "vento_forca": 1.8,
+    "vento_s": 1.2,
+    "limiar": 0.35,
+    "empurra_ms": 4,
+    "reage_s": 0.35,
+    "junta_s": 3,
+    "dispersa_s": 0.5,
+    "deriva_max_m": 9
+  },
   "desenho": { "perto_m": 12, "ponto_m": 0.13 }
 }

@@ -608,8 +608,10 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   - **Comidos ao passar** (andando ou correndo, a até 0,9 m, com fome): a
     nuvem de insetos (7 pontos girando baixo) e a cigarra (forma um pouco
     grande, voando em volta).
-  - **Fogem** quando ela chega andando (3–4,5 m): o rato para o buraco (disco
-    escuro, visível sempre), o pássaro voa alto e some, a lagartixa (nas
+  - **Fogem** quando ela chega andando (2,5–3,5 m; o pássaro a 2,5 m desde o
+    R18): o rato para o buraco (disco
+    escuro, visível sempre), o pássaro levanta voo e pousa a 7 m, à vista
+    (R18; antes sumia), a lagartixa (nas
     pedras: bioma montanha) para a fresta, o sapo para o pé de junco com água
     mais perto (a faixa do B40, `pesDeJuncoNaArea`; sem junco perto a célula
     não tem sapo). Parada, ou no ar do bote, não assusta.
@@ -633,12 +635,43 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
     capim alto ainda não tem consulta), sem correr nem pular. Desde o R6 a
     árvore caída também esconde: debaixo da copa deitada da recente ou
     encostada no tronco (`abrigoEm` no `main`, [flora](flora.md#árvores-caídas-em-dois-tipos-r6-das-caídas)).
+- **Reage (R18, operador 2026-12-17)** a pulos, botes, vento e habilidades
+  ([`sim/abalo.ts`](../../web/src/sim/abalo.ts), bloco `reacao` do JSON;
+  testes em [`r18_microfauna_reage.test.ts`](../../web/tests/r18_microfauna_reage.test.ts)).
+  O `main` junta os **abalos** do quadro (`abalar`) e a microfauna e o
+  cenário vivo os leem no seguinte: o pouso de um pulo (raio 3 m), o pouso
+  do bote (4,5 m), o impacto do tiro de FOGO (6 m), a corrida com ÁGUA (a
+  cada 0,25 s, 3,5 m), a CRATERA (6 m) e o bote com VENTO (6 m). No raio:
+  - o bicho do chão (rato, lagartixa, sapo) foge para o refúgio dele se fica
+    mais longe do susto; senão para o **primeiro abrigo** num leque do lado
+    de fora, até 5 m (`abrigoParaEsconder`, a consulta única do R14); sem
+    abrigo, foge para longe e fica ali à vista; o da água mergulha para
+    longe; o pássaro levanta voo e pousa longe;
+  - **em cheio vira comida:** o pulo a até 0,7 m do bicho do chão o pega
+    (`como: 'pulo'`); o bote, a até 1,1 m, como no E3d;
+  - o **FOGO queima** quem fica a até 2 m do impacto por 4 s e quem está
+    numa célula em chamas (`fogo.estado`), menos o escondido, o da água e o
+    pássaro no alto; o queimado não alimenta e volta como o comido (o ser
+    do cenário vivo, em 240 s; o esquilo no alto do tronco escapa); a ÁGUA
+    e a CRATERA só espantam; o VENTO empurra os voadores como uma rajada
+    forte (1,8 por 1,2 s; o abalo comum 1,6 por 0,8 s).
+  - **Deriva dos voadores** (nuvem de insetos, cigarra; no cenário vivo
+    borboleta, libélula e vagalume): o vento no ponto — a rajada
+    (`vento.rajada` × o rumo) mais o sopro do pulo (`soproEm`) — acima de
+    0,35 leva a 4 m/s por unidade; a nuvem **se desfaz** (abre até 6× o raio
+    e se estica pelo caminho) e, sem vento, tudo **volta e se junta** em
+    ~3 s. O pássaro no vento forte levanta voo a favor dele.
 - **População:** células de 5 m num anel de 28 m em volta dela, no máximo 64
   bichos; cada célula sorteia uma espécie pelo habitat (raso, beira, pedra,
   tronco — a casca do tronco caído antigo, R6: insetos e lagartixa —, mata,
   campo), a estação e a noite (inverno: menos insetos, cigarras e sapos,
   mais ratos; noite: menos pássaros e cigarras). Nenhuma densidade é zero. O
-  comido volta depois de 1 dia de jogo (o relógio do calendário).
+  comido volta depois de 1 dia de jogo (o relógio do calendário). **Pássaros
+  (R18):** densidade 0,16 (era 0,06) no campo, na beira e também na mata;
+  60 % pousam na borda de uma copa a até 4 m da célula, na altura da folhagem
+  (`copa` do JSON; a lista de copas das partículas). Medido nas sementes
+  42/7/123 (225 pontos da janela): pássaros por anel 4,1/8,6/2,1 → 15,7/17,5/17,9;
+  pontos com pássaro a até 12 m 56/91/30 % → 99/98/99 %; o teto de 64 não enche.
 - **Desenho:** quatro chamadas com teto — pontos (`THREE.Points`: nuvens e,
   além de 12 m, todo bicho da terra), formas (`InstancedMesh` de icosaedro
   escalado e colorido por espécie), buracos e, desde o B51, **a água**
@@ -660,6 +693,9 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   80 m, pela regra do anel: `aguaComPeixes`) e a deixa parada no seco a
   2,5–4,5 m dele (o rótulo diz quantos e a distância); testes em
   [`b51_agua_micro.test.ts`](../../web/tests/b51_agua_micro.test.ts).
+  **LEVAR AOS BICHOS** (R18) acha a célula mais perto (até 80 m) com um
+  pássaro e pelo menos 3 bichos de terra a até 6 m dele (`lugarComBichos`) e
+  a deixa parada no seco a 4 m (o rótulo diz quantos, os pássaros e a distância).
 - **Do E3c (operador, 2026-12-17):** o fruto derrubado **cai do galho** em
   0,7 s com um quique (`posicaoNaQueda`, `queda_s` e `quique` no bloco
   `e3c` de frutos.json), e **com um fruto marcado ela morde exatamente o
@@ -693,8 +729,9 @@ em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
   - **libélulas** só de dia, sobre o raso e a beira, em laço largo e rápido;
   - **esquilos** só de dia, na mata, ao pé de uma copa a até 6 m (o tronco
     vem da lista de copas das partículas). **Fogem** quando ela chega
-    andando a 5 m (ou a 1,5 m parada) **ou quando um bicho da microfauna foge
-    a até 4 m**: correm ao tronco e sobem 2,6 m; descem e voltam depois de
+    andando a 2,5 m (era 5 m até o R18; ou a 1,5 m parada), **quando um bicho
+    da microfauna foge a até 2,5 m** ou no raio de um abalo (R18, acima):
+    correm ao tronco e sobem 2,6 m; descem e voltam depois de
     6 s com ela a mais de 9 m, sem correr nem pular. Ninguém os pega.
 - **Manchas** de flor e folhagem rasteira em células de 5 m num anel de
   36 m, no máximo 720 plantas: cada bioma tem, por estação, **uma ou duas

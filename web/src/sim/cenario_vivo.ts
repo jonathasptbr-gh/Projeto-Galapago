@@ -22,6 +22,13 @@ import cenaJson from '../../../dados/cenario_vivo.json';
 import { hash2 } from './mapa/ruido';
 import { habitatEm, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
 import { misturaDeEstacao } from './tempo';
+import { DEFS_REACAO, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
+
+/** R18: os abalos do quadro e o vento que leva os voadores (os mesmos da microfauna). */
+export interface ExtraCena {
+  abalos?: readonly Abalo[];
+  vento?: VentoMicro;
+}
 
 export type EspecieCena = 'vagalume' | 'borboleta' | 'libelula' | 'esquilo';
 export const ESPECIES_CENA: readonly EspecieCena[] = ['vagalume', 'borboleta', 'libelula', 'esquilo'];
@@ -114,6 +121,8 @@ export interface Ser {
   fase: number;
   /** Posto pelo botão de teste (fora da regra do lugar). */
   teste: boolean;
+  /** R18: o voador (borboleta, libélula, vagalume) levado pelo vento e pelos abalos; `null` no esquilo. */
+  der: Deriva | null;
 }
 
 export interface Planta {
@@ -129,6 +138,7 @@ export interface Planta {
 }
 
 const SAL = 0xe3e0;
+const ZERO = { x: 0, z: 0 } as const;
 
 /** A estação (0–3) da célula na posição contínua: na virada, a célula passa quando o sorteio dela fica abaixo do avanço. */
 export function estacaoDaCelula(posicao: number, h: number): number {
@@ -190,6 +200,12 @@ export class CenarioVivo {
   private readonly manchas = new Map<string, { flor: boolean; x: number; z: number; plantas: Planta[] }>();
   private refazS = 0;
   private chaveRefeita = '';
+  /** R18: o relógio da sessão (s), os queimados (id → quando voltam) e os pontos de fogo recentes. */
+  private relogio = 0;
+  private readonly fora = new Map<string, number>();
+  private readonly fogos: { x: number; z: number; s: number }[] = [];
+  private fogoCelulasS = 0;
+  queimados = 0;
 
   constructor(readonly semente: number, readonly defs: DefsCena = DEFS_CENA) {}
 
@@ -318,7 +334,14 @@ export class CenarioVivo {
         z = trZ + Math.sin(a) * r;
       }
       const alto = d.alto[0] + (d.alto[1] - d.alto[0]) * h(8);
-      out.push(novoSer(`${i},${k}:${esp}:${j}`, esp, x, z, alto, trX, trZ, h(9), false));
+      const id = `${i},${k}:${esp}:${j}`;
+      // R18: o queimado volta depois de `volta_queimado_s`.
+      const volta = this.fora.get(id);
+      if (volta !== undefined) {
+        if (this.relogio < volta) continue;
+        this.fora.delete(id);
+      }
+      out.push(novoSer(id, esp, x, z, alto, trX, trZ, h(9), false));
     }
     return out;
   }
@@ -361,13 +384,23 @@ export class CenarioVivo {
    * Um quadro. `fugindo`: onde há bicho da microfauna em fuga agora (m, mundo)
    * — o esquilo perto foge junto.
    */
-  passo(dt: number, j: JogadorMicro, ctx: ContextoCena, m: MundoCena, fugindo: readonly { x: number; z: number }[] = []): void {
+  passo(dt: number, j: JogadorMicro, ctx: ContextoCena, m: MundoCena, fugindo: readonly { x: number; z: number }[] = [], extra: ExtraCena = {}): void {
+    this.relogio += Math.max(0, dt);
     if ((this.refazS -= dt) <= 0) {
       this.refazS = this.defs.populacao.refaz_s;
       this.refazer(j.x, j.z, m, ctx);
     }
+    for (const a of extra.abalos ?? []) this.abalo(a);
+    this.passoDoFogo(dt, m);
     const E = this.defs.esquilo;
     for (const s of this.seres.values()) {
+      if (s.der) {
+        // R18: o vento leva o voador; sem vento, ele volta para o lugar dele.
+        passoDaDeriva(s.der, extra.vento ? extra.vento(s.casaX + s.der.ox, s.casaZ + s.der.oz) : ZERO, dt);
+        s.x = s.casaX + s.der.ox;
+        s.z = s.casaZ + s.der.oz;
+        continue;
+      }
       if (s.esp !== 'esquilo') continue;
       const dist = Math.hypot(s.x - j.x, s.z - j.z);
       if (s.estado === 'livre') {
@@ -394,6 +427,49 @@ export class CenarioVivo {
       s.seguroS = seguro ? s.seguroS + dt : 0;
       if (s.seguroS >= E.seguro_s) s.estado = 'livre';
     }
+  }
+
+  /**
+   * R18: um abalo (m, mundo): no raio, o voador é empurrado para fora (o
+   * vento da habilidade como rajada forte) e o esquilo corre para o tronco.
+   * O fogo marca o ponto que queima por `queima_s` s.
+   */
+  abalo(a: Abalo): void {
+    const R = DEFS_REACAO;
+    if (a.tipo === 'fogo') this.fogos.push({ x: a.x, z: a.z, s: R.queima_s });
+    const raio = raioDoAbalo(a, R);
+    for (const s of this.seres.values()) {
+      if (Math.hypot(s.x - a.x, s.z - a.z) > raio) continue;
+      if (s.der) {
+        const vento = a.tipo === 'vento';
+        empurrarDeriva(s.der, a, s.x, s.z, s.fase, vento ? R.vento_forca : R.empurrao, vento ? R.vento_s : R.empurrao_s);
+      } else if (s.estado === 'livre') s.estado = 'fugindo';
+    }
+  }
+
+  /**
+   * R18: o fogo queima o ser a até `queima_m` de um impacto recente ou numa
+   * célula em chamas (a cada 0,25 s); o esquilo no alto do tronco escapa. O
+   * queimado volta em `volta_queimado_s` s.
+   */
+  private passoDoFogo(dt: number, m: MundoCena): void {
+    const R = DEFS_REACAO;
+    for (let i = this.fogos.length - 1; i >= 0; i--) if ((this.fogos[i].s -= dt) <= 0) this.fogos.splice(i, 1);
+    let celulas = false;
+    if (m.queimando && (this.fogoCelulasS -= dt) <= 0) {
+      this.fogoCelulasS = 0.25;
+      celulas = true;
+    }
+    if (!this.fogos.length && !celulas) return;
+    for (const [id, s] of this.seres) {
+      if (s.esp === 'esquilo' && s.sobe > 1) continue;
+      const perto = this.fogos.some((f) => Math.hypot(s.x - f.x, s.z - f.z) < R.queima_m);
+      if (!perto && !(celulas && m.queimando!(s.x, s.z))) continue;
+      this.seres.delete(id);
+      if (!s.teste) this.fora.set(id, this.relogio + R.volta_queimado_s);
+      this.queimados++;
+    }
+    if (this.fora.size > 2000) for (const [id, t] of this.fora) if (t <= this.relogio) this.fora.delete(id);
   }
 
   /**
@@ -429,12 +505,12 @@ export class CenarioVivo {
     const porEsp: Record<string, number> = {};
     for (const s of this.seres.values()) porEsp[s.esp] = (porEsp[s.esp] ?? 0) + 1;
     const flores = this.plantas.reduce((n, p) => n + (p.flor ? 1 : 0), 0);
-    return { seres: this.seres.size, porEsp, plantas: this.plantas.length, flores, manchasFloridas: this.floridos.length };
+    return { seres: this.seres.size, porEsp, plantas: this.plantas.length, flores, manchasFloridas: this.floridos.length, queimados: this.queimados };
   }
 }
 
 function novoSer(id: string, esp: EspecieCena, x: number, z: number, alto: number, trX: number, trZ: number, fase: number, teste: boolean): Ser {
-  return { id, esp, casaX: x, casaZ: z, x, z, alto, sobe: 0, estado: 'livre', trX, trZ, seguroS: 0, fase, teste };
+  return { id, esp, casaX: x, casaZ: z, x, z, alto, sobe: 0, estado: 'livre', trX, trZ, seguroS: 0, fase, teste, der: esp === 'esquilo' ? null : novaDeriva() };
 }
 
 /** Anda até `(tx, tz)`; `true` quando chegou. */

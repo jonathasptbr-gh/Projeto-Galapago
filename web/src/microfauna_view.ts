@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  DEFS_MICRO, Microfauna, type Bicho, type Comido, type ContextoMicro, type EspecieMicro, type JogadorMicro, type MundoMicro,
+  DEFS_MICRO, Microfauna, type Bicho, type Comido, type ContextoMicro, type EspecieMicro, type ExtraMicro, type JogadorMicro, type MundoMicro,
 } from './sim/microfauna';
 import { luzDaAgua } from './agua_relevo_view';
 
@@ -33,8 +33,8 @@ export interface MundoMicroView extends MundoMicro {
 }
 
 export interface MicrofaunaView {
-  /** Um quadro; devolve o que ela comeu. */
-  quadro(dt: number, j: JogadorMicro, ctx: ContextoMicro, m: MundoMicroView, pouso: { x: number; z: number } | null): Comido[];
+  /** Um quadro; devolve o que ela comeu. R18: `extra` traz os abalos e o vento que leva os voadores. */
+  quadro(dt: number, j: JogadorMicro, ctx: ContextoMicro, m: MundoMicroView, pouso: { x: number; z: number } | null, extra?: ExtraMicro): Comido[];
   /** Mira automática do bote (m, mundo), ou `null`. */
   alvoDoBote(de: { x: number; z: number }, dir: { x: number; z: number }, alcance: number, ctx: ContextoMicro): { x: number; z: number } | null;
   /** Botão de teste: rato, pássaro, lagartixa, sapo e peixe em volta dela. */
@@ -60,6 +60,8 @@ const MAX = DEFS_MICRO.populacao.max;
 const PONTOS_NUVEM = 7;
 const MAX_PONTOS = MAX * PONTOS_NUVEM;
 const MAX_BURACOS = 32;
+/** R18: a nuvem de insetos desfeita abre até (1 + isto) × o raio. */
+export const NUVEM_ABRE = 5;
 
 /** B51: depois da lâmina (3) e da faixa do junco (4). */
 export const ORDEM_AGUA_MICRO = 5;
@@ -216,6 +218,8 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   /** B51: o anel de cada bicho (início em `tempo` e onde): a fuga do peixe e do lagostim, o sapo que cai no junco. */
   const aneis = new Map<string, { t0: number; x: number; y: number; z: number }>();
   const estadoAntes = new Map<string, string>();
+  /** R18: a altura desenhada do pássaro (sobe da copa e desce no pouso sem saltar). */
+  const alturaPassaro = new Map<string, number>();
 
   const cores = new Map<EspecieMicro, THREE.Color>();
   for (const e of Object.keys(FORMA) as EspecieMicro[]) cores.set(e, new THREE.Color(FORMA[e].cor));
@@ -239,9 +243,9 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
 
   return {
     sim,
-    quadro(dt, j, ctx, m, pouso) {
+    quadro(dt, j, ctx, m, pouso, extra) {
       tempo += dt;
-      const comidos = sim.passo(dt, j, ctx, m, pouso);
+      const comidos = sim.passo(dt, j, ctx, m, pouso, extra);
       for (const c of comidos) alturas.delete(c.id);
       if (alturas.size > MAX * 4) alturas.clear();
       let nf = 0, np = 0, nb = 0, na = 0, nAneis = 0;
@@ -286,11 +290,14 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
         const chao = alturaDe(b, b.x, b.z, m);
         const longe = Math.hypot(b.x - j.x, b.z - j.z) > D.perto_m;
         if (b.esp === 'insetos') {
-          // A nuvem: pontos girando baixo sobre o lugar.
+          // R18: a nuvem levada pelo vento se desfaz — abre e se estica pelo caminho — e se junta de novo.
+          const disp = b.der?.disp ?? 0, ox = b.der?.ox ?? 0, oz = b.der?.oz ?? 0;
           for (let k = 0; k < PONTOS_NUVEM && np < MAX_PONTOS; k++) {
             const a = t * (1.3 + k * 0.17) + k * 0.9;
-            const r = 0.25 + 0.12 * Math.sin(t * 0.7 + k);
-            ponto(np++, b.x + Math.cos(a) * r, chao + f.alto + 0.25 * Math.sin(t * 1.9 + k * 1.3), b.z + Math.sin(a) * r, cor);
+            const r = (0.25 + 0.12 * Math.sin(t * 0.7 + k)) * (1 + NUVEM_ABRE * disp);
+            const atras = 0.7 * disp * (k / (PONTOS_NUVEM - 1));
+            const yk = chao + f.alto + (0.25 + 0.5 * disp) * Math.sin(t * 1.9 + k * 1.3);
+            ponto(np++, b.x - ox * atras + Math.cos(a) * r, yk, b.z - oz * atras + Math.sin(a) * r, cor);
           }
           continue;
         }
@@ -330,7 +337,14 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
         }
         // Movimento mínimo: a cigarra voa em volta, o sapo pula ao fugir.
         let x = b.x, z = b.z, y = chao + f.alto + b.voo;
-        if (b.esp === 'cigarra') {
+        if (b.esp === 'passaro') {
+          // R18: no alto da copa (ou no chão), e a subida e a descida suaves (≤ 4 m/s).
+          const alvo = (b.poleiroY ?? chao + f.alto) + b.voo;
+          const antes = alturaPassaro.get(b.id);
+          y = antes === undefined ? alvo : antes + Math.max(-4 * dt, Math.min(4 * dt, alvo - antes));
+          alturaPassaro.set(b.id, y);
+          if (b.estado === 'fugindo') y += 0.05 * Math.sin(t * 30);
+        } else if (b.esp === 'cigarra') {
           x += Math.cos(t * 0.8) * 0.6;
           z += Math.sin(t * 1.1) * 0.6;
           y += 0.3 * Math.sin(t * 2.3);
@@ -347,7 +361,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           continue;
         }
         if (nf >= MAX) continue;
-        const rumo = b.estado === 'fugindo' ? Math.atan2(b.refZ - b.z, b.refX - b.x) : b.fase * Math.PI * 2 + 0.3 * Math.sin(t * 0.4);
+        const rumo = b.estado === 'fugindo' ? Math.atan2((b.fugaZ ?? b.refZ) - b.z, (b.fugaX ?? b.refX) - b.x) : b.fase * Math.PI * 2 + 0.3 * Math.sin(t * 0.4);
         o.position.set(x, y, z);
         o.rotation.set(0, -rumo, 0);
         o.scale.set(f.e[0], f.e[1], f.e[2]);
@@ -373,6 +387,9 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
       dadosAgua.needsUpdate = true;
       if (estadoAntes.size > MAX * 4) {
         for (const id of estadoAntes.keys()) if (!sim.bichos.has(id)) estadoAntes.delete(id);
+      }
+      if (alturaPassaro.size > MAX * 2) {
+        for (const id of alturaPassaro.keys()) if (!sim.bichos.has(id)) alturaPassaro.delete(id);
       }
       for (const id of aneis.keys()) if (!sim.bichos.has(id) && tempo - aneis.get(id)!.t0 >= AGUA_MICRO.anelS) aneis.delete(id);
       ultimos = { formas: nf, pontos: np, buracos: nb, agua: na - nAneis, aneis: nAneis };

@@ -6,7 +6,7 @@ import { criarUniformesPassagem } from './flora_vento';
 import { uFloresNoVento } from './flores_vento_view';
 import type { WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
-import { CenarioVivo, DEFS_CENA, type ContextoCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
+import { CenarioVivo, DEFS_CENA, type ContextoCena, type ExtraCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
 
 /**
  * CENÁRIO VIVO (E3e): o desenho e a ligação. A regra é `sim/cenario_vivo.ts`.
@@ -198,7 +198,8 @@ export function geometriaRasteira(cartao: number): THREE.BufferGeometry {
 }
 
 export interface CenarioVivoView {
-  quadro(dt: number, j: JogadorMicro, ctx: ContextoCena, m: MundoCenaView, fugindo: readonly { x: number; z: number }[]): void;
+  /** R18: `extra` traz os abalos e o vento que leva os voadores. */
+  quadro(dt: number, j: JogadorMicro, ctx: ContextoCena, m: MundoCenaView, fugindo: readonly { x: number; z: number }[], extra?: ExtraCena): void;
   chamar(x: number, z: number, m: MundoCenaView, noite: boolean): number;
   /**
    * R17 (d): o chão mudou (cratera, aterro): relê a altura das plantas e dos
@@ -496,11 +497,11 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
 
   return {
     sim,
-    quadro(dt, j, ctx, m, fugindo) {
+    quadro(dt, j, ctx, m, fugindo, extra) {
       tempo += dt;
       // R10: borboleta e libélula no tamanho novo (fixo desde o R19).
       const kb = BN.x, kl = LN.x;
-      sim.passo(dt, j, ctx, m, fugindo);
+      sim.passo(dt, j, ctx, m, fugindo, extra);
       refazerPlantas(j, m);
       if (alturas.size > MAX * 4) alturas.clear();
       let nf = 0, na = 0, np = pontosPlantas, nl = 0;
@@ -534,9 +535,11 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
         const t = tempo + s.fase * 17;
         if (s.esp === 'vagalume') {
           // Deriva lenta sobre o capim e pisca (aditivo: apagado some).
-          const x = s.casaX + Math.cos(t * 0.31 + s.fase * 7) * 0.9;
-          const z = s.casaZ + Math.sin(t * 0.27 + s.fase * 5) * 0.9;
-          const y = alturaSer(s, s.casaX, s.casaZ, m, 0.5) + s.alto + 0.3 * Math.sin(t * 0.5 + s.fase * 3);
+          // R18: levado pelo vento (`der`), o enxame se espalha e sobe; depois volta.
+          const dv = s.der;
+          const x = s.casaX + (dv?.ox ?? 0) + Math.cos(t * 0.31 + s.fase * 7) * 0.9;
+          const z = s.casaZ + (dv?.oz ?? 0) + Math.sin(t * 0.27 + s.fase * 5) * 0.9;
+          const y = alturaSer(s, s.casaX, s.casaZ, m, 0.5) + s.alto + 0.3 * Math.sin(t * 0.5 + s.fase * 3) + 0.6 * (dv?.disp ?? 0);
           const brilho = Math.pow(Math.max(0, Math.sin(t * 1.7 + s.fase * 20)), 3);
           // Novo: a cor está na textura (miolo e halo); o vértice só dá o pisca.
           if (nl < MAX) {
@@ -549,12 +552,14 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
           const lib = s.esp === 'libelula';
           // Laço em volta do lugar; a libélula mais larga e mais rápida.
           const r = lib ? 2 : 1.2, w = lib ? 0.9 : 0.5;
-          const fx = (tt: number): number => s.casaX + Math.cos(tt * w + s.fase * 6) * r + Math.sin(tt * 1.3) * 0.3;
-          const fz = (tt: number): number => s.casaZ + Math.sin(tt * w * 1.4 + s.fase * 4) * r * 0.8;
+          // R18: empurrada pelo vento ou por um abalo (`der`), retoma o laço depois.
+          const ox = s.der?.ox ?? 0, oz = s.der?.oz ?? 0;
+          const fx = (tt: number): number => s.casaX + ox + Math.cos(tt * w + s.fase * 6) * r + Math.sin(tt * 1.3) * 0.3;
+          const fz = (tt: number): number => s.casaZ + oz + Math.sin(tt * w * 1.4 + s.fase * 4) * r * 0.8;
           x = fx(t);
           z = fz(t);
           rumo = Math.atan2(fz(t + 0.05) - z, fx(t + 0.05) - x);
-          y = alturaSer(s, s.casaX, s.casaZ, m, 0.5) + s.alto + (lib ? 0.08 * Math.sin(t * 2) : 0.22 * Math.abs(Math.sin(t * 2.6)));
+          y = alturaSer(s, s.casaX, s.casaZ, m, 0.5) + s.alto + (lib ? 0.08 * Math.sin(t * 2) : 0.22 * Math.abs(Math.sin(t * 2.6))) + 0.5 * (s.der?.disp ?? 0);
         } else {
           // Esquilo: no tronco sobe pela casca; solto pula no chão.
           const noTronco = s.estado === 'no_tronco' || s.sobe > 0;
