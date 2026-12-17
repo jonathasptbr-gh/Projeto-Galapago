@@ -409,6 +409,89 @@ abrindo, seco/no ar/teleporte e os botões. Captura por software (semente 42):
 NOVO mostra a espuma na frente da pedra e o braço do V rio abaixo, e o V/anéis
 do lobo; ANTIGO quase nada. Não provam movimento nem FPS no celular.
 
+## Rastro na água (B45)
+
+O R8 ficou mal: no rio, a pedra e o tronco abriam **anéis que subiam contra a
+corrente** (o `aguaAneisContato` de antes, que no rio a 0,3 u/s ainda saía a
+65%), e o animal ganhou um V próprio no peito, empilhado sobre o envelope dos
+epicentros (A5b), que já fazia o V e só estava fraco. O B45 refaz os dois a
+partir do que existia, pelo comportamento de esteiras reais; é o padrão de
+RASTRO NA ÁGUA (o R8 e o ANTIGO continuam no botão, no mesmo shader). Forma e
+números em [`sim/agua_esteira.ts`](../../web/src/sim/agua_esteira.ts) (espelho
+sem ruído: `obstaculoB45Em`, `ondaEpicentroB45`, `redemoinhosKarman`); desenho
+em `aguaObstaculoB45` e no laço dos epicentros de
+[`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts).
+
+- **Obstáculo fixo (pedra, tronco):** no referencial do objeto o rio é uma
+  fonte parada numa correnteza v, e o padrão é **estacionário nele** (a
+  esteira de um barco vista do barco). Rio acima, a **almofada**: lombada no
+  peito (a água sobe ~v²/2g), espuma cheia na casca e em flocos mais fora, e
+  os "bigodes" escorrendo pelos ombros; no tronco, a face de montante
+  inteira (a silhueta pela lateral: o ponto do segmento com a mesma lateral).
+  Dos lados, as **ondas paradas em V**: braços das pontas laterais, abrindo
+  rio abaixo na meia-abertura de Kelvin (tg 0,354, 19,5°) e fechando até
+  ~12° (tg 0,21) de 0,6 a 1,6 u/s, como a esteira de barco rápido (Rabaud &
+  Moisy 2013); cristas divergentes de λ ≈ 0,43 v² por dentro de cada braço,
+  espuma na crista perto do vértice, e transversais de λ = 2πv²/g entre os
+  braços (só na normal). Rio abaixo, a **esteira turbulenta**: o corpo (largura
+  ~meia·(0,85 + 0,3√sd)) e as linhas de cisalhamento das bordas, com fios de
+  espuma esticados na correnteza e levados a 0,9 v, e **redemoinhos de von
+  Kármán** alternados (Strouhal 0,2: espaço a = 4,25 D, de 1,6 a 5 u,
+  fileiras a 0,28 a; descem a 0,85 v, a superfície afunda no miolo, espuma
+  em espiral quebrada pelo ruído), que se desfazem rio abaixo. Objeto largo
+  (tronco atravessado): o miolo fica abrigado, a espuma mora nas bordas.
+  **Nada anda para montante:** as ondas não dependem do tempo; só fios e
+  redemoinhos andam, rio abaixo. Forças pela velocidade no objeto: almofada
+  suave(0,08; 1), V suave(0,3; 1,3), esteira suave(0,05; 0,9) — no rio lento
+  (~0,3 u/s) quase sem V, só leve esteira. Os anéis de contato que se abrem
+  ficam só na água parada (v < 0,12, somem de 0,03 a 0,12).
+- **O animal:** o mesmo envelope de epicentros (A5b), agora no referencial da
+  **água**: cada epicentro guarda a correnteza onde nasceu (`cx, cz`, no zw de
+  `uAguaEpicentrosDir`, que virou vec4 — mesmo registro) e o centro deriva com
+  ela; c = |U|/3 (teto 1,2 u/s), então o envelope abre em asin(1/3) =
+  **19,47°**, o ângulo de Kelvin (a energia anda na velocidade de grupo,
+  metade da de fase), com uma segunda crista por dentro (as divergentes,
+  λ ≈ 0,43 U²), amplitude ×1,7 e vida 3,6 / (1 + 0,5|c|) s. Por cima, a
+  **proa** (`proaAnimal`): a ferradura da onda de proa no peito (0,18 u de
+  lado a 0,45 u de frente pela água que passa), com espuma, abrindo para trás
+  no ângulo de Kelvin, e as transversais de λ = 2πU²/g atrás — tudo pela
+  velocidade **relativa à água** (`relX, relZ` filtrados em `avancarEsteira`),
+  então parado no rio ele vira obstáculo (proa rio acima, V rio abaixo) e
+  nadando a favor da correnteza quase não marca. No rio o V, as ondas e os
+  anéis do animal parado (os do R8, agora a 1·v) **descem com a água**.
+  Teto da inclinação do rastro: 0,22 (era 0,14).
+- **Botões:** RASTRO NA ÁGUA B45 → R8 → ANTIGO; INTENSIDADE; LOBO NO RIO COM
+  PEDRA; LOBO NO TRONCO NA ÁGUA; LOBO NADANDO NO RIO e NA ÁGUA PARADA
+  (`rotaDeNado`: trecho reto ≥ 3 u, rio acima no rio).
+- **Custo:** nenhuma uniform, passe ou programa novo (o vec2 dos epicentros
+  virou vec4 no mesmo registro). Por obstáculo, a rejeição antes de ruído e
+  exponencial; dentro da esteira, até três ruídos de valor e dois
+  redemoinhos (um `atan` cada).
+
+[Testes](../../web/tests/b45_rastro.test.ts): rio acima do obstáculo nada
+além da almofada, em qualquer hora; V e transversais estacionários; V preso
+ao objeto (anda e gira com ele); Kelvin no comum e mais fechado no rápido;
+rio lento sem V; von Kármán alternado descendo a 0,85 v; almofada ao longo
+do tronco; envelope do animal a ~19,5°; epicentros e anéis descendo com a
+água; parado no rio, proa rio acima; uniforms e botões.
+FPS no aparelho não medido.
+
+**Capturas** ([`docs/estudos/agua/`](../estudos/agua/), semente 42, render por
+software): `banco_b45.jpg`, `banco_r8.jpg` e `banco_antigo.jpg` são o GLSL
+real da lâmina (`aguaObstaculoB45` e o laço dos epicentros, extraídos do
+material) sobre água plana de 12 × 6,75 u, correnteza para a direita: pedra a
+0,35 / 0,8 (e +0,6 s: a esteira anda, o V fica) / 1,4 u/s, tronco a 35°, o
+animal nadando no lago, rio acima, atravessando, parado no rio e no lago. No
+jogo (câmera parada, de cima): `lago_r8_b45.jpg` (R8: duas faixas claras
+retas; B45: V de espuma quebrada em arcos, mais fechado), `rio_r8_b45.jpg`
+(rio acima, 1,2 s depois de entrar: o anel da entrada descendo com a água, o V
+ainda curto sob os riscos da correnteza), `tronco_r8_b45.jpg` (a espuma da
+almofada por toda a face de montante), `pedra_r8_b45.jpg` (a pedra do botão
+fica sob um salgueiro na semente 42: quase nada nas duas) e
+`antes_pedra_r8_jogo.jpg` (a 0.1.107 na câmera do jogo). Pedras e troncos
+nascem na margem: metade do padrão cai em terra ou sob o capim; por isso os
+botões preferem o objeto com mais água em volta.
+
 ## Respingos de caminhada (A5d)
 
 [`sim/agua_respingos.ts`](../../web/src/sim/agua_respingos.ts) mantém gotas

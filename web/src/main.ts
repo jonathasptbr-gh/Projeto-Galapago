@@ -37,7 +37,7 @@ import { fixarTempoDaBeira } from './beira_viva_view';
 import { avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosMaisPerto, obstaculosPerto, rastroCriatura,
   velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
-import { avancarEsteira, criarEsteira, forcaVAnimal, pedraNoRio, pontosPertoDaPedra } from './sim/agua_esteira';
+import { avancarEsteira, criarEsteira, forcaVAnimal, pedraNoRio, pontosPertoDaPedra, proaAnimal, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
 import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, type AlvoReativo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
@@ -181,7 +181,7 @@ import { definirFolhagemT3, falhasDaCopa, instalarQuedaSeguraT3 } from './flora_
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import {
-  ESTILO_SOPRO, RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloVirada,
+  ESTILO_SOPRO, RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
 } from './testes_versao';
 import { dadosDoSopro } from './sim/sopro';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
@@ -1337,7 +1337,8 @@ function atualizarFluidez(): void {
       olharX: corpo.olhar.x, olharZ: corpo.olhar.y, noAr: corpo.noAr() });
     esteira = { x, z, dirX: esteiraAgua.dirX, dirZ: esteiraAgua.dirZ, forcaV: forcaVAnimal(esteiraAgua),
       velRel: esteiraAgua.velRel, forcaAneis: esteiraAgua.forcaAneis * esteiraAgua.fundo, t0Aneis: esteiraAgua.t0Aneis,
-      correnteX, correnteZ, olharX: corpo.olhar.x, olharZ: corpo.olhar.y };
+      correnteX, correnteZ, olharX: corpo.olhar.x, olharZ: corpo.olhar.y,
+      proa: proaAnimal(esteiraAgua, corpo.olhar.x, corpo.olhar.y) };
     const pes = patasDoLobo();
     if (r.aneis > 0) patas = pes;
     peitoLobo ??= world?.wolf.root.getObjectByName('Torso3');
@@ -3989,7 +3990,10 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     ventoVisivel: ventoVisivel.simulacao,
     rajadaForte: () => document.getElementById('testeRajada')?.click(),
     // R8: o estado do V/anéis do animal e os obstáculos do último quadro (cápsula e correnteza).
-    rastroAgua: () => ({ esteira: esteiraAgua, obstaculos: ultimosObstaculosAgua }),
+    rastroAgua: () => ({ esteira: esteiraAgua, obstaculos: ultimosObstaculosAgua, epicentros: historicoAgua.epicentros, tempo: time }),
+    // B45: a profundidade e a correnteza num ponto de mundo (captura das cenas de rastro).
+    profundidadeAgua: (x: number, z: number) => profundidadeAguaEm(x, z),
+    correnteAgua: (x: number, z: number) => correnteVisualEm(x, z),
     origemMundo: () => ({ x: origemMundo.x, z: origemMundo.y }),
     // Captura por software (~1 quadro/s): avança o vento visível (e o sopro) em
     // `n` passos de 1/60 s, como no aparelho, sem mexer no resto do jogo.
@@ -4317,7 +4321,7 @@ async function boot(): Promise<void> {
   const rioPedra = document.getElementById('testeRioPedra');
   rioPedra?.addEventListener('click', () => {
     if (!corpo || !cenaJanela) return;
-    const o = pedraNoRio(cenaJanela.obstaculosAgua());
+    const o = pedraNoRio(cenaJanela.obstaculosAgua(), (x, z) => profundidadeAguaEm(x, z) >= 0.05);
     if (!o) { rioPedra.textContent = rotuloRioPedra(null); return; }
     const pts = pontosPertoDaPedra(o);
     const raso = pts.find(([x, z]) => { const p = profundidadeAguaEm(x, z); return p >= 0.04 && p <= 0.45; });
@@ -4327,6 +4331,42 @@ async function boot(): Promise<void> {
     corpo.pos.y = (z - origemMundo.y) * PX;
     rioPedra.textContent = rotuloRioPedra(o.corr?.v ?? 0, !!o.pedra);
   });
+  // B45: LOBO NO TRONCO NA ÁGUA (ao lado do tronco deitado no rio mais rápido)
+  // e LOBO NADANDO NO RIO / NA ÁGUA PARADA (um trecho reto de nado, `rotaDeNado`).
+  const tronco = document.getElementById('testeTroncoAgua');
+  tronco?.addEventListener('click', () => {
+    if (!corpo || !cenaJanela) return;
+    const o = troncoNaAgua(cenaJanela.obstaculosAgua(), (x, z) => profundidadeAguaEm(x, z) >= 0.05);
+    if (!o) { tronco.textContent = rotuloTroncoAgua(null); return; }
+    const pts = pontosPertoDaPedra(o);
+    const [x, z] = pts.find(([x, z]) => { const p = profundidadeAguaEm(x, z); return p >= 0.04 && p <= 0.45; }) ?? pts[0];
+    corpo.cancelarRota();
+    corpo.pos.x = (x - origemMundo.x) * PX;
+    corpo.pos.y = (z - origemMundo.y) * PX;
+    tronco.textContent = rotuloTroncoAgua(o.corr?.v ?? 0);
+  });
+  for (const [id, rio] of [['testeNadaRio', true], ['testeNadaLago', false]] as const) {
+    const b = document.getElementById(id);
+    b?.addEventListener('click', () => {
+      if (!corpo || !mundo) return;
+      const aqui = paraCena(corpo.pos);
+      const r = rotaDeNado((x, z) => {
+        const prof = profundidadeAguaEm(x, z);
+        if (!(prof > 0)) return null;
+        const [cx, cz] = correnteVisualEm(x, z);
+        const v = Math.hypot(cx, cz);
+        return { prof, v, fx: v > 1e-6 ? cx / v : 0, fz: v > 1e-6 ? cz / v : 0 };
+      }, aqui.x, aqui.z, rio);
+      if (!r) { b.textContent = rotuloNado(rio, null); return; }
+      corpo.cancelarRota();
+      corpo.pos.x = (r.de[0] - origemMundo.x) * PX;
+      corpo.pos.y = (r.de[1] - origemMundo.y) * PX;
+      const alvo = simDeMundo(r.para[0], r.para[1]);
+      const res = corpo.comandar({ acao: 'mover', alvo, pontos: [alvo], direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
+      b.dataset.resposta = res;
+      b.textContent = rotuloNado(rio, res.startsWith('recusado') ? null : r.v);
+    });
+  }
   ligarBotoesFrutos(() => (tempo ? fracaoDoAno(tempo.estado()) : null));
   // AC12: RAJADA FORTE AGORA — uma banda forte atrás do animal, no rumo do vento.
   const rajadaBotao = document.getElementById('testeRajada');

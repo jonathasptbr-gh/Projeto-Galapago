@@ -7,7 +7,7 @@ import { ESTILO_CENARIO } from './cenario_vivo_view';
 import { FLORES_VENTO, definirFloresNoVento } from './flores_vento_view';
 import { CONTATO_TESTE } from './sim/contato';
 import { CACADORES_TESTE } from './sim/cacadores';
-import { ESTILO_RASTRO_AGUA } from './agua_relevo_view';
+import { ESTILO_RASTRO_AGUA, MODOS_RASTRO_AGUA, type ModoRastroAgua } from './agua_relevo_view';
 import { ESTILO_CAIDAS } from './flora_detalhada';
 import { VENTO_PULO } from './sim/vento_visivel';
 import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
@@ -198,12 +198,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     sim: 'NOVOS', nao: 'ANTIGO',
   },
   {
-    // R8: o V preso à pedra e ao tronco (espuma na frente) e o V/anéis do animal × o de antes.
-    botao: 'testeRastroAgua', nome: 'RASTRO NA ÁGUA', param: 'rastroAgua', chave: 'galapago-teste-rastro-agua',
-    ler: () => ESTILO_RASTRO_AGUA.novo, escrever: (_a, on) => { ESTILO_RASTRO_AGUA.novo = on; },
-    sim: 'NOVO', nao: 'ANTIGO',
-  },
-  {
     // R6: as caídas em dois tipos (a recente com a copa deitada, as raízes novas) × o desenho de antes.
     botao: 'testeCaidas', nome: 'CAÍDAS', param: 'caidas', chave: 'galapago-teste-caidas',
     ler: () => ESTILO_CAIDAS.r6, escrever: (_a, on) => { ESTILO_CAIDAS.r6 = on; },
@@ -364,6 +358,47 @@ export function intensidadeRastroInicial(busca: string, salvo: string | null): n
   return 1;
 }
 
+/**
+ * B45: RASTRO NA ÁGUA em três degraus: B45 (padrão) → R8 (0.1.107) → ANTIGO
+ * (antes do R8). `?rastroAgua=b45|r8|antigo` (os antigos `1`/`0` valem R8 e
+ * ANTIGO) vence o guardado. Chave nova: o NOVO/ANTIGO guardado do R8 não vale.
+ */
+export const CHAVE_MODO_RASTRO = 'galapago-teste-rastro-agua-modo';
+
+export function proximoModoRastro(m: ModoRastroAgua): ModoRastroAgua {
+  const i = MODOS_RASTRO_AGUA.indexOf(m);
+  return MODOS_RASTRO_AGUA[(i < 0 ? 0 : i + 1) % MODOS_RASTRO_AGUA.length];
+}
+
+export function rotuloModoRastro(m: ModoRastroAgua): string {
+  return `RASTRO NA ÁGUA: ${m === 'b45' ? 'B45' : m === 'r8' ? 'R8' : 'ANTIGO'}`;
+}
+
+export function modoRastroInicial(busca: string, salvo: string | null): ModoRastroAgua {
+  for (const v of [new URLSearchParams(busca).get('rastroAgua'), salvo]) {
+    if (v === null) continue;
+    const x = v.trim().toLowerCase();
+    if ((MODOS_RASTRO_AGUA as readonly string[]).includes(x)) return x as ModoRastroAgua;
+    if (x === '1' || x === 'novo') return 'r8';
+    if (x === '0') return 'antigo';
+  }
+  return 'b45';
+}
+
+/** B45: rótulos dos botões de nado e do tronco depois do clique (null = nada na janela). */
+export function rotuloNado(rio: boolean, v?: number | null): string {
+  const nome = rio ? 'LOBO NADANDO NO RIO' : 'LOBO NADANDO NA ÁGUA PARADA';
+  if (v === undefined) return nome;
+  if (v === null) return `${nome}: NADA AQUI`;
+  return rio ? `${nome} · ${virgula(Math.round(v * 10) / 10)} U/S` : nome;
+}
+
+export function rotuloTroncoAgua(v?: number | null): string {
+  if (v === undefined) return 'LOBO NO TRONCO NA ÁGUA';
+  if (v === null) return 'LOBO NO TRONCO NA ÁGUA: NADA AQUI';
+  return `LOBO NO TRONCO NA ÁGUA · ${virgula(Math.round(v * 10) / 10)} U/S`;
+}
+
 /** R8: rótulo do LOBO NO RIO COM PEDRA depois do clique (null = nada na janela). */
 export function rotuloRioPedra(v?: number | null, pedra = true): string {
   if (v === undefined) return 'LOBO NO RIO COM PEDRA';
@@ -382,6 +417,7 @@ export function aplicarTestesIniciais(alvo: AlvoTestes, busca: string, ler = ler
   ESTILO_SOPRO.fator = soproInicial(busca, ler(CHAVE_SOPRO));
   aplicarFaixaJunco(faixaJuncoInicial(busca, ler(CHAVE_FAIXA_JUNCO)));
   ESTILO_RASTRO_AGUA.ganho = intensidadeRastroInicial(busca, ler(CHAVE_INTENSIDADE_RASTRO));
+  ESTILO_RASTRO_AGUA.modo = modoRastroInicial(busca, ler(CHAVE_MODO_RASTRO));
   for (const t of TESTES_LIGA_DESLIGA) t.escrever(alvo, ligadoInicial(busca, t.param, ler(t.chave), t.ler(alvo)));
 }
 
@@ -446,6 +482,19 @@ export function ligarBotoesTestes(alvo: AlvoTestes, aoTrocar: () => void): void 
     pintarIntens();
   });
   pintarIntens();
+  // B45: RASTRO NA ÁGUA: B45 → R8 → ANTIGO (uniform a cada quadro).
+  const modoR = document.getElementById('testeRastroAgua');
+  const pintarModoR = (): void => {
+    if (!modoR) return;
+    modoR.textContent = rotuloModoRastro(ESTILO_RASTRO_AGUA.modo);
+    modoR.classList.toggle('on', ESTILO_RASTRO_AGUA.modo === 'b45');
+  };
+  modoR?.addEventListener('click', () => {
+    ESTILO_RASTRO_AGUA.modo = proximoModoRastro(ESTILO_RASTRO_AGUA.modo);
+    gravarPreferencia(CHAVE_MODO_RASTRO, ESTILO_RASTRO_AGUA.modo);
+    pintarModoR();
+  });
+  pintarModoR();
   for (const t of TESTES_LIGA_DESLIGA) {
     const b = document.getElementById(t.botao);
     if (!b) continue;

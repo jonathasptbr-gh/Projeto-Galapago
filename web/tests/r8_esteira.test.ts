@@ -7,8 +7,8 @@ import {
 import { capsulaDoItem, obstaculosNaAgua, velocidadeCorrenteza } from '../src/sim/agua_fluidez';
 import { ESTILO_RASTRO_AGUA, atualizarFluidezAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import {
-  INTENSIDADES_RASTRO, TESTES_LIGA_DESLIGA, intensidadeRastroInicial, proximaIntensidadeRastro, rotuloIntensidadeRastro,
-  rotuloRioPedra,
+  INTENSIDADES_RASTRO, TESTES_LIGA_DESLIGA, intensidadeRastroInicial, modoRastroInicial, proximaIntensidadeRastro,
+  proximoModoRastro, rotuloIntensidadeRastro, rotuloModoRastro, rotuloRioPedra,
 } from '../src/testes_versao';
 
 const pedra: Capsula = { ax: -0.1, az: 0, bx: 0.1, bz: 0, r: 0.4 };
@@ -114,7 +114,7 @@ describe('R8 — V de esteira preso à pedra e ao tronco', () => {
     // Nenhum smoothstep invertido (indefinido no GLSL ES) na função nova.
     const fn = f.slice(f.indexOf('float aguaEsteiraV('), f.indexOf('// B2 (revisão da A4)'));
     expect(fn).not.toMatch(/smoothstep\(L \+ wA/);
-    ESTILO_RASTRO_AGUA.novo = true;
+    ESTILO_RASTRO_AGUA.modo = 'r8';
     ESTILO_RASTRO_AGUA.ganho = 1.5;
     atualizarFluidezAgua({ chuva: 0, criatura: null, epicentros: [], obstaculos: [
       { x: 1, z: 2, raio: 0.5, cap: { ax: 1, az: 2, bx: 3, bz: 2, r: 0.2 }, corr: { fx: 0, fz: 1, v: 1.1 } },
@@ -132,11 +132,11 @@ describe('R8 — V de esteira preso à pedra e ao tronco', () => {
     expect(u.uAguaR8.value).toMatchObject({ x: 1, y: 1.5 });
     expect(u.uAguaCriaV.value).toMatchObject({ x: 10 + FRENTE_ESTEIRA, y: 10, z: 1, w: 0 });
     expect(u.uAguaCriaFlu.value).toMatchObject({ x: 0, y: 0.5, z: 1, w: 0 });
-    ESTILO_RASTRO_AGUA.novo = false;
+    ESTILO_RASTRO_AGUA.modo = 'antigo';
     atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [], epicentros: [] });
     expect(u.uAguaR8.value).toMatchObject({ x: 0 });
     expect((u.uAguaCriaV2.value as { x: number }).x).toBe(0);
-    ESTILO_RASTRO_AGUA.novo = true;
+    ESTILO_RASTRO_AGUA.modo = 'b45';
     ESTILO_RASTRO_AGUA.ganho = 1;
   });
 });
@@ -214,10 +214,18 @@ describe('R8 — o animal: V andando ou nadando, anéis parado', () => {
 });
 
 describe('R8 — botões de teste', () => {
-  it('RASTRO NA ÁGUA: NOVO/ANTIGO e INTENSIDADE em 3 degraus', () => {
-    const t = TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testeRastroAgua')!;
-    expect(t.sim).toBe('NOVO');
-    expect(t.nao).toBe('ANTIGO');
+  it('RASTRO NA ÁGUA: B45/R8/ANTIGO e INTENSIDADE em 3 degraus', () => {
+    // B45: o botão saiu do liga/desliga e virou três degraus (testes_versao).
+    expect(TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testeRastroAgua')).toBeUndefined();
+    expect(proximoModoRastro('b45')).toBe('r8');
+    expect(proximoModoRastro('r8')).toBe('antigo');
+    expect(proximoModoRastro('antigo')).toBe('b45');
+    expect(rotuloModoRastro('b45')).toBe('RASTRO NA ÁGUA: B45');
+    expect(modoRastroInicial('', null)).toBe('b45');
+    expect(modoRastroInicial('?rastroAgua=R8', 'antigo')).toBe('r8');
+    expect(modoRastroInicial('', 'antigo')).toBe('antigo');
+    expect(modoRastroInicial('?rastroAgua=1', null)).toBe('r8');
+    expect(modoRastroInicial('?rastroAgua=0', null)).toBe('antigo');
     expect(INTENSIDADES_RASTRO.map((i) => i.nome)).toEqual(['SUAVE', 'MÉDIO', 'FORTE']);
     expect(proximaIntensidadeRastro(1)).toBe(1.5);
     expect(proximaIntensidadeRastro(1.5)).toBe(0.6);
