@@ -28,6 +28,7 @@ import { Rng } from './rng';
 import { SOPRO_VELOCIDADE, SOPRO_VIDA, soproEm } from './sopro';
 import { partesDoVento, rajadaEm } from './vento_porte';
 import { misturaDeEstacao } from './tempo';
+import dadosVento from '../data/vento_visivel.json';
 
 /** A rajada (escala das bandas da grama) em que as linhas começam a aparecer. */
 export const LIMIAR_RAJADA = 0.7;
@@ -39,13 +40,25 @@ export const PESO_FORTE = 0.6;
 export const LIMIAR_SOPRO = 0.15;
 export const SOPRO_CHEIO = 0.9;
 
+/**
+ * R13 (operador, 2026-12-17): as linhas mais transparentes e finas, em maior
+ * número; os números moram em `data/vento_visivel.json` (`linhas`).
+ */
+export const LINHAS = {
+  max: dadosVento.linhas.max,
+  candidatosS: dadosVento.linhas.candidatos_s,
+  opacidade: dadosVento.linhas.opacidade,
+  larguraCss: dadosVento.linhas.largura_css,
+  pisoPx: dadosVento.linhas.piso_px,
+} as const;
+
 /** O orçamento fixo (os buffers do desenho têm este tamanho). */
-export const MAX_LINHAS = 28;
+export const MAX_LINHAS = LINHAS.max;
 export const PONTOS_LINHA = 8;
 export const MAX_PARTICULAS = 160;
 
 /** Quantos candidatos por segundo (cada um nasce com a probabilidade = intensidade no ponto). */
-export const CANDIDATOS_LINHA_S = 26;
+export const CANDIDATOS_LINHA_S = LINHAS.candidatosS;
 export const CANDIDATOS_PARTICULA_S = 70;
 /** Raio (m) em volta do foco onde nascem. */
 export const RAIO_NASCER = 7.5;
@@ -65,7 +78,43 @@ export const CRISTA_MEIA: readonly [number, number] = [0.18, 0.4];
 export const TIPO_FOLHA = 0;
 export const TIPO_POEIRA = 1;
 export const TIPO_GOTA = 2;
-export type TipoParticula = typeof TIPO_FOLHA | typeof TIPO_POEIRA | typeof TIPO_GOTA;
+/** R13: a folha que o sopro do pulo levanta do chão (trajeto próprio, `trajetoDaFolhaDoSopro`). */
+export const TIPO_FOLHA_SOPRO = 3;
+export type TipoParticula = typeof TIPO_FOLHA | typeof TIPO_POEIRA | typeof TIPO_GOTA | typeof TIPO_FOLHA_SOPRO;
+
+type Faixa = readonly [number, number];
+const faixa = (v: readonly number[]): Faixa => [v[0], v[1]];
+/** R13: a folha do sopro do pulo (`data/vento_visivel.json`, `folha_sopro`). */
+export const FOLHA_SOPRO = {
+  alturaNascer: faixa(dadosVento.folha_sopro.altura_nascer),
+  subida: faixa(dadosVento.folha_sopro.subida),
+  avanco: faixa(dadosVento.folha_sopro.avanco),
+  vida: faixa(dadosVento.folha_sopro.vida),
+  arranqueS: dadosVento.folha_sopro.arranque_s,
+  pouso: dadosVento.folha_sopro.pouso,
+  radial: dadosVento.folha_sopro.radial,
+  espalha: dadosVento.folha_sopro.espalha,
+  giroPorM: dadosVento.folha_sopro.giro_por_m,
+  tamanho: faixa(dadosVento.folha_sopro.tamanho),
+} as const;
+
+/**
+ * R13: o trajeto da folha do sopro `t` s depois de nascer (vida `vida` s),
+ * em frações: `avanco` (0..1 do avanço total, no rumo do pulo) e `altura`
+ * (0..1 da subida). Nasce PARADA no chão (velocidade zero: `liso` no
+ * arranque), ganha velocidade, sobe rápido (o pico vem a ~1/3 do voo),
+ * desacelera e desce planando até pousar em `pouso` da vida; dali fica no chão.
+ */
+export function trajetoDaFolhaDoSopro(t: number, vida: number): { avanco: number; altura: number } {
+  if (!(t > 0) || !(vida > 0)) return { avanco: 0, altura: 0 };
+  const voo = FOLHA_SOPRO.pouso * vida;
+  const s = Math.min(1, t / voo);
+  const sai = 1 - s;
+  const arranque = liso(0, Math.min(1, FOLHA_SOPRO.arranqueS / voo), s);
+  const avanco = (1 - sai * sai) * arranque;
+  const altura = s >= 1 ? 0 : Math.sin(Math.PI * Math.pow(s, 0.65)) * arranque;
+  return { avanco, altura: Math.max(0, altura) };
+}
 
 /** O que há no chão num ponto (o `main` lê do mapa, da superfície e das copas). */
 export interface AmostraChao {
@@ -185,11 +234,11 @@ export interface QuadroVentoVisivel {
 const L = { x: 0, y: 1, z: 2, dx: 3, dz: 4, vel: 5, nasc: 6, vida: 7, amp: 8, freq: 9, fase: 10, agua: 11, comp: 12 } as const;
 const NL = 13;
 /** Campos de cada partícula no pool. */
-const P = { x: 0, y: 1, z: 2, vx: 3, vy: 4, vz: 5, nasc: 6, vida: 7, tipo: 8, r: 9, g: 10, b: 11, tam: 12, fase: 13, g2: 14, alfa: 15 } as const;
-const NP = 16;
+const P = { x: 0, y: 1, z: 2, vx: 3, vy: 4, vz: 5, nasc: 6, vida: 7, tipo: 8, r: 9, g: 10, b: 11, tam: 12, fase: 13, g2: 14, alfa: 15, giro: 16 } as const;
+const NP = 17;
 
 /** Gravidade (m/s²) por tipo: a folha plana, a poeira quase solta, a gota como os respingos. */
-const GRAVIDADE = [0.7, 0.25, 7.0];
+const GRAVIDADE = [0.7, 0.25, 7.0, 0];
 
 export class VentoVisivel {
   private readonly linhas = new Float64Array(MAX_LINHAS * NL);
@@ -202,7 +251,7 @@ export class VentoVisivel {
   /** Contadores para verificação (não controlam o desenho). */
   nascidasLinhas = 0;
   nascidasParticulas = 0;
-  readonly nascidasPorTipo = [0, 0, 0];
+  readonly nascidasPorTipo = [0, 0, 0, 0];
 
   constructor(semente = 7) {
     this.rng = new Rng(semente);
@@ -351,16 +400,20 @@ export class VentoVisivel {
     for (let j = 0; j < n; j++) {
       const i = this.vagaParticula(teto);
       if (i < 0) return;
-      this.nascerParticula(i, tipoChao, p.x, p.z, c, v, q.posicaoEstacao);
+      this.nascerParticula(i, tipoChao, p.x, p.z, c, v, q.posicaoEstacao, q.vento.sopro);
     }
   }
 
   private nascerParticula(
     i: number, tipoChao: TipoChao, x: number, z: number, c: AmostraChao,
-    v: { i: number; dx: number; dz: number }, posicaoEstacao: number,
+    v: { i: number; dx: number; dz: number; sopro: boolean }, posicaoEstacao: number, sopro: ArrayLike<number>,
   ): void {
     const k = i * NP;
     const r = this.rng;
+    if (v.sopro && tipoChao === 'planta') {
+      this.nascerFolhaDoSopro(k, x, z, c, v, posicaoEstacao, sopro);
+      return;
+    }
     const lado = r.range(-0.35, 0.35);
     const ex = v.dx - v.dz * lado;
     const ez = v.dz + v.dx * lado;
@@ -418,8 +471,57 @@ export class VentoVisivel {
     this.parts[k + P.fase] = r.range(0, Math.PI * 2);
     this.parts[k + P.g2] = GRAVIDADE[tipo];
     this.parts[k + P.alfa] = alfa;
+    this.parts[k + P.giro] = 0;
     this.nascidasParticulas++;
     this.nascidasPorTipo[tipo]++;
+  }
+
+  /**
+   * R13: a folha do sopro do pulo nasce rente ao chão, parada, e o trajeto
+   * (`trajetoDaFolhaDoSopro`) a leva no RUMO DO PULO (a → b do sopro), um
+   * pouco para fora da linha e espalhada de lado. `vx, vz` guardam o avanço
+   * total (m), `vy` a subida (m) e `giro` o ângulo inicial.
+   */
+  private nascerFolhaDoSopro(
+    k: number, x: number, z: number, c: AmostraChao,
+    v: { dx: number; dz: number }, posicaoEstacao: number, sopro: ArrayLike<number>,
+  ): void {
+    const r = this.rng;
+    const F = FOLHA_SOPRO;
+    const px = sopro[2] - sopro[0];
+    const pz = sopro[3] - sopro[1];
+    const lp = Math.hypot(px, pz);
+    // Pulo parado (o esbarrão: a = b): só o rumo radial.
+    let ex = lp > 1e-3 ? px / lp + F.radial * v.dx : v.dx;
+    let ez = lp > 1e-3 ? pz / lp + F.radial * v.dz : v.dz;
+    const le = Math.hypot(ex, ez) || 1;
+    ex /= le;
+    ez /= le;
+    const lado = r.range(-F.espalha, F.espalha);
+    const fx = ex - ez * lado;
+    const fz = ez + ex * lado;
+    const lf = Math.hypot(fx, fz) || 1;
+    const avanco = r.range(F.avanco[0], F.avanco[1]);
+    const cor = corDaFolha(posicaoEstacao, r.next());
+    this.parts[k + P.x] = x;
+    this.parts[k + P.y] = c.y + r.range(F.alturaNascer[0], F.alturaNascer[1]);
+    this.parts[k + P.z] = z;
+    this.parts[k + P.vx] = (fx / lf) * avanco;
+    this.parts[k + P.vy] = r.range(F.subida[0], F.subida[1]);
+    this.parts[k + P.vz] = (fz / lf) * avanco;
+    this.parts[k + P.nasc] = this.tempo;
+    this.parts[k + P.vida] = r.range(F.vida[0], F.vida[1]);
+    this.parts[k + P.tipo] = TIPO_FOLHA_SOPRO;
+    this.parts[k + P.r] = cor[0];
+    this.parts[k + P.g] = cor[1];
+    this.parts[k + P.b] = cor[2];
+    this.parts[k + P.tam] = r.range(F.tamanho[0], F.tamanho[1]);
+    this.parts[k + P.fase] = r.range(0, Math.PI * 2);
+    this.parts[k + P.g2] = 0;
+    this.parts[k + P.alfa] = 1;
+    this.parts[k + P.giro] = r.range(0, Math.PI * 2);
+    this.nascidasParticulas++;
+    this.nascidasPorTipo[TIPO_FOLHA_SOPRO]++;
   }
 
   /** O tipo da partícula `i` viva (ou -1): para os testes. */
@@ -491,7 +593,7 @@ export class VentoVisivel {
           pos[o + 1] = y0 + sobe;
           pos[o + 2] = z0 + dz * s + dx * lat;
           // A cabeça mais viva que o rabo.
-          alfa[base + j] = env * (1 - j / PONTOS_LINHA) * 0.9;
+          alfa[base + j] = env * (1 - j / PONTOS_LINHA) * LINHAS.opacidade;
         }
       }
       // `outro`: o vizinho rumo à cabeça; na cabeça, o prolongamento do 1.º trecho.
@@ -515,9 +617,11 @@ export class VentoVisivel {
 
   /**
    * As partículas para o desenho: `pos` (xyz), `cor` (rgba) e `tam` (m).
+   * `forma` (opcional, 2 por partícula): o giro (rad) e 1 para a folha do
+   * sopro, que se desenha como um retângulo rolando; 0 para o pixel quadrado.
    * Morta: alfa 0. Devolve quantas vivas.
    */
-  preencherParticulas(pos: Float32Array, cor: Float32Array, tam: Float32Array): number {
+  preencherParticulas(pos: Float32Array, cor: Float32Array, tam: Float32Array, forma?: Float32Array): number {
     let vivas = 0;
     for (let i = 0; i < MAX_PARTICULAS; i++) {
       const k = i * NP;
@@ -531,6 +635,33 @@ export class VentoVisivel {
       const u = t / this.parts[k + P.vida];
       const tipo = this.parts[k + P.tipo];
       const g = this.parts[k + P.g2];
+      if (tipo === TIPO_FOLHA_SOPRO) {
+        // R13: do chão, subindo e rolando no rumo do pulo; pousa e some no chão.
+        const vida = this.parts[k + P.vida];
+        const tr = trajetoDaFolhaDoSopro(t, vida);
+        const ax = this.parts[k + P.vx];
+        const az = this.parts[k + P.vz];
+        const dist = Math.hypot(ax, az) * tr.avanco;
+        const o = i * 3;
+        pos[o] = this.parts[k + P.x] + ax * tr.avanco;
+        pos[o + 1] = this.parts[k + P.y] + this.parts[k + P.vy] * tr.altura;
+        pos[o + 2] = this.parts[k + P.z] + az * tr.avanco;
+        const env = Math.min(1, u / 0.06) * (1 - liso(0.88, 1, u));
+        cor[i * 4] = this.parts[k + P.r];
+        cor[i * 4 + 1] = this.parts[k + P.g];
+        cor[i * 4 + 2] = this.parts[k + P.b];
+        cor[i * 4 + 3] = this.parts[k + P.alfa] * env;
+        tam[i] = this.parts[k + P.tam];
+        if (forma) {
+          forma[i * 2] = this.parts[k + P.giro] + FOLHA_SOPRO.giroPorM * dist;
+          forma[i * 2 + 1] = 1;
+        }
+        continue;
+      }
+      if (forma) {
+        forma[i * 2] = 0;
+        forma[i * 2 + 1] = 0;
+      }
       let x = this.parts[k + P.x] + this.parts[k + P.vx] * t;
       let y = this.parts[k + P.y] + this.parts[k + P.vy] * t - 0.5 * g * t * t;
       let z = this.parts[k + P.z] + this.parts[k + P.vz] * t;

@@ -165,8 +165,8 @@ semente fixa) e [`vento_visivel_view.ts`](../../web/src/vento_visivel_view.ts)
   nunca passa; na chuva só as mais fortes (~0,8) acendem de leve; na
   tempestade e na ventania toda rajada acende, e entre elas fica limpo. O
   sopro conta pelo empurrão dele (0,15 a 0,9).
-- **Linhas de vento**: traços brancos de 1,6 px de CSS (× a densidade de
-  pixels), curvos (a cabeça serpenteia e o rabo segue a trilha), de 1,6 a
+- **Linhas de vento**: traços brancos de 1,2 px de CSS (× a densidade de
+  pixels; R13, era 1,6), com a cabeça a 0,55 de opacidade (era 0,9), curvos (a cabeça serpenteia e o rabo segue a trilha), de 1,6 a
   2,8 m, que correm no rumo do vento (no sopro, para fora da linha do bote,
   junto da crista) e somem em 0,45–0,85 s. Na água viram **cristas**: arcos
   curtos deitados na lâmina, de través ao vento, que andam devagar a favor
@@ -177,15 +177,31 @@ semente fixa) e [`vento_visivel_view.ts`](../../web/src/vento_visivel_view.ts)
   virada, `corDaFolha`); **poeira** só da terra dominante (margem, leito
   seco, fundo de cratera), sem grama, umidade nem neve (`tipoDoChao`);
   **microgotículas** respingando onde passa sobre a água.
-- **Custo**: orçamento fixo (pool) de 28 traços × 8 pontos e 160
+- **Folhas do sopro do pulo** (R13, operador 2026-12-17: "vêm do chão e
+  sobem rolando, indo para a frente"): onde o sopro passa sobre planta, a
+  folha nasce **parada, rente ao chão** (1–4 cm), arranca em ~0,22 s, sobe
+  até 0,45–0,95 m (o pico a ~1/3 do voo) e avança 1,6–3,0 m **no rumo do
+  pulo** (da decolagem ao pouso, com 0,35 do rumo para fora da linha e
+  espalhada de lado), desacelera, desce planando e **pousa** em 80 % da
+  vida (1,5–2,1 s), sumindo no chão (`trajetoDaFolhaDoSopro`). Rola: o giro
+  é 7,5 rad por metro andado (rápido no arranque, parado ao assentar); no
+  desenho é um retângulo de 0,11–0,15 m que gira devagar no plano e achata
+  e abre com o giro, com o verso mais escuro (atributo `forma` do mesmo
+  `Points`, sem chamada nova). A folha da rajada não muda. Todos os números
+  em [`dados/vento_visivel.json`](../../dados/vento_visivel.json).
+- **Custo**: orçamento fixo (pool) de 40 traços (R13; eram 28) × 8 pontos e 160
   partículas (metade na BAIXA); duas chamadas de desenho (uma malha de
   fitas abertas na tela e um `Points`), escondidas quando nada vive; nada
   de passe de tela. A CPU (nascer + encher os buffers com o pool cheio) mede
-  ~0,011 ms por quadro no Node; o chão só é consultado para o candidato que
+  ~0,011 ms por quadro no Node (R13: ~0,018 ms com 40 traços, contra
+  ~0,016 com 28 na mesma máquina; as duas chamadas seguem duas); o chão só é consultado para o candidato que
   o vento já aceitou (na calmaria, nunca).
 - **Testar**: ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO › **VENTO VISÍVEL**
   (ON/OFF) e **RAJADA FORTE AGORA** (uma banda de força 1,05 nasce 9 m atrás
-  do animal no rumo do vento; no dia limpo sai ~1,2, acima do limiar); o
+  do animal no rumo do vento; no dia limpo sai ~1,2, acima do limiar),
+  **SOPRO DO PULO AGORA** (R13: o sopro de um pulo de 2,5 m para a frente do
+  olhar, sem pular; testes em
+  [`r13_vento_pulo.test.ts`](../../web/tests/r13_vento_pulo.test.ts)); o
   **SOPRO DO BOTE** (1×/2×/DESLIGADO) já existia. As cortinas do salgueiro
   também pendulam sempre ([flora](flora.md#árvore-em-duas-metades-e-salgueiro-cheio-t2b)).
   Testes em [`ac12_vento_visivel.test.ts`](../../web/tests/ac12_vento_visivel.test.ts).

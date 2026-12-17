@@ -1,0 +1,16 @@
+{
+ "_leia": "Vento visível (AC12; R13, operador 2026-12-17: 'o vento do pulo mais natural'). Lido por web/src/sim/vento_visivel.ts (lógica) e web/src/vento_visivel_view.ts (desenho). `linhas`: os traços de vento no ar — `max` é o pool (o desenho é UMA malha só, 8 pontos por traço), `candidatos_s` quantos candidatos por segundo (crescem com o pool), `opacidade` o alfa da cabeça do traço (o rabo vai a zero), `largura_css` a espessura em px de CSS (× a densidade de pixels; piso `piso_px` px do buffer). R13: eram 28 traços, 26 candidatos/s, opacidade 0,9 e 1,6 px; agora mais transparentes e finos, em maior número. As cristas na água não mudam. `folha_sopro`: as folhas que o sopro do bote (o pulo) levanta — nascem rentes ao chão (`altura_nascer`, m acima do chão), paradas; no `arranque_s` ganham velocidade, sobem rolando até `subida` m e avançam `avanco` m no rumo do pulo (com `radial` × o rumo para fora da linha e `espalha` de lado), desaceleram e pousam em `pouso` da vida (`vida`, s), e somem no chão. `giro_por_m` é o giro (rad) por metro andado: rolam rápido no começo e param ao assentar. `tamanho` em m (a folha é desenhada como um retângulo que gira e achata).",
+ "linhas": {"max": 40, "candidatos_s": 37, "opacidade": 0.55, "largura_css": 1.2, "piso_px": 1.0},
+ "folha_sopro": {
+  "altura_nascer": [0.01, 0.04],
+  "subida": [0.45, 0.95],
+  "avanco": [1.6, 3.0],
+  "vida": [1.5, 2.1],
+  "arranque_s": 0.22,
+  "pouso": 0.8,
+  "radial": 0.35,
+  "espalha": 0.3,
+  "giro_por_m": 7.5,
+  "tamanho": [0.11, 0.15]
+ }
+}

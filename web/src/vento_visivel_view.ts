@@ -12,10 +12,13 @@
  * Sem nada vivo, as duas ficam escondidas (custo zero na brisa calma).
  */
 import * as THREE from 'three';
-import { MAX_LINHAS, MAX_PARTICULAS, PONTOS_LINHA, VentoVisivel } from './sim/vento_visivel';
+import { LINHAS, MAX_LINHAS, MAX_PARTICULAS, PONTOS_LINHA, VentoVisivel } from './sim/vento_visivel';
 
-/** Largura do traço (px de CSS) e o piso do pixel da partícula (px do buffer). */
-export const LARGURA_LINHA_CSS = 1.6;
+/**
+ * Largura do traço (px de CSS) e o piso dela (px do buffer). R13: 1,6 → 1,2
+ * (`data/vento_visivel.json`, `linhas`); o lote de linhas segue UMA malha.
+ */
+export const LARGURA_LINHA_CSS = LINHAS.larguraCss;
 
 export class VentoVisivelView {
   readonly simulacao = new VentoVisivel(4242);
@@ -31,6 +34,8 @@ export class VentoVisivelView {
   private readonly posP = new Float32Array(MAX_PARTICULAS * 3);
   private readonly corP = new Float32Array(MAX_PARTICULAS * 4);
   private readonly tamP = new Float32Array(MAX_PARTICULAS);
+  /** R13: giro (rad) e 1 para a folha do sopro (retângulo que rola), 0 para o pixel quadrado. */
+  private readonly formaP = new Float32Array(MAX_PARTICULAS * 2);
 
   constructor(scene: THREE.Scene) {
     // --- linhas ---------------------------------------------------------------
@@ -93,16 +98,20 @@ export class VentoVisivelView {
     geoP.setAttribute('position', new THREE.BufferAttribute(this.posP, 3).setUsage(THREE.DynamicDrawUsage));
     geoP.setAttribute('cor', new THREE.BufferAttribute(this.corP, 4).setUsage(THREE.DynamicDrawUsage));
     geoP.setAttribute('tamanho', new THREE.BufferAttribute(this.tamP, 1).setUsage(THREE.DynamicDrawUsage));
+    geoP.setAttribute('forma', new THREE.BufferAttribute(this.formaP, 2).setUsage(THREE.DynamicDrawUsage));
     const matP = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, depthTest: true,
       uniforms: { uAltura: { value: 1 }, uPiso: { value: 2 }, uLuz: { value: new THREE.Color(1, 1, 1) } },
       vertexShader: `
         attribute vec4 cor;
         attribute float tamanho;
+        attribute vec2 forma;
         uniform float uAltura;
         uniform float uPiso;
         varying vec4 vCor;
+        varying vec2 vForma;
         void main() {
+          vForma = forma;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           // Pixel inteiro (quadrado nítido), do tamanho em metros na ortográfica.
           gl_PointSize = tamanho > 0.0 ? max(uPiso, floor(tamanho * uAltura * projectionMatrix[1][1] * 0.5 + 0.5)) : 0.0;
@@ -111,9 +120,22 @@ export class VentoVisivelView {
       fragmentShader: `
         uniform vec3 uLuz;
         varying vec4 vCor;
+        varying vec2 vForma;
         void main() {
           if (vCor.a < 0.01) discard;
-          gl_FragColor = vec4(vCor.rgb * uLuz, vCor.a);
+          float sombra = 1.0;
+          if (vForma.y > 0.5) {
+            // R13: a folha do sopro ROLA — um retângulo que gira no plano da
+            // tela (devagar) e achata e abre com o giro (a face e o fio da folha).
+            vec2 c = gl_PointCoord - 0.5;
+            float a = vForma.x * 0.35;
+            vec2 r = vec2(c.x * cos(a) - c.y * sin(a), c.x * sin(a) + c.y * cos(a));
+            float abre = abs(cos(vForma.x));
+            if (abs(r.x) > 0.48 || abs(r.y) > 0.48 * max(0.22, abre)) discard;
+            // O verso da folha é um pouco mais escuro.
+            sombra = cos(vForma.x) < 0.0 ? 0.78 : 1.0;
+          }
+          gl_FragColor = vec4(vCor.rgb * uLuz * sombra, vCor.a);
           #include <colorspace_fragment>
         }`,
     });
@@ -156,16 +178,17 @@ export class VentoVisivelView {
       // `uTela` é a meia tela (NDC × meia tela = px a partir do centro).
       (u.uTela.value as THREE.Vector2).set(Math.max(1, largura) * 0.5, Math.max(1, altura) * 0.5);
       // Meia largura em px do buffer.
-      u.uLargura.value = 0.5 * Math.max(1.5, LARGURA_LINHA_CSS * dpr);
+      u.uLargura.value = 0.5 * Math.max(LINHAS.pisoPx, LARGURA_LINHA_CSS * dpr);
       (u.uLuz.value as THREE.Color).copy(luz);
     }
-    const vivasP = this.simulacao.preencherParticulas(this.posP, this.corP, this.tamP);
+    const vivasP = this.simulacao.preencherParticulas(this.posP, this.corP, this.tamP, this.formaP);
     this.pontos.visible = vivasP > 0;
     if (vivasP > 0) {
       const g = this.pontos.geometry;
       g.getAttribute('position').needsUpdate = true;
       g.getAttribute('cor').needsUpdate = true;
       g.getAttribute('tamanho').needsUpdate = true;
+      g.getAttribute('forma').needsUpdate = true;
       const u = this.pontos.material.uniforms;
       u.uAltura.value = altura;
       u.uPiso.value = Math.max(2, Math.round(1.5 * dpr));

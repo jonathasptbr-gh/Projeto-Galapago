@@ -202,6 +202,18 @@ export function rotuloRajadaTeste(n: number): string {
   return n > 0 ? `RAJADA FORTE AGORA (${n})` : 'RAJADA FORTE AGORA';
 }
 
+/**
+ * R13: SOPRO DO PULO AGORA solta o sopro do bote como se ela pulasse
+ * `avanco` m para a frente (a linha do bote do lugar dela ao ponto à frente
+ * do olhar), sem pular: as folhas sobem do chão rolando no rumo do pulo. Com
+ * o SOPRO DO BOTE em DESLIGADO o botão usa 1×.
+ */
+export const SOPRO_PULO_TESTE = { avanco: 2.5 } as const;
+
+export function rotuloSoproPulo(n: number): string {
+  return n > 0 ? `SOPRO DO PULO AGORA (${n})` : 'SOPRO DO PULO AGORA';
+}
+
 export const CHAVE_NITIDEZ = 'galapago-teste-nitidez';
 
 /**

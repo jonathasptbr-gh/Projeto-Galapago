@@ -178,7 +178,7 @@ import { definirFolhagemT3, falhasDaCopa, instalarQuedaSeguraT3 } from './flora_
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import {
-  ESTILO_SOPRO, RAJADA_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, rotuloRajadaTeste, rotuloRioPedra, rotuloVirada,
+  ESTILO_SOPRO, RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloVirada,
 } from './testes_versao';
 import { dadosDoSopro } from './sim/sopro';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
@@ -4169,6 +4169,16 @@ async function boot(): Promise<void> {
     vento.criarFrente({ x: aqui.x - d.x * RAJADA_TESTE.atras, y: aqui.y - d.y * RAJADA_TESTE.atras },
       RAJADA_TESTE.forca, RAJADA_TESTE.entrada);
     rajadaBotao.textContent = rotuloRajadaTeste(++rajadasTeste);
+  });
+  // R13: SOPRO DO PULO AGORA — o sopro do bote para a frente do olhar, sem pular.
+  const soproPuloBotao = document.getElementById('testeSoproPulo');
+  let soprosTeste = 0;
+  soproPuloBotao?.addEventListener('click', () => {
+    if (!corpo) return;
+    const o = corpo.olhar, d = SOPRO_PULO_TESTE.avanco * PX_CELULA;
+    soproBote = { a: localDe(corpo.pos), b: localDe({ x: corpo.pos.x + o.x * d, y: corpo.pos.y + o.y * d }),
+      idade: 0, forca: PULO_VENTO.forca * (ESTILO_SOPRO.fator > 0 ? ESTILO_SOPRO.fator : 1) };
+    soproPuloBotao.textContent = rotuloSoproPulo(++soprosTeste);
   });
   // R6: LEVAR À CAÍDA RECENTE / ANTIGA — o animal ao lado da caída do tipo mais perto (na janela).
   for (const [id, tipo, rotulo] of [['testeCaidaRecente', 'recente', 'LEVAR À CAÍDA RECENTE'], ['testeCaidaAntiga', 'antiga', 'LEVAR À CAÍDA ANTIGA']] as const) {
