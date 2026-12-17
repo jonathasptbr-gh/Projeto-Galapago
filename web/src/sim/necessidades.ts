@@ -134,6 +134,17 @@ export function acaoDoCorpo(c: { nadando: boolean; correndo: boolean; andando: b
 
 const clamp01 = (v: number): number => (v > 1 ? 1 : v > 0 ? v : 0);
 
+/** E5c: a barra no save (`sim/salvar_vida`). */
+export interface EstadoNecessidades {
+  fome: number;
+  sede: number;
+  sono: number;
+  vida: number;
+  venenoS: number;
+  queimaduraS: number;
+  apagada: boolean;
+}
+
 export class Necessidades {
   /** 1 = cheio, 0 = zerado. "Fome 1" é saciado. Nunca passam da vida. */
   fome = 1;
@@ -382,6 +393,27 @@ export class Necessidades {
   }
 
   /** Para o registro e a HUD. */
+  /** E5c: o que vai ao save (a morta não vai: a morte apaga a vida guardada). */
+  exportar(): EstadoNecessidades {
+    return { fome: this.fome, sede: this.sede, sono: this.sono, vida: this.vida, venenoS: this.venenoS, queimaduraS: this.queimaduraS, apagada: this.apagada };
+  }
+
+  /** E5c: volta do save (números fora da faixa são presos; nenhum trecho passa da vida). */
+  importar(e: EstadoNecessidades): void {
+    const n = (v: number, max = 1): number => (Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : max);
+    this.vida = Math.max(1e-3, n(e.vida));
+    this.fome = n(e.fome, this.vida);
+    this.sede = n(e.sede, this.vida);
+    this.sono = n(e.sono, this.vida);
+    const s = (v: number): number => (Number.isFinite(v) && v > 0 ? Math.min(v, 3600) : 0);
+    this.venenoS = s(e.venenoS);
+    this.queimaduraS = s(e.queimaduraS);
+    this.apagada = !!e.apagada;
+    this.morta = false;
+    this.causa = null;
+    this.causaDano = null;
+  }
+
   estado(): { fome: number; sede: number; sono: number; vida: number; morta: boolean; icones: Icone[]; apagada: boolean } {
     const r = (v: number) => Number(v.toFixed(3));
     return { fome: r(this.fome), sede: r(this.sede), sono: r(this.sono), vida: r(this.vida), morta: this.morta, icones: this.icones(), apagada: this.apagada };

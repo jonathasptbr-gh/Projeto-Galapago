@@ -21,6 +21,7 @@ import {
 } from './sim/necessidades';
 import { COMIDOS, decidirComer, ehToxico, fomeDaMordida, mordidaPodre, nomeDoItem, sedeDaMordida } from './sim/comer';
 import { Afinidade, Recusas, decidirApagar, decidirIda, decidirMordida, forcaInstinto, hesitacaoDoTraco, ignoraComando, raioDoInstinto } from './sim/instinto';
+import type { VidaSobrevivencia } from './sim/salvar_vida';
 import { CicloDeVida, TRACOS, fatoresDoCiclo, habilidadesLiberadas, nomeDoTraco, textoDaVivencia, textoDoEfeito, type Opcao, type TrocaDeLua } from './sim/fases';
 import type { Corpo } from './sim/corpo';
 import { CHAVE_DIETA, NOME_DIETA, NOME_ITEM, aproveitamento, come, dietaInicial, nutricao, podePastar, proximaDieta, type Dieta, type ItemEscada } from './sim/dieta';
@@ -134,6 +135,10 @@ export interface Sobrevivencia {
   comerMicro(esp: EspecieMicro): void;
   /** AU1: o que o som lê (bebendo, dormindo, mordidas, vida, sono); desligada, `null`. */
   sinaisSom(): { bebendo: boolean; dormindo: boolean; mordidas: number; vida: number; sono: number } | null;
+  /** E5c: a vida para o save; `null` desligada ou morta (a morte apaga o save). */
+  exportarVida(): VidaSobrevivencia | null;
+  /** E5c: a vida guardada volta (no boot). */
+  restaurarVida(v: VidaSobrevivencia): void;
 }
 
 export function criarSobrevivencia(opts: {
@@ -158,6 +163,8 @@ export function criarSobrevivencia(opts: {
   naBeira: (raio: number) => boolean;
   /** E3d: ela está no chão seco (a herbívora pasta em qualquer lugar fora da água). */
   noSeco: () => boolean;
+  /** E5c: a morte — apaga a vida guardada. */
+  aoMorrer?: () => void;
   /** E2: a opção desligou — o comido volta à planta. */
   aoDesligar: () => void;
   /** E3: ar, lugar, chuva, copa, água e luz onde a criatura está (lido a cada 0,25 s). */
@@ -588,6 +595,7 @@ export function criarSobrevivencia(opts: {
 
   const morrer = (): void => {
     mortoS = 0;
+    opts.aoMorrer?.();
     // E5: a morte zera idade, fase e escolhas (o recomeço é a bola de pelo).
     ciclo.zerar();
     painelLua = null;
@@ -913,6 +921,34 @@ export function criarSobrevivencia(opts: {
       lobo = wolf;
       base = { escala: wolf.root.scale.x, foot: wolf.foot, apoio: wolf.patas ? [...wolf.patas.apoio] : null };
       porte();
+    },
+    exportarVida() {
+      if (!ligada || nec.morta || mortoS !== -1) return null;
+      return {
+        necessidades: nec.exportar(),
+        ciclo: ciclo.exportar(),
+        afinidade: afinidadeForcada === null ? afinidade.valor : afinidadeAntes,
+        recusas: recusas.estado(),
+        dormindo,
+        molhado,
+      };
+    },
+    restaurarVida(v) {
+      nec.importar(v.necessidades);
+      ciclo.importar(v.ciclo);
+      painelLua = null;
+      aplicarCiclo();
+      afinidade.valor = Math.min(1, Math.max(0, v.afinidade));
+      afinidadeAntes = afinidade.valor;
+      recusas.importar(v.recusas);
+      dormindo = v.dormindo || nec.apagada;
+      molhado = v.molhado;
+      rastro = rastroInicial(nec.vida);
+      porte();
+      desenharBarras();
+      desenharFase();
+      if (ciclo.relatorioAberto) abrirRelatorio();
+      else desenharOpcoes();
     },
     sinaisSom() {
       return ligada ? { bebendo, dormindo, mordidas, vida: nec.vida, sono: nec.sono } : null;

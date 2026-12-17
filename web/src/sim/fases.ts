@@ -384,6 +384,45 @@ export class CicloDeVida {
     return this.fase()[t] * (1 + soma) * (1 + this.aperfeicoamento(t));
   }
 
+  /** E5c: o que vai ao save (cópias; as opções são dados planos). */
+  exportar(): EstadoCiclo {
+    const c = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+    return {
+      idadeDias: this.idadeDias, luas: this.luas,
+      dia: { ...this.dia }, semana: { ...this.semana }, adulto: { ...this.adulto },
+      pesos: { ...this.pesos }, escolhas: [...this.escolhas], mudancas: c(this.mudancas),
+      lembrar: c([...this.lembrar.entries()]), viuDia: this.viuDia, viuNoite: this.viuNoite,
+      relatorioAberto: this.relatorioAberto, opcoes: c(this.opcoes),
+    };
+  }
+
+  /** E5c: volta do save (o que falta ou não é número vira o começo). */
+  importar(e: EstadoCiclo): void {
+    this.zerar();
+    const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+    const cont = (o: unknown): Contagem => {
+      const r: Contagem = VAZIO();
+      if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (k in this.defs.vivencias) r[k as Vivencia] = num(v);
+      return r;
+    };
+    this.idadeDias = num(e.idadeDias);
+    this.luas = Math.floor(num(e.luas));
+    this.dia = cont(e.dia);
+    this.semana = cont(e.semana);
+    this.adulto = cont(e.adulto);
+    for (const [k, v] of Object.entries(e.pesos ?? {})) if (num(v) > 0) this.pesos[k] = num(v);
+    this.escolhas = Array.isArray(e.escolhas) ? e.escolhas.filter((k) => typeof k === 'string') : [];
+    this.mudancas = Array.isArray(e.mudancas) ? e.mudancas.filter(opcaoValida) : [];
+    for (const par of Array.isArray(e.lembrar) ? e.lembrar : []) if (Array.isArray(par) && typeof par[0] === 'string' && opcaoValida(par[1])) this.lembrar.set(par[0], par[1]);
+    this.viuDia = !!e.viuDia;
+    this.viuNoite = !!e.viuNoite;
+    const ops = Array.isArray(e.opcoes) ? e.opcoes.filter(opcaoValida) : [];
+    if (e.relatorioAberto && ops.length) {
+      this.relatorioAberto = true;
+      this.opcoes = ops;
+    }
+  }
+
   /** A morte: tudo volta ao começo. */
   zerar(): void {
     this.idadeDias = 0;
@@ -400,6 +439,31 @@ export class CicloDeVida {
     this.viuDia = false;
     this.viuNoite = false;
   }
+}
+
+/** E5c: o ciclo no save (`sim/salvar_vida`). */
+export interface EstadoCiclo {
+  idadeDias: number;
+  luas: number;
+  dia: Contagem;
+  semana: Contagem;
+  adulto: Contagem;
+  pesos: Record<string, number>;
+  escolhas: string[];
+  mudancas: Opcao[];
+  lembrar: [string, Opcao][];
+  viuDia: boolean;
+  viuNoite: boolean;
+  relatorioAberto: boolean;
+  opcoes: Opcao[];
+}
+
+/** E5c: uma opção lida do save tem o mínimo para valer (chave, tema, nome, receita e números). */
+function opcaoValida(o: unknown): o is Opcao {
+  if (!o || typeof o !== 'object') return false;
+  const p = o as Record<string, unknown>;
+  return typeof p.chave === 'string' && typeof p.tema === 'string' && typeof p.nome === 'string'
+    && !!p.receita && typeof p.receita === 'object' && !!p.numeros && typeof p.numeros === 'object';
 }
 
 function opcaoDe(tema: Tema, id: string, o: DefsOpcao): Opcao {

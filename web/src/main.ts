@@ -196,8 +196,10 @@ import { ModoImagem } from './estilo_imagem';
 import { ESTILO2_INICIAL, Estilo2 } from './estilo2';
 import { CHAVE_IMAGEM } from './sim/imagem';
 import { criarSobrevivencia } from './sobrevivencia';
+import { apagarVidaGuardada, lerVidaGuardada, ligarSalvarVida } from './salvar_vida_view';
+import { posicaoNaJanela } from './sim/salvar_vida';
 import { criarTomDaBarra } from './barra_tom';
-import { acaoDoCorpo } from './sim/necessidades';
+import { acaoDoCorpo, urlDoRecomeco } from './sim/necessidades';
 import { QUEM, criarPerigoView, proximoMotivo, rotuloMotivo, type MundoDoPerigo, type PerigoView, type Quem, type TesteSaida } from './perigo_view';
 import { corridaMaxima } from './sim/perigo';
 import { CACADORES_TESTE } from './sim/cacadores';
@@ -327,7 +329,11 @@ const sobrevivencia = criarSobrevivencia({
       mata: amostraChaoVento(r.x, r.z)?.mata ?? 0, // E5b: a mata abriga da chuva
     };
   },
+  aoMorrer: apagarVidaGuardada,
 });
+// E5c: a vida guardada volta antes do boot (relógio e posição, em `iniciarSistemas`/`bootJanela`).
+const vidaGuardada = lerVidaGuardada();
+if (vidaGuardada) sobrevivencia.restaurarVida(vidaGuardada.sobrevivencia);
 
 /**
  * ESTILO VISUAL (adaptação E1–E8, `docs/conceito/estilo.md`): os números de
@@ -3826,8 +3832,20 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   };
 
   // Jogo novo depois da brotação (dia 9 da primavera, 9 h): copa já cheia.
-  tempo = new Tempo(calendarioJson as never, { segundos: segundosDoJogoNovo(calendarioJson as never) });
+  tempo = new Tempo(calendarioJson as never, { segundos: vidaGuardada?.relogioS ?? segundosDoJogoNovo(calendarioJson as never) });
   tempo.definirVelocidade(velocidade);
+  // E5c: grava a vida a cada poucos segundos e ao esconder/fechar a aba.
+  ligarSalvarVida({
+    sobrevivencia,
+    relogioS: () => tempo?.segundos ?? null,
+    posicao: () => corpo && gerente ? {
+      semente: gerente.semente, origemX: gerente.origem[0], origemZ: gerente.origem[1],
+      x: origemMundo.x + corpo.pos.x / PX, z: origemMundo.y + corpo.pos.y / PX, olharX: corpo.olhar.x, olharZ: corpo.olhar.y,
+    } : null,
+    nomeFase: () => String(sobrevivencia.estado().fase),
+    restaurada: vidaGuardada,
+    urlNova: () => urlDoRecomeco(location.href),
+  });
   clima = new Clima(climaJson as never);
   opcoesClima = opcoesDeForcar(climaJson as never);
   ceu = new Ceu(scene, world, calendarioJson as never, world.nuvens, ESTILO.luz, ESTILO.ceu);
@@ -4172,7 +4190,9 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // Flora F1 (oficial), antes da primeira vegetação
   // — boot, Worker e fallback síncrono leem o mesmo perfil.
   definirPerfilFlora('f1');
-  const origemPedida = origemUrl ?? origemDoSelo(semente);
+  // E5c: a janela de onde ela estava (mesma semente), mesmo sem `?x=&z=` na URL.
+  const salva = vidaGuardada?.posicao?.semente === semente ? vidaGuardada.posicao : null;
+  const origemPedida: [number, number] = salva ? [salva.origemX, salva.origemZ] : origemUrl ?? origemDoSelo(semente);
   // T6: crateras e aterros guardados desta semente entram antes de tudo.
   edicoesRelevo = carregarEdicoesRelevo(semente);
   // M-L3: o asset da flora primeiro (o resumo dele vai ao Worker) e o preparo
@@ -4211,6 +4231,11 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   corpo = new Corpo(acoesJson as unknown as Defs);
   const celula = celulaInicial(mapaJanela, mundo, semente);
   corpo.pos = { ...mundo.centro(celula) };
+  const voltou = posicaoNaJanela(salva, semente, mapaJanela.origem, mapaJanela.largura, mapaJanela.altura);
+  if (voltou && salva) {
+    corpo.pos = { x: voltou.x * PX, y: voltou.z * PX };
+    if (Math.hypot(salva.olharX, salva.olharZ) > 0.01) corpo.olhar = v2(salva.olharX, salva.olharZ);
+  }
 
   alvos = montarAlvos(
     alvosDaJanela(mapaJanela.origem, vegetacao, mapaJanela.largura, mapaJanela.altura),

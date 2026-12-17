@@ -174,6 +174,12 @@ export class Recusas {
   estado(): Record<string, number> {
     return Object.fromEntries(this.graus);
   }
+
+  /** E5c: volta do save (graus inteiros > 0). */
+  importar(graus: Record<string, number>): void {
+    this.graus.clear();
+    for (const [k, g] of Object.entries(graus ?? {})) if (Number.isFinite(g) && g >= 1) this.graus.set(k, Math.floor(g));
+  }
 }
 
 // ---------------------------------------------------------------- instinto

@@ -1029,7 +1029,34 @@ sempre e não há relatório.
   dia até ali), PULAR PARA A TROCA DA LUA (pula a idade e aplica), FASE
   (TESTE) (bola de pelo → filhote → adulto; as mudanças ficam) e MOLHAR.
 - **Morte:** zera idade, vivência, pesos e mudanças; o recomeço é a bola de
-  pelo. Tudo fora do save.
+  pelo. A morte apaga a vida salva ([E5c](#salvar-a-vida-e5c)).
 - O registro (`sobrevivencia`) traz `fase`, `tema`, `idadeDias`,
   `relatorio`, `opcoes`, `escolhas`, `pesos`, `luas`, `mudancas`,
   `elementos`, `receita`, `vivenciaDia` e `fatores`.
+
+## Salvar a vida (E5c)
+
+Recarregar a página continua a mesma vida (`sim/salvar_vida.ts`, regra pura;
+`salvar_vida_view.ts`, a gravação; [conceito](../conceito/nucleo.md#esqueleto-jogável)).
+
+- **Chave:** `galapago-vida-v1` no `localStorage`, com `versao: 1` dentro.
+  Save de outra versão ou corrompido: vida nova, aviso no console
+  (`E5c: …`) e a chave apagada. Campo estranho num save válido é preso à
+  faixa ou vira o começo, sem quebrar.
+- **Entra:** vida, fome, sede, sono; veneno, queimadura, apagada, dormindo e
+  molhada; idade (e a fase que sai dela), vivência do dia, da semana e do
+  adulto, escolhas e pesos da semana, mudanças das luas e o relatório aberto
+  (volta aberto, com as mesmas 3 opções); afinidade (a de verdade, não a
+  travada pelo botão de teste) e recusas; o relógio do jogo
+  (`Tempo.segundos`: dia, hora, estação e lua); a **posição e o rumo** dela
+  com o canto da janela, na mesma semente — o PWA aberto sem `?x=&z=` monta
+  a janela em volta dela. Outra semente: a vida volta, o lugar é o início.
+- **Não entra:** caçadores e microfauna (voltam pela regra da janela), o
+  comido no mundo e as opções de ⚙ (cada uma tem a chave dela).
+- **Quando grava:** a cada 4 s (`INTERVALO_SALVAR_S`), em
+  `visibilitychange` (aba escondida) e em `pagehide`; só com a
+  SOBREVIVÊNCIA ligada. **A morte apaga** a chave na hora.
+- **Botões** (⚙ › SOBREVIVÊNCIA): RECARREGAR E CONFERIR (grava, recarrega e
+  mostra no topo o que voltou: fase, dia, barra, escolhas, pesos, mudanças,
+  recusas e se o lugar voltou; toque some) e APAGAR VIDA SALVA (pede
+  confirmação, apaga e recomeça como bola de pelo no início).
