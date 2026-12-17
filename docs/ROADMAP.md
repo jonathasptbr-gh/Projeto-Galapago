@@ -245,7 +245,7 @@ corte reto, coisa flutuando). Retoque de gosto vai para o
 
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
-| B33 | o pontilhado do caminho some atrás de grama, folhas, mato e afins (operador, 2026-12-17, 0.1.73); decisão: desenhado **sempre por cima**, com contorno escuro fino | caminho, grama, flora | caminho | sessão aberta em 2026-12-17 |
+| B35 | ao desligar SOBREVIVÊNCIA o lobo continua no tamanho reduzido (bola de pelo ou fase do E5); o certo é voltar ao tamanho normal, como o guia descreve. Suspeitos: `galapago-bola-de-pelo` salvo e a escala da fase do E5 não desfeitos (operador, via direção, 2026-12-17) | sobrevivência, lobo | E1b | entra na sessão do E1b, junto da SOBREVIVÊNCIA desligada por padrão |\n| B33 | o pontilhado do caminho some atrás de grama, folhas, mato e afins (operador, 2026-12-17, 0.1.73); decisão: desenhado **sempre por cima**, com contorno escuro fino | caminho, grama, flora | caminho | sessão aberta em 2026-12-17 |
 | B34 | o caminho ainda trata árvore como alvo e "ataca" a árvore; resquício das primeiras versões, já abolido (operador, 2026-12-17, 0.1.73) | caminho, alvos | caminho | sessão aberta em 2026-12-17 |
 | B32 | cratera em terra aparece cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | — | a confirmar no aparelho |
 
