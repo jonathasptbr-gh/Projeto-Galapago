@@ -1,0 +1,71 @@
+{
+  "lote": "R14b",
+  "titulo": "moita da beira, mancha sobre a grama, cogumelos, flores e bichos",
+  "versao": "0.1.147",
+  "passos": [
+    {
+      "id": "moita-beira",
+      "lugar": "moita-beira",
+      "hora": 9,
+      "texto": "Ela está ao lado de uma moita da beira do rio ou do lago, de manhã. A moita agora projeta sombra do sol na grama (mais larga que ela) e tem a mancha escura em volta do pé.",
+      "pergunta": "A sombra da moita da beira aparece bem no chão e na grama?",
+      "opcoes": [
+        { "rotulo": "Está boa", "descricao": "Lê no chão e na grama, do tamanho certo.", "recomendada": true },
+        { "rotulo": "Ainda fraca", "descricao": "Quase não se vê." },
+        { "rotulo": "Forte demais", "descricao": "Larga ou escura demais; a moita fica escura." }
+      ]
+    },
+    {
+      "id": "mancha-grama",
+      "lugar": "moita-beira",
+      "hora": 10,
+      "botoes": ["testeManchaContato"],
+      "texto": "Na mesma moita, olhe a grama em volta do pé: a mancha agora escurece também a ponta da grama, não só a base. Troque A, B, C e OFF no botão abaixo e compare.",
+      "pergunta": "Qual mancha de contato fica melhor por cima da grama?",
+      "opcoes": [
+        { "rotulo": "A (0,6 · 0,9)", "descricao": "A padrão, como a do junco.", "recomendada": true },
+        { "rotulo": "B (mais escura)", "descricao": "0,75 · 0,9 raio." },
+        { "rotulo": "C (mais larga)", "descricao": "0,6 · 1,2 raio." },
+        { "rotulo": "OFF", "descricao": "Sem mancha." }
+      ]
+    },
+    {
+      "id": "sombra-arbusto",
+      "lugar": "moita",
+      "hora": 9,
+      "botoes": ["testeSombraArbusto"],
+      "texto": "Ela está num arbusto do sub-bosque (amora, framboesa, samambaia), de manhã. A sombra do sol dele sai mais larga em volta do pé. Compare NOVA e ANTIGA no botão abaixo.",
+      "pergunta": "A sombra do arbusto aparece bem no chão e na grama?",
+      "opcoes": [
+        { "rotulo": "NOVA está boa", "descricao": "A sombra lê no chão e na grama.", "recomendada": true },
+        { "rotulo": "Ainda fraca", "descricao": "Pouca diferença da ANTIGA." },
+        { "rotulo": "Prefiro a ANTIGA", "descricao": "A de antes ficava melhor." }
+      ]
+    },
+    {
+      "id": "flores-bichos",
+      "momento": "primavera",
+      "botoes": ["testeManchaContato"],
+      "texto": "Primavera florida, com borboletas, libélula e esquilo em volta. Olhe as manchas de flores rasteiras (o chão escurece entre as flores, como numa moita só), o ponto de sombra no pé do esquilo e dos bichos e a sombra no chão debaixo das borboletas. Troque para OFF e volte para A para comparar.",
+      "pergunta": "As sombras das flores e dos bichos ficam bem?",
+      "opcoes": [
+        { "rotulo": "Estão boas", "descricao": "Assentam flores e bichos no chão, sem chamar atenção.", "recomendada": true },
+        { "rotulo": "Fracas", "descricao": "Não se nota diferença do OFF." },
+        { "rotulo": "Fortes demais", "descricao": "Parecem manchas ou buracos." },
+        { "rotulo": "Prefiro sem", "descricao": "Só nas plantas, não nos bichos e flores." }
+      ]
+    },
+    {
+      "id": "cogumelos",
+      "estacao": 2,
+      "hora": 10,
+      "texto": "Outono: ande até um tufo de cogumelos no pé de uma árvore. O chão escurece em volta e entre os cogumelos.",
+      "pergunta": "A sombra dos cogumelos fica bem?",
+      "opcoes": [
+        { "rotulo": "Está boa", "descricao": "O tufo fica pousado no chão.", "recomendada": true },
+        { "rotulo": "Fraca", "descricao": "Não se nota." },
+        { "rotulo": "Forte demais", "descricao": "Escura ou larga demais." }
+      ]
+    }
+  ]
+}

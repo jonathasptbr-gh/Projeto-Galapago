@@ -455,6 +455,28 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: () => esconder(cena, (o) => o.name === 'mancha-contato'),
     },
     {
+      // R14b: a mancha de ponto dos cogumelos (uma chamada por camada de
+      // cogumelo) e dos bichos e da rasteira (uma chamada).
+      id: 'mancha-pontos',
+      rotulo: 'mancha dos cogumelos, bichos e flores (R14b)',
+      aplicar: () => esconder(cena, (o) => o.name === 'mancha-cogumelo' || o.name === 'mancha-vivos'),
+    },
+    {
+      // R14b: a casca da sombra do sol das moitas da beira (só no passe de sombra).
+      id: 'sombra-moitas-beira',
+      rotulo: 'sombra do sol das moitas da beira (R14b)',
+      aplicar: () => {
+        const achados: THREE.Object3D[] = [];
+        cena.traverse((o) => {
+          if (o.name === 'sombra-moita-beira' && o.castShadow) achados.push(o);
+        });
+        for (const o of achados) o.castShadow = false;
+        return () => {
+          for (const o of achados) o.castShadow = true;
+        };
+      },
+    },
+    {
       id: 'lobo',
       rotulo: 'lobo',
       aplicar: () => {

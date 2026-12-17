@@ -22,6 +22,7 @@
 
 import * as THREE from 'three';
 import { OTIM } from './otim';
+import { geometriaPonto, materialPonto, ORDEM_MANCHA } from './mancha_contato_view';
 import { ligarVentoCopa, topoVentoCopa, type WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { DIAS_POR_ANO, E3C, FORMAS_COGUMELO, diasBons, estadoAgora, fenologiaDe, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, ESPECIES_FRUTO, sorteiosDoFruto, type BuffersFruto, type FaseFruto } from './sim/frutos';
@@ -175,6 +176,14 @@ let ultimaFracao: number | null = null;
  */
 export const FOLGA_RECORTE_FRUTO = 3;
 
+/** R14b: o disco da mancha do cogumelo vai a 1,6 × o chapéu (o tufo junta as manchas). */
+const ESCALA_MANCHA_COGUMELO = 1.6;
+let materialCogumeloMancha: THREE.ShaderMaterial | null = null;
+function materialManchaCogumelo(): THREE.ShaderMaterial {
+  materialCogumeloMancha ??= materialPonto('mancha-cogumelo', false, ESCALA_MANCHA_COGUMELO);
+  return materialCogumeloMancha;
+}
+
 class Camada implements CamadaFruto {
   readonly malha: THREE.InstancedMesh;
   readonly total: number;
@@ -221,6 +230,21 @@ class Camada implements CamadaFruto {
     malha.boundingSphere = geo.boundingSphere.clone();
     malha.frustumCulled = true;
     this.malha = malha;
+    // R14b: a mancha de contato dos cogumelos — um disco por cogumelo, as
+    // mesmas matrizes e a mesma contagem (o tufo escurece entre os pés).
+    if (cogumelos) {
+      const mancha = new THREE.InstancedMesh(geometriaPonto(), materialManchaCogumelo(), this.total);
+      mancha.name = 'mancha-cogumelo';
+      mancha.instanceMatrix = malha.instanceMatrix;
+      mancha.renderOrder = ORDEM_MANCHA;
+      mancha.castShadow = false;
+      mancha.receiveShadow = false;
+      mancha.boundingSphere = malha.boundingSphere.clone();
+      mancha.onBeforeRender = () => {
+        mancha.count = malha.count;
+      };
+      malha.add(mancha);
+    }
     if (ultimaFracao !== null) this.atualizar(ultimaFracao);
     else this.aplicarContagem(0);
   }

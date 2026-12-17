@@ -82,8 +82,8 @@ import {
 } from './sim/mapa/estatico_janela';
 import { obstaculosNaAgua, type ObstaculoAgua } from './sim/agua_fluidez';
 import { CONTATO_DADOS, colisoresDasArvores, colisoresDaFlora, colisoresDe, type ColisorMundo } from './sim/contato';
-import { manchaDoPlano, plantasDeAbrigo, type PlantaChao } from './sim/mapa/mancha_contato';
-import { malhaMancha } from './mancha_contato_view';
+import { manchaDoPlano, moitasDaBeiraDoChunk, plantasDeAbrigo, sombraDasMoitas, type PlantaChao } from './sim/mapa/mancha_contato';
+import { malhaMancha, malhaSombraMoitas } from './mancha_contato_view';
 import { formasDeCaidas, type FormaCaida } from './sim/caidas';
 import { Superficie, type CopaCenario } from './sim/superficie';
 import {
@@ -1518,6 +1518,8 @@ export async function construirCenaJanela(
     let abrigos: PlantaChao[] = [];
     // R14: a mancha de contato das plantas baixas do chunk.
     let mancha: THREE.Mesh | null = null;
+    // R14b: a casca da sombra do sol das moitas da beira (só no passe de sombra).
+    let sombraMoitas: THREE.Mesh | null = null;
     let grama: MalhasGrama | null = null;
     let pois: THREE.InstancedMesh | null = null;
     let aguaInterior: THREE.Mesh | null = null;
@@ -1678,6 +1680,7 @@ export async function construirCenaJanela(
           caidas = floraDada.caidas ?? [];
           abrigos = floraDada.abrigos ?? [];
           mancha = malhaMancha(floraDada.mancha);
+          sombraMoitas = malhaSombraMoitas(floraDada.sombraMoitas);
         } else {
           flora = sistemaFlora.montar(regiao, vegetacaoFlora, {
             densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
@@ -1691,11 +1694,15 @@ export async function construirCenaJanela(
           colisoresCorpo = colisoresDaFlora(flora.plano.itens);
           caidas = formasDeCaidas(flora.plano.itens);
           // R14: a mancha e o abrigo das plantas, como o worker faria.
-          abrigos = plantasDeAbrigo(flora.plano.itens);
-          mancha = malhaMancha(manchaDoPlano(flora.plano.itens, chaoDoChunk));
+          // R14b: e as moitas da beira (cartões da grama).
+          const moitas = moitasDaBeiraDoChunk(cx, cz, mapaJanela.semente);
+          abrigos = [...plantasDeAbrigo(flora.plano.itens), ...moitas];
+          mancha = malhaMancha(manchaDoPlano(flora.plano.itens, chaoDoChunk, moitas));
+          sombraMoitas = malhaSombraMoitas(sombraDasMoitas(moitas, chaoDoChunk));
         }
         grupoChunk.add(flora.grupo);
         if (mancha) grupoChunk.add(mancha);
+        if (sombraMoitas) grupoChunk.add(sombraMoitas);
         medicao.floraMs += performance.now() - t;
       },
       // 3. Grama: o lote veio do Worker; sem ele (corrida rara, ou chunk
@@ -1834,6 +1841,11 @@ export async function construirCenaJanela(
               mancha.removeFromParent();
               mancha.geometry.dispose();
               mancha = null;
+            }
+            if (sombraMoitas) {
+              sombraMoitas.removeFromParent();
+              sombraMoitas.geometry.dispose();
+              sombraMoitas = null;
             }
           },
           () => {

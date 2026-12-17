@@ -5,6 +5,7 @@ import type { EstadoClima } from './sim/clima';
 import type { NuvensUniforms } from './nuvens';
 import type { EstiloCeu, EstiloLuz } from './estilo';
 import { alivioNevoa, empurraCenaComClima } from './nevoa_perto';
+import { CAMADA_SO_SOMBRA } from './mancha_contato_view';
 
 /**
  * CÉU E LUZ — a metade de desenho do relógio (`sim/tempo.ts`).
@@ -275,6 +276,8 @@ export class Ceu {
     this.dirAlvo = world.sunDir;
     this.aguaLuz = world.waterUniforms.uLuz ?? null;
     this.sol.castShadow = true;
+    // R14b: a câmera da sombra vê também as malhas só de sombra (a casca das moitas da beira).
+    this.sol.shadow.camera.layers.enable(CAMADA_SO_SOMBRA);
     this.sol.shadow.radius = this.pal.sombraRaio;
 
     this.texSol = texturaRadial([

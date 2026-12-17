@@ -85,6 +85,12 @@ export interface PlantaBeira {
    * facho deita na superfície quando o pé está submerso.
    */
   agua?: number;
+  /**
+   * R14b: arbusto — a distância (u) da linha d'água. A grama da beira cresce
+   * perto da água (`grama_chunk`, CB2): a mancha de contato da moita sobe com
+   * ela para não ficar coberta.
+   */
+  longe?: number;
 }
 
 /** Grade dos candidatos (u). */
@@ -441,7 +447,7 @@ function plantaNoPonto(
     const faixa = rampa(ARBUSTO_DE, 1.5, longe) * (1 - rampa(ALCANCE_ARBUSTO - 1, ALCANCE_ARBUSTO, longe));
     const p = 0.9 * campo * col * faixa * (1 - 2 * rocha);
     if (hash2(i, k, s + 14) >= p) return null;
-    return { tipo: 'arbusto', x, z, escala: 0.8 + 0.45 * tam, giro, naAgua: false, nivel: Number.NaN };
+    return { tipo: 'arbusto', x, z, escala: 0.8 + 0.45 * tam, giro, naAgua: false, nivel: Number.NaN, longe };
   };
   if (longe > ALCANCE_TERRA || altura > ALTURA_TERRA || mv.barranco > 0.4 || mv.cascalho > 0.2) return arbusto();
   const umido = Math.max(mv.banhado, mv.varzea);

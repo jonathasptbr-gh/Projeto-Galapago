@@ -77,10 +77,11 @@ describe('T1: os dados de dados/testes_guiados/', () => {
   it('T1b: os testes aprovados saíram (AU1b, R17, as escolhas do T1) e os passos aprovados também', () => {
     const lotes = testesDosDados().map((t) => t.lote);
     for (const l of ['AU1b', 'R17', 'T1']) expect(lotes).not.toContain(l);
-    for (const l of ['B45c', 'R14', 'B49']) expect(lotes).toContain(l);
+    // R14b: o teste do R14 virou o do R14b (moita da beira, mancha, pontos).
+    for (const l of ['B45c', 'R14b', 'B49']) expect(lotes).toContain(l);
     const passos = (l: string): string[] => testesDosDados().find((t) => t.lote === l)?.passos.map((p) => p.id) ?? [];
     expect(passos('B49')).not.toContain('densidade');
-    expect(passos('R14')).not.toContain('moita-abrigo');
+    expect(passos('R14b')).not.toContain('moita-abrigo');
   });
 
   it.each(arquivos)('%s: os botões citados existem em ⚙ (qualquer seção)', (f) => {

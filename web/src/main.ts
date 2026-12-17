@@ -218,6 +218,7 @@ import { biomaNoPonto } from './sim/flora_f2';
 import { pesDeJuncoNaArea } from './sim/mapa/abrigo_junco';
 import { abrigoDePlantasEm, abrigoMaisPerto } from './sim/mapa/mancha_contato';
 import { atualizarSolDaMancha } from './mancha_contato_view';
+import { ManchaVivos } from './mancha_vivos_view';
 
 const FIXED = 1 / 60;
 const PX = PX_CELULA;
@@ -1594,6 +1595,8 @@ document.getElementById('testeLevarBichos')?.addEventListener('click', (ev) => {
 
 /** E3e: o cenário vivo (vagalumes, borboletas, libélulas, esquilos e manchas; `cenario_vivo_view.ts`). Só visual. */
 let cenarioVivo: CenarioVivoView | null = null;
+/** R14b: a mancha de contato do que é vivo e pequeno (`mancha_vivos_view`). */
+let manchaVivos: ManchaVivos | null = null;
 /** E3e: as copas da janela (m, mundo), para o tronco do esquilo; as mesmas das partículas. */
 let copasCenario: readonly { x: number; z: number; raio: number; topo?: number }[] = [];
 const fugindoMicro: { x: number; z: number }[] = [];
@@ -1635,6 +1638,16 @@ function quadroDoCenario(dt: number): void {
     { abalos: abalosMicro, vento: ventoMicro });
   // R18: os abalos foram lidos pelos dois.
   abalosMicro.length = 0;
+  // R14b: a mancha de contato dos bichos, dos seres e da rasteira (só lê as sims).
+  manchaVivos ??= new ManchaVivos(scene);
+  manchaVivos.atualizar({
+    bichos: microfauna?.sim.bichos.values(),
+    seres: cenarioVivo.sim.seres.values(),
+    plantas: cenarioVivo.sim.plantas,
+    versaoPlantas: cenarioVivo.sim.versaoPlantas,
+    altura: (x, z) => mundoCena.altura(x, z),
+    grama: crescerDaGramaEm,
+  });
 }
 /** E3e: os botões de teste — noite com vagalumes e primavera florida (põem vagalumes, ou borboletas, esquilo e libélula, em volta dela). */
 function ligarBotoesCenario(): void {
@@ -1740,7 +1753,7 @@ function abrigoParaEsconder(x: number, z: number): boolean {
 /** R14: o nome da planta de abrigo no botão LEVAR A UMA MOITA. */
 const NOME_ABRIGO: Readonly<Record<string, string>> = {
   amora: 'AMORA', framboesa: 'FRAMBOESA', rosa_mosqueta: 'ROSA-MOSQUETA', azevinho: 'AZEVINHO',
-  sub_bosque: 'SUB-BOSQUE', samambaia: 'SAMAMBAIA', mirtilo: 'MIRTILO', betula_ana: 'BÉTULA-ANÃ',
+  sub_bosque: 'SUB-BOSQUE', samambaia: 'SAMAMBAIA', mirtilo: 'MIRTILO', betula_ana: 'BÉTULA-ANÃ', moita_beira: 'MOITA DA BEIRA',
 };
 
 /**
@@ -2178,6 +2191,22 @@ document.getElementById('testeLevarMoita')?.addEventListener('click', (ev) => {
   const alvo = simDeMundo(p.x, p.z);
   corpo.comandar({ acao: 'mover', alvo, pontos: [alvo], direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
   b.textContent = `LEVAR A UMA MOITA: ${NOME_ABRIGO[p.especie] ?? p.especie.toUpperCase()} A ${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M`;
+});
+// R14b (teste): põe ela ao lado da moita da beira de rio ou lago mais perto (na janela), de frente para ela.
+document.getElementById('testeMoitaBeira')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!corpo) return;
+  const aqui = paraCena(corpo.pos);
+  const p = abrigoMaisPerto((cenaJanela?.abrigosPlantas() ?? []).filter((a) => a.especie === 'moita_beira'), aqui.x, aqui.z, Infinity);
+  if (!p) {
+    b.textContent = 'LEVAR A UMA MOITA DA BEIRA: NENHUMA NA JANELA';
+    return;
+  }
+  const d = Math.hypot(p.x - aqui.x, p.z - aqui.z);
+  corpo.cancelarRota();
+  // A 1,2 raio da borda, do lado da câmera (+z): a moita e a mancha à frente dela.
+  corpo.pos = simDeMundo(p.x, p.z + p.raio * 2.2);
+  b.textContent = `LEVAR A UMA MOITA DA BEIRA: ${Math.round(d)} M`;
 });
 // B50 (teste): leva ela ao lado do salgueiro mais perto da janela (as cortinas em pêndulo).
 document.getElementById('testeSalgueiro')?.addEventListener('click', (ev) => {
@@ -4102,6 +4131,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     // R14: a cena (capturas: ligar e desligar malhas) e a consulta única de abrigo (esconder-se).
     scene,
     abrigoParaEsconder,
+    // R14b: as plantas de abrigo da janela (capturas: a moita da beira).
+    abrigosPlantas: () => cenaJanela?.abrigosPlantas() ?? [],
     escondida: () => escondidaAgora,
     rig,
     pathView,

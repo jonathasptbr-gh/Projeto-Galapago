@@ -112,9 +112,9 @@ const GRAMA_RENTE = 0.55;
  * grama cresce de ×1 a `CRESCE_LONGE` u da linha d'água até ×`CRESCE_MAX` a
  * `CRESCE_PERTO` u dela (rente à água a orla da N1 ainda a encurta um pouco).
  */
-const CRESCE_MAX = 2.2;
-const CRESCE_PERTO = 0.5;
-const CRESCE_LONGE = 3.2;
+export const CRESCE_MAX = 2.2;
+export const CRESCE_PERTO = 0.5;
+export const CRESCE_LONGE = 3.2;
 /**
  * CB3 (operador, 2026-12-14; refina a descida da CB2): a mancha de lama SEM
  * causa hídrica (`MargemViva.causaHidrica` < `BEBEDOURO_CAUSA` no trecho

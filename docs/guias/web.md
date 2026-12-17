@@ -978,7 +978,7 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 | MEDIUMP | **ON** / OFF | `mediumpFragmento` (AC5); recompila a grama, a copa e o chão no próximo quadro, sem recarregar | `?mediump=0` | `galapago-teste-mediump` |
 | ATRIBUTOS COMPACTOS | **ON** / OFF | atributos de vértice da flora e da grama compactos (f16, int8, uint8, uint16) × Float32 (AC9); **recarrega o jogo** | `?atributosCompactos=0` | `galapago-teste-atributos-compactos` |
 | SOMBRA DO ARBUSTO | **NOVA** / ANTIGA | a sombra do sol do arbusto, do sub-bosque e da samambaia 1,3× mais larga em volta do pé, só no passe de sombra (R14, [arte](arte.md)) × o desenho da planta | `?sombraArbusto=0` | `galapago-teste-sombra-arbusto` |
-| MANCHA DE CONTATO | **A** → B → C → OFF | a mancha das plantas baixas sem sombra do sol: A 0,6 · 0,9 raio, B 0,75 · 0,9, C 0,6 · 1,2 (R14, [arte](arte.md)); etapa `mancha-contato` do TESTE DE GPU | `?manchaContato=A\|B\|C\|OFF` | `galapago-teste-mancha-contato` |
+| MANCHA DE CONTATO | **A** → B → C → OFF | a mancha das plantas baixas sem sombra do sol, das moitas da beira, dos cogumelos, das flores rasteiras e dos bichos: A 0,6 · 0,9 raio, B 0,75 · 0,9, C 0,6 · 1,2 (R14 e R14b, [arte](arte.md)); etapas `mancha-contato`, `mancha-pontos` e `sombra-moitas-beira` do TESTE DE GPU | `?manchaContato=A\|B\|C\|OFF` | `galapago-teste-mancha-contato` |
 | RASTRO NA ÁGUA | **ANTIGO** → R8 → B45 | só para comparar (B45c): ANTIGO é o de antes do R8 (0.1.106), com a espuma mais branca ([água](agua.md#b45c-o-rio-de-antes)); R8: o da 0.1.107; B45: o do B45b, padrão parado no obstáculo e V de Kelvin do animal ([água](agua.md#rastro-na-água-b45)) | `?rastroAgua=b45` (`r8`, `antigo`) | `galapago-teste-rastro-agua-b45c` |
 
 Os padrões (em negrito) são as "configurações ideais de visual" do operador
@@ -1023,6 +1023,7 @@ experimentar ou disparam um momento. Não guardam nada.
 | LUGARES | LEVAR À CAÍDA RECENTE / ANTIGA | põe o animal ao lado da caída do tipo mais perto, na janela carregada; o rótulo diz a distância (ou NENHUMA NA JANELA) (R6) |
 | LUGARES | LEVAR À PONTE | põe o animal na cabeceira (no seco) do tronco-ponte mais perto, com o traço ao longo dele; o rótulo diz a distância (B44b) |
 | LUGARES | LEVAR A UMA MOITA | leva ela à moita ou ao arbusto mais perto (até 30 m); parada dentro, fica escondida do caçador e da microfauna (R14); o rótulo diz a planta e a distância |
+| LUGARES | LEVAR A UMA MOITA DA BEIRA | põe o animal ao lado da moita da beira de rio ou lago mais perto da janela (a 2,2 raios, do lado da câmera), para ver a sombra do sol e a mancha dela; o rótulo diz a distância (ou NENHUMA NA JANELA) (R14b, [arte](arte.md)) |
 | LUGARES | LEVAR À ÁGUA COM PEIXES | o raso com peixe mais perto (até 80 m, pela regra do anel da microfauna); ela fica parada no seco a 2,5–4,5 m, fora do susto; o rótulo diz quantos e a distância (B51, [criatura](criatura.md#comida-mínima-e-microfauna-e3d)) |
 | LUGARES | LEVAR AOS BICHOS | a célula com pássaro e pelo menos 3 bichos de terra mais perto (até 80 m); ela fica parada no seco a 4 m; o rótulo diz quantos, os pássaros e a distância (R18, [criatura](criatura.md#comida-mínima-e-microfauna-e3d)) |
 | LUGARES | CORRER CONTRA ÁRVORE | o lobo a 7 m da árvore mais perto com um corredor livre, correndo num traço que passa por ela (B48) |

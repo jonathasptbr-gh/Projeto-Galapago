@@ -43,7 +43,7 @@ import { alturaChao } from './altura_jogo';
 import { aguaFixaEm } from './relevo';
 import { obstaculosNaAgua, type ObstaculoAgua } from '../agua_fluidez';
 import { colisoresDaFlora, type ColisorMundo } from '../contato';
-import { manchaDoPlano, plantasDeAbrigo, type PlantaChao } from './mancha_contato';
+import { manchaDoPlano, moitasDaBeiraDoChunk, plantasDeAbrigo, sombraDasMoitas, type PlantaChao } from './mancha_contato';
 import { formasDeCaidas, type FormaCaida } from '../caidas';
 import {
   craterasDoChunk,
@@ -144,6 +144,8 @@ export interface FloraChunk {
   mancha?: Float32Array;
   /** R14: os arbustos e as moitas do chunk (abrigo para esconder-se e para a microfauna). */
   abrigos?: PlantaChao[];
+  /** R14b: a casca da sombra do sol das moitas da beira do chunk (`sombraDasMoitas`). */
+  sombraMoitas?: Float32Array;
 }
 
 /**
@@ -311,6 +313,10 @@ export function prepararJanela(
         alturaChao: (x, z) => alturaChao(relevo.campo, x, z, semente),
         crateras: craterasDoChunk(cx, cz, TAMANHO_CHUNK, edicoes),
       });
+      // R14b: as moitas da beira (cartões da grama): mancha, abrigo e sombra do sol.
+      const chao = (x: number, z: number): number => alturaChao(relevo.campo, x, z, semente);
+      const moitas = moitasDaBeiraDoChunk(cx, cz, semente);
+      const sombraMoitas = sombraDasMoitas(moitas, chao);
       floras.push({
         cx,
         cz,
@@ -318,8 +324,9 @@ export function prepararJanela(
         obstaculos: obstaculosNaAgua(plano.itens, (x, z) => aguaFixaEm(x, z, semente)),
         colisores: colisoresDaFlora(plano.itens),
         caidas: formasDeCaidas(plano.itens),
-        ...comMancha(manchaDoPlano(plano.itens, (x, z) => alturaChao(relevo.campo, x, z, semente))),
-        abrigos: plantasDeAbrigo(plano.itens),
+        ...comMancha(manchaDoPlano(plano.itens, chao, moitas)),
+        abrigos: [...plantasDeAbrigo(plano.itens), ...moitas],
+        ...(sombraMoitas ? { sombraMoitas } : {}),
       });
       floraMs += performance.now() - tf;
     }
@@ -440,6 +447,7 @@ export function buffersDosChunks(dados: Pick<DadosJanelaPreparados, 'gramaChunks
   for (const f of dados.floras ?? []) {
     out.push(f.flora.matrizes.buffer as ArrayBuffer, f.flora.cores.buffer as ArrayBuffer, f.flora.curvas.buffer as ArrayBuffer, f.flora.frutos.buffer as ArrayBuffer);
     if (f.mancha) out.push(f.mancha.buffer as ArrayBuffer);
+    if (f.sombraMoitas) out.push(f.sombraMoitas.buffer as ArrayBuffer);
   }
   for (const c of dados.chunksMapa ?? []) {
     for (const a of [c.h, c.nivel, c.bioma, c.pesos, c.haloH, c.haloNivel, c.haloBioma]) {

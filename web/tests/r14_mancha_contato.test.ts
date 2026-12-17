@@ -3,7 +3,10 @@ import type { ItemFlora } from '../src/sim/flora_plano';
 import {
   FLOATS_MANCHA, MANCHA_CONTATO, PRESETS_MANCHA, abrigoDePlantasEm, abrigoMaisPerto, campoDaMancha, escuroDaMancha,
   escuroNaAltura, manchaComSol, manchaDasPlantas, manchaDoPlano, plantasComMancha, plantasDeAbrigo, type PlantaChao,
+  ABRIGA, RAIO_PLANTA, SOMBRA_MOITA, TRIANGULOS_SOMBRA_MOITA, gramaDaBeira, moitasDaBeira, pesoDaCamada, sombraDasMoitas,
 } from '../src/sim/mapa/mancha_contato';
+import type { PlantaBeira } from '../src/sim/mapa/beira_plantas';
+import { camadasDaGrama, raioDaRasteira, sombraDoVoo } from '../src/mancha_vivos_view';
 import { proximaMancha, rotuloMancha, manchaInicial } from '../src/testes_versao';
 
 /**
@@ -160,5 +163,71 @@ describe('R14: o abrigo vem da planta', () => {
   it('o campo da mancha é o da planta mais perto quando só há uma', () => {
     const p = mirtilo(0, 0);
     expect(campoDaMancha([p], p.raio * 2, 0).u).toBeCloseTo(1, 6);
+  });
+});
+
+describe('R14b: a moita da beira, a mancha por cima da grama e os pontos', () => {
+  const beira = (x: number, z: number, longe: number, tipo: PlantaBeira['tipo'] = 'arbusto'): PlantaBeira => ({
+    tipo, x, z, escala: 1, giro: 0, naAgua: false, nivel: Number.NaN, longe,
+  });
+
+  it('as moitas da beira são o arbusto do R6: ganham mancha, abrigo e grama alta perto da água', () => {
+    const m = moitasDaBeira([beira(1, 1, 0.8), beira(2, 2, 3.4), beira(3, 3, 1, 'ciperacea'), beira(40, 1, 1)], 0, 0, 32, 32);
+    expect(m.map((p) => p.especie)).toEqual(['moita_beira', 'moita_beira']);
+    expect(m[0].raio).toBeCloseTo(RAIO_PLANTA.moita_beira, 6);
+    expect(m[0].grama!).toBeGreaterThan(1.8);
+    expect(m[1].grama!).toBeCloseTo(1, 6);
+    expect(ABRIGA.moita_beira).toBe(true);
+    expect(gramaDaBeira(0)).toBeCloseTo(2.2, 6);
+  });
+
+  it('a mancha do plano junta as moitas de fora (grama por vértice) e as grandes vão na grade larga', () => {
+    const chao = (): number => 0;
+    const so = manchaDoPlano([], chao, moitasDaBeira([beira(5, 5, 0.6)], 0, 0, 32, 32))!;
+    expect(so.length % FLOATS_MANCHA).toBe(0);
+    let gMax = 0;
+    for (let i = 0; i < so.length; i += FLOATS_MANCHA) gMax = Math.max(gMax, so[i + 5]);
+    expect(gMax).toBeGreaterThan(1.8);
+    // A grade larga: menos de um quarto dos triângulos da fina.
+    const fina = manchaDasPlantas(moitasDaBeira([beira(5, 5, 0.6)], 0, 0, 32, 32), chao)!;
+    expect(so.length).toBeLessThan(fina.length / 3);
+  });
+
+  it('a ponta da grama (abaixo da camada de cima) leva a maior parte; debaixo da planta a de cima é oca', () => {
+    const e = 0.6;
+    const ponta = escuroNaAltura(e, MANCHA_CONTATO.camadas[1] + 0.05, 1, 0.5);
+    expect(ponta).toBeCloseTo(1 - Math.pow(1 - e, MANCHA_CONTATO.pesos[2]), 6);
+    // R14: a ponta acima de 0,32 u não escurecia; agora (0,4 u) leva > 40 %.
+    expect(escuroNaAltura(e, 0.4, 1, 0.5)).toBeGreaterThan(0.4);
+    expect(escuroNaAltura(e, 0.4, 1, -1)).toBe(0);
+    expect(pesoDaCamada(2, -1)).toBe(0);
+    expect(MANCHA_CONTATO.pesos.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
+    // Na grama alta da beira as camadas sobem junto.
+    expect(escuroNaAltura(e, 0.7, 2, 0.5)).toBeGreaterThan(0.4);
+    expect(escuroNaAltura(e, 0.7, 1, 0.5)).toBe(0);
+  });
+
+  it('a casca da sombra: um domo por moita, mais larga que a moita, na altura dela', () => {
+    const m = moitasDaBeira([beira(5, 5, 1), beira(9, 5, 1)], 0, 0, 32, 32);
+    const s = sombraDasMoitas(m, () => 2)!;
+    expect(s.length).toBe(2 * TRIANGULOS_SOMBRA_MOITA * 9);
+    let rMax = 0, yMax = 0;
+    for (let i = 0; i < s.length / 2; i += 3) {
+      rMax = Math.max(rMax, Math.hypot(s[i] - 5, s[i + 2] - 5));
+      yMax = Math.max(yMax, s[i + 1]);
+    }
+    expect(rMax).toBeGreaterThan(m[0].raio * 1.1);
+    expect(yMax).toBeCloseTo(2 + SOMBRA_MOITA.altura, 6);
+    expect(sombraDasMoitas([], () => 0)).toBeUndefined();
+  });
+
+  it('o voador: a sombra no chão enfraquece e alarga com a altura; a rasteira pelo tamanho', () => {
+    expect(sombraDoVoo(0)).toEqual({ forca: 1, raio: 1 });
+    const alto = sombraDoVoo(2);
+    expect(alto.forca).toBeLessThan(0.5);
+    expect(alto.raio).toBeGreaterThan(1.5);
+    expect(raioDaRasteira({ tam: 0.4, flor: false })).toBeGreaterThan(raioDaRasteira({ tam: 0.4, flor: true }));
+    expect(camadasDaGrama(0.2)).toBeLessThan(0.1);
+    expect(camadasDaGrama(1.5)).toBe(1.5);
   });
 });

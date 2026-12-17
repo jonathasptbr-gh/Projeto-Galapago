@@ -145,9 +145,16 @@ e a grama, a água, o céu e o material da criatura:
     com a distância à planta em raios além da borda, unida por mínimo suave
     (0,9 raio): as plantas a ~1 u viram uma mancha só e escurecem o vale entre
     elas. A malha é desenhada três vezes numa chamada (`gl_InstanceID`), a
-    0,04, 0,16 e 0,32 u do chão, multiplicando a cor da tela com teste de
+    0,03, 0,18 e 0,42 u do chão (R14b; × a altura da grama do lugar, que a
+    malha leva por vértice), multiplicando a cor da tela com teste de
     profundidade: o chão leva as três e a grama e as flores escurecem a
-    partir da base, sem tocar no shader delas. Força 0,6 e alcance 0,9 raio
+    partir da base, sem tocar no shader delas. R14b: a de cima fica acima das
+    pontas do tapete e leva a maior parte (pesos 0,15 · 0,25 · 0,6), oca
+    debaixo da planta (de −0,75 a −0,25 raio), então a ponta da grama — o que
+    a câmera alta vê — escurece até ~42 % com o A (no R14, a 0,32 u e um terço
+    cada, no máximo 26 %; medido na captura: o mirtilo de antes escurecia
+    1 319 px, média 14 %, máximo 26 %; agora 3 134 px, máximo 33 %). As
+    plantas grandes (raio ≥ 0,45) vão numa grade de 0,5 u. Força 0,6 e alcance 0,9 raio
     (presets em ⚙); com sol a mancha anda 0,45 raio para o lado oposto ao sol,
     e sem sol (céu fechado ou noite, `solDaMancha` do `forcaSolVisivel`)
     volta ao pé com 60 % da força e 1,25× o alcance. Custa uma chamada por
@@ -157,6 +164,31 @@ e a grama, a água, o céu e o material da criatura:
     salgueiro-anão) entra na consulta única de esconder-se do `main`
     (`abrigoParaEsconder`: copa ou caída, planta, junco), que o caçador
     (E4b-2) e a microfauna (E3d) já leem. Botão LEVAR A UMA MOITA.
+  - **Moita da beira** (R14b): as moitas de rio e lago são o arbusto do R6
+    (`beira_plantas`, cartões da camada `beira` da grama, de 0,7 a 3,4 u da
+    água no campo aberto), que não tinham sombra nenhuma. O worker junta
+    cada uma (`moitasDaBeira`, espécie `moita_beira`, raio 0,75 × escala) à
+    mancha do chunk, ao abrigo e a uma **casca só de sombra**
+    (`sombraDasMoitas`, `FloraChunk.sombraMoitas`): um domo baixo e
+    irregular de 35 triângulos (1,25 × o raio da moita, 1,05 × a escala de
+    altura) na camada 1 do three (`CAMADA_SO_SOMBRA`), que a câmera
+    principal não vê e a câmera da sombra do sol vê (`ceu_view`). A grama da
+    beira cresce perto da água (CB2): a mancha da moita sobe as camadas com
+    ela (`gramaDaBeira`, ×2,2 rente à água). Medido na captura (rio no campo
+    aberto, 10 h): a sombra do sol escurece ~36 % em ~40 mil px da tela de
+    390 × 844, e a mancha ~16 % em ~37 mil px. Botão LEVAR A UMA MOITA DA
+    BEIRA (TELEPORTE); etapa `sombra-moitas-beira` do TESTE DE GPU.
+  - **Mancha de ponto** (R14b): os cogumelos (`frutos_view`, um disco por
+    cogumelo com as matrizes da camada, 1,6 × o chapéu: o tufo escurece entre
+    os pés) e o que é vivo e pequeno (`mancha_vivos_view`, uma chamada, até
+    200 discos: a microfauna no chão, o pássaro e os voadores do cenário
+    vivo com a sombra no chão debaixo deles, levada pelo sol e mais fraca e
+    larga quanto mais alto, e as flores e moitinhas rasteiras, cujos discos se
+    cobrem e escurecem entre as plantas). O disco (`geometriaPonto`, 54
+    triângulos) usa a mesma conta da mancha (preset, sol, camadas e oco); nos
+    vivos as camadas seguem a grama do lugar e, sem grama, ficam rentes ao
+    chão. Só lê as sims da microfauna e do cenário vivo. Etapa
+    `mancha-pontos` do TESTE DE GPU.
 - Os efeitos encadeados nos materiais (vento, neve, estação, oclusão, sombra
   de nuvem) ficam por cima: a neve, a umidade e a pegada pintam sobre o
   chão e a grama pintados.

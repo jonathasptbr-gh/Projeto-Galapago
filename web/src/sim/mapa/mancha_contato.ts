@@ -19,14 +19,36 @@
  *
  * Puro e determinístico: o worker monta a malha (`manchaDoChunk`) e a vista
  * a desenha; os números e as contas da vista estão aqui para os testes.
+ *
+ * R14b (teste guiado do R14, operador, 2026-12-17): as moitas que ele quer são
+ * as da BEIRA de rio e lago — os arbustos do R6 (`beira_plantas`, tipo
+ * `arbusto`: cartões cruzados da camada `beira` da grama, sem sombra nenhuma),
+ * não a bétula-anã e o salgueiro-anão (ainda fora do mapa). Elas ganham a
+ * mancha (`moitasDaBeira`, espécie `moita_beira`) e uma sombra do sol feita
+ * por uma casca baixa só no passe de sombra (`sombraDasMoitas`). A mancha
+ * passa a ler por cima da grama: a camada de cima sobe acima das pontas e leva
+ * a maior parte da escuridão (`pesos`), oca debaixo da planta (`oco`), e as
+ * alturas acompanham a grama alta da beira (`grama`, a CB2).
  */
 import type { ItemFlora } from '../flora_plano';
 import { ESPECIES_F2, malhaDaEspecieF2 } from '../flora_f2';
+import type { PlantaBeira } from './beira_plantas';
+import { hash2 } from './ruido';
+import { CRESCE_LONGE, CRESCE_MAX, CRESCE_PERTO } from './grama_chunk';
+import { TAMANHO_CHUNK } from './campo';
+import { plantasDaBeiraDoRelevo } from './relevo';
 
 /** Os números da mancha (o padrão segue o junco do B43: força 0,6, alcance 0,9). */
 export const MANCHA_CONTATO = {
   /** Passo da grade (u). */
   passo: 0.25,
+  /**
+   * R14b: passo da grade das plantas grandes (raio ≥ `raioGrande`, as moitas
+   * da beira): a mancha delas é larga e lisa, e no passo fino a janela da beira
+   * (266 moitas) pedia ~57 mil triângulos.
+   */
+  passoGrande: 0.5,
+  raioGrande: 0.45,
   /**
    * Suavidade do mínimo suave entre plantas (em raios): o vale entre duas
    * plantas perto escurece. A F2 põe no máximo uma planta por célula, então a
@@ -43,17 +65,50 @@ export const MANCHA_CONTATO = {
   /** …e o alcance cresce este tanto (mais difusa). */
   alcanceSemSol: 1.25,
   /**
-   * Alturas (u acima do chão) das três camadas da malha: cada uma escurece o
-   * que está ABAIXO dela (o teste de profundidade), então o chão leva as
-   * três e a lâmina da grama e a flor escurecem a partir da base. A de cima
-   * fica perto do meio da lâmina (a grama tem 0,2–0,5 u): mais baixa, a grama
-   * cobria a mancha (a lição do junco, B40).
+   * Alturas (u acima do chão, na grama de altura 1) das três camadas da
+   * malha: cada uma escurece o que está ABAIXO dela (o teste de
+   * profundidade), então o chão leva as três e a lâmina da grama e a flor
+   * escurecem a partir da base. R14b: a de cima fica ACIMA das pontas do
+   * tapete (o cartão tem ~0,27 u e o tufo 0,14–0,42 u com a altura 0,8 do
+   * estilo); no R14 ela ficava a 0,32 u, com um terço da escuridão, e a ponta
+   * da grama, que é o que a câmera alta vê, escurecia no máximo 26 %.
    */
-  camadas: [0.04, 0.16, 0.32],
+  camadas: [0.03, 0.18, 0.42],
+  /**
+   * R14b: a parte da escuridão (expoente) de cada camada, da de baixo para a
+   * de cima; somam 1, então o chão continua com a escuridão inteira. A de
+   * cima leva a maior parte: é a que a câmera vê por cima da grama.
+   */
+  pesos: [0.15, 0.25, 0.6],
+  /**
+   * R14b: a camada de cima é oca debaixo da planta (de 0 em `oco[0]` a
+   * inteira em `oco[1]`, em raios): a planta, que fica abaixo dela, não
+   * escurece por cima; a escuridão fica em volta do pé e entre as plantas.
+   */
+  oco: [-0.75, -0.25],
 } as const;
 
-/** Floats por vértice da malha: x, y (chão), z, u (distância em raios), raio (u). */
-export const FLOATS_MANCHA = 5;
+/** Floats por vértice da malha: x, y (chão), z, u (distância em raios), raio (u), altura da grama (×). */
+export const FLOATS_MANCHA = 6;
+
+/**
+ * R14b: a casca da sombra do sol da moita da beira (só no passe de sombra,
+ * `sombraDasMoitas`). A moita é um molho de 5–7 cartões em pé de 1,0–1,4 u ×
+ * escala, num anel de até 0,48 u, e não projetava sombra nenhuma; a casca é um
+ * domo baixo e irregular: `raio` × o raio da moita no meio (a SOMBRA DO
+ * ARBUSTO do R14 abriu 1,3× pelo mesmo motivo: a sombra passa do pé e assenta
+ * na grama em volta) e `altura` × a escala.
+ */
+export const SOMBRA_MOITA = {
+  lados: 7,
+  raio: 1.25,
+  altura: 1.05,
+  /** Quanto cada vértice do anel varia (± fração do raio): o contorno não é um círculo. */
+  irregular: 0.18,
+} as const;
+
+/** Triângulos da casca de uma moita: base→meio, meio→ombro (2 por lado cada) e o topo (1 por lado). */
+export const TRIANGULOS_SOMBRA_MOITA = SOMBRA_MOITA.lados * 5;
 
 /** Os presets do botão MANCHA DE CONTATO (força 0–1, alcance em raios além da borda). */
 export const PRESETS_MANCHA = [
@@ -82,6 +137,8 @@ export const RAIO_PLANTA: Readonly<Record<string, number>> = {
   sub_bosque: 0.66,
   // A samambaia abre as frondes finas até ~1,1 u; o miolo que esconde é menor.
   samambaia: 0.75,
+  // R14b: a moita da beira (cartões de 0,8–1,1 u num anel de até 0,48 u): o miolo fechado.
+  moita_beira: 0.75,
 };
 
 /**
@@ -92,6 +149,8 @@ export const RAIO_PLANTA: Readonly<Record<string, number>> = {
 export const ABRIGA: Readonly<Record<string, boolean>> = {
   amora: true, framboesa: true, rosa_mosqueta: true, azevinho: true, sub_bosque: true, samambaia: true,
   mirtilo: true, betula_ana: true,
+  // R14b: a moita da beira (1–1,7 u de altura) esconde como o arbusto.
+  moita_beira: true,
   morango: false, cenoura: false, salgueiro_anao: false,
 };
 
@@ -108,6 +167,36 @@ export interface PlantaChao {
   z: number;
   raio: number;
   especie: string;
+  /** R14b: a altura da grama em volta (× a do campo; a da beira cresce até `CRESCE_MAX`). Ausente: 1. */
+  grama?: number;
+}
+
+/**
+ * R14b: a altura da grama (×) a `longe` u da linha d'água — a conta da CB2
+ * (`grama_chunk.crescer`) sem o ruído, o banco e o trilho: ×`CRESCE_MAX` a
+ * `CRESCE_PERTO` u da água até ×1 a `CRESCE_LONGE` u.
+ */
+export function gramaDaBeira(longe: number): number {
+  const t = Math.min(1, Math.max(0, (longe - CRESCE_PERTO) / (CRESCE_LONGE - CRESCE_PERTO)));
+  return CRESCE_MAX + (1 - CRESCE_MAX) * t * t * (3 - 2 * t);
+}
+
+/**
+ * R14b: as moitas da beira (o `arbusto` das plantas da beira) com o ponto no
+ * retângulo `[x0, x1) × [z0, z1)` (o chunk): mancha, abrigo e sombra do sol.
+ */
+export function moitasDaBeira(
+  plantas: readonly PlantaBeira[], x0: number, z0: number, x1: number, z1: number,
+): PlantaChao[] {
+  const out: PlantaChao[] = [];
+  for (const p of plantas) {
+    if (p.tipo !== 'arbusto' || p.x < x0 || p.x >= x1 || p.z < z0 || p.z >= z1) continue;
+    out.push({
+      x: p.x, z: p.z, raio: RAIO_PLANTA.moita_beira * p.escala, especie: 'moita_beira',
+      grama: gramaDaBeira(p.longe ?? CRESCE_LONGE),
+    });
+  }
+  return out;
 }
 
 /** A espécie de um item do plano (F2 pela malha; o sub-bosque e a samambaia pelo tipo), ou `null`. */
@@ -158,10 +247,11 @@ export function plantasDeAbrigo(itens: readonly ItemFlora[]): PlantaChao[] {
  * pelo mínimo suave) e o raio médio das plantas que pesam ali (para o desvio
  * do sol). `u = Infinity` sem planta perto.
  */
-export function campoDaMancha(plantas: readonly PlantaChao[], x: number, z: number): { u: number; raio: number } {
+export function campoDaMancha(plantas: readonly PlantaChao[], x: number, z: number): { u: number; raio: number; grama: number } {
   const k = MANCHA_CONTATO.suave;
   let soma = 0;
   let somaR = 0;
+  let somaG = 0;
   let uMin = Infinity;
   for (const p of plantas) {
     const d = Math.hypot(x - p.x, z - p.z);
@@ -169,7 +259,7 @@ export function campoDaMancha(plantas: readonly PlantaChao[], x: number, z: numb
     if (u > MANCHA_CONTATO.teto + 4 * k) continue;
     if (u < uMin) uMin = u;
   }
-  if (!Number.isFinite(uMin)) return { u: Infinity, raio: 0 };
+  if (!Number.isFinite(uMin)) return { u: Infinity, raio: 0, grama: 1 };
   // Mínimo suave em torno do menor (estável): u = uMin − k·ln Σ exp(−(u_i − uMin)/k).
   for (const p of plantas) {
     const d = Math.hypot(x - p.x, z - p.z);
@@ -178,8 +268,9 @@ export function campoDaMancha(plantas: readonly PlantaChao[], x: number, z: numb
     const w = Math.exp(-(u - uMin) / k);
     soma += w;
     somaR += w * p.raio;
+    somaG += w * (p.grama ?? 1);
   }
-  return { u: uMin - k * Math.log(soma), raio: somaR / soma };
+  return { u: uMin - k * Math.log(soma), raio: somaR / soma, grama: somaG / soma };
 }
 
 /** 0–1: o quanto `u` escurece com o alcance dado (1 na borda e debaixo da planta, 0 em `alcance`). */
@@ -222,17 +313,36 @@ export function escuroDaMancha(
   return m.forca * escuroDoCampo(u, m.alcance);
 }
 
+/** R14b: o quanto da parte dela a camada de cima leva em `u` (0 debaixo do miolo da planta, 1 fora). */
+export function ocoDaCamadaDeCima(u: number): number {
+  const [a, b] = MANCHA_CONTATO.oco;
+  const t = Math.min(1, Math.max(0, (u - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
 /**
- * A grama e a flor dentro da mancha escurecem a partir da base: cada camada
- * da malha leva `1 − (1 − escuro)^(1/3)` e escurece o que está abaixo dela,
- * então à altura `h` (u acima do chão) a escuridão é a das camadas acima.
+ * O expoente da camada `i` (0 = a de baixo): a parte dela da escuridão; a de
+ * cima com o oco debaixo da planta. O shader faz a mesma conta.
  */
-export function escuroNaAltura(escuro: number, h: number): number {
-  const n = MANCHA_CONTATO.camadas.length;
-  const porCamada = 1 - Math.pow(1 - Math.min(1, Math.max(0, escuro)), 1 / n);
-  let acima = 0;
-  for (const c of MANCHA_CONTATO.camadas) if (h < c) acima++;
-  return 1 - Math.pow(1 - porCamada, acima);
+export function pesoDaCamada(i: number, u: number): number {
+  const M = MANCHA_CONTATO;
+  return M.pesos[i] * (i === M.camadas.length - 1 ? ocoDaCamadaDeCima(u) : 1);
+}
+
+/**
+ * A grama e a flor dentro da mancha escurecem a partir da base: a camada `i`
+ * leva `1 − (1 − escuro)^peso_i` e escurece o que está abaixo dela, então à
+ * altura `h` (u acima do chão) a escuridão é a das camadas acima. As alturas
+ * crescem com a grama (`grama`, × a do campo); `u` é o campo no ponto (o oco
+ * da camada de cima debaixo da planta).
+ */
+export function escuroNaAltura(escuro: number, h: number, grama = 1, u = Infinity): number {
+  const e = Math.min(1, Math.max(0, escuro));
+  let expoente = 0;
+  MANCHA_CONTATO.camadas.forEach((c, i) => {
+    if (h < c * grama) expoente += pesoDaCamada(i, u);
+  });
+  return 1 - Math.pow(1 - e, expoente);
 }
 
 /**
@@ -241,11 +351,10 @@ export function escuroNaAltura(escuro: number, h: number): number {
  * células com algum vértice abaixo do `teto`. `undefined` sem planta.
  */
 export function manchaDasPlantas(
-  plantas: readonly PlantaChao[], alturaChao: (x: number, z: number) => number,
+  plantas: readonly PlantaChao[], alturaChao: (x: number, z: number) => number, p: number = MANCHA_CONTATO.passo,
 ): Float32Array | undefined {
   if (!plantas.length) return undefined;
   const M = MANCHA_CONTATO;
-  const p = M.passo;
   // Alcance de cada planta: o teto, a borda e a folga do desvio do sol.
   const fora = (r: number): number => r * (1 + M.teto + M.desvio) + p;
   let i0 = Infinity, k0 = Infinity, i1 = -Infinity, k1 = -Infinity;
@@ -259,6 +368,7 @@ export function manchaDasPlantas(
   const ni = i1 - i0 + 1, nk = k1 - k0 + 1;
   const u = new Float32Array(ni * nk).fill(Infinity);
   const raio = new Float32Array(ni * nk);
+  const grama = new Float32Array(ni * nk);
   // Só os vértices perto de alguma planta (a caixa de cada uma).
   const perto: PlantaChao[] = [];
   for (let k = 0; k < nk; k++) {
@@ -273,12 +383,13 @@ export function manchaDasPlantas(
       const c = campoDaMancha(perto, x, z);
       u[k * ni + i] = c.u;
       raio[k * ni + i] = c.raio;
+      grama[k * ni + i] = c.grama;
     }
   }
   const util = (v: number): boolean => u[v] < M.teto;
   const tri: number[] = [];
   const alturas = new Map<number, number>();
-  const poe = (v: number, rCel: number): void => {
+  const poe = (v: number, rCel: number, gCel: number): void => {
     const i = v % ni, k = (v - i) / ni;
     const x = (i0 + i) * p, z = (k0 + k) * p;
     let y = alturas.get(v);
@@ -286,23 +397,87 @@ export function manchaDasPlantas(
       y = alturaChao(x, z);
       alturas.set(v, y);
     }
-    tri.push(x, y, z, Math.min(u[v], M.teto + 0.4), raio[v] > 0 ? raio[v] : rCel);
+    tri.push(x, y, z, Math.min(u[v], M.teto + 0.4), raio[v] > 0 ? raio[v] : rCel, grama[v] > 0 ? grama[v] : gCel);
   };
   for (let k = 0; k + 1 < nk; k++) {
     for (let i = 0; i + 1 < ni; i++) {
       const a = k * ni + i, b = a + 1, c = a + ni, d = c + 1;
       if (!(util(a) || util(b) || util(c) || util(d))) continue;
-      // O vértice sem planta perto herda o raio da célula (o desvio anda junto).
+      // O vértice sem planta perto herda o raio e a grama da célula (o desvio e as camadas andam juntos).
       const rCel = Math.max(raio[a], raio[b], raio[c], raio[d]);
-      for (const v of [a, c, b, b, c, d]) poe(v, rCel);
+      const gCel = Math.max(grama[a], grama[b], grama[c], grama[d], 1);
+      for (const v of [a, c, b, b, c, d]) poe(v, rCel, gCel);
     }
   }
   return tri.length ? Float32Array.from(tri) : undefined;
 }
 
-/** A malha da mancha de um plano de flora (o do chunk). */
-export function manchaDoPlano(itens: readonly ItemFlora[], alturaChao: (x: number, z: number) => number): Float32Array | undefined {
-  return manchaDasPlantas(plantasComMancha(itens), alturaChao);
+/**
+ * A malha da mancha de um plano de flora (o do chunk); `extras` são plantas
+ * de fora do plano (R14b: as moitas da beira, que moram na grama).
+ */
+export function manchaDoPlano(
+  itens: readonly ItemFlora[], alturaChao: (x: number, z: number) => number, extras: readonly PlantaChao[] = [],
+): Float32Array | undefined {
+  const todas = [...plantasComMancha(itens), ...extras];
+  // R14b: as grandes numa grade mais larga (as duas malhas se somam onde se tocam).
+  const grandes = todas.filter((p) => p.raio >= MANCHA_CONTATO.raioGrande);
+  const pequenas = todas.filter((p) => p.raio < MANCHA_CONTATO.raioGrande);
+  const a = manchaDasPlantas(pequenas, alturaChao);
+  const b = manchaDasPlantas(grandes, alturaChao, MANCHA_CONTATO.passoGrande);
+  if (!a || !b) return a ?? b;
+  const out = new Float32Array(a.length + b.length);
+  out.set(a);
+  out.set(b, a.length);
+  return out;
+}
+
+/**
+ * R14b: a casca da sombra do sol das moitas da beira (triângulos soltos, x y z
+ * por vértice, coordenadas do mundo): um domo baixo por moita — o anel da base
+ * (0,7 do raio, rente ao chão), o do meio (o raio inteiro a 45 % da altura), o
+ * ombro (0,55 do raio a 85 %) e o topo —, com o contorno irregular pelo hash da
+ * posição. Vai só ao passe de sombra (a vista a põe fora da câmera).
+ * `undefined` sem moita.
+ */
+export function sombraDasMoitas(
+  moitas: readonly PlantaChao[], alturaChao: (x: number, z: number) => number,
+): Float32Array | undefined {
+  const S = SOMBRA_MOITA;
+  const n = S.lados;
+  const out = new Float32Array(moitas.length * TRIANGULOS_SOMBRA_MOITA * 9);
+  let o = 0;
+  const v = (x: number, y: number, z: number): void => {
+    out[o++] = x; out[o++] = y; out[o++] = z;
+  };
+  for (const m of moitas) {
+    const y0 = alturaChao(m.x, m.z);
+    // O raio da moita é 0,75 × a escala: a altura sai da escala.
+    const escala = m.raio / RAIO_PLANTA.moita_beira;
+    const R = m.raio * S.raio, H = S.altura * escala;
+    const qx = Math.floor(m.x * 16), qz = Math.floor(m.z * 16);
+    const a0 = hash2(qx, qz, 9301) * Math.PI * 2;
+    const anel = (f: number, h: number, sal: number): [number, number, number][] => {
+      const pts: [number, number, number][] = [];
+      for (let j = 0; j < n; j++) {
+        const a = a0 + (j / n) * Math.PI * 2;
+        const r = R * f * (1 + S.irregular * (2 * hash2(qx + j, qz - j, sal) - 1));
+        pts.push([m.x + Math.cos(a) * r, y0 + h, m.z + Math.sin(a) * r]);
+      }
+      return pts;
+    };
+    const base = anel(0.7, 0.04, 9302), meio = anel(1, 0.45 * H, 9303), ombro = anel(0.55, 0.85 * H, 9304);
+    const topo: [number, number, number] = [m.x, y0 + H, m.z];
+    for (let j = 0; j < n; j++) {
+      const k = (j + 1) % n;
+      for (const [b, c] of [[base, meio], [meio, ombro]]) {
+        v(...b[j]); v(...c[j]); v(...b[k]);
+        v(...b[k]); v(...c[j]); v(...c[k]);
+      }
+      v(...ombro[j]); v(...topo); v(...ombro[k]);
+    }
+  }
+  return moitas.length ? out : undefined;
 }
 
 /**
@@ -334,4 +509,14 @@ export function abrigoMaisPerto(plantas: readonly PlantaChao[], x: number, z: nu
     }
   }
   return melhor;
+}
+
+/**
+ * R14b: as moitas da beira do chunk `(cx, cz)` (as plantas da beira guardadas
+ * por ladrilho em `relevo`, a mesma consulta da grama e da taboa).
+ */
+export function moitasDaBeiraDoChunk(cx: number, cz: number, semente: number): PlantaChao[] {
+  const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
+  const x1 = x0 + TAMANHO_CHUNK, z1 = z0 + TAMANHO_CHUNK;
+  return moitasDaBeira(plantasDaBeiraDoRelevo(x0, z0, x1, z1, semente), x0, z0, x1, z1);
 }
