@@ -111,21 +111,27 @@ export function seletorInicial(ler: (chave: string) => string | null, padrao = t
 /**
  * Para onde o BOTE vai: com um alvo marcado a até `miraX` × o comprimento do
  * bote, mira nele e o salto se ajusta para cair no alvo (mais perto encurta,
- * mais longe estica até o teto); senão pula reto na direção `dir`, no
- * comprimento do bote.
+ * mais longe estica até o teto); senão, andando pela rota (B36), cai em
+ * `naRota` — o ponto do caminho no fim do alcance, contado pela rota; senão
+ * pula reto na direção `dir`, no comprimento do bote. O comprimento não finito
+ * vira 0 (B37: o bote nunca devolve um destino inválido).
  */
 export function destinoDoBote(
   de: Vec2,
   dir: Vec2,
   comprimento: number,
   miraX: number,
-  alvo: Vec2 | null
+  alvo: Vec2 | null,
+  naRota: Vec2 | null = null
 ): { ate: Vec2; mirou: boolean } {
-  if (alvo) {
+  if (alvo && Number.isFinite(alvo.x) && Number.isFinite(alvo.y)) {
     const d = distance(de, alvo);
     if (d <= comprimento * miraX) return { ate: { ...alvo }, mirou: true };
   }
+  // B36: andando pela rota, o ponto do caminho no fim do alcance (atalho).
+  if (naRota && Number.isFinite(naRota.x) && Number.isFinite(naRota.y)) return { ate: { ...naRota }, mirou: false };
   const l = Math.hypot(dir.x, dir.y);
-  const u = l > 1e-6 ? { x: dir.x / l, y: dir.y / l } : { x: 1, y: 0 };
-  return { ate: { x: de.x + u.x * comprimento, y: de.y + u.y * comprimento }, mirou: false };
+  const u = l > 1e-6 && Number.isFinite(l) ? { x: dir.x / l, y: dir.y / l } : { x: 1, y: 0 };
+  const c = Number.isFinite(comprimento) ? Math.max(comprimento, 0) : 0;
+  return { ate: { x: de.x + u.x * c, y: de.y + u.y * c }, mirou: false };
 }

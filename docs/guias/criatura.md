@@ -267,15 +267,28 @@ nas receitas `bote`, `fogo` e `agua` de
   Sem marca não há tiro.
 - **Pulo = bote:** dois toques (ou Espaço) dão um impulso para cima e para
   frente, **parada também**: 3 m parada (antes o pulo parado não andava),
-  × 1,5 correndo, × o pulo da fase (E5). A direção é a da rota, a do
-  teclado ou o olhar. **Com alvo marcado a até 1,5× o comprimento do bote,
-  ela mira e cai no alvo**; mais longe, pula reto. No ar a rota espera; no
+  × 1,5 correndo, × o pulo da fase (E5). **Com alvo marcado a até 1,5× o
+  comprimento do bote, ela mira e cai no alvo**. **Andando pela rota (B36)**,
+  ela mira o ponto do caminho no fim do alcance, contado ao longo da rota a
+  partir de onde está, e salta em linha reta até ele (atalho, mesmo com
+  curvas); o caminho acabando antes, o fim dele; no pouso a rota segue dali.
+  Sem rota, pula reto na direção do teclado ou do olhar. No ar a rota espera; no
   pouso, se a célula não é andável, recua pela linha do salto. O pouso é um
   **esbarrão concentrado** (raio 20 px) com empurrão 40 (a batida é 26); o
   bote em cima da **presa** a pega e come. Gasta **sede 0,04** (≈ 6 s de
   sprint; o pulo automático do degrau, que não é bote, segue 0,015); com a
   sede zerada não sai. O número de dano (0,15, entre o esbarrão e a
   mordida) fica em `pular.bote.dano` para o E4b.
+- **Bote sem quebrar o jogo (B37):** o voo do bote (de, até) e a decolagem
+  do pulo são posições locais e entram no `Corpo.rebasear`: a troca de
+  janela no meio do voo puxava o corpo de volta para a reta antiga (≈ 16
+  células de teletransporte, e a câmera atrás, saindo do mapa). Proteção:
+  `Corpo.passo` sai sempre com posição, altura, olhar e empurrão finitos
+  (`_sanear`: posição inválida volta à última boa e cancela o bote; dt
+  inválido vale 0), `destinoDoBote` nunca devolve ponto inválido e
+  `CameraRig.elasticFollow` ignora alvo inválido e leva o foco direto ao
+  alvo se ele ficou inválido ou a mais de 40 m (`FOCO_SALTO_M`). Testes em
+  [`b36_b37_bote.test.ts`](../../web/tests/b36_b37_bote.test.ts).
 - **Bote = vento:** com VENTO ligado o bote solta o anel de rajadas, agora a
   2,2 de força (2× um vendaval: VENTANIA multiplica o campo por 2, e a
   rajada base é 0,55); gasta fome 0,04.

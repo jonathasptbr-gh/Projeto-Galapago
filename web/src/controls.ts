@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 
 const DEG = Math.PI / 180;
+/** B37: alvo a mais que isto (m) do foco é um salto de posição: o foco vai direto. */
+export const FOCO_SALTO_M = 40;
 
 /**
  * Faixa da pinça: altura ortográfica da vista íntima (6) à mais afastada
@@ -140,7 +142,20 @@ export class CameraRig {
    * não sacodem a câmera: ela ganha velocidade aos poucos e assenta.
    */
   elasticFollow(x: number, y: number, z: number, dt: number): void {
-    const total = Math.max(0, Math.min(0.1, dt));
+    // B37: alvo inválido não move a câmera; foco ou velocidade que ficaram
+    // inválidos (ou longe demais, num salto de posição) vão direto ao alvo.
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
+    const f = this.focus;
+    const v = this.followVel;
+    if (
+      !Number.isFinite(f.x + f.y + f.z) ||
+      !Number.isFinite(v.x + v.y + v.z) ||
+      Math.hypot(x - f.x, z - f.z) > FOCO_SALTO_M
+    ) {
+      f.set(x, y, z);
+      v.set(0, 0, 0);
+    }
+    const total = Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0;
     const passos = Math.max(1, Math.ceil(total / (1 / 60)));
     const h = total / passos;
     const k = 12;

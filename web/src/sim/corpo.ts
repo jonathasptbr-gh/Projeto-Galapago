@@ -379,6 +379,14 @@ export class Corpo {
   _bote = false;
   _boteDe: Vec2 = v2(0, 0);
   _boteAte: Vec2 = v2(0, 0);
+  /**
+   * B36: o arco da rota (px) do ponto em que o bote cai, quando ele mira o
+   * caminho (−1: não mira), e a rota de quando saiu — no pouso ela segue dali.
+   */
+  _boteRotaS = -1;
+  _boteRota: Vec2[] | null = null;
+  /** B37: a última posição finita (o `passo` volta a ela se algo der NaN). */
+  _ultimaPosValida: Vec2 = v2(0, 0);
   _perseguindo = false;
   _perseguirT = 0;
   habilidade = ''; // habilidade de si mesmo em curso ("" = nenhuma)
@@ -655,6 +663,13 @@ export class Corpo {
     for (const p of this.impactos) mexer(p);
     mexer(this._autoDestino);
     mexer(this._cargaDestino);
+    // B37: o bote em voo e a decolagem do pulo também são posições locais.
+    // Sem isso, a troca de janela no meio do voo puxava o corpo de volta para
+    // a reta antiga (16 células de teletransporte, e a troca seguinte de novo).
+    mexer(this._boteDe);
+    mexer(this._boteAte);
+    mexer(this._puloDecolagem);
+    mexer(this._ultimaPosValida);
     this._escavarCelula = {
       x: this._escavarCelula.x - dxPx / 32,
       y: this._escavarCelula.y - dzPx / 32,
@@ -1255,10 +1270,19 @@ export class Corpo {
     else if (this._diretaAtiva && length(this._dirSuave) > 0.01) dir = this._dirSuave;
     if (length(dir) < 0.01) dir = this.olhar;
     const marcado = this.marcaId ? porId(alvos, this.marcaId) : null;
-    const r = destinoDoBote(this.pos, dir, this.comprimentoBote(), d.bote?.mira_x ?? 1.5, marcado ? marcado.pos : null);
+    const comprimento = this.comprimentoBote();
+    // B36: andando pela rota, o bote mira o ponto do CAMINHO no fim do
+    // alcance, contado ao longo da rota a partir de onde ela está (atalho em
+    // linha reta, mesmo com curvas); o caminho acabando antes, o fim dele.
+    let rotaS = -1;
+    if (this.emRota() && this.totalRota > 0) rotaS = Math.min(this.rotaT + comprimento, this.totalRota);
+    const naRota = rotaS >= 0 ? this._pontoEmRota(rotaS) : null;
+    const r = destinoDoBote(this.pos, dir, comprimento, d.bote?.mira_x ?? 1.5, marcado ? marcado.pos : null, naRota);
     this._bote = true;
     this._boteDe = { ...this.pos };
     this._boteAte = r.ate;
+    this._boteRotaS = r.mirou || !naRota ? -1 : rotaS;
+    this._boteRota = this._boteRotaS >= 0 ? this.rota : null;
     const v = sub(r.ate, this.pos);
     if (length(v) > 0.5) this.olhar = normalized(v);
     this.eventos.push(r.mirou ? 'bote:mira' : 'bote:on');
@@ -1268,6 +1292,12 @@ export class Corpo {
   _voarBote(mundo: Mundo): void {
     const u = 1 - this._puloT / Math.max(this._puloDur, 0.001);
     const ideal = add(this._boteDe, mul(sub(this._boteAte, this._boteDe), clamp(u, 0, 1)));
+    // B37: ponto inválido cancela o voo (o `_sanear` cuida do resto).
+    if (!Number.isFinite(ideal.x) || !Number.isFinite(ideal.y)) {
+      this._bote = false;
+      this._boteRotaS = -1;
+      return;
+    }
     if (mundo.dentro(mundo.celulaDe(ideal))) this.pos = ideal;
   }
 
@@ -1289,6 +1319,14 @@ export class Corpo {
       }
       this.pos = ok;
     }
+    // B36: caiu no ponto do caminho que mirou — a rota segue dali (o arco
+    // salta junto; recuado pelo relevo, a projeção de sempre o alcança).
+    if (this._boteRotaS >= 0 && this._boteRota === this.rota && this.emRota() && distance(this.pos, this._boteAte) < 6) {
+      this.rotaT = Math.max(this.rotaT, Math.min(this._boteRotaS, this.totalRota));
+      this._rotaI = this._indiceEm(this.rotaT);
+    }
+    this._boteRotaS = -1;
+    this._boteRota = null;
     const b = this.defs.pular?.bote;
     const raio = b?.raio_acerto_px ?? 20;
     for (const a of alvos) {
@@ -1491,6 +1529,43 @@ export class Corpo {
   // ---------------------------------------------------------------- avanço
 
   passo(dt: number, mundo: Mundo, alvos: Alvo[] = []): void {
+    // B37: um dt inválido (aba voltando, relógio torto) não entra na conta.
+    this._passoCorpo(Number.isFinite(dt) ? Math.max(dt, 0) : 0, mundo, alvos);
+    this._sanear();
+  }
+
+  /**
+   * B37 — a PROTEÇÃO: posição, altura e velocidades nunca saem inválidas de
+   * um quadro. Posição não finita volta à última boa (e o bote em curso é
+   * cancelado); altura e empurrão não finitos zeram; direções viram o olhar.
+   */
+  _sanear(): void {
+    const ok = (v: Vec2): boolean => Number.isFinite(v.x) && Number.isFinite(v.y);
+    if (!ok(this.pos)) {
+      this.pos.x = this._ultimaPosValida.x;
+      this.pos.y = this._ultimaPosValida.y;
+      this._bote = false;
+      this._boteRotaS = -1;
+      this.eventos.push('corpo:saneado');
+    } else {
+      this._ultimaPosValida.x = this.pos.x;
+      this._ultimaPosValida.y = this.pos.y;
+    }
+    if (!Number.isFinite(this.z)) this.z = 0;
+    if (!ok(this.olhar) || length(this.olhar) < 1e-6) this.olhar = v2(1, 0);
+    for (const v of [this._empurraoExt, this._dirSuave, this._olharSuave, this._inerciaDir, this._direta]) {
+      if (!ok(v)) {
+        v.x = 0;
+        v.y = 0;
+      }
+    }
+    if (this._bote && (!ok(this._boteDe) || !ok(this._boteAte))) {
+      this._bote = false;
+      this._boteRotaS = -1;
+    }
+  }
+
+  _passoCorpo(dt: number, mundo: Mundo, alvos: Alvo[] = []): void {
     this._invencivelT = Math.max(this._invencivelT - dt, 0);
     this.atordoadoT = Math.max(this.atordoadoT - dt, 0);
     for (const k of Object.keys(this._recargas)) {
