@@ -21,7 +21,8 @@ describe('descarte — B19 e B20', () => {
     }
     expect(camada).not.toBeNull();
     const geo = camada!.malha.geometry;
-    const compartilhados = Object.keys(geo.attributes).filter((n) => n !== 'aBase');
+    // E3c: o destaque (`aDestaque`) também é próprio da camada.
+    const compartilhados = Object.keys(geo.attributes).filter((n) => n !== 'aBase' && n !== 'aDestaque');
     expect(compartilhados.length).toBeGreaterThan(0);
     // O renderer apaga os buffers dos atributos presos à geometria no evento
     // `dispose`: nessa hora só o atributo próprio pode estar lá.
@@ -30,7 +31,7 @@ describe('descarte — B19 e B20', () => {
       presos = Object.keys(geo.attributes);
     });
     camada!.descartar();
-    expect(presos).toEqual(['aBase']);
+    expect(presos.sort()).toEqual(['aBase', 'aDestaque']);
   });
 
   it('B20: descartarObjetos chama o dispose da InstancedMesh (instanceMatrix e instanceColor)', () => {

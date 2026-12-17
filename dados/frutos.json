@@ -1,32 +1,43 @@
 {
  "_leia": "Camada de fruto (item 2, F1; item 3, F2: arbustos e chão). Fenologia por espécie em FRAÇÃO DO ANO (0 = início da primavera, 0,25 verão, 0,5 outono, 0,75 inverno; fim > 1 passa do ano). Cada fruto sorteia um atraso próprio em ±espalhamento, então a árvore floresce e amadurece aos poucos. Fases: flor → verde (cresce de tamanho_verde a 1) → maduro → (cai no chão com a chance `cai` e some no fim de `chao_ate`; senão some da árvore em `queda`). `pega` = fração das flores que vira fruto. `por_ancora` = frutos em cada âncora da malha (cacho em volta da ponta do galho); `raio` (e `raio_flor`, opcional: o tufo da flor; padrão o maior entre o raio e 0,06) em unidades do mundo (exagerado para ler na tela: a maçã de verdade sumiria). As estações de flor e fruto seguem dados/flora_especies.json; as datas exatas dentro da estação são valores plausíveis, a calibrar no aparelho.",
+ "_leia_e3c": "E3c do esqueleto (conceito em docs/conceito/nucleo.md#frutos-e-pasto, 2026-12-17). MENOS FRUTOS: nas árvores de fruto comível (arvore = true; a pinha e a flor da tília ficam como estão) fica só a fração fracao_arvore dos frutos de cada âncora (sorteio fixo por fruto). DESTAQUE: o maduro comível fica mais saturado e com contorno leve (destaque.saturacao, destaque.brilho, destaque.contorno; no material dos frutos); o comível bom no chão leva destaque.chao do destaque; verde, flor e podre, nenhum. DERRUBAR: correr esbarrando (o centro dela a até raio_esbarrao_m da base da árvore de fruto, correndo; rearma ao se afastar além de rearma_m) ou a rajada do bote com VENTO (a crista passa pela base a até raio_sopro_m da linha do bote) balança a árvore e derruba de derruba[0] a derruba[1] frutos maduros dela. NO CHÃO: o comível derrubado ou caído sozinho fica bom de bom_dias[0] a bom_dias[1] dias de jogo (sorteio por fruto), depois fica podre_dias dias podre e some. Moita não é derrubada. Números provisórios.",
+ "e3c": {
+  "fracao_arvore": 0.5,
+  "destaque": {"saturacao": 0.45, "brilho": 0.1, "contorno": 0.55, "chao": 0.6},
+  "derruba": [1, 3],
+  "raio_esbarrao_m": 1.2,
+  "rearma_m": 1.8,
+  "raio_sopro_m": 3.0,
+  "bom_dias": [2, 3],
+  "podre_dias": 1
+ },
  "especies": {
   "macieira": {
-   "fruto": "maca", "forma": "redondo", "raio": 0.085, "por_ancora": 3, "cacho": 0.38,
+   "arvore": true, "fruto": "maca", "forma": "redondo", "raio": 0.085, "por_ancora": 3, "cacho": 0.38,
    "flor": [0.04, 0.15], "verde": 0.15, "maduro": 0.52, "queda": 0.68, "chao_ate": 0.78,
    "espalhamento": 0.03, "pega": 0.8, "cai": 0.7, "tamanho_verde": 0.45,
    "cor_flor": "#f6e6ee", "cor_verde": "#8fbf4a", "cor_maduro": "#c8322a", "cor_chao": "#7a3a22"
   },
   "cerejeira": {
-   "fruto": "cereja", "forma": "redondo", "raio": 0.05, "por_ancora": 5, "cacho": 0.42,
+   "arvore": true, "fruto": "cereja", "forma": "redondo", "raio": 0.05, "por_ancora": 5, "cacho": 0.42,
    "flor": [0.03, 0.12], "verde": 0.12, "maduro": 0.29, "queda": 0.42, "chao_ate": 0.47,
    "espalhamento": 0.025, "pega": 0.75, "cai": 0.4, "tamanho_verde": 0.5,
    "cor_flor": "#f7c6d8", "cor_verde": "#a6c14e", "cor_maduro": "#8e1424", "cor_chao": "#4e1018"
   },
   "carvalho": {
-   "fruto": "bolota", "forma": "oval", "raio": 0.055, "por_ancora": 4, "cacho": 0.4,
+   "arvore": true, "fruto": "bolota", "forma": "oval", "raio": 0.055, "por_ancora": 4, "cacho": 0.4,
    "flor": [0.06, 0.14], "verde": 0.14, "maduro": 0.55, "queda": 0.68, "chao_ate": 0.88,
    "espalhamento": 0.03, "pega": 0.7, "cai": 0.9, "tamanho_verde": 0.45,
    "cor_flor": "#c9c46a", "cor_verde": "#7f9a3c", "cor_maduro": "#8a5a2b", "cor_chao": "#6a4424"
   },
   "castanheiro": {
-   "fruto": "castanha", "forma": "ourico", "raio": 0.08, "por_ancora": 3, "cacho": 0.4,
+   "arvore": true, "fruto": "castanha", "forma": "ourico", "raio": 0.08, "por_ancora": 3, "cacho": 0.4,
    "flor": [0.12, 0.22], "verde": 0.22, "maduro": 0.57, "queda": 0.68, "chao_ate": 0.86,
    "espalhamento": 0.03, "pega": 0.75, "cai": 0.9, "tamanho_verde": 0.4,
    "cor_flor": "#efe3a0", "cor_verde": "#9cbb44", "cor_maduro": "#8c6a2e", "cor_chao": "#5e3f22"
   },
   "pereira": {
-   "fruto": "pera", "forma": "pera", "raio": 0.08, "por_ancora": 3, "cacho": 0.38,
+   "arvore": true, "fruto": "pera", "forma": "pera", "raio": 0.08, "por_ancora": 3, "cacho": 0.38,
    "flor": [0.02, 0.12], "verde": 0.12, "maduro": 0.43, "queda": 0.62, "chao_ate": 0.72,
    "espalhamento": 0.035, "pega": 0.75, "cai": 0.75, "tamanho_verde": 0.45,
    "cor_flor": "#f8f4ea", "cor_verde": "#a9c25a", "cor_maduro": "#d6c44c", "cor_chao": "#8a6a2a"

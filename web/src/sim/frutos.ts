@@ -24,10 +24,13 @@
  */
 
 import frutosJson from '../data/frutos.json';
+import calendarioJson from '../data/calendario.json';
+import registroFlora from '../../../dados/flora_especies.json';
 import { hash2 } from './mapa/ruido';
 import { curvarPonto, type CurvaArvore } from './curva_arvore';
 
-export type FaseFruto = 'nada' | 'flor' | 'verde' | 'maduro' | 'chao';
+/** E3c: `podre` é o fruto comível no chão depois dos dias bons (faz mal leve). */
+export type FaseFruto = 'nada' | 'flor' | 'verde' | 'maduro' | 'chao' | 'podre';
 export type FormaFruto = 'redondo' | 'oval' | 'ourico' | 'pinha' | 'pera' | 'umbela' | 'cogumelo_largo' | 'cogumelo_alto' | 'prateleira';
 /**
  * F2: as formas desenhadas com a malha de cogumelo (chapéu e pé, `frutos_view`)
@@ -59,6 +62,10 @@ export interface FenologiaFruto {
   corVerde: Rgb;
   corMaduro: Rgb;
   corChao: Rgb;
+  /** E3c: árvore (fica metade dos frutos e é derrubável); a moita e o chão, não. */
+  arvore: boolean;
+  /** E3c: se come (comestível ou tóxico, pelo registro): só o comível tem destaque e apodrece. */
+  comivel: boolean;
 }
 
 export type Rgb = [number, number, number];
@@ -73,10 +80,28 @@ interface FrutoJson {
   flor: number[] | null; verde: number; maduro: number; queda: number; chao_ate: number;
   espalhamento: number; pega: number; cai: number; tamanho_verde: number;
   cor_flor: string; cor_verde: string; cor_maduro: string; cor_chao: string;
+  arvore?: boolean;
 }
 
-function lerFenologia(j: FrutoJson): FenologiaFruto {
+/** E3c: os comíveis do registro (scanner comestível ou tóxico), pela chave da espécie. */
+const COMIVEIS: ReadonlySet<string> = (() => {
+  const out = new Set<string>();
+  const reg = registroFlora as unknown as Record<string, unknown>;
+  for (const grupo of ['especies', 'f2', 'cogumelos', 'frias']) {
+    const g = reg[grupo] as Record<string, { comida?: { scanner: string } }> | undefined;
+    if (!g || typeof g !== 'object') continue;
+    for (const [chave, e] of Object.entries(g)) {
+      const sc = e && typeof e === 'object' ? e.comida?.scanner : undefined;
+      if (sc === 'comestivel' || sc === 'toxico') out.add(chave);
+    }
+  }
+  return out;
+})();
+
+function lerFenologia(chave: string, j: FrutoJson): FenologiaFruto {
   return {
+    arvore: j.arvore === true,
+    comivel: COMIVEIS.has(chave),
     fruto: j.fruto,
     forma: j.forma as FormaFruto,
     raio: j.raio,
@@ -102,7 +127,56 @@ function lerFenologia(j: FrutoJson): FenologiaFruto {
 const TABELA = (frutosJson as { especies: Record<string, FrutoJson> }).especies;
 /** As espécies com fruto, numa ordem fixa (o índice vai no buffer). */
 export const ESPECIES_FRUTO: readonly string[] = Object.keys(TABELA);
-const FENOLOGIAS: readonly FenologiaFruto[] = ESPECIES_FRUTO.map((e) => lerFenologia(TABELA[e]));
+const FENOLOGIAS: readonly FenologiaFruto[] = ESPECIES_FRUTO.map((e) => lerFenologia(e, TABELA[e]));
+
+// --- E3c: menos frutos, destaque, chão bom e podre -------------------------------
+
+interface E3cJson {
+  fracao_arvore: number;
+  destaque: { saturacao: number; brilho: number; contorno: number; chao: number };
+  derruba: number[];
+  raio_esbarrao_m: number;
+  rearma_m: number;
+  raio_sopro_m: number;
+  bom_dias: number[];
+  podre_dias: number;
+}
+/** E3c (`dados/frutos.json`, bloco `e3c`). */
+export const E3C: Readonly<E3cJson> = (frutosJson as unknown as { e3c: E3cJson }).e3c;
+
+/** Dias de jogo num ano (o calendário: 4 meses de 28 dias). */
+export const DIAS_POR_ANO: number = (() => {
+  const e = (calendarioJson as { escala: { dias_por_mes: number; meses_por_ano: number } }).escala;
+  return e.dias_por_mes * e.meses_por_ano;
+})();
+
+/**
+ * E3c: os testes do operador (⚙ › SOBREVIVÊNCIA). `maduros`: todo fruto que
+ * vinga fica maduro na planta, fora do calendário (as quedas valem).
+ */
+export const FRUTOS_TESTE = { maduros: false };
+
+/** Dias bons do comível no chão (de `bom_dias[0]` a `bom_dias[1]`), pelo sorteio do fruto. */
+export function diasBons(h1: number, h3: number): number {
+  const [a, b] = E3C.bom_dias;
+  const t = (h1 * 13.7 + h3 * 7.1) % 1;
+  return a + (b - a) * t;
+}
+
+/**
+ * E3c: o comível no chão há `dias` dias de jogo — bom (`chao`) até `bom`
+ * dias, depois `podre` por `podre_dias`, depois some (`null`).
+ */
+export function estadoNoChao(f: FenologiaFruto, dias: number, bom: number): EstadoFruto | null {
+  if (!(dias >= 0)) return null;
+  if (dias < bom) {
+    return { fase: 'chao', tamanho: 1, cor: mistura(f.corMaduro, f.corChao, 0.3 * suave(dias / bom)), destaque: E3C.destaque.chao };
+  }
+  const t = (dias - bom) / Math.max(1e-6, E3C.podre_dias);
+  if (t >= 1) return null;
+  // Podre: escurece além da cor do chão e murcha.
+  return { fase: 'podre', tamanho: 1 - 0.4 * suave(t), cor: mistura(f.corChao, [0.16, 0.12, 0.08], 0.35 + 0.4 * suave(t)), destaque: 0 };
+}
 
 export function indiceDaEspecie(especie: string): number {
   return ESPECIES_FRUTO.indexOf(especie);
@@ -123,9 +197,11 @@ export interface EstadoFruto {
   /** Multiplica o raio (0 = invisível). */
   tamanho: number;
   cor: Rgb;
+  /** E3c: o destaque (0..1): o maduro comível (e, menos, o bom no chão); o resto 0. */
+  destaque: number;
 }
 
-const NADA: EstadoFruto = { fase: 'nada', tamanho: 0, cor: [0, 0, 0] };
+const NADA: EstadoFruto = { fase: 'nada', tamanho: 0, cor: [0, 0, 0], destaque: 0 };
 
 const suave = (t: number): number => {
   const x = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -138,28 +214,32 @@ const mistura = (a: Rgb, b: Rgb, t: number): Rgb => [
 ];
 
 /** Fase de um fruto pelo tempo `u` já descontado o atraso dele (pode passar de 1). */
-function faseEm(f: FenologiaFruto, u: number, vinga: boolean, cai: boolean, queda: number): EstadoFruto | null {
+function faseEm(f: FenologiaFruto, u: number, vinga: boolean, cai: boolean, queda: number, bom: number): EstadoFruto | null {
   if (f.flor && u >= f.flor[0] && u < f.flor[1]) {
     const t = (u - f.flor[0]) / (f.flor[1] - f.flor[0]);
     // A flor abre e murcha; a que vinga passa direto ao fruto verde pequeno.
     const abre = suave(t / 0.2), murcha = vinga ? 1 : 1 - suave((t - 0.75) / 0.25);
-    return { fase: 'flor', tamanho: 0.85 * abre * murcha, cor: f.corFlor };
+    return { fase: 'flor', tamanho: 0.85 * abre * murcha, cor: f.corFlor, destaque: 0 };
   }
   if (!vinga) return null;
   if (u >= f.verde && u < f.maduro) {
     const t = (u - f.verde) / (f.maduro - f.verde);
-    return { fase: 'verde', tamanho: f.tamanhoVerde + (1 - f.tamanhoVerde) * suave(t / 0.85), cor: f.corVerde };
+    return { fase: 'verde', tamanho: f.tamanhoVerde + (1 - f.tamanhoVerde) * suave(t / 0.85), cor: f.corVerde, destaque: 0 };
   }
   if (u >= f.maduro && u < queda) {
     const t = (u - f.maduro) / Math.max(1e-6, queda - f.maduro);
     // Vira de cor no começo; o que não cai murcha (comido, seco) no fim.
     const murcha = cai ? 1 : 1 - 0.6 * suave((t - 0.7) / 0.3);
-    return { fase: 'maduro', tamanho: murcha, cor: mistura(f.corVerde, f.corMaduro, suave(t / 0.3)) };
+    const vira = suave(t / 0.3);
+    // E3c: o destaque acende junto com a cor madura (só o comível).
+    return { fase: 'maduro', tamanho: murcha, cor: mistura(f.corVerde, f.corMaduro, vira), destaque: f.comivel ? vira : 0 };
   }
+  // E3c: o comível no chão fica bom uns dias, apodrece e some (não espera o `chao_ate`).
+  if (cai && f.comivel && u >= queda) return estadoNoChao(f, (u - queda) * DIAS_POR_ANO, bom);
   if (cai && u >= queda && u < f.chaoAte) {
     const t = (u - queda) / Math.max(1e-6, f.chaoAte - queda);
     // No chão escurece e encolhe até sumir (apodrece, é comido, enterra).
-    return { fase: 'chao', tamanho: 1 - 0.75 * suave((t - 0.55) / 0.45), cor: mistura(f.corMaduro, f.corChao, suave(t / 0.5)) };
+    return { fase: 'chao', tamanho: 1 - 0.75 * suave((t - 0.55) / 0.45), cor: mistura(f.corMaduro, f.corChao, suave(t / 0.5)), destaque: 0 };
   }
   return null;
 }
@@ -175,7 +255,55 @@ export function estadoDoFruto(f: FenologiaFruto, fracao: number, h1: number, h2:
   // Entre os que vingam, a fração `cai` vai ao chão (o sorteio é o mesmo h2, reescalado).
   const cai = vinga && h2 / f.pega < f.cai;
   const queda = f.queda + (h3 - 0.5) * 0.06;
-  return faseEm(f, u, vinga, cai, queda) ?? faseEm(f, u + 1, vinga, cai, queda) ?? NADA;
+  const bom = diasBons(h1, h3);
+  return faseEm(f, u, vinga, cai, queda, bom) ?? faseEm(f, u + 1, vinga, cai, queda, bom) ?? NADA;
+}
+
+/**
+ * E3c: as quedas fora do calendário (o fruto derrubado), por semente e lugar
+ * do galho; `quando` dá a fração do ano em que caiu, ou `null`.
+ * (`sim/derrubar.Quedas` é o registro da sessão.)
+ */
+export interface RegistroQuedas {
+  readonly tamanho: number;
+  quando(semente: number, x: number, z: number): number | null;
+  esquecer(semente: number, x: number, z: number): void;
+}
+
+/** Fases que contam como "fruto que ainda está no ciclo" (maduro ou no chão). */
+const NO_CICLO: ReadonlySet<FaseFruto> = new Set<FaseFruto>(['maduro', 'chao', 'podre']);
+
+/** Dias de jogo desde a fração `de` até `ate` (o ano dá a volta). */
+export function diasDesde(de: number, ate: number): number {
+  const d = (ate - de) % 1;
+  return (d < 0 ? d + 1 : d) * DIAS_POR_ANO;
+}
+
+/**
+ * E3c: o estado de AGORA de um fruto: o do calendário (ou maduro, no teste
+ * `FRUTOS_TESTE.maduros`) e, se ele foi derrubado (`quedas`), o do chão desde a
+ * queda — bom, podre ou sumido. O registro esquece a queda quando o fruto já
+ * sumiu do chão e o calendário saiu do ciclo dele (no próximo ano ele cresce).
+ */
+export function estadoAgora(
+  f: FenologiaFruto,
+  fracao: number,
+  semente: number,
+  x: number,
+  z: number,
+  quedas?: RegistroQuedas | null,
+): EstadoFruto {
+  const [h1, h2, h3] = sorteiosDoFruto(semente);
+  const e = FRUTOS_TESTE.maduros
+    ? (h2 < f.pega ? { fase: 'maduro' as const, tamanho: 1, cor: f.corMaduro, destaque: f.comivel ? 1 : 0 } : NADA)
+    : estadoDoFruto(f, fracao, h1, h2, h3);
+  if (!quedas || quedas.tamanho === 0) return e;
+  const q = quedas.quando(semente, x, z);
+  if (q === null) return e;
+  const chao = estadoNoChao(f, diasDesde(q, fracao), diasBons(h1, h3));
+  if (chao) return chao;
+  if (!NO_CICLO.has(e.fase)) quedas.esquecer(semente, x, z);
+  return NADA;
 }
 
 // --- âncoras na casca da copa ---------------------------------------------------
@@ -300,11 +428,14 @@ export function pontosDoFruto(
   const [sx, sy, sz] = arv.escala;
   // Semente da árvore pela posição (a mesma árvore, os mesmos frutos).
   const qx = Math.floor(arv.x * 16), qz = Math.floor(arv.z * 16);
+  // E3c: na árvore fica só a fração `fracao_arvore` dos frutos (sorteio fixo por fruto).
+  const fica = fen.arvore ? E3C.fracao_arvore : 1;
   let n = 0;
   for (let a = 0; a < arv.ancoras.length; a++) {
     const p = arv.ancoras[a];
     for (let k = 0; k < fen.porAncora; k++) {
       const sal = SAL_FRUTO + a * 97 + k * 13;
+      if (fica < 1 && hash2(qx, qz, sal + 6) >= fica) continue;
       // Cacho: um ponto numa bola achatada em volta da ponta, puxado para baixo
       // (o fruto pende do galho).
       const ang = hash2(qx, qz, sal) * Math.PI * 2;
@@ -392,6 +523,8 @@ export interface BuffersFruto {
   cores: Float32Array;
   /** Base da árvore e escala horizontal dela (0 = no chão, sem vento). */
   bases: Float32Array;
+  /** E3c: o destaque (0..1) por instância. */
+  destaques: Float32Array;
 }
 
 export function novosBuffersFruto(capacidade: number): BuffersFruto {
@@ -399,6 +532,7 @@ export function novosBuffersFruto(capacidade: number): BuffersFruto {
     matrizes: new Float32Array(capacidade * 16),
     cores: new Float32Array(capacidade * 3),
     bases: new Float32Array(capacidade * 4),
+    destaques: new Float32Array(capacidade),
   };
 }
 
@@ -421,6 +555,8 @@ export function preencherFrutos(
    * lugar do galho e a fase, true esconde. Ausente, nada se esconde.
    */
   comido?: ((semente: number, x: number, z: number, fase: FaseFruto) => boolean) | null,
+  /** E3c: os derrubados (o estado do chão desde a queda). */
+  quedas?: RegistroQuedas | null,
 ): number {
   let n = 0;
   const total = Math.floor(pontos.length / PASSO_FRUTO);
@@ -429,13 +565,12 @@ export function preencherFrutos(
     const fen = FENOLOGIAS[pontos[o + 10]];
     if (!fen) continue;
     if (cogumelos !== undefined && FORMAS_COGUMELO.has(fen.forma) !== cogumelos) continue;
-    const [h1, h2, h3] = sorteiosDoFruto(pontos[o + 11]);
-    const e = estadoDoFruto(fen, fracao, h1, h2, h3);
+    const e = estadoAgora(fen, fracao, pontos[o + 11] | 0, pontos[o], pontos[o + 2], quedas);
     if (contagem) contagem[e.fase]++;
     // E2: antes do "nada", para o registro esquecer o comido cuja janela passou.
     if (comido && comido(pontos[o + 11] | 0, pontos[o], pontos[o + 2], e.fase)) continue;
     if (e.fase === 'nada' || e.tamanho <= 0.02) continue;
-    const noChao = e.fase === 'chao';
+    const noChao = e.fase === 'chao' || e.fase === 'podre';
     if (noChao && !Number.isFinite(pontos[o + 4])) continue; // caiu na água
     const flor = e.fase === 'flor';
     // A flor é um tufo claro do tamanho de um fruto médio, achatado.
@@ -459,11 +594,12 @@ export function preencherFrutos(
     buf.bases[n * 4 + 1] = pontos[o + 7];
     buf.bases[n * 4 + 2] = pontos[o + 8];
     buf.bases[n * 4 + 3] = noChao ? 0 : pontos[o + 9];
+    buf.destaques[n] = e.destaque;
     n++;
   }
   return n;
 }
 
 export function contagemVazia(): ContagemFases {
-  return { nada: 0, flor: 0, verde: 0, maduro: 0, chao: 0 };
+  return { nada: 0, flor: 0, verde: 0, maduro: 0, chao: 0, podre: 0 };
 }

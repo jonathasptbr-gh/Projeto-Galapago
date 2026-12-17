@@ -196,13 +196,14 @@ describe('item 2 — frutos nas árvores do plano', () => {
       for (const t of troncos) {
         const chave = t.malha.replace(/^Troncos_/, '');
         const especie = chave.split('_')[0].toLowerCase();
-        const n = ANCORAS[chave].length * fenologiaDe(especie)!.porAncora;
+        // A mesma árvore, a mesma conta: refaz com pontosDoFruto e compara
+        // (E3c: a árvore de fruto comível fica com cerca de metade).
+        const refeito: number[] = [];
+        const n = pontosDoFruto({ especie, ancoras: ANCORAS[chave], x: t.x, y: t.y, z: t.z, giro: t.giro, escala: t.escala, ...(t.curva ? { curva: t.curva } : {}) },
+          (px, pz) => alturaJogoEm(px, pz, s), null, refeito);
+        expect(n).toBeLessThanOrEqual(ANCORAS[chave].length * fenologiaDe(especie)!.porAncora);
         const meus = pl.frutos.slice(o * PASSO_FRUTO, (o + n) * PASSO_FRUTO);
         o += n;
-        // A mesma árvore, a mesma conta: refaz com pontosDoFruto e compara.
-        const refeito: number[] = [];
-        pontosDoFruto({ especie, ancoras: ANCORAS[chave], x: t.x, y: t.y, z: t.z, giro: t.giro, escala: t.escala, ...(t.curva ? { curva: t.curva } : {}) },
-          (px, pz) => alturaJogoEm(px, pz, s), null, refeito);
         for (let k = 0; k < n; k++) {
           for (const j of [0, 1, 2, 6, 7, 8, 9, 10, 11]) expect(meus[k * PASSO_FRUTO + j]).toBeCloseTo(refeito[k * PASSO_FRUTO + j], 4);
         }
@@ -228,8 +229,13 @@ describe('item 2 — frutos nas árvores do plano', () => {
           desloc += (q[0] - a[0]) * t.curva[0] + (q[2] - a[2]) * t.curva[1];
         }
         expect(desloc).toBeGreaterThan(0);
+        // E3c: com metade dos frutos a média em volta da base fica ruidosa;
+        // compara cada fruto com o da mesma árvore reta (o mesmo sorteio).
+        const reto: number[] = [];
+        pontosDoFruto({ especie, ancoras: ANCORAS[chave], x: t.x, y: t.y, z: t.z, giro: t.giro, escala: t.escala },
+          (px, pz) => alturaJogoEm(px, pz, s), null, reto);
         let somaDot = 0;
-        for (let k = 0; k < n; k++) somaDot += (meus[k * PASSO_FRUTO] - t.x) * wx + (meus[k * PASSO_FRUTO + 2] - t.z) * wz;
+        for (let k = 0; k < n; k++) somaDot += (meus[k * PASSO_FRUTO] - reto[k * PASSO_FRUTO]) * wx + (meus[k * PASSO_FRUTO + 2] - reto[k * PASSO_FRUTO + 2]) * wz;
         if (somaDot > 0) paraAgua++;
       }
       // Depois dos frutos das árvores, só os cogumelos da F2 (no chão, sem vento).
@@ -255,7 +261,7 @@ describe('item 2 — frutos nas árvores do plano', () => {
       const naArvoreInv = inv.c.flor + inv.c.verde + inv.c.maduro;
       expect(naArvoreInv, k).toBeLessThan(0.15 * (out.c.maduro + out.c.verde));
       // Só o que é visível vai ao buffer, e a matriz é escala + posição.
-      expect(out.vis).toBeLessThanOrEqual(out.c.flor + out.c.verde + out.c.maduro + out.c.chao);
+      expect(out.vis).toBeLessThanOrEqual(out.c.flor + out.c.verde + out.c.maduro + out.c.chao + out.c.podre);
       for (let i = 0; i < out.vis; i++) {
         expect(buf.matrizes[i * 16]).toBeGreaterThan(0);
         expect(buf.matrizes[i * 16 + 1]).toBe(0);

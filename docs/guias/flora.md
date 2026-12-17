@@ -335,6 +335,12 @@ Tudo por regra, provado em várias sementes e janelas e nas quatro estações
   visíveis no pico (fim da primavera) = +58 mil triângulos (706 → 764 mil,
   abaixo dos 800 mil da flora) e até +23 chamadas de desenho (437 → 460);
   no inverno, quase nada.
+- **E3c** ([criatura](criatura.md#frutos-em-destaque-e-derrubar-e3c)):
+  as árvores de fruto comível (`arvore` no `frutos.json`) ficam com cerca de
+  metade dos frutos; o maduro comível tem destaque (`aDestaque`, saturação e
+  contorno no material); o comível no chão fica bom 2–3 dias, 1 dia podre
+  (fase `podre`) e some, em vez de esperar o `chao_ate` (que segue valendo
+  para a pinha e a semente da tília).
 - **Testar**: ⚙ → TEMPO E CLIMA → CLIMA pula de estação (LIMPO = primavera,
   ENSOLARADO = verão, NUBLADO = outono, NEBLINA = inverno); o ACELERADOR
   (até 1000×) passa o ano em ~2 min 41 s. `tools/captura.sh --estacao N`

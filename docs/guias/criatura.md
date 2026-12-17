@@ -384,6 +384,48 @@ Só com SOBREVIVÊNCIA ligada.
   O registro traz `afinidade`, `afinidadeEfetiva`, `recusas`, `instinto`,
   `instintoAlvo`, `ida`, `abrigo` e `venenoS`.
 
+## Frutos em destaque e derrubar (E3c)
+
+Pelo [conceito](../conceito/nucleo.md#frutos-e-pasto) (2026-12-17). Regra
+pura em [`sim/derrubar.ts`](../../web/src/sim/derrubar.ts) (balanço,
+esbarrão, rajada, registro das quedas) e em
+[`sim/frutos.ts`](../../web/src/sim/frutos.ts) (metade, destaque, chão bom e
+podre: `estadoAgora`); a ligação em
+[`frutos_queda.ts`](../../web/src/frutos_queda.ts). Números no bloco `e3c`
+de [frutos.json](../../dados/frutos.json), em `gasto_evento.esbarrao` e em
+`podre_*` de [necessidades.json](../../dados/necessidades.json). Testes em
+[`e3c_frutos.test.ts`](../../web/tests/e3c_frutos.test.ts).
+
+- **Menos frutos:** nas cinco árvores de fruto comível (maçã, pera, cereja,
+  bolota, castanha) fica cerca de metade dos frutos de cada âncora (sorteio
+  fixo por fruto). A pinha e a flor da tília ficam como eram; a moita também.
+- **Destaque:** o maduro comível (árvore ou moita) fica mais saturado e com um
+  brilho e um contorno claro leves; o bom no chão tem 0,6 do destaque; verde,
+  flor e podre, nenhum. Está no material dos frutos (atributo `aDestaque` e
+  uniforme), sem passe novo; vale no Natural e no Artístico.
+- **Derrubar:** correndo (sprint ou a cauda dele), passar com o centro a até
+  1,2 m da base de uma árvore de fruto é um **esbarrão**: a copa balança (um
+  sopro pequeno a partir dela, o do B38) e caem de 1 a 3 maduros. A mesma
+  árvore só conta de novo depois que ela se afasta além de 1,8 m (uma
+  trombada, um balanço). A **rajada do bote** com VENTO balança cada árvore
+  de fruto a até 3 m da linha do bote quando a crista chega a ela (vale com o
+  SOPRO DO BOTE desligado). Esvaziar uma árvore pede vários balanços. A moita
+  não é derrubada.
+- **Gasto:** o esbarrão gasta o evento `esbarrao` (sede 0,015, como o pulo;
+  com a sede zerada não sai); a rajada já pagou o `vento` (fome) ao sair do
+  bote. Só com SOBREVIVÊNCIA ligada.
+- **No chão:** o comível derrubado ou caído sozinho se come pela marca
+  (E3b); fica bom 2–3 dias de jogo (sorteio por fruto), depois 1 dia podre
+  (escuro, murchando) e some. O podre repõe metade da fome da espécie, sede
+  nenhuma, e acende o ☠️ envenenado por 6 s ("BOLOTA PODRE: FEZ MAL"); não
+  conta como recusa da espécie. O instinto também pode ir ao podre (é
+  comível). O derrubado sai do galho até o ciclo seguinte.
+- **Teste** em ⚙ › SOBREVIVÊNCIA: FRUTOS: TODOS MADUROS (TESTE) (todo fruto
+  que vinga fica maduro, fora do calendário), APODRECER FRUTOS DO CHÃO
+  (TESTE) (o bom no chão fica podre na hora; o rótulo diz quantos) e
+  DESTAQUE DO MADURO: ON/OFF (guardado; `?destaqueMaduro=0|1`). O registro
+  traz `frutos()` (balanços, caídos, o último) e `arvoresFruto(raio)`.
+
 ## Comer e beber (E2)
 
 > Refeito no [E3b](#comer-beber-dormir-e-afinidade-e3b): o "parar perto"

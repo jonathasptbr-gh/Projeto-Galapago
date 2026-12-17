@@ -19,7 +19,7 @@ import {
   type DefsNecessidades,
   type Evento,
 } from './sim/necessidades';
-import { COMIDOS, decidirComer, ehToxico, fomeDaMordida, nomeDoItem, sedeDaMordida } from './sim/comer';
+import { COMIDOS, decidirComer, ehToxico, fomeDaMordida, mordidaPodre, nomeDoItem, sedeDaMordida } from './sim/comer';
 import { Afinidade, Recusas, decidirApagar, decidirIda, decidirMordida, forcaInstinto, hesitacaoDoTraco, ignoraComando, raioDoInstinto } from './sim/instinto';
 import { CicloDeVida, TRACOS, fatoresDoCiclo, nomeDoTraco, type Traco } from './sim/fases';
 import type { Corpo } from './sim/corpo';
@@ -77,6 +77,8 @@ export interface Sobrevivencia {
   podeHabilidade(): boolean;
   /** E1b: eventos do corpo que custam (o pulo gasta sede). */
   eventosCorpo(eventos: readonly string[]): void;
+  /** E3c: o balanço da corrida numa árvore de fruto (gasta `esbarrao`: sede). False = sede zerada, não sai. */
+  esbarrao(): boolean;
   /** E3b: o toque no próprio animal — deita (com sono) ou acorda. */
   toqueNoAnimal(): void;
   /**
@@ -92,7 +94,7 @@ export function criarSobrevivencia(opts: {
   /** A morte: guarda o que precisa antes do recomeço. */
   antesDoRecomeco: () => void;
   /** E2: o comível mais perto ao alcance (e como comê-lo), ou `null`; `aceita` filtra a espécie (E3b). */
-  procurarComida: (alcance: number, alto: number, aceita?: (especie: string) => boolean) => { especie: string; x: number; z: number; comer: () => void } | null;
+  procurarComida: (alcance: number, alto: number, aceita?: (especie: string) => boolean) => { especie: string; x: number; z: number; podre?: boolean; comer: () => void } | null;
   /** E3b: a comida marcada (m, mundo), ou `null`. */
   comidaMarcada: () => { x: number; z: number; especie: string } | null;
   /** E3b: a criatura (m, mundo). */
@@ -413,7 +415,13 @@ export function criarSobrevivencia(opts: {
     if (semComerS > 10) afinidade.atender('comer', nec.fome / teto);
     semComerS = 0;
     let morreu = false;
-    if (toxico) {
+    if (achado.podre && !toxico) {
+      // E3c: o podre faz mal leve — o envenenado curto e pouca fome; não vira recusa da espécie.
+      const m = mordidaPodre(C, achado.especie);
+      nec.envenenar(m.venenoS);
+      morreu = nec.comer(m.fome, 0, m.sede);
+      avisar(`${nome} PODRE: FEZ MAL`, 2.4);
+    } else if (toxico) {
       nec.envenenar(C.toxico_veneno_s);
       const g = recusas.passouMal(achado.especie);
       avisar(`${nome}: FEZ MAL${g > 1 ? ` (RECUSA ${g})` : ''}`, 2.4);
@@ -678,6 +686,9 @@ export function criarSobrevivencia(opts: {
       return ativa() ? nec.gastarContinuo('agua', dt) : true;
     },
     podeHabilidade: () => !ativa() || !nec.bloqueios().habilidades,
+    esbarrao() {
+      return ativa() ? nec.gastar('esbarrao') : true;
+    },
     eventosCorpo(eventos) {
       if (!ativa()) return;
       // E2b: o bote (pulo manual) gasta bem mais sede que o pulo automático do degrau.

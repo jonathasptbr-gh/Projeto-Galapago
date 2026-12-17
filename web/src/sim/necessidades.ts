@@ -37,13 +37,14 @@ export type Receita = Partial<Record<Necessidade, number>>;
  * manual, E2b) e as habilidades por gesto: tiro = fogo, segurar parado =
  * cratera, bote = vento.
  */
-export type Evento = 'comando' | 'pulo' | 'bote' | 'cratera' | 'fogo' | 'vento';
+/** E3c: `esbarrao` é o balanço da corrida numa árvore de fruto (sede, como o pulo). */
+export type Evento = 'comando' | 'pulo' | 'bote' | 'cratera' | 'fogo' | 'vento' | 'esbarrao';
 /** Gastos contínuos, por segundo real de uso (correr = água, E2b). */
 export type EventoContinuo = 'agua';
 /** As habilidades (fome zerada não as deixa sair). */
 export const HABILIDADES: readonly (Evento | EventoContinuo)[] = ['cratera', 'agua', 'vento', 'fogo'];
 /** Eventos de movimento: sede zerada não os deixa sair. */
-const MOVIMENTO: readonly Evento[] = ['pulo', 'bote'];
+const MOVIMENTO: readonly Evento[] = ['pulo', 'bote', 'esbarrao'];
 
 /** Ícones do canto da caixa. */
 export type Icone = 'frio' | 'calor' | 'queimadura' | 'veneno';

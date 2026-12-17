@@ -14,7 +14,7 @@
  */
 
 import registro from '../../../dados/flora_especies.json';
-import { estadoDoFruto, fenologiaDe, sorteiosDoFruto as sorteiosDe, type FaseFruto } from './frutos';
+import { estadoAgora, fenologiaDe, type FaseFruto, type RegistroQuedas } from './frutos';
 
 /** O que a mordida faz, por espécie da camada de fruto (`dados/frutos.json`). */
 export interface Comida {
@@ -49,9 +49,9 @@ export function ehToxico(especie: string): boolean {
   return COMIDAS[especie]?.scanner === 'toxico';
 }
 
-/** As fases em que o fruto se come: maduro na planta ou caído. */
+/** As fases em que o fruto se come: maduro na planta ou caído (E3c: também o podre, que faz mal). */
 export function faseComivel(f: FaseFruto): boolean {
-  return f === 'maduro' || f === 'chao';
+  return f === 'maduro' || f === 'chao' || f === 'podre';
 }
 
 export interface DefsComer {
@@ -69,6 +69,9 @@ export interface DefsComer {
   /** O tóxico (E3b): segundos reais de envenenado por mordida e fome reposta (pouca ou nenhuma). */
   toxico_veneno_s: number;
   toxico_fome: number;
+  /** E3c: o podre acende o envenenado por isto (s reais) e repõe esta fração da fome da espécie. */
+  podre_veneno_s: number;
+  podre_fome_x: number;
   /** E3b: a fruta suculenta repõe também sede, por espécie (`padrao` para as outras). */
   sede_por_mordida: { padrao: number } & Record<string, number>;
   /** Sede reposta por segundo bebendo (inteira em 1 / isso s). */
@@ -178,6 +181,19 @@ export interface Achado {
   z: number;
   /** Distância horizontal até a criatura. */
   d: number;
+  /** E3c: onde ele está de fato (no galho ou no chão), para a marca e a ida. */
+  px: number;
+  pz: number;
+  /** E3c: podre (no chão depois dos dias bons): faz mal leve. */
+  podre: boolean;
+}
+
+/**
+ * E3c: o que a mordida do podre faz — a fração `podre_fome_x` da fome da
+ * espécie, nenhuma sede, e o envenenado curto (`podre_veneno_s`).
+ */
+export function mordidaPodre(defs: DefsComer, especie: string): { fome: number; sede: number; venenoS: number } {
+  return { fome: fomeDaMordida(defs, especie) * defs.podre_fome_x, sede: 0, venenoS: defs.podre_veneno_s };
 }
 
 /** Floats por fruto no buffer da camada (`sim/frutos.PASSO_FRUTO`). */
@@ -203,6 +219,8 @@ export function procurarNoBuffer(
   melhor: Achado | null,
   /** E3b: filtro da espécie (o instinto ignora o que ela recusa). */
   aceita?: (especie: string) => boolean,
+  /** E3c: os derrubados (o estado do chão desde a queda). */
+  quedas?: RegistroQuedas | null,
 ): Achado | null {
   const total = Math.floor(pontos.length / PASSO);
   let dMax = melhor ? melhor.d : alcance;
@@ -218,12 +236,12 @@ export function procurarNoBuffer(
     const fen = fenologiaDe(pontos[o + 10]);
     if (!fen) continue;
     const s = pontos[o + 11] | 0;
-    const [h1, h2, h3] = sorteiosDe(s);
-    const e = estadoDoFruto(fen, fracao, h1, h2, h3);
+    const e = estadoAgora(fen, fracao, s, gx, gz, quedas);
     if (!faseComivel(e.fase) || e.tamanho <= 0.02) continue;
     if (comidos.tem(s, gx, gz)) continue;
+    const noChao = e.fase !== 'maduro';
     let d: number, y: number;
-    if (e.fase === 'chao') {
+    if (noChao) {
       if (!Number.isFinite(pontos[o + 4])) continue; // caiu na água
       d = dc; y = pontos[o + 4];
     } else {
@@ -231,7 +249,7 @@ export function procurarNoBuffer(
     }
     if (d > dMax || y - chaoY > alcanceAlto) continue;
     dMax = d;
-    melhor = { especie, semente: s, x: gx, z: gz, d };
+    melhor = { especie, semente: s, x: gx, z: gz, d, px: noChao ? cx : gx, pz: noChao ? cz : gz, podre: e.fase === 'podre' };
   }
   return melhor;
 }

@@ -16,7 +16,7 @@ import { estadoRecorte, ligarRecorteDeChunks } from './recorte_chunks';
 import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
-import { atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos, procurarComida, refazerFrutos } from './frutos_view';
+import { arvoresDeFrutoPerto, atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos, procurarComida, refazerFrutos } from './frutos_view';
 import { naBeira } from './sim/comer';
 import { estadoRecorteFlora, ligarRecorteFloraNaTela } from './recorte_flora';
 import { fracaoDoAno } from './sim/frutos';
@@ -172,6 +172,7 @@ import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from '
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import { ESTILO_SOPRO, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, rotuloVirada } from './testes_versao';
 import { dadosDoSopro } from './sim/sopro';
+import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
 import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
 import { MedidorPerf, perfPedido } from './medidor_perf';
 import { esconderAposAquecer, mostrarParaAquecer } from './malhas_vazias';
@@ -1844,8 +1845,26 @@ function trocarFogo(vegetacao: VegetacaoMapa, pronto?: Fogo): void {
  */
 let soproBote: { a: Vec2; b: Vec2; idade: number; forca: number } | null = null;
 
+/**
+ * E3c: derrubar frutos (`frutos_queda.ts`): a rajada do bote e o esbarrão da
+ * corrida balançam as árvores de fruto; o esbarrão gasta sede e balança a copa
+ * com um sopro pequeno a partir dela.
+ */
+const quedaFrutos = criarQuedaDeFrutos({
+  fracao: () => (tempo ? fracaoDoAno(tempo.estado()) : null),
+  esbarrao: () => sobrevivencia.esbarrao(),
+  aoEsbarrar: (de) => {
+    if (ESTILO_SOPRO.fator <= 0) return;
+    const p = { x: de.x, y: de.z };
+    soproBote = { a: p, b: { ...p }, idade: 0, forca: PULO_VENTO.forca * 0.6 * ESTILO_SOPRO.fator };
+  },
+});
+
 function ventoDoPulo(): void {
   if (!vento || !corpo) return;
+  // E3c: a rajada derruba frutos (vale com o sopro visível desligado no teste).
+  const de = localDe(corpo._boteDe), ate = localDe(corpo._boteAte);
+  quedaFrutos.bote({ x: de.x, z: de.y }, { x: ate.x, z: ate.y });
   if (ESTILO_SOPRO.fator > 0) {
     soproBote = {
       a: localDe(corpo._boteDe),
@@ -2872,6 +2891,8 @@ function loop(now: number): void {
   // E2b: o bote solta o vento (se ligado no seletor; gasta fome).
   const bote = eventosCorpo.includes('bote:on') || eventosCorpo.includes('bote:mira');
   if (bote && habilidades.vento && sobrevivencia.habilidade('vento')) ventoDoPulo();
+  // E3c: a rajada e o esbarrão da corrida derrubam frutos.
+  quedaFrutos.quadro(dt, paraCena(corpo.pos), corpo.correndo() && corpo.emDeslocamento());
   // E2b: o bote que cai sobre a presa a pega (e come); no predador, empurra.
   if (eventosCorpo.includes('bote:acerto:' + ID_BICHO.presa)) perigoView?.esbarrao('presa', 0, 0, 0);
   // E2b: o rosnado (tiro sem elemento) faz o predador perto hesitar.
@@ -3476,6 +3497,13 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     // B38: o sopro do bote em curso (linha, idade, força) e, para a captura
     // antes/depois, um sopro posto à mão na linha do olhar (3 m) com a idade dada.
     sopro: () => soproBote,
+    // E3c: balanços e frutos derrubados (rajada e corrida).
+    frutos: () => quedaFrutos.estado(),
+    /** E3c: as árvores de fruto (base, m, cena) até `raio` m da criatura. */
+    arvoresFruto: (raio: number) => {
+      const p = corpo ? paraCena(corpo.pos) : null;
+      return p ? arvoresDeFrutoPerto(p.x, p.z, raio).map((a) => ({ chave: a.chave, x: a.x, z: a.z })) : [];
+    },
     soprar: (idade = 0, fator = 1) => {
       if (!corpo) return;
       const o = corpo.olhar;
@@ -3531,7 +3559,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
       comidaPerto(raio: number) {
         const r = world?.wolf.root.position;
         const a = r && tempo ? procurarComida(r.x, r.y + world!.wolf.foot, r.z, fracaoDoAno(tempo.estado()), raio, 2.2) : null;
-        return a ? { especie: a.especie, x: a.x, z: a.z } : null;
+        return a ? { especie: a.especie, x: a.x, z: a.z, podre: a.podre } : null;
       },
       naTela(quem: 'predador' | 'presa'): { x: number; y: number } | null {
         const b = perigoView?.bicho(quem);
@@ -3770,6 +3798,7 @@ async function boot(): Promise<void> {
     virada.textContent = rotuloVirada(tempo.estado().nomeEstacao);
     atualizarHudTempo();
   });
+  ligarBotoesFrutos(() => (tempo ? fracaoDoAno(tempo.estado()) : null));
   ligarModoCaminho();
   try {
     const { semente, origem } = await escolherSemente();
