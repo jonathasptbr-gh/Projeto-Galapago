@@ -47,7 +47,7 @@ import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import { ESPECIES_F1 } from './sim/mapa/flora_f1';
 import { malhasDeRaiz } from './sim/raiz_malha';
 import { malhasDaBeira } from './sim/beira_malha';
-import { malhasDeCaidos } from './sim/caidos_malha';
+import { COPA_CAIDA, malhasDeCaidos } from './sim/caidos_malha';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
 import { aplicarCopaT3, atributoT3, carregarAtlasT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, validarFloraT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
@@ -146,8 +146,23 @@ export function carregarFloraDetalhada(): Promise<FloraAsset | null> {
 export function comRaizes(asset: FloraAsset): FloraAsset {
   // T1: e as versões novas de tronco caído e os galhos (`sim/caidos_malha`).
   // E o pé do tronco da mata engrossado por regra (`sim/tronco_grosso`).
-  return { ...asset, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...engrossarTroncosF1(asset.meshes) } };
+  // R6: a recente e as copas deitadas; CAÍDAS: ANTIGAS volta ao desenho de antes.
+  return { ...asset, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(ESTILO_CAIDAS.r6 ? 'r6' : 'antes'), ...engrossarTroncosF1(asset.meshes) } };
 }
+
+/**
+ * R6: o botão CAÍDAS (⚙ › TESTES DA VERSÃO): NOVAS (o R6, a recente com a
+ * copa deitada e as raízes novas) ou ANTIGAS (o desenho de antes, para
+ * comparar). Lido quando o asset carrega: o botão grava e recarrega o jogo.
+ */
+export const ESTILO_CAIDAS = { r6: true };
+
+/**
+ * R6: a copa deitada balança com o vento do sub-bosque e abre na passagem do
+ * animal (as folhas rentes ao chão, na beira da copa, são as que mais andam:
+ * o peso do vértice é a distância ao centro, `flora_vento`).
+ */
+export const FORMA_COPA_CAIDA: FormaPlanta = { porte: PORTES.sub_bosque, abre: 0.2, altura: COPA_CAIDA.altura, raio: 1.6 };
 
 /** Confere o formato mínimo; um asset corrompido cai no caminho simples. */
 export function validarFlora(json: unknown): FloraAsset {
@@ -473,6 +488,8 @@ export interface MateriaisFlora {
   taboa: THREE.MeshLambertMaterial;
   /** F2 (item 3): um material por forma de moita (`FORMAS_F2`). */
   f2: Record<FormaF2, THREE.MeshLambertMaterial>;
+  /** R6: a copa deitada da caída recente. */
+  copaCaida: THREE.MeshLambertMaterial;
   /** Folhagem perene da F1: neve/chuva/vento preservados, sem queda sazonal. */
   copaPerene?: THREE.MeshLambertMaterial;
   /**
@@ -603,7 +620,8 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
     erva: makePlantaMaterial(opcoes.wind, passagem, 'f2-erva', FORMAS_F2.erva),
     perene: makePlantaMaterial(opcoes.wind, passagem, 'f2-perene', FORMAS_F2.perene),
   };
-  for (const mat of [subBosque, samambaia, taboa, f2.arbusto, f2.baixo, f2.erva]) aplicarFolhagem(mat, opcoes.folhagem, false);
+  const copaCaida = makePlantaMaterial(opcoes.wind, passagem, 'copa-caida', FORMA_COPA_CAIDA);
+  for (const mat of [subBosque, samambaia, taboa, f2.arbusto, f2.baixo, f2.erva, copaCaida]) aplicarFolhagem(mat, opcoes.folhagem, false);
   // O azevinho é perene: neve e chuva sim, a cor do outono não (como a conífera).
   aplicarFolhagem(f2.perene, { ...opcoes.folhagem, uQueda: { value: 0 }, uMistura: { value: 0 } }, false);
 
@@ -643,7 +661,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
     sombraPerene: criarSombraT3(uT3, { value: 0 }),
     pre: prepassesT3,
   };
-  if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaEsferica, sombraArvore, sombraCopa, t3 };
+  if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaEsferica, sombraArvore, sombraCopa, t3 };
   const copaPerene = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
   aplicarFolhagem(copaPerene, {
     ...opcoes.folhagem,
@@ -653,7 +671,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarCopaEsferica(copaPerene, copaEsferica);
   aplicarOclusao(copaPerene, opcoes.oclusao, 'folha');
   aplicarCurva(copaPerene);
-  return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaPerene, copaEsferica, sombraArvore, sombraCopa, t3 };
+  return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaPerene, copaEsferica, sombraArvore, sombraCopa, t3 };
 }
 
 /**
@@ -720,6 +738,7 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = '', t
   if (tipo === 'sub_bosque') return materiais.subBosque;
   if (tipo === 'beira') return materiais.taboa;
   if (tipo === 'arbusto') return materiais.f2[especieDaMalhaF2(nome)?.forma ?? 'arbusto'];
+  if (tipo === 'copa_caida') return materiais.copaCaida;
   return materiais.casca;
 }
 

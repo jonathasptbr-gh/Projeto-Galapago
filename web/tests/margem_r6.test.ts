@@ -293,8 +293,11 @@ describe('R6 — beira de mata e resto da F3', () => {
     // chunk): 738 867 → 746 160 tri, 385 → 409 grupos. T2 (salgueiro na
     // frente da faixa ciliar, pereira no lugar do butiá): ~792 mil tri e
     // 415 grupos (o salgueiro é uma espécie a mais nos chunks de beira).
+    // R6 das caídas (2026-12-17: a recente com a copa deitada, as raízes
+    // novas): 816 830 → ~819 mil tri, 415 → 420 grupos (a recente e a copa
+    // deitada são 2 grupos nos poucos chunks que têm uma).
     expect(tri).toBeLessThan(870000);
-    expect(grupos).toBeLessThanOrEqual(418);
+    expect(grupos).toBeLessThanOrEqual(423);
     expect(beira).toBeLessThan(3600);
     expect(chunksBeira).toBeLessThanOrEqual(25);
   });

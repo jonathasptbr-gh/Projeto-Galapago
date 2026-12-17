@@ -6,6 +6,7 @@ import { FRUTOS_CHAO } from './sim/frutos';
 import { ESTILO_CENARIO } from './cenario_vivo_view';
 import { CONTATO_TESTE } from './sim/contato';
 import { ESTILO_RASTRO_AGUA } from './agua_relevo_view';
+import { ESTILO_CAIDAS } from './flora_detalhada';
 import {
   CHAVE_COR_CAMINHO, ESTILO_CAMINHO, corCaminhoInicial, proximaCorCaminho, rotuloCorCaminho,
 } from './cor_caminho';
@@ -71,6 +72,8 @@ export interface TesteLigaDesliga {
   /** Rótulos do estado (padrão ON/OFF). */
   readonly sim?: string;
   readonly nao?: string;
+  /** A troca só vale com o jogo recarregado (ex.: as malhas da flora): o clique grava e recarrega. */
+  readonly recarrega?: boolean;
 }
 
 /** Os liga/desliga vigentes (a nitidez, que tem 5 forças, fica à parte). */
@@ -178,6 +181,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     botao: 'testeRastroAgua', nome: 'RASTRO NA ÁGUA', param: 'rastroAgua', chave: 'galapago-teste-rastro-agua',
     ler: () => ESTILO_RASTRO_AGUA.novo, escrever: (_a, on) => { ESTILO_RASTRO_AGUA.novo = on; },
     sim: 'NOVO', nao: 'ANTIGO',
+  },
+  {
+    // R6: as caídas em dois tipos (a recente com a copa deitada, as raízes novas) × o desenho de antes.
+    botao: 'testeCaidas', nome: 'CAÍDAS', param: 'caidas', chave: 'galapago-teste-caidas',
+    ler: () => ESTILO_CAIDAS.r6, escrever: (_a, on) => { ESTILO_CAIDAS.r6 = on; },
+    sim: 'NOVAS', nao: 'ANTIGAS', recarrega: true,
   },
 ];
 
@@ -411,6 +420,10 @@ export function ligarBotoesTestes(alvo: AlvoTestes, aoTrocar: () => void): void 
       t.escrever(alvo, on);
       gravarPreferencia(t.chave, on ? '1' : '0');
       pintar();
+      if (t.recarrega) {
+        location.reload();
+        return;
+      }
       aoTrocar();
     });
     pintar();

@@ -570,10 +570,13 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
     rato; nadando ela não pega nada.
   - **Volta quando é seguro:** escondido, volta ao lugar depois de 5 s com
     ela a mais de 8 m, ou parada escondida (copa ≥ 50 % ou junco a 1,2 m — o
-    capim alto ainda não tem consulta), sem correr nem pular.
+    capim alto ainda não tem consulta), sem correr nem pular. Desde o R6 a
+    árvore caída também esconde: debaixo da copa deitada da recente ou
+    encostada no tronco (`abrigoEm` no `main`, [flora](flora.md#árvores-caídas-em-dois-tipos-r6-das-caídas)).
 - **População:** células de 5 m num anel de 28 m em volta dela, no máximo 64
   bichos; cada célula sorteia uma espécie pelo habitat (raso, beira, pedra,
-  mata, campo), a estação e a noite (inverno: menos insetos, cigarras e sapos,
+  tronco — a casca do tronco caído antigo, R6: insetos e lagartixa —, mata,
+  campo), a estação e a noite (inverno: menos insetos, cigarras e sapos,
   mais ratos; noite: menos pássaros e cigarras). Nenhuma densidade é zero. O
   comido volta depois de 1 dia de jogo (o relógio do calendário).
 - **Desenho:** três chamadas com teto — pontos (`THREE.Points`: nuvens e,

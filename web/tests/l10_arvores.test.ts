@@ -33,24 +33,25 @@ describe('L10 — árvores', () => {
     expect(ENTERRA_PE).toBeLessThan(0.8);
   });
 
-  it('B21: o prato de raízes do arrancado tem volume (grosso no meio, raízes e terra dos dois lados)', () => {
-    const m = malhasDeCaidos().Troncos_caidos_2;
+  // R6: o arrancado antigo perdeu a terra (raízes nuas); o torrão ficou na recente, redesenhado (centro em y ≈ 0,44).
+  it('B21: o torrão da recente tem volume (grosso no meio, raízes e terra dos dois lados)', () => {
+    const m = malhasDeCaidos().Troncos_caidos_recente_0;
     const v = m.v;
-    // O miolo do prato (perto do eixo y ≈ 0,36, z ≈ 0): espessura em X.
+    // O miolo do prato (perto do eixo y ≈ 0,44, z ≈ 0): espessura em X.
     let xMin = Infinity, xMax = -Infinity;
     // A frente (−X) e o verso (+X) do prato, longe do tronco.
     let frente = 0, verso = 0, abaixo = 0;
     for (let i = 0; i < v.length; i += 3) {
       const [x, y, z] = [v[i], v[i + 1], v[i + 2]];
-      if (Math.abs(y - 0.36) < 0.12 && Math.abs(z) < 0.15 && x < 0.3) {
+      if (Math.abs(y - 0.44) < 0.12 && Math.abs(z) < 0.15 && x < 0.3) {
         xMin = Math.min(xMin, x);
         xMax = Math.max(xMax, x);
       }
-      if (x < 0.3 && Math.hypot(y - 0.36, z) > 0.3) {
+      if (x < 0.3 && Math.hypot(y - 0.44, z) > 0.3) {
         if (x < -0.04) frente++;
         if (x > 0.04) verso++;
       }
-      if (x < -0.2 && y < 0.36) abaixo++;
+      if (x < -0.2 && y < 0.44) abaixo++;
     }
     expect(xMax - xMin).toBeGreaterThan(0.3);
     expect(frente).toBeGreaterThan(30);

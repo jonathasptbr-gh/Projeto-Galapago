@@ -51,6 +51,7 @@ import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type 
 import type { Mundo, Terrenos } from './sim/mundo';
 import { type aguaMapa, X0, Z0 } from './sim/natureza';
 import { PROF_NADO, fatorVau } from './sim/agua';
+import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida } from './sim/caidas';
 import { passoTraco } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { distanciaMinimaCameraAuto, PitchSemOclusaoMemo } from './sim/camera3d';
@@ -310,7 +311,7 @@ const sobrevivencia = criarSobrevivencia({
     const r = world.wolf.root.position;
     return {
       arC: climaAgora.temperatura, lugarC: temperaturaMedia(x, z, mapaJanela.semente), chuva: climaAgora.chuva,
-      copa: particulas?.coberturaEm(r.x, r.z) ?? 0, aguaProf: profundidadeAguaEm(x, z),
+      copa: abrigoEm(r.x, r.z), aguaProf: profundidadeAguaEm(x, z),
       toca: corpo.camada === 'subsolo', luzSolar: tempo.estado().luzSolar,
     };
   },
@@ -472,13 +473,13 @@ const especieDaComida = new Map<string, string>();
 function procurarCopa(raio: number, copaMin: number): { x: number; z: number } | null {
   if (!corpo || !particulas) return null;
   const c = paraCena(corpo.pos);
-  if (particulas.coberturaEm(c.x, c.z) >= copaMin) return c;
+  if (abrigoEm(c.x, c.z) >= copaMin) return c;
   for (let r = 1.5; r <= raio; r += 1.5) {
     const n = Math.max(8, Math.round(r * 3));
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2;
       const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
-      if (particulas.coberturaEm(x, z) >= copaMin) return { x, z };
+      if (abrigoEm(x, z) >= copaMin) return { x, z };
     }
   }
   return null;
@@ -1363,6 +1364,8 @@ let escondidaAgora = false;
 let microJogador: JogadorMicro | null = null;
 const mundoMicro: MundoMicroView = {
   prof: (x, z) => profundidadeAguaEm(x, z),
+  // R6: larvas e insetos (e a lagartixa) na casca do tronco caído antigo.
+  troncoAntigo: (x, z) => troncoAntigoEm(caidasDaJanela(), x, z),
   bioma: (x, z) => (mapaJanela ? biomaNoPonto(x, z, mapaJanela.semente) : 'planicie'),
   junco: (x, z, raio) => {
     if (!mapaJanela) return null;
@@ -1414,7 +1417,7 @@ function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
   // Parada dentro de copa, moita ou junco: escondida (lido a cada 0,5 s).
   if ((escondidaS -= dt) <= 0) {
     escondidaS = 0.5;
-    escondidaAgora = parada && ((particulas?.coberturaEm(l.x, l.y) ?? 0) >= 0.5 || !!mundoMicro.junco(l.x, l.y, 1.2));
+    escondidaAgora = parada && (abrigoEm(l.x, l.y) >= 0.5 || !!mundoMicro.junco(l.x, l.y, 1.2));
   }
   const pouso = eventos.includes('bote:pouso') ? { x: l.x, z: l.y } : null;
   microJogador = {
@@ -1527,9 +1530,40 @@ function rastroDeAgua(dt: number): void {
 }
 
 /** Profundidade da água (fixa ou viva) na célula do ponto de mundo. */
-function profundidadeAguaEm(x: number, z: number): number {
+function profundidadeAguaCrua(x: number, z: number): number {
   const i = indiceAguaEm(x, z);
   return i < 0 || !agua ? 0 : agua.agua[i];
+}
+
+/** R6: as árvores caídas da janela (`sim/caidas`: abrigo, ponte; o obstáculo é do R7). */
+function caidasDaJanela(): readonly FormaCaida[] {
+  return cenaJanela?.caidas() ?? [];
+}
+
+/** R6: o topo do tronco caído que é ponte em (x, z) (sobre a água ou uma vala), ou `null`. */
+function ponteEm(x: number, z: number): number | null {
+  const formas = caidasDaJanela();
+  if (!formas.length || !mapaJanela) return null;
+  const m = mapaJanela;
+  return ponteDeCaidas(formas, x, z, (px, pz) => alturaDoLeito(m, px, pz), profundidadeAguaCrua);
+}
+
+/**
+ * Profundidade da água onde ela pisa: 0 em cima da ponte (R6: o tronco sobre
+ * o rio é chão — ela anda por cima, sem nadar nem vadear).
+ */
+function profundidadeAguaEm(x: number, z: number): number {
+  const p = profundidadeAguaCrua(x, z);
+  return p > 0 && ponteEm(x, z) !== null ? 0 : p;
+}
+
+/**
+ * Abrigo no ponto (0–1): a copa das árvores (E3b/E3d) ou, no R6, a árvore
+ * caída — debaixo da copa deitada da recente, ou encostada no tronco.
+ */
+function abrigoEm(x: number, z: number): number {
+  const copa = particulas?.coberturaEm(x, z) ?? 0;
+  return copa >= 1 ? copa : Math.max(copa, abrigoDeCaidas(caidasDaJanela(), x, z));
 }
 
 /**
@@ -1538,6 +1572,14 @@ function profundidadeAguaEm(x: number, z: number): number {
  * `PROF_NADO`), nadando na superfície. Em seco, o chão de sempre.
  */
 function alturaCorpoEm(l: { x: number; z: number }): number {
+  if (!mapaJanela) return GROUND_Y;
+  // R6: em cima da caída que é ponte, o topo do tronco (se for mais alto que o chão de sempre).
+  const ponte = ponteEm(l.x, l.z);
+  if (ponte !== null) return Math.max(ponte, alturaCorpoSemPonte(l));
+  return alturaCorpoSemPonte(l);
+}
+
+function alturaCorpoSemPonte(l: { x: number; z: number }): number {
   if (!mapaJanela) return GROUND_Y;
   const leito = alturaDoLeito(mapaJanela, l.x, l.z);
   const i = indiceAguaEm(l.x, l.z);
@@ -4128,6 +4170,23 @@ async function boot(): Promise<void> {
       RAJADA_TESTE.forca, RAJADA_TESTE.entrada);
     rajadaBotao.textContent = rotuloRajadaTeste(++rajadasTeste);
   });
+  // R6: LEVAR À CAÍDA RECENTE / ANTIGA — o animal ao lado da caída do tipo mais perto (na janela).
+  for (const [id, tipo, rotulo] of [['testeCaidaRecente', 'recente', 'LEVAR À CAÍDA RECENTE'], ['testeCaidaAntiga', 'antiga', 'LEVAR À CAÍDA ANTIGA']] as const) {
+    const b = document.getElementById(id);
+    b?.addEventListener('click', () => {
+      if (!corpo) return;
+      const aqui = paraCena(corpo.pos);
+      const f = caidaMaisPerto(caidasDaJanela(), aqui.x, aqui.z, tipo);
+      if (!f) {
+        b.textContent = `${rotulo}: NENHUMA NA JANELA`;
+        return;
+      }
+      const p = pontoDeVista(f);
+      corpo.cancelarRota();
+      corpo.pos = simDeMundo(p.x, p.z);
+      b.textContent = `${rotulo} (${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M)`;
+    });
+  }
   ligarModoCaminho();
   try {
     const { semente, origem } = await escolherSemente();

@@ -148,6 +148,9 @@ viva. Tudo por regra, provado em várias sementes e janelas
   (4,3 u) e partido em dois com o pedaço oco (4 u); raio de 7 a 18 cm, normal
   por vértice. A escala (0,65–1,15) segue a idade do bosque. Nenhum caído é
   mais grosso que o tronco anciã das espécies da janela.
+  Desde o [R6](#árvores-caídas-em-dois-tipos-r6-das-caídas) o arrancado
+  antigo perdeu a terra (raízes nuas) e o torrão ficou na recente; o prato
+  abaixo é o desenho de antes (botão CAÍDAS: ANTIGAS).
   O prato do arrancado é 3D (L10, B21, `pratoDeRaizes`): um bolo de terra e
   raiz em pé, grosso no meio (~0,45 u) e fino na borda (~0,1 u), frente
   abaulada e verso onde o tronco entra, raízes com espessura que saem da
@@ -176,6 +179,60 @@ viva. Tudo por regra, provado em várias sementes e janelas
   chunk têm geometria própria só para o `aCurva` (os vértices são os da
   compartilhada). `curvarPonto` é a mesma conta em TypeScript, para pôr
   âncoras (frutos) na árvore curvada.
+
+## Árvores caídas em dois tipos (R6 das caídas)
+
+Conceito fechado com o operador em 2026-12-17
+([mundo](../conceito/mundo.md#árvores-caídas-contato-e-rio--conceito-fechado-2026-12-17)).
+Regra e consultas em [caidas](../../web/src/sim/caidas.ts); malhas em
+[caidos_malha](../../web/src/sim/caidos_malha.ts); teste em
+[`r6_caidas`](../../web/tests/r6_caidas.test.ts).
+
+- **Dois tipos, pela regra do mapa** (`caidaRecente`, hash da célula): 1
+  recente para 3 antigas (`PROPORCAO_RECENTE` 0,25). Não envelhece: cada caída
+  nasce de um tipo e fica. As do rio (`troncosNaCurva`) são sempre antigas.
+- **Recente** (`Troncos_caidos_recente_0`, 733 tri): tronco de casca fresca
+  sem musgo (5,4 u, raio 19→10 cm), três pernadas abertas na ponta e o
+  **torrão redesenhado** de pé na ponta da raiz (`torraoRecente`): maior
+  (0,68 u), borda rasgada, a cara de baixo de terra escura com veios de raiz
+  e a de cima (o chão de antes) verde de musgo, com capim na borda de cima,
+  torrões presos, 10 raízes inteiras penduradas e 4 restos grossos.
+- **Copa deitada simplificada** (`Copas_caidas_<forma>`, item `copa_caida`
+  com o giro e a escala do tronco, centrada a `RECENTE.centroCopa` × escala):
+  96–196 tri em cartões de cor por vértice, a cor do vivo puxada para o palha
+  (`corFraca`). A forma é a da árvore mais perto (até 8 u,
+  `formaDaCopaCaida`): **folhosa** (10 tufos achatados, mais altos sobre as
+  pernadas, e folhas rentes na beira), **salgueiro** (as cortinas viram 18
+  fitas que escorrem pelo chão em leque) e **conífera** (a flecha deitada:
+  os ramos de baixo esmagados no chão, os de cima meio erguidos). Material
+  `copa-caida` (`FORMA_COPA_CAIDA`, [flora_vento](../../web/src/flora_vento.ts)):
+  o vento do sub-bosque e a **passagem** da grama — as folhas da beira e
+  rentes ao chão abrem quando o animal passa; sem sombra.
+- **Antiga**: só o tronco, raízes **sem torrão**. O arrancado (`_2`) tem a
+  raizeira nua (`raizeiraNua`: 8 inteiras secas, longas, e 5 restos); o
+  longo (`_1`) ganha 6 restos grossos no pé. O partido (`_3`) e o congelado
+  ficam como eram (nem toda raizeira leva torrão).
+- **Raízes** (`MEDIDA_RAIZ`): os restos curtos ficaram grossos (6,5–9 cm de
+  raio, 0,16–0,3 u, ponta quebrada clara; antes 4–7 cm); as inteiras, longas
+  (0,8–1,35 u; antes até 0,55) e numerosas; caem com a gravidade e correm
+  rente ao chão.
+- **Para que serve** (`FormaCaida`, por chunk em `FloraChunk.caidas` e na
+  janela em `cena.caidas()`):
+  - **abrigo** (`abrigoDeCaidas`): 1 no meio da copa deitada (≥ 0,5 em ~70%
+    dela), 0,6 encostada no tronco (até 35 cm além do raio). O `main` soma à
+    copa das árvores em `abrigoEm`: vale para o abrigo do sono e do frio
+    (E3b), a procura de abrigo do instinto e a "escondida" da microfauna (E3d);
+  - **ponte** (`ponteDeCaidas`): em cima do eixo, com água embaixo ou o chão
+    mais de 2 × raio + 15 cm abaixo do topo (vala), o corpo anda no topo do
+    tronco e a água não conta (não nada nem vadeia);
+  - **comida**: o cogumelo-ostra segue (também na recente); a casca do
+    tronco antigo é o habitat `tronco` da microfauna (insetos e lagartixa);
+  - **obstáculo**: só a forma (eixo, `raio`, `altura`) — o contato é do R7.
+- **Custo** (janela 96,144, flora.json): 816 830 → 821 058 tri, 415 → 420
+  grupos. A recente é uma versão à parte (no máximo 1 por chunk, além das 2
+  antigas) e a copa, 1 grupo, sem sombra.
+- **Testar**: ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **CAÍDAS: NOVAS /
+  ANTIGAS** (recarrega) e **LEVAR À CAÍDA RECENTE / ANTIGA**.
 
 ## Vento e passagem na taboa, samambaia e sub-bosque (L13, B24)
 

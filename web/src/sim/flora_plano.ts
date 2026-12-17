@@ -32,7 +32,8 @@ import type { ArvoreMapa, VegetacaoMapa } from './mapa/vegetacao';
 import { ESPECIES_F1, type EspecieF1 } from './mapa/flora_f1';
 import { CURVA_FATOR, direcaoLocal } from './curva_arvore';
 import { idadeDoBosque } from './mapa/porte';
-import { COMPRIMENTO_CAIDO } from './caidos_malha';
+import { COMPRIMENTO_CAIDO, PREFIXO_COPA_CAIDA, PREFIXO_RECENTE, RECENTE, type FormaCopaCaida } from './caidos_malha';
+import { caidaRecente, type TipoCaida } from './caidas';
 import { pontosDoCogumelo, pontosDoFruto } from './frutos';
 import { BALANCO_FRUTO_F2, cogumelosDoCaido, ESPECIES_F2, especieF2DaCelula, malhaDaEspecieF2, tufosDeCogumelo } from './flora_f2';
 import { ENTERRA_PE, encaixeDaMalha, peDaMalha } from './tronco_grosso';
@@ -137,7 +138,7 @@ export function faixaYDaMalha(m: MalhaPlano | undefined): [number, number] | nul
 export type EspecieFlora = 'mata' | 'tilia' | 'betula' | 'arvoreta' | 'salgueiro' | EspecieF1;
 
 /** `arbusto`: as moitas e plantas de chão da F2 (item 3, `sim/flora_f2`). */
-export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'galho' | 'raiz' | 'beira' | 'arbusto';
+export type TipoFlora = 'tronco' | 'copa' | 'samambaia' | 'sub_bosque' | 'rocha' | 'tronco_caido' | 'galho' | 'raiz' | 'beira' | 'arbusto' | 'copa_caida';
 
 export interface ItemFlora {
   tipo: TipoFlora;
@@ -174,6 +175,8 @@ export interface ItemFlora {
    * translada, de pé). Ausente = reta.
    */
   curva?: [number, number, number, number];
+  /** R6: o tronco caído é recente (com o torrão e a copa deitada, item `copa_caida` à parte) ou antigo. */
+  caida?: TipoCaida;
 }
 
 export interface PlanoFlora {
@@ -292,6 +295,27 @@ function varianteNoBloco(lista: readonly string[], wx: number, wz: number, porBl
   return lista[(inicio + (Math.floor(sorte * porBloco) % porBloco)) % lista.length];
 }
 
+/** R6: a malha do tronco recente (uma versão; a copa deitada muda com a árvore). */
+const MALHA_RECENTE = `${PREFIXO_RECENTE}_0`;
+
+/**
+ * R6: a forma da copa deitada é a da árvore que caiu — a espécie da árvore
+ * mais perto (até 8 u): o salgueiro e a conífera têm a sua, o resto é folhosa;
+ * sem árvore perto, a beira e o pântano dão salgueiro.
+ */
+export function formaDaCopaCaida(x: number, z: number, arvores: readonly ArvoreMapa[], bioma: string): FormaCopaCaida {
+  let melhor: ArvoreMapa | null = null;
+  let dm = 64;
+  for (const a of arvores) {
+    const d = (a.x - x) ** 2 + (a.z - z) ** 2;
+    if (d < dm) { dm = d; melhor = a; }
+  }
+  const esp: string | null = melhor ? (melhor.especieF1 ?? melhor.especie) : null;
+  if (esp === 'salgueiro' || esp === 'conifera') return esp;
+  if (!esp && (bioma === 'margem' || bioma === 'pantano')) return 'salgueiro';
+  return 'folhosa';
+}
+
 /** Os galhos caídos nascem só no chão destes biomas (debaixo da mata). */
 const BIOMAS_GALHO: ReadonlySet<string> = new Set(['floresta', 'margem']);
 
@@ -406,6 +430,7 @@ export function planejarFlora(
     raiz: 0,
     beira: 0,
     arbusto: 0,
+    copa_caida: 0,
   };
   const usadas = new Set<string>();
 
@@ -569,7 +594,14 @@ export function planejarFlora(
         const lista = malhasSub.get(spec.tipo) ?? [];
         if (!lista.length) continue;
         if (spec.tipo === 'galho' && !BIOMAS_GALHO.has(bioma)) continue;
-        const malha = varianteNoBloco(lista, wx, wz, VARIANTES_POR_BLOCO[spec.tipo]);
+        let malha = varianteNoBloco(lista, wx, wz, VARIANTES_POR_BLOCO[spec.tipo]);
+        // R6: 1 recente para 3 antigas, pela regra do mapa (`sim/caidas`); sem
+        // as malhas da recente no asset (CAÍDAS: ANTIGAS), todas antigas.
+        const copaCaida = spec.tipo === 'tronco_caido' && caidaRecente(wx, wz) && asset.meshes[MALHA_RECENTE]
+          ? `${PREFIXO_COPA_CAIDA}_${formaDaCopaCaida(wx + 0.5, wz + 0.5, vegetacao.arvores, bioma)}`
+          : null;
+        const recente = !!copaCaida && !!asset.meshes[copaCaida];
+        if (recente) malha = MALHA_RECENTE;
         let sorteioEscala = hash2(wx, wz, SAL_SUB_ESCALA);
         if (spec.tipo === 'tronco_caido' || spec.tipo === 'galho') {
           // T1: o caído do bosque velho é maior (mesma idade que puxa o porte).
@@ -596,6 +628,7 @@ export function planejarFlora(
           escala: [escala, escala, escala],
           cor: 0.82 + hash2(wx, wz, SAL_SUB_COR) * 0.18,
           sombra: spec.sombra,
+          ...(spec.tipo === 'tronco_caido' ? { caida: recente ? 'recente' as const : 'antiga' as const } : {}),
         });
         // F2: o cogumelo-ostra na casca do tronco caído (âncoras da malha).
         const ancorasCaido = spec.tipo === 'tronco_caido' ? asset.ancoras?.[malha] : undefined;
@@ -610,6 +643,21 @@ export function planejarFlora(
         usadas.add(malha);
         contagens[spec.tipo]++;
         subBosque++;
+        if (recente && copaCaida) {
+          // R6: a copa deitada, na mesma rotação e escala do tronco, assentada
+          // no chão sob o centro dela (`RECENTE.centroCopa` ao longo do +X).
+          const it = itens[itens.length - 1];
+          const d = RECENTE.centroCopa * escala;
+          const cx = x + Math.cos(it.giro) * d, cz = z - Math.sin(it.giro) * d;
+          itens.push({
+            tipo: 'copa_caida', malha: copaCaida, x: cx,
+            y: (opcoes.alturaChao ? opcoes.alturaChao(cx, cz) : it.y) - 0.02, z: cz,
+            giro: it.giro, escala: [escala, escala, escala],
+            cor: 0.9 + hash2(wx, wz, SAL_SUB_COR + 1) * 0.1, sombra: false,
+          });
+          usadas.add(copaCaida);
+          contagens.copa_caida++;
+        }
       }
     }
   }
@@ -755,6 +803,8 @@ export function planejarFlora(
           cor: 0.72 + 0.16 * hash2(qx, qz, SAL_SUB_COR),
           sombra: true, margem: true,
           inclina: [angulo, t.dx, t.dz],
+          // R6: o tronco do rio é sempre antigo (o velho que a cheia deitou).
+          caida: 'antiga',
         });
         usadas.add(malha);
         contagens.tronco_caido++;

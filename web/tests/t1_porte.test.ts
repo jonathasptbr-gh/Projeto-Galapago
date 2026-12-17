@@ -143,13 +143,18 @@ describe('T1 — porte das árvores', () => {
 describe('T1 — troncos caídos e galhos', () => {
   it('as versões novas existem, na medida das árvores (raio de 7 a 18 cm; galho até 3,5 cm)', () => {
     const malhas = malhasDeCaidos();
+    // R6: e a recente com as três copas deitadas (`r6_caidas.test`).
     expect(Object.keys(malhas).sort()).toEqual([
+      'Copas_caidas_conifera', 'Copas_caidas_folhosa', 'Copas_caidas_salgueiro',
       'Galhos_caidos_0', 'Galhos_caidos_1', 'Galhos_caidos_2', 'Troncos_caidos_1', 'Troncos_caidos_2', 'Troncos_caidos_3',
+      'Troncos_caidos_recente_0',
     ]);
     for (const [nome, m] of Object.entries(malhas)) {
+      if (nome.startsWith('Copas_caidas')) continue;
       expect(m.v.length, nome).toBe(m.c.length * 3);
       expect(m.n.length, nome).toBe(m.v.length);
-      expect(m.tri, nome).toBeLessThan(nome.startsWith(PREFIXO_GALHO) ? 200 : 500);
+      // R6: a recente leva o torrão e as raízes inteiras (~730 tri; a copa deitada é outra malha).
+      expect(m.tri, nome).toBeLessThan(nome.startsWith(PREFIXO_GALHO) ? 200 : nome.includes('recente') ? 800 : 500);
       for (const x of m.v) expect(Number.isFinite(x)).toBe(true);
       for (let i = 0; i < m.n.length; i += 3) expect(Math.hypot(m.n[i], m.n[i + 1], m.n[i + 2])).toBeCloseTo(1, 3);
       const d = diametroDoCaido(nome);
@@ -169,7 +174,7 @@ describe('T1 — troncos caídos e galhos', () => {
   function medirCaidos(porChunk: FloraTipada[], vistas?: Set<string>): { maiorTronco: number; maiorAltura: number; maiorCaido: number; maisLongo: number } {
     let maiorTronco = 0, maiorAltura = 0, maiorCaido = 0, maisLongo = 0;
     for (const fl of porChunk) {
-      let caidos = 0, galhos = 0;
+      let caidos = 0, galhos = 0, recentes = 0;
       for (const g of fl.grupos) {
         for (let k = g.inicio; k < g.inicio + g.quantidade; k++) {
           if (g.tipo === 'tronco') {
@@ -185,10 +190,12 @@ describe('T1 — troncos caídos e galhos', () => {
             maisLongo = Math.max(maisLongo, COMPRIMENTO_CAIDO[g.malha] * escalaX(fl.matrizes, k));
           }
         }
-        if (g.tipo === 'tronco_caido') { caidos++; vistas?.add(g.malha); }
+        // R6: a recente é uma versão à parte (rara: no máximo 1 por chunk, fora das 2 antigas).
+        if (g.tipo === 'tronco_caido') { if (g.malha.includes('recente')) recentes++; else caidos++; vistas?.add(g.malha); }
         if (g.tipo === 'galho') { galhos++; vistas?.add(g.malha); }
       }
       expect(caidos).toBeLessThanOrEqual(2);
+      expect(recentes).toBeLessThanOrEqual(1);
       expect(galhos).toBeLessThanOrEqual(1);
     }
     return { maiorTronco, maiorAltura, maiorCaido, maisLongo };

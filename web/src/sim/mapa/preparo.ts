@@ -43,6 +43,7 @@ import { alturaChao } from './altura_jogo';
 import { aguaFixaEm } from './relevo';
 import { obstaculosNaAgua, type ObstaculoAgua } from '../agua_fluidez';
 import { colisoresDaFlora, type ColisorMundo } from '../contato';
+import { formasDeCaidas, type FormaCaida } from '../caidas';
 import {
   craterasDoChunk,
   entradaFloraDoChunk,
@@ -136,6 +137,8 @@ export interface FloraChunk {
   obstaculos: ObstaculoAgua[];
   /** R7: pedras e troncos caídos do chunk como colisores do corpo (m). */
   colisores?: ColisorMundo[];
+  /** R6: a forma das árvores caídas do chunk (abrigo, ponte; o obstáculo do R7). */
+  caidas: FormaCaida[];
 }
 
 /**
@@ -309,6 +312,7 @@ export function prepararJanela(
         flora: floraTipada(plano),
         obstaculos: obstaculosNaAgua(plano.itens, (x, z) => aguaFixaEm(x, z, semente)),
         colisores: colisoresDaFlora(plano.itens),
+        caidas: formasDeCaidas(plano.itens),
       });
       floraMs += performance.now() - tf;
     }

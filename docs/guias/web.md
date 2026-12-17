@@ -939,6 +939,8 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 | RASTRO NA ÁGUA | **NOVO** / ANTIGO | o V preso à pedra e ao tronco com espuma na frente, e o V/anéis do animal (R8, [água](agua.md#esteira-no-rio-r8)) × o desenho de antes | `?rastroAgua=0` | `galapago-teste-rastro-agua` |
 | INTENSIDADE DO RASTRO | SUAVE → **MÉDIO** → FORTE | ganho do V, da espuma da frente e dos anéis (0,6 · 1 · 1,5) do RASTRO NA ÁGUA: NOVO (R8) | `?intensidadeRastro=forte` | `galapago-teste-intensidade-rastro` |
 | LOBO NO RIO COM PEDRA | ação, não preferência | leva o lobo para o lado da pedra (ou tronco) no rio mais rápido da janela carregada; o rótulo diz qual e a velocidade, ou NADA AQUI (R8) | — | — |
+| CAÍDAS | **NOVAS** / ANTIGAS | as árvores caídas do R6 (a recente com o torrão e a copa deitada, as raízes novas; [flora](flora.md#árvores-caídas-em-dois-tipos-r6-das-caídas)) × o desenho de antes; **recarrega o jogo** (as malhas entram no asset ao carregar) | `?caidas=0` | `galapago-teste-caidas` |
+| LEVAR À CAÍDA RECENTE / ANTIGA | ação, não preferência | põe o animal ao lado da caída do tipo mais perto, na janela carregada; o rótulo diz a distância (ou NENHUMA NA JANELA) (R6) | — | — |
 
 Os padrões (em negrito) são as "configurações ideais de visual" do operador
 (2026-12-17), junto com SOMBRA NA GRADE ON, SOMBRA GUARDADA 1 px e TETO DA

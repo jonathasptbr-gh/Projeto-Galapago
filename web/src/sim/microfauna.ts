@@ -28,7 +28,8 @@ import { hash2 } from './mapa/ruido';
 
 export type EspecieMicro = 'insetos' | 'cigarra' | 'rato' | 'passaro' | 'lagartixa' | 'sapo' | 'peixe' | 'lagostim';
 export const ESPECIES_MICRO: readonly EspecieMicro[] = ['insetos', 'cigarra', 'rato', 'passaro', 'lagartixa', 'sapo', 'peixe', 'lagostim'];
-export type Habitat = 'campo' | 'mata' | 'pedra' | 'beira' | 'raso';
+/** R6: `tronco` — a casca do tronco caído antigo (larvas e insetos). */
+export type Habitat = 'campo' | 'mata' | 'pedra' | 'beira' | 'raso' | 'tronco';
 export type Captura = 'passar' | 'caca' | 'agua';
 
 export interface DefEspecie {
@@ -62,6 +63,8 @@ export interface MundoMicro {
   bioma(x: number, z: number): string;
   /** O pé de junco com água mais perto até `raio` m (a faixa do B40), ou `null`. */
   junco(x: number, z: number, raio: number): { x: number; z: number } | null;
+  /** R6: o ponto está na casca de um tronco caído antigo (`sim/caidas.troncoAntigoEm`)? */
+  troncoAntigo?(x: number, z: number): boolean;
 }
 
 /** A criatura neste quadro (m, mundo). */
@@ -125,6 +128,7 @@ export function habitatEm(m: MundoMicro, x: number, z: number, defs: DefsMicro =
   if (p > 0.03) return p <= defs.populacao.raso_max ? 'raso' : null;
   const r = defs.populacao.beira_m;
   for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) if (m.prof(x + dx, z + dz) > 0.03) return 'beira';
+  if (m.troncoAntigo?.(x, z)) return 'tronco';
   const b = m.bioma(x, z);
   if (b === 'oceano') return null;
   if (b === 'montanha') return 'pedra';

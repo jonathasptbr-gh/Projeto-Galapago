@@ -23,11 +23,11 @@
     "onivora": { "come": ["micro", "fruta", "presa"], "propria": [] }
   },
   "especies": {
-    "insetos": { "captura": "passar", "habitat": ["campo", "beira", "mata"], "densidade": 0.16, "estacao": [1, 1.3, 0.8, 0.25], "noite": 0.6, "susto_m": 0, "fuga_ms": 0, "refugio_m": 0 },
+    "insetos": { "captura": "passar", "habitat": ["campo", "beira", "mata", "tronco"], "densidade": 0.16, "estacao": [1, 1.3, 0.8, 0.25], "noite": 0.6, "susto_m": 0, "fuga_ms": 0, "refugio_m": 0 },
     "cigarra": { "captura": "passar", "habitat": ["mata", "campo"], "densidade": 0.06, "estacao": [0.6, 1.6, 0.6, 0.05], "noite": 0.3, "susto_m": 0, "fuga_ms": 0, "refugio_m": 0 },
     "rato": { "captura": "caca", "habitat": ["campo", "mata"], "densidade": 0.07, "estacao": [1, 1, 1.2, 1.6], "noite": 1.2, "susto_m": 3.5, "fuga_ms": 2.6, "refugio_m": 1.8 },
     "passaro": { "captura": "caca", "habitat": ["campo", "beira"], "densidade": 0.06, "estacao": [1.2, 1, 1, 0.7], "noite": 0.15, "susto_m": 4.5, "fuga_ms": 4, "refugio_m": 7 },
-    "lagartixa": { "captura": "caca", "habitat": ["pedra"], "densidade": 0.12, "estacao": [1, 1.3, 0.9, 0.3], "noite": 0.4, "susto_m": 3, "fuga_ms": 3, "refugio_m": 1.2 },
+    "lagartixa": { "captura": "caca", "habitat": ["pedra", "tronco"], "densidade": 0.12, "estacao": [1, 1.3, 0.9, 0.3], "noite": 0.4, "susto_m": 3, "fuga_ms": 3, "refugio_m": 1.2 },
     "sapo": { "captura": "caca", "habitat": ["beira"], "densidade": 0.18, "estacao": [1.2, 1, 0.9, 0.25], "noite": 1.3, "susto_m": 3, "fuga_ms": 2.4, "refugio_m": 2.5 },
     "peixe": { "captura": "agua", "habitat": ["raso"], "densidade": 0.18, "estacao": [1, 1, 1, 0.7], "noite": 1, "susto_m": 3, "fuga_ms": 3, "refugio_m": 2, "cardume": [1, 4] },
     "lagostim": { "captura": "agua", "habitat": ["raso"], "densidade": 0.07, "estacao": [1, 1, 1, 0.6], "noite": 1.2, "susto_m": 2.2, "fuga_ms": 1.8, "refugio_m": 1.2 }

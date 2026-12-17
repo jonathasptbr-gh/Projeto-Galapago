@@ -35,6 +35,8 @@ export const COMPRIMENTO_CAIDO: Readonly<Record<string, number>> = {
   Troncos_caidos_1: 5.2,
   Troncos_caidos_2: 4.3,
   Troncos_caidos_3: 4.0,
+  // R6: a recente, com as pernadas abertas na ponta.
+  Troncos_caidos_recente_0: 5.4,
 };
 
 type V3 = [number, number, number];
@@ -270,8 +272,8 @@ function caidoComGalhos(): MalhaCaido {
   return o.malha();
 }
 
-/** 2 — arrancado: o prato de raízes com terra em pé na ponta da raiz. */
-function caidoArrancado(): MalhaCaido {
+/** 2 — arrancado: o prato de raízes com terra em pé na ponta da raiz (o desenho de antes do R6). */
+function caidoArrancadoAntes(): MalhaCaido {
   const r = sorteio(0x7c1d02);
   const o = new Oficina();
   const L = 4.2, lados = 8;
@@ -281,6 +283,367 @@ function caidoArrancado(): MalhaCaido {
   pontaQuebrada(o, aneis[aneis.length - 1], centros[centros.length - 1], [1, 0, 0], r, 0.18);
   pratoDeRaizes(o, [0, 0.36, centros[0][2]], r);
   musgo(o, centros, raios, r, 3);
+  return o.malha();
+}
+
+/**
+ * R6 (2026-12-17) — 2 antigo: o arrancado de muito tempo. A terra do prato já
+ * lavou: sobram as raízes nuas e secas (sem torrão), as inteiras longas e
+ * numerosas e os restos curtos e grossos das que quebraram.
+ */
+function caidoArrancado(): MalhaCaido {
+  const r = sorteio(0x7c1d02);
+  const o = new Oficina();
+  const L = 4.2, lados = 8;
+  const raio = (t: number): number => 0.18 + (0.1 - 0.18) * t;
+  const { centros, raios } = eixoDeitado(L, raio, 5, r, 0.12);
+  const aneis = tubo(o, { centros, raios, lados, cor: corCasca(lados) });
+  pontaQuebrada(o, aneis[aneis.length - 1], centros[centros.length - 1], [1, 0, 0], r, 0.18);
+  raizeiraNua(o, aneis[0], centros[0], raios[0], r, { inteiras: RAIZES_ANTIGA.inteiras, restos: RAIZES_ANTIGA.restos });
+  musgo(o, centros, raios, r, 3);
+  return o.malha();
+}
+
+/** R6: quantas raízes cada raizeira leva (as inteiras longas, os restos grossos). */
+export const RAIZES_ANTIGA = { inteiras: 8, restos: 5 } as const;
+export const RAIZES_RECENTE = { inteiras: 10, restos: 4 } as const;
+/** R6: as medidas das raízes (u na escala 1): as inteiras longas, os restos curtos e grossos. */
+export const MEDIDA_RAIZ = {
+  inteira: { comprimento: [0.8, 1.35], raio: [0.04, 0.055] },
+  resto: { comprimento: [0.18, 0.32], raio: [0.08, 0.11] },
+} as const;
+
+const SECA = '#6e5f50';
+const SECA_CLARA = '#a39280';
+
+/**
+ * R6: uma raiz com o caminho que a gravidade dá — sai de `de` em `dir`, cai
+ * `queda` × o comprimento (em t²) e, se `chao` vier, não desce dele (corre
+ * rente ao chão, meio enterrada). Afina de `r0` a `r1`; `ponta` fina (cone) ou
+ * quebrada (o resto grosso, madeira clara à mostra).
+ */
+function raiz(o: Oficina, de: V3, dir: V3, comp: number, r0: number, r1: number, opc: {
+  segs: number; lados: number; queda: number; chao?: number; ponta: 'fina' | 'quebrada'; cor: [string, string]; r: () => number;
+}): void {
+  const d = unit(dir);
+  const [u, w] = base(d);
+  const fase = opc.r() * TAU, amp = comp * 0.06;
+  const centros: V3[] = [];
+  const raios: number[] = [];
+  for (let s = 0; s <= opc.segs; s++) {
+    const t = s / opc.segs;
+    const rr = r0 + (r1 - r0) * Math.pow(t, 0.7);
+    let p = soma(soma(de, mul(d, comp * t)), [0, -opc.queda * comp * t * t, 0]);
+    p = soma(p, mul(soma(mul(u, Math.sin(fase + t * 5) * 0.4), mul(w, Math.sin(fase * 1.7 + t * 4))), amp * t));
+    if (opc.chao !== undefined) p[1] = Math.max(p[1], opc.chao + rr * 0.4);
+    centros.push(p);
+    raios.push(rr);
+  }
+  const aneis = tubo(o, { centros, raios, lados: opc.lados, cor: (s) => misturar(opc.cor[0], opc.cor[1], s / opc.segs) });
+  const fim = aneis[opc.segs];
+  const dFim = unit(sub(centros[opc.segs], centros[opc.segs - 1]));
+  if (opc.ponta === 'quebrada') {
+    // O resto: a quebra curta e clara (toco, não espinho).
+    pontaQuebrada(o, fim, centros[opc.segs], dFim, opc.r, r1 * 0.35);
+    return;
+  }
+  const ponta = soma(centros[opc.segs], mul(dFim, Math.max(r1 * 3, 0.03)));
+  for (let k = 0; k < opc.lados; k++) {
+    const q = (k + 1) % opc.lados;
+    o.tri(fim[k], fim[q], ponta, [opc.cor[1], opc.cor[1], opc.cor[1]], [dFim, dFim, dFim], dFim);
+  }
+}
+
+const entre = (r: () => number, [a, b]: readonly [number, number]): number => a + (b - a) * r();
+
+/**
+ * R6 — a raizeira sem torrão (antiga): do pé do tronco (`anel` na ponta da
+ * raiz, centro `c`, raio `rt`) saem as inteiras, longas e numerosas, para
+ * trás e para os lados (as de baixo correm rente ao chão; as de cima ficam
+ * no ar, secas), e os restos curtos e grossos das que partiram.
+ */
+function raizeiraNua(o: Oficina, anel: V3[], c: V3, rt: number, r: () => number, n: { inteiras: number; restos: number }): void {
+  // O pé: a tampa escura de raiz velha (sem o corte claro da serra).
+  const eixo: V3 = [-1, 0, 0];
+  const centroPe = soma(c, [-rt * 0.35, 0, 0]);
+  for (let i = 0; i < anel.length; i++) {
+    const q = (i + 1) % anel.length;
+    o.tri(anel[i], centroPe, anel[q], [SECA, RAIZ, SECA], [eixo, eixo, eixo], eixo);
+  }
+  const total = n.inteiras + n.restos;
+  for (let k = 0; k < total; k++) {
+    // Os restos espalhados entre as inteiras (exatamente `n.restos` deles).
+    const resto = (k * n.restos) % total < n.restos;
+    const a = (k / total) * TAU + (r() - 0.5) * 0.4;
+    const radial: V3 = [0, Math.cos(a), Math.sin(a)];
+    const de = soma(c, mul(radial, rt * 0.75));
+    if (resto) {
+      const m = MEDIDA_RAIZ.resto;
+      raiz(o, de, [-0.6 - 0.3 * r(), radial[1] * 0.8, radial[2] * 0.8], entre(r, m.comprimento), entre(r, m.raio), 0, {
+        segs: 1, lados: 5, queda: 0.15, chao: 0, ponta: 'quebrada', cor: [SECA, SECA_CLARA], r,
+      });
+    } else {
+      const m = MEDIDA_RAIZ.inteira;
+      raiz(o, de, [-0.3 - 0.25 * r(), radial[1] * 1.2, radial[2] * 1.2], entre(r, m.comprimento), entre(r, m.raio), 0.006, {
+        segs: 3, lados: 4, queda: 0.35, chao: 0, ponta: 'fina', cor: [SECA, SECA_CLARA], r,
+      });
+    }
+  }
+}
+
+/** R6: o comprimento do tronco recente (u, em +X) e onde a copa deitada assenta. */
+export const RECENTE = { comprimento: 5.4, centroCopa: 4.55, raio: 0.19 } as const;
+/** R6: as formas da copa deitada (a árvore que caiu: folhosa, salgueiro ou conífera). */
+export const FORMAS_COPA_CAIDA = ['folhosa', 'salgueiro', 'conifera'] as const;
+export type FormaCopaCaida = (typeof FORMAS_COPA_CAIDA)[number];
+export const PREFIXO_RECENTE = 'Troncos_caidos_recente';
+export const PREFIXO_COPA_CAIDA = 'Copas_caidas';
+/** Medida da copa deitada (escala 1): meia extensão ao longo do tronco e de lado, e a altura. */
+export const COPA_CAIDA = { meioComprimento: 1.75, meiaLargura: 1.45, altura: 0.85 } as const;
+
+/**
+ * R6 — recente: a árvore viva que acabou de cair, deitada rente ao chão. O
+ * tronco ainda tem a casca fresca (sem musgo), as pernadas abertas onde a
+ * copa deitada assenta (`Copas_caidas_*`, outra malha, mesma instância) e, na
+ * ponta da raiz, o torrão redesenhado de pé, com as raízes expostas.
+ */
+function caidoRecente(): MalhaCaido {
+  const r = sorteio(0x7c1d10);
+  const o = new Oficina();
+  const L = 3.9, lados = 8, x0 = 0.18;
+  const raio = (t: number): number => RECENTE.raio + (0.1 - RECENTE.raio) * t;
+  const { centros, raios } = eixoDeitado(L, raio, 6, r, x0);
+  tubo(o, { centros, raios, lados, cor: corCasca(lados, 0.22) });
+  // As pernadas: três abrem da ponta, deitadas no chão e meio erguidas.
+  const fim = centros[centros.length - 1];
+  const pernadas: Array<[number, V3, number]> = [[0.78, [0.75, 0.32, 0.62], 1.25], [0.9, [0.8, 0.22, -0.6], 1.2], [1, [1, 0.12, 0.08], 1.25]];
+  for (const [t, dir, comp] of pernadas) {
+    const s = Math.min(centros.length - 2, Math.floor(t * (centros.length - 1)));
+    const f = t * (centros.length - 1) - s;
+    const c = t >= 1 ? fim : soma(mul(centros[s], 1 - f), mul(centros[s + 1], f));
+    const rr = t >= 1 ? raios[raios.length - 1] : raios[s] * (1 - f) + raios[s + 1] * f;
+    galho(o, c, dir, comp, rr * 0.8, 0.018, 5, CASCA, '#8a6646', 2);
+  }
+  torraoRecente(o, [0, 0.44, centros[0][2]], r);
+  return o.malha();
+}
+
+const VERDE_TORRAO = '#5f6a35';
+const VERDE_TORRAO_CLARO = '#7b8442';
+
+/**
+ * R6 — o torrão redesenhado da recente: o prato de terra em pé (plano YZ),
+ * maior e de borda rasgada, com a cara de baixo (−X, a terra que estava
+ * embaixo) escura e cheia de veios de raiz, e a cara de cima (+X, o chão de
+ * antes, que caiu junto com a árvore) ainda verde de musgo e capim; tufos de
+ * capim no alto da borda, torrões presos, as raízes inteiras penduradas da
+ * borda e da frente e os restos grossos das que partiram.
+ */
+function torraoRecente(o: Oficina, c0: V3, r: () => number): void {
+  const pontas = 14, R = 0.68, ACHATA = 0.88;
+  const ang: number[] = [], raioBorda: number[] = [];
+  for (let k = 0; k < pontas; k++) {
+    ang.push((k / pontas) * TAU + (r() - 0.5) * 0.15);
+    raioBorda.push(R * (0.72 + 0.38 * r()));
+  }
+  const espessura = (t: number, lado: number): number => (lado < 0 ? 0.3 : 0.12) * (1 - t * t) + 0.06;
+  const pontoEm = (k: number, t: number, lado: number): V3 => {
+    const rr = raioBorda[k % pontas] * t;
+    const a = ang[k % pontas];
+    return [c0[0] + lado * espessura(t, lado), c0[1] + Math.sin(a) * rr * ACHATA, c0[2] + Math.cos(a) * rr];
+  };
+  const normalEm = (k: number, t: number, lado: number): V3 => {
+    const a = ang[k % pontas];
+    const inc = t * 1.1;
+    return unit([lado * Math.cos(inc), Math.sin(a) * Math.sin(inc), Math.cos(a) * Math.sin(inc)]);
+  };
+  const corEm = (k: number, t: number, lado: number): string => {
+    const h = Math.sin(k * 12.9898 + t * 78.233 + lado * 3.1) * 43758.5453;
+    const f = h - Math.floor(h);
+    if (lado > 0) return t > 0.35 ? misturar(VERDE_TORRAO, VERDE_TORRAO_CLARO, f) : misturar(TERRA_CLARA, VERDE_TORRAO, f);
+    if (k % 2 === 0 && t > 0.25) return misturar(RAIZ, RAIZ_CLARA, 0.4 * t);
+    return misturar(TERRA, '#8a6a48', f);
+  };
+  for (const lado of [-1, 1]) {
+    const ts = lado < 0 ? [0, 0.45, 0.8, 1] : [0, 0.6, 1];
+    const fora: V3 = [lado, 0, 0];
+    for (let k = 0; k < pontas; k++) {
+      const q = k + 1;
+      const c = pontoEm(0, 0, lado), nc = normalEm(0, 0, lado);
+      o.tri(c, pontoEm(k, ts[1], lado), pontoEm(q, ts[1], lado),
+        [corEm(k, 0, lado), corEm(k, ts[1], lado), corEm(q, ts[1], lado)],
+        [nc, normalEm(k, ts[1], lado), normalEm(q, ts[1], lado)], fora);
+      for (let j = 1; j < ts.length - 1; j++) {
+        const t0 = ts[j], t1 = ts[j + 1];
+        const pa = pontoEm(k, t0, lado), pb = pontoEm(k, t1, lado), pc = pontoEm(q, t1, lado), pd = pontoEm(q, t0, lado);
+        const f = unit(soma(normalEm(k, (t0 + t1) / 2, lado), normalEm(q, (t0 + t1) / 2, lado)));
+        o.tri(pa, pb, pc, [corEm(k, t0, lado), corEm(k, t1, lado), corEm(q, t1, lado)],
+          [normalEm(k, t0, lado), normalEm(k, t1, lado), normalEm(q, t1, lado)], f);
+        o.tri(pa, pc, pd, [corEm(k, t0, lado), corEm(q, t1, lado), corEm(q, t0, lado)],
+          [normalEm(k, t0, lado), normalEm(q, t1, lado), normalEm(q, t0, lado)], f);
+      }
+    }
+  }
+  const radial = (k: number): V3 => unit([0, Math.sin(ang[k % pontas]) * ACHATA, Math.cos(ang[k % pontas])]);
+  for (let k = 0; k < pontas; k++) {
+    const q = k + 1;
+    const a = pontoEm(k, 1, -1), b = pontoEm(k, 1, 1), c = pontoEm(q, 1, 1), d = pontoEm(q, 1, -1);
+    const nk = radial(k), nq = radial(q);
+    const f = unit(soma(nk, nq));
+    o.tri(a, b, c, [TERRA, VERDE_TORRAO, VERDE_TORRAO], [nk, nk, nq], f);
+    o.tri(a, c, d, [TERRA, VERDE_TORRAO, TERRA], [nk, nq, nq], f);
+  }
+  // Capim no alto da borda (o chão de antes, agora em pé).
+  for (let k = 0; k < pontas; k++) {
+    if (Math.sin(ang[k]) < 0.25) continue;
+    const p = pontoEm(k, 1, 1);
+    const rad = radial(k);
+    const alto = soma(p, mul(unit(soma(rad, [0.5, 0.3, 0])), 0.16 + 0.08 * r()));
+    const lado = mul(unit(cruz(rad, [1, 0, 0])), 0.05);
+    const nn = unit(soma(rad, [0.6, 0.4, 0]));
+    // As duas faces (a casca é de uma face só), com a mesma normal: acesas dos dois lados.
+    o.tri(soma(p, lado), sub(p, lado), alto, [VERDE_TORRAO, VERDE_TORRAO, VERDE_TORRAO_CLARO], [nn, nn, nn], nn);
+    o.tri(soma(p, lado), sub(p, lado), alto, [VERDE_TORRAO, VERDE_TORRAO, VERDE_TORRAO_CLARO], [nn, nn, nn], mul(nn, -1));
+  }
+  // Raízes inteiras da borda (penduradas, caindo para o chão) e da frente.
+  const m = MEDIDA_RAIZ.inteira;
+  for (let j = 0; j < RAIZES_RECENTE.inteiras; j++) {
+    const daFrente = j >= RAIZES_RECENTE.inteiras - 3;
+    const k = daFrente ? (j * 5 + 2) % pontas : Math.round((j / (RAIZES_RECENTE.inteiras - 3)) * pontas) % pontas;
+    const rad = radial(k);
+    const de = daFrente ? pontoEm(k, 0.45, -1) : soma(pontoEm(k, 0.92, -1), [0.04, 0, 0]);
+    const dir: V3 = daFrente ? [-1, rad[1] * 0.5, rad[2] * 0.5] : [-0.35 - 0.3 * r(), rad[1], rad[2]];
+    raiz(o, de, dir, entre(r, m.comprimento), entre(r, m.raio), 0.006, {
+      segs: 3, lados: 4, queda: 0.5, chao: 0, ponta: 'fina', cor: [RAIZ, RAIZ_CLARA], r,
+    });
+  }
+  const mr = MEDIDA_RAIZ.resto;
+  for (let j = 0; j < RAIZES_RECENTE.restos; j++) {
+    const k = (j * 4 + 1) % pontas;
+    const rad = radial(k);
+    raiz(o, pontoEm(k, 0.6, -1), [-1, rad[1] * 0.4, rad[2] * 0.4], entre(r, mr.comprimento), entre(r, mr.raio), 0, {
+      segs: 1, lados: 5, queda: 0.2, ponta: 'quebrada', cor: [RAIZ, RAIZ_CLARA], r,
+    });
+  }
+  for (let j = 0; j < 6; j++) {
+    const k = Math.floor(r() * pontas);
+    const t = j < 3 ? 0.3 + 0.5 * r() : 0.96;
+    const tam = 0.07 + 0.07 * r();
+    torrao(o, soma(pontoEm(k, t, -1), mul(normalEm(k, t, -1), tam * 0.35)), tam, r);
+  }
+}
+
+/** Cartão de folha (losango, 2 triângulos) em `c`, comprido em `a`, largo em `b`. */
+function cartao(o: Oficina, c: V3, a: V3, b: V3, comp: number, larg: number, cores: [string, string], n: V3): void {
+  const p0 = soma(c, mul(a, -comp * 0.5)), p1 = soma(c, mul(b, larg * 0.5));
+  const p2 = soma(c, mul(a, comp * 0.5)), p3 = soma(c, mul(b, -larg * 0.5));
+  o.tri(p0, p1, p2, [cores[0], cores[1], cores[1]], [n, n, n], n);
+  o.tri(p0, p2, p3, [cores[0], cores[1], cores[0]], [n, n, n], n);
+}
+
+/** Cor de folha "mais fraca" (R6): a do vivo puxada para o palha e o cinza. */
+function corFraca(verde: string, r: () => number): string {
+  return misturar(verde, '#a7a27a', 0.28 + 0.2 * r());
+}
+
+/**
+ * R6 — a copa deitada simplificada (`Copas_caidas_<forma>`): origem no chão
+ * sob o centro da copa, +X para longe da raiz (o mesmo giro do tronco).
+ * Poucos cartões, cor mais fraca, a forma que a gravidade dá a cada árvore:
+ * a folhosa achata em tufos baixos, mais altos sobre as pernadas; o salgueiro
+ * perde as cortinas penduradas, que agora escorrem pelo chão em leque; a
+ * conífera é a flecha deitada, os ramos de baixo esmagados rente ao chão e
+ * os de cima em pé. Há folhas rentes ao chão em todas: são as que a
+ * passagem do animal empurra (`flora_vento`, forma `copa_caida`).
+ */
+function copaCaida(forma: FormaCopaCaida): MalhaCaido {
+  const r = sorteio(0x7c1d20 + FORMAS_COPA_CAIDA.indexOf(forma) * 131);
+  const o = new Oficina();
+  const { meioComprimento: X, meiaLargura: Z } = COPA_CAIDA;
+  if (forma === 'folhosa') {
+    const verdes = ['#5f8040', '#6f8f47', '#7f9b52'];
+    for (let t = 0; t < 12; t++) {
+      const cx = (r() * 2 - 1) * X * 0.8, cz = (r() * 2 - 1) * Z * 0.75;
+      // Mais alto sobre o eixo (as pernadas), baixo nas beiras: a gravidade.
+      const cy = 0.18 + 0.45 * (1 - Math.abs(cz) / Z) * (0.6 + 0.4 * r());
+      const raioTufo = 0.38 + 0.14 * r();
+      const verde = verdes[t % 3];
+      for (let k = 0; k < 6; k++) {
+        const th = r() * TAU, ph = (r() - 0.5) * 1.2;
+        const dir: V3 = [Math.cos(th) * Math.cos(ph), Math.sin(ph) * 0.55, Math.sin(th) * Math.cos(ph)];
+        const c = soma([cx, cy, cz], mul(dir, raioTufo * (0.4 + 0.6 * r())));
+        c[1] = Math.max(c[1], 0.05);
+        const a = unit([Math.cos(th + 1.3), (r() - 0.5) * 0.5, Math.sin(th + 1.3)]);
+        const b = unit(cruz(a, unit(soma(dir, [0, 0.8, 0]))));
+        cartao(o, c, a, b, 0.6 + 0.18 * r(), 0.42 + 0.1 * r(), [corFraca(verde, r), corFraca(verdes[(t + 1) % 3], r)], unit(soma(dir, [0, 0.7, 0])));
+      }
+    }
+    // Folhas rentes ao chão na beira da copa.
+    for (let k = 0; k < 10; k++) {
+      const th = (k / 10) * TAU + r() * 0.4;
+      const c: V3 = [Math.cos(th) * X * (0.8 + 0.2 * r()), 0.04 + 0.04 * r(), Math.sin(th) * Z * (0.8 + 0.2 * r())];
+      const a = unit([Math.cos(th), 0.05, Math.sin(th)]);
+      cartao(o, c, a, unit(cruz([0, 1, 0], a)), 0.55, 0.4, [corFraca(verdes[k % 3], r), corFraca(verdes[(k + 2) % 3], r)], unit([Math.cos(th) * 0.4, 1, Math.sin(th) * 0.4]));
+    }
+  } else if (forma === 'salgueiro') {
+    const amarelos = ['#93ad55', '#a5bd63', '#86a04c'];
+    // As cortinas: fitas que saem das pontas das pernadas e escorrem no chão, em leque.
+    for (let k = 0; k < 18; k++) {
+      const phi = ((k / 17) * 2 - 1) * 1.9 + (r() - 0.5) * 0.2;
+      const dir: V3 = [Math.cos(phi), 0, Math.sin(phi)];
+      const lado = unit(cruz([0, 1, 0], dir));
+      const de: V3 = [-X * 0.45 + r() * X * 0.6, 0.34 + 0.12 * r(), (r() - 0.5) * 0.7];
+      const comp = 1.3 + 0.8 * r();
+      const segs = 5;
+      const pts: V3[] = [];
+      for (let s = 0; s <= segs; s++) {
+        const t = s / segs;
+        const y = 0.03 + (de[1] - 0.03) * Math.pow(Math.max(0, 1 - t / 0.35), 2) + 0.025 * Math.sin(t * 9 + k);
+        pts.push([de[0] + dir[0] * comp * t + lado[0] * Math.sin(t * 4 + k) * 0.12, y, de[2] + dir[2] * comp * t + lado[2] * Math.sin(t * 4 + k) * 0.12]);
+      }
+      const cor0 = corFraca(amarelos[k % 3], r), cor1 = corFraca(amarelos[(k + 1) % 3], r);
+      for (let s = 0; s < segs; s++) {
+        const w0 = 0.16 * (1 - 0.5 * (s / segs)), w1 = 0.16 * (1 - 0.5 * ((s + 1) / segs));
+        const a0 = soma(pts[s], mul(lado, w0)), b0 = soma(pts[s], mul(lado, -w0));
+        const a1 = soma(pts[s + 1], mul(lado, w1)), b1 = soma(pts[s + 1], mul(lado, -w1));
+        const n: V3 = unit([dir[0] * 0.2, 1, dir[2] * 0.2]);
+        o.tri(a0, a1, b1, [cor0, cor1, cor1], [n, n, n], n);
+        o.tri(a0, b1, b0, [cor0, cor1, cor0], [n, n, n], n);
+      }
+    }
+    // O miolo da copa (os raminhos de cima, ainda erguidos).
+    for (let k = 0; k < 8; k++) {
+      const c: V3 = [(r() - 0.5) * X, 0.3 + 0.25 * r(), (r() - 0.5) * Z * 0.6];
+      const th = r() * TAU;
+      const a = unit([Math.cos(th), 0.4, Math.sin(th)]);
+      cartao(o, c, a, unit(cruz([0, 1, 0], a)), 0.45, 0.22, [corFraca(amarelos[k % 3], r), corFraca(amarelos[(k + 1) % 3], r)], [0, 1, 0]);
+    }
+  } else {
+    const verdes = ['#3f5f3f', '#4d6c45', '#5a7650'];
+    // A flecha deitada em +X: verticilos de ramos; os de baixo esmagados no chão.
+    const verticilos = 8;
+    for (let v = 0; v < verticilos; v++) {
+      const t = v / (verticilos - 1);
+      const x = -X * 0.95 + t * X * 1.9;
+      const cy = 0.22 * (1 - t) + 0.1;
+      const compRamo = 1.05 * (1 - t) + 0.3;
+      for (let k = 0; k < 6; k++) {
+        const a0 = (k / 6) * TAU + v * 0.5;
+        let dir: V3 = [0.35, Math.cos(a0), Math.sin(a0)];
+        // Gravidade: o ramo de baixo deita no chão; o de cima fica meio erguido.
+        if (dir[1] < 0) dir = [dir[0], 0.02, Math.sign(dir[2] || 1) * 1];
+        else dir = [dir[0], dir[1] * 0.3, dir[2]];
+        const erguido = dir[1] > 0.1;
+        dir = unit(dir);
+        const comp = erguido ? compRamo * 0.6 : compRamo;
+        const c = soma([x, cy, 0], mul(dir, comp * 0.5));
+        c[1] = Math.max(c[1], 0.04);
+        const b = unit(cruz(dir, [1, 0, 0]));
+        const n = unit(soma(mul(dir, 0.5), [0, 1, 0]));
+        cartao(o, c, dir, Math.hypot(b[0], b[1], b[2]) > 0.1 ? b : [1, 0, 0], comp, 0.26, [corFraca(verdes[k % 3], r), corFraca(verdes[(k + 1) % 3], r)], n);
+      }
+    }
+  }
   return o.malha();
 }
 
@@ -491,11 +854,43 @@ function galhoCaido(variante: number): MalhaCaido {
   return o.malha();
 }
 
-/** As versões com os nomes do asset (`Troncos_caidos_1..3`, `Galhos_caidos_0..2`). */
-export function malhasDeCaidos(): Record<string, MalhaCaido> {
+/**
+ * As versões com os nomes do asset (`Troncos_caidos_1..3`, `Galhos_caidos_0..2`)
+ * e, no R6, a recente (`Troncos_caidos_recente_0`) com as copas deitadas
+ * (`Copas_caidas_<forma>`). `antes` (botão CAÍDAS: ANTIGAS) devolve o desenho
+ * de antes do R6: o arrancado com o prato de raízes e nenhuma recente — o
+ * plano, sem as malhas da recente, faz todas antigas.
+ */
+export function malhasDeCaidos(versao: 'r6' | 'antes' = 'r6'): Record<string, MalhaCaido> {
   const out: Record<string, MalhaCaido> = {};
-  const caidos = [caidoComGalhos, caidoArrancado, caidoPartido];
+  const r6 = versao === 'r6';
+  const caidos = [r6 ? caidoComGalhosR6 : caidoComGalhos, r6 ? caidoArrancado : caidoArrancadoAntes, caidoPartido];
   for (let i = 0; i < VARIANTES_CAIDO; i++) out[`${PREFIXO_CAIDO}_${i + 1}`] = caidos[i]();
   for (let i = 0; i < VARIANTES_GALHO; i++) out[`${PREFIXO_GALHO}_${i}`] = galhoCaido(i);
+  if (r6) {
+    out[`${PREFIXO_RECENTE}_0`] = caidoRecente();
+    for (const f of FORMAS_COPA_CAIDA) out[`${PREFIXO_COPA_CAIDA}_${f}`] = copaCaida(f);
+  }
   return out;
+}
+
+/**
+ * R6 — 1 antigo: o longo com os tocos de galho ganha, no pé, só os restos
+ * curtos e grossos das raízes que partiram (sem torrão), no lugar do corte.
+ */
+function caidoComGalhosR6(): MalhaCaido {
+  const m = caidoComGalhos();
+  const r = sorteio(0x7c1d11);
+  const o = new Oficina();
+  const c: V3 = [0, 0.15 * 0.92, 0];
+  const mr = MEDIDA_RAIZ.resto;
+  for (let k = 0; k < RAIZES_ANTIGA.restos + 1; k++) {
+    const a = (k / (RAIZES_ANTIGA.restos + 1)) * TAU + 0.3;
+    const radial: V3 = [0, Math.cos(a), Math.sin(a)];
+    raiz(o, soma(c, mul(radial, 0.1)), [-0.5, radial[1], radial[2]], entre(r, mr.comprimento), entre(r, mr.raio), 0, {
+      segs: 1, lados: 5, queda: 0.15, chao: 0, ponta: 'quebrada', cor: [SECA, SECA_CLARA], r,
+    });
+  }
+  const extra = o.malha();
+  return { v: [...m.v, ...extra.v], c: [...m.c, ...extra.c], n: [...m.n, ...extra.n], tri: m.tri + extra.tri };
 }
