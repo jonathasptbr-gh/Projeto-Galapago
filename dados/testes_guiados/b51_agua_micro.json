@@ -1,0 +1,44 @@
+{
+  "lote": "B51",
+  "titulo": "peixes e sapo visíveis",
+  "versao": "0.1.137",
+  "passos": [
+    {
+      "id": "peixes",
+      "lugar": "agua-peixes",
+      "hora": 11,
+      "texto": "Ela está parada no seco, perto de água rasa com peixes. Fique parada e olhe a água a 2–5 m: silhuetas escuras nadando devagar logo abaixo da superfície; de tempos em tempos um arranque com o flanco claro e um anel na água. Se andar perto, eles fogem com um anel e somem no fundo.",
+      "pergunta": "Os peixes aparecem sob a água?",
+      "opcoes": [
+        { "rotulo": "Sim, bem visíveis", "descricao": "Vejo as silhuetas, o arranque e o anel.", "recomendada": true },
+        { "rotulo": "Fracos demais", "descricao": "Quase não se veem." },
+        { "rotulo": "Fortes demais", "descricao": "Parecem manchas pretas na água." },
+        { "rotulo": "Não vi nenhum", "descricao": "Nada na água perto dela." }
+      ]
+    },
+    {
+      "id": "sapo",
+      "lugar": "agua-peixes",
+      "hora": 11,
+      "texto": "Procure na beira, ao lado das touceiras de junco: o sapo verde-amarelado fica na linha d'água e dá um pulinho com um anel a cada 6–9 s. Ande até ele: ele foge para o junco.",
+      "pergunta": "O sapo aparece na beira?",
+      "opcoes": [
+        { "rotulo": "Sim, na beira", "descricao": "Vejo o sapo na linha d'água e o pulinho.", "recomendada": true },
+        { "rotulo": "Escondido demais", "descricao": "Some no junco ou no capim." },
+        { "rotulo": "Chama atenção demais", "descricao": "Destoa da cena." },
+        { "rotulo": "Não achei", "descricao": "Nenhum sapo por perto." }
+      ]
+    },
+    {
+      "id": "frequencia",
+      "hora": 11,
+      "texto": "Ande livre pela beira de rios e lagos por um ou dois minutos. Os peixes ficam na água aberta (não sob o capim da margem) e os sapos ao lado dos juncos.",
+      "pergunta": "Com que frequência aparecem peixes e sapos?",
+      "opcoes": [
+        { "rotulo": "Boa", "descricao": "Aparecem quando olho a água.", "recomendada": true },
+        { "rotulo": "Raros ainda", "descricao": "Preciso procurar muito." },
+        { "rotulo": "Demais", "descricao": "Água cheia de peixes." }
+      ]
+    }
+  ]
+}
