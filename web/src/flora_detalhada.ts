@@ -49,6 +49,8 @@ import { ESPECIES_F1 } from './sim/mapa/flora_f1';
 import { malhasDeRaiz } from './sim/raiz_malha';
 import { malhasDaBeira } from './sim/beira_malha';
 import { COPA_CAIDA, malhasDeCaidos } from './sim/caidos_malha';
+import { deitarCopa, lerNomeDaCopaCaida } from './sim/copa_deitada';
+import { aplicarCopaDeitada } from './copa_caida_view';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
 import { compactarGeometria, compactarSolto } from './atributos_compactos';
@@ -504,8 +506,19 @@ export interface MateriaisFlora {
   taboa: THREE.MeshLambertMaterial;
   /** F2 (item 3): um material por forma de moita (`FORMAS_F2`). */
   f2: Record<FormaF2, THREE.MeshLambertMaterial>;
-  /** R6: a copa deitada da caída recente. */
+  /** R6: a copa deitada da caída recente (o desenho do R6, sem a copa da espécie). */
   copaCaida: THREE.MeshLambertMaterial;
+  /**
+   * B49b: a copa deitada com a folhagem da mata — o programa das copas em pé
+   * (T3 na alta e na média, a do estilo na baixa; a perene na conífera), sem
+   * a dobra do vento e com a passagem (`copa_caida_view`).
+   */
+  copaDeitada: {
+    t3: THREE.MeshLambertMaterial;
+    t3Perene: THREE.MeshLambertMaterial;
+    estilo: THREE.MeshLambertMaterial;
+    estiloPerene: THREE.MeshLambertMaterial;
+  };
   /** Folhagem perene da F1: neve/chuva/vento preservados, sem queda sazonal. */
   copaPerene?: THREE.MeshLambertMaterial;
   /**
@@ -683,7 +696,28 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
     sombraPerene: criarSombraT3(uT3, { value: 0 }),
     pre: prepassesT3,
   };
-  if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaEsferica, sombraArvore, sombraCopa, sombraArbusto, t3 };
+  // B49b: a copa deitada — a mesma cadeia da copa em pé (folhagem, esférica,
+  // atlas da T3, mediump), sem curva, sem pêndulo, sem pré-passe, e a dobra do
+  // vento trocada pela passagem.
+  const deitada = (folhagem: UniformesFolhagem, comT3: boolean): THREE.MeshLambertMaterial => {
+    const m = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
+    m.name = comT3 ? 'copa-deitada-t3' : 'copa-deitada';
+    aplicarFolhagem(m, folhagem, true, comT3);
+    aplicarCopaEsferica(m, copaEsferica);
+    aplicarCopaDeitada(m, passagem);
+    if (comT3) {
+      aplicarCopaT3(m, uT3);
+      comMediumpNoFragmento(m, MEDIUMP_COPA);
+    }
+    return m;
+  };
+  const copaDeitada = {
+    t3: deitada(opcoes.folhagem, true),
+    t3Perene: deitada(perene, true),
+    estilo: deitada(opcoes.folhagem, false),
+    estiloPerene: deitada(perene, false),
+  };
+  if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, copaEsferica, sombraArvore, sombraCopa, sombraArbusto, t3 };
   const copaPerene = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
   aplicarFolhagem(copaPerene, {
     ...opcoes.folhagem,
@@ -693,7 +727,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarCopaEsferica(copaPerene, copaEsferica);
   aplicarOclusao(copaPerene, opcoes.oclusao, 'folha');
   aplicarCurva(copaPerene);
-  return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaPerene, copaEsferica, sombraArvore, sombraCopa, sombraArbusto, t3 };
+  return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, copaPerene, copaEsferica, sombraArvore, sombraCopa, sombraArbusto, t3 };
 }
 
 /**
@@ -806,6 +840,18 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const geometria = (nome: string): THREE.BufferGeometry | null => {
     const cache = geometrias.get(nome);
     if (cache) return cache;
+    // B49b: a copa deitada com a copa em pé da espécie (`Copas_caidas_<forma>@Folhas_*`):
+    // nasce vazia e veste a copa da qualidade, deitada (`sim/copa_deitada`).
+    const deitadaDe = lerNomeDaCopaCaida(nome).copa;
+    if (deitadaDe) {
+      if (!asset.meshes[deitadaDe]) return null;
+      const geo = new THREE.BufferGeometry();
+      geo.name = nome;
+      esvaziar(geo);
+      geometrias.set(nome, geo);
+      vestirDeitadaGeo(nome, geo);
+      return geo;
+    }
     const malha = asset.meshes[nome];
     if (!malha) return null;
     if (nome.startsWith('Folhas_')) {
@@ -896,6 +942,65 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   }
   /** Instâncias de copa vivas, para trocar o material quando a qualidade muda. */
   const copasVivas = new Set<THREE.InstancedMesh>();
+  /** B49b: as copas deitadas vivas (o material segue a fonte da copa, como as em pé). */
+  const deitadasVivas = new Set<THREE.InstancedMesh>();
+  const feitosDeitada = new Map<string, AtributosMalha | null>();
+  /** B49b: a copa da qualidade (T3 ou a do estilo) deitada, guardada por fonte e forma do cartão. */
+  function deitadaDe(nome: string, fonte: 't3' | 'estilo'): AtributosMalha | null {
+    const copa = lerNomeDaCopaCaida(nome).copa;
+    if (!copa) return null;
+    const ajustado = fonte === 't3' && OTIM.cartaoAjustadoCopas && contornosT3 !== null;
+    const chave = `${nome}|${fonte}${ajustado ? '|ajustado' : ''}`;
+    const pronto = feitosDeitada.get(chave);
+    if (pronto !== undefined) return pronto;
+    let feito: AtributosMalha | null = null;
+    if (fonte === 't3') {
+      const original = malhasT3?.[copa];
+      if (original) {
+        const d = deitarCopa(original);
+        const malha = ajustado ? ajustarCartoesT3(d, contornosT3!) : d;
+        const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
+        compactarGeometria(geo);
+        feito = {
+          ...atributosDe(geo),
+          uvT3: compactarSolto('aUvT3', atributoT3(malha.uv, 2)),
+          bT3: compactarSolto('aT3', atributoT3(malha.b, 4)),
+        };
+        feito.esfera.radius += maiorBillboard(malha) * 0.75;
+      }
+    } else {
+      const original = copasEstilo?.[copa];
+      if (original) {
+        const d = deitarCopa(original);
+        const geo = makeGeometry({ v: d.v.slice(), n: d.n.slice(), c: d.c.slice(), i: [], tri: d.tri });
+        feito = atributosDe(compactarGeometria(geo));
+      }
+    }
+    feitosDeitada.set(chave, feito);
+    return feito;
+  }
+  function vestirDeitadaGeo(nome: string, geo: THREE.BufferGeometry): void {
+    const copa = lerNomeDaCopaCaida(nome).copa;
+    const desejada = copa ? copaDesejada(copa) : null;
+    if (desejada === undefined) return;
+    const alvo = desejada?.alvo ? deitadaDe(nome, desejada.fonte) : null;
+    if (!alvo) {
+      if (geo.userData.copa !== null) esvaziar(geo);
+    } else if (geo.getAttribute('position') !== alvo.position) {
+      aplicarAtributos(geo, alvo);
+      geo.boundingSphere = alvo.esfera.clone();
+      geo.userData.copa = desejada!.fonte;
+    }
+  }
+  function vestirDeitada(inst: THREE.InstancedMesh): void {
+    const nome = inst.userData.malha as string;
+    const conifera = (lerNomeDaCopaCaida(nome).copa ?? '').startsWith('Folhas_Conifera_') && Boolean(materiais.copaPerene);
+    const d = materiais.copaDeitada;
+    inst.material = geometrias.get(nome)?.userData.copa === 't3'
+      ? (conifera ? d.t3Perene : d.t3)
+      : (conifera ? d.estiloPerene : d.estilo);
+    if (typeof inst.computeBoundingSphere === 'function') inst.computeBoundingSphere();
+  }
   const preDaCopa = (m: THREE.Material | THREE.Material[]): THREE.Material | undefined =>
     Array.isArray(m) ? undefined : materiais.t3.pre.get(m);
   function copaEstiloDe(nome: string): AtributosMalha | null {
@@ -980,6 +1085,9 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     }
     for (const [nome, geo] of geometrias) if (nome.startsWith('Folhas_')) vestirCopaGeo(nome, geo);
     for (const inst of copasVivas) vestirCopa(inst);
+    // B49b: a copa deitada segue a copa da qualidade.
+    for (const [nome, geo] of geometrias) if (lerNomeDaCopaCaida(nome).copa) vestirDeitadaGeo(nome, geo);
+    for (const inst of deitadasVivas) vestirDeitada(inst);
     // L3.5: a copa (atributos, atlas, material de sombra) mudou: o mapa guardado é refeito.
     invalidarSombra('copas');
   }
@@ -1134,6 +1242,9 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
         vestirCopa(inst);
         // AC1: a gêmea do pré-passe (só desenha com a copa T3 e a chave).
         gemeaDePrepasseT3(inst, preDaCopa);
+      } else if (g.tipo === 'copa_caida' && lerNomeDaCopaCaida(g.malha).copa) {
+        deitadasVivas.add(inst);
+        vestirDeitada(inst);
       }
       inst.instanceMatrix.setUsage(THREE.StaticDrawUsage);
       (inst.instanceMatrix.array as Float32Array).set(dados.matrizes.subarray(g.inicio * 16, (g.inicio + g.quantidade) * 16));
@@ -1168,6 +1279,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
         // A gêmea do pré-passe morre com a copa dela (lê a geometria da copa).
         if (!inst.isInstancedMesh || inst.userData.gemeaPrepasse) return;
         copasVivas.delete(inst);
+        deitadasVivas.delete(inst);
         inst.dispose();
         if (inst.geometry.userData.envolta) soltarEnvolta(inst.geometry);
       });
@@ -1208,6 +1320,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     geometrias.clear();
     sistemasT3.delete(aplicarCopas);
     copasVivas.clear();
+    deitadasVivas.clear();
+    for (const mat of Object.values(materiais.copaDeitada)) mat.dispose();
     for (const mat of [materiais.t3.copa, materiais.t3.copaSalgueiro, materiais.t3.copaPerene, materiais.t3.sombra, materiais.t3.sombraPerene, ...materiais.t3.pre.values()]) mat?.dispose();
     for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.samambaia, materiais.taboa, materiais.f2.arbusto, materiais.f2.baixo, materiais.f2.erva, materiais.f2.perene, materiais.copaPerene, materiais.sombraArvore, materiais.sombraCopa, materiais.sombraArbusto, materialFruto, materialCogumelo]) mat?.dispose();
   };

@@ -32,7 +32,8 @@ import type { ArvoreMapa, VegetacaoMapa } from './mapa/vegetacao';
 import { ESPECIES_F1, type EspecieF1 } from './mapa/flora_f1';
 import { CURVA_FATOR, direcaoLocal } from './curva_arvore';
 import { idadeDoBosque } from './mapa/porte';
-import { COMPRIMENTO_CAIDO, PREFIXO_COPA_CAIDA, PREFIXO_RECENTE, RECENTE, type FormaCopaCaida } from './caidos_malha';
+import { COMPRIMENTO_CAIDO, PREFIXO_RECENTE, RECENTE, type FormaCopaCaida } from './caidos_malha';
+import { lerNomeDaCopaCaida, nomeDaCopaCaida } from './copa_deitada';
 import { CAIDAS_DADOS, VAO_PONTE, caidaRecente, eixoDaCaida, ponteFica, type TipoCaida } from './caidas';
 import { pontosDoCogumelo, pontosDoFruto } from './frutos';
 import { BALANCO_FRUTO_F2, cogumelosDoCaido, ESPECIES_F2, especieF2DaCelula, malhaDaEspecieF2, tufosDeCogumelo } from './flora_f2';
@@ -307,16 +308,54 @@ const MALHA_RECENTE = `${PREFIXO_RECENTE}_0`;
  * sem árvore perto, a beira e o pântano dão salgueiro.
  */
 export function formaDaCopaCaida(x: number, z: number, arvores: readonly ArvoreMapa[], bioma: string): FormaCopaCaida {
+  return formaDaArvore(arvoreDaCaida(x, z, arvores), bioma);
+}
+
+/** R6: a árvore mais perto da caída (até 8 u), a que caiu. */
+function arvoreDaCaida(x: number, z: number, arvores: readonly ArvoreMapa[]): ArvoreMapa | null {
   let melhor: ArvoreMapa | null = null;
   let dm = 64;
   for (const a of arvores) {
     const d = (a.x - x) ** 2 + (a.z - z) ** 2;
     if (d < dm) { dm = d; melhor = a; }
   }
+  return melhor;
+}
+
+function formaDaArvore(melhor: ArvoreMapa | null, bioma: string): FormaCopaCaida {
   const esp: string | null = melhor ? (melhor.especieF1 ?? melhor.especie) : null;
   if (esp === 'salgueiro' || esp === 'conifera') return esp;
   if (!esp && (bioma === 'margem' || bioma === 'pantano')) return 'salgueiro';
   return 'folhosa';
+}
+
+/** B49b: a espécie da copa deitada quando não há árvore perto, pela forma. */
+const ESPECIE_DA_FORMA: Record<FormaCopaCaida, EspecieFlora> = { folhosa: 'mata', salgueiro: 'salgueiro', conifera: 'conifera' };
+
+/**
+ * B49b: a malha da copa deitada — a forma (R6) e a copa em pé da árvore que
+ * caiu (`Folhas_<Espécie>_<n>`, a mesma variante que a árvore usaria naquela
+ * célula), para o jogo desenhar a folhagem da mata (`sim/copa_deitada`). Sem
+ * a copa no asset, só a forma (o desenho do R6).
+ */
+export function malhaDaCopaCaida(
+  x: number, z: number, arvores: readonly ArvoreMapa[], bioma: string, asset: AssetPlanoFlora,
+): string {
+  const a = arvoreDaCaida(x, z, arvores);
+  const forma = formaDaArvore(a, bioma);
+  let copa: string | null = null;
+  const tentar = (especie: EspecieFlora, cx: number, cz: number): void => {
+    const variantes = variantesDaEspecie(asset, especie);
+    if (!variantes.length) return;
+    const variante = variantes[Math.floor(hash2(cx, cz, SAL_VARIANTE) * variantes.length) % variantes.length];
+    copa = parDaEspecie(asset, especie, variante)?.copa ?? null;
+  };
+  if (a) {
+    const f1 = a.especieF1 as EspecieFlora | undefined;
+    tentar(f1 && variantesDaEspecie(asset, f1).length ? f1 : (a.especie as EspecieFlora), Math.floor(a.x), Math.floor(a.z));
+  }
+  if (!copa) tentar(ESPECIE_DA_FORMA[forma], Math.floor(x), Math.floor(z));
+  return nomeDaCopaCaida(forma, copa);
 }
 
 /**
@@ -668,9 +707,10 @@ export function planejarFlora(
         // R6: 1 recente para 3 antigas, pela regra do mapa (`sim/caidas`); sem
         // as malhas da recente no asset (CAÍDAS: ANTIGAS), todas antigas.
         const copaCaida = spec.tipo === 'tronco_caido' && caidaRecente(wx, wz) && asset.meshes[MALHA_RECENTE]
-          ? `${PREFIXO_COPA_CAIDA}_${formaDaCopaCaida(wx + 0.5, wz + 0.5, vegetacao.arvores, bioma)}`
+          ? malhaDaCopaCaida(wx + 0.5, wz + 0.5, vegetacao.arvores, bioma, asset)
           : null;
-        const recente = !!copaCaida && !!asset.meshes[copaCaida];
+        // B49b: a forma tem a malha do R6 no asset; a copa da espécie vem do jogo (`sim/copa_deitada`).
+        const recente = !!copaCaida && !!asset.meshes[lerNomeDaCopaCaida(copaCaida).base];
         if (recente) malha = MALHA_RECENTE;
         let sorteioEscala = hash2(wx, wz, SAL_SUB_ESCALA);
         if (spec.tipo === 'tronco_caido' || spec.tipo === 'galho') {
@@ -922,7 +962,9 @@ export function planejarFlora(
   const malhas = [...usadas].sort();
   let triangulos = 0;
   for (const item of itens) {
-    const malha = asset.meshes[item.malha];
+    // B49b: a copa deitada conta a copa em pé da espécie (a malha que o jogo deita).
+    const nomes = item.tipo === 'copa_caida' ? lerNomeDaCopaCaida(item.malha) : null;
+    const malha = asset.meshes[nomes ? (nomes.copa ?? nomes.base) : item.malha];
     triangulos += malha?.tri ?? (malha?.c ? malha.c.length / 3 : 0);
   }
 

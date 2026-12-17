@@ -1,18 +1,18 @@
 {
   "lote": "B49",
   "titulo": "árvores caídas",
-  "versao": "0.1.132",
+  "versao": "0.1.147",
   "passos": [
     {
       "id": "copa-recente",
       "lugar": "caida-recente",
       "hora": 11,
-      "texto": "Ela está ao lado de uma árvore caída recente. A copa deitada deve mostrar folhas verdes acima do capim, não uma mancha escura.",
-      "pergunta": "A copa da caída recente aparece com folhas?",
+      "texto": "Ela está ao lado de uma árvore caída recente. A copa deitada agora é a copa da mesma espécie das árvores em pé ao redor (as mesmas folhas, a mesma cor e luz), só deitada sobre o capim. Compare com uma árvore em pé perto; ela não balança com o vento, mas abre quando o animal passa.",
+      "pergunta": "A folhagem da caída é a mesma da mata?",
       "opcoes": [
-        { "rotulo": "Sim, com folhas", "descricao": "Folhagem verde visível acima do capim.", "recomendada": true },
-        { "rotulo": "Mancha escura", "descricao": "Ainda lê como mancha, sem folhas." },
-        { "rotulo": "Some no capim", "descricao": "A copa fica escondida." },
+        { "rotulo": "Sim, o mesmo estilo", "descricao": "As folhas são as da mata, só deitadas.", "recomendada": true },
+        { "rotulo": "Parece uma moita", "descricao": "Mesmas folhas, mas não lê como árvore caída." },
+        { "rotulo": "Ainda diferente", "descricao": "Cor ou desenho das folhas não bate com a mata." },
         { "rotulo": "Não achei a caída", "descricao": "O lugar não mostrou nenhuma." }
       ]
     }

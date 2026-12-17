@@ -197,21 +197,33 @@ Regra e consultas em [caidas](../../web/src/sim/caidas.ts); malhas em
   (0,68 u), borda rasgada, a cara de baixo de terra escura com veios de raiz
   e a de cima (o chão de antes) verde de musgo, com capim na borda de cima,
   torrões presos, 10 raízes inteiras penduradas e 4 restos grossos.
-- **Copa deitada simplificada** (`Copas_caidas_<forma>`, item `copa_caida`
-  com o giro e a escala do tronco, centrada a `RECENTE.centroCopa` × escala):
-  96–244 tri em cartões de cor por vértice, a cor do vivo puxada para o palha
-  (`corFraca`). **B49**: a folhagem fica acima do capim (`TOPO_DO_CAPIM`
-  0,4 u; altura até `COPA_CAIDA.altura` 1,1 u) — na 0.1.122 ela nascia a
-  0,05–0,6 u, sumia no tapete de grama e lia como mancha escura. A forma é a
-  da árvore mais perto (até 8 u, `formaDaCopaCaida`): **folhosa** (16 tufos
-  de 7 cartões menores e mais verdes, a 0,5–0,95 u, mais altos sobre as
-  pernadas, e folhas rentes na beira), **salgueiro** (as cortinas viram 18
-  fitas que saem a 0,75–0,9 u e escorrem até o chão em leque) e **conífera**
-  (a flecha deitada acima do capim: os ramos de baixo descem até o chão, os
-  de cima meio erguidos). Material
-  `copa-caida` (`FORMA_COPA_CAIDA`, [flora_vento](../../web/src/flora_vento.ts)):
-  o vento do sub-bosque e a **passagem** da grama — as folhas da beira e
-  rentes ao chão abrem quando o animal passa; sem sombra.
+- **Copa deitada com a folhagem da mata (B49b)** (item `copa_caida` com o
+  giro e a escala do tronco, centrada a `RECENTE.centroCopa` × escala;
+  malha `Copas_caidas_<forma>@Folhas_<Espécie>_<n>`, `malhaDaCopaCaida`):
+  pedido do teste guiado do B49 (2026-12-17, "as folhas não são a mesma
+  folhagem da mata"). A copa é a **copa em pé da árvore que caiu** — a da
+  árvore mais perto (até 8 u), na variante que ela usaria naquela célula;
+  sem árvore perto, a mata, o salgueiro ou a conífera pela forma — na
+  qualidade do jogo (T3 do atlas na alta e na média, a do estilo na baixa),
+  **deitada** ([copa_deitada](../../web/src/sim/copa_deitada.ts)): a altura
+  vira o comprimento ao longo do tronco, o lado vira a altura, espremida
+  entre 0,28 e 1,3 u (`COPA_DEITADA`: o miolo acima do `TOPO_DO_CAPIM`
+  0,4 u), a escala horizontal entre 0,45 e 0,9 para caber na medida da
+  copa deitada; atlas, billboard (do tamanho do da mata), cor e sorteio da
+  queda intactos; normal pela inversa transposta. **Salgueiro**: a cortina
+  pende do galho deitado até o capim e escorre em leque; o pêndulo sai.
+  **Conífera**: a perene (sem queda). Material `copa-deitada(-t3)`
+  ([copa_caida_view](../../web/src/copa_caida_view.ts)): a mesma cadeia das
+  copas em pé (folhagem da estação, normal esférica, atlas, tom, mediump),
+  **sem a dobra do vento do B50** (a caída não balança), sem curva, sem
+  pêndulo, sem pré-passe e sem sombra; a **passagem** da grama abre a beira
+  e o pé quando o animal passa. O desenho do R6 (cartões de cor, `corFraca`,
+  material `copa-caida`) fica só para o asset sem a copa da espécie.
+  Custo (SwiftShader, semente 42, mesmo quadro): a copa vai de 244 → 776–3370
+  tri na folhosa (com o cartão ajustado do AC7b) e 204 → 7534 no salgueiro;
+  o quadro +2,6 mil tri (548 704 → 551 308) com 3 copas na tela e +7,3 mil
+  (553 737 → 561 067) com o salgueiro; chamadas iguais (254 e 309). Teste
+  em [`b49b_copa_deitada`](../../web/tests/b49b_copa_deitada.test.ts).
 - **Antiga**: só o tronco, raízes **sem torrão**. O arrancado (`_2`) tem a
   raizeira nua (`raizeiraNua`: 8 inteiras secas, longas, e 5 restos); o
   longo (`_1`) ganha 6 restos grossos no pé. O partido (`_3`) e o congelado
