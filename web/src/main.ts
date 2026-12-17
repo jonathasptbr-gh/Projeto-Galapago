@@ -257,10 +257,24 @@ const sobrevivencia = criarSobrevivencia({
   sPorDia: calendarioJson.escala.segundos_reais_por_dia,
   antesDoRecomeco: () => salvarEdicoesRelevo(),
   // E2: comer perto do lobo (cena) e beber na beira (mapa).
-  procurarComida: (alcance, alto) => {
+  procurarComida: (alcance, alto, aceita) => {
     const r = world?.wolf.root.position;
-    return r && tempo ? procurarComida(r.x, r.y + world!.wolf.foot, r.z, fracaoDoAno(tempo.estado()), alcance, alto) : null;
+    return r && tempo ? procurarComida(r.x, r.y + world!.wolf.foot, r.z, fracaoDoAno(tempo.estado()), alcance, alto, aceita) : null;
   },
+  // E3b: a comida marcada, a posição, a copa mais perto e a ida sozinha.
+  comidaMarcada: () => (comidaMarcada && corpo?.marcaId === comidaMarcada.id ? comidaMarcada : null),
+  posicao: () => (corpo ? paraCena(corpo.pos) : null),
+  procurarAbrigo: (raio, copaMin) => procurarCopa(raio, copaMin),
+  irPara: (x, z) => {
+    if (!corpo || !mundo) return false;
+    const alvo = simDeMundo(x, z);
+    const r = corpo.comandar({ acao: 'mover', alvo, pontos: [alvo], direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
+    return !r.startsWith('recusado') && corpo.emRota();
+  },
+  cancelarRota: () => {
+    corpo?.cancelarRota();
+  },
+  emRota: () => !!corpo && corpo.emRota(),
   naBeira: (raio) => !!corpo && naBeira(profundidadeAguaEm, origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX, raio),
   aoDesligar: () => refazerFrutos(),
   // E3: ar (estação, hora, clima), lugar (GL1), chuva, copa, água e luz.
@@ -410,8 +424,28 @@ let habilidades: Seletor = seletorInicial(lerPreferencia, false);
 const PULO_VENTO = { fontes: 6, anel: 1.2, forca: 2.2, raio: 2.6, duracao: 1.6 };
 /** E2b: folga do dedo para acertar um tocável (px da sim; 32 px = 1 m). */
 const FOLGA_TOQUE_PX = 26;
-/** E2b: a comida marcada (ponto de mundo, m) — não é alvo do corpo, só marca. */
-let comidaMarcada: { id: string; x: number; z: number } | null = null;
+/** E2b: a comida marcada (ponto de mundo, m) — não é alvo do corpo, só marca. E3b: com a espécie. */
+let comidaMarcada: { id: string; x: number; z: number; especie: string } | null = null;
+/** E3b: a espécie de cada comida tocável do último retrato (id → espécie). */
+const especieDaComida = new Map<string, string>();
+/**
+ * E3b: a copa mais perto (m, mundo) com cobertura a partir de `copaMin`, até
+ * `raio` m, em anéis a partir da criatura (o lugar dela primeiro).
+ */
+function procurarCopa(raio: number, copaMin: number): { x: number; z: number } | null {
+  if (!corpo || !particulas) return null;
+  const c = paraCena(corpo.pos);
+  if (particulas.coberturaEm(c.x, c.z) >= copaMin) return c;
+  for (let r = 1.5; r <= raio; r += 1.5) {
+    const n = Math.max(8, Math.round(r * 3));
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
+      if (particulas.coberturaEm(x, z) >= copaMin) return { x, z };
+    }
+  }
+  return null;
+}
 /**
  * E2b: o predador e a presa do perigo como ALVOS do corpo (o tiro e o bote
  * miram e esbarram neles). A posição é a do quadro (px da sim); o esbarrão
@@ -1508,8 +1542,11 @@ function processar(evs: EventoGesto[]): void {
       }
       const pts = pontosMundoGest();
       if (pts.length >= 2) {
+        if (!tracoStarted) corpo.hesitarS = sobrevivencia.aoTraco('inicio', null);
         corpo.tracar(pts, mundo, !tracoStarted, alvos);
         corpo.finalizarRota(alvos);
+        // E3b: o instinto pode ignorar o traço que a afasta da comida; a afinidade baixa, largá-lo.
+        sobrevivencia.aoTraco('fim', paraCena(pts[pts.length - 1]));
       }
       tracoStarted = false;
       continue;
@@ -1543,6 +1580,8 @@ function tocaveisAgora(ponto: Vec2 | null): Tocavel[] {
     const achado = procurarComida(l.x, alturaChaoEm({ x: l.x, z: l.y }), l.y, fracaoDoAno(tempo.estado()), 0.9, 2.2);
     if (achado) {
       const id = `comida:${achado.x.toFixed(2)},${achado.z.toFixed(2)}`;
+      especieDaComida.clear();
+      especieDaComida.set(id, achado.especie);
       if (id !== comidaMarcada?.id) out.push({ id, tipo: 'comida', pos: simDeMundo(achado.x, achado.z), raio: 6 });
     }
   }
@@ -1571,11 +1610,16 @@ function tratarToque(pontoEvento: Vec2 | null): void {
   ultimoToque = { ponto, tocaveis: tocaveis.map((t) => `${t.id}@${t.pos.x.toFixed(0)},${t.pos.y.toFixed(0)}`), acao: r.acao };
   if (r.acao === 'nada') return;
   if (!sobrevivencia.comando(r.acao)) return;
+  // E3b: o toque no próprio animal a faz deitar (com sono) ou acordar.
+  if (r.acao === 'animal') {
+    sobrevivencia.toqueNoAnimal();
+    return;
+  }
   if (r.acao === 'marcar') {
     corpo.marcar(r.id);
     const t = tocaveis.find((x) => x.id === r.id);
     comidaMarcada = r.tipo === 'comida' && t
-      ? { id: r.id, x: origemMundo.x + t.pos.x / PX, z: origemMundo.y + t.pos.y / PX }
+      ? { id: r.id, x: origemMundo.x + t.pos.x / PX, z: origemMundo.y + t.pos.y / PX, especie: especieDaComida.get(r.id) ?? '' }
       : null;
     return;
   }
@@ -1694,6 +1738,8 @@ function livePath(): void {
   if (gestos.desenhando()) {
     const pts = pontosMundoGest();
     if (pts.length >= 2) {
+      // E3b: com a afinidade baixa ela hesita um pouco antes de seguir.
+      if (!tracoStarted) corpo.hesitarS = sobrevivencia.aoTraco('inicio', null);
       corpo.tracar(pts, mundo, !tracoStarted, alvos);
       tracoStarted = true;
     }
@@ -3421,6 +3467,21 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
       },
       get fogosAtivos() {
         return fogo?.nAtivos ?? 0;
+      },
+      /** E3b: um ponto de mundo (m) na tela (px do cliente) — o animal, a comida. */
+      naTelaPonto(x: number, z: number): { x: number; y: number } {
+        const v = new THREE.Vector3(x, alturaCorpoEm({ x, z }) + 0.3, z).project(rig.camera);
+        const r = canvas.getBoundingClientRect();
+        return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+      },
+      /** E3b: a criatura (m, mundo) e o comível mais perto dela até `raio` m. */
+      get mundoPos() {
+        return corpo ? paraCena(corpo.pos) : null;
+      },
+      comidaPerto(raio: number) {
+        const r = world?.wolf.root.position;
+        const a = r && tempo ? procurarComida(r.x, r.y + world!.wolf.foot, r.z, fracaoDoAno(tempo.estado()), raio, 2.2) : null;
+        return a ? { especie: a.especie, x: a.x, z: a.z } : null;
       },
       naTela(quem: 'predador' | 'presa'): { x: number; y: number } | null {
         const b = perigoView?.bicho(quem);

@@ -197,12 +197,14 @@ números provisórios no bloco `barra` de
   gastam; o tiro não sai); **sede** — não corre (o sprint para na hora) nem dá o bote, e andar
   sai a 0,6× (ação fraca); **sono** — ela **apaga**: deita onde está, ignora
   traço e toques (APAGOU DE SONO, APAGADA na linha) e só volta a obedecer
-  com o sono em 25 %.
+  com o sono em 25 %. **E3b:** antes de apagar ela procura copa cheia
+  (≥ 60 %) até 12 m e anda até lá sozinha (EXAUSTA: PROCURA ABRIGO); sem
+  copa, ou se não chega em 8 s reais, apaga onde está.
 - **Regeneração passiva:** sem trecho zerado, a vida volta inteira em 1 dia
   com os três cheios, mais devagar quanto mais vazios (vale a média).
 - **A caixa ferida aperta a linha:** nenhum trecho passa da vida (ferida a
   60 %, comer, beber, dormir e REPOR só enchem até 60 %).
-- **Ícones no canto da caixa** (❄️ frio, ☀️ calor, 🔥 queimadura): dano baixo
+- **Ícones no canto da caixa** (❄️ frio, ☀️ calor, 🔥 queimadura, ☠️ envenenado do E3b): dano baixo
   e constante; o frio gasta também fome e o calor, sede (E3, abaixo). Estar
   no fogo acende a queimadura por 4 s reais (0,03 da vida por segundo; ficar
   no fogo mata em ≈ 35 s, "QUEIMADO").
@@ -241,8 +243,7 @@ nas receitas `bote`, `fogo` e `agua` de
 - **O toque marca, não anda.** Toque simples só vale num **tocável** (folga
   de 26 px ≈ 0,8 m do dedo): o **predador** e a **presa** do E4 (inimigos), a
   **comida** ao alcance (fruto maduro ou caído, planta de chão, cogumelo; com
-  SOBREVIVÊNCIA) e o **próprio animal** (no E2b não faz nada: dormir é do
-  E3b). Toque no vazio não cria caminho nem solta água: **andar é só pelo
+  SOBREVIVÊNCIA) e o **próprio animal** (deita ou acorda: [E3b](#comer-beber-dormir-e-afinidade-e3b)). Toque no vazio não cria caminho nem solta água: **andar é só pelo
   traço**. O teclado (WASD) segue igual.
 - **A marca é uma trava de mira** (anel vermelho no alvo, por cima de tudo):
   tocar de novo no marcado desmarca, tocar noutro troca; ela sai sozinha
@@ -252,7 +253,7 @@ nas receitas `bote`, `fogo` e `agua` de
   desligada (desligada não há bicho nem comida marcável). O toque usa o que
   estava sob o dedo **ao soltar** (o toque só vira evento depois da janela
   do duplo, e o bicho anda nesse meio tempo). Comida marcada não
-  leva tiro e ela ainda não anda até lá (E3b).
+  leva tiro; com a afinidade alta ela vai até lá e come ([E3b](#comer-beber-dormir-e-afinidade-e3b)).
 - **Tiro:** com um inimigo marcado, cada toque fora de tocável carrega e
   dispara nele, com **força e carga fixas** (`combate.tiro_carga_s`,
   0,5 s provisório; ela para enquanto carrega). Com **FOGO** ligado o
@@ -293,7 +294,73 @@ nas receitas `bote`, `fogo` e `agua` de
   aparecerem no próximo quadro (com SOBREVIVÊNCIA ligada), para marcar,
   atirar e dar o bote sem esperar.
 
+## Comer, beber, dormir e afinidade (E3b)
+
+Refaz o E2 e o sono do E3 pelo [conceito](../conceito/nucleo.md#comer-beber-e-dormir)
+e põe a [afinidade mínima](../conceito/nucleo.md#afinidade-mínima)
+(2026-12-17). Regra pura em [`sim/instinto.ts`](../../web/src/sim/instinto.ts)
+(afinidade, recusas, instinto, ida, abrigo), em
+[`sim/comer.ts`](../../web/src/sim/comer.ts) (sede da fruta, beber),
+[`sim/frio_sono.ts`](../../web/src/sim/frio_sono.ts) (`podeDormirPorToque`)
+e [`sim/necessidades.ts`](../../web/src/sim/necessidades.ts) (envenenado);
+a ligação em [`sobrevivencia.ts`](../../web/src/sobrevivencia.ts). Números
+nos blocos `instinto`, `afinidade`, `comer` e `barra` de
+[`necessidades.json`](../../dados/necessidades.json). Testes em
+[`e3b_comer_dormir.test.ts`](../../web/tests/e3b_comer_dormir.test.ts).
+Só com SOBREVIVÊNCIA ligada.
+
+- **Comer pela marca:** tocar no comível o marca (E2b). Com a **afinidade
+  efetiva ≥ 0,55** ela vai sozinha até ele (para a ~0,7 m, do lado dela) e
+  come; abaixo disso a marca fica e é o traço que a leva. Parada ao alcance,
+  morde o marcado primeiro. **Sem marca e sem instinto, parar perto não come.**
+- **Instinto de fome:** abaixo de 60 % de fome ele cresce de 0 a 1 (fome
+  zerada). Ela enxerga comida de 4 m a 14 m conforme a força; a partir de
+  0,2 vai sozinha ao comível mais perto que não recusa (FOME: VAI COMER) e
+  come o que alcança. O traço que a **afasta** da comida (mais de 90°) é
+  ignorado com chance igual à força (QUER COMER). A ida sozinha termina ao
+  chegar ao alcance; sem chegar em 12 s (tronco, água), ou com a rota
+  recusada, desiste e evita aquele ponto por 20 s. Traço do jogador, deitada
+  ou apagada, ela não vai; saciada (≥ 98 %), também não.
+- **Nutrição:** carne > fruta e verdura — a presa repõe 0,35 de fome, a maior
+  fruta 0,15. A **fruta suculenta** repõe também sede (maçã e pera 0,05,
+  cereja 0,03, frutas miúdas 0,01–0,02); verdura, cogumelo e castanha, não.
+- **Beber automático:** parada na beira, bebe sozinha (antes de comer). Começa
+  com a sede abaixo de 98 % e segue até encher (a sede que mal caiu não a
+  prende na beira).
+- **Tóxico (☠️ envenenado):** a mordida não repõe fome e acende o ícone por
+  20 s reais: 0,006 da vida e 0,003 da sede por segundo (−12 % de vida por
+  mordida); mordidas seguidas somam até 60 s, e o envenenado mata
+  ("MORREU ENVENENADO"). Na primeira vez ela não sabe.
+- **Recusa em graus:** cada vez que passa mal com uma espécie o grau sobe
+  (AZEVINHO: FEZ MAL (RECUSA 2)). Sem marca ela nunca come o recusado, e o
+  instinto o ignora; marcado, só obedece com a afinidade efetiva a partir de
+  0,4 (grau 1), 0,65 (grau 2) ou 0,85 (grau 3 ou mais); senão RECUSA AZEVINHO.
+  Mandar comer o recusado tira afinidade (0,08 se ela come, 0,02 se recusa).
+  A recusa é da vida (a morte a zera).
+- **Dormir pelo toque:** ver [Noite, sono e frio](#noite-sono-e-frio-e3). Sono
+  zerado: procura copa (ver [Sobrevivência](#sobrevivência-e1)).
+- **Afinidade (oculta, 0–1, começa em 0,5):** sobe 0,03 a cada necessidade
+  atendida com o trecho abaixo de 50 % (uma vez por refeição, por vez que
+  bebe e por toque de dormir) e 0,05 por dia de jogo andando junto; desce
+  0,15 por dia e por trecho abaixo de 25 % (o que mais pesa), 0,002 por
+  comando além de 12 em 10 s e ao mandar comer o recusado. O **sono
+  controlado** (≥ 50 %) soma 0,15 enquanto dura (a efetiva). **Pesa em:**
+  seguir a marca (≥ 0,55), obedecer o recusado (acima) e o traço: abaixo de
+  0,45 ela **hesita** parada até 1,2 s antes de sair e às vezes (até 30 %
+  dos traços) **larga a rota** no meio (LARGOU A ROTA); nunca trava.
+- **Teste** em ⚙ › SOBREVIVÊNCIA: FOME A 20 % E SONO A 40 % (TESTE) (instinto
+  e dormir pelo toque sem esperar) e AFINIDADE (TESTE): NORMAL → ALTA (0,9)
+  → BAIXA (0,15), travada enquanto forçada; NORMAL devolve o valor de antes.
+  O registro traz `afinidade`, `afinidadeEfetiva`, `recusas`, `instinto`,
+  `instintoAlvo`, `ida`, `abrigo` e `venenoS`.
+
 ## Comer e beber (E2)
+
+> Refeito no [E3b](#comer-beber-dormir-e-afinidade-e3b): o "parar perto"
+> só come o marcado ou, com o instinto de fome, o que ela não recusa; o
+> tóxico é o ícone de envenenado (não tira mais 25 % de uma vez); a fruta
+> suculenta dá sede. O que segue vale para o resto (alcance, mordida, beira,
+> o comido some e volta).
 
 Regra pura em [`sim/comer.ts`](../../web/src/sim/comer.ts); números
 provisórios no bloco `comer` de
@@ -333,11 +400,11 @@ números provisórios no bloco `frio_sono` de
 [`necessidades.json`](../../dados/necessidades.json). Só com SOBREVIVÊNCIA
 ligada; desligada, nada muda (nem a energia do sprint).
 
-- **Dormir — forma: parar e esperar.** Parada há 3 s reais (sem estar
-  comendo ou bebendo), com o sono abaixo de 70 % **ou à noite**
-  (`luzSolar` < 0,3), ela se deita: a linha diz DORMINDO. Andar acorda; de
-  dia, com o sono cheio, ela acorda sozinha (à noite segue deitada). Sem
-  botão nem arte nova, como o "parar perto" do E2.
+- **Dormir — forma (E3b): toque no animal.** Parar não deita mais: o toque
+  nela a faz deitar com o sono abaixo de 50 %, ou à noite (`luzSolar` < 0,3)
+  abaixo de 80 % (DEITOU; a linha diz DORMINDO); com sono alto, SEM SONO.
+  Andar ou outro toque acorda; de dia, com o sono cheio, ela acorda sozinha
+  (à noite segue deitada). Sem arte nova (deitar é ficar parada).
 - **Sono:** dormindo ao relento ele vai de 0 a 100 % em 8 h de jogo
   (≈ 2 min reais); **sob copa cheia ou na toca (subsolo), 2× mais rápido**
   (a copa parcial fica no meio; a cobertura é a mesma das partículas).

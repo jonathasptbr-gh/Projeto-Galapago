@@ -10,7 +10,7 @@ import { type Vec2, distance } from './vec';
  * - A marca é uma TRAVA DE MIRA: com um INIMIGO marcado, cada toque fora de
  *   um tocável ATIRA nele. Sem marca (ou com comida marcada) não há tiro.
  * - Tocar de novo no alvo marcado desmarca; tocar noutro troca.
- * - O próprio animal é tocável, mas no E2b não faz nada (dormir é do E3b).
+ * - O próprio animal é tocável: o toque nele é dele (E3b: dormir/acordar).
  */
 
 /** Tipo do tocável: inimigo (predador, presa) leva tiro; comida só marca. */
@@ -29,6 +29,7 @@ export type ResultadoToque =
   | { acao: 'marcar'; id: string; tipo: TipoTocavel }
   | { acao: 'desmarcar'; id: string }
   | { acao: 'tiro'; id: string }
+  | { acao: 'animal' }
   | { acao: 'nada'; motivo: string };
 
 /**
@@ -61,7 +62,7 @@ export function resolverToque(
   const marcado = marcaId ? tocaveis.find((t) => t.id === marcaId) ?? null : null;
   const sob = ponto ? tocavelEm(ponto, tocaveis, folgaPx) : null;
   if (sob) {
-    if (sob.tipo === 'animal') return { acao: 'nada', motivo: 'animal' };
+    if (sob.tipo === 'animal') return { acao: 'animal' };
     if (marcado && sob.id === marcado.id) return { acao: 'desmarcar', id: sob.id };
     return { acao: 'marcar', id: sob.id, tipo: sob.tipo };
   }

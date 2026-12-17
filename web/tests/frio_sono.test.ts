@@ -55,13 +55,11 @@ describe('E3: dormir', () => {
     expect(b.sede).toBeGreaterThan(a.sede);
   });
 
-  it('deita parada com sono baixo ou à noite; andar acorda; de dia descansada, acorda', () => {
+  it('E3b: parar não deita mais; deitada, andar acorda; de dia descansada, acorda', () => {
     const dia = 1;
-    const base = { dormindo: false, parada: true, paradaS: FS.parado_para_dormir, sono: 0.5, luzSolar: dia };
-    expect(decidirDormir(base, FS)).toBe(true);
-    expect(decidirDormir({ ...base, paradaS: FS.parado_para_dormir - 0.1 }, FS)).toBe(false);
-    expect(decidirDormir({ ...base, sono: 0.9 }, FS)).toBe(false);
-    expect(decidirDormir({ ...base, sono: 0.9, luzSolar: 0 }, FS)).toBe(true);
+    const base = { dormindo: false, parada: true, sono: 0.1, luzSolar: dia };
+    expect(decidirDormir(base, FS)).toBe(false);
+    expect(decidirDormir({ ...base, luzSolar: 0 }, FS)).toBe(false);
     expect(decidirDormir({ ...base, dormindo: true, parada: false }, FS)).toBe(false);
     expect(decidirDormir({ ...base, dormindo: true, sono: 0.99 }, FS)).toBe(true);
     expect(decidirDormir({ ...base, dormindo: true, sono: 1 }, FS)).toBe(false);

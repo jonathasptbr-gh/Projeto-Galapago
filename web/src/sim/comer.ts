@@ -66,9 +66,11 @@ export interface DefsComer {
   fome_por_mordida: { padrao: number } & Record<string, number>;
   /** Com a fome acima disso ela não come (saciada). */
   saciada: number;
-  /** O tóxico: vida tirada e fome reposta (pouca ou nenhuma). */
-  toxico_vida: number;
+  /** O tóxico (E3b): segundos reais de envenenado por mordida e fome reposta (pouca ou nenhuma). */
+  toxico_veneno_s: number;
   toxico_fome: number;
+  /** E3b: a fruta suculenta repõe também sede, por espécie (`padrao` para as outras). */
+  sede_por_mordida: { padrao: number } & Record<string, number>;
   /** Sede reposta por segundo bebendo (inteira em 1 / isso s). */
   sede_por_segundo: number;
   /** Raio (u) em volta da criatura onde a água conta como beira. */
@@ -79,6 +81,13 @@ export function fomeDaMordida(defs: DefsComer, especie: string): number {
   if (ehToxico(especie)) return defs.toxico_fome;
   const v = defs.fome_por_mordida[especie];
   return typeof v === 'number' ? v : defs.fome_por_mordida.padrao;
+}
+
+/** E3b: sede reposta pela mordida (a fruta suculenta; o tóxico não). */
+export function sedeDaMordida(defs: DefsComer, especie: string): number {
+  if (ehToxico(especie)) return 0;
+  const v = defs.sede_por_mordida[especie];
+  return typeof v === 'number' ? v : defs.sede_por_mordida.padrao;
 }
 
 // --- o que foi comido ---------------------------------------------------------
@@ -192,6 +201,8 @@ export function procurarNoBuffer(
   especies: readonly string[],
   comidos: Comidos,
   melhor: Achado | null,
+  /** E3b: filtro da espécie (o instinto ignora o que ela recusa). */
+  aceita?: (especie: string) => boolean,
 ): Achado | null {
   const total = Math.floor(pontos.length / PASSO);
   let dMax = melhor ? melhor.d : alcance;
@@ -203,7 +214,7 @@ export function procurarNoBuffer(
     const dg = Math.hypot(gx - px, gz - pz), dc = Math.hypot(cx - px, cz - pz);
     if (dg > dMax && dc > dMax) continue;
     const especie = especies[pontos[o + 10]];
-    if (!especie || !seCome(especie)) continue;
+    if (!especie || !seCome(especie) || (aceita && !aceita(especie))) continue;
     const fen = fenologiaDe(pontos[o + 10]);
     if (!fen) continue;
     const s = pontos[o + 11] | 0;
@@ -262,9 +273,12 @@ export function decidirComer(c: {
   sede: number;
   naBeira: boolean;
   temComida: boolean;
+  /** E3b: já está bebendo (segue até encher); senão só começa abaixo de `saciada`. */
+  bebendo?: boolean;
 }, defs: DefsComer): AcaoComer {
   if (!c.ligada || c.morta || !c.parada || c.paradaS < defs.parado_para_agir) return 'nada';
-  if (c.naBeira && c.sede < 1) return 'beber';
+  // E3b: a sede que mal caiu (cheia) não prende ela na beira: começa abaixo de saciada.
+  if (c.naBeira && c.sede < 1 && (c.bebendo || c.sede < defs.saciada)) return 'beber';
   if (c.temComida && c.fome < defs.saciada && c.desdeMordidaS >= defs.segundos_por_mordida) return 'morder';
   return 'nada';
 }

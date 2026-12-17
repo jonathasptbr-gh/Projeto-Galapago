@@ -196,14 +196,14 @@ class Camada implements CamadaFruto {
   }
 
   /** E2: o comível mais perto do ponto (cena), ou `melhor`. */
-  procurar(p: THREE.Vector3, chaoY: number, fracao: number, alcance: number, alto: number, melhor: AchadoCena | null): AchadoCena | null {
+  procurar(p: THREE.Vector3, chaoY: number, fracao: number, alcance: number, alto: number, melhor: AchadoCena | null, aceita?: (especie: string) => boolean): AchadoCena | null {
     if (this.malha.parent === null) return melhor;
     _inv.copy(this.malha.matrixWorld).invert();
     _loc.copy(p).applyMatrix4(_inv);
     const yLoc = chaoY + (_loc.y - p.y);
     const r = this.malha.geometry.boundingSphere;
     if (r && Math.hypot(r.center.x - _loc.x, r.center.z - _loc.z) > r.radius + alcance) return melhor;
-    const achado = procurarNoBuffer(this.pontos, fracao, _loc.x, yLoc, _loc.z, alcance, alto, ESPECIES_FRUTO, COMIDOS, melhor ? melhor.achado : null);
+    const achado = procurarNoBuffer(this.pontos, fracao, _loc.x, yLoc, _loc.z, alcance, alto, ESPECIES_FRUTO, COMIDOS, melhor ? melhor.achado : null, aceita);
     return achado && achado !== melhor?.achado ? { achado, camada: this } : melhor;
   }
 
@@ -317,10 +317,11 @@ interface AchadoCena { achado: Achado; camada: Camada }
  */
 export function procurarComida(
   x: number, chaoY: number, z: number, fracao: number, alcance: number, alto: number,
+  aceita?: (especie: string) => boolean,
 ): { especie: string; x: number; z: number; comer: () => void } | null {
   _p.set(x, chaoY, z);
   let melhor: AchadoCena | null = null;
-  for (const c of vivas) melhor = c.procurar(_p, chaoY, fracao, alcance, alto, melhor);
+  for (const c of vivas) melhor = c.procurar(_p, chaoY, fracao, alcance, alto, melhor, aceita);
   if (!melhor) return null;
   const { achado, camada } = melhor;
   return {

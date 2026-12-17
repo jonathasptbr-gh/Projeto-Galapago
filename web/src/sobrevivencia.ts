@@ -19,10 +19,11 @@ import {
   type DefsNecessidades,
   type Evento,
 } from './sim/necessidades';
-import { COMIDOS, decidirComer, ehToxico, fomeDaMordida, nomeDoItem } from './sim/comer';
+import { COMIDOS, decidirComer, ehToxico, fomeDaMordida, nomeDoItem, sedeDaMordida } from './sim/comer';
+import { Afinidade, Recusas, decidirApagar, decidirIda, decidirMordida, forcaInstinto, hesitacaoDoTraco, ignoraComando, raioDoInstinto } from './sim/instinto';
 import { CicloDeVida, TRACOS, fatoresDoCiclo, nomeDoTraco, type Traco } from './sim/fases';
 import type { Corpo } from './sim/corpo';
-import { decidirDormir, passoMolhado, ritmoDoSono, temperaturaDoCalor, temperaturaSentida, type Ambiente } from './sim/frio_sono';
+import { decidirDormir, passoMolhado, podeDormirPorToque, ritmoDoSono, temperaturaDoCalor, temperaturaSentida, type Ambiente } from './sim/frio_sono';
 
 /**
  * SOBREVIVÊNCIA (esqueleto): a barra na tela, a opção em ⚙, a morte e o
@@ -35,9 +36,13 @@ import { decidirDormir, passoMolhado, ritmoDoSono, temperaturaDoCalor, temperatu
  * linha. Frio, calor e queimadura são ícones no canto da caixa. O trecho
  * zerado bloqueia (fome: habilidades; sede: corrida e pulo; sono: ela apaga).
  *
- * E2: parada perto da comida ela come; na beira da água, bebe (`sim/comer`).
- * E3: parada uns segundos com sono baixo, ou à noite, ela dorme; andar
- * acorda; chuva e água molham (`sim/frio_sono`).
+ * E2 → E3b: na beira da água ela bebe sozinha; come o que foi marcado (e vai
+ * até lá sozinha com a afinidade alta) ou, com o instinto de fome, o comível
+ * que não recusa; o tóxico envenena e ensina a recusa (`sim/comer`,
+ * `sim/instinto`).
+ * E3 → E3b: o toque no animal a faz deitar (sono < 50 %, ou < 80 % à noite);
+ * andar acorda; sono zerado: procura copa e apaga; chuva e água molham
+ * (`sim/frio_sono`). A afinidade oculta sobe e desce aos poucos.
  * E5: a vida começa como bola de pelo e cresce; ao anoitecer, uma vez por
  * noite, o relatório pausa o jogo (`sim/fases`).
  */
@@ -72,14 +77,34 @@ export interface Sobrevivencia {
   podeHabilidade(): boolean;
   /** E1b: eventos do corpo que custam (o pulo gasta sede). */
   eventosCorpo(eventos: readonly string[]): void;
+  /** E3b: o toque no próprio animal — deita (com sono) ou acorda. */
+  toqueNoAnimal(): void;
+  /**
+   * E3b: o traço do jogador começa (`inicio`: quanto ela hesita) ou termina
+   * (`fim`: o instinto pode ignorá-lo, a afinidade baixa pode largá-lo).
+   * `destino` é o fim do traço (m, mundo). Devolve a hesitação em segundos.
+   */
+  aoTraco(fase: 'inicio' | 'fim', destino: { x: number; z: number } | null): number;
 }
 
 export function criarSobrevivencia(opts: {
   sPorDia: number;
   /** A morte: guarda o que precisa antes do recomeço. */
   antesDoRecomeco: () => void;
-  /** E2: o comível mais perto ao alcance (e como comê-lo), ou `null`. */
-  procurarComida: (alcance: number, alto: number) => { especie: string; comer: () => void } | null;
+  /** E2: o comível mais perto ao alcance (e como comê-lo), ou `null`; `aceita` filtra a espécie (E3b). */
+  procurarComida: (alcance: number, alto: number, aceita?: (especie: string) => boolean) => { especie: string; x: number; z: number; comer: () => void } | null;
+  /** E3b: a comida marcada (m, mundo), ou `null`. */
+  comidaMarcada: () => { x: number; z: number; especie: string } | null;
+  /** E3b: a criatura (m, mundo). */
+  posicao: () => { x: number; z: number } | null;
+  /** E3b: a copa mais perto com cobertura `copaMin` até `raio` m, ou `null`. */
+  procurarAbrigo: (raio: number, copaMin: number) => { x: number; z: number } | null;
+  /** E3b: ela anda sozinha até o ponto (m, mundo). False = a rota foi recusada. */
+  irPara: (x: number, z: number) => boolean;
+  /** E3b: para a rota em curso (a dela ou a do jogador). */
+  cancelarRota: () => void;
+  /** E3b: está andando por uma rota? */
+  emRota: () => boolean;
   /** E2: a criatura está na beira (ou dentro) de alguma água, até `raio` u. */
   naBeira: (raio: number) => boolean;
   /** E2: a opção desligou — o comido volta à planta. */
@@ -101,6 +126,35 @@ export function criarSobrevivencia(opts: {
   /** B35: a medida de nascença do lobo (escala, pé e apoio das patas na pose de descanso). */
   let base: { escala: number; foot: number; apoio: [number, number, number, number] | null } | null = null;
   let mortoS = -1;
+  // E3b: afinidade (oculta), recusas, instinto, a ida sozinha e o abrigo.
+  const afinidade = new Afinidade(DEFS.afinidade);
+  const recusas = new Recusas();
+  /** Botão de teste: `null` = normal (não força); senão o valor travado. */
+  let afinidadeForcada: number | null = null;
+  /** O valor de antes do teste (volta a valer em NORMAL). */
+  let afinidadeAntes = DEFS.afinidade.inicial;
+  /** A ida sozinha até a comida (pela marca ou pelo instinto). */
+  let ida: { x: number; z: number; por: 'marca' | 'instinto'; s: number } | null = null;
+  /** O alvo que ela não alcançou (evita repetir a ida por `ida_evita_s`). */
+  let evitar: { x: number; z: number; s: number } | null = null;
+  /** A comida que o instinto enxerga agora (m, mundo). */
+  let instintoAlvo: { x: number; z: number; especie: string } | null = null;
+  let procuraS = 0;
+  /** Sono zerado: a copa que ela procura e há quanto tempo. */
+  let abrigo: { x: number; z: number; s: number } | null = null;
+  /** O fim de uma rota do jogador que ela vai largar (afinidade baixa), s reais. */
+  let largarEmS = -1;
+  /** A refeição em curso (a afinidade sobe uma vez por refeição). */
+  let semComerS = 1e9;
+  let bebendo = false;
+  /** A marca já recusada (o aviso e a perda de afinidade uma vez por marca). */
+  let recusouMarca = '';
+  const efetiva = (): number => afinidade.efetiva(nec.sono);
+  const forca = (): number => forcaInstinto(nec.fome / Math.max(1e-6, nec.vida), DEFS.instinto);
+  const pararIda = (): void => {
+    if (ida) opts.cancelarRota();
+    ida = null;
+  };
 
   const caixa = document.getElementById('necessidades');
   const caixaVida = document.getElementById('caixaVida');
@@ -132,6 +186,8 @@ export function criarSobrevivencia(opts: {
   const botao = document.getElementById('sobrevivencia') as HTMLButtonElement | null;
   const relogioBtn = document.getElementById('relogioTeste') as HTMLButtonElement | null;
   const reporBtn = document.getElementById('reporNecessidades') as HTMLButtonElement | null;
+  const baixarBtn = document.getElementById('baixarFomeSono') as HTMLButtonElement | null;
+  const afinidadeBtn = document.getElementById('afinidadeTeste') as HTMLButtonElement | null;
 
   const desenharOpcoes = (): void => {
     if (botao) {
@@ -144,6 +200,13 @@ export function criarSobrevivencia(opts: {
       relogioBtn.disabled = !ligada;
     }
     if (reporBtn) reporBtn.disabled = !ligada;
+    if (baixarBtn) baixarBtn.disabled = !ligada;
+    if (afinidadeBtn) {
+      const T = DEFS.afinidade.teste;
+      afinidadeBtn.textContent = `AFINIDADE (TESTE): ${afinidadeForcada === null ? 'NORMAL' : afinidadeForcada === T.alta ? 'ALTA' : 'BAIXA'}`;
+      afinidadeBtn.classList.toggle('on', afinidadeForcada !== null);
+      afinidadeBtn.disabled = !ligada;
+    }
     if (caixa) caixa.hidden = !ligada;
     // E1b: ligada, a estamina deixa de existir (a energia é a linha da barra).
     if (energiaEl) energiaEl.hidden = ligada;
@@ -206,7 +269,11 @@ export function criarSobrevivencia(opts: {
       opts.aoDesligar();
     }
     if (!ligada && avisoEl) avisoEl.hidden = true;
-    if (!ligada) dormindo = false;
+    if (!ligada) {
+      dormindo = false;
+      pararIda();
+      abrigo = null;
+    }
     desenharOpcoes();
     porte();
   });
@@ -227,6 +294,20 @@ export function criarSobrevivencia(opts: {
   reporBtn?.addEventListener('click', () => {
     nec.repor();
     desenharBarras();
+  });
+  // E3b (teste): fome e sono baixos, para ver o instinto e dormir pelo toque.
+  baixarBtn?.addEventListener('click', () => {
+    nec.fome = Math.min(nec.fome, 0.2 * nec.vida);
+    nec.sono = Math.min(nec.sono, 0.4 * nec.vida);
+    desenharBarras();
+  });
+  // E3b (teste): AFINIDADE NORMAL → ALTA → BAIXA (a forçada fica travada).
+  afinidadeBtn?.addEventListener('click', () => {
+    const T = DEFS.afinidade.teste;
+    if (afinidadeForcada === null) afinidadeAntes = afinidade.valor;
+    afinidadeForcada = afinidadeForcada === null ? T.alta : afinidadeForcada === T.alta ? T.baixa : null;
+    afinidade.valor = afinidadeForcada ?? afinidadeAntes;
+    desenharOpcoes();
   });
   desenharOpcoes();
   desenharBarras();
@@ -253,8 +334,6 @@ export function criarSobrevivencia(opts: {
   let beira = false;
   // E3: sono, frio e molhado.
   let dormindo = false;
-  /** Segundos reais parada sem comer nem beber (para se deitar). */
-  let quietaS = 0;
   let molhado = 0;
   let sentidaC: number | null = null;
   let calorC: number | null = null;
@@ -266,20 +345,26 @@ export function criarSobrevivencia(opts: {
     if (!avisoEl) return;
     if (avisoS > 0 && (avisoS -= dt) > 0) return;
     const partes: string[] = [];
-    if (nec.apagada) partes.push('APAGADA');
+    if (abrigo) partes.push('EXAUSTA');
+    else if (nec.apagada) partes.push('APAGADA');
     else if (dormindo) partes.push('DORMINDO');
     if (molhado > FS.molhado_aviso) partes.push('MOLHADO');
     const texto = partes.join(' · ');
     if (avisoEl.textContent !== texto) avisoEl.textContent = texto;
     avisoEl.hidden = !texto;
   };
-  /** E2: parada perto, come ou bebe (tempo real, sem o relógio de teste). */
+  /**
+   * E2 → E3b: beber sozinha na beira; morder o marcado ou, com o instinto, o
+   * comível ao alcance que ela não recusa (tempo real, sem o relógio de teste).
+   */
   const comerEBeber = (dt: number, acao: AcaoCorpo): void => {
     const parada = acao === 'parado';
     paradaS = parada ? paradaS + dt : 0;
     desdeMordida += dt;
+    semComerS += dt;
     if (!parada || paradaS < C.parado_para_agir) {
       beira = false;
+      bebendo = false;
       consultaS = 0;
       return;
     }
@@ -291,25 +376,136 @@ export function criarSobrevivencia(opts: {
     // E1b: saciada é relativo à caixa (a fome não passa da vida).
     const teto = Math.max(1e-6, nec.vida);
     const base = { ligada, morta: nec.morta, parada, paradaS, desdeMordidaS: desdeMordida, fome: nec.fome / teto, sede: nec.sede / teto, naBeira: beira };
-    const faz = decidirComer({ ...base, temComida: true }, C);
+    const faz = decidirComer({ ...base, temComida: true, bebendo }, C);
     if (faz === 'beber') {
-      quietaS = 0;
+      if (!bebendo) afinidade.atender('beber', nec.sede / teto);
+      bebendo = true;
       nec.beber(dt, C.sede_por_segundo);
       avisar(nec.sede >= teto ? 'SEDE MATADA' : 'BEBENDO', 0.8);
       return;
     }
+    bebendo = false;
     if (faz !== 'morder') return;
     desdeMordida = 0;
-    const achado = opts.procurarComida(C.alcance, C.alcance_alto);
+    // A marcada ao alcance vence; sem ela, só o instinto faz comer.
+    const marcada = opts.comidaMarcada();
+    const f = forca();
+    let achado = marcada ? opts.procurarComida(C.alcance, C.alcance_alto, (e) => e === marcada.especie) : null;
+    const pelaMarca = !!achado;
+    if (!achado && f > 0) achado = opts.procurarComida(C.alcance, C.alcance_alto, (e) => !recusas.recusa(e));
     if (!achado) return;
-    quietaS = 0;
+    const nome = nomeDoItem(achado.especie);
+    const decide = decidirMordida({ especie: achado.especie, marcada: pelaMarca, forca: f, efetiva: efetiva(), recusas }, DEFS.afinidade);
+    const idMarca = marcada ? `${marcada.x.toFixed(2)},${marcada.z.toFixed(2)}` : '';
+    if (decide === 'recusa') {
+      if (recusouMarca !== idMarca) {
+        recusouMarca = idMarca;
+        afinidade.mandouRecusado(false);
+        avisar(`RECUSA ${nome}`, 2);
+      }
+      return;
+    }
+    if (decide !== 'morde') return;
+    const jaRecusava = recusas.recusa(achado.especie);
     achado.comer();
     const toxico = ehToxico(achado.especie);
-    const nome = nomeDoItem(achado.especie);
-    const morreu = nec.comer(fomeDaMordida(C, achado.especie), toxico ? C.toxico_vida : 0);
-    avisar(toxico ? `${nome}: FEZ MAL` : `COMEU ${nome}`, toxico ? 2.4 : 1.6);
+    if (pelaMarca && jaRecusava) afinidade.mandouRecusado(true);
+    if (semComerS > 10) afinidade.atender('comer', nec.fome / teto);
+    semComerS = 0;
+    let morreu = false;
+    if (toxico) {
+      nec.envenenar(C.toxico_veneno_s);
+      const g = recusas.passouMal(achado.especie);
+      avisar(`${nome}: FEZ MAL${g > 1 ? ` (RECUSA ${g})` : ''}`, 2.4);
+    } else {
+      morreu = nec.comer(fomeDaMordida(C, achado.especie), 0, sedeDaMordida(C, achado.especie));
+      avisar(`COMEU ${nome}`, 1.6);
+    }
     desenharBarras();
     if (morreu) morrer();
+  };
+
+  /**
+   * E3b: a ida sozinha. Pela MARCA (afinidade efetiva alta ou sono
+   * controlado) ou pelo INSTINTO (fome baixa: o comível mais perto que ela
+   * não recusa, num raio que cresce com a fome). Chegou (a rota acabou), fica
+   * parada e a mordida faz o resto.
+   */
+  const quadroDaIda = (dt: number, ocupadaJogador: boolean): void => {
+    const f = forca();
+    if ((procuraS -= dt) <= 0) {
+      procuraS = DEFS.instinto.procura_s;
+      const r = raioDoInstinto(f, DEFS.instinto);
+      instintoAlvo = f > 0 ? opts.procurarComida(r, C.alcance_alto, (e) => !recusas.recusa(e)) : null;
+    }
+    const pos = opts.posicao();
+    if (evitar && (evitar.s -= dt) <= 0) evitar = null;
+    if (ida) {
+      ida.s += dt;
+      const perto = !!pos && Math.hypot(ida.x - pos.x, ida.z - pos.z) <= C.alcance * 0.9;
+      // Chegou (a rota acabou ou já alcança): para e a mordida faz o resto.
+      if (!opts.emRota() || perto) {
+        if (perto) opts.cancelarRota();
+        // Chegou ou a rota acabou: não volta a ir ao mesmo ponto já (o fruto
+        // alto demais, ou fora do caminho, não a prende num vaivém).
+        evitar = { x: ida.x, z: ida.z, s: DEFS.instinto.ida_evita_s };
+        ida = null;
+      } else if (ida.s >= DEFS.instinto.ida_prazo_s) {
+        // Não alcançou (tronco, água, barranco): desiste e evita o alvo um tempo.
+        evitar = { x: ida.x, z: ida.z, s: DEFS.instinto.ida_evita_s };
+        pararIda();
+      }
+      return;
+    }
+    const teto = Math.max(1e-6, nec.vida);
+    const marcada = opts.comidaMarcada();
+    const decide = decidirIda({
+      ocupada: ocupadaJogador || dormindo || nec.apagada || !pos,
+      saciada: nec.fome / teto >= C.saciada,
+      marcada, instinto: instintoAlvo, forca: f, efetiva: efetiva(), recusas,
+    }, DEFS.instinto, DEFS.afinidade);
+    if (!decide.ir || !pos) return;
+    const alvo = decide.por === 'marca' ? marcada! : instintoAlvo!;
+    // Já ao alcance: não anda, a mordida resolve.
+    if (Math.hypot(alvo.x - pos.x, alvo.z - pos.z) <= C.alcance * 0.9) return;
+    if (evitar && Math.hypot(alvo.x - evitar.x, alvo.z - evitar.z) < 0.5) return;
+    // Para ao lado da comida (a ~0,7 m, do lado dela): o fruto da árvore
+    // fica junto do tronco, e a célula do tronco recusa a rota.
+    const d = Math.hypot(alvo.x - pos.x, alvo.z - pos.z);
+    const k = Math.max(0, d - 0.7) / d;
+    if (!opts.irPara(pos.x + (alvo.x - pos.x) * k, pos.z + (alvo.z - pos.z) * k)) {
+      evitar = { x: alvo.x, z: alvo.z, s: DEFS.instinto.ida_evita_s };
+      return;
+    }
+    ida = { x: alvo.x, z: alvo.z, por: decide.por, s: 0 };
+    if (decide.por === 'instinto') avisar('FOME: VAI COMER', 1.2);
+  };
+
+  /** E3b: sono zerado — procura a copa mais perto; sem ela, ou se demora, apaga onde está. */
+  const quadroDoAbrigo = (dt: number): void => {
+    if (!nec.apagada) {
+      abrigo = null;
+      return;
+    }
+    if (!apagadaAntes) {
+      pararIda();
+      const a = opts.procurarAbrigo(DEFS.instinto.abrigo_raio_m, DEFS.instinto.abrigo_copa);
+      const pos = opts.posicao();
+      if (a && pos && Math.hypot(a.x - pos.x, a.z - pos.z) > 1) {
+        abrigo = opts.irPara(a.x, a.z) ? { ...a, s: 0 } : null;
+        avisar(abrigo ? 'EXAUSTA: PROCURA ABRIGO' : 'APAGOU DE SONO', 2.4);
+      } else avisar('APAGOU DE SONO', 2.4);
+      return;
+    }
+    if (!abrigo) return;
+    abrigo.s += dt;
+    const pos = opts.posicao();
+    const chegou = !opts.emRota() || (!!pos && Math.hypot(abrigo.x - pos.x, abrigo.z - pos.z) <= 0.8);
+    if (decidirApagar({ abrigo: true, procurandoS: abrigo.s, chegou }, DEFS.instinto) === 'deita') {
+      abrigo = null;
+      opts.cancelarRota();
+      avisar('APAGOU DE SONO', 2.4);
+    }
   };
 
   /** A opção está valendo agora (ligada, viva e sem o relatório aberto). */
@@ -335,9 +531,9 @@ export function criarSobrevivencia(opts: {
         amb = opts.ambiente();
       }
       const parada = acao === 'parado';
-      quietaS = parada ? quietaS + dt : 0;
-      // E1b: apagada (sono zerado), ela dorme onde está, parada ou não.
-      dormindo = nec.apagada || (amb ? decidirDormir({ dormindo, parada, paradaS: quietaS, sono: nec.sono, luzSolar: amb.luzSolar }, FS) : false);
+      // E1b: apagada (sono zerado), ela dorme, parada ou não. E3b: deitar é
+      // pelo toque no animal (`toqueNoAnimal`); andar acorda.
+      dormindo = nec.apagada || (amb ? decidirDormir({ dormindo, parada, sono: nec.sono, luzSolar: amb.luzSolar }, FS) : dormindo && parada);
       if (amb) {
         molhado = passoMolhado(molhado, amb, dt, FS);
         sentidaC = temperaturaSentida(amb, molhado, FS);
@@ -357,8 +553,20 @@ export function criarSobrevivencia(opts: {
       }
       if (passoDaOpcao(ligada, nec, dt, relogio, acao, ambPasso)) morrer();
       else {
-        if (nec.apagada && !apagadaAntes) avisar('APAGOU DE SONO', 2.4);
+        quadroDoAbrigo(dt);
         apagadaAntes = nec.apagada;
+        // E3b: a afinidade (oculta) no tempo do E1; o botão de teste a trava.
+        const teto = Math.max(1e-6, nec.vida);
+        afinidade.passo((dt * relogio) / opts.sPorDia, dt, [nec.fome / teto, nec.sede / teto, nec.sono / teto], acao !== 'parado' && !ida && !abrigo);
+        if (afinidadeForcada !== null) afinidade.valor = afinidadeForcada;
+        // E3b: afinidade baixa — às vezes ela larga a rota do jogador no meio.
+        if (largarEmS >= 0 && (largarEmS -= dt) < 0) {
+          if (opts.emRota() && !ida && !abrigo) {
+            opts.cancelarRota();
+            avisar('LARGOU A ROTA', 1.4);
+          }
+        }
+        quadroDaIda(dt, opts.emRota() && !ida && !abrigo);
         if (!dormindo) comerEBeber(dt, acao);
         mostrarEstado(dt);
       }
@@ -381,7 +589,10 @@ export function criarSobrevivencia(opts: {
         ligada, relogio, ...nec.estado(),
         fase: ciclo.fase().nome, idadeDias: Number(ciclo.idadeDias.toFixed(3)), relatorio: ciclo.relatorioAberto,
         ganhos: { ...ciclo.ganhos }, escolhas: ciclo.escolhas.length,
-        dormindo, molhado: r1(molhado), sentidaC: sentidaC === null ? null : r1(sentidaC),
+        dormindo, molhado: r1(molhado), venenoS: r1(nec.venenoS),
+        afinidade: r1(afinidade.valor), afinidadeEfetiva: r1(efetiva()), afinidadeForcada, recusas: recusas.estado(),
+        instinto: r1(forca()), instintoAlvo: instintoAlvo ? { x: r1(instintoAlvo.x), z: r1(instintoAlvo.z), especie: instintoAlvo.especie } : null,
+        ida: ida ? { ...ida } : null, abrigo: abrigo ? { ...abrigo } : null, largarEmS: r1(largarEmS), sentidaC: sentidaC === null ? null : r1(sentidaC),
         calorC: calorC === null ? null : r1(calorC), escala: lobo ? Number(lobo.root.scale.x.toFixed(4)) : null,
       };
     },
@@ -406,14 +617,59 @@ export function criarSobrevivencia(opts: {
       const b = on ? nec.bloqueios() : null;
       corpo.bloqueio.correr = !!b?.correr;
       corpo.bloqueio.pular = !!b?.pular;
-      corpo.bloqueio.quieta = !!b?.semControle;
+      // E3b: exausta, ela anda sozinha até a copa (a rota é dela, não do jogador).
+      corpo.bloqueio.quieta = !!b?.semControle && !abrigo;
       // Apagada, a rota (ou o traço ao vivo) não vale: ela ignora o comando.
-      if (b?.semControle && corpo.emRota()) corpo.cancelarRota();
+      if (b?.semControle && !abrigo && corpo.emRota()) corpo.cancelarRota();
     },
     pausado: () => ligada && ciclo.relatorioAberto && !nec.morta,
     comando(acao) {
       if (!ativa() || acao === 'soltar_segurar') return true;
-      return nec.gastar('comando');
+      if (!nec.gastar('comando')) return false;
+      afinidade.comando();
+      return true;
+    },
+    toqueNoAnimal() {
+      if (!ativa() || nec.apagada || ciclo.relatorioAberto) return;
+      if (dormindo) {
+        dormindo = false;
+        avisar('ACORDOU', 1.2);
+        return;
+      }
+      const luz = amb ? amb.luzSolar : 1;
+      if (!podeDormirPorToque(nec.sono / Math.max(1e-6, nec.vida), luz, FS)) {
+        avisar('SEM SONO', 1.2);
+        return;
+      }
+      pararIda();
+      opts.cancelarRota();
+      afinidade.atender('dormir', nec.sono / Math.max(1e-6, nec.vida));
+      dormindo = true;
+      avisar('DEITOU', 1.2);
+    },
+    aoTraco(fase, destino) {
+      if (!ativa()) return 0;
+      // O traço do jogador manda: a ida sozinha para.
+      if (ida) ida = null;
+      if (fase === 'inicio') {
+        largarEmS = -1;
+        return hesitacaoDoTraco(efetiva(), 1, DEFS.afinidade).esperaS;
+      }
+      const pos = opts.posicao();
+      // Instinto: o traço que a afasta da comida é ignorado (chance = força).
+      if (pos && destino && instintoAlvo) {
+        const dir = { x: destino.x - pos.x, y: destino.z - pos.z };
+        const dirComida = { x: instintoAlvo.x - pos.x, y: instintoAlvo.z - pos.z };
+        if (ignoraComando(forca(), dir, dirComida, Math.random())) {
+          opts.cancelarRota();
+          avisar('QUER COMER', 1.4);
+          return 0;
+        }
+      }
+      // Afinidade baixa: às vezes larga a rota no meio.
+      const h = hesitacaoDoTraco(efetiva(), Math.random(), DEFS.afinidade);
+      largarEmS = h.larga ? 0.6 + Math.random() * 1.4 : -1;
+      return 0;
     },
     habilidade(nome) {
       return ativa() ? nec.gastar(nome) : true;

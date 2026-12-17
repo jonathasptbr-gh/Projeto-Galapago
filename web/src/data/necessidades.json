@@ -26,11 +26,14 @@
   "fraco_velocidade": 0.6,
   "sono_acorda": 0.25,
   "queimadura_vida_s": 0.03,
-  "queimadura_dura_s": 4
+  "queimadura_dura_s": 4,
+  "veneno_vida_s": 0.006,
+  "veneno_sede_s": 0.003,
+  "veneno_max_s": 60
  },
  "relogio_teste": [1, 10, 60],
  "segundos_morto": 3,
- "_leia_comer": "E2 do esqueleto (2026-12-16): comer e beber ao PARAR PERTO. Parada há `parado_para_agir` s, a criatura bebe se está na beira de qualquer água (ou dentro dela, até `beira` u) e com sede — `sede_por_segundo` em segundos reais, sem o relógio de teste —; senão, se a fome está abaixo de `saciada`, morde o comível mais perto a cada `segundos_por_mordida`: fruto maduro ou caído, planta de chão ou cogumelo (F1/F2), até `alcance` u na horizontal e `alcance_alto` acima do chão dela (o fruto alto da copa fica fora; o caído não). `fome_por_mordida` por espécie da camada de fruto (`padrao` para as outras). O tóxico do registro (azevinho, mata-moscas) repõe `toxico_fome` e tira `toxico_vida` da vida. E1b: comer e beber enchem só até a vida (a caixa ferida aperta). Números provisórios.",
+ "_leia_comer": "E2 do esqueleto (2026-12-16): comer e beber ao PARAR PERTO. Parada há `parado_para_agir` s, a criatura bebe se está na beira de qualquer água (ou dentro dela, até `beira` u) e com sede — `sede_por_segundo` em segundos reais, sem o relógio de teste —; senão, se a fome está abaixo de `saciada`, morde o comível mais perto a cada `segundos_por_mordida`: fruto maduro ou caído, planta de chão ou cogumelo (F1/F2), até `alcance` u na horizontal e `alcance_alto` acima do chão dela (o fruto alto da copa fica fora; o caído não). `fome_por_mordida` por espécie da camada de fruto (`padrao` para as outras). O tóxico do registro (azevinho, mata-moscas) repõe `toxico_fome` e (E3b) acende o ícone de envenenado por `toxico_veneno_s` s reais (`veneno_vida_s` da vida e `veneno_sede_s` da sede por segundo, do bloco `barra`, somando até `veneno_max_s`). E3b: só come o marcado ou, com o instinto de fome, o que não recusa; a fruta suculenta repõe também `sede_por_mordida`. E1b: comer e beber enchem só até a vida (a caixa ferida aperta). Números provisórios.",
  "comer": {
   "parado_para_agir": 0.4,
   "segundos_por_mordida": 0.8,
@@ -38,15 +41,16 @@
   "alcance_alto": 1.4,
   "fome_por_mordida": {"padrao": 0.05, "macieira": 0.15, "pereira": 0.15, "castanheiro": 0.1, "carvalho": 0.06, "cerejeira": 0.05, "amora": 0.04, "framboesa": 0.04, "mirtilo": 0.03, "morango": 0.04, "rosa_mosqueta": 0.04, "cenoura": 0.15, "boleto": 0.15, "ostra": 0.12},
   "saciada": 0.98,
-  "toxico_vida": 0.25,
+  "toxico_veneno_s": 20,
   "toxico_fome": 0,
+  "sede_por_mordida": {"padrao": 0, "macieira": 0.05, "pereira": 0.05, "cerejeira": 0.03, "amora": 0.02, "framboesa": 0.02, "mirtilo": 0.015, "morango": 0.02, "rosa_mosqueta": 0.01},
   "sede_por_segundo": 0.2,
   "beira": 1.2
  },
- "_leia_frio_sono": "E3 do esqueleto (2026-12-16), refeito no E1b. DORMIR: parada há `parado_para_dormir` s reais sem comer nem beber, com o sono abaixo de `sono_para_deitar` ou à noite (`luzSolar` < `luz_noite`), ela se deita; andar acorda; de dia, com o sono cheio, acorda sozinha. Dormindo ao relento o sono vai de 0 a 1 em `horas_para_descansar` horas de jogo (8 h ≈ 2 min reais), `fator_abrigo_sono` vezes mais rápido sob copa cheia ou na toca; fome e sede caem a `fator_dormindo` do gasto parado. FRIO (ícone): sentida = ar (estação + hora + clima) + lugar (GL1) − molhado × `molhado_c` + abrigo × `abrigo_c`; abaixo de `limiar_c` acende o ícone, que tira `frio_vida_dia` da vida por dia de jogo (pouco e constante) e gasta `frio_fome_dia_por_grau` de fome por grau abaixo, os dois divididos pela resistência ao frio da fase (E5). CALOR (ícone): sentida para o calor = ar + lugar − molhado × `molhado_c` − sombra × `abrigo_calor_c`; acima de `limiar_calor_c` acende o ícone, que tira `calor_vida_dia` e gasta `calor_sede_dia_por_grau` de sede por grau acima. MOLHADO: chuva cheia a céu aberto molha de 0 a 1 em `chuva_molha_s` s reais (a copa e a toca abrigam), água a partir de `agua_molha` u molha na hora, seca em `secar_s` s. Tudo no tempo do E1 (real × RELÓGIO DE TESTE), menos dormir e molhar, que são em segundos reais. Números provisórios.",
+ "_leia_frio_sono": "E3 do esqueleto (2026-12-16), refeito no E1b. DORMIR (E3b): o toque no animal a faz deitar com o sono abaixo de `sono_toque_dia`, ou à noite (`luzSolar` < `luz_noite`) abaixo de `sono_toque_noite`; andar acorda; de dia, com o sono cheio, acorda sozinha. Dormindo ao relento o sono vai de 0 a 1 em `horas_para_descansar` horas de jogo (8 h ≈ 2 min reais), `fator_abrigo_sono` vezes mais rápido sob copa cheia ou na toca; fome e sede caem a `fator_dormindo` do gasto parado. FRIO (ícone): sentida = ar (estação + hora + clima) + lugar (GL1) − molhado × `molhado_c` + abrigo × `abrigo_c`; abaixo de `limiar_c` acende o ícone, que tira `frio_vida_dia` da vida por dia de jogo (pouco e constante) e gasta `frio_fome_dia_por_grau` de fome por grau abaixo, os dois divididos pela resistência ao frio da fase (E5). CALOR (ícone): sentida para o calor = ar + lugar − molhado × `molhado_c` − sombra × `abrigo_calor_c`; acima de `limiar_calor_c` acende o ícone, que tira `calor_vida_dia` e gasta `calor_sede_dia_por_grau` de sede por grau acima. MOLHADO: chuva cheia a céu aberto molha de 0 a 1 em `chuva_molha_s` s reais (a copa e a toca abrigam), água a partir de `agua_molha` u molha na hora, seca em `secar_s` s. Tudo no tempo do E1 (real × RELÓGIO DE TESTE), menos dormir e molhar, que são em segundos reais. Números provisórios.",
  "frio_sono": {
-  "parado_para_dormir": 3,
-  "sono_para_deitar": 0.7,
+  "sono_toque_dia": 0.5,
+  "sono_toque_noite": 0.8,
   "luz_noite": 0.3,
   "horas_para_descansar": 8,
   "fator_abrigo_sono": 2,
@@ -76,5 +80,40 @@
   "luz_dia": 0.6,
   "chance": 0.6,
   "ganho": 0.1
+ },
+ "_leia_instinto": "E3b do esqueleto (2026-12-17; conceito em docs/conceito/nucleo.md#comer-beber-e-dormir). INSTINTO DE FOME: abaixo de `inicio` de fome (fração da caixa) a força cresce de 0 a 1 (fome zerada); ela enxerga comida de `raio_min_m` a `raio_max_m` conforme a força e, com a força a partir de `forca_desvia`, vai sozinha ao comível mais perto que não recusa e ignora, com chance igual à força, o traço que a afasta dele. A procura roda a cada `procura_s` s reais. A ida sozinha (marca ou instinto) termina ao chegar ao alcance; sem chegar em `ida_prazo_s` s reais (tronco, água, barranco), desiste e evita aquele alvo por `ida_evita_s` s. SONO ZERADO: ela procura copa com cobertura a partir de `abrigo_copa` até `abrigo_raio_m` e anda até lá sem obedecer; sem copa, ou depois de `abrigo_prazo_s` s reais, apaga onde está. Números provisórios.",
+ "instinto": {
+  "inicio": 0.6,
+  "raio_min_m": 4,
+  "raio_max_m": 14,
+  "forca_desvia": 0.2,
+  "procura_s": 0.5,
+  "ida_prazo_s": 12,
+  "ida_evita_s": 20,
+  "abrigo_raio_m": 12,
+  "abrigo_copa": 0.6,
+  "abrigo_prazo_s": 8
+ },
+ "_leia_afinidade": "E3b do esqueleto: AFINIDADE MÍNIMA, oculta (0..1, começa em `inicial`; só no registro e no botão de teste). SOBE `atendida` a cada necessidade atendida com o trecho abaixo de `atendida_abaixo` (comer, beber, dormir pelo toque) e `explorar_dia` por dia de jogo andando junto. DESCE `baixo_dia` por dia e por trecho abaixo de `baixo` (sobretudo), `comando_demais` por comando além de `comandos_max` em `comandos_janela_s` s reais e, ao mandar comer o recusado, `recusado_obedece` (comeu) ou `recusado_recusa` (recusou). SONO CONTROLADO: com o sono a partir de `sono_controlado` soma `bonus_sono` (a efetiva). PESA EM: efetiva a partir de `seguir_marca`, ela vai sozinha à comida marcada; abaixo de `hesita_abaixo`, hesita no traço até `hesita_max_s` e o larga no meio com chance até `larga_max`; o recusado de grau 1, 2 e 3+ só é comido (marcado) com a efetiva a partir de `recusa_limiar`. `teste` são os valores do botão AFINIDADE (TESTE). Números provisórios.",
+ "afinidade": {
+  "inicial": 0.5,
+  "atendida": 0.03,
+  "atendida_abaixo": 0.5,
+  "explorar_dia": 0.05,
+  "baixo_dia": 0.15,
+  "baixo": 0.25,
+  "comandos_max": 12,
+  "comandos_janela_s": 10,
+  "comando_demais": 0.002,
+  "recusado_obedece": 0.08,
+  "recusado_recusa": 0.02,
+  "sono_controlado": 0.5,
+  "bonus_sono": 0.15,
+  "seguir_marca": 0.55,
+  "hesita_abaixo": 0.45,
+  "hesita_max_s": 1.2,
+  "larga_max": 0.3,
+  "recusa_limiar": [0.4, 0.65, 0.85],
+  "teste": {"alta": 0.9, "baixa": 0.15}
  }
 }

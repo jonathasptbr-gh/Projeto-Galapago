@@ -313,6 +313,8 @@ export class Corpo {
    * o de sempre.
    */
   bloqueio = { correr: false, pular: false, quieta: false };
+  /** E3b: segundos que ela ainda hesita antes de seguir o traço (afinidade baixa). */
+  hesitarS = 0;
   caminhadaMaxPx = 45;
   /**
    * Regra EXTERNA de terreno (neve funda/trilha, ver `RegraTerreno`), em
@@ -1531,6 +1533,11 @@ export class Corpo {
     if (this.atordoadoT > 0) return;
     // E1b: apagada (sono zerado), ela fica deitada onde está.
     if (this.bloqueio.quieta) return;
+    // E3b: afinidade baixa — ela hesita um pouco antes de seguir o traço.
+    if (this.hesitarS > 0) {
+      this.hesitarS = Math.max(0, this.hesitarS - dt);
+      return;
+    }
     // E2b: no ar do bote quem move é o próprio bote; a rota espera o pouso
     if (this._bote) {
       this._checarMarcas(alvos);

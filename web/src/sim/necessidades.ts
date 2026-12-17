@@ -21,6 +21,7 @@
 import type { DefsComer } from './comer';
 import type { DefsFrioSono } from './frio_sono';
 import type { DefsFases } from './fases';
+import type { DefsAfinidade, DefsInstinto } from './instinto';
 
 export type Necessidade = 'fome' | 'sede' | 'sono';
 export const NECESSIDADES: readonly Necessidade[] = ['fome', 'sede', 'sono'];
@@ -45,8 +46,8 @@ export const HABILIDADES: readonly (Evento | EventoContinuo)[] = ['cratera', 'ag
 const MOVIMENTO: readonly Evento[] = ['pulo', 'bote'];
 
 /** Ícones do canto da caixa. */
-export type Icone = 'frio' | 'calor' | 'queimadura';
-export const ICONES: readonly Icone[] = ['frio', 'calor', 'queimadura'];
+export type Icone = 'frio' | 'calor' | 'queimadura' | 'veneno';
+export const ICONES: readonly Icone[] = ['frio', 'calor', 'queimadura', 'veneno'];
 
 export interface DefsBarra {
   /** Gasto por dia de jogo em cada ação (dormindo vale o de `parado` × `fator_dormindo`). */
@@ -69,6 +70,11 @@ export interface DefsBarra {
   queimadura_vida_s: number;
   /** Queimadura: segundos reais que dura depois de sair do fogo. */
   queimadura_dura_s: number;
+  /** E3b — envenenado (tóxico): vida e sede por segundo real enquanto dura. */
+  veneno_vida_s: number;
+  veneno_sede_s: number;
+  /** Teto (s reais) do veneno acumulado por mordidas seguidas. */
+  veneno_max_s: number;
 }
 
 export interface DefsNecessidades {
@@ -81,6 +87,10 @@ export interface DefsNecessidades {
   frio_sono: DefsFrioSono;
   /** E5: fases da vida e relatório noturno. */
   fases: DefsFases;
+  /** E3b: instinto de fome e procura de abrigo. */
+  instinto: DefsInstinto;
+  /** E3b: afinidade mínima (oculta). */
+  afinidade: DefsAfinidade;
 }
 
 /** E3: o que o lugar e o corpo dão ao passo (sem isto, não há frio, calor nem sono). */
@@ -125,6 +135,8 @@ export class Necessidades {
   calor = false;
   /** Segundos reais de queimadura que ainda faltam. */
   queimaduraS = 0;
+  /** E3b: segundos reais de veneno que ainda faltam (ícone de envenenado). */
+  venenoS = 0;
   /** Sono zerado: apagou e ignora os comandos até o sono voltar a `sono_acorda`. */
   apagada = false;
   /** E4: o dano direto que matou (mordida); vence a necessidade na frase. */
@@ -178,6 +190,14 @@ export class Necessidades {
       this.queimaduraS -= s;
       dano += B.queimadura_vida_s * s;
       icone = 'fogo';
+    }
+    // E3b: envenenado — dano baixo por segundo por um tempo, gastando sede.
+    if (this.venenoS > 0 && dtReal > 0) {
+      const s = Math.min(this.venenoS, dtReal);
+      this.venenoS -= s;
+      dano += B.veneno_vida_s * s;
+      this.sede -= B.veneno_sede_s * s;
+      icone = 'veneno';
     }
     this.fome = Math.max(0, this.fome);
     this.sede = Math.max(0, this.sede);
@@ -249,18 +269,25 @@ export class Necessidades {
     for (const n of NECESSIDADES) this[n] = Math.max(0, this[n] - (r[n] ?? 0) * vezes);
   }
 
+  /** E3b: o tóxico acende o ícone de envenenado por `s` s reais (soma, até o teto). */
+  envenenar(s: number): void {
+    if (!this.morta && s > 0) this.venenoS = Math.min(this.defs.barra.veneno_max_s, this.venenoS + s);
+  }
+
   /** E4: estar no fogo acende (ou renova) a queimadura. */
   queimar(): void {
     if (!this.morta) this.queimaduraS = this.defs.barra.queimadura_dura_s;
   }
 
   /**
-   * E2: uma mordida — repõe `fome` (até a vida) e tira `vida` (o tóxico).
-   * Devolve true se a mordida matou.
+   * E2: uma mordida — repõe `fome` (até a vida) e tira `vida` (dano direto;
+   * o tóxico do E3b é `envenenar`). E3b: a fruta suculenta repõe também
+   * `sede`. Devolve true se a mordida matou.
    */
-  comer(fome: number, vida = 0): boolean {
+  comer(fome: number, vida = 0, sede = 0): boolean {
     if (this.morta) return false;
     this.fome = Math.min(clamp01(this.vida), this.fome + Math.max(0, fome));
+    if (sede > 0) this.sede = Math.min(clamp01(this.vida), this.sede + sede);
     if (vida > 0) {
       this.vida = Math.max(0, this.vida - vida);
       this.apertar();
@@ -286,6 +313,7 @@ export class Necessidades {
     this.sede = teto;
     this.sono = teto;
     this.queimaduraS = 0;
+    this.venenoS = 0;
     this.apagada = false;
     this.causa = null;
   }
@@ -308,6 +336,7 @@ export class Necessidades {
     if (this.frio) r.push('frio');
     if (this.calor) r.push('calor');
     if (this.queimaduraS > 0) r.push('queimadura');
+    if (this.venenoS > 0) r.push('veneno');
     return r;
   }
 

@@ -2,9 +2,9 @@
  * NOITE, SONO E FRIO (E3 do esqueleto, 2026-12-16). Regra pura, sem DOM nem
  * relógio; números no bloco `frio_sono` de `dados/necessidades.json`.
  *
- * - **Dormir** (forma: parar e esperar, sem botão): parada há
- *   `parado_para_dormir` s reais com sono baixo, ou à noite, ela se deita;
- *   andar acorda; com o sono cheio de dia ela acorda sozinha. Dormindo, o
+ * - **Dormir** (E3b: pelo toque no animal): com o sono abaixo da metade, ou
+ *   à noite abaixo de 80 %, tocar nela a faz deitar; andar acorda; com o
+ *   sono cheio de dia ela acorda sozinha. Dormindo, o
  *   sono sobe (mais rápido sob copa ou na toca) e fome e sede caem devagar.
  * - **Frio:** a temperatura sentida é a do ar (estação, hora e clima) mais a
  *   do lugar (GL1: latitude e altitude), menos o molhado, mais o abrigo.
@@ -17,10 +17,10 @@
  */
 
 export interface DefsFrioSono {
-  /** Segundos reais parada antes de se deitar. */
-  parado_para_dormir: number;
-  /** Com o sono abaixo disto ela se deita também de dia. */
-  sono_para_deitar: number;
+  /** E3b: o toque no animal a faz deitar com o sono abaixo disto (de dia)… */
+  sono_toque_dia: number;
+  /** …e à noite abaixo disto. */
+  sono_toque_noite: number;
   /** `luzSolar` abaixo disto é noite (ela se deita mesmo descansada). */
   luz_noite: number;
   /** Horas de jogo dormindo ao relento para encher o sono de 0 a 1. */
@@ -104,18 +104,25 @@ export function ritmoDoSono(a: Pick<Ambiente, 'copa' | 'toca'>, d: DefsFrioSono)
 }
 
 /**
- * Dorme neste quadro? `paradaS` são os segundos reais parada sem comer nem
- * beber. Andar acorda; de dia, com o sono cheio, ela acorda sozinha.
+ * E3b: o toque no animal a faz deitar? Com o sono abaixo de `sono_toque_dia`
+ * (a metade), ou à noite abaixo de `sono_toque_noite` (80 %).
+ */
+export function podeDormirPorToque(sono: number, luzSolar: number, d: DefsFrioSono): boolean {
+  const noite = luzSolar < d.luz_noite;
+  return sono < (noite ? d.sono_toque_noite : d.sono_toque_dia);
+}
+
+/**
+ * Segue dormindo neste quadro? (E3b: deitar é pelo toque no animal ou pelo
+ * sono zerado; parar não deita mais.) Andar acorda; de dia, com o sono cheio,
+ * ela acorda sozinha; à noite segue deitada.
  */
 export function decidirDormir(c: {
   dormindo: boolean;
   parada: boolean;
-  paradaS: number;
   sono: number;
   luzSolar: number;
 }, d: DefsFrioSono): boolean {
-  if (!c.parada) return false;
-  const noite = c.luzSolar < d.luz_noite;
-  if (c.dormindo) return noite || c.sono < 1;
-  return c.paradaS >= d.parado_para_dormir && (noite || c.sono < d.sono_para_deitar);
+  if (!c.dormindo || !c.parada) return false;
+  return c.luzSolar < d.luz_noite || c.sono < 1;
 }

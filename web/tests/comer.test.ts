@@ -85,15 +85,12 @@ describe('comer e beber (E2)', () => {
     expect(m.vida).toBe(1);
   });
 
-  it('o tóxico faz mal: tira vida, não repõe fome e pode matar', () => {
+  it('o dano direto da mordida (comer com vida) ainda mata com a causa veneno', () => {
     const n = new Necessidades(DEFS, S_DIA);
     n.fome = 0.5;
     expect(fomeDaMordida(C, 'mata_moscas')).toBe(C.toxico_fome);
-    n.comer(fomeDaMordida(C, 'mata_moscas'), C.toxico_vida);
-    expect(n.vida).toBeCloseTo(1 - C.toxico_vida, 6);
-    expect(n.fome).toBeCloseTo(0.5 + C.toxico_fome, 6);
     let morreu = false;
-    for (let i = 0; i < 20 && !morreu; i++) morreu = n.comer(0, C.toxico_vida);
+    for (let i = 0; i < 20 && !morreu; i++) morreu = n.comer(0, 0.25);
     expect(morreu).toBe(true);
     expect(n.morta).toBe(true);
     expect(fraseDaMorte(n.causa)).toBe('MORREU ENVENENADO');

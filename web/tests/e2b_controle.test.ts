@@ -62,8 +62,8 @@ describe('E2b — o toque marca, não anda', () => {
     expect(resolverToque(v2(600, 600), T, 'comida:1', 26).acao).toBe('nada');
   });
 
-  it('o próprio animal é tocável, mas no E2b não marca nem atira', () => {
-    expect(resolverToque(v2(3, 2), T, 'reativo:0', 26)).toEqual({ acao: 'nada', motivo: 'animal' });
+  it('o próprio animal é tocável: não marca nem atira, o toque é dele (E3b: dormir)', () => {
+    expect(resolverToque(v2(3, 2), T, 'reativo:0', 26)).toEqual({ acao: 'animal' });
   });
 
   it('a marca sai sozinha quando o alvo some', () => {
