@@ -21,7 +21,7 @@ import {
 } from './sim/necessidades';
 import { COMIDOS, decidirComer, ehToxico, fomeDaMordida, mordidaPodre, nomeDoItem, sedeDaMordida } from './sim/comer';
 import { Afinidade, Recusas, decidirApagar, decidirIda, decidirMordida, forcaInstinto, hesitacaoDoTraco, ignoraComando, raioDoInstinto } from './sim/instinto';
-import { CicloDeVida, TRACOS, fatoresDoCiclo, nomeDoTraco, type Traco } from './sim/fases';
+import { CicloDeVida, TRACOS, fatoresDoCiclo, habilidadesLiberadas, nomeDoTraco, textoDaVivencia, textoDoEfeito, type Opcao, type TrocaDeLua } from './sim/fases';
 import type { Corpo } from './sim/corpo';
 import { CHAVE_DIETA, NOME_DIETA, NOME_ITEM, aproveitamento, come, dietaInicial, nutricao, podePastar, proximaDieta, type Dieta, type ItemEscada } from './sim/dieta';
 import type { EspecieMicro } from './sim/microfauna';
@@ -52,9 +52,11 @@ import { geometriaBarra, passoRastro, formaFisica, rastroInicial, svgDoSimbolo }
  * E3 → E3b: o toque no animal a faz deitar (sono < 50 %, ou < 80 % à noite);
  * andar acorda; sono zerado: procura copa e apaga; chuva e água molham
  * (`sim/frio_sono`). A afinidade oculta sobe e desce aos poucos.
- * E5: a vida começa como bola de pelo e cresce; B43: quando ela dorme à
- * noite (toque ou apagada), uma vez por noite, o relatório pausa o jogo
- * (`sim/fases`).
+ * E5 → E5b: a vida começa como bola de pelo e cresce; B43: quando ela dorme
+ * à noite (toque ou apagada), uma vez por noite, o relatório pausa o jogo
+ * com 3 opções vindas do que ela viveu no dia; a escolha soma peso e a
+ * troca de lua (7 dias) sorteia e aplica a mudança (receita, números e
+ * texto), mostrada no mesmo painel (`sim/fases`).
  */
 const DEFS = necessidadesJson as unknown as DefsNecessidades;
 const CHAVE_RELOGIO = 'galapago-relogio-teste';
@@ -91,8 +93,10 @@ export interface Sobrevivencia {
   reporFome(q: number): void;
   /** E5 + E1b: velocidade, pulo, sprint e bloqueios no corpo (desligada, o de sempre). */
   aplicarCorpo(corpo: Corpo): void;
-  /** E5: o relatório noturno está aberto (o jogo pausa). */
+  /** E5: o relatório noturno (ou o da lua, E5b) está aberto (o jogo pausa). */
   pausado(): boolean;
+  /** E5b: o multiplicador do dano dos golpes dela (fase, adaptação e aperfeiçoamento); desligada, 1. */
+  fatorDano(): number;
   /**
    * B43 (c): o fator de velocidade da fase e do traço (E5), sem o cansaço do
    * trecho; desligada, 1. O predador mede a corrida dele por ele.
@@ -167,8 +171,15 @@ export function criarSobrevivencia(opts: {
   const guardado = Number(lerPreferencia(CHAVE_RELOGIO));
   let relogio = DEFS.relogio_teste.includes(guardado) ? guardado : 1;
   const nec = new Necessidades(DEFS, opts.sPorDia);
-  const ciclo = new CicloDeVida(DEFS.fases, opts.sPorDia);
-  nec.resistenciaFrio = ciclo.fator('frio');
+  const ciclo = new CicloDeVida(DEFS.fases, opts.sPorDia, Math.random);
+  /** E5b: as camadas do ciclo valendo na barra (resistência ao frio e especialização). */
+  const aplicarCiclo = (): void => {
+    nec.resistenciaFrio = ciclo.fator('frio');
+    nec.receitaX = ciclo.receita();
+  };
+  aplicarCiclo();
+  /** E5b: o painel da troca de lua aberto (pausa como o relatório). */
+  let painelLua: TrocaDeLua | null = null;
   let lobo: WolfActor | null = null;
   /** B35: a medida de nascença do lobo (escala, pé e apoio das patas na pose de descanso). */
   let base: { escala: number; foot: number; apoio: [number, number, number, number] | null } | null = null;
@@ -265,6 +276,9 @@ export function criarSobrevivencia(opts: {
   const relatorioEl = document.getElementById('relatorio');
   const relatorioFaseEl = document.getElementById('relatorioFase');
   const relatorioRegraEl = document.getElementById('relatorioRegra');
+  const relatorioTituloEl = document.getElementById('relatorioTitulo');
+  const relatorioOpcoesEl = document.getElementById('relatorioOpcoes');
+  const relatorioEvolucaoEl = document.getElementById('relatorioEvolucao');
   const avisoEl = document.getElementById('avisoNec');
   let avisoS = 0;
   const avisar = (texto: string, s = 1.6): void => {
@@ -284,6 +298,11 @@ export function criarSobrevivencia(opts: {
   const zerarBtn = document.getElementById('zerarTrecho') as HTMLButtonElement | null;
   const estadoBtn = document.getElementById('estadoTeste') as HTMLButtonElement | null;
   const barraBtn = document.getElementById('barraEstilo') as HTMLButtonElement | null;
+  // E5b (teste): relatório agora, pular para a lua, fase e molhar.
+  const relatorioAgoraBtn = document.getElementById('relatorioAgora') as HTMLButtonElement | null;
+  const pularLuaBtn = document.getElementById('pularLua') as HTMLButtonElement | null;
+  const faseTesteBtn = document.getElementById('faseTeste') as HTMLButtonElement | null;
+  const molharBtn = document.getElementById('molharTeste') as HTMLButtonElement | null;
 
   const desenharOpcoes = (): void => {
     if (botao) {
@@ -332,7 +351,12 @@ export function criarSobrevivencia(opts: {
     }
     // E1b: ligada, a estamina deixa de existir (a energia é a linha da barra).
     if (energiaEl) energiaEl.hidden = ligada;
-    if (relatorioEl) relatorioEl.hidden = !(ligada && ciclo.relatorioAberto && !nec.morta);
+    for (const b of [relatorioAgoraBtn, pularLuaBtn, molharBtn]) if (b) b.disabled = !ligada;
+    if (faseTesteBtn) {
+      faseTesteBtn.textContent = `FASE (TESTE): ${ciclo.fase().nome}`;
+      faseTesteBtn.disabled = !ligada;
+    }
+    if (relatorioEl) relatorioEl.hidden = !(ligada && (ciclo.relatorioAberto || painelLua) && !nec.morta);
   };
   const desenharFase = (): void => {
     if (!faseEl) return;
@@ -340,14 +364,69 @@ export function criarSobrevivencia(opts: {
     if (faseEl.textContent !== texto) faseEl.textContent = texto;
   };
   const pct = (v: number): string => `${Math.round(v * 100)}%`;
-  const abrirRelatorio = (): void => {
+  const F5 = DEFS.fases;
+  /** E5b: o cabeçalho comum (fase, dia, lua e números) e as evoluções que ela já tem. */
+  const cabecalho = (titulo: string): void => {
+    if (relatorioTituloEl) relatorioTituloEl.textContent = titulo;
     if (relatorioFaseEl) {
+      const falta = F5.lua_dias - (ciclo.idadeDias % F5.lua_dias);
       const g = TRACOS.map((t) => `${nomeDoTraco(t)} ${pct(ciclo.fator(t))}`).join(' · ');
-      relatorioFaseEl.textContent = `${ciclo.fase().nome} · ${g}`;
+      relatorioFaseEl.textContent = `${ciclo.fase().nome} · DIA ${Math.floor(ciclo.idadeDias) + 1} · LUA EM ${falta.toFixed(1).replace('.', ',')} DIAS\n${g}`;
     }
+    if (relatorioEvolucaoEl) {
+      const ev = ciclo.mudancas.map((m) => `${m.classe ? `${m.classe}: ` : ''}${m.nome} — ${textoDoEfeito(m)}`);
+      relatorioEvolucaoEl.textContent = ev.length ? `EVOLUÇÕES\n${ev.join('\n')}` : '';
+    }
+  };
+  const botaoDoPainel = (texto: string, sub: string, aoTocar: () => void): HTMLButtonElement => {
+    const b = document.createElement('button');
+    b.textContent = texto;
+    if (sub) {
+      const s = document.createElement('small');
+      s.textContent = sub;
+      b.append(s);
+    }
+    b.addEventListener('click', aoTocar);
+    return b;
+  };
+  /** O relatório da noite: a vivência do dia e as 3 opções do tema da fase. */
+  const abrirRelatorio = (): void => {
+    cabecalho('RELATÓRIO DA NOITE');
     if (relatorioRegraEl) {
-      relatorioRegraEl.textContent = `LOCOMOÇÃO — ESCOLHA UMA. ${pct(DEFS.fases.chance)} DE CHANCE DE PEGAR (+${pct(DEFS.fases.ganho)}); SENÃO NADA MUDA.`;
+      relatorioRegraEl.textContent = `HOJE: ${textoDaVivencia(ciclo.dia, F5)}\n${F5.temas[ciclo.tema()].nome} — A ESCOLHA SOMA PESO; A TROCA DA LUA SORTEIA (FAVORECE, NÃO GARANTE).`;
     }
+    relatorioOpcoesEl?.replaceChildren(...ciclo.opcoes.map((o: Opcao, i) => {
+      const peso = ciclo.pesos[o.chave] ?? 0;
+      const sub = `${textoDoEfeito(o)}${peso ? ` · PESO ${peso}` : ''}`;
+      return botaoDoPainel(`${o.classe ? `${o.classe}: ` : ''}${o.nome}`, sub, () => {
+        const e = ciclo.escolher(i);
+        if (!e) return;
+        desenharOpcoes();
+        avisar(`${e.nome}: +${F5.peso_escolha} DE PESO ATÉ A LUA`, 3);
+      });
+    }));
+    desenharOpcoes();
+  };
+  /** A troca de lua: o que mudou (três camadas) e por quê. */
+  const mostrarLua = (l: TrocaDeLua): void => {
+    painelLua = l;
+    aplicarCiclo();
+    porte();
+    cabecalho(`TROCA DA LUA ${l.lua}`);
+    if (relatorioRegraEl) {
+      const m = l.mudanca;
+      const por = l.soVivencia ? 'SEM ESCOLHAS: A VIVÊNCIA DECIDIU' : `PESOS: ${Object.entries(l.pesos).map(([k, p]) => `${l.nomes[k] ?? k} ${p.toFixed(1).replace('.', ',')}`).join(' · ')}`;
+      let texto = m ? `${F5.temas[l.tema].nome}: ${m.nome}\n${textoDoEfeito(m)}\n${por}` : 'NADA MUDOU (NEM ESCOLHA NEM VIVÊNCIA)';
+      if (m?.elemento && !m.segundo) {
+        const lib = habilidadesLiberadas(m.elemento, F5.libera_dias * 3, F5.libera_dias).map((e) => e.toUpperCase()).join(', ');
+        texto += `\nNO JOGO: LIBERA ${m.elemento.toUpperCase()} E MAIS UMA A CADA ${F5.libera_dias} DIAS (ORDEM: ${lib}). NO TESTE AS QUATRO SEGUEM NO SELETOR.`;
+      }
+      relatorioRegraEl.textContent = texto;
+    }
+    relatorioOpcoesEl?.replaceChildren(botaoDoPainel('SEGUIR', '', () => {
+      painelLua = null;
+      desenharOpcoes();
+    }));
     desenharOpcoes();
   };
   /**
@@ -416,14 +495,34 @@ export function criarSobrevivencia(opts: {
     gravarPreferencia(CHAVE_RELOGIO, String(relogio));
     desenharOpcoes();
   });
-  relatorioEl?.querySelectorAll<HTMLButtonElement>('button[data-traco]').forEach((b) => {
-    b.addEventListener('click', () => {
-      const e = ciclo.escolher(b.dataset.traco as Traco, Math.random());
-      if (!e) return;
-      nec.resistenciaFrio = ciclo.fator('frio');
-      desenharOpcoes();
-      avisar(e.pegou ? `${nomeDoTraco(e.traco)} +${pct(DEFS.fases.ganho)}` : `${nomeDoTraco(e.traco)}: NÃO PEGOU`, 3);
-    });
+  // E5b (teste): o relatório agora (a vivência do dia até aqui).
+  relatorioAgoraBtn?.addEventListener('click', () => {
+    if (!ativa() || painelLua) return;
+    ciclo.abrir();
+    abrirRelatorio();
+  });
+  // E5b (teste): pula a idade até a próxima troca de lua e a aplica.
+  pularLuaBtn?.addEventListener('click', () => {
+    if (!ativa()) return;
+    const r = ciclo.pularParaLua();
+    if (r.mudouFase) avisar(`VIROU ${ciclo.fase().nome}`, 3);
+    mostrarLua(r.lua);
+  });
+  // E5b (teste): BOLA DE PELO → FILHOTE → ADULTO (a idade no começo da fase; as mudanças ficam).
+  faseTesteBtn?.addEventListener('click', () => {
+    if (!ativa()) return;
+    ciclo.irParaFase((ciclo.indiceFase() + 1) % F5.fases.length);
+    painelLua = null;
+    aplicarCiclo();
+    porte();
+    desenharOpcoes();
+    desenharFase();
+  });
+  // E5b (teste): encharca o pelo (seca sozinho, como depois da água).
+  molharBtn?.addEventListener('click', () => {
+    if (!ativa()) return;
+    molhado = 1;
+    avisar('MOLHADA', 1.4);
   });
   reporBtn?.addEventListener('click', () => {
     nec.repor();
@@ -491,7 +590,8 @@ export function criarSobrevivencia(opts: {
     mortoS = 0;
     // E5: a morte zera idade, fase e escolhas (o recomeço é a bola de pelo).
     ciclo.zerar();
-    nec.resistenciaFrio = 1;
+    painelLua = null;
+    aplicarCiclo();
     desenharOpcoes();
     if (avisoEl) avisoEl.hidden = true;
     desenharBarras();
@@ -587,6 +687,7 @@ export function criarSobrevivencia(opts: {
         semComerS = 0;
         nec.comer(nutricao(dieta, 'grama'));
         contar('grama');
+        ciclo.viver('pasto');
         avisar('PASTANDO', 1);
         desenharBarras();
       }
@@ -625,6 +726,7 @@ export function criarSobrevivencia(opts: {
     } else {
       morreu = nec.comer(nutricao(dieta, 'fruta', fomeDaMordida(C, achado.especie)), 0, sedeDaMordida(C, achado.especie));
       contar('fruta');
+      ciclo.viver('fruta');
       avisar(`COMEU ${nome}`, 1.6);
     }
     desenharBarras();
@@ -730,8 +832,8 @@ export function criarSobrevivencia(opts: {
         }
         return;
       }
-      // E5: o relatório aberto pausa tudo até a escolha.
-      if (ciclo.relatorioAberto) return;
+      // E5: o relatório aberto (E5b: ou o da lua) pausa tudo até a escolha.
+      if (ciclo.relatorioAberto || painelLua) return;
       // E3: o ambiente não precisa ser lido a cada quadro.
       if ((ambS -= dt) <= 0) {
         ambS = 0.25;
@@ -753,13 +855,18 @@ export function criarSobrevivencia(opts: {
       if ((estadoTeste === 'veneno' || todos) && nec.venenoS < 5) nec.envenenar(DEFS.barra.veneno_max_s);
       // R12: a queimadura forçada se renova como quem fica no fogo.
       if ((estadoTeste === 'queimadura' || todos) && nec.queimaduraS < 1) nec.queimar();
-      const ambPasso = amb && sentidaC !== null ? { sentidaC, calorC: calorC ?? sentidaC, dormindo, ritmoSono: ritmoDoSono(amb, FS) } : undefined;
+      const ambPasso = amb && sentidaC !== null ? { sentidaC, calorC: calorC ?? sentidaC, dormindo, ritmoSono: ritmoDoSono(amb, FS), molhado } : undefined;
       // E5: a idade (no tempo do E1); B43: o relatório só dormindo à noite.
       const fase = ciclo.passo(dt * relogio, amb ? amb.luzSolar : DEFS.fases.luz_anoitecer, dormindo);
       if (fase.mudouFase) {
         porte();
-        nec.resistenciaFrio = ciclo.fator('frio');
+        aplicarCiclo();
         avisar(`VIROU ${ciclo.fase().nome}`, 3);
+      }
+      // E5b: a troca de lua sorteia e aplica; o painel pausa até SEGUIR.
+      if (fase.lua) {
+        mostrarLua(fase.lua);
+        return;
       }
       if (fase.abriuRelatorio) {
         abrirRelatorio();
@@ -767,6 +874,13 @@ export function criarSobrevivencia(opts: {
       }
       if (passoDaOpcao(ligada, nec, dt, relogio, acao, ambPasso)) morrer();
       else {
+        // E5b: a vivência (segundos reais) — o que ela mais fez no dia.
+        if (!dormindo) {
+          if (acao === 'sprint') ciclo.viver('correr', dt);
+          else if (acao === 'andando' || acao === 'trote') ciclo.viver('andar', dt);
+          else if (acao === 'nado') ciclo.viver('nadar', dt);
+        }
+        if (nec.frio) ciclo.viver('frio', dt);
         quadroDoAbrigo(dt);
         apagadaAntes = nec.apagada;
         // E3b: a afinidade (oculta) no tempo do E1; o botão de teste a trava.
@@ -807,8 +921,11 @@ export function criarSobrevivencia(opts: {
       const r1 = (v: number) => Number(v.toFixed(2));
       return {
         ligada, relogio, ...nec.estado(), dieta, comeu: Object.fromEntries(comeu),
-        fase: ciclo.fase().nome, idadeDias: Number(ciclo.idadeDias.toFixed(3)), relatorio: ciclo.relatorioAberto,
-        ganhos: { ...ciclo.ganhos }, escolhas: ciclo.escolhas.length,
+        fase: ciclo.fase().nome, tema: ciclo.tema(), idadeDias: Number(ciclo.idadeDias.toFixed(3)), relatorio: ciclo.relatorioAberto,
+        opcoes: ciclo.opcoes.map((o) => o.chave), escolhas: [...ciclo.escolhas], pesos: { ...ciclo.pesos }, luas: ciclo.luas,
+        painelLua: painelLua ? painelLua.mudanca?.chave ?? 'nada' : null, mudancas: ciclo.mudancas.map((m) => m.chave),
+        elementos: ciclo.elementos(), receita: ciclo.receita(), vivenciaDia: { ...ciclo.dia },
+        fatores: fatoresDoCiclo(ligada, ciclo),
         dormindo, molhado: r1(molhado), venenoS: r1(nec.venenoS),
         afinidade: r1(afinidade.valor), afinidadeEfetiva: r1(efetiva()), afinidadeForcada, recusas: recusas.estado(),
         instinto: r1(forca()), instintoAlvo: instintoAlvo ? { x: r1(instintoAlvo.x), z: r1(instintoAlvo.z), especie: instintoAlvo.especie } : null,
@@ -832,6 +949,7 @@ export function criarSobrevivencia(opts: {
       if (!ligada || v <= 0) return;
       nec.comer(v);
       contar('presa');
+      ciclo.viver('cacar');
     },
     dieta: () => dieta,
     comeMicro: () => ativa() && come(dieta, 'micro'),
@@ -840,6 +958,7 @@ export function criarSobrevivencia(opts: {
       if (!ativa()) return;
       nec.comer(nutricao(dieta, esp));
       contar(esp);
+      ciclo.viver('cacar');
       avisar(`COMEU ${NOME_ITEM[esp]}`, 1.2);
       desenharBarras();
     },
@@ -859,7 +978,8 @@ export function criarSobrevivencia(opts: {
       // Apagada, a rota (ou o traço ao vivo) não vale: ela ignora o comando.
       if (b?.semControle && !abrigo && corpo.emRota()) corpo.cancelarRota();
     },
-    pausado: () => ligada && ciclo.relatorioAberto && !nec.morta,
+    pausado: () => ligada && (ciclo.relatorioAberto || !!painelLua) && !nec.morta,
+    fatorDano: () => fatoresDoCiclo(ligada, ciclo).dano,
     fatorCorrida: () => fatoresDoCiclo(ligada, ciclo).velocidade,
     comando(acao) {
       if (!ativa() || acao === 'soltar_segurar') return true;
@@ -870,7 +990,7 @@ export function criarSobrevivencia(opts: {
       return true;
     },
     toqueNoAnimal() {
-      if (!ativa() || ciclo.relatorioAberto) return;
+      if (!ativa() || ciclo.relatorioAberto || painelLua) return;
       // E1b (c): apagada, o toque a acorda a partir de 25 % do sono; antes disso, não.
       if (nec.apagada) {
         if (!nec.acordarPorToque()) {
@@ -923,17 +1043,25 @@ export function criarSobrevivencia(opts: {
       return 0;
     },
     habilidade(nome) {
-      return ativa() ? nec.gastar(nome) : true;
+      if (!ativa()) return true;
+      const ok = nec.gastar(nome);
+      if (ok) ciclo.viver(nome);
+      return ok;
     },
     habilidadeContinua(dt) {
-      return ativa() ? nec.gastarContinuo('agua', dt) : true;
+      if (!ativa()) return true;
+      const ok = nec.gastarContinuo('agua', dt);
+      if (ok) ciclo.viver('agua', dt);
+      return ok;
     },
     podeHabilidade: () => !ativa() || !nec.bloqueios().habilidades,
     esbarrao() {
       return ativa() ? nec.gastar('esbarrao') : true;
     },
     mordida() {
-      return ativa() ? nec.gastar('mordida') : true;
+      if (!ativa()) return true;
+      ciclo.viver('cacar');
+      return nec.gastar('mordida');
     },
     eventosCorpo(eventos) {
       if (!ativa()) return;
@@ -941,6 +1069,8 @@ export function criarSobrevivencia(opts: {
       for (const e of eventos) {
         if (e === 'bote:on' || e === 'bote:mira') nec.gastar('bote');
         else if (e === 'pulo:auto') nec.gastar('pulo');
+        else continue;
+        ciclo.viver('pular');
       }
     },
   };

@@ -269,6 +269,12 @@ body.teclado #tecladoDica { display: block; }
 }
 #relatorio .titulo { color: #e8d27a; font-size: 12px; letter-spacing: 0.14em; }
 #relatorio button { padding: 10px; font: inherit; color: var(--green); background: rgba(184,240,196,0.08); border: 1px solid rgba(184,240,196,0.3); border-radius: 6px; }
+/* E5b: opções com o efeito embaixo; evoluções e números em linhas. */
+#relatorio { max-height: calc(100% - 32px); overflow-y: auto; }
+#relatorioFase, #relatorioRegra, #relatorioEvolucao { white-space: pre-line; }
+#relatorioOpcoes { display: grid; gap: 8px; }
+#relatorio button small { display: block; margin-top: 4px; font-size: 9px; color: var(--dim); }
+#relatorioEvolucao:empty { display: none; }
 #relatorio[hidden], #necessidades[hidden], #morte[hidden], #necessidades > #avisoNec[hidden], #energyWrap[hidden] { display: none; }
 #energy { display: block; height: 100%; width: 100%; background: var(--green); transition: width 0.12s linear; }
 

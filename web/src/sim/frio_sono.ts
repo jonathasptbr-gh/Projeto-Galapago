@@ -55,6 +55,10 @@ export interface DefsFrioSono {
   agua_molha: number;
   /** Molhado acima disto aparece como MOLHADO. */
   molhado_aviso: number;
+  /** E5b: molhada, o dano do frio cresce × (1 + molhado × isto). */
+  frio_molhado_dano_x: number;
+  /** E5b: quanto a mata do chão (peso 0..1) abriga da chuva. */
+  mata_abrigo_chuva: number;
 }
 
 /** O que o lugar e a hora dizem à criatura (lido de tempos em tempos). */
@@ -73,11 +77,18 @@ export interface Ambiente {
   toca: boolean;
   /** 0 noite fechada … 1 dia claro. */
   luzSolar: number;
+  /** E5b: peso de mata do chão 0..1 (abriga da chuva). */
+  mata?: number;
 }
 
 /** Quanto ela está abrigada: 1 na toca, a copa por cima no resto. */
 export function abrigoDe(a: Pick<Ambiente, 'copa' | 'toca'>): number {
   return a.toca ? 1 : Math.min(1, Math.max(0, a.copa));
+}
+
+/** E5b: o abrigo da chuva — a toca, a copa por cima ou a mata do chão (a maior). */
+export function abrigoDaChuva(a: Pick<Ambiente, 'copa' | 'toca' | 'mata'>, d: Pick<DefsFrioSono, 'mata_abrigo_chuva'>): number {
+  return Math.max(abrigoDe(a), Math.min(1, Math.max(0, a.mata ?? 0)) * d.mata_abrigo_chuva);
 }
 
 /** Temperatura sentida (°C): ar + lugar − molhado + abrigo. */
@@ -93,7 +104,7 @@ export function temperaturaDoCalor(a: Ambiente, molhado: number, d: DefsFrioSono
 /** Um passo do molhado (`dt` em segundos reais). */
 export function passoMolhado(molhado: number, a: Ambiente, dt: number, d: DefsFrioSono): number {
   if (a.aguaProf >= d.agua_molha) return 1;
-  const chuva = a.toca ? 0 : Math.max(0, a.chuva) * (1 - abrigoDe(a));
+  const chuva = a.toca ? 0 : Math.max(0, a.chuva) * (1 - abrigoDaChuva(a, d));
   const v = molhado + (chuva / d.chuva_molha_s - 1 / d.secar_s) * dt;
   return Math.min(1, Math.max(0, v));
 }

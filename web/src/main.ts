@@ -318,6 +318,7 @@ const sobrevivencia = criarSobrevivencia({
       arC: climaAgora.temperatura, lugarC: temperaturaMedia(x, z, mapaJanela.semente), chuva: climaAgora.chuva,
       copa: abrigoEm(r.x, r.z), aguaProf: profundidadeAguaEm(x, z),
       toca: corpo.camada === 'subsolo', luzSolar: tempo.estado().luzSolar,
+      mata: amostraChaoVento(r.x, r.z)?.mata ?? 0, // E5b: a mata abriga da chuva
     };
   },
 });
@@ -1394,7 +1395,7 @@ function quadroDoPerigo(dt: number): void {
     if (!b || Math.hypot(b.x - l.x, b.z - l.y) > DEFS_CRIATURA_CACADOR.mordida_m) continue;
     mordidaDelaS = DEFS_CRIATURA_CACADOR.mordida_s;
     const comFome = sobrevivencia.mordida();
-    perigoView.ferir(esp, 'mordida', comFome ? 1 : 0.5);
+    perigoView.ferir(esp, 'mordida', (comFome ? 1 : 0.5) * sobrevivencia.fatorDano());
   }
 }
 
@@ -3334,9 +3335,10 @@ function loop(now: number): void {
   // E4b-1: o bote, o esbarrão (batida da rota) e o tiro de fogo ferem o caçador.
   for (const esp of ['carnivoro', 'herbivoro'] as const) {
     const id = ID_BICHO[esp];
-    if (eventosCorpo.includes('bote:acerto:' + id)) perigoView?.ferir(esp, 'bote');
-    if (eventosCorpo.includes('batida:' + id)) perigoView?.ferir(esp, 'esbarrao');
-    else if (eventosCorpo.includes('acerto:' + id) && corpo.tiroComElemento) perigoView?.ferir(esp, 'fogo');
+    const kd = sobrevivencia.fatorDano(); // E5b: fase, adaptação e aperfeiçoamento
+    if (eventosCorpo.includes('bote:acerto:' + id)) perigoView?.ferir(esp, 'bote', kd);
+    if (eventosCorpo.includes('batida:' + id)) perigoView?.ferir(esp, 'esbarrao', kd);
+    else if (eventosCorpo.includes('acerto:' + id) && corpo.tiroComElemento) perigoView?.ferir(esp, 'fogo', kd);
   }
   // E2b: o rosnado (tiro sem elemento) faz o predador perto hesitar.
   if (eventosCorpo.some((e) => e.startsWith('rosnado:'))) {

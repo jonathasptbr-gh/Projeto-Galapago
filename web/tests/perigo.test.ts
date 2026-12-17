@@ -229,7 +229,8 @@ describe('B43 (c) — o predador corre um pouco menos que a corrida máxima dela
 
   it('em cada fase, e com o traço de velocidade, ele é mais lento por pouco', () => {
     for (const f of NEC.fases.fases) {
-      for (const ganho of [0, NEC.fases.ganho, 3 * NEC.fases.ganho]) {
+      // E5b: a adaptação (patas longas, passada) e o aperfeiçoamento do adulto somam ao número.
+      for (const ganho of [0, 0.1, 0.3]) {
         const ela = corrida(f.velocidade * (1 + ganho));
         const ele = velocidadeDoPredador(DEFS.predador, ela);
         expect(ele, f.nome).toBeLessThan(ela);

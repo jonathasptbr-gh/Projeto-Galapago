@@ -88,6 +88,10 @@
               <button id="estadoTeste">ESTADO (TESTE): OFF</button>
               <button id="barraEstilo">BARRA: FÍSICA</button>
               <button id="afinidadeTeste">AFINIDADE (TESTE): NORMAL</button>
+              <button id="relatorioAgora">ABRIR RELATÓRIO AGORA</button>
+              <button id="pularLua">PULAR PARA A TROCA DA LUA</button>
+              <button id="faseTeste">FASE (TESTE): BOLA DE PELO</button>
+              <button id="molharTeste">MOLHAR</button>
               <button id="chamarBichos">CHAMAR PREDADOR E PRESA (TESTE)</button>
               <button id="predadorPerto">PREDADOR PERTO (TESTE)</button>
               <button id="chamarCarnivoro">CARNÍVORO PERTO (TESTE)</button>
@@ -211,12 +215,11 @@
       </div>
       <div id="morte" hidden></div>
       <div id="relatorio" hidden>
-        <div class="titulo">RELATÓRIO DA NOITE</div>
+        <div class="titulo" id="relatorioTitulo">RELATÓRIO DA NOITE</div>
         <div id="relatorioFase"></div>
         <div id="relatorioRegra"></div>
-        <button data-traco="velocidade">VELOCIDADE</button>
-        <button data-traco="pulo">PULO</button>
-        <button data-traco="frio">RESISTÊNCIA AO FRIO</button>
+        <div id="relatorioOpcoes"></div>
+        <div id="relatorioEvolucao"></div>
       </div>
       <div id="energyWrap"><i id="energy"></i></div>
     </div>

@@ -760,8 +760,12 @@ ligada; desligada, nada muda (nem a energia do sprint).
   da vida por dia e 0,08 de sede por dia e por grau acima. O meio-dia de
   verão a céu aberto passa disso; a sombra ou um mergulho refrescam.
 - **Molhado:** a chuva a céu aberto molha (a chuva cheia, de 0 a 1 em 20 s
-  reais; a copa e a toca abrigam), entrar em água a partir de 0,2 u molha na
-  hora; seca em 90 s. Acima de 30 % a linha diz MOLHADO.
+  reais; a copa, a toca e — E5b — a mata do chão, peso × 0,6, abrigam),
+  entrar em água a partir de 0,2 u molha na hora; seca em 90 s. Acima de
+  30 % a linha diz MOLHADO. **E5b — frio e molhado:** molhada, o frio começa
+  mais cedo (a sentida cai até 8 °C) e dói mais: o dano do frio cresce
+  × (1 + molhado × `frio_molhado_dano_x`) — encharcada, o dobro. Teste:
+  SOBREVIVÊNCIA › MOLHAR.
 - **Relógio:** frio, calor e sono andam no tempo do E1 (real × RELÓGIO DE
   TESTE); deitar, molhar e secar são em segundos reais. O registro traz
   `dormindo`, `molhado`, `sentidaC` e `calorC`. Necessidades seguem fora do
@@ -938,43 +942,73 @@ seguem iguais nos dois.
   contornam com desvios curtos; fora da janela carregada ficam parados.
 - O registro traz `perigo` (estado de cada um e os relógios de aparecer).
 
-## Fases e relatório noturno (E5)
+## Fases e relatório (E5b)
 
-Regra pura em [`sim/fases.ts`](../../web/src/sim/fases.ts); painel e ganchos
-em [`sobrevivencia.ts`](../../web/src/sobrevivencia.ts); números provisórios
-no bloco `fases` de [`necessidades.json`](../../dados/necessidades.json). Só
-com **SOBREVIVÊNCIA** ligada: desligada, o lobo tem o tamanho normal, a
-velocidade e o pulo de sempre, e não há relatório.
+Refaz o E5 pelo [conceito](../conceito/nucleo.md#fases-e-relatório)
+(2026-12-17). Regra pura em [`sim/fases.ts`](../../web/src/sim/fases.ts);
+painel, vivência e botões em [`sobrevivencia.ts`](../../web/src/sobrevivencia.ts);
+números provisórios no bloco `fases` de
+[`necessidades.json`](../../dados/necessidades.json). Só com
+**SOBREVIVÊNCIA** ligada: desligada, o lobo tem o tamanho e os números de
+sempre e não há relatório.
 
-- **Fases:** a vida começa como **bola de pelo** (0,5× do tamanho, 0,7× da
-  velocidade, 0,6× da altura do pulo, 0,7× de resistência ao frio) e cresce:
-  **filhote** com 1 dia de jogo de idade (0,75× / 0,85× / 0,8× / 0,85×),
-  **adulto** com 3 dias (tudo 1×). A idade corre no tempo do E1 (real ×
-  RELÓGIO DE TESTE): a 1×, filhote em ~6,4 min reais e adulto em ~19 min; a
-  60×, em ~6 s e ~19 s. O lobo é o corpo de todas, só muda de escala; a troca
-  aparece na linha de aviso (VIROU FILHOTE) e a barra mostra a fase e o dia.
-- **Resistência ao frio** divide o dano e a fome do frio (E1b): 0,7 sente
-  o frio 1/0,7 ≈ 1,4× mais.
-- **Relatório noturno:** só quando ela **dorme à noite** (B43, operador
-  2026-12-17) — deitada pelo toque (E3b) ou apagada de sono. "À noite" é a
-  luz do sol abaixo de 0,3 (`luz_anoitecer`); uma vez por noite, rearmada
-  quando a luz passa de 0,6 (`luz_dia`; quem nasce de noite espera a
-  próxima). Acordada a noite toda, não há relatório; dormindo desde a tarde,
-  abre quando a luz cai abaixo de 0,3. Aberto, o jogo **pausa** (corpo, perigo, relógio do mundo e necessidades) e um
-  painel de texto oferece três opções de locomoção: VELOCIDADE, PULO ou
-  RESISTÊNCIA AO FRIO. A escolha fecha o painel.
-- **Teste do relatório** (B43): com SOBREVIVÊNCIA ligada e um dia já visto,
-  ⚙ › TESTES DA VERSÃO › NOITE COM VAGALUMES (22 H) pula para a noite; sem
-  dormir, nada abre. SOBREVIVÊNCIA › FOME A 20 % E SONO A 40 % (TESTE) e o
-  toque nela a deitam: o relatório abre.
-- **Favorece, não garante:** a escolha pega com **60 %** de chance e soma
-  **+10 %** ao traço (o número vale `fase × (1 + ganhos)`; os ganhos somam
-  noite a noite); senão nada muda. O resultado sai na linha de aviso
-  ("VELOCIDADE +10%" ou "PULO: NÃO PEGOU").
-- **Morte:** zera idade, fase e escolhas; o recomeço (E1) é a bola de pelo na
-  origem da semente. Como as necessidades, idade e escolhas ficam fora do
-  save: recarregar a página começa uma vida nova.
-- No corpo ([`sim/corpo.ts`](../../web/src/sim/corpo.ts)): `fatorVelocidade`
-  multiplica a velocidade de marcha e trote; `fatorPulo`, a altura do pulo.
-- O registro (`sobrevivencia`) traz `fase`, `idadeDias`, `relatorio`,
-  `ganhos` e `escolhas`.
+- **Fases:** **bola de pelo** (0,5× do tamanho; velocidade 0,7×, pulo 0,6×,
+  resistência ao frio 0,7×, dano 0,6×) até o dia 7 de idade, **filhote**
+  (0,75× / 0,85× / 0,8× / 0,85× / 0,8×) até o dia 14, depois **adulto** (1×).
+  Cada fase dura **uma troca de lua** (7 dias de jogo): a lua que fecha a
+  fase aplica o tema dela. A idade corre no tempo do E1 (real × RELÓGIO DE
+  TESTE): a 1× a lua troca a cada ~45 min reais; a 60×, a cada ~45 s.
+- **Vivência:** o que ela faz conta no **dia** (desde a manhã, luz > 0,6) e
+  na **semana** (desde a lua), em segundos reais ou vezes: correr, andar,
+  nadar, passar frio, correr sobre a água (s); pular/bote, caçar (mordida,
+  presa, microfauna), comer fruta, pastar, fogo, vento, cratera (vezes). O
+  placar de cada vivência é quantidade ÷ `ref` (ex.: 20 s correndo = 1).
+- **Relatório:** só quando ela **dorme à noite** (B43: toque ou desmaio;
+  luz < 0,3; uma vez por noite, rearma com a luz > 0,6). O jogo pausa; o
+  painel mostra fase, dia, dias até a lua, os números, o que ela fez hoje
+  ("CORREU 60 s · PULOU 16×") e **3 opções do tema da fase** — as que mais
+  casam com o dia, depois a semana, depois a ordem dos dados. Cada opção traz
+  o nome da evolução e o efeito ("PATAS LONGAS — CORRER −20 % SEDE ·
+  VELOCIDADE +10 %") e o peso que já tem. Embaixo, as evoluções da vida.
+- **Noites acumulam, a lua aplica:** a escolha soma **1** de peso à opção
+  (`peso_escolha`); na troca de lua a vivência da semana soma **2**
+  (`peso_vivencia`, repartido pelo placar) e uma opção é **sorteada pelos
+  pesos** — favorece, não garante. Sem escolhas, a vivência decide sozinha;
+  sem nada, a lua passa e nada muda. O painel TROCA DA LUA mostra o que mudou
+  e os pesos; SEGUIR fecha.
+- **Três camadas por mudança:** **especialização** (multiplica a receita de
+  gasto da barra: `"sprint.sede": 0,8` = correr gasta 20 % menos sede;
+  vale para as ações, os eventos, a água da corrida e a fome do frio),
+  **adaptação** (soma ao número da fase: velocidade, pulo, resistência ao
+  frio, dano) e **evolução** (nome e efeito escritos; o modelo do lobo não
+  muda).
+- **Tema por fase:**
+  - bola de pelo → **arquétipo** (classe de parte): PATAS LONGAS, ANCAS
+    FORTES, PATAS ESPALMADAS (locomoção), PELO DENSO (cobertura),
+    MANDÍBULA FORTE, FOCINHO DOCE, ESTÔMAGO DE CAPIM (dieta), FARO DE TRILHA
+    (sentidos), GLÂNDULA ELEMENTAL (órgão);
+  - filhote → **elemento inicial** (fogo, água, vento, cratera; puxados pelo
+    uso da habilidade e por vivências vizinhas, ex.: frio e caça → fogo); a
+    habilidade dele gasta 25 % menos fome. No jogo, libera uma habilidade e
+    mais uma a cada 7 dias (`libera_dias`, só no texto); **no teste as quatro
+    seguem liberadas no seletor**;
+  - adulto → **desempenho** (PASSADA LONGA, IMPULSO, BOTE CERTEIRO, SANGUE
+    QUENTE, BRAÇADA, FÔLEGO DE ANDARILHA, DIGESTÃO LENTA, DOMÍNIO DO
+    ELEMENTO) e, em 15 % dos relatórios (`segundo_elemento_chance`), a 3ª
+    opção vira o **segundo elemento**.
+- **Aperfeiçoamento do adulto:** usar a ação melhora o número dela, sem
+  mudar o corpo: correr +0,05 % de velocidade por segundo (teto +10 %),
+  pular +0,4 % de pulo por vez (teto +10 %), caçar +1 % de dano por vez (teto
+  +15 %).
+- **No corpo:** `fatorVelocidade` multiplica marcha e trote (e a corrida do
+  predador segue 0,95 da dela, B43c), `fatorPulo` a altura do pulo, e o
+  **dano** multiplica os golpes dela nos caçadores (mordida, bote, esbarrão,
+  fogo).
+- **Botões** (⚙ › SOBREVIVÊNCIA): ABRIR RELATÓRIO AGORA (com a vivência do
+  dia até ali), PULAR PARA A TROCA DA LUA (pula a idade e aplica), FASE
+  (TESTE) (bola de pelo → filhote → adulto; as mudanças ficam) e MOLHAR.
+- **Morte:** zera idade, vivência, pesos e mudanças; o recomeço é a bola de
+  pelo. Tudo fora do save.
+- O registro (`sobrevivencia`) traz `fase`, `tema`, `idadeDias`,
+  `relatorio`, `opcoes`, `escolhas`, `pesos`, `luas`, `mudancas`,
+  `elementos`, `receita`, `vivenciaDia` e `fatores`.

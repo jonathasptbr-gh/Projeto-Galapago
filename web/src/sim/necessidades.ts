@@ -117,6 +117,8 @@ export interface AmbientePasso {
   dormindo: boolean;
   /** Multiplicador da recuperação do sono (abrigo). */
   ritmoSono: number;
+  /** E5b: molhado 0..1 — o frio dói mais (`frio_molhado_dano_x`). */
+  molhado?: number;
 }
 
 /** O que matou: um trecho zerado, o tóxico (E2) ou um ícone. */
@@ -145,6 +147,11 @@ export class Necessidades {
   causa: CausaMorte | null = null;
   /** E5: resistência ao frio (fase × escolhas); divide o dano e a fome do frio. */
   resistenciaFrio = 1;
+  /**
+   * E5b — especialização (`sim/fases`): multiplicador do gasto por
+   * `"<ação|evento|frio>.<fome|sede|sono>"` (0,8 = 20 % menos); sem chave, 1.
+   */
+  receitaX: Record<string, number> = {};
   /** Ícones do último passo. */
   frio = false;
   calor = false;
@@ -176,10 +183,11 @@ export class Necessidades {
     // A receita da ação; dormindo vale a de parado, mais devagar, e o sono sobe.
     const r = B.gasto_dia[dormindo ? 'parado' : acao] ?? B.gasto_dia.andando;
     const k = dormindo ? fs.fator_dormindo : 1;
-    this.fome -= (r.fome ?? 0) * k * dias;
-    this.sede -= (r.sede ?? 0) * k * dias;
+    const alvo = dormindo ? 'parado' : acao;
+    this.fome -= (r.fome ?? 0) * k * dias * this.x(alvo, 'fome');
+    this.sede -= (r.sede ?? 0) * k * dias * this.x(alvo, 'sede');
     if (dormindo) this.sono += (dias * 24 * (amb?.ritmoSono ?? 1)) / fs.horas_para_descansar;
-    else this.sono -= (B.sono_acordada_dia + (r.sono ?? 0)) * dias;
+    else this.sono -= (B.sono_acordada_dia + (r.sono ?? 0) * this.x(alvo, 'sono')) * dias;
     // Ícones: frio (gasta fome), calor (gasta sede), queimadura (tempo real).
     let dano = 0;
     let icone: CausaMorte | null = null;
@@ -188,8 +196,10 @@ export class Necessidades {
       const falta = fs.limiar_c - amb.sentidaC;
       if (falta > 0) {
         this.frio = true;
-        dano += (fs.frio_vida_dia * dias) / this.resistenciaFrio;
-        this.fome -= (falta * fs.frio_fome_dia_por_grau * dias) / this.resistenciaFrio;
+        // E5b: molhada, o frio dói mais (o "começa mais cedo" é a sentida, `molhado_c`).
+        const molhado = Math.min(1, Math.max(0, amb.molhado ?? 0));
+        dano += (fs.frio_vida_dia * dias * (1 + molhado * fs.frio_molhado_dano_x)) / this.resistenciaFrio;
+        this.fome -= (falta * fs.frio_fome_dia_por_grau * dias * this.x('frio', 'fome')) / this.resistenciaFrio;
         icone = 'frio';
       }
       const excesso = (amb.calorC ?? amb.sentidaC) - fs.limiar_calor_c;
@@ -279,20 +289,25 @@ export class Necessidades {
   gastar(e: Evento): boolean {
     if (this.morta) return false;
     if (e === 'comando' ? this.apagada : MOVIMENTO.includes(e) ? this.sede <= 0 : this.fome <= 0) return false;
-    this.aplicar(this.defs.barra.gasto_evento[e], 1);
+    this.aplicar(this.defs.barra.gasto_evento[e], 1, e);
     return true;
   }
 
   /** Gasta `dtReal` segundos de uma habilidade contínua; fome zerada, não sai. */
   gastarContinuo(e: EventoContinuo, dtReal: number): boolean {
     if (this.morta || this.fome <= 0) return false;
-    this.aplicar(this.defs.barra.gasto_s[e], Math.max(0, dtReal));
+    this.aplicar(this.defs.barra.gasto_s[e], Math.max(0, dtReal), e);
     return true;
   }
 
-  private aplicar(r: Receita | undefined, vezes: number): void {
+  private aplicar(r: Receita | undefined, vezes: number, alvo: string): void {
     if (!r) return;
-    for (const n of NECESSIDADES) this[n] = Math.max(0, this[n] - (r[n] ?? 0) * vezes);
+    for (const n of NECESSIDADES) this[n] = Math.max(0, this[n] - (r[n] ?? 0) * vezes * this.x(alvo, n));
+  }
+
+  /** E5b: o multiplicador da especialização para `alvo.nec` (1 sem mudança). */
+  private x(alvo: string, n: Necessidade): number {
+    return this.receitaX[`${alvo}.${n}`] ?? 1;
   }
 
   /** E3b: o tóxico acende o ícone de envenenado por `s` s reais (soma, até o teto). */
