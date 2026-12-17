@@ -78,6 +78,9 @@ import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, se
 import { aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
 import { Rng } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
+import { SomJogo } from './audio/som_jogo';
+import { ligarSomNaTela } from './audio/som_ui';
+import { fogoMaisPerto, type ChaoSom } from './sim/som';
 import type { Superficie } from './sim/superficie';
 import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
@@ -3180,6 +3183,52 @@ function tirarTela(): void {
   el.classList.add('off');
   m.telaSaiu = performance.now();
   m.quadroDaTela = quadroDoLaco;
+  // AU1: os sons baixam depois da primeira imagem, um por vez.
+  window.setTimeout(() => void som.carregar(), 1500);
+}
+
+/**
+ * AU1 — o som do jogo (`audio/som_jogo.ts`): um retrato curto do quadro (a
+ * câmera é o ouvinte; posição, chão e sinais da criatura; hora, vento, chuva,
+ * água e fogo). Calado até o primeiro toque e com o SOM desligado.
+ */
+const som = new SomJogo();
+ligarSomNaTela(som);
+const somFrente = new THREE.Vector3();
+const somCima = new THREE.Vector3();
+const somChao: ChaoSom = { profAgua: 0, terra: 0, rocha: 0, mata: 0, campo: 0, umidade: 0, neve: 0, lama: 0, serapilheira: 0, copa: 0 };
+function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): void {
+  if (!world || !corpo) return;
+  const cam = rig.camera;
+  const e = cam.matrixWorld.elements;
+  somFrente.set(-e[8], -e[9], -e[10]).normalize();
+  somCima.set(e[4], e[5], e[6]).normalize();
+  const r = world.wolf.root.position;
+  som.quadro({
+    dt, pausa, eventos,
+    camera: { pos: cam.position, frente: somFrente, cima: somCima },
+    criatura: r,
+    escala: 1,
+    correndo: corpo.correndo() && corpo.emDeslocamento(),
+    chao: () => {
+      const a = amostraChaoVento(r.x, r.z);
+      if (!a) return null;
+      const s = superficie?.amostrar(r.x, r.z);
+      somChao.profAgua = profundidadeAguaEm(r.x, r.z);
+      somChao.terra = a.terra; somChao.rocha = a.rocha; somChao.mata = a.mata; somChao.campo = a.campo;
+      somChao.umidade = a.umidade; somChao.neve = a.neve; somChao.copa = a.copa;
+      somChao.serapilheira = s?.serapilheira ?? 0;
+      somChao.lama = superficie ? superficie.lamaEm(r.x, r.z) : 0;
+      return somChao;
+    },
+    sinais: sobrevivencia.sinaisSom(),
+    luzSolar: tempo ? tempo.estado().luzSolar : 1,
+    vento: climaAgora?.vento ?? 0.5,
+    chuva: climaAgora?.chuva ?? 0,
+    aguaEm: profundidadeAguaEm,
+    correnteEm: (x, z) => Math.hypot(...correnteVisualEm(x, z)),
+    fogoPerto: (x, z, raio) => (fogo && fogo.nAtivos > 0 ? fogoMaisPerto(fogo.origem, fogo.largura, fogo.calor, fogo.ativos(), x, z, raio) : null),
+  });
 }
 
 function loop(now: number): void {
@@ -3507,6 +3556,7 @@ function loop(now: number): void {
   desempenho.marca(F.luz_agua);
   atualizarEstiloDoQuadro();
   sincronizarCongelados(scene);
+  quadroDoSom(dt, eventosCorpo, pausa);
   perf?.antes(scene);
   desempenho.marca(F.estilo);
   pipeline.render(scene, rig.camera);
@@ -3790,6 +3840,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   coordenador?.iniciarPrefetch();
   (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = {
     pipeline,
+    // AU1: o estado do som (carregados, camadas, golpes, custo por quadro).
+    som: () => som.resumo(),
     perf,
     imagem: modoImagem,
     // ESTILO2: `usar(nome)` troca na hora (o MODO ARTÍSTICO usa a pintura).

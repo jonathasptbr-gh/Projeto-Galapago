@@ -960,6 +960,7 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 | INTENSIDADE DO RASTRO | SUAVE → **MÉDIO** → FORTE | ganho do V, da espuma da frente e dos anéis (0,6 · 1 · 1,5) do RASTRO NA ÁGUA: NOVO (R8) | `?intensidadeRastro=forte` | `galapago-teste-intensidade-rastro` |
 | LOBO NO RIO COM PEDRA | ação, não preferência | leva o lobo para o lado da pedra (ou tronco) no rio mais rápido da janela carregada; o rótulo diz qual e a velocidade, ou NADA AQUI (R8) | — | — |
 | CAÍDAS | **NOVAS** / ANTIGAS | as árvores caídas do R6 (a recente com o torrão e a copa deitada, as raízes novas; [flora](flora.md#árvores-caídas-em-dois-tipos-r6-das-caídas)) × o desenho de antes; **recarrega o jogo** (as malhas entram no asset ao carregar) | `?caidas=0` | `galapago-teste-caidas` |
+| TESTAR SONS | ação, não preferência | toca cada som do AU1 em sequência, ~1,8 s cada, ao lado do animal (à direita da câmera): os 7 passos, comer, beber, respiração, ganido, dormir, vento, chuva, rio, lago, pássaros, insetos, sapos e fogo ([abaixo](#som-au1)); destrava o som se ainda estiver calado | — | — |
 | LEVAR À CAÍDA RECENTE / ANTIGA | ação, não preferência | põe o animal ao lado da caída do tipo mais perto, na janela carregada; o rótulo diz a distância (ou NENHUMA NA JANELA) (R6) | — | — |
 
 Os padrões (em negrito) são as "configurações ideais de visual" do operador
@@ -969,6 +970,47 @@ qualquer que seja o FXAA NA ALTA. O teto da sombra (AC6b) fica em SOMBRA
 (TESTE) > **TETO DA SOMBRA**, com os outros testes da sombra. Ficam só na URL,
 por não serem testes de versão: `?debug`, `?gpu`, `semente`/`x`/`z`, `?perf`,
 `?calib` e a pintura `?estilo2=` (AC11a encerrado).
+
+### Som (AU1)
+
+O áudio mínimo do [conceito](../conceito/audio.md): sons naturais e
+próximos, posicionais, sem música e (por enquanto) sem os sons do caçador e
+da interface.
+
+| onde | papel |
+|---|---|
+| [`sim/som.ts`](../../web/src/sim/som.ts) | a parte pura: passo pelo chão, volume pela distância, mistura do ambiente pela hora e pelo clima, fôlego, dor, água e fogo mais perto, preferências |
+| [`audio/motor_som.ts`](../../web/src/audio/motor_som.ts) | Web Audio: camadas em laço, golpes curtos, coaxo sintetizado, `PannerNode` com o ouvinte na câmera |
+| [`audio/som_jogo.ts`](../../web/src/audio/som_jogo.ts) | lê o retrato do quadro que o `main` entrega (`quadroDoSom`) e decide o que toca; TESTAR SONS |
+| [`audio/som_ui.ts`](../../web/src/audio/som_ui.ts) | ⚙ › SOM, o destrave no primeiro gesto e a pausa com a aba escondida |
+| [`dados/audio.json`](../../dados/audio.json) | volumes, distâncias, cortes dentro dos arquivos, limiares do chão |
+| [`public/audio/`](../../web/public/audio/) | 15 arquivos Opus/OGG mono (~324 KB); origem e licença CC0 em [`CREDITOS.md`](../../web/public/audio/CREDITOS.md), refeitos por [`tools/audio/preparar.py`](../../tools/audio/preparar.py) |
+
+- **Ouvinte e distância:** a câmera é o ouvinte (dá o lado, com fone); o
+  volume cai pela distância da fonte até a **criatura**: cheio até 3 m, depois
+  o inverso da distância, calado aos 40 m.
+- **Criatura:** um passo a cada ~0,55 m andados, com o som do chão sob ela
+  (água rasa > neve > lama > pedra > folhas > terra/grama, pelos pesos da
+  janela e pela superfície); mais alto correndo. Comer toca a cada mordida;
+  beber, golinhos enquanto bebe; respiração cansada depois de ~4 s de
+  corrida (e com o sono quase no fim); ganido quando a vida cai de uma vez
+  ou ela leva golpe; dormindo, a respiração lenta e abafada. Comer, beber,
+  sono e dor só com a SOBREVIVÊNCIA ligada (`Sobrevivencia.sinaisSom`).
+- **Ambiente:** vento pela força do clima (mais forte, mais alto e agudo);
+  chuva pela chuva líquida; a água mais perto (busca em anéis a cada 0,5 s,
+  até 24 m) toca o rio no ponto dela, e o lago (sem correnteza) é o mesmo
+  som abafado e mais baixo; pássaros com luz, calando na chuva e na
+  ventania; insetos à noite; sapos sintetizados à noite perto da água; o
+  fogo queimando mais perto, mais alto com mais células.
+- **Controles:** ⚙ › SOM: **SOM: ON/OFF** e **VOLUME** (padrão ON, 70 %),
+  guardados em `galapago-som-ligado` e `galapago-som-volume`. Nada sai antes
+  do primeiro toque, clique ou tecla (regra de autoplay); com a aba
+  escondida o contexto suspende.
+- **Carga:** os arquivos baixam um por vez 1,5 s depois que a tela de
+  abertura sai; o service worker os trata como sob demanda (fora do
+  precache obrigatório). Camada calada por 3 s para de tocar.
+- `__GALAPAGO__.som()` (debug) dá o estado: contexto, decodificados, bytes,
+  camadas tocando, golpes, último passo e o custo médio do quadro.
 
 ### Teste de GPU
 

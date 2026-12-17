@@ -11,3 +11,6 @@ web/playwright-report/
 *.tmp
 # Candidatas e pranchas da oficina da flora: saída local, fora do git
 /tools/flora/candidates/
+
+# AU1: fontes baixadas por tools/audio/preparar.py
+.cache-audio/

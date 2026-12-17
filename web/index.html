@@ -44,6 +44,18 @@
               <button id="modo">MODO: NATURAL</button>
             </div>
           </details>
+          <details class="grupo" id="grupoSom">
+            <summary>SOM</summary>
+            <div class="grupoCorpo">
+              <button id="somLigado">SOM: ON</button>
+              <div id="somVolumeBox">
+                <label for="somVolume">VOLUME: <b id="somVolumeValor">70 %</b></label>
+                <input id="somVolume" type="range" min="0" max="1" step="0.05" value="0.7"
+                       aria-label="Volume geral do som" />
+              </div>
+              <div class="dica">O som começa no primeiro toque no jogo.</div>
+            </div>
+          </details>
           <details class="grupo" id="grupoControle">
             <summary>CONTROLE E CÂMERA</summary>
             <div class="grupoCorpo">
@@ -129,6 +141,7 @@
               </div>
               <div class="subgrupo" id="testesBox">
                 <div class="subtitulo">TESTES DA VERSÃO</div>
+                <button id="testeSons">TESTAR SONS</button>
                 <button id="testeNitidez">NITIDEZ: 1×</button>
                 <button id="testeFxaa">FXAA NA ALTA: LIGADO</button>
                 <button id="testeLamina">LÂMINA MÍNIMA: ON</button>

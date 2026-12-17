@@ -13,6 +13,9 @@ export const SOB_DEMANDA: readonly string[] = [
   'data/flora_t3_atlas.png',
   // Fim das copas de reserva: a copa em cartões é só da baixa.
   'data/flora_estilo_copas.json',
+  // AU1: os sons baixam depois da abertura, um por vez (`audio/som_jogo.ts`).
+  ...['passo_grama', 'passo_pedra', 'passo_folhas', 'passo_neve', 'passo_agua', 'comer', 'gole', 'respiracao', 'ganido',
+    'vento', 'passaros', 'insetos', 'rio', 'chuva', 'fogo'].map((n) => `audio/${n}.ogg`),
 ];
 
 /** Fora da lista do SW: o próprio script e o carimbo do CI (rede sempre). */

@@ -128,6 +128,8 @@ export interface Sobrevivencia {
   comFome(): boolean;
   /** E3d: pegou e comeu um bicho da microfauna. */
   comerMicro(esp: EspecieMicro): void;
+  /** AU1: o que o som lê (bebendo, dormindo, mordidas, vida, sono); desligada, `null`. */
+  sinaisSom(): { bebendo: boolean; dormindo: boolean; mordidas: number; vida: number; sono: number } | null;
 }
 
 export function criarSobrevivencia(opts: {
@@ -199,8 +201,11 @@ export function criarSobrevivencia(opts: {
   let pastoS = 1e9;
   let contadorLigado = false;
   const comeu = new Map<ItemEscada, number>();
+  /** AU1: mordidas desde o começo (o som de comer toca a cada nova). */
+  let mordidas = 0;
   const contar = (item: ItemEscada): void => {
     comeu.set(item, (comeu.get(item) ?? 0) + 1);
+    mordidas++;
   };
   const efetiva = (): number => afinidade.efetiva(nec.sono);
   const forca = (): number => forcaInstinto(nec.fome / Math.max(1e-6, nec.vida), DEFS.instinto);
@@ -794,6 +799,9 @@ export function criarSobrevivencia(opts: {
       lobo = wolf;
       base = { escala: wolf.root.scale.x, foot: wolf.foot, apoio: wolf.patas ? [...wolf.patas.apoio] : null };
       porte();
+    },
+    sinaisSom() {
+      return ligada ? { bebendo, dormindo, mordidas, vida: nec.vida, sono: nec.sono } : null;
     },
     estado() {
       const r1 = (v: number) => Number(v.toFixed(2));
