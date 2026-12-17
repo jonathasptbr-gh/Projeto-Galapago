@@ -218,6 +218,8 @@ data) e é revisto quando uma camada fecha. Retoque de gosto vai para o item
 | # | ideia ou retoque | onde | origem |
 |---|------------------|------|--------|
 | R2 | o fruto das moitas da F2 balança com a brisa da copa sem a redução de balanço da moita; conferir no aparelho | flora F2, frutos | relato do item 3 |
+| R4 | juncos pixelizados na câmera distante (finos e juntos demais); de perto a proporção está boa. Caminho sugerido: engrossar e espaçar dentro do cartão com a distância, ou outro método de leitura a distância | beira d'água, juncos | operador, 2026-12-17 (0.1.73) |
+| R5 | sombra leve do facho de junco, em forma geral de facho (não por haste), para escurecer a base e esconder o corte do cartão contra a água | beira d'água, juncos | operador, 2026-12-17 (0.1.73) |
 | R3 | afinar os degraus do Pixel 1/3 (1,5° / 1° / 10 %) se o operador pedir depois do teste | estilo de imagem | estudo PX |
 
 ---
@@ -236,6 +238,8 @@ corte reto, coisa flutuando). Retoque de gosto vai para o
 
 | # | bug | onde aparece | lote | estado |
 |---|-----|--------------|------|--------|
+| B33 | o pontilhado do caminho some atrás de grama, folhas, mato e afins (operador, 2026-12-17, 0.1.73) | caminho, grama, flora | caminho | registrado; o conceito da leitura através da vegetação vai ao operador antes da sessão |
+| B34 | o caminho ainda trata árvore como alvo e "ataca" a árvore; resquício das primeiras versões, já abolido (operador, 2026-12-17, 0.1.73) | caminho, alvos | caminho | registrado |
 | B32 | cratera em terra aparece cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | — | a confirmar no aparelho |
 
 ---
