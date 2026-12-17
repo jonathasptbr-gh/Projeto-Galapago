@@ -1,6 +1,9 @@
 import { gravarPreferencia, lerPreferencia } from './armazenamento';
 import { NITIDEZ_PADRAO, nitidezDaUrl } from './nitidez';
 import { OTIM } from './otim';
+import {
+  CHAVE_COR_CAMINHO, ESTILO_CAMINHO, corCaminhoInicial, proximaCorCaminho, rotuloCorCaminho,
+} from './cor_caminho';
 
 /**
  * TESTES DA VERSÃO (operador, 2026-12-16): todo teste que o operador faz numa
@@ -120,6 +123,7 @@ export function rotuloLigaDesliga(t: TesteLigaDesliga, on: boolean): string {
 /** Estado inicial: URL, senão guardado, senão o padrão de agora (o do código). */
 export function aplicarTestesIniciais(alvo: AlvoTestes, busca: string, ler = lerPreferencia): void {
   alvo.nitidez = nitidezInicial(busca, ler(CHAVE_NITIDEZ));
+  ESTILO_CAMINHO.cor = corCaminhoInicial(busca, ler(CHAVE_COR_CAMINHO));
   for (const t of TESTES_LIGA_DESLIGA) t.escrever(alvo, ligadoInicial(busca, t.param, ler(t.chave), t.ler(alvo)));
 }
 
@@ -138,6 +142,17 @@ export function ligarBotoesTestes(alvo: AlvoTestes, aoTrocar: () => void): void 
     aoTrocar();
   });
   pintarNitidez();
+  // COR DO CAMINHO: A → B → C → ANTIGA (o `PathView` lê a cada quadro).
+  const cor = document.getElementById('testeCorCaminho');
+  const pintarCor = (): void => {
+    if (cor) cor.textContent = rotuloCorCaminho(ESTILO_CAMINHO.cor);
+  };
+  cor?.addEventListener('click', () => {
+    ESTILO_CAMINHO.cor = proximaCorCaminho(ESTILO_CAMINHO.cor);
+    gravarPreferencia(CHAVE_COR_CAMINHO, ESTILO_CAMINHO.cor);
+    pintarCor();
+  });
+  pintarCor();
   for (const t of TESTES_LIGA_DESLIGA) {
     const b = document.getElementById(t.botao);
     if (!b) continue;

@@ -1,5 +1,5 @@
 /**
- * COR DO CAMINHO (operador, 0.1.77 → 0.1.78): o pontilhado, o anel e o
+ * COR DO CAMINHO (operador, pedido na 0.1.77): o pontilhado, o anel e o
  * diamante do destino eram ouro saturado (`ANTIGA`, 0xffe066) e chamavam
  * atenção demais. Três tons menos saturados, todos com o contorno escuro do
  * B33 por trás (lê na neve e na grama clara) e claros o bastante para a água

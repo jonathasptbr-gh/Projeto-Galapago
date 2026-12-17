@@ -1497,6 +1497,16 @@ function alturaChaoGuardada(l: { x: number; z: number }): number {
   return h;
 }
 
+/**
+ * O comprimento ATUAL do corpo do lobo em px da sim: o da nascença na escala
+ * de agora (as fases do E5 mudam `root.scale` com a SOBREVIVÊNCIA ligada).
+ */
+function comprimentoLoboPx(): number {
+  const w = world?.wolf;
+  if (!w || !w.comprimento || !w.escalaNascenca) return 0;
+  return w.comprimento * (w.root.scale.x / w.escalaNascenca) * PX;
+}
+
 function livePath(): void {
   if (!corpo || !mundo || !gestos || !world) return;
   if (gestos.desenhando()) {
@@ -1511,7 +1521,8 @@ function livePath(): void {
       corpo.traco,
       corpo.tracoT,
       paraCena,
-      alturaCaminho
+      alturaCaminho,
+      comprimentoLoboPx()
     );
   } else {
     pathView?.update(

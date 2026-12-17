@@ -125,7 +125,7 @@ export interface LoteGrama {
   matrizesBeira: Float32Array;
   tonsBeira: Float32Array;
   /**
-   * R5b (0.1.78): 1 número por cartão da beira — o nível da água em volta do
+   * R5b (pedido na 0.1.77): 1 número por cartão da beira — o nível da água em volta do
    * junco (`NaN` sem água perto e nos outros cartões). A sombra do facho
    * deita na superfície quando o pé está submerso. Ausente em lote antigo.
    */

@@ -80,7 +80,7 @@ export interface PlantaBeira {
    */
   inclina?: readonly [number, number];
   /**
-   * R5b (0.1.78): junco — o nível da água em volta do molho (no raso, o
+   * R5b (pedido na 0.1.77): junco — o nível da água em volta do molho (no raso, o
    * dele; na borda da terra, o da linha d'água mais perto). A sombra do
    * facho deita na superfície quando o pé está submerso.
    */

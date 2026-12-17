@@ -714,7 +714,7 @@ export const SOMBRA_JUNCO = {
   /** Acima do pé do cartão (u): o pé fica enterrado `JUNCO_ENTERRA` abaixo do chão. */
   sobe: 0.1,
   /**
-   * R5b (0.1.78): pé submerso — a mancha deita na SUPERFÍCIE, esta folga (u)
+   * R5b (pedido na 0.1.77): pé submerso — a mancha deita na SUPERFÍCIE, esta folga (u)
    * acima do nível (antes ficava no leito e se via no fundo do lago).
    */
   sobreAgua: 0.015,

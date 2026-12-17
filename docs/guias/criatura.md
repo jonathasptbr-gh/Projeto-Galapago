@@ -88,6 +88,22 @@ esqueleto ([conceito](../conceito/nucleo.md#esqueleto-jogável)).
   CAMINHO POR CIMA e CONTORNO DO CAMINHO, em TESTES DA VERSÃO, voltam ao
   desenho antigo para comparar (B33; capturas [antes](../estudos/caminho/antes.jpg)
   e [depois](../estudos/caminho/depois.jpg)).
+- O pontilhado começa **à frente do corpo** (pedido na 0.1.77;
+  `inicioDoPontilhado`): no arco `tracoT` (sob o centro do lobo) mais
+  `FOLGA_CORPO` (1) × o comprimento do corpo — o focinho fica ~meio corpo à
+  frente do centro e o primeiro ponto, ~meio corpo além dele. O comprimento é
+  o da caixa do modelo na nascença (`WolfActor.comprimento`, 1,32 u com a
+  cauda) na escala de agora (`root.scale`, que as fases do E5 mudam com a
+  SOBREVIVÊNCIA ligada). Perto do destino o último ponto também respeita a
+  folga; o marcador fica.
+- **Cor do caminho** ([`cor_caminho.ts`](../../web/src/cor_caminho.ts)):
+  pontos, anel e diamante do destino num tom só, menos saturado que o ouro
+  antigo, com o mesmo contorno escuro: A creme claro `#f0e4c2` (padrão),
+  B bege acinzentado `#c8bea6`, C dourado apagado `#d6bf78`; ANTIGA
+  `#ffe066`. Botão **COR DO CAMINHO: A/B/C/ANTIGA** em TESTES DA VERSÃO
+  (troca na hora; `?corCaminho=a|b|c|antiga` vence o guardado). Capturas em
+  [docs/estudos/caminho](../estudos/caminho/) (`cores_grama_*`,
+  `cores_noite_*`, `cores_inverno_*`, `inicio_antes_depois`).
 - [`controls.ts`](../../web/src/controls.ts) cuida da câmera ortográfica,
   mola, pitch, zoom e barra de giro; oclusão da mata diante do corpo em
   [`oclusao_view.ts`](../../web/src/oclusao_view.ts). CÂMERA AUTO e PULO AUTO

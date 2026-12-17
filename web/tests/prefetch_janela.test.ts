@@ -277,12 +277,12 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     const dados = janelaPreparada();
     // Os buffers que atravessam o Worker são todos buffers reais.
     const buffers = buffersDePreparo(dados);
-    // Os pesos do mapa + o relevo (T2) + 13 por chunk de grama (3 camadas, 3
+    // Os pesos do mapa + o relevo (T2) + 14 por chunk de grama (3 camadas, 3
     // cortes, yMin, yMax, desde a N3b a camada da beira: matrizes, tons e
-    // cortes, e desde a L2.1 a extensão real e o retângulo dos trechos);
-    // depois as margens d'água e os chunks do mapa. Cada buffer uma vez só (a
-    // transferência recusa repetidos).
-    expect(buffers.slice(0, 2 + 25 * 13)).toEqual([
+    // cortes, desde a L2.1 a extensão real e o retângulo dos trechos, e
+    // desde a R5b o nível da água do junco); depois as margens d'água e os
+    // chunks do mapa. Cada buffer uma vez só (a transferência recusa repetidos).
+    expect(buffers.slice(0, 2 + 25 * 14)).toEqual([
       dados.mapa.pesos.buffer,
       dados.mapa.relevo!.base.buffer,
       ...dados.gramaChunks.flatMap((g) => buffersDoLote(g.lote)),

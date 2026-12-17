@@ -1787,6 +1787,17 @@ pegada da criatura não dobra o junco (a grama dobra); o nenúfar no gelo.
   com teste de profundidade e sem escrever nela: as manchas do molho se somam
   no formato da touceira, mais escura no miolo; a haste à frente não
   escurece. Uma chamada por chunk com junco; sem passe de sombra.
+- **Na superfície da água** (R5b, pedido na 0.1.77; `alturaSombraJunco`): com o pé
+  submerso a mancha deita no NÍVEL da água (+ 0,015 u), escurecendo o pé onde
+  a haste corta a água; antes deitava no leito e se via deslocada, no fundo
+  do lago. Na margem seca (e no raso que a crista da onda molha) fica no pé,
+  como antes: `max(pé + 0,1; nível + 0,015)`. O nível vem do gerador:
+  `PlantaBeira.agua` (no raso, o do ponto; na borda da terra, o da linha
+  d'água) → `CartaoBeira.agua` → `LoteGrama.aguaBeira` (1 número por cartão,
+  ordenado com os tons e repartido por chunk). Ordem: a lâmina (3) copia o
+  fundo para a refração e o reflexo ANTES de desenhar; a mancha (4) vem
+  depois, então não entra na cópia nem aparece duas vezes. Capturas em
+  [docs/estudos/juncos](../estudos/juncos/) (`sombra_superficie_*`).
 - Botões em ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **JUNCO DE LONGE:
   NOVO/ANTIGO** (`OTIM.juncoLonge`, `?juncoLonge=0`) e **SOMBRA DO JUNCO:
   ON/OFF** (`OTIM.sombraJunco`, `?sombraJunco=0`). O TESTE DE GPU mede a
