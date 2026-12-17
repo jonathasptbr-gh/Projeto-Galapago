@@ -364,6 +364,14 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
     });
 
     await test.step('arrasto do mouse não desenha; arrasto real do dedo produz o traço do jogo', async () => {
+      // O passo anterior acaba logo depois da troca, com o corpo ainda no fim
+      // da rota do cenário (~2,5 células, ~6 quadros). No run 634
+      // (2026-12-17) o runner desenhava a 9 s/quadro e a rota ainda corria
+      // aqui: o mouse levava a culpa do `emRota`. Espera a rota acabar.
+      await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.emRota()), {
+        message: 'a rota do cenário do shift termina antes do gesto',
+        timeout: 180_000,
+      }).toBe(false);
       const before = await page.evaluate(() => JSON.stringify(window.__GALAPAGO__.corpo.traco));
       await page.mouse.move(130, 430);
       await page.mouse.down();
