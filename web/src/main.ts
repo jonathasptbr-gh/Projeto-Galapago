@@ -3267,6 +3267,8 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
     criatura: r,
     escala: 1,
     correndo: corpo.correndo() && corpo.emDeslocamento(),
+    // AU1b: o passo do som segue a fase do clipe de marcha (a passada do corpo).
+    passada: world.wolf.faseMarcha?.() ?? undefined,
     chao: () => {
       const a = amostraChaoVento(r.x, r.z);
       if (!a) return null;

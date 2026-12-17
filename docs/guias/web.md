@@ -997,7 +997,8 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 | LOBO NO TRONCO NA ÁGUA | ação | o lobo ao lado do tronco caído na água, de preferência no rio mais rápido da janela (B45) | — | — |
 | LOBO NADANDO NO RIO · NA ÁGUA PARADA | ação | o lobo vai a um trecho reto de nado (≥ 3 u, fundo ≥ 0,22 u) e nada por ele: no rio (≥ 0,45 u/s) de preferência rio acima, onde a água passa mais rápido por ele; na água parada (≤ 0,08 u/s) (B45, `rotaDeNado`) | — | — |
 | CAÍDAS | **NOVAS** / ANTIGAS | as árvores caídas do R6 (a recente com o torrão e a copa deitada, as raízes novas; [flora](flora.md#árvores-caídas-em-dois-tipos-r6-das-caídas)) × o desenho de antes; **recarrega o jogo** (as malhas entram no asset ao carregar) | `?caidas=0` | `galapago-teste-caidas` |
-| TESTAR SONS | ação, não preferência | toca cada som do AU1 em sequência, ~1,8 s cada, ao lado do animal (à direita da câmera): os 7 passos, comer, beber, respiração, ganido, dormir, vento, chuva, rio, lago, pássaros, insetos, sapos e fogo ([abaixo](#som-au1)); destrava o som se ainda estiver calado | — | — |
+| TESTAR SONS | ação, não preferência | toca cada som do AU1 em sequência, ~1,8 s cada, ao lado do animal (à direita da câmera): os 7 passos, o roçar, comer, beber, respiração, ganido, dormir, vento, chuva, rio, lago, pássaros, insetos, sapos e fogo ([abaixo](#som-au1)); destrava o som se ainda estiver calado | — | — |
+| SOM | **AU1b** / AU1 | a mistura do AU1b (passos quase calados no compasso da passada, roçar em mato alto e no contato, bichos mais baixos) × a da 0.1.119 (passo a cada 0,55 m, volumes de antes) ([abaixo](#som-au1)) | `?somMistura=au1` | `galapago-teste-som-mistura` |
 | LEVAR À CAÍDA RECENTE / ANTIGA | ação, não preferência | põe o animal ao lado da caída do tipo mais perto, na janela carregada; o rótulo diz a distância (ou NENHUMA NA JANELA) (R6) | — | — |
 
 Os padrões (em negrito) são as "configurações ideais de visual" do operador
@@ -1026,9 +1027,21 @@ da interface.
 - **Ouvinte e distância:** a câmera é o ouvinte (dá o lado, com fone); o
   volume cai pela distância da fonte até a **criatura**: cheio até 3 m, depois
   o inverso da distância, calado aos 40 m.
-- **Criatura:** um passo a cada ~0,55 m andados, com o som do chão sob ela
-  (água rasa > neve > lama > pedra > folhas > terra/grama, pelos pesos da
-  janela e pela superfície); mais alto correndo. Comer toca a cada mordida;
+- **Passos (AU1b):** quase calados (volume 0,10; 0,14 correndo) e **no
+  compasso da passada**: o `main` entrega a fase (0..1) do clipe de marcha
+  que toca (`WolfActor.faseMarcha`, o tempo do clipe no mixer, que já segue
+  a velocidade real do corpo) e o passo sai quando ela cruza as `batidas` do
+  clipe (`BatidaPassada`): o trote (clipe Gallop) uma vez por ciclo, no
+  pouso da dianteira; o andar (Walk) também uma. Parado, no pulo ou no
+  ataque, nada. O som é o do chão sob ela (água rasa > neve > lama > pedra >
+  folhas > terra/grama, pelos pesos da janela e pela superfície). Animal sem
+  clipe cai no passo a cada ~0,55 m andados.
+- **Roçar (AU1b):** em **mato alto** o passo vira um roçar leve de folhas (o
+  `passo_folhas` lento e abafado, 1,4 kHz, volume 0,20): no sub-bosque (peso
+  de mata ≥ 0,45) e no capim alto da beira (água a até 2,5 m). Um **contato**
+  do corpo (esbarrão na árvore, empurrão, pulo automático do R7) dá um roçar
+  (0,28), no máximo um a cada 0,4 s.
+- **Criatura:** comer toca a cada mordida;
   beber, golinhos enquanto bebe; respiração cansada depois de ~4 s de
   corrida (e com o sono quase no fim); ganido quando a vida cai de uma vez
   ou ela leva golpe; dormindo, a respiração lenta e abafada. Comer, beber,
@@ -1039,6 +1052,11 @@ da interface.
   som abafado e mais baixo; pássaros com luz, calando na chuva e na
   ventania; insetos à noite; sapos sintetizados à noite perto da água; o
   fogo queimando mais perto, mais alto com mais células.
+- **Volumes (AU1b → antes, AU1):** passo 0,10 ← 0,5 e correndo 0,14 ← 0,8;
+  comer 0,30 ← 0,6; beber 0,22 ← 0,45; respiração 0,20 ← 0,4; dormir
+  0,12 ← 0,22; ganido 0,35 ← 0,65; pássaros 0,20 ← 0,4; insetos 0,18 ← 0,35;
+  sapos 0,15 ← 0,3. Vento, chuva, água e fogo não mudaram. Os de antes ficam
+  no bloco `au1` de `dados/audio.json`, para o botão **SOM: AU1b / AU1**.
 - **Controles:** ⚙ › SOM: **SOM: ON/OFF** e **VOLUME** (padrão ON, 70 %),
   guardados em `galapago-som-ligado` e `galapago-som-volume`. Nada sai antes
   do primeiro toque, clique ou tecla (regra de autoplay); com a aba

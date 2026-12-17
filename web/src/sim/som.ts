@@ -156,6 +156,97 @@ export class Passada {
   }
 }
 
+/**
+ * AU1b — o passo no compasso da passada: a cada quadro, o clipe de marcha que
+ * toca e a fase dele (0..1); sai um passo quando a fase cruza uma das
+ * `batidas` do clipe (o trote, uma vez por ciclo). Troca de clipe só guarda a
+ * fase nova (o passo não dobra na troca); clipe sem batida (Idle, pulo) cala.
+ */
+export class BatidaPassada {
+  private clipe: string | null = null;
+  private fase = 0;
+  quadro(clipe: string | null, fase: number, batidas: Readonly<Record<string, readonly number[]>>): boolean {
+    const antes = this.clipe, f0 = this.fase;
+    this.clipe = clipe;
+    this.fase = fase;
+    if (clipe === null || clipe !== antes || !Number.isFinite(fase)) return false;
+    const b = batidas[clipe];
+    if (!b || fase === f0) return false;
+    // A fase só anda para a frente; se diminuiu, o ciclo virou.
+    const virou = fase < f0;
+    return b.some((p) => (virou ? p > f0 || p <= fase : p > f0 && p <= fase));
+  }
+  zerar(): void {
+    this.clipe = null;
+  }
+}
+
+export interface DefsRocar {
+  mata: number;
+  beira_m: number;
+  contatos: readonly string[];
+}
+
+/**
+ * Mato alto sob a criatura: o sub-bosque (peso de mata) ou o capim alto da
+ * beira (água a até `beira_m`, sem estar dentro dela).
+ */
+export function matoAlto(c: Readonly<ChaoSom>, distAgua: number, d: Readonly<DefsRocar>, aguaProf: number): boolean {
+  if (c.profAgua >= aguaProf) return false;
+  return c.mata >= d.mata || (Number.isFinite(distAgua) && distAgua <= d.beira_m);
+}
+
+/** Algum evento do corpo é um contato (esbarrão, empurrão, pulo automático)? */
+export function contatoNosEventos(eventos: readonly string[], prefixos: readonly string[]): boolean {
+  return eventos.some((e) => prefixos.some((p) => e.startsWith(p)));
+}
+
+/** AU1b: a mistura nova; AU1: a da 0.1.119 (passo pela distância, alto; bichos mais altos). */
+export type ModoSom = 'au1b' | 'au1';
+export const CHAVE_SOM_MISTURA = 'galapago-teste-som-mistura';
+
+export interface VolumesBase {
+  passos: { volume: number; volume_correndo: number };
+  criatura: { comer: number; beber: number; respiracao: number; dormir: number; ganido: number };
+  ambiente: { passaros: number; insetos: number; sapos: number };
+}
+
+export interface MisturaSom extends VolumesBase {
+  /** Passo preso à fase da passada (AU1b) ou pela distância (AU1). */
+  passoNaPassada: boolean;
+  /** Roçar em mato alto e no contato (só AU1b). */
+  rocar: boolean;
+}
+
+interface DefsMistura {
+  passos: { volume: number; volume_correndo: number };
+  criatura: Record<keyof VolumesBase['criatura'], { volume: number }>;
+  ambiente: Record<keyof VolumesBase['ambiente'], { volume: number }>;
+  au1: VolumesBase;
+}
+
+/** Os volumes e o jeito do passo de cada mistura (o botão SOM: AU1b / AU1). */
+export function misturaSom(d: Readonly<DefsMistura>, modo: ModoSom): MisturaSom {
+  if (modo === 'au1') return { ...d.au1, passoNaPassada: false, rocar: false };
+  const c = d.criatura, a = d.ambiente;
+  return {
+    passos: { volume: d.passos.volume, volume_correndo: d.passos.volume_correndo },
+    criatura: { comer: c.comer.volume, beber: c.beber.volume, respiracao: c.respiracao.volume, dormir: c.dormir.volume, ganido: c.ganido.volume },
+    ambiente: { passaros: a.passaros.volume, insetos: a.insetos.volume, sapos: a.sapos.volume },
+    passoNaPassada: true,
+    rocar: true,
+  };
+}
+
+export function lerModoSom(ler: (chave: string) => string | null, busca = ''): ModoSom {
+  const v = new URLSearchParams(busca).get('somMistura') ?? ler(CHAVE_SOM_MISTURA);
+  return v === 'au1' ? 'au1' : 'au1b';
+}
+
+export function rotuloMistura(m: ModoSom): string {
+  return `SOM: ${m === 'au1' ? 'AU1' : 'AU1b'}`;
+}
+
 export interface DefsFolego {
   corrida_para_ofegar_s: number;
   ofego_sobe_s: number;
@@ -310,7 +401,7 @@ export function rotuloVolume(volume: number): string {
 
 /** A sequência do TESTAR SONS (⚙ › TESTES DA VERSÃO): cada som, um por vez. */
 export const SEQUENCIA_TESTE = [
-  'passo:grama', 'passo:terra', 'passo:pedra', 'passo:folhas', 'passo:neve', 'passo:agua', 'passo:lama',
+  'passo:grama', 'passo:terra', 'passo:pedra', 'passo:folhas', 'passo:neve', 'passo:agua', 'passo:lama', 'rocar',
   'comer', 'beber', 'respiracao', 'ganido', 'dormir',
   'vento', 'chuva', 'rio', 'lago', 'passaros', 'insetos', 'sapos', 'fogo',
 ] as const;

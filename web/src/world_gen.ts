@@ -759,9 +759,14 @@ export function montarLobo(
     if (current) current.setEffectiveTimeScale(marcha);
   };
   trocar('Idle');
+  // AU1b: a fase (0..1) do clipe que toca agora; o passo do som segue a passada.
+  const faseMarcha = (): { clipe: string; fase: number } | null => {
+    const d = current?.getClip().duration ?? 0;
+    return current && d > 0 ? { clipe: current.getClip().name, fase: (((current.time % d) + d) % d) / d } : null;
+  };
 
   // O comprimento do corpo (u) na escala de nascença: o pontilhado do
   // caminho começa à frente dele (`path_view.inicioDoPontilhado`).
   const comprimento = Number.isFinite(box.min.x) ? Math.max(box.max.x - box.min.x, box.max.z - box.min.z) : 0;
-  return { wolf: { root, mixer, setClip: trocar, setMarcha, clips, foot, patas, comprimento, escalaNascenca: root.scale.x }, foot };
+  return { wolf: { root, mixer, setClip: trocar, setMarcha, faseMarcha, clips, foot, patas, comprimento, escalaNascenca: root.scale.x }, foot };
 }

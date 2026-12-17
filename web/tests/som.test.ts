@@ -3,11 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  aguaCorrente, aguaMaisPerta, CHAVE_SOM_LIGADO, CHAVE_SOM_VOLUME, Dor, EstadoSom, escolherPasso, Folego, fogoMaisPerto,
-  ganhoPorDistancia, gravarPrefsSom, lerPrefsSom, mixAmbiente, Passada, rotuloSom, rotuloVolume, SEQUENCIA_TESTE,
+  aguaCorrente, aguaMaisPerta, BatidaPassada, CHAVE_SOM_LIGADO, CHAVE_SOM_MISTURA, CHAVE_SOM_VOLUME, contatoNosEventos, Dor,
+  EstadoSom, escolherPasso, Folego, fogoMaisPerto, ganhoPorDistancia, gravarPrefsSom, lerModoSom, lerPrefsSom, matoAlto,
+  misturaSom, mixAmbiente, Passada, rotuloMistura, rotuloSom, rotuloVolume, SEQUENCIA_TESTE,
   type ChaoSom,
 } from '../src/sim/som';
-import { ARQUIVOS_SOM, DEFS_SOM, SomJogo } from '../src/audio/som_jogo';
+import { ARQUIVOS_SOM, DEFS_SOM, SomJogo, type EntradaSom } from '../src/audio/som_jogo';
 import { SOB_DEMANDA } from '../build/service_worker';
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
@@ -232,5 +233,109 @@ describe('AU1 — arquivos e créditos', () => {
     for (const k of ['passo:grama', 'passo:agua', 'comer', 'beber', 'respiracao', 'ganido', 'dormir', 'vento', 'chuva', 'rio', 'lago', 'passaros', 'insetos', 'sapos', 'fogo']) {
       expect(SEQUENCIA_TESTE).toContain(k);
     }
+  });
+});
+
+describe('AU1b — sons mais sutis', () => {
+  const B = DEFS_SOM.passos.batidas;
+  const R = DEFS_SOM.passos.rocar;
+  /** Um SomJogo audível que conta os golpes (sem Web Audio). */
+  const jogo = (modo?: 'au1' | 'au1b') => {
+    const m = new Map<string, string>(modo ? [[CHAVE_SOM_MISTURA, modo]] : []);
+    const som = new SomJogo((k) => m.get(k) ?? null, (k, v) => m.set(k, v));
+    som.estado.toque();
+    const golpes: { arquivo: string; volume: number }[] = [];
+    som.motor.tocar = (g) => (golpes.push({ arquivo: g.arquivo, volume: g.volume }), true);
+    return { som, golpes, m };
+  };
+  const entrada = (over: Partial<EntradaSom>): EntradaSom => ({
+    dt: 1 / 60, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } },
+    criatura: { x: 0, y: 0, z: 0 }, escala: 1, correndo: true, pausa: false, chao: () => chao({ campo: 0.8 }),
+    eventos: [], sinais: null, luzSolar: 1, vento: 0.5, chuva: 0, aguaEm: () => 0, correnteEm: () => 0, fogoPerto: () => null,
+    ...over,
+  });
+
+  it('o passo dispara uma vez por ciclo de passada do trote', () => {
+    expect(B.Gallop).toHaveLength(1);
+    const b = new BatidaPassada();
+    let n = 0;
+    // 5 ciclos do Gallop em passos de 1/30 do ciclo, com a fase dando a volta.
+    for (let i = 0; i <= 150; i++) if (b.quadro('Gallop', (i / 30) % 1, B)) n++;
+    expect(n).toBe(5);
+    // Parado (Idle) não bate; trocar de clipe não dobra o passo.
+    for (let i = 0; i < 60; i++) expect(b.quadro('Idle', (i / 30) % 1, B)).toBe(false);
+    expect(b.quadro('Gallop', 0.5, B)).toBe(false);
+  });
+
+  it('no jogo, o passo segue a fase do clipe e não a distância', () => {
+    const { som, golpes } = jogo();
+    for (let i = 0; i <= 90; i++) {
+      // A distância andada mudaria o passo do AU1 várias vezes por ciclo.
+      som.quadro(entrada({ criatura: { x: i * 0.1, y: 0, z: 0 }, passada: { clipe: 'Gallop', fase: (i / 30) % 1 } }));
+    }
+    expect(som.passos).toBe(3);
+    expect(golpes.every((g) => g.volume <= DEFS_SOM.passos.volume_correndo)).toBe(true);
+    // No AU1 o mesmo trajeto dá um passo a cada 0,55 m (16 em 9 m).
+    const au1 = jogo('au1');
+    for (let i = 0; i <= 90; i++) au1.som.quadro(entrada({ criatura: { x: i * 0.1, y: 0, z: 0 }, passada: { clipe: 'Gallop', fase: (i / 30) % 1 } }));
+    expect(au1.som.passos).toBe(16);
+  });
+
+  it('o roçar só dispara em mato alto ou no contato', () => {
+    const L = DEFS_SOM.passos.limiar;
+    expect(matoAlto(chao({ campo: 0.8 }), Infinity, R, L.agua_prof)).toBe(false);
+    expect(matoAlto(chao({ mata: 0.7 }), Infinity, R, L.agua_prof)).toBe(true);
+    expect(matoAlto(chao({ campo: 0.8 }), 1.5, R, L.agua_prof)).toBe(true);
+    expect(matoAlto(chao({ campo: 0.8, profAgua: 0.2 }), 0, R, L.agua_prof)).toBe(false);
+    expect(contatoNosEventos(['rota:nova', 'sprint:on'], R.contatos)).toBe(false);
+    expect(contatoNosEventos(['esbarrao:arvore'], R.contatos)).toBe(true);
+    expect(contatoNosEventos(['batida:pedra3'], R.contatos)).toBe(true);
+    expect(contatoNosEventos(['pulo:auto'], R.contatos)).toBe(true);
+    // No jogo: na grama baixa, só passos; no sub-bosque, só roçar; o contato roça uma vez.
+    const ciclo = (som: SomJogo, chaoF: () => ChaoSom, eventos: (i: number) => string[] = () => []) => {
+      for (let i = 0; i <= 60; i++) som.quadro(entrada({ chao: chaoF, eventos: eventos(i), passada: { clipe: 'Gallop', fase: (i / 30) % 1 } }));
+    };
+    const a = jogo();
+    ciclo(a.som, () => chao({ campo: 0.8 }));
+    expect(a.som.rocares).toBe(0);
+    expect(a.som.passos).toBe(2);
+    const b = jogo();
+    ciclo(b.som, () => chao({ mata: 0.7 }));
+    expect(b.som.rocares).toBe(2);
+    expect(b.som.passos).toBe(0);
+    expect(b.golpes.every((g) => g.arquivo === R.arquivo)).toBe(true);
+    const c = jogo();
+    ciclo(c.som, () => chao({ campo: 0.8 }), (i) => (i === 10 || i === 12 ? ['esbarrao:arvore'] : []));
+    expect(c.som.rocares).toBe(1);
+  });
+
+  it('os volumes novos ficam abaixo dos antigos', () => {
+    const novo = misturaSom(DEFS_SOM, 'au1b'), velho = misturaSom(DEFS_SOM, 'au1');
+    expect(novo.passos.volume).toBeLessThan(velho.passos.volume);
+    expect(novo.passos.volume_correndo).toBeLessThan(velho.passos.volume_correndo);
+    for (const k of ['comer', 'beber', 'respiracao', 'dormir', 'ganido'] as const) expect(novo.criatura[k], k).toBeLessThan(velho.criatura[k]);
+    for (const k of ['passaros', 'insetos', 'sapos'] as const) expect(novo.ambiente[k], k).toBeLessThan(velho.ambiente[k]);
+    // O roçar também é leve.
+    expect(R.volume).toBeLessThan(velho.passos.volume);
+    expect(R.volume_contato).toBeLessThan(velho.passos.volume);
+  });
+
+  it('o botão AU1/AU1b troca a mistura e guarda', () => {
+    const { som, m } = jogo();
+    expect(som.modo).toBe('au1b');
+    expect(rotuloMistura(som.modo)).toBe('SOM: AU1b');
+    expect(som.mistura.passoNaPassada).toBe(true);
+    som.definirMistura('au1');
+    expect(m.get(CHAVE_SOM_MISTURA)).toBe('au1');
+    expect(som.mistura).toEqual(misturaSom(DEFS_SOM, 'au1'));
+    expect(som.mistura.passoNaPassada).toBe(false);
+    expect(som.mistura.rocar).toBe(false);
+    expect(rotuloMistura(som.modo)).toBe('SOM: AU1');
+    expect(new SomJogo((k) => m.get(k) ?? null).modo).toBe('au1');
+    expect(lerModoSom(() => 'au1', '?somMistura=au1b')).toBe('au1b');
+    expect(lerModoSom(() => 'lixo')).toBe('au1b');
+    // O botão está em TESTES DA VERSÃO, ao lado do TESTAR SONS.
+    const html = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8');
+    expect(html).toMatch(/id="testeSons"[^\n]*\n\s*<button id="testeSomMistura">SOM: AU1b<\/button>/);
   });
 });
