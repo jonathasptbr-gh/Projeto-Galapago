@@ -9,7 +9,8 @@
  *   são sempre antigas: o tronco velho que a cheia deitou.
  * - **Forma** (`formasDeCaidas`): o eixo do tronco no mundo (ponta da raiz →
  *   ponta), o raio, a altura do topo e, na recente, a elipse da copa deitada.
- *   É o que o R7 (obstáculo: contorna ou pula) lê; aqui não há colisão.
+ *   É o que o R7 (obstáculo: contorna ou pula) lê; aqui não há colisão — o
+ *   colisor (`sim/contato.ts`) sai do mesmo `eixoDaCaida` (B44a).
  * - **Abrigo** (`abrigoDeCaidas`): debaixo da copa da recente, ou encostada
  *   no tronco, conta como lugar bom para dormir e se esconder.
  * - **Ponte** (`ponteDeCaidas`): o tronco sobre a água ou sobre uma vala (o
@@ -69,22 +70,39 @@ export interface FormaCaida {
   copa?: { x: number; z: number; dx: number; dz: number; a: number; b: number };
 }
 
+/**
+ * B44(a): o tronco de uma caída visto de cima — a ponta da raiz (`x`, `z`), o
+ * rumo no chão, o comprimento horizontal e o raio médio (u), da malha
+ * (`COMPRIMENTO_CAIDO`, `RAIO_CAIDO`) e da escala. A fonte única da forma
+ * (`formasDeCaidas`) e do colisor do R7 (`sim/contato.ts`).
+ */
+export function eixoDaCaida(it: Pick<ItemCaida, 'malha' | 'x' | 'z' | 'giro' | 'escala' | 'inclina'>): {
+  /** Comprimento do tronco (u) e o horizontal (o rio inclina a ponta para baixo). */
+  L: number; horiz: number; raio: number; ang: number;
+  dx: number; dz: number; x1: number; z1: number;
+} {
+  const s = Math.abs(it.escala[0]) || 1;
+  const L = (COMPRIMENTO_CAIDO[it.malha] ?? 3.7) * s;
+  const raio = (RAIO_CAIDO[it.malha] ?? 0.14) * s;
+  // +X da malha → (cos giro, −sen giro) no chão (o giro do `Quaternion` em Y).
+  const dx = Math.cos(it.giro), dz = -Math.sin(it.giro);
+  const ang = it.inclina ? it.inclina[0] : 0;
+  const horiz = L * Math.cos(ang);
+  return { L, horiz, raio, ang, dx, dz, x1: it.x + dx * horiz, z1: it.z + dz * horiz };
+}
+
 /** As formas das caídas de uma lista de itens da flora (os outros tipos ficam de fora). */
 export function formasDeCaidas(itens: readonly ItemCaida[]): FormaCaida[] {
   const out: FormaCaida[] = [];
   for (const it of itens) {
     if (it.tipo !== 'tronco_caido') continue;
     const s = Math.abs(it.escala[0]) || 1;
-    const L = (COMPRIMENTO_CAIDO[it.malha] ?? 3.7) * s;
-    const raio = (RAIO_CAIDO[it.malha] ?? 0.14) * s;
-    const dx = Math.cos(it.giro), dz = -Math.sin(it.giro);
-    const ang = it.inclina ? it.inclina[0] : 0;
+    const { L, raio, ang, dx, dz, x1, z1 } = eixoDaCaida(it);
     const y0 = it.y + raio * 0.92;
-    const horiz = L * Math.cos(ang);
     const forma: FormaCaida = {
       tipo: it.caida ?? 'antiga',
       x0: it.x, y0, z0: it.z,
-      x1: it.x + dx * horiz, y1: y0 - L * Math.sin(ang), z1: it.z + dz * horiz,
+      x1, y1: y0 - L * Math.sin(ang), z1,
       raio, altura: 2 * raio,
     };
     if (forma.tipo === 'recente') {

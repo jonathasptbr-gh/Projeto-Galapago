@@ -275,7 +275,8 @@ describe('R7 — colisores da flora', () => {
     // +X da malha girado 90° em Y aponta para −Z
     expect(t.bx).toBeCloseTo(1);
     expect(t.bz).toBeCloseTo(2 - 3.7 * 0.62);
-    expect(t.altura).toBeCloseTo(2 * 0.28 * 0.62);
+    // B44(a): o raio médio da malha (`RAIO_CAIDO`, 0,27; antes 0,28)
+    expect(t.altura).toBeCloseTo(2 * 0.27 * 0.62);
     // o caído antigo, de ~35 cm, é baixo para o adulto
     expect(t.altura).toBeLessThanOrEqual(limitesDoPorte(CONTATO_DADOS, 1).sobe);
   });

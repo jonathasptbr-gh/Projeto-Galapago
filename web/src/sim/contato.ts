@@ -27,6 +27,7 @@
 
 import { type Vec2, add, distance, dot, length, mul, normalized, sub } from './vec';
 import acoesJson from '../data/acoes.json';
+import { eixoDaCaida } from './caidas';
 
 export type TipoColisor = 'arvore' | 'pedra' | 'tronco';
 
@@ -301,16 +302,16 @@ export interface ItemColisor {
   giro: number;
   escala: readonly number[];
   escombro?: boolean;
+  /** Tronco do rio: [ângulo, dx, dz] da ponta que desce (o eixo no chão encurta). */
+  inclina?: readonly [number, number, number] | number[];
 }
 
-/** Medidas da malha na escala 1: pedra (meia-largura, altura); tronco caído (comprimento, raio). */
+/**
+ * Medidas da malha na escala 1: pedra (meia-largura, altura). O tronco caído
+ * (antigo e recente) não tem tabela aqui: o eixo, o comprimento e o raio vêm
+ * de `eixoDaCaida` (`sim/caidas.ts`, B44a) — a mesma forma do abrigo e da ponte.
+ */
 const PEDRA = { raio: 0.85, altura: 0.78 };
-const CAIDO: Readonly<Record<string, { comprimento: number; raio: number }>> = {
-  Troncos_caidos: { comprimento: 3.7, raio: 0.28 },
-  Troncos_caidos_1: { comprimento: 5.2, raio: 0.15 },
-  Troncos_caidos_2: { comprimento: 4.3, raio: 0.13 },
-  Troncos_caidos_3: { comprimento: 4.0, raio: 0.12 },
-};
 
 /**
  * Pedras e troncos caídos do plano da flora viram colisores de MUNDO. O
@@ -326,12 +327,11 @@ export function colisoresDaFlora(itens: readonly ItemColisor[]): ColisorMundo[] 
       if (!(raio > 0.03)) continue;
       out.push({ tipo: 'pedra', ax: it.x, az: it.z, bx: it.x, bz: it.z, raio, altura: PEDRA.altura * sy });
     } else if (it.tipo === 'tronco_caido') {
-      const m = CAIDO[it.malha] ?? CAIDO.Troncos_caidos;
-      const l = m.comprimento * sx;
-      const raio = m.raio * Math.max(sy, sz);
-      // +X da malha → (cos giro, −sen giro) no chão (o giro do `Quaternion` em Y).
-      const dx = Math.cos(it.giro), dz = -Math.sin(it.giro);
-      out.push({ tipo: 'tronco', ax: it.x, az: it.z, bx: it.x + dx * l, bz: it.z + dz * l, raio, altura: 2 * raio });
+      // B44(a): da ponta da raiz à ponta, com o raio médio da malha — a
+      // recente (5,4 u, fina) e as antigas. A copa deitada (`copa_caida`)
+      // não colide: o corpo atravessa e as folhas abrem (R6).
+      const e = eixoDaCaida(it);
+      out.push({ tipo: 'tronco', ax: it.x, az: it.z, bx: e.x1, bz: e.z1, raio: e.raio, altura: 2 * e.raio });
     }
   }
   return out;
