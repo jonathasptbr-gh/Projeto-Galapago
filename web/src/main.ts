@@ -153,6 +153,7 @@ import {
 } from './sim/mapa/edicao_relevo';
 import { VERSAO_GERADOR, criarSave, lerSaveDaSemente, serializarSave } from './sim/mapa/save';
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
+import { CHAVE_CAMINHO_SO_DESTINO, ESTILO_CAMINHO, rotuloModoCaminho, soDestinoInicial } from './cor_caminho';
 import acoesJson from './data/acoes.json';
 import gestosJson from './data/gestos.json';
 import ventoJson from './data/vento.json';
@@ -2336,6 +2337,26 @@ function togglePuloAuto(): void {
   hud.setPuloAuto(corpo.puloAuto);
 }
 
+/**
+ * CAMINHO: PONTILHADO / SÓ DESTINO (⚙ › CONTROLE E CÂMERA, operador
+ * 2026-12-17): opção do jogador, gravada como as outras preferências.
+ */
+function ligarModoCaminho(): void {
+  ESTILO_CAMINHO.soDestino = soDestinoInicial(lerPreferencia(CHAVE_CAMINHO_SO_DESTINO));
+  const b = document.getElementById('caminhoModo');
+  const pintar = (): void => {
+    if (!b) return;
+    b.textContent = rotuloModoCaminho(ESTILO_CAMINHO.soDestino);
+    b.classList.toggle('on', ESTILO_CAMINHO.soDestino);
+  };
+  b?.addEventListener('click', () => {
+    ESTILO_CAMINHO.soDestino = !ESTILO_CAMINHO.soDestino;
+    gravarPreferencia(CHAVE_CAMINHO_SO_DESTINO, ESTILO_CAMINHO.soDestino ? '1' : '0');
+    pintar();
+  });
+  pintar();
+}
+
 function toggleCameraAuto(): void {
   cameraAuto = !cameraAuto;
   cameraAutoDelay = cameraAuto ? CAMERA_AUTO_DELAY : 0;
@@ -3630,6 +3651,7 @@ async function boot(): Promise<void> {
   criarPainelDebug();
   sincronizarBotoesDebug();
   ligarBotoesTestes(pipeline, () => invalidarSombra('botao'));
+  ligarModoCaminho();
   try {
     const { semente, origem } = await escolherSemente();
     await bootJanela(semente, origem);

@@ -6,7 +6,9 @@
  * e a noite (o caminho não recebe luz): A creme claro, B bege acinzentado,
  * C dourado apagado. O botão COR DO CAMINHO (⚙ › MEDIÇÃO E TESTES › TESTES
  * DA VERSÃO) troca A → B → C → ANTIGA → A, em tempo real; `?corCaminho=a|b|c|antiga`
- * vence o guardado. Sem `three`: o teste roda no Node.
+ * vence o guardado. Desde 2026-12-17 o caminho nasce SEM contorno
+ * (`OTIM.caminhoContorno`): os tons precisam ler sozinhos. Sem `three`: o
+ * teste roda no Node.
  */
 export type CorCaminho = 'a' | 'b' | 'c' | 'antiga';
 
@@ -24,8 +26,24 @@ export const COR_CAMINHO_PADRAO: CorCaminho = 'a';
 
 export const CHAVE_COR_CAMINHO = 'galapago-teste-cor-caminho';
 
-/** O estado vigente; o `PathView` lê a cada quadro (troca sem recompilar). */
-export const ESTILO_CAMINHO: { cor: CorCaminho } = { cor: COR_CAMINHO_PADRAO };
+/**
+ * O estado vigente; o `PathView` lê a cada quadro (troca sem recompilar).
+ * `soDestino`: opção do jogador CAMINHO: PONTILHADO / SÓ DESTINO (⚙ ›
+ * CONTROLE E CÂMERA, operador 2026-12-17) — oculta o pontilhado enquanto o
+ * traço se forma e depois de pronto; o marcador do destino fica.
+ */
+export const ESTILO_CAMINHO: { cor: CorCaminho; soDestino: boolean } = { cor: COR_CAMINHO_PADRAO, soDestino: false };
+
+export const CHAVE_CAMINHO_SO_DESTINO = 'galapago-caminho-so-destino';
+
+/** Guardado `'1'` = SÓ DESTINO; qualquer outra coisa (ou nada) = PONTILHADO, o padrão. */
+export function soDestinoInicial(salvo: string | null): boolean {
+  return salvo === '1';
+}
+
+export function rotuloModoCaminho(soDestino: boolean): string {
+  return `CAMINHO: ${soDestino ? 'SÓ DESTINO' : 'PONTILHADO'}`;
+}
 
 export function ehCorCaminho(v: string | null | undefined): v is CorCaminho {
   return v === 'a' || v === 'b' || v === 'c' || v === 'antiga';

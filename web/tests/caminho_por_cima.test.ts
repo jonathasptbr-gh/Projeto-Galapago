@@ -14,10 +14,15 @@ describe('caminho por cima (B33)', () => {
   const local = (q: { x: number; y: number }) => ({ x: q.x, z: q.y });
   const mat = (o: THREE.Object3D) => (o as THREE.Mesh).material as THREE.MeshBasicMaterial;
 
-  it('por padrão mora na cena de cima, sem profundidade, com contorno', () => {
+  it('por padrão mora na cena de cima, sem profundidade e SEM contorno (2026-12-17)', () => {
+    expect(OTIM.caminhoContorno).toBe(false);
     const cena = new THREE.Scene();
     const cima = new THREE.Scene();
     const v = new PathView(cena, cima);
+    v.update(traco, 0, local);
+    expect(v.contorno.visible).toBe(false);
+    // o botão religa: o contorno volta com as mesmas matrizes dos pontos
+    OTIM.caminhoContorno = true;
     v.update(traco, 0, local);
     expect(v.dots.parent).toBe(cima);
     expect(v.contorno.parent).toBe(cima);

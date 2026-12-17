@@ -224,11 +224,23 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       expect(testes.ordem).toEqual(['ORDEM DOS OPACOS: OFF', false, '0']);
       expect(testes.mediump).toEqual(['MEDIUMP: OFF', false, '0']);
       expect(testes.porCima).toEqual(['CAMINHO POR CIMA: OFF', false, '0']);
-      expect(testes.contorno).toEqual(['CONTORNO DO CAMINHO: OFF', false, '0']);
+      // O contorno nasce desligado (operador, 2026-12-17): o clique liga.
+      expect(testes.contorno).toEqual(['CONTORNO DO CAMINHO: ON', true, '1']);
       expect(testes.juncoLonge).toEqual(['JUNCO DE LONGE: ANTIGO', false, '0']);
       expect(testes.sombraJunco).toEqual(['SOMBRA DO JUNCO: OFF', false, '0']);
-      expect(testes.volta).toEqual([1, true, true, true, true, true, true, true, true]);
+      expect(testes.volta).toEqual([1, true, true, true, true, true, false, true, true]);
       expect(testes.perdido).toBe(false);
+      // CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador em CONTROLE E CÂMERA, 2026-12-17).
+      const modoCaminho = await page.evaluate(() => {
+        const b = document.getElementById('caminhoModo');
+        const r = [b.textContent];
+        b.click();
+        r.push(b.textContent, localStorage.getItem('galapago-caminho-so-destino'));
+        b.click();
+        r.push(b.textContent, localStorage.getItem('galapago-caminho-so-destino'));
+        return r;
+      });
+      expect(modoCaminho).toEqual(['CAMINHO: PONTILHADO', 'CAMINHO: SÓ DESTINO', '1', 'CAMINHO: PONTILHADO', '0']);
       await page.mouse.click(6, page.viewportSize().height / 2);
       await expect(page.locator('#configPanel')).toBeHidden();
     });

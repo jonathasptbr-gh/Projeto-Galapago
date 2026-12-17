@@ -266,10 +266,13 @@ export class PathView {
       this.dummy.updateMatrix();
       this.dots.setMatrixAt(n++, this.dummy.matrix);
     }
+    // CAMINHO: SÓ DESTINO (opção do jogador): sem pontilhado, nem durante o
+    // traço nem depois; o marcador do destino (abaixo) segue.
+    if (ESTILO_CAMINHO.soDestino) n = 0;
     this.dots.count = n;
     mostrarSeTem(this.dots);
     this.contorno.count = n;
-    if (OTIM.caminhoContorno) mostrarSeTem(this.contorno);
+    if (OTIM.caminhoContorno && n > 0) mostrarSeTem(this.contorno);
     else this.contorno.visible = false;
     this.dots.instanceMatrix.needsUpdate = true;
 

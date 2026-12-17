@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { FOLGA_CORPO, PathView, inicioDoPontilhado } from '../src/path_view';
 import {
-  CORES_CAMINHO, COR_CAMINHO_PADRAO, ESTILO_CAMINHO, ORDEM_CORES_CAMINHO, corCaminhoInicial,
-  proximaCorCaminho, rotuloCorCaminho,
+  CHAVE_CAMINHO_SO_DESTINO, CORES_CAMINHO, COR_CAMINHO_PADRAO, ESTILO_CAMINHO, ORDEM_CORES_CAMINHO,
+  corCaminhoInicial, proximaCorCaminho, rotuloCorCaminho, rotuloModoCaminho, soDestinoInicial,
 } from '../src/cor_caminho';
+import { OTIM } from '../src/otim';
 import { aplicarTestesIniciais } from '../src/testes_versao';
 
 const traco = [{ x: 0, y: 0 }, { x: 300, y: 0 }];
@@ -136,5 +137,50 @@ describe('caminho: cor menos saturada (0.1.77)', () => {
   it('o botão existe no index.html com o rótulo do padrão', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     expect(html).toContain(`<button id="testeCorCaminho">${rotuloCorCaminho(COR_CAMINHO_PADRAO)}</button>`);
+  });
+
+  it('sem contorno (o padrão de 2026-12-17), o tom padrão ainda contrasta com a grama (≥ 3:1)', () => {
+    expect(OTIM.caminhoContorno).toBe(false);
+    // Verde médio da grama ao sol nas capturas.
+    const grama = 0x4f7a2a;
+    expect((lum(CORES_CAMINHO[COR_CAMINHO_PADRAO]) + 0.05) / (lum(grama) + 0.05)).toBeGreaterThan(3);
+  });
+});
+
+describe('CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador, 2026-12-17)', () => {
+  const antes = { so: ESTILO_CAMINHO.soDestino, contorno: OTIM.caminhoContorno };
+  afterEach(() => {
+    ESTILO_CAMINHO.soDestino = antes.so;
+    OTIM.caminhoContorno = antes.contorno;
+  });
+
+  it('padrão PONTILHADO; só o guardado "1" liga SÓ DESTINO; rótulos exatos', () => {
+    expect(ESTILO_CAMINHO.soDestino).toBe(false);
+    expect(soDestinoInicial(null)).toBe(false);
+    expect(soDestinoInicial('0')).toBe(false);
+    expect(soDestinoInicial('1')).toBe(true);
+    expect(rotuloModoCaminho(false)).toBe('CAMINHO: PONTILHADO');
+    expect(rotuloModoCaminho(true)).toBe('CAMINHO: SÓ DESTINO');
+    expect(CHAVE_CAMINHO_SO_DESTINO).toMatch(/^galapago-/);
+  });
+
+  it('o botão está em CONTROLE E CÂMERA com o rótulo do padrão', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const grupo = html.slice(html.indexOf('<summary>CONTROLE E CÂMERA</summary>'), html.indexOf('</details>', html.indexOf('<summary>CONTROLE E CÂMERA</summary>')));
+    expect(grupo).toContain('<button id="caminhoModo">CAMINHO: PONTILHADO</button>');
+  });
+
+  it('SÓ DESTINO oculta o pontilhado (e o contorno) e mantém o marcador; volta na hora', () => {
+    const v = new PathView(new THREE.Scene(), new THREE.Scene());
+    OTIM.caminhoContorno = true;
+    ESTILO_CAMINHO.soDestino = true;
+    v.update(traco, 0, local);
+    expect(v.dots.count).toBe(0);
+    expect(v.contorno.visible).toBe(false);
+    expect(v.marker.visible).toBe(true);
+    ESTILO_CAMINHO.soDestino = false;
+    v.update(traco, 0, local);
+    expect(v.dots.count).toBeGreaterThan(5);
+    expect(v.contorno.visible).toBe(true);
   });
 });

@@ -437,8 +437,12 @@ export const OTIM = {
    * escondido pelo que está na frente).
    */
   caminhoPorCima: true,
-  /** B33: contorno escuro fino no pontilhado e no marcador (lê em grama clara, água, neve). */
-  caminhoContorno: true,
+  /**
+   * B33: contorno escuro fino no pontilhado e no marcador. Nasce DESLIGADO
+   * (operador, 2026-12-17): o tom de COR DO CAMINHO se lê sem a borda; o
+   * botão CONTORNO DO CAMINHO religa para comparar.
+   */
+  caminhoContorno: false,
   // --- R4/R5: juncos da beira (operador, 0.1.73) ---
   /**
    * R4: o mip PINTADO do atlas da beira (`grama_textura.mipsDaBeira`): de
