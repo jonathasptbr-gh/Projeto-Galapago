@@ -1570,6 +1570,48 @@ function baciasNaArea(
   return out;
 }
 
+/**
+ * B52: as bacias da grade que `baciasNaArea` pode pedir para pontos do
+ * retângulo (as células dele e o anel de 1 em volta), descritas nesta
+ * thread. O Worker as manda à thread principal com o estático da janela.
+ */
+export function baciasDescritasNaArea(
+  x0: number, z0: number, x1: number, z1: number, semente: number, base: BaseRelevo,
+): Bacia[] {
+  const out: Bacia[] = [];
+  const cx0 = Math.floor(x0 / PASSO_BACIA), cx1 = Math.floor(x1 / PASSO_BACIA);
+  const cz0 = Math.floor(z0 / PASSO_BACIA), cz1 = Math.floor(z1 / PASSO_BACIA);
+  for (let gz = cz0 - 1; gz <= cz1 + 1; gz++) {
+    for (let gx = cx0 - 1; gx <= cx1 + 1; gx++) out.push(descreverBacia(gx, gz, semente, base));
+  }
+  return out;
+}
+
+/**
+ * B52: põe na memória desta thread as bacias descritas em outra (o Worker,
+ * por cópia estruturada: os mesmos números). A que já está fica (a
+ * identidade dela segura as memórias por rio e lago). Devolve quantas entraram.
+ * Sem isto a thread principal descrevia a bacia fria no quadro (~40 ms no
+ * headless, o traçado dos rios) quando um bicho, uma planta ou a criatura
+ * chegava perto dela.
+ */
+export function instalarBacias(semente: number, bacias: readonly Bacia[]): number {
+  let cache = caches.get(semente);
+  if (!cache) {
+    if (caches.size > 8) caches.clear();
+    cache = new Map();
+    caches.set(semente, cache);
+  }
+  let n = 0;
+  for (const b of bacias) {
+    const chave = chaveGrade(b.gx, b.gz);
+    if (cache.has(chave)) continue;
+    cache.set(chave, b);
+    n++;
+  }
+  return n;
+}
+
 interface PontoRio {
   distancia: number;
   /** 0 na nascente, 1 no lago. */

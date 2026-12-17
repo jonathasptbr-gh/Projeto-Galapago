@@ -168,6 +168,15 @@ export const OTIM = {
    * na fase `luz_agua`). Desligada: a consulta na thread principal, como antes.
    */
   bocasDoWorker: true,
+  /**
+   * B52: as bacias que a janela pode pedir vêm descritas do Worker, no
+   * estático da janela (`MARGEM_BACIAS`), e entram na memória da hidrografia
+   * daqui (`instalarBacias`). Uma bacia fria descrita no quadro (o traçado
+   * dos rios) custava ~45 ms na fase `agua` do headless (a mancha dos vivos e
+   * a flor pedem a margem da grama de um quadrado de 32 novo). Desligada: a
+   * bacia é descrita aqui, na primeira consulta, como antes.
+   */
+  baciasDoWorker: true,
   /** L1.5: os marcadores do corpo só leem a altura do chão quando algum aparece. */
   alturaSoComMarcador: true,
   /** L1.13b: patas e peito pela matriz de mundo já feita no quadro (sem refazer a cadeia). */

@@ -25,7 +25,8 @@ import type { VegetacaoMapa } from './vegetacao';
 import type { CampoEditavel } from './edicao_relevo';
 import type { MapaGerado } from './janela';
 import { bocasDaJanela, type BocasJanela } from './bocas_janela';
-import { aguaFixaEm, hidroDoRelevo, tetoAguaFixaEm } from './relevo';
+import { aguaFixaEm, baciasDoRelevo, hidroDoRelevo, tetoAguaFixaEm } from './relevo';
+import type { Bacia } from './hidrografia';
 import { ALTURA_NIVEL, NIVEL_CHAO } from '../natureza';
 import { Superficie, type CopaCenario, type SuperficieConfig, type SuperficieEstatica } from '../superficie';
 import superficieJson from '../../data/superficie.json';
@@ -60,7 +61,17 @@ export interface EstaticoJanela {
   superficie?: SuperficieEstatica;
   /** As bocas dos rios do rastro, por célula da janela (`bocas_janela`). */
   bocas?: BocasJanela;
+  /**
+   * B52: as bacias que a janela (com `MARGEM_BACIAS` em volta) pode pedir,
+   * descritas no Worker; a thread principal as instala (`instalarBacias`)
+   * em vez de traçar os rios no quadro. Vão por cópia (não transferidas):
+   * o Worker fica com as dele.
+   */
+  bacias?: Bacia[];
 }
+
+/** B52: folga em volta da janela para as bacias mandadas (o alcance da hidrografia, 32, com sobra). */
+export const MARGEM_BACIAS = 64;
 
 /** O cfg da `Superficie` da janela: `superficie.json` com a origem dela. */
 export function cfgSuperficieDaJanela(mapa: MapaGerado): SuperficieConfig {
@@ -267,6 +278,10 @@ export function estaticoDaJanela(mapa: MapaGerado, cfgAgua: unknown = {}, vegeta
   return {
     agua: aguaEstaticaDaJanela(mapa, cfgAgua),
     bocas: bocasDaJanela(mapa.origem, mapa.largura, mapa.altura, mapa.semente),
+    bacias: baciasDoRelevo(
+      mapa.origem[0] - MARGEM_BACIAS, mapa.origem[1] - MARGEM_BACIAS,
+      mapa.origem[0] + mapa.largura + MARGEM_BACIAS, mapa.origem[1] + mapa.altura + MARGEM_BACIAS, mapa.semente,
+    ),
     ...(banhado ? { banhado } : {}),
     ...(vegetacao ? {
       copas: copasDaJanela(mapa, vegetacao),

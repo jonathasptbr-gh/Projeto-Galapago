@@ -346,6 +346,16 @@ principal só copia (fora da tabela, consulta como antes). Perto da divisa de
 uma bacia (256 u), a caixa de 96 u da consulta pedia uma fileira de bacias
 frias na thread principal: ~65–80 ms em Node e 90 ms de `luz_agua` no S24
 ([teste](../../web/tests/bocas_janela.test.ts)).
+**B52:** o mesmo para as bacias inteiras: o estático da janela leva as
+bacias que a janela (com 64 u de folga, `MARGEM_BACIAS`) pode pedir,
+descritas no Worker e copiadas (não transferidas), e a thread principal as
+põe na memória da hidrografia dela (`instalarBacias`, chave
+`OTIM.baciasDoWorker`) antes de montar a água da janela. Sem isso, a primeira
+consulta perto de uma bacia fria traçava os rios no quadro: a mancha dos
+vivos (R14b) e a flor do cenário pedem a margem da grama de um quadrado de
+32 u novo (`crescerDaGramaEm` → `aguaPodeTocarArea`), ~45–68 ms na fase
+`agua` do headless, sempre no mesmo instante da sessão. Mesmas contas: a
+água e a grama saem iguais ([teste](../../web/tests/bacias_worker.test.ts)).
 FPS e custo por pixel na GPU do celular não foram medidos: conferir
 `?debug=1` no aparelho.
 Os [testes](../../web/tests/agua_fluidez.test.ts) cobrem as regras, o declive

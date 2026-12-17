@@ -19,7 +19,9 @@ import { fbm, smoothstep } from './ruido';
 import {
   aguaEm,
   aguaPodeTocar,
+  baciasDescritasNaArea,
   bocasNaArea,
+  type Bacia,
   decorDaMargem,
   hidroEm,
   margemVivaEm,
@@ -191,6 +193,11 @@ export function hidroDoRelevo(x: number, z: number, semente = SEMENTE_MUNDO): Hi
 /** Bocas dos rios nos lagos que tocam o retângulo (só desenho da pluma, A5b). */
 export function bocasDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): BocaRio[] {
   return bocasNaArea(x0, z0, x1, z1, semente, baseJogo);
+}
+
+/** B52: as bacias do relevo do jogo que pontos do retângulo podem pedir (`baciasDescritasNaArea`). */
+export function baciasDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): Bacia[] {
+  return baciasDescritasNaArea(x0, z0, x1, z1, semente, baseJogo);
 }
 
 export function aguaFixaEm(x: number, z: number, semente = SEMENTE_MUNDO): AguaFixa | null {

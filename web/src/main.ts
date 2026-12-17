@@ -89,6 +89,7 @@ import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela, origemDaJanela } from './sim/mapa/gerenciador';
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
 import { alturaVisivelPeloTeto, copasDeBuffer } from './sim/mapa/estatico_janela';
+import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
 import { temperaturaMedia } from './sim/mapa/temperatura';
 import { resumoDaFlora } from './flora_detalhada';
 import { escolherSemente, urlSemMundo } from './abertura';
@@ -1653,7 +1654,7 @@ function definirCopasJunto(lista: readonly { x: number; z: number; raio: number;
   particulas?.definirCopas(lista);
 }
 /** E3e: um quadro do cenário vivo, depois da microfauna (o esquilo foge junto com o bicho que foge). */
-function quadroDoCenario(dt: number): void {
+function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
   if (!corpo || !mapaJanela || !microCtx || !microJogador) return;
   // R11: a rasteira lê o vento da grama (os mesmos uniforms; sem grama, parado).
   cenarioVivo ??= criarCenarioVivoView(scene, mapaJanela.semente, world?.grama
@@ -1666,6 +1667,7 @@ function quadroDoCenario(dt: number): void {
     { abalos: abalosMicro, vento: ventoMicro });
   // R18: os abalos foram lidos pelos dois.
   abalosMicro.length = 0;
+  etapa?.(E.agua_cenario);
   // R14b: a mancha de contato dos bichos, dos seres e da rasteira (só lê as sims).
   manchaVivos ??= new ManchaVivos(scene);
   manchaVivos.atualizar({
@@ -2421,6 +2423,14 @@ const vegetacaoDoMapa = new WeakMap<MapaGerado, VegetacaoMapa>();
 const extrasDoMapa = new WeakMap<MapaGerado, ExtrasJanela>();
 /** B39: as bocas do rastro que o Worker calculou para cada mapa (não dependem dos selos). */
 const bocasDoMapa = new WeakMap<MapaGerado, BocasJanela>();
+/**
+ * B52: as bacias que o Worker descreveu para a janela entram na memória da
+ * hidrografia daqui (as mesmas contas: a água e a grama saem iguais), antes
+ * de qualquer consulta da janela nova. Idempotente.
+ */
+function instalarBaciasDoEstatico(mapa: MapaGerado, estatico: { bacias?: readonly Bacia[] } | undefined): void {
+  if (OTIM.baciasDoWorker && estatico?.bacias?.length) instalarBacias(mapa.semente, estatico.bacias);
+}
 
 /** M-L8: os extras valem com o mesmo mapa e os mesmos selos de quando foram feitos. */
 function extrasValidos(extras: unknown): ExtrasJanela | undefined {
@@ -2780,12 +2790,19 @@ function criarCoordenador(
         return mundoDaJanela(mapa, TERRENOS, vegetacao);
       },
       // M-L6: com o banhado e a água fixa do Worker, só repassa.
-      superficie: (mapa, vegetacao, estatico) => superficieDaJanela(mapa, vegetacao, estatico),
-      agua: (mapa, estatico) => campoAguaDaJanela(mapa, aguaJson, estatico),
+      superficie: (mapa, vegetacao, estatico) => {
+        instalarBaciasDoEstatico(mapa, estatico);
+        return superficieDaJanela(mapa, vegetacao, estatico);
+      },
+      agua: (mapa, estatico) => {
+        instalarBaciasDoEstatico(mapa, estatico);
+        return campoAguaDaJanela(mapa, aguaJson, estatico);
+      },
       // M-L8: copas das partículas e fogo da janela nova, fora do quadro da troca.
       // As copas vêm do Worker (o chão visível lê a água fixa, cara com a
       // memória da hidrografia fria aqui), se ele viu os mesmos selos.
       extras: (mapa, vegetacao, estatico): ExtrasJanela => {
+        instalarBaciasDoEstatico(mapa, estatico);
         if (estatico?.bocas) bocasDoMapa.set(mapa, estatico.bocas);
         const extras: ExtrasJanela = {
           mapa,
@@ -3479,6 +3496,14 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
   });
 }
 
+/** B52: o início da etapa corrente da fase `agua` (sem closure por quadro). */
+let tEtapaAgua = 0;
+function etapaAgua(e: number): void {
+  const t = performance.now();
+  desempenho.etapa(e, t - tEtapaAgua);
+  tEtapaAgua = t;
+}
+
 function loop(now: number): void {
   requestAnimationFrame(loop);
   // TESTE DE GPU: o quadro é do teste (jogo parado); o relógio do laço não acumula.
@@ -3565,6 +3590,8 @@ function loop(now: number): void {
   desempenho.marca(F.refeitos);
   atualizarPrefetch();
   desempenho.marca(F.preparo);
+  // B52: a fase `agua` em etapas (`agua_eventos` … `agua_pocas`), para o registro dizer onde pesou.
+  tEtapaAgua = performance.now();
   // Pulo → vento (habilidade de TESTE do P27): a rajada nasce na decolagem.
   const eventosCorpo = corpo.drenarEventos();
   pulsoAgua = eventosCorpo.includes('pulo:on') || eventosCorpo.includes('pulo:off') || eventosCorpo.includes('pulo:auto');
@@ -3580,10 +3607,13 @@ function loop(now: number): void {
   // E3c: a rajada e o esbarrão da corrida derrubam frutos (a batida conta
   // como corrida no quadro em que ela já parou).
   quedaFrutos.quadro(dt, paraCena(corpo.pos), (corpo.correndo() && corpo.emDeslocamento()) || batidaArvore);
+  etapaAgua(E.agua_eventos);
   // E3d: a microfauna (o pouso do bote e a corrida pegam; insetos ao passar).
   if (!pausa) quadroDaMicrofauna(dt, eventosCorpo);
+  etapaAgua(E.agua_micro);
   // E3e: o cenário vivo (só visual).
-  if (!pausa) quadroDoCenario(dt);
+  if (!pausa) quadroDoCenario(dt, etapaAgua);
+  etapaAgua(E.agua_mancha);
   // E2b: o bote que cai sobre a presa a pega (e come); no predador, empurra.
   if (eventosCorpo.includes('bote:acerto:' + ID_BICHO.presa)) perigoView?.esbarrao('presa', 0, 0, 0);
   // E4b-1: o bote, o esbarrão (batida da rota) e o tiro de fogo ferem o caçador.
@@ -3612,6 +3642,7 @@ function loop(now: number): void {
     }
   }
   corpo.drenarDepositos();
+  etapaAgua(E.agua_acoes);
   rastroDeAgua(dt);
   aguaAcc = Math.min(aguaAcc + dt, 1 / 10);
   let passosAgua = 0;
@@ -3626,6 +3657,7 @@ function loop(now: number): void {
     aguaAcc -= 1 / 30;
     passosAgua++;
   }
+  etapaAgua(E.agua_passo);
   // A7c: a chuva molha a janela inteira; a lâmina sai só no recorte da câmera.
   if (agua && mapaJanela) {
     pocas.atualizar(agua, mapaJanela, dt,
@@ -3636,6 +3668,7 @@ function loop(now: number): void {
   // N3b: o nenúfar (cartão da beira) boia na água subida.
   const uCheiaBeira = world?.grama?.uniforms.uBeiraCheia;
   if (uCheiaBeira) uCheiaBeira.value = agua ? agua.sobeCheia : 0;
+  etapaAgua(E.agua_pocas);
   desempenho.marca(F.agua);
   atualizarFogo(dt);
   desempenho.marca(F.fogo);
@@ -4180,6 +4213,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     testeGpu,
     // O JSON do GRAVAR DADOS / COPIAR REGISTRO (captura e smoke).
     registro: () => snapshot(),
+    // B52: o registro por quadro (medição headless da fase `agua` e das etapas).
+    desempenho,
     // L1.2: objetos com a matriz de mundo diferente de pai × local (0 = em dia).
     conferirMatrizes: () => conferirMatrizes(scene),
     corpo,

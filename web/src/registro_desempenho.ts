@@ -72,7 +72,11 @@ export const FASES = [
   'resto',
 ] as const;
 
-/** Etapas do streaming (dentro de `janela`/`preparo`) e as partes de `luz_agua` (`agua_*`); não somam no total. */
+/**
+ * Etapas do streaming (dentro de `janela`/`preparo`), as partes de `luz_agua`
+ * (`agua_luz`, `agua_fluidez`, `agua_neblina`, `agua_bocas`) e as da fase
+ * `agua` (B52: `agua_eventos` … `agua_pocas`); não somam no total.
+ */
 export const ETAPAS = [
   /** Troca: rebase + troca da janela (inclui a herança). */
   'troca_rebase',
@@ -107,6 +111,20 @@ export const ETAPAS = [
   'agua_neblina',
   /** B39: dentro de `agua_fluidez` — as bocas do rastro, quando o animal muda de célula de 32. */
   'agua_bocas',
+  /** B52: dentro de `agua` — eventos do corpo, frutos e a batida na árvore. */
+  'agua_eventos',
+  /** B52: dentro de `agua` — a microfauna (sim + desenho). */
+  'agua_micro',
+  /** B52: dentro de `agua` — o cenário vivo (sim + desenho). */
+  'agua_cenario',
+  /** B52: dentro de `agua` — a mancha de contato dos vivos (R14b). */
+  'agua_mancha',
+  /** B52: dentro de `agua` — bote, ferida, cratera, impactos e depósitos. */
+  'agua_acoes',
+  /** B52: dentro de `agua` — o passo da água viva (rastro, chuva, `Agua.passo`). */
+  'agua_passo',
+  /** B52: dentro de `agua` — as poças e a cheia. */
+  'agua_pocas',
   /** Fora do quadro: a mensagem do Worker desserializada (antes deste quadro). */
   'msg_worker',
 ] as const;
