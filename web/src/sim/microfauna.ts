@@ -82,7 +82,18 @@ export interface MundoMicro {
   queimando?(x: number, z: number): boolean;
   /** R18: a copa mais perto até `raio` m: o centro e a altura (m, mundo) onde a copa começa; ou `null`. */
   copa?(x: number, z: number, raio: number): { x: number; z: number; raio: number; topo: number } | null;
+  /**
+   * B51b: a margem ABERTA no ponto (0–1): 0 sob o tapete de grama; no chão
+   * onde a grama não nasce (L17), 0,5 no cascalho e até 1 na lama da beira
+   * (a mesma que guarda as pegadas, P1).
+   */
+  lama?(x: number, z: number): number;
 }
+
+/** B51b: a margem aberta onde o sapo fica (o chão descoberto, lama ou cascalho). */
+export const LAMA_SAPO = 0.5;
+/** B51b: o sapo fica onde também é aberto a este raio (m): na borda do tapete, o capim vizinho o cobria. */
+export const LAMA_SAPO_FOLGA = 0.7;
 
 /** A criatura neste quadro (m, mundo). */
 export interface JogadorMicro {
@@ -209,7 +220,11 @@ export class Microfauna {
   /** Quantos de cada espécie foram comidos (sessão). */
   readonly contagem: Record<EspecieMicro, number> = { insetos: 0, cigarra: 0, rato: 0, passaro: 0, lagartixa: 0, sapo: 0, peixe: 0, lagostim: 0 };
   /** Memória das células (habitat e refúgios), para não reconsultar o mundo. */
-  private readonly celulas = new Map<string, { hab: Habitat | null; x: number; z: number; junco: { x: number; z: number } | null; sapo?: { x: number; z: number } }>();
+  private readonly celulas = new Map<string, {
+    hab: Habitat | null; x: number; z: number; junco: { x: number; z: number } | null; sapo?: { x: number; z: number };
+    /** B51b: o lugar do sapo na lama aberta e o refúgio dele (a água ou o junco). */
+    lama?: { x: number; z: number; refX: number; refZ: number };
+  }>();
   private refazS = 0;
   /** R18: quantos o fogo queimou (sessão; voltam como o comido). */
   queimados = 0;
@@ -275,8 +290,11 @@ export class Microfauna {
     if (!c.hab) return [];
     const esp = sorteioDaCelula(hash2(i, k, this.semente ^ SAL), c.hab, ctx.estacao, ctx.noite, this.defs);
     if (!esp) return [];
-    // O sapo some no junco da água: sem junco perto, a célula não tem sapo.
-    if (esp === 'sapo' && !c.junco) return [];
+    // B51b: o sapo fica na lama aberta da margem (à vista) e foge para a água;
+    // sem lama perto, na linha d'água ao lado do junco (B51); sem os dois, nenhum.
+    // (o achado fica na célula; sem achado, tenta de novo: a malha da beira pode não ter carregado.)
+    if (esp === 'sapo' && !c.lama && c.hab === 'beira') c.lama = lamaDoSapo(m, c.x, c.z) ?? undefined;
+    if (esp === 'sapo' && !c.lama && !c.junco) return [];
     const d = this.defs.especies[esp];
     const h3 = hash2(i, k, this.semente ^ (SAL + 3));
     const n = d.cardume ? d.cardume[0] + Math.floor(hash2(i, k, this.semente ^ (SAL + 4)) * (d.cardume[1] - d.cardume[0] + 1)) : 1;
@@ -286,8 +304,8 @@ export class Microfauna {
       if (this.comidos.has(id)) continue;
       const a = ang(hash2(i * 7 + j, k, this.semente ^ (SAL + 5)));
       const off = j === 0 ? 0 : 0.5 + 0.5 * hash2(i, k * 3 + j, this.semente ^ (SAL + 6));
-      if (esp === 'sapo' && c.junco) c.sapo ??= beiraDoSapo(m, c.x, c.z, c.junco);
-      const base = esp === 'sapo' && c.sapo ? c.sapo : c;
+      if (esp === 'sapo' && !c.lama && c.junco) c.sapo ??= beiraDoSapo(m, c.x, c.z, c.junco);
+      const base = esp === 'sapo' ? (c.lama ?? c.sapo ?? c) : c;
       let x = base.x + Math.cos(a) * off, z = base.z + Math.sin(a) * off;
       // O cardume fica todo no raso.
       if (d.captura === 'agua' && habitatEm(m, x, z, this.defs) !== 'raso') continue;
@@ -304,7 +322,10 @@ export class Microfauna {
       }
       const ra = ang(h3);
       let refX = x + Math.cos(ra) * d.refugio_m, refZ = z + Math.sin(ra) * d.refugio_m;
-      if (esp === 'sapo' && c.junco) {
+      if (esp === 'sapo' && c.lama) {
+        refX = c.lama.refX;
+        refZ = c.lama.refZ;
+      } else if (esp === 'sapo' && c.junco) {
         refX = c.junco.x;
         refZ = c.junco.z;
       }
@@ -659,6 +680,88 @@ export function beiraDoSapo(m: MundoMicro, x: number, z: number, junco: { x: num
   if (naAgua) return naAgua;
   const t = Math.max(0, l - 0.5);
   return { x: x + ux * t, z: z + uz * t };
+}
+
+/**
+ * B51b: onde o sapo fica — na LAMA ABERTA da margem (operador: "ajuste os
+ * sapos para ficarem nas regiões de lama que são abertas nas margens dos
+ * rios, assim serão mais visíveis"): o ponto mais perto da célula (anéis de
+ * 0,5 m até 4 m, 12 rumos) com `lama` ≥ `LAMA_SAPO` e a água visível (`borda`
+ * ≥ 0,3 m) a até 3 m — o refúgio é o mergulho ali (com o anel na água); sem
+ * água visível, o junco a até 4 m. `null`: sem lama aberta ou sem refúgio
+ * (sem a consulta `lama`, sempre `null`, e vale o junco do B51).
+ */
+export function lamaDoSapo(m: MundoMicro, x: number, z: number): { x: number; z: number; refX: number; refZ: number } | null {
+  if (!m.lama) return null;
+  for (let r = 0; r <= 4; r += 0.5) {
+    const n = r === 0 ? 1 : 12;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (!margemAberta(m, px, pz)) continue;
+      const agua = aguaPerto(m, px, pz, 3);
+      if (agua) return { x: px, z: pz, refX: agua.x, refZ: agua.z };
+      const jn = m.junco(px, pz, 4);
+      if (jn) return { x: px, z: pz, refX: jn.x, refZ: jn.z };
+    }
+  }
+  return null;
+}
+
+/** B51b: margem aberta no ponto e em volta (`LAMA_SAPO_FOLGA`), no seco ou no raso de 5 cm. */
+export function margemAberta(m: MundoMicro, x: number, z: number): boolean {
+  if (!m.lama || m.prof(x, z) > 0.05 || m.lama(x, z) < LAMA_SAPO) return false;
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2, px = x + Math.cos(a) * LAMA_SAPO_FOLGA, pz = z + Math.sin(a) * LAMA_SAPO_FOLGA;
+    if (m.prof(px, pz) <= 0.03 && m.lama(px, pz) < LAMA_SAPO) return false;
+  }
+  return true;
+}
+
+/** B51b: o ponto mais perto dentro da lâmina visível (`borda` ≥ 0,3 m; sem ela, `prof` > 0,05) a até `raio` m. */
+function aguaPerto(m: MundoMicro, x: number, z: number, raio: number): { x: number; z: number } | null {
+  for (let r = 0.5; r <= raio; r += 0.5) {
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (m.borda ? m.borda(px, pz) >= 0.3 : m.prof(px, pz) > 0.05) return { x: px, z: pz };
+    }
+  }
+  return null;
+}
+
+/**
+ * B51b: LEVAR AO SAPO NA LAMA — a célula com sapo na lama aberta (pela regra
+ * do anel: `daCelula`) mais perto de `(x, z)` até `raio` m; ela fica parada
+ * no seco a `afastar` m do sapo, do lado oposto à água (fora do susto).
+ */
+export function sapoNaLama(
+  mf: Microfauna, x: number, z: number, m: MundoMicro, ctx: ContextoMicro, raio = 80, afastar = 3.2,
+): { sapo: { x: number; z: number }; lobo: { x: number; z: number } } | null {
+  if (!m.lama) return null;
+  const cel = mf.defs.populacao.celula_m;
+  const ci = Math.floor(x / cel), ck = Math.floor(z / cel);
+  const anel = Math.ceil(raio / cel);
+  const cand: Array<{ d: number; i: number; k: number }> = [];
+  for (let i = ci - anel; i <= ci + anel; i++) {
+    for (let k = ck - anel; k <= ck + anel; k++) {
+      const d = Math.hypot((i + 0.5) * cel - x, (k + 0.5) * cel - z);
+      if (d <= raio) cand.push({ d, i, k });
+    }
+  }
+  cand.sort((a, b) => a.d - b.d);
+  for (const c of cand) {
+    const s = mf.daCelula(c.i, c.k, m, ctx).find((b) => b.esp === 'sapo' && m.lama!(b.casaX, b.casaZ) >= LAMA_SAPO);
+    if (!s) continue;
+    // Do lado oposto ao refúgio (a água), no seco.
+    const a0 = Math.atan2(s.casaZ - s.refZ, s.casaX - s.refX);
+    for (let k = 0; k < 16; k++) {
+      const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
+      const lx = s.casaX + Math.cos(a) * afastar, lz = s.casaZ + Math.sin(a) * afastar;
+      if (m.prof(lx, lz) <= 0.03) return { sapo: { x: s.casaX, z: s.casaZ }, lobo: { x: lx, z: lz } };
+    }
+  }
+  return null;
 }
 
 /**

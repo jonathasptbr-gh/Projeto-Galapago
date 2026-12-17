@@ -34,7 +34,7 @@ import {
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, ESTILO_RASTRO_AGUA, type FluidezQuadro, type EsteiraQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
-import { avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto, obstaculosPerto, rastroCriatura,
+import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto, obstaculosPerto, rastroCriatura,
   velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { avancarEsteira, criarEsteira, forcaVAnimal, pedraNoRio, pontosPertoDaPedra, proaAnimal, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
@@ -212,7 +212,7 @@ import { corridaMaxima } from './sim/perigo';
 import { CACADORES_TESTE } from './sim/cacadores';
 import perigoDadosJson from './data/perigo.json';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
-import { aguaComPeixes, lugarComBichos, type ContextoMicro, type JogadorMicro } from './sim/microfauna';
+import { aguaComPeixes, lugarComBichos, sapoNaLama, type ContextoMicro, type JogadorMicro } from './sim/microfauna';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { biomaNoPonto } from './sim/flora_f2';
@@ -1382,7 +1382,13 @@ function atualizarFluidez(): void {
   }
   pulsoAgua = false;
   ultimosObstaculosAgua = obstaculos;
-  atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros: historicoAgua.epicentros, patas, esteira });
+  // B51b: as ondas dos bichos (fuga e arranque do peixe, mergulho do sapo) entram no fim da
+  // lista, como a ondulação ANTIGA do animal (no máximo 4, sobre o rastro mais velho dela).
+  const ondasMicro = microfauna?.ondas(time) ?? [];
+  const epicentros = ondasMicro.length
+    ? historicoAgua.epicentros.slice(-Math.max(0, MAX_EPICENTROS_AGUA - ondasMicro.length)).concat(ondasMicro)
+    : historicoAgua.epicentros;
+  atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas, esteira });
   pipeline.renderer.getDrawingBufferSize(tamanhoRespingo);
   respingosAgua.atualizar(time, tamanhoRespingo.y, ceu?.luzGotas ?? world!.hemi.color);
   nuvemCratera.atualizar(time, refeitoPendente, tamanhoRespingo.y, ceu?.luzCena ?? world!.hemi.color);
@@ -1487,6 +1493,9 @@ const mundoMicro: MundoMicroView = {
     return melhor;
   },
   altura: (x, z) => alturaChaoEm({ x, z }),
+  // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
+  // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
+  lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
 };
 /**
  * R18: os ABALOS do quadro (o pouso do pulo e do bote, o fogo, a água, a
@@ -1554,6 +1563,8 @@ function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
     x: l.x, z: l.y, movendo: !parada, correndo: corpo.correndo(), noAr: corpo.noAr(),
     nadando: !correSobreAgua() && profundidadeAguaEm(l.x, l.y) >= PROF_NADO, escondida: escondidaAgora,
   };
+  // B51b: com a câmera no alto, pássaro, sapo e peixe crescem um pouco para se lerem.
+  microfauna.leitura(rig.height);
   const comidos = microfauna.quadro(dt, microJogador, microCtx, mundoMicro, pouso, { abalos: abalosMicro, vento: ventoMicro });
   for (const c of comidos) sobrevivencia.comerMicro(c.esp);
 }
@@ -1577,6 +1588,21 @@ document.getElementById('testeAguaPeixes')?.addEventListener('click', (ev) => {
   corpo.pos = simDeMundo(r.lobo.x, r.lobo.z);
   microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
   b.textContent = `LEVAR À ÁGUA COM PEIXES: ${r.n} A ${Math.round(Math.hypot(r.peixe.x - aqui.x, r.peixe.z - aqui.y))} M`;
+});
+// B51b (TELEPORTE › LUGARES): o sapo na lama aberta da margem mais perto; ela fica parada no seco a ~3 m.
+document.getElementById('testeSapoLama')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!corpo || !microfauna || !microCtx) return;
+  const aqui = localDe(corpo.pos);
+  const r = sapoNaLama(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx);
+  if (!r) {
+    b.textContent = 'LEVAR AO SAPO NA LAMA: NENHUM ATÉ 80 M';
+    return;
+  }
+  corpo.cancelarRota();
+  corpo.pos = simDeMundo(r.lobo.x, r.lobo.z);
+  microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
+  b.textContent = `LEVAR AO SAPO NA LAMA: A ${Math.round(Math.hypot(r.sapo.x - aqui.x, r.sapo.z - aqui.y))} M`;
 });
 // R18 (TELEPORTE › LUGARES): o lugar com pássaro e bichos de terra mais perto; ela fica parada no seco a 4 m.
 document.getElementById('testeLevarBichos')?.addEventListener('click', (ev) => {

@@ -1,8 +1,22 @@
 {
   "lote": "R18",
-  "titulo": "microfauna reage; pássaros abundantes",
-  "versao": "0.1.143",
+  "titulo": "microfauna reage; pássaros abundantes e com forma (R18b)",
+  "versao": "0.1.153",
   "passos": [
+    {
+      "id": "passaros-forma",
+      "lugar": "bichos",
+      "hora": 10,
+      "estacao": 0,
+      "texto": "R18b: o pássaro agora tem corpo, cabeça com bico, cauda e asas. Pousado (no alto do capim ou na copa), asas fechadas: vira a cabeça e, no chão, bica. Ande até ele: abre as asas, bate ao subir e plana ao descer. Há 2 ou 3 espécies por lugar (ex.: pardal, bem-te-vi, sabiá, tiê-sangue, martim-pescador), ventre claro, asa escura e uma mancha de cor.",
+      "pergunta": "Os pássaros têm forma de pássaro, de perto e de longe?",
+      "opcoes": [
+        { "rotulo": "Sim, leio bem", "descricao": "Vejo a forma, as asas e as cores.", "recomendada": true },
+        { "rotulo": "Pequenos de longe", "descricao": "De perto ok; de longe somem." },
+        { "rotulo": "Grandes demais", "descricao": "Destoam do tamanho dos outros bichos." },
+        { "rotulo": "Forma ou movimento errado", "descricao": "Descrevo no campo." }
+      ]
+    },
     {
       "id": "pulo-bote",
       "lugar": "bichos",

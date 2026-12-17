@@ -610,9 +610,9 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
     R18): o rato para o buraco (disco
     escuro, visível sempre), o pássaro levanta voo e pousa a 7 m, à vista
     (R18; antes sumia), a lagartixa (nas
-    pedras: bioma montanha) para a fresta, o sapo para o pé de junco com água
-    mais perto (a faixa do B40, `pesDeJuncoNaArea`; sem junco perto a célula
-    não tem sapo). Parada, ou no ar do bote, não assusta.
+    pedras: bioma montanha) para a fresta, o sapo para a água (mergulha; B51b)
+    ou, sem margem aberta, para o pé de junco com água mais perto (a faixa do
+    B40, `pesDeJuncoNaArea`). Parada, ou no ar do bote, não assusta.
   - **Só o bote ou a corrida pegam:** a corrida (sprint) por cima, a até 0,8 m,
     ou o **pouso do bote** a até 1,1 m (evento `bote:pouso` do corpo). A
     caminhada não pega. **Mira automática:** sem marca, o bote mira o bicho
@@ -624,10 +624,15 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
     grade de 1 u molhada sob o capim da margem conta como beira); densidade
     no raso 0,5 (peixe) e 0,15 (lagostim). Assustados, vão para o fundo e
     somem. Pegos como o rato; nadando ela não pega nada.
-  - **Sapo (B51):** fica na linha d'água ao lado do junco (`beiraDoSapo`:
-    dentro da lâmina 0,05–0,6 u e sem haste a menos de 0,45 u; antes ficava no
-    capim alto da beira e sumia), maior e verde-amarelado, com um pulinho a
-    cada 6–9 s que abre um anel na água.
+  - **Sapo (B51b):** fica na **margem aberta** junto da água
+    (`lamaDoSapo`: o ponto mais perto da célula, até 4 m, onde a grama não
+    nasce — lama ou cascalho, a consulta `lama` do `main`:
+    `crescerDaGramaEm` < 0,44 — e aberto também a 0,7 m em volta,
+    `margemAberta`), com a água visível (`borda` ≥ 0,3 m) a até 3 m como
+    refúgio: assustado, salta para a água e mergulha. Sem margem aberta
+    perto, a linha d'água ao lado do junco (`beiraDoSapo`, o do B51); sem os
+    dois, a célula não tem sapo. Um pulinho a cada 6–9 s (na água, abre uma
+    ondulação).
   - **Volta quando é seguro:** escondido, volta ao lugar depois de 5 s com
     ela a mais de 8 m, ou parada escondida (copa ≥ 50 % ou junco a 1,2 m — o
     capim alto ainda não tem consulta), sem correr nem pular. Desde o R6 a
@@ -671,16 +676,42 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   42/7/123 (225 pontos da janela): pássaros por anel 4,1/8,6/2,1 → 15,7/17,5/17,9;
   pontos com pássaro a até 12 m 56/91/30 % → 99/98/99 %; o teto de 64 não enche.
 - **Desenho:** quatro chamadas com teto — pontos (`THREE.Points`: nuvens e,
-  além de 12 m, todo bicho da terra), formas (`InstancedMesh` de icosaedro
-  escalado e colorido por espécie), buracos e, desde o B51, **a água**
-  (`microfauna-agua`: um quad por instância, `ShaderMaterial`, depois da
-  lâmina e da faixa do junco, `renderOrder` 5): o peixe e o lagostim são uma
-  **silhueta escura** 2,5 cm abaixo da superfície (peixe 0,42 × 0,16 u com
-  cauda, lagostim com pinças), sempre forma, de perto ou de longe; o peixe
-  nada em volta da casa (0,35 u, volta de 9 s) e a cada 5–9 s dá um
-  **arranque** de 0,5 s com o flanco claro e um **anel** na superfície; a
-  fuga do peixe e do lagostim e o sapo que chega ao junco também abrem um
-  anel (`AGUA_MICRO` em `microfauna_view.ts`). Sem sombra nem textura.
+  além de 12 m, o bicho miúdo da terra), formas, buracos e, desde o B51,
+  **a água**. **Formas (R18b):** um `InstancedMesh` de UMA malha com três
+  desenhos (`geometriaDasFormas`, 75 triângulos: o icosaedro de antes, 20,
+  para rato, lagartixa e cigarra; o **pássaro**, 31; o **sapo**, 24); cada
+  instância escolhe o dela em `aPose.x` e os outros triângulos colapsam num
+  ponto no vértice (nenhuma chamada a mais). A pose e as cores vêm por
+  instância (`aPose`: asa aberta 0–1, batida, cabeça; `aCorA/B/C`: ventre e
+  bicada, asa, mancha e onde ela fica) num Lambert com `onBeforeCompile`.
+  O **pássaro** tem corpo, cabeça com bico, cauda em leque e asas: subindo
+  na fuga bate as asas (8 Hz), descendo plana com batidas curtas, pousado
+  fecha as asas no flanco, vira a cabeça a cada ~1,6 s e, no chão, bica
+  (`poseDoPassaro`); no chão pousa no alto do capim (0,5 m: a 0,14–0,4 m o
+  capim o cobria na captura). **Espécies** por bioma (`AVES`, pela fase):
+  campo — pardal, bem-te-vi, canário-da-terra; mata — sabiá, tiê-sangue,
+  saíra; beira (margem e pântano) — martim-pescador, lavadeira, garibaldi;
+  montanha — tico-tico, andorinha; 13–25 cm, ventre claro, asa escura e uma
+  mancha (cabeça, peito ou ombro). O **sapo** é uma rã verde (10–11 cm) com
+  dorso claro, olhos e pernas que esticam no pulo. Pássaro e sapo ficam em
+  forma a qualquer distância. **Tamanho (B51b):** real, com um **piso de
+  leitura** pela altura da câmera ortográfica (`PISO_LEITURA`,
+  `tamanhoDeLeitura`): com a câmera no mais alto o sapo não encolhe abaixo
+  de 0,26 m, o pássaro 0,5 m e o peixe 0,4 m (o piso desce com a câmera;
+  no mais perto, vale o real). Medido na captura: o sapo real de 11 cm dava
+  4–5 px de tela com a câmera no alto. **Água** (`microfauna-agua`: um quad
+  por instância, `ShaderMaterial`, depois da lâmina e da faixa do junco,
+  `renderOrder` 5): o peixe (22–30 cm) é um **dorso escuro** quase opaco
+  2,5 cm abaixo da superfície, com a **sombra** borrada no leito, a cauda
+  que ondula e só metade da névoa (na câmera ortográfica a névoa é um véu
+  igual e apagava o dorso); o lagostim é uma silhueta com pinças. O peixe
+  nada em volta da casa (0,35 m, volta de 9 s) e a cada 5–9 s dá um
+  **arranque** de 0,5 s com o flanco claro. **Ondas (B51b):** o arranque
+  (a até 10 m dela), a fuga do peixe e do lagostim e o mergulho do sapo
+  viram **epicentros** isotrópicos da água (`ondas`, no máximo 4, no fim da
+  lista do rastro dela no `main`): a ondulação ANTIGA do próprio shader da
+  lâmina (A5b), no lugar do anel desenhado por cima, que piscava sobre
+  peixes que não se viam (`AGUA_MICRO`, `ONDA_MICRO` em `microfauna_view.ts`).
 - **Testes** em ⚙ › SOBREVIVÊNCIA: **MICROFAUNA EM VOLTA (TESTE)** põe rato,
   pássaro, lagartixa, sapo e peixe (este só com água rasa a até 12 m) a 2 m
   dela, dentro do bote da bola de pelo (o rótulo diz quantos); **CONTADOR DO QUE COMEU: ON/OFF** mostra na
@@ -694,6 +725,9 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   **LEVAR AOS BICHOS** (R18) acha a célula mais perto (até 80 m) com um
   pássaro e pelo menos 3 bichos de terra a até 6 m dele (`lugarComBichos`) e
   a deixa parada no seco a 4 m (o rótulo diz quantos, os pássaros e a distância).
+  **LEVAR AO SAPO NA LAMA** (B51b) acha o sapo na margem aberta mais perto
+  (até 80 m, `sapoNaLama`) e a deixa parada no seco a 3,2 m, do lado oposto
+  à água; testes em [`b51b_r18b_bichos.test.ts`](../../web/tests/b51b_r18b_bichos.test.ts).
 - **Do E3c (operador, 2026-12-17):** o fruto derrubado **cai do galho** em
   0,7 s com um quique (`posicaoNaQueda`, `queda_s` e `quique` no bloco
   `e3c` de frutos.json), e **com um fruto marcado ela morde exatamente o
