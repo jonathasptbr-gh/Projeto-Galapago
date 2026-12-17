@@ -17,7 +17,8 @@
    "cratera": {"fome": 0.04, "sede": 0.005, "sono": 0.003},
    "fogo": {"fome": 0.03, "sede": 0.003, "sono": 0.003},
    "vento": {"fome": 0.04, "sede": 0.005, "sono": 0.003},
-   "esbarrao": {"sede": 0.015, "fome": 0.003, "sono": 0.002}
+   "esbarrao": {"sede": 0.015, "fome": 0.003, "sono": 0.002},
+   "mordida": {"fome": 0.02, "sede": 0.003, "sono": 0.002}
   },
   "gasto_s": {
    "agua": {"fome": 0.015, "sede": 0.003}

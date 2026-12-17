@@ -35,5 +35,50 @@
  },
  "fogo": {
   "dano_por_s": 0.25
+ },
+ "cacadores": {
+  "_leia": "E4b-1 (2026-12-17): os CAÇADORES substituem o predador genérico (o bloco `predador` fica para o teste CAÇADORES: ANTIGO; a corrida do carnívoro é a do predador do B43c: `fracao_da_corrida_dela` × a corrida máxima dela, um pouco mais lenta). Regra em `sim/cacadores.ts`. Um carnívoro solitário (lugar na mata: copa ≥ `mata_min`) e um herbívoro de manada (lugar com água a `agua_m`), cada um nasce a `lugar_m` dela (fora da área), a cada `aparecer_s` × relógio, e some a `some_m` do lugar. Dentro da área (`raio_area_m`) é agressivo; fora, recua. ATAQUES: zona vermelha que carrega `prep_s` (× `prep_x` da espécie; × `emboscada_x` na emboscada) e o golpe cai nela: mordida (círculo `raio_m` onde ela está; só a até `alcance_m`), salto (círculo onde ele pousa, de `alcance_min_m` a `alcance_m`), esbarrão (linha até `alem_m` além dela, meia-largura `meia_largura_m`). Dano 0..1 da vida dela: mordida > salto > esbarrão; `empurra_m` é o empurrão. `golpe_s` é o tempo do golpe e `recarga_s` o intervalo. CRIATURA: o que ela tira da vida dele (tiro de fogo, bote, esbarrão, mordida a `mordida_m` com intervalo `mordida_s`); abaixo de `foge_vida`, ou com fogo, ele foge e volta depois de `volta_ferido_s` × relógio. DIETA (trato base): para o carnívoro, a herbívora é presa (caça a partir de `limiar_fome`), a onívora fica no meio (caça só com mais fome) e a carnívora é concorrente (nunca caçada por fome). CARNÍVORO: fome sobe `fome_por_s` (× relógio), faminto a partir de `faminto` arrisca `alem_faminto_m` além da área; corrida gasta o fôlego em `folego_s` e recupera em `recupera_s`. HERBÍVORO: aviso de `aviso_s` (`aviso_cria_s` com cria); ela recuando `recuo_m` ele acalma; senão investida reta (linha de `comprimento_m`, a `vel` m/s), que custa `custo_folego`.",
+  "novos_padrao": true,
+  "aparecer_s": [20, 60],
+  "lugar_m": [20, 38],
+  "some_m": 70,
+  "deteccao_m": 13,
+  "volta_ferido_s": 60,
+  "mata_min": 0.4,
+  "agua_m": 3,
+  "ataques": {
+   "mordida": {"prep_s": 0.8, "raio_m": 0.6, "alcance_m": 1.3, "dano": 0.2, "empurra_m": 0.5},
+   "salto": {"prep_s": 1.0, "raio_m": 0.8, "alcance_min_m": 2, "alcance_m": 4.5, "dano": 0.15, "empurra_m": 1.0},
+   "esbarrao": {"prep_s": 0.8, "meia_largura_m": 0.5, "alem_m": 1.5, "dano": 0.06, "empurra_m": 1.2},
+   "emboscada_x": 0.5,
+   "golpe_s": 0.3,
+   "recarga_s": 1.2
+  },
+  "criatura": {
+   "mordida_m": 1.4,
+   "mordida_s": 1.0,
+   "dano": {"fogo": 0.25, "bote": 0.15, "esbarrao": 0.05, "mordida": 0.2},
+   "foge_vida": 0.4,
+   "hesita_s": 0.8
+  },
+  "dieta": {
+   "herbivora": {"trato": "presa", "limiar_fome": 0.5},
+   "onivora": {"trato": "meio", "limiar_fome": 0.7},
+   "carnivora": {"trato": "concorrente", "limiar_fome": 99}
+  },
+  "carnivoro": {
+   "raio_area_m": 11, "raio_ronda_m": 6, "raio_cria_m": 7, "chance_cria": 0.4,
+   "vel_ronda": 0.8, "vel_trote": 2.6, "vel_rastejo": 0.6,
+   "folego_s": 9, "recupera_s": 12, "vigiar_s": 3, "vida": 1, "prep_x": 1,
+   "fome_inicial": [0.2, 0.8], "fome_por_s": 0.004, "faminto": 0.6, "alem_faminto_m": 8,
+   "paciencia_s": 4, "insiste_s": 2.5, "comer_s": 5, "fome_presa": 0.5, "fome_mordida": 0.25
+  },
+  "herbivoro": {
+   "raio_area_m": 10, "raio_ronda_m": 5, "raio_cria_m": 6, "chance_cria": 0.5, "manada": 3,
+   "vel_ronda": 0.6, "vel_trote": 2.0,
+   "folego_s": 6, "recupera_s": 10, "vigiar_s": 3, "vida": 1.4, "prep_x": 1,
+   "aviso_s": 2.0, "aviso_cria_s": 1.2, "recuo_m": 1.0, "descanso_s": 1.5,
+   "investida": {"prep_s": 1.0, "meia_largura_m": 0.6, "comprimento_m": 8, "vel": 9, "dano": 0.1, "empurra_m": 2.0, "custo_folego": 0.34}
+  }
  }
 }

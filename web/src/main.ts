@@ -194,8 +194,10 @@ import { ESTILO2_INICIAL, Estilo2 } from './estilo2';
 import { CHAVE_IMAGEM } from './sim/imagem';
 import { criarSobrevivencia } from './sobrevivencia';
 import { acaoDoCorpo } from './sim/necessidades';
-import { criarPerigoView, type MundoDoPerigo, type PerigoView } from './perigo_view';
+import { QUEM, criarPerigoView, proximoMotivo, rotuloMotivo, type MundoDoPerigo, type PerigoView, type Quem } from './perigo_view';
 import { corridaMaxima } from './sim/perigo';
+import { CACADORES_TESTE } from './sim/cacadores';
+import perigoDadosJson from './data/perigo.json';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
 import type { ContextoMicro, JogadorMicro } from './sim/microfauna';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
@@ -489,15 +491,17 @@ function procurarCopa(raio: number, copaMin: number): { x: number; z: number } |
  * miram e esbarram neles). A posição é a do quadro (px da sim); o esbarrão
  * do tiro e do bote empurra o predador; a presa só é pega pelo bote (evento).
  */
-const bichosAlvo: AlvoReativo[] = (['predador', 'presa'] as const).map((quem) => ({
+/** E4b-1: o raio de toque e de alvo de cada bicho (px da sim). */
+const RAIO_BICHO: Record<Quem, number> = { predador: 14, presa: 8, carnivoro: 14, herbivoro: 18 };
+const bichosAlvo: AlvoReativo[] = QUEM.map((quem) => ({
   pos: { x: 0, y: 0 },
-  raio: quem === 'predador' ? 14 : 8,
+  raio: RAIO_BICHO[quem],
   alvoVisivel: () => !!perigoView?.bicho(quem),
   empurrar: (dir: Vec2, forca: number) => {
-    if (quem === 'predador') perigoView?.esbarrao('predador', dir.x, dir.y, forca / PX);
+    if (quem !== 'presa') perigoView?.esbarrao(quem, dir.x, dir.y, forca / PX);
   },
 }));
-const ID_BICHO = { predador: 'reativo:0', presa: 'reativo:1' } as const;
+const ID_BICHO = Object.fromEntries(QUEM.map((q, i) => [q, `reativo:${i}`])) as Record<Quem, string>;
 let ultimoCarimbo: Vec2 | null = null;
 /** Posição da criatura no quadro anterior: mede a velocidade real da marcha. */
 const posAnterior: Vec2 = { x: 0, y: 0 };
@@ -1339,18 +1343,35 @@ const mundoDoPerigo: MundoDoPerigo = {
   queimando: (x, z) =>
     !!fogo && fogo.estado({ x: Math.floor(x - fogo.origem[0]), y: Math.floor(z - fogo.origem[1]) }) === 'queimando',
   altura: (x, z) => alturaCorpoEm({ x, z }),
+  // E4b-1: o lugar de afinidade — mata (copa) do carnívoro, água do herbívoro.
+  mata: (x, z) => particulas?.coberturaEm(x, z) ?? 0,
+  agua: (x, z) => profundidadeAguaEm(x, z) > 0.05,
 };
-/** E4: um quadro do perigo mínimo (predador, presa, fogo que queima). */
+/** E4b-1: a mordida dela num caçador marcado, parada e perto (intervalo em s). */
+let mordidaDelaS = 0;
+const DEFS_CRIATURA_CACADOR = perigoDadosJson.cacadores.criatura;
+/** E4: um quadro do perigo (caçadores, presa, fogo que queima); E4b-1: o golpe que acerta a empurra. */
 function quadroDoPerigo(dt: number): void {
   if (!corpo || !mapaJanela) return;
   perigoView ??= criarPerigoView(scene, sobrevivencia, mapaJanela.semente);
   const l = localDe(corpo.pos);
-  perigoView.quadro(dt, {
+  const golpe = perigoView.quadro(dt, {
     x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr(),
     escondido: corpo.camada !== 'superficie' || profundidadeAguaEm(l.x, l.y) >= PROF_NADO,
     // B43 (c): a corrida máxima dela (fase × traço do E5): o predador corre um pouco menos.
     corridaMax: corridaMaxima(corpo.velocidade, sobrevivencia.fatorCorrida(), (acoesJson as { sprint?: { fator?: number } }).sprint?.fator ?? 1.7, PX),
   }, mundoDoPerigo);
+  if (golpe) corpo.levarGolpe({ x: golpe.dx, y: golpe.dz }, golpe.metros * PX, 0.25);
+  // A mordida dela: com o caçador marcado e perto, parada no chão, ela morde (gasta fome).
+  mordidaDelaS = Math.max(0, mordidaDelaS - dt);
+  for (const esp of ['carnivoro', 'herbivoro'] as const) {
+    if (corpo.marcaId !== ID_BICHO[esp] || mordidaDelaS > 0 || corpo.emDeslocamento() || corpo.noAr()) continue;
+    const b = perigoView.bicho(esp);
+    if (!b || Math.hypot(b.x - l.x, b.z - l.y) > DEFS_CRIATURA_CACADOR.mordida_m) continue;
+    mordidaDelaS = DEFS_CRIATURA_CACADOR.mordida_s;
+    const comFome = sobrevivencia.mordida();
+    perigoView.ferir(esp, 'mordida', comFome ? 1 : 0.5);
+  }
 }
 
 /** E3d: a microfauna em volta dela (cenário que se come; `microfauna_view.ts`). */
@@ -1869,9 +1890,9 @@ function processar(evs: EventoGesto[]): void {
 function tocaveisAgora(ponto: Vec2 | null): Tocavel[] {
   const out: Tocavel[] = [];
   if (!corpo) return out;
-  for (const quem of ['predador', 'presa'] as const) {
+  for (const quem of QUEM) {
     const b = perigoView?.bicho(quem);
-    if (b) out.push({ id: ID_BICHO[quem], tipo: 'inimigo', pos: simDeMundo(b.x, b.z), raio: quem === 'predador' ? 14 : 8 });
+    if (b) out.push({ id: ID_BICHO[quem], tipo: 'inimigo', pos: simDeMundo(b.x, b.z), raio: RAIO_BICHO[quem] });
   }
   if (comidaMarcada) out.push({ id: comidaMarcada.id, tipo: 'comida', pos: simDeMundo(comidaMarcada.x, comidaMarcada.z), raio: 6 });
   if (ponto && sobrevivencia.ligada() && tempo) {
@@ -1941,9 +1962,9 @@ function tratarToque(pontoEvento: Vec2 | null): void {
  */
 function quadroDaMarca(): void {
   if (!corpo) return;
-  for (const quem of ['predador', 'presa'] as const) {
+  for (const [i, quem] of QUEM.entries()) {
     const b = perigoView?.bicho(quem);
-    const a = bichosAlvo[quem === 'predador' ? 0 : 1];
+    const a = bichosAlvo[i];
     if (b) a.pos = simDeMundo(b.x, b.z);
   }
   sincronizarAlvos(alvos, bichosAlvo);
@@ -1979,6 +2000,20 @@ let toqueSolto: { ponto: Vec2 | null; tocaveis: Tocavel[]; t: number } | null = 
 document.getElementById('chamarBichos')?.addEventListener('click', () => perigoView?.chamar());
 // B43 (c): um predador a `perto_teste_m` dela (com SOBREVIVÊNCIA), para testar a corrida.
 document.getElementById('predadorPerto')?.addEventListener('click', () => perigoView?.predadorPerto());
+// E4b-1 (teste): o caçador com o lugar perto dela; o motivo forçado (NATURAL → FOME → TERRITÓRIO → DISPUTA → CRIA).
+for (const [botao, esp] of [['chamarCarnivoro', 'carnivoro'], ['chamarHerbivoro', 'herbivoro']] as const) {
+  document.getElementById(botao)?.addEventListener('click', (ev) => {
+    const ok = !!perigoView?.trazer(esp);
+    const nome = esp === 'carnivoro' ? 'CARNÍVORO' : 'HERBÍVORO';
+    (ev.currentTarget as HTMLElement).textContent = ok ? `${nome} PERTO (TESTE)` : `${nome} PERTO: LIGUE SOBREVIVÊNCIA E CAÇADORES NOVOS`;
+  });
+}
+document.getElementById('motivoTeste')?.addEventListener('click', (ev) => {
+  CACADORES_TESTE.motivo = proximoMotivo(CACADORES_TESTE.motivo);
+  (ev.currentTarget as HTMLElement).textContent = `MOTIVO (TESTE): ${rotuloMotivo(CACADORES_TESTE.motivo)}`;
+  // A disputa precisa de comida: chama a presa.
+  if (CACADORES_TESTE.motivo === 'disputa') perigoView?.chamar();
+});
 
 function trocarHabilidade(h: Habilidade): void {
   habilidades = { ...habilidades, [h]: !habilidades[h] };
@@ -3215,6 +3250,13 @@ function loop(now: number): void {
   if (!pausa) quadroDoCenario(dt);
   // E2b: o bote que cai sobre a presa a pega (e come); no predador, empurra.
   if (eventosCorpo.includes('bote:acerto:' + ID_BICHO.presa)) perigoView?.esbarrao('presa', 0, 0, 0);
+  // E4b-1: o bote, o esbarrão (batida da rota) e o tiro de fogo ferem o caçador.
+  for (const esp of ['carnivoro', 'herbivoro'] as const) {
+    const id = ID_BICHO[esp];
+    if (eventosCorpo.includes('bote:acerto:' + id)) perigoView?.ferir(esp, 'bote');
+    if (eventosCorpo.includes('batida:' + id)) perigoView?.ferir(esp, 'esbarrao');
+    else if (eventosCorpo.includes('acerto:' + id) && corpo.tiroComElemento) perigoView?.ferir(esp, 'fogo');
+  }
   // E2b: o rosnado (tiro sem elemento) faz o predador perto hesitar.
   if (eventosCorpo.some((e) => e.startsWith('rosnado:'))) {
     const l = localDe(corpo.pos);
@@ -3875,6 +3917,11 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
         return { ...habilidades };
       },
       chamar: () => perigoView?.chamar(),
+      /** E4b-1: o estado dos caçadores (e o teste CARNÍVORO / HERBÍVORO PERTO). */
+      get perigo() {
+        return perigoView?.estado() ?? null;
+      },
+      trazer: (esp: 'carnivoro' | 'herbivoro') => perigoView?.trazer(esp) ?? false,
       get pos() {
         return corpo ? { ...corpo.pos, z: corpo.z } : null;
       },
@@ -3905,7 +3952,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
         const a = r && tempo ? procurarComida(r.x, r.y + world!.wolf.foot, r.z, fracaoDoAno(tempo.estado()), raio, 2.2) : null;
         return a ? { especie: a.especie, x: a.x, z: a.z, podre: a.podre } : null;
       },
-      naTela(quem: 'predador' | 'presa'): { x: number; y: number } | null {
+      naTela(quem: Quem): { x: number; y: number } | null {
         const b = perigoView?.bicho(quem);
         if (!b) return null;
         const v = new THREE.Vector3(b.x, alturaCorpoEm({ x: b.x, z: b.z }) + 0.3, b.z).project(rig.camera);

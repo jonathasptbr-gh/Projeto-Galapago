@@ -133,7 +133,7 @@ não fecha as outras:
 |---|---|
 | IMAGEM E DESEMPENHO | MODO: NATURAL / ARTÍSTICO (EM CONSTRUÇÃO) ([web](web.md#modo-natural-e-artístico)) |
 | CONTROLE E CÂMERA | CÂMERA AUTO, PULO AUTO, CAMINHO: PONTILHADO / SÓ DESTINO, seletor de HABILIDADES (FOGO · TIRO, CRATERA · SEGURAR PARADO, ÁGUA · CORRER, VENTO · BOTE) |
-| SOBREVIVÊNCIA | SOBREVIVÊNCIA (OFF por padrão), DIETA, RELÓGIO DE TESTE, REPOR FOME, SEDE E SONO (TESTE), CHAMAR PREDADOR E PRESA (TESTE), PREDADOR PERTO (TESTE), os testes dos frutos (E3c), MICROFAUNA EM VOLTA (TESTE), CONTADOR DO QUE COMEU |
+| SOBREVIVÊNCIA | SOBREVIVÊNCIA (OFF por padrão), DIETA, RELÓGIO DE TESTE, REPOR FOME, SEDE E SONO (TESTE), CHAMAR PREDADOR E PRESA (TESTE), PREDADOR PERTO (TESTE), CARNÍVORO PERTO e HERBÍVORO PERTO (TESTE), MOTIVO (TESTE) ([E4b-1](#caçadores-e4b-1)), os testes dos frutos (E3c), MICROFAUNA EM VOLTA (TESTE), CONTADOR DO QUE COMEU |
 | TEMPO E CLIMA | ACELERADOR, CLIMA |
 | MUNDO E SAVE | SEMENTE / TROCAR SEMENTE; RELEVO EDITADO / APAGAR EDIÇÕES |
 | MEDIÇÃO E TESTES | PAINEL DEBUG, ESPERAR GPU, TESTE DE GPU, GRAVAR DADOS, COPIAR REGISTRO; TESTES DA VERSÃO ([web](web.md#testes-da-versão)); SOMBRA (TESTE) |
@@ -753,13 +753,88 @@ ligada; desligada, nada muda (nem a energia do sprint).
   `dormindo`, `molhado`, `sentidaC` e `calorC`. Necessidades seguem fora do
   save.
 
+## Caçadores (E4b-1)
+
+Pelo [conceito](../conceito/nucleo.md#caçadores) (2026-12-17). Substitui o
+predador genérico do [E4](#perigo-mínimo-e4) (que volta com ⚙ › MEDIÇÃO E
+TESTES › TESTES DA VERSÃO › **CAÇADORES: ANTIGO**). Regra pura em
+[`sim/cacadores.ts`](../../web/src/sim/cacadores.ts); desenho em
+[`perigo_view.ts`](../../web/src/perigo_view.ts); números no bloco
+`cacadores` de [`perigo.json`](../../dados/perigo.json). Só com
+SOBREVIVÊNCIA. Testes em
+[`e4b_cacadores.test.ts`](../../web/tests/e4b_cacadores.test.ts).
+
+- **Um de cada, cada um no seu lugar:** o **carnívoro solitário** (corpo
+  escuro, cabeça vermelho-escura) mora na **mata** (copa ≥ 0,4: bosque,
+  capão); o **herbívoro de manada** (maior, pardo, com chifres e mais 3 da
+  manada em volta) mora **junto da água** (lago, nascente, rio raso a 3 m).
+  Nasce a 20–38 m dela, fora da área, a cada 20–60 s × relógio quando falta,
+  e some a 70 m do lugar. Às vezes tem **cria** (2 filhotes no lugar:
+  carnívoro 40 %, herbívoro 50 %).
+- **Área:** 11 m (carnívoro) e 10 m (herbívoro) em volta do lugar. Dentro,
+  ele age; fora, recua para o lugar e ignora ela por 2 s. Percebe a até 13 m.
+- **Motivo → padrão** (sem ícone; a postura e o ritmo dizem):
+  - **fome** (só o carnívoro): **agachado e parado** (corpo rente, cabeça
+    baixa); depois de 4 s se arrasta devagar até ela; perto (≤ 4,5 m) dá o
+    bote ou morde com a zona em **metade do tempo**; falhou, **persegue**;
+  - **território:** **trota rodeando** entre ela e o lugar; se ela fica (ou
+    encosta) 2,5 s, esbarra; ela saindo da área, ele para na borda e vigia;
+  - **disputa:** com a presa dentro da área, **corre direto nela** (não na
+    criatura) e a come; só esbarra se ela estiver em cima da comida;
+  - **cria:** **alto e parado** entre ela e o lugar, de frente; ela insistindo
+    (2,5 s ou a menos de metade do raio da cria, 7 m), investe;
+  - **herbívoro:** **aviso** de 2 s (cabeça baixa, pata cavando, tremendo;
+    1,2 s com cria). Ela recuando 1 m ele acalma; senão **investida** reta de
+    8 m a 9 m/s; descansa 1,5 s e, se ela ficou, avisa de novo (cada
+    investida gasta 1/3 do fôlego). Não sai da área.
+- **Fome e fôlego:** a fome do carnívoro sobe 0,004/s (× relógio) e cai
+  quando ele come a presa (−0,5) ou morde na caça (−0,25). **Saciado** só
+  liga para ela dentro da área; **faminto** (≥ 0,6) caça até 8 m além. A
+  corrida dele é a do predador do **B43c** (0,95 × a corrida máxima dela:
+  um pouco mais lenta que o sprint dela, em qualquer fase), gasta o fôlego em 9 s e o salto gasta 0,1; sem
+  fôlego, ou longe do lugar, desiste e recua.
+- **Ataques com zona vermelha** (círculo ou faixa no chão, por cima de tudo;
+  o fundo mostra onde cai, a carga cresce até encher e o golpe cai):
+
+  | ataque | zona | preparação | dano | como escapa |
+  |---|---|---|---|---|
+  | mordida (ele para; até 1,3 m) | círculo de 0,6 m onde ela está | 0,8 s | 0,2 | andando já sai |
+  | salto (2–4,5 m, ela correndo) | círculo de 0,8 m onde ele pousa | 1,0 s | 0,15 | sair antes de encher |
+  | esbarrão (em movimento) | linha até 1,5 m além dela, 1 m de largura | 0,8 s | 0,06 | sair da linha |
+  | investida do herbívoro | linha de 8 m, 1,2 m de largura | 1,0 s | 0,1 | pulo de lado (bote) |
+
+  A emboscada carrega na metade. No ar (bote) ninguém acerta. O golpe que
+  acerta empurra (0,5–2 m) e atordoa 0,25 s (`Corpo.levarGolpe`); a morte
+  diz MORTO POR PREDADOR.
+- **A dieta dela (trato base):** para o carnívoro a **herbívora é presa**
+  (caçada com fome ≥ 0,5), a **onívora fica no meio** (≥ 0,7) e a
+  **carnívora é concorrente** (nunca caçada por fome: território e disputa).
+  O trato completo é do E4b-2.
+- **Defesa dela:** marcado, o **tiro de fogo** tira 0,25 da vida dele e o
+  afugenta (some e volta ao lugar 60 s × relógio depois); o **bote** tira
+  0,15, o **esbarrão** da rota 0,05 e a **mordida** 0,2 — parada, a até
+  1,4 m do caçador marcado, uma por segundo, gastando fome 0,02 (fome zerada:
+  metade do dano). Abaixo de 0,4 da vida ele foge; zerada, morre (outro
+  aparece depois). O rosnado faz hesitar 1,5 s quem não está carregando um
+  golpe.
+- **Testes** em ⚙ › SOBREVIVÊNCIA: **CARNÍVORO PERTO** e **HERBÍVORO PERTO**
+  põem o lugar dele a 7 m dela (ela dentro da área); **MOTIVO (TESTE)**
+  força NATURAL → FOME → TERRITÓRIO → DISPUTA (chama a presa) → CRIA (o
+  herbívoro nunca usa fome nem disputa). CHAMAR PREDADOR E PRESA traz a
+  presa e o carnívoro. O registro traz `perigo.cacadores` (estado, motivo,
+  fome, fôlego, vida, ataque). Captura no navegador headless (a linha da
+  investida carregando): [`docs/estudos/cacadores/`](../estudos/cacadores/).
+
 ## Perigo mínimo (E4)
 
 Regra pura em [`sim/perigo.ts`](../../web/src/sim/perigo.ts); malhas em
 [`perigo_view.ts`](../../web/src/perigo_view.ts); números provisórios em
 [`perigo.json`](../../dados/perigo.json). Só existe com **SOBREVIVÊNCIA**
 ligada: desligada (ou morto), nada aparece, nada morde e nada queima.
-Posições em coordenada de mundo (célula = metro), sem arte nova.
+Posições em coordenada de mundo (célula = metro), sem arte nova. Desde o
+E4b-1 o predador genérico só aparece com **CAÇADORES: ANTIGO** (teste da
+versão); por padrão são os [caçadores](#caçadores-e4b-1). A presa e o fogo
+seguem iguais nos dois.
 
 - **Predador** (cápsula escura com cabeça vermelha): aparece a cada 70–160 s
   (vezes o RELÓGIO DE TESTE), a qualquer hora, a 13 m, e morde a 1,1 m: 0,2

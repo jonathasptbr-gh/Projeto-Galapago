@@ -5,6 +5,7 @@ import { refazerFrutos } from './frutos_view';
 import { FRUTOS_CHAO } from './sim/frutos';
 import { ESTILO_CENARIO } from './cenario_vivo_view';
 import { CONTATO_TESTE } from './sim/contato';
+import { CACADORES_TESTE } from './sim/cacadores';
 import { ESTILO_RASTRO_AGUA } from './agua_relevo_view';
 import { ESTILO_CAIDAS } from './flora_detalhada';
 import {
@@ -175,6 +176,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     botao: 'testeContato', nome: 'CONTATO', param: 'contato', chave: 'galapago-teste-contato',
     ler: () => CONTATO_TESTE.novo, escrever: (_a, on) => { CONTATO_TESTE.novo = on; },
     sim: 'NOVO', nao: 'ANTIGO',
+  },
+  {
+    // E4b-1: os caçadores (lugar, motivo, zona vermelha) × o predador genérico do E4.
+    botao: 'testeCacadores', nome: 'CAÇADORES', param: 'cacadores', chave: 'galapago-teste-cacadores',
+    ler: () => CACADORES_TESTE.novos, escrever: (_a, on) => { CACADORES_TESTE.novos = on; },
+    sim: 'NOVOS', nao: 'ANTIGO',
   },
   {
     // R8: o V preso à pedra e ao tronco (espuma na frente) e o V/anéis do animal × o de antes.

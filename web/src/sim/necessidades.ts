@@ -41,7 +41,7 @@ export type Receita = Partial<Record<Necessidade, number>>;
  * cratera, bote = vento.
  */
 /** E3c: `esbarrao` é o balanço da corrida numa árvore de fruto (sede, como o pulo). */
-export type Evento = 'comando' | 'pulo' | 'bote' | 'cratera' | 'fogo' | 'vento' | 'esbarrao';
+export type Evento = 'comando' | 'pulo' | 'bote' | 'cratera' | 'fogo' | 'vento' | 'esbarrao' | 'mordida';
 /** Gastos contínuos, por segundo real de uso (correr = água, E2b). */
 export type EventoContinuo = 'agua';
 /** As habilidades (fome zerada não as deixa sair). */

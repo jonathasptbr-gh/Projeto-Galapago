@@ -108,6 +108,8 @@ export interface Sobrevivencia {
   eventosCorpo(eventos: readonly string[]): void;
   /** E3c: o balanço da corrida numa árvore de fruto (gasta `esbarrao`: sede). False = sede zerada, não sai. */
   esbarrao(): boolean;
+  /** E4b-1: a mordida dela num caçador (gasta `mordida`: fome). False = fome zerada (morde mais fraco). */
+  mordida(): boolean;
   /** E3b: o toque no próprio animal — deita (com sono) ou acorda. */
   toqueNoAnimal(): void;
   /**
@@ -918,6 +920,9 @@ export function criarSobrevivencia(opts: {
     podeHabilidade: () => !ativa() || !nec.bloqueios().habilidades,
     esbarrao() {
       return ativa() ? nec.gastar('esbarrao') : true;
+    },
+    mordida() {
+      return ativa() ? nec.gastar('mordida') : true;
     },
     eventosCorpo(eventos) {
       if (!ativa()) return;

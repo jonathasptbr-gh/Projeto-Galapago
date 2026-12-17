@@ -10,6 +10,8 @@
 import { Rng } from './rng';
 
 export interface DefsPerigo {
+  /** E4b-1: os caçadores (`sim/cacadores.ts`). */
+  cacadores?: import('./cacadores').DefsCacadores;
   predador: {
     intervalo_s: [number, number];
     distancia_m: number;
@@ -164,6 +166,8 @@ export class Perigo {
   proxPresa: number;
   /** B43 (teste): o próximo predador aparece a esta distância (m) no próximo passo. */
   pertoPedido = 0;
+  /** E4b-1: com os CAÇADORES novos, o predador genérico não aparece mais (fica para o teste ANTIGO). */
+  semPredador = false;
   private readonly rng: Rng;
 
   constructor(private readonly defs: DefsPerigo, semente: number) {
@@ -263,7 +267,8 @@ export class Perigo {
 
   private aparecer(dtRel: number, j: JogadorPerigo, q: ConsultasPerigo, r: ResultadoPerigo): void {
     const dp = this.defs.predador, ds = this.defs.presa;
-    if (!this.predador) {
+    if (this.semPredador) this.predador = null;
+    else if (!this.predador) {
       this.proxPredador -= dtRel;
       if (this.proxPredador <= 0 || this.pertoPedido > 0) {
         const p = this.pontoEmVolta(j, this.pertoPedido > 0 ? this.pertoPedido : dp.distancia_m, q);
