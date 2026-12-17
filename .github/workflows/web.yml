@@ -172,9 +172,10 @@ jobs:
     needs: [gate, build, e2e]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     concurrency:
@@ -182,7 +183,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url }}
     steps:
       # Runs paralelos terminam fora de ordem: em 2026-12-15 o run de 80f0eff
       # publicou depois do de 6eb0779 e o site voltou de 0.1.30 para 0.1.29.
@@ -213,12 +214,50 @@ jobs:
       - name: Preparar Pages
         if: steps.ordem.outputs.publicar == 'sim'
         uses: actions/configure-pages@v5
+      # B47 (2026-12-17): o deploy-pages lista os artefatos do run e procura o
+      # do Pages pelo nome. (1) Logo após o upload, a listagem ainda não o
+      # mostra: nos runs #711–#729 ela achou só o `web-dist` 0,1–0,4 s depois
+      # de finalizado o artefato ("No artifacts named github-pages"); nos que
+      # passaram já achava os dois. (2) No rerun o artefato da tentativa
+      # anterior continua no run e o nome se repete ("Multiple artifacts named
+      # github-pages", #722 tentativa 2): o rerun nunca passava. Por isso o
+      # nome leva a tentativa, o job espera a listagem mostrá-lo e o deploy
+      # tem uma segunda tentativa depois de uma pausa. Tudo roda dentro da
+      # `concurrency: pages`, então nenhum outro run publica no meio e a
+      # conferência de ordem acima continua valendo para a nova tentativa.
       - name: Artefato do Pages
         if: steps.ordem.outputs.publicar == 'sim'
         uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: web/dist
+      - name: Esperar o artefato aparecer na listagem do run
+        if: steps.ordem.outputs.publicar == 'sim'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOME: github-pages-${{ github.run_attempt }}
+        run: |
+          for i in $(seq 1 30); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$NOME" --jq .total_count || echo 0)
+            if [ "$n" = "1" ]; then echo "listado após $i consulta(s)"; exit 0; fi
+            sleep 2
+          done
+          echo "::warning::$NOME ainda não aparece na listagem do run; tento o deploy assim mesmo"
       - name: Publicar no GitHub Pages
         if: steps.ordem.outputs.publicar == 'sim'
         id: deployment
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - name: Esperar antes da nova tentativa de deploy
+        if: steps.ordem.outputs.publicar == 'sim' && steps.deployment.outcome == 'failure'
+        run: |
+          echo "::warning::o deploy falhou; nova tentativa em 30 s"
+          sleep 30
+      - name: Publicar no GitHub Pages (nova tentativa)
+        if: steps.ordem.outputs.publicar == 'sim' && steps.deployment.outcome == 'failure'
+        id: deployment2
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
