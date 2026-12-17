@@ -12,13 +12,14 @@
  * Sem nada vivo, as duas ficam escondidas (custo zero na brisa calma).
  */
 import * as THREE from 'three';
-import { LINHAS, MAX_LINHAS, MAX_PARTICULAS, PONTOS_LINHA, VentoVisivel } from './sim/vento_visivel';
+import { LINHAS, MAX_LINHAS, MAX_PARTICULAS, PONTOS_LINHA, VentoVisivel, estiloDasLinhas } from './sim/vento_visivel';
 
 /**
  * Largura do traço (px de CSS) e o piso dela (px do buffer). R13: 1,6 → 1,2
  * (`data/vento_visivel.json`, `linhas`); o lote de linhas segue UMA malha.
  */
 export const LARGURA_LINHA_CSS = LINHAS.larguraCss;
+/* R13b: a largura e a suavidade do estilo ligado vêm de `estiloDasLinhas()` a cada quadro. */
 
 export class VentoVisivelView {
   readonly simulacao = new VentoVisivel(4242);
@@ -54,13 +55,14 @@ export class VentoVisivelView {
     geo.setIndex(indices);
     const matL = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
-      uniforms: { uTela: { value: new THREE.Vector2(1, 1) }, uLargura: { value: 2 }, uLuz: { value: new THREE.Color(1, 1, 1) } },
+      uniforms: { uTela: { value: new THREE.Vector2(1, 1) }, uLargura: { value: 2 }, uSuave: { value: 0 }, uLuz: { value: new THREE.Color(1, 1, 1) } },
       vertexShader: `
         attribute vec3 outro;
         attribute vec2 ladoAlfa;
         uniform vec2 uTela;
         uniform float uLargura;
         varying float vAlfa;
+        varying float vLado;
         void main() {
           vec4 a = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           vec4 b = projectionMatrix * modelViewMatrix * vec4(outro, 1.0);
@@ -72,17 +74,24 @@ export class VentoVisivelView {
           // Meia largura em px → NDC (2 / tela por px).
           a.xy += n * ladoAlfa.x * uLargura / uTela * a.w;
           vAlfa = ladoAlfa.y;
+          vLado = ladoAlfa.x;
           gl_Position = a;
         }`,
       fragmentShader: `
         uniform vec3 uLuz;
+        uniform float uSuave;
         varying float vAlfa;
+        varying float vLado;
         void main() {
           if (vAlfa < 0.01) discard;
+          // R13b: o perfil de lado a lado da fita — some suave até a borda
+          // (quase um véu); com uSuave 0, o traço duro do R13.
+          float p = 1.0 - abs(vLado);
+          float perfil = mix(1.0, p * p * (3.0 - 2.0 * p), uSuave);
           // Branco: só a força da luz (à noite apaga), não a cor dela (o sol
           // da manhã deixava o traço bege, como graveto).
           float luz = clamp(dot(uLuz, vec3(0.299, 0.587, 0.114)) * 1.25, 0.3, 1.0);
-          gl_FragColor = vec4(vec3(0.97, 0.98, 1.0) * luz, vAlfa);
+          gl_FragColor = vec4(vec3(0.97, 0.98, 1.0) * luz, vAlfa * perfil);
           #include <colorspace_fragment>
         }`,
     });
@@ -178,7 +187,9 @@ export class VentoVisivelView {
       // `uTela` é a meia tela (NDC × meia tela = px a partir do centro).
       (u.uTela.value as THREE.Vector2).set(Math.max(1, largura) * 0.5, Math.max(1, altura) * 0.5);
       // Meia largura em px do buffer.
-      u.uLargura.value = 0.5 * Math.max(LINHAS.pisoPx, LARGURA_LINHA_CSS * dpr);
+      const estilo = estiloDasLinhas();
+      u.uLargura.value = 0.5 * Math.max(LINHAS.pisoPx, estilo.larguraCss * dpr);
+      u.uSuave.value = estilo.suavidade;
       (u.uLuz.value as THREE.Color).copy(luz);
     }
     const vivasP = this.simulacao.preencherParticulas(this.posP, this.corP, this.tamP, this.formaP);

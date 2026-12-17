@@ -189,6 +189,21 @@ semente fixa) e [`vento_visivel_view.ts`](../../web/src/vento_visivel_view.ts)
   e abre com o giro, com o verso mais escuro (atributo `forma` do mesmo
   `Points`, sem chamada nova). A folha da rajada não muda. Todos os números
   em [`dados/vento_visivel.json`](../../dados/vento_visivel.json).
+- **Redemoinho e véu** (R13b, operador 2026-12-17, sobre a 0.1.112: "o
+  vento vem de baixo e levanta; a resistência faz a folha subir e torcer de
+  volta para trás, como num redemoinho"; é o padrão): a folha do sopro faz um
+  **laço** (`trajetoDoRedemoinho`, uma trocoide). O rolo tem eixo horizontal,
+  de lado para o pulo, e raio de 0,26–0,42 m. O centro dele avança 0,6–1,1 m
+  no rumo do pulo em uma volta, como uma onda. A folha parte parada do pé do
+  rolo, sobe pela frente, passa por cima **andando para trás** (2π·raio >
+  deriva), desce atrás e pousa à frente de onde subiu, em 85 % da vida
+  (1,7–2,3 s). Gira 1,6 rad por radiano do rolo, no mesmo sentido. As
+  **linhas** viram um véu: fita de 4,5 px de CSS com a borda sumindo suave
+  (perfil `smoothstep` de lado a lado no fragmento, `uSuave`) e 0,2 de
+  opacidade no miolo da cabeça. O pool, a malha única e os vértices são os
+  mesmos; só preenche mais pixels, e fracos. Números em `linhas_r13b` e
+  `folha_redemoinho`; o botão **VENTO DO PULO** (R13b / R13) compara com o R13
+  (testes em [`r13b_redemoinho.test.ts`](../../web/tests/r13b_redemoinho.test.ts)).
 - **Custo**: orçamento fixo (pool) de 40 traços (R13; eram 28) × 8 pontos e 160
   partículas (metade na BAIXA); duas chamadas de desenho (uma malha de
   fitas abertas na tela e um `Points`), escondidas quando nada vive; nada

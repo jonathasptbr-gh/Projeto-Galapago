@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   FOLHA_SOPRO, LINHAS, MAX_LINHAS, MAX_PARTICULAS, PONTOS_LINHA, TIPO_FOLHA_SOPRO,
-  VentoVisivel, trajetoDaFolhaDoSopro, type AmostraChao, type QuadroVentoVisivel,
+  VENTO_PULO, VentoVisivel, trajetoDaFolhaDoSopro, type AmostraChao, type QuadroVentoVisivel,
 } from '../src/sim/vento_visivel';
 import { LARGURA_LINHA_CSS } from '../src/vento_visivel_view';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
@@ -60,6 +60,9 @@ function rodar(quadros: number): { nasceu: Map<number, Folha>; depois: Map<numbe
 }
 
 describe('R13 — vento do pulo mais natural', () => {
+  // R13b virou o padrão; aqui vale o R13 (o botão VENTO DO PULO: R13).
+  beforeAll(() => { VENTO_PULO.r13b = false; });
+  afterAll(() => { VENTO_PULO.r13b = true; });
   it('os números moram nos dados (as duas cópias iguais) e as linhas usam os novos', () => {
     expect(dados).toEqual(dadosRaiz);
     expect(MAX_LINHAS).toBe(dados.linhas.max);

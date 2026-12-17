@@ -1,6 +1,7 @@
 {
- "_leia": "Vento visível (AC12; R13, operador 2026-12-17: 'o vento do pulo mais natural'). Lido por web/src/sim/vento_visivel.ts (lógica) e web/src/vento_visivel_view.ts (desenho). `linhas`: os traços de vento no ar — `max` é o pool (o desenho é UMA malha só, 8 pontos por traço), `candidatos_s` quantos candidatos por segundo (crescem com o pool), `opacidade` o alfa da cabeça do traço (o rabo vai a zero), `largura_css` a espessura em px de CSS (× a densidade de pixels; piso `piso_px` px do buffer). R13: eram 28 traços, 26 candidatos/s, opacidade 0,9 e 1,6 px; agora mais transparentes e finos, em maior número. As cristas na água não mudam. `folha_sopro`: as folhas que o sopro do bote (o pulo) levanta — nascem rentes ao chão (`altura_nascer`, m acima do chão), paradas; no `arranque_s` ganham velocidade, sobem rolando até `subida` m e avançam `avanco` m no rumo do pulo (com `radial` × o rumo para fora da linha e `espalha` de lado), desaceleram e pousam em `pouso` da vida (`vida`, s), e somem no chão. `giro_por_m` é o giro (rad) por metro andado: rolam rápido no começo e param ao assentar. `tamanho` em m (a folha é desenhada como um retângulo que gira e achata).",
+ "_leia": "Vento visível (AC12; R13, operador 2026-12-17: 'o vento do pulo mais natural'). Lido por web/src/sim/vento_visivel.ts (lógica) e web/src/vento_visivel_view.ts (desenho). `linhas`: os traços de vento no ar — `max` é o pool (o desenho é UMA malha só, 8 pontos por traço), `candidatos_s` quantos candidatos por segundo (crescem com o pool), `opacidade` o alfa da cabeça do traço (o rabo vai a zero), `largura_css` a espessura em px de CSS (× a densidade de pixels; piso `piso_px` px do buffer). R13: eram 28 traços, 26 candidatos/s, opacidade 0,9 e 1,6 px; agora mais transparentes e finos, em maior número. As cristas na água não mudam. `folha_sopro`: as folhas que o sopro do bote (o pulo) levanta — nascem rentes ao chão (`altura_nascer`, m acima do chão), paradas; no `arranque_s` ganham velocidade, sobem rolando até `subida` m e avançam `avanco` m no rumo do pulo (com `radial` × o rumo para fora da linha e `espalha` de lado), desaceleram e pousam em `pouso` da vida (`vida`, s), e somem no chão. `giro_por_m` é o giro (rad) por metro andado: rolam rápido no começo e param ao assentar. `tamanho` em m (a folha é desenhada como um retângulo que gira e achata). R13b (operador, 2026-12-17, sobre a 0.1.112): `linhas_r13b` deixa os traços quase um véu — `largura_css` larga com o perfil de borda suave (`suavidade` 1 = some por inteiro até a borda, 0 = traço duro) e `opacidade` baixa no miolo; o pool, os candidatos e a malha única são os de `linhas`. `folha_redemoinho`: a folha sobe e enrola para trás num rolo de eixo horizontal (de lado para o pulo) que deriva para a frente — um laço (trocoide) de `raio` m cujo centro avança `deriva` m no rumo do pulo em `voltas` volta(s), com 2π·raio > deriva para o topo andar para trás; nasce parada no chão (início e fim suaves), pousa à frente de onde subiu em `pouso` da vida (`vida`, s); `giro_por_volta` é o giro da folha (rad) por radiano do rolo, no mesmo sentido. O botão VENTO DO PULO (R13b / R13) troca entre os dois.",
  "linhas": {"max": 40, "candidatos_s": 37, "opacidade": 0.55, "largura_css": 1.2, "piso_px": 1.0},
+ "linhas_r13b": {"opacidade": 0.2, "largura_css": 4.5, "suavidade": 1.0},
  "folha_sopro": {
   "altura_nascer": [0.01, 0.04],
   "subida": [0.45, 0.95],
@@ -12,5 +13,13 @@
   "espalha": 0.3,
   "giro_por_m": 7.5,
   "tamanho": [0.11, 0.15]
+ },
+ "folha_redemoinho": {
+  "raio": [0.26, 0.42],
+  "deriva": [0.6, 1.1],
+  "voltas": 1,
+  "vida": [1.7, 2.3],
+  "pouso": 0.85,
+  "giro_por_volta": 1.6
  }
 }

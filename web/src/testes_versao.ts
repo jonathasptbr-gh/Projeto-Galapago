@@ -8,6 +8,7 @@ import { CONTATO_TESTE } from './sim/contato';
 import { CACADORES_TESTE } from './sim/cacadores';
 import { ESTILO_RASTRO_AGUA } from './agua_relevo_view';
 import { ESTILO_CAIDAS } from './flora_detalhada';
+import { VENTO_PULO } from './sim/vento_visivel';
 import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import {
   CHAVE_COR_CAMINHO, ESTILO_CAMINHO, corCaminhoInicial, proximaCorCaminho, rotuloCorCaminho,
@@ -131,6 +132,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // AC12: linhas de vento, folhas, poeira e gotículas no sopro e nas rajadas fortes.
     botao: 'testeVentoVisivel', nome: 'VENTO VISÍVEL', param: 'ventoVisivel', chave: 'galapago-teste-vento-visivel',
     ler: () => OTIM.ventoVisivel, escrever: (_a, on) => { OTIM.ventoVisivel = on; },
+  },
+  {
+    // R13b: a folha do sopro em redemoinho (laço que deriva) e as linhas em véu × o R13.
+    botao: 'testeVentoPulo', nome: 'VENTO DO PULO', param: 'ventoPulo', chave: 'galapago-teste-vento-pulo',
+    ler: () => VENTO_PULO.r13b, escrever: (_a, on) => { VENTO_PULO.r13b = on; },
+    sim: 'R13b', nao: 'R13',
   },
   {
     // B42: o fruto no chão maior e acima da grama (e todos um pouco maiores) × o de antes.
