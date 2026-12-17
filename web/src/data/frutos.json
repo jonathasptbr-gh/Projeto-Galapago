@@ -9,7 +9,10 @@
   "rearma_m": 1.8,
   "raio_sopro_m": 3.0,
   "bom_dias": [2, 3],
-  "podre_dias": 1
+  "podre_dias": 1,
+  "_queda": "E3d (operador, 2026-12-17): o fruto derrubado cai do galho em queda_s s reais, com um quique de quique × a altura da queda (até 0,35 u), em vez de aparecer direto no chão.",
+  "queda_s": 0.7,
+  "quique": 0.18
  },
  "especies": {
   "macieira": {

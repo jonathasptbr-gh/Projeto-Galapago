@@ -23,6 +23,8 @@ import { COMIDOS, decidirComer, ehToxico, fomeDaMordida, mordidaPodre, nomeDoIte
 import { Afinidade, Recusas, decidirApagar, decidirIda, decidirMordida, forcaInstinto, hesitacaoDoTraco, ignoraComando, raioDoInstinto } from './sim/instinto';
 import { CicloDeVida, TRACOS, fatoresDoCiclo, nomeDoTraco, type Traco } from './sim/fases';
 import type { Corpo } from './sim/corpo';
+import { CHAVE_DIETA, NOME_DIETA, NOME_ITEM, aproveitamento, come, dietaInicial, nutricao, podePastar, proximaDieta, type Dieta, type ItemEscada } from './sim/dieta';
+import type { EspecieMicro } from './sim/microfauna';
 import { decidirDormir, passoMolhado, podeDormirPorToque, ritmoDoSono, temperaturaDoCalor, temperaturaSentida, type Ambiente } from './sim/frio_sono';
 
 /**
@@ -87,6 +89,14 @@ export interface Sobrevivencia {
    * `destino` é o fim do traço (m, mundo). Devolve a hesitação em segundos.
    */
   aoTraco(fase: 'inicio' | 'fim', destino: { x: number; z: number } | null): number;
+  /** E3d: a dieta (⚙ › SOBREVIVÊNCIA › DIETA). */
+  dieta(): Dieta;
+  /** E3d: ela come essa microfauna agora (ligada, viva e a dieta come)? */
+  comeMicro(esp: EspecieMicro): boolean;
+  /** E3d: não saciada (o comido ao passar só com fome). */
+  comFome(): boolean;
+  /** E3d: pegou e comeu um bicho da microfauna. */
+  comerMicro(esp: EspecieMicro): void;
 }
 
 export function criarSobrevivencia(opts: {
@@ -94,7 +104,7 @@ export function criarSobrevivencia(opts: {
   /** A morte: guarda o que precisa antes do recomeço. */
   antesDoRecomeco: () => void;
   /** E2: o comível mais perto ao alcance (e como comê-lo), ou `null`; `aceita` filtra a espécie (E3b). */
-  procurarComida: (alcance: number, alto: number, aceita?: (especie: string) => boolean) => { especie: string; x: number; z: number; podre?: boolean; comer: () => void } | null;
+  procurarComida: (alcance: number, alto: number, aceita?: (especie: string) => boolean, em?: { x: number; z: number }) => { especie: string; x: number; z: number; podre?: boolean; comer: () => void } | null;
   /** E3b: a comida marcada (m, mundo), ou `null`. */
   comidaMarcada: () => { x: number; z: number; especie: string } | null;
   /** E3b: a criatura (m, mundo). */
@@ -109,6 +119,8 @@ export function criarSobrevivencia(opts: {
   emRota: () => boolean;
   /** E2: a criatura está na beira (ou dentro) de alguma água, até `raio` u. */
   naBeira: (raio: number) => boolean;
+  /** E3d: ela está no chão seco (a herbívora pasta em qualquer lugar fora da água). */
+  noSeco: () => boolean;
   /** E2: a opção desligou — o comido volta à planta. */
   aoDesligar: () => void;
   /** E3: ar, lugar, chuva, copa, água e luz onde a criatura está (lido a cada 0,25 s). */
@@ -151,6 +163,14 @@ export function criarSobrevivencia(opts: {
   let bebendo = false;
   /** A marca já recusada (o aviso e a perda de afinidade uma vez por marca). */
   let recusouMarca = '';
+  // E3d: a dieta (guardada), o pasto e o contador do que ela comeu.
+  let dieta: Dieta = dietaInicial(lerPreferencia(CHAVE_DIETA));
+  let pastoS = 1e9;
+  let contadorLigado = false;
+  const comeu = new Map<ItemEscada, number>();
+  const contar = (item: ItemEscada): void => {
+    comeu.set(item, (comeu.get(item) ?? 0) + 1);
+  };
   const efetiva = (): number => afinidade.efetiva(nec.sono);
   const forca = (): number => forcaInstinto(nec.fome / Math.max(1e-6, nec.vida), DEFS.instinto);
   const pararIda = (): void => {
@@ -190,6 +210,8 @@ export function criarSobrevivencia(opts: {
   const reporBtn = document.getElementById('reporNecessidades') as HTMLButtonElement | null;
   const baixarBtn = document.getElementById('baixarFomeSono') as HTMLButtonElement | null;
   const afinidadeBtn = document.getElementById('afinidadeTeste') as HTMLButtonElement | null;
+  const dietaBtn = document.getElementById('dieta') as HTMLButtonElement | null;
+  const contadorBtn = document.getElementById('contadorComida') as HTMLButtonElement | null;
 
   const desenharOpcoes = (): void => {
     if (botao) {
@@ -208,6 +230,12 @@ export function criarSobrevivencia(opts: {
       afinidadeBtn.textContent = `AFINIDADE (TESTE): ${afinidadeForcada === null ? 'NORMAL' : afinidadeForcada === T.alta ? 'ALTA' : 'BAIXA'}`;
       afinidadeBtn.classList.toggle('on', afinidadeForcada !== null);
       afinidadeBtn.disabled = !ligada;
+    }
+    if (dietaBtn) dietaBtn.textContent = `DIETA: ${NOME_DIETA[dieta]}`;
+    if (contadorBtn) {
+      contadorBtn.textContent = `CONTADOR DO QUE COMEU: ${contadorLigado ? 'ON' : 'OFF'}`;
+      contadorBtn.classList.toggle('on', contadorLigado);
+      contadorBtn.disabled = !ligada;
     }
     if (caixa) caixa.hidden = !ligada;
     // E1b: ligada, a estamina deixa de existir (a energia é a linha da barra).
@@ -311,6 +339,17 @@ export function criarSobrevivencia(opts: {
     afinidade.valor = afinidadeForcada ?? afinidadeAntes;
     desenharOpcoes();
   });
+  // E3d: DIETA herbívora → carnívora → onívora (guardada); o contador na linha de estado.
+  dietaBtn?.addEventListener('click', () => {
+    dieta = proximaDieta(dieta);
+    gravarPreferencia(CHAVE_DIETA, dieta);
+    pararIda();
+    desenharOpcoes();
+  });
+  contadorBtn?.addEventListener('click', () => {
+    contadorLigado = !contadorLigado;
+    desenharOpcoes();
+  });
   desenharOpcoes();
   desenharBarras();
   desenharFase();
@@ -351,6 +390,8 @@ export function criarSobrevivencia(opts: {
     else if (nec.apagada) partes.push('APAGADA');
     else if (dormindo) partes.push('DORMINDO');
     if (molhado > FS.molhado_aviso) partes.push('MOLHADO');
+    // E3d: o contador do que ela comeu (botão de teste).
+    if (contadorLigado && comeu.size) partes.push(`COMEU ${[...comeu].map(([k, n]) => `${NOME_ITEM[k]} ${n}`).join(' · ')}`);
     const texto = partes.join(' · ');
     if (avisoEl.textContent !== texto) avisoEl.textContent = texto;
     avisoEl.hidden = !texto;
@@ -364,6 +405,7 @@ export function criarSobrevivencia(opts: {
     paradaS = parada ? paradaS + dt : 0;
     desdeMordida += dt;
     semComerS += dt;
+    pastoS += dt;
     if (!parada || paradaS < C.parado_para_agir) {
       beira = false;
       bebendo = false;
@@ -392,10 +434,31 @@ export function criarSobrevivencia(opts: {
     // A marcada ao alcance vence; sem ela, só o instinto faz comer.
     const marcada = opts.comidaMarcada();
     const f = forca();
-    let achado = marcada ? opts.procurarComida(C.alcance, C.alcance_alto, (e) => e === marcada.especie) : null;
+    const comeFruta = come(dieta, 'fruta');
+    // E3d: com um fruto marcado, ela morde exatamente o marcado (não o mais perto da mesma espécie).
+    let achado = marcada && comeFruta ? opts.procurarComida(C.alcance, C.alcance_alto, undefined, marcada) : null;
     const pelaMarca = !!achado;
-    if (!achado && f > 0) achado = opts.procurarComida(C.alcance, C.alcance_alto, (e) => !recusas.recusa(e));
-    if (!achado) return;
+    if (marcada && !comeFruta) {
+      const id = `${marcada.x.toFixed(2)},${marcada.z.toFixed(2)}`;
+      if (recusouMarca !== id) {
+        recusouMarca = id;
+        avisar(`${NOME_DIETA[dieta]}: FRUTA NÃO ALIMENTA`, 2);
+      }
+    }
+    if (!achado && f > 0 && comeFruta) achado = opts.procurarComida(C.alcance, C.alcance_alto, (e) => !recusas.recusa(e));
+    if (!achado) {
+      // E3d: a herbívora pasta a grama onde estiver (no seco), sozinha, como bebe.
+      if (podePastar({ dieta, parada, noSeco: opts.noSeco(), fome: nec.fome / teto, saciada: C.saciada, desdeS: pastoS })) {
+        pastoS = 0;
+        if (semComerS > 10) afinidade.atender('comer', nec.fome / teto);
+        semComerS = 0;
+        nec.comer(nutricao(dieta, 'grama'));
+        contar('grama');
+        avisar('PASTANDO', 1);
+        desenharBarras();
+      }
+      return;
+    }
     const nome = nomeDoItem(achado.especie);
     const decide = decidirMordida({ especie: achado.especie, marcada: pelaMarca, forca: f, efetiva: efetiva(), recusas }, DEFS.afinidade);
     const idMarca = marcada ? `${marcada.x.toFixed(2)},${marcada.z.toFixed(2)}` : '';
@@ -419,14 +482,16 @@ export function criarSobrevivencia(opts: {
       // E3c: o podre faz mal leve — o envenenado curto e pouca fome; não vira recusa da espécie.
       const m = mordidaPodre(C, achado.especie);
       nec.envenenar(m.venenoS);
-      morreu = nec.comer(m.fome, 0, m.sede);
+      morreu = nec.comer(m.fome * aproveitamento(dieta, 'fruta'), 0, m.sede);
+      contar('fruta');
       avisar(`${nome} PODRE: FEZ MAL`, 2.4);
     } else if (toxico) {
       nec.envenenar(C.toxico_veneno_s);
       const g = recusas.passouMal(achado.especie);
       avisar(`${nome}: FEZ MAL${g > 1 ? ` (RECUSA ${g})` : ''}`, 2.4);
     } else {
-      morreu = nec.comer(fomeDaMordida(C, achado.especie), 0, sedeDaMordida(C, achado.especie));
+      morreu = nec.comer(nutricao(dieta, 'fruta', fomeDaMordida(C, achado.especie)), 0, sedeDaMordida(C, achado.especie));
+      contar('fruta');
       avisar(`COMEU ${nome}`, 1.6);
     }
     desenharBarras();
@@ -444,7 +509,8 @@ export function criarSobrevivencia(opts: {
     if ((procuraS -= dt) <= 0) {
       procuraS = DEFS.instinto.procura_s;
       const r = raioDoInstinto(f, DEFS.instinto);
-      instintoAlvo = f > 0 ? opts.procurarComida(r, C.alcance_alto, (e) => !recusas.recusa(e)) : null;
+      // E3d: a carnívora não vai à fruta (não alimenta).
+      instintoAlvo = f > 0 && come(dieta, 'fruta') ? opts.procurarComida(r, C.alcance_alto, (e) => !recusas.recusa(e)) : null;
     }
     const pos = opts.posicao();
     if (evitar && (evitar.s -= dt) <= 0) evitar = null;
@@ -466,7 +532,7 @@ export function criarSobrevivencia(opts: {
       return;
     }
     const teto = Math.max(1e-6, nec.vida);
-    const marcada = opts.comidaMarcada();
+    const marcada = come(dieta, 'fruta') ? opts.comidaMarcada() : null;
     const decide = decidirIda({
       ocupada: ocupadaJogador || dormindo || nec.apagada || !pos,
       saciada: nec.fome / teto >= C.saciada,
@@ -594,7 +660,7 @@ export function criarSobrevivencia(opts: {
     estado() {
       const r1 = (v: number) => Number(v.toFixed(2));
       return {
-        ligada, relogio, ...nec.estado(),
+        ligada, relogio, ...nec.estado(), dieta, comeu: Object.fromEntries(comeu),
         fase: ciclo.fase().nome, idadeDias: Number(ciclo.idadeDias.toFixed(3)), relatorio: ciclo.relatorioAberto,
         ganhos: { ...ciclo.ganhos }, escolhas: ciclo.escolhas.length,
         dormindo, molhado: r1(molhado), venenoS: r1(nec.venenoS),
@@ -614,7 +680,21 @@ export function criarSobrevivencia(opts: {
       else if (nec.ferir(dano, causa)) morrer();
     },
     reporFome(q) {
-      if (ligada) nec.comer(q);
+      // E3d: a presa pela dieta (a herbívora não aproveita carne; a carnívora aproveita mais).
+      const v = q * aproveitamento(dieta, 'presa');
+      if (!ligada || v <= 0) return;
+      nec.comer(v);
+      contar('presa');
+    },
+    dieta: () => dieta,
+    comeMicro: () => ativa() && come(dieta, 'micro'),
+    comFome: () => nec.fome / Math.max(1e-6, nec.vida) < C.saciada,
+    comerMicro(esp) {
+      if (!ativa()) return;
+      nec.comer(nutricao(dieta, esp));
+      contar(esp);
+      avisar(`COMEU ${NOME_ITEM[esp]}`, 1.2);
+      desenharBarras();
     },
     aplicarCorpo(corpo) {
       const f = fatoresDoCiclo(ligada, ciclo);

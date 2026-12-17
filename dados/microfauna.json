@@ -1,0 +1,52 @@
+{
+  "_leia": "E3d (conceito 'Comida mínima e microfauna', operador 2026-12-17). Lido por web/src/sim/dieta.ts e web/src/sim/microfauna.ts. ESCADA: fome reposta por item (fração da barra), do mais fraco ao mais forte — quanto mais comum, mais fraca; `fruta` é a referência do degrau (a fruta e a verdura usam o `comer.fome_por_mordida` de necessidades.json, por espécie) e `presa` a do perigo.json. DIETA: o que cada uma come e o bônus no que é dela (`proprio_x`). ESPECIES: a microfauna (cenário, não NPC): `captura` passar (comida ao passar), caca (foge; só o bote ou a corrida pegam) ou agua (no raso; bote ou corrida na beira); `habitat` onde nasce; `densidade` a chance por célula; `estacao` [primavera, verão, outono, inverno] e `noite` multiplicam a densidade; `susto_m` a distância do susto, `fuga_ms` a velocidade da fuga, `refugio_m` até o refúgio. POPULACAO: células de `celula_m` num anel de `raio_m` em volta dela, no máximo `max` bichos; o comido volta em `volta_dias` dia de jogo. VOLTA: escondido, volta depois de `seguro_s` s seguros (ela a mais de `longe_m` ou parada escondida, sem movimento brusco). Números provisórios.",
+  "escada": {
+    "grama": 0.01,
+    "insetos": 0.01,
+    "rato": 0.025,
+    "passaro": 0.025,
+    "sapo": 0.025,
+    "lagartixa": 0.025,
+    "cigarra": 0.025,
+    "peixe": 0.04,
+    "lagostim": 0.04,
+    "fruta": 0.05,
+    "presa": 0.35
+  },
+  "_leia_dieta": "herbivora: pasta a grama sozinha (parada, em qualquer chão seco, como bebe), come fruta e verdura; carnivora: microfauna e presa, a fruta não alimenta; onivora: microfauna, fruta, verdura e presa, grama não. `padrao` é a dieta do jogo novo (guardada em galapago-dieta).",
+  "dieta": {
+    "padrao": "onivora",
+    "proprio_x": 1.3,
+    "pasto_s": 0.8,
+    "herbivora": { "come": ["grama", "fruta"], "propria": ["grama", "fruta"] },
+    "carnivora": { "come": ["micro", "presa"], "propria": ["micro", "presa"] },
+    "onivora": { "come": ["micro", "fruta", "presa"], "propria": [] }
+  },
+  "especies": {
+    "insetos": { "captura": "passar", "habitat": ["campo", "beira", "mata"], "densidade": 0.16, "estacao": [1, 1.3, 0.8, 0.25], "noite": 0.6, "susto_m": 0, "fuga_ms": 0, "refugio_m": 0 },
+    "cigarra": { "captura": "passar", "habitat": ["mata", "campo"], "densidade": 0.06, "estacao": [0.6, 1.6, 0.6, 0.05], "noite": 0.3, "susto_m": 0, "fuga_ms": 0, "refugio_m": 0 },
+    "rato": { "captura": "caca", "habitat": ["campo", "mata"], "densidade": 0.07, "estacao": [1, 1, 1.2, 1.6], "noite": 1.2, "susto_m": 3.5, "fuga_ms": 2.6, "refugio_m": 1.8 },
+    "passaro": { "captura": "caca", "habitat": ["campo", "beira"], "densidade": 0.06, "estacao": [1.2, 1, 1, 0.7], "noite": 0.15, "susto_m": 4.5, "fuga_ms": 4, "refugio_m": 7 },
+    "lagartixa": { "captura": "caca", "habitat": ["pedra"], "densidade": 0.12, "estacao": [1, 1.3, 0.9, 0.3], "noite": 0.4, "susto_m": 3, "fuga_ms": 3, "refugio_m": 1.2 },
+    "sapo": { "captura": "caca", "habitat": ["beira"], "densidade": 0.18, "estacao": [1.2, 1, 0.9, 0.25], "noite": 1.3, "susto_m": 3, "fuga_ms": 2.4, "refugio_m": 2.5 },
+    "peixe": { "captura": "agua", "habitat": ["raso"], "densidade": 0.18, "estacao": [1, 1, 1, 0.7], "noite": 1, "susto_m": 3, "fuga_ms": 3, "refugio_m": 2, "cardume": [1, 4] },
+    "lagostim": { "captura": "agua", "habitat": ["raso"], "densidade": 0.07, "estacao": [1, 1, 1, 0.6], "noite": 1.2, "susto_m": 2.2, "fuga_ms": 1.8, "refugio_m": 1.2 }
+  },
+  "populacao": {
+    "celula_m": 5,
+    "raio_m": 28,
+    "max": 64,
+    "volta_dias": 1,
+    "raso_max": 0.45,
+    "beira_m": 2.5,
+    "refaz_s": 1
+  },
+  "captura": {
+    "raio_passar_m": 0.9,
+    "raio_corrida_m": 0.8,
+    "raio_bote_m": 1.1,
+    "mira_cone_graus": 50
+  },
+  "volta": { "longe_m": 8, "seguro_s": 5 },
+  "desenho": { "perto_m": 12, "ponto_m": 0.13 }
+}

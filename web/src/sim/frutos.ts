@@ -140,6 +140,9 @@ interface E3cJson {
   raio_sopro_m: number;
   bom_dias: number[];
   podre_dias: number;
+  /** E3d: duração (s reais) da queda animada do derrubado e o quique (fração da altura). */
+  queda_s: number;
+  quique: number;
 }
 /** E3c (`dados/frutos.json`, bloco `e3c`). */
 export const E3C: Readonly<E3cJson> = (frutosJson as unknown as { e3c: E3cJson }).e3c;
@@ -304,6 +307,31 @@ export function estadoAgora(
   if (chao) return chao;
   if (!NO_CICLO.has(e.fase)) quedas.esquecer(semente, x, z);
   return NADA;
+}
+
+/**
+ * E3d (operador, 2026-12-17): a QUEDA do fruto derrubado, em vez de aparecer
+ * direto no chão. `t` é o progresso (0 no galho, 1 no chão); `galho` e
+ * `chao` são os dois lugares (x, y, z). Cai com gravidade nos primeiros 65 %
+ * (indo na horizontal até onde rola), quica uma vez (`quique` × a altura, até
+ * 0,35 u) e assenta.
+ */
+export function posicaoNaQueda(
+  t: number,
+  galho: readonly [number, number, number],
+  chao: readonly [number, number, number],
+  quique: number = E3C.quique,
+): [number, number, number] {
+  const u = t < 0 ? 0 : t > 1 ? 1 : t;
+  const A = 0.65;
+  const k = Math.min(1, u / A);
+  const x = galho[0] + (chao[0] - galho[0]) * k;
+  const z = galho[2] + (chao[2] - galho[2]) * k;
+  const queda = Math.max(0, galho[1] - chao[1]);
+  if (u < A) return [x, galho[1] - queda * k * k, z];
+  const s = (u - A) / (1 - A);
+  const h = Math.min(0.35, quique * queda);
+  return [x, chao[1] + h * 4 * s * (1 - s), z];
 }
 
 // --- âncoras na casca da copa ---------------------------------------------------
@@ -557,6 +585,8 @@ export function preencherFrutos(
   comido?: ((semente: number, x: number, z: number, fase: FaseFruto) => boolean) | null,
   /** E3c: os derrubados (o estado do chão desde a queda). */
   quedas?: RegistroQuedas | null,
+  /** E3d: o progresso (0–1) da queda animada do fruto derrubado agora, ou `null` (já no chão). */
+  caindo?: ((semente: number, x: number, z: number) => number | null) | null,
 ): number {
   let n = 0;
   const total = Math.floor(pontos.length / PASSO_FRUTO);
@@ -576,10 +606,13 @@ export function preencherFrutos(
     // A flor é um tufo claro do tamanho de um fruto médio, achatado.
     const r = (flor ? fen.raioFlor : fen.raio) * e.tamanho;
     const prop = flor ? ([1.1, 0.7, 1.1] as Rgb) : PROPORCAO[fen.forma];
-    const x = noChao ? pontos[o + 3] : pontos[o];
+    let x = noChao ? pontos[o + 3] : pontos[o];
     // No chão o fruto deita meio afundado (a pinha deitada fica baixa).
-    const y = noChao ? pontos[o + 4] + r * 0.55 : pontos[o + 1];
-    const z = noChao ? pontos[o + 5] : pontos[o + 2];
+    let y = noChao ? pontos[o + 4] + r * 0.55 : pontos[o + 1];
+    let z = noChao ? pontos[o + 5] : pontos[o + 2];
+    // E3d: o derrubado ainda caindo do galho.
+    const q = noChao && caindo ? caindo(pontos[o + 11] | 0, pontos[o], pontos[o + 2]) : null;
+    if (q !== null) [x, y, z] = posicaoNaQueda(q, [pontos[o], pontos[o + 1], pontos[o + 2]], [x, y, z]);
     const m = n * 16;
     const ex = r * prop[0], ez = r * prop[2];
     const ey = noChao && fen.forma === 'pinha' ? r * 0.8 : r * prop[1];

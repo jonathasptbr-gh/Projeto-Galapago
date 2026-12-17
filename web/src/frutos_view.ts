@@ -234,7 +234,7 @@ class Camada implements CamadaFruto {
   atualizar(fracao: number): void {
     // E2: o comido some (só com algo comido: o caminho de antes fica igual).
     const comido = COMIDOS.tamanho > 0 ? esconderComido : null;
-    this.aplicarContagem(preencherFrutos(this.pontos, fracao, this.buf, undefined, this.cogumelos, comido, QUEDAS));
+    this.aplicarContagem(preencherFrutos(this.pontos, fracao, this.buf, undefined, this.cogumelos, comido, QUEDAS, CAINDO.size > 0 ? caindoAgora : null));
   }
 
   /** E3c: as árvores de fruto do chunk (coordenadas do chunk), pela base guardada em cada fruto. */
@@ -286,7 +286,13 @@ class Camada implements CamadaFruto {
     if (!cand.length) return 0;
     const semArvore = Math.floor(a.x * 16) * 73856093 ^ Math.floor(a.z * 16) * 19349663;
     const caem = escolherQueda(cand, quantosCaem(semArvore, balanco), balanco);
-    for (const i of caem) QUEDAS.marcar(cand[i], p[offs[i]], p[offs[i] + 2], fracao);
+    const t0 = performance.now();
+    for (const i of caem) {
+      QUEDAS.marcar(cand[i], p[offs[i]], p[offs[i] + 2], fracao);
+      // E3d: cai do galho com um quique (`sim/frutos.posicaoNaQueda`).
+      CAINDO.set(chaveQueda(cand[i], p[offs[i]], p[offs[i] + 2]), { t0, camada: this });
+    }
+    agoraQuedaMs = t0;
     return caem.length;
   }
 
@@ -416,6 +422,28 @@ class Camada implements CamadaFruto {
     }
     geo.dispose();
   }
+}
+
+/** E3d: os derrubados caindo agora (semente e lugar do galho → início em ms e a camada). */
+const CAINDO = new Map<string, { t0: number; camada: Camada }>();
+let agoraQuedaMs = 0;
+const chaveQueda = (s: number, x: number, z: number): string => `${s}|${x.toFixed(2)}|${z.toFixed(2)}`;
+const caindoAgora = (s: number, x: number, z: number): number | null => {
+  const c = CAINDO.get(chaveQueda(s, x, z));
+  if (!c) return null;
+  const t = (agoraQuedaMs - c.t0) / (E3C.queda_s * 1000);
+  return t >= 1 ? null : Math.max(0, t);
+};
+/** E3d: um quadro da queda animada: refaz as camadas com fruto caindo (e uma vez mais ao assentar). */
+function animarQuedas(fracao: number): void {
+  agoraQuedaMs = performance.now();
+  const refazer = new Set<Camada>();
+  for (const [k, c] of CAINDO) {
+    refazer.add(c.camada);
+    if (agoraQuedaMs - c.t0 >= E3C.queda_s * 1000) CAINDO.delete(k);
+  }
+  for (const c of refazer) if (vivas.has(c)) c.atualizar(fracao);
+  estadoQuedaFrutos.caindo = CAINDO.size;
 }
 
 const esconderComido = (semente: number, x: number, z: number, fase: FaseFruto): boolean =>
@@ -560,6 +588,7 @@ export function criarCamadasFruto(pontos: Float32Array, material: THREE.Material
  * pulo de estação do menu).
  */
 export function atualizarFrutos(fracao: number): void {
+  if (CAINDO.size > 0) animarQuedas(ultimaFracao ?? fracao);
   if (ultimaFracao !== null) {
     let d = Math.abs(fracao - ultimaFracao);
     d = Math.min(d, 1 - d);
@@ -593,7 +622,7 @@ const _q = new THREE.Vector3();
 let balancos = 0;
 
 /** E3c: medição (registro e testes no navegador). */
-export const estadoQuedaFrutos = { balancos: 0, caidos: 0, ultimo: '' };
+export const estadoQuedaFrutos = { balancos: 0, caidos: 0, ultimo: '', caindo: 0 };
 
 /** Uma árvore de fruto perto, na cena, com a camada e a árvore do chunk. */
 interface ArvorePerto extends ArvoreFruto { camada: Camada; arv: ArvoreCamada }

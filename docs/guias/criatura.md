@@ -132,7 +132,7 @@ não fecha as outras:
 |---|---|
 | IMAGEM E DESEMPENHO | MODO: NATURAL / ARTÍSTICO (EM CONSTRUÇÃO) ([web](web.md#modo-natural-e-artístico)) |
 | CONTROLE E CÂMERA | CÂMERA AUTO, PULO AUTO, CAMINHO: PONTILHADO / SÓ DESTINO, seletor de HABILIDADES (FOGO · TIRO, CRATERA · SEGURAR PARADO, ÁGUA · CORRER, VENTO · BOTE) |
-| SOBREVIVÊNCIA | SOBREVIVÊNCIA (OFF por padrão), RELÓGIO DE TESTE, REPOR FOME, SEDE E SONO (TESTE), CHAMAR PREDADOR E PRESA (TESTE) |
+| SOBREVIVÊNCIA | SOBREVIVÊNCIA (OFF por padrão), DIETA, RELÓGIO DE TESTE, REPOR FOME, SEDE E SONO (TESTE), CHAMAR PREDADOR E PRESA (TESTE), os testes dos frutos (E3c), MICROFAUNA EM VOLTA (TESTE), CONTADOR DO QUE COMEU |
 | TEMPO E CLIMA | ACELERADOR, CLIMA |
 | MUNDO E SAVE | SEMENTE / TROCAR SEMENTE; RELEVO EDITADO / APAGAR EDIÇÕES |
 | MEDIÇÃO E TESTES | PAINEL DEBUG, ESPERAR GPU, TESTE DE GPU, GRAVAR DADOS, COPIAR REGISTRO; TESTES DA VERSÃO ([web](web.md#testes-da-versão)); SOMBRA (TESTE) |
@@ -425,6 +425,71 @@ de [frutos.json](../../dados/frutos.json), em `gasto_evento.esbarrao` e em
   (TESTE) (o bom no chão fica podre na hora; o rótulo diz quantos) e
   DESTAQUE DO MADURO: ON/OFF (guardado; `?destaqueMaduro=0|1`). O registro
   traz `frutos()` (balanços, caídos, o último) e `arvoresFruto(raio)`.
+
+## Comida mínima e microfauna (E3d)
+
+Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
+(2026-12-17). Regra pura em [`sim/dieta.ts`](../../web/src/sim/dieta.ts)
+(escada, dieta, pasto) e [`sim/microfauna.ts`](../../web/src/sim/microfauna.ts)
+(população, fuga, volta, captura, mira do bote); desenho em
+[`microfauna_view.ts`](../../web/src/microfauna_view.ts); a ligação em
+[`sobrevivencia.ts`](../../web/src/sobrevivencia.ts) e no `main.ts`
+(`quadroDaMicrofauna`). Números em
+[`microfauna.json`](../../dados/microfauna.json). Testes em
+[`e3d_microfauna.test.ts`](../../web/tests/e3d_microfauna.test.ts).
+
+- **Escada** (fome por item): grama e insetos 0,01 < rato, pássaro, sapo,
+  lagartixa, cigarra 0,025 < peixe e lagostim 0,04 < fruta 0,05 (referência;
+  cada fruta tem o seu número do E2/E3b, 0,03–0,15) < presa 0,35.
+- **DIETA** em ⚙ › SOBREVIVÊNCIA (HERBÍVORA → CARNÍVORA → ONÍVORA, guardada em
+  `galapago-dieta`; **padrão ONÍVORA**, o jogo de antes mais a microfauna).
+  Herbívora: pasta e come fruta e verdura (×1,3); carnívora: microfauna e
+  presa (×1,3), a fruta não alimenta (o instinto não vai a ela; marcada, avisa
+  CARNÍVORA: FRUTA NÃO ALIMENTA); onívora: microfauna, fruta, verdura e presa
+  (×1), sem grama. A presa do E4 também passa pela dieta (herbívora: nada).
+- **Pasto (herbívora):** parada há 0,4 s no chão seco, com fome e nada melhor
+  ao alcance, ela pasta sozinha a cada 0,8 s (PASTANDO), como bebe. Beber, o
+  fruto marcado e o instinto vêm antes.
+- **Microfauna é cenário, só com o comportamento mínimo:** livre no lugar
+  dela, fugindo ou escondida. Aparece sempre (com SOBREVIVÊNCIA desligada ela
+  só foge; nada é comido).
+  - **Comidos ao passar** (andando ou correndo, a até 0,9 m, com fome): a
+    nuvem de insetos (7 pontos girando baixo) e a cigarra (forma um pouco
+    grande, voando em volta).
+  - **Fogem** quando ela chega andando (3–4,5 m): o rato para o buraco (disco
+    escuro, visível sempre), o pássaro voa alto e some, a lagartixa (nas
+    pedras: bioma montanha) para a fresta, o sapo para o pé de junco com água
+    mais perto (a faixa do B40, `pesDeJuncoNaArea`; sem junco perto a célula
+    não tem sapo). Parada, ou no ar do bote, não assusta.
+  - **Só o bote ou a corrida pegam:** a corrida (sprint) por cima, a até 0,8 m,
+    ou o **pouso do bote** a até 1,1 m (evento `bote:pouso` do corpo). A
+    caminhada não pega. **Mira automática:** sem marca, o bote mira o bicho
+    que se pega mais perto à frente (cone de 50°, até 1,5× o comprimento do
+    bote), onde ele vai estar no fim do voo (`Corpo.miraAuto`).
+  - **Peixe** (sozinho ou cardume de 1–4) e **lagostim** nascem só no raso
+    (lâmina até 0,45 u); assustados, vão para o fundo e somem. Pegos como o
+    rato; nadando ela não pega nada.
+  - **Volta quando é seguro:** escondido, volta ao lugar depois de 5 s com
+    ela a mais de 8 m, ou parada escondida (copa ≥ 50 % ou junco a 1,2 m — o
+    capim alto ainda não tem consulta), sem correr nem pular.
+- **População:** células de 5 m num anel de 28 m em volta dela, no máximo 64
+  bichos; cada célula sorteia uma espécie pelo habitat (raso, beira, pedra,
+  mata, campo), a estação e a noite (inverno: menos insetos, cigarras e sapos,
+  mais ratos; noite: menos pássaros e cigarras). Nenhuma densidade é zero. O
+  comido volta depois de 1 dia de jogo (o relógio do calendário).
+- **Desenho:** três chamadas com teto — pontos (`THREE.Points`: nuvens e,
+  além de 12 m, todo bicho), formas (`InstancedMesh` de icosaedro escalado e
+  colorido por espécie) e buracos. Sem sombra nem textura.
+- **Testes** em ⚙ › SOBREVIVÊNCIA: **MICROFAUNA EM VOLTA (TESTE)** põe rato,
+  pássaro, lagartixa, sapo e peixe (este só com água rasa a até 12 m) a 2 m
+  dela, dentro do bote da bola de pelo (o rótulo diz quantos); **CONTADOR DO QUE COMEU: ON/OFF** mostra na
+  linha de estado o que ela comeu na vida (COMEU GRAMA 12 · RATO 1). O
+  registro traz `microfauna` (total, por espécie e estado, comidos, desenho)
+  e, em `sobrevivencia`, `dieta` e `comeu`.
+- **Do E3c (operador, 2026-12-17):** o fruto derrubado **cai do galho** em
+  0,7 s com um quique (`posicaoNaQueda`, `queda_s` e `quique` no bloco
+  `e3c` de frutos.json), e **com um fruto marcado ela morde exatamente o
+  marcado** (a busca no ponto da marca), não o mais perto da mesma espécie.
 
 ## Comer e beber (E2)
 

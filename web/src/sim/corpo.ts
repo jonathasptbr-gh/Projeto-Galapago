@@ -375,6 +375,12 @@ export class Corpo {
    * elemento, a mesma carga solta só um ROSNADO (intimidação), sem projétil.
    */
   tiroComElemento = true;
+  /**
+   * E3d: a MIRA AUTOMÁTICA do bote sem marca — quem chama devolve o bicho
+   * da microfauna a pegar (px da sim) a até `alcance` px de `de`, no rumo
+   * `dir`, ou `null`. Ausente, o bote é o de sempre.
+   */
+  miraAuto: ((de: Vec2, dir: Vec2, alcance: number) => Vec2 | null) | null = null;
   /** E2b: o bote em curso (o pulo manual), de onde para onde. */
   _bote = false;
   _boteDe: Vec2 = v2(0, 0);
@@ -1277,7 +1283,10 @@ export class Corpo {
     let rotaS = -1;
     if (this.emRota() && this.totalRota > 0) rotaS = Math.min(this.rotaT + comprimento, this.totalRota);
     const naRota = rotaS >= 0 ? this._pontoEmRota(rotaS) : null;
-    const r = destinoDoBote(this.pos, dir, comprimento, d.bote?.mira_x ?? 1.5, marcado ? marcado.pos : null, naRota);
+    const miraX = d.bote?.mira_x ?? 1.5;
+    // E3d: sem marca, a mira automática (microfauna) vale como alvo marcado.
+    const auto = !marcado && this.miraAuto ? this.miraAuto(this.pos, dir, comprimento * miraX) : null;
+    const r = destinoDoBote(this.pos, dir, comprimento, miraX, marcado ? marcado.pos : auto, naRota);
     this._bote = true;
     this._boteDe = { ...this.pos };
     this._boteAte = r.ate;
@@ -1327,6 +1336,8 @@ export class Corpo {
     }
     this._boteRotaS = -1;
     this._boteRota = null;
+    // E3d: o pouso do bote pega a microfauna perto (quem ouve é o `main`).
+    this.eventos.push('bote:pouso');
     const b = this.defs.pular?.bote;
     const raio = b?.raio_acerto_px ?? 20;
     for (const a of alvos) {

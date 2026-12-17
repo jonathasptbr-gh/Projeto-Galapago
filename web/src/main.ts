@@ -192,6 +192,10 @@ import { CHAVE_IMAGEM } from './sim/imagem';
 import { criarSobrevivencia } from './sobrevivencia';
 import { acaoDoCorpo } from './sim/necessidades';
 import { criarPerigoView, type MundoDoPerigo, type PerigoView } from './perigo_view';
+import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
+import type { ContextoMicro } from './sim/microfauna';
+import { biomaNoPonto } from './sim/flora_f2';
+import { pesDeJuncoNaArea } from './sim/mapa/abrigo_junco';
 
 const FIXED = 1 / 60;
 const PX = PX_CELULA;
@@ -269,9 +273,14 @@ const sobrevivencia = criarSobrevivencia({
   sPorDia: calendarioJson.escala.segundos_reais_por_dia,
   antesDoRecomeco: () => salvarEdicoesRelevo(),
   // E2: comer perto do lobo (cena) e beber na beira (mapa).
-  procurarComida: (alcance, alto, aceita) => {
+  procurarComida: (alcance, alto, aceita, em) => {
     const r = world?.wolf.root.position;
-    return r && tempo ? procurarComida(r.x, r.y + world!.wolf.foot, r.z, fracaoDoAno(tempo.estado()), alcance, alto, aceita) : null;
+    if (!r || !tempo) return null;
+    const fr = fracaoDoAno(tempo.estado());
+    if (!em) return procurarComida(r.x, r.y + world!.wolf.foot, r.z, fr, alcance, alto, aceita);
+    // E3d: exatamente o fruto marcado (achado no ponto da marca), se estiver ao alcance dela.
+    const a = procurarComida(em.x, r.y + world!.wolf.foot, em.z, fr, 0.08, alto, aceita);
+    return a && Math.hypot(a.x - r.x, a.z - r.z) <= alcance ? a : null;
   },
   // E3b: a comida marcada, a posição, a copa mais perto e a ida sozinha.
   comidaMarcada: () => (comidaMarcada && corpo?.marcaId === comidaMarcada.id ? comidaMarcada : null),
@@ -288,6 +297,7 @@ const sobrevivencia = criarSobrevivencia({
   },
   emRota: () => !!corpo && corpo.emRota(),
   naBeira: (raio) => !!corpo && naBeira(profundidadeAguaEm, origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX, raio),
+  noSeco: () => !!corpo && corpo.camada === 'superficie' && profundidadeAguaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX) < 0.05,
   aoDesligar: () => refazerFrutos(),
   // E3: ar (estação, hora, clima), lugar (GL1), chuva, copa, água e luz.
   ambiente: () => {
@@ -1314,6 +1324,83 @@ function quadroDoPerigo(dt: number): void {
   }, mundoDoPerigo);
 }
 
+/** E3d: a microfauna em volta dela (cenário que se come; `microfauna_view.ts`). */
+let microfauna: MicrofaunaView | null = null;
+/** E3d: dias de jogo contínuos (o comido volta em ~1 dia) e o contexto do último quadro. */
+let microDias = 0;
+let microFracao: number | null = null;
+let microCtx: ContextoMicro | null = null;
+let escondidaS = 0;
+let escondidaAgora = false;
+const mundoMicro: MundoMicroView = {
+  prof: (x, z) => profundidadeAguaEm(x, z),
+  bioma: (x, z) => (mapaJanela ? biomaNoPonto(x, z, mapaJanela.semente) : 'planicie'),
+  junco: (x, z, raio) => {
+    if (!mapaJanela) return null;
+    let melhor: { x: number; z: number } | null = null;
+    let dMin = raio;
+    for (const p of pesDeJuncoNaArea(x, z, x, z, mapaJanela.semente, raio)) {
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d <= dMin) {
+        dMin = d;
+        melhor = { x: p.x, z: p.z };
+      }
+    }
+    return melhor;
+  },
+  altura: (x, z) => alturaChaoEm({ x, z }),
+};
+/** E3d: estação, noite, dias de jogo e a dieta (avança o relógio da microfauna: uma vez por quadro). */
+function contextoMicro(): ContextoMicro {
+  const e = tempo?.estado();
+  if (e) {
+    const fr = fracaoDoAno(e);
+    if (microFracao !== null) {
+      let d = fr - microFracao;
+      if (d < 0) d += 1;
+      // O pulo de estação do menu (mais de meio ano) não conta como tempo passado.
+      if (d < 0.5) microDias += d * e.diasPorAno;
+    }
+    microFracao = fr;
+  }
+  return {
+    estacao: e?.estacao ?? 0, noite: (e?.luzSolar ?? 1) < 0.15, dias: microDias,
+    come: (esp) => sobrevivencia.comeMicro(esp), comFome: sobrevivencia.comFome(),
+  };
+}
+/** E3d: um quadro da microfauna; o pouso do bote pega, a mira automática do bote mira nela. */
+function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
+  if (!corpo || !mapaJanela) return;
+  microfauna ??= criarMicrofaunaView(scene, mapaJanela.semente);
+  // A mira automática do bote sem marca (px da sim ↔ m, mundo).
+  corpo.miraAuto ??= (de, dir, alcance) => {
+    if (!microfauna || !microCtx) return null;
+    const m = localDe(de);
+    const a = microfauna.alvoDoBote({ x: m.x, z: m.y }, { x: dir.x, z: dir.y }, alcance / PX, microCtx);
+    return a ? simDeMundo(a.x, a.z) : null;
+  };
+  const l = localDe(corpo.pos);
+  microCtx = contextoMicro();
+  const parada = !corpo.emDeslocamento();
+  // Parada dentro de copa, moita ou junco: escondida (lido a cada 0,5 s).
+  if ((escondidaS -= dt) <= 0) {
+    escondidaS = 0.5;
+    escondidaAgora = parada && ((particulas?.coberturaEm(l.x, l.y) ?? 0) >= 0.5 || !!mundoMicro.junco(l.x, l.y, 1.2));
+  }
+  const pouso = eventos.includes('bote:pouso') ? { x: l.x, z: l.y } : null;
+  const comidos = microfauna.quadro(dt, {
+    x: l.x, z: l.y, movendo: !parada, correndo: corpo.correndo(), noAr: corpo.noAr(),
+    nadando: !correSobreAgua() && profundidadeAguaEm(l.x, l.y) >= PROF_NADO, escondida: escondidaAgora,
+  }, microCtx, mundoMicro, pouso);
+  for (const c of comidos) sobrevivencia.comerMicro(c.esp);
+}
+document.getElementById('chamarMicro')?.addEventListener('click', (ev) => {
+  if (!corpo || !microfauna) return;
+  const l = localDe(corpo.pos);
+  const n = microfauna.chamar(l.x, l.y, mundoMicro);
+  (ev.currentTarget as HTMLElement).textContent = `MICROFAUNA EM VOLTA (TESTE): ${n}`;
+});
+
 /**
  * E2b — correr = ÁGUA: correndo (sprint ou cauda) na superfície, com a ÁGUA
  * ligada no seletor e fome para a habilidade, ela corre por cima da água
@@ -1558,6 +1645,7 @@ function snapshot(): string {
       corpo: body,
       sobrevivencia: sobrevivencia.estado(),
       perigo: perigoView?.estado() ?? null,
+      microfauna: microfauna?.estado() ?? null,
       alvos: alvos.length,
       camera,
       cameraAuto,
@@ -2962,6 +3050,8 @@ function loop(now: number): void {
   if (bote && habilidades.vento && sobrevivencia.habilidade('vento')) ventoDoPulo();
   // E3c: a rajada e o esbarrão da corrida derrubam frutos.
   quedaFrutos.quadro(dt, paraCena(corpo.pos), corpo.correndo() && corpo.emDeslocamento());
+  // E3d: a microfauna (o pouso do bote e a corrida pegam; insetos ao passar).
+  if (!pausa) quadroDaMicrofauna(dt, eventosCorpo);
   // E2b: o bote que cai sobre a presa a pega (e come); no predador, empurra.
   if (eventosCorpo.includes('bote:acerto:' + ID_BICHO.presa)) perigoView?.esbarrao('presa', 0, 0, 0);
   // E2b: o rosnado (tiro sem elemento) faz o predador perto hesitar.
@@ -3505,6 +3595,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     mediump: { emulacao: EMULACAO_MEDIUMP, ultimo: ULTIMO_MEDIUMP },
     // E1–E3: vida, necessidades, sono, frio e molhado (o mesmo do registro).
     sobrevivencia: () => sobrevivencia.estado(),
+    // E3d: a microfauna (a sim em `.sim`) para a conferência no navegador.
+    microfauna: () => microfauna,
     // Névoa de perto: `ligada = false` volta ao caminho de antes (`nevoa_perto.ts`).
     nevoaPerto: NEVOA_PERTO,
     // TESTE DE GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.
