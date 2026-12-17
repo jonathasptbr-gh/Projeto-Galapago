@@ -6,9 +6,6 @@ import { definirCartaoAjustadoCopas } from './flora_detalhada';
 import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import { ESTILO_MANCHA, SOMBRA_ARBUSTO, aplicarPresetMancha } from './mancha_contato_view';
 import { PRESETS_MANCHA } from './sim/mapa/mancha_contato';
-import {
-  CHAVE_COR_CAMINHO, ESTILO_CAMINHO, corCaminhoInicial, proximaCorCaminho, rotuloCorCaminho,
-} from './cor_caminho';
 
 /**
  * TESTES DA VERSÃO (operador, 2026-12-16): todo teste que o operador faz numa
@@ -23,6 +20,12 @@ import {
  * visuais ainda abertas e as entregas que o operador ainda não viu; a entrega
  * aprovada perde o liga/desliga e fica fixa. Levar a um lugar ou disparar um
  * momento mora na aba TELEPORTE de ⚙ (LUGARES e MOMENTOS), com os mesmos ids.
+ *
+ * T1b (operador, 2026-12-17): quem aplica o resultado de um teste guiado tira,
+ * no mesmo commit, o teste e o liga/desliga do que foi aprovado. Saíram assim
+ * SOM: AU1b / AU1 (AU1b aprovado) e as escolhas do T1 — COR DO CAMINHO (A,
+ * creme), CONTORNO DO CAMINHO (sem), FAIXA DO JUNCO (A, 0,6 · 0,9 u) e SOPRO
+ * DO BOTE (1×).
  */
 
 /** Onde o teste liga: as chaves OTIM e o passe final. */
@@ -114,11 +117,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => OTIM.mediumpFragmento, escrever: (_a, on) => { OTIM.mediumpFragmento = on; },
   },
   {
-    // B33: o contorno escuro fino do pontilhado e do marcador.
-    botao: 'testeCaminhoContorno', nome: 'CONTORNO DO CAMINHO', param: 'caminhoContorno', chave: 'galapago-teste-caminho-contorno',
-    ler: () => OTIM.caminhoContorno, escrever: (_a, on) => { OTIM.caminhoContorno = on; },
-  },
-  {
     // R14: a lâmina da grama lê a sombra do sol perto da base (a sombra do arbusto aparece na grama) × no fragmento, como antes.
     botao: 'testeSombraArbusto', nome: 'SOMBRA DO ARBUSTO', param: 'sombraArbusto', chave: 'galapago-teste-sombra-arbusto',
     ler: () => SOMBRA_ARBUSTO.nova, escrever: (_a, on) => { SOMBRA_ARBUSTO.nova = on; },
@@ -145,10 +143,9 @@ export function rotuloRajadaTeste(n: number): string {
 }
 
 /**
- * R13: SOPRO DO PULO AGORA solta o sopro do bote como se ela pulasse
+ * R13: SOPRO DO PULO AGORA solta o sopro do bote (1×) como se ela pulasse
  * `avanco` m para a frente (a linha do bote do lugar dela ao ponto à frente
- * do olhar), sem pular: as folhas sobem do chão rolando no rumo do pulo. Com
- * o SOPRO DO BOTE em DESLIGADO o botão usa 1×.
+ * do olhar), sem pular: as folhas sobem do chão rolando no rumo do pulo.
  */
 export const SOPRO_PULO_TESTE = { avanco: 2.5 } as const;
 
@@ -157,35 +154,6 @@ export function rotuloSoproPulo(n: number): string {
 }
 
 export const CHAVE_NITIDEZ = 'galapago-teste-nitidez';
-
-/**
- * B38: a força do SOPRO DO BOTE (a onda visível na grama, na flora e nas
- * copas; `sim/sopro`) para comparar: 1× (a de agora), 2× e DESLIGADO (como
- * antes: o bote só mexia o campo da CPU, nada na tela). O `main` lê
- * `ESTILO_SOPRO.fator` a cada bote.
- */
-export const FATORES_SOPRO = [1, 2, 0] as const;
-export const ESTILO_SOPRO = { fator: 1 as number };
-export const CHAVE_SOPRO = 'galapago-teste-sopro-bote';
-
-/** 1× → 2× → DESLIGADO → 1×; um valor fora da lista volta a 1×. */
-export function proximoSopro(atual: number): number {
-  const i = FATORES_SOPRO.findIndex((f) => Math.abs(f - atual) < 1e-6);
-  return i < 0 ? 1 : FATORES_SOPRO[(i + 1) % FATORES_SOPRO.length];
-}
-
-export function rotuloSopro(f: number): string {
-  return `SOPRO DO BOTE: ${f > 0 ? `${String(f).replace('.', ',')}×` : 'DESLIGADO'}`;
-}
-
-/** `?soproBote=` vence o guardado; senão 1×. Só valores da lista. */
-export function soproInicial(busca: string, salvo: string | null): number {
-  for (const v of [new URLSearchParams(busca).get('soproBote'), salvo]) {
-    const n = v === null ? NaN : Number(v);
-    if ((FATORES_SOPRO as readonly number[]).includes(n)) return n;
-  }
-  return 1;
-}
 
 /**
  * AC10: VIRADA DA ESTAÇÃO pula o relógio para o MEIO da próxima virada (dia 3
@@ -203,48 +171,7 @@ export function rotuloVirada(nomeDestino?: string): string {
   return nomeDestino ? `VIRADA DA ESTAÇÃO: MEIO → ${nomeDestino.toUpperCase()}` : 'VIRADA DA ESTAÇÃO: PULAR AO MEIO';
 }
 
-/**
- * B40: a FAIXA DO JUNCO na água (`grama_view`, malha `sombra-junco`) para
- * comparar força × largura: A (a padrão), B (mais escura), C (mais larga).
- * B43 (operador, 2026-12-17): A = 0,6 · 0,9 u (era 0,6 · 1,2); B a mesma
- * largura, mais escura; C a padrão de antes, para comparar. O shader lê `ESTILO_FAIXA_JUNCO` a cada desenho; SOMBRA DO JUNCO liga e
- * desliga.
- */
-export const FAIXAS_JUNCO = [
-  { nome: 'A', forca: 0.6, largura: 0.9 },
-  { nome: 'B', forca: 0.75, largura: 0.9 },
-  { nome: 'C', forca: 0.6, largura: 1.2 },
-] as const;
-export const ESTILO_FAIXA_JUNCO = { nome: 'A' as string, forca: 0.6 as number, largura: 0.9 as number };
-export const CHAVE_FAIXA_JUNCO = 'galapago-teste-faixa-junco';
-
-/** A → B → C → A; um nome fora da lista volta à A. */
-export function proximaFaixaJunco(atual: string): (typeof FAIXAS_JUNCO)[number] {
-  const i = FAIXAS_JUNCO.findIndex((f) => f.nome === atual);
-  return FAIXAS_JUNCO[i < 0 ? 0 : (i + 1) % FAIXAS_JUNCO.length];
-}
-
 const virgula = (v: number): string => String(v).replace('.', ',');
-
-export function rotuloFaixaJunco(nome: string): string {
-  const f = FAIXAS_JUNCO.find((x) => x.nome === nome) ?? FAIXAS_JUNCO[0];
-  return `FAIXA DO JUNCO: ${f.nome} (${virgula(f.forca)} · ${virgula(f.largura)} u)`;
-}
-
-/** `?faixaJunco=A|B|C` vence o guardado; senão A. */
-export function faixaJuncoInicial(busca: string, salvo: string | null): (typeof FAIXAS_JUNCO)[number] {
-  for (const v of [new URLSearchParams(busca).get('faixaJunco'), salvo]) {
-    const f = FAIXAS_JUNCO.find((x) => x.nome === v?.toUpperCase());
-    if (f) return f;
-  }
-  return FAIXAS_JUNCO[0];
-}
-
-function aplicarFaixaJunco(f: (typeof FAIXAS_JUNCO)[number]): void {
-  ESTILO_FAIXA_JUNCO.nome = f.nome;
-  ESTILO_FAIXA_JUNCO.forca = f.forca;
-  ESTILO_FAIXA_JUNCO.largura = f.largura;
-}
 
 /**
  * R14: a MANCHA DE CONTATO das plantas baixas (`mancha_contato_view`): A (a
@@ -330,9 +257,6 @@ export function rotuloLigaDesliga(t: TesteLigaDesliga, on: boolean): string {
 /** Estado inicial: URL, senão guardado, senão o padrão de agora (o do código). */
 export function aplicarTestesIniciais(alvo: AlvoTestes, busca: string, ler = lerPreferencia): void {
   alvo.nitidez = nitidezInicial(busca, ler(CHAVE_NITIDEZ));
-  ESTILO_CAMINHO.cor = corCaminhoInicial(busca, ler(CHAVE_COR_CAMINHO));
-  ESTILO_SOPRO.fator = soproInicial(busca, ler(CHAVE_SOPRO));
-  aplicarFaixaJunco(faixaJuncoInicial(busca, ler(CHAVE_FAIXA_JUNCO)));
   aplicarPresetMancha(manchaInicial(busca, ler(CHAVE_MANCHA)));
   ESTILO_RASTRO_AGUA.modo = modoRastroInicial(busca, ler(CHAVE_MODO_RASTRO));
   for (const t of TESTES_LIGA_DESLIGA) t.escrever(alvo, ligadoInicial(busca, t.param, ler(t.chave), t.ler(alvo)));
@@ -353,41 +277,6 @@ export function ligarBotoesTestes(alvo: AlvoTestes, aoTrocar: () => void): void 
     aoTrocar();
   });
   pintarNitidez();
-  // COR DO CAMINHO: A → B → C → ANTIGA (o `PathView` lê a cada quadro).
-  const cor = document.getElementById('testeCorCaminho');
-  const pintarCor = (): void => {
-    if (cor) cor.textContent = rotuloCorCaminho(ESTILO_CAMINHO.cor);
-  };
-  cor?.addEventListener('click', () => {
-    ESTILO_CAMINHO.cor = proximaCorCaminho(ESTILO_CAMINHO.cor);
-    gravarPreferencia(CHAVE_COR_CAMINHO, ESTILO_CAMINHO.cor);
-    pintarCor();
-  });
-  pintarCor();
-  // B38: SOPRO DO BOTE: 1× → 2× → DESLIGADO (o `main` lê a cada bote).
-  const sopro = document.getElementById('testeSoproBote');
-  const pintarSopro = (): void => {
-    if (!sopro) return;
-    sopro.textContent = rotuloSopro(ESTILO_SOPRO.fator);
-    sopro.classList.toggle('on', ESTILO_SOPRO.fator > 0);
-  };
-  sopro?.addEventListener('click', () => {
-    ESTILO_SOPRO.fator = proximoSopro(ESTILO_SOPRO.fator);
-    gravarPreferencia(CHAVE_SOPRO, String(ESTILO_SOPRO.fator));
-    pintarSopro();
-  });
-  pintarSopro();
-  // B40: FAIXA DO JUNCO: A → B → C (o shader da faixa lê a cada desenho).
-  const faixa = document.getElementById('testeFaixaJunco');
-  const pintarFaixa = (): void => {
-    if (faixa) faixa.textContent = rotuloFaixaJunco(ESTILO_FAIXA_JUNCO.nome);
-  };
-  faixa?.addEventListener('click', () => {
-    aplicarFaixaJunco(proximaFaixaJunco(ESTILO_FAIXA_JUNCO.nome));
-    gravarPreferencia(CHAVE_FAIXA_JUNCO, ESTILO_FAIXA_JUNCO.nome);
-    pintarFaixa();
-  });
-  pintarFaixa();
   // R14: MANCHA DE CONTATO: A → B → C → OFF (o shader da mancha lê a cada desenho).
   const mancha = document.getElementById('testeManchaContato');
   const pintarMancha = (): void => {

@@ -10,7 +10,6 @@ import {
   GLSL_SOPRO, SOPRO_ALCANCE, SOPRO_PONTA_TETO, SOPRO_VELOCIDADE, SOPRO_VIDA,
   dadosDoSopro, soproEm, soproNaCopa, soproNaPonta,
 } from '../src/sim/sopro';
-import { proximoSopro, rotuloSopro, soproInicial } from '../src/testes_versao';
 
 // B38 — o vento do bote não movia nada: as fontes do bote só entravam no campo
 // da CPU (Vento.vetor); os materiais da grama, da flora e das copas leem as
@@ -149,19 +148,5 @@ describe('B38 — a rajada do bote CHEGA aos materiais de vento', () => {
     const shS = compilar(salgueiro);
     expect(shS.uniforms.uSopro).toBe(passagem.uSopro);
     expect(shS.vertexShader).toContain('transformed += dobraCopa;');
-  });
-});
-
-describe('B38 — o botão de comparação (TESTES DA VERSÃO)', () => {
-  it('SOPRO DO BOTE: 1× → 2× → DESLIGADO → 1×; URL vence o guardado', () => {
-    expect(proximoSopro(1)).toBe(2);
-    expect(proximoSopro(2)).toBe(0);
-    expect(proximoSopro(0)).toBe(1);
-    expect(proximoSopro(7)).toBe(1);
-    expect(rotuloSopro(0)).toBe('SOPRO DO BOTE: DESLIGADO');
-    expect(rotuloSopro(2)).toBe('SOPRO DO BOTE: 2×');
-    expect(soproInicial('?soproBote=0', '2')).toBe(0);
-    expect(soproInicial('', '2')).toBe(2);
-    expect(soproInicial('', 'x')).toBe(1);
   });
 });

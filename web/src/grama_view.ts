@@ -7,8 +7,7 @@ import { BEIRA_COLUNAS, CARTAO_CONTORNO, mipsDaBeira, texturaBeira, texturaCarta
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { misturaDeEstacao } from './sim/tempo';
 import { PAR_ALTURA, PAR_DESLOCA } from './sim/mapa/beira_plantas';
-import { FLOATS_FAIXA } from './sim/mapa/abrigo_junco';
-import { ESTILO_FAIXA_JUNCO } from './testes_versao';
+import { FAIXA_JUNCO, FLOATS_FAIXA } from './sim/mapa/abrigo_junco';
 import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS, gruposDePassagemVazios } from './sim/passagem';
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, GRAMA_ALTA } from './sim/trilha_baixa';
 import { BRISAS_MAX, GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX } from './sim/vento_porte';
@@ -782,9 +781,9 @@ function materialFaixaJunco(): THREE.ShaderMaterial {
   const m = new THREE.ShaderMaterial({
     name: 'faixa-junco',
     uniforms: {
-      // Lidos a cada desenho: o botão FAIXA DO JUNCO troca sem recompilar.
-      uFaixaForca: { get value(): number { return ESTILO_FAIXA_JUNCO.forca; } },
-      uFaixaLargura: { get value(): number { return ESTILO_FAIXA_JUNCO.largura; } },
+      // A faixa A (T1b: fixa, sem botão).
+      uFaixaForca: { value: FAIXA_JUNCO.forca },
+      uFaixaLargura: { value: FAIXA_JUNCO.largura },
     },
     vertexShader: `attribute vec2 aFaixa;
 varying vec2 vFaixa;

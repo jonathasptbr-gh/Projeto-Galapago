@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import type { Vec2 } from './sim/vec';
 import { mostrarSeTem } from './malhas_vazias';
-import { OTIM } from './otim';
-import { CORES_CAMINHO, ESTILO_CAMINHO, type CorCaminho } from './cor_caminho';
+import { COR_CAMINHO, ESTILO_CAMINHO } from './cor_caminho';
 
 const STEP = 9; // px de sim entre pontinhos
 const MAX_DOTS = 420;
-const GOLD = CORES_CAMINHO[ESTILO_CAMINHO.cor];
+const GOLD = COR_CAMINHO;
 
 /**
  * O pontilhado começa à frente do corpo (operador, 0.1.77): o `tracoT` é o
@@ -23,12 +22,6 @@ export const FOLGA_CORPO = 1;
 export function inicioDoPontilhado(tracoT: number, comprimentoCorpoPx: number): number {
   const c = Number.isFinite(comprimentoCorpoPx) && comprimentoCorpoPx > 0 ? comprimentoCorpoPx : 0;
   return tracoT + FOLGA_CORPO * c;
-}
-/** B33: o contorno do pontilhado e do marcador (quase preto, um pouco quente). */
-const CONTORNO = 0x1a1206;
-
-function escuro(lado: THREE.Side = THREE.DoubleSide): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({ color: CONTORNO, transparent: true, opacity: 0.8, depthWrite: false, side: lado });
 }
 
 export function pontoEm(traco: Vec2[], s: number): Vec2 | null {
@@ -63,21 +56,16 @@ export function comprimentoTraco(traco: Vec2[]): number {
  */
 export class PathView {
   readonly dots: THREE.InstancedMesh;
-  /** B33: o contorno escuro do pontilhado (as mesmas matrizes, disco maior). */
-  readonly contorno: THREE.InstancedMesh;
   readonly marker: THREE.Group;
   private readonly dummy = new THREE.Object3D();
   /** Ponto reaproveitado da amostragem (o `local` só lê x/y). */
   private readonly ponto: Vec2 = { x: 0, y: 0 };
   private readonly last: THREE.Vector3 = new THREE.Vector3();
-  /** Materiais dourados (pontos, anel, diamante) e os do contorno. */
+  /** Materiais do caminho (pontos, anel, diamante). */
   private readonly ouro: THREE.MeshBasicMaterial[] = [];
-  private readonly escuros: THREE.Object3D[] = [];
   private readonly todos: THREE.Object3D[];
-  /** Estado aplicado (por cima, contorno); `null` força a primeira aplicação. */
-  private aplicado: string | null = null;
-  /** A cor pintada nos materiais (`ESTILO_CAMINHO.cor`). */
-  private corAplicada: CorCaminho | null = null;
+  /** Estado aplicado (por cima); `null` força a primeira aplicação. */
+  private aplicado: boolean | null = null;
 
   /**
    * `scene` é a cena do jogo; `cenaPorCima` (B33, `Pipeline.cenaPorCima`) é a
@@ -110,21 +98,6 @@ export class PathView {
     this.dots.renderOrder = 3;
     this.dots.name = 'caminho-pontos';
 
-    // Contorno: disco escuro um pouco maior, desenhado ANTES (renderOrder
-    // menor) com as MESMAS matrizes — o atributo de instância é compartilhado.
-    const geoC = new THREE.CircleGeometry(0.078, 12);
-    geoC.rotateX(-Math.PI / 2);
-    const matC = escuro();
-    this.contorno = new THREE.InstancedMesh(geoC, matC, MAX_DOTS);
-    this.contorno.instanceMatrix = this.dots.instanceMatrix;
-    this.contorno.count = 0;
-    this.contorno.visible = false;
-    this.contorno.userData.aquecer = true;
-    this.contorno.frustumCulled = false;
-    this.contorno.renderOrder = 2.9;
-    this.contorno.name = 'caminho-contorno';
-    this.escuros.push(this.contorno);
-
     this.marker = new THREE.Group();
     this.marker.name = 'caminho-destino';
     const matAnel = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -134,45 +107,27 @@ export class PathView {
     ring.rotation.x = -Math.PI / 2;
     ring.renderOrder = 4;
     this.marker.add(ring);
-    const anelEscuro = new THREE.Mesh(new THREE.RingGeometry(0.135, 0.255, 24), escuro());
-    anelEscuro.rotation.x = -Math.PI / 2;
-    anelEscuro.renderOrder = 3.9;
-    this.marker.add(anelEscuro);
-    this.escuros.push(anelEscuro);
     const matDiamante = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9 });
     this.ouro.push(matDiamante);
     const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), matDiamante);
     diamond.position.y = 0.22;
     diamond.renderOrder = 4;
     this.marker.add(diamond);
-    // O diamante por cima: o contorno é a casca escura de trás (lado de dentro).
-    const cascaDiamante = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), escuro(THREE.BackSide));
-    cascaDiamante.position.y = 0.22;
-    cascaDiamante.renderOrder = 3.9;
-    this.marker.add(cascaDiamante);
-    this.escuros.push(cascaDiamante);
     this.marker.visible = false;
     this.marker.renderOrder = 4;
-    this.todos = [this.contorno, this.dots, this.marker];
+    this.todos = [this.dots, this.marker];
     this.aplicarModo();
   }
 
   /**
-   * B33: aplica a cena de cima e `OTIM.caminhoContorno` (botão em TESTES DA
-   * VERSÃO). Por cima: sem teste de profundidade, mistura normal (o
-   * aditivo some na neve e na grama clara) e na cena do passe final.
+   * B33: aplica a cena de cima. Por cima: sem teste de profundidade, mistura
+   * normal (o aditivo some na neve e na grama clara) e na cena do passe
+   * final. Sem contorno (T1b: o contorno escuro saiu).
    */
   aplicarModo(): void {
-    // A cor (botão COR DO CAMINHO): só o uniform da cor, sem recompilar.
-    if (ESTILO_CAMINHO.cor !== this.corAplicada) {
-      this.corAplicada = ESTILO_CAMINHO.cor;
-      for (const m of this.ouro) m.color.setHex(CORES_CAMINHO[ESTILO_CAMINHO.cor]);
-    }
     const porCima = this.cenaPorCima !== null;
-    const comContorno = OTIM.caminhoContorno;
-    const chave = `${porCima}:${comContorno}`;
-    if (chave === this.aplicado) return;
-    this.aplicado = chave;
+    if (porCima === this.aplicado) return;
+    this.aplicado = porCima;
     const destino = porCima ? this.cenaPorCima! : this.scene;
     for (const o of this.todos) if (o.parent !== destino) destino.add(o);
     for (const m of this.ouro) {
@@ -181,12 +136,6 @@ export class PathView {
       if (m.userData.aditivo === true) m.blending = porCima ? THREE.NormalBlending : THREE.AdditiveBlending;
       m.needsUpdate = true;
     }
-    for (const o of this.escuros) {
-      o.visible = comContorno;
-      const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial;
-      m.depthTest = !porCima;
-    }
-    if (comContorno) mostrarSeTem(this.contorno);
   }
 
   /**
@@ -211,8 +160,6 @@ export class PathView {
     if (!traco.length || total < 1) {
       this.dots.count = 0;
       mostrarSeTem(this.dots);
-      this.contorno.count = 0;
-      this.contorno.visible = false;
       this.marker.visible = false;
       return;
     }
@@ -271,9 +218,6 @@ export class PathView {
     if (ESTILO_CAMINHO.soDestino) n = 0;
     this.dots.count = n;
     mostrarSeTem(this.dots);
-    this.contorno.count = n;
-    if (OTIM.caminhoContorno && n > 0) mostrarSeTem(this.contorno);
-    else this.contorno.visible = false;
     this.dots.instanceMatrix.needsUpdate = true;
 
     if (fim) {

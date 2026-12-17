@@ -217,7 +217,8 @@ semente fixa) e [`vento_visivel_view.ts`](../../web/src/vento_visivel_view.ts)
   **SOPRO DO PULO AGORA** (R13: o sopro de um pulo de 2,5 m para a frente do
   olhar, sem pular; testes em
   [`r13_vento_pulo.test.ts`](../../web/tests/r13_vento_pulo.test.ts)); o
-  **SOPRO DO BOTE** (1×/2×/DESLIGADO) já existia. As cortinas do salgueiro
+  sopro do bote fica em 1× (o botão SOPRO DO BOTE, 1×/2×/DESLIGADO, saiu
+  no T1b com a escolha do teste guiado do T1). As cortinas do salgueiro
   também pendulam sempre ([flora](flora.md#árvore-em-duas-metades-e-salgueiro-cheio-t2b)).
   Testes em [`ac12_vento_visivel.test.ts`](../../web/tests/ac12_vento_visivel.test.ts).
 

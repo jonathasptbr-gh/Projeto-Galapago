@@ -29,17 +29,6 @@
         { "rotulo": "C (mais larga)", "descricao": "0,6 · 1,2 raio." },
         { "rotulo": "OFF", "descricao": "Sem mancha." }
       ]
-    },
-    {
-      "id": "moita-abrigo",
-      "lugar": "moita",
-      "texto": "Ela está na moita. Fique parada dentro: ela deve ficar escondida do caçador e da microfauna (os bichos pequenos não fogem dela). Para ver com o caçador, ligue SOBREVIVÊNCIA e use PREDADOR PERTO em ⚙ › SOBREVIVÊNCIA.",
-      "pergunta": "A moita funcionou como abrigo?",
-      "opcoes": [
-        { "rotulo": "Sim, escondida", "descricao": "Parada dentro, os bichos não a notam.", "recomendada": true },
-        { "rotulo": "Não esconde", "descricao": "Os bichos a notam mesmo parada dentro." },
-        { "rotulo": "Não deu para ver", "descricao": "Nenhum bicho passou por perto." }
-      ]
     }
   ]
 }

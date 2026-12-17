@@ -1,20 +1,25 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
 import { baixarTexto, copiarTexto } from './copiar_baixar';
 import {
-  CHAVE_ANDAMENTO, CHAVE_ENTREGUES, DIA_PADRAO, LUGARES_GUIADOS, MOMENTOS_GUIADOS,
-  chaveDoTeste, dataCurta, lerAndamentos, lerEntregues, marcar, markdownResultado, nomeDoArquivo,
-  pendentes, respondido, rotuloDaLista, textoResultado, validarTeste,
-  type AndamentoGuiado, type ContextoResultado, type PassoGuiado, type RespostaGuiada, type TesteGuiado,
+  CHAVE_ANDAMENTO_ANTIGA, CHAVE_ENTREGUES, CHAVE_SESSAO, DIA_PADRAO, LUGARES_GUIADOS, MOMENTOS_GUIADOS,
+  chaveDoTeste, dataCurta, lerEntregues, lerSessao, marcar, markdownResultado, montarSessao, nomeDoArquivo,
+  passoParaRetomar, pendentes, respondido, rotuloDaSessao, rotuloDoComecar, testesDaSessao, textoResultado, validarTeste,
+  type ContextoResultado, type PassoDaSessao, type PassoGuiado, type RespostaGuiada, type TesteGuiado,
 } from './testes_guiados';
 import { VERSAO } from './versao';
 
 /**
- * T1 — a tela dos TESTES GUIADOS: a lista em ⚙ › TESTES GUIADOS, o cartão
+ * T1 — a tela dos TESTES GUIADOS: a entrada em ⚙ › TESTES GUIADOS, o cartão
  * discreto no canto (recolhível), a folha das opções (RESPONDER) e o resumo
  * (COPIAR RESULTADO / BAIXAR ARQUIVO). O teste não dispara nada sozinho: leva
  * ao lugar pelos botões do TELEPORTE e para ali; o operador age. Durante o
  * teste a criatura não morre (`proteger`) e REPETIR O LUGAR volta ao ponto,
  * à hora e à estação do passo (e dispara o momento de novo).
+ *
+ * T1b: uma sessão só — COMEÇAR percorre todos os pendentes da versão (passo n
+ * de N, agrupados por lugar), SAIR guarda onde parou, CONTINUAR retoma, e no
+ * fim sai UM resultado com todos os lotes. O teste avulso por lote saiu; o
+ * passo se refaz dentro da sessão (◂ volta um passo; RESPONDER vira REFAZER).
  */
 
 /** O que o jogo entrega ao teste guiado (ganchos curtos no `main`). */
@@ -84,64 +89,57 @@ export function ligarTestesGuiados(jogo: JogoGuiado, testes: TesteGuiado[] = tes
   const folha = document.getElementById('guiadoFolha');
   const resumo = document.getElementById('guiadoResumo');
   if (!lista || !cartao || !folha || !resumo) return;
+  // O andamento por teste do T1 não vale na sessão única.
+  apagarPreferencia(CHAVE_ANDAMENTO_ANTIGA);
 
-  let teste: TesteGuiado | null = null;
+  /** A sessão em curso (vazia: fora do teste). */
+  let sessao: PassoDaSessao[] = [];
   let passoI = 0;
   let respostas: Record<string, RespostaGuiada> = {};
   let retrato: Retrato = { pos: null, tempo: null };
   let notaLugar = '';
   let token = 0;
   let recolhido = false;
-
-  const andamentos = (): Record<string, AndamentoGuiado> => lerAndamentos(lerPreferencia(CHAVE_ANDAMENTO));
-  /** O resultado deste teste já saiu: nada mais é guardado (a lista não o traz de volta). */
+  /** O resultado desta sessão já saiu: nada mais é guardado. */
   let jaEntregue = false;
+
+  const sessaoPendente = (): PassoDaSessao[] =>
+    montarSessao(pendentes(testes, lerEntregues(lerPreferencia(CHAVE_ENTREGUES))));
+
   const guardar = (): void => {
-    if (!teste || jaEntregue) return;
-    const todos = andamentos();
-    const k = chaveDoTeste(teste);
-    todos[k] = { chave: k, passo: passoI, respostas };
-    gravarPreferencia(CHAVE_ANDAMENTO, JSON.stringify(todos));
+    if (!sessao.length || jaEntregue) return;
+    gravarPreferencia(CHAVE_SESSAO, JSON.stringify({ atual: sessao[passoI]?.chave ?? null, respostas }));
   };
-  const entregar = (t: TesteGuiado): void => {
+  const entregar = (): void => {
+    if (jaEntregue) return;
     jaEntregue = true;
-    const k = chaveDoTeste(t);
-    const ent = lerEntregues(lerPreferencia(CHAVE_ENTREGUES)).filter((x) => x !== k);
-    gravarPreferencia(CHAVE_ENTREGUES, JSON.stringify([...ent, k]));
-    const todos = andamentos();
-    delete todos[k];
-    if (Object.keys(todos).length) gravarPreferencia(CHAVE_ANDAMENTO, JSON.stringify(todos));
-    else apagarPreferencia(CHAVE_ANDAMENTO);
+    const feitos = testesDaSessao(sessao).map(chaveDoTeste);
+    const ent = lerEntregues(lerPreferencia(CHAVE_ENTREGUES)).filter((x) => !feitos.includes(x));
+    gravarPreferencia(CHAVE_ENTREGUES, JSON.stringify([...ent, ...feitos]));
+    apagarPreferencia(CHAVE_SESSAO);
     desenharLista();
   };
 
-  // ---------- a lista em ⚙ ----------
+  // ---------- a entrada em ⚙ ----------
   const desenharLista = (): void => {
     lista.replaceChildren();
-    const entregues = lerEntregues(lerPreferencia(CHAVE_ENTREGUES));
-    const pend = pendentes(testes, entregues);
-    const and = andamentos();
-    if (!pend.length) lista.append(el('div', 'dica', 'NENHUM TESTE PENDENTE NESTA VERSÃO.'));
-    for (const t of pend) {
-      const b = el('button', 'guiadoItem', rotuloDaLista(t, and[chaveDoTeste(t)]));
-      b.dataset.lote = t.lote;
-      b.addEventListener('click', () => comecar(t));
-      lista.append(b);
+    const s = sessaoPendente();
+    if (!s.length) {
+      lista.append(el('div', 'dica', 'NENHUM TESTE PENDENTE NESTA VERSÃO.'));
+      return;
     }
-    const feitos = testes.filter((t) => !pend.includes(t));
-    if (feitos.length) {
-      lista.append(el('div', 'subtitulo', 'RESPONDIDOS (TOQUE PARA REFAZER)'));
-      for (const t of feitos) {
-        const b = el('button', 'guiadoItem feito', `✓ ${t.lote} · ${t.titulo.toUpperCase()}`);
-        b.dataset.lote = t.lote;
-        b.addEventListener('click', () => comecar(t));
-        lista.append(b);
-      }
-    }
+    const info = el('div', 'guiadoSessaoInfo', rotuloDaSessao(s));
+    info.id = 'guiadosSessaoInfo';
+    const b = el('button', 'guiadoItem', rotuloDoComecar(s, lerSessao(lerPreferencia(CHAVE_SESSAO))));
+    b.id = 'guiadosComecar';
+    b.addEventListener('click', comecar);
+    lista.append(info, b);
   };
 
   // ---------- o passo ----------
-  const passo = (): PassoGuiado | null => (teste ? teste.passos[passoI] ?? null : null);
+  const atual = (): PassoDaSessao | null => sessao[passoI] ?? null;
+  const passo = (): PassoGuiado | null => atual()?.passo ?? null;
+  const ultimo = (): boolean => passoI >= sessao.length - 1;
 
   const tirarRetrato = (): void => {
     retrato = { pos: jogo.posicao(), tempo: jogo.tempo() };
@@ -188,14 +186,25 @@ export function ligarTestesGuiados(jogo: JogoGuiado, testes: TesteGuiado[] = tes
   };
 
   const irAoPasso = (i: number): void => {
-    if (!teste) return;
-    passoI = Math.max(0, Math.min(teste.passos.length - 1, i));
+    if (!sessao.length) return;
+    const antes = atual();
+    passoI = Math.max(0, Math.min(sessao.length - 1, i));
     guardar();
     const p = passo();
     const meu = ++token;
     recolhido = false;
     desenharCartao();
-    if (p) void levar(p, meu).then(() => { if (meu === token) desenharCartao(); });
+    if (!p) return;
+    const agora = atual()!;
+    if (!p.lugar && agora.lugar && antes?.lugar !== agora.lugar) {
+      // Passo sem lugar que pertence a um lugar (voltou ou retomou): leva ao lugar dele.
+      const dono = sessao.find((s) => s.teste === agora.teste && s.passo.lugar === agora.lugar);
+      if (dono) {
+        void levar({ ...p, lugar: dono.passo.lugar }, meu).then(() => { if (meu === token) desenharCartao(); });
+        return;
+      }
+    }
+    void levar(p, meu).then(() => { if (meu === token) desenharCartao(); });
   };
 
   const repetir = (): void => {
@@ -207,22 +216,25 @@ export function ligarTestesGuiados(jogo: JogoGuiado, testes: TesteGuiado[] = tes
     if (retrato.tempo) jogo.pularTempo(retrato.tempo);
   };
 
-  const comecar = (t: TesteGuiado): void => {
+  const comecar = (): void => {
     if (!jogo.pronto()) return;
-    teste = t;
+    const s = sessaoPendente();
+    if (!s.length) return;
+    const a = lerSessao(lerPreferencia(CHAVE_SESSAO));
+    sessao = s;
     jaEntregue = false;
-    const a = andamentos()[chaveDoTeste(t)];
-    respostas = a ? { ...a.respostas } : {};
+    respostas = { ...a.respostas };
     jogo.fecharOpcoes();
     jogo.proteger(true);
     folha.hidden = true;
     resumo.hidden = true;
-    irAoPasso(a ? Math.min(a.passo, t.passos.length - 1) : 0);
+    passoI = -1;
+    irAoPasso(passoParaRetomar(s, a));
   };
 
   const sair = (): void => {
     guardar();
-    teste = null;
+    sessao = [];
     token++;
     jogo.proteger(false);
     cartao.hidden = true;
@@ -232,28 +244,42 @@ export function ligarTestesGuiados(jogo: JogoGuiado, testes: TesteGuiado[] = tes
   };
 
   const avancar = (): void => {
-    if (!teste) return;
-    if (passoI >= teste.passos.length - 1) abrirResumo();
+    if (!sessao.length) return;
+    if (ultimo()) abrirResumo();
     else irAoPasso(passoI + 1);
   };
 
   // ---------- o cartão ----------
   const desenharCartao = (): void => {
-    const p = passo();
-    if (!teste || !p) { cartao.hidden = true; return; }
+    const s = atual();
+    const p = s?.passo;
+    if (!s || !p) { cartao.hidden = true; return; }
+    const feito = respondido(respostas[s.chave]);
     cartao.hidden = false;
+    cartao.dataset.passo = s.chave;
+    cartao.dataset.lugar = s.lugar;
     cartao.classList.toggle('recolhido', recolhido);
     cartao.replaceChildren();
     const topo = el('div', 'guiadoTopo');
-    const titulo = el('div', 'guiadoTitulo', `TESTE ${teste.lote} · ${passoI + 1}/${teste.passos.length}${respondido(respostas[p.id]) ? ' ✓' : ''}`);
+    const titulo = el('div', 'guiadoTitulo', `PASSO ${passoI + 1} DE ${sessao.length} · ${s.teste.lote}${feito ? ' ✓' : ''}`);
+    titulo.id = 'guiadoProgresso';
+    topo.append(titulo);
+    if (passoI > 0) {
+      const voltar = el('button', 'guiadoDobrar', '◂');
+      voltar.id = 'guiadoAnterior';
+      voltar.setAttribute('aria-label', 'Voltar ao passo anterior');
+      voltar.addEventListener('click', () => irAoPasso(passoI - 1));
+      topo.append(voltar);
+    }
     const dobrar = el('button', 'guiadoDobrar', recolhido ? '▸' : '▾');
     dobrar.id = 'guiadoDobrar';
     dobrar.setAttribute('aria-label', recolhido ? 'Abrir o cartão do teste' : 'Recolher o cartão do teste');
     dobrar.addEventListener('click', () => { recolhido = !recolhido; desenharCartao(); });
-    topo.append(titulo, dobrar);
+    topo.append(dobrar);
     cartao.append(topo);
-    // Recolhido: some o texto; ficam o título, os botões da versão e as ações (a cena aparece).
+    // Recolhido: some o texto; ficam o título, os botões citados e as ações (a cena aparece).
     if (!recolhido) {
+      cartao.append(el('div', 'guiadoLote', s.teste.titulo));
       if (notaLugar) cartao.append(el('div', 'guiadoLugar', notaLugar));
       cartao.append(el('div', 'guiadoTexto', p.texto));
     }
@@ -276,38 +302,39 @@ export function ligarTestesGuiados(jogo: JogoGuiado, testes: TesteGuiado[] = tes
       b.addEventListener('click', fn);
       acoes.append(b);
     };
-    botao('guiadoResponder', 'RESPONDER', abrirFolha, 'forte');
+    botao('guiadoResponder', feito ? 'REFAZER' : 'RESPONDER', abrirFolha, 'forte');
     botao('guiadoRepetir', 'REPETIR O LUGAR', repetir);
-    botao('guiadoAvancar', passoI >= teste.passos.length - 1 ? 'FIM' : 'AVANÇAR', avancar);
+    botao('guiadoAvancar', ultimo() ? 'FIM' : 'AVANÇAR', avancar);
     botao('guiadoSair', 'SAIR', sair);
     cartao.append(acoes);
   };
 
   // ---------- a folha das opções ----------
   const abrirFolha = (): void => {
-    const p = passo();
-    if (!teste || !p) return;
-    const atual: RespostaGuiada = respostas[p.id] ? { ...respostas[p.id], escolhas: [...respostas[p.id].escolhas] } : { escolhas: [], texto: '' };
+    const s = atual();
+    const p = s?.passo;
+    if (!s || !p) return;
+    const ja = respostas[s.chave];
+    const resp: RespostaGuiada = ja ? { escolhas: [...ja.escolhas], texto: ja.texto } : { escolhas: [], texto: '' };
     folha.replaceChildren();
     folha.hidden = false;
     const caixa = el('div', 'guiadoFolhaCaixa');
-    caixa.append(el('div', 'guiadoTitulo', `${teste.lote} · ${passoI + 1}/${teste.passos.length} · ${p.multipla ? 'UMA OU MAIS' : 'UMA'}`));
+    caixa.append(el('div', 'guiadoTitulo', `${s.teste.lote} · PASSO ${passoI + 1} DE ${sessao.length} · ${p.multipla ? 'UMA OU MAIS' : 'UMA'}`));
     caixa.append(el('div', 'guiadoPergunta', p.pergunta));
     const ops = el('div', 'guiadoOpcoes');
     const botoes: HTMLButtonElement[] = [];
     const pintar = (): void => botoes.forEach((b, i) => {
-      const on = atual.escolhas.includes(i);
+      const on = resp.escolhas.includes(i);
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     p.opcoes.forEach((o, i) => {
       const b = el('button', 'guiadoOpcao');
       b.dataset.opcao = String(i);
-      const r = el('b', undefined, o.rotulo);
-      b.append(r);
+      b.append(el('b', undefined, o.rotulo));
       if (o.recomendada) b.append(el('span', 'guiadoRec', 'RECOMENDADA'));
       b.append(el('small', undefined, o.descricao));
-      b.addEventListener('click', () => { atual.escolhas = marcar(atual.escolhas, i, !!p.multipla); pintar(); });
+      b.addEventListener('click', () => { resp.escolhas = marcar(resp.escolhas, i, !!p.multipla); pintar(); });
       botoes.push(b);
       ops.append(b);
     });
@@ -317,14 +344,14 @@ export function ligarTestesGuiados(jogo: JogoGuiado, testes: TesteGuiado[] = tes
     campo.id = 'guiadoCampo';
     campo.rows = 3;
     campo.placeholder = 'Escreva aqui (opcional)';
-    campo.value = atual.texto;
-    campo.addEventListener('input', () => { atual.texto = campo.value; });
+    campo.value = resp.texto;
+    campo.addEventListener('input', () => { resp.texto = campo.value; });
     caixa.append(campo);
     const acoes = el('div', 'guiadoAcoes');
-    const ok = el('button', 'forte', passoI >= teste.passos.length - 1 ? 'SALVAR E VER O RESULTADO' : 'SALVAR E AVANÇAR');
+    const ok = el('button', 'forte', ultimo() ? 'SALVAR E VER O RESULTADO' : 'SALVAR E AVANÇAR');
     ok.id = 'guiadoSalvar';
     ok.addEventListener('click', () => {
-      respostas[p.id] = { escolhas: atual.escolhas, texto: atual.texto };
+      respostas[s.chave] = { escolhas: resp.escolhas, texto: resp.texto };
       guardar();
       folha.hidden = true;
       avancar();
@@ -336,46 +363,47 @@ export function ligarTestesGuiados(jogo: JogoGuiado, testes: TesteGuiado[] = tes
     folha.append(caixa);
   };
 
-  // ---------- o resumo ----------
+  // ---------- o resumo: um resultado só, por lote ----------
   const abrirResumo = (): void => {
-    if (!teste) return;
-    const t = teste;
+    if (!sessao.length) return;
+    const doTeste = testesDaSessao(sessao);
     token++;
+    guardar();
     cartao.hidden = true;
     folha.hidden = true;
-    const ctx = (): ContextoResultado => ({
+    const c: ContextoResultado = {
       versaoJogo: VERSAO,
       data: dataCurta(new Date()),
       aparelho: aparelhoDoUa(navigator.userAgent),
       renderizador: jogo.renderizador(),
-    });
-    const c = ctx();
-    const texto = textoResultado(t, respostas, c);
+    };
+    const texto = textoResultado(doTeste, respostas, c);
     resumo.replaceChildren();
     resumo.hidden = false;
     const caixa = el('div', 'guiadoFolhaCaixa');
-    caixa.append(el('div', 'guiadoTitulo', `RESULTADO · ${t.lote}`));
+    caixa.append(el('div', 'guiadoTitulo', `RESULTADO · ${doTeste.map((t) => t.lote).join(', ')}`));
     const pre = el('pre', 'guiadoTextoResultado', texto);
     pre.id = 'guiadoTextoResultado';
     caixa.append(pre);
-    const aviso = el('div', 'dica', 'Copie e cole no chat, ou baixe o arquivo .md.');
+    const aviso = el('div', 'dica', 'Um resultado com todos os lotes: copie e cole no chat, ou baixe o arquivo .md.');
     const acoes = el('div', 'guiadoAcoes');
     const copiar = el('button', 'forte', 'COPIAR RESULTADO');
     copiar.id = 'guiadoCopiar';
     copiar.addEventListener('click', () => {
       void copiarTexto(texto).then((ok) => {
         copiar.textContent = ok ? 'COPIADO ✓' : 'NÃO COPIOU — BAIXE O ARQUIVO';
-        if (ok) entregar(t);
+        if (ok) entregar();
       });
     });
     const baixar = el('button', '', 'BAIXAR ARQUIVO');
     baixar.id = 'guiadoBaixar';
     baixar.addEventListener('click', () => {
-      baixarTexto(nomeDoArquivo(t, c.data), markdownResultado(t, respostas, c), 'text/markdown');
+      baixarTexto(nomeDoArquivo(c.versaoJogo, c.data), markdownResultado(doTeste, respostas, c), 'text/markdown');
       baixar.textContent = 'BAIXADO ✓';
-      entregar(t);
+      entregar();
     });
     const voltar = el('button', '', 'VOLTAR AO TESTE');
+    voltar.id = 'guiadoVoltarTeste';
     voltar.addEventListener('click', () => { resumo.hidden = true; irAoPasso(passoI); });
     const fechar = el('button', '', 'FECHAR');
     fechar.id = 'guiadoFechar';

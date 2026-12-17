@@ -35,10 +35,10 @@ describe('malhas vazias fora da lista de desenho (L1.3b, L1.7)', () => {
     cena.traverse((o) => {
       if (o.userData.aquecer === true) marcadas.push(o);
     });
-    expect(marcadas.map((o) => o.name).sort()).toEqual(['caminho-contorno', 'caminho-pontos', 'fogo:chamas', 'fogo:chao', 'pocas_relevo']);
+    expect(marcadas.map((o) => o.name).sort()).toEqual(['caminho-pontos', 'fogo:chamas', 'fogo:chao', 'pocas_relevo']);
     for (const o of marcadas) expect(o.visible).toBe(false);
     const mostradas = mostrarParaAquecer(cena);
-    expect(mostradas).toHaveLength(5);
+    expect(mostradas).toHaveLength(4);
     for (const o of marcadas) expect(o.visible).toBe(true);
     esconderAposAquecer(mostradas);
     for (const o of marcadas) expect(o.visible).toBe(false);

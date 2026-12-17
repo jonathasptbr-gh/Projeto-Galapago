@@ -3,8 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  BOTOES_DA_VERSAO, LUGARES_GUIADOS, MOMENTOS_GUIADOS, chaveDoTeste, lerAndamentos, lerEntregues, marcar,
-  markdownResultado, nomeDoArquivo, pendentes, respondido, rotuloDaLista, textoResultado, validarTeste,
+  LUGARES_GUIADOS, MOMENTOS_GUIADOS, chaveDoPasso, chaveDoTeste, lerEntregues, lerSessao, marcar,
+  markdownResultado, montarSessao, nomeDoArquivo, passoParaRetomar, pendentes, respondido, rotuloDaSessao,
+  rotuloDoComecar, sessaoComecada, testesDaSessao, textoResultado, validarTeste,
   type TesteGuiado,
 } from '../src/testes_guiados';
 import { aparelhoDoUa, testesDosDados } from '../src/testes_guiados_view';
@@ -12,10 +13,14 @@ import { Necessidades, amparar, type DefsNecessidades } from '../src/sim/necessi
 import defsJson from '../src/data/necessidades.json';
 
 // T1 — testes guiados: o formato dos dados, o texto do resultado e a rede de segurança.
+// T1b — a sessão única: todos os pendentes em sequência (por lugar) e um resultado só.
 const RAIZ = fileURLToPath(new URL('../..', import.meta.url));
 const PASTA = path.join(RAIZ, 'dados/testes_guiados');
 const HTML = fs.readFileSync(path.join(RAIZ, 'web/index.html'), 'utf8');
+/** O ⚙ (de `#configPanel` até o cartão do teste, que mora fora dele). */
+const PAINEL = HTML.slice(HTML.indexOf('id="configPanel"'), HTML.indexOf('id="guiadoCartao"'));
 const arquivos = fs.readdirSync(PASTA).filter((f) => f.endsWith('.json'));
+const lerArquivo = (f: string): TesteGuiado => JSON.parse(fs.readFileSync(path.join(PASTA, f), 'utf8')) as TesteGuiado;
 
 const exemplo = (): TesteGuiado => ({
   lote: 'X9',
@@ -33,25 +38,58 @@ const exemplo = (): TesteGuiado => ({
   ],
 });
 
+/** Um segundo lote, com um passo sem lugar e outro no rio com pedra. */
+const outro = (): TesteGuiado => ({
+  lote: 'Y2',
+  titulo: 'outro',
+  versao: '0.1.120',
+  passos: [
+    {
+      id: 'parado', hora: 10, texto: 'Olhe em volta onde está.', pergunta: 'Viu?',
+      opcoes: [{ rotulo: 'Sim', descricao: 's', recomendada: true }, { rotulo: 'Não', descricao: 'n' }],
+    },
+    {
+      id: 'rio', lugar: 'rio-pedra', texto: 'De novo a pedra no rio.', pergunta: 'E agora?',
+      opcoes: [{ rotulo: 'Bom', descricao: 'b', recomendada: true }, { rotulo: 'Ruim', descricao: 'r' }],
+    },
+    {
+      id: 'depois', texto: 'Ainda no rio, olhe a beira.', pergunta: 'A beira?',
+      opcoes: [{ rotulo: 'Ok', descricao: 'o', recomendada: true }, { rotulo: 'Não', descricao: 'n' }],
+    },
+  ],
+});
+
 describe('T1: os dados de dados/testes_guiados/', () => {
   it('há testes, um por lote', () => {
     expect(arquivos.length).toBeGreaterThanOrEqual(5);
-    const lotes = arquivos.map((f) => JSON.parse(fs.readFileSync(path.join(PASTA, f), 'utf8')).lote);
+    const lotes = arquivos.map((f) => lerArquivo(f).lote);
     expect(new Set(lotes).size).toBe(lotes.length);
   });
 
   it.each(arquivos)('%s é válido', (f) => {
-    expect(validarTeste(JSON.parse(fs.readFileSync(path.join(PASTA, f), 'utf8')))).toEqual([]);
+    expect(validarTeste(lerArquivo(f))).toEqual([]);
   });
 
   it('o jogo carrega todos (cópia em web/src/data)', () => {
-    expect(testesDosDados().map((t) => t.lote).sort()).toEqual(
-      arquivos.map((f) => JSON.parse(fs.readFileSync(path.join(PASTA, f), 'utf8')).lote).sort());
+    expect(testesDosDados().map((t) => t.lote).sort()).toEqual(arquivos.map((f) => lerArquivo(f).lote).sort());
   });
 
-  it('os primeiros lotes migrados estão lá', () => {
+  it('T1b: os testes aprovados saíram (AU1b, R17, as escolhas do T1) e os passos aprovados também', () => {
     const lotes = testesDosDados().map((t) => t.lote);
-    for (const l of ['B45c', 'R14', 'AU1b', 'B49', 'T1']) expect(lotes).toContain(l);
+    for (const l of ['AU1b', 'R17', 'T1']) expect(lotes).not.toContain(l);
+    for (const l of ['B45c', 'R14', 'B49']) expect(lotes).toContain(l);
+    const passos = (l: string): string[] => testesDosDados().find((t) => t.lote === l)?.passos.map((p) => p.id) ?? [];
+    expect(passos('B49')).not.toContain('densidade');
+    expect(passos('R14')).not.toContain('moita-abrigo');
+  });
+
+  it.each(arquivos)('%s: os botões citados existem em ⚙ (qualquer seção)', (f) => {
+    for (const p of lerArquivo(f).passos) for (const id of p.botoes ?? []) expect(PAINEL, `${f} › ${p.id} › ${id}`).toContain(`id="${id}"`);
+  });
+
+  it('o R15b cita a SOBREVIVÊNCIA (outra seção de ⚙)', () => {
+    const r15b = testesDosDados().find((t) => t.lote === 'R15b');
+    expect(r15b?.passos[0].botoes).toContain('sobrevivencia');
   });
 });
 
@@ -62,9 +100,6 @@ describe('T1: os registros apontam para botões que existem', () => {
   it.each(Object.entries(MOMENTOS_GUIADOS))('momento %s', (_id, m) => {
     expect(HTML).toContain(`id="${m.botao}"`);
   });
-  it.each(BOTOES_DA_VERSAO)('botão %s', (id) => {
-    expect(HTML).toContain(`id="${id}"`);
-  });
   it('a seção, o cartão, a folha e o resumo estão no index.html', () => {
     for (const id of ['grupoGuiados', 'guiadosLista', 'guiadoCartao', 'guiadoFolha', 'guiadoResumo']) expect(HTML).toContain(`id="${id}"`);
   });
@@ -73,6 +108,7 @@ describe('T1: os registros apontam para botões que existem', () => {
 describe('T1: validarTeste', () => {
   it('aceita o exemplo', () => {
     expect(validarTeste(exemplo())).toEqual([]);
+    expect(validarTeste(outro())).toEqual([]);
   });
   it('recusa o que quebraria o formulário', () => {
     const casos: [string, (t: TesteGuiado) => void][] = [
@@ -86,7 +122,7 @@ describe('T1: validarTeste', () => {
       ['termina em "?"', (t) => { t.passos[0].pergunta = 'Como ficou'; }],
       ['id repetido', (t) => { t.passos[1].id = 'um'; }],
       ['texto longo', (t) => { t.passos[0].texto = 'x'.repeat(421); }],
-      ['fora de TESTES DA VERSÃO', (t) => { t.passos[0].botoes = ['testeGpu']; }],
+      ['id de botão inválido', (t) => { t.passos[0].botoes = ['dois botões']; }],
       ['hora de 0 a 24', (t) => { t.passos[0].hora = 25; }],
       ['dia sem estação', (t) => { t.passos[0].dia = 3; }],
     ];
@@ -96,9 +132,68 @@ describe('T1: validarTeste', () => {
       expect(validarTeste(t).join(' | '), msg).toContain(msg);
     }
   });
+  it('T1b: aceita botão de qualquer seção de ⚙', () => {
+    const t = exemplo();
+    t.passos[0].botoes = ['sobrevivencia', 'testeGpu'];
+    expect(validarTeste(t)).toEqual([]);
+  });
 });
 
-describe('T1: respostas, pendentes e o resultado', () => {
+describe('T1b: a sessão única', () => {
+  it('junta todos os pendentes e agrupa por lugar: primeiro o que fica onde está', () => {
+    const s = montarSessao([exemplo(), outro()]);
+    expect(s.map((p) => p.chave)).toEqual([
+      // sem lugar: fica onde está
+      'Y2@0.1.120/parado',
+      // rio com pedra: os do X9 (o "dois" herda o lugar do "um") e os do Y2
+      'X9@0.1.100/um', 'X9@0.1.100/dois', 'Y2@0.1.120/rio', 'Y2@0.1.120/depois',
+    ]);
+    expect(s.map((p) => p.lugar)).toEqual(['', 'rio-pedra', 'rio-pedra', 'rio-pedra', 'rio-pedra']);
+    // O resultado sai por lote, na ordem dos dados.
+    expect(testesDaSessao(s).map((t) => t.lote)).toEqual(['X9', 'Y2']);
+    expect(rotuloDaSessao(s)).toBe('2 LOTES · 5 PASSOS: X9, Y2');
+  });
+
+  it('os dados de hoje andam menos: cada lugar aparece num bloco só', () => {
+    const s = montarSessao(testesDosDados());
+    const blocos = s.map((p) => p.lugar).filter((l, i, a) => i === 0 || a[i - 1] !== l);
+    expect(new Set(blocos).size).toBe(blocos.length);
+    expect(s).toHaveLength(testesDosDados().reduce((n, t) => n + t.passos.length, 0));
+  });
+
+  it('COMEÇAR, SAIR e CONTINUAR: retoma no passo guardado; sem ele, no primeiro sem resposta', () => {
+    const s = montarSessao([exemplo(), outro()]);
+    const vazio = lerSessao(null);
+    expect(sessaoComecada(s, vazio)).toBe(false);
+    expect(rotuloDoComecar(s, vazio)).toBe('COMEÇAR (5 PASSOS)');
+    expect(passoParaRetomar(s, vazio)).toBe(0);
+    const guardado = lerSessao(JSON.stringify({ atual: 'X9@0.1.100/dois', respostas: { 'Y2@0.1.120/parado': { escolhas: [0], texto: '' } } }));
+    expect(sessaoComecada(s, guardado)).toBe(true);
+    expect(passoParaRetomar(s, guardado)).toBe(2);
+    expect(rotuloDoComecar(s, guardado)).toBe('CONTINUAR · PASSO 3 DE 5');
+    // O passo guardado saiu (versão nova do teste): o primeiro sem resposta.
+    const sumiu = lerSessao(JSON.stringify({ atual: 'Z1@0.1.1/x', respostas: { 'Y2@0.1.120/parado': { escolhas: [0], texto: '' } } }));
+    expect(passoParaRetomar(s, sumiu)).toBe(1);
+  });
+
+  it('o armazenamento estragado não derruba nada', () => {
+    expect(lerSessao('{nada')).toEqual({ atual: null, respostas: {} });
+    expect(lerSessao('[1,2]')).toEqual({ atual: null, respostas: {} });
+    expect(lerEntregues('"x"')).toEqual([]);
+    expect(lerEntregues('["a",2,"b"]')).toEqual(['a', 'b']);
+    expect(lerSessao(JSON.stringify({ atual: 3, respostas: { 'X9@0.1.100/um': { escolhas: [0, 'x'], texto: 3 }, ruim: null } })))
+      .toEqual({ atual: null, respostas: { 'X9@0.1.100/um': { escolhas: [0], texto: '' } } });
+  });
+
+  it('pendentes: some quando o resultado sai; volta com a versão nova do teste', () => {
+    const t = exemplo();
+    expect(pendentes([t], [])).toEqual([t]);
+    expect(pendentes([t], [chaveDoTeste(t)])).toEqual([]);
+    expect(pendentes([{ ...t, versao: '0.1.101' }], [chaveDoTeste(t)])).toHaveLength(1);
+  });
+});
+
+describe('T1: respostas e o resultado único', () => {
   it('marcar: única troca, múltipla alterna', () => {
     expect(marcar([], 1, false)).toEqual([1]);
     expect(marcar([1], 2, false)).toEqual([2]);
@@ -114,58 +209,51 @@ describe('T1: respostas, pendentes e o resultado', () => {
     expect(respondido({ escolhas: [0], texto: '' })).toBe(true);
   });
 
-  it('pendentes: some quando o resultado sai; volta com a versão nova do teste', () => {
-    const t = exemplo();
-    expect(pendentes([t], [])).toEqual([t]);
-    expect(pendentes([t], [chaveDoTeste(t)])).toEqual([]);
-    expect(pendentes([{ ...t, versao: '0.1.101' }], [chaveDoTeste(t)])).toHaveLength(1);
-  });
-
-  it('o armazenamento estragado não derruba nada', () => {
-    expect(lerAndamentos('{nada')).toEqual({});
-    expect(lerAndamentos('[1,2]')).toEqual({});
-    expect(lerEntregues('"x"')).toEqual([]);
-    expect(lerEntregues('["a",2,"b"]')).toEqual(['a', 'b']);
-    const a = lerAndamentos(JSON.stringify({ 'X9@0.1.100': { passo: 1.7, respostas: { um: { escolhas: [0, 'x'], texto: 3 } } } }));
-    expect(a['X9@0.1.100']).toEqual({ chave: 'X9@0.1.100', passo: 1, respostas: { um: { escolhas: [0], texto: '' } } });
-  });
-
-  it('texto do resultado: versão, lote, cada pergunta, a resposta e o escrito', () => {
-    const t = exemplo();
-    const txt = textoResultado(t, { um: { escolhas: [1], texto: 'espuma\n do lado errado' }, dois: { escolhas: [0, 2], texto: '' } },
-      { versaoJogo: '0.1.140', data: '2026-12-17 14:03' });
+  it('um texto só, por lote: a versão EM JOGO no cabeçalho e a de cada lote ao lado dele', () => {
+    const x = exemplo(), y = outro();
+    const r = {
+      [chaveDoPasso(x, x.passos[0])]: { escolhas: [1], texto: 'espuma\n do lado errado' },
+      [chaveDoPasso(x, x.passos[1])]: { escolhas: [0, 2], texto: '' },
+      [chaveDoPasso(y, y.passos[1])]: { escolhas: [0], texto: '' },
+    };
+    const txt = textoResultado([x, y], r, { versaoJogo: '0.1.145', data: '2026-12-17 14:03' });
     expect(txt).toBe([
-      'TESTE GUIADO X9 — exemplo',
-      'versão 0.1.140 (teste da 0.1.100) · 2026-12-17 14:03',
+      'TESTES GUIADOS — versão do jogo 0.1.145 · 2026-12-17 14:03',
+      '2 lotes · 5 passos · 3 respondidos',
+      '',
+      '[X9] exemplo (lote publicado na 0.1.100)',
       '1. Como ficou?',
       '   → Ruim',
       '   ✎ espuma / do lado errado',
       '2. Quais ficaram altos?',
       '   → Passos (recomendada) + Água',
+      '',
+      '[Y2] outro (lote publicado na 0.1.120)',
+      '1. Viu?',
+      '   → sem escolha',
+      '   (pulado; recomendada era Sim)',
+      '2. E agora?',
+      '   → Bom (recomendada)',
+      '3. A beira?',
+      '   → sem escolha',
+      '   (pulado; recomendada era Ok)',
     ].join('\n'));
+    // A versão do dado nunca aparece como a do jogo.
+    expect(txt).not.toContain('versão do jogo 0.1.100');
   });
 
-  it('passo pulado diz qual era a recomendada', () => {
-    const txt = textoResultado(exemplo(), {}, { versaoJogo: '0.1.100', data: 'd' });
-    expect(txt).toContain('versão 0.1.100 · d');
-    expect(txt).toContain('   → sem escolha\n   (pulado; recomendada era Bom)');
-  });
-
-  it('o arquivo .md leva aparelho, renderizador e data', () => {
-    const md = markdownResultado(exemplo(), { um: { escolhas: [0], texto: '' } },
-      { versaoJogo: '0.1.140', data: '2026-12-17 14:03', aparelho: 'Android 14; SM-S921B', renderizador: 'Adreno (TM) 750' });
-    expect(md).toContain('# Teste guiado X9 — exemplo');
+  it('o arquivo .md leva aparelho, renderizador, data e uma seção por lote', () => {
+    const x = exemplo(), y = outro();
+    const md = markdownResultado([x, y], { [chaveDoPasso(x, x.passos[0])]: { escolhas: [0], texto: '' } },
+      { versaoJogo: '0.1.145', data: '2026-12-17 14:03', aparelho: 'Android 14; SM-S921B', renderizador: 'Adreno (TM) 750' });
+    expect(md).toContain('# Testes guiados — versão 0.1.145');
+    expect(md).toContain('- versão do jogo: 0.1.145');
     expect(md).toContain('- aparelho: Android 14; SM-S921B');
     expect(md).toContain('- renderizador: Adreno (TM) 750');
     expect(md).toContain('- data: 2026-12-17 14:03');
-    expect(md).toContain('1. **Como ficou?**\n   → Bom (recomendada)');
-    expect(nomeDoArquivo({ lote: 'B45b' }, '2026-12-17 14:03')).toBe('galapago-teste-guiado-B45b-2026-12-17.md');
-  });
-
-  it('rótulo da lista conta os respondidos', () => {
-    const t = exemplo();
-    expect(rotuloDaLista(t)).toBe('X9 · EXEMPLO · 2 PASSOS');
-    expect(rotuloDaLista(t, { chave: 'k', passo: 1, respostas: { um: { escolhas: [0], texto: '' } } })).toBe('X9 · EXEMPLO · 1/2 RESPONDIDOS');
+    expect(md).toContain('## X9 — exemplo\n\n_lote publicado na 0.1.100_\n\n1. **Como ficou?**\n   → Bom (recomendada)');
+    expect(md).toContain('## Y2 — outro\n\n_lote publicado na 0.1.120_');
+    expect(nomeDoArquivo('0.1.145', '2026-12-17 14:03')).toBe('galapago-testes-guiados-0.1.145-2026-12-17.md');
   });
 
   it('aparelho pelo user agent', () => {

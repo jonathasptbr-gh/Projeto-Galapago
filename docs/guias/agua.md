@@ -2054,10 +2054,10 @@ pegada da criatura não dobra o junco (a grama dobra); o nenúfar no gelo.
     direita a faixa A): [faixa_b40_antes_depois](../estudos/juncos/faixa_b40_antes_depois.jpg).
 - O junco de longe (mip pintado) e a faixa são fixos desde o R19 (a faixa
   ainda sai na etapa `grama-sem-sombra-junco` do TESTE DE GPU, por
-  `OTIM.sombraJunco`). Botão em ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **FAIXA DO
-  JUNCO: A/B/C** (A 0,6 × 0,9 u; B 0,75 × 0,9 u; C 0,6 × 1,2 u, a
-  padrão de antes;
-  `?faixaJunco=B`). O TESTE DE GPU mede a faixa na etapa
+  `OTIM.sombraJunco`). A faixa é a A (força 0,6 × largura 0,9 u em
+  `FAIXA_JUNCO`), escolhida no teste guiado do T1 e fixa no T1b (saiu o
+  botão FAIXA DO JUNCO, que comparava com B 0,75 × 0,9 u e C 0,6 × 1,2 u).
+  O TESTE DE GPU mede a faixa na etapa
   `grama-sem-sombra-junco`.
 
 ## Lago pelo relevo e delta na foz (N4)

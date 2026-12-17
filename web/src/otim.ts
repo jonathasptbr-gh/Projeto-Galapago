@@ -469,12 +469,6 @@ export const OTIM = {
    * Normal. Desligada: o passe final de antes (a mesma imagem, byte a byte).
    */
   nitidezFinal: true,
-  /**
-   * B33: contorno escuro fino no pontilhado e no marcador. Nasce DESLIGADO
-   * (operador, 2026-12-17): o tom de COR DO CAMINHO se lê sem a borda; o
-   * botão CONTORNO DO CAMINHO religa para comparar.
-   */
-  caminhoContorno: false,
   // --- R5/B40: juncos da beira ---
   /**
    * B40 (antes R5): a faixa escura da água ao longo da touceira de junco

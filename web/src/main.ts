@@ -186,7 +186,7 @@ import { definirFolhagemT3, falhasDaCopa, instalarQuedaSeguraT3 } from './flora_
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import {
-  ESTILO_SOPRO, RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
+  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
 } from './testes_versao';
 import { UNIFORME_BATIDA, baterArvore, dadosDaBatida, dadosDoSopro, passoDasBatidas, soproEm, type Batida } from './sim/sopro';
 import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
@@ -2387,17 +2387,16 @@ const quedaFrutos = criarQuedaDeFrutos({
 
 function ventoDoPulo(): void {
   if (!vento || !corpo) return;
-  // E3c: a rajada derruba frutos (vale com o sopro visível desligado no teste).
+  // E3c: a rajada derruba frutos.
   const de = localDe(corpo._boteDe), ate = localDe(corpo._boteAte);
   quedaFrutos.bote({ x: de.x, z: de.y }, { x: ate.x, z: ate.y });
-  if (ESTILO_SOPRO.fator > 0) {
-    soproBote = {
-      a: localDe(corpo._boteDe),
-      b: localDe(corpo._boteAte),
-      idade: 0,
-      forca: PULO_VENTO.forca * ESTILO_SOPRO.fator,
-    };
-  }
+  // B38: o sopro visível, 1× (escolha do teste guiado do T1; fixo no T1b).
+  soproBote = {
+    a: localDe(corpo._boteDe),
+    b: localDe(corpo._boteAte),
+    idade: 0,
+    forca: PULO_VENTO.forca,
+  };
   const c = localDe(corpo.pos);
   // R18: o vento da habilidade empurra a microfauna como uma rajada forte.
   abalar('vento', c.x, c.y);
@@ -4565,7 +4564,7 @@ async function boot(): Promise<void> {
     if (!corpo) return;
     const o = corpo.olhar, d = SOPRO_PULO_TESTE.avanco * PX_CELULA;
     soproBote = { a: localDe(corpo.pos), b: localDe({ x: corpo.pos.x + o.x * d, y: corpo.pos.y + o.y * d }),
-      idade: 0, forca: PULO_VENTO.forca * (ESTILO_SOPRO.fator > 0 ? ESTILO_SOPRO.fator : 1) };
+      idade: 0, forca: PULO_VENTO.forca };
     soproPuloBotao.textContent = rotuloSoproPulo(++soprosTeste);
   });
   /**

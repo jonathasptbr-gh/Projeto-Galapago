@@ -339,7 +339,8 @@ body.teclado #tecladoDica { display: block; }
  * baixo, por cima do jogo, só enquanto o operador responde ou copia.
  */
 #configPanel .guiadoItem { text-align: left; }
-#configPanel .guiadoItem.feito { color: var(--dim); }
+/* T1b: a sessão única — o resumo dos lotes acima do COMEÇAR / CONTINUAR. */
+#configPanel .guiadoSessaoInfo { font-size: 10px; color: var(--dim); letter-spacing: 0.04em; }
 #guiadoCartao {
   position: absolute; left: calc(8px + env(safe-area-inset-left));
   bottom: calc(28px + env(safe-area-inset-bottom));
@@ -353,12 +354,15 @@ body.teclado #tecladoDica { display: block; }
 #guiadoCartao[hidden], #guiadoFolha[hidden], #guiadoResumo[hidden] { display: none; }
 .guiadoTopo { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
 .guiadoTitulo { font-size: 10px; letter-spacing: 0.12em; color: var(--gold); }
+.guiadoTopo .guiadoTitulo { flex: 1; }
+.guiadoLote { font-size: 9px; color: var(--dim); letter-spacing: 0.06em; text-transform: uppercase; }
 .guiadoLugar { font-size: 9px; color: var(--dim); letter-spacing: 0.04em; }
 .guiadoTexto { white-space: pre-line; }
 .guiadoAcoes, .guiadoAlternar { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 #guiadoCartao .guiadoAcoes { grid-template-columns: 1.25fr 1.15fr 1fr 0.75fr; gap: 4px; }
 #guiadoCartao .guiadoAcoes button { min-height: 38px; padding: 3px 4px; font-size: 9px; line-height: 1.15; }
-.guiadoAlternar { grid-template-columns: 1fr; }
+/* T1b: o passo cita botões de qualquer seção; dois por linha para as ações caberem. */
+.guiadoAlternar { grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); }
 #guiadoCartao button, #guiadoFolha button, #guiadoResumo button {
   min-height: 40px; padding: 6px 8px; font: inherit; font-size: 10px; color: var(--ink);
   background: rgba(255,255,255,0.06); border: 1px solid var(--line); border-radius: 8px;

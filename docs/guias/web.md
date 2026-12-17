@@ -980,7 +980,6 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 | SOMBRA DO ARBUSTO | **NOVA** / ANTIGA | a sombra do sol do arbusto, do sub-bosque e da samambaia 1,3× mais larga em volta do pé, só no passe de sombra (R14, [arte](arte.md)) × o desenho da planta | `?sombraArbusto=0` | `galapago-teste-sombra-arbusto` |
 | MANCHA DE CONTATO | **A** → B → C → OFF | a mancha das plantas baixas sem sombra do sol: A 0,6 · 0,9 raio, B 0,75 · 0,9, C 0,6 · 1,2 (R14, [arte](arte.md)); etapa `mancha-contato` do TESTE DE GPU | `?manchaContato=A\|B\|C\|OFF` | `galapago-teste-mancha-contato` |
 | RASTRO NA ÁGUA | **ANTIGO** → R8 → B45 | só para comparar (B45c): ANTIGO é o de antes do R8 (0.1.106), com a espuma mais branca ([água](agua.md#b45c-o-rio-de-antes)); R8: o da 0.1.107; B45: o do B45b, padrão parado no obstáculo e V de Kelvin do animal ([água](agua.md#rastro-na-água-b45)) | `?rastroAgua=b45` (`r8`, `antigo`) | `galapago-teste-rastro-agua-b45c` |
-| SOM | **AU1b** / AU1 | a mistura do AU1b (passos quase calados no compasso da passada, roçar em mato alto e no contato, bichos mais baixos) × a da 0.1.119 (passo a cada 0,55 m, volumes de antes) ([abaixo](#som-au1)) | `?somMistura=au1` | `galapago-teste-som-mistura` |
 
 Os padrões (em negrito) são as "configurações ideais de visual" do operador
 (2026-12-17), junto com SOMBRA NA GRADE ON, SOMBRA GUARDADA 1 px e TETO DA
@@ -990,8 +989,12 @@ qualquer que seja o FXAA NA ALTA. O teto da sombra (AC6b) fica em SOMBRA
 por não serem testes de versão: `?debug`, `?gpu`, `semente`/`x`/`z`, `?perf`,
 `?calib` e a pintura `?estilo2=` (AC11a encerrado).
 
-Também em TESTES DA VERSÃO: CONTORNO DO CAMINHO e COR DO CAMINHO
-([criatura](criatura.md)), FAIXA DO JUNCO ([água](agua.md)) e SOPRO DO BOTE.
+**Aplicados no T1b** (resultado dos testes guiados, 2026-12-17; saíram o
+botão, a chave e o parâmetro): SOM: AU1b / AU1 (fica a mistura do AU1b; os
+volumes da 0.1.119 saíram do `audio.json`), COR DO CAMINHO (fica o creme A,
+`#f0e4c2`; os outros tons saíram), CONTORNO DO CAMINHO (sem contorno; o
+disco e as cascas escuras saíram do `PathView`), FAIXA DO JUNCO (fica a A,
+0,6 · 0,9 u, em `FAIXA_JUNCO`) e SOPRO DO BOTE (fica 1×).
 
 **Solidificados no R19** (sem botão, sem chave guardada, sem parâmetro na
 URL; valor de hoje fixo): CAMINHO POR CIMA, JUNCO DE LONGE (o mip do
@@ -1028,7 +1031,7 @@ experimentar ou disparam um momento. Não guardam nada.
 | MOMENTOS | PRIMAVERA FLORIDA (10 H) | pula ao dia 12 da primavera às 10 h — mais manchas e mais flores — e põe duas borboletas, um esquilo e uma libélula em volta (E3e) |
 | MOMENTOS | VIRADA DA ESTAÇÃO | pula o relógio ao meio da próxima virada (dia 3, 12 h; grama, chão e copas a 50 %; AC10, [clima](clima.md)) |
 | MOMENTOS | RAJADA FORTE AGORA | solta uma rajada forte 9 m atrás do animal, no rumo do vento; passa por ele em ~2 s (AC12) |
-| MOMENTOS | SOPRO DO PULO AGORA | solta o sopro do bote como num pulo de 2,5 m para a frente do olhar, sem pular (R13, [clima](clima.md#vento-visível-ac12)); com o SOPRO DO BOTE em DESLIGADO usa 1× |
+| MOMENTOS | SOPRO DO PULO AGORA | solta o sopro do bote como num pulo de 2,5 m para a frente do olhar, sem pular (R13, [clima](clima.md#vento-visível-ac12)) |
 | MOMENTOS | TESTAR SONS | toca cada som do AU1 em sequência, ~1,8 s cada, ao lado do animal ([abaixo](#som-au1)); destrava o som se ainda estiver calado |
 
 ### Testes guiados
@@ -1036,23 +1039,41 @@ experimentar ou disparam um momento. Não guardam nada.
 **Regra (operador, 2026-12-17, T1):** toda sessão, ao terminar, prepara no
 mesmo commit o teste guiado do que o operador precisa avaliar; o teste sai
 dos dados quando o resultado dele chega e é aplicado. Os liga/desliga
-continuam em TESTES DA VERSÃO, e o passo pode repeti-los no cartão.
+continuam em ⚙, e o passo pode repeti-los no cartão.
 
-Seção própria do ⚙ (**TESTES GUIADOS**, recolhida como as outras), com a
-lista dos pendentes e, abaixo, os RESPONDIDOS (tocar refaz). Começar fecha o
-⚙, leva ao lugar do passo e mostra um **cartão** no canto de baixo à
-esquerda: o lote e o passo, o que o botão do lugar disse, o texto do que
-observar, os botões de TESTES DA VERSÃO citados (trocam ali mesmo) e
-RESPONDER · REPETIR O LUGAR · AVANÇAR · SAIR. ▾ recolhe o cartão (some o
-texto; ficam as ações). RESPONDER abre a folha das opções (a recomendada
-marcada, escolha única ou várias) com o campo para escrever; SALVAR E
-AVANÇAR vai ao próximo passo. No fim, o resumo traz **COPIAR RESULTADO**
-(texto curto para o chat: versão, lote, cada pergunta, a resposta e o
-escrito; passo pulado diz qual era a recomendada) e **BAIXAR ARQUIVO** (o
-mesmo em `.md`, com aparelho, renderizador e data). As respostas ficam no
-aparelho (`galapago-guiados-andamento`) até o resultado sair; copiado ou
-baixado, o teste entra em `galapago-guiados-entregues` (`lote@versão`) e sai
-dos pendentes — reescrito numa versão nova, volta.
+**Regra (operador, 2026-12-17, T1b):** quem aplica um resultado tira, **no
+mesmo commit**, o teste (o arquivo inteiro, ou só os passos aprovados) e o
+liga/desliga do que foi aprovado (botão, chave guardada, parâmetro da URL e,
+quando contido, o caminho antigo no código): o aprovado fica fixo no valor
+escolhido.
+
+**Sessão única (T1b**, operador: "faça todos os testes em sequência, não
+separe eles; quando for testar, eles são testados todos juntos para gerar um
+único relatório"**).** Seção própria do ⚙ (**TESTES GUIADOS**, recolhida
+como as outras) com o resumo dos pendentes da versão ("7 LOTES · 18 PASSOS:
+B45b, B49…") e um botão só: **COMEÇAR** percorre todos os passos de todos os
+lotes, agrupados por lugar para andar menos (`montarSessao`: primeiro os
+que ficam onde ela está, depois um bloco por lugar; passo sem lugar vale o
+lugar do passo anterior do mesmo teste). Não há teste avulso por lote.
+COMEÇAR fecha o ⚙, leva ao lugar do passo e mostra um **cartão** no canto
+de baixo à esquerda: **PASSO n DE N · lote** (✓ se respondido), o título do
+lote, o que o botão do lugar disse, o texto do que observar, os botões de
+⚙ citados (de qualquer seção; trocam ali mesmo) e RESPONDER (REFAZER, se já
+respondido) · REPETIR O LUGAR · AVANÇAR · SAIR; ◂ volta um passo (para
+refazer) e ▾ recolhe o cartão (some o texto; ficam as ações). RESPONDER abre
+a folha das opções (a recomendada marcada, escolha única ou várias) com o
+campo para escrever; SALVAR E AVANÇAR vai ao próximo passo. **SAIR** guarda
+onde parou e as respostas (`galapago-guiados-sessao`, pela chave do passo
+`lote@versão/id`); o botão vira **CONTINUAR · PASSO n DE N** e retoma ali
+(se o passo saiu numa versão nova, no primeiro sem resposta). No fim, **um
+resultado só**: **COPIAR RESULTADO** (texto curto para o chat) e **BAIXAR
+ARQUIVO** (o mesmo em `.md`, com aparelho, renderizador e data), com o
+cabeçalho na **versão em jogo** (`VERSAO`) e um bloco por lote, na ordem dos
+dados, com a versão em que o lote foi publicado ao lado — as duas nunca se
+confundem (o T1 mostrava a do dado). Passo pulado diz qual era a
+recomendada. Copiado ou baixado, todos os lotes da sessão entram em
+`galapago-guiados-entregues` (`lote@versão`) e saem dos pendentes —
+reescrito numa versão nova, o teste volta.
 
 **Rede de segurança:** durante o teste a criatura não morre (`amparar` em
 [`sim/necessidades.ts`](../../web/src/sim/necessidades.ts): vida e trechos
@@ -1064,20 +1085,25 @@ da rota. SAIR guarda o andamento e desliga a rede.
 
 | onde | papel |
 |---|---|
-| [`testes_guiados.ts`](../../web/src/testes_guiados.ts) | o formato, `validarTeste`, os registros `LUGARES_GUIADOS` e `MOMENTOS_GUIADOS` (os botões do [TELEPORTE](#teleporte); lugar novo = uma linha com o botão que leva até ele), o texto e o `.md` do resultado |
-| [`testes_guiados_view.ts`](../../web/src/testes_guiados_view.ts) | a lista, o cartão, a folha e o resumo; os ganchos do `main` (`JogoGuiado`) |
+| [`testes_guiados.ts`](../../web/src/testes_guiados.ts) | o formato, `validarTeste`, os registros `LUGARES_GUIADOS` e `MOMENTOS_GUIADOS` (os botões do [TELEPORTE](#teleporte); lugar novo = uma linha com o botão que leva até ele), a sessão (`montarSessao`, `passoParaRetomar`), o texto e o `.md` do resultado único |
+| [`testes_guiados_view.ts`](../../web/src/testes_guiados_view.ts) | a entrada (COMEÇAR/CONTINUAR), o cartão, a folha e o resumo; os ganchos do `main` (`JogoGuiado`) |
 | [`copiar_baixar.ts`](../../web/src/copiar_baixar.ts) | copiar e baixar, também do COPIAR REGISTRO e do GRAVAR DADOS |
 | [`dados/testes_guiados/`](../../dados/testes_guiados/) | um arquivo por lote (cópia em `web/src/data/testes_guiados/`, conferida pelo teste das cópias) |
 
-Formato de um teste: `lote`, `titulo`, `versao` (`0.S.P` em que foi
-escrito) e `passos`; cada passo tem `id`, opcionalmente `lugar`, `momento`,
-`hora`, `estacao` (com `dia`, padrão 12) e `botoes` (ids de TESTES DA
-VERSÃO), mais `texto` (até 420 caracteres), `pergunta` (termina em "?"),
+Formato de um teste: `lote`, `titulo`, `versao` (`0.S.P` em que o lote foi
+publicado e o teste escrito; não é a versão em jogo) e `passos`; cada passo
+tem `id`, opcionalmente `lugar`, `momento`, `hora`, `estacao` (com `dia`,
+padrão 12) e `botoes` (ids de botões de qualquer seção de ⚙, ex.:
+`sobrevivencia`), mais `texto` (até 420 caracteres), `pergunta` (termina em "?"),
 `multipla` e `opcoes` (2 a 4, `rotulo`, `descricao`, exatamente uma
 `recomendada`). [Testes](../../web/tests/t1_testes_guiados.test.ts): todo
-arquivo válido, os botões existem no `index.html`, o texto do resultado, o
-armazenamento estragado e a rede; e2e
-[`testes_guiados.spec.mjs`](../../web/e2e/testes_guiados.spec.mjs).
+arquivo válido, os botões existem no `#configPanel`, a ordem da sessão, o
+retomar, o texto do resultado único, o armazenamento estragado e a rede; e2e
+[`testes_guiados.spec.mjs`](../../web/e2e/testes_guiados.spec.mjs): começar,
+passo n de N com botão de outra seção, REPETIR, sair, continuar, ◂, um
+resultado com dois lotes respondidos, copiar e baixar, nada pendente.
+Capturas a 360×780: [cartão](../estudos/t1b/t1b_cartao.png) e
+[resumo](../estudos/t1b/t1b_resumo.png).
 
 ### Som (AU1)
 
@@ -1125,8 +1151,9 @@ da interface.
 - **Volumes (AU1b → antes, AU1):** passo 0,10 ← 0,5 e correndo 0,14 ← 0,8;
   comer 0,30 ← 0,6; beber 0,22 ← 0,45; respiração 0,20 ← 0,4; dormir
   0,12 ← 0,22; ganido 0,35 ← 0,65; pássaros 0,20 ← 0,4; insetos 0,18 ← 0,35;
-  sapos 0,15 ← 0,3. Vento, chuva, água e fogo não mudaram. Os de antes ficam
-  no bloco `au1` de `dados/audio.json`, para o botão **SOM: AU1b / AU1**.
+  sapos 0,15 ← 0,3. Vento, chuva, água e fogo não mudaram. Aprovado no teste
+  guiado (2026-12-17); no T1b saíram o botão SOM: AU1b / AU1 e o bloco `au1`
+  com os volumes de antes.
 - **Controles:** ⚙ › SOM: **SOM: ON/OFF** e **VOLUME** (padrão ON, 70 %),
   guardados em `galapago-som-ligado` e `galapago-som-volume`. Nada sai antes
   do primeiro toque, clique ou tecla (regra de autoplay); com a aba

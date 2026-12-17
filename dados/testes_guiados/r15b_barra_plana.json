@@ -6,7 +6,8 @@
     {
       "id": "barra-plana",
       "hora": 10,
-      "texto": "Em ⚙ › SOBREVIVÊNCIA, ligue SOBREVIVÊNCIA e olhe a barra no topo: agora retangular, cantos só suavizados, cor chapada com um fio de luz em cima e sombra de 1 px. Lá mesmo, FERIR A VIDA mostra o rastro e ESTADO (TESTE) os símbolos à esquerda. Confira se as cores e o alerta seguem claros sobre o chão claro e o escuro.",
+      "botoes": ["sobrevivencia", "ferirVida", "estadoTeste"],
+      "texto": "Ligue SOBREVIVÊNCIA no botão abaixo e olhe a barra no topo: agora retangular, cantos só suavizados, cor chapada com um fio de luz em cima e sombra de 1 px. FERIR A VIDA mostra o rastro e ESTADO (TESTE) os símbolos à esquerda. Confira se as cores e o alerta seguem claros sobre o chão claro e o escuro.",
       "pergunta": "Como ficou a leitura da barra plana?",
       "opcoes": [
         { "rotulo": "Boa assim", "descricao": "Física mas plana, lê bem.", "recomendada": true },

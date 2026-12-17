@@ -10,10 +10,10 @@
 import defsJson from '../data/audio.json';
 import { gravarPreferencia, lerPreferencia } from '../armazenamento';
 import {
-  aguaCorrente, aguaMaisPerta, BatidaPassada, CHAVE_SOM_MISTURA, contatoNosEventos, Dor, EstadoSom, escolherPasso, Folego,
-  ganhoPorDistancia, gravarPrefsSom, lerModoSom, lerPrefsSom, matoAlto, misturaSom, mixAmbiente, mordidasNovas, Passada,
+  aguaCorrente, aguaMaisPerta, BatidaPassada, contatoNosEventos, Dor, EstadoSom, escolherPasso, Folego,
+  ganhoPorDistancia, gravarPrefsSom, lerPrefsSom, matoAlto, misturaSom, mixAmbiente, mordidasNovas, Passada,
   SEQUENCIA_TESTE,
-  type ChaoSom, type Distancia, type ItemTeste, type MisturaSom, type ModoSom, type PontoPerto, type PrefsSom, type TipoPasso,
+  type ChaoSom, type Distancia, type ItemTeste, type MisturaSom, type PontoPerto, type PrefsSom, type TipoPasso,
 } from '../sim/som';
 import { MotorSom, type Ponto3 } from './motor_som';
 
@@ -70,9 +70,8 @@ export class SomJogo {
   readonly estado: EstadoSom;
   private readonly passada = new Passada(DEFS_SOM.passos.metros_por_passo);
   private readonly batida = new BatidaPassada();
-  /** AU1b / AU1 (⚙ › TESTES DA VERSÃO › SOM): volumes e jeito do passo. */
-  modo: ModoSom;
-  mistura: MisturaSom;
+  /** Os volumes do AU1b. */
+  readonly mistura: MisturaSom = misturaSom(DEFS_SOM);
   private contatoS = 0;
   /** Contadores (o registro e os testes leem). */
   passos = 0;
@@ -100,8 +99,6 @@ export class SomJogo {
 
   constructor(ler: (k: string) => string | null = lerPreferencia, private readonly gravar: (k: string, v: string) => unknown = gravarPreferencia) {
     this.estado = new EstadoSom(lerPrefsSom(ler, DEFS_SOM.padrao));
-    this.modo = lerModoSom(ler, typeof location === 'undefined' ? '' : location.search);
-    this.mistura = misturaSom(DEFS_SOM, this.modo);
     const a = DEFS_SOM.ambiente, c = DEFS_SOM.criatura;
     this.motor.camada('vento', a.vento.arquivo, false);
     this.motor.camada('chuva', a.chuva.arquivo, false);
@@ -130,15 +127,6 @@ export class SomJogo {
     gravarPrefsSom(this.estado.prefs, this.gravar);
     if (this.estado.audivel) this.motor.destravar();
     this.motor.setGeral(this.estado.ganhoGeral);
-  }
-
-  /** ⚙ › TESTES DA VERSÃO › SOM: AU1b / AU1 — troca a mistura e guarda. */
-  definirMistura(m: ModoSom): void {
-    this.modo = m;
-    this.mistura = misturaSom(DEFS_SOM, m);
-    this.passada.zerar();
-    this.batida.zerar();
-    this.gravar(CHAVE_SOM_MISTURA, m);
   }
 
   /** ⚙ › TESTES DA VERSÃO › TESTAR SONS: cada som, um por vez. */
@@ -217,27 +205,27 @@ export class SomJogo {
     const A = DEFS_SOM.ambiente, C = DEFS_SOM.criatura, P = DEFS_SOM.passos, R = P.rocar;
     const M = this.mistura;
     const cri = e.criatura;
-    // --- passos: AU1b na fase da passada (as batidas do clipe de marcha); AU1,
-    // ou animal sem clipe, pela distância andada. Um salto grande (teleporte,
-    // troca de janela) não conta.
+    // --- passos: na fase da passada (as batidas do clipe de marcha); animal
+    // sem clipe, pela distância andada. Um salto grande (teleporte, troca de
+    // janela) não conta.
     const d = this.ultimo ? Math.hypot(cri.x - this.ultimo.x, cri.z - this.ultimo.z) : 0;
     this.ultimo = { x: cri.x, y: cri.y, z: cri.z };
     let bate = false;
     if (d > 3 || e.pausa) {
       this.passada.zerar();
       this.batida.zerar();
-    } else if (M.passoNaPassada && e.passada !== undefined) {
+    } else if (e.passada !== undefined) {
       bate = this.batida.quadro(e.passada?.clipe ?? null, e.passada?.fase ?? 0, P.batidas);
     } else bate = this.passada.andar(d, e.escala);
     if (bate) {
       const chao = e.chao();
       // Em mato alto o passo vira um roçar leve; fora dele, o passo quase calado.
-      if (chao && M.rocar && matoAlto(chao, this.agua ? this.agua.d : Infinity, R, P.limiar.agua_prof)) this.rocar(cri, R.volume);
+      if (chao && matoAlto(chao, this.agua ? this.agua.d : Infinity, R, P.limiar.agua_prof)) this.rocar(cri, R.volume);
       else if (chao) this.passo(escolherPasso(chao, P.limiar), cri, e.correndo ? M.passos.volume_correndo : M.passos.volume);
     }
     // --- o contato (esbarrão, empurrão, pulo automático): um roçar, com pausa.
     this.contatoS = Math.max(0, this.contatoS - e.dt);
-    if (M.rocar && this.contatoS <= 0 && contatoNosEventos(e.eventos, R.contatos)) {
+    if (this.contatoS <= 0 && contatoNosEventos(e.eventos, R.contatos)) {
       this.rocar(cri, R.volume_contato);
       this.contatoS = R.pausa_contato_s;
     }
@@ -353,7 +341,7 @@ export class SomJogo {
       ligado: this.estado.prefs.ligado, volume: this.estado.prefs.volume, destravado: this.estado.destravado,
       contexto: this.motor.ctx?.state ?? null, decodificados: this.motor.decodificados(), bytes: this.motor.bytes,
       camadas: this.motor.camadasTocando(), golpes: this.motor.golpes, ultimoPasso: this.ultimoPasso,
-      mistura: this.modo, passos: this.passos, rocares: this.rocares,
+      passos: this.passos, rocares: this.rocares,
       testando: this.testando, custoMs: Number(this.custoMs.toFixed(2)), quadros: this.quadros, custoMsQuadro: this.quadros ? Number((this.custoMs / this.quadros).toFixed(4)) : null,
     };
   }

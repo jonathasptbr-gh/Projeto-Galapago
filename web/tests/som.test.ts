@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  aguaCorrente, aguaMaisPerta, BatidaPassada, CHAVE_SOM_LIGADO, CHAVE_SOM_MISTURA, CHAVE_SOM_VOLUME, contatoNosEventos, Dor,
-  EstadoSom, escolherPasso, Folego, fogoMaisPerto, ganhoPorDistancia, gravarPrefsSom, lerModoSom, lerPrefsSom, matoAlto,
-  misturaSom, mixAmbiente, Passada, rotuloMistura, rotuloSom, rotuloVolume, SEQUENCIA_TESTE,
+  aguaCorrente, aguaMaisPerta, BatidaPassada, CHAVE_SOM_LIGADO, CHAVE_SOM_VOLUME, contatoNosEventos, Dor,
+  EstadoSom, escolherPasso, Folego, fogoMaisPerto, ganhoPorDistancia, gravarPrefsSom, lerPrefsSom, matoAlto,
+  misturaSom, mixAmbiente, Passada, rotuloSom, rotuloVolume, SEQUENCIA_TESTE,
   type ChaoSom,
 } from '../src/sim/som';
 import { ARQUIVOS_SOM, DEFS_SOM, SomJogo, type EntradaSom } from '../src/audio/som_jogo';
@@ -240,8 +240,8 @@ describe('AU1b — sons mais sutis', () => {
   const B = DEFS_SOM.passos.batidas;
   const R = DEFS_SOM.passos.rocar;
   /** Um SomJogo audível que conta os golpes (sem Web Audio). */
-  const jogo = (modo?: 'au1' | 'au1b') => {
-    const m = new Map<string, string>(modo ? [[CHAVE_SOM_MISTURA, modo]] : []);
+  const jogo = () => {
+    const m = new Map<string, string>();
     const som = new SomJogo((k) => m.get(k) ?? null, (k, v) => m.set(k, v));
     som.estado.toque();
     const golpes: { arquivo: string; volume: number }[] = [];
@@ -275,10 +275,10 @@ describe('AU1b — sons mais sutis', () => {
     }
     expect(som.passos).toBe(3);
     expect(golpes.every((g) => g.volume <= DEFS_SOM.passos.volume_correndo)).toBe(true);
-    // No AU1 o mesmo trajeto dá um passo a cada 0,55 m (16 em 9 m).
-    const au1 = jogo('au1');
-    for (let i = 0; i <= 90; i++) au1.som.quadro(entrada({ criatura: { x: i * 0.1, y: 0, z: 0 }, passada: { clipe: 'Gallop', fase: (i / 30) % 1 } }));
-    expect(au1.som.passos).toBe(16);
+    // Sem clipe (animal sem passada), o mesmo trajeto conta pela distância: um passo a cada 0,55 m.
+    const sem = jogo();
+    for (let i = 0; i <= 90; i++) sem.som.quadro(entrada({ criatura: { x: i * 0.1, y: 0, z: 0 } }));
+    expect(sem.som.passos).toBe(16);
   });
 
   it('o roçar só dispara em mato alto ou no contato', () => {
@@ -309,8 +309,14 @@ describe('AU1b — sons mais sutis', () => {
     expect(c.som.rocares).toBe(1);
   });
 
-  it('os volumes novos ficam abaixo dos antigos', () => {
-    const novo = misturaSom(DEFS_SOM, 'au1b'), velho = misturaSom(DEFS_SOM, 'au1');
+  it('os volumes do AU1b ficam abaixo dos da 0.1.119', () => {
+    const novo = misturaSom(DEFS_SOM);
+    // Os volumes da 0.1.119 (AU1), antes do AU1b.
+    const velho = {
+      passos: { volume: 0.5, volume_correndo: 0.8 },
+      criatura: { comer: 0.6, beber: 0.45, respiracao: 0.4, dormir: 0.22, ganido: 0.65 },
+      ambiente: { passaros: 0.4, insetos: 0.35, sapos: 0.3 },
+    };
     expect(novo.passos.volume).toBeLessThan(velho.passos.volume);
     expect(novo.passos.volume_correndo).toBeLessThan(velho.passos.volume_correndo);
     for (const k of ['comer', 'beber', 'respiracao', 'dormir', 'ganido'] as const) expect(novo.criatura[k], k).toBeLessThan(velho.criatura[k]);
@@ -320,24 +326,13 @@ describe('AU1b — sons mais sutis', () => {
     expect(R.volume_contato).toBeLessThan(velho.passos.volume);
   });
 
-  it('o botão AU1/AU1b troca a mistura e guarda', () => {
-    const { som, m } = jogo();
-    expect(som.modo).toBe('au1b');
-    expect(rotuloMistura(som.modo)).toBe('SOM: AU1b');
-    expect(som.mistura.passoNaPassada).toBe(true);
-    som.definirMistura('au1');
-    expect(m.get(CHAVE_SOM_MISTURA)).toBe('au1');
-    expect(som.mistura).toEqual(misturaSom(DEFS_SOM, 'au1'));
-    expect(som.mistura.passoNaPassada).toBe(false);
-    expect(som.mistura.rocar).toBe(false);
-    expect(rotuloMistura(som.modo)).toBe('SOM: AU1');
-    expect(new SomJogo((k) => m.get(k) ?? null).modo).toBe('au1');
-    expect(lerModoSom(() => 'au1', '?somMistura=au1b')).toBe('au1b');
-    expect(lerModoSom(() => 'lixo')).toBe('au1b');
-    // O botão está em TESTES DA VERSÃO; o TESTAR SONS, em TELEPORTE › MOMENTOS (R19).
+  it('T1b: o AU1b aprovado fica fixo — sem o botão SOM: AU1b / AU1 nem os volumes antigos', () => {
+    const { som } = jogo();
+    expect(som.mistura).toEqual(misturaSom(DEFS_SOM));
+    expect('au1' in DEFS_SOM).toBe(false);
     const html = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8');
-    const testes = html.slice(html.indexOf('id="testesBox"'), html.indexOf('id="sombraBox"'));
-    expect(testes).toContain('<button id="testeSomMistura">SOM: AU1b</button>');
+    expect(html).not.toContain('id="testeSomMistura"');
+    // O TESTAR SONS fica em TELEPORTE › MOMENTOS (R19).
     const momentos = html.slice(html.indexOf('id="momentosBox"'), html.indexOf('id="grupoMedicao"'));
     expect(momentos).toContain('<button id="testeSons">TESTAR SONS</button>');
   });

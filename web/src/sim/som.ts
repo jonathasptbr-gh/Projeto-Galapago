@@ -201,50 +201,31 @@ export function contatoNosEventos(eventos: readonly string[], prefixos: readonly
   return eventos.some((e) => prefixos.some((p) => e.startsWith(p)));
 }
 
-/** AU1b: a mistura nova; AU1: a da 0.1.119 (passo pela distância, alto; bichos mais altos). */
-export type ModoSom = 'au1b' | 'au1';
-export const CHAVE_SOM_MISTURA = 'galapago-teste-som-mistura';
-
-export interface VolumesBase {
+/**
+ * A mistura do AU1b (aprovada no teste guiado, 2026-12-17; fixa no T1b: saíram
+ * o botão SOM: AU1b / AU1 e a mistura da 0.1.119): passos quase calados, no
+ * compasso da passada, roçar em mato alto e no contato, bichos mais baixos.
+ */
+export interface MisturaSom {
   passos: { volume: number; volume_correndo: number };
   criatura: { comer: number; beber: number; respiracao: number; dormir: number; ganido: number };
   ambiente: { passaros: number; insetos: number; sapos: number };
 }
 
-export interface MisturaSom extends VolumesBase {
-  /** Passo preso à fase da passada (AU1b) ou pela distância (AU1). */
-  passoNaPassada: boolean;
-  /** Roçar em mato alto e no contato (só AU1b). */
-  rocar: boolean;
-}
-
 interface DefsMistura {
   passos: { volume: number; volume_correndo: number };
-  criatura: Record<keyof VolumesBase['criatura'], { volume: number }>;
-  ambiente: Record<keyof VolumesBase['ambiente'], { volume: number }>;
-  au1: VolumesBase;
+  criatura: Record<keyof MisturaSom['criatura'], { volume: number }>;
+  ambiente: Record<keyof MisturaSom['ambiente'], { volume: number }>;
 }
 
-/** Os volumes e o jeito do passo de cada mistura (o botão SOM: AU1b / AU1). */
-export function misturaSom(d: Readonly<DefsMistura>, modo: ModoSom): MisturaSom {
-  if (modo === 'au1') return { ...d.au1, passoNaPassada: false, rocar: false };
+/** Os volumes da mistura, lidos do `audio.json`. */
+export function misturaSom(d: Readonly<DefsMistura>): MisturaSom {
   const c = d.criatura, a = d.ambiente;
   return {
     passos: { volume: d.passos.volume, volume_correndo: d.passos.volume_correndo },
     criatura: { comer: c.comer.volume, beber: c.beber.volume, respiracao: c.respiracao.volume, dormir: c.dormir.volume, ganido: c.ganido.volume },
     ambiente: { passaros: a.passaros.volume, insetos: a.insetos.volume, sapos: a.sapos.volume },
-    passoNaPassada: true,
-    rocar: true,
   };
-}
-
-export function lerModoSom(ler: (chave: string) => string | null, busca = ''): ModoSom {
-  const v = new URLSearchParams(busca).get('somMistura') ?? ler(CHAVE_SOM_MISTURA);
-  return v === 'au1' ? 'au1' : 'au1b';
-}
-
-export function rotuloMistura(m: ModoSom): string {
-  return `SOM: ${m === 'au1' ? 'AU1' : 'AU1b'}`;
 }
 
 export interface DefsFolego {

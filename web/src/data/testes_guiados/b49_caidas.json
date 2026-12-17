@@ -15,17 +15,6 @@
         { "rotulo": "Some no capim", "descricao": "A copa fica escondida." },
         { "rotulo": "Não achei a caída", "descricao": "O lugar não mostrou nenhuma." }
       ]
-    },
-    {
-      "id": "densidade",
-      "hora": 11,
-      "texto": "Ande livre pela mata e pela beira do rio por um ou dois minutos. As caídas no chão e os troncos no rio devem ser raros; o tronco-ponte, uma raridade.",
-      "pergunta": "Como está a quantidade de troncos caídos?",
-      "opcoes": [
-        { "rotulo": "Boa, raros", "descricao": "Aparecem de vez em quando.", "recomendada": true },
-        { "rotulo": "Ainda demais", "descricao": "Reduzir mais." },
-        { "rotulo": "Poucos demais", "descricao": "Quase não aparecem." }
-      ]
     }
   ]
 }

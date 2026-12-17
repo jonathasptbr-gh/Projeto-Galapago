@@ -4,12 +4,7 @@ import { NITIDEZ_PADRAO } from '../src/nitidez';
 import { OTIM } from '../src/otim';
 import {
   CHAVE_NITIDEZ,
-  ESTILO_FAIXA_JUNCO,
-  FAIXAS_JUNCO,
   TESTES_LIGA_DESLIGA,
-  faixaJuncoInicial,
-  proximaFaixaJunco,
-  rotuloFaixaJunco,
   aplicarTestesIniciais,
   ligadoInicial,
   nitidezInicial,
@@ -32,23 +27,6 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(nitidezInicial('', '0.8')).toBe(0.8);
     expect(nitidezInicial('', null)).toBe(NITIDEZ_PADRAO);
     expect(nitidezInicial('', 'lixo')).toBe(NITIDEZ_PADRAO);
-  });
-
-  it('B40: a FAIXA DO JUNCO cicla A → B → C → A; a URL vence o guardado, padrão A', () => {
-    expect(proximaFaixaJunco('A').nome).toBe('B');
-    expect(proximaFaixaJunco('C').nome).toBe('A');
-    expect(proximaFaixaJunco('x').nome).toBe('A');
-    // B43: a padrão é 0,6 · 0,9 u.
-    expect(rotuloFaixaJunco('A')).toBe('FAIXA DO JUNCO: A (0,6 · 0,9 u)');
-    expect(rotuloFaixaJunco('B')).toBe('FAIXA DO JUNCO: B (0,75 · 0,9 u)');
-    expect(rotuloFaixaJunco('C')).toBe('FAIXA DO JUNCO: C (0,6 · 1,2 u)');
-    expect(faixaJuncoInicial('?faixaJunco=c', 'B').nome).toBe('C');
-    expect(faixaJuncoInicial('', 'B').nome).toBe('B');
-    expect(faixaJuncoInicial('', 'lixo')).toBe(FAIXAS_JUNCO[0]);
-    const antes = { ...ESTILO_FAIXA_JUNCO };
-    aplicarTestesIniciais({ nitidez: 1, fxaaForcado: true }, '?faixaJunco=B', () => null);
-    expect(ESTILO_FAIXA_JUNCO).toMatchObject({ nome: 'B', forca: 0.75, largura: 0.9 });
-    Object.assign(ESTILO_FAIXA_JUNCO, antes);
   });
 
   it('a nitidez cicla 0 → 0,4 → 0,6 → 0,8 → 1 → 0, padrão 1', () => {
@@ -85,12 +63,14 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     ]);
     // TESTES DA VERSÃO: só desempenho, escolhas visuais abertas e entregas ainda não vistas.
     expect(ids(corte('id="testesBox"', 'id="sombraBox"'))).toEqual([
-      'testeSomMistura', 'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas',
-      'testeOrdemOpacos', 'testeMediump', 'testeAtributosCompactos', 'testeCaminhoContorno', 'testeCorCaminho',
-      'testeFaixaJunco', 'testeSoproBote', 'testeRastroAgua', 'testeSombraArbusto',
+      'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas',
+      'testeOrdemOpacos', 'testeMediump', 'testeAtributosCompactos',
+      'testeRastroAgua', 'testeSombraArbusto',
       'testeManchaContato',
     ]);
-    for (const id of ['testeCaminhoPorCima', 'testeJuncoLonge', 'testeSombraJunco', 'testeCenarioVivo', 'testePuloAuto',
+    // T1b: o aprovado no teste guiado sai com o liga/desliga.
+    for (const id of ['testeSomMistura', 'testeCaminhoContorno', 'testeCorCaminho', 'testeFaixaJunco', 'testeSoproBote',
+      'testeCaminhoPorCima', 'testeJuncoLonge', 'testeSombraJunco', 'testeCenarioVivo', 'testePuloAuto',
       'testeContato', 'testeCacadores', 'testeVagalume', 'testeBorboleta', 'testeLibelula', 'testeFloresNaGrama',
       'testeFloresVento', 'testeVentoVisivel', 'testeFrutosChao', 'testeVentoPulo', 'testeCaidas', 'testeIntensidadeRastro']) {
       expect(html).not.toContain(`id="${id}"`);

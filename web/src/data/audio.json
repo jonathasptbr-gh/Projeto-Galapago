@@ -1,6 +1,6 @@
 {
   "_leia": "AU1 — áudio mínimo (docs/conceito/audio.md). Volumes 0..1 multiplicam o volume geral do jogador. Distâncias em metros (unidades da cena), medidas da FONTE até a CRIATURA; o pan vem da câmera (o ouvinte). Os arquivos estão em web/public/audio (origem em CREDITOS.md); 'cortes' são os inícios (s) de cada golpe dentro do arquivo, e 'golpe' a duração tocada.",
-  "_leia_au1b": "AU1b (operador, 2026-12-17): passos quase calados e no compasso da passada — 'batidas' são as frações do ciclo do clipe de marcha em que sai um passo (o trote, clipe Gallop, uma vez por ciclo; 'metros_por_passo' só vale para animal sem clipe). O 'rocar' (o passo_folhas abafado) toca no lugar do passo em mato alto (sub-bosque: mata >= 'mata'; capim alto da beira: água a até 'beira_m') e num contato do corpo ('contatos': prefixos de evento). Sons de bicho mais baixos. O bloco 'au1' guarda os volumes da 0.1.119 para o botão SOM: AU1b / AU1 (TESTES DA VERSÃO).",
+  "_leia_au1b": "AU1b (operador, 2026-12-17): passos quase calados e no compasso da passada — 'batidas' são as frações do ciclo do clipe de marcha em que sai um passo (o trote, clipe Gallop, uma vez por ciclo; 'metros_por_passo' só vale para animal sem clipe). O 'rocar' (o passo_folhas abafado) toca no lugar do passo em mato alto (sub-bosque: mata >= 'mata'; capim alto da beira: água a até 'beira_m') e num contato do corpo ('contatos': prefixos de evento). Sons de bicho mais baixos. Aprovado no teste guiado (2026-12-17); no T1b saíram o botão SOM: AU1b / AU1 e os volumes da 0.1.119.",
   "padrao": { "ligado": true, "volume": 0.7 },
   "distancia": { "ref": 3, "max": 40, "queda": 1 },
   "passos": {
@@ -39,10 +39,5 @@
     "insetos": { "arquivo": "insetos", "volume": 0.18, "luz_ini": 0.05, "luz_cheia": 0.4 },
     "sapos": { "volume": 0.15, "perto_agua_m": 20, "coaxos_por_s": 0.7 },
     "fogo": { "arquivo": "fogo", "volume": 0.8, "raio": 30, "cheio_com": 8 }
-  },
-  "au1": {
-    "passos": { "volume": 0.5, "volume_correndo": 0.8 },
-    "criatura": { "comer": 0.6, "beber": 0.45, "respiracao": 0.4, "dormir": 0.22, "ganido": 0.65 },
-    "ambiente": { "passaros": 0.4, "insetos": 0.35, "sapos": 0.3 }
   }
 }

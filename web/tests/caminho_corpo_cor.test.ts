@@ -3,11 +3,8 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { FOLGA_CORPO, PathView, inicioDoPontilhado } from '../src/path_view';
 import {
-  CHAVE_CAMINHO_SO_DESTINO, CORES_CAMINHO, COR_CAMINHO_PADRAO, ESTILO_CAMINHO, ORDEM_CORES_CAMINHO,
-  corCaminhoInicial, proximaCorCaminho, rotuloCorCaminho, rotuloModoCaminho, soDestinoInicial,
+  CHAVE_CAMINHO_SO_DESTINO, COR_CAMINHO, ESTILO_CAMINHO, rotuloModoCaminho, soDestinoInicial,
 } from '../src/cor_caminho';
-import { OTIM } from '../src/otim';
-import { aplicarTestesIniciais } from '../src/testes_versao';
 
 const traco = [{ x: 0, y: 0 }, { x: 300, y: 0 }];
 const local = (q: { x: number; y: number }) => ({ x: q.x, z: q.y });
@@ -61,12 +58,9 @@ describe('caminho: o pontilhado começa à frente do corpo (0.1.77)', () => {
   });
 });
 
-describe('caminho: cor menos saturada (0.1.77)', () => {
-  const antes = ESTILO_CAMINHO.cor;
-  afterEach(() => {
-    ESTILO_CAMINHO.cor = antes;
-  });
-
+describe('caminho: cor menos saturada (0.1.77); creme A fixo, sem contorno (T1b)', () => {
+  /** O ouro saturado de antes do 0.1.77. */
+  const ANTIGA = 0xffe066;
   /** Croma (máx − mín dos canais, 0..1). */
   const croma = (hex: number): number => {
     const c = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
@@ -81,77 +75,35 @@ describe('caminho: cor menos saturada (0.1.77)', () => {
     return 0.2126 * l((hex >> 16) & 255) + 0.7152 * l((hex >> 8) & 255) + 0.0722 * l(hex & 255);
   };
 
-  it('cicla A → B → C → ANTIGA → A, rótulo do botão', () => {
-    expect(ORDEM_CORES_CAMINHO).toEqual(['a', 'b', 'c', 'antiga']);
-    let c = COR_CAMINHO_PADRAO;
-    const vistos: string[] = [];
-    for (let i = 0; i < 4; i++) {
-      vistos.push(c);
-      c = proximaCorCaminho(c);
-    }
-    expect(c).toBe(COR_CAMINHO_PADRAO);
-    expect(new Set(vistos).size).toBe(4);
-    expect(rotuloCorCaminho('antiga')).toBe('COR DO CAMINHO: ANTIGA');
-    expect(rotuloCorCaminho('b')).toBe('COR DO CAMINHO: B');
+  it('o creme A é menos saturado que o ouro antigo', () => {
+    expect(COR_CAMINHO).toBe(0xf0e4c2);
+    expect(croma(COR_CAMINHO)).toBeLessThan(croma(ANTIGA) * 0.7);
   });
 
-  it('os três tons novos são menos saturados que o antigo e claros (contraste com o contorno)', () => {
-    expect(CORES_CAMINHO.antiga).toBe(0xffe066);
-    for (const k of ['a', 'b', 'c'] as const) {
-      expect(croma(CORES_CAMINHO[k])).toBeLessThan(croma(CORES_CAMINHO.antiga) * 0.7);
-      // Contraste ≥ 7:1 contra o contorno quase preto (0x1a1206).
-      expect((lum(CORES_CAMINHO[k]) + 0.05) / (lum(0x1a1206) + 0.05)).toBeGreaterThan(7);
-    }
-    expect(COR_CAMINHO_PADRAO).not.toBe('antiga');
-  });
-
-  it('URL vence o guardado, que vence o padrão; valor estranho é ignorado', () => {
-    expect(corCaminhoInicial('?corCaminho=c', 'b')).toBe('c');
-    expect(corCaminhoInicial('?corCaminho=ANTIGA', null)).toBe('antiga');
-    expect(corCaminhoInicial('', 'b')).toBe('b');
-    expect(corCaminhoInicial('?corCaminho=roxo', 'zz')).toBe(COR_CAMINHO_PADRAO);
-    aplicarTestesIniciais({ nitidez: 1, fxaaForcado: false }, '?corCaminho=b', () => null);
-    expect(ESTILO_CAMINHO.cor).toBe('b');
-  });
-
-  it('a troca pinta os pontos, o anel e o diamante na hora', () => {
+  it('pontos, anel e diamante no creme', () => {
     const v = new PathView(new THREE.Scene(), new THREE.Scene());
-    const cores = (): number[] => {
-      const out: number[] = [];
-      for (const o of [v.dots, ...v.marker.children]) {
-        const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial;
-        out.push(m.color.getHex());
-      }
-      return out;
-    };
-    for (const k of ORDEM_CORES_CAMINHO) {
-      ESTILO_CAMINHO.cor = k;
-      v.update(traco, 0, local);
-      const hex = CORES_CAMINHO[k];
-      const c = cores();
-      // pontos, anel, diamante na cor; as cascas escuras ficam no contorno
-      expect(c.filter((h) => h === hex).length).toBe(3);
-    }
+    v.update(traco, 0, local);
+    const cores = [v.dots, ...v.marker.children].map((o) => ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).color.getHex());
+    expect(cores).toEqual([COR_CAMINHO, COR_CAMINHO, COR_CAMINHO]);
   });
 
-  it('o botão existe no index.html com o rótulo do padrão', () => {
+  it('T1b: saíram os botões COR DO CAMINHO e CONTORNO DO CAMINHO', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    expect(html).toContain(`<button id="testeCorCaminho">${rotuloCorCaminho(COR_CAMINHO_PADRAO)}</button>`);
+    expect(html).not.toContain('id="testeCorCaminho"');
+    expect(html).not.toContain('id="testeCaminhoContorno"');
   });
 
-  it('sem contorno (o padrão de 2026-12-17), o tom padrão ainda contrasta com a grama (≥ 3:1)', () => {
-    expect(OTIM.caminhoContorno).toBe(false);
+  it('sem contorno, o creme contrasta com a grama (≥ 3:1)', () => {
     // Verde médio da grama ao sol nas capturas.
     const grama = 0x4f7a2a;
-    expect((lum(CORES_CAMINHO[COR_CAMINHO_PADRAO]) + 0.05) / (lum(grama) + 0.05)).toBeGreaterThan(3);
+    expect((lum(COR_CAMINHO) + 0.05) / (lum(grama) + 0.05)).toBeGreaterThan(3);
   });
 });
 
 describe('CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador, 2026-12-17)', () => {
-  const antes = { so: ESTILO_CAMINHO.soDestino, contorno: OTIM.caminhoContorno };
+  const antes = { so: ESTILO_CAMINHO.soDestino };
   afterEach(() => {
     ESTILO_CAMINHO.soDestino = antes.so;
-    OTIM.caminhoContorno = antes.contorno;
   });
 
   it('padrão PONTILHADO; só o guardado "1" liga SÓ DESTINO; rótulos exatos', () => {
@@ -170,17 +122,14 @@ describe('CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador, 2026-12-17)', (
     expect(grupo).toContain('<button id="caminhoModo">CAMINHO: PONTILHADO</button>');
   });
 
-  it('SÓ DESTINO oculta o pontilhado (e o contorno) e mantém o marcador; volta na hora', () => {
+  it('SÓ DESTINO oculta o pontilhado e mantém o marcador; volta na hora', () => {
     const v = new PathView(new THREE.Scene(), new THREE.Scene());
-    OTIM.caminhoContorno = true;
     ESTILO_CAMINHO.soDestino = true;
     v.update(traco, 0, local);
     expect(v.dots.count).toBe(0);
-    expect(v.contorno.visible).toBe(false);
     expect(v.marker.visible).toBe(true);
     ESTILO_CAMINHO.soDestino = false;
     v.update(traco, 0, local);
     expect(v.dots.count).toBeGreaterThan(5);
-    expect(v.contorno.visible).toBe(true);
   });
 });

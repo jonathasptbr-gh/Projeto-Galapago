@@ -89,8 +89,8 @@ esqueleto ([conceito](../conceito/nucleo.md#esqueleto-jogável)).
   (`Pipeline.cenaPorCima`), sem profundidade: nada da cena os cobre, e a
   névoa e o tilt-shift não os borram. O contorno escuro fino nasce
   **desligado** (operador, 2026-12-17: o tom se lê sozinho). O por cima é
-  fixo desde o R19; o botão CONTORNO DO CAMINHO (padrão OFF), em TESTES DA
-  VERSÃO, troca para comparar (B33; capturas [antes](../estudos/caminho/antes.jpg)
+  fixo desde o R19; sem contorno desde o T1b (escolha do teste guiado do T1;
+  o contorno saiu do código) (B33; capturas [antes](../estudos/caminho/antes.jpg)
   e [depois](../estudos/caminho/depois.jpg)).
 - O pontilhado começa **à frente do corpo** (pedido na 0.1.77;
   `inicioDoPontilhado`): no arco `tracoT` (sob o centro do lobo) mais
@@ -102,10 +102,9 @@ esqueleto ([conceito](../conceito/nucleo.md#esqueleto-jogável)).
   folga; o marcador fica.
 - **Cor do caminho** ([`cor_caminho.ts`](../../web/src/cor_caminho.ts)):
   pontos, anel e diamante do destino num tom só, menos saturado que o ouro
-  antigo, lidos sem o contorno: A creme claro `#f0e4c2` (padrão),
-  B bege acinzentado `#c8bea6`, C dourado apagado `#d6bf78`; ANTIGA
-  `#ffe066`. Botão **COR DO CAMINHO: A/B/C/ANTIGA** em TESTES DA VERSÃO
-  (troca na hora; `?corCaminho=a|b|c|antiga` vence o guardado). Capturas em
+  antigo (`#ffe066`), lido sem o contorno: o creme claro A `#f0e4c2`
+  (`COR_CAMINHO`), escolhido no teste guiado do T1 e fixo no T1b (saíram o
+  botão COR DO CAMINHO e os tons B `#c8bea6` e C `#d6bf78`). Capturas em
   [docs/estudos/caminho](../estudos/caminho/) (`cores_grama_*`,
   `cores_noite_*`, `cores_inverno_*`, `inicio_antes_depois`, `sem_contorno_*`).
 - **CAMINHO: PONTILHADO / SÓ DESTINO** (⚙ › CONTROLE E CÂMERA, opção do
@@ -560,8 +559,7 @@ de [frutos.json](../../dados/frutos.json), em `gasto_evento.esbarrao` e em
   batida do corpo no tronco também conta, no quadro em que ela para. A mesma
   árvore só conta de novo depois que ela se afasta além de 1,8 m (uma
   trombada, um balanço). A **rajada do bote** com VENTO balança cada árvore
-  de fruto a até 3 m da linha do bote quando a crista chega a ela (vale com o
-  SOPRO DO BOTE desligado). Esvaziar uma árvore pede vários balanços. A moita
+  de fruto a até 3 m da linha do bote quando a crista chega a ela. Esvaziar uma árvore pede vários balanços. A moita
   não é derrubada.
 - **Gasto:** o esbarrão gasta o evento `esbarrao` (sede 0,015, como o pulo;
   com a sede zerada não sai); a rajada já pagou o `vento` (fome) ao sair do

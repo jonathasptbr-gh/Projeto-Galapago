@@ -32,7 +32,11 @@
   operador precisa avaliar — um arquivo em `dados/testes_guiados/` (lugar ou
   momento, o que observar, pergunta de 2 a 4 opções com a recomendada, campo
   livre). O teste sai dos dados quando o resultado do operador chega e é
-  aplicado.
+  aplicado. **Quem aplica um resultado tira, no mesmo commit, o teste (ou os
+  passos aprovados) e o liga/desliga do que foi aprovado** (operador,
+  2026-12-17; [T1b](docs/guias/web.md#testes-guiados)): o aprovado fica fixo,
+  sem botão, chave guardada nem parâmetro na URL. O operador faz todos os
+  pendentes numa sessão só e manda um resultado único, por lote.
 - **Teste no aparelho:** o agente diz o que dá para conferir no celular, mas o
   item conta como pronto. Só volta a ser problema quando o operador relatar um
   erro ou o resultado de um teste. Nada fica "pendente de aceite".

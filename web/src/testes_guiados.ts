@@ -7,6 +7,11 @@
  * 4 opções, com uma recomendada, mais o campo para escrever. No fim, o texto
  * do resultado (COPIAR RESULTADO / BAIXAR ARQUIVO).
  *
+ * T1b (operador, 2026-12-17: "faça todos os testes em sequência, não separe
+ * eles; quando for testar, eles são testados todos juntos para gerar um único
+ * relatório"): os pendentes da versão viram UMA sessão (`montarSessao`), com
+ * os passos agrupados por lugar para andar menos, e um resultado só, por lote.
+ *
  * Esta parte é pura (sem DOM): o formato, a validação, os registros de
  * lugares e momentos, as respostas guardadas e o texto do resultado. A tela
  * mora em `testes_guiados_view.ts`.
@@ -35,7 +40,7 @@ export interface PassoGuiado {
   /** Estação fixa do passo (0 primavera … 3 inverno), com `dia` (padrão 12, firme). */
   estacao?: number;
   dia?: number;
-  /** Botões de TESTES DA VERSÃO que o cartão repete (ids do `index.html`). */
+  /** Botões de ⚙ (qualquer seção) que o cartão repete (ids do `index.html`). */
   botoes?: string[];
   /** O que observar e fazer. */
   texto: string;
@@ -50,7 +55,10 @@ export interface TesteGuiado {
   /** O item do roteiro (B45b, R14…); id do teste. */
   lote: string;
   titulo: string;
-  /** A versão em que o teste foi escrito (`0.S.P`). */
+  /**
+   * A versão em que o lote foi publicado e o teste escrito (`0.S.P`). Não é a
+   * versão em jogo: o resultado traz as duas, separadas.
+   */
   versao: string;
   passos: PassoGuiado[];
 }
@@ -107,13 +115,12 @@ export const MOMENTOS_GUIADOS: Readonly<Record<string, MomentoGuiado>> = {
   sons: { nome: 'TESTAR SONS', botao: 'testeSons' },
 };
 
-/** Botões de TESTES DA VERSÃO que um passo pode repetir no cartão. */
-export const BOTOES_DA_VERSAO: readonly string[] = [
-  'testeSomMistura', 'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas',
-  'testeOrdemOpacos', 'testeMediump', 'testeCaminhoContorno', 'testeCorCaminho', 'testeFaixaJunco',
-  'testeSoproBote', 'testeRastroAgua', 'testeSombraArbusto', 'testeManchaContato',
-  'caminhoModo',
-];
+/**
+ * T1b: o passo cita botões de qualquer seção de ⚙ (o R15b precisou da
+ * SOBREVIVÊNCIA); o id só precisa ter forma de id — o teste das cópias confere
+ * que ele existe dentro do `#configPanel` do `index.html`.
+ */
+const BOTAO_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
 /** Dia da estação padrão de um passo com estação (depois da rampa da virada: a estação firme). */
 export const DIA_PADRAO = 12;
@@ -146,7 +153,7 @@ export function validarTeste(t: unknown): string[] {
     if (p.dia !== undefined && p.estacao === undefined) e(`${onde}: dia sem estação`);
     if (p.botoes !== undefined) {
       if (!Array.isArray(p.botoes)) e(`${onde}: botoes é lista`);
-      else for (const b of p.botoes) if (!BOTOES_DA_VERSAO.includes(b)) e(`${onde}: botão fora de TESTES DA VERSÃO (${b})`);
+      else for (const b of p.botoes) if (typeof b !== 'string' || !BOTAO_RE.test(b)) e(`${onde}: id de botão inválido (${String(b)})`);
     }
     if (typeof p.texto !== 'string' || p.texto.trim().length < 10) e(`${onde}: texto do que observar`);
     else if (p.texto.length > 420) e(`${onde}: texto longo demais (${p.texto.length} > 420): o cartão tampa a cena`);
@@ -183,39 +190,92 @@ export interface RespostaGuiada {
   texto: string;
 }
 
-/** O andamento guardado de um teste (até o resultado sair). */
-export interface AndamentoGuiado {
-  chave: string;
-  passo: number;
+/**
+ * O andamento guardado da sessão (até o resultado sair): o passo em que parou
+ * e as respostas, pela chave do passo (`lote@versão/id`). Guardar pela chave,
+ * e não pelo índice, deixa a sessão retomar mesmo se a lista mudar (versão
+ * nova com outro lote): o que foi respondido continua respondido.
+ */
+export interface AndamentoSessao {
+  /** Chave do passo em que parou (`null`: do começo). */
+  atual: string | null;
   respostas: Record<string, RespostaGuiada>;
 }
 
-export const CHAVE_ANDAMENTO = 'galapago-guiados-andamento';
+export const CHAVE_SESSAO = 'galapago-guiados-sessao';
 export const CHAVE_ENTREGUES = 'galapago-guiados-entregues';
+/** O andamento por teste do T1 (antes da sessão única): o jogo apaga. */
+export const CHAVE_ANDAMENTO_ANTIGA = 'galapago-guiados-andamento';
 
-/** Lê o mapa `chave do teste → andamento` (lixo vira vazio). */
-export function lerAndamentos(bruto: string | null): Record<string, AndamentoGuiado> {
-  if (!bruto) return {};
+/** Lê o andamento da sessão (lixo vira vazio). */
+export function lerSessao(bruto: string | null): AndamentoSessao {
+  const vazio: AndamentoSessao = { atual: null, respostas: {} };
+  if (!bruto) return vazio;
   try {
     const v = JSON.parse(bruto) as unknown;
-    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
-    const r: Record<string, AndamentoGuiado> = {};
-    for (const [k, a] of Object.entries(v as Record<string, unknown>)) {
-      if (!a || typeof a !== 'object') continue;
-      const x = a as Partial<AndamentoGuiado>;
-      if (typeof x.passo !== 'number' || !x.respostas || typeof x.respostas !== 'object') continue;
-      const respostas: Record<string, RespostaGuiada> = {};
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return vazio;
+    const x = v as Partial<AndamentoSessao>;
+    const respostas: Record<string, RespostaGuiada> = {};
+    if (x.respostas && typeof x.respostas === 'object' && !Array.isArray(x.respostas)) {
       for (const [id, rr] of Object.entries(x.respostas)) {
-        const q = rr as Partial<RespostaGuiada>;
-        if (!Array.isArray(q.escolhas)) continue;
+        const q = rr as Partial<RespostaGuiada> | null;
+        if (!q || !Array.isArray(q.escolhas)) continue;
         respostas[id] = { escolhas: q.escolhas.filter((n) => Number.isInteger(n)), texto: typeof q.texto === 'string' ? q.texto : '' };
       }
-      r[k] = { chave: k, passo: Math.max(0, Math.floor(x.passo)), respostas };
     }
-    return r;
+    return { atual: typeof x.atual === 'string' ? x.atual : null, respostas };
   } catch {
-    return {};
+    return vazio;
   }
+}
+
+/** Um passo da sessão: o teste dele, o passo e a chave (`lote@versão/id`). */
+export interface PassoDaSessao {
+  teste: TesteGuiado;
+  passo: PassoGuiado;
+  chave: string;
+  /** O lugar em que o passo acontece (o dele, ou o do passo anterior do mesmo teste). */
+  lugar: string;
+  /** A posição do teste nos dados (o resultado sai nessa ordem). */
+  ordemTeste: number;
+}
+
+export function chaveDoPasso(t: Pick<TesteGuiado, 'lote' | 'versao'>, p: Pick<PassoGuiado, 'id'>): string {
+  return `${chaveDoTeste(t)}/${p.id}`;
+}
+
+/**
+ * Os passos de todos os testes numa sequência só, por lugar, para andar
+ * menos: primeiro os que ficam onde ela está (sem lugar), depois um grupo por
+ * lugar, na ordem em que o lugar aparece nos dados. Um passo sem lugar vale o
+ * lugar do passo anterior do mesmo teste (o teste o escreveu para ser visto
+ * ali). Dentro do grupo, a ordem dos dados (a dos passos de cada teste fica).
+ */
+export function montarSessao(testes: readonly TesteGuiado[]): PassoDaSessao[] {
+  const todos: PassoDaSessao[] = [];
+  testes.forEach((t, ordemTeste) => {
+    let lugar = '';
+    for (const p of t.passos) {
+      if (p.lugar) lugar = p.lugar;
+      todos.push({ teste: t, passo: p, chave: chaveDoPasso(t, p), lugar, ordemTeste });
+    }
+  });
+  const ordem: string[] = [''];
+  for (const s of todos) if (!ordem.includes(s.lugar)) ordem.push(s.lugar);
+  return ordem.flatMap((l) => todos.filter((s) => s.lugar === l));
+}
+
+/** Onde retomar: o passo guardado, se ainda está na sessão; senão o primeiro sem resposta (ou o primeiro). */
+export function passoParaRetomar(sessao: readonly PassoDaSessao[], a: AndamentoSessao): number {
+  const i = a.atual ? sessao.findIndex((s) => s.chave === a.atual) : -1;
+  if (i >= 0) return i;
+  const j = sessao.findIndex((s) => !respondido(a.respostas[s.chave]));
+  return j >= 0 ? j : 0;
+}
+
+/** A sessão já começou (algo guardado que vale nela). */
+export function sessaoComecada(sessao: readonly PassoDaSessao[], a: AndamentoSessao): boolean {
+  return sessao.some((s) => s.chave === a.atual || a.respostas[s.chave] !== undefined);
 }
 
 /** Lê a lista de chaves entregues (resultado copiado ou baixado). */
@@ -262,10 +322,11 @@ export function dataCurta(d: Date): string {
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;
 }
 
+/** As respostas de um teste, na ordem dos passos dele (`respostas` pela chave do passo). */
 function linhasDasRespostas(t: TesteGuiado, respostas: Record<string, RespostaGuiada>, md: boolean): string[] {
   const out: string[] = [];
   t.passos.forEach((p, i) => {
-    const r = respostas[p.id];
+    const r = respostas[chaveDoPasso(t, p)];
     out.push(md ? `${i + 1}. **${p.pergunta}**` : `${i + 1}. ${p.pergunta}`);
     const marcadas = (r?.escolhas ?? []).map((k) => p.opcoes[k]).filter(Boolean);
     const recomendada = p.opcoes.find((o) => o.recomendada);
@@ -280,41 +341,73 @@ function linhasDasRespostas(t: TesteGuiado, respostas: Record<string, RespostaGu
   return out;
 }
 
-/** O texto curto para colar no chat (COPIAR RESULTADO). */
-export function textoResultado(t: TesteGuiado, respostas: Record<string, RespostaGuiada>, ctx: ContextoResultado): string {
-  const cab = [
-    `TESTE GUIADO ${t.lote} — ${t.titulo}`,
-    `versão ${ctx.versaoJogo}${ctx.versaoJogo !== t.versao ? ` (teste da ${t.versao})` : ''} · ${ctx.data}`,
+/** Os testes da sessão, na ordem dos dados (o resultado sai por lote, nessa ordem). */
+export function testesDaSessao(sessao: readonly PassoDaSessao[]): TesteGuiado[] {
+  const r: PassoDaSessao[] = [];
+  for (const s of sessao) if (!r.some((x) => x.teste === s.teste)) r.push(s);
+  return r.sort((a, b) => a.ordemTeste - b.ordemTeste).map((s) => s.teste);
+}
+
+function contagem(testes: readonly TesteGuiado[], respostas: Record<string, RespostaGuiada>): { passos: number; respondidos: number } {
+  let passos = 0, respondidos = 0;
+  for (const t of testes) for (const p of t.passos) {
+    passos++;
+    if (respondido(respostas[chaveDoPasso(t, p)])) respondidos++;
+  }
+  return { passos, respondidos };
+}
+
+const plural = (n: number, um: string, varios: string): string => `${n} ${n === 1 ? um : varios}`;
+
+/**
+ * O texto curto para colar no chat (COPIAR RESULTADO): um só, com todos os
+ * lotes. O cabeçalho traz a versão EM JOGO; cada lote, a versão em que foi
+ * publicado (o teste da 0.1.139 respondido na 0.1.145 diz as duas).
+ */
+export function textoResultado(testes: readonly TesteGuiado[], respostas: Record<string, RespostaGuiada>, ctx: ContextoResultado): string {
+  const c = contagem(testes, respostas);
+  const out = [
+    `TESTES GUIADOS — versão do jogo ${ctx.versaoJogo} · ${ctx.data}`,
+    `${plural(testes.length, 'lote', 'lotes')} · ${plural(c.passos, 'passo', 'passos')} · ${c.respondidos} respondidos`,
   ];
-  return [...cab, ...linhasDasRespostas(t, respostas, false)].join('\n');
+  for (const t of testes) {
+    out.push('', `[${t.lote}] ${t.titulo} (lote publicado na ${t.versao})`, ...linhasDasRespostas(t, respostas, false));
+  }
+  return out.join('\n');
 }
 
 /** O mesmo em Markdown, com o aparelho e o renderizador (BAIXAR ARQUIVO). */
-export function markdownResultado(t: TesteGuiado, respostas: Record<string, RespostaGuiada>, ctx: ContextoResultado): string {
-  return [
-    `# Teste guiado ${t.lote} — ${t.titulo}`,
+export function markdownResultado(testes: readonly TesteGuiado[], respostas: Record<string, RespostaGuiada>, ctx: ContextoResultado): string {
+  const c = contagem(testes, respostas);
+  const out = [
+    `# Testes guiados — versão ${ctx.versaoJogo}`,
     '',
-    `- versão do jogo: ${ctx.versaoJogo} (teste escrito na ${t.versao})`,
+    `- versão do jogo: ${ctx.versaoJogo}`,
     `- data: ${ctx.data}`,
     `- aparelho: ${ctx.aparelho || '—'}`,
     `- renderizador: ${ctx.renderizador || '—'}`,
-    '',
-    '## Respostas',
-    '',
-    ...linhasDasRespostas(t, respostas, true),
-    '',
-  ].join('\n');
+    `- ${plural(testes.length, 'lote', 'lotes')}, ${plural(c.passos, 'passo', 'passos')}, ${c.respondidos} respondidos`,
+  ];
+  for (const t of testes) {
+    out.push('', `## ${t.lote} — ${t.titulo}`, '', `_lote publicado na ${t.versao}_`, '', ...linhasDasRespostas(t, respostas, true));
+  }
+  out.push('');
+  return out.join('\n');
 }
 
-/** `galapago-teste-guiado-B45b-2026-12-17.md`. */
-export function nomeDoArquivo(t: Pick<TesteGuiado, 'lote'>, data: string): string {
-  return `galapago-teste-guiado-${t.lote.replace(/[^A-Za-z0-9-]/g, '')}-${data.slice(0, 10)}.md`;
+/** `galapago-testes-guiados-0.1.145-2026-12-17.md`. */
+export function nomeDoArquivo(versaoJogo: string, data: string): string {
+  return `galapago-testes-guiados-${versaoJogo.replace(/[^0-9A-Za-z.]/g, '')}-${data.slice(0, 10)}.md`;
 }
 
-/** Rótulo do teste na lista de ⚙. */
-export function rotuloDaLista(t: TesteGuiado, andamento?: AndamentoGuiado): string {
-  const n = t.passos.length;
-  const feitos = andamento ? t.passos.filter((p) => respondido(andamento.respostas[p.id])).length : 0;
-  const estado = feitos > 0 ? ` · ${feitos}/${n} RESPONDIDOS` : ` · ${n} ${n === 1 ? 'PASSO' : 'PASSOS'}`;
-  return `${t.lote} · ${t.titulo.toUpperCase()}${estado}`;
+/** O resumo da sessão na lista de ⚙ ("3 LOTES · 9 PASSOS: B45b, B49, R14"). */
+export function rotuloDaSessao(sessao: readonly PassoDaSessao[]): string {
+  const lotes = testesDaSessao(sessao).map((t) => t.lote);
+  return `${plural(lotes.length, 'LOTE', 'LOTES')} · ${plural(sessao.length, 'PASSO', 'PASSOS')}: ${lotes.join(', ')}`;
+}
+
+/** O botão de entrada: COMEÇAR, ou CONTINUAR do passo em que parou. */
+export function rotuloDoComecar(sessao: readonly PassoDaSessao[], a: AndamentoSessao): string {
+  if (!sessaoComecada(sessao, a)) return `COMEÇAR (${plural(sessao.length, 'PASSO', 'PASSOS')})`;
+  return `CONTINUAR · PASSO ${passoParaRetomar(sessao, a) + 1} DE ${sessao.length}`;
 }
