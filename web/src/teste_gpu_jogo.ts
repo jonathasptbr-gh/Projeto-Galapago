@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { configurarQualidadeAgua } from './agua_relevo_view';
 import { OTIM } from './otim';
+import { definirCartaoAjustadoCopas } from './flora_detalhada';
 import { etapasPintura } from './estilo_pintura';
 import type { PerfilQualidade } from './qualidade';
 import type { Pipeline } from './render';
@@ -276,6 +277,18 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'copas-sem-prepasse',
       rotulo: 'copas sem o pré-passe de profundidade (AC1)',
       aplicar: () => trocarOtim({ prepasseCopasT3: false }),
+    },
+    {
+      // AC7b: o bloco DESLIGA o cartão ajustado das copas T3 (o triângulo e o
+      // quadrado inteiros; os atributos das duas formas ficam guardados, a
+      // troca não sobe nada depois da 1ª vez). Negativo = quanto o contorno poupa.
+      id: 'copa-sem-cartao-ajustado',
+      rotulo: 'copas com o cartão inteiro (sem o contorno, AC7b)',
+      aplicar: () => {
+        const antes = OTIM.cartaoAjustadoCopas;
+        definirCartaoAjustadoCopas(false);
+        return () => definirCartaoAjustadoCopas(antes);
+      },
     },
     {
       // AC8: o bloco DESLIGA a ordem dos opacos (volta a ordem do three:

@@ -5,8 +5,8 @@ import camera3dJson from '../src/data/camera3d.json';
 import folhagemJson from '../src/data/folhagem.json';
 import floraJson from '../public/data/flora.json';
 import type { ChaoUniforms } from '../src/chao_view';
-import { validarFloraT3 } from '../src/copa_t3_view';
-import { criarSistemaFlora, definirFolhagemT3, reiniciarFolhagemT3ParaTeste, type FloraAsset } from '../src/flora_detalhada';
+import { ajustarCartoesT3, lerContornosT3, validarFloraT3 } from '../src/copa_t3_view';
+import { criarSistemaFlora, definirCartaoAjustadoCopas, definirFolhagemT3, reiniciarFolhagemT3ParaTeste, type FloraAsset } from '../src/flora_detalhada';
 import { criarFolhagem } from '../src/folhagem_view';
 import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { criarOclusao } from '../src/oclusao_view';
@@ -26,6 +26,8 @@ const MAPA = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
 const VEGETACAO = gerarVegetacaoDaJanela(MAPA);
 const T3_JSON = readFileSync('public/data/flora_t3.json', 'utf8');
 const MALHAS = validarFloraT3(JSON.parse(T3_JSON));
+// AC7b: a copa vai com o cartão ajustado (`cartaoAjustadoCopas` ligada).
+const CONTORNOS = lerContornosT3(JSON.parse(T3_JSON))!;
 
 const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
 
@@ -35,6 +37,7 @@ describe('D-L3 revertido: a copa T3 sombreia rendada', () => {
     vi.restoreAllMocks();
     reiniciarFolhagemT3ParaTeste();
     definirFolhagemT3(true);
+    definirCartaoAjustadoCopas(true);
   });
 
   it('passe de sombra: a malha de cartões da T3 com o recorte do atlas, sem forma opaca', async () => {
@@ -55,18 +58,28 @@ describe('D-L3 revertido: a copa T3 sombreia rendada', () => {
     const camadaSombra = new THREE.Layers();
     let triT3 = 0;
     let copasT3 = 0;
-    cena.grupo.updateMatrixWorld(true);
-    cena.grupo.traverse((o) => {
-      const m = o as THREE.InstancedMesh;
-      if (!m.isInstancedMesh || !m.castShadow || !m.layers.test(camadaSombra)) return;
-      const depth = m.customDepthMaterial as THREE.Material | undefined;
-      if (depth?.name !== 'sombra-copa-t3') return;
-      copasT3++;
-      // A geometria do passe é a da copa: os cartões inteiros da malha T3.
-      const nome = m.userData.malha as string;
-      expect(tris(m.geometry)).toBe(MALHAS[nome].tri);
-      triT3 += tris(m.geometry) * m.count;
-    });
+    const contar = (ajustado: boolean): void => {
+      triT3 = 0;
+      copasT3 = 0;
+      cena.grupo.updateMatrixWorld(true);
+      cena.grupo.traverse((o) => {
+        const m = o as THREE.InstancedMesh;
+        if (!m.isInstancedMesh || !m.castShadow || !m.layers.test(camadaSombra)) return;
+        const depth = m.customDepthMaterial as THREE.Material | undefined;
+        if (depth?.name !== 'sombra-copa-t3') return;
+        copasT3++;
+        // A geometria do passe é a da copa: os cartões da malha T3 (ajustados ao contorno, AC7b, ou inteiros).
+        const nome = m.userData.malha as string;
+        expect(tris(m.geometry)).toBe(ajustado ? ajustarCartoesT3(MALHAS[nome], CONTORNOS).tri : MALHAS[nome].tri);
+        triT3 += tris(m.geometry) * m.count;
+      });
+    };
+    // AC7b: desligado, ao vivo, volta a malha inteira (a contagem de antes); ligado de novo, a ajustada.
+    definirCartaoAjustadoCopas(false);
+    contar(false);
+    expect(triT3).toBe(262005);
+    definirCartaoAjustadoCopas(true);
+    contar(true);
     // Nenhum filho de sombra (a forma opaca do 83c0e0a) e nenhuma copa T3 fora da sombra.
     cena.grupo.traverse((o) => expect(o.name.endsWith(':sombra')).toBe(false));
     const copas = cena.grupo.children.filter((c) => c.name.startsWith('flora:Folhas_')) as THREE.InstancedMesh[];
@@ -74,7 +87,8 @@ describe('D-L3 revertido: a copa T3 sombreia rendada', () => {
     expect(copasT3).toBe(copas.length);
     // Contagem exata da janela inteira (a câmera da sombra corta pelo alcance dela).
     console.info(`[D-L3 revertido] copas T3 na sombra: ${copasT3} malhas, ${triT3} triângulos`);
-    expect(triT3).toMatchInlineSnapshot(`262005`);
+    // AC7b: 262 005 com os cartões inteiros; o contorno (ramo 1 → 2 triângulos, tufo 2 → 4) dá 1,86×.
+    expect(triT3).toMatchInlineSnapshot(`487662`);
     sistema.descartar();
   });
 });

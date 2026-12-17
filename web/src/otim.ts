@@ -282,6 +282,17 @@ export const OTIM = {
    */
   cartaoAjustado: true,
   /**
+   * AC7b: o cartão de ramo e o billboard do miolo das copas T3 viram o
+   * polígono ajustado ao alfa da célula (`flora_t3.json` › `contornos`,
+   * `copa_t3_view.ajustarCartoesT3`): ramo 4 vértices e 2 triângulos no lugar
+   * de 3 e 1, com 79 % da área; tufo 6 e 4 no lugar de 4 e 2, com 84 %. A
+   * gêmea do pré-passe e a sombra leem a mesma geometria. A troca refaz os
+   * atributos da copa (guardados das duas formas: a volta não sobe nada).
+   * Trocar só por `flora_detalhada.definirCartaoAjustadoCopas`. Desligada:
+   * o triângulo e o quadrado inteiros, como antes.
+   */
+  cartaoAjustadoCopas: true,
+  /**
    * AC8: ordem dos opacos (`ordem_opacos`). Depois da ordem do three
    * (`renderOrder`, id do material, distância), cada trecho da lista é partido
    * de forma estável: quem grava profundidade sem `discard` (chão, plantas sem

@@ -5,7 +5,7 @@ import { emRamos } from './geometry.mjs';
 import { ARVORES, generate } from './cli.mjs';
 import { generateF1 } from './cli-f1.mjs';
 import { generateFrias } from './frias.mjs';
-import { ATLAS, T3, copaT3, especieDaCopa, gerarAtlas, png } from './t3.mjs';
+import { ATLAS, CONTORNO_T3, T3, contornosT3, copaT3, especieDaCopa, gerarAtlas, png } from './t3.mjs';
 
 /**
  * As copas de todas as árvores (F0 e F1), mesmas sementes e nomes dos assets
@@ -34,8 +34,10 @@ export function empacotarT3(registro) {
   let triangulos = 0;
   for (const m of Object.values(meshes)) triangulos += m.tri;
   return {
-    _leia: 'Folhagem E (T3) gerada por `node tools/flora/cli-estilo.mjs`: as copas Folhas_* em cartões de ramo (uv no atlas flora_t3_atlas.png) e billboards de volume (b = canto x, canto y, lado, sorteio da queda; lado 0 = cartão). Substitui as copas do estilo nas qualidades alta e média. Não editar à mão.',
-    meta: { origem: 'oficina F0 + F1 em ramos (tools/flora/t3.mjs)', t3: T3, atlas: { arquivo: 'flora_t3_atlas.png', largura: ATLAS.largura, altura: ATLAS.altura, ganho: ATLAS.ganho }, malhas: Object.keys(meshes).length, triangulos },
+    _leia: 'Folhagem E (T3) gerada por `node tools/flora/cli-estilo.mjs`: as copas Folhas_* em cartões de ramo (uv no atlas flora_t3_atlas.png) e billboards de volume (b = canto x, canto y, lado, sorteio da queda; lado 0 = cartão) e, em contornos, o polígono ajustado de cada célula de ramo e de tufo (AC7b: x, y na célula; o jogo troca o cartão por ele). Substitui as copas do estilo nas qualidades alta e média. Não editar à mão.',
+    meta: { origem: 'oficina F0 + F1 em ramos (tools/flora/t3.mjs)', t3: T3, atlas: { arquivo: 'flora_t3_atlas.png', largura: ATLAS.largura, altura: ATLAS.altura, ganho: ATLAS.ganho }, contorno: CONTORNO_T3, malhas: Object.keys(meshes).length, triangulos },
+    // AC7b: o polígono ajustado de cada célula de ramo e de tufo (o jogo troca o cartão por ele: `ajustarCartoesT3`).
+    contornos: contornosT3(),
     meshes,
   };
 }

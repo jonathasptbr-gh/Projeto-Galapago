@@ -703,9 +703,39 @@ caminho antigo no mesmo build.
   some são lascas de 1 px na borda do gramado (cartão de lado no mip alto),
   não lâmina ([prints](../estudos/ac7/)). Chave `cartaoAjustado` (ligada;
   desligada: o quadrado de antes). Etapa `grama-sem-cartao-ajustado` no TESTE
-  DE GPU; botão CARTÃO AJUSTADO. Teste: `ac7_cartao_ajustado`. As copas T3 não
-  mudaram: o cartão de ramo já é um triângulo (79 % vazio) e o billboard do
-  miolo um quadrado (64 % vazio); a geometria delas sai de `tools/flora/t3.mjs`.
+  DE GPU; botão CARTÃO AJUSTADO. Teste: `ac7_cartao_ajustado`.
+- **Cartão ajustado nas copas T3 (AC7b):** o cartão de ramo era o triângulo
+  inteiro da célula (79 % vazio) e o billboard do miolo e da capa o quadrado
+  inteiro (64 % vazio). A oficina (`contornosT3` em
+  [`tools/flora/t3.mjs`](../../tools/flora/t3.mjs)) grava no `flora_t3.json`
+  (`contornos`) um polígono convexo por célula de ramo e de tufo: o casco do
+  alfa que o `RECORTE` da copa deixa passar (mips 0..4 do atlas inteiro, em
+  caixa, bilinear, no corte do lod mais alto em que o nível pesa), 1,5 texel de
+  margem, recortado pela forma de antes e simplificado por fora. O jogo
+  (`ajustarCartoesT3` em [`copa_t3_view.ts`](../../web/src/copa_t3_view.ts),
+  chamado em `flora_detalhada` ao montar a copa) troca cada cartão pelo
+  polígono em leque: o ramo por baricêntrica do triângulo de antes (posição,
+  normal, cor, pêndulo), o billboard no mesmo centro com o canto e o uv novos.
+  Teto pela área poupada por vértice a mais (a flora vai indexada à tela e à
+  sombra, então n vértices e n − 2 triângulos): ramo 4 vértices e 2
+  triângulos (era 3 e 1), 79 % da área; tufo 6 e 4 (era 4 e 2), 84 % (uma
+  célula fica no quadrado). Os passos seguintes (ramo 5: 67 %; tufo 7: 79 %)
+  poupam menos de 0,04 u² por vértice e não entraram. Triângulos das copas
+  no pacote: 28 040 → 53 548 (1,9×). A gêmea do pré-passe (AC1) e a sombra
+  leem a mesma geometria. Chave `cartaoAjustadoCopas` (ligada), trocada só
+  por `definirCartaoAjustadoCopas` (troca ao vivo; as duas formas ficam
+  guardadas). Etapa `copa-sem-cartao-ajustado` no TESTE DE GPU; botão
+  CARTÃO AJUSTADO NAS COPAS. Testes: `tools/flora/t3_contorno` (o polígono
+  cobre todo alfa acima do corte numa grade 2× mais fina, área, teto),
+  `ac7b_copa_contorno` e `sombra_t3_rendada` (na janela da mata, a copa na
+  sombra vai de 262 005 a 487 662 triângulos, e a troca ao vivo volta aos
+  262 005). SwiftShader, semente 42, desligada × ligada
+  ([prints](../estudos/ac7b/)): a copa é a mesma ao olho (a cor e a normal do
+  ramo saem por baricêntrica: 0,4 % de longe e 0,7 % de perto dos pixels
+  mudam mais de 16 níveis); somem pontinhos na borda da sombra das copas,
+  onde o mapa de sombra lê o atlas no mip 5 ou acima (entrar com o mip 5
+  levaria o tufo de 84 % para 94 % da área). Triângulos do quadro: 405 k →
+  498 k de longe, 306 k → 384 k de perto.
 - **Ordem dos opacos (AC8):** [`ordem_opacos.ts`](../../web/src/ordem_opacos.ts),
   gancho de uma linha no `Pipeline.render`. O three ordena os opacos por
   grupo, `renderOrder`, **id do material** (não por programa), variante e
@@ -939,6 +969,7 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 | FXAA NA ALTA | **LIGADO** / DESLIGADO | FXAA na ALTA em 720p com a nitidez (corte 2 em vez de 1,7; AC4) | `?fxaaAlta=0` | `galapago-teste-fxaa-alta` |
 | LÂMINA MÍNIMA | **ON** / OFF | espessura mínima da cerda (`laminaMinima`, AC3) | `?laminaMinima=0` | `galapago-teste-lamina-minima` |
 | CARTÃO AJUSTADO | **ON** / OFF | cartão da grama no contorno da lâmina ou no quadrado inteiro (`cartaoAjustado`, AC7) | `?cartaoAjustado=0` | `galapago-teste-cartao-ajustado` |
+| CARTÃO AJUSTADO NAS COPAS | **ON** / OFF | ramo e miolo das copas T3 no contorno do desenho ou no triângulo e no quadrado inteiros (`cartaoAjustadoCopas`, AC7b); troca ao vivo | `?cartaoAjustadoCopas=0` | `galapago-teste-cartao-ajustado-copas` |
 | ORDEM DOS OPACOS | **ON** / OFF | `ordemOpacos` (AC8) | `?ordemOpacos=0` | `galapago-teste-ordem-opacos` |
 | MEDIUMP | **ON** / OFF | `mediumpFragmento` (AC5); recompila a grama, a copa e o chão no próximo quadro, sem recarregar | `?mediump=0` | `galapago-teste-mediump` |
 | VIRADA DA ESTAÇÃO | ação, não preferência | pula o relógio ao meio da próxima virada (dia 3, 12 h; grama, chão e copas a 50 %; AC10, [clima](clima.md)) | — | — |
@@ -1060,7 +1091,9 @@ quadros).
   custa), grama com o cartão quadrado (AC7, `cartaoAjustado` desligado no
   bloco; nenhum programa novo: negativa = quanto o contorno poupa), copas
   (folhas), copas sem o pré-passe (`prepasseCopasT3` desligado no bloco:
-  negativa = o pré-passe das copas poupa), opacos sem a ordem do AC8
+  negativa = o pré-passe das copas poupa), copas com o cartão inteiro (AC7b,
+  `cartaoAjustadoCopas` desligado no bloco; nenhum programa novo, as duas
+  formas guardadas: negativa = quanto o contorno poupa), opacos sem a ordem do AC8
   (`ordemOpacos` desligado no bloco: negativa = a ordem poupa), grama, copa e
   chão sem o `mediump` no fragmento (AC5, `mediumpFragmento` desligado no
   bloco; o programa todo `highp` compila no 1º bloco, descartado: negativa =

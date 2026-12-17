@@ -660,3 +660,168 @@ export function vaosDoRamo(atlas, especie, v = 0) {
   }
   return vaos;
 }
+
+// --- AC7b: o cartão ajustado ao contorno ------------------------------------
+
+/**
+ * AC7b (o AC7 da grama nas copas T3): o cartão de ramo era o triângulo
+ * inteiro da célula (79 % vazio) e o billboard do miolo o quadrado inteiro
+ * (64 % vazio). Para cada célula de ramo e de tufo do atlas sai daqui um
+ * polígono convexo (no espaço da célula, 0..1, y para baixo) que cobre tudo o
+ * que o recorte da copa (`copa_t3_view`, `RECORTE`: alfa × (1 + 0,35·lod) ≥
+ * 0,5) pode deixar passar, e o jogo troca o cartão por ele (`ajustarCartoesT3`,
+ * chave `cartaoAjustadoCopas`). Conservador, como o da grama:
+ *
+ * - os mips 0..`niveis` do atlas INTEIRO (caixa 2×2, a do `generateMipmap`;
+ *   a borda da célula lê o vizinho, como na GPU), cada um no filtro bilinear
+ *   e no corte mais baixo em que ele ainda pesa no trilinear (lod = nível + 1);
+ * - `margem` texels (do nível 0) em volta do casco;
+ * - recortado pela forma de antes (o triângulo do ramo ou o quadrado do tufo:
+ *   nada novo aparece) e simplificado por fora, sem sair dela, até o teto de
+ *   vértices do tipo.
+ *
+ * O teto (medido, média das 55 células; a área em fração da forma de antes):
+ * ramo 3 → 100 %, 4 → 79 %, 5 → 67 %, 6 → 64 %, 7 → 62,5 %, casco 62 %; tufo
+ * 4 → 99 %, 5 → 90 %, 6 → 84 %, 7 → 79 %, 8 → 76,5 %, casco 74,5 %. A
+ * geometria vai indexada à tela e à sombra (lote 6): o polígono de n vértices
+ * custa n vértices e n − 2 triângulos. No pacote há 20 542 cartões de ramo
+ * (0,22 u² cada, em média) e 2 558 billboards (0,63 u²): a área poupada POR
+ * VÉRTICE a mais é ramo 3 → 4 0,046 u², 4 → 5 0,027, 5 → 6 0,006; tufo 4 → 6
+ * 0,047, 6 → 7 0,033, 7 → 8 0,016. O equilíbrio: cada vértice a mais tem de
+ * poupar ≥ 0,04 u² (~45 px de perto), então o ramo para no 4 (+1 vértice e +1
+ * triângulo, −21 % de área) e o tufo no 6 (+2 e +2, −16 %). Os triângulos da
+ * copa sobem 1,9× (28 040 → ~53 700 no pacote; com 5 e 7 seriam 2,7×, para
+ * −33 % e −21 %). A medida no aparelho (`copa-sem-cartao-ajustado`) decide se
+ * vale o próximo passo ou se volta.
+ */
+export const CONTORNO_T3 = Object.freeze({ niveis: 4, grade: 256, margem: 1.5, verticesRamo: 4, verticesTufo: 6 });
+
+/** A forma de antes no espaço da célula (anti-horário pela `cruz2`, y para baixo). */
+export const FORMA_RAMO = Object.freeze([[0, 1], [0.5, 0], [1, 1]].map(p => Object.freeze(p)));
+export const FORMA_TUFO = Object.freeze([[0, 0], [1, 0], [1, 1], [0, 1]].map(p => Object.freeze(p)));
+
+const cruz2 = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+/** Área com sinal (positiva no sentido da `cruz2`). */
+export const areaPoligono = p => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
+/** Casco convexo (cadeia monótona), sem colineares. */
+export function cascoConvexo(pontos) {
+  const p = [...pontos].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const lado = lista => { const out = []; for (const q of lista) { while (out.length >= 2 && cruz2(out[out.length - 2], out[out.length - 1], q) <= 0) out.pop(); out.push(q); } return out; };
+  return lado(p).slice(0, -1).concat(lado([...p].reverse()).slice(0, -1));
+}
+/** Dentro do polígono convexo `reg` (com folga). */
+export const dentroDoConvexo = (reg, q, folga = 1e-9) => reg.every((a, i) => cruz2(a, reg[(i + 1) % reg.length], q) >= -folga);
+/** Sutherland–Hodgman: `p` recortado pelo convexo `reg`. */
+function recortarConvexo(p, reg) {
+  let out = p;
+  for (let i = 0; i < reg.length && out.length; i++) {
+    const a = reg[i], b = reg[(i + 1) % reg.length], ent = out;
+    out = [];
+    for (let j = 0; j < ent.length; j++) {
+      const P = ent[j], Q = ent[(j + 1) % ent.length], dp = cruz2(a, b, P), dq = cruz2(a, b, Q);
+      if (dp >= 0) out.push(P);
+      if ((dp >= 0) !== (dq >= 0)) { const t = dp / (dp - dq); out.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]); }
+    }
+  }
+  return cascoConvexo(out);
+}
+/** Simplifica por fora (contém a entrada), sem sair de `reg`, até `n` vértices; `null` se não dá. */
+export function simplificarPorFora(poligono, n, reg) {
+  let p = poligono.map(q => [q[0], q[1]]);
+  while (p.length > n) {
+    let melhor = -1, menor = Infinity, ponto = null;
+    for (let i = 0; i < p.length; i++) {
+      const m = p.length, a = p[(i - 1 + m) % m], b = p[i], c = p[(i + 1) % m], d = p[(i + 2) % m];
+      const r = [b[0] - a[0], b[1] - a[1]], s = [c[0] - d[0], c[1] - d[1]], den = r[0] * s[1] - r[1] * s[0];
+      if (Math.abs(den) < 1e-12) continue;
+      const t = ((c[0] - b[0]) * s[1] - (c[1] - b[1]) * s[0]) / den, w = ((c[0] - b[0]) * r[1] - (c[1] - b[1]) * r[0]) / den;
+      if (t < 0 || w < 0) continue;
+      const q = [b[0] + t * r[0], b[1] + t * r[1]];
+      if (!dentroDoConvexo(reg, q)) continue;
+      const area = Math.abs(areaPoligono([b, q, c]));
+      if (area < menor) { menor = area; melhor = i; ponto = q; }
+    }
+    if (melhor < 0) return null;
+    const j = (melhor + 1) % p.length;
+    p = cascoConvexo(p.flatMap((q, i) => (i === melhor ? [ponto] : i === j ? [] : [q])));
+  }
+  return p;
+}
+
+/** A cadeia de mips do alfa do atlas inteiro (caixa 2×2), níveis 0..`ate`. */
+export function mipsDoAtlas(atlas, ate = CONTORNO_T3.niveis) {
+  const { largura: W, altura: H } = atlas;
+  const a = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) a[i] = atlas.rgba[i * 4 + 3] / 255;
+  const niveis = [{ w: W, h: H, a }];
+  while (niveis.length <= ate) {
+    const p = niveis[niveis.length - 1], w = p.w >> 1, h = p.h >> 1, b = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = 2 * y * p.w + 2 * x; b[y * w + x] = (p.a[k] + p.a[k + 1] + p.a[k + p.w] + p.a[k + p.w + 1]) / 4; }
+    niveis.push({ w, h, a: b });
+  }
+  return niveis;
+}
+/** Bilinear de um nível (centro do texel, borda presa). */
+export function alfaBilinear(n, u, v) {
+  const x = u * n.w - 0.5, y = v * n.h - 0.5, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+  const at = (i, j) => n.a[Math.min(n.h - 1, Math.max(0, j)) * n.w + Math.min(n.w - 1, Math.max(0, i))];
+  return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+}
+/** O corte do recorte da copa no nível `L` do mip (o mais baixo em que ele pesa: lod = L + 1). */
+export const corteDoNivel = L => 0.5 / (1 + 0.35 * (L + 1)) - 0.5 / 255;
+/** O uv do ponto (x, y) da célula (o mesmo `uvCelula` da copa). */
+export const uvDaCelula = (cel, x, y) => uvCelula(cel, x, y);
+/** Margem (texels do nível 0) no espaço da célula. */
+const passoDaCelula = () => 1 / (ATLAS.celula * (1 - 3 / ATLAS.celula));
+
+/** O polígono ajustado de uma célula: o casco do alfa visível, com margem, recortado pela forma e simplificado. */
+export function contornoDaCelula(niveis, cel, forma, vertices, o = {}) {
+  const G = o.grade ?? CONTORNO_T3.grade, nNiveis = o.niveis ?? CONTORNO_T3.niveis;
+  const pontos = [];
+  const dentro = new Uint8Array((G + 1) * (G + 1));
+  for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) dentro[j * (G + 1) + i] = dentroDoConvexo(forma, [i / G, j / G], 0.02) ? 1 : 0;
+  // uv linear em x e y (`uvCelula`): a origem e o passo da grade.
+  const [u0, v0] = uvCelula(cel, 0, 0), [u1, v1] = uvCelula(cel, 1, 1), du = (u1 - u0) / G, dv = (v1 - v0) / G;
+  const visto = new Uint8Array((G + 1) * (G + 1));
+  for (let L = 0; L <= nNiveis; L++) {
+    const corte = corteDoNivel(L);
+    for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) {
+      const k = j * (G + 1) + i;
+      if (!dentro[k] || visto[k]) continue;
+      if (alfaBilinear(niveis[L], u0 + i * du, v0 + j * dv) >= corte) { visto[k] = 1; pontos.push([i / G, j / G]); }
+    }
+  }
+  if (pontos.length < 3) return forma.map(p => [...p]);
+  const m = (o.margem ?? CONTORNO_T3.margem) * passoDaCelula();
+  const comMargem = cascoConvexo(pontos).flatMap(([x, y]) => [[x - m, y - m], [x + m, y - m], [x + m, y + m], [x - m, y + m]]);
+  const casco = recortarConvexo(cascoConvexo(comMargem), forma);
+  return simplificarPorFora(casco, vertices, forma) ?? forma.map(p => [...p]);
+}
+
+/**
+ * Os contornos de todas as células de ramo e de tufo do atlas ativo, para o
+ * `flora_t3.json` (`contornos`): o leiaute (colunas, linhas e o recuo da
+ * célula, para o jogo achar a célula e o ponto pelo uv) e, por célula, os
+ * pontos (x, y) arredondados PARA FORA em 4 casas (cada um empurrado do
+ * centro do polígono antes de arredondar, e preso à forma).
+ */
+export function contornosT3(atlas = gerarAtlas()) {
+  const niveis = mipsDoAtlas(atlas);
+  const celulas = {};
+  const fazer = (cel, forma, n) => {
+    const p = contornoDaCelula(niveis, cel, forma, n);
+    const c = p.reduce((s, q) => [s[0] + q[0] / p.length, s[1] + q[1] / p.length], [0, 0]);
+    celulas[cel] = p.map(([x, y]) => {
+      const d = Math.hypot(x - c[0], y - c[1]) || 1, e = 1e-4;
+      let q = [x + (x - c[0]) / d * e, y + (y - c[1]) / d * e];
+      q = q.map(t => Math.min(1, Math.max(0, Math.round(t * 1e4) / 1e4)));
+      return q;
+    });
+  };
+  ESPECIES_T3.forEach((_, k) => {
+    for (let v = 0; v < ATLAS.variantesRamo; v++) fazer(CELULA.ramo(k, v), FORMA_RAMO, CONTORNO_T3.verticesRamo);
+    for (let v = 0; v < ATLAS.variantesTufo; v++) fazer(CELULA.tufo(k, v), FORMA_TUFO, CONTORNO_T3.verticesTufo);
+  });
+  return { colunas: ATLAS.colunas, linhas: ATLAS.linhas, recuo: 1.5 / ATLAS.celula, celulas };
+}

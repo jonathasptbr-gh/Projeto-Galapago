@@ -298,3 +298,145 @@ export function maiorBillboard(m: MalhaT3): number {
   for (let i = 2; i < m.b.length; i += 4) max = Math.max(max, m.b[i]);
   return max;
 }
+
+/**
+ * AC7b — os contornos do `flora_t3.json` (`tools/flora/t3.mjs`,
+ * `contornosT3`): o polígono convexo de cada célula de ramo e de tufo do
+ * atlas, no espaço da célula (x, y de 0 a 1, y para baixo), que cobre todo
+ * alfa que o `RECORTE` deixa passar (mips 0..4, com margem), dentro da forma
+ * de antes. `recuo` é a borda da célula que o uv pula (`uvCelula`).
+ */
+export interface ContornosT3 {
+  colunas: number;
+  linhas: number;
+  recuo: number;
+  celulas: Record<string, [number, number][]>;
+}
+
+/** Os contornos do asset, ou `null` (asset sem eles: o cartão fica inteiro). */
+export function lerContornosT3(json: unknown): ContornosT3 | null {
+  const c = (json as { contornos?: ContornosT3 } | null)?.contornos;
+  if (!c || !(c.colunas > 0) || !(c.linhas > 0) || !(c.recuo >= 0 && c.recuo < 0.5) || typeof c.celulas !== 'object') return null;
+  for (const p of Object.values(c.celulas)) {
+    if (!Array.isArray(p) || p.length < 3 || !p.every((q) => q.length === 2 && q.every((x) => x >= 0 && x <= 1))) return null;
+  }
+  return c;
+}
+
+const hexRgb = (h: string): number[] => [1, 3, 5].map((o) => parseInt(h.slice(o, o + 2), 16));
+const rgbHex = (c: number[]): string => `#${c.map((x) => Math.min(255, Math.max(0, Math.round(x))).toString(16).padStart(2, '0')).join('')}`;
+/** Área com sinal de um polígono (o mesmo sentido do `areaPoligono` da oficina). */
+const areaComSinal = (p: readonly (readonly number[])[]): number =>
+  p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
+
+/**
+ * AC7b: a malha T3 com cada cartão de ramo (triângulo) e cada billboard do
+ * miolo e da capa (quadrado em 2 triângulos) trocado pelo polígono da célula
+ * dele (`ContornosT3`), em leque de n − 2 triângulos no MESMO sentido do de
+ * antes. Os vértices novos do ramo saem por coordenada baricêntrica do
+ * triângulo de antes (posição, normal, cor, pêndulo; o `b` é o mesmo); os do
+ * billboard ficam no centro, com o canto (`b.xy`) e o uv do ponto. O polígono
+ * fica dentro da forma de antes: a copa não cresce e a esfera não muda.
+ * Triângulo que não é cartão de ramo (as fitas e as camadas do salgueiro) e
+ * célula sem contorno ficam como estão. Os vértices repetidos do leque somem
+ * na gêmea indexada da tela e da sombra (lote 6): n vértices por cartão.
+ */
+export function ajustarCartoesT3(m: MalhaT3, ct: ContornosT3): MalhaT3 {
+  const out: MalhaT3 = { v: [], c: [], n: [], uv: [], b: [], tri: 0 };
+  const pOut: number[] = [];
+  const { colunas, linhas, recuo } = ct;
+  const escala = 1 - 2 * recuo;
+  const copiar = (i: number): void => {
+    out.v.push(m.v[i * 3], m.v[i * 3 + 1], m.v[i * 3 + 2]);
+    out.n.push(m.n[i * 3], m.n[i * 3 + 1], m.n[i * 3 + 2]);
+    out.c.push(m.c[i]);
+    out.uv.push(m.uv[i * 2], m.uv[i * 2 + 1]);
+    out.b.push(m.b[i * 4], m.b[i * 4 + 1], m.b[i * 4 + 2], m.b[i * 4 + 3]);
+    if (m.p) pOut.push(m.p[i * 3], m.p[i * 3 + 1], m.p[i * 3 + 2]);
+  };
+  /** A célula pelo uv médio dos vértices e o ponto (x, y) de cada um nela. */
+  const naCelula = (ids: number[]): { cel: number; cx: number; cy: number; pts: number[][] } => {
+    let su = 0;
+    let sv = 0;
+    for (const i of ids) { su += m.uv[i * 2]; sv += m.uv[i * 2 + 1]; }
+    const cx = Math.floor((su / ids.length) * colunas);
+    const cy = Math.floor((sv / ids.length) * linhas);
+    const pts = ids.map((i) => [(m.uv[i * 2] * colunas - cx - recuo) / escala, (m.uv[i * 2 + 1] * linhas - cy - recuo) / escala]);
+    return { cel: cy * colunas + cx, cx, cy, pts };
+  };
+  const uvDe = (cx: number, cy: number, x: number, y: number): [number, number] =>
+    [(cx + recuo + x * escala) / colunas, (cy + recuo + y * escala) / linhas];
+  /** O polígono no sentido de `sinal` (o leque sai no sentido do cartão de antes). */
+  const noSentido = (p: [number, number][], sinal: number): [number, number][] =>
+    (Math.sign(areaComSinal(p)) === Math.sign(sinal) ? p : [...p].reverse());
+  const nv = m.c.length;
+  for (let t = 0; t < nv; ) {
+    const bill = m.b[t * 4 + 2] > 0;
+    if (bill && t + 6 <= nv) {
+      const ids = [0, 1, 2, 3, 4, 5].map((k) => t + k);
+      const { cel, cx, cy, pts } = naCelula(ids);
+      const poli = ct.celulas[cel];
+      if (!poli) {
+        for (const i of ids) copiar(i);
+        out.tri += 2;
+        t += 6;
+        continue;
+      }
+      const p = noSentido(poli, areaComSinal(pts.slice(0, 3)));
+      for (let k = 1; k + 1 < p.length; k++) {
+        for (const [x, y] of [p[0], p[k], p[k + 1]]) {
+          copiar(t);
+          const j = out.c.length - 1;
+          const [u, v] = uvDe(cx, cy, x, y);
+          out.uv[j * 2] = u;
+          out.uv[j * 2 + 1] = v;
+          out.b[j * 4] = x - 0.5;
+          out.b[j * 4 + 1] = 0.5 - y;
+        }
+        out.tri++;
+      }
+      t += 6;
+      continue;
+    }
+    const ids = [t, t + 1, t + 2];
+    const { cel, cx, cy, pts } = naCelula(ids);
+    const poli = ct.celulas[cel];
+    // Só o cartão inteiro da célula do ramo: base (0, 1)–(1, 1) e ápice (0,5, 0).
+    // O uv do asset tem 3 casas (~0,008 da célula): cada canto vai ao exato.
+    const CANTOS = [[0, 1], [1, 1], [0.5, 0]];
+    const exato = pts.map((q) => CANTOS.find(([x, y]) => Math.abs(q[0] - x) < 0.02 && Math.abs(q[1] - y) < 0.02));
+    const ehRamo = !bill && poli !== undefined && exato.every((q) => q !== undefined) && new Set(exato).size === 3;
+    if (!ehRamo) {
+      for (const i of ids) copiar(i);
+      out.tri++;
+      t += 3;
+      continue;
+    }
+    const [a, b, c] = exato as number[][];
+    const det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+    const cores = ids.map((i) => hexRgb(m.c[i]));
+    const mesmaCor = m.c[t] === m.c[t + 1] && m.c[t] === m.c[t + 2];
+    const p = noSentido(poli, areaComSinal([a, b, c]));
+    for (let k = 1; k + 1 < p.length; k++) {
+      for (const [x, y] of [p[0], p[k], p[k + 1]]) {
+        const w0 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / det;
+        const w1 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / det;
+        const w = [w0, w1, 1 - w0 - w1];
+        const mix = (arr: readonly number[], tam: number, o: number): number =>
+          w[0] * arr[ids[0] * tam + o] + w[1] * arr[ids[1] * tam + o] + w[2] * arr[ids[2] * tam + o];
+        out.v.push(mix(m.v, 3, 0), mix(m.v, 3, 1), mix(m.v, 3, 2));
+        const nx = mix(m.n, 3, 0), ny = mix(m.n, 3, 1), nz = mix(m.n, 3, 2), nl = Math.hypot(nx, ny, nz) || 1;
+        out.n.push(nx / nl, ny / nl, nz / nl);
+        out.c.push(mesmaCor ? m.c[t] : rgbHex([0, 1, 2].map((q) => w[0] * cores[0][q] + w[1] * cores[1][q] + w[2] * cores[2][q])));
+        const [u, v] = uvDe(cx, cy, x, y);
+        out.uv.push(u, v);
+        out.b.push(m.b[t * 4], m.b[t * 4 + 1], m.b[t * 4 + 2], m.b[t * 4 + 3]);
+        if (m.p) pOut.push(mix(m.p, 3, 0), mix(m.p, 3, 1), mix(m.p, 3, 2));
+      }
+      out.tri++;
+    }
+    t += 3;
+  }
+  if (m.p) out.p = pOut;
+  return out;
+}

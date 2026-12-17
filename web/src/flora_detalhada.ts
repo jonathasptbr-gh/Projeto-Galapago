@@ -51,7 +51,7 @@ import { COPA_CAIDA, malhasDeCaidos } from './sim/caidos_malha';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
 import { compactarGeometria, compactarSolto } from './atributos_compactos';
-import { aplicarCopaT3, atributoT3, carregarAtlasT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, validarFloraT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
+import { ajustarCartoesT3, aplicarCopaT3, atributoT3, lerContornosT3, type ContornosT3, carregarAtlasT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, validarFloraT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
 import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './frutos_view';
 import { ancorasDoAsset } from './sim/frutos';
@@ -82,6 +82,7 @@ import {
 } from './sim/flora_plano';
 import superficieJson from './data/superficie.json';
 import { urlDoArquivo } from './arquivos';
+import { OTIM } from './otim';
 import { registrarRecorteFlora } from './recorte_flora';
 import { MEDIUMP_COPA, comMediumpNoFragmento } from './fragmento_mediump';
 
@@ -350,6 +351,7 @@ export function instalarQuedaSeguraT3(renderer: Pick<THREE.WebGLRenderer, 'debug
 /** Só para testes: esquece os assets de copa buscados e as falhas marcadas. */
 export function reiniciarFolhagemT3ParaTeste(): void {
   promessaT3 = null;
+  contornosT3 = null;
   promessaAtlasT3 = null;
   promessaCopasEstilo = null;
   folhagemT3Quebrada = false;
@@ -357,6 +359,18 @@ export function reiniciarFolhagemT3ParaTeste(): void {
   falhas.length = 0;
 }
 let promessaT3: Promise<Record<string, MalhaT3> | null> | null = null;
+/** AC7b: os contornos do `flora_t3.json` (null: asset sem eles, o cartão fica inteiro). */
+let contornosT3: ContornosT3 | null = null;
+/**
+ * AC7b: liga ou desliga o cartão ajustado das copas T3 (`OTIM.cartaoAjustadoCopas`)
+ * e troca, na hora, os atributos das copas vivas (as duas formas ficam
+ * guardadas: a volta não refaz nada). É o único jeito de trocar a chave.
+ */
+export function definirCartaoAjustadoCopas(ligado: boolean): void {
+  if (OTIM.cartaoAjustadoCopas === ligado) return;
+  OTIM.cartaoAjustadoCopas = ligado;
+  for (const f of sistemasT3) f();
+}
 /** Busca `flora_t3.json` uma vez (só quando a qualidade pede). */
 export function carregarFloraT3(): Promise<Record<string, MalhaT3> | null> {
   if (!promessaT3) {
@@ -364,7 +378,10 @@ export function carregarFloraT3(): Promise<Record<string, MalhaT3> | null> {
       const url = urlDoArquivo('data/flora_t3.json');
       const resposta = await fetch(url);
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
-      return validarFloraT3(await resposta.json());
+      const json: unknown = await resposta.json();
+      const malhas = validarFloraT3(json);
+      contornosT3 = lerContornosT3(json);
+      return malhas;
     })().catch((erro: unknown) => {
       registrarFalhaCopa('flora_t3.json indisponível', erro);
       return null;
@@ -825,9 +842,13 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const feitosEstilo = new Map<string, AtributosMalha | null>();
   function t3De(nome: string): AtributosMalha | null {
     if (!atlasT3 || !malhasT3) return null;
-    const pronto = feitosT3.get(nome);
+    // AC7b: a forma do cartão entra na chave (as duas ficam guardadas).
+    const ajustado = OTIM.cartaoAjustadoCopas && contornosT3 !== null;
+    const chave = ajustado ? `${nome}|ajustado` : nome;
+    const pronto = feitosT3.get(chave);
     if (pronto !== undefined) return pronto;
-    const malha = malhasT3![nome];
+    const original = malhasT3![nome];
+    const malha = original && ajustado ? ajustarCartoesT3(original, contornosT3!) : original;
     let feito: AtributosMalha | null = null;
     if (malha) {
       const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
@@ -841,7 +862,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       // O billboard abre além do centro gravado na posição.
       feito.esfera.radius += maiorBillboard(malha) * 0.75;
     }
-    feitosT3.set(nome, feito);
+    feitosT3.set(chave, feito);
     return feito;
   }
   /** Instâncias de copa vivas, para trocar o material quando a qualidade muda. */

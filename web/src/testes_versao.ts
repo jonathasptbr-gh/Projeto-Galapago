@@ -8,7 +8,7 @@ import { FLORES_VENTO, definirFloresNoVento } from './flores_vento_view';
 import { CONTATO_TESTE } from './sim/contato';
 import { CACADORES_TESTE } from './sim/cacadores';
 import { ESTILO_RASTRO_AGUA, MODOS_RASTRO_AGUA, type ModoRastroAgua } from './agua_relevo_view';
-import { ESTILO_CAIDAS } from './flora_detalhada';
+import { ESTILO_CAIDAS, definirCartaoAjustadoCopas } from './flora_detalhada';
 import { VENTO_PULO } from './sim/vento_visivel';
 import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import {
@@ -97,6 +97,11 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // AC7: o cartão da grama no contorno da lâmina (ON) ou no quadrado inteiro (OFF).
     botao: 'testeCartaoAjustado', nome: 'CARTÃO AJUSTADO', param: 'cartaoAjustado', chave: 'galapago-teste-cartao-ajustado',
     ler: () => OTIM.cartaoAjustado, escrever: (_a, on) => { OTIM.cartaoAjustado = on; },
+  },
+  {
+    // AC7b: o ramo e o miolo das copas T3 no contorno do desenho (ON) ou no triângulo e no quadrado inteiros (OFF); troca ao vivo.
+    botao: 'testeCartaoCopas', nome: 'CARTÃO AJUSTADO NAS COPAS', param: 'cartaoAjustadoCopas', chave: 'galapago-teste-cartao-ajustado-copas',
+    ler: () => OTIM.cartaoAjustadoCopas, escrever: (_a, on) => { definirCartaoAjustadoCopas(on); },
   },
   {
     // AC8: ordem dos opacos (sem discard primeiro).
