@@ -111,7 +111,7 @@ export const MOMENTOS_GUIADOS: Readonly<Record<string, MomentoGuiado>> = {
 export const BOTOES_DA_VERSAO: readonly string[] = [
   'testeSomMistura', 'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas',
   'testeOrdemOpacos', 'testeMediump', 'testeCaminhoContorno', 'testeCorCaminho', 'testeFaixaJunco',
-  'testeSoproBote', 'testeIntensidadeRastro', 'testeRastroAgua', 'testeSombraArbusto', 'testeManchaContato',
+  'testeSoproBote', 'testeRastroAgua', 'testeSombraArbusto', 'testeManchaContato',
   'caminhoModo',
 ];
 

@@ -51,19 +51,6 @@
         { "rotulo": "2×", "descricao": "O dobro." },
         { "rotulo": "DESLIGADO", "descricao": "Sem onda visível." }
       ]
-    },
-    {
-      "id": "intensidade-rastro",
-      "lugar": "nado-rio",
-      "hora": 11,
-      "botoes": ["testeIntensidadeRastro"],
-      "texto": "Ela está no rio. Nade você mesmo e troque a intensidade do rastro no botão abaixo: SUAVE, MÉDIO e FORTE (espuma, cristas e proa).",
-      "pergunta": "Qual intensidade do rastro fica?",
-      "opcoes": [
-        { "rotulo": "MÉDIO", "descricao": "A de agora.", "recomendada": true },
-        { "rotulo": "SUAVE", "descricao": "Mais discreta." },
-        { "rotulo": "FORTE", "descricao": "Mais marcada." }
-      ]
     }
   ]
 }

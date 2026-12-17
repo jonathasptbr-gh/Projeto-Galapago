@@ -31,10 +31,10 @@ import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos
 import { fluxoVisualGrade } from './sim/agua_poca';
 import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
-  definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro, type EsteiraQuadro,
+  definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, ESTILO_RASTRO_AGUA, type FluidezQuadro, type EsteiraQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
-import { avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosMaisPerto, obstaculosPerto, rastroCriatura,
+import { avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto, obstaculosPerto, rastroCriatura,
   velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { avancarEsteira, criarEsteira, forcaVAnimal, pedraNoRio, pontosPertoDaPedra, proaAnimal, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
@@ -1319,6 +1319,20 @@ function obstaculosDoQuadro(lista: ObstaculoAgua[], x: number, z: number, n: num
   }
   return m.r;
 }
+/**
+ * B45c: a lista do RASTRO NA ÁGUA em uso (ANTIGO = a da 0.1.106), guardada
+ * por lista e modo para o memo de `obstaculosDoQuadro` (que compara a lista).
+ */
+const memoModoObst = { lista: null as readonly ObstaculoAgua[] | null, antigo: false, r: [] as ObstaculoAgua[] };
+function obstaculosDoRastro(lista: readonly ObstaculoAgua[]): ObstaculoAgua[] {
+  const antigo = ESTILO_RASTRO_AGUA.modo === 'antigo';
+  const m = memoModoObst;
+  if (m.lista !== lista || m.antigo !== antigo) {
+    m.r = obstaculosDoModo(lista, antigo);
+    m.lista = lista; m.antigo = antigo;
+  }
+  return m.r;
+}
 const refeitoPendente = (cx: number, cz: number): boolean => cenaJanela?.refeitoPendente(cx, cz) ?? false;
 let pulsoAgua = false;
 let atacavaNaAgua = false;
@@ -1362,7 +1376,7 @@ function atualizarFluidez(): void {
       noAr: corpo.noAr(), dirX: corpo.olhar.x, dirZ: corpo.olhar.y,
       contatos: pes ? contatosPatas : [], corpo: peitoLobo ? contatoCorpo : undefined }, PERFIS[qualidade].respingosAgua);
     const n = obstaculosDoPerfilAgua();
-    if (n > 0 && cenaJanela) obstaculos = obstaculosDoQuadro(cenaJanela.obstaculosAgua(), x, z, n);
+    if (n > 0 && cenaJanela) obstaculos = obstaculosDoQuadro(obstaculosDoRastro(cenaJanela.obstaculosAgua()), x, z, n);
   }
   pulsoAgua = false;
   ultimosObstaculosAgua = obstaculos;

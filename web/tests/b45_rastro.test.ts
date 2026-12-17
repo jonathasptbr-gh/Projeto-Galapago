@@ -246,7 +246,7 @@ describe('B45 — shader, uniforms e botões', () => {
     ESTILO_RASTRO_AGUA.modo = 'r8';
     atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [], epicentros: [] });
     expect(u.uAguaR8.value).toMatchObject({ x: 1 });
-    ESTILO_RASTRO_AGUA.modo = 'b45';
+    ESTILO_RASTRO_AGUA.modo = 'antigo';
   });
 
   it('LOBO NO TRONCO NA ÁGUA e o trecho de nado (rio acima no rio; água parada no lago)', () => {
@@ -375,7 +375,8 @@ describe('B45b — o objeto meio afundado: a seção na linha d\'água', () => {
     const [afundada] = obstaculosNaAgua([{ ...base, y: 1 - H - 0.05 }], agua);
     expect(afundada.forca).toBe(0);
     expect(afundada.fervura).toBeGreaterThan(0.5);
-    expect(obstaculosNaAgua([{ ...base, y: -3 }], agua)).toHaveLength(0);
+    // Funda demais: fora do R8/B45; B45c: fica só para o ANTIGO (a lista da 0.1.106).
+    expect(obstaculosNaAgua([{ ...base, y: -3 }], agua)).toMatchObject([{ soAntigo: true }]);
   });
 
   it('shader: a força vai no tamanho da direção (sem uniform nova) e o afundado só ferve', () => {
@@ -410,7 +411,7 @@ describe('B45b — o objeto meio afundado: a seção na linha d\'água', () => {
     ESTILO_RASTRO_AGUA.modo = 'r8';
     atualizarFluidezAgua({ chuva: 0, criatura: null, epicentros: [], obstaculos: [{ x: 0, z: 0, raio: 0.4, cap, corr, forca: 0.5 }] });
     expect(Math.hypot(fl[0].x, fl[0].y)).toBeCloseTo(1, 6);
-    ESTILO_RASTRO_AGUA.modo = 'b45';
+    ESTILO_RASTRO_AGUA.modo = 'antigo';
   });
 });
 

@@ -87,12 +87,12 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(ids(corte('id="testesBox"', 'id="sombraBox"'))).toEqual([
       'testeSomMistura', 'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas',
       'testeOrdemOpacos', 'testeMediump', 'testeAtributosCompactos', 'testeCaminhoContorno', 'testeCorCaminho',
-      'testeFaixaJunco', 'testeSoproBote', 'testeIntensidadeRastro', 'testeRastroAgua', 'testeSombraArbusto',
+      'testeFaixaJunco', 'testeSoproBote', 'testeRastroAgua', 'testeSombraArbusto',
       'testeManchaContato',
     ]);
     for (const id of ['testeCaminhoPorCima', 'testeJuncoLonge', 'testeSombraJunco', 'testeCenarioVivo', 'testePuloAuto',
       'testeContato', 'testeCacadores', 'testeVagalume', 'testeBorboleta', 'testeLibelula', 'testeFloresNaGrama',
-      'testeFloresVento', 'testeVentoVisivel', 'testeFrutosChao', 'testeVentoPulo', 'testeCaidas']) {
+      'testeFloresVento', 'testeVentoVisivel', 'testeFrutosChao', 'testeVentoPulo', 'testeCaidas', 'testeIntensidadeRastro']) {
       expect(html).not.toContain(`id="${id}"`);
     }
   });

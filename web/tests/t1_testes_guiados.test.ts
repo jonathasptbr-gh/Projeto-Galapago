@@ -51,7 +51,7 @@ describe('T1: os dados de dados/testes_guiados/', () => {
 
   it('os primeiros lotes migrados estão lá', () => {
     const lotes = testesDosDados().map((t) => t.lote);
-    for (const l of ['B45b', 'R14', 'AU1b', 'B49', 'T1']) expect(lotes).toContain(l);
+    for (const l of ['B45c', 'R14', 'AU1b', 'B49', 'T1']) expect(lotes).toContain(l);
   });
 });
 

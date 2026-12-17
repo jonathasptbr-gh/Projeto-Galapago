@@ -69,6 +69,8 @@ export const MAX_OBSTACULOS_AGUA = 12;
 export const ESPUMA_BRILHO = 1.3;
 /** B45b: curva de cobertura da espuma do fluxo e do rastro, 1 − (1 − e)^c. */
 export const ESPUMA_CURVA = 1.4;
+/** B45c: no ANTIGO, quanto a cor da espuma e a luz que a acende vão para o neutro (0 = a 0.1.106). */
+export const ESPUMA_BRANCA = 0.7;
 /** Desvio da refração (fração da tela) por unidade de `refracao` e de inclinação da onda. */
 const FORCA_REFRACAO = 0.12;
 
@@ -163,7 +165,7 @@ const luzAgua = {
   uAguaPatas: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   uAguaObstN: { value: 0 },
   // R8: (modo 0 ANTIGO · 1 R8 · 2 B45, ganho), a cápsula e a correnteza de cada obstáculo, e o animal.
-  uAguaR8: { value: new THREE.Vector2(2, 1) },
+  uAguaR8: { value: new THREE.Vector2(0, 1) },
   uAguaObstSeg: { value: Array.from({ length: MAX_OBSTACULOS_AGUA }, () => new THREE.Vector4()) },
   uAguaObstFlu: { value: Array.from({ length: MAX_OBSTACULOS_AGUA }, () => new THREE.Vector4()) },
   // Vértice do V (x, z) e direção do passo em relação à água (x, z).
@@ -176,16 +178,19 @@ const luzAgua = {
 
 /**
  * RASTRO NA ÁGUA (⚙ › TESTES DA VERSÃO), três desenhos no mesmo shader:
- * - `b45` (padrão): o padrão parado no obstáculo (almofada, V de Kelvin,
- *   esteira e redemoinhos rio abaixo) e o envelope dos epicentros do animal
- *   no referencial da água, com a proa (`sim/agua_esteira`, B45);
+ * - `antigo` (padrão desde o B45c): o de antes do R8 (A5/A8c, a 0.1.106),
+ *   com a lista de obstáculos de então e a espuma mais branca;
  * - `r8`: o da 0.1.107 (V preso à cápsula, anéis em volta, V no peito);
- * - `antigo`: o de antes do R8 (A5/A8c).
- * `ganho` é o degrau de intensidade (SUAVE · MÉDIO · FORTE).
+ * - `b45`: o padrão parado no obstáculo (almofada, V de Kelvin, esteira e
+ *   redemoinhos rio abaixo) e o envelope dos epicentros do animal no
+ *   referencial da água, com a proa (`sim/agua_esteira`, B45/B45b).
+ * R8 e B45 ficam só para comparar. `ganho` é fixo (`GANHO_RASTRO_AGUA`).
  */
 export type ModoRastroAgua = 'b45' | 'r8' | 'antigo';
-export const MODOS_RASTRO_AGUA: readonly ModoRastroAgua[] = ['b45', 'r8', 'antigo'];
-export const ESTILO_RASTRO_AGUA = { modo: 'b45' as ModoRastroAgua, ganho: 1 as number };
+export const MODOS_RASTRO_AGUA: readonly ModoRastroAgua[] = ['antigo', 'r8', 'b45'];
+/** B45c: o ganho do rastro, fixo (o botão INTENSIDADE DO RASTRO saiu). */
+export const GANHO_RASTRO_AGUA = 1;
+export const ESTILO_RASTRO_AGUA = { modo: 'antigo' as ModoRastroAgua, ganho: GANHO_RASTRO_AGUA };
 const CODIGO_MODO_RASTRO: Readonly<Record<ModoRastroAgua, number>> = { antigo: 0, r8: 1, b45: 2 };
 
 /** O estado do animal para o V e os anéis do R8 (`sim/agua_esteira`); B45: a proa. */
@@ -280,7 +285,7 @@ export function atualizarFluidezAgua(f: FluidezQuadro): void {
     luzAgua.uAguaObstFlu.value[i].set((r?.fx ?? 0) * m, (r?.fz ?? 1) * m, r?.v ?? 0, c ? c.r : o.raio);
   }
   luzAgua.uAguaObstN.value = n;
-  luzAgua.uAguaR8.value.set(CODIGO_MODO_RASTRO[modo] ?? 2, ESTILO_RASTRO_AGUA.ganho);
+  luzAgua.uAguaR8.value.set(CODIGO_MODO_RASTRO[modo] ?? 0, ESTILO_RASTRO_AGUA.ganho);
   const e = f.esteira;
   if (e && modo === 'b45') {
     // B45: a proa (vértice no peito, direção da água passando) e os anéis parado.
@@ -1492,8 +1497,11 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
         }
         espumaFluxo = max(espumaFluxo, esp);
       }
-      // B45b: a espuma do rastro e dos objetos cobre um pouco mais (curva 1 − (1 − e)^1,4).
-      aguaEspumaLinha = max(aguaEspumaLinha, (1.0 - pow(1.0 - clamp(espumaFluxo, 0.0, 1.0), ${ESPUMA_CURVA.toFixed(2)})) * clamp(uAguaEspumaForca * 2.2, 0.0, 1.0));
+      // B45b: no B45 a espuma do rastro e dos objetos cobre um pouco mais
+      // (curva 1 − (1 − e)^1,4); B45c: ANTIGO e R8 como eram (0.1.106/0.1.107).
+      aguaEspumaLinha = max(aguaEspumaLinha, rB45
+        ? (1.0 - pow(1.0 - clamp(espumaFluxo, 0.0, 1.0), ${ESPUMA_CURVA.toFixed(2)})) * clamp(uAguaEspumaForca * 2.2, 0.0, 1.0)
+        : espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));
     }
     // A2: a cor do vértice segue como a luz espalhada no corpo d'água; o
     // fundo, a absorção e a espuma entram depois da luz (outgoingLight).
@@ -1586,7 +1594,17 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     // B45b: a espuma lia bege e translúcida (p98 1,33× a luminância da água a
     // 720p): ela devolve mais luz que a superfície lisa (espalha em todas as
     // direções), então a cor sobe 1,3× a irradiância.
-    outgoingLight = mix(outgoingLight, uAguaEspuma * irradAgua * ${ESPUMA_BRILHO.toFixed(2)}, aguaEspumaLinha);
+    // B45c: só no B45. No ANTIGO a espuma é a da 0.1.106, mais branca: a cor
+    // e a luz que a acende puxadas para o neutro (o sol da tarde a deixava
+    // amarelada), na mesma luminância (ESPUMA_BRANCA).
+    vec3 corEspuma = uAguaEspuma * irradAgua;
+    if (uAguaR8.x > 1.5) corEspuma *= ${ESPUMA_BRILHO.toFixed(2)};
+    else if (uAguaR8.x < 0.5) {
+      vec3 cinza = vec3(dot(irradAgua, vec3(0.2126, 0.7152, 0.0722)));
+      corEspuma = mix(uAguaEspuma, vec3(dot(uAguaEspuma, vec3(0.2126, 0.7152, 0.0722))), ${ESPUMA_BRANCA.toFixed(2)})
+        * mix(irradAgua, cinza, ${ESPUMA_BRANCA.toFixed(2)});
+    }
+    outgoingLight = mix(outgoingLight, corEspuma, aguaEspumaLinha);
     float alfaCorpo = max(alfaAgua, aguaEspumaLinha * 0.92);
     // Reflexo por tela (A3), por cima do corpo da água (leito refratado + luz
     // espalhada). O raio sai refletido na normal da onda — mais calma com a

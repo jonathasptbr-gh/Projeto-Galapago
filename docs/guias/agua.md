@@ -317,8 +317,9 @@ travessia ou a hidráulica.
   e troncos caídos da flora que tocam a água fixa (a flora não nasce em célula
   d'água, então ficam na margem); por quadro, `obstaculosPerto` manda ao
   shader os mais perto da criatura. Linha de contato, anéis lentos e, no rio,
-  a espuma escorrendo corrente abaixo. Desde o R8 (RASTRO NA ÁGUA: NOVO), o
-  V preso ao objeto — ver [Esteira no rio](#esteira-no-rio-r8).
+  a espuma escorrendo corrente abaixo. Este é o desenho do **RASTRO NA ÁGUA
+  ANTIGO**, de novo o padrão desde o B45c ([o rio de antes](#b45c-o-rio-de-antes));
+  o R8 e o B45 (abaixo) ficam no botão só para comparar.
 
 **Perfis** (`fluidezAgua` em [`qualidade.ts`](../../web/src/qualidade.ts),
 só uniforms, nenhum programa novo na troca): correnteza, pluma, corredeiras e
@@ -382,10 +383,9 @@ desenho no shader da lâmina ([`agua_relevo_view.ts`](../../web/src/agua_relevo_
   1,1 s (raio 0,35 + 0,55·idade, três vivos), levados pela correnteza. Vau
   raso marca menos (0,55 a 3 cm, 1 a 20 cm). O envelope do histórico (A5b), os
   respingos (A5d) e o contato das patas continuam por baixo.
-- **Botões** (⚙ › TESTES DA VERSÃO): RASTRO NA ÁGUA NOVO/ANTIGO
-  (`ESTILO_RASTRO_AGUA.novo`; no ANTIGO o shader roda o laço de antes, com o
-  círculo), INTENSIDADE DO RASTRO SUAVE 0,6 · MÉDIO 1 · FORTE 1,5 (ganho por
-  uniform) e LOBO NO RIO COM PEDRA (`pedraNoRio`: a pedra no rio mais rápido da
+- **Botões** (⚙ › TESTES DA VERSÃO): RASTRO NA ÁGUA (hoje ANTIGO → R8 → B45,
+  [B45c](#b45c-o-rio-de-antes); no ANTIGO o shader roda o laço de antes, com o
+  círculo) e LOBO NO RIO COM PEDRA (`pedraNoRio`: a pedra no rio mais rápido da
   janela, senão o tronco; o lobo vai para o lado dela, na água rasa se houver).
 - **Perfis:** os mesmos 12/6/0 obstáculos de ALTA/MÉDIA/BAIXA (no BAIXA, sem
   V de pedra); o V e os anéis do animal em todos.
@@ -415,8 +415,8 @@ O R8 ficou mal: no rio, a pedra e o tronco abriam **anéis que subiam contra a
 corrente** (o `aguaAneisContato` de antes, que no rio a 0,3 u/s ainda saía a
 65%), e o animal ganhou um V próprio no peito, empilhado sobre o envelope dos
 epicentros (A5b), que já fazia o V e só estava fraco. O B45 refaz os dois a
-partir do que existia, pelo comportamento de esteiras reais; é o padrão de
-RASTRO NA ÁGUA (o R8 e o ANTIGO continuam no botão, no mesmo shader). Forma e
+partir do que existia, pelo comportamento de esteiras reais; foi o padrão do
+RASTRO NA ÁGUA até o B45c, que voltou ao ANTIGO (o B45 e o R8 ficam no botão, no mesmo shader). Forma e
 números em [`sim/agua_esteira.ts`](../../web/src/sim/agua_esteira.ts) (espelho
 sem ruído: `obstaculoB45Em`, `ondaEpicentroB45`, `redemoinhosKarman`); desenho
 em `aguaObstaculoB45` e no laço dos epicentros de
@@ -460,7 +460,7 @@ em `aguaObstaculoB45` e no laço dos epicentros de
   nadando a favor da correnteza quase não marca. No rio o V, as ondas e os
   anéis do animal parado (os do R8, agora a 1·v) **descem com a água**.
   Teto da inclinação do rastro: 0,22 (era 0,14).
-- **Botões:** RASTRO NA ÁGUA B45 → R8 → ANTIGO; INTENSIDADE; LOBO NO RIO COM
+- **Botões:** RASTRO NA ÁGUA (ANTIGO → R8 → B45 desde o B45c); LOBO NO RIO COM
   PEDRA; LOBO NO TRONCO NA ÁGUA; LOBO NADANDO NO RIO e NA ÁGUA PARADA
   (`rotaDeNado`: trecho reto ≥ 3 u, rio acima no rio).
 - **Custo:** nenhuma uniform, passe ou programa novo (o vec2 dos epicentros
@@ -540,6 +540,51 @@ afundada, submersa, tronco), `nado_rio_b45_b45b.jpg` (0.1.125 × B45b, LOBO
 NADANDO NO RIO) e `pedra_botao_b45_b45b.jpg` (o botão: antes sob o salgueiro,
 depois a céu aberto, com o capim da beira na frente). FPS e cor no aparelho
 não medidos.
+
+### B45c: o rio de antes
+
+O operador reprovou o R8/B45/B45b no teste guiado (espuma amarelada que
+"corre contra o rio" como uma camada à parte, V das pedras "bugado", V do
+animal "tudo muito errado") e pediu o modelo suave antigo, "aquele que
+ainda tinha espuma e rastro". O **ANTIGO** (o de antes do R8, 0.1.106) volta
+a ser o padrão do RASTRO NA ÁGUA (`ESTILO_RASTRO_AGUA.modo`, botão ANTIGO →
+R8 → B45 só para comparar, chave nova `galapago-teste-rastro-agua-b45c`: o
+B45 guardado antes não vale). A refeita do rastro fica para depois da fila,
+partindo deste sistema, não de uma camada separada.
+
+- **Conferido contra a 0.1.106** (`git show a1655b9:…`): o laço dos
+  epicentros fora do B45, o contato parado (corpo e patas) e o laço dos
+  obstáculos (círculo, anéis, almofada e rastro A8c pela correnteza do
+  fragmento) são os mesmos. Vazavam para o ANTIGO e voltaram: a curva
+  1 − (1 − e)^1,4 e o teto × 2,2 da espuma do fluxo e o brilho 1,3× da
+  espuma (B45b; agora só no B45), e a **lista de obstáculos** — o B45b corta
+  pela seção na linha d'água e o R8 toca pela cápsula do tronco; o ANTIGO usa
+  a de então (`obstaculosDoModo`: `foraDoAntigo` = tronco que só toca pela
+  cápsula; `soAntigo` = sem seção, como a pedra funda demais ou o tronco-ponte).
+  Os anéis do animal parado do R8/B45 não acendem no ANTIGO; fica o contato
+  antigo (anéis curtos do corpo e das patas).
+- **Espuma mais branca** (só no ANTIGO): a cor `#eaf4dc` e a luz que a acende
+  vão ESPUMA_BRANCA = 0,7 para o neutro na mesma luminância (a margem também:
+  é a mesma espuma). Na conta com a cor do sol do estilo (`#ffe0a8`, linear),
+  a espuma ia a azul/vermelho 0,34 (amarelada) e fica em 0,75, com a mesma
+  luminância (0,68).
+- **Intensidade:** o botão saiu; `GANHO_RASTRO_AGUA` = 1 vale para o R8/B45
+  da comparação. O ANTIGO não tem ganho: é o da 0.1.106, que pela conta do
+  shader dá ~0,6 da espuma do B45 SUAVE no lago e ~0,35 no rio (o B45 tinha
+  amplitude × 1,7, espuma 0,75 em vez de 0,48 e o ganho do rio até 1,9×) —
+  equivale a um ganho de ~0,2–0,35 no B45, abaixo do SUAVE (0,6).
+- **Custo:** no ANTIGO o shader pula o padrão do B45 (almofada, V, esteira e
+  dois redemoinhos por obstáculo) e a proa; nenhuma uniform nova.
+
+[Testes](../../web/tests/b45c_agua_antigo.test.ts): ANTIGO padrão, a espuma
+do B45b fora do ANTIGO, os laços da 0.1.106 e as duas listas de obstáculos.
+Capturas (render por software, semente 42, o mesmo ponto do rio, 11 h):
+`rio_b45c_0106.jpg` (0.1.106, agora e o B45 para comparar; parado e depois de
+nadar 2 u): na água em volta do lobo a diferença média para a 0.1.106 é
+1,7/765 por pixel e 1,4% dos pixels mudam mais que 12 (flores e microfauna de
+outros lotes); o B45 mostra os anéis amarelados que o operador viu. Nesse
+trecho calmo a espuma é fraca demais para medir o branco no print. Cor no
+aparelho e FPS não medidos.
 
 ## Respingos de caminhada (A5d)
 

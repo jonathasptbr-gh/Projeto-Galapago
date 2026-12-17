@@ -5,10 +5,10 @@ import {
   type Correnteza, type EstadoEsteira,
 } from '../src/sim/agua_esteira';
 import { capsulaDoItem, obstaculosNaAgua, velocidadeCorrenteza } from '../src/sim/agua_fluidez';
-import { ESTILO_RASTRO_AGUA, atualizarFluidezAgua, materialAguaRasa } from '../src/agua_relevo_view';
+import { ESTILO_RASTRO_AGUA, GANHO_RASTRO_AGUA, atualizarFluidezAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import {
-  INTENSIDADES_RASTRO, TESTES_LIGA_DESLIGA, intensidadeRastroInicial, modoRastroInicial, proximaIntensidadeRastro,
-  proximoModoRastro, rotuloIntensidadeRastro, rotuloModoRastro, rotuloRioPedra,
+  TESTES_LIGA_DESLIGA, modoRastroInicial,
+  proximoModoRastro, rotuloModoRastro, rotuloRioPedra,
 } from '../src/testes_versao';
 
 const pedra: Capsula = { ax: -0.1, az: 0, bx: 0.1, bz: 0, r: 0.4 };
@@ -136,8 +136,7 @@ describe('R8 — V de esteira preso à pedra e ao tronco', () => {
     atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [], epicentros: [] });
     expect(u.uAguaR8.value).toMatchObject({ x: 0 });
     expect((u.uAguaCriaV2.value as { x: number }).x).toBe(0);
-    ESTILO_RASTRO_AGUA.modo = 'b45';
-    ESTILO_RASTRO_AGUA.ganho = 1;
+    ESTILO_RASTRO_AGUA.ganho = GANHO_RASTRO_AGUA;
   });
 });
 
@@ -214,27 +213,19 @@ describe('R8 — o animal: V andando ou nadando, anéis parado', () => {
 });
 
 describe('R8 — botões de teste', () => {
-  it('RASTRO NA ÁGUA: B45/R8/ANTIGO e INTENSIDADE em 3 degraus', () => {
+  it('RASTRO NA ÁGUA: ANTIGO (padrão, B45c) → R8 → B45; sem INTENSIDADE', () => {
     // B45: o botão saiu do liga/desliga e virou três degraus (testes_versao).
     expect(TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testeRastroAgua')).toBeUndefined();
-    expect(proximoModoRastro('b45')).toBe('r8');
-    expect(proximoModoRastro('r8')).toBe('antigo');
-    expect(proximoModoRastro('antigo')).toBe('b45');
+    expect(proximoModoRastro('antigo')).toBe('r8');
+    expect(proximoModoRastro('r8')).toBe('b45');
+    expect(proximoModoRastro('b45')).toBe('antigo');
     expect(rotuloModoRastro('b45')).toBe('RASTRO NA ÁGUA: B45');
-    expect(modoRastroInicial('', null)).toBe('b45');
+    expect(modoRastroInicial('', null)).toBe('antigo');
+    expect(modoRastroInicial('', 'b45')).toBe('b45');
     expect(modoRastroInicial('?rastroAgua=R8', 'antigo')).toBe('r8');
     expect(modoRastroInicial('', 'antigo')).toBe('antigo');
     expect(modoRastroInicial('?rastroAgua=1', null)).toBe('r8');
     expect(modoRastroInicial('?rastroAgua=0', null)).toBe('antigo');
-    expect(INTENSIDADES_RASTRO.map((i) => i.nome)).toEqual(['SUAVE', 'MÉDIO', 'FORTE']);
-    expect(proximaIntensidadeRastro(1)).toBe(1.5);
-    expect(proximaIntensidadeRastro(1.5)).toBe(0.6);
-    expect(proximaIntensidadeRastro(7)).toBe(1);
-    expect(rotuloIntensidadeRastro(0.6)).toBe('INTENSIDADE DO RASTRO: SUAVE');
-    expect(intensidadeRastroInicial('?intensidadeRastro=forte', '0.6')).toBe(1.5);
-    expect(intensidadeRastroInicial('', 'medio')).toBe(1);
-    expect(intensidadeRastroInicial('', '0.6')).toBe(0.6);
-    expect(intensidadeRastroInicial('', null)).toBe(1);
   });
 
   it('LOBO NO RIO COM PEDRA: a pedra do rio mais rápido; o lobo ao lado dela', () => {

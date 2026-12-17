@@ -275,6 +275,18 @@ export interface ObstaculoAgua {
    */
   forca?: number;
   fervura?: number;
+  /**
+   * B45c: a lista da 0.1.106 (o RASTRO NA ÁGUA ANTIGO) não é a do R8/B45:
+   * `soAntigo` = só nela (sem seção na linha d'água); `foraDoAntigo` = só
+   * no R8/B45 (o tronco que toca a água pela cápsula, não pela raiz).
+   */
+  soAntigo?: boolean;
+  foraDoAntigo?: boolean;
+}
+
+/** B45c: os obstáculos que cada RASTRO NA ÁGUA desenha (ANTIGO = a lista da 0.1.106). */
+export function obstaculosDoModo(lista: readonly ObstaculoAgua[], antigo: boolean): ObstaculoAgua[] {
+  return lista.filter((o) => (antigo ? !o.foraDoAntigo : !o.soAntigo));
 }
 
 /** Item de flora (só o que a regra lê). */
@@ -321,12 +333,19 @@ export function obstaculosNaAgua(
       if (Number.isNaN(nivel) && typeof (a as { nivel?: unknown }).nivel === 'number') nivel = (a as { nivel: number }).nivel;
       return true;
     };
-    const toca = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => molha(it.x + dx * raio, it.z + dz * raio)).some(Boolean) ||
+    // B45c: `tocaAntigo` é o critério da 0.1.106 (o centro ou um dos quatro
+    // pontos da pegada); o RASTRO NA ÁGUA ANTIGO desenha só esses.
+    const tocaAntigo = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => molha(it.x + dx * raio, it.z + dz * raio)).some(Boolean);
+    const toca = tocaAntigo ||
       [0.25, 0.5, 0.75, 1].map((t) => molha(pe.ax + (pe.bx - pe.ax) * t, pe.az + (pe.bz - pe.az) * t)).some(Boolean);
     if (!toca) continue;
     // B45b: a seção na linha d'água (a base e a altura do objeto contra o nível).
     const secao = secaoDoItem(it, pe, nivel);
-    if (!secao) continue;
+    if (!secao) {
+      // Fora do R8/B45 (ponte, afundado demais), mas na lista da 0.1.106.
+      if (tocaAntigo) out.push({ x: it.x, z: it.z, raio, soAntigo: true });
+      continue;
+    }
     const cap = secao.cap;
     // R8: a correnteza no objeto (a mais rápida em volta dele), uma vez aqui.
     const corr = correntezaNoObstaculo(cap, (x, z) => {
@@ -336,6 +355,7 @@ export function obstaculosNaAgua(
     const o: ObstaculoAgua = { x: it.x, z: it.z, raio, cap, corr, pedra: it.tipo === 'rocha' };
     if (secao.forca < 1) o.forca = secao.forca;
     if (secao.fervura > 0) o.fervura = secao.fervura;
+    if (!tocaAntigo) o.foraDoAntigo = true;
     out.push(o);
   }
   return out;

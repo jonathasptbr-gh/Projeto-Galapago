@@ -274,44 +274,13 @@ export function manchaInicial(busca: string, salvo: string | null): string {
 }
 
 /**
- * R8: INTENSIDADE DO RASTRO (o ganho do V, da espuma da frente e dos anéis do
- * RASTRO NA ÁGUA: NOVO): SUAVE → MÉDIO (padrão) → FORTE. O shader lê
- * `ESTILO_RASTRO_AGUA.ganho` por uniform a cada quadro.
+ * B45c: RASTRO NA ÁGUA, só para comparar: ANTIGO (padrão, a 0.1.106) → R8
+ * (0.1.107) → B45 (B45b). `?rastroAgua=antigo|r8|b45` (os antigos `1`/`0`
+ * valem R8 e ANTIGO) vence o guardado. Chave nova a cada troca de padrão: o
+ * B45 guardado antes do B45c não vale. A INTENSIDADE DO RASTRO saiu (ganho
+ * fixo, `GANHO_RASTRO_AGUA`).
  */
-export const INTENSIDADES_RASTRO = [
-  { nome: 'SUAVE', ganho: 0.6 },
-  { nome: 'MÉDIO', ganho: 1 },
-  { nome: 'FORTE', ganho: 1.5 },
-] as const;
-export const CHAVE_INTENSIDADE_RASTRO = 'galapago-teste-intensidade-rastro';
-
-export function proximaIntensidadeRastro(ganho: number): number {
-  const i = INTENSIDADES_RASTRO.findIndex((x) => Math.abs(x.ganho - ganho) < 1e-6);
-  return INTENSIDADES_RASTRO[i < 0 ? 1 : (i + 1) % INTENSIDADES_RASTRO.length].ganho;
-}
-
-export function rotuloIntensidadeRastro(ganho: number): string {
-  const x = INTENSIDADES_RASTRO.find((i) => Math.abs(i.ganho - ganho) < 1e-6) ?? INTENSIDADES_RASTRO[1];
-  return `INTENSIDADE DO RASTRO: ${x.nome}`;
-}
-
-/** `?intensidadeRastro=suave|medio|forte` vence o guardado; senão MÉDIO. */
-export function intensidadeRastroInicial(busca: string, salvo: string | null): number {
-  const sem = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
-  for (const v of [new URLSearchParams(busca).get('intensidadeRastro'), salvo]) {
-    if (v === null) continue;
-    const x = INTENSIDADES_RASTRO.find((i) => sem(i.nome) === sem(v) || String(i.ganho) === v);
-    if (x) return x.ganho;
-  }
-  return 1;
-}
-
-/**
- * B45: RASTRO NA ÁGUA em três degraus: B45 (padrão) → R8 (0.1.107) → ANTIGO
- * (antes do R8). `?rastroAgua=b45|r8|antigo` (os antigos `1`/`0` valem R8 e
- * ANTIGO) vence o guardado. Chave nova: o NOVO/ANTIGO guardado do R8 não vale.
- */
-export const CHAVE_MODO_RASTRO = 'galapago-teste-rastro-agua-modo';
+export const CHAVE_MODO_RASTRO = 'galapago-teste-rastro-agua-b45c';
 
 export function proximoModoRastro(m: ModoRastroAgua): ModoRastroAgua {
   const i = MODOS_RASTRO_AGUA.indexOf(m);
@@ -330,7 +299,7 @@ export function modoRastroInicial(busca: string, salvo: string | null): ModoRast
     if (x === '1' || x === 'novo') return 'r8';
     if (x === '0') return 'antigo';
   }
-  return 'b45';
+  return 'antigo';
 }
 
 /** B45: rótulos dos botões de nado e do tronco depois do clique (null = nada na janela). */
@@ -365,7 +334,6 @@ export function aplicarTestesIniciais(alvo: AlvoTestes, busca: string, ler = ler
   ESTILO_SOPRO.fator = soproInicial(busca, ler(CHAVE_SOPRO));
   aplicarFaixaJunco(faixaJuncoInicial(busca, ler(CHAVE_FAIXA_JUNCO)));
   aplicarPresetMancha(manchaInicial(busca, ler(CHAVE_MANCHA)));
-  ESTILO_RASTRO_AGUA.ganho = intensidadeRastroInicial(busca, ler(CHAVE_INTENSIDADE_RASTRO));
   ESTILO_RASTRO_AGUA.modo = modoRastroInicial(busca, ler(CHAVE_MODO_RASTRO));
   for (const t of TESTES_LIGA_DESLIGA) t.escrever(alvo, ligadoInicial(busca, t.param, ler(t.chave), t.ler(alvo)));
 }
@@ -433,23 +401,12 @@ export function ligarBotoesTestes(alvo: AlvoTestes, aoTrocar: () => void): void 
     pintarMancha();
   });
   pintarMancha();
-  // R8: INTENSIDADE DO RASTRO: SUAVE → MÉDIO → FORTE (uniform a cada quadro).
-  const intens = document.getElementById('testeIntensidadeRastro');
-  const pintarIntens = (): void => {
-    if (intens) intens.textContent = rotuloIntensidadeRastro(ESTILO_RASTRO_AGUA.ganho);
-  };
-  intens?.addEventListener('click', () => {
-    ESTILO_RASTRO_AGUA.ganho = proximaIntensidadeRastro(ESTILO_RASTRO_AGUA.ganho);
-    gravarPreferencia(CHAVE_INTENSIDADE_RASTRO, String(ESTILO_RASTRO_AGUA.ganho));
-    pintarIntens();
-  });
-  pintarIntens();
-  // B45: RASTRO NA ÁGUA: B45 → R8 → ANTIGO (uniform a cada quadro).
+  // B45c: RASTRO NA ÁGUA: ANTIGO → R8 → B45 (uniform a cada quadro); aceso = fora do padrão.
   const modoR = document.getElementById('testeRastroAgua');
   const pintarModoR = (): void => {
     if (!modoR) return;
     modoR.textContent = rotuloModoRastro(ESTILO_RASTRO_AGUA.modo);
-    modoR.classList.toggle('on', ESTILO_RASTRO_AGUA.modo === 'b45');
+    modoR.classList.toggle('on', ESTILO_RASTRO_AGUA.modo !== 'antigo');
   };
   modoR?.addEventListener('click', () => {
     ESTILO_RASTRO_AGUA.modo = proximoModoRastro(ESTILO_RASTRO_AGUA.modo);
