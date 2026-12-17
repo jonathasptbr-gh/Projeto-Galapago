@@ -472,7 +472,8 @@ caminho antigo no mesmo build.
   chunk que esmaece vai com os originais. Grama, água, cor e barra não
   mudam. Chave `esmaecerSombra` (ligada), botão SOMBRA DA FAIXA NOVA, etapa
   `sombra-esmaecendo` no TESTE DE GPU, momento SOL BAIXO NA TROCA DE FAIXA
-  no TELEPORTE e teste guiado `ac13_sombra_faixa`.
+  no TELEPORTE e teste guiado `sombra_faixa_ac13` (no salgueiro, junto do
+  B50; o nome vem depois dos outros para não tomar a frente da sessão).
 - **Caixa da sombra pela tela (lote 12, [`caixa_sombra.ts`](../../web/src/caixa_sombra.ts)):**
   a caixa da câmera da sombra sai da pegada da vista no aspecto real da tela,
   em toda a faixa de zoom (cada altura com o pitch dela), com giro livre e
