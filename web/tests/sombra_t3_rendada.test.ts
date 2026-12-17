@@ -26,7 +26,7 @@ const MAPA = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
 const VEGETACAO = gerarVegetacaoDaJanela(MAPA);
 const T3_JSON = readFileSync('public/data/flora_t3.json', 'utf8');
 const MALHAS = validarFloraT3(JSON.parse(T3_JSON));
-// AC7b: a copa vai com o cartão ajustado (`cartaoAjustadoCopas` ligada).
+// AC7b: a copa com o cartão ajustado (`cartaoAjustadoCopas`; desligada por padrão desde o AC7c).
 const CONTORNOS = lerContornosT3(JSON.parse(T3_JSON))!;
 
 const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
@@ -37,7 +37,7 @@ describe('D-L3 revertido: a copa T3 sombreia rendada', () => {
     vi.restoreAllMocks();
     reiniciarFolhagemT3ParaTeste();
     definirFolhagemT3(true);
-    definirCartaoAjustadoCopas(true);
+    definirCartaoAjustadoCopas(false);
   });
 
   it('passe de sombra: a malha de cartões da T3 com o recorte do atlas, sem forma opaca', async () => {

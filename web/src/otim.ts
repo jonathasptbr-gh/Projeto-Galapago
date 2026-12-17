@@ -290,8 +290,12 @@ export const OTIM = {
    * atributos da copa (guardados das duas formas: a volta não sobe nada).
    * Trocar só por `flora_detalhada.definirCartaoAjustadoCopas`. Desligada:
    * o triângulo e o quadrado inteiros, como antes.
+   * AC7c (operador, 2026-12-17, TESTE DE GPU no S24 da 0.1.125): desligada
+   * por padrão — o contorno não poupou nada medível (−0,2 ms [−1,8 a 0,65])
+   * e punha +93 mil triângulos no quadro, quase dobrando o passe de sombra.
+   * O código e o botão ficam; a etapa `copa-com-cartao-ajustado` mede ligar.
    */
-  cartaoAjustadoCopas: true,
+  cartaoAjustadoCopas: false,
   /**
    * AC8: ordem dos opacos (`ordem_opacos`). Depois da ordem do three
    * (`renderOrder`, id do material, distância), cada trecho da lista é partido

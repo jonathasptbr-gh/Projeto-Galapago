@@ -156,7 +156,7 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(fim.estado).toBe('fim');
     expect(fim.motivo).toBeNull();
     expect([...visto].sort()).toEqual([
-      'agua', 'agua-luz', 'cenario-vivo', 'ceu', 'chao', 'copa-sem-cartao-ajustado', 'copas', 'copas-fora-da-sombra', 'copas-sem-prepasse', 'copas-sem-vento', 'copas-sombra-1-amostra', 'dpr-1', 'dpr-1.5', 'feixes', 'flora', 'flora-recorte', 'grama',
+      'agua', 'agua-luz', 'cenario-vivo', 'ceu', 'chao', 'copa-com-cartao-ajustado', 'copas', 'copas-fora-da-sombra', 'copas-sem-prepasse', 'copas-sem-vento', 'copas-sombra-1-amostra', 'dpr-1', 'dpr-1.5', 'feixes', 'flora', 'flora-recorte', 'grama',
       'grama-sem-cartao-ajustado', 'grama-sem-lamina-minima', 'grama-sem-prepasse', 'grama-sem-sombra-junco', 'lobo', 'mancha-contato', 'mancha-pontos', 'nevoa', 'nitidez', 'opacos-sem-ordem', 'particulas', 'ref', 'sem-mediump', 'sombra', 'sombra-andando',
       'sombra-caixa', 'sombra-d24', 'sombra-frag', 'sombra-l5', 'sombra-mapa-2048', 'sombra-mapa-3072', 'sombra-moitas-beira', 'sombra-p0', 'sombra-p1', 'troncos',
     ]);

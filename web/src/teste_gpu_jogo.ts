@@ -288,14 +288,15 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: () => trocarOtim({ prepasseCopasT3: false }),
     },
     {
-      // AC7b: o bloco DESLIGA o cartão ajustado das copas T3 (o triângulo e o
-      // quadrado inteiros; os atributos das duas formas ficam guardados, a
-      // troca não sobe nada depois da 1ª vez). Negativo = quanto o contorno poupa.
-      id: 'copa-sem-cartao-ajustado',
-      rotulo: 'copas com o cartão inteiro (sem o contorno, AC7b)',
+      // AC7c: o padrão é o cartão inteiro; o bloco LIGA o cartão ajustado das
+      // copas T3 (AC7b; os atributos das duas formas ficam guardados, a troca
+      // não sobe nada depois da 1ª vez). Negativo = quanto o contorno pouparia;
+      // positivo = quanto custa. Até a 0.1.151 era `copa-sem-cartao-ajustado`.
+      id: 'copa-com-cartao-ajustado',
+      rotulo: 'copas com o cartão ajustado ao contorno (AC7b, desligado no AC7c)',
       aplicar: () => {
         const antes = OTIM.cartaoAjustadoCopas;
-        definirCartaoAjustadoCopas(false);
+        definirCartaoAjustadoCopas(true);
         return () => definirCartaoAjustadoCopas(antes);
       },
     },

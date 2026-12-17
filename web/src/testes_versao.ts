@@ -103,7 +103,8 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
   },
   {
     // AC7b: o ramo e o miolo das copas T3 no contorno do desenho (ON) ou no triângulo e no quadrado inteiros (OFF); troca ao vivo.
-    botao: 'testeCartaoCopas', nome: 'CARTÃO AJUSTADO NAS COPAS', param: 'cartaoAjustadoCopas', chave: 'galapago-teste-cartao-ajustado-copas',
+    // AC7c: padrão OFF; chave nova para o ON guardado antes não valer.
+    botao: 'testeCartaoCopas', nome: 'CARTÃO AJUSTADO NAS COPAS', param: 'cartaoAjustadoCopas', chave: 'galapago-teste-cartao-ajustado-copas-ac7c',
     ler: () => OTIM.cartaoAjustadoCopas, escrever: (_a, on) => { definirCartaoAjustadoCopas(on); },
   },
   {

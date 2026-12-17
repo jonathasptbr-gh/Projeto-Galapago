@@ -722,9 +722,12 @@ caminho antigo no mesmo build.
   célula fica no quadrado). Os passos seguintes (ramo 5: 67 %; tufo 7: 79 %)
   poupam menos de 0,04 u² por vértice e não entraram. Triângulos das copas
   no pacote: 28 040 → 53 548 (1,9×). A gêmea do pré-passe (AC1) e a sombra
-  leem a mesma geometria. Chave `cartaoAjustadoCopas` (ligada), trocada só
+  leem a mesma geometria. Chave `cartaoAjustadoCopas` (**desligada** desde o
+  AC7c, 0.1.152: no S24 o contorno não poupou nada medível e quase dobrava o
+  passe de sombra das copas), trocada só
   por `definirCartaoAjustadoCopas` (troca ao vivo; as duas formas ficam
-  guardadas). Etapa `copa-sem-cartao-ajustado` no TESTE DE GPU; botão
+  guardadas). Etapa `copa-com-cartao-ajustado` no TESTE DE GPU (até a
+  0.1.151, `copa-sem-cartao-ajustado`); botão
   CARTÃO AJUSTADO NAS COPAS. Testes: `tools/flora/t3_contorno` (o polígono
   cobre todo alfa acima do corte numa grade 2× mais fina, área, teto),
   `ac7b_copa_contorno` e `sombra_t3_rendada` (na janela da mata, a copa na
@@ -973,7 +976,7 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 | FXAA NA ALTA | **LIGADO** / DESLIGADO | FXAA na ALTA em 720p com a nitidez (corte 2 em vez de 1,7; AC4) | `?fxaaAlta=0` | `galapago-teste-fxaa-alta` |
 | LÂMINA MÍNIMA | **ON** / OFF | espessura mínima da cerda (`laminaMinima`, AC3) | `?laminaMinima=0` | `galapago-teste-lamina-minima` |
 | CARTÃO AJUSTADO | **ON** / OFF | cartão da grama no contorno da lâmina ou no quadrado inteiro (`cartaoAjustado`, AC7) | `?cartaoAjustado=0` | `galapago-teste-cartao-ajustado` |
-| CARTÃO AJUSTADO NAS COPAS | **ON** / OFF | ramo e miolo das copas T3 no contorno do desenho ou no triângulo e no quadrado inteiros (`cartaoAjustadoCopas`, AC7b); troca ao vivo | `?cartaoAjustadoCopas=0` | `galapago-teste-cartao-ajustado-copas` |
+| CARTÃO AJUSTADO NAS COPAS | ON / **OFF** | ramo e miolo das copas T3 no contorno do desenho ou no triângulo e no quadrado inteiros (`cartaoAjustadoCopas`, AC7b; padrão OFF desde o AC7c); troca ao vivo | `?cartaoAjustadoCopas=1` | `galapago-teste-cartao-ajustado-copas-ac7c` |
 | ORDEM DOS OPACOS | **ON** / OFF | `ordemOpacos` (AC8) | `?ordemOpacos=0` | `galapago-teste-ordem-opacos` |
 | MEDIUMP | **ON** / OFF | `mediumpFragmento` (AC5); recompila a grama, a copa e o chão no próximo quadro, sem recarregar | `?mediump=0` | `galapago-teste-mediump` |
 | ATRIBUTOS COMPACTOS | **ON** / OFF | atributos de vértice da flora e da grama compactos (f16, int8, uint8, uint16) × Float32 (AC9); **recarrega o jogo** | `?atributosCompactos=0` | `galapago-teste-atributos-compactos` |
@@ -1210,9 +1213,10 @@ quadros).
   custa), grama com o cartão quadrado (AC7, `cartaoAjustado` desligado no
   bloco; nenhum programa novo: negativa = quanto o contorno poupa), copas
   (folhas), copas sem o pré-passe (`prepasseCopasT3` desligado no bloco:
-  negativa = o pré-passe das copas poupa), copas com o cartão inteiro (AC7b,
-  `cartaoAjustadoCopas` desligado no bloco; nenhum programa novo, as duas
-  formas guardadas: negativa = quanto o contorno poupa), copas fora do mapa
+  negativa = o pré-passe das copas poupa), copas com o cartão ajustado
+  (AC7c, `copa-com-cartao-ajustado`: `cartaoAjustadoCopas` ligado no bloco;
+  nenhum programa novo, as duas formas guardadas: positiva = quanto o
+  contorno custa), copas fora do mapa
   de sombra (AC14: a cor fica; `copas` − esta = a copa na cor), copas sem o
   vento por árvore no vértice (AC14, `copaVentoNoVertice` desligada no bloco,
   cor e pré-passe: o teto do vento calculado uma vez por árvore), copas com 1

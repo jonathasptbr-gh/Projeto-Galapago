@@ -23,8 +23,8 @@ function billboards(m: MalhaT3): { n: number; extra: number } {
 }
 
 describe('AC7b — cartão ajustado nas copas T3', () => {
-  it('a chave nasce ligada e o asset traz um contorno por célula de ramo e de tufo', () => {
-    expect(OTIM.cartaoAjustadoCopas).toBe(true);
+  it('a chave nasce desligada (AC7c) e o asset traz um contorno por célula de ramo e de tufo', () => {
+    expect(OTIM.cartaoAjustadoCopas).toBe(false);
     expect(contornos).not.toBeNull();
     expect(Object.keys(contornos.celulas)).toHaveLength(11 * (3 + 2));
     expect(lerContornosT3({})).toBeNull();
