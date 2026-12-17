@@ -444,13 +444,16 @@ export function comCartaoAjustado(mat: THREE.Material): void {
 }
 
 /**
- * A flor: um cabinho fino (quadrado vertical de y=0 a 0,99) e dois quadrados
- * cruzados na ponta (y=1,02 a 1,5) — 6 triângulos. A geometria é medida em
+ * A flor: um cabinho fino (quadrado vertical de y=0 a 0,99), um quadrado
+ * vertical na ponta (y=1,02 a 1,36: a flor vista de lado) e, R17, um cartão
+ * deitado em y=1,4 com as cinco pétalas e o miolo recortados no fragmento —
+ * 6 triângulos, como as duas pétalas cruzadas de antes. A geometria é medida em
  * "unidades de tamanho" (1 = `tamanho` do JSON), então a matriz da instância
  * carrega só `tamanho · escala`.
  *
  * `vHaste` sai do `position.y` no shader (não de um atributo novo): cabinho
- * verde, pétala com a cor sorteada.
+ * verde, pétala com a cor sorteada; `vFlorCartao` também (y ≥ 1,39), e o
+ * `uv` só vale no cartão.
  */
 export function geometriaFlor(): THREE.BufferGeometry {
   const pos: number[] = [];
@@ -461,20 +464,24 @@ export function geometriaFlor(): THREE.BufferGeometry {
     b: [number, number, number],
     c: [number, number, number],
     d: [number, number, number],
-    n: [number, number, number]
+    n: [number, number, number],
+    uv: [number, number][] = [[0, 0], [0, 0], [0, 0], [0, 0]]
   ) => {
     const vs = [a, b, c, a, c, d];
+    const us = [uv[0], uv[1], uv[2], uv[0], uv[2], uv[3]];
     for (const v of vs) pos.push(v[0], v[1], v[2]);
     for (let k = 0; k < 6; k++) nor.push(n[0], n[1], n[2]);
-    for (let k = 0; k < 6; k++) uvs.push(k % 2, 0);
+    for (const u of us) uvs.push(u[0], u[1]);
   };
   const haste = 0.012;
   // Cabinho (plano XY).
   quad([-haste, 0, 0], [haste, 0, 0], [haste, 0.99, 0], [-haste, 0.99, 0], [0, 1, 0]);
-  // Duas pétalas cruzadas (plano XY e plano ZY), quadradas e pequenas.
-  const r = 0.26;
-  quad([-r, 1.02, 0], [r, 1.02, 0], [r, 1.5, 0], [-r, 1.5, 0], [0, 1, 0]);
-  quad([0, 1.02, -r], [0, 1.02, r], [0, 1.5, r], [0, 1.5, -r], [0, 1, 0]);
+  // A flor de lado (plano XY), sob o cartão.
+  const r = 0.2;
+  quad([-r, 1.02, 0], [r, 1.02, 0], [r, 1.36, 0], [-r, 1.36, 0], [0, 1, 0]);
+  // R17: o cartão deitado (plano XZ) com as pétalas e o miolo.
+  const c = 0.34;
+  quad([-c, 1.4, -c], [c, 1.4, -c], [c, 1.4, c], [-c, 1.4, c], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -1227,6 +1234,8 @@ uniform float uFlorVento;
 uniform float uFlor;
 uniform float uFloresNoVento;
 varying float vHaste;
+varying float vFlorCartao;
+varying vec2 vFlorUv;
 varying vec2 vFlorBase;
 varying vec3 vNormalCima;
 ${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}`;
@@ -1234,6 +1243,9 @@ ${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}`;
 const FLOR_VERTICE_CODIGO = `#include <begin_vertex>
       // Cabinhi (y < 1) x pétala (y >= 1.02): separa o verde da cor sorteada.
       vHaste = step(position.y, 1.01);
+      // R17: o cartão deitado (y = 1,4) leva as pétalas e o miolo.
+      vFlorCartao = step(1.39, position.y);
+      vFlorUv = uv;
       vec3 florBase = vec3(0.0);
       mat3 florRot = mat3(1.0);
       #ifdef USE_INSTANCING
@@ -1268,6 +1280,8 @@ const FLOR_FRAGMENTO_DECL = `uniform vec3 uFlorA;
 uniform vec3 uFlorB;
 uniform vec3 uFlorC;
 varying float vHaste;
+varying float vFlorCartao;
+varying vec2 vFlorUv;
 varying vec2 vFlorBase;
 varying vec3 vNormalCima;
 ${HASH_GLSL}
@@ -1277,6 +1291,16 @@ const FLOR_FRAGMENTO_CODIGO = `#include <color_fragment>
       float florHash = hashGrama(vFlorBase);
       vec3 corFlor = florHash < 0.34 ? uFlorA : (florHash < 0.67 ? uFlorB : uFlorC);
       corFlor *= 0.9 + 0.1 * (1.0 - vHaste);
+      // R17: no cartão, cinco pétalas redondas (o resto recortado) e o miolo:
+      // castanho na flor amarela, amarelo-ouro nas outras.
+      if (vFlorCartao > 0.5) {
+        vec2 florQ = vFlorUv * 2.0 - 1.0;
+        float florR = length(florQ);
+        float florP = pow(abs(cos(2.5 * atan(florQ.y, florQ.x))), 0.6);
+        if (florR > 0.6 + 0.38 * florP) discard;
+        vec3 florMiolo = (corFlor.g > 0.6 && corFlor.b < 0.45) ? vec3(0.22, 0.11, 0.02) : vec3(0.9, 0.6, 0.04);
+        corFlor = mix(corFlor * (0.72 + 0.28 * florP), florMiolo, 1.0 - smoothstep(0.24, 0.3, florR));
+      }
       vec3 corHaste = vec3(0.30, 0.45, 0.20);
       diffuseColor.rgb *= mix(corFlor, corHaste, vHaste);`;
 

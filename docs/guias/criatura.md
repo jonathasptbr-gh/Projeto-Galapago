@@ -711,7 +711,26 @@ em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
   parte parada, sobe em ~0,17 s, pico ~0,25 s depois da crista do capim,
   volta ~30 % do outro lado e assenta em ~2,2 s. Só o patch do material
   (atributo `aRasteira` = altura do topo e tipo); o ponto de longe fica
-  parado. A camada `flores` da grama usa a mesma conta. O registro traz `cenarioVivo` (seres por espécie, plantas, flores,
+  parado. A camada `flores` da grama usa a mesma conta. **R17 (detalhe,
+  sem chamada a mais):** as asas leem um atlas de 64×32 com mipmap
+  (`pixelsAtlasAsas`; atributo `asaInfo` = 2ª cor e metade): a borboleta tem
+  a asa da frente maior e a de trás redonda, recortadas, a de trás na **2ª
+  cor** (`cores2_borboleta`, pelo índice da 1ª: limão, laranja, vermelho,
+  céu, violeta) e a **borda e uma mancha pretas**; ela segue forma até 22 m
+  (os outros seres, 12 m). A **libélula** tem **dois pares** de asas claras
+  (nervura e pterostigma escuros) batendo **sem parar**, a 52–66 rad/s
+  (ritmo próprio, ~8–10 Hz), 0,75 rad de amplitude com tremor de 18 % e o
+  par de trás 1,7 rad atrás. A **flor** de perto deixa o octaedro por um
+  **cartão deitado** (2 triângulos, 2,4 × o tamanho) com cinco pétalas e o
+  **miolo** da espécie (`miolos`: amarelo na margarida e na violeta, preto
+  na papoula, castanho na calêndula…); a moita segue octaedro, a malha é uma
+  só (`geometriaRasteira`, atributo `aParte`: o vértice fecha num ponto a
+  parte que não é da instância). A flor da camada `flores` da grama troca
+  uma das pétalas cruzadas pelo mesmo cartão (pétalas e miolo no
+  fragmento: castanho na amarela, amarelo-ouro nas outras), nos mesmos 6
+  triângulos. Custo: a rasteira manda 10 triângulos por planta (eram 8; a
+  flor desenha 2, a moita 8), a libélula 8 nas asas (eram 4), o resto igual
+  ([testes](../../web/tests/r17_detalhe_cenario.test.ts)). O registro traz `cenarioVivo` (seres por espécie, plantas, flores,
   e no `desenho` instâncias e chamadas).
 - O cenário vivo, o R10 (vagalume, borboleta, libélula, flores na grama) e
   o R11 (flores no vento) são fixos desde o R19. **Testes** em ⚙ ›

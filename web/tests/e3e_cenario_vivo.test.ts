@@ -180,8 +180,9 @@ describe('E3e — teto do pool e desenho', () => {
     expect(perto.formas).toBeGreaterThan(0);
     expect(perto.asas).toBeGreaterThan(0);
     expect(perto.chamadas).toBeLessThanOrEqual(5);
-    // Ela a 40 m: os mesmos seres viram pontos (vagalumes seguem pontos).
-    v.quadro(0.016, jog({ x: 40 }), dia(0), m, []);
+    // Ela a 60 m: os mesmos seres viram pontos (vagalumes seguem pontos). R17:
+    // a borboleta segue forma até `borboleta_perto_m` (22 m), então bem longe.
+    v.quadro(0.016, jog({ x: 60 }), dia(0), m, []);
     const longe = v.estado().desenho as Record<string, number>;
     expect(longe.formas).toBe(0);
     expect(longe.asas).toBe(0);

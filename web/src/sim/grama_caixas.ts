@@ -93,14 +93,15 @@ export function pontosCerdas(largura: number): number[] {
   return out;
 }
 
-/** Os cantos da flor (cabinho e as duas pétalas cruzadas de `geometriaFlor`). */
+/** Os cantos da flor (cabinho, a flor de lado e o cartão deitado do R17, de `geometriaFlor`). */
 export function pontosFlor(): number[] {
   const haste = 0.012;
-  const r = 0.26;
+  const r = 0.2;
+  const c = 0.34;
   return [
     -haste, 0, 0, haste, 0, 0, haste, 0.99, 0, -haste, 0.99, 0,
-    -r, 1.02, 0, r, 1.02, 0, r, 1.5, 0, -r, 1.5, 0,
-    0, 1.02, -r, 0, 1.02, r, 0, 1.5, r, 0, 1.5, -r,
+    -r, 1.02, 0, r, 1.02, 0, r, 1.36, 0, -r, 1.36, 0,
+    -c, 1.4, -c, c, 1.4, -c, c, 1.4, c, -c, 1.4, c,
   ];
 }
 

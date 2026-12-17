@@ -23,8 +23,12 @@ import { CenarioVivo, DEFS_CENA, type ContextoCena, type MundoCena, type Planta,
  * - **asas** (`InstancedMesh` de um quadrado): de perto, as duas asas da
  *   borboleta e da libélula, batendo. R10: borboleta e libélula quase no
  *   tamanho real ("não precisamos de insetos gigantes"), destacadas por cores
- *   mais vivas e um brilho leve (emissão por instância, atributo `brilho`);
- * - **rasteira** (`InstancedMesh` de octaedro): de perto, a cabeça da flor e
+ *   mais vivas e um brilho leve (emissão por instância, atributo `brilho`).
+ *   R17: o desenho vem de um atlas (`pixelsAtlasAsas`): a borboleta com a 2ª
+ *   cor e o preto na borda e na mancha, até `borboleta_perto_m`; a libélula
+ *   com dois pares batendo sem parar, agitados;
+ * - **rasteira** (`InstancedMesh` de octaedro + cartão, `geometriaRasteira`):
+ *   de perto, a flor (R17: cartão deitado com pétalas e miolo) e
  *   a moita da folhagem rasteira, refeitas só quando a lista ou o lado
  *   perto/longe muda. R10: o topo fica DENTRO da grama local
  *   (`flores_na_grama`), meio escondido às vezes; o ponto de longe acompanha.
@@ -85,6 +89,109 @@ export function pixelsDiscoSuave(n: number, miolo = 0xffffff, halo = 0xffffff): 
   return px;
 }
 
+/** Suave de `a` a `b` (0 a 1), como o `smoothstep` do GLSL. */
+const suave = (a: number, b: number, v: number): number => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * Pinta `n`×`n` canais com 4×4 amostras por pixel (borda sem serrilhado e
+ * mipmap justo de longe). `f(u, v)` devolve [r, g, b, a] em 0–1.
+ */
+function pintarAmostrado(px: Uint8Array, larguraPx: number, x0: number, n: number, f: (u: number, v: number) => [number, number, number, number]): void {
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const s = [0, 0, 0, 0];
+      for (let j = 0; j < 4; j++) {
+        for (let i = 0; i < 4; i++) {
+          const r = f((x + (i + 0.5) / 4) / n, (y + (j + 0.5) / 4) / n);
+          for (let k = 0; k < 4; k++) s[k] += r[k];
+        }
+      }
+      const o = (y * larguraPx + x0 + x) * 4;
+      for (let k = 0; k < 4; k++) px[o + k] = Math.round((s[k] / 16) * 255);
+    }
+  }
+}
+
+/**
+ * R17 — o atlas das asas, `2n`×`n` RGBA (linha 0 = `v` 0): à esquerda a da
+ * borboleta, à direita a da libélula. Na asa, `u` vai de trás (0) à frente
+ * (1) do corpo e `v` da ponta (0) à raiz (1). Canais: r = peso da 2ª cor,
+ * g = tinta preta, a = recorte (`discard` abaixo de 0,5).
+ * - borboleta: asa da frente maior e a de trás arredondada; a de trás na 2ª
+ *   cor, a borda larga e uma mancha na da frente em preto;
+ * - libélula: comprida e clara, mais estreita na raiz, a nervura da frente e
+ *   a manchinha escura perto da ponta (o pterostigma).
+ */
+export function pixelsAtlasAsas(n: number): Uint8Array {
+  const px = new Uint8Array(2 * n * n * 4);
+  const elipse = (u: number, t: number, cx: number, cy: number, rx: number, ry: number): number =>
+    1 - ((u - cx) / rx) ** 2 - ((t - cy) / ry) ** 2;
+  pintarAmostrado(px, 2 * n, 0, n, (u, v) => {
+    const t = 1 - v;
+    const frente = elipse(u, t, 0.6, 0.5, 0.38, 0.48);
+    const tras = elipse(u, t, 0.3, 0.36, 0.29, 0.35);
+    const dentro = Math.max(frente, tras);
+    if (dentro <= 0) return [0, 0, 0, 0];
+    // A borda preta só na parte de fora (perto do corpo a asa fica limpa).
+    const borda = dentro < 0.42 && t > 0.3 ? 1 : 0;
+    const mancha = Math.hypot(u - 0.66, t - 0.56) < 0.085 ? 1 : 0;
+    const segunda = tras > frente ? 1 : 0;
+    return [segunda, Math.max(borda, mancha), 0, 1];
+  });
+  pintarAmostrado(px, 2 * n, n, n, (u, v) => {
+    const t = 1 - v;
+    const meia = 0.5 * (0.5 + 0.5 * Math.min(1, t * 3));
+    if (1 - ((u - 0.5) / meia) ** 2 - ((t - 0.5) / 0.5) ** 2 <= 0) return [0, 0, 0, 0];
+    const estigma = t > 0.8 && t < 0.9 && u > 0.55 ? 0.9 : 0;
+    const nervura = u > 0.5 + meia * 0.72 ? 0.35 : 0;
+    return [0, Math.max(estigma, nervura), 0, 1];
+  });
+  return px;
+}
+
+/**
+ * R17 — o cartão da flor de perto, `n`×`n` RGBA: cinco pétalas redondas em
+ * volta do miolo. r = peso do miolo, g = sombreado (multiplica a cor: mais
+ * escuro entre as pétalas e em volta do miolo), a = recorte.
+ */
+export function pixelsCartaoFlor(n: number): Uint8Array {
+  const px = new Uint8Array(n * n * 4);
+  pintarAmostrado(px, n, 0, n, (u, v) => {
+    const qx = u * 2 - 1, qy = v * 2 - 1;
+    const r = Math.hypot(qx, qy);
+    const petala = Math.pow(Math.abs(Math.cos(2.5 * Math.atan2(qy, qx))), 0.6);
+    if (r > 0.6 + 0.38 * petala) return [0, 0, 0, 0];
+    const miolo = 1 - suave(0.24, 0.3, r);
+    const sombra = (0.72 + 0.28 * petala) * (0.85 + 0.15 * suave(0.3, 0.5, r));
+    return [miolo, miolo > 0.5 ? 1 : sombra, 0, 1];
+  });
+  return px;
+}
+
+/**
+ * R17 — a rasteira numa malha só (uma chamada): o octaedro da moita (8
+ * triângulos, `aParte` 0) e o cartão deitado da flor (2 triângulos, `aParte`
+ * 1, `cartao` de lado em unidades do tamanho). O vértice fecha num ponto a
+ * parte que não é a da instância (a moita sem cartão; a flor sem octaedro).
+ */
+export function geometriaRasteira(cartao: number): THREE.BufferGeometry {
+  const oct = new THREE.OctahedronGeometry(1, 0);
+  const plano = new THREE.PlaneGeometry(cartao, cartao).rotateX(-Math.PI / 2).toNonIndexed();
+  const partes = [oct.index ? oct.toNonIndexed() : oct, plano];
+  const g = new THREE.BufferGeometry();
+  for (const nome of ['position', 'normal', 'uv']) {
+    const tam = partes[0].getAttribute(nome).itemSize;
+    const juntos = partes.flatMap((p) => Array.from(p.getAttribute(nome).array as Float32Array));
+    g.setAttribute(nome, new THREE.Float32BufferAttribute(juntos, tam));
+  }
+  const nOct = partes[0].getAttribute('position').count, nPlano = plano.getAttribute('position').count;
+  g.setAttribute('aParte', new THREE.Float32BufferAttribute([...new Array(nOct).fill(0), ...new Array(nPlano).fill(1)], 1));
+  return g;
+}
+
 export interface CenarioVivoView {
   quadro(dt: number, j: JogadorMicro, ctx: ContextoCena, m: MundoCenaView, fugindo: readonly { x: number; z: number }[]): void;
   chamar(x: number, z: number, m: MundoCenaView, noite: boolean): number;
@@ -96,7 +203,10 @@ const MAX = DEFS_CENA.populacao.max + 16;
 const MAX_PLANTAS = DEFS_CENA.manchas.max_plantas;
 const MAX_PONTOS = MAX + MAX_PLANTAS;
 const MAX_FORMAS = MAX * 2;
-const MAX_ASAS = MAX * 2;
+/** R17: a libélula tem quatro asas (dois pares); a borboleta, duas. */
+const MAX_ASAS = MAX * 4;
+/** R17: o miolo de uma flor sem espécie conhecida (amarelo-ouro). */
+const MIOLO_PADRAO = 0xf2c21a;
 const COR = { esquilo: 0x8a4e2a, corpoBorboleta: 0x2a2420 };
 
 /** Emissão leve por instância: `brilho` × a própria cor (0 = só a luz da cena). */
@@ -110,6 +220,43 @@ function comBrilho(mat: THREE.MeshLambertMaterial): void {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vBrilho;');
   };
   mat.customProgramCacheKey = () => 'cenario-brilho';
+}
+
+/**
+ * R17: o desenho das asas pelo atlas (`pixelsAtlasAsas`): recorte, 2ª cor
+ * (`asaInfo.rgb`, por instância) e tinta preta; `asaInfo.w` escolhe a metade
+ * (0 borboleta, 1 libélula). Vem por cima do brilho (`comBrilho`), no mesmo
+ * programa: nenhuma chamada a mais.
+ */
+function comDesenhoDasAsas(mat: THREE.MeshLambertMaterial, atlas: THREE.Texture, tinta: number): void {
+  const antes = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    antes.call(mat, sh, r);
+    sh.uniforms.uAsasAtlas = { value: atlas };
+    sh.uniforms.uAsaTinta = { value: tinta };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 asaInfo;\nvarying vec4 vAsaInfo;\nvarying vec2 vAsaUv;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAsaInfo = asaInfo;\nvAsaUv = uv;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uAsasAtlas;\nuniform float uAsaTinta;\nvarying vec4 vAsaInfo;\nvarying vec2 vAsaUv;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      vec4 asaDesenho = texture2D(uAsasAtlas, vec2((vAsaUv.x + vAsaInfo.w) * 0.5, vAsaUv.y));
+      if (asaDesenho.a < 0.5) discard;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vAsaInfo.rgb, asaDesenho.r) * (1.0 - uAsaTinta * asaDesenho.g);`);
+  };
+  mat.customProgramCacheKey = () => 'cenario-asas-r17';
+}
+
+/** Textura de dados pequena, com mipmap (de longe o desenho vira a média). */
+function texturaDeDados(px: Uint8Array, w: number, h: number): THREE.DataTexture {
+  const t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat);
+  t.colorSpace = THREE.NoColorSpace;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
 }
 
 /** R11: o vento que a rasteira lê (os MESMOS uniforms da grama e das árvores). */
@@ -142,8 +289,25 @@ export const GLSL_RASTEIRA_VENTO = `#include <begin_vertex>
           dot(rasteiraRot[2], rasteiraM) / max(dot(rasteiraRot[2], rasteiraRot[2]), 1e-6));
       #endif`;
 
-/** R11: liga o vento da flor no material da rasteira (só uniforms; nenhuma chamada a mais). */
-function comVentoDaFlor(mat: THREE.MeshLambertMaterial, vento: VentoDaRasteira): void {
+/**
+ * R17: a parte que não é da instância fecha num ponto (triângulos
+ * degenerados, nem rasterizam); o cartão da flor leva o miolo e as pétalas.
+ */
+const GLSL_RASTEIRA_PARTE = `
+      vRasteiraParte = aParte;
+      vRasteiraUv = uv;
+      vMiolo = aMiolo;
+      transformed *= 1.0 - abs(aParte - step(0.5, aRasteira.y));`;
+
+const GLSL_FLOR_CARTAO = `#include <color_fragment>
+      if (vRasteiraParte > 0.5) {
+        vec4 florDesenho = texture2D(uFlorCartao, vRasteiraUv);
+        if (florDesenho.a < 0.5) discard;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vMiolo, florDesenho.r) * florDesenho.g;
+      }`;
+
+/** R11: liga o vento da flor no material da rasteira (só uniforms; nenhuma chamada a mais). R17: e o cartão da flor. */
+function comVentoDaFlor(mat: THREE.MeshLambertMaterial, vento: VentoDaRasteira, cartao: THREE.Texture): void {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uVentoTime = vento.wind.time;
     sh.uniforms.uVentoDir = vento.wind.dir;
@@ -153,11 +317,14 @@ function comVentoDaFlor(mat: THREE.MeshLambertMaterial, vento: VentoDaRasteira):
     sh.uniforms.uVentoBase = vento.porte.uVentoBase;
     sh.uniforms.uSopro = vento.porte.uSopro ?? { value: new Float32Array(8) };
     sh.uniforms.uFloresNoVento = uFloresNoVento;
+    sh.uniforms.uFlorCartao = { value: cartao };
     sh.vertexShader =
-      `uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\nuniform float uFloresNoVento;\nattribute vec2 aRasteira;\n${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}` +
-      sh.vertexShader.replace('#include <begin_vertex>', GLSL_RASTEIRA_VENTO);
+      `uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\nuniform float uFloresNoVento;\nattribute vec2 aRasteira;\nattribute float aParte;\nattribute vec3 aMiolo;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}` +
+      sh.vertexShader.replace('#include <begin_vertex>', GLSL_RASTEIRA_VENTO + GLSL_RASTEIRA_PARTE);
+    sh.fragmentShader = `uniform sampler2D uFlorCartao;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n` +
+      sh.fragmentShader.replace('#include <color_fragment>', GLSL_FLOR_CARTAO);
   };
-  mat.customProgramCacheKey = () => 'cenario-rasteira-vento';
+  mat.customProgramCacheKey = () => 'cenario-rasteira-vento-r17';
 }
 
 export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?: VentoDaRasteira): CenarioVivoView {
@@ -191,15 +358,26 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
   asaGeo.translate(0, 0, 0.5);
   const asas = instancias(asaGeo, MAX_ASAS, 'cenario-asas', THREE.DoubleSide);
   const brilhoAsas = comAtributoBrilho(asas, MAX_ASAS);
-  const rasteira = instancias(new THREE.OctahedronGeometry(1, 0), MAX_PLANTAS, 'cenario-rasteira');
+  // R17: a 2ª cor e a metade do atlas (0 borboleta, 1 libélula) por asa.
+  const asaInfo = new THREE.InstancedBufferAttribute(new Float32Array(MAX_ASAS * 4), 4);
+  asaInfo.setUsage(THREE.DynamicDrawUsage);
+  asas.geometry.setAttribute('asaInfo', asaInfo);
+  const DT = D.detalhe;
+  comDesenhoDasAsas(asas.material as THREE.MeshLambertMaterial, texturaDeDados(pixelsAtlasAsas(DT.textura_px), 2 * DT.textura_px, DT.textura_px), DT.tinta);
+  const rasteira = instancias(geometriaRasteira(DT.cartao_flor), MAX_PLANTAS, 'cenario-rasteira');
   rasteira.instanceMatrix.setUsage(THREE.StaticDrawUsage);
   // R11: a altura do topo e o tipo (cabeça/moita) por instância, para o vento.
   const aRasteira = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PLANTAS * 2), 2);
   rasteira.geometry.setAttribute('aRasteira', aRasteira);
+  // R17: a cor do miolo de cada flor (a da espécie; a moita não usa).
+  const aMiolo = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PLANTAS * 3), 3);
+  rasteira.geometry.setAttribute('aMiolo', aMiolo);
+  const mioloDaCor = new Map<number, number>();
+  for (const [nome, cor] of Object.entries(DEFS_CENA.flores)) if (DT.miolos[nome] !== undefined) mioloDaCor.set(cor, DT.miolos[nome]);
   comVentoDaFlor(rasteira.material as THREE.MeshLambertMaterial, vento ?? {
     wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0 } },
     porte: criarUniformesPassagem(),
-  });
+  }, texturaDeDados(pixelsCartaoFlor(DT.textura_px), DT.textura_px, DT.textura_px));
 
   const novosPontos = (max: number, nome: string, mat: THREE.PointsMaterial): { pos: Float32Array; cor: Float32Array; geo: THREE.BufferGeometry; obj: THREE.Points } => {
     const pos = new Float32Array(max * 3), cor = new Float32Array(max * 3);
@@ -227,7 +405,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
 
   const o = new THREE.Object3D();
   o.rotation.order = 'YXZ';
-  const c = new THREE.Color();
+  const c = new THREE.Color(), c2 = new THREE.Color();
   /** Altura do chão de cada ser (só reconsulta quando ele anda) e de cada planta. */
   const alturas = new Map<string, { x: number; z: number; y: number }>();
   const alturaSer = (s: Ser, x: number, z: number, m: MundoCenaView, tol: number): number => {
@@ -279,8 +457,8 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
         ponto(pontos, np++, p.x, chao + topo, p.z, c);
         continue;
       }
-      // A flor: uma cabeça achatada (a forma mínima) com o centro no topo; a
-      // folhagem: uma moita baixa com o topo no topo (nunca abaixo do chão).
+      // A flor: o cartão deitado com o miolo (R17) no topo; a folhagem: uma
+      // moita baixa com o topo no topo (nunca abaixo do chão).
       if (p.flor) {
         o.position.set(p.x, chao + topo, p.z);
         o.scale.set(p.tam, p.tam * 0.5, p.tam);
@@ -293,11 +471,14 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       rasteira.setMatrixAt(nr, o.matrix);
       rasteira.setColorAt(nr, c);
       aRasteira.setXY(nr, topo, p.flor ? 1 : 0);
+      c2.setHex(mioloDaCor.get(p.cor) ?? MIOLO_PADRAO);
+      aMiolo.setXYZ(nr, c2.r, c2.g, c2.b);
       nr++;
     }
     rasteira.count = nr;
     rasteira.instanceMatrix.needsUpdate = true;
     aRasteira.needsUpdate = true;
+    aMiolo.needsUpdate = true;
     if (rasteira.instanceColor) rasteira.instanceColor.needsUpdate = true;
     pontosPlantas = np;
   };
@@ -312,7 +493,8 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       refazerPlantas(j, m);
       if (alturas.size > MAX * 4) alturas.clear();
       let nf = 0, na = 0, np = pontosPlantas, nl = 0;
-      const asa = (x: number, y: number, z: number, rumo: number, bate: number, larg: number, comp: number, cor: THREE.Color, brilho: number): void => {
+      /** `cor2` a 2ª cor do desenho; `metade` a do atlas (0 borboleta, 1 libélula). */
+      const asa = (x: number, y: number, z: number, rumo: number, bate: number, larg: number, comp: number, cor: THREE.Color, brilho: number, cor2: THREE.Color, metade: number): void => {
         for (const lado of [1, -1]) {
           if (na >= MAX_ASAS) return;
           o.position.set(x, y, z);
@@ -322,6 +504,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
           asas.setMatrixAt(na, o.matrix);
           asas.setColorAt(na, cor);
           brilhoAsas.setX(na, brilho);
+          asaInfo.setXYZW(na, cor2.r, cor2.g, cor2.b, metade);
           na++;
         }
       };
@@ -372,10 +555,13 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
           }
           y = alturaSer(s, x, z, m, 0.3) + s.sobe + (s.estado === 'fugindo' ? Math.abs(Math.sin(t * 13)) * 0.1 : 0.06);
         }
-        const longe = Math.hypot(x - j.x, z - j.z) > D.perto_m;
+        // R17: a borboleta segue forma (com o desenho) mais longe; são poucas.
+        const longe = Math.hypot(x - j.x, z - j.z) > (s.esp === 'borboleta' ? DT.borboleta_perto_m : D.perto_m);
         if (s.esp === 'borboleta') {
           const cores = BN.cores;
-          c.setHex(cores[Math.floor(s.fase * cores.length) % cores.length]);
+          const k = Math.floor(s.fase * cores.length) % cores.length;
+          c.setHex(cores[k]);
+          c2.setHex(DT.cores2_borboleta[k % DT.cores2_borboleta.length]);
         } else if (s.esp === 'libelula') c.setHex(LN.corpo);
         else c.setHex(COR.esquilo);
         if (longe) {
@@ -383,13 +569,19 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
           continue;
         }
         if (s.esp === 'borboleta') {
-          asa(x, y, z, rumo, 0.9 * Math.sin(t * 16), 0.09 * kb, 0.11 * kb, c, BN.brilho);
+          asa(x, y, z, rumo, 0.9 * Math.sin(t * 16), 0.09 * kb, 0.11 * kb, c, BN.brilho, c2, 0);
           corpo(x, y, z, rumo, 0.05 * kb, 0.015 * kb, 0.015 * kb, c.setHex(COR.corpoBorboleta));
         } else if (s.esp === 'libelula') {
           corpo(x, y, z, rumo, 0.1 * kl, 0.014 * kl, 0.014 * kl, c, LN.brilho);
-          const d = 0.02 * kl;
-          asa(x + Math.cos(rumo) * d, y + 0.01 * kl, z + Math.sin(rumo) * d, rumo, 0.25 * Math.sin(t * 40), 0.035 * kl, 0.1 * kl,
-            c.setHex(LN.asa), LN.brilho);
+          // R17: dois pares batendo sem parar, agitados: ritmo próprio de cada
+          // uma (~8–10 Hz), o par de trás defasado e um tremor na amplitude.
+          const LB = DT.libelula_bate;
+          const fase = t * (LB.rad_s[0] + (LB.rad_s[1] - LB.rad_s[0]) * ((s.fase * 7.31) % 1));
+          const amp = LB.amplitude * (1 - LB.tremor + LB.tremor * Math.sin(t * 7.3 + s.fase * 11));
+          c.setHex(LN.asa);
+          const ux = Math.cos(rumo) * kl, uz = Math.sin(rumo) * kl;
+          asa(x + ux * 0.04, y + 0.01 * kl, z + uz * 0.04, rumo, amp * Math.sin(fase), 0.035 * kl, 0.1 * kl, c, LN.brilho, c, 1);
+          asa(x + ux * 0.004, y + 0.01 * kl, z + uz * 0.004, rumo, amp * Math.sin(fase - LB.fase_tras), 0.035 * kl, 0.095 * kl, c, LN.brilho, c, 1);
         } else {
           const subindo = s.estado === 'no_tronco' || s.sobe > 0;
           if (subindo) {
@@ -412,6 +604,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       asas.instanceMatrix.needsUpdate = true;
       if (asas.instanceColor) asas.instanceColor.needsUpdate = true;
       brilhoAsas.needsUpdate = true;
+      asaInfo.needsUpdate = true;
       rasteira.visible = rasteira.count > 0;
       pontos.geo.setDrawRange(0, np);
       pontos.obj.visible = np > 0;

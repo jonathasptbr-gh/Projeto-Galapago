@@ -69,6 +69,12 @@ export interface DefsCena {
     borboleta_nova: { x: number; cores: number[]; brilho: number };
     libelula_nova: { x: number; corpo: number; asa: number; brilho: number };
     flores_na_grama: { grama_m: number; fracao: [number, number]; min_m: number };
+    /** R17: o desenho nas asas, a batida da libélula e o miolo das flores. */
+    detalhe: {
+      textura_px: number; borboleta_perto_m: number; tinta: number; cores2_borboleta: number[];
+      libelula_bate: { amplitude: number; rad_s: [number, number]; fase_tras: number; tremor: number };
+      cartao_flor: number; miolos: Record<string, number>;
+    };
   };
 }
 
