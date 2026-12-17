@@ -184,6 +184,53 @@ Conceito polido com o operador em 2026-12-17.
   recupera mais devagar e fica exposta. Sono zerado: ela vai dormir sozinha
   (ver a barra).
 
+## Perigo e caça
+
+Conceito polido com o operador em 2026-12-17, para refazer o E4.
+
+- **Aviso:** quando o predador entra no raio de caça, um **ícone de
+  alerta** aparece no canto da caixa e a criatura se vira para ele (o começo
+  da linguagem corporal).
+- **Defesa:** marcado o predador, o **tiro de fogo o fere e o afugenta**;
+  ferido, ele foge e volta mais tarde. Matá-lo exige vários tiros, e cada
+  tiro gasta fome: defender-se é uma escolha de gasto. Correr, pular e água
+  funda continuam como fuga.
+- **Mordida:** com alvo marcado e perto, ela **morde ao encostar** (gasta
+  fome; dano reduzido com a fome zerada). Serve para a presa e para se
+  defender.
+- **Caça:** marca a presa; ela persegue sozinha se a afinidade deixa, senão
+  o jogador a leva com traço e corrida; ao alcançar, morde e come (a carne
+  dá mais fome).
+
+## Fases e relatório
+
+Conceito polido com o operador em 2026-12-17, para refazer o E5.
+
+- **O relatório abre quando ela dorme à noite** (pelo toque, em lugar bom ou
+  ruim): dormir é a porta do ritual. Ele traz **3 opções vindas do que ela
+  viveu** (o que mais fez: correr, nadar, pular, passar frio, caçar…).
+- **Noites acumulam, a lua aplica:** cada escolha noturna soma peso a uma
+  opção; a mudança acontece **na troca de fase da lua (a cada 7 dias)**,
+  sorteada pelos pesos (favorece, não garante). Sem escolhas, o que ela
+  viveu decide sozinho.
+- **Cada mudança tem três camadas:** **especialização** (a receita de gasto
+  na barra, ex.: correr gasta menos sede), **adaptação** (os números do
+  corpo, ex.: velocidade) e **evolução** (a mudança física — a principal,
+  que leva ao arquétipo). No esqueleto a evolução é **nome e efeito**,
+  escrita no relatório; o modelo do lobo não muda.
+- **O tema das escolhas muda com a fase:**
+  - **bola de pelo:** moldar o **arquétipo** (classes de partes: locomoção,
+    cobertura, dieta, sentidos e o que o arquétipo pedir);
+  - **filhote:** moldar o **elemento inicial**; no jogo, libera uma
+    habilidade a cada tantos dias. **No ambiente de teste as quatro (fogo,
+    água, vento, cratera) ficam liberadas** pelo seletor;
+  - **adulto:** o **desempenho** e, raramente, o segundo elemento.
+- **Aperfeiçoamento do adulto** (músculo): usar uma ação melhora os números
+  dela — velocidade, pulo, dano — sem mudar nada no corpo. Supera o
+  descarte da "evolução por vivência" (P5), que era outra coisa.
+- **Frio e molhado:** molhada (chuva ou água), o frio começa mais cedo e dói
+  mais; copa e mata abrigam da chuva.
+
 ## Afinidade mínima
 
 Decisão do operador (2026-12-17): o esqueleto tem controle direto, mas uma
