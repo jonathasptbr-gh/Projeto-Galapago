@@ -477,6 +477,20 @@ Pelo [conceito](../conceito/mundo.md#árvores-caídas-contato-e-rio--conceito-fe
   andando, ele alcança 1,5 m × porte (antes, a passo, o arco nem saía do
   lugar). Mais alto, só o bote. Eventos `pulo:auto` e `pulo:degrau` /
   `pulo:obstaculo:<tipo>`.
+- **Ponte (B44b):** o tronco caído sobre água ou vala (a ponte do R6, ver
+  [flora](flora.md)) vai marcado `ponte` no colisor (`marcarPontes`, no
+  `main`). Se o traço **adere** a ele (`aderePonte`, em `dados/acoes.json` ›
+  `contato`): corre a até **0,5 m** do eixo (`ponte_dist_m`) por **1,5 m**
+  (`ponte_trecho_m`) do caminho à frente (lido até 3 m), ou segue no sentido
+  do tronco até **35°** (`ponte_angulo_graus`) e chega a 0,5 m do eixo — o
+  colisor não barra: ela **sobe** com o pulinho automático (`ponte:sobe`,
+  `pulo:ponte`), anda com o centro a até 0,6 × o raio do eixo
+  (`ponte_centro_fracao`; a água não conta), e **desce** andando na ponta ou,
+  quando o traço sai do tronco no meio, com o pulinho (`ponte:desce`,
+  `pulo:ponte:desce`). O traço que **cruza** o tronco segue a régua de cima
+  (contorna ou pula). Tronco em terra firme não muda. Só no traço (rota); o
+  teclado não sobe. Teste: **LEVAR À PONTE** (cabeceira no seco do
+  tronco-ponte mais perto, com o traço ao longo dele).
 - **Árvore:** andando ou trotando ela passa a **0,2 m de folga** do tronco
   (preferência: num vão estreito entre dois troncos ela passa rente); na
   **corrida acelerada** (sprint ou a cauda) não há folga: ela **esbarra** no

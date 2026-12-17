@@ -45,7 +45,7 @@ import {
   type Habilidade, type Seletor, type Tocavel, chaveHabilidade, marcaValida, resolverToque, seletorInicial,
 } from './sim/marca';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
-import { CONTATO_TESTE, colisoresDe, colisoresLocais } from './sim/contato';
+import { CONTATO_TESTE, colisoresDe, colisoresLocais, marcarPontes } from './sim/contato';
 import { traduzir } from './sim/comandos';
 import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type GestoCancelado } from './sim/gestos';
 import type { Mundo, Terrenos } from './sim/mundo';
@@ -2804,7 +2804,8 @@ function sincronizarContato(): void {
   }
   const lista = cenaJanela?.colisoresCorpo() ?? [];
   if (lista === contatoSinc.lista && mundo === contatoSinc.mundo && origemMundo.x === contatoSinc.ox && origemMundo.y === contatoSinc.oz) return;
-  colisoresDe(mundo).definir('flora', colisoresLocais(lista, origemMundo, PX));
+  // B44b: o tronco caído sobre água ou vala (a ponte do R6) vai marcado: ela sobe nele
+  colisoresDe(mundo).definir('flora', colisoresLocais(marcarPontes(lista, (x, z) => ponteEm(x, z) !== null), origemMundo, PX));
   Object.assign(contatoSinc, { lista, mundo, ox: origemMundo.x, oz: origemMundo.y });
 }
 
@@ -4275,6 +4276,37 @@ async function boot(): Promise<void> {
       b.textContent = `${rotulo} (${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M)`;
     });
   }
+  // B44b: LEVAR À PONTE — o animal na cabeceira (no seco) do tronco-ponte mais perto, com o traço ao longo dele.
+  const ponteBotao = document.getElementById('testePonte');
+  ponteBotao?.addEventListener('click', () => {
+    if (!corpo || !mundo) return;
+    const aqui = paraCena(corpo.pos);
+    const meio = (f: FormaCaida): { x: number; z: number } => ({ x: (f.x0 + f.x1) / 2, z: (f.z0 + f.z1) / 2 });
+    let f: FormaCaida | null = null;
+    let dm = Infinity;
+    for (const k of caidasDaJanela()) {
+      const m = meio(k);
+      if (ponteEm(m.x, m.z) === null) continue;
+      const d = Math.hypot(m.x - aqui.x, m.z - aqui.z);
+      if (d < dm) { dm = d; f = k; }
+    }
+    if (!f) {
+      ponteBotao.textContent = 'LEVAR À PONTE: NENHUMA NA JANELA';
+      return;
+    }
+    const l = Math.hypot(f.x1 - f.x0, f.z1 - f.z0) || 1;
+    const ux = (f.x1 - f.x0) / l, uz = (f.z1 - f.z0) / l;
+    // a cabeceira no seco (a ponta da raiz ou a outra), 1 m antes do tronco
+    const ini0 = { x: f.x0 - ux, z: f.z0 - uz }, ini1 = { x: f.x1 + ux, z: f.z1 + uz };
+    const daRaiz = profundidadeAguaEm(ini0.x, ini0.z) <= profundidadeAguaEm(ini1.x, ini1.z);
+    const [ini, fim] = daRaiz ? [ini0, ini1] : [ini1, ini0];
+    corpo.cancelarRota();
+    corpo.pos = simDeMundo(ini.x, ini.z);
+    const pontos: Vec2[] = [];
+    for (let i = 1; i <= 24; i++) pontos.push(simDeMundo(ini.x + ((fim.x - ini.x) * i) / 24, ini.z + ((fim.z - ini.z) * i) / 24));
+    corpo.comandar({ acao: 'mover', alvo: pontos[pontos.length - 1], pontos, direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
+    ponteBotao.textContent = `LEVAR À PONTE (${Math.round(dm)} M)`;
+  });
   ligarModoCaminho();
   try {
     const { semente, origem } = await escolherSemente();

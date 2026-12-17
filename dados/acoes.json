@@ -22,7 +22,13 @@
   "pouso_margem_m": 0.2,
   "esbarrao_s": 0.3,
   "esbarrao_fator": 0.35,
-  "raio_arvore_m": 0.3
+  "raio_arvore_m": 0.3,
+  "_ponte": "B44b (2026-12-17, docs/conceito/mundo.md, item Ponte): o tronco caído sobre água ou vala (a ponte do R6) é colisor com ponte; se o traço ADERE a ele — corre a até ponte_dist_m do eixo por ponte_trecho_m do caminho à frente (lido até ponte_olhar_m), ou segue no sentido do tronco até ponte_angulo_graus e chega a ponte_dist_m do eixo — ela sobe com o pulinho automático e anda com o centro a até ponte_centro_fracao × o raio do eixo; desce na ponta (andando) ou onde o traço sai (o pulinho). Traço que cruza: contorna ou pula (a régua acima). Tronco em terra firme não muda.",
+  "ponte_dist_m": 0.5,
+  "ponte_trecho_m": 1.5,
+  "ponte_angulo_graus": 35,
+  "ponte_olhar_m": 3,
+  "ponte_centro_fracao": 0.6
  },
  "sprint": {
   "fator": 1.7,

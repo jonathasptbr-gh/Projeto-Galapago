@@ -23,6 +23,15 @@
  *
  * O degrau do relevo segue a mesma régua: o pulo automático sobe até
  * `pulo_auto_sobe_m` e desce até `pulo_auto_desce_m`.
+ *
+ * **Ponte** (B44b, operador 2026-12-17): o tronco caído sobre água ou vala
+ * (a ponte do R6, `ponteDeCaidas`) leva `ponte: true` no colisor. Se o traço
+ * ADERE a ele (`aderePonte`: segue no sentido do tronco, até
+ * `ponte_angulo_graus`, ou corre perto do eixo, até `ponte_dist_m`, por
+ * `ponte_trecho_m`), o colisor não barra: ela sobe com o pulinho automático,
+ * anda centrada no eixo e desce na ponta ou onde o traço sai. Se o traço
+ * cruza o tronco, a régua de cima (contorna ou pula). Tronco em terra firme
+ * não muda.
  */
 
 import { type Vec2, add, distance, dot, length, mul, normalized, sub } from './vec';
@@ -40,6 +49,8 @@ export interface Colisor {
   altura: number;
   /** Árvore: a célula dela na `Mundo` (a cratera tira a árvore e o colisor some junto). */
   celula?: Vec2i;
+  /** B44b: tronco caído sobre água ou vala (a ponte do R6): ela pode subir e andar nele. */
+  ponte?: boolean;
 }
 
 type Vec2i = { x: number; y: number };
@@ -53,6 +64,8 @@ export interface ColisorMundo {
   bz: number;
   raio: number;
   altura: number;
+  /** B44b: tronco caído sobre água ou vala (`marcarPontes`). */
+  ponte?: boolean;
 }
 
 export interface DefsContato {
@@ -75,6 +88,16 @@ export interface DefsContato {
   esbarrao_fator?: number;
   /** Raio do tronco da árvore em pé (m, × o porte da árvore). */
   raio_arvore_m?: number;
+  /** B44b — a ponte: o traço adere ao tronco se corre até esta distância (m) do eixo… */
+  ponte_dist_m?: number;
+  /** …por pelo menos este trecho (m) do caminho à frente… */
+  ponte_trecho_m?: number;
+  /** …ou se segue no sentido do tronco até este ângulo (graus) e chega perto do eixo. */
+  ponte_angulo_graus?: number;
+  /** Quanto do caminho à frente (m) ela lê para decidir. */
+  ponte_olhar_m?: number;
+  /** Em cima, o centro dela fica até esta fração do raio do tronco do eixo. */
+  ponte_centro_fracao?: number;
 }
 
 export const CONTATO_PADRAO: Required<DefsContato> = {
@@ -90,6 +113,11 @@ export const CONTATO_PADRAO: Required<DefsContato> = {
   esbarrao_s: 0.3,
   esbarrao_fator: 0.35,
   raio_arvore_m: 0.3,
+  ponte_dist_m: 0.5,
+  ponte_trecho_m: 1.5,
+  ponte_angulo_graus: 35,
+  ponte_olhar_m: 3,
+  ponte_centro_fracao: 0.6,
 };
 
 /**
@@ -161,6 +189,66 @@ export function distanciaAoEixo(p: Vec2, c: Colisor): number {
   if (l2 < 1e-9) return distance(p, c.a);
   const t = Math.max(0, Math.min(1, dot(sub(p, c.a), ab) / l2));
   return distance(p, add(c.a, mul(ab, t)));
+}
+
+/** Parâmetro (0..1) do ponto mais perto no eixo do colisor. */
+export function tNoEixo(p: Vec2, c: Colisor): number {
+  const ab = sub(c.b, c.a);
+  const l2 = dot(ab, ab);
+  if (l2 < 1e-9) return 0;
+  return Math.max(0, Math.min(1, dot(sub(p, c.a), ab) / l2));
+}
+
+/**
+ * B44b — o traço ADERE à ponte? `frente` são os pontos do caminho à frente
+ * (px, em ordem, a partir de onde ela está), `tang` o rumo dela agora. Adere
+ * se (1) o caminho corre a até `ponte_dist_m` do eixo, dentro do tronco, por
+ * `ponte_trecho_m` ou mais; ou (2) o rumo segue o tronco (nos dois sentidos)
+ * até `ponte_angulo_graus` e o caminho chega a essa distância do eixo. O
+ * traço que CRUZA o tronco passa perto só por ~2 × `ponte_dist_m` e com
+ * ângulo grande: não adere (contorna ou pula, a régua do R7).
+ */
+export function aderePonte(
+  c: Colisor, frente: readonly Vec2[], tang: Vec2, d: Required<DefsContato>, pxPorM: number,
+): boolean {
+  if (!c.ponte || c.tipo !== 'tronco') return false;
+  const eixo = sub(c.b, c.a);
+  if (length(eixo) < 1e-6 || frente.length === 0) return false;
+  const dist = d.ponte_dist_m * pxPorM;
+  let trecho = 0;
+  let toca = false;
+  for (let i = 0; i < frente.length; i++) {
+    const p = frente[i];
+    const t = tNoEixo(p, c);
+    const perto = distanciaAoEixo(p, c) <= dist && t > 0 && t < 1;
+    if (!perto) continue;
+    toca = true;
+    if (i > 0) {
+      const q = frente[i - 1];
+      const tq = tNoEixo(q, c);
+      if (distanciaAoEixo(q, c) <= dist && tq > 0 && tq < 1) trecho += distance(p, q);
+    }
+  }
+  if (!toca) return false;
+  if (trecho >= d.ponte_trecho_m * pxPorM) return true;
+  if (length(tang) < 1e-6) return false;
+  const cos = Math.abs(dot(normalized(tang), normalized(eixo)));
+  return cos >= Math.cos((d.ponte_angulo_graus * Math.PI) / 180);
+}
+
+/**
+ * B44b: marca `ponte: true` nos troncos caídos que são ponte (a regra do R6,
+ * `ponteDeCaidas`, lida por `ehPonte` em pontos do eixo). Devolve uma lista
+ * nova; a original não muda.
+ */
+export function marcarPontes(lista: readonly ColisorMundo[], ehPonte: (x: number, z: number) => boolean): ColisorMundo[] {
+  return lista.map((c) => {
+    if (c.tipo !== 'tronco') return c;
+    for (const t of [0.3, 0.5, 0.7]) {
+      if (ehPonte(c.ax + (c.bx - c.ax) * t, c.az + (c.bz - c.az) * t)) return { ...c, ponte: true };
+    }
+    return c;
+  });
 }
 
 /** Passo de amostra do corte (px): o mesmo da `Mundo`. */
@@ -290,6 +378,7 @@ export function colisoresLocais(lista: readonly ColisorMundo[], origem: { x: num
     b: { x: (c.bx - origem.x) * pxPorM, y: (c.bz - origem.y) * pxPorM },
     raio: c.raio * pxPorM,
     altura: c.altura,
+    ...(c.ponte ? { ponte: true } : {}),
   }));
 }
 

@@ -61,6 +61,7 @@ import {
   type Colisor,
   type DefsContato,
   type Limites,
+  aderePonte,
   colisoresDe,
   cortar,
   decidir,
@@ -68,6 +69,7 @@ import {
   distanciaAoEixo,
   limitesDoPorte,
   saidaDoColisor,
+  tNoEixo,
 } from './contato';
 
 const TAU = Math.PI * 2;
@@ -465,6 +467,12 @@ export class Corpo {
   _deslizeLado = 1;
   /** Pulo automático: a velocidade no ar que leva o corpo ao pouso. */
   _puloAutoVel = 0;
+  /** B44b: o tronco-ponte em que ela anda agora (o colisor dele não barra). */
+  _naPonte: Colisor | null = null;
+  /** B44b: a ponte de que ela acabou de descer (só volta a subir depois de se afastar). */
+  _ponteSaida: Colisor | null = null;
+  /** B44b: o traço adere a cada ponte perto? (por quadro) */
+  _adereCache = new Map<Colisor, boolean>();
   /** CAUDA do sprint (v0.11.4): ao soltar, o embalo cai aos poucos. */
   _sprintCaudaT = 0;
   // EMBALO dos golpes físicos (v0.9.2)
@@ -1611,6 +1619,10 @@ export class Corpo {
    */
   _mundoDoPasso(mundo: Mundo): Mundo {
     this._mundoReal = mundo;
+    this._adereCache.clear();
+    if (this._naPonte && distanciaAoEixo(this.pos, this._naPonte) > this._naPonte.raio + (this.limitesContato().raioCorpo + 0.1) * mundo.celulaPx) {
+      this._naPonte = null;
+    }
     if (!this.contatoNovo) return mundo;
     if (this._mc && this._mc.base === mundo && this._mc.objetos === mundo.objetos) return this._mc.m;
     const col = colisoresDe(mundo);
@@ -1658,7 +1670,105 @@ export class Corpo {
       return c.raio + (lim.raioCorpo + (this._correndo() || this._semFolga ? 0 : lim.folgaArvore)) * px;
     }
     if (c.altura <= lim.passaPorCima) return 0;
+    // B44b: a ponte em que ela anda, ou a que o traço segue, não barra
+    if (c.ponte && this._podePonte(c, px)) return 0;
     return c.raio + lim.raioCorpo * px;
+  }
+
+  // ------------------------------------------------------------ B44b: ponte
+
+  /** O traço (rota) adere ao tronco-ponte `c`? (`aderePonte`, guardado por quadro). */
+  _podePonte(c: Colisor, px: number): boolean {
+    if (c === this._naPonte || c === this._ponteSaida) return true;
+    if (!this.emRota()) return false;
+    const guardado = this._adereCache.get(c);
+    if (guardado !== undefined) return guardado;
+    const frente: Vec2[] = [];
+    const passo = 0.1 * px;
+    const ate = Math.min(this.totalRota, this.rotaT + this._contato.ponte_olhar_m * px);
+    for (let s = this.rotaT; s <= ate + 1e-6; s += passo) frente.push(this._pontoEmRota(s));
+    const r = aderePonte(c, frente, this._tangenteEmRota(this.rotaT), this._contato, px);
+    this._adereCache.set(c, r);
+    return r;
+  }
+
+  /** Distância (px) do ponto à RETA do eixo do colisor (o desvio lateral, sem as pontas). */
+  _lateralPonte(p: Vec2, c: Colisor): number {
+    const e = sub(c.b, c.a);
+    const l = length(e);
+    if (l < 1e-6) return distance(p, c.a);
+    const q = sub(p, c.a);
+    return Math.abs(q.x * e.y - q.y * e.x) / l;
+  }
+
+  /** O pulinho automático de subir ou descer da ponte (o dos obstáculos baixos). */
+  _pulinhoPonte(c: Colisor, px: number, evento: string): void {
+    if (!this.puloAuto || this.noAr() || this.bloqueio.pular || (this._recargas['pular'] ?? 0) > 0) return;
+    const alturaPadrao = this.defs.pular?.altura ?? 26;
+    this._iniciarPulo();
+    this._puloAltura = Math.min(alturaPadrao * this.fatorPulo, Math.max(c.altura * px * 1.6, alturaPadrao * 0.35));
+    this.eventos.push('pulo:auto');
+    this.eventos.push(evento);
+  }
+
+  /** Em cima, o centro dela volta para perto do eixo (até `ponte_centro_fracao` × o raio). */
+  _centrarNaPonte(p: Vec2, c: Colisor, passo: number): Vec2 {
+    const e = sub(c.b, c.a);
+    const no = add(c.a, mul(e, tNoEixo(p, c)));
+    const off = sub(p, no);
+    const len = length(off);
+    const lim = c.raio * clamp(this._contato.ponte_centro_fracao, 0, 1);
+    if (len <= lim) return p;
+    const novoLen = Math.max(lim, len - Math.max(passo, (len - lim) * 0.5));
+    return add(no, mul(off, novoLen / len));
+  }
+
+  /**
+   * B44b — a PONTE no passo da rota: perto de um tronco-ponte a que o traço
+   * adere, ela SOBE (o pulinho automático) e anda centrada no eixo; quando o
+   * traço sai do tronco (ou passa da ponta), ela DESCE (pelo lado, o pulinho;
+   * na ponta, andando).
+   */
+  _seguirPonte(novo: Vec2, mundo: Mundo, passo: number): Vec2 {
+    const real = this._mundoReal;
+    if (!this.contatoNovo || !real || this.camada === SUBSOLO) {
+      this._naPonte = null;
+      return novo;
+    }
+    const px = mundo.celulaPx;
+    const lim = this.limitesContato();
+    const dist = this._contato.ponte_dist_m * px;
+    const c = this._naPonte;
+    if (c) {
+      const t = tNoEixo(novo, c);
+      const fora = distanciaAoEixo(novo, c) > c.raio + lim.raioCorpo * px;
+      // o caminho à frente (além da distância de aderir) ainda corre sobre o tronco?
+      const sFrente = Math.min(this.totalRota, this.rotaT + dist + (lim.raioCorpo + 0.2) * px);
+      const segue = this._lateralPonte(this._pontoEmRota(sFrente), c) <= dist;
+      if (fora || t <= 0 || t >= 1 || !segue) {
+        this._naPonte = null;
+        this._ponteSaida = c;
+        this.eventos.push('ponte:desce');
+        if (!fora && t > 0.02 && t < 0.98) this._pulinhoPonte(c, px, 'pulo:ponte:desce');
+        return novo;
+      }
+      return this._centrarNaPonte(novo, c, passo);
+    }
+    const alcance = Math.max(lim.raioCorpo * px, dist);
+    const saida = this._ponteSaida;
+    if (saida && distanciaAoEixo(novo, saida) > saida.raio + lim.raioCorpo * px + dist) this._ponteSaida = null;
+    for (const k of colisoresDe(real).perto(novo, novo, alcance + px)) {
+      if (!k.ponte || k.tipo !== 'tronco' || k === this._ponteSaida) continue;
+      const t = tNoEixo(novo, k);
+      if (t <= 0 || t >= 1) continue;
+      if (distanciaAoEixo(novo, k) > Math.max(k.raio + lim.raioCorpo * px, dist)) continue;
+      if (!this._podePonte(k, px)) continue;
+      this._naPonte = k;
+      this.eventos.push('ponte:sobe');
+      this._pulinhoPonte(k, px, 'pulo:ponte');
+      return this._centrarNaPonte(novo, k, passo);
+    }
+    return novo;
   }
 
   /** Corta o passo a→b no primeiro colisor em que ele entra. */
@@ -1938,7 +2048,7 @@ export class Corpo {
     // R7: obstáculo baixo e largo logo à frente? pula sozinha (sem o bote).
     this._tentarPuloObstaculo(mundo, base, this._dirSuave, passo);
     this._contatoUltimo = null;
-    const novo = this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno);
+    let novo = this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno);
     if (this.contatoNovo) this._checarEsbarrao(base);
     if (distance(novo, base) < 0.001) {
       this._barrado = true;
@@ -1947,6 +2057,8 @@ export class Corpo {
       return base;
     }
     this._barrado = false;
+    // B44b: a ponte (sobe, anda centrada no eixo, desce)
+    if (this.contatoNovo) novo = this._seguirPonte(novo, mundo, passo);
     const real = normalized(sub(novo, base));
     this._olharSuave = this._suavizarDirecao(this._olharSuave, real, dt, suavidade, giroMax);
     this.olhar = this._olharSuave;

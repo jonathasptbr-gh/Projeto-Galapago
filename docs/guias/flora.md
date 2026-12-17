@@ -224,7 +224,8 @@ Regra e consultas em [caidas](../../web/src/sim/caidas.ts); malhas em
     (E3b), a procura de abrigo do instinto e a "escondida" da microfauna (E3d);
   - **ponte** (`ponteDeCaidas`): em cima do eixo, com água embaixo ou o chão
     mais de 2 × raio + 15 cm abaixo do topo (vala), o corpo anda no topo do
-    tronco e a água não conta (não nada nem vadeia);
+    tronco e a água não conta (não nada nem vadeia); como ela sobe e desce
+    é do contato ([B44b](criatura.md#contato-e-pulo-automático-r7));
   - **comida**: o cogumelo-ostra segue (também na recente); a casca do
     tronco antigo é o habitat `tronco` da microfauna (insetos e lagartixa);
   - **obstáculo**: só a forma (eixo, `raio`, `altura`) — o contato é do R7.
