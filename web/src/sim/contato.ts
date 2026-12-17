@@ -122,15 +122,6 @@ export const CONTATO_PADRAO: Required<DefsContato> = {
   ponte_centro_fracao: 0.6,
 };
 
-/**
- * Os botões de teste (⚙ › TESTES DA VERSÃO): PULO AUTOMÁTICO ON/OFF e
- * CONTATO NOVO/ANTIGO. Nascem do dado; o `main` passa ao corpo a cada quadro.
- */
-export const CONTATO_TESTE = {
-  novo: (acoesJson as { contato?: DefsContato }).contato?.novo_padrao ?? CONTATO_PADRAO.novo_padrao,
-  puloAuto: (acoesJson as { pular?: { auto_padrao?: boolean } }).pular?.auto_padrao ?? true,
-};
-
 export function defsContato(d: DefsContato | undefined): Required<DefsContato> {
   const out = { ...CONTATO_PADRAO };
   for (const k of Object.keys(out) as (keyof DefsContato)[]) {

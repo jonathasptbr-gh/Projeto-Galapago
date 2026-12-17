@@ -70,6 +70,33 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     }
   });
 
+  it('R19: TELEPORTE é uma seção própria (LUGARES e MOMENTOS) e as entregas aprovadas saíram', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const corte = (de: string, ate: string): string => html.slice(html.indexOf(de), html.indexOf(ate));
+    const teleporte = corte('<details class="grupo" id="grupoTeleporte">', '<details class="grupo" id="grupoMedicao">');
+    expect(teleporte).toContain('<summary>TELEPORTE</summary>');
+    const ids = (trecho: string): string[] => [...trecho.matchAll(/<button id="(\w+)"/g)].map((m) => m[1]);
+    expect(ids(corte('id="lugaresBox"', 'id="momentosBox"'))).toEqual([
+      'testeRioPedra', 'testeTroncoAgua', 'testeNadaRio', 'testeNadaLago', 'testeCaidaRecente', 'testeCaidaAntiga',
+      'testePonte', 'testeLevarMoita', 'testeCorrerArvore',
+    ]);
+    expect(ids(corte('id="momentosBox"', '<details class="grupo" id="grupoMedicao">'))).toEqual([
+      'testeNoiteVagalumes', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons',
+    ]);
+    // TESTES DA VERSÃO: só desempenho, escolhas visuais abertas e entregas ainda não vistas.
+    expect(ids(corte('id="testesBox"', 'id="sombraBox"'))).toEqual([
+      'testeSomMistura', 'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas',
+      'testeOrdemOpacos', 'testeMediump', 'testeAtributosCompactos', 'testeCaminhoContorno', 'testeCorCaminho',
+      'testeFaixaJunco', 'testeSoproBote', 'testeIntensidadeRastro', 'testeRastroAgua', 'testeSombraArbusto',
+      'testeManchaContato',
+    ]);
+    for (const id of ['testeCaminhoPorCima', 'testeJuncoLonge', 'testeSombraJunco', 'testeCenarioVivo', 'testePuloAuto',
+      'testeContato', 'testeCacadores', 'testeVagalume', 'testeBorboleta', 'testeLibelula', 'testeFloresNaGrama',
+      'testeFloresVento', 'testeVentoVisivel', 'testeFrutosChao', 'testeVentoPulo', 'testeCaidas']) {
+      expect(html).not.toContain(`id="${id}"`);
+    }
+  });
+
   it('aplica URL e guardado nas chaves (OTIM e o passe final)', () => {
     const alvo: AlvoTestes = { nitidez: 0, fxaaForcado: false };
     const guardado: Record<string, string> = {

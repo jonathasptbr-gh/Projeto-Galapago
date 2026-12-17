@@ -470,40 +470,19 @@ export const OTIM = {
    */
   nitidezFinal: true,
   /**
-   * B33: o pontilhado do caminho e o marcador do destino são desenhados numa
-   * cena própria DEPOIS do passe final (`Pipeline.cenaPorCima`), sem teste de
-   * profundidade: nada da cena (grama, mato, folhas) os cobre, e o tilt-shift
-   * e a névoa não os borram. Desligada: na cena do jogo, como antes (aditivo,
-   * escondido pelo que está na frente).
-   */
-  caminhoPorCima: true,
-  /**
    * B33: contorno escuro fino no pontilhado e no marcador. Nasce DESLIGADO
    * (operador, 2026-12-17): o tom de COR DO CAMINHO se lê sem a borda; o
    * botão CONTORNO DO CAMINHO religa para comparar.
    */
   caminhoContorno: false,
-  // --- R4/R5: juncos da beira (operador, 0.1.73) ---
-  /**
-   * R4: o mip PINTADO do atlas da beira (`grama_textura.mipsDaBeira`): de
-   * longe o junco tem menos hastes e mais grossas, e não serrilha. Só troca a
-   * textura (nenhum programa novo). Desligada: o mip do `generateMipmap`, como
-   * antes (botão JUNCO DE LONGE: ANTIGO).
-   */
-  juncoLonge: true,
+  // --- R5/B40: juncos da beira ---
   /**
    * B40 (antes R5): a faixa escura da água ao longo da touceira de junco
    * (`grama_view`, malha `sombra-junco`, uma chamada por chunk com junco na
-   * água). Desligada: sem a faixa (botão SOMBRA DO JUNCO: OFF).
+   * água). Fixa ligada desde o R19 (sem botão); a chave fica só para a etapa
+   * `grama-sem-sombra-junco` do TESTE DE GPU medir o custo dela.
    */
   sombraJunco: true,
-  /**
-   * AC12: o vento visível (`vento_visivel_view`: linhas de vento, folhas,
-   * poeira e gotículas, e as cristas na água) no sopro do bote e nas rajadas
-   * fortes. Desligado: nada nasce e o que estava vivo some (botão VENTO
-   * VISÍVEL: OFF). O vaivém das cortinas do salgueiro não depende disto.
-   */
-  ventoVisivel: true,
 };
 
 export type ChaveOtim = keyof typeof OTIM;

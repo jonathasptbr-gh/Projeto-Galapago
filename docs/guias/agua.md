@@ -2007,9 +2007,9 @@ pegada da criatura não dobra o junco (a grama dobra); o nenúfar no gelo.
     largura padrão (aceita a lista de pés de uma área, `pesDeJuncoNaArea`).
   - Captura (semente 42, lobo em 167, 217; à esquerda a mancha R5b, à
     direita a faixa A): [faixa_b40_antes_depois](../estudos/juncos/faixa_b40_antes_depois.jpg).
-- Botões em ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **JUNCO DE LONGE:
-  NOVO/ANTIGO** (`OTIM.juncoLonge`, `?juncoLonge=0`), **SOMBRA DO JUNCO:
-  ON/OFF** (a faixa; `OTIM.sombraJunco`, `?sombraJunco=0`) e **FAIXA DO
+- O junco de longe (mip pintado) e a faixa são fixos desde o R19 (a faixa
+  ainda sai na etapa `grama-sem-sombra-junco` do TESTE DE GPU, por
+  `OTIM.sombraJunco`). Botão em ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **FAIXA DO
   JUNCO: A/B/C** (A 0,6 × 0,9 u; B 0,75 × 0,9 u; C 0,6 × 1,2 u, a
   padrão de antes;
   `?faixaJunco=B`). O TESTE DE GPU mede a faixa na etapa

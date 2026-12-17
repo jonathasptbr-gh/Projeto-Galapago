@@ -84,9 +84,6 @@ describe('R4 — o mip pintado do junco', () => {
     }
   });
 
-  it('nasce ligado (botão JUNCO DE LONGE: NOVO)', () => {
-    expect(OTIM.juncoLonge).toBe(true);
-  });
 });
 
 describe('B40 — a faixa do junco na água', () => {

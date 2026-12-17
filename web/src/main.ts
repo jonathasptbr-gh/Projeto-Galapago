@@ -45,7 +45,7 @@ import {
   type Habilidade, type Seletor, type Tocavel, chaveHabilidade, marcaValida, resolverToque, seletorInicial,
 } from './sim/marca';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
-import { CONTATO_TESTE, colisoresDe, colisoresLocais, corridaContraArvore, marcarPontes } from './sim/contato';
+import { colisoresDe, colisoresLocais, corridaContraArvore, marcarPontes } from './sim/contato';
 import { traduzir } from './sim/comandos';
 import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type GestoCancelado } from './sim/gestos';
 import type { Mundo, Terrenos } from './sim/mundo';
@@ -1275,7 +1275,7 @@ function passoVentoVisivel(dt: number, aqui: Vec2, posicaoEstacao: number): void
     vento: { bandas: g.uRajadas.value as Float32Array, base: g.uVentoBase.value as number,
       dirX: world.wind.dir.value.x, dirZ: world.wind.dir.value.y, sopro: g.uSopro.value as Float32Array },
     posicaoEstacao,
-    ligado: OTIM.ventoVisivel,
+    ligado: true,
     orcamento: qualidade === 'baixa' ? 0.5 : 1,
   }, amostraChaoVento);
 }
@@ -2068,7 +2068,7 @@ for (const [botao, esp] of [['chamarCarnivoro', 'carnivoro'], ['chamarHerbivoro'
   document.getElementById(botao)?.addEventListener('click', (ev) => {
     const ok = !!perigoView?.trazer(esp);
     const nome = esp === 'carnivoro' ? 'CARNÍVORO' : 'HERBÍVORO';
-    (ev.currentTarget as HTMLElement).textContent = ok ? `${nome} PERTO (TESTE)` : `${nome} PERTO: LIGUE SOBREVIVÊNCIA E CAÇADORES NOVOS`;
+    (ev.currentTarget as HTMLElement).textContent = ok ? `${nome} PERTO (TESTE)` : `${nome} PERTO: LIGUE SOBREVIVÊNCIA`;
   });
 }
 // E4b-2 (teste): as saídas; esconder e terreno também a levam ao abrigo ou à água funda (ou ponte) mais perto.
@@ -2845,7 +2845,6 @@ function atualizarEstiloDoQuadro(): void {
 function togglePuloAuto(): void {
   if (!corpo) return;
   corpo.puloAuto = !corpo.puloAuto;
-  CONTATO_TESTE.puloAuto = corpo.puloAuto;
   hud.setPuloAuto(corpo.puloAuto);
 }
 
@@ -2854,16 +2853,12 @@ const contatoSinc = { lista: null as unknown, mundo: null as unknown, ox: NaN, o
 
 /**
  * R7 (`sim/contato.ts`): as pedras e os troncos caídos dos chunks da janela
- * viram colisores do corpo (px locais), e os botões de teste PULO AUTOMÁTICO
- * e CONTATO valem no corpo.
+ * viram colisores do corpo (px locais). O contato novo é fixo desde o R19
+ * (`corpo.contatoNovo` nasce do dado); o pulo automático é o PULO AUTO de
+ * CONTROLE E CÂMERA.
  */
 function sincronizarContato(): void {
   if (!corpo || !mundo) return;
-  corpo.contatoNovo = CONTATO_TESTE.novo;
-  if (corpo.puloAuto !== CONTATO_TESTE.puloAuto) {
-    corpo.puloAuto = CONTATO_TESTE.puloAuto;
-    hud.setPuloAuto(corpo.puloAuto);
-  }
   const lista = cenaJanela?.colisoresCorpo() ?? [];
   if (lista === contatoSinc.lista && mundo === contatoSinc.mundo && origemMundo.x === contatoSinc.ox && origemMundo.y === contatoSinc.oz) return;
   // B44b: o tronco caído sobre água ou vala (a ponte do R6) vai marcado: ela sobe nele

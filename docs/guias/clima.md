@@ -36,7 +36,7 @@ estação anterior, a atual e o peso; tudo por uniform, sem passe nem textura
 nova, e só reescrito quando a rampa anda 1/512. A flor da grama segue a
 estação que começou (abre no 1º dia da primavera, como antes). O teste
 `virada_grama_chao` prova que é contínua e na mesma fase das copas. Ver a
-virada: ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO › **VIRADA DA ESTAÇÃO** (pula
+virada: ⚙ › TELEPORTE › MOMENTOS › **VIRADA DA ESTAÇÃO** (pula
 ao meio da próxima virada, dia 3 às 12 h = 50 %; o acelerador do HUD mostra o
 resto, ~27 s a 100×), `?calib=1` **+1 dia** a partir do dia 28 do verão, ou
 `tools/captura.sh --local --dia 59` (meio da virada verão → outono).
@@ -202,8 +202,8 @@ semente fixa) e [`vento_visivel_view.ts`](../../web/src/vento_visivel_view.ts)
   (perfil `smoothstep` de lado a lado no fragmento, `uSuave`) e 0,2 de
   opacidade no miolo da cabeça. O pool, a malha única e os vértices são os
   mesmos; só preenche mais pixels, e fracos. Números em `linhas_r13b` e
-  `folha_redemoinho`; o botão **VENTO DO PULO** (R13b / R13) compara com o R13
-  (testes em [`r13b_redemoinho.test.ts`](../../web/tests/r13b_redemoinho.test.ts)).
+  `folha_redemoinho`; fixo desde o R19 (`VENTO_PULO.r13b`; o R13 fica como régua dos
+  testes em [`r13b_redemoinho.test.ts`](../../web/tests/r13b_redemoinho.test.ts)).
 - **Custo**: orçamento fixo (pool) de 40 traços (R13; eram 28) × 8 pontos e 160
   partículas (metade na BAIXA); duas chamadas de desenho (uma malha de
   fitas abertas na tela e um `Points`), escondidas quando nada vive; nada
@@ -211,8 +211,8 @@ semente fixa) e [`vento_visivel_view.ts`](../../web/src/vento_visivel_view.ts)
   ~0,011 ms por quadro no Node (R13: ~0,018 ms com 40 traços, contra
   ~0,016 com 28 na mesma máquina; as duas chamadas seguem duas); o chão só é consultado para o candidato que
   o vento já aceitou (na calmaria, nunca).
-- **Testar**: ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO › **VENTO VISÍVEL**
-  (ON/OFF) e **RAJADA FORTE AGORA** (uma banda de força 1,05 nasce 9 m atrás
+- **Testar** (fixo desde o R19, sem botão): ⚙ › TELEPORTE › MOMENTOS ›
+  **RAJADA FORTE AGORA** (uma banda de força 1,05 nasce 9 m atrás
   do animal no rumo do vento; no dia limpo sai ~1,2, acima do limiar),
   **SOPRO DO PULO AGORA** (R13: o sopro de um pulo de 2,5 m para a frente do
   olhar, sem pular; testes em

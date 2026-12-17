@@ -205,10 +205,7 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
           lamina: [clicar('testeLamina'), g.otim.laminaMinima, localStorage.getItem('galapago-teste-lamina-minima')],
           ordem: [clicar('testeOrdemOpacos'), g.otim.ordemOpacos, localStorage.getItem('galapago-teste-ordem-opacos')],
           mediump: [clicar('testeMediump'), g.otim.mediumpFragmento, localStorage.getItem('galapago-teste-mediump')],
-          porCima: [clicar('testeCaminhoPorCima'), g.otim.caminhoPorCima, localStorage.getItem('galapago-teste-caminho-por-cima')],
           contorno: [clicar('testeCaminhoContorno'), g.otim.caminhoContorno, localStorage.getItem('galapago-teste-caminho-contorno')],
-          juncoLonge: [clicar('testeJuncoLonge'), g.otim.juncoLonge, localStorage.getItem('galapago-teste-junco-longe')],
-          sombraJunco: [clicar('testeSombraJunco'), g.otim.sombraJunco, localStorage.getItem('galapago-teste-sombra-junco')],
           // B38: a força do sopro do bote (1× → 2× → DESLIGADO → 1×).
           sopro: [clicar('testeSoproBote'), localStorage.getItem('galapago-teste-sopro-bote'), clicar('testeSoproBote'), clicar('testeSoproBote')],
           // B40: a faixa do junco na água (A → B → C → A).
@@ -217,11 +214,9 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
         };
         g.pipeline.render(g.world.group.parent, g.rig.camera);
         for (let i = 0; i < 4; i++) clicar('testeNitidez');
-        for (const id of ['testeFxaa', 'testeLamina', 'testeOrdemOpacos', 'testeMediump', 'testeCaminhoPorCima', 'testeCaminhoContorno',
-          'testeJuncoLonge', 'testeSombraJunco']) clicar(id);
+        for (const id of ['testeFxaa', 'testeLamina', 'testeOrdemOpacos', 'testeMediump', 'testeCaminhoContorno']) clicar(id);
         g.pipeline.render(g.world.group.parent, g.rig.camera);
-        r.volta = [g.pipeline.nitidez, g.pipeline.fxaaForcado, g.otim.laminaMinima, g.otim.ordemOpacos, g.otim.mediumpFragmento, g.otim.caminhoPorCima, g.otim.caminhoContorno,
-          g.otim.juncoLonge, g.otim.sombraJunco];
+        r.volta = [g.pipeline.nitidez, g.pipeline.fxaaForcado, g.otim.laminaMinima, g.otim.ordemOpacos, g.otim.mediumpFragmento, g.otim.caminhoContorno];
         r.perdido = g.pipeline.renderer.getContext().isContextLost();
         return r;
       });
@@ -230,15 +225,12 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       expect(testes.lamina).toEqual(['LÂMINA MÍNIMA: OFF', false, '0']);
       expect(testes.ordem).toEqual(['ORDEM DOS OPACOS: OFF', false, '0']);
       expect(testes.mediump).toEqual(['MEDIUMP: OFF', false, '0']);
-      expect(testes.porCima).toEqual(['CAMINHO POR CIMA: OFF', false, '0']);
       // O contorno nasce desligado (operador, 2026-12-17): o clique liga.
       expect(testes.contorno).toEqual(['CONTORNO DO CAMINHO: ON', true, '1']);
-      expect(testes.juncoLonge).toEqual(['JUNCO DE LONGE: ANTIGO', false, '0']);
-      expect(testes.sombraJunco).toEqual(['SOMBRA DO JUNCO: OFF', false, '0']);
       expect(testes.faixa).toEqual(['FAIXA DO JUNCO: A (0,6 · 0,9 u)', 'FAIXA DO JUNCO: B (0,75 · 0,9 u)', 'B',
         'FAIXA DO JUNCO: C (0,6 · 1,2 u)', 'FAIXA DO JUNCO: A (0,6 · 0,9 u)']);
       expect(testes.sopro).toEqual(['SOPRO DO BOTE: 2×', '2', 'SOPRO DO BOTE: DESLIGADO', 'SOPRO DO BOTE: 1×']);
-      expect(testes.volta).toEqual([1, true, true, true, true, true, false, true, true]);
+      expect(testes.volta).toEqual([1, true, true, true, true, false]);
       expect(testes.perdido).toBe(false);
       // CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador em CONTROLE E CÂMERA, 2026-12-17).
       const modoCaminho = await page.evaluate(() => {

@@ -150,7 +150,7 @@ viva. Tudo por regra, provado em várias sementes e janelas
   mais grosso que o tronco anciã das espécies da janela.
   Desde o [R6](#árvores-caídas-em-dois-tipos-r6-das-caídas) o arrancado
   antigo perdeu a terra (raízes nuas) e o torrão ficou na recente; o prato
-  abaixo é o desenho de antes (botão CAÍDAS: ANTIGAS).
+  abaixo é o desenho de antes (`malhasDeCaidos('antes')`, régua dos testes).
   O prato do arrancado é 3D (L10, B21, `pratoDeRaizes`): um bolo de terra e
   raiz em pé, grosso no meio (~0,45 u) e fino na borda (~0,1 u), frente
   abaulada e verso onde o tronco entra, raízes com espessura que saem da
@@ -251,8 +251,8 @@ Regra e consultas em [caidas](../../web/src/sim/caidas.ts); malhas em
 - **Custo** (janela 96,144, flora.json, antes do B49): 816 830 → 821 058 tri, 415 → 420
   grupos. A recente é uma versão à parte (no máximo 1 por chunk, além das 2
   antigas) e a copa, 1 grupo, sem sombra.
-- **Testar**: ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **CAÍDAS: NOVAS /
-  ANTIGAS** (recarrega) e **LEVAR À CAÍDA RECENTE / ANTIGA**.
+- **Testar** (fixo desde o R19): ⚙ › TELEPORTE › LUGARES: **LEVAR À CAÍDA
+  RECENTE / ANTIGA**.
 
 ## Vento e passagem na taboa, samambaia e sub-bosque (L13, B24)
 

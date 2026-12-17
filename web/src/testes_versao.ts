@@ -1,15 +1,8 @@
 import { gravarPreferencia, lerPreferencia } from './armazenamento';
 import { NITIDEZ_PADRAO, nitidezDaUrl } from './nitidez';
 import { OTIM } from './otim';
-import { refazerFrutos } from './frutos_view';
-import { FRUTOS_CHAO } from './sim/frutos';
-import { ESTILO_CENARIO } from './cenario_vivo_view';
-import { FLORES_VENTO, definirFloresNoVento } from './flores_vento_view';
-import { CONTATO_TESTE } from './sim/contato';
-import { CACADORES_TESTE } from './sim/cacadores';
 import { ESTILO_RASTRO_AGUA, MODOS_RASTRO_AGUA, type ModoRastroAgua } from './agua_relevo_view';
-import { ESTILO_CAIDAS, definirCartaoAjustadoCopas } from './flora_detalhada';
-import { VENTO_PULO } from './sim/vento_visivel';
+import { definirCartaoAjustadoCopas } from './flora_detalhada';
 import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import { ESTILO_MANCHA, SOMBRA_ARBUSTO, aplicarPresetMancha } from './mancha_contato_view';
 import { PRESETS_MANCHA } from './sim/mapa/mancha_contato';
@@ -25,6 +18,11 @@ import {
  * preferências e mostra o estado no rótulo. A URL continua valendo e vence a
  * preferência (como o `?tetoSombra=`). O teto da sombra (AC6b) fica no
  * subgrupo SOMBRA (TESTE), com os outros testes da sombra.
+ *
+ * R19 (operador, 2026-12-17): aqui ficam só os de desempenho, as escolhas
+ * visuais ainda abertas e as entregas que o operador ainda não viu; a entrega
+ * aprovada perde o liga/desliga e fica fixa. Levar a um lugar ou disparar um
+ * momento mora na aba TELEPORTE de ⚙ (LUGARES e MOMENTOS), com os mesmos ids.
  */
 
 /** Onde o teste liga: as chaves OTIM e o passe final. */
@@ -116,105 +114,15 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => OTIM.mediumpFragmento, escrever: (_a, on) => { OTIM.mediumpFragmento = on; },
   },
   {
-    // B33: o pontilhado do caminho por cima de tudo (grama, mato, folhas) ou na cena, como antes.
-    botao: 'testeCaminhoPorCima', nome: 'CAMINHO POR CIMA', param: 'caminhoPorCima', chave: 'galapago-teste-caminho-por-cima',
-    ler: () => OTIM.caminhoPorCima, escrever: (_a, on) => { OTIM.caminhoPorCima = on; },
-  },
-  {
     // B33: o contorno escuro fino do pontilhado e do marcador.
     botao: 'testeCaminhoContorno', nome: 'CONTORNO DO CAMINHO', param: 'caminhoContorno', chave: 'galapago-teste-caminho-contorno',
     ler: () => OTIM.caminhoContorno, escrever: (_a, on) => { OTIM.caminhoContorno = on; },
-  },
-  {
-    // R4: o mip pintado do junco (de longe, menos hastes e mais grossas) × o de antes.
-    botao: 'testeJuncoLonge', nome: 'JUNCO DE LONGE', param: 'juncoLonge', chave: 'galapago-teste-junco-longe',
-    ler: () => OTIM.juncoLonge, escrever: (_a, on) => { OTIM.juncoLonge = on; },
-    sim: 'NOVO', nao: 'ANTIGO',
-  },
-  {
-    // B40: a faixa escura do junco na água (antes R5, a mancha sob o facho).
-    botao: 'testeSombraJunco', nome: 'SOMBRA DO JUNCO', param: 'sombraJunco', chave: 'galapago-teste-sombra-junco',
-    ler: () => OTIM.sombraJunco, escrever: (_a, on) => { OTIM.sombraJunco = on; },
   },
   {
     // R14: a lâmina da grama lê a sombra do sol perto da base (a sombra do arbusto aparece na grama) × no fragmento, como antes.
     botao: 'testeSombraArbusto', nome: 'SOMBRA DO ARBUSTO', param: 'sombraArbusto', chave: 'galapago-teste-sombra-arbusto',
     ler: () => SOMBRA_ARBUSTO.nova, escrever: (_a, on) => { SOMBRA_ARBUSTO.nova = on; },
     sim: 'NOVA', nao: 'ANTIGA',
-  },
-  {
-    // AC12: linhas de vento, folhas, poeira e gotículas no sopro e nas rajadas fortes.
-    botao: 'testeVentoVisivel', nome: 'VENTO VISÍVEL', param: 'ventoVisivel', chave: 'galapago-teste-vento-visivel',
-    ler: () => OTIM.ventoVisivel, escrever: (_a, on) => { OTIM.ventoVisivel = on; },
-  },
-  {
-    // R13b: a folha do sopro em redemoinho (laço que deriva) e as linhas em véu × o R13.
-    botao: 'testeVentoPulo', nome: 'VENTO DO PULO', param: 'ventoPulo', chave: 'galapago-teste-vento-pulo',
-    ler: () => VENTO_PULO.r13b, escrever: (_a, on) => { VENTO_PULO.r13b = on; },
-    sim: 'R13b', nao: 'R13',
-  },
-  {
-    // B42: o fruto no chão maior e acima da grama (e todos um pouco maiores) × o de antes.
-    botao: 'testeFrutosChao', nome: 'FRUTOS NO CHÃO', param: 'frutosChao', chave: 'galapago-teste-frutos-chao',
-    ler: () => FRUTOS_CHAO.visivel, escrever: (_a, on) => { FRUTOS_CHAO.visivel = on; refazerFrutos(); },
-    sim: 'VISÍVEIS', nao: 'ANTIGO',
-  },
-  {
-    // E3e: vagalumes, borboletas, libélulas, esquilos e manchas de flor (só visual), para comparar.
-    botao: 'testeCenarioVivo', nome: 'CENÁRIO VIVO', param: 'cenarioVivo', chave: 'galapago-teste-cenario-vivo',
-    ler: () => ESTILO_CENARIO.vivo, escrever: (_a, on) => { ESTILO_CENARIO.vivo = on; },
-  },
-  {
-    // R10: o vagalume como disco suave de miolo claro e halo saturado × o quadrado de 5 px de antes.
-    botao: 'testeVagalume', nome: 'VAGALUME', param: 'vagalumeNovo', chave: 'galapago-teste-vagalume-novo',
-    ler: () => ESTILO_CENARIO.vagalumeNovo, escrever: (_a, on) => { ESTILO_CENARIO.vagalumeNovo = on; },
-    sim: 'NOVO', nao: 'ANTIGO',
-  },
-  {
-    // R10: a borboleta com cores vivas, brilho leve e 1,2× × a de antes.
-    botao: 'testeBorboleta', nome: 'BORBOLETA', param: 'borboletaNova', chave: 'galapago-teste-borboleta-nova',
-    ler: () => ESTILO_CENARIO.borboletaNova, escrever: (_a, on) => { ESTILO_CENARIO.borboletaNova = on; },
-    sim: 'NOVA', nao: 'ANTIGA',
-  },
-  {
-    // R10: a libélula azul viva, brilho leve e 1,15× × a de antes.
-    botao: 'testeLibelula', nome: 'LIBÉLULA', param: 'libelulaNova', chave: 'galapago-teste-libelula-nova',
-    ler: () => ESTILO_CENARIO.libelulaNova, escrever: (_a, on) => { ESTILO_CENARIO.libelulaNova = on; },
-    sim: 'NOVA', nao: 'ANTIGA',
-  },
-  {
-    // R10: as flores e a folhagem rasteira dentro da grama local × acima dela, como antes.
-    botao: 'testeFloresNaGrama', nome: 'FLORES', param: 'floresNaGrama', chave: 'galapago-teste-flores-na-grama',
-    ler: () => ESTILO_CENARIO.floresNaGrama, escrever: (_a, on) => { ESTILO_CENARIO.floresNaGrama = on; },
-    sim: 'NA GRAMA', nao: 'ACIMA',
-  },
-  {
-    // R11: as flores das manchas balançam com a brisa (como o capim da mesma altura) e com o sopro do bote (mola do B41) × paradas, como antes.
-    botao: 'testeFloresVento', nome: 'FLORES NO VENTO', param: 'floresVento', chave: 'galapago-teste-flores-vento',
-    ler: () => FLORES_VENTO.ligado, escrever: (_a, on) => { definirFloresNoVento(on); },
-  },
-  {
-    // R7: o pulo automático no obstáculo e no degrau baixos (o mesmo PULO AUTO de CONTROLE E CÂMERA).
-    botao: 'testePuloAuto', nome: 'PULO AUTOMÁTICO', param: 'puloAuto', chave: 'galapago-teste-pulo-auto',
-    ler: () => CONTATO_TESTE.puloAuto, escrever: (_a, on) => { CONTATO_TESTE.puloAuto = on; },
-  },
-  {
-    // R7: colisores finos (tronco, pedra, caído; contorno que não trava) × a célula inteira da árvore.
-    botao: 'testeContato', nome: 'CONTATO', param: 'contato', chave: 'galapago-teste-contato',
-    ler: () => CONTATO_TESTE.novo, escrever: (_a, on) => { CONTATO_TESTE.novo = on; },
-    sim: 'NOVO', nao: 'ANTIGO',
-  },
-  {
-    // E4b-1: os caçadores (lugar, motivo, zona vermelha) × o predador genérico do E4.
-    botao: 'testeCacadores', nome: 'CAÇADORES', param: 'cacadores', chave: 'galapago-teste-cacadores',
-    ler: () => CACADORES_TESTE.novos, escrever: (_a, on) => { CACADORES_TESTE.novos = on; },
-    sim: 'NOVOS', nao: 'ANTIGO',
-  },
-  {
-    // R6: as caídas em dois tipos (a recente com a copa deitada, as raízes novas) × o desenho de antes.
-    botao: 'testeCaidas', nome: 'CAÍDAS', param: 'caidas', chave: 'galapago-teste-caidas',
-    ler: () => ESTILO_CAIDAS.r6, escrever: (_a, on) => { ESTILO_CAIDAS.r6 = on; },
-    sim: 'NOVAS', nao: 'ANTIGAS', recarrega: true,
   },
   {
     // AC9: atributos de vértice da flora e da grama compactos (f16, int8, uint8, uint16) × todos em Float32.

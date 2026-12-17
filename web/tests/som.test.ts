@@ -334,8 +334,11 @@ describe('AU1b — sons mais sutis', () => {
     expect(new SomJogo((k) => m.get(k) ?? null).modo).toBe('au1');
     expect(lerModoSom(() => 'au1', '?somMistura=au1b')).toBe('au1b');
     expect(lerModoSom(() => 'lixo')).toBe('au1b');
-    // O botão está em TESTES DA VERSÃO, ao lado do TESTAR SONS.
+    // O botão está em TESTES DA VERSÃO; o TESTAR SONS, em TELEPORTE › MOMENTOS (R19).
     const html = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8');
-    expect(html).toMatch(/id="testeSons"[^\n]*\n\s*<button id="testeSomMistura">SOM: AU1b<\/button>/);
+    const testes = html.slice(html.indexOf('id="testesBox"'), html.indexOf('id="sombraBox"'));
+    expect(testes).toContain('<button id="testeSomMistura">SOM: AU1b</button>');
+    const momentos = html.slice(html.indexOf('id="momentosBox"'), html.indexOf('id="grupoMedicao"'));
+    expect(momentos).toContain('<button id="testeSons">TESTAR SONS</button>');
   });
 });

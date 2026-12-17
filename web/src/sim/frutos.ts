@@ -162,13 +162,6 @@ export const DIAS_POR_ANO: number = (() => {
  * vinga fica maduro na planta, fora do calendário (as quedas valem).
  */
 export const FRUTOS_TESTE = { maduros: false };
-/**
- * B42 (operador, 2026-12-17): o fruto no chão visível acima da grama e todos
- * um pouco maiores (`escala`, `chao_x`, `chao_sobe` do bloco `e3c`).
- * Desligado (botão FRUTOS NO CHÃO: ANTIGO), o tamanho e a altura de antes.
- */
-export const FRUTOS_CHAO = { visivel: true };
-
 /** Dias bons do comível no chão (de `bom_dias[0]` a `bom_dias[1]`), pelo sorteio do fruto. */
 export function diasBons(h1: number, h3: number): number {
   const [a, b] = E3C.bom_dias;
@@ -614,7 +607,7 @@ export function preencherFrutos(
     if (noChao && !Number.isFinite(pontos[o + 4])) continue; // caiu na água
     const flor = e.fase === 'flor';
     // A flor é um tufo claro do tamanho de um fruto médio, achatado.
-    const b42 = FRUTOS_CHAO.visivel && !flor;
+    const b42 = !flor;
     const r = (flor ? fen.raioFlor : fen.raio) * e.tamanho * (b42 ? E3C.escala * (noChao ? E3C.chao_x : 1) : 1);
     const prop = flor ? ([1.1, 0.7, 1.1] as Rgb) : PROPORCAO[fen.forma];
     let x = noChao ? pontos[o + 3] : pontos[o];

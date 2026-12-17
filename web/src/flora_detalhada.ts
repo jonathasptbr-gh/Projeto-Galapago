@@ -150,16 +150,10 @@ export function carregarFloraDetalhada(): Promise<FloraAsset | null> {
 export function comRaizes(asset: FloraAsset): FloraAsset {
   // T1: e as versões novas de tronco caído e os galhos (`sim/caidos_malha`).
   // E o pé do tronco da mata engrossado por regra (`sim/tronco_grosso`).
-  // R6: a recente e as copas deitadas; CAÍDAS: ANTIGAS volta ao desenho de antes.
-  return { ...asset, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(ESTILO_CAIDAS.r6 ? 'r6' : 'antes'), ...engrossarTroncosF1(asset.meshes) } };
+  // R6: a recente e as copas deitadas (fixo desde o R19; o `'antes'` de
+  // `malhasDeCaidos` fica só como régua dos testes).
+  return { ...asset, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos('r6'), ...engrossarTroncosF1(asset.meshes) } };
 }
-
-/**
- * R6: o botão CAÍDAS (⚙ › TESTES DA VERSÃO): NOVAS (o R6, a recente com a
- * copa deitada e as raízes novas) ou ANTIGAS (o desenho de antes, para
- * comparar). Lido quando o asset carrega: o botão grava e recarrega o jogo.
- */
-export const ESTILO_CAIDAS = { r6: true };
 
 /**
  * R6: a copa deitada balança com o vento do sub-bosque e abre na passagem do

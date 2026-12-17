@@ -81,8 +81,8 @@ export class PathView {
 
   /**
    * `scene` é a cena do jogo; `cenaPorCima` (B33, `Pipeline.cenaPorCima`) é a
-   * desenhada depois do passe final. Com `OTIM.caminhoPorCima` o caminho mora
-   * nela, sem profundidade; desligada (ou sem ela), na cena do jogo, como antes.
+   * desenhada depois do passe final. Com ela o caminho mora lá, sem
+   * profundidade (fixo desde o R19); sem ela (testes), na cena do jogo.
    */
   constructor(
     private readonly scene: THREE.Scene,
@@ -158,8 +158,8 @@ export class PathView {
   }
 
   /**
-   * B33: aplica `OTIM.caminhoPorCima` e `OTIM.caminhoContorno` (botões em
-   * TESTES DA VERSÃO). Por cima: sem teste de profundidade, mistura normal (o
+   * B33: aplica a cena de cima e `OTIM.caminhoContorno` (botão em TESTES DA
+   * VERSÃO). Por cima: sem teste de profundidade, mistura normal (o
    * aditivo some na neve e na grama clara) e na cena do passe final.
    */
   aplicarModo(): void {
@@ -168,7 +168,7 @@ export class PathView {
       this.corAplicada = ESTILO_CAMINHO.cor;
       for (const m of this.ouro) m.color.setHex(CORES_CAMINHO[ESTILO_CAMINHO.cor]);
     }
-    const porCima = OTIM.caminhoPorCima && this.cenaPorCima !== null;
+    const porCima = this.cenaPorCima !== null;
     const comContorno = OTIM.caminhoContorno;
     const chave = `${porCima}:${comContorno}`;
     if (chave === this.aplicado) return;

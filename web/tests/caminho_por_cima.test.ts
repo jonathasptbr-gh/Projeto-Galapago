@@ -5,9 +5,8 @@ import { OTIM } from '../src/otim';
 
 /** B33: o pontilhado do caminho por cima de tudo, com contorno escuro. */
 describe('caminho por cima (B33)', () => {
-  const antes = { porCima: OTIM.caminhoPorCima, contorno: OTIM.caminhoContorno };
+  const antes = { contorno: OTIM.caminhoContorno };
   afterEach(() => {
-    OTIM.caminhoPorCima = antes.porCima;
     OTIM.caminhoContorno = antes.contorno;
   });
   const traco = [{ x: 0, y: 0 }, { x: 60, y: 0 }];
@@ -37,23 +36,14 @@ describe('caminho por cima (B33)', () => {
     expect(v.contorno.renderOrder).toBeLessThan(v.dots.renderOrder);
   });
 
-  it('desligado volta ao de antes: na cena do jogo, aditivo, com profundidade, sem contorno', () => {
+  it('sem a cena de cima (R19: o por cima é fixo): na cena do jogo, aditivo, com profundidade', () => {
     const cena = new THREE.Scene();
-    const cima = new THREE.Scene();
-    const v = new PathView(cena, cima);
-    OTIM.caminhoPorCima = false;
-    OTIM.caminhoContorno = false;
+    const v = new PathView(cena);
     v.update(traco, 0, local);
     expect(v.dots.parent).toBe(cena);
     expect(v.marker.parent).toBe(cena);
     expect(mat(v.dots).depthTest).toBe(true);
     expect(mat(v.dots).blending).toBe(THREE.AdditiveBlending);
     expect(v.contorno.visible).toBe(false);
-    // e religa em tempo real
-    OTIM.caminhoPorCima = true;
-    OTIM.caminhoContorno = true;
-    v.update(traco, 0, local);
-    expect(v.dots.parent).toBe(cima);
-    expect(v.contorno.visible).toBe(true);
   });
 });

@@ -5,7 +5,7 @@ import {
 } from '../src/sim/vento_visivel';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import { dadosDoSopro } from '../src/sim/sopro';
-import { TESTES_LIGA_DESLIGA, rotuloLigaDesliga } from '../src/testes_versao';
+import { TESTES_LIGA_DESLIGA } from '../src/testes_versao';
 import dados from '../src/data/vento_visivel.json';
 import dadosRaiz from '../../dados/vento_visivel.json';
 
@@ -140,14 +140,10 @@ describe('R13b — folhas do sopro em redemoinho e linhas em véu', () => {
     expect(maior).toBeLessThanOrEqual(LINHAS_R13B.opacidade + 1e-6);
   });
 
-  it('botão VENTO DO PULO: R13b / R13 troca a folha que nasce', () => {
-    const t = TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testeVentoPulo')!;
-    expect(t).toBeDefined();
-    const alvo = { nitidez: 1, fxaaForcado: false };
-    expect(rotuloLigaDesliga(t, true)).toBe('VENTO DO PULO: R13b');
-    expect(rotuloLigaDesliga(t, false)).toBe('VENTO DO PULO: R13');
-    t.escrever(alvo, false);
-    expect(VENTO_PULO.r13b).toBe(false);
+  it('VENTO_PULO.r13b (fixo ligado desde o R19, sem botão) troca a folha que nasce', () => {
+    expect(TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testeVentoPulo')).toBeUndefined();
+    expect(VENTO_PULO.r13b).toBe(true);
+    VENTO_PULO.r13b = false;
     // No R13 a folha não volta no topo (a frente só cresce).
     const s = new VentoVisivel(31);
     const xs = new Map<number, number[]>();
@@ -156,7 +152,6 @@ describe('R13b — folhas do sopro em redemoinho e linhas em véu', () => {
       for (const [i, f] of folhas(s)) xs.set(i, [...(xs.get(i) ?? []), f.x]);
     }
     for (const l of xs.values()) for (let j = 1; j < l.length; j++) expect(l[j]).toBeGreaterThanOrEqual(l[j - 1] - 1e-4);
-    t.escrever(alvo, true);
-    expect(t.ler(alvo)).toBe(true);
+    VENTO_PULO.r13b = true;
   });
 });

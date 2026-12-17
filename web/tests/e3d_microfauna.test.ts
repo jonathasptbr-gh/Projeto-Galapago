@@ -4,7 +4,7 @@ import {
   DEGRAUS, ESCADA, aproveitamento, come, dietaInicial, nutricao, podePastar, proximaDieta, type Dieta,
 } from '../src/sim/dieta';
 import {
-  E3C, ESPECIES_FRUTO, FRUTOS_CHAO, FRUTOS_TESTE, PASSO_FRUTO, estadoAgora, fenologiaDe, indiceDaEspecie, novosBuffersFruto, posicaoNaQueda, preencherFrutos,
+  E3C, ESPECIES_FRUTO, FRUTOS_TESTE, PASSO_FRUTO, estadoAgora, fenologiaDe, indiceDaEspecie, novosBuffersFruto, posicaoNaQueda, preencherFrutos,
 } from '../src/sim/frutos';
 import { Quedas } from '../src/sim/derrubar';
 import {
@@ -222,10 +222,9 @@ describe('E3d — microfauna', () => {
 describe('E3d — frutos do E3c (queda e mordida no marcado)', () => {
   afterEach(() => {
     FRUTOS_TESTE.maduros = false;
-    FRUTOS_CHAO.visivel = true;
   });
 
-  it('B42: o fruto no chão fica maior e acima da grama; ANTIGO volta ao de antes', () => {
+  it('B42 (fixo desde o R19): o fruto no chão fica acima da grama', () => {
     FRUTOS_TESTE.maduros = true;
     const iEsp = indiceDaEspecie('macieira');
     const fen = fenologiaDe(iEsp)!;
@@ -240,10 +239,9 @@ describe('E3d — frutos do E3c (queda e mordida no marcado)', () => {
       return { y: buf.matrizes[13], esc: buf.matrizes[0] };
     };
     const novo = mede();
-    FRUTOS_CHAO.visivel = false;
-    const antigo = mede();
-    expect(novo.esc / antigo.esc).toBeCloseTo(E3C.escala * E3C.chao_x, 5);
-    expect(novo.y - antigo.y).toBeGreaterThan(E3C.chao_sobe);
+    // O chão é 0: o fruto deita meio afundado (r × 0,55) e sobe `chao_sobe` acima da grama.
+    expect(novo.esc).toBeGreaterThan(0);
+    expect(novo.y).toBeGreaterThan(E3C.chao_sobe);
   });
 
   it('a queda: sai do galho, cai, quica uma vez e assenta no chão', () => {

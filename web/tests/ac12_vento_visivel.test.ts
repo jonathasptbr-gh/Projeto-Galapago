@@ -9,7 +9,6 @@ import { dadosDoSopro } from '../src/sim/sopro';
 import {
   PENDULO_CALMA, PORTE_CORTINA, amplitudeDaCortina, atrasoDaMecha, balancoDaCortina, soproNaCortina, vaivemDaCortina,
 } from '../src/sim/pendulo';
-import { OTIM } from '../src/otim';
 import { RAJADA_TESTE, TESTES_LIGA_DESLIGA, rotuloRajadaTeste } from '../src/testes_versao';
 
 /** Uma banda de rajada no shader da grama passando pela origem (`[s, forca, dx, dz]`, largura 8,5). */
@@ -203,15 +202,8 @@ describe('AC12 — vento visível', () => {
     expect(soproNaCortina(cedo, 0, 1.2, l, 0.3)).toEqual({ x: 0, z: 0 });
   });
 
-  it('botões: VENTO VISÍVEL liga e desliga e a RAJADA FORTE passa do limiar no dia limpo', () => {
-    const t = TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testeVentoVisivel');
-    expect(t).toBeDefined();
-    const alvo = { nitidez: 1, fxaaForcado: false };
-    expect(OTIM.ventoVisivel).toBe(true);
-    t!.escrever(alvo, false);
-    expect(OTIM.ventoVisivel).toBe(false);
-    t!.escrever(alvo, true);
-    expect(t!.ler(alvo)).toBe(true);
+  it('VENTO VISÍVEL fixo desde o R19 (sem botão); a RAJADA FORTE passa do limiar no dia limpo', () => {
+    expect(TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testeVentoVisivel')).toBeUndefined();
     // No limpo (clima 0,5) a banda sai × 1,2 × (0,7 + 0,25) do `main`.
     expect(RAJADA_TESTE.forca * 1.2 * (0.7 + 0.5 * 0.5)).toBeGreaterThan(RAJADA_CHEIA);
     expect(rotuloRajadaTeste(0)).toBe('RAJADA FORTE AGORA');

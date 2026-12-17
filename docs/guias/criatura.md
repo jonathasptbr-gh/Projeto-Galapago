@@ -88,9 +88,9 @@ esqueleto ([conceito](../conceito/nucleo.md#esqueleto-jogável)).
   são desenhados numa cena própria depois do passe final
   (`Pipeline.cenaPorCima`), sem profundidade: nada da cena os cobre, e a
   névoa e o tilt-shift não os borram. O contorno escuro fino nasce
-  **desligado** (operador, 2026-12-17: o tom se lê sozinho). Os botões
-  CAMINHO POR CIMA e CONTORNO DO CAMINHO (padrão OFF), em TESTES DA VERSÃO,
-  trocam para comparar (B33; capturas [antes](../estudos/caminho/antes.jpg)
+  **desligado** (operador, 2026-12-17: o tom se lê sozinho). O por cima é
+  fixo desde o R19; o botão CONTORNO DO CAMINHO (padrão OFF), em TESTES DA
+  VERSÃO, troca para comparar (B33; capturas [antes](../estudos/caminho/antes.jpg)
   e [depois](../estudos/caminho/depois.jpg)).
 - O pontilhado começa **à frente do corpo** (pedido na 0.1.77;
   `inicioDoPontilhado`): no arco `tracoT` (sob o centro do lobo) mais
@@ -136,6 +136,7 @@ não fecha as outras:
 | SOBREVIVÊNCIA | SOBREVIVÊNCIA (OFF por padrão), DIETA, RELÓGIO DE TESTE, REPOR FOME, SEDE E SONO (TESTE), CHAMAR PREDADOR E PRESA (TESTE), PREDADOR PERTO (TESTE), CARNÍVORO PERTO e HERBÍVORO PERTO (TESTE), MOTIVO (TESTE) ([E4b-1](#caçadores-e4b-1)), OFERECER COMIDA, ESCONDER PERTO DO CARNÍVORO, TERRENO, INTIMIDAR e TRATO PELA DIETA (TESTE) ([E4b-2](#saídas-além-de-fugir-e-lutar-e4b-2)), os testes dos frutos (E3c), MICROFAUNA EM VOLTA (TESTE), CONTADOR DO QUE COMEU |
 | TEMPO E CLIMA | ACELERADOR, CLIMA |
 | MUNDO E SAVE | SEMENTE / TROCAR SEMENTE; RELEVO EDITADO / APAGAR EDIÇÕES |
+| TELEPORTE | LUGARES e MOMENTOS: os botões que levam a um ponto ou disparam um momento ([web](web.md#teleporte)) |
 | MEDIÇÃO E TESTES | PAINEL DEBUG, ESPERAR GPU, TESTE DE GPU, GRAVAR DADOS, COPIAR REGISTRO; TESTES DA VERSÃO ([web](web.md#testes-da-versão)); SOMBRA (TESTE) |
 
 Fecha pelo ✕, pelo ⚙, por Esc ou **tocando fora do painel**: enquanto ele
@@ -528,9 +529,10 @@ Pelo [conceito](../conceito/mundo.md#árvores-caídas-contato-e-rio--conceito-fe
 - **Medida (janela real da semente 42, rotas retas de 10 m com árvore no
   meio):** contato antigo, 254 de 394 terminam no fim; novo, 394 de 394
   andando, correndo e na bola de pelo.
-- **Teste** em ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **PULO AUTOMÁTICO:
-  ON/OFF** (o mesmo PULO AUTO de CONTROLE E CÂMERA, que agora nasce ON) e
-  **CONTATO: NOVO/ANTIGO** (`?puloAuto=`, `?contato=`). O teclado (WASD)
+- O contato novo é fixo desde o R19 (`corpo.contatoNovo` nasce do dado; o
+  antigo fica só como régua dos testes da T4); o pulo automático é o PULO
+  AUTO de CONTROLE E CÂMERA (nasce ON). Testar: ⚙ › TELEPORTE › LUGARES ›
+  **CORRER CONTRA ÁRVORE**. O teclado (WASD)
   usa os mesmos colisores, sem contorno nem pulo automático.
 
 ## Frutos em destaque e derrubar (E3c)
@@ -646,9 +648,8 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
 - **B42 (operador, 2026-12-17):** o fruto no chão ficava escondido na grama.
   Todo fruto (não a flor) fica 1,15× maior e o do chão mais 1,3× e erguido
   0,14 u, por cima das pontas da grama baixa (`FRUTOS_CHAO` em
-  `sim/frutos.ts`; `escala`, `chao_x` e `chao_sobe` no bloco `e3c`).
-  Comparar: ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO › **FRUTOS NO CHÃO:
-  VISÍVEIS/ANTIGO** (`?frutosChao=0|1`).
+  `sim/frutos.ts`; `escala`, `chao_x` e `chao_sobe` no bloco `e3c`); fixo
+  desde o R19.
 
 ## Cenário vivo (E3e)
 
@@ -712,12 +713,10 @@ em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
   (atributo `aRasteira` = altura do topo e tipo); o ponto de longe fica
   parado. A camada `flores` da grama usa a mesma conta. O registro traz `cenarioVivo` (seres por espécie, plantas, flores,
   e no `desenho` instâncias e chamadas).
-- **Testes** em ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **CENÁRIO VIVO:
-  ON/OFF** (`?cenarioVivo=0`), **NOITE COM VAGALUMES (22 H)**,
-  **PRIMAVERA FLORIDA (10 H)** e, do R10, **VAGALUME: NOVO/ANTIGO**,
-  **BORBOLETA: NOVA/ANTIGA**, **LIBÉLULA: NOVA/ANTIGA**, **FLORES: NA
-  GRAMA/ACIMA** e, do R11, **FLORES NO VENTO: ON/OFF** (ver
-  [web](web.md#testes-da-versão)); no TESTE
+- O cenário vivo, o R10 (vagalume, borboleta, libélula, flores na grama) e
+  o R11 (flores no vento) são fixos desde o R19. **Testes** em ⚙ ›
+  TELEPORTE › MOMENTOS: **NOITE COM VAGALUMES (22 H)** e **PRIMAVERA
+  FLORIDA (10 H)** (ver [web](web.md#teleporte)); no TESTE
   DE GPU, a etapa `cenario-vivo`.
 
 ## Comer e beber (E2)
@@ -804,8 +803,8 @@ ligada; desligada, nada muda (nem a energia do sprint).
 ## Caçadores (E4b-1)
 
 Pelo [conceito](../conceito/nucleo.md#caçadores) (2026-12-17). Substitui o
-predador genérico do [E4](#perigo-mínimo-e4) (que volta com ⚙ › MEDIÇÃO E
-TESTES › TESTES DA VERSÃO › **CAÇADORES: ANTIGO**). Regra pura em
+predador genérico do [E4](#perigo-mínimo-e4) (que não nasce mais: fixo
+desde o R19, `Perigo.semPredador`). Regra pura em
 [`sim/cacadores.ts`](../../web/src/sim/cacadores.ts); desenho em
 [`perigo_view.ts`](../../web/src/perigo_view.ts); números no bloco
 `cacadores` de [`perigo.json`](../../dados/perigo.json). Só com
@@ -924,7 +923,7 @@ não.
   | carnívora | concorrente | nunca | +0,15 | vida < 0,35 (briga e expulsa, não mata) |
 
   Poupar vale na caça e no território, não na defesa da cria.
-- **Testes** em ⚙ › SOBREVIVÊNCIA (com CAÇADORES: NOVOS): **OFERECER
+- **Testes** em ⚙ › SOBREVIVÊNCIA: **OFERECER
   COMIDA** (carne no chão onde ela está e o carnívoro faminto caçando:
   saia de perto); **ESCONDER PERTO DO CARNÍVORO** (ela vai à copa ou caída
   mais perto, a até 18 m, e o carnívoro caça); **TERRENO: ÁGUA OU PONTE**
@@ -941,9 +940,8 @@ Regra pura em [`sim/perigo.ts`](../../web/src/sim/perigo.ts); malhas em
 [`perigo.json`](../../dados/perigo.json). Só existe com **SOBREVIVÊNCIA**
 ligada: desligada (ou morto), nada aparece, nada morde e nada queima.
 Posições em coordenada de mundo (célula = metro), sem arte nova. Desde o
-E4b-1 o predador genérico só aparece com **CAÇADORES: ANTIGO** (teste da
-versão); por padrão são os [caçadores](#caçadores-e4b-1). A presa e o fogo
-seguem iguais nos dois.
+E4b-1 o predador genérico não nasce (o botão CAÇADORES saiu no R19): são os
+[caçadores](#caçadores-e4b-1). A presa e o fogo seguem iguais.
 
 - **Predador** (cápsula escura com cabeça vermelha): aparece a cada 70–160 s
   (vezes o RELÓGIO DE TESTE), a qualquer hora, a 13 m, e morde a 1,1 m: 0,2

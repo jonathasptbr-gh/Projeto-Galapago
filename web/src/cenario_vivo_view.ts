@@ -3,7 +3,7 @@ import type { JogadorMicro } from './sim/microfauna';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
 import { GLSL_VENTO_PORTE } from './sim/vento_porte';
 import { criarUniformesPassagem } from './flora_vento';
-import { FLORES_VENTO, uFloresNoVento } from './flores_vento_view';
+import { uFloresNoVento } from './flores_vento_view';
 import type { WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { CenarioVivo, DEFS_CENA, type ContextoCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
@@ -17,8 +17,7 @@ import { CenarioVivo, DEFS_CENA, type ContextoCena, type MundoCena, type Planta,
  * - **vagalumes** (`THREE.Points` aditivo): sempre pontos, piscando, de
  *   tamanho fixo na tela: na câmera alta um ponto de mundo some (sub-pixel).
  *   R10: cada um é um disco de borda suave (textura minúscula), miolo claro e
- *   halo saturado, piscando mais forte (`vagalume_novo`); o quadrado de antes
- *   (`vagalume_px`) fica no botão VAGALUME: ANTIGO;
+ *   halo saturado, piscando mais forte (`vagalume_novo`; fixo desde o R19);
  * - **formas** (`InstancedMesh` de icosaedro): de perto, o corpo do esquilo
  *   (corpo e cauda), da libélula e da borboleta;
  * - **asas** (`InstancedMesh` de um quadrado): de perto, as duas asas da
@@ -42,23 +41,15 @@ export interface MundoCenaView extends MundoCena {
   grama?(x: number, z: number): number;
 }
 
-/**
- * Botões de TESTES DA VERSÃO: CENÁRIO VIVO liga e desliga tudo; VAGALUME,
- * BORBOLETA e LIBÉLULA comparam o novo (R10: cor e brilho) e o antigo; FLORES
- * compara as flores dentro da grama e acima dela (como antes).
- */
-export const ESTILO_CENARIO = { vivo: true, vagalumeNovo: true, borboletaNova: true, libelulaNova: true, floresNaGrama: true };
-
 /** Grama abaixo deste crescer não nasce (o `GRAMA_SOME` do `grama_lote`). */
 const GRAMA_SOME = 0.45;
 
 /**
  * Altura do topo da planta acima do chão (m). Na grama (R10): `fracao` (de
- * `h`, 0–1, fixo por planta) da grama local, nunca abaixo de `min_m`; acima
- * (antes): a flor a `alto`, a folhagem rasteira rente ao chão.
+ * `h`, 0–1, fixo por planta) da grama local, nunca abaixo de `min_m` (fixo
+ * desde o R19; o "acima da grama" de antes saiu com o botão FLORES).
  */
-export function topoDaPlanta(p: Pick<Planta, 'flor' | 'alto' | 'tam'>, crescer: number, h: number, naGrama: boolean): number {
-  if (!naGrama) return p.flor ? p.alto : p.tam * 0.55;
+export function topoDaPlanta(crescer: number, h: number): number {
   const g = DEFS_CENA.desenho.flores_na_grama;
   const grama = crescer < GRAMA_SOME ? 0 : g.grama_m * crescer;
   return Math.max(g.min_m, grama * (g.fracao[0] + (g.fracao[1] - g.fracao[0]) * h));
@@ -106,10 +97,7 @@ const MAX_PLANTAS = DEFS_CENA.manchas.max_plantas;
 const MAX_PONTOS = MAX + MAX_PLANTAS;
 const MAX_FORMAS = MAX * 2;
 const MAX_ASAS = MAX * 2;
-const CORES_BORBOLETA = [0xf4f0e2, 0xf0c83a, 0xe8873a, 0x6a8ee0, 0xf0a8c8];
-const COR = {
-  esquilo: 0x8a4e2a, libelula: 0x2a8a96, asaLibelula: 0xd8eef2, corpoBorboleta: 0x2a2420, vagalume: 0xd8ff6a,
-};
+const COR = { esquilo: 0x8a4e2a, corpoBorboleta: 0x2a2420 };
 
 /** Emissão leve por instância: `brilho` × a própria cor (0 = só a luz da cena). */
 function comBrilho(mat: THREE.MeshLambertMaterial): void {
@@ -225,29 +213,17 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     return { pos, cor, geo, obj };
   };
   const pontos = novosPontos(MAX_PONTOS, 'cenario-pontos', new THREE.PointsMaterial({ size: D.ponto_m, vertexColors: true, sizeAttenuation: true }));
-  const luzes = novosPontos(MAX, 'cenario-vagalumes', new THREE.PointsMaterial({
-    size: D.vagalume_px, vertexColors: true, sizeAttenuation: false, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
-  }));
   const disco = new THREE.DataTexture(pixelsDiscoSuave(VN.textura_px, VN.miolo, VN.halo), VN.textura_px, VN.textura_px, THREE.RGBAFormat);
   disco.colorSpace = THREE.SRGBColorSpace;
   disco.magFilter = THREE.LinearFilter;
   disco.minFilter = THREE.LinearFilter;
   disco.generateMipmaps = false;
   disco.needsUpdate = true;
-  let vagalumeAplicado: boolean | null = null;
-  /** Troca o vagalume entre o disco novo e o quadrado antigo (o material recompila só na troca). */
-  const formaVagalume = (): void => {
-    const novo = ESTILO_CENARIO.vagalumeNovo;
-    if (novo === vagalumeAplicado) return;
-    vagalumeAplicado = novo;
-    const mat = luzes.obj.material as THREE.PointsMaterial;
-    mat.map = novo ? disco : null;
-    mat.size = novo ? VN.px : D.vagalume_px;
-    mat.needsUpdate = true;
-  };
-  formaVagalume();
+  // R10: o vagalume é o disco suave (fixo desde o R19).
+  const luzes = novosPontos(MAX, 'cenario-vagalumes', new THREE.PointsMaterial({
+    map: disco, size: VN.px, vertexColors: true, sizeAttenuation: false, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+  }));
   scene.add(formas, asas, rasteira, pontos.obj, luzes.obj);
-  const objetos = [formas, asas, rasteira, pontos.obj, luzes.obj];
 
   const o = new THREE.Object3D();
   o.rotation.order = 'YXZ';
@@ -275,23 +251,19 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
   /** As plantas de longe (pontos) ficam no começo do buffer de pontos, refeitas com a rasteira. */
   let pontosPlantas = 0;
   let versaoDesenhada = -1;
-  let floresDesenhadas: boolean | null = null;
   let refX = Infinity, refZ = Infinity;
   let ultimos = { formas: 0, asas: 0, rasteira: 0, pontos: 0, vagalumes: 0, chamadas: 0 };
-  let visivel = true;
 
   const ponto = (alvo: { pos: Float32Array; cor: Float32Array }, i: number, x: number, y: number, z: number, cor: THREE.Color, k = 1): void => {
     alvo.pos[i * 3] = x; alvo.pos[i * 3 + 1] = y; alvo.pos[i * 3 + 2] = z;
     alvo.cor[i * 3] = cor.r * k; alvo.cor[i * 3 + 1] = cor.g * k; alvo.cor[i * 3 + 2] = cor.b * k;
   };
 
-  /** A rasteira de perto e as flores de longe (pontos): só quando a lista muda, ela anda 1,5 m ou o botão FLORES troca. */
+  /** A rasteira de perto e as flores de longe (pontos): só quando a lista muda ou ela anda 1,5 m. */
   const refazerPlantas = (j: JogadorMicro, m: MundoCenaView): void => {
-    const naGrama = ESTILO_CENARIO.floresNaGrama;
-    if (sim.versaoPlantas === versaoDesenhada && naGrama === floresDesenhadas && Math.hypot(j.x - refX, j.z - refZ) < 1.5) return;
+    if (sim.versaoPlantas === versaoDesenhada && Math.hypot(j.x - refX, j.z - refZ) < 1.5) return;
     if (sim.versaoPlantas !== versaoDesenhada) chaoPlantas = new WeakMap();
     versaoDesenhada = sim.versaoPlantas;
-    floresDesenhadas = naGrama;
     refX = j.x;
     refZ = j.z;
     let nr = 0, np = 0;
@@ -301,7 +273,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       const { chao, crescer } = chaoPlanta(p, m);
       // Fração fixa por planta (o lugar dela): umas mais escondidas que outras.
       const h = (Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453)) % 1;
-      const topo = topoDaPlanta(p, crescer, h, naGrama);
+      const topo = topoDaPlanta(crescer, h);
       c.setHex(p.cor);
       if (longe) {
         ponto(pontos, np++, p.x, chao + topo, p.z, c);
@@ -330,28 +302,12 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     pontosPlantas = np;
   };
 
-  const mostrar = (on: boolean): void => {
-    if (on === visivel) return;
-    visivel = on;
-    for (const ob of objetos) ob.visible = on;
-    if (!on) ultimos = { formas: 0, asas: 0, rasteira: 0, pontos: 0, vagalumes: 0, chamadas: 0 };
-  };
-
   return {
     sim,
     quadro(dt, j, ctx, m, fugindo) {
-      if (!ESTILO_CENARIO.vivo) {
-        mostrar(false);
-        return;
-      }
-      if (!visivel) {
-        mostrar(true);
-        versaoDesenhada = -1;
-      }
       tempo += dt;
-      formaVagalume();
-      const vn = ESTILO_CENARIO.vagalumeNovo, bn = ESTILO_CENARIO.borboletaNova, ln = ESTILO_CENARIO.libelulaNova;
-      const kb = bn ? BN.x : 1, kl = ln ? LN.x : 1;
+      // R10: borboleta e libélula no tamanho novo (fixo desde o R19).
+      const kb = BN.x, kl = LN.x;
       sim.passo(dt, j, ctx, m, fugindo);
       refazerPlantas(j, m);
       if (alturas.size > MAX * 4) alturas.clear();
@@ -390,8 +346,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
           const brilho = Math.pow(Math.max(0, Math.sin(t * 1.7 + s.fase * 20)), 3);
           // Novo: a cor está na textura (miolo e halo); o vértice só dá o pisca.
           if (nl < MAX) {
-            if (vn) ponto(luzes, nl++, x, y, z, c.setRGB(1, 1, 1), VN.brilho[0] + (VN.brilho[1] - VN.brilho[0]) * brilho);
-            else ponto(luzes, nl++, x, y, z, c.setHex(COR.vagalume), 0.3 + 0.9 * brilho);
+            ponto(luzes, nl++, x, y, z, c.setRGB(1, 1, 1), VN.brilho[0] + (VN.brilho[1] - VN.brilho[0]) * brilho);
           }
           continue;
         }
@@ -419,22 +374,22 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
         }
         const longe = Math.hypot(x - j.x, z - j.z) > D.perto_m;
         if (s.esp === 'borboleta') {
-          const cores = bn ? BN.cores : CORES_BORBOLETA;
+          const cores = BN.cores;
           c.setHex(cores[Math.floor(s.fase * cores.length) % cores.length]);
-        } else if (s.esp === 'libelula') c.setHex(ln ? LN.corpo : COR.libelula);
+        } else if (s.esp === 'libelula') c.setHex(LN.corpo);
         else c.setHex(COR.esquilo);
         if (longe) {
           if (np < MAX_PONTOS) ponto(pontos, np++, x, y, z, c);
           continue;
         }
         if (s.esp === 'borboleta') {
-          asa(x, y, z, rumo, 0.9 * Math.sin(t * 16), 0.09 * kb, 0.11 * kb, c, bn ? BN.brilho : 0);
+          asa(x, y, z, rumo, 0.9 * Math.sin(t * 16), 0.09 * kb, 0.11 * kb, c, BN.brilho);
           corpo(x, y, z, rumo, 0.05 * kb, 0.015 * kb, 0.015 * kb, c.setHex(COR.corpoBorboleta));
         } else if (s.esp === 'libelula') {
-          corpo(x, y, z, rumo, 0.1 * kl, 0.014 * kl, 0.014 * kl, c, ln ? LN.brilho : 0);
+          corpo(x, y, z, rumo, 0.1 * kl, 0.014 * kl, 0.014 * kl, c, LN.brilho);
           const d = 0.02 * kl;
           asa(x + Math.cos(rumo) * d, y + 0.01 * kl, z + Math.sin(rumo) * d, rumo, 0.25 * Math.sin(t * 40), 0.035 * kl, 0.1 * kl,
-            c.setHex(ln ? LN.asa : COR.asaLibelula), ln ? LN.brilho : 0);
+            c.setHex(LN.asa), LN.brilho);
         } else {
           const subindo = s.estado === 'no_tronco' || s.sobe > 0;
           if (subindo) {
@@ -473,16 +428,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       return sim.chamar(x, z, m, noite);
     },
     estado() {
-      const e = ESTILO_CENARIO;
-      return {
-        ...sim.estado(), ligado: e.vivo,
-        desenho: {
-          ...ultimos,
-          vagalume: e.vagalumeNovo ? 'novo' : 'antigo', borboleta: e.borboletaNova ? 'nova' : 'antiga',
-          libelula: e.libelulaNova ? 'nova' : 'antiga', flores: e.floresNaGrama ? 'na_grama' : 'acima',
-          floresNoVento: FLORES_VENTO.ligado,
-        },
-      };
+      return { ...sim.estado(), desenho: { ...ultimos } };
     },
   };
 }

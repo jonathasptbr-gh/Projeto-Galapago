@@ -1900,18 +1900,9 @@ export function criarSistemaGrama(
   // N3b: a beira (junco e ciperácea) — atlas pintado, `alphaTest` como o
   // carpete, sem `transparent`. Recebe sombra, não projeta.
   const texBeiraDados = texturaBeira();
-  const texBeira = new THREE.DataTexture(texBeiraDados.dados, texBeiraDados.largura, texBeiraDados.altura, THREE.RGBAFormat);
-  texBeira.flipY = false;
-  texBeira.colorSpace = THREE.SRGBColorSpace;
-  texBeira.wrapS = THREE.ClampToEdgeWrapping;
-  texBeira.wrapT = THREE.ClampToEdgeWrapping;
-  texBeira.magFilter = THREE.LinearFilter;
-  texBeira.minFilter = THREE.LinearMipmapLinearFilter;
-  texBeira.generateMipmaps = true;
-  texBeira.needsUpdate = true;
-  // R4: a mesma arte com o mip PINTADO (o junco de longe com menos hastes e
-  // mais grossas, `mipsDaBeira`); a chave `juncoLonge` escolhe qual o
-  // material lê (só a textura troca: o programa é o mesmo).
+  // R4: o atlas da beira com o mip PINTADO (o junco de longe com menos hastes
+  // e mais grossas, `mipsDaBeira`); fixo desde o R19 (o mip do
+  // `generateMipmap` de antes saiu com o botão JUNCO DE LONGE).
   const texBeiraLonge = new THREE.DataTexture(texBeiraDados.dados, texBeiraDados.largura, texBeiraDados.altura, THREE.RGBAFormat);
   texBeiraLonge.mipmaps = mipsDaBeira(texBeiraDados).map((n) => ({ data: n.dados, width: n.width, height: n.height })) as unknown as ImageData[];
   texBeiraLonge.flipY = false;
@@ -1922,12 +1913,7 @@ export function criarSistemaGrama(
   texBeiraLonge.minFilter = THREE.LinearMipmapLinearFilter;
   texBeiraLonge.generateMipmaps = false;
   texBeiraLonge.needsUpdate = true;
-  const matBeira = new THREE.MeshLambertMaterial({ map: texBeira, alphaTest: 0.4, side: THREE.DoubleSide });
-  Object.defineProperty(matBeira, 'map', {
-    configurable: true,
-    get: (): THREE.Texture => (OTIM.juncoLonge ? texBeiraLonge : texBeira),
-    set: (): void => {},
-  });
+  const matBeira = new THREE.MeshLambertMaterial({ map: texBeiraLonge, alphaTest: 0.4, side: THREE.DoubleSide });
   matBeira.name = 'grama-beira';
   if (nuvens) comSombraDeNuvens(matBeira, nuvens);
   patch(matBeira, BEIRA_VERTICE_DECL, BEIRA_VERTICE_CODIGO, BEIRA_FRAGMENTO_DECL, BEIRA_FRAGMENTO_CODIGO, 'grama-beira');

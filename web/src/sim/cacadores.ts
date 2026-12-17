@@ -262,8 +262,8 @@ export interface ResultadoCacadores {
   eventos: string[];
 }
 
-/** Teste do operador (⚙): caçadores novos × o predador antigo; motivo forçado. */
-export const CACADORES_TESTE: { novos: boolean; motivo: Motivo | null } = { novos: true, motivo: null };
+/** Teste do operador (⚙ › SOBREVIVÊNCIA, MOTIVO (TESTE)): motivo forçado. Os caçadores são fixos desde o R19. */
+export const CACADORES_TESTE: { motivo: Motivo | null } = { motivo: null };
 
 /** O trato pela dieta dela (E4b-1); os efeitos além da fome de caça estão em `dieta.*` (E4b-2). */
 export function tratoDaDieta(d: DefsCacadores, dieta: Dieta): Trato {

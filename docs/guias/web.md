@@ -954,7 +954,11 @@ DEBUG** das opções (guardado em `localStorage`, `galapago-debug` e
 **Regra (operador, 2026-12-16): todo teste que o operador precisa fazer numa
 versão ganha um botão nas configurações** (⚙ > MEDIÇÃO E TESTES), no mesmo
 commit que cria o teste — força, liga/desliga ou comparação, com o estado no
-rótulo; nunca só um parâmetro na URL. As categorias do ⚙ abrem **sempre
+rótulo; nunca só um parâmetro na URL. Levar a um lugar ou disparar um
+momento vai na seção **TELEPORTE** (R19, [abaixo](#teleporte)). Quando o
+operador aprova a entrega, o liga/desliga sai e o valor fica fixo: em TESTES
+DA VERSÃO ficam só os de desempenho, as escolhas visuais ainda abertas e as
+entregas que ele ainda não viu (2026-12-17). As categorias do ⚙ abrem **sempre
 recolhidas**, também ao reabrir na mesma partida, e nada lembra quais
 estavam abertas (a chave antiga `galapago-opcoes-abertas` é apagada).
 
@@ -972,34 +976,12 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 | CARTÃO AJUSTADO NAS COPAS | **ON** / OFF | ramo e miolo das copas T3 no contorno do desenho ou no triângulo e no quadrado inteiros (`cartaoAjustadoCopas`, AC7b); troca ao vivo | `?cartaoAjustadoCopas=0` | `galapago-teste-cartao-ajustado-copas` |
 | ORDEM DOS OPACOS | **ON** / OFF | `ordemOpacos` (AC8) | `?ordemOpacos=0` | `galapago-teste-ordem-opacos` |
 | MEDIUMP | **ON** / OFF | `mediumpFragmento` (AC5); recompila a grama, a copa e o chão no próximo quadro, sem recarregar | `?mediump=0` | `galapago-teste-mediump` |
-| VIRADA DA ESTAÇÃO | ação, não preferência | pula o relógio ao meio da próxima virada (dia 3, 12 h; grama, chão e copas a 50 %; AC10, [clima](clima.md)) | — | — |
-| VENTO VISÍVEL | **ON** / OFF | linhas de vento, folhas, poeira, gotículas e cristas no sopro e nas rajadas fortes (`ventoVisivel`, AC12, [clima](clima.md#vento-visível-ac12)) | `?ventoVisivel=0` | `galapago-teste-vento-visivel` |
+| ATRIBUTOS COMPACTOS | **ON** / OFF | atributos de vértice da flora e da grama compactos (f16, int8, uint8, uint16) × Float32 (AC9); **recarrega o jogo** | `?atributosCompactos=0` | `galapago-teste-atributos-compactos` |
 | SOMBRA DO ARBUSTO | **NOVA** / ANTIGA | a sombra do sol do arbusto, do sub-bosque e da samambaia 1,3× mais larga em volta do pé, só no passe de sombra (R14, [arte](arte.md)) × o desenho da planta | `?sombraArbusto=0` | `galapago-teste-sombra-arbusto` |
 | MANCHA DE CONTATO | **A** → B → C → OFF | a mancha das plantas baixas sem sombra do sol: A 0,6 · 0,9 raio, B 0,75 · 0,9, C 0,6 · 1,2 (R14, [arte](arte.md)); etapa `mancha-contato` do TESTE DE GPU | `?manchaContato=A\|B\|C\|OFF` | `galapago-teste-mancha-contato` |
-| LEVAR A UMA MOITA | ação, não preferência | leva ela à moita ou ao arbusto mais perto (até 30 m); parada dentro, fica escondida do caçador e da microfauna (R14); o rótulo diz a planta e a distância | — | — |
-| CENÁRIO VIVO | **ON** / OFF | vagalumes, borboletas, libélulas, esquilos e manchas de flor e folhagem rasteira (E3e, [criatura](criatura.md#cenário-vivo-e3e)); desligado, nada roda nem se desenha | `?cenarioVivo=0` | `galapago-teste-cenario-vivo` |
-| PULO AUTOMÁTICO | **ON** / OFF | o pulo automático do R7 no obstáculo e no degrau baixos (o mesmo PULO AUTO de CONTROLE E CÂMERA; [criatura](criatura.md#contato-e-pulo-automático-r7)) | `?puloAuto=0` | `galapago-teste-pulo-auto` |
-| CONTATO | **NOVO** / ANTIGO | colisores finos de árvore, pedra e tronco caído e o contorno que não trava (R7) × a célula inteira da árvore, sem pedra nem tronco ([criatura](criatura.md#contato-e-pulo-automático-r7)) | `?contato=0` | `galapago-teste-contato` |
-| CAÇADORES | **NOVOS** / ANTIGO | o carnívoro e o herbívoro com lugar, motivo e zona vermelha (E4b-1) × o predador genérico do E4 ([criatura](criatura.md#caçadores-e4b-1)) | `?cacadores=0` | `galapago-teste-cacadores` |
-| NOITE COM VAGALUMES (22 H) | ação, não preferência | pula o relógio às 22 h do mesmo dia e põe um enxame de 6 vagalumes em volta dela (somem de dia); o rótulo diz quantos (E3e) | — | — |
-| PRIMAVERA FLORIDA (10 H) | ação, não preferência | pula ao dia 12 da primavera às 10 h (estação firme, depois da rampa) — mais manchas e mais flores — e põe duas borboletas, um esquilo (no tronco a até 15 m) e uma libélula (com água rasa a até 10 m) em volta (E3e) | — | — |
-| VAGALUME | **NOVO** / ANTIGO | disco de borda suave (textura 16×16, 7 px na tela), miolo quase branco e halo verde-limão saturado, pisca mais forte; ou o quadrado de 5 px de antes (R10) | `?vagalumeNovo=0` | `galapago-teste-vagalume-novo` |
-| BORBOLETA | **NOVA** / ANTIGA | cores vivas (branco, amarelo-limão, laranja, azul, magenta), brilho leve nas asas e 1,2× o real; ou a de antes (R10) | `?borboletaNova=0` | `galapago-teste-borboleta-nova` |
-| LIBÉLULA | **NOVA** / ANTIGA | corpo azul vivo, asas quase brancas, brilho leve e 1,15× o real; ou a de antes (R10) | `?libelulaNova=0` | `galapago-teste-libelula-nova` |
-| FLORES | **NA GRAMA** / ACIMA | flor e folhagem rasteira do cenário vivo com o topo a 40–80 % da grama local (meio escondidas às vezes); ou a cabeça a 0,3–0,5 m, como antes (R10) | `?floresNaGrama=0` | `galapago-teste-flores-na-grama` |
-| FLORES NO VENTO | **ON** / OFF | as flores das manchas (rasteira do cenário vivo e a camada `flores` da grama) balançam com a brisa como o capim da mesma altura e com o sopro do bote pela mola do B41; OFF: a rasteira parada e a flor da grama no sopro em crista, como antes (R11, [criatura](criatura.md#cenário-vivo-e3e)) | `?floresVento=0` | `galapago-teste-flores-vento` |
-| RAJADA FORTE AGORA | ação, não preferência | solta uma rajada forte 9 m atrás do animal, no rumo do vento; passa por ele em ~2 s (AC12) | — | — |
-| SOPRO DO PULO AGORA | ação, não preferência | solta o sopro do bote como num pulo de 2,5 m para a frente do olhar, sem pular: as folhas sobem do chão rolando no rumo do pulo e as linhas finas passam (R13, [clima](clima.md#vento-visível-ac12)); com o SOPRO DO BOTE em DESLIGADO usa 1× | — | — |
-| VENTO DO PULO | **R13b** / R13 | a folha do sopro em redemoinho (laço que sobe, torce para trás e pousa à frente) e as linhas em véu (4,5 px de borda suave, 0,2) × o R13 (folha subindo em onda; linhas de 1,2 px a 0,55) ([clima](clima.md#vento-visível-ac12)) | `?ventoPulo=0` | `galapago-teste-vento-pulo` |
 | RASTRO NA ÁGUA | **B45** → R8 → ANTIGO | B45: o padrão parado no obstáculo (almofada, V de Kelvin, esteira e redemoinhos rio abaixo) e o V de Kelvin do animal no referencial da água, com a proa ([água](agua.md#rastro-na-água-b45)); R8: o da 0.1.107; ANTIGO: o de antes do R8 | `?rastroAgua=r8` (`b45`, `antigo`) | `galapago-teste-rastro-agua-modo` |
 | INTENSIDADE DO RASTRO | SUAVE → **MÉDIO** → FORTE | ganho do rastro (0,6 · 1 · 1,5): no B45 a espuma, as cristas e a proa; no R8 o V, a espuma da frente e os anéis | `?intensidadeRastro=forte` | `galapago-teste-intensidade-rastro` |
-| LOBO NO RIO COM PEDRA | ação, não preferência | leva o lobo para o lado da pedra (ou tronco) no rio mais rápido da janela carregada; o rótulo diz qual e a velocidade, ou NADA AQUI (R8) | — | — |
-| LOBO NO TRONCO NA ÁGUA | ação | o lobo ao lado do tronco caído na água, de preferência no rio mais rápido da janela (B45) | — | — |
-| LOBO NADANDO NO RIO · NA ÁGUA PARADA | ação | o lobo vai a um trecho reto de nado (≥ 3 u, fundo ≥ 0,22 u) e nada por ele: no rio (≥ 0,45 u/s) de preferência rio acima, onde a água passa mais rápido por ele; na água parada (≤ 0,08 u/s) (B45, `rotaDeNado`) | — | — |
-| CAÍDAS | **NOVAS** / ANTIGAS | as árvores caídas do R6 (a recente com o torrão e a copa deitada, as raízes novas; [flora](flora.md#árvores-caídas-em-dois-tipos-r6-das-caídas)) × o desenho de antes; **recarrega o jogo** (as malhas entram no asset ao carregar) | `?caidas=0` | `galapago-teste-caidas` |
-| TESTAR SONS | ação, não preferência | toca cada som do AU1 em sequência, ~1,8 s cada, ao lado do animal (à direita da câmera): os 7 passos, o roçar, comer, beber, respiração, ganido, dormir, vento, chuva, rio, lago, pássaros, insetos, sapos e fogo ([abaixo](#som-au1)); destrava o som se ainda estiver calado | — | — |
 | SOM | **AU1b** / AU1 | a mistura do AU1b (passos quase calados no compasso da passada, roçar em mato alto e no contato, bichos mais baixos) × a da 0.1.119 (passo a cada 0,55 m, volumes de antes) ([abaixo](#som-au1)) | `?somMistura=au1` | `galapago-teste-som-mistura` |
-| LEVAR À CAÍDA RECENTE / ANTIGA | ação, não preferência | põe o animal ao lado da caída do tipo mais perto, na janela carregada; o rótulo diz a distância (ou NENHUMA NA JANELA) (R6) | — | — |
 
 Os padrões (em negrito) são as "configurações ideais de visual" do operador
 (2026-12-17), junto com SOMBRA NA GRADE ON, SOMBRA GUARDADA 1 px e TETO DA
@@ -1008,6 +990,44 @@ qualquer que seja o FXAA NA ALTA. O teto da sombra (AC6b) fica em SOMBRA
 (TESTE) > **TETO DA SOMBRA**, com os outros testes da sombra. Ficam só na URL,
 por não serem testes de versão: `?debug`, `?gpu`, `semente`/`x`/`z`, `?perf`,
 `?calib` e a pintura `?estilo2=` (AC11a encerrado).
+
+Também em TESTES DA VERSÃO: CONTORNO DO CAMINHO e COR DO CAMINHO
+([criatura](criatura.md)), FAIXA DO JUNCO ([água](agua.md)) e SOPRO DO BOTE.
+
+**Solidificados no R19** (sem botão, sem chave guardada, sem parâmetro na
+URL; valor de hoje fixo): CAMINHO POR CIMA, JUNCO DE LONGE (o mip do
+`generateMipmap` saiu), SOMBRA DO JUNCO (a chave `OTIM.sombraJunco` fica só
+para a etapa `grama-sem-sombra-junco` do TESTE DE GPU), VENTO VISÍVEL,
+CENÁRIO VIVO, VAGALUME, BORBOLETA, LIBÉLULA e FLORES (os desenhos de antes
+saíram), FLORES NO VENTO (o uniform `uFloresNoVento` fica em 1), FRUTOS NO
+CHÃO (o tamanho de antes saiu), PULO AUTOMÁTICO (fica o PULO AUTO de
+CONTROLE E CÂMERA), CONTATO (`corpo.contatoNovo` nasce do dado e fica como
+régua dos testes da T4), CAÇADORES (o predador genérico do E4 não nasce:
+`Perigo.semPredador` fixo), VENTO DO PULO (`VENTO_PULO.r13b` fixo; o R13
+fica como régua dos testes) e CAÍDAS (o `'antes'` de `malhasDeCaidos` fica
+como régua dos testes).
+
+### Teleporte
+
+Seção própria do ⚙ (**TELEPORTE**, recolhida como as outras, fora de
+MEDIÇÃO E TESTES; R19): botões de ação que levam a um ponto para
+experimentar ou disparam um momento. Não guardam nada.
+
+| grupo | botão | faz |
+|---|---|---|
+| LUGARES | LOBO NO RIO COM PEDRA | leva o lobo para o lado da pedra (ou tronco) no rio mais rápido da janela carregada; o rótulo diz qual e a velocidade, ou NADA AQUI (R8) |
+| LUGARES | LOBO NO TRONCO NA ÁGUA | o lobo ao lado do tronco caído na água, de preferência no rio mais rápido da janela (B45) |
+| LUGARES | LOBO NADANDO NO RIO · NA ÁGUA PARADA | o lobo vai a um trecho reto de nado (≥ 3 u, fundo ≥ 0,22 u) e nada por ele: no rio (≥ 0,45 u/s) de preferência rio acima; na água parada (≤ 0,08 u/s) (B45, `rotaDeNado`) |
+| LUGARES | LEVAR À CAÍDA RECENTE / ANTIGA | põe o animal ao lado da caída do tipo mais perto, na janela carregada; o rótulo diz a distância (ou NENHUMA NA JANELA) (R6) |
+| LUGARES | LEVAR À PONTE | põe o animal na cabeceira (no seco) do tronco-ponte mais perto, com o traço ao longo dele; o rótulo diz a distância (B44b) |
+| LUGARES | LEVAR A UMA MOITA | leva ela à moita ou ao arbusto mais perto (até 30 m); parada dentro, fica escondida do caçador e da microfauna (R14); o rótulo diz a planta e a distância |
+| LUGARES | CORRER CONTRA ÁRVORE | o lobo a 7 m da árvore mais perto com um corredor livre, correndo num traço que passa por ela (B48) |
+| MOMENTOS | NOITE COM VAGALUMES (22 H) | pula o relógio às 22 h do mesmo dia e põe um enxame de 6 vagalumes em volta dela (somem de dia); o rótulo diz quantos (E3e) |
+| MOMENTOS | PRIMAVERA FLORIDA (10 H) | pula ao dia 12 da primavera às 10 h — mais manchas e mais flores — e põe duas borboletas, um esquilo e uma libélula em volta (E3e) |
+| MOMENTOS | VIRADA DA ESTAÇÃO | pula o relógio ao meio da próxima virada (dia 3, 12 h; grama, chão e copas a 50 %; AC10, [clima](clima.md)) |
+| MOMENTOS | RAJADA FORTE AGORA | solta uma rajada forte 9 m atrás do animal, no rumo do vento; passa por ele em ~2 s (AC12) |
+| MOMENTOS | SOPRO DO PULO AGORA | solta o sopro do bote como num pulo de 2,5 m para a frente do olhar, sem pular (R13, [clima](clima.md#vento-visível-ac12)); com o SOPRO DO BOTE em DESLIGADO usa 1× |
+| MOMENTOS | TESTAR SONS | toca cada som do AU1 em sequência, ~1,8 s cada, ao lado do animal ([abaixo](#som-au1)); destrava o som se ainda estiver calado |
 
 ### Som (AU1)
 
