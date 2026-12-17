@@ -12,6 +12,8 @@ import { ESTILO_FAIXA_JUNCO } from './testes_versao';
 import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS, gruposDePassagemVazios } from './sim/passagem';
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, GRAMA_ALTA } from './sim/trilha_baixa';
 import { BRISAS_MAX, GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX } from './sim/vento_porte';
+import { GLSL_FLOR_VENTO } from './sim/flor_vento';
+import { uFloresNoVento } from './flores_vento_view';
 import { ALTURA, LARGURA } from './sim/natureza';
 import { definirVolumeDeRecorte, volumeDeRecorte } from './recorte_chunks';
 import {
@@ -1225,10 +1227,11 @@ uniform vec2 uVentoDir;
 uniform float uVentoForca;
 uniform float uFlorVento;
 uniform float uFlor;
+uniform float uFloresNoVento;
 varying float vHaste;
 varying vec2 vFlorBase;
 varying vec3 vNormalCima;
-${GLSL_VENTO_PORTE}`;
+${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}`;
 
 const FLOR_VERTICE_CODIGO = `#include <begin_vertex>
       // Cabinhi (y < 1) x pétala (y >= 1.02): separa o verde da cor sorteada.
@@ -1251,11 +1254,13 @@ const FLOR_VERTICE_CODIGO = `#include <begin_vertex>
       // rajada no ponto), em unidade de MUNDO levada ao local da instância.
       float florEscala = max(length(florRot[0]), 1e-4);
       float florH = 1.5 * length(florRot[1]);
-      float florVento = clamp(${f3(PORTES.capim.flexivel)} * florH * ventoPorte(florMundo, florMundo.x * 0.45 + florMundo.y * 0.33, ${f3(PORTES.capim.ritmo)} / sqrt(max(florH, 0.05)), florH), -${f3(PORTES.capim.teto)}, ${f3(PORTES.capim.teto)});
+      // R11 (sim/flor_vento): o capim da mesma altura no mesmo ponto.
+      float florVento = ventoFlor(florMundo, florH);
       transformed.xz += dirVento
         * (uFlor * florVento / florEscala * pow(max(position.y, 0.0) / 1.5, 1.5));
-      // B38: o sopro do bote, como o capim em volta (do mundo ao local).
-      vec2 florSopro = soproPonta(florMundo, florH);
+      // B38: o sopro do bote (do mundo ao local). R11: com FLORES NO VENTO,
+      // pela mola rápida do B41 (curva com um tempinho e volta, sem salto).
+      vec2 florSopro = uFloresNoVento > 0.5 ? soproFlor(florMundo, florH) : soproPonta(florMundo, florH);
       vec3 florSoproM = vec3(florSopro.x, 0.0, florSopro.y);
       transformed.xz += vec2(dot(florRot[0], florSoproM), dot(florRot[2], florSoproM)) / (florEscala * florEscala)
         * (uFlor * pow(max(position.y, 0.0) / 1.5, 1.5));
@@ -1753,6 +1758,8 @@ export function criarSistemaGrama(
     uGramaB: { value: new THREE.Vector3(...g.cores[0][1]) },
     // Flores.
     uFlor: { value: 1 },
+    // R11: o botão FLORES NO VENTO (o mesmo objeto da rasteira do cenário vivo).
+    uFloresNoVento,
     uFlorVento: { value: Math.max(0.01, f.tamanho * 1.2) },
     uFlorA: { value: new THREE.Vector3(...f.cores[0]) },
     uFlorB: { value: new THREE.Vector3(...(f.cores[1] ?? f.cores[0])) },

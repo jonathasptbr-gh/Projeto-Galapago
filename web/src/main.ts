@@ -205,6 +205,7 @@ import perigoDadosJson from './data/perigo.json';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
 import type { ContextoMicro, JogadorMicro } from './sim/microfauna';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
+import type { UniformesVentoPorte } from './pendulo_view';
 import { biomaNoPonto } from './sim/flora_f2';
 import { pesDeJuncoNaArea } from './sim/mapa/abrigo_junco';
 
@@ -1515,7 +1516,10 @@ function definirCopasJunto(lista: readonly { x: number; z: number; raio: number;
 /** E3e: um quadro do cenário vivo, depois da microfauna (o esquilo foge junto com o bicho que foge). */
 function quadroDoCenario(dt: number): void {
   if (!corpo || !mapaJanela || !microCtx || !microJogador) return;
-  cenarioVivo ??= criarCenarioVivoView(scene, mapaJanela.semente);
+  // R11: a rasteira lê o vento da grama (os mesmos uniforms; sem grama, parado).
+  cenarioVivo ??= criarCenarioVivoView(scene, mapaJanela.semente, world?.grama
+    ? { wind: world.wind, porte: world.grama.uniforms as unknown as UniformesVentoPorte }
+    : undefined);
   fugindoMicro.length = 0;
   if (microfauna) for (const b of microfauna.sim.bichos.values()) if (b.estado === 'fugindo') fugindoMicro.push(b);
   const e = tempo?.estado();

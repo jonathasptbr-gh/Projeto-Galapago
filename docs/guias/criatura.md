@@ -693,13 +693,21 @@ em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
   quando a lista muda ou ela anda 1,5 m). R10: o topo da flor e da moita
   fica **dentro da grama**, a 40–80 % da altura local (0,34 m × o crescer da
   beira; fração fixa por planta, então algumas ficam meio escondidas; sem
-  grama, 5 cm); o ponto de longe acompanha. O registro traz `cenarioVivo` (seres por espécie, plantas, flores,
+  grama, 5 cm); o ponto de longe acompanha. **R11 (flores no vento):** a
+  cabeça da flor e o alto da moita balançam como o capim da mesma altura
+  no mesmo ponto (`sim/flor_vento`: porte do capim, ponta 0,35 × h, ritmo
+  1,5/√h rad/s — ~4 rad/s numa flor de 14 cm; a mesma fase da cerda) e, no
+  sopro do bote, pela mola rápida do B41 (`MOLA_FOLHAS`, período 1,1 s):
+  parte parada, sobe em ~0,17 s, pico ~0,25 s depois da crista do capim,
+  volta ~30 % do outro lado e assenta em ~2,2 s. Só o patch do material
+  (atributo `aRasteira` = altura do topo e tipo); o ponto de longe fica
+  parado. A camada `flores` da grama usa a mesma conta. O registro traz `cenarioVivo` (seres por espécie, plantas, flores,
   e no `desenho` instâncias e chamadas).
 - **Testes** em ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **CENÁRIO VIVO:
   ON/OFF** (`?cenarioVivo=0`), **NOITE COM VAGALUMES (22 H)**,
   **PRIMAVERA FLORIDA (10 H)** e, do R10, **VAGALUME: NOVO/ANTIGO**,
-  **BORBOLETA: NOVA/ANTIGA**, **LIBÉLULA: NOVA/ANTIGA** e **FLORES: NA
-  GRAMA/ACIMA** (ver
+  **BORBOLETA: NOVA/ANTIGA**, **LIBÉLULA: NOVA/ANTIGA**, **FLORES: NA
+  GRAMA/ACIMA** e, do R11, **FLORES NO VENTO: ON/OFF** (ver
   [web](web.md#testes-da-versão)); no TESTE
   DE GPU, a etapa `cenario-vivo`.
 

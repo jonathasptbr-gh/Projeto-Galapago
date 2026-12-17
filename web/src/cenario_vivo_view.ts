@@ -1,5 +1,11 @@
 import * as THREE from 'three';
 import type { JogadorMicro } from './sim/microfauna';
+import { GLSL_FLOR_VENTO } from './sim/flor_vento';
+import { GLSL_VENTO_PORTE } from './sim/vento_porte';
+import { criarUniformesPassagem } from './flora_vento';
+import { FLORES_VENTO, uFloresNoVento } from './flores_vento_view';
+import type { WindUniforms } from './world';
+import type { UniformesVentoPorte } from './pendulo_view';
 import { CenarioVivo, DEFS_CENA, type ContextoCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
 
 /**
@@ -118,7 +124,55 @@ function comBrilho(mat: THREE.MeshLambertMaterial): void {
   mat.customProgramCacheKey = () => 'cenario-brilho';
 }
 
-export function criarCenarioVivoView(scene: THREE.Scene, semente: number): CenarioVivoView {
+/** R11: o vento que a rasteira lê (os MESMOS uniforms da grama e das árvores). */
+export interface VentoDaRasteira {
+  wind: WindUniforms;
+  porte: UniformesVentoPorte;
+}
+
+/**
+ * R11 (`sim/flor_vento`): a rasteira balança como o capim da mesma altura no
+ * mesmo ponto — brisa, rajada e o sopro do bote pela mola rápida do B41. A
+ * cabeça da flor anda inteira com a ponta (a haste é invisível); a moita de
+ * folhagem dobra pelo alto e o pé fica. A instância só gira em Y e escala:
+ * o empurrão do mundo vai ao local pelas colunas. `aRasteira` = (altura do
+ * topo em m, 1 = cabeça rígida / 0 = moita). `uFloresNoVento` 0: parada.
+ */
+export const GLSL_RASTEIRA_VENTO = `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 rasteiraBase = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
+        mat3 rasteiraRot = mat3(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
+        float rasteiraH = max(aRasteira.x, 0.05);
+        float rasteiraPeso = aRasteira.y > 0.5 ? 1.0 : clamp(0.5 + 0.5 * position.y, 0.0, 1.0);
+        vec2 rasteiraEmpurra = florEmpurra(rasteiraBase.xz, rasteiraH) * (uFloresNoVento * rasteiraPeso);
+        // A haste não estica: a ponta desce o que a inclinação pede.
+        float rasteiraK = min(0.95, length(rasteiraEmpurra) / rasteiraH);
+        vec3 rasteiraM = vec3(rasteiraEmpurra.x, -rasteiraH * (1.0 - sqrt(max(1.0 - rasteiraK * rasteiraK, 0.0))), rasteiraEmpurra.y);
+        transformed += vec3(
+          dot(rasteiraRot[0], rasteiraM) / max(dot(rasteiraRot[0], rasteiraRot[0]), 1e-6),
+          dot(rasteiraRot[1], rasteiraM) / max(dot(rasteiraRot[1], rasteiraRot[1]), 1e-6),
+          dot(rasteiraRot[2], rasteiraM) / max(dot(rasteiraRot[2], rasteiraRot[2]), 1e-6));
+      #endif`;
+
+/** R11: liga o vento da flor no material da rasteira (só uniforms; nenhuma chamada a mais). */
+function comVentoDaFlor(mat: THREE.MeshLambertMaterial, vento: VentoDaRasteira): void {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uVentoTime = vento.wind.time;
+    sh.uniforms.uVentoDir = vento.wind.dir;
+    sh.uniforms.uVentoForca = vento.wind.force;
+    sh.uniforms.uRajadas = vento.porte.uRajadas;
+    sh.uniforms.uBrisas = vento.porte.uBrisas;
+    sh.uniforms.uVentoBase = vento.porte.uVentoBase;
+    sh.uniforms.uSopro = vento.porte.uSopro ?? { value: new Float32Array(8) };
+    sh.uniforms.uFloresNoVento = uFloresNoVento;
+    sh.vertexShader =
+      `uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\nuniform float uFloresNoVento;\nattribute vec2 aRasteira;\n${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}` +
+      sh.vertexShader.replace('#include <begin_vertex>', GLSL_RASTEIRA_VENTO);
+  };
+  mat.customProgramCacheKey = () => 'cenario-rasteira-vento';
+}
+
+export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?: VentoDaRasteira): CenarioVivoView {
   const sim = new CenarioVivo(semente);
   const D = DEFS_CENA.desenho;
   const VN = D.vagalume_novo, BN = D.borboleta_nova, LN = D.libelula_nova;
@@ -151,6 +205,13 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number): Cenar
   const brilhoAsas = comAtributoBrilho(asas, MAX_ASAS);
   const rasteira = instancias(new THREE.OctahedronGeometry(1, 0), MAX_PLANTAS, 'cenario-rasteira');
   rasteira.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+  // R11: a altura do topo e o tipo (cabeça/moita) por instância, para o vento.
+  const aRasteira = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PLANTAS * 2), 2);
+  rasteira.geometry.setAttribute('aRasteira', aRasteira);
+  comVentoDaFlor(rasteira.material as THREE.MeshLambertMaterial, vento ?? {
+    wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0 } },
+    porte: criarUniformesPassagem(),
+  });
 
   const novosPontos = (max: number, nome: string, mat: THREE.PointsMaterial): { pos: Float32Array; cor: Float32Array; geo: THREE.BufferGeometry; obj: THREE.Points } => {
     const pos = new Float32Array(max * 3), cor = new Float32Array(max * 3);
@@ -259,10 +320,12 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number): Cenar
       o.updateMatrix();
       rasteira.setMatrixAt(nr, o.matrix);
       rasteira.setColorAt(nr, c);
+      aRasteira.setXY(nr, topo, p.flor ? 1 : 0);
       nr++;
     }
     rasteira.count = nr;
     rasteira.instanceMatrix.needsUpdate = true;
+    aRasteira.needsUpdate = true;
     if (rasteira.instanceColor) rasteira.instanceColor.needsUpdate = true;
     pontosPlantas = np;
   };
@@ -417,6 +480,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number): Cenar
           ...ultimos,
           vagalume: e.vagalumeNovo ? 'novo' : 'antigo', borboleta: e.borboletaNova ? 'nova' : 'antiga',
           libelula: e.libelulaNova ? 'nova' : 'antiga', flores: e.floresNaGrama ? 'na_grama' : 'acima',
+          floresNoVento: FLORES_VENTO.ligado,
         },
       };
     },

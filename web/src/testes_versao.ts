@@ -4,6 +4,7 @@ import { OTIM } from './otim';
 import { refazerFrutos } from './frutos_view';
 import { FRUTOS_CHAO } from './sim/frutos';
 import { ESTILO_CENARIO } from './cenario_vivo_view';
+import { FLORES_VENTO, definirFloresNoVento } from './flores_vento_view';
 import { CONTATO_TESTE } from './sim/contato';
 import { CACADORES_TESTE } from './sim/cacadores';
 import { ESTILO_RASTRO_AGUA } from './agua_relevo_view';
@@ -173,6 +174,11 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     botao: 'testeFloresNaGrama', nome: 'FLORES', param: 'floresNaGrama', chave: 'galapago-teste-flores-na-grama',
     ler: () => ESTILO_CENARIO.floresNaGrama, escrever: (_a, on) => { ESTILO_CENARIO.floresNaGrama = on; },
     sim: 'NA GRAMA', nao: 'ACIMA',
+  },
+  {
+    // R11: as flores das manchas balançam com a brisa (como o capim da mesma altura) e com o sopro do bote (mola do B41) × paradas, como antes.
+    botao: 'testeFloresVento', nome: 'FLORES NO VENTO', param: 'floresVento', chave: 'galapago-teste-flores-vento',
+    ler: () => FLORES_VENTO.ligado, escrever: (_a, on) => { definirFloresNoVento(on); },
   },
   {
     // R7: o pulo automático no obstáculo e no degrau baixos (o mesmo PULO AUTO de CONTROLE E CÂMERA).

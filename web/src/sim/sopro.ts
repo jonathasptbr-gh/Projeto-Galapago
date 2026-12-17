@@ -156,7 +156,7 @@ export function soproNaPonta(d: ArrayLike<number>, x: number, z: number, altura:
 const f4 = (n: number): string => n.toFixed(4);
 /** B41: as duas molas (copa/tronco e folhas), com o pico para normalizar a 1. */
 const MOLA_ARVORE = criarMola(SOPRO_ARVORE_PERIODO, SOPRO_ARVORE_AMORTECE, SOPRO_ARVORE_ENTRADA);
-const MOLA_FOLHAS = criarMola(SOPRO_FOLHAS_PERIODO, SOPRO_FOLHAS_AMORTECE, SOPRO_FOLHAS_ENTRADA);
+export const MOLA_FOLHAS = criarMola(SOPRO_FOLHAS_PERIODO, SOPRO_FOLHAS_AMORTECE, SOPRO_FOLHAS_ENTRADA);
 
 /**
  * O mesmo em GLSL: `soproEm(p)`, `soproPonta(p, altura)` (m, com o teto) e
