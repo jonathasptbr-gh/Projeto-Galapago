@@ -72,10 +72,10 @@ describe('E2b — o toque marca, não anda', () => {
     expect(marcaValida('', T)).toBe(false);
   });
 
-  it('o seletor começa com as quatro habilidades ligadas e lê o que foi salvo', () => {
-    expect(seletorInicial(() => null)).toEqual({ fogo: true, cratera: true, agua: true, vento: true });
-    const salvo: Record<string, string> = { [chaveHabilidade('vento')]: '0', [chaveHabilidade('fogo')]: 'x' };
-    expect(seletorInicial((k) => salvo[k] ?? null)).toEqual({ fogo: true, cratera: true, agua: true, vento: false });
+  it('o seletor do jogo começa com as quatro DESLIGADAS e lê o que foi salvo', () => {
+    expect(seletorInicial(() => null, false)).toEqual({ fogo: false, cratera: false, agua: false, vento: false });
+    const salvo: Record<string, string> = { [chaveHabilidade('vento')]: '1', [chaveHabilidade('fogo')]: 'x' };
+    expect(seletorInicial((k) => salvo[k] ?? null, false)).toEqual({ fogo: false, cratera: false, agua: false, vento: true });
   });
 });
 
@@ -101,6 +101,33 @@ describe('E2b — tiro = fogo, só com alvo marcado', () => {
     const evs = rodar(c, m, 1, alvos);
     expect(evs).toContain('acerto:' + alvos[0].id);
     expect(c.drenarImpactos().length).toBe(1);
+  });
+});
+
+describe('E2b — sem elemento, o tiro é um rosnado', () => {
+  it('FOGO desligado: a mesma carga fixa solta só o rosnado, sem projétil', () => {
+    const [m, c] = setup();
+    const b = new Boneco();
+    b.pos = v2(80, 320);
+    const alvos = montar([], [b], m);
+    c.marcar(alvos[0].id);
+    c.tiroComElemento = false;
+    expect(c.cargaTiroS).toBeCloseTo((acoes.combate!.tiro_carga_s as number), 6);
+    expect(c.comandar({ acao: 'tiro' } as never, m, alvos)).toBe('ok: carregando');
+    const evs = rodar(c, m, 0.6, alvos);
+    expect(evs).toContain('rosnado:' + alvos[0].id);
+    expect(c.efeitos.length).toBe(0);
+    expect(c.drenarImpactos().length).toBe(0);
+  });
+
+  it('o rosnado faz o predador perto hesitar; longe, nada', () => {
+    const p = new Perigo(perigoJson as unknown as DefsPerigo, 3);
+    p.predador = { x: 4, z: 0, rumo: 0, t: 0, estado: 'perseguindo', perto: false, perseguido: 0, escondidoT: 0, mordidaT: 0 };
+    expect(p.rosnado(0, 0)).toBe('predador:hesitou');
+    expect(p.predador.estado).toBe('pausado');
+    p.predador.estado = 'perseguindo';
+    p.predador.x = 20;
+    expect(p.rosnado(0, 0)).toBe('');
   });
 });
 

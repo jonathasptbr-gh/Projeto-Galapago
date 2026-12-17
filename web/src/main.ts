@@ -399,7 +399,7 @@ const rngRaio = new Rng(0x5eed1234);
  * vento. Cada uma liga e desliga no SELETOR de ⚙ (todas ligadas por padrão);
  * todas gastam fome. O raio da tempestade seca continua: é do ambiente.
  */
-let habilidades: Seletor = seletorInicial(lerPreferencia);
+let habilidades: Seletor = seletorInicial(lerPreferencia, false);
 /**
  * Rajada do bote (habilidade VENTO): força, raio e duração das fontes. A força
  * é 2× a de um vendaval (E2b): o clima VENTANIA multiplica o campo por 2,0 e
@@ -1583,10 +1583,12 @@ function tratarToque(pontoEvento: Vec2 | null): void {
     comidaMarcada = null;
     return;
   }
-  // tiro = fogo: desligado no seletor (ou fome zerada), não há tiro.
-  if (!habilidades.fogo || !sobrevivencia.podeHabilidade()) return;
+  // tiro = fogo; FOGO desligado no seletor (ou fome zerada): a mesma carga
+  // solta só um ROSNADO (intimidação), sem projétil e sem gastar fome.
+  const comFogo = habilidades.fogo && sobrevivencia.podeHabilidade();
+  corpo.tiroComElemento = comFogo;
   const resp = corpo.comandar({ acao: 'tiro', alvo: corpo.pos, pontos: [], direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'toque' } as ComandoCorpo, mundo, alvos);
-  if (resp.startsWith('ok')) sobrevivencia.habilidade('fogo');
+  if (resp.startsWith('ok') && comFogo) sobrevivencia.habilidade('fogo');
 }
 
 /**
@@ -1607,7 +1609,8 @@ function quadroDaMarca(): void {
     if ((marcaQuadros = (marcaQuadros + 1) % 15) !== 0) return;
     const l = { x: comidaMarcada.x, z: comidaMarcada.z };
     const ainda = tempo ? procurarComida(l.x, alturaChaoEm(l), l.z, fracaoDoAno(tempo.estado()), 0.3, 2.2) : null;
-    if (!ainda || !sobrevivencia.ligada()) {
+    // a marca que não é de bicho inimigo sai também quando o alvo sai da tela
+    if (!ainda || !sobrevivencia.ligada() || !naTelaMundo(l.x, alturaChaoEm(l), l.z)) {
       corpo.marcar('');
       comidaMarcada = null;
     }
@@ -1616,6 +1619,12 @@ function quadroDaMarca(): void {
   if (!marcaValida(corpo.marcaId, tocaveisAgora(null))) corpo.marcar('');
 }
 let marcaQuadros = 0;
+const _vTela = new THREE.Vector3();
+/** E2b: o ponto de mundo (m) cai dentro da tela? */
+function naTelaMundo(x: number, y: number, z: number): boolean {
+  _vTela.set(x, y, z).project(rig.camera);
+  return Math.abs(_vTela.x) <= 1 && Math.abs(_vTela.y) <= 1 && _vTela.z <= 1;
+}
 /** E2b: o último toque resolvido (conferência no navegador). */
 let ultimoToque: unknown = null;
 let ultimoImpacto: unknown = null;
@@ -2773,6 +2782,11 @@ function loop(now: number): void {
   if (bote && habilidades.vento && sobrevivencia.habilidade('vento')) ventoDoPulo();
   // E2b: o bote que cai sobre a presa a pega (e come); no predador, empurra.
   if (eventosCorpo.includes('bote:acerto:' + ID_BICHO.presa)) perigoView?.esbarrao('presa', 0, 0, 0);
+  // E2b: o rosnado (tiro sem elemento) faz o predador perto hesitar.
+  if (eventosCorpo.some((e) => e.startsWith('rosnado:'))) {
+    const l = localDe(corpo.pos);
+    perigoView?.rosnado(l.x, l.y);
+  }
   // E2b: segurar parado = cratera, à frente da criatura.
   if (eventosCorpo.includes('cratera:pedido') && habilidades.cratera && sobrevivencia.habilidade('cratera')) editarRelevo('cratera');
   // E2b: tiro = fogo — o impacto acende fogo (o gasto foi no toque). A

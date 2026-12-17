@@ -140,7 +140,7 @@ mexe a câmera. Comportamento em
 ## Opções de teste
 
 O **seletor de HABILIDADES** (E2b) substitui o antigo HABILIDADES DE TESTE:
-quatro chaves, **ligadas por padrão**, cada uma em `galapago-hab-<nome>`
+quatro chaves, **desligadas por padrão**, cada uma em `galapago-hab-<nome>`
 ([abaixo](#toque-marca-e-habilidades-e2b)). A habilidade desligada não
 desliga clima natural, raios ou os próprios sistemas de mundo. **CLIMA: AUTO** fica nas opções como comando
 de forçar estado para examinar a cena, não por essa chave. O menu não tem
@@ -238,16 +238,26 @@ nas receitas `bote`, `fogo` e `agua` de
   SOBREVIVÊNCIA) e o **próprio animal** (no E2b não faz nada: dormir é do
   E3b). Toque no vazio não cria caminho nem solta água: **andar é só pelo
   traço**. O teclado (WASD) segue igual.
-- **A marca é uma trava de mira** (anel dourado no alvo): tocar de novo no
-  marcado desmarca, tocar noutro troca; ela sai sozinha quando o alvo some
-  (o bicho foi embora ou morreu, a comida foi comida). Comida marcada não
+- **A marca é uma trava de mira** (anel vermelho no alvo, por cima de tudo):
+  tocar de novo no marcado desmarca, tocar noutro troca; ela sai sozinha
+  quando o alvo some (o bicho foi embora ou morreu, a comida foi comida) e,
+  se não é bicho inimigo, também quando o alvo **sai da tela** (predador e
+  presa seguem marcados fora dela). Vale com a SOBREVIVÊNCIA ligada ou
+  desligada (desligada não há bicho nem comida marcável). O toque usa o que
+  estava sob o dedo **ao soltar** (o toque só vira evento depois da janela
+  do duplo, e o bicho anda nesse meio tempo). Comida marcada não
   leva tiro e ela ainda não anda até lá (E3b).
-- **Tiro = fogo:** com um inimigo marcado, cada toque fora de tocável atira
-  nele (a carga e o slider de tempo de antes continuam; o projétil é
-  laranja); onde cai **acende fogo** (no lugar da cratera de antes). Sem
-  marca não há tiro. Gasta fome 0,03 por tiro; FOGO desligado ou fome
-  zerada: não atira. O acerto empurra o predador, que perde o rastro por
-  2,5 s (o dano é do E4b); o fogo queima a presa.
+- **Tiro:** com um inimigo marcado, cada toque fora de tocável carrega e
+  dispara nele, com **força e carga fixas** (`combate.tiro_carga_s`,
+  0,5 s provisório; ela para enquanto carrega). Com **FOGO** ligado o
+  projétil é laranja e **acende fogo** onde cai (pela regra do fogo: célula
+  úmida ou sem combustível não pega), gastando fome 0,03; o acerto empurra o
+  predador, que perde o rastro por 2,5 s (o dano é do E4b), e o fogo queima
+  a presa. **Sem elemento** (FOGO desligado ou fome zerada) a mesma carga
+  solta só um **rosnado**, sem projétil nem fome: o predador que persegue a
+  até 6 m hesita (para) 1,5 s (`predador.raio_rosnado_m`,
+  `pausa_rosnado_s` em `perigo.json`; a intimidação completa é do E4b).
+  Sem marca não há tiro.
 - **Pulo = bote:** dois toques (ou Espaço) dão um impulso para cima e para
   frente, **parada também**: 3 m parada (antes o pulo parado não andava),
   × 1,5 correndo, × o pulo da fase (E5). A direção é a da rota, a do
@@ -269,7 +279,10 @@ nas receitas `bote`, `fogo` e `agua` de
   cima** (na lâmina, sem vau e sem nado); gasta fome 0,015 por segundo; a
   fome zerada corta. O fogo da corrida de antes saiu (o fogo é o tiro).
 - **Seletor** em ⚙ › CONTROLE E CÂMERA: FOGO · TIRO, CRATERA · SEGURAR
-  PARADO, ÁGUA · CORRER, VENTO · BOTE, todas ligadas por padrão.
+  PARADO, ÁGUA · CORRER, VENTO · BOTE, **todas desligadas por padrão**
+  (operador, 2026-12-17). Tudo desligado: o tiro é o rosnado, o bote sai sem
+  vento e só gasta sede, segurar parado não abre cratera e correr não solta
+  água.
 - **Teste:** SOBREVIVÊNCIA › CHAMAR PREDADOR E PRESA (TESTE) faz os dois
   aparecerem no próximo quadro (com SOBREVIVÊNCIA ligada), para marcar,
   atirar e dar o bote sem esperar.

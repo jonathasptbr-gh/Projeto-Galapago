@@ -19,6 +19,9 @@ export interface DefsPerigo {
     intervalo_mordida_s: number;
     desiste_m: number;
     pausa_pulo_s: number;
+    /** E2b: o rosnado faz hesitar a até este raio (m), por este tempo (s). */
+    raio_rosnado_m?: number;
+    pausa_rosnado_s?: number;
     raio_pulo_m: number;
     desiste_escondido_s: number;
     perseguicao_max_s: number;
@@ -171,6 +174,21 @@ export class Perigo {
       return 'presa:pega';
     }
     return '';
+  }
+
+  /**
+   * E2b — ROSNADO (o tiro sem elemento): intimidação mínima. O predador que
+   * persegue a até `raio_rosnado_m` da criatura hesita (para) por
+   * `pausa_rosnado_s`; a intimidação completa é do E4b.
+   */
+  rosnado(jx: number, jz: number): string {
+    const p = this.predador;
+    const d = this.defs.predador;
+    if (!p || p.estado !== 'perseguindo') return '';
+    if (Math.hypot(p.x - jx, p.z - jz) > (d.raio_rosnado_m ?? 6)) return '';
+    p.estado = 'pausado';
+    p.t = d.pausa_rosnado_s ?? 1.5;
+    return 'predador:hesitou';
   }
 
   /** Some com tudo (opção desligada, morte). Os relógios de aparecer continuam onde estavam. */

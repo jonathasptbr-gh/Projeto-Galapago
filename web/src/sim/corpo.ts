@@ -368,6 +368,11 @@ export class Corpo {
    * miram nela; '' = nada marcado. Quem decide o toque é `sim/marca.ts`.
    */
   marcaId = '';
+  /**
+   * E2b: o tiro leva elemento (FOGO ligado no seletor, com fome)? Sem
+   * elemento, a mesma carga solta só um ROSNADO (intimidação), sem projétil.
+   */
+  tiroComElemento = true;
   /** E2b: o bote em curso (o pulo manual), de onde para onde. */
   _bote = false;
   _boteDe: Vec2 = v2(0, 0);
@@ -1433,7 +1438,8 @@ export class Corpo {
     if (length(dir) < 0.5) dir = this.olhar;
     if (length(dir) < 0.01) dir = RIGHT();
     dir = normalized(dir);
-    this._atirar(dir, clamp(this.cargaTiroS / this.tiroCargaMaxS(), 0, 1), distancia);
+    if (this.tiroComElemento) this._atirar(dir, clamp(this.cargaTiroS / this.tiroCargaMaxS(), 0, 1), distancia);
+    else this.eventos.push('rosnado:' + this._cargaAlvoId);
     this.olhar = dir;
     this._recargas['tiro'] = this._combate.tiro_recarga_s ?? 1.0;
     this._pausaT = Math.max(this._pausaT, this._combate.tiro_pausa_s ?? 0.25);

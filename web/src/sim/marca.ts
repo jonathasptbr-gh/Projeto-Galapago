@@ -95,7 +95,7 @@ export function chaveHabilidade(h: Habilidade): string {
   return `galapago-hab-${h}`;
 }
 
-/** Valor salvo → ligado; ausente ou estranho, o padrão (todas ligadas). */
+/** Valor salvo → ligado; ausente ou estranho, o padrão (o jogo passa false: todas desligadas). */
 export function seletorInicial(ler: (chave: string) => string | null, padrao = true): Seletor {
   const out = {} as Seletor;
   for (const h of HABILIDADES_GESTO) {
