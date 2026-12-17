@@ -33,6 +33,7 @@ import {
   LAMINAS_CERDA,
 } from './sim/grama_caixas';
 import { OTIM } from './otim';
+import { compactarGeometria } from './atributos_compactos';
 import { MEDIUMP_GRAMA, comMediumpNoFragmento } from './fragmento_mediump';
 import { CHEIA_MAX } from './sim/chuva_agua';
 import { PASSO_ESTILO, estilizarLote, mesmoEstilo, type ParamsEstiloGrama } from './sim/grama_estilo';
@@ -1926,16 +1927,17 @@ export function criarSistemaGrama(
   if (nuvens) comSombraDeNuvens(matBeira, nuvens);
   patch(matBeira, BEIRA_VERTICE_DECL, BEIRA_VERTICE_CODIGO, BEIRA_FRAGMENTO_DECL, BEIRA_FRAGMENTO_CODIGO, 'grama-beira');
   comBoiaSobreALamina(matBeira);
-  const geoBeira = geometriaBeira();
+  // AC9: atributos de vértice compactos (f16, int8, uint16), mesmo shader.
+  const geoBeira = compactarGeometria(geometriaBeira());
   // B40: a faixa do junco na água (uma malha por chunk com junco na água).
   const matFaixaJunco = materialFaixaJunco();
 
   // Geometrias fixas: a lâmina/curva não depende da janela, só das matrizes.
-  const geoCartoes = geometriaCartao();
-  const geoTufos = geometriaCerdas(g.largura);
+  const geoCartoes = compactarGeometria(geometriaCartao());
+  const geoTufos = compactarGeometria(geometriaCerdas(g.largura));
   // AC3: a espessura mínima na cerda; a 2ª ponta entra e sai com a chave.
   comLaminaMinima(matGrama, uniforms, (ligada) => trocarPontaDasCerdas(geoTufos, ligada));
-  const geoFlores = geometriaFlor();
+  const geoFlores = compactarGeometria(geometriaFlor());
   // AC5: mediump no fragmento, por último na cadeia (o texto de todos os patches já está lá).
   for (const m of [matCartao, matGrama, matFlor, matBeira]) comMediumpNoFragmento(m, MEDIUMP_GRAMA);
 

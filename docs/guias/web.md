@@ -521,11 +521,28 @@ caminho antigo no mesmo build.
   byte a byte, vértices únicos da tela 527 → 509 mil: copas −5 a −7 %,
   samambaias −17 %, salgueiro −22 %, galhos caídos −72 %; os troncos (faces
   chapadas, normal por face) não repetem vértice e ficam iguais. Meia
-  precisão ou normal empacotada mudaria os valores (não sai byte a byte): fora.
+  precisão ou normal empacotada mudaria os valores (não sai byte a byte): fora
+  aqui; veio no AC9 (abaixo), e a gêmea guarda o formato compacto.
   A gêmea e a lista de atributos lidos ficam guardadas por geometria e por
   material enquanto os atributos (objetos e versões) e os programas não
   mudam (lote 9): a troca da tela caiu de ~0,25–0,33 para ~0,11–0,17 ms de
   CPU por quadro no contêiner, e o passe de sombra usa o mesmo caminho.
+- **Atributos de vértice compactos (AC9, [`atributos_compactos.ts`](../../web/src/atributos_compactos.ts)):**
+  a flora (troncos, copas T3 e do estilo, samambaias, F2, caídas) e a grama
+  (cartão, cerdas, flor, beira) mandam a posição em f16 (arredondada ao mais
+  próximo), a normal em int8, a cor em uint8 linear, o uv e o `aUvT3` em
+  uint16 e `aT3`, `aPendulo`, `aFronde` e `aLado` em f16, todos
+  normalizados quando inteiros: nenhum shader muda. Bytes por vértice: tronco
+  36 → 12, samambaia 52 → 20, copa T3 60 → 24 (salgueiro 72 → 30), caída
+  36 → 12, grama 32–44 → 13–19 (−57 a −67 %). Erro: posição ≤ 0,004 u (~0,4
+  px na altura padrão, ~1 px físico só no topo das árvores no zoom mais
+  perto), cor ≤ 1 nível sRGB em 99,6 % dos canais. Captura headless: imagem
+  igual ao olho, nos dois zooms; 49 % dos pixels mudam, 88 % deles em ≤ 4
+  níveis (a textura da grama acompanhando o vértice). A instância continua
+  no `instanceMatrix` (sobra). Botão ATRIBUTOS COMPACTOS (⚙ › TESTES DA
+  VERSÃO, recarrega; `?atributosCompactos=0` volta ao Float32). Sem etapa no
+  TESTE DE GPU: a troca refaz as geometrias. Teste:
+  [`ac9_atributos_compactos.test.ts`](../../web/tests/ac9_atributos_compactos.test.ts).
 - **Recorte por chunk (L3.2, [`recorte_chunks.ts`](../../web/src/recorte_chunks.ts)):**
   o chunk cuja caixa (a união do que o three testaria por objeto) fica fora da
   vista sai do percurso da câmera sem o teste de cada filho; o passe de sombra

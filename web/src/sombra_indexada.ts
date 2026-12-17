@@ -22,20 +22,27 @@ import * as THREE from 'three';
 /** O resultado da remoção dos repetidos: o índice e os atributos compactos. */
 export interface Compactada {
   indice: Uint16Array | Uint32Array;
-  /** Um por atributo de entrada, na mesma ordem, com só os vértices únicos. */
-  atributos: Float32Array[];
+  /** Um por atributo de entrada, na mesma ordem e no mesmo tipo, com só os vértices únicos. */
+  atributos: CompactavelArray[];
   unicos: number;
 }
 
 /**
+ * Os tipos que a compactação aceita: Float32 (comparado bit a bit) e os
+ * inteiros dos atributos compactos do AC9 (`atributos_compactos`: f16 em
+ * Uint16, int8/uint8/uint16 normalizados), comparados pelo valor guardado.
+ */
+export type CompactavelArray = Float32Array | Uint16Array | Int16Array | Uint8Array | Int8Array;
+
+/**
  * Remove os vértices repetidos de `n` vértices descritos pelos `arrays`
- * (Float32, `tamanhos[k]` números por vértice): dois vértices são o mesmo só
+ * (`tamanhos[k]` números por vértice): dois vértices são o mesmo só
  * se TODOS os números são iguais bit a bit. O índice aponta, para cada
  * vértice de entrada (na ordem), o único dele; o primeiro de cada valor fica
  * com o menor número. Pura (testada).
  */
-export function compactarVertices(arrays: readonly Float32Array[], tamanhos: readonly number[], n: number): Compactada {
-  const bits = arrays.map((a) => new Uint32Array(a.buffer, a.byteOffset, a.length));
+export function compactarVertices(arrays: readonly CompactavelArray[], tamanhos: readonly number[], n: number): Compactada {
+  const bits = arrays.map((a) => (a instanceof Float32Array ? new Uint32Array(a.buffer, a.byteOffset, a.length) : a));
   let cap = 1;
   while (cap < n * 2) cap <<= 1;
   const tabela = new Int32Array(cap).fill(-1);
@@ -74,7 +81,8 @@ export function compactarVertices(arrays: readonly Float32Array[], tamanhos: rea
   }
   const atributos = arrays.map((a, k) => {
     const t = tamanhos[k];
-    const saida = new Float32Array(unicos * t);
+    const Tipo = a.constructor as new (n: number) => CompactavelArray;
+    const saida = new Tipo(unicos * t);
     for (let u = 0; u < unicos; u++) for (let c = 0; c < t; c++) saida[u * t + c] = a[origem[u] * t + c];
     return saida;
   });
@@ -119,20 +127,39 @@ function compactacao(fontes: THREE.BufferAttribute[]): Feita | null {
     for (let k = 0; mesmo && k < fontes.length; k++) mesmo = f.fontes[k] === fontes[k] && f.versoes[k] === fontes[k].version;
     if (mesmo) return f;
   }
-  for (const a of fontes) if (!(a.array instanceof Float32Array) || a.normalized) return null;
+  for (const a of fontes) if (!aceita(a)) return null;
   const t0 = performance.now();
-  const c = compactarVertices(fontes.map((a) => a.array as Float32Array), fontes.map((a) => a.itemSize), pos.count);
+  const c = compactarVertices(fontes.map((a) => a.array as CompactavelArray), fontes.map((a) => a.itemSize), pos.count);
   estadoSombraIndexada.msCompactar += performance.now() - t0;
   estadoSombraIndexada.compactadas++;
   const f: Feita = {
     fontes: fontes.slice(),
     versoes: fontes.map((a) => a.version),
     indice: new THREE.BufferAttribute(c.indice, 1),
-    atributos: c.atributos.map((arr, k) => new THREE.BufferAttribute(arr, fontes[k].itemSize)),
+    atributos: c.atributos.map((arr, k) => comoAFonte(arr, fontes[k])),
   };
   // Uma compactação velha da mesma posição (atributo trocado) sai da lista.
   feitas.set(pos, [...lista.filter((x) => x.fontes.every((a, k) => a.version === x.versoes[k])), f].slice(-4));
   return f;
+}
+
+/** O three marca o f16 (`HALF_FLOAT` no upload) com este campo, que os tipos não declaram. */
+function ehF16(a: THREE.BufferAttribute): boolean {
+  return (a as unknown as { isFloat16BufferAttribute?: boolean }).isFloat16BufferAttribute === true;
+}
+
+/** Float32 simples, ou um formato compacto do AC9 (inteiro normalizado ou f16). */
+function aceita(a: THREE.BufferAttribute): boolean {
+  const arr = a.array;
+  if (arr instanceof Float32Array) return !a.normalized;
+  if (ehF16(a)) return arr instanceof Uint16Array && !a.normalized;
+  return a.normalized && (arr instanceof Uint16Array || arr instanceof Int16Array || arr instanceof Uint8Array || arr instanceof Int8Array);
+}
+
+/** O atributo compactado no mesmo formato da fonte (f16 continua f16; normalizado continua normalizado). */
+function comoAFonte(arr: CompactavelArray, fonte: THREE.BufferAttribute): THREE.BufferAttribute {
+  if (ehF16(fonte)) return new THREE.Float16BufferAttribute(arr as Uint16Array, fonte.itemSize);
+  return new THREE.BufferAttribute(arr, fonte.itemSize, fonte.normalized);
 }
 
 /** Solta a gêmea sem apagar os buffers que ela divide (os da compactação e os de instância). */

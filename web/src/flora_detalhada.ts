@@ -50,6 +50,7 @@ import { malhasDaBeira } from './sim/beira_malha';
 import { COPA_CAIDA, malhasDeCaidos } from './sim/caidos_malha';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
+import { compactarGeometria, compactarSolto } from './atributos_compactos';
 import { aplicarCopaT3, atributoT3, carregarAtlasT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, validarFloraT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
 import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './frutos_view';
@@ -786,6 +787,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     geo.computeBoundingSphere();
     // L15: o material da samambaia lê `aFronde`; a histórica leva zeros.
     if (comFrondes(nome)) geo.setAttribute('aFronde', atributoFronde(malha));
+    // AC9: atributos compactos (a esfera já saiu do Float32).
+    compactarGeometria(geo);
     geometrias.set(nome, geo);
     if (estilizavel(nome)) {
       antigos.set(nome, atributosDe(geo));
@@ -829,7 +832,12 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     if (malha) {
       const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
       if (malha.p) geo.setAttribute('aPendulo', atributoPendulo(malha.p));
-      feito = { ...atributosDe(geo), uvT3: atributoT3(malha.uv, 2), bT3: atributoT3(malha.b, 4) };
+      compactarGeometria(geo);
+      feito = {
+        ...atributosDe(geo),
+        uvT3: compactarSolto('aUvT3', atributoT3(malha.uv, 2)),
+        bT3: compactarSolto('aT3', atributoT3(malha.b, 4)),
+      };
       // O billboard abre além do centro gravado na posição.
       feito.esfera.radius += maiorBillboard(malha) * 0.75;
     }
@@ -849,7 +857,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     if (malha) {
       const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
       if (malha.p) geo.setAttribute('aPendulo', atributoPendulo(malha.p));
-      feito = atributosDe(geo);
+      feito = atributosDe(compactarGeometria(geo));
     }
     feitosEstilo.set(nome, feito);
     return feito;
@@ -947,7 +955,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
       if (malha.p) geo.setAttribute('aPendulo', atributoPendulo(malha.p));
       if (comFrondes(nome)) geo.setAttribute('aFronde', atributoFronde(malha));
-      feito = atributosDe(geo);
+      feito = atributosDe(compactarGeometria(geo));
     }
     novos.set(nome, feito);
     return feito;

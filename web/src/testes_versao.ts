@@ -8,6 +8,7 @@ import { CONTATO_TESTE } from './sim/contato';
 import { CACADORES_TESTE } from './sim/cacadores';
 import { ESTILO_RASTRO_AGUA } from './agua_relevo_view';
 import { ESTILO_CAIDAS } from './flora_detalhada';
+import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import {
   CHAVE_COR_CAMINHO, ESTILO_CAMINHO, corCaminhoInicial, proximaCorCaminho, rotuloCorCaminho,
 } from './cor_caminho';
@@ -194,6 +195,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     botao: 'testeCaidas', nome: 'CAÍDAS', param: 'caidas', chave: 'galapago-teste-caidas',
     ler: () => ESTILO_CAIDAS.r6, escrever: (_a, on) => { ESTILO_CAIDAS.r6 = on; },
     sim: 'NOVAS', nao: 'ANTIGAS', recarrega: true,
+  },
+  {
+    // AC9: atributos de vértice da flora e da grama compactos (f16, int8, uint8, uint16) × todos em Float32.
+    botao: 'testeAtributosCompactos', nome: 'ATRIBUTOS COMPACTOS', param: 'atributosCompactos', chave: 'galapago-teste-atributos-compactos',
+    ler: () => ATRIBUTOS_COMPACTOS.ligado, escrever: (_a, on) => { ATRIBUTOS_COMPACTOS.ligado = on; },
+    recarrega: true,
   },
 ];
 
