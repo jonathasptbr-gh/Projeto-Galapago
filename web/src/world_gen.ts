@@ -760,5 +760,8 @@ export function montarLobo(
   };
   trocar('Idle');
 
-  return { wolf: { root, mixer, setClip: trocar, setMarcha, clips, foot, patas }, foot };
+  // O comprimento do corpo (u) na escala de nascença: o pontilhado do
+  // caminho começa à frente dele (`path_view.inicioDoPontilhado`).
+  const comprimento = Number.isFinite(box.min.x) ? Math.max(box.max.x - box.min.x, box.max.z - box.min.z) : 0;
+  return { wolf: { root, mixer, setClip: trocar, setMarcha, clips, foot, patas, comprimento, escalaNascenca: root.scale.x }, foot };
 }

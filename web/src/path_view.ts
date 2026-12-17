@@ -2,10 +2,28 @@ import * as THREE from 'three';
 import type { Vec2 } from './sim/vec';
 import { mostrarSeTem } from './malhas_vazias';
 import { OTIM } from './otim';
+import { CORES_CAMINHO, ESTILO_CAMINHO, type CorCaminho } from './cor_caminho';
 
 const STEP = 9; // px de sim entre pontinhos
 const MAX_DOTS = 420;
-const GOLD = 0xffe066;
+const GOLD = CORES_CAMINHO[ESTILO_CAMINHO.cor];
+
+/**
+ * O pontilhado começa à frente do corpo (operador, 0.1.77): o `tracoT` é o
+ * arco sob o CENTRO do lobo; o focinho fica meio corpo à frente e o primeiro
+ * ponto, mais meio corpo além dele — um corpo inteiro a partir do centro.
+ */
+export const FOLGA_CORPO = 1;
+
+/**
+ * O arco (px da sim) onde o pontilhado começa: `tracoT` mais
+ * `FOLGA_CORPO` × o comprimento atual do corpo (px; muda com as fases do E5).
+ * Comprimento não finito ou negativo conta 0 (o começo de antes).
+ */
+export function inicioDoPontilhado(tracoT: number, comprimentoCorpoPx: number): number {
+  const c = Number.isFinite(comprimentoCorpoPx) && comprimentoCorpoPx > 0 ? comprimentoCorpoPx : 0;
+  return tracoT + FOLGA_CORPO * c;
+}
 /** B33: o contorno do pontilhado e do marcador (quase preto, um pouco quente). */
 const CONTORNO = 0x1a1206;
 
@@ -58,6 +76,8 @@ export class PathView {
   private readonly todos: THREE.Object3D[];
   /** Estado aplicado (por cima, contorno); `null` força a primeira aplicação. */
   private aplicado: string | null = null;
+  /** A cor pintada nos materiais (`ESTILO_CAMINHO.cor`). */
+  private corAplicada: CorCaminho | null = null;
 
   /**
    * `scene` é a cena do jogo; `cenaPorCima` (B33, `Pipeline.cenaPorCima`) é a
@@ -143,6 +163,11 @@ export class PathView {
    * aditivo some na neve e na grama clara) e na cena do passe final.
    */
   aplicarModo(): void {
+    // A cor (botão COR DO CAMINHO): só o uniform da cor, sem recompilar.
+    if (ESTILO_CAMINHO.cor !== this.corAplicada) {
+      this.corAplicada = ESTILO_CAMINHO.cor;
+      for (const m of this.ouro) m.color.setHex(CORES_CAMINHO[ESTILO_CAMINHO.cor]);
+    }
     const porCima = OTIM.caminhoPorCima && this.cenaPorCima !== null;
     const comContorno = OTIM.caminhoContorno;
     const chave = `${porCima}:${comContorno}`;
@@ -167,13 +192,15 @@ export class PathView {
   /**
    * `local` converte o ponto da sim em mundo; `alturaEm` (opcional) devolve o
    * acréscimo de Y naquele ponto de mundo — o chão sobe com a neve, o caminho
-   * sobe junto.
+   * sobe junto. `comprimentoCorpoPx`: o corpo do lobo (px da sim) — o
+   * pontilhado começa em `inicioDoPontilhado` e não atravessa o corpo.
    */
   update(
     traco: Vec2[],
     tracoT: number,
     local: (q: Vec2) => { x: number; z: number },
-    alturaEm?: (l: { x: number; z: number }) => number
+    alturaEm?: (l: { x: number; z: number }) => number,
+    comprimentoCorpoPx = 0
   ): void {
     const emAltura = (l: { x: number; z: number }): number => {
       const h = alturaEm?.(l);
@@ -199,8 +226,9 @@ export class PathView {
     // resultado é idêntico, só não recomeça do zero a cada ponto.
     let i = 0;
     let acc = 0;
+    const inicio = inicioDoPontilhado(tracoT, comprimentoCorpoPx);
     for (let s = 0; s <= total && n < MAX_DOTS; s += STEP) {
-      if (s < tracoT - 0.001) continue;
+      if (s < inicio - 0.001) continue;
       let q: Vec2 = traco[traco.length - 1];
       if (s <= 0) q = traco[0];
       else {
@@ -229,7 +257,9 @@ export class PathView {
     const fim = pontoEm(traco, total);
     // A altura do fim serve ao último pontinho e ao marcador: uma conta só.
     let hFim = Number.NaN;
-    if (fim && n < MAX_DOTS) {
+    // Perto do fim, o último ponto também respeita a folga (não cai no corpo);
+    // o marcador do destino segue aparecendo.
+    if (fim && n < MAX_DOTS && total >= inicio - 0.001) {
       const l = local(fim);
       hFim = emAltura(l);
       this.dummy.position.set(l.x, 0.09 + hFim, l.z);
