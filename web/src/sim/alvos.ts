@@ -33,7 +33,10 @@ export function montar(objetos: ObjetoMapa[], reativos: AlvoReativo[], mundo: Mu
       tipo: o.tipo ?? '',
       pos: { x: pos.x, y: pos.y + 6 },
       raio: 14,
-      travavel: o.tipo === 'arvore',
+      // B34: objeto do mapa (árvore, tronco, ponto de interesse) NÃO é alvo da
+      // rota — a árvore é só obstáculo. Antes `o.tipo === 'arvore'` punha uma
+      // marca de batida em cada árvore que a rota roçava ("atacava" a árvore).
+      travavel: false,
       dados: o,
     });
   }

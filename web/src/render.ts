@@ -752,6 +752,12 @@ ${GLSL_NITIDEZ}
     this.resize(this.cssW, this.cssH);
   }
 
+  /**
+   * B33: cena desenhada na TELA depois do passe final, sem limpar e sem
+   * profundidade (o pontilhado do caminho): nítida, sem névoa nem tilt-shift.
+   */
+  readonly cenaPorCima = new THREE.Scene();
+
   render(scene: THREE.Scene, camera: THREE.Camera): void {
     const c = this.cronometro;
     c?.coletar();
@@ -794,6 +800,12 @@ ${GLSL_NITIDEZ}
     // O `quadScene` não tem fundo e o `autoClear` limpa a tela (L1.8).
     if (!OTIM.semClearsRepetidos) this.renderer.clear();
     this.renderer.render(this.quadScene, this.quadCamera);
+    if (this.cenaPorCima.children.some((o) => o.visible)) {
+      const auto = this.renderer.autoClear;
+      this.renderer.autoClear = false;
+      desenharComOrigemFlutuante(this.renderer, this.cenaPorCima, camera);
+      this.renderer.autoClear = auto;
+    }
     c?.fechar();
   }
 

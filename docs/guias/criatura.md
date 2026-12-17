@@ -76,7 +76,18 @@ esqueleto ([conceito](../conceito/nucleo.md#esqueleto-jogável)).
   [`gestos.json`](../../dados/gestos.json) e
   [`acoes.json`](../../dados/acoes.json) contêm parâmetros de gestos,
   velocidades, cargas, sprint, batida e reações. `alvos.ts` aceita objetos e
-  alvos reativos genéricos; **não** pressupõe inimigo no mundo.
+  alvos reativos genéricos; **não** pressupõe inimigo no mundo. Objeto do mapa
+  (árvore, tronco, ponto de interesse) nunca é alvo: não recebe batida na
+  travessia, mira nem golpe no fim da rota; a árvore é só obstáculo e o toque
+  nela leva ao chão sob o dedo (B34). Só o alvo reativo (que tem `empurrar`)
+  reage; no jogo de hoje a lista de reativos está vazia.
+- O pontilhado do caminho e o marcador do destino ([`path_view.ts`](../../web/src/path_view.ts))
+  são desenhados numa cena própria depois do passe final
+  (`Pipeline.cenaPorCima`), sem profundidade: nada da cena os cobre, e a
+  névoa e o tilt-shift não os borram. Têm contorno escuro fino. Os botões
+  CAMINHO POR CIMA e CONTORNO DO CAMINHO, em TESTES DA VERSÃO, voltam ao
+  desenho antigo para comparar (B33; capturas [antes](../estudos/caminho/antes.jpg)
+  e [depois](../estudos/caminho/depois.jpg)).
 - [`controls.ts`](../../web/src/controls.ts) cuida da câmera ortográfica,
   mola, pitch, zoom e barra de giro; oclusão da mata diante do corpo em
   [`oclusao_view.ts`](../../web/src/oclusao_view.ts). CÂMERA AUTO e PULO AUTO

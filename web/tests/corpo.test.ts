@@ -473,6 +473,30 @@ describe('corpo', () => {
     checar(c.pos.x > 200, 'passou do tronco');
   });
 
+  /**
+   * B34: a árvore não é alvo. A rota que passa rente e a que TERMINA nela não
+   * marcam, não batem nem golpeiam: a árvore é só obstáculo.
+   */
+  it('árvore não é alvo: sem batida, mira nem golpe', () => {
+    const objetos: ObjetoMapa[] = [{ tipo: 'arvore', celula: [3, 1] }];
+    const [m, c] = setupObjeto(objetos);
+    const alvos = montar(objetos, [], m);
+    checar(c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, alvos).startsWith('ok'), 'rota rente');
+    checar(c.marcas.length === 0, 'nenhuma marca de batida na árvore');
+    const evs = seguirAteFim(c, m, alvos, 10.0);
+    evs.push(...rodar(c, m, 1.5, alvos));
+    checar(!evs.some((e) => /^(batida|acerto|golpe_final|mira_final):/.test(e)), `sem ataque (${evs.join(',')})`);
+    // toque EM CIMA da árvore: vai até ela, sem mira
+    const [m2, c2] = setupObjeto(objetos);
+    const centro = alvos[0].pos;
+    c2.comandar({ acao: 'mover', pontos: [{ ...centro }] }, m2, alvos);
+    const evs2 = seguirAteFim(c2, m2, alvos, 10.0);
+    evs2.push(...rodar(c2, m2, 1.5, alvos));
+    checar(c2.miraFinalId === '', 'a árvore não fica mirada');
+    checar(!evs2.some((e) => /^(batida|acerto|golpe_final|mira_final):/.test(e)), `sem ataque no fim (${evs2.join(',')})`);
+    checar(distance(c2.pos, centro) < 60, 'chegou perto da árvore');
+  });
+
   /** A DIREÇÃO não pisca no desvio: o giro por quadro fica limitado. */
   it('direção estável ao contornar', () => {
     const [m, c] = setupObjeto([{ tipo: 'arvore', celula: [3, 1] }]);

@@ -3012,7 +3012,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   if (!world || !mundo || !corpo) return;
   gestos = new Gestos(gestosJson.limiares as never);
   overlays = new Overlays(scene);
-  pathView = new PathView(scene);
+  // B33: o pontilhado vai à cena desenhada depois do passe final (por cima de tudo).
+  pathView = new PathView(scene, pipeline.cenaPorCima);
   world.path.mesh.visible = false;
 
   // TERRENO (regra da C4 LIGADA): a superfície fala em unidades de MUNDO e o
@@ -3236,7 +3237,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   const tAquecer = performance.now();
   // Malhas vazias (fogo, rota, poças) ficam invisíveis no jogo; aqui aparecem
   // para o programa delas compilar junto (`malhas_vazias.ts`).
-  const aquecidas = mostrarParaAquecer(scene);
+  const aquecidas = [...mostrarParaAquecer(scene), ...mostrarParaAquecer(pipeline.cenaPorCima)];
   // L7: a janela inteira, sem os recortes pela vista (`aquecer_boot`).
   const desfazerAquecer = OTIM.aquecerJanelaInteira ? aquecerJanelaInteira(scene) : null;
   pipeline.render(scene, rig.camera);

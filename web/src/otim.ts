@@ -429,6 +429,16 @@ export const OTIM = {
    * Normal. Desligada: o passe final de antes (a mesma imagem, byte a byte).
    */
   nitidezFinal: true,
+  /**
+   * B33: o pontilhado do caminho e o marcador do destino são desenhados numa
+   * cena própria DEPOIS do passe final (`Pipeline.cenaPorCima`), sem teste de
+   * profundidade: nada da cena (grama, mato, folhas) os cobre, e o tilt-shift
+   * e a névoa não os borram. Desligada: na cena do jogo, como antes (aditivo,
+   * escondido pelo que está na frente).
+   */
+  caminhoPorCima: true,
+  /** B33: contorno escuro fino no pontilhado e no marcador (lê em grama clara, água, neve). */
+  caminhoContorno: true,
 };
 
 export type ChaveOtim = keyof typeof OTIM;

@@ -27,7 +27,8 @@ describe('alvos', () => {
     const out = montar(objetos, [], m);
     expect(out).toHaveLength(2);
     expect(out[0].id).toBe('arvore:2,2');
-    expect(out[0].travavel).toBe(true);
+    // B34: árvore não é alvo da rota (só obstáculo).
+    expect(out[0].travavel).toBe(false);
     expect(out[1].travavel).toBe(false);
     expect(posDe(out, 'arvore:2,2')).toEqual({ x: m.centro({ x: 2, y: 2 }).x, y: m.centro({ x: 2, y: 2 }).y + 6 });
   });

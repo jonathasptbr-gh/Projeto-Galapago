@@ -88,6 +88,16 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     botao: 'testeMediump', nome: 'MEDIUMP', param: 'mediump', chave: 'galapago-teste-mediump',
     ler: () => OTIM.mediumpFragmento, escrever: (_a, on) => { OTIM.mediumpFragmento = on; },
   },
+  {
+    // B33: o pontilhado do caminho por cima de tudo (grama, mato, folhas) ou na cena, como antes.
+    botao: 'testeCaminhoPorCima', nome: 'CAMINHO POR CIMA', param: 'caminhoPorCima', chave: 'galapago-teste-caminho-por-cima',
+    ler: () => OTIM.caminhoPorCima, escrever: (_a, on) => { OTIM.caminhoPorCima = on; },
+  },
+  {
+    // B33: o contorno escuro fino do pontilhado e do marcador.
+    botao: 'testeCaminhoContorno', nome: 'CONTORNO DO CAMINHO', param: 'caminhoContorno', chave: 'galapago-teste-caminho-contorno',
+    ler: () => OTIM.caminhoContorno, escrever: (_a, on) => { OTIM.caminhoContorno = on; },
+  },
 ];
 
 export const CHAVE_NITIDEZ = 'galapago-teste-nitidez';
