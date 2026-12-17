@@ -11,6 +11,8 @@ import { ESTILO_RASTRO_AGUA, MODOS_RASTRO_AGUA, type ModoRastroAgua } from './ag
 import { ESTILO_CAIDAS, definirCartaoAjustadoCopas } from './flora_detalhada';
 import { VENTO_PULO } from './sim/vento_visivel';
 import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
+import { ESTILO_MANCHA, SOMBRA_ARBUSTO, aplicarPresetMancha } from './mancha_contato_view';
+import { PRESETS_MANCHA } from './sim/mapa/mancha_contato';
 import {
   CHAVE_COR_CAMINHO, ESTILO_CAMINHO, corCaminhoInicial, proximaCorCaminho, rotuloCorCaminho,
 } from './cor_caminho';
@@ -133,6 +135,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // B40: a faixa escura do junco na água (antes R5, a mancha sob o facho).
     botao: 'testeSombraJunco', nome: 'SOMBRA DO JUNCO', param: 'sombraJunco', chave: 'galapago-teste-sombra-junco',
     ler: () => OTIM.sombraJunco, escrever: (_a, on) => { OTIM.sombraJunco = on; },
+  },
+  {
+    // R14: a lâmina da grama lê a sombra do sol perto da base (a sombra do arbusto aparece na grama) × no fragmento, como antes.
+    botao: 'testeSombraArbusto', nome: 'SOMBRA DO ARBUSTO', param: 'sombraArbusto', chave: 'galapago-teste-sombra-arbusto',
+    ler: () => SOMBRA_ARBUSTO.nova, escrever: (_a, on) => { SOMBRA_ARBUSTO.nova = on; },
+    sim: 'NOVA', nao: 'ANTIGA',
   },
   {
     // AC12: linhas de vento, folhas, poeira e gotículas no sopro e nas rajadas fortes.
@@ -331,6 +339,33 @@ function aplicarFaixaJunco(f: (typeof FAIXAS_JUNCO)[number]): void {
 }
 
 /**
+ * R14: a MANCHA DE CONTATO das plantas baixas (`mancha_contato_view`): A (a
+ * padrão, 0,6 · 0,9 raio, como o junco), B mais escura, C mais larga, OFF sem
+ * mancha. O shader lê `ESTILO_MANCHA` a cada desenho.
+ */
+export const CHAVE_MANCHA = 'galapago-teste-mancha-contato';
+
+/** A → B → C → OFF → A; um nome fora da lista volta à A. */
+export function proximaMancha(atual: string): string {
+  const i = PRESETS_MANCHA.findIndex((p) => p.nome === atual);
+  return PRESETS_MANCHA[i < 0 ? 0 : (i + 1) % PRESETS_MANCHA.length].nome;
+}
+
+export function rotuloMancha(nome: string): string {
+  const p = PRESETS_MANCHA.find((x) => x.nome === nome) ?? PRESETS_MANCHA[0];
+  return p.forca > 0 ? `MANCHA DE CONTATO: ${p.nome} (${virgula(p.forca)} · ${virgula(p.alcance)} RAIO)` : 'MANCHA DE CONTATO: OFF';
+}
+
+/** `?manchaContato=A|B|C|OFF` vence o guardado; senão A. */
+export function manchaInicial(busca: string, salvo: string | null): string {
+  for (const v of [new URLSearchParams(busca).get('manchaContato'), salvo]) {
+    const p = PRESETS_MANCHA.find((x) => x.nome === v?.toUpperCase());
+    if (p) return p.nome;
+  }
+  return PRESETS_MANCHA[0].nome;
+}
+
+/**
  * R8: INTENSIDADE DO RASTRO (o ganho do V, da espuma da frente e dos anéis do
  * RASTRO NA ÁGUA: NOVO): SUAVE → MÉDIO (padrão) → FORTE. O shader lê
  * `ESTILO_RASTRO_AGUA.ganho` por uniform a cada quadro.
@@ -421,6 +456,7 @@ export function aplicarTestesIniciais(alvo: AlvoTestes, busca: string, ler = ler
   ESTILO_CAMINHO.cor = corCaminhoInicial(busca, ler(CHAVE_COR_CAMINHO));
   ESTILO_SOPRO.fator = soproInicial(busca, ler(CHAVE_SOPRO));
   aplicarFaixaJunco(faixaJuncoInicial(busca, ler(CHAVE_FAIXA_JUNCO)));
+  aplicarPresetMancha(manchaInicial(busca, ler(CHAVE_MANCHA)));
   ESTILO_RASTRO_AGUA.ganho = intensidadeRastroInicial(busca, ler(CHAVE_INTENSIDADE_RASTRO));
   ESTILO_RASTRO_AGUA.modo = modoRastroInicial(busca, ler(CHAVE_MODO_RASTRO));
   for (const t of TESTES_LIGA_DESLIGA) t.escrever(alvo, ligadoInicial(busca, t.param, ler(t.chave), t.ler(alvo)));
@@ -476,6 +512,19 @@ export function ligarBotoesTestes(alvo: AlvoTestes, aoTrocar: () => void): void 
     pintarFaixa();
   });
   pintarFaixa();
+  // R14: MANCHA DE CONTATO: A → B → C → OFF (o shader da mancha lê a cada desenho).
+  const mancha = document.getElementById('testeManchaContato');
+  const pintarMancha = (): void => {
+    if (!mancha) return;
+    mancha.textContent = rotuloMancha(ESTILO_MANCHA.nome);
+    mancha.classList.toggle('on', ESTILO_MANCHA.forca > 0);
+  };
+  mancha?.addEventListener('click', () => {
+    aplicarPresetMancha(proximaMancha(ESTILO_MANCHA.nome));
+    gravarPreferencia(CHAVE_MANCHA, ESTILO_MANCHA.nome);
+    pintarMancha();
+  });
+  pintarMancha();
   // R8: INTENSIDADE DO RASTRO: SUAVE → MÉDIO → FORTE (uniform a cada quadro).
   const intens = document.getElementById('testeIntensidadeRastro');
   const pintarIntens = (): void => {

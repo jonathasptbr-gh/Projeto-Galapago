@@ -41,6 +41,7 @@ import { aplicarNeveNoObjeto } from './neve_objetos';
 import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
 import { comFragmentoVazio, profundidadeSemCor } from './sombra_tela';
 import { invalidarSombra, vigiarNaSombra } from './sombra_cache';
+import { LARGURA_SOMBRA_ARBUSTO, SOMBRA_ARBUSTO } from './mancha_contato_view';
 import type { ChaoUniforms } from './chao_view';
 import type { MapaGerado } from './sim/mapa/janela';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
@@ -496,6 +497,8 @@ export interface MateriaisFlora {
   sombraArvore: THREE.MeshDepthMaterial;
   /** B9: a sombra da copa caduca sem T3 — a curva e a queda por árvore (`uQueda`). */
   sombraCopa: THREE.MeshDepthMaterial;
+  /** R14: a sombra do sol dos arbustos (F2 com sombra, sub-bosque, samambaia), mais larga (`LARGURA_SOMBRA_ARBUSTO`). */
+  sombraArbusto: THREE.MeshDepthMaterial;
   copa: THREE.MeshLambertMaterial;
   /** T2b: a copa do salgueiro — a copa comum com o pêndulo das cortinas (`pendulo_view`). */
   copaSalgueiro: THREE.MeshLambertMaterial;
@@ -646,6 +649,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   // Lote 12: sem `alphaTest` na malha (a flora não recorta), fragmento vazio (`OTIM.sombraFragmentoVazio`).
   const sombraArvore = comFragmentoVazio(criarSombraCurva());
   const sombraCopa = comFragmentoVazio(criarSombraCopa(opcoes.folhagem.uQueda));
+  const sombraArbusto = comFragmentoVazio(criarSombraArbusto());
   // L3.5/C3: a queda das copas entra na profundidade; o limiar de cada tufo
   // (`hash` da GPU, e na T3 `mix(aT3.w, hash, 0,25)`) fica em [0, 1]. O
   // cache da sombra redesenha quando a queda anda por essa faixa.
@@ -679,7 +683,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
     sombraPerene: criarSombraT3(uT3, { value: 0 }),
     pre: prepassesT3,
   };
-  if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaEsferica, sombraArvore, sombraCopa, t3 };
+  if (!previewF1) return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaEsferica, sombraArvore, sombraCopa, sombraArbusto, t3 };
   const copaPerene = makeLeafMaterial(opcoes.wind, 0.3, 9, true, passagem);
   aplicarFolhagem(copaPerene, {
     ...opcoes.folhagem,
@@ -689,7 +693,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   aplicarCopaEsferica(copaPerene, copaEsferica);
   aplicarOclusao(copaPerene, opcoes.oclusao, 'folha');
   aplicarCurva(copaPerene);
-  return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaPerene, copaEsferica, sombraArvore, sombraCopa, t3 };
+  return { casca, cascaArvore, copa, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaPerene, copaEsferica, sombraArvore, sombraCopa, sombraArbusto, t3 };
 }
 
 /**
@@ -716,6 +720,31 @@ function criarSombraCurva(): THREE.MeshDepthMaterial {
   const mat = profundidadeSemCor(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
   mat.name = 'sombra-arvore';
   aplicarCurva(mat);
+  return mat;
+}
+
+/**
+ * R14 (SOMBRA DO ARBUSTO): a sombra do sol do arbusto, do sub-bosque e da
+ * samambaia sai do mesmo desenho, LARGO em volta do pé. Medido na captura de
+ * 2026-12-17 (amora, sub-bosque e samambaia às 11 h, quadro parado): a grama
+ * tira ~13 % da sombra do arbusto e a própria planta esconde ~6 %; o resto é
+ * a sombra em si, pequena e salpicada, quase toda debaixo da planta com o sol
+ * alto. Aqui, só no passe de sombra, a malha abre na horizontal em volta do
+ * eixo da instância (`uSombraLargura`, 1 = como antes): a sombra passa da copa
+ * da moita e assenta no chão e na grama em volta do pé (+46 % de sombra visível
+ * a 1,2×, +81 % a 1,35×). O desenho da planta não muda; o uniform troca sem
+ * recompilar (botão SOMBRA DO ARBUSTO).
+ */
+function criarSombraArbusto(): THREE.MeshDepthMaterial {
+  const mat = profundidadeSemCor(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
+  mat.name = 'sombra-arbusto';
+  const largura = { get value(): number { return SOMBRA_ARBUSTO.nova ? LARGURA_SOMBRA_ARBUSTO : 1; } };
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uSombraLargura = largura;
+    shader.vertexShader = 'uniform float uSombraLargura;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      transformed.xz *= uSombraLargura;`);
+  };
+  mat.customProgramCacheKey = () => 'sombra-arbusto';
   return mat;
 }
 
@@ -1096,6 +1125,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       const mat = materialDoTipo(g.tipo, materiais, g.malha);
       const inst = new THREE.InstancedMesh(geo, mat, g.quantidade);
       if (arvore) inst.customDepthMaterial = materiais.sombraArvore;
+      // R14: o arbusto, o sub-bosque e a samambaia com sombra do sol, mais larga em volta do pé.
+      else if (g.sombra && (g.tipo === 'arbusto' || g.tipo === 'sub_bosque' || g.tipo === 'samambaia')) inst.customDepthMaterial = materiais.sombraArbusto;
       inst.name = `flora:${g.malha}`;
       inst.userData = { malha: g.malha, tipo: g.tipo, quantidade: g.quantidade };
       if (g.tipo === 'copa') {
@@ -1178,7 +1209,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     sistemasT3.delete(aplicarCopas);
     copasVivas.clear();
     for (const mat of [materiais.t3.copa, materiais.t3.copaSalgueiro, materiais.t3.copaPerene, materiais.t3.sombra, materiais.t3.sombraPerene, ...materiais.t3.pre.values()]) mat?.dispose();
-    for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.samambaia, materiais.taboa, materiais.f2.arbusto, materiais.f2.baixo, materiais.f2.erva, materiais.f2.perene, materiais.copaPerene, materiais.sombraArvore, materiais.sombraCopa, materialFruto, materialCogumelo]) mat?.dispose();
+    for (const mat of [materiais.casca, materiais.cascaArvore, materiais.copa, materiais.subBosque, materiais.samambaia, materiais.taboa, materiais.f2.arbusto, materiais.f2.baixo, materiais.f2.erva, materiais.f2.perene, materiais.copaPerene, materiais.sombraArvore, materiais.sombraCopa, materiais.sombraArbusto, materialFruto, materialCogumelo]) mat?.dispose();
   };
 
   return { materiais, montar, montarPreparada, descartarCena, descartar };

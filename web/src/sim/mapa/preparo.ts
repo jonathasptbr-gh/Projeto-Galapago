@@ -43,6 +43,7 @@ import { alturaChao } from './altura_jogo';
 import { aguaFixaEm } from './relevo';
 import { obstaculosNaAgua, type ObstaculoAgua } from '../agua_fluidez';
 import { colisoresDaFlora, type ColisorMundo } from '../contato';
+import { manchaDoPlano, plantasDeAbrigo, type PlantaChao } from './mancha_contato';
 import { formasDeCaidas, type FormaCaida } from '../caidas';
 import {
   craterasDoChunk,
@@ -139,6 +140,10 @@ export interface FloraChunk {
   colisores?: ColisorMundo[];
   /** R6: a forma das árvores caídas do chunk (abrigo, ponte; o obstáculo do R7). */
   caidas: FormaCaida[];
+  /** R14: a malha da mancha de contato das plantas baixas do chunk (`sim/mapa/mancha_contato`). */
+  mancha?: Float32Array;
+  /** R14: os arbustos e as moitas do chunk (abrigo para esconder-se e para a microfauna). */
+  abrigos?: PlantaChao[];
 }
 
 /**
@@ -313,6 +318,8 @@ export function prepararJanela(
         obstaculos: obstaculosNaAgua(plano.itens, (x, z) => aguaFixaEm(x, z, semente)),
         colisores: colisoresDaFlora(plano.itens),
         caidas: formasDeCaidas(plano.itens),
+        ...comMancha(manchaDoPlano(plano.itens, (x, z) => alturaChao(relevo.campo, x, z, semente))),
+        abrigos: plantasDeAbrigo(plano.itens),
       });
       floraMs += performance.now() - tf;
     }
@@ -395,6 +402,11 @@ export class ParesGuardados<P> {
   }
 }
 
+/** R14: a mancha do chunk só quando há (o campo fica fora sem planta baixa). */
+function comMancha(m: Float32Array | undefined): { mancha?: Float32Array } {
+  return m ? { mancha: m } : {};
+}
+
 /** Buffers que podem atravessar o Worker sem cópia (transferables). */
 export function buffersDePreparo(
   dados: DadosJanelaPreparados,
@@ -425,7 +437,10 @@ export function buffersDosChunks(dados: Pick<DadosJanelaPreparados, 'gramaChunks
     const l = m.lamina;
     if (l) for (const a of [l.pos, l.comNivel, l.mistura, l.alfa, l.prof, l.fluxo, l.turvo, l.anel, l.indices]) out.push(a.buffer as ArrayBuffer);
   }
-  for (const f of dados.floras ?? []) out.push(f.flora.matrizes.buffer as ArrayBuffer, f.flora.cores.buffer as ArrayBuffer, f.flora.curvas.buffer as ArrayBuffer, f.flora.frutos.buffer as ArrayBuffer);
+  for (const f of dados.floras ?? []) {
+    out.push(f.flora.matrizes.buffer as ArrayBuffer, f.flora.cores.buffer as ArrayBuffer, f.flora.curvas.buffer as ArrayBuffer, f.flora.frutos.buffer as ArrayBuffer);
+    if (f.mancha) out.push(f.mancha.buffer as ArrayBuffer);
+  }
   for (const c of dados.chunksMapa ?? []) {
     for (const a of [c.h, c.nivel, c.bioma, c.pesos, c.haloH, c.haloNivel, c.haloBioma]) {
       out.push(a.buffer as ArrayBuffer);

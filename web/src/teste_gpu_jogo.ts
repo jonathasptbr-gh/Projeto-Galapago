@@ -392,6 +392,12 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: () => esconder(cena, (o) => o.name.startsWith('cenario-')),
     },
     {
+      // R14: a mancha de contato das plantas baixas (uma chamada por chunk com planta baixa, 3 camadas).
+      id: 'mancha-contato',
+      rotulo: 'mancha de contato (R14)',
+      aplicar: () => esconder(cena, (o) => o.name === 'mancha-contato'),
+    },
+    {
       id: 'lobo',
       rotulo: 'lobo',
       aplicar: () => {

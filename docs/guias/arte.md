@@ -125,6 +125,38 @@ e a grama, a água, o céu e o material da criatura:
   chamadas de desenho e ~68 mil triângulos a mais no passe de sombra, sem
   programa novo. O vento move a malha no desenho, mas a sombra
   projetada é a da pose de repouso — vale para copas e troncos também.
+- **Sombra do arbusto e mancha de contato** (R14, [conceito](../conceito/estilo.md#sombras-de-contato--conceito-fechado-2026-12-17)):
+  - Quem projeta sombra do sol fica só com ela. A do arbusto (F2 com
+    `sombra: true`), do sub-bosque e da samambaia usa `sombra-arbusto`
+    (`flora_detalhada.criarSombraArbusto`): no passe de sombra a malha abre
+    1,3× na horizontal em volta do eixo (`LARGURA_SOMBRA_ARBUSTO`), e a sombra
+    passa da copa da moita para o chão e a grama em volta do pé. Medido com o
+    quadro parado (amora, sub-bosque e samambaia às 11 h): a grama tirava
+    ~13 % da sombra e a própria planta escondia ~6 %; o resto era a sombra
+    pequena e salpicada, quase toda debaixo da planta. Com 1,3× a sombra
+    visível dos arbustos sobe ~70 %. Sem custo novo (o mesmo desenho, outro
+    material de profundidade). Botão SOMBRA DO ARBUSTO.
+  - As plantas baixas sem sombra (mirtilo, morango, cenoura-selvagem; a
+    bétula-anã e o salgueiro-anão já têm a regra, mas o GL3 ainda não as põe
+    no mapa) ganham a **mancha de contato**
+    ([`sim/mapa/mancha_contato.ts`](../../web/src/sim/mapa/mancha_contato.ts),
+    [`mancha_contato_view.ts`](../../web/src/mancha_contato_view.ts)): uma
+    malha por chunk montada no worker (`FloraChunk.mancha`), grade de 0,25 u
+    com a distância à planta em raios além da borda, unida por mínimo suave
+    (0,9 raio): as plantas a ~1 u viram uma mancha só e escurecem o vale entre
+    elas. A malha é desenhada três vezes numa chamada (`gl_InstanceID`), a
+    0,04, 0,16 e 0,32 u do chão, multiplicando a cor da tela com teste de
+    profundidade: o chão leva as três e a grama e as flores escurecem a
+    partir da base, sem tocar no shader delas. Força 0,6 e alcance 0,9 raio
+    (presets em ⚙); com sol a mancha anda 0,45 raio para o lado oposto ao sol,
+    e sem sol (céu fechado ou noite, `solDaMancha` do `forcaSolVisivel`)
+    volta ao pé com 60 % da força e 1,25× o alcance. Custa uma chamada por
+    chunk com planta baixa (etapa `mancha-contato` do TESTE DE GPU).
+  - O **abrigo** vem da planta: `FloraChunk.abrigos` (arbustos, sub-bosque,
+    samambaia, mirtilo e bétula-anã; não o morango, a cenoura e o
+    salgueiro-anão) entra na consulta única de esconder-se do `main`
+    (`abrigoParaEsconder`: copa ou caída, planta, junco), que o caçador
+    (E4b-2) e a microfauna (E3d) já leem. Botão LEVAR A UMA MOITA.
 - Os efeitos encadeados nos materiais (vento, neve, estação, oclusão, sombra
   de nuvem) ficam por cima: a neve, a umidade e a pegada pintam sobre o
   chão e a grama pintados.

@@ -129,9 +129,9 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
       });
       return g.testeGpu.teste.progresso.total;
     });
-    // ALTA: 33 etapas (sombra ×9, grama ×5, copas ×3, opacos sem ordem, sem mediump, flora, flora-recorte, água ×2, chão,
-    // céu, feixes, névoa, nitidez, partículas, cenário vivo, lobo, resolução ×2), cada uma em 2 blocos (referência, etapa), + a referência longa.
-    expect(inicio).toBe(67);
+    // ALTA: 34 etapas (sombra ×9, grama ×5, copas ×3, opacos sem ordem, sem mediump, flora, flora-recorte, água ×2, chão,
+    // céu, feixes, névoa, nitidez, partículas, cenário vivo, mancha de contato, lobo, resolução ×2), cada uma em 2 blocos (referência, etapa), + a referência longa.
+    expect(inicio).toBe(69);
     const visto = new Set();
     for (let k = 0; k < 900; k++) {
       const s = await page.evaluate(() => {
@@ -156,7 +156,7 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(fim.motivo).toBeNull();
     expect([...visto].sort()).toEqual([
       'agua', 'agua-luz', 'cenario-vivo', 'ceu', 'chao', 'copa-sem-cartao-ajustado', 'copas', 'copas-sem-prepasse', 'dpr-1', 'dpr-1.5', 'feixes', 'flora', 'flora-recorte', 'grama',
-      'grama-sem-cartao-ajustado', 'grama-sem-lamina-minima', 'grama-sem-prepasse', 'grama-sem-sombra-junco', 'lobo', 'nevoa', 'nitidez', 'opacos-sem-ordem', 'particulas', 'ref', 'sem-mediump', 'sombra', 'sombra-andando',
+      'grama-sem-cartao-ajustado', 'grama-sem-lamina-minima', 'grama-sem-prepasse', 'grama-sem-sombra-junco', 'lobo', 'mancha-contato', 'nevoa', 'nitidez', 'opacos-sem-ordem', 'particulas', 'ref', 'sem-mediump', 'sombra', 'sombra-andando',
       'sombra-caixa', 'sombra-d24', 'sombra-frag', 'sombra-l5', 'sombra-mapa-2048', 'sombra-p0', 'sombra-p1',
     ]);
     expect(fim.estadoFim).toEqual(antes.estado);

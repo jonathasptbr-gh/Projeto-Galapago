@@ -210,6 +210,8 @@ import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from '
 import type { UniformesVentoPorte } from './pendulo_view';
 import { biomaNoPonto } from './sim/flora_f2';
 import { pesDeJuncoNaArea } from './sim/mapa/abrigo_junco';
+import { abrigoDePlantasEm, abrigoMaisPerto } from './sim/mapa/mancha_contato';
+import { atualizarSolDaMancha } from './mancha_contato_view';
 
 const FIXED = 1 / 60;
 const PX = PX_CELULA;
@@ -1476,7 +1478,7 @@ function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
   // Parada dentro de copa, moita ou junco: escondida (lido a cada 0,5 s).
   if ((escondidaS -= dt) <= 0) {
     escondidaS = 0.5;
-    escondidaAgora = parada && (abrigoEm(l.x, l.y) >= 0.5 || !!mundoMicro.junco(l.x, l.y, 1.2));
+    escondidaAgora = parada && abrigoParaEsconder(l.x, l.y);
   }
   const pouso = eventos.includes('bote:pouso') ? { x: l.x, z: l.y } : null;
   microJogador = {
@@ -1618,6 +1620,24 @@ function profundidadeAguaEm(x: number, z: number): number {
   const p = profundidadeAguaCrua(x, z);
   return p > 0 && ponteEm(x, z) !== null ? 0 : p;
 }
+
+/**
+ * A consulta única de abrigo para esconder-se (E4b-2: o caçador só a vê de
+ * perto; E3d: a microfauna não se assusta): a copa ou a caída (`abrigoEm`),
+ * o arbusto e a moita (R14: o abrigo vem da planta, não do desenho da
+ * sombra; `sim/mapa/mancha_contato`) e o junco da água (B40).
+ */
+function abrigoParaEsconder(x: number, z: number): boolean {
+  if (abrigoEm(x, z) >= 0.5) return true;
+  if (abrigoDePlantasEm(cenaJanela?.abrigosPlantas() ?? [], x, z) >= 0.5) return true;
+  return !!mundoMicro.junco(x, z, 1.2);
+}
+
+/** R14: o nome da planta de abrigo no botão LEVAR A UMA MOITA. */
+const NOME_ABRIGO: Readonly<Record<string, string>> = {
+  amora: 'AMORA', framboesa: 'FRAMBOESA', rosa_mosqueta: 'ROSA-MOSQUETA', azevinho: 'AZEVINHO',
+  sub_bosque: 'SUB-BOSQUE', samambaia: 'SAMAMBAIA', mirtilo: 'MIRTILO', betula_ana: 'BÉTULA-ANÃ',
+};
 
 /**
  * Abrigo no ponto (0–1): a copa das árvores (E3b/E3d) ou, no R6, a árvore
@@ -2053,12 +2073,26 @@ for (const [botao, esp] of [['chamarCarnivoro', 'carnivoro'], ['chamarHerbivoro'
 for (const [botao, t] of [['testeCeder', 'ceder'], ['testeEsconder', 'esconder'], ['testeTerreno', 'terreno'],
   ['testeIntimidar', 'intimidar'], ['testeTrato', 'trato']] as const) {
   document.getElementById(botao)?.addEventListener('click', (ev) => {
-    const alvo = t === 'esconder' ? procurarCopa(18, 0.5)
+    const alvo = t === 'esconder' ? procurarPerto(18, abrigoParaEsconder)
       : t === 'terreno' ? procurarPerto(24, (x, z) => ponteEm(x, z) !== null || profundidadeAguaEm(x, z) > 0.4) : null;
     if (alvo && corpo && mundo) corpo.comandar({ acao: 'mover', alvo: simDeMundo(alvo.x, alvo.z), pontos: [simDeMundo(alvo.x, alvo.z)], direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
     (ev.currentTarget as HTMLElement).textContent = perigoView?.testeSaida(t as TesteSaida) ?? 'LIGUE SOBREVIVÊNCIA';
   });
 }
+// R14 (teste): leva ela à moita ou ao arbusto mais perto (até 30 m); parada dentro, fica escondida.
+document.getElementById('testeLevarMoita')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!corpo || !mundo) return;
+  const aqui = paraCena(corpo.pos);
+  const p = abrigoMaisPerto(cenaJanela?.abrigosPlantas() ?? [], aqui.x, aqui.z, 30);
+  if (!p) {
+    b.textContent = 'LEVAR A UMA MOITA: NADA PERTO';
+    return;
+  }
+  const alvo = simDeMundo(p.x, p.z);
+  corpo.comandar({ acao: 'mover', alvo, pontos: [alvo], direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
+  b.textContent = `LEVAR A UMA MOITA: ${NOME_ABRIGO[p.especie] ?? p.especie.toUpperCase()} A ${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M`;
+});
 document.getElementById('motivoTeste')?.addEventListener('click', (ev) => {
   CACADORES_TESTE.motivo = proximoMotivo(CACADORES_TESTE.motivo);
   (ev.currentTarget as HTMLElement).textContent = `MOTIVO (TESTE): ${rotuloMotivo(CACADORES_TESTE.motivo)}`;
@@ -3423,6 +3457,8 @@ function loop(now: number): void {
     climaAgora = clima.atualizar(et);
     ceu.aproximacao = aproximacao(rig.height);
     ceu.atualizar(et, climaAgora, rig.centroTela, dt);
+    // R14: a mancha de contato puxada para o lado oposto ao sol (sem sol volta ao pé).
+    atualizarSolDaMancha(ceu.forcaSolVisivel, ceu.luminaresAgua.sol);
     // R4: no banhado a névoa baixa engrossa de madrugada e de manhã cedo, mais
     // provável em clima úmido; entra e sai em ~3 s (andar até o pântano, ou o
     // sorteio do dia virando ao meio-dia), nunca de estalo.
@@ -3946,6 +3982,10 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     // R7: os colisores do corpo na janela (px locais: árvores, pedras, troncos caídos).
     colisores: () => (mundo ? colisoresDe(mundo).lista() : []),
     world,
+    // R14: a cena (capturas: ligar e desligar malhas) e a consulta única de abrigo (esconder-se).
+    scene,
+    abrigoParaEsconder,
+    escondida: () => escondidaAgora,
     rig,
     pathView,
     passagem,
