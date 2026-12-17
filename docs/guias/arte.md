@@ -131,9 +131,9 @@ e a grama, a água, o céu e o material da criatura:
 
 ### Perfis de qualidade
 
-O botão **QUALIDADE: ALTA / MÉDIA / BAIXA** nas opções troca o perfil na hora,
-sem recarregar; a escolha fica salva no aparelho e `?qualidade=alta|media|baixa`
-na URL vence (capturas). Os perfis estão em
+Os perfis saíram do menu (2026-12-16; o menu só tem o [MODO](web.md#modo-natural-e-artístico),
+e NATURAL é a ALTA): `?qualidade=alta|media|baixa` na URL escolhe o perfil
+para testes e capturas. Os perfis estão em
 [`qualidade.ts`](../../web/src/qualidade.ts) e só mexem em uniform,
 resolução e tamanho do mapa de sombra — nenhum material é recriado:
 

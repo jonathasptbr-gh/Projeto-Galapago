@@ -15,10 +15,8 @@ export interface HudCallbacks {
   onApagarRelevo(): void;
   /** Volta à tela de abertura para escolher outra semente (S1). */
   onTrocarSemente(): void;
-  /** Perfil de qualidade: ALTA → MÉDIA → BAIXA. */
-  onQualidade(): void;
-  /** Opção de imagem: NORMAL → PIXEL 1/3 → AUTOMÁTICA. */
-  onImagem(): void;
+  /** MODO: NATURAL ↔ ARTÍSTICO (EM CONSTRUÇÃO). */
+  onModo(): void;
   /** Abre/fecha o painel de debug (o mesmo do `?debug=1`). */
   onPainelDebug(): void;
   /** Liga/desliga a espera da GPU na medição (só vale com o painel aberto). */
@@ -59,16 +57,14 @@ export class Hud {
   private readonly copyBtn = document.getElementById('copy') as HTMLButtonElement;
   private readonly relevoInfoEl = document.getElementById('relevoInfo');
   private readonly sementeInfoEl = document.getElementById('sementeInfo');
-  private readonly qualidadeBtn = document.getElementById('qualidade') as HTMLButtonElement | null;
-  private readonly imagemBtn = document.getElementById('imagem') as HTMLButtonElement | null;
+  private readonly modoBtn = document.getElementById('modo') as HTMLButtonElement | null;
   /** Painel ⚙: categorias recolhíveis, toque fora fecha ([painel_opcoes](./painel_opcoes.ts)). */
   readonly opcoes: PainelOpcoes;
 
   constructor(cb: HudCallbacks) {
     document.getElementById('relevoLimpar')?.addEventListener('click', cb.onApagarRelevo);
     document.getElementById('sementeTrocar')?.addEventListener('click', cb.onTrocarSemente);
-    this.qualidadeBtn?.addEventListener('click', cb.onQualidade);
-    this.imagemBtn?.addEventListener('click', cb.onImagem);
+    this.modoBtn?.addEventListener('click', cb.onModo);
     this.debugPainelBtn?.addEventListener('click', cb.onPainelDebug);
     this.debugGpuBtn?.addEventListener('click', cb.onDebugGpu);
     this.sombraGradeBtn?.addEventListener('click', cb.onSombraGrade);
@@ -103,16 +99,9 @@ export class Hud {
     this.puloBtn.classList.toggle('on', on);
   }
 
-  /** Rótulo do perfil de qualidade (`ROTULO_QUALIDADE`). */
-  setQualidade(rotulo: string): void {
-    if (this.qualidadeBtn) this.qualidadeBtn.textContent = `QUALIDADE: ${rotulo}`;
-  }
-
-  /** Rótulo da opção de imagem (`ModoImagem.rotulo`); acesa fora da Normal. */
-  setImagem(rotulo: string, normal: boolean): void {
-    if (!this.imagemBtn) return;
-    this.imagemBtn.textContent = `IMAGEM: ${rotulo}`;
-    this.imagemBtn.classList.toggle('on', !normal);
+  /** Rótulo do MODO (`ROTULO_MODO`), inteiro. */
+  setModo(rotulo: string): void {
+    if (this.modoBtn) this.modoBtn.textContent = rotulo;
   }
 
   setCameraAuto(on: boolean): void {

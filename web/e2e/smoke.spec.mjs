@@ -144,29 +144,36 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       await expect(page.getByRole('button', { name: 'ESPERAR GPU: OFF', exact: true })).toBeDisabled();
       await page.getByRole('button', { name: 'PAINEL DEBUG: OFF', exact: true }).click();
       await expect(page.locator('#debug')).toContainText(/calls [1-9]\d*/);
-      // Opção de imagem: as três desenham (o passe do pixel compila) e a escolha fica gravada.
+      // MODO: NATURAL ↔ ARTÍSTICO (o passe da pintura compila e desenha); a escolha fica gravada.
+      // O Pixel 1/3 saiu do menu, mas segue no código: trocado direto e desenhado.
       // Uma avaliação só (o quadro do SwiftShader é lento): erro de shader vira console.error.
-      await expect(page.locator('#imagem')).toHaveText('IMAGEM: NORMAL');
+      await expect(page.locator('#modo')).toHaveText('MODO: NATURAL');
+      await expect(page.locator('#imagem')).toHaveCount(0);
+      await expect(page.locator('#qualidade')).toHaveCount(0);
       const imagem = await page.evaluate(() => {
         const g = window.__GALAPAGO__;
-        const botao = document.getElementById('imagem');
+        const botao = document.getElementById('modo');
         const cena = g.world.group.parent;
-        const passo = () => {
-          botao.click();
+        const medir = () => {
           g.pipeline.render(cena, g.rig.camera);
-          return { texto: botao.textContent, w: g.pipeline.getSize().w, calls: g.pipeline.getStats().calls, salvo: localStorage.getItem('galapago-imagem') };
+          return { texto: botao.textContent, w: g.pipeline.getSize().w, calls: g.pipeline.getStats().calls, salvo: localStorage.getItem('galapago-modo') };
         };
+        const passo = () => { botao.click(); return medir(); };
         const cheio = g.pipeline.getSize().w;
-        const r = { cheio, pixel: passo(), auto: passo(), normal: passo() };
+        const r = { cheio, artistico: passo(), natural: passo() };
+        g.imagem.aplicar('pixel3', g.pipeline.dpr);
+        r.pixel = medir();
+        g.imagem.aplicar('normal', g.pipeline.dpr);
+        r.normal = medir();
         r.perdido = g.pipeline.renderer.getContext().isContextLost();
         return r;
       });
-      expect(imagem.pixel).toMatchObject({ texto: 'IMAGEM: PIXEL 1/3', salvo: 'pixel3' });
+      expect(imagem.artistico).toMatchObject({ texto: 'MODO: ARTÍSTICO (EM CONSTRUÇÃO)', salvo: 'artistico' });
+      expect(imagem.artistico.w).toBeLessThan(imagem.cheio * 0.4);
+      expect(imagem.natural).toMatchObject({ texto: 'MODO: NATURAL', w: imagem.cheio, salvo: 'natural' });
       expect(imagem.pixel.w).toBeLessThan(imagem.cheio * 0.4);
-      expect(imagem.auto.texto).toMatch(/^IMAGEM: AUTOMÁTICA · \d+%$/);
-      expect(imagem.auto.salvo).toBe('auto');
-      expect(imagem.normal).toMatchObject({ texto: 'IMAGEM: NORMAL', w: imagem.cheio, salvo: 'normal' });
-      for (const k of ['pixel', 'auto', 'normal']) expect(imagem[k].calls).toBeGreaterThan(0);
+      expect(imagem.normal.w).toBe(imagem.cheio);
+      for (const k of ['artistico', 'natural', 'pixel', 'normal']) expect(imagem[k].calls).toBeGreaterThan(0);
       expect(imagem.perdido).toBe(false);
       // Toque fora do painel fecha e não chega ao jogo (o lobo não ganha rota).
       const caixa = await page.locator('#configPanel').boundingBox();

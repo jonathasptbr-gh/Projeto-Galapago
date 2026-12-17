@@ -1,11 +1,17 @@
 /**
- * PERFIS DE QUALIDADE (E8 do estilo) — leitura pura, sem DOM nem `three`.
+ * MODO E PERFIS DE QUALIDADE (E8 do estilo) — leitura pura, sem DOM nem `three`.
  *
- * Um botão nas opções alterna ALTA → MÉDIA → BAIXA. ALTA é o visual cheio
- * (padrão); MÉDIA e BAIXA cortam o que mais pesa na GPU do celular. Toda troca
- * vale na hora e só mexe em uniforms, resolução e tamanho do mapa de sombra:
- * nenhum programa WebGL novo. A escolha fica salva no aparelho e
- * `?qualidade=alta|media|baixa` na URL vence (capturas e comparação).
+ * O menu só tem o MODO (operador, 2026-12-16): `MODO: NATURAL` ↔
+ * `MODO: ARTÍSTICO (EM CONSTRUÇÃO)`, salvo em `galapago-modo` (`?modo=` vence).
+ * NATURAL é o perfil ALTA (padrão). ARTÍSTICO é, por enquanto, só um marcador:
+ * o perfil ALTA com o passe de pintura do `?estilo2=pintura` (AC11a, encerrado).
+ *
+ * Os perfis ALTA, MÉDIA e BAIXA continuam no código para os testes e o TESTE
+ * DE GPU, fora do menu: `?qualidade=alta|media|baixa` na URL. MÉDIA e BAIXA
+ * cortam o que mais pesa na GPU do celular; trocar de perfil só mexe em
+ * uniforms, resolução e tamanho do mapa de sombra (nenhum programa novo). A
+ * escolha antiga guardada (`galapago-qualidade`) não vale mais: sem
+ * `?qualidade=`, o perfil é ALTA.
  */
 
 export type NomeQualidade = 'alta' | 'media' | 'baixa';
@@ -86,9 +92,35 @@ export function qualidadeInicial(busca: string, salvo: string | null): NomeQuali
   return 'alta';
 }
 
-/** O botão das opções: ALTA → MÉDIA → BAIXA → ALTA. */
+/** ALTA → MÉDIA → BAIXA → ALTA (fora do menu; testes). */
 export function proximaQualidade(q: NomeQualidade): NomeQualidade {
   return ORDEM[(ORDEM.indexOf(q) + 1) % ORDEM.length];
+}
+
+/** O modo do menu: Natural (o perfil ALTA) ou Artístico (marcador, em construção). */
+export type NomeModo = 'natural' | 'artistico';
+
+export const CHAVE_MODO = 'galapago-modo';
+
+export const ROTULO_MODO: Readonly<Record<NomeModo, string>> = {
+  natural: 'MODO: NATURAL',
+  artistico: 'MODO: ARTÍSTICO (EM CONSTRUÇÃO)',
+};
+
+function modoValido(v: string | null): v is NomeModo {
+  return v === 'natural' || v === 'artistico';
+}
+
+/** `?modo=` vence, depois o guardado, depois NATURAL. */
+export function modoInicial(busca: string, salvo: string | null): NomeModo {
+  const daUrl = new URLSearchParams(busca).get('modo');
+  if (modoValido(daUrl)) return daUrl;
+  if (modoValido(salvo)) return salvo;
+  return 'natural';
+}
+
+export function proximoModo(m: NomeModo): NomeModo {
+  return m === 'natural' ? 'artistico' : 'natural';
 }
 
 /**

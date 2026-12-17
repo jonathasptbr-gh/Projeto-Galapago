@@ -166,7 +166,7 @@ import { definirFolhagemT3, falhasDaCopa, instalarQuedaSeguraT3 } from './flora_
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import { aplicarTestesIniciais, ligarBotoesTestes } from './testes_versao';
-import { PERFIS, ROTULO_QUALIDADE, dprTravado, proximaQualidade, qualidadeInicial, type NomeQualidade } from './qualidade';
+import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
 import { MedidorPerf, perfPedido } from './medidor_perf';
 import { esconderAposAquecer, mostrarParaAquecer } from './malhas_vazias';
 import { OTIM } from './otim';
@@ -175,7 +175,7 @@ import { conferirMatrizes, congelarFixo, sincronizarCongelados } from './matrize
 import { definirSubidaDaGrama } from './grama_view';
 import { ModoImagem } from './estilo_imagem';
 import { ESTILO2_INICIAL, Estilo2 } from './estilo2';
-import { CHAVE_IMAGEM, imagemInicial, proximaImagem } from './sim/imagem';
+import { CHAVE_IMAGEM } from './sim/imagem';
 import { criarSobrevivencia } from './sobrevivencia';
 import { acaoDoCorpo } from './sim/necessidades';
 import { criarPerigoView, type MundoDoPerigo, type PerigoView } from './perigo_view';
@@ -241,8 +241,7 @@ const hud = new Hud({
   onCopy: () => copiarRegistro(),
   onApagarRelevo: () => apagarEdicoesRelevo(),
   onTrocarSemente: () => trocarSemente(),
-  onQualidade: () => cicloQualidade(),
-  onImagem: () => cicloImagem(),
+  onModo: () => cicloModo(),
   onPainelDebug: () => togglePainelDebug(),
   onDebugGpu: () => toggleDebugGpu(),
   onSombraGrade: () => toggleSombraGrade(),
@@ -282,11 +281,13 @@ pipeline.configurarEstilo(ESTILO.pos);
 pipeline.configurarAtmosfera(ESTILO.atmosfera);
 
 /**
- * PERFIL DE QUALIDADE (`qualidade.ts`): ALTA/MÉDIA/BAIXA nas opções, salvo no
- * aparelho; `?qualidade=` na URL vence. Aplicado na partida e a cada troca;
+ * PERFIL DE QUALIDADE (`qualidade.ts`): ALTA, fora do menu (o menu só tem o
+ * MODO); `?qualidade=media|baixa` na URL para os testes. A escolha antiga
+ * guardada não vale mais (MÉDIA/BAIXA voltam a ALTA). Aplicado na partida;
  * o mapa de sombra e as partículas entram quando a cena existe.
  */
-let qualidade: NomeQualidade = qualidadeInicial(location.search, lerPreferencia('galapago-qualidade'));
+const qualidade: NomeQualidade = qualidadeInicial(location.search, null);
+apagarPreferencia('galapago-qualidade');
 /** O `dpr` do perfil atual, com o lado menor do desenho travado em 720 px (2026-12-16). */
 function dprDoPerfil(): number {
   return dprTravado(PERFIS[qualidade].dpr, window.innerWidth, window.innerHeight);
@@ -297,14 +298,22 @@ ligarFundoAgua(pipeline.fundoAgua);
 configurarQualidadeAgua(PERFIS[qualidade].refracaoAgua, PERFIS[qualidade].causticas, PERFIS[qualidade].reflexoAgua, PERFIS[qualidade].fluidezAgua);
 // Um programa extra só no boot, em qualquer perfil: voltar para ALTA não compila nada.
 pipeline.aquecer();
-// Opção de imagem (Normal / Pixel 1/3 / Automática), salva no aparelho; Normal não muda nada.
+// Opção de imagem (Normal / Pixel 1/3 / Automática): fora do menu desde o MODO
+// (2026-12-16); começa Normal e a escolha antiga guardada é apagada. Os testes
+// trocam por `__GALAPAGO__.imagem.aplicar`.
 const modoImagem = new ModoImagem(pipeline, rig.focus);
-modoImagem.aplicar(imagemInicial(lerPreferencia(CHAVE_IMAGEM)), dprDoPerfil());
-hud.setImagem(modoImagem.rotulo, modoImagem.nome === 'normal');
-// ESTILO2 (docs/ESTUDO-ESTILO2.md): o xBR só com `?estilo2=`; sem ele, null.
-const estilo2 = ESTILO2_INICIAL !== null ? new Estilo2(pipeline, rig.focus) : null;
-estilo2?.usar(ESTILO2_INICIAL ?? 'normal');
-hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
+modoImagem.aplicar('normal', dprDoPerfil());
+apagarPreferencia(CHAVE_IMAGEM);
+// ESTILO2 (docs/ESTUDO-ESTILO2.md): xBR e pintura. `?estilo2=` vence o MODO;
+// sem ele, o MODO ARTÍSTICO usa a pintura e o NATURAL o quadro de sempre.
+const estilo2 = new Estilo2(pipeline, rig.focus);
+let modo: NomeModo = modoInicial(location.search, lerPreferencia(CHAVE_MODO));
+function aplicarModo(): void {
+  if (ESTILO2_INICIAL === null) estilo2.usar(modo === 'artistico' ? 'pintura' : 'normal');
+  hud.setModo(ROTULO_MODO[modo]);
+}
+if (ESTILO2_INICIAL !== null) estilo2.usar(ESTILO2_INICIAL);
+aplicarModo();
 // T3: a copa de ramos só nas qualidades alta e média (antes da flora nascer).
 definirFolhagemT3(PERFIS[qualidade].folhagemT3);
 /** RV-D: medidor de FPS para o aparelho (`?perf=1`); desligado é `null` e não custa nada. */
@@ -870,7 +879,7 @@ const testeGpu = new TesteGpuJogo({
     desempenho.ignorarProximo();
     ignorarQuadroLento = true;
   },
-  dadosRegistro: () => ({ versao: VERSAO, build: BUILD, qualidade, imagem: modoImagem.nome, buffer: pipeline.getSize(), dispositivo: dispositivo() }),
+  dadosRegistro: () => ({ versao: VERSAO, build: BUILD, qualidade, modo, imagem: modoImagem.nome, buffer: pipeline.getSize(), dispositivo: dispositivo() }),
 });
 function linhaTrabalho(): string {
   const media = medidorTrabalho.mediaMs;
@@ -2056,19 +2065,13 @@ function aplicarQualidade(): void {
   ajustarCaixaSombra();
   // L3.5: perfil novo (copa, mapa, materiais): o mapa de sombra guardado é refeito.
   invalidarSombra('qualidade');
-  hud.setQualidade(ROTULO_QUALIDADE[qualidade]);
 }
 
-function cicloQualidade(): void {
-  qualidade = proximaQualidade(qualidade);
-  aplicarQualidade();
-  gravarPreferencia('galapago-qualidade', qualidade);
-}
-
-function cicloImagem(): void {
-  modoImagem.aplicar(proximaImagem(modoImagem.nome), dprDoPerfil());
-  hud.setImagem(modoImagem.rotulo, modoImagem.nome === 'normal');
-  gravarPreferencia(CHAVE_IMAGEM, modoImagem.nome);
+/** O botão MODO: NATURAL ↔ ARTÍSTICO (EM CONSTRUÇÃO), salvo no aparelho. */
+function cicloModo(): void {
+  modo = proximoModo(modo);
+  aplicarModo();
+  gravarPreferencia(CHAVE_MODO, modo);
 }
 
 /** Sol na tela (passe do estilo): reutilizado, sem alocar por quadro. */
@@ -2797,7 +2800,8 @@ function loop(now: number): void {
     atualizarPainelDebug();
     hud.setEnergia(corpo.energia);
     particulas?.ajustarAuto(fpsReal, duracaoJanelaMs / 1000);
-    if (modoImagem.ajustarAuto(fpsReal, duracaoJanelaMs / 1000)) hud.setImagem(modoImagem.rotulo, false);
+    // A Automática (escala 100 → 50 % pelo fps) só age com a imagem em 'auto', fora do menu.
+    modoImagem.ajustarAuto(fpsReal, duracaoJanelaMs / 1000);
     atualizarHudTempo();
     /* estado detalhado fica só no registro, não na tela
     hud.setState({
@@ -3050,7 +3054,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     pipeline,
     perf,
     imagem: modoImagem,
-    // Estudo ESTILO2: `usar(nome)` troca na hora (null sem `?estilo2=`).
+    // ESTILO2: `usar(nome)` troca na hora (o MODO ARTÍSTICO usa a pintura).
     estilo2,
     // Conferência da otimização da sombra: compara o quadro com e sem o corte.
     sombraSoDaTela: definirSombraSoDaTela,

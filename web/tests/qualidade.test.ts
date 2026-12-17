@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PERFIS, proximaQualidade, qualidadeInicial } from '../src/qualidade';
+import { readFileSync } from 'node:fs';
+import { PERFIS, ROTULO_MODO, modoInicial, proximaQualidade, proximoModo, qualidadeInicial } from '../src/qualidade';
 
 describe('perfis de qualidade', () => {
   it('ALTA é o visual cheio; MÉDIA e BAIXA só cortam', () => {
@@ -28,7 +29,20 @@ describe('perfis de qualidade', () => {
     expect(qualidadeInicial('', null)).toBe('alta');
   });
 
-  it('o botão gira ALTA → MÉDIA → BAIXA → ALTA', () => {
+  it('MODO: NATURAL por padrão; URL vence o guardado; o botão alterna', () => {
+    expect(modoInicial('', null)).toBe('natural');
+    expect(modoInicial('', 'artistico')).toBe('artistico');
+    expect(modoInicial('?modo=natural', 'artistico')).toBe('natural');
+    expect(modoInicial('', 'media')).toBe('natural');
+    expect(proximoModo('natural')).toBe('artistico');
+    expect(proximoModo('artistico')).toBe('natural');
+    expect(ROTULO_MODO).toEqual({ natural: 'MODO: NATURAL', artistico: 'MODO: ARTÍSTICO (EM CONSTRUÇÃO)' });
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    expect(html).toContain('<button id="modo">MODO: NATURAL</button>');
+    expect(html).not.toMatch(/id="(qualidade|imagem)"/);
+  });
+
+  it('ALTA → MÉDIA → BAIXA → ALTA (fora do menu)', () => {
     expect(proximaQualidade('alta')).toBe('media');
     expect(proximaQualidade('media')).toBe('baixa');
     expect(proximaQualidade('baixa')).toBe('alta');
