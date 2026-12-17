@@ -3,7 +3,7 @@ import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import type { EstadoClima } from './sim/clima';
 import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from './estilo_chao';
-import { BEIRA_COLUNAS, mipsDaBeira, texturaBeira, texturaCartaoPintada } from './grama_textura';
+import { BEIRA_COLUNAS, CARTAO_CONTORNO, mipsDaBeira, texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { misturaDeEstacao } from './sim/tempo';
 import { PAR_ALTURA, PAR_DESLOCA } from './sim/mapa/beira_plantas';
@@ -95,7 +95,8 @@ import { PASSO_ESTILO, estilizarLote, mesmoEstilo, type ParamsEstiloGrama } from
  *   estação** (`uGramaA`/`uGramaB` pelo hash da posição), **flores na
  *   primavera** (`uFlor`).
  * - **vento**: a mesma direção e força das árvores (`world.wind`), `uv.y^1.5`
- *   na cerda e `uv.y²` no cartão, para a base ficar parada.
+ *   na cerda e `uv.y` no cartão (AC7; o quadrado só tem 0 e 1, então o
+ *   cartão sempre verga em linha), para a base ficar parada.
  *
  * A máscara de grama (R8, 1 byte por célula) é compartilhada com o chão pelo
  * MESMO objeto de uniforme: `chao.uniforms.tMascaraGrama.value = <aqui>`. É ela
@@ -377,8 +378,16 @@ export function trocarPontaDasCerdas(geo: THREE.BufferGeometry, comPonta: boolea
  * vista e a normal horizontal); deitado 18° para o lado da câmera, apresenta
  * 0,75 — 1,5× mais. Os dois inclinados ao contrário (um para −z, outro para +x)
  * e o giro sorteado por instância espalham essa cobertura em todas as direções.
+ *
+ * AC7: depois dos 8 vértices do quadrado vêm os do CONTORNO (`CARTAO_CONTORNO`,
+ * o polígono que cobre todo alfa acima do corte em todos os mips de uso) nos
+ * dois planos, pela mesma conta (posição afim no uv do quadrado). O índice tem
+ * as duas formas, uma atrás da outra; `comCartaoAjustado` escolhe a faixa de
+ * desenho (`INDICES_CARTAO` cada) pela chave `OTIM.cartaoAjustado`, sem subir
+ * nada à GPU. Desligada, o desenho é o de antes, vértice por vértice.
  */
-export function geometriaCartao(): THREE.BufferGeometry {
+export const INDICES_CARTAO = 12;
+export function geometriaCartao(contorno: readonly (readonly [number, number])[] = CARTAO_CONTORNO): THREE.BufferGeometry {
   const c = Math.cos(CARTAO_INCLINA);
   const s = Math.sin(CARTAO_INCLINA);
   const m = 0.5;
@@ -389,14 +398,48 @@ export function geometriaCartao(): THREE.BufferGeometry {
     0, 0, -m, 0, 0, m, s, c, m, s, c, -m,
   ];
   const uv = [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1];
+  const indice = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
+  // AC7: o contorno em cada plano (A: (u − m, v·c, −v·s); B: (v·s, v·c, u − m)),
+  // em leque (o polígono é convexo e anti-horário no uv, como o quadrado).
+  const n = contorno.length;
+  for (const plano of [0, 1]) {
+    const base = 8 + plano * n;
+    for (const [u, v] of contorno) {
+      if (plano === 0) pos.push(u - m, v * c, -v * s);
+      else pos.push(v * s, v * c, u - m);
+      uv.push(u, v);
+    }
+    for (let i = 1; i + 1 < n; i++) indice.push(base, base + i, base + i + 1);
+  }
+  if (indice.length !== 2 * INDICES_CARTAO) throw new Error('geometriaCartao: o contorno precisa de 4 vértices (2 triângulos por plano)');
   const nor: number[] = [];
-  for (let i = 0; i < 8; i++) nor.push(0, 1, 0);
+  for (let i = 0; i < pos.length / 3; i++) nor.push(0, 1, 0);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+  g.setIndex(indice);
+  g.setDrawRange(OTIM.cartaoAjustado ? INDICES_CARTAO : 0, INDICES_CARTAO);
   return g;
+}
+
+/**
+ * AC7: a faixa de desenho do cartão segue `OTIM.cartaoAjustado` a cada
+ * desenho (no `onBeforeRender` do material, antes do three ler o
+ * `drawRange`): o quadrado (índices 0..11) ou o contorno (12..23). Vale para
+ * o cartão e para a gêmea do pré-passe (a mesma geometria: as duas formas
+ * dão a mesma profundidade só se as duas desenham a mesma).
+ */
+export function comCartaoAjustado(mat: THREE.Material): void {
+  const anterior = mat.onBeforeRender;
+  mat.onBeforeRender = function (this: THREE.Material, ...args: Parameters<THREE.Material['onBeforeRender']>): void {
+    const geo = args[3] as THREE.BufferGeometry | null;
+    if (geo?.drawRange) {
+      geo.drawRange.start = OTIM.cartaoAjustado ? INDICES_CARTAO : 0;
+      geo.drawRange.count = INDICES_CARTAO;
+    }
+    anterior.apply(this, args);
+  };
 }
 
 /**
@@ -885,9 +928,13 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
         cartaoEmpurra += cartaoPassa * (${f3(ABRE_PASSAGEM.capim)} * cartaoAlta) + cartaoBaixo;
         float cartaoDB = min(0.95, length(cartaoBaixo) / max(cartaoH, 1e-3));
         cartaoPonta = asin(cartaoDB);
-        transformed.y *= 1.0 - (0.3 * cartaoAlta * length(cartaoPassa) + 1.0 - sqrt(1.0 - cartaoDB * cartaoDB)) * uv.y;
+        // AC7: o fator da altura vale no TOPO (uv.y = 1) e o empurrão cresce
+        // em linha com uv.y — no quadrado (uv.y só 0 ou 1) é a conta de antes,
+        // bit a bit; no contorno (topo em uv.y ≈ 0,9) é a forma que o
+        // quadrado já desenhava entre a base e o topo.
+        transformed.y *= 1.0 - (0.3 * cartaoAlta * length(cartaoPassa) + 1.0 - sqrt(1.0 - cartaoDB * cartaoDB));
       }
-      transformed.xz += paraLocalXZ(cartaoRot, cartaoEmpurra) * (uv.y * uv.y);
+      transformed.xz += paraLocalXZ(cartaoRot, cartaoEmpurra) * uv.y;
       vec3 cartaoForaW = vec3(cartaoBaixo.x, 0.0, cartaoBaixo.y) / max(length(cartaoBaixo), 1e-4);
       ${NORMAL_CIMA_VERTICE}
       ${NORMAL_PENTEADA('cartaoForaW', 'cartaoPonta')}`;
@@ -1814,6 +1861,9 @@ export function criarSistemaGrama(
   // L2.2: o pré-passe de profundidade do carpete (depois de TODOS os patches
   // do cartão: o clone compila pelo mesmo `onBeforeCompile`).
   const matCartaoPre = comPrepasseDeProfundidade(matCartao);
+  // AC7: o quadrado ou o contorno, nos dois (`OTIM.cartaoAjustado`).
+  comCartaoAjustado(matCartao);
+  comCartaoAjustado(matCartaoPre);
 
   const matGrama = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   matGrama.name = 'grama';

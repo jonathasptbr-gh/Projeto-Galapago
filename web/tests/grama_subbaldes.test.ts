@@ -155,7 +155,10 @@ describe('L2.1/C7 — formas e caixa real', () => {
   };
 
   it('os pontos do Worker são os vértices das geometrias da vista', () => {
-    expect(conjunto(pontosCartao())).toEqual(vertices(geometriaCartao()));
+    // AC7: os 8 primeiros vértices são o quadrado; os do contorno ficam dentro dele.
+    const quadrado = geometriaCartao().clone();
+    quadrado.setAttribute('position', new THREE.Float32BufferAttribute(Array.from(quadrado.getAttribute('position').array).slice(0, 24), 3));
+    expect(conjunto(pontosCartao())).toEqual(vertices(quadrado));
     const larg = lerGrama(superficieJson).largura;
     expect(conjunto(pontosCerdas(larg))).toEqual(vertices(geometriaCerdas(larg)));
     expect(conjunto(pontosFlor())).toEqual(vertices(geometriaFlor()));

@@ -85,6 +85,11 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => OTIM.laminaMinima, escrever: (_a, on) => { OTIM.laminaMinima = on; },
   },
   {
+    // AC7: o cartão da grama no contorno da lâmina (ON) ou no quadrado inteiro (OFF).
+    botao: 'testeCartaoAjustado', nome: 'CARTÃO AJUSTADO', param: 'cartaoAjustado', chave: 'galapago-teste-cartao-ajustado',
+    ler: () => OTIM.cartaoAjustado, escrever: (_a, on) => { OTIM.cartaoAjustado = on; },
+  },
+  {
     // AC8: ordem dos opacos (sem discard primeiro).
     botao: 'testeOrdemOpacos', nome: 'ORDEM DOS OPACOS', param: 'ordemOpacos', chave: 'galapago-teste-ordem-opacos',
     ler: () => OTIM.ordemOpacos, escrever: (_a, on) => { OTIM.ordemOpacos = on; },

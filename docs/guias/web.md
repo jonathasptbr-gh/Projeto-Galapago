@@ -658,6 +658,37 @@ caminho antigo no mesmo build.
   usar uma ponta só (a 2ª nem é lida) e a imagem é a de antes. Etapa
   `grama-sem-lamina-minima` no TESTE DE GPU. Teste: `grama_lamina_minima`;
   prints em [`docs/estudos/ac3`](../estudos/ac3/).
+- **Cartão ajustado ao contorno (AC7):** o cartão do carpete era o quadrado
+  inteiro da textura, e 56 % dele é alfa 0 (o fino de reserva: 65 %); a
+  grama tem de 14 a 24 camadas por pixel, então o pixel vazio rasterizado e
+  descartado pelo alfa (no pré-passe e no passe de cor) é a maior parte do
+  custo. O `CARTAO_CONTORNO`
+  ([`grama_textura.ts`](../../web/src/grama_textura.ts)) é um quadrilátero
+  gerado offline por `contornoDoCartao`: o casco do alfa acima do corte
+  (0,3, o `alphaTest`) no filtro bilinear dos mips 0..4 (cadeia em caixa),
+  1,5 texel de margem e simplificado por fora sem sair do quadrado. Ele
+  ocupa 74 % do quadrado (o casco exato: 69 %; um octógono: 72 %, não paga
+  os vértices a mais), com os mesmos 4 vértices e 2 triângulos por plano. A
+  geometria (`geometriaCartao`) tem as duas formas no mesmo buffer e
+  `comCartaoAjustado` escolhe a faixa do índice a cada desenho, no cartão e
+  na gêmea do pré-passe (nada sobe à GPU na troca). O vento do cartão passou
+  a crescer em linha com `uv.y` (antes `uv.y²`) e o fator de altura da
+  passagem vale no topo: no quadrado (`uv.y` só 0 ou 1) é a conta de antes,
+  bit a bit; no contorno é a forma que o quadrado já desenhava. A passagem do
+  lobo é lida em cada vértice, então só o cartão empurrado pelo lobo pode
+  mudar um pixel. Do mip 5 em diante (o cartão em ≤ 4 px, ou visto de
+  lado) o alfa médio pode passar do corte fora do contorno. SwiftShader, ALTA
+  720 × 1280, quadro parado, ligada × desligada (controle desligada ×
+  desligada: 0 px): com o shader do jogo, 51 % dos pixels da grama mudam
+  1–3 níveis (arredondamento da interpolação e o hash por fragmento; média
+  74,13 × 74,15), sem desenho diferente; na máscara de cobertura (cartão
+  branco, resto escondido) mudam 0,4 % de longe e 0,03 % de perto, e o que
+  some são lascas de 1 px na borda do gramado (cartão de lado no mip alto),
+  não lâmina ([prints](../estudos/ac7/)). Chave `cartaoAjustado` (ligada;
+  desligada: o quadrado de antes). Etapa `grama-sem-cartao-ajustado` no TESTE
+  DE GPU; botão CARTÃO AJUSTADO. Teste: `ac7_cartao_ajustado`. As copas T3 não
+  mudaram: o cartão de ramo já é um triângulo (79 % vazio) e o billboard do
+  miolo um quadrado (64 % vazio); a geometria delas sai de `tools/flora/t3.mjs`.
 - **Ordem dos opacos (AC8):** [`ordem_opacos.ts`](../../web/src/ordem_opacos.ts),
   gancho de uma linha no `Pipeline.render`. O three ordena os opacos por
   grupo, `renderOrder`, **id do material** (não por programa), variante e
@@ -890,6 +921,7 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 | NITIDEZ | 0 → 0,4 → 0,6 → 0,8 → **1×** | força do RCAS (AC4) | `?nitidez=` | `galapago-teste-nitidez` |
 | FXAA NA ALTA | **LIGADO** / DESLIGADO | FXAA na ALTA em 720p com a nitidez (corte 2 em vez de 1,7; AC4) | `?fxaaAlta=0` | `galapago-teste-fxaa-alta` |
 | LÂMINA MÍNIMA | **ON** / OFF | espessura mínima da cerda (`laminaMinima`, AC3) | `?laminaMinima=0` | `galapago-teste-lamina-minima` |
+| CARTÃO AJUSTADO | **ON** / OFF | cartão da grama no contorno da lâmina ou no quadrado inteiro (`cartaoAjustado`, AC7) | `?cartaoAjustado=0` | `galapago-teste-cartao-ajustado` |
 | ORDEM DOS OPACOS | **ON** / OFF | `ordemOpacos` (AC8) | `?ordemOpacos=0` | `galapago-teste-ordem-opacos` |
 | MEDIUMP | **ON** / OFF | `mediumpFragmento` (AC5); recompila a grama, a copa e o chão no próximo quadro, sem recarregar | `?mediump=0` | `galapago-teste-mediump` |
 | VIRADA DA ESTAÇÃO | ação, não preferência | pula o relógio ao meio da próxima virada (dia 3, 12 h; grama, chão e copas a 50 %; AC10, [clima](clima.md)) | — | — |
@@ -949,7 +981,8 @@ quadros).
   negativa = o pré-passe poupa; até 0.1.38 a etapa era `grama-prepasse`, que
   LIGAVA o pré-passe, e positiva = poupava), grama sem a espessura mínima
   da lâmina (AC3, `laminaMinima` desligada no bloco: negativa = quanto ela
-  custa), copas
+  custa), grama com o cartão quadrado (AC7, `cartaoAjustado` desligado no
+  bloco; nenhum programa novo: negativa = quanto o contorno poupa), copas
   (folhas), copas sem o pré-passe (`prepasseCopasT3` desligado no bloco:
   negativa = o pré-passe das copas poupa), opacos sem a ordem do AC8
   (`ordemOpacos` desligado no bloco: negativa = a ordem poupa), grama, copa e

@@ -273,6 +273,15 @@ export const OTIM = {
    */
   laminaMinima: true,
   /**
+   * AC7: o cartão do carpete (e a gêmea do pré-passe) desenha o CONTORNO
+   * (`grama_textura.CARTAO_CONTORNO`, um quadrilátero que cobre todo alfa acima
+   * do corte nos mips 0..4) em vez do quadrado inteiro: os mesmos 4 vértices
+   * e 2 triângulos por plano, 74 % da área — menos pixel vazio rasterizado e
+   * descartado. Troca só a faixa do índice (`grama_view.comCartaoAjustado`).
+   * Desligada: o quadrado, como antes.
+   */
+  cartaoAjustado: true,
+  /**
    * AC8: ordem dos opacos (`ordem_opacos`). Depois da ordem do three
    * (`renderOrder`, id do material, distância), cada trecho da lista é partido
    * de forma estável: quem grava profundidade sem `discard` (chão, plantas sem

@@ -47,7 +47,7 @@ const PIXEL = new Uint8Array(4);
 const CHAVES_OTIM = [
   'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
-  'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'ordemOpacos', 'nitidezFinal',
+  'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
   'mediumpFragmento', 'sombraJunco',
 ] as const;
 
@@ -241,6 +241,13 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'grama-sem-lamina-minima',
       rotulo: 'grama sem a espessura mínima da lâmina (AC3)',
       aplicar: () => trocarOtim({ laminaMinima: false }),
+    },
+    {
+      // AC7: o bloco DESLIGA o cartão ajustado (volta o quadrado inteiro; só a
+      // faixa do índice muda, nenhum programa novo). Negativo = quanto o contorno poupa.
+      id: 'grama-sem-cartao-ajustado',
+      rotulo: 'grama com o cartão quadrado (sem o contorno, AC7)',
+      aplicar: () => trocarOtim({ cartaoAjustado: false }),
     },
     {
       // R5: o bloco DESLIGA a mancha de sombra sob o facho de junco (uma

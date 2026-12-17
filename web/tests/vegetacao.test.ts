@@ -1023,8 +1023,11 @@ describe('grama — geometria orgânica', () => {
   it('o cartão são dois quadrados cruzados e inclinados (cobre de cima)', () => {
     const g = geometriaCartao();
     const pos = g.getAttribute('position');
-    expect(pos.count).toBe(8);
-    expect(g.getIndex()!.count).toBe(12); // 4 triângulos
+    // AC7: 8 do quadrado + 8 do contorno; o índice tem as duas formas e a
+    // faixa de desenho é uma delas (4 triângulos).
+    expect(pos.count).toBe(16);
+    expect(g.getIndex()!.count).toBe(24);
+    expect(g.drawRange.count).toBe(12);
     const xyz = (i: number) => [pos.getX(i), pos.getY(i), pos.getZ(i)] as [number, number, number];
     const base = xyz(0)[1];
     expect(base).toBe(0);
