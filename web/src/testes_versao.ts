@@ -139,16 +139,28 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => ESTILO_CENARIO.vivo, escrever: (_a, on) => { ESTILO_CENARIO.vivo = on; },
   },
   {
-    // R10: borboleta e libélula de perto exageradas 2× (como a cigarra do E3d) × o tamanho real.
-    botao: 'testeVoadores', nome: 'VOADORES', param: 'voadores2x', chave: 'galapago-teste-voadores-2x',
-    ler: () => ESTILO_CENARIO.voadores2x, escrever: (_a, on) => { ESTILO_CENARIO.voadores2x = on; },
-    sim: '2×', nao: 'REAL',
+    // R10: o vagalume como disco suave de miolo claro e halo saturado × o quadrado de 5 px de antes.
+    botao: 'testeVagalume', nome: 'VAGALUME', param: 'vagalumeNovo', chave: 'galapago-teste-vagalume-novo',
+    ler: () => ESTILO_CENARIO.vagalumeNovo, escrever: (_a, on) => { ESTILO_CENARIO.vagalumeNovo = on; },
+    sim: 'NOVO', nao: 'ANTIGO',
   },
   {
-    // R10: o vagalume como disco de borda suave × o quadrado de 5 px de antes.
-    botao: 'testeVagalumeRedondo', nome: 'VAGALUME', param: 'vagalumeRedondo', chave: 'galapago-teste-vagalume-redondo',
-    ler: () => ESTILO_CENARIO.vagalumeRedondo, escrever: (_a, on) => { ESTILO_CENARIO.vagalumeRedondo = on; },
-    sim: 'REDONDO', nao: 'QUADRADO',
+    // R10: a borboleta com cores vivas, brilho leve e 1,2× × a de antes.
+    botao: 'testeBorboleta', nome: 'BORBOLETA', param: 'borboletaNova', chave: 'galapago-teste-borboleta-nova',
+    ler: () => ESTILO_CENARIO.borboletaNova, escrever: (_a, on) => { ESTILO_CENARIO.borboletaNova = on; },
+    sim: 'NOVA', nao: 'ANTIGA',
+  },
+  {
+    // R10: a libélula azul viva, brilho leve e 1,15× × a de antes.
+    botao: 'testeLibelula', nome: 'LIBÉLULA', param: 'libelulaNova', chave: 'galapago-teste-libelula-nova',
+    ler: () => ESTILO_CENARIO.libelulaNova, escrever: (_a, on) => { ESTILO_CENARIO.libelulaNova = on; },
+    sim: 'NOVA', nao: 'ANTIGA',
+  },
+  {
+    // R10: as flores e a folhagem rasteira dentro da grama local × acima dela, como antes.
+    botao: 'testeFloresNaGrama', nome: 'FLORES', param: 'floresNaGrama', chave: 'galapago-teste-flores-na-grama',
+    ler: () => ESTILO_CENARIO.floresNaGrama, escrever: (_a, on) => { ESTILO_CENARIO.floresNaGrama = on; },
+    sim: 'NA GRAMA', nao: 'ACIMA',
   },
   {
     // R7: o pulo automático no obstáculo e no degrau baixos (o mesmo PULO AUTO de CONTROLE E CÂMERA).

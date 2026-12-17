@@ -407,8 +407,19 @@ const passadaLobo = new Passada();
 /** L14: o toque das patas do modelo (a `passadaLobo` fica de reserva, sem esqueleto). */
 let toqueLobo: ToquePatas | null = null;
 const amostrasPatas: AmostraPata[] = [];
-/** L17: a margem da grama por área de 32 u, para `__GALAPAGO__.gramaEm` (captura). */
+/** L17: a margem da grama por área de 32 u, para `__GALAPAGO__.gramaEm` (captura) e o cenário vivo (R10). */
 const gramaCaptura = new Map<string, MargemDaGrama | undefined>();
+/** L17: o fator de crescer da grama da beira no ponto (1 sem água perto; abaixo de 0,45 não nasce). */
+function crescerDaGramaEm(x: number, z: number): number {
+  const x0 = Math.floor(x / 32) * 32, z0 = Math.floor(z / 32) * 32;
+  const semente = mapaJanela?.semente ?? gerente?.semente ?? 42;
+  const chave = `${semente}:${x0}:${z0}`;
+  if (!gramaCaptura.has(chave)) {
+    if (gramaCaptura.size > 256) gramaCaptura.clear();
+    gramaCaptura.set(chave, margemDaGramaNaArea(x0, z0, 32, 32, semente));
+  }
+  return gramaCaptura.get(chave)?.crescer(x, z) ?? 1;
+}
 /** As patas que pousaram neste quadro (lidas logo depois do mixer, em `syncViews`). */
 let pousosLobo: PataNoChao[] = [];
 let pegadasView: PegadasView | null = null;
@@ -1424,6 +1435,8 @@ let copasCenario: readonly { x: number; z: number }[] = [];
 const fugindoMicro: { x: number; z: number }[] = [];
 const mundoCena: MundoCenaView = {
   ...mundoMicro,
+  // R10: as flores ficam dentro da grama local (mais alta na beira).
+  grama: crescerDaGramaEm,
   tronco: (x, z, raio) => {
     let melhor: { x: number; z: number } | null = null;
     let dMin = raio;
@@ -3727,13 +3740,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     // L17: o fator de crescer da grama da beira (`margemDaGramaNaArea`) no
     // ponto — abaixo de 0,45 (`GRAMA_SOME`) não nasce grama. A captura das
     // pegadas procura lama descoberta por ele. 1 sem água perto.
-    gramaEm: (x: number, z: number) => {
-      const x0 = Math.floor(x / 32) * 32, z0 = Math.floor(z / 32) * 32;
-      const semente = mapaJanela?.semente ?? gerente?.semente ?? 42;
-      const chave = `${semente}:${x0}:${z0}`;
-      if (!gramaCaptura.has(chave)) gramaCaptura.set(chave, margemDaGramaNaArea(x0, z0, 32, 32, semente));
-      return gramaCaptura.get(chave)?.crescer(x, z) ?? 1;
-    },
+    gramaEm: crescerDaGramaEm,
     andarPegadas: (x0: number, z0: number, x1: number, z1: number, galope = false) => {
       const chunksModelo = cenaJanela?.conteudoAtual?.chunks;
       // L14: o MODELO anda o trecho (clipe, ossos, toque) — o mesmo caminho do jogo.

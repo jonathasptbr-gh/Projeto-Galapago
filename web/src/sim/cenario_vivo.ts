@@ -60,13 +60,15 @@ export interface DefsCena {
   };
   /**
    * `vagalume_px`: o vagalume tem tamanho fixo na tela (px), para se ver da
-   * câmera alta (o quadrado antigo); `vagalume_redondo_px` o disco suave de
-   * `vagalume_textura_px` de textura (R10); `voador_x` exagera borboleta e
-   * libélula de perto (R10).
+   * câmera alta (o quadrado antigo). R10: os novos vagalume, borboleta e
+   * libélula (cor e brilho, quase sem crescer) e as flores dentro da grama.
    */
   desenho: {
-    perto_m: number; ponto_m: number; vagalume_px: number; vagalume_redondo_px: number; vagalume_textura_px: number;
-    voador_x: number; flor_perto_m: number;
+    perto_m: number; ponto_m: number; vagalume_px: number; flor_perto_m: number;
+    vagalume_novo: { px: number; textura_px: number; miolo: number; halo: number; brilho: [number, number] };
+    borboleta_nova: { x: number; cores: number[]; brilho: number };
+    libelula_nova: { x: number; corpo: number; asa: number; brilho: number };
+    flores_na_grama: { grama_m: number; fracao: [number, number]; min_m: number };
   };
 }
 

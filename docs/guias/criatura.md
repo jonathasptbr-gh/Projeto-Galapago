@@ -635,18 +635,25 @@ em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
   pontos (de longe — além de 12 m — todo ser, e cada flor além de 16 m; a
   folhagem de longe some na grama), vagalumes (pontos aditivos, sempre, de
   tamanho fixo na tela — com tamanho de mundo sumiam na câmera alta —, cada
-  um um **disco de borda suave**: textura de 16×16, 8 px na tela; R10),
+  um um **disco de borda suave**, textura de 16×16, 7 px na tela, miolo
+  quase branco e halo verde-limão saturado, pisca de 0,4 a 1,1; R10),
   formas (icosaedro: esquilo, corpo da libélula e da borboleta), asas
-  (quadrado batendo, 2 por voador; borboleta e libélula de perto saem
-  **2× o tamanho real**, como a cigarra do E3d — a asa da borboleta tem
-  18 cm em vez de 9; R10) e rasteira (octaedro: cabeça da flor
-  acima da grama e moita baixa, refeita só quando a lista muda ou ela anda
-  1,5 m). O registro traz `cenarioVivo` (seres por espécie, plantas, flores,
+  (quadrado batendo, 2 por voador). R10, "não precisamos de insetos
+  gigantes": borboleta e libélula quase no tamanho real (1,2× e 1,15×) e
+  destacadas por **cor e brilho leve** (emissão de 0,35 e 0,3 da própria
+  cor, atributo `brilho` por instância): borboletas branco, amarelo-limão,
+  laranja, azul e magenta; libélula de corpo azul vivo e asas quase
+  brancas. E rasteira (octaedro: cabeça da flor e moita baixa, refeita só
+  quando a lista muda ou ela anda 1,5 m). R10: o topo da flor e da moita
+  fica **dentro da grama**, a 40–80 % da altura local (0,34 m × o crescer da
+  beira; fração fixa por planta, então algumas ficam meio escondidas; sem
+  grama, 5 cm); o ponto de longe acompanha. O registro traz `cenarioVivo` (seres por espécie, plantas, flores,
   e no `desenho` instâncias e chamadas).
 - **Testes** em ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **CENÁRIO VIVO:
-  ON/OFF** (`?cenarioVivo=0`), **NOITE COM VAGALUMES (22 H)** e
-  **PRIMAVERA FLORIDA (10 H)**, **VOADORES: 2×/REAL** (`?voadores2x=0`) e
-  **VAGALUME: REDONDO/QUADRADO** (`?vagalumeRedondo=0`) (ver
+  ON/OFF** (`?cenarioVivo=0`), **NOITE COM VAGALUMES (22 H)**,
+  **PRIMAVERA FLORIDA (10 H)** e, do R10, **VAGALUME: NOVO/ANTIGO**,
+  **BORBOLETA: NOVA/ANTIGA**, **LIBÉLULA: NOVA/ANTIGA** e **FLORES: NA
+  GRAMA/ACIMA** (ver
   [web](web.md#testes-da-versão)); no TESTE
   DE GPU, a etapa `cenario-vivo`.
 

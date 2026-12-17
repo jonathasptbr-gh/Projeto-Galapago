@@ -5,7 +5,7 @@ import {
 } from '../src/sim/cenario_vivo';
 import type { JogadorMicro } from '../src/sim/microfauna';
 import {
-  ESTILO_CENARIO, criarCenarioVivoView, escalaVoador, pixelsDiscoSuave, type MundoCenaView,
+  ESTILO_CENARIO, criarCenarioVivoView, pixelsDiscoSuave, topoDaPlanta, type MundoCenaView,
 } from '../src/cenario_vivo_view';
 
 /** Planície seca para x < 20, água rasa de 20 a 30, funda além; árvore a cada 8 m na mata (z > 100). */
@@ -195,50 +195,72 @@ describe('E3e — teto do pool e desenho', () => {
   });
 });
 
-describe('R10 — voadores 2× e vagalume redondo', () => {
-  it('borboleta e libélula de perto saem voador_x (2×) maiores; o botão volta ao real', () => {
-    expect(DEFS_CENA.desenho.voador_x).toBe(2);
-    expect(escalaVoador({ voadores2x: true })).toBe(2);
-    expect(escalaVoador({ voadores2x: false })).toBe(1);
+describe('R10 — voadores por cor e brilho (sem crescer) e flores na grama', () => {
+  const larguras = (asas: THREE.InstancedMesh): number[] => {
+    const mt = new THREE.Matrix4(), e = new THREE.Vector3();
+    const ls: number[] = [];
+    for (let i = 0; i < asas.count; i++) {
+      asas.getMatrixAt(i, mt);
+      ls.push(e.setFromMatrixColumn(mt, 0).length());
+    }
+    return ls.sort((a, b) => a - b);
+  };
+
+  it('borboleta e libélula novas: no máximo 1,2× o real, cores mais vivas e brilho leve; os botões voltam ao antigo', () => {
+    const D = DEFS_CENA.desenho;
+    expect(D.borboleta_nova.x).toBeGreaterThanOrEqual(1);
+    expect(D.borboleta_nova.x).toBeLessThanOrEqual(1.2);
+    expect(D.libelula_nova.x).toBeLessThanOrEqual(1.2);
+    // Mais saturadas que as antigas (média do S do HSL).
+    const sat = (hs: number[]): number => hs.reduce((s, h) => s + new THREE.Color(h).getHSL({ h: 0, s: 0, l: 0 }).s, 0) / hs.length;
+    expect(sat(D.borboleta_nova.cores)).toBeGreaterThan(sat([0xf4f0e2, 0xf0c83a, 0xe8873a, 0x6a8ee0, 0xf0a8c8]));
+    expect(sat([D.libelula_nova.corpo])).toBeGreaterThan(sat([0x2a8a96]));
     const cena = new THREE.Scene();
     const v = criarCenarioVivoView(cena, 1);
     const m = mundo();
     v.sim.chamar(0, 0, m, false);
     const asas = cena.getObjectByName('cenario-asas') as THREE.InstancedMesh;
-    const larguras = (): number[] => {
-      const mt = new THREE.Matrix4(), e = new THREE.Vector3();
-      const ls: number[] = [];
-      for (let i = 0; i < asas.count; i++) {
-        asas.getMatrixAt(i, mt);
-        ls.push(e.setFromMatrixColumn(mt, 0).length());
-      }
-      return ls.sort((a, b) => a - b);
+    const brilhos = (): number[] => {
+      const a = asas.geometry.getAttribute('brilho') as THREE.InstancedBufferAttribute;
+      return Array.from({ length: asas.count }, (_, i) => a.getX(i));
     };
     v.quadro(0.016, jog(), dia(0), m, []);
-    const dobro = larguras();
-    expect(dobro.length).toBeGreaterThan(0);
-    expect((v.estado().desenho as Record<string, unknown>).voador_x).toBe(2);
-    ESTILO_CENARIO.voadores2x = false;
+    const nova = larguras(asas);
+    expect(nova.length).toBeGreaterThan(0);
+    expect(Math.max(...brilhos())).toBeGreaterThan(0);
+    expect(Math.max(...brilhos())).toBeLessThanOrEqual(0.5);
+    const d = v.estado().desenho as Record<string, unknown>;
+    expect([d.borboleta, d.libelula, d.vagalume, d.flores]).toEqual(['nova', 'nova', 'novo', 'na_grama']);
+    ESTILO_CENARIO.borboletaNova = false;
+    ESTILO_CENARIO.libelulaNova = false;
     v.quadro(0, jog(), dia(0), m, []);
-    const real = larguras();
-    ESTILO_CENARIO.voadores2x = true;
-    expect(real).toHaveLength(dobro.length);
-    for (let i = 0; i < real.length; i++) expect(dobro[i] / real[i]).toBeCloseTo(2, 5);
-    // A borboleta real tem asa de 9 cm de largura; no 2×, 18 cm.
-    expect(Math.max(...real)).toBeCloseTo(0.09, 5);
+    const antiga = larguras(asas);
+    expect(brilhos().every((b) => b === 0)).toBe(true);
+    ESTILO_CENARIO.borboletaNova = true;
+    ESTILO_CENARIO.libelulaNova = true;
+    // Asa antiga da borboleta: 9 cm; a nova, 1,2× (10,8 cm). Nada de 2×.
+    expect(Math.max(...antiga)).toBeCloseTo(0.09, 5);
+    expect(Math.max(...nova)).toBeCloseTo(0.09 * D.borboleta_nova.x, 5);
+    for (let i = 0; i < nova.length; i++) expect(nova[i] / antiga[i]).toBeLessThanOrEqual(1.2 + 1e-6);
   });
 
-  it('o vagalume é um disco de borda suave (textura 16×16), de tamanho fixo na tela; o botão volta ao quadrado', () => {
-    const n = DEFS_CENA.desenho.vagalume_textura_px;
-    expect(n).toBe(16);
-    const px = pixelsDiscoSuave(n);
-    const alfa = (x: number, y: number): number => px[(y * n + x) * 4 + 3];
-    expect(alfa(8, 8)).toBe(255);
-    expect(alfa(0, 0)).toBe(0);
-    expect(alfa(0, 8)).toBeLessThan(40);
-    // Simétrico e caindo do meio à borda.
-    expect(alfa(3, 8)).toBe(alfa(12, 8));
-    for (let x = 8; x < 15; x++) expect(alfa(x + 1, 8)).toBeLessThanOrEqual(alfa(x, 8));
+  it('vagalume novo: disco 16×16 de miolo claro e halo saturado, tamanho fixo na tela; o botão volta ao quadrado', () => {
+    const VN = DEFS_CENA.desenho.vagalume_novo;
+    expect(VN.textura_px).toBe(16);
+    expect(VN.px).toBeLessThanOrEqual(8);
+    const n = VN.textura_px;
+    const px = pixelsDiscoSuave(n, VN.miolo, VN.halo);
+    const em = (x: number, y: number): number[] => Array.from(px.subarray((y * n + x) * 4, (y * n + x) * 4 + 4));
+    expect(em(8, 8)[3]).toBe(255);
+    expect(em(0, 0)[3]).toBe(0);
+    expect(em(0, 8)[3]).toBeLessThan(40);
+    expect(em(3, 8)[3]).toBe(em(12, 8)[3]);
+    for (let x = 8; x < 15; x++) expect(em(x + 1, 8)[3]).toBeLessThanOrEqual(em(x, 8)[3]);
+    // Miolo mais claro (azul alto, quase branco); halo saturado (verde alto, azul baixo).
+    const [, , bMiolo] = em(8, 8), [, gHalo, bHalo] = em(13, 8);
+    expect(bMiolo).toBeGreaterThan(180);
+    expect(gHalo).toBeGreaterThan(200);
+    expect(bHalo).toBeLessThan(90);
     const cena = new THREE.Scene();
     const v = criarCenarioVivoView(cena, 1);
     const m = mundo();
@@ -249,14 +271,44 @@ describe('R10 — voadores 2× e vagalume redondo', () => {
     expect((mat.map!.image as { width: number }).width).toBe(16);
     expect(mat.sizeAttenuation).toBe(false);
     expect(mat.blending).toBe(THREE.AdditiveBlending);
-    expect(mat.size).toBe(DEFS_CENA.desenho.vagalume_redondo_px);
-    expect((v.estado().desenho as Record<string, unknown>).vagalume).toBe('redondo');
-    ESTILO_CENARIO.vagalumeRedondo = false;
+    expect(mat.size).toBe(VN.px);
+    ESTILO_CENARIO.vagalumeNovo = false;
     v.quadro(0.016, jog(), noite(0), m, []);
     expect(mat.map).toBeNull();
     expect(mat.size).toBe(DEFS_CENA.desenho.vagalume_px);
-    ESTILO_CENARIO.vagalumeRedondo = true;
+    ESTILO_CENARIO.vagalumeNovo = true;
     v.quadro(0.016, jog(), noite(0), m, []);
     expect(mat.map).not.toBeNull();
+  });
+
+  it('flores e folhagem com o topo a 40–80 % da grama local; ACIMA volta ao de antes', () => {
+    const g = DEFS_CENA.desenho.flores_na_grama;
+    const flor = { flor: true, alto: 0.4, tam: 0.09 };
+    for (const h of [0, 0.5, 1]) {
+      const t = topoDaPlanta(flor, 1, h, true);
+      expect(t).toBeGreaterThanOrEqual(0.4 * g.grama_m - 1e-9);
+      expect(t).toBeLessThanOrEqual(0.8 * g.grama_m + 1e-9);
+      expect(topoDaPlanta(flor, 1, h, false)).toBe(0.4);
+    }
+    // Na beira a grama cresce e a flor sobe junto; sem grama, rente ao chão.
+    expect(topoDaPlanta(flor, 1.5, 0.5, true)).toBeCloseTo(1.5 * topoDaPlanta(flor, 1, 0.5, true), 9);
+    expect(topoDaPlanta(flor, 0.3, 0.5, true)).toBe(g.min_m);
+    // No desenho: toda planta de perto fica abaixo da grama; acima, a flor volta a 0,3–0,5 m.
+    const cena = new THREE.Scene();
+    const v = criarCenarioVivoView(cena, 9);
+    const m = { ...mundo(), grama: () => 1 };
+    v.sim.refazer(-100, 0, m, dia(0));
+    const ras = cena.getObjectByName('cenario-rasteira') as THREE.InstancedMesh;
+    const ys = (): number[] => {
+      const mt = new THREE.Matrix4(), p = new THREE.Vector3();
+      return Array.from({ length: ras.count }, (_, i) => { ras.getMatrixAt(i, mt); return p.setFromMatrixPosition(mt).y; });
+    };
+    v.quadro(0.016, jog({ x: -100 }), dia(0), m, []);
+    expect(ras.count).toBeGreaterThan(0);
+    expect(Math.max(...ys())).toBeLessThanOrEqual(0.8 * g.grama_m + 1e-6);
+    ESTILO_CENARIO.floresNaGrama = false;
+    v.quadro(0.016, jog({ x: -100 }), dia(0), m, []);
+    expect(Math.max(...ys())).toBeGreaterThan(0.3 - 1e-6);
+    ESTILO_CENARIO.floresNaGrama = true;
   });
 });
