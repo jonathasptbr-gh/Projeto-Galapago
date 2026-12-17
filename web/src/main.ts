@@ -4381,7 +4381,8 @@ async function boot(): Promise<void> {
   const rioPedra = document.getElementById('testeRioPedra');
   rioPedra?.addEventListener('click', () => {
     if (!corpo || !cenaJanela) return;
-    const o = pedraNoRio(cenaJanela.obstaculosAgua(), (x, z) => profundidadeAguaEm(x, z) >= 0.05);
+    // B45b: a pedra a céu aberto (sem copa por cima) vence a de baixo do salgueiro.
+    const o = pedraNoRio(cenaJanela.obstaculosAgua(), (x, z) => profundidadeAguaEm(x, z) >= 0.05, (x, z) => abrigoEm(x, z) < 0.2);
     if (!o) { rioPedra.textContent = rotuloRioPedra(null); return; }
     const pts = pontosPertoDaPedra(o);
     const raso = pts.find(([x, z]) => { const p = profundidadeAguaEm(x, z); return p >= 0.04 && p <= 0.45; });

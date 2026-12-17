@@ -65,6 +65,10 @@ const FUNDA = new THREE.Color('#245f86');
 const DESTAQUE_RASTRO = 1.15;
 /** Teto do vetor de obstáculos (rocha/tronco) do shader; o perfil usa até isto. */
 export const MAX_OBSTACULOS_AGUA = 12;
+/** B45b: brilho da espuma sobre a irradiância da lâmina (a espuma espalha mais luz que a água lisa). */
+export const ESPUMA_BRILHO = 1.3;
+/** B45b: curva de cobertura da espuma do fluxo e do rastro, 1 − (1 − e)^c. */
+export const ESPUMA_CURVA = 1.4;
 /** Desvio da refração (fração da tela) por unidade de `refracao` e de inclinação da onda. */
 const FORCA_REFRACAO = 0.12;
 
@@ -270,7 +274,10 @@ export function atualizarFluidezAgua(f: FluidezQuadro): void {
     const c = modo !== 'antigo' ? o.cap : undefined, r = o.corr;
     if (c) luzAgua.uAguaObstSeg.value[i].set(c.ax, c.az, c.bx, c.bz);
     else luzAgua.uAguaObstSeg.value[i].set(o.x, o.z, o.x, o.z);
-    luzAgua.uAguaObstFlu.value[i].set(r?.fx ?? 0, r?.fz ?? 1, r?.v ?? 0, c ? c.r : o.raio);
+    // B45b: no B45 o tamanho da direção leva a força (parte fora d'água) ou,
+    // acima de 1,5, 2 + a fervura do objeto afundado; R8 e ANTIGO, unitária.
+    const m = modo !== 'b45' ? 1 : (o.fervura ?? 0) > 0 ? 2 + (o.fervura ?? 0) : Math.max(0.02, Math.min(1, o.forca ?? 1));
+    luzAgua.uAguaObstFlu.value[i].set((r?.fx ?? 0) * m, (r?.fz ?? 1) * m, r?.v ?? 0, c ? c.r : o.raio);
   }
   luzAgua.uAguaObstN.value = n;
   luzAgua.uAguaR8.value.set(CODIGO_MODO_RASTRO[modo] ?? 2, ESTILO_RASTRO_AGUA.ganho);
@@ -951,6 +958,28 @@ float aguaObstaculoB45(vec2 p, vec2 a, vec2 b, float r, vec2 f, float v, float t
   }
   return esp;
 }
+// B45b: o objeto inteiro abaixo da água — só o "boil": a superfície sobe numa
+// lombada larga e lisa um pouco rio abaixo dele (0,3–0,8 r), com manchas
+// claras que sobem e se abrem levadas pela água; sem anel nem V. Só na água
+// que corre. Espelho (sem ruído): sim/agua_esteira.ts, fervuraEm.
+float aguaFervuraB45(vec2 p, vec2 a, vec2 b, float r, vec2 f, float v, float ferve, float t, float sal, inout vec2 incl) {
+  float kv = smoothstep(0.05, 0.5, v) * ferve;
+  if (kv < 0.003) return 0.0;
+  vec2 sh = f * r * (0.3 + 0.5 * smoothstep(0.2, 1.2, v));
+  vec2 sg = b - a;
+  float l2 = dot(sg, sg);
+  vec2 q = p - sh - a;
+  vec2 pq = q - sg * (l2 > 1e-9 ? clamp(dot(q, sg) / l2, 0.0, 1.0) : 0.0);
+  float rb = 1.3 * r + 0.15;
+  float dq = length(pq) / rb;
+  if (dq > 2.2) return 0.0;
+  float h = exp(-dq * dq) * kv;
+  incl -= pq / (rb * rb) * 2.0 * h * 0.08;
+  // Manchas que sobem e se espalham: o ruído anda com a água e pulsa devagar.
+  vec2 m = (p - f * v * t) * 4.2 + sal;
+  float rq = aguaRuidoF(m + vec2(0.0, t * 0.35)) * 0.6 + aguaRuidoF(m * 2.1 + 2.3) * 0.4;
+  return smoothstep(0.5, 0.82, rq) * h * 0.6;
+}
 // B2 (revisão da A4): reflexo FÍSICO do disco do sol/lua. As ondulações
 // capilares moram em coordenadas de mundo e só servem ao brilho: refração,
 // cáusticas e o raio do R2 continuam na normalAgua. Devolve ∇h (inclinação).
@@ -1196,7 +1225,9 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
         vec4 e = uAguaEpicentros[k];
         vec4 ed4 = uAguaEpicentrosDir[k];
         float idade = uAguaTempo - e.z;
-        float vidaMax = rB45 ? ${VIDA_EPICENTRO.toFixed(1)} / (1.0 + 0.5 * length(ed4.zw))
+        // B45b: no rio a onda vive um pouco mais e ganha até 1,9× (ganhoRioEpicentro, sim/agua_esteira).
+        float cvE = length(ed4.zw);
+        float vidaMax = rB45 ? ${VIDA_EPICENTRO.toFixed(1)} / (1.0 + 0.3 * cvE)
           : ${VIDA_EPICENTRO.toFixed(1)} / (1.0 + ${RASTRO_VIDA_CORRENTE.toFixed(2)} * vel);
         if (idade < 0.0 || idade >= vidaMax) continue;
         float vida = 1.0 - idade / vidaMax;
@@ -1233,7 +1264,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
           perfil += g2;
           dPerfil += 2.0 * q2 * g2;
         }
-        float amp = rB45 ? angular * vida * sqrt(max(vida, 0.0)) * e.w * 1.7 * uAguaR8.y / (1.0 + raio * 0.35)
+        float amp = rB45 ? angular * vida * sqrt(max(vida, 0.0)) * e.w * 1.7 * uAguaR8.y * (1.0 + 0.9 * smoothstep(0.1, 0.8, cvE)) / (1.0 + raio * 0.35)
           : angular * vida * vida * e.w / (1.0 + raio * 0.6);
         float onda = perfil * amp;
         // Derivada radial da crista: deforma refração, reflexo e cáusticas,
@@ -1329,19 +1360,30 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
           if (float(k) >= uAguaObstN) break;
           vec4 sg = uAguaObstSeg[k];
           vec4 fl = uAguaObstFlu[k];
-          float d0 = aguaDistCapsula(vAguaXZ, sg.xy, sg.zw, fl.w);
-          float parada = 1.0 - smoothstep(0.03, 0.12, fl.z);
+          // B45b: |fl.xy| leva a força pela parte fora d'água (0..1); acima de
+          // 1,5, o objeto está inteiro abaixo dela e o resto (− 2) é a fervura.
+          float fm = length(fl.xy);
+          vec2 fd = fl.xy / max(fm, 1e-4);
+          bool afundado = fm > 1.5;
+          float forca = afundado ? 0.0 : min(fm, 1.0);
           float esp = 0.0;
-          if (d0 < 0.9) {
-            float contato = exp(-(d0 / 0.05) * (d0 / 0.05));
-            float aneis = parada > 0.0 ? aguaAneisContato(d0, uAguaTempo, 1.6, 0.9) * 0.45 * parada : 0.0;
-            esp = max(contato * 0.75, aneis);
+          vec2 inc = vec2(0.0);
+          if (afundado) {
+            esp = aguaFervuraB45(vAguaXZ, sg.xy, sg.zw, fl.w, fd, fl.z, fm - 2.0, uAguaTempo, float(k) * 7.31, inc) * uAguaR8.y;
+          } else {
+            float d0 = aguaDistCapsula(vAguaXZ, sg.xy, sg.zw, fl.w);
+            float parada = 1.0 - smoothstep(0.03, 0.12, fl.z);
+            if (d0 < 0.9) {
+              float contato = exp(-(d0 / 0.05) * (d0 / 0.05));
+              float aneis = parada > 0.0 ? aguaAneisContato(d0, uAguaTempo, 1.6, 0.9) * 0.45 * parada * forca : 0.0;
+              esp = max(contato * 0.75, aneis);
+            }
+            if (fl.z > 0.05) {
+              esp = max(esp, aguaObstaculoB45(vAguaXZ, sg.xy, sg.zw, fl.w, fd, fl.z, uAguaTempo, float(k) * 7.31, inc) * uAguaR8.y * forca);
+              inc *= forca;
+            }
           }
-          if (fl.z > 0.05) {
-            vec2 inc = vec2(0.0);
-            esp = max(esp, aguaObstaculoB45(vAguaXZ, sg.xy, sg.zw, fl.w, fl.xy, fl.z, uAguaTempo, float(k) * 7.31, inc) * uAguaR8.y);
-            aguaRastroInclinacao += inc * uAguaR8.y;
-          }
+          aguaRastroInclinacao += inc * uAguaR8.y;
           espumaFluxo = max(espumaFluxo, esp);
         }
       } else if (uAguaR8.x > 0.5) {
@@ -1445,7 +1487,8 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
         }
         espumaFluxo = max(espumaFluxo, esp);
       }
-      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));
+      // B45b: a espuma do rastro e dos objetos cobre um pouco mais (curva 1 − (1 − e)^1,4).
+      aguaEspumaLinha = max(aguaEspumaLinha, (1.0 - pow(1.0 - clamp(espumaFluxo, 0.0, 1.0), ${ESPUMA_CURVA.toFixed(2)})) * clamp(uAguaEspumaForca * 2.2, 0.0, 1.0));
     }
     // A2: a cor do vértice segue como a luz espalhada no corpo d'água; o
     // fundo, a absorção e a espuma entram depois da luz (outgoingLight).
@@ -1535,7 +1578,10 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
       alfaAgua = clamp(1.0 - dot(transm, vec3(0.3333)), 0.2, 1.0);
       outgoingLight = corpoAgua + irradAgua * caustica * 0.18 * (1.0 - alfaAgua) / alfaAgua;
     }
-    outgoingLight = mix(outgoingLight, uAguaEspuma * irradAgua, aguaEspumaLinha);
+    // B45b: a espuma lia bege e translúcida (p98 1,33× a luminância da água a
+    // 720p): ela devolve mais luz que a superfície lisa (espalha em todas as
+    // direções), então a cor sobe 1,3× a irradiância.
+    outgoingLight = mix(outgoingLight, uAguaEspuma * irradAgua * ${ESPUMA_BRILHO.toFixed(2)}, aguaEspumaLinha);
     float alfaCorpo = max(alfaAgua, aguaEspumaLinha * 0.92);
     // Reflexo por tela (A3), por cima do corpo da água (leito refratado + luz
     // espalhada). O raio sai refletido na normal da onda — mais calma com a

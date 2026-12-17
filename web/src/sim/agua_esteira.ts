@@ -464,6 +464,124 @@ export function redemoinhosKarman(c: Capsula, f: Correnteza, tempo: number): { s
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// B45b: o objeto meio afundado. O padrão nasce da SEÇÃO do objeto na linha
+// d'água, não da pegada no chão: a pedra 3/4 dentro d'água corta a superfície
+// num círculo menor que ela; o tronco inclinado, numa elipse curta onde o
+// cilindro atravessa o nível. A força cai conforme o objeto afunda; inteiro
+// abaixo da água, só um leve "boil" (a água subindo por cima), sem anel nem V.
+// ---------------------------------------------------------------------------
+
+/** Altura da malha da pedra (u) na escala 1 (`Rochas_*`: y de −0,06 a 0,78). */
+export const ALTURA_PEDRA = 0.78;
+
+/** A seção do objeto na linha d'água: a cápsula cortada, a força (0..1) e a fervura do submerso (0..1). */
+export interface SecaoNaAgua {
+  cap: Capsula;
+  forca: number;
+  fervura: number;
+}
+
+const escalarCapsula = (c: Capsula, q: number): Capsula => {
+  const cx = (c.ax + c.bx) / 2, cz = (c.az + c.bz) / 2;
+  return { ax: cx + (c.ax - cx) * q, az: cz + (c.az - cz) * q, bx: cx + (c.bx - cx) * q, bz: cz + (c.bz - cz) * q, r: c.r * q };
+};
+
+/** Fervura de um objeto inteiro abaixo da água, pela lâmina por cima dele (u); 0 a ~0,25 + 0,5·altura. */
+export function fervuraSubmersa(laminaPorCima: number, altura: number): number {
+  return 1 - suave(0, 0.25 + 0.5 * altura, laminaPorCima);
+}
+
+/**
+ * Pedra: meio elipsoide de altura `altura` com a base em `base` (y) e a
+ * pegada `cap`. Na linha d'água (nível − base = h) o corte encolhe por
+ * √(1 − (h/H)²) — a esfera de raio R corta √(R² − (nível − centro)²) — e a
+ * força cai por √(1 − h/H) (a parte de fora). Base acima da água (pedra na
+ * beira, o chão já seco): o pé dela inteiro. Submersa: a fervura, numa
+ * mancha de 0,8 da pegada; funda demais, `null`.
+ */
+export function secaoPedra(cap: Capsula, base: number, altura: number, nivel: number): SecaoNaAgua | null {
+  const h = nivel - base;
+  if (!(altura > 0) || h <= 0) return { cap, forca: 1, fervura: 0 };
+  if (h >= altura) {
+    const fervura = fervuraSubmersa(h - altura, altura);
+    return fervura > 0.01 ? { cap: escalarCapsula(cap, 0.8), forca: 0, fervura } : null;
+  }
+  const q = Math.sqrt(1 - (h / altura) ** 2);
+  return { cap: escalarCapsula(cap, q), forca: Math.sqrt(1 - h / altura), fervura: 0 };
+}
+
+/**
+ * Tronco caído: cilindro de raio `raio` deitado sobre a base `base` na raiz
+ * (`cap.a`), descendo `inclina` rad para a ponta (`cap.b`, já no comprimento
+ * horizontal). Na linha d'água ele corta onde |nível − eixo| < raio: do ponto
+ * em que o fundo toca a água ao ponto em que o topo afunda, com a meia largura
+ * √(raio² − (nível − eixo)²), cheia onde o eixo cruza o nível. A cápsula vai
+ * só nesse trecho (a raiz em terra e a ponta afundada saem). Todo acima da
+ * água (ponte): `null`. Todo abaixo: a fervura ao longo dele.
+ */
+export function secaoTronco(cap: Capsula, base: number, raio: number, inclina: number, nivel: number): SecaoNaAgua | null {
+  const sx = cap.bx - cap.ax, sz = cap.bz - cap.az;
+  const L = Math.hypot(sx, sz);
+  if (!(raio > 0) || L < 1e-6) return { cap, forca: 1, fervura: 0 };
+  const ux = sx / L, uz = sz / L;
+  const tg = Math.tan(Math.max(0, inclina));
+  // Altura acima da água do fundo e do topo na raiz; descem d·tg ao longo.
+  const fundo0 = base - nivel, topo0 = base + 2 * raio - nivel;
+  if (topo0 <= 0) {
+    const fervura = fervuraSubmersa(-topo0, 2 * raio);
+    return fervura > 0.01 ? { cap: { ...cap, r: raio * 0.8 }, forca: 0, fervura } : null;
+  }
+  if (fundo0 - L * tg >= 0) return null;
+  const d0 = fundo0 > 0 ? (tg > 1e-6 ? fundo0 / tg : L) : 0;
+  const d1 = tg > 1e-6 ? Math.min(L, topo0 / tg) : L;
+  const dm = Math.min(d1, Math.max(d0, tg > 1e-6 ? (fundo0 + raio) / tg : 0));
+  const eixo = fundo0 + raio - dm * tg;
+  const r = Math.max(0.04, Math.sqrt(Math.max(0, raio * raio - eixo * eixo)));
+  // As pontas da elipse de corte (não as cortadas pela raiz ou pela ponta) recuam um raio: a tampa da cápsula fecha nelas.
+  let s0 = d0 + (d0 > 0 ? r : 0), s1 = d1 - (d1 < L ? r : 0);
+  if (s0 > s1) s0 = s1 = (d0 + d1) / 2;
+  // Raiz já molhada: a força pela parte de fora no ponto mais alto da seção.
+  const forca = Math.min(1, Math.sqrt(Math.max(0, topo0 - d0 * tg) / raio));
+  return {
+    cap: { ax: cap.ax + ux * s0, az: cap.az + uz * s0, bx: cap.ax + ux * s1, bz: cap.az + uz * s1, r },
+    forca, fervura: 0,
+  };
+}
+
+/**
+ * Espelho do GLSL `aguaFervuraB45` sem ruído: o "boil" de um objeto inteiro
+ * abaixo da água — a superfície sobe numa lombada larga e lisa, um pouco rio
+ * abaixo do objeto (0,3–0,8 r pela correnteza), sem anel nem V. Só na água que
+ * corre (some abaixo de ~0,05 u/s). Devolve a altura relativa (0..1).
+ */
+export function fervuraEm(x: number, z: number, c: Capsula, f: Correnteza, fervura: number): number {
+  const kv = suave(0.05, 0.5, f.v);
+  if (kv <= 0 || fervura <= 0) return 0;
+  const sh = c.r * (0.3 + 0.5 * suave(0.2, 1.2, f.v));
+  const sx = c.bx - c.ax, sz = c.bz - c.az;
+  const l2 = sx * sx + sz * sz;
+  const px0 = x - f.fx * sh - c.ax, pz0 = z - f.fz * sh - c.az;
+  const t = l2 > 1e-9 ? Math.min(1, Math.max(0, (px0 * sx + pz0 * sz) / l2)) : 0;
+  const dq = Math.hypot(px0 - sx * t, pz0 - sz * t);
+  const rb = 1.3 * c.r + 0.15;
+  return Math.exp(-((dq / rb) ** 2)) * fervura * kv;
+}
+
+/**
+ * B45b: ganho da onda do animal pela correnteza onde o epicentro nasceu
+ * (|c|, u/s). No rio a onda vive menos (é levada e se espalha) e disputa com
+ * os riscos claros da correnteza; o ganho a devolve ao contraste do lago.
+ */
+export function ganhoRioEpicentro(cv: number): number {
+  return 1 + 0.9 * suave(0.1, 0.8, cv);
+}
+
+/** Vida (s) do epicentro do animal no B45 pela correnteza onde nasceu. */
+export function vidaEpicentroB45(cv: number): number {
+  return 3.6 / (1 + 0.3 * cv);
+}
+
 /**
  * Espelho da onda de um epicentro do animal no B45 (sem ruído): a crista do
  * círculo de raio 0,18 + c·idade (c = min(1,2; |U|/3)), centrado onde nasceu
@@ -477,7 +595,7 @@ export function ondaEpicentroB45(
 ): number {
   const idade = tempo - e.t0;
   const cv = Math.hypot(e.cx ?? 0, e.cz ?? 0);
-  const vidaMax = 3.6 / (1 + 0.5 * cv);
+  const vidaMax = vidaEpicentroB45(cv);
   if (idade < 0 || idade >= vidaMax) return 0;
   const vida = 1 - idade / vidaMax;
   const rx = x - (e.cx ?? 0) * idade - e.x, rz = z - (e.cz ?? 0) * idade - e.z;
@@ -494,7 +612,7 @@ export function ondaEpicentroB45(
     const tg = ((rx * e.dx + rz * e.dz) / (d * vRel) - c / vRel) / ab;
     angular = Math.exp(-tg * tg);
   }
-  return Math.exp(-faixa * faixa) * angular * vida ** 1.5 * e.forca / (1 + raio * 0.35);
+  return Math.exp(-faixa * faixa) * angular * vida ** 1.5 * e.forca * ganhoRioEpicentro(cv) / (1 + raio * 0.35);
 }
 
 /**
@@ -517,6 +635,8 @@ export interface ObstaculoComCorrente {
   cap?: Capsula;
   corr?: Correnteza;
   pedra?: boolean;
+  /** B45b: inteira abaixo da água (só o "boil", sem V): o botão a deixa por último. */
+  fervura?: number;
 }
 
 /**
@@ -524,13 +644,21 @@ export interface ObstaculoComCorrente {
  * `null` se nenhum objeto da janela está em água corrente (v ≥ 0,35 u/s).
  */
 export function pedraNoRio<T extends ObstaculoComCorrente>(
-  lista: readonly T[], molhado?: (x: number, z: number) => boolean,
+  lista: readonly T[], molhado?: (x: number, z: number) => boolean, aberta?: (x: number, z: number) => boolean,
 ): T | null {
   let melhor: T | null = null;
-  let nota = 0;
+  let nota = -Infinity;
   for (const o of lista) {
     const v = o.corr?.v ?? 0;
     if (!o.cap || v < 0.35) continue;
+    // B45b: com `aberta`, a pedra sob copa (salgueiro na semente 42) perde
+    // para qualquer uma a céu aberto: o centro e o V rio abaixo sem copa.
+    let ceu = 0;
+    if (aberta) {
+      const mx = (o.cap.ax + o.cap.bx) / 2, mz = (o.cap.az + o.cap.bz) / 2;
+      const f = o.corr ?? { fx: 0, fz: 1, v: 0 };
+      for (const s of [0, 1.5, 3]) ceu += aberta(mx + f.fx * s, mz + f.fz * s) ? 1 : 0;
+    }
     // B45: com `molhado`, conta a água em volta (8 pontos a r + 0,5 u): a
     // pedra da beira com o rio de um lado só mostra metade do padrão.
     let agua = 0;
@@ -538,7 +666,7 @@ export function pedraNoRio<T extends ObstaculoComCorrente>(
       const mx = (o.cap.ax + o.cap.bx) / 2, mz = (o.cap.az + o.cap.bz) / 2;
       for (let k = 0; k < 8; k++) agua += molhado(mx + Math.cos(k * Math.PI / 4) * (o.cap.r + 0.5), mz + Math.sin(k * Math.PI / 4) * (o.cap.r + 0.5)) ? 1 : 0;
     }
-    const n = v + (o.pedra ? 10 : 0) + agua * 0.5;
+    const n = v + (o.pedra ? 10 : 0) + agua * 0.5 + ceu * 20 - ((o.fervura ?? 0) > 0 ? 100 : 0);
     if (n > nota) { nota = n; melhor = o; }
   }
   return melhor;

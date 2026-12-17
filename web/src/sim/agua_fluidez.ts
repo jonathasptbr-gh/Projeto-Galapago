@@ -11,7 +11,7 @@
  */
 
 import { COMPRIMENTO_CAIDO } from './caidos_malha';
-import { correntezaNoObstaculo, type Capsula, type Correnteza } from './agua_esteira';
+import { ALTURA_PEDRA, correntezaNoObstaculo, secaoPedra, secaoTronco, type Capsula, type Correnteza, type SecaoNaAgua } from './agua_esteira';
 
 /** Velocidade mínima da correnteza (u/s): rio plano ainda escorre. */
 export const CORRENTEZA_MIN = 0.3;
@@ -268,6 +268,13 @@ export interface ObstaculoAgua {
   cap?: Capsula;
   corr?: Correnteza;
   pedra?: boolean;
+  /**
+   * B45b: a força do padrão (0..1) pela parte do objeto fora d'água e a
+   * fervura (0..1) do objeto inteiro abaixo dela (só o "boil", sem anel nem
+   * V). Ausentes = 1 e 0 (o objeto de pé na água, como antes).
+   */
+  forca?: number;
+  fervura?: number;
 }
 
 /** Item de flora (só o que a regra lê). */
@@ -279,6 +286,9 @@ export interface ItemObstaculo {
   x: number;
   z: number;
   escala: readonly number[];
+  /** B45b: a base do item (y de mundo) e a inclinação do tronco ([ângulo, dx, dz]); sem y, a pegada inteira. */
+  y?: number;
+  inclina?: readonly number[];
   /** Escombro de cratera: submerso quando ela enche, sem anel nem espuma (A7b). */
   escombro?: boolean;
 }
@@ -302,19 +312,46 @@ export function obstaculosNaAgua(
     if (k === undefined || it.escombro) continue;
     const raio = k * Math.max(...it.escala.map((v) => Math.abs(v)), 0);
     if (!(raio > 0)) continue;
-    const cap = capsulaDoItem(it);
-    const toca = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) =>
-      aguaEm(it.x + dx * raio, it.z + dz * raio) != null) ||
-      [0.25, 0.5, 0.75, 1].some((t) => aguaEm(cap.ax + (cap.bx - cap.ax) * t, cap.az + (cap.bz - cap.az) * t) != null);
+    const pe = capsulaDoItem(it);
+    let nivel = Number.NaN;
+    const molha = (x: number, z: number): boolean => {
+      const a = aguaEm(x, z);
+      if (a == null) return false;
+      // B45b: o nível da primeira água achada (o centro vem primeiro).
+      if (Number.isNaN(nivel) && typeof (a as { nivel?: unknown }).nivel === 'number') nivel = (a as { nivel: number }).nivel;
+      return true;
+    };
+    const toca = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => molha(it.x + dx * raio, it.z + dz * raio)).some(Boolean) ||
+      [0.25, 0.5, 0.75, 1].map((t) => molha(pe.ax + (pe.bx - pe.ax) * t, pe.az + (pe.bz - pe.az) * t)).some(Boolean);
     if (!toca) continue;
+    // B45b: a seção na linha d'água (a base e a altura do objeto contra o nível).
+    const secao = secaoDoItem(it, pe, nivel);
+    if (!secao) continue;
+    const cap = secao.cap;
     // R8: a correnteza no objeto (a mais rápida em volta dele), uma vez aqui.
     const corr = correntezaNoObstaculo(cap, (x, z) => {
       const a = aguaEm(x, z);
       return eAguaFluxo(a) ? fluxoVisual(a, x, z, []) : null;
     });
-    out.push({ x: it.x, z: it.z, raio, cap, corr, pedra: it.tipo === 'rocha' });
+    const o: ObstaculoAgua = { x: it.x, z: it.z, raio, cap, corr, pedra: it.tipo === 'rocha' };
+    if (secao.forca < 1) o.forca = secao.forca;
+    if (secao.fervura > 0) o.fervura = secao.fervura;
+    out.push(o);
   }
   return out;
+}
+
+/**
+ * B45b: a seção do item na linha d'água `nivel` (`secaoPedra`,
+ * `secaoTronco`). Sem a base (`y`) ou sem nível, a pegada inteira de antes.
+ */
+export function secaoDoItem(it: ItemObstaculo, pe: Capsula, nivel: number): SecaoNaAgua | null {
+  if (typeof it.y !== 'number' || !Number.isFinite(nivel)) return { cap: pe, forca: 1, fervura: 0 };
+  const sx = Math.abs(it.escala[0] ?? 1), sy = Math.abs(it.escala[1] ?? sx);
+  if (it.tipo === 'tronco_caido') {
+    return secaoTronco(pe, it.y, (RAIO_TRONCO[it.malha ?? ''] ?? 0.16) * sx, it.inclina?.[0] ?? 0, nivel);
+  }
+  return secaoPedra(pe, it.y, ALTURA_PEDRA * sy, nivel);
 }
 
 const eAguaFluxo = (a: unknown): a is AguaFluxo =>
@@ -333,7 +370,8 @@ export function capsulaDoItem(it: ItemObstaculo): Capsula {
   const ux = Math.cos(g), uz = -Math.sin(g);
   const sx = Math.abs(it.escala[0] ?? 1), sz = Math.abs(it.escala[2] ?? sx);
   if (it.tipo === 'tronco_caido') {
-    const L = (COMPRIMENTO_CAIDO[it.malha ?? ''] ?? 3.7) * sx;
+    // B45b: inclinado (a ponta descendo para a água), o comprimento no chão encurta.
+    const L = (COMPRIMENTO_CAIDO[it.malha ?? ''] ?? 3.7) * sx * Math.cos(it.inclina?.[0] ?? 0);
     const r = (RAIO_TRONCO[it.malha ?? ''] ?? 0.16) * sx;
     return { ax: it.x, az: it.z, bx: it.x + ux * L, bz: it.z + uz * L, r };
   }

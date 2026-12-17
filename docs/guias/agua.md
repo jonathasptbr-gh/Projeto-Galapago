@@ -492,6 +492,55 @@ fica sob um salgueiro na semente 42: quase nada nas duas) e
 nascem na margem: metade do padrão cai em terra ou sob o capim; por isso os
 botões preferem o objeto com mais água em volta.
 
+### B45b: o objeto meio afundado, o V no rio e a espuma
+
+- **Seção na linha d'água** (`secaoPedra`, `secaoTronco` em
+  [`sim/agua_esteira.ts`](../../web/src/sim/agua_esteira.ts); `secaoDoItem` em
+  `obstaculosNaAgua`, no chunk e no Worker, junto com a correnteza): o padrão
+  nasce do corte do objeto no nível, não da pegada no chão. Pedra: meio
+  elipsoide de altura 0,78 × escala (`ALTURA_PEDRA`) sobre a base do item; com
+  h = nível − base, o corte encolhe por √(1 − (h/H)²) (a esfera de raio R corta
+  √(R² − (nível − centro)²)) e a força cai por √(1 − h/H). Base acima da água
+  (pedra da beira em chão seco): a pegada inteira. Tronco: o cilindro inclinado
+  (raio 0,28 × escala) só corta onde |nível − eixo| < raio — a cápsula fica
+  nesse trecho, com a largura √(raio² − (nível − eixo)²); a raiz em terra sai, e
+  todo acima da água (ponte) não marca. Na semente 42, das ~31 peças na água,
+  a maioria das pedras fica com força 0,3–0,8 e 6 ficam submersas.
+- **Inteiro abaixo da água:** só o "boil" (`aguaFervuraB45`, espelho
+  `fervuraEm`): lombada larga e lisa 0,3–0,8 r rio abaixo, manchas claras que
+  sobem levadas pela água, sem anel, contato nem V; some com ~0,25 + 0,5·H de
+  lâmina por cima e na água parada.
+- **Sem uniform nova:** no B45 o tamanho de `uAguaObstFlu.xy` leva a força
+  (0..1) ou, acima de 1,5, 2 + a fervura; `.w` segue com o r do corte. R8 e
+  ANTIGO recebem a direção unitária.
+- **V do animal no rio:** a onda do epicentro ganha `ganhoRioEpicentro`
+  (1 + 0,9·suave(0,1; 0,8; |c|), até 1,9×) e vive 3,6/(1 + 0,3|c|) s (era
+  0,5|c|): no rio ela lê pelo menos como no lago (teste), por cima dos riscos
+  da correnteza.
+- **Pedra e tronco da margem pela metade:** diagnóstico na semente 42 (8
+  objetos de rio): de 18% a 86% do padrão cai sobre água, e **nenhum** ponto
+  sobre água fica sem triângulo da lâmina — não há corte pela beira da malha
+  nem pelo anel seco; o que falta é terra, e fica.
+- **LOBO NO RIO COM PEDRA:** `pedraNoRio` ganhou o predicado `aberta` (o
+  `abrigoEm` do `main` < 0,2 no centro e a 1,5 e 3 u rio abaixo): a pedra a
+  céu aberto vence a de baixo do salgueiro; a submersa (só ferve) fica por
+  último.
+- **Espuma:** a 720p (S24 por software) a espuma mais clara do V lia bege e
+  translúcida, p98 a 1,32× a luminância da água. A cor sobe 1,3× a irradiância
+  (`ESPUMA_BRILHO`: a espuma espalha mais luz que a água lisa) e a espuma do
+  fluxo e do rastro cobre por 1 − (1 − e)^1,4 (`ESPUMA_CURVA`), com teto 0,99
+  (`uAguaEspumaForca` × 2,2): p98 a 1,41× e 8% da área clara (era 2,8%), no
+  mesmo quadro do nado. A cor `#eaf4dc` e a força 0,45 do estilo não mudaram.
+
+[Testes](../../web/tests/b45_rastro.test.ts) (B45b): raio da esfera cortada,
+força caindo, submersa só fervendo, tronco no trecho molhado, corte em
+`obstaculosNaAgua`, a força no tamanho da direção, onda no rio ≥ no lago, céu
+aberto no botão. Capturas: `banco_b45b.jpg` (GLSL real, B45 × B45b: pedra 3/4
+afundada, submersa, tronco), `nado_rio_b45_b45b.jpg` (0.1.125 × B45b, LOBO
+NADANDO NO RIO) e `pedra_botao_b45_b45b.jpg` (o botão: antes sob o salgueiro,
+depois a céu aberto, com o capim da beira na frente). FPS e cor no aparelho
+não medidos.
+
 ## Respingos de caminhada (A5d)
 
 [`sim/agua_respingos.ts`](../../web/src/sim/agua_respingos.ts) mantém gotas

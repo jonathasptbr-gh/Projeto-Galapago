@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  KELVIN_MEIA_ABERTURA, RAZAO_KELVIN, avancarEsteira, criarEsteira, forcasObstaculo, lambdaTransversal, localObstaculo,
+  ALTURA_PEDRA, KELVIN_MEIA_ABERTURA, RAZAO_KELVIN, avancarEsteira, fervuraEm, ganhoRioEpicentro, pedraNoRio, secaoPedra, secaoTronco, vidaEpicentroB45, criarEsteira, forcasObstaculo, lambdaTransversal, localObstaculo,
   obstaculoB45Em, ondaEpicentroB45, proaAnimal, redemoinhosKarman, rotaDeNado, ruaDeKarman, tanAberturaB45, troncoNaAgua,
   type AguaNado, type Capsula, type Correnteza,
 } from '../src/sim/agua_esteira';
-import { avancarRastroAgua, criarRastroAgua, type AmostraRastro } from '../src/sim/agua_fluidez';
+import { avancarRastroAgua, criarRastroAgua, obstaculosNaAgua, type AmostraRastro } from '../src/sim/agua_fluidez';
 import { ESTILO_RASTRO_AGUA, atualizarFluidezAgua, materialAguaRasa } from '../src/agua_relevo_view';
 
 const pedra: Capsula = { ax: -0.12, az: 0, bx: 0.12, bz: 0, r: 0.34 };
@@ -278,5 +278,169 @@ describe('B45 — shader, uniforms e botões', () => {
     expect(l.de[0]).toBeGreaterThanOrEqual(20);
     expect(Math.hypot(l.para[0] - l.de[0], l.para[1] - l.de[1])).toBeGreaterThanOrEqual(3);
     expect(rotaDeNado(() => null, 0, 0, true, 5)).toBeNull();
+  });
+});
+
+describe('B45b — o objeto meio afundado: a seção na linha d\'água', () => {
+  const R = 0.5;
+  const bola: Capsula = { ax: 0, az: 0, bx: 0, bz: 0, r: R };
+
+  it('pedra: o raio na linha d\'água é o da esfera cortada, √(R² − (nível − centro)²), e a força cai ao afundar', () => {
+    // Meia esfera de raio R (altura R, base em y = 0): a conta é a da esfera exata.
+    for (const h of [0.05, 0.2, 0.3, 0.375, 0.45]) {
+      const s = secaoPedra(bola, 0, R, h)!;
+      expect(s.cap.r).toBeCloseTo(Math.sqrt(R * R - h * h), 10);
+      expect(s.fervura).toBe(0);
+    }
+    // 3/4 dentro d'água: o círculo do topo NÃO tem o raio todo.
+    const tres = secaoPedra(bola, 0, R, 0.75 * R)!;
+    expect(tres.cap.r).toBeLessThan(0.7 * R);
+    expect(tres.forca).toBeCloseTo(0.5, 10);
+    // A força cai conforme afunda.
+    let antes = 2;
+    for (let h = 0.01; h < R; h += 0.05) {
+      const s = secaoPedra(bola, 0, R, h)!;
+      expect(s.forca).toBeLessThan(antes);
+      antes = s.forca;
+    }
+    // Base acima da água (pedra na beira, chão seco embaixo): a pegada inteira, força cheia.
+    expect(secaoPedra(bola, 0.1, R, 0)).toEqual({ cap: bola, forca: 1, fervura: 0 });
+    // Pedra alongada (cápsula): o segmento encolhe junto, em volta do centro.
+    const ovo: Capsula = { ax: -0.2, az: 0, bx: 0.2, bz: 0, r: 0.4 };
+    const o = secaoPedra(ovo, 0, 0.6, 0.3)!;
+    const q = Math.sqrt(1 - 0.25);
+    expect(o.cap.bx - o.cap.ax).toBeCloseTo(0.4 * q, 10);
+    expect(o.cap.r).toBeCloseTo(0.4 * q, 10);
+  });
+
+  it('pedra inteira abaixo da água: só a fervura (sem força de anel ou V), sumindo com a lâmina por cima', () => {
+    const raso = secaoPedra(bola, 0, R, R + 0.02)!;
+    expect(raso.forca).toBe(0);
+    expect(raso.fervura).toBeGreaterThan(0.9);
+    const fundo = secaoPedra(bola, 0, R, R + 0.3)!;
+    expect(fundo.fervura).toBeLessThan(raso.fervura);
+    expect(secaoPedra(bola, 0, R, R + 2)).toBeNull();
+    // O boil: lombada lisa rio abaixo do objeto, parada no tempo, nada na água parada.
+    const f = rio(0.8);
+    const c = raso.cap;
+    expect(fervuraEm(0.25, 0, c, f, 1)).toBeGreaterThan(fervuraEm(-0.25, 0, c, f, 1));
+    expect(fervuraEm(0.2, 0, c, rio(0), 1)).toBe(0);
+    // Sem anel: decresce do centro (deslocado) para fora, em qualquer direção.
+    // O centro do boil: 0,3–0,8 r rio abaixo (a 0,8 u/s, suave(0,2; 1,2; 0,8) = 0,648).
+    const sh = c.r * (0.3 + 0.5 * 0.648);
+    for (const ang of [0, 1, 2, 3, 4, 5]) {
+      let ant = Infinity;
+      for (let d = 0.05; d < 1.5; d += 0.1) {
+        const v = fervuraEm(sh + Math.cos(ang) * d, Math.sin(ang) * d, c, f, 1);
+        expect(v).toBeLessThanOrEqual(ant + 1e-9);
+        ant = v;
+      }
+    }
+  });
+
+  it('tronco inclinado: a cápsula só no trecho que cruza a água, a largura cheia onde o eixo cruza o nível', () => {
+    // Raiz em (0, 0) na base y = 0,3, 4 u para +x, descendo 0,15 rad; raio 0,2; nível 0.
+    const cap: Capsula = { ax: 0, az: 0, bx: 4, bz: 0, r: 0.2 };
+    const tg = Math.tan(0.15);
+    const s = secaoTronco(cap, 0.3, 0.2, 0.15, 0)!;
+    expect(s.forca).toBe(1);
+    expect(s.cap.r).toBeCloseTo(0.2, 6);
+    // O fundo toca a água em d = 0,3/tg; o topo afunda em d = 0,7/tg (> 4: a ponta fica com o topo de fora).
+    expect(s.cap.ax).toBeCloseTo(0.3 / tg + 0.2, 6);
+    expect(s.cap.bx).toBeCloseTo(4, 6);
+    // A raiz em terra, acima da água, não entra.
+    expect(s.cap.ax).toBeGreaterThan(2);
+    // Deitado reto com o eixo 0,1 acima do nível: a largura do corte é √(r² − 0,1²).
+    const reto = secaoTronco(cap, -0.1, 0.2, 0, 0)!;
+    expect(reto.cap.r).toBeCloseTo(Math.sqrt(0.04 - 0.01), 10);
+    expect(reto.cap.ax).toBe(0);
+    expect(reto.cap.bx).toBe(4);
+    // Todo acima da água (ponte): nada; todo abaixo: a fervura.
+    expect(secaoTronco(cap, 1, 0.2, 0.05, 0)).toBeNull();
+    const fundo = secaoTronco(cap, -0.5, 0.2, 0.05, 0)!;
+    expect(fundo.forca).toBe(0);
+    expect(fundo.fervura).toBeGreaterThan(0);
+  });
+
+  it('obstaculosNaAgua corta no chunk pela base e pelo nível; sem y, a pegada de antes', () => {
+    const agua = (x: number, z: number) => (Math.hypot(x, z) < 5 ? { nivel: 1, direcao: { x: 1, y: 0 }, declive: 0.03, tipo: 'rio' as const } : null);
+    const base = { tipo: 'rocha', x: 0, z: 0, escala: [0.5, 0.5, 0.5], giro: 0 };
+    const [inteira] = obstaculosNaAgua([base], agua);
+    expect(inteira.forca).toBeUndefined();
+    const H = ALTURA_PEDRA * 0.5;
+    const [meia] = obstaculosNaAgua([{ ...base, y: 1 - 0.75 * H }], agua);
+    expect(meia.cap!.r).toBeCloseTo(inteira.cap!.r * Math.sqrt(1 - 0.75 ** 2), 6);
+    expect(meia.forca).toBeCloseTo(0.5, 6);
+    expect(meia.corr!.v).toBeGreaterThan(0.3);
+    const [afundada] = obstaculosNaAgua([{ ...base, y: 1 - H - 0.05 }], agua);
+    expect(afundada.forca).toBe(0);
+    expect(afundada.fervura).toBeGreaterThan(0.5);
+    expect(obstaculosNaAgua([{ ...base, y: -3 }], agua)).toHaveLength(0);
+  });
+
+  it('shader: a força vai no tamanho da direção (sem uniform nova) e o afundado só ferve', () => {
+    const mat = materialAguaRasa(undefined, { contorno: true });
+    const shader = {
+      uniforms: {} as Record<string, unknown>,
+      vertexShader: '#include <common>\n#include <begin_vertex>',
+      fragmentShader: '#include <common>\n#include <color_fragment>\n' +
+        'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
+    };
+    mat.onBeforeCompile(shader as never, undefined as never);
+    const fs = shader.fragmentShader;
+    expect(fs).toContain('float aguaFervuraB45(');
+    expect(fs).toContain('bool afundado = fm > 1.5;');
+    const fn = fs.slice(fs.indexOf('float aguaFervuraB45('), fs.indexOf('// B2 (revisão da A4)'));
+    for (const m of fn.matchAll(/smoothstep\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,/g)) expect(Number(m[1])).toBeLessThan(Number(m[2]));
+    const u = shader.uniforms as Record<string, { value: { x: number; y: number; z: number; w: number }[] }>;
+    const cap = { ax: 0, az: 0, bx: 0, bz: 0, r: 0.3 };
+    const corr = { fx: 0.6, fz: 0.8, v: 0.9 };
+    ESTILO_RASTRO_AGUA.modo = 'b45';
+    atualizarFluidezAgua({ chuva: 0, criatura: null, epicentros: [], obstaculos: [
+      { x: 0, z: 0, raio: 0.4, cap, corr },
+      { x: 0, z: 0, raio: 0.4, cap, corr, forca: 0.5 },
+      { x: 0, z: 0, raio: 0.4, cap, corr, forca: 0, fervura: 0.7 },
+    ] });
+    const fl = u.uAguaObstFlu.value;
+    expect(Math.hypot(fl[0].x, fl[0].y)).toBeCloseTo(1, 6);
+    expect(Math.hypot(fl[1].x, fl[1].y)).toBeCloseTo(0.5, 6);
+    expect(Math.hypot(fl[2].x, fl[2].y)).toBeCloseTo(2.7, 6);
+    expect(fl[1].x / fl[1].y).toBeCloseTo(0.75, 6);
+    expect(fl[1].w).toBe(0.3);
+    ESTILO_RASTRO_AGUA.modo = 'r8';
+    atualizarFluidezAgua({ chuva: 0, criatura: null, epicentros: [], obstaculos: [{ x: 0, z: 0, raio: 0.4, cap, corr, forca: 0.5 }] });
+    expect(Math.hypot(fl[0].x, fl[0].y)).toBeCloseTo(1, 6);
+    ESTILO_RASTRO_AGUA.modo = 'b45';
+  });
+});
+
+describe('B45b — o V do animal no rio e a pedra a céu aberto', () => {
+  it('no rio a onda do animal lê pelo menos como no lago (ganho pela correnteza)', () => {
+    const passo = { x: 0, z: 0, t0: 0, forca: 1, dx: 1.2, dz: 0 };
+    const pico = (cx: number, idade: number): number => {
+      let m = 0;
+      for (let x = -3; x <= 3; x += 0.01) for (let z = -2; z <= 2; z += 0.05) {
+        m = Math.max(m, ondaEpicentroB45(x + cx * idade, z, { ...passo, cx, cz: 0 }, idade));
+      }
+      return m;
+    };
+    for (const idade of [0.3, 0.8, 1.5]) expect(pico(-0.8, idade)).toBeGreaterThanOrEqual(pico(0, idade));
+    expect(ganhoRioEpicentro(0)).toBe(1);
+    expect(ganhoRioEpicentro(1)).toBeCloseTo(1.9, 10);
+    expect(vidaEpicentroB45(0.8)).toBeGreaterThan(3.6 / (1 + 0.5 * 0.8));
+  });
+
+  it('LOBO NO RIO COM PEDRA prefere a pedra sem copa por cima', () => {
+    const corr = { fx: 1, fz: 0, v: 0.6 };
+    const sob = { cap: { ax: 0, az: 0, bx: 0, bz: 0, r: 0.3 }, corr: { ...corr, v: 1.2 }, pedra: true };
+    const aberta = { cap: { ax: 20, az: 0, bx: 20, bz: 0, r: 0.3 }, corr, pedra: true };
+    expect(pedraNoRio([sob, aberta])).toBe(sob);
+    expect(pedraNoRio([sob, aberta], undefined, (x) => x > 10)).toBe(aberta);
+    // Sem nenhuma a céu aberto, a regra de antes.
+    expect(pedraNoRio([sob, aberta], undefined, () => false)).toBe(sob);
+    // A pedra inteira abaixo da água (só ferve, sem V) fica por último, mesmo a céu aberto.
+    const afundada = { ...aberta, fervura: 0.8 };
+    expect(pedraNoRio([sob, afundada], undefined, (x) => x > 10)).toBe(sob);
+    expect(pedraNoRio([afundada])).toBe(afundada);
   });
 });
