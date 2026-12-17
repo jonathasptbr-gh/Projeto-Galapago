@@ -51,7 +51,7 @@ raso — só assim a sessão sabe o que pode economizar ou deixar para depois.
 
 Mantida pela gerência. **Duas frentes, uma sessão por vez em cada**
 (operador, 2026-12-16: a fila de otimização deixa de rodar em 4 frentes;
-fica uma só, ao lado do esqueleto). **Abertura automática — LIGADA de novo** (operador, 2026-12-17: "Pode rodar no automático com até 4 sessões ativas"; esteve suspensa de 2026-12-16 a 2026-12-17; item com "espera o sim" na linha continua esperando) (operador, 2026-12-16, com o
+fica uma só, ao lado do esqueleto). **Abertura automática — LIGADA de novo** (operador, 2026-12-17: "Pode rodar no automático com até 4 sessões ativas"; esteve suspensa de 2026-12-16 a 2026-12-17. **Ampliada (operador, 2026-12-17, até segunda ordem):** "tudo que já está bem definido e descrito, basicamente todo lote detalhado, está na lista de seguir automaticamente" — item com conceito fechado e lote detalhado abre sozinho na sua vez, sem pedir o "sim"; item sem conceito fechado continua esperando, e lacuna de desenho continua indo ao operador em perguntas) (operador, 2026-12-16, com o
 limite semanal liberado): quando uma sessão entrega, a gerência confere,
 publica e abre sozinha o próximo item que não divide arquivos com as que
 rodam, sem pedir o "sim", até **4** sessões ao mesmo tempo (operador, 2026-12-16: o teto voltou de 5 para 4; com 5 rodando, nada abre até baixarem para 3). Ordem: E3 depois
