@@ -211,6 +211,9 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
           sombraJunco: [clicar('testeSombraJunco'), g.otim.sombraJunco, localStorage.getItem('galapago-teste-sombra-junco')],
           // B38: a força do sopro do bote (1× → 2× → DESLIGADO → 1×).
           sopro: [clicar('testeSoproBote'), localStorage.getItem('galapago-teste-sopro-bote'), clicar('testeSoproBote'), clicar('testeSoproBote')],
+          // B40: a faixa do junco na água (A → B → C → A).
+          faixa: [document.getElementById('testeFaixaJunco').textContent, clicar('testeFaixaJunco'),
+            localStorage.getItem('galapago-teste-faixa-junco'), clicar('testeFaixaJunco'), clicar('testeFaixaJunco')],
         };
         g.pipeline.render(g.world.group.parent, g.rig.camera);
         for (let i = 0; i < 4; i++) clicar('testeNitidez');
@@ -232,6 +235,8 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       expect(testes.contorno).toEqual(['CONTORNO DO CAMINHO: ON', true, '1']);
       expect(testes.juncoLonge).toEqual(['JUNCO DE LONGE: ANTIGO', false, '0']);
       expect(testes.sombraJunco).toEqual(['SOMBRA DO JUNCO: OFF', false, '0']);
+      expect(testes.faixa).toEqual(['FAIXA DO JUNCO: A (0,6 · 1,2 u)', 'FAIXA DO JUNCO: B (0,75 · 1,2 u)', 'B',
+        'FAIXA DO JUNCO: C (0,6 · 2 u)', 'FAIXA DO JUNCO: A (0,6 · 1,2 u)']);
       expect(testes.sopro).toEqual(['SOPRO DO BOTE: 2×', '2', 'SOPRO DO BOTE: DESLIGADO', 'SOPRO DO BOTE: 1×']);
       expect(testes.volta).toEqual([1, true, true, true, true, true, false, true, true]);
       expect(testes.perdido).toBe(false);

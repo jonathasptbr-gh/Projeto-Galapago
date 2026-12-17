@@ -38,6 +38,7 @@ import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
 import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo, plantasDaBeiraDoRelevo } from './relevo';
 import { cartoesDaBeira, MOLHO_RAIO } from './beira_plantas';
+import { FAIXA_JUNCO, faixaDoJuncoNoChunk, pesDeJuncoNaArea } from './abrigo_junco';
 import { fendaDaLaje, LARGURA_BANCO, rochaDaLaje } from './hidrografia';
 import { ruidoValor } from './ruido';
 import { AVANCO_MAX, ONDA_AMP, beiraAnda, inclinacaoEm, microRelevoEm, receitaDaBeira } from '../beira_viva';
@@ -583,6 +584,17 @@ export function gramaDosChunks(
   );
   const porChunk = repartir(lote, chunks, crs);
   if (estilo) for (const g of porChunk) estilizarLote(g.lote, estilo);
+  // B40: a faixa do junco na água, com os pés até o alcance fora dos chunks
+  // (a faixa do vizinho entra sem corte na divisa).
+  const pes = pesDeJuncoNaArea(
+    cx0 * TAMANHO_CHUNK, cz0 * TAMANHO_CHUNK, (cx1 + 1) * TAMANHO_CHUNK, (cz1 + 1) * TAMANHO_CHUNK, semente, FAIXA_JUNCO.alcance,
+  );
+  if (pes.length) {
+    for (const g of porChunk) {
+      const f = faixaDoJuncoNoChunk(g.cx, g.cz, semente, pes);
+      if (f) g.lote.faixaJunco = f;
+    }
+  }
   return porChunk;
 }
 
@@ -808,6 +820,7 @@ export function buffersDoLote(lote: LoteGrama): ArrayBuffer[] {
     lote.matrizesBeira.buffer as ArrayBuffer,
     lote.tonsBeira.buffer as ArrayBuffer,
     ...(lote.aguaBeira ? [lote.aguaBeira.buffer as ArrayBuffer] : []),
+    ...(lote.faixaJunco ? [lote.faixaJunco.buffer as ArrayBuffer] : []),
     lote.baldes.cortesBeira.buffer as ArrayBuffer,
     lote.baldes.yMin.buffer as ArrayBuffer,
     lote.baldes.yMax.buffer as ArrayBuffer,

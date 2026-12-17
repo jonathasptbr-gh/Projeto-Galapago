@@ -1773,7 +1773,7 @@ verificado: o FPS no aparelho; se o junco ainda some no capim alto da beira
 do rio na escala padrão (nas capturas do `--lobo 131,190` ele lê pouco); a
 pegada da criatura não dobra o junco (a grama dobra); o nenúfar no gelo.
 
-### Junco de longe e sombra do facho (R4/R5)
+### Junco de longe e faixa de abrigo na água (R4/B40)
 
 - **Mip pintado** (R4, [grama_textura](../../web/src/grama_textura.ts),
   `JUNCO_LONGE` e `mipsDaBeira`): a cadeia de mips do atlas da beira é feita
@@ -1787,28 +1787,35 @@ pegada da criatura não dobra o junco (a grama dobra); o nenúfar no gelo.
   preservada, à la alpha-to-coverage): fecha as hastes numa mancha escura e
   custa ALU no fragmento. Capturas em
   [docs/estudos/juncos](../estudos/juncos/).
-- **Sombra do facho** (R5, [grama_view](../../web/src/grama_view.ts),
-  `SOMBRA_JUNCO` e `geometriaSombraJunco`): um quadrado deitado por plano de
-  junco, no pé, com uma mancha macia calculada no shader (sem textura), que
-  MULTIPLICA a cor da tela por até 1 − 0,4 depois da água (`renderOrder` 4),
-  com teste de profundidade e sem escrever nela: as manchas do molho se somam
-  no formato da touceira, mais escura no miolo; a haste à frente não
-  escurece. Uma chamada por chunk com junco; sem passe de sombra.
-- **Na superfície da água** (R5b, pedido na 0.1.77; `alturaSombraJunco`): com o pé
-  submerso a mancha deita no NÍVEL da água (+ 0,015 u), escurecendo o pé onde
-  a haste corta a água; antes deitava no leito e se via deslocada, no fundo
-  do lago. Na margem seca (e no raso que a crista da onda molha) fica no pé,
-  como antes: `max(pé + 0,1; nível + 0,015)`. O nível vem do gerador:
-  `PlantaBeira.agua` (no raso, o do ponto; na borda da terra, o da linha
-  d'água) → `CartaoBeira.agua` → `LoteGrama.aguaBeira` (1 número por cartão,
-  ordenado com os tons e repartido por chunk). Ordem: a lâmina (3) copia o
-  fundo para a refração e o reflexo ANTES de desenhar; a mancha (4) vem
-  depois, então não entra na cópia nem aparece duas vezes. Capturas em
-  [docs/estudos/juncos](../estudos/juncos/) (`sombra_superficie_*`).
+- **Faixa do junco na água** (B40, operador 2026-12-17: "Faixa contínua";
+  [abrigo_junco](../../web/src/sim/mapa/abrigo_junco.ts) e
+  [grama_view](../../web/src/grama_view.ts), malha `sombra-junco`): uma faixa
+  escura e macia NA SUPERFÍCIE da água ao longo de toda a touceira — a zona de
+  abrigo de peixes e sapos da microfauna (E3d). Substitui a mancha por plano
+  do R5/R5b, que ficava no pé (~0,4 u) e as hastes (1,1–1,45 u) cobriam quase
+  toda na câmera do jogo: só um aro de ~0,1–0,2 u sobrava na água aberta.
+  - O worker (`gramaDosChunks`) junta os pés dos planos de junco com água
+    perto (`CartaoBeira.agua`), com folga do alcance em volta dos chunks (a
+    faixa do vizinho entra sem corte na divisa), e monta por chunk uma grade
+    de 0,5 u (`faixaDoJunco`, `LoteGrama.faixaJunco`): por vértice a
+    distância ao pé mais perto e quanto a água cobre o chão (`aguaEm`: 0 no
+    seco, 1 a partir de 0,06 u de lâmina). Só as células perto de junco com
+    água; y = nível + 0,015 u. Fora da água não há faixa.
+  - O shader multiplica a cor da tela por `1 − força × (1 − suave(d /
+    largura)) × água`, depois da água (`renderOrder` 4: a lâmina 3 já copiou
+    o fundo para a refração e o reflexo), com teste de profundidade e sem
+    escrever nela. Uma chamada por chunk; força e largura são uniforms.
+  - Padrão A: força 0,6, largura 1,2 u (a malha cobre até 2 u).
+  - Para a sim: `abrigoJuncoEm(x, z, semente)` dá 0–1, a mesma conta com a
+    largura padrão (aceita a lista de pés de uma área, `pesDeJuncoNaArea`).
+  - Captura (semente 42, lobo em 167, 217; à esquerda a mancha R5b, à
+    direita a faixa A): [faixa_b40_antes_depois](../estudos/juncos/faixa_b40_antes_depois.jpg).
 - Botões em ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **JUNCO DE LONGE:
-  NOVO/ANTIGO** (`OTIM.juncoLonge`, `?juncoLonge=0`) e **SOMBRA DO JUNCO:
-  ON/OFF** (`OTIM.sombraJunco`, `?sombraJunco=0`). O TESTE DE GPU mede a
-  sombra na etapa `grama-sem-sombra-junco`.
+  NOVO/ANTIGO** (`OTIM.juncoLonge`, `?juncoLonge=0`), **SOMBRA DO JUNCO:
+  ON/OFF** (a faixa; `OTIM.sombraJunco`, `?sombraJunco=0`) e **FAIXA DO
+  JUNCO: A/B/C** (A 0,6 × 1,2 u; B 0,75 × 1,2 u; C 0,6 × 2 u;
+  `?faixaJunco=B`). O TESTE DE GPU mede a faixa na etapa
+  `grama-sem-sombra-junco`.
 
 ## Lago pelo relevo e delta na foz (N4)
 

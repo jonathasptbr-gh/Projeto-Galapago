@@ -459,9 +459,9 @@ export const OTIM = {
    */
   juncoLonge: true,
   /**
-   * R5: a mancha de sombra sob cada facho de junco, na água e no chão
-   * (`grama_view`, malha `sombra-junco`, uma chamada por chunk com junco).
-   * Desligada: sem a mancha, como antes (botão SOMBRA DO JUNCO: OFF).
+   * B40 (antes R5): a faixa escura da água ao longo da touceira de junco
+   * (`grama_view`, malha `sombra-junco`, uma chamada por chunk com junco na
+   * água). Desligada: sem a faixa (botão SOMBRA DO JUNCO: OFF).
    */
   sombraJunco: true,
 };

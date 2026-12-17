@@ -246,7 +246,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       // R5: o bloco DESLIGA a mancha de sombra sob o facho de junco (uma
       // chamada por chunk com junco, depois da água). Negativo = quanto ela custa.
       id: 'grama-sem-sombra-junco',
-      rotulo: 'grama sem a sombra do facho de junco (R5)',
+      rotulo: 'grama sem a faixa do junco na água (B40)',
       aplicar: () => trocarOtim({ sombraJunco: false }),
     },
     {

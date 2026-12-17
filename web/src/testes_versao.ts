@@ -108,7 +108,7 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     sim: 'NOVO', nao: 'ANTIGO',
   },
   {
-    // R5: a mancha de sombra sob o facho de junco, na água e no chão.
+    // B40: a faixa escura do junco na água (antes R5, a mancha sob o facho).
     botao: 'testeSombraJunco', nome: 'SOMBRA DO JUNCO', param: 'sombraJunco', chave: 'galapago-teste-sombra-junco',
     ler: () => OTIM.sombraJunco, escrever: (_a, on) => { OTIM.sombraJunco = on; },
   },
@@ -161,6 +161,48 @@ export function rotuloVirada(nomeDestino?: string): string {
   return nomeDestino ? `VIRADA DA ESTAÇÃO: MEIO → ${nomeDestino.toUpperCase()}` : 'VIRADA DA ESTAÇÃO: PULAR AO MEIO';
 }
 
+/**
+ * B40: a FAIXA DO JUNCO na água (`grama_view`, malha `sombra-junco`) para
+ * comparar força × largura: A (a padrão), B (mais escura), C (mais larga).
+ * O shader lê `ESTILO_FAIXA_JUNCO` a cada desenho; SOMBRA DO JUNCO liga e
+ * desliga.
+ */
+export const FAIXAS_JUNCO = [
+  { nome: 'A', forca: 0.6, largura: 1.2 },
+  { nome: 'B', forca: 0.75, largura: 1.2 },
+  { nome: 'C', forca: 0.6, largura: 2 },
+] as const;
+export const ESTILO_FAIXA_JUNCO = { nome: 'A' as string, forca: 0.6 as number, largura: 1.2 as number };
+export const CHAVE_FAIXA_JUNCO = 'galapago-teste-faixa-junco';
+
+/** A → B → C → A; um nome fora da lista volta à A. */
+export function proximaFaixaJunco(atual: string): (typeof FAIXAS_JUNCO)[number] {
+  const i = FAIXAS_JUNCO.findIndex((f) => f.nome === atual);
+  return FAIXAS_JUNCO[i < 0 ? 0 : (i + 1) % FAIXAS_JUNCO.length];
+}
+
+const virgula = (v: number): string => String(v).replace('.', ',');
+
+export function rotuloFaixaJunco(nome: string): string {
+  const f = FAIXAS_JUNCO.find((x) => x.nome === nome) ?? FAIXAS_JUNCO[0];
+  return `FAIXA DO JUNCO: ${f.nome} (${virgula(f.forca)} · ${virgula(f.largura)} u)`;
+}
+
+/** `?faixaJunco=A|B|C` vence o guardado; senão A. */
+export function faixaJuncoInicial(busca: string, salvo: string | null): (typeof FAIXAS_JUNCO)[number] {
+  for (const v of [new URLSearchParams(busca).get('faixaJunco'), salvo]) {
+    const f = FAIXAS_JUNCO.find((x) => x.nome === v?.toUpperCase());
+    if (f) return f;
+  }
+  return FAIXAS_JUNCO[0];
+}
+
+function aplicarFaixaJunco(f: (typeof FAIXAS_JUNCO)[number]): void {
+  ESTILO_FAIXA_JUNCO.nome = f.nome;
+  ESTILO_FAIXA_JUNCO.forca = f.forca;
+  ESTILO_FAIXA_JUNCO.largura = f.largura;
+}
+
 export function rotuloLigaDesliga(t: TesteLigaDesliga, on: boolean): string {
   return `${t.nome}: ${on ? (t.sim ?? 'ON') : (t.nao ?? 'OFF')}`;
 }
@@ -170,6 +212,7 @@ export function aplicarTestesIniciais(alvo: AlvoTestes, busca: string, ler = ler
   alvo.nitidez = nitidezInicial(busca, ler(CHAVE_NITIDEZ));
   ESTILO_CAMINHO.cor = corCaminhoInicial(busca, ler(CHAVE_COR_CAMINHO));
   ESTILO_SOPRO.fator = soproInicial(busca, ler(CHAVE_SOPRO));
+  aplicarFaixaJunco(faixaJuncoInicial(busca, ler(CHAVE_FAIXA_JUNCO)));
   for (const t of TESTES_LIGA_DESLIGA) t.escrever(alvo, ligadoInicial(busca, t.param, ler(t.chave), t.ler(alvo)));
 }
 
@@ -212,6 +255,17 @@ export function ligarBotoesTestes(alvo: AlvoTestes, aoTrocar: () => void): void 
     pintarSopro();
   });
   pintarSopro();
+  // B40: FAIXA DO JUNCO: A → B → C (o shader da faixa lê a cada desenho).
+  const faixa = document.getElementById('testeFaixaJunco');
+  const pintarFaixa = (): void => {
+    if (faixa) faixa.textContent = rotuloFaixaJunco(ESTILO_FAIXA_JUNCO.nome);
+  };
+  faixa?.addEventListener('click', () => {
+    aplicarFaixaJunco(proximaFaixaJunco(ESTILO_FAIXA_JUNCO.nome));
+    gravarPreferencia(CHAVE_FAIXA_JUNCO, ESTILO_FAIXA_JUNCO.nome);
+    pintarFaixa();
+  });
+  pintarFaixa();
   for (const t of TESTES_LIGA_DESLIGA) {
     const b = document.getElementById(t.botao);
     if (!b) continue;

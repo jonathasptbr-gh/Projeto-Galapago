@@ -6,7 +6,9 @@ import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from '
 import { BEIRA_COLUNAS, mipsDaBeira, texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { misturaDeEstacao } from './sim/tempo';
-import { JUNCO_ENTERRA, PAR_ALTURA, PAR_DESLOCA } from './sim/mapa/beira_plantas';
+import { PAR_ALTURA, PAR_DESLOCA } from './sim/mapa/beira_plantas';
+import { FLOATS_FAIXA } from './sim/mapa/abrigo_junco';
+import { ESTILO_FAIXA_JUNCO } from './testes_versao';
 import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS, gruposDePassagemVazios } from './sim/passagem';
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, GRAMA_ALTA } from './sim/trilha_baixa';
 import { BRISAS_MAX, GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX } from './sim/vento_porte';
@@ -694,112 +696,57 @@ const BEIRA_FRAGMENTO_CODIGO = `if (vBeiraLado < ${LADO_ATE.toFixed(3)}) {
       beiraCor = mix(beiraCor, beiraPalha, uBeiraSecura * (0.55 + 0.45 * vBeiraY));
       diffuseColor.rgb = beiraCor;`;
 
-// --- R5: a sombra do facho de junco ----------------------------------------
+// --- B40: a faixa do junco na água -----------------------------------------
 
 /**
- * R5 (operador, 0.1.73): uma mancha escura e macia sob cada plano de junco,
- * na água e no chão — não a sombra de cada haste, mas a do facho: as
- * manchas dos planos do molho se somam no formato da touceira, mais escura no
- * miolo. Escurece a base e tira o foco do corte reto do cartão contra a água
- * clara. Uma malha por chunk com junco (`sombra-junco`), um quadrado deitado
- * por plano, desenhada DEPOIS da água (multiplica a cor que já está na tela),
- * com teste de profundidade e sem escrever nela: a haste à frente não
- * escurece, o chão e o leito atrás dela sim. Sem passe de sombra, sem textura.
+ * B40 (operador, 2026-12-17: "Faixa contínua"; antes R5/R5b, uma mancha por
+ * plano que as hastes cobriam): uma faixa escura e macia NA SUPERFÍCIE da
+ * água ao longo da touceira de junco — a zona de abrigo (E3d). O worker monta
+ * a malha por chunk (`sim/mapa/abrigo_junco.faixaDoJunco`, `LoteGrama.faixaJunco`):
+ * por vértice a distância ao pé de junco mais perto e quanto a água cobre o
+ * chão; o shader escurece `1 − força × (1 − suave(d / largura)) × água`.
+ * Desenhada DEPOIS da água (multiplica a cor da tela), com teste de
+ * profundidade e sem escrever nela: o chão e a haste à frente ficam.
+ * Força e largura são uniforms (botão FAIXA DO JUNCO, sem refazer a malha).
  */
 export const SOMBRA_JUNCO = {
-  /** Quanto o miolo de UMA mancha escurece (multiplica a cor por 1 − força). */
-  forca: 0.4,
-  /** Meio-eixo da mancha ao longo do plano e através dele (× a largura do plano). */
-  raioAo: 0.85,
-  raioAtraves: 0.6,
-  /** O miolo sai do pé para o lado que o junco pende (× o vetor do topo). */
-  pende: 0.12,
-  /** Acima do pé do cartão (u): o pé fica enterrado `JUNCO_ENTERRA` abaixo do chão. */
-  sobe: 0.1,
-  /**
-   * R5b (pedido na 0.1.77): pé submerso — a mancha deita na SUPERFÍCIE, esta folga (u)
-   * acima do nível (antes ficava no leito e se via no fundo do lago).
-   */
-  sobreAgua: 0.015,
   /** Depois da água (`agua_relevo_view`, 3): fora da cópia da refração e do reflexo. */
   ordem: 4,
 } as const;
 
-/**
- * R5b: a altura do miolo da mancha — o pé do junco (`yPe`, o da matriz) mais
- * `sobe`, ou a superfície da água (`agua` + `sobreAgua`) quando ela cobre o
- * pé. `agua` NaN: sem água perto (fica no chão).
- */
-export function alturaSombraJunco(yPe: number, agua: number): number {
-  const chao = yPe + JUNCO_ENTERRA + SOMBRA_JUNCO.sobe;
-  return Number.isFinite(agua) ? Math.max(chao, agua + SOMBRA_JUNCO.sobreAgua) : chao;
-}
-
-/**
- * As manchas dos planos de junco (`instanceColor.r` = 0) das instâncias da
- * beira: `aSombra` = (x, y, z, 0) do miolo; `aEixo` = (direção do plano em
- * xz, meio-eixo ao longo, meio-eixo através). `null` sem junco. `agua` (1
- * por instância, `LoteGrama.aguaBeira`): o nível em volta; sem ele, no chão.
- */
-export function geometriaSombraJunco(
-  matrizes: Float32Array, tons: Float32Array, total: number, agua?: Float32Array,
-): THREE.InstancedBufferGeometry | null {
-  const S = SOMBRA_JUNCO;
-  let n = 0;
-  for (let i = 0; i < total; i++) if (tons[i * 3] < 0.5) n++;
-  if (n === 0) return null;
-  const sombra = new Float32Array(n * 4);
-  const eixo = new Float32Array(n * 4);
-  const caixa = new THREE.Box3();
-  const p = new THREE.Vector3();
-  let k = 0;
-  for (let i = 0; i < total; i++) {
-    if (tons[i * 3] >= 0.5) continue;
-    const o = i * 16;
-    const ax = matrizes[o], az = matrizes[o + 2];
-    const largura = Math.max(1e-3, Math.hypot(ax, az));
-    sombra[k * 4] = matrizes[o + 12] + matrizes[o + 4] * S.pende;
-    sombra[k * 4 + 1] = alturaSombraJunco(matrizes[o + 13], agua && agua.length > i ? agua[i] : Number.NaN);
-    sombra[k * 4 + 2] = matrizes[o + 14] + matrizes[o + 6] * S.pende;
-    eixo[k * 4] = ax / largura;
-    eixo[k * 4 + 1] = az / largura;
-    eixo[k * 4 + 2] = largura * S.raioAo;
-    eixo[k * 4 + 3] = largura * S.raioAtraves;
-    const r = largura * Math.max(S.raioAo, S.raioAtraves);
-    caixa.expandByPoint(p.set(sombra[k * 4] - r, sombra[k * 4 + 1], sombra[k * 4 + 2] - r));
-    caixa.expandByPoint(p.set(sombra[k * 4] + r, sombra[k * 4 + 1], sombra[k * 4 + 2] + r));
-    k++;
-  }
-  const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3));
-  g.setIndex([0, 2, 1, 0, 3, 2]);
-  g.setAttribute('aSombra', new THREE.InstancedBufferAttribute(sombra, 4));
-  g.setAttribute('aEixo', new THREE.InstancedBufferAttribute(eixo, 4));
-  g.instanceCount = n;
-  g.boundingBox = caixa;
-  g.boundingSphere = caixa.getBoundingSphere(new THREE.Sphere());
+/** A geometria da faixa (`LoteGrama.faixaJunco`); `null` sem faixa. */
+export function geometriaFaixaJunco(dados: Float32Array | undefined): THREE.BufferGeometry | null {
+  if (!dados || dados.length < FLOATS_FAIXA * 3) return null;
+  const buf = new THREE.InterleavedBuffer(dados, FLOATS_FAIXA);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.InterleavedBufferAttribute(buf, 3, 0));
+  g.setAttribute('aFaixa', new THREE.InterleavedBufferAttribute(buf, 2, 3));
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
   return g;
 }
 
-/** O material das manchas: multiplica a cor da tela (o alfa da cena fica). */
-function materialSombraJunco(): THREE.ShaderMaterial {
+/** O material da faixa: multiplica a cor da tela (o alfa da cena fica). */
+function materialFaixaJunco(): THREE.ShaderMaterial {
   const m = new THREE.ShaderMaterial({
-    name: 'sombra-junco',
-    uniforms: { uSombraForca: { value: SOMBRA_JUNCO.forca } },
-    vertexShader: `attribute vec4 aSombra;
-attribute vec4 aEixo;
-varying vec2 vLocal;
+    name: 'faixa-junco',
+    uniforms: {
+      // Lidos a cada desenho: o botão FAIXA DO JUNCO troca sem recompilar.
+      uFaixaForca: { get value(): number { return ESTILO_FAIXA_JUNCO.forca; } },
+      uFaixaLargura: { get value(): number { return ESTILO_FAIXA_JUNCO.largura; } },
+    },
+    vertexShader: `attribute vec2 aFaixa;
+varying vec2 vFaixa;
 void main() {
-  vLocal = position.xz;
-  vec2 ao = aEixo.xy;
-  vec2 xz = aSombra.xz + ao * (position.x * aEixo.z) + vec2(-ao.y, ao.x) * (position.z * aEixo.w);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(xz.x, aSombra.y, xz.y, 1.0);
+  vFaixa = aFaixa;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`,
-    fragmentShader: `uniform float uSombraForca;
-varying vec2 vLocal;
+    fragmentShader: `uniform float uFaixaForca;
+uniform float uFaixaLargura;
+varying vec2 vFaixa;
 void main() {
-  float f = 1.0 - smoothstep(0.1, 1.0, length(vLocal));
-  gl_FragColor = vec4(vec3(1.0 - uSombraForca * f), 1.0);
+  float f = (1.0 - smoothstep(0.0, uFaixaLargura, vFaixa.x)) * clamp(vFaixa.y, 0.0, 1.0);
+  gl_FragColor = vec4(vec3(1.0 - uFaixaForca * f), 1.0);
 }`,
     transparent: true,
     depthWrite: false,
@@ -812,7 +759,7 @@ void main() {
     blendSrcAlpha: THREE.ZeroFactor,
     blendDstAlpha: THREE.OneFactor,
   });
-  // A chave OTIM.sombraJunco liga e desliga sem refazer a malha.
+  // A chave OTIM.sombraJunco (botão SOMBRA DO JUNCO) liga e desliga sem refazer a malha.
   Object.defineProperty(m, 'visible', { configurable: true, get: (): boolean => OTIM.sombraJunco, set: (): void => {} });
   return m;
 }
@@ -1930,8 +1877,8 @@ export function criarSistemaGrama(
   patch(matBeira, BEIRA_VERTICE_DECL, BEIRA_VERTICE_CODIGO, BEIRA_FRAGMENTO_DECL, BEIRA_FRAGMENTO_CODIGO, 'grama-beira');
   comBoiaSobreALamina(matBeira);
   const geoBeira = geometriaBeira();
-  // R5: as manchas sob os fachos de junco (uma malha por chunk com junco).
-  const matSombraJunco = materialSombraJunco();
+  // B40: a faixa do junco na água (uma malha por chunk com junco na água).
+  const matFaixaJunco = materialFaixaJunco();
 
   // Geometrias fixas: a lâmina/curva não depende da janela, só das matrizes.
   const geoCartoes = geometriaCartao();
@@ -2134,13 +2081,11 @@ export function criarSistemaGrama(
       flores: flores.malhas,
       beira: beira.malhas,
     };
-    // R5: a sombra dos fachos de junco do lote, numa malha só (fora de
+    // B40: a faixa do junco na água do chunk, numa malha só (fora de
     // `camadas`: não é instância de grama para quem conta).
-    const geoSombra = lote.matrizesBeira && lote.tonsBeira
-      ? geometriaSombraJunco(lote.matrizesBeira, lote.tonsBeira, lote.beira ?? 0, lote.aguaBeira)
-      : null;
+    const geoSombra = geometriaFaixaJunco(lote.faixaJunco);
     if (geoSombra) {
-      const sombra = new THREE.Mesh(geoSombra, matSombraJunco);
+      const sombra = new THREE.Mesh(geoSombra, matFaixaJunco);
       sombra.name = 'sombra-junco';
       sombra.renderOrder = SOMBRA_JUNCO.ordem;
       sombra.castShadow = false;
