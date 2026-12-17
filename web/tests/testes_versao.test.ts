@@ -29,10 +29,10 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(nitidezInicial('', 'lixo')).toBe(NITIDEZ_PADRAO);
   });
 
-  it('a nitidez cicla 0 → 0,4 → 0,6 → 0,8 → 1 → 0, padrão 0,6', () => {
+  it('a nitidez cicla 0 → 0,4 → 0,6 → 0,8 → 1 → 0, padrão 1', () => {
     const vistos = [NITIDEZ_PADRAO];
     for (let i = 0; i < 5; i++) vistos.push(proximaNitidez(vistos.at(-1)!));
-    expect(vistos).toEqual([0.6, 0.8, 1, 0, 0.4, 0.6]);
+    expect(vistos).toEqual([1, 0, 0.4, 0.6, 0.8, 1]);
     expect(proximaNitidez(0.35)).toBe(0.4);
     expect(rotuloNitidez(0.6)).toBe('0,6×');
     expect(rotuloNitidez(1)).toBe('1×');
@@ -40,7 +40,8 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
 
   it('cada botão existe no index.html com o rótulo do padrão', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    const alvo: AlvoTestes = { nitidez: NITIDEZ_PADRAO, fxaaForcado: false };
+    // O padrão do Pipeline: FXAA NA ALTA ligado (operador, 2026-12-17).
+    const alvo: AlvoTestes = { nitidez: NITIDEZ_PADRAO, fxaaForcado: true };
     expect(html).toContain(`<button id="testeNitidez">NITIDEZ: ${rotuloNitidez(NITIDEZ_PADRAO)}</button>`);
     for (const t of TESTES_LIGA_DESLIGA) {
       expect(html).toContain(`<button id="${t.botao}">${rotuloLigaDesliga(t, t.ler(alvo))}</button>`);
@@ -61,9 +62,9 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(OTIM.mediumpFragmento).toBe(false);
     // Sem nada, as chaves ficam no padrão do código.
     Object.assign(OTIM, OTIM_ANTES);
-    const limpo: AlvoTestes = { nitidez: 0, fxaaForcado: false };
+    const limpo: AlvoTestes = { nitidez: 0, fxaaForcado: true };
     aplicarTestesIniciais(limpo, '', () => null);
-    expect(limpo).toEqual({ nitidez: NITIDEZ_PADRAO, fxaaForcado: false });
+    expect(limpo).toEqual({ nitidez: 1, fxaaForcado: true });
     expect(OTIM).toEqual(OTIM_ANTES);
   });
 });

@@ -33,7 +33,7 @@ export function ligadoInicial(busca: string, param: string, salvo: string | null
   return padrao;
 }
 
-/** `?nitidez=` (0–1) vence o guardado; senão 0,6. */
+/** `?nitidez=` (0–1) vence o guardado; senão `NITIDEZ_PADRAO` (1). */
 export function nitidezInicial(busca: string, salvo: string | null): number {
   if (new URLSearchParams(busca).has('nitidez')) return nitidezDaUrl(busca);
   return salvo === null ? NITIDEZ_PADRAO : nitidezDaUrl(`?nitidez=${encodeURIComponent(salvo)}`);

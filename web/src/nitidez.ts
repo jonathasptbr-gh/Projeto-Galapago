@@ -23,8 +23,8 @@
  * e `OTIM.nitidezFinal` desligada dão o quadro de antes (com o FXAA).
  */
 
-/** Força padrão (0–1), escolhida nos prints do AC4 (`docs/estudos/ac4/`). */
-export const NITIDEZ_PADRAO = 0.6;
+/** Força padrão (0–1): 1, o RCAS cheio (operador, 2026-12-17, na 0.1.73; era 0,6 dos prints do AC4). */
+export const NITIDEZ_PADRAO = 1;
 
 /**
  * Densidade (pixels de desenho por pixel CSS) a partir da qual o FXAA sai com a

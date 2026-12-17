@@ -219,8 +219,10 @@ ligada) faz duas coisas no passe final que já existe, **sem passe novo**:
   delas e ganham o RCAS.
 
 Força no botão **NITIDEZ** (⚙ > MEDIÇÃO E TESTES > TESTES DA VERSÃO) ou em
-**`?nitidez=`**, de 0 a 1 (padrão 0,6; 1 = o RCAS cheio); **FXAA NA ALTA**
-devolve o corte de 2 para comparar ([abaixo](#testes-da-versão)).
+**`?nitidez=`**, de 0 a 1 (padrão **1**, o RCAS cheio; era 0,6). **FXAA NA
+ALTA** devolve o corte de 2 e nasce **ligado**: o operador escolheu a nitidez
+cheia com o FXAA como "configurações ideais de visual" (2026-12-17, na
+0.1.73); `?fxaaAlta=0` volta ao corte de 1,7 ([abaixo](#testes-da-versão)).
 `?nitidez=0` (ou a chave desligada) é o quadro de antes, com o FXAA, byte a
 byte. Só no modo Normal e na Automática: o Pixel 1/3 e o `?estilo2=` recebem
 o passe final sem a linha (`Pipeline.fragmentoFinal`) e a força vai a 0
@@ -384,7 +386,7 @@ caminho antigo no mesmo build.
   Parado muda a fase da grade (acima do aprovado no P2 por pixel); o operador
   julgou a qualidade igual e a sombra um pouco melhor. O cache do L3.5 não depende dela. Chave
   `encaixeTexel`; o operador compara no jogo pelo botão **SOMBRA NA GRADE**.
-- **Mapa de sombra guardado e remendo (L3.5, [`sombra_cache.ts`](../../web/src/sombra_cache.ts)) — ligado com 0,5 px por decisão do operador (2026-12-15: sem perda de qualidade no aparelho):**
+- **Mapa de sombra guardado e remendo (L3.5, [`sombra_cache.ts`](../../web/src/sombra_cache.ts)) — ligado por decisão do operador (2026-12-15: sem perda de qualidade no aparelho); o botão SOMBRA GUARDADA nasce com 1 px (operador, 2026-12-17; era 0,5 px, a constante `ATRASO_MAX_PX` do módulo segue 0,5):**
   o mapa sem o lobo fica guardado e só o retângulo do lobo é redesenhado,
   enquanto a cena da região, o sol (até 0,5 px de atraso), a vista e o foco
   (parado ao bit: a mola da câmera leva ~10 s para assentar) não mudam; o
@@ -874,13 +876,15 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 
 | botão | ciclo | testa | URL | `localStorage` |
 |---|---|---|---|---|
-| NITIDEZ | 0 → 0,4 → **0,6** → 0,8 → 1× | força do RCAS (AC4) | `?nitidez=` | `galapago-teste-nitidez` |
-| FXAA NA ALTA | **DESLIGADO** / LIGADO | FXAA na ALTA em 720p com a nitidez (corte 2 em vez de 1,7; AC4) | `?fxaaAlta=1` | `galapago-teste-fxaa-alta` |
+| NITIDEZ | 0 → 0,4 → 0,6 → 0,8 → **1×** | força do RCAS (AC4) | `?nitidez=` | `galapago-teste-nitidez` |
+| FXAA NA ALTA | **LIGADO** / DESLIGADO | FXAA na ALTA em 720p com a nitidez (corte 2 em vez de 1,7; AC4) | `?fxaaAlta=0` | `galapago-teste-fxaa-alta` |
 | LÂMINA MÍNIMA | **ON** / OFF | espessura mínima da cerda (`laminaMinima`, AC3) | `?laminaMinima=0` | `galapago-teste-lamina-minima` |
 | ORDEM DOS OPACOS | **ON** / OFF | `ordemOpacos` (AC8) | `?ordemOpacos=0` | `galapago-teste-ordem-opacos` |
 | MEDIUMP | **ON** / OFF | `mediumpFragmento` (AC5); recompila a grama, a copa e o chão no próximo quadro, sem recarregar | `?mediump=0` | `galapago-teste-mediump` |
 
-Com a NITIDEZ em 0 o FXAA da ALTA volta sozinho (o corte é 2 sem nitidez),
+Os padrões (em negrito) são as "configurações ideais de visual" do operador
+(2026-12-17), junto com SOMBRA NA GRADE ON, SOMBRA GUARDADA 1 px e TETO DA
+SOMBRA SEM. Com a NITIDEZ em 0 o FXAA da ALTA volta sozinho (o corte é 2 sem nitidez),
 qualquer que seja o FXAA NA ALTA. O teto da sombra (AC6b) fica em SOMBRA
 (TESTE) > **TETO DA SOMBRA**, com os outros testes da sombra. Ficam só na URL,
 por não serem testes de versão: `?debug`, `?gpu`, `semente`/`x`/`z`, `?perf`,

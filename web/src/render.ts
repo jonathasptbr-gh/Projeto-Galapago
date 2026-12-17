@@ -180,8 +180,11 @@ export class Pipeline {
   estiloImagem: GanchoEstiloImagem | null = null;
   /** AC4: força da nitidez no passe final (0–1, `?nitidez=`; `nitidez.ts`). */
   nitidez = NITIDEZ_PADRAO;
-  /** AC4, teste do operador (⚙ FXAA NA ALTA): o FXAA volta com a nitidez (corte de 2, D-L9). */
-  fxaaForcado = false;
+  /**
+   * AC4 (⚙ FXAA NA ALTA): o FXAA junto com a nitidez (corte de 2, D-L9).
+   * Ligado por padrão (operador, 2026-12-17: "configurações ideais de visual").
+   */
+  fxaaForcado = true;
   /** Tempo de GPU por passe (`?perf=1` com a extensão); `null` não mede nada. */
   cronometro: CronometroGpu | null = null;
   /** Sombra do luminar que os feixes leem (L1.11: matriz e mapa lidos depois do passe). */

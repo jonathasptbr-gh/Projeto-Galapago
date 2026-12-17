@@ -188,7 +188,12 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       expect(await page.evaluate(() => localStorage.getItem('galapago-opcoes-abertas'))).toBeNull();
       // TESTES DA VERSÃO: cada botão troca o rótulo, a chave e a preferência; dois cliques voltam.
       await page.locator('#configPanel summary', { hasText: 'MEDIÇÃO E TESTES' }).click();
-      await expect(page.locator('#testeNitidez')).toHaveText('NITIDEZ: 0,6×');
+      // Padrões de visual do operador (2026-12-17): nitidez 1×, FXAA ligado, sombra guardada 1 px.
+      await expect(page.locator('#testeNitidez')).toHaveText('NITIDEZ: 1×');
+      await expect(page.locator('#testeFxaa')).toHaveText('FXAA NA ALTA: LIGADO');
+      await expect(page.locator('#sombraGrade')).toHaveText('SOMBRA NA GRADE: ON');
+      await expect(page.locator('#sombraGuardada')).toHaveText('SOMBRA GUARDADA: 1 px');
+      await expect(page.locator('#tetoSombra')).toHaveText('TETO DA SOMBRA: SEM');
       const testes = await page.evaluate(() => {
         const g = window.__GALAPAGO__;
         const clicar = (id) => { document.getElementById(id).click(); return document.getElementById(id).textContent; };
@@ -207,12 +212,12 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
         r.perdido = g.pipeline.renderer.getContext().isContextLost();
         return r;
       });
-      expect(testes.nitidez).toEqual(['NITIDEZ: 0,8×', 0.8, '0.8']);
-      expect(testes.fxaa).toEqual(['FXAA NA ALTA: LIGADO', true, '1']);
+      expect(testes.nitidez).toEqual(['NITIDEZ: 0×', 0, '0']);
+      expect(testes.fxaa).toEqual(['FXAA NA ALTA: DESLIGADO', false, '0']);
       expect(testes.lamina).toEqual(['LÂMINA MÍNIMA: OFF', false, '0']);
       expect(testes.ordem).toEqual(['ORDEM DOS OPACOS: OFF', false, '0']);
       expect(testes.mediump).toEqual(['MEDIUMP: OFF', false, '0']);
-      expect(testes.volta).toEqual([0.6, false, true, true, true]);
+      expect(testes.volta).toEqual([1, true, true, true, true]);
       expect(testes.perdido).toBe(false);
       await page.mouse.click(6, page.viewportSize().height / 2);
       await expect(page.locator('#configPanel')).toBeHidden();
