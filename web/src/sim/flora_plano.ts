@@ -26,14 +26,14 @@ import { inclinacaoDaArvore, troncosNaCurva, type BordaEm } from './mapa/beira_m
 import { PREFIXO_BEIRA } from './beira_malha';
 import { PREFIXO_RAIZ, RAIZ_DESCE_POR_SAIR, RAIZ_ESTICA_MAX, RAIZ_PAREDE } from './raiz_malha';
 import { ALTURA_NIVEL } from './natureza';
-import { baseNaPegada } from './mapa/altura_jogo';
+import { alturaChao, baseNaPegada } from './mapa/altura_jogo';
 import type { MapaGerado } from './mapa/janela';
 import type { ArvoreMapa, VegetacaoMapa } from './mapa/vegetacao';
 import { ESPECIES_F1, type EspecieF1 } from './mapa/flora_f1';
 import { CURVA_FATOR, direcaoLocal } from './curva_arvore';
 import { idadeDoBosque } from './mapa/porte';
 import { COMPRIMENTO_CAIDO, PREFIXO_COPA_CAIDA, PREFIXO_RECENTE, RECENTE, type FormaCopaCaida } from './caidos_malha';
-import { caidaRecente, type TipoCaida } from './caidas';
+import { CAIDAS_DADOS, VAO_PONTE, caidaRecente, eixoDaCaida, ponteFica, type TipoCaida } from './caidas';
 import { pontosDoCogumelo, pontosDoFruto } from './frutos';
 import { BALANCO_FRUTO_F2, cogumelosDoCaido, ESPECIES_F2, especieF2DaCelula, malhaDaEspecieF2, tufosDeCogumelo } from './flora_f2';
 import { ENTERRA_PE, encaixeDaMalha, peDaMalha } from './tronco_grosso';
@@ -258,13 +258,16 @@ interface SpecSubBosque {
  * terra). Samambaia é a malha cara (800 tri), por isso é a mais rara; o
  * sub-bosque tem 119; rocha 40; caído 222.
  */
+/** O sal do sorteio da caída do chão da mata (o mesmo em `caidaProvavel`). */
+const SAL_CAIDA_CHAO = 44017;
 const SUB_BOSQUE: readonly SpecSubBosque[] = [
   { tipo: 'samambaia', prefixo: 'Samambaias', sal: 41003, prob: 0.05, escalaMin: 0.55, escalaMax: 1.13, sombra: true },
   { tipo: 'sub_bosque', prefixo: 'Sub_bosque', sal: 42013, prob: 0.08, escalaMin: 0.55, escalaMax: 1.3, sombra: true },
   { tipo: 'rocha', prefixo: 'Rochas', sal: 43003, prob: 0.015, escalaMin: 0.2, escalaMax: 0.69, sombra: true },
   // T1: a escala do caído é `ESCALA_CAIDO` da malha × 0,65–1,15 (a idade do
   // bosque puxa para cima); os galhos só no chão da mata.
-  { tipo: 'tronco_caido', prefixo: 'Troncos_caidos', sal: 44017, prob: 0.006, escalaMin: 0.65, escalaMax: 1.15, sombra: true },
+  // B49: a chance vem de `dados/caidas.json` (era 0,006: caídas em excesso).
+  { tipo: 'tronco_caido', prefixo: 'Troncos_caidos', sal: SAL_CAIDA_CHAO, prob: CAIDAS_DADOS.probChao, escalaMin: 0.65, escalaMax: 1.15, sombra: true },
   { tipo: 'galho', prefixo: 'Galhos_caidos', sal: 45007, prob: 0.04, escalaMin: 0.75, escalaMax: 1.3, sombra: false },
 ];
 
@@ -314,6 +317,73 @@ export function formaDaCopaCaida(x: number, z: number, arvores: readonly ArvoreM
   if (esp === 'salgueiro' || esp === 'conifera') return esp;
   if (!esp && (bioma === 'margem' || bioma === 'pantano')) return 'salgueiro';
   return 'folhosa';
+}
+
+/**
+ * B49: a caída do chão com a malha, a posição, o giro e a escala dados
+ * deitaria sobre água ou vala (a mesma regra de `ponteDeCaidas`, nos pontos
+ * 0,3 / 0,5 / 0,7 do eixo que `marcarPontes` lê)?
+ */
+export function caidaSeriaPonte(
+  malha: string, x: number, z: number, giro: number, escala: number, semente: number,
+  alturaChao?: (x: number, z: number) => number,
+): boolean {
+  const { raio, x1, z1 } = eixoDaCaida({ malha, x, z, giro, escala: [escala] });
+  const topo = alturaChao ? alturaChao(x, z) - 0.02 + raio * 0.92 + raio : 0;
+  for (const t of [0.3, 0.5, 0.7]) {
+    const px = x + (x1 - x) * t, pz = z + (z1 - z) * t;
+    if (aguaComBordaEm(px, pz, semente).borda > 0) return true;
+    if (alturaChao && topo - alturaChao(px, pz) > 2 * raio + VAO_PONTE) return true;
+  }
+  return false;
+}
+
+/**
+ * B49: onde deve haver uma caída do tipo pedido perto de (x, z), além da
+ * janela (os botões LEVAR À CAÍDA RECENTE / ANTIGA / À PONTE, quando a janela
+ * não tem nenhuma): a mesma regra do mapa sem a flora — a célula sorteada para
+ * caída (`CAIDAS_DADOS.probChao` × a densidade do sub-bosque), do tipo, no
+ * seco; a ponte, o tronco do rio (`troncosNaCurva`). É candidato: o bioma, a
+ * árvore na célula ou a clareira podem tirá-lo, e o botão, apertado de novo
+ * com a janela já lá, acha a caída de fato. Até `raio` u; `null` sem nenhum.
+ */
+export function caidaProvavel(
+  x: number, z: number, semente: number, tipo: TipoCaida | 'ponte', densidadeSub: number, raio = 400,
+): { x: number; z: number } | null {
+  if (tipo === 'ponte') {
+    const bordaEm: BordaEm = (px, pz) => aguaComBordaEm(px, pz, semente);
+    const chao = (px: number, pz: number): number => alturaChao(null, px, pz, semente);
+    // Em anéis de blocos de 64 u, do mais perto para fora.
+    for (let anel = 0; anel * 64 <= raio; anel++) {
+      let melhor: { x: number; z: number } | null = null, dm = Infinity;
+      for (let i = -anel; i <= anel; i++) for (let k = -anel; k <= anel; k++) {
+        if (Math.max(Math.abs(i), Math.abs(k)) !== anel) continue;
+        const bx = Math.floor(x / 64) * 64 + i * 64, bz = Math.floor(z / 64) * 64 + k * 64;
+        for (const t of troncosNaCurva(bx, bz, bx + 64, bz + 64, semente, bordaEm, (px, pz) => margemVivaDoRelevo(px, pz, semente), chao)) {
+          const d = Math.hypot(t.x - x, t.z - z);
+          if (d < dm) { dm = d; melhor = { x: t.x, z: t.z }; }
+        }
+      }
+      if (melhor) return melhor;
+    }
+    return null;
+  }
+  const prob = CAIDAS_DADOS.probChao * densidadeSub;
+  const x0 = Math.floor(x), z0 = Math.floor(z);
+  for (let anel = 0; anel <= raio; anel++) {
+    let melhor: { x: number; z: number } | null = null, dm = Infinity;
+    for (let i = -anel; i <= anel; i++) for (let k = -anel; k <= anel; k++) {
+      if (Math.max(Math.abs(i), Math.abs(k)) !== anel) continue;
+      const wx = x0 + i, wz = z0 + k;
+      if (hash2(wx, wz, SAL_CAIDA_CHAO) >= prob) continue;
+      if (caidaRecente(wx, wz) !== (tipo === 'recente')) continue;
+      if (aguaComBordaEm(wx + 0.5, wz + 0.5, semente).borda > -1.5) continue;
+      const d = Math.hypot(wx + 0.5 - x, wz + 0.5 - z);
+      if (d < dm) { dm = d; melhor = { x: wx + 0.5, z: wz + 0.5 }; }
+    }
+    if (melhor) return melhor;
+  }
+  return null;
 }
 
 /** Os galhos caídos nascem só no chão destes biomas (debaixo da mata). */
@@ -618,13 +688,17 @@ export function planejarFlora(
         // sorteada dentro do contorno real da água (ou rente a ele) — a moita
         // lia como tufo plantado no rio.
         if (Number.isFinite(mapa.semente) && aguaComBordaEm(x, z, mapa.semente).borda > -SUB_LONGE_AGUA) continue;
+        const giro = hash2(wx, wz, SAL_SUB_GIRO) * Math.PI * 2;
+        // B49: a caída que deitaria sobre água ou vala (seria ponte) é rara.
+        if (spec.tipo === 'tronco_caido' && !ponteFica(wx, wz) && Number.isFinite(mapa.semente)
+          && caidaSeriaPonte(malha, x, z, giro, escala, mapa.semente, opcoes.alturaChao)) continue;
         itens.push({
           tipo: spec.tipo,
           malha,
           x,
           y: (opcoes.alturaChao ? opcoes.alturaChao(x, z) : (nivel as number) * ALTURA_NIVEL) - 0.02,
           z,
-          giro: hash2(wx, wz, SAL_SUB_GIRO) * Math.PI * 2,
+          giro,
           escala: [escala, escala, escala],
           cor: 0.82 + hash2(wx, wz, SAL_SUB_COR) * 0.18,
           sombra: spec.sombra,

@@ -199,12 +199,16 @@ Regra e consultas em [caidas](../../web/src/sim/caidas.ts); malhas em
   torrões presos, 10 raízes inteiras penduradas e 4 restos grossos.
 - **Copa deitada simplificada** (`Copas_caidas_<forma>`, item `copa_caida`
   com o giro e a escala do tronco, centrada a `RECENTE.centroCopa` × escala):
-  96–196 tri em cartões de cor por vértice, a cor do vivo puxada para o palha
-  (`corFraca`). A forma é a da árvore mais perto (até 8 u,
-  `formaDaCopaCaida`): **folhosa** (10 tufos achatados, mais altos sobre as
+  96–244 tri em cartões de cor por vértice, a cor do vivo puxada para o palha
+  (`corFraca`). **B49**: a folhagem fica acima do capim (`TOPO_DO_CAPIM`
+  0,4 u; altura até `COPA_CAIDA.altura` 1,1 u) — na 0.1.122 ela nascia a
+  0,05–0,6 u, sumia no tapete de grama e lia como mancha escura. A forma é a
+  da árvore mais perto (até 8 u, `formaDaCopaCaida`): **folhosa** (16 tufos
+  de 7 cartões menores e mais verdes, a 0,5–0,95 u, mais altos sobre as
   pernadas, e folhas rentes na beira), **salgueiro** (as cortinas viram 18
-  fitas que escorrem pelo chão em leque) e **conífera** (a flecha deitada:
-  os ramos de baixo esmagados no chão, os de cima meio erguidos). Material
+  fitas que saem a 0,75–0,9 u e escorrem até o chão em leque) e **conífera**
+  (a flecha deitada acima do capim: os ramos de baixo descem até o chão, os
+  de cima meio erguidos). Material
   `copa-caida` (`FORMA_COPA_CAIDA`, [flora_vento](../../web/src/flora_vento.ts)):
   o vento do sub-bosque e a **passagem** da grama — as folhas da beira e
   rentes ao chão abrem quando o animal passa; sem sombra.
@@ -229,7 +233,22 @@ Regra e consultas em [caidas](../../web/src/sim/caidas.ts); malhas em
   - **comida**: o cogumelo-ostra segue (também na recente); a casca do
     tronco antigo é o habitat `tronco` da microfauna (insetos e lagartixa);
   - **obstáculo**: só a forma (eixo, `raio`, `altura`) — o contato é do R7.
-- **Custo** (janela 96,144, flora.json): 816 830 → 821 058 tri, 415 → 420
+- **Densidade (B49)**: os números moram em [`dados/caidas.json`](../../dados/caidas.json)
+  (`CAIDAS_DADOS`): caída do chão 0,002 por célula × a densidade do
+  sub-bosque (era 0,006), tronco do rio `TRONCO_PROB` 0,3 (era 0,7) e a
+  **ponte como raridade**: a caída do chão que deitaria sobre água ou vala
+  (`caidaSeriaPonte`, a regra de `ponteDeCaidas` nos pontos que
+  `marcarPontes` lê) só fica em 20% das células (`ponteFica`). Semente 42,
+  3×3 janelas em volta do início (0,058 km²): caídas no chão 133 → 41 (2309 →
+  712/km²), troncos no rio 24 → 9 (417 → 156/km²), pontes 42 → 11 (729 →
+  191/km²; a água pela linha d'água fixa, `aguaComBordaEm`). Teste em
+  [`b49_caidas_densidade`](../../web/tests/b49_caidas_densidade.test.ts).
+- **Busca além da janela (B49)**: sem nenhuma do tipo na janela, LEVAR À
+  CAÍDA RECENTE / ANTIGA / À PONTE leva ao candidato mais perto pela regra do
+  mapa (`caidaProvavel`: a célula sorteada para caída, do tipo, no seco; a
+  ponte, o tronco do rio; até 400 u) e diz FORA DA JANELA — APERTE DE NOVO; a
+  janela segue o animal e o segundo toque acha a caída de fato.
+- **Custo** (janela 96,144, flora.json, antes do B49): 816 830 → 821 058 tri, 415 → 420
   grupos. A recente é uma versão à parte (no máximo 1 por chunk, além das 2
   antigas) e a copa, 1 grupo, sem sombra.
 - **Testar**: ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **CAÍDAS: NOVAS /

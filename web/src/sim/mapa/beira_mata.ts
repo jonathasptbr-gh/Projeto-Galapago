@@ -20,6 +20,7 @@
 
 import { hash2 } from './ruido';
 import { mataEm } from './beira_plantas';
+import caidasJson from '../../data/caidas.json';
 
 /** A distância (com sinal) à linha d'água e a água do ponto. */
 export type BordaEm = (x: number, z: number) => { agua: { tipo: string; nivel: number } | null; borda: number };
@@ -38,8 +39,8 @@ export const INCLINA_PROB = 0.9;
 export const PASSO_TRONCO = 4;
 /** Curva de fora a partir de quanto (`curva` ≤ −isto). */
 export const TRONCO_CURVA = 0.3;
-/** Probabilidade por célula na curva de fora (× a mata, que nunca zera). */
-export const TRONCO_PROB = 0.7;
+/** Probabilidade por célula na curva de fora (× a mata, que nunca zera). B49: `dados/caidas.json` (`rio.prob`; era 0,7). */
+export const TRONCO_PROB = caidasJson.rio.prob;
 
 const S_MATA = 73019;
 

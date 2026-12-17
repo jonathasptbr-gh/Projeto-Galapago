@@ -399,7 +399,14 @@ export type FormaCopaCaida = (typeof FORMAS_COPA_CAIDA)[number];
 export const PREFIXO_RECENTE = 'Troncos_caidos_recente';
 export const PREFIXO_COPA_CAIDA = 'Copas_caidas';
 /** Medida da copa deitada (escala 1): meia extensão ao longo do tronco e de lado, e a altura. */
-export const COPA_CAIDA = { meioComprimento: 1.75, meiaLargura: 1.45, altura: 0.85 } as const;
+export const COPA_CAIDA = { meioComprimento: 1.75, meiaLargura: 1.45, altura: 1.1 } as const;
+/**
+ * B49: a altura (u) do topo do tapete de capim. A folhagem da copa deitada
+ * fica acima disto — na 0.1.122 ela nascia a 0,05–0,6 u, enterrada no capim,
+ * e no jogo lia como uma mancha escura, sem folhas. Só as folhas rentes ao
+ * chão (as que a passagem empurra) ficam abaixo.
+ */
+export const TOPO_DO_CAPIM = 0.4;
 
 /**
  * R6 — recente: a árvore viva que acabou de cair, deitada rente ao chão. O
@@ -561,21 +568,23 @@ function copaCaida(forma: FormaCopaCaida): MalhaCaido {
   const o = new Oficina();
   const { meioComprimento: X, meiaLargura: Z } = COPA_CAIDA;
   if (forma === 'folhosa') {
-    const verdes = ['#5f8040', '#6f8f47', '#7f9b52'];
-    for (let t = 0; t < 12; t++) {
+    const verdes = ['#7fa858', '#8cb262', '#99b96a'];
+    for (let t = 0; t < 16; t++) {
       const cx = (r() * 2 - 1) * X * 0.8, cz = (r() * 2 - 1) * Z * 0.75;
       // Mais alto sobre o eixo (as pernadas), baixo nas beiras: a gravidade.
-      const cy = 0.18 + 0.45 * (1 - Math.abs(cz) / Z) * (0.6 + 0.4 * r());
-      const raioTufo = 0.38 + 0.14 * r();
+      // B49: o tufo mais baixo fica acima do capim.
+      const cy = TOPO_DO_CAPIM + 0.12 + 0.42 * (1 - Math.abs(cz) / Z) * (0.6 + 0.4 * r());
+      const raioTufo = 0.3 + 0.12 * r();
       const verde = verdes[t % 3];
-      for (let k = 0; k < 6; k++) {
+      for (let k = 0; k < 7; k++) {
         const th = r() * TAU, ph = (r() - 0.5) * 1.2;
         const dir: V3 = [Math.cos(th) * Math.cos(ph), Math.sin(ph) * 0.55, Math.sin(th) * Math.cos(ph)];
         const c = soma([cx, cy, cz], mul(dir, raioTufo * (0.4 + 0.6 * r())));
         c[1] = Math.max(c[1], 0.05);
         const a = unit([Math.cos(th + 1.3), (r() - 0.5) * 0.5, Math.sin(th + 1.3)]);
         const b = unit(cruz(a, unit(soma(dir, [0, 0.8, 0]))));
-        cartao(o, c, a, b, 0.6 + 0.18 * r(), 0.42 + 0.1 * r(), [corFraca(verde, r), corFraca(verdes[(t + 1) % 3], r)], unit(soma(dir, [0, 0.7, 0])));
+        c[1] = Math.max(c[1], TOPO_DO_CAPIM);
+        cartao(o, c, a, b, 0.42 + 0.14 * r(), 0.3 + 0.08 * r(), [corFraca(verde, r), corFraca(verdes[(t + 1) % 3], r)], unit(soma(dir, [0, 0.7, 0])));
       }
     }
     // Folhas rentes ao chão na beira da copa.
@@ -592,13 +601,14 @@ function copaCaida(forma: FormaCopaCaida): MalhaCaido {
       const phi = ((k / 17) * 2 - 1) * 1.9 + (r() - 0.5) * 0.2;
       const dir: V3 = [Math.cos(phi), 0, Math.sin(phi)];
       const lado = unit(cruz([0, 1, 0], dir));
-      const de: V3 = [-X * 0.45 + r() * X * 0.6, 0.34 + 0.12 * r(), (r() - 0.5) * 0.7];
+      // B49: as fitas saem acima do capim e escorrem devagar até o chão.
+      const de: V3 = [-X * 0.45 + r() * X * 0.6, TOPO_DO_CAPIM + 0.35 + 0.15 * r(), (r() - 0.5) * 0.7];
       const comp = 1.3 + 0.8 * r();
       const segs = 5;
       const pts: V3[] = [];
       for (let s = 0; s <= segs; s++) {
         const t = s / segs;
-        const y = 0.03 + (de[1] - 0.03) * Math.pow(Math.max(0, 1 - t / 0.35), 2) + 0.025 * Math.sin(t * 9 + k);
+        const y = 0.03 + (de[1] - 0.03) * Math.max(0, 1 - t) + 0.025 * Math.sin(t * 9 + k);
         pts.push([de[0] + dir[0] * comp * t + lado[0] * Math.sin(t * 4 + k) * 0.12, y, de[2] + dir[2] * comp * t + lado[2] * Math.sin(t * 4 + k) * 0.12]);
       }
       const cor0 = corFraca(amarelos[k % 3], r), cor1 = corFraca(amarelos[(k + 1) % 3], r);
@@ -612,34 +622,35 @@ function copaCaida(forma: FormaCopaCaida): MalhaCaido {
       }
     }
     // O miolo da copa (os raminhos de cima, ainda erguidos).
-    for (let k = 0; k < 8; k++) {
-      const c: V3 = [(r() - 0.5) * X, 0.3 + 0.25 * r(), (r() - 0.5) * Z * 0.6];
+    for (let k = 0; k < 12; k++) {
+      const c: V3 = [(r() - 0.5) * X, TOPO_DO_CAPIM + 0.15 + 0.3 * r(), (r() - 0.5) * Z * 0.6];
       const th = r() * TAU;
       const a = unit([Math.cos(th), 0.4, Math.sin(th)]);
       cartao(o, c, a, unit(cruz([0, 1, 0], a)), 0.45, 0.22, [corFraca(amarelos[k % 3], r), corFraca(amarelos[(k + 1) % 3], r)], [0, 1, 0]);
     }
   } else {
-    const verdes = ['#3f5f3f', '#4d6c45', '#5a7650'];
+    const verdes = ['#5a7d4c', '#668a55', '#73955e'];
     // A flecha deitada em +X: verticilos de ramos; os de baixo esmagados no chão.
     const verticilos = 8;
     for (let v = 0; v < verticilos; v++) {
       const t = v / (verticilos - 1);
       const x = -X * 0.95 + t * X * 1.9;
-      const cy = 0.22 * (1 - t) + 0.1;
+      // B49: o eixo da flecha acima do capim; os ramos de baixo descem até o chão.
+      const cy = TOPO_DO_CAPIM + 0.05 + 0.2 * (1 - t);
       const compRamo = 1.05 * (1 - t) + 0.3;
       for (let k = 0; k < 6; k++) {
         const a0 = (k / 6) * TAU + v * 0.5;
         let dir: V3 = [0.35, Math.cos(a0), Math.sin(a0)];
         // Gravidade: o ramo de baixo deita no chão; o de cima fica meio erguido.
-        if (dir[1] < 0) dir = [dir[0], 0.02, Math.sign(dir[2] || 1) * 1];
+        if (dir[1] < 0) dir = [dir[0], -0.6, Math.sign(dir[2] || 1) * 1];
         else dir = [dir[0], dir[1] * 0.3, dir[2]];
-        const erguido = dir[1] > 0.1;
+        const erguido = dir[1] > 0.1, deitado = dir[1] < 0;
         dir = unit(dir);
         const comp = erguido ? compRamo * 0.6 : compRamo;
         const c = soma([x, cy, 0], mul(dir, comp * 0.5));
         c[1] = Math.max(c[1], 0.04);
         const b = unit(cruz(dir, [1, 0, 0]));
-        const n = unit(soma(mul(dir, 0.5), [0, 1, 0]));
+        const n = unit(soma(mul(deitado ? [dir[0], 0, dir[2]] : dir, 0.5), [0, 1, 0]));
         cartao(o, c, dir, Math.hypot(b[0], b[1], b[2]) > 0.1 ? b : [1, 0, 0], comp, 0.26, [corFraca(verdes[k % 3], r), corFraca(verdes[(k + 1) % 3], r)], n);
       }
     }

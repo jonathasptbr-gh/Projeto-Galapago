@@ -19,9 +19,31 @@
  */
 import { COMPRIMENTO_CAIDO, COPA_CAIDA, PREFIXO_RECENTE, RECENTE } from './caidos_malha';
 import { hash2 } from './mapa/ruido';
+import caidasJson from '../data/caidas.json';
+
+/**
+ * B49: a densidade das caídas e a raridade da ponte (`dados/caidas.json`):
+ * a chance por célula no chão da mata, a dos troncos do rio e a fração das
+ * caídas do chão que ficam quando deitariam sobre água ou vala.
+ */
+export const CAIDAS_DADOS = {
+  probChao: caidasJson.chao.prob_celula,
+  proporcaoRecente: caidasJson.chao.proporcao_recente,
+  probRio: caidasJson.rio.prob,
+  chancePonte: caidasJson.ponte.chance,
+} as const;
 
 /** 1 recente para cada 3 antigas. */
-export const PROPORCAO_RECENTE = 0.25;
+export const PROPORCAO_RECENTE = CAIDAS_DADOS.proporcaoRecente;
+const SAL_PONTE = 47023;
+
+/**
+ * B49: a caída da célula (wx, wz) que deitaria sobre água ou vala (seria
+ * ponte) fica? Só `CAIDAS_DADOS.chancePonte` delas, pelo hash da célula.
+ */
+export function ponteFica(wx: number, wz: number): boolean {
+  return hash2(wx, wz, SAL_PONTE) < CAIDAS_DADOS.chancePonte;
+}
 const SAL_CAIDA = 47017;
 
 export type TipoCaida = 'recente' | 'antiga';

@@ -51,7 +51,9 @@ import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type 
 import type { Mundo, Terrenos } from './sim/mundo';
 import { type aguaMapa, X0, Z0 } from './sim/natureza';
 import { PROF_NADO, fatorVau } from './sim/agua';
-import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida } from './sim/caidas';
+import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida, type TipoCaida } from './sim/caidas';
+import { caidaProvavel } from './sim/flora_plano';
+import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { passoTraco } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { distanciaMinimaCameraAuto, PitchSemOclusaoMemo } from './sim/camera3d';
@@ -4452,6 +4454,20 @@ async function boot(): Promise<void> {
       idade: 0, forca: PULO_VENTO.forca * (ESTILO_SOPRO.fator > 0 ? ESTILO_SOPRO.fator : 1) };
     soproPuloBotao.textContent = rotuloSoproPulo(++soprosTeste);
   });
+  /**
+   * B49: nenhuma do tipo na janela — o animal vai ao candidato mais perto
+   * além dela (`caidaProvavel`, a regra do mapa) e a janela segue; apertado
+   * de novo, o botão acha a caída de fato.
+   */
+  const levarAlemDaJanela = (rotulo: string, aqui: { x: number; z: number }, tipo: TipoCaida | 'ponte'): string => {
+    if (!corpo) return rotulo;
+    const semente = mapaJanela?.semente ?? gerente?.semente ?? 42;
+    const p = caidaProvavel(aqui.x, aqui.z, semente, tipo, DENSIDADE_SUB_BOSQUE_JOGO);
+    if (!p) return `${rotulo}: NENHUMA ATÉ 400 M`;
+    corpo.cancelarRota();
+    corpo.pos = simDeMundo(p.x, p.z);
+    return `${rotulo}: FORA DA JANELA (${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M) — APERTE DE NOVO`;
+  };
   // R6: LEVAR À CAÍDA RECENTE / ANTIGA — o animal ao lado da caída do tipo mais perto (na janela).
   for (const [id, tipo, rotulo] of [['testeCaidaRecente', 'recente', 'LEVAR À CAÍDA RECENTE'], ['testeCaidaAntiga', 'antiga', 'LEVAR À CAÍDA ANTIGA']] as const) {
     const b = document.getElementById(id);
@@ -4460,7 +4476,8 @@ async function boot(): Promise<void> {
       const aqui = paraCena(corpo.pos);
       const f = caidaMaisPerto(caidasDaJanela(), aqui.x, aqui.z, tipo);
       if (!f) {
-        b.textContent = `${rotulo}: NENHUMA NA JANELA`;
+        // B49: as caídas ficaram raras — sem nenhuma na janela, vai aonde a regra do mapa põe uma.
+        b.textContent = levarAlemDaJanela(rotulo, aqui, tipo);
         return;
       }
       const p = pontoDeVista(f);
@@ -4484,7 +4501,8 @@ async function boot(): Promise<void> {
       if (d < dm) { dm = d; f = k; }
     }
     if (!f) {
-      ponteBotao.textContent = 'LEVAR À PONTE: NENHUMA NA JANELA';
+      // B49: a ponte é rara — sem nenhuma na janela, vai ao tronco do rio mais perto.
+      ponteBotao.textContent = levarAlemDaJanela('LEVAR À PONTE', aqui, 'ponte');
       return;
     }
     const l = Math.hypot(f.x1 - f.x0, f.z1 - f.z0) || 1;

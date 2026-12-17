@@ -55,7 +55,8 @@ describe('R6 — a regra: 1 recente para 3 antigas, e não envelhece', () => {
         for (const g of f.flora.grupos) if (g.tipo === 'copa_caida') copas += g.quantidade;
       }
     }
-    expect(recentes + antigas).toBeGreaterThan(20);
+    // B49: a densidade baixou (0,006 → `dados/caidas.json`); ainda há caídas nas três janelas.
+    expect(recentes + antigas).toBeGreaterThan(8);
     expect(copas).toBe(recentes);
     const p = recentes / (recentes + antigas);
     // O rio só tem antigas, então a fração total fica um pouco abaixo de 1/4.
@@ -103,10 +104,11 @@ describe('R6 — o desenho: recente com torrão e copa deitada; antiga sem torr�
     expect(alto(malhas[RECENTE_0].v)).toBeGreaterThan(alto(malhasDeCaidos('antes').Troncos_caidos_2.v) + 0.1);
   });
 
-  it('a copa deitada é simplificada: poucos cartões (≤ 200 tri, contra 196–784 da copa de pé), baixa e larga', () => {
+  it('a copa deitada é simplificada: poucos cartões (≤ 260 tri, contra 196–784 da copa de pé), baixa e larga', () => {
     for (const f of FORMAS_COPA_CAIDA) {
       const m = malhas[`${PREFIXO_COPA_CAIDA}_${f}`];
-      expect(m.tri, f).toBeLessThanOrEqual(200);
+      // B49: mais cartões, menores, para a copa ler como folhas acima do capim.
+      expect(m.tri, f).toBeLessThanOrEqual(260);
       let y1 = 0, x0 = 0, x1 = 0, z1 = 0, rentes = 0;
       for (let i = 0; i < m.v.length; i += 3) {
         y1 = Math.max(y1, m.v[i + 1]); x0 = Math.min(x0, m.v[i]); x1 = Math.max(x1, m.v[i]); z1 = Math.max(z1, Math.abs(m.v[i + 2]));
