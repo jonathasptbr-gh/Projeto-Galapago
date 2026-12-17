@@ -220,8 +220,9 @@ Conceito polido com o operador em 2026-12-17, para refazer o E4.
   ferido, ele foge e volta mais tarde. Matá-lo exige vários tiros, e cada
   tiro gasta fome: defender-se é uma escolha de gasto. Correr, pular e água
   funda continuam como fuga.
-- **Mordida:** com alvo marcado e perto, ela **morde ao encostar** (gasta
-  fome; dano reduzido com a fome zerada). Serve para a presa e para se
+- **Mordida:** com alvo marcado e perto, ela **para e morde** (gasta fome;
+  dano reduzido com a fome zerada); em movimento, o ataque dela é o
+  esbarrão (ver [caçadores](#caçadores)). Serve para a presa e para se
   defender.
 - **Caça:** marca a presa; ela persegue sozinha se a afinidade deixa, senão
   o jogador a leva com traço e corrida; ao alcançar, morde e come (a carne
@@ -271,6 +272,35 @@ um motivo**, e o jogador aprende a ler os dois.
     ceder; a chance cresce com o **tamanho dela em relação a ele** e com a
     **vida dela**, e cai com a **fome dele** e com a **proximidade do lugar
     dele** (perto da cria quase nunca cede).
+- **Ataques do caçador** (operador, 2026-12-17): os **mesmos movimentos
+  básicos da criatura** — morder, esbarrar, correr, acelerar, saltar,
+  atirar e usar uma habilidade parado —, com as mesmas limitações óbvias
+  (**parar** para morder, para carregar o tiro e para a habilidade parada).
+  A diferença é o **tempo de preparação**: cada ataque marca uma **zona
+  vermelha no chão** que carrega e depois o golpe cai nela.
+  - **Preparação** de ~1 s no começo (lento de propósito), ajustada por
+    espécie: mordida e esbarrão um pouco mais rápidos, tiro e habilidade
+    parada mais lentos.
+  - **Esbarrão** é o ataque em movimento (o animal com garra arranha nele):
+    mostra a **linha** carregando; desviar dela escapa.
+  - **Mordida** exige parar: mantendo a caminhada ela já costuma sair da
+    área (o tamanho da área muda por animal).
+  - **Salto (bote):** a zona aparece **onde ele vai pousar**; sair dela
+    antes de carregar escapa. Serve para fechar distância.
+  - **Emboscada** é a exceção: a zona aparece, mas carrega na **metade do
+    tempo** — quem não viu o caçador agachado leva a mordida.
+  - **Dano:** mordida > salto > esbarrão; o esbarrão dói pouco mas é o mais
+    frequente; garra aumenta o dele.
+  - **No esqueleto, só os ataques físicos;** tiro e habilidade parada ficam
+    para caçadores com elemento, no músculo.
+- **Quem percebe o ataque escapa.** A fuga normal vem quando o caçador
+  **cansa** ou **avalia que o esforço não vale** (longe demais do lugar
+  dele, esforço gasto ou a gastar); a corrida dela (sede) só **acelera** o
+  desvencilhar, em vez de ser a única saída.
+- **A criatura tem as mesmas limitações:** para para morder, atirar e usar
+  a habilidade parada; em movimento, o ataque dela é o esbarrão. A zona
+  vermelha é só do caçador.
+
 - **No esqueleto: um de cada**, em forma simples — um **carnívoro
   solitário** e um **herbívoro de manada**, cada um com o seu lugar de
   afinidade. A matilha e a fauna variada ficam para o músculo.
