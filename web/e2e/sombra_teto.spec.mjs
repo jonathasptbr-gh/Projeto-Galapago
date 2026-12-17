@@ -13,7 +13,8 @@ import { expect, test } from '@playwright/test';
 // prova leva 5–10 min (1,7 min na sessão na nuvem). Sozinha:
 // `pnpm exec playwright test e2e/sombra_teto.spec.mjs`.
 test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera, aterro, estação, chuva, neve, streaming e porte', async ({ page }) => {
-  test.setTimeout(600_000);
+  // 15 min, como o resto: no runner levou 8,9–9,2 min (2026-12-17).
+  test.setTimeout(900_000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.stack ?? error.message}`));
   page.on('crash', () => errors.push('A página do jogo encerrou inesperadamente'));

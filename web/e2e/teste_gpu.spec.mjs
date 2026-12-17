@@ -7,9 +7,9 @@ import { expect, test } from '@playwright/test';
 // tempos medidos são 0 (o `performance.now` não anda dentro do quadro): esta prova
 // confere sequência, restauração e imagem, não números.
 test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes de diferença)', async ({ page }) => {
-  // 10 min, como o resto (playwright.config.mjs): o run 521 cortou aos 7 min num
+  // 15 min, como o resto (playwright.config.mjs): o run 521 cortou aos 7 min num
   // runner lento (smoke a 7,3 min); localmente a prova leva ~2 min.
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.stack ?? error.message}`));
   page.on('crash', () => errors.push('A página do jogo encerrou inesperadamente'));

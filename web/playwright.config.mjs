@@ -31,8 +31,9 @@ export default defineConfig({
   // runner (o run 74, igual, levou 2,3 min). Margem para o runner lento, sem
   // afrouxar nenhuma asserção. 2026-12-16: o mapa de sombra do lote 12
   // (4608×3904) levou o smoke de 3,4 para 4,5 min e, num runner lento (run
-  // 509), a 7 min; 420 s cortava. O job tem 35 min no total (web.yml).
-  timeout: 600_000,
+  // 509), a 7 min; 420 s cortava. 2026-12-17: com um job por spec (web.yml,
+  // 25 min cada) o smoke e o sombra_teto chegaram a 9,2 min no runner: 15 min.
+  timeout: 900_000,
   expect: { timeout: 45_000 },
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   use: {
