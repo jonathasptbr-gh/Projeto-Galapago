@@ -366,6 +366,12 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
         esconder(cena, (o) => o.name.startsWith('particulas_') || o.name === 'respingos-caminhada' || o.name === 'nuvem-cratera'),
     },
     {
+      // E3e: o cenário vivo (até 5 chamadas: pontos, vagalumes, formas, asas, rasteira).
+      id: 'cenario-vivo',
+      rotulo: 'cenário vivo (E3e)',
+      aplicar: () => esconder(cena, (o) => o.name.startsWith('cenario-')),
+    },
+    {
       id: 'lobo',
       rotulo: 'lobo',
       aplicar: () => {

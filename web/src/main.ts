@@ -193,7 +193,8 @@ import { criarSobrevivencia } from './sobrevivencia';
 import { acaoDoCorpo } from './sim/necessidades';
 import { criarPerigoView, type MundoDoPerigo, type PerigoView } from './perigo_view';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
-import type { ContextoMicro } from './sim/microfauna';
+import type { ContextoMicro, JogadorMicro } from './sim/microfauna';
+import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
 import { biomaNoPonto } from './sim/flora_f2';
 import { pesDeJuncoNaArea } from './sim/mapa/abrigo_junco';
 
@@ -1332,6 +1333,7 @@ let microFracao: number | null = null;
 let microCtx: ContextoMicro | null = null;
 let escondidaS = 0;
 let escondidaAgora = false;
+let microJogador: JogadorMicro | null = null;
 const mundoMicro: MundoMicroView = {
   prof: (x, z) => profundidadeAguaEm(x, z),
   bioma: (x, z) => (mapaJanela ? biomaNoPonto(x, z, mapaJanela.semente) : 'planicie'),
@@ -1388,10 +1390,11 @@ function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
     escondidaAgora = parada && ((particulas?.coberturaEm(l.x, l.y) ?? 0) >= 0.5 || !!mundoMicro.junco(l.x, l.y, 1.2));
   }
   const pouso = eventos.includes('bote:pouso') ? { x: l.x, z: l.y } : null;
-  const comidos = microfauna.quadro(dt, {
+  microJogador = {
     x: l.x, z: l.y, movendo: !parada, correndo: corpo.correndo(), noAr: corpo.noAr(),
     nadando: !correSobreAgua() && profundidadeAguaEm(l.x, l.y) >= PROF_NADO, escondida: escondidaAgora,
-  }, microCtx, mundoMicro, pouso);
+  };
+  const comidos = microfauna.quadro(dt, microJogador, microCtx, mundoMicro, pouso);
   for (const c of comidos) sobrevivencia.comerMicro(c.esp);
 }
 document.getElementById('chamarMicro')?.addEventListener('click', (ev) => {
@@ -1400,6 +1403,65 @@ document.getElementById('chamarMicro')?.addEventListener('click', (ev) => {
   const n = microfauna.chamar(l.x, l.y, mundoMicro);
   (ev.currentTarget as HTMLElement).textContent = `MICROFAUNA EM VOLTA (TESTE): ${n}`;
 });
+
+/** E3e: o cenário vivo (vagalumes, borboletas, libélulas, esquilos e manchas; `cenario_vivo_view.ts`). Só visual. */
+let cenarioVivo: CenarioVivoView | null = null;
+/** E3e: as copas da janela (m, mundo), para o tronco do esquilo; as mesmas das partículas. */
+let copasCenario: readonly { x: number; z: number }[] = [];
+const fugindoMicro: { x: number; z: number }[] = [];
+const mundoCena: MundoCenaView = {
+  ...mundoMicro,
+  tronco: (x, z, raio) => {
+    let melhor: { x: number; z: number } | null = null;
+    let dMin = raio;
+    for (const c of copasCenario) {
+      if (Math.abs(c.x - x) > dMin || Math.abs(c.z - z) > dMin) continue;
+      const d = Math.hypot(c.x - x, c.z - z);
+      if (d <= dMin) {
+        dMin = d;
+        melhor = { x: c.x, z: c.z };
+      }
+    }
+    return melhor;
+  },
+};
+function definirCopasJunto(lista: readonly { x: number; z: number; raio: number; topo?: number }[]): void {
+  copasCenario = lista;
+  particulas?.definirCopas(lista);
+}
+/** E3e: um quadro do cenário vivo, depois da microfauna (o esquilo foge junto com o bicho que foge). */
+function quadroDoCenario(dt: number): void {
+  if (!corpo || !mapaJanela || !microCtx || !microJogador) return;
+  cenarioVivo ??= criarCenarioVivoView(scene, mapaJanela.semente);
+  fugindoMicro.length = 0;
+  if (microfauna) for (const b of microfauna.sim.bichos.values()) if (b.estado === 'fugindo') fugindoMicro.push(b);
+  const e = tempo?.estado();
+  cenarioVivo.quadro(dt, microJogador, { posicao: e?.posicaoEstacao ?? e?.estacao ?? 0, noite: microCtx.noite }, mundoCena, fugindoMicro);
+}
+/** E3e: os botões de teste — noite com vagalumes e primavera florida (põem vagalumes, ou borboletas, esquilo e libélula, em volta dela). */
+function ligarBotoesCenario(): void {
+  const chamar = (noite: boolean): number => {
+    if (!corpo || !cenarioVivo) return 0;
+    const l = localDe(corpo.pos);
+    return cenarioVivo.chamar(l.x, l.y, mundoCena, noite);
+  };
+  const noite = document.getElementById('testeNoiteVagalumes');
+  noite?.addEventListener('click', () => {
+    if (!tempo) return;
+    const e = tempo.estado();
+    tempo.pularPara({ estacao: e.estacao, diaDaEstacao: e.diaDaEstacao, hora: 22 });
+    noite.textContent = `NOITE COM VAGALUMES (22 H): ${chamar(true)} EM VOLTA`;
+    atualizarHudTempo();
+  });
+  const prima = document.getElementById('testePrimavera');
+  prima?.addEventListener('click', () => {
+    if (!tempo) return;
+    // Dia 12 da primavera, 10 h: depois da rampa da virada (7 dias), a estação firme.
+    tempo.pularPara({ estacao: 0, diaDaEstacao: 12, hora: 10 });
+    prima.textContent = `PRIMAVERA FLORIDA (10 H): ${chamar(false)} EM VOLTA`;
+    atualizarHudTempo();
+  });
+}
 
 /**
  * E2b — correr = ÁGUA: correndo (sprint ou cauda) na superfície, com a ÁGUA
@@ -1646,6 +1708,7 @@ function snapshot(): string {
       sobrevivencia: sobrevivencia.estado(),
       perigo: perigoView?.estado() ?? null,
       microfauna: microfauna?.estado() ?? null,
+      cenarioVivo: cenarioVivo?.estado() ?? null,
       alvos: alvos.length,
       camera,
       cameraAuto,
@@ -2212,7 +2275,7 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
     const veg = cenaJanela.vegetacao;
     if (limparCrateraDaJanela(m, veg, mundo, selo) > 0) {
       refazerAlvos(m, veg);
-      particulas?.definirCopas(copasParaParticulas(veg, (x, z) => alturaChaoEm({ x, z })));
+      definirCopasJunto(copasParaParticulas(veg, (x, z) => alturaChaoEm({ x, z })));
     }
     for (const pre of preparo) limparCrateraDaJanela(pre.mapa, pre.vegetacao, pre.mundo, selo);
   }
@@ -2386,7 +2449,7 @@ function criarCoordenador(
         // M-L8: preparados na fase `dados` com o mesmo mapa e os mesmos selos;
         // selo novo desde então: a conta de sempre, aqui.
         const pronto = extrasValidos(extras);
-        particulas?.definirCopas(pronto ? pronto.copas : copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));
+        definirCopasJunto(pronto ? pronto.copas : copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));
         // Sem a vegetação do mapa na troca (não deve acontecer): o fogo aqui.
         if (fogoDoMapa !== mapaJanela) trocarFogo(vegetacao, pronto?.fogo);
       },
@@ -3052,6 +3115,8 @@ function loop(now: number): void {
   quedaFrutos.quadro(dt, paraCena(corpo.pos), corpo.correndo() && corpo.emDeslocamento());
   // E3d: a microfauna (o pouso do bote e a corrida pegam; insetos ao passar).
   if (!pausa) quadroDaMicrofauna(dt, eventosCorpo);
+  // E3e: o cenário vivo (só visual).
+  if (!pausa) quadroDoCenario(dt);
   // E2b: o bote que cai sobre a presa a pega (e come); no predador, empurra.
   if (eventosCorpo.includes('bote:acerto:' + ID_BICHO.presa)) perigoView?.esbarrao('presa', 0, 0, 0);
   // E2b: o rosnado (tiro sem elemento) faz o predador perto hesitar.
@@ -3534,7 +3599,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   opcoesClima = opcoesDeForcar(climaJson as never);
   ceu = new Ceu(scene, world, calendarioJson as never, world.nuvens, ESTILO.luz, ESTILO.ceu);
   particulas = new Particulas(scene, particulasJson as never);
-  if (copas) particulas.definirCopas(copas);
+  if (copas) definirCopasJunto(copas);
   particulas.definirModo(modoParticulas);
   aplicarQualidade();
   vento = new Vento(ventoJson as never);
@@ -3597,6 +3662,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     sobrevivencia: () => sobrevivencia.estado(),
     // E3d: a microfauna (a sim em `.sim`) para a conferência no navegador.
     microfauna: () => microfauna,
+    // E3e: o cenário vivo (a sim em `.sim`).
+    cenarioVivo: () => cenarioVivo,
     // Névoa de perto: `ligada = false` volta ao caminho de antes (`nevoa_perto.ts`).
     nevoaPerto: NEVOA_PERTO,
     // TESTE DE GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.
@@ -3980,6 +4047,7 @@ async function boot(): Promise<void> {
     virada.textContent = rotuloVirada(tempo.estado().nomeEstacao);
     atualizarHudTempo();
   });
+  ligarBotoesCenario();
   ligarBotoesFrutos(() => (tempo ? fracaoDoAno(tempo.estado()) : null));
   // AC12: RAJADA FORTE AGORA — uma banda forte atrás do animal, no rumo do vento.
   const rajadaBotao = document.getElementById('testeRajada');

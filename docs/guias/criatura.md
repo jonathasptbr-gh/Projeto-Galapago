@@ -533,6 +533,56 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   Comparar: ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO › **FRUTOS NO CHÃO:
   VISÍVEIS/ANTIGO** (`?frutosChao=0|1`).
 
+## Cenário vivo (E3e)
+
+Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna),
+parte "Só cenário" (2026-12-17): **vida só visual, nada disto alimenta**.
+Regra pura em [`sim/cenario_vivo.ts`](../../web/src/sim/cenario_vivo.ts),
+que reaproveita o habitat e a grade de células da microfauna (E3d); desenho
+em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
+`main.ts` (`quadroDoCenario`, depois da microfauna). Números em
+[`cenario_vivo.json`](../../dados/cenario_vivo.json). Testes em
+[`e3e_cenario_vivo.test.ts`](../../web/tests/e3e_cenario_vivo.test.ts).
+
+- **Seres** em células de 6 m num anel de 30 m, no máximo 96 (enxame conta um
+  a um); cada célula sorteia no máximo uma espécie pelo habitat do E3d, a
+  hora e a estação:
+  - **vagalumes** só à noite, na beira (lago, rio, pântano) e no raso, em
+    enxame de 4–9 a 0,5–1,6 m do chão, à deriva e piscando; nenhum no
+    inverno, mais no verão;
+  - **borboletas** só de dia, no campo e na beira, e só em célula com
+    **mancha com flor** a até 6 m (o campo florido); 1–3, cores claras;
+    nenhuma no inverno, mais na primavera;
+  - **libélulas** só de dia, sobre o raso e a beira, em laço largo e rápido;
+  - **esquilos** só de dia, na mata, ao pé de uma copa a até 6 m (o tronco
+    vem da lista de copas das partículas). **Fogem** quando ela chega
+    andando a 5 m (ou a 1,5 m parada) **ou quando um bicho da microfauna foge
+    a até 4 m**: correm ao tronco e sobem 2,6 m; descem e voltam depois de
+    6 s com ela a mais de 9 m, sem correr nem pular. Ninguém os pega.
+- **Manchas** de flor e folhagem rasteira em células de 5 m num anel de
+  36 m, no máximo 720 plantas: cada bioma tem, por estação, **uma ou duas
+  espécies** de flor e a chance da célula ter mancha (planície: margarida e
+  botão-de-ouro na primavera, papoula no verão, calêndula no outono; mata:
+  violeta e campainha; margem: botão-de-ouro e cravo; pântano: violeta;
+  montanha: urze). Mancha de 0,8–2,2 m com 5–12 plantas × 1,5 na primavera
+  (× 0,5 no inverno), 80 % flor na primavera, 5 % no inverno; o resto é
+  folhagem rasteira (verde; parda no outono e no inverno). Nada na água.
+  Na **virada** (AC10) cada célula passa à estação nova no seu ponto da rampa
+  (`posicaoEstacao`).
+- **Desenho:** no máximo **5 chamadas**, todas com teto e sem sombra:
+  pontos (de longe — além de 12 m — todo ser, e cada flor além de 16 m; a
+  folhagem de longe some na grama), vagalumes (pontos aditivos, sempre, de
+  5 px na tela: com tamanho de mundo sumiam na câmera alta),
+  formas (icosaedro: esquilo, corpo da libélula e da borboleta), asas
+  (quadrado batendo, 2 por voador) e rasteira (octaedro: cabeça da flor
+  acima da grama e moita baixa, refeita só quando a lista muda ou ela anda
+  1,5 m). O registro traz `cenarioVivo` (seres por espécie, plantas, flores,
+  e no `desenho` instâncias e chamadas).
+- **Testes** em ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **CENÁRIO VIVO:
+  ON/OFF** (`?cenarioVivo=0`), **NOITE COM VAGALUMES (22 H)** e
+  **PRIMAVERA FLORIDA (10 H)** (ver [web](web.md#testes-da-versão)); no TESTE
+  DE GPU, a etapa `cenario-vivo`.
+
 ## Comer e beber (E2)
 
 > Refeito no [E3b](#comer-beber-dormir-e-afinidade-e3b): o "parar perto"

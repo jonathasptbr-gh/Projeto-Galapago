@@ -894,6 +894,9 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 | MEDIUMP | **ON** / OFF | `mediumpFragmento` (AC5); recompila a grama, a copa e o chão no próximo quadro, sem recarregar | `?mediump=0` | `galapago-teste-mediump` |
 | VIRADA DA ESTAÇÃO | ação, não preferência | pula o relógio ao meio da próxima virada (dia 3, 12 h; grama, chão e copas a 50 %; AC10, [clima](clima.md)) | — | — |
 | VENTO VISÍVEL | **ON** / OFF | linhas de vento, folhas, poeira, gotículas e cristas no sopro e nas rajadas fortes (`ventoVisivel`, AC12, [clima](clima.md#vento-visível-ac12)) | `?ventoVisivel=0` | `galapago-teste-vento-visivel` |
+| CENÁRIO VIVO | **ON** / OFF | vagalumes, borboletas, libélulas, esquilos e manchas de flor e folhagem rasteira (E3e, [criatura](criatura.md#cenário-vivo-e3e)); desligado, nada roda nem se desenha | `?cenarioVivo=0` | `galapago-teste-cenario-vivo` |
+| NOITE COM VAGALUMES (22 H) | ação, não preferência | pula o relógio às 22 h do mesmo dia e põe um enxame de 6 vagalumes em volta dela (somem de dia); o rótulo diz quantos (E3e) | — | — |
+| PRIMAVERA FLORIDA (10 H) | ação, não preferência | pula ao dia 12 da primavera às 10 h (estação firme, depois da rampa) — mais manchas e mais flores — e põe duas borboletas, um esquilo (no tronco a até 15 m) e uma libélula (com água rasa a até 10 m) em volta (E3e) | — | — |
 | RAJADA FORTE AGORA | ação, não preferência | solta uma rajada forte 9 m atrás do animal, no rumo do vento; passa por ele em ~2 s (AC12) | — | — |
 
 Os padrões (em negrito) são as "configurações ideais de visual" do operador
@@ -956,6 +959,7 @@ quadros).
   reflexo, cáusticas), chão e relevo, céu, feixes e tilt-shift (o passe em
   meia resolução), névoa e bruma do passe final, nitidez do passe final (AC4:
   sem o RCAS e com o FXAA de volta; negativa = a troca poupa), partículas e respingos,
+  cenário vivo (E3e: esconde os 5 objetos `cenario-*`; positiva = quanto ele custa),
   lobo, a pintura do modo Artístico (só com `?estilo2=pintura`: tira o passe
   dela; o final lê o último alvo pintado), resolução 1,5× e 1× (custo por
   pixel × por geometria). Só `visible`,

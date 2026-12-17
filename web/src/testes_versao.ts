@@ -3,6 +3,7 @@ import { NITIDEZ_PADRAO, nitidezDaUrl } from './nitidez';
 import { OTIM } from './otim';
 import { refazerFrutos } from './frutos_view';
 import { FRUTOS_CHAO } from './sim/frutos';
+import { ESTILO_CENARIO } from './cenario_vivo_view';
 import {
   CHAVE_COR_CAMINHO, ESTILO_CAMINHO, corCaminhoInicial, proximaCorCaminho, rotuloCorCaminho,
 } from './cor_caminho';
@@ -124,6 +125,11 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     botao: 'testeFrutosChao', nome: 'FRUTOS NO CHÃO', param: 'frutosChao', chave: 'galapago-teste-frutos-chao',
     ler: () => FRUTOS_CHAO.visivel, escrever: (_a, on) => { FRUTOS_CHAO.visivel = on; refazerFrutos(); },
     sim: 'VISÍVEIS', nao: 'ANTIGO',
+  },
+  {
+    // E3e: vagalumes, borboletas, libélulas, esquilos e manchas de flor (só visual), para comparar.
+    botao: 'testeCenarioVivo', nome: 'CENÁRIO VIVO', param: 'cenarioVivo', chave: 'galapago-teste-cenario-vivo',
+    ler: () => ESTILO_CENARIO.vivo, escrever: (_a, on) => { ESTILO_CENARIO.vivo = on; },
   },
 ];
 

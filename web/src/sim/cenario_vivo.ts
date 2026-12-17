@@ -1,0 +1,435 @@
+/**
+ * CENÁRIO VIVO (E3e do esqueleto, conceito "Comida mínima e microfauna", parte
+ * "Só cenário", operador 2026-12-17). Regra pura, sem DOM, `three` nem
+ * `Math.random`: **vida só visual, nada disto alimenta**. Posições em
+ * coordenada de MUNDO (m), as mesmas da microfauna (E3d), cujo habitat
+ * (`habitatEm`) e grade de células esta regra reaproveita. Desenho em
+ * `cenario_vivo_view.ts`; números em `dados/cenario_vivo.json`.
+ *
+ * - **Vagalumes** à noite na beira (perto de lago e rio) e no raso, em enxame
+ *   sobre o capim e os arbustos; de dia não existem.
+ * - **Borboletas** de dia no campo e na beira, só onde há mancha de flor
+ *   perto (o campo florido); **libélulas** de dia sobre a água rasa e a beira.
+ * - **Esquilos** de dia na mata, ao pé de um tronco. Fogem quando ela chega
+ *   andando ou quando um bicho da microfauna foge perto: correm ao tronco e
+ *   sobem; descem quando é seguro. Ninguém os pega (quase cenário).
+ * - **Manchas** de flor e folhagem rasteira: por bioma e estação, uma ou duas
+ *   espécies por mancha, mais na primavera; na virada (AC10) cada célula passa
+ *   de uma estação à outra no seu ponto da rampa.
+ */
+
+import cenaJson from '../../../dados/cenario_vivo.json';
+import { hash2 } from './mapa/ruido';
+import { habitatEm, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
+import { misturaDeEstacao } from './tempo';
+
+export type EspecieCena = 'vagalume' | 'borboleta' | 'libelula' | 'esquilo';
+export const ESPECIES_CENA: readonly EspecieCena[] = ['vagalume', 'borboleta', 'libelula', 'esquilo'];
+
+export interface DefSer {
+  habitat: Habitat[];
+  densidade: number;
+  /** [primavera, verão, outono, inverno]. */
+  estacao: [number, number, number, number];
+  dia: number;
+  noite: number;
+  enxame: [number, number];
+  alto: [number, number];
+  florido?: boolean;
+}
+
+export interface FaseManchas { plantas_x: number; flor: number }
+export interface TipoMancha { flores: string[]; densidade: number }
+
+export interface DefsCena {
+  especies: Record<EspecieCena, DefSer>;
+  populacao: { celula_m: number; raio_m: number; max: number; refaz_s: number };
+  esquilo: { tronco_m: number; susto_m: number; susto_micro_m: number; fuga_ms: number; sobe_m: number; sobe_ms: number; longe_m: number; seguro_s: number };
+  flores: Record<string, number>;
+  folhagem: { verde: number[]; outono: number; inverno: number };
+  manchas: {
+    celula_m: number;
+    raio_m: number;
+    max_plantas: number;
+    raio_mancha: [number, number];
+    plantas: [number, number];
+    /** [primavera, verão, outono, inverno]. */
+    estacao: FaseManchas[];
+    /** Por bioma, as 4 estações. */
+    bioma: Record<string, TipoMancha[]>;
+  };
+  /** `vagalume_px`: o vagalume tem tamanho fixo na tela (px), para se ver da câmera alta. */
+  desenho: { perto_m: number; ponto_m: number; vagalume_px: number; flor_perto_m: number };
+}
+
+export const DEFS_CENA: Readonly<DefsCena> = cenaJson as unknown as DefsCena;
+
+/** O mundo da microfauna mais o tronco (m, mundo). */
+export interface MundoCena extends MundoMicro {
+  /** O tronco (base da copa) mais perto até `raio` m, ou `null`. */
+  tronco(x: number, z: number, raio: number): { x: number; z: number } | null;
+}
+
+export interface ContextoCena {
+  /** A posição contínua na roda das estações (`EstadoTempo.posicaoEstacao`; inteiro = estação firme). */
+  posicao: number;
+  noite: boolean;
+}
+
+export type EstadoSer = 'livre' | 'fugindo' | 'no_tronco';
+
+export interface Ser {
+  id: string;
+  esp: EspecieCena;
+  casaX: number;
+  casaZ: number;
+  x: number;
+  z: number;
+  /** Altura de voo de base acima do chão (m); o desenho oscila em volta. */
+  alto: number;
+  /** Quanto o esquilo subiu no tronco (m). */
+  sobe: number;
+  estado: EstadoSer;
+  /** O tronco do esquilo (m, mundo). */
+  trX: number;
+  trZ: number;
+  seguroS: number;
+  /** Sorteio fixo (fase da animação). */
+  fase: number;
+  /** Posto pelo botão de teste (fora da regra do lugar). */
+  teste: boolean;
+}
+
+export interface Planta {
+  x: number;
+  z: number;
+  flor: boolean;
+  /** Cor 0xRRGGBB. */
+  cor: number;
+  /** Tamanho (m): a cabeça da flor ou a moita rasteira. */
+  tam: number;
+  /** Altura da cabeça da flor acima do chão (m); 0 na folhagem. */
+  alto: number;
+}
+
+const SAL = 0xe3e0;
+
+/** A estação (0–3) da célula na posição contínua: na virada, a célula passa quando o sorteio dela fica abaixo do avanço. */
+export function estacaoDaCelula(posicao: number, h: number): number {
+  const m = misturaDeEstacao(posicao, 4);
+  return h < m.t ? m.para : m.de;
+}
+
+/** A densidade de uma espécie agora (por célula). */
+export function densidadeSer(e: EspecieCena, estacao: number, noite: boolean, defs: DefsCena = DEFS_CENA): number {
+  const d = defs.especies[e];
+  return d.densidade * (d.estacao[((Math.floor(estacao) % 4) + 4) % 4] ?? 1) * (noite ? d.noite : d.dia);
+}
+
+/** O sorteio da célula: a espécie (ou `null`) pelo habitat, a hora, a estação e se há flor perto. */
+export function sorteioSer(h: number, hab: Habitat, estacao: number, noite: boolean, florido: boolean, defs: DefsCena = DEFS_CENA): EspecieCena | null {
+  let acc = 0;
+  for (const e of ESPECIES_CENA) {
+    const d = defs.especies[e];
+    if (!d.habitat.includes(hab) || (d.florido && !florido)) continue;
+    acc += densidadeSer(e, estacao, noite, defs);
+    if (h < acc) return e;
+  }
+  return null;
+}
+
+/** O tipo de mancha de um bioma na estação (o planalto e o resto caem na planície). */
+export function tipoDeMancha(bioma: string, estacao: number, defs: DefsCena = DEFS_CENA): TipoMancha | null {
+  if (bioma === 'oceano') return null;
+  const lista = defs.manchas.bioma[bioma] ?? defs.manchas.bioma.planicie;
+  return lista?.[((Math.floor(estacao) % 4) + 4) % 4] ?? null;
+}
+
+/** A cor da folhagem rasteira na estação. */
+export function corFolhagem(estacao: number, h: number, defs: DefsCena = DEFS_CENA): number {
+  const e = ((Math.floor(estacao) % 4) + 4) % 4;
+  if (e === 3) return defs.folhagem.inverno;
+  if (e === 2 && h < 0.5) return defs.folhagem.outono;
+  const v = defs.folhagem.verde;
+  return v[Math.min(v.length - 1, Math.floor(h * v.length))];
+}
+
+interface CelulaCena { hab: Habitat | null; bioma: string; x: number; z: number; tronco: { x: number; z: number } | null }
+
+/**
+ * Os seres e as manchas em volta da criatura. `passo` a cada quadro; `refazer`
+ * monta o anel (chamado sozinho a cada `refaz_s`).
+ */
+export class CenarioVivo {
+  readonly seres = new Map<string, Ser>();
+  /** As plantas das manchas em volta (no máximo `max_plantas`, as mais perto primeiro). */
+  plantas: Planta[] = [];
+  /** Os centros das manchas com flor (para o campo florido das borboletas). */
+  private floridos: { x: number; z: number }[] = [];
+  /** Sobe a cada troca da lista de plantas (o desenho refaz só então). */
+  versaoPlantas = 0;
+  private readonly celulasSer = new Map<string, CelulaCena>();
+  private readonly celulasMancha = new Map<string, CelulaCena>();
+  /** Manchas prontas por célula e estação (a geração só roda quando a célula entra). */
+  private readonly manchas = new Map<string, { flor: boolean; x: number; z: number; plantas: Planta[] }>();
+  private refazS = 0;
+  private chaveRefeita = '';
+
+  constructor(readonly semente: number, readonly defs: DefsCena = DEFS_CENA) {}
+
+  private celula(mapa: Map<string, CelulaCena>, i: number, k: number, cel: number, sal: number, m: MundoCena, comTronco: boolean): CelulaCena {
+    const chave = `${i},${k}`;
+    let c = mapa.get(chave);
+    if (c) return c;
+    const x = (i + 0.15 + 0.7 * hash2(i, k, this.semente ^ (sal + 1))) * cel;
+    const z = (k + 0.15 + 0.7 * hash2(i, k, this.semente ^ (sal + 2))) * cel;
+    const hab = habitatEm(m, x, z);
+    c = { hab, bioma: hab ? m.bioma(x, z) : 'oceano', x, z, tronco: comTronco && hab === 'mata' ? m.tronco(x, z, this.defs.esquilo.tronco_m) : null };
+    if (mapa.size > 4000) mapa.clear();
+    mapa.set(chave, c);
+    return c;
+  }
+
+  /** A mancha da célula `(i, k)` na estação dela, ou `null`. */
+  manchaDaCelula(i: number, k: number, m: MundoCena, posicao: number): { flor: boolean; x: number; z: number; plantas: Planta[] } | null {
+    const M = this.defs.manchas;
+    const c = this.celula(this.celulasMancha, i, k, M.celula_m, SAL + 10, m, false);
+    if (!c.hab || c.hab === 'raso') return null;
+    const est = estacaoDaCelula(posicao, hash2(i, k, this.semente ^ (SAL + 11)));
+    const chave = `${i},${k},${est}`;
+    const pronta = this.manchas.get(chave);
+    if (pronta) return pronta.plantas.length ? pronta : null;
+    const tipo = tipoDeMancha(c.bioma, est, this.defs);
+    const fase = M.estacao[est] ?? M.estacao[0];
+    const vazia = { flor: false, x: c.x, z: c.z, plantas: [] as Planta[] };
+    if (this.manchas.size > 3000) this.manchas.clear();
+    if (!tipo || hash2(i, k, this.semente ^ (SAL + 12)) >= tipo.densidade) {
+      this.manchas.set(chave, vazia);
+      return null;
+    }
+    const h = (n: number): number => hash2(i * 31 + n, k * 17 - n, this.semente ^ (SAL + 13));
+    const raio = M.raio_mancha[0] + (M.raio_mancha[1] - M.raio_mancha[0]) * h(1);
+    const n = Math.max(1, Math.round((M.plantas[0] + (M.plantas[1] - M.plantas[0]) * h(2)) * fase.plantas_x));
+    const plantas: Planta[] = [];
+    let flor = false;
+    for (let j = 0; j < n; j++) {
+      const a = h(10 + j) * Math.PI * 2, r = raio * Math.sqrt(h(40 + j));
+      const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
+      if (m.prof(x, z) > 0.03) continue;
+      const ehFlor = tipo.flores.length > 0 && h(70 + j) < fase.flor;
+      if (ehFlor) {
+        // Uma ou duas espécies: a segunda fica com ~1/3 das flores.
+        const nome = tipo.flores.length > 1 && h(100 + j) < 0.35 ? tipo.flores[1] : tipo.flores[0];
+        plantas.push({ x, z, flor: true, cor: this.defs.flores[nome] ?? 0xffffff, tam: 0.07 + 0.04 * h(130 + j), alto: 0.3 + 0.2 * h(160 + j) });
+        flor = true;
+      } else {
+        plantas.push({ x, z, flor: false, cor: corFolhagem(est, h(190 + j), this.defs), tam: 0.14 + 0.12 * h(220 + j), alto: 0 });
+      }
+    }
+    const pronta2 = { flor, x: c.x, z: c.z, plantas };
+    this.manchas.set(chave, pronta2);
+    return plantas.length ? pronta2 : null;
+  }
+
+  /** Monta as manchas e os seres do anel em volta de `(x, z)`. */
+  refazer(x: number, z: number, m: MundoCena, ctx: ContextoCena): void {
+    this.refazerManchas(x, z, m, ctx.posicao);
+    this.refazerSeres(x, z, m, ctx);
+  }
+
+  private refazerManchas(x: number, z: number, m: MundoCena, posicao: number): void {
+    const M = this.defs.manchas;
+    const cel = M.celula_m, r = M.raio_m;
+    const i0 = Math.floor((x - r) / cel), i1 = Math.floor((x + r) / cel);
+    const k0 = Math.floor((z - r) / cel), k1 = Math.floor((z + r) / cel);
+    // Só refaz quando muda a célula dela ou a posição na roda (a virada anda devagar).
+    const chave = `${Math.floor(x / cel)},${Math.floor(z / cel)},${Math.round(posicao * 200)}`;
+    if (chave === this.chaveRefeita) return;
+    this.chaveRefeita = chave;
+    const achadas: { d: number; plantas: Planta[] }[] = [];
+    const floridos: { x: number; z: number }[] = [];
+    for (let i = i0; i <= i1; i++) {
+      for (let k = k0; k <= k1; k++) {
+        const cx = (i + 0.5) * cel, cz = (k + 0.5) * cel;
+        const d = Math.hypot(cx - x, cz - z);
+        if (d > r) continue;
+        const mc = this.manchaDaCelula(i, k, m, posicao);
+        if (!mc) continue;
+        achadas.push({ d, plantas: mc.plantas });
+        if (mc.flor) floridos.push({ x: mc.x, z: mc.z });
+      }
+    }
+    achadas.sort((a, b) => a.d - b.d);
+    const plantas: Planta[] = [];
+    for (const a of achadas) {
+      if (plantas.length + a.plantas.length > M.max_plantas) break;
+      for (const p of a.plantas) plantas.push(p);
+    }
+    this.plantas = plantas;
+    this.floridos = floridos;
+    this.versaoPlantas++;
+  }
+
+  /** Há mancha com flor a até `raio` m de `(x, z)`? */
+  florido(x: number, z: number, raio = 6): boolean {
+    for (const f of this.floridos) if (Math.abs(f.x - x) < raio && Math.abs(f.z - z) < raio && Math.hypot(f.x - x, f.z - z) < raio) return true;
+    return false;
+  }
+
+  /** Os seres que a célula `(i, k)` quer agora (nenhum, um ou um enxame). */
+  seresDaCelula(i: number, k: number, m: MundoCena, ctx: ContextoCena): Ser[] {
+    const P = this.defs.populacao;
+    const c = this.celula(this.celulasSer, i, k, P.celula_m, SAL, m, true);
+    if (!c.hab) return [];
+    const est = estacaoDaCelula(ctx.posicao, hash2(i, k, this.semente ^ (SAL + 3)));
+    const esp = sorteioSer(hash2(i, k, this.semente ^ SAL), c.hab, est, ctx.noite, this.florido(c.x, c.z), this.defs);
+    if (!esp) return [];
+    if (esp === 'esquilo' && !c.tronco) return [];
+    const d = this.defs.especies[esp];
+    const n = d.enxame[0] + Math.floor(hash2(i, k, this.semente ^ (SAL + 4)) * (d.enxame[1] - d.enxame[0] + 1));
+    const out: Ser[] = [];
+    for (let j = 0; j < n; j++) {
+      const h = (s: number): number => hash2(i * 7 + j, k * 5 - j, this.semente ^ (SAL + s));
+      const a = h(5) * Math.PI * 2, off = j === 0 ? 0 : 0.4 + 1.4 * h(6);
+      let x = c.x + Math.cos(a) * off, z = c.z + Math.sin(a) * off;
+      let trX = x, trZ = z;
+      if (esp === 'esquilo' && c.tronco) {
+        // Ao pé do tronco, a 1–2,5 m dele.
+        trX = c.tronco.x;
+        trZ = c.tronco.z;
+        const r = 1 + 1.5 * h(7);
+        x = trX + Math.cos(a) * r;
+        z = trZ + Math.sin(a) * r;
+      }
+      const alto = d.alto[0] + (d.alto[1] - d.alto[0]) * h(8);
+      out.push(novoSer(`${i},${k}:${esp}:${j}`, esp, x, z, alto, trX, trZ, h(9), false));
+    }
+    return out;
+  }
+
+  private refazerSeres(x: number, z: number, m: MundoCena, ctx: ContextoCena): void {
+    const P = this.defs.populacao;
+    const cel = P.celula_m, r = P.raio_m;
+    const desejados: { d: number; s: Ser }[] = [];
+    const i0 = Math.floor((x - r) / cel), i1 = Math.floor((x + r) / cel);
+    const k0 = Math.floor((z - r) / cel), k1 = Math.floor((z + r) / cel);
+    for (let i = i0; i <= i1; i++) {
+      for (let k = k0; k <= k1; k++) {
+        if (Math.hypot((i + 0.5) * cel - x, (k + 0.5) * cel - z) > r) continue;
+        for (const s of this.seresDaCelula(i, k, m, ctx)) desejados.push({ d: Math.hypot(s.casaX - x, s.casaZ - z), s });
+      }
+    }
+    desejados.sort((a, b) => a.d - b.d);
+    const ficam = new Set<string>();
+    for (const { s } of desejados.slice(0, P.max)) ficam.add(s.id);
+    for (const [id, s] of this.seres) {
+      if (s.teste) {
+        // O de teste sai longe dela ou fora da hora (vagalume de dia, voador de noite).
+        const foraDaHora = s.esp === 'vagalume' ? !ctx.noite : s.esp !== 'esquilo' && ctx.noite;
+        if (Math.hypot(s.x - x, s.z - z) > r || foraDaHora) this.seres.delete(id);
+        continue;
+      }
+      // O esquilo em fuga termina de subir; o resto sai se a regra não o quer mais.
+      if (!ficam.has(id) && s.estado === 'livre') this.seres.delete(id);
+    }
+    let n = this.seres.size;
+    for (const { s } of desejados) {
+      if (n >= P.max) break;
+      if (this.seres.has(s.id)) continue;
+      this.seres.set(s.id, s);
+      n++;
+    }
+  }
+
+  /**
+   * Um quadro. `fugindo`: onde há bicho da microfauna em fuga agora (m, mundo)
+   * — o esquilo perto foge junto.
+   */
+  passo(dt: number, j: JogadorMicro, ctx: ContextoCena, m: MundoCena, fugindo: readonly { x: number; z: number }[] = []): void {
+    if ((this.refazS -= dt) <= 0) {
+      this.refazS = this.defs.populacao.refaz_s;
+      this.refazer(j.x, j.z, m, ctx);
+    }
+    const E = this.defs.esquilo;
+    for (const s of this.seres.values()) {
+      if (s.esp !== 'esquilo') continue;
+      const dist = Math.hypot(s.x - j.x, s.z - j.z);
+      if (s.estado === 'livre') {
+        const susto = (dist < E.susto_m && j.movendo) || dist < 1.5 || fugindo.some((f) => Math.hypot(f.x - s.x, f.z - s.z) < E.susto_micro_m);
+        if (susto) {
+          s.estado = 'fugindo';
+          continue;
+        }
+        // Descendo e voltando para o lugar dele, sem pressa.
+        if (s.sobe > 0) s.sobe = Math.max(0, s.sobe - E.sobe_ms * dt);
+        else andar(s, s.casaX, s.casaZ, E.fuga_ms * 0.4 * dt);
+        continue;
+      }
+      if (s.estado === 'fugindo') {
+        if (andar(s, s.trX, s.trZ, E.fuga_ms * dt)) {
+          s.estado = 'no_tronco';
+          s.seguroS = 0;
+        }
+        continue;
+      }
+      // No tronco: sobe e espera ela ir longe (correr ou pular perto zera a espera).
+      s.sobe = Math.min(E.sobe_m, s.sobe + E.sobe_ms * dt);
+      const seguro = dist > E.longe_m && !j.correndo && !j.noAr;
+      s.seguroS = seguro ? s.seguroS + dt : 0;
+      if (s.seguroS >= E.seguro_s) s.estado = 'livre';
+    }
+  }
+
+  /**
+   * Botão de teste: à noite um enxame de vagalumes; de dia duas borboletas, um
+   * esquilo no tronco mais perto e uma libélula (com água rasa a até 10 m), em
+   * volta dela e fora da regra do lugar. Devolve quantos pôs.
+   */
+  chamar(x: number, z: number, m: MundoCena, noite: boolean): number {
+    const novos: Ser[] = [];
+    for (let j = 0; j < (noite ? 6 : 0); j++) {
+      const a = j * 1.1;
+      novos.push(novoSer(`teste:vagalume:${j}`, 'vagalume', x + Math.cos(a) * (2 + j * 0.3), z + Math.sin(a) * (2 + j * 0.3), 0.4 + 0.15 * j, x, z, 0.13 * j, true));
+    }
+    if (!noite) this.chamarDeDia(x, z, m, novos);
+    for (const s of novos) this.seres.set(s.id, s);
+    return novos.length;
+  }
+
+  private chamarDeDia(x: number, z: number, m: MundoCena, novos: Ser[]): void {
+    for (let j = 0; j < 2; j++) novos.push(novoSer(`teste:borboleta:${j}`, 'borboleta', x + 2.5 - j, z - 2 + j, 0.6, x, z, 0.4 + j * 0.3, true));
+    const tr = m.tronco(x, z, 15);
+    if (tr) novos.push(novoSer('teste:esquilo', 'esquilo', tr.x + 1.5, tr.z + 1.5, 0, tr.x, tr.z, 0.7, true));
+    for (let r = 1; r <= 10; r++) {
+      if (habitatEm(m, x + r, z) === 'raso') {
+        novos.push(novoSer('teste:libelula', 'libelula', x + r, z, 0.5, x, z, 0.9, true));
+        break;
+      }
+    }
+  }
+
+  /** Medição (registro). */
+  estado(): Record<string, unknown> {
+    const porEsp: Record<string, number> = {};
+    for (const s of this.seres.values()) porEsp[s.esp] = (porEsp[s.esp] ?? 0) + 1;
+    const flores = this.plantas.reduce((n, p) => n + (p.flor ? 1 : 0), 0);
+    return { seres: this.seres.size, porEsp, plantas: this.plantas.length, flores, manchasFloridas: this.floridos.length };
+  }
+}
+
+function novoSer(id: string, esp: EspecieCena, x: number, z: number, alto: number, trX: number, trZ: number, fase: number, teste: boolean): Ser {
+  return { id, esp, casaX: x, casaZ: z, x, z, alto, sobe: 0, estado: 'livre', trX, trZ, seguroS: 0, fase, teste };
+}
+
+/** Anda até `(tx, tz)`; `true` quando chegou. */
+function andar(s: Ser, tx: number, tz: number, passo: number): boolean {
+  const ax = tx - s.x, az = tz - s.z, l = Math.hypot(ax, az);
+  if (l <= passo || l < 0.05) {
+    s.x = tx;
+    s.z = tz;
+    return true;
+  }
+  s.x += (ax / l) * passo;
+  s.z += (az / l) * passo;
+  return false;
+}

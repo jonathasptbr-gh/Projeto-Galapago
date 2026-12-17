@@ -129,9 +129,9 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
       });
       return g.testeGpu.teste.progresso.total;
     });
-    // ALTA: 30 etapas (sombra ×9, grama ×4, copas ×2, opacos sem ordem, sem mediump, flora, flora-recorte, água ×2, chão,
-    // céu, feixes, névoa, nitidez, partículas, lobo, resolução ×2), cada uma em 2 blocos (referência, etapa), + a referência longa.
-    expect(inicio).toBe(61);
+    // ALTA: 31 etapas (sombra ×9, grama ×4, copas ×2, opacos sem ordem, sem mediump, flora, flora-recorte, água ×2, chão,
+    // céu, feixes, névoa, nitidez, partículas, cenário vivo, lobo, resolução ×2), cada uma em 2 blocos (referência, etapa), + a referência longa.
+    expect(inicio).toBe(63);
     const visto = new Set();
     for (let k = 0; k < 900; k++) {
       const s = await page.evaluate(() => {
@@ -166,7 +166,7 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(reg.versao).toMatch(/^0\.\d+\.(\d+|dev)$/);
     expect(reg.dispositivo).toBeTruthy();
     expect(reg.resultado.referencias).toHaveLength(3);
-    expect(reg.resultado.etapas).toHaveLength(30);
+    expect(reg.resultado.etapas).toHaveLength(31);
     for (const e of reg.resultado.etapas) expect(e.quadros).toBeGreaterThanOrEqual(1);
     await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(32);
     await expect(page.locator('#testeGpuResultado')).toContainText('teste_gpu no COPIAR REGISTRO');
