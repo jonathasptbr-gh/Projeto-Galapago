@@ -572,15 +572,20 @@ em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
 - **Desenho:** no máximo **5 chamadas**, todas com teto e sem sombra:
   pontos (de longe — além de 12 m — todo ser, e cada flor além de 16 m; a
   folhagem de longe some na grama), vagalumes (pontos aditivos, sempre, de
-  5 px na tela: com tamanho de mundo sumiam na câmera alta),
+  tamanho fixo na tela — com tamanho de mundo sumiam na câmera alta —, cada
+  um um **disco de borda suave**: textura de 16×16, 8 px na tela; R10),
   formas (icosaedro: esquilo, corpo da libélula e da borboleta), asas
-  (quadrado batendo, 2 por voador) e rasteira (octaedro: cabeça da flor
+  (quadrado batendo, 2 por voador; borboleta e libélula de perto saem
+  **2× o tamanho real**, como a cigarra do E3d — a asa da borboleta tem
+  18 cm em vez de 9; R10) e rasteira (octaedro: cabeça da flor
   acima da grama e moita baixa, refeita só quando a lista muda ou ela anda
   1,5 m). O registro traz `cenarioVivo` (seres por espécie, plantas, flores,
   e no `desenho` instâncias e chamadas).
 - **Testes** em ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **CENÁRIO VIVO:
   ON/OFF** (`?cenarioVivo=0`), **NOITE COM VAGALUMES (22 H)** e
-  **PRIMAVERA FLORIDA (10 H)** (ver [web](web.md#testes-da-versão)); no TESTE
+  **PRIMAVERA FLORIDA (10 H)**, **VOADORES: 2×/REAL** (`?voadores2x=0`) e
+  **VAGALUME: REDONDO/QUADRADO** (`?vagalumeRedondo=0`) (ver
+  [web](web.md#testes-da-versão)); no TESTE
   DE GPU, a etapa `cenario-vivo`.
 
 ## Comer e beber (E2)

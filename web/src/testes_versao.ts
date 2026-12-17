@@ -136,6 +136,18 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     botao: 'testeCenarioVivo', nome: 'CENÁRIO VIVO', param: 'cenarioVivo', chave: 'galapago-teste-cenario-vivo',
     ler: () => ESTILO_CENARIO.vivo, escrever: (_a, on) => { ESTILO_CENARIO.vivo = on; },
   },
+  {
+    // R10: borboleta e libélula de perto exageradas 2× (como a cigarra do E3d) × o tamanho real.
+    botao: 'testeVoadores', nome: 'VOADORES', param: 'voadores2x', chave: 'galapago-teste-voadores-2x',
+    ler: () => ESTILO_CENARIO.voadores2x, escrever: (_a, on) => { ESTILO_CENARIO.voadores2x = on; },
+    sim: '2×', nao: 'REAL',
+  },
+  {
+    // R10: o vagalume como disco de borda suave × o quadrado de 5 px de antes.
+    botao: 'testeVagalumeRedondo', nome: 'VAGALUME', param: 'vagalumeRedondo', chave: 'galapago-teste-vagalume-redondo',
+    ler: () => ESTILO_CENARIO.vagalumeRedondo, escrever: (_a, on) => { ESTILO_CENARIO.vagalumeRedondo = on; },
+    sim: 'REDONDO', nao: 'QUADRADO',
+  },
 ];
 
 /**

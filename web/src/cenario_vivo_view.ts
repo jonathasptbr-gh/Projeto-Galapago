@@ -9,10 +9,14 @@ import { CenarioVivo, DEFS_CENA, type ContextoCena, type MundoCena, type Planta,
  * - **pontos** (`THREE.Points`): de longe, todo ser vira um ponto e cada flor
  *   além de `flor_perto_m` também (a folhagem rasteira de longe some na grama);
  * - **vagalumes** (`THREE.Points` aditivo): sempre pontos, piscando, de
- *   tamanho fixo na tela (`vagalume_px`): na câmera alta um ponto de mundo
- *   some (sub-pixel);
+ *   tamanho fixo na tela: na câmera alta um ponto de mundo some (sub-pixel).
+ *   Desde o R10 cada um é um disco de borda suave (textura minúscula de
+ *   `vagalume_textura_px`, a `vagalume_redondo_px` na tela); o quadrado antigo
+ *   (`vagalume_px`) fica no botão VAGALUME: QUADRADO;
  * - **formas** (`InstancedMesh` de icosaedro): de perto, o corpo do esquilo
- *   (corpo e cauda), da libélula e da borboleta;
+ *   (corpo e cauda), da libélula e da borboleta (estas duas, com as asas,
+ *   exageradas `voador_x` vezes, como a cigarra do E3d: em tamanho real
+ *   sumiam na câmera alta; R10);
  * - **asas** (`InstancedMesh` de um quadrado): de perto, as duas asas da
  *   borboleta e da libélula, batendo;
  * - **rasteira** (`InstancedMesh` de octaedro): de perto, a cabeça da flor e
@@ -26,8 +30,37 @@ export interface MundoCenaView extends MundoCena {
   altura(x: number, z: number): number;
 }
 
-/** Botão CENÁRIO VIVO (TESTES DA VERSÃO): liga e desliga tudo. */
-export const ESTILO_CENARIO = { vivo: true };
+/**
+ * Botões de TESTES DA VERSÃO: CENÁRIO VIVO liga e desliga tudo; VOADORES
+ * compara borboleta e libélula em 2× (`voador_x`) e no tamanho real; VAGALUME
+ * compara o disco suave e o quadrado antigo (R10).
+ */
+export const ESTILO_CENARIO = { vivo: true, voadores2x: true, vagalumeRedondo: true };
+
+/** Quantas vezes borboleta e libélula de perto saem maiores que o real. */
+export function escalaVoador(estilo: { voadores2x: boolean } = ESTILO_CENARIO): number {
+  return estilo.voadores2x ? DEFS_CENA.desenho.voador_x : 1;
+}
+
+/**
+ * O disco do vagalume: `n`×`n` RGBA branco, alfa 1 no meio caindo suave a 0 na
+ * borda (o pisca e a cor vêm do vértice; o modo aditivo soma pelo alfa).
+ */
+export function pixelsDiscoSuave(n: number): Uint8Array {
+  const px = new Uint8Array(n * n * 4);
+  const r = n / 2;
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const d = Math.hypot(x + 0.5 - r, y + 0.5 - r) / r;
+      const t = Math.min(1, Math.max(0, (1 - d) / 0.75));
+      const a = t * t * (3 - 2 * t);
+      const i = (y * n + x) * 4;
+      px[i] = px[i + 1] = px[i + 2] = 255;
+      px[i + 3] = Math.round(a * 255);
+    }
+  }
+  return px;
+}
 
 export interface CenarioVivoView {
   quadro(dt: number, j: JogadorMicro, ctx: ContextoCena, m: MundoCenaView, fugindo: readonly { x: number; z: number }[]): void;
@@ -85,6 +118,24 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number): Cenar
   const luzes = novosPontos(MAX, 'cenario-vagalumes', new THREE.PointsMaterial({
     size: D.vagalume_px, vertexColors: true, sizeAttenuation: false, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
   }));
+  const nDisco = D.vagalume_textura_px;
+  const disco = new THREE.DataTexture(pixelsDiscoSuave(nDisco), nDisco, nDisco, THREE.RGBAFormat);
+  disco.magFilter = THREE.LinearFilter;
+  disco.minFilter = THREE.LinearFilter;
+  disco.generateMipmaps = false;
+  disco.needsUpdate = true;
+  let redondoAplicado: boolean | null = null;
+  /** Troca o vagalume entre o disco e o quadrado (o material recompila só na troca). */
+  const formaVagalume = (): void => {
+    const redondo = ESTILO_CENARIO.vagalumeRedondo;
+    if (redondo === redondoAplicado) return;
+    redondoAplicado = redondo;
+    const mat = luzes.obj.material as THREE.PointsMaterial;
+    mat.map = redondo ? disco : null;
+    mat.size = redondo ? D.vagalume_redondo_px : D.vagalume_px;
+    mat.needsUpdate = true;
+  };
+  formaVagalume();
   scene.add(formas, asas, rasteira, pontos.obj, luzes.obj);
   const objetos = [formas, asas, rasteira, pontos.obj, luzes.obj];
 
@@ -175,6 +226,8 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number): Cenar
         versaoDesenhada = -1;
       }
       tempo += dt;
+      formaVagalume();
+      const kv = escalaVoador();
       sim.passo(dt, j, ctx, m, fugindo);
       refazerPlantas(j, m);
       if (alturas.size > MAX * 4) alturas.clear();
@@ -242,11 +295,12 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number): Cenar
           continue;
         }
         if (s.esp === 'borboleta') {
-          asa(x, y, z, rumo, 0.9 * Math.sin(t * 16), 0.09, 0.11, c);
-          corpo(x, y, z, rumo, 0.05, 0.015, 0.015, c.setHex(COR.corpoBorboleta));
+          asa(x, y, z, rumo, 0.9 * Math.sin(t * 16), 0.09 * kv, 0.11 * kv, c);
+          corpo(x, y, z, rumo, 0.05 * kv, 0.015 * kv, 0.015 * kv, c.setHex(COR.corpoBorboleta));
         } else if (s.esp === 'libelula') {
-          corpo(x, y, z, rumo, 0.1, 0.014, 0.014, c);
-          asa(x + Math.cos(rumo) * 0.02, y + 0.01, z + Math.sin(rumo) * 0.02, rumo, 0.25 * Math.sin(t * 40), 0.035, 0.1, c.setHex(COR.asaLibelula));
+          corpo(x, y, z, rumo, 0.1 * kv, 0.014 * kv, 0.014 * kv, c);
+          const d = 0.02 * kv;
+          asa(x + Math.cos(rumo) * d, y + 0.01 * kv, z + Math.sin(rumo) * d, rumo, 0.25 * Math.sin(t * 40), 0.035 * kv, 0.1 * kv, c.setHex(COR.asaLibelula));
         } else {
           const subindo = s.estado === 'no_tronco' || s.sobe > 0;
           if (subindo) {
@@ -283,7 +337,10 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number): Cenar
       return sim.chamar(x, z, m, noite);
     },
     estado() {
-      return { ...sim.estado(), ligado: ESTILO_CENARIO.vivo, desenho: { ...ultimos } };
+      return {
+        ...sim.estado(), ligado: ESTILO_CENARIO.vivo,
+        desenho: { ...ultimos, voador_x: escalaVoador(), vagalume: ESTILO_CENARIO.vagalumeRedondo ? 'redondo' : 'quadrado' },
+      };
     },
   };
 }

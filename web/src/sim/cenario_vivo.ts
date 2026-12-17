@@ -58,8 +58,16 @@ export interface DefsCena {
     /** Por bioma, as 4 estações. */
     bioma: Record<string, TipoMancha[]>;
   };
-  /** `vagalume_px`: o vagalume tem tamanho fixo na tela (px), para se ver da câmera alta. */
-  desenho: { perto_m: number; ponto_m: number; vagalume_px: number; flor_perto_m: number };
+  /**
+   * `vagalume_px`: o vagalume tem tamanho fixo na tela (px), para se ver da
+   * câmera alta (o quadrado antigo); `vagalume_redondo_px` o disco suave de
+   * `vagalume_textura_px` de textura (R10); `voador_x` exagera borboleta e
+   * libélula de perto (R10).
+   */
+  desenho: {
+    perto_m: number; ponto_m: number; vagalume_px: number; vagalume_redondo_px: number; vagalume_textura_px: number;
+    voador_x: number; flor_perto_m: number;
+  };
 }
 
 export const DEFS_CENA: Readonly<DefsCena> = cenaJson as unknown as DefsCena;

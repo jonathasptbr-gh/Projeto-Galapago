@@ -4,7 +4,9 @@ import {
   CenarioVivo, DEFS_CENA, densidadeSer, estacaoDaCelula, sorteioSer, tipoDeMancha, type ContextoCena, type MundoCena,
 } from '../src/sim/cenario_vivo';
 import type { JogadorMicro } from '../src/sim/microfauna';
-import { ESTILO_CENARIO, criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
+import {
+  ESTILO_CENARIO, criarCenarioVivoView, escalaVoador, pixelsDiscoSuave, type MundoCenaView,
+} from '../src/cenario_vivo_view';
 
 /** Planície seca para x < 20, água rasa de 20 a 30, funda além; árvore a cada 8 m na mata (z > 100). */
 const mundo = (bioma = 'planicie'): MundoCenaView => ({
@@ -190,5 +192,71 @@ describe('E3e — teto do pool e desenho', () => {
     v.quadro(0.016, jog(), dia(0), m, []);
     expect(cena.children.filter((o) => o.name.startsWith('cenario-') && o.visible)).toHaveLength(0);
     ESTILO_CENARIO.vivo = true;
+  });
+});
+
+describe('R10 — voadores 2× e vagalume redondo', () => {
+  it('borboleta e libélula de perto saem voador_x (2×) maiores; o botão volta ao real', () => {
+    expect(DEFS_CENA.desenho.voador_x).toBe(2);
+    expect(escalaVoador({ voadores2x: true })).toBe(2);
+    expect(escalaVoador({ voadores2x: false })).toBe(1);
+    const cena = new THREE.Scene();
+    const v = criarCenarioVivoView(cena, 1);
+    const m = mundo();
+    v.sim.chamar(0, 0, m, false);
+    const asas = cena.getObjectByName('cenario-asas') as THREE.InstancedMesh;
+    const larguras = (): number[] => {
+      const mt = new THREE.Matrix4(), e = new THREE.Vector3();
+      const ls: number[] = [];
+      for (let i = 0; i < asas.count; i++) {
+        asas.getMatrixAt(i, mt);
+        ls.push(e.setFromMatrixColumn(mt, 0).length());
+      }
+      return ls.sort((a, b) => a - b);
+    };
+    v.quadro(0.016, jog(), dia(0), m, []);
+    const dobro = larguras();
+    expect(dobro.length).toBeGreaterThan(0);
+    expect((v.estado().desenho as Record<string, unknown>).voador_x).toBe(2);
+    ESTILO_CENARIO.voadores2x = false;
+    v.quadro(0, jog(), dia(0), m, []);
+    const real = larguras();
+    ESTILO_CENARIO.voadores2x = true;
+    expect(real).toHaveLength(dobro.length);
+    for (let i = 0; i < real.length; i++) expect(dobro[i] / real[i]).toBeCloseTo(2, 5);
+    // A borboleta real tem asa de 9 cm de largura; no 2×, 18 cm.
+    expect(Math.max(...real)).toBeCloseTo(0.09, 5);
+  });
+
+  it('o vagalume é um disco de borda suave (textura 16×16), de tamanho fixo na tela; o botão volta ao quadrado', () => {
+    const n = DEFS_CENA.desenho.vagalume_textura_px;
+    expect(n).toBe(16);
+    const px = pixelsDiscoSuave(n);
+    const alfa = (x: number, y: number): number => px[(y * n + x) * 4 + 3];
+    expect(alfa(8, 8)).toBe(255);
+    expect(alfa(0, 0)).toBe(0);
+    expect(alfa(0, 8)).toBeLessThan(40);
+    // Simétrico e caindo do meio à borda.
+    expect(alfa(3, 8)).toBe(alfa(12, 8));
+    for (let x = 8; x < 15; x++) expect(alfa(x + 1, 8)).toBeLessThanOrEqual(alfa(x, 8));
+    const cena = new THREE.Scene();
+    const v = criarCenarioVivoView(cena, 1);
+    const m = mundo();
+    v.sim.chamar(0, 0, m, true);
+    v.quadro(0.016, jog(), noite(0), m, []);
+    const mat = (cena.getObjectByName('cenario-vagalumes') as THREE.Points).material as THREE.PointsMaterial;
+    expect(mat.map).toBeInstanceOf(THREE.DataTexture);
+    expect((mat.map!.image as { width: number }).width).toBe(16);
+    expect(mat.sizeAttenuation).toBe(false);
+    expect(mat.blending).toBe(THREE.AdditiveBlending);
+    expect(mat.size).toBe(DEFS_CENA.desenho.vagalume_redondo_px);
+    expect((v.estado().desenho as Record<string, unknown>).vagalume).toBe('redondo');
+    ESTILO_CENARIO.vagalumeRedondo = false;
+    v.quadro(0.016, jog(), noite(0), m, []);
+    expect(mat.map).toBeNull();
+    expect(mat.size).toBe(DEFS_CENA.desenho.vagalume_px);
+    ESTILO_CENARIO.vagalumeRedondo = true;
+    v.quadro(0.016, jog(), noite(0), m, []);
+    expect(mat.map).not.toBeNull();
   });
 });

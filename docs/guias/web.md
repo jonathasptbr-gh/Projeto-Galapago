@@ -929,6 +929,8 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 | CENÁRIO VIVO | **ON** / OFF | vagalumes, borboletas, libélulas, esquilos e manchas de flor e folhagem rasteira (E3e, [criatura](criatura.md#cenário-vivo-e3e)); desligado, nada roda nem se desenha | `?cenarioVivo=0` | `galapago-teste-cenario-vivo` |
 | NOITE COM VAGALUMES (22 H) | ação, não preferência | pula o relógio às 22 h do mesmo dia e põe um enxame de 6 vagalumes em volta dela (somem de dia); o rótulo diz quantos (E3e) | — | — |
 | PRIMAVERA FLORIDA (10 H) | ação, não preferência | pula ao dia 12 da primavera às 10 h (estação firme, depois da rampa) — mais manchas e mais flores — e põe duas borboletas, um esquilo (no tronco a até 15 m) e uma libélula (com água rasa a até 10 m) em volta (E3e) | — | — |
+| VOADORES | **2×** / REAL | borboleta e libélula de perto exageradas 2× (como a cigarra do E3d) ou no tamanho real; de longe seguem ponto (R10) | `?voadores2x=0` | `galapago-teste-voadores-2x` |
+| VAGALUME | **REDONDO** / QUADRADO | o vagalume como disco de borda suave (textura 16×16, 8 px na tela) ou o quadrado de 5 px de antes (R10) | `?vagalumeRedondo=0` | `galapago-teste-vagalume-redondo` |
 | RAJADA FORTE AGORA | ação, não preferência | solta uma rajada forte 9 m atrás do animal, no rumo do vento; passa por ele em ~2 s (AC12) | — | — |
 
 Os padrões (em negrito) são as "configurações ideais de visual" do operador
