@@ -70,7 +70,10 @@ fraca.**
 - **Só cenário** (vida visual, não alimentam):
   - **vagalumes** à noite perto de lagos e rios, sobre a grama alta e os
     arbustos;
-  - **borboletas** no campo florido de dia e **libélulas** sobre a água;
+  - **borboletas** no campo florido de dia e **libélulas** sobre a água,
+    **exageradas ~2×** como a cigarra, para se verem da câmera alta
+    (operador, 2026-12-17); o **vagalume** é um **ponto redondo e suave**,
+    de tamanho fixo na tela;
   - **esquilos** que sobem o tronco ao fugir (caça difícil, quase cenário);
   - **flores e folhagem rasteira**, bem simplificadas e baratas, em
     **manchas** de uma ou duas espécies por bioma e estação (mais na
