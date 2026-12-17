@@ -143,6 +143,10 @@ interface E3cJson {
   /** E3d: duração (s reais) da queda animada do derrubado e o quique (fração da altura). */
   queda_s: number;
   quique: number;
+  /** B42: todo fruto × `escala`; no chão × `chao_x` a mais e erguido `chao_sobe` u (acima da grama). */
+  escala: number;
+  chao_x: number;
+  chao_sobe: number;
 }
 /** E3c (`dados/frutos.json`, bloco `e3c`). */
 export const E3C: Readonly<E3cJson> = (frutosJson as unknown as { e3c: E3cJson }).e3c;
@@ -158,6 +162,12 @@ export const DIAS_POR_ANO: number = (() => {
  * vinga fica maduro na planta, fora do calendário (as quedas valem).
  */
 export const FRUTOS_TESTE = { maduros: false };
+/**
+ * B42 (operador, 2026-12-17): o fruto no chão visível acima da grama e todos
+ * um pouco maiores (`escala`, `chao_x`, `chao_sobe` do bloco `e3c`).
+ * Desligado (botão FRUTOS NO CHÃO: ANTIGO), o tamanho e a altura de antes.
+ */
+export const FRUTOS_CHAO = { visivel: true };
 
 /** Dias bons do comível no chão (de `bom_dias[0]` a `bom_dias[1]`), pelo sorteio do fruto. */
 export function diasBons(h1: number, h3: number): number {
@@ -604,11 +614,12 @@ export function preencherFrutos(
     if (noChao && !Number.isFinite(pontos[o + 4])) continue; // caiu na água
     const flor = e.fase === 'flor';
     // A flor é um tufo claro do tamanho de um fruto médio, achatado.
-    const r = (flor ? fen.raioFlor : fen.raio) * e.tamanho;
+    const b42 = FRUTOS_CHAO.visivel && !flor;
+    const r = (flor ? fen.raioFlor : fen.raio) * e.tamanho * (b42 ? E3C.escala * (noChao ? E3C.chao_x : 1) : 1);
     const prop = flor ? ([1.1, 0.7, 1.1] as Rgb) : PROPORCAO[fen.forma];
     let x = noChao ? pontos[o + 3] : pontos[o];
     // No chão o fruto deita meio afundado (a pinha deitada fica baixa).
-    let y = noChao ? pontos[o + 4] + r * 0.55 : pontos[o + 1];
+    let y = noChao ? pontos[o + 4] + r * 0.55 + (b42 ? E3C.chao_sobe : 0) : pontos[o + 1];
     let z = noChao ? pontos[o + 5] : pontos[o + 2];
     // E3d: o derrubado ainda caindo do galho.
     const q = noChao && caindo ? caindo(pontos[o + 11] | 0, pontos[o], pontos[o + 2]) : null;

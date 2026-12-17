@@ -1,6 +1,8 @@
 import { gravarPreferencia, lerPreferencia } from './armazenamento';
 import { NITIDEZ_PADRAO, nitidezDaUrl } from './nitidez';
 import { OTIM } from './otim';
+import { refazerFrutos } from './frutos_view';
+import { FRUTOS_CHAO } from './sim/frutos';
 import {
   CHAVE_COR_CAMINHO, ESTILO_CAMINHO, corCaminhoInicial, proximaCorCaminho, rotuloCorCaminho,
 } from './cor_caminho';
@@ -116,6 +118,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // AC12: linhas de vento, folhas, poeira e gotículas no sopro e nas rajadas fortes.
     botao: 'testeVentoVisivel', nome: 'VENTO VISÍVEL', param: 'ventoVisivel', chave: 'galapago-teste-vento-visivel',
     ler: () => OTIM.ventoVisivel, escrever: (_a, on) => { OTIM.ventoVisivel = on; },
+  },
+  {
+    // B42: o fruto no chão maior e acima da grama (e todos um pouco maiores) × o de antes.
+    botao: 'testeFrutosChao', nome: 'FRUTOS NO CHÃO', param: 'frutosChao', chave: 'galapago-teste-frutos-chao',
+    ler: () => FRUTOS_CHAO.visivel, escrever: (_a, on) => { FRUTOS_CHAO.visivel = on; refazerFrutos(); },
+    sim: 'VISÍVEIS', nao: 'ANTIGO',
   },
 ];
 

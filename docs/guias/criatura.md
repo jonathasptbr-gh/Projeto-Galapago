@@ -490,6 +490,12 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   0,7 s com um quique (`posicaoNaQueda`, `queda_s` e `quique` no bloco
   `e3c` de frutos.json), e **com um fruto marcado ela morde exatamente o
   marcado** (a busca no ponto da marca), não o mais perto da mesma espécie.
+- **B42 (operador, 2026-12-17):** o fruto no chão ficava escondido na grama.
+  Todo fruto (não a flor) fica 1,15× maior e o do chão mais 1,3× e erguido
+  0,14 u, por cima das pontas da grama baixa (`FRUTOS_CHAO` em
+  `sim/frutos.ts`; `escala`, `chao_x` e `chao_sobe` no bloco `e3c`).
+  Comparar: ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO › **FRUTOS NO CHÃO:
+  VISÍVEIS/ANTIGO** (`?frutosChao=0|1`).
 
 ## Comer e beber (E2)
 
