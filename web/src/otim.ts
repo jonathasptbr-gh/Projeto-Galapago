@@ -320,6 +320,19 @@ export const OTIM = {
    */
   mediumpFragmento: true,
   /**
+   * AC14 [medição]: a copa T3 soma no vértice o balanço do vento por árvore
+   * (o de hoje). Só o TESTE DE GPU desliga (etapa `copas-sem-vento`): o teto do
+   * que o vento calculado uma vez por árvore pouparia
+   * (`flora_sombra_medicao`).
+   */
+  copaVentoNoVertice: true,
+  /**
+   * AC14 [medição]: a copa T3 lê a sombra do sol com as 5 amostras do PCF (o
+   * de hoje). Só o TESTE DE GPU desliga (etapa `copas-sombra-1-amostra`): uma
+   * amostra, como a grama (D-L5).
+   */
+  copaSombraCincoAmostras: true,
+  /**
    * L2.2 [reserva, desligada]: as quatro camadas de grama com `renderOrder` −1
    * (antes do chão) e o chão em `LessDepth`. Para o caso de um driver não
    * respeitar o `invariant` do pré-passe; ligada junto com ele não soma nada.

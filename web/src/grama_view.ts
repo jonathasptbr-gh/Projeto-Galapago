@@ -35,6 +35,7 @@ import {
   LAMINAS_CERDA,
 } from './sim/grama_caixas';
 import { OTIM } from './otim';
+import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 import { compactarGeometria } from './atributos_compactos';
 import { MEDIUMP_GRAMA, comMediumpNoFragmento } from './fragmento_mediump';
 import { CHEIA_MAX } from './sim/chuva_agua';
@@ -180,12 +181,9 @@ const _corPara = new THREE.Vector3();
  * camadas de cartão, todas sombreadas por causa do `discard`); a borda da
  * sombra fica 1 texel mais dura, escondida no ruído das lâminas. O chão, os
  * troncos e as copas seguem com as 5. Sem a âncora (outra versão do three),
- * fica o trecho original.
+ * fica o trecho original. O trecho mora em `sombra_amostras` (o AC14 o mede
+ * na copa T3).
  */
-const SOMBRA_5_AMOSTRAS = /shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy \+ vogelDiskSample\( 0, 5, phi \) \* radius, shadowCoord\.z \) \) \+[\s\S]*?\) \* 0\.2;/;
-const SOMBRA_UMA_AMOSTRA = SOMBRA_5_AMOSTRAS.test(THREE.ShaderChunk.shadowmap_pars_fragment)
-  ? THREE.ShaderChunk.shadowmap_pars_fragment.replace(SOMBRA_5_AMOSTRAS, 'shadow = texture( shadowMap, shadowCoord.xyz );')
-  : '#include <shadowmap_pars_fragment>';
 
 /** Hash GLSL 2D (o mesmo de `chao_view.ts`/`folhagem_view.ts`). */
 const HASH_GLSL = `float hashGrama(vec2 p) {

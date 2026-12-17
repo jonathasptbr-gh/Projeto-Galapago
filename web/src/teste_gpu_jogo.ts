@@ -49,7 +49,7 @@ const CHAVES_OTIM = [
   'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
-  'mediumpFragmento', 'sombraJunco',
+  'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -156,6 +156,15 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
     etapas.push({
       id: 'sombra-mapa-2048',
       rotulo: `mapa de sombra na densidade do 2048 (${k} × o de ${sombraMapa})`,
+      aplicar: () => comMapa((x) => Math.round(x * k), (y) => Math.round(y * k), OTIM.sombraD16),
+    });
+  }
+  if (sombraMapa > 3072) {
+    // AC14: o meio-termo (0,56 × os texels): o desfoque cresce 1,33×, não 2×.
+    const k = 3072 / sombraMapa;
+    etapas.push({
+      id: 'sombra-mapa-3072',
+      rotulo: `mapa de sombra na densidade do 3072 (${k} × o de ${sombraMapa}, AC14)`,
       aplicar: () => comMapa((x) => Math.round(x * k), (y) => Math.round(y * k), OTIM.sombraD16),
     });
   }
@@ -291,6 +300,40 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       },
     },
     {
+      // AC14: as copas saem só do mapa de sombra (a cor fica). Com a etapa
+      // `copas`, separa o custo da copa na sombra do custo dela na cor (as duas
+      // sem os blocos de sombra, que juntam as copas).
+      id: 'copas-fora-da-sombra',
+      rotulo: 'copas fora do mapa de sombra (a cor fica, AC14)',
+      aplicar: () => {
+        const otim = trocarOtim({ blocosSombra: false });
+        const achados: THREE.Object3D[] = [];
+        cena.traverse((o) => {
+          if (o.name.startsWith('flora:Folhas_') && o.castShadow) achados.push(o);
+        });
+        for (const o of achados) o.castShadow = false;
+        return () => {
+          for (const o of achados) o.castShadow = true;
+          otim();
+        };
+      },
+    },
+    {
+      // AC14: o bloco DESLIGA o balanço do vento por árvore no vértice da copa
+      // T3 (cor e pré-passe; o programa sem ele compila no 1º bloco, descartado).
+      // Negativo = o teto do que o vento calculado uma vez por árvore pouparia.
+      id: 'copas-sem-vento',
+      rotulo: 'copas sem o vento por árvore no vértice (teto, AC14)',
+      aplicar: () => trocarOtim({ copaVentoNoVertice: false }),
+    },
+    {
+      // AC14: a copa T3 lê a sombra com 1 amostra (a grama já lê assim, D-L5),
+      // não as 5 do PCF. Negativo = quanto a amostra única pouparia.
+      id: 'copas-sombra-1-amostra',
+      rotulo: 'copas recebendo a sombra com 1 amostra (AC14)',
+      aplicar: () => trocarOtim({ copaSombraCincoAmostras: false }),
+    },
+    {
       // AC8: o bloco DESLIGA a ordem dos opacos (volta a ordem do three:
       // material e distância). Nenhum programa novo. Negativo = quanto a ordem poupa.
       id: 'opacos-sem-ordem',
@@ -322,6 +365,20 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'flora-recorte',
       rotulo: 'flora sem o recorte por instância (lote 9b)',
       aplicar: () => trocarOtim({ recorteFloraTela: false }),
+    },
+    {
+      // AC14: troncos e galhos das árvores (cor e sombra): o teto de um LOD do
+      // tronco pelo zoom. Sem os blocos de sombra, como a etapa `flora`.
+      id: 'troncos',
+      rotulo: 'troncos e galhos das árvores (AC14)',
+      aplicar: () => {
+        const otim = trocarOtim({ blocosSombra: false });
+        const vis = esconder(cena, (o) => o.name.startsWith('flora:') && o.userData.tipo === 'tronco');
+        return () => {
+          vis();
+          otim();
+        };
+      },
     },
     {
       id: 'agua',

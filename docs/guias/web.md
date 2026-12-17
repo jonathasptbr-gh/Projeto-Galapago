@@ -1097,7 +1097,7 @@ quadros).
   Desligada: a de antes (referência, metade das etapas, referência, a outra
   metade, referência; a diferença contra a referência interpolada).
 - **Etapas (ALTA):** passe da sombra do sol (`shadowMap.autoUpdate`), mapa de
-  sombra na densidade do 2048, caixa de antes (68 × 92 u, 4096²), sombra em
+  sombra na densidade do 2048, mapa na densidade do 3072 (AC14), caixa de antes (68 × 92 u, 4096²), sombra em
   24 bits, sombra sem o fragmento vazio (as três do lote 12: negativa = quanto
   a novidade poupa; a do fragmento compila o programa de antes no 1º bloco,
   descartado), sombra guardada (P1, parado), sombra andando sem a presa ao
@@ -1114,11 +1114,19 @@ quadros).
   (folhas), copas sem o pré-passe (`prepasseCopasT3` desligado no bloco:
   negativa = o pré-passe das copas poupa), copas com o cartão inteiro (AC7b,
   `cartaoAjustadoCopas` desligado no bloco; nenhum programa novo, as duas
-  formas guardadas: negativa = quanto o contorno poupa), opacos sem a ordem do AC8
+  formas guardadas: negativa = quanto o contorno poupa), copas fora do mapa
+  de sombra (AC14: a cor fica; `copas` − esta = a copa na cor), copas sem o
+  vento por árvore no vértice (AC14, `copaVentoNoVertice` desligada no bloco,
+  cor e pré-passe: o teto do vento calculado uma vez por árvore), copas com 1
+  amostra de sombra (AC14, `copaSombraCincoAmostras` desligada no bloco; as
+  duas chaves de medição em
+  [`flora_sombra_medicao.ts`](../../web/src/flora_sombra_medicao.ts) nascem
+  ligadas, o jogo de hoje), opacos sem a ordem do AC8
   (`ordemOpacos` desligado no bloco: negativa = a ordem poupa), grama, copa e
   chão sem o `mediump` no fragmento (AC5, `mediumpFragmento` desligado no
   bloco; o programa todo `highp` compila no 1º bloco, descartado: negativa =
-  quanto o `mediump` poupa), flora inteira, água (lagos, rios, poças), luz da água (refração,
+  quanto o `mediump` poupa), flora inteira, flora sem o recorte por instância,
+  troncos e galhos das árvores (AC14: o teto de um LOD do tronco), água (lagos, rios, poças), luz da água (refração,
   reflexo, cáusticas), chão e relevo, céu, feixes e tilt-shift (o passe em
   meia resolução), névoa e bruma do passe final, nitidez do passe final (AC4:
   sem o RCAS e com o FXAA de volta; negativa = a troca poupa), partículas e respingos,
