@@ -1252,6 +1252,14 @@ describe('vegetação — reserva e robustez', () => {
     grama.atualizar(2, null);
     expect(grama.uniforms.uFlor.value).toBe(0);
     expect((grama.uniforms.uGramaA.value as THREE.Vector3).toArray()).toEqual(JSON_GRAMA.cores[2][0]);
+    // AC10: no meio da virada verão → outono, a paleta é meio a meio (uniform, sem salto).
+    grama.atualizar(1.5, null);
+    const meio = (grama.uniforms.uGramaA.value as THREE.Vector3).toArray();
+    for (let c = 0; c < 3; c++) expect(meio[c]).toBeCloseTo((JSON_GRAMA.cores[1][0][c] + JSON_GRAMA.cores[2][0][c]) / 2, 2);
+    // Inverno → primavera: a flor já abre no começo da rampa da primavera.
+    grama.atualizar(-0.5, null);
+    expect(grama.uniforms.uFlor.value).toBe(1);
+    grama.atualizar(2, null);
     // Primavera com neve no ar não abre flor; sem neve, abre.
     grama.atualizar(0, { neve: 0.4 } as never);
     expect(grama.uniforms.uFlor.value).toBe(0);

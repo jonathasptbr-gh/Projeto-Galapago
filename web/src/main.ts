@@ -170,7 +170,7 @@ import { feixesDoHorario, lerEstilo } from './estilo';
 import { definirFolhagemT3, falhasDaCopa, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
-import { ESTILO_SOPRO, aplicarTestesIniciais, ligarBotoesTestes } from './testes_versao';
+import { ESTILO_SOPRO, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, rotuloVirada } from './testes_versao';
 import { dadosDoSopro } from './sim/sopro';
 import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
 import { MedidorPerf, perfPedido } from './medidor_perf';
@@ -2977,12 +2977,13 @@ function loop(now: number): void {
           ultimoCarimbo = { x: w.x, y: w.y };
         }
       }
-      world.chao?.atualizar(superficie, climaAgora, et.estacao);
+      world.chao?.atualizar(superficie, climaAgora, et.posicaoEstacao);
     }
     desempenho.marca(F.superficie);
     // Grama volumétrica: a estação troca a paleta das cerdas e liga a flor na
     // primavera; a neve e a umidade chegam pelo splat que o chão já subiu.
-    world.grama?.atualizar(et.estacao, climaAgora);
+    // AC10: grama e chão leem a posição contínua (a virada da semana, como as copas).
+    world.grama?.atualizar(et.posicaoEstacao, climaAgora);
   }
   pathView?.rotateMarker(time);
   overlays?.update(corpo, alvos, time, paraCena, alturaChaoDeSim,
@@ -3761,6 +3762,14 @@ async function boot(): Promise<void> {
   criarPainelDebug();
   sincronizarBotoesDebug();
   ligarBotoesTestes(pipeline, () => invalidarSombra('botao'));
+  // AC10: VIRADA DA ESTAÇÃO pula ao meio da próxima virada (grama, chão e copas a 50 %).
+  const virada = document.getElementById('testeVirada');
+  virada?.addEventListener('click', () => {
+    if (!tempo) return;
+    tempo.pularPara(alvoDaVirada(tempo.estado().estacao, tempo.mesesPorAno));
+    virada.textContent = rotuloVirada(tempo.estado().nomeEstacao);
+    atualizarHudTempo();
+  });
   ligarModoCaminho();
   try {
     const { semente, origem } = await escolherSemente();

@@ -29,9 +29,17 @@ A paleta das copas (cor, mistura, queda da copa sem T3, brilho) segue a
 mesma semana (`paletaDoAno`): a copa amarela no começo do outono e brota no
 começo da primavera. A rampa acaba antes do dia 9, então o jogo novo é o
 mesmo; a desfolha da T3 (`desfolhaGradual`) não mudou. A grama e o chão
-ainda trocam de tom na virada (`et.estacao` inteiro). Ver a virada:
-`?calib=1`, **+1 dia** a partir do dia 28 do verão, ou
-`tools/captura.sh --local --dia 56`.
+viram na mesma semana (AC10): `EstadoTempo.posicaoEstacao` (`estacao − 1 +
+peso da virada`) vai ao `chao_view` (tinta `uTinta`) e ao `grama_view`
+(paleta `uGramaA/B`, matiz e secura da beira), e `misturaDeEstacao` dá a
+estação anterior, a atual e o peso; tudo por uniform, sem passe nem textura
+nova, e só reescrito quando a rampa anda 1/512. A flor da grama segue a
+estação que começou (abre no 1º dia da primavera, como antes). O teste
+`virada_grama_chao` prova que é contínua e na mesma fase das copas. Ver a
+virada: ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO › **VIRADA DA ESTAÇÃO** (pula
+ao meio da próxima virada, dia 3 às 12 h = 50 %; o acelerador do HUD mostra o
+resto, ~27 s a 100×), `?calib=1` **+1 dia** a partir do dia 28 do verão, ou
+`tools/captura.sh --local --dia 59` (meio da virada verão → outono).
 
 **Taxas no dia curto.** O que é efeito em tempo real foi dividido por 4 (o
 dia encurtou ~3,73×), em horas ou segundos de jogo, para quase o mesmo ritmo

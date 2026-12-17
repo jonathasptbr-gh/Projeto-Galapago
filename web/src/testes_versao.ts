@@ -145,6 +145,22 @@ export function soproInicial(busca: string, salvo: string | null): number {
   return 1;
 }
 
+/**
+ * AC10: VIRADA DA ESTAÇÃO pula o relógio para o MEIO da próxima virada (dia 3
+ * às 12 h da estação seguinte = 3,5 dos 7 dias da rampa, mistura de 50 %), para
+ * ver grama, chão e copas meio a meio. Daí o acelerador do HUD mostra o resto
+ * (a 100× a rampa inteira leva ~27 s). `estacaoAtual` é `EstadoTempo.estacao`.
+ */
+export function alvoDaVirada(estacaoAtual: number, total = 4): { estacao: number; diaDaEstacao: number; hora: number } {
+  const n = Math.max(1, Math.floor(total));
+  const e = Number.isFinite(estacaoAtual) ? Math.floor(estacaoAtual) : 0;
+  return { estacao: (((e + 1) % n) + n) % n, diaDaEstacao: 3, hora: 12 };
+}
+
+export function rotuloVirada(nomeDestino?: string): string {
+  return nomeDestino ? `VIRADA DA ESTAÇÃO: MEIO → ${nomeDestino.toUpperCase()}` : 'VIRADA DA ESTAÇÃO: PULAR AO MEIO';
+}
+
 export function rotuloLigaDesliga(t: TesteLigaDesliga, on: boolean): string {
   return `${t.nome}: ${on ? (t.sim ?? 'ON') : (t.nao ?? 'OFF')}`;
 }

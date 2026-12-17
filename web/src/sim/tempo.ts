@@ -119,6 +119,15 @@ export interface EstadoTempo {
   /** Luz da lua disponível (noite × iluminação). */
   luzLua: number;
   temperatura: number;
+  /**
+   * AC10 (virada suave da grama e do chão): a posição contínua na roda das
+   * estações, `estacao − 1 + peso da virada` — a MESMA rampa de
+   * `dias_de_virada` da temperatura e da paleta das copas
+   * (`sim/folhagem.paletaDoAno`), então os três viram juntos. Inteira
+   * (= `estacao`) depois da rampa; entre `estacao − 1` e `estacao` nos
+   * primeiros dias. Lida por `misturaDeEstacao`.
+   */
+  posicaoEstacao: number;
 }
 
 interface Norm {
@@ -407,6 +416,7 @@ export class Tempo {
       luzSolar,
       luzLua,
       temperatura,
+      posicaoEstacao: estacao - 1 + virada,
     };
   }
 }
@@ -429,6 +439,21 @@ export function pesoDaVirada(diasDesdeVirada: number, diasDeVirada: number = DIA
   if (!Number.isFinite(diasDesdeVirada)) return 1;
   if (!(diasDeVirada > 0)) return diasDesdeVirada >= 0 ? 1 : 0;
   return suave(0, diasDeVirada, diasDesdeVirada);
+}
+
+/**
+ * AC10: a posição contínua na roda (`EstadoTempo.posicaoEstacao`, ou um
+ * inteiro) em `total` estações: mistura `t` de `de` para `para`, e `atual`,
+ * a estação que já começou (a de `para` durante a rampa). Não finito vira 0.
+ */
+export function misturaDeEstacao(posicao: number, total: number): { de: number; para: number; t: number; atual: number } {
+  const n = Math.max(1, Math.floor(total));
+  const p = Number.isFinite(posicao) ? posicao : 0;
+  const base = Math.floor(p);
+  const t = p - base;
+  const de = ((base % n) + n) % n;
+  const para = t > 0 ? (de + 1) % n : de;
+  return { de, para, t, atual: para };
 }
 
 /** smoothstep de `a` a `b` (fora dos extremos, 0 e 1). */
