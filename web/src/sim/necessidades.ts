@@ -1,11 +1,21 @@
 /**
- * NECESSIDADES (E1 do esqueleto, 2026-12-16): fome, sede e sono caem com o
- * tempo e com a ação; a necessidade zerada tira vida; vida zero é a morte.
+ * NECESSIDADES E BARRA UNIFICADA (E1 → E1b do esqueleto, 2026-12-17).
  * Regra pura (sem DOM nem relógio): quem chama passa o tempo real já
- * multiplicado pelo relógio de teste. Números em `dados/necessidades.json`.
+ * multiplicado pelo relógio de teste. Números em `dados/necessidades.json`
+ * (bloco `barra`). Conceito: `docs/conceito/nucleo.md#necessidades-e-barra-unificada`.
+ *
+ * - **A vida é a caixa; fome | sede | sono são a energia.** Não há estamina
+ *   separada: cada ação gasta pela sua **receita** (fome = habilidades;
+ *   sede = movimento; sono = estar acordada e cada comando do jogador).
+ * - **Trecho zerado** tira vida, anula a regeneração e bloqueia: fome →
+ *   habilidades; sede → corrida e pulo (andar sai fraco); sono → ela apaga e
+ *   ignora os comandos até o sono voltar a `sono_acorda`.
+ * - **Regeneração passiva** pela carga média dos trechos.
+ * - **A caixa ferida aperta a linha:** nenhum trecho passa da vida.
+ * - **Frio, calor e queimadura** são ícones com dano baixo e constante; o
+ *   frio gasta fome e o calor gasta sede (`sim/frio_sono.ts` diz a sentida).
  * E2: `comer` e `beber` repõem (a decisão de quando é `sim/comer.ts`);
- * E3: dormir repõe o sono e o frio gasta o CALOR (`sim/frio_sono.ts`; sem
- * o ambiente no passo, nada disso anda). `repor` é o jeito de teste de encher.
+ * E3: dormir repõe o sono. `repor` é o jeito de teste de encher.
  */
 
 import type { DefsComer } from './comer';
@@ -18,32 +28,68 @@ export const NECESSIDADES: readonly Necessidade[] = ['fome', 'sede', 'sono'];
 /** O que o corpo está fazendo, do mais barato ao mais caro. */
 export type AcaoCorpo = 'parado' | 'andando' | 'trote' | 'sprint' | 'nado';
 
+/** Quanto uma ação puxa de cada trecho (0..1 da barra cheia). */
+export type Receita = Partial<Record<Necessidade, number>>;
+
+/** Gastos pontuais: o comando do jogador, o pulo e as habilidades de teste. */
+export type Evento = 'comando' | 'pulo' | 'cratera' | 'agua' | 'vento';
+/** Gastos contínuos, por segundo real de uso (o fogo da corrida). */
+export type EventoContinuo = 'fogo';
+/** As habilidades (fome zerada não as deixa sair). */
+export const HABILIDADES: readonly (Evento | EventoContinuo)[] = ['cratera', 'agua', 'vento', 'fogo'];
+
+/** Ícones do canto da caixa. */
+export type Icone = 'frio' | 'calor' | 'queimadura';
+export const ICONES: readonly Icone[] = ['frio', 'calor', 'queimadura'];
+
+export interface DefsBarra {
+  /** Gasto por dia de jogo em cada ação (dormindo vale o de `parado` × `fator_dormindo`). */
+  gasto_dia: Record<AcaoCorpo, Receita>;
+  /** O sono cai isto por dia de jogo acordada, além da receita da ação. */
+  sono_acordada_dia: number;
+  /** Gasto de cada evento pontual. */
+  gasto_evento: Record<Evento, Receita>;
+  /** Gasto por segundo real das habilidades contínuas. */
+  gasto_s: Record<EventoContinuo, Receita>;
+  /** Cada trecho zerado tira a vida inteira neste prazo (dias de jogo; somam). */
+  vida_dias_por_trecho_zerado: number;
+  /** Com os três trechos cheios, a vida volta inteira neste prazo (dias de jogo). */
+  regenera_dias: number;
+  /** Multiplicador da velocidade de andar com a sede zerada (ação fraca). */
+  fraco_velocidade: number;
+  /** Apagada (sono zerado), ela só volta a obedecer com o sono acima disto. */
+  sono_acorda: number;
+  /** Queimadura: vida por segundo real enquanto dura. */
+  queimadura_vida_s: number;
+  /** Queimadura: segundos reais que dura depois de sair do fogo. */
+  queimadura_dura_s: number;
+}
+
 export interface DefsNecessidades {
-  dias_ate_zerar: Record<Necessidade, number>;
-  fator_acao: Record<AcaoCorpo, number>;
-  vida_dias_por_necessidade_zerada: number;
-  vida_dias_para_recuperar: number;
+  barra: DefsBarra;
   relogio_teste: number[];
   segundos_morto: number;
   /** E2: comer e beber. */
   comer: DefsComer;
-  /** E3: sono, frio e molhado. */
+  /** E3: sono, frio, calor e molhado. */
   frio_sono: DefsFrioSono;
   /** E5: fases da vida e relatório noturno. */
   fases: DefsFases;
 }
 
-/** E3: o que o lugar e o corpo dão ao passo (sem isto, o passo é o do E1). */
+/** E3: o que o lugar e o corpo dão ao passo (sem isto, não há frio, calor nem sono). */
 export interface AmbientePasso {
-  /** Temperatura sentida (°C), já com molhado e abrigo. */
+  /** Temperatura sentida (°C) para o frio: molhado esfria, abrigo aquece. */
   sentidaC: number;
+  /** Temperatura sentida (°C) para o calor: molhado e sombra refrescam. Sem ela, `sentidaC`. */
+  calorC?: number;
   dormindo: boolean;
   /** Multiplicador da recuperação do sono (abrigo). */
   ritmoSono: number;
 }
 
-/** O que matou: uma necessidade zerada ou o tóxico (E2). */
-export type CausaMorte = Necessidade | 'veneno' | 'frio';
+/** O que matou: um trecho zerado, o tóxico (E2) ou um ícone. */
+export type CausaMorte = Necessidade | 'veneno' | 'frio' | 'calor' | 'fogo';
 
 /** Leitura do corpo para escolher a ação (o mais caro vence). */
 export function acaoDoCorpo(c: { nadando: boolean; correndo: boolean; andando: boolean; trotando: boolean }): AcaoCorpo {
@@ -53,20 +99,30 @@ export function acaoDoCorpo(c: { nadando: boolean; correndo: boolean; andando: b
   return c.trotando ? 'trote' : 'andando';
 }
 
+const clamp01 = (v: number): number => (v > 1 ? 1 : v > 0 ? v : 0);
+
 export class Necessidades {
-  /** 1 = cheio, 0 = zerado. "Fome 1" é saciado. */
+  /** 1 = cheio, 0 = zerado. "Fome 1" é saciado. Nunca passam da vida. */
   fome = 1;
   sede = 1;
   sono = 1;
+  /** A caixa: 1 = inteira. */
   vida = 1;
-  /** E3: 1 = aquecida; o frio gasta, o calor do lugar repõe. É o teto da estamina. */
-  calor = 1;
   /** Vida zero: fica morta até o recomeço (o passo não mexe mais em nada). */
   morta = false;
-  /** A necessidade que matou (a primeira zerada), para a frase da morte. */
+  /** O que matou (o primeiro trecho zerado, senão o ícone), para a frase da morte. */
   causa: CausaMorte | null = null;
-  /** E5: resistência ao frio (fase × escolhas); divide a queda do calor. */
+  /** E5: resistência ao frio (fase × escolhas); divide o dano e a fome do frio. */
   resistenciaFrio = 1;
+  /** Ícones do último passo. */
+  frio = false;
+  calor = false;
+  /** Segundos reais de queimadura que ainda faltam. */
+  queimaduraS = 0;
+  /** Sono zerado: apagou e ignora os comandos até o sono voltar a `sono_acorda`. */
+  apagada = false;
+  /** E4: o dano direto que matou (mordida); vence a necessidade na frase. */
+  causaDano: 'predador' | 'fogo' | null = null;
 
   constructor(
     private readonly defs: DefsNecessidades,
@@ -74,52 +130,134 @@ export class Necessidades {
     private readonly sPorDia: number,
   ) {}
 
-  /** Avança `dt` segundos (reais × relógio de teste). Devolve true no quadro da morte. */
-  passo(dt: number, acao: AcaoCorpo, amb?: AmbientePasso): boolean {
+  /**
+   * Avança `dt` segundos (reais × relógio de teste); `dtReal` são os segundos
+   * reais (a queimadura). Devolve true no quadro da morte.
+   */
+  passo(dt: number, acao: AcaoCorpo, amb?: AmbientePasso, dtReal = dt): boolean {
     if (this.morta || !(dt > 0)) return false;
+    const B = this.defs.barra;
     const fs = this.defs.frio_sono;
-    const dormindo = !!amb?.dormindo && !!fs;
-    const fator = dormindo ? fs.fator_dormindo : (this.defs.fator_acao[acao] ?? 1);
     const dias = dt / this.sPorDia;
-    for (const n of NECESSIDADES) {
-      if (n === 'sono' && dormindo) {
-        this.sono = Math.min(1, this.sono + (dias * 24 * amb!.ritmoSono) / fs.horas_para_descansar);
-        continue;
-      }
-      const prazo = this.defs.dias_ate_zerar[n];
-      if (prazo > 0) this[n] = Math.max(0, this[n] - (dias * fator) / prazo);
-    }
-    if (amb && fs) {
+    const dormindo = !!amb?.dormindo || this.apagada;
+    // A receita da ação; dormindo vale a de parado, mais devagar, e o sono sobe.
+    const r = B.gasto_dia[dormindo ? 'parado' : acao] ?? B.gasto_dia.andando;
+    const k = dormindo ? fs.fator_dormindo : 1;
+    this.fome -= (r.fome ?? 0) * k * dias;
+    this.sede -= (r.sede ?? 0) * k * dias;
+    if (dormindo) this.sono += (dias * 24 * (amb?.ritmoSono ?? 1)) / fs.horas_para_descansar;
+    else this.sono -= (B.sono_acordada_dia + (r.sono ?? 0)) * dias;
+    // Ícones: frio (gasta fome), calor (gasta sede), queimadura (tempo real).
+    let dano = 0;
+    let icone: CausaMorte | null = null;
+    this.frio = this.calor = false;
+    if (amb) {
       const falta = fs.limiar_c - amb.sentidaC;
-      this.calor = falta > 0
-        ? Math.max(0, this.calor - (dias * falta) / (fs.grau_dias * this.resistenciaFrio))
-        : Math.min(1, this.calor + dias / fs.dias_para_aquecer);
+      if (falta > 0) {
+        this.frio = true;
+        dano += (fs.frio_vida_dia * dias) / this.resistenciaFrio;
+        this.fome -= (falta * fs.frio_fome_dia_por_grau * dias) / this.resistenciaFrio;
+        icone = 'frio';
+      }
+      const excesso = (amb.calorC ?? amb.sentidaC) - fs.limiar_calor_c;
+      if (excesso > 0) {
+        this.calor = true;
+        dano += fs.calor_vida_dia * dias;
+        this.sede -= excesso * fs.calor_sede_dia_por_grau * dias;
+        icone ??= 'calor';
+      }
     }
-    const zeradas: (Necessidade | 'frio')[] = NECESSIDADES.filter((n) => this[n] <= 0);
-    if (this.calor <= 0) zeradas.push('frio');
+    if (this.queimaduraS > 0 && dtReal > 0) {
+      const s = Math.min(this.queimaduraS, dtReal);
+      this.queimaduraS -= s;
+      dano += B.queimadura_vida_s * s;
+      icone = 'fogo';
+    }
+    this.fome = Math.max(0, this.fome);
+    this.sede = Math.max(0, this.sede);
+    this.sono = Math.max(0, this.sono);
+    // Trecho zerado tira vida e anula a regeneração; senão, regenera pela carga.
+    const zeradas = NECESSIDADES.filter((n) => this[n] <= 0);
     if (zeradas.length) {
-      const segue = this.causa === 'frio' ? this.calor <= 0 : this.causa !== null && this.causa !== 'veneno' && this[this.causa] <= 0;
+      dano += (dias * zeradas.length) / B.vida_dias_por_trecho_zerado;
+      const segue = this.causa === 'fome' || this.causa === 'sede' || this.causa === 'sono' ? this[this.causa] <= 0 : false;
       if (!segue) this.causa = zeradas[0];
-      this.vida = Math.max(0, this.vida - (dias * zeradas.length) / this.defs.vida_dias_por_necessidade_zerada);
     } else {
-      this.vida = Math.min(1, this.vida + dias / this.defs.vida_dias_para_recuperar);
+      const carga = (this.fome + this.sede + this.sono) / 3;
+      this.vida = Math.min(1, this.vida + (dias * carga) / B.regenera_dias);
+      if (icone) this.causa = icone;
     }
+    this.vida = this.vida - dano > 1e-12 ? this.vida - dano : 0;
+    // Sono zerado: apaga; só volta a obedecer com o sono em `sono_acorda`.
+    if (this.sono <= 0) this.apagada = true;
+    else if (this.apagada && this.sono >= B.sono_acorda) this.apagada = false;
+    this.apertar();
     if (this.vida <= 0) {
+      if (!zeradas.length && icone) this.causa = icone;
       this.morta = true;
       return true;
     }
     return false;
   }
 
+  /** A caixa ferida aperta a linha: nenhum trecho passa da vida. */
+  private apertar(): void {
+    const teto = clamp01(this.vida);
+    if (this.fome > teto) this.fome = teto;
+    if (this.sede > teto) this.sede = teto;
+    if (this.sono > teto) this.sono = teto;
+  }
+
+  /** O que o trecho zerado bloqueia agora (quem aplica é o corpo e o `main`). */
+  bloqueios(): { habilidades: boolean; correr: boolean; pular: boolean; semControle: boolean } {
+    const sem = this.sede <= 0;
+    return { habilidades: this.fome <= 0, correr: sem, pular: sem, semControle: this.apagada };
+  }
+
+  /** A ação fraca: andar com a sede zerada sai mais devagar. */
+  fatorAndar(): number {
+    return this.sede <= 0 ? this.defs.barra.fraco_velocidade : 1;
+  }
+
   /**
-   * E2: uma mordida — repõe `fome` e tira `vida` (o tóxico). Devolve true se
-   * a mordida matou.
+   * Gasta a receita de um evento. Devolve false (e não gasta) quando o evento
+   * não sai: habilidade com a fome zerada, pulo com a sede zerada, comando
+   * com ela apagada.
+   */
+  gastar(e: Evento): boolean {
+    if (this.morta) return false;
+    if (e === 'comando' ? this.apagada : e === 'pulo' ? this.sede <= 0 : this.fome <= 0) return false;
+    this.aplicar(this.defs.barra.gasto_evento[e], 1);
+    return true;
+  }
+
+  /** Gasta `dtReal` segundos de uma habilidade contínua; fome zerada, não sai. */
+  gastarContinuo(e: EventoContinuo, dtReal: number): boolean {
+    if (this.morta || this.fome <= 0) return false;
+    this.aplicar(this.defs.barra.gasto_s[e], Math.max(0, dtReal));
+    return true;
+  }
+
+  private aplicar(r: Receita | undefined, vezes: number): void {
+    if (!r) return;
+    for (const n of NECESSIDADES) this[n] = Math.max(0, this[n] - (r[n] ?? 0) * vezes);
+  }
+
+  /** E4: estar no fogo acende (ou renova) a queimadura. */
+  queimar(): void {
+    if (!this.morta) this.queimaduraS = this.defs.barra.queimadura_dura_s;
+  }
+
+  /**
+   * E2: uma mordida — repõe `fome` (até a vida) e tira `vida` (o tóxico).
+   * Devolve true se a mordida matou.
    */
   comer(fome: number, vida = 0): boolean {
     if (this.morta) return false;
-    this.fome = Math.min(1, this.fome + Math.max(0, fome));
+    this.fome = Math.min(clamp01(this.vida), this.fome + Math.max(0, fome));
     if (vida > 0) {
       this.vida = Math.max(0, this.vida - vida);
+      this.apertar();
       if (this.vida <= 0) {
         this.causa = 'veneno';
         this.morta = true;
@@ -129,50 +267,61 @@ export class Necessidades {
     return false;
   }
 
-  /** E2: beber `dt` segundos a `porSegundo` de sede por segundo. */
+  /** E2: beber `dt` segundos a `porSegundo` de sede por segundo (até a vida). */
   beber(dt: number, porSegundo: number): void {
     if (this.morta || !(dt > 0)) return;
-    this.sede = Math.min(1, this.sede + dt * porSegundo);
+    this.sede = Math.min(clamp01(this.vida), this.sede + dt * porSegundo);
   }
 
-  /** Teste: enche as três necessidades (a vida volta sozinha depois). */
+  /** Teste: enche os três trechos até a caixa (a vida volta sozinha depois) e apaga os ícones. */
   repor(): void {
-    this.fome = 1;
-    this.sede = 1;
-    this.sono = 1;
-    this.calor = 1;
+    const teto = clamp01(this.vida);
+    this.fome = teto;
+    this.sede = teto;
+    this.sono = teto;
+    this.queimaduraS = 0;
+    this.apagada = false;
     this.causa = null;
   }
 
-  /** E4: o dano que matou (mordida, fogo); vence a necessidade na frase. */
-  causaDano: 'predador' | 'fogo' | null = null;
-
-  /** E4: dano direto na vida (mordida, fogo). Devolve true no quadro da morte. */
+  /** E4: dano direto na vida (mordida). Devolve true no quadro da morte. */
   ferir(dano: number, causa: 'predador' | 'fogo'): boolean {
     if (this.morta || !(dano > 0)) return false;
     // O resto de arredondamento (5 × 0,2 ≠ 1 em ponto flutuante) não salva.
     this.vida = this.vida - dano > 1e-9 ? this.vida - dano : 0;
+    this.apertar();
     if (this.vida > 0) return false;
     this.causaDano = causa;
     this.morta = true;
     return true;
   }
 
+  /** Ícones acesos agora. */
+  icones(): Icone[] {
+    const r: Icone[] = [];
+    if (this.frio) r.push('frio');
+    if (this.calor) r.push('calor');
+    if (this.queimaduraS > 0) r.push('queimadura');
+    return r;
+  }
+
   /** Para o registro e a HUD. */
-  estado(): { fome: number; sede: number; sono: number; calor: number; vida: number; morta: boolean } {
+  estado(): { fome: number; sede: number; sono: number; vida: number; morta: boolean; icones: Icone[]; apagada: boolean } {
     const r = (v: number) => Number(v.toFixed(3));
-    return { fome: r(this.fome), sede: r(this.sede), sono: r(this.sono), calor: r(this.calor), vida: r(this.vida), morta: this.morta };
+    return { fome: r(this.fome), sede: r(this.sede), sono: r(this.sono), vida: r(this.vida), morta: this.morta, icones: this.icones(), apagada: this.apagada };
   }
 }
 
-/** Segundos reais, numa ação constante, da partida cheia até começar a perder vida. */
+/** Segundos reais, numa ação constante e sem ícones, da partida cheia até um trecho zerar. */
 export function segundosAtePerderVida(defs: DefsNecessidades, sPorDia: number, acao: AcaoCorpo): number {
-  const menor = Math.min(...NECESSIDADES.map((n) => defs.dias_ate_zerar[n]));
-  return (menor * sPorDia) / (defs.fator_acao[acao] ?? 1);
+  const B = defs.barra;
+  const r = B.gasto_dia[acao];
+  const porDia = [r.fome ?? 0, r.sede ?? 0, B.sono_acordada_dia + (r.sono ?? 0)];
+  return sPorDia / Math.max(...porDia);
 }
 
 /** Frase curta da morte. */
-export function fraseDaMorte(causa: CausaMorte | 'predador' | 'fogo' | null): string {
+export function fraseDaMorte(causa: CausaMorte | 'predador' | null): string {
   if (causa === 'veneno') return 'MORREU ENVENENADO';
   if (causa === 'predador') return 'MORTO POR PREDADOR';
   if (causa === 'fogo') return 'QUEIMADO';
@@ -180,14 +329,17 @@ export function fraseDaMorte(causa: CausaMorte | 'predador' | 'fogo' | null): st
   if (causa === 'sede') return 'MORREU DE SEDE';
   if (causa === 'sono') return 'MORREU DE CANSAÇO';
   if (causa === 'frio') return 'MORREU DE FRIO';
+  if (causa === 'calor') return 'MORREU DE CALOR';
   return 'MORREU';
 }
 
 export const CHAVE_SOBREVIVENCIA = 'galapago-sobrevivencia';
+/** Chaves de versões antigas que não valem mais (o E1 guardava a bola de pelo; B35). */
+export const CHAVES_ANTIGAS: readonly string[] = ['galapago-bola-de-pelo'];
 
-/** SOBREVIVÊNCIA começa ligada: só `'0'` guardado desliga. */
+/** SOBREVIVÊNCIA começa DESLIGADA (operador, 2026-12-17): só `'1'` guardado liga. */
 export function sobrevivenciaLigada(guardado: string | null): boolean {
-  return guardado !== '0';
+  return guardado === '1';
 }
 
 /**
@@ -209,18 +361,33 @@ export function proximoRelogioTeste(atual: number, opcoes: readonly number[]): n
 
 /**
  * O passo do quadro com a opção: desligada, nada cai e nada morre (o jogo é o
- * de antes). `relogio` é o RELÓGIO DE TESTE (1×, 10×, 60×).
+ * de antes). `relogio` é o RELÓGIO DE TESTE (1×, 10×, 60×); `dt` é real.
  */
 export function passoDaOpcao(ligada: boolean, nec: Necessidades, dt: number, relogio: number, acao: AcaoCorpo, amb?: AmbientePasso): boolean {
-  return ligada ? nec.passo(dt * relogio, acao, amb) : false;
+  return ligada ? nec.passo(dt * relogio, acao, amb, dt) : false;
 }
 
-/** E3: o teto da estamina (energia do sprint) é o calor; desligada, 1. */
-export function tetoDaEstamina(ligada: boolean, nec: Necessidades): number {
-  return ligada && !nec.morta ? nec.calor : 1;
+/**
+ * A energia do sprint no corpo: ligada, a estamina deixa de existir — correr
+ * só depende da sede (cheia o bastante para sair, zerada não corre).
+ * Desligada, a do corpo, como antes.
+ */
+export function energiaDoSprint(ligada: boolean, nec: Necessidades, energiaDoCorpo: number): number {
+  if (!ligada || nec.morta) return energiaDoCorpo;
+  return nec.sede > 0 ? 1 : 0;
 }
 
 /** Multiplicador do tamanho do lobo: o da fase (E5) só com a opção ligada. */
 export function escalaDoPorte(ligada: boolean, escalaDaFase: number): number {
   return ligada ? escalaDaFase : 1;
+}
+
+/**
+ * B35: o porte do lobo sai SEMPRE da medida de nascença (escala e pé), nunca
+ * da atual: desligar a opção volta exatamente ao tamanho normal, por mais
+ * trocas de fase e de opção que tenham acontecido.
+ */
+export function porteDoLobo(ligada: boolean, escalaDaFase: number, base: { escala: number; foot: number }): { escala: number; foot: number } {
+  const k = escalaDoPorte(ligada, escalaDaFase);
+  return { escala: base.escala * k, foot: base.foot * k };
 }

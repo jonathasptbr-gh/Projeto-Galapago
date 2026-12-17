@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import defsJson from '../src/data/necessidades.json';
 import calendario from '../src/data/calendario.json';
-import { Necessidades, fraseDaMorte, passoDaOpcao, tetoDaEstamina, type AmbientePasso, type DefsNecessidades } from '../src/sim/necessidades';
-import { decidirDormir, passoMolhado, ritmoDoSono, temperaturaSentida, type Ambiente } from '../src/sim/frio_sono';
+import { Necessidades, energiaDoSprint, fraseDaMorte, passoDaOpcao, type AmbientePasso, type DefsNecessidades } from '../src/sim/necessidades';
+import { decidirDormir, passoMolhado, ritmoDoSono, temperaturaDoCalor, temperaturaSentida, type Ambiente } from '../src/sim/frio_sono';
 
 const DEFS = defsJson as unknown as DefsNecessidades;
 const FS = DEFS.frio_sono;
@@ -12,7 +12,7 @@ const S_DIA = calendario.escala.segundos_reais_por_dia;
 const NOITE: Ambiente = { arC: 14, lugarC: 0, chuva: 0, copa: 0, aguaProf: 0, toca: false, luzSolar: 0 };
 
 function amb(a: Ambiente, molhado: number, dormindo: boolean): AmbientePasso {
-  return { sentidaC: temperaturaSentida(a, molhado, FS), dormindo, ritmoSono: ritmoDoSono(a, FS) };
+  return { sentidaC: temperaturaSentida(a, molhado, FS), calorC: temperaturaDoCalor(a, molhado, FS), dormindo, ritmoSono: ritmoDoSono(a, FS) };
 }
 
 /** Segundos (reais, 1×) até o sono encher de `de` a 1, dormindo em `a`. */
@@ -76,45 +76,100 @@ function rodar(a: Ambiente, segundos: number, molhado = 0): Necessidades {
   return n;
 }
 
-describe('E3: frio', () => {
-  it('a noite amena seca não esfria; o inverno à noite e a serra fria gastam o calor', () => {
-    expect(rodar(NOITE, 120).calor).toBe(1);
+describe('E1b: frio e calor viram ícone', () => {
+  it('a noite amena seca não esfria; o inverno à noite e a serra fria acendem o ícone de frio', () => {
+    const amena = rodar(NOITE, 120);
+    expect(amena.frio).toBe(false);
+    expect(amena.icones()).toEqual([]);
     const inverno = { ...NOITE, arC: -3 };
     expect(temperaturaSentida(inverno, 0, FS)).toBeLessThan(FS.limiar_c);
-    expect(rodar(inverno, 60).calor).toBeLessThan(1);
-    // A mesma noite de primavera, no topo de uma serra fria (GL1: −21 °C de lugar).
+    const n = rodar(inverno, 60);
+    expect(n.frio).toBe(true);
+    expect(n.icones()).toEqual(['frio']);
+    // O frio gasta fome (mais quanto mais frio): a serra fria gasta mais.
+    expect(n.fome).toBeLessThan(amena.fome);
     const serra = { ...NOITE, lugarC: -21.2 };
-    expect(rodar(serra, 60).calor).toBeLessThan(rodar(inverno, 60).calor);
+    expect(rodar(serra, 60).fome).toBeLessThan(n.fome);
   });
 
-  it('o frio gasta a estamina primeiro (teto = calor) e depois a vida, até matar de frio', () => {
+  it('o dano do frio é baixo e constante: tira vida devagar até matar de frio, com os trechos ainda cheios', () => {
     const frio = { ...NOITE, arC: -4 };
     const n = new Necessidades(DEFS, S_DIA);
     let t = 0;
-    let tetoQuandoPerdeVida = -1;
-    while (!n.morta && t < 3600) {
+    let vidaEm60 = 1;
+    while (!n.morta && t < 3 * 3600) {
       n.passo(1 / 30, 'parado', amb(frio, 0, false));
       t += 1 / 30;
-      if (n.vida < 1 && tetoQuandoPerdeVida < 0) tetoQuandoPerdeVida = tetoDaEstamina(true, n);
+      if (Math.abs(t - 60) < 1 / 60) vidaEm60 = n.vida;
     }
-    // A vida só começa a cair com a estamina (o calor) já zerada.
-    expect(tetoQuandoPerdeVida).toBe(0);
+    // Baixo: 1 min real de frio tira poucos por cento (sem trecho zerado).
+    expect(1 - vidaEm60).toBeGreaterThan(0);
+    expect(1 - vidaEm60).toBeLessThan(0.1);
     expect(n.morta).toBe(true);
-    expect(n.causa).toBe('frio');
-    expect(fraseDaMorte(n.causa)).toBe('MORREU DE FRIO');
-    // Com fome, sede e sono ainda acima de zero: foi o frio.
-    expect(n.sede).toBeGreaterThan(0);
+    // O frio gasta fome: ela zera antes da sede, e o resto da morte é dela.
+    expect(['frio', 'fome']).toContain(n.causa);
+    expect(fraseDaMorte('frio')).toBe('MORREU DE FRIO');
   });
 
-  it('no calor o calor volta; REPOR enche', () => {
-    const n = rodar({ ...NOITE, arC: -4 }, 60);
-    expect(n.calor).toBeLessThan(1);
-    const antes = n.calor;
-    for (let i = 0; i < 30 * 10; i++) n.passo(1 / 30, 'parado', amb(NOITE, 0, false));
-    expect(n.calor).toBeGreaterThan(antes);
-    n.calor = 0.2;
-    n.repor();
-    expect(n.calor).toBe(1);
+  it('dá para evitar: no frio, com os trechos cuidados (REPOR), a regeneração segura o dano baixo', () => {
+    const frio = { ...NOITE, arC: -4 };
+    const n = new Necessidades(DEFS, S_DIA);
+    for (let t = 0; !n.morta && t < 3600; t += 1 / 30) {
+      n.passo(1 / 30, 'parado', amb(frio, 0, false));
+      if (n.fome < 0.5 || n.sede < 0.5 || n.sono < 0.5) n.repor();
+    }
+    expect(n.morta).toBe(false);
+    expect(n.frio).toBe(true);
+    // Sem trecho zerado e com o frio ainda tirando mais do que a vida volta, a causa é o frio.
+    const m = new Necessidades(DEFS, S_DIA);
+    m.vida = 0.05;
+    m.fome = m.sede = m.sono = 0.01;
+    let t = 0;
+    while (!m.morta && t < 600) {
+      m.passo(1 / 30, 'parado', amb(frio, 0, false));
+      t += 1 / 30;
+    }
+    expect(m.morta).toBe(true);
+    expect(['frio', 'fome']).toContain(m.causa);
+  });
+
+  it('o calor acende o ícone, gasta sede e tira vida devagar; sombra e água refrescam', () => {
+    const verao: Ambiente = { arC: 34, lugarC: 0, chuva: 0, copa: 0, aguaProf: 0, toca: false, luzSolar: 1 };
+    expect(temperaturaDoCalor(verao, 0, FS)).toBeGreaterThan(FS.limiar_calor_c);
+    const sol = rodar(verao, 60);
+    const sombra = rodar({ ...verao, copa: 1 }, 60);
+    expect(sol.calor).toBe(true);
+    expect(sol.icones()).toEqual(['calor']);
+    expect(sol.vida).toBeLessThan(1);
+    expect(sol.sede).toBeLessThan(sombra.sede);
+    expect(sombra.calor).toBe(false);
+    // Molhada também refresca.
+    expect(temperaturaDoCalor(verao, 1, FS)).toBeLessThan(FS.limiar_calor_c);
+    // O mesmo calor não acende o frio.
+    expect(sol.frio).toBe(false);
+  });
+
+  it('a queimadura é um ícone por uns segundos reais, com dano baixo, e mata como QUEIMADO', () => {
+    const n = new Necessidades(DEFS, S_DIA);
+    n.queimar();
+    expect(n.icones()).toEqual(['queimadura']);
+    for (let i = 0; i < 60; i++) n.passo(1 / 60, 'parado');
+    // 1 s de queimadura (menos o pouco que a regeneração devolve).
+    expect(1 - n.vida).toBeCloseTo(DEFS.barra.queimadura_vida_s, 2);
+    for (let i = 0; i < 60 * DEFS.barra.queimadura_dura_s; i++) n.passo(1 / 60, 'parado');
+    expect(n.icones()).toEqual([]);
+    // Ficar no fogo renova a queimadura até matar.
+    const m = new Necessidades(DEFS, S_DIA);
+    let t = 0;
+    while (!m.morta && t < 600) {
+      m.queimar();
+      m.passo(1 / 30, 'parado');
+      t += 1 / 30;
+    }
+    expect(m.morta).toBe(true);
+    // Dano baixo: leva dezenas de segundos, não os 4 s do E4.
+    expect(t).toBeGreaterThan(20);
+    expect(fraseDaMorte(m.causa)).toBe('QUEIMADO');
   });
 });
 
@@ -137,28 +192,31 @@ describe('E3: molhado', () => {
   it('molhado piora o frio: a noite de chuva molhada esfria onde a seca não', () => {
     const chuva = { ...NOITE, arC: 12 };
     expect(temperaturaSentida(chuva, 1, FS)).toBe(temperaturaSentida(chuva, 0, FS) - FS.molhado_c);
-    expect(rodar(chuva, 60, 0).calor).toBe(1);
-    expect(rodar(chuva, 60, 1).calor).toBeLessThan(1);
-    // No inverno, molhado esfria mais depressa.
+    expect(rodar(chuva, 60, 0).frio).toBe(false);
+    expect(rodar(chuva, 60, 1).frio).toBe(true);
+    // No inverno, molhado gasta mais fome (mais graus abaixo).
     const inverno = { ...NOITE, arC: 0 };
-    expect(rodar(inverno, 30, 1).calor).toBeLessThan(rodar(inverno, 30, 0).calor);
+    expect(rodar(inverno, 30, 1).fome).toBeLessThan(rodar(inverno, 30, 0).fome);
   });
 });
 
 describe('E3: desligada, nada muda', () => {
-  it('sem a opção o passo não anda; sem ambiente o passo é o do E1; o teto da estamina é 1', () => {
+  it('sem a opção o passo não anda e a estamina é a do corpo; sem ambiente não há ícone', () => {
     const n = new Necessidades(DEFS, S_DIA);
     const frio = amb({ ...NOITE, arC: -20 }, 1, true);
     for (let i = 0; i < 30 * 60; i++) passoDaOpcao(false, n, 1 / 30, 60, 'parado', frio);
-    expect(n.estado()).toEqual({ fome: 1, sede: 1, sono: 1, calor: 1, vida: 1, morta: false });
-    expect(tetoDaEstamina(false, n)).toBe(1);
-    n.calor = 0.1;
-    expect(tetoDaEstamina(false, n)).toBe(1);
-    expect(tetoDaEstamina(true, n)).toBe(0.1);
+    expect(n.estado()).toEqual({ fome: 1, sede: 1, sono: 1, vida: 1, morta: false, icones: [], apagada: false });
+    // Desligada, a energia do sprint é a do corpo (a estamina de antes).
+    n.sede = 0;
+    expect(energiaDoSprint(false, n, 0.37)).toBe(0.37);
+    // Ligada, não há estamina: correr depende só da sede.
+    expect(energiaDoSprint(true, n, 0.37)).toBe(0);
+    n.sede = 0.01;
+    expect(energiaDoSprint(true, n, 0.37)).toBe(1);
 
     const e1 = new Necessidades(DEFS, S_DIA);
     for (let i = 0; i < 30 * 60; i++) e1.passo(1 / 30, 'parado');
-    expect(e1.calor).toBe(1);
+    expect(e1.icones()).toEqual([]);
     expect(e1.sono).toBeLessThan(1);
   });
 });

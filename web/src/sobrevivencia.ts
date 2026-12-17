@@ -1,44 +1,45 @@
 import { criarLeitorPatas } from './patas_lobo';
-import { gravarPreferencia, lerPreferencia } from './armazenamento';
+import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
 import type { WolfActor } from './world';
 import necessidadesJson from './data/necessidades.json';
 import {
+  CHAVES_ANTIGAS,
   CHAVE_SOBREVIVENCIA,
+  ICONES,
   NECESSIDADES,
   Necessidades,
-  escalaDoPorte,
+  energiaDoSprint,
   fraseDaMorte,
   passoDaOpcao,
+  porteDoLobo,
   proximoRelogioTeste,
-  tetoDaEstamina,
   sobrevivenciaLigada,
   urlDoRecomeco,
   type AcaoCorpo,
   type DefsNecessidades,
+  type Evento,
 } from './sim/necessidades';
 import { COMIDOS, decidirComer, ehToxico, fomeDaMordida, nomeDoItem } from './sim/comer';
 import { CicloDeVida, TRACOS, fatoresDoCiclo, nomeDoTraco, type Traco } from './sim/fases';
 import type { Corpo } from './sim/corpo';
-import { decidirDormir, passoMolhado, ritmoDoSono, temperaturaSentida, type Ambiente } from './sim/frio_sono';
+import { decidirDormir, passoMolhado, ritmoDoSono, temperaturaDoCalor, temperaturaSentida, type Ambiente } from './sim/frio_sono';
 
 /**
- * SOBREVIVÊNCIA (E1 do esqueleto): a barra de vida e necessidades na tela, a
- * opção em ⚙, a morte e o recomeço. A regra é `sim/necessidades.ts`; aqui só
- * o desenho e a entrada. Desligada, nada aparece, nada cai e o lobo tem o
- * tamanho de sempre — o jogo é o de antes.
+ * SOBREVIVÊNCIA (esqueleto): a barra na tela, a opção em ⚙, a morte e o
+ * recomeço. A regra é `sim/necessidades.ts`; aqui só o desenho e a entrada.
+ * **Desligada por padrão** (operador, 2026-12-17): nada aparece, nada cai,
+ * a estamina antiga volta e o lobo tem o tamanho de sempre — o jogo de antes.
+ *
+ * E1b (barra unificada): a VIDA é a caixa, e dentro dela a linha
+ * fome | sede | sono (cor + ícone) é a energia; a caixa ferida aperta a
+ * linha. Frio, calor e queimadura são ícones no canto da caixa. O trecho
+ * zerado bloqueia (fome: habilidades; sede: corrida e pulo; sono: ela apaga).
  *
  * E2: parada perto da comida ela come; na beira da água, bebe (`sim/comer`).
- * O retorno é uma linha de texto curta na própria barra.
- *
  * E3: parada uns segundos com sono baixo, ou à noite, ela dorme; andar
- * acorda. O frio do ar e do lugar gasta o CALOR (teto da estamina) e depois a
- * vida; chuva e água molham e pioram o frio (`sim/frio_sono`). A linha mostra
- * o estado: DORMINDO · COM FRIO · MOLHADO.
- *
- * E5: a vida começa como bola de pelo e cresce (filhote, adulto); a fase dá
- * o tamanho, a velocidade, o pulo e a resistência ao frio. Ao anoitecer, uma
- * vez por noite, o relatório pausa o jogo e oferece três opções de
- * locomoção; a escolha favorece, não garante (`sim/fases`).
+ * acorda; chuva e água molham (`sim/frio_sono`).
+ * E5: a vida começa como bola de pelo e cresce; ao anoitecer, uma vez por
+ * noite, o relatório pausa o jogo (`sim/fases`).
  */
 const DEFS = necessidadesJson as unknown as DefsNecessidades;
 const CHAVE_RELOGIO = 'galapago-relogio-teste';
@@ -53,16 +54,24 @@ export interface Sobrevivencia {
   ligada(): boolean;
   relogio(): number;
   morta(): boolean;
-  /** E4: dano direto (mordida, fogo), com a causa para a frase da morte. */
+  /** E4: dano direto (mordida); o fogo acende a queimadura (E1b). */
   ferir(dano: number, causa: 'predador' | 'fogo'): void;
   /** E4: comer a presa (o `comer` do E2, sem veneno). */
   reporFome(q: number): void;
-  /** E3: teto da energia do sprint (o calor); desligada, 1. */
-  tetoEstamina(): number;
-  /** E5: velocidade e pulo da fase e das escolhas no corpo (desligada, 1). */
+  /** E5 + E1b: velocidade, pulo, sprint e bloqueios no corpo (desligada, o de sempre). */
   aplicarCorpo(corpo: Corpo): void;
   /** E5: o relatório noturno está aberto (o jogo pausa). */
   pausado(): boolean;
+  /** E1b: um comando do jogador (custa sono). False = ela está apagada e o ignora. */
+  comando(acao?: string): boolean;
+  /** E1b: uma habilidade pontual (gasta fome). False = fome zerada, não sai. */
+  habilidade(nome: Extract<Evento, 'cratera' | 'agua' | 'vento'>): boolean;
+  /** E1b: o fogo da corrida, `dt` s reais (gasta fome). False = fome zerada. */
+  habilidadeContinua(dt: number): boolean;
+  /** E1b: a habilidade sairia agora? (sem gastar) */
+  podeHabilidade(): boolean;
+  /** E1b: eventos do corpo que custam (o pulo gasta sede). */
+  eventosCorpo(eventos: readonly string[]): void;
 }
 
 export function criarSobrevivencia(opts: {
@@ -80,6 +89,8 @@ export function criarSobrevivencia(opts: {
 }): Sobrevivencia {
   const C = DEFS.comer;
   const FS = DEFS.frio_sono;
+  // B35: a bola de pelo guardada pelo E1 não vale mais (a fase é do E5).
+  for (const k of CHAVES_ANTIGAS) apagarPreferencia(k);
   let ligada = sobrevivenciaLigada(lerPreferencia(CHAVE_SOBREVIVENCIA));
   const guardado = Number(lerPreferencia(CHAVE_RELOGIO));
   let relogio = DEFS.relogio_teste.includes(guardado) ? guardado : 1;
@@ -87,18 +98,24 @@ export function criarSobrevivencia(opts: {
   const ciclo = new CicloDeVida(DEFS.fases, opts.sPorDia);
   nec.resistenciaFrio = ciclo.fator('frio');
   let lobo: WolfActor | null = null;
-  let escalaBase = 0;
-  let footBase = 0;
+  /** B35: a medida de nascença do lobo (escala, pé e apoio das patas na pose de descanso). */
+  let base: { escala: number; foot: number; apoio: [number, number, number, number] | null } | null = null;
   let mortoS = -1;
 
   const caixa = document.getElementById('necessidades');
-  const barras = new Map<string, { barra: HTMLElement; valor: HTMLElement }>();
-  for (const nome of ['vida', ...NECESSIDADES, 'calor']) {
-    const linha = caixa?.querySelector<HTMLElement>(`[data-nec="${nome}"]`);
-    const barra = linha?.querySelector<HTMLElement>('i');
-    const valor = linha?.querySelector<HTMLElement>('b');
-    if (barra && valor) barras.set(nome, { barra, valor });
+  const caixaVida = document.getElementById('caixaVida');
+  const trechos = new Map<string, { trecho: HTMLElement; barra: HTMLElement }>();
+  for (const nome of NECESSIDADES) {
+    const trecho = caixa?.querySelector<HTMLElement>(`[data-nec="${nome}"]`);
+    const barra = trecho?.querySelector<HTMLElement>('i');
+    if (trecho && barra) trechos.set(nome, { trecho, barra });
   }
+  const icones = new Map<string, HTMLElement>();
+  for (const nome of ICONES) {
+    const el = caixa?.querySelector<HTMLElement>(`[data-icone="${nome}"]`);
+    if (el) icones.set(nome, el);
+  }
+  const energiaEl = document.getElementById('energyWrap');
   const morteEl = document.getElementById('morte');
   const faseEl = document.getElementById('faseNec');
   const relatorioEl = document.getElementById('relatorio');
@@ -128,6 +145,8 @@ export function criarSobrevivencia(opts: {
     }
     if (reporBtn) reporBtn.disabled = !ligada;
     if (caixa) caixa.hidden = !ligada;
+    // E1b: ligada, a estamina deixa de existir (a energia é a linha da barra).
+    if (energiaEl) energiaEl.hidden = ligada;
     if (relatorioEl) relatorioEl.hidden = !(ligada && ciclo.relatorioAberto && !nec.morta);
   };
   const desenharFase = (): void => {
@@ -146,21 +165,37 @@ export function criarSobrevivencia(opts: {
     }
     desenharOpcoes();
   };
+  /**
+   * A caixa tem a largura da vida; cada trecho ocupa um terço dela e enche
+   * pela fração da caixa (o trecho nunca passa da vida): ferida a 60 %, a
+   * linha inteira só cabe em 60 % da moldura.
+   */
   const desenharBarras = (): void => {
-    for (const [nome, el] of barras) {
-      const v = nec[nome as 'vida'];
-      el.barra.style.width = `${Math.round(v * 100)}%`;
-      el.valor.textContent = String(Math.ceil(v * 100));
-      el.barra.classList.toggle('baixo', v < 0.25);
+    const vida = Math.max(0, nec.vida);
+    if (caixaVida) caixaVida.style.width = `${(vida * 100).toFixed(1)}%`;
+    for (const [nome, el] of trechos) {
+      const v = nec[nome as 'fome'];
+      el.barra.style.width = `${vida > 0 ? Math.min(100, (v / vida) * 100).toFixed(1) : 0}%`;
+      el.trecho.classList.toggle('baixo', v < 0.25 && v > 0);
+      el.trecho.classList.toggle('zerado', v <= 0);
     }
+    const acesos = nec.icones();
+    for (const [nome, el] of icones) el.hidden = !acesos.includes(nome as never);
   };
   const porte = (): void => {
-    if (!lobo) return;
-    const k = escalaDoPorte(ligada, ciclo.fase().escala);
-    lobo.root.scale.setScalar(escalaBase * k);
-    lobo.foot = footBase * k;
-    // O leitor das patas guarda o plano de apoio na escala em que nasceu.
-    if (lobo.patas) lobo.patas = criarLeitorPatas(lobo.root, lobo.foot);
+    if (!lobo || !base) return;
+    const p = porteDoLobo(ligada, ciclo.fase().escala, base);
+    lobo.root.scale.setScalar(p.escala);
+    lobo.foot = p.foot;
+    // O leitor das patas guarda o plano de apoio na escala em que nasceu: é
+    // refeito na pose do clipe (sem a trava da pata do quadro) e o apoio de
+    // descanso vem da medida de nascença, na escala nova.
+    if (lobo.patas && base.apoio) {
+      lobo.mixer.update(0);
+      const k = p.escala / base.escala;
+      const novo = criarLeitorPatas(lobo.root, lobo.foot);
+      if (novo) lobo.patas = { ...novo, apoio: base.apoio.map((h) => h * k) as [number, number, number, number] };
+    }
   };
 
   botao?.addEventListener('click', () => {
@@ -222,15 +257,17 @@ export function criarSobrevivencia(opts: {
   let quietaS = 0;
   let molhado = 0;
   let sentidaC: number | null = null;
+  let calorC: number | null = null;
   let amb: Ambiente | null = null;
   let ambS = 0;
-  /** A linha de estado quando não há aviso de comer: DORMINDO · COM FRIO · MOLHADO. */
+  let apagadaAntes = false;
+  /** A linha de estado quando não há aviso: APAGADA/DORMINDO · MOLHADO (frio e calor são ícones). */
   const mostrarEstado = (dt: number): void => {
     if (!avisoEl) return;
     if (avisoS > 0 && (avisoS -= dt) > 0) return;
     const partes: string[] = [];
-    if (dormindo) partes.push('DORMINDO');
-    if (sentidaC !== null && sentidaC < FS.limiar_c) partes.push('COM FRIO');
+    if (nec.apagada) partes.push('APAGADA');
+    else if (dormindo) partes.push('DORMINDO');
     if (molhado > FS.molhado_aviso) partes.push('MOLHADO');
     const texto = partes.join(' · ');
     if (avisoEl.textContent !== texto) avisoEl.textContent = texto;
@@ -251,12 +288,14 @@ export function criarSobrevivencia(opts: {
       consultaS = 0.2;
       beira = opts.naBeira(C.beira);
     }
-    const base = { ligada, morta: nec.morta, parada, paradaS, desdeMordidaS: desdeMordida, fome: nec.fome, sede: nec.sede, naBeira: beira };
+    // E1b: saciada é relativo à caixa (a fome não passa da vida).
+    const teto = Math.max(1e-6, nec.vida);
+    const base = { ligada, morta: nec.morta, parada, paradaS, desdeMordidaS: desdeMordida, fome: nec.fome / teto, sede: nec.sede / teto, naBeira: beira };
     const faz = decidirComer({ ...base, temComida: true }, C);
     if (faz === 'beber') {
       quietaS = 0;
       nec.beber(dt, C.sede_por_segundo);
-      avisar(nec.sede >= 1 ? 'SEDE MATADA' : 'BEBENDO', 0.8);
+      avisar(nec.sede >= teto ? 'SEDE MATADA' : 'BEBENDO', 0.8);
       return;
     }
     if (faz !== 'morder') return;
@@ -272,6 +311,9 @@ export function criarSobrevivencia(opts: {
     desenharBarras();
     if (morreu) morrer();
   };
+
+  /** A opção está valendo agora (ligada, viva e sem o relatório aberto). */
+  const ativa = (): boolean => ligada && !nec.morta && mortoS < 0;
 
   return {
     quadro(dt, acao) {
@@ -294,12 +336,14 @@ export function criarSobrevivencia(opts: {
       }
       const parada = acao === 'parado';
       quietaS = parada ? quietaS + dt : 0;
-      dormindo = amb ? decidirDormir({ dormindo, parada, paradaS: quietaS, sono: nec.sono, luzSolar: amb.luzSolar }, FS) : false;
+      // E1b: apagada (sono zerado), ela dorme onde está, parada ou não.
+      dormindo = nec.apagada || (amb ? decidirDormir({ dormindo, parada, paradaS: quietaS, sono: nec.sono, luzSolar: amb.luzSolar }, FS) : false);
       if (amb) {
         molhado = passoMolhado(molhado, amb, dt, FS);
         sentidaC = temperaturaSentida(amb, molhado, FS);
+        calorC = temperaturaDoCalor(amb, molhado, FS);
       }
-      const ambPasso = amb && sentidaC !== null ? { sentidaC, dormindo, ritmoSono: ritmoDoSono(amb, FS) } : undefined;
+      const ambPasso = amb && sentidaC !== null ? { sentidaC, calorC: calorC ?? sentidaC, dormindo, ritmoSono: ritmoDoSono(amb, FS) } : undefined;
       // E5: a idade (no tempo do E1) e o anoitecer.
       const fase = ciclo.passo(dt * relogio, amb ? amb.luzSolar : DEFS.fases.luz_anoitecer);
       if (fase.mudouFase) {
@@ -313,6 +357,8 @@ export function criarSobrevivencia(opts: {
       }
       if (passoDaOpcao(ligada, nec, dt, relogio, acao, ambPasso)) morrer();
       else {
+        if (nec.apagada && !apagadaAntes) avisar('APAGOU DE SONO', 2.4);
+        apagadaAntes = nec.apagada;
         if (!dormindo) comerEBeber(dt, acao);
         mostrarEstado(dt);
       }
@@ -326,8 +372,7 @@ export function criarSobrevivencia(opts: {
     },
     aplicarPorte(wolf) {
       lobo = wolf;
-      escalaBase = wolf.root.scale.x;
-      footBase = wolf.foot;
+      base = { escala: wolf.root.scale.x, foot: wolf.foot, apoio: wolf.patas ? [...wolf.patas.apoio] : null };
       porte();
     },
     estado() {
@@ -337,23 +382,49 @@ export function criarSobrevivencia(opts: {
         fase: ciclo.fase().nome, idadeDias: Number(ciclo.idadeDias.toFixed(3)), relatorio: ciclo.relatorioAberto,
         ganhos: { ...ciclo.ganhos }, escolhas: ciclo.escolhas.length,
         dormindo, molhado: r1(molhado), sentidaC: sentidaC === null ? null : r1(sentidaC),
+        calorC: calorC === null ? null : r1(calorC), escala: lobo ? Number(lobo.root.scale.x.toFixed(4)) : null,
       };
     },
     ligada: () => ligada,
     relogio: () => relogio,
     morta: () => nec.morta,
     ferir(dano, causa) {
-      if (ligada && nec.ferir(dano, causa)) morrer();
+      if (!ligada) return;
+      // E1b: o fogo não arranca vida de uma vez: acende a queimadura (ícone, dano baixo).
+      if (causa === 'fogo') nec.queimar();
+      else if (nec.ferir(dano, causa)) morrer();
     },
     reporFome(q) {
       if (ligada) nec.comer(q);
     },
-    tetoEstamina: () => tetoDaEstamina(ligada, nec),
     aplicarCorpo(corpo) {
       const f = fatoresDoCiclo(ligada, ciclo);
-      corpo.fatorVelocidade = f.velocidade;
+      const on = ativa();
+      corpo.fatorVelocidade = f.velocidade * (on ? nec.fatorAndar() : 1);
       corpo.fatorPulo = f.pulo;
+      corpo.energia = energiaDoSprint(on, nec, corpo.energia);
+      const b = on ? nec.bloqueios() : null;
+      corpo.bloqueio.correr = !!b?.correr;
+      corpo.bloqueio.pular = !!b?.pular;
+      corpo.bloqueio.quieta = !!b?.semControle;
+      // Apagada, a rota (ou o traço ao vivo) não vale: ela ignora o comando.
+      if (b?.semControle && corpo.emRota()) corpo.cancelarRota();
     },
     pausado: () => ligada && ciclo.relatorioAberto && !nec.morta,
+    comando(acao) {
+      if (!ativa() || acao === 'soltar_segurar') return true;
+      return nec.gastar('comando');
+    },
+    habilidade(nome) {
+      return ativa() ? nec.gastar(nome) : true;
+    },
+    habilidadeContinua(dt) {
+      return ativa() ? nec.gastarContinuo('fogo', dt) : true;
+    },
+    podeHabilidade: () => !ativa() || !nec.bloqueios().habilidades,
+    eventosCorpo(eventos) {
+      if (!ativa()) return;
+      for (const e of eventos) if (e === 'pulo:on' || e === 'pulo:auto') nec.gastar('pulo');
+    },
   };
 }

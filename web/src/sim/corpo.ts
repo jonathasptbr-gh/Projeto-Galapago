@@ -290,6 +290,12 @@ export class Corpo {
   /** E5 (fases e relatório noturno): multiplicadores da velocidade e da altura do pulo; 1 = o de sempre. */
   fatorVelocidade = 1;
   fatorPulo = 1;
+  /**
+   * E1b (barra unificada): o trecho zerado bloqueia — sede zerada não corre
+   * nem pula; sono zerado deixa ela quieta (apagada, não anda). Tudo falso =
+   * o de sempre.
+   */
+  bloqueio = { correr: false, pular: false, quieta: false };
   caminhadaMaxPx = 45;
   /**
    * Regra EXTERNA de terreno (neve funda/trilha, ver `RegraTerreno`), em
@@ -1166,6 +1172,7 @@ export class Corpo {
 
   _cmdPular(_cmd: Comando): string {
     if (this.camada === SUBSOLO) return 'recusado: no subsolo não dá para pular';
+    if (this.bloqueio.pular) return 'recusado: sem sede';
     if ((this._recargas['pular'] ?? 0) > 0) return 'recusado: recarga';
     if (this.noAr()) {
       // o pulo pedido NO AR é PERCEBIDO na hora e executado no fim do atual
@@ -1264,6 +1271,7 @@ export class Corpo {
   _cmdSegurar(mundo: Mundo): string {
     if (this._cargaAtiva) this._zerarCarga();
     if (this.emRota() || this._diretaAtiva) {
+      if (this.bloqueio.correr) return 'recusado: sem sede';
       if (this.energia <= (this._sprintCfg.minimo ?? 0.08)) return 'recusado: sem energia';
       if (this._sprint) return 'ok: já em sprint';
       if (!this.trote) {
@@ -1390,6 +1398,12 @@ export class Corpo {
     this._atualizarEfeitos(dt, alvos);
     this._turboT = Math.max(this._turboT - dt, 0);
     this._sprintCaudaT = Math.max(this._sprintCaudaT - dt, 0);
+    // E1b: sede zerada corta a corrida em curso (sem cauda).
+    if (this.bloqueio.correr && (this._sprint || this._sprintCaudaT > 0)) {
+      if (this._sprint) this.eventos.push('sprint:off');
+      this._sprint = false;
+      this._sprintCaudaT = 0;
+    }
     // ENERGIA do sprint: gasta acelerando no caminho, recupera parada/andando
     if (this._sprint && (this.emRota() || this._diretaAtiva) && this.energia > 0) {
       // o TERRENO pode encarecer o sprint (neve funda: +30% com ganho 0,3)
@@ -1413,6 +1427,8 @@ export class Corpo {
     // GOLPE DO INIMIGO (v0.14): o empurrão desliza e, atordoada, ela não anda
     if (length(this._empurraoExt) > 0.01) this._aplicarEmpurrao(dt, mundo);
     if (this.atordoadoT > 0) return;
+    // E1b: apagada (sono zerado), ela fica deitada onde está.
+    if (this.bloqueio.quieta) return;
     // pausa curta do tiro: para para atirar e depois segue
     if (this._pausaT > 0) {
       this._pausaT = Math.max(this._pausaT - dt, 0);

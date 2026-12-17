@@ -4,8 +4,8 @@ A criatura visível é o [Lobo.glb](../../web/public/models/Lobo.glb), ator
 provisório. O [corpo](../../web/src/sim/corpo.ts) decide caminho, movimento,
 colisão, saltos, energia, autonomia e ações; os clipes do modelo são apenas
 apresentação em [`main.ts`](../../web/src/main.ts). Vida, fome, sede, sono e
-morte existem em versão crua ([sobrevivência](#sobrevivência-e1)); não há
-progressão, afinidade, dano nem adversário ativo: o resto do núcleo entra no
+morte existem em versão crua, na barra unificada
+([sobrevivência](#sobrevivência-e1)); o resto do núcleo entra no
 esqueleto ([conceito](../conceito/nucleo.md#esqueleto-jogável)).
 
 ## Gestos e ações
@@ -108,7 +108,7 @@ não fecha as outras:
 |---|---|
 | IMAGEM E DESEMPENHO | MODO: NATURAL / ARTÍSTICO (EM CONSTRUÇÃO) ([web](web.md#modo-natural-e-artístico)) |
 | CONTROLE E CÂMERA | CÂMERA AUTO, PULO AUTO, HABILIDADES DE TESTE |
-| SOBREVIVÊNCIA | SOBREVIVÊNCIA, RELÓGIO DE TESTE, REPOR FOME, SEDE, SONO E CALOR (TESTE) |
+| SOBREVIVÊNCIA | SOBREVIVÊNCIA (OFF por padrão), RELÓGIO DE TESTE, REPOR FOME, SEDE E SONO (TESTE) |
 | TEMPO E CLIMA | ACELERADOR, CLIMA |
 | MUNDO E SAVE | SEMENTE / TROCAR SEMENTE; RELEVO EDITADO / APAGAR EDIÇÕES |
 | MEDIÇÃO E TESTES | PAINEL DEBUG, ESPERAR GPU, TESTE DE GPU, GRAVAR DADOS, COPIAR REGISTRO; TESTES DA VERSÃO ([web](web.md#testes-da-versão)); SOMBRA (TESTE) |
@@ -143,37 +143,64 @@ padrão desde 2026-12-15 ([web](web.md)); a escolha persiste. O cartão do topo 
 
 ## Sobrevivência (E1)
 
-Primeiro item do esqueleto (2026-12-16). Regra pura em
-[`sim/necessidades.ts`](../../web/src/sim/necessidades.ts); tela e opção em
-[`sobrevivencia.ts`](../../web/src/sobrevivencia.ts); números provisórios em
+Primeiro item do esqueleto (E1, 2026-12-16), refeito como **barra
+unificada** pelo conceito polido no **E1b** (2026-12-17; [conceito](../conceito/nucleo.md#necessidades-e-barra-unificada)).
+Regra pura em [`sim/necessidades.ts`](../../web/src/sim/necessidades.ts);
+tela e opção em [`sobrevivencia.ts`](../../web/src/sobrevivencia.ts);
+números provisórios no bloco `barra` de
 [`necessidades.json`](../../dados/necessidades.json).
 
-- **Fome, sede e sono** começam cheios e caem com o tempo e com a ação
-  (parado 0,85×, andando 1×, trote 1,25×, sprint 2×, nadando 1,5×). Andando,
-  a sede zera em 2,5 dias de jogo (≈ 16 min reais), a fome em 3 e o sono em
-  3,2; parado, a sede leva ≈ 19 min. Comer e beber repõem (E2, abaixo);
-  dormir repõe o sono (E3, abaixo).
-- **Vida:** cada necessidade zerada tira a vida inteira em meio dia de jogo
-  (≈ 3 min; duas zeradas, o dobro); sem nenhuma zerada ela volta em um dia.
-- **Estamina** é a energia do sprint de sempre (a barra fina da base).
-- **Barra:** retângulos com rótulo e número (VIDA, FOME, SEDE, SONO), acima
-  da energia, à esquerda, sempre visíveis com a opção ligada; abaixo de 25 %
-  ficam vermelhos.
+- **SOBREVIVÊNCIA começa DESLIGADA** (operador, 2026-12-17; salvo em
+  `galapago-sobrevivencia`, só `1` liga). Desligada, o jogo é o de antes:
+  sem barra, nada cai, ninguém morre, a estamina antiga do sprint volta (a
+  barra fina da base) e o lobo tem o tamanho normal. As necessidades não
+  ficam no save: recarregar a página as enche de novo.
+- **A barra é uma só, na base:** a **vida é a caixa** (moldura cheia, caixa
+  amarela da largura da vida) e dentro dela a **linha fome | sede | sono**,
+  três trechos lado a lado com cor e ícone (🍖 laranja, 💧 azul, 💤 lilás),
+  sem texto nem número. Trecho abaixo de 25 % ganha contorno vermelho;
+  zerado, pisca. Ligada, a barra da estamina some: **não há estamina
+  separada**, os três trechos são a energia.
+- **Receitas** (por dia de jogo de 386 s reais; o pulo e as habilidades por
+  vez): **sede = movimento** (parado 0,15, andando 0,4, trote 0,55, sprint
+  2,4, nado 0,9; pulo 0,015); **fome = habilidades** (cratera e vento 0,04,
+  água 0,03, fogo da corrida 0,015 por segundo; andar puxa só um pouco, 0,25
+  por dia); **sono = estar acordada** (0,35 por dia) **e cada comando** do
+  jogador (0,003 por gesto; soltar o segurar não conta). Andando sem beber,
+  a sede zera em 2,5 dias (≈ 16 min); parada, o sono em ≈ 18 min.
+- **Trecho zerado** tira a vida inteira em meio dia de jogo (somam), anula a
+  regeneração e bloqueia: **fome** — as habilidades de teste não saem (nem
+  gastam); **sede** — não corre (o sprint para na hora) nem pula, e andar
+  sai a 0,6× (ação fraca); **sono** — ela **apaga**: deita onde está, ignora
+  traço e toques (APAGOU DE SONO, APAGADA na linha) e só volta a obedecer
+  com o sono em 25 %.
+- **Regeneração passiva:** sem trecho zerado, a vida volta inteira em 1 dia
+  com os três cheios, mais devagar quanto mais vazios (vale a média).
+- **A caixa ferida aperta a linha:** nenhum trecho passa da vida (ferida a
+  60 %, comer, beber, dormir e REPOR só enchem até 60 %).
+- **Ícones no canto da caixa** (❄️ frio, ☀️ calor, 🔥 queimadura): dano baixo
+  e constante; o frio gasta também fome e o calor, sede (E3, abaixo). Estar
+  no fogo acende a queimadura por 4 s reais (0,03 da vida por segundo; ficar
+  no fogo mata em ≈ 35 s, "QUEIMADO").
 - **Morte:** vida zero escurece a tela com a causa ("MORREU DE SEDE") por
   3 s; as edições do relevo são gravadas e o jogo recarrega na mesma semente
   sem o canto da janela, isto é, na origem da semente
-  (`urlDoRecomeco`). Daí em diante o lobo nasce **bola de pelo** (metade do
-  tamanho, `galapago-bola-de-pelo`); as fases (E5) ainda não existem, então
-  ele fica pequeno. O recomeço volta o calendário ao dia 9 da primavera.
+  (`urlDoRecomeco`), como bola de pelo (E5). O recomeço volta o calendário
+  ao dia 9 da primavera.
 - **Relógio:** as necessidades andam no tempo **real**, não no ACELERADOR
   do calendário (que serve para ver estações). **RELÓGIO DE TESTE** (1× →
   10× → 60×, salvo em `galapago-relogio-teste`) acelera só a sobrevivência:
-  a 60× a sede zera em ≈ 16 s. **REPOR (TESTE)** enche as três.
-- **SOBREVIVÊNCIA: OFF** (salvo em `galapago-sobrevivencia`, ligada por
-  padrão): a barra some, nada cai, ninguém morre e o lobo volta ao tamanho
-  de sempre — o jogo de antes. As necessidades não ficam no save: recarregar
-  a página as enche de novo.
-- O registro (COPIAR REGISTRO) traz `sobrevivencia` com os valores.
+  a 60× a sede zera em ≈ 16 s. **REPOR (TESTE)** enche os três trechos até a
+  caixa e apaga a queimadura.
+- **Tamanho (B35):** o porte sai sempre da medida de nascença do lobo
+  (`porteDoLobo`); desligar volta à escala normal. A chave antiga
+  `galapago-bola-de-pelo` do E1 é apagada no boot.
+- No corpo ([`sim/corpo.ts`](../../web/src/sim/corpo.ts)): `bloqueio`
+  (`correr`, `pular`, `quieta`); no `main.ts`, cada gesto passa por
+  `sobrevivencia.comando` e cada habilidade de teste por
+  `sobrevivencia.habilidade`.
+- O registro (COPIAR REGISTRO) traz `sobrevivencia` com os valores, os
+  `icones` acesos, `apagada` e a `escala` do lobo.
 
 ## Comer e beber (E2)
 
@@ -229,20 +256,22 @@ ligada; desligada, nada muda (nem a energia do sprint).
   `temperaturaMedia`) − 8 °C × molhado + 2 °C × abrigo. Na origem, a noite
   de primavera seca (~14 °C) não esfria; o inverno, a serra fria, a chuva
   molhada à noite sim.
-- **CALOR** (barra azul, 1 = aquecida): abaixo de **6 °C** sentidos ele cai,
-  mais depressa quanto mais frio (10 °C abaixo zera em ≈ 0,25 dia ≈ 1,6 min);
-  acima, volta em 0,1 dia (≈ 40 s). **O calor é o teto da estamina:** a
-  energia do sprint não passa dele, então o frio gasta a estamina primeiro;
-  com o calor zerado, a vida cai como numa necessidade zerada ("MORREU DE
-  FRIO"). A linha diz COM FRIO enquanto a sentida está abaixo do limiar.
+- **Frio (ícone ❄️, E1b):** abaixo de **6 °C** sentidos acende o ícone, que
+  tira 0,3 da vida por dia de jogo (pouco e constante; com os trechos cheios a
+  regeneração segura) e gasta 0,04 de fome por dia e por grau abaixo — o frio
+  mata zerando a fome ("MORREU DE FOME") ou, com os trechos baixos, de frio
+  ("MORREU DE FRIO"). A resistência ao frio da fase (E5) divide os dois.
+- **Calor (ícone ☀️, E1b):** a sentida para o calor é ar + lugar − molhado −
+  4 °C de sombra (copa cheia ou toca); acima de **30 °C** acende o ícone: 0,2
+  da vida por dia e 0,08 de sede por dia e por grau acima. O meio-dia de
+  verão a céu aberto passa disso; a sombra ou um mergulho refrescam.
 - **Molhado:** a chuva a céu aberto molha (a chuva cheia, de 0 a 1 em 20 s
   reais; a copa e a toca abrigam), entrar em água a partir de 0,2 u molha na
   hora; seca em 90 s. Acima de 30 % a linha diz MOLHADO.
-- **Relógio:** calor e sono andam no tempo do E1 (real × RELÓGIO DE TESTE);
-  deitar, molhar e secar são em segundos reais. **REPOR** enche também o
-  calor. O registro traz `calor`, `dormindo`, `molhado` e `sentidaC`.
-- **Fora:** calor extremo (o verão chega a ~33 °C ao meio-dia; não ficou
-  trivial dizer o que ele gasta). Necessidades seguem fora do save.
+- **Relógio:** frio, calor e sono andam no tempo do E1 (real × RELÓGIO DE
+  TESTE); deitar, molhar e secar são em segundos reais. O registro traz
+  `dormindo`, `molhado`, `sentidaC` e `calorC`. Necessidades seguem fora do
+  save.
 
 ## Perigo mínimo (E4)
 
@@ -257,7 +286,8 @@ Posições em coordenada de mundo (célula = metro), sem arte nova.
   (o trote é 3,4, o sprint 5,8) e morde a 1,1 m: 0,2 de vida a cada 1,4 s
   (parado, morre em ≈ 6 s, "MORTO POR PREDADOR"). Escapa-se **correndo**
   (depois de chegar a menos de 4,5 m, se o lobo abre mais que isso ele
-  desiste: um sprint cheio, ≈ 2,2 s de energia, basta a partir da mordida;
+  desiste: um sprint basta a partir da mordida — desde o E1b ele não tem
+  estamina, só gasta sede (sem SOBREVIVÊNCIA não há predador);
   só trotando ele segue mordendo), **pulando** perto dele (perde o rastro
   por 2,5 s e não morde no ar) ou na **água funda** / no subsolo (não entra,
   não morde e desiste em 3 s). Também desiste depois de 30 s e foge do fogo.
@@ -266,7 +296,8 @@ Posições em coordenada de mundo (célula = metro), sem arte nova.
   4 s: o trote não a alcança na fuga, o sprint sim. Pegá-la é comê-la:
   +0,35 de fome (dieta onívora). Some em 2 min, longe (28 m) ou no fogo.
 - **Fogo** ([`sim/fogo.ts`](../../web/src/sim/fogo.ts)): estar numa célula
-  queimando tira 0,25 de vida por segundo ("QUEIMADO").
+  queimando acende a queimadura (E1b: ícone por 4 s, 0,03 da vida por
+  segundo, "QUEIMADO"; antes tirava 0,25 por segundo).
 - Predador e presa não entram em água funda nem em célula não andável e
   contornam com desvios curtos; fora da janela carregada ficam parados.
 - O registro traz `perigo` (estado de cada um e os relógios de aparecer).
@@ -286,8 +317,8 @@ velocidade e o pulo de sempre, e não há relatório.
   RELÓGIO DE TESTE): a 1×, filhote em ~6,4 min reais e adulto em ~19 min; a
   60×, em ~6 s e ~19 s. O lobo é o corpo de todas, só muda de escala; a troca
   aparece na linha de aviso (VIROU FILHOTE) e a barra mostra a fase e o dia.
-- **Resistência ao frio** divide a queda do CALOR (E3): 0,7 gasta o calor
-  1/0,7 ≈ 1,4× mais rápido.
+- **Resistência ao frio** divide o dano e a fome do frio (E1b): 0,7 sente
+  o frio 1/0,7 ≈ 1,4× mais.
 - **Relatório noturno:** ao anoitecer (luz do sol abaixo de 0,3 depois de ter
   passado de 0,6 — uma vez por noite; quem nasce de noite espera a próxima),
   o jogo **pausa** (corpo, perigo, relógio do mundo e necessidades) e um

@@ -102,15 +102,22 @@ describe('E5 — relatório noturno', () => {
     expect(F.chance).toBeLessThan(1);
   });
 
-  it('a resistência ao frio divide a queda do calor', () => {
+  it('a resistência ao frio divide o dano e a fome do frio (E1b: o frio é ícone)', () => {
     const fraca = new Necessidades(DEFS, S_DIA);
     const forte = new Necessidades(DEFS, S_DIA);
+    const neutra = new Necessidades(DEFS, S_DIA);
     fraca.resistenciaFrio = 0.7;
     forte.resistenciaFrio = 1.4;
     const amb = { sentidaC: DEFS.frio_sono.limiar_c - 10, dormindo: false, ritmoSono: 1 };
+    const ameno = { ...amb, sentidaC: DEFS.frio_sono.limiar_c + 5 };
     fraca.passo(30, 'parado', amb);
     forte.passo(30, 'parado', amb);
-    expect(1 - fraca.calor).toBeCloseTo((1 - forte.calor) * 2, 6);
+    neutra.passo(30, 'parado', ameno);
+    // O que o frio tirou além do gasto de sempre (parado, ameno).
+    const fome = (n: Necessidades) => neutra.fome - n.fome;
+    expect(fome(fraca)).toBeCloseTo(fome(forte) * 2, 6);
+    // A vida: com os trechos cheios ela regenera igual; o dano do frio é o que difere.
+    expect(1 - fraca.vida).toBeGreaterThan(1 - forte.vida);
   });
 });
 

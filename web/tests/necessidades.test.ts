@@ -113,8 +113,8 @@ describe('recomeço e opção SOBREVIVÊNCIA', () => {
     expect(n.sede).toBeLessThan(1);
   });
 
-  it('ligada por padrão; só "0" guardado desliga', () => {
-    expect(sobrevivenciaLigada(null)).toBe(true);
+  it('desligada por padrão (operador, 2026-12-17); só "1" guardado liga', () => {
+    expect(sobrevivenciaLigada(null)).toBe(false);
     expect(sobrevivenciaLigada('1')).toBe(true);
     expect(sobrevivenciaLigada('0')).toBe(false);
   });

@@ -8,12 +8,12 @@
  *   sono sobe (mais rápido sob copa ou na toca) e fome e sede caem devagar.
  * - **Frio:** a temperatura sentida é a do ar (estação, hora e clima) mais a
  *   do lugar (GL1: latitude e altitude), menos o molhado, mais o abrigo.
- *   Abaixo de `limiar_c` o CALOR cai; o calor é o teto da estamina (a energia
- *   do sprint) e, zerado, tira vida como uma necessidade zerada.
+ *   Abaixo de `limiar_c` acende o ícone de frio (E1b): dano baixo e
+ *   constante na vida e um gasto extra de fome (`sim/necessidades.ts`).
+ * - **Calor** (E1b): acima de `limiar_calor_c` acende o ícone de calor: dano
+ *   baixo e gasto extra de sede. Para o calor, molhado e sombra refrescam.
  * - **Molhado:** a chuva sem copa por cima molha aos poucos; entrar na água
  *   molha na hora; seca sozinho.
- * - **Calor extremo** fica fora (o verão chega a ~33 °C no máximo; não é
- *   trivial dizer o que gasta e foi deixado para depois).
  */
 
 export interface DefsFrioSono {
@@ -29,12 +29,20 @@ export interface DefsFrioSono {
   fator_abrigo_sono: number;
   /** Fator de fome e sede dormindo (no lugar do `fator_acao`). */
   fator_dormindo: number;
-  /** Abaixo desta temperatura sentida (°C) o calor cai. */
+  /** Abaixo desta temperatura sentida (°C) acende o ícone de frio. */
   limiar_c: number;
-  /** Graus abaixo do limiar × dias de jogo para zerar o calor (2,5 = 10 °C abaixo zera em 0,25 dia). */
-  grau_dias: number;
-  /** Dias de jogo, acima do limiar, para o calor voltar de 0 a 1. */
-  dias_para_aquecer: number;
+  /** Frio: vida (0..1) por dia de jogo, constante (÷ resistência ao frio). */
+  frio_vida_dia: number;
+  /** Frio: fome extra por dia de jogo e por grau abaixo do limiar. */
+  frio_fome_dia_por_grau: number;
+  /** Acima desta temperatura sentida para o calor (°C) acende o ícone de calor. */
+  limiar_calor_c: number;
+  /** Calor: vida por dia de jogo, constante. */
+  calor_vida_dia: number;
+  /** Calor: sede extra por dia de jogo e por grau acima do limiar. */
+  calor_sede_dia_por_grau: number;
+  /** °C que a sombra (copa cheia ou toca) tira da sentida para o calor. */
+  abrigo_calor_c: number;
   /** °C que o pelo todo molhado tira da temperatura sentida. */
   molhado_c: number;
   /** °C que o abrigo (copa cheia ou toca) soma. */
@@ -75,6 +83,11 @@ export function abrigoDe(a: Pick<Ambiente, 'copa' | 'toca'>): number {
 /** Temperatura sentida (°C): ar + lugar − molhado + abrigo. */
 export function temperaturaSentida(a: Ambiente, molhado: number, d: DefsFrioSono): number {
   return a.arC + a.lugarC - Math.min(1, Math.max(0, molhado)) * d.molhado_c + abrigoDe(a) * d.abrigo_c;
+}
+
+/** Temperatura sentida para o CALOR (°C): ar + lugar − molhado − sombra. */
+export function temperaturaDoCalor(a: Ambiente, molhado: number, d: DefsFrioSono): number {
+  return a.arC + a.lugarC - Math.min(1, Math.max(0, molhado)) * d.molhado_c - abrigoDe(a) * d.abrigo_calor_c;
 }
 
 /** Um passo do molhado (`dt` em segundos reais). */

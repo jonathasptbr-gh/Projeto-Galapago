@@ -61,9 +61,9 @@
           <details class="grupo" id="grupoSobrevivencia">
             <summary>SOBREVIVÊNCIA</summary>
             <div class="grupoCorpo">
-              <button id="sobrevivencia">SOBREVIVÊNCIA: ON</button>
+              <button id="sobrevivencia">SOBREVIVÊNCIA: OFF</button>
               <button id="relogioTeste">RELÓGIO DE TESTE: 1×</button>
-              <button id="reporNecessidades">REPOR FOME, SEDE, SONO E CALOR (TESTE)</button>
+              <button id="reporNecessidades">REPOR FOME, SEDE E SONO (TESTE)</button>
             </div>
           </details>
           <details class="grupo" id="grupoTempo">
@@ -124,11 +124,18 @@
       </div>
 
       <div id="necessidades" hidden>
-        <div data-nec="vida"><span>VIDA</span><s><i></i></s><b>100</b></div>
-        <div data-nec="fome"><span>FOME</span><s><i></i></s><b>100</b></div>
-        <div data-nec="sede"><span>SEDE</span><s><i></i></s><b>100</b></div>
-        <div data-nec="sono"><span>SONO</span><s><i></i></s><b>100</b></div>
-        <div data-nec="calor"><span>CALOR</span><s><i></i></s><b>100</b></div>
+        <div id="molduraVida">
+          <div id="caixaVida">
+            <div class="trecho" data-nec="fome" aria-label="fome"><em>🍖</em><s><i></i></s></div>
+            <div class="trecho" data-nec="sede" aria-label="sede"><em>💧</em><s><i></i></s></div>
+            <div class="trecho" data-nec="sono" aria-label="sono"><em>💤</em><s><i></i></s></div>
+          </div>
+          <div id="iconesNec">
+            <span data-icone="frio" aria-label="frio" hidden>❄️</span>
+            <span data-icone="calor" aria-label="calor" hidden>☀️</span>
+            <span data-icone="queimadura" aria-label="queimadura" hidden>🔥</span>
+          </div>
+        </div>
         <div id="faseNec"></div>
         <div id="avisoNec" hidden></div>
       </div>

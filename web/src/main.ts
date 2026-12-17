@@ -1439,6 +1439,11 @@ function processar(evs: EventoGesto[]): void {
   if (!corpo || !mundo) return;
   for (const ev of evs) {
     if (ev.gesto === 'trajetoria') {
+      // E1b: cada comando custa sono; apagada, ela ignora.
+      if (!sobrevivencia.comando()) {
+        tracoStarted = false;
+        continue;
+      }
       const pts = pontosMundoGest();
       if (pts.length >= 2) {
         corpo.tracar(pts, mundo, !tracoStarted, alvos);
@@ -1449,7 +1454,7 @@ function processar(evs: EventoGesto[]): void {
     }
     const pm = pontosMundo(ev.pontos);
     const cmd = traduzir({ ...ev, pontos_mundo: pm, alvo: pm[pm.length - 1] ?? corpo.pos }, gestosJson.mapa);
-    if (!cmd) continue;
+    if (!cmd || !sobrevivencia.comando(cmd.acao)) continue;
     corpo.comandar(cmd as ComandoCorpo, mundo, alvos);
   }
 }
@@ -1633,7 +1638,7 @@ function ambienteDoFogo(dt: number): AmbienteFogo {
 function atualizarFogo(dt: number): void {
   if (!fogo || !mundo || !corpo) return;
   if (OTIM.fogoApagado && fogo.nAtivos === 0 &&
-      !(habilidadesTeste && corpo.correndo() && !corpo.noAr() && corpo.camada === 'superficie')) {
+      !(habilidadesTeste && corpo.correndo() && !corpo.noAr() && corpo.camada === 'superficie' && sobrevivencia.podeHabilidade())) {
     // L1.6: fogo apagado. O subpasso vazio não lê o ambiente; só a chuva
     // recente anda (a mesma conta) e o raio é sorteado igual (mesmo RNG).
     const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dt, fogo.largura, fogo.altura);
@@ -1650,7 +1655,8 @@ function atualizarFogo(dt: number): void {
     return;
   }
   const amb = ambienteDoFogo(dt);
-  if (habilidadesTeste && corpo.correndo() && !corpo.noAr() && corpo.camada === 'superficie') {
+  // E1b: o fogo da corrida gasta fome; com a fome zerada não acende.
+  if (habilidadesTeste && corpo.correndo() && !corpo.noAr() && corpo.camada === 'superficie' && sobrevivencia.habilidadeContinua(dt)) {
     fogo.acender(mundo.celulaDe(corpo.pos), amb, agua ?? undefined);
   }
   const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dt, fogo.largura, fogo.altura);
@@ -2562,8 +2568,7 @@ function loop(now: number): void {
     nadando: profundidadeAguaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX) >= PROF_NADO,
     correndo: corpo.correndo(), andando: corpo.emDeslocamento(), trotando: corpo.trotando(),
   }));
-  // E3: o frio gasta a estamina (o calor é o teto da energia do sprint).
-  corpo.energia = Math.min(corpo.energia, sobrevivencia.tetoEstamina());
+  // E5 + E1b: fase, sprint pela sede e bloqueios do trecho zerado no corpo.
   sobrevivencia.aplicarCorpo(corpo);
   // E4: predador, presa e o fogo que queima (`perigo_view.ts`); desligada, nada.
   if (!pausa) quadroDoPerigo(dt);
@@ -2586,14 +2591,16 @@ function loop(now: number): void {
   // Pulo → vento (habilidade de TESTE do P27): a rajada nasce na decolagem.
   const eventosCorpo = corpo.drenarEventos();
   pulsoAgua = eventosCorpo.includes('pulo:on') || eventosCorpo.includes('pulo:off') || eventosCorpo.includes('pulo:auto');
-  if (eventosCorpo.includes('pulo:on') && habilidadesTeste) ventoDoPulo();
+  // E1b: o pulo gasta sede; cada habilidade gasta fome e não sai com ela zerada.
+  sobrevivencia.eventosCorpo(eventosCorpo);
+  if (eventosCorpo.includes('pulo:on') && habilidadesTeste && sobrevivencia.habilidade('vento')) ventoDoPulo();
   // O tiro abre a cratera no ponto de IMPACTO (alvo vivo ou fim da rota).
   // A posição vem rebaseada após o shift acima, como a água do corpo.
   for (const p of corpo.drenarImpactos()) {
-    if (habilidadesTeste) editarRelevo('cratera', { x: origemMundo.x + p.x / PX, z: origemMundo.y + p.y / PX });
+    if (habilidadesTeste && sobrevivencia.habilidade('cratera')) editarRelevo('cratera', { x: origemMundo.x + p.x / PX, z: origemMundo.y + p.y / PX });
   }
   for (const d of corpo.drenarDepositos()) {
-    if (habilidadesTeste) agua?.adicionarAgua(mundo.celulaDe(d.pos), d.volume, d.raio);
+    if (habilidadesTeste && sobrevivencia.habilidade('agua')) agua?.adicionarAgua(mundo.celulaDe(d.pos), d.volume, d.raio);
   }
   aguaAcc = Math.min(aguaAcc + dt, 1 / 10);
   let passosAgua = 0;
