@@ -152,25 +152,33 @@ body.teclado #tecladoDica { display: block; }
   pointer-events: none;
 }
 /*
- * R9 (BARRA: R9; a base da FÍSICA): barra minimalista na base — cores sólidas, sem margem,
+ * R9 (BARRA: R9; a base da FÍSICA): barra minimalista (no topo desde o R15) — cores sólidas, sem margem,
  * sem texto. A sombra (#molduraVida) é sempre o máximo; a VIDA é a faixa
  * vermelha grossa (#caixaVida); o rastro claro (#rastroVida) é o golpe que
  * acabou de entrar. A linha fome | sede | sono corre por dentro da vida, só
  * em cor; o ícone do trecho só aparece no alerta (baixo ou zerado), piscando.
  * Estados (frio, calor, queimadura, envenenado) na ponta esquerda, pulsando.
  */
+/*
+ * R15: a barra no TOPO, à direita do cartão (marca, versão e ⚙), dentro da
+ * área segura (câmera furada do S24); o texto da fase e o aviso embaixo
+ * dela. As medidas vêm de `barra.topo` (variáveis postas por `barra_tom.ts`).
+ */
 #necessidades {
-  position: absolute; left: 12%; right: 12%; bottom: calc(10px + env(safe-area-inset-bottom));
-  display: flex; flex-direction: column-reverse; gap: 3px; pointer-events: none;
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--topo-topo, 8px));
+  left: calc(env(safe-area-inset-left) + var(--topo-esquerda, 212px));
+  right: calc(env(safe-area-inset-right) + var(--topo-direita, 10px));
+  display: flex; flex-direction: column; gap: 3px; pointer-events: none;
   font-size: 8px; letter-spacing: 0.1em; color: var(--dim);
 }
 #molduraVida { position: relative; }
 #iconesNec [hidden], #rastroVida[hidden] { display: none; }
 #necessidades.nova #molduraVida { height: 16px; background: rgba(0, 0, 0, 0.5); }
-#necessidades.nova #rastroVida { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: #ffb4a8; }
+#necessidades.nova #rastroVida { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--c-rastro, #ffb4a8); }
 #necessidades.nova #caixaVida {
   position: absolute; left: 0; top: 0; bottom: 0; width: 100%;
-  display: flex; align-items: center; background: #d62828;
+  display: flex; align-items: center; background: var(--c-vida, #d62828);
 }
 #necessidades.nova .trecho { position: relative; flex: 1 1 0; min-width: 0; height: 8px; background: #3a0a0a; }
 #necessidades.nova .trecho s { display: block; height: 100%; text-decoration: none; }
@@ -182,9 +190,9 @@ body.teclado #tecladoDica { display: block; }
 #necessidades.nova .trecho.baixo em { display: block; animation: alertaPisca 0.8s steps(2) infinite; }
 #necessidades.nova .trecho.zerado em { display: block; animation: alertaPisca 0.4s steps(2) infinite; }
 @keyframes alertaPisca { 50% { opacity: 0.3; } }
-#necessidades.nova [data-nec="fome"] i { background: #ffc61a; }
-#necessidades.nova [data-nec="sede"] i { background: #1e9bff; }
-#necessidades.nova [data-nec="sono"] i { background: #c38cff; }
+#necessidades.nova [data-nec="fome"] i { background: var(--c-fome, #ffc61a); }
+#necessidades.nova [data-nec="sede"] i { background: var(--c-sede, #1e9bff); }
+#necessidades.nova [data-nec="sono"] i { background: var(--c-sono, #c38cff); }
 #necessidades.nova #iconesNec {
   position: absolute; right: calc(100% + 3px); top: 50%; transform: translateY(-50%);
   display: flex; flex-direction: row-reverse; gap: 2px; font-size: 12px; line-height: 1;
@@ -208,11 +216,11 @@ body.teclado #tecladoDica { display: block; }
   background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.4));
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.08);
 }
-#necessidades.fisica #rastroVida { border-radius: var(--fis-raio); background: linear-gradient(to bottom, #ffcabf, #ffb4a8 55%, #e8988b); }
+#necessidades.fisica #rastroVida { border-radius: var(--fis-raio); background: linear-gradient(to bottom, var(--c-rastro-claro, #ffcabf), var(--c-rastro, #ffb4a8) 55%, var(--c-rastro-escuro, #e8988b)); }
 #necessidades.fisica #caixaVida {
   box-sizing: border-box; border-radius: var(--fis-raio); gap: var(--fis-vao);
   padding: var(--fis-margem-topo) min(var(--fis-margem-lado), calc(var(--vida, 1) * var(--fis-margem-max) * 100%));
-  background: linear-gradient(to bottom, #e65050 0%, #d62828 50%, #b01f1f 100%);
+  background: linear-gradient(to bottom, var(--c-vida-claro, #e65050) 0%, var(--c-vida, #d62828) 50%, var(--c-vida-escuro, #b01f1f) 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 #necessidades.fisica .trecho {
@@ -222,9 +230,9 @@ body.teclado #tecladoDica { display: block; }
 }
 #necessidades.fisica .trecho s { height: 100%; border-radius: var(--fis-raio-linha); overflow: hidden; }
 #necessidades.fisica .trecho i { border-radius: var(--fis-raio-linha); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.2); }
-#necessidades.fisica [data-nec="fome"] i { background: linear-gradient(to bottom, #ffd75f, #ffc61a 55%, #d9a816); }
-#necessidades.fisica [data-nec="sede"] i { background: linear-gradient(to bottom, #56b4ff, #1e9bff 55%, #1a84d9); }
-#necessidades.fisica [data-nec="sono"] i { background: linear-gradient(to bottom, #d2a9ff, #c38cff 55%, #a677d9); }
+#necessidades.fisica [data-nec="fome"] i { background: linear-gradient(to bottom, var(--c-fome-claro, #ffd75f), var(--c-fome, #ffc61a) 55%, var(--c-fome-escuro, #d9a816)); }
+#necessidades.fisica [data-nec="sede"] i { background: linear-gradient(to bottom, var(--c-sede-claro, #56b4ff), var(--c-sede, #1e9bff) 55%, var(--c-sede-escuro, #1a84d9)); }
+#necessidades.fisica [data-nec="sono"] i { background: linear-gradient(to bottom, var(--c-sono-claro, #d2a9ff), var(--c-sono, #c38cff) 55%, var(--c-sono-escuro, #a677d9)); }
 /* O símbolo do alerta fica por cima da pista (a pista corta só o cheio). */
 #necessidades.fisica .trecho em { z-index: 1; }
 /* Os quatro estados juntos cabem na margem de 12 % da tela de 411 px. */
@@ -252,7 +260,7 @@ body.teclado #tecladoDica { display: block; }
 #necessidades.antiga .trecho.baixo s { box-shadow: 0 0 0 1px #ef7c6a; }
 #necessidades.antiga .trecho.zerado s { background: rgba(239, 124, 106, 0.55); animation: trechoZerado 0.8s steps(2) infinite; }
 @keyframes trechoZerado { 50% { background: rgba(239, 124, 106, 0.15); } }
-#necessidades.antiga #iconesNec { position: absolute; right: 0; bottom: calc(100% + 3px); display: flex; gap: 3px; font-size: 13px; line-height: 1; }
+#necessidades.antiga #iconesNec { position: absolute; right: 0; top: calc(100% + 3px); display: flex; gap: 3px; font-size: 13px; line-height: 1; }
 #morte {
   position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
   background: rgba(10, 4, 4, 0.55); color: #ffd9cf; font-size: 14px; letter-spacing: 0.14em;

@@ -180,7 +180,7 @@ números provisórios no bloco `barra` de
   sem barra, nada cai, ninguém morre, a estamina antiga do sprint volta (a
   barra fina da base) e o lobo tem o tamanho normal. As necessidades não
   ficam no save: recarregar a página as enche de novo.
-- **A barra é uma só, na base, minimalista (R9):** cores sólidas, sem
+- **A barra é uma só, no topo, minimalista (R9; no topo desde o R15):** cores sólidas, sem
   margem, sem texto nem número ([`sim/barra.ts`](../../web/src/sim/barra.ts)
   é a geometria). A **vida é uma faixa vermelha grossa** (`#d62828`, 16 px)
   sobre a **sombra do máximo** (escura, sempre a largura inteira); **por
@@ -207,7 +207,20 @@ números provisórios no bloco `barra` de
   **triângulo** (laranja-fogo), envenenado **X** (verde). Os emojis ficam só
   na R9 e na ANTIGA. **BARRA: FÍSICA → R9 → ANTIGA** (⚙ › SOBREVIVÊNCIA,
   salvo em `galapago-barra-estilo`; a escolha antiga de
-  `galapago-barra-antiga` é respeitada) compara as três. Ligada, a barra da estamina some:
+  `galapago-barra-antiga` é respeitada) compara as três.
+- **No topo e no tom do bioma (R15):** a barra fica no **topo da tela**, à
+  direita do cartão (marca, versão e ⚙), abaixo da área segura (câmera
+  furada do S24) e recuada da lateral segura na paisagem; a fase e o aviso
+  ficam logo embaixo dela (bloco `barra.topo`, `lugarNoTopo`). As cores
+  ficam as mesmas, mas o **tom** segue o bioma onde ela está
+  (`biomaNoPonto`, lido a cada 0,5 s em [`barra_tom.ts`](../../web/src/barra_tom.ts)):
+  saturação × 0,62–0,82, brilho × 0,86–0,97 e o matiz puxado de leve para
+  a cor do lugar (grama, mata, lama, areia, água; a montanha só esmaece),
+  **no máximo 8°**; contraste ≥ 3 contra a pista escura, para o cheio e o
+  alerta piscando; a troca assenta em ~2 s (bloco `barra.tom`, `tonar` e
+  `passoTom` em `sim/barra`). **TOM DA BARRA: BIOMA / ORIGINAL** (⚙ ›
+  SOBREVIVÊNCIA, salvo em `galapago-barra-tom`) volta às cores do R12. A
+  ANTIGA também vai para o topo (os estados dela, embaixo da caixa), sem tom. Ligada, a barra da estamina some:
   **não há estamina separada**, os três trechos são a energia.
 - **Receitas** (por dia de jogo de 386 s reais; o pulo e as habilidades por
   vez): **sede = movimento** (parado 0,15, andando 0,4, trote 0,55, sprint

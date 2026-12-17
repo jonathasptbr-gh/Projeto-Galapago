@@ -24,6 +24,18 @@ import {
   passoRastro,
   rastroInicial,
   svgDoSimbolo,
+  CORES_BARRA,
+  TOM_ORIGINAL,
+  coresNoTom,
+  contraste,
+  difMatiz,
+  hexParaRgb,
+  lugarNoTopo,
+  passoTom,
+  rgbParaHsl,
+  tomDoBioma,
+  type DefsTomBarra,
+  type LugarBarraTopo,
   type Retangulo,
 } from '../src/sim/barra';
 import { Corpo, type Defs } from '../src/sim/corpo';
@@ -506,5 +518,75 @@ describe('R12 — barra física: a linha dentro do corpo, cantos e símbolos', (
     // Cada símbolo é diferente dos outros.
     const formas = new Set(Object.values(SIMBOLOS).map((s) => s.map((t) => t.d).join('|')));
     expect(formas.size).toBe(NECESSIDADES.length + ICONES.length);
+  });
+});
+
+describe('R15 — tons pelo bioma e a barra no topo', () => {
+  const T = (defsJson as unknown as { barra: { tom: DefsTomBarra } }).barra.tom;
+  const TOPO = (defsJson as unknown as { barra: { topo: LugarBarraTopo } }).barra.topo;
+  const matiz = (hex: string): number => rgbParaHsl(hexParaRgb(hex))[0];
+  const BIOMAS = ['planicie', 'floresta', 'pantano', 'montanha', 'margem', 'oceano'];
+
+  it('o tom muda com o bioma, mas o matiz fica perto do original', () => {
+    const vistos = new Set<string>();
+    for (const b of BIOMAS) {
+      const c = coresNoTom(tomDoBioma(b, T), T);
+      vistos.add(c.vida.base + c.sede.base);
+      for (const nome of Object.keys(CORES_BARRA) as (keyof typeof CORES_BARRA)[]) {
+        expect(Math.abs(difMatiz(matiz(CORES_BARRA[nome]), matiz(c[nome].base)))).toBeLessThanOrEqual(T.matiz_max_graus + 0.6);
+        // Menos chamativa: nunca mais saturada que o original.
+        expect(rgbParaHsl(hexParaRgb(c[nome].base))[1]).toBeLessThanOrEqual(rgbParaHsl(hexParaRgb(CORES_BARRA[nome]))[1] + 0.01);
+      }
+    }
+    // Cada bioma tem o seu tom; o original é a cor de antes.
+    expect(vistos.size).toBe(BIOMAS.length);
+    const o = coresNoTom(TOM_ORIGINAL, T);
+    for (const nome of Object.keys(CORES_BARRA) as (keyof typeof CORES_BARRA)[]) {
+      const a = hexParaRgb(o[nome].base), b = hexParaRgb(CORES_BARRA[nome]);
+      for (let i = 0; i < 3; i++) expect(Math.abs(a[i] - b[i])).toBeLessThanOrEqual(1);
+    }
+    // Bioma desconhecido (ou nenhum) cai no padrão.
+    expect(tomDoBioma('xyz', T)).toBe(T.padrao);
+    expect(tomDoBioma(null, T)).toBe(T.padrao);
+  });
+
+  it('o contraste mínimo: cada cor lê contra a pista (o alerta piscando) e a vida contra o fundo escuro', () => {
+    for (const b of [...BIOMAS, null]) {
+      const c = coresNoTom(tomDoBioma(b, T), T);
+      for (const v of Object.values(c)) expect(contraste(v.base, T.pista)).toBeGreaterThanOrEqual(T.contraste_min);
+      expect(contraste(c.vida.base, '#000000')).toBeGreaterThanOrEqual(T.contraste_min);
+      // As quatro necessidades e a vida seguem distintas entre si.
+      const bases = [c.vida.base, c.fome.base, c.sede.base, c.sono.base];
+      expect(new Set(bases).size).toBe(4);
+    }
+  });
+
+  it('a troca de bioma é suave e assenta em ~transicao_s', () => {
+    const a = tomDoBioma('planicie', T), b = tomDoBioma('pantano', T);
+    let t = a;
+    t = passoTom(t, b, 1 / 60, T);
+    expect(Math.abs(t.saturacao - a.saturacao)).toBeLessThan(Math.abs(b.saturacao - a.saturacao) * 0.05);
+    for (let s = 0; s < T.transicao_s; s += 1 / 60) t = passoTom(t, b, 1 / 60, T);
+    expect(Math.abs(t.saturacao - b.saturacao)).toBeLessThanOrEqual(Math.abs(b.saturacao - a.saturacao) * 0.06);
+    // Para o ORIGINAL também (o matiz não pula para preto).
+    let o = a;
+    for (let s = 0; s < 4 * T.transicao_s; s += 1 / 60) o = passoTom(o, TOM_ORIGINAL, 1 / 60, T);
+    expect(o.puxa).toBeLessThan(0.002);
+    expect(o.saturacao).toBeGreaterThan(0.99);
+  });
+
+  it('a posição no topo: dentro da área segura, à direita do cartão (marca, versão e ⚙)', () => {
+    // S24 em retrato: 411 px CSS, câmera furada no topo.
+    const r = lugarNoTopo(TOPO, { topo: 32, esquerda: 0, direita: 0 }, 411);
+    expect(r.topo).toBeGreaterThanOrEqual(32);
+    expect(r.esquerda - TOPO.estados_px).toBeGreaterThan(TOPO.cartao_direita_px);
+    expect(r.esquerda + r.largura).toBeLessThanOrEqual(411 - TOPO.direita_px);
+    expect(r.largura).toBeGreaterThan(150);
+    // Os quatro estados (10 px e 2 px de vão) cabem entre o cartão e a vida.
+    expect(TOPO.estados_px).toBeGreaterThanOrEqual(4 * 10 + 3 * 2);
+    // Paisagem: a câmera furada vai para o lado; a barra recua junto.
+    const p = lugarNoTopo(TOPO, { topo: 0, esquerda: 40, direita: 0 }, 840);
+    expect(p.esquerda).toBe(40 + TOPO.cartao_direita_px + TOPO.folga_px + TOPO.estados_px);
+    expect(p.largura).toBeGreaterThan(r.largura);
   });
 });

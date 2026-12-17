@@ -221,5 +221,190 @@ export function svgDoSimbolo(nome: Necessidade | Icone, px: number): string {
         : `<path d="${t.d}" fill="none" stroke="currentColor" stroke-width="${TRACO_SIMBOLO}" stroke-linecap="round"/>`,
     )
     .join('');
-  return `<svg class="simbolo" viewBox="0 0 ${CAIXA_SIMBOLO} ${CAIXA_SIMBOLO}" width="${px}" height="${px}" style="color:${COR_SIMBOLO[nome]}" aria-hidden="true">${partes}</svg>`;
+  return `<svg class="simbolo" viewBox="0 0 ${CAIXA_SIMBOLO} ${CAIXA_SIMBOLO}" width="${px}" height="${px}" style="color:var(--c-${nome}, ${COR_SIMBOLO[nome]})" aria-hidden="true">${partes}</svg>`;
+}
+
+/**
+ * R15 — TONS PELO BIOMA (operador, 2026-12-17, sobre a 0.1.111). A barra
+ * guarda as cores e a clareza (vida vermelha, fome amarela, sede azul, sono
+ * lilás, os estados), mas o **tom** acompanha o bioma: a saturação e o
+ * brilho descem um pouco e o matiz é puxado de leve para a cor do lugar
+ * (chão e folhagem), nunca mais que `matiz_max_graus`. Um piso de contraste
+ * contra a pista escura garante a leitura do cheio e do alerta piscando.
+ */
+export interface TomBioma {
+  /** Multiplica a saturação (HSL). */
+  saturacao: number;
+  /** Multiplica a luminosidade (HSL). */
+  brilho: number;
+  /** A cor do lugar para onde o matiz é puxado… */
+  matiz: string;
+  /** …e quanto (0..1 da diferença de matiz, limitado por `matiz_max_graus`). */
+  puxa: number;
+}
+
+export interface DefsTomBarra {
+  /** Segundos reais para a troca de bioma assentar (~95 %). */
+  transicao_s: number;
+  /** O matiz nunca anda mais que isto do original. */
+  matiz_max_graus: number;
+  /** Contraste mínimo (WCAG) de cada cor contra a pista escura. */
+  contraste_min: number;
+  /** A pista vazia dos trechos (o fundo do alerta). */
+  pista: string;
+  /** O tom de cada bioma (`biomaNoPonto`); o que faltar usa `padrao`. */
+  biomas: Record<string, TomBioma>;
+  padrao: TomBioma;
+}
+
+/** O tom neutro: as cores originais, sem mudança. */
+export const TOM_ORIGINAL: TomBioma = { saturacao: 1, brilho: 1, matiz: '#000000', puxa: 0 };
+
+/** As cores originais da barra (R9/R12), em que os tons se apoiam. */
+export const CORES_BARRA = {
+  vida: '#d62828',
+  rastro: '#ffb4a8',
+  fome: '#ffc61a',
+  sede: '#1e9bff',
+  sono: '#c38cff',
+  frio: COR_SIMBOLO.frio,
+  calor: COR_SIMBOLO.calor,
+  queimadura: COR_SIMBOLO.queimadura,
+  veneno: COR_SIMBOLO.veneno,
+} as const;
+export type CorBarra = keyof typeof CORES_BARRA;
+
+type Rgb = [number, number, number];
+type Hsl = [number, number, number];
+
+export function hexParaRgb(hex: string): Rgb {
+  const n = parseInt(hex.slice(1, 7), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+export function rgbParaHex([r, g, b]: Rgb): string {
+  const c = (v: number): string => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0');
+  return `#${c(r)}${c(g)}${c(b)}`;
+}
+export function rgbParaHsl([r, g, b]: Rgb): Hsl {
+  const R = r / 255, G = g / 255, B = b / 255;
+  const max = Math.max(R, G, B), min = Math.min(R, G, B);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === R ? ((G - B) / d + (G < B ? 6 : 0)) : max === G ? (B - R) / d + 2 : (R - G) / d + 4;
+  return [h * 60, s, l];
+}
+export function hslParaRgb([h, s, l]: Hsl): Rgb {
+  const k = (n: number): number => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number): number => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return [f(0) * 255, f(8) * 255, f(4) * 255];
+}
+/** Diferença de matiz com sinal, em graus (-180..180]. */
+export function difMatiz(de: number, para: number): number {
+  let d = (para - de) % 360;
+  if (d > 180) d -= 360;
+  if (d <= -180) d += 360;
+  return d;
+}
+function luminancia([r, g, b]: Rgb): number {
+  const lin = (v: number): number => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+/** Razão de contraste WCAG entre duas cores (1..21). */
+export function contraste(a: string, b: string): number {
+  const la = luminancia(hexParaRgb(a)), lb = luminancia(hexParaRgb(b));
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/** Uma cor original levada ao tom do bioma, com o matiz contido e o contraste garantido. */
+export function tonar(cor: string, tom: TomBioma, d: DefsTomBarra): string {
+  const [h, s, l] = rgbParaHsl(hexParaRgb(cor));
+  const [hm, sm] = rgbParaHsl(hexParaRgb(tom.matiz));
+  // Puxa o matiz só se a cor do lugar tem matiz (cinza não puxa).
+  const passo = sm > 0.05 ? difMatiz(h, hm) * tom.puxa : 0;
+  const lim = d.matiz_max_graus;
+  const h2 = (h + Math.max(-lim, Math.min(lim, passo)) + 360) % 360;
+  const s2 = Math.min(1, s * tom.saturacao);
+  let l2 = Math.min(0.95, l * tom.brilho);
+  // Piso de contraste: clareia até ler contra a pista (nunca escurece além do original).
+  let saida = rgbParaHex(hslParaRgb([h2, s2, l2]));
+  for (let i = 0; i < 40 && contraste(saida, d.pista) < d.contraste_min && l2 < 0.95; i++) {
+    l2 = Math.min(0.95, l2 + 0.01);
+    saida = rgbParaHex(hslParaRgb([h2, s2, l2]));
+  }
+  return saida;
+}
+
+/** Mistura dois tons (a transição entre biomas). */
+export function misturarTom(a: TomBioma, b: TomBioma, t: number): TomBioma {
+  const k = clamp01(t);
+  const ca = hexParaRgb(a.puxa > 0 ? a.matiz : b.matiz);
+  const cb = hexParaRgb(b.puxa > 0 ? b.matiz : a.matiz);
+  return {
+    saturacao: a.saturacao + (b.saturacao - a.saturacao) * k,
+    brilho: a.brilho + (b.brilho - a.brilho) * k,
+    puxa: a.puxa + (b.puxa - a.puxa) * k,
+    matiz: rgbParaHex([0, 1, 2].map((i) => ca[i] + (cb[i] - ca[i]) * k) as Rgb),
+  };
+}
+
+/** O tom de um bioma (`padrao` se o bioma não tem o seu). */
+export function tomDoBioma(bioma: string | null, d: DefsTomBarra): TomBioma {
+  return (bioma && d.biomas[bioma]) || d.padrao;
+}
+
+/**
+ * Um passo da transição: o tom atual anda para o alvo e assenta (~95 %) em
+ * `transicao_s` segundos reais.
+ */
+export function passoTom(atual: TomBioma, alvo: TomBioma, dt: number, d: DefsTomBarra): TomBioma {
+  const k = 1 - Math.exp((-3 * Math.max(0, dt)) / Math.max(1e-3, d.transicao_s));
+  return misturarTom(atual, alvo, k);
+}
+
+/** Todas as cores da barra no tom (com o claro e o escuro dos gradientes da FÍSICA). */
+export function coresNoTom(tom: TomBioma, d: DefsTomBarra): Record<CorBarra, { base: string; claro: string; escuro: string }> {
+  const r = {} as Record<CorBarra, { base: string; claro: string; escuro: string }>;
+  for (const nome of Object.keys(CORES_BARRA) as CorBarra[]) {
+    const base = tonar(CORES_BARRA[nome], tom, d);
+    const [h, s, l] = rgbParaHsl(hexParaRgb(base));
+    r[nome] = {
+      base,
+      claro: rgbParaHex(hslParaRgb([h, s, Math.min(0.95, l + (1 - l) * 0.25)])),
+      escuro: rgbParaHex(hslParaRgb([h, s, l * 0.82])),
+    };
+  }
+  return r;
+}
+
+/**
+ * R15: a barra no TOPO da tela, à direita do cartão do topo (marca, versão e
+ * ⚙), dentro da área segura. Devolve o canto esquerdo e o topo, em px CSS.
+ */
+export interface LugarBarraTopo {
+  /** Borda direita do cartão do topo (px CSS, sem a área segura). */
+  cartao_direita_px: number;
+  /** Folga entre o cartão e os estados à esquerda da vida. */
+  folga_px: number;
+  /** Espaço reservado aos estados (os quatro símbolos e os vãos). */
+  estados_px: number;
+  /** Do topo da área segura até a barra. */
+  topo_px: number;
+  /** Da borda direita da tela (dentro da área segura). */
+  direita_px: number;
+}
+
+export function lugarNoTopo(
+  l: LugarBarraTopo,
+  seguro: { topo: number; esquerda: number; direita: number },
+  larguraTela: number,
+): { esquerda: number; topo: number; largura: number } {
+  const esquerda = seguro.esquerda + l.cartao_direita_px + l.folga_px + l.estados_px;
+  const direita = larguraTela - seguro.direita - l.direita_px;
+  return { esquerda, topo: seguro.topo + l.topo_px, largura: Math.max(0, direita - esquerda) };
 }

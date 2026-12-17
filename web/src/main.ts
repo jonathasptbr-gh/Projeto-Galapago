@@ -196,6 +196,7 @@ import { ModoImagem } from './estilo_imagem';
 import { ESTILO2_INICIAL, Estilo2 } from './estilo2';
 import { CHAVE_IMAGEM } from './sim/imagem';
 import { criarSobrevivencia } from './sobrevivencia';
+import { criarTomDaBarra } from './barra_tom';
 import { acaoDoCorpo } from './sim/necessidades';
 import { QUEM, criarPerigoView, proximoMotivo, rotuloMotivo, type MundoDoPerigo, type PerigoView, type Quem, type TesteSaida } from './perigo_view';
 import { corridaMaxima } from './sim/perigo';
@@ -279,6 +280,10 @@ const hud = new Hud({
   onTetoSombra: () => cicloTetoSombra(),
 });
 /** E1: vida e necessidades; a morte guarda as edições e recomeça na origem da semente. */
+// R15: o bioma onde ela está dá o tom da barra.
+const tomDaBarra = criarTomDaBarra({
+  bioma: () => (corpo && mapaJanela ? biomaNoPonto(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX, mapaJanela.semente) : null),
+});
 const sobrevivencia = criarSobrevivencia({
   sPorDia: calendarioJson.escala.segundos_reais_por_dia,
   antesDoRecomeco: () => salvarEdicoesRelevo(),
@@ -3295,6 +3300,8 @@ function loop(now: number): void {
     nadando: !correSobreAgua() && profundidadeAguaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX) >= PROF_NADO,
     correndo: corpo.correndo(), andando: corpo.emDeslocamento(), trotando: corpo.trotando(),
   }));
+  // R15: o tom da barra segue o bioma onde ela está (`barra_tom.ts`).
+  tomDaBarra.quadro(dt);
   // E5 + E1b: fase, sprint pela sede e bloqueios do trecho zerado no corpo.
   sobrevivencia.aplicarCorpo(corpo);
   // E4: predador, presa e o fogo que queima (`perigo_view.ts`); desligada, nada.
