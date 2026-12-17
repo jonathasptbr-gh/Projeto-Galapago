@@ -132,22 +132,23 @@ describe('B38 — a rajada do bote CHEGA aos materiais de vento', () => {
 
     const copa = makeLeafMaterial(wind, 0.3, 9, true, passagem);
     const shCopa = compilar(copa);
-    expect(shCopa.vertexShader).toContain('transformed.xz += soproCopaL;');
+    expect(shCopa.vertexShader).toContain('vec2 dSopro = soproCopa(dBase.xz);');
+    expect(shCopa.vertexShader).toContain('transformed += dobraCopa;');
     expect(shCopa.uniforms.uSopro).toBe(passagem.uSopro);
 
     const tronco = compilar(makeBarkMaterial(wind, passagem));
-    expect(tronco.vertexShader).toContain('soproTronco');
+    expect(tronco.vertexShader).toContain('dobraDaArvore(baseArvoreMundo, rotBase)');
     expect(tronco.uniforms.uSopro).toBe(passagem.uSopro);
 
     const fruto = compilar(criarMaterialFruto(wind, passagem));
-    expect(fruto.vertexShader).toContain('soproCopa(baseCopa.xz)');
+    expect(fruto.vertexShader).toContain('dobraDaArvoreK(aBase.xyz, aBase.w)');
     expect(fruto.uniforms.uSopro).toBe(passagem.uSopro);
 
     const salgueiro = makeLeafMaterial(wind, 0.3, 9, true, passagem);
     aplicarPendulo(salgueiro, wind, passagem);
     const shS = compilar(salgueiro);
     expect(shS.uniforms.uSopro).toBe(passagem.uSopro);
-    expect(shS.vertexShader).toContain('transformed.xz += soproCopaL;');
+    expect(shS.vertexShader).toContain('transformed += dobraCopa;');
   });
 });
 

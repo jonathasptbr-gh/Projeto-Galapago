@@ -25,10 +25,8 @@ import {
   COPA_TETO,
   GLSL_VENTO_COPA,
   RIGIDEZ_LENHOSA,
-  TRONCO_ENCAIXE,
   brisaNaCopa,
   ondaDaCopa,
-  pesoNoTronco,
 } from '../src/sim/vento_copa';
 import floraJson from '../public/data/flora.json';
 // @ts-expect-error — módulo da oficina em JS puro
@@ -290,16 +288,7 @@ describe('V3b (3) — copas na lei da altura, rígidas', () => {
     }
   });
 
-  it('o tronco curva por baixo até a translação da copa: 0 no pé, 1 no encaixe, reto no alto', () => {
-    expect(pesoNoTronco(0)).toBe(0);
-    expect(pesoNoTronco(TRONCO_ENCAIXE)).toBe(1);
-    expect(pesoNoTronco(TRONCO_ENCAIXE * 3)).toBe(1);
-    const e = 1e-3;
-    expect((pesoNoTronco(TRONCO_ENCAIXE) - pesoNoTronco(TRONCO_ENCAIXE - e)) / e).toBeLessThan(0.01);
-    expect((pesoNoTronco(e) - pesoNoTronco(0)) / e).toBeLessThan(0.01);
-  });
-
-  it('a copa fica de pé (o deslocamento é um só por árvore) e os frutos andam com ela', () => {
+  it('B50: o termo da árvore é um só (só da base) e tronco, copa e frutos dobram com ele', () => {
     const wind = { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.3 } };
     const m = criarMateriaisFlora({
       wind,
@@ -316,11 +305,12 @@ describe('V3b (3) — copas na lei da altura, rígidas', () => {
     for (const mat of [m.copa, m.copaSalgueiro, m.copaPerene!]) {
       const sh = compilar(mat);
       const v = sh.vertexShader;
-      // O trecho da copa só lê a base da instância, nunca o vértice.
-      const trecho = v.slice(v.indexOf('vec3 baseCopaMundo'), v.indexOf('transformed.xz += dirCopa * windSway;'));
-      expect(trecho).toContain('copaBrisa(baseCopaMundo.xz)');
-      expect(trecho).toContain('copaOnda(baseCopaMundo)');
-      expect(trecho).not.toMatch(/position|transformed/);
+      // B50: o termo por árvore só lê a base e a escala da instância, nunca o vértice.
+      expect(v).toContain('vec4 dobraArv = dobraDaArvore(baseCopaMundo, rotCopa);');
+      const termo = v.slice(v.indexOf('vec4 dobraDaArvoreK('), v.indexOf('vec3 dobraNoMundo('));
+      expect(termo).toContain('copaBrisa(dBase.xz)');
+      expect(termo).toContain('copaOnda(dBase)');
+      expect(termo).not.toMatch(/position|transformed/);
       // Uma declaração só, mesmo com o pêndulo do salgueiro.
       expect(v.split('float copaBrisa(').length).toBe(2);
       expect(v.split('float ventoPorte(vec2 p, float fase, float ritmo, float altura)').length).toBe(2);
@@ -328,11 +318,11 @@ describe('V3b (3) — copas na lei da altura, rígidas', () => {
     }
     expect(compilar(m.copaSalgueiro).vertexShader).toContain('attribute vec3 aPendulo;');
     const tronco = compilar(m.cascaArvore).vertexShader;
-    expect(tronco).toContain('copaBrisa(baseArvoreMundo.xz) * copaPesoTronco(position.y * length(rotBase[1]))');
+    expect(tronco).toContain('vec4 dobraArv = dobraDaArvore(baseArvoreMundo, rotBase);');
+    expect(tronco).toContain('transformed += dobraNoVertice(position, position.y, dobraArv, rotBase);');
     const fruto = compilar(criarMaterialFruto(wind, criarUniformesPassagem())).vertexShader;
-    expect(fruto).toContain('float ondaCopa = copaOnda(baseCopa);');
-    // B38: o sopro do bote soma por cima, como na copa.
-    expect(fruto).toContain('vec2 desl = dirV * (windSway * aBase.w + copaBrisa(baseCopa.xz)) + soproCopa(baseCopa.xz);');
+    // B50: o fruto dobra com a árvore dele (a rigidez vem no aBase.w).
+    expect(fruto).toContain('dobraDaArvoreK(aBase.xyz, aBase.w)');
     // A regra do shader é a do TS.
     expect(GLSL_VENTO_COPA).toContain(`brisaResposta(p, ${ALTURA_COPA.toFixed(4)}, ${RIGIDEZ_LENHOSA.toFixed(4)})`);
     expect(GLSL_RESPOSTA_ALTURA).toContain('float brisaResposta(vec2 p, float altura, float rigidez)');

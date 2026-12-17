@@ -8,6 +8,7 @@ import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { planejarFlora, resumoDaFlora, type PlanoFlora } from '../src/sim/flora_plano';
 import { comRaizes, type FloraAsset } from '../src/flora_detalhada';
 import { curvarPonto, direcaoLocal } from '../src/sim/curva_arvore';
+import { DOBRA_RIGIDEZ } from '../src/sim/dobra_arvore';
 import {
   ancorasDoAsset, CASCA_MAX, contagemVazia, ESPECIES_FRUTO, estadoDoFruto, fenologiaDe, fracaoDoAno, novosBuffersFruto,
   PASSO_FRUTO, pontosDoFruto, preencherFrutos, ROLA_NO_CHAO, type FaseFruto,
@@ -175,10 +176,13 @@ describe('item 2 — frutos nas árvores do plano', () => {
     const indicesF1 = new Set(F1.map((e) => ESPECIES_FRUTO.indexOf(e)));
     for (let o = 0; o < p.length; o += PASSO_FRUTO) {
       if (!indicesF1.has(p[o + 10])) continue;
-      const [gx, gy, gz, cx, cy, cz, bx, by, bz, sxz] = p.slice(o, o + 10);
-      // No alto da árvore, dentro do raio da copa (âncoras até ~2,6 u da malha × escala).
-      expect(gy - by).toBeGreaterThan(1.2 * sxz);
-      expect(Math.hypot(gx - bx, gz - bz)).toBeLessThan(3.2 * sxz + 2.5);
+      const [gx, gy, gz, cx, cy, cz, bx, by, bz, rigidez] = p.slice(o, o + 10);
+      // B50: o 10º número é a rigidez da árvore (o vento do fruto), na faixa dela.
+      expect(rigidez).toBeGreaterThanOrEqual(DOBRA_RIGIDEZ[0]);
+      expect(rigidez).toBeLessThanOrEqual(DOBRA_RIGIDEZ[1]);
+      // No alto da árvore, dentro do raio da copa (âncoras até ~2,6 u da malha × escala ≤ 1,2).
+      expect(gy - by).toBeGreaterThan(0.5);
+      expect(Math.hypot(gx - bx, gz - bz)).toBeLessThan(3.2 * 1.2 + 2.5);
       // O ponto no chão: em volta da projeção do galho, no chão do relevo (ou NaN = água).
       expect(Math.hypot(cx - gx, cz - gz)).toBeLessThanOrEqual(ROLA_NO_CHAO + 1e-6);
       if (Number.isNaN(cy)) expect(aguaComBordaEm(cx, cz, s).borda).toBeGreaterThan(0);

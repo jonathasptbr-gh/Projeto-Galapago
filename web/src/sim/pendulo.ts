@@ -51,6 +51,8 @@ export const PENDULO_HARMONICO = 0.35;
 export const PENDULO_SOPRO = 0.12;
 /** Atraso (s) da onda do sopro entre as mechas: de `[0]` a `[0] + [1]`. */
 export const PENDULO_ATRASO: readonly [number, number] = [0.05, 0.3];
+/** B50: o atraso de fase (rad) do vaivém do galho até a ponta da mecha. */
+export const PENDULO_ATRASO_PONTA = 0.7;
 
 /** O vento (0..teto) que move o vaivém: rajada + parte forte + sopro. */
 export function ventoDoVaivem(forca: number, rajada: number, sopro: number): number {
@@ -77,7 +79,22 @@ export function vaivemDaCortina(
   return (amp * (Math.sin(tempo * w + fase) + h * Math.sin(tempo * w * 2.7 + fase * 1.7))) / (1 + h);
 }
 
-/** Deslocamento horizontal (no rumo do vento) e subida de um ponto da cortina. */
+/**
+ * B50: o peso de um ponto da cortina a `queda` abaixo do galho (`t = queda / ℓ`):
+ * `t²`, a parábola (o pé preso, a ponta solta), como o tronco (`sim/dobra_arvore`).
+ */
+export function pesoNaCortina(queda: number, comprimento: number): number {
+  const l = Math.max(comprimento, 0.1);
+  const t = Math.min(Math.max(queda, 0), l) / l;
+  return t * t;
+}
+
+/**
+ * Deslocamento horizontal (no rumo do vento) e subida de um ponto da cortina.
+ * B50: a cortina dobra em parábola (`pesoNaCortina`), a ponta atrasa a fase
+ * do vaivém (`PENDULO_ATRASO_PONTA` rad: a onda desce pela mecha) e o ponto
+ * sobe o arco da parábola, `⅔ · x² / queda` (o comprimento se conserva).
+ */
 export function balancoDaCortina(
   queda: number,
   comprimento: number,
@@ -91,11 +108,13 @@ export function balancoDaCortina(
 ): { x: number; y: number } {
   if (!(queda > 0)) return { x: 0, y: 0 };
   const l = Math.max(comprimento, 0.1);
+  const t = Math.min(queda, l) / l;
   const total = totalDoVento(forca, tempo, ao, fase, PORTE_CORTINA.ritmo / Math.sqrt(l), rajada, brisa);
-  const bruto = PORTE_CORTINA.flexivel * l * total + l * vaivemDaCortina(l, forca, tempo, fase, rajada, sopro);
+  const vai = vaivemDaCortina(l, forca, tempo, fase - PENDULO_ATRASO_PONTA * t, rajada, sopro);
+  const bruto = PORTE_CORTINA.flexivel * l * total + l * vai;
   const ponta = Math.max(-PORTE_CORTINA.teto, Math.min(PORTE_CORTINA.teto, bruto));
-  const x = (ponta * Math.min(queda, l)) / l;
-  return { x, y: (x * x) / (2 * Math.max(queda, 0.05)) };
+  const x = ponta * t * t;
+  return { x, y: (2 / 3) * (x * x) / Math.max(queda, 0.05) };
 }
 
 /** O atraso (s) da onda do sopro numa mecha (pela fase dela). */
@@ -180,7 +199,10 @@ export const GLSL_PENDULO_CORPO = `
         float pendV = min(${f3(PENDULO_VENTO_TETO)}, rajadaEm(pendBase.xz) + pendForte + ${f3(PENDULO_PESO_SOPRO)} * length(pendSoproW));
         float pendAmp = ${f4(PENDULO_CALMA)} + ${f4(PENDULO_GANHO)} * pendV;
         float pendH = ${f3(PENDULO_HARMONICO)} * min(1.0, pendV);
-        float pendVai = pendAmp * (sin(uVentoTime * pendW + pendFase) + pendH * sin(uVentoTime * pendW * 2.7 + pendFase * 1.7)) / (1.0 + pendH);
+        // B50: a parábola da mecha (t²) e a fase que atrasa até a ponta.
+        float pendT = min(aPendulo.x, pendL) / pendL;
+        float pendFaseV = pendFase - ${f4(PENDULO_ATRASO_PONTA)} * pendT;
+        float pendVai = pendAmp * (sin(uVentoTime * pendW + pendFaseV) + pendH * sin(uVentoTime * pendW * 2.7 + pendFaseV * 1.7)) / (1.0 + pendH);
         float pendPonta = ${f3(PORTE_CORTINA.flexivel)} * pendL * pendTotal + pendL * pendVai;
         // O sopro: para fora da linha do bote (mundo → local da instância).
         vec3 pendSoproM = vec3(pendSoproW.x, 0.0, pendSoproW.y) * (${f4(PENDULO_SOPRO)} * pendL);
@@ -189,9 +211,9 @@ export const GLSL_PENDULO_CORPO = `
         vec2 pendDesl = dirCopa * pendPonta + pendSoproL;
         float pendDl = length(pendDesl);
         if (pendDl > ${f3(PORTE_CORTINA.teto)}) pendDesl *= ${f3(PORTE_CORTINA.teto)} / pendDl;
-        pendDesl *= min(aPendulo.x, pendL) / pendL;
+        pendDesl *= pendT * pendT;
         transformed.xz += pendDesl;
         float pendX = length(pendDesl);
-        transformed.y += pendX * pendX / (2.0 * max(aPendulo.x, 0.05));
+        transformed.y += 0.6667 * pendX * pendX / max(aPendulo.x, 0.05);
       }
       #endif`;

@@ -15,11 +15,10 @@
  *   passa a acompanhar as ondas que correm no rumo do vento (as longas,
  *   pelo período da árvore) — nunca o bosque inteiro em uníssono.
  *
- * A copa continua **de pé** (T2b): o deslocamento é um só por árvore (só da
- * base da instância, nunca do vértice), então a copa translada inteira. O
- * tronco curva por baixo até a mesma translação no alto (`pesoNoTronco`,
- * reto e vertical no topo), e os frutos andam com a copa (a mesma conta).
- * O pêndulo das cortinas do salgueiro (`sim/pendulo`) segue por cima.
+ * B50: a brisa e o vaivém daqui entram no termo por árvore da dobra
+ * (`sim/dobra_arvore`): tronco, copa e frutos dobram juntos em parábola
+ * pela altura (a copa não translada mais de pé). O pêndulo das cortinas do
+ * salgueiro (`sim/pendulo`) segue por cima.
  *
  * O shader (`GLSL_VENTO_COPA`) repete estas contas com os mesmos números;
  * precisa do `GLSL_VENTO_PORTE` antes (uniformes `uBrisas`, `uVentoBase`,
@@ -42,8 +41,6 @@ export const ALTURA_COPA = 6;
 export const COPA_FLEXIVEL = 0.08;
 /** Teto do deslocamento da copa pela brisa (u do mundo). */
 export const COPA_TETO = 0.25;
-/** Altura (u do mundo) em que o tronco já anda com a copa inteira. */
-export const TRONCO_ENCAIXE = 2.5;
 
 function clamp(x: number, a: number, b: number): number {
   return x < a ? a : x > b ? b : x;
@@ -69,28 +66,12 @@ export function ondaDaCopa(x: number, z: number, ao: number, atravessa: number, 
   return 0.75 + 0.25 * osc;
 }
 
-/**
- * O balanço de antes, em unidades da MALHA (`world.makeLeafMaterial`): a
- * curva do tronco na altura da copa mais um tremor; `forca` é a de fundo
- * com a rajada no animal (`uVentoForca`), `y` a altura da base.
- */
-export function balancoDaCopa(y: number, forca: number, tempo: number, x: number, z: number, onda: number): number {
-  const hCopa = clamp(y / 6, 0, 1);
-  const forcaTronco = clamp((forca - 0.35) / 1.2, 0, 1) * 0.85;
-  return forcaTronco * hCopa * hCopa * onda + Math.sin(tempo * 1.6 + x * 0.5 + z * 0.4) * 0.1 * Math.min(forca, 1.6);
-}
-
-/** Quanto do deslocamento da copa o tronco leva na altura `y` (u do mundo acima da base): 0 no pé, 1 no encaixe, sem quina. */
-export function pesoNoTronco(y: number): number {
-  const s = clamp(y / TRONCO_ENCAIXE, 0, 1);
-  return s * s * (3 - 2 * s);
-}
 
 const f4 = (n: number): string => n.toFixed(4);
 
 /**
- * GLSL: `copaBrisa(p)` (u do mundo), `copaOnda(base)` (o vaivém, `base` no
- * mundo) e `copaPesoTronco(y)`. Usa `uVentoBase` (a força de fundo SEM a
+ * GLSL: `copaBrisa(p)` (u do mundo) e `copaOnda(base)` (o vaivém, `base` no
+ * mundo); a dobra que os usa mora em `sim/dobra_arvore` (B50). Usa `uVentoBase` (a força de fundo SEM a
  * rajada) para a brisa e o vento forte.
  */
 export const GLSL_VENTO_COPA = `
@@ -104,9 +85,5 @@ float copaOnda(vec3 base) {
   float cOsc = sin(uVentoTime + base.x * 0.45 + base.z * 0.33);
   if (cForte > 0.0) cOsc = mix(cOsc, 2.0 * ondasDoForte(base.xz, ${f4(ALTURA_COPA)}) - 1.0, cForte);
   return 0.75 + 0.25 * cOsc;
-}
-float copaPesoTronco(float y) {
-  float s = clamp(y / ${f4(TRONCO_ENCAIXE)}, 0.0, 1.0);
-  return s * s * (3.0 - 2.0 * s);
 }
 `;

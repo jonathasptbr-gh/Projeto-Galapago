@@ -1023,6 +1023,7 @@ experimentar ou disparam um momento. Não guardam nada.
 | LUGARES | LEVAR A UMA MOITA | leva ela à moita ou ao arbusto mais perto (até 30 m); parada dentro, fica escondida do caçador e da microfauna (R14); o rótulo diz a planta e a distância |
 | LUGARES | LEVAR À ÁGUA COM PEIXES | o raso com peixe mais perto (até 80 m, pela regra do anel da microfauna); ela fica parada no seco a 2,5–4,5 m, fora do susto; o rótulo diz quantos e a distância (B51, [criatura](criatura.md#comida-mínima-e-microfauna-e3d)) |
 | LUGARES | CORRER CONTRA ÁRVORE | o lobo a 7 m da árvore mais perto com um corredor livre, correndo num traço que passa por ela (B48) |
+| LUGARES | LEVAR A UM SALGUEIRO | põe o animal 3 u ao sul do salgueiro mais perto da janela, para ver as cortinas em pêndulo; o rótulo diz a distância (ou NENHUM NA JANELA) (B50, [água](agua.md#árvore-que-dobra-em-parábola-b50)) |
 | MOMENTOS | NOITE COM VAGALUMES (22 H) | pula o relógio às 22 h do mesmo dia e põe um enxame de 6 vagalumes em volta dela (somem de dia); o rótulo diz quantos (E3e) |
 | MOMENTOS | PRIMAVERA FLORIDA (10 H) | pula ao dia 12 da primavera às 10 h — mais manchas e mais flores — e põe duas borboletas, um esquilo e uma libélula em volta (E3e) |
 | MOMENTOS | VIRADA DA ESTAÇÃO | pula o relógio ao meio da próxima virada (dia 3, 12 h; grama, chão e copas a 50 %; AC10, [clima](clima.md)) |

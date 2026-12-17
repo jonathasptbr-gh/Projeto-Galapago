@@ -10,8 +10,14 @@ import * as THREE from 'three';
 import { GLSL_PENDULO_CORPO, GLSL_PENDULO_FUNCOES, GLSL_PENDULO_TOPO } from './sim/pendulo';
 import type { WindUniforms } from './world';
 
-/** A linha do balanço rígido da copa (`world.makeLeafMaterial`), depois da qual o pêndulo entra. */
-export const ANCORA_COPA = 'transformed.xz += dirCopa * windSway;';
+/** A linha da dobra da copa (`world.makeLeafMaterial`, B50), depois da qual o pêndulo entra. */
+export const ANCORA_COPA = 'transformed += dobraCopa;';
+/**
+ * B50: a altura da dobra da copa; na cortina, a do galho de onde ela pende
+ * (a mecha toda vai com o galho, e o pêndulo soma por cima).
+ */
+export const ALTURA_DOBRA_COPA = 'float alturaDobra = position.y;';
+const ALTURA_DOBRA_CORTINA = 'float alturaDobra = position.y + max(aPendulo.x, 0.0);';
 
 /** Os uniformes do vento por porte que a grama enche a cada quadro (V2/V2b: rajadas, brisas e força de fundo). */
 export interface UniformesVentoPorte {
@@ -37,7 +43,9 @@ export function aplicarPendulo(mat: THREE.Material, wind: WindUniforms, vento: U
     // V3b: a copa com brisa já trouxe o `ventoPorte` e os uniformes; só falta o atributo.
     const topo = shader.vertexShader.includes('float ventoPorte(') ? 'attribute vec3 aPendulo;\n' : GLSL_PENDULO_TOPO;
     // AC12: o sopro atrasado por mecha (`pendSopro`) vai antes do main (depois dos uniformes).
-    shader.vertexShader = (topo + shader.vertexShader.replace(ANCORA_COPA, `${ANCORA_COPA}${GLSL_PENDULO_CORPO}`))
+    if (!shader.vertexShader.includes(ALTURA_DOBRA_COPA)) throw new Error('pêndulo: a copa não tem a dobra do B50');
+    shader.vertexShader = (topo + shader.vertexShader.replace(ALTURA_DOBRA_COPA, ALTURA_DOBRA_CORTINA)
+      .replace(ANCORA_COPA, `${ANCORA_COPA}${GLSL_PENDULO_CORPO}`))
       .replace('void main() {', `${GLSL_PENDULO_FUNCOES}void main() {`);
   };
   const chaveAnterior = mat.customProgramCacheKey?.call(mat) ?? '';

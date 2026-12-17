@@ -1,0 +1,34 @@
+{
+  "lote": "B50",
+  "titulo": "árvores dobrando no vento",
+  "versao": "0.1.139",
+  "passos": [
+    {
+      "id": "rajada",
+      "lugar": "salgueiro",
+      "momento": "rajada",
+      "hora": 11,
+      "texto": "Olhe as árvores em volta enquanto a rajada passa (uns 4 s). O pé do tronco fica parado e a árvore se inclina em curva: quanto mais alto, mais longe vai; as pontas dos galhos chegam depois. As árvores entram uma depois da outra, e a fina vai mais que a grossa. REPETIR O LUGAR solta outra rajada.",
+      "pergunta": "Como ficou a árvore na rajada?",
+      "opcoes": [
+        { "rotulo": "Orgânica", "descricao": "Inclina em curva, macia, o pé parado.", "recomendada": true },
+        { "rotulo": "Fraca demais", "descricao": "Quase não se mexe." },
+        { "rotulo": "Forte demais", "descricao": "Parece borracha, dobra demais." },
+        { "rotulo": "Ainda desliza", "descricao": "A copa ainda anda de lado, separada do tronco." }
+      ]
+    },
+    {
+      "id": "salgueiro",
+      "lugar": "salgueiro",
+      "hora": 11,
+      "texto": "Fique parada perto do salgueiro e olhe as cortinas: presas no galho, cada mecha ondula mais na ponta que no meio, e a ponta chega atrasada. Elas acompanham o galho quando a árvore inclina.",
+      "pergunta": "As cortinas do salgueiro balançam bem?",
+      "opcoes": [
+        { "rotulo": "Sim, fluidas", "descricao": "Ondulam da ponta, presas no galho.", "recomendada": true },
+        { "rotulo": "Duras", "descricao": "Andam como varetas inteiras." },
+        { "rotulo": "Paradas demais", "descricao": "Quase não se mexem." },
+        { "rotulo": "Soltas demais", "descricao": "Se mexem muito ou se separam do galho." }
+      ]
+    }
+  ]
+}

@@ -20,6 +20,7 @@ import type { TipoOclusao, UniformesOclusao } from './oclusao_view';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { GLSL_VENTO_PORTE } from './sim/vento_porte';
 import { GLSL_VENTO_COPA } from './sim/vento_copa';
+import { GLSL_DOBRA_ARVORE } from './sim/dobra_arvore';
 import { UNIFORME_BATIDA } from './sim/sopro';
 
 /**
@@ -30,7 +31,7 @@ import { UNIFORME_BATIDA } from './sim/sopro';
 export function topoVentoCopa(vertexShader: string, declaraTempo: boolean): string {
   if (vertexShader.includes('float copaBrisa(')) return '';
   const tempo = declaraTempo ? 'uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\n' : '';
-  return tempo + GLSL_VENTO_PORTE + GLSL_VENTO_COPA;
+  return tempo + GLSL_VENTO_PORTE + GLSL_VENTO_COPA + GLSL_DOBRA_ARVORE;
 }
 
 /** V3b: liga os uniformes da brisa e do vento forte (os MESMOS objetos da grama). */
@@ -206,21 +207,15 @@ export function makeBarkMaterial(wind: WindUniforms, vento?: UniformesVentoPorte
         // tronco e a folhagem balançarem juntos.
         vec3 baseArvore = instanceMatrix[3].xyz;
         ${vento
-          ? `// V3b: o vaivém lê as ondas do vento forte, e o tronco curva por
-        // baixo até a translação da copa pela brisa (reto no alto: a copa de pé).
+          ? `// B50: a árvore dobra em parábola (sim/dobra_arvore): o termo por
+        // árvore (vento forte com a rajada no lugar, ondas, brisa, sopro, a
+        // rigidez pela espessura) e, no vértice, só o peso (h/H)² — a mesma
+        // conta da copa, então tronco e copa nunca se separam.
         vec3 baseArvoreMundo = (modelMatrix * vec4(baseArvore, 1.0)).xyz;
-        float ondaVento = copaOnda(baseArvoreMundo);
-        float escalaArvore = max(length(rotBase[0]), 1e-4);
-        float brisaTronco = copaBrisa(baseArvoreMundo.xz) * copaPesoTronco(position.y * length(rotBase[1])) / escalaArvore;
-        // B38: o tronco curva até a copa empurrada pelo sopro do bote (do mundo ao local).
-        vec2 soproTroncoW = soproCopa(baseArvoreMundo.xz) * copaPesoTronco(position.y * length(rotBase[1]));
-        vec3 soproTroncoM = vec3(soproTroncoW.x, 0.0, soproTroncoW.y);
-        vec2 soproTronco = vec2(dot(rotBase[0], soproTroncoM) / max(dot(rotBase[0], rotBase[0]), 1e-6),
-          dot(rotBase[2], soproTroncoM) / max(dot(rotBase[2], rotBase[2]), 1e-6));`
+        vec4 dobraArv = dobraDaArvore(baseArvoreMundo, rotBase);
+        transformed += dobraNoVertice(position, position.y, dobraArv, rotBase);`
           : `float ondaVento = 0.75 + 0.25 * sin(uVentoTime * 1.0 + baseArvore.x * 0.45 + baseArvore.z * 0.33);
-        float brisaTronco = 0.0;
-        vec2 soproTronco = vec2(0.0);`}
-        transformed.xz += dirVento * ((alturaVento * alturaVento) * forcaVento * ondaVento + brisaTronco) + soproTronco;
+        transformed.xz += dirVento * ((alturaVento * alturaVento) * forcaVento * ondaVento);`}
       #endif`
     );
   };
@@ -263,26 +258,23 @@ export function makeLeafMaterial(
          float hCopa = clamp(baseCopa.y / 6.0, 0.0, 1.0);
          float forcaTronco = clamp((uWindForce - 0.35) / 1.2, 0.0, 1.0) * 0.85;
          ${comBrisa
-           ? `// V3b: as ondas do vento forte e a brisa pela lei da altura, rígida
-         // (sim/vento_copa); um deslocamento só por árvore: a copa translada de pé.
+           ? `// B50: a copa dobra com o tronco, em parábola (sim/dobra_arvore): o
+         // termo por árvore (vento forte com a rajada no lugar, ondas, brisa,
+         // sopro do bote com a mola do B41, a rigidez pela espessura) e, no
+         // vértice, só pesos: (h/H)², a vibração das pontas com a fase
+         // atrasada para fora e a descida do arco. O pêndulo do salgueiro troca
+         // a altura pela do galho de onde a cortina pende.
          vec3 baseCopaMundo = (modelMatrix * vec4(baseCopa, 1.0)).xyz;
-         float ondaCopa = copaOnda(baseCopaMundo);
-         float brisaCopa = copaBrisa(baseCopaMundo.xz) / max(length(rotCopa[0]), 1e-4);
-         // B38: o sopro do bote empurra a copa inteira para fora da linha do bote (do mundo ao local).
-         // B41: elástico (sim/sopro: a mola lenta da árvore + a rápida das folhas).
-         vec2 soproCopaW = soproCopa(baseCopaMundo.xz);
-         vec3 soproCopaM = vec3(soproCopaW.x, 0.0, soproCopaW.y);
-         vec2 soproCopaL = vec2(dot(rotCopa[0], soproCopaM) / max(dot(rotCopa[0], rotCopa[0]), 1e-6),
-           dot(rotCopa[2], soproCopaM) / max(dot(rotCopa[2], rotCopa[2]), 1e-6));`
+         float alturaDobra = position.y;
+         vec4 dobraArv = dobraDaArvore(baseCopaMundo, rotCopa);
+         vec3 dobraCopa = dobraNoVertice(position, alturaDobra, dobraArv, rotCopa);`
            : `float ondaCopa = 0.75 + 0.25 * sin(uWindTime * 1.0 + baseCopa.x * 0.45 + baseCopa.z * 0.33);
-         float brisaCopa = 0.0;
-         vec2 soproCopaL = vec2(0.0);`}
          float windSway = forcaTronco * hCopa * hCopa * ondaCopa
-           + sin(uWindTime * 1.6 + baseCopa.x * 0.5 + baseCopa.z * 0.4) * 0.1 * forcaLimitada
-           + brisaCopa;`
+           + sin(uWindTime * 1.6 + baseCopa.x * 0.5 + baseCopa.z * 0.4) * 0.1 * forcaLimitada;
+         vec3 dobraCopa = vec3(dirCopa.x * windSway, 0.0, dirCopa.y * windSway);`}`
       : `float windH = clamp(position.y / uWindHeight, 0.0, 1.0);
          float windSway = sin(uWindTime * 1.8 + windWorld.x * 0.45 + windWorld.z * 0.33) * forcaLimitada * uWindAmp * pow(windH, 1.5);
-         vec2 soproCopaL = vec2(0.0);`;
+         vec3 dobraCopa = vec3(dirCopa.x * windSway, 0.0, dirCopa.y * windSway);`;
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
@@ -296,8 +288,7 @@ export function makeLeafMaterial(
       vec2 dirCopa = length(ventoLocal.xz) > 0.0001 ? normalize(ventoLocal.xz) : vec2(0.0);
       float forcaLimitada = min(uWindForce, 1.6);
       ${balanco}
-      transformed.xz += dirCopa * windSway;
-      transformed.xz += soproCopaL;`
+      transformed += dobraCopa;`
     );
   };
   mat.customProgramCacheKey = () => `leaf-${amp}-${height}-${rigido ? 'r' : 'f'}${comBrisa ? '-brisa' : ''}`;

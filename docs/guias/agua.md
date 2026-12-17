@@ -3003,16 +3003,10 @@ em todas as árvores), cada árvore na sua fase.
   de fundo > 0,8) o vaivém da árvore deixa a fase própria e acompanha as
   ondas que correm (`ondasDoForte`, pelo período da árvore): o bosque se
   move em faixas, nunca em uníssono. No dia limpo o vaivém é o de antes.
-- **De pé**: o deslocamento sai só da base da instância (nenhum vértice),
-  então a copa translada inteira — as duas metades do
-  [T2b](flora.md#árvore-em-duas-metades-e-salgueiro-cheio-t2b) seguem. O
-  tronco (`cascaArvore`) curva por baixo até a mesma translação:
-  `pesoNoTronco`, 0 no pé e 1 a `TRONCO_ENCAIXE` 2,5 u do mundo, com
-  tangente zero nas pontas (reto no alto). Rocha e caído (`casca`) não
-  mudam. A inclinação da árvore curvada (`curva_arvore`) não foi tocada.
-- **Frutos** (`frutos_view`): a mesma conta da copa (`copaOnda` e
-  `copaBrisa` na base da árvore), então balançam com ela. O pêndulo das
-  cortinas do salgueiro segue por cima (o `ventoPorte` entra uma vez só).
+- **Dobra em parábola** (B50, abaixo): a brisa e o vaivém daqui entram no
+  termo por árvore da [dobra](#árvore-que-dobra-em-parábola-b50); a copa
+  não translada mais de pé. Rocha e caído (`casca`) não mudam. A inclinação
+  da árvore curvada (`curva_arvore`) não foi tocada.
 
 Custo: nenhuma instância, textura nem chamada de desenho a mais; três
 programas mudam de chave (copa, tronco, fruto). Por vértice da copa, do
@@ -3032,8 +3026,62 @@ Conferir no celular: parado perto de árvores num dia limpo, quando uma
 mancha de brisa passa pela grama a copa das árvores ali dá um empurrão
 curto e volta logo — bem menos que a grama e o junco, e para antes deles; as
 árvores fora da mancha ficam quietas. Na tempestade, o bosque balança em
-faixas que correm no rumo do vento. As copas continuam de pé e os frutos
-acompanham.
+faixas que correm no rumo do vento.
+
+### Árvore que dobra em parábola (B50)
+
+Pedido do operador (2026-12-17, sobre a 0.1.122): "o tronco é rígido
+conforme a espessura; a árvore não se desloca de lado, ela se inclina como
+uma parábola; quanto mais alto e mais longe a ponta do galho, mais longe
+vai", e o mesmo no pêndulo do salgueiro. Antes o tronco curvava até 2,5 u e
+a copa inteira transladava de pé por cima (lia-se como peça deslizando).
+
+- **Uma conta para tudo** ([dobra_arvore](../../web/src/sim/dobra_arvore.ts)):
+  tronco (`cascaArvore`), copa, copa T3 (cor e pré-passe), frutos e o pé das
+  cortinas usam `dobraDaArvore` + `dobraNoVertice`, então nunca se separam.
+- **Por árvore** (`dobraDaArvore`, um `vec4`): só da base e da escala da
+  instância e do tempo — o vento forte com a **rajada no lugar da árvore**
+  (`rajadaEm`, a banda que passa, ouvida 1,5 u atrás: a árvore entra depois
+  da grama e uma depois da outra; antes era a rajada no animal, igual para
+  todas), entrando por `smoothstep` 0,35 → 1,55 (sem quina), × 0,5 u ×
+  `copaOnda`; a brisa (`copaBrisa`); o sopro do bote e a batida
+  (`soproCopa`, com a mola do B41); e o par em quadratura da vibração das
+  pontas (0,035 u na calma + 0,07 u × vento, 1,7 rad/s). É o termo que a
+  proposta nº 1 do [AC14](../estudos/flora-sombra/README.md) levaria para um
+  atributo de instância: o vértice não lê vento nenhum além dele.
+- **Por vértice** (`dobraNoVertice`, só pesos): `(h / 5 u)²` da altura acima
+  da base (o pé parado, o topo de uma árvore de 7 u anda ~2× a altura de 5
+  u); a vibração pela distância ao eixo (`(r / 2,5 u)²`: o miolo e o tronco
+  não vibram, a ponta do galho sim) com a fase atrasada até 1,2 rad para fora
+  (a onda corre do tronco à ponta; a cruz em `sen/cos` sai do par da árvore
+  por polinômio, sem `sin` por vértice) e 40 % de través (a ponta descreve
+  uma elipse); o ponto desce o arco da parábola (`⅔ · x² / h`, não estica);
+  teto de 1,2 u.
+- **Rigidez pela espessura** (`rigidezDaArvore`): `(altura ÷ largura da
+  instância)²`, entre 0,55 e 1,6 — a muda esguia dobra mais, a anciã grossa
+  (largura que cresce mais que a altura, `sim/mapa/porte`) quase não sai do
+  lugar. O fruto leva a rigidez da árvore no 10º número do buffer
+  (`sim/frutos`, × o balanço da moita).
+- **Salgueiro** ([pendulo](../../web/src/sim/pendulo.ts)): a mecha toda vai
+  com o galho de onde pende (a altura da dobra é a do galho), e o pêndulo
+  por cima também é parábola: `t²` da queda (`pesoNaCortina`, o meio anda ¼
+  da ponta), a fase atrasa 0,7 rad até a ponta e a ponta sobe o arco
+  `⅔ · x² / queda`.
+- **TESTE DE GPU:** a etapa `copas-sem-vento` (AC14) tira a soma
+  `transformed += dobraCopa;` da copa T3. **TELEPORTE › LUGARES › LEVAR A UM
+  SALGUEIRO** leva ao salgueiro mais perto da janela.
+
+Teste: [`b50_dobra_arvore.test.ts`](../../web/tests/b50_dobra_arvore.test.ts)
+(base parada, a parábola 4× no dobro da altura, a ponta mais longe e
+atrasada, o tronco grosso menos, a rajada sem quina, a descida do arco, o
+teto, o termo por árvore sem vértice no shader, a cortina em parábola, a
+rigidez no fruto).
+
+Conferir no celular: perto de árvores, RAJADA FORTE AGORA — as árvores se
+inclinam devagar e uma depois da outra conforme a banda passa, o pé parado e
+o topo indo mais longe, as pontas dos galhos atrasadas; a árvore fina vai
+mais que a grossa. No salgueiro, as cortinas seguem o galho e a ponta delas
+ondula depois do meio.
 
 ## Hastes espaçadas no cartão do junco (lote L12: B23)
 

@@ -117,7 +117,7 @@ export function criarMaterialCogumelo(): THREE.MeshLambertMaterial {
   return mat;
 }
 
-export function criarMaterialFruto(wind: WindUniforms, vento?: UniformesVentoPorte): THREE.MeshLambertMaterial {
+export function criarMaterialFruto(wind: WindUniforms, vento: UniformesVentoPorte): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.name = 'fruto';
   mat.onBeforeCompile = (shader) => {
@@ -125,11 +125,11 @@ export function criarMaterialFruto(wind: WindUniforms, vento?: UniformesVentoPor
     shader.uniforms.uWindDir = wind.dir;
     shader.uniforms.uWindForce = wind.force;
     shader.uniforms.uDestaque = UNIFORME_DESTAQUE;
-    if (vento) ligarVentoCopa(shader.uniforms, wind, vento);
+    ligarVentoCopa(shader.uniforms, wind, vento);
     shader.vertexShader =
       'uniform float uWindTime;\nuniform vec2 uWindDir;\nuniform float uWindForce;\nattribute vec4 aBase;\n' +
       'attribute float aDestaque;\nuniform float uDestaque;\nvarying float vDestaque;\n' +
-      (vento ? topoVentoCopa(shader.vertexShader, true) : '') +
+      topoVentoCopa(shader.vertexShader, true) +
       shader.vertexShader.replace(
         '#include <color_vertex>',
         `#include <color_vertex>
@@ -139,18 +139,12 @@ export function criarMaterialFruto(wind: WindUniforms, vento?: UniformesVentoPor
         `#include <begin_vertex>
         #ifdef USE_INSTANCING
         if (aBase.w > 0.0) {
-          // A mesma conta da copa rígida (world.makeLeafMaterial), em metros do mundo.
-          vec3 baseCopa = aBase.xyz;
-          float hCopa = clamp(baseCopa.y / 6.0, 0.0, 1.0);
-          float forcaLimitada = min(uWindForce, 1.6);
-          float forcaTronco = clamp((uWindForce - 0.35) / 1.2, 0.0, 1.0) * 0.85;
-          // V3b: o vaivém e a brisa da copa (sim/vento_copa), a mesma conta.
-          float ondaCopa = ${vento ? 'copaOnda(baseCopa)' : '0.75 + 0.25 * sin(uWindTime * 1.0 + baseCopa.x * 0.45 + baseCopa.z * 0.33)'};
-          float windSway = forcaTronco * hCopa * hCopa * ondaCopa
-            + sin(uWindTime * 1.6 + baseCopa.x * 0.5 + baseCopa.z * 0.4) * 0.1 * forcaLimitada;
-          vec2 dirV = length(uWindDir) > 0.0001 ? normalize(uWindDir) : vec2(0.0);
-          vec2 desl = dirV * (windSway * aBase.w${vento ? ' + copaBrisa(baseCopa.xz)' : ''})${vento ? ' + soproCopa(baseCopa.xz)' : ''}; // B38: o sopro do bote, como a copa
-          transformed.xz += desl / vec2(instanceMatrix[0][0], instanceMatrix[2][2]);
+          // B50: a mesma dobra da copa (sim/dobra_arvore) no ponto do fruto, no
+          // mundo: a altura acima da base da árvore e a distância ao eixo dela;
+          // aBase.w é a rigidez da árvore × o balanço do fruto (sim/frutos).
+          vec3 frutoMundo = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
+          vec3 frutoDobra = dobraNoMundo(frutoMundo.y - aBase.y, length(frutoMundo.xz - aBase.xz), dobraDaArvoreK(aBase.xyz, aBase.w));
+          transformed += frutoDobra / vec3(instanceMatrix[0][0], instanceMatrix[1][1], instanceMatrix[2][2]);
         }
         #endif`,
       );
@@ -159,7 +153,7 @@ export function criarMaterialFruto(wind: WindUniforms, vento?: UniformesVentoPor
       `#include <emissivemap_fragment>${GLSL_DESTAQUE_FRAGMENTO}`,
     );
   };
-  mat.customProgramCacheKey = () => (vento ? 'fruto-vento-copa-e3c' : 'fruto-vento-e3c');
+  mat.customProgramCacheKey = () => 'fruto-dobra-b50';
   return mat;
 }
 

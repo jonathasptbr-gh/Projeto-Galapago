@@ -446,7 +446,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
         casca.vertexShader.indexOf('transformed.xz += dirVento'),
       );
       expect(copa.vertexShader.indexOf('vOclusaoMundo =')).toBeLessThan(
-        copa.vertexShader.indexOf('transformed.xz += dirCopa'),
+        copa.vertexShader.indexOf('transformed += dobraCopa'),
       );
       expect(sistema.materiais.casca.customProgramCacheKey()).toBe('casca-vento|neve-obj|oclusao-casca');
       expect(sistema.materiais.copa.customProgramCacheKey()).toBe('leaf-0.3-9-r-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore');
@@ -468,7 +468,9 @@ describe('flora detalhada — cena three sem WebGL', () => {
       const salgueiro = compilar(sistema.materiais.copaSalgueiro);
       expect(salgueiro.vertexShader).toContain('attribute vec3 aPendulo;');
       expect(salgueiro.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');
-      expect(salgueiro.vertexShader.indexOf('transformed.xz += dirCopa * windSway;')).toBeLessThan(
+      // B50: a cortina dobra com o galho de onde pende, e o pêndulo soma depois.
+      expect(salgueiro.vertexShader).toContain('float alturaDobra = position.y + max(aPendulo.x, 0.0);');
+      expect(salgueiro.vertexShader.indexOf('transformed += dobraCopa;')).toBeLessThan(
         salgueiro.vertexShader.indexOf('transformed.xz += pendDesl;'),
       );
       // AC12: o sopro atrasado por mecha é declarado antes do main, depois dos uniformes do sopro.

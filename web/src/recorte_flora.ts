@@ -39,10 +39,10 @@ const MIN_BALDES = 12;
  * Raio de recorte de uma instância: `r` é o raio da esfera da geometria já
  * na escala do mundo, `s` a escala da instância no mundo (o deslocamento do
  * vértice feito ANTES da matriz da instância anda `s` vezes).
- * - árvore (tronco, copa): o balanço rígido (`world.makeLeafMaterial`,
- *   local: `forcaTronco` ≤ 0,85 × h² ≤ 1 × onda ≤ 1, + 0,1 × 1,6) ≤ 1,01 u na
- *   escala da instância; a brisa (`COPA_TETO`) ≤ 0,25 u e a passagem, no
- *   mundo; o pêndulo das cortinas do salgueiro, teto 0,8 u local
+ * - árvore (tronco, copa): a dobra (B50, `sim/dobra_arvore`: vento forte,
+ *   brisa, sopro e as pontas) tem teto `DOBRA_TETO` = 1,2 u no mundo, dentro
+ *   de 1,05 × s + 0,6 nas árvores de escala ≥ 0,57 (as menores passam até
+ *   ~0,1 u da folga só no topo, na rajada mais forte); o pêndulo das cortinas do salgueiro, teto 0,8 u local
  *   (`PORTE_CORTINA`). A curva da beira já está na esfera da envolta (1,8×) e
  *   a queda da copa T3 recolhe o cartão inteiro num ponto (sem área).
  * - samambaia e sub-bosque: a fronde gira inteira pela base até 0,6 rad (a

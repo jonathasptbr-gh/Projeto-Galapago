@@ -2099,6 +2099,26 @@ document.getElementById('testeLevarMoita')?.addEventListener('click', (ev) => {
   corpo.comandar({ acao: 'mover', alvo, pontos: [alvo], direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
   b.textContent = `LEVAR A UMA MOITA: ${NOME_ABRIGO[p.especie] ?? p.especie.toUpperCase()} A ${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M`;
 });
+// B50 (teste): leva ela ao lado do salgueiro mais perto da janela (as cortinas em pêndulo).
+document.getElementById('testeSalgueiro')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  const veg = mapaJanela ? (vegetacaoDoMapa.get(mapaJanela) ?? gerarVegetacaoDaJanela(mapaJanela)) : undefined;
+  if (!corpo || !veg) return;
+  const aqui = paraCena(corpo.pos);
+  let melhor: { x: number; z: number } | null = null, d2 = Infinity;
+  for (const a of veg.arvores) {
+    if (a.especie !== 'salgueiro' || a.especieF1) continue;
+    const d = (a.x - aqui.x) ** 2 + (a.z - aqui.z) ** 2;
+    if (d < d2) { d2 = d; melhor = a; }
+  }
+  if (!melhor) {
+    b.textContent = 'LEVAR A UM SALGUEIRO: NENHUM NA JANELA';
+    return;
+  }
+  corpo.cancelarRota();
+  corpo.pos = simDeMundo(melhor.x, melhor.z + 3);
+  b.textContent = `LEVAR A UM SALGUEIRO: ${Math.round(Math.sqrt(d2))} M`;
+});
 document.getElementById('motivoTeste')?.addEventListener('click', (ev) => {
   CACADORES_TESTE.motivo = proximoMotivo(CACADORES_TESTE.motivo);
   (ev.currentTarget as HTMLElement).textContent = `MOTIVO (TESTE): ${rotuloMotivo(CACADORES_TESTE.motivo)}`;

@@ -28,6 +28,7 @@ import calendarioJson from '../data/calendario.json';
 import registroFlora from '../../../dados/flora_especies.json';
 import { hash2 } from './mapa/ruido';
 import { curvarPonto, type CurvaArvore } from './curva_arvore';
+import { rigidezDaArvore } from './dobra_arvore';
 
 /** E3c: `podre` é o fruto comível no chão depois dos dias bons (faz mal leve). */
 export type FaseFruto = 'nada' | 'flor' | 'verde' | 'maduro' | 'chao' | 'podre';
@@ -410,7 +411,7 @@ export const PASSO_FRUTO = 12;
 /*
  * Layout de um fruto (12 floats):
  *  0..2  ponto no galho (mundo)     3..5  ponto no chão (mundo; y = chão)
- *  6..8  base da árvore (mundo)     9     escala horizontal da árvore (vento)
+ *  6..8  base da árvore (mundo)     9     rigidez da árvore × balanço (vento, B50)
  *  10    índice da espécie          11    semente inteira do fruto (gera h1..h3)
  * O y do chão é NaN quando o fruto cairia na água (ele some em vez de cair).
  */
@@ -486,7 +487,7 @@ export function pontosDoFruto(
       saida.push(
         gx, gy, gz,
         cx, naAgua ? NaN : chao(cx, cz), cz,
-        arv.x, arv.y, arv.z, sx * (arv.balanco ?? 1),
+        arv.x, arv.y, arv.z, rigidezDaArvore(sx, sy) * (arv.balanco ?? 1),
         ie, Math.floor(hash2(qx, qz, sal + 5) * 0x7fffff),
       );
       n++;
@@ -552,7 +553,7 @@ export interface BuffersFruto {
   matrizes: Float32Array;
   /** RGB por instância. */
   cores: Float32Array;
-  /** Base da árvore e escala horizontal dela (0 = no chão, sem vento). */
+  /** Base da árvore e a rigidez dela × o balanço (B50; 0 = no chão, sem vento). */
   bases: Float32Array;
   /** E3c: o destaque (0..1) por instância. */
   destaques: Float32Array;

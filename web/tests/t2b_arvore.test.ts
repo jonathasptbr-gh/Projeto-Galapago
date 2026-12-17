@@ -144,11 +144,22 @@ describe('T2b — salgueiro cheio e cortinas em pêndulo', () => {
         if (forca <= 0.35) expect(max, `força ${forca}, ℓ ${l}`).toBeGreaterThan(3 * copaMax(forca));
         else expect(max).toBeGreaterThan(0.1);
         // A rajada que passa pela árvore (as bandas do V2, as da grama) a empurra mais.
-        expect(Math.abs(balancoDaCortina(l, l, forca, 3, 7, 1.3, 1).x)).toBeGreaterThan(Math.abs(balancoDaCortina(l, l, forca, 3, 7, 1.3, 0).x));
+        let comRajada = 0, semRajada = 0;
+        for (let t = 0; t < 20; t += 0.1) {
+          comRajada = Math.max(comRajada, Math.abs(balancoDaCortina(l, l, forca, t, 7, 1.3, 1).x));
+          semRajada = Math.max(semRajada, Math.abs(balancoDaCortina(l, l, forca, t, 7, 1.3, 0).x));
+        }
+        expect(comRajada).toBeGreaterThan(semRajada);
         expect(max - Math.min(min, max), 'vaivém').toBeGreaterThan(0);
         expect(balancoDaCortina(0, l, forca, 3, 7, 1.3)).toEqual({ x: 0, y: 0 }); // preso no galho
-        // Linear na queda: meio da cortina anda metade da ponta.
-        expect(balancoDaCortina(l / 2, l, forca, 3, 7, 1.3).x).toBeCloseTo(balancoDaCortina(l, l, forca, 3, 7, 1.3).x / 2, 9);
+        // B50: parábola na queda (o meio anda ~¼ da ponta, com a fase atrasada até ela).
+        let meio = 0, ponta = 0;
+        for (let t = 0; t < 20; t += 0.05) {
+          meio = Math.max(meio, Math.abs(balancoDaCortina(l / 2, l, forca, t, 7, 1.3).x));
+          ponta = Math.max(ponta, Math.abs(balancoDaCortina(l, l, forca, t, 7, 1.3).x));
+        }
+        expect(meio / ponta).toBeGreaterThan(0.2);
+        expect(meio / ponta).toBeLessThan(0.3);
       }
     }
   });

@@ -62,13 +62,11 @@ describe('AC14 — chaves de medição da copa T3', () => {
     for (const mat of [m.t3.copa, m.t3.copaSalgueiro, m.t3.copaPerene!]) {
       const pre = m.t3.pre.get(mat)!;
       const ligado = compilar(mat);
-      expect(ligado.vertexShader).toContain('transformed.xz += dirCopa * windSway;');
-      expect(ligado.vertexShader).toContain('transformed.xz += soproCopaL;');
+      expect(ligado.vertexShader).toContain('transformed += dobraCopa;');
       OTIM.copaVentoNoVertice = false;
       const cor = compilar(mat);
       const pp = compilar(pre);
-      expect(cor.vertexShader).not.toContain('dirCopa * windSway;');
-      expect(cor.vertexShader).not.toContain('+= soproCopaL;');
+      expect(cor.vertexShader).not.toContain('transformed += dobraCopa;');
       expect(pp.vertexShader).toBe(cor.vertexShader);
       expect(cor.vertexShader).toContain('curvarPonto(');
       expect(cor.vertexShader).toContain('aT3.xy * aT3.z');

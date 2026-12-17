@@ -10,10 +10,10 @@ import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
  * teto de duas propostas do estudo no aparelho:
  *
  * - `copaVentoNoVertice`: desligada, a copa T3 (cor e a gêmea do pré-passe,
- *   o mesmo texto de vértice) não soma o balanço do vento por árvore
- *   (`windSway` e o sopro do bote, `makeLeafMaterial`). Esse deslocamento é UM
- *   por árvore (só depende da base da instância e do tempo), mas é calculado em
- *   cada vértice da copa, duas vezes (pré-passe e cor). A diferença medida é o
+ *   o mesmo texto de vértice) não soma a dobra do vento (B50, `dobraCopa`,
+ *   `makeLeafMaterial`). O termo dela é UM por árvore (`dobraDaArvore`: só
+ *   depende da base da instância e do tempo), mas é calculado em cada vértice
+ *   da copa, duas vezes (pré-passe e cor); o vértice só soma os pesos. A diferença medida é o
  *   teto do que o "vento por árvore" (a conta uma vez por instância, fora do
  *   vértice) pouparia; a imagem do bloco fica sem balanço.
  * - `copaSombraCincoAmostras`: desligada, a copa T3 lê a sombra do sol com uma
@@ -26,10 +26,10 @@ import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
  */
 
 /**
- * O balanço por árvore da copa rígida (`world.makeLeafMaterial`): as duas
- * somas, que outros trechos (o pêndulo do salgueiro) separam no texto.
+ * A dobra da copa (`world.makeLeafMaterial`, B50: o termo por árvore e os
+ * pesos do vértice), numa soma só; o pêndulo do salgueiro vem depois e fica.
  */
-const VENTO_POR_ARVORE = ['transformed.xz += dirCopa * windSway;', 'transformed.xz += soproCopaL;'];
+const VENTO_POR_ARVORE = ['transformed += dobraCopa;'];
 
 /** O estado das duas chaves na chave do programa ('' com as duas ligadas: a chave de hoje). */
 export function estadoChavesDaCopa(): string {
