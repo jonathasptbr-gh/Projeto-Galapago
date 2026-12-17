@@ -151,7 +151,7 @@ body.teclado #tecladoDica { display: block; }
   pointer-events: none;
 }
 /*
- * R9 (BARRA: NOVA): barra minimalista na base — cores sólidas, sem margem,
+ * R9 (BARRA: R9; a base da FÍSICA): barra minimalista na base — cores sólidas, sem margem,
  * sem texto. A sombra (#molduraVida) é sempre o máximo; a VIDA é a faixa
  * vermelha grossa (#caixaVida); o rastro claro (#rastroVida) é o golpe que
  * acabou de entrar. A linha fome | sede | sono corre por dentro da vida, só
@@ -190,6 +190,45 @@ body.teclado #tecladoDica { display: block; }
 }
 #necessidades.nova #iconesNec span { animation: estadoPulsa 1.6s ease-in-out infinite; }
 @keyframes estadoPulsa { 50% { opacity: 0.45; transform: scale(0.8); } }
+/*
+ * R12 (BARRA: FÍSICA, o padrão): a R9 com corpo. A faixa vermelha é uma
+ * cápsula e a linha fome | sede | sono corre DENTRO dela, com margem nos
+ * quatro lados (medidas em `barra.fisica`, postas como variáveis por
+ * `sobrevivencia.ts`; a margem das pontas encolhe com a vida curta).
+ * Sombreamento discreto: gradiente vertical (claro em cima, escuro embaixo),
+ * brilho fino no topo, a pista da linha afundada (sombra interna) e uma
+ * sombra externa curta. Símbolos de formas básicas no lugar dos emojis.
+ */
+#necessidades .simbolo { display: none; }
+#necessidades.fisica .simbolo { display: block; overflow: visible; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)); }
+#necessidades.fisica .emoji { display: none; }
+#necessidades.fisica #molduraVida {
+  height: var(--fis-altura); border-radius: var(--fis-raio);
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.4));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+#necessidades.fisica #rastroVida { border-radius: var(--fis-raio); background: linear-gradient(to bottom, #ffcabf, #ffb4a8 55%, #e8988b); }
+#necessidades.fisica #caixaVida {
+  box-sizing: border-box; border-radius: var(--fis-raio); gap: var(--fis-vao);
+  padding: var(--fis-margem-topo) min(var(--fis-margem-lado), calc(var(--vida, 1) * var(--fis-margem-max) * 100%));
+  background: linear-gradient(to bottom, #e65050 0%, #d62828 50%, #b01f1f 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+#necessidades.fisica .trecho {
+  height: 100%; border-radius: var(--fis-raio-linha);
+  background: linear-gradient(to bottom, #260505, #3a0a0a);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.75), 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+#necessidades.fisica .trecho s { height: 100%; border-radius: var(--fis-raio-linha); overflow: hidden; }
+#necessidades.fisica .trecho i { border-radius: var(--fis-raio-linha); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.2); }
+#necessidades.fisica [data-nec="fome"] i { background: linear-gradient(to bottom, #ffd75f, #ffc61a 55%, #d9a816); }
+#necessidades.fisica [data-nec="sede"] i { background: linear-gradient(to bottom, #56b4ff, #1e9bff 55%, #1a84d9); }
+#necessidades.fisica [data-nec="sono"] i { background: linear-gradient(to bottom, #d2a9ff, #c38cff 55%, #a677d9); }
+/* O símbolo do alerta fica por cima da pista (a pista corta só o cheio). */
+#necessidades.fisica .trecho em { z-index: 1; }
+/* Os quatro estados juntos cabem na margem de 12 % da tela de 411 px. */
+#necessidades.fisica #iconesNec { gap: 2px; }
+#necessidades.fisica #iconesNec .simbolo { width: 10px; height: 10px; }
 /* E1b (BARRA: ANTIGA, para comparar): caixa amarela com moldura e ícones fixos. */
 #necessidades.antiga #molduraVida {
   height: 18px; border-radius: 5px;

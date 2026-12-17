@@ -191,9 +191,23 @@ números provisórios no bloco `barra` de
   sobre ele; zerado, pisca mais rápido. **Vida ferida:** a faixa encurta e o
   pedaço perdido fica em tom claro (`#ffb4a8`) por 0,6 s e some em ~0,8 s.
   **Estados** (❄️ frio, ☀️ calor, 🔥 queimadura, ☠️ envenenado): um ícone
-  pequeno por estado, à esquerda da ponta da vida, pulsando. **BARRA: NOVA /
-  ANTIGA** (⚙ › SOBREVIVÊNCIA, salvo em `galapago-barra-antiga`) volta a
-  caixa amarela do E1b para comparar. Ligada, a barra da estamina some:
+  pequeno por estado, à esquerda da ponta da vida, pulsando.
+- **Barra física (R12, o padrão):** a mesma barra com corpo. A vida é uma
+  **cápsula** de 18 px (raio 9) e a linha fome | sede | sono corre **dentro**
+  dela, com **margem de 4 px em cima e embaixo e 5 px nas pontas** (no
+  máximo 15 % da largura da vida, para a vida curta); linha e trechos têm
+  raio concêntrico de 5 px e 2 px de vão entre si (bloco `barra.fisica`,
+  geometria em `formaFisica`). **Sombreamento** discreto, só CSS: gradiente
+  vertical (claro em cima, escuro embaixo) no corpo, no rastro e no cheio de
+  cada trecho, brilho de 1 px no topo, a pista da linha afundada (sombra
+  interna) e sombra externa de 1–2 px. **Símbolos** de formas básicas em
+  SVG, na cor sólida do trecho (`SIMBOLOS` em `sim/barra`): fome
+  **círculo**, sede **gota**, sono **meia-lua**; frio **floco de 3 traços**
+  (azul-gelo), calor **círculo com 8 raios** (laranja), queimadura
+  **triângulo** (laranja-fogo), envenenado **X** (verde). Os emojis ficam só
+  na R9 e na ANTIGA. **BARRA: FÍSICA → R9 → ANTIGA** (⚙ › SOBREVIVÊNCIA,
+  salvo em `galapago-barra-estilo`; a escolha antiga de
+  `galapago-barra-antiga` é respeitada) compara as três. Ligada, a barra da estamina some:
   **não há estamina separada**, os três trechos são a energia.
 - **Receitas** (por dia de jogo de 386 s reais; o pulo e as habilidades por
   vez): **sede = movimento** (parado 0,15, andando 0,4, trote 0,55, sprint
@@ -235,9 +249,10 @@ números provisórios no bloco `barra` de
   caixa e apaga a queimadura. Testes da barra (R9): **FERIR A VIDA EM 30 %**
   (o rastro e a sombra; não mata), **ZERAR TRECHO: FOME → SEDE → SONO** (um
   por toque: o ícone piscando; o sono zerado a apaga, para testar o acordar
-  pelo toque), **ESTADO (TESTE): OFF → FRIO → CALOR → ENVENENADO** (força a
-  temperatura ou o veneno de verdade: o ícone na ponta, o dano e o gasto) e
-  **BARRA: NOVA / ANTIGA**.
+  pelo toque), **ESTADO (TESTE): OFF → FRIO → CALOR → QUEIMADURA →
+  ENVENENADO → TODOS** (força a temperatura, a queimadura ou o veneno de
+  verdade: o ícone na ponta, o dano e o gasto; TODOS acende os quatro
+  juntos) e **BARRA: FÍSICA / R9 / ANTIGA**.
 - **Tamanho (B35):** o porte sai sempre da medida de nascença do lobo
   (`porteDoLobo`); desligar volta à escala normal. A chave antiga
   `galapago-bola-de-pelo` do E1 é apagada no boot.

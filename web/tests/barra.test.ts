@@ -5,6 +5,8 @@ import acoesJson from '../src/data/acoes.json';
 import terrenosJson from '../src/data/terrenos.json';
 import {
   CHAVES_ANTIGAS,
+  ICONES,
+  NECESSIDADES,
   Necessidades,
   energiaDoSprint,
   fraseDaMorte,
@@ -13,7 +15,17 @@ import {
   type DefsNecessidades,
 } from '../src/sim/necessidades';
 import { CicloDeVida } from '../src/sim/fases';
-import { geometriaBarra, passoRastro, rastroInicial } from '../src/sim/barra';
+import {
+  CAIXA_SIMBOLO,
+  COR_SIMBOLO,
+  SIMBOLOS,
+  formaFisica,
+  geometriaBarra,
+  passoRastro,
+  rastroInicial,
+  svgDoSimbolo,
+  type Retangulo,
+} from '../src/sim/barra';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { Mundo, type Terrenos } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
@@ -410,5 +422,89 @@ describe('B35 — desligar a SOBREVIVÊNCIA volta o lobo ao tamanho normal', () 
   it('a bola de pelo guardada pelo E1 é apagada; a opção nasce desligada', () => {
     expect(CHAVES_ANTIGAS).toContain('galapago-bola-de-pelo');
     expect(sobrevivenciaLigada(null)).toBe(false);
+  });
+});
+
+describe('R12 — barra física: a linha dentro do corpo, cantos e símbolos', () => {
+  const F = B.fisica;
+  const dentro = (a: Retangulo, b: Retangulo): boolean =>
+    a.x >= b.x - 1e-9 && a.y >= b.y - 1e-9 && a.x + a.w <= b.x + b.w + 1e-9 && a.y + a.h <= b.y + b.h + 1e-9;
+
+  it('a linha interna fica dentro da vermelha, com margem nos quatro lados', () => {
+    // 411 px CSS de tela (o celular do operador), a barra em 76 % dela.
+    for (const vida of [1, 0.6, 0.3, 0.1]) {
+      const g = formaFisica(F, 312, vida);
+      expect(dentro(g.linha, g.corpo)).toBe(true);
+      const esq = g.linha.x - g.corpo.x;
+      const dir = g.corpo.x + g.corpo.w - (g.linha.x + g.linha.w);
+      const cima = g.linha.y - g.corpo.y;
+      const baixo = g.corpo.y + g.corpo.h - (g.linha.y + g.linha.h);
+      for (const m of [esq, dir, cima, baixo]) expect(m).toBeGreaterThan(0);
+      expect(cima).toBeCloseTo(F.margem_topo_px, 9);
+      expect(baixo).toBeCloseTo(F.margem_topo_px, 9);
+      expect(esq).toBeCloseTo(dir, 9);
+      // Os trechos ficam na linha, em ordem, com o vão entre eles.
+      for (const t of g.trechos) expect(dentro(t, g.linha)).toBe(true);
+      expect(g.trechos[1].x).toBeGreaterThan(g.trechos[0].x + g.trechos[0].w);
+      expect(g.trechos[2].x + g.trechos[2].w).toBeCloseTo(g.linha.x + g.linha.w, 9);
+    }
+    // Cheia, a margem das pontas é a do dado; vida curta encolhe a margem, não a inverte.
+    expect(formaFisica(F, 312, 1).linha.x).toBeCloseTo(F.margem_lado_px, 9);
+    const curta = formaFisica(F, 312, 0.05);
+    expect(curta.linha.x).toBeLessThan(F.margem_lado_px);
+    expect(curta.linha.w).toBeGreaterThan(0);
+    // A linha da R12 tem altura de sobra para o símbolo não engolir a pista.
+    expect(F.altura_px - 2 * F.margem_topo_px).toBeGreaterThanOrEqual(8);
+  });
+
+  it('os raios dos cantos: corpo cápsula, linha e trechos concêntricos', () => {
+    const g = formaFisica(F, 312, 1);
+    expect(g.corpo.r).toBe(F.raio_corpo_px);
+    expect(g.corpo.r).toBeLessThanOrEqual(g.corpo.h / 2);
+    expect(g.sombra.r).toBe(g.corpo.r);
+    expect(g.linha.r).toBeCloseTo(F.raio_corpo_px - F.margem_topo_px, 9);
+    expect(g.linha.r).toBeGreaterThan(0);
+    expect(g.linha.r).toBeLessThanOrEqual(g.linha.h / 2);
+    for (const t of g.trechos) expect(t.r).toBe(g.linha.r);
+    // Vida curtíssima: nenhum raio passa da metade do lado.
+    const z = formaFisica(F, 312, 0.01);
+    for (const r of [z.corpo, z.linha, ...z.trechos]) expect(r.r).toBeLessThanOrEqual(Math.min(r.w, r.h) / 2 + 1e-9);
+    expect(formaFisica(F, 312, 0).corpo.w).toBe(0);
+  });
+
+  it('a sombra do máximo e o rastro continuam: a sombra é a largura inteira, o rastro cobre o golpe', () => {
+    const g = formaFisica(F, 312, 0.4);
+    expect(g.sombra.w).toBe(312);
+    expect(g.corpo.w).toBeCloseTo(312 * 0.4, 9);
+    let r = rastroInicial(1);
+    r = passoRastro(r, 0.4, 1 / 60, B.rastro_segura_s, B.rastro_cai_s);
+    const geo = geometriaBarra({ fome: 0.4, sede: 0.4, sono: 0.4, vida: 0.4, icones: [] }, r.valor, B.alerta_baixo);
+    expect(geo.sombra).toBe(1);
+    expect(geo.rastro).toBe(1);
+    expect(geo.vida).toBe(0.4);
+  });
+
+  it('os símbolos existem para cada necessidade e cada estado, só formas básicas na caixa 12 × 12', () => {
+    for (const nome of [...NECESSIDADES, ...ICONES]) {
+      const s = SIMBOLOS[nome];
+      expect(s.length).toBeGreaterThan(0);
+      expect(COR_SIMBOLO[nome]).toMatch(/^#[0-9a-f]{6}$/);
+      for (const t of s) {
+        expect(t.d).toMatch(/^M/);
+        const nums = t.d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+        for (const n of nums) {
+          expect(n).toBeGreaterThanOrEqual(0);
+          expect(n).toBeLessThanOrEqual(CAIXA_SIMBOLO);
+        }
+      }
+      const svg = svgDoSimbolo(nome, B.fisica.simbolo_px);
+      expect(svg).toContain(`viewBox="0 0 ${CAIXA_SIMBOLO} ${CAIXA_SIMBOLO}"`);
+      expect(svg).toContain(COR_SIMBOLO[nome]);
+    }
+    // Os de necessidade usam a cor sólida do trecho (a do R9).
+    expect(COR_SIMBOLO).toMatchObject({ fome: '#ffc61a', sede: '#1e9bff', sono: '#c38cff' });
+    // Cada símbolo é diferente dos outros.
+    const formas = new Set(Object.values(SIMBOLOS).map((s) => s.map((t) => t.d).join('|')));
+    expect(formas.size).toBe(NECESSIDADES.length + ICONES.length);
   });
 });

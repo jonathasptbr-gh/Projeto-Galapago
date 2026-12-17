@@ -26,7 +26,7 @@ import type { Corpo } from './sim/corpo';
 import { CHAVE_DIETA, NOME_DIETA, NOME_ITEM, aproveitamento, come, dietaInicial, nutricao, podePastar, proximaDieta, type Dieta, type ItemEscada } from './sim/dieta';
 import type { EspecieMicro } from './sim/microfauna';
 import { decidirDormir, passoMolhado, podeDormirPorToque, ritmoDoSono, temperaturaDoCalor, temperaturaSentida, type Ambiente } from './sim/frio_sono';
-import { geometriaBarra, passoRastro, rastroInicial } from './sim/barra';
+import { geometriaBarra, passoRastro, formaFisica, rastroInicial, svgDoSimbolo } from './sim/barra';
 
 /**
  * SOBREVIVÊNCIA (esqueleto): a barra na tela, a opção em ⚙, a morte e o
@@ -41,6 +41,9 @@ import { geometriaBarra, passoRastro, rastroInicial } from './sim/barra';
  * R9 (BARRA: NOVA): faixa vermelha grossa com a linha por dentro, só em
  * cor; ícone do trecho só no alerta; rastro claro do golpe e sombra do
  * máximo; estados na ponta esquerda (geometria em `sim/barra`).
+ * R12 (BARRA: FÍSICA, o padrão): a mesma barra com a linha dentro do corpo
+ * (margem nos quatro lados), cantos arredondados, sombreamento discreto e
+ * símbolos de formas básicas no lugar dos emojis (`SIMBOLOS` em `sim/barra`).
  *
  * E2 → E3b: na beira da água ela bebe sozinha; come o que foi marcado (e vai
  * até lá sozinha com a afinidade alta) ou, com o instinto de fome, o comível
@@ -55,11 +58,20 @@ import { geometriaBarra, passoRastro, rastroInicial } from './sim/barra';
  */
 const DEFS = necessidadesJson as unknown as DefsNecessidades;
 const CHAVE_RELOGIO = 'galapago-relogio-teste';
-/** R9: BARRA: NOVA / ANTIGA (botão de comparação; `1` = antiga). */
+/** R9: a chave antiga do BARRA: NOVA / ANTIGA (`1` = antiga), lida só para migrar. */
 const CHAVE_BARRA_ANTIGA = 'galapago-barra-antiga';
-/** R9 (teste): o estado forçado pelo botão ESTADO (TESTE). */
-const ESTADOS_TESTE = [null, 'frio', 'calor', 'veneno'] as const;
-const NOME_ESTADO_TESTE = { frio: 'FRIO', calor: 'CALOR', veneno: 'ENVENENADO' } as const;
+/** R12: BARRA: FÍSICA → R9 → ANTIGA (botão de comparação). */
+const CHAVE_BARRA_ESTILO = 'galapago-barra-estilo';
+const ESTILOS_BARRA = ['fisica', 'r9', 'antiga'] as const;
+type EstiloBarra = (typeof ESTILOS_BARRA)[number];
+const NOME_ESTILO_BARRA = { fisica: 'FÍSICA', r9: 'R9', antiga: 'ANTIGA' } as const;
+function estiloBarraGuardado(novo: string | null, antigo: string | null): EstiloBarra {
+  if ((ESTILOS_BARRA as readonly string[]).includes(novo ?? '')) return novo as EstiloBarra;
+  return antigo === '1' ? 'antiga' : 'fisica';
+}
+/** R9 (teste): o estado forçado pelo botão ESTADO (TESTE); R12: + QUEIMADURA e TODOS, para ver os símbolos. */
+const ESTADOS_TESTE = [null, 'frio', 'calor', 'queimadura', 'veneno', 'todos'] as const;
+const NOME_ESTADO_TESTE = { frio: 'FRIO', calor: 'CALOR', queimadura: 'QUEIMADURA', veneno: 'ENVENENADO', todos: 'TODOS' } as const;
 
 export interface Sobrevivencia {
   /** Um quadro: `dt` em segundos reais. */
@@ -197,7 +209,7 @@ export function criarSobrevivencia(opts: {
   const caixaVida = document.getElementById('caixaVida');
   const rastroVida = document.getElementById('rastroVida');
   let rastro = rastroInicial(nec.vida);
-  let barraAntiga = lerPreferencia(CHAVE_BARRA_ANTIGA) === '1';
+  let estiloBarra = estiloBarraGuardado(lerPreferencia(CHAVE_BARRA_ESTILO), lerPreferencia(CHAVE_BARRA_ANTIGA));
   /** R9 (teste): o próximo trecho que ZERAR TRECHO zera. */
   let zerarProximo = 0;
   /** R9 (teste): o estado forçado (FRIO, CALOR, ENVENENADO) ou `null`. */
@@ -212,6 +224,31 @@ export function criarSobrevivencia(opts: {
   for (const nome of ICONES) {
     const el = caixa?.querySelector<HTMLElement>(`[data-icone="${nome}"]`);
     if (el) icones.set(nome, el);
+  }
+  // R12: cada ícone ganha o símbolo vetorial ao lado do emoji; o CSS mostra
+  // um ou outro conforme a barra (FÍSICA: símbolo; R9 e ANTIGA: emoji).
+  const FIS = DEFS.barra.fisica;
+  const vestirSimbolo = (el: Element | null | undefined, nome: Parameters<typeof svgDoSimbolo>[0]): void => {
+    if (!el || el.querySelector('.simbolo')) return;
+    const emoji = document.createElement('span');
+    emoji.className = 'emoji';
+    emoji.textContent = el.textContent;
+    el.textContent = '';
+    el.append(emoji);
+    el.insertAdjacentHTML('beforeend', svgDoSimbolo(nome, FIS.simbolo_px));
+  };
+  for (const [nome, el] of trechos) vestirSimbolo(el.trecho.querySelector('em'), nome as Parameters<typeof svgDoSimbolo>[0]);
+  for (const [nome, el] of icones) vestirSimbolo(el, nome as Parameters<typeof svgDoSimbolo>[0]);
+  if (caixa) {
+    // As medidas da física vêm dos dados (`barra.fisica`); o CSS as lê por variável.
+    const s = caixa.style;
+    s.setProperty('--fis-altura', `${FIS.altura_px}px`);
+    s.setProperty('--fis-margem-topo', `${FIS.margem_topo_px}px`);
+    s.setProperty('--fis-margem-lado', `${FIS.margem_lado_px}px`);
+    s.setProperty('--fis-margem-max', `${FIS.margem_lado_max_vida}`);
+    s.setProperty('--fis-raio', `${FIS.raio_corpo_px}px`);
+    s.setProperty('--fis-raio-linha', `${formaFisica(FIS, 1000, 1).linha.r}px`);
+    s.setProperty('--fis-vao', `${FIS.vao_trechos_px}px`);
   }
   const energiaEl = document.getElementById('energyWrap');
   const morteEl = document.getElementById('morte');
@@ -274,13 +311,15 @@ export function criarSobrevivencia(opts: {
       estadoBtn.disabled = !ligada;
     }
     if (barraBtn) {
-      barraBtn.textContent = `BARRA: ${barraAntiga ? 'ANTIGA' : 'NOVA'}`;
-      barraBtn.classList.toggle('on', barraAntiga);
+      barraBtn.textContent = `BARRA: ${NOME_ESTILO_BARRA[estiloBarra]}`;
+      barraBtn.classList.toggle('on', estiloBarra !== 'fisica');
     }
     if (caixa) {
       caixa.hidden = !ligada;
-      caixa.classList.toggle('nova', !barraAntiga);
-      caixa.classList.toggle('antiga', barraAntiga);
+      // R12: a FÍSICA é a R9 (`nova`) com a classe `fisica` por cima.
+      caixa.classList.toggle('nova', estiloBarra !== 'antiga');
+      caixa.classList.toggle('fisica', estiloBarra === 'fisica');
+      caixa.classList.toggle('antiga', estiloBarra === 'antiga');
     }
     // E1b: ligada, a estamina deixa de existir (a energia é a linha da barra).
     if (energiaEl) energiaEl.hidden = ligada;
@@ -316,7 +355,11 @@ export function criarSobrevivencia(opts: {
   };
   const desenharBarras = (): void => {
     const g = geometriaBarra(nec.estado(), rastro.valor, DEFS.barra.alerta_baixo);
-    if (caixaVida) caixaVida.style.width = pctW(g.vida);
+    if (caixaVida) {
+      caixaVida.style.width = pctW(g.vida);
+      // R12: a margem das pontas encolhe com a vida curta (`--fis-margem-max`).
+      caixaVida.style.setProperty('--vida', g.vida.toFixed(3));
+    }
     for (const t of g.trechos) {
       const el = trechos.get(t.nome);
       if (!el) continue;
@@ -400,13 +443,15 @@ export function criarSobrevivencia(opts: {
   // R9 (teste): ESTADO OFF → FRIO → CALOR → ENVENENADO (o ícone na ponta, com o dano de verdade).
   estadoBtn?.addEventListener('click', () => {
     estadoTeste = ESTADOS_TESTE[(ESTADOS_TESTE.indexOf(estadoTeste) + 1) % ESTADOS_TESTE.length];
-    if (estadoTeste === 'veneno') nec.envenenar(DEFS.barra.veneno_max_s);
+    if (estadoTeste === 'veneno' || estadoTeste === 'todos') nec.envenenar(DEFS.barra.veneno_max_s);
     else nec.venenoS = 0;
+    if (estadoTeste === 'queimadura' || estadoTeste === 'todos') nec.queimar();
+    else nec.queimaduraS = 0;
     desenharOpcoes();
   });
   barraBtn?.addEventListener('click', () => {
-    barraAntiga = !barraAntiga;
-    gravarPreferencia(CHAVE_BARRA_ANTIGA, barraAntiga ? '1' : '0');
+    estiloBarra = ESTILOS_BARRA[(ESTILOS_BARRA.indexOf(estiloBarra) + 1) % ESTILOS_BARRA.length];
+    gravarPreferencia(CHAVE_BARRA_ESTILO, estiloBarra);
     desenharOpcoes();
     desenharBarras();
   });
@@ -693,9 +738,12 @@ export function criarSobrevivencia(opts: {
         calorC = temperaturaDoCalor(amb, molhado, FS);
       }
       // R9 (teste): o estado forçado vale como a temperatura de verdade (dano e gasto).
-      if (estadoTeste === 'frio') sentidaC = Math.min(sentidaC ?? FS.limiar_c, FS.limiar_c - 5);
-      if (estadoTeste === 'calor') calorC = Math.max(calorC ?? FS.limiar_calor_c, FS.limiar_calor_c + 5);
-      if (estadoTeste === 'veneno' && nec.venenoS < 5) nec.envenenar(DEFS.barra.veneno_max_s);
+      const todos = estadoTeste === 'todos';
+      if (estadoTeste === 'frio' || todos) sentidaC = Math.min(sentidaC ?? FS.limiar_c, FS.limiar_c - 5);
+      if (estadoTeste === 'calor' || todos) calorC = Math.max(calorC ?? FS.limiar_calor_c, FS.limiar_calor_c + 5);
+      if ((estadoTeste === 'veneno' || todos) && nec.venenoS < 5) nec.envenenar(DEFS.barra.veneno_max_s);
+      // R12: a queimadura forçada se renova como quem fica no fogo.
+      if ((estadoTeste === 'queimadura' || todos) && nec.queimaduraS < 1) nec.queimar();
       const ambPasso = amb && sentidaC !== null ? { sentidaC, calorC: calorC ?? sentidaC, dormindo, ritmoSono: ritmoDoSono(amb, FS) } : undefined;
       // E5: a idade (no tempo do E1); B43: o relatório só dormindo à noite.
       const fase = ciclo.passo(dt * relogio, amb ? amb.luzSolar : DEFS.fases.luz_anoitecer, dormindo);

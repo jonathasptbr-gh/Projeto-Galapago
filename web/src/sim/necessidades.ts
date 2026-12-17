@@ -20,6 +20,7 @@
  * E3: dormir repõe o sono. `repor` é o jeito de teste de encher.
  */
 
+import type { DefsBarraFisica } from './barra';
 import type { DefsComer } from './comer';
 import type { DefsFrioSono } from './frio_sono';
 import type { DefsFases } from './fases';
@@ -78,6 +79,8 @@ export interface DefsBarra {
   rastro_segura_s: number;
   /** …e some em tantos segundos reais. */
   rastro_cai_s: number;
+  /** R12: as medidas da barra física (`sim/barra`). */
+  fisica: DefsBarraFisica;
   /** Queimadura: vida por segundo real enquanto dura. */
   queimadura_vida_s: number;
   /** Queimadura: segundos reais que dura depois de sair do fogo. */
