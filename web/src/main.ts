@@ -45,7 +45,7 @@ import {
   type Habilidade, type Seletor, type Tocavel, chaveHabilidade, marcaValida, resolverToque, seletorInicial,
 } from './sim/marca';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
-import { CONTATO_TESTE, colisoresDe, colisoresLocais, marcarPontes } from './sim/contato';
+import { CONTATO_TESTE, colisoresDe, colisoresLocais, corridaContraArvore, marcarPontes } from './sim/contato';
 import { traduzir } from './sim/comandos';
 import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type GestoCancelado } from './sim/gestos';
 import type { Mundo, Terrenos } from './sim/mundo';
@@ -183,7 +183,7 @@ import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './
 import {
   ESTILO_SOPRO, RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
 } from './testes_versao';
-import { dadosDoSopro } from './sim/sopro';
+import { UNIFORME_BATIDA, baterArvore, dadosDaBatida, dadosDoSopro, passoDasBatidas, type Batida } from './sim/sopro';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
 import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
 import { MedidorPerf, perfPedido } from './medidor_perf';
@@ -2225,17 +2225,23 @@ function trocarFogo(vegetacao: VegetacaoMapa, pronto?: Fogo): void {
 let soproBote: { a: Vec2; b: Vec2; idade: number; forca: number } | null = null;
 
 /**
+ * B48: as BATIDAS na árvore (`sim/sopro`, `uBatida`): o esbarrão da corrida
+ * balança só a árvore batida, pela mola do B41 — sem sopro, sem vento visível.
+ */
+const batidas: Batida[] = [];
+
+/**
  * E3c: derrubar frutos (`frutos_queda.ts`): a rajada do bote e o esbarrão da
- * corrida balançam as árvores de fruto; o esbarrão gasta sede e balança a copa
- * com um sopro pequeno a partir dela.
+ * corrida balançam as árvores de fruto; o esbarrão gasta sede e balança a copa.
+ * B48: antes o esbarrão punha um `soproBote` parado na criatura (o mesmo
+ * evento do sopro do pulo: grama, flora, linhas e folhas de vento); agora só
+ * a árvore batida balança (`baterArvore`).
  */
 const quedaFrutos = criarQuedaDeFrutos({
   fracao: () => (tempo ? fracaoDoAno(tempo.estado()) : null),
   esbarrao: () => sobrevivencia.esbarrao(),
-  aoEsbarrar: (de) => {
-    if (ESTILO_SOPRO.fator <= 0) return;
-    const p = { x: de.x, y: de.z };
-    soproBote = { a: p, b: { ...p }, idade: 0, forca: PULO_VENTO.forca * 0.6 * ESTILO_SOPRO.fator };
+  aoEsbarrar: (de, arvore) => {
+    baterArvore(batidas, de, arvore);
   },
 });
 
@@ -3342,8 +3348,13 @@ function loop(now: number): void {
   // E2b: o bote solta o vento (se ligado no seletor; gasta fome).
   const bote = eventosCorpo.includes('bote:on') || eventosCorpo.includes('bote:mira');
   if (bote && habilidades.vento && sobrevivencia.habilidade('vento')) ventoDoPulo();
-  // E3c: a rajada e o esbarrão da corrida derrubam frutos.
-  quedaFrutos.quadro(dt, paraCena(corpo.pos), corpo.correndo() && corpo.emDeslocamento());
+  // B48: o esbarrão do corpo numa árvore (correndo): ela parou e o caminho
+  // se desfez (`sim/corpo`); só aquela árvore balança, sem vento.
+  const batidaArvore = eventosCorpo.includes('esbarrao:arvore') && corpo.esbarraoEm !== null;
+  if (batidaArvore && corpo.esbarraoEm) baterArvore(batidas, paraCena(corpo.esbarraoEm.de), paraCena(corpo.esbarraoEm.arvore));
+  // E3c: a rajada e o esbarrão da corrida derrubam frutos (a batida conta
+  // como corrida no quadro em que ela já parou).
+  quedaFrutos.quadro(dt, paraCena(corpo.pos), (corpo.correndo() && corpo.emDeslocamento()) || batidaArvore);
   // E3d: a microfauna (o pouso do bote e a corrida pegam; insetos ao passar).
   if (!pausa) quadroDaMicrofauna(dt, eventosCorpo);
   // E3e: o cenário vivo (só visual).
@@ -3501,6 +3512,11 @@ function loop(now: number): void {
         if (dSopro[5] <= 0) soproBote = null;
       } else if (dSopro[5] !== 0) dSopro.fill(0);
       passoVentoVisivel(dt, aqui, etQuadro?.posicaoEstacao ?? 0);
+    }
+    // B48: as batidas na árvore envelhecem (a mola assenta e a vaga se solta).
+    if (batidas.length || UNIFORME_BATIDA.value[5] !== 0 || UNIFORME_BATIDA.value[13] !== 0) {
+      passoDasBatidas(batidas, dt);
+      dadosDaBatida(UNIFORME_BATIDA.value, batidas);
     }
     // Direção com inércia (2,5 s): o campo pode virar, mas o desenho (chuva,
     // neve, folhas, tronco) não troca de lado num quadro.
@@ -3979,6 +3995,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     // B38: o sopro do bote em curso (linha, idade, força) e, para a captura
     // antes/depois, um sopro posto à mão na linha do olhar (3 m) com a idade dada.
     sopro: () => soproBote,
+    // B48: as batidas na árvore em curso (só a árvore batida balança).
+    batidas: () => batidas.map((b) => ({ ...b })),
     // E3c: balanços e frutos derrubados (rajada e corrida).
     frutos: () => quedaFrutos.estado(),
     /** E3c: as árvores de fruto (base, m, cena) até `raio` m da criatura. */
@@ -4006,6 +4024,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
           soproBote.idade += 1 / 60;
           dadosDoSopro(d, soproBote.a, soproBote.b, soproBote.idade, soproBote.forca);
         }
+        passoDasBatidas(batidas, 1 / 60);
+        dadosDaBatida(UNIFORME_BATIDA.value, batidas);
         passoVentoVisivel(1 / 60, aqui, tempo?.estado().posicaoEstacao ?? 0);
       }
     },
@@ -4436,6 +4456,29 @@ async function boot(): Promise<void> {
     for (let i = 1; i <= 24; i++) pontos.push(simDeMundo(ini.x + ((fim.x - ini.x) * i) / 24, ini.z + ((fim.z - ini.z) * i) / 24));
     corpo.comandar({ acao: 'mover', alvo: pontos[pontos.length - 1], pontos, direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
     ponteBotao.textContent = `LEVAR À PONTE (${Math.round(dm)} M)`;
+  });
+  // B48: CORRER CONTRA ÁRVORE — o lobo a 7 m da árvore mais perto com um
+  // corredor livre, correndo (corrida acelerada) num traço que passa por ela.
+  const correrArvore = document.getElementById('testeCorrerArvore');
+  correrArvore?.addEventListener('click', () => {
+    if (!corpo || !mundo) return;
+    const m = mundo;
+    const r = corridaContraArvore(colisoresDe(m).lista(), corpo.pos, PX, (a, b) => m.caminhoLivre(a, b, corpo!.camada));
+    if (!r) {
+      correrArvore.textContent = 'CORRER CONTRA ÁRVORE: NENHUMA LIVRE NA JANELA';
+      return;
+    }
+    corpo.cancelarRota();
+    corpo.comandar({ acao: 'soltar_segurar' } as ComandoCorpo, m, alvos);
+    corpo._esbarradas.clear();
+    corpo.pos = { ...r.de };
+    corpo.energia = Math.max(corpo.energia, 0.9);
+    const pontos: Vec2[] = [];
+    for (let i = 1; i <= 30; i++) pontos.push({ x: r.de.x + ((r.ate.x - r.de.x) * i) / 30, y: r.de.y + ((r.ate.y - r.de.y) * i) / 30 });
+    corpo.comandar({ acao: 'mover', alvo: pontos[pontos.length - 1], pontos, direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, m, alvos);
+    const res = corpo.comandar({ acao: 'segurar' } as ComandoCorpo, m, alvos);
+    correrArvore.dataset.resposta = res;
+    correrArvore.textContent = res.startsWith('recusado') ? `CORRER CONTRA ÁRVORE: ${res.toUpperCase()}` : 'CORRER CONTRA ÁRVORE';
   });
   ligarModoCaminho();
   try {

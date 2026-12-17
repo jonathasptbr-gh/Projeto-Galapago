@@ -507,9 +507,17 @@ Pelo [conceito](../conceito/mundo.md#árvores-caídas-contato-e-rio--conceito-fe
 - **Árvore:** andando ou trotando ela passa a **0,2 m de folga** do tronco
   (preferência: num vão estreito entre dois troncos ela passa rente); na
   **corrida acelerada** (sprint ou a cauda) não há folga: ela **esbarra** no
-  tronco (evento `esbarrao:arvore`, uma vez por árvore; 0,3 s a 35 % da
-  velocidade) e dá a volta; o balanço da copa e os frutos que caem são do
-  [E3c](#frutos-em-destaque-e-derrubar-e3c) (correndo a até 1,2 m da base).
+  tronco (evento `esbarrao:arvore`, uma vez por árvore). B48: o esbarrão
+  **para o animal e desfaz o caminho** (`rota:cancelada`; o jogador traça de
+  novo) e **não gera vento**: só aquela árvore balança, isolada, pela mola do
+  B41 (`uBatida` em [`sim/sopro.ts`](../../web/src/sim/sopro.ts), duas vagas,
+  raio 0,9 m da base; só a copa, o tronco e os frutos a leem — a grama, a
+  flora e o vento visível não). Os frutos que caem são do
+  [E3c](#frutos-em-destaque-e-derrubar-e3c). Pedra, tronco caído e ponte
+  seguem a régua de cima. Teste: **CORRER CONTRA ÁRVORE** (o lobo a 7 m da
+  árvore mais perto com corredor livre, em corrida acelerada num traço que
+  passa por ela). Testes em
+  [`b48_esbarrao.test.ts`](../../web/tests/b48_esbarrao.test.ts).
 - **Contorno que não trava:** barrada por um colisor, ela **escorrega pela
   tangente** dele, com o sentido do giro mantido enquanto encosta (um grupo
   de troncos inteiro no mesmo sentido; no canto entre dois, vira uma vez); o
@@ -545,8 +553,9 @@ de [frutos.json](../../dados/frutos.json), em `gasto_evento.esbarrao` e em
   flor e podre, nenhum. Está no material dos frutos (atributo `aDestaque` e
   uniforme), sem passe novo; vale no Natural e no Artístico.
 - **Derrubar:** correndo (sprint ou a cauda dele), passar com o centro a até
-  1,2 m da base de uma árvore de fruto é um **esbarrão**: a copa balança (um
-  sopro pequeno a partir dela, o do B38) e caem de 1 a 3 maduros. A mesma
+  1,2 m da base de uma árvore de fruto é um **esbarrão**: só aquela árvore
+  balança (a batida do B48, sem sopro nem vento) e caem de 1 a 3 maduros; a
+  batida do corpo no tronco também conta, no quadro em que ela para. A mesma
   árvore só conta de novo depois que ela se afasta além de 1,8 m (uma
   trombada, um balanço). A **rajada do bote** com VENTO balança cada árvore
   de fruto a até 3 m da linha do bote quando a crista chega a ela (vale com o

@@ -253,8 +253,10 @@ describe('R7 — árvore: contorna andando, esbarra correndo', () => {
     expect(noEsbarrao).toBeGreaterThan(0);
     expect(noEsbarrao).toBeLessThanOrEqual(E3C.raio_esbarrao_m);
     expect(derrubadas).toEqual(['macieira']);
-    expect(c.emRota()).toBe(false); // depois do tranco ela dá a volta e segue
-    expect(c.pos.x).toBeGreaterThan(16 * PX);
+    // B48: o esbarrão para o animal e desfaz o caminho (antes ela dava a volta e seguia)
+    expect(c.emRota()).toBe(false);
+    expect(c.pos.x).toBeLessThan(tronco0.x);
+    expect(eventos).toContain('rota:cancelada');
   });
 });
 

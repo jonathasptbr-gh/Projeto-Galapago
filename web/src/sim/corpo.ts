@@ -458,6 +458,11 @@ export class Corpo {
   _esbarraoT = 0;
   /** Árvores já esbarradas (rearmam quando ela se afasta). */
   _esbarradas = new Set<Colisor>();
+  /**
+   * B48: o último esbarrão na árvore — de onde ela vinha e a base da árvore
+   * (px da sim). O `main` balança só aquela árvore (sem sopro) e derruba fruto.
+   */
+  esbarraoEm: { de: Vec2; arvore: Vec2 } | null = null;
   /** Sem a folga da árvore (o passo com folga não passou). */
   _semFolga = false;
   /** O contorno em curso começou num colisor fino (e não em água/rocha/desnível). */
@@ -1823,15 +1828,17 @@ export class Corpo {
   }
 
   /** Correndo, o corpo bateu numa árvore: o esbarrão (uma vez por árvore). */
-  _checarEsbarrao(base: Vec2): void {
+  _checarEsbarrao(base: Vec2): boolean {
     const c = this._contatoUltimo;
     for (const a of this._esbarradas) {
       if (distanciaAoEixo(base, a) > a.raio + 48) this._esbarradas.delete(a);
     }
-    if (!c || c.tipo !== 'arvore' || !this._correndo() || this._esbarradas.has(c)) return;
+    if (!c || c.tipo !== 'arvore' || !this._correndo() || this._esbarradas.has(c)) return false;
     this._esbarradas.add(c);
     this._esbarraoT = Math.max(this._contato.esbarrao_s, 0);
+    this.esbarraoEm = { de: { ...base }, arvore: { ...c.a } };
     this.eventos.push('esbarrao:arvore');
+    return true;
   }
 
   /**
@@ -2049,7 +2056,13 @@ export class Corpo {
     this._tentarPuloObstaculo(mundo, base, this._dirSuave, passo);
     this._contatoUltimo = null;
     let novo = this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno);
-    if (this.contatoNovo) this._checarEsbarrao(base);
+    const esbarrou = this.contatoNovo && this._checarEsbarrao(base);
+    // B48: o esbarrão na árvore interrompe o movimento e desfaz o caminho
+    // (o jogador traça de novo); fica o tranco (`_esbarraoT`), parada.
+    if (esbarrou) {
+      this.cancelarRota();
+      return base;
+    }
     if (distance(novo, base) < 0.001) {
       this._barrado = true;
       this._atualizarTracoT(dt, base);

@@ -20,6 +20,7 @@ import type { TipoOclusao, UniformesOclusao } from './oclusao_view';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { GLSL_VENTO_PORTE } from './sim/vento_porte';
 import { GLSL_VENTO_COPA } from './sim/vento_copa';
+import { UNIFORME_BATIDA } from './sim/sopro';
 
 /**
  * V3b: o topo do shader que lê a brisa e o vento forte em ondas (as funções
@@ -41,6 +42,7 @@ export function ligarVentoCopa(uniforms: Record<string, THREE.IUniform>, wind: W
   uniforms.uBrisas = vento.uBrisas;
   uniforms.uVentoBase = vento.uVentoBase;
   uniforms.uSopro = vento.uSopro ?? { value: new Float32Array(8) };
+  uniforms.uBatida = UNIFORME_BATIDA; // B48: a batida na árvore (só a copa e o tronco)
 }
 
 export interface WindUniforms {

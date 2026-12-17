@@ -153,6 +153,104 @@ export function soproNaPonta(d: ArrayLike<number>, x: number, z: number, altura:
   return { x: px, z: pz };
 }
 
+/**
+ * B48 (operador, 2026-12-17, sobre a 0.1.122): a BATIDA na árvore. Correndo,
+ * o esbarrão numa árvore não gera vento (nada de sopro, linhas ou folhas do
+ * pulo): só aquela árvore balança, isolada, pela mesma mola do B41 (curva com
+ * um tempinho e volta devagar). Fica fora do `uSopro` — a grama, a flora, o
+ * pêndulo e o vento visível leem só o `uSopro` (`soproEm`) e não a veem; só a
+ * copa, o tronco e os frutos (`soproCopa`) a somam.
+ *
+ * `uBatida` = `BATIDA_VAGAS` pares de `vec4`: `(x, z, dx, dz)` — a base da
+ * árvore (m, cena) e o rumo do empurrão (unitário, de quem bateu para a
+ * árvore) — e `(idade s, força, raio m, 0)`. Força 0: vaga livre.
+ */
+export const BATIDA_VAGAS = 2;
+/** Força da batida (como a do sopro: × `SOPRO_COPA` na copa). */
+export const BATIDA_FORCA = 1.3;
+/** Raio (m) em volta da base: só a árvore batida (cai a partir da metade). */
+export const BATIDA_RAIO = 0.9;
+
+export interface Batida { x: number; z: number; dx: number; dz: number; idade: number; forca: number }
+
+/** O uniforme da batida (as copas, os troncos e os frutos o ligam em `ligarVentoCopa`). */
+export const UNIFORME_BATIDA = { value: new Float32Array(8 * BATIDA_VAGAS) };
+
+/**
+ * Uma batida nova na árvore em `arvore` (m, cena), vinda de `de`: entra numa
+ * vaga livre ou na mais velha. A mesma árvore batida há pouco (< 0,6 s) não
+ * recomeça a curva. Devolve a lista (a mesma, alterada).
+ */
+export function baterArvore(lista: Batida[], de: { x: number; z: number }, arvore: { x: number; z: number }, forca = BATIDA_FORCA): Batida[] {
+  let dx = arvore.x - de.x;
+  let dz = arvore.z - de.z;
+  const l = Math.hypot(dx, dz);
+  if (!(l > 1e-4) || !Number.isFinite(l)) {
+    dx = 1;
+    dz = 0;
+  } else {
+    dx /= l;
+    dz /= l;
+  }
+  const mesma = lista.find((b) => Math.hypot(b.x - arvore.x, b.z - arvore.z) < 0.3);
+  if (mesma && mesma.idade < 0.6) return lista;
+  const nova: Batida = { x: arvore.x, z: arvore.z, dx, dz, idade: 0, forca };
+  if (mesma) Object.assign(mesma, nova);
+  else if (lista.length < BATIDA_VAGAS) lista.push(nova);
+  else {
+    let i = 0;
+    for (let k = 1; k < lista.length; k++) if (lista[k].idade > lista[i].idade) i = k;
+    lista[i] = nova;
+  }
+  return lista;
+}
+
+/** Um passo: as batidas envelhecem e as que assentaram saem. */
+export function passoDasBatidas(lista: Batida[], dt: number): Batida[] {
+  for (const b of lista) b.idade += Math.max(0, dt);
+  for (let i = lista.length - 1; i >= 0; i--) if (!(lista[i].idade < SOPRO_VIDA_ARVORE)) lista.splice(i, 1);
+  return lista;
+}
+
+/** Enche `saida` (os `vec4` de `uBatida`) com as batidas de agora. */
+export function dadosDaBatida(saida: Float32Array, lista: readonly Batida[]): void {
+  saida.fill(0);
+  for (let i = 0; i < Math.min(lista.length, BATIDA_VAGAS); i++) {
+    const b = lista[i];
+    if (![b.x, b.z, b.dx, b.dz, b.idade, b.forca].every(Number.isFinite) || b.forca <= 0) continue;
+    if (b.idade < 0 || b.idade >= SOPRO_VIDA_ARVORE) continue;
+    saida.set([b.x, b.z, b.dx, b.dz, b.idade, b.forca, BATIDA_RAIO, 0], i * 8);
+  }
+}
+
+/** A batida elástica (vetor xz, força × mola) no ponto, como o shader (`batidaElastica`). */
+export function batidaElasticaEm(d: ArrayLike<number>, x: number, z: number, m: Mola): { x: number; z: number } {
+  let sx = 0;
+  let sz = 0;
+  for (let i = 0; i < BATIDA_VAGAS; i++) {
+    const o = i * 8;
+    const idade = d[o + 4];
+    const forca = d[o + 5];
+    const raio = d[o + 6];
+    if (!(forca > 0) || !(idade > 0) || idade >= SOPRO_VIDA_ARVORE) continue;
+    const r = Math.hypot(x - d[o], z - d[o + 1]);
+    if (!(r < raio)) continue;
+    const mola = (liso(0, m.entrada, idade) * Math.exp(-m.a * idade) * Math.sin(m.wd * idade)) / m.pico;
+    const k = forca * mola * (1 - liso(0.5 * raio, raio, r)) * (1 - liso(0.8 * SOPRO_VIDA_ARVORE, SOPRO_VIDA_ARVORE, idade));
+    sx += d[o + 2] * k;
+    sz += d[o + 3] * k;
+  }
+  return { x: sx, z: sz };
+}
+
+/** A batida na copa (u do mundo): a mola lenta da árvore + a rápida das folhas, com os tetos. */
+export function batidaNaCopa(d: ArrayLike<number>, x: number, z: number): { x: number; z: number } {
+  const s = batidaElasticaEm(d, x, z, MOLA_ARVORE);
+  const f = batidaElasticaEm(d, x, z, MOLA_FOLHAS);
+  const fo = comTeto(f.x * SOPRO_FOLHAS, f.z * SOPRO_FOLHAS, SOPRO_FOLHAS_TETO);
+  return comTeto(s.x * SOPRO_COPA + fo.x, s.z * SOPRO_COPA + fo.z, SOPRO_COPA_TETO);
+}
+
 const f4 = (n: number): string => n.toFixed(4);
 /** B41: as duas molas (copa/tronco e folhas), com o pico para normalizar a 1. */
 const MOLA_ARVORE = criarMola(SOPRO_ARVORE_PERIODO, SOPRO_ARVORE_AMORTECE, SOPRO_ARVORE_ENTRADA);
@@ -205,13 +303,28 @@ vec2 soproElastico(vec2 p, float ma, float mwd, float mon, float mpico) {
     * (1.0 - smoothstep(${f4(0.8 * SOPRO_VIDA_ARVORE)}, ${f4(SOPRO_VIDA_ARVORE)}, s1.x));
   return sd / sr * sk;
 }
+uniform vec4 uBatida[${2 * BATIDA_VAGAS}];
+vec2 batidaVaga(vec2 p, vec4 a, vec4 b, float ma, float mwd, float mon, float mpico) {
+  if (b.y <= 0.0 || b.x <= 0.0 || b.x >= ${f4(SOPRO_VIDA_ARVORE)}) return vec2(0.0);
+  float br = length(p - a.xy);
+  if (br >= b.z) return vec2(0.0);
+  float mola = smoothstep(0.0, mon, b.x) * exp(-ma * b.x) * sin(mwd * b.x) / mpico;
+  return a.zw * (b.y * mola * (1.0 - smoothstep(0.5 * b.z, b.z, br))
+    * (1.0 - smoothstep(${f4(0.8 * SOPRO_VIDA_ARVORE)}, ${f4(SOPRO_VIDA_ARVORE)}, b.x)));
+}
+vec2 batidaElastica(vec2 p, float ma, float mwd, float mon, float mpico) {
+  return batidaVaga(p, uBatida[0], uBatida[1], ma, mwd, mon, mpico)
+    + batidaVaga(p, uBatida[2], uBatida[3], ma, mwd, mon, mpico);
+}
 vec2 soproFolhas(vec2 p) {
-  vec2 s = soproElastico(p, ${f4(MOLA_FOLHAS.a)}, ${f4(MOLA_FOLHAS.wd)}, ${f4(MOLA_FOLHAS.entrada)}, ${f4(MOLA_FOLHAS.pico)}) * ${f4(SOPRO_FOLHAS)};
+  vec2 s = (soproElastico(p, ${f4(MOLA_FOLHAS.a)}, ${f4(MOLA_FOLHAS.wd)}, ${f4(MOLA_FOLHAS.entrada)}, ${f4(MOLA_FOLHAS.pico)})
+    + batidaElastica(p, ${f4(MOLA_FOLHAS.a)}, ${f4(MOLA_FOLHAS.wd)}, ${f4(MOLA_FOLHAS.entrada)}, ${f4(MOLA_FOLHAS.pico)})) * ${f4(SOPRO_FOLHAS)};
   float sl = length(s);
   return sl > ${f4(SOPRO_FOLHAS_TETO)} ? s * (${f4(SOPRO_FOLHAS_TETO)} / sl) : s;
 }
 vec2 soproCopa(vec2 p) {
-  vec2 s = soproElastico(p, ${f4(MOLA_ARVORE.a)}, ${f4(MOLA_ARVORE.wd)}, ${f4(MOLA_ARVORE.entrada)}, ${f4(MOLA_ARVORE.pico)}) * ${f4(SOPRO_COPA)}
+  vec2 s = (soproElastico(p, ${f4(MOLA_ARVORE.a)}, ${f4(MOLA_ARVORE.wd)}, ${f4(MOLA_ARVORE.entrada)}, ${f4(MOLA_ARVORE.pico)})
+    + batidaElastica(p, ${f4(MOLA_ARVORE.a)}, ${f4(MOLA_ARVORE.wd)}, ${f4(MOLA_ARVORE.entrada)}, ${f4(MOLA_ARVORE.pico)})) * ${f4(SOPRO_COPA)}
     + soproFolhas(p);
   float sl = length(s);
   return sl > ${f4(SOPRO_COPA_TETO)} ? s * (${f4(SOPRO_COPA_TETO)} / sl) : s;

@@ -8,7 +8,9 @@
  *
  * - **árvore em pé:** círculo do tronco; sempre alta e estreita — ela dá a
  *   volta com folga andando ou trotando; na CORRIDA ACELERADA ela esbarra
- *   (o esbarrão do E3c balança a copa e derruba fruto);
+ *   (o esbarrão do E3c balança a copa e derruba fruto); B48: o esbarrão
+ *   para o animal e desfaz o caminho, e só aquela árvore balança (a mola do
+ *   B41, `sim/sopro` `uBatida`), sem vento;
  * - **pedra:** círculo com a altura da pedra;
  * - **tronco caído:** cápsula (segmento + raio) com a altura da casca.
  *
@@ -445,4 +447,40 @@ export function colisoresDasArvores(
       celula: { x: Math.floor(a.x - origem.x), y: Math.floor(a.z - origem.y) },
     };
   });
+}
+
+/**
+ * B48 (teste: ⚙ › TESTES DA VERSÃO › CORRER CONTRA ÁRVORE): a árvore mais
+ * perto de `pos` com um trecho reto e livre de `distM` m até ela. Devolve a
+ * largada `de`, a árvore e o fim `ate` (`alemM` m depois dela, na mesma
+ * reta), em px locais; `null` sem árvore com corredor livre. `livre` é o
+ * teste do terreno (água, falésia) da `Mundo`.
+ */
+export function corridaContraArvore(
+  cols: readonly Colisor[],
+  pos: Vec2,
+  pxPorM: number,
+  livre: (a: Vec2, b: Vec2) => boolean,
+  distM = 7,
+  alemM = 3,
+): { de: Vec2; ate: Vec2; arvore: Colisor } | null {
+  const arvores = cols.filter((c) => c.tipo === 'arvore').sort((p, q) => distance(p.a, pos) - distance(q.a, pos));
+  const folga = 0.8 * pxPorM;
+  for (const arv of arvores.slice(0, 16)) {
+    // começa pelo lado de onde ela está
+    const ang0 = Math.atan2(pos.y - arv.a.y, pos.x - arv.a.x);
+    for (let k = 0; k < 12; k++) {
+      const ang = ang0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6);
+      const u = { x: Math.cos(ang), y: Math.sin(ang) };
+      const de = add(arv.a, mul(u, distM * pxPorM));
+      const ate = sub(arv.a, mul(u, alemM * pxPorM));
+      const antes = add(arv.a, mul(u, arv.raio + 0.6 * pxPorM));
+      const trecho: Colisor = { tipo: 'pedra', a: de, b: antes, raio: 0, altura: 0 };
+      const barra = cols.some((c) => c !== arv && (distanciaAoEixo(c.a, trecho) < c.raio + folga
+        || distanciaAoEixo(c.b, trecho) < c.raio + folga || distanciaAoEixo(de, c) < c.raio + folga));
+      if (barra || !livre(de, antes)) continue;
+      return { de, ate, arvore: arv };
+    }
+  }
+  return null;
 }
