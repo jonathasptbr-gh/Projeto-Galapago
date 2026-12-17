@@ -95,8 +95,9 @@ disso e dá para evitar**, jogando no celular. **O operador testa os itens E
 de uma vez só, juntos, e não item a item** (operador, 2026-12-16): a
 gerência não pede teste de jogo entre um E e outro; cada sessão confere o
 aceite pelos testes e pelo navegador. Tudo atrás da opção
-**SOBREVIVÊNCIA** em ⚙, ligada por padrão; desligada, o jogo é o de hoje
-(para os testes de desempenho e de visual).
+**SOBREVIVÊNCIA** em ⚙, **desligada por padrão** (operador, 2026-12-17);
+desligada, o jogo é o de antes, **com o lobo no tamanho normal** (para os
+testes de desempenho e de visual).
 
 | # | item | o que entrega | depende de |
 |---|------|---------------|------------|

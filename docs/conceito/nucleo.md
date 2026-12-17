@@ -25,8 +25,9 @@ provar o loop e descobrir o que o mundo precisa ter. Os itens são E1–E6 do
   são retângulo e texto. O que ficar feio vai para o Estacionamento.
 - **Números provisórios** em `dados/`, para afinar jogando; um relógio de
   teste acelerado deixa ver uma vida inteira numa sessão curta.
-- **Opção SOBREVIVÊNCIA** em ⚙, ligada por padrão; desligada, o jogo é o de
-  hoje, para os testes de desempenho e de visual. As habilidades de teste
+- **Opção SOBREVIVÊNCIA** em ⚙, **desligada por padrão** (operador,
+  2026-12-17); desligada, o jogo é o de antes, com o lobo no tamanho
+  normal, para os testes de desempenho e de visual. As habilidades de teste
   (cratera, água, fogo, vento) continuam como ferramenta, não como mecânica.
 - **Aceite de cada item:** dá para morrer disso e dá para evitar, jogando
   no celular.
