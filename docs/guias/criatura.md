@@ -712,6 +712,10 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   lista do rastro dela no `main`): a ondulação ANTIGA do próprio shader da
   lâmina (A5b), no lugar do anel desenhado por cima, que piscava sobre
   peixes que não se viam (`AGUA_MICRO`, `ONDA_MICRO` em `microfauna_view.ts`).
+  Capturas: [peixes](../estudos/b51b/b51b_peixes_longe.png), [sapos na
+  lama](../estudos/b51b/b51b_sapos_lama_longe.png), [pássaros pousado × em
+  voo](../estudos/b51b/r18b_passaros_pousado_voo_longe.png) (câmera de jogo
+  no alto) e [as formas no palco](../estudos/b51b/r18b_formas_palco.png).
 - **Testes** em ⚙ › SOBREVIVÊNCIA: **MICROFAUNA EM VOLTA (TESTE)** põe rato,
   pássaro, lagartixa, sapo e peixe (este só com água rasa a até 12 m) a 2 m
   dela, dentro do bote da bola de pelo (o rótulo diz quantos); **CONTADOR DO QUE COMEU: ON/OFF** mostra na
