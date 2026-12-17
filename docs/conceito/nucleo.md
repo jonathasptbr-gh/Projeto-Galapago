@@ -36,8 +36,9 @@ provar o loop e descobrir o que o mundo precisa ter. Os itens são E1–E6 do
   (2026-12-17) — o vínculo completo fica para o músculo; sem comer ou
   beber, a criatura aguenta **~2–3 dias de jogo** (15–20 min reais) até
   perder vida; a nova bola de pelo nasce **na origem da semente**, no mesmo
-  mundo; um predador genérico que aparece **a qualquer hora**, sem
-  preferência pela noite.
+  mundo; um predador que aparece **a qualquer hora**, sem preferência
+  pela noite — trocado em 2026-12-17 pelos [caçadores](#caçadores), que
+  vivem num lugar e atacam por um motivo.
 - **Escolhas provisórias da direção**, mantidas pelo operador: dieta
   onívora; o fruto comido some até a regra da janela trazê-lo de volta (a
   memória do mundo é músculo); o relatório começa só com a categoria
@@ -211,6 +212,7 @@ Conceito polido com o operador em 2026-12-17.
 
 Conceito polido com o operador em 2026-12-17, para refazer o E4.
 
+- **Quem ataca:** os [caçadores](#caçadores), abaixo.
 - **Aviso:** quando o predador entra no raio de caça, um **ícone de
   alerta** aparece no canto da caixa e a criatura se vira para ele (o começo
   da linguagem corporal).
@@ -224,6 +226,54 @@ Conceito polido com o operador em 2026-12-17, para refazer o E4.
 - **Caça:** marca a presa; ela persegue sozinha se a afinidade deixa, senão
   o jogador a leva com traço e corrida; ao alcançar, morde e come (a carne
   dá mais fome).
+
+## Caçadores
+
+Conceito polido com o operador em 2026-12-17. Substitui o predador genérico
+que aparecia a qualquer hora: cada caçador **vive num lugar** e ataca **por
+um motivo**, e o jogador aprende a ler os dois.
+
+- **Lugar de afinidade:** cada caçador tem uma área de ronda em volta de um
+  lugar que ele habita por afinidade — um lago pequeno, uma nascente, um
+  bosque, um capão de mata. Pode ter ou não um ninho, e pode ter ou não
+  filhotes no ninho ou em volta. Dentro da área ele é agressivo; fora, recua.
+- **O caçador também pode ser herbívoro.** Os motivos:
+  - **carnívoro:** fome, território, disputa de comida e defesa da cria;
+  - **herbívoro:** território ou manada e defesa da cria — nunca fome.
+- **Motivo → padrão (previsível ao olhar básico):**
+  - **fome** = emboscada (parado, agachado no capim ou na mata) e, se
+    falhar, perseguição;
+  - **território** = rodear e expulsar até a borda da área;
+  - **disputa** = vai direto na comida, não nela;
+  - **cria** = fica entre ela e o lugar e investe se ela insistir;
+  - **herbívoro** = aviso (bufa, cava o chão, abaixa a cabeça) e, se ela não
+    recua, investida em linha reta, forte e desviável com um pulo de lado;
+    não persegue longe;
+  - **grupo** (matilha: um empurra, outros cortam a fuga) só em espécies
+    sociais, no músculo.
+  O jogador lê o motivo pela **postura e pelo ritmo**, sem ícone sobre ele:
+  é o treino do olhar para a linguagem corporal.
+- **A dieta dela muda o trato:** para o carnívoro, criatura **herbívora é
+  presa** (caça para comer); **carnívora é concorrente** (disputa presa e
+  território, briga e expulsa, raramente persegue até matar); onívora fica
+  no meio.
+- **O caçador tem fome e fôlego:** saciado, ignora a criatura fora do
+  território; faminto, arrisca mais. Na perseguição ele cansa: vence quem
+  aguenta mais.
+- **Como lidar, além de fugir e lutar:**
+  - **ceder a comida** — largar a presa ou o fruto e sair; ele fica com a
+    comida e para;
+  - **esconder-se** — parada na mata densa ou no capim alto, ele perde o
+    rastro;
+  - **usar o terreno** — água funda, pulo para o alto, fogo entre os dois;
+    cada caçador tem um ponto fraco de terreno;
+  - **intimidar é automático** — não recuar ou avançar às vezes faz ele
+    ceder; a chance cresce com o **tamanho dela em relação a ele** e com a
+    **vida dela**, e cai com a **fome dele** e com a **proximidade do lugar
+    dele** (perto da cria quase nunca cede).
+- **No esqueleto: um de cada**, em forma simples — um **carnívoro
+  solitário** e um **herbívoro de manada**, cada um com o seu lugar de
+  afinidade. A matilha e a fauna variada ficam para o músculo.
 
 ## Fases e relatório
 
