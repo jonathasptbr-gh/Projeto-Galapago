@@ -72,6 +72,10 @@ Polido com o operador para os retoques R6, R7 e R8 do roadmap.
   mais natural pelo tamanho e pela altura.
 - **Obstáculo estreito** (árvore em pé, pedra estreita): ela **dá a volta**,
   sem travar.
+- **Ponte** (B44, operador, 2026-12-17): ao encostar num tronco caído sobre
+  água ou vala, ela **sobe sozinha** (o pulo automático dos baixos) e
+  **prefere caminhar por cima do tronco** quando o traço passa perto dele
+  ou segue no sentido dele; se o traço cruza o tronco, contorna ou pula.
 - **Árvore:** ela só **esbarra** nela na **corrida acelerada** (o esbarrão
   que balança a copa e derruba fruto, E3c); andando ou trotando, contorna.
 

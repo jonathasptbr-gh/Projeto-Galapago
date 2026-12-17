@@ -282,6 +282,10 @@ um motivo**, e o jogador aprende a ler os dois.
   presa** (caça para comer); **carnívora é concorrente** (disputa presa e
   território, briga e expulsa, raramente persegue até matar); onívora fica
   no meio.
+- **Disputa é só pela carne** (presa e carcaça); o carnívoro não guarda
+  fruto. **Herbívoro ferido revida** com investida na hora (operador,
+  2026-12-17). Números de tempo e dano seguem provisórios até um lote de
+  ajuste depois do teste do E6.
 - **O caçador tem fome e fôlego:** saciado, ignora a criatura fora do
   território; faminto, arrisca mais. Na perseguição ele cansa: vence quem
   aguenta mais.
