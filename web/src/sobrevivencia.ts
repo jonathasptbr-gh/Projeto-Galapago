@@ -26,6 +26,7 @@ import type { Corpo } from './sim/corpo';
 import { CHAVE_DIETA, NOME_DIETA, NOME_ITEM, aproveitamento, come, dietaInicial, nutricao, podePastar, proximaDieta, type Dieta, type ItemEscada } from './sim/dieta';
 import type { EspecieMicro } from './sim/microfauna';
 import { decidirDormir, passoMolhado, podeDormirPorToque, ritmoDoSono, temperaturaDoCalor, temperaturaSentida, type Ambiente } from './sim/frio_sono';
+import { geometriaBarra, passoRastro, rastroInicial } from './sim/barra';
 
 /**
  * SOBREVIVÊNCIA (esqueleto): a barra na tela, a opção em ⚙, a morte e o
@@ -34,9 +35,12 @@ import { decidirDormir, passoMolhado, podeDormirPorToque, ritmoDoSono, temperatu
  * a estamina antiga volta e o lobo tem o tamanho de sempre — o jogo de antes.
  *
  * E1b (barra unificada): a VIDA é a caixa, e dentro dela a linha
- * fome | sede | sono (cor + ícone) é a energia; a caixa ferida aperta a
- * linha. Frio, calor e queimadura são ícones no canto da caixa. O trecho
- * zerado bloqueia (fome: habilidades; sede: corrida e pulo; sono: ela apaga).
+ * fome | sede | sono é a energia; a caixa ferida aperta a linha. O trecho
+ * zerado bloqueia (fome: habilidades; sede: corrida e pulo; sono: ela apaga
+ * e só acorda sozinha com o sono cheio, ou pelo toque a partir de 25 %).
+ * R9 (BARRA: NOVA): faixa vermelha grossa com a linha por dentro, só em
+ * cor; ícone do trecho só no alerta; rastro claro do golpe e sombra do
+ * máximo; estados na ponta esquerda (geometria em `sim/barra`).
  *
  * E2 → E3b: na beira da água ela bebe sozinha; come o que foi marcado (e vai
  * até lá sozinha com a afinidade alta) ou, com o instinto de fome, o comível
@@ -50,6 +54,11 @@ import { decidirDormir, passoMolhado, podeDormirPorToque, ritmoDoSono, temperatu
  */
 const DEFS = necessidadesJson as unknown as DefsNecessidades;
 const CHAVE_RELOGIO = 'galapago-relogio-teste';
+/** R9: BARRA: NOVA / ANTIGA (botão de comparação; `1` = antiga). */
+const CHAVE_BARRA_ANTIGA = 'galapago-barra-antiga';
+/** R9 (teste): o estado forçado pelo botão ESTADO (TESTE). */
+const ESTADOS_TESTE = [null, 'frio', 'calor', 'veneno'] as const;
+const NOME_ESTADO_TESTE = { frio: 'FRIO', calor: 'CALOR', veneno: 'ENVENENADO' } as const;
 
 export interface Sobrevivencia {
   /** Um quadro: `dt` em segundos reais. */
@@ -180,6 +189,13 @@ export function criarSobrevivencia(opts: {
 
   const caixa = document.getElementById('necessidades');
   const caixaVida = document.getElementById('caixaVida');
+  const rastroVida = document.getElementById('rastroVida');
+  let rastro = rastroInicial(nec.vida);
+  let barraAntiga = lerPreferencia(CHAVE_BARRA_ANTIGA) === '1';
+  /** R9 (teste): o próximo trecho que ZERAR TRECHO zera. */
+  let zerarProximo = 0;
+  /** R9 (teste): o estado forçado (FRIO, CALOR, ENVENENADO) ou `null`. */
+  let estadoTeste: (typeof ESTADOS_TESTE)[number] = null;
   const trechos = new Map<string, { trecho: HTMLElement; barra: HTMLElement }>();
   for (const nome of NECESSIDADES) {
     const trecho = caixa?.querySelector<HTMLElement>(`[data-nec="${nome}"]`);
@@ -212,6 +228,10 @@ export function criarSobrevivencia(opts: {
   const afinidadeBtn = document.getElementById('afinidadeTeste') as HTMLButtonElement | null;
   const dietaBtn = document.getElementById('dieta') as HTMLButtonElement | null;
   const contadorBtn = document.getElementById('contadorComida') as HTMLButtonElement | null;
+  const ferirBtn = document.getElementById('ferirVida') as HTMLButtonElement | null;
+  const zerarBtn = document.getElementById('zerarTrecho') as HTMLButtonElement | null;
+  const estadoBtn = document.getElementById('estadoTeste') as HTMLButtonElement | null;
+  const barraBtn = document.getElementById('barraEstilo') as HTMLButtonElement | null;
 
   const desenharOpcoes = (): void => {
     if (botao) {
@@ -237,7 +257,25 @@ export function criarSobrevivencia(opts: {
       contadorBtn.classList.toggle('on', contadorLigado);
       contadorBtn.disabled = !ligada;
     }
-    if (caixa) caixa.hidden = !ligada;
+    if (ferirBtn) ferirBtn.disabled = !ligada;
+    if (zerarBtn) {
+      zerarBtn.textContent = `ZERAR TRECHO (TESTE): ${NECESSIDADES[zerarProximo].toUpperCase()}`;
+      zerarBtn.disabled = !ligada;
+    }
+    if (estadoBtn) {
+      estadoBtn.textContent = `ESTADO (TESTE): ${estadoTeste ? NOME_ESTADO_TESTE[estadoTeste] : 'OFF'}`;
+      estadoBtn.classList.toggle('on', estadoTeste !== null);
+      estadoBtn.disabled = !ligada;
+    }
+    if (barraBtn) {
+      barraBtn.textContent = `BARRA: ${barraAntiga ? 'ANTIGA' : 'NOVA'}`;
+      barraBtn.classList.toggle('on', barraAntiga);
+    }
+    if (caixa) {
+      caixa.hidden = !ligada;
+      caixa.classList.toggle('nova', !barraAntiga);
+      caixa.classList.toggle('antiga', barraAntiga);
+    }
     // E1b: ligada, a estamina deixa de existir (a energia é a linha da barra).
     if (energiaEl) energiaEl.hidden = ligada;
     if (relatorioEl) relatorioEl.hidden = !(ligada && ciclo.relatorioAberto && !nec.morta);
@@ -259,21 +297,29 @@ export function criarSobrevivencia(opts: {
     desenharOpcoes();
   };
   /**
-   * A caixa tem a largura da vida; cada trecho ocupa um terço dela e enche
-   * pela fração da caixa (o trecho nunca passa da vida): ferida a 60 %, a
-   * linha inteira só cabe em 60 % da moldura.
+   * A caixa (a faixa vermelha) tem a largura da vida; cada trecho ocupa um
+   * terço dela e enche pela fração da caixa (o trecho nunca passa da vida):
+   * ferida a 60 %, a linha inteira só cabe em 60 % da sombra. R9: o ícone do
+   * trecho só aparece no alerta; o rastro claro marca o golpe.
    */
+  const pctW = (v: number): string => `${(v * 100).toFixed(1)}%`;
+  const desenharRastro = (): void => {
+    if (!rastroVida) return;
+    const w = pctW(Math.max(rastro.valor, Math.max(0, nec.vida)));
+    if (rastroVida.style.width !== w) rastroVida.style.width = w;
+  };
   const desenharBarras = (): void => {
-    const vida = Math.max(0, nec.vida);
-    if (caixaVida) caixaVida.style.width = `${(vida * 100).toFixed(1)}%`;
-    for (const [nome, el] of trechos) {
-      const v = nec[nome as 'fome'];
-      el.barra.style.width = `${vida > 0 ? Math.min(100, (v / vida) * 100).toFixed(1) : 0}%`;
-      el.trecho.classList.toggle('baixo', v < 0.25 && v > 0);
-      el.trecho.classList.toggle('zerado', v <= 0);
+    const g = geometriaBarra(nec.estado(), rastro.valor, DEFS.barra.alerta_baixo);
+    if (caixaVida) caixaVida.style.width = pctW(g.vida);
+    for (const t of g.trechos) {
+      const el = trechos.get(t.nome);
+      if (!el) continue;
+      el.barra.style.width = pctW(t.cheio);
+      el.trecho.classList.toggle('baixo', t.alerta === 'baixo');
+      el.trecho.classList.toggle('zerado', t.alerta === 'zerado');
     }
-    const acesos = nec.icones();
-    for (const [nome, el] of icones) el.hidden = !acesos.includes(nome as never);
+    for (const [nome, el] of icones) el.hidden = !g.estados.includes(nome as never);
+    desenharRastro();
   };
   const porte = (): void => {
     if (!lobo || !base) return;
@@ -329,6 +375,33 @@ export function criarSobrevivencia(opts: {
   baixarBtn?.addEventListener('click', () => {
     nec.fome = Math.min(nec.fome, 0.2 * nec.vida);
     nec.sono = Math.min(nec.sono, 0.4 * nec.vida);
+    desenharBarras();
+  });
+  // R9 (teste): fere a vida em 30 % (sem matar), para ver o rastro e a sombra.
+  ferirBtn?.addEventListener('click', () => {
+    if (!ativa()) return;
+    nec.ferir(Math.min(0.3, nec.vida - 0.02), 'predador');
+    desenharBarras();
+  });
+  // R9 (teste): zera FOME → SEDE → SONO, um por toque, para ver o ícone piscando.
+  zerarBtn?.addEventListener('click', () => {
+    if (!ativa()) return;
+    nec[NECESSIDADES[zerarProximo]] = 0;
+    zerarProximo = (zerarProximo + 1) % NECESSIDADES.length;
+    desenharOpcoes();
+    desenharBarras();
+  });
+  // R9 (teste): ESTADO OFF → FRIO → CALOR → ENVENENADO (o ícone na ponta, com o dano de verdade).
+  estadoBtn?.addEventListener('click', () => {
+    estadoTeste = ESTADOS_TESTE[(ESTADOS_TESTE.indexOf(estadoTeste) + 1) % ESTADOS_TESTE.length];
+    if (estadoTeste === 'veneno') nec.envenenar(DEFS.barra.veneno_max_s);
+    else nec.venenoS = 0;
+    desenharOpcoes();
+  });
+  barraBtn?.addEventListener('click', () => {
+    barraAntiga = !barraAntiga;
+    gravarPreferencia(CHAVE_BARRA_ANTIGA, barraAntiga ? '1' : '0');
+    desenharOpcoes();
     desenharBarras();
   });
   // E3b (teste): AFINIDADE NORMAL → ALTA → BAIXA (a forçada fica travada).
@@ -613,6 +686,10 @@ export function criarSobrevivencia(opts: {
         sentidaC = temperaturaSentida(amb, molhado, FS);
         calorC = temperaturaDoCalor(amb, molhado, FS);
       }
+      // R9 (teste): o estado forçado vale como a temperatura de verdade (dano e gasto).
+      if (estadoTeste === 'frio') sentidaC = Math.min(sentidaC ?? FS.limiar_c, FS.limiar_c - 5);
+      if (estadoTeste === 'calor') calorC = Math.max(calorC ?? FS.limiar_calor_c, FS.limiar_calor_c + 5);
+      if (estadoTeste === 'veneno' && nec.venenoS < 5) nec.envenenar(DEFS.barra.veneno_max_s);
       const ambPasso = amb && sentidaC !== null ? { sentidaC, calorC: calorC ?? sentidaC, dormindo, ritmoSono: ritmoDoSono(amb, FS) } : undefined;
       // E5: a idade (no tempo do E1) e o anoitecer.
       const fase = ciclo.passo(dt * relogio, amb ? amb.luzSolar : DEFS.fases.luz_anoitecer);
@@ -644,6 +721,9 @@ export function criarSobrevivencia(opts: {
         if (!dormindo) comerEBeber(dt, acao);
         mostrarEstado(dt);
       }
+      // R9: o rastro claro anda a cada quadro (é curto); o resto da barra, não.
+      rastro = passoRastro(rastro, nec.vida, dt, DEFS.barra.rastro_segura_s, DEFS.barra.rastro_cai_s);
+      desenharRastro();
       // A barra não precisa de 60 quadros por segundo.
       acumulado += dt;
       if (acumulado >= 0.25 || nec.morta) {
@@ -713,12 +793,25 @@ export function criarSobrevivencia(opts: {
     pausado: () => ligada && ciclo.relatorioAberto && !nec.morta,
     comando(acao) {
       if (!ativa() || acao === 'soltar_segurar') return true;
+      // E1b (c): apagada, o toque nela passa (é o jeito de acordá-la a partir de 25 %).
+      if (acao === 'animal' && nec.apagada) return true;
       if (!nec.gastar('comando')) return false;
       afinidade.comando();
       return true;
     },
     toqueNoAnimal() {
-      if (!ativa() || nec.apagada || ciclo.relatorioAberto) return;
+      if (!ativa() || ciclo.relatorioAberto) return;
+      // E1b (c): apagada, o toque a acorda a partir de 25 % do sono; antes disso, não.
+      if (nec.apagada) {
+        if (!nec.acordarPorToque()) {
+          avisar('EXAUSTA: AINDA NÃO ACORDA', 1.4);
+          return;
+        }
+        dormindo = false;
+        abrigo = null;
+        avisar('ACORDOU', 1.2);
+        return;
+      }
       if (dormindo) {
         dormindo = false;
         avisar('ACORDOU', 1.2);

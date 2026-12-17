@@ -9,11 +9,13 @@
  *   sede = movimento; sono = estar acordada e cada comando do jogador).
  * - **Trecho zerado** tira vida, anula a regeneração e bloqueia: fome →
  *   habilidades; sede → corrida e pulo (andar sai fraco); sono → ela apaga e
- *   ignora os comandos até o sono voltar a `sono_acorda`.
+ *   ignora os comandos; sozinha só acorda com o sono cheio, e o toque nela a
+ *   acorda a partir de `sono_acorda_toque`.
  * - **Regeneração passiva** pela carga média dos trechos.
  * - **A caixa ferida aperta a linha:** nenhum trecho passa da vida.
  * - **Frio, calor e queimadura** são ícones com dano baixo e constante; o
- *   frio gasta fome e o calor gasta sede (`sim/frio_sono.ts` diz a sentida).
+ *   frio gasta fome e o calor gasta sede, sem cortar a regeneração. O gasto
+ *   é absoluto: a caixa ferida só deixa os trechos menores (`sim/frio_sono.ts` diz a sentida).
  * E2: `comer` e `beber` repõem (a decisão de quando é `sim/comer.ts`);
  * E3: dormir repõe o sono. `repor` é o jeito de teste de encher.
  */
@@ -65,8 +67,17 @@ export interface DefsBarra {
   regenera_dias: number;
   /** Multiplicador da velocidade de andar com a sede zerada (ação fraca). */
   fraco_velocidade: number;
-  /** Apagada (sono zerado), ela só volta a obedecer com o sono acima disto. */
-  sono_acorda: number;
+  /**
+   * Apagada (sono zerado), ela só acorda sozinha com o sono cheio (até a
+   * caixa); o toque nela a acorda a partir desta fração da caixa (E1b, c).
+   */
+  sono_acorda_toque: number;
+  /** R9: trecho abaixo desta fração da caixa mostra o ícone (alerta). */
+  alerta_baixo: number;
+  /** R9: o golpe na vida fica em tom claro estes segundos reais… */
+  rastro_segura_s: number;
+  /** …e some em tantos segundos reais. */
+  rastro_cai_s: number;
   /** Queimadura: vida por segundo real enquanto dura. */
   queimadura_vida_s: number;
   /** Queimadura: segundos reais que dura depois de sair do fogo. */
@@ -138,7 +149,7 @@ export class Necessidades {
   queimaduraS = 0;
   /** E3b: segundos reais de veneno que ainda faltam (ícone de envenenado). */
   venenoS = 0;
-  /** Sono zerado: apagou e ignora os comandos até o sono voltar a `sono_acorda`. */
+  /** Sono zerado: apagou e ignora os comandos até o sono encher (ou o toque, `acordarPorToque`). */
   apagada = false;
   /** E4: o dano direto que matou (mordida); vence a necessidade na frase. */
   causaDano: 'predador' | 'fogo' | null = null;
@@ -215,10 +226,10 @@ export class Necessidades {
       if (icone) this.causa = icone;
     }
     this.vida = this.vida - dano > 1e-12 ? this.vida - dano : 0;
-    // Sono zerado: apaga; só volta a obedecer com o sono em `sono_acorda`.
-    if (this.sono <= 0) this.apagada = true;
-    else if (this.apagada && this.sono >= B.sono_acorda) this.apagada = false;
+    // Sono zerado: apaga; sozinha, só acorda com o sono cheio (até a caixa).
     this.apertar();
+    if (this.sono <= 0) this.apagada = true;
+    else if (this.apagada && this.sono >= clamp01(this.vida) - 1e-9) this.apagada = false;
     if (this.vida <= 0) {
       if (!zeradas.length && icone) this.causa = icone;
       this.morta = true;
@@ -233,6 +244,17 @@ export class Necessidades {
     if (this.fome > teto) this.fome = teto;
     if (this.sede > teto) this.sede = teto;
     if (this.sono > teto) this.sono = teto;
+  }
+
+  /**
+   * E1b (c): o toque do jogador acorda a apagada a partir de
+   * `sono_acorda_toque` da caixa. Devolve true se acordou.
+   */
+  acordarPorToque(): boolean {
+    if (this.morta || !this.apagada) return false;
+    if (this.sono / Math.max(1e-6, this.vida) < this.defs.barra.sono_acorda_toque) return false;
+    this.apagada = false;
+    return true;
   }
 
   /** O que o trecho zerado bloqueia agora (quem aplica é o corpo e o `main`). */

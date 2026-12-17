@@ -71,6 +71,10 @@
               <button id="relogioTeste">RELÓGIO DE TESTE: 1×</button>
               <button id="reporNecessidades">REPOR FOME, SEDE E SONO (TESTE)</button>
               <button id="baixarFomeSono">FOME A 20 % E SONO A 40 % (TESTE)</button>
+              <button id="ferirVida">FERIR A VIDA EM 30 % (TESTE)</button>
+              <button id="zerarTrecho">ZERAR TRECHO (TESTE): FOME</button>
+              <button id="estadoTeste">ESTADO (TESTE): OFF</button>
+              <button id="barraEstilo">BARRA: NOVA</button>
               <button id="afinidadeTeste">AFINIDADE (TESTE): NORMAL</button>
               <button id="chamarBichos">CHAMAR PREDADOR E PRESA (TESTE)</button>
               <button id="frutosMaduros">FRUTOS: CALENDÁRIO (TESTE)</button>
@@ -144,8 +148,9 @@
         </div>
       </div>
 
-      <div id="necessidades" hidden>
+      <div id="necessidades" class="nova" hidden>
         <div id="molduraVida">
+          <div id="rastroVida"></div>
           <div id="caixaVida">
             <div class="trecho" data-nec="fome" aria-label="fome"><em>🍖</em><s><i></i></s></div>
             <div class="trecho" data-nec="sede" aria-label="sede"><em>💧</em><s><i></i></s></div>

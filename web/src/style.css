@@ -151,37 +151,68 @@ body.teclado #tecladoDica { display: block; }
   pointer-events: none;
 }
 /*
- * E1b: barra unificada na base — a VIDA é a caixa (largura = vida, dentro da
- * moldura cheia) e a linha fome | sede | sono (cor + ícone) mora dentro
- * dela. Ícones de frio, calor e queimadura no canto. Sem texto nem número.
+ * R9 (BARRA: NOVA): barra minimalista na base — cores sólidas, sem margem,
+ * sem texto. A sombra (#molduraVida) é sempre o máximo; a VIDA é a faixa
+ * vermelha grossa (#caixaVida); o rastro claro (#rastroVida) é o golpe que
+ * acabou de entrar. A linha fome | sede | sono corre por dentro da vida, só
+ * em cor; o ícone do trecho só aparece no alerta (baixo ou zerado), piscando.
+ * Estados (frio, calor, queimadura, envenenado) na ponta esquerda, pulsando.
  */
 #necessidades {
   position: absolute; left: 12%; right: 12%; bottom: calc(10px + env(safe-area-inset-bottom));
   display: flex; flex-direction: column-reverse; gap: 3px; pointer-events: none;
   font-size: 8px; letter-spacing: 0.1em; color: var(--dim);
 }
-#molduraVida {
-  position: relative; height: 18px; border-radius: 5px;
+#molduraVida { position: relative; }
+#iconesNec [hidden], #rastroVida[hidden] { display: none; }
+#necessidades.nova #molduraVida { height: 16px; background: rgba(0, 0, 0, 0.5); }
+#necessidades.nova #rastroVida { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: #ffb4a8; }
+#necessidades.nova #caixaVida {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 100%;
+  display: flex; align-items: center; background: #d62828;
+}
+#necessidades.nova .trecho { position: relative; flex: 1 1 0; min-width: 0; height: 8px; background: #3a0a0a; }
+#necessidades.nova .trecho s { display: block; height: 100%; text-decoration: none; }
+#necessidades.nova .trecho i { display: block; height: 100%; width: 100%; }
+#necessidades.nova .trecho em {
+  display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  font-style: normal; font-size: 16px; line-height: 1; filter: drop-shadow(0 0 1.5px #000);
+}
+#necessidades.nova .trecho.baixo em { display: block; animation: alertaPisca 0.8s steps(2) infinite; }
+#necessidades.nova .trecho.zerado em { display: block; animation: alertaPisca 0.4s steps(2) infinite; }
+@keyframes alertaPisca { 50% { opacity: 0.3; } }
+#necessidades.nova [data-nec="fome"] i { background: #ffc61a; }
+#necessidades.nova [data-nec="sede"] i { background: #1e9bff; }
+#necessidades.nova [data-nec="sono"] i { background: #c38cff; }
+#necessidades.nova #iconesNec {
+  position: absolute; right: calc(100% + 3px); top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: row-reverse; gap: 2px; font-size: 12px; line-height: 1;
+}
+#necessidades.nova #iconesNec span { animation: estadoPulsa 1.6s ease-in-out infinite; }
+@keyframes estadoPulsa { 50% { opacity: 0.45; transform: scale(0.8); } }
+/* E1b (BARRA: ANTIGA, para comparar): caixa amarela com moldura e ícones fixos. */
+#necessidades.antiga #molduraVida {
+  height: 18px; border-radius: 5px;
   background: rgba(4, 12, 8, 0.55); border: 1px solid rgba(184,240,196,0.16);
 }
-#caixaVida {
+#necessidades.antiga #rastroVida { display: none; }
+#necessidades.antiga #caixaVida {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; height: 100%; width: 100%;
   box-sizing: border-box; padding: 2px; border-radius: 4px;
   background: rgba(232, 210, 122, 0.22); box-shadow: inset 0 0 0 1px rgba(232, 210, 122, 0.75);
   transition: width 0.2s linear;
 }
-#necessidades .trecho { display: flex; align-items: center; gap: 2px; min-width: 0; }
-#necessidades .trecho em { font-style: normal; font-size: 10px; line-height: 1; flex: none; }
-#necessidades .trecho s { flex: 1; min-width: 0; height: 8px; border-radius: 3px; overflow: hidden; background: rgba(0,0,0,0.35); text-decoration: none; }
-#necessidades .trecho i { display: block; height: 100%; width: 100%; }
-#necessidades [data-nec="fome"] i { background: #e8a04e; }
-#necessidades [data-nec="sede"] i { background: #5fb4f0; }
-#necessidades [data-nec="sono"] i { background: #b49cf0; }
-#necessidades .trecho.baixo s { box-shadow: 0 0 0 1px #ef7c6a; }
-#necessidades .trecho.zerado s { background: rgba(239, 124, 106, 0.55); animation: trechoZerado 0.8s steps(2) infinite; }
+#necessidades.antiga .trecho { display: flex; align-items: center; gap: 2px; min-width: 0; }
+#necessidades.antiga .trecho em { font-style: normal; font-size: 10px; line-height: 1; flex: none; }
+#necessidades.antiga .trecho s { flex: 1; min-width: 0; height: 8px; border-radius: 3px; overflow: hidden; background: rgba(0,0,0,0.35); text-decoration: none; }
+#necessidades.antiga .trecho i { display: block; height: 100%; width: 100%; }
+#necessidades.antiga [data-nec="fome"] i { background: #e8a04e; }
+#necessidades.antiga [data-nec="sede"] i { background: #5fb4f0; }
+#necessidades.antiga [data-nec="sono"] i { background: #b49cf0; }
+#necessidades.antiga .trecho.baixo s { box-shadow: 0 0 0 1px #ef7c6a; }
+#necessidades.antiga .trecho.zerado s { background: rgba(239, 124, 106, 0.55); animation: trechoZerado 0.8s steps(2) infinite; }
 @keyframes trechoZerado { 50% { background: rgba(239, 124, 106, 0.15); } }
-#iconesNec { position: absolute; right: 0; bottom: calc(100% + 3px); display: flex; gap: 3px; font-size: 13px; line-height: 1; }
-#iconesNec [hidden] { display: none; }
+#necessidades.antiga #iconesNec { position: absolute; right: 0; bottom: calc(100% + 3px); display: flex; gap: 3px; font-size: 13px; line-height: 1; }
 #morte {
   position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
   background: rgba(10, 4, 4, 0.55); color: #ffd9cf; font-size: 14px; letter-spacing: 0.14em;

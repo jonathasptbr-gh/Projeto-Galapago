@@ -13,6 +13,7 @@ import {
   type DefsNecessidades,
 } from '../src/sim/necessidades';
 import { CicloDeVida } from '../src/sim/fases';
+import { geometriaBarra, passoRastro, rastroInicial } from '../src/sim/barra';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { Mundo, type Terrenos } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
@@ -102,7 +103,7 @@ describe('E1b — trecho zerado: tira vida, anula a regeneração e bloqueia', (
     expect(n.fatorAndar()).toBe(1);
   });
 
-  it('sono zerado: ela apaga, ignora os comandos e dorme até o sono voltar a `sono_acorda`', () => {
+  it('sono zerado: ela apaga, ignora os comandos e só acorda sozinha com o sono cheio (E1b, c)', () => {
     const n = new Necessidades(DEFS, S_DIA);
     n.sono = 0.0001;
     n.passo(1, 'andando');
@@ -111,13 +112,52 @@ describe('E1b — trecho zerado: tira vida, anula a regeneração e bloqueia', (
     expect(n.gastar('comando')).toBe(false);
     // Apagada, o passo é o de dormindo (o sono sobe mesmo andando no pedido).
     let t = 0;
-    while (n.apagada && t < 600) {
+    let passou25 = false;
+    while (n.apagada && t < 3600) {
       n.passo(1 / 30, 'andando');
       t += 1 / 30;
+      // Passar de 25 % (a regra antiga) não a acorda mais.
+      if (n.sono > 0.3 && !passou25) {
+        passou25 = true;
+        expect(n.apagada).toBe(true);
+      }
     }
+    expect(passou25).toBe(true);
     expect(n.apagada).toBe(false);
-    expect(n.sono).toBeGreaterThanOrEqual(B.sono_acorda);
+    expect(n.sono).toBeCloseTo(Math.min(1, n.vida), 6);
     expect(n.gastar('comando')).toBe(true);
+  });
+
+  it('apagada, o toque do jogador a acorda a partir de 25 % do sono (da caixa)', () => {
+    const n = new Necessidades(DEFS, S_DIA);
+    n.sono = 0;
+    n.passo(1 / 30, 'parado');
+    expect(n.apagada).toBe(true);
+    n.sono = 0.2;
+    expect(n.acordarPorToque()).toBe(false);
+    expect(n.apagada).toBe(true);
+    n.sono = B.sono_acorda_toque;
+    expect(n.acordarPorToque()).toBe(true);
+    expect(n.apagada).toBe(false);
+    // Acordada, o passo seguinte não a apaga de novo (o sono não está zerado).
+    n.passo(1 / 30, 'parado');
+    expect(n.apagada).toBe(false);
+    expect(n.gastar('comando')).toBe(true);
+    // Ferida a 60 %, os 25 % são da caixa: 0,15 já basta.
+    const f = new Necessidades(DEFS, S_DIA);
+    f.ferir(0.4, 'predador');
+    f.sono = 0;
+    f.passo(1 / 30, 'parado');
+    f.sono = 0.15;
+    expect(f.acordarPorToque()).toBe(true);
+    // Ferida, ela acorda sozinha com o sono na caixa (não espera 100 %).
+    const g = new Necessidades(DEFS, S_DIA);
+    g.ferir(0.4, 'predador');
+    g.sono = 0;
+    for (let t = 0; t < 3600 && (t === 0 || g.apagada); t += 1 / 30) g.passo(1 / 30, 'parado');
+    expect(g.apagada).toBe(false);
+    // Acordada (não apagada), o toque não faz nada aqui.
+    expect(new Necessidades(DEFS, S_DIA).acordarPorToque()).toBe(false);
   });
 
   it('o corpo obedece aos bloqueios: sem sede não pula nem corre; apagada não anda', () => {
@@ -166,6 +206,127 @@ describe('E1b — regeneração passiva pela carga dos trechos', () => {
     n.vida = 0.9;
     n.passo(S_DIA * 0.05, 'parado');
     expect(n.vida).toBeGreaterThan(0.9);
+  });
+});
+
+describe('E1b (a) — frio e calor não cortam a regeneração', () => {
+  const FS = DEFS.frio_sono;
+  const regen = (amb?: { sentidaC: number; calorC?: number }) => {
+    const n = new Necessidades(DEFS, S_DIA);
+    n.vida = 0.6;
+    n.fome = n.sede = n.sono = 0.6;
+    n.passo(10, 'parado', amb ? { ...amb, dormindo: false, ritmoSono: 1 } : undefined);
+    return n;
+  };
+  it('com frio, a vida sobe pela regeneração menos o dano baixo do frio, e o frio gasta fome', () => {
+    const ameno = regen({ sentidaC: 20 });
+    const frio = regen({ sentidaC: FS.limiar_c - 5 });
+    expect(frio.frio).toBe(true);
+    expect(frio.fome).toBeLessThan(ameno.fome);
+    // Tirado o dano do frio, a regeneração continua (quase a mesma; a fome
+    // gasta pelo frio baixa um pouco a carga média).
+    const danoFrio = (FS.frio_vida_dia * 10) / S_DIA;
+    const regenAmeno = ameno.vida - 0.6;
+    expect(regenAmeno).toBeGreaterThan(0);
+    expect(frio.vida - (0.6 - danoFrio)).toBeGreaterThan(regenAmeno * 0.9);
+  });
+  it('com calor, o mesmo: dano baixo e sede, sem cortar a regeneração', () => {
+    const ameno = regen({ sentidaC: 20 });
+    const calor = regen({ sentidaC: 20, calorC: FS.limiar_calor_c + 5 });
+    expect(calor.calor).toBe(true);
+    expect(calor.sede).toBeLessThan(ameno.sede);
+    expect(calor.vida - (0.6 - (FS.calor_vida_dia * 10) / S_DIA)).toBeGreaterThan((ameno.vida - 0.6) * 0.9);
+  });
+  it('só um trecho zerado anula a regeneração', () => {
+    const n = new Necessidades(DEFS, S_DIA);
+    n.vida = 0.6;
+    n.fome = n.sede = 0.6;
+    n.sono = 0.6;
+    n.sede = 0;
+    n.passo(10, 'parado', { sentidaC: 20, dormindo: false, ritmoSono: 1 });
+    expect(n.vida).toBeLessThan(0.6);
+  });
+});
+
+describe('E1b (b) — o gasto é absoluto', () => {
+  it('ferida, cada ação gasta a mesma quantidade; os trechos menores esvaziam antes', () => {
+    const inteira = new Necessidades(DEFS, S_DIA);
+    const ferida = new Necessidades(DEFS, S_DIA);
+    ferida.ferir(0.5, 'predador');
+    const f0 = ferida.fome;
+    ferida.gastar('cratera');
+    inteira.gastar('cratera');
+    expect(f0 - ferida.fome).toBeCloseTo(1 - inteira.fome, 12);
+    const a = new Necessidades(DEFS, S_DIA);
+    const b = new Necessidades(DEFS, S_DIA);
+    b.ferir(0.5, 'predador');
+    const sa = a.sede, sb = b.sede;
+    a.passo(5, 'andando');
+    b.passo(5, 'andando');
+    expect(sb - b.sede).toBeCloseTo(sa - a.sede, 9);
+    // Até zerar: a ferida (metade da caixa) zera a sede na metade do tempo.
+    const ate = (n: Necessidades) => {
+      let t = 0;
+      while (n.sede > 0 && t < 3600) {
+        n.passo(1, 'sprint');
+        t += 1;
+      }
+      return t;
+    };
+    const ti = ate(new Necessidades(DEFS, S_DIA));
+    const fe = new Necessidades(DEFS, S_DIA);
+    fe.ferir(0.5, 'predador');
+    expect(ate(fe)).toBeLessThanOrEqual(Math.ceil(ti / 2) + 1);
+  });
+});
+
+describe('R9 — geometria da barra minimalista', () => {
+  it('a linha corre por dentro da vida: três terços da vida, cheios pela fração da caixa', () => {
+    const g = geometriaBarra({ fome: 0.3, sede: 0.6, sono: 0.05, vida: 0.6, icones: [] }, 0.6, B.alerta_baixo);
+    expect(g.sombra).toBe(1);
+    expect(g.vida).toBeCloseTo(0.6, 12);
+    const fim = g.trechos[2].inicio + g.trechos[2].largura;
+    expect(fim).toBeCloseTo(g.vida, 12);
+    for (const t of g.trechos) {
+      expect(t.inicio).toBeGreaterThanOrEqual(0);
+      expect(t.inicio + t.largura).toBeLessThanOrEqual(g.vida + 1e-12);
+      expect(t.largura).toBeCloseTo(0.2, 12);
+    }
+    expect(g.trechos.map((t) => t.nome)).toEqual(['fome', 'sede', 'sono']);
+    expect(g.trechos[0].cheio).toBeCloseTo(0.5, 12);
+    expect(g.trechos[1].cheio).toBeCloseTo(1, 12);
+    // Alerta: só o baixo (abaixo de `alerta_baixo` da caixa) e o zerado mostram ícone.
+    expect(g.trechos.map((t) => t.alerta)).toEqual(['nenhum', 'nenhum', 'baixo']);
+    const z = geometriaBarra({ fome: 0, sede: 1, sono: 1, vida: 1, icones: ['frio', 'veneno'] }, 1, B.alerta_baixo);
+    expect(z.trechos[0].alerta).toBe('zerado');
+    expect(z.estados).toEqual(['frio', 'veneno']);
+  });
+
+  it('o rastro: o golpe fica claro um instante e some; a sombra é sempre o máximo', () => {
+    let r = rastroInicial(1);
+    r = passoRastro(r, 0.7, 1 / 60, B.rastro_segura_s, B.rastro_cai_s);
+    expect(r.valor).toBe(1);
+    const g = geometriaBarra({ fome: 0.7, sede: 0.7, sono: 0.7, vida: 0.7, icones: [] }, r.valor, B.alerta_baixo);
+    expect(g.rastro).toBe(1);
+    expect(g.sombra).toBe(1);
+    // Segura enquanto `rastro_segura_s`…
+    for (let t = 0; t < B.rastro_segura_s - 0.05; t += 1 / 60) r = passoRastro(r, 0.7, 1 / 60, B.rastro_segura_s, B.rastro_cai_s);
+    expect(r.valor).toBe(1);
+    // …e some em ~`rastro_cai_s`.
+    for (let t = 0; t < 0.05 + B.rastro_cai_s * 1.5; t += 1 / 60) r = passoRastro(r, 0.7, 1 / 60, B.rastro_segura_s, B.rastro_cai_s);
+    expect(r.valor).toBeCloseTo(0.7, 9);
+    // O dreno contínuo (trecho zerado, veneno) não prende o rastro: ele some.
+    r = rastroInicial(1);
+    let vida = 1;
+    for (let t = 0; t < B.rastro_segura_s + B.rastro_cai_s * 2; t += 1 / 60) {
+      vida -= 0.0005;
+      r = passoRastro(r, vida, 1 / 60, B.rastro_segura_s, B.rastro_cai_s);
+    }
+    expect(r.valor - vida).toBeLessThan(0.01);
+    r = rastroInicial(0.7);
+    // A vida que sobe leva o rastro junto (sem tom claro).
+    r = passoRastro(r, 0.8, 1 / 60, B.rastro_segura_s, B.rastro_cai_s);
+    expect(r.valor).toBeCloseTo(0.8, 12);
   });
 });
 

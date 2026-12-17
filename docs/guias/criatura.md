@@ -179,12 +179,21 @@ números provisórios no bloco `barra` de
   sem barra, nada cai, ninguém morre, a estamina antiga do sprint volta (a
   barra fina da base) e o lobo tem o tamanho normal. As necessidades não
   ficam no save: recarregar a página as enche de novo.
-- **A barra é uma só, na base:** a **vida é a caixa** (moldura cheia, caixa
-  amarela da largura da vida) e dentro dela a **linha fome | sede | sono**,
-  três trechos lado a lado com cor e ícone (🍖 laranja, 💧 azul, 💤 lilás),
-  sem texto nem número. Trecho abaixo de 25 % ganha contorno vermelho;
-  zerado, pisca. Ligada, a barra da estamina some: **não há estamina
-  separada**, os três trechos são a energia.
+- **A barra é uma só, na base, minimalista (R9):** cores sólidas, sem
+  margem, sem texto nem número ([`sim/barra.ts`](../../web/src/sim/barra.ts)
+  é a geometria). A **vida é uma faixa vermelha grossa** (`#d62828`, 16 px)
+  sobre a **sombra do máximo** (escura, sempre a largura inteira); **por
+  dentro dela** corre a **linha fome | sede | sono** (8 px), três terços da
+  vida, só em cor: fome **amarelo** `#ffc61a`, sede **azul** `#1e9bff`, sono
+  **lilás** `#c38cff`, o vazio do trecho vinho-escuro `#3a0a0a`. **Ícones só
+  no alerta:** abaixo de 25 % da caixa o ícone do trecho (🍖 💧 💤) pisca
+  sobre ele; zerado, pisca mais rápido. **Vida ferida:** a faixa encurta e o
+  pedaço perdido fica em tom claro (`#ffb4a8`) por 0,6 s e some em ~0,8 s.
+  **Estados** (❄️ frio, ☀️ calor, 🔥 queimadura, ☠️ envenenado): um ícone
+  pequeno por estado, à esquerda da ponta da vida, pulsando. **BARRA: NOVA /
+  ANTIGA** (⚙ › SOBREVIVÊNCIA, salvo em `galapago-barra-antiga`) volta a
+  caixa amarela do E1b para comparar. Ligada, a barra da estamina some:
+  **não há estamina separada**, os três trechos são a energia.
 - **Receitas** (por dia de jogo de 386 s reais; o pulo e as habilidades por
   vez): **sede = movimento** (parado 0,15, andando 0,4, trote 0,55, sprint
   2,4, nado 0,9; **bote 0,04**, pulo automático 0,015); **fome =
@@ -196,15 +205,20 @@ números provisórios no bloco `barra` de
   regeneração e bloqueia: **fome** — as habilidades não saem (nem
   gastam; o tiro não sai); **sede** — não corre (o sprint para na hora) nem dá o bote, e andar
   sai a 0,6× (ação fraca); **sono** — ela **apaga**: deita onde está, ignora
-  traço e toques (APAGOU DE SONO, APAGADA na linha) e só volta a obedecer
-  com o sono em 25 %. **E3b:** antes de apagar ela procura copa cheia
+  traço e toques (APAGOU DE SONO, APAGADA na linha) e **só acorda sozinha
+  com o sono cheio** (até a caixa); **tocar nela a acorda a partir de 25 %**
+  do sono (antes disso, EXAUSTA: AINDA NÃO ACORDA). **E3b:** antes de apagar ela procura copa cheia
   (≥ 60 %) até 12 m e anda até lá sozinha (EXAUSTA: PROCURA ABRIGO); sem
   copa, ou se não chega em 8 s reais, apaga onde está.
 - **Regeneração passiva:** sem trecho zerado, a vida volta inteira em 1 dia
-  com os três cheios, mais devagar quanto mais vazios (vale a média).
+  com os três cheios, mais devagar quanto mais vazios (vale a média). Frio,
+  calor, queimadura e envenenado **não cortam** a regeneração (só tiram o
+  seu dano baixo); só um trecho zerado a anula.
+- **Gasto absoluto:** cada ação gasta sempre a mesma quantidade; com a
+  caixa ferida os trechos são menores e esvaziam antes.
 - **A caixa ferida aperta a linha:** nenhum trecho passa da vida (ferida a
   60 %, comer, beber, dormir e REPOR só enchem até 60 %).
-- **Ícones no canto da caixa** (❄️ frio, ☀️ calor, 🔥 queimadura, ☠️ envenenado do E3b): dano baixo
+- **Ícones de estado** (❄️ frio, ☀️ calor, 🔥 queimadura, ☠️ envenenado do E3b): dano baixo
   e constante; o frio gasta também fome e o calor, sede (E3, abaixo). Estar
   no fogo acende a queimadura por 4 s reais (0,03 da vida por segundo; ficar
   no fogo mata em ≈ 35 s, "QUEIMADO").
@@ -217,7 +231,12 @@ números provisórios no bloco `barra` de
   do calendário (que serve para ver estações). **RELÓGIO DE TESTE** (1× →
   10× → 60×, salvo em `galapago-relogio-teste`) acelera só a sobrevivência:
   a 60× a sede zera em ≈ 16 s. **REPOR (TESTE)** enche os três trechos até a
-  caixa e apaga a queimadura.
+  caixa e apaga a queimadura. Testes da barra (R9): **FERIR A VIDA EM 30 %**
+  (o rastro e a sombra; não mata), **ZERAR TRECHO: FOME → SEDE → SONO** (um
+  por toque: o ícone piscando; o sono zerado a apaga, para testar o acordar
+  pelo toque), **ESTADO (TESTE): OFF → FRIO → CALOR → ENVENENADO** (força a
+  temperatura ou o veneno de verdade: o ícone na ponta, o dano e o gasto) e
+  **BARRA: NOVA / ANTIGA**.
 - **Tamanho (B35):** o porte sai sempre da medida de nascença do lobo
   (`porteDoLobo`); desligar volta à escala normal. A chave antiga
   `galapago-bola-de-pelo` do E1 é apagada no boot.
