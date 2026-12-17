@@ -32,7 +32,7 @@ export function criarTomDaBarra(opts: { bioma: () => string | null }): { quadro(
 
   if (caixa) {
     const t = BARRA.topo;
-    caixa.style.setProperty('--topo-esquerda', `${t.cartao_direita_px + t.folga_px + t.estados_px}px`);
+    caixa.style.setProperty('--topo-esquerda', `${t.esquerda_px + t.estados_px}px`);
     caixa.style.setProperty('--topo-topo', `${t.topo_px}px`);
     caixa.style.setProperty('--topo-direita', `${t.direita_px}px`);
   }

@@ -469,13 +469,17 @@ describe('R12 — barra física: a linha dentro do corpo, cantos e símbolos', (
     expect(F.altura_px - 2 * F.margem_topo_px).toBeGreaterThanOrEqual(8);
   });
 
-  it('os raios dos cantos: corpo cápsula, linha e trechos concêntricos', () => {
+  it('os raios dos cantos: corpo retangular só suavizado (R15b), linha e trechos', () => {
     const g = formaFisica(F, 312, 1);
     expect(g.corpo.r).toBe(F.raio_corpo_px);
-    expect(g.corpo.r).toBeLessThanOrEqual(g.corpo.h / 2);
+    // R15b: retangular — o raio só suaviza, longe da cápsula (metade da altura).
+    expect(g.corpo.r).toBeLessThanOrEqual(g.corpo.h / 4);
     expect(g.sombra.r).toBe(g.corpo.r);
-    expect(g.linha.r).toBeCloseTo(F.raio_corpo_px - F.margem_topo_px, 9);
+    expect(g.linha.r).toBeCloseTo(F.raio_linha_px ?? F.raio_corpo_px - F.margem_topo_px, 9);
     expect(g.linha.r).toBeGreaterThan(0);
+    expect(g.linha.r).toBeLessThanOrEqual(g.corpo.r);
+    // Sem o raio próprio, volta o concêntrico da R12.
+    expect(formaFisica({ ...F, raio_corpo_px: 9, raio_linha_px: undefined }, 312, 1).linha.r).toBeCloseTo(9 - F.margem_topo_px, 9);
     expect(g.linha.r).toBeLessThanOrEqual(g.linha.h / 2);
     for (const t of g.trechos) expect(t.r).toBe(g.linha.r);
     // Vida curtíssima: nenhum raio passa da metade do lado.
@@ -575,18 +579,21 @@ describe('R15 — tons pelo bioma e a barra no topo', () => {
     expect(o.saturacao).toBeGreaterThan(0.99);
   });
 
-  it('a posição no topo: dentro da área segura, à direita do cartão (marca, versão e ⚙)', () => {
+  it('a posição no topo: dentro da área segura, da borda esquerda até o ⚙ (R15b, sem o cartão)', () => {
     // S24 em retrato: 411 px CSS, câmera furada no topo.
     const r = lugarNoTopo(TOPO, { topo: 32, esquerda: 0, direita: 0 }, 411);
     expect(r.topo).toBeGreaterThanOrEqual(32);
-    expect(r.esquerda - TOPO.estados_px).toBeGreaterThan(TOPO.cartao_direita_px);
+    expect(r.esquerda - TOPO.estados_px).toBe(TOPO.esquerda_px);
     expect(r.esquerda + r.largura).toBeLessThanOrEqual(411 - TOPO.direita_px);
-    expect(r.largura).toBeGreaterThan(150);
-    // Os quatro estados (10 px e 2 px de vão) cabem entre o cartão e a vida.
+    // O ⚙ (30 px a 10 px da borda) fica fora da barra.
+    expect(TOPO.direita_px).toBeGreaterThanOrEqual(10 + 30 + 4);
+    // Sem o cartão, a barra fica com quase toda a largura (360 px: mais de 250 px).
+    expect(lugarNoTopo(TOPO, { topo: 32, esquerda: 0, direita: 0 }, 360).largura).toBeGreaterThan(250);
+    // Os quatro estados (10 px e 2 px de vão) cabem à esquerda da vida.
     expect(TOPO.estados_px).toBeGreaterThanOrEqual(4 * 10 + 3 * 2);
     // Paisagem: a câmera furada vai para o lado; a barra recua junto.
     const p = lugarNoTopo(TOPO, { topo: 0, esquerda: 40, direita: 0 }, 840);
-    expect(p.esquerda).toBe(40 + TOPO.cartao_direita_px + TOPO.folga_px + TOPO.estados_px);
+    expect(p.esquerda).toBe(40 + TOPO.esquerda_px + TOPO.estados_px);
     expect(p.largura).toBeGreaterThan(r.largura);
   });
 });

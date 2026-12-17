@@ -1,6 +1,6 @@
 /**
  * Versão do jogo `0.S.P` (cálculo em `build/versao.ts`, injetada pelo `define`
- * do Vite). Fica sempre no canto da HUD (`#version`), nas opções e na
+ * do Vite). Fica nas opções (`#versaoInfo`; `#version` nos detalhes de ⚙ só com aviso de versão nova, R15b) e na
  * abertura, para o operador saber qual build está jogando. Nos testes
  * (Vitest, sem `define`) vale `0.0.dev`.
  */
@@ -26,6 +26,8 @@ function escrever(nova: string | null): void {
     canto.textContent = nova ? `v${VERSAO} · nova ${nova}` : `v${VERSAO}`;
     canto.classList.toggle('desatualizada', nova !== null);
   }
+  // R15b: o canto foi para dentro de ⚙; no topo, um ponto no ⚙ avisa.
+  document.getElementById('config')?.classList.toggle('desatualizada', nova !== null);
   const info = document.getElementById('versaoInfo');
   if (info) info.textContent = `VERSÃO ${VERSAO}`;
   const abertura = document.getElementById('aberturaVersao');

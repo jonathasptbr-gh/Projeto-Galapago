@@ -22,29 +22,33 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
 
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
 
-#topCard {
-  position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 10px;
-  min-width: 148px; padding: 7px 9px 6px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 11px;
-  backdrop-filter: blur(5px);
-}
 .brand { font-size: 9px; letter-spacing: 0.16em; color: var(--dim); }
-#version { font-size: 11px; color: var(--gold); margin-top: 1px; user-select: text; }
-#version.desatualizada { color: #ffb36b; }
-#relogio { font-size: 11px; color: #cfe6ff; margin-top: 2px; letter-spacing: 0.02em; }
-#data { font-size: 10px; color: #cfe6ff; margin-top: 1px; letter-spacing: 0.02em; }
-#lua { font-size: 9px; color: var(--dim); margin-top: 1px; }
-#clima { font-size: 10px; color: #cfe6ff; margin-top: 1px; letter-spacing: 0.02em; }
-#fps { font-size: 9px; color: rgba(220,245,220,0.55); margin-top: 2px; }
-#fpsPotencial { font-size: 8px; color: rgba(220,245,220,0.4); margin-top: 1px; }
+/* R15b: no topo só o ⚙, à direita da barra (o espaço de `barra.topo.direita_px`). */
 #config {
-  position: absolute; right: 5px; top: 5px;
+  position: absolute;
+  top: calc(8px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right));
   width: 30px; height: 30px; padding: 0;
   border: 1px solid var(--line); border-radius: 8px;
-  background: rgba(255,255,255,0.06); color: var(--ink);
+  background: var(--panel); color: var(--ink); backdrop-filter: blur(5px);
   font-size: 15px; line-height: 1; pointer-events: auto;
 }
 #config:active { background: rgba(255,224,102,0.18); }
+/* Versão nova publicada: um ponto dourado no ⚙ (o ATUALIZAR fica dentro). */
+#config.desatualizada::after {
+  content: ''; position: absolute; top: -3px; right: -3px;
+  width: 7px; height: 7px; border-radius: 50%; background: #ffb36b;
+}
+/* R15b: os detalhes (antes no cartão do topo) no cabeçalho de ⚙, sob OPÇÕES · VERSÃO. */
+#detalhes {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 1px 10px; flex: none;
+  padding: 4px 3px 6px; border-bottom: 1px solid var(--line);
+  font-size: 10px; letter-spacing: 0.02em; color: #cfe6ff;
+}
+#detalhes > div { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#version { grid-column: 1 / -1; color: #ffb36b; user-select: text; }
+#version:not(.desatualizada) { display: none; }
+#lua { color: var(--dim); }
+#fps, #fpsPotencial { color: rgba(220,245,220,0.55); }
 
 /* Painel de opções: no topo, centrado, dentro das áreas seguras e da altura
    VISÍVEL da tela (dvh; --altura-tela vem do innerHeight pelo hud.ts). Passou
@@ -52,6 +56,8 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
 #configFundo {
   position: fixed; inset: 0; pointer-events: auto; touch-action: none;
   background: rgba(2, 8, 5, 0.22);
+  /* R15b: por cima da barra do topo (que vem depois no #hud). */
+  z-index: 8;
 }
 #configFundo[hidden] { display: none; }
 #configPanel {
@@ -65,7 +71,7 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
   padding: 6px 7px 7px;
   background: rgba(6, 17, 12, 0.92); border: 1px solid var(--line);
   border-radius: 11px; display: none; pointer-events: auto;
-  backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px); z-index: 9;
   flex-direction: column; gap: 6px;
 }
 #configPanel.on { display: flex; }
@@ -160,9 +166,9 @@ body.teclado #tecladoDica { display: block; }
  * Estados (frio, calor, queimadura, envenenado) na ponta esquerda, pulsando.
  */
 /*
- * R15: a barra no TOPO, à direita do cartão (marca, versão e ⚙), dentro da
- * área segura (câmera furada do S24); o texto da fase e o aviso embaixo
- * dela. As medidas vêm de `barra.topo` (variáveis postas por `barra_tom.ts`).
+ * R15: a barra no TOPO, dentro da área segura (câmera furada do S24); o
+ * texto da fase e o aviso embaixo dela. R15b: sem o cartão — da borda
+ * esquerda (com os estados) até o ⚙, que fica sozinho à direita. As medidas vêm de `barra.topo` (variáveis postas por `barra_tom.ts`).
  */
 #necessidades {
   position: absolute;
@@ -204,35 +210,36 @@ body.teclado #tecladoDica { display: block; }
  * cápsula e a linha fome | sede | sono corre DENTRO dela, com margem nos
  * quatro lados (medidas em `barra.fisica`, postas como variáveis por
  * `sobrevivencia.ts`; a margem das pontas encolhe com a vida curta).
- * Sombreamento discreto: gradiente vertical (claro em cima, escuro embaixo),
- * brilho fino no topo, a pista da linha afundada (sombra interna) e uma
- * sombra externa curta. Símbolos de formas básicas no lugar dos emojis.
+ * R15b: um card físico mas PLANO — retangular, cantos só suavizados
+ * (`raio_corpo_px`/`raio_linha_px`), cor chapada com um fio de luz em cima e
+ * de sombra embaixo, a pista da linha levemente rebaixada e uma sombra externa
+ * de 1 px. Símbolos de formas básicas no lugar dos emojis.
  */
 #necessidades .simbolo { display: none; }
 #necessidades.fisica .simbolo { display: block; overflow: visible; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)); }
 #necessidades.fisica .emoji { display: none; }
 #necessidades.fisica #molduraVida {
   height: var(--fis-altura); border-radius: var(--fis-raio);
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.4));
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
 }
-#necessidades.fisica #rastroVida { border-radius: var(--fis-raio); background: linear-gradient(to bottom, var(--c-rastro-claro, #ffcabf), var(--c-rastro, #ffb4a8) 55%, var(--c-rastro-escuro, #e8988b)); }
+#necessidades.fisica #rastroVida { border-radius: var(--fis-raio); background: var(--c-rastro, #ffb4a8); }
 #necessidades.fisica #caixaVida {
   box-sizing: border-box; border-radius: var(--fis-raio); gap: var(--fis-vao);
   padding: var(--fis-margem-topo) min(var(--fis-margem-lado), calc(var(--vida, 1) * var(--fis-margem-max) * 100%));
-  background: linear-gradient(to bottom, var(--c-vida-claro, #e65050) 0%, var(--c-vida, #d62828) 50%, var(--c-vida-escuro, #b01f1f) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 1px 2px rgba(0, 0, 0, 0.5);
+  background: var(--c-vida, #d62828);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.14), 0 1px 1px rgba(0, 0, 0, 0.28);
 }
 #necessidades.fisica .trecho {
   height: 100%; border-radius: var(--fis-raio-linha);
-  background: linear-gradient(to bottom, #260505, #3a0a0a);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.75), 0 1px 0 rgba(255, 255, 255, 0.18);
+  background: #300808;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.4);
 }
 #necessidades.fisica .trecho s { height: 100%; border-radius: var(--fis-raio-linha); overflow: hidden; }
-#necessidades.fisica .trecho i { border-radius: var(--fis-raio-linha); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.2); }
-#necessidades.fisica [data-nec="fome"] i { background: linear-gradient(to bottom, var(--c-fome-claro, #ffd75f), var(--c-fome, #ffc61a) 55%, var(--c-fome-escuro, #d9a816)); }
-#necessidades.fisica [data-nec="sede"] i { background: linear-gradient(to bottom, var(--c-sede-claro, #56b4ff), var(--c-sede, #1e9bff) 55%, var(--c-sede-escuro, #1a84d9)); }
-#necessidades.fisica [data-nec="sono"] i { background: linear-gradient(to bottom, var(--c-sono-claro, #d2a9ff), var(--c-sono, #c38cff) 55%, var(--c-sono-escuro, #a677d9)); }
+#necessidades.fisica .trecho i { border-radius: var(--fis-raio-linha); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+#necessidades.fisica [data-nec="fome"] i { background: var(--c-fome, #ffc61a); }
+#necessidades.fisica [data-nec="sede"] i { background: var(--c-sede, #1e9bff); }
+#necessidades.fisica [data-nec="sono"] i { background: var(--c-sono, #c38cff); }
 /* O símbolo do alerta fica por cima da pista (a pista corta só o cheio). */
 #necessidades.fisica .trecho em { z-index: 1; }
 /* Os quatro estados juntos cabem na margem de 12 % da tela de 411 px. */

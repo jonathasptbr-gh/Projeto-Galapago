@@ -14,27 +14,28 @@
     <div id="bar" aria-hidden="true"></div>
 
     <div id="hud">
-      <div id="topCard">
-        <div class="brand">GALÁPAGO</div>
-        <div id="version">v—</div>
-        <div id="relogio">--:-- · —</div>
-        <div id="data">—</div>
-        <div id="lua">—</div>
-        <div id="clima">—</div>
-        <div id="fps">— fps</div>
-        <div id="fpsPotencial">potencial — fps</div>
-        <button id="config" aria-label="Opções">⚙</button>
-      </div>
+      <!-- R15b: no topo só o ⚙ (os detalhes moram no cabeçalho do painel). -->
+      <button id="config" aria-label="Opções">⚙</button>
 
       <!-- Fundo do painel de opções: pega o toque fora do painel, fecha e não deixa passar ao jogo. -->
       <div id="configFundo" hidden></div>
       <div id="configPanel" role="dialog" aria-label="Opções">
         <div id="configTopo">
           <div id="versaoBox">
-            <div class="configTitulo">OPÇÕES</div>
+            <div class="configTitulo">OPÇÕES · GALÁPAGO</div>
             <div id="versaoInfo">VERSÃO —</div>
           </div>
           <button id="configFechar" aria-label="Fechar opções">✕</button>
+        </div>
+        <!-- R15b: os detalhes que eram do cartão do topo (mesmos ids). -->
+        <div id="detalhes">
+          <div id="version">v—</div>
+          <div id="relogio">--:-- · —</div>
+          <div id="data">—</div>
+          <div id="lua">—</div>
+          <div id="clima">—</div>
+          <div id="fps">— fps</div>
+          <div id="fpsPotencial">potencial — fps</div>
         </div>
         <button id="versaoAtualizar" hidden>ATUALIZAR</button>
         <div id="configLista">

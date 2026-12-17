@@ -1,0 +1,29 @@
+{
+  "lote": "R15b",
+  "titulo": "barra plana e detalhes dentro de ⚙",
+  "versao": "0.1.141",
+  "passos": [
+    {
+      "id": "barra-plana",
+      "hora": 10,
+      "texto": "Em ⚙ › SOBREVIVÊNCIA, ligue SOBREVIVÊNCIA e olhe a barra no topo: agora retangular, cantos só suavizados, cor chapada com um fio de luz em cima e sombra de 1 px. Lá mesmo, FERIR A VIDA mostra o rastro e ESTADO (TESTE) os símbolos à esquerda. Confira se as cores e o alerta seguem claros sobre o chão claro e o escuro.",
+      "pergunta": "Como ficou a leitura da barra plana?",
+      "opcoes": [
+        { "rotulo": "Boa assim", "descricao": "Física mas plana, lê bem.", "recomendada": true },
+        { "rotulo": "Plana demais", "descricao": "Volte um pouco da sombra e do brilho." },
+        { "rotulo": "Ainda marcada", "descricao": "Tire mais sombra." },
+        { "rotulo": "Cantos", "descricao": "Os cantos pedem ajuste (escreva quanto)." }
+      ]
+    },
+    {
+      "id": "detalhes-em-config",
+      "texto": "No topo agora só fica o ⚙ à direita da barra. Toque nele: os detalhes (hora, dia, lua, clima, fps e potencial) ficam no cabeçalho, sob OPÇÕES · GALÁPAGO e a VERSÃO, sempre à vista e sem abrir seção. Com versão nova publicada, um ponto aparece no ⚙.",
+      "pergunta": "Os detalhes ficaram num bom lugar?",
+      "opcoes": [
+        { "rotulo": "Sim, no cabeçalho", "descricao": "Fácil de achar, topo limpo.", "recomendada": true },
+        { "rotulo": "Numa seção", "descricao": "Prefiro recolhidos numa seção própria." },
+        { "rotulo": "Falta algo no topo", "descricao": "Quero algum detalhe de volta na tela (escreva qual)." }
+      ]
+    }
+  ]
+}

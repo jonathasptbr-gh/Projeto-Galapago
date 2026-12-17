@@ -111,8 +111,10 @@ export interface DefsBarraFisica {
   margem_lado_px: number;
   /** …mas nunca mais que esta fração da largura da vida (vida curta). */
   margem_lado_max_vida: number;
-  /** Raio dos cantos do corpo (metade da altura = cápsula). */
+  /** Raio dos cantos do corpo (metade da altura = cápsula; R15b: pequeno, só suaviza). */
   raio_corpo_px: number;
+  /** R15b: raio dos cantos da linha e dos trechos; sem ele, concêntrico (o do corpo menos a margem). */
+  raio_linha_px?: number;
   /** Vão entre os trechos da linha. */
   vao_trechos_px: number;
   /** Lado do símbolo (alerta e estados). */
@@ -150,8 +152,8 @@ export function formaFisica(d: DefsBarraFisica, larguraPx: number, vida: number)
   const mTopo = Math.min(d.margem_topo_px, h / 2);
   const lw = Math.max(0, w - 2 * mLado);
   const lh = Math.max(0, h - 2 * mTopo);
-  // Concêntrico: o raio de dentro acompanha o de fora menos a margem.
-  const rLinha = Math.min(Math.max(0, rCorpo - mTopo), raioMax(lw, lh));
+  // Concêntrico (o de fora menos a margem), ou o raio próprio da linha (R15b).
+  const rLinha = Math.min(d.raio_linha_px ?? Math.max(0, rCorpo - mTopo), raioMax(lw, lh));
   const vao = Math.min(d.vao_trechos_px, lw / 6);
   const tw = Math.max(0, (lw - 2 * vao) / 3);
   const trechos = [0, 1, 2].map((i) => ({
@@ -383,19 +385,18 @@ export function coresNoTom(tom: TomBioma, d: DefsTomBarra): Record<CorBarra, { b
 }
 
 /**
- * R15: a barra no TOPO da tela, à direita do cartão do topo (marca, versão e
- * ⚙), dentro da área segura. Devolve o canto esquerdo e o topo, em px CSS.
+ * R15: a barra no TOPO da tela, dentro da área segura; R15b: sem o cartão
+ * (os detalhes foram para ⚙), da borda esquerda até o ⚙ à direita. Devolve o
+ * canto esquerdo e o topo, em px CSS.
  */
 export interface LugarBarraTopo {
-  /** Borda direita do cartão do topo (px CSS, sem a área segura). */
-  cartao_direita_px: number;
-  /** Folga entre o cartão e os estados à esquerda da vida. */
-  folga_px: number;
+  /** Da borda esquerda (dentro da área segura) até os estados. */
+  esquerda_px: number;
   /** Espaço reservado aos estados (os quatro símbolos e os vãos). */
   estados_px: number;
   /** Do topo da área segura até a barra. */
   topo_px: number;
-  /** Da borda direita da tela (dentro da área segura). */
+  /** Da borda direita da tela (dentro da área segura): o ⚙ e a folga. */
   direita_px: number;
 }
 
@@ -404,7 +405,7 @@ export function lugarNoTopo(
   seguro: { topo: number; esquerda: number; direita: number },
   larguraTela: number,
 ): { esquerda: number; topo: number; largura: number } {
-  const esquerda = seguro.esquerda + l.cartao_direita_px + l.folga_px + l.estados_px;
+  const esquerda = seguro.esquerda + l.esquerda_px + l.estados_px;
   const direita = larguraTela - seguro.direita - l.direita_px;
   return { esquerda, topo: seguro.topo + l.topo_px, largura: Math.max(0, direita - esquerda) };
 }
