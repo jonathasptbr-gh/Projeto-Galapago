@@ -39,8 +39,10 @@ provar o loop e descobrir o que o mundo precisa ter. Os itens são E1–E6 do
   mundo; um predador que aparece **a qualquer hora**, sem preferência
   pela noite — trocado em 2026-12-17 pelos [caçadores](#caçadores), que
   vivem num lugar e atacam por um motivo.
+- **Comida mínima** em todo lugar, pela [microfauna e pela grama](ecossistema.md#comida-mínima-e-microfauna)
+  (2026-12-17).
 - **Escolhas provisórias da direção**, mantidas pelo operador: dieta
-  onívora; o fruto comido some até a regra da janela trazê-lo de volta (a
+  onívora (com opção nas configurações para trocar a dieta); o fruto comido some até a regra da janela trazê-lo de volta (a
   memória do mundo é músculo); o relatório começa só com a categoria
   locomoção.
 - **Fica para o músculo:** o vínculo completo, cargas de salvamento,
@@ -211,10 +213,10 @@ Conceito polido com o operador em 2026-12-17.
   mal leve (ícone de envenenado curto).
 - **Nutrição, do mais para o menos:** **carne > fruta e verdura > pasto**.
   A fruta dá também um pouco de sede.
-- **Pasto:** só o **herbívoro de grande porte** come grama em qualquer
-  lugar, sozinho, como bebe água — e em troca gasta muita fome e sede em
-  tudo. Vem com o arquétipo (dieta pelo relatório), então fica para o
-  músculo; a criatura onívora do esqueleto não pasta.
+- **Pasto:** a dieta **herbívora** come grama em qualquer lugar, sozinha,
+  como bebe água; o **herbívoro de grande porte** (arquétipo, músculo) gasta
+  em troca muita fome e sede em tudo. No esqueleto a dieta se troca nas
+  configurações ([comida mínima](ecossistema.md#comida-mínima-e-microfauna)).
 
 ## Perigo e caça
 
