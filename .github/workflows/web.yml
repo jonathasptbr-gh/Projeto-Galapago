@@ -1,10 +1,11 @@
 name: Web
 
 # Um só fluxo (etapa 2, 2026-12-02). O gate completo — tools/testes.sh:
-# guardião documental + testes + build — roda UMA vez; o build aprovado é o
-# mesmo que vai para o GitHub Pages, carimbado com o SHA em version.json.
-# Substitui o par web.yml + pages.yml, que repetia teste/build e não rodava
-# o guardião.
+# guardião documental + testes + build — roda UMA vez; o build que os e2e
+# aprovam é o mesmo que vai para o GitHub Pages, carimbado com o SHA em
+# version.json. Substitui o par web.yml + pages.yml, que repetia teste/build e
+# não rodava o guardião. Jobs: gate ‖ build → e2e (um por spec pesado) →
+# publicar, que exige todos verdes.
 on:
   push:
     branches: [main]
@@ -22,16 +23,14 @@ permissions:
   contents: read
 
 jobs:
-  verificar:
+  # Divisão de 2026-12-17: o job único (gate + bench + e2e em série) levava
+  # 17–25 min de 35 e o sombra_teto tinha saído do CI. Agora o gate e o build
+  # correm lado a lado; cada e2e roda no seu job, todos sobre o MESMO build
+  # (o artefato `web-dist`), que é o que vai para o Pages — só com tudo verde.
+  gate:
     runs-on: ubuntu-24.04
-    # 25: o gate + bench + 4 e2e (smoke e TESTE DE GPU de 3–5 min cada no
-    # SwiftShader) já passavam de 14 min em 2026-12-15; 15 cortava o deploy.
-    # 35 (2026-12-16): com o mapa de sombra do lote 12, o run 509 chegou a
-    # ~23 min com o smoke a 7 min; o teste por e2e agora vai até 10 min.
-    timeout-minutes: 35
-    permissions:
-      contents: read
-      pages: read
+    # ~3–5 min (guardião + node --test + vitest + build).
+    timeout-minutes: 20
     steps:
       # Histórico inteiro: a versão 0.S.P conta commits de web/ (build/versao.ts).
       - uses: actions/checkout@v7
@@ -55,22 +54,31 @@ jobs:
       - name: Bench de tempo (sozinho, fora do gate paralelo)
         continue-on-error: true
         run: tools/bench.sh
-      - name: Instalar Chromium do Playwright
-        working-directory: web
-        run: pnpm exec playwright install --with-deps chromium
-      - name: Smoke de navegador (mesmo build do gate)
-        working-directory: web
-        run: pnpm run test:e2e
-      - name: Evidências do navegador em caso de falha
-        if: failure()
-        uses: actions/upload-artifact@v7
+
+  # O build que os e2e testam e o Pages publica (~1 min). O gate refaz o
+  # `pnpm build` por conta própria (é parte do tools/testes.sh), mas o
+  # artefato sai daqui: assim os e2e não esperam o vitest.
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
         with:
-          name: playwright-falha
-          path: |
-            web/test-results/
-            web/playwright-report/
-          retention-days: 7
-          if-no-files-found: ignore
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Instalar
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        working-directory: web
+        run: pnpm build
       - name: Carimbar a revisão no build
         run: |
           # O build já gravou {"versao":"0.S.P"}; o carimbo soma o SHA.
@@ -79,24 +87,89 @@ jobs:
           printf '{"versao":"%s","sha":"%s","run":%s,"ref":"%s"}\n' \
             "$VERSAO" "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_REF_NAME" > web/dist/version.json
           cat web/dist/version.json
-      - name: Preparar Pages
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: actions/configure-pages@v5
-      - name: Artefato do Pages
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: web/dist
-      - name: Artefato para revisão
-        if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+      # O mesmo artefato serve aos e2e, ao Pages e à revisão de PR.
+      - name: Artefato do build
         uses: actions/upload-artifact@v7
         with:
           name: web-dist
           path: web/dist
           retention-days: 7
+          if-no-files-found: error
+
+  # Um job por e2e pesado (SwiftShader: um quadro leva 1–3 s). Nos runs verdes
+  # de 2026-12-17 o smoke levou 5,4–8,5 min e o TESTE DE GPU 5,7–9,2 min; o
+  # Playwright corta cada teste em 10 min (playwright.config.mjs). `resto`
+  # roda todo spec sem job próprio: spec novo entra lá sem mexer aqui.
+  e2e:
+    needs: build
+    name: e2e (${{ matrix.nome }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nome: smoke
+            specs: e2e/smoke.spec.mjs
+          - nome: teste_gpu
+            specs: e2e/teste_gpu.spec.mjs
+          # AC6b de volta ao CI, no seu job (5–10 min no runner).
+          - nome: sombra_teto
+            specs: e2e/sombra_teto.spec.mjs
+          - nome: resto
+            specs: ''
+            ignorar: smoke.spec.mjs,teste_gpu.spec.mjs,sombra_teto.spec.mjs
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Instalar
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+      # O Chromium do Playwright só muda com a versão do pacote (lockfile).
+      - name: Cache do Chromium do Playwright
+        id: chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+      - name: Instalar Chromium do Playwright
+        if: steps.chromium.outputs.cache-hit != 'true'
+        working-directory: web
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Dependências do sistema do Chromium (com cache)
+        if: steps.chromium.outputs.cache-hit == 'true'
+        working-directory: web
+        run: pnpm exec playwright install-deps chromium
+      - name: Baixar o build
+        uses: actions/download-artifact@v5
+        with:
+          name: web-dist
+          path: web/dist
+      - name: E2E ${{ matrix.nome }} (sobre o build do job build)
+        working-directory: web
+        env:
+          GALAPAGO_E2E_IGNORAR: ${{ matrix.ignorar }}
+        run: pnpm exec playwright test ${{ matrix.specs }}
+      - name: Evidências do navegador em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-falha-${{ matrix.nome }}
+          path: |
+            web/test-results/
+            web/playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
 
   publicar:
-    needs: verificar
+    needs: [gate, build, e2e]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -131,6 +204,20 @@ jobs:
             fi
           fi
           echo "publicar=sim" >> "$GITHUB_OUTPUT"
+      - name: Baixar o build testado
+        if: steps.ordem.outputs.publicar == 'sim'
+        uses: actions/download-artifact@v5
+        with:
+          name: web-dist
+          path: web/dist
+      - name: Preparar Pages
+        if: steps.ordem.outputs.publicar == 'sim'
+        uses: actions/configure-pages@v5
+      - name: Artefato do Pages
+        if: steps.ordem.outputs.publicar == 'sim'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
       - name: Publicar no GitHub Pages
         if: steps.ordem.outputs.publicar == 'sim'
         id: deployment

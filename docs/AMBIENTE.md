@@ -42,7 +42,16 @@ Desde 2026-12-12 o operador também abre sessões no ambiente de nuvem
 | Node | o contêiner traz o **Node 22** no PATH e o **24** em `/opt/node24`; o CI roda o da [`.nvmrc`](../.nvmrc) (24, também em `engines` de `web/package.json`). O último bit do Float64 das `Math.*` muda entre versões maiores do V8, então [`tools/testes.sh`](../tools/testes.sh) compara a versão maior com a `.nvmrc` e, se diferir, põe na frente do PATH o `/opt/node<N>/bin` (ou a versão do nvm) e avisa; sem ela, só avisa. Fora do gate (`pnpm test` solto), o Node é o 22 |
 | janela de contexto | a padrão do app: **400k no Opus 5.5**, com resumo automático perto do fim. O operador confirmou em 2026-12-15 que basta; o repositório não fixa janela (a chave de 1M em `.claude/settings.json` saiu) |
 
-Aqui o smoke e a captura rodam antes do push, em vez de esperar o CI. Tokens
+Aqui o smoke e a captura rodam antes do push, em vez de esperar o CI.
+O container desenha **mais rápido** que o runner (smoke ~2,7 min aqui, 5–9
+min lá): o que no CI ainda está em preparo aqui já terminou. Até 2026-12-17 o
+passo do prefetch do smoke caía só aqui ("espera 16, recebe 32"): lia a
+última janela pronta, e aqui a seguinte (W2) ficava pronta antes do passo; o
+teste agora escolhe a próxima janela (W1) pelo que ela é. Teste de navegador
+não deve depender da ordem em que trabalhos assíncronos terminam.
+Se o clone vier **raso** (`git rev-parse --is-shallow-repository` = `true`),
+o build sai `v0.1.dev` e o smoke cai logo no boot: `git fetch --unshallow`
+antes de `pnpm build`. Tokens
 de terceiros (Sketchfab etc.) não estão no ambiente: pedir ao operador como
 segredo do ambiente, com o host liberado, quando um item precisar.
 

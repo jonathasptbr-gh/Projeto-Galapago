@@ -18,6 +18,9 @@ const baseURL = `http://127.0.0.1:${port}`;
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.mjs',
+  // CI (job `e2e (resto)` de web.yml): os specs que têm job próprio, separados
+  // por vírgula. Vazio = todos.
+  testIgnore: (process.env.GALAPAGO_E2E_IGNORAR ?? '').split(',').filter(Boolean).map((nome) => `**/${nome.trim()}`),
   outputDir: './test-results',
   fullyParallel: false,
   workers: 1,

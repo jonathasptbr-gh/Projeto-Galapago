@@ -248,16 +248,28 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
     });
 
     await test.step('cenário preparado cruza a borda pelo loop e consome o prefetch real', async () => {
-      await expect.poll(() => streaming.some((event) => event.tag === 'GALAPAGO_PREFETCH'), {
-        message: 'O Worker real precisa responder e a montagem fatiada precisa concluir',
+      // A fila prepara a próxima janela (W1, um chunk da atual) e, se o corpo
+      // andou antes da pausa, a seguinte (W2, um chunk depois da W1). A ORDEM
+      // em que ficam prontas depende da CPU: no runner só a W1 termina até
+      // aqui; na sessão na nuvem a W2 também, e "a última pronta" vinha a 32
+      // células (2026-12-17). O passo usa a W1 pelo que ela é, não pela ordem.
+      const origin = await page.evaluate(() => window.__GALAPAGO__.janela.origem);
+      const passo = (de, para) => Math.abs(para[0] - de[0]) + Math.abs(para[1] - de[1]);
+      const prontas = () => streaming.filter((event) => event.tag === 'GALAPAGO_PREFETCH').map((event) => event.data);
+      await expect.poll(() => prontas().some((data) => passo(origin, data.origem) === 16), {
+        message: 'O Worker real precisa responder e a montagem fatiada da próxima janela precisa concluir',
         timeout: 90_000,
       }).toBe(true);
       await expect(page.locator('#debug')).toContainText('pref pronto');
       expect(workers.some((url) => /prefetch_worker[^/]*\.js$/.test(new URL(url).pathname))).toBe(true);
-      const prepared = streaming.filter((event) => event.tag === 'GALAPAGO_PREFETCH').at(-1).data;
+      const prepared = prontas().filter((data) => passo(origin, data.origem) === 16).at(-1);
       expect(Number.isFinite(prepared.workerMs)).toBe(true);
-      const origin = await page.evaluate(() => window.__GALAPAGO__.janela.origem);
       expect(prepared.atual).toEqual(origin);
+      // Toda janela pronta é a próxima ou a seguinte dela, preparada a partir desta.
+      for (const data of prontas()) {
+        expect(data.atual).toEqual(origin);
+        expect(passo(origin, data.origem) === 16 || passo(prepared.origem, data.origem) === 16).toBe(true);
+      }
       const dx = prepared.origem[0] - origin[0];
       const dz = prepared.origem[1] - origin[1];
       expect(Math.abs(dx) + Math.abs(dz)).toBe(16);

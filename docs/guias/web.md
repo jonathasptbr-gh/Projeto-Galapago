@@ -62,6 +62,15 @@ celular o WebGL/SwiftShader pode falhar antes do boot; CI verifica o smoke,
 mas testes e build não certificam a imagem nem o FPS no aparelho. Onde o
 Chromium da máquina tem outra revisão (sessão na nuvem), `GALAPAGO_CHROMIUM`
 aponta o executável para o smoke e para a captura.
+
+**No CI** ([web.yml](../../.github/workflows/web.yml)) os jobs são `gate`
+(`tools/testes.sh` + bench) e `build` lado a lado; o `build` carimba o SHA e
+sobe o artefato `web-dist`, que os jobs `e2e (smoke)`, `e2e (teste_gpu)`,
+`e2e (sombra_teto)` e `e2e (resto)` testam em paralelo e o `publicar` manda
+ao Pages só com todos verdes. O `resto` roda todo spec sem job próprio
+(`GALAPAGO_E2E_IGNORAR` lista os que têm): spec novo entra sozinho; spec
+pesado novo ganha linha na matriz. Um spec sozinho:
+`pnpm exec playwright test e2e/smoke.spec.mjs`.
 `?debug=1` mostra FPS, tempos de quadro, draw calls e streaming; o relatório
 pode ser copiado pelas opções. [`metrica_quadros.ts`](../../web/src/metrica_quadros.ts)
 mede intervalo real, sem esconder travadas pelo `dt` fixo.
@@ -399,7 +408,7 @@ caminho antigo no mesmo build.
 - **Sem o teto de 8 quadros (AC6b, [`sombra_teto.ts`](../../web/src/sombra_teto.ts)):**
   o lote 3 redesenhava o mapa guardado a cada ≤ 8 quadros mesmo sem mudança
   (`REMENDOS_MAX = 7`, sem motivo escrito: rede de segurança). A prova
-  ([`e2e/sombra_teto.spec.mjs`](../../web/e2e/sombra_teto.spec.mjs), fora do CI por ser lenta no runner, SwiftShader,
+  ([`e2e/sombra_teto.spec.mjs`](../../web/e2e/sombra_teto.spec.mjs), no CI em job próprio por ser lenta no runner, SwiftShader,
   MÉDIA, sem teto) copia o mapa guardado depois de até 18 remendos e o
   compara texel a texel ([`sombra_conferencia.ts`](../../web/src/sombra_conferencia.ts))
   com o redesenho completo do mesmo instante na mesma pose, depois de: sol
