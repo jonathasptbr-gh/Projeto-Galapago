@@ -39,3 +39,47 @@ alternativas, os números de escala e a proposta de itens, está em
 Os estudos detalhados anteriores continuam recuperáveis no histórico git,
 mas não devem ser tratados como instruções para replicar números ou metas do
 build antigo.
+
+## Árvores caídas, contato e rio — conceito fechado, 2026-12-17
+
+Polido com o operador para os retoques R6, R7 e R8 do roadmap.
+
+**R6 · Árvores caídas em dois tipos.**
+
+- **Recente** (1 para cada 3 antigas, rara e chamativa): a árvore viva
+  deitada rente ao chão, com as raízes expostas e o torrão redesenhado. A
+  folhagem é uma **copa deitada simplificada** (menos cartões, cor mais
+  fraca) ajeitada pela gravidade (o salgueiro muda o desenho todo); as
+  folhas rentes ao chão reagem quando o animal passa.
+- **Antiga** (a comum): só o tronco, com raízes sem torrão.
+- **Raízes** nos dois tipos: as curtas viram restos mais grossos (hoje finas
+  demais); as inteiras, mais longas e numerosas. Nem toda raizeira leva
+  torrão.
+- **Não envelhece:** cada caída nasce recente ou antiga pela regra do mapa
+  e fica assim (mundo que muda com o tempo é músculo).
+- **Serve para:** **abrigo** (sob a folhagem da recente ou encostada na
+  antiga conta como lugar bom para dormir e se esconder), **passagem**
+  (tronco sobre rio ou vala vira ponte, ela anda por cima), **comida** (o
+  cogumelo ostra que já existe, e larvas e insetos da microfauna no tronco
+  antigo) e **obstáculo** (pela regra do R7).
+
+**R7 · Contato e pulo automático.**
+
+- **Pulo automático volta como padrão** para obstáculos e desníveis
+  **baixos** (tronco fino, pedra pequena, degrau de barranco), sem gastar o
+  bote; o alto exige o bote do jogador.
+- **Tronco ou pedra no caminho:** ela tenta contornar ou pular — o que for
+  mais natural pelo tamanho e pela altura.
+- **Obstáculo estreito** (árvore em pé, pedra estreita): ela **dá a volta**,
+  sem travar.
+- **Árvore:** ela só **esbarra** nela na **corrida acelerada** (o esbarrão
+  que balança a copa e derruba fruto, E3c); andando ou trotando, contorna.
+
+**R8 · Rastro na água do rio.**
+
+- **Pedra e tronco no rio:** um **V de esteira** rio abaixo, **preso ao
+  objeto** (alinhado a ele), com uma **faixa de espuma branca na frente**,
+  onde a água bate; mais forte quanto mais rápido o rio.
+- **O animal na água:** andando ou nadando, deixa **um V de esteira** atrás;
+  parado, **anéis que se abrem**. Bem visível nos dois casos (hoje quase não
+  aparece).
