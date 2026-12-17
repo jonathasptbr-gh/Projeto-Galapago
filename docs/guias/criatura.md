@@ -309,6 +309,23 @@ nas receitas `bote`, `fogo` e `agua` de
   [`docs/estudos/bote/`](../estudos/bote/) (mesmo instante desenhado sem e
   com o sopro, em 0,35, 0,7 e 1,1 s, e a diferença: só a grama até 5,5 m
   muda; de cima, numa foto parada, a dobra é discreta).
+  **B41** (operador, 2026-12-17: as árvores saltavam para o lado): a copa e o
+  tronco (e os frutos, que seguem a copa) não seguem mais a crista, e sim
+  uma **mola amortecida** que conta da chegada da crista à árvore
+  (`soproNaCopa`/`soproCopa`, `SOPRO_ARVORE_*`: período 2,4 s,
+  amortecimento 0,45, entrada 0,45 s): começa parada, chega ao pico ~0,5 s
+  depois, volta devagar com um balanço de ~20 % do outro lado e assenta em
+  ~3 s. Na copa entra também uma mola mais rápida, a das **folhas**
+  (`soproFolhas`, período 1,1 s, pico em ~0,25 s, até 0,09 u × força): ela
+  começa o movimento e a lenta pesa depois. As duas vão num deslocamento só,
+  porque a copa é rígida (V3b: frutos e topo do tronco andam com ela); as
+  folhas não se mexem cada uma por si. A causa do salto: a crista do B38 já
+  nascia empurrando 30–60 % do pico nas árvores a 1–1,5 m da linha, no
+  primeiro quadro; a mola parte sempre de zero. Força e alcance do B38 iguais; o uniforme vive
+  até 4,6 s (`SOPRO_VIDA_ARVORE`) para a árvore voltar, e a grama segue
+  sumindo em 1,7 s. Limite: um bote novo antes disso troca o sopro, e a
+  árvore que ainda voltava recomeça do zero. Testes em
+  [`b41_arvore_elastica.test.ts`](../../web/tests/b41_arvore_elastica.test.ts).
 - **Segurar parado = cratera** à frente (3 células), com recarga de 0,8 s;
   gasta fome 0,04. O escavar antigo (descer à toca) saiu do gesto.
 - **Correr = água:** correndo (sprint ou cauda) com ÁGUA ligada, no seco ela

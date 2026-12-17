@@ -66,8 +66,13 @@ describe('B38 — o sopro do bote (lógica pura)', () => {
     const p = soproNaPonta(sopro(t), 11.5, 11, h);
     expect(Math.hypot(p.x, p.z)).toBeGreaterThanOrEqual(0.5 * h);
     expect(Math.hypot(p.x, p.z)).toBeLessThanOrEqual(SOPRO_PONTA_TETO * h + 1e-9);
-    const c = soproNaCopa(sopro(t), 11.5, 11);
-    expect(Math.hypot(c.x, c.z)).toBeGreaterThanOrEqual(0.4);
+    // B41: a copa é elástica (sobe depois da crista); o PICO dela segue ≥ 0,4 u.
+    let pico = 0;
+    for (let s = t; s < t + 1.5; s += 0.02) {
+      const c = soproNaCopa(sopro(s), 11.5, 11);
+      pico = Math.max(pico, Math.hypot(c.x, c.z));
+    }
+    expect(pico).toBeGreaterThanOrEqual(0.4);
   });
 
   it('linha degenerada (bote parado no lugar) vira um ponto, sem NaN', () => {

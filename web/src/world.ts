@@ -265,6 +265,7 @@ export function makeLeafMaterial(
          float ondaCopa = copaOnda(baseCopaMundo);
          float brisaCopa = copaBrisa(baseCopaMundo.xz) / max(length(rotCopa[0]), 1e-4);
          // B38: o sopro do bote empurra a copa inteira para fora da linha do bote (do mundo ao local).
+         // B41: elástico (sim/sopro: a mola lenta da árvore + a rápida das folhas).
          vec2 soproCopaW = soproCopa(baseCopaMundo.xz);
          vec3 soproCopaM = vec3(soproCopaW.x, 0.0, soproCopaW.y);
          vec2 soproCopaL = vec2(dot(rotCopa[0], soproCopaM) / max(dot(rotCopa[0], rotCopa[0]), 1e-6),
