@@ -713,16 +713,34 @@ export const SOMBRA_JUNCO = {
   pende: 0.12,
   /** Acima do pé do cartão (u): o pé fica enterrado `JUNCO_ENTERRA` abaixo do chão. */
   sobe: 0.1,
-  /** Depois da água (`agua_relevo_view`, 3). */
+  /**
+   * R5b (0.1.78): pé submerso — a mancha deita na SUPERFÍCIE, esta folga (u)
+   * acima do nível (antes ficava no leito e se via no fundo do lago).
+   */
+  sobreAgua: 0.015,
+  /** Depois da água (`agua_relevo_view`, 3): fora da cópia da refração e do reflexo. */
   ordem: 4,
 } as const;
 
 /**
+ * R5b: a altura do miolo da mancha — o pé do junco (`yPe`, o da matriz) mais
+ * `sobe`, ou a superfície da água (`agua` + `sobreAgua`) quando ela cobre o
+ * pé. `agua` NaN: sem água perto (fica no chão).
+ */
+export function alturaSombraJunco(yPe: number, agua: number): number {
+  const chao = yPe + JUNCO_ENTERRA + SOMBRA_JUNCO.sobe;
+  return Number.isFinite(agua) ? Math.max(chao, agua + SOMBRA_JUNCO.sobreAgua) : chao;
+}
+
+/**
  * As manchas dos planos de junco (`instanceColor.r` = 0) das instâncias da
  * beira: `aSombra` = (x, y, z, 0) do miolo; `aEixo` = (direção do plano em
- * xz, meio-eixo ao longo, meio-eixo através). `null` sem junco.
+ * xz, meio-eixo ao longo, meio-eixo através). `null` sem junco. `agua` (1
+ * por instância, `LoteGrama.aguaBeira`): o nível em volta; sem ele, no chão.
  */
-export function geometriaSombraJunco(matrizes: Float32Array, tons: Float32Array, total: number): THREE.InstancedBufferGeometry | null {
+export function geometriaSombraJunco(
+  matrizes: Float32Array, tons: Float32Array, total: number, agua?: Float32Array,
+): THREE.InstancedBufferGeometry | null {
   const S = SOMBRA_JUNCO;
   let n = 0;
   for (let i = 0; i < total; i++) if (tons[i * 3] < 0.5) n++;
@@ -738,7 +756,7 @@ export function geometriaSombraJunco(matrizes: Float32Array, tons: Float32Array,
     const ax = matrizes[o], az = matrizes[o + 2];
     const largura = Math.max(1e-3, Math.hypot(ax, az));
     sombra[k * 4] = matrizes[o + 12] + matrizes[o + 4] * S.pende;
-    sombra[k * 4 + 1] = matrizes[o + 13] + JUNCO_ENTERRA + S.sobe;
+    sombra[k * 4 + 1] = alturaSombraJunco(matrizes[o + 13], agua && agua.length > i ? agua[i] : Number.NaN);
     sombra[k * 4 + 2] = matrizes[o + 14] + matrizes[o + 6] * S.pende;
     eixo[k * 4] = ax / largura;
     eixo[k * 4 + 1] = az / largura;
@@ -2100,7 +2118,7 @@ export function criarSistemaGrama(
     // R5: a sombra dos fachos de junco do lote, numa malha só (fora de
     // `camadas`: não é instância de grama para quem conta).
     const geoSombra = lote.matrizesBeira && lote.tonsBeira
-      ? geometriaSombraJunco(lote.matrizesBeira, lote.tonsBeira, lote.beira ?? 0)
+      ? geometriaSombraJunco(lote.matrizesBeira, lote.tonsBeira, lote.beira ?? 0, lote.aguaBeira)
       : null;
     if (geoSombra) {
       const sombra = new THREE.Mesh(geoSombra, matSombraJunco);

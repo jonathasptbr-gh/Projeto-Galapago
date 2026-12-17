@@ -593,6 +593,29 @@ function formasDaGrama(): { cartao: number[]; cerda: number[]; flor: number[] } 
   return formas;
 }
 
+/** R5b: os tons da beira (3 por cartão) com o nível da água como 4º número. */
+function tonsComAgua(lote: LoteGrama): Float32Array {
+  const n = lote.beira;
+  const out = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    out.set(lote.tonsBeira.subarray(i * 3, i * 3 + 3), i * 4);
+    out[i * 4 + 3] = lote.aguaBeira ? lote.aguaBeira[i] : Number.NaN;
+  }
+  return out;
+}
+
+/** R5b: o inverso de `tonsComAgua`. */
+function separarTonsAgua(e: Float32Array): { tons: Float32Array; agua: Float32Array } {
+  const n = e.length / 4;
+  const tons = new Float32Array(n * 3);
+  const agua = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    tons.set(e.subarray(i * 4, i * 4 + 3), i * 3);
+    agua[i] = e[i * 4 + 3];
+  }
+  return { tons, agua };
+}
+
 /**
  * Reparte as instâncias de `lote` entre os chunks pedidos numa passada só por
  * camada (a instância vai para o chunk onde a POSIÇÃO cai; fora de todos, sai).
@@ -616,7 +639,7 @@ export function repartir(
     { matrizes: lote.matrizesCartoes, total: lote.cartoes, cortes: lote.baldes.cortesCartoes },
     { matrizes: lote.matrizesTufos, total: lote.tufos, cortes: lote.baldes.cortesTufos },
     { matrizes: lote.matrizesFlores, total: lote.flores, cortes: lote.baldes.cortesFlores },
-    { matrizes: lote.matrizesBeira, total: lote.beira, cortes: lote.baldes.cortesBeira, extra: lote.tonsBeira },
+    { matrizes: lote.matrizesBeira, total: lote.beira, cortes: lote.baldes.cortesBeira, extra: tonsComAgua(lote) },
   ];
   // 1ª passada: o chunk e o balde do lote de cada instância; o menor balde
   // (coluna, linha) de cada chunk em todas as camadas numera as peças igual
@@ -694,13 +717,13 @@ export function repartir(
     }
     const totais = cortes.map((cs) => cs[NT]);
     const m = totais.map((c) => new Float32Array(c * 16));
-    const e = totais.map((c) => new Float32Array(cm.extra ? c * 3 : 0));
+    const e = totais.map((c) => new Float32Array(cm.extra ? c * 4 : 0));
     for (let i = 0; i < cm.total; i++) {
       const v = vaga[i];
       if (v < 0) continue;
       const k = (v / NT) | 0;
       const destino = cursor[v]++;
-      if (cm.extra) e[k].set(cm.extra.subarray(i * 3, i * 3 + 3), destino * 3);
+      if (cm.extra) e[k].set(cm.extra.subarray(i * 4, i * 4 + 4), destino * 4);
       m[k].set(cm.matrizes.subarray(i * 16, i * 16 + 16), destino * 16);
     }
     return { m, n: totais, e, cortes };
@@ -725,7 +748,8 @@ export function repartir(
     extensaoDaCamada(extensao, 0, c.m[k], c.cortes[k], forma.cartao);
     extensaoDaCamada(extensao, passo, t.m[k], t.cortes[k], forma.cerda);
     extensaoDaCamada(extensao, 2 * passo, f.m[k], f.cortes[k], forma.flor);
-    extensaoDaBeira(extensao, 3 * passo, be.m[k], be.e[k], be.cortes[k]);
+    const { tons: tonsBeira, agua: aguaBeira } = separarTonsAgua(be.e[k]);
+    extensaoDaBeira(extensao, 3 * passo, be.m[k], tonsBeira, be.cortes[k]);
     return {
       cx,
       cz,
@@ -737,7 +761,8 @@ export function repartir(
         matrizesFlores: f.m[k],
         flores: f.n[k],
         matrizesBeira: be.m[k],
-        tonsBeira: be.e[k],
+        tonsBeira,
+        aguaBeira,
         beira: be.n[k],
         baldes: {
           // O chunk é UM balde de 16 u (como antes); os cortes, os y e a
@@ -782,6 +807,7 @@ export function buffersDoLote(lote: LoteGrama): ArrayBuffer[] {
     lote.baldes.cortesFlores.buffer as ArrayBuffer,
     lote.matrizesBeira.buffer as ArrayBuffer,
     lote.tonsBeira.buffer as ArrayBuffer,
+    ...(lote.aguaBeira ? [lote.aguaBeira.buffer as ArrayBuffer] : []),
     lote.baldes.cortesBeira.buffer as ArrayBuffer,
     lote.baldes.yMin.buffer as ArrayBuffer,
     lote.baldes.yMax.buffer as ArrayBuffer,

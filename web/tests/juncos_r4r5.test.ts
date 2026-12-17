@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   BEIRA_LADO, JUNCO_LONGE, hastesDeLonge, mipsDaBeira, reduzirMetade, texturaBeira,
 } from '../src/grama_textura';
-import { SOMBRA_JUNCO, geometriaSombraJunco } from '../src/grama_view';
-import { JUNCO_ENTERRA } from '../src/sim/mapa/beira_plantas';
+import { SOMBRA_JUNCO, alturaSombraJunco, geometriaSombraJunco } from '../src/grama_view';
+import { CARTAO_JUNCO, JUNCO_ENTERRA, type CartaoBeira } from '../src/sim/mapa/beira_plantas';
+import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
+import { repartir } from '../src/sim/mapa/grama_chunk';
+import superficieJson from '../src/data/superficie.json';
 import { OTIM } from '../src/otim';
 
 /** Faixas opacas (alfa ≥ 128) da linha `y` da coluna do junco num nível. */
@@ -127,7 +130,52 @@ describe('R5 — a sombra do facho de junco', () => {
   });
 
   it('é leve e nasce ligada (botão SOMBRA DO JUNCO: ON)', () => {
-    expect(SOMBRA_JUNCO.forca).toBeLessThanOrEqual(0.5);
+    expect(SOMBRA_JUNCO.forca).toBe(0.4);
     expect(OTIM.sombraJunco).toBe(true);
+  });
+
+  it('R5b: pé submerso → a mancha deita na superfície da água; seco → no pé', () => {
+    const { m, tons, n } = lote([
+      // No raso: o pé (0,2) bem abaixo do nível 0,5.
+      { x: 1, y: 0.2, z: 2, l: 0.5, tipo: 0 },
+      // Na margem seca: o chão acima do nível da linha d'água.
+      { x: 3, y: 0.6, z: 2, l: 0.5, tipo: 0 },
+      // Sem água perto.
+      { x: 5, y: 0.2, z: 2, l: 0.5, tipo: 0 },
+    ]);
+    const agua = new Float32Array([0.5, 0.5, Number.NaN]);
+    const g = geometriaSombraJunco(m, tons, n, agua)!;
+    const s = g.getAttribute('aSombra').array;
+    expect(s[1]).toBeCloseTo(0.5 + SOMBRA_JUNCO.sobreAgua);
+    expect(s[5]).toBeCloseTo(0.6 + JUNCO_ENTERRA + SOMBRA_JUNCO.sobe);
+    expect(s[9]).toBeCloseTo(0.2 + JUNCO_ENTERRA + SOMBRA_JUNCO.sobe);
+    // A folga é pequena: a mancha fica NA superfície, não flutua.
+    expect(SOMBRA_JUNCO.sobreAgua).toBeLessThan(0.05);
+    expect(alturaSombraJunco(0, Number.NaN)).toBeCloseTo(JUNCO_ENTERRA + SOMBRA_JUNCO.sobe);
+  });
+
+  it('R5b: desenhada depois da água (fora da cópia da refração e do reflexo)', () => {
+    // A lâmina de lago/rio é renderOrder 3 e copia o fundo no 1º desenho dela.
+    expect(SOMBRA_JUNCO.ordem).toBeGreaterThan(3);
+  });
+
+  it('R5b: o nível da água do junco atravessa o lote e a repartição por chunk', () => {
+    const cartoes: CartaoBeira[] = [
+      { x: 2, z: 2, giro: 0, largura: 0.3, altura: 1, tipo: CARTAO_JUNCO, tom: 0.5, nivel: Number.NaN, pende: [0, 0], agua: 0.42 },
+      { x: 3, z: 3, giro: 0, largura: 0.3, altura: 0.6, tipo: 1, tom: 0.2, nivel: Number.NaN },
+    ];
+    const linhas = Array.from({ length: 16 }, () => '#'.repeat(16));
+    const campos = prepararCamposGrama(linhas, { origem: [0, 0] });
+    const lote = instanciarGrama(campos, superficieJson, { semTeto: true, beira: cartoes });
+    expect(lote.beira).toBe(2);
+    const iJunco = lote.tonsBeira[0] === CARTAO_JUNCO ? 0 : 1;
+    expect(lote.aguaBeira![iJunco]).toBeCloseTo(0.42);
+    expect(Number.isNaN(lote.aguaBeira![1 - iJunco])).toBe(true);
+    const [peca] = repartir(lote, [[0, 0]]);
+    const a = peca.lote.aguaBeira!;
+    const t = peca.lote.tonsBeira;
+    expect(t.length).toBe(peca.lote.beira * 3);
+    const j = t[0] === CARTAO_JUNCO ? 0 : 1;
+    expect(a[j]).toBeCloseTo(0.42);
   });
 });

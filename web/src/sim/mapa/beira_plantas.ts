@@ -79,6 +79,12 @@ export interface PlantaBeira {
    * (dy/dx, dy/dz): o cartão deita na superfície, não na horizontal.
    */
   inclina?: readonly [number, number];
+  /**
+   * R5b (0.1.78): junco — o nível da água em volta do molho (no raso, o
+   * dele; na borda da terra, o da linha d'água mais perto). A sombra do
+   * facho deita na superfície quando o pé está submerso.
+   */
+  agua?: number;
 }
 
 /** Grade dos candidatos (u). */
@@ -410,7 +416,7 @@ function plantaNoPonto(
     const p = (0.85 + 0.15 * umido) * col * (1 - 0.5 * rampa(RASO_JUNCO * 0.6, RASO_JUNCO, fundo)) * (1 - rampa(0.15, 0.6, mv.laje));
     if (sorte >= p) return folhas();
     const taboa = !mansa && colTaboa > TABOA_COLONIA - 0.06 * umido && hash2(i, k, s + 8) < 0.45;
-    return { tipo: taboa ? 'taboa' : 'junco', x, z, escala: (taboa ? 0.85 : 0.8) + 0.35 * tam, giro, naAgua: true, nivel: agua.nivel };
+    return { tipo: taboa ? 'taboa' : 'junco', x, z, escala: (taboa ? 0.85 : 0.8) + 0.35 * tam, giro, naAgua: true, nivel: agua.nivel, agua: agua.nivel };
   }
   // Terra: a beira baixa, fora do barranco, do cascalho e da lama à vista.
   if (!Number.isFinite(mv.nivel)) return null;
@@ -459,7 +465,10 @@ function plantaNoPonto(
     return { tipo: 'taboa', x, z, escala: 0.8 + 0.3 * tam, giro, naAgua: false, nivel: Number.NaN };
   }
   const junco = naBorda && (molhada || h < 0.55 + 0.45 * umido);
-  return { tipo: junco ? 'junco' : 'ciperacea', x, z, escala: (junco ? 0.85 : 0.8) + 0.35 * tam, giro, naAgua: false, nivel: Number.NaN };
+  return {
+    tipo: junco ? 'junco' : 'ciperacea', x, z, escala: (junco ? 0.85 : 0.8) + 0.35 * tam, giro, naAgua: false, nivel: Number.NaN,
+    ...(junco ? { agua: mv.nivel } : {}),
+  };
 }
 
 /** Tipo do cartão da beira (a coluna do atlas: `grama_textura.texturaBeira`). */
@@ -544,6 +553,8 @@ export interface CartaoBeira {
    * `quadrosDoJunco`.
    */
   par?: number;
+  /** R5b: junco — o nível da água em volta do molho (`PlantaBeira.agua`); ausente sem água perto. */
+  agua?: number;
 }
 
 /** L7: o segundo plano da instância de junco, no espaço local do primeiro (× a largura). */
@@ -840,6 +851,7 @@ function juncoEmMolhos(p: PlantaBeira, qx: number, qz: number, out: CartaoBeira[
         nivel: Number.NaN,
         pende,
         par,
+        ...(p.agua !== undefined && Number.isFinite(p.agua) ? { agua: p.agua } : {}),
       });
     }
   }

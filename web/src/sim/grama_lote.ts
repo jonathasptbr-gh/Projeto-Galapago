@@ -124,6 +124,12 @@ export interface LoteGrama {
    */
   matrizesBeira: Float32Array;
   tonsBeira: Float32Array;
+  /**
+   * R5b (0.1.78): 1 número por cartão da beira — o nível da água em volta do
+   * junco (`NaN` sem água perto e nos outros cartões). A sombra do facho
+   * deita na superfície quando o pé está submerso. Ausente em lote antigo.
+   */
+  aguaBeira?: Float32Array;
   beira: number;
   baldes: BaldesGrama;
   /**
@@ -550,7 +556,21 @@ export function instanciarGrama(
   const c = ordenarPorBalde(matrizesCartoes, cartoes.length, nb, baldeDe, yMin, yMax);
   const t = ordenarPorBalde(matrizesTufos, tufos.length, nb, baldeDe, yMin, yMax);
   const fl = ordenarPorBalde(matrizesFlores, flores.length, nb, baldeDe, yMin, yMax);
-  const be = ordenarPorBalde(matrizesBeira, beira.length, nb, baldeDe, yMin, yMax, { dados: tonsBeira, passo: 3 });
+  // R5b: o nível da água do junco vai junto dos tons (4º número) e se separa
+  // depois da ordem.
+  const tonsAgua = new Float32Array(beira.length * 4);
+  for (let i = 0; i < beira.length; i++) {
+    tonsAgua.set(tonsBeira.subarray(i * 3, i * 3 + 3), i * 4);
+    const a = beira[i].agua;
+    tonsAgua[i * 4 + 3] = a !== undefined && Number.isFinite(a) ? a : Number.NaN;
+  }
+  const be = ordenarPorBalde(matrizesBeira, beira.length, nb, baldeDe, yMin, yMax, { dados: tonsAgua, passo: 4 });
+  const tonsBeiraOrdem = new Float32Array(beira.length * 3);
+  const aguaBeira = new Float32Array(beira.length);
+  for (let i = 0; i < beira.length; i++) {
+    tonsBeiraOrdem.set(be.extra!.subarray(i * 4, i * 4 + 3), i * 3);
+    aguaBeira[i] = be.extra![i * 4 + 3];
+  }
   for (let b = 0; b < nb; b++) {
     if (yMin[b] > yMax[b]) {
       yMin[b] = 0;
@@ -566,7 +586,8 @@ export function instanciarGrama(
     matrizesFlores: fl.matrizes,
     flores: flores.length,
     matrizesBeira: be.matrizes,
-    tonsBeira: be.extra!,
+    tonsBeira: tonsBeiraOrdem,
+    aguaBeira,
     beira: beira.length,
     baldes: {
       colunas,
