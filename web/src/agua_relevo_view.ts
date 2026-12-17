@@ -40,6 +40,7 @@ import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profu
   suavizarProfundidade } from './sim/agua_poca';
 import { fluxoVisual, MAX_EPICENTROS_AGUA, PASSO_EPICENTRO, RASTRO_ARRASTO, RASTRO_ONDA_MAX, RASTRO_RAZAO_ONDA,
   RASTRO_TANGENCIA, RASTRO_VIDA_CORRENTE, VIDA_EPICENTRO, selecionarEpicentros, type EpicentroAgua, type ObstaculoAgua } from './sim/agua_fluidez';
+import { FRENTE_ESTEIRA, PERIODO_ANEIS } from './sim/agua_esteira';
 
 /** Os 8 vizinhos de um vértice da treliça (em passos da treliça). */
 const VIZINHOS_TRELICA: ReadonlyArray<readonly [number, number]> = [
@@ -154,9 +155,33 @@ const luzAgua = {
   uAguaEpicentrosDir: { value: Array.from({ length: MAX_EPICENTROS_AGUA }, () => new THREE.Vector2()) },
   // Patas (x, z) da criatura, duas por vec4: o contato parado tem a forma delas.
   uAguaPatas: { value: [new THREE.Vector4(), new THREE.Vector4()] },
-  uAguaObst: { value: Array.from({ length: MAX_OBSTACULOS_AGUA }, () => new THREE.Vector3()) },
   uAguaObstN: { value: 0 },
+  // R8: (novo 0/1, ganho), a cápsula e a correnteza de cada obstáculo, e o animal.
+  uAguaR8: { value: new THREE.Vector2(1, 1) },
+  uAguaObstSeg: { value: Array.from({ length: MAX_OBSTACULOS_AGUA }, () => new THREE.Vector4()) },
+  uAguaObstFlu: { value: Array.from({ length: MAX_OBSTACULOS_AGUA }, () => new THREE.Vector4()) },
+  // Vértice do V (x, z) e direção do passo em relação à água (x, z).
+  uAguaCriaV: { value: new THREE.Vector4(0, 0, 0, 1) },
+  // (força do V, velocidade relativa, força dos anéis, hora em que parou).
+  uAguaCriaV2: { value: new THREE.Vector4() },
+  // (correnteza no animal x, z; olhar x, z unitário).
+  uAguaCriaFlu: { value: new THREE.Vector4(0, 0, 0, 1) },
 };
+
+/**
+ * R8 · RASTRO NA ÁGUA (⚙ › TESTES DA VERSÃO): `novo` = o V preso à pedra e ao
+ * tronco pela correnteza do objeto, com espuma na frente, e o V/anéis do
+ * animal; falso = o desenho de antes (A5/A8c), para comparar. `ganho` é o
+ * degrau de intensidade (SUAVE 0,6 · MÉDIO 1 · FORTE 1,5).
+ */
+export const ESTILO_RASTRO_AGUA = { novo: true, ganho: 1 as number };
+
+/** O estado do animal para o V e os anéis do R8 (`sim/agua_esteira`). */
+export interface EsteiraQuadro {
+  x: number; z: number; dirX: number; dirZ: number;
+  forcaV: number; velRel: number; forcaAneis: number; t0Aneis: number;
+  correnteX: number; correnteZ: number; olharX: number; olharZ: number;
+}
 
 /**
  * Fundo da água (A2/A3): a `Pipeline` guarda a textura no tamanho do alvo da
@@ -197,6 +222,8 @@ export interface FluidezQuadro {
   epicentros?: readonly EpicentroAgua[];
   /** Quatro patas em mundo (x0, z0, …, x3, z3), dos ossos do modelo. */
   patas?: readonly number[];
+  /** R8: o V (andando/nadando) e os anéis (parado) do animal. */
+  esteira?: EsteiraQuadro | null;
 }
 
 export function atualizarFluidezAgua(f: FluidezQuadro): void {
@@ -226,8 +253,28 @@ export function atualizarFluidezAgua(f: FluidezQuadro): void {
     luzAgua.uAguaEpicentrosDir.value[i].set(e.dx, e.dz);
   }
   const n = Math.min(obstaculosPerfil, f.obstaculos.length);
-  for (let i = 0; i < n; i++) luzAgua.uAguaObst.value[i].set(f.obstaculos[i].x, f.obstaculos[i].z, f.obstaculos[i].raio);
+  for (let i = 0; i < n; i++) {
+    const o = f.obstaculos[i];
+    // R8: sem cápsula (lista antiga) ou no ANTIGO, o círculo (x, z, raio); sem correnteza, lago.
+    const c = ESTILO_RASTRO_AGUA.novo ? o.cap : undefined, r = o.corr;
+    if (c) luzAgua.uAguaObstSeg.value[i].set(c.ax, c.az, c.bx, c.bz);
+    else luzAgua.uAguaObstSeg.value[i].set(o.x, o.z, o.x, o.z);
+    luzAgua.uAguaObstFlu.value[i].set(r?.fx ?? 0, r?.fz ?? 1, r?.v ?? 0, c ? c.r : o.raio);
+  }
   luzAgua.uAguaObstN.value = n;
+  luzAgua.uAguaR8.value.set(ESTILO_RASTRO_AGUA.novo ? 1 : 0, ESTILO_RASTRO_AGUA.ganho);
+  const e = f.esteira;
+  if (e && ESTILO_RASTRO_AGUA.novo) {
+    luzAgua.uAguaCriaV.value.set(e.x + e.dirX * FRENTE_ESTEIRA, e.z + e.dirZ * FRENTE_ESTEIRA, e.dirX, e.dirZ);
+    luzAgua.uAguaCriaV2.value.set(e.forcaV, e.velRel, e.forcaAneis, e.t0Aneis);
+    const ol = Math.hypot(e.olharX, e.olharZ) || 1;
+    luzAgua.uAguaCriaFlu.value.set(e.correnteX, e.correnteZ, e.olharX / ol, e.olharZ / ol);
+    // Os anéis nascem do corpo: o centro é o do animal (uAguaCriatura.xy).
+    luzAgua.uAguaCriatura.value.x = e.x;
+    luzAgua.uAguaCriatura.value.y = e.z;
+  } else {
+    luzAgua.uAguaCriaV2.value.set(0, 0, 0, 0);
+  }
 }
 
 export function ligarFundoAgua(f: FundoAgua | null): void {
@@ -629,8 +676,14 @@ uniform vec2 uAguaEpicentrosDir[${MAX_EPICENTROS_AGUA}];
 vec2 aguaRastroInclinacao = vec2(0.0);
 float aguaRastroPresenca = 0.0;
 uniform vec4 uAguaPatas[2];
-uniform vec3 uAguaObst[${MAX_OBSTACULOS_AGUA}];
 uniform float uAguaObstN;
+// R8: (novo 0/1, ganho); cápsula e correnteza de cada obstáculo; o animal.
+uniform vec2 uAguaR8;
+uniform vec4 uAguaObstSeg[${MAX_OBSTACULOS_AGUA}];
+uniform vec4 uAguaObstFlu[${MAX_OBSTACULOS_AGUA}];
+uniform vec4 uAguaCriaV;
+uniform vec4 uAguaCriaV2;
+uniform vec4 uAguaCriaFlu;
 #endif
 // Hash INTEIRO do canto da grade (A5c, rodada 3). O de seno amplificava 1 ulp:
 // o compilador do celular reassocia dot(i + (1,0), k) e o mesmo canto saía com
@@ -699,6 +752,58 @@ float aguaAneisContato(float d, float t, float ritmo, float alcance) {
   float c = 0.5 + 0.5 * cos(d * 10.0 - t * ritmo);
   c *= c; c *= c; c *= c; c *= c;
   return c * (1.0 - d / alcance) * (1.0 - d / alcance);
+}
+// R8: distância à casca de uma cápsula (segmento a→b de raio r).
+float aguaDistCapsula(vec2 p, vec2 a, vec2 b, float r) {
+  vec2 sg = b - a;
+  float l2 = dot(sg, sg);
+  float t = l2 > 1e-9 ? clamp(dot(p - a, sg) / l2, 0.0, 1.0) : 0.0;
+  return length(p - a - sg * t) - r;
+}
+// R8: V de esteira PRESO a uma cápsula (pedra, tronco, o peito do animal),
+// alinhado pela correnteza f do OBJETO (não a do fragmento), com a faixa de
+// espuma na frente (a casca olhando rio acima), os dois braços abrindo das
+// pontas laterais e cristas transversais paradas dentro do V. k: força 0..1.
+// deriva: para onde a espuma é levada (a água). Soma a inclinação em incl.
+// Espelho em TypeScript (sem ruído): sim/agua_esteira.ts, esteiraEm.
+float aguaEsteiraV(vec2 p, vec2 a, vec2 b, float r, vec2 f, float v, float k, float t, vec2 deriva, inout vec2 incl) {
+  vec2 n = vec2(-f.y, f.x);
+  vec2 c = 0.5 * (a + b);
+  float meia = abs(dot(a - c, n)) + r;
+  float traseira = abs(dot(a - c, f)) + r * 0.5;
+  float s = dot(p - c, f) - traseira;
+  float lat = dot(p - c, n);
+  float L = meia * 0.85 + max(s, 0.0) * mix(0.42, 0.3, k);
+  float len = min(8.0, (1.6 + 4.4 * k) * (1.0 + 0.6 * meia));
+  float wA = 0.09 + 0.045 * max(s, 0.0);
+  float wF = 0.07 + 0.22 * k;
+  vec2 sg = b - a;
+  float l2 = dot(sg, sg);
+  vec2 pq = p - a - sg * (l2 > 1e-9 ? clamp(dot(p - a, sg) / l2, 0.0, 1.0) : 0.0);
+  float dq = length(pq);
+  float d = dq - r;
+  // Rejeição antes das exponenciais e dos ruídos: longe da casca e fora do V.
+  if (d > wF + 0.05 && (s < -meia - 0.2 || s > len || abs(lat) > L + 3.0 * wA)) return 0.0;
+  float olha = dq > 1e-6 ? -dot(pq, f) / dq : 1.0;
+  float faixa = d < -0.03 ? 0.0 : 1.0 - smoothstep(0.0, wF, max(d, 0.0));
+  float frente = faixa * smoothstep(-0.35, 0.55, olha) * (0.35 + 0.65 * k);
+  float qa = (abs(lat) - L) / wA;
+  float some = 1.0 - smoothstep(0.35 * len, len, s);
+  float braco = exp(-qa * qa) * smoothstep(-meia - 0.2, 0.2, s) * some;
+  float bracos = braco * k / (1.0 + 0.1 * max(s, 0.0));
+  incl += n * (lat >= 0.0 ? 1.0 : -1.0) * (-2.0 * qa / wA * braco * k * 0.008);
+  float lambda = clamp(6.2832 * v * v / 9.8, 0.35, 1.0);
+  float dentro = s > 0.0 ? (1.0 - smoothstep(L - wA, L + wA, abs(lat))) * some : 0.0;
+  incl += f * cos(s / lambda * 6.2832 - t * 0.6) * dentro * k * 0.02;
+  // A espuma desce com a água pelo V, que fica parado no objeto.
+  vec2 m = p - deriva * t;
+  float rq = aguaRuidoF(m * 3.1) * 0.6 + aguaRuidoF(m * 8.3 + 1.7) * 0.4;
+  float quebraF = 0.75 + 0.25 * smoothstep(0.3, 0.7, rq);
+  float quebraB = 0.6 + 0.4 * smoothstep(0.25, 0.6, rq);
+  // Miolo turbulento logo atrás do objeto, entre os braços.
+  float ql = lat / (meia * 0.8 + 0.15 * max(s, 0.0));
+  float miolo = s > -meia ? exp(-ql * ql) * exp(-max(s, 0.0) / (0.6 + 1.2 * k)) * k * smoothstep(0.45, 0.75, rq) * 0.55 : 0.0;
+  return max(max(frente * 0.95 * quebraF, bracos * 0.9 * quebraB), miolo);
 }
 // B2 (revisão da A4): reflexo FÍSICO do disco do sol/lua. As ondulações
 // capilares moram em coordenadas de mundo e só servem ao brilho: refração,
@@ -996,9 +1101,66 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
         float contato = max(curto * 0.12, largo * 0.018) * uAguaCriatura.z;
         espumaFluxo = max(espumaFluxo, contato);
       }
+      if (uAguaR8.x > 0.5) {
+        // R8 (NOVO): o animal andando ou nadando deixa um V preso ao peito,
+        // na direção do passo em relação à água; a espuma fica na água.
+        if (uAguaCriaV2.x > 0.01) {
+          vec2 inc = vec2(0.0);
+          float ev = aguaEsteiraV(vAguaXZ, uAguaCriaV.xy, uAguaCriaV.xy, 0.16, -uAguaCriaV.zw, uAguaCriaV2.y,
+            uAguaCriaV2.x, uAguaTempo, uAguaCriaFlu.xy, inc);
+          espumaFluxo = max(espumaFluxo, ev * uAguaR8.y);
+          aguaRastroInclinacao += inc * uAguaR8.y;
+          aguaRastroPresenca = max(aguaRastroPresenca, ev);
+        }
+        // Parado: anéis que se abrem do corpo (alongado pelo olhar), um a
+        // cada ${PERIODO_ANEIS.toFixed(2)} s, levados pela correnteza.
+        if (uAguaCriaV2.z > 0.01) {
+          float tt = uAguaTempo - uAguaCriaV2.w;
+          float fase = mod(max(tt, 0.0), ${PERIODO_ANEIS.toFixed(2)});
+          for (int i = 0; i < 3; i++) {
+            float idade = fase + float(i) * ${PERIODO_ANEIS.toFixed(2)};
+            if (idade > tt) break;
+            vec2 rel = vAguaXZ - uAguaCriatura.xy - uAguaCriaFlu.xy * idade * 0.9;
+            float sb = clamp(dot(rel, uAguaCriaFlu.zw), -0.28, 0.28);
+            vec2 radial = rel - uAguaCriaFlu.zw * sb;
+            float dd = length(radial);
+            float w = 0.06 + 0.03 * idade;
+            float q = (dd - 0.35 - 0.55 * idade) / w;
+            if (abs(q) > 3.0) continue;
+            float vida = 1.0 - idade / ${(3 * PERIODO_ANEIS).toFixed(2)};
+            float anel = exp(-q * q) * vida * vida * uAguaCriaV2.z;
+            espumaFluxo = max(espumaFluxo, anel * 0.6 * uAguaR8.y);
+            aguaRastroInclinacao += radial / max(dd, 1e-3) * (-2.0 * q / w) * anel * 0.004 * uAguaR8.y;
+            aguaRastroPresenca = max(aguaRastroPresenca, anel);
+          }
+        }
+        // Pedra e tronco: cápsula, correnteza do objeto, V e espuma na frente;
+        // no lago e no remanso, a linha de contato e os anéis lentos.
+        for (int k = 0; k < ${MAX_OBSTACULOS_AGUA}; k++) {
+          if (float(k) >= uAguaObstN) break;
+          vec4 sg = uAguaObstSeg[k];
+          vec4 fl = uAguaObstFlu[k];
+          float kk = sqrt(max(smoothstep(0.05, 1.2, fl.z), 0.0));
+          float d0 = aguaDistCapsula(vAguaXZ, sg.xy, sg.zw, fl.w);
+          float esp = 0.0;
+          if (d0 < 0.9) {
+            float contato = exp(-(d0 / 0.05) * (d0 / 0.05));
+            float aneis = aguaAneisContato(d0, uAguaTempo, 1.6, 0.9) * 0.45 * (1.0 - kk);
+            esp = max(contato * 0.75, aneis);
+          }
+          if (kk > 0.01) {
+            vec2 inc = vec2(0.0);
+            esp = max(esp, aguaEsteiraV(vAguaXZ, sg.xy, sg.zw, fl.w, fl.xy, fl.z, kk, uAguaTempo,
+              fl.xy * fl.z * 0.9, inc) * uAguaR8.y);
+            aguaRastroInclinacao += inc * uAguaR8.y;
+          }
+          espumaFluxo = max(espumaFluxo, esp);
+        }
+      } else
       for (int k = 0; k < ${MAX_OBSTACULOS_AGUA}; k++) {
         if (float(k) >= uAguaObstN) break;
-        vec3 o = uAguaObst[k];
+        // ANTIGO: o círculo (x, z, raio) vem nos mesmos uniforms do R8.
+        vec3 o = vec3(uAguaObstSeg[k].xy, uAguaObstFlu[k].w);
         vec2 rel0 = vAguaXZ - o.xy;
         // A8c: no rio o obstáculo deixa rastro levado pela corrente. aoLongo
         // > 0 é rio abaixo; o rastro cresce com a velocidade.

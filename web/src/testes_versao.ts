@@ -5,6 +5,7 @@ import { refazerFrutos } from './frutos_view';
 import { FRUTOS_CHAO } from './sim/frutos';
 import { ESTILO_CENARIO } from './cenario_vivo_view';
 import { CONTATO_TESTE } from './sim/contato';
+import { ESTILO_RASTRO_AGUA } from './agua_relevo_view';
 import {
   CHAVE_COR_CAMINHO, ESTILO_CAMINHO, corCaminhoInicial, proximaCorCaminho, rotuloCorCaminho,
 } from './cor_caminho';
@@ -160,6 +161,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => CONTATO_TESTE.novo, escrever: (_a, on) => { CONTATO_TESTE.novo = on; },
     sim: 'NOVO', nao: 'ANTIGO',
   },
+  {
+    // R8: o V preso à pedra e ao tronco (espuma na frente) e o V/anéis do animal × o de antes.
+    botao: 'testeRastroAgua', nome: 'RASTRO NA ÁGUA', param: 'rastroAgua', chave: 'galapago-teste-rastro-agua',
+    ler: () => ESTILO_RASTRO_AGUA.novo, escrever: (_a, on) => { ESTILO_RASTRO_AGUA.novo = on; },
+    sim: 'NOVO', nao: 'ANTIGO',
+  },
 ];
 
 /**
@@ -263,6 +270,46 @@ function aplicarFaixaJunco(f: (typeof FAIXAS_JUNCO)[number]): void {
   ESTILO_FAIXA_JUNCO.largura = f.largura;
 }
 
+/**
+ * R8: INTENSIDADE DO RASTRO (o ganho do V, da espuma da frente e dos anéis do
+ * RASTRO NA ÁGUA: NOVO): SUAVE → MÉDIO (padrão) → FORTE. O shader lê
+ * `ESTILO_RASTRO_AGUA.ganho` por uniform a cada quadro.
+ */
+export const INTENSIDADES_RASTRO = [
+  { nome: 'SUAVE', ganho: 0.6 },
+  { nome: 'MÉDIO', ganho: 1 },
+  { nome: 'FORTE', ganho: 1.5 },
+] as const;
+export const CHAVE_INTENSIDADE_RASTRO = 'galapago-teste-intensidade-rastro';
+
+export function proximaIntensidadeRastro(ganho: number): number {
+  const i = INTENSIDADES_RASTRO.findIndex((x) => Math.abs(x.ganho - ganho) < 1e-6);
+  return INTENSIDADES_RASTRO[i < 0 ? 1 : (i + 1) % INTENSIDADES_RASTRO.length].ganho;
+}
+
+export function rotuloIntensidadeRastro(ganho: number): string {
+  const x = INTENSIDADES_RASTRO.find((i) => Math.abs(i.ganho - ganho) < 1e-6) ?? INTENSIDADES_RASTRO[1];
+  return `INTENSIDADE DO RASTRO: ${x.nome}`;
+}
+
+/** `?intensidadeRastro=suave|medio|forte` vence o guardado; senão MÉDIO. */
+export function intensidadeRastroInicial(busca: string, salvo: string | null): number {
+  const sem = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  for (const v of [new URLSearchParams(busca).get('intensidadeRastro'), salvo]) {
+    if (v === null) continue;
+    const x = INTENSIDADES_RASTRO.find((i) => sem(i.nome) === sem(v) || String(i.ganho) === v);
+    if (x) return x.ganho;
+  }
+  return 1;
+}
+
+/** R8: rótulo do LOBO NO RIO COM PEDRA depois do clique (null = nada na janela). */
+export function rotuloRioPedra(v?: number | null, pedra = true): string {
+  if (v === undefined) return 'LOBO NO RIO COM PEDRA';
+  if (v === null) return 'LOBO NO RIO COM PEDRA: NADA AQUI';
+  return `LOBO NO RIO COM PEDRA: ${pedra ? 'PEDRA' : 'TRONCO'} · ${virgula(Math.round(v * 10) / 10)} U/S`;
+}
+
 export function rotuloLigaDesliga(t: TesteLigaDesliga, on: boolean): string {
   return `${t.nome}: ${on ? (t.sim ?? 'ON') : (t.nao ?? 'OFF')}`;
 }
@@ -273,6 +320,7 @@ export function aplicarTestesIniciais(alvo: AlvoTestes, busca: string, ler = ler
   ESTILO_CAMINHO.cor = corCaminhoInicial(busca, ler(CHAVE_COR_CAMINHO));
   ESTILO_SOPRO.fator = soproInicial(busca, ler(CHAVE_SOPRO));
   aplicarFaixaJunco(faixaJuncoInicial(busca, ler(CHAVE_FAIXA_JUNCO)));
+  ESTILO_RASTRO_AGUA.ganho = intensidadeRastroInicial(busca, ler(CHAVE_INTENSIDADE_RASTRO));
   for (const t of TESTES_LIGA_DESLIGA) t.escrever(alvo, ligadoInicial(busca, t.param, ler(t.chave), t.ler(alvo)));
 }
 
@@ -326,6 +374,17 @@ export function ligarBotoesTestes(alvo: AlvoTestes, aoTrocar: () => void): void 
     pintarFaixa();
   });
   pintarFaixa();
+  // R8: INTENSIDADE DO RASTRO: SUAVE → MÉDIO → FORTE (uniform a cada quadro).
+  const intens = document.getElementById('testeIntensidadeRastro');
+  const pintarIntens = (): void => {
+    if (intens) intens.textContent = rotuloIntensidadeRastro(ESTILO_RASTRO_AGUA.ganho);
+  };
+  intens?.addEventListener('click', () => {
+    ESTILO_RASTRO_AGUA.ganho = proximaIntensidadeRastro(ESTILO_RASTRO_AGUA.ganho);
+    gravarPreferencia(CHAVE_INTENSIDADE_RASTRO, String(ESTILO_RASTRO_AGUA.ganho));
+    pintarIntens();
+  });
+  pintarIntens();
   for (const t of TESTES_LIGA_DESLIGA) {
     const b = document.getElementById(t.botao);
     if (!b) continue;

@@ -934,6 +934,9 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 | VOADORES | **2×** / REAL | borboleta e libélula de perto exageradas 2× (como a cigarra do E3d) ou no tamanho real; de longe seguem ponto (R10) | `?voadores2x=0` | `galapago-teste-voadores-2x` |
 | VAGALUME | **REDONDO** / QUADRADO | o vagalume como disco de borda suave (textura 16×16, 8 px na tela) ou o quadrado de 5 px de antes (R10) | `?vagalumeRedondo=0` | `galapago-teste-vagalume-redondo` |
 | RAJADA FORTE AGORA | ação, não preferência | solta uma rajada forte 9 m atrás do animal, no rumo do vento; passa por ele em ~2 s (AC12) | — | — |
+| RASTRO NA ÁGUA | **NOVO** / ANTIGO | o V preso à pedra e ao tronco com espuma na frente, e o V/anéis do animal (R8, [água](agua.md#esteira-no-rio-r8)) × o desenho de antes | `?rastroAgua=0` | `galapago-teste-rastro-agua` |
+| INTENSIDADE DO RASTRO | SUAVE → **MÉDIO** → FORTE | ganho do V, da espuma da frente e dos anéis (0,6 · 1 · 1,5) do RASTRO NA ÁGUA: NOVO (R8) | `?intensidadeRastro=forte` | `galapago-teste-intensidade-rastro` |
+| LOBO NO RIO COM PEDRA | ação, não preferência | leva o lobo para o lado da pedra (ou tronco) no rio mais rápido da janela carregada; o rótulo diz qual e a velocidade, ou NADA AQUI (R8) | — | — |
 
 Os padrões (em negrito) são as "configurações ideais de visual" do operador
 (2026-12-17), junto com SOMBRA NA GRADE ON, SOMBRA GUARDADA 1 px e TETO DA

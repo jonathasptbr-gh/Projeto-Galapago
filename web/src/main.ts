@@ -31,12 +31,13 @@ import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos
 import { fluxoVisualGrade } from './sim/agua_poca';
 import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
-  definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
+  definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro, type EsteiraQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosMaisPerto, obstaculosPerto, rastroCriatura,
   velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
+import { avancarEsteira, criarEsteira, forcaVAnimal, pedraNoRio, pontosPertoDaPedra } from './sim/agua_esteira';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
 import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, type AlvoReativo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
@@ -176,7 +177,7 @@ import { definirFolhagemT3, falhasDaCopa, instalarQuedaSeguraT3 } from './flora_
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import {
-  ESTILO_SOPRO, RAJADA_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, rotuloRajadaTeste, rotuloVirada,
+  ESTILO_SOPRO, RAJADA_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, rotuloRajadaTeste, rotuloRioPedra, rotuloVirada,
 } from './testes_versao';
 import { dadosDoSopro } from './sim/sopro';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
@@ -1089,6 +1090,9 @@ function indiceAguaEm(x: number, z: number): number {
  * relógio da água (`time`), e o contato parado usa os pés do modelo.
  */
 let historicoAgua = criarRastroAgua();
+/** R8: o estado do V e dos anéis do animal (`sim/agua_esteira`). */
+let esteiraAgua = criarEsteira();
+let ultimosObstaculosAgua: readonly ObstaculoAgua[] = [];
 let bocasRastro: readonly BocaPluma[] = [];
 let chaveBocasRastro = '';
 let sementeBocas = Number.NaN, cxBocas = Number.NaN, czBocas = Number.NaN;
@@ -1268,6 +1272,7 @@ function atualizarFluidez(): void {
   let criatura: FluidezQuadro['criatura'] = null;
   let obstaculos: ObstaculoAgua[] = [];
   let patas: number[] | undefined;
+  let esteira: EsteiraQuadro | null = null;
   if (corpo) {
     const x = origemMundo.x + corpo.pos.x / PX, z = origemMundo.y + corpo.pos.y / PX;
     const acao = pulsoAgua || (!!corpo.ataque && !atacavaNaAgua);
@@ -1281,6 +1286,12 @@ function atualizarFluidez(): void {
     historicoAgua = avancarRastroAgua(historicoAgua, amostra);
     atacavaNaAgua = !!corpo.ataque;
     criatura = { x, z, ...r, dirX: corpo.olhar.x, dirZ: corpo.olhar.y };
+    // R8: o V andando/nadando e os anéis parado (só lê o corpo).
+    esteiraAgua = avancarEsteira(esteiraAgua, { x, z, tempo: time, profundidade, correnteX, correnteZ,
+      olharX: corpo.olhar.x, olharZ: corpo.olhar.y, noAr: corpo.noAr() });
+    esteira = { x, z, dirX: esteiraAgua.dirX, dirZ: esteiraAgua.dirZ, forcaV: forcaVAnimal(esteiraAgua),
+      velRel: esteiraAgua.velRel, forcaAneis: esteiraAgua.forcaAneis * esteiraAgua.fundo, t0Aneis: esteiraAgua.t0Aneis,
+      correnteX, correnteZ, olharX: corpo.olhar.x, olharZ: corpo.olhar.y };
     const pes = patasDoLobo();
     if (r.aneis > 0) patas = pes;
     peitoLobo ??= world?.wolf.root.getObjectByName('Torso3');
@@ -1299,7 +1310,8 @@ function atualizarFluidez(): void {
     if (n > 0 && cenaJanela) obstaculos = obstaculosDoQuadro(cenaJanela.obstaculosAgua(), x, z, n);
   }
   pulsoAgua = false;
-  atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros: historicoAgua.epicentros, patas });
+  ultimosObstaculosAgua = obstaculos;
+  atualizarFluidezAgua({ chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros: historicoAgua.epicentros, patas, esteira });
   pipeline.renderer.getDrawingBufferSize(tamanhoRespingo);
   respingosAgua.atualizar(time, tamanhoRespingo.y, ceu?.luzGotas ?? world!.hemi.color);
   nuvemCratera.atualizar(time, refeitoPendente, tamanhoRespingo.y, ceu?.luzCena ?? world!.hemi.color);
@@ -3765,6 +3777,9 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     // AC12: o vento visível (contadores do pool) e o botão RAJADA FORTE AGORA.
     ventoVisivel: ventoVisivel.simulacao,
     rajadaForte: () => document.getElementById('testeRajada')?.click(),
+    // R8: o estado do V/anéis do animal e os obstáculos do último quadro (cápsula e correnteza).
+    rastroAgua: () => ({ esteira: esteiraAgua, obstaculos: ultimosObstaculosAgua }),
+    origemMundo: () => ({ x: origemMundo.x, z: origemMundo.y }),
     // Captura por software (~1 quadro/s): avança o vento visível (e o sopro) em
     // `n` passos de 1/60 s, como no aparelho, sem mexer no resto do jogo.
     ventoPassos: (n = 30) => {
@@ -4074,6 +4089,21 @@ async function boot(): Promise<void> {
     atualizarHudTempo();
   });
   ligarBotoesCenario();
+  // R8: LOBO NO RIO COM PEDRA — o lobo vai para o lado da pedra (ou tronco) no
+  // rio mais rápido da janela, para ver o V e a espuma da frente.
+  const rioPedra = document.getElementById('testeRioPedra');
+  rioPedra?.addEventListener('click', () => {
+    if (!corpo || !cenaJanela) return;
+    const o = pedraNoRio(cenaJanela.obstaculosAgua());
+    if (!o) { rioPedra.textContent = rotuloRioPedra(null); return; }
+    const pts = pontosPertoDaPedra(o);
+    const raso = pts.find(([x, z]) => { const p = profundidadeAguaEm(x, z); return p >= 0.04 && p <= 0.45; });
+    const [x, z] = raso ?? pts.find(([x, z]) => profundidadeAguaEm(x, z) < 0.04) ?? pts[0];
+    corpo.cancelarRota();
+    corpo.pos.x = (x - origemMundo.x) * PX;
+    corpo.pos.y = (z - origemMundo.y) * PX;
+    rioPedra.textContent = rotuloRioPedra(o.corr?.v ?? 0, !!o.pedra);
+  });
   ligarBotoesFrutos(() => (tempo ? fracaoDoAno(tempo.estado()) : null));
   // AC12: RAJADA FORTE AGORA — uma banda forte atrás do animal, no rumo do vento.
   const rajadaBotao = document.getElementById('testeRajada');

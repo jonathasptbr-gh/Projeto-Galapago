@@ -186,7 +186,7 @@ describe('água A5 — fluidez no desenho e nos perfis', () => {
     mat.onBeforeCompile(shader as never, undefined as never);
     expect(shader.vertexShader).toContain('attribute vec4 fluxoAgua;');
     const f = shader.fragmentShader;
-    expect(f).toContain(`uniform vec3 uAguaObst[${MAX_OBSTACULOS_AGUA}];`);
+    expect(f).toContain(`uniform vec4 uAguaObstSeg[${MAX_OBSTACULOS_AGUA}];`);
     expect(f).toContain('float aguaRiscos(vec2 p, vec2 dir, float vel, float t');
     // A capilar do brilho continua presa ao mundo (sem o fluxo).
     expect(f).toContain('aguaCapilar(vAguaXZ, uAguaTempo)');

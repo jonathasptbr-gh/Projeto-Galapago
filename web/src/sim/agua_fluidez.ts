@@ -10,6 +10,9 @@
  * nível tem mediana 0,004, p75 0,029, p90 0,064, p97 0,11 e máximo 0,22.
  */
 
+import { COMPRIMENTO_CAIDO } from './caidos_malha';
+import { correntezaNoObstaculo, type Capsula, type Correnteza } from './agua_esteira';
+
 /** Velocidade mínima da correnteza (u/s): rio plano ainda escorre. */
 export const CORRENTEZA_MIN = 0.3;
 /** Teto da velocidade desenhada (u/s): corredeira forte. */
@@ -249,11 +252,22 @@ export interface ObstaculoAgua {
   x: number;
   z: number;
   raio: number;
+  /**
+   * R8: a forma de verdade (cápsula: a pedra pelo giro, o tronco da raiz à
+   * ponta) e a correnteza NO objeto, amostrada uma vez no chunk. Ausente =
+   * o círculo de `x, z, raio` parado (lago, teste antigo).
+   */
+  cap?: Capsula;
+  corr?: Correnteza;
+  pedra?: boolean;
 }
 
 /** Item de flora (só o que a regra lê). */
 export interface ItemObstaculo {
   tipo: string;
+  /** Malha (o comprimento do tronco caído) e giro em Y (o +X local). */
+  malha?: string;
+  giro?: number;
   x: number;
   z: number;
   escala: readonly number[];
@@ -280,11 +294,43 @@ export function obstaculosNaAgua(
     if (k === undefined || it.escombro) continue;
     const raio = k * Math.max(...it.escala.map((v) => Math.abs(v)), 0);
     if (!(raio > 0)) continue;
+    const cap = capsulaDoItem(it);
     const toca = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) =>
-      aguaEm(it.x + dx * raio, it.z + dz * raio) != null);
-    if (toca) out.push({ x: it.x, z: it.z, raio });
+      aguaEm(it.x + dx * raio, it.z + dz * raio) != null) ||
+      [0.25, 0.5, 0.75, 1].some((t) => aguaEm(cap.ax + (cap.bx - cap.ax) * t, cap.az + (cap.bz - cap.az) * t) != null);
+    if (!toca) continue;
+    // R8: a correnteza no objeto (a mais rápida em volta dele), uma vez aqui.
+    const corr = correntezaNoObstaculo(cap, (x, z) => {
+      const a = aguaEm(x, z);
+      return eAguaFluxo(a) ? fluxoVisual(a, x, z, []) : null;
+    });
+    out.push({ x: it.x, z: it.z, raio, cap, corr, pedra: it.tipo === 'rocha' });
   }
   return out;
+}
+
+const eAguaFluxo = (a: unknown): a is AguaFluxo =>
+  !!a && typeof a === 'object' && 'direcao' in a && 'declive' in a && 'tipo' in a;
+
+/** Raio do tronco caído por malha, na escala 1 (a antiga é mais grossa). */
+const RAIO_TRONCO: Readonly<Record<string, number>> = { Troncos_caidos: 0.28 };
+
+/**
+ * R8: a pegada do item na água como cápsula. Pedra: um ovo curto pelo giro
+ * (a malha tem ~1,9 × 1,4 u na escala 1). Tronco caído: da raiz (a origem da
+ * malha, na margem) até a ponta, em +X local girado.
+ */
+export function capsulaDoItem(it: ItemObstaculo): Capsula {
+  const g = it.giro ?? 0;
+  const ux = Math.cos(g), uz = -Math.sin(g);
+  const sx = Math.abs(it.escala[0] ?? 1), sz = Math.abs(it.escala[2] ?? sx);
+  if (it.tipo === 'tronco_caido') {
+    const L = (COMPRIMENTO_CAIDO[it.malha ?? ''] ?? 3.7) * sx;
+    const r = (RAIO_TRONCO[it.malha ?? ''] ?? 0.16) * sx;
+    return { ax: it.x, az: it.z, bx: it.x + ux * L, bz: it.z + uz * L, r };
+  }
+  const h = 0.25 * sx;
+  return { ax: it.x - ux * h, az: it.z - uz * h, bx: it.x + ux * h, bz: it.z + uz * h, r: 0.6 * sz };
 }
 
 /**

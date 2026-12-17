@@ -317,7 +317,8 @@ travessia ou a hidráulica.
   e troncos caídos da flora que tocam a água fixa (a flora não nasce em célula
   d'água, então ficam na margem); por quadro, `obstaculosPerto` manda ao
   shader os mais perto da criatura. Linha de contato, anéis lentos e, no rio,
-  a espuma escorrendo corrente abaixo.
+  a espuma escorrendo corrente abaixo. Desde o R8 (RASTRO NA ÁGUA: NOVO), o
+  V preso ao objeto — ver [Esteira no rio](#esteira-no-rio-r8).
 
 **Perfis** (`fluidezAgua` em [`qualidade.ts`](../../web/src/qualidade.ts),
 só uniforms, nenhum programa novo na troca): correnteza, pluma, corredeiras e
@@ -344,6 +345,69 @@ FPS e custo por pixel na GPU do celular não foram medidos: conferir
 Os [testes](../../web/tests/agua_fluidez.test.ts) cobrem as regras, o declive
 na semente 42, o atributo nos chunks e na divisa, os perfis e a forma do
 shader. Não provam movimento nem FPS.
+
+## Esteira no rio (R8)
+
+Conceito fechado em 2026-12-17 ([mundo](../conceito/mundo.md#árvores-caídas-contato-e-rio--conceito-fechado-2026-12-17)).
+Regras e espelho da forma em [`sim/agua_esteira.ts`](../../web/src/sim/agua_esteira.ts);
+desenho no shader da lâmina ([`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts),
+`aguaEsteiraV`), só por uniforms.
+
+- **Por que o rastro antigo ficava torto:** cada fragmento usava a **sua**
+  correnteza (o atributo `fluxoAgua` interpolado). A pedra e a raiz do tronco
+  ficam na beira, onde o N2 zera a velocidade; com velocidade zero
+  `fluxoVisual` devolve direção (0, 0) e o shader caía no padrão (0, 1): o
+  rastro apontava para +Z do mundo e girava de um fragmento para o outro. E o
+  tronco era um círculo em volta da raiz (na margem), não o tronco que entra no
+  rio. Pela mesma beira parada, a força (`corre`) quase zerava: daí o "quase
+  não aparece".
+- **Pedra e tronco:** `obstaculosNaAgua` (no chunk, também no Worker) guarda a
+  **cápsula** do objeto (`capsulaDoItem`: a pedra pelo giro na
+  escala 1, ~1,7 × 1,2 u de pegada; o tronco da raiz à ponta, `COMPRIMENTO_CAIDO` em +X girado) e a
+  **correnteza no objeto** (`correntezaNoObstaculo`: a mais rápida entre o
+  centro, o tronco e uma volta a 1,4 r — o lado do rio, não a beira parada; sem
+  as bocas da pluma). O shader desenha, preso ao objeto e alinhado a essa
+  correnteza: a **faixa de espuma branca na frente** (a casca olhando rio
+  acima, largura 0,07 + 0,22 k), os **dois braços do V** saindo das pontas
+  laterais (meio-ângulo tg 0,42 → 0,30 no rápido, comprimento até 8 u), um miolo
+  turbulento logo atrás e cristas transversais paradas dentro do V (só na
+  normal). A espuma desce pelo V com a água; o V fica parado. Força
+  k = √suave(0,05; 1,2; v): zero no lago, ~0,5 a 0,4 u/s, cheia a 1,2 u/s.
+  No lago e no remanso ficam a linha de contato e os anéis lentos de antes.
+- **O animal:** `avancarEsteira` (velocidade real filtrada, 0,12 s) decide
+  **andando ou nadando** (> 0,15 u/s, molhado) → um **V** preso ao peito
+  (0,45 u à frente), na direção do passo em relação à água (contra a corrente,
+  a água que passa por ele), forte já a passo (0,7 + 0,3 pela velocidade);
+  **parado** → **anéis que se abrem** do corpo alongado pelo olhar, um a cada
+  1,1 s (raio 0,35 + 0,55·idade, três vivos), levados pela correnteza. Vau
+  raso marca menos (0,55 a 3 cm, 1 a 20 cm). O envelope do histórico (A5b), os
+  respingos (A5d) e o contato das patas continuam por baixo.
+- **Botões** (⚙ › TESTES DA VERSÃO): RASTRO NA ÁGUA NOVO/ANTIGO
+  (`ESTILO_RASTRO_AGUA.novo`; no ANTIGO o shader roda o laço de antes, com o
+  círculo), INTENSIDADE DO RASTRO SUAVE 0,6 · MÉDIO 1 · FORTE 1,5 (ganho por
+  uniform) e LOBO NO RIO COM PEDRA (`pedraNoRio`: a pedra no rio mais rápido da
+  janela, senão o tronco; o lobo vai para o lado dela, na água rasa se houver).
+- **Perfis:** os mesmos 12/6/0 obstáculos de ALTA/MÉDIA/BAIXA (no BAIXA, sem
+  V de pedra); o V e os anéis do animal em todos.
+- **Custo:** nenhum passe, textura, malha ou programa novo; troca NOVO/ANTIGO
+  e intensidade só por uniform. Uniforms do fragmento: o `vec3 uAguaObst[12]`
+  saiu e entraram `uAguaObstSeg[12]`, `uAguaObstFlu[12]` (vec4), três vec4 do
+  animal e um vec2 — +16 vetores; o programa da lâmina fica com ≤ 175 vetores
+  ativos (vértice e fragmento somados, conta por cima, no headless), abaixo do
+  mínimo de 224 do WebGL2 para o fragmento. Por fragmento de água: por obstáculo, a
+  distância à cápsula (~12 operações) e a rejeição; só perto da casca ou
+  dentro do V entram as exponenciais e dois ruídos de valor (o laço antigo
+  tinha o mesmo tanto); o animal soma um V e até três gaussianas. CPU: a
+  correnteza do objeto sai no chunk (Worker); por quadro, um passo de
+  `avancarEsteira` (dezenas de operações). FPS no aparelho não medido.
+
+[Testes](../../web/tests/r8_esteira.test.ts): V alinhado à correnteza do
+objeto (gira junto), espuma do lado de onde vem a água, força crescendo com a
+velocidade, pedra da beira pegando a correnteza do lado do rio, tronco como
+cápsula, uniforms, V do animal andando e contra a corrente, anéis parado e
+abrindo, seco/no ar/teleporte e os botões. Captura por software (semente 42):
+NOVO mostra a espuma na frente da pedra e o braço do V rio abaixo, e o V/anéis
+do lobo; ANTIGO quase nada. Não provam movimento nem FPS no celular.
 
 ## Respingos de caminhada (A5d)
 
