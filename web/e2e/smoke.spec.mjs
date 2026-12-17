@@ -268,7 +268,7 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
         message: 'O Worker real precisa responder e a montagem fatiada da próxima janela precisa concluir',
         timeout: 90_000,
       }).toBe(true);
-      await expect(page.locator('#debug')).toContainText('pref pronto');
+      await expect(page.locator('#debug')).toContainText('pref pronto', { timeout: 180_000 });
       expect(workers.some((url) => /prefetch_worker[^/]*\.js$/.test(new URL(url).pathname))).toBe(true);
       const prepared = prontas().filter((data) => passo(origin, data.origem) === 16).at(-1);
       expect(Number.isFinite(prepared.workerMs)).toBe(true);
@@ -315,7 +315,10 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       // Espera o laço observar o reposicionamento; não chama o coordenador,
       // gerente.aplicarPrevisto, cena.aplicar nem atualizarJanela.
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      await expect(page.locator('#debug')).toContainText('pref pronto');
+      // Com o corpo no corredor, os chunks que a pegada vai cruzar mudam e a W1
+      // pode voltar a `cena` até montá-los. No run 644 (12,8 s/quadro) os 45 s
+      // padrão eram ~3 quadros: a mesma margem da troca, abaixo.
+      await expect(page.locator('#debug')).toContainText('pref pronto', { timeout: 180_000 });
       expect(await page.evaluate(() => window.__GALAPAGO__.janela.origem)).toEqual(scenario.origin);
       const command = await page.evaluate(({ start, end }) => {
         const g = window.__GALAPAGO__;
