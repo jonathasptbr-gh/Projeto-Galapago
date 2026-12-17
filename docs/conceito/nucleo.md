@@ -185,6 +185,28 @@ Conceito polido com o operador em 2026-12-17.
   recupera mais devagar e fica exposta. Sono zerado: ela vai dormir sozinha
   (ver a barra).
 
+## Frutos e pasto
+
+Conceito polido com o operador em 2026-12-17.
+
+- **Menos frutos, mais destaque:** cerca de **metade dos frutos por árvore**
+  de hoje; o **maduro** fica mais saturado e ganha um **contorno ou brilho
+  leve** que se lê de longe (no Natural e no Artístico); o verde não tem
+  destaque.
+- **Derrubar:** **correr esbarrando** na árvore ou a **rajada do pulo
+  (vento)** balança a copa e derruba **1 a 3 frutos maduros** por balanço;
+  esvaziar uma árvore pede vários balanços, e cada um gasta pela receita da
+  ação (sede na corrida, fome no vento).
+- **No chão:** o fruto derrubado ou caído sozinho se come pela marca; fica
+  bom **2–3 dias de jogo**, depois **apodrece** e some; o podre comido faz
+  mal leve (ícone de envenenado curto).
+- **Nutrição, do mais para o menos:** **carne > fruta e verdura > pasto**.
+  A fruta dá também um pouco de sede.
+- **Pasto:** só o **herbívoro de grande porte** come grama em qualquer
+  lugar, sozinho, como bebe água — e em troca gasta muita fome e sede em
+  tudo. Vem com o arquétipo (dieta pelo relatório), então fica para o
+  músculo; a criatura onívora do esqueleto não pasta.
+
 ## Perigo e caça
 
 Conceito polido com o operador em 2026-12-17, para refazer o E4.
