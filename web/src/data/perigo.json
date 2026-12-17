@@ -62,23 +62,31 @@
    "hesita_s": 0.8
   },
   "dieta": {
-   "herbivora": {"trato": "presa", "limiar_fome": 0.5},
-   "onivora": {"trato": "meio", "limiar_fome": 0.7},
-   "carnivora": {"trato": "concorrente", "limiar_fome": 99}
+   "herbivora": {"trato": "presa", "limiar_fome": 0.5, "intimidar": -0.1, "poupa_vida": 0},
+   "onivora": {"trato": "meio", "limiar_fome": 0.7, "intimidar": 0, "poupa_vida": 0.15},
+   "carnivora": {"trato": "concorrente", "limiar_fome": 99, "intimidar": 0.15, "poupa_vida": 0.35}
   },
   "carnivoro": {
    "raio_area_m": 11, "raio_ronda_m": 6, "raio_cria_m": 7, "chance_cria": 0.4,
    "vel_ronda": 0.8, "vel_trote": 2.6, "vel_rastejo": 0.6,
-   "folego_s": 9, "recupera_s": 12, "vigiar_s": 3, "vida": 1, "prep_x": 1,
+   "folego_s": 9, "recupera_s": 12, "vigiar_s": 3, "vida": 1, "prep_x": 1, "porte": 0.9,
    "fome_inicial": [0.2, 0.8], "fome_por_s": 0.004, "faminto": 0.6, "alem_faminto_m": 8,
    "paciencia_s": 4, "insiste_s": 2.5, "comer_s": 5, "fome_presa": 0.5, "fome_mordida": 0.25
   },
   "herbivoro": {
    "raio_area_m": 10, "raio_ronda_m": 5, "raio_cria_m": 6, "chance_cria": 0.5, "manada": 3,
    "vel_ronda": 0.6, "vel_trote": 2.0,
-   "folego_s": 6, "recupera_s": 10, "vigiar_s": 3, "vida": 1.4, "prep_x": 1,
+   "folego_s": 6, "recupera_s": 10, "vigiar_s": 3, "vida": 1.4, "prep_x": 1, "porte": 1.3,
    "aviso_s": 2.0, "aviso_cria_s": 1.2, "recuo_m": 1.0, "descanso_s": 1.5,
    "investida": {"prep_s": 1.0, "meia_largura_m": 0.6, "comprimento_m": 8, "vel": 9, "dano": 0.1, "empurra_m": 2.0, "custo_folego": 0.34}
+  },
+  "_leia_e4b2": "E4b-2 (2026-12-17): as SAÍDAS além de fugir e lutar e o trato completo pela dieta; regra em `sim/cacadores.ts`. CEDER: com o carnívoro caçando, rodeando ou disputando e a fome ≥ `ceder.fome_min`, a comida que ela largou (a presa, o fruto marcado, a carne do teste) a até `alcance_m` dele, com ela a `largar_m` ou mais da comida: ele vai comer (a fome cai `fome_fruto`, `fome_carne` ou, a presa, `carnivoro.fome_presa`) e ignora ela por `carnivoro.comer_s` + `ignora_s`. ESCONDER: ela parada no abrigo (copa ≥ 0,5, caída deitada, junco) só é vista a `ve_m`; na caça, ele perde a pista em `perde_s` e recua (ignora `ignora_s`). TERRENO: ninguém sobe na ponte do R6; o carnívoro não entra na água mais funda que `agua_m` (o ponto fraco dele); o herbívoro não sobe um degrau de `desnivel_m` ou mais num trecho de até `desnivel_m` ÷ `inclinacao` m da reta entre os dois (o dele; a rampa suave não conta); fogo entre os dois (`fogo_amostras` pontos na reta) barra os dois; inalcançável, ele para na borda e desiste em `desiste_s` (ignora `ignora_s`). INTIMIDAR (automático): ela a até `raio_m`, sem recuar (afasta-se a menos de `recuo_max` m/s), a cada `cada_s` ele sorteia; chance = `base` + `porte_k`×(porte dela ÷ `porte` dele − 1) + `vida_k`×(vida − 0,5) − `fome_k`×fome − `lugar_k`×(1 − distância dela ao lugar ÷ raio da área) + `rosnado` (até `rosnado_s` depois do rosnado) + `dieta.*.intimidar`, × `cria_x` perto da cria, entre 0 e `max`; sorteio abaixo da chance = recua (ignora `ignora_s`), abaixo do dobro = hesita (`criatura.hesita_s`). TRATO: `dieta.*.intimidar` (o concorrente cede mais fácil, a presa menos) e `poupa_vida`: com a vida dela abaixo disso ele para de atacar e recua (o concorrente não persegue até matar; o meio poupa só sem estar faminto; a presa nunca); fora da defesa da cria.",
+  "saidas": {
+   "ceder": {"fome_min": 0.3, "alcance_m": 7, "largar_m": 2, "fome_fruto": 0.2, "fome_carne": 0.5, "ignora_s": 8},
+   "esconder": {"ve_m": 2.0, "perde_s": 1.5, "ignora_s": 5},
+   "terreno": {"agua_m": 0.3, "desnivel_m": 0.8, "inclinacao": 0.5, "fogo_amostras": 5, "desiste_s": 2.5, "ignora_s": 4},
+   "intimidar": {"raio_m": 5, "cada_s": 1, "recuo_max": 0.4, "base": 0.15, "porte_k": 0.5, "vida_k": 0.3, "fome_k": 0.3, "lugar_k": 0.3,
+                 "rosnado": 0.25, "rosnado_s": 3, "cria_x": 0.1, "max": 0.6, "ignora_s": 8}
   }
  }
 }

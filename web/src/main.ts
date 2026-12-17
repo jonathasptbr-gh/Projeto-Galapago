@@ -194,7 +194,7 @@ import { ESTILO2_INICIAL, Estilo2 } from './estilo2';
 import { CHAVE_IMAGEM } from './sim/imagem';
 import { criarSobrevivencia } from './sobrevivencia';
 import { acaoDoCorpo } from './sim/necessidades';
-import { QUEM, criarPerigoView, proximoMotivo, rotuloMotivo, type MundoDoPerigo, type PerigoView, type Quem } from './perigo_view';
+import { QUEM, criarPerigoView, proximoMotivo, rotuloMotivo, type MundoDoPerigo, type PerigoView, type Quem, type TesteSaida } from './perigo_view';
 import { corridaMaxima } from './sim/perigo';
 import { CACADORES_TESTE } from './sim/cacadores';
 import perigoDadosJson from './data/perigo.json';
@@ -482,6 +482,19 @@ function procurarCopa(raio: number, copaMin: number): { x: number; z: number } |
       const a = (k / n) * Math.PI * 2;
       const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
       if (abrigoEm(x, z) >= copaMin) return { x, z };
+    }
+  }
+  return null;
+}
+/** E4b-2 (teste): o ponto mais perto (m, mundo) que passa em `ok`, em anéis até `raio` m. */
+function procurarPerto(raio: number, ok: (x: number, z: number) => boolean): { x: number; z: number } | null {
+  if (!corpo) return null;
+  const c = paraCena(corpo.pos);
+  for (let r = 1.5; r <= raio; r += 1.5) {
+    const n = Math.max(8, Math.round(r * 3));
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      if (ok(c.x + Math.cos(a) * r, c.z + Math.sin(a) * r)) return { x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r };
     }
   }
   return null;
@@ -1346,6 +1359,11 @@ const mundoDoPerigo: MundoDoPerigo = {
   // E4b-1: o lugar de afinidade — mata (copa) do carnívoro, água do herbívoro.
   mata: (x, z) => particulas?.coberturaEm(x, z) ?? 0,
   agua: (x, z) => profundidadeAguaEm(x, z) > 0.05,
+  // E4b-2: a água (o carnívoro não entra na funda) e o fruto cedido que ele come.
+  prof: (x, z) => profundidadeAguaEm(x, z),
+  comerFruto: (x, z) => {
+    if (tempo) procurarComida(x, alturaChaoEm({ x, z }), z, fracaoDoAno(tempo.estado()), 0.3, 2.2)?.comer();
+  },
 };
 /** E4b-1: a mordida dela num caçador marcado, parada e perto (intervalo em s). */
 let mordidaDelaS = 0;
@@ -1360,6 +1378,9 @@ function quadroDoPerigo(dt: number): void {
     escondido: corpo.camada !== 'superficie' || profundidadeAguaEm(l.x, l.y) >= PROF_NADO,
     // B43 (c): a corrida máxima dela (fase × traço do E5): o predador corre um pouco menos.
     corridaMax: corridaMaxima(corpo.velocidade, sobrevivencia.fatorCorrida(), (acoesJson as { sprint?: { fator?: number } }).sprint?.fator ?? 1.7, PX),
+    // E4b-2: as saídas — o abrigo, a água e a ponte, o porte da fase e o fruto marcado (o que ela cede).
+    abrigada: escondidaAgora, profAgua: profundidadeAguaEm(l.x, l.y), naPonte: ponteEm(l.x, l.y) !== null, porte: corpo.porte,
+    fruto: comidaMarcada && corpo.marcaId === comidaMarcada.id ? comidaMarcada : null,
   }, mundoDoPerigo);
   if (golpe) corpo.levarGolpe({ x: golpe.dx, y: golpe.dz }, golpe.metros * PX, 0.25);
   // A mordida dela: com o caçador marcado e perto, parada no chão, ela morde (gasta fome).
@@ -2006,6 +2027,16 @@ for (const [botao, esp] of [['chamarCarnivoro', 'carnivoro'], ['chamarHerbivoro'
     const ok = !!perigoView?.trazer(esp);
     const nome = esp === 'carnivoro' ? 'CARNÍVORO' : 'HERBÍVORO';
     (ev.currentTarget as HTMLElement).textContent = ok ? `${nome} PERTO (TESTE)` : `${nome} PERTO: LIGUE SOBREVIVÊNCIA E CAÇADORES NOVOS`;
+  });
+}
+// E4b-2 (teste): as saídas; esconder e terreno também a levam ao abrigo ou à água funda (ou ponte) mais perto.
+for (const [botao, t] of [['testeCeder', 'ceder'], ['testeEsconder', 'esconder'], ['testeTerreno', 'terreno'],
+  ['testeIntimidar', 'intimidar'], ['testeTrato', 'trato']] as const) {
+  document.getElementById(botao)?.addEventListener('click', (ev) => {
+    const alvo = t === 'esconder' ? procurarCopa(18, 0.5)
+      : t === 'terreno' ? procurarPerto(24, (x, z) => ponteEm(x, z) !== null || profundidadeAguaEm(x, z) > 0.4) : null;
+    if (alvo && corpo && mundo) corpo.comandar({ acao: 'mover', alvo: simDeMundo(alvo.x, alvo.z), pontos: [simDeMundo(alvo.x, alvo.z)], direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
+    (ev.currentTarget as HTMLElement).textContent = perigoView?.testeSaida(t as TesteSaida) ?? 'LIGUE SOBREVIVÊNCIA';
   });
 }
 document.getElementById('motivoTeste')?.addEventListener('click', (ev) => {

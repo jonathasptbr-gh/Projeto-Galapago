@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import perigoJson from './data/perigo.json';
 import { Perigo, passoDoPerigo, type ConsultasPerigo, type DefsPerigo, type JogadorPerigo } from './sim/perigo';
 import {
-  CACADORES_TESTE, Cacadores, ESPECIES, type Cacador, type ConsultasCacador, type DefsCacadores, type Especie,
-  type GolpeDela, type Motivo, type Zona,
+  CACADORES_TESTE, Cacadores, ESPECIES, tratoDaDieta, type Cacador, type ConsultasCacador, type DefsCacadores, type Especie,
+  type GolpeDela, type Motivo, type Oferta, type Zona,
 } from './sim/cacadores';
 import type { Sobrevivencia } from './sobrevivencia';
 
@@ -28,13 +28,31 @@ export const QUEM: readonly Quem[] = ['predador', 'presa', 'carnivoro', 'herbivo
 export interface MundoDoPerigo extends ConsultasPerigo, ConsultasCacador {
   /** Altura do chão (onde o corpo pisa) no ponto de mundo. */
   altura(x: number, z: number): number;
+  /** E4b-2: o carnívoro comeu o fruto que ela cedeu (some do mundo). */
+  comerFruto?(x: number, z: number): void;
 }
+
+/** E4b-2: o que os caçadores leem dela além do perigo antigo (as saídas). */
+export interface JogadorDoPerigo extends JogadorPerigo {
+  /** Parada no abrigo (copa, caída deitada, junco). */
+  abrigada?: boolean;
+  /** A água onde ela pisa (m) e se está na ponte do R6. */
+  profAgua?: number;
+  naPonte?: boolean;
+  /** O porte da fase (E5). */
+  porte?: number;
+  /** O fruto que ela marcou (o que ela pode ceder). */
+  fruto?: { x: number; z: number } | null;
+}
+
+/** E4b-2: os botões de teste das saídas (⚙ › SOBREVIVÊNCIA). */
+export type TesteSaida = 'ceder' | 'esconder' | 'terreno' | 'intimidar' | 'trato';
 
 /** O que o perigo devolve ao `main` no quadro: o golpe que acertou (empurra a criatura). */
 export interface GolpeNaCriatura { dx: number; dz: number; metros: number }
 
 export interface PerigoView {
-  quadro(dt: number, j: JogadorPerigo, m: MundoDoPerigo): GolpeNaCriatura | null;
+  quadro(dt: number, j: JogadorDoPerigo, m: MundoDoPerigo): GolpeNaCriatura | null;
   estado(): Record<string, unknown>;
   /** E2b: onde está cada bicho (mundo, m), para a marca e o tiro. */
   bicho(quem: Quem): { x: number; z: number } | null;
@@ -50,6 +68,8 @@ export interface PerigoView {
   esbarrao(quem: Quem, dx: number, dz: number, metros: number): string;
   /** E4b-1: o golpe dela num caçador (fogo, bote, esbarrão, mordida). */
   ferir(quem: Quem, golpe: GolpeDela, fator?: number): string;
+  /** E4b-2 (teste): monta a cena de uma saída e devolve o rótulo do botão. */
+  testeSaida(t: TesteSaida): string;
 }
 
 /** Corpo de um caçador: grupo, corpo, cabeça e (herbívoro) chifres e pata. */
@@ -236,7 +256,14 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
   };
 
   let tempo = 0;
-  const pedidos = new Set<Especie>();
+  /** O caçador pedido pelo teste e o ajuste dele depois de nascer (E4b-2: fome, estado, motivo). */
+  const pedidos = new Map<Especie, ((c: Cacador) => void) | null>();
+  /** E4b-2 (teste OFERECER COMIDA): a carne largada aos pés dela. */
+  let carne: Oferta | null = null;
+  const carneVista = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.2), new THREE.MeshLambertMaterial({ color: 0x8c2a22 }));
+  carneVista.visible = false;
+  scene.add(carneVista);
+  let ultimoJ: { x: number; z: number } | null = null;
 
   const desenharCacador = (esp: Especie, c: Cacador | null, dt: number, m: MundoDoPerigo): void => {
     const v = vistas[esp];
@@ -293,15 +320,25 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
       let golpe: GolpeNaCriatura | null = null;
       if (!ligada || !novos) cacadores.limpar();
       else {
+        // E4b-2: o que ela pode ceder (o fruto marcado, a carne do teste), o abrigo, o terreno, a vida e o porte.
+        const ofertas: Oferta[] = [];
+        if (j.fruto) ofertas.push({ tipo: 'fruto', x: j.fruto.x, z: j.fruto.z });
+        if (carne) ofertas.push(carne);
         const jc = {
           x: j.x, z: j.z, noAr: j.noAr, escondido: j.escondido, dieta: sobrevivencia.dieta(), corridaMax: j.corridaMax,
           comida: perigo.presa ? { x: perigo.presa.x, z: perigo.presa.z } : null,
+          abrigada: j.abrigada, profAgua: j.profAgua, naPonte: j.naPonte, porte: j.porte, vida: sobrevivencia.vida(), ofertas,
         };
-        for (const esp of pedidos) cacadores.trazer(esp, jc, m);
+        ultimoJ = { x: j.x, z: j.z };
+        for (const [esp, ajuste] of pedidos) {
+          if (cacadores.trazer(esp, jc, m) && ajuste) ajuste(cacadores.bichos[esp]!);
+        }
         pedidos.clear();
         const rc = cacadores.passo(dt, sobrevivencia.relogio(), jc, m);
         if (rc.dano > 0) sobrevivencia.ferir(rc.dano, 'predador');
         if (rc.comeuPresa) perigo.presa = null;
+        if (rc.comeu?.tipo === 'fruto') m.comerFruto?.(rc.comeu.x, rc.comeu.z);
+        if (rc.comeu?.tipo === 'carne') carne = null;
         golpe = rc.golpe;
       }
 
@@ -319,6 +356,9 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
         presa.rotation.y = -s.rumo;
       }
       for (const esp of ESPECIES) desenharCacador(esp, cacadores.bichos[esp], dt, m);
+      if (!ligada || !novos) carne = null;
+      carneVista.visible = !!carne;
+      if (carne) carneVista.position.set(carne.x, m.altura(carne.x, carne.z) + 0.07, carne.z);
       return golpe;
     },
     estado: () => ({ ...perigo.estado(), cacadores: CACADORES_TESTE.novos ? cacadores.estado() : 'antigo' }),
@@ -328,17 +368,56 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
     },
     chamar() {
       perigo.proxPresa = 0;
-      if (CACADORES_TESTE.novos) pedidos.add('carnivoro');
+      if (CACADORES_TESTE.novos) pedidos.set('carnivoro', null);
       else perigo.proxPredador = 0;
     },
     predadorPerto() {
-      if (CACADORES_TESTE.novos) pedidos.add('carnivoro');
+      if (CACADORES_TESTE.novos) pedidos.set('carnivoro', null);
       else perigo.predadorPerto();
     },
     trazer(esp) {
       if (!CACADORES_TESTE.novos || !sobrevivencia.ligada()) return false;
-      pedidos.add(esp);
+      pedidos.set(esp, null);
       return true;
+    },
+    testeSaida(t) {
+      if (!CACADORES_TESTE.novos || !sobrevivencia.ligada()) return 'LIGUE SOBREVIVÊNCIA E CAÇADORES NOVOS';
+      // O carnívoro perto, já na caça (ou no território), para a saída ter de quem escapar.
+      const cacando = (fome: number) => (c: Cacador) => {
+        c.fome = fome;
+        c.estado = 'perseguir';
+        c.motivo = 'fome';
+        c.t = 0;
+      };
+      switch (t) {
+        case 'ceder':
+          if (ultimoJ) carne = { tipo: 'carne', x: ultimoJ.x, z: ultimoJ.z };
+          pedidos.set('carnivoro', cacando(0.9));
+          return 'OFERECER COMIDA (TESTE): CARNE NO CHÃO — SAIA DE PERTO';
+        case 'esconder':
+          pedidos.set('carnivoro', cacando(0.9));
+          return 'ESCONDER PERTO DO CARNÍVORO (TESTE): PARE NO ABRIGO';
+        case 'terreno':
+          pedidos.set('carnivoro', cacando(0.9));
+          return 'TERRENO (TESTE): ÁGUA FUNDA OU PONTE — ELE NÃO SEGUE';
+        case 'intimidar':
+          pedidos.set('carnivoro', (c) => {
+            c.fome = 0;
+            c.estado = 'rodear';
+            c.motivo = 'territorio';
+            c.t = 0;
+          });
+          return 'INTIMIDAR (TESTE): FIQUE FIRME PERTO DELE (O ROSNADO AJUDA)';
+        case 'trato': {
+          const dieta = sobrevivencia.dieta();
+          pedidos.set('carnivoro', (c) => {
+            c.fome = 0.75;
+          });
+          const nome = { presa: 'PRESA', meio: 'MEIO', concorrente: 'CONCORRENTE' }[tratoDaDieta(DC, dieta)];
+          const quem = { herbivora: 'HERBÍVORA', onivora: 'ONÍVORA', carnivora: 'CARNÍVORA' }[dieta];
+          return `TRATO PELA DIETA (TESTE): ${quem} = ${nome}`;
+        }
+      }
     },
     bicho: (quem) => {
       const b = quem === 'predador' ? perigo.predador : quem === 'presa' ? perigo.presa : cacadores.bichos[quem];

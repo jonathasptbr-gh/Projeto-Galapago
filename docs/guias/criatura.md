@@ -133,7 +133,7 @@ não fecha as outras:
 |---|---|
 | IMAGEM E DESEMPENHO | MODO: NATURAL / ARTÍSTICO (EM CONSTRUÇÃO) ([web](web.md#modo-natural-e-artístico)) |
 | CONTROLE E CÂMERA | CÂMERA AUTO, PULO AUTO, CAMINHO: PONTILHADO / SÓ DESTINO, seletor de HABILIDADES (FOGO · TIRO, CRATERA · SEGURAR PARADO, ÁGUA · CORRER, VENTO · BOTE) |
-| SOBREVIVÊNCIA | SOBREVIVÊNCIA (OFF por padrão), DIETA, RELÓGIO DE TESTE, REPOR FOME, SEDE E SONO (TESTE), CHAMAR PREDADOR E PRESA (TESTE), PREDADOR PERTO (TESTE), CARNÍVORO PERTO e HERBÍVORO PERTO (TESTE), MOTIVO (TESTE) ([E4b-1](#caçadores-e4b-1)), os testes dos frutos (E3c), MICROFAUNA EM VOLTA (TESTE), CONTADOR DO QUE COMEU |
+| SOBREVIVÊNCIA | SOBREVIVÊNCIA (OFF por padrão), DIETA, RELÓGIO DE TESTE, REPOR FOME, SEDE E SONO (TESTE), CHAMAR PREDADOR E PRESA (TESTE), PREDADOR PERTO (TESTE), CARNÍVORO PERTO e HERBÍVORO PERTO (TESTE), MOTIVO (TESTE) ([E4b-1](#caçadores-e4b-1)), OFERECER COMIDA, ESCONDER PERTO DO CARNÍVORO, TERRENO, INTIMIDAR e TRATO PELA DIETA (TESTE) ([E4b-2](#saídas-além-de-fugir-e-lutar-e4b-2)), os testes dos frutos (E3c), MICROFAUNA EM VOLTA (TESTE), CONTADOR DO QUE COMEU |
 | TEMPO E CLIMA | ACELERADOR, CLIMA |
 | MUNDO E SAVE | SEMENTE / TROCAR SEMENTE; RELEVO EDITADO / APAGAR EDIÇÕES |
 | MEDIÇÃO E TESTES | PAINEL DEBUG, ESPERAR GPU, TESTE DE GPU, GRAVAR DADOS, COPIAR REGISTRO; TESTES DA VERSÃO ([web](web.md#testes-da-versão)); SOMBRA (TESTE) |
@@ -298,7 +298,7 @@ nas receitas `bote`, `fogo` e `agua` de
   a presa. **Sem elemento** (FOGO desligado ou fome zerada) a mesma carga
   solta só um **rosnado**, sem projétil nem fome: o predador que persegue a
   até 6 m hesita (para) 1,5 s (`predador.raio_rosnado_m`,
-  `pausa_rosnado_s` em `perigo.json`; a intimidação completa é do E4b).
+  `pausa_rosnado_s` em `perigo.json`; o rosnado também pesa na [intimidação](#saídas-além-de-fugir-e-lutar-e4b-2) do E4b-2).
   Sem marca não há tiro.
 - **Pulo = bote:** dois toques (ou Espaço) dão um impulso para cima e para
   frente, **parada também**: 3 m parada (antes o pulo parado não andava),
@@ -809,7 +809,7 @@ SOBREVIVÊNCIA. Testes em
 - **A dieta dela (trato base):** para o carnívoro a **herbívora é presa**
   (caçada com fome ≥ 0,5), a **onívora fica no meio** (≥ 0,7) e a
   **carnívora é concorrente** (nunca caçada por fome: território e disputa).
-  O trato completo é do E4b-2.
+  O trato completo está nas [saídas (E4b-2)](#saídas-além-de-fugir-e-lutar-e4b-2).
 - **Defesa dela:** marcado, o **tiro de fogo** tira 0,25 da vida dele e o
   afugenta (some e volta ao lugar 60 s × relógio depois); o **bote** tira
   0,15, o **esbarrão** da rota 0,05 e a **mordida** 0,2 — parada, a até
@@ -824,6 +824,67 @@ SOBREVIVÊNCIA. Testes em
   presa e o carnívoro. O registro traz `perigo.cacadores` (estado, motivo,
   fome, fôlego, vida, ataque). Captura no navegador headless (a linha da
   investida carregando): [`docs/estudos/cacadores/`](../estudos/cacadores/).
+
+### Saídas além de fugir e lutar (E4b-2)
+
+Pelo [conceito](../conceito/nucleo.md#caçadores) ("como lidar, além de fugir
+e lutar"). Regra em `Cacadores.saidas` ([`sim/cacadores.ts`](../../web/src/sim/cacadores.ts)),
+números no bloco `cacadores.saidas` e em `cacadores.dieta` de
+[`perigo.json`](../../dados/perigo.json); testes em
+[`e4b2_saidas.test.ts`](../../web/tests/e4b2_saidas.test.ts). Valem nos
+estados agressivos (caça, território, cria, aviso); com ele indo à comida,
+não.
+
+- **Ceder a comida:** o carnívoro caçando ou rodeando, com fome ≥ 0,3, larga
+  ela pela comida que ela **largou**: a presa, o **fruto marcado** ou a carne
+  do teste, a até 7 m dele, com ela a 2 m ou mais da comida (segurando a
+  comida, não vale). Ele vai comer (fome −0,2 o fruto, −0,5 a carne ou a
+  presa), fica 5 s comendo e ignora ela por mais 8 s. O fruto comido some do
+  mundo. A disputa por conta própria continua só pela presa (carne).
+- **Esconder-se:** parada no abrigo (copa ≥ 0,5, a caída deitada do R6, o
+  junco do B40 — o mesmo "escondida" da microfauna), ela só é percebida a
+  **2 m** (13 m fora do abrigo). Na caça, ele para onde está (perdeu a
+  pista) e, depois de 1,5 s, recua e ignora ela por 5 s.
+- **Usar o terreno** (cada um com o seu ponto fraco; inalcançável, ele para
+  na borda encarando e desiste em 2,5 s, ignorando ela por 4 s; o golpe que
+  já carregava não chega):
+  - **água** (ponto fraco do **carnívoro**): ele não entra na água mais funda
+    que 0,3 m (o vau já barra), nem atrás dela;
+  - **desnível** (ponto fraco do **herbívoro**): um degrau de 0,8 m ou mais
+    num trecho de até 1,6 m da reta entre os dois (inclinação ≥ 0,5); a
+    rampa suave não conta;
+  - a **ponte do R6**: ninguém sobe no tronco atrás dela;
+  - **fogo entre os dois** (5 pontos da reta queimando): barra os dois.
+  A água onde não dá pé e o subsolo seguem como no E4b-1 (ele recua na hora).
+- **Intimidar (automático):** ela a até 5 m dele, sem recuar (afastando-se a
+  menos de 0,4 m/s), a cada 1 s ele sorteia ceder. Chance = 0,15 + 0,5 ×
+  (porte dela ÷ porte dele − 1) + 0,3 × (vida − 0,5) − 0,3 × fome dele − 0,3
+  × proximidade do lugar (1 no lugar, 0 na borda da área) + 0,25 nos 3 s
+  depois do **rosnado** + o bônus do trato; × 0,1 perto da cria; entre 0 e
+  0,6. O porte é o da fase (bola de pelo 0,5, filhote 0,75, adulta 1) e o
+  dele é 0,9 (carnívoro) e 1,3 (herbívoro). Sorteio abaixo da chance: ele
+  recua e ignora ela 8 s; abaixo do dobro: hesita 0,8 s. Ex.: adulta, vida
+  cheia, onívora, a 8 m do lugar de um carnívoro com fome 0,3 = 0,18 por
+  sorteio (0,43 com o rosnado); bola de pelo, quase nada.
+- **Trato pela dieta (completo):** além da fome de caça do E4b-1, para o
+  carnívoro:
+
+  | dieta dela | trato | caça por fome | intimidar | poupa (para de atacar) |
+  |---|---|---|---|---|
+  | herbívora | presa | fome ≥ 0,5 | −0,1 | nunca (vai até o fim) |
+  | onívora | meio | fome ≥ 0,7 | 0 | vida < 0,15, se ele não estiver faminto |
+  | carnívora | concorrente | nunca | +0,15 | vida < 0,35 (briga e expulsa, não mata) |
+
+  Poupar vale na caça e no território, não na defesa da cria.
+- **Testes** em ⚙ › SOBREVIVÊNCIA (com CAÇADORES: NOVOS): **OFERECER
+  COMIDA** (carne no chão onde ela está e o carnívoro faminto caçando:
+  saia de perto); **ESCONDER PERTO DO CARNÍVORO** (ela vai à copa ou caída
+  mais perto, a até 18 m, e o carnívoro caça); **TERRENO: ÁGUA OU PONTE**
+  (ela vai à ponte ou à água com mais de 0,4 m mais perto, a até 24 m, e o
+  carnívoro caça); **INTIMIDAR: FICAR FIRME** (o carnívoro rodeando no
+  território, sem fome); **TRATO PELA DIETA** (o carnívoro com fome 0,75 e o
+  trato da dieta atual no rótulo). O registro traz `comida` e
+  `chanceIntimidar` em `perigo.cacadores`.
 
 ## Perigo mínimo (E4)
 

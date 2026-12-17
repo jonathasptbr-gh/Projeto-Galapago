@@ -83,6 +83,8 @@ export interface Sobrevivencia {
   ligada(): boolean;
   relogio(): number;
   morta(): boolean;
+  /** E4b-2: a vida (0..1), que pesa na intimidação e no trato dos caçadores. */
+  vida(): number;
   /** E4: dano direto (mordida); o fogo acende a queimadura (E1b). */
   ferir(dano: number, causa: 'predador' | 'fogo'): void;
   /** E4: comer a presa (o `comer` do E2, sem veneno). */
@@ -807,6 +809,7 @@ export function criarSobrevivencia(opts: {
       };
     },
     ligada: () => ligada,
+    vida: () => nec.vida,
     relogio: () => relogio,
     morta: () => nec.morta,
     ferir(dano, causa) {

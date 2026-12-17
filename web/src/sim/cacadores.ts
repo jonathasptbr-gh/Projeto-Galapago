@@ -22,9 +22,17 @@
  *   metade do tempo. Dano: mordida > salto > esbarrão.
  * - **Fome e fôlego:** a fome sobe com o tempo e cai quando ele come; a
  *   corrida gasta o fôlego, e ele desiste cansado ou longe do lugar.
- * - **A dieta dela muda o trato (base):** herbívora é presa, carnívora é
+ * - **A dieta dela muda o trato:** herbívora é presa, carnívora é
  *   concorrente (nunca caçada por fome), onívora fica no meio (caçada só com
- *   mais fome).
+ *   mais fome). E4b-2: o trato também mexe na intimidação (o concorrente cede
+ *   mais fácil, a presa menos) e em quanto ele vai até o fim (`poupa_vida`:
+ *   com ela muito ferida, o concorrente para de atacar; o meio também, se não
+ *   estiver faminto; a presa, nunca).
+ * - **As saídas além de fugir e lutar (E4b-2):** ceder a comida (ele para
+ *   para comer o que ela largou), esconder-se (parada no abrigo, ele perde a
+ *   pista), usar o terreno (água funda, a ponte do R6, desnível, fogo entre os
+ *   dois; cada espécie com o seu ponto fraco) e a intimidação automática (ela
+ *   firme faz ele hesitar ou recuar, pelo porte, pela vida e pelo rosnado).
  *
  * Regra pura (sem DOM, `three` nem `Math.random`); posições em coordenada de
  * MUNDO (célula = metro). Números no bloco `cacadores` de `dados/perigo.json`;
@@ -55,6 +63,8 @@ interface DefLinha extends DefAtaque { meia_largura_m: number; alem_m: number }
 interface DefInvestida extends DefAtaque { meia_largura_m: number; comprimento_m: number; vel: number; custo_folego: number }
 
 interface DefEspecie {
+  /** O tamanho dele (ela adulta = 1): mede a intimidação. */
+  porte: number;
   raio_area_m: number;
   raio_ronda_m: number;
   raio_cria_m: number;
@@ -93,7 +103,17 @@ export interface DefsCacadores {
     foge_vida: number;
     hesita_s: number;
   };
-  dieta: Record<Dieta, { trato: Trato; limiar_fome: number }>;
+  dieta: Record<Dieta, { trato: Trato; limiar_fome: number; intimidar: number; poupa_vida: number }>;
+  /** E4b-2: as saídas além de fugir e lutar. */
+  saidas: {
+    ceder: { fome_min: number; alcance_m: number; largar_m: number; fome_fruto: number; fome_carne: number; ignora_s: number };
+    esconder: { ve_m: number; perde_s: number; ignora_s: number };
+    terreno: { agua_m: number; desnivel_m: number; inclinacao: number; fogo_amostras: number; desiste_s: number; ignora_s: number };
+    intimidar: {
+      raio_m: number; cada_s: number; recuo_max: number; base: number; porte_k: number; vida_k: number; fome_k: number;
+      lugar_k: number; rosnado: number; rosnado_s: number; cria_x: number; max: number; ignora_s: number;
+    };
+  };
   carnivoro: DefEspecie & {
     vel_rastejo: number;
     fome_inicial: [number, number];
@@ -128,7 +148,23 @@ export interface JogadorCacador {
   comida: { x: number; z: number } | null;
   /** B43 (c): a corrida máxima dela (m/s); o carnívoro corre `fracao_da_corrida_dela` disso. */
   corridaMax?: number;
+  /** E4b-2: parada no abrigo (copa, caída deitada, junco): só é vista de perto. */
+  abrigada?: boolean;
+  /** E4b-2: a comida que ela larga ou oferece (o fruto marcado, a carne do teste); a presa vem em `comida`. */
+  ofertas?: readonly Oferta[];
+  /** E4b-2: a água onde ela pisa (m; o ponto fraco do carnívoro). */
+  profAgua?: number;
+  /** E4b-2: em cima da ponte do R6 (ninguém sobe atrás). */
+  naPonte?: boolean;
+  /** E4b-2: a vida dela (0..1): intimidação e o trato (`poupa_vida`). */
+  vida?: number;
+  /** E4b-2: o porte dela (a escala da fase do E5: 0,5 · 0,75 · 1). Sem ele, não há intimidação. */
+  porte?: number;
 }
+
+/** E4b-2: a comida que ela cede: a presa, o fruto marcado ou a carne largada (teste). */
+export type TipoOferta = 'presa' | 'fruto' | 'carne';
+export interface Oferta { tipo: TipoOferta; x: number; z: number }
 
 export interface ConsultasCacador {
   livre(x: number, z: number): boolean;
@@ -137,6 +173,10 @@ export interface ConsultasCacador {
   mata(x: number, z: number): number;
   /** Água (lago, nascente, rio raso) no ponto. */
   agua(x: number, z: number): boolean;
+  /** E4b-2: profundidade da água no ponto (m): o carnívoro não entra além de `terreno.agua_m`. */
+  prof?(x: number, z: number): number;
+  /** E4b-2: altura do chão onde o corpo pisa (m): o desnível do herbívoro. */
+  altura?(x: number, z: number): number;
 }
 
 /**
@@ -199,6 +239,16 @@ export interface Cacador {
   /** Correu neste quadro (gasta fôlego) — e a postura na vista. */
   correndo: boolean;
   empurrao?: { x: number; z: number };
+  /** E4b-2: a comida que ele foi comer (disputa ou cedida). */
+  alvoComida: TipoOferta | null;
+  /** E4b-2: tempo com ela escondida (perde a pista), com ela inalcançável (desiste). */
+  perdeT: number;
+  terrenoT: number;
+  /** E4b-2: até o próximo sorteio da intimidação; o rosnado ainda pesa por `rosnadoT`. */
+  intimidaT: number;
+  rosnadoT: number;
+  /** E4b-2: a última chance de ceder à intimidação (registro e teste). */
+  chance: number;
 }
 
 export interface ResultadoCacadores {
@@ -207,13 +257,15 @@ export interface ResultadoCacadores {
   golpe: { dx: number; dz: number; metros: number } | null;
   /** A presa em disputa foi comida por ele. */
   comeuPresa: boolean;
+  /** E4b-2: a comida cedida que ele comeu (o fruto some do mundo; a carne do teste também). */
+  comeu: Oferta | null;
   eventos: string[];
 }
 
 /** Teste do operador (⚙): caçadores novos × o predador antigo; motivo forçado. */
 export const CACADORES_TESTE: { novos: boolean; motivo: Motivo | null } = { novos: true, motivo: null };
 
-/** O trato pela dieta dela (base do E4b-1; o completo é do E4b-2). */
+/** O trato pela dieta dela (E4b-1); os efeitos além da fome de caça estão em `dieta.*` (E4b-2). */
 export function tratoDaDieta(d: DefsCacadores, dieta: Dieta): Trato {
   return d.dieta[dieta]?.trato ?? 'meio';
 }
@@ -222,6 +274,24 @@ export function tratoDaDieta(d: DefsCacadores, dieta: Dieta): Trato {
 export function limiarFome(d: DefsCacadores, dieta: Dieta): number {
   const v = d.dieta[dieta]?.limiar_fome;
   return Number.isFinite(v) ? v : Infinity;
+}
+
+/**
+ * E4b-2: a chance (0..1) de ele ceder à intimidação num sorteio: cresce com o
+ * porte e a vida dela, cai com a fome dele e com a proximidade do lugar; o
+ * rosnado e o trato somam; perto da cria quase nunca. Pura, para o teste.
+ */
+export function chanceIntimidar(
+  d: DefsCacadores, c: Pick<Cacador, 'especie' | 'cria' | 'fome' | 'motivo'>,
+  ela: { porte: number; vida: number; dieta: Dieta; distLugar: number; rosnou: boolean },
+): number {
+  const i = d.saidas.intimidar, e = d[c.especie];
+  const perto = Math.max(0, 1 - ela.distLugar / Math.max(e.raio_area_m, 0.1));
+  let p = i.base + i.porte_k * (ela.porte / Math.max(e.porte, 0.1) - 1) + i.vida_k * (ela.vida - 0.5)
+    - i.fome_k * c.fome - i.lugar_k * perto + (ela.rosnou ? i.rosnado : 0);
+  if (c.especie === 'carnivoro') p += d.dieta[ela.dieta]?.intimidar ?? 0;
+  if (c.motivo === 'cria' || (c.cria && ela.distLugar <= e.raio_cria_m)) p *= i.cria_x;
+  return Math.max(0, Math.min(i.max, p));
 }
 
 /**
@@ -265,6 +335,10 @@ const DESVIOS = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8];
 const SALTO_FOLEGO = 0.1;
 /** Estados em que o fôlego volta (na caça e no golpe, não). */
 const CALMO: ReadonlySet<Estado> = new Set<Estado>(['ronda', 'vigiar', 'recuar', 'comer', 'descanso', 'guardar', 'aviso', 'emboscada']);
+/** E4b-2: estados em que ela pode intimidá-lo (ele a encara ou vai nela). */
+const ENCARA: ReadonlySet<Estado> = new Set<Estado>(['perseguir', 'rodear', 'guardar', 'aviso']);
+/** E4b-2: estados de onde ele larga tudo pela comida que ela cedeu. */
+const CEDE: ReadonlySet<Estado> = new Set<Estado>(['emboscada', 'perseguir', 'rodear']);
 
 /** Anda `passo` m na direção (dx, dz), contornando o que não é livre. */
 function mover(b: Cacador, dx: number, dz: number, passo: number, q: ConsultasCacador): boolean {
@@ -303,9 +377,14 @@ export class Cacadores {
   readonly prox: Record<Especie, number> = { carnivoro: 0, herbivoro: 0 };
   /** Velocidade dela (m/s, suavizada): a mordida escolhe a criatura parada ou lenta. */
   velJogador = 0;
+  /** E4b-2: a velocidade dela (m/s, suavizada): recuar ou ficar firme diante dele. */
+  private vjx = 0;
+  private vjz = 0;
   private jx = NaN;
   private jz = NaN;
   private readonly rng: Rng;
+  /** E4b-2: as consultas do carnívoro com a água funda fechada (o ponto fraco dele). */
+  private qSeco: { de: ConsultasCacador; q: ConsultasCacador } | null = null;
 
   /** A corrida máxima dela no quadro (B43c). */
   private corridaMax: number | undefined;
@@ -319,11 +398,16 @@ export class Cacadores {
 
   /** Avança `dt` s reais; `relogio` (RELÓGIO DE TESTE) acelera o aparecer, a fome e a volta. */
   passo(dt: number, relogio: number, j: JogadorCacador, q: ConsultasCacador): ResultadoCacadores {
-    const r: ResultadoCacadores = { dano: 0, golpe: null, comeuPresa: false, eventos: [] };
+    const r: ResultadoCacadores = { dano: 0, golpe: null, comeuPresa: false, comeu: null, eventos: [] };
     if (!(dt > 0)) return r;
     if (Number.isFinite(this.jx)) {
-      const v = Math.hypot(j.x - this.jx, j.z - this.jz) / dt;
-      this.velJogador += (Math.min(v, 20) - this.velJogador) * Math.min(1, dt * 8);
+      const vx = (j.x - this.jx) / dt, vz = (j.z - this.jz) / dt;
+      const v = Math.hypot(vx, vz);
+      const k = Math.min(1, dt * 8);
+      this.velJogador += (Math.min(v, 20) - this.velJogador) * k;
+      const lim = v > 20 ? 20 / v : 1;
+      this.vjx += (vx * lim - this.vjx) * k;
+      this.vjz += (vz * lim - this.vjz) * k;
     }
     this.jx = j.x;
     this.jz = j.z;
@@ -398,6 +482,8 @@ export class Cacadores {
       if (!c || c.estado === 'ausente' || c.ataque) continue;
       if (Math.hypot(c.x - jx, c.z - jz) > raio) continue;
       c.hesitaT = Math.max(c.hesitaT, pausa);
+      // E4b-2: o rosnado ainda pesa na intimidação por um tempo.
+      c.rosnadoT = this.d.saidas.intimidar.rosnado_s;
       out = `${esp}:hesitou`;
     }
     return out;
@@ -414,6 +500,7 @@ export class Cacadores {
       estado: c.estado, motivo: c.motivo, x: r1(c.x), z: r1(c.z), lugar: [r1(c.lugar.x), r1(c.lugar.z)],
       fome: Number(c.fome.toFixed(2)), folego: Number(c.folego.toFixed(2)), vida: Number(c.vida.toFixed(2)),
       cria: c.cria, ataque: c.ataque ? `${c.ataque.tipo}${c.ataque.emboscada ? ':emboscada' : ''}` : null,
+      comida: c.alvoComida, chanceIntimidar: Number(c.chance.toFixed(2)),
     };
     return {
       carnivoro: um(this.bichos.carnivoro), herbivoro: um(this.bichos.herbivoro),
@@ -431,7 +518,7 @@ export class Cacadores {
       especie: esp, x, z, rumo, lugar: { x, z }, cria: this.rng.chance(e.chance_cria),
       estado: 'ronda', motivo: null, t: 0, fome, folego: 1, vida: e.vida, ataque: null, volta: 'ronda',
       golpeT: 0, golpeTipo: null, gx: x, gz: z, recargaT: 0, hesitaT: 0, ignoraT: 0, insisteT: 0, refDist: 0, wx: x, wz: z,
-      correndo: false,
+      correndo: false, alvoComida: null, perdeT: 0, terrenoT: 0, intimidaT: this.d.saidas.intimidar.cada_s, rosnadoT: 0, chance: 0,
     };
   }
 
@@ -472,8 +559,10 @@ export class Cacadores {
     c.insisteT = 0;
   }
 
-  private passoCacador(c: Cacador, dt: number, rel: number, j: JogadorCacador, q: ConsultasCacador, r: ResultadoCacadores): void {
+  private passoCacador(c: Cacador, dt: number, rel: number, j: JogadorCacador, q0: ConsultasCacador, r: ResultadoCacadores): void {
     const d = this.d, e = d[c.especie];
+    // E4b-2: o carnívoro não entra na água funda (o ponto fraco dele).
+    const q = c.especie === 'carnivoro' ? this.seco(q0) : q0;
     c.t += dt;
     // A corrida do quadro anterior gasta o fôlego; parado ou andando, recupera.
     if (c.correndo) c.folego = Math.max(0, c.folego - dt / Math.max(e.folego_s, 0.1));
@@ -493,6 +582,7 @@ export class Cacadores {
     if (c.especie === 'carnivoro') c.fome = Math.min(1, c.fome + d.carnivoro.fome_por_s * dt * rel);
     c.recargaT = Math.max(0, c.recargaT - dt);
     c.ignoraT = Math.max(0, c.ignoraT - dt);
+    c.rosnadoT = Math.max(0, c.rosnadoT - dt);
     if (c.empurrao) {
       const p = c.empurrao;
       c.empurrao = undefined;
@@ -520,7 +610,9 @@ export class Cacadores {
     const dist = Math.hypot(j.x - c.x, j.z - c.z);
     const dLugar = Math.hypot(j.x - c.lugar.x, j.z - c.lugar.z);
     const meLugar = Math.hypot(c.x - c.lugar.x, c.z - c.lugar.z);
-    const percebe = !j.escondido && dist <= d.deteccao_m && c.ignoraT <= 0;
+    // E4b-2: parada no abrigo, ela só é vista de perto.
+    const ve = j.abrigada ? d.saidas.esconder.ve_m : d.deteccao_m;
+    const percebe = !j.escondido && dist <= ve && c.ignoraT <= 0;
     const vel = this.velJogador;
 
     switch (c.estado) {
@@ -566,6 +658,7 @@ export class Cacadores {
     if (j.escondido || dist > d.deteccao_m + 4) return this.recuarPara(c, r, j.escondido ? 'escondida' : 'longe');
     const leash = this.alcance(c);
     if (meLugar > leash + 1) return this.recuarPara(c, r, 'longe');
+    if (this.saidas(c, dt, j, q, r, dist, dLugar)) return;
 
     switch (c.estado) {
       case 'emboscada': {
@@ -629,9 +722,12 @@ export class Cacadores {
         return;
       }
       case 'disputa': {
-        // DISPUTA: vai direto na comida, não nela.
-        const f = j.comida;
-        if (!f || Math.hypot(f.x - c.lugar.x, f.z - c.lugar.z) > leash + 2) {
+        // DISPUTA: vai direto na comida, não nela (a presa, ou a comida que ela cedeu — E4b-2).
+        const f = this.ofertaAlvo(c, j);
+        const cedida = !!f && f.tipo !== 'presa';
+        if (!f || (cedida
+          ? Math.hypot(f.x - c.x, f.z - c.z) > d.saidas.ceder.alcance_m * 1.5
+          : Math.hypot(f.x - c.lugar.x, f.z - c.lugar.z) > leash + 2)) {
           this.mudar(c, 'ronda', null);
           return;
         }
@@ -641,8 +737,12 @@ export class Cacadores {
         }
         c.correndo = true;
         if (irAte(c, f.x, f.z, this.velCorrida(c) * 0.85, dt, q, 0.6)) {
-          r.comeuPresa = true;
-          c.fome = Math.max(0, c.fome - d.carnivoro.fome_presa);
+          const ced = d.saidas.ceder;
+          if (f.tipo === 'presa') r.comeuPresa = true;
+          r.comeu = { ...f };
+          c.fome = Math.max(0, c.fome - (f.tipo === 'presa' ? d.carnivoro.fome_presa : f.tipo === 'fruto' ? ced.fome_fruto : ced.fome_carne));
+          // Fica com a comida e para: come e deixa ela ir.
+          c.ignoraT = Math.max(c.ignoraT, d.carnivoro.comer_s + ced.ignora_s);
           this.mudar(c, 'comer', 'disputa');
           r.eventos.push(`${c.especie}:comeu`);
         }
@@ -698,6 +798,178 @@ export class Cacadores {
     }
   }
 
+  // ------------------------------------------------------------ saídas (E4b-2)
+
+  /**
+   * As saídas além de fugir e lutar, nos estados agressivos: esconder-se,
+   * ceder a comida, o trato (poupar), o terreno e a intimidação. True = o
+   * quadro dele acabou aqui.
+   */
+  private saidas(
+    c: Cacador, dt: number, j: JogadorCacador, q: ConsultasCacador, r: ResultadoCacadores, dist: number, dLugar: number,
+  ): boolean {
+    const s = this.d.saidas;
+    if (c.estado === 'disputa') return false;
+    // ESCONDER: parada no abrigo, longe do focinho dele: ele perde a pista e desiste.
+    if (j.abrigada && dist > s.esconder.ve_m) {
+      c.perdeT += dt;
+      if (c.perdeT >= s.esconder.perde_s) {
+        this.recuarPara(c, r, 'escondida');
+        c.ignoraT = Math.max(c.ignoraT, s.esconder.ignora_s);
+      }
+      return true;
+    }
+    c.perdeT = 0;
+    // CEDER: com fome, a comida que ela largou vale mais que ela.
+    if (c.especie === 'carnivoro' && CEDE.has(c.estado) && c.fome >= s.ceder.fome_min) {
+      const f = this.ofertaCedida(c, j);
+      if (f) {
+        this.mudar(c, 'disputa', 'disputa');
+        c.alvoComida = f.tipo;
+        r.eventos.push(`carnivoro:cedeu:${f.tipo}`);
+        return true;
+      }
+    }
+    // TRATO: muito ferida, o concorrente (e o meio sem estar faminto) para de atacar.
+    if (c.especie === 'carnivoro' && c.motivo !== 'cria' && j.vida !== undefined
+      && (c.estado === 'perseguir' || c.estado === 'rodear')) {
+      const t = this.d.dieta[j.dieta];
+      const faminto = c.fome >= this.d.carnivoro.faminto;
+      if (t && j.vida < t.poupa_vida && !(t.trato === 'meio' && faminto)) {
+        this.recuarPara(c, r, 'poupou');
+        c.ignoraT = Math.max(c.ignoraT, s.intimidar.ignora_s);
+        return true;
+      }
+    }
+    // TERRENO: inalcançável, ele para na borda, encara e desiste.
+    const barra = this.barreira(c, j, q);
+    if (barra) {
+      c.terrenoT += dt;
+      olhar(c, j.x, j.z);
+      if (c.terrenoT >= s.terreno.desiste_s) {
+        this.recuarPara(c, r, `terreno:${barra}`);
+        c.ignoraT = Math.max(c.ignoraT, s.terreno.ignora_s);
+      }
+      return true;
+    }
+    c.terrenoT = 0;
+    // INTIMIDAR (automático): ela firme perto dele, sem recuar.
+    const i = s.intimidar;
+    const ux = (j.x - c.x) / (dist || 1), uz = (j.z - c.z) / (dist || 1);
+    const firme = this.vjx * ux + this.vjz * uz < i.recuo_max;
+    if (j.porte === undefined || !ENCARA.has(c.estado) || dist > i.raio_m || !firme) {
+      c.intimidaT = i.cada_s;
+      return false;
+    }
+    c.intimidaT -= dt;
+    if (c.intimidaT > 0) return false;
+    c.intimidaT = i.cada_s;
+    c.chance = chanceIntimidar(this.d, c, {
+      porte: j.porte, vida: j.vida ?? 1, dieta: j.dieta, distLugar: dLugar, rosnou: c.rosnadoT > 0,
+    });
+    const u = this.rng.next();
+    if (u < c.chance) {
+      this.recuarPara(c, r, 'intimidado');
+      c.ignoraT = Math.max(c.ignoraT, i.ignora_s);
+      return true;
+    }
+    if (u < c.chance * 2) {
+      c.hesitaT = Math.max(c.hesitaT, this.d.criatura.hesita_s);
+      r.eventos.push(`${c.especie}:hesitou`);
+      return true;
+    }
+    return false;
+  }
+
+  /** A comida em jogo: a presa (`comida`) e o que ela largou ou ofereceu (`ofertas`). */
+  private ofertas(j: JogadorCacador): Oferta[] {
+    const l: Oferta[] = j.comida ? [{ tipo: 'presa', x: j.comida.x, z: j.comida.z }] : [];
+    if (j.ofertas) l.push(...j.ofertas);
+    return l;
+  }
+
+  /** E4b-2: a comida que ela cedeu: perto dele e longe dela (ela largou e saiu). */
+  private ofertaCedida(c: Cacador, j: JogadorCacador): Oferta | null {
+    const ce = this.d.saidas.ceder;
+    let melhor: Oferta | null = null;
+    let dMin = ce.alcance_m;
+    for (const f of this.ofertas(j)) {
+      if (Math.hypot(f.x - j.x, f.z - j.z) < ce.largar_m) continue;
+      const dd = Math.hypot(f.x - c.x, f.z - c.z);
+      if (dd <= dMin) {
+        dMin = dd;
+        melhor = f;
+      }
+    }
+    return melhor;
+  }
+
+  /** A comida que ele foi buscar (a do tipo escolhido mais perto dele). */
+  private ofertaAlvo(c: Cacador, j: JogadorCacador): Oferta | null {
+    const tipo = c.alvoComida ?? 'presa';
+    let melhor: Oferta | null = null;
+    let dMin = Infinity;
+    for (const f of this.ofertas(j)) {
+      if (f.tipo !== tipo) continue;
+      const dd = Math.hypot(f.x - c.x, f.z - c.z);
+      if (dd < dMin) {
+        dMin = dd;
+        melhor = f;
+      }
+    }
+    return melhor;
+  }
+
+  /**
+   * E4b-2: o terreno entre os dois (null = ele alcança): a ponte do R6 (ninguém
+   * sobe atrás), a água funda (ponto fraco do carnívoro), o desnível (ponto
+   * fraco do herbívoro) e o fogo no meio do caminho.
+   */
+  barreira(c: Cacador, j: JogadorCacador, q: ConsultasCacador): 'ponte' | 'agua' | 'desnivel' | 'fogo' | null {
+    const t = this.d.saidas.terreno;
+    if (j.naPonte) return 'ponte';
+    if (c.especie === 'carnivoro' && (j.profAgua ?? 0) > t.agua_m) return 'agua';
+    if (c.especie === 'herbivoro' && q.altura && this.degrau(c, j, q.altura)) return 'desnivel';
+    const n = Math.max(0, Math.round(t.fogo_amostras));
+    for (let k = 1; k <= n; k++) {
+      const u = k / (n + 1);
+      if (q.queimando(c.x + (j.x - c.x) * u, c.z + (j.z - c.z) * u)) return 'fogo';
+    }
+    return null;
+  }
+
+  /**
+   * O degrau entre ele e ela: na reta, a subida de `desnivel_m` ou mais num
+   * trecho de até `desnivel_m ÷ inclinacao` m (a rampa suave não conta). Até
+   * 16 amostras de no mínimo 0,5 m.
+   */
+  private degrau(c: Cacador, j: JogadorCacador, altura: (x: number, z: number) => number): boolean {
+    const t = this.d.saidas.terreno;
+    const dist = Math.hypot(j.x - c.x, j.z - c.z);
+    if (dist < 1e-6 || altura(j.x, j.z) - altura(c.x, c.z) < t.desnivel_m) return false;
+    const n = Math.max(1, Math.min(16, Math.ceil(dist / 0.5)));
+    const passo = dist / n;
+    const janela = Math.max(1, Math.floor(t.desnivel_m / Math.max(t.inclinacao, 1e-3) / passo));
+    const h: number[] = [];
+    for (let k = 0; k <= n; k++) {
+      const u = k / n;
+      h.push(altura(c.x + (j.x - c.x) * u, c.z + (j.z - c.z) * u));
+      for (let w = 1; w <= janela && w <= k; w++) if (h[k] - h[k - w] >= t.desnivel_m) return true;
+    }
+    return false;
+  }
+
+  /** As consultas com a água mais funda que `terreno.agua_m` fechada (o carnívoro não entra). */
+  private seco(q: ConsultasCacador): ConsultasCacador {
+    const prof = q.prof;
+    if (!prof) return q;
+    if (this.qSeco?.de !== q) {
+      const lim = this.d.saidas.terreno.agua_m;
+      this.qSeco = { de: q, q: { ...q, livre: (x, z) => q.livre(x, z) && prof(x, z) <= lim } };
+    }
+    return this.qSeco.q;
+  }
+
   /** Até onde ele vai atrás dela (raio da área; faminto na caça, um pouco além). */
   private alcance(c: Cacador): number {
     const e = this.d[c.especie];
@@ -739,7 +1011,10 @@ export class Cacadores {
       c.refDist = Math.hypot(j.x - c.x, j.z - c.z);
     } else if (m === 'fome') this.mudar(c, 'emboscada', m);
     else if (m === 'territorio') this.mudar(c, 'rodear', m);
-    else if (m === 'disputa') this.mudar(c, comida || j.comida ? 'disputa' : 'rodear', comida || j.comida ? m : 'territorio');
+    else if (m === 'disputa') {
+      this.mudar(c, comida || j.comida ? 'disputa' : 'rodear', comida || j.comida ? m : 'territorio');
+      c.alvoComida = 'presa';
+    }
     else this.mudar(c, 'guardar', m);
     if (antes !== c.motivo) r.eventos.push(`${c.especie}:motivo:${c.motivo}`);
   }
@@ -784,7 +1059,8 @@ export class Cacadores {
     }
     if (z.t < z.prep) return;
     const at = this.d.ataques;
-    const acertou = !j.noAr && !j.escondido && zonaAcerta(z, j.x, j.z);
+    // E4b-2: na ponte, na água funda (carnívoro), no alto (herbívoro) ou atrás do fogo, o golpe não chega.
+    const acertou = !j.noAr && !j.escondido && zonaAcerta(z, j.x, j.z) && !this.barreira(c, j, q);
     if (acertou) {
       r.dano += z.dano;
       const ddx = z.linha ? z.x1 - z.x0 : j.x - c.x;
