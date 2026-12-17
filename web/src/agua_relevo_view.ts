@@ -470,6 +470,11 @@ function copiarSplatAgua(): void {
  */
 export const FOLGA_LAMA_AGUA = 0.015;
 
+/** B51: a luz da cena na água (o mesmo objeto do uniform; a silhueta e a ondulação da microfauna a leem). */
+export function luzDaAgua(): THREE.Color {
+  return luzAgua.uAguaLuz.value;
+}
+
 export function atualizarLuzDaAgua(
   tempo: number, luz: THREE.Color, sol: THREE.Vector3,
   ceu: THREE.Color, camera: THREE.Camera, zenite?: THREE.Color,

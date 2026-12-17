@@ -36,7 +36,7 @@ import {
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosMaisPerto, obstaculosPerto, rastroCriatura,
   velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
-import { aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
+import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { avancarEsteira, criarEsteira, forcaVAnimal, pedraNoRio, pontosPertoDaPedra, proaAnimal, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
 import { chover, pesoCheia } from './sim/chuva_agua';
@@ -210,7 +210,7 @@ import { corridaMaxima } from './sim/perigo';
 import { CACADORES_TESTE } from './sim/cacadores';
 import perigoDadosJson from './data/perigo.json';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
-import type { ContextoMicro, JogadorMicro } from './sim/microfauna';
+import { aguaComPeixes, type ContextoMicro, type JogadorMicro } from './sim/microfauna';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { biomaNoPonto } from './sim/flora_f2';
@@ -1430,6 +1430,8 @@ let escondidaAgora = false;
 let microJogador: JogadorMicro | null = null;
 const mundoMicro: MundoMicroView = {
   prof: (x, z) => profundidadeAguaEm(x, z),
+  // B51: a distância para dentro da lâmina visível (a grade de 1 m molha também o capim da margem).
+  borda: (x, z) => (mapaJanela ? aguaComBordaEm(x, z, mapaJanela.semente).borda : -Infinity),
   // R6: larvas e insetos (e a lagartixa) na casca do tronco caído antigo.
   troncoAntigo: (x, z) => troncoAntigoEm(caidasDaJanela(), x, z),
   bioma: (x, z) => (mapaJanela ? biomaNoPonto(x, z, mapaJanela.semente) : 'planicie'),
@@ -1498,6 +1500,21 @@ document.getElementById('chamarMicro')?.addEventListener('click', (ev) => {
   const l = localDe(corpo.pos);
   const n = microfauna.chamar(l.x, l.y, mundoMicro);
   (ev.currentTarget as HTMLElement).textContent = `MICROFAUNA EM VOLTA (TESTE): ${n}`;
+});
+// B51 (TELEPORTE › LUGARES): o raso com peixe (pela regra do anel) mais perto; ela fica parada no seco a 2,5 m.
+document.getElementById('testeAguaPeixes')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!corpo || !microfauna || !microCtx) return;
+  const aqui = localDe(corpo.pos);
+  const r = aguaComPeixes(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx);
+  if (!r) {
+    b.textContent = 'LEVAR À ÁGUA COM PEIXES: NENHUM ATÉ 80 M';
+    return;
+  }
+  corpo.cancelarRota();
+  corpo.pos = simDeMundo(r.lobo.x, r.lobo.z);
+  microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
+  b.textContent = `LEVAR À ÁGUA COM PEIXES: ${r.n} A ${Math.round(Math.hypot(r.peixe.x - aqui.x, r.peixe.z - aqui.y))} M`;
 });
 
 /** E3e: o cenário vivo (vagalumes, borboletas, libélulas, esquilos e manchas; `cenario_vivo_view.ts`). Só visual. */
@@ -3956,6 +3973,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     sobrevivencia: () => sobrevivencia.estado(),
     // E3d: a microfauna (a sim em `.sim`) para a conferência no navegador.
     microfauna: () => microfauna,
+    // B51: as consultas do mundo da microfauna (censo do raso e da população na conferência).
+    mundoMicro,
     // E3e: o cenário vivo (a sim em `.sim`).
     cenarioVivo: () => cenarioVivo,
     // Névoa de perto: `ligada = false` volta ao caminho de antes (`nevoa_perto.ts`).

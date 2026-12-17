@@ -47,7 +47,7 @@ export interface DefEspecie {
 
 export interface DefsMicro {
   especies: Record<EspecieMicro, DefEspecie>;
-  populacao: { celula_m: number; raio_m: number; max: number; volta_dias: number; raso_max: number; beira_m: number; refaz_s: number };
+  populacao: { celula_m: number; raio_m: number; max: number; volta_dias: number; raso_max: number; raso_borda_m: number; beira_m: number; refaz_s: number };
   captura: { raio_passar_m: number; raio_corrida_m: number; raio_bote_m: number; mira_cone_graus: number };
   volta: { longe_m: number; seguro_s: number };
   desenho: { perto_m: number; ponto_m: number };
@@ -59,6 +59,12 @@ export const DEFS_MICRO: Readonly<DefsMicro> = microJson as unknown as DefsMicro
 export interface MundoMicro {
   /** Profundidade da água no ponto (0 no seco). */
   prof(x: number, z: number): number;
+  /**
+   * B51: a distância (m) para dentro da lâmina de água VISÍVEL (negativa fora,
+   * `-Infinity` longe de toda água fixa). A grade de 1 m de `prof` molha
+   * também a faixa da margem coberta pelo capim; sem esta consulta vale `prof`.
+   */
+  borda?(x: number, z: number): number;
   /** Rótulo do bioma (margem, montanha, floresta, planicie, pantano, oceano). */
   bioma(x: number, z: number): string;
   /** O pé de junco com água mais perto até `raio` m (a faixa do B40), ou `null`. */
@@ -125,7 +131,11 @@ export interface Bicho {
 /** O habitat de um ponto: na água rasa, na beira, nas pedras, na mata ou no campo; `null` sem lugar (fundo, mar). */
 export function habitatEm(m: MundoMicro, x: number, z: number, defs: DefsMicro = DEFS_MICRO): Habitat | null {
   const p = m.prof(x, z);
-  if (p > 0.03) return p <= defs.populacao.raso_max ? 'raso' : null;
+  if (p > 0.03) {
+    if (p > defs.populacao.raso_max) return null;
+    // B51: o raso é DENTRO da lâmina visível; a faixa molhada sob o capim da margem é beira.
+    return !m.borda || m.borda(x, z) >= defs.populacao.raso_borda_m ? 'raso' : 'beira';
+  }
   const r = defs.populacao.beira_m;
   for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) if (m.prof(x + dx, z + dz) > 0.03) return 'beira';
   if (m.troncoAntigo?.(x, z)) return 'tronco';
@@ -172,7 +182,7 @@ export class Microfauna {
   /** Quantos de cada espécie foram comidos (sessão). */
   readonly contagem: Record<EspecieMicro, number> = { insetos: 0, cigarra: 0, rato: 0, passaro: 0, lagartixa: 0, sapo: 0, peixe: 0, lagostim: 0 };
   /** Memória das células (habitat e refúgios), para não reconsultar o mundo. */
-  private readonly celulas = new Map<string, { hab: Habitat | null; x: number; z: number; junco: { x: number; z: number } | null }>();
+  private readonly celulas = new Map<string, { hab: Habitat | null; x: number; z: number; junco: { x: number; z: number } | null; sapo?: { x: number; z: number } }>();
   private refazS = 0;
 
   constructor(readonly semente: number, readonly defs: DefsMicro = DEFS_MICRO) {}
@@ -223,7 +233,8 @@ export class Microfauna {
       const px = (i + 0.15 + 0.7 * hash2(i, k, this.semente ^ (SAL + 1))) * cel;
       const pz = (k + 0.15 + 0.7 * hash2(i, k, this.semente ^ (SAL + 2))) * cel;
       const hab = habitatEm(m, px, pz, this.defs);
-      c = { hab, x: px, z: pz, junco: hab === 'beira' ? m.junco(px, pz, 4) : null };
+      const junco = hab === 'beira' ? m.junco(px, pz, 4) : null;
+      c = { hab, x: px, z: pz, junco };
       if (this.celulas.size > 4000) this.celulas.clear();
       this.celulas.set(chave, c);
     }
@@ -241,7 +252,9 @@ export class Microfauna {
       if (this.comidos.has(id)) continue;
       const a = ang(hash2(i * 7 + j, k, this.semente ^ (SAL + 5)));
       const off = j === 0 ? 0 : 0.5 + 0.5 * hash2(i, k * 3 + j, this.semente ^ (SAL + 6));
-      const x = c.x + Math.cos(a) * off, z = c.z + Math.sin(a) * off;
+      if (esp === 'sapo' && c.junco) c.sapo ??= beiraDoSapo(m, c.x, c.z, c.junco);
+      const base = esp === 'sapo' && c.sapo ? c.sapo : c;
+      const x = base.x + Math.cos(a) * off, z = base.z + Math.sin(a) * off;
       // O cardume fica todo no raso.
       if (d.captura === 'agua' && habitatEm(m, x, z, this.defs) !== 'raso') continue;
       const ra = ang(h3);
@@ -427,6 +440,83 @@ export function capturaDe(
   if (pouso && Math.hypot(b.x - pouso.x, b.z - pouso.z) < C.raio_bote_m) return 'bote';
   if (j.correndo && !j.noAr && dist < C.raio_corrida_m) return 'corrida';
   return null;
+}
+
+/**
+ * B51: onde o sapo fica — na LINHA D'ÁGUA visível AO LADO do junco: o ponto
+ * mais perto do pé de junco (anéis de 0,25 m até 2,5 m, do lado da célula
+ * primeiro) que está dentro da lâmina (`borda` 0,05–0,6 m: meio corpo na
+ * água) e sem haste de junco a menos de 0,45 m — no capim alto da beira (R10)
+ * e entre as hastes da touceira o sapo sumia. Sem esse lugar, o primeiro
+ * ponto na água; sem água, a 0,5 m do junco, do lado da célula.
+ */
+export function beiraDoSapo(m: MundoMicro, x: number, z: number, junco: { x: number; z: number }): { x: number; z: number } {
+  const dx = junco.x - x, dz = junco.z - z, l = Math.hypot(dx, dz);
+  if (l < 1e-6) return { x, z };
+  const ux = dx / l, uz = dz / l;
+  const bordaEm = (px: number, pz: number): number => (m.borda ? m.borda(px, pz) : m.prof(px, pz) > 0.03 ? 0.1 : -1);
+  const a0 = Math.atan2(-uz, -ux);
+  let naAgua: { x: number; z: number } | null = null;
+  for (let r = 0.25; r <= 2.5; r += 0.25) {
+    for (let k = 0; k < 16; k++) {
+      const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
+      const px = junco.x + Math.cos(a) * r, pz = junco.z + Math.sin(a) * r;
+      const b = bordaEm(px, pz);
+      if (b < 0.05 || b > 0.6) continue;
+      naAgua ??= { x: px, z: pz };
+      if (r >= 0.45 && !m.junco(px, pz, 0.45)) return { x: px, z: pz };
+    }
+  }
+  if (naAgua) return naAgua;
+  const t = Math.max(0, l - 0.5);
+  return { x: x + ux * t, z: z + uz * t };
+}
+
+/**
+ * B51: LEVAR À ÁGUA COM PEIXES — a célula com peixe (pela mesma regra do
+ * anel: `daCelula`) mais perto de `(x, z)` até `raio` m, e um ponto para ela
+ * ficar olhando: o mais seco a `afastar` m do peixe (fora do susto de quem
+ * está parada, 1,2 m), ou a até +2 m se ali ainda for água; entre os 24 mais
+ * perto, o primeiro com chão seco. `null`: nenhum peixe na busca.
+ */
+export function aguaComPeixes(
+  mf: Microfauna, x: number, z: number, m: MundoMicro, ctx: ContextoMicro, raio = 80, afastar = 2.5,
+): { peixe: { x: number; z: number }; lobo: { x: number; z: number }; n: number } | null {
+  const cel = mf.defs.populacao.celula_m;
+  const ci = Math.floor(x / cel), ck = Math.floor(z / cel);
+  const anel = Math.ceil(raio / cel);
+  const achados: Array<{ d: number; bs: Bicho[] }> = [];
+  for (let i = ci - anel; i <= ci + anel; i++) {
+    for (let k = ck - anel; k <= ck + anel; k++) {
+      const bs = mf.daCelula(i, k, m, ctx).filter((b) => b.esp === 'peixe');
+      if (!bs.length) continue;
+      const d = Math.hypot(bs[0].casaX - x, bs[0].casaZ - z);
+      if (d <= raio) achados.push({ d, bs });
+    }
+  }
+  if (!achados.length) return null;
+  achados.sort((a, b) => a.d - b.d);
+  // O mais seco a `afastar` m; no lago largo, um pouco mais longe (até +2 m), ainda na tela.
+  const lugar = (p: Bicho): { x: number; z: number; prof: number } => {
+    let melhor = { x: p.casaX + afastar, z: p.casaZ, prof: Infinity };
+    for (let ex = 0; ex <= 2 && melhor.prof > 0; ex += 1) {
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const lx = p.casaX + Math.cos(a) * (afastar + ex), lz = p.casaZ + Math.sin(a) * (afastar + ex);
+        const pr = m.prof(lx, lz);
+        if (pr < melhor.prof - 1e-6) melhor = { x: lx, z: lz, prof: pr };
+      }
+    }
+    return melhor;
+  };
+  // O peixe mais perto com chão seco ao lado; sem nenhum, o mais perto (ela fica no vau).
+  for (const a of achados.slice(0, 24)) {
+    const l = lugar(a.bs[0]);
+    if (l.prof <= 0) return { peixe: { x: a.bs[0].casaX, z: a.bs[0].casaZ }, lobo: { x: l.x, z: l.z }, n: a.bs.length };
+  }
+  const a = achados[0];
+  const l = lugar(a.bs[0]);
+  return { peixe: { x: a.bs[0].casaX, z: a.bs[0].casaZ }, lobo: { x: l.x, z: l.z }, n: a.bs.length };
 }
 
 /** A água rasa mais perto de `(x, z)` até `raio` m (anéis de 1 m), ou `null`. */

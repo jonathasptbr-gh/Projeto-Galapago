@@ -619,8 +619,15 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
     que se pega mais perto à frente (cone de 50°, até 1,5× o comprimento do
     bote), onde ele vai estar no fim do voo (`Corpo.miraAuto`).
   - **Peixe** (sozinho ou cardume de 1–4) e **lagostim** nascem só no raso
-    (lâmina até 0,45 u); assustados, vão para o fundo e somem. Pegos como o
-    rato; nadando ela não pega nada.
+    (lâmina até 0,45 u e, desde o B51, a pelo menos `raso_borda_m` 0,6 u
+    para dentro da lâmina VISÍVEL — `aguaComBordaEm().borda`; a faixa da
+    grade de 1 u molhada sob o capim da margem conta como beira); densidade
+    no raso 0,5 (peixe) e 0,15 (lagostim). Assustados, vão para o fundo e
+    somem. Pegos como o rato; nadando ela não pega nada.
+  - **Sapo (B51):** fica na linha d'água ao lado do junco (`beiraDoSapo`:
+    dentro da lâmina 0,05–0,6 u e sem haste a menos de 0,45 u; antes ficava no
+    capim alto da beira e sumia), maior e verde-amarelado, com um pulinho a
+    cada 6–9 s que abre um anel na água.
   - **Volta quando é seguro:** escondido, volta ao lugar depois de 5 s com
     ela a mais de 8 m, ou parada escondida (copa ≥ 50 % ou junco a 1,2 m — o
     capim alto ainda não tem consulta), sem correr nem pular. Desde o R6 a
@@ -632,15 +639,27 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   campo), a estação e a noite (inverno: menos insetos, cigarras e sapos,
   mais ratos; noite: menos pássaros e cigarras). Nenhuma densidade é zero. O
   comido volta depois de 1 dia de jogo (o relógio do calendário).
-- **Desenho:** três chamadas com teto — pontos (`THREE.Points`: nuvens e,
-  além de 12 m, todo bicho), formas (`InstancedMesh` de icosaedro escalado e
-  colorido por espécie) e buracos. Sem sombra nem textura.
+- **Desenho:** quatro chamadas com teto — pontos (`THREE.Points`: nuvens e,
+  além de 12 m, todo bicho da terra), formas (`InstancedMesh` de icosaedro
+  escalado e colorido por espécie), buracos e, desde o B51, **a água**
+  (`microfauna-agua`: um quad por instância, `ShaderMaterial`, depois da
+  lâmina e da faixa do junco, `renderOrder` 5): o peixe e o lagostim são uma
+  **silhueta escura** 2,5 cm abaixo da superfície (peixe 0,42 × 0,16 u com
+  cauda, lagostim com pinças), sempre forma, de perto ou de longe; o peixe
+  nada em volta da casa (0,35 u, volta de 9 s) e a cada 5–9 s dá um
+  **arranque** de 0,5 s com o flanco claro e um **anel** na superfície; a
+  fuga do peixe e do lagostim e o sapo que chega ao junco também abrem um
+  anel (`AGUA_MICRO` em `microfauna_view.ts`). Sem sombra nem textura.
 - **Testes** em ⚙ › SOBREVIVÊNCIA: **MICROFAUNA EM VOLTA (TESTE)** põe rato,
   pássaro, lagartixa, sapo e peixe (este só com água rasa a até 12 m) a 2 m
   dela, dentro do bote da bola de pelo (o rótulo diz quantos); **CONTADOR DO QUE COMEU: ON/OFF** mostra na
   linha de estado o que ela comeu na vida (COMEU GRAMA 12 · RATO 1). O
   registro traz `microfauna` (total, por espécie e estado, comidos, desenho)
-  e, em `sobrevivencia`, `dieta` e `comeu`.
+  e, em `sobrevivencia`, `dieta` e `comeu`. Em ⚙ › TELEPORTE › LUGARES,
+  **LEVAR À ÁGUA COM PEIXES** (B51) acha o raso com peixe mais perto (até
+  80 m, pela regra do anel: `aguaComPeixes`) e a deixa parada no seco a
+  2,5–4,5 m dele (o rótulo diz quantos e a distância); testes em
+  [`b51_agua_micro.test.ts`](../../web/tests/b51_agua_micro.test.ts).
 - **Do E3c (operador, 2026-12-17):** o fruto derrubado **cai do galho** em
   0,7 s com um quique (`posicaoNaQueda`, `queda_s` e `quique` no bloco
   `e3c` de frutos.json), e **com um fruto marcado ela morde exatamente o
