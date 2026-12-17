@@ -95,9 +95,18 @@ provar o loop e descobrir o que o mundo precisa ter. Os itens são E1–E6 do
 Conceito polido com o operador em 2026-12-16 (perguntas da direção). Vale
 já para o esqueleto: a versão crua pode ser simples no desenho, não na regra.
 
-- **Uma barra só, na base da tela.** A **vida é a caixa**. Dentro dela, uma
-  **linha com três trechos lado a lado — fome | sede | sono** —, cada um com
-  a sua cor e um ícone pequeno, sem texto nem número.
+- **Uma barra só, na base da tela, minimalista** (R9, operador,
+  2026-12-17): cores sólidas, sem margem, sem texto nem número. A **vida é
+  uma faixa vermelha grossa**; **por dentro dela** corre a **linha com três
+  trechos lado a lado — fome | sede | sono** —, só em cor.
+  - **Ícones só no alerta:** o ícone de um trecho aparece, piscando sobre
+    ele, quando o trecho fica baixo ou zera.
+  - **Vida ferida:** a faixa vermelha encurta e o pedaço perdido fica um
+    instante em tom claro antes de sumir (o tamanho do golpe); uma **sombra
+    mostra sempre o tamanho máximo**, para se ver quanto falta.
+  - **Estados** (frio, calor, queimadura, envenenado): um ícone sólido
+    pequeno por estado ativo, na **ponta esquerda da vida**, pulsando devagar
+    enquanto tira vida.
 - **As necessidades são a energia.** Não há estamina separada: toda ação,
   de caminhar a usar habilidade, gasta um ou mais trechos; ficar parado
   quase não gasta. Cada ação tem a sua **receita**, desproporcional: puxa
@@ -116,7 +125,9 @@ já para o esqueleto: a versão crua pode ser simples no desenho, não na regra.
   - **sede zerada:** não corre nem faz acrobacias;
   - **sono zerado:** perde quase todo o controle — ela decide sozinha: na
     versão crua, ignora a maior parte dos comandos, procura a copa ou toca
-    mais perto e deita; se demorar, desmaia onde estiver.
+    mais perto e deita; se demorar, desmaia onde estiver. Dormindo assim, só
+    **acorda sozinha com o sono cheio**; o jogador pode acordá-la tocando
+    nela a partir de 25 %.
 - **Caixa e linha se apertam:** o dano encolhe a caixa, e a linha não cabe
   além dela — **os três trechos perdem juntos a mesma proporção do
   máximo** (ferido a 60 %, cada um só enche até 60 %). Ferimento vira menos
@@ -127,7 +138,10 @@ já para o esqueleto: a versão crua pode ser simples no desenho, não na regra.
   aperto do dano.
 - **Frio, calor e queimadura não são trechos:** são um **ícone no canto da
   caixa** que tira vida por segundo, pouco e constante. O **frio também
-  gasta fome** e o **calor gasta sede**.
+  gasta fome** e o **calor gasta sede**. Eles **não cortam a regeneração**
+  (só um trecho zerado a anula).
+- **Gasto absoluto:** cada ação gasta sempre a mesma quantidade; com a
+  caixa ferida e os trechos menores, eles esvaziam mais rápido.
 - **Segurança (medo)** não entra na barra: fica para a linguagem corporal.
 - **Linguagem corporal** para o que não está na barra: medo, vontades e
   personalidade (postura, orelhas, andar, som).
