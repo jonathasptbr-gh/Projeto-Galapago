@@ -129,12 +129,14 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       // Categorias recolhidas por padrão; a versão aparece sem abrir nada.
       await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(0);
       await expect(page.locator('#versaoInfo')).toHaveText(/^VERSÃO 0\.\d+\.\d+$/);
-      await expect(page.locator('#habilidades')).toBeHidden();
+      await expect(page.locator('#habFogo')).toBeHidden();
       for (const grupo of ['CONTROLE E CÂMERA', 'TEMPO E CLIMA', 'MUNDO E SAVE', 'MEDIÇÃO E TESTES']) {
         await page.locator('#configPanel summary', { hasText: grupo }).click();
       }
       await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(4);
-      await expect(page.getByRole('button', { name: 'HABILIDADES DE TESTE: OFF', exact: true })).toBeVisible();
+      // E2b: o seletor de habilidades (as 4 desligadas por padrão) substituiu HABILIDADES DE TESTE.
+      await expect(page.getByRole('button', { name: 'FOGO · TIRO: OFF', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'VENTO · BOTE: OFF', exact: true })).toBeVisible();
       await expect(page.getByRole('slider', { name: 'Acelerador do tempo' })).toBeVisible();
       await expect(page.locator('#sementeInfo')).toHaveText('SEMENTE 42');
       await expect(page.getByRole('button', { name: 'TROCAR SEMENTE', exact: true })).toBeVisible();
