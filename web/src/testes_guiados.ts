@@ -115,6 +115,7 @@ export const MOMENTOS_GUIADOS: Readonly<Record<string, MomentoGuiado>> = {
   rajada: { nome: 'RAJADA FORTE AGORA', botao: 'testeRajada' },
   'sopro-pulo': { nome: 'SOPRO DO PULO AGORA', botao: 'testeSoproPulo' },
   sons: { nome: 'TESTAR SONS', botao: 'testeSons' },
+  'sol-troca': { nome: 'SOL BAIXO NA TROCA DE FAIXA', botao: 'testeSolTroca' },
 };
 
 /**

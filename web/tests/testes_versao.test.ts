@@ -59,11 +59,11 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'testePonte', 'testeLevarMoita', 'testeMoitaBeira', 'testeAguaPeixes', 'testeSapoLama', 'testeLevarBichos', 'testeCorrerArvore', 'testeSalgueiro',
     ]);
     expect(ids(corte('id="momentosBox"', '<details class="grupo" id="grupoMedicao">'))).toEqual([
-      'testeNoiteVagalumes', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons',
+      'testeNoiteVagalumes', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons', 'testeSolTroca',
     ]);
     // TESTES DA VERSÃO: só desempenho, escolhas visuais abertas e entregas ainda não vistas.
     expect(ids(corte('id="testesBox"', 'id="sombraBox"'))).toEqual([
-      'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas',
+      'testeNitidez', 'testeFxaa', 'testeLamina', 'testeCartaoAjustado', 'testeCartaoCopas', 'testeEsmaecerSombra',
       'testeOrdemOpacos', 'testeMediump', 'testeAtributosCompactos',
       'testeRastroAgua', 'testeSombraArbusto',
       'testeManchaContato',

@@ -447,6 +447,26 @@ caminho antigo no mesmo build.
   `sombraPresaAoMundo` (pede `cacheSombra`, `tesouraSombra` e
   `corteNaTesoura`); `__GALAPAGO__.cacheSombra.mundo`, `regiao`, `faixas` e
   `texelsFaixas`; etapa `sombra-andando` no TESTE DE GPU.
+- **Sombra da faixa nova esmaece (AC13, [`sombra_esmaecer.ts`](../../web/src/sombra_esmaecer.ts); a antiga DECISÃO 16):**
+  no sol baixo, a troca de janela fazia a sombra longa das árvores da faixa
+  nova surgir de uma vez no meio da tela (e a da faixa que sai sumir). Na
+  troca que anda (o boot e o teleporte chegam inteiros), a flora e a casca
+  das moitas da beira (R14b) da faixa que entra vão ao passe de sombra com
+  uma variante do material de profundidade que descarta parte dos texels
+  pela grade de Bayer 4×4 do mapa (`uEsmaecer` de 0 a 1 em ~1 s,
+  `ESMAECER.duracaoS`); o filtro da sombra no chão junta os texels. A flora
+  e a casca da faixa que sai vão a um grupo de fantasmas só na camada de
+  sombra (`CAMADA_SO_SOMBRA`: a cor some na troca, como antes) e se apagam
+  no mesmo tempo, depois voltam ao chunk guardado. O chunk que termina depois
+  da troca também esmaece; uma troca nova conclui a anterior; a copa que
+  troca de material no meio fica com o dela. Fora da transição, os materiais
+  de sempre (sem `discard` a mais) e o mapa guardado (P1) como está; no
+  ~1 s da transição o mapa é redesenhado a cada quadro (motivo `esmaecer`)
+  e no fim mais uma vez. Os blocos de sombra (L3.3) conferem o material: o
+  chunk que esmaece vai com os originais. Grama, água, cor e barra não
+  mudam. Chave `esmaecerSombra` (ligada), botão SOMBRA DA FAIXA NOVA, etapa
+  `sombra-esmaecendo` no TESTE DE GPU, momento SOL BAIXO NA TROCA DE FAIXA
+  no TELEPORTE e teste guiado `ac13_sombra_faixa`.
 - **Caixa da sombra pela tela (lote 12, [`caixa_sombra.ts`](../../web/src/caixa_sombra.ts)):**
   a caixa da câmera da sombra sai da pegada da vista no aspecto real da tela,
   em toda a faixa de zoom (cada altura com o pitch dela), com giro livre e
@@ -723,11 +743,11 @@ caminho antigo no mesmo build.
   poupam menos de 0,04 u² por vértice e não entraram. Triângulos das copas
   no pacote: 28 040 → 53 548 (1,9×). A gêmea do pré-passe (AC1) e a sombra
   leem a mesma geometria. Chave `cartaoAjustadoCopas` (**desligada** desde o
-  AC7c, 0.1.152: no S24 o contorno não poupou nada medível e quase dobrava o
+  AC7c, 0.1.153: no S24 o contorno não poupou nada medível e quase dobrava o
   passe de sombra das copas), trocada só
   por `definirCartaoAjustadoCopas` (troca ao vivo; as duas formas ficam
   guardadas). Etapa `copa-com-cartao-ajustado` no TESTE DE GPU (até a
-  0.1.151, `copa-sem-cartao-ajustado`); botão
+  0.1.152, `copa-sem-cartao-ajustado`); botão
   CARTÃO AJUSTADO NAS COPAS. Testes: `tools/flora/t3_contorno` (o polígono
   cobre todo alfa acima do corte numa grade 2× mais fina, área, teto),
   `ac7b_copa_contorno` e `sombra_t3_rendada` (na janela da mata, a copa na
@@ -977,6 +997,7 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 | LÂMINA MÍNIMA | **ON** / OFF | espessura mínima da cerda (`laminaMinima`, AC3) | `?laminaMinima=0` | `galapago-teste-lamina-minima` |
 | CARTÃO AJUSTADO | **ON** / OFF | cartão da grama no contorno da lâmina ou no quadrado inteiro (`cartaoAjustado`, AC7) | `?cartaoAjustado=0` | `galapago-teste-cartao-ajustado` |
 | CARTÃO AJUSTADO NAS COPAS | ON / **OFF** | ramo e miolo das copas T3 no contorno do desenho ou no triângulo e no quadrado inteiros (`cartaoAjustadoCopas`, AC7b; padrão OFF desde o AC7c); troca ao vivo | `?cartaoAjustadoCopas=1` | `galapago-teste-cartao-ajustado-copas-ac7c` |
+| SOMBRA DA FAIXA NOVA | **ESMAECE** / DE UMA VEZ | a sombra da flora e da casca das moitas da faixa que entra na troca de janela aparece em ~1 s e a da que sai se apaga no mesmo tempo, ou entram e saem de uma vez, como antes (`esmaecerSombra`, AC13); etapa `sombra-esmaecendo` do TESTE DE GPU | `?esmaecerSombra=0` | `galapago-teste-esmaecer-sombra` |
 | ORDEM DOS OPACOS | **ON** / OFF | `ordemOpacos` (AC8) | `?ordemOpacos=0` | `galapago-teste-ordem-opacos` |
 | MEDIUMP | **ON** / OFF | `mediumpFragmento` (AC5); recompila a grama, a copa e o chão no próximo quadro, sem recarregar | `?mediump=0` | `galapago-teste-mediump` |
 | ATRIBUTOS COMPACTOS | **ON** / OFF | atributos de vértice da flora e da grama compactos (f16, int8, uint8, uint16) × Float32 (AC9); **recarrega o jogo** | `?atributosCompactos=0` | `galapago-teste-atributos-compactos` |
@@ -1038,6 +1059,7 @@ experimentar ou disparam um momento. Não guardam nada.
 | MOMENTOS | RAJADA FORTE AGORA | solta uma rajada forte 9 m atrás do animal, no rumo do vento; passa por ele em ~2 s (AC12) |
 | MOMENTOS | SOPRO DO PULO AGORA | solta o sopro do bote como num pulo de 2,5 m para a frente do olhar, sem pular (R13, [clima](clima.md#vento-visível-ac12)) |
 | MOMENTOS | TESTAR SONS | toca cada som do AU1 em sequência, ~1,8 s cada, ao lado do animal ([abaixo](#som-au1)); destrava o som se ainda estiver calado |
+| MOMENTOS | SOL BAIXO NA TROCA DE FAIXA | pula o relógio para a primeira hora antes do pôr do sol com o sol abaixo de 10° e leva o animal a 38 células da borda da janela do lado do sol, andando até 20: a janela troca no caminho e a faixa nova entra entre ele e o sol (AC13, [acima](#trabalho-que-o-quadro-não-faz)) |
 
 ### Testes guiados
 
@@ -1202,7 +1224,10 @@ quadros).
   sombra na densidade do 2048, mapa na densidade do 3072 (AC14), caixa de antes (68 × 92 u, 4096²), sombra em
   24 bits, sombra sem o fragmento vazio (as três do lote 12: negativa = quanto
   a novidade poupa; a do fragmento compila o programa de antes no 1º bloco,
-  descartado), sombra guardada (P1, parado), sombra andando sem a presa ao
+  descartado), sombra de uma faixa esmaecendo (AC13, `sombra-esmaecendo`: a
+  flora e a casca das moitas da fileira de chunks do meio com a variante do
+  esmaecer a 0,5; positiva = quanto o quadro custa a mais no ~1 s de cada
+  troca; a variante compila no 1º bloco, descartado), sombra guardada (P1, parado), sombra andando sem a presa ao
   mundo (AC2: nos blocos dela e nas referências deles, a câmera e a sombra
   andam 0,1 u por quadro num vaivém de 6 u na diagonal, sem o redesenho
   forçado; negativa = quanto a presa ao mundo poupa andando), sombra sem P1/P2, sombra sem

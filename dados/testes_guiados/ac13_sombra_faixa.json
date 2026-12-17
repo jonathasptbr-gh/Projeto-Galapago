@@ -1,0 +1,20 @@
+{
+  "lote": "AC13",
+  "titulo": "sombra da faixa nova no sol baixo",
+  "versao": "0.1.156",
+  "passos": [
+    {
+      "id": "esmaecer",
+      "momento": "sol-troca",
+      "botoes": ["testeEsmaecerSombra"],
+      "texto": "O relógio vai para o fim da tarde, com o sol baixo, e ela anda sozinha para o lado do sol até a janela trocar (uns 5 a 10 s). Olhe as sombras longas que chegam pelo lado do sol: as da faixa nova aparecem aos poucos, em cerca de 1 s, em vez de surgir de uma vez no meio da tela. REPETIR O LUGAR faz de novo; troque o botão abaixo para DE UMA VEZ e repita para comparar com o de antes.",
+      "pergunta": "Como fica a sombra da faixa nova na troca?",
+      "opcoes": [
+        { "rotulo": "Entra suave", "descricao": "A sombra longa aparece aos poucos, sem salto.", "recomendada": true },
+        { "rotulo": "Lenta demais", "descricao": "Dá para ver a sombra crescendo, chama atenção." },
+        { "rotulo": "Rápida demais", "descricao": "Ainda parece surgir de uma vez." },
+        { "rotulo": "Granulada", "descricao": "Enquanto entra, a sombra fica pontilhada." }
+      ]
+    }
+  ]
+}

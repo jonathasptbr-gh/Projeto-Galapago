@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { configurarQualidadeAgua } from './agua_relevo_view';
 import { OTIM } from './otim';
 import { definirCartaoAjustadoCopas } from './flora_detalhada';
+import { esmaecerFixoParaTeste } from './sombra_esmaecer';
 import { etapasPintura } from './estilo_pintura';
 import type { PerfilQualidade } from './qualidade';
 import type { Pipeline } from './render';
@@ -62,6 +63,16 @@ function esconder(cena: THREE.Object3D, filtro: (o: THREE.Object3D) => boolean):
   return () => {
     for (const [o, v] of achados) o.visible = v;
   };
+}
+
+/** AC13: os grupos dos chunks da fileira do meio da janela (`chunk:cx,cz` com o cz do meio). */
+function faixaDoMeio(cena: THREE.Object3D): THREE.Object3D[] {
+  const chunks = cena.getObjectByName('chunks')?.children ?? [];
+  const cz = (o: THREE.Object3D): number => Number(/^chunk:-?\d+,(-?\d+)$/.exec(o.name)?.[1] ?? Number.NaN);
+  const linhas = [...new Set(chunks.map(cz).filter(Number.isFinite))].sort((a, b) => a - b);
+  if (!linhas.length) return [];
+  const meio = linhas[Math.floor(linhas.length / 2)];
+  return chunks.filter((o) => cz(o) === meio);
 }
 
 /** Troca chaves OTIM; o desfazer devolve os valores de antes. */
@@ -204,6 +215,16 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       rotulo: 'sombra sem o fragmento vazio',
       aplicar: () => trocarOtim({ sombraFragmentoVazio: false }),
     },
+    {
+      // AC13: a transição da troca de faixa parada no meio — a flora e a casca
+      // das moitas da fileira de chunks do meio (5 de 25) com a variante do
+      // esmaecer a 0,5 (o descarte pela grade de Bayer). O mapa é redesenhado
+      // todo quadro, como na transição. Positivo = quanto o quadro custa a
+      // mais durante o ~1 s de cada troca (fora dela, nada muda).
+      id: 'sombra-esmaecendo',
+      rotulo: 'sombra de uma faixa esmaecendo (AC13, só no ~1 s da troca)',
+      aplicar: () => esmaecerFixoParaTeste(faixaDoMeio(cena), 0.5),
+    },
   );
   etapas.push(
     {
@@ -291,7 +312,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       // AC7c: o padrão é o cartão inteiro; o bloco LIGA o cartão ajustado das
       // copas T3 (AC7b; os atributos das duas formas ficam guardados, a troca
       // não sobe nada depois da 1ª vez). Negativo = quanto o contorno pouparia;
-      // positivo = quanto custa. Até a 0.1.151 era `copa-sem-cartao-ajustado`.
+      // positivo = quanto custa. Até a 0.1.152 era `copa-sem-cartao-ajustado`.
       id: 'copa-com-cartao-ajustado',
       rotulo: 'copas com o cartão ajustado ao contorno (AC7b, desligado no AC7c)',
       aplicar: () => {

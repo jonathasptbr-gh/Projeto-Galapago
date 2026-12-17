@@ -6,6 +6,8 @@ import { definirCartaoAjustadoCopas } from './flora_detalhada';
 import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import { ESTILO_MANCHA, SOMBRA_ARBUSTO, aplicarPresetMancha } from './mancha_contato_view';
 import { PRESETS_MANCHA } from './sim/mapa/mancha_contato';
+import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
+import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 
 /**
  * TESTES DA VERSÃO (operador, 2026-12-16): todo teste que o operador faz numa
@@ -106,6 +108,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // AC7c: padrão OFF; chave nova para o ON guardado antes não valer.
     botao: 'testeCartaoCopas', nome: 'CARTÃO AJUSTADO NAS COPAS', param: 'cartaoAjustadoCopas', chave: 'galapago-teste-cartao-ajustado-copas-ac7c',
     ler: () => OTIM.cartaoAjustadoCopas, escrever: (_a, on) => { definirCartaoAjustadoCopas(on); },
+  },
+  {
+    // AC13: a sombra da faixa que entra aparece aos poucos (e a da que sai se apaga) em ~1 s (ON) ou de uma vez (OFF).
+    botao: 'testeEsmaecerSombra', nome: 'SOMBRA DA FAIXA NOVA', param: 'esmaecerSombra', chave: 'galapago-teste-esmaecer-sombra',
+    ler: () => OTIM.esmaecerSombra, escrever: (_a, on) => { OTIM.esmaecerSombra = on; },
+    sim: 'ESMAECE', nao: 'DE UMA VEZ',
   },
   {
     // AC8: ordem dos opacos (sem discard primeiro).
@@ -325,4 +333,37 @@ export function ligarBotoesTestes(alvo: AlvoTestes, aoTrocar: () => void): void 
     });
     pintar();
   }
+}
+
+/**
+ * AC13 (momento SOL BAIXO NA TROCA DE FAIXA): de onde ela sai e aonde vai, em
+ * células locais da janela, para cruzar a borda do lado do sol (o eixo que
+ * mais pesa no azimute) — a faixa que entra fica entre ela e o sol, e as
+ * árvores dela fazem a sombra longa na direção da tela. Sai a
+ * `MARGEM_JANELA + 14` células daquela borda e anda até `MARGEM_JANELA − 4`
+ * (a troca acontece ao cruzar a margem); no outro eixo fica onde está, longe
+ * das bordas.
+ */
+export function planoSolNaTroca(
+  azimuteGraus: number,
+  localX: number,
+  localZ: number,
+): { de: { x: number; z: number }; para: { x: number; z: number }; lado: 'leste' | 'oeste' | 'norte' | 'sul' } {
+  const az = (azimuteGraus * Math.PI) / 180;
+  // `direcaoDoLuminar`: x = sen(az), z = −cos(az) (para o sol).
+  const sx = Math.sin(az);
+  const sz = -Math.cos(az);
+  const meio = (v: number, lado: number): number => Math.min(lado - MARGEM_JANELA - 8, Math.max(MARGEM_JANELA + 8, v));
+  const longe = MARGEM_JANELA + 14;
+  const perto = MARGEM_JANELA - 4;
+  if (Math.abs(sx) >= Math.abs(sz)) {
+    const z = meio(localZ, ALTURA_JANELA);
+    return sx > 0
+      ? { de: { x: LARGURA_JANELA - longe, z }, para: { x: LARGURA_JANELA - perto, z }, lado: 'leste' }
+      : { de: { x: longe, z }, para: { x: perto, z }, lado: 'oeste' };
+  }
+  const x = meio(localX, LARGURA_JANELA);
+  return sz > 0
+    ? { de: { x, z: ALTURA_JANELA - longe }, para: { x, z: ALTURA_JANELA - perto }, lado: 'sul' }
+    : { de: { x, z: longe }, para: { x, z: perto }, lado: 'norte' };
 }

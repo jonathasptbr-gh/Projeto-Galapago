@@ -297,6 +297,13 @@ export const OTIM = {
    */
   cartaoAjustadoCopas: false,
   /**
+   * AC13: na troca de janela, a sombra da flora (e da casca das moitas da
+   * beira) da faixa que entra aparece aos poucos em ~1 s e a da faixa que sai
+   * se apaga no mesmo tempo (`sombra_esmaecer`). Desligada: entra e sai de
+   * uma vez, como antes.
+   */
+  esmaecerSombra: true,
+  /**
    * AC8: ordem dos opacos (`ordem_opacos`). Depois da ordem do three
    * (`renderOrder`, id do material, distância), cada trecho da lista é partido
    * de forma estável: quem grava profundidade sem `discard` (chão, plantas sem

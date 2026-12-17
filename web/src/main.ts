@@ -183,10 +183,11 @@ import estiloJson from './data/estilo.json';
 import { margemDaGramaNaArea, type MargemDaGrama } from './sim/mapa/grama_chunk';
 import { feixesDoHorario, lerEstilo } from './estilo';
 import { definirFolhagemT3, falhasDaCopa, instalarQuedaSeguraT3 } from './flora_detalhada';
+import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import {
-  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
+  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, planoSolNaTroca, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
 } from './testes_versao';
 import { DOBRA_RAJADA_ENTRADA, UNIFORME_RAJADAS_ARVORE } from './sim/dobra_arvore';
 import { UNIFORME_BATIDA, baterArvore, dadosDaBatida, dadosDoSopro, passoDasBatidas, soproEm, type Batida } from './sim/sopro';
@@ -2255,6 +2256,32 @@ document.getElementById('testeSalgueiro')?.addEventListener('click', (ev) => {
   corpo.pos = simDeMundo(melhor.x, melhor.z + 3);
   b.textContent = `LEVAR A UM SALGUEIRO: ${Math.round(Math.sqrt(d2))} M`;
 });
+// AC13 (teste): o sol baixo de antes do pôr (abaixo de 10°) e ela andando para
+// a borda da janela do lado do sol: a faixa nova entra entre ela e o sol, e a
+// sombra longa das árvores dela aparece aos poucos (SOMBRA DA FAIXA NOVA).
+document.getElementById('testeSolTroca')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  if (!tempo || !corpo || !mundo) return;
+  const e = tempo.estado();
+  const dia = { estacao: e.estacao, diaDaEstacao: e.diaDaEstacao };
+  let hora = e.porDoSol - 0.6;
+  for (let h = e.porDoSol - 3; h < e.porDoSol; h += 0.1) {
+    tempo.pularPara({ ...dia, hora: h });
+    if (tempo.estado().elevacaoSol <= 10) {
+      hora = h;
+      break;
+    }
+  }
+  tempo.pularPara({ ...dia, hora });
+  atualizarHudTempo();
+  const local = { x: corpo.pos.x / PX, z: corpo.pos.y / PX };
+  const plano = planoSolNaTroca(tempo.estado().azimuteSol, local.x, local.z);
+  corpo.cancelarRota();
+  corpo.pos = { x: plano.de.x * PX, y: plano.de.z * PX };
+  const alvo = { x: plano.para.x * PX, y: plano.para.z * PX };
+  corpo.comandar({ acao: 'mover', alvo, pontos: [alvo], direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'trajetoria' } as ComandoCorpo, mundo, alvos);
+  b.textContent = `SOL BAIXO NA TROCA DE FAIXA: ${formatarHora(hora)}, ANDANDO PARA ${plano.lado.toUpperCase()}`;
+});
 document.getElementById('motivoTeste')?.addEventListener('click', (ev) => {
   CACADORES_TESTE.motivo = proximoMotivo(CACADORES_TESTE.motivo);
   (ev.currentTarget as HTMLElement).textContent = `MOTIVO (TESTE): ${rotuloMotivo(CACADORES_TESTE.motivo)}`;
@@ -4115,6 +4142,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     encaixeSombra: ultimoEncaixe,
     // L3.5: o cache do mapa de sombra (redesenhos, remendos, motivos, atraso do sol em px do buffer).
     cacheSombra: estadoCacheSombra,
+    // AC13: o esmaecer da sombra na troca de faixa (a duração e as transições).
+    esmaecerSombra: { ajuste: ESMAECER, estado: ESTADO_ESMAECER },
     // AC6b: a pose e a região do mapa guardado, e a leitura do mapa (prova do teto, `sombra_conferencia`).
     sombraGuardada,
     conferenciaSombra: () => criarConferenciaSombra(pipeline.renderer),

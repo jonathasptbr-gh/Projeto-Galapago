@@ -139,6 +139,7 @@ import { congelarFixo } from './matrizes_fixas';
 import type { ChaoDaSombra } from './sombra_tela';
 import { chaveDoBloco, criarBlocosDaSombra, type GerenteBlocosSombra } from './sombra_blocos';
 import { invalidarSombra } from './sombra_cache';
+import { criarEsmaecer, marcarEsmaecivel } from './sombra_esmaecer';
 import { OTIM } from './otim';
 import { MEDIUMP_CHAO, comMediumpNoFragmento } from './fragmento_mediump';
 import { criarEstiloCriatura } from './criatura_estilo';
@@ -1413,6 +1414,13 @@ export async function construirCenaJanela(
   chunksGrupo.name = 'chunks';
   congelarFixo(chunksGrupo);
   conteudo.add(chunksGrupo);
+  // AC13: a sombra da faixa que entra aparece aos poucos e a da que sai se
+  // apaga (os fantasmas: a flora que saiu, só no passe de sombra, por ~1 s).
+  const esmaecer = criarEsmaecer();
+  congelarFixo(esmaecer.fantasmas);
+  conteudo.add(esmaecer.fantasmas);
+  /** AC13: já houve uma troca de janela de verdade (o boot e o teleporte não esmaecem). */
+  let esmaecerLigado = false;
   // L3.1: as caixas do chão montado para o rastro da sombra (`sombra_tela`).
   // Toda entrada e saída de chunk passa por `chunksGrupo` (aplicar, troca do
   // refeito, despejo); `aplicar`, `refazerChunks` e o rebase também marcam.
@@ -1700,9 +1708,14 @@ export async function construirCenaJanela(
           mancha = malhaMancha(manchaDoPlano(flora.plano.itens, chaoDoChunk, moitas));
           sombraMoitas = malhaSombraMoitas(sombraDasMoitas(moitas, chaoDoChunk));
         }
+        // AC13: a sombra da flora e da casca das moitas entra e sai aos poucos (`sombra_esmaecer`).
+        marcarEsmaecivel(flora.grupo);
         grupoChunk.add(flora.grupo);
         if (mancha) grupoChunk.add(mancha);
-        if (sombraMoitas) grupoChunk.add(sombraMoitas);
+        if (sombraMoitas) {
+          marcarEsmaecivel(sombraMoitas);
+          grupoChunk.add(sombraMoitas);
+        }
         medicao.floraMs += performance.now() - t;
       },
       // 3. Grama: o lote veio do Worker; sem ele (corrida rara, ou chunk
@@ -1906,7 +1919,10 @@ export async function construirCenaJanela(
 
   const aoTerminarChunk = (c: ChunkCena): void => {
     if (!c.pronto || c.grupo.parent === chunksGrupo) return;
-    if (conteudoAtual?.chunks.includes(c)) chunksGrupo.add(c.grupo);
+    if (!conteudoAtual?.chunks.includes(c)) return;
+    chunksGrupo.add(c.grupo);
+    // AC13: o chunk da faixa nova que terminou depois da troca também esmaece.
+    if (esmaecerLigado) esmaecer.entrar([c.grupo], performance.now());
   };
 
   /**
@@ -2207,6 +2223,10 @@ export async function construirCenaJanela(
 
   /** Troca a janela da cena; a antiga vai para a fila de descarte. */
   const aplicar = (prep: ConteudoJanela): void => {
+    // AC13: a transição anterior termina (os fantasmas voltam aos chunks) antes
+    // de qualquer chunk sair ou ser despejado.
+    esmaecer.concluir();
+    const naCena = new Set<THREE.Object3D>(chunksGrupo.children);
     const anterior = conteudoAtual;
     if (anterior && anterior !== prep) {
       anterior.grupo.removeFromParent();
@@ -2223,6 +2243,15 @@ export async function construirCenaJanela(
     // L4: só os chunks PRONTOS; os que ainda montam entram ao terminar
     // (`aoTerminarChunk`). No caminho de antes a janela chega inteira.
     for (const c of prep.chunks) if (c.pronto && c.grupo.parent !== chunksGrupo) chunksGrupo.add(c.grupo);
+    // AC13: só na troca que anda (chunks que continuam); o boot e o teleporte
+    // (nenhum chunk em comum) chegam inteiros.
+    const ficaram = prep.chunks.some((c) => naCena.has(c.grupo));
+    esmaecerLigado = ficaram;
+    if (anterior && anterior !== prep && ficaram) {
+      const agora = performance.now();
+      esmaecer.entrar(prep.chunks.filter((c) => c.grupo.parent === chunksGrupo && !naCena.has(c.grupo)).map((c) => c.grupo), agora);
+      esmaecer.sair([...naCena].filter((g) => !grupos.has(g)), agora);
+    }
     marcarChao();
     conteudoAtual = prep;
     origem = [prep.mapa.origem[0], prep.mapa.origem[1]];
@@ -2686,6 +2715,8 @@ export async function construirCenaJanela(
       despejar();
     },
     processarDescarte(orcamentoMs = 2): number {
+      // AC13: o esmaecer anda a cada quadro (o `main` chama o descarte todo quadro).
+      esmaecer.quadro(performance.now());
       if (!filaDescarte.length) return 0;
       const t0 = performance.now();
       const { janelas, etapas } = executarDescarte(filaDescarte, orcamentoMs);
