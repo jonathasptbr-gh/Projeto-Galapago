@@ -151,6 +151,14 @@ substitui o mapa de gestos de hoje.
 - **Gestos:** traço = andar (curto anda, longo trota); segurar com traço =
   correr; dois toques = pular; segurar parado = habilidade do chão; toque
   fora de tocável com alvo marcado = tiro.
+- **O pulo é um bote** (operador, 2026-12-17): com impulso, para cima e
+  para frente, e **mais longe** que o pulo de hoje; parada ela também dá o
+  bote. Funciona como um **esbarrão mais forte**: concentra a área, é mais
+  difícil de acertar e **dói mais que o esbarrão e menos que a mordida**;
+  gasta bem **mais sede** que correr (o vento, se ligado, sai junto e gasta
+  fome). **Com alvo marcado a até ~1,5× o comprimento do bote**, ela pula
+  **mirando nele** e ajusta o salto para cair no alvo; mais longe, pula
+  reto na direção em que vai.
 - **Habilidades por gesto, todas gastam fome:**
   - **tiro = fogo**;
   - **segurar parado = cavar cratera** (o "escavar" antigo deixa de
