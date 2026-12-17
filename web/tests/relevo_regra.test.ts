@@ -124,6 +124,9 @@ describe('T3 — regra por inclinação (mapa com relevo)', () => {
     const m = mundoCom((x) => (x <= 5 ? 1.6 : x >= 5.5 ? 0.4 : 1.6 - (x - 5) * 2.4));
     const c = corpoEm(100);
     c.puloAuto = true;
+    // a régua da T4 (até `puloSobe`, descer qualquer altura) segue no contato
+    // ANTIGO; a do R7 (degrau baixo pelo porte) está em `r7_contato.test.ts`
+    c.contatoNovo = false;
     expect(c.comandar({ acao: 'mover', pontos: [v2(360, 48)] }, m, []).startsWith('ok')).toBe(true);
     const evs = rodar(c, m, 5);
     expect(evs).toContain('pulo:auto');
@@ -135,6 +138,7 @@ describe('T3 — regra por inclinação (mapa com relevo)', () => {
     expect(m.caminhoLivre(v2(100, 48), v2(300, 48), SUPERFICIE)).toBe(false);
     const c = corpoEm(100);
     c.puloAuto = true;
+    c.contatoNovo = false; // a régua da T4 (o R7 está em `r7_contato.test.ts`)
     c.comandar({ acao: 'mover', pontos: [v2(360, 48)] }, m, []);
     const evs = rodar(c, m, 5);
     expect(evs).toContain('pulo:auto');

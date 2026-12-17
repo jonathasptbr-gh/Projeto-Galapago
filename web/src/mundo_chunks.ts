@@ -81,6 +81,7 @@ import {
   type EstaticoJanela,
 } from './sim/mapa/estatico_janela';
 import { obstaculosNaAgua, type ObstaculoAgua } from './sim/agua_fluidez';
+import { CONTATO_DADOS, colisoresDasArvores, colisoresDaFlora, colisoresDe, type ColisorMundo } from './sim/contato';
 import { Superficie, type CopaCenario } from './sim/superficie';
 import {
   ALTURA_JANELA,
@@ -380,13 +381,23 @@ export function mundoDaJanela(
   terrenos: Terrenos,
   vegetacao: VegetacaoMapa = gerarVegetacao(mapa),
 ): Mundo {
-  return Mundo.criar(
+  const mundo = Mundo.criar(
     {
       ...mapa,
       objetos: objetosDaVegetacao(mapa.origem, vegetacao, mapa.largura, mapa.altura),
     },
     legendaDoMundo(terrenos),
   );
+  // R7: o tronco de cada árvore é um colisor fino (o contato novo do corpo).
+  const origem = { x: mapa.origem[0], y: mapa.origem[1] };
+  colisoresDe(mundo).definir('arvores', colisoresDasArvores(
+    vegetacao.arvores.filter((a) => {
+      const cx = Math.floor(a.x - origem.x), cz = Math.floor(a.z - origem.y);
+      return cx >= 0 && cz >= 0 && cx < mapa.largura && cz < mapa.altura;
+    }),
+    origem, mundo.celulaPx, CONTATO_DADOS.raio_arvore_m,
+  ));
+  return mundo;
 }
 
 /** Andável e em SECO: onde a criatura e o adversário podem nascer. */
@@ -688,6 +699,8 @@ export interface ChunkCena {
   readonly flora: CenaFlora | null;
   /** A5: rochas e troncos caídos da flora deste chunk que tocam a água fixa. */
   readonly obstaculosAgua: readonly ObstaculoAgua[];
+  /** R7: pedras e troncos caídos deste chunk como colisores do corpo (m). */
+  readonly colisoresCorpo: readonly ColisorMundo[];
   /** Um job da montagem (terreno, flora, grama, POIs). `true` = pronto. */
   passoJob(): boolean;
   /** Etapas do descarte, independentes e idempotentes (como as da janela). */
@@ -935,6 +948,8 @@ export interface CenaJanela extends World {
   readonly flora: CenaFlora | null;
   /** A5: rochas e troncos caídos tocando a água nos chunks da janela atual. */
   obstaculosAgua(): ObstaculoAgua[];
+  /** R7: pedras e troncos caídos (colisores do corpo, m) nos chunks da janela atual. */
+  colisoresCorpo(): readonly ColisorMundo[];
   /** Breakdown da última reconstrução (null antes da primeira). */
   readonly ultimaMedicao: MedicaoJanela | null;
   /** Janela que está na cena agora (para a pré-construção comparar). */
@@ -1359,6 +1374,7 @@ export async function construirCenaJanela(
   let conteudoAtual: ConteudoJanela | null = null;
   /** N1: os obstáculos achatados da janela e as listas dos chunks de onde vieram. */
   const memoObstaculos = { chunks: null as readonly ChunkCena[] | null, listas: [] as (readonly ObstaculoAgua[])[], lista: [] as ObstaculoAgua[] };
+  const memoColisores = { chunks: null as readonly ChunkCena[] | null, listas: [] as (readonly ColisorMundo[])[], lista: [] as ColisorMundo[] };
   let ultimaMedicao: MedicaoJanela | null = null;
   let floraLogada = false;
   const filaDescarte: JanelaEmDescarte[] = [];
@@ -1484,6 +1500,7 @@ export async function construirCenaJanela(
     let relevo: Relevo | null = null;
     let flora: CenaFlora | null = null;
     let obstaculos: ObstaculoAgua[] = [];
+    let colisoresCorpo: ColisorMundo[] = [];
     let grama: MalhasGrama | null = null;
     let pois: THREE.InstancedMesh | null = null;
     let aguaInterior: THREE.Mesh | null = null;
@@ -1640,6 +1657,7 @@ export async function construirCenaJanela(
         if (floraDada && aguaDoWorker && !selosAlcancamChunk(selos, desdeDoWorker(), cx, cz)) {
           flora = sistemaFlora.montarPreparada(floraDada.flora);
           obstaculos = floraDada.obstaculos;
+          colisoresCorpo = floraDada.colisores ?? [];
         } else {
           flora = sistemaFlora.montar(regiao, vegetacaoFlora, {
             densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
@@ -1649,6 +1667,8 @@ export async function construirCenaJanela(
           });
           // A5: anéis na água em volta das rochas/troncos da margem (uma vez por chunk).
           obstaculos = obstaculosNaAgua(flora.plano.itens, (x, z) => aguaFixaEm(x, z, mapaJanela.semente));
+          // R7: pedras e troncos caídos viram colisores do corpo.
+          colisoresCorpo = colisoresDaFlora(flora.plano.itens);
         }
         grupoChunk.add(flora.grupo);
         medicao.floraMs += performance.now() - t;
@@ -1718,6 +1738,9 @@ export async function construirCenaJanela(
       get flora(): CenaFlora | null {
         return flora;
       },
+      get colisoresCorpo(): readonly ColisorMundo[] {
+        return colisoresCorpo;
+      },
       get obstaculosAgua(): readonly ObstaculoAgua[] {
         return obstaculos;
       },
@@ -1773,6 +1796,7 @@ export async function construirCenaJanela(
             flora.descartar();
             flora = null;
             obstaculos = [];
+            colisoresCorpo = [];
           },
           () => {
             if (!grama) return;
@@ -2419,6 +2443,19 @@ export async function construirCenaJanela(
         memoObstaculos.lista = chunks.flatMap((c) => c.obstaculosAgua);
       }
       return memoObstaculos.lista;
+    },
+    colisoresCorpo(): readonly ColisorMundo[] {
+      if (!conteudoAtual) return [];
+      // a lista nova só quando a janela ou a lista de algum chunk muda
+      const chunks = conteudoAtual.chunks;
+      let igual = memoColisores.chunks === chunks && memoColisores.listas.length === chunks.length;
+      for (let i = 0; igual && i < chunks.length; i++) igual = memoColisores.listas[i] === chunks[i].colisoresCorpo;
+      if (!igual) {
+        memoColisores.chunks = chunks;
+        memoColisores.listas = chunks.map((c) => c.colisoresCorpo);
+        memoColisores.lista = chunks.flatMap((c) => c.colisoresCorpo);
+      }
+      return memoColisores.lista;
     },
     get chunksGuardados(): number {
       return cache.size;

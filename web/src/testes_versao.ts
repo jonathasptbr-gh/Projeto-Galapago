@@ -4,6 +4,7 @@ import { OTIM } from './otim';
 import { refazerFrutos } from './frutos_view';
 import { FRUTOS_CHAO } from './sim/frutos';
 import { ESTILO_CENARIO } from './cenario_vivo_view';
+import { CONTATO_TESTE } from './sim/contato';
 import {
   CHAVE_COR_CAMINHO, ESTILO_CAMINHO, corCaminhoInicial, proximaCorCaminho, rotuloCorCaminho,
 } from './cor_caminho';
@@ -147,6 +148,17 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     botao: 'testeVagalumeRedondo', nome: 'VAGALUME', param: 'vagalumeRedondo', chave: 'galapago-teste-vagalume-redondo',
     ler: () => ESTILO_CENARIO.vagalumeRedondo, escrever: (_a, on) => { ESTILO_CENARIO.vagalumeRedondo = on; },
     sim: 'REDONDO', nao: 'QUADRADO',
+  },
+  {
+    // R7: o pulo automático no obstáculo e no degrau baixos (o mesmo PULO AUTO de CONTROLE E CÂMERA).
+    botao: 'testePuloAuto', nome: 'PULO AUTOMÁTICO', param: 'puloAuto', chave: 'galapago-teste-pulo-auto',
+    ler: () => CONTATO_TESTE.puloAuto, escrever: (_a, on) => { CONTATO_TESTE.puloAuto = on; },
+  },
+  {
+    // R7: colisores finos (tronco, pedra, caído; contorno que não trava) × a célula inteira da árvore.
+    botao: 'testeContato', nome: 'CONTATO', param: 'contato', chave: 'galapago-teste-contato',
+    ler: () => CONTATO_TESTE.novo, escrever: (_a, on) => { CONTATO_TESTE.novo = on; },
+    sim: 'NOVO', nao: 'ANTIGO',
   },
 ];
 

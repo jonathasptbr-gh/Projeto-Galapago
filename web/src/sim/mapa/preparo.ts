@@ -42,6 +42,7 @@ import { buffersDoEstatico, estaticoDaJanela, type EstaticoJanela } from './esta
 import { alturaChao } from './altura_jogo';
 import { aguaFixaEm } from './relevo';
 import { obstaculosNaAgua, type ObstaculoAgua } from '../agua_fluidez';
+import { colisoresDaFlora, type ColisorMundo } from '../contato';
 import {
   craterasDoChunk,
   entradaFloraDoChunk,
@@ -133,6 +134,8 @@ export interface FloraChunk {
   flora: FloraTipada;
   /** A5: anéis na água em volta das rochas/troncos da margem. */
   obstaculos: ObstaculoAgua[];
+  /** R7: pedras e troncos caídos do chunk como colisores do corpo (m). */
+  colisores?: ColisorMundo[];
 }
 
 /**
@@ -305,6 +308,7 @@ export function prepararJanela(
         cz,
         flora: floraTipada(plano),
         obstaculos: obstaculosNaAgua(plano.itens, (x, z) => aguaFixaEm(x, z, semente)),
+        colisores: colisoresDaFlora(plano.itens),
       });
       floraMs += performance.now() - tf;
     }

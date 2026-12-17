@@ -781,6 +781,8 @@ export function criarSobrevivencia(opts: {
       const on = ativa();
       corpo.fatorVelocidade = f.velocidade * (on ? nec.fatorAndar() : 1);
       corpo.fatorPulo = f.pulo;
+      // R7: o porte da fase mede o que ela pula sozinha e o que contorna.
+      corpo.porte = f.escala;
       corpo.energia = energiaDoSprint(on, nec, corpo.energia);
       const b = on ? nec.bloqueios() : null;
       corpo.bloqueio.correr = !!b?.correr;

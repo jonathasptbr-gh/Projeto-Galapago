@@ -32,6 +32,7 @@ import {
   type Vec2i,
   add,
   angle,
+  cellKey,
   clamp,
   distance,
   dot,
@@ -46,7 +47,7 @@ import {
   wrapPi,
 } from './vec';
 import { Rng } from './rng';
-import { type Camada, type Mundo, REGRA_RELEVO, SUBSOLO, SUPERFICIE } from './mundo';
+import { type Camada, Mundo, REGRA_RELEVO, SUBSOLO, SUPERFICIE } from './mundo';
 import {
   arcosPontos,
   comprimento,
@@ -56,6 +57,18 @@ import {
 } from './trajetoria';
 import { type Alvo, empurrar as empurrarAlvo, porId, posDe, reage } from './alvos';
 import { destinoDoBote } from './marca';
+import {
+  type Colisor,
+  type DefsContato,
+  type Limites,
+  colisoresDe,
+  cortar,
+  decidir,
+  defsContato,
+  distanciaAoEixo,
+  limitesDoPorte,
+  saidaDoColisor,
+} from './contato';
 
 const TAU = Math.PI * 2;
 /** Passo da varredura de TERRENO na rota (v0.11.2). */
@@ -206,6 +219,8 @@ export interface Defs {
   ataque?: AcaoDef;
   batida?: AcaoDef;
   cavar?: AcaoDef;
+  /** R7: contato fino e pulo automático (`sim/contato.ts`). */
+  contato?: DefsContato;
   [nome: string]: unknown;
 }
 
@@ -421,8 +436,35 @@ export class Corpo {
   _sprintCfg: SprintDef = {};
   /** RAMPA (v0.18): tempo desde o começo da rota ATUAL. */
   _rampaT = 0;
-  /** PULO AUTOMÁTICO (v0.13): a HUD liga/desliga. */
+  /** PULO AUTOMÁTICO (v0.13): a HUD liga/desliga; R7: nasce ligado (`pular.auto_padrao`). */
   puloAuto = false;
+  /**
+   * R7 — CONTATO NOVO: árvore, pedra e tronco caído são colisores finos
+   * (`sim/contato.ts`), não a célula inteira; falso = o contato antigo.
+   */
+  contatoNovo = true;
+  /** R7: o porte (a escala da fase do E5: 0,5 · 0,75 · 1) mede os limites. */
+  porte = 1;
+  _contato: Required<DefsContato>;
+  /** A `Mundo` do contato novo (cópia rasa sem as células das árvores), por mundo. */
+  _mc: { base: Mundo; objetos: unknown; m: Mundo } | null = null;
+  /** A `Mundo` real do quadro (os colisores ficam guardados nela). */
+  _mundoReal: Mundo | null = null;
+  /** O último colisor que barrou um passo (para o esbarrão e o registro). */
+  _contatoUltimo: Colisor | null = null;
+  /** Esbarrão na árvore (corrida): o tempo que falta do tranco. */
+  _esbarraoT = 0;
+  /** Árvores já esbarradas (rearmam quando ela se afasta). */
+  _esbarradas = new Set<Colisor>();
+  /** Sem a folga da árvore (o passo com folga não passou). */
+  _semFolga = false;
+  /** O contorno em curso começou num colisor fino (e não em água/rocha/desnível). */
+  _desvioFino = false;
+  /** O colisor em que ela escorrega agora e o lado escolhido (+1/−1). */
+  _deslizeC: Colisor | null = null;
+  _deslizeLado = 1;
+  /** Pulo automático: a velocidade no ar que leva o corpo ao pouso. */
+  _puloAutoVel = 0;
   /** CAUDA do sprint (v0.11.4): ao soltar, o embalo cai aos poucos. */
   _sprintCaudaT = 0;
   // EMBALO dos golpes físicos (v0.9.2)
@@ -476,6 +518,8 @@ export class Corpo {
     this._sprintCfg = definicoes.sprint ?? {};
     this._reacaoCfg = definicoes.reacao ?? {};
     this.puloAuto = definicoes.pular?.auto_padrao ?? false;
+    this._contato = defsContato(definicoes.contato);
+    this.contatoNovo = this._contato.novo_padrao;
     // No Godot o `rng` nasce com `RandomNumberGenerator.new()`; aqui a semente
     // padrão é fixa (determinismo) e os testes a trocam por `new Rng(semente)`.
     this.rng = new Rng(1);
@@ -780,7 +824,7 @@ export class Corpo {
     if (pontos.length < 2) return 'recusado: caminho vazio';
     if (inicio) this.tracoT = 0;
     this.traco = pontos.map((p) => ({ ...p }));
-    let nova = this._pontosDeRota(this.traco, mundo);
+    let nova = this._pontosDeRota(this.traco, this._mundoDoPasso(mundo));
     if (!nova.length) return 'recusado: caminho curto';
     if (inicio) {
       // ela andou enquanto o dedo descia: põe NA FRENTE o trecho que a traz de
@@ -1541,8 +1585,143 @@ export class Corpo {
 
   passo(dt: number, mundo: Mundo, alvos: Alvo[] = []): void {
     // B37: um dt inválido (aba voltando, relógio torto) não entra na conta.
-    this._passoCorpo(Number.isFinite(dt) ? Math.max(dt, 0) : 0, mundo, alvos);
+    const d = Number.isFinite(dt) ? Math.max(dt, 0) : 0;
+    this._esbarraoT = Math.max(0, this._esbarraoT - d);
+    this._passoCorpo(d, this._mundoDoPasso(mundo), alvos);
     this._sanear();
+  }
+
+  // ------------------------------------------------------------ R7: contato
+
+  /** Os limites do porte de agora (m). */
+  limitesContato(): Limites {
+    return limitesDoPorte(this._contato, this.porte);
+  }
+
+  /** Correndo acelerado (sprint ou a cauda dele)? */
+  _correndo(): boolean {
+    return this._sprint || this._sprintCaudaT > 0;
+  }
+
+  /**
+   * A `Mundo` que o corpo usa no quadro. Contato antigo: a própria. Contato
+   * novo: uma cópia rasa em que a CÉLULA da árvore é chão (a árvore é o
+   * colisor fino) e o `limitarSegmento` corta nos colisores; o resto (água,
+   * falésia, escavação) é o da `Mundo` de sempre.
+   */
+  _mundoDoPasso(mundo: Mundo): Mundo {
+    this._mundoReal = mundo;
+    if (!this.contatoNovo) return mundo;
+    if (this._mc && this._mc.base === mundo && this._mc.objetos === mundo.objetos) return this._mc.m;
+    const col = colisoresDe(mundo);
+    // Mapa sem colisores das árvores (teste, mapa antigo): o centro da célula.
+    if (!col.tem('arvores')) {
+      const px = mundo.celulaPx;
+      col.definir(
+        'arvores',
+        mundo.objetos
+          .filter((o) => o.tipo === 'arvore')
+          .map((o) => {
+            const p = mundo.centro({ x: o.celula[0], y: o.celula[1] });
+            return {
+              tipo: 'arvore' as const,
+              a: p,
+              b: { ...p },
+              raio: this._contato.raio_arvore_m * px,
+              altura: 99,
+              celula: { x: o.celula[0], y: o.celula[1] },
+            };
+          })
+      );
+    }
+    const m = Object.create(mundo) as Mundo;
+    const livres = new Set((mundo as unknown as { bloqueadas: Set<string> }).bloqueadas);
+    for (const o of mundo.objetos) {
+      if (o.tipo === 'arvore') livres.delete(cellKey({ x: o.celula[0], y: o.celula[1] }));
+    }
+    Object.defineProperty(m, 'bloqueadas', { value: livres });
+    const corpo = this; // eslint-disable-line @typescript-eslint/no-this-alias
+    m.limitarSegmento = function (this: Mundo, a: Vec2, b: Vec2, camada: Camada): Vec2 {
+      const p = Mundo.prototype.limitarSegmento.call(this, a, b, camada);
+      return camada === SUBSOLO ? p : corpo._cortarContato(mundo, a, p);
+    };
+    this._mc = { base: mundo, objetos: mundo.objetos, m };
+    return m;
+  }
+
+  /** Raio inflado (px) do colisor para ESTE corpo agora; 0 = ela passa. */
+  _raioContato(mundo: Mundo, c: Colisor, lim: Limites): number {
+    const px = mundo.celulaPx;
+    if (c.tipo === 'arvore') {
+      // a cratera tirou a árvore: o colisor some junto
+      if (c.celula && mundo.bloqueio(c.celula, SUPERFICIE) !== 'objeto') return 0;
+      return c.raio + (lim.raioCorpo + (this._correndo() || this._semFolga ? 0 : lim.folgaArvore)) * px;
+    }
+    if (c.altura <= lim.passaPorCima) return 0;
+    return c.raio + lim.raioCorpo * px;
+  }
+
+  /** Corta o passo a→b no primeiro colisor em que ele entra. */
+  _cortarContato(mundo: Mundo, a: Vec2, b: Vec2): Vec2 {
+    const lim = this.limitesContato();
+    const px = mundo.celulaPx;
+    const cands = colisoresDe(mundo).perto(a, b, (lim.raioCorpo + lim.folgaArvore) * px + px);
+    if (!cands.length) return b;
+    const r = cortar(a, b, cands, (c) => this._raioContato(mundo, c, lim));
+    if (r.c) this._contatoUltimo = r.c;
+    return r.p;
+  }
+
+  /**
+   * R7 — PULO AUTOMÁTICO NO OBSTÁCULO: pedra ou tronco caído logo à frente,
+   * BAIXO e LARGO para o porte (`decidir` = 'pula'), com o pouso livre do
+   * outro lado e o caminho seguindo depois dele: ela pula sozinha (o arco do
+   * pulo, não o bote) com a velocidade que a leva ao pouso.
+   */
+  _tentarPuloObstaculo(mundo: Mundo, base: Vec2, dir: Vec2, passo: number): boolean {
+    const real = this._mundoReal;
+    if (!this.contatoNovo || !this.puloAuto || !real || this.noAr() || this.camada === SUBSOLO) return false;
+    if (this.bloqueio.pular || (this._recargas['pular'] ?? 0) > 0) return false;
+    if (length(dir) < 0.01) return false;
+    const px = mundo.celulaPx;
+    const lim = this.limitesContato();
+    const d = normalized(dir);
+    const olhar = passo + (lim.raioCorpo + this._contato.olhar_pulo_m * this.porte) * px;
+    const fimOlhar = add(base, mul(d, olhar));
+    const cands = colisoresDe(real).perto(base, fimOlhar, lim.raioCorpo * px + px);
+    if (!cands.length) return false;
+    const r = cortar(base, fimOlhar, cands, (c) => (c.tipo === 'arvore' ? 0 : this._raioContato(real, c, lim)));
+    if (!r.c || decidir(r.c, d, lim, px) !== 'pula') return false;
+    const R = this._raioContato(real, r.c, lim);
+    const saida = saidaDoColisor(base, d, r.c, R, olhar + 2 * R + 3 * px);
+    if (saida === null) return false;
+    const dist = saida + this._contato.pouso_margem_m * this.porte * px;
+    if (this.totalRota - this.rotaT < dist * 0.6) return false; // o caminho acaba antes
+    const pouso = add(base, mul(d, dist));
+    if (mundo.bloqueio(mundo.celulaDe(pouso), this.camada) !== '') return false;
+    if (mundo.relevo && !mundo.pousoValido(base, pouso, this.camada)) return false;
+    const outros = colisoresDe(real).perto(pouso, pouso, 2 * px);
+    if (outros.some((c) => distanciaAoEixo(pouso, c) < this._raioContato(real, c, lim))) return false;
+    const alturaPadrao = this.defs.pular?.altura ?? 26;
+    this._iniciarPulo();
+    this._puloAutoVel = dist / Math.max(this._puloDur, 0.1);
+    // o arco acompanha o obstáculo (o pulinho na pedra baixa não vira salto)
+    this._puloAltura = Math.min(alturaPadrao * this.fatorPulo, Math.max(r.c.altura * px * 1.6, alturaPadrao * 0.35));
+    this.eventos.push('pulo:auto');
+    this.eventos.push(`pulo:obstaculo:${r.c.tipo}`);
+    return true;
+  }
+
+  /** Correndo, o corpo bateu numa árvore: o esbarrão (uma vez por árvore). */
+  _checarEsbarrao(base: Vec2): void {
+    const c = this._contatoUltimo;
+    for (const a of this._esbarradas) {
+      if (distanciaAoEixo(base, a) > a.raio + 48) this._esbarradas.delete(a);
+    }
+    if (!c || c.tipo !== 'arvore' || !this._correndo() || this._esbarradas.has(c)) return;
+    this._esbarradas.add(c);
+    this._esbarraoT = Math.max(this._contato.esbarrao_s, 0);
+    this.eventos.push('esbarrao:arvore');
   }
 
   /**
@@ -1706,10 +1885,15 @@ export class Corpo {
         this._embaloFinalFeito = true;
       }
     }
-    const passo = this._passoCamera(
+    let passo = this._passoCamera(
       this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * fatorRampa * fatorChao,
       dt
     );
+    // R7: o tranco do esbarrão na árvore; no ar do pulo automático, a
+    // velocidade que leva ao pouso do outro lado do obstáculo.
+    if (this._esbarraoT > 0) passo *= clamp(this._contato.esbarrao_fator, 0, 1);
+    if (!this.noAr()) this._puloAutoVel = 0;
+    else if (this._puloAutoVel > 0) passo = Math.max(passo, this._puloAutoVel * dt);
     // ALVO: o ponto MAIS LONGE da estrada que a linha reta alcança andando
     const alvo = this._alvoVisivel(base, mundo);
     const contorno = alvo.contorno;
@@ -1751,7 +1935,11 @@ export class Corpo {
     if (length(this._olharSuave) < 0.01) {
       this._olharSuave = length(this.olhar) > 0.01 ? this.olhar : desejado;
     }
+    // R7: obstáculo baixo e largo logo à frente? pula sozinha (sem o bote).
+    this._tentarPuloObstaculo(mundo, base, this._dirSuave, passo);
+    this._contatoUltimo = null;
     const novo = this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno);
+    if (this.contatoNovo) this._checarEsbarrao(base);
     if (distance(novo, base) < 0.001) {
       this._barrado = true;
       this._atualizarTracoT(dt, base);
@@ -1798,7 +1986,10 @@ export class Corpo {
     let fatorAr = 1;
     if (fs > 1.001) fatorAr = Math.max(this.defs.pular?.sprint_fator ?? 1.0, 1);
     const dur = Math.max(fasesDe(this.defs.pular, [0.06, 0.42, 0.06])[1], 0.1);
-    const alcance = this.velocidadeBase() * fs * fatorAr * this._fatorEmbalo() * dur * 0.9;
+    let alcance = this.velocidadeBase() * fs * fatorAr * this._fatorEmbalo() * dur * 0.9;
+    // R7: andando, o pulo automático do degrau ainda alcança 1,5 m × o porte
+    // (o arco leva o corpo ao pouso; antes, a passo, ele nem saía do lugar).
+    if (this.contatoNovo) alcance = Math.max(alcance, 1.5 * this.porte * mundo.celulaPx);
     // O PONTO DE POUSO (1 nível acima) adiante na ROTA e a CONTINUAÇÃO depois
     const cp = mundo.celulaPx;
     const fim = Math.min(this.rotaT + cp * 3, this.totalRota - PASSO_TERRENO);
@@ -1813,6 +2004,7 @@ export class Corpo {
         this._pousoDoPuloAuto(mundo, p, base, h0)
       ) {
         if (distance(p, base) > alcance) return false; // o pulo não chega
+        const salto = distance(p, base);
         let s2 = s + cp * 0.75;
         while (s2 <= Math.min(this.rotaT + cp * 4, this.totalRota)) {
           const q2 = this._pontoEmRota(s2);
@@ -1826,7 +2018,9 @@ export class Corpo {
               : mundo.altura(p2) <= h0 + 1.01)
           ) {
             this._iniciarPulo();
+            if (this.contatoNovo) this._puloAutoVel = salto / Math.max(this._puloDur, 0.1);
             this.eventos.push('pulo:auto');
+            if (this.contatoNovo) this.eventos.push('pulo:degrau');
             return true;
           }
           s2 += PASSO_TERRENO;
@@ -1846,6 +2040,12 @@ export class Corpo {
    */
   _pousoDoPuloAuto(mundo: Mundo, p: Vec2, base: Vec2, h0: number): boolean {
     if (!mundo.relevo) return this._umNivelAcima(mundo, mundo.celulaDe(p), h0);
+    if (this.contatoNovo) {
+      // R7: só o degrau BAIXO para o porte; o alto pede o bote do jogador
+      const lim = this.limitesContato();
+      const dh = mundo.alturaEm(p) - mundo.alturaEm(base);
+      if (dh > lim.sobe + 1e-6 || -dh > lim.desce + 1e-6) return false;
+    }
     return mundo.pousoValido(base, p, this.camada) && !mundo.caminhoLivre(base, p, this.camada);
   }
 
@@ -2088,6 +2288,8 @@ export class Corpo {
   /**
    * Um passo em direção a `dir`. No ar (pulo) ignora o chão. No chão, OBJETO
    * pode ser contornado com um pequeno desvio angular; TERRENO para a criatura.
+   * R7: a FOLGA da árvore é preferência — se nada passa com ela (duas árvores
+   * juntas), o mesmo passo é tentado sem ela, rente aos troncos.
    */
   _passoComDesvio(
     base: Vec2,
@@ -2097,6 +2299,24 @@ export class Corpo {
     mundo: Mundo,
     permitirTerreno = false
   ): Vec2 {
+    const r = this._passoComDesvio0(base, dir, passo, alvo, mundo, permitirTerreno);
+    if (r !== base || !this.contatoNovo || this._semFolga) return r;
+    this._semFolga = true;
+    try {
+      return this._passoComDesvio0(base, dir, passo, alvo, mundo, permitirTerreno);
+    } finally {
+      this._semFolga = false;
+    }
+  }
+
+  _passoComDesvio0(
+    base: Vec2,
+    dir: Vec2,
+    passo: number,
+    alvo: Vec2,
+    mundo: Mundo,
+    permitirTerreno: boolean
+  ): Vec2 {
     const ideal = add(base, mul(dir, passo));
     if (this.noAr()) {
       if (mundo.dentro(mundo.celulaDe(ideal))) return ideal;
@@ -2104,12 +2324,21 @@ export class Corpo {
     }
     // caiu na água/rocha? só outro pulo sai de lá
     if (mundo.bloqueio(mundo.celulaDe(base), this.camada) === 'terreno') return base;
+    const antes = this._contatoUltimo;
+    this._contatoUltimo = null;
     const fim = mundo.limitarSegmento(base, ideal, this.camada);
+    const bateu = this._contatoUltimo as Colisor | null;
+    if (!bateu) this._contatoUltimo = antes;
+    if (!bateu && distance(fim, ideal) < 0.01) this._deslizeC = null;
     if (distance(fim, ideal) < 0.01) {
       // o passo direto ESTÁ livre; enquanto o contorno não ANDOU uma folga, ele
       // não "volta" para a reta
       if (this._desvios > 0 && this.rotaT - this._desvioRef < (this.rotaCfg.desvio_folga_px ?? 14)) {
-        const contorno = this._desvioLeque(base, dir, passo, alvo, mundo);
+        // R7: com o passo direto livre, o leque NÃO renova a folga (antes a
+        // renovava a cada quadro: ela nunca saía do contorno e seguia em
+        // paralelo ao caminho, a 1–2 m dele, até acabar fora do fim ou travar)
+        // (só no contorno de colisor fino; água, rocha e desnível seguem como eram)
+        const contorno = this._desvioLeque(base, dir, passo, alvo, mundo, !(this.contatoNovo && this._desvioFino));
         if (contorno !== base) return contorno;
       } else {
         this._desvios = 0;
@@ -2123,17 +2352,67 @@ export class Corpo {
     const bloq = this._primeiroBloqueio(base, ideal, mundo);
     const tipo = bloq.tipo ?? '';
     // no meio de um contorno ele CONTINUA mesmo que o alvo já não veja o lago
-    if (tipo === 'objeto' || (tipo === 'terreno' && (permitirTerreno || this._desvios > 0))) {
+    // R7: no contato novo, o passo barrado sem célula bloqueada é um colisor fino
+    const fino = this.contatoNovo && tipo === '';
+    // R7: barrado por um colisor fino, primeiro ESCORREGA pela tangente dele
+    // (contorna o tronco rente, passa entre dois troncos); o leque é o reserva.
+    if (fino && bateu) {
+      const s = this._deslizar(base, dir, passo, alvo, bateu, mundo, this._semFolga);
+      if (s) return s;
+      // com a folga, o sentido escolhido não passa: tenta rente aos troncos
+      // (o vão entre dois troncos) antes de virar o sentido ou abrir o leque
+      if (!this._semFolga) return base;
+    }
+    if (tipo === 'objeto' || fino || (tipo === 'terreno' && (permitirTerreno || this._desvios > 0))) {
+      if (this._desvios === 0) this._desvioFino = fino;
       return this._desvioLeque(base, dir, passo, alvo, mundo);
     }
     return base;
+  }
+
+  /** O passo pela tangente do colisor `c` (o lado que leva ao alvo); null se não passa. */
+  _deslizar(base: Vec2, dir: Vec2, passo: number, alvo: Vec2, c: Colisor, mundo: Mundo, virar = true): Vec2 | null {
+    const ab = sub(c.b, c.a);
+    const l2 = dot(ab, ab);
+    const t = l2 < 1e-9 ? 0 : clamp(dot(sub(base, c.a), ab) / l2, 0, 1);
+    const q = add(c.a, mul(ab, t));
+    let n = sub(base, q);
+    if (length(n) < 1e-6) return null;
+    n = normalized(n);
+    const dn = dot(dir, n);
+    if (dn >= 0) return null;
+    const perp = v2(-n.y, n.x);
+    // o SENTIDO do giro (horário/anti-horário) fica escolhido enquanto ela
+    // encosta (sem isso a tangente vira de um lado para o outro diante do
+    // tronco); o mesmo sentido contorna um grupo de troncos inteiro
+    if (this._deslizeC === null) {
+      const cru = sub(dir, mul(n, dn));
+      this._deslizeLado =
+        length(cru) >= 0.15 ? Math.sign(dot(perp, cru)) || 1 : Math.sign(dot(perp, sub(alvo, base))) || this._desvioLado || 1;
+    }
+    this._deslizeC = c;
+    // no canto entre dois troncos o sentido escolhido não passa: vira uma vez
+    for (const lado of virar ? [this._deslizeLado, -this._deslizeLado] : [this._deslizeLado]) {
+      const tang = mul(perp, lado);
+      // um pouco para fora: o arredondado do tronco não prende o passo
+      for (const fora of [0, 0.15, 0.35]) {
+        const d = normalized(add(tang, mul(n, fora)));
+        const cand = add(base, mul(d, passo));
+        const fim = mundo.limitarSegmento(base, cand, this.camada);
+        if (distance(fim, cand) < 0.01) {
+          this._deslizeLado = lado;
+          return cand;
+        }
+      }
+    }
+    return null;
   }
 
   /**
    * O LEQUE de desvios (v0.6/v0.11.1): mantém o LADO escolhido (histerese) e
    * troca de lado se aquele não passar. Devolve `base` se nada passar.
    */
-  _desvioLeque(base: Vec2, dir: Vec2, passo: number, alvo: Vec2, mundo: Mundo): Vec2 {
+  _desvioLeque(base: Vec2, dir: Vec2, passo: number, alvo: Vec2, mundo: Mundo, renovar = true): Vec2 {
     if (this._desvios >= (this.rotaCfg.desvios_max ?? 80)) return base;
     // TEIMOSIA (v0.11.2): contorno que rodeia sem a rota andar PARA na fronteira
     if (
@@ -2174,7 +2453,7 @@ export class Corpo {
     if (this._desvios === 0) this._desvioInicioS = this.rotaT;
     this._desvioLado = signf(escolhido);
     this._desvioAngulo = escolhido;
-    this._desvioRef = this.rotaT;
+    if (renovar) this._desvioRef = this.rotaT;
     this._desvios += 1;
     return melhor;
   }

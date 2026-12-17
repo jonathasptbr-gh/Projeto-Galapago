@@ -44,6 +44,7 @@ import {
   type Habilidade, type Seletor, type Tocavel, chaveHabilidade, marcaValida, resolverToque, seletorInicial,
 } from './sim/marca';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
+import { CONTATO_TESTE, colisoresDe, colisoresLocais } from './sim/contato';
 import { traduzir } from './sim/comandos';
 import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type GestoCancelado } from './sim/gestos';
 import type { Mundo, Terrenos } from './sim/mundo';
@@ -2644,7 +2645,29 @@ function atualizarEstiloDoQuadro(): void {
 function togglePuloAuto(): void {
   if (!corpo) return;
   corpo.puloAuto = !corpo.puloAuto;
+  CONTATO_TESTE.puloAuto = corpo.puloAuto;
   hud.setPuloAuto(corpo.puloAuto);
+}
+
+/** R7: o que a `Mundo` do corpo já tem dos colisores da flora (lista, mundo, origem). */
+const contatoSinc = { lista: null as unknown, mundo: null as unknown, ox: NaN, oz: NaN };
+
+/**
+ * R7 (`sim/contato.ts`): as pedras e os troncos caídos dos chunks da janela
+ * viram colisores do corpo (px locais), e os botões de teste PULO AUTOMÁTICO
+ * e CONTATO valem no corpo.
+ */
+function sincronizarContato(): void {
+  if (!corpo || !mundo) return;
+  corpo.contatoNovo = CONTATO_TESTE.novo;
+  if (corpo.puloAuto !== CONTATO_TESTE.puloAuto) {
+    corpo.puloAuto = CONTATO_TESTE.puloAuto;
+    hud.setPuloAuto(corpo.puloAuto);
+  }
+  const lista = cenaJanela?.colisoresCorpo() ?? [];
+  if (lista === contatoSinc.lista && mundo === contatoSinc.mundo && origemMundo.x === contatoSinc.ox && origemMundo.y === contatoSinc.oz) return;
+  colisoresDe(mundo).definir('flora', colisoresLocais(lista, origemMundo, PX));
+  Object.assign(contatoSinc, { lista, mundo, ox: origemMundo.x, oz: origemMundo.y });
 }
 
 /**
@@ -3073,6 +3096,7 @@ function loop(now: number): void {
   const dtSim = dt * escala;
   desempenho.marca(F.entrada);
   acc += dtSim;
+  sincronizarContato();
   while (acc >= FIXED) {
     corpo.passo(FIXED, mundo, alvos);
     acc -= FIXED;
@@ -3673,6 +3697,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     // L1.2: objetos com a matriz de mundo diferente de pai × local (0 = em dia).
     conferirMatrizes: () => conferirMatrizes(scene),
     corpo,
+    // R7: os colisores do corpo na janela (px locais: árvores, pedras, troncos caídos).
+    colisores: () => (mundo ? colisoresDe(mundo).lista() : []),
     world,
     rig,
     pathView,

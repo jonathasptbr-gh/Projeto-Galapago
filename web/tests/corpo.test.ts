@@ -1519,13 +1519,13 @@ describe('corpo', () => {
 
   // ---------------------------------------------------------------- v0.13: pulo automático e pulo no sprint
 
-  it('pulo auto vem desligado por padrão', () => {
+  it('pulo auto vem ligado por padrão (R7, 2026-12-17)', () => {
     const [, c] = setup(DEGRAU);
-    checar(!c.puloAuto, 'padrão desligado (decisão: o jogador liga no botão)');
+    checar(c.puloAuto, 'padrão ligado (R7: o automático volta a ser o padrão nos baixos)');
     const cfg = cloneAcoes();
-    cfg.pular!.auto_padrao = true;
+    cfg.pular!.auto_padrao = false;
     const c2 = new Corpo(cfg);
-    checar(c2.puloAuto, 'o dado `pular.auto_padrao` liga');
+    checar(!c2.puloAuto, 'o dado `pular.auto_padrao` desliga');
   });
 
   it('pulo auto sobe o degrau de um nível e segue', () => {
@@ -1542,6 +1542,7 @@ describe('corpo', () => {
 
   it('pulo auto desligado para no degrau', () => {
     const [m, c] = setup(DEGRAU);
+    c.puloAuto = false;
     c.comandar({ acao: 'mover', pontos: [v2(336, 48)] }, m, []);
     const evs = rodar(c, m, 2.0);
     checar(!evs.includes('pulo:auto'), 'não pulou com o sistema desligado');

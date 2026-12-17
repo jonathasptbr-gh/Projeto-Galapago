@@ -14,7 +14,7 @@ esqueleto ([conceito](../conceito/nucleo.md#esqueleto-jogável)).
   [`Gestos`](../../web/src/sim/gestos.ts) classifica eventos; a
   [`trajetoria.ts`](../../web/src/sim/trajetoria.ts) simplifica pontos, e
   [`corpo.ts`](../../web/src/sim/corpo.ts) acompanha/contorna objetos, água e
-  desníveis. Caminho curto anda; longo trota; após a rota há inércia e,
+  desníveis ([contato e pulo automático](#contato-e-pulo-automático-r7)). Caminho curto anda; longo trota; após a rota há inércia e,
   após descanso, autonomia. Na lama cada pata do modelo deixa a marca onde
   pousa: os ossos dos pés são lidos depois do clipe
   ([água](agua.md#pegadas-na-lama-p1)); nadando (água acima de `PROF_NADO`)
@@ -58,7 +58,8 @@ esqueleto ([conceito](../conceito/nucleo.md#esqueleto-jogável)).
   [`sim/teclado.ts`](../../web/src/sim/teclado.ts) e passa pelo mesmo corpo
   (`Corpo.dirigir`): mesma velocidade, rampa, terreno, sprint, colisão; contra
   a parede escorrega; soltar freia na inércia de fim de rota. Começar a andar
-  cancela a rota de toque. Sem contorno nem pulo automático. A escuta
+  cancela a rota de toque. Sem contorno nem pulo automático (os colisores
+  do [R7](#contato-e-pulo-automático-r7) valem). A escuta
   ([`teclado.ts`](../../web/src/teclado.ts)) ignora campos de texto e
   Ctrl/Alt/Meta e solta tudo no `blur`; `(pointer: fine)` + `(hover: hover)`
   marcam o computador (um toque de dedo desmarca) e mostram a linha TECLADO
@@ -419,6 +420,67 @@ Só com SOBREVIVÊNCIA ligada.
   → BAIXA (0,15), travada enquanto forçada; NORMAL devolve o valor de antes.
   O registro traz `afinidade`, `afinidadeEfetiva`, `recusas`, `instinto`,
   `instintoAlvo`, `ida`, `abrigo` e `venenoS`.
+
+## Contato e pulo automático (R7)
+
+Pelo [conceito](../conceito/mundo.md#árvores-caídas-contato-e-rio--conceito-fechado-2026-12-17)
+(2026-12-17). Regra pura em [`sim/contato.ts`](../../web/src/sim/contato.ts)
+(colisores, decisão, limites) e em [`corpo.ts`](../../web/src/sim/corpo.ts)
+(contorno, deslize, pulo); números no bloco `contato` de
+[acoes.json](../../dados/acoes.json). Testes em
+[`r7_contato.test.ts`](../../web/tests/r7_contato.test.ts).
+
+- **Colisores finos:** a árvore em pé é o círculo do tronco (0,3 m × o porte
+  da árvore), não mais a célula inteira de 1 m; a **pedra** é um círculo com a
+  altura dela e o **tronco caído** uma cápsula, os dois do plano da flora de
+  cada chunk (`colisoresDaFlora`, no Worker e no caminho síncrono; o `main`
+  os põe na `Mundo` a cada troca de janela). Antes, pedra e tronco caído
+  eram só desenho. O escombro da cratera fica de fora.
+- **A régua é o porte** (a escala da fase do E5), em metros × porte — adulto
+  1, filhote 0,75, bola de pelo 0,5:
+
+  | o quê | adulto | filhote | bola de pelo |
+  |---|---|---|---|
+  | pisa por cima (mais baixo que) | 0,12 | 0,09 | 0,06 |
+  | **pulo automático** até (obstáculo e degrau que sobe) | **0,45** | 0,34 | 0,23 |
+  | degrau que desce sozinha até | 0,9 | 0,68 | 0,45 |
+  | contorna se a meia-largura vista do caminho é até | 0,35 | 0,26 | 0,18 |
+  | meia-largura do corpo | 0,2 | 0,15 | 0,1 |
+
+- **Contorna ou pula:** árvore e obstáculo estreito (pedra pequena, tronco
+  visto de ponta) ela **contorna**; baixo e largo (tronco atravessado, pedra
+  larga e baixa) ela **pula sozinha** — o arco do pulo, não o bote, sem a
+  recarga nem o gasto do bote (gasta o `pulo`, sede 0,015), com a
+  velocidade no ar que a leva ao pouso do outro lado; o caminho precisa
+  seguir depois dele e o pouso estar livre. **Alto** (acima do pulo
+  automático) ela contorna se der; senão para com a rota guardada, e o
+  **bote** do jogador passa. O tronco caído antigo (~35 cm) é baixo para o
+  adulto e o filhote e alto para a bola de pelo.
+- **Degrau do relevo:** o mesmo pulo automático sobe a falésia de até 0,45 m
+  (× porte) e desce até 0,9 m quando o caminho continua do outro lado;
+  andando, ele alcança 1,5 m × porte (antes, a passo, o arco nem saía do
+  lugar). Mais alto, só o bote. Eventos `pulo:auto` e `pulo:degrau` /
+  `pulo:obstaculo:<tipo>`.
+- **Árvore:** andando ou trotando ela passa a **0,2 m de folga** do tronco
+  (preferência: num vão estreito entre dois troncos ela passa rente); na
+  **corrida acelerada** (sprint ou a cauda) não há folga: ela **esbarra** no
+  tronco (evento `esbarrao:arvore`, uma vez por árvore; 0,3 s a 35 % da
+  velocidade) e dá a volta; o balanço da copa e os frutos que caem são do
+  [E3c](#frutos-em-destaque-e-derrubar-e3c) (correndo a até 1,2 m da base).
+- **Contorno que não trava:** barrada por um colisor, ela **escorrega pela
+  tangente** dele, com o sentido do giro mantido enquanto encosta (um grupo
+  de troncos inteiro no mesmo sentido; no canto entre dois, vira uma vez); o
+  leque antigo fica de reserva. O defeito antigo: depois de um desvio o leque
+  renovava a própria folga a cada quadro e nunca saía do contorno — ela
+  seguia em paralelo ao caminho, a 1–2 m dele, e acabava fora do fim ou
+  parava. Água, rocha do mapa e desnível contornam como antes.
+- **Medida (janela real da semente 42, rotas retas de 10 m com árvore no
+  meio):** contato antigo, 254 de 394 terminam no fim; novo, 394 de 394
+  andando, correndo e na bola de pelo.
+- **Teste** em ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **PULO AUTOMÁTICO:
+  ON/OFF** (o mesmo PULO AUTO de CONTROLE E CÂMERA, que agora nasce ON) e
+  **CONTATO: NOVO/ANTIGO** (`?puloAuto=`, `?contato=`). O teclado (WASD)
+  usa os mesmos colisores, sem contorno nem pulo automático.
 
 ## Frutos em destaque e derrubar (E3c)
 
