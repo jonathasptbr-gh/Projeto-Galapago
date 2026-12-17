@@ -1,0 +1,130 @@
+import { type Vec2, distance } from './vec';
+
+/**
+ * TOQUE, MARCA E HABILIDADES (E2b, conceito polido em 2026-12-17;
+ * docs/conceito/nucleo.md#toque-marca-e-habilidades). Regra pura: o que um
+ * toque simples faz, dado o que é tocável e o que está marcado.
+ *
+ * - O toque só vale num ALVO VÁLIDO ("tocável"): marca. Toque em lugar
+ *   nenhum não anda (andar é só pelo traço).
+ * - A marca é uma TRAVA DE MIRA: com um INIMIGO marcado, cada toque fora de
+ *   um tocável ATIRA nele. Sem marca (ou com comida marcada) não há tiro.
+ * - Tocar de novo no alvo marcado desmarca; tocar noutro troca.
+ * - O próprio animal é tocável, mas no E2b não faz nada (dormir é do E3b).
+ */
+
+/** Tipo do tocável: inimigo (predador, presa) leva tiro; comida só marca. */
+export type TipoTocavel = 'inimigo' | 'comida' | 'animal';
+
+export interface Tocavel {
+  id: string;
+  tipo: TipoTocavel;
+  /** Posição na sim (px). */
+  pos: Vec2;
+  /** Raio do corpo (px). */
+  raio: number;
+}
+
+export type ResultadoToque =
+  | { acao: 'marcar'; id: string; tipo: TipoTocavel }
+  | { acao: 'desmarcar'; id: string }
+  | { acao: 'tiro'; id: string }
+  | { acao: 'nada'; motivo: string };
+
+/**
+ * O tocável sob o dedo: o mais perto do ponto cuja borda (raio + folga) o
+ * alcança. A folga é a do dedo (o bicho anda e o dedo é grosso).
+ */
+export function tocavelEm(ponto: Vec2, tocaveis: readonly Tocavel[], folgaPx: number): Tocavel | null {
+  let melhor: Tocavel | null = null;
+  let melhorD = Infinity;
+  for (const t of tocaveis) {
+    const d = distance(ponto, t.pos) - t.raio;
+    if (d <= folgaPx && d < melhorD) {
+      melhor = t;
+      melhorD = d;
+    }
+  }
+  return melhor;
+}
+
+/**
+ * Decide o toque. `ponto` é o chão sob o dedo (px da sim) ou `null` quando o
+ * dedo não projeta no chão; `marcaId` é o alvo marcado ('' = nenhum).
+ */
+export function resolverToque(
+  ponto: Vec2 | null,
+  tocaveis: readonly Tocavel[],
+  marcaId: string,
+  folgaPx: number
+): ResultadoToque {
+  const marcado = marcaId ? tocaveis.find((t) => t.id === marcaId) ?? null : null;
+  const sob = ponto ? tocavelEm(ponto, tocaveis, folgaPx) : null;
+  if (sob) {
+    if (sob.tipo === 'animal') return { acao: 'nada', motivo: 'animal' };
+    if (marcado && sob.id === marcado.id) return { acao: 'desmarcar', id: sob.id };
+    return { acao: 'marcar', id: sob.id, tipo: sob.tipo };
+  }
+  if (marcado && marcado.tipo === 'inimigo') return { acao: 'tiro', id: marcado.id };
+  return { acao: 'nada', motivo: marcado ? 'marca sem tiro' : 'sem marca' };
+}
+
+/** A marca ainda vale? (o alvo sumiu ou morreu: sai sozinha). */
+export function marcaValida(marcaId: string, tocaveis: readonly Tocavel[]): boolean {
+  return marcaId !== '' && tocaveis.some((t) => t.id === marcaId && t.tipo !== 'animal');
+}
+
+// ------------------------------------------------------------- seletor
+
+/** As quatro habilidades por gesto, cada uma no seletor de ⚙. */
+export type Habilidade = 'fogo' | 'cratera' | 'agua' | 'vento';
+export const HABILIDADES_GESTO: readonly Habilidade[] = ['fogo', 'cratera', 'agua', 'vento'];
+
+/** Gesto de cada habilidade (rótulo do seletor e do guia). */
+export const GESTO_DA_HABILIDADE: Record<Habilidade, string> = {
+  fogo: 'TIRO',
+  cratera: 'SEGURAR PARADO',
+  agua: 'CORRER',
+  vento: 'BOTE',
+};
+
+export type Seletor = Record<Habilidade, boolean>;
+
+/** Chave de cada habilidade no `localStorage`. */
+export function chaveHabilidade(h: Habilidade): string {
+  return `galapago-hab-${h}`;
+}
+
+/** Valor salvo → ligado; ausente ou estranho, o padrão (todas ligadas). */
+export function seletorInicial(ler: (chave: string) => string | null, padrao = true): Seletor {
+  const out = {} as Seletor;
+  for (const h of HABILIDADES_GESTO) {
+    const v = ler(chaveHabilidade(h));
+    out[h] = v === '1' ? true : v === '0' ? false : padrao;
+  }
+  return out;
+}
+
+// ------------------------------------------------------------- bote
+
+/**
+ * Para onde o BOTE vai: com um alvo marcado a até `miraX` × o comprimento do
+ * bote, mira nele e o salto se ajusta para cair no alvo (mais perto encurta,
+ * mais longe estica até o teto); senão pula reto na direção `dir`, no
+ * comprimento do bote.
+ */
+export function destinoDoBote(
+  de: Vec2,
+  dir: Vec2,
+  comprimento: number,
+  miraX: number,
+  alvo: Vec2 | null
+): { ate: Vec2; mirou: boolean } {
+  if (alvo) {
+    const d = distance(de, alvo);
+    if (d <= comprimento * miraX) return { ate: { ...alvo }, mirou: true };
+  }
+  const l = Math.hypot(dir.x, dir.y);
+  const u = l > 1e-6 ? { x: dir.x / l, y: dir.y / l } : { x: 1, y: 0 };
+  return { ate: { x: de.x + u.x * comprimento, y: de.y + u.y * comprimento }, mirou: false };
+}

@@ -78,6 +78,8 @@ export interface Predador extends Bicho {
   perseguido: number;
   escondidoT: number;
   mordidaT: number;
+  /** E2b: empurrão do esbarrão (tiro ou bote) a aplicar no próximo passo (m). */
+  empurrao?: { x: number; z: number };
 }
 
 export interface Presa extends Bicho {
@@ -147,6 +149,30 @@ export class Perigo {
     return r;
   }
 
+  /**
+   * E2b — ESBARRÃO no bicho (o tiro e o bote acertam): o predador é empurrado
+   * `metros` na direção (dx, dz) e perde o rastro por `pausa_pulo_s`, como no
+   * pulo perto (o dano é do E4b); a presa é pega (o bote em cima dela a come).
+   * Devolve o que aconteceu ('' = nada).
+   */
+  esbarrao(quem: 'predador' | 'presa', dx: number, dz: number, metros: number): string {
+    if (quem === 'predador' && this.predador) {
+      const p = this.predador;
+      const l = Math.hypot(dx, dz);
+      if (l > 1e-6) p.empurrao = { x: (dx / l) * metros, z: (dz / l) * metros };
+      if (p.estado === 'perseguindo') {
+        p.estado = 'pausado';
+        p.t = this.defs.predador.pausa_pulo_s;
+      }
+      return 'predador:esbarrado';
+    }
+    if (quem === 'presa' && this.presa) {
+      this.presa = null;
+      return 'presa:pega';
+    }
+    return '';
+  }
+
   /** Some com tudo (opção desligada, morte). Os relógios de aparecer continuam onde estavam. */
   limpar(): void {
     this.predador = null;
@@ -210,6 +236,12 @@ export class Perigo {
     const p = this.predador;
     if (!p) return;
     const d = this.defs.predador;
+    if (p.empurrao) {
+      const e = p.empurrao;
+      p.empurrao = undefined;
+      const l = Math.hypot(e.x, e.z);
+      if (l > 1e-6) mover(p, e.x, e.z, l, q);
+    }
     const dx = j.x - p.x, dz = j.z - p.z;
     const dist = Math.hypot(dx, dz);
     const desistir = (motivo: string): void => {

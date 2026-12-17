@@ -43,8 +43,8 @@ describe('E1b — receitas: cada ação gasta o seu trecho', () => {
     expect(correr.sede).toBeGreaterThan(andar.sede * 4);
   });
 
-  it('fome = habilidades: cratera, água, vento e fogo puxam sobretudo a fome', () => {
-    for (const h of ['cratera', 'agua', 'vento'] as const) {
+  it('fome = habilidades: cratera, fogo, vento e água puxam sobretudo a fome', () => {
+    for (const h of ['cratera', 'fogo', 'vento'] as const) {
       const n = new Necessidades(DEFS, S_DIA);
       expect(n.gastar(h)).toBe(true);
       const g = gasto(n);
@@ -52,8 +52,8 @@ describe('E1b — receitas: cada ação gasta o seu trecho', () => {
       expect(g.fome).toBeGreaterThan(g.sono);
     }
     const n = new Necessidades(DEFS, S_DIA);
-    expect(n.gastarContinuo('fogo', 10)).toBe(true);
-    expect(gasto(n).fome).toBeCloseTo((B.gasto_s.fogo.fome ?? 0) * 10, 9);
+    expect(n.gastarContinuo('agua', 10)).toBe(true);
+    expect(gasto(n).fome).toBeCloseTo((B.gasto_s.agua.fome ?? 0) * 10, 9);
   });
 
   it('sono = acordada e cada comando: o comando só custa sono; dormir repõe', () => {
@@ -81,7 +81,7 @@ describe('E1b — trecho zerado: tira vida, anula a regeneração e bloqueia', (
     n.fome = 0;
     expect(n.bloqueios().habilidades).toBe(true);
     expect(n.gastar('cratera')).toBe(false);
-    expect(n.gastarContinuo('fogo', 1)).toBe(false);
+    expect(n.gastarContinuo('agua', 1)).toBe(false);
     expect(n.sede).toBe(1);
     rodar(n, 30, 'parado');
     expect(n.vida).toBeLessThan(1);

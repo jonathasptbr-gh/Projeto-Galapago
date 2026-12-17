@@ -65,8 +65,8 @@ export interface Sobrevivencia {
   /** E1b: um comando do jogador (custa sono). False = ela está apagada e o ignora. */
   comando(acao?: string): boolean;
   /** E1b: uma habilidade pontual (gasta fome). False = fome zerada, não sai. */
-  habilidade(nome: Extract<Evento, 'cratera' | 'agua' | 'vento'>): boolean;
-  /** E1b: o fogo da corrida, `dt` s reais (gasta fome). False = fome zerada. */
+  habilidade(nome: Extract<Evento, 'cratera' | 'fogo' | 'vento'>): boolean;
+  /** E2b: a água da corrida, `dt` s reais (gasta fome). False = fome zerada. */
   habilidadeContinua(dt: number): boolean;
   /** E1b: a habilidade sairia agora? (sem gastar) */
   podeHabilidade(): boolean;
@@ -419,12 +419,16 @@ export function criarSobrevivencia(opts: {
       return ativa() ? nec.gastar(nome) : true;
     },
     habilidadeContinua(dt) {
-      return ativa() ? nec.gastarContinuo('fogo', dt) : true;
+      return ativa() ? nec.gastarContinuo('agua', dt) : true;
     },
     podeHabilidade: () => !ativa() || !nec.bloqueios().habilidades,
     eventosCorpo(eventos) {
       if (!ativa()) return;
-      for (const e of eventos) if (e === 'pulo:on' || e === 'pulo:auto') nec.gastar('pulo');
+      // E2b: o bote (pulo manual) gasta bem mais sede que o pulo automático do degrau.
+      for (const e of eventos) {
+        if (e === 'bote:on' || e === 'bote:mira') nec.gastar('bote');
+        else if (e === 'pulo:auto') nec.gastar('pulo');
+      }
     },
   };
 }

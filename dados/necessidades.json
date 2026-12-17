@@ -1,6 +1,6 @@
 {
  "_leia": "E1b do esqueleto (barra unificada, operador 2026-12-16/17; conceito em docs/conceito/nucleo.md#necessidades-e-barra-unificada). A VIDA é a caixa; FOME | SEDE | SONO são a energia (não há estamina separada). Números provisórios, para afinar jogando. Tudo em fração da barra cheia (0..1) e em dias de jogo de `segundos_reais_por_dia` do calendário (386 s); o relógio é o real (não o ACELERADOR do calendário) vezes o RELÓGIO DE TESTE das opções, e o desligado é o jogo de antes.",
- "_leia_barra": "RECEITAS: `gasto_dia` é o gasto por dia de jogo em cada ação — sede = movimento (andando zera em 2,5 dias ≈ 16 min reais, a primeira a zerar), fome um pouco, parado quase nada; dormindo vale o de `parado` × `frio_sono.fator_dormindo` e o sono sobe. O sono cai `sono_acordada_dia` acordada (+ a receita da ação). `gasto_evento` é o custo de cada evento: `comando` (cada gesto do jogador custa sono), `pulo` (sede), `cratera`/`agua`/`vento` (habilidades de teste: fome). `gasto_s` é por segundo real de habilidade contínua (`fogo` da corrida). TRECHO ZERADO: tira a vida inteira em `vida_dias_por_trecho_zerado` (somam) e anula a regeneração; fome zerada bloqueia as habilidades; sede zerada bloqueia corrida e pulo e o andar sai a `fraco_velocidade`; sono zerado: ela apaga (deita onde está e ignora os comandos) até o sono voltar a `sono_acorda`. REGENERAÇÃO: sem trecho zerado, a vida volta inteira em `regenera_dias` com os três cheios (mais devagar quanto mais vazios: vale a média). A CAIXA FERIDA aperta a linha: nenhum trecho passa da vida. QUEIMADURA: estar no fogo acende o ícone por `queimadura_dura_s` s reais, tirando `queimadura_vida_s` da vida por segundo real.",
+ "_leia_barra": "RECEITAS: `gasto_dia` é o gasto por dia de jogo em cada ação — sede = movimento (andando zera em 2,5 dias ≈ 16 min reais, a primeira a zerar), fome um pouco, parado quase nada; dormindo vale o de `parado` × `frio_sono.fator_dormindo` e o sono sobe. O sono cai `sono_acordada_dia` acordada (+ a receita da ação). `gasto_evento` é o custo de cada evento: `comando` (cada gesto do jogador custa sono), `pulo` (o automático do degrau: sede), `bote` (o pulo manual, E2b: bem mais sede que correr — 0,04 ≈ 6 s de sprint), `fogo` (o tiro), `cratera` (segurar parado) e `vento` (sai com o bote): habilidades, fome. `gasto_s` é por segundo real de habilidade contínua (`agua`: o rastro e a corrida sobre a água). TRECHO ZERADO: tira a vida inteira em `vida_dias_por_trecho_zerado` (somam) e anula a regeneração; fome zerada bloqueia as habilidades; sede zerada bloqueia corrida e pulo e o andar sai a `fraco_velocidade`; sono zerado: ela apaga (deita onde está e ignora os comandos) até o sono voltar a `sono_acorda`. REGENERAÇÃO: sem trecho zerado, a vida volta inteira em `regenera_dias` com os três cheios (mais devagar quanto mais vazios: vale a média). A CAIXA FERIDA aperta a linha: nenhum trecho passa da vida. QUEIMADURA: estar no fogo acende o ícone por `queimadura_dura_s` s reais, tirando `queimadura_vida_s` da vida por segundo real.",
  "barra": {
   "gasto_dia": {
    "parado": {"fome": 0.12, "sede": 0.15},
@@ -13,12 +13,13 @@
   "gasto_evento": {
    "comando": {"sono": 0.003},
    "pulo": {"sede": 0.015, "fome": 0.003, "sono": 0.002},
+   "bote": {"sede": 0.04, "fome": 0.003, "sono": 0.002},
    "cratera": {"fome": 0.04, "sede": 0.005, "sono": 0.003},
-   "agua": {"fome": 0.03, "sede": 0.005, "sono": 0.003},
+   "fogo": {"fome": 0.03, "sede": 0.003, "sono": 0.003},
    "vento": {"fome": 0.04, "sede": 0.005, "sono": 0.003}
   },
   "gasto_s": {
-   "fogo": {"fome": 0.015, "sede": 0.003}
+   "agua": {"fome": 0.015, "sede": 0.003}
   },
   "vida_dias_por_trecho_zerado": 0.5,
   "regenera_dias": 1,

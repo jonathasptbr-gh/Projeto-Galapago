@@ -4,8 +4,10 @@
  "olhar": {},
  "ataque": {"fases": [0.10, 0.14, 0.18], "alcance": 40, "arco": 90, "recarga": 0.15},
  "batida": {"fases": [0.06, 0.10, 0.12], "alcance": 30, "arco": 120, "recarga": 0.12},
- "pular": {"fases": [0.06, 0.42, 0.06], "altura": 26, "recarga": 0.08, "buffer_s": 0.60, "auto_padrao": false, "sprint_fator": 1.5},
- "habilidade": {"nome": "cavar", "recarga": 0.40},
+ "pular": {"fases": [0.06, 0.42, 0.06], "altura": 26, "recarga": 0.08, "buffer_s": 0.60, "auto_padrao": false, "sprint_fator": 1.5,
+  "_bote": "E2b (2026-12-17): o pulo MANUAL é um BOTE — impulso para cima e para frente, parado também. distancia_px = comprimento parado (96 px = 3 m; o pulo de hoje parado não andava e no sprint andava ~1,2 m), vezes a fase (E5) e vezes sprint_fator correndo. Com alvo MARCADO a até mira_x × o comprimento, mira nele e cai em cima; senão reto. No pouso, esbarrão concentrado (raio_acerto_px) com empurrao maior que o da batida (26); dano 0..1 da vida do bicho, entre o esbarrão e a mordida, para o E4b (bicho ainda não tem vida). O pulo AUTOMÁTICO do degrau não é bote.",
+  "bote": {"distancia_px": 96, "mira_x": 1.5, "raio_acerto_px": 20, "empurrao": 40, "dano": 0.15}},
+ "habilidade": {"nome": "cratera", "recarga": 0.80, "_leia": "E2b: segurar parado = cratera (o escavar antigo saiu do gesto; o código do cavar fica para nome = cavar)."},
  "cavar": {"fases": [0.15, 0.55, 0.15]},
  "sprint": {
   "fator": 1.7,

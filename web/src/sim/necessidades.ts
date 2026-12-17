@@ -31,12 +31,18 @@ export type AcaoCorpo = 'parado' | 'andando' | 'trote' | 'sprint' | 'nado';
 /** Quanto uma ação puxa de cada trecho (0..1 da barra cheia). */
 export type Receita = Partial<Record<Necessidade, number>>;
 
-/** Gastos pontuais: o comando do jogador, o pulo e as habilidades de teste. */
-export type Evento = 'comando' | 'pulo' | 'cratera' | 'agua' | 'vento';
-/** Gastos contínuos, por segundo real de uso (o fogo da corrida). */
-export type EventoContinuo = 'fogo';
+/**
+ * Gastos pontuais: o comando do jogador, o pulo automático, o BOTE (o pulo
+ * manual, E2b) e as habilidades por gesto: tiro = fogo, segurar parado =
+ * cratera, bote = vento.
+ */
+export type Evento = 'comando' | 'pulo' | 'bote' | 'cratera' | 'fogo' | 'vento';
+/** Gastos contínuos, por segundo real de uso (correr = água, E2b). */
+export type EventoContinuo = 'agua';
 /** As habilidades (fome zerada não as deixa sair). */
 export const HABILIDADES: readonly (Evento | EventoContinuo)[] = ['cratera', 'agua', 'vento', 'fogo'];
+/** Eventos de movimento: sede zerada não os deixa sair. */
+const MOVIMENTO: readonly Evento[] = ['pulo', 'bote'];
 
 /** Ícones do canto da caixa. */
 export type Icone = 'frio' | 'calor' | 'queimadura';
@@ -226,7 +232,7 @@ export class Necessidades {
    */
   gastar(e: Evento): boolean {
     if (this.morta) return false;
-    if (e === 'comando' ? this.apagada : e === 'pulo' ? this.sede <= 0 : this.fome <= 0) return false;
+    if (e === 'comando' ? this.apagada : MOVIMENTO.includes(e) ? this.sede <= 0 : this.fome <= 0) return false;
     this.aplicar(this.defs.barra.gasto_evento[e], 1);
     return true;
   }

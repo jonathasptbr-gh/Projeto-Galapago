@@ -317,7 +317,7 @@ interface AchadoCena { achado: Achado; camada: Camada }
  */
 export function procurarComida(
   x: number, chaoY: number, z: number, fracao: number, alcance: number, alto: number,
-): { especie: string; comer: () => void } | null {
+): { especie: string; x: number; z: number; comer: () => void } | null {
   _p.set(x, chaoY, z);
   let melhor: AchadoCena | null = null;
   for (const c of vivas) melhor = c.procurar(_p, chaoY, fracao, alcance, alto, melhor);
@@ -325,6 +325,8 @@ export function procurarComida(
   const { achado, camada } = melhor;
   return {
     especie: achado.especie,
+    x: achado.x,
+    z: achado.z,
     comer: () => {
       COMIDOS.marcar(achado.semente, achado.x, achado.z);
       // A mesma semente e lugar podem estar na camada dos cogumelos e na outra: refaz as do chunk.

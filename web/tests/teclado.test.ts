@@ -137,7 +137,7 @@ describe('teclado: corpo', () => {
     const k = new ControleTeclado();
     expect(k.pressionar('Space')).toBe(true);
     const r = k.aplicar(c, m, [], 0);
-    expect(r).toEqual(['ok: pulando']);
+    expect(r).toEqual(['ok: bote']); // E2b: o pulo manual é um bote
     expect(c.noAr()).toBe(true);
     k.pressionar('Space', true);
     expect(k.aplicar(c, m, [], 0)).toEqual([]);

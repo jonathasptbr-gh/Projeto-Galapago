@@ -35,7 +35,10 @@ import { avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, o
   velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaFixaEm, bocasDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { chover, pesoCheia } from './sim/chuva_agua';
-import { type Alvo, montar as montarAlvos } from './sim/alvos';
+import { type Alvo, type AlvoReativo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
+import {
+  type Habilidade, type Seletor, type Tocavel, chaveHabilidade, marcaValida, resolverToque, seletorInicial,
+} from './sim/marca';
 import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
 import { traduzir } from './sim/comandos';
 import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type GestoCancelado } from './sim/gestos';
@@ -235,7 +238,7 @@ const hud = new Hud({
     sensTraco = sensibilidadeTraco(v);
     gravarPreferencia('galapago-sens-traco', String(sensTraco));
   },
-  onHabilidades: () => toggleHabilidades(),
+  onHabilidade: (h) => trocarHabilidade(h),
   onClimaForcado: () => cicloClima(),
   onRecord: () => gravarDados(),
   onCopy: () => copiarRegistro(),
@@ -391,13 +394,37 @@ let fogoView: FogoView | null = null;
 let chuvaRecente = 0;
 const rngRaio = new Rng(0x5eed1234);
 /**
- * Habilidades de TESTE (parado → água, tiro → cratera, corrida → fogo, pulo →
- * vento): desligadas por padrão, ligadas nas opções (decisão do operador,
- * 2026-12-04). O raio da tempestade seca continua: é do ambiente.
+ * E2b — HABILIDADES POR GESTO (conceito "Toque, marca e habilidades",
+ * 2026-12-17): tiro = fogo, segurar parado = cratera, correr = água, bote =
+ * vento. Cada uma liga e desliga no SELETOR de ⚙ (todas ligadas por padrão);
+ * todas gastam fome. O raio da tempestade seca continua: é do ambiente.
  */
-let habilidadesTeste = lerPreferencia('galapago-habilidades') === '1';
-/** Rajada do pulo (habilidade de teste): força, raio e duração das fontes. */
-const PULO_VENTO = { fontes: 6, anel: 1.2, forca: 1.1, raio: 2.6, duracao: 1.6 };
+let habilidades: Seletor = seletorInicial(lerPreferencia);
+/**
+ * Rajada do bote (habilidade VENTO): força, raio e duração das fontes. A força
+ * é 2× a de um vendaval (E2b): o clima VENTANIA multiplica o campo por 2,0 e
+ * a rajada do campo base tem força 0,55, então o vendaval é ≈ 1,1 e o bote
+ * sopra a 2,2 (antes 1,1, "fraco demais").
+ */
+const PULO_VENTO = { fontes: 6, anel: 1.2, forca: 2.2, raio: 2.6, duracao: 1.6 };
+/** E2b: folga do dedo para acertar um tocável (px da sim; 32 px = 1 m). */
+const FOLGA_TOQUE_PX = 26;
+/** E2b: a comida marcada (ponto de mundo, m) — não é alvo do corpo, só marca. */
+let comidaMarcada: { id: string; x: number; z: number } | null = null;
+/**
+ * E2b: o predador e a presa do perigo como ALVOS do corpo (o tiro e o bote
+ * miram e esbarram neles). A posição é a do quadro (px da sim); o esbarrão
+ * do tiro e do bote empurra o predador; a presa só é pega pelo bote (evento).
+ */
+const bichosAlvo: AlvoReativo[] = (['predador', 'presa'] as const).map((quem) => ({
+  pos: { x: 0, y: 0 },
+  raio: quem === 'predador' ? 14 : 8,
+  alvoVisivel: () => !!perigoView?.bicho(quem),
+  empurrar: (dir: Vec2, forca: number) => {
+    if (quem === 'predador') perigoView?.esbarrao('predador', dir.x, dir.y, forca / PX);
+  },
+}));
+const ID_BICHO = { predador: 'reativo:0', presa: 'reativo:1' } as const;
 let ultimoCarimbo: Vec2 | null = null;
 /** Posição da criatura no quadro anterior: mede a velocidade real da marcha. */
 const posAnterior: Vec2 = { x: 0, y: 0 };
@@ -1175,6 +1202,40 @@ function quadroDoPerigo(dt: number): void {
   }, mundoDoPerigo);
 }
 
+/**
+ * E2b — correr = ÁGUA: correndo (sprint ou cauda) na superfície, com a ÁGUA
+ * ligada no seletor e fome para a habilidade, ela corre por cima da água
+ * (sem vau, sem nado) e, no seco, deixa rastro de água.
+ */
+function correSobreAgua(): boolean {
+  return !!corpo && habilidades.agua && corpo.correndo() && corpo.camada === 'superficie' && sobrevivencia.podeHabilidade();
+}
+
+/** A lâmina d'água (topo) no ponto de mundo; sem água, -∞. */
+function laminaEm(x: number, z: number): number {
+  const i = indiceAguaEm(x, z);
+  if (i < 0 || !agua || agua.agua[i] <= 0.01) return -Infinity;
+  return agua.chao[i] + agua.agua[i];
+}
+
+/** E2b: o rastro de água da corrida (a cada `RASTRO_AGUA.passo_s`, gasta fome por segundo). */
+const RASTRO_AGUA = { passo_s: 0.25, volume: 0.12, raio: 0.7 };
+let rastroAguaT = 0;
+function rastroDeAgua(dt: number): void {
+  if (!corpo || !mundo || !agua || !correSobreAgua() || corpo.noAr()) {
+    rastroAguaT = 0;
+    return;
+  }
+  if (!sobrevivencia.habilidadeContinua(dt)) return;
+  rastroAguaT += dt;
+  if (rastroAguaT < RASTRO_AGUA.passo_s) return;
+  rastroAguaT = 0;
+  const l = localDe(corpo.pos);
+  // no seco deixa rastro; sobre a água só corre por cima
+  if (profundidadeAguaEm(l.x, l.y) > 0.05) return;
+  agua.adicionarAgua(mundo.celulaDe(corpo.pos), RASTRO_AGUA.volume, RASTRO_AGUA.raio);
+}
+
 /** Profundidade da água (fixa ou viva) na célula do ponto de mundo. */
 function profundidadeAguaEm(x: number, z: number): number {
   const i = indiceAguaEm(x, z);
@@ -1453,10 +1514,121 @@ function processar(evs: EventoGesto[]): void {
       continue;
     }
     const pm = pontosMundo(ev.pontos);
+    if (ev.gesto === 'toque') {
+      tratarToque(pm[pm.length - 1] ?? null);
+      continue;
+    }
     const cmd = traduzir({ ...ev, pontos_mundo: pm, alvo: pm[pm.length - 1] ?? corpo.pos }, gestosJson.mapa);
     if (!cmd || !sobrevivencia.comando(cmd.acao)) continue;
     corpo.comandar(cmd as ComandoCorpo, mundo, alvos);
   }
+}
+
+/**
+ * E2b — os TOCÁVEIS de agora (px da sim): o predador e a presa (inimigos, com
+ * SOBREVIVÊNCIA), a comida marcada (ou a que estiver sob o dedo) e o próprio
+ * animal. `ponto` acha a comida sob o dedo (o comível mais perto, ao alcance).
+ */
+function tocaveisAgora(ponto: Vec2 | null): Tocavel[] {
+  const out: Tocavel[] = [];
+  if (!corpo) return out;
+  for (const quem of ['predador', 'presa'] as const) {
+    const b = perigoView?.bicho(quem);
+    if (b) out.push({ id: ID_BICHO[quem], tipo: 'inimigo', pos: simDeMundo(b.x, b.z), raio: quem === 'predador' ? 14 : 8 });
+  }
+  if (comidaMarcada) out.push({ id: comidaMarcada.id, tipo: 'comida', pos: simDeMundo(comidaMarcada.x, comidaMarcada.z), raio: 6 });
+  if (ponto && sobrevivencia.ligada() && tempo) {
+    const l = localDe(ponto);
+    const achado = procurarComida(l.x, alturaChaoEm({ x: l.x, z: l.y }), l.y, fracaoDoAno(tempo.estado()), 0.9, 2.2);
+    if (achado) {
+      const id = `comida:${achado.x.toFixed(2)},${achado.z.toFixed(2)}`;
+      if (id !== comidaMarcada?.id) out.push({ id, tipo: 'comida', pos: simDeMundo(achado.x, achado.z), raio: 6 });
+    }
+  }
+  out.push({ id: 'animal', tipo: 'animal', pos: { ...corpo.pos }, raio: 12 });
+  return out;
+}
+
+/** Ponto de mundo (m) → px da sim (local da janela). */
+function simDeMundo(x: number, z: number): Vec2 {
+  return { x: (x - origemMundo.x) * PX, y: (z - origemMundo.y) * PX };
+}
+
+/**
+ * E2b — o TOQUE só vale num alvo válido: marca (trava de mira), desmarca
+ * (de novo no marcado) ou, com um inimigo marcado, ATIRA (fogo, se ligado no
+ * seletor). Toque no vazio não anda nem faz nada. Cada ação custa sono.
+ */
+function tratarToque(pontoEvento: Vec2 | null): void {
+  if (!corpo || !mundo) return;
+  // o retrato do instante em que o dedo saiu (até 1 s antes), senão o de agora
+  const solto = toqueSolto && nowMs() - toqueSolto.t < 1000 ? toqueSolto : null;
+  toqueSolto = null;
+  const ponto = solto ? solto.ponto : pontoEvento;
+  const tocaveis = solto ? solto.tocaveis : tocaveisAgora(ponto);
+  const r = resolverToque(ponto, tocaveis, corpo.marcaId, FOLGA_TOQUE_PX);
+  ultimoToque = { ponto, tocaveis: tocaveis.map((t) => `${t.id}@${t.pos.x.toFixed(0)},${t.pos.y.toFixed(0)}`), acao: r.acao };
+  if (r.acao === 'nada') return;
+  if (!sobrevivencia.comando(r.acao)) return;
+  if (r.acao === 'marcar') {
+    corpo.marcar(r.id);
+    const t = tocaveis.find((x) => x.id === r.id);
+    comidaMarcada = r.tipo === 'comida' && t
+      ? { id: r.id, x: origemMundo.x + t.pos.x / PX, z: origemMundo.y + t.pos.y / PX }
+      : null;
+    return;
+  }
+  if (r.acao === 'desmarcar') {
+    corpo.marcar('');
+    comidaMarcada = null;
+    return;
+  }
+  // tiro = fogo: desligado no seletor (ou fome zerada), não há tiro.
+  if (!habilidades.fogo || !sobrevivencia.podeHabilidade()) return;
+  const resp = corpo.comandar({ acao: 'tiro', alvo: corpo.pos, pontos: [], direcao: { x: 0, y: 0 }, alcance: 0, gesto: 'toque' } as ComandoCorpo, mundo, alvos);
+  if (resp.startsWith('ok')) sobrevivencia.habilidade('fogo');
+}
+
+/**
+ * E2b — um quadro da marca: os bichos andam (os alvos seguem) e a marca sai
+ * sozinha quando o alvo some (o bicho foi embora, morreu, a comida foi comida).
+ */
+function quadroDaMarca(): void {
+  if (!corpo) return;
+  for (const quem of ['predador', 'presa'] as const) {
+    const b = perigoView?.bicho(quem);
+    const a = bichosAlvo[quem === 'predador' ? 0 : 1];
+    if (b) a.pos = simDeMundo(b.x, b.z);
+  }
+  sincronizarAlvos(alvos, bichosAlvo);
+  if (corpo.marcaId === '') return;
+  if (comidaMarcada && corpo.marcaId === comidaMarcada.id) {
+    // a comida comida (ou fora da época) deixa de existir sob a marca
+    if ((marcaQuadros = (marcaQuadros + 1) % 15) !== 0) return;
+    const l = { x: comidaMarcada.x, z: comidaMarcada.z };
+    const ainda = tempo ? procurarComida(l.x, alturaChaoEm(l), l.z, fracaoDoAno(tempo.estado()), 0.3, 2.2) : null;
+    if (!ainda || !sobrevivencia.ligada()) {
+      corpo.marcar('');
+      comidaMarcada = null;
+    }
+    return;
+  }
+  if (!marcaValida(corpo.marcaId, tocaveisAgora(null))) corpo.marcar('');
+}
+let marcaQuadros = 0;
+/** E2b: o último toque resolvido (conferência no navegador). */
+let ultimoToque: unknown = null;
+let ultimoImpacto: unknown = null;
+/** E2b: o ponto e os tocáveis do instante em que o dedo do toque saiu. */
+let toqueSolto: { ponto: Vec2 | null; tocaveis: Tocavel[]; t: number } | null = null;
+
+/** E2b: liga ou desliga uma habilidade do seletor (e grava). */
+document.getElementById('chamarBichos')?.addEventListener('click', () => perigoView?.chamar());
+
+function trocarHabilidade(h: Habilidade): void {
+  habilidades = { ...habilidades, [h]: !habilidades[h] };
+  gravarPreferencia(chaveHabilidade(h), habilidades[h] ? '1' : '0');
+  hud.setHabilidades(habilidades);
 }
 
 /**
@@ -1648,8 +1820,7 @@ function ambienteDoFogo(dt: number): AmbienteFogo {
  */
 function atualizarFogo(dt: number): void {
   if (!fogo || !mundo || !corpo) return;
-  if (OTIM.fogoApagado && fogo.nAtivos === 0 &&
-      !(habilidadesTeste && corpo.correndo() && !corpo.noAr() && corpo.camada === 'superficie' && sobrevivencia.podeHabilidade())) {
+  if (OTIM.fogoApagado && fogo.nAtivos === 0) {
     // L1.6: fogo apagado. O subpasso vazio não lê o ambiente; só a chuva
     // recente anda (a mesma conta) e o raio é sorteado igual (mesmo RNG).
     const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dt, fogo.largura, fogo.altura);
@@ -1666,10 +1837,6 @@ function atualizarFogo(dt: number): void {
     return;
   }
   const amb = ambienteDoFogo(dt);
-  // E1b: o fogo da corrida gasta fome; com a fome zerada não acende.
-  if (habilidadesTeste && corpo.correndo() && !corpo.noAr() && corpo.camada === 'superficie' && sobrevivencia.habilidadeContinua(dt)) {
-    fogo.acender(mundo.celulaDe(corpo.pos), amb, agua ?? undefined);
-  }
   const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dt, fogo.largura, fogo.altura);
   if (raio) fogo.acender(raio, amb, agua ?? undefined);
   fogo.passo(dt, amb, agua ?? undefined);
@@ -1684,7 +1851,7 @@ function refazerAlvos(nova: MapaGerado, vegetacao: VegetacaoMapa): void {
   if (!corpo || !mundo) return;
   alvos = montarAlvos(
     alvosDaJanela(nova.origem, vegetacao, nova.largura, nova.altura),
-    [],
+    bichosAlvo,
     mundo
   );
   const mirado = corpo.miraFinalId;
@@ -2066,11 +2233,6 @@ function atualizarJanela(): void {
   coordenador?.atualizarJanela();
 }
 
-function toggleHabilidades(): void {
-  habilidadesTeste = !habilidadesTeste;
-  gravarPreferencia('galapago-habilidades', habilidadesTeste ? '1' : '0');
-  hud.setHabilidades(habilidadesTeste);
-}
 
 function aplicarQualidade(): void {
   const p = PERFIS[qualidade];
@@ -2397,7 +2559,8 @@ function syncViews(dt: number): void {
   ossosFrescos = false;
   if (!world || !mundo || !corpo) return;
   const local = localDe(corpo.pos);
-  const chaoY = alturaCorpoEm({ x: local.x, z: local.y });
+  // E2b: correndo com a ÁGUA ligada ela corre POR CIMA da água (na lâmina).
+  const chaoY = correSobreAgua() ? Math.max(alturaCorpoEm({ x: local.x, z: local.y }), laminaEm(local.x, local.y)) : alturaCorpoEm({ x: local.x, z: local.y });
   const y = chaoY + corpo.z / PX;
   world.wolf.root.position.set(local.x, y - world.wolf.foot, local.y);
   world.wolf.root.rotation.y = Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y);
@@ -2576,13 +2739,14 @@ function loop(now: number): void {
   }
   // E1: fome, sede, sono e vida (`sobrevivencia.ts`); desligada, não faz nada.
   sobrevivencia.quadro(dt, acaoDoCorpo({
-    nadando: profundidadeAguaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX) >= PROF_NADO,
+    nadando: !correSobreAgua() && profundidadeAguaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX) >= PROF_NADO,
     correndo: corpo.correndo(), andando: corpo.emDeslocamento(), trotando: corpo.trotando(),
   }));
   // E5 + E1b: fase, sprint pela sede e bloqueios do trecho zerado no corpo.
   sobrevivencia.aplicarCorpo(corpo);
   // E4: predador, presa e o fogo que queima (`perigo_view.ts`); desligada, nada.
   if (!pausa) quadroDoPerigo(dt);
+  quadroDaMarca();
   desempenho.marca(F.corpo);
   // O streaming vem DEPOIS do passo (o corpo já se moveu) e ANTES dos efeitos
   // desta fatia: depósitos, marcas e tiros nascem na janela nova.
@@ -2604,15 +2768,20 @@ function loop(now: number): void {
   pulsoAgua = eventosCorpo.includes('pulo:on') || eventosCorpo.includes('pulo:off') || eventosCorpo.includes('pulo:auto');
   // E1b: o pulo gasta sede; cada habilidade gasta fome e não sai com ela zerada.
   sobrevivencia.eventosCorpo(eventosCorpo);
-  if (eventosCorpo.includes('pulo:on') && habilidadesTeste && sobrevivencia.habilidade('vento')) ventoDoPulo();
-  // O tiro abre a cratera no ponto de IMPACTO (alvo vivo ou fim da rota).
-  // A posição vem rebaseada após o shift acima, como a água do corpo.
+  // E2b: o bote solta o vento (se ligado no seletor; gasta fome).
+  const bote = eventosCorpo.includes('bote:on') || eventosCorpo.includes('bote:mira');
+  if (bote && habilidades.vento && sobrevivencia.habilidade('vento')) ventoDoPulo();
+  // E2b: o bote que cai sobre a presa a pega (e come); no predador, empurra.
+  if (eventosCorpo.includes('bote:acerto:' + ID_BICHO.presa)) perigoView?.esbarrao('presa', 0, 0, 0);
+  // E2b: segurar parado = cratera, à frente da criatura.
+  if (eventosCorpo.includes('cratera:pedido') && habilidades.cratera && sobrevivencia.habilidade('cratera')) editarRelevo('cratera');
+  // E2b: tiro = fogo — o impacto acende fogo (o gasto foi no toque). A
+  // posição vem rebaseada após o shift acima.
   for (const p of corpo.drenarImpactos()) {
-    if (habilidadesTeste && sobrevivencia.habilidade('cratera')) editarRelevo('cratera', { x: origemMundo.x + p.x / PX, z: origemMundo.y + p.y / PX });
+    if (fogo) ultimoImpacto = { celula: mundo.celulaDe(p), acendeu: fogo.acender(mundo.celulaDe(p), ambienteDoFogo(0), agua ?? undefined) };
   }
-  for (const d of corpo.drenarDepositos()) {
-    if (habilidadesTeste && sobrevivencia.habilidade('agua')) agua?.adicionarAgua(mundo.celulaDe(d.pos), d.volume, d.raio);
-  }
+  corpo.drenarDepositos();
+  rastroDeAgua(dt);
   aguaAcc = Math.min(aguaAcc + dt, 1 / 10);
   let passosAgua = 0;
   while (aguaAcc >= 1 / 30 && passosAgua < 3) {
@@ -2710,7 +2879,8 @@ function loop(now: number): void {
     world.grama?.atualizar(et.estacao, climaAgora);
   }
   pathView?.rotateMarker(time);
-  overlays?.update(corpo, alvos, time, paraCena, alturaChaoDeSim);
+  overlays?.update(corpo, alvos, time, paraCena, alturaChaoDeSim,
+    comidaMarcada && corpo.marcaId === comidaMarcada.id ? simDeMundo(comidaMarcada.x, comidaMarcada.z) : null);
   vento?.avancar(dt);
   if (vento && world) {
     // O clima escala a base do campo; as fontes de habilidade somam por cima.
@@ -2956,6 +3126,12 @@ function onUp(e: PointerEvent): void {
     if (pointers.size < 2) pinching = false;
     return;
   }
+  // E2b: o que estava sob o dedo AO SOLTAR (o toque só vira evento depois da
+  // janela do duplo, e o bicho anda nesse meio tempo).
+  if (gestos.ativo() && !gestos.desenhando() && !gestos.segurando()) {
+    const ponto = mundoDeTela({ x: e.clientX, y: e.clientY });
+    toqueSolto = { ponto, tocaveis: tocaveisAgora(ponto), t: nowMs() };
+  }
   processar(gestos.soltar(e.pointerId, { x: e.clientX, y: e.clientY }, nowMs()));
   // Idem: o laço desenha a rota no próximo quadro; o gesto apenas termina aqui.
 }
@@ -3041,7 +3217,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     // Vau (2026-12-04): na água a marcha cai com a profundidade.
     fatorVelocidade: (x, y) =>
       (superficie ? superficie.fatorVelocidade(origemMundo.x + x / PX, origemMundo.y + y / PX) : 1) *
-      fatorVau(profundidadeAguaEm(origemMundo.x + x / PX, origemMundo.y + y / PX)),
+      (correSobreAgua() ? 1 : fatorVau(profundidadeAguaEm(origemMundo.x + x / PX, origemMundo.y + y / PX))),
     ganhoEnergia: (x, y) =>
       superficie ? superficie.ganhoEnergia(origemMundo.x + x / PX, origemMundo.y + y / PX) : 0,
   };
@@ -3062,7 +3238,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   hud.setCameraAuto(cameraAuto);
   hud.setVelocidade(velocidade);
   hud.setSensTraco(sensTraco);
-  hud.setHabilidades(habilidadesTeste);
+  hud.setHabilidades(habilidades);
   hud.setClimaForcado(null);
   const inicial = tempo.estado();
   hud.setRelogio(`${formatarHora(inicial.hora)} · ${inicial.nomeEstacao}`, inicial.nomeFaseLua, rotuloData(inicial));
@@ -3173,8 +3349,8 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     },
     tempo,
     definirHabilidades: (on: boolean) => {
-      habilidadesTeste = on;
-      hud.setHabilidades(on);
+      habilidades = { fogo: on, cratera: on, agua: on, vento: on };
+      hud.setHabilidades(habilidades);
     },
     clima,
     ceu,
@@ -3185,6 +3361,39 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     },
     get alvos() {
       return alvos;
+    },
+    // E2b (conferência no navegador): a marca, o seletor e onde cada bicho
+    // aparece na tela (px do cliente), para tocar nele com um dedo real.
+    e2b: {
+      get marca() {
+        return corpo?.marcaId ?? '';
+      },
+      get habilidades() {
+        return { ...habilidades };
+      },
+      chamar: () => perigoView?.chamar(),
+      get pos() {
+        return corpo ? { ...corpo.pos, z: corpo.z } : null;
+      },
+      get tiros() {
+        return corpo?.efeitos.length ?? 0;
+      },
+      get ultimoToque() {
+        return ultimoToque;
+      },
+      get ultimoImpacto() {
+        return ultimoImpacto;
+      },
+      get fogosAtivos() {
+        return fogo?.nAtivos ?? 0;
+      },
+      naTela(quem: 'predador' | 'presa'): { x: number; y: number } | null {
+        const b = perigoView?.bicho(quem);
+        if (!b) return null;
+        const v = new THREE.Vector3(b.x, alturaCorpoEm({ x: b.x, z: b.z }) + 0.3, b.z).project(rig.camera);
+        const r = canvas.getBoundingClientRect();
+        return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+      },
     },
     get superficie() {
       return superficie;
@@ -3343,7 +3552,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
 
   alvos = montarAlvos(
     alvosDaJanela(mapaJanela.origem, vegetacao, mapaJanela.largura, mapaJanela.altura),
-    [],
+    bichosAlvo,
     mundo
   );
   // Puros do mapa: calculados enquanto os Workers preparam a cena (M-L3).

@@ -55,6 +55,7 @@ import {
   simplificar,
 } from './trajetoria';
 import { type Alvo, empurrar as empurrarAlvo, porId, posDe, reage } from './alvos';
+import { destinoDoBote } from './marca';
 
 const TAU = Math.PI * 2;
 /** Passo da varredura de TERRENO na rota (v0.11.2). */
@@ -112,6 +113,22 @@ export interface PularDef {
   buffer_s?: number;
   auto_padrao?: boolean;
   sprint_fator?: number;
+  /** E2b: o pulo manual é um BOTE (impulso para cima e para frente). */
+  bote?: BoteDef;
+}
+
+/** E2b — o BOTE (docs/conceito/nucleo.md#toque-marca-e-habilidades). */
+export interface BoteDef {
+  /** Comprimento do bote parado (px; 32 px = 1 m). */
+  distancia_px?: number;
+  /** Com alvo marcado a até `mira_x` × o comprimento, mira nele. */
+  mira_x?: number;
+  /** Raio concentrado do esbarrão do pouso (px). */
+  raio_acerto_px?: number;
+  /** Empurrão do esbarrão do bote (px). */
+  empurrao?: number;
+  /** Dano do bote (0..1 da vida do bicho), entre o esbarrão e a mordida. */
+  dano?: number;
 }
 
 export interface SprintDef {
@@ -224,7 +241,7 @@ export interface EfeitoTiro {
   tipo: 'tiro';
   pos: Vec2;
   dir: Vec2;
-  elemento: 'agua' | 'pedra';
+  elemento: 'agua' | 'pedra' | 'fogo';
   raio: number;
   andado: number;
   alcance: number;
@@ -346,6 +363,15 @@ export class Corpo {
   /** Impactos dos tiros dirigidos; a apresentação abre cratera no mundo. */
   impactos: Vec2[] = [];
   miraFinalId = ''; // adversário marcado pelo fim do caminho
+  /**
+   * E2b: a MARCA do toque — a trava de mira ("foque aqui"). O tiro e o bote
+   * miram nela; '' = nada marcado. Quem decide o toque é `sim/marca.ts`.
+   */
+  marcaId = '';
+  /** E2b: o bote em curso (o pulo manual), de onde para onde. */
+  _bote = false;
+  _boteDe: Vec2 = v2(0, 0);
+  _boteAte: Vec2 = v2(0, 0);
   _perseguindo = false;
   _perseguirT = 0;
   habilidade = ''; // habilidade de si mesmo em curso ("" = nenhuma)
@@ -693,7 +719,7 @@ export class Corpo {
       case 'ataque':
         return this._cmdAtaque();
       case 'pular':
-        return this._cmdPular(cmd);
+        return this._cmdPular(cmd, alvos);
       case 'habilidade':
         return this._cmdHabilidade(mundo);
       case 'tiro':
@@ -1170,7 +1196,7 @@ export class Corpo {
     return `ok: ${nome === 'ataque' ? 'atacando' : 'batendo'}`;
   }
 
-  _cmdPular(_cmd: Comando): string {
+  _cmdPular(_cmd: Comando, alvos: Alvo[] = []): string {
     if (this.camada === SUBSOLO) return 'recusado: no subsolo não dá para pular';
     if (this.bloqueio.pular) return 'recusado: sem sede';
     if ((this._recargas['pular'] ?? 0) > 0) return 'recusado: recarga';
@@ -1183,19 +1209,96 @@ export class Corpo {
       this.eventos.push('pulo:fila');
       return 'ok: pulo na fila';
     }
-    this._iniciarPulo();
-    return 'ok: pulando';
+    this._iniciarPulo(true, alvos);
+    return this._bote ? 'ok: bote' : 'ok: pulando';
   }
 
-  /** Começa o arco do pulo em si (fases em `dados/acoes.json`). */
-  _iniciarPulo(): void {
+  /**
+   * Começa o arco do pulo em si (fases em `dados/acoes.json`). `bote` (E2b):
+   * o pulo MANUAL é um bote — impulso para cima e para frente, parado também;
+   * o pulo automático do degrau segue o arco antigo, sem impulso.
+   */
+  _iniciarPulo(bote = false, alvos: Alvo[] = []): void {
     const d = this.defs.pular ?? { fases: [0.06, 0.42, 0.06], altura: 26 };
     const f = fasesDe(d, [0.06, 0.42, 0.06]);
     this._puloDur = Math.max(f[1], 0.1);
     this._puloT = this._puloDur;
     this._puloAltura = (d.altura ?? 26) * this.fatorPulo;
     this._puloDecolagem = { ...this.pos };
+    this._bote = false;
     this.eventos.push('pulo:on');
+    if (bote && d.bote) this._armarBote(d, alvos);
+  }
+
+  /** Comprimento do bote agora: base × fase (E5) × embalo da corrida. */
+  comprimentoBote(): number {
+    const d = this.defs.pular;
+    const base = (d?.bote?.distancia_px ?? 0) * this.fatorPulo;
+    const correndo = this._fatorSprint() > 1.001;
+    return base * (correndo ? Math.max(d?.sprint_fator ?? 1, 1) : 1);
+  }
+
+  /**
+   * E2b — o BOTE: escolhe o destino (alvo marcado perto → cai nele; senão
+   * reto na direção em que vai) e o corpo voa até lá durante o arco.
+   */
+  _armarBote(d: PularDef, alvos: Alvo[]): void {
+    let dir = this.olhar;
+    if (this.emRota()) dir = this._tangenteEmRota(this.rotaT);
+    else if (this._diretaAtiva && length(this._dirSuave) > 0.01) dir = this._dirSuave;
+    if (length(dir) < 0.01) dir = this.olhar;
+    const marcado = this.marcaId ? porId(alvos, this.marcaId) : null;
+    const r = destinoDoBote(this.pos, dir, this.comprimentoBote(), d.bote?.mira_x ?? 1.5, marcado ? marcado.pos : null);
+    this._bote = true;
+    this._boteDe = { ...this.pos };
+    this._boteAte = r.ate;
+    const v = sub(r.ate, this.pos);
+    if (length(v) > 0.5) this.olhar = normalized(v);
+    this.eventos.push(r.mirou ? 'bote:mira' : 'bote:on');
+  }
+
+  /** Um quadro do voo do bote: a posição segue a reta de-até pelo arco. */
+  _voarBote(mundo: Mundo): void {
+    const u = 1 - this._puloT / Math.max(this._puloDur, 0.001);
+    const ideal = add(this._boteDe, mul(sub(this._boteAte, this._boteDe), clamp(u, 0, 1)));
+    if (mundo.dentro(mundo.celulaDe(ideal))) this.pos = ideal;
+  }
+
+  /**
+   * O pouso do bote: se a célula não é andável (objeto, falésia), recua pela
+   * linha do salto até a última andável; depois, o ESBARRÃO concentrado em
+   * quem estiver no raio do pouso (o empurrão do bote é maior que o da batida).
+   */
+  _pousarBote(mundo: Mundo, alvos: Alvo[]): void {
+    this._bote = false;
+    if (!mundo.andavel(mundo.celulaDe(this.pos), this.camada)) {
+      const de = this._boteDe;
+      const total = distance(de, this.pos);
+      const dir = total > 0.01 ? normalized(sub(this.pos, de)) : ZERO();
+      let ok = { ...de };
+      for (let s = 0; s <= total; s += 4) {
+        const p = add(de, mul(dir, s));
+        if (mundo.andavel(mundo.celulaDe(p), this.camada)) ok = p;
+      }
+      this.pos = ok;
+    }
+    const b = this.defs.pular?.bote;
+    const raio = b?.raio_acerto_px ?? 20;
+    for (const a of alvos) {
+      if (!reage(a)) continue;
+      if (distance(this.pos, a.pos) > raio + a.raio) continue;
+      let dir = sub(a.pos, this.pos);
+      if (length(dir) < 0.5) dir = this.olhar;
+      empurrarAlvo(alvos, a.id, normalized(dir), b?.empurrao ?? 40);
+      this.eventos.push('bote:acerto:' + a.id);
+    }
+  }
+
+  /** E2b: marca um alvo (trava de mira) ou desmarca com ''. */
+  marcar(id: string): void {
+    if (this.marcaId === id) return;
+    this.marcaId = id;
+    this.eventos.push(id ? 'marca:' + id : 'marca:');
   }
 
   /**
@@ -1207,22 +1310,9 @@ export class Corpo {
   _cmdTiro(_cmd: Comando, alvos: Alvo[]): string {
     if (this._cargaAtiva) return 'ok: carregando';
     if ((this._recargas['tiro'] ?? 0) > 0) return 'recusado: recarga';
+    // E2b: sem alvo MARCADO (vivo) não há tiro — nem para o fim da rota.
+    if (this.marcaId === '' || !porId(alvos, this.marcaId)) return 'recusado: sem alvo marcado';
     this._capturarCarga();
-    if (this._cargaAlvoId !== '' && !porId(alvos, this._cargaAlvoId)) this._cargaAlvoId = '';
-    if (this._cargaAlvoId === '' && !this._cargaTemDestino) {
-      this._zerarCarga();
-      // Sem alvo nem caminho, o toque PARADO solta água do próprio corpo.
-      // Inércia/vagar ainda são movimento: não criam água sem querer.
-      if (this.emDeslocamento()) return 'recusado: sem destino';
-      this.depositos.push({
-        pos: { ...this.pos },
-        volume: this._combate.tiro_agua_volume ?? 0.35,
-        raio: this._combate.tiro_agua_raio ?? 0.9,
-      });
-      this._recargas['tiro'] = this._combate.tiro_recarga_s ?? 1.0;
-      this.eventos.push('agua:corpo');
-      return 'ok: água';
-    }
     // v0.19: TEMPO 0 = INSTANTÂNEO (tiro base sai agora, sem estado de carga)
     if (this.cargaTiroS <= 0.001) {
       this._dispararCarga(alvos);
@@ -1244,7 +1334,7 @@ export class Corpo {
       tipo: 'tiro',
       pos: { ...this.pos },
       dir: { ...dir },
-      elemento: 'pedra', // tiro de cratera: nunca leva água
+      elemento: 'fogo', // E2b: tiro = fogo (acende onde cai)
       raio: (this._combate.tiro_raio ?? 9) * this._escalaCarga(c, 'tiro_carga_raio_x'),
       andado: 0,
       alcance,
@@ -1299,11 +1389,10 @@ export class Corpo {
 
   /** Copia o DESTINO FINAL do caminho e o alvo marcado no começo da carga. */
   _capturarCarga(): void {
-    this._cargaTemDestino = this.emRota();
-    this._cargaDestino = this._cargaTemDestino
-      ? { ...this.rota[this.rota.length - 1] }
-      : ZERO();
-    this._cargaAlvoId = this.miraFinalId;
+    // E2b: o tiro mira só a MARCA do toque (não o fim da rota)
+    this._cargaTemDestino = false;
+    this._cargaDestino = ZERO();
+    this._cargaAlvoId = this.marcaId;
   }
 
   /** Começa a CARGA: o corpo para e `_cargaT` cresce até `cargaTiroS`. */
@@ -1360,6 +1449,13 @@ export class Corpo {
     if (this.habilidadeAtiva()) return 'recusado: habilidade em curso';
     if ((this._recargas['habilidade'] ?? 0) > 0) return 'recusado: recarga';
     const nome = this.defs.habilidade?.nome ?? 'cavar';
+    // E2b: segurar parado = CRATERA (o escavar antigo saiu do gesto); quem
+    // abre a cratera no relevo é a apresentação, no evento.
+    if (nome === 'cratera') {
+      this._recargas['habilidade'] = this.defs.habilidade?.recarga ?? 0.4;
+      this.eventos.push('cratera:pedido');
+      return 'ok: cratera';
+    }
     if (nome === 'cavar') return this._cmdCavar(mundo);
     if (!this._temDef(nome)) return `recusado: habilidade desconhecida (${nome})`;
     const d = this.acaoDef(nome);
@@ -1392,7 +1488,7 @@ export class Corpo {
     for (const k of Object.keys(this._recargas)) {
       this._recargas[k] = Math.max(0, this._recargas[k] - dt);
     }
-    this._atualizarPulo(dt, mundo);
+    this._atualizarPulo(dt, mundo, alvos);
     this._atualizarAtaque(dt);
     this._atualizarHabilidade(dt);
     this._atualizarEfeitos(dt, alvos);
@@ -1429,6 +1525,11 @@ export class Corpo {
     if (this.atordoadoT > 0) return;
     // E1b: apagada (sono zerado), ela fica deitada onde está.
     if (this.bloqueio.quieta) return;
+    // E2b: no ar do bote quem move é o próprio bote; a rota espera o pouso
+    if (this._bote) {
+      this._checarMarcas(alvos);
+      return;
+    }
     // pausa curta do tiro: para para atirar e depois segue
     if (this._pausaT > 0) {
       this._pausaT = Math.max(this._pausaT - dt, 0);
@@ -2263,7 +2364,7 @@ export class Corpo {
     this._autoEspera = 1.0;
   }
 
-  _atualizarPulo(dt: number, mundo?: Mundo): void {
+  _atualizarPulo(dt: number, mundo?: Mundo, alvos: Alvo[] = []): void {
     this._puloFilaT = Math.max(this._puloFilaT - dt, 0);
     if (this._puloT <= 0) {
       this.z = 0;
@@ -2272,15 +2373,19 @@ export class Corpo {
     this._puloT = Math.max(this._puloT - dt, 0);
     const u = 1 - this._puloT / Math.max(this._puloDur, 0.001);
     this.z = Math.sin(Math.PI * u) * this._puloAltura;
+    // E2b: o bote voa sozinho pela reta de-até (a rota espera o pouso)
+    if (this._bote && mundo) this._voarBote(mundo);
     if (this._puloT <= 0) {
       this.z = 0;
       if (mundo) this._validarPouso(mundo);
+      if (this._bote && mundo) this._pousarBote(mundo, alvos);
+      this._bote = false;
       this._recargas['pular'] = this.defs.pular?.recarga ?? 0.08;
       this.eventos.push('pulo:off');
-      // o pulo PEDIDO durante o ar sai NESTE quadro (emenda o próximo)
+      // o pulo PEDIDO durante o ar sai NESTE quadro (emenda o próximo bote)
       if (this._puloFilaT > 0) {
         this._puloFilaT = 0;
-        this._iniciarPulo();
+        this._iniciarPulo(true, alvos);
       }
     }
   }

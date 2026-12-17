@@ -10,6 +10,7 @@ type Ground = (q: Vec2) => number;
 
 const GOLD = 0xffe066;
 const BLUE = 0x59cfe0;
+const FOGO = 0xff7a2a;
 
 export class Overlays {
   private readonly charge: THREE.Mesh;
@@ -17,6 +18,8 @@ export class Overlays {
   private readonly attack: THREE.Group;
   private readonly marks: THREE.Group[] = [];
   private readonly shots: THREE.Mesh[] = [];
+  /** E2b: a MARCA do toque (trava de mira) — anel vermelho, por cima de tudo. */
+  private readonly marca: THREE.Mesh;
 
   constructor(scene: THREE.Scene) {
     this.charge = new THREE.Mesh(
@@ -27,6 +30,15 @@ export class Overlays {
     this.charge.visible = false;
     this.charge.renderOrder = 4;
     scene.add(this.charge);
+
+    this.marca = new THREE.Mesh(
+      new THREE.RingGeometry(0.62, 0.78, 32),
+      new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+    );
+    this.marca.rotation.x = -Math.PI / 2;
+    this.marca.visible = false;
+    this.marca.renderOrder = 6;
+    scene.add(this.marca);
 
     this.hit = new THREE.Mesh(
       new THREE.RingGeometry(0.34, 0.55, 24),
@@ -81,7 +93,7 @@ export class Overlays {
     }
   }
 
-  update(corpo: Corpo, alvos: Alvo[], time: number, local: Local, ground: Ground): void {
+  update(corpo: Corpo, alvos: Alvo[], time: number, local: Local, ground: Ground, marcaExtra: Vec2 | null = null): void {
     const cl = local(corpo.pos);
     // L1.5: a altura do corpo só é lida se carga, atingido ou golpe aparecem
     // (o mesmo número, sem a conta do chão nos quadros sem nenhum deles).
@@ -128,6 +140,15 @@ export class Overlays {
       const a = porId(alvos, corpo.miraFinalId);
       if (a) putMark(a.pos);
     }
+    // E2b: a MARCA do toque (trava de mira) no alvo marcado; a comida marcada
+    // vem de fora (não é alvo do corpo). Pulsa devagar para ler de longe.
+    const pm = corpo.marcaId ? porId(alvos, corpo.marcaId)?.pos ?? marcaExtra : null;
+    this.marca.visible = !!pm;
+    if (pm) {
+      const l = local(pm);
+      this.marca.position.set(l.x, ground(pm) + 0.06, l.z);
+      this.marca.scale.setScalar(1 + Math.sin(time * 4) * 0.08);
+    }
     while (mi < this.marks.length) this.marks[mi++].visible = false;
 
     let si = 0;
@@ -138,7 +159,7 @@ export class Overlays {
       m.visible = true;
       m.position.set(l.x, ground(e.pos) + 0.45 + Math.sin(time * 12) * 0.06, l.z);
       m.scale.setScalar(Math.max(0.2, e.raio / 32));
-      (m.material as THREE.MeshBasicMaterial).color.setHex(e.elemento === 'agua' ? BLUE : GOLD);
+      (m.material as THREE.MeshBasicMaterial).color.setHex(e.elemento === 'agua' ? BLUE : e.elemento === 'fogo' ? FOGO : GOLD);
     }
     while (si < this.shots.length) this.shots[si++].visible = false;
   }

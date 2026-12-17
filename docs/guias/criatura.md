@@ -24,11 +24,13 @@ esqueleto ([conceito](../conceito/nucleo.md#esqueleto-jogável)).
   com a perna dobrando até ela (L17,
   [água](agua.md#pegadas-na-lama-p1)); a velocidade de jogo não mudou. O terreno freia a marcha: neve funda −35%, lama
   do banhado −25% ([água](agua.md#pântano-completo-r4)) e, na água, o vau.
-- Toque simples com destino: tiro carregado, dirigido ao alvo marcado ou fim
-  da rota. Dois toques: pulo; o pouso, manual ou automático, segue a regra
-  do relevo (até `puloSobe` acima da decolagem, nunca na falésia) e, fora
-  dela, recua pela linha do salto até o pouso válido. Segurar com rota: sprint com gasto de energia;
-  segurar parado em terreno escavável: escavar. Pinça controla zoom (altura
+- **Toque, marca e habilidades (E2b):** o toque só vale num alvo válido e
+  **marca**; com um inimigo marcado, o toque fora de tocável **atira** (tiro
+  carregado, só no alvo marcado); andar é só pelo traço. Dois toques: **bote**;
+  o pouso, manual ou automático, segue a regra do relevo (até `puloSobe`
+  acima da decolagem, nunca na falésia) e, fora dela, recua pela linha do
+  salto até o pouso válido. Segurar com rota: sprint; segurar parado:
+  cratera (o escavar saiu do gesto). Ver [abaixo](#toque-marca-e-habilidades-e2b). Pinça controla zoom (altura
   ortográfica de 6 a 18,75, partida na máxima; o pitch segue a reta de
   `pitchDaAltura`, ≈ −50,8° longe — faixa do operador em
   2026-12-15, antes 8 a 25 com partida em 18,75). **Vista íntima**
@@ -123,8 +125,8 @@ não fecha as outras:
 | categoria | botões |
 |---|---|
 | IMAGEM E DESEMPENHO | MODO: NATURAL / ARTÍSTICO (EM CONSTRUÇÃO) ([web](web.md#modo-natural-e-artístico)) |
-| CONTROLE E CÂMERA | CÂMERA AUTO, PULO AUTO, HABILIDADES DE TESTE |
-| SOBREVIVÊNCIA | SOBREVIVÊNCIA (OFF por padrão), RELÓGIO DE TESTE, REPOR FOME, SEDE E SONO (TESTE) |
+| CONTROLE E CÂMERA | CÂMERA AUTO, PULO AUTO, seletor de HABILIDADES (FOGO · TIRO, CRATERA · SEGURAR PARADO, ÁGUA · CORRER, VENTO · BOTE) |
+| SOBREVIVÊNCIA | SOBREVIVÊNCIA (OFF por padrão), RELÓGIO DE TESTE, REPOR FOME, SEDE E SONO (TESTE), CHAMAR PREDADOR E PRESA (TESTE) |
 | TEMPO E CLIMA | ACELERADOR, CLIMA |
 | MUNDO E SAVE | SEMENTE / TROCAR SEMENTE; RELEVO EDITADO / APAGAR EDIÇÕES |
 | MEDIÇÃO E TESTES | PAINEL DEBUG, ESPERAR GPU, TESTE DE GPU, GRAVAR DADOS, COPIAR REGISTRO; TESTES DA VERSÃO ([web](web.md#testes-da-versão)); SOMBRA (TESTE) |
@@ -137,10 +139,10 @@ mexe a câmera. Comportamento em
 
 ## Opções de teste
 
-**HABILIDADES DE TESTE** começa desligada e persiste em `localStorage`.
-Ao ligar: tiro faz cratera, tiro de água alimenta o campo, sprint acende fogo
-e pulo lança vento. A habilidade desligada não desliga clima natural, raios ou
-os próprios sistemas de mundo. **CLIMA: AUTO** fica nas opções como comando
+O **seletor de HABILIDADES** (E2b) substitui o antigo HABILIDADES DE TESTE:
+quatro chaves, **ligadas por padrão**, cada uma em `galapago-hab-<nome>`
+([abaixo](#toque-marca-e-habilidades-e2b)). A habilidade desligada não
+desliga clima natural, raios ou os próprios sistemas de mundo. **CLIMA: AUTO** fica nas opções como comando
 de forçar estado para examinar a cena, não por essa chave. O menu não tem
 botões de gerar cratera/aterro; mantém **APAGAR EDIÇÕES**. Partículas ficam
 sempre ligadas. Em **MEDIÇÃO E TESTES**, **PAINEL DEBUG** abre o painel de números
@@ -179,14 +181,14 @@ números provisórios no bloco `barra` de
   separada**, os três trechos são a energia.
 - **Receitas** (por dia de jogo de 386 s reais; o pulo e as habilidades por
   vez): **sede = movimento** (parado 0,15, andando 0,4, trote 0,55, sprint
-  2,4, nado 0,9; pulo 0,015); **fome = habilidades** (cratera e vento 0,04,
-  água 0,03, fogo da corrida 0,015 por segundo; andar puxa só um pouco, 0,25
-  por dia); **sono = estar acordada** (0,35 por dia) **e cada comando** do
+  2,4, nado 0,9; **bote 0,04**, pulo automático 0,015); **fome =
+  habilidades** (cratera e vento 0,04, fogo do tiro 0,03, água da corrida
+  0,015 por segundo; andar puxa só um pouco, 0,25 por dia); **sono = estar acordada** (0,35 por dia) **e cada comando** do
   jogador (0,003 por gesto; soltar o segurar não conta). Andando sem beber,
   a sede zera em 2,5 dias (≈ 16 min); parada, o sono em ≈ 18 min.
 - **Trecho zerado** tira a vida inteira em meio dia de jogo (somam), anula a
-  regeneração e bloqueia: **fome** — as habilidades de teste não saem (nem
-  gastam); **sede** — não corre (o sprint para na hora) nem pula, e andar
+  regeneração e bloqueia: **fome** — as habilidades não saem (nem
+  gastam; o tiro não sai); **sede** — não corre (o sprint para na hora) nem dá o bote, e andar
   sai a 0,6× (ação fraca); **sono** — ela **apaga**: deita onde está, ignora
   traço e toques (APAGOU DE SONO, APAGADA na linha) e só volta a obedecer
   com o sono em 25 %.
@@ -213,10 +215,64 @@ números provisórios no bloco `barra` de
   `galapago-bola-de-pelo` do E1 é apagada no boot.
 - No corpo ([`sim/corpo.ts`](../../web/src/sim/corpo.ts)): `bloqueio`
   (`correr`, `pular`, `quieta`); no `main.ts`, cada gesto passa por
-  `sobrevivencia.comando` e cada habilidade de teste por
-  `sobrevivencia.habilidade`.
+  `sobrevivencia.comando` e cada habilidade por
+  `sobrevivencia.habilidade`. As receitas do E2b (bote, fogo do tiro, água
+  da corrida) estão em [toque, marca e habilidades](#toque-marca-e-habilidades-e2b).
 - O registro (COPIAR REGISTRO) traz `sobrevivencia` com os valores, os
   `icones` acesos, `apagada` e a `escala` do lobo.
+
+## Toque, marca e habilidades (E2b)
+
+Refaz o controle pelo [conceito](../conceito/nucleo.md#toque-marca-e-habilidades)
+(2026-12-17). Regra pura em [`sim/marca.ts`](../../web/src/sim/marca.ts)
+(toque, marca, seletor, destino do bote) e no
+[`corpo`](../../web/src/sim/corpo.ts) (`marcaId`, bote, tiro, cratera);
+números no bloco `pular.bote` de [`acoes.json`](../../dados/acoes.json) e
+nas receitas `bote`, `fogo` e `agua` de
+[`necessidades.json`](../../dados/necessidades.json). Testes em
+[`e2b_controle.test.ts`](../../web/tests/e2b_controle.test.ts).
+
+- **O toque marca, não anda.** Toque simples só vale num **tocável** (folga
+  de 26 px ≈ 0,8 m do dedo): o **predador** e a **presa** do E4 (inimigos), a
+  **comida** ao alcance (fruto maduro ou caído, planta de chão, cogumelo; com
+  SOBREVIVÊNCIA) e o **próprio animal** (no E2b não faz nada: dormir é do
+  E3b). Toque no vazio não cria caminho nem solta água: **andar é só pelo
+  traço**. O teclado (WASD) segue igual.
+- **A marca é uma trava de mira** (anel dourado no alvo): tocar de novo no
+  marcado desmarca, tocar noutro troca; ela sai sozinha quando o alvo some
+  (o bicho foi embora ou morreu, a comida foi comida). Comida marcada não
+  leva tiro e ela ainda não anda até lá (E3b).
+- **Tiro = fogo:** com um inimigo marcado, cada toque fora de tocável atira
+  nele (a carga e o slider de tempo de antes continuam; o projétil é
+  laranja); onde cai **acende fogo** (no lugar da cratera de antes). Sem
+  marca não há tiro. Gasta fome 0,03 por tiro; FOGO desligado ou fome
+  zerada: não atira. O acerto empurra o predador, que perde o rastro por
+  2,5 s (o dano é do E4b); o fogo queima a presa.
+- **Pulo = bote:** dois toques (ou Espaço) dão um impulso para cima e para
+  frente, **parada também**: 3 m parada (antes o pulo parado não andava),
+  × 1,5 correndo, × o pulo da fase (E5). A direção é a da rota, a do
+  teclado ou o olhar. **Com alvo marcado a até 1,5× o comprimento do bote,
+  ela mira e cai no alvo**; mais longe, pula reto. No ar a rota espera; no
+  pouso, se a célula não é andável, recua pela linha do salto. O pouso é um
+  **esbarrão concentrado** (raio 20 px) com empurrão 40 (a batida é 26); o
+  bote em cima da **presa** a pega e come. Gasta **sede 0,04** (≈ 6 s de
+  sprint; o pulo automático do degrau, que não é bote, segue 0,015); com a
+  sede zerada não sai. O número de dano (0,15, entre o esbarrão e a
+  mordida) fica em `pular.bote.dano` para o E4b.
+- **Bote = vento:** com VENTO ligado o bote solta o anel de rajadas, agora a
+  2,2 de força (2× um vendaval: VENTANIA multiplica o campo por 2, e a
+  rajada base é 0,55); gasta fome 0,04.
+- **Segurar parado = cratera** à frente (3 células), com recarga de 0,8 s;
+  gasta fome 0,04. O escavar antigo (descer à toca) saiu do gesto.
+- **Correr = água:** correndo (sprint ou cauda) com ÁGUA ligada, no seco ela
+  deixa um rastro de água (0,12 a cada 0,25 s) e **sobre a água corre por
+  cima** (na lâmina, sem vau e sem nado); gasta fome 0,015 por segundo; a
+  fome zerada corta. O fogo da corrida de antes saiu (o fogo é o tiro).
+- **Seletor** em ⚙ › CONTROLE E CÂMERA: FOGO · TIRO, CRATERA · SEGURAR
+  PARADO, ÁGUA · CORRER, VENTO · BOTE, todas ligadas por padrão.
+- **Teste:** SOBREVIVÊNCIA › CHAMAR PREDADOR E PRESA (TESTE) faz os dois
+  aparecerem no próximo quadro (com SOBREVIVÊNCIA ligada), para marcar,
+  atirar e dar o bote sem esperar.
 
 ## Comer e beber (E2)
 

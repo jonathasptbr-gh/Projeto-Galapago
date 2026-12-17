@@ -20,6 +20,12 @@ export interface MundoDoPerigo extends ConsultasPerigo {
 export interface PerigoView {
   quadro(dt: number, j: JogadorPerigo, m: MundoDoPerigo): void;
   estado(): Record<string, unknown>;
+  /** E2b: onde estão o predador e a presa (mundo, m), para a marca e o tiro. */
+  bicho(quem: 'predador' | 'presa'): { x: number; z: number } | null;
+  /** E2b (teste): o predador e a presa aparecem no próximo quadro (com SOBREVIVÊNCIA). */
+  chamar(): void;
+  /** E2b: o esbarrão do tiro ou do bote; a presa pega repõe fome. */
+  esbarrao(quem: 'predador' | 'presa', dx: number, dz: number, metros: number): string;
 }
 
 export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia, semente: number): PerigoView {
@@ -71,5 +77,18 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
       }
     },
     estado: () => perigo.estado(),
+    chamar() {
+      perigo.proxPredador = 0;
+      perigo.proxPresa = 0;
+    },
+    bicho: (quem) => {
+      const b = quem === 'predador' ? perigo.predador : perigo.presa;
+      return b ? { x: b.x, z: b.z } : null;
+    },
+    esbarrao(quem, dx, dz, metros) {
+      const r = perigo.esbarrao(quem, dx, dz, metros);
+      if (r === 'presa:pega') sobrevivencia.reporFome(DEFS.presa.fome);
+      return r;
+    },
   };
 }

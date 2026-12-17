@@ -1,4 +1,13 @@
 import { PainelOpcoes } from './painel_opcoes';
+import { GESTO_DA_HABILIDADE, HABILIDADES_GESTO, type Habilidade, type Seletor } from './sim/marca';
+
+/** E2b: botão e nome de cada habilidade do seletor. */
+const BOTAO_HABILIDADE: Record<Habilidade, { id: string; nome: string }> = {
+  fogo: { id: 'habFogo', nome: 'FOGO' },
+  cratera: { id: 'habCratera', nome: 'CRATERA' },
+  agua: { id: 'habAgua', nome: 'ÁGUA' },
+  vento: { id: 'habVento', nome: 'VENTO' },
+};
 
 export interface HudCallbacks {
   onPuloAuto(): void;
@@ -6,8 +15,8 @@ export interface HudCallbacks {
   onVelocidade(v: number): void;
   /** Sensibilidade do traço do dedo (0,5× a 3×). */
   onSensTraco(v: number): void;
-  /** Liga/desliga as habilidades de teste (água, cratera, fogo, vento). */
-  onHabilidades(): void;
+  /** E2b: liga/desliga uma habilidade do seletor (fogo, cratera, água, vento). */
+  onHabilidade(h: Habilidade): void;
   onClimaForcado(): void;
   onRecord(): void;
   onCopy(): void;
@@ -45,7 +54,7 @@ export class Hud {
   private readonly velocidadeValorEl = document.getElementById('velocidadeValor')!;
   private readonly sensTracoEl = document.getElementById('sensTraco') as HTMLInputElement | null;
   private readonly sensTracoValorEl = document.getElementById('sensTracoValor');
-  private readonly habilidadesBtn = document.getElementById('habilidades') as HTMLButtonElement;
+  private readonly habilidadeBtns = HABILIDADES_GESTO.map((h) => ({ h, b: document.getElementById(BOTAO_HABILIDADE[h].id) as HTMLButtonElement | null }));
   private readonly climaForcadoBtn = document.getElementById('climaForcado') as HTMLButtonElement;
   private readonly relogioEl = document.getElementById('relogio')!;
   private readonly luaEl = document.getElementById('lua')!;
@@ -72,7 +81,7 @@ export class Hud {
     if (cb.onTetoSombra) this.tetoSombraBtn?.addEventListener('click', cb.onTetoSombra);
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
     this.cameraBtn.addEventListener('click', cb.onCameraAuto);
-    this.habilidadesBtn.addEventListener('click', cb.onHabilidades);
+    for (const { h, b } of this.habilidadeBtns) b?.addEventListener('click', () => cb.onHabilidade(h));
     this.climaForcadoBtn.addEventListener('click', cb.onClimaForcado);
     this.velocidadeEl.addEventListener('input', () => {
       const v = velocidadeDoSlider(Number(this.velocidadeEl.value));
@@ -131,9 +140,12 @@ export class Hud {
     }
   }
 
-  setHabilidades(on: boolean): void {
-    this.habilidadesBtn.textContent = `HABILIDADES DE TESTE: ${on ? 'ON' : 'OFF'}`;
-    this.habilidadesBtn.classList.toggle('on', on);
+  setHabilidades(s: Seletor): void {
+    for (const { h, b } of this.habilidadeBtns) {
+      if (!b) continue;
+      b.textContent = `${BOTAO_HABILIDADE[h].nome} · ${GESTO_DA_HABILIDADE[h]}: ${s[h] ? 'ON' : 'OFF'}`;
+      b.classList.toggle('on', s[h]);
+    }
   }
 
   setClimaForcado(rotulo: string | null): void {

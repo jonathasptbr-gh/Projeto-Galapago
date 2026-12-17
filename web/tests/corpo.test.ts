@@ -128,6 +128,31 @@ function alvoAdv(a: Boneco, m: Mundo): Alvo {
   return montar([], [a], m)[0];
 }
 
+/**
+ * E2b: sem alvo MARCADO não há tiro. Os testes da CARGA marcam um boneco
+ * (por padrão à frente, em +x, para onde a criatura olha) e passam a lista
+ * só no comando; sem a lista no passo, a direção cai no `olhar`.
+ */
+function marcado(c: Corpo, m: Mundo, lugar: Vec2 = v2(240, 48)): Alvo[] {
+  const alvos = [alvoAdv(adv(lugar), m)];
+  c.marcar(alvos[0].id);
+  return alvos;
+}
+
+/** E2b: a config antiga do segurar parado (cavar), que o jogo trocou pela cratera. */
+function comCavar(): Defs {
+  const cfg = cloneAcoes();
+  cfg.habilidade = { ...cfg.habilidade, nome: 'cavar' };
+  return cfg;
+}
+
+/** E2b: o pulo sem bote (o arco antigo, que só anda com a rota). */
+function semBote(): Defs {
+  const cfg = cloneAcoes();
+  delete cfg.pular!.bote;
+  return cfg;
+}
+
 /** Avança corpo e adversário juntos, mantendo a lista de alvos sincronizada. */
 function rodarCom(
   c: Corpo,
@@ -443,7 +468,7 @@ describe('corpo', () => {
   });
 
   it('escavar desce, anda no túnel e sobe', () => {
-    const [m, c] = setup(TERRA, TUNEL);
+    const [m, c] = setup(TERRA, TUNEL, 5, comCavar());
     c.pos = v2(16, 48); // célula (0,1) = terra fofa
     checar(c.comandar({ acao: 'habilidade' }, m, []).startsWith('ok'), 'escava');
     rodar(c, m, 1.2);
@@ -575,7 +600,7 @@ describe('corpo', () => {
 
   /** Pulo curto não atravessa canal largo: cai na água e precisa de outro. */
   it('pulo curto cai na água e precisa de outro', () => {
-    const [m, c] = setup([',,~~,,']);
+    const [m, c] = setup([',,~~,,'], [], 5, semBote());
     c.pos = v2(16, 16);
     c.comandar({ acao: 'mover', pontos: [v2(176, 16)] }, m, []);
     rodar(c, m, 2.0);
@@ -812,7 +837,7 @@ describe('corpo', () => {
     perto(c.cargaTiroS, 0.5, 0.001, 'o padrão da carga vem do JSON (0,5 s)');
     c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []);
     const toque = add(c.pos, v2(0, 100)); // para baixo (o fim do caminho é +x)
-    igual(c.comandar({ acao: 'tiro', alvo: toque }, m, []), 'ok: carregando', 'toque começa a carga');
+    igual(c.comandar({ acao: 'tiro', alvo: toque }, m, marcado(c, m)), 'ok: carregando', 'toque começa a carga');
     checar(c.carregando(), 'está carregando');
     perto(c.carga(), 0.0, 0.01, 'a carga começa em zero');
     checar(c.drenarEventos().includes('carga:on'), 'avisou a carga');
@@ -839,7 +864,7 @@ describe('corpo', () => {
     perto(ef.alcance, 336.0, 0.02, '0,5 s de 1,5 s: alcance');
     perto(ef.empurrao, 32.0, 0.01, '0,5 s de 1,5 s: empurrão');
     igual(
-      c.comandar({ acao: 'tiro', alvo: toque }, m, []),
+      c.comandar({ acao: 'tiro', alvo: toque }, m, marcado(c, m)),
       'recusado: recarga',
       'recarga segura o 2º toque'
     );
@@ -855,7 +880,7 @@ describe('corpo', () => {
     c.cargaTiroS = 1.5;
     c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []);
     igual(
-      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, []),
+      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, marcado(c, m)),
       'ok: carregando',
       'carrega'
     );
@@ -880,7 +905,7 @@ describe('corpo', () => {
     c.cargaTiroS = 0.75;
     c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []);
     igual(
-      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, []),
+      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, marcado(c, m)),
       'ok: carregando',
       'carrega'
     );
@@ -906,7 +931,7 @@ describe('corpo', () => {
     c.drenarEventos();
     const toque = add(c.pos, v2(0, 100)); // para baixo (o fim do caminho é +x)
     igual(
-      c.comandar({ acao: 'tiro', alvo: toque }, m, []),
+      c.comandar({ acao: 'tiro', alvo: toque }, m, marcado(c, m)),
       'ok: tiro',
       'instantâneo dispara no comando'
     );
@@ -928,7 +953,7 @@ describe('corpo', () => {
     perto(c._recargas['tiro'] ?? 0, 1.0, 0.001, 'entrou em recarga');
     checar(c._pausaT > 0, 'pausa do tiro');
     igual(
-      c.comandar({ acao: 'tiro', alvo: toque }, m, []),
+      c.comandar({ acao: 'tiro', alvo: toque }, m, marcado(c, m)),
       'recusado: recarga',
       'recarga segura um toque novo'
     );
@@ -953,7 +978,7 @@ describe('corpo', () => {
     c.definirTiroAgua(false);
     c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []);
     igual(
-      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, []),
+      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, marcado(c, m)),
       'ok: carregando',
       'carrega com 0,5 s'
     );
@@ -973,7 +998,7 @@ describe('corpo', () => {
     c._recargas['tiro'] = 0.0;
     c.cargaTiroS = 0.75;
     igual(
-      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, []),
+      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, marcado(c, m)),
       'ok: carregando',
       'carrega com 0,75 s'
     );
@@ -987,46 +1012,28 @@ describe('corpo', () => {
     perto(ef2.empurrao, 36.0, 0.01, 'o próximo tiro usa o tempo novo: empurrão');
   });
 
-  /** Sem alvo/caminho, o toque parado libera água DO CORPO, não dispara. */
-  it('toque parado sem destino emite água no corpo', () => {
-    const [m, c] = setup(MAPA);
-    const onde = { ...c.pos };
-    igual(c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, []), 'ok: água');
-    checar(!c.carregando(), 'nenhuma carga');
-    perto(c.carga(), 0, 0.001, 'carga zerada');
-    checar(c.efeitos.length === 0, 'nenhum projétil criado');
-    igual(c.drenarDepositos(), [{ pos: onde, volume: 0.35, raio: 0.9 }]);
-    igual(c.drenarDepositos(), [], 'depositou uma única vez');
-    igual(c.drenarImpactos(), [], 'sem cratera');
-    checar(c.drenarEventos().includes('agua:corpo'), 'evento da água do corpo');
-    checar((c._recargas['tiro'] ?? 0) > 0, 'respeita recarga');
-    igual(c.comandar({ acao: 'tiro' }, m, []), 'recusado: recarga');
-  });
-
-  it('tiro dirigido atinge o destino, só abre cratera e nunca deposita água', () => {
+  /** E2b: sem alvo MARCADO não há tiro — nem água do corpo, nem tiro no fim da rota. */
+  it('sem marca o toque não atira, não solta água nem mira o fim da rota', () => {
     const [m, c] = setup(MAPA);
     c.cargaTiroS = 0;
-    c.definirTiroAgua(true); // a configuração legada não ressuscita o jato do tiro
-    const inicio = { ...c.pos };
-    const destino = add(inicio, v2(128, 0));
-    c.comandar({ acao: 'mover', pontos: [destino] }, m, []);
-    igual(c.comandar({ acao: 'tiro' }, m, []), 'ok: tiro');
-    igual(efeitoTiro(c)?.elemento, 'pedra');
-    for (let i = 0; i < 60 && c.efeitos.length; i++) c.passo(DT, m, []);
-    const impactos = c.drenarImpactos();
-    igual(impactos.length, 1, 'um único impacto no fim da trajetória');
-    pertoV(impactos[0], destino, 1, 'cratera exatamente no destino marcado');
-    igual(c.drenarImpactos(), [], 'o impacto não repete');
-    igual(c.drenarDepositos(), [], 'o tiro não cria água');
+    c.definirTiroAgua(true); // a configuração legada não ressuscita o jato
+    igual(c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, []), 'recusado: sem alvo marcado');
+    c.comandar({ acao: 'mover', pontos: [add(c.pos, v2(128, 0))] }, m, []);
+    igual(c.comandar({ acao: 'tiro' }, m, []), 'recusado: sem alvo marcado');
+    checar(!c.carregando(), 'nenhuma carga');
+    checar(c.efeitos.length === 0, 'nenhum projétil criado');
+    igual(c.drenarDepositos(), [], 'sem água do corpo');
+    igual(c.drenarImpactos(), [], 'sem impacto');
   });
 
-  it('tiro com alvo marcado abre cratera no acerto e preserva o empurrão', () => {
+  it('tiro com alvo marcado acende no acerto (elemento fogo) e preserva o empurrão', () => {
     const [m, c] = setup(MAPA);
     c.cargaTiroS = 0;
     const a = adv(v2(160, 48));
     const alvos = [alvoAdv(a, m)];
     c.comandar({ acao: 'mover', pontos: [v2(160, 48)] }, m, alvos);
     c.finalizarRota(alvos);
+    c.marcar(alvos[0].id);
     igual(c.comandar({ acao: 'tiro' }, m, alvos), 'ok: tiro');
     for (let i = 0; i < 30 && c.efeitos.length; i++) c.passo(DT, m, alvos);
     const [impacto] = c.drenarImpactos();
@@ -1038,7 +1045,7 @@ describe('corpo', () => {
   it('toque em movimento sem caminho/alvo não inventa depósito', () => {
     const [m, c] = setup(MAPA);
     c.autonomia = 'vagar';
-    igual(c.comandar({ acao: 'tiro' }, m, []), 'recusado: sem destino');
+    igual(c.comandar({ acao: 'tiro' }, m, []), 'recusado: sem alvo marcado');
     igual(c.drenarDepositos(), []);
     igual(c.drenarImpactos(), []);
   });
@@ -1054,6 +1061,7 @@ describe('corpo', () => {
     );
     c.finalizarRota(alvos);
     igual(c.miraFinalId, 'reativo:0', 'marcou');
+    c.marcar('reativo:0'); // E2b: o tiro mira a MARCA do toque
     const toque = add(c.pos, v2(-150, 0)); // toque do lado OPOSTO ao alvo
     igual(
       c.comandar({ acao: 'tiro', alvo: toque }, m, alvos),
@@ -1207,7 +1215,7 @@ describe('corpo', () => {
     const [m, c] = setup(MAPA);
     c.comandar({ acao: 'mover', pontos: [v2(300, 48)] }, m, []);
     igual(
-      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, []),
+      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, marcado(c, m)),
       'ok: carregando',
       'carrega'
     );
@@ -1226,7 +1234,7 @@ describe('corpo', () => {
     c.comandar({ acao: 'mover', pontos: [v2(330, 48)] }, m, []);
     rodar(c, m, 0.4); // a rampa já passou
     igual(
-      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, []),
+      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, marcado(c, m)),
       'ok: carregando',
       'carrega'
     );
@@ -1246,8 +1254,8 @@ describe('corpo', () => {
   });
 
   /** SEGURAR sem caminho nem alvo = HABILIDADE (cavar). */
-  it('segurar sem caminho cava', () => {
-    const [m, c] = setup(TERRA, TUNEL);
+  it('segurar sem caminho cava (config antiga, nome = cavar)', () => {
+    const [m, c] = setup(TERRA, TUNEL, 5, comCavar());
     c.pos = v2(16, 48); // célula (0,1) = terra fofa
     checar(c.comandar({ acao: 'segurar' }, m, []).startsWith('ok'), 'segurar sem caminho cava');
     checar(c.escavando, 'cavando já');
@@ -1851,7 +1859,7 @@ describe('toque interrompido (B2): o corpo anula o que o toque começou', () => 
   });
 
   it('cavar iniciado pelo segurar é abortado: não muda de camada nem entra em recarga', () => {
-    const [m, c] = setup(TERRA, TUNEL);
+    const [m, c] = setup(TERRA, TUNEL, 5, comCavar());
     c.pos = v2(16, 48); // terra fofa
     expect(c.comandar({ acao: 'segurar' }, m)).toMatch(/^ok/);
     expect(c.escavando).toBe(true);
@@ -1871,7 +1879,7 @@ describe('toque interrompido (B2): o corpo anula o que o toque começou', () => 
   it('não anula o que veio de outro toque: carga de tiro em curso continua', () => {
     const [m, c] = setup(MAPA);
     expect(c.comandar({ acao: 'mover', pontos: [v2(300, 48)] }, m)).toMatch(/^ok/);
-    expect(c.comandar({ acao: 'tiro', alvo: v2(300, 48) }, m)).toMatch(/^ok/);
+    expect(c.comandar({ acao: 'tiro', alvo: v2(300, 48) }, m, marcado(c, m))).toMatch(/^ok/);
     expect(c.carregando()).toBe(true);
     expect(c.cancelarSegurar()).toBe(false);
     expect(c.carregando()).toBe(true);
