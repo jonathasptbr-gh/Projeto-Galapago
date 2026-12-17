@@ -49,8 +49,9 @@ import { geometriaBarra, passoRastro, rastroInicial } from './sim/barra';
  * E3 → E3b: o toque no animal a faz deitar (sono < 50 %, ou < 80 % à noite);
  * andar acorda; sono zerado: procura copa e apaga; chuva e água molham
  * (`sim/frio_sono`). A afinidade oculta sobe e desce aos poucos.
- * E5: a vida começa como bola de pelo e cresce; ao anoitecer, uma vez por
- * noite, o relatório pausa o jogo (`sim/fases`).
+ * E5: a vida começa como bola de pelo e cresce; B43: quando ela dorme à
+ * noite (toque ou apagada), uma vez por noite, o relatório pausa o jogo
+ * (`sim/fases`).
  */
 const DEFS = necessidadesJson as unknown as DefsNecessidades;
 const CHAVE_RELOGIO = 'galapago-relogio-teste';
@@ -78,6 +79,11 @@ export interface Sobrevivencia {
   aplicarCorpo(corpo: Corpo): void;
   /** E5: o relatório noturno está aberto (o jogo pausa). */
   pausado(): boolean;
+  /**
+   * B43 (c): o fator de velocidade da fase e do traço (E5), sem o cansaço do
+   * trecho; desligada, 1. O predador mede a corrida dele por ele.
+   */
+  fatorCorrida(): number;
   /** E1b: um comando do jogador (custa sono). False = ela está apagada e o ignora. */
   comando(acao?: string): boolean;
   /** E1b: uma habilidade pontual (gasta fome). False = fome zerada, não sai. */
@@ -691,8 +697,8 @@ export function criarSobrevivencia(opts: {
       if (estadoTeste === 'calor') calorC = Math.max(calorC ?? FS.limiar_calor_c, FS.limiar_calor_c + 5);
       if (estadoTeste === 'veneno' && nec.venenoS < 5) nec.envenenar(DEFS.barra.veneno_max_s);
       const ambPasso = amb && sentidaC !== null ? { sentidaC, calorC: calorC ?? sentidaC, dormindo, ritmoSono: ritmoDoSono(amb, FS) } : undefined;
-      // E5: a idade (no tempo do E1) e o anoitecer.
-      const fase = ciclo.passo(dt * relogio, amb ? amb.luzSolar : DEFS.fases.luz_anoitecer);
+      // E5: a idade (no tempo do E1); B43: o relatório só dormindo à noite.
+      const fase = ciclo.passo(dt * relogio, amb ? amb.luzSolar : DEFS.fases.luz_anoitecer, dormindo);
       if (fase.mudouFase) {
         porte();
         nec.resistenciaFrio = ciclo.fator('frio');
@@ -793,6 +799,7 @@ export function criarSobrevivencia(opts: {
       if (b?.semControle && !abrigo && corpo.emRota()) corpo.cancelarRota();
     },
     pausado: () => ligada && ciclo.relatorioAberto && !nec.morta,
+    fatorCorrida: () => fatoresDoCiclo(ligada, ciclo).velocidade,
     comando(acao) {
       if (!ativa() || acao === 'soltar_segurar') return true;
       // E1b (c): apagada, o toque nela passa (é o jeito de acordá-la a partir de 25 %).

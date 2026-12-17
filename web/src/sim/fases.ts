@@ -7,9 +7,12 @@
  *   RELÓGIO DE TESTE), então o relógio de teste acelera as fases também. Cada
  *   fase dá o tamanho do lobo e três números: velocidade, pulo e resistência
  *   ao frio (a resistência divide a queda do CALOR do E3).
- * - **Relatório noturno:** ao anoitecer (a luz do sol desce abaixo de
- *   `luz_anoitecer` depois de ter subido acima de `luz_dia`), uma vez por
- *   noite, três opções de locomoção: velocidade, pulo ou frio.
+ * - **Relatório noturno:** B43 (operador, 2026-12-17): só quando ela DORME à
+ *   noite — deitada pelo toque (E3b) ou apagada de sono —, uma vez por noite,
+ *   três opções de locomoção: velocidade, pulo ou frio. "À noite" é a luz do
+ *   sol abaixo de `luz_anoitecer` (0,3); a noite seguinte rearma quando a luz
+ *   volta acima de `luz_dia` (0,6). Acordada a noite toda, não há relatório.
+ *   Dormindo desde a tarde, ele abre quando a luz cai abaixo do limiar.
  * - **Favorece, não garante:** a escolha tem `chance` de dar `ganho` (somado
  *   ao traço: +10 % do número da fase); senão não pega e nada muda. Os ganhos
  *   somam ao longo da vida e multiplicam o número da fase.
@@ -33,7 +36,7 @@ export interface DefsFase {
 
 export interface DefsFases {
   fases: DefsFase[];
-  /** Luz abaixo disto, depois do dia, é o anoitecer (abre o relatório). */
+  /** Luz abaixo disto é noite: dormindo, depois do dia, abre o relatório (B43). */
   luz_anoitecer: number;
   /** Luz acima disto é dia (rearma o relatório da próxima noite). */
   luz_dia: number;
@@ -57,7 +60,7 @@ export class CicloDeVida {
   relatorioAberto = false;
   /** Escolhas desta vida, em ordem. */
   escolhas: Escolha[] = [];
-  /** Viu o dia desde o último relatório (só então o anoitecer abre outro). */
+  /** Viu o dia desde o último relatório (só então a noite abre outro). */
   private viuDia = false;
 
   constructor(
@@ -81,15 +84,16 @@ export class CicloDeVida {
   }
 
   /**
-   * Avança `dt` segundos (reais × relógio de teste) e lê a luz do sol.
-   * Devolve o que mudou: a fase (o tamanho) e/ou o relatório que abriu.
+   * Avança `dt` segundos (reais × relógio de teste) e lê a luz do sol e se
+   * ela dorme (deitada pelo toque ou apagada de sono). Devolve o que mudou:
+   * a fase (o tamanho) e/ou o relatório que abriu (B43: só dormindo à noite).
    */
-  passo(dt: number, luzSolar: number): { mudouFase: boolean; abriuRelatorio: boolean } {
+  passo(dt: number, luzSolar: number, dormindo: boolean): { mudouFase: boolean; abriuRelatorio: boolean } {
     const antes = this.indiceFase();
     if (dt > 0 && !this.relatorioAberto) this.idadeDias += dt / this.sPorDia;
     if (luzSolar >= this.defs.luz_dia) this.viuDia = true;
     let abriu = false;
-    if (this.viuDia && !this.relatorioAberto && luzSolar < this.defs.luz_anoitecer) {
+    if (dormindo && this.viuDia && !this.relatorioAberto && ehNoite(luzSolar, this.defs)) {
       this.viuDia = false;
       this.relatorioAberto = abriu = true;
     }
@@ -123,6 +127,11 @@ export class CicloDeVida {
     this.relatorioAberto = false;
     this.viuDia = false;
   }
+}
+
+/** B43: é noite (para o relatório): a luz do sol abaixo de `luz_anoitecer`. */
+export function ehNoite(luzSolar: number, defs: Pick<DefsFases, 'luz_anoitecer'>): boolean {
+  return luzSolar < defs.luz_anoitecer;
 }
 
 /**

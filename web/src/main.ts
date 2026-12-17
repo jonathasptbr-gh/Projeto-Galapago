@@ -194,6 +194,7 @@ import { CHAVE_IMAGEM } from './sim/imagem';
 import { criarSobrevivencia } from './sobrevivencia';
 import { acaoDoCorpo } from './sim/necessidades';
 import { criarPerigoView, type MundoDoPerigo, type PerigoView } from './perigo_view';
+import { corridaMaxima } from './sim/perigo';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
 import type { ContextoMicro, JogadorMicro } from './sim/microfauna';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
@@ -1346,6 +1347,8 @@ function quadroDoPerigo(dt: number): void {
   perigoView.quadro(dt, {
     x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr(),
     escondido: corpo.camada !== 'superficie' || profundidadeAguaEm(l.x, l.y) >= PROF_NADO,
+    // B43 (c): a corrida máxima dela (fase × traço do E5): o predador corre um pouco menos.
+    corridaMax: corridaMaxima(corpo.velocidade, sobrevivencia.fatorCorrida(), (acoesJson as { sprint?: { fator?: number } }).sprint?.fator ?? 1.7, PX),
   }, mundoDoPerigo);
 }
 
@@ -1932,6 +1935,8 @@ let toqueSolto: { ponto: Vec2 | null; tocaveis: Tocavel[]; t: number } | null = 
 
 /** E2b: liga ou desliga uma habilidade do seletor (e grava). */
 document.getElementById('chamarBichos')?.addEventListener('click', () => perigoView?.chamar());
+// B43 (c): um predador a `perto_teste_m` dela (com SOBREVIVÊNCIA), para testar a corrida.
+document.getElementById('predadorPerto')?.addEventListener('click', () => perigoView?.predadorPerto());
 
 function trocarHabilidade(h: Habilidade): void {
   habilidades = { ...habilidades, [h]: !habilidades[h] };

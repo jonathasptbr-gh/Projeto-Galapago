@@ -243,15 +243,16 @@ export function rotuloVirada(nomeDestino?: string): string {
 /**
  * B40: a FAIXA DO JUNCO na água (`grama_view`, malha `sombra-junco`) para
  * comparar força × largura: A (a padrão), B (mais escura), C (mais larga).
- * O shader lê `ESTILO_FAIXA_JUNCO` a cada desenho; SOMBRA DO JUNCO liga e
+ * B43 (operador, 2026-12-17): A = 0,6 · 0,9 u (era 0,6 · 1,2); B a mesma
+ * largura, mais escura; C a padrão de antes, para comparar. O shader lê `ESTILO_FAIXA_JUNCO` a cada desenho; SOMBRA DO JUNCO liga e
  * desliga.
  */
 export const FAIXAS_JUNCO = [
-  { nome: 'A', forca: 0.6, largura: 1.2 },
-  { nome: 'B', forca: 0.75, largura: 1.2 },
-  { nome: 'C', forca: 0.6, largura: 2 },
+  { nome: 'A', forca: 0.6, largura: 0.9 },
+  { nome: 'B', forca: 0.75, largura: 0.9 },
+  { nome: 'C', forca: 0.6, largura: 1.2 },
 ] as const;
-export const ESTILO_FAIXA_JUNCO = { nome: 'A' as string, forca: 0.6 as number, largura: 1.2 as number };
+export const ESTILO_FAIXA_JUNCO = { nome: 'A' as string, forca: 0.6 as number, largura: 0.9 as number };
 export const CHAVE_FAIXA_JUNCO = 'galapago-teste-faixa-junco';
 
 /** A → B → C → A; um nome fora da lista volta à A. */

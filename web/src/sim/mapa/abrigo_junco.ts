@@ -20,10 +20,10 @@ import { aguaComBordaEm, alturaProcedural, plantasDaBeiraDoRelevo } from './rele
 export const FAIXA_JUNCO = {
   /** Passo da grade da faixa (u); múltiplo de 0,5 para cair na memória de `aguaEm`. */
   passo: 0.5,
-  /** Até onde a malha cobre (u da touceira): a maior largura que o botão compara. */
+  /** Até onde a malha cobre (u da touceira): folga acima da maior largura que o botão compara. */
   alcance: 2,
-  /** Largura padrão da faixa (u da touceira até a escuridão sumir). */
-  largura: 1.2,
+  /** Largura padrão da faixa (u da touceira até a escuridão sumir). B43 (operador, 2026-12-17): 0,9 u (era 1,2). */
+  largura: 0.9,
   /** Lâmina (u) acima da qual a água conta inteira (a borda some suave até ela). */
   lamina: 0.06,
   /** Folga (u) acima do nível: a faixa fica NA superfície, desenhada depois da água. */

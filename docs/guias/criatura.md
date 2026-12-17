@@ -133,7 +133,7 @@ não fecha as outras:
 |---|---|
 | IMAGEM E DESEMPENHO | MODO: NATURAL / ARTÍSTICO (EM CONSTRUÇÃO) ([web](web.md#modo-natural-e-artístico)) |
 | CONTROLE E CÂMERA | CÂMERA AUTO, PULO AUTO, CAMINHO: PONTILHADO / SÓ DESTINO, seletor de HABILIDADES (FOGO · TIRO, CRATERA · SEGURAR PARADO, ÁGUA · CORRER, VENTO · BOTE) |
-| SOBREVIVÊNCIA | SOBREVIVÊNCIA (OFF por padrão), DIETA, RELÓGIO DE TESTE, REPOR FOME, SEDE E SONO (TESTE), CHAMAR PREDADOR E PRESA (TESTE), os testes dos frutos (E3c), MICROFAUNA EM VOLTA (TESTE), CONTADOR DO QUE COMEU |
+| SOBREVIVÊNCIA | SOBREVIVÊNCIA (OFF por padrão), DIETA, RELÓGIO DE TESTE, REPOR FOME, SEDE E SONO (TESTE), CHAMAR PREDADOR E PRESA (TESTE), PREDADOR PERTO (TESTE), os testes dos frutos (E3c), MICROFAUNA EM VOLTA (TESTE), CONTADOR DO QUE COMEU |
 | TEMPO E CLIMA | ACELERADOR, CLIMA |
 | MUNDO E SAVE | SEMENTE / TROCAR SEMENTE; RELEVO EDITADO / APAGAR EDIÇÕES |
 | MEDIÇÃO E TESTES | PAINEL DEBUG, ESPERAR GPU, TESTE DE GPU, GRAVAR DADOS, COPIAR REGISTRO; TESTES DA VERSÃO ([web](web.md#testes-da-versão)); SOMBRA (TESTE) |
@@ -359,7 +359,8 @@ nas receitas `bote`, `fogo` e `agua` de
   água.
 - **Teste:** SOBREVIVÊNCIA › CHAMAR PREDADOR E PRESA (TESTE) faz os dois
   aparecerem no próximo quadro (com SOBREVIVÊNCIA ligada), para marcar,
-  atirar e dar o bote sem esperar.
+  atirar e dar o bote sem esperar. **PREDADOR PERTO (TESTE)** (B43) troca o
+  predador por um novo a 6 m dela (`perto_teste_m`), para testar a corrida.
 
 ## Comer, beber, dormir e afinidade (E3b)
 
@@ -743,13 +744,19 @@ ligada: desligada (ou morto), nada aparece, nada morde e nada queima.
 Posições em coordenada de mundo (célula = metro), sem arte nova.
 
 - **Predador** (cápsula escura com cabeça vermelha): aparece a cada 70–160 s
-  (vezes o RELÓGIO DE TESTE), a qualquer hora, a 13 m; persegue a 3,6 m/s
-  (o trote é 3,4, o sprint 5,8) e morde a 1,1 m: 0,2 de vida a cada 1,4 s
-  (parado, morre em ≈ 6 s, "MORTO POR PREDADOR"). Escapa-se **correndo**
+  (vezes o RELÓGIO DE TESTE), a qualquer hora, a 13 m, e morde a 1,1 m: 0,2
+  de vida a cada 1,4 s (parado, morre em ≈ 6 s, "MORTO POR PREDADOR").
+  **Corrida** (B43, operador 2026-12-17): relativa à dela — 0,95 × a
+  corrida máxima dela (`fracao_da_corrida_dela`), a corrida máxima sendo o
+  sprint cheio × a velocidade da fase × o traço de velocidade do E5
+  (`corridaMaxima` em `sim/perigo.ts`; o cansaço da sede zerada não entra).
+  Adulta sem traço: ela 5,84 m/s, ele 5,55; filhote 4,96 / 4,71; bola de
+  pelo 4,09 / 3,88. Ele só a alcança desprevenida (parada, andando,
+  trotando) ou quando ela para de correr no máximo. Escapa-se **correndo**
   (depois de chegar a menos de 4,5 m, se o lobo abre mais que isso ele
-  desiste: um sprint basta a partir da mordida — desde o E1b ele não tem
-  estamina, só gasta sede (sem SOBREVIVÊNCIA não há predador);
-  só trotando ele segue mordendo), **pulando** perto dele (perde o rastro
+  desiste — no sprint cheio a distância abre devagar, 5 % da corrida —;
+  desde o E1b o sprint só gasta sede (sem SOBREVIVÊNCIA não há predador);
+  trotando ele segue mordendo), **pulando** perto dele (perde o rastro
   por 2,5 s e não morde no ar) ou na **água funda** / no subsolo (não entra,
   não morde e desiste em 3 s). Também desiste depois de 30 s e foge do fogo.
 - **Presa** (bolinha clara): aparece a cada 35–80 s a 8 m, vaga devagar e,
@@ -780,11 +787,18 @@ velocidade e o pulo de sempre, e não há relatório.
   aparece na linha de aviso (VIROU FILHOTE) e a barra mostra a fase e o dia.
 - **Resistência ao frio** divide o dano e a fome do frio (E1b): 0,7 sente
   o frio 1/0,7 ≈ 1,4× mais.
-- **Relatório noturno:** ao anoitecer (luz do sol abaixo de 0,3 depois de ter
-  passado de 0,6 — uma vez por noite; quem nasce de noite espera a próxima),
-  o jogo **pausa** (corpo, perigo, relógio do mundo e necessidades) e um
+- **Relatório noturno:** só quando ela **dorme à noite** (B43, operador
+  2026-12-17) — deitada pelo toque (E3b) ou apagada de sono. "À noite" é a
+  luz do sol abaixo de 0,3 (`luz_anoitecer`); uma vez por noite, rearmada
+  quando a luz passa de 0,6 (`luz_dia`; quem nasce de noite espera a
+  próxima). Acordada a noite toda, não há relatório; dormindo desde a tarde,
+  abre quando a luz cai abaixo de 0,3. Aberto, o jogo **pausa** (corpo, perigo, relógio do mundo e necessidades) e um
   painel de texto oferece três opções de locomoção: VELOCIDADE, PULO ou
   RESISTÊNCIA AO FRIO. A escolha fecha o painel.
+- **Teste do relatório** (B43): com SOBREVIVÊNCIA ligada e um dia já visto,
+  ⚙ › TESTES DA VERSÃO › NOITE COM VAGALUMES (22 H) pula para a noite; sem
+  dormir, nada abre. SOBREVIVÊNCIA › FOME A 20 % E SONO A 40 % (TESTE) e o
+  toque nela a deitam: o relatório abre.
 - **Favorece, não garante:** a escolha pega com **60 %** de chance e soma
   **+10 %** ao traço (o número vale `fase × (1 + ganhos)`; os ganhos somam
   noite a noite); senão nada muda. O resultado sai na linha de aviso

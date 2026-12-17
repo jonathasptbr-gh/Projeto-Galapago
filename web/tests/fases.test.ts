@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import defsJson from '../src/data/necessidades.json';
 import calendario from '../src/data/calendario.json';
-import { CicloDeVida, TRACOS, fatoresDoCiclo } from '../src/sim/fases';
+import { CicloDeVida, TRACOS, ehNoite, fatoresDoCiclo } from '../src/sim/fases';
 import { Necessidades, type DefsNecessidades } from '../src/sim/necessidades';
 import { Corpo } from '../src/sim/corpo';
 
@@ -9,10 +9,10 @@ const DEFS = defsJson as unknown as DefsNecessidades;
 const F = DEFS.fases;
 const S_DIA = calendario.escala.segundos_reais_por_dia;
 
-/** Roda `seg` segundos reais a 60 quadros/s, com o relógio de teste e a luz dada. */
-function rodar(c: CicloDeVida, seg: number, relogio = 1, luz = 1): number {
+/** Roda `seg` segundos reais a 60 quadros/s, com o relógio de teste, a luz dada e ela dormindo ou não. */
+function rodar(c: CicloDeVida, seg: number, relogio = 1, luz = 1, dormindo = false): number {
   let aberturas = 0;
-  for (let t = 0; t < seg; t += 1 / 60) if (c.passo((1 / 60) * relogio, luz).abriuRelatorio) aberturas++;
+  for (let t = 0; t < seg; t += 1 / 60) if (c.passo((1 / 60) * relogio, luz, dormindo).abriuRelatorio) aberturas++;
   return aberturas;
 }
 
@@ -46,33 +46,73 @@ describe('E5 — fases da vida', () => {
   it('a mudança de fase é avisada uma vez', () => {
     const c = new CicloDeVida(F, S_DIA);
     let mudou = 0;
-    for (let t = 0; t < 2 * S_DIA; t += 1) if (c.passo(1, 1).mudouFase) mudou++;
+    for (let t = 0; t < 2 * S_DIA; t += 1) if (c.passo(1, 1, false).mudouFase) mudou++;
     expect(mudou).toBe(1);
   });
 });
 
 describe('E5 — relatório noturno', () => {
-  it('abre ao anoitecer, uma vez por noite, e só depois de ver o dia', () => {
+  it('B43: dormindo à noite abre, uma vez por noite, e só depois de ver o dia', () => {
     const c = new CicloDeVida(F, S_DIA);
     // nasceu de noite: não abre até ver um dia
-    expect(rodar(c, 5, 1, 0.1)).toBe(0);
+    expect(rodar(c, 5, 1, 0.1, true)).toBe(0);
     rodar(c, 5, 1, 0.9);
-    expect(rodar(c, 5, 1, 0.1)).toBe(1);
+    expect(rodar(c, 5, 1, 0.1, true)).toBe(1);
     expect(c.relatorioAberto).toBe(true);
     c.escolher('pulo', 0);
-    // a noite continua: não abre de novo, nem no crepúsculo indo e voltando
-    expect(rodar(c, 5, 1, 0.1)).toBe(0);
-    expect(rodar(c, 5, 1, 0.45)).toBe(0);
-    expect(rodar(c, 5, 1, 0.1)).toBe(0);
+    // a noite continua: não abre de novo — acorda e dorme, nem no crepúsculo indo e voltando
+    expect(rodar(c, 5, 1, 0.1, true)).toBe(0);
+    expect(rodar(c, 5, 1, 0.1, false)).toBe(0);
+    expect(rodar(c, 5, 1, 0.1, true)).toBe(0);
+    expect(rodar(c, 5, 1, 0.45, true)).toBe(0);
+    expect(rodar(c, 5, 1, 0.1, true)).toBe(0);
     // novo dia, nova noite
     rodar(c, 5, 1, 0.9);
-    expect(rodar(c, 5, 1, 0.1)).toBe(1);
+    expect(rodar(c, 5, 1, 0.1, true)).toBe(1);
+  });
+
+  it('B43: acordada, o anoitecer não abre; dormir depois, ainda à noite, abre', () => {
+    const c = new CicloDeVida(F, S_DIA);
+    rodar(c, 5, 1, 0.9);
+    expect(rodar(c, 30, 1, 0.1, false)).toBe(0);
+    expect(c.relatorioAberto).toBe(false);
+    // deitou pelo toque (ou apagou de sono) no meio da noite
+    expect(rodar(c, 1, 1, 0.1, true)).toBe(1);
+  });
+
+  it('B43: acordada a noite toda não há relatório; a noite seguinte rearma', () => {
+    const c = new CicloDeVida(F, S_DIA);
+    rodar(c, 5, 1, 0.9);
+    expect(rodar(c, 20, 1, 0.1, false)).toBe(0);
+    rodar(c, 5, 1, 0.9);
+    expect(rodar(c, 5, 1, 0.1, true)).toBe(1);
+  });
+
+  it('B43: apagar de sono à noite abre (apagada conta como dormindo)', () => {
+    const nec = new Necessidades(DEFS, S_DIA);
+    nec.sono = 0;
+    nec.passo(0.01, 'parado');
+    expect(nec.apagada).toBe(true);
+    const c = new CicloDeVida(F, S_DIA);
+    rodar(c, 5, 1, 0.9);
+    // `sobrevivencia.ts`: dormindo = apagada || deitada pelo toque
+    expect(c.passo(0.01, 0.1, nec.apagada || false).abriuRelatorio).toBe(true);
+  });
+
+  it('B43: dormir de dia (e no crepúsculo acima do limiar) não abre', () => {
+    const c = new CicloDeVida(F, S_DIA);
+    expect(rodar(c, 10, 1, 0.9, true)).toBe(0);
+    expect(rodar(c, 10, 1, F.luz_anoitecer + 0.05, true)).toBe(0);
+    expect(ehNoite(F.luz_anoitecer, F)).toBe(false);
+    expect(ehNoite(F.luz_anoitecer - 0.01, F)).toBe(true);
+    // dormindo desde a tarde, abre quando a luz cai abaixo do limiar
+    expect(rodar(c, 1, 1, 0.1, true)).toBe(1);
   });
 
   it('aberto, a idade não corre (o jogo pausa) e só se escolhe uma vez', () => {
     const c = new CicloDeVida(F, S_DIA);
     rodar(c, 1, 1, 0.9);
-    c.passo(0.01, 0.1);
+    c.passo(0.01, 0.1, true);
     const idade = c.idadeDias;
     rodar(c, 60, 1, 0.1);
     expect(c.idadeDias).toBe(idade);
@@ -87,7 +127,7 @@ describe('E5 — relatório noturno', () => {
       const falha = new CicloDeVida(F, S_DIA);
       for (const c of [pega, falha]) {
         rodar(c, 1, 1, 0.9);
-        c.passo(0.01, 0.1);
+        c.passo(0.01, 0.1, true);
       }
       const base = pega.fator(t);
       expect(pega.escolher(t, F.chance - 1e-6)!.pegou).toBe(true);
@@ -125,7 +165,7 @@ describe('E5 — morte e opção desligada', () => {
   it('a morte zera: bola de pelo, sem escolhas, sem relatório', () => {
     const c = new CicloDeVida(F, S_DIA);
     rodar(c, 30, 60, 0.9);
-    c.passo(0.01, 0.1);
+    c.passo(0.01, 0.1, true);
     c.escolher('frio', 0);
     expect(c.fase().nome).toBe('ADULTO');
     c.zerar();

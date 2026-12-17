@@ -171,6 +171,9 @@ describe('B40 — a faixa do junco na água', () => {
     expect(OTIM.sombraJunco).toBe(true);
     expect(FAIXAS_JUNCO.map((f) => f.nome)).toEqual(['A', 'B', 'C']);
     expect(FAIXAS_JUNCO[0].largura).toBe(FAIXA_JUNCO.largura);
+    // B43: a padrão é força 0,6 e largura 0,9 u.
+    expect(FAIXAS_JUNCO[0]).toMatchObject({ forca: 0.6, largura: 0.9 });
+    expect(ESTILO_FAIXA_JUNCO.largura).toBe(0.9);
     // A malha cobre a maior largura que o botão compara.
     for (const f of FAIXAS_JUNCO) expect(f.largura).toBeLessThanOrEqual(FAIXA_JUNCO.alcance);
     expect(ESTILO_FAIXA_JUNCO.forca).toBe(FAIXAS_JUNCO[0].forca);

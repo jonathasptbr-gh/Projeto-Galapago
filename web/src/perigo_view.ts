@@ -26,6 +26,8 @@ export interface PerigoView {
   rosnado(x: number, z: number): string;
   /** E2b (teste): o predador e a presa aparecem no próximo quadro (com SOBREVIVÊNCIA). */
   chamar(): void;
+  /** B43 (teste): um predador novo a `perto_teste_m` dela (com SOBREVIVÊNCIA). */
+  predadorPerto(): void;
   /** E2b: o esbarrão do tiro ou do bote; a presa pega repõe fome. */
   esbarrao(quem: 'predador' | 'presa', dx: number, dz: number, metros: number): string;
 }
@@ -84,6 +86,7 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
       perigo.proxPredador = 0;
       perigo.proxPresa = 0;
     },
+    predadorPerto: () => perigo.predadorPerto(),
     bicho: (quem) => {
       const b = quem === 'predador' ? perigo.predador : perigo.presa;
       return b ? { x: b.x, z: b.z } : null;

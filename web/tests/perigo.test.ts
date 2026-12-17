@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import perigoJson from '../src/data/perigo.json';
 import necJson from '../src/data/necessidades.json';
-import { Perigo, passoDoPerigo, type ConsultasPerigo, type DefsPerigo, type JogadorPerigo } from '../src/sim/perigo';
+import acoesJson from '../src/data/acoes.json';
+import { Perigo, corridaMaxima, passoDoPerigo, velocidadeDoPredador, type ConsultasPerigo, type DefsPerigo, type JogadorPerigo } from '../src/sim/perigo';
 import { Necessidades, fraseDaMorte, type DefsNecessidades } from '../src/sim/necessidades';
 
 const DEFS = perigoJson as unknown as DefsPerigo;
@@ -210,5 +211,82 @@ describe('perigo (E4)', () => {
       return JSON.stringify(p.estado());
     };
     expect(rodar()).toBe(rodar());
+  });
+});
+
+describe('B43 (c) — o predador corre um pouco menos que a corrida máxima dela', () => {
+  const NEC = necJson as unknown as DefsNecessidades;
+  const ACOES = acoesJson as unknown as { mover: { velocidade: number }; sprint: { fator: number } };
+  const PX_M = 32;
+  const corrida = (fator: number) => corridaMaxima(ACOES.mover.velocidade, fator, ACOES.sprint.fator, PX_M);
+
+  it('o número está em dados/perigo.json: 3 a 8 % mais lento', () => {
+    expect(DEFS.predador.fracao_da_corrida_dela).toBeGreaterThanOrEqual(0.92);
+    expect(DEFS.predador.fracao_da_corrida_dela).toBeLessThanOrEqual(0.97);
+    // adulta e sem traço: o sprint cheio é ~5,8 m/s
+    expect(corrida(1)).toBeCloseTo(5.84, 1);
+  });
+
+  it('em cada fase, e com o traço de velocidade, ele é mais lento por pouco', () => {
+    for (const f of NEC.fases.fases) {
+      for (const ganho of [0, NEC.fases.ganho, 3 * NEC.fases.ganho]) {
+        const ela = corrida(f.velocidade * (1 + ganho));
+        const ele = velocidadeDoPredador(DEFS.predador, ela);
+        expect(ele, f.nome).toBeLessThan(ela);
+        expect(ele / ela, f.nome).toBeGreaterThanOrEqual(0.92);
+        expect(ele / ela, f.nome).toBeLessThanOrEqual(0.97);
+      }
+    }
+    // sem a corrida dela, a velocidade fixa de antes
+    expect(velocidadeDoPredador(DEFS.predador, undefined)).toBe(DEFS.predador.velocidade);
+  });
+
+  it('ela correndo no máximo não é alcançada; parada, é', () => {
+    for (const f of NEC.fases.fases) {
+      const vMax = corrida(f.velocidade);
+      // Correndo: foge em linha reta a partir de 3 m dele.
+      const p = soPredador();
+      let x = 0;
+      p.passo(DT, 1, lobo({ corridaMax: vMax }), TUDO_LIVRE);
+      p.predador!.x = -3;
+      p.predador!.z = 0;
+      let mordidas = 0;
+      for (let t = 0; t < 10; t += DT) {
+        x += vMax * DT;
+        const r = p.passo(DT, 1, lobo({ x, correndo: true, corridaMax: vMax }), TUDO_LIVRE);
+        if (r.eventos.includes('predador:mordeu')) mordidas++;
+      }
+      expect(mordidas, f.nome).toBe(0);
+      // Parada (desprevenida): ele chega e morde.
+      const q = soPredador();
+      let mordeu = false;
+      for (let t = 0; t < 10 && !mordeu; t += DT) {
+        mordeu = q.passo(DT, 1, lobo({ corridaMax: vMax }), TUDO_LIVRE).eventos.includes('predador:mordeu');
+      }
+      expect(mordeu, f.nome).toBe(true);
+      // Trotando (não no máximo): ele alcança também.
+      const s = soPredador();
+      let xs = 0, alcançou = false;
+      s.passo(DT, 1, lobo({ corridaMax: vMax }), TUDO_LIVRE);
+      s.predador!.x = -3;
+      s.predador!.z = 0;
+      const trote = (ACOES.mover.velocidade * f.velocidade) / PX_M;
+      for (let t = 0; t < 10 && !alcançou; t += DT) {
+        xs += trote * DT;
+        alcançou = s.passo(DT, 1, lobo({ x: xs, corridaMax: vMax }), TUDO_LIVRE).eventos.includes('predador:mordeu');
+      }
+      expect(alcançou, f.nome).toBe(true);
+    }
+  });
+
+  it('PREDADOR PERTO (teste) põe um novo a perto_teste_m dela no próximo passo', () => {
+    const p = new Perigo(DEFS, 5);
+    p.proxPredador = 1e9;
+    p.proxPresa = 1e9;
+    p.predadorPerto();
+    const r = p.passo(DT, 1, lobo({ x: 10, z: 4 }), TUDO_LIVRE);
+    expect(r.eventos).toContain('predador:apareceu');
+    expect(Math.hypot(p.predador!.x - 10, p.predador!.z - 4)).toBeCloseTo(DEFS.predador.perto_teste_m - DEFS.predador.velocidade * DT, 6);
+    expect(p.pertoPedido).toBe(0);
   });
 });

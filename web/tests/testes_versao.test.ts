@@ -38,14 +38,16 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(proximaFaixaJunco('A').nome).toBe('B');
     expect(proximaFaixaJunco('C').nome).toBe('A');
     expect(proximaFaixaJunco('x').nome).toBe('A');
-    expect(rotuloFaixaJunco('A')).toBe('FAIXA DO JUNCO: A (0,6 · 1,2 u)');
-    expect(rotuloFaixaJunco('C')).toBe('FAIXA DO JUNCO: C (0,6 · 2 u)');
+    // B43: a padrão é 0,6 · 0,9 u.
+    expect(rotuloFaixaJunco('A')).toBe('FAIXA DO JUNCO: A (0,6 · 0,9 u)');
+    expect(rotuloFaixaJunco('B')).toBe('FAIXA DO JUNCO: B (0,75 · 0,9 u)');
+    expect(rotuloFaixaJunco('C')).toBe('FAIXA DO JUNCO: C (0,6 · 1,2 u)');
     expect(faixaJuncoInicial('?faixaJunco=c', 'B').nome).toBe('C');
     expect(faixaJuncoInicial('', 'B').nome).toBe('B');
     expect(faixaJuncoInicial('', 'lixo')).toBe(FAIXAS_JUNCO[0]);
     const antes = { ...ESTILO_FAIXA_JUNCO };
     aplicarTestesIniciais({ nitidez: 1, fxaaForcado: true }, '?faixaJunco=B', () => null);
-    expect(ESTILO_FAIXA_JUNCO).toMatchObject({ nome: 'B', forca: 0.75, largura: 1.2 });
+    expect(ESTILO_FAIXA_JUNCO).toMatchObject({ nome: 'B', forca: 0.75, largura: 0.9 });
     Object.assign(ESTILO_FAIXA_JUNCO, antes);
   });
 

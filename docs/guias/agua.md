@@ -1869,7 +1869,8 @@ pegada da criatura não dobra o junco (a grama dobra); o nenúfar no gelo.
     largura)) × água`, depois da água (`renderOrder` 4: a lâmina 3 já copiou
     o fundo para a refração e o reflexo), com teste de profundidade e sem
     escrever nela. Uma chamada por chunk; força e largura são uniforms.
-  - Padrão A: força 0,6, largura 1,2 u (a malha cobre até 2 u).
+  - Padrão A: força 0,6, largura 0,9 u (B43, operador 2026-12-17; era
+    1,2 u). A malha cobre até 2 u.
   - Para a sim: `abrigoJuncoEm(x, z, semente)` dá 0–1, a mesma conta com a
     largura padrão (aceita a lista de pés de uma área, `pesDeJuncoNaArea`).
   - Captura (semente 42, lobo em 167, 217; à esquerda a mancha R5b, à
@@ -1877,7 +1878,8 @@ pegada da criatura não dobra o junco (a grama dobra); o nenúfar no gelo.
 - Botões em ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **JUNCO DE LONGE:
   NOVO/ANTIGO** (`OTIM.juncoLonge`, `?juncoLonge=0`), **SOMBRA DO JUNCO:
   ON/OFF** (a faixa; `OTIM.sombraJunco`, `?sombraJunco=0`) e **FAIXA DO
-  JUNCO: A/B/C** (A 0,6 × 1,2 u; B 0,75 × 1,2 u; C 0,6 × 2 u;
+  JUNCO: A/B/C** (A 0,6 × 0,9 u; B 0,75 × 0,9 u; C 0,6 × 1,2 u, a
+  padrão de antes;
   `?faixaJunco=B`). O TESTE DE GPU mede a faixa na etapa
   `grama-sem-sombra-junco`.
 

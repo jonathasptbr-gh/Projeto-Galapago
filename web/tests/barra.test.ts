@@ -398,7 +398,7 @@ describe('B35 — desligar a SOBREVIVÊNCIA volta o lobo ao tamanho normal', () 
     expect(p.escala).toBeCloseTo(0.125, 12);
     // Liga e desliga várias vezes, passando pelas fases do E5.
     for (let i = 0; i < 6; i++) {
-      c.passo(S_DIA * 0.7, 1);
+      c.passo(S_DIA * 0.7, 1, false);
       p = porteDoLobo(true, c.fase().escala, base);
       expect(p.escala).toBeLessThanOrEqual(base.escala);
       p = porteDoLobo(false, c.fase().escala, base);

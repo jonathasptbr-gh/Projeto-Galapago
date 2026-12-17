@@ -13,7 +13,15 @@ export interface DefsPerigo {
   predador: {
     intervalo_s: [number, number];
     distancia_m: number;
+    /** Sem a corrida dela (`JogadorPerigo.corridaMax`): a velocidade fixa (m/s). */
     velocidade: number;
+    /**
+     * B43 (c): a corrida dele é esta fração da corrida MÁXIMA dela (sprint
+     * cheio × fase × traço de velocidade do E5): um pouco mais lento.
+     */
+    fracao_da_corrida_dela: number;
+    /** B43 (teste): PREDADOR PERTO aparece a esta distância (m). */
+    perto_teste_m: number;
     raio_mordida_m: number;
     dano_mordida: number;
     intervalo_mordida_s: number;
@@ -54,6 +62,30 @@ export interface JogadorPerigo {
   noAr: boolean;
   /** Na água funda (onde não dá pé) ou no subsolo: o predador não alcança. */
   escondido: boolean;
+  /**
+   * B43 (c): a corrida máxima dela agora (m/s; `corridaMaxima`). Sem ela o
+   * predador usa `velocidade` fixa.
+   */
+  corridaMax?: number;
+}
+
+/**
+ * B43 (c): a corrida máxima dela (m/s): o trote (`mover.velocidade`, px/s) ×
+ * o fator da fase e do traço de velocidade (E5) × o sprint cheio, em metros.
+ * O cansaço do trecho (sede zerada) não entra: fraca, ela fica para trás.
+ */
+export function corridaMaxima(trotePx: number, fatorFase: number, sprintFator: number, pxPorM: number): number {
+  return (trotePx * fatorFase * Math.max(1, sprintFator)) / pxPorM;
+}
+
+/**
+ * B43 (c): a velocidade do predador na perseguição: `fracao_da_corrida_dela`
+ * × a corrida máxima dela — um pouco mais lento, em qualquer fase e traço.
+ * Ele só a alcança desprevenida (parada, andando, trotando) ou quando ela
+ * para de correr no máximo.
+ */
+export function velocidadeDoPredador(d: DefsPerigo['predador'], corridaMax: number | undefined): number {
+  return corridaMax !== undefined && corridaMax > 0 ? d.fracao_da_corrida_dela * corridaMax : d.velocidade;
 }
 
 export interface ConsultasPerigo {
@@ -130,6 +162,8 @@ export class Perigo {
   /** Segundos (× relógio de teste) até o próximo aparecer. */
   proxPredador: number;
   proxPresa: number;
+  /** B43 (teste): o próximo predador aparece a esta distância (m) no próximo passo. */
+  pertoPedido = 0;
   private readonly rng: Rng;
 
   constructor(private readonly defs: DefsPerigo, semente: number) {
@@ -191,6 +225,12 @@ export class Perigo {
     return 'predador:hesitou';
   }
 
+  /** B43 (teste): troca o predador por um novo a `perto_teste_m` dela, no próximo passo. */
+  predadorPerto(): void {
+    this.predador = null;
+    this.pertoPedido = this.defs.predador.perto_teste_m;
+  }
+
   /** Some com tudo (opção desligada, morte). Os relógios de aparecer continuam onde estavam. */
   limpar(): void {
     this.predador = null;
@@ -225,8 +265,9 @@ export class Perigo {
     const dp = this.defs.predador, ds = this.defs.presa;
     if (!this.predador) {
       this.proxPredador -= dtRel;
-      if (this.proxPredador <= 0) {
-        const p = this.pontoEmVolta(j, dp.distancia_m, q);
+      if (this.proxPredador <= 0 || this.pertoPedido > 0) {
+        const p = this.pontoEmVolta(j, this.pertoPedido > 0 ? this.pertoPedido : dp.distancia_m, q);
+        this.pertoPedido = 0;
         if (p) {
           this.predador = {
             x: p.x, z: p.z, rumo: p.a + Math.PI, t: 0,
@@ -296,7 +337,8 @@ export class Perigo {
       return;
     }
     // Persegue até a boca encostar (não atravessa o lobo).
-    const passo = Math.min(d.velocidade * dt, Math.max(0, dist - d.raio_mordida_m * 0.7));
+    // B43 (c): um pouco mais lento que a corrida máxima dela.
+    const passo = Math.min(velocidadeDoPredador(d, j.corridaMax) * dt, Math.max(0, dist - d.raio_mordida_m * 0.7));
     if (passo > 0) mover(p, dx, dz, passo, q);
     else p.rumo = Math.atan2(dz, dx);
     const dist2 = Math.hypot(j.x - p.x, j.z - p.z);
