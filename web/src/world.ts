@@ -20,7 +20,7 @@ import type { TipoOclusao, UniformesOclusao } from './oclusao_view';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { GLSL_VENTO_PORTE } from './sim/vento_porte';
 import { GLSL_VENTO_COPA } from './sim/vento_copa';
-import { GLSL_DOBRA_ARVORE } from './sim/dobra_arvore';
+import { GLSL_DOBRA_ARVORE, UNIFORME_RAJADAS_ARVORE } from './sim/dobra_arvore';
 import { UNIFORME_BATIDA } from './sim/sopro';
 
 /**
@@ -44,6 +44,7 @@ export function ligarVentoCopa(uniforms: Record<string, THREE.IUniform>, wind: W
   uniforms.uVentoBase = vento.uVentoBase;
   uniforms.uSopro = vento.uSopro ?? { value: new Float32Array(8) };
   uniforms.uBatida = UNIFORME_BATIDA; // B48: a batida na árvore (só a copa e o tronco)
+  uniforms.uRajadasArvore = UNIFORME_RAJADAS_ARVORE; // B50b: as bandas com a entrada das árvores
 }
 
 export interface WindUniforms {

@@ -131,7 +131,7 @@ describe('B38 — a rajada do bote CHEGA aos materiais de vento', () => {
 
     const copa = makeLeafMaterial(wind, 0.3, 9, true, passagem);
     const shCopa = compilar(copa);
-    expect(shCopa.vertexShader).toContain('vec2 dSopro = soproCopa(dBase.xz);');
+    expect(shCopa.vertexShader).toContain('vec4 dSopro = soproCopa(dBase.xz);');
     expect(shCopa.vertexShader).toContain('transformed += dobraCopa;');
     expect(shCopa.uniforms.uSopro).toBe(passagem.uSopro);
 

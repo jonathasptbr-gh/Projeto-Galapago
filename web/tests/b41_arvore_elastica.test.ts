@@ -99,7 +99,7 @@ describe('B41 — a árvore elástica no sopro do bote', () => {
     expect(sopro(SOPRO_VIDA + 0.5)[5]).toBeCloseTo(FORCA, 5);
     expect(soproEm(sopro(SOPRO_VIDA + 0.1), 11.5, 11)).toEqual({ x: 0, z: 0 });
     expect(sopro(SOPRO_VIDA_ARVORE)[5]).toBe(0);
-    expect(GLSL_SOPRO).toContain('vec2 soproFolhas(vec2 p)');
+    expect(GLSL_SOPRO).toContain('vec4 soproCopa(vec2 p)');
     expect(GLSL_SOPRO).toContain(SOPRO_VIDA_ARVORE.toFixed(4));
   });
 });

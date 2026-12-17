@@ -196,7 +196,8 @@ export const GLSL_PENDULO_CORPO = `
         float pendAtraso = ${f4(PENDULO_ATRASO[0])} + ${f4(PENDULO_ATRASO[1])} * fract(aPendulo.z * 0.15915);
         vec2 pendSoproW = pendSopro(pendBase.xz, pendAtraso);
         float pendForte = clamp((uVentoBase - ${f3(FORTE_FAIXA[0])}) / ${f3(FORTE_FAIXA[1] - FORTE_FAIXA[0])}, 0.0, 1.0);
-        float pendV = min(${f3(PENDULO_VENTO_TETO)}, rajadaEm(pendBase.xz) + pendForte + ${f3(PENDULO_PESO_SOPRO)} * length(pendSoproW));
+        // B50b: a rajada das árvores (a entrada esticada, sem degrau), a mesma da copa.
+        float pendV = min(${f3(PENDULO_VENTO_TETO)}, rajadaArvoreEm(pendBase.xz) + pendForte + ${f3(PENDULO_PESO_SOPRO)} * length(pendSoproW));
         float pendAmp = ${f4(PENDULO_CALMA)} + ${f4(PENDULO_GANHO)} * pendV;
         float pendH = ${f3(PENDULO_HARMONICO)} * min(1.0, pendV);
         // B50: a parábola da mecha (t²) e a fase que atrasa até a ponta.

@@ -59,11 +59,66 @@ export const SOPRO_FOLHAS = 0.09;
  * assenta ~3 s depois. A grama e o resto leem `soproEm`, que some em
  * `SOPRO_VIDA` como antes.
  */
-export const SOPRO_VIDA_ARVORE = 4.6;
+export const SOPRO_VIDA_ARVORE = 5.4;
 /** Teto (u) do a-mais das folhas. */
 export const SOPRO_FOLHAS_TETO = 0.3;
 
 export interface Mola { a: number; wd: number; entrada: number; pico: number }
+
+/**
+ * B50b (operador, 2026-12-17, sobre a 0.1.143): "o efeito de vento empurra a
+ * árvore de repente, mas ela volta em velocidade normal; faça ela ser
+ * empurrada na mesma velocidade e ritmo que ela retorna hoje. E faça as
+ * folhas reagirem antes do tronco".
+ *
+ * Onde estava o degrau: a mola do B41 (`respostaDaMola`) é um seno amortecido
+ * — sobe ao pico em ~0,47 s (a da árvore) e ~0,23 s (a das folhas), mas a
+ * volta do pico ao zero leva ~0,87 s e ~0,36 s, com o balanço do outro lado
+ * depois. A subida era ~2× mais rápida que a volta.
+ *
+ * O EMPURRÃO agora: a subida é meia onda (`½ − ½·cos`, sai e chega parada)
+ * com a duração da VOLTA de hoje (`volta`: do pico ao primeiro zero da
+ * mola); do pico em diante é a mola de hoje, igual. O tronco começa depois
+ * (`atraso`) e sobe na duração da volta; as pontas da copa começam na hora e
+ * chegam ao pico junto com ele (sobem um pouco mais devagar, nunca mais
+ * rápido): no vértice, o peso das pontas (`pontaDaDobra`) mistura as duas.
+ */
+export interface Empurrao {
+  a: number;
+  wd: number;
+  /** O pico da mola de hoje (s, sem a entrada) e o valor dele (para ir a 1). */
+  tpk: number;
+  norma: number;
+  /** A volta de hoje (s): do pico ao primeiro zero. */
+  volta: number;
+  /** O atraso (s) do tronco na subida. O pico vem em `atraso + volta`. */
+  atraso: number;
+}
+
+/** O empurrão da mola (período, amortecimento) com o tronco atrasado `atraso` s. */
+export function criarEmpurrao(periodo: number, amortece: number, atraso: number): Empurrao {
+  const w0 = (2 * Math.PI) / periodo;
+  const a = amortece * w0;
+  const wd = w0 * Math.sqrt(1 - amortece * amortece);
+  const tpk = Math.atan2(wd, a) / wd;
+  return { a, wd, tpk, norma: Math.exp(-a * tpk) * Math.sin(wd * tpk), volta: Math.PI / wd - tpk, atraso };
+}
+
+/**
+ * O empurrão (pico 1) `tau` s depois da chegada, começando a subir em
+ * `inicio` (0 = as pontas, `e.atraso` = o tronco): meia onda até o pico em
+ * `e.atraso + e.volta`, e daí a mola de hoje (volta, balanço, assenta).
+ */
+export function curvaDoEmpurrao(tau: number, e: Empurrao, inicio: number): number {
+  const tp = e.atraso + e.volta;
+  if (!(tau > inicio)) return 0;
+  if (tau < tp) return 0.5 - 0.5 * Math.cos((Math.PI * (tau - inicio)) / (tp - inicio));
+  const u = e.tpk + tau - tp;
+  return (Math.exp(-e.a * u) * Math.sin(e.wd * u)) / e.norma;
+}
+
+/** O atraso (s) do tronco na subida da mola da árvore (as pontas saem na hora). */
+export const EMPURRAO_ATRASO_TRONCO = 0.3;
 
 /** A mola (período, amortecimento, entrada) com o pico medido, para a curva ir a 1. */
 function criarMola(periodo: number, amortece: number, entrada: number): Mola {
@@ -223,10 +278,17 @@ export function dadosDaBatida(saida: Float32Array, lista: readonly Batida[]): vo
   }
 }
 
-/** A batida elástica (vetor xz, força × mola) no ponto, como o shader (`batidaElastica`). */
-export function batidaElasticaEm(d: ArrayLike<number>, x: number, z: number, m: Mola): { x: number; z: number } {
-  let sx = 0;
-  let sz = 0;
+/**
+ * B50b: uma PARCELA do empurrão na árvore — o rumo × a força já com as
+ * quedas (distância, idade), SEM a curva no tempo, e `tau` (s desde a
+ * chegada). A curva (`curvaDoEmpurrao`) entra depois, uma para o tronco, uma
+ * para as pontas e uma para as folhas, sobre a mesma geometria.
+ */
+export interface Parcela { x: number; z: number; tau: number }
+
+/** As parcelas da batida (`uBatida`) no ponto, como o shader (`batidaParcela`). */
+export function parcelasDaBatida(d: ArrayLike<number>, x: number, z: number): Parcela[] {
+  const out: Parcela[] = [];
   for (let i = 0; i < BATIDA_VAGAS; i++) {
     const o = i * 8;
     const idade = d[o + 4];
@@ -235,26 +297,85 @@ export function batidaElasticaEm(d: ArrayLike<number>, x: number, z: number, m: 
     if (!(forca > 0) || !(idade > 0) || idade >= SOPRO_VIDA_ARVORE) continue;
     const r = Math.hypot(x - d[o], z - d[o + 1]);
     if (!(r < raio)) continue;
-    const mola = (liso(0, m.entrada, idade) * Math.exp(-m.a * idade) * Math.sin(m.wd * idade)) / m.pico;
-    const k = forca * mola * (1 - liso(0.5 * raio, raio, r)) * (1 - liso(0.8 * SOPRO_VIDA_ARVORE, SOPRO_VIDA_ARVORE, idade));
-    sx += d[o + 2] * k;
-    sz += d[o + 3] * k;
+    const k = forca * (1 - liso(0.5 * raio, raio, r)) * (1 - liso(0.8 * SOPRO_VIDA_ARVORE, SOPRO_VIDA_ARVORE, idade));
+    out.push({ x: d[o + 2] * k, z: d[o + 3] * k, tau: idade });
   }
-  return { x: sx, z: sz };
+  return out;
 }
 
-/** A batida na copa (u do mundo): a mola lenta da árvore + a rápida das folhas, com os tetos. */
-export function batidaNaCopa(d: ArrayLike<number>, x: number, z: number): { x: number; z: number } {
-  const s = batidaElasticaEm(d, x, z, MOLA_ARVORE);
-  const f = batidaElasticaEm(d, x, z, MOLA_FOLHAS);
-  const fo = comTeto(f.x * SOPRO_FOLHAS, f.z * SOPRO_FOLHAS, SOPRO_FOLHAS_TETO);
-  return comTeto(s.x * SOPRO_COPA + fo.x, s.z * SOPRO_COPA + fo.z, SOPRO_COPA_TETO);
+/** A parcela do sopro do bote (`uSopro`) no ponto, como o shader (`soproParcela`); `null` sem sopro. */
+export function parcelaDoSopro(d: ArrayLike<number>, x: number, z: number): Parcela | null {
+  const idade = d[4];
+  const forca = d[5];
+  const alcance = d[6];
+  if (!(forca > 0) || idade >= SOPRO_VIDA_ARVORE) return null;
+  const abx = d[2] - d[0];
+  const abz = d[3] - d[1];
+  const l2 = Math.max(abx * abx + abz * abz, 1e-4);
+  const t = Math.min(1, Math.max(0, ((x - d[0]) * abx + (z - d[1]) * abz) / l2));
+  const dx = x - (d[0] + abx * t);
+  const dz = z - (d[1] + abz * t);
+  const r = Math.hypot(dx, dz);
+  if (r > alcance || r < 1e-3) return null;
+  const chegada = r / SOPRO_VELOCIDADE;
+  const tau = idade - chegada;
+  if (!(tau > 0)) return null;
+  const k = forca * (1 - liso(0.35 * SOPRO_VIDA, SOPRO_VIDA, chegada)) * (1 - liso(0.55 * alcance, alcance, r))
+    * (1 - liso(0.8 * SOPRO_VIDA_ARVORE, SOPRO_VIDA_ARVORE, idade));
+  return { x: (dx / r) * k, z: (dz / r) * k, tau };
+}
+
+/** O empurrão na copa (u do mundo): o do tronco e o das pontas (com as folhas), cada um com os tetos. */
+export interface EmpurraoNaCopa { tronco: { x: number; z: number }; pontas: { x: number; z: number } }
+
+/** B50b: as parcelas somadas pelas três curvas (tronco, pontas, folhas), como o shader (`soproCopa`). */
+export function empurraoDasParcelas(ps: readonly Parcela[]): EmpurraoNaCopa {
+  let tx = 0, tz = 0, px = 0, pz = 0, fx = 0, fz = 0;
+  for (const p of ps) {
+    const t = curvaDoEmpurrao(p.tau, EMPURRAO_ARVORE, EMPURRAO_ARVORE.atraso);
+    const q = curvaDoEmpurrao(p.tau, EMPURRAO_ARVORE, 0);
+    const f = curvaDoEmpurrao(p.tau, EMPURRAO_FOLHAS, 0);
+    tx += p.x * t; tz += p.z * t;
+    px += p.x * q; pz += p.z * q;
+    fx += p.x * f; fz += p.z * f;
+  }
+  const fo = comTeto(fx * SOPRO_FOLHAS, fz * SOPRO_FOLHAS, SOPRO_FOLHAS_TETO);
+  return {
+    tronco: comTeto(tx * SOPRO_COPA, tz * SOPRO_COPA, SOPRO_COPA_TETO),
+    pontas: comTeto(px * SOPRO_COPA + fo.x, pz * SOPRO_COPA + fo.z, SOPRO_COPA_TETO),
+  };
+}
+
+/** O sopro e a batida juntos na copa, como o shader (`soproCopa`). */
+export function empurraoNaCopa(sopro: ArrayLike<number>, batida: ArrayLike<number> | null, x: number, z: number): EmpurraoNaCopa {
+  const ps = batida ? parcelasDaBatida(batida, x, z) : [];
+  const s = parcelaDoSopro(sopro, x, z);
+  if (s) ps.push(s);
+  return empurraoDasParcelas(ps);
+}
+
+const misturar = (e: EmpurraoNaCopa, ponta: number): { x: number; z: number } => {
+  const k = Math.min(1, Math.max(0, Number.isFinite(ponta) ? ponta : 0));
+  return { x: e.tronco.x + (e.pontas.x - e.tronco.x) * k, z: e.tronco.z + (e.pontas.z - e.tronco.z) * k };
+};
+
+/**
+ * A batida na copa (u do mundo), no ponto de peso `ponta` (0: o tronco, 1:
+ * as pontas da copa, com as folhas; `pontaDaDobra`). B50b: sobe no ritmo da
+ * volta, as pontas antes do tronco.
+ */
+export function batidaNaCopa(d: ArrayLike<number>, x: number, z: number, ponta = 0): { x: number; z: number } {
+  return misturar(empurraoDasParcelas(parcelasDaBatida(d, x, z)), ponta);
 }
 
 const f4 = (n: number): string => n.toFixed(4);
-/** B41: as duas molas (copa/tronco e folhas), com o pico para normalizar a 1. */
-const MOLA_ARVORE = criarMola(SOPRO_ARVORE_PERIODO, SOPRO_ARVORE_AMORTECE, SOPRO_ARVORE_ENTRADA);
+/** B41: a mola das folhas (as flores do R11 ainda a usam), com o pico para normalizar a 1. */
 export const MOLA_FOLHAS = criarMola(SOPRO_FOLHAS_PERIODO, SOPRO_FOLHAS_AMORTECE, SOPRO_FOLHAS_ENTRADA);
+/** B50b: os empurrões das duas molas (o das folhas sai na hora: só as pontas o têm). */
+export const EMPURRAO_ARVORE = criarEmpurrao(SOPRO_ARVORE_PERIODO, SOPRO_ARVORE_AMORTECE, EMPURRAO_ATRASO_TRONCO);
+export const EMPURRAO_FOLHAS = criarEmpurrao(SOPRO_FOLHAS_PERIODO, SOPRO_FOLHAS_AMORTECE, 0);
+const glslEmp = (e: Empurrao, inicio: string): string =>
+  `${inicio}, ${f4(e.atraso + e.volta)}, ${f4(e.a)}, ${f4(e.wd)}, ${f4(e.tpk)}, ${f4(e.norma)}`;
 
 /**
  * O mesmo em GLSL: `soproEm(p)`, `soproPonta(p, altura)` (m, com o teto) e
@@ -304,30 +425,57 @@ vec2 soproElastico(vec2 p, float ma, float mwd, float mon, float mpico) {
   return sd / sr * sk;
 }
 uniform vec4 uBatida[${2 * BATIDA_VAGAS}];
-vec2 batidaVaga(vec2 p, vec4 a, vec4 b, float ma, float mwd, float mon, float mpico) {
-  if (b.y <= 0.0 || b.x <= 0.0 || b.x >= ${f4(SOPRO_VIDA_ARVORE)}) return vec2(0.0);
+// B50b: a parcela (rumo × força com as quedas; z = tau, < 0: nada) e a curva do empurrão.
+vec3 batidaParcela(vec2 p, vec4 a, vec4 b) {
+  if (b.y <= 0.0 || b.x <= 0.0 || b.x >= ${f4(SOPRO_VIDA_ARVORE)}) return vec3(0.0, 0.0, -1.0);
   float br = length(p - a.xy);
-  if (br >= b.z) return vec2(0.0);
-  float mola = smoothstep(0.0, mon, b.x) * exp(-ma * b.x) * sin(mwd * b.x) / mpico;
-  return a.zw * (b.y * mola * (1.0 - smoothstep(0.5 * b.z, b.z, br))
-    * (1.0 - smoothstep(${f4(0.8 * SOPRO_VIDA_ARVORE)}, ${f4(SOPRO_VIDA_ARVORE)}, b.x)));
+  if (br >= b.z) return vec3(0.0, 0.0, -1.0);
+  return vec3(a.zw * (b.y * (1.0 - smoothstep(0.5 * b.z, b.z, br))
+    * (1.0 - smoothstep(${f4(0.8 * SOPRO_VIDA_ARVORE)}, ${f4(SOPRO_VIDA_ARVORE)}, b.x))), b.x);
 }
-vec2 batidaElastica(vec2 p, float ma, float mwd, float mon, float mpico) {
-  return batidaVaga(p, uBatida[0], uBatida[1], ma, mwd, mon, mpico)
-    + batidaVaga(p, uBatida[2], uBatida[3], ma, mwd, mon, mpico);
+vec3 soproParcela(vec2 p) {
+  vec4 s1 = uSopro[1];
+  if (s1.y <= 0.0 || s1.x >= ${f4(SOPRO_VIDA_ARVORE)}) return vec3(0.0, 0.0, -1.0);
+  vec2 sa = uSopro[0].xy;
+  vec2 sab = uSopro[0].zw - sa;
+  float st = clamp(dot(p - sa, sab) / max(dot(sab, sab), 1e-4), 0.0, 1.0);
+  vec2 sd = p - (sa + sab * st);
+  float sr = length(sd);
+  if (sr > s1.z || sr < 1e-3) return vec3(0.0, 0.0, -1.0);
+  float chegada = sr / ${f4(SOPRO_VELOCIDADE)};
+  float tau = s1.x - chegada;
+  if (tau <= 0.0) return vec3(0.0, 0.0, -1.0);
+  float sk = s1.y * (1.0 - smoothstep(${f4(0.35 * SOPRO_VIDA)}, ${f4(SOPRO_VIDA)}, chegada))
+    * (1.0 - smoothstep(0.55 * s1.z, s1.z, sr))
+    * (1.0 - smoothstep(${f4(0.8 * SOPRO_VIDA_ARVORE)}, ${f4(SOPRO_VIDA_ARVORE)}, s1.x));
+  return vec3(sd / sr * sk, tau);
 }
-vec2 soproFolhas(vec2 p) {
-  vec2 s = (soproElastico(p, ${f4(MOLA_FOLHAS.a)}, ${f4(MOLA_FOLHAS.wd)}, ${f4(MOLA_FOLHAS.entrada)}, ${f4(MOLA_FOLHAS.pico)})
-    + batidaElastica(p, ${f4(MOLA_FOLHAS.a)}, ${f4(MOLA_FOLHAS.wd)}, ${f4(MOLA_FOLHAS.entrada)}, ${f4(MOLA_FOLHAS.pico)})) * ${f4(SOPRO_FOLHAS)};
-  float sl = length(s);
-  return sl > ${f4(SOPRO_FOLHAS_TETO)} ? s * (${f4(SOPRO_FOLHAS_TETO)} / sl) : s;
+float empurrao(float t, float ini, float tp, float ea, float ewd, float etpk, float enorma) {
+  if (t <= ini) return 0.0;
+  if (t < tp) return 0.5 - 0.5 * cos(3.14159265 * (t - ini) / (tp - ini));
+  float u = etpk + t - tp;
+  return exp(-ea * u) * sin(ewd * u) / enorma;
 }
-vec2 soproCopa(vec2 p) {
-  vec2 s = (soproElastico(p, ${f4(MOLA_ARVORE.a)}, ${f4(MOLA_ARVORE.wd)}, ${f4(MOLA_ARVORE.entrada)}, ${f4(MOLA_ARVORE.pico)})
-    + batidaElastica(p, ${f4(MOLA_ARVORE.a)}, ${f4(MOLA_ARVORE.wd)}, ${f4(MOLA_ARVORE.entrada)}, ${f4(MOLA_ARVORE.pico)})) * ${f4(SOPRO_COPA)}
-    + soproFolhas(p);
-  float sl = length(s);
-  return sl > ${f4(SOPRO_COPA_TETO)} ? s * (${f4(SOPRO_COPA_TETO)} / sl) : s;
+vec2 comTeto(vec2 v, float teto) {
+  float l = length(v);
+  return l > teto ? v * (teto / l) : v;
+}
+void somaParcela(vec3 q, inout vec2 tr, inout vec2 po, inout vec2 fo) {
+  if (q.z <= 0.0) return;
+  tr += q.xy * empurrao(q.z, ${glslEmp(EMPURRAO_ARVORE, f4(EMPURRAO_ARVORE.atraso))});
+  po += q.xy * empurrao(q.z, ${glslEmp(EMPURRAO_ARVORE, '0.0')});
+  fo += q.xy * empurrao(q.z, ${glslEmp(EMPURRAO_FOLHAS, '0.0')});
+}
+// xy: o empurrão do tronco; zw: o das pontas da copa (com as folhas). u do mundo, com os tetos.
+vec4 soproCopa(vec2 p) {
+  vec2 tr = vec2(0.0);
+  vec2 po = vec2(0.0);
+  vec2 fo = vec2(0.0);
+  somaParcela(soproParcela(p), tr, po, fo);
+  somaParcela(batidaParcela(p, uBatida[0], uBatida[1]), tr, po, fo);
+  somaParcela(batidaParcela(p, uBatida[2], uBatida[3]), tr, po, fo);
+  vec2 f = comTeto(fo * ${f4(SOPRO_FOLHAS)}, ${f4(SOPRO_FOLHAS_TETO)});
+  return vec4(comTeto(tr * ${f4(SOPRO_COPA)}, ${f4(SOPRO_COPA_TETO)}), comTeto(po * ${f4(SOPRO_COPA)} + f, ${f4(SOPRO_COPA_TETO)}));
 }
 `;
 
@@ -366,20 +514,26 @@ function comTeto(px: number, pz: number, teto: number): { x: number; z: number }
   return l > teto ? { x: (px * teto) / l, z: (pz * teto) / l } : { x: px, z: pz };
 }
 
-/** B41: a parte rápida (u do mundo), como o shader (`soproFolhas`): a mola das folhas. */
+/**
+ * A parte rápida das folhas (u do mundo): o empurrão da mola das folhas
+ * (B50b: sobe em meia onda na duração da volta dela, ~0,36 s). Só as pontas
+ * da copa a têm (`soproNaCopa` com `ponta` 1).
+ */
 export function soproNasFolhas(d: ArrayLike<number>, x: number, z: number): { x: number; z: number } {
-  const s = soproElasticoEm(d, x, z, MOLA_FOLHAS);
-  return comTeto(s.x * SOPRO_FOLHAS, s.z * SOPRO_FOLHAS, SOPRO_FOLHAS_TETO);
+  const p = parcelaDoSopro(d, x, z);
+  if (!p) return { x: 0, z: 0 };
+  const f = curvaDoEmpurrao(p.tau, EMPURRAO_FOLHAS, 0);
+  return comTeto(p.x * f * SOPRO_FOLHAS, p.z * f * SOPRO_FOLHAS, SOPRO_FOLHAS_TETO);
 }
 
 /**
- * O sopro na copa (u do mundo), como o shader (`soproCopa`). B41: a mola lenta
- * da árvore + a rápida das folhas, num deslocamento só (a copa é rígida, V3b:
- * os frutos e o topo do tronco andam com ela): começa pela parte rápida,
- * pesa na lenta e volta devagar.
+ * O sopro na copa (u do mundo), como o shader (`soproCopa`), no ponto de
+ * peso `ponta` (`pontaDaDobra`: 0 o tronco, 1 as pontas da copa). B41: a
+ * mola lenta da árvore e, nas pontas, a rápida das folhas. B50b: a subida
+ * no ritmo da volta, as pontas saindo antes do tronco e chegando ao pico
+ * junto; do pico em diante, a volta de hoje.
  */
-export function soproNaCopa(d: ArrayLike<number>, x: number, z: number): { x: number; z: number } {
-  const s = soproElasticoEm(d, x, z, MOLA_ARVORE);
-  const f = soproNasFolhas(d, x, z);
-  return comTeto(s.x * SOPRO_COPA + f.x, s.z * SOPRO_COPA + f.z, SOPRO_COPA_TETO);
+export function soproNaCopa(d: ArrayLike<number>, x: number, z: number, ponta = 0): { x: number; z: number } {
+  const p = parcelaDoSopro(d, x, z);
+  return misturar(empurraoDasParcelas(p ? [p] : []), ponta);
 }

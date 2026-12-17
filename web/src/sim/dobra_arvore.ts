@@ -33,6 +33,8 @@
  * grama (`DOBRA_RAJADA_ATRASO`).
  */
 
+import { RAJADA_TETO, RAJADAS_MAX } from './vento_porte';
+
 /** A altura (u do mundo acima da base) em que o peso da dobra vale 1. */
 export const DOBRA_ALTURA = 5;
 /** Deslocamento (u, à `DOBRA_ALTURA`) do vento forte cheio. */
@@ -57,6 +59,39 @@ export const PONTA_ATRASO = 0.55;
 export const PONTA_TRAVES = 0.4;
 /** A força de fundo em que a calma já está cheia (a brisa cheia do V2b). */
 export const PONTA_FUNDO_CHEIO = 0.2;
+
+/**
+ * B50b (operador, 2026-12-17: "faça as folhas reagirem antes do tronco"): as
+ * pontas da copa ouvem a rajada `DOBRA_RAJADA_AVANCO` u mais contra o vento
+ * que o tronco (a banda as alcança ~0,6 s antes, a 3,2 u/s) — só na subida:
+ * nelas vale o maior dos dois, então na volta elas acompanham o tronco.
+ */
+export const DOBRA_RAJADA_AVANCO = 2;
+/**
+ * B50b: a banda de rajada nova não entra de uma vez na árvore. A rajada da
+ * árvore sai de vagas próprias (`uRajadasArvore`, as mesmas bandas com a
+ * entrada esticada para pelo menos `DOBRA_RAJADA_ENTRADA` u de percurso):
+ * a volta de hoje é o rabo da gaussiana passando (largura 8,5 u a 3,2 u/s:
+ * do pico a ~5 % em ~14,7 u, ~4,6 s), então a entrada sobe no mesmo tanto.
+ * Antes, a RAJADA FORTE AGORA (entrada 3 u, ~0,9 s) e as bandas da série
+ * (6 u, ~1,9 s) nasciam já empurrando as árvores perto da linha de partida.
+ * A grama, a flora baixa e a microfauna seguem com as vagas de antes.
+ */
+export const DOBRA_RAJADA_ENTRADA = 15;
+/** As vagas de rajada das árvores (`RAJADAS_MAX` × 4, como `uRajadas`); o `main` enche, `ligarVentoCopa` liga. */
+export const UNIFORME_RAJADAS_ARVORE = { value: new Float32Array(RAJADAS_MAX * 4) };
+
+/**
+ * B50b: o peso das PONTAS (0..1) de um ponto a `h` u acima da base e a `r` u
+ * do eixo: 0 no pé, cresce para cima e para fora — o miolo da copa ~0,6, a
+ * ponta do galho 1. É ele que mistura o empurrão do tronco (que entra
+ * depois) e o das pontas (que sai na hora): o atraso cresce para a base.
+ */
+export function pontaDaDobra(h: number, r: number): number {
+  const s = Math.max(0, Number.isFinite(h) ? h : 0) / DOBRA_ALTURA;
+  const rr = Math.min(1, Math.max(0, Number.isFinite(r) ? r : 0) / PONTA_RAIO);
+  return clamp(0.5 * s + 0.6 * rr, 0, 1);
+}
 
 function clamp(x: number, a: number, b: number): number {
   return x < a ? a : x > b ? b : x;
@@ -95,8 +130,12 @@ export interface VentoNaArvore {
   onda: number;
   /** A brisa (u, `copaBrisa`). */
   brisa: number;
-  /** O sopro do bote e a batida (u do mundo, `soproCopa`). */
+  /** O sopro do bote e a batida no TRONCO (u do mundo, `soproCopa().xy`). */
   sopro: { x: number; z: number };
+  /** B50b: o mesmo nas PONTAS da copa (`soproCopa().zw`: sai antes, com as folhas). Sem ele, igual ao do tronco. */
+  soproPontas?: { x: number; z: number };
+  /** B50b: a rajada que as pontas ouvem (`DOBRA_RAJADA_AVANCO` u contra o vento). Sem ela, a do tronco. */
+  rajadaPontas?: number;
   /** O rumo do vento (unitário, mundo). */
   dir: { x: number; z: number };
   tempo: number;
@@ -113,19 +152,29 @@ export interface DobraDaArvore {
   dz: number;
   s: number;
   c: number;
+  /** B50b: o que as pontas andam a mais na subida (u do mundo, à `DOBRA_ALTURA`): × `pontaDaDobra` no ponto. */
+  ax?: number;
+  az?: number;
 }
 
 export function dobraDaArvore(v: VentoNaArvore): DobraDaArvore {
-  const b = DOBRA_FORTE * forteDaArvore(v.fundo + v.rajada) * v.onda + v.brisa;
+  const forte = forteDaArvore(v.fundo + v.rajada);
+  const b = DOBRA_FORTE * forte * v.onda + v.brisa;
   const sopro = Math.hypot(v.sopro.x, v.sopro.z);
   const calma = PONTA_CALMA * clamp(v.fundo / PONTA_FUNDO_CHEIO, 0, 1);
-  const amp = (calma + PONTA_GANHO * Math.min(1.5, v.rajada + forteDaArvore(v.fundo + v.rajada) + sopro)) * v.rigidez;
+  const amp = (calma + PONTA_GANHO * Math.min(1.5, v.rajada + forte + sopro)) * v.rigidez;
   const fase = v.tempo * PONTA_RITMO + v.x * 0.5 + v.z * 0.4;
+  // B50b: as pontas — a rajada mais contra o vento (o maior: só a subida adianta) e o sopro delas.
+  const fortePontas = Math.max(forte, forteDaArvore(v.fundo + (v.rajadaPontas ?? v.rajada)));
+  const sp = v.soproPontas ?? v.sopro;
+  const avanco = DOBRA_FORTE * (fortePontas - forte) * v.onda;
   return {
     dx: (v.dir.x * b + v.sopro.x) * v.rigidez,
     dz: (v.dir.z * b + v.sopro.z) * v.rigidez,
     s: amp * Math.sin(fase),
     c: amp * Math.cos(fase),
+    ax: (v.dir.x * avanco + sp.x - v.sopro.x) * v.rigidez,
+    az: (v.dir.z * avanco + sp.z - v.sopro.z) * v.rigidez,
   };
 }
 
@@ -148,8 +197,9 @@ export function dobraNoPonto(
   // sen(φ − λ) e cos(φ − λ) a partir do par da árvore.
   const ao = (a.s * co - a.c * si) * wp;
   const tr = PONTA_TRAVES * (a.c * co + a.s * si) * wp;
-  let x = a.dx * w + dir.x * ao - dir.z * tr;
-  let z = a.dz * w + dir.z * ao + dir.x * tr;
+  const pk = pontaDaDobra(hh, r);
+  let x = (a.dx + (a.ax ?? 0) * pk) * w + dir.x * ao - dir.z * tr;
+  let z = (a.dz + (a.az ?? 0) * pk) * w + dir.z * ao + dir.x * tr;
   const d = Math.hypot(x, z);
   if (d > DOBRA_TETO) {
     x *= DOBRA_TETO / d;
@@ -177,19 +227,37 @@ const f4 = (n: number): string => n.toFixed(4);
  *   altura pela do galho de onde elas pendem).
  */
 export const GLSL_DOBRA_ARVORE = `
+uniform vec4 uRajadasArvore[${RAJADAS_MAX}];
+// B50b: o que as pontas andam a mais na subida (mundo, já com a rigidez); o
+// dobraDaArvoreK enche, o dobraNoMundo lê (× o peso das pontas).
+vec2 dobraAvanco;
+float rajadaArvoreEm(vec2 p) {
+  float soma = 0.0;
+  for (int i = 0; i < ${RAJADAS_MAX}; i++) {
+    vec4 b = uRajadasArvore[i];
+    if (b.y <= 0.0) break;
+    float q = dot(p, b.zw) - b.x;
+    soma += b.y * exp(-q * q);
+  }
+  return min(soma, ${RAJADA_TETO.toFixed(3)});
+}
 vec2 dobraRumo() {
   return length(uVentoDir) > 1e-4 ? normalize(uVentoDir) : vec2(0.0);
 }
 vec4 dobraDaArvoreK(vec3 dBase, float dK) {
   vec2 dDir = dobraRumo();
-  float dRaj = rajadaEm(dBase.xz - dDir * ${f4(DOBRA_RAJADA_ATRASO)});
+  float dRaj = rajadaArvoreEm(dBase.xz - dDir * ${f4(DOBRA_RAJADA_ATRASO)});
+  float dRajP = rajadaArvoreEm(dBase.xz - dDir * ${f4(DOBRA_RAJADA_ATRASO + DOBRA_RAJADA_AVANCO)});
   float dForte = smoothstep(${f4(DOBRA_FORCA[0])}, ${f4(DOBRA_FORCA[1])}, uVentoBase + dRaj) * ${f4(DOBRA_FORCA_TETO)};
-  float dB = ${f4(DOBRA_FORTE)} * dForte * copaOnda(dBase) + copaBrisa(dBase.xz);
-  vec2 dSopro = soproCopa(dBase.xz);
+  float dForteP = max(dForte, smoothstep(${f4(DOBRA_FORCA[0])}, ${f4(DOBRA_FORCA[1])}, uVentoBase + dRajP) * ${f4(DOBRA_FORCA_TETO)});
+  float dOnda = copaOnda(dBase);
+  float dB = ${f4(DOBRA_FORTE)} * dForte * dOnda + copaBrisa(dBase.xz);
+  vec4 dSopro = soproCopa(dBase.xz);
   float dCalma = ${f4(PONTA_CALMA)} * clamp(uVentoBase / ${f4(PONTA_FUNDO_CHEIO)}, 0.0, 1.0);
-  float dAmp = (dCalma + ${f4(PONTA_GANHO)} * min(1.5, dRaj + dForte + length(dSopro))) * dK;
+  float dAmp = (dCalma + ${f4(PONTA_GANHO)} * min(1.5, dRaj + dForte + length(dSopro.xy))) * dK;
   float dFase = uVentoTime * ${f4(PONTA_RITMO)} + dBase.x * 0.5 + dBase.z * 0.4;
-  return vec4((dDir * dB + dSopro) * dK, dAmp * sin(dFase), dAmp * cos(dFase));
+  dobraAvanco = (dDir * (${f4(DOBRA_FORTE)} * (dForteP - dForte) * dOnda) + dSopro.zw - dSopro.xy) * dK;
+  return vec4((dDir * dB + dSopro.xy) * dK, dAmp * sin(dFase), dAmp * cos(dFase));
 }
 vec4 dobraDaArvore(vec3 dBase, mat3 dRot) {
   float dE = length(dRot[1]) / max(length(dRot[0]), 1e-4) / ${f4(DOBRA_ESBELTEZ_REF)};
@@ -206,7 +274,8 @@ vec3 dobraNoMundo(float dH, float dRaio, vec4 dArv) {
   float dSi = dL - dL * dL * dL / 6.0;
   float dAo = (dArv.z * dCo - dArv.w * dSi) * dWp;
   float dTr = ${f4(PONTA_TRAVES)} * (dArv.w * dCo + dArv.z * dSi) * dWp;
-  vec2 dD = dArv.xy * (dS * dS) + dDir * dAo + vec2(-dDir.y, dDir.x) * dTr;
+  float dPk = clamp(0.5 * dS + 0.6 * dR, 0.0, 1.0);
+  vec2 dD = (dArv.xy + dobraAvanco * dPk) * (dS * dS) + dDir * dAo + vec2(-dDir.y, dDir.x) * dTr;
   float dM = length(dD);
   if (dM > ${f4(DOBRA_TETO)}) { dD *= ${f4(DOBRA_TETO)} / dM; dM = ${f4(DOBRA_TETO)}; }
   return vec3(dD.x, -0.6667 * dM * dM / max(dHh, 0.5), dD.y);

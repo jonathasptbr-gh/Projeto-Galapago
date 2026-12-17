@@ -154,7 +154,8 @@ describe('B48 — a batida balança só a árvore batida, sem vento', () => {
     const d = new Float32Array(8 * BATIDA_VAGAS);
     const serie: number[] = [];
     let vizMax = 0;
-    for (let i = 0; i < 100; i++) {
+    // B50b: a subida no ritmo da volta deixa o pico mais tarde; a vaga vive SOPRO_VIDA_ARVORE (5,4 s).
+    for (let i = 0; i < 120; i++) {
       passoDasBatidas(lista, 0.05);
       dadosDaBatida(d, lista);
       const s = batidaNaCopa(d, arv.x, arv.z);

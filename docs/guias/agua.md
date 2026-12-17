@@ -3128,6 +3128,65 @@ o topo indo mais longe, as pontas dos galhos atrasadas; a árvore fina vai
 mais que a grossa. No salgueiro, as cortinas seguem o galho e a ponta delas
 ondula depois do meio.
 
+#### Empurrão no ritmo da volta, folhas antes do tronco (B50b)
+
+Pedido do operador (2026-12-17, sobre a 0.1.143): "o efeito de vento empurra
+a árvore de repente, mas ela volta em velocidade normal; faça ela ser
+empurrada na mesma velocidade e ritmo que ela retorna hoje. E faça as folhas
+reagirem antes do tronco".
+
+- **Onde estava o degrau.** (a) O sopro do bote/pulo e a batida usavam a
+  mola do B41 (seno amortecido): subia ao pico em ~0,47 s (a das folhas,
+  ~0,23 s) e voltava do pico ao zero em ~0,87 s (~0,36 s) — a ida ~2× mais
+  rápida que a volta. (b) A rajada: a banda nova nascia com a força quase
+  cheia nas árvores perto da linha de partida (a RAJADA FORTE AGORA com
+  entrada de 3 u, ~0,9 s; a série com 6 u, ~1,9 s), e ia embora pelo rabo da
+  gaussiana (largura 8,5 u a 3,2 u/s, 2,5–4 s). A habilidade de vento no
+  shader é o mesmo sopro do pulo (a fonte do `Vento` só mexe no campo da CPU).
+- **A curva do empurrão** ([sopro](../../web/src/sim/sopro.ts),
+  `curvaDoEmpurrao`): a subida é meia onda (`½ − ½·cos`, sai e chega
+  parada) com a **duração da volta de hoje** (do pico ao primeiro zero da
+  mola); do pico em diante é a mola de hoje, igual (volta, balanço,
+  assenta). O tronco começa 0,3 s depois (`EMPURRAO_ATRASO_TRONCO`) e sobe
+  exatamente na duração da volta; as pontas da copa saem na hora e chegam ao
+  pico junto com ele; a parte rápida das folhas (a mola das folhas, também
+  com a subida no ritmo da volta dela) fica só nas pontas. O shader
+  (`soproCopa`, agora `vec4`: o empurrão do tronco e o das pontas) mede a
+  geometria uma vez por parcela (`soproParcela`, `batidaParcela`) e aplica
+  as três curvas. O uniforme do sopro vive 5,4 s (era 4,6).
+- **Pontas antes do tronco** ([dobra_arvore](../../web/src/sim/dobra_arvore.ts)):
+  o termo por árvore deixa também o **avanço** (`dobraAvanco`: o que as
+  pontas andam a mais na subida) e o vértice o soma × `pontaDaDobra`
+  (`0,5·h/5 + 0,6·r/2,5`, até 1: 0 no pé, ~0,6 no miolo da copa, 1 na ponta
+  do galho) — o atraso cresce para a base. Na rajada, as pontas ouvem a
+  banda 2 u mais contra o vento (`DOBRA_RAJADA_AVANCO`, ~0,6 s antes) e
+  valem o maior dos dois, então só a subida adianta.
+- **A rajada das árvores** (`uRajadasArvore`, `UNIFORME_RAJADAS_ARVORE`):
+  as mesmas bandas com a entrada esticada para ≥ 15 u de percurso
+  (`DOBRA_RAJADA_ENTRADA`, `Vento.bandasDeRajada(…, entradaMin)`): perto da
+  partida a subida vai de ~0,7 s para 1,9–2,7 s (a volta segue 2,9–3,4 s).
+  Longe da partida (a banda já inteira) é a rajada de antes; perto do animal
+  na RAJADA FORTE AGORA (9 u à frente da partida) a árvore vai ~20 % menos
+  longe. A grama, a flora baixa, o vento visível e a microfauna (`sim/abalo`)
+  seguem com as vagas de antes.
+- **Salgueiro:** as cortinas pendem da copa (o pé delas leva o avanço das
+  pontas, pela distância ao eixo) e o vaivém delas lê a rajada das árvores
+  (`rajadaArvoreEm`). O empurrão do sopro em cada mecha (a onda do B38,
+  atrasada por mecha) já subia e descia no mesmo ritmo e ficou igual: as
+  cortinas saem antes do tronco. A copa deitada do B49b segue sem a dobra.
+
+Teste: [`b50b_empurrao.test.ts`](../../web/tests/b50b_empurrao.test.ts) (a
+mola de hoje subia em < 0,6 da volta; a curva nova parte de zero, parada,
+sobe na duração da volta e passa pelo pico 1; tronco e pontas chegam juntos
+ao pico; no sopro e na batida a ponta sai ≥ 0,15 s antes; pela dobra
+inteira a folha chega a 25 % do pico ≥ 0,1 s antes do tronco; na rajada
+perto da partida a grama sobe em < 0,35 da volta e a árvore em > 0,6, sem
+degrau no primeiro quadro; o shader com as vagas, o avanço e os números).
+
+Conferir no celular: perto do salgueiro, SOPRO DO PULO AGORA e RAJADA FORTE
+AGORA — a árvore não leva o tranco de uma vez: vai e volta no mesmo ritmo;
+as folhas e as pontas (e as cortinas) saem primeiro, o tronco logo depois.
+
 ## Hastes espaçadas no cartão do junco (lote L12: B23)
 
 Pedido do operador (2026-12-14, depois do L7): com o traço grosso da R6b, as

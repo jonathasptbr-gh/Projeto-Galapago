@@ -369,9 +369,10 @@ export class Vento {
    * `forca·exp(-(p·d - s)²)`, a mesma gaussiana de `banda`). `forca` já vem
    * com o envelope e × `escala` (o `main` usa o mesmo fator da rajada das
    * árvores). As bandas com força vêm juntas no começo e o resto de `saida`
-   * é zerado (forca 0: banda vazia).
+   * é zerado (forca 0: banda vazia). B50b: `entradaMin` (u) estica a entrada
+   * de toda banda (as vagas das árvores, `DOBRA_RAJADA_ENTRADA`).
    */
-  bandasDeRajada(saida: Float32Array, n: number, referencia: Vec2, escala = 1.0): void {
+  bandasDeRajada(saida: Float32Array, n: number, referencia: Vec2, escala = 1.0, entradaMin = 0.0): void {
     saida.fill(0);
     const largura = Math.max(LARGURA_MIN, num(this.secao('rajada'), 'largura', 8.5));
     const ordem = this._frentes
@@ -381,7 +382,7 @@ export class Vento {
     for (let i = 0; i < k; i++) {
       const f = ordem[i].f;
       saida[i * 4] = dot(f.pos, f.dir) / largura;
-      saida[i * 4 + 1] = Math.max(0, f.forca * this.envelope(f) * escala);
+      saida[i * 4 + 1] = Math.max(0, f.forca * this.envelope(f, entradaMin) * escala);
       saida[i * 4 + 2] = f.dir.x / largura;
       saida[i * 4 + 3] = f.dir.y / largura;
     }
@@ -510,8 +511,9 @@ export class Vento {
    * Envelope de vida da frente: entra e sai suave. As frentes MANUAIS
    * (`criarFrente`, demo/habilidade) nascem com `entrada` 0 e valem na hora.
    */
-  private envelope(f: Frente): number {
-    const entrada = f.entrada;
+  private envelope(f: Frente, entradaMin = 0.0): number {
+    // B50b: as árvores pedem a entrada esticada (`DOBRA_RAJADA_ENTRADA`): a banda não nasce empurrando.
+    const entrada = Math.max(f.entrada, Number.isFinite(entradaMin) ? entradaMin : 0.0);
     if (entrada <= 0.0) return 1.0;
     const percorrido = f.percorrido;
     const percurso = Math.max(0.0, num(this.secao('rajada'), 'percurso', 90.0));

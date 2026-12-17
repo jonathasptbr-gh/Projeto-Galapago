@@ -188,6 +188,7 @@ import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './
 import {
   RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
 } from './testes_versao';
+import { DOBRA_RAJADA_ENTRADA, UNIFORME_RAJADAS_ARVORE } from './sim/dobra_arvore';
 import { UNIFORME_BATIDA, baterArvore, dadosDaBatida, dadosDoSopro, passoDasBatidas, soproEm, type Batida } from './sim/sopro';
 import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
@@ -3678,6 +3679,8 @@ function loop(now: number): void {
     // baixa como ondas no rumo do vento (`sim/vento_porte`, `rajadaEm`).
     if (world.grama) {
       vento.bandasDeRajada(world.grama.uniforms.uRajadas.value as Float32Array, RAJADAS_MAX, aqui, escalaRajada);
+      // B50b: as árvores (e as cortinas) leem as mesmas bandas com a entrada esticada (sem degrau).
+      vento.bandasDeRajada(UNIFORME_RAJADAS_ARVORE.value, RAJADAS_MAX, aqui, escalaRajada, DOBRA_RAJADA_ENTRADA);
       // V2b: fora das rajadas, só as brisas espaçadas mexem a vegetação; o
       // fundo vai sem a rajada (ela já entra pelas bandas, no ponto).
       vento.brisasPerto(world.grama.uniforms.uBrisas.value as Float32Array, BRISAS_MAX, aqui);
