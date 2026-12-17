@@ -98,6 +98,17 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     botao: 'testeCaminhoContorno', nome: 'CONTORNO DO CAMINHO', param: 'caminhoContorno', chave: 'galapago-teste-caminho-contorno',
     ler: () => OTIM.caminhoContorno, escrever: (_a, on) => { OTIM.caminhoContorno = on; },
   },
+  {
+    // R4: o mip pintado do junco (de longe, menos hastes e mais grossas) × o de antes.
+    botao: 'testeJuncoLonge', nome: 'JUNCO DE LONGE', param: 'juncoLonge', chave: 'galapago-teste-junco-longe',
+    ler: () => OTIM.juncoLonge, escrever: (_a, on) => { OTIM.juncoLonge = on; },
+    sim: 'NOVO', nao: 'ANTIGO',
+  },
+  {
+    // R5: a mancha de sombra sob o facho de junco, na água e no chão.
+    botao: 'testeSombraJunco', nome: 'SOMBRA DO JUNCO', param: 'sombraJunco', chave: 'galapago-teste-sombra-junco',
+    ler: () => OTIM.sombraJunco, escrever: (_a, on) => { OTIM.sombraJunco = on; },
+  },
 ];
 
 export const CHAVE_NITIDEZ = 'galapago-teste-nitidez';

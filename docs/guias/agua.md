@@ -1766,6 +1766,32 @@ verificado: o FPS no aparelho; se o junco ainda some no capim alto da beira
 do rio na escala padrão (nas capturas do `--lobo 131,190` ele lê pouco); a
 pegada da criatura não dobra o junco (a grama dobra); o nenúfar no gelo.
 
+### Junco de longe e sombra do facho (R4/R5)
+
+- **Mip pintado** (R4, [grama_textura](../../web/src/grama_textura.ts),
+  `JUNCO_LONGE` e `mipsDaBeira`): a cadeia de mips do atlas da beira é feita
+  em código; na coluna do junco, do nível 1 em diante, o desenho é REPINTADO
+  com menos hastes (6, 4 e 3 das 8, nas mesmas posições) e mais grossas
+  (× 1,3, 1,9 e 2,5), a cobertura do cartão ~a mesma. Na câmera padrão a GPU
+  lê o nível ~1,6 (retrato 720 × 1560) a ~2,7 (paisagem): as hastes de
+  < 1 texel viravam listras cintilando; agora cada uma tem ≥ 1,5 texel. De
+  perto (nível 0) nada muda. Custo zero no quadro: só troca a textura.
+  Comparado com o alfa escalado pelo nível do mip no shader (cobertura
+  preservada, à la alpha-to-coverage): fecha as hastes numa mancha escura e
+  custa ALU no fragmento. Capturas em
+  [docs/estudos/juncos](../estudos/juncos/).
+- **Sombra do facho** (R5, [grama_view](../../web/src/grama_view.ts),
+  `SOMBRA_JUNCO` e `geometriaSombraJunco`): um quadrado deitado por plano de
+  junco, no pé, com uma mancha macia calculada no shader (sem textura), que
+  MULTIPLICA a cor da tela por até 1 − 0,4 depois da água (`renderOrder` 4),
+  com teste de profundidade e sem escrever nela: as manchas do molho se somam
+  no formato da touceira, mais escura no miolo; a haste à frente não
+  escurece. Uma chamada por chunk com junco; sem passe de sombra.
+- Botões em ⚙ › MEDIÇÃO E TESTES › TESTES DA VERSÃO: **JUNCO DE LONGE:
+  NOVO/ANTIGO** (`OTIM.juncoLonge`, `?juncoLonge=0`) e **SOMBRA DO JUNCO:
+  ON/OFF** (`OTIM.sombraJunco`, `?sombraJunco=0`). O TESTE DE GPU mede a
+  sombra na etapa `grama-sem-sombra-junco`.
+
 ## Lago pelo relevo e delta na foz (N4)
 
 Etapa do bloco [margens naturais](../ROADMAP.md#blocos-fechados)

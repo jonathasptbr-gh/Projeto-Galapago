@@ -439,6 +439,20 @@ export const OTIM = {
   caminhoPorCima: true,
   /** B33: contorno escuro fino no pontilhado e no marcador (lê em grama clara, água, neve). */
   caminhoContorno: true,
+  // --- R4/R5: juncos da beira (operador, 0.1.73) ---
+  /**
+   * R4: o mip PINTADO do atlas da beira (`grama_textura.mipsDaBeira`): de
+   * longe o junco tem menos hastes e mais grossas, e não serrilha. Só troca a
+   * textura (nenhum programa novo). Desligada: o mip do `generateMipmap`, como
+   * antes (botão JUNCO DE LONGE: ANTIGO).
+   */
+  juncoLonge: true,
+  /**
+   * R5: a mancha de sombra sob cada facho de junco, na água e no chão
+   * (`grama_view`, malha `sombra-junco`, uma chamada por chunk com junco).
+   * Desligada: sem a mancha, como antes (botão SOMBRA DO JUNCO: OFF).
+   */
+  sombraJunco: true,
 };
 
 export type ChaveOtim = keyof typeof OTIM;

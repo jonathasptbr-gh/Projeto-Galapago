@@ -3,9 +3,9 @@ import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import type { EstadoClima } from './sim/clima';
 import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from './estilo_chao';
-import { BEIRA_COLUNAS, texturaBeira, texturaCartaoPintada } from './grama_textura';
+import { BEIRA_COLUNAS, mipsDaBeira, texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
-import { PAR_ALTURA, PAR_DESLOCA } from './sim/mapa/beira_plantas';
+import { JUNCO_ENTERRA, PAR_ALTURA, PAR_DESLOCA } from './sim/mapa/beira_plantas';
 import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS, gruposDePassagemVazios } from './sim/passagem';
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, GRAMA_ALTA } from './sim/trilha_baixa';
 import { BRISAS_MAX, GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX } from './sim/vento_porte';
@@ -690,6 +690,111 @@ const BEIRA_FRAGMENTO_CODIGO = `if (vBeiraLado < ${LADO_ATE.toFixed(3)}) {
       vec3 beiraPalha = vec3(0.95, 0.72, 0.32) * (beiraLuz * 2.1 + 0.04);
       beiraCor = mix(beiraCor, beiraPalha, uBeiraSecura * (0.55 + 0.45 * vBeiraY));
       diffuseColor.rgb = beiraCor;`;
+
+// --- R5: a sombra do facho de junco ----------------------------------------
+
+/**
+ * R5 (operador, 0.1.73): uma mancha escura e macia sob cada plano de junco,
+ * na água e no chão — não a sombra de cada haste, mas a do facho: as
+ * manchas dos planos do molho se somam no formato da touceira, mais escura no
+ * miolo. Escurece a base e tira o foco do corte reto do cartão contra a água
+ * clara. Uma malha por chunk com junco (`sombra-junco`), um quadrado deitado
+ * por plano, desenhada DEPOIS da água (multiplica a cor que já está na tela),
+ * com teste de profundidade e sem escrever nela: a haste à frente não
+ * escurece, o chão e o leito atrás dela sim. Sem passe de sombra, sem textura.
+ */
+export const SOMBRA_JUNCO = {
+  /** Quanto o miolo de UMA mancha escurece (multiplica a cor por 1 − força). */
+  forca: 0.4,
+  /** Meio-eixo da mancha ao longo do plano e através dele (× a largura do plano). */
+  raioAo: 0.85,
+  raioAtraves: 0.6,
+  /** O miolo sai do pé para o lado que o junco pende (× o vetor do topo). */
+  pende: 0.12,
+  /** Acima do pé do cartão (u): o pé fica enterrado `JUNCO_ENTERRA` abaixo do chão. */
+  sobe: 0.1,
+  /** Depois da água (`agua_relevo_view`, 3). */
+  ordem: 4,
+} as const;
+
+/**
+ * As manchas dos planos de junco (`instanceColor.r` = 0) das instâncias da
+ * beira: `aSombra` = (x, y, z, 0) do miolo; `aEixo` = (direção do plano em
+ * xz, meio-eixo ao longo, meio-eixo através). `null` sem junco.
+ */
+export function geometriaSombraJunco(matrizes: Float32Array, tons: Float32Array, total: number): THREE.InstancedBufferGeometry | null {
+  const S = SOMBRA_JUNCO;
+  let n = 0;
+  for (let i = 0; i < total; i++) if (tons[i * 3] < 0.5) n++;
+  if (n === 0) return null;
+  const sombra = new Float32Array(n * 4);
+  const eixo = new Float32Array(n * 4);
+  const caixa = new THREE.Box3();
+  const p = new THREE.Vector3();
+  let k = 0;
+  for (let i = 0; i < total; i++) {
+    if (tons[i * 3] >= 0.5) continue;
+    const o = i * 16;
+    const ax = matrizes[o], az = matrizes[o + 2];
+    const largura = Math.max(1e-3, Math.hypot(ax, az));
+    sombra[k * 4] = matrizes[o + 12] + matrizes[o + 4] * S.pende;
+    sombra[k * 4 + 1] = matrizes[o + 13] + JUNCO_ENTERRA + S.sobe;
+    sombra[k * 4 + 2] = matrizes[o + 14] + matrizes[o + 6] * S.pende;
+    eixo[k * 4] = ax / largura;
+    eixo[k * 4 + 1] = az / largura;
+    eixo[k * 4 + 2] = largura * S.raioAo;
+    eixo[k * 4 + 3] = largura * S.raioAtraves;
+    const r = largura * Math.max(S.raioAo, S.raioAtraves);
+    caixa.expandByPoint(p.set(sombra[k * 4] - r, sombra[k * 4 + 1], sombra[k * 4 + 2] - r));
+    caixa.expandByPoint(p.set(sombra[k * 4] + r, sombra[k * 4 + 1], sombra[k * 4 + 2] + r));
+    k++;
+  }
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3));
+  g.setIndex([0, 2, 1, 0, 3, 2]);
+  g.setAttribute('aSombra', new THREE.InstancedBufferAttribute(sombra, 4));
+  g.setAttribute('aEixo', new THREE.InstancedBufferAttribute(eixo, 4));
+  g.instanceCount = n;
+  g.boundingBox = caixa;
+  g.boundingSphere = caixa.getBoundingSphere(new THREE.Sphere());
+  return g;
+}
+
+/** O material das manchas: multiplica a cor da tela (o alfa da cena fica). */
+function materialSombraJunco(): THREE.ShaderMaterial {
+  const m = new THREE.ShaderMaterial({
+    name: 'sombra-junco',
+    uniforms: { uSombraForca: { value: SOMBRA_JUNCO.forca } },
+    vertexShader: `attribute vec4 aSombra;
+attribute vec4 aEixo;
+varying vec2 vLocal;
+void main() {
+  vLocal = position.xz;
+  vec2 ao = aEixo.xy;
+  vec2 xz = aSombra.xz + ao * (position.x * aEixo.z) + vec2(-ao.y, ao.x) * (position.z * aEixo.w);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(xz.x, aSombra.y, xz.y, 1.0);
+}`,
+    fragmentShader: `uniform float uSombraForca;
+varying vec2 vLocal;
+void main() {
+  float f = 1.0 - smoothstep(0.1, 1.0, length(vLocal));
+  gl_FragColor = vec4(vec3(1.0 - uSombraForca * f), 1.0);
+}`,
+    transparent: true,
+    depthWrite: false,
+    depthTest: true,
+    side: THREE.DoubleSide,
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.ZeroFactor,
+    blendDst: THREE.SrcColorFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
+  });
+  // A chave OTIM.sombraJunco liga e desliga sem refazer a malha.
+  Object.defineProperty(m, 'visible', { configurable: true, get: (): boolean => OTIM.sombraJunco, set: (): void => {} });
+  return m;
+}
 
 // --- shader do carpete (cartões) -------------------------------------------
 
@@ -1764,12 +1869,32 @@ export function criarSistemaGrama(
   texBeira.minFilter = THREE.LinearMipmapLinearFilter;
   texBeira.generateMipmaps = true;
   texBeira.needsUpdate = true;
+  // R4: a mesma arte com o mip PINTADO (o junco de longe com menos hastes e
+  // mais grossas, `mipsDaBeira`); a chave `juncoLonge` escolhe qual o
+  // material lê (só a textura troca: o programa é o mesmo).
+  const texBeiraLonge = new THREE.DataTexture(texBeiraDados.dados, texBeiraDados.largura, texBeiraDados.altura, THREE.RGBAFormat);
+  texBeiraLonge.mipmaps = mipsDaBeira(texBeiraDados).map((n) => ({ data: n.dados, width: n.width, height: n.height })) as unknown as ImageData[];
+  texBeiraLonge.flipY = false;
+  texBeiraLonge.colorSpace = THREE.SRGBColorSpace;
+  texBeiraLonge.wrapS = THREE.ClampToEdgeWrapping;
+  texBeiraLonge.wrapT = THREE.ClampToEdgeWrapping;
+  texBeiraLonge.magFilter = THREE.LinearFilter;
+  texBeiraLonge.minFilter = THREE.LinearMipmapLinearFilter;
+  texBeiraLonge.generateMipmaps = false;
+  texBeiraLonge.needsUpdate = true;
   const matBeira = new THREE.MeshLambertMaterial({ map: texBeira, alphaTest: 0.4, side: THREE.DoubleSide });
+  Object.defineProperty(matBeira, 'map', {
+    configurable: true,
+    get: (): THREE.Texture => (OTIM.juncoLonge ? texBeiraLonge : texBeira),
+    set: (): void => {},
+  });
   matBeira.name = 'grama-beira';
   if (nuvens) comSombraDeNuvens(matBeira, nuvens);
   patch(matBeira, BEIRA_VERTICE_DECL, BEIRA_VERTICE_CODIGO, BEIRA_FRAGMENTO_DECL, BEIRA_FRAGMENTO_CODIGO, 'grama-beira');
   comBoiaSobreALamina(matBeira);
   const geoBeira = geometriaBeira();
+  // R5: as manchas sob os fachos de junco (uma malha por chunk com junco).
+  const matSombraJunco = materialSombraJunco();
 
   // Geometrias fixas: a lâmina/curva não depende da janela, só das matrizes.
   const geoCartoes = geometriaCartao();
@@ -1972,6 +2097,21 @@ export function criarSistemaGrama(
       flores: flores.malhas,
       beira: beira.malhas,
     };
+    // R5: a sombra dos fachos de junco do lote, numa malha só (fora de
+    // `camadas`: não é instância de grama para quem conta).
+    const geoSombra = lote.matrizesBeira && lote.tonsBeira
+      ? geometriaSombraJunco(lote.matrizesBeira, lote.tonsBeira, lote.beira ?? 0)
+      : null;
+    if (geoSombra) {
+      const sombra = new THREE.Mesh(geoSombra, matSombraJunco);
+      sombra.name = 'sombra-junco';
+      sombra.renderOrder = SOMBRA_JUNCO.ordem;
+      sombra.castShadow = false;
+      sombra.receiveShadow = false;
+      sombra.matrixAutoUpdate = false;
+      sombra.updateMatrix();
+      grupo.add(sombra);
+    }
     // C8 [reserva]: os buffers sobem aqui, na etapa de montagem, e não no
     // quadro em que o trecho entra na tela.
     subirBuffersDaGrama([...camadas.cartoes, ...camadas.tufos, ...camadas.flores, ...camadas.beira]);
@@ -1984,6 +2124,7 @@ export function criarSistemaGrama(
       beira: lote.beira ?? 0,
       dispose: (): void => {
         for (const malha of [...camadas.cartoes, ...camadas.tufos, ...camadas.flores, ...camadas.beira]) malha.dispose();
+        geoSombra?.dispose();
       },
     };
   };

@@ -205,12 +205,16 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
           mediump: [clicar('testeMediump'), g.otim.mediumpFragmento, localStorage.getItem('galapago-teste-mediump')],
           porCima: [clicar('testeCaminhoPorCima'), g.otim.caminhoPorCima, localStorage.getItem('galapago-teste-caminho-por-cima')],
           contorno: [clicar('testeCaminhoContorno'), g.otim.caminhoContorno, localStorage.getItem('galapago-teste-caminho-contorno')],
+          juncoLonge: [clicar('testeJuncoLonge'), g.otim.juncoLonge, localStorage.getItem('galapago-teste-junco-longe')],
+          sombraJunco: [clicar('testeSombraJunco'), g.otim.sombraJunco, localStorage.getItem('galapago-teste-sombra-junco')],
         };
         g.pipeline.render(g.world.group.parent, g.rig.camera);
         for (let i = 0; i < 4; i++) clicar('testeNitidez');
-        for (const id of ['testeFxaa', 'testeLamina', 'testeOrdemOpacos', 'testeMediump', 'testeCaminhoPorCima', 'testeCaminhoContorno']) clicar(id);
+        for (const id of ['testeFxaa', 'testeLamina', 'testeOrdemOpacos', 'testeMediump', 'testeCaminhoPorCima', 'testeCaminhoContorno',
+          'testeJuncoLonge', 'testeSombraJunco']) clicar(id);
         g.pipeline.render(g.world.group.parent, g.rig.camera);
-        r.volta = [g.pipeline.nitidez, g.pipeline.fxaaForcado, g.otim.laminaMinima, g.otim.ordemOpacos, g.otim.mediumpFragmento, g.otim.caminhoPorCima, g.otim.caminhoContorno];
+        r.volta = [g.pipeline.nitidez, g.pipeline.fxaaForcado, g.otim.laminaMinima, g.otim.ordemOpacos, g.otim.mediumpFragmento, g.otim.caminhoPorCima, g.otim.caminhoContorno,
+          g.otim.juncoLonge, g.otim.sombraJunco];
         r.perdido = g.pipeline.renderer.getContext().isContextLost();
         return r;
       });
@@ -221,7 +225,9 @@ test('boot, HUD, arrasto e shift pré-construído pelo main + Worker reais', asy
       expect(testes.mediump).toEqual(['MEDIUMP: OFF', false, '0']);
       expect(testes.porCima).toEqual(['CAMINHO POR CIMA: OFF', false, '0']);
       expect(testes.contorno).toEqual(['CONTORNO DO CAMINHO: OFF', false, '0']);
-      expect(testes.volta).toEqual([1, true, true, true, true, true, true]);
+      expect(testes.juncoLonge).toEqual(['JUNCO DE LONGE: ANTIGO', false, '0']);
+      expect(testes.sombraJunco).toEqual(['SOMBRA DO JUNCO: OFF', false, '0']);
+      expect(testes.volta).toEqual([1, true, true, true, true, true, true, true, true]);
       expect(testes.perdido).toBe(false);
       await page.mouse.click(6, page.viewportSize().height / 2);
       await expect(page.locator('#configPanel')).toBeHidden();

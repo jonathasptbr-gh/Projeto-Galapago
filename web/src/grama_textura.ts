@@ -253,6 +253,33 @@ export const JUNCO_HASTES: readonly [number, number] = [8, 8];
 export const JUNCO_VAO = 5;
 /** B23: as hastes ocupam a largura do cartão menos esta margem (px) de cada lado. */
 export const JUNCO_MARGEM = 4;
+/**
+ * R4 (operador, 0.1.73): o junco DE LONGE. Na câmera distante padrão (altura
+ * 18,75, 720p) a GPU lê o mip ~1,6 do atlas no retrato e ~2,7 na paisagem:
+ * as 8 hastes de 7 px (afinando até 2,6 na ponta) viram listras de ~1 texel
+ * que o `alphaTest` liga e desliga (o serrilhado e a cintilação). A partir de
+ * `nivel` o mip da coluna do junco é REPINTADO com `hastes` das 8 (as mesmas
+ * posições: `hastesDeLonge`) e a espessura × `grossura` (a cobertura do
+ * cartão fica ~a mesma). O nível 0 (perto) não muda.
+ */
+export const JUNCO_LONGE: readonly { readonly nivel: number; readonly hastes: number; readonly grossura: number }[] = [
+  { nivel: 1, hastes: 6, grossura: 1.3 },
+  { nivel: 2, hastes: 4, grossura: 1.9 },
+  { nivel: 3, hastes: 3, grossura: 2.5 },
+];
+
+/** Uma haste do junco como foi sorteada (px da coluna; R4 a repinta de longe). */
+interface HasteJunco {
+  bx: number;
+  abre: number;
+  tx: number;
+  alto: number;
+  /** Espessura na base (px). */
+  w: number;
+  ponta: Cor;
+  /** Os discos do tufo de flor (x, y, raio), se a haste tem. */
+  tufo: [number, number, number][];
+}
 /** R6b: cachos de folhas por arbusto no atlas (a copa vazada). */
 export const ARBUSTO_CACHOS: readonly [number, number] = [11, 14];
 /**
@@ -287,6 +314,8 @@ export interface TexturaBeira {
   folhas: FolhaQueBoia[];
   /** B13 (lote L7): quantas hastes o plano de junco (coluna 0) tem. */
   hastesJunco: number;
+  /** R4: o junco de cada regra de `JUNCO_LONGE`, `BEIRA_LADO`² RGBA (para `mipsDaBeira`). */
+  juncoLonge: Uint8Array[];
 }
 
 type Cor = readonly [number, number, number];
@@ -329,6 +358,11 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
     }
     return out;
   };
+  /**
+   * Onde o pincel pinta: o atlas; R4 troca por um quadrado de `L` × `L` para
+   * repintar o junco dos níveis de longe (`JUNCO_LONGE`).
+   */
+  let tela = dados, telaLargura = largura;
   /** Pinta um disco (alfa 255) na coluna `col`, com o sombreado da altura (não no nenúfar, visto de cima). */
   const disco = (col: number, cx: number, cy: number, raio: number, cor: Cor): void => {
     const y0 = Math.max(0, Math.floor(cy - raio)), y1 = Math.min(L - 1, Math.ceil(cy + raio));
@@ -339,11 +373,11 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
         if (dx * dx + dy * dy > raio * raio) continue;
         // A base escurece (o molho fechado faz sombra em si mesmo).
         const sombra = col >= 2 && col <= 5 ? 1 : 0.55 + 0.45 * Math.min(1, y / (L * 0.55));
-        const k = (y * largura + col * L + x) * 4;
-        dados[k] = Math.round(Math.min(255, cor[0] * sombra));
-        dados[k + 1] = Math.round(Math.min(255, cor[1] * sombra));
-        dados[k + 2] = Math.round(Math.min(255, cor[2] * sombra));
-        dados[k + 3] = 255;
+        const k = (y * telaLargura + col * L + x) * 4;
+        tela[k] = Math.round(Math.min(255, cor[0] * sombra));
+        tela[k + 1] = Math.round(Math.min(255, cor[1] * sombra));
+        tela[k + 2] = Math.round(Math.min(255, cor[2] * sombra));
+        tela[k + 3] = 255;
       }
     }
   };
@@ -375,6 +409,8 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   const nJ = JUNCO_HASTES[0] + Math.floor(r() * (JUNCO_HASTES[1] - JUNCO_HASTES[0] + 1));
   const x0J = JUNCO_MARGEM, passo = (L - 2 * JUNCO_MARGEM) / nJ;
   const folga = Math.max(0, (passo - JUNCO_HASTE[1] - JUNCO_VAO) / 2);
+  // R4: cada haste é guardada antes de pintar (os níveis de longe a repintam).
+  const hastesJ: HasteJunco[] = [];
   for (let i = 0; i < nJ; i++) {
     const bx = x0J + (i + 0.5) * passo + (r() - 0.5) * 2 * folga;
     const alto = 64 + r() * (L - 6 - 64);
@@ -382,14 +418,24 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
     const abre = (bx - 64) * 0.1 + (r() - 0.5) * folga;
     const tx = Math.min(L - 4, Math.max(4, bx + abre));
     const ponta = r() < 0.22 ? palha : juncoPonta;
-    traco(0, [bx, 0], [bx + abre * 0.2, alto * 0.5], [tx, alto], JUNCO_HASTE[0] + r() * (JUNCO_HASTE[1] - JUNCO_HASTE[0]), JUNCO_PONTA, juncoBase, ponta);
+    const h: HasteJunco = { bx, abre, tx, alto, w: JUNCO_HASTE[0] + r() * (JUNCO_HASTE[1] - JUNCO_HASTE[0]), ponta, tufo: [] };
     if (r() < 0.3) {
       const t = 0.72 + 0.12 * r();
       const fx = bx + (tx - bx) * t * t + (r() < 0.5 ? -2.5 : 2.5);
       const fy = alto * t;
-      for (let j = 0; j < 4; j++) disco(0, fx + (r() - 0.5) * 2, fy + j * 2.2, 2.4 - j * 0.3, tufo);
+      for (let j = 0; j < 4; j++) h.tufo.push([fx + (r() - 0.5) * 2, fy + j * 2.2, 2.4 - j * 0.3]);
     }
+    hastesJ.push(h);
   }
+  /** Pinta as hastes `idx` com a espessura × `grossura` (R4: as de longe). */
+  const pintarJunco = (idx: readonly number[], grossura: number): void => {
+    for (const i of idx) {
+      const h = hastesJ[i];
+      traco(0, [h.bx, 0], [h.bx + h.abre * 0.2, h.alto * 0.5], [h.tx, h.alto], h.w * grossura, JUNCO_PONTA * grossura, juncoBase, h.ponta);
+      for (const [x, y, raio] of h.tufo) disco(0, x, y, raio * Math.sqrt(grossura), tufo);
+    }
+  };
+  pintarJunco(hastesJ.map((_h, i) => i), 1);
 
   // --- ciperácea (coluna 1) -------------------------------------------------
   const folhaBase = hex('#173a35'), folhaPonta = hex('#3f7466');
@@ -598,5 +644,115 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
       }
     }
   }
-  return { dados, largura, altura: L, folhas, hastesJunco: nJ };
+  // R4: o junco dos níveis de longe, cada um num quadrado L × L à parte.
+  const juncoLonge = JUNCO_LONGE.map(({ hastes, grossura }) => {
+    tela = new Uint8Array(L * L * 4);
+    telaLargura = L;
+    pintarJunco(hastesDeLonge(nJ, hastes), grossura);
+    return tela;
+  });
+  tela = dados;
+  telaLargura = largura;
+  return { dados, largura, altura: L, folhas, hastesJunco: nJ, juncoLonge };
+}
+
+/**
+ * R4: quais das `n` hastes do cartão ficam no desenho de longe com `k`
+ * hastes — espalhadas na largura (as mesmas posições de perto, então a troca
+ * de nível só apaga hastes e engrossa as que ficam).
+ */
+export function hastesDeLonge(n: number, k: number): number[] {
+  const out: number[] = [];
+  for (let j = 0; j < Math.min(n, k); j++) {
+    const i = Math.min(n - 1, Math.max(0, Math.round(((j + 0.5) * n) / k - 0.5)));
+    if (!out.includes(i)) out.push(i);
+  }
+  return out;
+}
+
+/** Uma imagem RGBA da cadeia de mips. */
+export interface NivelMip {
+  dados: Uint8Array;
+  width: number;
+  height: number;
+}
+
+const paraLinear = (c: number): number => {
+  const v = c / 255;
+  return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+};
+const LINEAR_DE_BYTE = Float32Array.from({ length: 256 }, (_v, i) => paraLinear(i));
+const paraByte = (l: number): number => {
+  const v = l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055;
+  return Math.max(0, Math.min(255, Math.round(v * 255)));
+};
+
+/**
+ * Reduz uma imagem RGBA (sRGB) à metade em cada eixo (no mínimo 1): média
+ * 2 × 2 da cor em luz linear e do alfa, como o `generateMipmap` faz numa
+ * textura sRGB.
+ */
+export function reduzirMetade(src: Uint8Array, w: number, h: number): NivelMip {
+  const w2 = Math.max(1, w >> 1), h2 = Math.max(1, h >> 1);
+  const sx = w > 1 ? 2 : 1, sy = h > 1 ? 2 : 1;
+  const out = new Uint8Array(w2 * h2 * 4);
+  for (let y = 0; y < h2; y++) {
+    for (let x = 0; x < w2; x++) {
+      let r = 0, g = 0, b = 0, a = 0;
+      for (let dy = 0; dy < sy; dy++) {
+        for (let dx = 0; dx < sx; dx++) {
+          const k = ((y * sy + dy) * w + x * sx + dx) * 4;
+          r += LINEAR_DE_BYTE[src[k]];
+          g += LINEAR_DE_BYTE[src[k + 1]];
+          b += LINEAR_DE_BYTE[src[k + 2]];
+          a += src[k + 3];
+        }
+      }
+      const n = sx * sy, o = (y * w2 + x) * 4;
+      out[o] = paraByte(r / n);
+      out[o + 1] = paraByte(g / n);
+      out[o + 2] = paraByte(b / n);
+      out[o + 3] = Math.round(a / n);
+    }
+  }
+  return { dados: out, width: w2, height: h2 };
+}
+
+/**
+ * R4 — O MIP PINTADO DO JUNCO: a cadeia de mips inteira do atlas da beira
+ * (até 1 × 1), igual à do `generateMipmap` nas outras colunas; na coluna do
+ * junco, do nível `JUNCO_LONGE[i].nivel` em diante, entra o desenho de longe
+ * (`juncoLonge[i]`: menos hastes, mais grossas, nos mesmos lugares) reduzido
+ * até o tamanho do nível. De perto (nível 0) o cartão é o de sempre;
+ * de longe cada haste que fica cobre ≥ ~1,5 texel do nível, então não some
+ * nem vira listra de 1 px, e a cobertura do cartão fica perto da de perto.
+ */
+export function mipsDaBeira(t: TexturaBeira): NivelMip[] {
+  const L = BEIRA_LADO;
+  const niveis: NivelMip[] = [{ dados: t.dados, width: t.largura, height: t.altura }];
+  // O desenho de longe de cada regra, já reduzido ao nível corrente.
+  const longe = t.juncoLonge.map((d) => ({ dados: d, lado: L }));
+  for (let k = 1; ; k++) {
+    const ant = niveis[k - 1];
+    if (ant.width === 1 && ant.height === 1) break;
+    const nivel = reduzirMetade(ant.dados, ant.width, ant.height);
+    for (let i = 0; i < longe.length; i++) {
+      if (longe[i].lado > 1) {
+        const r = reduzirMetade(longe[i].dados, longe[i].lado, longe[i].lado);
+        longe[i] = { dados: r.dados, lado: r.width };
+      }
+    }
+    // A regra do nível: a última cujo `nivel` já chegou.
+    let regra = -1;
+    for (let i = 0; i < JUNCO_LONGE.length; i++) if (k >= JUNCO_LONGE[i].nivel) regra = i;
+    const lado = L >> k;
+    if (regra >= 0 && lado >= 1 && nivel.height >= lado) {
+      const src = longe[regra];
+      for (let y = 0; y < lado; y++) {
+        nivel.dados.set(src.dados.subarray(y * lado * 4, (y + 1) * lado * 4), y * nivel.width * 4);
+      }
+    }
+    niveis.push(nivel);
+  }
+  return niveis;
 }

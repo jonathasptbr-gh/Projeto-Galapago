@@ -48,7 +48,7 @@ const CHAVES_OTIM = [
   'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'ordemOpacos', 'nitidezFinal',
-  'mediumpFragmento',
+  'mediumpFragmento', 'sombraJunco',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -241,6 +241,13 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'grama-sem-lamina-minima',
       rotulo: 'grama sem a espessura mínima da lâmina (AC3)',
       aplicar: () => trocarOtim({ laminaMinima: false }),
+    },
+    {
+      // R5: o bloco DESLIGA a mancha de sombra sob o facho de junco (uma
+      // chamada por chunk com junco, depois da água). Negativo = quanto ela custa.
+      id: 'grama-sem-sombra-junco',
+      rotulo: 'grama sem a sombra do facho de junco (R5)',
+      aplicar: () => trocarOtim({ sombraJunco: false }),
     },
     {
       id: 'copas',
