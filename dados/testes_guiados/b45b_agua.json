@@ -1,0 +1,47 @@
+{
+  "lote": "B45b",
+  "titulo": "água: rastro e espuma",
+  "versao": "0.1.129",
+  "passos": [
+    {
+      "id": "pedra-no-rio",
+      "lugar": "rio-pedra",
+      "hora": 11,
+      "botoes": ["testeRastroAgua"],
+      "texto": "Ela está ao lado de uma pedra no rio, a céu aberto. Olhe a pedra meio afundada: almofada e espuma do lado de cima, o V aberto rio abaixo e fios de espuma levados pela corrente, sem anel subindo o rio. Compare no botão abaixo (B45 → R8 → ANTIGO).",
+      "pergunta": "Como ficou o rastro e a espuma da pedra no rio?",
+      "opcoes": [
+        { "rotulo": "Natural", "descricao": "V e espuma do lado certo, levados rio abaixo.", "recomendada": true },
+        { "rotulo": "Fraco demais", "descricao": "Quase não aparece." },
+        { "rotulo": "Forte demais", "descricao": "Espuma demais, parece mancha." },
+        { "rotulo": "Errado", "descricao": "Anéis ou espuma do lado errado." }
+      ]
+    },
+    {
+      "id": "tronco-na-agua",
+      "lugar": "tronco-agua",
+      "hora": 11,
+      "texto": "Ela está ao lado de um tronco caído na água. Só o trecho molhado do tronco deve marcar a água; a raiz em terra e a parte acima da água não marcam nada.",
+      "pergunta": "O tronco meio afundado marca a água no lugar certo?",
+      "opcoes": [
+        { "rotulo": "Sim", "descricao": "Só o trecho molhado faz espuma e V.", "recomendada": true },
+        { "rotulo": "Marca no seco", "descricao": "Aparece rastro onde o tronco está fora da água." },
+        { "rotulo": "Não marca", "descricao": "Nenhum rastro no tronco." },
+        { "rotulo": "Marca estranho", "descricao": "Aparece, mas com forma ou lugar esquisito." }
+      ]
+    },
+    {
+      "id": "v-nadando",
+      "lugar": "nado-rio",
+      "hora": 11,
+      "texto": "Ela está parada no rio, no começo de um trecho reto de nado. Trace você mesmo: nade rio acima e depois rio abaixo. Atrás dela o V abre ~20°, com espuma no peito, e deriva com a corrente.",
+      "pergunta": "Como ficou o V dela nadando no rio?",
+      "opcoes": [
+        { "rotulo": "Bom", "descricao": "V visível, espuma no peito, segue a corrente.", "recomendada": true },
+        { "rotulo": "Fraco", "descricao": "Quase some na água." },
+        { "rotulo": "Forte demais", "descricao": "Chama atenção demais." },
+        { "rotulo": "Não aparece", "descricao": "Não vi o V." }
+      ]
+    }
+  ]
+}

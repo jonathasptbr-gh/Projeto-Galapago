@@ -1,0 +1,69 @@
+{
+  "lote": "T1",
+  "titulo": "escolhas visuais abertas",
+  "versao": "0.1.135",
+  "passos": [
+    {
+      "id": "cor-caminho",
+      "hora": 12,
+      "botoes": ["testeCorCaminho"],
+      "texto": "Trace caminhos na grama clara, na terra e, se houver, na água ou na neve. Troque a cor no botão abaixo: A creme, B bege acinzentado, C dourado apagado, ANTIGA ouro.",
+      "pergunta": "Qual cor do caminho fica?",
+      "opcoes": [
+        { "rotulo": "A creme", "descricao": "A de agora.", "recomendada": true },
+        { "rotulo": "B bege", "descricao": "Mais apagada, acinzentada." },
+        { "rotulo": "C dourado", "descricao": "Dourado apagado." },
+        { "rotulo": "ANTIGA ouro", "descricao": "O ouro saturado de antes." }
+      ]
+    },
+    {
+      "id": "contorno-caminho",
+      "botoes": ["testeCaminhoContorno"],
+      "texto": "Com a cor escolhida, ligue e desligue o contorno escuro fino do pontilhado e do marcador no botão abaixo.",
+      "pergunta": "O caminho fica com ou sem contorno?",
+      "opcoes": [
+        { "rotulo": "Sem contorno", "descricao": "O padrão de agora.", "recomendada": true },
+        { "rotulo": "Com contorno", "descricao": "Lê melhor na grama clara e na neve." }
+      ]
+    },
+    {
+      "id": "faixa-junco",
+      "lugar": "rio-pedra",
+      "hora": 11,
+      "botoes": ["testeFaixaJunco"],
+      "texto": "Ela está no rio. Ande até os juncos da beira e olhe a faixa escura que eles fazem na água. Troque A, B (mais escura) e C (mais larga) no botão abaixo.",
+      "pergunta": "Qual faixa do junco fica?",
+      "opcoes": [
+        { "rotulo": "A (0,6 · 0,9 u)", "descricao": "A de agora.", "recomendada": true },
+        { "rotulo": "B (mais escura)", "descricao": "0,75 · 0,9 u." },
+        { "rotulo": "C (mais larga)", "descricao": "0,6 · 1,2 u, a de antes." }
+      ]
+    },
+    {
+      "id": "sopro-bote",
+      "momento": "sopro-pulo",
+      "hora": 12,
+      "botoes": ["testeSoproBote"],
+      "texto": "O sopro do pulo solta as folhas do chão para a frente. Pule você mesmo (REPETIR solta o sopro de novo) e troque a força no botão abaixo: 1×, 2× e DESLIGADO.",
+      "pergunta": "Qual força do sopro do bote fica?",
+      "opcoes": [
+        { "rotulo": "1×", "descricao": "A de agora.", "recomendada": true },
+        { "rotulo": "2×", "descricao": "O dobro." },
+        { "rotulo": "DESLIGADO", "descricao": "Sem onda visível." }
+      ]
+    },
+    {
+      "id": "intensidade-rastro",
+      "lugar": "nado-rio",
+      "hora": 11,
+      "botoes": ["testeIntensidadeRastro"],
+      "texto": "Ela está no rio. Nade você mesmo e troque a intensidade do rastro no botão abaixo: SUAVE, MÉDIO e FORTE (espuma, cristas e proa).",
+      "pergunta": "Qual intensidade do rastro fica?",
+      "opcoes": [
+        { "rotulo": "MÉDIO", "descricao": "A de agora.", "recomendada": true },
+        { "rotulo": "SUAVE", "descricao": "Mais discreta." },
+        { "rotulo": "FORTE", "descricao": "Mais marcada." }
+      ]
+    }
+  ]
+}

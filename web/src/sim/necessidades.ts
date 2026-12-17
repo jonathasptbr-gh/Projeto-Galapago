@@ -461,6 +461,28 @@ export function urlDoRecomeco(href: string): string {
   return url.toString();
 }
 
+/**
+ * T1 — rede de segurança do TESTE GUIADO: durante o teste a criatura não
+ * morre. Segura a vida e os três trechos num piso (fração da caixa), desfaz
+ * a morte do quadro e devolve se precisou mexer. Acima do piso, nada muda:
+ * a fome, a sede e o sono seguem caindo e o operador vê o efeito.
+ */
+export function amparar(nec: Necessidades, piso = 0.15): boolean {
+  let mexeu = false;
+  if (nec.morta) {
+    nec.morta = false;
+    nec.causa = null;
+    nec.causaDano = null;
+    mexeu = true;
+  }
+  if (nec.vida < piso) { nec.vida = piso; mexeu = true; }
+  const minimo = piso * nec.vida;
+  for (const k of ['fome', 'sede', 'sono'] as const) {
+    if (nec[k] < minimo) { nec[k] = minimo; mexeu = true; }
+  }
+  return mexeu;
+}
+
 /** Próximo passo do relógio de teste (1× → 10× → 60× → 1×). */
 export function proximoRelogioTeste(atual: number, opcoes: readonly number[]): number {
   const i = opcoes.indexOf(atual);

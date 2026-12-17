@@ -124,6 +124,9 @@ documentação. Limites:
 ## Fechar
 
 - Atualizar o guia do sistema que mudou e marcar o item no roadmap.
+- Preparar, no mesmo commit, o **teste guiado** do que o operador precisa
+  avaliar (`dados/testes_guiados/`, [formato](guias/web.md#testes-guiados));
+  quando o resultado dele chega e é aplicado, o arquivo sai dos dados.
 - Fechando marco: rodar `tools/reavaliar.sh` e citar o veredito no relatório.
 - **Mensagens ao operador** (operador, 2026-12-15), em português, cada uma
   marcada no início:

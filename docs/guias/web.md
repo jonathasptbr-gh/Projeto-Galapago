@@ -1029,6 +1029,54 @@ experimentar ou disparam um momento. Não guardam nada.
 | MOMENTOS | SOPRO DO PULO AGORA | solta o sopro do bote como num pulo de 2,5 m para a frente do olhar, sem pular (R13, [clima](clima.md#vento-visível-ac12)); com o SOPRO DO BOTE em DESLIGADO usa 1× |
 | MOMENTOS | TESTAR SONS | toca cada som do AU1 em sequência, ~1,8 s cada, ao lado do animal ([abaixo](#som-au1)); destrava o som se ainda estiver calado |
 
+### Testes guiados
+
+**Regra (operador, 2026-12-17, T1):** toda sessão, ao terminar, prepara no
+mesmo commit o teste guiado do que o operador precisa avaliar; o teste sai
+dos dados quando o resultado dele chega e é aplicado. Os liga/desliga
+continuam em TESTES DA VERSÃO, e o passo pode repeti-los no cartão.
+
+Seção própria do ⚙ (**TESTES GUIADOS**, recolhida como as outras), com a
+lista dos pendentes e, abaixo, os RESPONDIDOS (tocar refaz). Começar fecha o
+⚙, leva ao lugar do passo e mostra um **cartão** no canto de baixo à
+esquerda: o lote e o passo, o que o botão do lugar disse, o texto do que
+observar, os botões de TESTES DA VERSÃO citados (trocam ali mesmo) e
+RESPONDER · REPETIR O LUGAR · AVANÇAR · SAIR. ▾ recolhe o cartão (some o
+texto; ficam as ações). RESPONDER abre a folha das opções (a recomendada
+marcada, escolha única ou várias) com o campo para escrever; SALVAR E
+AVANÇAR vai ao próximo passo. No fim, o resumo traz **COPIAR RESULTADO**
+(texto curto para o chat: versão, lote, cada pergunta, a resposta e o
+escrito; passo pulado diz qual era a recomendada) e **BAIXAR ARQUIVO** (o
+mesmo em `.md`, com aparelho, renderizador e data). As respostas ficam no
+aparelho (`galapago-guiados-andamento`) até o resultado sair; copiado ou
+baixado, o teste entra em `galapago-guiados-entregues` (`lote@versão`) e sai
+dos pendentes — reescrito numa versão nova, volta.
+
+**Rede de segurança:** durante o teste a criatura não morre (`amparar` em
+[`sim/necessidades.ts`](../../web/src/sim/necessidades.ts): vida e trechos
+num piso de 15 %, a morte do quadro desfeita); REPETIR O LUGAR põe o animal
+no ponto em que o passo o deixou (metros do mundo), dispara o momento de
+novo e volta à hora e à estação; nada se move sozinho — o lugar que manda
+andar (nado, ponte, corrida) para no começo, e a moita põe o animal no fim
+da rota. SAIR guarda o andamento e desliga a rede.
+
+| onde | papel |
+|---|---|
+| [`testes_guiados.ts`](../../web/src/testes_guiados.ts) | o formato, `validarTeste`, os registros `LUGARES_GUIADOS` e `MOMENTOS_GUIADOS` (os botões do [TELEPORTE](#teleporte); lugar novo = uma linha com o botão que leva até ele), o texto e o `.md` do resultado |
+| [`testes_guiados_view.ts`](../../web/src/testes_guiados_view.ts) | a lista, o cartão, a folha e o resumo; os ganchos do `main` (`JogoGuiado`) |
+| [`copiar_baixar.ts`](../../web/src/copiar_baixar.ts) | copiar e baixar, também do COPIAR REGISTRO e do GRAVAR DADOS |
+| [`dados/testes_guiados/`](../../dados/testes_guiados/) | um arquivo por lote (cópia em `web/src/data/testes_guiados/`, conferida pelo teste das cópias) |
+
+Formato de um teste: `lote`, `titulo`, `versao` (`0.S.P` em que foi
+escrito) e `passos`; cada passo tem `id`, opcionalmente `lugar`, `momento`,
+`hora`, `estacao` (com `dia`, padrão 12) e `botoes` (ids de TESTES DA
+VERSÃO), mais `texto` (até 420 caracteres), `pergunta` (termina em "?"),
+`multipla` e `opcoes` (2 a 4, `rotulo`, `descricao`, exatamente uma
+`recomendada`). [Testes](../../web/tests/t1_testes_guiados.test.ts): todo
+arquivo válido, os botões existem no `index.html`, o texto do resultado, o
+armazenamento estragado e a rede; e2e
+[`testes_guiados.spec.mjs`](../../web/e2e/testes_guiados.spec.mjs).
+
 ### Som (AU1)
 
 O áudio mínimo do [conceito](../conceito/audio.md): sons naturais e

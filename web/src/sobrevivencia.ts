@@ -8,6 +8,7 @@ import {
   ICONES,
   NECESSIDADES,
   Necessidades,
+  amparar,
   energiaDoSprint,
   fraseDaMorte,
   passoDaOpcao,
@@ -86,6 +87,8 @@ export interface Sobrevivencia {
   ligada(): boolean;
   relogio(): number;
   morta(): boolean;
+  /** T1: no TESTE GUIADO a criatura não morre (`amparar`: vida e trechos num piso). */
+  proteger(on: boolean): void;
   /** E4b-2: a vida (0..1), que pesa na intimidação e no trato dos caçadores. */
   vida(): number;
   /** E4: dano direto (mordida); o fogo acende a queimadura (E1b). */
@@ -593,7 +596,14 @@ export function criarSobrevivencia(opts: {
   desenharBarras();
   desenharFase();
 
+  /** T1: o TESTE GUIADO segura a vida (a criatura não morre durante o teste). */
+  let protegida = false;
   const morrer = (): void => {
+    if (protegida) {
+      amparar(nec);
+      desenharBarras();
+      return;
+    }
     mortoS = 0;
     opts.aoMorrer?.();
     // E5: a morte zera idade, fase e escolhas (o recomeço é a bola de pelo).
@@ -842,6 +852,8 @@ export function criarSobrevivencia(opts: {
       }
       // E5: o relatório aberto (E5b: ou o da lua) pausa tudo até a escolha.
       if (ciclo.relatorioAberto || painelLua) return;
+      // T1: no teste guiado os trechos e a vida não passam do piso.
+      if (protegida) amparar(nec);
       // E3: o ambiente não precisa ser lido a cada quadro.
       if ((ambS -= dt) <= 0) {
         ambS = 0.25;
@@ -973,6 +985,10 @@ export function criarSobrevivencia(opts: {
     vida: () => nec.vida,
     relogio: () => relogio,
     morta: () => nec.morta,
+    proteger(on) {
+      protegida = on;
+      if (on && amparar(nec)) desenharBarras();
+    },
     ferir(dano, causa) {
       if (!ligada) return;
       // E1b: o fogo não arranca vida de uma vez: acende a queimadura (ícone, dano baixo).

@@ -1,0 +1,40 @@
+{
+  "lote": "R17",
+  "titulo": "insetos e flores",
+  "versao": "0.1.135",
+  "passos": [
+    {
+      "id": "borboleta",
+      "momento": "primavera",
+      "texto": "Primavera, 10 h: borboletas, um esquilo e uma libélula aparecem em volta dela. Olhe a borboleta: segunda cor nas asas e o desenho preto na borda ou no meio, também de longe.",
+      "pergunta": "A borboleta ficou mais detalhada?",
+      "opcoes": [
+        { "rotulo": "Sim, boa", "descricao": "Duas cores e o desenho preto aparecem.", "recomendada": true },
+        { "rotulo": "Pouca diferença", "descricao": "Ainda parece de uma cor só." },
+        { "rotulo": "Exagerada", "descricao": "Chama atenção demais." }
+      ]
+    },
+    {
+      "id": "miolo-libelula",
+      "texto": "Olhe as flores do chão de perto: cada uma com miolo. E a libélula: bate as asas sem parar, agitada.",
+      "pergunta": "O miolo das flores e a libélula ficaram bons?",
+      "opcoes": [
+        { "rotulo": "Os dois bons", "descricao": "Miolo visível e libélula agitada.", "recomendada": true },
+        { "rotulo": "Só o miolo", "descricao": "A libélula ainda não convence." },
+        { "rotulo": "Só a libélula", "descricao": "O miolo não aparece bem." },
+        { "rotulo": "Nenhum", "descricao": "Os dois precisam de ajuste." }
+      ]
+    },
+    {
+      "id": "flores-cratera",
+      "momento": "primavera",
+      "texto": "Ligue CRATERA em ⚙ › CONTROLE E CÂMERA e segure parado perto de flores para abrir uma cratera: as flores devem descer com o chão e sair do fundo, sem flutuar.",
+      "pergunta": "As flores acompanham a cratera?",
+      "opcoes": [
+        { "rotulo": "Sim, descem", "descricao": "Nenhuma flor flutuando.", "recomendada": true },
+        { "rotulo": "Ainda flutuam", "descricao": "Alguma flor fica no ar." },
+        { "rotulo": "Não testei", "descricao": "Não consegui abrir a cratera." }
+      ]
+    }
+  ]
+}

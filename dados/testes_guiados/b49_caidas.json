@@ -1,0 +1,31 @@
+{
+  "lote": "B49",
+  "titulo": "árvores caídas",
+  "versao": "0.1.132",
+  "passos": [
+    {
+      "id": "copa-recente",
+      "lugar": "caida-recente",
+      "hora": 11,
+      "texto": "Ela está ao lado de uma árvore caída recente. A copa deitada deve mostrar folhas verdes acima do capim, não uma mancha escura.",
+      "pergunta": "A copa da caída recente aparece com folhas?",
+      "opcoes": [
+        { "rotulo": "Sim, com folhas", "descricao": "Folhagem verde visível acima do capim.", "recomendada": true },
+        { "rotulo": "Mancha escura", "descricao": "Ainda lê como mancha, sem folhas." },
+        { "rotulo": "Some no capim", "descricao": "A copa fica escondida." },
+        { "rotulo": "Não achei a caída", "descricao": "O lugar não mostrou nenhuma." }
+      ]
+    },
+    {
+      "id": "densidade",
+      "hora": 11,
+      "texto": "Ande livre pela mata e pela beira do rio por um ou dois minutos. As caídas no chão e os troncos no rio devem ser raros; o tronco-ponte, uma raridade.",
+      "pergunta": "Como está a quantidade de troncos caídos?",
+      "opcoes": [
+        { "rotulo": "Boa, raros", "descricao": "Aparecem de vez em quando.", "recomendada": true },
+        { "rotulo": "Ainda demais", "descricao": "Reduzir mais." },
+        { "rotulo": "Poucos demais", "descricao": "Quase não aparecem." }
+      ]
+    }
+  ]
+}

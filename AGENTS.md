@@ -27,6 +27,12 @@
   agente executa até o fim, faz commit e publica, sem pedir licença a cada
   etapa. Para e pergunta só em **decisão de design**, **gasto** ou **mudança de
   escopo**.
+- **Teste guiado no fechamento de lote** (operador, 2026-12-17; [T1](docs/guias/web.md#testes-guiados)):
+  toda sessão, ao terminar, prepara no mesmo commit o teste guiado do que o
+  operador precisa avaliar — um arquivo em `dados/testes_guiados/` (lugar ou
+  momento, o que observar, pergunta de 2 a 4 opções com a recomendada, campo
+  livre). O teste sai dos dados quando o resultado do operador chega e é
+  aplicado.
 - **Teste no aparelho:** o agente diz o que dá para conferir no celular, mas o
   item conta como pronto. Só volta a ser problema quando o operador relatar um
   erro ou o resultado de um teste. Nada fica "pendente de aceite".
