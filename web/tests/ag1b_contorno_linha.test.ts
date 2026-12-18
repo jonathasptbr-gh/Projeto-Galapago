@@ -7,6 +7,7 @@ import { estadoChavesDaAgua } from '../src/agua_medicao';
 import { OTIM } from '../src/otim';
 import { TESTES_LIGA_DESLIGA, rotuloPedraFundura } from '../src/testes_versao';
 import { LUGARES_GUIADOS } from '../src/testes_guiados';
+import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { obstaculosDoModo, obstaculosNaAgua, type ObstaculoAgua } from '../src/sim/agua_fluidez';
 import { ALTURA_PEDRA, contornoAntigoEm, encontroRioLago, pedraPorFundura, secaoPedra, type Capsula } from '../src/sim/agua_esteira';
 
@@ -167,16 +168,32 @@ describe('AG1b — lugares das pedras', () => {
   });
 
   it('encontroRioLago: o lago mais perto a até 4 u de um rio; o turvo só sem claro; nenhum = null', () => {
-    // Rio em x ≥ 10 (z ∈ [0, 4]); lago claro em x ≤ 7 e lago turvo em x ≤ -30.
+    // Rio em x ≥ 10 (z ∈ [0, 4]); lago claro em 0 < x ≤ 7 (z ∈ [−6, 6]).
     const agua = (x: number, z: number): { tipo: 'lago' | 'rio'; turvo?: number } | null =>
       x >= 10 && z >= 0 && z <= 4 ? { tipo: 'rio' } : x <= 7 && x > 0 && z >= -6 && z <= 6 ? { tipo: 'lago' } : null;
     const r = encontroRioLago(agua, 0, 0, 20)!;
     expect(r.lago[0]).toBeGreaterThanOrEqual(6);
     expect(Math.hypot(r.rio[0] - r.lago[0], r.rio[1] - r.lago[1])).toBeLessThanOrEqual(4);
     expect(agua(...r.rio)!.tipo).toBe('rio');
+    // Só turvo junto ao rio: serve.
     const turvo = (x: number, z: number) => (x >= 10 && z >= 0 && z <= 4 ? { tipo: 'rio' as const } : x <= 7 && x > 5 && Math.abs(z) < 6 ? { tipo: 'lago' as const, turvo: 1 } : null);
     expect(encontroRioLago(turvo, 0, 0, 20)?.lago[0]).toBeGreaterThan(5);
+    // Rio em x ≥ 10 (z ∈ [0, 14]); turvo perto (z ∈ [0, 4], ~7 u) e claro longe (z ∈ [10, 14], ~13 u), os dois junto ao rio: vence o claro.
+    const dois = (x: number, z: number): { tipo: 'lago' | 'rio'; turvo?: number } | null =>
+      x >= 10 && z >= 0 && z <= 14 ? { tipo: 'rio' } : x > 5 && x <= 8 && z >= 0 && z <= 4 ? { tipo: 'lago', turvo: 1 }
+        : x > 5 && x <= 8 && z >= 10 && z <= 14 ? { tipo: 'lago' } : null;
+    const claro = encontroRioLago(dois, 0, 0, 20)!;
+    expect(claro.lago[1]).toBeGreaterThanOrEqual(10);
+    expect(dois(...claro.lago)!.turvo ?? 0).toBe(0);
     expect(encontroRioLago(() => ({ tipo: 'lago' }), 0, 0, 10)).toBeNull();
     expect(LUGARES_GUIADOS['riacho-lago'].botao).toBe('testeRiachoLago');
+  });
+
+  it('encontroRioLago no mapa real (semente do mundo 20261130): há encontro a ≤ 120 m de (10,5; −78,5)', () => {
+    const r = encontroRioLago((x, z) => aguaFixaEm(x, z, 20261130), 10.5, -78.5)!;
+    expect(r).not.toBeNull();
+    expect(Math.hypot(r.lago[0] - 10.5, r.lago[1] + 78.5)).toBeLessThanOrEqual(120);
+    expect(aguaFixaEm(...r.lago, 20261130)?.tipo).toBe('lago');
+    expect(aguaFixaEm(...r.rio, 20261130)?.tipo).toBe('rio');
   });
 });

@@ -693,7 +693,7 @@ lago). Volta como **CONTORNO NA LINHA D'ÁGUA** em ⚙ › TESTES DA VERSÃO
 - **Causa da água quebrada (2026-12-18):** não reproduz no SwiftShader. O
   código antes do AG1 (`b025d2f^`; o `ff40b85` da 0.1.174 é um commit de
   roteiro posterior e já contém o AG1), o AG1 e o `main` desenham o mesmo no
-  encontro de riacho com lago (≈ x 158, z −70 e x 50, z −79, semente 42, ALTA):
+  encontro de riacho com lago (≈ x 158, z −70 e x 50, z −79, semente do mundo 20261130, ALTA):
   ≤ 0,4 % dos pixels diferentes, no capim ao vento. O programa da água tem 5
   samplers (limite 16). O único trecho do AG1 que toca toda a lâmina é a
   cáustica NOVA fixa (textura com mipmap); ela segue escolha (CÁUSTICA, ATUAL
