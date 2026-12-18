@@ -159,7 +159,8 @@ e a grama, a água, o céu e o material da criatura:
     (presets em ⚙); com sol a mancha anda 0,45 raio para o lado oposto ao sol,
     e sem sol (céu fechado ou noite, `solDaMancha` do `forcaSolVisivel`)
     volta ao pé com 60 % da força e 1,25× o alcance. Custa uma chamada por
-    chunk com planta baixa (etapa `mancha-contato` do TESTE DE GPU).
+    chunk com planta baixa (etapa `mancha-contato` do TESTE DE GPU, que saiu
+    com a malha no R14c).
   - O **abrigo** vem da planta: `FloraChunk.abrigos` (arbustos, sub-bosque,
     samambaia, mirtilo e bétula-anã; não o morango, a cenoura e o
     salgueiro-anão) entra na consulta única de esconder-se do `main`
