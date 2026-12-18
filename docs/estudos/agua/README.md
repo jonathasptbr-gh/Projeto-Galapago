@@ -162,7 +162,10 @@ os de antes ([`agua_medicao.ts`](../../../web/src/agua_medicao.ts)).
 | `agua-sem-r8-b45` | o programa sem os ramos do R8 e do B45 (mesma imagem) | proposta 3 |
 | `agua-chuva-1-camada` | anéis da chuva numa grade só | proposta 5 |
 
-ALTA: 54 etapas, 109 itens (com a `copas-sombra-de-antes` do AC15; eram 44 e 89). Teste da lógica:
+ALTA: 54 etapas, 109 itens (com a `copas-sombra-de-antes` do AC15; eram 44 e 89).
+**AC17:** saíram `agua-sem-refracao`, `agua-sem-causticas` e
+`agua-reflexo-sem-desfoque`; as da chuva só entram com poças na tela ou
+chovendo ([guia da água](../../guias/agua.md#ac17-água-mais-leve-como-opções)). Teste da lógica:
 [`ac16_agua_medicao.test.ts`](../../../web/tests/ac16_agua_medicao.test.ts);
 prova no navegador: [`teste_gpu.spec.mjs`](../../../web/e2e/teste_gpu.spec.mjs)
 (todas as etapas compilam, nada fica trocado, o mesmo quadro no fim).

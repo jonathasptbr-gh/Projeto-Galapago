@@ -39,6 +39,7 @@ import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, densidadeAneis
   velocidadeCorrenteza, velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaComBordaEm, aguaFixaEm, plantasDaBeiraDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { avancarEsteira, criarEsteira, forcaVAnimal, pedraNoRio, pontosPertoDaPedra, proaAnimal, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
+import { beiraComReflexo } from './sim/beira_reflexo';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
 import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, type AlvoReativo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
@@ -2369,6 +2370,23 @@ document.getElementById('testeSalgueiro')?.addEventListener('click', (ev) => {
   corpo.cancelarRota();
   corpo.pos = simDeMundo(melhor.x, melhor.z + 3);
   b.textContent = `LEVAR A UM SALGUEIRO: ${Math.round(Math.sqrt(d2))} M`;
+});
+// AC17 (TELEPORTE › LUGARES): a árvore da margem mais perto com a água entre
+// ela e a câmera (o reflexo dela cai no lago); ela fica no seco do lado da câmera.
+document.getElementById('testeLagoArvores')?.addEventListener('click', (ev) => {
+  const b = ev.currentTarget as HTMLElement;
+  const veg = mapaJanela ? (vegetacaoDoMapa.get(mapaJanela) ?? gerarVegetacaoDaJanela(mapaJanela)) : undefined;
+  if (!corpo || !veg) return;
+  const aqui = paraCena(corpo.pos);
+  const r = beiraComReflexo(veg.arvores.filter((a) => !a.especieF1), aqui.x, aqui.z,
+    { x: Math.sin(rig.yaw), z: Math.cos(rig.yaw) }, profundidadeAguaEm);
+  if (!r) {
+    b.textContent = 'LEVAR À BEIRA DO LAGO COM ÁRVORES: NENHUMA ATÉ 120 M';
+    return;
+  }
+  corpo.cancelarRota();
+  corpo.pos = simDeMundo(r.lobo.x, r.lobo.z);
+  b.textContent = `LEVAR À BEIRA DO LAGO COM ÁRVORES: ${Math.round(Math.hypot(r.arvore.x - aqui.x, r.arvore.z - aqui.z))} M`;
 });
 // CAM1 (teste): põe ela logo ATRÁS da árvore de fruto mais perto (até 80 m),
 // do lado oposto ao da câmera: a copa fica entre as duas e some no cone, com

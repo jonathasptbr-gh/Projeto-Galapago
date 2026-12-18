@@ -639,6 +639,37 @@ vezes em escalas e derivas diferentes, com o mínimo das duas; mesma força,
 profundidade e turvo. Botão CÁUSTICA (ATUAL/NOVA) em ⚙ › TESTES DA VERSÃO e
 teste guiado `ac16_caustica`.
 
+## AC17: água mais leve, como opções
+
+Pelo 2º TESTE DE GPU da 0.1.169 (S24, completo, céu limpo). Regra do
+operador (2026-12-18, depois de reverter o AG1): **toda mudança na água entra
+como opção** em ⚙ › TESTES DA VERSÃO, desligada; o padrão é a água de hoje e
+o shader não muda.
+
+- **ÁGUA SEM R8/B45** (desligada): troca `OTIM.aguaCodigoR8B45`, que tira do
+  programa da lâmina os ramos do R8 e do B45 (`AGUA_R8_B45`); o ANTIGO é fixo
+  e eles nunca rodam, então a imagem é a mesma (1,9 ms no teste). Recompila
+  no próximo desenho.
+- **ANÉIS DE CHUVA** (2 GRADES / 1 GRADE): `OTIM.aguaChuvaUmaGrade` põe o
+  uniform `uAguaChuvaCamadas` em 1 no ALTA (refeito a cada lâmina, em
+  `copiarFundoAgua`). Os 0,8 ms vieram de um teste sem chuva, onde o trecho
+  dos anéis nem roda (`uAguaChuva > 0` é uniforme): ruído. Na chuva uma
+  grade só teria 0,81 células por u² contra 2,37 das duas (0,81 + 1,56):
+  ~1/3 dos anéis — por isso fica a de hoje por padrão e vai ao teste guiado.
+- **REFLEXO** (DE HOJE / SÓ DO CÉU / 16 PASSOS; `definirEscolhaReflexo`): SÓ
+  DO CÉU tira o raio e a cópia da profundidade (poupou 4,3 ms; as árvores
+  somem do espelho); 16 PASSOS corta o raio do ALTA de 32 para 16 (~1,1 ms,
+  ruidoso). Só uniforms e a cópia.
+- Teste guiado `ac17_reflexo` (3 passos) no lugar LEVAR À BEIRA DO LAGO COM
+  ÁRVORES (`sim/beira_reflexo.ts`: a árvore da margem com a água entre ela e
+  a câmera; ela no seco do lado da câmera) e no LOBO NO RIO COM PEDRA.
+- **Etapas da água no TESTE DE GPU:** saíram `agua-sem-refracao`,
+  `agua-sem-causticas` e `agua-reflexo-sem-desfoque` (não mediram nada; as
+  chaves e o shader ficam). As da chuva só entram com poças na tela
+  (`agua-sem-pocas`, `agua-pocas-so-ceu`) ou chovendo
+  (`agua-chuva-1-camada`); cada uma sai quando a escolha já é ela. O teste
+  espera os programas prontos antes de medir ([web](web.md#teste-de-gpu)).
+
 ## Respingos de caminhada (A5d)
 
 [`sim/agua_respingos.ts`](../../web/src/sim/agua_respingos.ts) mantém gotas

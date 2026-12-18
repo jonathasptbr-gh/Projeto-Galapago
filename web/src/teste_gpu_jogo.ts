@@ -3,6 +3,9 @@
  * alguns segundos, o quadro parado que mede e o botão do painel ⚙ (MEDIÇÃO).
  * A lógica (sequência, fases, restauração, cálculo) é `teste_gpu.ts`.
  *
+ * AC17: cada item (etapa ou referência) só mede depois de todos os programas
+ * da cena estarem prontos (`programasProntos`, `teste_gpu.ts`).
+ *
  * Nada aqui troca programa WebGL: as etapas escondem objetos (`visible`),
  * mexem em uniforms, no tamanho do mapa de sombra, no `shadowMap.autoUpdate`,
  * em chaves `OTIM` e na resolução (`pipeline.setDpr`) — o que a troca de
@@ -17,7 +20,7 @@
  * A leitura do fim deixa a GPU vazia para o quadro seguinte.
  */
 import * as THREE from 'three';
-import { configurarQualidadeAgua } from './agua_relevo_view';
+import { chuvaNaAgua, configurarQualidadeAgua, escolhaDoReflexo } from './agua_relevo_view';
 import { OTIM } from './otim';
 import { definirCartaoAjustadoCopas } from './flora_detalhada';
 import { esmaecerFixoParaTeste } from './sombra_esmaecer';
@@ -45,13 +48,38 @@ export interface ContextoTesteGpu {
 }
 
 const PIXEL = new Uint8Array(4);
+
+/** O que o teste lê de cada programa do three (`renderer.info.programs`). */
+interface ProgramaThree {
+  name?: string;
+  isReady?: () => boolean;
+  diagnostics?: { runnable?: boolean } | null;
+}
+
+/**
+ * AC17: todos os programas da cena terminaram de compilar? Com o
+ * KHR_parallel_shader_compile o three pergunta ao driver sem esperar
+ * (`isReady`); sem a extensão a compilação para o próprio desenho e o
+ * programa já sai pronto. Lido depois da leitura do pixel, fora do tempo medido.
+ */
+export function programasProntos(renderer: THREE.WebGLRenderer): boolean {
+  const progs = (renderer.info.programs ?? []) as unknown as ProgramaThree[];
+  for (const p of progs) if (p.isReady && !p.isReady()) return false;
+  return true;
+}
+
+/** AC17: os programas que não ligaram (a malha some do desenho): nome, para o registro. */
+export function programasQuebrados(renderer: THREE.WebGLRenderer): string[] {
+  const progs = (renderer.info.programs ?? []) as unknown as ProgramaThree[];
+  return progs.filter((p) => p.diagnostics?.runnable === false).map((p) => p.name ?? '?');
+}
 /** Chaves OTIM que alguma etapa troca (a base guardada as confere no fim). */
 const CHAVES_OTIM = [
   'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
   'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'campoVentoArvores',
-  'aguaCodigoR8B45', 'aguaCausticasNoShader', 'aguaCausticaNova', 'aguaReflexoDesfoque', 'aguaReflexo16Passos', 'aguaPocasComRaio',
+  'aguaCodigoR8B45', 'aguaCausticasNoShader', 'aguaCausticaNova', 'aguaReflexoDesfoque', 'aguaReflexo16Passos', 'aguaPocasComRaio', 'aguaChuvaUmaGrade',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -125,10 +153,16 @@ function soltarMapasGuardados(): void {
 }
 
 /**
- * AC16 (estudo `docs/estudos/agua`): as partes da luz da água, uma por etapa,
- * logo depois de `agua-luz` (que tira as três juntas). Negativo = o que a
- * parte custa; positivo = o que a candidata custaria a mais. As que trocam o
- * programa (`agua_medicao`) compilam no 1º bloco, descartado.
+ * AC16 (estudo `docs/estudos/agua`): as partes da luz da água que ainda valem
+ * medir, logo depois de `agua-luz` (que tira as três juntas). Negativo = o que
+ * a parte custa; positivo = o que a candidata custaria a mais.
+ *
+ * AC17 (2º TESTE DE GPU da 0.1.169): saíram as etapas que não mediram nada —
+ * `agua-sem-refracao`, `agua-sem-causticas` e `agua-reflexo-sem-desfoque` (as
+ * chaves e o shader ficam como estão). As da chuva só entram com poças na
+ * tela ou chovendo (em céu limpo não mediam nada); cada uma sai quando a
+ * escolha em TESTES DA VERSÃO já é ela (REFLEXO, SEM R8/B45, ANÉIS DE CHUVA,
+ * CÁUSTICA).
  */
 function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
   /** O perfil com uma troca; o desfazer devolve o perfil inteiro. */
@@ -138,16 +172,21 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     return () => configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua, p.fluidezAgua);
   };
   const p = ctx.perfil();
-  // Só o que o perfil desenha (no MÉDIA e no BAIXA o reflexo já é o céu, sem refração).
+  let pocas = false;
+  ctx.cena.traverse((o) => {
+    if (o.name === 'pocas_relevo' && o.visible) pocas = true;
+  });
+  const chuva = chuvaNaAgua() > 0;
+  // Só o que o perfil e as escolhas desenham (no MÉDIA e no BAIXA o reflexo já é o céu).
+  const raio = p.reflexoAgua !== 'ceu' && escolhaDoReflexo() !== 'ceu';
   const vale: Record<string, boolean> = {
-    'agua-reflexo-ceu': p.reflexoAgua !== 'ceu',
-    'agua-reflexo-16-passos': p.reflexoAgua === 'cheio',
-    'agua-reflexo-sem-desfoque': p.reflexoAgua === 'cheio',
-    'agua-sem-refracao': p.refracaoAgua,
-    'agua-sem-causticas': p.causticas,
-    'agua-caustica-nova': p.causticas,
-    'agua-chuva-1-camada': p.fluidezAgua.aneisChuva > 1,
-    'agua-pocas-so-ceu': p.reflexoAgua !== 'ceu',
+    'agua-sem-pocas': pocas,
+    'agua-pocas-so-ceu': pocas && raio,
+    'agua-reflexo-ceu': raio,
+    'agua-reflexo-16-passos': p.reflexoAgua === 'cheio' && escolhaDoReflexo() === 'hoje',
+    'agua-caustica-nova': p.causticas && !OTIM.aguaCausticaNova,
+    'agua-sem-r8-b45': OTIM.aguaCodigoR8B45,
+    'agua-chuva-1-camada': chuva && p.fluidezAgua.aneisChuva > 1 && !OTIM.aguaChuvaUmaGrade,
   };
   const todas: EtapaGpu[] = [
     {
@@ -164,7 +203,7 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     },
     {
       // O raio do reflexo por tela e a cópia da profundidade saem; fica o céu
-      // pintado, a refração e a cáustica.
+      // pintado, a refração e a cáustica (o REFLEXO: SÓ DO CÉU).
       id: 'agua-reflexo-ceu',
       rotulo: 'água: reflexo só do céu (sem o raio na cena, AC16)',
       aplicar: perfilCom((p) => [p.refracaoAgua, p.causticas, 'ceu', p.fluidezAgua]),
@@ -173,23 +212,6 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'agua-reflexo-16-passos',
       rotulo: 'água: reflexo com 16 passos (de 32, AC16)',
       aplicar: () => trocarOtim({ aguaReflexo16Passos: true }),
-    },
-    {
-      id: 'agua-reflexo-sem-desfoque',
-      rotulo: 'água: reflexo sem o desfoque de 4 amostras (AC16)',
-      aplicar: () => trocarOtim({ aguaReflexoDesfoque: false }),
-    },
-    {
-      // Sem refração a lâmina mistura por alfa (o caminho do MÉDIA); a cópia
-      // da cena segue, porque o reflexo por tela a lê.
-      id: 'agua-sem-refracao',
-      rotulo: 'água: sem refração do leito (AC16)',
-      aplicar: perfilCom((p) => [false, p.causticas, p.reflexoAgua, p.fluidezAgua]),
-    },
-    {
-      id: 'agua-sem-causticas',
-      rotulo: 'água: sem cáusticas (programa sem elas, AC16)',
-      aplicar: () => trocarOtim({ aguaCausticasNoShader: false }),
     },
     {
       id: 'agua-caustica-nova',
@@ -206,7 +228,7 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
       // Na chuva o ALTA desenha duas grades de anéis; o MÉDIA, uma.
       id: 'agua-chuva-1-camada',
       rotulo: 'água: anéis de chuva numa grade só (de 2, AC16)',
-      aplicar: perfilCom((p) => [p.refracaoAgua, p.causticas, p.reflexoAgua, { ...p.fluidezAgua, aneisChuva: Math.min(1, p.fluidezAgua.aneisChuva) }]),
+      aplicar: () => trocarOtim({ aguaChuvaUmaGrade: true }),
     },
   ];
   return todas.filter((e) => vale[e.id] ?? true);
@@ -767,7 +789,8 @@ export class TesteGpuJogo {
       }
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL);
       const t2 = performance.now();
-      this.teste.registrar(t1 - t0, t2 - t0);
+      // AC17: o aquecimento do item só fecha com os programas prontos.
+      this.teste.registrar(t1 - t0, t2 - t0, programasProntos(ctx.pipeline.renderer));
       this.mostrarProgresso(agora);
       return true;
     } catch (e) {
@@ -838,7 +861,8 @@ export class TesteGpuJogo {
       this.base = null;
     }
     ctx.invalidarSombra('teste_gpu');
-    this.registro = ctx.dadosRegistro();
+    const quebrados = programasQuebrados(ctx.pipeline.renderer);
+    this.registro = { ...ctx.dadosRegistro(), ...(quebrados.length ? { programas_quebrados: quebrados } : {}) };
     ctx.aoTerminar();
   }
 

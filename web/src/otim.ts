@@ -397,6 +397,12 @@ export const OTIM = {
    */
   aguaPocasComRaio: true,
   /**
+   * AC17 [escolha, desligada]: os anéis de chuva numa grade só (a de 1,1 u)
+   * no lugar das duas do ALTA (~1/3 dos anéis). Botão ANÉIS DE CHUVA em
+   * TESTES DA VERSÃO; a etapa `agua-chuva-1-camada` mede o mesmo. Só o uniform.
+   */
+  aguaChuvaUmaGrade: false,
+  /**
    * L2.2 [reserva, desligada]: as quatro camadas de grama com `renderOrder` −1
    * (antes do chão) e o chão em `LessDepth`. Para o caso de um driver não
    * respeitar o `invariant` do pré-passe; ligada junto com ele não soma nada.

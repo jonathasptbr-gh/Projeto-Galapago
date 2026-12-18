@@ -14,6 +14,14 @@
  * teste não vira custo de etapa); a deriva entre a primeira e a última sai no
  * resultado. Cada item aquece (descarta) e depois mede; a mediana vale.
  *
+ * AC17: o aquecimento só fecha com os programas da etapa PRONTOS — o jogo diz
+ * em `registrar`, depois de cada quadro, se todo programa da cena terminou de
+ * compilar (KHR_parallel_shader_compile; sem a extensão a compilação para o
+ * próprio quadro e ele já sai pronto). Os quadros de aquecimento contam só
+ * depois disso; um programa que não fica pronto em `prontoMaxMs` segue para a
+ * medição com o aviso nos erros. No 1º TESTE DE GPU da 0.1.169 quatro etapas
+ * da água mediram a água inteira (o programa variante ainda compilava).
+ *
  * Restauração: `aplicar()` de cada etapa devolve o seu desfazer, guardado até a
  * etapa sair. `interromper` (app em segundo plano, painel fechado, erro,
  * contexto perdido, botão) e o fim normal passam pelo mesmo `restaurar`, que
@@ -56,6 +64,8 @@ export interface OpcoesTesteGpu {
   medirQuadros: number;
   /** Espera máxima pela cena parada (streaming, lobo) antes de começar mesmo assim. */
   esperaMaxMs: number;
+  /** AC17: espera máxima, por item, pelos programas prontos (depois mede mesmo assim, com aviso). */
+  prontoMaxMs?: number;
   /**
    * Lote 6: blocos curtos intercalados (`null`: a sequência de antes). Cada
    * etapa vira `blocos` blocos em ABBA (referência, etapa, etapa,
@@ -77,7 +87,11 @@ export const OPCOES_PADRAO: OpcoesTesteGpu = {
   medirMs: 2200,
   medirQuadros: 24,
   esperaMaxMs: 8000,
+  prontoMaxMs: 6000,
 };
+
+/** AC17: espera pelos programas quando as opções não dizem. */
+export const PRONTO_MAX_MS = 6000;
 
 /** Um item da sequência: `etapa` null é a referência (tudo como o jogo está). */
 export interface ItemTeste {
@@ -140,6 +154,8 @@ export interface MedidaItem {
   resolucao?: boolean;
   /** Modo intercalado: a etapa do bloco (nas referências, a etapa com que se comparam). */
   par?: string;
+  /** AC17: quadros descartados no aquecimento (os de espera pelos programas inclusos). */
+  aquecer?: number;
 }
 
 export interface LinhaResultado {
@@ -363,6 +379,10 @@ export class TesteGpu {
   private fase: Fase = 'aquecer';
   private inicioItem = 0;
   private quadrosItem = 0;
+  /** AC17: quadros seguidos do item atual desenhados com todos os programas prontos. */
+  private prontosSeguidos = 0;
+  /** AC17: o item esgotou `prontoMaxMs` e mede como estiver (sem voltar ao aquecimento). */
+  private semEsperar = false;
   private inicioTeste = 0;
   private inicioMedida = 0;
   private fimTeste = 0;
@@ -438,8 +458,15 @@ export class TesteGpu {
     const bloco = this.seq[this.i]?.par !== undefined && o.intercalado ? o.intercalado : null;
     const aqMs = bloco ? 0 : o.aquecerMs, aqQ = bloco ? bloco.descartar : o.aquecerQuadros;
     const meMs = bloco ? 0 : o.medirMs, meQ = bloco ? bloco.quadros : o.medirQuadros;
-    // Fecha as fases que já cumpriram os dois mínimos (tempo e quadros).
-    if (this.fase === 'aquecer' && agora - this.inicioItem >= aqMs && this.quadrosItem >= aqQ) {
+    // Fecha as fases que já cumpriram os dois mínimos (tempo e quadros). AC17:
+    // os quadros do aquecimento contam só com os programas prontos.
+    const esgotouPronto = agora - this.inicioItem >= (o.prontoMaxMs ?? PRONTO_MAX_MS);
+    if (this.fase === 'aquecer' && agora - this.inicioItem >= aqMs && (this.prontosSeguidos >= aqQ || esgotouPronto)) {
+      if (this.prontosSeguidos < aqQ) {
+        this.semEsperar = true;
+        const m = this.medidas[this.medidas.length - 1];
+        this.erros.push(`${m?.rotulo ?? 'item'}: programa não ficou pronto em ${Math.round(agora - this.inicioItem)} ms (medido assim mesmo)`);
+      }
       this.fase = 'medir';
       this.inicioItem = agora;
       this.quadrosItem = 0;
@@ -458,11 +485,29 @@ export class TesteGpu {
     return this.seq[this.i];
   }
 
-  /** ms do envio (CPU) e do desenho inteiro (envio + GPU) deste quadro. */
-  registrar(cpuMs: number, totalMs: number): void {
+  /**
+   * ms do envio (CPU) e do desenho inteiro (envio + GPU) deste quadro. AC17:
+   * `pronto` = todos os programas da cena terminaram de compilar depois deste
+   * quadro (conta no aquecimento do item).
+   */
+  registrar(cpuMs: number, totalMs: number, pronto = true): void {
+    if (this.estado === 'medindo' && this.fase === 'aquecer') {
+      this.prontosSeguidos = pronto ? this.prontosSeguidos + 1 : 0;
+      const m = this.medidas[this.medidas.length - 1];
+      if (m && m.indice === this.i) m.aquecer = (m.aquecer ?? 0) + 1;
+    }
     if (!this.medindoQuadro || this.estado !== 'medindo') return;
     const m = this.medidas[this.medidas.length - 1];
     if (!m || m.indice !== this.i) return;
+    if (!pronto && !this.semEsperar) {
+      // Um programa ainda compilava neste quadro (o bloco sem descarte, ou um
+      // programa novo no meio): a amostra sai e o item volta a aquecer.
+      this.fase = 'aquecer';
+      this.quadrosItem = 0;
+      this.prontosSeguidos = 0;
+      m.aquecer = (m.aquecer ?? 0) + 1;
+      return;
+    }
     if (Number.isFinite(cpuMs) && Number.isFinite(totalMs)) {
       m.cpu.push(cpuMs);
       m.total.push(totalMs);
@@ -502,6 +547,8 @@ export class TesteGpu {
     this.fase = 'aquecer';
     this.inicioItem = agora;
     this.quadrosItem = 0;
+    this.prontosSeguidos = 0;
+    this.semEsperar = false;
     this.medidas.push({
       indice: this.i,
       id: item.etapa?.id ?? 'referencia',

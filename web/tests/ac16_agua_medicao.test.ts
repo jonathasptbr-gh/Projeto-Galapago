@@ -7,7 +7,8 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { materialAguaRasa } from '../src/agua_relevo_view';
+import { atualizarFluidezAgua, configurarQualidadeAgua, copiarFundoAgua, definirEscolhaReflexo, materialAguaRasa } from '../src/agua_relevo_view';
+import { TESTES_LIGA_DESLIGA } from '../src/testes_versao';
 import { CAUSTICA_LADO, definesDaAgua, estadoChavesDaAgua, pixelsCaustica, texturaDaCaustica } from '../src/agua_medicao';
 import { OTIM } from '../src/otim';
 import { PERFIS } from '../src/qualidade';
@@ -177,10 +178,11 @@ describe('AC16 — chaves de medição da água', () => {
     expect(t.generateMipmaps).toBe(true);
   });
 
-  it('as etapas novas do TESTE DE GPU seguem o perfil', () => {
+  it('AC17: as etapas da água seguem o perfil, as escolhas e a chuva (as que não mediam nada saíram)', () => {
+    let cena = new THREE.Scene();
     const ctx = (perfil: (typeof PERFIS)[keyof typeof PERFIS]): ContextoTesteGpu => ({
       pipeline: { dpr: 1 } as never,
-      cena: new THREE.Scene(),
+      cena,
       camera: () => new THREE.OrthographicCamera(),
       sol: () => null,
       lobo: () => null,
@@ -199,12 +201,59 @@ describe('AC16 — chaves de medição da água', () => {
         return [];
       }
     };
-    const alta = ids(PERFIS.alta);
-    expect(alta).toEqual([
-      'agua-sem-pocas', 'agua-pocas-so-ceu', 'agua-reflexo-ceu', 'agua-reflexo-16-passos', 'agua-reflexo-sem-desfoque', 'agua-sem-refracao',
-      'agua-sem-causticas', 'agua-caustica-nova', 'agua-sem-r8-b45', 'agua-chuva-1-camada',
-    ]);
-    expect(ids(PERFIS.media)).toEqual(['agua-sem-pocas', 'agua-sem-causticas', 'agua-caustica-nova', 'agua-sem-r8-b45']);
-    expect(ids(PERFIS.baixa)).toEqual(['agua-sem-pocas', 'agua-sem-r8-b45']);
+    // Céu limpo, sem poças: o reflexo, a cáustica nova e o R8/B45.
+    atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [] });
+    expect(ids(PERFIS.alta)).toEqual(['agua-reflexo-ceu', 'agua-reflexo-16-passos', 'agua-caustica-nova', 'agua-sem-r8-b45']);
+    expect(ids(PERFIS.media)).toEqual(['agua-caustica-nova', 'agua-sem-r8-b45']);
+    expect(ids(PERFIS.baixa)).toEqual(['agua-sem-r8-b45']);
+    // Chovendo, com a lâmina das poças na tela: as da chuva entram.
+    const pocas = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    pocas.name = 'pocas_relevo';
+    cena = new THREE.Scene();
+    cena.add(pocas);
+    atualizarFluidezAgua({ chuva: 1, criatura: null, obstaculos: [] });
+    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-pocas-so-ceu', 'agua-reflexo-ceu', 'agua-reflexo-16-passos', 'agua-caustica-nova',
+      'agua-sem-r8-b45', 'agua-chuva-1-camada']);
+    expect(ids(PERFIS.media)).toEqual(['agua-sem-pocas', 'agua-caustica-nova', 'agua-sem-r8-b45']);
+    // A escolha em TESTES DA VERSÃO tira a etapa que já é ela.
+    definirEscolhaReflexo('ceu');
+    OTIM.aguaCodigoR8B45 = false;
+    OTIM.aguaChuvaUmaGrade = true;
+    OTIM.aguaCausticaNova = true;
+    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas']);
+    definirEscolhaReflexo('16');
+    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-pocas-so-ceu', 'agua-reflexo-ceu']);
+    definirEscolhaReflexo('hoje');
+    OTIM.aguaCodigoR8B45 = true;
+    OTIM.aguaChuvaUmaGrade = false;
+    OTIM.aguaCausticaNova = false;
+    atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [] });
+    for (const fora of ['agua-sem-refracao', 'agua-sem-causticas', 'agua-reflexo-sem-desfoque'])
+      expect(etapasDoJogo(ctx(PERFIS.alta)).map((e) => e.id)).not.toContain(fora);
+  });
+
+  it('AC17: ÁGUA SEM R8/B45 e ANÉIS DE CHUVA nascem desligados (a água de hoje) e só trocam a chave e o uniform', () => {
+    expect(OTIM.aguaCodigoR8B45).toBe(true);
+    expect(OTIM.aguaChuvaUmaGrade).toBe(false);
+    const sem = TESTES_LIGA_DESLIGA.find((t) => t.botao === 'testeSemR8B45')!;
+    const aneis = TESTES_LIGA_DESLIGA.find((t) => t.botao === 'testeAneisChuva')!;
+    const alvo = { nitidez: 1, fxaaForcado: false };
+    expect([sem.ler(alvo), aneis.ler(alvo)]).toEqual([false, false]);
+    sem.escrever(alvo, true);
+    expect(definesDaAgua()).not.toContain('AGUA_R8_B45');
+    sem.escrever(alvo, false);
+    expect(definesDaAgua()).toContain('AGUA_R8_B45');
+    // Os anéis: o uniform segue a chave a cada lâmina desenhada.
+    const mat = materialAguaRasa(undefined, { contorno: true });
+    const sh = compilar(mat);
+    configurarQualidadeAgua(true, true, 'cheio');
+    copiarFundoAgua({ getRenderTarget: () => null } as never);
+    expect(sh.uniforms.uAguaChuvaCamadas.value).toBe(2);
+    aneis.escrever(alvo, true);
+    copiarFundoAgua({ getRenderTarget: () => null } as never);
+    expect(sh.uniforms.uAguaChuvaCamadas.value).toBe(1);
+    aneis.escrever(alvo, false);
+    copiarFundoAgua({ getRenderTarget: () => null } as never);
+    expect(sh.uniforms.uAguaChuvaCamadas.value).toBe(2);
   });
 });

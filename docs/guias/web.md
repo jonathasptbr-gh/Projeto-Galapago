@@ -1073,6 +1073,13 @@ do TESTE DE GPU). Saíram os testes guiados `b45d_rt1_retoques` e
 moita da beira com a borda vazada, copa caída a 50 % × 70 % e o tronco da
 caída erguido acima do capim).
 
+**AC17** (2026-12-18): entram **REFLEXO** (DE HOJE / SÓ DO CÉU / 16 PASSOS,
+`?reflexo=hoje|ceu|16`, padrão DE HOJE), **ÁGUA SEM R8/B45** e **ANÉIS DE
+CHUVA** (2 GRADES / 1 GRADE), as duas desligadas — mudança na água só como
+opção, o padrão é a água de hoje (operador, 2026-12-18) —
+([água](agua.md#ac17-água-mais-leve-como-opções)), o lugar LEVAR À BEIRA DO
+LAGO COM ÁRVORES em TELEPORTE e o teste guiado `ac17_reflexo`.
+
 **Solidificados no R19** (sem botão, sem chave guardada, sem parâmetro na
 URL; valor de hoje fixo): CAMINHO POR CIMA, JUNCO DE LONGE (o mip do
 `generateMipmap` saiu), SOMBRA DO JUNCO (a chave `OTIM.sombraJunco` fica só
@@ -1275,6 +1282,17 @@ quadros).
   12,1/3,2/−0,35/1,7/8,2/2,0 e a intercalada 15,3/5,0/0,0/2,0/10,3/3,0.
   Desligada: a de antes (referência, metade das etapas, referência, a outra
   metade, referência; a diferença contra a referência interpolada).
+- **Programas prontos antes de medir (AC17):** depois de cada quadro do teste
+  o jogo pergunta se todo programa da cena terminou de compilar
+  (`programasProntos`: `isReady` do three, pelo KHR_parallel_shader_compile;
+  sem a extensão a compilação para o próprio quadro). O aquecimento de cada
+  item (etapa ou referência, em todo bloco) só conta quadros com tudo pronto;
+  um quadro medido com programa ainda compilando sai e o item volta a
+  aquecer. Programa que não fica pronto em 6 s (`prontoMaxMs`) é medido assim
+  mesmo, com aviso em `erros`; programa que não ligou sai em
+  `programas_quebrados` no registro. No 1º TESTE DE GPU da 0.1.169 quatro
+  etapas da água mediram a água inteira. Teste:
+  [`ac17_teste_gpu_aquecer`](../../web/tests/ac17_teste_gpu_aquecer.test.ts).
 - **Etapas (ALTA):** passe da sombra do sol (`shadowMap.autoUpdate`), mapa de
   sombra na densidade do 2048, mapa na densidade do 3072 (AC14), caixa de antes (68 × 92 u, 4096²), sombra em
   24 bits, sombra sem o fragmento vazio (as três do lote 12: negativa = quanto

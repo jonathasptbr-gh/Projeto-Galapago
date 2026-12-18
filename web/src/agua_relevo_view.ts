@@ -235,6 +235,44 @@ export interface FundoAgua {
 let fundoAgua: FundoAgua | null = null;
 let refracaoLigada = true;
 let reflexoModo: ModoReflexo = 'cheio';
+
+/**
+ * AC17 (operador, 2026-12-18): o REFLEXO da cena em ⚙ › TESTES DA VERSÃO, para
+ * o teste guiado. `hoje`: o raio do perfil (32 passos no ALTA, 12 no MÉDIA);
+ * `ceu`: só o céu pintado, sem o raio nem a cópia da profundidade (no 2º
+ * TESTE DE GPU da 0.1.169 poupou 4,3 ms; a imagem muda: as árvores somem do
+ * espelho); `16`: o raio com 16 passos no lugar de 32 (só muda o ALTA; ~1,1 ms,
+ * ruidoso). Só uniforms e a cópia; o programa é o mesmo.
+ */
+export type EscolhaReflexo = 'hoje' | 'ceu' | '16';
+export const ESCOLHAS_REFLEXO: readonly EscolhaReflexo[] = ['hoje', 'ceu', '16'];
+let escolhaReflexo: EscolhaReflexo = 'hoje';
+
+export function definirEscolhaReflexo(e: EscolhaReflexo): void {
+  escolhaReflexo = ESCOLHAS_REFLEXO.includes(e) ? e : 'hoje';
+  if (escolhaReflexo === 'ceu') luzAgua.uAguaRefPassos.value = 0;
+}
+
+/** As grades de anéis de chuva do perfil (2 no ALTA). */
+let camadasChuvaPerfil = 2;
+
+/**
+ * AC17 (chave ANÉIS DE CHUVA em TESTES DA VERSÃO, desligada): uma grade só no
+ * lugar das duas do ALTA. Só o uniform; refeito a cada lâmina desenhada
+ * (`copiarFundoAgua`), então vale também no quadro parado do TESTE DE GPU.
+ */
+function camadasDaChuva(): number {
+  return OTIM.aguaChuvaUmaGrade ? Math.min(1, camadasChuvaPerfil) : camadasChuvaPerfil;
+}
+
+export function escolhaDoReflexo(): EscolhaReflexo {
+  return escolhaReflexo;
+}
+
+/** A chuva que a água desenha agora (0–1, `atualizarFluidezAgua`). */
+export function chuvaNaAgua(): number {
+  return luzAgua.uAguaChuva.value;
+}
 /** A profundidade já foi copiada neste quadro (zera junto com `copiado`). */
 let profundidadeCopiada = false;
 let causticasEstilo = ESTILO_PADRAO.agua.causticas;
@@ -339,7 +377,8 @@ export function configurarQualidadeAgua(
   refracao: boolean, causticas: boolean, reflexo: ModoReflexo = 'cheio',
   fluidez: FluidezAgua = { aneisChuva: 2, obstaculos: MAX_OBSTACULOS_AGUA, epicentros: MAX_EPICENTROS_AGUA, marolas: true },
 ): void {
-  luzAgua.uAguaChuvaCamadas.value = Math.max(0, Math.min(2, fluidez.aneisChuva));
+  camadasChuvaPerfil = Math.max(0, Math.min(2, fluidez.aneisChuva));
+  luzAgua.uAguaChuvaCamadas.value = camadasDaChuva();
   luzAgua.uAguaMarolas.value = fluidez.marolas ? 1 : 0;
   // R7: a ondulação da margem anda com as marolas (ALTA e MÉDIA); no BAIXA, parada.
   definirOndaDoPerfil(fluidez.marolas);
@@ -388,10 +427,11 @@ export function copiarFundoAgua(
   // Também no BAIXA: a direção ortográfica do céu não pode ficar presa ao
   // quadro anterior quando a câmera gira (o renderer já atualizou a matriz).
   if (camera) atualizarCameraAgua(camera);
+  luzAgua.uAguaChuvaCamadas.value = camadasDaChuva();
   const f = fundoAgua;
   const alvo = renderer.getRenderTarget();
   const img = f?.textura.image as { width: number; height: number } | undefined;
-  const querReflexo = reflexoModo !== 'ceu';
+  const querReflexo = reflexoModo !== 'ceu' && escolhaReflexo !== 'ceu';
   if (!f || !img || !(refracaoLigada || querReflexo) || !alvo || alvo.width !== img.width || alvo.height !== img.height) {
     luzAgua.uAguaRefracao.value = 0;
     luzAgua.uAguaRefPassos.value = 0;
@@ -419,8 +459,8 @@ export function copiarFundoAgua(
   const ortografica = !!camera && (camera as THREE.OrthographicCamera).isOrthographicCamera === true;
   const modo = MODOS_REFLEXO[reflexoModo];
   const raio = querReflexo && profundidadeCopiada && ortografica;
-  // AC16: a etapa `agua-reflexo-16-passos` do TESTE DE GPU (só no cheio).
-  const passos = OTIM.aguaReflexo16Passos && modo.passos > 16 ? 16 : modo.passos;
+  // AC16: a etapa `agua-reflexo-16-passos` do TESTE DE GPU; AC17: o REFLEXO 16 PASSOS (só no cheio).
+  const passos = (OTIM.aguaReflexo16Passos || escolhaReflexo === '16') && modo.passos > 16 ? 16 : modo.passos;
   luzAgua.uAguaRefPassos.value = raio ? passos : 0;
   luzAgua.uAguaRefRefino.value = modo.refino;
   luzAgua.uAguaRefAlcance.value = modo.alcance;
