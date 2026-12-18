@@ -5,7 +5,6 @@ import {
 } from './sim/microfauna';
 import { luzDaAgua } from './agua_relevo_view';
 import { VIDA_EPICENTRO, type EpicentroAgua } from './sim/agua_fluidez';
-import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN } from './controls';
 
 /**
  * MICROFAUNA (E3d): o desenho e a ligação. A regra é `sim/microfauna.ts`.
@@ -38,10 +37,10 @@ import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN } from './controls';
  * cauda somada, avanço do arranque somado); entra e sai aos poucos. O sapo
  * ganhou forma de sapo (olhos saltados, pernas dobradas em Z, braços).
  *
- * Leitura de longe: a câmera é ortográfica; o pássaro, o sapo e o peixe têm o
- * tamanho real, mas não encolhem na tela abaixo de um piso
- * (`PISO_LEITURA`, pela altura da câmera em `leitura`): de perto, real; com a
- * câmera no alto, o piso.
+ * Tamanho de leitura: a câmera é ortográfica; o pássaro, o sapo e o peixe
+ * têm o tamanho real ou o piso de leitura (`PISO_LEITURA`), o maior. R18d
+ * (operador: "tamanho de longe"): o piso não muda mais com a altura da
+ * câmera — o tamanho que tinham com a câmera no alto vale também de perto.
  */
 
 export interface MundoMicroView extends MundoMicro {
@@ -56,8 +55,6 @@ export interface MicrofaunaView {
   alvoDoBote(de: { x: number; z: number }, dir: { x: number; z: number }, alcance: number, ctx: ContextoMicro): { x: number; z: number } | null;
   /** Botão de teste: rato, pássaro, lagartixa, sapo e peixe em volta dela. */
   chamar(x: number, z: number, m: MundoMicroView): number;
-  /** B51b: a altura da câmera ortográfica (m de tela); de longe os bichos crescem até `LEITURA_MAX`. */
-  leitura(alturaCamera: number): void;
   /** B51b: as ondulações dos bichos na água (no relógio `agora` da água), para o shader da lâmina. */
   ondas(agora: number): EpicentroAgua[];
   readonly sim: Microfauna;
@@ -86,20 +83,19 @@ const MAX_BURACOS = 32;
 export const NUVEM_ABRE = 5;
 
 /**
- * B51b: o PISO de leitura (m) de cada bicho com a câmera no mais alto
- * (`ALTURA_CAMERA_MAX`); desce com a altura da câmera ortográfica. No tamanho
+ * B51b: o PISO de leitura (m) de cada bicho. R18d: fixo, o mesmo com a câmera
+ * no alto e de perto (antes descia com a altura da câmera). No tamanho
  * real, com a câmera no alto, o sapo de 11 cm dava 4–5 px de tela (medido na
  * captura do jogo): "do tamanho de pixels". Com o piso, ele não encolhe na
  * tela abaixo de ~11 px de comprimento (pássaro ~22, peixe ~17, a 844 px de
  * altura; o pássaro pousado, visto de cima com as asas fechadas, é uma gota
- * estreita e pede mais: a 0,42 m ainda dava ~6 px de largura); de perto,
- * vale o tamanho real.
+ * estreita e pede mais: a 0,42 m ainda dava ~6 px de largura). Com a
+ * câmera no mais baixo (6 m) o mesmo tamanho fica ~3,1× maior na tela.
  */
 export const PISO_LEITURA = { sapo: 0.28, passaro: 0.5, peixe: 0.46 } as const;
-/** B51b: o comprimento desenhado (m): o real, ou o piso de leitura proporcional à altura da câmera, o maior. */
-export function tamanhoDeLeitura(real: number, piso: number, alturaCamera: number): number {
-  const h = Math.min(ALTURA_CAMERA_MAX, Math.max(ALTURA_CAMERA_MIN, alturaCamera));
-  return Math.max(real, (piso * h) / ALTURA_CAMERA_MAX);
+/** B51b/R18d: o comprimento desenhado (m): o real ou o piso de leitura, o maior — não depende da câmera. */
+export function tamanhoDeLeitura(real: number, piso: number): number {
+  return Math.max(real, piso);
 }
 
 /** B51: depois da lâmina (3) e da faixa do junco (4). */
@@ -255,13 +251,43 @@ const MANCHA = { cabeca: 0, peito: 1, ombro: 2 } as const;
 const Y_AVE = 0.13;
 /** O eixo da asa (y, z) e o pescoço (x, y), em unidades da malha. */
 const ASA_Y = 0.11 + Y_AVE, ASA_Z = 0.08;
-const PESCOCO: [number, number] = [0.2, 0.12 + Y_AVE];
+/**
+ * R18d: o pivô do pescoço fica DENTRO do corpo (antes, em [0,2; 0,25], a
+ * cabeça girava solta na frente do peito e descolava na bicada). O pescoço
+ * (malha da cabeça) nasce num anel em volta do pivô: gira quase nada ali e
+ * acompanha a cabeça na ponta, então ela segue presa ao corpo.
+ */
+export const PESCOCO: [number, number] = [0.12, 0.06 + Y_AVE];
+/** R18d: o raio do anel da base do pescoço (malha), em volta do pivô. */
+export const PESCOCO_BASE = 0.035;
+/**
+ * R18d: a bicada se divide entre o corpo, que inclina para a frente em volta
+ * dos pés, e a cabeça, que desce no pescoço — a soma é o ângulo da bicada.
+ */
+export const BICADA = { corpo: 0.45, cabeca: 0.55 } as const;
+/** R18d: os ângulos (rad) do corpo (inclina à frente) e da cabeça (no pescoço) para uma bicada de `bica` rad. */
+export function divisaoDaBicada(bica: number): { corpo: number; cabeca: number } {
+  return { corpo: bica * BICADA.corpo, cabeca: bica * BICADA.cabeca };
+}
+/**
+ * R18d: um ponto da malha da cabeça (inclui o pescoço) depois da bicada e da
+ * virada — o mesmo cálculo do shader (`microGira` no eixo z, depois no y,
+ * em volta do pivô `PESCOCO`).
+ */
+export function pontoDaCabeca(p: readonly [number, number, number], bicaCabeca: number, vira: number): [number, number, number] {
+  const [px, py] = PESCOCO;
+  const x = p[0] - px, y = p[1] - py, z = p[2];
+  const c = Math.cos(bicaCabeca), s = Math.sin(bicaCabeca);
+  const x1 = x * c + y * s, y1 = -x * s + y * c;
+  const c2 = Math.cos(vira), s2 = Math.sin(vira);
+  return [px + x1 * c2 + z * s2, py + y1, -x1 * s2 + z * c2];
+}
 /** Comprimento da malha do pássaro (bico à cauda) e do sapo (focinho ao fim), para a escala real. */
 export const COMPRIMENTO_MALHA = { passaro: 0.93, sapo: 0.82 } as const;
 
 type V3 = [number, number, number];
 /** Triângulos por instância, por desenho (a instância processa todos; só os dela ganham pixel). */
-export const TRIANGULOS_DESENHO = { ico: 20, passaro: 31, sapo: 98 } as const;
+export const TRIANGULOS_DESENHO = { ico: 20, passaro: 39, sapo: 98 } as const;
 
 /** Monta a malha não indexada: posição, posição alternativa (asa fechada, perna esticada), parte e tom. */
 export function geometriaDasFormas(): THREE.BufferGeometry {
@@ -318,6 +344,17 @@ export function geometriaDasFormas(): THREE.BufferGeometry {
   const bx = 0.325, bico: V3 = [0.43, hy - 0.005, 0];
   const base: V3[] = [[bx, hy + 0.012, 0], [bx, hy - 0.015, 0.018], [bx, hy - 0.015, -0.018]];
   for (let i = 0; i < 3; i++) tri(base[i], base[(i + 1) % 3], bico, [bx - 0.02, hy, 0], PARTE.cabeca, TOM.escuro);
+  // R18d: o pescoço, um tronco de pirâmide da base (dentro do corpo, em volta do pivô) até a nuca e
+  // a garganta: a base quase não se move na bicada e a ponta vai com a cabeça.
+  const [px0, py0] = PESCOCO, rb = PESCOCO_BASE;
+  const basePesc: V3[] = [[px0, py0 + rb, 0], [px0, py0, rb], [px0, py0 - rb, 0], [px0, py0, -rb]];
+  const topoPesc: V3[] = [[hx - 0.03, hy + 0.045, 0], [hx - 0.01, hy, 0.045], [hx + 0.01, hy - 0.045, 0], [hx - 0.01, hy, -0.045]];
+  const meioPesc: V3 = [(px0 + hx) / 2 - 0.01, (py0 + hy) / 2, 0];
+  for (let i = 0; i < 4; i++) {
+    const i2 = (i + 1) % 4, t = i === 0 || i === 3 ? TOM.cabeca : TOM.ventre;
+    tri(basePesc[i], basePesc[i2], topoPesc[i2], meioPesc, PARTE.cabeca, t);
+    tri(basePesc[i], topoPesc[i2], topoPesc[i], meioPesc, PARTE.cabeca, t);
+  }
   // Cauda em leque.
   const c1: V3 = [-0.26, 0.05 + Y, 0.035], c2: V3 = [-0.26, 0.05 + Y, -0.035], c3: V3 = [-0.5, 0.08 + Y, -0.085], c4: V3 = [-0.5, 0.08 + Y, 0.085];
   tri(c1, c2, c3, [-0.38, 0, 0], PARTE.corpo, TOM.asa);
@@ -490,7 +527,7 @@ if (!microMostra()) microP = vec3(0.0);`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 transformed = microP;`);
   };
-  mat.customProgramCacheKey = () => 'microfauna-formas-b51c';
+  mat.customProgramCacheKey = () => 'microfauna-formas-r18d';
   return mat;
 }
 
@@ -881,7 +918,6 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   const aveDesenho = new Map<string, AveDesenhada>();
   /** R18b: a espécie de cada pássaro (pelo bioma da casa, uma vez). */
   const especieAve = new Map<string, Ave>();
-  let alturaCam = ALTURA_CAMERA_MAX;
 
   const cores = new Map<EspecieMicro, THREE.Color>();
   for (const e of Object.keys(FORMA) as EspecieMicro[]) cores.set(e, new THREE.Color(FORMA[e].cor));
@@ -930,7 +966,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
       dadosAgua.setXYZW(na++, TIPO.lagostim, AGUA_MICRO.alfaLagostim * a, 0, v.faseB);
       return na;
     }
-    const L = tamanhoDeLeitura(v.real, PISO_LEITURA.peixe, alturaCam);
+    const L = tamanhoDeLeitura(v.real, PISO_LEITURA.peixe);
     const [sx, sz] = AGUA_MICRO.sombraDesloc, k = L / v.real;
     o.position.set(v.x + sx * k, v.sup - AGUA_MICRO.sombraFundo - (1 - a) * NADO.fundoSai, v.z + sz * k);
     o.rotation.set(0, -v.rumo, 0);
@@ -975,9 +1011,6 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
     chamar(x, z, m) {
       return sim.chamar(x, z, m);
     },
-    leitura(alturaCamera) {
-      alturaCam = alturaCamera;
-    },
     ondas(agora) {
       const out: EpicentroAgua[] = [];
       for (let i = ondasAgua.length - 1; i >= 0 && out.length < ONDA_MICRO.max; i--) {
@@ -992,7 +1025,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
       return {
         ...sim.estado(),
         desenho: {
-          ...ultimos, alturaCamera: +alturaCam.toFixed(2), triangulosPorForma: geoFormas.getAttribute('position').count / 3,
+          ...ultimos, triangulosPorForma: geoFormas.getAttribute('position').count / 3,
           custo: { primeiro_ms: +custo.primeiro.toFixed(2), pior_ms: +custo.pior.toFixed(2), quadros: custo.quadros, abertura_ms: custo.abertura },
         },
       };
@@ -1114,7 +1147,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
             ave = aveDe(m.bioma(b.casaX, b.casaZ), b.fase);
             especieAve.set(b.id, ave);
           }
-          const s = tamanhoDeLeitura(ave.tam, PISO_LEITURA.passaro, alturaCam) / COMPRIMENTO_MALHA.passaro;
+          const s = tamanhoDeLeitura(ave.tam, PISO_LEITURA.passaro) / COMPRIMENTO_MALHA.passaro;
           const L = s * COMPRIMENTO_MALHA.passaro;
           const g = chao + f.alto;
           const voando = b.trajeto !== null;
@@ -1139,13 +1172,15 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
             inclBate = 0.07 * Math.cos(fb);
           }
           o.position.set(x, y + arfa, z);
-          o.rotation.set(0, -a.rumo, a.incl + inclBate);
+          // R18d: na bicada o corpo inclina para a frente (em volta dos pés) e a cabeça desce no pescoço.
+          const bic = divisaoDaBicada(p.bica);
+          o.rotation.set(0, -a.rumo, a.incl + inclBate - bic.corpo);
           o.scale.set(s, s, s);
           o.updateMatrix();
           formas.setMatrixAt(nf, o.matrix);
           const i = nf++;
           rgb(formas.instanceColor as THREE.InstancedBufferAttribute, i, ave.dorso);
-          rgb(instCorA, i, ave.ventre, p.bica);
+          rgb(instCorA, i, ave.ventre, bic.cabeca);
           rgb(instCorB, i, ave.asa);
           rgb(instCorC, i, ave.mancha, MANCHA[ave.onde]);
           instPose.setXYZW(i, DESENHO.passaro, p.asa, p.batida, p.cabeca);
@@ -1169,7 +1204,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           }
           const rumo = Math.atan2((b.fugaZ ?? b.refZ) - b.z, (b.fugaX ?? b.refX) - b.x) + (b.estado === 'fugindo' ? 0 : 0.5 * (b.fase - 0.5));
           const sp = SAPOS[b.fase < 0.6 ? 0 : 1];
-          const s = tamanhoDeLeitura(sp.tam, PISO_LEITURA.sapo, alturaCam) / COMPRIMENTO_MALHA.sapo;
+          const s = tamanhoDeLeitura(sp.tam, PISO_LEITURA.sapo) / COMPRIMENTO_MALHA.sapo;
           const i = forma(x, y, z, rumo, s, s, s);
           rgb(formas.instanceColor as THREE.InstancedBufferAttribute, i, sp.dorso);
           rgb(instCorA, i, sp.ventre, 0);

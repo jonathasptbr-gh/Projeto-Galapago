@@ -7,7 +7,6 @@ import {
   AVES, COMPRIMENTO_MALHA, ONDA_MICRO, PISO_LEITURA, TRIANGULOS_DESENHO, aveDe, criarMicrofaunaView, geometriaDasFormas,
   grupoDeAves, poseDoPassaro, tamanhoDeLeitura, type MundoMicroView,
 } from '../src/microfauna_view';
-import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN } from '../src/controls';
 
 /**
  * B51b: um lago de mentira — água visível para x ≥ 21 (`borda` = x − 21),
@@ -69,17 +68,10 @@ describe('B51b — o sapo na margem aberta', () => {
   });
 });
 
-describe('B51b — tamanho real com piso de leitura', () => {
-  it('de perto vale o real; com a câmera no alto, o piso', () => {
-    expect(tamanhoDeLeitura(0.11, PISO_LEITURA.sapo, ALTURA_CAMERA_MIN)).toBeCloseTo(0.11, 9);
-    expect(tamanhoDeLeitura(0.11, PISO_LEITURA.sapo, ALTURA_CAMERA_MAX)).toBeCloseTo(PISO_LEITURA.sapo, 9);
-    expect(tamanhoDeLeitura(0.6, PISO_LEITURA.sapo, ALTURA_CAMERA_MAX)).toBe(0.6);
-    let antes = 0;
-    for (let h = ALTURA_CAMERA_MIN; h <= ALTURA_CAMERA_MAX; h += 0.5) {
-      const t = tamanhoDeLeitura(0.2, PISO_LEITURA.peixe, h);
-      expect(t).toBeGreaterThanOrEqual(antes);
-      antes = t;
-    }
+describe('B51b/R18d — tamanho real com piso de leitura', () => {
+  it('o real ou o piso, o maior (R18d: o piso não depende mais da câmera)', () => {
+    expect(tamanhoDeLeitura(0.11, PISO_LEITURA.sapo)).toBeCloseTo(PISO_LEITURA.sapo, 9);
+    expect(tamanhoDeLeitura(0.6, PISO_LEITURA.sapo)).toBe(0.6);
   });
 });
 

@@ -1,0 +1,45 @@
+{
+  "lote": "R18d",
+  "titulo": "microfauna: bicada com a cabeça presa e tamanho igual de perto e de longe",
+  "versao": "0.1.173",
+  "passos": [
+    {
+      "id": "bicada-cabeca-presa",
+      "lugar": "bichos",
+      "hora": 10,
+      "estacao": 0,
+      "texto": "Fique parada e aproxime a câmera com a pinça até o mais perto. Olhe um pássaro no chão bicando (REPETIR O LUGAR, se ele fugiu). Agora ele tem pescoço: na bicada o corpo inteiro inclina para a frente (em volta dos pés, a cauda sobe um pouco) e a cabeça desce junto, presa ao corpo pelo pescoço, até o bico chegar perto do chão. Antes a cabeça girava solta na frente do peito e parecia descolar.",
+      "pergunta": "Na bicada a cabeça segue presa ao corpo?",
+      "opcoes": [
+        { "rotulo": "Sim, presa", "descricao": "O corpo inclina e a cabeça desce junto, sem descolar.", "recomendada": true },
+        { "rotulo": "Ainda descola", "descricao": "Vejo um vão entre a cabeça e o corpo." },
+        { "rotulo": "Inclina demais", "descricao": "O corpo tomba ou o bico entra no chão." },
+        { "rotulo": "Outro problema", "descricao": "Descrevo no campo." }
+      ]
+    },
+    {
+      "id": "tamanho-perto-longe",
+      "texto": "No mesmo lugar, afaste a câmera até o mais longe e aproxime de novo, devagar, olhando o pássaro. Agora ele tem sempre o mesmo tamanho no mundo (0,5 m, o que tinha de longe): cresce na tela junto com o chão quando a câmera chega perto e não incha mais quando ela se afasta. De perto ele fica maior que antes — 2 a 4 vezes o tamanho real do pássaro (13–25 cm), como o operador escolheu (\"tamanho de longe\").",
+      "pergunta": "O pássaro ficou do mesmo tamanho de perto e de longe, e de perto está bom?",
+      "opcoes": [
+        { "rotulo": "Sim, bom assim", "descricao": "Mesmo tamanho; de perto não incomoda.", "recomendada": true },
+        { "rotulo": "Grande demais de perto", "descricao": "Igual, mas de perto parece um bicho gigante." },
+        { "rotulo": "Ainda muda", "descricao": "De longe ainda parece maior (ou menor) que de perto." },
+        { "rotulo": "Outro problema", "descricao": "Descrevo no campo." }
+      ]
+    },
+    {
+      "id": "tamanho-sapo-peixe",
+      "lugar": "sapo-lama",
+      "hora": 11,
+      "texto": "Ela está no seco, a ~3 m de um sapo na lama, com a água atrás dele (peixe, se não aparecer, em LEVAR AO PEIXE NO RIO). Afaste e aproxime a câmera com a pinça: o sapo (0,28 m, 2,5–2,8 vezes o real de 10–11 cm) e o peixe (0,46 m, 1,3–1,8 vezes o real de 26–35 cm) também ficam do mesmo tamanho no mundo em qualquer altura da câmera. Rato, lagartixa, insetos e esquilo nunca cresciam e não mudaram.",
+      "pergunta": "Sapo e peixe ficaram do mesmo tamanho de perto e de longe, e de perto estão bons?",
+      "opcoes": [
+        { "rotulo": "Sim, bons", "descricao": "Mesmo tamanho e proporção boa de perto.", "recomendada": true },
+        { "rotulo": "Sapo grande demais", "descricao": "De perto o sapo parece gigante." },
+        { "rotulo": "Peixe grande demais", "descricao": "De perto o peixe parece gigante." },
+        { "rotulo": "Outro problema", "descricao": "Descrevo no campo." }
+      ]
+    }
+  ]
+}

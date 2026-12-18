@@ -740,8 +740,8 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
 - **Desenho:** quatro chamadas com teto — pontos (`THREE.Points`: nuvens e,
   além de 12 m, o bicho miúdo da terra), formas, buracos e, desde o B51,
   **a água**. **Formas (R18b):** um `InstancedMesh` de UMA malha com três
-  desenhos (`geometriaDasFormas`, 149 triângulos: o icosaedro de antes, 20,
-  para rato, lagartixa e cigarra; o **pássaro**, 31; o **sapo**, 98 desde o B51c); cada
+  desenhos (`geometriaDasFormas`, 157 triângulos: o icosaedro de antes, 20,
+  para rato, lagartixa e cigarra; o **pássaro**, 39 desde o R18d (o pescoço); o **sapo**, 98 desde o B51c); cada
   instância escolhe o dela em `aPose.x` e os outros triângulos colapsam num
   ponto no vértice (nenhuma chamada a mais). A pose e as cores vêm por
   instância (`aPose`: asa aberta 0–1, batida, cabeça; `aCorA/B/C`: ventre e
@@ -761,12 +761,28 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   rente ao corpo (coxa para a frente, canela para trás, pé espalmado; ossos
   em telhado de 4 faces) e os braços apoiando o peito; no pulo as pernas
   esticam para trás e, parado, a garganta pulsa (`aPose.z`). Pássaro e sapo ficam em
-  forma a qualquer distância. **Tamanho (B51b):** real, com um **piso de
-  leitura** pela altura da câmera ortográfica (`PISO_LEITURA`,
-  `tamanhoDeLeitura`): com a câmera no mais alto o sapo não encolhe abaixo
-  de 0,28 m, o pássaro 0,5 m e o peixe 0,46 m (B51c; o piso desce com a câmera;
-  no mais perto, vale o real). Medido na captura: o sapo real de 11 cm dava
-  4–5 px de tela com a câmera no alto. **Água** (`microfauna-agua`,
+  forma a qualquer distância. **Tamanho (B51b, R18d):** o real ou o **piso
+  de leitura** (`PISO_LEITURA`, `tamanhoDeLeitura`), o maior: o sapo não
+  fica abaixo de 0,28 m, o pássaro 0,5 m e o peixe 0,46 m. Até o R18d o
+  piso descia com a altura da câmera (no mais perto valia o real) e de
+  longe o pássaro parecia maior que de perto; desde o R18d (operador:
+  "tamanho de longe") o piso é **fixo** — o tamanho da câmera no alto vale
+  em qualquer altura, e a vista não recebe mais a altura da câmera. Com a
+  câmera no mais baixo (6 m) isso fica ~3,1× maior na tela que no alto
+  (18,75 m): pássaro 2,0–3,8× o real (13–25 cm → 0,5 m), sapo 2,5–2,8×
+  (10–11 cm → 0,28 m), peixe 1,3–1,8× (26–35 cm → 0,46 m). Rato,
+  lagartixa, cigarra, nuvem, lagostim e o cenário vivo (esquilo,
+  borboleta, libélula, vagalume) nunca tiveram aumento pela câmera: só
+  trocam de forma para ponto pela distância dela (`perto_m`), e o ponto
+  não cresce. Medido na captura: o sapo real de 11 cm dava 4–5 px de tela com
+  a câmera no alto. **Bicada (R18d):** a cabeça tem **pescoço** (8
+  triângulos, malha da cabeça) da base, dentro do corpo, em volta do pivô
+  (`PESCOCO`, antes solto na frente do peito), até a nuca e a garganta; a
+  bicada se divide (`BICADA`, `divisaoDaBicada`): 45 % o corpo inclina
+  para a frente em volta dos pés (rotação da instância) e 55 % a cabeça
+  desce no pescoço (`pontoDaCabeca` repete a conta do shader) — a cabeça
+  não descola e o bico chega perto do chão. Testes em
+  [`r18d_bicada_tamanho.test.ts`](../../web/tests/r18d_bicada_tamanho.test.ts). **Água** (`microfauna-agua`,
   `ShaderMaterial`, depois da lâmina e da faixa do junco, `renderOrder` 5;
   B51c: UMA malha `geometriaDaAgua` com o quad e o peixe 3D, 62 triângulos,
   cada instância mostra a parte dela): o **peixe** (26–35 cm desde o B51c;

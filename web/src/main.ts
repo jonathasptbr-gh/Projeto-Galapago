@@ -1629,8 +1629,6 @@ function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
     x: l.x, z: l.y, movendo: !parada, correndo: corpo.correndo(), noAr: corpo.noAr(),
     nadando: !correSobreAgua() && profundidadeAguaEm(l.x, l.y) >= PROF_NADO, escondida: escondidaAgora,
   };
-  // B51b: com a câmera no alto, pássaro, sapo e peixe crescem um pouco para se lerem.
-  microfauna.leitura(rig.height);
   const comidos = microfauna.quadro(dt, microJogador, microCtx, mundoMicro, pouso, { abalos: abalosMicro, vento: ventoMicro });
   for (const c of comidos) sobrevivencia.comerMicro(c.esp);
 }
