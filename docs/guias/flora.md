@@ -243,7 +243,7 @@ Regra e consultas em [caidas](../../web/src/sim/caidas.ts); malhas em
     tronco e a água não conta (não nada nem vadeia); como ela sobe e desce
     é do contato ([B44b](criatura.md#contato-e-pulo-automático-r7));
   - **comida**: o cogumelo-ostra segue (também na recente); a casca do
-    tronco antigo é o habitat `tronco` da microfauna (insetos e lagartixa);
+    tronco antigo é o habitat `tronco` da microfauna (insetos);
   - **obstáculo**: só a forma (eixo, `raio`, `altura`) — o contato é do R7.
 - **Densidade (B49)**: os números moram em [`dados/caidas.json`](../../dados/caidas.json)
   (`CAIDAS_DADOS`): caída do chão 0,002 por célula × a densidade do

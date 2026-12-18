@@ -62,9 +62,11 @@ export interface DefsCena {
   especies: Record<EspecieCena, DefSer>;
   populacao: { celula_m: number; raio_m: number; max: number; refaz_s: number };
   esquilo: {
-    tronco_m: number; susto_m: number; susto_micro_m: number; fuga_ms: number; sobe_m: number; sobe_ms: number; longe_m: number; seguro_s: number;
-    /** R18c: o tronco quando o mundo não diz (m), a subida do abrigo (m) e a descida e a volta aos poucos. */
-    raio_tronco_m: number; abrigo_sobe_m: number;
+    tronco_m: number; susto_m: number; susto_micro_m: number; fuga_ms: number; sobe_ms: number; longe_m: number; seguro_s: number;
+    /** R18c: o tronco quando o mundo não diz (m) e a descida e a volta aos poucos. R18e: o 1º galho quando o mundo não diz (m). */
+    raio_tronco_m: number; galho_m: number;
+    /** R18e: o buraco logo abaixo do 1º galho (m abaixo dele) e os tempos (s) de entrar, sair, aparecer e sumir. */
+    buraco: { abaixo_m: number; entra_s: number; sai_s: number; aparece_s: number; some_s: number };
     desce: { passo_m: [number, number]; ms: number; pausa_s: [number, number] };
     volta: { passo_m: [number, number]; ms: number; pausa_s: [number, number] };
   };
@@ -103,10 +105,16 @@ export interface DefsCena {
 
 export const DEFS_CENA: Readonly<DefsCena> = cenaJson as unknown as DefsCena;
 
+/** R18e: o tronco do esquilo (m, mundo): o centro, o raio em pé e a altura do 1º galho, quando se sabe. */
+export interface TroncoCena { x: number; z: number; raio?: number; galho?: number }
+
 /** O mundo da microfauna mais o tronco (m, mundo). */
 export interface MundoCena extends MundoMicro {
-  /** O tronco (base da copa) mais perto até `raio` m, ou `null`; R18c: `raio` é o do tronco em pé (m), quando se sabe. */
-  tronco(x: number, z: number, raio: number): { x: number; z: number; raio?: number } | null;
+  /**
+   * O tronco (base da copa) mais perto até `raio` m, ou `null`; R18c: `raio` é o do tronco em pé (m), quando se sabe.
+   * R18e: `galho` é a altura do 1º galho da árvore (m acima do chão dela), quando se sabe.
+   */
+  tronco(x: number, z: number, raio: number): TroncoCena | null;
 }
 
 export interface ContextoCena {
@@ -144,6 +152,13 @@ export interface Ser {
   /** R18c: o raio do tronco do esquilo (m) e o lado dele em que o esquilo sobe (rad). */
   trR: number;
   ang: number;
+  /** R18e: a altura do buraco (m, logo abaixo do 1º galho), o quanto ele entrou (0 fora, 1 dentro) e o círculo na casca (0–1). */
+  trG: number;
+  toca: number;
+  buraco: number;
+  /** R18e: saindo pelo buraco (com o círculo à vista) e há quanto tempo está dentro (s). */
+  saindo: boolean;
+  dentroS: number;
   /** R18c: a pausa entre um trecho e outro da descida e da volta (s), o trecho em curso e quantos sorteios já fez. */
   pausaS: number;
   alvo: { x: number; z: number; sobe: number } | null;
@@ -209,7 +224,7 @@ export function corFolhagem(estacao: number, h: number, defs: DefsCena = DEFS_CE
   return v[Math.min(v.length - 1, Math.floor(h * v.length))];
 }
 
-interface CelulaCena { hab: Habitat | null; bioma: string; x: number; z: number; tronco: { x: number; z: number; raio?: number } | null }
+interface CelulaCena { hab: Habitat | null; bioma: string; x: number; z: number; tronco: TroncoCena | null }
 
 /**
  * Os seres e as manchas em volta da criatura. `passo` a cada quadro; `refazer`
@@ -406,6 +421,7 @@ export class CenarioVivo {
       const ser = novoSer(id, esp, x, z, alto, trX, trZ, h(9), false);
       if (esp === 'esquilo') {
         ser.trR = c.tronco?.raio ?? this.defs.esquilo.raio_tronco_m;
+        ser.trG = alturaDoBuraco(c.tronco?.galho ?? this.defs.esquilo.galho_m, this.defs);
         ser.ang = Math.atan2(z - trZ, x - trX);
       }
       out.push(ser);
@@ -435,20 +451,22 @@ export class CenarioVivo {
         if (Math.hypot(s.x - x, s.z - z) > r || foraDaHora) this.seres.delete(id);
         continue;
       }
-      // O esquilo em fuga termina de subir; o resto sai se a regra não o quer mais.
-      if (!ficam.has(id) && s.estado === 'livre') this.seres.delete(id);
+      // O esquilo em fuga termina de subir (e o que está no buraco sai daqui); o resto sai se a regra não o quer mais.
+      if (!ficam.has(id) && (s.estado === 'livre' || (s.toca >= 1 && !s.saindo))) this.seres.delete(id);
     }
     let n = this.seres.size;
     for (const { s } of desejados) {
       if (n >= P.max) break;
       if (this.seres.has(s.id)) continue;
-      // R18c: quem o clima esconde agora já nasce abrigado (o voador apagado; o esquilo no alto do tronco).
+      // R18c: quem o clima esconde agora já nasce abrigado (o voador apagado; R18e: o esquilo dentro do buraco).
       if (abrigadoNoClima(s.limiar, this.presenca.agora(s.esp), false)) {
         s.abrigo = true;
         s.alfa = 0;
         if (s.esp === 'esquilo') {
           s.estado = 'no_tronco';
-          s.sobe = this.defs.esquilo.abrigo_sobe_m;
+          s.sobe = s.trG;
+          s.toca = 1;
+          s.alfa = 1;
           naCasca(s);
         }
       }
@@ -496,6 +514,8 @@ export class CenarioVivo {
           continue;
         }
         // R18c: desce aos poucos (trechos com pausa, olhando) e volta para o lugar dele em arrancadas.
+        // R18e: o círculo do buraco some depois que ele se afasta dele.
+        if (s.trG - s.sobe > 0.3) s.buraco = Math.max(0, s.buraco - dt / E.buraco.some_s);
         this.voltaDoEsquilo(s, dt);
         continue;
       }
@@ -507,21 +527,48 @@ export class CenarioVivo {
         }
         continue;
       }
-      // No tronco: sobe e espera ela ir longe (correr ou pular perto zera a espera). R18c: no clima ruim,
-      // sobe até a copa e some ali; volta a aparecer quando o clima deixa.
-      const topo = s.abrigo ? E.abrigo_sobe_m : E.sobe_m;
-      s.sobe = s.sobe > topo ? Math.max(topo, s.sobe - E.desce.ms * dt) : Math.min(topo, s.sobe + E.sobe_ms * dt);
-      naCasca(s);
-      if (s.abrigo && s.sobe >= topo - 0.05) s.alfa = Math.max(0, s.alfa - dt / 2);
-      else if (!s.abrigo) s.alfa = Math.min(1, s.alfa + dt / 2);
-      const seguro = dist > E.longe_m && !j.correndo && !j.noAr && !s.abrigo && s.alfa >= 1;
-      s.seguroS = seguro ? s.seguroS + dt : 0;
-      if (s.seguroS >= E.seguro_s) {
+      // R18e: no tronco sobe até o buraco (logo abaixo do 1º galho), entra, espera dentro e sai pelo mesmo buraco.
+      this.passoNoTronco(s, dt, dist, j);
+    }
+  }
+
+  /**
+   * R18e: o esquilo no tronco. Sobe colado na casca até `trG` (nunca acima);
+   * no último trecho o círculo escuro aparece na casca, do lado dele, e ele
+   * entra encolhendo e escurecendo (`toca` 0 → 1); dentro, o círculo some
+   * depois. Espera ela ir longe (correr ou pular perto zera a espera; no clima
+   * ruim, espera o clima deixar); então o círculo aparece de novo e ele sai
+   * pelo mesmo buraco (`toca` 1 → 0) e desce de cabeça para baixo (livre).
+   */
+  private passoNoTronco(s: Ser, dt: number, dist: number, j: JogadorMicro): void {
+    const E = this.defs.esquilo, B = E.buraco;
+    if (s.saindo) {
+      s.buraco = Math.min(1, s.buraco + dt / B.aparece_s);
+      if (s.buraco >= 1) s.toca = Math.max(0, s.toca - dt / B.sai_s);
+      if (s.toca <= 0) {
+        s.saindo = false;
         s.estado = 'livre';
         s.alvo = null;
         s.pausaS = 0;
+        s.seguroS = 0;
       }
+      return;
     }
+    if (s.toca < 1) {
+      s.sobe = Math.min(s.trG, s.sobe + E.sobe_ms * dt);
+      naCasca(s);
+      // O círculo aparece só na hora: no último trecho da subida (o que ele sobe em `aparece_s`).
+      if (s.sobe >= s.trG - E.sobe_ms * B.aparece_s) s.buraco = Math.min(1, s.buraco + dt / B.aparece_s);
+      if (s.sobe >= s.trG && s.buraco >= 1) s.toca = Math.min(1, s.toca + dt / B.entra_s);
+      s.dentroS = 0;
+      s.seguroS = 0;
+      return;
+    }
+    s.dentroS += dt;
+    if (s.dentroS > B.some_s * 0.5) s.buraco = Math.max(0, s.buraco - dt / B.some_s);
+    const seguro = dist > E.longe_m && !j.correndo && !j.noAr && !s.abrigo;
+    s.seguroS = seguro ? s.seguroS + dt : 0;
+    if (s.seguroS >= E.seguro_s) s.saindo = true;
   }
 
   /** R18c: o esquilo foge para o tronco: o lado da casca de onde ele está. */
@@ -628,6 +675,7 @@ export class CenarioVivo {
     if (tr) {
       const e = novoSer('teste:esquilo', 'esquilo', tr.x + 1.5, tr.z + 1.5, 0, tr.x, tr.z, 0.7, true);
       e.trR = tr.raio ?? this.defs.esquilo.raio_tronco_m;
+      e.trG = alturaDoBuraco(tr.galho ?? this.defs.esquilo.galho_m, this.defs);
       novos.push(e);
     }
     for (let r = 1; r <= 10; r++) {
@@ -651,6 +699,7 @@ function novoSer(id: string, esp: EspecieCena, x: number, z: number, alto: numbe
   return {
     id, esp, casaX: x, casaZ: z, x, z, alto, sobe: 0, estado: 'livre', trX, trZ, seguroS: 0, fase, teste, der: esp === 'esquilo' ? null : novaDeriva(),
     trR: DEFS_CENA.esquilo.raio_tronco_m, ang: Math.atan2(z - trZ, x - trX) || fase * Math.PI * 2, pausaS: 0, alvo: null, n: 0,
+    trG: alturaDoBuraco(DEFS_CENA.esquilo.galho_m), toca: 0, buraco: 0, saindo: false, dentroS: 0,
     abrigo: false, limiar: limiarDoBicho(fase), alfa: 1,
   };
 }
@@ -658,6 +707,15 @@ function novoSer(id: string, esp: EspecieCena, x: number, z: number, alto: numbe
 /** R18c: o raio do tronco (m) a `h` m do chão: afina ~25 % até 3 m (o pé engrossado do R7 embaixo). */
 export function raioDoTroncoEm(raioBase: number, h: number): number {
   return raioBase * (1 - 0.25 * Math.min(1, Math.max(0, h) / 3));
+}
+
+/**
+ * R18e: a altura do buraco do esquilo (m acima do chão): `abaixo_m` abaixo do
+ * 1º galho, sempre abaixo dele (no mínimo a 60 % dele, na árvore baixa).
+ */
+export function alturaDoBuraco(galho: number, defs: DefsCena = DEFS_CENA): number {
+  const g = Math.max(0, galho);
+  return Math.max(g * 0.6, g - defs.esquilo.buraco.abaixo_m);
 }
 
 /** R18c: o corpo do esquilo fica a esta distância (m) da casca. */

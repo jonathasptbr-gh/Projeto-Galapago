@@ -124,7 +124,7 @@ describe('R18b — o pássaro com forma', () => {
   it('uma malha só com os três desenhos, em poucos triângulos', () => {
     const g = geometriaDasFormas();
     const n = g.getAttribute('position').count / 3;
-    expect(n).toBe(TRIANGULOS_DESENHO.ico + TRIANGULOS_DESENHO.passaro + TRIANGULOS_DESENHO.sapo);
+    expect(n).toBe(TRIANGULOS_DESENHO.ico + TRIANGULOS_DESENHO.passaro + TRIANGULOS_DESENHO.sapo + TRIANGULOS_DESENHO.rato);
     const parte = g.getAttribute('aParte');
     const pos = g.getAttribute('position');
     let xmin = Infinity, xmax = -Infinity;

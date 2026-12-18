@@ -2,8 +2,8 @@
  * DIETA E ESCADA DE QUALIDADE (E3d do esqueleto, conceito "Comida mínima e
  * microfauna", operador 2026-12-17). Regra pura, sem DOM nem `three`.
  *
- * - **Escada:** grama e nuvem de insetos < rato, pássaro, sapo, lagartixa,
- *   cigarra < peixe e lagostim < fruta e verdura < presa. A comida é abundante
+ * - **Escada:** grama e nuvem de insetos < rato, pássaro, sapo, cigarra <
+ *   peixe < fruta e verdura < presa. A comida é abundante
  *   e só varia de qualidade: quanto mais comum, mais fraca.
  * - **Dieta** (opção em ⚙ › SOBREVIVÊNCIA): herbívora pasta a grama e come
  *   fruta e verdura; carnívora come microfauna e presa (a fruta não alimenta);
@@ -22,7 +22,7 @@ export const CHAVE_DIETA = 'galapago-dieta';
 
 /** O item da escada: a grama, cada bicho da microfauna, a fruta (e verdura) e a presa. */
 export type ItemEscada =
-  | 'grama' | 'insetos' | 'rato' | 'passaro' | 'sapo' | 'lagartixa' | 'cigarra' | 'peixe' | 'lagostim' | 'fruta' | 'presa';
+  | 'grama' | 'insetos' | 'rato' | 'passaro' | 'sapo' | 'cigarra' | 'peixe' | 'fruta' | 'presa';
 
 /** A categoria da dieta: o que ela come ou não. */
 export type Categoria = 'grama' | 'micro' | 'fruta' | 'presa';
@@ -43,8 +43,8 @@ export const DEFS_DIETA: Readonly<DefsDieta> = (microJson as unknown as { dieta:
 /** Os degraus da escada, do mais fraco ao mais forte (cada grupo com a mesma qualidade). */
 export const DEGRAUS: readonly (readonly ItemEscada[])[] = [
   ['grama', 'insetos'],
-  ['rato', 'passaro', 'sapo', 'lagartixa', 'cigarra'],
-  ['peixe', 'lagostim'],
+  ['rato', 'passaro', 'sapo', 'cigarra'],
+  ['peixe'],
   ['fruta'],
   ['presa'],
 ];
@@ -90,6 +90,6 @@ export function podePastar(c: { dieta: Dieta; parada: boolean; noSeco: boolean; 
 
 export const NOME_DIETA: Readonly<Record<Dieta, string>> = { herbivora: 'HERBÍVORA', carnivora: 'CARNÍVORA', onivora: 'ONÍVORA' };
 export const NOME_ITEM: Readonly<Record<ItemEscada, string>> = {
-  grama: 'GRAMA', insetos: 'INSETOS', rato: 'RATO', passaro: 'PÁSSARO', sapo: 'SAPO', lagartixa: 'LAGARTIXA',
-  cigarra: 'CIGARRA', peixe: 'PEIXE', lagostim: 'LAGOSTIM', fruta: 'FRUTA', presa: 'PRESA',
+  grama: 'GRAMA', insetos: 'INSETOS', rato: 'RATO', passaro: 'PÁSSARO', sapo: 'SAPO',
+  cigarra: 'CIGARRA', peixe: 'PEIXE', fruta: 'FRUTA', presa: 'PRESA',
 };

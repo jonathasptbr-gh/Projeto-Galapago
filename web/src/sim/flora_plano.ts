@@ -479,6 +479,57 @@ export function parDaEspecie(
   return asset.meshes[par.tronco] && asset.meshes[par.copa] ? par : null;
 }
 
+/**
+ * A malha (tronco + copa) e a escala de uma árvore da vegetação, como o plano
+ * a desenha: a espécie (a F1 quando o asset a traz), a variante pela célula e
+ * os fatores de altura e largura. `null`: o asset não tem a espécie.
+ */
+export function arvoreDoAsset(
+  asset: AssetPlanoFlora,
+  variantesPorEspecie: ReadonlyMap<EspecieFlora, number[]>,
+  a: ArvoreMapa,
+): { especie: EspecieFlora; par: { tronco: string; copa: string }; base: number; fatorAltura: number; fatorLargura: number } | null {
+  const especie = (a.especieF1 && variantesPorEspecie.get(a.especieF1)?.length ? a.especieF1 : a.especie) as EspecieFlora;
+  const variantes = variantesPorEspecie.get(especie);
+  if (!variantes || !variantes.length) return null;
+  const variante = variantes[Math.floor(hash2(Math.floor(a.x), Math.floor(a.z), SAL_VARIANTE) * variantes.length) % variantes.length];
+  const par = parDaEspecie(asset, especie, variante);
+  if (!par) return null;
+  return {
+    especie,
+    par,
+    base: ESCALA_ARVORE[especie] * ESCALA_FLORA,
+    // Os mesmos fatores da mata simples (`mundo_chunks.arvoresDaCena`), para a
+    // árvore detalhada não só ter a mesma altura média: a variedade fica igual.
+    // T1: e o porte da árvore (`sim/mapa/porte`), da muda à anciã.
+    fatorAltura: (0.78 + 0.44 * limitar01((a.altura - 0.8) / 0.7)) * (a.porte ?? 1),
+    fatorLargura: (0.9 + 0.2 * limitar01((a.raio - 0.55) / 0.4)) * (a.largura ?? 1),
+  };
+}
+
+const variantesDoAsset = new WeakMap<object, Map<EspecieFlora, number[]>>();
+/**
+ * R18e: a altura do 1º galho da árvore (m acima do chão dela): o encaixe da
+ * copa no tronco (`encaixeDoTronco`, onde o fuste termina e os galhos abrem),
+ * na escala da árvore, menos o pé enterrado. `null`: o asset não a desenha.
+ */
+export function galhoDaArvore(asset: AssetPlanoFlora, a: ArvoreMapa): number | null {
+  let vars = variantesDoAsset.get(asset);
+  if (!vars) {
+    vars = new Map();
+    for (const e of ESPECIES) vars.set(e, variantesDaEspecie(asset, e));
+    variantesDoAsset.set(asset, vars);
+  }
+  const esc = arvoreDoAsset(asset, vars, a);
+  if (!esc) return null;
+  const malha = asset.meshes[esc.par.tronco];
+  const enc = encaixeDoTronco(malha);
+  if (enc === null) return null;
+  const sy = esc.base * esc.fatorAltura;
+  const pe = peDoTronco(malha);
+  return Math.max(0, enc * sy - (pe ? ENTERRA_PE * pe.altura * sy : 0) - 0.02);
+}
+
 /** Variantes que o asset traz para a espécie (`Troncos_Mata_0/1` → 2). */
 export function variantesDaEspecie(asset: AssetPlanoFlora, especie: EspecieFlora): number[] {
   const prefixo = `Troncos_${especie[0].toUpperCase()}${especie.slice(1)}_`;
@@ -572,20 +623,11 @@ export function planejarFlora(
   for (let i = 0; i < vegetacao.arvores.length; i++) {
     const a = vegetacao.arvores[i];
     if (crs.length && fundoDeCratera(crs, a.x, a.z)) continue;
-    const especie = (a.especieF1 && variantesPorEspecie.get(a.especieF1)?.length ? a.especieF1 : a.especie) as EspecieFlora;
-    const variantes = variantesPorEspecie.get(especie);
-    if (!variantes || !variantes.length) continue;
+    const escolha = arvoreDoAsset(asset, variantesPorEspecie, a);
+    if (!escolha) continue;
+    const { especie, par, base, fatorAltura, fatorLargura } = escolha;
     const celulaX = Math.floor(a.x);
     const celulaZ = Math.floor(a.z);
-    const variante = variantes[Math.floor(hash2(celulaX, celulaZ, SAL_VARIANTE) * variantes.length) % variantes.length];
-    const par = parDaEspecie(asset, especie, variante);
-    if (!par) continue;
-    const base = ESCALA_ARVORE[especie] * ESCALA_FLORA;
-    // Os mesmos fatores da mata simples (`mundo_chunks.arvoresDaCena`), para a
-    // árvore detalhada não só ter a mesma altura média: a variedade fica igual.
-    // T1: e o porte da árvore (`sim/mapa/porte`), da muda à anciã.
-    const fatorAltura = (0.78 + 0.44 * limitar01((a.altura - 0.8) / 0.7)) * (a.porte ?? 1);
-    const fatorLargura = (0.9 + 0.2 * limitar01((a.raio - 0.55) / 0.4)) * (a.largura ?? 1);
     const chao = opcoes.alturaChao;
     // B20: o pé desce no chão (`ENTERRA_PE` da altura do pé da malha), e a base
     // é o menor chão sob a raiz aberta: na encosta, o lado de baixo da raiz

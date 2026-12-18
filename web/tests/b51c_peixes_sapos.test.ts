@@ -18,7 +18,7 @@ const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0, come: () => true
 const parada = { x: 26, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false };
 
 const novoPeixe = (): PeixeDesenhado => ({
-  x: 0, z: 0, vx: 0, vz: 0, rumo: 0, giro: 0, fase: 0, amp: NADO.ampBase, curva: 0, alfa: 0, flanco: 0, esp: 'peixe', faseB: 0.3, real: 0.3, sup: 0,
+  x: 0, z: 0, vx: 0, vz: 0, rumo: 0, giro: 0, fase: 0, amp: NADO.ampBase, curva: 0, alfa: 0, flanco: 0, faseB: 0.3, real: 0.3, sup: 0,
 });
 
 describe('B51c — o nado sem cortes', () => {
@@ -125,7 +125,7 @@ describe('B51c — as malhas', () => {
   it('a das formas: o sapo novo (corpo, olhos, pernas e braços) no comprimento da escala real', () => {
     const g = geometriaDasFormas();
     const pos = g.getAttribute('position'), parte = g.getAttribute('aParte');
-    expect(pos.count / 3).toBe(TRIANGULOS_DESENHO.ico + TRIANGULOS_DESENHO.passaro + TRIANGULOS_DESENHO.sapo);
+    expect(pos.count / 3).toBe(TRIANGULOS_DESENHO.ico + TRIANGULOS_DESENHO.passaro + TRIANGULOS_DESENHO.sapo + TRIANGULOS_DESENHO.rato);
     let xmin = Infinity, xmax = -Infinity, nCorpo = 0, nPernas = 0, larg = 0;
     for (let i = 0; i < pos.count; i++) {
       const p = parte.getX(i);

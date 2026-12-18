@@ -1,0 +1,59 @@
+{
+  "lote": "R18e",
+  "titulo": "esquilo 3D e o buraco no tronco; rato 3D; sem lagostim e lagartixa",
+  "versao": "0.1.181",
+  "passos": [
+    {
+      "id": "forma-esquilo",
+      "lugar": "meio-mata",
+      "momento": "primavera",
+      "botoes": ["testePrimavera"],
+      "texto": "No meio da mata, PRIMAVERA FLORIDA põe um esquilo ao pé do tronco mais perto. Fique parada e aproxime a câmera. O esquilo agora é 3D: corpo roliço, cabeça redonda com orelhas pontudas, olhos e nariz escuros, cauda grande e peluda em S e quatro patas; parado, a cauda balança. Tem 0,5 m do focinho à ponta da cauda, o mesmo de perto e de longe.",
+      "pergunta": "A forma do esquilo ficou boa?",
+      "opcoes": [
+        { "rotulo": "Boa, lê como esquilo", "descricao": "Corpo, cabeça, orelhas, cauda em S e patas.", "recomendada": true },
+        { "rotulo": "Cauda grande demais", "descricao": "A cauda domina o bicho." },
+        { "rotulo": "Parece raposa ou outro bicho", "descricao": "Proporções erradas (escreva o quê)." },
+        { "rotulo": "Grande ou pequeno demais", "descricao": "O tamanho incomoda de perto ou de longe." }
+      ]
+    },
+    {
+      "id": "entrada-buraco",
+      "lugar": "meio-mata",
+      "momento": "primavera",
+      "botoes": ["testePrimavera"],
+      "texto": "Ande até o esquilo. Ele corre ao tronco e sobe colado na casca, de cabeça para cima, as quatro patas alternando e a cauda balançando. No fim do tronco principal, logo abaixo do 1º galho (a altura vem da árvore de verdade), aparece um círculo escuro na casca do lado dele; ele entra encolhendo e escurecendo, e o círculo some pouco depois. Ele não sobe mais além do 1º galho nem sai pelo topo.",
+      "pergunta": "A entrada no buraco ficou certa?",
+      "opcoes": [
+        { "rotulo": "Certa", "descricao": "Para abaixo do 1º galho e entra no buraco.", "recomendada": true },
+        { "rotulo": "Para alto ou baixo demais", "descricao": "O buraco não fica logo abaixo do 1º galho." },
+        { "rotulo": "O círculo incomoda", "descricao": "Grande, escuro demais, flutuando ou dentro da casca." },
+        { "rotulo": "Outro problema", "descricao": "Descrevo no campo." }
+      ]
+    },
+    {
+      "id": "volta-buraco",
+      "texto": "Depois que ele entrar, afaste-se mais de 9 m do tronco e fique parada uns 15 s, olhando a árvore. O círculo escuro aparece de novo no mesmo lugar, o esquilo sai por ele e desce o tronco de cabeça para baixo, em trechos com pausas; o círculo some quando ele se afasta. Embaixo, volta para o lugar dele aos pulinhos.",
+      "pergunta": "A volta pelo mesmo buraco, descendo de cabeça para baixo, ficou boa?",
+      "opcoes": [
+        { "rotulo": "Boa", "descricao": "Sai pelo buraco e desce de cabeça para baixo.", "recomendada": true },
+        { "rotulo": "Demora demais", "descricao": "Esperei e ele não saiu." },
+        { "rotulo": "Desce estranho", "descricao": "Postura ou movimento esquisitos na descida." },
+        { "rotulo": "Outro problema", "descricao": "Descrevo no campo." }
+      ]
+    },
+    {
+      "id": "forma-rato",
+      "hora": 10,
+      "botoes": ["chamarMicro"],
+      "texto": "No campo ou na mata, aperte MICROFAUNA EM VOLTA (TESTE): rato, pássaro e sapo aparecem a 2 m (lagostim e lagartixa saíram do jogo). Aproxime a câmera do rato: corpo comprido, focinho fino, orelhas redondas, cauda fina rente ao chão e quatro patas. Ande até ele: foge aos pulinhos, patas alternando. Tem 0,36 m com a cauda, o mesmo de perto e de longe.",
+      "pergunta": "A forma do rato ficou boa (e não há mais lagostim nem lagartixa)?",
+      "opcoes": [
+        { "rotulo": "Boa", "descricao": "Lê como rato; nenhum lagostim nem lagartixa.", "recomendada": true },
+        { "rotulo": "Pequeno demais", "descricao": "Some no capim de longe." },
+        { "rotulo": "Forma estranha", "descricao": "Escrevo o que não lê como rato." },
+        { "rotulo": "Ainda vi lagostim ou lagartixa", "descricao": "Escrevo onde." }
+      ]
+    }
+  ]
+}

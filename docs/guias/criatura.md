@@ -606,7 +606,7 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
 [`e3d_microfauna.test.ts`](../../web/tests/e3d_microfauna.test.ts).
 
 - **Escada** (fome por item): grama e insetos 0,01 < rato, pássaro, sapo,
-  lagartixa, cigarra 0,025 < peixe e lagostim 0,04 < fruta 0,05 (referência;
+  cigarra 0,025 < peixe 0,04 < fruta 0,05 (referência;
   cada fruta tem o seu número do E2/E3b, 0,03–0,15) < presa 0,35.
 - **DIETA** em ⚙ › SOBREVIVÊNCIA (HERBÍVORA → CARNÍVORA → ONÍVORA, guardada em
   `galapago-dieta`; **padrão ONÍVORA**, o jogo de antes mais a microfauna).
@@ -626,8 +626,7 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   - **Fogem** quando ela chega andando (2,5–3,5 m; o pássaro a 2,5 m desde o
     R18): o rato para o buraco (disco
     escuro, visível sempre), o pássaro levanta voo e pousa a 7 m, à vista
-    (R18; antes sumia), a lagartixa (nas
-    pedras: bioma montanha) para a fresta, o sapo para a água (mergulha; B51b)
+    (R18; antes sumia), o sapo para a água (mergulha; B51b)
     ou, sem margem aberta, para o pé de junco com água mais perto (a faixa do
     B40, `pesDeJuncoNaArea`). Parada, ou no ar do bote, não assusta.
   - **Só o bote ou a corrida pegam:** a corrida (sprint) por cima, a até 0,8 m,
@@ -635,12 +634,12 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
     caminhada não pega. **Mira automática:** sem marca, o bote mira o bicho
     que se pega mais perto à frente (cone de 50°, até 1,5× o comprimento do
     bote), onde ele vai estar no fim do voo (`Corpo.miraAuto`).
-  - **Peixe** (sozinho ou cardume de 1–4) e **lagostim** nascem só no raso
+  - **Peixe** (sozinho ou cardume de 1–4) nasce só no raso
     (lâmina até 0,45 u e, desde o B51, a pelo menos `raso_borda_m` 0,6 u
     para dentro da lâmina VISÍVEL — `aguaComBordaEm().borda`; a faixa da
     grade de 1 u molhada sob o capim da margem conta como beira); densidade
-    no raso 0,5 (peixe) e 0,15 (lagostim). Assustados, vão para o fundo e
-    somem. Pegos como o rato; nadando ela não pega nada.
+    no raso 0,5. Assustado, vai para o fundo (B51d: ou o junco) e
+    some. Pegos como o rato; nadando ela não pega nada.
   - **Sapo (B51b):** fica na **margem aberta** junto da água
     (`lamaDoSapo`: o ponto mais perto da célula, até 4 m, onde a grama não
     nasce — lama ou cascalho, a consulta `lama` do `main`:
@@ -650,8 +649,8 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
     perto, a linha d'água ao lado do junco (`beiraDoSapo`, o do B51); sem os
     dois, a célula não tem sapo. Um pulinho a cada 6–9 s (na água, abre uma
     ondulação).
-  - **Volta quando é seguro:** escondido, volta ao lugar depois de 5 s (rato,
-    lagartixa e pássaro: 12 s e aos poucos, R18c abaixo) com
+  - **Volta quando é seguro:** escondido, volta ao lugar depois de 5 s (rato
+    e pássaro: 12 s e aos poucos, R18c abaixo) com
     ela a mais de 8 m, ou parada escondida (copa ≥ 50 % ou junco a 1,2 m — o
     capim alto ainda não tem consulta), sem correr nem pular. Desde o R6 a
     árvore caída também esconde: debaixo da copa deitada da recente ou
@@ -663,7 +662,7 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   cenário vivo os leem no seguinte: o pouso de um pulo (raio 3 m), o pouso
   do bote (4,5 m), o impacto do tiro de FOGO (6 m), a corrida com ÁGUA (a
   cada 0,25 s, 3,5 m), a CRATERA (6 m) e o bote com VENTO (6 m). No raio:
-  - o bicho do chão (rato, lagartixa, sapo) foge para o refúgio dele se fica
+  - o bicho do chão (rato, sapo) foge para o refúgio dele se fica
     mais longe do susto; senão para o **primeiro abrigo** num leque do lado
     de fora, até 5 m (`abrigoParaEsconder`, a consulta única do R14); sem
     abrigo, foge para longe e fica ali à vista; o da água mergulha para
@@ -702,13 +701,13 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
     procurando e para 0,4–1,2 s, ou faz uma **caminhada** de 3 a 5 pulinhos
     de 22–42 cm com **batida de asa** (a asa abre meio e bate rápido no
     ar); fica a até 1,2 m do lugar dele. No poleiro só vira a cabeça.
-  - **Demora a confiar** (`volta.lenta`: rato, lagartixa, pássaro): o
+  - **Demora a confiar** (`volta.lenta`: rato, pássaro): o
     pássaro pousa longe, à vista, e a casa continua a dele (antes o pouso
     virava a casa nova); depois de **10 s seguros** (ela a mais de 2,5× o
     susto, ou parada, sem correr nem pular) volta em **voos curtos** de
     1,5–3,5 m a 2,4 m/s com **pausas de 4–9 s** (perto, a pé, na
-    caminhada); o último voo pousa no poleiro dela. O rato e a lagartixa
-    saem da toca depois de **12 s** (eram 5 s, e apareciam já em casa) e
+    caminhada); o último voo pousa no poleiro dela. O rato
+    sai da toca depois de **12 s** (eram 5 s, e apareciam já em casa) e
     voltam **a pé em arrancadas** de 25–60 cm a 0,9 m/s com pausas de
     1,5–4 s; o que fugiu sem abrigo espera 8 s à vista antes. Longe de
     casa, o susto é 1,3× maior. Os voadores do cenário e as nuvens: a
@@ -725,10 +724,10 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
     Fatores (chuva · tempestade · vento · neve · neblina · calor): insetos
     0,3 · 0 · 0,2 · 0 · 0,8 · 0,9; cigarra 0,15 · 0 · 0,4 · 0 · 0,6 · 1;
     rato 0,5 · 0,1 · 0,8 · 0,4 · 1 · 0,5; pássaro 0,35 · 0,03 · 0,4 · 0,5 ·
-    0,6 · 0,6; lagartixa 0,2 · 0 · 0,7 · 0 · 0,5 · 1; vagalume 0,2 · 0 ·
+    0,6 · 0,6; vagalume 0,2 · 0 ·
     0,3 · 0 · 0,7 · 1; borboleta 0,1 · 0 · 0,25 · 0 · 0,4 · 0,8; libélula
     0,25 · 0 · 0,3 · 0 · 0,5 · 1; esquilo 0,4 · 0,05 · 0,6 · 0,6 · 0,9 ·
-    0,6. Sapo, peixe e lagostim ficam fora (o B51c fechou; o sapo gosta de
+    0,6. Sapo e peixe ficam fora (o B51c fechou; o sapo gosta de
     chuva, o peixe está debaixo d'água). Nos climas do botão: TEMPESTADE
     deixa fora ~4 % dos ratos e ≤ 1 % das outras espécies da tabela; CHUVA, o fator de chuva; NEVE,
     VENTANIA e NEBLINA o fator delas; ENSOLARADO ao meio-dia (~32 °C) tira
@@ -745,7 +744,7 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
     quadro e o rumo/inclinação de cada pássaro.
 - **População:** células de 5 m num anel de 28 m em volta dela, no máximo 64
   bichos; cada célula sorteia uma espécie pelo habitat (raso, beira, pedra,
-  tronco — a casca do tronco caído antigo, R6: insetos e lagartixa —, mata,
+  tronco — a casca do tronco caído antigo, R6: insetos —, mata,
   campo), a estação e a noite (inverno: menos insetos, cigarras e sapos,
   mais ratos; noite: menos pássaros e cigarras). Nenhuma densidade é zero. O
   comido volta depois de 1 dia de jogo (o relógio do calendário). **Pássaros
@@ -755,10 +754,10 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   42/7/123 (225 pontos da janela): pássaros por anel 4,1/8,6/2,1 → 15,7/17,5/17,9;
   pontos com pássaro a até 12 m 56/91/30 % → 99/98/99 %; o teto de 64 não enche.
 - **Desenho:** quatro chamadas com teto — pontos (`THREE.Points`: nuvens e,
-  além de 12 m, o bicho miúdo da terra), formas, buracos e, desde o B51,
-  **a água**. **Formas (R18b):** um `InstancedMesh` de UMA malha com três
-  desenhos (`geometriaDasFormas`, 157 triângulos: o icosaedro de antes, 20,
-  para rato, lagartixa e cigarra; o **pássaro**, 39 desde o R18d (o pescoço); o **sapo**, 98 desde o B51c); cada
+  além de 12 m, a cigarra), formas, buracos e, desde o B51,
+  **a água**. **Formas (R18b):** um `InstancedMesh` de UMA malha com quatro
+  desenhos (`geometriaDasFormas`, 314 triângulos: o icosaedro de antes, 20,
+  para a cigarra; o **pássaro**, 39 desde o R18d (o pescoço); o **sapo**, 98 desde o B51c; o **rato**, 157 desde o R18e); cada
   instância escolhe o dela em `aPose.x` e os outros triângulos colapsam num
   ponto no vértice (nenhuma chamada a mais). A pose e as cores vêm por
   instância (`aPose`: asa aberta 0–1, batida, cabeça; `aCorA/B/C`: ventre e
@@ -777,19 +776,28 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   fora escura), a dobra clara do flanco, as **pernas de trás dobradas em Z**
   rente ao corpo (coxa para a frente, canela para trás, pé espalmado; ossos
   em telhado de 4 faces) e os braços apoiando o peito; no pulo as pernas
-  esticam para trás e, parado, a garganta pulsa (`aPose.z`). Pássaro e sapo ficam em
-  forma a qualquer distância. **Tamanho (B51b, R18d):** o real ou o **piso
+  esticam para trás e, parado, a garganta pulsa (`aPose.z`). O **rato**
+  (R18e, [`bichos_forma.ts`](../../web/src/bichos_forma.ts), `desenharRato`)
+  tem corpo comprido de anéis, focinho fino com nariz escuro, olhos escuros,
+  **orelhas redondas** (discos em pé, cor de pele), a **cauda fina e
+  comprida** rente ao chão e quatro patas curtas; as patas alternam em
+  diagonal correndo e andando para casa (`aPose.y`, a passada) e a cauda
+  balança sempre (`aPose.z`), no vértice pelo osso de cada vértice
+  (`aOsso`: pivô, sinal da perna, peso da cauda; `GLSL_BICHO_ANIMA`).
+  Pássaro, sapo e rato ficam em forma a qualquer distância. **Tamanho (B51b, R18d):** o real ou o **piso
   de leitura** (`PISO_LEITURA`, `tamanhoDeLeitura`), o maior: o sapo não
-  fica abaixo de 0,28 m, o pássaro 0,5 m e o peixe 0,46 m. Até o R18d o
+  fica abaixo de 0,28 m, o pássaro 0,5 m, o peixe 0,46 m e o rato 0,36 m
+  (do focinho à ponta da cauda; o real ~0,3 m). Até o R18d o
   piso descia com a altura da câmera (no mais perto valia o real) e de
   longe o pássaro parecia maior que de perto; desde o R18d (operador:
   "tamanho de longe") o piso é **fixo** — o tamanho da câmera no alto vale
   em qualquer altura, e a vista não recebe mais a altura da câmera. Com a
   câmera no mais baixo (6 m) isso fica ~3,1× maior na tela que no alto
   (18,75 m): pássaro 2,0–3,8× o real (13–25 cm → 0,5 m), sapo 2,5–2,8×
-  (10–11 cm → 0,28 m), peixe 1,3–1,8× (26–35 cm → 0,46 m). Rato,
-  lagartixa, cigarra, nuvem, lagostim e o cenário vivo (esquilo,
-  borboleta, libélula, vagalume) nunca tiveram aumento pela câmera: só
+  (10–11 cm → 0,28 m), peixe 1,3–1,8× (26–35 cm → 0,46 m). Desde o R18e o
+  rato e o esquilo também (antes, além de 12 m, viravam um ponto de 0,13 m).
+  Cigarra, nuvem e o resto do cenário vivo (borboleta, libélula, vagalume)
+  nunca tiveram aumento pela câmera: só
   trocam de forma para ponto pela distância dela (`perto_m`), e o ponto
   não cresce. Medido na captura: o sapo real de 11 cm dava 4–5 px de tela com
   a câmera no alto. **Bicada (R18d):** a cabeça tem **pescoço** (8
@@ -818,10 +826,9 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   de volta para casa; escondido (mergulhou), afunda e some em 0,9 s; o que
   sai do anel some onde estava; o comido sai na hora. A **sombra** borrada
   no leito e só metade da névoa (na câmera ortográfica a névoa é um véu
-  igual e apagava o dorso) continuam; o lagostim é uma silhueta com pinças
-  (entra e sai igual). O peixe nada em volta da casa (0,35 m, volta de 9 s)
+  igual e apagava o dorso) continuam. O peixe nada em volta da casa (0,35 m, volta de 9 s)
   e a cada 5–9 s dá um **arranque** de 0,5 s com o flanco claro. **Ondas (B51b):** o arranque
-  (a até 10 m dela), a fuga do peixe e do lagostim e o mergulho do sapo
+  (a até 10 m dela), a fuga do peixe e o mergulho do sapo
   viram **epicentros** isotrópicos da água (`ondas`, no máximo 4, no fim da
   lista do rastro dela no `main`): a ondulação ANTIGA do próprio shader da
   lâmina (A5b), no lugar do anel desenhado por cima, que piscava sobre
@@ -870,7 +877,7 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   registro). Números em `dados/microfauna.json` (`peixe_rio`); testes em
   [`b51d_peixes_rio.test.ts`](../../web/tests/b51d_peixes_rio.test.ts).
 - **Testes** em ⚙ › SOBREVIVÊNCIA: **MICROFAUNA EM VOLTA (TESTE)** põe rato,
-  pássaro, lagartixa, sapo e peixe (este só com água rasa a até 12 m) a 2 m
+  pássaro, sapo e peixe (este só com água rasa a até 12 m) a 2 m
   dela, dentro do bote da bola de pelo (o rótulo diz quantos); **CONTADOR DO QUE COMEU: ON/OFF** mostra na
   linha de estado o que ela comeu na vida (COMEU GRAMA 12 · RATO 1). O
   registro traz `microfauna` (total, por espécie e estado, comidos, desenho)
@@ -923,7 +930,7 @@ em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
     vem da lista de copas das partículas). **Fogem** quando ela chega
     andando a 2,5 m (era 5 m até o R18; ou a 1,5 m parada), **quando um bicho
     da microfauna foge a até 2,5 m** ou no raio de um abalo (R18, acima):
-    correm ao tronco e sobem 2,6 m; descem e voltam depois de
+    correm ao tronco e sobem; saem, descem e voltam depois de
     14 s com ela a mais de 9 m, sem correr nem pular (eram 6 s). Ninguém os
     pega. **R18c:** correm até a **casca** do tronco, do lado em que estão,
     e sobem colados nela — o raio do tronco em pé é o do contato
@@ -932,8 +939,36 @@ em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
     frente para ela (antes ficavam a 22 cm do centro, num lado fixo, e
     flutuavam ao lado do tronco grosso); descem **aos poucos**, em trechos
     de 0,5–0,9 m a 0,9 m/s com pausas de 0,8–2,2 s, e voltam ao lugar em
-    arrancadas de 0,6–1,2 m com pausas (`desce`, `volta`). No clima ruim
-    sobem até 4,5 m (a copa) e somem ali; voltam quando o clima deixa.
+    arrancadas de 0,6–1,2 m com pausas (`desce`, `volta`). **R18e (o
+    buraco):** fugindo ou no clima ruim, sobem até **logo abaixo do 1º
+    galho** da árvore real (`buraco.abaixo_m` 0,3 m abaixo; nunca acima; na
+    árvore baixa, no mínimo a 60 % do galho) e entram num **buraco**: o
+    círculo escuro na casca, do lado em que sobem, aparece só no último
+    trecho da subida (0,35 s), ele entra encolhendo (até 35 %) e escurecendo
+    (0,7 s) e o círculo some depois (~1,8 s). Dentro, espera os 14 s seguros
+    (no clima ruim, o clima deixar); então o círculo aparece de novo, ele
+    **sai pelo mesmo buraco** (mesma altura e lado) e **desce de cabeça para
+    baixo**, de costas para o tronco (`orientacaoDoEsquilo`); o círculo
+    some quando ele se afasta 0,3 m. Antes subiam 2,6 m e ficavam à vista,
+    e no clima ruim iam a 4,5 m (acima do 1º galho na árvore baixa: foram
+    vistos saindo pelo topo). **O 1º galho** vem da árvore real:
+    `flora_plano.galhoDaArvore` lê o **encaixe da copa** da malha do tronco
+    (`encaixeDoTronco`, T2b: onde o fuste termina e os galhos abrem, no
+    resumo do asset) na escala dela (a mesma escolha de malha e escala do
+    plano, `arvoreDoAsset`), menos o pé enterrado; o `main` o põe no
+    `tronco()` do mundo do cenário. Sem o asset (mata simples), `galho_m`
+    2,6 m. Quem fica fora do anel dentro do buraco sai da lista. **Forma
+    (R18e):** `bichos_forma.desenharEsquilo` — corpo baixo e roliço,
+    cabeça redonda com orelhas curtas pontudas, olhos grandes e nariz
+    escuros, ventre claro, a **cauda grande e peluda em S** (mais larga que
+    o corpo, achatada de lado) e quatro patas (as de trás fortes); as
+    patas **alternam em diagonal** subindo, descendo e correndo, e a cauda
+    **balança e ergue** sempre, mais na ponta (no vértice, `aOsso`). No
+    tronco, de cabeça para cima e a barriga na casca; no chão, de nível.
+    Em forma a qualquer distância, com 0,5 m do focinho à ponta da cauda
+    (`PISO_ESQUILO`, R18d: o mesmo de perto e de longe; o real ~0,4 m).
+    Sem sombra projetada. Testes em
+    [`r18e_esquilo_rato.test.ts`](../../web/tests/r18e_esquilo_rato.test.ts).
 - **Manchas** de flor e folhagem rasteira em células de 5 m num anel de
   36 m, no máximo 720 plantas: cada bioma tem, por estação, **uma ou duas
   espécies** de flor e a chance da célula ter mancha (planície: margarida e
@@ -945,12 +980,15 @@ em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
   Na **virada** (AC10) cada célula passa à estação nova no seu ponto da rampa
   (`posicaoEstacao`).
 - **Desenho:** no máximo **5 chamadas**, todas com teto e sem sombra:
-  pontos (de longe — além de 12 m — todo ser, e cada flor além de 16 m; a
+  pontos (de longe — além de 12 m — todo voador, e cada flor além de 16 m; a
   folhagem de longe some na grama), vagalumes (pontos aditivos, sempre, de
   tamanho fixo na tela — com tamanho de mundo sumiam na câmera alta —, cada
   um um **disco de borda suave**, textura de 16×16, 7 px na tela, miolo
   quase branco e halo verde-limão saturado, pisca de 0,4 a 1,1; R10),
-  formas (icosaedro: esquilo, corpo da libélula e da borboleta), asas
+  formas (R18e: UMA malha com três desenhos, 219 triângulos — o
+  icosaedro, 20, para o corpo da libélula e da borboleta; o **esquilo**,
+  191; e o **buraco**, um disco escuro de 8 — cada instância mostra o dela
+  por `aPoseCena.x`, nenhuma chamada a mais), asas
   (quadrado batendo, 2 por voador). R10, "não precisamos de insetos
   gigantes": borboleta e libélula quase no tamanho real (1,2× e 1,15×) e
   destacadas por **cor e brilho leve** (emissão de 0,35 e 0,3 da própria

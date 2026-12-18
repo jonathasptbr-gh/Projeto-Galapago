@@ -63,7 +63,7 @@ e quem hoje não tem nenhuma ganha uma.
     bétula-anã, salgueiro-anão);
   - moitas e manchas aglomeradas, como as flores rasteiras;
   - cogumelos;
-  - microfauna. No chão (rato, sapo, lagartixa, pássaro pousado), um ponto
+  - microfauna. No chão (rato, sapo, pássaro pousado), um ponto
     de sombra; nos voadores, uma sombra no chão abaixo deles.
 - **Forma.** A mancha é puxada um pouco para o lado oposto ao sol. Sem sol
   (céu fechado ou noite), ela volta para o pé, mais fraca e difusa, e nunca

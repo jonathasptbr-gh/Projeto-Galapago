@@ -80,7 +80,7 @@ describe('B51d — peixe nos rios e córregos', () => {
 
   it('desenhado: na corrente forte fica parado no lugar, de frente para ela, com a cauda batendo', () => {
     const p: PeixeDesenhado = {
-      x: 0, z: 0, vx: 0, vz: 0, rumo: 0.3, giro: 0, fase: 0, amp: NADO.ampBase, curva: 0, alfa: 1, flanco: 0, esp: 'peixe', faseB: 0.3, real: 0.3, sup: 0,
+      x: 0, z: 0, vx: 0, vz: 0, rumo: 0.3, giro: 0, fase: 0, amp: NADO.ampBase, curva: 0, alfa: 1, flanco: 0, faseB: 0.3, real: 0.3, sup: 0,
     };
     const contra = { x: 1, z: 0, v: 1.2 };
     let andou = 0;

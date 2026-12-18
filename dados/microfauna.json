@@ -1,15 +1,13 @@
 {
-  "_leia": "E3d (conceito 'Comida mínima e microfauna', operador 2026-12-17). Lido por web/src/sim/dieta.ts e web/src/sim/microfauna.ts. ESCADA: fome reposta por item (fração da barra), do mais fraco ao mais forte — quanto mais comum, mais fraca; `fruta` é a referência do degrau (a fruta e a verdura usam o `comer.fome_por_mordida` de necessidades.json, por espécie) e `presa` a do perigo.json. DIETA: o que cada uma come e o bônus no que é dela (`proprio_x`). ESPECIES: a microfauna (cenário, não NPC): `captura` passar (comida ao passar), caca (foge; só o bote ou a corrida pegam) ou agua (no raso; bote ou corrida na beira); `habitat` onde nasce; `densidade` a chance por célula; `estacao` [primavera, verão, outono, inverno] e `noite` multiplicam a densidade; `susto_m` a distância do susto, `fuga_ms` a velocidade da fuga, `refugio_m` até o refúgio. POPULACAO: células de `celula_m` num anel de `raio_m` em volta dela, no máximo `max` bichos; o raso (peixe, lagostim) é água até `raso_max` e a pelo menos `raso_borda_m` para dentro da lâmina visível (B51); o comido volta em `volta_dias` dia de jogo; no máximo `celulas_por_quadro` células novas lidas do mundo por quadro (B51c: a abertura reparte o anel). VOLTA: escondido, volta depois de `seguro_s` s seguros (ela a mais de `longe_m` ou parada escondida, sem movimento brusco). Números provisórios.",
+  "_leia": "E3d (conceito 'Comida mínima e microfauna', operador 2026-12-17). Lido por web/src/sim/dieta.ts e web/src/sim/microfauna.ts. ESCADA: fome reposta por item (fração da barra), do mais fraco ao mais forte — quanto mais comum, mais fraca; `fruta` é a referência do degrau (a fruta e a verdura usam o `comer.fome_por_mordida` de necessidades.json, por espécie) e `presa` a do perigo.json. DIETA: o que cada uma come e o bônus no que é dela (`proprio_x`). ESPECIES: a microfauna (cenário, não NPC): `captura` passar (comida ao passar), caca (foge; só o bote ou a corrida pegam) ou agua (no raso; bote ou corrida na beira); `habitat` onde nasce; `densidade` a chance por célula; `estacao` [primavera, verão, outono, inverno] e `noite` multiplicam a densidade; `susto_m` a distância do susto, `fuga_ms` a velocidade da fuga, `refugio_m` até o refúgio. POPULACAO: células de `celula_m` num anel de `raio_m` em volta dela, no máximo `max` bichos; o raso (peixe) é água até `raso_max` e a pelo menos `raso_borda_m` para dentro da lâmina visível (B51); o comido volta em `volta_dias` dia de jogo; no máximo `celulas_por_quadro` células novas lidas do mundo por quadro (B51c: a abertura reparte o anel). VOLTA: escondido, volta depois de `seguro_s` s seguros (ela a mais de `longe_m` ou parada escondida, sem movimento brusco). Números provisórios.",
   "escada": {
     "grama": 0.01,
     "insetos": 0.01,
     "rato": 0.025,
     "passaro": 0.025,
     "sapo": 0.025,
-    "lagartixa": 0.025,
     "cigarra": 0.025,
     "peixe": 0.04,
-    "lagostim": 0.04,
     "fruta": 0.05,
     "presa": 0.35
   },
@@ -27,10 +25,8 @@
     "cigarra": { "captura": "passar", "habitat": ["mata", "campo"], "densidade": 0.06, "estacao": [0.6, 1.6, 0.6, 0.05], "noite": 0.3, "susto_m": 0, "fuga_ms": 0, "refugio_m": 0 },
     "rato": { "captura": "caca", "habitat": ["campo", "mata"], "densidade": 0.07, "estacao": [1, 1, 1.2, 1.6], "noite": 1.2, "susto_m": 3.5, "fuga_ms": 2.6, "refugio_m": 1.8 },
     "passaro": { "captura": "caca", "habitat": ["campo", "beira", "mata"], "densidade": 0.16, "estacao": [1.2, 1, 1, 0.7], "noite": 0.15, "susto_m": 2.5, "fuga_ms": 4, "refugio_m": 7, "copa": 0.6 },
-    "lagartixa": { "captura": "caca", "habitat": ["pedra", "tronco"], "densidade": 0.12, "estacao": [1, 1.3, 0.9, 0.3], "noite": 0.4, "susto_m": 3, "fuga_ms": 3, "refugio_m": 1.2 },
     "sapo": { "captura": "caca", "habitat": ["beira"], "densidade": 0.27, "estacao": [1.2, 1, 0.9, 0.25], "noite": 1.3, "susto_m": 3, "fuga_ms": 2.4, "refugio_m": 2.5 },
-    "peixe": { "captura": "agua", "habitat": ["raso"], "densidade": 0.5, "estacao": [1, 1, 1, 0.7], "noite": 1, "susto_m": 3, "fuga_ms": 3, "refugio_m": 2, "cardume": [1, 4] },
-    "lagostim": { "captura": "agua", "habitat": ["raso"], "densidade": 0.15, "estacao": [1, 1, 1, 0.6], "noite": 1.2, "susto_m": 2.2, "fuga_ms": 1.8, "refugio_m": 1.2 }
+    "peixe": { "captura": "agua", "habitat": ["raso"], "densidade": 0.5, "estacao": [1, 1, 1, 0.7], "noite": 1, "susto_m": 3, "fuga_ms": 3, "refugio_m": 2, "cardume": [1, 4] }
   },
   "populacao": {
     "celula_m": 5,
@@ -53,7 +49,7 @@
     "longe_m": 8,
     "seguro_s": 5,
     "_leia_lenta": "R18c (operador, 2026-12-18, TG1: 'demoram a confiar'): as `especies` lentas voltam devagar e aos poucos. Escondidas, saem depois de `seguro_s` s seguros (não os 5 de cima) e andam até a casa em arrancadas de `passo_m` a `anda_ms` m/s com pausas de `pausa_s`; à vista longe de casa (a fuga sem abrigo), esperam `confia_s` s seguras antes. Seguro: ela a mais de `perto_x` × o susto, ou parada, e sem correr nem pular.",
-    "lenta": { "especies": ["rato", "lagartixa", "passaro"], "seguro_s": 12, "confia_s": 8, "perto_x": 2.5, "passo_m": [0.25, 0.6], "pausa_s": [1.5, 4], "anda_ms": 0.9 }
+    "lenta": { "especies": ["rato", "passaro"], "seguro_s": 12, "confia_s": 8, "perto_x": 2.5, "passo_m": [0.25, 0.6], "pausa_s": [1.5, 4], "anda_ms": 0.9 }
   },
   "_leia_ave": "R18c (operador, 2026-12-18, TG1): o pássaro. VOO: todo voo (fuga, volta, abrigo) é um arco de (início) a (fim) com altura `altura_m` [base, por metro, teto] e a velocidade que acelera e desacelera; a fuga a `fuga_ms` da espécie, a volta e o abrigo a `volta_ms`. VOLTA: depois do susto ele pousa longe, à vista, espera `confia_s` s seguros e volta para casa aos poucos: voos curtos de `passo_voo_m` com `pausa_s` entre eles (perto, a pé: a caminhada). CHÃO: nunca parado esperando — bica por `bica_s` (chance `p_bica`), saltita `saltito_m` (chance `p_saltito`) e para `parado_s`, ou caminha `caminhada` saltos de `passo_m` com batida de asa; cada salto dura `salto_s` (`salto_asa_s` com a asa); fica a até `raio_m` do lugar. ABRIGO (clima): voa para a copa a até `abrigo_copa_m`; sem copa, para longe a `abrigo_longe_m`.",
   "ave": {
@@ -75,7 +71,7 @@
     "abrigo_copa_m": 12,
     "abrigo_longe_m": 12
   },
-  "_leia_clima": "R18c (operador, 2026-12-18, TG1: 'microfauna por clima'; lido por web/src/sim/clima_fauna.ts): o clima muda quem sai e quem aparece. As condições (0–1) saem dos canais do clima (as faixas medidas nos climas do botão CLIMA, que já trazem o ruído: a CHUVA dá chuva ~0,47, a TEMPESTADE ~0,82 com vento ~1,9): chuva em `chuva`, neve em `neve`; tempestade = chuva em `tempestade_chuva` × vento em `tempestade_vento`; vento forte em `vento`; neblina em `neblina`; calor em `calor_c` (°C). A `tabela` dá, por espécie, o fator na condição cheia (1 não liga, 0 todos se abrigam); a presença é o produto. Cada bicho tem um limiar fixo e sai quando a presença cai abaixo dele (com `folga`); a presença é suavizada em `suave_s` s, então a saída e a volta se espalham. A noite segue pela `noite` de cada espécie. Sapo, peixe e lagostim fora da tabela (o B51c fechou; o sapo gosta de chuva e o peixe está debaixo d'água). Quem se abriga: o bicho do chão vai para o refúgio, o pássaro para a copa, o esquilo sobe para a copa, a nuvem de insetos, a cigarra, a borboleta, a libélula e o vagalume descem e somem aos poucos.",
+  "_leia_clima": "R18c (operador, 2026-12-18, TG1: 'microfauna por clima'; lido por web/src/sim/clima_fauna.ts): o clima muda quem sai e quem aparece. As condições (0–1) saem dos canais do clima (as faixas medidas nos climas do botão CLIMA, que já trazem o ruído: a CHUVA dá chuva ~0,47, a TEMPESTADE ~0,82 com vento ~1,9): chuva em `chuva`, neve em `neve`; tempestade = chuva em `tempestade_chuva` × vento em `tempestade_vento`; vento forte em `vento`; neblina em `neblina`; calor em `calor_c` (°C). A `tabela` dá, por espécie, o fator na condição cheia (1 não liga, 0 todos se abrigam); a presença é o produto. Cada bicho tem um limiar fixo e sai quando a presença cai abaixo dele (com `folga`); a presença é suavizada em `suave_s` s, então a saída e a volta se espalham. A noite segue pela `noite` de cada espécie. Sapo e peixe fora da tabela (o B51c fechou; o sapo gosta de chuva e o peixe está debaixo d'água). Quem se abriga: o bicho do chão vai para o refúgio, o pássaro para a copa, o esquilo sobe para a copa, a nuvem de insetos, a cigarra, a borboleta, a libélula e o vagalume descem e somem aos poucos.",
   "clima": {
     "faixas": { "chuva": [0.05, 0.45], "neve": [0.05, 0.4], "tempestade_chuva": [0.55, 0.8], "tempestade_vento": [1.2, 1.8], "vento": [1.2, 1.9], "neblina": [0.3, 0.65], "calor_c": [29, 33] },
     "suave_s": 4,
@@ -85,7 +81,6 @@
       "cigarra": { "chuva": 0.15, "tempestade": 0, "vento": 0.4, "neve": 0, "neblina": 0.6, "calor": 1 },
       "rato": { "chuva": 0.5, "tempestade": 0.1, "vento": 0.8, "neve": 0.4, "neblina": 1, "calor": 0.5 },
       "passaro": { "chuva": 0.35, "tempestade": 0.03, "vento": 0.4, "neve": 0.5, "neblina": 0.6, "calor": 0.6 },
-      "lagartixa": { "chuva": 0.2, "tempestade": 0, "vento": 0.7, "neve": 0, "neblina": 0.5, "calor": 1 },
       "vagalume": { "chuva": 0.2, "tempestade": 0, "vento": 0.3, "neve": 0, "neblina": 0.7, "calor": 1 },
       "borboleta": { "chuva": 0.1, "tempestade": 0, "vento": 0.25, "neve": 0, "neblina": 0.4, "calor": 0.8 },
       "libelula": { "chuva": 0.25, "tempestade": 0, "vento": 0.3, "neve": 0, "neblina": 0.5, "calor": 1 },

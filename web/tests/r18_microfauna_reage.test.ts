@@ -48,7 +48,7 @@ describe('R18 — fuga no raio do pouso e do bote', () => {
     const mf = new Microfauna(1);
     // O buraco do rato fica do lado do susto (x = 1,8): ele procura abrigo (x ≤ −2,5).
     const rato = por(mf, 'rato', 0, 0, 1.8, 0);
-    const longe = por(mf, 'lagartixa', 10, 0);
+    const longe = por(mf, 'rato', 10, 0);
     rodar(mf, 1 / 30, [{ tipo: 'bote', x: 2, z: 0 }]);
     const b = mf.bichos.get(rato)!;
     expect(b.estado).toBe('fugindo');
@@ -67,7 +67,7 @@ describe('R18 — fuga no raio do pouso e do bote', () => {
     expect(aberta.abrigo).toBe(false);
     expect(aberta.x).toBeCloseTo(-3, 5);
     const mf = new Microfauna(1);
-    const id = por(mf, 'lagartixa', 0, 3, 0, 4.5);
+    const id = por(mf, 'rato', 0, 3, 0, 4.5);
     mf.passo(1 / 30, jog(), ctx(), { ...vazio, abrigo: () => false }, null, { abalos: [{ tipo: 'pouso', x: 0, z: 4 }] });
     for (let k = 0; k < 90; k++) mf.passo(1 / 30, jog(), ctx(), { ...vazio, abrigo: () => false }, null);
     const b = mf.bichos.get(id)!;
@@ -113,7 +113,7 @@ describe('R18 — bote ou pulo em cheio vira comida', () => {
   it('o pulo em cheio pega o bicho do chão; perto, mas não em cheio, ele só foge', () => {
     const mf = new Microfauna(1);
     const cheio = por(mf, 'rato', 0.5, 0);
-    const perto = por(mf, 'lagartixa', 0, 2);
+    const perto = por(mf, 'passaro', 0, 2);
     const comidos = rodar(mf, 1 / 30, [{ tipo: 'pouso', x: 0, z: 0 }]);
     expect(comidos).toEqual([`${cheio}:pulo`]);
     expect(mf.bichos.has(cheio)).toBe(false);
@@ -211,7 +211,7 @@ describe('R18 — cada habilidade do seu jeito', () => {
   it('o fogo queima quem fica perto do impacto e espanta quem está no raio; o queimado não alimenta e volta como o comido', () => {
     const mf = new Microfauna(1);
     const queima = por(mf, 'rato', 1, 0);
-    const foge = por(mf, 'lagartixa', 4, 0);
+    const foge = por(mf, 'sapo', 4, 0);
     const comidos = rodar(mf, 1 / 30, [{ tipo: 'fogo', x: 0, z: 0 }]);
     expect(comidos).toEqual([]);
     expect(mf.bichos.has(queima)).toBe(false);
@@ -231,7 +231,7 @@ describe('R18 — cada habilidade do seu jeito', () => {
 
   it('o bicho numa célula em chamas queima; o escondido e o da água escapam', () => {
     const mf = new Microfauna(1);
-    const id = por(mf, 'lagartixa', 16, 0);
+    const id = por(mf, 'sapo', 16, 0);
     const toca = por(mf, 'rato', 17, 0);
     mf.bichos.get(toca)!.estado = 'escondido';
     rodar(mf, 0.5);

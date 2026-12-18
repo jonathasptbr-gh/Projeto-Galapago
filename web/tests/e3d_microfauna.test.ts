@@ -72,7 +72,7 @@ describe('E3d — dieta', () => {
 });
 
 describe('E3d — escada de qualidade', () => {
-  it('grama e insetos < rato, pássaro, sapo, lagartixa, cigarra < peixe e lagostim < fruta < presa', () => {
+  it('grama e insetos < rato, pássaro, sapo, cigarra < peixe < fruta < presa', () => {
     for (let i = 0; i < DEGRAUS.length; i++) {
       const v = ESCADA[DEGRAUS[i][0]];
       for (const item of DEGRAUS[i]) expect(ESCADA[item]).toBe(v);
@@ -129,15 +129,15 @@ describe('E3d — microfauna', () => {
     expect(Math.hypot(rato.x - rato.refX, rato.z - rato.refZ)).toBeLessThan(1e-6);
   });
 
-  it('o pássaro foge voando alto; a corrida em cima pega a lagartixa; o bote pega o sapo', () => {
+  it('o pássaro foge voando alto; a corrida em cima pega o rato; o bote pega o sapo', () => {
     const mf = new Microfauna(7);
     mf.chamar(0, 0, mundo);
     const p = mf.bichos.get('teste:passaro')!;
     for (let k = 0; k < 5; k++) mf.passo(0.1, jog({ x: p.casaX - 1, z: p.casaZ, movendo: true }), ctx(), mundo, null);
     expect(p.voo).toBeGreaterThan(1);
-    const l = mf.bichos.get('teste:lagartixa')!;
+    const l = mf.bichos.get('teste:rato')!;
     const r1 = mf.passo(0.02, jog({ x: l.x - 0.3, z: l.z, movendo: true, correndo: true }), ctx(), mundo, null);
-    expect(r1.map((c) => c.esp)).toContain('lagartixa');
+    expect(r1.map((c) => c.esp)).toContain('rato');
     const s = mf.bichos.get('teste:sapo')!;
     // B51c: longe do susto, mas dentro do anel (o anel lido aos poucos ainda se refaz neste quadro).
     const r2 = mf.passo(0.02, jog({ x: s.x + 10, z: s.z }), ctx(), mundo, { x: s.x + 0.4, z: s.z });
@@ -154,8 +154,8 @@ describe('E3d — microfauna', () => {
 
   it('peixe só no raso; a mira automática do bote mira o bicho à frente, não o de trás nem a nuvem', () => {
     const mf = new Microfauna(7);
-    expect(mf.chamar(0, 0, mundo)).toBe(4); // sem água rasa a 12 m, sem peixe
-    expect(mf.chamar(15, 0, mundo)).toBe(5);
+    expect(mf.chamar(0, 0, mundo)).toBe(3); // sem água rasa a 12 m, sem peixe
+    expect(mf.chamar(15, 0, mundo)).toBe(4);
     const peixe = mf.bichos.get('teste:peixe')!;
     expect(habitatEm(mundo, peixe.x, peixe.z)).toBe('raso');
     const rato = mf.bichos.get('teste:rato')!;

@@ -10,9 +10,9 @@
  * - **Comidos ao passar:** a nuvem de insetos e a cigarra somem quando ela
  *   passa por cima (andando ou correndo), se a dieta come e ela não está
  *   saciada.
- * - **Fogem:** rato (para o buraco, visível), pássaro (voa alto), lagartixa
- *   (para a fresta), sapo (para o junco da água) e, na água, peixe (B51d: para
- *   o junco ou o mato alto da beira; sem eles, o fundo) e lagostim (para o fundo). Só o **bote** (com mira automática) ou a **corrida**
+ * - **Fogem:** rato (para o buraco, visível), pássaro (voa alto), sapo (para
+ *   o junco da água) e, na água, peixe (B51d: para o junco ou o mato alto da
+ *   beira; sem eles, o fundo). Só o **bote** (com mira automática) ou a **corrida**
  *   (sprint) os pegam; a caminhada não. Nadando ela não pega nada.
  * - **Voltam quando é seguro:** escondido, volta depois de `seguro_s` s com
  *   ela a mais de `longe_m` m, ou parada escondida (arbusto, capim alto,
@@ -30,8 +30,8 @@ import {
 } from './abalo';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 
-export type EspecieMicro = 'insetos' | 'cigarra' | 'rato' | 'passaro' | 'lagartixa' | 'sapo' | 'peixe' | 'lagostim';
-export const ESPECIES_MICRO: readonly EspecieMicro[] = ['insetos', 'cigarra', 'rato', 'passaro', 'lagartixa', 'sapo', 'peixe', 'lagostim'];
+export type EspecieMicro = 'insetos' | 'cigarra' | 'rato' | 'passaro' | 'sapo' | 'peixe';
+export const ESPECIES_MICRO: readonly EspecieMicro[] = ['insetos', 'cigarra', 'rato', 'passaro', 'sapo', 'peixe'];
 /** R6: `tronco` — a casca do tronco caído antigo (larvas e insetos). */
 export type Habitat = 'campo' | 'mata' | 'pedra' | 'beira' | 'raso' | 'tronco';
 export type Captura = 'passar' | 'caca' | 'agua';
@@ -204,7 +204,7 @@ export interface Bicho {
   /** Altura do voo acima do chão (o pássaro que foge). */
   voo: number;
   estado: EstadoBicho;
-  /** O refúgio (buraco, fresta, junco) — fixo; o do pássaro e do peixe é escolhido na fuga. */
+  /** O refúgio (buraco, junco) — fixo; o do pássaro e do peixe é escolhido na fuga. */
   refX: number;
   refZ: number;
   /** Segundos seguros escondido (volta em `seguro_s`). */
@@ -314,7 +314,7 @@ export class Microfauna {
   /** id → dia de jogo em que foi comido (volta depois de `volta_dias`). */
   readonly comidos = new Map<string, number>();
   /** Quantos de cada espécie foram comidos (sessão). */
-  readonly contagem: Record<EspecieMicro, number> = { insetos: 0, cigarra: 0, rato: 0, passaro: 0, lagartixa: 0, sapo: 0, peixe: 0, lagostim: 0 };
+  readonly contagem: Record<EspecieMicro, number> = { insetos: 0, cigarra: 0, rato: 0, passaro: 0, sapo: 0, peixe: 0 };
   /** Memória das células (habitat e refúgios), para não reconsultar o mundo. */
   private readonly celulas = new Map<string, {
     hab: Habitat | null; x: number; z: number; sapo?: { x: number; z: number };
@@ -991,7 +991,7 @@ export class Microfauna {
       }
       return;
     }
-    // O da água (peixe, lagostim) e o sapo ficam fora da tabela; se um dia entrarem, mergulham no refúgio.
+    // O da água (peixe) e o sapo ficam fora da tabela; se um dia entrarem, mergulham no refúgio.
     b.estado = 'fugindo';
     b.fugaX = null;
     b.fugaZ = null;
@@ -1000,7 +1000,7 @@ export class Microfauna {
   /**
    * R18: o fogo queima quem fica a até `queima_m` de um impacto recente e
    * quem está numa célula em chamas (lida a cada 0,25 s). Escapam o
-   * escondido (na toca, na fresta, no junco), o da água e o pássaro no alto.
+   * escondido (na toca, no junco), o da água e o pássaro no alto.
    * Devolve os ids queimados.
    */
   private passoDoFogo(dt: number, m: MundoMicro): string[] {
@@ -1047,12 +1047,12 @@ export class Microfauna {
   }
 
   /**
-   * Botão de teste: rato, pássaro, lagartixa, sapo e peixe em volta dela (a
+   * Botão de teste: rato, pássaro, sapo e peixe em volta dela (a
    * 2 m), fora da regra do lugar. O peixe só com água rasa a até 12 m.
    * Devolve quantos pôs.
    */
   chamar(x: number, z: number, m: MundoMicro): number {
-    const lista: EspecieMicro[] = ['rato', 'passaro', 'lagartixa', 'sapo', 'peixe'];
+    const lista: EspecieMicro[] = ['rato', 'passaro', 'sapo', 'peixe'];
     let n = 0;
     lista.forEach((esp, i) => {
       const d = this.defs.especies[esp];
@@ -1065,7 +1065,7 @@ export class Microfauna {
         px = raso.x;
         pz = raso.z;
       }
-      // O refúgio do lado de fora dela (buraco, fresta, junco).
+      // O refúgio do lado de fora dela (buraco, junco).
       let refX = px + Math.cos(a) * d.refugio_m, refZ = pz + Math.sin(a) * d.refugio_m;
       if (esp === 'sapo') {
         const jn = m.junco(px, pz, 6);
@@ -1350,7 +1350,7 @@ export function aguaComPeixes(
 /**
  * R18: LEVAR AOS BICHOS — a célula mais perto de `(x, z)` (até `raio` m, pela
  * regra do anel: `daCelula`) com um pássaro e pelo menos `min` bichos de terra
- * (pássaro, rato, lagartixa, sapo, nuvem de insetos, cigarra) a até 6 m dele;
+ * (pássaro, rato, sapo, nuvem de insetos, cigarra) a até 6 m dele;
  * ela fica parada no seco a `afastar` m, fora do susto. `null`: nenhum lugar.
  */
 export function lugarComBichos(

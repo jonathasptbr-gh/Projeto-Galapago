@@ -292,7 +292,7 @@ travessia ou a hidráulica.
   acompanhando a água quase não marca e contra ela marca mais. Não altera
   `Agua.rio`. O vetor `{dx, dz}` guarda U em u/s, não só a direção.
   **B51b:** os bichos da água entram na mesma lista — o arranque e a fuga do
-  peixe e do lagostim e o mergulho do sapo viram epicentros de ação
+  peixe e o mergulho do sapo viram epicentros de ação
   isotrópicos (força 0,3–0,55; no máximo 4, no fim da lista, sobre o rastro
   mais velho dela; `MicrofaunaView.ondas`), a ondulação antiga em vez do anel
   desenhado por cima ([criatura](criatura.md#comida-mínima-e-microfauna-e3d)).

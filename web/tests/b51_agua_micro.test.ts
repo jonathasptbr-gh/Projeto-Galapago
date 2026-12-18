@@ -40,13 +40,13 @@ describe('B51 — o raso é dentro da lâmina visível', () => {
     expect(habitatEm(semBorda, 20.5, 0)).toBe('raso');
   });
 
-  it('o peixe e o lagostim só nascem dentro da lâmina, a ≥ raso_borda_m da margem visível', () => {
+  it('o peixe só nasce dentro da lâmina, a ≥ raso_borda_m da margem visível', () => {
     const mf = new Microfauna(42);
     let n = 0;
     for (let z = -200; z <= 200; z += 20) {
       mf.refazer(26, z, mundo, ctx);
       for (const b of mf.bichos.values()) {
-        if (b.esp !== 'peixe' && b.esp !== 'lagostim') continue;
+        if (b.esp !== 'peixe') continue;
         n++;
         expect(mundo.borda!(b.x, b.z)).toBeGreaterThanOrEqual(DEFS_MICRO.populacao.raso_borda_m);
       }
@@ -116,7 +116,7 @@ describe('B51 — LEVAR À ÁGUA COM PEIXES', () => {
 describe('B51 — silhueta, arranque e anel', () => {
   it('a chamada da água vem depois da lâmina (3) e da faixa do junco (4)', () => {
     expect(ORDEM_AGUA_MICRO).toBeGreaterThan(4);
-    expect(AGUA_MICRO.alfaPeixe).toBeGreaterThan(AGUA_MICRO.alfaLagostim);
+    expect(AGUA_MICRO.alfaPeixe).toBeGreaterThan(AGUA_MICRO.alfaSombra);
   });
 
   it('o peixe arranca a cada 5–9 s (0,5 s), com um anel; o sapo pula a cada 6–9 s', () => {

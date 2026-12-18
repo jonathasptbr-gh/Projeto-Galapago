@@ -225,7 +225,7 @@ describe('R18c — o esquilo sobe colado no tronco', () => {
       if (s.estado === 'no_tronco') maxErro = Math.max(maxErro, Math.abs(Math.hypot(s.x - s.trX, s.z - s.trZ) - (raioDoTroncoEm(s.trR, s.sobe) + 0.07)));
     }
     expect(s.estado).toBe('no_tronco');
-    expect(s.sobe).toBeCloseTo(DEFS_CENA.esquilo.sobe_m, 5);
+    expect(s.sobe).toBeCloseTo(s.trG, 5);
     expect(maxErro).toBeLessThan(1e-9);
     expect(Math.abs(Math.atan2(s.z - s.trZ, s.x - s.trX) - lado)).toBeLessThan(1e-6);
     // Desce aos poucos: com pausas, colado na casca, e em 10 s ainda não está no chão.
@@ -279,29 +279,28 @@ describe('R18c — a microfauna por clima', () => {
       expect(presencaNoClima(esp, c.tempestade)).toBeLessThan(0.06);
       expect(presencaNoClima(esp, c.limpo)).toBe(1);
     }
-    // Fora da tabela: o sapo (gosta de chuva), o peixe e o lagostim (debaixo d'água) — o B51c fica.
-    for (const esp of ['sapo', 'peixe', 'lagostim']) expect(presencaNoClima(esp, c.tempestade)).toBe(1);
+    // Fora da tabela: o sapo (gosta de chuva), o peixe (debaixo d'água) — o B51c fica.
+    for (const esp of ['sapo', 'peixe']) expect(presencaNoClima(esp, c.tempestade)).toBe(1);
   });
 
   it('cada clima filtra do seu jeito (chuva, ventania, neve, neblina, calor)', () => {
     const c = condicoesForcadas();
     const p = (esp: string, k: string): number => presencaNoClima(esp, c[k]);
-    // Chuva: borboleta e lagartixa somem quase todas; rato e esquilo ficam pela metade.
+    // Chuva: a borboleta some quase toda; rato e esquilo ficam pela metade.
     expect(p('borboleta', 'chuva')).toBeLessThan(0.2);
-    expect(p('lagartixa', 'chuva')).toBeLessThan(0.3);
     expect(p('rato', 'chuva')).toBeGreaterThan(0.4);
     expect(p('esquilo', 'chuva')).toBeGreaterThan(p('borboleta', 'chuva'));
     // Ventania: os voadores pequenos saem; o rato fica.
     expect(c.ventania.vento).toBeGreaterThan(0.6);
     expect(p('insetos', 'ventania')).toBeLessThan(0.5);
     expect(p('rato', 'ventania')).toBeGreaterThanOrEqual(0.8);
-    // Neve: nada de inseto, borboleta nem lagartixa; poucos pássaros e esquilos.
+    // Neve: nada de inseto nem borboleta; poucos pássaros e esquilos.
     expect(c.neve.neve).toBeGreaterThan(0.5);
-    for (const esp of ['insetos', 'cigarra', 'borboleta', 'libelula', 'lagartixa']) expect(p(esp, 'neve')).toBeLessThan(0.3);
+    for (const esp of ['insetos', 'cigarra', 'borboleta', 'libelula']) expect(p(esp, 'neve')).toBeLessThan(0.3);
     expect(p('passaro', 'neve')).toBeGreaterThan(0.2);
     // Neblina: os voadores somem mais que os do chão.
     expect(p('borboleta', 'neblina')).toBeLessThan(p('rato', 'neblina'));
-    // Calor do meio-dia no verão ensolarado: a cigarra e a lagartixa ficam; o rato e o pássaro se escondem um pouco.
+    // Calor do meio-dia no verão ensolarado: a cigarra fica; o rato e o pássaro se escondem um pouco.
     expect(c.ensolarado.calor).toBeGreaterThan(0.3);
     expect(p('cigarra', 'ensolarado')).toBe(1);
     expect(p('rato', 'ensolarado')).toBeLessThan(1);
@@ -352,7 +351,7 @@ describe('R18c — a microfauna por clima', () => {
     expect(volta[volta.length - 1]).toBeGreaterThan(n0 * 0.7);
   });
 
-  it('o esquilo na tempestade sobe para a copa e some ali; volta quando o clima deixa', () => {
+  it('o esquilo na tempestade sobe até o buraco e entra nele (R18e); sai quando o clima deixa', () => {
     const c = condicoesForcadas();
     const mundo: MundoCena = {
       prof: () => 0, bioma: () => 'floresta', junco: () => null,
@@ -369,10 +368,11 @@ describe('R18c — a microfauna por clima', () => {
     expect(abrigados.length).toBeGreaterThanOrEqual(Math.floor(es.length * 0.85));
     for (const s of abrigados) {
       expect(s.estado).toBe('no_tronco');
-      expect(s.sobe).toBeCloseTo(DEFS_CENA.esquilo.abrigo_sobe_m, 3);
-      expect(s.alfa).toBe(0);
+      expect(s.sobe).toBeCloseTo(s.trG, 3);
+      expect(s.toca).toBe(1);
     }
+    // Com o tempo bom, quem ficou no anel sai pelo buraco (o que ficou fora do anel, dentro do buraco, sai da lista).
     for (let k = 0; k < 30 * 40; k++) cv.passo(DT, jog({ x: 30, z: 30 }), { posicao: 0, noite: false }, mundo);
-    for (const s of es) expect(s.alfa).toBe(1);
+    for (const s of es) if (cv.seres.has(s.id)) expect(s.toca).toBe(0);
   });
 });

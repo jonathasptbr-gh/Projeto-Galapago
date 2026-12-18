@@ -32,7 +32,7 @@
       "id": "tamanho-sapo-peixe",
       "lugar": "sapo-lama",
       "hora": 11,
-      "texto": "Ela está no seco, a ~3 m de um sapo na lama, com a água atrás dele (peixe, se não aparecer, em LEVAR AO PEIXE NO RIO). Afaste e aproxime a câmera com a pinça: o sapo (0,28 m, 2,5–2,8 vezes o real de 10–11 cm) e o peixe (0,46 m, 1,3–1,8 vezes o real de 26–35 cm) também ficam do mesmo tamanho no mundo em qualquer altura da câmera. Rato, lagartixa, insetos e esquilo nunca cresciam e não mudaram.",
+      "texto": "Ela está no seco, a ~3 m de um sapo na lama, com a água atrás dele (peixe, se não aparecer, em LEVAR AO PEIXE NO RIO). Afaste e aproxime a câmera com a pinça: o sapo (0,28 m, 2,5–2,8 vezes o real de 10–11 cm) e o peixe (0,46 m, 1,3–1,8 vezes o real de 26–35 cm) também ficam do mesmo tamanho no mundo em qualquer altura da câmera. Rato e esquilo: no R18e.",
       "pergunta": "Sapo e peixe ficaram do mesmo tamanho de perto e de longe, e de perto estão bons?",
       "opcoes": [
         { "rotulo": "Sim, bons", "descricao": "Mesmo tamanho e proporção boa de perto.", "recomendada": true },

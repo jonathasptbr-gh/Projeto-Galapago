@@ -32,8 +32,8 @@ esqueleto**. Sobreviver não pode depender só de caça e de fruta da época:
 fraca.**
 
 - **Escada de qualidade**, do mais fraco ao mais forte: **grama e nuvem de
-  insetos** < **rato, pássaro, sapo, lagartixa, cigarra** < **peixe e
-  lagostim** < **fruta e verdura** (sazonais) < **presa** (carne, rara).
+  insetos** < **rato, pássaro, sapo, cigarra** < **peixe** < **fruta e
+  verdura** (sazonais) < **presa** (carne, rara).
 - **Dieta** (opção nas configurações para o operador alternar; cada dieta
   aproveita mais o que é dela):
   - **herbívora:** grama como base (come sozinha, como bebe água, em
@@ -54,14 +54,11 @@ fraca.**
     caminhada normal não;
   - **pássaro pequeno** que pousa no chão para comer insetos: mesma caça do
     rato, mas foge **voando alto** em vez da toca;
-  - **lagartixa** tomando sol nas pedras: foge para as frestas; caça do
-    rato;
   - **sapo e rã:** fogem para os **juncos na água** e somem;
   - **peixe** sozinho ou em cardume de 3–4 perto da margem e no raso:
     **bote ou corrida na beira** o pegam; na água funda ela não alcança;
     assustado, vai para o fundo e volta depois;
-  - **lagostim** no raso dos rios: como o peixe.
-- **Voltar quando seguro:** rato, pássaro, lagartixa e sapo reaparecem
+- **Voltar quando seguro:** rato, pássaro e sapo reaparecem
   quando ela está a mais de **~8 m** ou parada dentro de arbusto ou capim
   alto, depois de **~5 s** sem movimento brusco — dá para emboscar.
 - **População que nunca zera:** cada lugar tem densidade pela regra

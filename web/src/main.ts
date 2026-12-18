@@ -55,7 +55,7 @@ import type { Mundo, Terrenos } from './sim/mundo';
 import { type aguaMapa, X0, Z0 } from './sim/natureza';
 import { PROF_NADO, fatorVau } from './sim/agua';
 import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida, type TipoCaida } from './sim/caidas';
-import { caidaProvavel } from './sim/flora_plano';
+import { caidaProvavel, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
 import { lugarNaMata } from './sim/mapa/lugares_mata';
@@ -1462,7 +1462,7 @@ const mundoMicro: MundoMicroView = {
   prof: (x, z) => profundidadeAguaEm(x, z),
   // B51: a distância para dentro da lâmina visível (a grade de 1 m molha também o capim da margem).
   borda: (x, z) => (mapaJanela ? aguaComBordaEm(x, z, mapaJanela.semente).borda : -Infinity),
-  // R6: larvas e insetos (e a lagartixa) na casca do tronco caído antigo.
+  // R6: larvas e insetos na casca do tronco caído antigo.
   troncoAntigo: (x, z) => troncoAntigoEm(caidasDaJanela(), x, z),
   // R18: fugindo de um abalo, o bicho do chão procura a consulta única de esconder-se.
   abrigo: (x, z) => abrigoParaEsconder(x, z),
@@ -1717,20 +1717,37 @@ const mundoCena: MundoCenaView = {
   // R17 (d): no fundo da cratera a flor e a moita saem, como a grama.
   semPlanta: (x, z) => edicoesRelevo.length > 0 && fundoDeCratera(crateras(edicoesRelevo), x, z),
   tronco: (x, z, raio) => {
-    let melhor: { x: number; z: number; raio: number } | null = null;
-    let dMin = raio;
-    for (const c of copasCenario) {
+    let melhor: { x: number; z: number; raio: number; galho?: number } | null = null;
+    let dMin = raio, iMin = -1;
+    for (let i = 0; i < copasCenario.length; i++) {
+      const c = copasCenario[i];
       if (Math.abs(c.x - x) > dMin || Math.abs(c.z - z) > dMin) continue;
       const d = Math.hypot(c.x - x, c.z - z);
       if (d <= dMin) {
         dMin = d;
+        iMin = i;
         // R18c: o raio do tronco em pé (o do contato), para o esquilo subir na casca.
         melhor = { x: c.x, z: c.z, raio: raioDoTroncoEmPe(c.porte) };
       }
     }
+    // R18e: a altura do 1º galho da árvore real (o encaixe da copa na malha do tronco, na escala dela).
+    const galho = melhor ? galhoDaCopa(melhor.x, melhor.z, iMin) : null;
+    if (melhor && galho !== null) melhor.galho = galho;
     return melhor;
   },
 };
+/**
+ * R18e: o 1º galho (m acima do chão) da árvore da copa `i` (as copas saem de
+ * `vegetacao.arvores` na mesma ordem; se não bate, procura pela posição).
+ * `null` sem o asset da flora (a mata simples).
+ */
+function galhoDaCopa(x: number, z: number, i: number): number | null {
+  const resumo = resumoFloraAtual();
+  const arvores = cenaJanela?.vegetacao.arvores;
+  if (!resumo || !arvores) return null;
+  const a = arvores[i] && arvores[i].x === x && arvores[i].z === z ? arvores[i] : arvores.find((v) => v.x === x && v.z === z);
+  return a ? galhoDaArvore(resumo, a) : null;
+}
 function definirCopasJunto(lista: readonly { x: number; z: number; raio: number; topo?: number; porte?: number }[]): void {
   copasCenario = lista;
   particulas?.definirCopas(lista);
