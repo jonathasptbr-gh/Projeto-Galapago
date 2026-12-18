@@ -55,6 +55,8 @@ provar o loop e descobrir o que o mundo precisa ter. Os itens são E1–E6 do
 
 ## Jogador, drone e criatura
 
+> **Em revisão (operador, 2026-12-18):** sem drone. O jogador é uma IA num corpo biológico artificial, com sintonia com o corpo, filhote e pesquisador ([estudo, seção 11](../ESTUDO-CONCEITO-NARRATIVO.md#11-a-ia-no-corpo--decisões-do-operador-2026-12-18)). O texto abaixo é o de antes e vale até a revisão do músculo.
+
 - **O jogador é a IA do drone.** A relação vai **do sinal ao direto**. No
   começo a criatura é arredia e só recebe **sinais**: os gestos de hoje (rota,
   toque, pinça) viram pedidos que ela pode ou não atender. Com o **vínculo**,

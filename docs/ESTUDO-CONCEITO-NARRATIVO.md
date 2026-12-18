@@ -238,3 +238,54 @@ O núcleo de jogo decidido está em [conceito/nucleo.md](conceito/nucleo.md). O 
   adoção é **múltiplo e escolhido pelo jogador** (deixa de ser um único
   evento), e a "revelação gradual" do pesquisador vira **ambiguidade até o
   fim**.
+
+## 11. A IA no corpo — decisões do operador (2026-12-18)
+
+Conceito, sem lote: nada disto vai para a gerência agora. A conversa partiu
+de uma observação do operador: o jogo já dá muita imersão na natureza e
+controle direto do animal. Como 99% da gameplay é controlar o animal, o
+jogador se identifica com ele, e não com um drone que cuida dele. Forçar a
+afinidade para liberar o controle tende a frustrar.
+
+- **O jogador é uma IA dentro de um corpo biológico artificial**, um clone
+  feito para ela explorar a natureza de forma natural. **Não há drone.** A
+  partida já começa dentro do corpo, com bioma e motivo sorteados ou
+  escolhidos.
+- **Três relações, cada uma com uma função:**
+  - **Com o corpo, dominar: a sintonia.** O corpo novo tem instintos
+    próprios (o instinto de fome, a recusa do tóxico, o desmaio de sono, a
+    hesitação no traço), que competem com a vontade da IA. Com a sintonia,
+    o controle fica mais pronto e direto, até largar o caminho e controlar o
+    corpo direto. Os atributos evoluem **pelo uso**, como exercício (correr
+    dá velocidade, nadar dá força na água, o esforço dá fôlego), e **pelo
+    relatório noturno**, que consolida as escolhas maiores (arquétipo,
+    elemento). "Meu corpo ainda não me obedece" frustra menos que "meu bicho
+    não me obedece".
+  - **Com o filhote, cuidar.** O filhote segue, imita e se distrai: aqui o
+    descontrole é aceito, divertido e tem motivo. Vem por **dois caminhos**:
+    um órfão encontrado no mundo, que adota você, ou um filho seu com um
+    parceiro da fauna (genoma), que só vem no adulto.
+  - **Com o pesquisador, conversar.** É a comunicação mais completa, com
+    mensagens e o relatório. Ele continua **ambíguo até o fim** (humano ou
+    IA).
+- **Uma vida é uma partida.** A morte encerra a partida, sem passar para
+  outro corpo. **O mundo lembra:** a próxima partida pode ser no mesmo mundo,
+  com o filhote da vida anterior adulto, como fauna, e o pesquisador
+  lembrando de você, o que é um indício sutil da simulação.
+- **A vida inteira é a história.** O clímax vem na velhice: a revelação da
+  simulação, do pesquisador e do registro de DNA. A escolha final ainda está
+  em aberto.
+- **Modo infinito, separado da história.** Nele dá para continuar
+  evoluindo, rejuvenescer ou trocar de arquétipo. É um modo de jogo, não a
+  história.
+- **O que muda no conceito.** O [núcleo](conceito/nucleo.md#jogador-drone-e-criatura)
+  e o músculo do [roteiro](ROADMAP.md#músculo--depois-do-teste-do-esqueleto)
+  precisam ser revistos quando a camada do músculo for decidida:
+  - item 14: o vínculo vira a sintonia com o corpo;
+  - itens 16a e 17: as cenas de adoção do drone e as visões do drone saem
+    (a cena de adoção pode virar a chegada do filhote órfão);
+  - a camuflagem do drone sai;
+  - item 15: o genoma passa ao filho com a fauna;
+  - item 18: as mensagens do pesquisador sobem de peso.
+  O esqueleto não muda: ele já joga como controle direto com afinidade
+  mínima.
