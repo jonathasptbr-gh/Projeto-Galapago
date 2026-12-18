@@ -27,6 +27,7 @@ import { esmaecerFixoParaTeste } from './sombra_esmaecer';
 import { SEM_MOITA_MATA } from './grama_view';
 import { moitasDaMataNoChunk, TRIANGULOS_SOMBRA_MOITA } from './sim/mapa/mancha_contato';
 import { etapasPintura } from './estilo_pintura';
+import { foraDaSombra, gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
 import type { PerfilQualidade } from './qualidade';
 import type { Pipeline } from './render';
 import { INTERCALADO_PADRAO, OPCOES_PADRAO, TesteGpu, textoResultado, type EtapaGpu, type OpcoesTesteGpu } from './teste_gpu';
@@ -236,6 +237,59 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     },
   ];
   return todas.filter((e) => vale[e.id] ?? true);
+}
+
+/**
+ * AC20 (estudo `docs/estudos/visibilidade`): o que o quadro desenha e não
+ * aparece. Cada etapa troca, só no bloco dela, a ordem, o subconjunto de
+ * instâncias, o `renderOrder` ou o `castShadow` (`visibilidade_etapas.ts`):
+ * nenhum programa novo e nada fica ligado no jogo. Negativo = quanto a
+ * proposta pouparia; as de sombra marcadas "teto" tiram também a parte que
+ * aparece (o estudo diz quanto dela fica escondida).
+ */
+function etapasVisibilidade(ctx: ContextoTesteGpu): EtapaGpu[] {
+  const { cena } = ctx;
+  /** Sem os blocos de sombra (eles juntam a flora), como as etapas `flora` e `troncos`. */
+  const semBlocos = (f: () => () => void): (() => () => void) => () => {
+    const otim = trocarOtim({ blocosSombra: false });
+    const d = f();
+    return () => {
+      d();
+      otim();
+    };
+  };
+  return [
+    {
+      id: 'vis-grama-recorte',
+      rotulo: 'grama só com as instâncias na vista (recorte por instância, AC20)',
+      aplicar: () => gramaRecortada(cena, ctx.camera()),
+    },
+    {
+      id: 'vis-grama-frente',
+      rotulo: 'grama da frente para trás em cada malha (AC20)',
+      aplicar: () => gramaDaFrente(cena, ctx.camera()),
+    },
+    {
+      id: 'vis-opacos-antes-da-grama',
+      rotulo: 'plantas, troncos, bichos e o pré-passe das copas antes do da grama (AC20)',
+      aplicar: () => opacosAntesDaGrama(cena),
+    },
+    {
+      id: 'vis-sombra-sem-troncos',
+      rotulo: 'troncos e galhos fora do mapa de sombra (teto, AC20)',
+      aplicar: semBlocos(() => foraDaSombra(cena, ['troncos'])),
+    },
+    {
+      id: 'vis-sombra-sem-plantas',
+      rotulo: 'plantas baixas fora do mapa de sombra (teto do FL1b, AC20)',
+      aplicar: semBlocos(() => foraDaSombra(cena, ['plantas', 'rochas'])),
+    },
+    {
+      id: 'vis-sombra-sem-chao',
+      rotulo: 'chão fora do mapa de sombra (AC20)',
+      aplicar: () => foraDaSombra(cena, ['chao']),
+    },
+  ];
 }
 
 /**
@@ -685,6 +739,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       },
     },
   );
+  etapas.push(...etapasVisibilidade(ctx));
   etapas.push(...etapasPintura(pipeline));
   for (const dpr of [1.5, 1]) {
     if (pipeline.dpr <= dpr) continue;

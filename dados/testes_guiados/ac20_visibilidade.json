@@ -1,0 +1,18 @@
+{
+  "lote": "AC20",
+  "titulo": "estudo da visibilidade: medir no S24 o que o quadro desenha e não aparece",
+  "versao": "0.1.204",
+  "passos": [
+    {
+      "id": "rodar-mapa",
+      "ultimo": true,
+      "texto": "Por último (recarrega o jogo): em ⚙ › MEDIÇÃO E TESTES toque MAPA DE TESTES (≈5 MIN). As 6 etapas novas do AC20 (vis-…) rodam sozinhas com as outras do TESTE DE GPU, na mata de dia; nada muda na imagem do jogo. Não toque na tela. Ao voltar, toque COPIAR RESULTADO DO MAPA e cole o JSON no campo livre. Se já rodou o mapa nesta sessão (passo do AC21), cole o mesmo JSON.",
+      "pergunta": "O mapa rodou até o fim com as etapas vis-…?",
+      "opcoes": [
+        { "rotulo": "Rodou, colei o JSON", "descricao": "Terminou e o JSON vai no campo livre.", "recomendada": true },
+        { "rotulo": "Interrompeu", "descricao": "Parou no meio (escreva em que parte; o JSON diz o motivo)." },
+        { "rotulo": "Imagem estranha", "descricao": "Alguma coisa piscou ou sumiu durante as etapas (escreva o quê)." }
+      ]
+    }
+  ]
+}

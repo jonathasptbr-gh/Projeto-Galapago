@@ -1355,7 +1355,15 @@ quadros).
   sem o RCAS e com o FXAA de volta; negativa = a troca poupa), partículas e respingos,
   microfauna (B51c: esconde as 4 chamadas `microfauna-*`, com o peixe e o sapo 3D;
   positiva = quanto ela custa), cenário vivo (E3e: esconde os 5 objetos `cenario-*`; positiva = quanto ele custa),
-  lobo, a pintura do modo Artístico (só com `?estilo2=pintura`: tira o passe
+  lobo, as seis do AC20 ([estudo da visibilidade](../estudos/visibilidade/README.md),
+  [`visibilidade_etapas.ts`](../../web/src/visibilidade_etapas.ts); só no bloco
+  delas, nada fica ligado; negativa = quanto a proposta pouparia): grama só
+  com as instâncias na vista (`vis-grama-recorte`), grama da frente para trás
+  em cada malha (`vis-grama-frente`), plantas, tufos, moitas e o pré-passe das
+  copas antes do pré-passe da grama (`vis-opacos-antes-da-grama`, só
+  `renderOrder`), e troncos, plantas baixas e chão fora do mapa de sombra
+  (`vis-sombra-sem-troncos` e `vis-sombra-sem-plantas`, tetos; `vis-sombra-sem-chao`),
+  a pintura do modo Artístico (só com `?estilo2=pintura`: tira o passe
   dela; o final lê o último alvo pintado), resolução 1,5× e 1× (custo por
   pixel × por geometria). Só `visible`,
   uniforms, mapa de sombra, chaves OTIM e `setDpr`: nenhum programa novo além
@@ -1367,6 +1375,13 @@ quadros).
   e caixa da sombra, `autoUpdate`, bruma) é guardada no início e conferida no fim. Fim normal,
   cancelar (o botão vira CANCELAR TESTE), fechar o painel, tocar outra opção,
   app em segundo plano, contexto perdido ou erro passam pelo mesmo caminho.
+- **Censo de visibilidade (AC20):** [`visibilidade.ts`](../../web/src/visibilidade.ts)
+  conta, no quadro parado, os fragmentos pintados e escondidos por categoria
+  (estêncil, num alvo próprio), as instâncias fora da vista e da tesoura da
+  sombra e o que cada categoria muda no mapa de sombra
+  (`__GALAPAGO__.visibilidade`: `tela`, `instancias`, `sombra`, `variante`).
+  Fora do CI: `node bench/visibilidade_censo.mjs` (em `web/`, depois do
+  build) roda nas estações do mapa de testes, no dia limpo das 10 h.
 - **Resultado:** tabela no painel (etapa desligada, ms, diferença, % do
   quadro), frases ("copas: custa X ms de Y (Z%)") e `teste_gpu` no COPIAR
   REGISTRO / GRAVAR DADOS, com versão, build, qualidade, buffer e

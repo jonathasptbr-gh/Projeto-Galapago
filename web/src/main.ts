@@ -140,6 +140,8 @@ import { ESTADO_AQUECER, definirCompiladorFaltantes, prepararAquecimentos } from
 import { MetricaQuadros } from './metrica_quadros';
 import { MedidorTrabalho } from './medidor_trabalho';
 import { TesteGpuJogo, programasProntos } from './teste_gpu_jogo';
+import { censoInstancias, censoSombra, censoTela, type Categoria, type ContextoCenso } from './visibilidade';
+import { gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
 import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, resultadoGuardado, voltarDoEnsaio } from './mapa_testes_view';
 import { MedidorStreaming } from './metrica_streaming';
 import {
@@ -4584,6 +4586,30 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
     nevoaPerto: NEVOA_PERTO,
     // TESTE DE GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.
     testeGpu,
+    // AC20: o censo de visibilidade (só medição, `bench/visibilidade_censo.mjs`).
+    visibilidade: (() => {
+      const ctx: ContextoCenso = {
+        pipeline,
+        cena: scene,
+        camera: () => rig.camera,
+        sol: () => world?.sun ?? null,
+        invalidarSombra,
+        desenharParado: () => testeGpu.desenharParado(),
+        tesoura: () => estadoCacheSombra.tesoura,
+      };
+      return {
+        tela: (so?: Categoria[]) => censoTela(ctx, so),
+        instancias: (folga?: number) => censoInstancias(ctx, folga),
+        sombra: () => censoSombra(ctx),
+        /** Liga uma variante do estudo (`visibilidade_etapas.ts`) e devolve o desfazer. */
+        variante: (nome: string): (() => void) | null => {
+          if (nome === 'grama-recorte') return gramaRecortada(scene, rig.camera);
+          if (nome === 'grama-frente') return gramaDaFrente(scene, rig.camera);
+          if (nome === 'opacos-antes') return opacosAntesDaGrama(scene);
+          return null;
+        },
+      };
+    })(),
     // AC21: o MAPA DE TESTES (no ensaio), a ida (`curto`: o roteiro da prova) e o último resultado.
     mapaTestes: () => mapaTestes,
     irAoMapaTestes: (curto = false) => irAoEnsaio(gravarSaveAgora, curto),
