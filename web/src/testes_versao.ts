@@ -5,6 +5,9 @@ import { definirCartaoAjustadoCopas, definirCopaCaidaRala } from './flora_detalh
 import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
+import {
+  CHAO_MATA, CHAVE_CHAO_MATA, FATOR_CHAO_MATA_PADRAO, definirFatorChaoMata, fatorChaoMataInicial, proximoFatorChaoMata,
+} from './sim/chao_mata';
 
 /**
  * TESTES DA VERSÃO (operador, 2026-12-16): todo teste que o operador faz numa
@@ -212,6 +215,13 @@ export function rotuloLigaDesliga(t: TesteLigaDesliga, on: boolean): string {
 export function aplicarTestesIniciais(alvo: AlvoTestes, busca: string, ler = lerPreferencia): void {
   alvo.nitidez = nitidezInicial(busca, ler(CHAVE_NITIDEZ));
   for (const t of TESTES_LIGA_DESLIGA) t.escrever(alvo, ligadoInicial(busca, t.param, ler(t.chave), t.ler(alvo)));
+  // FL1: o fator do chão da mata antes de qualquer flora planejada (e antes do Worker nascer).
+  definirFatorChaoMata(fatorChaoMataInicial(busca, ler(CHAVE_CHAO_MATA)));
+}
+
+/** FL1: rótulo do botão SUB-BOSQUE (o fator do chão da mata). */
+export function rotuloChaoMata(fator: number): string {
+  return `SUB-BOSQUE: ${fator}×${fator === FATOR_CHAO_MATA_PADRAO ? ' (PADRÃO)' : ''}`;
 }
 
 /** Liga os botões do subgrupo TESTES DA VERSÃO. `aoTrocar`: o mapa de sombra refaz. */
@@ -229,6 +239,18 @@ export function ligarBotoesTestes(alvo: AlvoTestes, aoTrocar: () => void): void 
     aoTrocar();
   });
   pintarNitidez();
+  // FL1: 1× (o chão de antes) → 2× (padrão) → 3×; a flora é planejada de novo, então recarrega.
+  const chao = document.getElementById('testeSubBosque');
+  if (chao) {
+    chao.textContent = rotuloChaoMata(CHAO_MATA.fator);
+    chao.classList.toggle('on', CHAO_MATA.fator > 1);
+    chao.addEventListener('click', () => {
+      const f = proximoFatorChaoMata(CHAO_MATA.fator);
+      gravarPreferencia(CHAVE_CHAO_MATA, String(f));
+      chao.textContent = `${rotuloChaoMata(f)} · RECARREGANDO`;
+      location.reload();
+    });
+  }
   for (const t of TESTES_LIGA_DESLIGA) {
     const b = document.getElementById(t.botao);
     if (!b) continue;

@@ -41,6 +41,7 @@ import { hash2, ruidoValor } from './ruido';
 import { aguaEm, ondaAltaEm, margemVivaEm, rochaDaLaje, type BaseRelevo } from './hidrografia';
 import { AVANCO_MAX } from '../beira_viva';
 import { elevacao, ruidoBordaH, ruidoBordaU, umidade } from './campo';
+import { BEIRA_EXTRA, camadasExtras } from '../chao_mata';
 
 /**
  * R6 (resto da F3 e beira de mata, 2026-12-13): três tipos novos, todos
@@ -91,6 +92,8 @@ export interface PlantaBeira {
    * ela para não ficar coberta.
    */
   longe?: number;
+  /** FL1: arbusto da camada a mais da beira (`sim/chao_mata`): menor, também na mata. */
+  fl1?: boolean;
 }
 
 /** Grade dos candidatos (u). */
@@ -439,15 +442,29 @@ function plantaNoPonto(
     if (longe < ARBUSTO_DE || altura > ARBUSTO_ALTURA || mv.cascalho > 0.2 || mv.banhado > 0.3) return null;
     if (mv.barranco > 0.4 && longe < 1.4) return null;
     const c = climaNaGrade(clima, x, z, semente);
-    if (c.mata > MATA_CAMPO || c.serra > 0.5) return null;
-    const campo = (1 - rampa(0.1, MATA_CAMPO, c.mata)) * (1 - rampa(0.2, 0.5, c.serra));
-    // Moitas que se fecham e abrem ao longo do rio (colônia de ~5 u), mais
-    // densas no meio da faixa.
-    const col = rampa(0.26, 0.42, ruidoValor(x / 5, z / 5, s + 13));
+    if (c.serra > 0.5) return null;
+    const ruido = ruidoValor(x / 5, z / 5, s + 13);
     const faixa = rampa(ARBUSTO_DE, 1.5, longe) * (1 - rampa(ALCANCE_ARBUSTO - 1, ALCANCE_ARBUSTO, longe));
-    const p = 0.9 * campo * col * faixa * (1 - 2 * rocha);
-    if (hash2(i, k, s + 14) >= p) return null;
-    return { tipo: 'arbusto', x, z, escala: 0.8 + 0.45 * tam, giro, naAgua: false, nivel: Number.NaN, longe };
+    const campo = (1 - rampa(0.1, MATA_CAMPO, c.mata)) * (1 - rampa(0.2, 0.5, c.serra));
+    if (c.mata <= MATA_CAMPO) {
+      // Moitas que se fecham e abrem ao longo do rio (colônia de ~5 u), mais
+      // densas no meio da faixa.
+      const col = rampa(0.26, 0.42, ruido);
+      const p = 0.9 * campo * col * faixa * (1 - 2 * rocha);
+      if (hash2(i, k, s + 14) < p) return { tipo: 'arbusto', x, z, escala: 0.8 + 0.45 * tam, giro, naAgua: false, nivel: Number.NaN, longe };
+    }
+    // FL1 (`sim/chao_mata`): a moita a mais, menor, numa colônia mais larga,
+    // no campo e na beira da mata; no 1× não há camada (a beira de antes).
+    const camadas = camadasExtras();
+    if (!camadas) return null;
+    const lugar = Math.max(campo, BEIRA_EXTRA.naMata * rampa(0.1, MATA_CAMPO, c.mata) * (1 - rampa(0.2, 0.5, c.serra)));
+    const p = BEIRA_EXTRA.chance * lugar * rampa(BEIRA_EXTRA.colonia[0], BEIRA_EXTRA.colonia[1], ruido) * faixa * (1 - 2 * rocha);
+    for (let n = 1; n <= camadas; n++) {
+      if (hash2(i, k, s + 40 + n) >= p) continue;
+      const [a, b] = BEIRA_EXTRA.escala;
+      return { tipo: 'arbusto', x, z, escala: a + (b - a) * hash2(i, k, s + 50 + n), giro, naAgua: false, nivel: Number.NaN, longe, fl1: true };
+    }
+    return null;
   };
   if (longe > ALCANCE_TERRA || altura > ALTURA_TERRA || mv.barranco > 0.4 || mv.cascalho > 0.2) return arbusto();
   const umido = Math.max(mv.banhado, mv.varzea);

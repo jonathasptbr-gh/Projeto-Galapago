@@ -57,6 +57,8 @@ import { PROF_NADO, fatorVau } from './sim/agua';
 import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida, type TipoCaida } from './sim/caidas';
 import { caidaProvavel } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
+import { CHAO_MATA } from './sim/chao_mata';
+import { lugarNaMata } from './sim/mapa/lugares_mata';
 import { passoTraco } from './sim/trajetoria';
 import { v2, wrapPi, type Vec2 } from './sim/vec';
 import { distanciaMinimaCameraAuto, PitchSemOclusaoMemo } from './sim/camera3d';
@@ -2308,6 +2310,22 @@ document.getElementById('testeMoitaBeira')?.addEventListener('click', (ev) => {
   corpo.pos = simDeMundo(p.x, p.z + p.raio * 2.2);
   b.textContent = `LEVAR A UMA MOITA DA BEIRA: ${Math.round(d)} M`;
 });
+// FL1 (teste): põe ela no meio da mata (floresta longe da água) ou na beira de um rio dentro da mata, o mais perto na janela.
+for (const [botao, qual, nome] of [['testeMeioMata', 'meio', 'LEVAR AO MEIO DA MATA'], ['testeBeiraMata', 'beira', 'LEVAR À BEIRA DE RIO NA MATA']] as const) {
+  document.getElementById(botao)?.addEventListener('click', (ev) => {
+    const b = ev.currentTarget as HTMLElement;
+    if (!corpo || !mapaJanela) return;
+    const aqui = paraCena(corpo.pos);
+    const p = lugarNaMata(mapaJanela, qual, aqui.x, aqui.z);
+    if (!p) {
+      b.textContent = `${nome}: NENHUM NA JANELA`;
+      return;
+    }
+    corpo.cancelarRota();
+    corpo.pos = simDeMundo(p.x, p.z);
+    b.textContent = `${nome}: ${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M · ${CHAO_MATA.fator}×`;
+  });
+}
 // B50 (teste): leva ela ao lado do salgueiro mais perto da janela (as cortinas em pêndulo).
 document.getElementById('testeSalgueiro')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
@@ -2816,7 +2834,10 @@ function apagarEdicoesRelevo(): void {
 
 /** Um Worker do preparo (o `new URL` fica aqui para o Vite empacotá-lo). */
 function novoWorkerPreparo(): Worker {
-  return new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
+  // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
+  w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
+  return w;
 }
 
 /** M-L3: o preparo do boot nos Workers (o primeiro vira o do streaming). */

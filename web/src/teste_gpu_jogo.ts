@@ -480,6 +480,36 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       },
     },
     {
+      // FL1: só as plantas da camada a mais do chão da mata (as últimas de cada
+      // grupo, `userData.fl1`): o grupo desenha as de antes (`count`); o grupo
+      // só de camada a mais some. Mede o custo do fator em uso (no 1×, nada).
+      // A moita da beira a mais (cartões da grama) e a rasteira a mais ficam.
+      id: 'sub-bosque-fl1',
+      rotulo: 'sub-bosque a mais do FL1 (fator em uso)',
+      aplicar: () => {
+        const achados: [THREE.InstancedMesh, number, boolean][] = [];
+        cena.traverse((o) => {
+          const m = o as THREE.InstancedMesh;
+          const fl1 = Number(m.userData?.fl1 ?? 0);
+          if (m.isInstancedMesh && m.name.startsWith('flora:') && fl1 > 0) achados.push([m, m.count, m.visible]);
+        });
+        // Sem os blocos de sombra, como a etapa `flora` (a sombra das plantas a mais sai também).
+        const otim = trocarOtim({ blocosSombra: false });
+        for (const [m, n] of achados) {
+          const resto = Math.max(0, n - Number(m.userData.fl1));
+          m.count = resto;
+          if (!resto) m.visible = false;
+        }
+        return () => {
+          for (const [m, n, v] of achados) {
+            m.count = n;
+            m.visible = v;
+          }
+          otim();
+        };
+      },
+    },
+    {
       // Lote 9b: o que o recorte por instância tira (negativo = sem ele a flora custa mais).
       id: 'flora-recorte',
       rotulo: 'flora sem o recorte por instância (lote 9b)',

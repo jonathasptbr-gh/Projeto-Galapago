@@ -57,7 +57,8 @@ function janela(s: number, x: number, z: number) {
   return janelas.get(k)!;
 }
 const plano = (s: number, x: number, z: number): PlanoFlora => janela(s, x, z).plano;
-const arbustos = (p: PlanoFlora): ItemFlora[] => p.itens.filter((i) => i.tipo === 'arbusto');
+/** As moitas da regra da F2 (a camada a mais do FL1, espalhada por igual, tem o teste dela: `fl1_chao_mata`). */
+const arbustos = (p: PlanoFlora): ItemFlora[] => p.itens.filter((i) => i.tipo === 'arbusto' && !i.fl1);
 
 const ESTACAO: Record<string, [number, number]> = {
   primavera: [0, 0.25], verao: [0.25, 0.5], outono: [0.5, 0.75], inverno: [0.75, 1],

@@ -1272,7 +1272,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       // R14: o arbusto, o sub-bosque e a samambaia com sombra do sol, mais larga em volta do pé.
       else if (g.sombra && (g.tipo === 'arbusto' || g.tipo === 'sub_bosque' || g.tipo === 'samambaia')) inst.customDepthMaterial = materiais.sombraArbusto;
       inst.name = `flora:${g.malha}`;
-      inst.userData = { malha: g.malha, tipo: g.tipo, quantidade: g.quantidade };
+      // FL1: `fl1` = quantas das últimas instâncias são da camada a mais do chão da mata.
+      inst.userData = { malha: g.malha, tipo: g.tipo, quantidade: g.quantidade, fl1: g.fl1 ?? 0 };
       if (g.tipo === 'copa') {
         copasVivas.add(inst);
         vestirCopa(inst);

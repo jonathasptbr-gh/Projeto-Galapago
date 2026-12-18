@@ -36,7 +36,11 @@ import { COMPRIMENTO_CAIDO, PREFIXO_RECENTE, RECENTE, type FormaCopaCaida } from
 import { lerNomeDaCopaCaida, nomeDaCopaCaida } from './copa_deitada';
 import { CAIDAS_DADOS, VAO_PONTE, caidaRecente, eixoDaCaida, ponteFica, type TipoCaida } from './caidas';
 import { pontosDoCogumelo, pontosDoFruto } from './frutos';
-import { BALANCO_FRUTO_F2, cogumelosDoCaido, ESPECIES_F2, especieF2DaCelula, malhaDaEspecieF2, tufosDeCogumelo } from './flora_f2';
+import { BALANCO_FRUTO_F2, BLOCO_F2, cogumelosDoCaido, ESPECIES_F2, especieF2DaCelula, especiesDoBloco, malhaDaEspecieF2, tufosDeCogumelo, type EspecieF2 } from './flora_f2';
+import { mataEm } from './mapa/beira_plantas';
+import {
+  ALTURA_EXTRA, BIOMAS_MATA, CHANCE_EXTRA_CELULA, CHAO_MATA, ESCALA_EXTRA, ESCALA_EXTRA_F2, MATA_MINIMA, MISTURA_EXTRA, camadasExtras,
+} from './chao_mata';
 import { ENTERRA_PE, encaixeDaMalha, peDaMalha } from './tronco_grosso';
 
 /**
@@ -178,6 +182,8 @@ export interface ItemFlora {
   curva?: [number, number, number, number];
   /** R6: o tronco caído é recente (com o torrão e a copa deitada, item `copa_caida` à parte) ou antigo. */
   caida?: TipoCaida;
+  /** FL1: planta da camada a mais do chão da mata (`sim/chao_mata`); fica no fim do grupo da malha. */
+  fl1?: boolean;
 }
 
 export interface PlanoFlora {
@@ -259,6 +265,8 @@ interface SpecSubBosque {
  * terra). Samambaia é a malha cara (800 tri), por isso é a mais rara; o
  * sub-bosque tem 119; rocha 40; caído 222.
  */
+/** FL1: sal da camada a mais do chão da mata. */
+const SAL_FL1 = 47093;
 /** O sal do sorteio da caída do chão da mata (o mesmo em `caidaProvavel`). */
 const SAL_CAIDA_CHAO = 44017;
 const SUB_BOSQUE: readonly SpecSubBosque[] = [
@@ -444,6 +452,11 @@ export interface OpcoesPlanoFlora {
   crateras?: readonly EdicaoRelevo[];
   /** Pedras e plantas da margem viva dos rios (A8b); `false` desliga. */
   margemViva?: boolean;
+  /**
+   * FL1: o fator do chão da mata (1 = o de antes; 2 e 3 somam a camada a
+   * mais 1 e 2 vezes). Ausente: o vigente (`CHAO_MATA.fator`).
+   */
+  fatorChaoMata?: number;
 }
 
 /** Raio da pegada do tronco na encosta (o menor chão dela é a base). */
@@ -827,6 +840,94 @@ export function planejarFlora(
     }
   }
 
+  // --- FL1: a camada a mais do chão da mata (`sim/chao_mata`) ----------------
+  // Por cima do de hoje (que não muda): cada camada sorteia, em cada célula de
+  // mata fora do tronco, uma planta que já existe com a mesma chance em toda
+  // parte (sem colônia: espalhado por igual), menor e mais variada.
+  const extras = camadasExtras(opcoes.fatorChaoMata ?? CHAO_MATA.fator);
+  if (extras > 0 && densidadeSub > 0 && Number.isFinite(mapa.semente)) {
+    const pesoTotal = MISTURA_EXTRA.reduce((s, [, p]) => s + p, 0);
+    const mirtilo = ESPECIES_F2.find((e) => e.chave === 'mirtilo');
+    const morango = ESPECIES_F2.find((e) => e.chave === 'morango');
+    const chance = CHANCE_EXTRA_CELULA * densidadeSub * 2;
+    for (let lz = margem; lz < mapa.altura - margem; lz++) {
+      for (let lx = margem; lx < mapa.largura - margem; lx++) {
+        const nivel = mapa.alturas?.[lz]?.[lx];
+        if (!Number.isFinite(nivel) || (nivel as number) <= 0) continue;
+        if (mapa.celulas?.[lz]?.[lx] === '~') continue;
+        const bioma = mapa.biomas?.[lz]?.[lx];
+        if (!bioma || !BIOMAS_MATA.has(bioma)) continue;
+        const wx = mapa.origem[0] + lx;
+        const wz = mapa.origem[1] + lz;
+        if (celulasDeArvore.has(`${wx},${wz}`)) continue;
+        if (bioma !== 'floresta' && mataEm(wx + 0.5, wz + 0.5, mapa.semente) < MATA_MINIMA) continue;
+        for (let c = 1; c <= extras; c++) {
+          const qx = wx * 13 + c * 7919, qz = wz * 11 - c * 104729;
+          if (hash2(qx, qz, SAL_FL1) >= chance) continue;
+          // O que nasce: pela mistura, com o mesmo sorteio em qualquer chunk.
+          let u = hash2(qx, qz, SAL_FL1 + 1) * pesoTotal;
+          let qual = MISTURA_EXTRA[0][0];
+          for (const [k, p] of MISTURA_EXTRA) {
+            if (u < p) { qual = k; break; }
+            u -= p;
+          }
+          let especie: EspecieF2 | undefined;
+          if (qual === 'f2') {
+            const doBloco = especiesDoBloco(Math.floor(wx / BLOCO_F2), Math.floor(wz / BLOCO_F2), mapa.semente);
+            especie = doBloco.length ? doBloco[Math.floor(hash2(qx, qz, SAL_FL1 + 2) * doBloco.length) % doBloco.length] : mirtilo;
+          } else if (qual === 'mirtilo') especie = mirtilo;
+          else if (qual === 'morango') especie = morango;
+          let malha: string | undefined;
+          let tipo: TipoFlora;
+          let s: number;
+          let sombra: boolean;
+          const t = hash2(qx, qz, SAL_FL1 + 3);
+          if (qual === 'samambaia' || qual === 'sub_bosque') {
+            const lista = malhasSub.get(qual) ?? [];
+            if (!lista.length) continue;
+            malha = lista[Math.floor(hash2(qx, qz, SAL_FL1 + 4) * lista.length) % lista.length];
+            tipo = qual;
+            const [a, b] = ESCALA_EXTRA[qual];
+            // Mais pequenas que grandes: o quadrado puxa para o piso.
+            s = a + t * t * (b - a);
+            sombra = true;
+          } else {
+            if (!especie) continue;
+            malha = malhaDaEspecieF2(especie);
+            if (!asset.meshes[malha]) continue;
+            tipo = 'arbusto';
+            const [a, b] = ESCALA_EXTRA_F2;
+            s = (especie.escala[0] + hash2(qx, qz, SAL_FL1 + 5) * (especie.escala[1] - especie.escala[0])) * (a + t * (b - a));
+            sombra = especie.sombra;
+          }
+          const x = wx + 0.08 + hash2(qx, qz, SAL_FL1 + 6) * 0.84;
+          const z = wz + 0.08 + hash2(qx, qz, SAL_FL1 + 7) * 0.84;
+          if (dentroDePoi(vegetacao.pois, x, z)) continue;
+          if (crs.length && fundoDeCratera(crs, x, z)) continue;
+          if (aguaComBordaEm(x, z, mapa.semente).borda > -SUB_LONGE_AGUA) continue;
+          const sy = s * (ALTURA_EXTRA[0] + hash2(qx, qz, SAL_FL1 + 8) * (ALTURA_EXTRA[1] - ALTURA_EXTRA[0]));
+          const y = (opcoes.alturaChao ? opcoes.alturaChao(x, z) : (nivel as number) * ALTURA_NIVEL) - 0.02;
+          const giro = hash2(qx, qz, SAL_FL1 + 9) * Math.PI * 2;
+          itens.push({
+            tipo, malha, x, y, z, giro,
+            escala: [s, sy, s],
+            cor: 0.8 + hash2(qx, qz, SAL_FL1 + 10) * 0.22,
+            sombra,
+            fl1: true,
+          });
+          // O fruto da moita a mais, como o da moita de hoje.
+          const ancoras = especie ? asset.ancoras?.[malha] : undefined;
+          if (especie && ancoras) {
+            pontosDoFruto({ especie: especie.chave, ancoras, x, y, z, giro, escala: [s, sy, s], balanco: BALANCO_FRUTO_F2[especie.forma] }, opcoes.alturaChao ?? (() => y), null, frutos);
+          }
+          usadas.add(malha);
+          contagens[tipo]++;
+          subBosque++;
+        }
+      }
+    }
+  }
+
   // Escombros: pedras pequenas no fundo das crateras, dentro do miolo do mapa
   // (a margem de 1 célula é do vizinho, como no sub-bosque).
   const rochas = malhasDoPrefixo(asset, 'Rochas');
@@ -982,6 +1083,8 @@ export interface GrupoFloraTipado {
   /** Primeira instância do grupo e quantas são, nos buffers do plano. */
   inicio: number;
   quantidade: number;
+  /** FL1: quantas das últimas são da camada a mais do chão da mata (ausente = 0). */
+  fl1?: number;
 }
 
 /**
@@ -1086,8 +1189,12 @@ export function floraTipada(plano: PlanoFlora): FloraTipada {
   const grupos: GrupoFloraTipado[] = [];
   let k = 0;
   for (const malha of [...porMalha.keys()].sort()) {
-    const lista = porMalha.get(malha)!;
-    grupos.push({ malha, tipo: lista[0].tipo, sombra: lista[0].sombra, inicio: k, quantidade: lista.length });
+    const todos = porMalha.get(malha)!;
+    // FL1: as plantas da camada a mais no fim do grupo (a etapa do TESTE DE
+    // GPU desenha só as de antes com `count`); sem elas, a ordem de sempre.
+    const fl1 = todos.reduce((n, it) => n + (it.fl1 ? 1 : 0), 0);
+    const lista = fl1 ? [...todos.filter((it) => !it.fl1), ...todos.filter((it) => it.fl1)] : todos;
+    grupos.push({ malha, tipo: lista[0].tipo, sombra: lista[0].sombra, inicio: k, quantidade: lista.length, ...(fl1 ? { fl1 } : {}) });
     for (const item of lista) {
       if (item.inclina) {
         const [a, dx, dz] = item.inclina;

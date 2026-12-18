@@ -207,8 +207,10 @@ describe('flora detalhada — planejamento puro', () => {
   });
 
   it('respeita o orçamento da janela e usa só malhas de flora do asset', () => {
+    // FL1: o orçamento de 800 mil é o do chão de antes (1×); o 2× e o 3× têm o teto deles em `fl1_chao_mata`.
     const plano = planejarFlora(MAPA, VEGETACAO, ASSET, {
       densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
+      fatorChaoMata: 1,
     });
     console.log(
       `flora janela 42 (jogo): árvores ${plano.arvores} · sub-bosque ${plano.subBosque} · ` +

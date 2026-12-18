@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
-  CenarioVivo, DEFS_CENA, densidadeSer, estacaoDaCelula, sorteioSer, tipoDeMancha, type ContextoCena, type MundoCena,
+  CenarioVivo, DEFS_CENA, densidadeSer, maxPlantasCena, estacaoDaCelula, sorteioSer, tipoDeMancha, type ContextoCena, type MundoCena,
 } from '../src/sim/cenario_vivo';
 import type { JogadorMicro } from '../src/sim/microfauna';
 import {
@@ -156,12 +156,13 @@ describe('E3e — teto do pool e desenho', () => {
     const c = new CenarioVivo(2, apertado);
     c.refazer(22, 0, mundo(), noite(1));
     expect(c.seres.size).toBeLessThanOrEqual(5);
-    expect(c.plantas.length).toBeLessThanOrEqual(30);
+    // FL1: o teto cresce com o fator do chão da mata (`maxPlantasCena`).
+    expect(c.plantas.length).toBeLessThanOrEqual(maxPlantasCena(apertado));
     const cheio = new CenarioVivo(2);
     for (let x = -60; x <= 60; x += 15) {
       cheio.refazer(x, 0, mundo(), noite(1));
       expect(cheio.seres.size).toBeLessThanOrEqual(DEFS_CENA.populacao.max);
-      expect(cheio.plantas.length).toBeLessThanOrEqual(DEFS_CENA.manchas.max_plantas);
+      expect(cheio.plantas.length).toBeLessThanOrEqual(maxPlantasCena());
     }
   });
 

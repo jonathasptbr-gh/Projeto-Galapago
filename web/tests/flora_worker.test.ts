@@ -66,6 +66,8 @@ function chunksDeFloresta(perfil: 'f1' | undefined, quantos: number): Array<[num
 function esperadoPeloThree(plano: PlanoFlora): Map<string, { m: Float32Array; c: Float32Array }> {
   const porMalha = new Map<string, PlanoFlora['itens']>();
   for (const it of plano.itens) (porMalha.get(it.malha) ?? porMalha.set(it.malha, []).get(it.malha)!).push(it);
+  // FL1: a camada a mais do chão da mata fica no fim do grupo da malha (`floraTipada`).
+  for (const [k, l] of porMalha) porMalha.set(k, [...l.filter((it) => !it.fl1), ...l.filter((it) => it.fl1)]);
   const out = new Map<string, { m: Float32Array; c: Float32Array }>();
   const matriz = new THREE.Matrix4();
   const q = new THREE.Quaternion();

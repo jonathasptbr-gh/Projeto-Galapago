@@ -23,6 +23,7 @@ import { novaMemoriaJanela, type MemoriaJanela } from './sim/mapa/janela';
 import type { ResumoFlora } from './sim/flora_plano';
 import estiloJson from './data/estilo.json';
 import { lerEstilo } from './estilo';
+import { definirFatorChaoMata } from './sim/chao_mata';
 
 /**
  * L2.3: os números do estilo do chão, lidos do MESMO `estilo.json` pela MESMA
@@ -40,6 +41,11 @@ export interface MensagemResumoFlora {
   resumoFlora: ResumoFlora;
 }
 let resumoFlora: ResumoFlora | undefined;
+
+/** FL1: o fator do chão da mata da thread principal (`sim/chao_mata`), mandado quando o Worker nasce. */
+export interface MensagemChaoMata {
+  fatorChaoMata: number;
+}
 
 /**
  * M-L4: memória entre pedidos — os chunks do mapa (até `TETO_CHUNKS_MEMORIA`,
@@ -91,9 +97,13 @@ const pares = new ParesGuardados<{ mapa: DadosJanelaPreparados['mapa']; vegetaca
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
-escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora>) => {
+escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata>) => {
   if ('resumoFlora' in ev.data) {
     resumoFlora = ev.data.resumoFlora;
+    return;
+  }
+  if ('fatorChaoMata' in ev.data) {
+    definirFatorChaoMata(ev.data.fatorChaoMata);
     return;
   }
   const { id, origemX, origemZ, semente, chunks, edicoes, perfilFlora, estatico, soChunks } = ev.data;

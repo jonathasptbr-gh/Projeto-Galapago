@@ -677,6 +677,66 @@ sementes e janelas, estações, tóxicos, cogumelos, material).
   semente 7, verão, a vista do início): 235 → 245 chamadas de desenho e
   481 885 → 488 659 triângulos.
 
+## Sub-bosque: a mata com chão vivo (FL1)
+
+Pedido do operador (2026-12-18, [conceito](../conceito/mundo.md#sub-bosque-fl1--conceito-fechado-2026-12-18)):
+o chão da mata estava ralo, "muitas árvores em um campo". O chão de antes
+**não muda**; por cima dele entra uma **camada a mais**, só com plantas que já
+existem, e o **fator** diz quantas vezes ela entra. Regra e números em
+[`sim/chao_mata`](../../web/src/sim/chao_mata.ts); teste
+[`fl1_chao_mata.test.ts`](../../web/tests/fl1_chao_mata.test.ts).
+
+- **Fator** 1× (o chão de antes, idêntico: a camada não existe), **2×
+  (padrão)** e 3×: botão SUB-BOSQUE em ⚙ › TESTES DA VERSÃO (grava e
+  recarrega), `?subBosque=1|2|3` ou a preferência `galapago-teste-sub-bosque`.
+  O `main` fixa o valor antes de qualquer flora planejada e manda
+  `{ fatorChaoMata }` ao Worker do preparo assim que ele nasce; a memória da
+  beira (`relevo.plantasDoLadrilho`) leva o fator na chave.
+- **Flora** (`planejarFlora`, depois da F2): em cada célula de mata (bioma
+  floresta; margem e pântano só com `mataEm` ≥ 0,5), fora da célula da árvore,
+  das clareiras, das crateras e a mais de 0,4 u da água, cada camada sorteia
+  uma planta com a **mesma chance em toda parte** (`CHANCE_EXTRA_CELULA`
+  0,075 na densidade do jogo; sem colônia: espalhado por igual, escolha do
+  operador): samambaia 26 %, sub-bosque 30 %, moita da F2 que o chunk já tem
+  14 %, mirtilo 16 % e morango 14 %. **Tamanhos:** samambaia 0,3–1,0 e
+  sub-bosque 0,3–1,15 (os de antes: 0,55–1,13 e 0,55–1,3), puxados para o
+  piso; a moita da F2 a 0,5–1,0 da faixa da espécie; a altura varia à parte
+  da largura (0,8–1,25). O item leva `fl1: true`; o fruto da moita a mais
+  nasce como o da de hoje. Medido nas janelas 42/96,144, 7/48,48,
+  1234/-64,32 e 99/160,-96: o 2× tem 1,95–2,07× as plantas de antes nas
+  células de floresta, o 3× ~2,9×.
+- **Grupos:** a camada usa as malhas que o chunk já tem, mais mirtilo e
+  morango (podem passar do teto de 2 espécies da F2 por chunk). Em
+  `floraTipada` as plantas a mais ficam **no fim** do grupo da malha
+  (`GrupoFloraTipado.fl1`, `userData.fl1` do `InstancedMesh`): a etapa
+  `sub-bosque-fl1` do TESTE DE GPU desenha só as de antes (`count`) e mede o
+  custo do fator em uso. Sem camada, a ordem e os buffers são os de antes.
+- **Beira dos rios** (`beira_plantas.plantaNoPonto`): o ponto da grade que não
+  ganhou planta tenta, por camada, uma **moita da beira a mais** (o cartão do
+  RT2, miolo cheio e borda vazada), menor (escala 0,45–0,85; as de antes
+  0,8–1,25), numa colônia mais larga, no campo **e na beira da mata** (antes,
+  só no campo aberto; na mata 0,7 da chance). Abrigo e sombra do sol seguem
+  a moita (`moitasDaBeira`); sem mancha de contato (R14c). Nas áreas do teste:
+  75 moitas no 1×, 169 no 2×, 275 no 3×.
+- **Flores e folhagem rasteira** (cenário vivo, `rasteiraExtra`): cada célula
+  de mata (5 m) ganha, por camada, ~2,2 × `plantas_x` da estação plantas
+  espalhadas na célula inteira (não em mancha), menores (flor 0,05–0,1,
+  folhagem 0,08–0,22); a flor nas espécies da mancha do bioma. O teto da
+  rasteira em volta dela é `max_plantas` × (1 + camadas) (`maxPlantasCena`,
+  lido ao criar o desenho). Anel de 36 m na mata, verão: 281 → 640 → 997.
+- **Custo** (preparo do Worker, perfil F1, 50 chunks das janelas 42/96,144 e
+  99/160,-96; 1×: 17,2 plantas, 34,3 mil triângulos e 36,9 chamadas por
+  chunk, contando a da sombra): **2×** +13,9 plantas, +4,1 mil triângulos
+  (+11,9 % da flora) e +2,5 chamadas por chunk; **3×** +27,4 plantas, +8,0 mil
+  triângulos (+23,2 %) e +3,1 chamadas. Os cartões da moita a mais e a
+  rasteira entram nas instâncias que já existem (a casca da sombra da moita
+  ganha uma chamada no chunk de mata que não tinha moita da beira). A
+  otimização (planta pequena na sombra da árvore não desenha sombra) é o
+  FL1b.
+- **Lugares** em ⚙ › TELEPORTE (`sim/mapa/lugares_mata`): LEVAR AO MEIO DA
+  MATA (floresta com clima de mata, a ≥ 8 u da água) e LEVAR À BEIRA DE RIO NA
+  MATA (terra a 1,2–2,6 u de um rio); teste guiado `fl1_sub_bosque`.
+
 ## Folhagem de ramos e billboards (T3)
 
 Decisão do operador (2026-12-14), opção E do

@@ -101,6 +101,8 @@ export const LUGARES_GUIADOS: Readonly<Record<string, LugarGuiado>> = {
   arvore: { nome: 'CORRER CONTRA ÁRVORE', botao: 'testeCorrerArvore', depois: 'parar' },
   salgueiro: { nome: 'LEVAR A UM SALGUEIRO', botao: 'testeSalgueiro', depois: 'fica' },
   'arvore-frutos': { nome: 'LEVAR A UMA ÁRVORE COM FRUTOS', botao: 'testeArvoreFrutos', depois: 'fica' },
+  'meio-mata': { nome: 'LEVAR AO MEIO DA MATA', botao: 'testeMeioMata', depois: 'fica' },
+  'beira-mata': { nome: 'LEVAR À BEIRA DE RIO NA MATA', botao: 'testeBeiraMata', depois: 'fica' },
 };
 
 export interface MomentoGuiado {

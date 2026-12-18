@@ -32,6 +32,7 @@ import { aguaComBordaEm, alturaProcedural, margemVivaDoRelevo, plantasDaBeiraDoR
 import { comporGiroY, comporInclinado, resumoDaFlora } from '../src/sim/flora_plano';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { comRaizes } from '../src/flora_detalhada';
+import { CHAO_MATA, definirFatorChaoMata } from '../src/sim/chao_mata';
 
 /**
  * R6 — resto da F3 e beira de mata. Semente 42: a mata das capturas
@@ -45,7 +46,8 @@ const CAMPO: [number, number] = [184, 122];
 const cache = new Map<string, PlantaBeira[]>();
 function plantas([cx, cz]: [number, number]): PlantaBeira[] {
   const k = `${cx},${cz}`;
-  if (!cache.has(k)) cache.set(k, plantasDaBeiraDoRelevo(cx - RAIO, cz - RAIO, cx + RAIO, cz + RAIO, S));
+  // FL1: a regra da R6 é a beira de antes (1×); a moita a mais tem o teste dela (`fl1_chao_mata`).
+  if (!cache.has(k)) cache.set(k, plantasDaBeiraDoRelevo(cx - RAIO, cz - RAIO, cx + RAIO, cz + RAIO, S).filter((p) => !p.fl1));
   return cache.get(k)!;
 }
 const bordaEm: BordaEm = (x, z) => aguaComBordaEm(x, z, S);
@@ -260,7 +262,11 @@ describe('R6 — beira de mata e resto da F3', () => {
     const asset = comRaizes(JSON.parse(readFileSync('public/data/flora.json', 'utf8')));
     const todos = chunksDaJanela(CUSTO[0], CUSTO[1]);
     const n = Math.ceil(todos.length / 2);
+    // FL1: o custo da R6 é o do chão de antes (1×); o 2× e o 3× em `fl1_chao_mata`.
+    const antes = CHAO_MATA.fator;
+    definirFatorChaoMata(1);
     const d = prepararJanela(CUSTO[0], CUSTO[1], S, todos.slice(metade * n, (metade + 1) * n), [], undefined, resumoDaFlora(asset as never));
+    definirFatorChaoMata(antes);
     let tri = 0, grupos = 0;
     for (const f of d.floras!) {
       tri += f.flora.triangulos;

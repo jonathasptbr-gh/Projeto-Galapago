@@ -24,6 +24,15 @@ import { habitatEm, type Habitat, type JogadorMicro, type MundoMicro } from './m
 import { misturaDeEstacao } from './tempo';
 import { DEFS_REACAO, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
+import { RASTEIRA_EXTRA, camadasExtras } from './chao_mata';
+
+/**
+ * FL1: o teto da rasteira em volta dela — `max_plantas` × o fator do chão da
+ * mata (a camada a mais soma plantas nas células de mata).
+ */
+export function maxPlantasCena(defs: DefsCena = DEFS_CENA): number {
+  return defs.manchas.max_plantas * (1 + camadasExtras());
+}
 
 /** R18: os abalos do quadro e o vento que leva os voadores (os mesmos da microfauna). */
 export interface ExtraCena {
@@ -257,9 +266,12 @@ export class CenarioVivo {
     const fase = M.estacao[est] ?? M.estacao[0];
     const vazia = { flor: false, x: c.x, z: c.z, plantas: [] as Planta[] };
     if (this.manchas.size > 3000) this.manchas.clear();
+    // FL1: na mata, a rasteira a mais espalhada pela célula inteira (com ou sem mancha).
+    const extras = c.hab === 'mata' ? this.rasteiraExtra(i, k, M.celula_m, tipo, fase, est, m) : [];
     if (!tipo || hash2(i, k, this.semente ^ (SAL + 12)) >= tipo.densidade) {
-      this.manchas.set(chave, vazia);
-      return null;
+      const soExtras = { flor: false, x: c.x, z: c.z, plantas: extras };
+      this.manchas.set(chave, extras.length ? soExtras : vazia);
+      return extras.length ? soExtras : null;
     }
     const h = (n: number): number => hash2(i * 31 + n, k * 17 - n, this.semente ^ (SAL + 13));
     const raio = M.raio_mancha[0] + (M.raio_mancha[1] - M.raio_mancha[0]) * h(1);
@@ -280,9 +292,37 @@ export class CenarioVivo {
         plantas.push({ x, z, flor: false, cor: corFolhagem(est, h(190 + j), this.defs), tam: 0.14 + 0.12 * h(220 + j), alto: 0 });
       }
     }
+    for (const p of extras) plantas.push(p);
     const pronta2 = { flor, x: c.x, z: c.z, plantas };
     this.manchas.set(chave, pronta2);
     return plantas.length ? pronta2 : null;
+  }
+
+  /**
+   * FL1 (`sim/chao_mata`): as flores e a folhagem rasteira a mais da célula de
+   * mata `(i, k)`, por igual na célula inteira (sem mancha), menores; a flor
+   * na proporção da estação e nas espécies da mancha do bioma. Nada no 1×.
+   */
+  private rasteiraExtra(i: number, k: number, cel: number, tipo: TipoMancha | null, fase: FaseManchas, est: number, m: MundoCena): Planta[] {
+    const camadas = camadasExtras();
+    if (!camadas) return [];
+    const h = (n: number): number => hash2(i * 29 + n, k * 23 - n, this.semente ^ (SAL + 14));
+    const media = camadas * RASTEIRA_EXTRA.porCelula * fase.plantas_x;
+    const n = Math.floor(media) + (h(0) < media - Math.floor(media) ? 1 : 0);
+    const R = RASTEIRA_EXTRA;
+    const out: Planta[] = [];
+    for (let j = 0; j < n; j++) {
+      const x = (i + h(10 + j)) * cel, z = (k + h(40 + j)) * cel;
+      if (m.prof(x, z) > 0.03) continue;
+      const ehFlor = !!tipo && tipo.flores.length > 0 && h(70 + j) < fase.flor;
+      if (ehFlor && tipo) {
+        const nome = tipo.flores.length > 1 && h(100 + j) < 0.35 ? tipo.flores[1] : tipo.flores[0];
+        out.push({ x, z, flor: true, cor: this.defs.flores[nome] ?? 0xffffff, tam: R.flor[0] + (R.flor[1] - R.flor[0]) * h(130 + j), alto: 0.2 + 0.25 * h(160 + j) });
+      } else {
+        out.push({ x, z, flor: false, cor: corFolhagem(est, h(190 + j), this.defs), tam: R.folhagem[0] + (R.folhagem[1] - R.folhagem[0]) * h(220 + j), alto: 0 });
+      }
+    }
+    return out;
   }
 
   /** Monta as manchas e os seres do anel em volta de `(x, z)`. */
@@ -316,7 +356,7 @@ export class CenarioVivo {
     achadas.sort((a, b) => a.d - b.d);
     const plantas: Planta[] = [];
     for (const a of achadas) {
-      if (plantas.length + a.plantas.length > M.max_plantas) break;
+      if (plantas.length + a.plantas.length > maxPlantasCena(this.defs)) break;
       for (const p of a.plantas) plantas.push(p);
     }
     this.plantas = plantas;

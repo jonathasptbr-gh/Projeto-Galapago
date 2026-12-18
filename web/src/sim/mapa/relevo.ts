@@ -35,6 +35,7 @@ import {
 
 export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './hidrografia';
 import { plantasDaBeira, type PlantaBeira } from './beira_plantas';
+import { CHAO_MATA } from '../chao_mata';
 import { inclinacaoEm, receitaDaBeira, type ReceitaBeira } from '../beira_viva';
 export type { PlantaBeira } from './beira_plantas';
 
@@ -70,7 +71,8 @@ export function decorDaMargemDoRelevo(x0: number, z0: number, x1: number, z1: nu
 const MEMO_BEIRA = new Map<string, PlantaBeira[]>();
 const MEMO_BEIRA_MAX = 96;
 function plantasDoLadrilho(tx: number, tz: number, semente: number): PlantaBeira[] {
-  const chave = `${semente}:${tx},${tz}`;
+  // FL1: o fator do chão da mata muda a beira (moitas a mais): entra na chave.
+  const chave = `${semente}:${CHAO_MATA.fator}:${tx},${tz}`;
   const memo = MEMO_BEIRA.get(chave);
   if (memo) {
     MEMO_BEIRA.delete(chave);

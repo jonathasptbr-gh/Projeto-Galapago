@@ -6,7 +6,7 @@ import { criarUniformesPassagem } from './flora_vento';
 import { uFloresNoVento } from './flores_vento_view';
 import type { WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
-import { CenarioVivo, DEFS_CENA, type ContextoCena, type ExtraCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
+import { CenarioVivo, DEFS_CENA, maxPlantasCena, type ContextoCena, type ExtraCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
 
 /**
  * CENÁRIO VIVO (E3e): o desenho e a ligação. A regra é `sim/cenario_vivo.ts`.
@@ -211,8 +211,6 @@ export interface CenarioVivoView {
 }
 
 const MAX = DEFS_CENA.populacao.max + 16;
-const MAX_PLANTAS = DEFS_CENA.manchas.max_plantas;
-const MAX_PONTOS = MAX + MAX_PLANTAS;
 const MAX_FORMAS = MAX * 2;
 /** R17: a libélula tem quatro asas (dois pares); a borboleta, duas. */
 const MAX_ASAS = MAX * 4;
@@ -340,6 +338,9 @@ function comVentoDaFlor(mat: THREE.MeshLambertMaterial, vento: VentoDaRasteira, 
 
 export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?: VentoDaRasteira): CenarioVivoView {
   const sim = new CenarioVivo(semente);
+  // FL1: o teto da rasteira cresce com o fator do chão da mata (lido ao criar, depois do `main` fixá-lo).
+  const MAX_PLANTAS = maxPlantasCena();
+  const MAX_PONTOS = MAX + MAX_PLANTAS;
   const D = DEFS_CENA.desenho;
   const VN = D.vagalume_novo, BN = D.borboleta_nova, LN = D.libelula_nova;
 

@@ -99,8 +99,9 @@ describe('F1 — oficial no jogo', () => {
     const mapaJogo = prepararJanela(origem[0], origem[1], semente, [], [], 'f1');
     const veg = mapaJogo.vegetacao;
     const base = prepararJanela(origem[0], origem[1], semente, [], []);
-    const planoBase = planejarFlora(base.mapa, base.vegetacao, CONGELADA, { densidadeSubBosque: 0.5 });
-    const plano = planejarFlora(mapaJogo.mapa, veg, UNIDA, { densidadeSubBosque: 0.5 });
+    // FL1: o orçamento é o do chão de antes (1×); o 2× e o 3× em `fl1_chao_mata`.
+    const planoBase = planejarFlora(base.mapa, base.vegetacao, CONGELADA, { densidadeSubBosque: 0.5, fatorChaoMata: 1 });
+    const plano = planejarFlora(mapaJogo.mapa, veg, UNIDA, { densidadeSubBosque: 0.5, fatorChaoMata: 1 });
     expect(plano.arvores).toBe(veg.arvores.length);
     expect(plano.arvores).toBe(planoBase.arvores);
     const novas = plano.itens.filter((i) => i.tipo === 'tronco' && /_(Carvalho|Macieira|Cerejeira|Castanheiro|Pereira|Conifera)_/.test(i.malha));

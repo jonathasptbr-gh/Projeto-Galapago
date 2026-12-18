@@ -1,0 +1,61 @@
+{
+  "lote": "FL1",
+  "titulo": "sub-bosque: a mata com chão vivo",
+  "versao": "0.1.177",
+  "passos": [
+    {
+      "id": "quantidade",
+      "lugar": "meio-mata",
+      "hora": 10,
+      "botoes": ["testeSubBosque"],
+      "texto": "Ela está no meio da mata. O chão agora tem cerca de 2× as plantas de antes: samambaias, plantas do sub-bosque, moitas, mirtilo e morango, também menores, e mais flores e folhagem rasteira. SUB-BOSQUE abaixo troca 1× (o de antes), 2× (padrão) e 3×; o jogo recarrega: depois, CONTINUAR em ⚙ › TESTES GUIADOS volta aqui.",
+      "pergunta": "Qual quantidade fica no chão da mata?",
+      "opcoes": [
+        { "rotulo": "2×", "descricao": "O chão vivo sem fechar a mata.", "recomendada": true },
+        { "rotulo": "3×", "descricao": "Mais cheio ainda (pesa mais)." },
+        { "rotulo": "Entre 2× e 3×", "descricao": "Um pouco mais que o 2×." },
+        { "rotulo": "1×", "descricao": "Voltar ao chão de antes." }
+      ]
+    },
+    {
+      "id": "espalhado",
+      "lugar": "meio-mata",
+      "hora": 10,
+      "texto": "Ainda no meio da mata, ande um pouco e rode a câmera. As plantas a mais estão espalhadas por igual (sem manchas nem passagens desenhadas, como você escolheu), com tamanhos variados: muitas pequenas, algumas do tamanho das de antes, a altura variando à parte da largura.",
+      "pergunta": "O chão espalhado por igual lê como mata?",
+      "opcoes": [
+        { "rotulo": "Lê como mata", "descricao": "Variado e natural.", "recomendada": true },
+        { "rotulo": "Parece plantado", "descricao": "Uniforme demais, pede algum agrupamento." },
+        { "rotulo": "Pequenas demais", "descricao": "As novas somem no capim." },
+        { "rotulo": "Repetido", "descricao": "Muita planta igual lado a lado (escreva qual)." }
+      ]
+    },
+    {
+      "id": "beira",
+      "lugar": "beira-mata",
+      "hora": 9,
+      "texto": "Ela está na beira de um rio dentro da mata. A moita da beira (a do miolo cheio e borda vazada) agora nasce também na beira da mata, e no campo a faixa ganhou moitas a mais; as novas são menores (0,45–0,85 do tamanho das de antes). No 2× há ~2× as moitas da beira de antes.",
+      "pergunta": "As moitas da beira ficaram na medida?",
+      "opcoes": [
+        { "rotulo": "Na medida", "descricao": "Mais moitas e menores, como pedido.", "recomendada": true },
+        { "rotulo": "Ainda poucas", "descricao": "Pode pôr mais na beira." },
+        { "rotulo": "Demais", "descricao": "Fecha a beira e esconde a água." },
+        { "rotulo": "Tamanho", "descricao": "Pequenas ou grandes demais (escreva qual)." }
+      ]
+    },
+    {
+      "id": "fluidez",
+      "lugar": "meio-mata",
+      "hora": 12,
+      "botoes": ["testeSubBosque"],
+      "texto": "Ande e corra pela mata uns 30 s no 2× e, se quiser, no 3×. A flora pesa ~+12 % de triângulos no 2× e ~+23 % no 3×, com ~2 a 3 chamadas a mais por chunk. A otimização (planta pequena na sombra da árvore não faz sombra) vem no FL1b; o TESTE DE GPU tem a etapa do sub-bosque a mais.",
+      "pergunta": "O jogo segue fluido na mata?",
+      "opcoes": [
+        { "rotulo": "Fluido no 2×", "descricao": "Sem queda perceptível.", "recomendada": true },
+        { "rotulo": "Fluido até no 3×", "descricao": "Nem o 3× pesa." },
+        { "rotulo": "Pesa no 2×", "descricao": "Cai o ritmo na mata (vale o FL1b logo)." },
+        { "rotulo": "Engasga", "descricao": "Trava ao entrar na mata ou ao trocar de área." }
+      ]
+    }
+  ]
+}
