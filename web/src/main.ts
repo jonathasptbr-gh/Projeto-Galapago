@@ -191,6 +191,7 @@ import {
   RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, planoSolNaTroca, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
 } from './testes_versao';
 import { DOBRA_RAJADA_ENTRADA, UNIFORME_RAJADAS_ARVORE } from './sim/dobra_arvore';
+import { passoCampoArvores } from './vento_arvores_view';
 import { UNIFORME_BATIDA, baterArvore, dadosDaBatida, dadosDoSopro, passoDasBatidas, soproEm, type Batida } from './sim/sopro';
 import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
@@ -3783,6 +3784,19 @@ function loop(now: number): void {
     if (dir.lengthSq() > 1e-6) dir.normalize();
     world.wind.force.value = u.forca + rajada;
     world.wind.time.value = u.tempo;
+    // B50c (AC14 nº 1): o vento por árvore, com o acúmulo, uma vez por célula na CPU.
+    if (world.grama && OTIM.campoVentoArvores) {
+      passoCampoArvores(dt, {
+        fundo: u.forca,
+        dir: { x: dir.x, z: dir.y },
+        tempo: u.tempo,
+        rajadas: UNIFORME_RAJADAS_ARVORE.value,
+        brisas: world.grama.uniforms.uBrisas.value as Float32Array,
+        sopro: world.grama.uniforms.uSopro.value as Float32Array,
+        batida: UNIFORME_BATIDA.value,
+        centro: { x: aqui.x, z: aqui.y },
+      });
+    }
   }
   desempenho.marca(F.vento);
   // V1/B16: a passada do animal abre a vegetação alta e ela volta (sem trilho).

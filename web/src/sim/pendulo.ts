@@ -30,29 +30,52 @@
  * e a fase de cada vértice vêm do asset (`p` da malha, gerado pela oficina,
  * `tools/flora/geometry.mjs`), atributo `aPendulo` no jogo.
  */
-import { FORTE_FAIXA, GLSL_VENTO_PORTE, partesDoVento, totalDoVento, type Porte } from './vento_porte';
+import { GLSL_VENTO_PORTE, partesDoVento, type Porte } from './vento_porte';
+import { CORTINA_BRISA, CORTINA_TETO } from './vento_arvores';
 import {
   SOPRO_CRISTA, SOPRO_VELOCIDADE, SOPRO_VIDA, SOPRO_VOLTA, SOPRO_VOLTA_ATRAS, soproEm,
 } from './sopro';
 
-/** O porte da cortina: bem mais solta que a copa e que o capim, ritmo de pêndulo. */
-export const PORTE_CORTINA: Porte = { flexivel: 0.15, teto: 0.8, ritmo: 1.6 };
+/**
+ * O porte da cortina: bem mais solta que a copa e que o capim, ritmo de
+ * pêndulo. B50c (TG1: "pêndulo mais longo, mais leve e menos duro"): mais
+ * solta (0,15 → 0,18) e mais lenta (ritmo 1,6 → 1,15: pêndulo longo).
+ */
+export const PORTE_CORTINA: Porte = { flexivel: 0.18, teto: 0.8, ritmo: 1.15 };
 
 /** AC12: amplitude do vaivém (fração de ℓ) na calmaria e o ganho por vento. */
 export const PENDULO_CALMA = 0.045;
-export const PENDULO_GANHO = 0.16;
+export const PENDULO_GANHO = 0.2;
 /** O vento do vaivém tem teto (rajada + forte + sopro). */
 export const PENDULO_VENTO_TETO = 1.8;
 /** Peso do sopro do bote no vento do vaivém. */
 export const PENDULO_PESO_SOPRO = 0.6;
 /** Segundo harmônico (mais rápido), só com vento: fração da amplitude por vento. */
-export const PENDULO_HARMONICO = 0.35;
+export const PENDULO_HARMONICO = 0.15;
 /** Sopro do bote na mecha: ponta (fração de ℓ) por força. */
 export const PENDULO_SOPRO = 0.12;
 /** Atraso (s) da onda do sopro entre as mechas: de `[0]` a `[0] + [1]`. */
 export const PENDULO_ATRASO: readonly [number, number] = [0.05, 0.3];
 /** B50: o atraso de fase (rad) do vaivém do galho até a ponta da mecha. */
-export const PENDULO_ATRASO_PONTA = 0.7;
+export const PENDULO_ATRASO_PONTA = 0.9;
+/**
+ * B50c: o expoente do peso ao longo da mecha (`t^e`): 2 era a parábola, que
+ * deixava o terço de cima quase parado; 1,4 leva o balanço do galho até a
+ * ponta fina, crescendo para baixo.
+ */
+export const PENDULO_EXPOENTE = 1.4;
+
+/**
+ * B50c: o vento das mechas que o campo acumula por árvore
+ * (`sim/vento_arvores`, `ACUMULO_CORTINA`: sobe com a rajada, volta devagar):
+ * rajada + parte forte + a brisa no lugar, com teto.
+ */
+export function ventoDaCortina(forca: number, rajada: number, brisa = 0): number {
+  const { forte } = partesDoVento(forca);
+  const r = Number.isFinite(rajada) ? Math.max(0, rajada) : 0;
+  const b = Number.isFinite(brisa) ? brisa : 0;
+  return Math.min(CORTINA_TETO, r + forte + CORTINA_BRISA * b);
+}
 
 /** O vento (0..teto) que move o vaivém: rajada + parte forte + sopro. */
 export function ventoDoVaivem(forca: number, rajada: number, sopro: number): number {
@@ -81,12 +104,12 @@ export function vaivemDaCortina(
 
 /**
  * B50: o peso de um ponto da cortina a `queda` abaixo do galho (`t = queda / ℓ`):
- * `t²`, a parábola (o pé preso, a ponta solta), como o tronco (`sim/dobra_arvore`).
+ * o pé preso, a ponta solta. B50c: `t^PENDULO_EXPOENTE` (era `t²`).
  */
 export function pesoNaCortina(queda: number, comprimento: number): number {
   const l = Math.max(comprimento, 0.1);
   const t = Math.min(Math.max(queda, 0), l) / l;
-  return t * t;
+  return t ** PENDULO_EXPOENTE;
 }
 
 /**
@@ -100,7 +123,7 @@ export function balancoDaCortina(
   comprimento: number,
   forca: number,
   tempo: number,
-  ao: number,
+  _ao: number,
   fase: number,
   rajada = 0,
   brisa = 0,
@@ -109,11 +132,13 @@ export function balancoDaCortina(
   if (!(queda > 0)) return { x: 0, y: 0 };
   const l = Math.max(comprimento, 0.1);
   const t = Math.min(queda, l) / l;
-  const total = totalDoVento(forca, tempo, ao, fase, PORTE_CORTINA.ritmo / Math.sqrt(l), rajada, brisa);
+  // B50c: a inclinação é o vento da cortina do campo (`sim/vento_arvores`),
+  // aqui no valor assentado (no jogo ele sobe com a rajada e volta devagar).
+  const total = ventoDaCortina(forca, rajada, brisa);
   const vai = vaivemDaCortina(l, forca, tempo, fase - PENDULO_ATRASO_PONTA * t, rajada, sopro);
   const bruto = PORTE_CORTINA.flexivel * l * total + l * vai;
   const ponta = Math.max(-PORTE_CORTINA.teto, Math.min(PORTE_CORTINA.teto, bruto));
-  const x = ponta * t * t;
+  const x = ponta * pesoNaCortina(queda, l);
   return { x, y: (2 / 3) * (x * x) / Math.max(queda, 0.05) };
 }
 
@@ -191,16 +216,17 @@ export const GLSL_PENDULO_CORPO = `
         vec3 pendBase = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
         float pendFase = aPendulo.z + pendBase.x * 0.5 + pendBase.z * 0.37;
         float pendW = ${f3(PORTE_CORTINA.ritmo)} / sqrt(pendL);
-        float pendTotal = ventoPorte(pendBase.xz, pendFase, pendW);
+        // B50c: o vento das mechas vem do campo (sim/vento_arvores): a mesma
+        // leitura da copa (dobraDaArvore, logo acima), acumulado — sobe com a
+        // rajada e volta devagar (a resistência do ar na mecha leve).
+        float pendTotal = dobraCortina;
         // AC12: o vaivém sempre vivo, com amplitude pelo vento (rajada + forte + sopro).
         float pendAtraso = ${f4(PENDULO_ATRASO[0])} + ${f4(PENDULO_ATRASO[1])} * fract(aPendulo.z * 0.15915);
         vec2 pendSoproW = pendSopro(pendBase.xz, pendAtraso);
-        float pendForte = clamp((uVentoBase - ${f3(FORTE_FAIXA[0])}) / ${f3(FORTE_FAIXA[1] - FORTE_FAIXA[0])}, 0.0, 1.0);
-        // B50b: a rajada das árvores (a entrada esticada, sem degrau), a mesma da copa.
-        float pendV = min(${f3(PENDULO_VENTO_TETO)}, rajadaArvoreEm(pendBase.xz) + pendForte + ${f3(PENDULO_PESO_SOPRO)} * length(pendSoproW));
+        float pendV = min(${f3(PENDULO_VENTO_TETO)}, dobraCortina + ${f3(PENDULO_PESO_SOPRO)} * length(pendSoproW));
         float pendAmp = ${f4(PENDULO_CALMA)} + ${f4(PENDULO_GANHO)} * pendV;
         float pendH = ${f3(PENDULO_HARMONICO)} * min(1.0, pendV);
-        // B50: a parábola da mecha (t²) e a fase que atrasa até a ponta.
+        // B50: a fase que atrasa até a ponta; B50c: o peso t^${PENDULO_EXPOENTE} (era t²) leva o balanço à ponta fina.
         float pendT = min(aPendulo.x, pendL) / pendL;
         float pendFaseV = pendFase - ${f4(PENDULO_ATRASO_PONTA)} * pendT;
         float pendVai = pendAmp * (sin(uVentoTime * pendW + pendFaseV) + pendH * sin(uVentoTime * pendW * 2.7 + pendFaseV * 1.7)) / (1.0 + pendH);
@@ -212,7 +238,7 @@ export const GLSL_PENDULO_CORPO = `
         vec2 pendDesl = dirCopa * pendPonta + pendSoproL;
         float pendDl = length(pendDesl);
         if (pendDl > ${f3(PORTE_CORTINA.teto)}) pendDesl *= ${f3(PORTE_CORTINA.teto)} / pendDl;
-        pendDesl *= pendT * pendT;
+        pendDesl *= pow(max(pendT, 0.0), ${f4(PENDULO_EXPOENTE)});
         transformed.xz += pendDesl;
         float pendX = length(pendDesl);
         transformed.y += 0.6667 * pendX * pendX / max(aPendulo.x, 0.05);

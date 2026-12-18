@@ -20,7 +20,9 @@ import type { TipoOclusao, UniformesOclusao } from './oclusao_view';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { GLSL_VENTO_PORTE } from './sim/vento_porte';
 import { GLSL_VENTO_COPA } from './sim/vento_copa';
-import { GLSL_DOBRA_ARVORE, UNIFORME_RAJADAS_ARVORE } from './sim/dobra_arvore';
+import { GLSL_DOBRA_ARVORE } from './sim/dobra_arvore';
+import { GLSL_CAMPO_ARVORES } from './sim/vento_arvores';
+import { UNIFORME_CAMPO_ARVORES } from './vento_arvores_view';
 import { UNIFORME_BATIDA } from './sim/sopro';
 
 /**
@@ -31,7 +33,7 @@ import { UNIFORME_BATIDA } from './sim/sopro';
 export function topoVentoCopa(vertexShader: string, declaraTempo: boolean): string {
   if (vertexShader.includes('float copaBrisa(')) return '';
   const tempo = declaraTempo ? 'uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\n' : '';
-  return tempo + GLSL_VENTO_PORTE + GLSL_VENTO_COPA + GLSL_DOBRA_ARVORE;
+  return tempo + GLSL_VENTO_PORTE + GLSL_VENTO_COPA + GLSL_CAMPO_ARVORES + GLSL_DOBRA_ARVORE;
 }
 
 /** V3b: liga os uniformes da brisa e do vento forte (os MESMOS objetos da grama). */
@@ -44,7 +46,7 @@ export function ligarVentoCopa(uniforms: Record<string, THREE.IUniform>, wind: W
   uniforms.uVentoBase = vento.uVentoBase;
   uniforms.uSopro = vento.uSopro ?? { value: new Float32Array(8) };
   uniforms.uBatida = UNIFORME_BATIDA; // B48: a batida na árvore (só a copa e o tronco)
-  uniforms.uRajadasArvore = UNIFORME_RAJADAS_ARVORE; // B50b: as bandas com a entrada das árvores
+  uniforms.uCampoArvores = UNIFORME_CAMPO_ARVORES; // B50c: o vento por árvore (sim/vento_arvores), calculado na CPU
 }
 
 export interface WindUniforms {

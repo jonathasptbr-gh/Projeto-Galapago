@@ -152,14 +152,15 @@ describe('T2b — salgueiro cheio e cortinas em pêndulo', () => {
         expect(comRajada).toBeGreaterThan(semRajada);
         expect(max - Math.min(min, max), 'vaivém').toBeGreaterThan(0);
         expect(balancoDaCortina(0, l, forca, 3, 7, 1.3)).toEqual({ x: 0, y: 0 }); // preso no galho
-        // B50: parábola na queda (o meio anda ~¼ da ponta, com a fase atrasada até ela).
+        // B50: o meio anda menos que a ponta, com a fase atrasada até ela; B50c: t^1,4
+        // (era a parábola, ~¼): o balanço chega mais longe pela mecha, ~0,38 da ponta.
         let meio = 0, ponta = 0;
         for (let t = 0; t < 20; t += 0.05) {
           meio = Math.max(meio, Math.abs(balancoDaCortina(l / 2, l, forca, t, 7, 1.3).x));
           ponta = Math.max(ponta, Math.abs(balancoDaCortina(l, l, forca, t, 7, 1.3).x));
         }
-        expect(meio / ponta).toBeGreaterThan(0.2);
-        expect(meio / ponta).toBeLessThan(0.3);
+        expect(meio / ponta).toBeGreaterThan(0.3);
+        expect(meio / ponta).toBeLessThan(0.45);
       }
     }
   });

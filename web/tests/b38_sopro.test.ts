@@ -5,6 +5,7 @@ import { criarUniformesPassagem, makePlantaMaterial } from '../src/flora_vento';
 import { criarMaterialFruto } from '../src/frutos_view';
 import { aplicarPendulo } from '../src/pendulo_view';
 import { makeBarkMaterial, makeLeafMaterial } from '../src/world';
+import { UNIFORME_CAMPO_ARVORES } from '../src/vento_arvores_view';
 import { GLSL_VENTO_PORTE } from '../src/sim/vento_porte';
 import {
   GLSL_SOPRO, SOPRO_ALCANCE, SOPRO_PONTA_TETO, SOPRO_VELOCIDADE, SOPRO_VIDA,
@@ -131,7 +132,9 @@ describe('B38 — a rajada do bote CHEGA aos materiais de vento', () => {
 
     const copa = makeLeafMaterial(wind, 0.3, 9, true, passagem);
     const shCopa = compilar(copa);
-    expect(shCopa.vertexShader).toContain('vec4 dSopro = soproCopa(dBase.xz);');
+    // B50c: na copa o sopro chega pelo campo de vento das árvores (a CPU lê o uSopro, sim/vento_arvores).
+    expect(shCopa.vertexShader).toContain('campoArvores(dBase.xz, dA, dB);');
+    expect(shCopa.uniforms.uCampoArvores).toBe(UNIFORME_CAMPO_ARVORES);
     expect(shCopa.vertexShader).toContain('transformed += dobraCopa;');
     expect(shCopa.uniforms.uSopro).toBe(passagem.uSopro);
 

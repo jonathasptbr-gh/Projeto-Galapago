@@ -11,10 +11,11 @@ import {
   curvaDoEmpurrao, dadosDaBatida, dadosDoSopro, empurraoNaCopa, passoDasBatidas, respostaDaMola, soproNaCopa,
 } from '../src/sim/sopro';
 import {
-  DOBRA_RAJADA_ATRASO, DOBRA_RAJADA_AVANCO, DOBRA_RAJADA_ENTRADA, GLSL_DOBRA_ARVORE, UNIFORME_RAJADAS_ARVORE,
+  DOBRA_RAJADA_ATRASO, DOBRA_RAJADA_ENTRADA, GLSL_DOBRA_ARVORE, UNIFORME_RAJADAS_ARVORE,
   dobraDaArvore, dobraNoPonto, pontaDaDobra,
 } from '../src/sim/dobra_arvore';
 import { GLSL_PENDULO_CORPO } from '../src/sim/pendulo';
+import { CAMPO_SOPRO } from '../src/sim/vento_arvores';
 import { RAJADAS_MAX, rajadaEm } from '../src/sim/vento_porte';
 import { Vento } from '../src/sim/vento';
 import { RAJADA_TESTE } from '../src/testes_versao';
@@ -162,10 +163,12 @@ describe('B50b — a dobra: o peso das pontas e o avanço', () => {
     const tronco: number[] = [];
     for (let t = 0; t < SOPRO_VIDA_ARVORE; t += QUADRO) {
       const e = empurraoNaCopa(sopro(t), null, 11.5, 12);
+      // B50c: o sopro entra no campo por cima do acúmulo (× CAMPO_SOPRO): tronco e folhas.
       const a = dobraDaArvore({
-        fundo: 0, rajada: 0, onda: 0.75, brisa: 0, sopro: e.tronco, soproPontas: e.pontas,
-        dir, tempo: 0, x: 11.5, z: 12, rigidez: 1,
-      });
+        tronco: { x: e.tronco.x * CAMPO_SOPRO, z: e.tronco.z * CAMPO_SOPRO },
+        folhas: { x: (e.pontas.x - e.tronco.x) * CAMPO_SOPRO, z: (e.pontas.z - e.tronco.z) * CAMPO_SOPRO },
+        cortina: 0, pontas: 0,
+      }, 1, 0, 11.5, 12);
       // Sem a vibração das pontas (calma 0): só o empurrão.
       a.s = 0; a.c = 0;
       folha.push(dobraNoPonto(a, 7, 2.5, dir).z / (7 / 5) ** 2);
@@ -179,18 +182,6 @@ describe('B50b — a dobra: o peso das pontas e o avanço', () => {
     // A 30 % da subida, a folha já foi mais longe (relativo ao pico dela) que o tronco.
     const k = t.inicio + Math.round(0.3 * t.sobe / QUADRO);
     expect(folha[k] / f.pico).toBeGreaterThan(tronco[k] / t.pico + 0.1);
-  });
-
-  it('na rajada, as pontas ouvem mais contra o vento só na subida (o maior dos dois)', () => {
-    const dir = { x: 1, z: 0 };
-    const base = { fundo: 0.3, onda: 1, brisa: 0, sopro: { x: 0, z: 0 }, dir, tempo: 0, x: 0, z: 0, rigidez: 1 };
-    const sobe = dobraDaArvore({ ...base, rajada: 0.3, rajadaPontas: 0.9 });
-    expect(sobe.ax!).toBeGreaterThan(0);
-    const desce = dobraDaArvore({ ...base, rajada: 0.9, rajadaPontas: 0.3 });
-    expect(desce.ax).toBe(0);
-    // O tronco não muda com o avanço; a ponta anda a mais.
-    expect(sobe.dx).toBe(dobraDaArvore({ ...base, rajada: 0.3 }).dx);
-    expect(dobraNoPonto(sobe, 7, 2.5, dir).x).toBeGreaterThan(dobraNoPonto({ ...sobe, ax: 0 }, 7, 2.5, dir).x);
   });
 });
 
@@ -245,17 +236,18 @@ describe('B50b — a rajada (RAJADA FORTE AGORA e a série) não nasce empurrand
     expect(Math.max(...arvore)).toBeGreaterThan(0.9 * pg);
   });
 
-  it('o shader: vagas próprias das árvores, o avanço das pontas e a curva com os mesmos números', () => {
+  it('o shader: as vagas das árvores vão ao campo (B50c); o vértice lê as folhas e a cortina dele', () => {
     expect(UNIFORME_RAJADAS_ARVORE.value.length).toBe(RAJADAS_MAX * 4);
-    expect(GLSL_DOBRA_ARVORE).toContain(`uniform vec4 uRajadasArvore[${RAJADAS_MAX}];`);
-    expect(GLSL_DOBRA_ARVORE).toContain(`dDir * ${(DOBRA_RAJADA_ATRASO + DOBRA_RAJADA_AVANCO).toFixed(4)}`);
+    expect(DOBRA_RAJADA_ATRASO).toBeGreaterThan(0);
+    expect(GLSL_DOBRA_ARVORE).not.toContain('uRajadasArvore');
     expect(GLSL_DOBRA_ARVORE).toContain('dobraAvanco = ');
-    expect(GLSL_DOBRA_ARVORE).toContain('(dArv.xy + dobraAvanco * dPk)');
+    expect(GLSL_DOBRA_ARVORE).toContain('dobraAvanco * (dPk * min(dW, 1.0))');
     expect(GLSL_DOBRA_ARVORE.split('vec4 dobraDaArvoreK(')[1]).not.toContain('rajadaEm(');
     expect(GLSL_SOPRO).toContain('vec4 soproCopa(vec2 p)');
     expect(GLSL_SOPRO).toContain((EMPURRAO_ARVORE.atraso + EMPURRAO_ARVORE.volta).toFixed(4));
     expect(GLSL_SOPRO).toContain(EMPURRAO_FOLHAS.volta.toFixed(4));
-    // As cortinas do salgueiro: a rajada das árvores.
-    expect(GLSL_PENDULO_CORPO).toContain('rajadaArvoreEm(pendBase.xz)');
+    // As cortinas do salgueiro: o vento da cortina do campo (a mesma leitura da copa).
+    expect(GLSL_PENDULO_CORPO).toContain('dobraCortina');
+    expect(GLSL_PENDULO_CORPO).not.toContain('rajadaArvoreEm(');
   });
 });

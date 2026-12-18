@@ -340,6 +340,13 @@ export const OTIM = {
    */
   copaVentoNoVertice: true,
   /**
+   * B50c [medição]: o campo de vento das árvores (`sim/vento_arvores`, o AC14
+   * nº 1) avança a cada quadro na CPU e sobe a textura. Só o TESTE DE GPU
+   * desliga (etapa `arvores-campo-parado`): o campo congela no último quadro
+   * (as árvores param no lugar), e o negativo é o custo dele.
+   */
+  campoVentoArvores: true,
+  /**
    * AC14 [medição]: a copa T3 lê a sombra do sol com as 5 amostras do PCF (o
    * de hoje). Só o TESTE DE GPU desliga (etapa `copas-sombra-1-amostra`): uma
    * amostra, como a grama (D-L5).

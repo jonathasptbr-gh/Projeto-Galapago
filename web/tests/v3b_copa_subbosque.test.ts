@@ -308,8 +308,9 @@ describe('V3b (3) — copas na lei da altura, rígidas', () => {
       // B50: o termo por árvore só lê a base e a escala da instância, nunca o vértice.
       expect(v).toContain('vec4 dobraArv = dobraDaArvore(baseCopaMundo, rotCopa);');
       const termo = v.slice(v.indexOf('vec4 dobraDaArvoreK('), v.indexOf('vec3 dobraNoMundo('));
-      expect(termo).toContain('copaBrisa(dBase.xz)');
-      expect(termo).toContain('copaOnda(dBase)');
+      // B50c (AC14 nº 1): a brisa, as ondas, a rajada e o sopro foram ao campo (sim/vento_arvores); o termo o lê.
+      expect(termo).toContain('campoArvores(dBase.xz, dA, dB)');
+      expect(termo).not.toContain('copaBrisa(');
       expect(termo).not.toMatch(/position|transformed/);
       // Uma declaração só, mesmo com o pêndulo do salgueiro.
       expect(v.split('float copaBrisa(').length).toBe(2);

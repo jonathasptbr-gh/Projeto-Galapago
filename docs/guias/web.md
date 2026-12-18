@@ -1255,7 +1255,11 @@ quadros).
   contorno custa), copas fora do mapa
   de sombra (AC14: a cor fica; `copas` − esta = a copa na cor), copas sem o
   vento por árvore no vértice (AC14, `copaVentoNoVertice` desligada no bloco,
-  cor e pré-passe: o teto do vento calculado uma vez por árvore), copas com 1
+  cor e pré-passe: desde o B50c, o que sobrou do vento no vértice: a leitura
+  do campo e os pesos), o vento das árvores parado (B50c,
+  `arvores-campo-parado`: `campoVentoArvores` desligada no bloco, o campo
+  de [`sim/vento_arvores`](../../web/src/sim/vento_arvores.ts) congela;
+  negativa = o custo dele na CPU e a subida da textura), copas com 1
   amostra de sombra (AC14, `copaSombraCincoAmostras` desligada no bloco; as
   duas chaves de medição em
   [`flora_sombra_medicao.ts`](../../web/src/flora_sombra_medicao.ts) nascem

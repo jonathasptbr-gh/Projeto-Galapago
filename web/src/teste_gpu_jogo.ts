@@ -50,7 +50,7 @@ const CHAVES_OTIM = [
   'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
-  'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras',
+  'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'campoVentoArvores',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -347,6 +347,14 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'copas-sem-vento',
       rotulo: 'copas sem o vento por árvore no vértice (teto, AC14)',
       aplicar: () => trocarOtim({ copaVentoNoVertice: false }),
+    },
+    {
+      // B50c: o campo de vento das árvores (AC14 nº 1) para de avançar no bloco:
+      // nem a conta por célula na CPU nem a subida da textura. As árvores ficam
+      // paradas no último quadro. Negativo = o custo do campo.
+      id: 'arvores-campo-parado',
+      rotulo: 'vento das árvores parado (sem o campo na CPU, B50c)',
+      aplicar: () => trocarOtim({ campoVentoArvores: false }),
     },
     {
       // AC14: a copa T3 lê a sombra com 1 amostra (a grama já lê assim, D-L5),

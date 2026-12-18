@@ -3218,6 +3218,63 @@ inteira a folha chega a 25 % do pico ≥ 0,1 s antes do tronco; na rajada
 perto da partida a grama sobe em < 0,35 da volta e a árvore em > 0,6, sem
 degrau no primeiro quadro; o shader com as vagas, o avanço e os números).
 
+#### Acúmulo de energia, tronco rígido e o campo por árvore (B50c)
+
+Pedido do operador (TG1, 2026-12-17, sobre a 0.1.159): tronco grosso
+rígido e o movimento nas folhas; o vento **acumula energia** (empurrão bem
+mais lento e sem tranco, volta elástica e mais rápida); sem o "arco e
+flecha" das árvores altas (a copa parava e o corpo seguia curvando); força
+geral menor; salgueiro com pêndulo mais longo até a ponta fina, mais leve e
+com a volta lenta. Junto, a proposta nº 1 do [AC14](../estudos/flora-sombra/README.md).
+O que muda no que está acima (B50, B50b):
+
+- **O termo por árvore saiu do vértice** ([vento_arvores](../../web/src/sim/vento_arvores.ts),
+  [vista](../../web/src/vento_arvores_view.ts)): acumular pede estado, então
+  a CPU calcula o vento das árvores uma vez por **célula de 2 u** numa grade
+  de 32 × 32 presa ao mundo e dobrada como toro (a janela de 64 u anda com o
+  animal; a árvore fica sempre na mesma vaga), com as mesmas contas de antes
+  (a rajada das árvores 1,5 u atrás, `copaOnda`, `copaBrisa`, o sopro e a
+  batida). Sai numa textura `64 × 32` RGBA float (`uCampoArvores`, ligada em
+  `ligarVentoCopa`): o `dobraDaArvoreK` lê dois texels (`campoArvores`) e só
+  aplica a rigidez e a fase das pontas. A CPU leva ~0,2 ms por quadro num
+  desktop (32² células); o vértice não tem mais laço de rajada, brisa nem
+  sopro. A sombra das copas é guardada parada, então não muda.
+- **Acúmulo** (`ACUMULO`, `MOLA_TRONCO`): a força do tronco carrega com 2,4 s
+  e solta com 0,35 s, e uma mola de 2 s (0,42 do crítico) leva a árvore até
+  ela. Numa rajada em degrau: 50 % do empurrão em ~1,5 s (90 % em ~4,5 s),
+  a volta a 50 % em ~0,7 s, passando ~13 % do repouso antes de assentar.
+  O sopro e a batida somam por cima (× 0,75), com as curvas do B50b; a
+  batida vale na célula da árvore batida.
+- **Folhas** (`ACUMULO_FOLHAS`, `MOLA_FOLHAS`): uma camada leve à parte
+  (0,9 s / 0,35 s, mola de 1,1 s) somada × `pontaDaDobra` — saem antes do
+  tronco. O avanço das pontas na rajada (`DOBRA_RAJADA_AVANCO`) saiu.
+- **Força menor e rigidez mais forte:** tronco 0,26 u (era 0,5) e folhas
+  0,14 u por vento forte cheio à altura de 5 u, com teto macio (`tanh`) por
+  árvore; a rigidez é o **cubo** da esbeltez, entre 0,3 e 1,25 (era o
+  quadrado, 0,55–1,6), e as folhas e a vibração sentem só a raiz dela.
+- **Sem arco e flecha:** o peso da altura é `(h/5)²` até 5 u e daí a reta
+  tangente `2·h/5 − 1` (`pesoDaDobra`); as folhas não crescem acima de 5 u.
+  Antes, na árvore alta e esguia, o `(h/5)²` batia no teto de 1,2 u do
+  vértice a partir de ~6 u: o alto parava e o meio seguia. Agora até 10 u o
+  deslocamento cresce até o topo sem tocar o teto, e a forma é a mesma em
+  qualquer força.
+- **Salgueiro:** o vento das mechas vem do campo (`ACUMULO_CORTINA`: sobe
+  em ~1,1 s, volta com 3,4 s — o ar segura a mecha) e entra na inclinação e
+  no vaivém; o peso na mecha é `t^1,4` (era `t²`: o meio anda ~0,38 da
+  ponta), a cortina é mais solta (0,18) e mais lenta (ritmo 1,15), com
+  menos harmônico (0,15) e o atraso até a ponta de 0,9 rad.
+- **TESTE DE GPU:** etapa nova `arvores-campo-parado` (`OTIM.campoVentoArvores`
+  desligada no bloco: o campo congela; negativo = o custo dele); a
+  `copas-sem-vento` segue medindo o que sobrou do vento no vértice.
+
+Teste: [`b50c_vento_arvores.test.ts`](../../web/tests/b50c_vento_arvores.test.ts)
+(subida > 2 s até 90 % e sem tranco; volta mais rápida, passando do repouso
+e assentando; folhas antes do tronco; cortina com a volta > 2× a subida;
+tronco abaixo do B50; a grossa a < 0,3 da esguia e as folhas dela ainda
+mexendo; a árvore alta crescendo até o topo sem teto; a mesma forma em
+qualquer força; a vaga presa ao mundo; o módulo do GLSL igual ao do TS).
+Teste guiado: `b50c_vento_arvores`.
+
 Conferir no celular: perto do salgueiro, SOPRO DO PULO AGORA e RAJADA FORTE
 AGORA — a árvore não leva o tranco de uma vez: vai e volta no mesmo ritmo;
 as folhas e as pontas (e as cortinas) saem primeiro, o tronco logo depois.
