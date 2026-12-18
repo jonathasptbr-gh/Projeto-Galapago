@@ -96,6 +96,40 @@ async function abrirJogo(page, context, andamento = null) {
   return { errors, capturar, versaoJogo, cartao, progresso, abrirGuiados, responder, janelaParada };
 }
 
+// Os passos do 4 ao último, em trechos: cada teste retoma a sessão no começo
+// do trecho e avança passo a passo (o lugar que manda andar para no começo).
+// Os trechos se SOBREPÕEM em 1 passo (o último de um é o primeiro do seguinte):
+// toda fronteira é atravessada por AVANÇAR, como na sessão real (o lugar "o
+// mais perto até X m" parte de onde o passo anterior deixou), e só o 1º passo
+// de cada trecho sai do ponto de nascer.
+for (let a = 3, b = 0; b < SESSAO.length; a += TRECHO - 1) {
+  b = Math.min(SESSAO.length, a + TRECHO);
+  test(`testes guiados: passos ${a + 1} a ${b} de ${SESSAO.length}`, async ({ page, context }) => {
+    const { errors, cartao, progresso, abrirGuiados } = await abrirJogo(page, context, { atual: SESSAO[a].chave, respostas: {} });
+    const total = SESSAO.length;
+    await abrirGuiados();
+    await expect(page.locator('#guiadosComecar')).toHaveText(`CONTINUAR · PASSO ${a + 1} DE ${total}`);
+    await page.locator('#guiadosComecar').click();
+    for (let n = a; n < b; n++) {
+      await test.step(`passo ${n + 1}: ${SESSAO[n].chave}`, async () => {
+        await expect(progresso).toHaveText(new RegExp(`^PASSO ${n + 1} DE ${total} · `));
+        await expect(cartao).toHaveAttribute('data-passo', SESSAO[n].chave);
+        if (SESSAO[n].lugar) await expect(cartao).toHaveAttribute('data-lugar', SESSAO[n].lugar);
+        // Lugares cujo botão manda andar (nado, ponte, corrida): o teste para no começo.
+        if (['nado-rio', 'nado-lago', 'ponte', 'arvore'].includes(await cartao.getAttribute('data-lugar'))) {
+          await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.rota.length), { timeout: 10_000 }).toBe(0);
+        }
+        if (n + 1 < b) await page.locator('#guiadoAvancar').click();
+      });
+    }
+    if (b === total) await expect(page.locator('#guiadoAvancar')).toHaveText('FIM');
+    expect(errors).toEqual([]);
+  });
+}
+
+// O teste de ponta a ponta vem DEPOIS dos trechos: o CI divide o arquivo em 2
+// shards pela ordem (`--fully-parallel --shard n/2`), e o mais longo fica com
+// os trechos do fim, não com os do começo (shards de ~4 trechos cada lado).
 test('testes guiados: a sessão de ponta a ponta — sair e continuar, retomar no último passo, um resultado só', async ({ page, context }) => {
   const { errors, capturar, versaoJogo, cartao, progresso, abrirGuiados, responder, janelaParada } = await abrirJogo(page, context);
   let total = 0;
@@ -224,30 +258,3 @@ test('testes guiados: a sessão de ponta a ponta — sair e continuar, retomar n
 
   expect(errors).toEqual([]);
 });
-
-// Os passos do 4 ao último, em trechos: cada teste retoma a sessão no começo
-// do trecho e avança passo a passo (o lugar que manda andar para no começo).
-for (let a = 3; a < SESSAO.length; a += TRECHO) {
-  const b = Math.min(SESSAO.length, a + TRECHO);
-  test(`testes guiados: passos ${a + 1} a ${b} de ${SESSAO.length}`, async ({ page, context }) => {
-    const { errors, cartao, progresso, abrirGuiados } = await abrirJogo(page, context, { atual: SESSAO[a].chave, respostas: {} });
-    const total = SESSAO.length;
-    await abrirGuiados();
-    await expect(page.locator('#guiadosComecar')).toHaveText(`CONTINUAR · PASSO ${a + 1} DE ${total}`);
-    await page.locator('#guiadosComecar').click();
-    for (let n = a; n < b; n++) {
-      await test.step(`passo ${n + 1}: ${SESSAO[n].chave}`, async () => {
-        await expect(progresso).toHaveText(new RegExp(`^PASSO ${n + 1} DE ${total} · `));
-        await expect(cartao).toHaveAttribute('data-passo', SESSAO[n].chave);
-        if (SESSAO[n].lugar) await expect(cartao).toHaveAttribute('data-lugar', SESSAO[n].lugar);
-        // Lugares cujo botão manda andar (nado, ponte, corrida): o teste para no começo.
-        if (['nado-rio', 'nado-lago', 'ponte', 'arvore'].includes(await cartao.getAttribute('data-lugar'))) {
-          await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.rota.length), { timeout: 10_000 }).toBe(0);
-        }
-        if (n + 1 < b) await page.locator('#guiadoAvancar').click();
-      });
-    }
-    if (b === total) await expect(page.locator('#guiadoAvancar')).toHaveText('FIM');
-    expect(errors).toEqual([]);
-  });
-}
