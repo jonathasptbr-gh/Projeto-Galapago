@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { GLSL_PENDULO_CORPO, GLSL_PENDULO_FUNCOES, GLSL_PENDULO_TOPO } from './sim/pendulo';
 import type { WindUniforms } from './world';
+import { UNIFORME_SOPRO_ANTES } from './vento_arvores_view';
 
 /** A linha da dobra da copa (`world.makeLeafMaterial`, B50), depois da qual o pêndulo entra. */
 export const ANCORA_COPA = 'transformed += dobraCopa;';
@@ -39,6 +40,7 @@ export function aplicarPendulo(mat: THREE.Material, wind: WindUniforms, vento: U
     shader.uniforms.uBrisas = vento.uBrisas;
     shader.uniforms.uVentoBase = vento.uVentoBase;
     shader.uniforms.uSopro = vento.uSopro ?? { value: new Float32Array(8) };
+    shader.uniforms.uSoproAntes = UNIFORME_SOPRO_ANTES; // B50e: os sopros que perderam a vaga somam
     if (!shader.vertexShader.includes(ANCORA_COPA)) throw new Error('pêndulo: o material não é a copa rígida');
     // V3b: a copa com brisa já trouxe o `ventoPorte` e os uniformes; só falta o atributo.
     const topo = shader.vertexShader.includes('float ventoPorte(') ? 'attribute vec3 aPendulo;\n' : GLSL_PENDULO_TOPO;

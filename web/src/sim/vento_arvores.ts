@@ -42,6 +42,19 @@
  * dobra pela ALTURA EFETIVA (`alturaDoSopro`, `sim/sopro`): a copa da árvore
  * alta quase não o sente. O vento do clima (e a batida) segue em `A`, igual.
  * `C` só é lido onde `B.z` marca sopro (fora dele, nenhum texel a mais).
+ *
+ * **B50e (operador, 2026-12-18, sobre a 0.1.172): sem interromper a
+ * animação.** "Novos pulos ou ventos durante o processo de movimento fazem a
+ * animação da árvore cancelar." O `uSopro` tem UMA vaga: o pulo novo trocava
+ * o sopro antigo (a curva dele, no meio, caía a zero num quadro — a árvore
+ * pulava de volta ao repouso e recomeçava); a batida na mesma árvore
+ * reiniciava a idade dela, e a batida nova tomava a vaga da mais velha. Agora
+ * o campo guarda o que saiu (`herdar`): o sopro (ou a batida) que perdeu a
+ * vaga antes de assentar segue a curva dele aqui até o fim, e o novo SOMA por
+ * cima. Como cada curva sai parada (posição e velocidade zero), a soma é
+ * contínua em posição e velocidade: a árvore volta a pendular de onde estava.
+ * Um sopro sozinho dá a mesma curva de antes. As cortinas do salgueiro somam
+ * os dois sopros antigos mais novos (`soproAntes`, o uniforme `uSoproAntes`).
  */
 import {
   DOBRA_RAJADA_ATRASO, PONTA_CALMA, PONTA_FUNDO_CHEIO, PONTA_GANHO, forteDaArvore,
@@ -50,7 +63,9 @@ import { ALTURA_COPA, COPA_FLEXIVEL, COPA_TETO, RIGIDEZ_LENHOSA, ondaDaCopa } fr
 import { BRISA_CHEIA, partesDoVento, rajadaEm } from './vento_porte';
 import { BRISA_RAIO, BRISA_TRANCO, BRISAS_MAX } from './brisas';
 import { envelopeDoSopro, leiDaAltura } from './resposta_altura';
-import { BATIDA_VAGAS, empurraoDasParcelas, parcelaDoSopro, parcelasDaBatida, type Parcela } from './sopro';
+import {
+  BATIDA_VAGAS, SOPRO_VIDA_ARVORE, empurraoDasParcelas, parcelaDoSopro, parcelasDaBatida, type Parcela,
+} from './sopro';
 
 /**
  * Células por lado do campo (potência de 2: o módulo no shader é exato). A
@@ -106,6 +121,53 @@ export const TEXELS = 3;
 const ESTADO = 14;
 /** O passo máximo da integração (s): quadro longo é partido. */
 const PASSO_MAX = 1 / 30;
+
+/** B50e: quantos sopros (e batidas) que perderam a vaga o campo segue até assentarem. */
+export const HERDADOS_MAX = 4;
+/** B50e: quantos sopros antigos as cortinas do salgueiro somam (`uSoproAntes`, 8 números cada). */
+export const SOPROS_ANTES_CORTINA = 2;
+
+/**
+ * B50e: o que saiu da vaga. `antes` são os blocos de 8 números (a forma do
+ * `uSopro` e de cada vaga do `uBatida`: 4 de lugar, idade, força, alcance, 0)
+ * vivos no quadro anterior; `agora`, os de agora. O bloco que continua (mesmo
+ * lugar, idade que não voltou) segue; o que sumiu ou recomeçou antes de
+ * assentar vai para `herdados`, envelhecido `dt` — o campo segue a curva dele
+ * até o fim. Devolve a lista (a mesma, alterada; no máximo `HERDADOS_MAX`, sai
+ * a mais velha).
+ */
+export function herdar(antes: ArrayLike<number>, agora: ArrayLike<number>, dt: number, herdados: Float32Array[]): Float32Array[] {
+  const passo = Math.max(0, Number.isFinite(dt) ? dt : 0);
+  for (let i = 0; i + 8 <= antes.length; i += 8) {
+    if (!(antes[i + 5] > 0)) continue;
+    const idade = antes[i + 4] + passo;
+    if (!(idade < SOPRO_VIDA_ARVORE)) continue;
+    let segue = false;
+    for (let j = 0; j + 8 <= agora.length && !segue; j += 8) {
+      segue = agora[j + 5] > 0 && agora[j + 4] >= antes[i + 4] - 1e-6
+        && Math.abs(agora[j] - antes[i]) < 1e-4 && Math.abs(agora[j + 1] - antes[i + 1]) < 1e-4
+        && Math.abs(agora[j + 2] - antes[i + 2]) < 1e-4 && Math.abs(agora[j + 3] - antes[i + 3]) < 1e-4;
+    }
+    if (segue) continue;
+    const h = Float32Array.from({ length: 8 }, (_, k) => antes[i + k]);
+    h[4] = idade;
+    herdados.push(h);
+    if (herdados.length > HERDADOS_MAX) {
+      let v = 0;
+      for (let k = 1; k < herdados.length; k++) if (herdados[k][4] > herdados[v][4]) v = k;
+      herdados.splice(v, 1);
+    }
+  }
+  return herdados;
+}
+
+/** B50e: os herdados envelhecem `dt`; os que assentaram saem. */
+export function envelhecer(herdados: Float32Array[], dt: number): Float32Array[] {
+  const passo = Math.max(0, Number.isFinite(dt) ? dt : 0);
+  for (const h of herdados) h[4] += passo;
+  for (let i = herdados.length - 1; i >= 0; i--) if (!(herdados[i][4] < SOPRO_VIDA_ARVORE)) herdados.splice(i, 1);
+  return herdados;
+}
 
 const clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x);
 const modN = (i: number): number => ((i % CAMPO_LADO) + CAMPO_LADO) % CAMPO_LADO;
@@ -173,6 +235,18 @@ export class CampoVentoArvores {
   private readonly brisas = new Float64Array(BRISAS_MAX * 4);
   /** Células calculadas no último passo (medição). */
   celulas = 0;
+  /** B50e: os sopros e as batidas que perderam a vaga e ainda não assentaram (`herdar`). */
+  private readonly soprosHerdados: Float32Array[] = [];
+  private readonly batidasHerdadas: Float32Array[] = [];
+  private readonly ultimoSopro = new Float32Array(8);
+  private readonly ultimaBatida = new Float32Array(8 * BATIDA_VAGAS);
+  /** B50e: os sopros antigos mais novos (`SOPROS_ANTES_CORTINA` × 8 números): as cortinas do salgueiro os somam. */
+  readonly soproAntes = new Float32Array(8 * SOPROS_ANTES_CORTINA);
+
+  /** B50e: quantos sopros e batidas antigos o campo ainda segue (medição e testes). */
+  get herdados(): number {
+    return this.soprosHerdados.length + this.batidasHerdadas.length;
+  }
 
   /** A vaga (índice de célula) do ponto (x, z) do mundo. */
   static vaga(x: number, z: number): number {
@@ -194,14 +268,30 @@ export class CampoVentoArvores {
     const resta = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.25);
     const n = Math.max(1, Math.ceil(resta / PASSO_MAX - 1e-9));
     const h = resta / n;
+    // B50e: o que perdeu a vaga neste quadro segue a curva dele aqui (o novo soma por cima).
+    envelhecer(this.soprosHerdados, resta);
+    envelhecer(this.batidasHerdadas, resta);
+    herdar(this.ultimoSopro, e.sopro, resta, this.soprosHerdados);
+    if (e.batida) herdar(this.ultimaBatida, e.batida, resta, this.batidasHerdadas);
+    else herdar(this.ultimaBatida, [], resta, this.batidasHerdadas);
+    for (let k = 0; k < 8; k++) this.ultimoSopro[k] = Number(e.sopro[k]) || 0;
+    for (let k = 0; k < this.ultimaBatida.length; k++) this.ultimaBatida[k] = e.batida ? Number(e.batida[k]) || 0 : 0;
+    this.soproAntes.fill(0);
+    for (let k = 0; k < Math.min(SOPROS_ANTES_CORTINA, this.soprosHerdados.length); k++) {
+      this.soproAntes.set(this.soprosHerdados[this.soprosHerdados.length - 1 - k], k * 8);
+    }
     // A batida vale na célula da árvore batida (o raio dela, 0,9 u, cabe numa célula).
-    const batidas: { vaga: number; x: number; z: number }[] = [];
+    const batidas: { vaga: number; x: number; z: number; d: ArrayLike<number> }[] = [];
     if (e.batida) {
       for (let i = 0; i < BATIDA_VAGAS; i++) {
-        if (e.batida[i * 8 + 5] > 0) batidas.push({ vaga: CampoVentoArvores.vaga(e.batida[i * 8], e.batida[i * 8 + 1]), x: e.batida[i * 8], z: e.batida[i * 8 + 1] });
+        if (e.batida[i * 8 + 5] > 0) {
+          batidas.push({ vaga: CampoVentoArvores.vaga(e.batida[i * 8], e.batida[i * 8 + 1]), x: e.batida[i * 8], z: e.batida[i * 8 + 1], d: Array.prototype.slice.call(e.batida, i * 8, i * 8 + 8) as number[] });
+        }
       }
     }
-    const soproVivo = e.sopro[5] > 0;
+    for (const b of this.batidasHerdadas) batidas.push({ vaga: CampoVentoArvores.vaga(b[0], b[1]), x: b[0], z: b[1], d: b });
+    const sopros: ArrayLike<number>[] = e.sopro[5] > 0 ? [e.sopro, ...this.soprosHerdados] : this.soprosHerdados;
+    const soproVivo = sopros.length > 0;
     const dx = e.dir.x, dz = e.dir.z;
     const fundo = Number.isFinite(e.fundo) ? Math.max(0, e.fundo) : 0;
     const forteCortina = partesDoVento(fundo).forte;
@@ -261,7 +351,7 @@ export class CampoVentoArvores {
         const cort = Math.min(CORTINA_TETO, raj + forteCortina + CORTINA_BRISA * Math.min(1, somaR));
         // A batida (com a mola dela), por cima do acúmulo, em A.
         parcelas.length = 0;
-        for (const b of batidas) if (b.vaga === vaga && e.batida) parcelas.push(...parcelasDaBatida(e.batida, b.x, b.z));
+        for (const b of batidas) if (b.vaga === vaga) parcelas.push(...parcelasDaBatida(b.d, b.x, b.z));
         let stx = 0, stz = 0, spx = 0, spz = 0, mSopro = 0;
         if (parcelas.length) {
           const emp = empurraoDasParcelas(parcelas);
@@ -270,10 +360,19 @@ export class CampoVentoArvores {
           mSopro = Math.hypot(emp.tronco.x, emp.tronco.z);
         }
         // B50d: o sopro do pulo e do bote, à parte (C): o vértice o dobra pela altura.
+        // B50e: os sopros que perderam a vaga somam as curvas deles (não somem no meio).
         let ctx = 0, ctz = 0, cfx = 0, cfz = 0;
-        const ps = soproVivo ? parcelaDoSopro(e.sopro, x, z) : null;
+        let ps = false;
+        if (soproVivo) {
+          parcelas.length = 0;
+          for (const d of sopros) {
+            const q = parcelaDoSopro(d, x, z);
+            if (q) parcelas.push(q);
+          }
+          ps = parcelas.length > 0;
+        }
         if (ps) {
-          const emp = empurraoDasParcelas([ps]);
+          const emp = empurraoDasParcelas(parcelas);
           ctx = emp.tronco.x * CAMPO_SOPRO; ctz = emp.tronco.z * CAMPO_SOPRO;
           cfx = (emp.pontas.x - emp.tronco.x) * CAMPO_SOPRO; cfz = (emp.pontas.z - emp.tronco.z) * CAMPO_SOPRO;
           mSopro += Math.hypot(emp.tronco.x, emp.tronco.z);

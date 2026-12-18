@@ -31,7 +31,7 @@
  * `tools/flora/geometry.mjs`), atributo `aPendulo` no jogo.
  */
 import { GLSL_VENTO_PORTE, partesDoVento, type Porte } from './vento_porte';
-import { CORTINA_BRISA, CORTINA_TETO } from './vento_arvores';
+import { CORTINA_BRISA, CORTINA_TETO, SOPROS_ANTES_CORTINA } from './vento_arvores';
 import {
   SOPRO_CRISTA, SOPRO_VELOCIDADE, SOPRO_VIDA, SOPRO_VOLTA, SOPRO_VOLTA_ATRAS, soproEm,
 } from './sopro';
@@ -154,8 +154,18 @@ export function atrasoDaMecha(fase: number): number {
  * volta) atrasada pela fase da mecha. `d` são os 8 números de `uSopro`.
  */
 export function soproNaCortina(
-  d: ArrayLike<number>, x: number, z: number, comprimento: number, fase: number,
+  d: ArrayLike<number>, x: number, z: number, comprimento: number, fase: number, antes?: ArrayLike<number>,
 ): { x: number; z: number } {
+  // B50e: os sopros que perderam a vaga (`uSoproAntes`, 8 números cada) somam.
+  if (antes && antes.length >= 8) {
+    const s = soproNaCortina(d, x, z, comprimento, fase);
+    for (let i = 0; i + 8 <= antes.length; i += 8) {
+      const a = soproNaCortina(Array.prototype.slice.call(antes, i, i + 8) as number[], x, z, comprimento, fase);
+      s.x += a.x;
+      s.z += a.z;
+    }
+    return s;
+  }
   const atrasado = Array.from(d);
   atrasado[4] = d[4] - atrasoDaMecha(fase);
   if (!(atrasado[4] >= 0)) return { x: 0, z: 0 };
@@ -184,12 +194,12 @@ ${GLSL_VENTO_PORTE}`;
  * vez por programa (o `pendulo_view` põe antes do `main`).
  */
 export const GLSL_PENDULO_FUNCOES = `
-vec2 pendSopro(vec2 p, float atraso) {
-  vec4 s1 = uSopro[1];
+uniform vec4 uSoproAntes[${2 * SOPROS_ANTES_CORTINA}];
+vec2 pendSoproDe(vec4 s0, vec4 s1, vec2 p, float atraso) {
   float idade = s1.x - atraso;
   if (s1.y <= 0.0 || idade < 0.0 || idade >= ${f4(SOPRO_VIDA)}) return vec2(0.0);
-  vec2 sa = uSopro[0].xy;
-  vec2 sab = uSopro[0].zw - sa;
+  vec2 sa = s0.xy;
+  vec2 sab = s0.zw - sa;
   float st = clamp(dot(p - sa, sab) / max(dot(sab, sab), 1e-4), 0.0, 1.0);
   vec2 sd = p - (sa + sab * st);
   float sr = length(sd);
@@ -201,6 +211,12 @@ vec2 pendSopro(vec2 p, float atraso) {
   float sk = s1.y * sOnda * (1.0 - smoothstep(${f4(0.35 * SOPRO_VIDA)}, ${f4(SOPRO_VIDA)}, idade))
     * (1.0 - smoothstep(0.55 * s1.z, s1.z, sr));
   return sd / sr * sk;
+}
+// B50e: o sopro novo soma aos que perderam a vaga (sim/vento_arvores, herdar): a onda deles não some no meio.
+vec2 pendSopro(vec2 p, float atraso) {
+  vec2 s = pendSoproDe(uSopro[0], uSopro[1], p, atraso);
+${Array.from({ length: SOPROS_ANTES_CORTINA }, (_, k) => `  if (uSoproAntes[${2 * k + 1}].y > 0.0) s += pendSoproDe(uSoproAntes[${2 * k}], uSoproAntes[${2 * k + 1}], p, atraso);`).join('\n')}
+  return s;
 }
 `;
 

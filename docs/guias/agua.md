@@ -3371,6 +3371,40 @@ sobe sem parar no pulo e na rajada em degrau; a força e a altura efetiva
 pela altura; topo de 15 u < 1/4 do que era, igual abaixo de 2 u, o clima
 igual; o sopro no 3º texel com a marca; o GLSL). Teste guiado: `b50d_vento`.
 
+#### Sem interromper a animação (B50e)
+
+Pedido do operador (2026-12-18, sobre a 0.1.172): "novos pulos ou ventos
+durante o processo de movimento fazem a animação da árvore cancelar; ela
+deve apenas balançar novamente pendulando".
+
+- **A causa:** o `uSopro` tem **uma vaga** (`soproBote` no `main`): o pulo,
+  o bote ou o SOPRO DO PULO AGORA novos trocavam o sopro antigo, e a curva
+  dele (no meio do balanço) caía a zero num quadro — a árvore voltava de uma
+  vez e recomeçava. A batida fazia o mesmo: bater de novo na mesma árvore
+  reiniciava a idade (`baterArvore`), e a 3ª árvore batida tomava a vaga da
+  mais velha. A rajada do clima não cortava (o acúmulo e a mola do campo já
+  guardam o estado).
+- **Agora** o campo ([vento_arvores](../../web/src/sim/vento_arvores.ts))
+  guarda o que perdeu a vaga (`herdar`): o bloco do quadro anterior que não
+  continua (lugar diferente ou idade que voltou) e ainda não assentou segue
+  aqui, envelhecendo (`envelhecer`), até `SOPRO_VIDA_ARVORE`; até
+  `HERDADOS_MAX` (4) sopros e 4 batidas. As parcelas de todos somam na
+  célula (`empurraoDasParcelas`, com o teto de sempre). Cada curva sai
+  parada (posição e velocidade zero), então a soma é contínua: a árvore
+  segue de onde estava e balança de novo. Um sopro sozinho dá a mesma curva.
+- **As cortinas do salgueiro** leem o sopro direto no vértice (`pendSopro`):
+  o campo passa os dois sopros antigos mais novos em `uSoproAntes`
+  (`soproAntes`, 2 × 8 números) e o pêndulo soma cada um só quando vivo
+  (teste de uniforme: sem sopro antigo, nenhuma conta a mais).
+- **Fora do escopo:** a grama e a flora baixa ainda leem só o sopro mais
+  novo (a onda dela é curta, 1,7 s).
+
+Teste: [`b50e_vento_continuo.test.ts`](../../web/tests/b50e_vento_continuo.test.ts)
+(dois e quatro pulos seguidos: sem degrau de posição nem de velocidade no
+tronco e nas folhas; o segundo soma e tudo assenta; a cortina contínua; a
+batida de novo e a vaga tomada; a rajada que reforça ou some; `herdar`).
+Teste guiado: passo `sem-interromper` no `b50d_vento`.
+
 ## Hastes espaçadas no cartão do junco (lote L12: B23)
 
 Pedido do operador (2026-12-14, depois do L7): com o traço grosso da R6b, as

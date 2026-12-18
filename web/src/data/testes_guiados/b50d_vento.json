@@ -1,6 +1,6 @@
 {
   "lote": "B50d",
-  "titulo": "vento sem a parada, altura do vento e linhas retas",
+  "titulo": "vento sem a parada, altura do vento, linhas retas e sem interromper (B50e)",
   "versao": "0.1.170",
   "passos": [
     {
@@ -43,6 +43,20 @@
         { "rotulo": "Ainda serpenteiam", "descricao": "Ainda ondulam de lado." },
         { "rotulo": "Duras demais", "descricao": "Retas como risco de régua; falta um pouco de curva." },
         { "rotulo": "Fim estranho", "descricao": "O alargamento do fim chama atenção ou some cedo demais." }
+      ]
+    },
+    {
+      "id": "sem-interromper",
+      "lugar": "salgueiro",
+      "momento": "sopro-pulo",
+      "hora": 11,
+      "texto": "B50e. Pule várias vezes seguidas perto do salgueiro e de uma árvore alta (ou SOPRO DO PULO AGORA de novo enquanto ela balança) e corra contra uma árvore duas vezes. Antes, o pulo novo cancelava o balanço: a árvore voltava de repente ao lugar e recomeçava. Agora o novo vento soma ao movimento em que ela está: a árvore, as folhas e as cortinas seguem de onde estavam e balançam de novo, pendulando, sem salto.",
+      "pergunta": "Com pulos seguidos, a árvore segue balançando sem ser interrompida?",
+      "opcoes": [
+        { "rotulo": "Sem interromper", "descricao": "Cada pulo soma ao balanço; nada volta de repente nem recomeça.", "recomendada": true },
+        { "rotulo": "Ainda corta", "descricao": "A árvore ou as cortinas ainda voltam de uma vez quando vem o pulo novo." },
+        { "rotulo": "Soma demais", "descricao": "Contínuo, mas com vários pulos a árvore inclina demais." },
+        { "rotulo": "Só as cortinas", "descricao": "O tronco e a copa ficaram bons; as cortinas do salgueiro ainda saltam." }
       ]
     }
   ]

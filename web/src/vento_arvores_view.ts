@@ -22,6 +22,12 @@ textura.needsUpdate = true;
 /** O uniforme `uCampoArvores` (o mesmo objeto em todos os materiais). */
 export const UNIFORME_CAMPO_ARVORES = { value: textura };
 
+/**
+ * B50e: os sopros que perderam a vaga do `uSopro` e ainda vivem (o mesmo
+ * array do campo, cheio a cada passo): as cortinas do salgueiro os somam.
+ */
+export const UNIFORME_SOPRO_ANTES = { value: CAMPO_ARVORES.soproAntes };
+
 /** Medição: o tempo (ms) do último passo do campo na CPU. */
 export const estadoCampoArvores = { ms: 0, celulas: 0 };
 
