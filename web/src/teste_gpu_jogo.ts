@@ -51,7 +51,7 @@ const CHAVES_OTIM = [
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
   'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'campoVentoArvores',
-  'aguaCodigoR8B45', 'aguaCausticasNoShader', 'aguaReflexoDesfoque', 'aguaReflexo16Passos', 'aguaPocasComRaio',
+  'aguaCodigoR8B45', 'aguaCausticasNoShader', 'aguaCausticaNova', 'aguaReflexoDesfoque', 'aguaReflexo16Passos', 'aguaPocasComRaio',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -145,6 +145,7 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     'agua-reflexo-sem-desfoque': p.reflexoAgua === 'cheio',
     'agua-sem-refracao': p.refracaoAgua,
     'agua-sem-causticas': p.causticas,
+    'agua-caustica-nova': p.causticas,
     'agua-chuva-1-camada': p.fluidezAgua.aneisChuva > 1,
     'agua-pocas-so-ceu': p.reflexoAgua !== 'ceu',
   };
@@ -189,6 +190,11 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'agua-sem-causticas',
       rotulo: 'água: sem cáusticas (programa sem elas, AC16)',
       aplicar: () => trocarOtim({ aguaCausticasNoShader: false }),
+    },
+    {
+      id: 'agua-caustica-nova',
+      rotulo: 'água: cáustica nova, textura em 2 leituras (AC16)',
+      aplicar: () => trocarOtim({ aguaCausticaNova: true }),
     },
     {
       // Mesma imagem: o ANTIGO é fixo e os ramos do R8/B45 nunca rodam.

@@ -72,13 +72,11 @@ describe('água A5 — fluidez: regras puras', () => {
       { tipo: 'tronco_caido', x: 9.6, z: 3, escala: [1, 1, 1] },
     ];
     const obs = obstaculosNaAgua(itens, agua);
-    // AG1: o ponto do obstáculo é o meio da seção (o tronco sem base: a cápsula toda, da raiz a +3,7).
-    expect(obs[0].x).toBe(10.2);
-    expect(obs[1].x).toBeCloseTo(9.6 + 3.7 / 2, 6);
+    expect(obs.map((o) => o.x)).toEqual([10.2, 9.6]);
     expect(obs[0].raio).toBeCloseTo(0.22, 6);
-    expect(obstaculosPerto(obs, 11.45, 3, 1)).toEqual([obs[1]]);
-    // (11,45; 3) está a 11,84 da origem; (10,2; 0) a 10,2.
-    expect(obstaculosPerto(obs, 0, 0, 5)).toEqual([obs[0], obs[1]]);
+    expect(obstaculosPerto(obs, 9.6, 3, 1)).toEqual([obs[1]]);
+    // (9,6; 3) está a 10,06 da origem; (10,2; 0) a 10,2.
+    expect(obstaculosPerto(obs, 0, 0, 5)).toEqual([obs[1], obs[0]]);
     expect(obstaculosPerto(obs, 0, 0, 0)).toEqual([]);
   });
 });
@@ -211,7 +209,7 @@ describe('água A5 — fluidez no desenho e nos perfis', () => {
     expect(f).toContain('aguaRuidoF(material * 7.0)');
     const inclinacao = f.indexOf('normalAgua.xz += aguaRastroInclinacao');
     expect(inclinacao).toBeGreaterThan(0);
-    expect(inclinacao).toBeLessThan(f.indexOf('vec2 pn = vAguaXZ'));
+    expect(inclinacao).toBeLessThan(f.indexOf('vec2 pc = vAguaXZ'));
     expect(inclinacao).toBeLessThan(f.indexOf('vec3 normalRef ='));
     expect(f).toContain('length(aguaRastroInclinacao) / (uAguaR8.x > 1.5 ? 0.22 : 0.14)');
     expect(f).toContain('float espumaRastro');

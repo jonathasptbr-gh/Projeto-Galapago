@@ -44,8 +44,9 @@ describe('B45c — o rio de antes como padrão', () => {
 
   it('o laço dos obstáculos e dos epicentros do ANTIGO é o da 0.1.106', () => {
     const { f } = fragmento();
-    // AG1: a seção (cápsula) no lugar do círculo; o rastro A8c pela correnteza do fragmento.
-    expect(f).toContain('float compRastro = meiaO * (1.5 + 4.0 * corre);');
+    // O círculo (x, z, raio) e o rastro A8c pela correnteza do fragmento.
+    expect(f).toContain('vec3 o = vec3(uAguaObstSeg[k].xy, uAguaObstFlu[k].w);');
+    expect(f).toContain('float compRastro = o.z * (1.5 + 4.0 * corre);');
     // Os epicentros fora do B45: deriva, abertura e espuma de antes.
     expect(f).toContain(': dirF * (vel * ');
     expect(f).toContain('(rB45 ? 0.75 : (andou ? 0.48 : 0.55))');
@@ -58,16 +59,21 @@ describe('B45c — o rio de antes como padrão', () => {
     expect(u.uAguaCriaV2.value).toMatchObject({ x: 0, y: 0, z: 0, w: 0 });
   });
 
-  it('AG1: a lista do ANTIGO é a da seção na linha d\'água (sai a da 0.1.106)', () => {
-    // Água só em x > 2: o tronco (raiz em 0, ponta em +X) toca pela cápsula, não pela raiz — agora entra.
+  it('a lista de obstáculos do ANTIGO é a da 0.1.106 (centro e quatro pontos da pegada)', () => {
+    // Água só em x > 2: o tronco (raiz em 0, ponta em +X) toca pela cápsula, não pela raiz.
     const agua = (x: number): unknown => (x > 2 ? { nivel: 0 } : null);
     const tronco = { tipo: 'tronco_caido', malha: 'Troncos_caidos', giro: 0, x: 0, z: 0, escala: [1, 1, 1] };
     const so = obstaculosNaAgua([tronco], agua);
     expect(so).toHaveLength(1);
-    expect(obstaculosDoModo(so, true)).toHaveLength(1);
-    // Pedra afundada demais: sem seção, fora de todos (antes, o círculo do raio todo no ANTIGO).
+    expect(so[0].foraDoAntigo).toBe(true);
+    expect(obstaculosDoModo(so, true)).toHaveLength(0);
+    expect(obstaculosDoModo(so, false)).toHaveLength(1);
+    // Pedra afundada demais: sem seção (fora do R8/B45), mas na lista antiga.
     const pedra = { tipo: 'rocha', x: 0, z: 0, escala: [0.5, 0.5, 0.5], y: -3 };
-    expect(obstaculosNaAgua([pedra], () => ({ nivel: 0 }))).toEqual([]);
+    const funda = obstaculosNaAgua([pedra], () => ({ nivel: 0 }));
+    expect(funda).toMatchObject([{ x: 0, z: 0, soAntigo: true }]);
+    expect(obstaculosDoModo(funda, true)).toHaveLength(1);
+    expect(obstaculosDoModo(funda, false)).toHaveLength(0);
     // Na água de verdade, a mesma pedra entra nas duas.
     const meia = obstaculosNaAgua([{ ...pedra, y: -0.1 }], () => ({ nivel: 0 }));
     expect(obstaculosDoModo(meia, true)).toHaveLength(1);

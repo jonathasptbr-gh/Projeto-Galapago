@@ -74,6 +74,7 @@ function resolver(frag: string): string {
 afterEach(() => {
   OTIM.aguaCodigoR8B45 = true;
   OTIM.aguaCausticasNoShader = true;
+  OTIM.aguaCausticaNova = false;
   OTIM.aguaReflexoDesfoque = true;
   OTIM.aguaReflexo16Passos = false;
   OTIM.aguaPocasComRaio = true;
@@ -81,24 +82,23 @@ afterEach(() => {
 
 describe('AC16 — chaves de medição da água', () => {
   it('nascem no padrão de hoje e não mudam a chave de programa', () => {
-    expect([OTIM.aguaCodigoR8B45, OTIM.aguaCausticasNoShader, OTIM.aguaReflexoDesfoque, OTIM.aguaReflexo16Passos])
-      .toEqual([true, true, true, false]);
-    expect('aguaCausticaNova' in OTIM).toBe(false);
+    expect([OTIM.aguaCodigoR8B45, OTIM.aguaCausticasNoShader, OTIM.aguaCausticaNova, OTIM.aguaReflexoDesfoque, OTIM.aguaReflexo16Passos])
+      .toEqual([true, true, false, true, false]);
     expect(estadoChavesDaAgua()).toBe('');
-    expect(definesDaAgua()).toBe('#define AGUA_R8_B45\n#define AGUA_CAUSTICA\n#define AGUA_REF_DESFOQUE\n');
+    expect(definesDaAgua()).toBe('#define AGUA_R8_B45\n#define AGUA_CAUSTICA_RUIDO\n#define AGUA_REF_DESFOQUE\n');
     const m = materialAguaRasa(undefined, { contorno: true, fixa: true });
     expect(m.customProgramCacheKey()).not.toContain('ac16');
   });
 
-  it('no padrão, o fragmento resolvido tem R8, B45, a cáustica NOVA (AG1: fixa) e o desfoque', () => {
+  it('no padrão, o fragmento resolvido tem os trechos de antes (R8, B45, a cáustica de ruído, o desfoque)', () => {
     const f = resolver(compilar(materialAguaRasa(undefined, { contorno: true })).fragmentShader);
     expect(f).toContain('bool rB45 = uAguaR8.x > 1.5;');
     expect(f).toContain('aguaObstaculoB45(vAguaXZ');
     expect(f).toContain('aguaEsteiraV(vAguaXZ, uAguaCriaV.xy');
-    expect(f).toContain('uniform sampler2D tAguaCaustica;');
-    expect(f).toContain('float causticaRede = min(1.0, min(k1, k2) * 1.5);');
-    expect(f).not.toContain('aguaRuido(pc * 1.37');
+    expect(f).toContain('float c2 = aguaRuido(pc * 1.37');
+    expect(f).toContain('float causticaRede = 1.0 - smoothstep(0.0, 0.1, abs(c1 - c2));');
     expect(f).toContain('if (uAguaRefRefino > 3.0 && raioPx > 0.75) {');
+    expect(f).not.toContain('tAguaCaustica');
     expect(f).not.toContain('if (false) {');
   });
 
@@ -108,20 +108,24 @@ describe('AC16 — chaves de medição da água', () => {
     expect(f).toContain('const bool rB45 = false;');
     expect(f).not.toContain('aguaObstaculoB45(vAguaXZ');
     expect(f).not.toContain('aguaEsteiraV(vAguaXZ, uAguaCriaV.xy');
-    expect(f).toContain('// ANTIGO (AG1): a seção na linha d');
-    expect(f).toContain('float causticaRede = min(1.0');
+    expect(f).toContain('// ANTIGO: o círculo (x, z, raio)');
+    expect(f).toContain('float causticaRede = 1.0 - smoothstep');
   });
 
-  it('sem cáusticas e sem desfoque trocam só o seu trecho', () => {
+  it('sem cáusticas, cáustica nova e sem desfoque trocam só o seu trecho', () => {
     OTIM.aguaCausticasNoShader = false;
     let f = resolver(compilar(materialAguaRasa(undefined, { contorno: true })).fragmentShader);
     expect(f).toContain('float causticaRede = 0.0;');
-    expect(f).not.toContain('min(k1, k2)');
+    expect(f).not.toContain('float c1 = aguaRuido(pc');
+    OTIM.aguaCausticaNova = true;
+    f = resolver(compilar(materialAguaRasa(undefined, { contorno: true })).fragmentShader);
+    expect(f).toContain('uniform sampler2D tAguaCaustica;');
+    expect(f).toContain('float causticaRede = min(1.0, min(k1, k2) * 1.5);');
     OTIM.aguaReflexoDesfoque = false;
     f = resolver(compilar(materialAguaRasa(undefined, { contorno: true })).fragmentShader);
     expect(f).toContain('if (false) {');
     expect(f).not.toContain('if (uAguaRefRefino > 3.0 && raioPx > 0.75) {');
-    expect(estadoChavesDaAgua()).toBe('|ac16:r8--');
+    expect(estadoChavesDaAgua()).toBe('|ac16:r8cn-');
   });
 
   it('poças só com o céu: só a lâmina das poças perde o raio; a de lagos e rios fica', () => {
@@ -140,11 +144,11 @@ describe('AC16 — chaves de medição da água', () => {
     const v0 = m.version;
     quadro(m);
     expect(m.version).toBe(v0);
-    OTIM.aguaCausticasNoShader = false;
+    OTIM.aguaCausticaNova = true;
     quadro(m);
     expect(m.version).toBe(v0 + 1);
     expect(m.customProgramCacheKey()).toContain('|ac16:');
-    OTIM.aguaCausticasNoShader = true;
+    OTIM.aguaCausticaNova = false;
     quadro(m);
     expect(m.version).toBe(v0 + 2);
     expect(m.customProgramCacheKey()).not.toContain('ac16');
@@ -198,9 +202,9 @@ describe('AC16 — chaves de medição da água', () => {
     const alta = ids(PERFIS.alta);
     expect(alta).toEqual([
       'agua-sem-pocas', 'agua-pocas-so-ceu', 'agua-reflexo-ceu', 'agua-reflexo-16-passos', 'agua-reflexo-sem-desfoque', 'agua-sem-refracao',
-      'agua-sem-causticas', 'agua-sem-r8-b45', 'agua-chuva-1-camada',
+      'agua-sem-causticas', 'agua-caustica-nova', 'agua-sem-r8-b45', 'agua-chuva-1-camada',
     ]);
-    expect(ids(PERFIS.media)).toEqual(['agua-sem-pocas', 'agua-sem-causticas', 'agua-sem-r8-b45']);
+    expect(ids(PERFIS.media)).toEqual(['agua-sem-pocas', 'agua-sem-causticas', 'agua-caustica-nova', 'agua-sem-r8-b45']);
     expect(ids(PERFIS.baixa)).toEqual(['agua-sem-pocas', 'agua-sem-r8-b45']);
   });
 });

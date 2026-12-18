@@ -375,8 +375,8 @@ describe('B45b — o objeto meio afundado: a seção na linha d\'água', () => {
     const [afundada] = obstaculosNaAgua([{ ...base, y: 1 - H - 0.05 }], agua);
     expect(afundada.forca).toBe(0);
     expect(afundada.fervura).toBeGreaterThan(0.5);
-    // Funda demais: fora de todos (AG1: o ANTIGO também não desenha mais o círculo dela).
-    expect(obstaculosNaAgua([{ ...base, y: -3 }], agua)).toEqual([]);
+    // Funda demais: fora do R8/B45; B45c: fica só para o ANTIGO (a lista da 0.1.106).
+    expect(obstaculosNaAgua([{ ...base, y: -3 }], agua)).toMatchObject([{ soAntigo: true }]);
   });
 
   it('shader: a força vai no tamanho da direção (sem uniform nova) e o afundado só ferve', () => {

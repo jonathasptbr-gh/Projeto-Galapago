@@ -275,16 +275,18 @@ export interface ObstaculoAgua {
    */
   forca?: number;
   fervura?: number;
+  /**
+   * B45c: a lista da 0.1.106 (o RASTRO NA ÁGUA ANTIGO) não é a do R8/B45:
+   * `soAntigo` = só nela (sem seção na linha d'água); `foraDoAntigo` = só
+   * no R8/B45 (o tronco que toca a água pela cápsula, não pela raiz).
+   */
+  soAntigo?: boolean;
+  foraDoAntigo?: boolean;
 }
 
-/**
- * Os obstáculos que cada RASTRO NA ÁGUA desenha. AG1: o ANTIGO (o fixo)
- * desenha a espuma e o anel na SEÇÃO do objeto na linha d'água, então o
- * objeto inteiro abaixo dela (`fervura`) fica sem contorno; o B45 desenha
- * nele só o "boil".
- */
+/** B45c: os obstáculos que cada RASTRO NA ÁGUA desenha (ANTIGO = a lista da 0.1.106). */
 export function obstaculosDoModo(lista: readonly ObstaculoAgua[], antigo: boolean): ObstaculoAgua[] {
-  return antigo ? lista.filter((o) => !((o.fervura ?? 0) > 0) && (o.forca ?? 1) > 0) : lista.slice();
+  return lista.filter((o) => (antigo ? !o.foraDoAntigo : !o.soAntigo));
 }
 
 /** Item de flora (só o que a regra lê). */
@@ -308,9 +310,7 @@ const RAIO_OBSTACULO: Readonly<Record<string, number>> = { rocha: 0.55, tronco_c
 
 /**
  * Rochas e troncos caídos que tocam a água fixa: o centro ou um dos quatro
- * pontos da pegada (ou da cápsula) cai em lago/rio. São os únicos objetos
- * parados com contorno na água (AG1): o escombro de cratera fica de fora e
- * as plantas da beira que boiam não levam anel. `aguaEm` é a água fixa no ponto de mundo
+ * pontos da pegada cai em lago/rio. `aguaEm` é a água fixa no ponto de mundo
  * (`aguaFixaEm`). A flora não nasce em célula de água, então quase todos ficam
  * na margem, meio dentro d'água.
  */
@@ -333,27 +333,29 @@ export function obstaculosNaAgua(
       if (Number.isNaN(nivel) && typeof (a as { nivel?: unknown }).nivel === 'number') nivel = (a as { nivel: number }).nivel;
       return true;
     };
-    // Toca a água: o centro ou um dos quatro pontos da pegada, ou um ponto
-    // da cápsula (o tronco entra na água pela ponta, não pela raiz).
-    const toca = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => molha(it.x + dx * raio, it.z + dz * raio)).some(Boolean) ||
+    // B45c: `tocaAntigo` é o critério da 0.1.106 (o centro ou um dos quatro
+    // pontos da pegada); o RASTRO NA ÁGUA ANTIGO desenha só esses.
+    const tocaAntigo = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => molha(it.x + dx * raio, it.z + dz * raio)).some(Boolean);
+    const toca = tocaAntigo ||
       [0.25, 0.5, 0.75, 1].map((t) => molha(pe.ax + (pe.bx - pe.ax) * t, pe.az + (pe.bz - pe.az) * t)).some(Boolean);
     if (!toca) continue;
-    // B45b/AG1: a seção na linha d'água (a base e a altura do objeto contra o
-    // nível). Sem seção (o tronco todo acima da água, como ponte, ou o objeto
-    // fundo demais), nada: a espuma e o anel só existem onde a água corta o objeto.
+    // B45b: a seção na linha d'água (a base e a altura do objeto contra o nível).
     const secao = secaoDoItem(it, pe, nivel);
-    if (!secao) continue;
+    if (!secao) {
+      // Fora do R8/B45 (ponte, afundado demais), mas na lista da 0.1.106.
+      if (tocaAntigo) out.push({ x: it.x, z: it.z, raio, soAntigo: true });
+      continue;
+    }
     const cap = secao.cap;
     // R8: a correnteza no objeto (a mais rápida em volta dele), uma vez aqui.
     const corr = correntezaNoObstaculo(cap, (x, z) => {
       const a = aguaEm(x, z);
       return eAguaFluxo(a) ? fluxoVisual(a, x, z, []) : null;
     });
-    // AG1: o ponto do obstáculo (a escolha dos mais perto por quadro) é o meio
-    // da seção, não a raiz do tronco na margem.
-    const o: ObstaculoAgua = { x: (cap.ax + cap.bx) / 2, z: (cap.az + cap.bz) / 2, raio, cap, corr, pedra: it.tipo === 'rocha' };
+    const o: ObstaculoAgua = { x: it.x, z: it.z, raio, cap, corr, pedra: it.tipo === 'rocha' };
     if (secao.forca < 1) o.forca = secao.forca;
     if (secao.fervura > 0) o.fervura = secao.fervura;
+    if (!tocaAntigo) o.foraDoAntigo = true;
     out.push(o);
   }
   return out;
