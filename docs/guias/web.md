@@ -66,7 +66,8 @@ aponta o executável para o smoke e para a captura.
 **No CI** ([web.yml](../../.github/workflows/web.yml)) os jobs são `gate`
 (`tools/testes.sh` + bench) e `build` lado a lado; o `build` carimba o SHA e
 sobe o artefato `web-dist`, que os jobs `e2e (smoke)`, `e2e (teste_gpu)`,
-`e2e (sombra_teto)` e `e2e (resto)` testam em paralelo e o `publicar` manda
+`e2e (sombra_teto)`, `e2e (mapa_testes)`, `e2e (testes_guiados)` (B53: ~11 min
+no runner, no seu job) e `e2e (resto)` testam em paralelo e o `publicar` manda
 ao Pages só com todos verdes. O `resto` roda todo spec sem job próprio
 (`GALAPAGO_E2E_IGNORAR` lista os que têm): spec novo entra sozinho; spec
 pesado novo ganha linha na matriz. Um spec sozinho:
