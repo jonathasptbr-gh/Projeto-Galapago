@@ -48,6 +48,7 @@
 
 import { RAJADAS_MAX } from './vento_porte';
 import type { AmostraCampo } from './vento_arvores';
+import { alturaDoSopro, forcaDoSoproNaAltura, glslAlturaDoSopro, glslForcaDoSoproNaAltura } from './sopro';
 
 /** A altura (u do mundo acima da base) em que o peso da dobra vale 1. */
 export const DOBRA_ALTURA = 5;
@@ -144,6 +145,11 @@ export interface DobraDaArvore {
   /** B50c: a camada das folhas (u do mundo, à `DOBRA_ALTURA`): × `pontaDaDobra` no ponto. */
   ax?: number;
   az?: number;
+  /** B50d: o sopro do pulo e do bote (tronco e folhas, com a rigidez), dobrado pela altura efetiva. */
+  stx?: number;
+  stz?: number;
+  sfx?: number;
+  sfz?: number;
 }
 
 /**
@@ -163,6 +169,10 @@ export function dobraDaArvore(a: AmostraCampo, rigidez: number, tempo: number, x
     c: amp * Math.cos(fase),
     ax: a.folhas.x * kf,
     az: a.folhas.z * kf,
+    stx: (a.sopro?.tronco.x ?? 0) * rigidez,
+    stz: (a.sopro?.tronco.z ?? 0) * rigidez,
+    sfx: (a.sopro?.folhas.x ?? 0) * kf,
+    sfz: (a.sopro?.folhas.z ?? 0) * kf,
   };
 }
 
@@ -188,8 +198,11 @@ export function dobraNoPonto(
   const pk = pontaDaDobra(hh, r);
   // B50c: as folhas não crescem com a altura acima da dobra (são o galho, não o tronco).
   const wf = pk * Math.min(w, 1);
-  let x = a.dx * w + (a.ax ?? 0) * wf + dir.x * ao - dir.z * tr;
-  let z = a.dz * w + (a.az ?? 0) * wf + dir.z * ao + dir.x * tr;
+  // B50d: o sopro nasce perto do chão — a dobra dele usa a altura efetiva, e as folhas a força na altura.
+  const ws = pesoDaDobra(alturaDoSopro(hh));
+  const wsf = pk * Math.min(ws, 1) * forcaDoSoproNaAltura(hh);
+  let x = a.dx * w + (a.ax ?? 0) * wf + (a.stx ?? 0) * ws + (a.sfx ?? 0) * wsf + dir.x * ao - dir.z * tr;
+  let z = a.dz * w + (a.az ?? 0) * wf + (a.stz ?? 0) * ws + (a.sfz ?? 0) * wsf + dir.z * ao + dir.x * tr;
   const d = Math.hypot(x, z);
   if (d > DOBRA_TETO) {
     x *= DOBRA_TETO / d;
@@ -222,6 +235,8 @@ export const GLSL_DOBRA_ARVORE = `
 // cortina do salgueiro, da mesma leitura do campo; o dobraDaArvoreK enche.
 vec2 dobraAvanco;
 float dobraCortina;
+// B50d: o sopro do pulo e do bote (xy tronco com a rigidez, zw folhas com a raiz dela).
+vec4 dobraSopro;
 vec2 dobraRumo() {
   return length(uVentoDir) > 1e-4 ? normalize(uVentoDir) : vec2(0.0);
 }
@@ -234,6 +249,7 @@ vec4 dobraDaArvoreK(vec3 dBase, float dK) {
   float dFase = uVentoTime * ${f4(PONTA_RITMO)} + dBase.x * 0.5 + dBase.z * 0.4;
   dobraAvanco = dA.zw * dKf;
   dobraCortina = dB.x;
+  dobraSopro = vec4(campoSopro.xy * dK, campoSopro.zw * dKf);
   return vec4(dA.xy * dK, dAmp * sin(dFase), dAmp * cos(dFase));
 }
 vec4 dobraDaArvore(vec3 dBase, mat3 dRot) {
@@ -254,6 +270,12 @@ vec3 dobraNoMundo(float dH, float dRaio, vec4 dArv) {
   float dPk = clamp(0.5 * dS + 0.6 * dR, 0.0, 1.0);
   float dW = dS <= 1.0 ? dS * dS : 2.0 * dS - 1.0;
   vec2 dD = dArv.xy * dW + dobraAvanco * (dPk * min(dW, 1.0)) + dDir * dAo + vec2(-dDir.y, dDir.x) * dTr;
+  // B50d: o sopro nasce perto do chão: dobra pela altura efetiva; as folhas, pela força na altura.
+  if (dobraSopro != vec4(0.0)) {
+    float dSs = ${glslAlturaDoSopro('dHh')} / ${f4(DOBRA_ALTURA)};
+    float dWs = dSs <= 1.0 ? dSs * dSs : 2.0 * dSs - 1.0;
+    dD += dobraSopro.xy * dWs + dobraSopro.zw * (dPk * min(dWs, 1.0) * ${glslForcaDoSoproNaAltura('dHh')});
+  }
   float dM = length(dD);
   if (dM > ${f4(DOBRA_TETO)}) { dD *= ${f4(DOBRA_TETO)} / dM; dM = ${f4(DOBRA_TETO)}; }
   return vec3(dD.x, -0.6667 * dM * dM / max(dHh, 0.5), dD.y);

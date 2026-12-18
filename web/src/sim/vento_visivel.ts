@@ -92,6 +92,37 @@ export const LINHA_COMPRIMENTO: readonly [number, number] = [1.6, 2.8];
 export const CRISTA_VIDA: readonly [number, number] = [0.5, 0.9];
 export const CRISTA_VELOCIDADE: readonly [number, number] = [0.5, 1.0];
 export const CRISTA_MEIA: readonly [number, number] = [0.18, 0.4];
+/**
+ * B50d (TG2, operador 2026-12-18: "hoje serpenteiam; movimento mais linear,
+ * no máximo espirais mínimas, e difusas no fim da vida"): a linha no ar anda
+ * RETA no rumo do vento, com uma curva leve e constante (`LINHA_CURVA`, 1/m:
+ * o desvio de lado cresce com s², ≤ ~0,2 m num traço de 5 m) e uma espiral
+ * mínima em volta do eixo (`LINHA_ESPIRAL_RAIO` m, `LINHA_ESPIRAL_RITMO`
+ * rad/m: de lado e para cima em quadratura). No fim da vida, a partir de
+ * `LINHA_DIFUSA[0]` da vida, a fita alarga até `1 + LINHA_DIFUSA[1]` e o alfa
+ * se espalha na largura (o traço vira um véu e some).
+ */
+export const LINHA_CURVA: readonly [number, number] = [-0.008, 0.008];
+export const LINHA_ESPIRAL_RAIO: readonly [number, number] = [0.012, 0.035];
+export const LINHA_ESPIRAL_RITMO: readonly [number, number] = [1.8, 2.8];
+export const LINHA_DIFUSA: readonly [number, number] = [0.45, 1.8];
+
+/** B50d: o alargamento (≥ 1) da linha na fração `u` (0..1) da vida: 1 até `LINHA_DIFUSA[0]`, sobe liso até o fim. */
+export function difusaoDaLinha(u: number): number {
+  return 1 + LINHA_DIFUSA[1] * liso(LINHA_DIFUSA[0], 1, Number.isFinite(u) ? u : 0);
+}
+
+/**
+ * B50d: o desvio do eixo (m) a `s` m do nascimento: `lat` de lado (curva leve
+ * + espiral) e `sobe` (só a espiral). Começa em zero.
+ */
+export function desvioDaLinha(s: number, curva: number, raio: number, ritmo: number, fase: number): { lat: number; sobe: number } {
+  const a = ritmo * s + fase;
+  return {
+    lat: curva * s * s + raio * (Math.sin(a) - Math.sin(fase)),
+    sobe: raio * (Math.cos(a) - Math.cos(fase)),
+  };
+}
 
 export const TIPO_FOLHA = 0;
 export const TIPO_POEIRA = 1;
@@ -280,8 +311,8 @@ export interface QuadroVentoVisivel {
 }
 
 /** Campos de cada linha no pool. */
-const L = { x: 0, y: 1, z: 2, dx: 3, dz: 4, vel: 5, nasc: 6, vida: 7, amp: 8, freq: 9, fase: 10, agua: 11, comp: 12 } as const;
-const NL = 13;
+const L = { x: 0, y: 1, z: 2, dx: 3, dz: 4, vel: 5, nasc: 6, vida: 7, amp: 8, freq: 9, fase: 10, agua: 11, comp: 12, curva: 13 } as const;
+const NL = 14;
 /** Campos de cada partícula no pool. */
 const P = { x: 0, y: 1, z: 2, vx: 3, vy: 4, vz: 5, nasc: 6, vida: 7, tipo: 8, r: 9, g: 10, b: 11, tam: 12, fase: 13, g2: 14, alfa: 15, giro: 16 } as const;
 const NP = 17;
@@ -419,6 +450,7 @@ export class VentoVisivel {
       this.linhas[k + L.vida] = this.rng.range(CRISTA_VIDA[0], CRISTA_VIDA[1]);
       this.linhas[k + L.amp] = this.rng.range(0.05, 0.12);
       this.linhas[k + L.freq] = 0;
+      this.linhas[k + L.curva] = 0;
       this.linhas[k + L.agua] = 1;
       this.linhas[k + L.comp] = this.rng.range(CRISTA_MEIA[0], CRISTA_MEIA[1]);
     } else {
@@ -428,8 +460,10 @@ export class VentoVisivel {
         ? SOPRO_VELOCIDADE * this.rng.range(1.0, 1.35)
         : this.rng.range(LINHA_VELOCIDADE[0], LINHA_VELOCIDADE[1]) * (0.7 + 0.3 * v.i);
       this.linhas[k + L.vida] = this.rng.range(LINHA_VIDA[0], LINHA_VIDA[1]);
-      this.linhas[k + L.amp] = this.rng.range(0.16, 0.34);
-      this.linhas[k + L.freq] = this.rng.range(1.4, 2.6);
+      // B50d: reta, com a curva leve e a espiral mínima (era um seno de 0,16–0,34 m: serpenteava).
+      this.linhas[k + L.amp] = this.rng.range(LINHA_ESPIRAL_RAIO[0], LINHA_ESPIRAL_RAIO[1]);
+      this.linhas[k + L.freq] = this.rng.range(LINHA_ESPIRAL_RITMO[0], LINHA_ESPIRAL_RITMO[1]);
+      this.linhas[k + L.curva] = this.rng.range(LINHA_CURVA[0], LINHA_CURVA[1]);
       this.linhas[k + L.agua] = 0;
       this.linhas[k + L.comp] = this.rng.range(LINHA_COMPRIMENTO[0], LINHA_COMPRIMENTO[1]);
     }
@@ -591,9 +625,10 @@ export class VentoVisivel {
    * Os traços para o desenho: `PONTOS_LINHA` pontos por linha, da cabeça ao
    * rabo. `pos` (xyz), `outro` (o ponto vizinho rumo à cabeça; na cabeça, o
    * prolongamento) e `alfa` por ponto. Linha morta: alfa 0 (e pontos
-   * colapsados). Devolve quantas linhas vivas.
+   * colapsados). B50d: `largura` (opcional), o alargamento (≥ 1) da fita por
+   * ponto — a linha fica difusa no fim da vida. Devolve quantas linhas vivas.
    */
-  preencherLinhas(pos: Float32Array, outro: Float32Array, alfa: Float32Array): number {
+  preencherLinhas(pos: Float32Array, outro: Float32Array, alfa: Float32Array, largura?: Float32Array): number {
     let vivas = 0;
     const opacidadeLinha = estiloDasLinhas().opacidade;
     for (let i = 0; i < MAX_LINHAS; i++) {
@@ -601,6 +636,7 @@ export class VentoVisivel {
       const base = i * PONTOS_LINHA;
       if (!this.vivaLinha(i)) {
         for (let j = 0; j < PONTOS_LINHA; j++) alfa[base + j] = 0;
+        if (largura) for (let j = 0; j < PONTOS_LINHA; j++) largura[base + j] = 1;
         continue;
       }
       vivas++;
@@ -630,23 +666,27 @@ export class VentoVisivel {
           pos[o + 1] = y0;
           pos[o + 2] = cz + dx * s * comp + dz * arco;
           alfa[base + j] = env * 0.55 * (1 - 0.6 * Math.abs(s));
+          if (largura) largura[base + j] = 1;
         }
       } else {
-        // Linha no ar: a cabeça corre no rumo do vento por uma trilha que
-        // serpenteia (de lado e um pouco para cima); o rabo segue a mesma
-        // trilha atrás, então o traço sai curvo.
+        // Linha no ar (B50d): a cabeça corre RETA no rumo do vento, com a
+        // curva leve e a espiral mínima (`desvioDaLinha`); o rabo segue a
+        // mesma trilha atrás. No fim da vida a fita alarga e o alfa se
+        // espalha nela (`difusaoDaLinha`): some como um véu.
         const s0 = vel * t;
         const freq = this.linhas[k + L.freq];
+        const curva = this.linhas[k + L.curva];
+        const dif = difusaoDaLinha(u);
         for (let j = 0; j < PONTOS_LINHA; j++) {
           const s = Math.max(0, s0 - (j / (PONTOS_LINHA - 1)) * comp);
-          const lat = amp * Math.sin(freq * s + fase) - amp * Math.sin(fase);
-          const sobe = 0.25 * amp * Math.sin(0.7 * freq * s + fase * 1.3);
+          const d = desvioDaLinha(s, curva, amp, freq, fase);
           const o = (base + j) * 3;
-          pos[o] = x0 + dx * s - dz * lat;
-          pos[o + 1] = y0 + sobe;
-          pos[o + 2] = z0 + dz * s + dx * lat;
-          // A cabeça mais viva que o rabo.
-          alfa[base + j] = env * (1 - j / PONTOS_LINHA) * opacidadeLinha;
+          pos[o] = x0 + dx * s - dz * d.lat;
+          pos[o + 1] = y0 + d.sobe;
+          pos[o + 2] = z0 + dz * s + dx * d.lat;
+          // A cabeça mais viva que o rabo; a parte difusa espalha o alfa na largura.
+          alfa[base + j] = (env * (1 - j / PONTOS_LINHA) * opacidadeLinha) / Math.sqrt(dif);
+          if (largura) largura[base + j] = dif;
         }
       }
       // `outro`: o vizinho rumo à cabeça; na cabeça, o prolongamento do 1.º trecho.

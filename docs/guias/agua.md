@@ -3291,11 +3291,49 @@ e assentando; folhas antes do tronco; cortina com a volta > 2× a subida;
 tronco abaixo do B50; a grossa a < 0,3 da esguia e as folhas dela ainda
 mexendo; a árvore alta crescendo até o topo sem teto; a mesma forma em
 qualquer força; a vaga presa ao mundo; o módulo do GLSL igual ao do TS).
-Teste guiado: `b50c_vento_arvores`.
+Teste guiado: `b50c_vento_arvores` (saiu no B50d: árvore alta e cortinas
+aprovadas no TG2).
 
 Conferir no celular: perto do salgueiro, SOPRO DO PULO AGORA e RAJADA FORTE
 AGORA — a árvore não leva o tranco de uma vez: vai e volta no mesmo ritmo;
 as folhas e as pontas (e as cortinas) saem primeiro, o tronco logo depois.
+
+#### Sem a parada e a altura do vento (B50d)
+
+Pedido do operador (TG2, 2026-12-18, sobre a 0.1.169): "praticamente
+perfeito", mas (1) entre a inclinada leve inicial e o resto do movimento a
+árvore dava uma **parada** (esticava um pouco, parava, terminava de esticar
+e voltava); (2) a rajada do pulo, do bote e do sopro nasce perto do chão e
+não devia inclinar tanto a copa da árvore muito alta — a ventania continua
+igual. A árvore alta inteira e as cortinas do salgueiro (B50c) não mudam.
+
+- **A parada era a camada das folhas no sopro** ([sopro](../../web/src/sim/sopro.ts)):
+  a curva das folhas (`EMPURRAO_FOLHAS`) subia em ~0,36 s e já voltava pela
+  mola dela enquanto o tronco subia até ~1,2 s; nas pontas a soma subia,
+  ficava quase parada de ~0,4 a 0,8 s e voltava a subir. O acúmulo do clima
+  (2,4 s + mola) não tinha degrau. Agora `curvaDasFolhas`: as folhas saem na
+  hora e adiantadas (`subidaAdiantada`, `1 − (1−u)³(1+3u)`: sai e chega
+  parada, a velocidade máxima em 1/3 do tempo), sobem até o **pico do
+  tronco** e só então voltam pela mola delas. A soma das pontas sobe sem
+  recuar nem reacelerar do começo ao pico.
+- **A altura do vento** (`SOPRO_ALTURA` 2 u, `SOPRO_ALTURA_QUEDA` 2 u,
+  `SOPRO_ALTURA_RESTO` 0,1): acima de 2 u a força do sopro cai
+  (`forcaDoSoproNaAltura`, `0,1 + 0,9·e^(−(h−2)/2)`) e a dobra dele usa a
+  **altura efetiva** (`alturaDoSopro`, a integral dessa força): abaixo de
+  2 u nada muda; a 7 u o ponto anda ~0,4 do que andava; o topo de uma
+  árvore de 15 u, ~0,2. Para isso o sopro saiu da soma do campo: a textura
+  ganhou um **3º texel por célula** (`96 × 32`): `B.z` marca sopro e `C` =
+  (sopro no tronco, sopro nas folhas); o vértice só lê `C` onde há sopro
+  (fora dele, nenhum texel a mais) e soma `C.xy · peso(altura efetiva)` e
+  `C.zw · pontas · força na altura`. A batida e o vento do clima seguem em
+  `A`, iguais. A flora (`soproPonta`) usa a mesma altura efetiva (abaixo de
+  2 u, igual).
+
+Teste: [`b50d_vento.test.ts`](../../web/tests/b50d_vento.test.ts) (a curva
+antiga reacelerava e a nova não; a cadeia campo → árvore → ponto da copa
+sobe sem parar no pulo e na rajada em degrau; a força e a altura efetiva
+pela altura; topo de 15 u < 1/4 do que era, igual abaixo de 2 u, o clima
+igual; o sopro no 3º texel com a marca; o GLSL). Teste guiado: `b50d_vento`.
 
 ## Hastes espaçadas no cartão do junco (lote L12: B23)
 

@@ -31,10 +31,17 @@
  * O sopro do bote e a batida (`sim/sopro`, que já têm as molas deles) somam
  * por cima, fora do acúmulo; a batida vale na célula da árvore batida.
  *
- * Saída (`dados`, 2 texels RGBA por célula, a textura `uCampoArvores`):
+ * Saída (`dados`, 3 texels RGBA por célula, a textura `uCampoArvores`):
  * `A = (tronco x, tronco z, folhas x, folhas z)` em u do mundo à
  * `DOBRA_ALTURA`, sem a rigidez (o vértice a aplica pela espessura da
- * instância); `B = (vento da cortina, amplitude das pontas, 0, 0)`.
+ * instância); `B = (vento da cortina, amplitude das pontas, tem sopro, 0)`;
+ * `C = (sopro no tronco x, z, sopro nas folhas x, z)`.
+ *
+ * **B50d (TG2, operador 2026-12-18): a altura do vento.** O sopro do pulo e
+ * do bote nasce perto do chão: ele sai de `A` e vai para `C`, e o vértice o
+ * dobra pela ALTURA EFETIVA (`alturaDoSopro`, `sim/sopro`): a copa da árvore
+ * alta quase não o sente. O vento do clima (e a batida) segue em `A`, igual.
+ * `C` só é lido onde `B.z` marca sopro (fora dele, nenhum texel a mais).
  */
 import {
   DOBRA_RAJADA_ATRASO, PONTA_CALMA, PONTA_FUNDO_CHEIO, PONTA_GANHO, forteDaArvore,
@@ -93,6 +100,8 @@ export const CAMPO_TETO_FOLHAS = 0.14;
 export const CORTINA_BRISA = 0.5;
 export const CORTINA_TETO = 1.8;
 
+/** Texels RGBA por célula na textura. */
+export const TEXELS = 3;
 /** Floats de estado por célula. */
 const ESTADO = 14;
 /** O passo máximo da integração (s): quadro longo é partido. */
@@ -152,11 +161,13 @@ export interface AmostraCampo {
   folhas: { x: number; z: number };
   cortina: number;
   pontas: number;
+  /** B50d: o sopro do pulo e do bote, à parte (o vértice o dobra pela altura efetiva). */
+  sopro?: { tronco: { x: number; z: number }; folhas: { x: number; z: number } };
 }
 
 export class CampoVentoArvores {
-  /** A textura: 2 texels RGBA por célula, `2N × N`. */
-  readonly dados = new Float32Array(CAMPO_LADO * CAMPO_LADO * 8);
+  /** A textura: 3 texels RGBA por célula, `3N × N` (B50d: o 3º é o sopro). */
+  readonly dados = new Float32Array(CAMPO_LADO * CAMPO_LADO * TEXELS * 4);
   private readonly estado = new Float32Array(CAMPO_LADO * CAMPO_LADO * ESTADO);
   /** As brisas vivas do quadro: centro e os dois pesos (copa, sopro cru). */
   private readonly brisas = new Float64Array(BRISAS_MAX * 4);
@@ -170,9 +181,12 @@ export class CampoVentoArvores {
 
   /** O que a árvore com base em (x, z) lê agora. */
   amostra(x: number, z: number): AmostraCampo {
-    const o = CampoVentoArvores.vaga(x, z) * 8;
+    const o = CampoVentoArvores.vaga(x, z) * TEXELS * 4;
     const d = this.dados;
-    return { tronco: { x: d[o], z: d[o + 1] }, folhas: { x: d[o + 2], z: d[o + 3] }, cortina: d[o + 4], pontas: d[o + 5] };
+    return {
+      tronco: { x: d[o], z: d[o + 1] }, folhas: { x: d[o + 2], z: d[o + 3] }, cortina: d[o + 4], pontas: d[o + 5],
+      sopro: { tronco: { x: d[o + 8], z: d[o + 9] }, folhas: { x: d[o + 10], z: d[o + 11] } },
+    };
   }
 
   /** Avança `dt` s: recalcula a janela em volta de `e.centro`. */
@@ -245,12 +259,8 @@ export class CampoVentoArvores {
         const tT = CAMPO_TRONCO * forte * onda;
         const tF = CAMPO_FOLHAS * forte * onda;
         const cort = Math.min(CORTINA_TETO, raj + forteCortina + CORTINA_BRISA * Math.min(1, somaR));
-        // O sopro e a batida (com as molas deles), por cima do acúmulo.
+        // A batida (com a mola dela), por cima do acúmulo, em A.
         parcelas.length = 0;
-        if (soproVivo) {
-          const p = parcelaDoSopro(e.sopro, x, z);
-          if (p) parcelas.push(p);
-        }
         for (const b of batidas) if (b.vaga === vaga && e.batida) parcelas.push(...parcelasDaBatida(e.batida, b.x, b.z));
         let stx = 0, stz = 0, spx = 0, spz = 0, mSopro = 0;
         if (parcelas.length) {
@@ -258,6 +268,15 @@ export class CampoVentoArvores {
           stx = emp.tronco.x * CAMPO_SOPRO; stz = emp.tronco.z * CAMPO_SOPRO;
           spx = (emp.pontas.x - emp.tronco.x) * CAMPO_SOPRO; spz = (emp.pontas.z - emp.tronco.z) * CAMPO_SOPRO;
           mSopro = Math.hypot(emp.tronco.x, emp.tronco.z);
+        }
+        // B50d: o sopro do pulo e do bote, à parte (C): o vértice o dobra pela altura.
+        let ctx = 0, ctz = 0, cfx = 0, cfz = 0;
+        const ps = soproVivo ? parcelaDoSopro(e.sopro, x, z) : null;
+        if (ps) {
+          const emp = empurraoDasParcelas([ps]);
+          ctx = emp.tronco.x * CAMPO_SOPRO; ctz = emp.tronco.z * CAMPO_SOPRO;
+          cfx = (emp.pontas.x - emp.tronco.x) * CAMPO_SOPRO; cfz = (emp.pontas.z - emp.tronco.z) * CAMPO_SOPRO;
+          mSopro += Math.hypot(emp.tronco.x, emp.tronco.z);
         }
         const alvoPontas = calma + PONTA_GANHO * Math.min(1.5, raj + forte + mSopro);
         const o = vaga * ESTADO;
@@ -292,13 +311,18 @@ export class CampoVentoArvores {
         const mt = Math.hypot(xx, xz), mf = Math.hypot(yx, yz);
         const kt = mt > 1e-9 ? (CAMPO_TETO_TRONCO * Math.tanh(mt / CAMPO_TETO_TRONCO)) / mt : 0;
         const kf = mf > 1e-9 ? (CAMPO_TETO_FOLHAS * Math.tanh(mf / CAMPO_TETO_FOLHAS)) / mf : 0;
-        const t = vaga * 8;
+        const t = vaga * TEXELS * 4;
         out[t] = xx * kt + stx;
         out[t + 1] = xz * kt + stz;
         out[t + 2] = yx * kf + spx;
         out[t + 3] = yz * kf + spz;
         out[t + 4] = c;
         out[t + 5] = p;
+        out[t + 6] = ps ? 1 : 0;
+        out[t + 8] = ctx;
+        out[t + 9] = ctz;
+        out[t + 10] = cfx;
+        out[t + 11] = cfz;
       }
     }
     this.celulas = CAMPO_LADO * CAMPO_LADO;
@@ -309,16 +333,19 @@ const f1 = (n: number): string => n.toFixed(1);
 
 /**
  * GLSL: `uniform sampler2D uCampoArvores` e `campoArvores(p, out a, out b)`:
- * os dois texels da célula da base `p` (mundo xz). O módulo é feito em float
- * com meio passo de folga (nunca cai na borda da divisão).
+ * os texels da célula da base `p` (mundo xz). O módulo é feito em float
+ * com meio passo de folga (nunca cai na borda da divisão). B50d: o 3º texel
+ * (o sopro) vai para `campoSopro`, lido só onde `b.z` marca sopro.
  */
 export const GLSL_CAMPO_ARVORES = `
 uniform sampler2D uCampoArvores;
+vec4 campoSopro;
 void campoArvores(vec2 cP, out vec4 cA, out vec4 cB) {
   vec2 cQ = floor(cP / ${f1(CAMPO_CELULA)});
   cQ -= ${f1(CAMPO_LADO)} * floor((cQ + 0.5) / ${f1(CAMPO_LADO)});
-  ivec2 cT = ivec2(int(cQ.x) * 2, int(cQ.y));
+  ivec2 cT = ivec2(int(cQ.x) * ${TEXELS}, int(cQ.y));
   cA = texelFetch(uCampoArvores, cT, 0);
   cB = texelFetch(uCampoArvores, cT + ivec2(1, 0), 0);
+  campoSopro = cB.z > 0.5 ? texelFetch(uCampoArvores, cT + ivec2(2, 0), 0) : vec4(0.0);
 }
 `;

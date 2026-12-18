@@ -189,7 +189,9 @@ describe('B50c — o campo (AC14 nº 1): uma conta por célula, o vértice só l
   it('o GLSL: o termo por árvore lê dois texels; o módulo é o mesmo do TS', () => {
     expect(GLSL_CAMPO_ARVORES).toContain('uniform sampler2D uCampoArvores;');
     expect(GLSL_CAMPO_ARVORES).toContain(`floor(cP / ${CAMPO_CELULA.toFixed(1)})`);
-    expect(GLSL_CAMPO_ARVORES.match(/texelFetch/g)?.length).toBe(2);
+    // B50d: o 3º texel (o sopro) só onde B.z marca sopro.
+    expect(GLSL_CAMPO_ARVORES.match(/texelFetch/g)?.length).toBe(3);
+    expect(GLSL_CAMPO_ARVORES).toContain('cB.z > 0.5 ? texelFetch');
     const termo = GLSL_DOBRA_ARVORE.slice(GLSL_DOBRA_ARVORE.indexOf('vec4 dobraDaArvoreK('), GLSL_DOBRA_ARVORE.indexOf('vec3 dobraNoMundo('));
     expect(termo).not.toMatch(/for \(/);
     // O módulo do shader (com meio passo de folga) bate com o TS em células negativas e longe.

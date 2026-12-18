@@ -1,0 +1,49 @@
+{
+  "lote": "B50d",
+  "titulo": "vento sem a parada, altura do vento e linhas retas",
+  "versao": "0.1.170",
+  "passos": [
+    {
+      "id": "sem-parada",
+      "lugar": "salgueiro",
+      "momento": "sopro-pulo",
+      "hora": 11,
+      "texto": "Olhe as árvores baixas e médias perto do pulo (REPETIR O LUGAR solta outro sopro) e depois a RAJADA FORTE AGORA (⚙ › TELEPORTE). Antes, a árvore inclinava um pouco, PARAVA e só então terminava de esticar. Agora as folhas saem na frente, mas o empurrão é um só: sobe contínuo do começo até o ponto mais inclinado, e daí volta elástica, como antes.",
+      "pergunta": "O empurrão ficou contínuo, sem a parada no meio?",
+      "opcoes": [
+        { "rotulo": "Contínuo", "descricao": "Inclina de uma vez só, sem parar no meio, e volta.", "recomendada": true },
+        { "rotulo": "Ainda para", "descricao": "Ainda há um degrau ou uma desacelerada estranha na subida." },
+        { "rotulo": "Folhas atrasadas", "descricao": "As folhas não saem mais antes do tronco." },
+        { "rotulo": "Volta estranha", "descricao": "A subida ficou boa, mas a volta pula ou balança demais." }
+      ]
+    },
+    {
+      "id": "altura-do-vento",
+      "lugar": "salgueiro",
+      "momento": "sopro-pulo",
+      "hora": 11,
+      "texto": "Pule perto de uma árvore bem alta (afaste o zoom) e olhe a copa dela. O sopro do pulo (e do bote) nasce perto do chão: agora ele perde força acima de ~2 u, então a parte de baixo e os arbustos sentem como antes, mas a copa da árvore alta quase não se inclina. Depois aperte RAJADA FORTE AGORA: o vento do clima continua balançando a árvore alta inteira, igual à 0.1.169.",
+      "pergunta": "A copa da árvore alta ficou na medida no pulo, e igual na rajada?",
+      "opcoes": [
+        { "rotulo": "Na medida", "descricao": "O pulo mexe embaixo e pouco na copa alta; a rajada balança a árvore inteira.", "recomendada": true },
+        { "rotulo": "Copa ainda inclina", "descricao": "O pulo ainda deita demais a copa da árvore alta." },
+        { "rotulo": "Fraco demais", "descricao": "O pulo quase não mexe nem as árvores baixas." },
+        { "rotulo": "Rajada mudou", "descricao": "A rajada do clima ficou mais fraca na árvore alta." }
+      ]
+    },
+    {
+      "id": "linhas-retas",
+      "lugar": "salgueiro",
+      "momento": "sopro-pulo",
+      "hora": 11,
+      "texto": "Olhe as linhas brancas do vento no pulo e na RAJADA FORTE AGORA. Antes elas serpenteavam. Agora correm quase retas no rumo do vento, com uma curva leve e no máximo uma espiral mínima, e no fim da vida se alargam e somem difusas, como um véu.",
+      "pergunta": "Como ficaram as linhas do vento?",
+      "opcoes": [
+        { "rotulo": "Retas e difusas", "descricao": "Lineares, espiral quase nenhuma, somem espalhando.", "recomendada": true },
+        { "rotulo": "Ainda serpenteiam", "descricao": "Ainda ondulam de lado." },
+        { "rotulo": "Duras demais", "descricao": "Retas como risco de régua; falta um pouco de curva." },
+        { "rotulo": "Fim estranho", "descricao": "O alargamento do fim chama atenção ou some cedo demais." }
+      ]
+    }
+  ]
+}

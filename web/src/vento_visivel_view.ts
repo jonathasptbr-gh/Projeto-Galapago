@@ -28,6 +28,8 @@ export class VentoVisivelView {
   private readonly posL = new Float32Array(MAX_LINHAS * PONTOS_LINHA * 3);
   private readonly outroL = new Float32Array(MAX_LINHAS * PONTOS_LINHA * 3);
   private readonly alfaL = new Float32Array(MAX_LINHAS * PONTOS_LINHA);
+  /** B50d: o alargamento da fita por ponto (difusa no fim da vida), no módulo do lado. */
+  private readonly largL = new Float32Array(MAX_LINHAS * PONTOS_LINHA).fill(1);
   /** Os buffers da GPU: cada ponto da linha vira 2 vértices (lado −1 e +1). */
   private readonly gPos = new Float32Array(MAX_LINHAS * PONTOS_LINHA * 2 * 3);
   private readonly gOutro = new Float32Array(MAX_LINHAS * PONTOS_LINHA * 2 * 3);
@@ -72,9 +74,10 @@ export class VentoVisivelView {
           float l = length(d);
           vec2 n = l > 1e-4 ? vec2(-d.y, d.x) / l : vec2(0.0);
           // Meia largura em px → NDC (2 / tela por px).
+          // B50d: o módulo do lado é o alargamento da fita (difusa no fim da vida).
           a.xy += n * ladoAlfa.x * uLargura / uTela * a.w;
           vAlfa = ladoAlfa.y;
-          vLado = ladoAlfa.x;
+          vLado = sign(ladoAlfa.x);
           gl_Position = a;
         }`,
       fragmentShader: `
@@ -162,7 +165,7 @@ export class VentoVisivelView {
    * não acende).
    */
   atualizar(largura: number, altura: number, dpr: number, luz: THREE.Color): void {
-    const vivasL = this.simulacao.preencherLinhas(this.posL, this.outroL, this.alfaL);
+    const vivasL = this.simulacao.preencherLinhas(this.posL, this.outroL, this.alfaL, this.largL);
     this.linhas.visible = vivasL > 0;
     if (vivasL > 0) {
       for (let p = 0; p < MAX_LINHAS * PONTOS_LINHA; p++) {
@@ -175,7 +178,7 @@ export class VentoVisivelView {
           this.gOutro[v * 3] = this.outroL[s];
           this.gOutro[v * 3 + 1] = this.outroL[s + 1];
           this.gOutro[v * 3 + 2] = this.outroL[s + 2];
-          this.gLado[v * 2] = lado === 0 ? -1 : 1;
+          this.gLado[v * 2] = (lado === 0 ? -1 : 1) * this.largL[p];
           this.gLado[v * 2 + 1] = this.alfaL[p];
         }
       }

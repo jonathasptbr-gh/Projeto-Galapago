@@ -107,8 +107,9 @@ describe('B50b — sopro do bote e do pulo, e a batida: as pontas antes do tronc
       // A subida do tronco ≈ a volta dele.
       expect(tt.sobe / tt.volta, `r ${r}`).toBeGreaterThan(0.8);
       expect(tt.sobe / tt.volta, `r ${r}`).toBeLessThan(1.2);
-      // Depois do pico, os dois andam juntos (as folhas já assentaram).
-      const k = tt.iPico + Math.round(0.6 / QUADRO);
+      // Depois do pico, os dois andam juntos (as folhas já assentaram). B50d: as folhas
+      // seguram até o pico do tronco e voltam pela mola delas: assentam ~1 s depois dele.
+      const k = tt.iPico + Math.round(1.0 / QUADRO);
       expect(Math.abs(ponta[k] - tronco[k])).toBeLessThan(0.1 * tt.pico);
       // Termina parado, sem cortar no fim da vida.
       expect(Math.abs(tronco[tronco.length - 1])).toBeLessThan(1e-6);
@@ -171,8 +172,9 @@ describe('B50b — a dobra: o peso das pontas e o avanço', () => {
       }, 1, 0, 11.5, 12);
       // Sem a vibração das pontas (calma 0): só o empurrão.
       a.s = 0; a.c = 0;
-      folha.push(dobraNoPonto(a, 7, 2.5, dir).z / (7 / 5) ** 2);
-      tronco.push(dobraNoPonto(a, 2.5, 0.2, dir).z / (2.5 / 5) ** 2);
+      // B50d: na altura do sopro (≤ SOPRO_ALTURA); acima dela as folhas quase não o sentem.
+      folha.push(dobraNoPonto(a, 2, 2.5, dir).z / (2 / 5) ** 2);
+      tronco.push(dobraNoPonto(a, 2, 0.2, dir).z / (2 / 5) ** 2);
     }
     const f = tempos(folha);
     const t = tempos(tronco);
@@ -245,7 +247,9 @@ describe('B50b — a rajada (RAJADA FORTE AGORA e a série) não nasce empurrand
     expect(GLSL_DOBRA_ARVORE.split('vec4 dobraDaArvoreK(')[1]).not.toContain('rajadaEm(');
     expect(GLSL_SOPRO).toContain('vec4 soproCopa(vec2 p)');
     expect(GLSL_SOPRO).toContain((EMPURRAO_ARVORE.atraso + EMPURRAO_ARVORE.volta).toFixed(4));
-    expect(GLSL_SOPRO).toContain(EMPURRAO_FOLHAS.volta.toFixed(4));
+    // B50d: as folhas voltam pela mola delas a partir do pico do tronco (`folhasEmp`).
+    expect(GLSL_SOPRO).toContain('float folhasEmp(float t)');
+    expect(GLSL_SOPRO).toContain(EMPURRAO_FOLHAS.tpk.toFixed(4));
     // As cortinas do salgueiro: o vento da cortina do campo (a mesma leitura da copa).
     expect(GLSL_PENDULO_CORPO).toContain('dobraCortina');
     expect(GLSL_PENDULO_CORPO).not.toContain('rajadaArvoreEm(');

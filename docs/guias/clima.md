@@ -169,9 +169,15 @@ semente fixa) e [`vento_visivel_view.ts`](../../web/src/vento_visivel_view.ts)
   tempestade e na ventania toda rajada acende, e entre elas fica limpo. O
   sopro conta pelo empurrão dele (0,15 a 0,9).
 - **Linhas de vento**: traços brancos de 1,2 px de CSS (× a densidade de
-  pixels; R13, era 1,6), com a cabeça a 0,55 de opacidade (era 0,9), curvos (a cabeça serpenteia e o rabo segue a trilha), de 1,6 a
+  pixels; R13, era 1,6), com a cabeça a 0,55 de opacidade (era 0,9), de 1,6 a
   2,8 m, que correm no rumo do vento (no sopro, para fora da linha do bote,
-  junto da crista) e somem em 0,45–0,85 s. Na água viram **cristas**: arcos
+  junto da crista) e somem em 0,45–0,85 s. **B50d** (TG2, 2026-12-18: "hoje
+  serpenteiam"): a trilha é **reta** com uma curva leve e constante
+  (`LINHA_CURVA`, ±0,008/m: ≤ ~0,2 m num traço de 5 m) e uma espiral mínima
+  em volta do eixo (`LINHA_ESPIRAL_RAIO` 1,2–3,5 cm; era um seno de lado de
+  16–34 cm); a partir de 45 % da vida a fita **alarga** até 2,8× e o alfa se
+  espalha nela (`difusaoDaLinha`, o módulo do lado no atributo `ladoAlfa`):
+  some difusa, como um véu. Na água viram **cristas**: arcos
   curtos deitados na lâmina, de través ao vento, que andam devagar a favor
   dele (a ondulação).
 - **Partículas** (pixels quadrados, como as gotículas): **folha** onde há
