@@ -87,3 +87,25 @@ Polido com o operador para os retoques R6, R7 e R8 do roadmap.
 - **O animal na água:** andando ou nadando, deixa **um V de esteira** atrás;
   parado, **anéis que se abrem**. Bem visível nos dois casos (hoje quase não
   aparece).
+
+## Sub-bosque (FL1) — conceito fechado, 2026-12-18
+
+Pedido do operador: a mata está com o chão ralo, "muitas árvores em um
+campo"; há poucas moitas na beira dos rios; faltam arbustos e plantas
+pequenas. Ele sabe que vai pesar e deixa a otimização para depois.
+
+- **Quantidade:** ~2× o chão de hoje como padrão, com um botão em ⚙ ›
+  TESTES DA VERSÃO para comparar 1×, 2× e 3× no celular, e o custo medido
+  numa etapa do TESTE DE GPU.
+- **Plantas:** as que já existem, com mais tamanhos (também menores) e mais
+  variação: o arbusto da beira, as moitas, as samambaias, o mirtilo, o
+  morango e as flores rasteiras. Espécies novas de sub-bosque ficam para
+  depois.
+- **Distribuição:** **espalhado por igual** na mata. É escolha do operador:
+  sem manchas nem passagens desenhadas. Na beira dos rios há mais moitas, e
+  menores, como ele pediu.
+- **Otimização, num lote logo depois do FL1:** a planta pequena que já está
+  na sombra de uma árvore grande não desenha a própria sombra (ideia do
+  operador). Vale para a sombra do sol e para a mancha de contato
+  ([R14](estilo.md#sombras-de-contato--conceito-fechado-2026-12-17)). Antes,
+  medir o custo do FL1 no TESTE DE GPU.
