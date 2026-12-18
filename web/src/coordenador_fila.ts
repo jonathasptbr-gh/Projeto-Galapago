@@ -96,8 +96,17 @@ export const ANEL_GUARDA = 2;
  * do Worker, a fase `dados` e os trabalhos da janela no orçamento do quadro)
  * antes do último recurso de antes (completar a janela, ou montá-la inteira,
  * num quadro só).
+ *
+ * RV1 (2026-12-18): 4000 → 2000. Passado o teto sem os dados, o síncrono
+ * ainda custa ~1,8 s: o pior caso é teto + 1,8 s (era 5,8 s, pior que os
+ * 2,1 s do registro da 0.1.169). O número vem do preparo do socorro (só os
+ * dados da janela, `prepararJanela` sem chunks, em Node): a 1ª janela de um
+ * Worker novo 600–720 ms (frio), as seguintes 72–213 ms. Com o celular
+ * ~2–3× mais lento que o Node do contêiner, o socorro frio cabe em ~1,5–2 s e
+ * o quente sobra; abaixo de 2 s o socorro frio perderia a corrida e o animal
+ * pagaria a espera E o síncrono.
  */
-export const ESPERA_BORDA_MS = 4000;
+export const ESPERA_BORDA_MS = 2000;
 /** AC18: dados de janela guardados sem a janela (o alvo mudou com o pedido em voo). */
 export const MAX_ORFAS = 3;
 
@@ -364,6 +373,12 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
   private socorro: PortaPreparo | null = null;
   private socorroFalhou = false;
   private emVooSocorro: PedidoJanela | null = null;
+  /**
+   * RV1: pedidos do socorro largados (a pendente virou outra janela com eles
+   * em voo). A resposta tardia ainda vale (vai à janela ou às órfãs) com os
+   * selos do pedido; se o socorro cair, as janelas deles voltam a ser pedidas.
+   */
+  private readonly socorroLargados = new Map<number, PedidoJanela>();
   /** AC18: os dados de janela que chegaram sem a janela (ela pode voltar a ser alvo). */
   private readonly orfas = new Map<string, { dados: NonNullable<JanelaFila<C>['dados']>; workerMs: number; cloneMs: number | null; selos: number }>();
   /** AC18: desde quando o corpo espera na borda da `Mundo` pela janela (null: não espera). */
@@ -500,7 +515,13 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     }
     if (!OTIM.trocaSemParar || this.socorro || this.socorroFalhou) return;
     // AC18: o de socorro nasce junto (ocioso), para não pagar a partida a frio
-    // justamente quando a troca está pendente.
+    // justamente quando a troca está pendente. RV1 (2026-12-18, Chromium do
+    // contêiner, build de produção): ocioso ele pesa ~1,1 MB de heap usado
+    // (2,3 MB alocado; ~9/16 MB depois da 1ª janela, que se paga de qualquer
+    // jeito). Nascer só na 1ª troca pendente não dá quadro longo (`new Worker`
+    // 0,2 ms), mas a 1ª resposta chega mais tarde: 605–767 ms contra 531–653 ms
+    // ocioso (~+60–80 ms; ~2× no celular), em cima do socorro frio que já
+    // beira o teto de `ESPERA_BORDA_MS`. Fica no boot.
     try {
       this.socorro = this.deps.criarPorta({
         resposta: (r) => this.receberSocorro(r),
@@ -523,17 +544,28 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
 
   /** O pedido do socorro em voo não volta: a janela pode ser pedida de novo (pela fila). */
   private soltarSocorro(): void {
-    const voo = this.emVooSocorro;
+    const voos = [...this.socorroLargados.values()];
+    if (this.emVooSocorro) voos.push(this.emVooSocorro);
     this.emVooSocorro = null;
-    if (!voo) return;
-    const j = this.janelas.get(chaveOrigem(voo.origem));
-    if (j && !j.dados) j.pedida = false;
+    this.socorroLargados.clear();
+    for (const voo of voos) {
+      const j = this.janelas.get(chaveOrigem(voo.origem));
+      if (j && !j.dados) j.pedida = false;
+    }
   }
 
   /** AC18: a resposta do socorro (só os dados de uma janela). */
   private receberSocorro(r: RespostaPreparo): void {
-    const meta = this.emVooSocorro;
-    if (meta && meta.id === r.id) this.emVooSocorro = null;
+    const atual = this.emVooSocorro;
+    let meta: PedidoJanela | undefined;
+    if (atual && atual.id === r.id) {
+      meta = atual;
+      this.emVooSocorro = null;
+    } else {
+      // RV1: a resposta de um pedido largado (ou de outro id: não é a do voo atual).
+      meta = this.socorroLargados.get(r.id);
+      this.socorroLargados.delete(r.id);
+    }
     const d = r.dados;
     if (d?.mapa) this.adotarDados(d, r, meta?.selos ?? d.mapa.edicoesGrama ?? 0);
     this.escalonar();
@@ -571,7 +603,17 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
    */
   private escalonarSocorro(): void {
     const pendente = this._janelaPendente;
-    if (!this.socorro || this.emVooSocorro || !pendente) return;
+    if (!this.socorro || !pendente) return;
+    const vooS = this.emVooSocorro;
+    if (vooS) {
+      if (vooS.origem[0] === pendente.origemX && vooS.origem[1] === pendente.origemZ) return;
+      // RV1: a pendente virou outra janela (o animal mudou de borda) com o
+      // pedido em voo: o socorro larga o pedido (a resposta tardia vai às
+      // órfãs, ou à janela se ela ainda for alvo) e pode pedir a nova.
+      this.socorroLargados.set(vooS.id, vooS);
+      this.emVooSocorro = null;
+      this.deps.log.info('GALAPAGO_SOCORRO', { largou: vooS.origem, pendente: [pendente.origemX, pendente.origemZ] });
+    }
     const j = this.janelas.get(chaveOrigem([pendente.origemX, pendente.origemZ]));
     if (!j || j.dados) return;
     const voo = this.emVooJanela;
@@ -1620,6 +1662,8 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     }
 
     // --- fallback síncrono: nem os dados da janela pendente existem ----------
+    // RV1: quanto o corpo esperou na borda antes de cair aqui (0: não esperou).
+    const espera = this.bordaDesde !== null ? Math.round(inicioTroca - this.bordaDesde) : 0;
     this.bordaDesde = null;
     this.executarFatias();
     if (!gerente.atualizar(localX, localZ, this.margem)) return;
@@ -1666,7 +1710,14 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     this._ultimoShiftMs = msTotal;
     this._deslocamentos++;
     this._janelaPendente = null;
-    efeitos.registrarShift({ origem: [nova.origem[0], nova.origem[1]], ms: Number(msTotal.toFixed(1)), prefetch: false, adiado: false });
+    efeitos.registrarShift({
+      origem: [nova.origem[0], nova.origem[1]],
+      ms: Number(msTotal.toFixed(1)),
+      prefetch: false,
+      adiado: false,
+      // RV1: esperou na borda e mesmo assim caiu no síncrono (o pior caso).
+      ...(espera > 0 ? { espera, sincAposEspera: true } : {}),
+    });
     const corpo = this.deps.corpo();
     log.info('GALAPAGO_JANELA', {
       origem: origemMundo,
@@ -1676,6 +1727,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       ms: Number(msTotal.toFixed(1)),
       prefetch: false,
       fila: true,
+      ...(espera > 0 ? { espera } : {}),
       msBruto: Number(msGerente.toFixed(1)),
       etapas: {
         janela: Number(msGerente.toFixed(1)),

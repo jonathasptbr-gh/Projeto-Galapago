@@ -339,6 +339,16 @@ describe('registro detalhado — sessão, GPU e série', () => {
     r.visibilidade(true, 40_000);
     const s = r.resumoSessao(120_000);
     expect(s).toMatchObject({ segundos: 120, jogo_s: 120, segundo_plano_s: 30, distancia_u: 123, trocas: 2, trocas_por_min: 1.3 });
+    expect(s).toMatchObject({ esperas_borda: 0, espera_max_ms: 0, sinc_apos_espera: 0 });
+  });
+
+  it('RV1: a espera na borda e o síncrono depois dela entram na sessão', () => {
+    const c = relogio();
+    const r = new RegistroDesempenho(c.agora);
+    r.troca({ prefetch: true, espera: 640, forcada: true }, 1000);
+    r.troca({ prefetch: false, espera: 2010, sincAposEspera: true }, 2000);
+    r.troca({ prefetch: true }, 3000);
+    expect(r.resumoSessao(4000)).toMatchObject({ trocas: 3, esperas_borda: 2, espera_max_ms: 2010, sinc_apos_espera: 1 });
   });
 
   it('GPU por passe: média/p95/máximo e máximo da sessão', () => {

@@ -679,6 +679,27 @@ describe('fila por chunk — troca', () => {
     m.quadro(0, 0);
     expect(m.cena.sincronos).toHaveLength(1);
     expect(m.gerente.origem).toEqual([16, 0]);
+    // RV1: o registro diz quanto esperou e que mesmo assim caiu no síncrono.
+    const s = m.shifts.at(-1)!;
+    expect(s).toMatchObject({ prefetch: false, adiado: false, sincAposEspera: true });
+    expect(s.espera as number).toBeGreaterThan(ESPERA_BORDA_MS);
+    expect(s.espera as number).toBeLessThanOrEqual(ESPERA_BORDA_MS * 1.5 + 1);
+  });
+
+  it('RV1: o teto da espera na borda cabe no socorro frio (~0,6–0,7 s no Node, ~2–3× no celular) e não passa de 2 s', () => {
+    // Teto + o síncrono (~1,8 s) é o pior caso: com 4 s eram ~5,8 s parado.
+    expect(ESPERA_BORDA_MS).toBeGreaterThanOrEqual(1500);
+    expect(ESPERA_BORDA_MS).toBeLessThanOrEqual(2000);
+  });
+
+  it('RV1: a troca sem espera na borda não marca espera nem síncrono depois dela', () => {
+    OTIM.trocaSemParar = false;
+    const m = montar({ pos: [58, 40] });
+    m.quadro(2, 0);
+    m.quadro((LARGURA_JANELA - 1) * PX_CELULA - m.pos.x, 0);
+    expect(m.cena.sincronos).toHaveLength(1);
+    expect(m.shifts.at(-1)).not.toHaveProperty('espera');
+    expect(m.shifts.at(-1)).not.toHaveProperty('sincAposEspera');
   });
 
   it('AC18: troca pendente com a fila ocupada em chunks: o socorro pede os dados da janela e a troca sai sem síncrono', () => {
@@ -704,6 +725,78 @@ describe('fila por chunk — troca', () => {
     for (let i = 0; i < 40 && m.gerente.origem[1] === 0; i++) m.quadro(0, PX_CELULA / 2);
     expect(m.cena.sincronos).toHaveLength(0);
     expect(m.gerente.origem).toEqual([0, 16]);
+  });
+
+  it('RV1: a pendente vira outra janela com o socorro em voo: ele larga o pedido e pede a nova; a resposta tardia não se perde', () => {
+    OTIM.dadosW2Antes = false;
+    const m = montar({ pos: [40, 40] });
+    m.quadro(8, 0); // andando para leste: W1 = (16, 0)
+    m.responderUltimo(); // dados de W1 + chunks; o pedido seguinte (chunks) fica em voo
+    // Vira para o sul: pendente (0, 16), o socorro pede os dados dela.
+    m.pos.x = 50 * PX_CELULA;
+    m.pos.y = 63 * PX_CELULA;
+    m.quadro(0, 2 * PX_CELULA);
+    expect(m.coord.pendente).toEqual([0, 16]);
+    const s = m.socorro()!;
+    expect(s.pedidos).toHaveLength(1);
+    const sul = s.pedidos[0];
+    // Antes da resposta, vira para oeste: a pendente passa a ser (−16, 0).
+    m.pos.x = 17 * PX_CELULA;
+    m.pos.y = 40 * PX_CELULA;
+    m.quadro(-2 * PX_CELULA, 0);
+    m.quadro(0, 0);
+    expect(m.coord.pendente).toEqual([-16, 0]);
+    // O socorro largou o pedido do sul e já pediu o oeste (não ficou só a fila serial).
+    expect(s.pedidos).toHaveLength(2);
+    const oeste = s.pedidos[1];
+    expect([oeste.origemX, oeste.origemZ, oeste.janela, oeste.chunks]).toEqual([-16, 0, true, []]);
+    expect(m.doTag('GALAPAGO_SOCORRO').some((l) => (l.dados as { largou?: number[] }).largou?.join() === '0,16')).toBe(true);
+    // A fila não repete o pedido do oeste.
+    expect(m.porta().pedidos.filter((p) => p.janela && p.origemX === -16 && p.origemZ === 0)).toHaveLength(0);
+    // A resposta tardia do sul (o Worker é serial: vem antes) não é tomada pela do oeste…
+    s.responder(sul);
+    m.quadro(0, 0);
+    expect(s.pedidos).toHaveLength(2);
+    // …e vai à janela do sul (ou às órfãs). A do oeste chega e a troca sai sem síncrono.
+    expect(m.porta().pedidos.filter((p) => p.janela && p.origemX === 0 && p.origemZ === 16)).toHaveLength(0);
+    s.responder(oeste);
+    for (let i = 0; i < 40 && m.gerente.origem[0] === 0; i++) m.quadro(-PX_CELULA / 2, 0);
+    expect(m.cena.sincronos).toHaveLength(0);
+    expect(m.gerente.origem).toEqual([-16, 0]);
+  });
+
+  it('RV1: o socorro cai com um pedido largado em voo: a janela dele volta a poder ser pedida', () => {
+    OTIM.dadosW2Antes = false;
+    const m = montar({ pos: [40, 40] });
+    m.quadro(8, 0);
+    m.responderUltimo();
+    m.pos.x = 50 * PX_CELULA;
+    m.pos.y = 63 * PX_CELULA;
+    m.quadro(0, 2 * PX_CELULA); // pendente (0, 16): socorro pede
+    m.pos.x = 17 * PX_CELULA;
+    m.pos.y = 40 * PX_CELULA;
+    m.quadro(-2 * PX_CELULA, 0);
+    m.quadro(0, 0); // pendente (−16, 0): o sul fica largado
+    expect(m.socorro()!.pedidos).toHaveLength(2);
+    // O socorro trava: o vigia (15 s) o tira e solta o voo atual e o largado.
+    m.relogio.t += 16_000;
+    m.quadro(0, 0);
+    expect(m.doTag('GALAPAGO_SOCORRO').some((l) => (l.dados as { erro?: string }).erro === 'pedido sem resposta em 15 s')).toBe(true);
+    expect(m.socorro()!.encerrada).toBe(true);
+    // As janelas não ficam presas como "pedidas" sem pedido: a fila (respondendo
+    // o que tem em aberto) pede o oeste e a troca sai sem o síncrono.
+    const respondidos = new Set<number>();
+    for (let i = 0; i < 60 && m.gerente.origem[0] === 0; i++) {
+      for (const p of m.porta().pedidos) {
+        if (respondidos.has(p.id)) continue;
+        respondidos.add(p.id);
+        m.porta().responder(p);
+      }
+      m.quadro(-PX_CELULA / 4, 0);
+    }
+    expect(m.porta().pedidos.some((p) => p.janela !== false && !p.soChunks && p.origemX === -16 && p.origemZ === 0)).toBe(true);
+    expect(m.gerente.origem).toEqual([-16, 0]);
+    expect(m.cena.sincronos).toHaveLength(0);
   });
 
   it('AC18: dados de janela que chegam com ela fora dos alvos ficam guardados e voltam sem pedido novo', () => {

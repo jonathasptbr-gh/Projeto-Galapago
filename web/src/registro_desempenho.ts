@@ -657,6 +657,10 @@ export class RegistroDesempenho {
   readonly serie = new AnelSerie(CAMPOS_SERIE, CAP_SERIE);
   private proximaSerie = CADENCIA_SERIE_MS;
   trocas = 0;
+  /** RV1: trocas que esperaram na borda (`espera`), o pior tempo e as que ainda caíram no síncrono. */
+  esperasBorda = 0;
+  esperaMaxMs = 0;
+  sincAposEspera = 0;
   distanciaU = 0;
   /** ms em segundo plano e o início da ocultação corrente (−1: visível). */
   segundoPlanoMs = 0;
@@ -820,6 +824,12 @@ export class RegistroDesempenho {
     this.trocaNoQuadro = registro;
     this.ultimaTroca = tMs;
     this.trocas++;
+    const espera = typeof registro.espera === 'number' ? registro.espera : 0;
+    if (espera > 0) {
+      this.esperasBorda++;
+      this.esperaMaxMs = Math.max(this.esperaMaxMs, espera);
+    }
+    if (registro.sincAposEspera === true) this.sincAposEspera++;
   }
 
   /** ms desde a última troca (−1 sem nenhuma). */
@@ -1311,6 +1321,9 @@ export class RegistroDesempenho {
       distancia_u: arred(this.distanciaU, 0),
       trocas: this.trocas,
       trocas_por_min: jogo > 0 ? arred(this.trocas / ativoMin, 1) : 0,
+      esperas_borda: this.esperasBorda,
+      espera_max_ms: this.esperaMaxMs,
+      sinc_apos_espera: this.sincAposEspera,
       coletas_grandes: this.gcSuportado ? this.totalGc : null,
     };
   }

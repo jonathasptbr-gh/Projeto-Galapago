@@ -67,16 +67,23 @@ na thread principal, como antes.
 Sem janela pronta, espera. **AC18** (`OTIM.trocaSemParar`; registro da
 0.1.169: 2,1 s parado numa troca com a pré-carga ainda em "pedido"): com a
 troca pendente e os dados da janela sem resposta, um **Worker de socorro**
-(nasce ocioso junto com o da fila) prepara só os dados dela (mapa, vegetação,
+(nasce ocioso junto com o da fila: ~1,1 MB de heap parado; nascer na hora
+atrasaria a 1ª resposta ~60–80 ms) prepara só os dados dela (mapa, vegetação,
 estático), em paralelo com o da fila, que é serial e estava ocupado com
-chunks; dados que chegam com a janela fora dos alvos ficam guardados (até 3)
-e voltam sem pedido novo. Na borda da `Mundo` (2 células) sem a janela
-pronta, o corpo **espera ali** até `ESPERA_BORDA_MS` (4 s) enquanto os dados
+chunks; se a pendente vira outra janela com o pedido em voo (o animal mudou
+de borda), o socorro larga o pedido e pede a nova (RV1); dados que chegam com
+a janela fora dos alvos ficam guardados (até 3) e voltam sem pedido novo. Na
+borda da `Mundo` (2 células) sem a janela pronta, o corpo **espera ali** até
+`ESPERA_BORDA_MS` (2 s; era 4 s — teto + ~1,8 s do síncrono é o pior caso;
+o socorro frio leva ~0,6–0,7 s no Node) enquanto os dados
 chegam e a fase `dados` e os trabalhos da janela andam no orçamento do
 quadro; então troca forçada (os chunks que faltam pelo último recurso). Só
 depois disso, ou sem Worker nenhum, o preparo síncrono de antes, que trava o
 quadro. O log diz `GALAPAGO_SOCORRO`, `GALAPAGO_ESPERA_BORDA` e `espera` (ms)
-na troca. A cena reaproveita chunks montados e
+na troca, também na que caiu no síncrono depois da espera (`sincAposEspera`);
+a sessão do registro detalhado soma `esperas_borda`, `espera_max_ms` e
+`sinc_apos_espera`. Os sopros do pulo e do bote estão em coordenada de mundo
+e não se rebaseiam na troca (RV1, [teste](../../web/tests/rv1_sopro_troca.test.ts)). A cena reaproveita chunks montados e
 prepara só os novos. Estado de superfície, água e escavação da área comum é
 herdado em [`continuidade.ts`](../../web/src/sim/continuidade.ts); fora dela
 pode se perder. Não mover a origem gráfica sem rebase da simulação, da rota,
