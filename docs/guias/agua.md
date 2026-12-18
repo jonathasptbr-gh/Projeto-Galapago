@@ -621,6 +621,24 @@ cobertura e movimento são os mesmos:
 Teste guiado `b45d_rt1_retoques` (passo do rio com pedra). Cor no aparelho não
 medida.
 
+## Medição da luz da água (AC16)
+
+O [estudo AC16](../estudos/agua/README.md) mede onde a água gasta. O jogo não
+muda: [`agua_medicao.ts`](../../web/src/agua_medicao.ts) põe, no começo do
+fragmento da lâmina, `#define`s que recolocam os trechos de hoje
+(`AGUA_R8_B45`, `AGUA_CAUSTICA_RUIDO`, `AGUA_REF_DESFOQUE`); as chaves
+`OTIM.aguaCodigoR8B45`, `aguaCausticasNoShader`, `aguaReflexoDesfoque` e
+`aguaPocasComRaio` (ligadas) e `aguaReflexo16Passos` (desligada) só o TESTE
+DE GPU troca, nas dez etapas `agua-*` depois de `agua-luz`. A chave das
+poças vale só na lâmina das poças e da cheia (`AGUA_SEM_RAIO`).
+
+**Cáustica nova** (escolha, desligada): `OTIM.aguaCausticaNova` troca os dois
+ruídos de valor por uma rede de células numa textura de 128² que repete
+(`pixelsCaustica`, F2 − F1 de Voronoi numa grade que dá a volta), lida duas
+vezes em escalas e derivas diferentes, com o mínimo das duas; mesma força,
+profundidade e turvo. Botão CÁUSTICA (ATUAL/NOVA) em ⚙ › TESTES DA VERSÃO e
+teste guiado `ac16_caustica`.
+
 ## Respingos de caminhada (A5d)
 
 [`sim/agua_respingos.ts`](../../web/src/sim/agua_respingos.ts) mantém gotas

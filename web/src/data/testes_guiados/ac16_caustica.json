@@ -1,0 +1,21 @@
+{
+  "lote": "AC16",
+  "titulo": "água: a cáustica nova (estudo da água)",
+  "versao": "0.1.169",
+  "passos": [
+    {
+      "id": "caustica",
+      "lugar": "rio-pedra",
+      "hora": 12,
+      "botoes": ["testeCausticaNova"],
+      "texto": "Com sol (sem chuva forte), olhe o leito raso perto da beira e aproxime o zoom. Toque CÁUSTICA abaixo para trocar ATUAL ↔ NOVA. A ATUAL é a rede mole de hoje (dois ruídos). A NOVA é uma rede de células: linhas mais finas e mais retas, que se cruzam e mudam devagar, como luz no fundo de um riacho; ela deve custar menos (o TESTE DE GPU mede).",
+      "pergunta": "Qual cáustica fica?",
+      "opcoes": [
+        { "rotulo": "NOVA", "descricao": "A rede de células, mais nítida.", "recomendada": true },
+        { "rotulo": "ATUAL", "descricao": "A de hoje." },
+        { "rotulo": "NOVA com ajuste", "descricao": "A forma nova, mais forte, mais fraca ou mais curva (escreva)." },
+        { "rotulo": "Nenhuma", "descricao": "Sem cáustica: o leito sem a rede de luz." }
+      ]
+    }
+  ]
+}

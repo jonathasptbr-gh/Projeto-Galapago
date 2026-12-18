@@ -35,6 +35,7 @@ import {
 } from './beira_viva_view';
 import { pesoCheia } from './sim/chuva_agua';
 import { OTIM } from './otim';
+import { comChavesDaAgua, definesDaAgua, texturaDaCaustica } from './agua_medicao';
 import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, margemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
   suavizarProfundidade } from './sim/agua_poca';
@@ -121,6 +122,8 @@ const luzAgua = {
   uAguaRefracaoForca: { value: ESTILO_PADRAO.agua.refracao * FORCA_REFRACAO },
   uAguaAbsorcao: { value: new THREE.Vector3(...ESTILO_PADRAO.agua.absorcao) },
   uAguaCausticas: { value: ESTILO_PADRAO.agua.causticas },
+  // AC16: a rede da cáustica nova (`agua_medicao`), posta na 1ª compilação com ela.
+  tAguaCaustica: { value: null as THREE.Texture | null },
   // A6: água parada e turva do pântano (cor do corpo e absorção), pela turbidez do vértice.
   uAguaTurva: { value: new THREE.Color(ESTILO_PADRAO.agua.turva) },
   uAguaAbsorcaoTurva: { value: new THREE.Vector3(...ESTILO_PADRAO.agua.absorcaoTurva) },
@@ -416,7 +419,9 @@ export function copiarFundoAgua(
   const ortografica = !!camera && (camera as THREE.OrthographicCamera).isOrthographicCamera === true;
   const modo = MODOS_REFLEXO[reflexoModo];
   const raio = querReflexo && profundidadeCopiada && ortografica;
-  luzAgua.uAguaRefPassos.value = raio ? modo.passos : 0;
+  // AC16: a etapa `agua-reflexo-16-passos` do TESTE DE GPU (só no cheio).
+  const passos = OTIM.aguaReflexo16Passos && modo.passos > 16 ? 16 : modo.passos;
+  luzAgua.uAguaRefPassos.value = raio ? passos : 0;
   luzAgua.uAguaRefRefino.value = modo.refino;
   luzAgua.uAguaRefAlcance.value = modo.alcance;
 }
@@ -573,6 +578,8 @@ export function materialAguaRasa(
     polygonOffsetUnits: -1,
   });
   material.name = opcoes.contorno ? 'agua_contorno' : 'agua_rasa';
+  // AC16: a lâmina das poças e da cheia (grade, sem a fixa) tem a chave própria do raio do reflexo.
+  const poca = !!opcoes.contorno && !opcoes.fixa;
   // R7: a beira viva — micro-relevo e ondulação da margem na lâmina fixa (lagos e
   // rios); a poça e a cheia (água de grade) ficam sem ondulação, só com o
   // micro-contorno recuando a borda.
@@ -686,6 +693,9 @@ uniform float uAguaRefracao;
 uniform float uAguaRefracaoForca;
 uniform vec3 uAguaAbsorcao;
 uniform float uAguaCausticas;
+#ifdef AGUA_CAUSTICA_NOVA
+uniform sampler2D tAguaCaustica;
+#endif
 uniform vec3 uAguaTurva;
 uniform vec3 uAguaAbsorcaoTurva;
 uniform sampler2D tAguaProf;
@@ -1135,7 +1145,11 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
         // compatível. MÉDIA não paga essas quatro amostras adicionais.
         float raioPx = (1.0 - uAguaRefNitidez) * (1.5 + 9.0 * fracao);
         vec3 cor = amostra.rgb;
+#ifdef AGUA_REF_DESFOQUE
         if (uAguaRefRefino > 3.0 && raioPx > 0.75) {
+#else
+        if (false) {
+#endif
           vec2 r = raioPx / uAguaTela;
           cor = cor * 0.4 + 0.15 * (aguaCorRef(uvh + vec2(r.x, 0.0), prof, amostra.rgb) +
                                     aguaCorRef(uvh - vec2(r.x, 0.0), prof, amostra.rgb) +
@@ -1247,7 +1261,12 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
       // Kelvin, asin(1/3) = 19,47° — e o centro deriva com a correnteza de
       // onde nasceu (zw), não com a do fragmento (que zera na beira); uma
       // segunda crista por dentro (as divergentes, λ ≈ 0,43 U²) e o ganho.
+#ifdef AGUA_R8_B45
       bool rB45 = uAguaR8.x > 1.5;
+#else
+      // AC16: sem os ramos do R8 e do B45, o ANTIGO fixo (o B45d) é o único caminho.
+      const bool rB45 = false;
+#endif
       for (int k = 0; k < ${MAX_EPICENTROS_AGUA}; k++) {
         if (float(k) >= uAguaEpicentrosN) break;
         vec4 e = uAguaEpicentros[k];
@@ -1326,6 +1345,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
         float contato = max(curto * 0.12, largo * 0.018) * uAguaCriatura.z;
         espumaFluxo = max(espumaFluxo, contato);
       }
+#ifdef AGUA_R8_B45
       if (rB45) {
         // B45: a proa no peito, na direção da água que passa pelo animal
         // (nadando, andando ou parado no rio): a ferradura da onda de proa
@@ -1470,6 +1490,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
           espumaFluxo = max(espumaFluxo, esp);
         }
       } else
+#endif
       for (int k = 0; k < ${MAX_OBSTACULOS_AGUA}; k++) {
         if (float(k) >= uAguaObstN) break;
         // ANTIGO: o círculo (x, z, raio) vem nos mesmos uniforms do R8.
@@ -1580,10 +1601,25 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     vec3 transm = exp(-mix(uAguaAbsorcao, uAguaAbsorcaoTurva, turvo) * (profAgua / max(0.35, vistaAgua.y)));
     // Cáusticas: a rede clara onde dois ruídos em deriva se cruzam, no leito
     // raso e só com luz; somem no fundo.
+#if defined(AGUA_CAUSTICA_NOVA)
+    // AC16 (escolha, desligada): a rede de células numa textura de 128² que
+    // repete a cada ~3,3 u, lida duas vezes em escalas e derivas diferentes; o
+    // mínimo das duas dá linhas finas que se cruzam e mudam devagar (a forma
+    // clássica da cáustica). A onda entorta as duas leituras, como na de hoje.
+    vec2 pn = vAguaXZ * 0.3 + normalAgua.xz * 0.18;
+    float k1 = texture2D(tAguaCaustica, pn + vec2(uAguaTempo * 0.021, uAguaTempo * 0.013)).r;
+    float k2 = texture2D(tAguaCaustica, pn * 1.37 + vec2(-uAguaTempo * 0.017, uAguaTempo * 0.019) + 0.37).r;
+    float causticaRede = min(1.0, min(k1, k2) * 1.5);
+#elif defined(AGUA_CAUSTICA_RUIDO)
     vec2 pc = vAguaXZ * 3.2 + normalAgua.xz * 2.0;
     float c1 = aguaRuido(pc + vec2(uAguaTempo * 0.21, uAguaTempo * 0.13));
     float c2 = aguaRuido(pc * 1.37 + vec2(-uAguaTempo * 0.17, uAguaTempo * 0.19) + 7.3);
-    float caustica = (1.0 - smoothstep(0.0, 0.1, abs(c1 - c2))) *
+    float causticaRede = 1.0 - smoothstep(0.0, 0.1, abs(c1 - c2));
+#else
+    // AC16 (medição): sem cáustica nenhuma.
+    float causticaRede = 0.0;
+#endif
+    float caustica = causticaRede *
                      smoothstep(0.01, 0.05, profAgua) * (1.0 - 0.6 * smoothstep(0.2, 0.6, profAgua)) *
                      uAguaCausticas * luzSuperficie * (1.0 - 0.5 * clamp(aguaRastroPresenca, 0.0, 1.0)) *
                      (1.0 - turvo);
@@ -1642,7 +1678,11 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     vec3 normalRef = normalize(vec3(normalAgua.x * calma, 1.0, normalAgua.z * calma));
     vec3 dirRef = reflect(uAguaCamDir, normalRef);
     vec3 refletido = mix(uAguaCeu, uAguaZenite, smoothstep(-0.06, 0.6, dirRef.y));
+#ifdef AGUA_SEM_RAIO
+    if (false) {
+#else
     if (uAguaRefPassos > 0.5) {
+#endif
       vec4 cena = aguaReflexoTela(vAguaMundo, dirRef);
       refletido = mix(refletido, cena.rgb, cena.a);
     }
@@ -1691,7 +1731,11 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
                    * diffuseColor.a * semEspuma;
 #endif`,
       );
+    // AC16: as chaves de medição (`agua_medicao`) entram como #define no começo.
+    shader.fragmentShader = definesDaAgua(poca) + shader.fragmentShader;
+    if (OTIM.aguaCausticaNova) luzAgua.tAguaCaustica.value ??= texturaDaCaustica();
   };
+  comChavesDaAgua(material, poca);
   return material;
 }
 

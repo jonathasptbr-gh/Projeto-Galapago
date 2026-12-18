@@ -132,6 +132,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => OTIM.copaSombraSimplificada, escrever: (_a, on) => { OTIM.copaSombraSimplificada = on; },
     sim: 'SIMPLES', nao: 'DE ANTES',
   },
+  {
+    // AC16: a cáustica nova da água (rede de células numa textura, 2 leituras) × a de hoje; recompila a lâmina no próximo desenho.
+    botao: 'testeCausticaNova', nome: 'CÁUSTICA', param: 'causticaNova', chave: 'galapago-teste-caustica-nova-ac16',
+    ler: () => OTIM.aguaCausticaNova, escrever: (_a, on) => { OTIM.aguaCausticaNova = on; },
+    sim: 'NOVA', nao: 'ATUAL',
+  },
 ];
 
 /**

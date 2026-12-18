@@ -361,6 +361,43 @@ export const OTIM = {
    */
   copaSombraSimplificada: true,
   /**
+   * AC16 [medição]: o shader da lâmina de lago e rio leva os ramos do R8 e do
+   * B45 (o de hoje: o ANTIGO é fixo desde o B45d e eles nunca rodam). Só o
+   * TESTE DE GPU desliga (etapa `agua-sem-r8-b45`): o programa sem eles, a
+   * mesma imagem (`agua_medicao`).
+   */
+  aguaCodigoR8B45: true,
+  /**
+   * AC16 [medição]: a lâmina calcula as cáusticas (o de hoje). Só o TESTE DE
+   * GPU desliga (etapa `agua-sem-causticas`): o programa sem elas, o teto do
+   * que qualquer cáustica custa.
+   */
+  aguaCausticasNoShader: true,
+  /**
+   * AC16 [escolha, desligada]: a cáustica nova (rede de células numa textura
+   * pequena, duas leituras) no lugar da de hoje (dois ruídos de valor). O
+   * botão CÁUSTICA em TESTES DA VERSÃO e a etapa `agua-caustica-nova` ligam.
+   */
+  aguaCausticaNova: false,
+  /**
+   * AC16 [medição]: o reflexo por tela borra o acerto com 4 vizinhos no ALTA
+   * (o de hoje). Só o TESTE DE GPU desliga (etapa `agua-reflexo-sem-desfoque`).
+   */
+  aguaReflexoDesfoque: true,
+  /**
+   * AC16 [medição, desligada]: o raio do reflexo por tela com 16 passos no
+   * lugar de 32 (alcance e refino iguais). Só o TESTE DE GPU liga (etapa
+   * `agua-reflexo-16-passos`).
+   */
+  aguaReflexo16Passos: false,
+  /**
+   * AC16 [medição]: a lâmina das poças e da cheia (a da chuva, que cobre o
+   * chão todo) marcha o raio do reflexo por tela como lagos e rios (o de
+   * hoje). Só o TESTE DE GPU desliga (etapa `agua-pocas-so-ceu`): as poças
+   * refletem só o céu pintado.
+   */
+  aguaPocasComRaio: true,
+  /**
    * L2.2 [reserva, desligada]: as quatro camadas de grama com `renderOrder` −1
    * (antes do chão) e o chão em `LessDepth`. Para o caso de um driver não
    * respeitar o `invariant` do pré-passe; ligada junto com ele não soma nada.

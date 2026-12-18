@@ -51,6 +51,7 @@ const CHAVES_OTIM = [
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
   'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'campoVentoArvores', 'copaSombraSimplificada',
+  'aguaCodigoR8B45', 'aguaCausticasNoShader', 'aguaCausticaNova', 'aguaReflexoDesfoque', 'aguaReflexo16Passos', 'aguaPocasComRaio',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -121,6 +122,94 @@ function soltarMapasGuardados(): void {
     m.dispose();
   }
   mapasGuardados.clear();
+}
+
+/**
+ * AC16 (estudo `docs/estudos/agua`): as partes da luz da água, uma por etapa,
+ * logo depois de `agua-luz` (que tira as três juntas). Negativo = o que a
+ * parte custa; positivo = o que a candidata custaria a mais. As que trocam o
+ * programa (`agua_medicao`) compilam no 1º bloco, descartado.
+ */
+function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
+  /** O perfil com uma troca; o desfazer devolve o perfil inteiro. */
+  const perfilCom = (troca: (p: PerfilQualidade) => Parameters<typeof configurarQualidadeAgua>): (() => () => void) => () => {
+    const p = ctx.perfil();
+    configurarQualidadeAgua(...troca(p));
+    return () => configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua, p.fluidezAgua);
+  };
+  const p = ctx.perfil();
+  // Só o que o perfil desenha (no MÉDIA e no BAIXA o reflexo já é o céu, sem refração).
+  const vale: Record<string, boolean> = {
+    'agua-reflexo-ceu': p.reflexoAgua !== 'ceu',
+    'agua-reflexo-16-passos': p.reflexoAgua === 'cheio',
+    'agua-reflexo-sem-desfoque': p.reflexoAgua === 'cheio',
+    'agua-sem-refracao': p.refracaoAgua,
+    'agua-sem-causticas': p.causticas,
+    'agua-caustica-nova': p.causticas,
+    'agua-chuva-1-camada': p.fluidezAgua.aneisChuva > 1,
+    'agua-pocas-so-ceu': p.reflexoAgua !== 'ceu',
+  };
+  const todas: EtapaGpu[] = [
+    {
+      // As poças e a cheia (a lâmina da chuva, que cobre o chão) somem; lagos e rios ficam.
+      id: 'agua-sem-pocas',
+      rotulo: 'água: sem as poças da chuva (lagos e rios ficam, AC16)',
+      aplicar: () => esconder(ctx.cena, (o) => o.name === 'pocas_relevo'),
+    },
+    {
+      // As poças refletem só o céu pintado (sem o raio na cena); lagos e rios seguem com ele.
+      id: 'agua-pocas-so-ceu',
+      rotulo: 'água: poças com reflexo só do céu (AC16)',
+      aplicar: () => trocarOtim({ aguaPocasComRaio: false }),
+    },
+    {
+      // O raio do reflexo por tela e a cópia da profundidade saem; fica o céu
+      // pintado, a refração e a cáustica.
+      id: 'agua-reflexo-ceu',
+      rotulo: 'água: reflexo só do céu (sem o raio na cena, AC16)',
+      aplicar: perfilCom((p) => [p.refracaoAgua, p.causticas, 'ceu', p.fluidezAgua]),
+    },
+    {
+      id: 'agua-reflexo-16-passos',
+      rotulo: 'água: reflexo com 16 passos (de 32, AC16)',
+      aplicar: () => trocarOtim({ aguaReflexo16Passos: true }),
+    },
+    {
+      id: 'agua-reflexo-sem-desfoque',
+      rotulo: 'água: reflexo sem o desfoque de 4 amostras (AC16)',
+      aplicar: () => trocarOtim({ aguaReflexoDesfoque: false }),
+    },
+    {
+      // Sem refração a lâmina mistura por alfa (o caminho do MÉDIA); a cópia
+      // da cena segue, porque o reflexo por tela a lê.
+      id: 'agua-sem-refracao',
+      rotulo: 'água: sem refração do leito (AC16)',
+      aplicar: perfilCom((p) => [false, p.causticas, p.reflexoAgua, p.fluidezAgua]),
+    },
+    {
+      id: 'agua-sem-causticas',
+      rotulo: 'água: sem cáusticas (programa sem elas, AC16)',
+      aplicar: () => trocarOtim({ aguaCausticasNoShader: false }),
+    },
+    {
+      id: 'agua-caustica-nova',
+      rotulo: 'água: cáustica nova, textura em 2 leituras (AC16)',
+      aplicar: () => trocarOtim({ aguaCausticaNova: true }),
+    },
+    {
+      // Mesma imagem: o ANTIGO é fixo e os ramos do R8/B45 nunca rodam.
+      id: 'agua-sem-r8-b45',
+      rotulo: 'água: programa sem o R8 e o B45 (AC16)',
+      aplicar: () => trocarOtim({ aguaCodigoR8B45: false }),
+    },
+    {
+      // Na chuva o ALTA desenha duas grades de anéis; o MÉDIA, uma.
+      id: 'agua-chuva-1-camada',
+      rotulo: 'água: anéis de chuva numa grade só (de 2, AC16)',
+      aplicar: perfilCom((p) => [p.refracaoAgua, p.causticas, p.reflexoAgua, { ...p.fluidezAgua, aneisChuva: Math.min(1, p.fluidezAgua.aneisChuva) }]),
+    },
+  ];
+  return todas.filter((e) => vale[e.id] ?? true);
 }
 
 /**
@@ -433,6 +522,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
         return () => configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua, p.fluidezAgua);
       },
     },
+    ...etapasDaAgua(ctx),
     {
       id: 'chao',
       rotulo: 'chão e relevo',
