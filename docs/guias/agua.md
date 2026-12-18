@@ -573,9 +573,9 @@ partindo deste sistema, não de uma camada separada.
   fragmento) são os mesmos. Vazavam para o ANTIGO e voltaram: a curva
   1 − (1 − e)^1,4 e o teto × 2,2 da espuma do fluxo e o brilho 1,3× da
   espuma (B45b; agora só no B45), e a **lista de obstáculos** — o B45b corta
-  pela seção na linha d'água e o R8 toca pela cápsula do tronco; o ANTIGO usa
-  a de então (`obstaculosDoModo`: `foraDoAntigo` = tronco que só toca pela
-  cápsula; `soAntigo` = sem seção, como a pedra funda demais ou o tronco-ponte).
+  pela seção na linha d'água e o R8 toca pela cápsula do tronco; o ANTIGO usava
+  a de então (o círculo do pé). Desde o [AG1](#ag1-o-contorno-na-linha-dágua-real)
+  o ANTIGO também desenha na seção.
   Os anéis do animal parado do R8/B45 não acendem no ANTIGO; fica o contato
   antigo (anéis curtos do corpo e das patas).
 - **Espuma mais branca** (só no ANTIGO): a cor `#eaf4dc` e a luz que a acende
@@ -626,18 +626,54 @@ medida.
 O [estudo AC16](../estudos/agua/README.md) mede onde a água gasta. O jogo não
 muda: [`agua_medicao.ts`](../../web/src/agua_medicao.ts) põe, no começo do
 fragmento da lâmina, `#define`s que recolocam os trechos de hoje
-(`AGUA_R8_B45`, `AGUA_CAUSTICA_RUIDO`, `AGUA_REF_DESFOQUE`); as chaves
+(`AGUA_R8_B45`, `AGUA_CAUSTICA`, `AGUA_REF_DESFOQUE`); as chaves
 `OTIM.aguaCodigoR8B45`, `aguaCausticasNoShader`, `aguaReflexoDesfoque` e
 `aguaPocasComRaio` (ligadas) e `aguaReflexo16Passos` (desligada) só o TESTE
-DE GPU troca, nas dez etapas `agua-*` depois de `agua-luz`. A chave das
+DE GPU troca, nas etapas `agua-*` depois de `agua-luz`. A chave das
 poças vale só na lâmina das poças e da cheia (`AGUA_SEM_RAIO`).
 
-**Cáustica nova** (escolha, desligada): `OTIM.aguaCausticaNova` troca os dois
-ruídos de valor por uma rede de células numa textura de 128² que repete
-(`pixelsCaustica`, F2 − F1 de Voronoi numa grade que dá a volta), lida duas
-vezes em escalas e derivas diferentes, com o mínimo das duas; mesma força,
-profundidade e turvo. Botão CÁUSTICA (ATUAL/NOVA) em ⚙ › TESTES DA VERSÃO e
-teste guiado `ac16_caustica`.
+**Cáustica** (a NOVA do AC16, aprovada e fixa desde o AG1; o botão CÁUSTICA,
+a chave `aguaCausticaNova` e a de dois ruídos de valor saíram): uma rede de
+células numa textura de 128² que repete (`pixelsCaustica`, F2 − F1 de Voronoi
+numa grade que dá a volta), lida duas vezes em escalas e derivas diferentes,
+com o mínimo das duas; mesma força, profundidade e turvo. O `#define` é
+`AGUA_CAUSTICA` (com `aguaCausticasNoShader`); o TESTE DE GPU tem nove etapas
+`agua-*` depois de `agua-luz` (saiu `agua-caustica-nova`).
+
+## AG1: o contorno na linha d'água real
+
+Pedido antigo do operador: a espuma e o anel em volta de pedras e troncos não
+seguiam onde o objeto corta a superfície — a pedra quase toda afundada (ou
+inteira debaixo d'água) ganhava o anel do raio todo, às vezes sem nada à
+vista. O ANTIGO (o fixo, B45c/B45d) recebia o círculo do pé do item (x, z,
+0,55 × escala; no tronco, um círculo na raiz).
+
+- **Os objetos com contorno:** só `rocha` e `tronco_caido`
+  (`obstaculosNaAgua`, em [`sim/agua_fluidez.ts`](../../web/src/sim/agua_fluidez.ts));
+  o escombro de cratera fica de fora, as plantas da beira que boiam (nenúfar
+  etc.) não levam anel, e o animal tem o contato dele (corpo e patas). Cada
+  objeto vira a **seção** do B45b (`secaoPedra`: o domo da pedra cortado no
+  nível, √(1 − (h/H)²) do pé, a esfera cortada quando H = R; `secaoTronco`: o
+  trecho em que o cilindro inclinado cruza o nível, com a largura do corte) e
+  a **força** pela parte de fora (pedra √(1 − h/H)).
+- **O shader do ANTIGO** lê a cápsula da seção (`uAguaObstSeg`) e a força no
+  tamanho de `uAguaObstFlu.xy` (`.w` = r do corte): a linha de contato e a
+  almofada na casca da cápsula; anéis, almofada, rastro A8c e a ondulação do
+  rastro × a força; o rastro sai da ponta de trás, com a meia largura
+  atravessada na correnteza. Na pedra de pé (a ≈ b, força 1) as contas são as
+  de antes: mesmo desenho e cor, só o lugar e o tamanho mudam. Espelho sem
+  ruído: `contornoAntigoEm`.
+- **Critério:** algum pedaço fora d'água → contorno na seção; **inteiro
+  abaixo** (`fervura` > 0) → nenhum contorno no ANTIGO (`obstaculosDoModo`);
+  fundo demais ou tronco todo acima da água (ponte) → fora da lista. O que só
+  encosta (o topo rente à água) tem seção pequena e força baixa. O ponto do
+  obstáculo (`x, z`, a escolha dos 12 mais perto) é o meio da seção.
+- **Custo:** as mesmas uniforms e o mesmo envio (2 vec4 por objeto, até 12);
+  no fragmento, a distância à cápsula em vez da ao círculo (algumas contas).
+  O tronco que só toca a água pela ponta passa a entrar na lista.
+- **Lugares** (⚙ › TELEPORTE): LEVAR À PEDRA MEIO AFUNDADA (força 0,2–0,8, a
+  mais perto de 0,5; `pedraPorFundura`) e LEVAR À PEDRA SUBMERSA (a mais rasa
+  das inteiras na água). Teste guiado `ag1_contorno`; [testes](../../web/tests/ag1_contorno.test.ts).
 
 ## Respingos de caminhada (A5d)
 

@@ -122,7 +122,7 @@ const luzAgua = {
   uAguaRefracaoForca: { value: ESTILO_PADRAO.agua.refracao * FORCA_REFRACAO },
   uAguaAbsorcao: { value: new THREE.Vector3(...ESTILO_PADRAO.agua.absorcao) },
   uAguaCausticas: { value: ESTILO_PADRAO.agua.causticas },
-  // AC16: a rede da cáustica nova (`agua_medicao`), posta na 1ª compilação com ela.
+  // AC16/AG1: a rede da cáustica (`agua_medicao`), posta na 1ª compilação.
   tAguaCaustica: { value: null as THREE.Texture | null },
   // A6: água parada e turva do pântano (cor do corpo e absorção), pela turbidez do vértice.
   uAguaTurva: { value: new THREE.Color(ESTILO_PADRAO.agua.turva) },
@@ -293,14 +293,19 @@ export function atualizarFluidezAgua(f: FluidezQuadro): void {
   const n = Math.min(obstaculosPerfil, f.obstaculos.length);
   for (let i = 0; i < n; i++) {
     const o = f.obstaculos[i];
-    // R8: sem cápsula (lista antiga) ou no ANTIGO, o círculo (x, z, raio); sem correnteza, lago.
-    const c = modo !== 'antigo' ? o.cap : undefined, r = o.corr;
+    // AG1: a cápsula da seção na linha d'água em todo modo (no ANTIGO também);
+    // sem ela (lista sem a base do item), o círculo (x, z, raio). Sem correnteza, lago.
+    const c = o.cap, r = o.corr;
     if (c) luzAgua.uAguaObstSeg.value[i].set(c.ax, c.az, c.bx, c.bz);
     else luzAgua.uAguaObstSeg.value[i].set(o.x, o.z, o.x, o.z);
     // B45b: no B45 o tamanho da direção leva a força (parte fora d'água) ou,
-    // acima de 1,5, 2 + a fervura do objeto afundado; R8 e ANTIGO, unitária.
-    const m = modo !== 'b45' ? 1 : (o.fervura ?? 0) > 0 ? 2 + (o.fervura ?? 0) : Math.max(0.02, Math.min(1, o.forca ?? 1));
-    luzAgua.uAguaObstFlu.value[i].set((r?.fx ?? 0) * m, (r?.fz ?? 1) * m, r?.v ?? 0, c ? c.r : o.raio);
+    // acima de 1,5, 2 + a fervura do objeto afundado; AG1: no ANTIGO, a força
+    // (o afundado nem chega: `obstaculosDoModo`); R8, unitária.
+    const forca = Math.max(0.02, Math.min(1, o.forca ?? 1));
+    const m = modo === 'r8' ? 1 : modo === 'antigo' ? forca : (o.fervura ?? 0) > 0 ? 2 + (o.fervura ?? 0) : forca;
+    // Sem correnteza, (0, 1): o tamanho é o próprio m.
+    const fx = r && Math.hypot(r.fx, r.fz) > 1e-6 ? r.fx : 0, fz = r && Math.hypot(r.fx, r.fz) > 1e-6 ? r.fz : 1;
+    luzAgua.uAguaObstFlu.value[i].set(fx * m, fz * m, r?.v ?? 0, c ? c.r : o.raio);
   }
   luzAgua.uAguaObstN.value = n;
   luzAgua.uAguaR8.value.set(CODIGO_MODO_RASTRO[modo] ?? 0, ESTILO_RASTRO_AGUA.ganho);
@@ -693,7 +698,7 @@ uniform float uAguaRefracao;
 uniform float uAguaRefracaoForca;
 uniform vec3 uAguaAbsorcao;
 uniform float uAguaCausticas;
-#ifdef AGUA_CAUSTICA_NOVA
+#ifdef AGUA_CAUSTICA
 uniform sampler2D tAguaCaustica;
 #endif
 uniform vec3 uAguaTurva;
@@ -1493,46 +1498,61 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
 #endif
       for (int k = 0; k < ${MAX_OBSTACULOS_AGUA}; k++) {
         if (float(k) >= uAguaObstN) break;
-        // ANTIGO: o círculo (x, z, raio) vem nos mesmos uniforms do R8.
-        vec3 o = vec3(uAguaObstSeg[k].xy, uAguaObstFlu[k].w);
-        vec2 rel0 = vAguaXZ - o.xy;
+        // ANTIGO (AG1): a seção na linha d'água — a cápsula a→b de raio r
+        // onde a superfície corta o objeto (sim/agua_esteira: secaoPedra,
+        // secaoTronco) — e a força pela parte de fora dela (|fl.xy|, 0..1). A
+        // pedra é um círculo (a ≈ b), como antes; o desenho é o do B45c, só o
+        // lugar e o tamanho seguem o objeto. Espelho: sim/agua_esteira, contornoAntigoEm.
+        vec4 sgO = uAguaObstSeg[k];
+        float rO = uAguaObstFlu[k].w;
+        float forcaO = min(length(uAguaObstFlu[k].xy), 1.0);
+        vec2 cO = 0.5 * (sgO.xy + sgO.zw);
+        vec2 eixoO = sgO.zw - sgO.xy;
+        float l2O = dot(eixoO, eixoO);
+        vec2 pq = vAguaXZ - sgO.xy - eixoO * (l2O > 1e-9 ? clamp(dot(vAguaXZ - sgO.xy, eixoO) / l2O, 0.0, 1.0) : 0.0);
+        vec2 nF = vec2(-dirF.y, dirF.x);
+        // A meia largura atravessada na correnteza e o meio comprimento ao longo dela (no círculo, r e 0).
+        float meiaO = abs(dot(sgO.zw - cO, nF)) + rO;
+        float longoO = abs(dot(sgO.zw - cO, dirF));
+        vec2 rel0 = vAguaXZ - cO;
         // A8c: no rio o obstáculo deixa rastro levado pela corrente. aoLongo
-        // > 0 é rio abaixo; o rastro cresce com a velocidade.
+        // > 0 é rio abaixo da ponta de trás; o rastro cresce com a velocidade.
         float corre = rio * clamp(vel, 0.0, 1.2);
-        float aoLongo = dot(rel0, dirF);
-        float atravessa = dot(rel0, vec2(-dirF.y, dirF.x));
-        float compRastro = o.z * (1.5 + 4.0 * corre);
-        float d0 = length(rel0) - o.z;
+        float aoLongo = dot(rel0, dirF) - longoO;
+        float atravessa = dot(rel0, nF);
+        float compRastro = meiaO * (1.5 + 4.0 * corre);
+        float d0 = length(pq) - rO;
+        float frente = dot(pq, dirF);
         // Rejeição antes das exponenciais: fora do anel (0,9 u) e fora da
         // faixa do rastro não há nada a desenhar.
-        bool noRastro = corre > 0.05 && aoLongo > 0.0 && aoLongo < compRastro + 0.4 && abs(atravessa) < o.z * 2.2 + 0.3;
+        bool noRastro = corre > 0.05 && aoLongo > 0.0 && aoLongo < compRastro + 0.4 && abs(atravessa) < meiaO * 2.2 + 0.3;
         if (d0 > 0.9 && !noRastro) continue;
         // Anéis (lago e remanso), achatados corrente abaixo no rio.
-        vec2 rel = rel0 - dirF * max(aoLongo, 0.0) * 0.65 * corre;
-        float d = length(rel) - o.z;
+        vec2 rel = pq - dirF * max(frente, 0.0) * 0.65 * corre;
+        float d = length(rel) - rO;
         float contato = exp(-(d0 / 0.05) * (d0 / 0.05));
-        float aneis = aguaAneisContato(d, uAguaTempo, 1.6, 0.9) * 0.45 * (1.0 - 0.6 * clamp(corre, 0.0, 1.0));
+        float aneis = aguaAneisContato(d, uAguaTempo, 1.6, 0.9) * 0.45 * (1.0 - 0.6 * clamp(corre, 0.0, 1.0)) * forcaO;
         // Almofada rio acima: a água sobe contra a pedra (mais larga com a correnteza).
         float larg = 0.05 + 0.12 * corre;
-        float almofada = exp(-(d0 / larg) * (d0 / larg)) * smoothstep(0.0, -o.z, aoLongo) * corre;
+        float almofada = exp(-(d0 / larg) * (d0 / larg)) * smoothstep(0.0, -rO, frente) * corre * forcaO;
         float esp = max(contato * 0.75, max(aneis, almofada * 0.7));
         if (noRastro) {
           float q = aoLongo / compRastro;
           // Abre rio abaixo e as duas linhas de cisalhamento (bordas) espumam mais.
-          float meia = o.z * (0.75 + 0.6 * q);
+          float meia = meiaO * (0.75 + 0.6 * q);
           float lateral = abs(atravessa) / meia;
           float corpoRastro = exp(-lateral * lateral * 1.6);
           float cisalha = exp(-(lateral - 1.0) * (lateral - 1.0) * 9.0);
           // Espuma levada: o ruído corre com a água (material = ponto − v·t).
           vec2 material = vAguaXZ - dirF * vel * uAguaTempo * 0.9;
-          float r = aguaRuidoF(material * vec2(3.5) + o.xy) * 0.6 + aguaRuidoF(material * 9.0 + o.xy * 1.7) * 0.4;
+          float r = aguaRuidoF(material * vec2(3.5) + cO) * 0.6 + aguaRuidoF(material * 9.0 + cO * 1.7) * 0.4;
           float quebra = smoothstep(0.38 + 0.3 * q, 0.7 + 0.2 * q, r);
           float some = (1.0 - smoothstep(0.55, 1.0, q)) * smoothstep(-0.1, 0.25, aoLongo);
-          float rastro = max(corpoRastro * 0.45, cisalha * 0.7) * quebra * some * clamp(corre * 1.6, 0.0, 1.0);
+          float rastro = max(corpoRastro * 0.45, cisalha * 0.7) * quebra * some * clamp(corre * 1.6, 0.0, 1.0) * forcaO;
           esp = max(esp, rastro);
           // Ondulação na superfície: cristas em V que descem com a água.
           float crista = sin((aoLongo - vel * uAguaTempo * 0.9) * 9.0 + lateral * 2.0);
-          aguaRastroInclinacao += dirF * crista * cisalha * some * corre * 0.03;
+          aguaRastroInclinacao += dirF * crista * cisalha * some * corre * 0.03 * forcaO;
         }
         espumaFluxo = max(espumaFluxo, esp);
       }
@@ -1599,22 +1619,16 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     // o leito some logo abaixo da superfície e o pouco que aparece é pardo.
     float turvo = clamp(vTurvoAgua, 0.0, 1.0);
     vec3 transm = exp(-mix(uAguaAbsorcao, uAguaAbsorcaoTurva, turvo) * (profAgua / max(0.35, vistaAgua.y)));
-    // Cáusticas: a rede clara onde dois ruídos em deriva se cruzam, no leito
-    // raso e só com luz; somem no fundo.
-#if defined(AGUA_CAUSTICA_NOVA)
-    // AC16 (escolha, desligada): a rede de células numa textura de 128² que
-    // repete a cada ~3,3 u, lida duas vezes em escalas e derivas diferentes; o
-    // mínimo das duas dá linhas finas que se cruzam e mudam devagar (a forma
-    // clássica da cáustica). A onda entorta as duas leituras, como na de hoje.
+    // Cáusticas, no leito raso e só com luz; somem no fundo. AC16 (a NOVA,
+    // fixa desde o AG1): a rede de células numa textura de 128² que repete a
+    // cada ~3,3 u, lida duas vezes em escalas e derivas diferentes; o mínimo
+    // das duas dá linhas finas que se cruzam e mudam devagar (a forma clássica
+    // da cáustica). A onda entorta as duas leituras.
+#if defined(AGUA_CAUSTICA)
     vec2 pn = vAguaXZ * 0.3 + normalAgua.xz * 0.18;
     float k1 = texture2D(tAguaCaustica, pn + vec2(uAguaTempo * 0.021, uAguaTempo * 0.013)).r;
     float k2 = texture2D(tAguaCaustica, pn * 1.37 + vec2(-uAguaTempo * 0.017, uAguaTempo * 0.019) + 0.37).r;
     float causticaRede = min(1.0, min(k1, k2) * 1.5);
-#elif defined(AGUA_CAUSTICA_RUIDO)
-    vec2 pc = vAguaXZ * 3.2 + normalAgua.xz * 2.0;
-    float c1 = aguaRuido(pc + vec2(uAguaTempo * 0.21, uAguaTempo * 0.13));
-    float c2 = aguaRuido(pc * 1.37 + vec2(-uAguaTempo * 0.17, uAguaTempo * 0.19) + 7.3);
-    float causticaRede = 1.0 - smoothstep(0.0, 0.1, abs(c1 - c2));
 #else
     // AC16 (medição): sem cáustica nenhuma.
     float causticaRede = 0.0;
@@ -1733,7 +1747,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
       );
     // AC16: as chaves de medição (`agua_medicao`) entram como #define no começo.
     shader.fragmentShader = definesDaAgua(poca) + shader.fragmentShader;
-    if (OTIM.aguaCausticaNova) luzAgua.tAguaCaustica.value ??= texturaDaCaustica();
+    luzAgua.tAguaCaustica.value ??= texturaDaCaustica();
   };
   comChavesDaAgua(material, poca);
   return material;

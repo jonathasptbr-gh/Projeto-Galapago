@@ -1074,6 +1074,8 @@ experimentar ou disparam um momento. Não guardam nada.
 |---|---|---|
 | LUGARES | LOBO NO RIO COM PEDRA | leva o lobo para o lado da pedra (ou tronco) no rio mais rápido da janela carregada; o rótulo diz qual e a velocidade, ou NADA AQUI (R8) |
 | LUGARES | LOBO NO TRONCO NA ÁGUA | o lobo ao lado do tronco caído na água, de preferência no rio mais rápido da janela (B45) |
+| LUGARES | LEVAR À PEDRA MEIO AFUNDADA | o lobo ao lado da pedra com a seção na linha d'água bem menor que ela (força 0,2–0,8); o botão diz quanto da altura fica fora d'água (AG1) |
+| LUGARES | LEVAR À PEDRA SUBMERSA | o lobo ao lado da pedra inteira debaixo d'água mais rasa da janela, sem contorno (AG1) |
 | LUGARES | LOBO NADANDO NO RIO · NA ÁGUA PARADA | o lobo vai a um trecho reto de nado (≥ 3 u, fundo ≥ 0,22 u) e nada por ele: no rio (≥ 0,45 u/s) de preferência rio acima; na água parada (≤ 0,08 u/s) (B45, `rotaDeNado`) |
 | LUGARES | LEVAR À CAÍDA RECENTE / ANTIGA | põe o animal ao lado da caída do tipo mais perto, na janela carregada; o rótulo diz a distância (ou NENHUMA NA JANELA) (R6) |
 | LUGARES | LEVAR À PONTE | põe o animal na cabeceira (no seco) do tronco-ponte mais perto, com o traço ao longo dele; o rótulo diz a distância (B44b) |

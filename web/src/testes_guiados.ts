@@ -87,6 +87,8 @@ export interface LugarGuiado {
 export const LUGARES_GUIADOS: Readonly<Record<string, LugarGuiado>> = {
   'rio-pedra': { nome: 'LOBO NO RIO COM PEDRA', botao: 'testeRioPedra', depois: 'fica' },
   'tronco-agua': { nome: 'LOBO NO TRONCO NA ÁGUA', botao: 'testeTroncoAgua', depois: 'fica' },
+  'pedra-meia': { nome: 'LEVAR À PEDRA MEIO AFUNDADA', botao: 'testePedraMeia', depois: 'fica' },
+  'pedra-submersa': { nome: 'LEVAR À PEDRA SUBMERSA', botao: 'testePedraSubmersa', depois: 'fica' },
   'nado-rio': { nome: 'LOBO NADANDO NO RIO', botao: 'testeNadaRio', depois: 'parar' },
   'nado-lago': { nome: 'LOBO NADANDO NA ÁGUA PARADA', botao: 'testeNadaLago', depois: 'parar' },
   'caida-recente': { nome: 'LEVAR À CAÍDA RECENTE', botao: 'testeCaidaRecente', depois: 'fica', repetirSe: 'APERTE DE NOVO' },

@@ -127,12 +127,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     recarrega: true,
   },
   {
-    // AC16: a cáustica nova da água (rede de células numa textura, 2 leituras) × a de hoje; recompila a lâmina no próximo desenho.
-    botao: 'testeCausticaNova', nome: 'CÁUSTICA', param: 'causticaNova', chave: 'galapago-teste-caustica-nova-ac16',
-    ler: () => OTIM.aguaCausticaNova, escrever: (_a, on) => { OTIM.aguaCausticaNova = on; },
-    sim: 'NOVA', nao: 'ATUAL',
-  },
-  {
     // RT2: a copa deitada da caída recente com ~50 % das folhas ou os ~70 % do B49c; troca ao vivo.
     botao: 'testeCopaCaida', nome: 'COPA CAÍDA', param: 'copaCaida', chave: 'galapago-teste-copa-caida',
     ler: () => OTIM.copaCaidaRala, escrever: (_a, on) => { definirCopaCaidaRala(on); },
@@ -195,6 +189,17 @@ export function rotuloTroncoAgua(v?: number | null): string {
   if (v === undefined) return 'LOBO NO TRONCO NA ÁGUA';
   if (v === null) return 'LOBO NO TRONCO NA ÁGUA: NADA AQUI';
   return `LOBO NO TRONCO NA ÁGUA · ${virgula(Math.round(v * 10) / 10)} U/S`;
+}
+
+/** AG1: os lugares das pedras por fundura (o nome do botão em ⚙ › TELEPORTE). */
+export const NOME_PEDRA_FUNDURA = { meia: 'LEVAR À PEDRA MEIO AFUNDADA', submersa: 'LEVAR À PEDRA SUBMERSA' } as const;
+
+/** AG1: rótulo depois do clique — a fração da altura da pedra fora d'água (`fora`, 0..1) ou null (nenhuma na janela). */
+export function rotuloPedraFundura(fundura: keyof typeof NOME_PEDRA_FUNDURA, fora?: number | null): string {
+  const nome = NOME_PEDRA_FUNDURA[fundura];
+  if (fora === undefined) return nome;
+  if (fora === null) return `${nome}: NADA AQUI`;
+  return fundura === 'submersa' ? `${nome}: INTEIRA NA ÁGUA` : `${nome}: ${Math.round(fora * 100)}% FORA D'ÁGUA`;
 }
 
 /** R8: rótulo do LOBO NO RIO COM PEDRA depois do clique (null = nada na janela). */

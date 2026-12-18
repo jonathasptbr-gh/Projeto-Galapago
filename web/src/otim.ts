@@ -367,17 +367,11 @@ export const OTIM = {
    */
   aguaCodigoR8B45: true,
   /**
-   * AC16 [medição]: a lâmina calcula as cáusticas (o de hoje). Só o TESTE DE
-   * GPU desliga (etapa `agua-sem-causticas`): o programa sem elas, o teto do
-   * que qualquer cáustica custa.
+   * AC16 [medição]: a lâmina calcula as cáusticas (a NOVA, fixa desde o AG1:
+   * rede de células numa textura pequena, duas leituras). Só o TESTE DE GPU
+   * desliga (etapa `agua-sem-causticas`): o programa sem elas.
    */
   aguaCausticasNoShader: true,
-  /**
-   * AC16 [escolha, desligada]: a cáustica nova (rede de células numa textura
-   * pequena, duas leituras) no lugar da de hoje (dois ruídos de valor). O
-   * botão CÁUSTICA em TESTES DA VERSÃO e a etapa `agua-caustica-nova` ligam.
-   */
-  aguaCausticaNova: false,
   /**
    * AC16 [medição]: o reflexo por tela borra o acerto com 4 vizinhos no ALTA
    * (o de hoje). Só o TESTE DE GPU desliga (etapa `agua-reflexo-sem-desfoque`).

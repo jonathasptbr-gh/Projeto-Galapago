@@ -38,7 +38,7 @@ import { fixarTempoDaBeira } from './beira_viva_view';
 import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, densidadeAneisChuva, fluxoVisual, obstaculosDoModo, obstaculosMaisPerto, obstaculosPerto, rastroCriatura,
   velocidadeCorrenteza, velocidadeRelativaRastro, type BocaPluma, type ObstaculoAgua } from './sim/agua_fluidez';
 import { aguaComBordaEm, aguaFixaEm, plantasDaBeiraDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
-import { avancarEsteira, criarEsteira, forcaVAnimal, pedraNoRio, pontosPertoDaPedra, proaAnimal, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
+import { avancarEsteira, criarEsteira, forcaVAnimal, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, proaAnimal, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
 import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, type AlvoReativo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
@@ -191,7 +191,7 @@ import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import {
-  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, planoSolNaTroca, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
+  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, aplicarTestesIniciais, ligarBotoesTestes, planoSolNaTroca, rotuloPedraFundura, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
 } from './testes_versao';
 import { DOBRA_RAJADA_ENTRADA, UNIFORME_RAJADAS_ARVORE } from './sim/dobra_arvore';
 import { passoCampoArvores } from './vento_arvores_view';
@@ -4726,6 +4726,23 @@ async function boot(): Promise<void> {
     corpo.pos.y = (z - origemMundo.y) * PX;
     rioPedra.textContent = rotuloRioPedra(o.corr?.v ?? 0, !!o.pedra);
   });
+  // AG1: as pedras por fundura (a seção na linha d'água menor que a pedra; a
+  // pedra inteira abaixo da água, sem contorno): o lobo ao lado, no raso.
+  for (const [id, fundura] of [['testePedraMeia', 'meia'], ['testePedraSubmersa', 'submersa']] as const) {
+    const b = document.getElementById(id);
+    b?.addEventListener('click', () => {
+      if (!corpo || !cenaJanela) return;
+      const o = pedraPorFundura(cenaJanela.obstaculosAgua(), fundura, (x, z) => abrigoEm(x, z) < 0.2);
+      if (!o) { b.textContent = rotuloPedraFundura(fundura, null); return; }
+      const pts = pontosPertoDaPedra(o);
+      const [x, z] = pts.find(([x, z]) => { const p = profundidadeAguaEm(x, z); return p >= 0.04 && p <= 0.45; })
+        ?? pts.find(([x, z]) => profundidadeAguaEm(x, z) < 0.04) ?? pts[0];
+      corpo.cancelarRota();
+      corpo.pos.x = (x - origemMundo.x) * PX;
+      corpo.pos.y = (z - origemMundo.y) * PX;
+      b.textContent = rotuloPedraFundura(fundura, (o.forca ?? 1) ** 2);
+    });
+  }
   // B45: LOBO NO TRONCO NA ÁGUA (ao lado do tronco deitado no rio mais rápido)
   // e LOBO NADANDO NO RIO / NA ÁGUA PARADA (um trecho reto de nado, `rotaDeNado`).
   const tronco = document.getElementById('testeTroncoAgua');

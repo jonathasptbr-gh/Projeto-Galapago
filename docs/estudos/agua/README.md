@@ -5,6 +5,11 @@
 > novas no TESTE DE GPU** e uma escolha visual desligada (a cáustica nova, no
 > botão CÁUSTICA de ⚙ › TESTES DA VERSÃO e no teste guiado `ac16_caustica`).
 > O próximo TESTE DE GPU do operador decide o que vale.
+>
+> **Depois (AG1, 2026-12-18):** a cáustica NOVA foi aprovada e ficou fixa; o
+> botão CÁUSTICA, a chave, a cáustica de dois ruídos, a etapa
+> `agua-caustica-nova` e o teste guiado `ac16_caustica` saíram
+> ([guia](../../guias/agua.md#medição-da-luz-da-água-ac16)).
 
 ## Os números de partida
 

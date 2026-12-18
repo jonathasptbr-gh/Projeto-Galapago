@@ -550,6 +550,21 @@ export function secaoTronco(cap: Capsula, base: number, raio: number, inclina: n
 }
 
 /**
+ * AG1: espelho (sem ruído nem tempo) do contorno do ANTIGO no shader, na
+ * seção `c` do objeto na linha d'água: a distância à casca (`d0`), a linha de
+ * contato, exp(−(d0/0,05)²), e o teto dos anéis (0,45 × a força, até 0,9 u da
+ * casca). A espuma e o anel nascem só aqui: fora da seção não há contorno.
+ */
+export function contornoAntigoEm(x: number, z: number, c: Capsula, forca = 1): { d0: number; contato: number; aneis: number } {
+  const sx = c.bx - c.ax, sz = c.bz - c.az;
+  const l2 = sx * sx + sz * sz;
+  const t = l2 > 1e-9 ? Math.min(1, Math.max(0, ((x - c.ax) * sx + (z - c.az) * sz) / l2)) : 0;
+  const d0 = Math.hypot(x - c.ax - sx * t, z - c.az - sz * t) - c.r;
+  const aneis = d0 >= 0 && d0 <= 0.9 ? 0.45 * Math.max(0, Math.min(1, forca)) * (1 - d0 / 0.9) ** 2 : 0;
+  return { d0, contato: Math.exp(-((d0 / 0.05) ** 2)), aneis };
+}
+
+/**
  * Espelho do GLSL `aguaFervuraB45` sem ruído: o "boil" de um objeto inteiro
  * abaixo da água — a superfície sobe numa lombada larga e lisa, um pouco rio
  * abaixo do objeto (0,3–0,8 r pela correnteza), sem anel nem V. Só na água que
@@ -637,6 +652,39 @@ export interface ObstaculoComCorrente {
   pedra?: boolean;
   /** B45b: inteira abaixo da água (só o "boil", sem V): o botão a deixa por último. */
   fervura?: number;
+  /** B45b: a parte de fora d'água (0..1; ausente = 1). */
+  forca?: number;
+}
+
+/** AG1: a fundura da pedra que os lugares do TELEPORTE procuram. */
+export type FunduraPedra = 'meia' | 'submersa';
+
+/**
+ * AG1: a pedra da janela na fundura pedida — `meia`: a seção na linha
+ * d'água bem menor que a pedra (força 0,2–0,8, a mais perto de 0,5);
+ * `submersa`: inteira abaixo da água (a mais rasa, com a maior fervura).
+ * Com `aberta`, a de céu aberto vence a de baixo da copa. `null`: nenhuma.
+ */
+export function pedraPorFundura<T extends ObstaculoComCorrente>(
+  lista: readonly T[], fundura: FunduraPedra, aberta?: (x: number, z: number) => boolean,
+): T | null {
+  let melhor: T | null = null;
+  let nota = -Infinity;
+  for (const o of lista) {
+    if (!o.cap || !o.pedra) continue;
+    const forca = o.forca ?? 1, fervura = o.fervura ?? 0;
+    let n: number;
+    if (fundura === 'meia') {
+      if (fervura > 0 || forca < 0.2 || forca > 0.8) continue;
+      n = 1 - Math.abs(forca - 0.5);
+    } else {
+      if (!(fervura > 0)) continue;
+      n = fervura;
+    }
+    if (aberta && aberta((o.cap.ax + o.cap.bx) / 2, (o.cap.az + o.cap.bz) / 2)) n += 10;
+    if (n > nota) { nota = n; melhor = o; }
+  }
+  return melhor;
 }
 
 /**

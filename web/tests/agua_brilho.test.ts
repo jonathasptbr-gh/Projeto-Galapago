@@ -157,7 +157,7 @@ describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
     expect(fs).toContain('-normalAgua.xz / normalAgua.y + aguaCapilar');
     // Refração, cáusticas e R2 seguem a normalAgua, não a capilar.
     expect(fs).toContain('vec2 desvio = normalAgua.xz * uAguaRefracaoForca');
-    expect(fs).toContain('vec2 pc = vAguaXZ * 3.2 + normalAgua.xz * 2.0;');
+    expect(fs).toContain('vec2 pn = vAguaXZ * 0.3 + normalAgua.xz * 0.18;');
     expect(fs).toContain('normalize(vec3(normalAgua.x * calma, 1.0, normalAgua.z * calma))');
     // Disco do astro anisotrópico (c² ao longo, c no lado) pelo raio desenhado.
     expect(fs).toContain('dot(d, eixo) * c * c, dot(d, vec2(-eixo.y, eixo.x)) * c) / (0.5 * max(raio');
