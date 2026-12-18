@@ -258,6 +258,34 @@ pouparia. Entram sozinhas no MAPA DE TESTES (mata, dia limpo).
 - Os números deste estudo são de uma estação por vez, de dia e parado; a
   chuva (poças), a noite e o sol baixo mudam a sombra e a água.
 
+## Medido no S24 (0.1.213, 2026-12-18) — cruzamento da gerência
+
+Fonte: TESTE DE GPU solto (0.1.213, ALTA, DPR 1,753, nublado, mundo do
+operador, ref 38,85 ms com leitura de 1 pixel) e MAPA DE TESTES (0.1.213;
+o JSON chegou cortado antes das etapas `vis-*`). O Adreno não expõe o
+cronômetro de GPU (`timer_gpu: false`): o mapa só mede o intervalo entre
+quadros, preso no vsync de 16,6 ms.
+
+| Proposta | Estimado | Medido (dif, faixa) | Leitura |
+|---|---|---|---|
+| P1 chão fora da sombra (`vis-sombra-sem-chao`) | 1–3 ms | **6,7 ms** (−0,4 a 13,7) | maior ganho, mas faixa larga; repetir com sol alto |
+| P3 recorte da grama na tela (`vis-grama-recorte`) | 0,5–1,5 | **2,5 ms** (2,15 a 5,05) | firme, acima do estimado |
+| P2 plantas fora da tesoura (teto `vis-sombra-sem-plantas`) | 1–2 | 1,5 ms (0 a 2,6) | dentro do estimado |
+| P6 troncos na sombra (teto `vis-sombra-sem-troncos`) | ≤1 | 0,85 ms (−0,7 a 1,6) | pequeno |
+| P4 grama da frente para trás (`vis-grama-frente`) | 0,3–1 | 0,55 ms (−6,9 a 1,25) | ruído; não vale agora |
+| P5 opacos antes da grama (`vis-opacos-antes-da-grama`) | 0,2–0,8 | −0,2 ms | **sem ganho**; descartar |
+
+Contexto do mesmo teste: sombra inteira 8,3 ms; flora 11,45; chão 5,4;
+copas 5,25; água 3,95; pré-passe da grama poupa 8,05 (tirá-lo custa); DPR 1,5
+poupa 5,35 e DPR 1 9,55. No mapa (mata, dia limpo, ref 56,9): sombra 16,55,
+água 15,75, luz da água 11,05, **água sem R8/B45 7,65** (mesma imagem, AC16),
+reflexo só do céu 11,0.
+
+**Cautela (operador):** as estações do mapa não estavam onde dizem — na
+"mata" e no "lago com árvores" não havia árvore à vista. Mata e campo ficam em
+16,6 ms cravados (0 % acima de 17), lago e salgueiro em 15–30 % de quadros de
+33 ms. As medidas por estação valem como "água × sem água", não como mata.
+
 ## Como repetir
 
 Os números de todas as tabelas estão em [`censo.json`](censo.json) (as

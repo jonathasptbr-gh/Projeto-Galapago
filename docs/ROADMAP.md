@@ -51,7 +51,15 @@ raso — só assim a sessão sabe o que pode economizar ou deixar para depois.
 > 1. **Testes no S24 (operador):** os testes guiados pendentes (`b53_copa_compacta`, `ag1b_contorno_linha`, `ac19_picos_cpu`, `ac21_mapa_testes`, `ac20_visibilidade`), o TESTE DE GPU e todos os relatórios disponíveis (exportação dos testes guiados, JSON do MAPA DE TESTES, registro de caminhada).
 > 2. **Cruzamento (gerência):** absorver os dados e cruzar com o estudo AC20 (`docs/estudos/visibilidade/`); o resultado orienta quais propostas viram lote.
 > 3. **Revisão completa antes de qualquer lote novo:** documentação, otimização de código e busca de erros e bugs; conceito e escopo polidos com o operador antes de abrir.
-> Depois disso, os problemas que sobraram são resolvidos com o ambiente filtrado. **Lista de amanhã:** CAM1b (câmera pausa no segundo toque), depois da fase 3.
+> **Fase 1 cumprida** (S24, 0.1.212–0.1.213, 2026-12-18 à noite): testes guiados, MAPA DE TESTES, TESTE DE GPU e 4 registros. **Decisão do operador:** o sistema de testes guiados atual é **abandonado** ("muito engessado"; o TELEPORTE não leva aonde diz). Fase 2 (cruzamento) em `docs/estudos/visibilidade/README.md#medido-no-s24-01213-2026-12-18--cruzamento-da-gerência`.
+> **Defeitos técnicos reais achados (prioridade, entram na revisão da fase 3):**
+> - **B53 não resolvido:** galhos sem folha aparecem com COPA T3 COMPACTA OFF e ON, a qualquer momento — a pista dos atributos compactos não se sustentou.
+> - **TELEPORTE e estações do mapa erradas:** na "mata" e no "lago com árvores" do MAPA DE TESTES não havia árvore à vista; os lugares do TELEPORTE não levam aonde dizem.
+> - **CONTORNO NA LINHA D'ÁGUA ligado espuma a superfície inteira** da água (deveria só a linha de contato).
+> - **Pico de CPU da microfauna:** `vida_micro` até 72 ms (vários de 41–59 ms) nos 4 registros — hoje o maior tranco de CPU (proposta 9 do AC16, nunca feita).
+> - **Tranco de 0,65 s no `render`** a meio do jogo (0.1.212, t≈379 s) e um de 0,11 s (0.1.213): suspeita de programa novo compilando.
+> - Bom sinal: espera na borda 1× de 132 ms e `sinc_apos_espera` 0 (RV1); `vida_cenario` máx 11 ms (era 26, AC19); heap estável em 104–125 MB (era 256).
+> **Lista de amanhã (estética, gosto do operador, depois dos defeitos):** CAM1b (câmera pausa no segundo toque); espuma da pedra alongada pela correnteza e quase sumindo do lado que a corrente bate; limiar para pedra quase submersa não fazer ondulação; plantas "emborrachadas" no vento — inclinar fisicamente em vez de deformar a imagem; linhas do vento em leque radial de 360° (hoje em espinha de peixe); sombra das moitas fechadas (de esconder) enorme, escura e desproporcional.
 
 > **Histórico:** as linhas já fechadas (publicadas, feitas ou revertidas) das tabelas de Estacionamento e Bugs estão em [ROADMAP-HISTORICO.md](ROADMAP-HISTORICO.md) (movidas em 2026-12-18); aqui fica só o que está aberto.
 
