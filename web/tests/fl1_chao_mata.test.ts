@@ -247,7 +247,7 @@ describe('FL1: a beira dos rios', () => {
 describe('FL1: flores e folhagem rasteira na mata', () => {
   /** Mata seca em toda parte (z > 100 é floresta), sem água. */
   const mata: MundoCena = {
-    prof: () => 0, bioma: (_x, z) => (z > 100 ? 'floresta' : 'planicie'), junco: () => null,
+    prof: () => 0, bioma: (_x: number, z: number) => (z > 100 ? 'floresta' : 'planicie'), junco: () => null,
     tronco: () => null,
   } as unknown as MundoCena;
   function contar(f: number, z: number): number {
