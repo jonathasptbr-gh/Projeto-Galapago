@@ -129,10 +129,10 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
       });
       return g.testeGpu.teste.progresso.total;
     });
-    // ALTA: 42 etapas (sombra ×11 com a faixa esmaecendo do AC13, grama ×5, copas ×6, vento das árvores parado (B50c), opacos sem ordem, sem mediump, flora, flora-recorte, troncos, água ×2, chão,
-    // céu, feixes, névoa, nitidez, partículas, cenário vivo, mancha dos cogumelos e sombra das moitas da beira (R14b; R14c tirou a mancha das plantas),
+    // ALTA: 43 etapas (sombra ×11 com a faixa esmaecendo do AC13, grama ×5, copas ×6, vento das árvores parado (B50c), opacos sem ordem, sem mediump, flora, flora-recorte, troncos, água ×2, chão,
+    // céu, feixes, névoa, nitidez, partículas, microfauna (B51c), cenário vivo, mancha dos cogumelos e sombra das moitas da beira (R14b; R14c tirou a mancha das plantas),
     // lobo, resolução ×2), cada uma em 2 blocos (referência, etapa), + a referência longa.
-    expect(inicio).toBe(85);
+    expect(inicio).toBe(87);
     const visto = new Set();
     for (let k = 0; k < 900; k++) {
       const s = await page.evaluate(() => {
@@ -157,7 +157,7 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(fim.motivo).toBeNull();
     expect([...visto].sort()).toEqual([
       'agua', 'agua-luz', 'arvores-campo-parado', 'cenario-vivo', 'ceu', 'chao', 'copa-com-cartao-ajustado', 'copas', 'copas-fora-da-sombra', 'copas-sem-prepasse', 'copas-sem-vento', 'copas-sombra-1-amostra', 'dpr-1', 'dpr-1.5', 'feixes', 'flora', 'flora-recorte', 'grama',
-      'grama-sem-cartao-ajustado', 'grama-sem-lamina-minima', 'grama-sem-prepasse', 'grama-sem-sombra-junco', 'lobo', 'mancha-pontos', 'nevoa', 'nitidez', 'opacos-sem-ordem', 'particulas', 'ref', 'sem-mediump', 'sombra', 'sombra-andando',
+      'grama-sem-cartao-ajustado', 'grama-sem-lamina-minima', 'grama-sem-prepasse', 'grama-sem-sombra-junco', 'lobo', 'mancha-pontos', 'microfauna', 'nevoa', 'nitidez', 'opacos-sem-ordem', 'particulas', 'ref', 'sem-mediump', 'sombra', 'sombra-andando',
       'sombra-caixa', 'sombra-d24', 'sombra-esmaecendo', 'sombra-frag', 'sombra-l5', 'sombra-mapa-2048', 'sombra-mapa-3072', 'sombra-moitas-beira', 'sombra-p0', 'sombra-p1', 'troncos',
     ]);
     expect(fim.estadoFim).toEqual(antes.estado);
@@ -167,9 +167,9 @@ test('TESTE DE GPU: roda inteiro, cancela pelo botão e restaura o jogo (0 bytes
     expect(reg.versao).toMatch(/^0\.\d+\.(\d+|dev)$/);
     expect(reg.dispositivo).toBeTruthy();
     expect(reg.resultado.referencias).toHaveLength(3);
-    expect(reg.resultado.etapas).toHaveLength(42);
+    expect(reg.resultado.etapas).toHaveLength(43);
     for (const e of reg.resultado.etapas) expect(e.quadros).toBeGreaterThanOrEqual(1);
-    await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(44);
+    await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(45);
     await expect(page.locator('#testeGpuResultado')).toContainText('teste_gpu no COPIAR REGISTRO');
   });
 

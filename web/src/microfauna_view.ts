@@ -32,6 +32,11 @@ import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN } from './controls';
  * dorso escuro quase opaco, a sombra no leito e a cauda que ondula; o sapo
  * fica na lama aberta da margem (`sim.lamaDoSapo`).
  *
+ * B51c: o peixe é 3D (`geometriaDaAgua`, na mesma chamada da água) com o
+ * gingado no vértice, e o nado é contínuo (`passoDoPeixe`: mola, fase da
+ * cauda somada, avanço do arranque somado); entra e sai aos poucos. O sapo
+ * ganhou forma de sapo (olhos saltados, pernas dobradas em Z, braços).
+ *
  * Leitura de longe: a câmera é ortográfica; o pássaro, o sapo e o peixe têm o
  * tamanho real, mas não encolhem na tela abaixo de um piso
  * (`PISO_LEITURA`, pela altura da câmera em `leitura`): de perto, real; com a
@@ -89,7 +94,7 @@ export const NUVEM_ABRE = 5;
  * estreita e pede mais: a 0,42 m ainda dava ~6 px de largura); de perto,
  * vale o tamanho real.
  */
-export const PISO_LEITURA = { sapo: 0.26, passaro: 0.5, peixe: 0.4 } as const;
+export const PISO_LEITURA = { sapo: 0.28, passaro: 0.5, peixe: 0.46 } as const;
 /** B51b: o comprimento desenhado (m): o real, ou o piso de leitura proporcional à altura da câmera, o maior. */
 export function tamanhoDeLeitura(real: number, piso: number, alturaCamera: number): number {
   const h = Math.min(ALTURA_CAMERA_MAX, Math.max(ALTURA_CAMERA_MIN, alturaCamera));
@@ -100,13 +105,15 @@ export function tamanhoDeLeitura(real: number, piso: number, alturaCamera: numbe
 export const ORDEM_AGUA_MICRO = 5;
 /** B51/B51b: silhueta, sombra e arranque; os números da leitura sob a água. */
 export const AGUA_MICRO = {
-  /** B51b: o comprimento real do peixe (m): 22 a 30 cm pela fase; largura do quad = `largura` × o comprimento. */
-  peixeMin: 0.22,
-  peixeVar: 0.08,
+  /** B51c: o comprimento real do peixe (m): 26 a 35 cm pela fase (era 22–30: "um pouco maiores"); a sombra tem `largura` × o comprimento. */
+  peixeMin: 0.26,
+  peixeVar: 0.09,
   largura: 0.4,
+  /** B51c: o dorso do peixe 3D fica `fundo` abaixo da superfície; o centro desce mais `dorso` × o comprimento. */
+  dorso: 0.095,
   lagostim: [0.3, 0.15] as const,
-  /** Abaixo da superfície (m); a sombra fica no leito, um pouco mais funda e deslocada. */
-  fundo: 0.025,
+  /** Abaixo da superfície (m): o lagostim e o dorso do peixe; a sombra fica no leito, um pouco mais funda e deslocada. */
+  fundo: 0.012,
   sombraFundo: 0.06,
   sombraDesloc: [0.05, 0.07] as const,
   /** Opacidade da silhueta (o peixe nada no raso; o lagostim fica no leito, mais apagado) e da sombra. */
@@ -139,6 +146,83 @@ export function arranqueDoPeixe(t: number, fase: number): { u: number; anel: num
   return { u: c < AGUA_MICRO.arranqueS ? c / AGUA_MICRO.arranqueS : -1, anel: c < AGUA_MICRO.anelS ? c : Infinity };
 }
 
+/**
+ * B51c: o quanto o arranque já levou o peixe adiante na volta (rad),
+ * CONTÍNUO: cada arranque soma `ARRANQUE_AVANCO` e fica somado (no B51b o
+ * avanço voltava a zero 1,3 s depois — o peixe saltava para trás: o "corte").
+ */
+export const ARRANQUE_AVANCO = 2.2;
+export function avancoDoArranque(t: number, fase: number): number {
+  const P = AGUA_MICRO.arranqueMin + AGUA_MICRO.arranqueVar * fase;
+  const s = t + fase * 37, n = Math.floor(s / P), c = s - n * P;
+  const u = c < AGUA_MICRO.arranqueS ? Math.sin((c / AGUA_MICRO.arranqueS) * Math.PI * 0.5) : 1;
+  return ARRANQUE_AVANCO * (n + u);
+}
+
+/** B51c: o nado do peixe (números do movimento desenhado; a regra continua na sim). */
+export const NADO = {
+  /** A mola que leva o peixe desenhado até o ponto da volta (ω, 1/s) e o teto de velocidade (m/s): livre e na fuga. */
+  mola: 3.2, molaFuga: 7, vMax: 1.7, vMaxFuga: 3.8,
+  /** Virada máxima (rad/s) e a curva do corpo por rad/s de virada (unidades da malha). */
+  virada: 4.5, curva: 0.03, curvaMax: 0.12,
+  /** Batida da cauda (Hz): parado e por comprimento de corpo por segundo; teto. */
+  hzBase: 1.1, hzPorCorpo: 1.6, hzMax: 5.5,
+  /** Amplitude: parado e o ganho até `ampCorpos` corpos/s. */
+  ampBase: 0.6, ampGanho: 1.0, ampCorpos: 4,
+  /** Entra (s) e sai (s) aos poucos; descendo `fundoSai` m enquanto some. */
+  entraS: 1.4, saiS: 0.9, fundoSai: 0.07,
+} as const;
+
+/** B51c: o peixe desenhado (posição, velocidade, rumo, fase da cauda, entrar/sair). */
+export interface PeixeDesenhado {
+  x: number; z: number; vx: number; vz: number; rumo: number; giro: number;
+  fase: number; amp: number; curva: number; alfa: number; flanco: number;
+  esp: 'peixe' | 'lagostim'; faseB: number; real: number;
+  /** A superfície da água (m, mundo) onde ele está (a última lida). */
+  sup: number;
+}
+
+/** B51c: um passo do peixe desenhado rumo ao ponto `(px, pz)`; `alvoAlfa` 1 à vista, 0 sumindo. */
+export function passoDoPeixe(p: PeixeDesenhado, dt: number, px: number, pz: number, fuga: boolean, alvoAlfa: number, alvoFlanco: number): void {
+  // Passos de no máximo 1/30 s: a mola fica estável com o quadro longo.
+  const n = Math.max(1, Math.ceil(dt / (1 / 30)));
+  const h = dt / n;
+  const w = fuga ? NADO.molaFuga : NADO.mola, vMax = fuga ? NADO.vMaxFuga : NADO.vMax;
+  for (let i = 0; i < n; i++) {
+    p.vx += (w * w * (px - p.x) - 2 * w * p.vx) * h;
+    p.vz += (w * w * (pz - p.z) - 2 * w * p.vz) * h;
+    const v = Math.hypot(p.vx, p.vz);
+    if (v > vMax) {
+      p.vx *= vMax / v;
+      p.vz *= vMax / v;
+    }
+    p.x += p.vx * h;
+    p.z += p.vz * h;
+  }
+  const v = Math.hypot(p.vx, p.vz);
+  // O rumo segue a velocidade com virada limitada (parado, fica como está).
+  let giro = 0;
+  if (v > 0.02 && dt > 0) {
+    let d = Math.atan2(p.vz, p.vx) - p.rumo;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    const lim = NADO.virada * dt * Math.min(1, v / 0.15);
+    const g = Math.max(-lim, Math.min(lim, d));
+    p.rumo += g;
+    giro = g / dt;
+  }
+  const k = Math.min(1, dt * 5);
+  p.giro += (giro - p.giro) * k;
+  p.curva = Math.max(-NADO.curvaMax, Math.min(NADO.curvaMax, p.giro * NADO.curva));
+  // A cauda: a fase SOMA (frequência pela velocidade), nunca salta.
+  const corpos = v / Math.max(0.05, p.real);
+  const hz = Math.min(NADO.hzMax, NADO.hzBase + NADO.hzPorCorpo * corpos);
+  p.fase = (p.fase + dt * hz * Math.PI * 2) % (Math.PI * 2000);
+  const alvoAmp = NADO.ampBase + NADO.ampGanho * Math.min(1, corpos / NADO.ampCorpos);
+  p.amp += (alvoAmp - p.amp) * Math.min(1, dt * 3);
+  p.alfa += Math.max(-dt / NADO.saiS, Math.min(dt / NADO.entraS, alvoAlfa - p.alfa));
+  p.flanco += (alvoFlanco - p.flanco) * Math.min(1, dt * 10);
+}
+
 /** B51: o pulinho do sapo parado (a cada 6–9 s, 0,35 s no ar): `u` 0–1 no ar e a idade do anel da queda (s). */
 export function pulinhoDoSapo(t: number, fase: number): { u: number; anel: number } {
   const P = 6 + 3 * fase, AR = 0.35;
@@ -163,11 +247,11 @@ const Y_AVE = 0.13;
 const ASA_Y = 0.11 + Y_AVE, ASA_Z = 0.08;
 const PESCOCO: [number, number] = [0.2, 0.12 + Y_AVE];
 /** Comprimento da malha do pássaro (bico à cauda) e do sapo (focinho ao fim), para a escala real. */
-export const COMPRIMENTO_MALHA = { passaro: 0.93, sapo: 0.93 } as const;
+export const COMPRIMENTO_MALHA = { passaro: 0.93, sapo: 0.82 } as const;
 
 type V3 = [number, number, number];
 /** Triângulos por instância, por desenho (a instância processa todos; só os dela ganham pixel). */
-export const TRIANGULOS_DESENHO = { ico: 20, passaro: 31, sapo: 24 } as const;
+export const TRIANGULOS_DESENHO = { ico: 20, passaro: 31, sapo: 98 } as const;
 
 /** Monta a malha não indexada: posição, posição alternativa (asa fechada, perna esticada), parte e tom. */
 export function geometriaDasFormas(): THREE.BufferGeometry {
@@ -243,27 +327,80 @@ export function geometriaDasFormas(): THREE.BufferGeometry {
       [z([0.08, 0.1 + Y, 0.158]), z([-0.03, 0.105 + Y, 0.156]), z([0.03, 0.05 + Y, 0.162])]);
   }
 
-  // Sapo: +x é o focinho, y para cima, a barriga em y ≈ 0.
-  const anelSapo: V3[] = [[-0.02, 0.3, 0], [-0.02, 0.2, 0.3], [-0.02, 0.05, 0.33], [-0.02, 0.01, 0], [-0.02, 0.05, -0.33], [-0.02, 0.2, -0.3]];
-  bipiramide(anelSapo, [0.48, 0.1, 0], [-0.45, 0.1, 0], PARTE.sapo, (i) => {
-    if (i === 0 || i === 5) return TOM.cabeca;
-    if (i === 1 || i === 4) return TOM.dorso;
-    return TOM.ventre;
-  });
+  // Sapo (B51c): +x é o focinho, y para cima, a barriga em y ≈ 0. Sentado: a
+  // frente mais alta (os braços apoiam), corpo largo e achatado, cabeça larga
+  // com os olhos saltados no alto, e as pernas de trás dobradas em Z rente ao
+  // corpo (coxa para a frente, canela para trás, pé espalmado) — o desenho
+  // que se lê como sapo de cima. Estações do corpo: (x, topo, ventre, meia-largura).
+  const corpoSapo: Array<[number, number, number, number]> = [
+    [0.36, 0.19, 0.1, 0.17],
+    [0.2, 0.26, 0.07, 0.25],
+    [0.0, 0.25, 0.04, 0.25],
+    [-0.2, 0.19, 0.03, 0.2],
+    [-0.31, 0.12, 0.04, 0.1],
+  ];
+  const anelDoSapo = ([x, t, b, w]: [number, number, number, number]): V3[] => [
+    [x, t, 0], [x, b + 0.72 * (t - b), 0.86 * w], [x, b + 0.22 * (t - b), w], [x, b, 0], [x, b + 0.22 * (t - b), -w], [x, b + 0.72 * (t - b), -0.86 * w],
+  ];
+  // Dorso no alto; a dobra do flanco (a mancha clara de cada lado) e o ventre.
+  const tomSapo = (i: number): number => (i === 0 || i === 5 ? TOM.dorso : i === 1 || i === 4 ? TOM.cabeca : TOM.ventre);
+  const aneisSapo = corpoSapo.map(anelDoSapo);
+  const focinhoSapo: V3 = [0.44, 0.13, 0], trasSapo: V3 = [-0.38, 0.09, 0];
+  for (let i = 0; i < 6; i++) {
+    const i2 = (i + 1) % 6;
+    tri(focinhoSapo, aneisSapo[0][i], aneisSapo[0][i2], [0.3, 0.14, 0], PARTE.sapo, tomSapo(i));
+    for (let s = 0; s + 1 < aneisSapo.length; s++) {
+      const A = aneisSapo[s], B = aneisSapo[s + 1];
+      const c: V3 = [(A[0][0] + B[0][0]) / 2, 0.13, 0];
+      tri(A[i], B[i], B[i2], c, PARTE.sapo, tomSapo(i));
+      tri(A[i], B[i2], A[i2], c, PARTE.sapo, tomSapo(i));
+    }
+    const ult = aneisSapo[aneisSapo.length - 1];
+    tri(trasSapo, ult[i2], ult[i], [-0.3, 0.09, 0], PARTE.sapo, tomSapo(i));
+  }
+  /** Um osso da perna: um telhado de 4 faces de `a` a `b` (largura `w`, cumeeira `h`), dobrado e esticado. */
+  const osso = (a: V3, b: V3, w: number, h: number, ea: V3, eb: V3, t: number): void => {
+    const lados = (p: V3, q: V3): { l1: V3; l2: V3; c1: V3; c2: V3; r1: V3; r2: V3 } => {
+      const dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1;
+      const nx = (-dz / l) * w * 0.5, nz = (dx / l) * w * 0.5;
+      return {
+        l1: [p[0] + nx, p[1], p[2] + nz], l2: [q[0] + nx, q[1], q[2] + nz],
+        c1: [p[0], p[1] + h, p[2]], c2: [q[0], q[1] + h, q[2]],
+        r1: [p[0] - nx, p[1], p[2] - nz], r2: [q[0] - nx, q[1], q[2] - nz],
+      };
+    };
+    const d = lados(a, b), e = lados(ea, eb);
+    const m: V3 = [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 0.2, (a[2] + b[2]) / 2];
+    tri(d.l1, d.l2, d.c2, m, PARTE.pernas, t, [e.l1, e.l2, e.c2]);
+    tri(d.l1, d.c2, d.c1, m, PARTE.pernas, t, [e.l1, e.c2, e.c1]);
+    tri(d.r1, d.c2, d.r2, m, PARTE.pernas, t, [e.r1, e.c2, e.r2]);
+    tri(d.r1, d.c1, d.c2, m, PARTE.pernas, t, [e.r1, e.c1, e.c2]);
+  };
   for (const lado of [1, -1]) {
     const z = (v: V3): V3 => [v[0], v[1], v[2] * lado];
-    // Olho: pirâmide no alto da cabeça.
-    const e: V3[] = [z([0.17, 0.26, 0.09]), z([0.27, 0.26, 0.09]), z([0.22, 0.25, 0.19])];
-    const topo = z([0.22, 0.37, 0.14]);
-    for (let i = 0; i < 3; i++) tri(e[i], e[(i + 1) % 3], topo, z([0.22, 0.2, 0.14]), PARTE.sapo, TOM.escuro);
-    // Pernas: dobradas (posição) e esticadas no pulo (alternativa).
+    // Olho saltado: pirâmide de base quadrada no alto da cabeça; a face de fora escura (a pupila).
+    const ex = 0.24, ey = 0.23, ez = 0.13, r = 0.068;
+    const base: V3[] = [z([ex + r, ey, ez]), z([ex, ey, ez + r]), z([ex - r, ey, ez]), z([ex, ey, ez - r])];
+    const topoOlho = z([ex + 0.01, 0.36, ez + 0.03]);
+    for (let i = 0; i < 4; i++) {
+      tri(base[i], base[(i + 1) % 4], topoOlho, z([ex, 0.2, ez]), PARTE.sapo, i < 2 ? TOM.escuro : TOM.dorso);
+    }
+    // Pernas de trás: coxa (do quadril para a frente e para fora), canela (de volta para trás) e o pé espalmado.
+    // Esticadas no pulo: tudo para trás, em linha.
+    const quadril = z([-0.2, 0.12, 0.15]), joelho = z([0.04, 0.08, 0.33]), tornozelo = z([-0.27, 0.03, 0.4]);
+    const eQuadril = quadril, eJoelho = z([-0.48, 0.1, 0.28]), eTornozelo = z([-0.78, 0.06, 0.26]);
+    osso(quadril, joelho, 0.13, 0.07, eQuadril, eJoelho, TOM.asa);
+    osso(joelho, tornozelo, 0.09, 0.05, eJoelho, eTornozelo, TOM.asa);
     const cima: V3 = [0, 1, 0];
-    tri(z([-0.25, 0.1, 0.28]), z([0.02, 0.08, 0.33]), z([-0.3, 0.02, 0.55]), cima, PARTE.pernas, TOM.dorso,
-      [z([-0.25, 0.1, 0.28]), z([-0.42, 0.08, 0.44]), z([-0.75, 0.05, 0.3])]);
-    tri(z([-0.3, 0.02, 0.55]), z([0.05, 0.01, 0.48]), z([0.12, 0, 0.62]), cima, PARTE.pernas, TOM.dorso,
-      [z([-0.75, 0.05, 0.3]), z([-0.95, 0.03, 0.2]), z([-1.0, 0.02, 0.42])]);
-    tri(z([0.25, 0.08, 0.25]), z([0.35, 0, 0.4]), z([0.18, 0, 0.38]), cima, PARTE.pernas, TOM.dorso,
-      [z([0.25, 0.08, 0.25]), z([0.42, 0.02, 0.36]), z([0.3, 0, 0.4])]);
+    tri(tornozelo, z([-0.02, 0.01, 0.5]), z([-0.12, 0.0, 0.58]), cima, PARTE.pernas, TOM.dorso,
+      [eTornozelo, z([-1.0, 0.04, 0.33]), z([-1.0, 0.03, 0.18])]);
+    tri(tornozelo, z([-0.12, 0.0, 0.58]), z([-0.26, 0.0, 0.56]), cima, PARTE.pernas, TOM.dorso,
+      [eTornozelo, z([-1.0, 0.03, 0.18]), z([-0.92, 0.03, 0.14])]);
+    // Braços: do ombro para baixo e para a frente (apoiam o peito); a mão espalmada.
+    const ombro = z([0.2, 0.11, 0.17]), mao = z([0.3, 0.0, 0.3]);
+    osso(ombro, mao, 0.07, 0.04, ombro, z([0.36, 0.03, 0.24]), TOM.asa);
+    tri(mao, z([0.42, 0.0, 0.36]), z([0.3, 0.0, 0.4]), cima, PARTE.pernas, TOM.dorso,
+      [z([0.36, 0.03, 0.24]), z([0.48, 0.02, 0.3]), z([0.38, 0.02, 0.34])]);
   }
 
   const geo = new THREE.BufferGeometry();
@@ -335,12 +472,15 @@ if (aParte > 2.5 && aParte < 4.5) {
 } else if (aParte > 5.5) {
   // Pernas do sapo: esticam no pulo.
   microP = mix(position, aFechado, aPose.y);
+} else if (aParte > 4.5) {
+  // B51c: a garganta do sapo enche e esvazia (a respiração, parado).
+  microP.y -= aPose.z * 0.035 * smoothstep(0.08, 0.3, position.x) * (1.0 - smoothstep(0.08, 0.16, position.y));
 }
 if (!microMostra()) microP = vec3(0.0);`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 transformed = microP;`);
   };
-  mat.customProgramCacheKey = () => 'microfauna-formas-r18b';
+  mat.customProgramCacheKey = () => 'microfauna-formas-b51c';
   return mat;
 }
 
@@ -391,10 +531,10 @@ export function aveDe(bioma: string, fase: number): Ave {
   const g = AVES[grupoDeAves(bioma)];
   return g[Math.min(g.length - 1, Math.floor(((fase * 7.31) % 1) * g.length))];
 }
-/** O sapo: rã verde com o dorso claro (duas variações). */
+/** O sapo: rã verde, a dobra clara do flanco (`mancha`), as pernas mais escuras e rajadas (B51c; duas variações). */
 const SAPOS = [
-  { dorso: 0x4e6b22, ventre: 0xe6dfb0, mancha: 0x8cc034, tam: 0.11 },
-  { dorso: 0x3f6a2e, ventre: 0xdcd8a8, mancha: 0xb0c83a, tam: 0.1 },
+  { dorso: 0x4e6b22, ventre: 0xe6dfb0, mancha: 0x9cc83c, pernas: 0x3a4a1a, tam: 0.11 },
+  { dorso: 0x5a6a2a, ventre: 0xdcd8a8, mancha: 0xb4c45a, pernas: 0x45452a, tam: 0.1 },
 ] as const;
 
 /**
@@ -426,28 +566,151 @@ export function poseDoPassaro(t: number, fase: number, fugindo: boolean, voo: nu
 
 // ---------------------------------------------------------------------------
 
-function criarMalhaAgua(): { malha: THREE.InstancedMesh; dados: THREE.InstancedBufferAttribute; tempo: { value: number } } {
-  const geo = new THREE.PlaneGeometry(1, 1);
-  geo.rotateX(-Math.PI / 2);
+/** B51c: as partes da malha da água (`aParte`): o quad (sombra, lagostim) e o peixe 3D. */
+const PARTE_AGUA = { quad: 0, peixe: 1 } as const;
+/** B51c: o tom de cada face do peixe (`aTom`). */
+const TOM_PEIXE = { dorso: 0, flanco: 1, ventre: 2, nadadeira: 3 } as const;
+/** B51c: triângulos da malha da água: o quad (2) e o peixe (corpo 48, cauda 6, dorsal 2, peitorais 4). */
+export const TRIANGULOS_AGUA = { quad: 2, peixe: 60 } as const;
+/**
+ * B51c: o corpo do peixe (unidades da malha, comprimento 1: focinho em
+ * x = +0,5, ponta da cauda em −0,5): as estações do fuso (x, meia-altura de
+ * cima, de baixo, meia-largura), entre a ponta do focinho e o pedúnculo.
+ */
+const FUSO_PEIXE: ReadonlyArray<readonly [number, number, number, number]> = [
+  [0.3, 0.07, 0.055, 0.07],
+  [0.1, 0.095, 0.075, 0.095],
+  [-0.12, 0.07, 0.055, 0.06],
+  [-0.26, 0.03, 0.025, 0.018],
+];
+
+/**
+ * B51c: a malha da água — o quad deitado (sombra e lagostim, desenhados no
+ * fragmento) e o peixe em 3D (fuso de 6 lados, cauda bifurcada, dorsal e
+ * peitorais), não indexada (faces chapadas). Cada instância mostra só a
+ * parte dela (a outra colapsa no vértice).
+ */
+export function geometriaDaAgua(): THREE.BufferGeometry {
+  const pos: number[] = [], uv: number[] = [], parte: number[] = [], tom: number[] = [];
+  const tri = (a: V3, b: V3, c: V3, centro: V3 | null, p: number, t: number): void => {
+    let vs: V3[] = [a, b, c];
+    if (centro) {
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const g = [(a[0] + b[0] + c[0]) / 3 - centro[0], (a[1] + b[1] + c[1]) / 3 - centro[1], (a[2] + b[2] + c[2]) / 3 - centro[2]];
+      if (n[0] * g[0] + n[1] * g[1] + n[2] * g[2] < 0) vs = [a, c, b];
+    }
+    for (const q of vs) {
+      pos.push(...q);
+      uv.push(0.5 - q[0], 0.5 - q[2]);
+      parte.push(p);
+      tom.push(t);
+    }
+  };
+  /** Nadadeira fina: as duas faces (o material desenha só a da frente). */
+  const fina = (a: V3, b: V3, c: V3): void => {
+    tri(a, b, c, null, PARTE_AGUA.peixe, TOM_PEIXE.nadadeira);
+    tri(a, c, b, null, PARTE_AGUA.peixe, TOM_PEIXE.nadadeira);
+  };
+  // O quad deitado (y = 0), 1 × 1, uv de 0 a 1 (x ao longo do corpo).
+  const q: V3[] = [[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 0, -0.5], [-0.5, 0, -0.5]];
+  for (const [a, b, c] of [[0, 1, 2], [0, 2, 3]]) {
+    for (const k of [a, b, c]) {
+      pos.push(...q[k]);
+      uv.push(q[k][0] + 0.5, q[k][2] + 0.5);
+      parte.push(PARTE_AGUA.quad);
+      tom.push(0);
+    }
+  }
+  // O fuso: anel de 6 (topo, flanco de cima, flanco de baixo, ventre, e o outro lado).
+  const anel = ([x, t, b, w]: readonly [number, number, number, number]): V3[] => [
+    [x, t, 0], [x, 0.4 * t, w], [x, -0.45 * b, 0.88 * w], [x, -b, 0], [x, -0.45 * b, -0.88 * w], [x, 0.4 * t, -w],
+  ];
+  const tomFace = (i: number): number => (i === 0 || i === 5 ? TOM_PEIXE.dorso : i === 1 || i === 4 ? TOM_PEIXE.flanco : TOM_PEIXE.ventre);
+  const aneis = FUSO_PEIXE.map(anel);
+  const focinho: V3 = [0.5, 0.005, 0], fim: V3 = [-0.31, 0.003, 0];
+  for (let i = 0; i < 6; i++) {
+    const i2 = (i + 1) % 6;
+    const a0 = aneis[0];
+    tri(focinho, a0[i], a0[i2], [0.3, 0, 0], PARTE_AGUA.peixe, tomFace(i));
+    for (let s = 0; s + 1 < aneis.length; s++) {
+      const A = aneis[s], B = aneis[s + 1];
+      const c: V3 = [(A[0][0] + B[0][0]) / 2, 0, 0];
+      tri(A[i], B[i], B[i2], c, PARTE_AGUA.peixe, tomFace(i));
+      tri(A[i], B[i2], A[i2], c, PARTE_AGUA.peixe, tomFace(i));
+    }
+    const z = aneis[aneis.length - 1];
+    tri(fim, z[i2], z[i], [-0.27, 0, 0], PARTE_AGUA.peixe, tomFace(i));
+  }
+  // Cauda bifurcada (vertical), a dorsal e as peitorais (abertas para os lados: de cima se leem).
+  const pc: V3 = [-0.28, 0.028, 0], pb: V3 = [-0.28, -0.024, 0], entalhe: V3 = [-0.42, 0.004, 0];
+  fina(pc, [-0.5, 0.13, 0], entalhe);
+  fina(pc, entalhe, pb);
+  fina(pb, entalhe, [-0.5, -0.11, 0]);
+  fina([0.08, 0.09, 0], [-0.1, 0.075, 0], [-0.06, 0.14, 0]);
+  for (const l of [1, -1]) fina([0.22, -0.03, 0.07 * l], [0.14, -0.035, 0.08 * l], [0.1, -0.05, 0.14 * l]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('aParte', new THREE.Float32BufferAttribute(parte, 1));
+  geo.setAttribute('aTom', new THREE.Float32BufferAttribute(tom, 1));
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function criarMalhaAgua(): {
+  malha: THREE.InstancedMesh; dados: THREE.InstancedBufferAttribute; nado: THREE.InstancedBufferAttribute; tempo: { value: number };
+} {
+  const geo = geometriaDaAgua();
   const dados = new THREE.InstancedBufferAttribute(new Float32Array(MAX_AGUA * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  const nado = new THREE.InstancedBufferAttribute(new Float32Array(MAX_AGUA * 4), 4).setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('aDado', dados);
+  geo.setAttribute('aNado', nado);
   const tempo = { value: 0 };
   const mat = new THREE.ShaderMaterial({
     name: 'microfauna-agua',
     transparent: true,
-    depthWrite: false,
+    // B51c: o peixe é sólido (3D): grava a profundidade, para as faces de trás e a cauda não vazarem pelo corpo.
+    depthWrite: true,
     depthTest: true,
+    side: THREE.FrontSide,
     fog: true,
     uniforms: { uLuz: { value: luzDaAgua() }, uTempo: tempo, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) },
     vertexShader: `
+      attribute float aParte;
+      attribute float aTom;
       attribute vec4 aDado;
+      // B51c: (fase do nado em rad, amplitude 0–2, curva da virada, 0).
+      attribute vec4 aNado;
       varying vec2 vP;
       varying vec4 vDado;
+      varying float vTom;
+      varying float vLuzFace;
       #include <fog_pars_vertex>
       void main() {
         vP = uv * 2.0 - 1.0;
         vDado = aDado;
-        vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        vTom = aTom;
+        vec3 p = position;
+        vec3 n = normal;
+        bool peixe = aDado.x < 0.5;
+        if (peixe != (aParte > 0.5)) p = vec3(0.0);
+        if (peixe) {
+          // O gingado: uma onda que corre do focinho à cauda, mais larga atrás; a virada curva o corpo.
+          float s = clamp(0.5 - position.x, 0.0, 1.0);
+          float k = 5.5;
+          float ph = aNado.x - k * s;
+          float amp = aNado.y * (0.012 + 0.085 * s * s);
+          p.z += amp * sin(ph) + aNado.z * s * s;
+          float dzds = aNado.y * 0.17 * s * sin(ph) - amp * k * cos(ph) + 2.0 * aNado.z * s;
+          float a = atan(-dzds);
+          float c = cos(a), sn = sin(a);
+          n = vec3(n.x * c - n.z * sn, n.y, n.x * sn + n.z * c);
+        }
+        vec3 nw = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * n);
+        vLuzFace = max(dot(nw, normalize(vec3(0.3, 1.0, 0.2))), 0.0);
+        vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
@@ -456,40 +719,36 @@ function criarMalhaAgua(): { malha: THREE.InstancedMesh; dados: THREE.InstancedB
       uniform float uTempo;
       varying vec2 vP;
       varying vec4 vDado;
+      varying float vTom;
+      varying float vLuzFace;
       #include <fog_pars_fragment>
       void main() {
-        // vP: x ao longo do corpo (+1 cabeça), y de lado; vDado: tipo, alfa, flanco, fase.
+        // vDado: tipo (0 peixe, 1 lagostim, 2 sombra), alfa (já com o entrar/sair), flanco (arranque), fase.
         float alfa;
         vec3 cor;
-        float luz = max(max(uLuz.r, uLuz.g), uLuz.b);
-        // B51b: a cauda ondula (mais rápido no arranque); a sombra ondula junto.
-        float onda = vDado.x < 0.5 || vDado.x > 1.5
-          ? 0.2 * sin(vP.x * 2.6 - uTempo * (7.0 + 9.0 * vDado.z) + vDado.w * 6.2832) * (0.6 - vP.x) * 0.5 : 0.0;
-        vec2 q = vec2(vP.x, vP.y - onda);
-        if (vDado.x > 1.5) {
-          // Sombra no leito: o mesmo fuso, borrado.
-          float d = length(vec2((q.x - 0.05) / 0.85, q.y / 0.62));
+        float luz = clamp(max(max(uLuz.r, uLuz.g), uLuz.b), 0.0, 1.0);
+        if (vDado.x < 0.5) {
+          // B51c: o peixe 3D — dorso escuro, flanco oliva-prata, ventre claro; luz da face (chapada).
+          if (vTom < 0.5) cor = vec3(0.15, 0.18, 0.11);
+          else if (vTom < 1.5) cor = vec3(0.38, 0.42, 0.31);
+          else if (vTom < 2.5) cor = vec3(0.58, 0.58, 0.5);
+          else cor = vec3(0.14, 0.15, 0.1);
+          cor *= (0.45 + 0.75 * vLuzFace) * (0.65 + 0.35 * luz);
+          // O arranque acende o flanco (o brilho prateado que se vê de cima).
+          float fl = vTom > 0.5 && vTom < 1.5 ? vDado.z : vTom < 0.5 ? vDado.z * 0.35 : 0.0;
+          cor = mix(cor, vec3(0.85, 0.9, 0.92) * max(0.3, luz), fl * 0.7);
+          alfa = vDado.y * (vTom > 2.5 ? 0.75 : 1.0);
+        } else if (vDado.x > 1.5) {
+          // Sombra no leito: o fuso borrado.
+          float d = length(vec2((vP.x - 0.05) / 0.85, vP.y / 0.62));
           alfa = (1.0 - smoothstep(0.35, 1.0, d)) * vDado.y;
           cor = vec3(0.02, 0.04, 0.04);
         } else {
-          float corpo, rabo;
-          if (vDado.x < 0.5) {
-            // Peixe: fuso e cauda em leque.
-            corpo = length(vec2((q.x - 0.12) / 0.68, q.y / 0.62));
-            float t = -0.56 - q.x;
-            rabo = (t > 0.0 && t < 0.44 && abs(q.y) < 0.25 + t * 1.6) ? 0.0 : 2.0;
-          } else {
-            // Lagostim: corpo comprido e as duas pinças à frente.
-            corpo = length(vec2((q.x + 0.1) / 0.72, q.y / 0.5));
-            rabo = min(length(vec2(q.x - 0.72, abs(q.y) - 0.5) / vec2(0.26, 0.3)), 2.0);
-          }
-          float d = min(corpo, rabo);
-          alfa = (1.0 - smoothstep(0.8, 1.0, d)) * vDado.y;
-          // Dorso escuro (oliva quase preto); o flanco claro corre pelo meio no arranque.
+          // Lagostim: corpo comprido e as duas pinças à frente.
+          float corpo = length(vec2((vP.x + 0.1) / 0.72, vP.y / 0.5));
+          float pinca = min(length(vec2(vP.x - 0.72, abs(vP.y) - 0.5) / vec2(0.26, 0.3)), 2.0);
+          alfa = (1.0 - smoothstep(0.8, 1.0, min(corpo, pinca))) * vDado.y;
           cor = vec3(0.05, 0.06, 0.045);
-          float flanco = vDado.z * (1.0 - smoothstep(0.0, 0.45, abs(q.y))) * step(corpo, 1.0);
-          cor = mix(cor, vec3(0.85, 0.9, 0.92) * max(0.3, luz), flanco * 0.75);
-          alfa = max(alfa, flanco * 0.6 * vDado.y);
         }
         if (alfa < 0.01) discard;
         gl_FragColor = vec4(cor, alfa);
@@ -506,7 +765,7 @@ function criarMalhaAgua(): { malha: THREE.InstancedMesh; dados: THREE.InstancedB
   malha.receiveShadow = false;
   malha.renderOrder = ORDEM_AGUA_MICRO;
   malha.count = 0;
-  return { malha, dados, tempo };
+  return { malha, dados, nado, tempo };
 }
 
 export function criarMicrofaunaView(scene: THREE.Scene, semente: number): MicrofaunaView {
@@ -548,7 +807,9 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   buracos.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   buracos.frustumCulled = false;
   buracos.count = 0;
-  const { malha: aguaMicro, dados: dadosAgua, tempo: tempoAgua } = criarMalhaAgua();
+  const { malha: aguaMicro, dados: dadosAgua, nado: nadoAgua, tempo: tempoAgua } = criarMalhaAgua();
+  /** B51c: o peixe (e o lagostim) desenhado de cada bicho da água — segue a sim com mola e entra e sai aos poucos. */
+  const peixes = new Map<string, PeixeDesenhado>();
   scene.add(formas, pontos, buracos, aguaMicro);
   /** B51b: as ondas na água (fuga, mergulho, arranque, pulinho), no relógio desta vista. */
   const ondasAgua: Array<{ x: number; z: number; t: number; forca: number }> = [];
@@ -575,6 +836,8 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
     return y;
   };
   let tempo = 0;
+  /** B51c: o custo do `quadro` (ms): o primeiro (o anel inteiro na abertura) e o pior depois dele. */
+  const custo = { primeiro: 0, pior: 0, quadros: 0, abertura: [] as number[] };
   let ultimos = { formas: 0, passaros: 0, sapos: 0, pontos: 0, buracos: 0, agua: 0, ondas: 0 };
 
   const ponto = (i: number, x: number, y: number, z: number, c: THREE.Color): void => {
@@ -590,6 +853,38 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
     ondasAgua.push({ x, z, t: tempo, forca });
     if (ondasAgua.length > 16) ondasAgua.shift();
   };
+  /** B51c: o peixe (sombra no leito + corpo 3D) ou o lagostim na chamada da água; devolve o próximo índice. */
+  const desenharPeixe = (v: PeixeDesenhado, na: number): number => {
+    if (v.alfa < 0.01 || na + 2 > MAX_AGUA) return na;
+    const a = v.alfa * v.alfa * (3 - 2 * v.alfa);
+    if (v.esp === 'lagostim') {
+      o.position.set(v.x, v.sup - AGUA_MICRO.fundo - (1 - a) * NADO.fundoSai, v.z);
+      o.rotation.set(0, -v.rumo, 0);
+      o.scale.set(AGUA_MICRO.lagostim[0], 1, AGUA_MICRO.lagostim[1]);
+      o.updateMatrix();
+      aguaMicro.setMatrixAt(na, o.matrix);
+      nadoAgua.setXYZW(na, 0, 0, 0, 0);
+      dadosAgua.setXYZW(na++, TIPO.lagostim, AGUA_MICRO.alfaLagostim * a, 0, v.faseB);
+      return na;
+    }
+    const L = tamanhoDeLeitura(v.real, PISO_LEITURA.peixe, alturaCam);
+    const [sx, sz] = AGUA_MICRO.sombraDesloc, k = L / v.real;
+    o.position.set(v.x + sx * k, v.sup - AGUA_MICRO.sombraFundo - (1 - a) * NADO.fundoSai, v.z + sz * k);
+    o.rotation.set(0, -v.rumo, 0);
+    o.scale.set(L * 1.05, 1, L * AGUA_MICRO.largura * 1.15);
+    o.updateMatrix();
+    aguaMicro.setMatrixAt(na, o.matrix);
+    nadoAgua.setXYZW(na, 0, 0, 0, 0);
+    dadosAgua.setXYZW(na++, TIPO.sombra, AGUA_MICRO.alfaSombra * a, v.flanco, v.faseB);
+    // O corpo logo abaixo da superfície (o dorso a ~1 cm dela); some descendo.
+    o.position.set(v.x, v.sup - (AGUA_MICRO.fundo + AGUA_MICRO.dorso * L) - (1 - a) * NADO.fundoSai, v.z);
+    o.scale.set(L, L, L);
+    o.updateMatrix();
+    aguaMicro.setMatrixAt(na, o.matrix);
+    nadoAgua.setXYZW(na, v.fase, v.amp, v.curva, 0);
+    dadosAgua.setXYZW(na++, TIPO.peixe, AGUA_MICRO.alfaPeixe * a, v.flanco, v.faseB);
+    return na;
+  };
   /** O começo de um ciclo (arranque, pulinho): verdadeiro só no primeiro quadro dele. */
   const comecou = (id: string, dentro: boolean): boolean => {
     const antes = cicloAntes.get(id) ?? true;
@@ -600,6 +895,48 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   return {
     sim,
     quadro(dt, j, ctx, m, pouso, extra) {
+      const t0 = performance.now();
+      try {
+        return quadroDentro(dt, j, ctx, m, pouso, extra);
+      } finally {
+        const ms = performance.now() - t0;
+        if (custo.quadros++ === 0) custo.primeiro = ms;
+        if (custo.quadros > 1) custo.pior = Math.max(custo.pior, ms);
+        if (custo.abertura.length < 12) custo.abertura.push(+ms.toFixed(1));
+      }
+    },
+    alvoDoBote(de, dir, alcance, ctx) {
+      // O voo do bote dura ~0,5 s (`acoes.json`, fases do pulo): mira onde o bicho vai estar.
+      return sim.alvoDoBote(de, dir, alcance, 0.5, ctx);
+    },
+    chamar(x, z, m) {
+      return sim.chamar(x, z, m);
+    },
+    leitura(alturaCamera) {
+      alturaCam = alturaCamera;
+    },
+    ondas(agora) {
+      const out: EpicentroAgua[] = [];
+      for (let i = ondasAgua.length - 1; i >= 0 && out.length < ONDA_MICRO.max; i--) {
+        const w = ondasAgua[i];
+        const idade = tempo - w.t;
+        if (idade >= VIDA_EPICENTRO) break;
+        out.push({ x: w.x, z: w.z, t0: agora - idade, forca: w.forca, tipo: 'acao', dx: 0, dz: 0 });
+      }
+      return out.reverse();
+    },
+    estado() {
+      return {
+        ...sim.estado(),
+        desenho: {
+          ...ultimos, alturaCamera: +alturaCam.toFixed(2), triangulosPorForma: geoFormas.getAttribute('position').count / 3,
+          custo: { primeiro_ms: +custo.primeiro.toFixed(2), pior_ms: +custo.pior.toFixed(2), quadros: custo.quadros, abertura_ms: custo.abertura },
+        },
+      };
+    },
+  };
+
+  function quadroDentro(dt: number, j: JogadorMicro, ctx: ContextoMicro, m: MundoMicroView, pouso: { x: number; z: number } | null, extra?: ExtraMicro): Comido[] {
       tempo += dt;
       tempoAgua.value = tempo;
       const comidos = sim.passo(dt, j, ctx, m, pouso, extra);
@@ -633,10 +970,47 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           o.updateMatrix();
           buracos.setMatrixAt(nb++, o.matrix);
         }
-        if (b.estado === 'escondido') continue;
         const t = tempo + b.fase * 10;
-        const chao = alturaDe(b, b.x, b.z, m);
         const dist = Math.hypot(b.x - j.x, b.z - j.z);
+        if (b.esp === 'peixe' || b.esp === 'lagostim') {
+          // B51c: o peixe desenhado segue o ponto da volta (ou o da fuga) com mola; a cauda soma a fase;
+          // escondido (mergulhou), afunda e some aos poucos; o que volta ou nasce, entra aos poucos.
+          const peixe = b.esp === 'peixe';
+          let px = b.x, pz = b.z, flanco = 0;
+          const fuga = b.estado === 'fugindo';
+          if (fuga) flanco = peixe ? 0.8 : 0;
+          else if (b.estado === 'livre' && peixe) {
+            // Nada em volta da casa; o arranque adianta a volta (somado, sem voltar), acende o flanco e abre uma onda.
+            const ar = arranqueDoPeixe(t, b.fase);
+            const w = (Math.PI * 2) / AGUA_MICRO.voltaNado * (b.fase < 0.5 ? 1 : -1);
+            const fase = w * t + b.fase * 6.28 + Math.sign(w) * avancoDoArranque(t, b.fase);
+            const rN = AGUA_MICRO.raioNado * (0.7 + 0.3 * Math.sin(t * 0.37 + b.fase * 9));
+            px += Math.cos(fase) * rN;
+            pz += Math.sin(fase) * rN;
+            if (ar.u >= 0) flanco = Math.sin(ar.u * Math.PI);
+            if (comecou(b.id, ar.u >= 0) && dist < ONDA_MICRO.arranqueAte) onda(px, pz, ONDA_MICRO.arranque);
+          } else if (b.estado === 'livre') {
+            // O lagostim anda devagar no leito, quase parado.
+            px += Math.cos(t * 0.11 + b.fase * 6.28) * 0.12;
+            pz += Math.sin(t * 0.13 + b.fase * 6.28) * 0.12;
+          }
+          let v = peixes.get(b.id);
+          if (!v) {
+            const real = peixe ? AGUA_MICRO.peixeMin + AGUA_MICRO.peixeVar * b.fase : AGUA_MICRO.lagostim[0];
+            v = {
+              x: px, z: pz, vx: 0, vz: 0, rumo: b.fase * Math.PI * 2, giro: 0, fase: b.fase * 6.28, amp: NADO.ampBase, curva: 0,
+              alfa: 0, flanco: 0, esp: b.esp, faseB: b.fase, real, sup: 0,
+            };
+            peixes.set(b.id, v);
+          }
+          passoDoPeixe(v, dt, px, pz, fuga, b.estado === 'escondido' ? 0 : 1, flanco);
+          if (!peixe) v.rumo = b.fase * Math.PI * 2 + 0.4 * Math.sin(t * 0.2);
+          v.sup = alturaDe(b, b.x, b.z, m);
+          na = desenharPeixe(v, na);
+          continue;
+        }
+        if (b.estado === 'escondido') continue;
+        const chao = alturaDe(b, b.x, b.z, m);
         const longe = dist > D.perto_m;
         if (b.esp === 'insetos') {
           // R18: a nuvem levada pelo vento se desfaz — abre e se estica pelo caminho — e se junta de novo.
@@ -648,51 +1022,6 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
             const yk = chao + f.alto + (0.25 + 0.5 * disp) * Math.sin(t * 1.9 + k * 1.3);
             ponto(np++, b.x - ox * atras + Math.cos(a) * r, yk, b.z - oz * atras + Math.sin(a) * r, corEsp);
           }
-          continue;
-        }
-        if (b.esp === 'peixe' || b.esp === 'lagostim') {
-          // B51: a silhueta escura logo abaixo da superfície (sempre forma, de perto ou de longe); B51b: a sombra no leito.
-          if (na + 2 > MAX_AGUA) continue;
-          const peixe = b.esp === 'peixe';
-          let x = b.x, z = b.z, rumo: number, flanco = 0;
-          if (b.estado === 'fugindo') {
-            rumo = Math.atan2(b.refZ - b.z, b.refX - b.x);
-            flanco = peixe ? 0.8 : 0;
-          } else if (peixe) {
-            // Nada em volta da casa; o arranque acelera a volta, acende o flanco e abre uma onda.
-            const ar = arranqueDoPeixe(t, b.fase);
-            const w = (Math.PI * 2) / AGUA_MICRO.voltaNado * (b.fase < 0.5 ? 1 : -1);
-            const fase = w * t + b.fase * 6.28 + (ar.u >= 0 ? 2.2 * Math.sin(ar.u * Math.PI * 0.5) : ar.anel < Infinity ? 2.2 : 0);
-            const rN = AGUA_MICRO.raioNado * (0.7 + 0.3 * Math.sin(t * 0.37 + b.fase * 9));
-            x += Math.cos(fase) * rN;
-            z += Math.sin(fase) * rN;
-            rumo = fase + (w > 0 ? Math.PI / 2 : -Math.PI / 2) + 0.15 * Math.sin(t * 6 + b.fase * 20);
-            if (ar.u >= 0) flanco = Math.sin(ar.u * Math.PI);
-            if (comecou(b.id, ar.u >= 0) && dist < ONDA_MICRO.arranqueAte) onda(x, z, ONDA_MICRO.arranque);
-          } else {
-            // O lagostim anda devagar no leito, quase parado.
-            x += Math.cos(t * 0.11 + b.fase * 6.28) * 0.12;
-            z += Math.sin(t * 0.13 + b.fase * 6.28) * 0.12;
-            rumo = b.fase * Math.PI * 2 + 0.4 * Math.sin(t * 0.2);
-          }
-          const real = AGUA_MICRO.peixeMin + AGUA_MICRO.peixeVar * b.fase;
-          const L = peixe ? tamanhoDeLeitura(real, PISO_LEITURA.peixe, alturaCam) : AGUA_MICRO.lagostim[0];
-          const W = peixe ? L * AGUA_MICRO.largura : AGUA_MICRO.lagostim[1];
-          if (peixe) {
-            const [sx, sz] = AGUA_MICRO.sombraDesloc, k = L / real;
-            o.position.set(x + sx * k, chao - AGUA_MICRO.sombraFundo, z + sz * k);
-            o.rotation.set(0, -rumo, 0);
-            o.scale.set(L * 1.1, 1, W * 1.25);
-            o.updateMatrix();
-            aguaMicro.setMatrixAt(na, o.matrix);
-            dadosAgua.setXYZW(na++, TIPO.sombra, AGUA_MICRO.alfaSombra, flanco, b.fase);
-          }
-          o.position.set(x, chao - AGUA_MICRO.fundo, z);
-          o.rotation.set(0, -rumo, 0);
-          o.scale.set(L, 1, W);
-          o.updateMatrix();
-          aguaMicro.setMatrixAt(na, o.matrix);
-          dadosAgua.setXYZW(na++, peixe ? TIPO.peixe : TIPO.lagostim, peixe ? AGUA_MICRO.alfaPeixe : AGUA_MICRO.alfaLagostim, flanco, b.fase);
           continue;
         }
         let x = b.x, z = b.z, y = chao + f.alto + b.voo;
@@ -745,9 +1074,12 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           const i = forma(x, y, z, rumo, s, s, s);
           rgb(formas.instanceColor as THREE.InstancedBufferAttribute, i, sp.dorso);
           rgb(instCorA, i, sp.ventre, 0);
-          rgb(instCorB, i, sp.dorso);
+          rgb(instCorB, i, sp.pernas);
           rgb(instCorC, i, sp.mancha, MANCHA.cabeca);
-          instPose.setXYZW(i, DESENHO.sapo, salto, 0, 0);
+          // B51c: a garganta pulsa parado (duas ou três vezes, depois descansa).
+          const ciclo = Math.min(1, Math.max(0, (Math.sin(t * 0.7 + b.fase * 4) - 0.1) / 0.3));
+          const r = b.estado === 'fugindo' ? 0 : (1 - salto) * Math.max(0, Math.sin(t * 5)) * ciclo;
+          instPose.setXYZW(i, DESENHO.sapo, salto, r, 0);
           nSapos++;
           continue;
         }
@@ -769,6 +1101,16 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
         formas.setColorAt(i, corEsp);
         instPose.setXYZW(i, DESENHO.ico, 0, 0, 0);
       }
+      // B51c: o peixe que saiu do anel (longe, ou o teto) some aos poucos onde estava; o comido sai na hora.
+      for (const [id, v] of peixes) {
+        if (sim.bichos.has(id)) continue;
+        if (v.alfa <= 0 || comidos.some((c) => c.id === id)) {
+          peixes.delete(id);
+          continue;
+        }
+        passoDoPeixe(v, dt, v.x, v.z, false, 0, 0);
+        na = desenharPeixe(v, na);
+      }
       formas.count = nf;
       formas.visible = nf > 0;
       formas.instanceMatrix.needsUpdate = true;
@@ -788,6 +1130,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
       aguaMicro.visible = na > 0;
       aguaMicro.instanceMatrix.needsUpdate = true;
       dadosAgua.needsUpdate = true;
+      nadoAgua.needsUpdate = true;
       if (estadoAntes.size > MAX * 4) {
         for (const id of estadoAntes.keys()) if (!sim.bichos.has(id)) estadoAntes.delete(id);
       }
@@ -803,32 +1146,5 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
       while (ondasAgua.length && tempo - ondasAgua[0].t >= VIDA_EPICENTRO) ondasAgua.shift();
       ultimos = { formas: nf, passaros: nAves, sapos: nSapos, pontos: np, buracos: nb, agua: na, ondas: ondasAgua.length };
       return comidos;
-    },
-    alvoDoBote(de, dir, alcance, ctx) {
-      // O voo do bote dura ~0,5 s (`acoes.json`, fases do pulo): mira onde o bicho vai estar.
-      return sim.alvoDoBote(de, dir, alcance, 0.5, ctx);
-    },
-    chamar(x, z, m) {
-      return sim.chamar(x, z, m);
-    },
-    leitura(alturaCamera) {
-      alturaCam = alturaCamera;
-    },
-    ondas(agora) {
-      const out: EpicentroAgua[] = [];
-      for (let i = ondasAgua.length - 1; i >= 0 && out.length < ONDA_MICRO.max; i--) {
-        const w = ondasAgua[i];
-        const idade = tempo - w.t;
-        if (idade >= VIDA_EPICENTRO) break;
-        out.push({ x: w.x, z: w.z, t0: agora - idade, forca: w.forca, tipo: 'acao', dx: 0, dz: 0 });
-      }
-      return out.reverse();
-    },
-    estado() {
-      return {
-        ...sim.estado(),
-        desenho: { ...ultimos, alturaCamera: +alturaCam.toFixed(2), triangulosPorForma: geoFormas.getAttribute('position').count / 3 },
-      };
-    },
-  };
+  }
 }

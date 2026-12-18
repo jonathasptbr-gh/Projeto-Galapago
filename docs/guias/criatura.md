@@ -678,8 +678,8 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
 - **Desenho:** quatro chamadas com teto — pontos (`THREE.Points`: nuvens e,
   além de 12 m, o bicho miúdo da terra), formas, buracos e, desde o B51,
   **a água**. **Formas (R18b):** um `InstancedMesh` de UMA malha com três
-  desenhos (`geometriaDasFormas`, 75 triângulos: o icosaedro de antes, 20,
-  para rato, lagartixa e cigarra; o **pássaro**, 31; o **sapo**, 24); cada
+  desenhos (`geometriaDasFormas`, 149 triângulos: o icosaedro de antes, 20,
+  para rato, lagartixa e cigarra; o **pássaro**, 31; o **sapo**, 98 desde o B51c); cada
   instância escolhe o dela em `aPose.x` e os outros triângulos colapsam num
   ponto no vértice (nenhuma chamada a mais). A pose e as cores vêm por
   instância (`aPose`: asa aberta 0–1, batida, cabeça; `aCorA/B/C`: ventre e
@@ -692,21 +692,40 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   campo — pardal, bem-te-vi, canário-da-terra; mata — sabiá, tiê-sangue,
   saíra; beira (margem e pântano) — martim-pescador, lavadeira, garibaldi;
   montanha — tico-tico, andorinha; 13–25 cm, ventre claro, asa escura e uma
-  mancha (cabeça, peito ou ombro). O **sapo** é uma rã verde (10–11 cm) com
-  dorso claro, olhos e pernas que esticam no pulo. Pássaro e sapo ficam em
+  mancha (cabeça, peito ou ombro). O **sapo** (B51c: "hoje está cru") é uma
+  rã verde (10–11 cm) sentada: corpo largo e achatado (fuso de 6 lados), a
+  frente mais alta, cabeça larga com os **olhos saltados** no alto (a face de
+  fora escura), a dobra clara do flanco, as **pernas de trás dobradas em Z**
+  rente ao corpo (coxa para a frente, canela para trás, pé espalmado; ossos
+  em telhado de 4 faces) e os braços apoiando o peito; no pulo as pernas
+  esticam para trás e, parado, a garganta pulsa (`aPose.z`). Pássaro e sapo ficam em
   forma a qualquer distância. **Tamanho (B51b):** real, com um **piso de
   leitura** pela altura da câmera ortográfica (`PISO_LEITURA`,
   `tamanhoDeLeitura`): com a câmera no mais alto o sapo não encolhe abaixo
-  de 0,26 m, o pássaro 0,5 m e o peixe 0,4 m (o piso desce com a câmera;
+  de 0,28 m, o pássaro 0,5 m e o peixe 0,46 m (B51c; o piso desce com a câmera;
   no mais perto, vale o real). Medido na captura: o sapo real de 11 cm dava
-  4–5 px de tela com a câmera no alto. **Água** (`microfauna-agua`: um quad
-  por instância, `ShaderMaterial`, depois da lâmina e da faixa do junco,
-  `renderOrder` 5): o peixe (22–30 cm) é um **dorso escuro** quase opaco
-  2,5 cm abaixo da superfície, com a **sombra** borrada no leito, a cauda
-  que ondula e só metade da névoa (na câmera ortográfica a névoa é um véu
-  igual e apagava o dorso); o lagostim é uma silhueta com pinças. O peixe
-  nada em volta da casa (0,35 m, volta de 9 s) e a cada 5–9 s dá um
-  **arranque** de 0,5 s com o flanco claro. **Ondas (B51b):** o arranque
+  4–5 px de tela com a câmera no alto. **Água** (`microfauna-agua`,
+  `ShaderMaterial`, depois da lâmina e da faixa do junco, `renderOrder` 5;
+  B51c: UMA malha `geometriaDaAgua` com o quad e o peixe 3D, 62 triângulos,
+  cada instância mostra a parte dela): o **peixe** (26–35 cm desde o B51c;
+  eram 22–30) é **3D** — fuso de 6 lados, cauda bifurcada, dorsal e
+  peitorais, faces chapadas (dorso escuro, flanco oliva-prata, ventre claro,
+  luz por face), o dorso ~1 cm abaixo da superfície; grava a profundidade
+  (a cauda não vaza pelo corpo). O **gingado** é no vértice (`aNado`): uma
+  onda que corre da cabeça à cauda, mais larga atrás, e o corpo curva na
+  virada. O nado é **contínuo** (`passoDoPeixe`, `NADO`): o peixe desenhado
+  segue o ponto da volta (ou o da fuga) com uma mola, o rumo segue a
+  velocidade com virada limitada e a **fase da cauda soma** (frequência e
+  amplitude pela velocidade em corpos/s) — nada salta; o avanço do arranque
+  **fica somado** (`avancoDoArranque`; no B51b voltava a zero 1,3 s depois
+  e o peixe pulava para trás: o "corte"). **Entra e sai aos poucos:** nasce
+  (ou volta do esconderijo) transparente e fundo e aparece em 1,4 s nadando
+  de volta para casa; escondido (mergulhou), afunda e some em 0,9 s; o que
+  sai do anel some onde estava; o comido sai na hora. A **sombra** borrada
+  no leito e só metade da névoa (na câmera ortográfica a névoa é um véu
+  igual e apagava o dorso) continuam; o lagostim é uma silhueta com pinças
+  (entra e sai igual). O peixe nada em volta da casa (0,35 m, volta de 9 s)
+  e a cada 5–9 s dá um **arranque** de 0,5 s com o flanco claro. **Ondas (B51b):** o arranque
   (a até 10 m dela), a fuga do peixe e do lagostim e o mergulho do sapo
   viram **epicentros** isotrópicos da água (`ondas`, no máximo 4, no fim da
   lista do rastro dela no `main`): a ondulação ANTIGA do próprio shader da
@@ -715,7 +734,21 @@ Pelo [conceito](../conceito/ecossistema.md#comida-mínima-e-microfauna)
   Capturas: [peixes](../estudos/b51b/b51b_peixes_longe.png), [sapos na
   lama](../estudos/b51b/b51b_sapos_lama_longe.png), [pássaros pousado × em
   voo](../estudos/b51b/r18b_passaros_pousado_voo_longe.png) (câmera de jogo
-  no alto) e [as formas no palco](../estudos/b51b/r18b_formas_palco.png).
+  no alto) e [as formas no palco](../estudos/b51b/r18b_formas_palco.png);
+  B51c: [peixe 3D nadando (4 quadros a 0,1 s) e o sapo novo, no palco](../estudos/b51c/b51c_palco.png).
+  **Custo da abertura (B51c):** o 1º quadro lia o anel inteiro do mundo
+  (`agua_micro` 131,8 ms no S24, 0.1.159; ~175 ms no navegador sem GPU) —
+  ~90 % era o `junco` (~1 ms por consulta), pedido por toda célula de beira e,
+  na busca da lama, a cada ponto aberto sem água, de novo a cada segundo.
+  Agora o junco só na célula de sapo, uma vez (`juncoDaCelula`), e o anel
+  é lido aos poucos: no máximo `celulas_por_quadro` (8) células novas por
+  quadro, as mais perto primeiro (`refazer(…, novas)` devolve se leu tudo;
+  sem o anel inteiro lido, nada sai). Medido sem GPU, semente 42: 1º quadro
+  175 → ~26 ms, os seguintes ≤ ~19 ms (o primeiro acesso do mundo à lama
+  ainda pesa ~13 ms num deles); `custo` em `microfauna.desenho` do registro
+  (`primeiro_ms`, `pior_ms`, `abertura_ms`). Etapa `microfauna` no TESTE
+  DE GPU (as 4 chamadas); testes em [`b51c_peixes_sapos.test.ts`](../../web/tests/b51c_peixes_sapos.test.ts). **Sapos (B51c):** densidade 0,18 → 0,27 na beira
+  ("um pouco mais frequentes"; continuam só na margem aberta).
 - **Testes** em ⚙ › SOBREVIVÊNCIA: **MICROFAUNA EM VOLTA (TESTE)** põe rato,
   pássaro, lagartixa, sapo e peixe (este só com água rasa a até 12 m) a 2 m
   dela, dentro do bote da bola de pelo (o rótulo diz quantos); **CONTADOR DO QUE COMEU: ON/OFF** mostra na

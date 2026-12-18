@@ -1272,7 +1272,8 @@ quadros).
   reflexo, cáusticas), chão e relevo, céu, feixes e tilt-shift (o passe em
   meia resolução), névoa e bruma do passe final, nitidez do passe final (AC4:
   sem o RCAS e com o FXAA de volta; negativa = a troca poupa), partículas e respingos,
-  cenário vivo (E3e: esconde os 5 objetos `cenario-*`; positiva = quanto ele custa),
+  microfauna (B51c: esconde as 4 chamadas `microfauna-*`, com o peixe e o sapo 3D;
+  positiva = quanto ela custa), cenário vivo (E3e: esconde os 5 objetos `cenario-*`; positiva = quanto ele custa),
   lobo, a pintura do modo Artístico (só com `?estilo2=pintura`: tira o passe
   dela; o final lê o último alvo pintado), resolução 1,5× e 1× (custo por
   pixel × por geometria). Só `visible`,

@@ -139,7 +139,8 @@ describe('E3d — microfauna', () => {
     const r1 = mf.passo(0.02, jog({ x: l.x - 0.3, z: l.z, movendo: true, correndo: true }), ctx(), mundo, null);
     expect(r1.map((c) => c.esp)).toContain('lagartixa');
     const s = mf.bichos.get('teste:sapo')!;
-    const r2 = mf.passo(0.02, jog({ x: 50, z: 50 }), ctx(), mundo, { x: s.x + 0.4, z: s.z });
+    // B51c: longe do susto, mas dentro do anel (o anel lido aos poucos ainda se refaz neste quadro).
+    const r2 = mf.passo(0.02, jog({ x: s.x + 10, z: s.z }), ctx(), mundo, { x: s.x + 0.4, z: s.z });
     expect(r2.map((c) => `${c.esp}:${c.como}`)).toContain('sapo:bote');
     expect(mf.contagem.sapo).toBe(1);
   });

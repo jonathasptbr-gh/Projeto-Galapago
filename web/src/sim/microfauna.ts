@@ -52,7 +52,11 @@ export interface DefEspecie {
 
 export interface DefsMicro {
   especies: Record<EspecieMicro, DefEspecie>;
-  populacao: { celula_m: number; raio_m: number; max: number; volta_dias: number; raso_max: number; raso_borda_m: number; beira_m: number; refaz_s: number };
+  populacao: {
+    celula_m: number; raio_m: number; max: number; volta_dias: number; raso_max: number; raso_borda_m: number; beira_m: number; refaz_s: number;
+    /** B51c: o teto de células novas lidas do mundo por quadro (a abertura reparte o anel). */
+    celulas_por_quadro?: number;
+  };
   captura: { raio_passar_m: number; raio_corrida_m: number; raio_bote_m: number; mira_cone_graus: number };
   volta: { longe_m: number; seguro_s: number };
   desenho: { perto_m: number; ponto_m: number };
@@ -221,7 +225,9 @@ export class Microfauna {
   readonly contagem: Record<EspecieMicro, number> = { insetos: 0, cigarra: 0, rato: 0, passaro: 0, lagartixa: 0, sapo: 0, peixe: 0, lagostim: 0 };
   /** Memória das células (habitat e refúgios), para não reconsultar o mundo. */
   private readonly celulas = new Map<string, {
-    hab: Habitat | null; x: number; z: number; junco: { x: number; z: number } | null; sapo?: { x: number; z: number };
+    hab: Habitat | null; x: number; z: number; sapo?: { x: number; z: number };
+    /** O pé de junco a até 4 m (só a célula de sapo sem lama consulta: `undefined` = não consultado; B51c). */
+    junco?: { x: number; z: number } | null;
     /** B51b: o lugar do sapo na lama aberta e o refúgio dele (a água ou o junco). */
     lama?: { x: number; z: number; refX: number; refZ: number };
   }>();
@@ -236,8 +242,13 @@ export class Microfauna {
 
   constructor(readonly semente: number, readonly defs: DefsMicro = DEFS_MICRO) {}
 
-  /** Monta o anel em volta de `(x, z)`: tira o que saiu (ou já não cabe na regra) e põe o que falta. */
-  refazer(x: number, z: number, m: MundoMicro, ctx: ContextoMicro): void {
+  /**
+   * Monta o anel em volta de `(x, z)`: tira o que saiu (ou já não cabe na regra) e põe o que falta.
+   * B51c: `novas` é o teto de células ainda não lidas do mundo nesta chamada (as mais perto
+   * primeiro); as outras ficam para a próxima — a abertura não lê o anel inteiro num quadro só.
+   * Devolve `true` com o anel inteiro lido.
+   */
+  refazer(x: number, z: number, m: MundoMicro, ctx: ContextoMicro, novas = Infinity): boolean {
     const P = this.defs.populacao;
     const cel = P.celula_m;
     const r = P.raio_m;
@@ -246,12 +257,24 @@ export class Microfauna {
     const desejados: Array<{ d: number; b: Bicho }> = [];
     const i0 = Math.floor((x - r) / cel), i1 = Math.floor((x + r) / cel);
     const k0 = Math.floor((z - r) / cel), k1 = Math.floor((z + r) / cel);
+    const anel: Array<{ i: number; k: number; d: number }> = [];
     for (let i = i0; i <= i1; i++) {
       for (let k = k0; k <= k1; k++) {
-        const cx = (i + 0.5) * cel, cz = (k + 0.5) * cel;
-        if (Math.hypot(cx - x, cz - z) > r) continue;
-        for (const b of this.daCelula(i, k, m, ctx)) desejados.push({ d: Math.hypot(b.casaX - x, b.casaZ - z), b });
+        const d = Math.hypot((i + 0.5) * cel - x, (k + 0.5) * cel - z);
+        if (d <= r) anel.push({ i, k, d });
       }
+    }
+    if (novas < Infinity) anel.sort((a, b) => a.d - b.d);
+    let completo = true;
+    for (const { i, k } of anel) {
+      if (!this.celulas.has(`${i},${k}`)) {
+        if (novas <= 0) {
+          completo = false;
+          continue;
+        }
+        novas--;
+      }
+      for (const b of this.daCelula(i, k, m, ctx)) desejados.push({ d: Math.hypot(b.casaX - x, b.casaZ - z), b });
     }
     desejados.sort((a, b) => a.d - b.d);
     const ficam = new Set<string>();
@@ -261,8 +284,8 @@ export class Microfauna {
         if (Math.hypot(b.x - x, b.z - z) > r) this.bichos.delete(id);
         continue;
       }
-      // O que está fugindo termina a fuga; o resto sai se a regra não o quer mais.
-      if (!ficam.has(id) && b.estado !== 'fugindo') this.bichos.delete(id);
+      // O que está fugindo termina a fuga; o resto sai se a regra não o quer mais (com o anel inteiro lido).
+      if (completo && !ficam.has(id) && b.estado !== 'fugindo') this.bichos.delete(id);
     }
     let n = this.bichos.size;
     for (const { b } of desejados) {
@@ -271,6 +294,7 @@ export class Microfauna {
       this.bichos.set(b.id, b);
       n++;
     }
+    return completo;
   }
 
   /** Os bichos que a célula `(i, k)` quer agora (nenhum, um ou um cardume), sem os comidos. */
@@ -282,8 +306,7 @@ export class Microfauna {
       const px = (i + 0.15 + 0.7 * hash2(i, k, this.semente ^ (SAL + 1))) * cel;
       const pz = (k + 0.15 + 0.7 * hash2(i, k, this.semente ^ (SAL + 2))) * cel;
       const hab = habitatEm(m, px, pz, this.defs);
-      const junco = hab === 'beira' ? m.junco(px, pz, 4) : null;
-      c = { hab, x: px, z: pz, junco };
+      c = { hab, x: px, z: pz };
       if (this.celulas.size > 4000) this.celulas.clear();
       this.celulas.set(chave, c);
     }
@@ -293,7 +316,15 @@ export class Microfauna {
     // B51b: o sapo fica na lama aberta da margem (à vista) e foge para a água;
     // sem lama perto, na linha d'água ao lado do junco (B51); sem os dois, nenhum.
     // (o achado fica na célula; sem achado, tenta de novo: a malha da beira pode não ter carregado.)
-    if (esp === 'sapo' && !c.lama && c.hab === 'beira') c.lama = lamaDoSapo(m, c.x, c.z) ?? undefined;
+    // B51c: o junco (a consulta mais cara do anel, ~1 ms) só na célula de sapo, uma vez (a busca da lama
+    // o consultava a cada ponto aberto sem água, e de novo a cada `refaz_s` na célula sem lama).
+    const cc = c;
+    const juncoDaCelula = (): { x: number; z: number } | null => {
+      if (cc.junco === undefined) cc.junco = cc.hab === 'beira' ? m.junco(cc.x, cc.z, 4) : null;
+      return cc.junco;
+    };
+    if (esp === 'sapo' && !c.lama && c.hab === 'beira') c.lama = lamaDoSapo(m, c.x, c.z, juncoDaCelula) ?? undefined;
+    if (esp === 'sapo' && !c.lama) juncoDaCelula();
     if (esp === 'sapo' && !c.lama && !c.junco) return [];
     const d = this.defs.especies[esp];
     const h3 = hash2(i, k, this.semente ^ (SAL + 3));
@@ -342,8 +373,9 @@ export class Microfauna {
    */
   passo(dt: number, j: JogadorMicro, ctx: ContextoMicro, m: MundoMicro, pouso: { x: number; z: number } | null, extra: ExtraMicro = {}): Comido[] {
     if ((this.refazS -= dt) <= 0) {
-      this.refazS = this.defs.populacao.refaz_s;
-      this.refazer(j.x, j.z, m, ctx);
+      // B51c: no máximo `celulas_por_quadro` células novas por quadro; faltando, o resto no quadro seguinte.
+      const completo = this.refazer(j.x, j.z, m, ctx, this.defs.populacao.celulas_por_quadro ?? Infinity);
+      this.refazS = completo ? this.defs.populacao.refaz_s : 0;
     }
     const C = this.defs.captura;
     const V = this.defs.volta;
@@ -691,7 +723,11 @@ export function beiraDoSapo(m: MundoMicro, x: number, z: number, junco: { x: num
  * água visível, o junco a até 4 m. `null`: sem lama aberta ou sem refúgio
  * (sem a consulta `lama`, sempre `null`, e vale o junco do B51).
  */
-export function lamaDoSapo(m: MundoMicro, x: number, z: number): { x: number; z: number; refX: number; refZ: number } | null {
+export function lamaDoSapo(
+  m: MundoMicro, x: number, z: number,
+  /** B51c: o junco do lugar (a consulta cara, ~1 ms): a célula passa a dela, consultada uma vez só. */
+  juncoDe: (px: number, pz: number) => { x: number; z: number } | null = (px, pz) => m.junco(px, pz, 4),
+): { x: number; z: number; refX: number; refZ: number } | null {
   if (!m.lama) return null;
   for (let r = 0; r <= 4; r += 0.5) {
     const n = r === 0 ? 1 : 12;
@@ -701,7 +737,7 @@ export function lamaDoSapo(m: MundoMicro, x: number, z: number): { x: number; z:
       if (!margemAberta(m, px, pz)) continue;
       const agua = aguaPerto(m, px, pz, 3);
       if (agua) return { x: px, z: pz, refX: agua.x, refZ: agua.z };
-      const jn = m.junco(px, pz, 4);
+      const jn = juncoDe(px, pz);
       if (jn) return { x: px, z: pz, refX: jn.x, refZ: jn.z };
     }
   }

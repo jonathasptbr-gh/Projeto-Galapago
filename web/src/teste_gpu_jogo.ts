@@ -473,6 +473,12 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
         esconder(cena, (o) => o.name.startsWith('particulas_') || o.name === 'respingos-caminhada' || o.name === 'nuvem-cratera'),
     },
     {
+      // B51c: a microfauna (4 chamadas: pontos, formas com pássaro e sapo 3D, tocas e a da água com o peixe 3D).
+      id: 'microfauna',
+      rotulo: 'microfauna, com peixe e sapo 3D (B51c)',
+      aplicar: () => esconder(cena, (o) => o.name.startsWith('microfauna-')),
+    },
+    {
       // E3e: o cenário vivo (até 5 chamadas: pontos, vagalumes, formas, asas, rasteira).
       id: 'cenario-vivo',
       rotulo: 'cenário vivo (E3e)',

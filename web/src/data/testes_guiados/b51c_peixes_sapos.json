@@ -1,0 +1,53 @@
+{
+  "lote": "B51c",
+  "titulo": "peixes e sapos, refinados",
+  "versao": "0.1.164",
+  "passos": [
+    {
+      "id": "peixes-nado",
+      "lugar": "agua-peixes",
+      "hora": 11,
+      "texto": "Ela está parada no seco, perto de água rasa com peixes. Olhe a água a 2–5 m: peixes de 26–35 cm agora em 3D (dorso escuro, flanco oliva, cauda bifurcada, dorsal e peitorais), nadando em volta com o gingado do corpo — a onda corre da cabeça à cauda e o corpo curva na virada. De tempos em tempos, um arranque: acelera, o flanco brilha e ele segue (sem voltar para trás).",
+      "pergunta": "Os peixes têm forma de peixe e nadam sem cortes?",
+      "opcoes": [
+        { "rotulo": "Sim, fluidos", "descricao": "Leio o peixe e o nado é contínuo, com gingado.", "recomendada": true },
+        { "rotulo": "Ainda com cortes", "descricao": "Saltam, travam ou viram de repente." },
+        { "rotulo": "Forma ainda crua", "descricao": "Não se lê como peixe." },
+        { "rotulo": "Tamanho errado", "descricao": "Grandes ou pequenos demais." }
+      ]
+    },
+    {
+      "id": "peixes-entram",
+      "texto": "Ande até a beira: os peixes fogem e mergulham — afundam e somem aos poucos (~1 s). Afaste-se uns 10 m e fique parada uns segundos: eles voltam do fundo, aparecendo aos poucos e nadando de volta para o lugar. Ande pela beira: peixes que entram ou saem da vista também aparecem e somem devagar, sem surgir do nada.",
+      "pergunta": "Os peixes entram e saem aos poucos?",
+      "opcoes": [
+        { "rotulo": "Sim, suave", "descricao": "Aparecem e somem devagar, como vindos do fundo.", "recomendada": true },
+        { "rotulo": "Lento demais", "descricao": "Demoram a aparecer ou a sumir." },
+        { "rotulo": "Ainda surgem do nada", "descricao": "Vejo peixe aparecer ou sumir de uma vez." }
+      ]
+    },
+    {
+      "id": "sapo-forma",
+      "lugar": "sapo-lama",
+      "hora": 11,
+      "texto": "Ela está a ~3 m de um sapo na lama da margem. Agora ele é um sapo em 3D: corpo largo e achatado, cabeça larga com os olhos saltados no alto, pernas de trás dobradas em Z rente ao corpo, braços apoiando o peito, a garganta que pulsa parado. No pulinho as pernas esticam; ande até ele e ele salta para a água.",
+      "pergunta": "O sapo agora parece um sapo?",
+      "opcoes": [
+        { "rotulo": "Sim, é um sapo", "descricao": "Leio o corpo, os olhos e as pernas.", "recomendada": true },
+        { "rotulo": "Melhorou, mas cru", "descricao": "Ainda falta algo para ler como sapo." },
+        { "rotulo": "Não se lê", "descricao": "Continua difícil saber o que é." }
+      ]
+    },
+    {
+      "id": "sapos-frequencia",
+      "hora": 11,
+      "texto": "Ande livre pela beira de rios e lagos por um ou dois minutos, olhando as margens abertas (lama e cascalho, sem capim). Os sapos ficam ali e agora são um pouco mais frequentes (cerca de 1,5×).",
+      "pergunta": "Os sapos aparecem com que frequência?",
+      "opcoes": [
+        { "rotulo": "Na medida", "descricao": "Vejo sapos nas margens sem procurar muito.", "recomendada": true },
+        { "rotulo": "Ainda raros", "descricao": "Preciso procurar muito." },
+        { "rotulo": "Demais", "descricao": "Sapo em toda margem." }
+      ]
+    }
+  ]
+}
