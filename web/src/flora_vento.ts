@@ -27,6 +27,7 @@ import * as THREE from 'three';
 import { GLSL_FRONDE } from './sim/fronde';
 import { GLSL_PASSAGEM, PASSAGEM_AMOSTRAS, gruposDePassagemVazios } from './sim/passagem';
 import { BRISAS_MAX, GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX, type Porte } from './sim/vento_porte';
+import { SoprosBaixos } from './sim/sopro_baixo';
 import type { WindUniforms } from './world';
 
 /** Os uniformes da passada: os MESMOS objetos da grama (o `main` os enche). */
@@ -43,6 +44,14 @@ export interface UniformesPassagem {
   /** B38: o sopro do bote (`sim/sopro`), o MESMO da grama. */
   uSopro?: { value: Float32Array };
 }
+
+/**
+ * B50f: os sopros das plantas baixas (`sim/sopro_baixo`): o `main` passa o
+ * `uSopro` a cada quadro (`SOPROS_BAIXOS_JOGO.passo`) e o uniforme
+ * `uSoproBaixo` (o MESMO objeto) vai à grama, à beira, à flora e à rasteira.
+ */
+export const SOPROS_BAIXOS_JOGO = new SoprosBaixos();
+export const UNIFORME_SOPRO_BAIXO = { value: SOPROS_BAIXOS_JOGO.dados };
 
 /** Uniformes vazios (raio < 0: nada empurra) para quem não tem a grama. */
 export function criarUniformesPassagem(): UniformesPassagem {
@@ -182,6 +191,7 @@ export function makePlantaMaterial(
     shader.uniforms.uBrisas = passagem.uBrisas;
     shader.uniforms.uVentoBase = passagem.uVentoBase;
     shader.uniforms.uSopro = passagem.uSopro ?? { value: new Float32Array(8) };
+    shader.uniforms.uSoproBaixo = UNIFORME_SOPRO_BAIXO; // B50f: os sopros somados (onda e mola)
     const fronde = forma.frondes ? `attribute vec4 aFronde;\n${GLSL_FRONDE}` : '';
     shader.vertexShader =
       `uniform float uVentoTime;\nuniform vec2 uVentoDir;\nuniform float uVentoForca;\n${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${fronde}` +

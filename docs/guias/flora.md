@@ -310,6 +310,55 @@ triângulos e 326 draw calls nos dois. Teste:
 [`flora_vento_l13.test.ts`](../../web/tests/flora_vento_l13.test.ts). Não
 verificado: o balanço em movimento e o FPS no aparelho.
 
+## Plantas baixas no sopro do pulo, contínuas (B50f)
+
+Pedido do operador (2026-12-18): "as plantas menores estão sendo afetadas
+pelo vento do pulo de forma instantânea [...] mais orgânicas e fluidas como
+as árvores [...] são mais leves, como folhas, então seu movimento é mais
+rápido que as árvores, mas deve ser mais contínuo". Vale para todas as
+plantas baixas: grama (cerda, lâmina, cartão), beira (capim, junco,
+ciperácea, moita da beira e da mata), flora (samambaia, sub-bosque, moitas
+F2, taboa), flores da grama e rasteira do cenário vivo.
+
+- **A causa:** a ponta (`soproPonta`) lia a crista do
+  [B38](../../web/src/sim/sopro.ts) (`soproEm`), uma gaussiana que corre a
+  partir da linha do bote. Perto da linha ela já nascia em cima da planta (no
+  1º quadro, meio caminho do máximo: o tranco); a idade apagava a onda
+  inteira em 1,7 s por cima do balanço; e o `uSopro` tem uma vaga, então o
+  pulo novo fazia a planta voltar de uma vez (o B50e só tratou as árvores).
+- **Onda e mola** ([sopro_baixo](../../web/src/sim/sopro_baixo.ts),
+  `curvaBaixa`): a onda anda a 3,2 m/s; quando chega ao ponto, a planta dobra
+  em meia onda até o máximo em 0,22 s (sai e chega parada) e volta por uma
+  mola (período 0,55 s, amortecimento 0,28) que começa no próprio pico:
+  passa ~40 % do outro lado, ~16 %, ~6 % e assenta em ~1,5 s; um apagar
+  suave (1,4–1,9 s) zera o resto. As quedas por distância e por chegada são
+  as do B38, fixas por ponto. O tronco da árvore chega ao pico em ~1,2 s: a
+  planta baixa é ~5× mais rápida.
+- **Sopros somam** (`SoprosBaixos`, a regra do `herdar` do B50e): o sopro
+  de agora e os que perderam a vaga do `uSopro` vão ao `uSoproBaixo` (5
+  vagas, 2 `vec4` cada, os vivos primeiro); cada curva sai parada, então a
+  soma é contínua em posição e velocidade. Com pulos a cada ~0,3 s (mais de
+  4 vivos), o mais velho sai apagando em 0,3 s na vaga de reserva. O teto
+  da ponta ficou macio (`tetoBaixo`: linear até 75 % do teto, depois encosta
+  sem quina). A flor e a rasteira (`soproFlor`, [flor_vento](../../web/src/sim/flor_vento.ts))
+  usam a mesma conta (antes, a mola do B41 com só o sopro mais novo).
+- **Uniforme:** `UNIFORME_SOPRO_BAIXO` em [flora_vento](../../web/src/flora_vento.ts),
+  o mesmo objeto na grama, na flora e na rasteira; o `main` chama
+  `SOPROS_BAIXOS_JOGO.passo` depois do `dadosDoSopro`. Árvores, copas,
+  cortinas e vento visível não mudam (seguem no `uSopro` e no campo do B50c).
+
+Custo: a curva depende da chegada em cada ponto, então fica no vértice; a CPU
+só envelhece e empacota os sopros (< 1 µs por quadro, medido em Node). Sem
+sopro, o laço para no 1º teste de uniforme, como antes. Por sopro vivo, a
+conta (distância à linha + `cos` ou `exp`·`sin`) medida em JS custa ~0,74×
+a crista de antes; com 5 vivos (pulos a cada 0,4 s), ~3,7×, só enquanto
+eles vivem (um pulo isolado: ≤ 3,6 s). +10 `vec4` de uniforme no vértice.
+Teste: [`b50f_plantas_baixas.test.ts`](../../web/tests/b50f_plantas_baixas.test.ts)
+(curva, GLSL traduzido = TS, atraso pela distância, 2, 4 e 6 pulos sem degrau
+de posição nem de velocidade, assenta, uniformes ligados). Teste guiado
+`b50f_plantas_baixas`. Não verificado: o movimento no aparelho (S24) e o
+FPS com pulos seguidos.
+
 ## Samambaia em frondes na passagem (L15, B28)
 
 Pedido do operador (2026-12-14): a samambaia grande abria como uma lupa

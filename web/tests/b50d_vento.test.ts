@@ -14,6 +14,7 @@ import {
   soproNaPonta, subidaAdiantada,
 } from '../src/sim/sopro';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
+import { GLSL_SOPRO_BAIXO } from '../src/sim/sopro_baixo';
 import { BRISAS_MAX } from '../src/sim/brisas';
 import {
   LINHA_CURVA, LINHA_DIFUSA, LINHA_ESPIRAL_RAIO, MAX_LINHAS, PONTOS_LINHA, VentoVisivel,
@@ -186,7 +187,8 @@ describe('B50d — a altura do vento: o sopro nasce perto do chão', () => {
     expect(em(1)).toBeGreaterThan(0);
     // Antes a ponta crescia com a altura (6 u: 3× a de 2 u).
     expect(em(6) / em(2)).toBeLessThan(2.1);
-    expect(GLSL_SOPRO).toMatch(/float sh = max\(\(min\(max\(altura, 0\.0\)/);
+    // B50f: a ponta das plantas baixas mora em sim/sopro_baixo (a mesma altura efetiva).
+    expect(GLSL_SOPRO_BAIXO).toMatch(/float sh = max\(\(min\(max\(altura, 0\.0\)/);
   });
 
   it('o campo põe o sopro no 3º texel (só ele), marca B.z e a batida segue em A', () => {

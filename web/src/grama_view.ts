@@ -13,6 +13,7 @@ import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, GRAMA_ALTA } from './si
 import { BRISAS_MAX, GLSL_VENTO_PORTE, PORTES, RAJADAS_MAX } from './sim/vento_porte';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
 import { uFloresNoVento } from './flores_vento_view';
+import { UNIFORME_SOPRO_BAIXO } from './flora_vento';
 import { ALTURA, LARGURA } from './sim/natureza';
 import { definirVolumeDeRecorte, volumeDeRecorte } from './recorte_chunks';
 import {
@@ -1825,6 +1826,9 @@ export function criarSistemaGrama(
     // B38: o sopro do bote (`sim/sopro`, `dadosDoSopro`): o `main` enche a
     // cada quadro; força 0, nada.
     uSopro: { value: new Float32Array(8) },
+    // B50f: os sopros que a ponta soma (`sim/sopro_baixo`, onda e mola), o
+    // MESMO objeto da flora e da rasteira; o `main` enche a cada quadro.
+    uSoproBaixo: UNIFORME_SOPRO_BAIXO,
   };
   // As manchas e as clareiras são do CHÃO (mesmo objeto): piso e lâmina concordam.
   const estiloReserva = uniformsEstiloChao();

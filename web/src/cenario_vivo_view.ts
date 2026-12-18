@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { JogadorMicro } from './sim/microfauna';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
 import { GLSL_VENTO_PORTE } from './sim/vento_porte';
-import { criarUniformesPassagem } from './flora_vento';
+import { UNIFORME_SOPRO_BAIXO, criarUniformesPassagem } from './flora_vento';
 import { uFloresNoVento } from './flores_vento_view';
 import type { WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
@@ -430,6 +430,7 @@ function comVentoDaFlor(mat: THREE.MeshLambertMaterial, vento: VentoDaRasteira, 
     sh.uniforms.uBrisas = vento.porte.uBrisas;
     sh.uniforms.uVentoBase = vento.porte.uVentoBase;
     sh.uniforms.uSopro = vento.porte.uSopro ?? { value: new Float32Array(8) };
+    sh.uniforms.uSoproBaixo = UNIFORME_SOPRO_BAIXO; // B50f: os sopros somados (onda e mola)
     sh.uniforms.uFloresNoVento = uFloresNoVento;
     sh.uniforms.uFlorCartao = { value: cartao };
     sh.vertexShader =

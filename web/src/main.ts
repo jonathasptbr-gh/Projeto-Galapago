@@ -200,6 +200,7 @@ import {
 import { DOBRA_RAJADA_ENTRADA, UNIFORME_RAJADAS_ARVORE } from './sim/dobra_arvore';
 import { passoCampoArvores } from './vento_arvores_view';
 import { UNIFORME_BATIDA, baterArvore, dadosDaBatida, dadosDoSopro, passoDasBatidas, soproEm, type Batida } from './sim/sopro';
+import { SOPROS_BAIXOS_JOGO } from './flora_vento';
 import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
 import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
@@ -3933,6 +3934,8 @@ function loop(now: number): void {
         dadosDoSopro(dSopro, soproBote.a, soproBote.b, soproBote.idade, soproBote.forca);
         if (dSopro[5] <= 0) soproBote = null;
       } else if (dSopro[5] !== 0) dSopro.fill(0);
+      // B50f: as plantas baixas somam este sopro e os que perderam a vaga (onda e mola).
+      SOPROS_BAIXOS_JOGO.passo(dSopro, dt);
       passoVentoVisivel(dt, aqui, etQuadro?.posicaoEstacao ?? 0);
     }
     // B48: as batidas na árvore envelhecem (a mola assenta e a vaga se solta).
@@ -4464,6 +4467,7 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
           soproBote.idade += 1 / 60;
           dadosDoSopro(d, soproBote.a, soproBote.b, soproBote.idade, soproBote.forca);
         }
+        SOPROS_BAIXOS_JOGO.passo(d, 1 / 60);
         passoDasBatidas(batidas, 1 / 60);
         dadosDaBatida(UNIFORME_BATIDA.value, batidas);
         passoVentoVisivel(1 / 60, aqui, tempo?.estado().posicaoEstacao ?? 0);

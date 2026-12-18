@@ -3391,8 +3391,10 @@ deve apenas balançar novamente pendulando".
   o campo passa os dois sopros antigos mais novos em `uSoproAntes`
   (`soproAntes`, 2 × 8 números) e o pêndulo soma cada um só quando vivo
   (teste de uniforme: sem sopro antigo, nenhuma conta a mais).
-- **Fora do escopo:** a grama e a flora baixa ainda leem só o sopro mais
-  novo (a onda dela é curta, 1,7 s).
+- **Fora do escopo:** a grama e a flora baixa ainda liam só o sopro mais
+  novo (a onda dela é curta, 1,7 s). Resolvido no
+  [B50f](flora.md#plantas-baixas-no-sopro-do-pulo-contínuas-b50f): onda e
+  mola, com os sopros somados.
 
 Teste: [`b50e_vento_continuo.test.ts`](../../web/tests/b50e_vento_continuo.test.ts)
 (dois e quatro pulos seguidos: sem degrau de posição nem de velocidade no

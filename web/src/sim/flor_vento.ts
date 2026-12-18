@@ -8,10 +8,11 @@
  *   (`PORTES.capim`, `balancoDaPonta`) com a altura da flor e a fase do
  *   capim no ponto (`x·0,45 + z·0,33`, a mesma da cerda) — lei da altura: a
  *   flor baixa anda pouco e rápido (ritmo 1,5/√h rad/s, ponta 0,35 × h);
- * - **sopro do bote**: a mola rápida do B41 (`MOLA_FOLHAS`: período 1,1 s,
- *   amortecimento 0,35), na escala da ponta da grama (`SOPRO_PONTA` × h, até
- *   `SOPRO_PONTA_TETO` × h): parte de zero, curva com um tempinho, volta com
- *   um pouco do outro lado e assenta — sem o pulso da crista do B38.
+ * - **sopro do bote**: B50f — a MESMA onda e mola da grama em volta
+ *   (`sim/sopro_baixo`: dobra sem salto até ~0,2 s, volta balançando 2–3
+ *   vezes em ~1,5 s, sopros seguidos somam), na escala da ponta da grama
+ *   (`SOPRO_PONTA` × h, teto macio em `SOPRO_PONTA_TETO` × h). Antes era a
+ *   mola rápida do B41 (`MOLA_FOLHAS`), só com o sopro mais novo.
  *
  * O shader (`GLSL_FLOR_VENTO`, `florEmpurra`) repete a conta com os mesmos
  * números e é usado pela camada `flores` da grama (`grama_view`) e pela
@@ -19,7 +20,7 @@
  * uma já tinha (nenhuma chamada nem passada a mais). Precisa do
  * `GLSL_VENTO_PORTE` declarado antes.
  */
-import { MOLA_FOLHAS, SOPRO_PONTA, SOPRO_PONTA_TETO, soproElasticoEm } from './sopro';
+import { soproBaixoNaPonta } from './sopro_baixo';
 import { PORTES, balancoDaPonta } from './vento_porte';
 
 /** O porte da flor: o do capim (a grama baixa em volta). */
@@ -50,39 +51,25 @@ export function balancoDaFlor(
 }
 
 /**
- * O sopro do bote na ponta de uma flor de `altura` m (m, vetor xz): a mola
- * rápida do B41 na escala da ponta da grama. `ligado` falso (o botão FLORES
- * NO VENTO em OFF): nada.
+ * O sopro do bote na ponta de uma flor de `altura` m (m, vetor xz): B50f, a
+ * onda e mola da grama (`soproBaixoNaPonta`; `d` são os sopros do
+ * `uSoproBaixo`, 8 números cada). `ligado` falso (o botão FLORES NO VENTO em
+ * OFF): nada.
  */
 export function soproNaFlor(d: ArrayLike<number>, x: number, z: number, altura: number, ligado = true): { x: number; z: number } {
   if (!ligado) return { x: 0, z: 0 };
-  const h = Math.max(altura, FLOR_ALTURA_MIN);
-  const s = soproElasticoEm(d, x, z, MOLA_FOLHAS);
-  let px = s.x * SOPRO_PONTA * h;
-  let pz = s.z * SOPRO_PONTA * h;
-  const l = Math.hypot(px, pz);
-  const teto = SOPRO_PONTA_TETO * h;
-  if (l > teto) {
-    px *= teto / l;
-    pz *= teto / l;
-  }
-  return { x: px, z: pz };
+  return soproBaixoNaPonta(d, x, z, Math.max(altura, FLOR_ALTURA_MIN));
 }
 
 const f3 = (n: number): string => n.toFixed(3);
-const f4 = (n: number): string => n.toFixed(4);
 
 /**
- * O mesmo em GLSL. `soproFlor(p, h)`: o sopro pela mola (m); `florEmpurra(p,
+ * O mesmo em GLSL. `soproFlor(p, h)`: o sopro (B50f: o `soproPonta` da grama, m); `florEmpurra(p,
  * h)`: vento + sopro na ponta (m do mundo, xz). Usa `uVentoDir` e o
  * `GLSL_VENTO_PORTE` (declarados antes por quem inclui).
  */
 export const GLSL_FLOR_VENTO = `vec2 soproFlor(vec2 p, float altura) {
-  float fh = max(altura, ${f3(FLOR_ALTURA_MIN)});
-  vec2 s = soproElastico(p, ${f4(MOLA_FOLHAS.a)}, ${f4(MOLA_FOLHAS.wd)}, ${f4(MOLA_FOLHAS.entrada)}, ${f4(MOLA_FOLHAS.pico)}) * (${f4(SOPRO_PONTA)} * fh);
-  float sl = length(s);
-  float steto = ${f4(SOPRO_PONTA_TETO)} * fh;
-  return sl > steto ? s * (steto / sl) : s;
+  return soproPonta(p, max(altura, ${f3(FLOR_ALTURA_MIN)}));
 }
 float ventoFlor(vec2 p, float altura) {
   float fh = max(altura, ${f3(FLOR_ALTURA_MIN)});

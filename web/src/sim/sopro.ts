@@ -470,13 +470,7 @@ vec2 soproEm(vec2 p) {
     * (1.0 - smoothstep(0.55 * s1.z, s1.z, sr));
   return sd / sr * sk;
 }
-vec2 soproPonta(vec2 p, float altura) {
-  float sh = max(${glslAlturaDoSopro('altura')}, 0.05);
-  vec2 s = soproEm(p) * (${f4(SOPRO_PONTA)} * sh);
-  float sl = length(s);
-  float steto = ${f4(SOPRO_PONTA_TETO)} * sh;
-  return sl > steto ? s * (steto / sl) : s;
-}
+// B50f: a ponta das plantas baixas (soproPonta) mora em sim/sopro_baixo (onda e mola, sopros somados).
 vec2 soproElastico(vec2 p, float ma, float mwd, float mon, float mpico) {
   vec4 s1 = uSopro[1];
   if (s1.y <= 0.0 || s1.x >= ${f4(SOPRO_VIDA_ARVORE)}) return vec2(0.0);
