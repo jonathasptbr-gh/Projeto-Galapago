@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
-import { OTIM } from '../src/otim';
 import {
   ESMAECER,
   criarEsmaecer,
@@ -37,7 +36,6 @@ function chunk(nome: string): { grupo: THREE.Group; flora: THREE.Group; arvore: 
 
 describe('AC13 — sombra da faixa que entra e sai no tempo', () => {
   afterEach(() => {
-    OTIM.esmaecerSombra = true;
     ESMAECER.duracaoS = 1;
   });
 
@@ -116,7 +114,7 @@ describe('AC13 — sombra da faixa que entra e sai no tempo', () => {
     expect(c.arvore.customDepthMaterial).toBe(c.prof);
   });
 
-  it('uma troca nova conclui a anterior; o descartado no meio não volta; desligado, nada muda', () => {
+  it('uma troca nova conclui a anterior; o descartado no meio não volta', () => {
     const e = criarEsmaecer();
     const a = chunk('chunk:0,0');
     const b = chunk('chunk:1,0');
@@ -128,11 +126,6 @@ describe('AC13 — sombra da faixa que entra e sai no tempo', () => {
     expect(a.arvore.customDepthMaterial).toBe(a.prof);
     expect(b.flora.parent).toBeNull();
     expect(b.casca.parent).toBe(b.grupo);
-    OTIM.esmaecerSombra = false;
-    e.entrar([a.grupo], 0);
-    e.sair([a.grupo], 0);
-    expect(e.ativas).toBe(0);
-    expect(a.flora.parent).toBe(a.grupo);
   });
 
   it('a copa que troca o material no meio fica com o dela', () => {

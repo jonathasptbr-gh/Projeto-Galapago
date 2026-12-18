@@ -214,6 +214,9 @@ body.teclado #tecladoDica { display: block; }
  * (`raio_corpo_px`/`raio_linha_px`), cor chapada com um fio de luz em cima e
  * de sombra embaixo, a pista da linha levemente rebaixada e uma sombra externa
  * de 1 px. Símbolos de formas básicas no lugar dos emojis.
+ * R15c (TG1): mais plana — o fio de luz, o de sombra, a sombra externa e o
+ * rebaixo da pista ficam em ~⅓ do R15b; o tom (menos saturado e mais puxado
+ * para o bioma) é o de `barra.tom`.
  */
 #necessidades .simbolo { display: none; }
 #necessidades.fisica .simbolo { display: block; overflow: visible; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)); }
@@ -221,22 +224,22 @@ body.teclado #tecladoDica { display: block; }
 #necessidades.fisica #molduraVida {
   height: var(--fis-altura); border-radius: var(--fis-raio);
   background: rgba(0, 0, 0, 0.42);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
 #necessidades.fisica #rastroVida { border-radius: var(--fis-raio); background: var(--c-rastro, #ffb4a8); }
 #necessidades.fisica #caixaVida {
   box-sizing: border-box; border-radius: var(--fis-raio); gap: var(--fis-vao);
   padding: var(--fis-margem-topo) min(var(--fis-margem-lado), calc(var(--vida, 1) * var(--fis-margem-max) * 100%));
   background: var(--c-vida, #d62828);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.14), 0 1px 1px rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -1px 0 rgba(0, 0, 0, 0.05), 0 1px 1px rgba(0, 0, 0, 0.1);
 }
 #necessidades.fisica .trecho {
   height: 100%; border-radius: var(--fis-raio-linha);
   background: #300808;
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.4);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.14);
 }
 #necessidades.fisica .trecho s { height: 100%; border-radius: var(--fis-raio-linha); overflow: hidden; }
-#necessidades.fisica .trecho i { border-radius: var(--fis-raio-linha); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+#necessidades.fisica .trecho i { border-radius: var(--fis-raio-linha); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07); }
 #necessidades.fisica [data-nec="fome"] i { background: var(--c-fome, #ffc61a); }
 #necessidades.fisica [data-nec="sede"] i { background: var(--c-sede, #1e9bff); }
 #necessidades.fisica [data-nec="sono"] i { background: var(--c-sono, #c38cff); }

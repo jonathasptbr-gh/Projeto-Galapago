@@ -221,7 +221,6 @@ import { biomaNoPonto } from './sim/flora_f2';
 import { pesDeJuncoNaArea } from './sim/mapa/abrigo_junco';
 import { abrigoDePlantasEm, abrigoMaisPerto } from './sim/mapa/mancha_contato';
 import { atualizarSolDaMancha } from './mancha_contato_view';
-import { ManchaVivos } from './mancha_vivos_view';
 
 const FIXED = 1 / 60;
 const PX = PX_CELULA;
@@ -1624,8 +1623,6 @@ document.getElementById('testeLevarBichos')?.addEventListener('click', (ev) => {
 
 /** E3e: o cenário vivo (vagalumes, borboletas, libélulas, esquilos e manchas; `cenario_vivo_view.ts`). Só visual. */
 let cenarioVivo: CenarioVivoView | null = null;
-/** R14b: a mancha de contato do que é vivo e pequeno (`mancha_vivos_view`). */
-let manchaVivos: ManchaVivos | null = null;
 /** E3e: as copas da janela (m, mundo), para o tronco do esquilo; as mesmas das partículas. */
 let copasCenario: readonly { x: number; z: number; raio: number; topo?: number }[] = [];
 const fugindoMicro: { x: number; z: number }[] = [];
@@ -1668,16 +1665,6 @@ function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
   // R18: os abalos foram lidos pelos dois.
   abalosMicro.length = 0;
   etapa?.(E.agua_cenario);
-  // R14b: a mancha de contato dos bichos, dos seres e da rasteira (só lê as sims).
-  manchaVivos ??= new ManchaVivos(scene);
-  manchaVivos.atualizar({
-    bichos: microfauna?.sim.bichos.values(),
-    seres: cenarioVivo.sim.seres.values(),
-    plantas: cenarioVivo.sim.plantas,
-    versaoPlantas: cenarioVivo.sim.versaoPlantas,
-    altura: (x, z) => mundoCena.altura(x, z),
-    grama: crescerDaGramaEm,
-  });
 }
 /** E3e: os botões de teste — noite com vagalumes e primavera florida (põem vagalumes, ou borboletas, esquilo e libélula, em volta dela). */
 function ligarBotoesCenario(): void {

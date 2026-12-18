@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { OTIM } from './otim';
 import { invalidarSombra } from './sombra_cache';
 import { profundidadeSemCor } from './sombra_tela';
 import { CAMADA_SO_SOMBRA } from './mancha_contato_view';
@@ -262,13 +261,11 @@ export function criarEsmaecer(): Esmaecer {
       return transicoes.length;
     },
     entrar(grupos, agora): void {
-      if (!OTIM.esmaecerSombra) return;
       const malhas: THREE.Mesh[] = [];
       for (const g of grupos) lancadoresEsmaeciveis(g, malhas);
       comecar(true, malhas, [], agora);
     },
     sair(grupos, agora): void {
-      if (!OTIM.esmaecerSombra) return;
       const fant: Fantasma[] = [];
       const malhas: THREE.Mesh[] = [];
       for (const g of grupos) {

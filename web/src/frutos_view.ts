@@ -180,7 +180,7 @@ export const FOLGA_RECORTE_FRUTO = 3;
 const ESCALA_MANCHA_COGUMELO = 1.6;
 let materialCogumeloMancha: THREE.ShaderMaterial | null = null;
 function materialManchaCogumelo(): THREE.ShaderMaterial {
-  materialCogumeloMancha ??= materialPonto('mancha-cogumelo', false, ESCALA_MANCHA_COGUMELO);
+  materialCogumeloMancha ??= materialPonto('mancha-cogumelo', ESCALA_MANCHA_COGUMELO);
   return materialCogumeloMancha;
 }
 

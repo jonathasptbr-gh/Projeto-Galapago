@@ -601,6 +601,26 @@ outros lotes); o B45 mostra os anéis amarelados que o operador viu. Nesse
 trecho calmo a espuma é fraca demais para medir o branco no print. Cor no
 aparelho e FPS não medidos.
 
+### B45d: o ANTIGO fixo e a cor da espuma
+
+Aprovado no TG1 como **a referência** (o rio de antes, o modelo antigo de
+espuma e ondulação): o botão RASTRO NA ÁGUA, a chave e o `?rastroAgua=`
+saíram; `ESTILO_RASTRO_AGUA.modo` fica no ANTIGO (o R8 e o B45 seguem no
+shader só até o estudo AC16 da água). Só a **cor** mudou, no ANTIGO — forma,
+cobertura e movimento são os mesmos:
+
+- **Espuma um pouco mais visível** (parecia transparente/sutil demais): a cor
+  de antes × `ESPUMA_ANTIGO_BRILHO` = 1,18 (a da beira, das pedras, do
+  rastro, da corredeira e da chuva).
+- **Riscos da correnteza mais suaves** (os contornos orgânicos que mudam o
+  tempo todo): onde o risco é a espuma do pixel (`aguaRiscosLinha` ÷
+  `aguaEspumaLinha`, à 4ª potência, para não pegar a espuma das pedras e da
+  corredeira), a cor vai `RISCOS_SUAVE` = 0,35 para a da água ali — o
+  meio-termo. Nenhuma uniform nova; uma variável e três contas no fragmento.
+
+Teste guiado `b45d_rt1_retoques` (passo do rio com pedra). Cor no aparelho não
+medida.
+
 ## Respingos de caminhada (A5d)
 
 [`sim/agua_respingos.ts`](../../web/src/sim/agua_respingos.ts) mantém gotas

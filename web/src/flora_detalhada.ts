@@ -41,7 +41,7 @@ import { aplicarNeveNoObjeto } from './neve_objetos';
 import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
 import { comFragmentoVazio, profundidadeSemCor } from './sombra_tela';
 import { invalidarSombra, vigiarNaSombra } from './sombra_cache';
-import { LARGURA_SOMBRA_ARBUSTO, SOMBRA_ARBUSTO } from './mancha_contato_view';
+import { LARGURA_SOMBRA_ARBUSTO } from './mancha_contato_view';
 import type { ChaoUniforms } from './chao_view';
 import type { MapaGerado } from './sim/mapa/janela';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
@@ -767,12 +767,12 @@ function criarSombraCurva(): THREE.MeshDepthMaterial {
  * eixo da instância (`uSombraLargura`, 1 = como antes): a sombra passa da copa
  * da moita e assenta no chão e na grama em volta do pé (+46 % de sombra visível
  * a 1,2×, +81 % a 1,35×). O desenho da planta não muda; o uniform troca sem
- * recompilar (botão SOMBRA DO ARBUSTO).
+ * recompilar. R14c: a NOVA (1,3×) aprovada no TG1 fica fixa (o botão saiu).
  */
 function criarSombraArbusto(): THREE.MeshDepthMaterial {
   const mat = profundidadeSemCor(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
   mat.name = 'sombra-arbusto';
-  const largura = { get value(): number { return SOMBRA_ARBUSTO.nova ? LARGURA_SOMBRA_ARBUSTO : 1; } };
+  const largura = { value: LARGURA_SOMBRA_ARBUSTO };
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uSombraLargura = largura;
     shader.vertexShader = 'uniform float uSombraLargura;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>

@@ -4,7 +4,7 @@ import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { resumoDaFlora } from '../src/sim/flora_plano';
 import { comRaizes, type FloraAsset } from '../src/flora_detalhada';
 import { PREFIXO_COPA_CAIDA, TOPO_DO_CAPIM } from '../src/sim/caidos_malha';
-import { COPA_DEITADA, deitarCopa, lerNomeDaCopaCaida, nomeDaCopaCaida } from '../src/sim/copa_deitada';
+import { COPA_DEITADA, deitarCopa, lerNomeDaCopaCaida, nomeDaCopaCaida, rarearCopa } from '../src/sim/copa_deitada';
 import type { MalhaT3 } from '../src/copa_t3_view';
 
 /**
@@ -31,12 +31,20 @@ describe('B49b — a copa em pé deitada (folhosa, salgueiro, conífera)', () =>
   it.each(['Folhas_Carvalho_0', 'Folhas_Mata_0', 'Folhas_Tilia_0', 'Folhas_Salgueiro_0', 'Folhas_Conifera_0'])('%s: a mesma folhagem, deitada acima do capim', (nome) => {
     const em = T3[nome];
     const d = deitarCopa(em);
-    // A mesma folhagem: atlas, billboard, sorteio da queda e cor intactos; o pêndulo sai.
-    expect(d.uv).toEqual(em.uv);
-    expect(d.b).toEqual(em.b);
-    expect(d.c).toEqual(em.c);
+    // A mesma folhagem: atlas, billboard, sorteio da queda e cor dos cartões que ficam; o pêndulo sai.
+    const r = rarearCopa(em);
+    expect(d.uv).toEqual(r.uv);
+    expect(d.b).toEqual(r.b);
+    expect(d.c).toEqual(r.c);
     expect('p' in d).toBe(false);
-    expect(d.tri).toBe(em.c.length / 3);
+    expect(d.tri).toBe(r.c.length / 3);
+    // B49c: ~70 % das folhas da copa em pé, cartões inteiros (o sorteio igual nos 3 vértices).
+    expect(d.tri / (em.c.length / 3)).toBeGreaterThan(COPA_DEITADA.folhas - 0.06);
+    expect(d.tri / (em.c.length / 3)).toBeLessThan(COPA_DEITADA.folhas + 0.06);
+    for (let t = 0; t < d.tri; t++) {
+      expect(d.b![t * 12 + 3]).toBeLessThan(COPA_DEITADA.folhas);
+      expect(d.b![t * 12 + 7]).toBe(d.b![t * 12 + 3]);
+    }
     // Deitada: baixa e comprida; o miolo acima do topo do capim.
     let maxY = -Infinity, minY = Infinity, maxX = 0, maxZ = 0, acima = 0;
     const nv = d.c.length;
@@ -67,8 +75,9 @@ describe('B49b — a copa em pé deitada (folhosa, salgueiro, conífera)', () =>
   });
 
   it('o sentido dos triângulos não muda (rotação, não espelho)', () => {
-    const em = T3.Folhas_Carvalho_0;
-    const d = deitarCopa(em);
+    // B49c: compara com os cartões que ficam (a mesma ordem).
+    const em = rarearCopa(T3.Folhas_Carvalho_0);
+    const d = deitarCopa(T3.Folhas_Carvalho_0);
     const face = (v: number[], t: number): number[] => {
       const a = [0, 1, 2].map((k) => v.slice((t * 3 + k) * 3, (t * 3 + k) * 3 + 3));
       const e1 = [0, 1, 2].map((q) => a[1][q] - a[0][q]), e2 = [0, 1, 2].map((q) => a[2][q] - a[0][q]);
@@ -83,7 +92,7 @@ describe('B49b — a copa em pé deitada (folhosa, salgueiro, conífera)', () =>
       const g = face(d.v, t);
       expect(f[1] * g[0] - f[0] * g[1] + f[2] * g[2]).toBeGreaterThan(0);
     }
-    expect(total).toBeGreaterThan(1000);
+    expect(total).toBeGreaterThan(700);
   });
 });
 

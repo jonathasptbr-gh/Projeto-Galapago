@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // T1/T1b — TESTES GUIADOS em sessão única: jogo real (SwiftShader), tela de
 // celular em retrato. ⚙ › TESTES GUIADOS mostra os lotes pendentes e um
 // COMEÇAR; o cartão diz "PASSO n DE N"; o passo cita botões de outra seção de
-// ⚙ (SOBREVIVÊNCIA no R15b); REPETIR O LUGAR volta ao ponto; SAIR guarda e
+// ⚙ (SOBREVIVÊNCIA no RT1); REPETIR O LUGAR volta ao ponto; SAIR guarda e
 // CONTINUAR retoma; ◂ volta um passo; no fim, UM resultado com todos os lotes
 // (a versão em jogo no cabeçalho), copiado e baixado; nada fica pendente.
 // Com GALAPAGO_CAPTURAS=<pasta> grava o cartão, as opções e o resumo.
@@ -52,7 +52,7 @@ test('testes guiados: uma sessão com todos os lotes, sair e continuar, um resul
     return folha;
   };
   let total = 0;
-  /** O lote do passo 3 (o primeiro do rio com pedra; hoje o B45c). */
+  /** O lote do passo 3 (o primeiro do rio com pedra; hoje o RT1, B45d). */
   let lote3 = '';
 
   await test.step('⚙ › TESTES GUIADOS: um COMEÇAR para todos os lotes; sem teste avulso', async () => {
@@ -67,8 +67,8 @@ test('testes guiados: uma sessão com todos os lotes, sair e continuar, um resul
     await comecar.click();
     await expect(page.locator('#configPanel')).not.toHaveClass(/\bon\b/);
     await expect(cartao).toBeVisible();
-    // Primeiro os passos que ficam onde ela está (R15b), com o botão de outra seção de ⚙.
-    await expect(progresso).toHaveText(`PASSO 1 DE ${total} · R15b`);
+    // Primeiro os passos que ficam onde ela está (RT1: a barra), com o botão de outra seção de ⚙.
+    await expect(progresso).toHaveText(`PASSO 1 DE ${total} · RT1`);
     await expect(cartao.locator('.guiadoBotaoVersao[data-alvo="sobrevivencia"]')).toHaveText(/^SOBREVIVÊNCIA: /);
     await capturar('t1b_cartao');
   });
@@ -87,11 +87,11 @@ test('testes guiados: uma sessão com todos os lotes, sair e continuar, um resul
     await capturar('t1b_opcoes');
     await page.locator('#guiadoSalvar').click();
     await expect(folha).toBeHidden();
-    await expect(progresso).toHaveText(`PASSO 2 DE ${total} · R15b`);
+    await expect(progresso).toHaveText(`PASSO 2 DE ${total} · RT1`);
     await page.locator('#guiadoAvancar').click();
     await expect(progresso).toHaveText(new RegExp(`^PASSO 3 DE ${total} · `));
     lote3 = (await progresso.textContent()).split(' · ')[1].replace(' ✓', '');
-    expect(lote3).not.toBe('R15b');
+    expect(lote3).toBe('RT1');
     await expect(cartao).toHaveAttribute('data-lugar', 'rio-pedra');
     await expect(cartao.locator('.guiadoLugar')).toContainText('LOBO NO RIO COM PEDRA');
   });
@@ -114,7 +114,7 @@ test('testes guiados: uma sessão com todos os lotes, sair e continuar, um resul
     await expect(progresso).toHaveText(`PASSO 3 DE ${total} · ${lote3}`);
     // ◂ volta um passo (para refazer dentro da sessão).
     await page.locator('#guiadoAnterior').click();
-    await expect(progresso).toHaveText(`PASSO 2 DE ${total} · R15b`);
+    await expect(progresso).toHaveText(`PASSO 2 DE ${total} · RT1`);
     await page.locator('#guiadoAvancar').click();
     await expect(progresso).toHaveText(`PASSO 3 DE ${total} · ${lote3}`);
     const folha = await responder(2, 'espuma clara demais na beira');
@@ -144,7 +144,7 @@ test('testes guiados: uma sessão com todos os lotes, sair e continuar, um resul
     const texto = await page.locator('#guiadoTextoResultado').textContent();
     expect(texto.split('\n')[0]).toMatch(new RegExp(`^TESTES GUIADOS — versão do jogo ${versaoJogo.replace(/\./g, '\\.')} · `));
     expect(texto).toMatch(/^\d+ lotes · \d+ passos · 2 respondidos$/m);
-    expect(texto).toMatch(/^\[R15b\] .* \(lote publicado na 0\.1\.141\)$/m);
+    expect(texto).toMatch(/^\[RT1\] .* \(lote publicado na 0\.\d+\.\d+\)$/m);
     expect(texto).toMatch(new RegExp(`^\\[${lote3}\\] .* \\(lote publicado na 0\\.\\d+\\.\\d+\\)$`, 'm'));
     expect(texto).toContain('✎ sombra forte demais');
     expect(texto).toContain('✎ espuma clara demais na beira');

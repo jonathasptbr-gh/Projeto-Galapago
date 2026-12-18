@@ -33,6 +33,13 @@
  *
  * Atlas (`uv`), billboard e sorteio da queda (`b`) e cor (`c`) ficam como na
  * copa em pé.
+ *
+ * B49c (TG1, operador, 2026-12-17: "copa deitada densa demais"): a deitada
+ * leva ~70 % das folhas da árvore viva (`COPA_DEITADA.folhas`); compressão e
+ * formato ficam. Sai o cartão inteiro: na T3 pelo sorteio dele (`b.w`, o
+ * mesmo da queda de outono — os dois triângulos do miolo têm o mesmo), na do
+ * estilo (uma folha por triângulo) por um hash do triângulo. Sorteio
+ * uniforme, então a silhueta e a medida não mudam.
  */
 import { COPA_CAIDA, PREFIXO_COPA_CAIDA, TOPO_DO_CAPIM, type FormaCopaCaida } from './caidos_malha';
 
@@ -51,6 +58,8 @@ export const COPA_DEITADA = {
    * capim, que a segura (no chão, sumiria nele, como a copa da 0.1.122).
    */
   chao: TOPO_DO_CAPIM - 0.1,
+  /** B49c: a fração das folhas (cartões) da copa em pé que a deitada leva. */
+  folhas: 0.7,
 } as const;
 
 /** Separador do nome: `Copas_caidas_<forma>@Folhas_<Espécie>_<n>`. */
@@ -77,20 +86,54 @@ export interface MalhaCopaDeitavel {
   p?: number[];
 }
 
-/** A copa deitada (mesmo tipo da de entrada, sem o pêndulo) e `tri`. */
-export function deitarCopa<M extends MalhaCopaDeitavel>(m: M): Omit<M, 'p'> & { tri: number } {
-  const nv = m.c.length;
-  const queda = (i: number): number => (m.p ? Math.max(0, m.p[i * 3]) : 0);
-  // A faixa da copa em pé: a altura pelo galho (a cortina conta de onde pende) e o raio.
+/** 0–1 por triângulo (estável): o sorteio da folha da copa do estilo, sem `b`. */
+function sorteioDoTriangulo(t: number): number {
+  const s = Math.sin(t * 12.9898 + 78.233) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+/**
+ * B49c: só os cartões que ficam (fração `folhas`): o sorteio do cartão (`b.w`
+ * do 1º vértice) ou, sem `b`, o do triângulo. Todos os atributos por vértice
+ * vão juntos.
+ */
+export function rarearCopa<M extends MalhaCopaDeitavel>(m: M, folhas: number = COPA_DEITADA.folhas): M {
+  if (folhas >= 1) return m;
+  const nt = m.c.length / 3;
+  const fica: number[] = [];
+  for (let t = 0; t < nt; t++) {
+    const w = m.b ? m.b[t * 12 + 3] : sorteioDoTriangulo(t);
+    if (w < folhas) fica.push(t);
+  }
+  const por = <T>(a: readonly T[] | undefined, k: number): T[] | undefined => {
+    if (!a) return undefined;
+    const out: T[] = [];
+    for (const t of fica) for (let j = t * 3 * k; j < (t + 1) * 3 * k; j++) out.push(a[j]);
+    return out;
+  };
+  const out = { ...m, v: por(m.v, 3)!, n: por(m.n, 3)!, c: por(m.c, 1)! };
+  if (m.uv) out.uv = por(m.uv, 2);
+  if (m.b) out.b = por(m.b, 4);
+  if (m.p) out.p = por(m.p, 3);
+  return out;
+}
+
+/** A copa deitada (mesmo tipo da de entrada, sem o pêndulo e com ~70 % das folhas, B49c) e `tri`. */
+export function deitarCopa<M extends MalhaCopaDeitavel>(emPe: M): Omit<M, 'p'> & { tri: number } {
+  // A faixa da copa em pé (a inteira: a medida e a compressão não mudam com o B49c):
+  // a altura pelo galho (a cortina conta de onde pende) e o raio.
   let y0 = Infinity, y1 = -Infinity, x0 = Infinity, x1 = -Infinity, r = 0;
-  for (let i = 0; i < nv; i++) {
-    const x = m.v[i * 3], y = m.v[i * 3 + 1] + queda(i), z = m.v[i * 3 + 2];
+  for (let i = 0; i < emPe.c.length; i++) {
+    const x = emPe.v[i * 3], y = emPe.v[i * 3 + 1] + (emPe.p ? Math.max(0, emPe.p[i * 3]) : 0), z = emPe.v[i * 3 + 2];
     if (y < y0) y0 = y;
     if (y > y1) y1 = y;
     if (x < x0) x0 = x;
     if (x > x1) x1 = x;
     r = Math.max(r, Math.hypot(x, z));
   }
+  const m = rarearCopa(emPe);
+  const nv = m.c.length;
+  const queda = (i: number): number => (m.p ? Math.max(0, m.p[i * 3]) : 0);
   const { meioComprimento: A, meiaLargura: B, base, topo, escala, chao } = COPA_DEITADA;
   const presa = (s: number): number => Math.min(escala[1], Math.max(escala[0], s));
   const sX = presa(A / Math.max((y1 - y0) / 2, 1e-3));

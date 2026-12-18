@@ -471,17 +471,11 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: () => esconder(cena, (o) => o.name.startsWith('cenario-')),
     },
     {
-      // R14: a mancha de contato das plantas baixas (uma chamada por chunk com planta baixa, 3 camadas).
-      id: 'mancha-contato',
-      rotulo: 'mancha de contato (R14)',
-      aplicar: () => esconder(cena, (o) => o.name === 'mancha-contato'),
-    },
-    {
       // R14b: a mancha de ponto dos cogumelos (uma chamada por camada de
-      // cogumelo) e dos bichos e da rasteira (uma chamada).
+      // cogumelo). R14c: a das plantas, dos bichos e da rasteira saiu.
       id: 'mancha-pontos',
-      rotulo: 'mancha dos cogumelos, bichos e flores (R14b)',
-      aplicar: () => esconder(cena, (o) => o.name === 'mancha-cogumelo' || o.name === 'mancha-vivos'),
+      rotulo: 'mancha dos cogumelos (R14b)',
+      aplicar: () => esconder(cena, (o) => o.name === 'mancha-cogumelo'),
     },
     {
       // R14b: a casca da sombra do sol das moitas da beira (só no passe de sombra).

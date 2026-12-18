@@ -1,11 +1,8 @@
 import { gravarPreferencia, lerPreferencia } from './armazenamento';
 import { NITIDEZ_PADRAO, nitidezDaUrl } from './nitidez';
 import { OTIM } from './otim';
-import { ESTILO_RASTRO_AGUA, MODOS_RASTRO_AGUA, type ModoRastroAgua } from './agua_relevo_view';
 import { definirCartaoAjustadoCopas } from './flora_detalhada';
 import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
-import { ESTILO_MANCHA, SOMBRA_ARBUSTO, aplicarPresetMancha } from './mancha_contato_view';
-import { PRESETS_MANCHA } from './sim/mapa/mancha_contato';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 
@@ -28,6 +25,10 @@ import { MARGEM_JANELA } from './sim/mapa/gerenciador';
  * SOM: AU1b / AU1 (AU1b aprovado) e as escolhas do T1 — COR DO CAMINHO (A,
  * creme), CONTORNO DO CAMINHO (sem), FAIXA DO JUNCO (A, 0,6 · 0,9 u) e SOPRO
  * DO BOTE (1×).
+ *
+ * RT1 (TG1, operador, 2026-12-17): saíram SOMBRA DA FAIXA NOVA (AC13, ESMAECE),
+ * RASTRO NA ÁGUA (B45c, ANTIGO), SOMBRA DO ARBUSTO (R14b, NOVA) e MANCHA DE
+ * CONTATO (R14c: fica só nos cogumelos, no A).
  */
 
 /** Onde o teste liga: as chaves OTIM e o passe final. */
@@ -110,12 +111,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => OTIM.cartaoAjustadoCopas, escrever: (_a, on) => { definirCartaoAjustadoCopas(on); },
   },
   {
-    // AC13: a sombra da faixa que entra aparece aos poucos (e a da que sai se apaga) em ~1 s (ON) ou de uma vez (OFF).
-    botao: 'testeEsmaecerSombra', nome: 'SOMBRA DA FAIXA NOVA', param: 'esmaecerSombra', chave: 'galapago-teste-esmaecer-sombra',
-    ler: () => OTIM.esmaecerSombra, escrever: (_a, on) => { OTIM.esmaecerSombra = on; },
-    sim: 'ESMAECE', nao: 'DE UMA VEZ',
-  },
-  {
     // AC8: ordem dos opacos (sem discard primeiro).
     botao: 'testeOrdemOpacos', nome: 'ORDEM DOS OPACOS', param: 'ordemOpacos', chave: 'galapago-teste-ordem-opacos',
     ler: () => OTIM.ordemOpacos, escrever: (_a, on) => { OTIM.ordemOpacos = on; },
@@ -124,12 +119,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // AC5: mediump no fragmento da grama, da copa T3 e do chão (recompila no próximo desenho).
     botao: 'testeMediump', nome: 'MEDIUMP', param: 'mediump', chave: 'galapago-teste-mediump',
     ler: () => OTIM.mediumpFragmento, escrever: (_a, on) => { OTIM.mediumpFragmento = on; },
-  },
-  {
-    // R14: a lâmina da grama lê a sombra do sol perto da base (a sombra do arbusto aparece na grama) × no fragmento, como antes.
-    botao: 'testeSombraArbusto', nome: 'SOMBRA DO ARBUSTO', param: 'sombraArbusto', chave: 'galapago-teste-sombra-arbusto',
-    ler: () => SOMBRA_ARBUSTO.nova, escrever: (_a, on) => { SOMBRA_ARBUSTO.nova = on; },
-    sim: 'NOVA', nao: 'ANTIGA',
   },
   {
     // AC9: atributos de vértice da flora e da grama compactos (f16, int8, uint8, uint16) × todos em Float32.
@@ -182,62 +171,6 @@ export function rotuloVirada(nomeDestino?: string): string {
 
 const virgula = (v: number): string => String(v).replace('.', ',');
 
-/**
- * R14: a MANCHA DE CONTATO das plantas baixas (`mancha_contato_view`): A (a
- * padrão, 0,6 · 0,9 raio, como o junco), B mais escura, C mais larga, OFF sem
- * mancha. O shader lê `ESTILO_MANCHA` a cada desenho.
- */
-export const CHAVE_MANCHA = 'galapago-teste-mancha-contato';
-
-/** A → B → C → OFF → A; um nome fora da lista volta à A. */
-export function proximaMancha(atual: string): string {
-  const i = PRESETS_MANCHA.findIndex((p) => p.nome === atual);
-  return PRESETS_MANCHA[i < 0 ? 0 : (i + 1) % PRESETS_MANCHA.length].nome;
-}
-
-export function rotuloMancha(nome: string): string {
-  const p = PRESETS_MANCHA.find((x) => x.nome === nome) ?? PRESETS_MANCHA[0];
-  return p.forca > 0 ? `MANCHA DE CONTATO: ${p.nome} (${virgula(p.forca)} · ${virgula(p.alcance)} RAIO)` : 'MANCHA DE CONTATO: OFF';
-}
-
-/** `?manchaContato=A|B|C|OFF` vence o guardado; senão A. */
-export function manchaInicial(busca: string, salvo: string | null): string {
-  for (const v of [new URLSearchParams(busca).get('manchaContato'), salvo]) {
-    const p = PRESETS_MANCHA.find((x) => x.nome === v?.toUpperCase());
-    if (p) return p.nome;
-  }
-  return PRESETS_MANCHA[0].nome;
-}
-
-/**
- * B45c: RASTRO NA ÁGUA, só para comparar: ANTIGO (padrão, a 0.1.106) → R8
- * (0.1.107) → B45 (B45b). `?rastroAgua=antigo|r8|b45` (os antigos `1`/`0`
- * valem R8 e ANTIGO) vence o guardado. Chave nova a cada troca de padrão: o
- * B45 guardado antes do B45c não vale. A INTENSIDADE DO RASTRO saiu (ganho
- * fixo, `GANHO_RASTRO_AGUA`).
- */
-export const CHAVE_MODO_RASTRO = 'galapago-teste-rastro-agua-b45c';
-
-export function proximoModoRastro(m: ModoRastroAgua): ModoRastroAgua {
-  const i = MODOS_RASTRO_AGUA.indexOf(m);
-  return MODOS_RASTRO_AGUA[(i < 0 ? 0 : i + 1) % MODOS_RASTRO_AGUA.length];
-}
-
-export function rotuloModoRastro(m: ModoRastroAgua): string {
-  return `RASTRO NA ÁGUA: ${m === 'b45' ? 'B45' : m === 'r8' ? 'R8' : 'ANTIGO'}`;
-}
-
-export function modoRastroInicial(busca: string, salvo: string | null): ModoRastroAgua {
-  for (const v of [new URLSearchParams(busca).get('rastroAgua'), salvo]) {
-    if (v === null) continue;
-    const x = v.trim().toLowerCase();
-    if ((MODOS_RASTRO_AGUA as readonly string[]).includes(x)) return x as ModoRastroAgua;
-    if (x === '1' || x === 'novo') return 'r8';
-    if (x === '0') return 'antigo';
-  }
-  return 'antigo';
-}
-
 /** B45: rótulos dos botões de nado e do tronco depois do clique (null = nada na janela). */
 export function rotuloNado(rio: boolean, v?: number | null): string {
   const nome = rio ? 'LOBO NADANDO NO RIO' : 'LOBO NADANDO NA ÁGUA PARADA';
@@ -266,8 +199,6 @@ export function rotuloLigaDesliga(t: TesteLigaDesliga, on: boolean): string {
 /** Estado inicial: URL, senão guardado, senão o padrão de agora (o do código). */
 export function aplicarTestesIniciais(alvo: AlvoTestes, busca: string, ler = lerPreferencia): void {
   alvo.nitidez = nitidezInicial(busca, ler(CHAVE_NITIDEZ));
-  aplicarPresetMancha(manchaInicial(busca, ler(CHAVE_MANCHA)));
-  ESTILO_RASTRO_AGUA.modo = modoRastroInicial(busca, ler(CHAVE_MODO_RASTRO));
   for (const t of TESTES_LIGA_DESLIGA) t.escrever(alvo, ligadoInicial(busca, t.param, ler(t.chave), t.ler(alvo)));
 }
 
@@ -286,32 +217,6 @@ export function ligarBotoesTestes(alvo: AlvoTestes, aoTrocar: () => void): void 
     aoTrocar();
   });
   pintarNitidez();
-  // R14: MANCHA DE CONTATO: A → B → C → OFF (o shader da mancha lê a cada desenho).
-  const mancha = document.getElementById('testeManchaContato');
-  const pintarMancha = (): void => {
-    if (!mancha) return;
-    mancha.textContent = rotuloMancha(ESTILO_MANCHA.nome);
-    mancha.classList.toggle('on', ESTILO_MANCHA.forca > 0);
-  };
-  mancha?.addEventListener('click', () => {
-    aplicarPresetMancha(proximaMancha(ESTILO_MANCHA.nome));
-    gravarPreferencia(CHAVE_MANCHA, ESTILO_MANCHA.nome);
-    pintarMancha();
-  });
-  pintarMancha();
-  // B45c: RASTRO NA ÁGUA: ANTIGO → R8 → B45 (uniform a cada quadro); aceso = fora do padrão.
-  const modoR = document.getElementById('testeRastroAgua');
-  const pintarModoR = (): void => {
-    if (!modoR) return;
-    modoR.textContent = rotuloModoRastro(ESTILO_RASTRO_AGUA.modo);
-    modoR.classList.toggle('on', ESTILO_RASTRO_AGUA.modo !== 'antigo');
-  };
-  modoR?.addEventListener('click', () => {
-    ESTILO_RASTRO_AGUA.modo = proximoModoRastro(ESTILO_RASTRO_AGUA.modo);
-    gravarPreferencia(CHAVE_MODO_RASTRO, ESTILO_RASTRO_AGUA.modo);
-    pintarModoR();
-  });
-  pintarModoR();
   for (const t of TESTES_LIGA_DESLIGA) {
     const b = document.getElementById(t.botao);
     if (!b) continue;

@@ -6,10 +6,7 @@ import {
 } from '../src/sim/agua_esteira';
 import { capsulaDoItem, obstaculosNaAgua, velocidadeCorrenteza } from '../src/sim/agua_fluidez';
 import { ESTILO_RASTRO_AGUA, GANHO_RASTRO_AGUA, atualizarFluidezAgua, materialAguaRasa } from '../src/agua_relevo_view';
-import {
-  TESTES_LIGA_DESLIGA, modoRastroInicial,
-  proximoModoRastro, rotuloModoRastro, rotuloRioPedra,
-} from '../src/testes_versao';
+import { TESTES_LIGA_DESLIGA, rotuloRioPedra } from '../src/testes_versao';
 
 const pedra: Capsula = { ax: -0.1, az: 0, bx: 0.1, bz: 0, r: 0.4 };
 const corr = (ang: number, v: number): Correnteza => ({ fx: Math.cos(ang), fz: Math.sin(ang), v });
@@ -213,19 +210,9 @@ describe('R8 — o animal: V andando ou nadando, anéis parado', () => {
 });
 
 describe('R8 — botões de teste', () => {
-  it('RASTRO NA ÁGUA: ANTIGO (padrão, B45c) → R8 → B45; sem INTENSIDADE', () => {
-    // B45: o botão saiu do liga/desliga e virou três degraus (testes_versao).
+  it('RASTRO NA ÁGUA: o ANTIGO fixo (B45d), sem botão nem INTENSIDADE', () => {
     expect(TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testeRastroAgua')).toBeUndefined();
-    expect(proximoModoRastro('antigo')).toBe('r8');
-    expect(proximoModoRastro('r8')).toBe('b45');
-    expect(proximoModoRastro('b45')).toBe('antigo');
-    expect(rotuloModoRastro('b45')).toBe('RASTRO NA ÁGUA: B45');
-    expect(modoRastroInicial('', null)).toBe('antigo');
-    expect(modoRastroInicial('', 'b45')).toBe('b45');
-    expect(modoRastroInicial('?rastroAgua=R8', 'antigo')).toBe('r8');
-    expect(modoRastroInicial('', 'antigo')).toBe('antigo');
-    expect(modoRastroInicial('?rastroAgua=1', null)).toBe('r8');
-    expect(modoRastroInicial('?rastroAgua=0', null)).toBe('antigo');
+    expect(ESTILO_RASTRO_AGUA.modo).toBe('antigo');
   });
 
   it('LOBO NO RIO COM PEDRA: a pedra do rio mais rápido; o lobo ao lado dela', () => {

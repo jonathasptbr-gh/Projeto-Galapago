@@ -135,7 +135,8 @@ e a grama, a água, o céu e o material da criatura:
     ~13 % da sombra e a própria planta escondia ~6 %; o resto era a sombra
     pequena e salpicada, quase toda debaixo da planta. Com 1,3× a sombra
     visível dos arbustos sobe ~70 %. Sem custo novo (o mesmo desenho, outro
-    material de profundidade). Botão SOMBRA DO ARBUSTO.
+    material de profundidade). Aprovada no TG1 e fixa desde o RT1 (o botão
+    SOMBRA DO ARBUSTO saiu).
   - As plantas baixas sem sombra (mirtilo, morango, cenoura-selvagem; a
     bétula-anã e o salgueiro-anão já têm a regra, mas o GL3 ainda não as põe
     no mapa) ganham a **mancha de contato**
@@ -189,6 +190,15 @@ e a grama, a água, o céu e o material da criatura:
     vivos as camadas seguem a grama do lugar e, sem grama, ficam rentes ao
     chão. Só lê as sims da microfauna e do cenário vivo. Etapa
     `mancha-pontos` do TESTE DE GPU.
+  - **R14c (TG1, RT1): sem mancha de contato** na moita da beira, nas
+    plantas baixas sem sombra (mirtilo, morango, cenoura: a rasteira), nas
+    flores e nos bichos — ficam só com a sombra do sol (a moita da beira
+    somava a casca e a mancha e ficava com a sombra forte e grande). Saíram
+    a malha da mancha por chunk (`manchaDoPlano`, `FloraChunk.mancha`), o
+    `mancha_vivos_view` e o botão MANCHA DE CONTATO; a casca da moita e o
+    abrigo ficam. A mancha resta só nos cogumelos (aprovada), no A fixo
+    (`MANCHA_PADRAO`, 0,6 · 0,9 raio). Os parágrafos acima ficam como o
+    registro do R14/R14b.
 - Os efeitos encadeados nos materiais (vento, neve, estação, oclusão, sombra
   de nuvem) ficam por cima: a neve, a umidade e a pegada pintam sobre o
   chão e a grama pintados.

@@ -470,10 +470,9 @@ caminho antigo no mesmo build.
   ~1 s da transição o mapa é redesenhado a cada quadro (motivo `esmaecer`)
   e no fim mais uma vez. Os blocos de sombra (L3.3) conferem o material: o
   chunk que esmaece vai com os originais. Grama, água, cor e barra não
-  mudam. Chave `esmaecerSombra` (ligada), botão SOMBRA DA FAIXA NOVA, etapa
-  `sombra-esmaecendo` no TESTE DE GPU, momento SOL BAIXO NA TROCA DE FAIXA
-  no TELEPORTE e teste guiado `sombra_faixa_ac13` (no salgueiro, junto do
-  B50; o nome vem depois dos outros para não tomar a frente da sessão).
+  mudam. Etapa `sombra-esmaecendo` no TESTE DE GPU e momento SOL BAIXO NA
+  TROCA DE FAIXA no TELEPORTE. Aprovado no TG1 ("entra suave"): fixo desde o
+  RT1, sem a chave `esmaecerSombra` nem o botão SOMBRA DA FAIXA NOVA.
 - **Caixa da sombra pela tela (lote 12, [`caixa_sombra.ts`](../../web/src/caixa_sombra.ts)):**
   a caixa da câmera da sombra sai da pegada da vista no aspecto real da tela,
   em toda a faixa de zoom (cada altura com o pitch dela), com giro livre e
@@ -1004,13 +1003,9 @@ refeito), grava a escolha em `localStorage` e a URL vence a escolha guardada:
 | LÂMINA MÍNIMA | **ON** / OFF | espessura mínima da cerda (`laminaMinima`, AC3) | `?laminaMinima=0` | `galapago-teste-lamina-minima` |
 | CARTÃO AJUSTADO | **ON** / OFF | cartão da grama no contorno da lâmina ou no quadrado inteiro (`cartaoAjustado`, AC7) | `?cartaoAjustado=0` | `galapago-teste-cartao-ajustado` |
 | CARTÃO AJUSTADO NAS COPAS | ON / **OFF** | ramo e miolo das copas T3 no contorno do desenho ou no triângulo e no quadrado inteiros (`cartaoAjustadoCopas`, AC7b; padrão OFF desde o AC7c); troca ao vivo | `?cartaoAjustadoCopas=1` | `galapago-teste-cartao-ajustado-copas-ac7c` |
-| SOMBRA DA FAIXA NOVA | **ESMAECE** / DE UMA VEZ | a sombra da flora e da casca das moitas da faixa que entra na troca de janela aparece em ~1 s e a da que sai se apaga no mesmo tempo, ou entram e saem de uma vez, como antes (`esmaecerSombra`, AC13); etapa `sombra-esmaecendo` do TESTE DE GPU | `?esmaecerSombra=0` | `galapago-teste-esmaecer-sombra` |
 | ORDEM DOS OPACOS | **ON** / OFF | `ordemOpacos` (AC8) | `?ordemOpacos=0` | `galapago-teste-ordem-opacos` |
 | MEDIUMP | **ON** / OFF | `mediumpFragmento` (AC5); recompila a grama, a copa e o chão no próximo quadro, sem recarregar | `?mediump=0` | `galapago-teste-mediump` |
 | ATRIBUTOS COMPACTOS | **ON** / OFF | atributos de vértice da flora e da grama compactos (f16, int8, uint8, uint16) × Float32 (AC9); **recarrega o jogo** | `?atributosCompactos=0` | `galapago-teste-atributos-compactos` |
-| SOMBRA DO ARBUSTO | **NOVA** / ANTIGA | a sombra do sol do arbusto, do sub-bosque e da samambaia 1,3× mais larga em volta do pé, só no passe de sombra (R14, [arte](arte.md)) × o desenho da planta | `?sombraArbusto=0` | `galapago-teste-sombra-arbusto` |
-| MANCHA DE CONTATO | **A** → B → C → OFF | a mancha das plantas baixas sem sombra do sol, das moitas da beira, dos cogumelos, das flores rasteiras e dos bichos: A 0,6 · 0,9 raio, B 0,75 · 0,9, C 0,6 · 1,2 (R14 e R14b, [arte](arte.md)); etapas `mancha-contato`, `mancha-pontos` e `sombra-moitas-beira` do TESTE DE GPU | `?manchaContato=A\|B\|C\|OFF` | `galapago-teste-mancha-contato` |
-| RASTRO NA ÁGUA | **ANTIGO** → R8 → B45 | só para comparar (B45c): ANTIGO é o de antes do R8 (0.1.106), com a espuma mais branca ([água](agua.md#b45c-o-rio-de-antes)); R8: o da 0.1.107; B45: o do B45b, padrão parado no obstáculo e V de Kelvin do animal ([água](agua.md#rastro-na-água-b45)) | `?rastroAgua=b45` (`r8`, `antigo`) | `galapago-teste-rastro-agua-b45c` |
 
 Os padrões (em negrito) são as "configurações ideais de visual" do operador
 (2026-12-17), junto com SOMBRA NA GRADE ON, SOMBRA GUARDADA 1 px e TETO DA
@@ -1026,6 +1021,14 @@ volumes da 0.1.119 saíram do `audio.json`), COR DO CAMINHO (fica o creme A,
 `#f0e4c2`; os outros tons saíram), CONTORNO DO CAMINHO (sem contorno; o
 disco e as cascas escuras saíram do `PathView`), FAIXA DO JUNCO (fica a A,
 0,6 · 0,9 u, em `FAIXA_JUNCO`) e SOPRO DO BOTE (fica 1×).
+
+**Aplicados no RT1** (retoques do TG1, 2026-12-18; saíram o botão, a chave
+e o parâmetro): SOMBRA DA FAIXA NOVA (fica ESMAECE; a chave `esmaecerSombra`
+saiu do `OTIM`), SOMBRA DO ARBUSTO (fica a NOVA, 1,3×), RASTRO NA ÁGUA (fica
+o ANTIGO; o R8 e o B45 seguem no shader até o estudo AC16) e MANCHA DE
+CONTATO (R14c: a mancha saiu das plantas, da moita da beira, das flores, da
+rasteira e dos bichos; fica só nos cogumelos, no A). Teste guiado
+`b45d_rt1_retoques`.
 
 **Solidificados no R19** (sem botão, sem chave guardada, sem parâmetro na
 URL; valor de hoje fixo): CAMINHO POR CIMA, JUNCO DE LONGE (o mip do

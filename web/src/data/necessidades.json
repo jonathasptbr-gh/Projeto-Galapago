@@ -32,20 +32,20 @@
   "rastro_cai_s": 0.8,
   "_leia_fisica": "R12 (BARRA: FÍSICA): a faixa vermelha é o corpo, retângulo de `altura_px` com cantos de `raio_corpo_px` (R15b: só para suavizar); a linha fome | sede | sono corre dentro dela com `margem_topo_px` em cima e embaixo e `margem_lado_px` nas pontas (no máximo `margem_lado_max_vida` da largura da vida, para a vida curta), cantos da linha e dos trechos de `raio_linha_px` (R15b; sem ele, o do corpo menos a margem), trechos separados por `vao_trechos_px`; símbolos de `simbolo_px`. Geometria em `web/src/sim/barra.ts`; o sombreamento é do CSS.",
   "fisica": {"altura_px": 18, "margem_topo_px": 4, "margem_lado_px": 5, "margem_lado_max_vida": 0.15, "raio_corpo_px": 3, "raio_linha_px": 1.5, "vao_trechos_px": 2, "simbolo_px": 12},
-  "_leia_tom": "R15 (TOM DA BARRA: BIOMA): as cores da barra ficam (vida vermelha, fome amarela, sede azul, sono lilás, estados), só o TOM segue o bioma de `biomaNoPonto` onde ela está: `saturacao` e `brilho` multiplicam a saturação e a luminosidade (HSL) e o matiz anda `puxa` da diferença até a cor do lugar (`matiz`, do chão e da folhagem: grama_base_cor e terra de estilo.json, grama, areia e água de terrenos.json; cinza não puxa), nunca mais que `matiz_max_graus`. Cada cor fica com contraste ≥ `contraste_min` contra a `pista` escura (o fundo do alerta). A troca de bioma assenta em `transicao_s` s reais. Bioma sem tom usa `padrao`. `topo` (R15; R15b sem o cartão): a barra no topo da tela, `esquerda_px` da borda esquerda mais `estados_px` para os estados à esquerda da vida, `topo_px` abaixo da área segura (centrada no ⚙ de 30 px que fica 8 px abaixo dela) e `direita_px` da borda direita (o ⚙ de 30 px a 10 px da borda, e 6 px de folga).",
+  "_leia_tom": "R15 (TOM DA BARRA: BIOMA): as cores da barra ficam (vida vermelha, fome amarela, sede azul, sono lilás, estados), só o TOM segue o bioma de `biomaNoPonto` onde ela está: `saturacao` e `brilho` multiplicam a saturação e a luminosidade (HSL) e o matiz anda `puxa` da diferença até a cor do lugar (`matiz`, do chão e da folhagem: grama_base_cor e terra de estilo.json, grama, areia e água de terrenos.json; cinza não puxa), nunca mais que `matiz_max_graus`. Cada cor fica com contraste ≥ `contraste_min` contra a `pista` escura (o fundo do alerta). A troca de bioma assenta em `transicao_s` s reais. Bioma sem tom usa `padrao`. `topo` (R15; R15b sem o cartão): a barra no topo da tela, `esquerda_px` da borda esquerda mais `estados_px` para os estados à esquerda da vida, `topo_px` abaixo da área segura (centrada no ⚙ de 30 px que fica 8 px abaixo dela) e `direita_px` da borda direita (o ⚙ de 30 px a 10 px da borda, e 6 px de folga). R15c (TG1): menos saturada (≈ −18 %) e mais mesclada ao bioma (`puxa` ≈ 2× e `matiz_max_graus` 8 → 12); o CSS tira mais da luz e da sombra (barra mais plana).",
   "tom": {
    "transicao_s": 2,
-   "matiz_max_graus": 8,
+   "matiz_max_graus": 12,
    "contraste_min": 3,
    "pista": "#3a0a0a",
-   "padrao": {"saturacao": 0.8, "brilho": 0.94, "matiz": "#4f9a45", "puxa": 0.08},
+   "padrao": {"saturacao": 0.66, "brilho": 0.92, "matiz": "#4f9a45", "puxa": 0.16},
    "biomas": {
-    "planicie": {"saturacao": 0.8, "brilho": 0.94, "matiz": "#4f9a45", "puxa": 0.1},
-    "floresta": {"saturacao": 0.7, "brilho": 0.88, "matiz": "#2f6b5c", "puxa": 0.12},
-    "pantano": {"saturacao": 0.66, "brilho": 0.86, "matiz": "#6b4e33", "puxa": 0.12},
-    "montanha": {"saturacao": 0.62, "brilho": 0.95, "matiz": "#5b5b62", "puxa": 0},
-    "margem": {"saturacao": 0.82, "brilho": 0.97, "matiz": "#e8d9a8", "puxa": 0.1},
-    "oceano": {"saturacao": 0.78, "brilho": 0.94, "matiz": "#2f6f9f", "puxa": 0.08}
+    "planicie": {"saturacao": 0.66, "brilho": 0.92, "matiz": "#4f9a45", "puxa": 0.18},
+    "floresta": {"saturacao": 0.58, "brilho": 0.87, "matiz": "#2f6b5c", "puxa": 0.2},
+    "pantano": {"saturacao": 0.55, "brilho": 0.85, "matiz": "#6b4e33", "puxa": 0.2},
+    "montanha": {"saturacao": 0.52, "brilho": 0.93, "matiz": "#5b5b62", "puxa": 0},
+    "margem": {"saturacao": 0.68, "brilho": 0.95, "matiz": "#e8d9a8", "puxa": 0.18},
+    "oceano": {"saturacao": 0.64, "brilho": 0.92, "matiz": "#2f6f9f", "puxa": 0.16}
    }
   },
   "topo": {"esquerda_px": 10, "estados_px": 48, "topo_px": 14, "direita_px": 46},

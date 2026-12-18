@@ -43,7 +43,7 @@ import { alturaChao } from './altura_jogo';
 import { aguaFixaEm } from './relevo';
 import { obstaculosNaAgua, type ObstaculoAgua } from '../agua_fluidez';
 import { colisoresDaFlora, type ColisorMundo } from '../contato';
-import { manchaDoPlano, moitasDaBeiraDoChunk, plantasDeAbrigo, sombraDasMoitas, type PlantaChao } from './mancha_contato';
+import { moitasDaBeiraDoChunk, plantasDeAbrigo, sombraDasMoitas, type PlantaChao } from './mancha_contato';
 import { formasDeCaidas, type FormaCaida } from '../caidas';
 import {
   craterasDoChunk,
@@ -140,8 +140,6 @@ export interface FloraChunk {
   colisores?: ColisorMundo[];
   /** R6: a forma das árvores caídas do chunk (abrigo, ponte; o obstáculo do R7). */
   caidas: FormaCaida[];
-  /** R14: a malha da mancha de contato das plantas baixas do chunk (`sim/mapa/mancha_contato`). */
-  mancha?: Float32Array;
   /** R14: os arbustos e as moitas do chunk (abrigo para esconder-se e para a microfauna). */
   abrigos?: PlantaChao[];
   /** R14b: a casca da sombra do sol das moitas da beira do chunk (`sombraDasMoitas`). */
@@ -313,7 +311,7 @@ export function prepararJanela(
         alturaChao: (x, z) => alturaChao(relevo.campo, x, z, semente),
         crateras: craterasDoChunk(cx, cz, TAMANHO_CHUNK, edicoes),
       });
-      // R14b: as moitas da beira (cartões da grama): mancha, abrigo e sombra do sol.
+      // R14b: as moitas da beira (cartões da grama): abrigo e sombra do sol (R14c: sem mancha).
       const chao = (x: number, z: number): number => alturaChao(relevo.campo, x, z, semente);
       const moitas = moitasDaBeiraDoChunk(cx, cz, semente);
       const sombraMoitas = sombraDasMoitas(moitas, chao);
@@ -324,7 +322,6 @@ export function prepararJanela(
         obstaculos: obstaculosNaAgua(plano.itens, (x, z) => aguaFixaEm(x, z, semente)),
         colisores: colisoresDaFlora(plano.itens),
         caidas: formasDeCaidas(plano.itens),
-        ...comMancha(manchaDoPlano(plano.itens, chao, moitas)),
         abrigos: [...plantasDeAbrigo(plano.itens), ...moitas],
         ...(sombraMoitas ? { sombraMoitas } : {}),
       });
@@ -409,11 +406,6 @@ export class ParesGuardados<P> {
   }
 }
 
-/** R14: a mancha do chunk só quando há (o campo fica fora sem planta baixa). */
-function comMancha(m: Float32Array | undefined): { mancha?: Float32Array } {
-  return m ? { mancha: m } : {};
-}
-
 /** Buffers que podem atravessar o Worker sem cópia (transferables). */
 export function buffersDePreparo(
   dados: DadosJanelaPreparados,
@@ -446,7 +438,6 @@ export function buffersDosChunks(dados: Pick<DadosJanelaPreparados, 'gramaChunks
   }
   for (const f of dados.floras ?? []) {
     out.push(f.flora.matrizes.buffer as ArrayBuffer, f.flora.cores.buffer as ArrayBuffer, f.flora.curvas.buffer as ArrayBuffer, f.flora.frutos.buffer as ArrayBuffer);
-    if (f.mancha) out.push(f.mancha.buffer as ArrayBuffer);
     if (f.sombraMoitas) out.push(f.sombraMoitas.buffer as ArrayBuffer);
   }
   for (const c of dados.chunksMapa ?? []) {

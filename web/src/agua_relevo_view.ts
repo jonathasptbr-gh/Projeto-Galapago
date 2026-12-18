@@ -71,6 +71,18 @@ export const ESPUMA_BRILHO = 1.3;
 export const ESPUMA_CURVA = 1.4;
 /** B45c: no ANTIGO, quanto a cor da espuma e a luz que a acende vão para o neutro (0 = a 0.1.106). */
 export const ESPUMA_BRANCA = 0.7;
+/**
+ * B45d (TG1: a espuma do ANTIGO parecia transparente/sutil demais): o quanto a
+ * cor dela sobe (× a luz que a acende), sem mudar forma, cobertura nem movimento.
+ */
+export const ESPUMA_ANTIGO_BRILHO = 1.18;
+/**
+ * B45d: os riscos orgânicos da correnteza (as linhas que mudam o tempo todo)
+ * vão este tanto da cor da espuma para a da água no pixel — o meio-termo, um
+ * pouco mais suave. Só onde o risco é a espuma do pixel (a da beira, das
+ * pedras e da corredeira fica inteira).
+ */
+export const RISCOS_SUAVE = 0.35;
 /** Desvio da refração (fração da tela) por unidade de `refracao` e de inclinação da onda. */
 const FORCA_REFRACAO = 0.12;
 
@@ -177,7 +189,10 @@ const luzAgua = {
 };
 
 /**
- * RASTRO NA ÁGUA (⚙ › TESTES DA VERSÃO), três desenhos no mesmo shader:
+ * RASTRO NA ÁGUA, três desenhos no mesmo shader. B45d (TG1): o ANTIGO foi
+ * aprovado como a referência e fica fixo — o botão saiu de ⚙ (e o
+ * `?rastroAgua=`); o R8 e o B45 seguem no shader só até o estudo AC16 da água:
+
  * - `antigo` (padrão desde o B45c): o de antes do R8 (A5/A8c, a 0.1.106),
  *   com a lista de obstáculos de então e a espuma mais branca;
  * - `r8`: o da 0.1.107 (V preso à cápsula, anéis em volta, V no peito);
@@ -693,6 +708,8 @@ uniform float uAguaBrilho;
 uniform float uAguaRaioSol;
 uniform float uAguaRaioLua;
 float aguaEspumaLinha = 0.0;
+// B45d: a parte da espuma que é o risco da correnteza (a cor dele é suavizada).
+float aguaRiscosLinha = 0.0;
 #ifdef AGUA_CONTORNO
 varying float vMargemAgua;
 varying float vProfAgua;
@@ -1213,6 +1230,7 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
           branca = smoothstep(0.86 - 0.3 * corr, 0.96 - 0.22 * corr, 0.35 * r1 + 0.65 * r2) * corr * 0.9;
         }
         espumaFluxo = max(riscos, branca) * rio;
+        aguaRiscosLinha = riscos * rio * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);
       }
       aguaLago = 1.0 - smoothstep(0.05, 0.3, vel);
       if (uAguaChuva > 0.0 && uAguaChuvaCamadas > 0.5) {
@@ -1601,8 +1619,15 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     if (uAguaR8.x > 1.5) corEspuma *= ${ESPUMA_BRILHO.toFixed(2)};
     else if (uAguaR8.x < 0.5) {
       vec3 cinza = vec3(dot(irradAgua, vec3(0.2126, 0.7152, 0.0722)));
+      // B45d: a espuma lia transparente demais: a mesma cor, um pouco mais
+      // clara (ESPUMA_ANTIGO_BRILHO); a forma e a cobertura não mudam.
       corEspuma = mix(uAguaEspuma, vec3(dot(uAguaEspuma, vec3(0.2126, 0.7152, 0.0722))), ${ESPUMA_BRANCA.toFixed(2)})
-        * mix(irradAgua, cinza, ${ESPUMA_BRANCA.toFixed(2)});
+        * mix(irradAgua, cinza, ${ESPUMA_BRANCA.toFixed(2)}) * ${ESPUMA_ANTIGO_BRILHO.toFixed(2)};
+      // B45d: o risco orgânico da correnteza (onde ele é a espuma do pixel)
+      // vai para o meio-termo entre a espuma e a água (RISCOS_SUAVE).
+      float soRisco = clamp(aguaRiscosLinha / max(aguaEspumaLinha, 1e-4), 0.0, 1.0);
+      soRisco *= soRisco;
+      corEspuma = mix(corEspuma, outgoingLight, ${RISCOS_SUAVE.toFixed(2)} * soRisco * soRisco);
     }
     outgoingLight = mix(outgoingLight, corEspuma, aguaEspumaLinha);
     float alfaCorpo = max(alfaAgua, aguaEspumaLinha * 0.92);

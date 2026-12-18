@@ -1,0 +1,68 @@
+{
+  "lote": "RT1",
+  "titulo": "retoques: sombras sem mancha, copa caída, espuma do rio e barra",
+  "versao": "0.1.160",
+  "passos": [
+    {
+      "id": "barra-mais-plana",
+      "hora": 10,
+      "botoes": ["sobrevivencia"],
+      "texto": "Ligue SOBREVIVÊNCIA no botão abaixo e olhe a barra no topo: quase sem luz e sombra (mais plana), menos saturada e com o tom mais puxado para a cor do bioma onde ela está. Ande entre a grama, a mata e a beira para ver o tom mudar. Os detalhes no cabeçalho de ⚙ ficam como aprovados.",
+      "pergunta": "Como ficou a barra?",
+      "opcoes": [
+        { "rotulo": "Boa assim", "descricao": "Plana, discreta e ainda lê bem.", "recomendada": true },
+        { "rotulo": "Apagada demais", "descricao": "Voltar um pouco da cor." },
+        { "rotulo": "Ainda viva", "descricao": "Tirar mais saturação ou luz." },
+        { "rotulo": "Não mescla", "descricao": "O tom não acompanha o bioma." }
+      ]
+    },
+    {
+      "id": "flores-bichos-sem-mancha",
+      "momento": "primavera",
+      "texto": "Primavera florida, com borboletas, libélula e esquilo em volta. As flores, as moitinhas rasteiras e os bichos não têm mais a mancha escura no pé nem debaixo de quem voa.",
+      "pergunta": "Flores e bichos ficaram bem sem a mancha?",
+      "opcoes": [
+        { "rotulo": "Ficaram bem", "descricao": "Sem a sombra na base, nada parece solto.", "recomendada": true },
+        { "rotulo": "Parecem soltos", "descricao": "Falta algo que assente no chão (escreva onde)." },
+        { "rotulo": "Ainda vejo mancha", "descricao": "Alguma planta ou bicho ainda tem (escreva qual)." }
+      ]
+    },
+    {
+      "id": "espuma-rio",
+      "lugar": "rio-pedra",
+      "hora": 11,
+      "texto": "Ela está no rio, ao lado de uma pedra. O rio de antes ficou fixo (o botão RASTRO NA ÁGUA saiu). Só a cor mudou: a espuma da pedra, da beira e do rastro está um pouco mais clara, e os riscos da correnteza que mudam o tempo todo estão mais suaves, perto da cor da água. Forma e movimento são os mesmos.",
+      "pergunta": "A espuma e a correnteza ficaram na medida?",
+      "opcoes": [
+        { "rotulo": "Na medida", "descricao": "Espuma visível, correnteza suave.", "recomendada": true },
+        { "rotulo": "Espuma ainda sutil", "descricao": "Clarear mais a espuma." },
+        { "rotulo": "Espuma forte demais", "descricao": "Voltar um pouco." },
+        { "rotulo": "Correnteza", "descricao": "Os riscos pedem ajuste (escreva se mais ou menos)." }
+      ]
+    },
+    {
+      "id": "moita-sem-mancha",
+      "lugar": "moita-beira",
+      "hora": 9,
+      "texto": "Ela está ao lado de uma moita da beira do rio ou do lago, de manhã. A mancha escura em volta do pé saiu: fica só a sombra do sol, que cai para o lado oposto ao sol. O mesmo vale para as flores, a vegetação rasteira e os bichos. A sombra do arbusto e a dos cogumelos ficam como aprovadas.",
+      "pergunta": "A sombra da moita da beira ficou certa?",
+      "opcoes": [
+        { "rotulo": "Está certa", "descricao": "Só a sombra do sol, do tamanho e da força certos.", "recomendada": true },
+        { "rotulo": "Ainda forte", "descricao": "Escura ou grande demais." },
+        { "rotulo": "Fraca demais", "descricao": "A moita parece solta do chão." }
+      ]
+    },
+    {
+      "id": "copa-caida-70",
+      "lugar": "caida-recente",
+      "hora": 11,
+      "texto": "Ela está ao lado de uma árvore caída recente. A copa deitada agora leva cerca de 70 % das folhas da árvore em pé da mesma espécie; o achatamento e o formato são os mesmos de antes.",
+      "pergunta": "A densidade da copa caída ficou certa?",
+      "opcoes": [
+        { "rotulo": "Certa", "descricao": "Lê como árvore caída, sem parecer um bloco.", "recomendada": true },
+        { "rotulo": "Ainda densa", "descricao": "Tirar mais folhas." },
+        { "rotulo": "Rala demais", "descricao": "Voltar um pouco das folhas." }
+      ]
+    }
+  ]
+}
