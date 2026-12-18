@@ -308,3 +308,29 @@ afinidade para liberar o controle tende a frustrar.
 - **Herança:** personalidade e tendências vêm do jogador. Os traços do
   parceiro puxam o filho para o arquétipo dele ao crescer. O ambiente onde
   o filho vive decide o resto, pelo filtro do arquétipo.
+
+### 11.2 A planta da metamorfose (operador, 2026-12-18)
+
+Uma planta rara que permite trocar de espécie. É aceita como coisa
+**natural** daquele mundo, uma metamorfose e não magia. Os animais também a
+usam, mas raramente.
+
+- **O que faz:** devolve quem a come, jogador ou animal, ao **estágio de
+  slime** (bola de pelo). Depois o corpo se refaz num animal pelos sistemas
+  já definidos: o filtro do ambiente vivido, a especialização pelo uso e o
+  relatório. Vale igual para o jogador e para os animais.
+- **Como acontece:** num casulo ou durante o sono, numa toca ou num abrigo
+  parecido. Quem está mudando fica exposto, então o lugar importa.
+- **O que se guarda:** a mente fica (memória, personalidade, filhote e
+  vínculos). O treino se perde: a sintonia e os atributos do corpo velho
+  caem, e o corpo novo precisa ser dominado de novo.
+- **Raridade:** só em **lugares raros**, específicos e escondidos, poucas
+  por região.
+- **Liga com o resto:**
+  - É o mecanismo, dentro do mundo, para trocar de arquétipo (inclusive no
+    modo infinito).
+  - O slime deixa de ser só da linhagem do jogador: qualquer animal que
+    come a planta passa por ele. Os nascimentos da fauna continuam naturais
+    (11.1).
+  - Um animal em metamorfose, encontrado no mundo, é uma cena rara e uma
+    pista sutil.
