@@ -83,6 +83,13 @@ export function irAoEnsaio(gravarSave: () => void, curto = false): void {
   location.assign(urlDoEnsaio(location.href));
 }
 
+/** Sai do ensaio: recarrega o endereço de volta (o save do jogador), ou a página inicial sem plano. */
+export function voltarDoEnsaio(): void {
+  const volta = lerPlano()?.volta ?? new URL(import.meta.env.BASE_URL, location.origin).toString();
+  aba()?.removeItem(CHAVE_PLANO);
+  location.replace(volta);
+}
+
 /** O resultado guardado na aba (o jogo normal mostra e põe no registro). */
 export function resultadoGuardado(): Record<string, unknown> | null {
   try {
@@ -132,6 +139,9 @@ interface Medida {
 }
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
+
+/** Amostras de GPU descartadas no começo de cada medição: o atraso da consulta (o resultado chega alguns quadros depois). */
+const DESCARTE_GPU = 4;
 
 /** O trecho acaba a esta distância do último ponto (m). */
 const CHEGOU_M = 2;
@@ -198,6 +208,11 @@ export class MapaTestes {
 
   /** Tempo da GPU de um quadro (soma dos passes), quando a consulta existe. */
   quadroGpu(ms: number): void {
+    // A consulta chega alguns quadros depois: as primeiras de cada medição ainda são do aquecimento.
+    if ((this.medindo || this.trecho >= 0) && this.gpuDescartar > 0) {
+      this.gpuDescartar--;
+      return;
+    }
     if (this.medindo && Number.isFinite(ms)) this.gpu.push(ms);
     else if (this.trecho >= 0 && Number.isFinite(ms)) this.gpuPercurso.push(ms);
   }
@@ -258,6 +273,7 @@ export class MapaTestes {
       // A medição começa sempre na mesma hora, por mais que o aquecimento tenha levado.
       this.ctx.hora(p.clima.hora);
       this.climaInicio = this.ctx.climaAgora();
+      this.gpuDescartar = DESCARTE_GPU;
     }
     // O intervalo que acaba neste quadro é do quadro anterior: só conta se ele já era medição.
     if (era === 'medir' && fase !== 'aquecer') this.ms.push(intervalo);
@@ -293,6 +309,7 @@ export class MapaTestes {
       this.distancia = 0;
       this.ultimaPos = this.ctx.posicao();
       this.ultimaJanela = this.ctx.janela();
+      this.gpuDescartar = DESCARTE_GPU;
       this.iniciarTrecho(0, agora, p);
       return;
     }
@@ -344,6 +361,8 @@ export class MapaTestes {
 
   private msTrecho: number[] = [];
   private climaInicio: ReturnType<ContextoMapa['climaAgora']> | null = null;
+  /** Amostras de GPU que ainda caem fora (do aquecimento). */
+  private gpuDescartar = 0;
 
   private iniciarTrecho(k: number, agora: number, p: Extract<PassoMapa, { tipo: 'percurso' }>): void {
     this.trecho = k;
@@ -439,9 +458,7 @@ export class MapaTestes {
         this.aoFim(final);
         return;
       }
-      const volta = lerPlano()?.volta ?? new URL(import.meta.env.BASE_URL, location.origin).toString();
-      aba()?.removeItem(CHAVE_PLANO);
-      location.replace(volta);
+      voltarDoEnsaio();
     });
   }
 }

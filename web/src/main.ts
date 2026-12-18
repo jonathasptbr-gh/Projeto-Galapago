@@ -140,7 +140,7 @@ import { ESTADO_AQUECER, definirCompiladorFaltantes, prepararAquecimentos } from
 import { MetricaQuadros } from './metrica_quadros';
 import { MedidorTrabalho } from './medidor_trabalho';
 import { TesteGpuJogo, programasProntos } from './teste_gpu_jogo';
-import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, resultadoGuardado } from './mapa_testes_view';
+import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, resultadoGuardado, voltarDoEnsaio } from './mapa_testes_view';
 import { MedidorStreaming } from './metrica_streaming';
 import {
   arred,
@@ -396,7 +396,8 @@ apagarPreferencia(CHAVE_IMAGEM);
 // ESTILO2 (docs/ESTUDO-ESTILO2.md): xBR e pintura. `?estilo2=` vence o MODO;
 // sem ele, o MODO ARTÍSTICO usa a pintura e o NATURAL o quadro de sempre.
 const estilo2 = new Estilo2(pipeline, rig.focus);
-let modo: NomeModo = modoInicial(location.search, lerPreferencia(CHAVE_MODO));
+// AC21: no ensaio o modo é o padrão (nem a URL nem o guardado do jogador).
+let modo: NomeModo = modoEnsaio() ? modoInicial('', null) : modoInicial(location.search, lerPreferencia(CHAVE_MODO));
 function aplicarModo(): void {
   if (ESTILO2_INICIAL === null) estilo2.usar(modo === 'artistico' ? 'pintura' : 'normal');
   hud.setModo(ROTULO_MODO[modo]);
@@ -930,7 +931,8 @@ function registrarQuadroLento(ms: number): void {
 const PARAMS_DEBUG = new URLSearchParams(location.search);
 /** `?debug=1` abre o painel sempre; sem ele vale o botão das opções. */
 function painelDebugPedido(): boolean {
-  return PARAMS_DEBUG.get('debug') === '1' || lerPreferencia('galapago-debug') === '1';
+  // AC21: no ensaio a preferência do jogador não liga o painel (só a URL, para as provas).
+  return PARAMS_DEBUG.get('debug') === '1' || (!modoEnsaio() && lerPreferencia('galapago-debug') === '1');
 }
 
 function togglePainelDebug(): void {
@@ -1017,6 +1019,10 @@ function lerConfigTeste(chave: string): string | null {
 function configuracaoDeTeste(): Record<string, unknown> {
   return {
     qualidade,
+    modo,
+    painel_debug: !!painelDebug,
+    esperar_gpu: sincronizarGpu,
+    calib: !!painelCalib,
     sub_bosque: CHAO_MATA.fator,
     ...estadoDosTestes(pipeline),
     sombra: { grade: OTIM.encaixeTexel, guardada_px: OTIM.cacheSombra ? AJUSTE_CACHE.atrasoMaxPx : 0, teto: tetoAtual() },
@@ -1073,7 +1079,8 @@ function sincronizarBotoesDebug(): void {
 /** Trabalho por quadro e fps potencial (sem o teto da tela): ver `medidor_trabalho`. */
 const medidorTrabalho = new MedidorTrabalho();
 /** Espera da GPU na medição: `&gpu=1` ou o botão ESPERAR GPU; só age com o painel aberto. */
-let sincronizarGpu = PARAMS_DEBUG.get('gpu') === '1' || lerPreferencia('galapago-debug-gpu') === '1';
+// AC21: no ensaio o ESPERAR GPU guardado pelo jogador não vale (mudaria o tempo do quadro).
+let sincronizarGpu = PARAMS_DEBUG.get('gpu') === '1' || (!modoEnsaio() && lerPreferencia('galapago-debug-gpu') === '1');
 const PIXEL_SYNC = new Uint8Array(4);
 /** TESTE DE GPU (MEDIÇÃO): o jogo parado, uma etapa do desenho desligada por vez (`teste_gpu_jogo`). */
 const testeGpu = new TesteGpuJogo({
@@ -3504,7 +3511,7 @@ function atualizarHudTempo(): void {
 /** Item 5: painel `?calib=1` (valores e saltos de relógio para calibrar no aparelho). */
 let painelCalib: PainelCalibracao | null = null;
 function iniciarCalibracao(): void {
-  if (painelCalib || !calibracaoPedida(location.search, lerPreferencia('galapago-calib'))) return;
+  if (painelCalib || modoEnsaio() || !calibracaoPedida(location.search, lerPreferencia('galapago-calib'))) return;
   painelCalib = criarPainelCalibracao({
     pular: (s) => {
       if (!tempo) return;
@@ -5227,6 +5234,15 @@ async function boot(): Promise<void> {
       el.classList.remove('off');
       el.classList.add('err');
       el.textContent = `ERRO NO PORT\n${err instanceof Error ? err.message : String(err)}`;
+      // AC21: o ensaio que não subiu não prende o jogador (no PWA não há barra de endereço).
+      if (ENSAIO) {
+        const b = document.createElement('button');
+        b.id = 'mapaTestesVoltarErro';
+        b.textContent = 'VOLTAR AO SEU JOGO';
+        b.style.cssText = 'display:block;margin:16px auto 0;font:inherit;padding:8px 14px;pointer-events:auto';
+        b.addEventListener('click', voltarDoEnsaio);
+        el.appendChild(b);
+      }
     }
   }
 }

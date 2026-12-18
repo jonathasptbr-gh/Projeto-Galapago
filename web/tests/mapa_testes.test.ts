@@ -16,12 +16,17 @@ describe('AC21 mapa de testes', () => {
     const est = r.filter((p) => p.tipo === 'estacao');
     expect(est).toHaveLength(cfg.estacoes.length * cfg.climas.length);
     expect(new Set(est.map((p) => (p.tipo === 'estacao' ? p.clima.id : ''))).size).toBe(4);
-    expect(r.at(-2)?.tipo).toBe('percurso');
-    const etapas = r.at(-1);
+    const n = cfg.estacoes.length;
+    // Os secos de cada estação, o percurso, as etapas e a tempestade de todas no fim.
+    expect(r.map((p) => p.tipo)).toEqual([...Array(n * 3).fill('estacao'), 'percurso', 'etapas', ...Array(n).fill('estacao')]);
+    const etapas = r[n * 3 + 1];
     expect(etapas?.tipo === 'etapas' && etapas.estacao.id).toBe('mata');
     expect(etapas?.tipo === 'etapas' && etapas.soEtapas).toBeNull();
-    // A chuva por último em cada estação.
-    expect(est.slice(0, 4).map((p) => (p.tipo === 'estacao' ? p.clima.estado : ''))).toEqual(['limpo', 'neblina', 'limpo', 'tempestade']);
+    expect(est.slice(0, 3).map((p) => (p.tipo === 'estacao' ? p.clima.estado : ''))).toEqual(['limpo', 'neblina', 'limpo']);
+    // Nenhuma medida seca, nem o percurso nem as etapas, depois de uma que molha.
+    const primeiraMolhada = r.findIndex((p) => p.tipo === 'estacao' && p.clima.molha);
+    expect(r.slice(primeiraMolhada).every((p) => p.tipo === 'estacao' && p.clima.molha)).toBe(true);
+    expect(r.slice(primeiraMolhada).map((p) => (p.tipo === 'estacao' ? p.estacao.id : ''))).toEqual(cfg.estacoes.map((e) => e.id));
   });
 
   it('o roteiro é o mesmo a cada vez (repetível)', () => {

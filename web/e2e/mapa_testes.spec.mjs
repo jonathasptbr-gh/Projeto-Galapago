@@ -37,6 +37,7 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   await page.evaluate(() => {
     localStorage.setItem('galapago-teste-sub-bosque', '1');
     localStorage.setItem('galapago-teste-mediump', '0');
+    localStorage.setItem('galapago-debug-gpu', '1');
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await esperarJogo();
@@ -85,6 +86,10 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   expect(m.configuracao.testes.mediump).toBe(true);
   expect(m.configuracao.qualidade).toBe(m.qualidade);
   expect(m.configuracao.sombra).toHaveProperty('teto');
+  // O ESPERAR GPU guardado pelo jogador não vale no ensaio; o modo é o padrão.
+  expect(m.configuracao.esperar_gpu).toBe(false);
+  expect(m.configuracao.calib).toBe(false);
+  expect(m.configuracao.modo).toBe(m.modo);
   // Na volta vale a do jogador.
   await expect(page.locator('#testeSubBosque')).toHaveText('SUB-BOSQUE: 1×');
   await expect(page.locator('#testeMediump')).toHaveText('MEDIUMP: OFF');

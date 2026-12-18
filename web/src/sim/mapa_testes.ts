@@ -15,6 +15,8 @@ export interface ClimaEnsaio {
   /** Estado do `clima.json` forçado (`Clima.forcar`). */
   estado: string;
   hora: number;
+  /** Deixa poças e chão molhado: medido em todas as estações depois do resto (não contamina o seco). */
+  molha?: boolean;
 }
 
 export interface EstacaoEnsaio {
@@ -113,7 +115,11 @@ export function montarRoteiro(cfg: ConfigMapaTestes, curto = false): PassoMapa[]
   const climas = curto ? cfg.climas.filter((c) => cfg.curto.climas.includes(c.id)) : cfg.climas;
   const tempos = curto ? cfg.curto.tempos : cfg.tempos;
   const passos: PassoMapa[] = [];
-  for (const estacao of estacoes) for (const clima of climas) passos.push({ tipo: 'estacao', estacao, clima, tempos });
+  // Os climas secos em cada estação, o percurso e as etapas; os que molham (a
+  // tempestade) depois de tudo, para a água no chão não pesar em nenhuma medida seca.
+  const secos = climas.filter((c) => !c.molha);
+  const molham = climas.filter((c) => c.molha);
+  for (const estacao of estacoes) for (const clima of secos) passos.push({ tipo: 'estacao', estacao, clima, tempos });
   const trechos = curto
     ? cfg.percurso.trechos.map((t) => ({ ...t, max_quadros: Math.min(t.max_quadros, cfg.curto.percurso_max_quadros) }))
     : cfg.percurso.trechos;
@@ -125,6 +131,7 @@ export function montarRoteiro(cfg: ConfigMapaTestes, curto = false): PassoMapa[]
     tempos,
     soEtapas: curto ? cfg.curto.etapas : null,
   });
+  for (const estacao of estacoes) for (const clima of molham) passos.push({ tipo: 'estacao', estacao, clima, tempos });
   return passos;
 }
 

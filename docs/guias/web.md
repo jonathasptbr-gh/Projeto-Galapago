@@ -1389,7 +1389,9 @@ GPU sozinho depende de onde o animal está.
   teste é fixa (`lerConfigTeste`): SUB-BOSQUE 3× (`sub_bosque` do JSON, a mata
   do conceito) e as outras chaves de TESTES DA VERSÃO e SOMBRA (TESTE) no padrão
   do código, sem ler as do jogador (na volta vale a dele); a qualidade é a do
-  jogador. Tudo vai em `configuracao` no resultado. Vida protegida,
+  jogador. Também ficam no padrão o modo, o ESPERAR GPU, o painel de debug
+  (só a URL o liga) e a calib. Tudo vai em `configuracao` no resultado. Se o
+  boot do ensaio falhar, a tela de erro tem VOLTAR AO SEU JOGO. Vida protegida,
   relógio a 1×, câmera automática desligada, animal sem autonomia. No fim,
   no CANCELAR E VOLTAR ou com o app no fundo, o resultado vai para a aba
   (`sessionStorage`) e o jogo recarrega o endereço de volta, que abre o save
@@ -1399,8 +1401,9 @@ GPU sozinho depende de onde o animal está.
   da mata (sub-bosque e moitas), campo florido (o pedaço de 16 m com mais
   flores e sem árvore), beira do lago com árvores (reflexo), salgueiro e rio
   com pedra (na janela seguinte). Cada uma em 4 climas forçados, na primavera
-  (dia 14): dia limpo 10 h, sol baixo com neblina 7 h, noite 23 h e
-  tempestade 15 h (a chuva por último).
+  (dia 14): dia limpo 10 h, sol baixo com neblina 7 h e noite 23 h; a
+  tempestade 15 h (`molha`) vem de todas as estações no fim, depois do percurso
+  e das etapas, para as poças e o chão molhado não pesarem em medida seca.
 - **Para e anda:** em cada estação e clima, aquecimento de 2 s e 30 quadros
   no mínimo, até a janela pronta e os programas compilados (AC17/AC18; teto de
   20 s, `sem_pronto` no resultado), quadros descartados; o relógio volta à
@@ -1413,7 +1416,8 @@ GPU sozinho depende de onde o animal está.
 - **Medida:** o intervalo entre quadros do jogo (o quadro inteiro, como o
   registro) — média, p50, p95, p99, pior e fração acima de 17 e 34 ms — por
   estação × clima, por trecho e no percurso inteiro; a soma dos passes da GPU
-  onde há `EXT_disjoint_timer_query`; `mais_pesada` é a de maior p50.
+  onde há `EXT_disjoint_timer_query`, sem as 4 primeiras amostras de cada
+  medição (a consulta chega atrasada: ainda são do aquecimento); `mais_pesada` é a de maior p50.
 - **Resultado:** `mapa_testes` no COPIAR REGISTRO e o botão COPIAR RESULTADO
   DO MAPA em MEDIÇÃO E TESTES, com versão, build, SHA (`version.json` do CI),
   qualidade, DPR, buffer, `configuracao` (qualidade, sub-bosque, nitidez,
