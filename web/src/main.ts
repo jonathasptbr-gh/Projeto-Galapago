@@ -189,7 +189,7 @@ import climaJson from './data/clima.json';
 import particulasJson from './data/particulas.json';
 import terrenosJson from './data/terrenos.json';
 import estiloJson from './data/estilo.json';
-import { margemDaGramaNaArea, type MargemDaGrama } from './sim/mapa/grama_chunk';
+import { margemDaGramaNaArea, obraMargemDaGrama, type MargemDaGrama } from './sim/mapa/grama_chunk';
 import { feixesDoHorario, lerEstilo } from './estilo';
 import { definirFolhagemT3, falhasDaCopa, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
@@ -460,10 +460,41 @@ function crescerDaGramaEm(x: number, z: number): number {
   const semente = mapaJanela?.semente ?? gerente?.semente ?? 42;
   const chave = `${semente}:${x0}:${z0}`;
   if (!gramaCaptura.has(chave)) {
+    // AC19: a área que o cenário vivo começou termina daqui (mesma conta).
+    const obra = gramaObras.get(chave);
+    gramaObras.delete(chave);
+    let pronta: MargemDaGrama | undefined;
+    if (obra) for (let r = obra.next(); ; r = obra.next()) { if (r.done) { pronta = r.value; break; } }
+    else pronta = margemDaGramaNaArea(x0, z0, 32, 32, semente);
     if (gramaCaptura.size > 256) gramaCaptura.clear();
-    gramaCaptura.set(chave, margemDaGramaNaArea(x0, z0, 32, 32, semente));
+    gramaCaptura.set(chave, pronta);
   }
   return gramaCaptura.get(chave)?.crescer(x, z) ?? 1;
+}
+/** AC19: as áreas de grama em conta, por linhas (`obraMargemDaGrama`), até o cenário vivo as terminar. */
+const gramaObras = new Map<string, Generator<void, MargemDaGrama | undefined, void>>();
+/** AC19: adianta a área de grama do ponto até o relógio `prazo` (ms); `true` quando ela está pronta. */
+function prepararGramaEm(x: number, z: number, prazo: number): boolean {
+  const x0 = Math.floor(x / 32) * 32, z0 = Math.floor(z / 32) * 32;
+  const semente = mapaJanela?.semente ?? gerente?.semente ?? 42;
+  const chave = `${semente}:${x0}:${z0}`;
+  if (gramaCaptura.has(chave)) return true;
+  let obra = gramaObras.get(chave);
+  if (!obra) {
+    if (gramaObras.size > 16) gramaObras.clear();
+    obra = obraMargemDaGrama(x0, z0, 32, 32, semente);
+    gramaObras.set(chave, obra);
+  }
+  do {
+    const r = obra.next();
+    if (r.done) {
+      gramaObras.delete(chave);
+      if (gramaCaptura.size > 256) gramaCaptura.clear();
+      gramaCaptura.set(chave, r.value);
+      return true;
+    }
+  } while (performance.now() < prazo);
+  return false;
 }
 /** As patas que pousaram neste quadro (lidas logo depois do mixer, em `syncViews`). */
 let pousosLobo: PataNoChao[] = [];
@@ -1849,6 +1880,8 @@ const mundoCena: MundoCenaView = {
   ...mundoMicro,
   // R10: as flores ficam dentro da grama local (mais alta na beira).
   grama: crescerDaGramaEm,
+  // AC19: a área de grama nova anda por linhas, em quadros seguidos.
+  prepararGrama: prepararGramaEm,
   // R17 (d): no fundo da cratera a flor e a moita saem, como a grama.
   semPlanta: (x, z) => edicoesRelevo.length > 0 && fundoDeCratera(crateras(edicoesRelevo), x, z),
   tronco: (x, z, raio) => {
@@ -1907,7 +1940,9 @@ function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
     { abalos: abalosMicro, vento: ventoMicro });
   // R18: os abalos foram lidos pelos dois.
   abalosMicro.length = 0;
-  etapa?.(E.agua_cenario);
+  etapa?.(E.vida_cenario);
+  // AC19: a parte da rasteira (o chão das plantas novas e o refazer), medida pelo próprio cenário.
+  desempenho.etapa(E.vida_plantas, cenarioVivo.plantasMs());
 }
 /** E3e: os botões de teste — noite com vagalumes e primavera florida (põem vagalumes, ou borboletas, esquilo e libélula, em volta dela). */
 function ligarBotoesCenario(): void {
@@ -3137,6 +3172,9 @@ function criarCoordenador(
         mapaJanela = j.mapa;
         superficie = j.superficie;
         agua = j.agua;
+        // AC19: o chão das plantas guardado é o do relevo da janela antiga
+        // (crateras fora dela não entravam): relido aos poucos, sem pico.
+        cenarioVivo?.chaoMudou();
         // L4: o fogo troca junto (ver `fogoDoMapa`): o `construir.mundo` deste
         // mapa guardou a vegetação, e o `extras`, o fogo pronto.
         const vegetacao = vegetacaoDoMapa.get(j.mapa);
@@ -3882,7 +3920,8 @@ function loop(now: number): void {
   desempenho.marca(F.refeitos);
   atualizarPrefetch();
   desempenho.marca(F.preparo);
-  // B52: a fase `agua` em etapas (`agua_eventos` … `agua_pocas`), para o registro dizer onde pesou.
+  // AC19: as fases `vida` (etapas `vida_eventos` … `vida_plantas`), `acoes` e
+  // `agua` (`agua_passo`, `agua_pocas`), para o registro dizer onde pesou.
   tEtapaAgua = performance.now();
   // Pulo → vento (habilidade de TESTE do P27): a rajada nasce na decolagem.
   const eventosCorpo = corpo.drenarEventos();
@@ -3899,13 +3938,13 @@ function loop(now: number): void {
   // E3c: a rajada e o esbarrão da corrida derrubam frutos (a batida conta
   // como corrida no quadro em que ela já parou).
   quedaFrutos.quadro(dt, paraCena(corpo.pos), (corpo.correndo() && corpo.emDeslocamento()) || batidaArvore);
-  etapaAgua(E.agua_eventos);
+  etapaAgua(E.vida_eventos);
   // E3d: a microfauna (o pouso do bote e a corrida pegam; insetos ao passar).
   if (!pausa) quadroDaMicrofauna(dt, eventosCorpo);
-  etapaAgua(E.agua_micro);
+  etapaAgua(E.vida_micro);
   // E3e: o cenário vivo (só visual).
   if (!pausa) quadroDoCenario(dt, etapaAgua);
-  etapaAgua(E.agua_mancha);
+  desempenho.marca(F.vida);
   // E2b: o bote que cai sobre a presa a pega (e come); no predador, empurra.
   if (eventosCorpo.includes('bote:acerto:' + ID_BICHO.presa)) perigoView?.esbarrao('presa', 0, 0, 0);
   // E4b-1: o bote, o esbarrão (batida da rota) e o tiro de fogo ferem o caçador.
@@ -3934,7 +3973,8 @@ function loop(now: number): void {
     }
   }
   corpo.drenarDepositos();
-  etapaAgua(E.agua_acoes);
+  desempenho.marca(F.acoes);
+  tEtapaAgua = performance.now();
   rastroDeAgua(dt);
   aguaAcc = Math.min(aguaAcc + dt, 1 / 10);
   let passosAgua = 0;
@@ -4759,6 +4799,11 @@ function iniciarSistemas(copas?: { x: number; z: number; raio: number; topo: num
   // materiais, as variantes do esmaecer) entra neste desenho.
   if (mapaJanela) microfauna ??= criarMicrofaunaView(scene, mapaJanela.semente);
   garantirCenarioVivo();
+  // AC19: as manchas e a rasteira em volta dela já aqui (eram ~95 ms no 1º quadro do jogo).
+  if (cenarioVivo && corpo) {
+    const l = localDe(corpo.pos), e = tempo?.estado();
+    cenarioVivo.antecipar(l.x, l.y, e?.posicaoEstacao ?? e?.estacao ?? 0, mundoCena);
+  }
   pegadasView ??= criarPegadasView();
   pegadasView.aquecer(pipeline.renderer);
   const registrados = prepararAquecimentos(pipeline.renderer);

@@ -36,7 +36,7 @@ import {
 import { pesoCheia } from './sim/chuva_agua';
 import { OTIM } from './otim';
 import { comChavesDaAgua, definesDaAgua, texturaDaCaustica } from './agua_medicao';
-import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, margemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
+import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
   suavizarProfundidade } from './sim/agua_poca';
 import { fluxoVisual, MAX_EPICENTROS_AGUA, PASSO_EPICENTRO, RASTRO_ARRASTO, RASTRO_ONDA_MAX, RASTRO_RAZAO_ONDA,
@@ -1870,7 +1870,44 @@ export function regiaoDaCamera(
 export function geometriaPocas(
   agua: Agua, mapa: MapaGerado, prof: ArrayLike<number> = agua.agua, regiao?: RegiaoPocas,
 ): THREE.BufferGeometry {
-  const { largura, altura } = agua;
+  const obra = obraGeometriaPocas(agua, mapa, prof, regiao);
+  for (;;) {
+    const r = obra.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** AC19: células da lâmina por pedaço da obra (`obraGeometriaPocas`). */
+export const CELULAS_POR_PEDACO_POCAS = 64;
+/** AC19: linhas da grade varridas por pedaço, na procura das células molhadas. */
+export const LINHAS_POR_PEDACO_POCAS = 20;
+
+/**
+ * AC19: a conta de `geometriaPocas` em pedaços (`yield` entre eles): a
+ * varredura em faixas de `LINHAS_POR_PEDACO_POCAS` linhas, os vértices de
+ * `CELULAS_POR_PEDACO_POCAS` células por vez, a margem e a malha. O que a
+ * água muda a cada passo (fluxo, chão, rios, cheia) é copiado no começo,
+ * então a malha sai igual à de uma vez só, feita no instante em que a obra
+ * começou. `prof` não pode mudar enquanto a obra anda (a lâmina não relaxa
+ * a profundidade desenhada no meio dela).
+ */
+export function* obraGeometriaPocas(
+  aguaViva: Agua, mapa: MapaGerado, prof: ArrayLike<number> = aguaViva.agua, regiao?: RegiaoPocas,
+): Generator<void, THREE.BufferGeometry, void> {
+  const { largura, altura } = aguaViva;
+  const nCel = largura * altura;
+  const fluxoX = new Float64Array(nCel), fluxoZ = new Float64Array(nCel);
+  for (let i = 0; i < nCel; i++) {
+    fluxoX[i] = aguaViva.fluxo[i].x;
+    fluxoZ[i] = aguaViva.fluxo[i].y;
+  }
+  const agua = {
+    sobeCheia: aguaViva.sobeCheia,
+    bolsao: aguaViva.bolsao,
+    rios: new Map(aguaViva.rios),
+    rioDeCheia: new Set(aguaViva.rioDeCheia),
+    chao: aguaViva.chao.slice(),
+  };
   const rx0 = regiao?.x0 ?? 0, rz0 = regiao?.z0 ?? 0;
   const rx1 = regiao?.x1 ?? largura, rz1 = regiao?.z1 ?? altura;
   const r = RESOLUCAO_RELEVO;
@@ -1901,7 +1938,9 @@ export function geometriaPocas(
   // profundidade visual ainda molhada conta mesmo se a célula saiu do conjunto
   // ativo da simulação (ela seca aos poucos, sem sumir de um quadro ao outro).
   const celulas = new Set<number>();
+  yield;
   for (let i = 0; i < prof.length; i++) {
+    if (i > 0 && i % (largura * LINHAS_POR_PEDACO_POCAS) === 0) yield;
     if (!(prof[i] > LIMIAR_POCA)) continue;
     const x = i % largura, z = Math.floor(i / largura);
     // A7c: só o que a câmera mostra (a chuva molha a janela inteira).
@@ -1978,8 +2017,8 @@ export function geometriaPocas(
       // A célula fixa guarda a velocidade do rio, não a vazão: o fluxo dela
       // entra pela água fixa (`fluxoFixo`).
       if (!agua.rios.has(i)) {
-        vazaoX += w * agua.fluxo[i].x;
-        vazaoZ += w * agua.fluxo[i].y;
+        vazaoX += w * fluxoX[i];
+        vazaoZ += w * fluxoZ[i];
       }
       pesoNivel += w;
     }
@@ -2073,7 +2112,11 @@ export function geometriaPocas(
     return n;
   };
 
+  yield;
+  let feitas = 0;
   for (const i of celulas) {
+    if (feitas > 0 && feitas % CELULAS_POR_PEDACO_POCAS === 0) yield;
+    feitas++;
     const x = i % largura, z = Math.floor(i / largura);
     for (let sv = 0; sv < r; sv++) {
       for (let su = 0; su < r; su++) {
@@ -2091,6 +2134,7 @@ export function geometriaPocas(
 
   // A7: margem d'água numa treliça densa que cobre os vértices criados (os de
   // fora ficam secos: o molhado mais perto está a mais de meia célula).
+  yield;
   const total = pos.length / 3;
   const margem = new Float32Array(total).fill(-MARGEM_MAX);
   if (indices.length) {
@@ -2107,10 +2151,14 @@ export function geometriaPocas(
       grade[j] = profMargem[k];
       pesos[j] = empocada[k];
     }
-    const d = margemDaGrade(suavizarProfundidade(grade, pesos, lado, linhas), lado, linhas, 1 / r);
+    yield;
+    const suave = suavizarProfundidade(grade, pesos, lado, linhas);
+    yield;
+    const d = yield* obraMargemDaGrade(suave, lado, linhas, 1 / r);
     for (let k = 0; k < total; k++) margem[k] = d[(chaves[2 * k + 1] - v0) * lado + chaves[2 * k] - u0];
   }
 
+  yield;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(cores, 4));
@@ -2119,7 +2167,9 @@ export function geometriaPocas(
   geo.setAttribute('fluxoAgua', new THREE.Float32BufferAttribute(fluxos, 4));
   geo.setAttribute('turvoAgua', new THREE.Float32BufferAttribute(turvos, 1));
   geo.setIndex(indices);
+  yield;
   if (indices.length) geo.computeVertexNormals();
+  yield;
   geo.computeBoundingSphere();
   return geo;
 }
@@ -2131,10 +2181,18 @@ function temPoca(prof: ArrayLike<number>): boolean {
 }
 
 /** Uma lâmina da janela, reescrita só quando a simulação muda de versão. */
-export function criarPocas(grupo: THREE.Object3D): {
+/** AC19: tempo (ms) de obra da malha das poças por quadro (pelo menos um pedaço). */
+export const ORCAMENTO_POCAS_MS = 3;
+
+export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number; relogio?: () => number } = {}): {
   atualizar(agua: Agua, mapa: MapaGerado, dt: number, regiao?: RegiaoPocas): void;
   dispose(): void;
+  /** AC19: pedaços de obra feitos, quadros com obra e o maior número de pedaços num quadro. */
+  readonly estado: { pedacos: number; quadros: number; maiorPorQuadro: number };
 } {
+  const orcamentoMs = opcoes.orcamentoMs ?? ORCAMENTO_POCAS_MS;
+  const relogio = opcoes.relogio ?? ((): number => performance.now());
+  const estado = { pedacos: 0, quadros: 0, maiorPorQuadro: 0 };
   // A7: o mesmo material com contorno dos lagos e rios (linha d'água, A2, R2,
   // B2, fluidez), o mesmo programa: os perfis só trocam uniforms.
   const material = materialAguaRasa([RASA, FUNDA], { contorno: true });
@@ -2166,23 +2224,60 @@ export function criarPocas(grupo: THREE.Object3D): {
   let ultimaRegiao: RegiaoPocas | undefined;
   const mesmaRegiao = (a?: RegiaoPocas, b?: RegiaoPocas): boolean =>
     a === b || (!!a && !!b && a.x0 === b.x0 && a.z0 === b.z0 && a.x1 === b.x1 && a.z1 === b.z1);
-  const refazer = (agua: Agua, mapa: MapaGerado, regiao?: RegiaoPocas): void => {
+  /**
+   * AC19: a malha nova em obra (`obraGeometriaPocas`), uns pedaços por
+   * quadro até `orcamentoMs`; a lâmina de antes fica à vista até ela acabar.
+   */
+  let obra: Generator<void, THREE.BufferGeometry, void> | null = null;
+  const trocar = (geo: THREE.BufferGeometry): void => {
     mesh.geometry.dispose();
-    mesh.geometry = geometriaPocas(agua, mapa, visual, regiao);
+    mesh.geometry = geo;
     mostrarSeTem();
+  };
+  const anotar = (agua: Agua, mapa: MapaGerado, regiao?: RegiaoPocas): void => {
     ultimaAgua = agua;
     ultimoMapa = mapa;
     ultimaVersao = agua.versao;
     ultimaRegiao = regiao && { ...regiao };
   };
+  const avancar = (): void => {
+    if (!obra) return;
+    const prazo = relogio() + orcamentoMs;
+    let pedacos = 0;
+    do {
+      const r = obra.next();
+      pedacos++;
+      if (r.done) {
+        obra = null;
+        trocar(r.value);
+        break;
+      }
+    } while (relogio() < prazo);
+    estado.pedacos += pedacos;
+    estado.quadros++;
+    estado.maiorPorQuadro = Math.max(estado.maiorPorQuadro, pedacos);
+  };
+  const refazer = (agua: Agua, mapa: MapaGerado, regiao?: RegiaoPocas): void => {
+    obra?.return(undefined as unknown as THREE.BufferGeometry);
+    obra = null;
+    trocar(geometriaPocas(agua, mapa, visual, regiao));
+    anotar(agua, mapa, regiao);
+  };
   return {
+    estado,
     atualizar(agua, mapa, dt, regiao): void {
       acumulado += Math.max(0, dt);
       if (ultimaAgua !== agua || ultimoMapa !== mapa || visual.length !== agua.agua.length) {
         // Janela nova: parte da água que ela já tem (sem encher do zero).
+        // A malha velha é da janela antiga: a nova sai inteira, já.
         visual = Float32Array.from(agua.agua);
         acumulado = 0;
         refazer(agua, mapa, regiao);
+        return;
+      }
+      // AC19: com obra andando, a profundidade desenhada não relaxa (a obra a lê).
+      if (obra) {
+        avancar();
         return;
       }
       // A câmera mostrou células novas: a malha acompanha já.
@@ -2200,9 +2295,14 @@ export function criarPocas(grupo: THREE.Object3D): {
         ultimaRegiao = regiao && { ...regiao };
         return;
       }
-      refazer(agua, mapa, regiao);
+      // AC19: em pedaços (antes, a malha inteira neste quadro: até ~27 ms no S24 na tempestade).
+      obra = obraGeometriaPocas(agua, mapa, visual, regiao);
+      anotar(agua, mapa, regiao);
+      avancar();
     },
     dispose(): void {
+      obra?.return(undefined as unknown as THREE.BufferGeometry);
+      obra = null;
       grupo.remove(mesh);
       mesh.geometry.dispose();
       material.dispose();

@@ -54,6 +54,29 @@ export interface MundoCenaView extends MundoCena {
    * sub-bosque e árvore também saem). Sem ele, fica em todo lugar.
    */
   semPlanta?(x: number, z: number): boolean;
+  /**
+   * AC19: adianta a conta da grama da área do ponto até o relógio `prazo`
+   * (ms); `true` quando ela está pronta (`grama` ali não custa mais). Sem
+   * ele, a grama sai inteira na 1ª consulta.
+   */
+  prepararGrama?(x: number, z: number, prazo: number): boolean;
+}
+
+/**
+ * AC19: o preparo do chão das plantas novas, por quadro. O cenário vivo lê o
+ * chão (altura, grama, cratera) das plantas que entram na lista aos poucos —
+ * no máximo `orcamentoMs` por quadro (pelo menos uma planta ou uma linha da
+ * grama) — e só redesenha a rasteira quando todas estão prontas; até lá fica
+ * o desenho anterior. `relogio` é o de `performance.now()` (o teste troca).
+ */
+export const PREPARO_PLANTAS = {
+  orcamentoMs: 2,
+  /** Além de `flor_perto_m`, quanto a folhagem já entra preparada (m; > a diagonal da célula de 5 m). */
+  folga_m: 8,
+};
+export interface OpcoesCenarioView {
+  orcamentoMs?: number;
+  relogio?: () => number;
 }
 
 /** Grama abaixo deste crescer não nasce (o `GRAMA_SOME` do `grama_lote`). */
@@ -212,6 +235,13 @@ export interface CenarioVivoView {
    * seres no próximo quadro (antes a flor ficava no ar sobre a cratera).
    */
   chaoMudou(): void;
+  /**
+   * AC19: monta as manchas e a rasteira em volta de `(x, z)` de uma vez (a
+   * abertura, atrás da tela de carregamento): o 1º quadro do jogo já as acha.
+   */
+  antecipar(x: number, z: number, posicao: number, m: MundoCenaView): void;
+  /** AC19: ms da rasteira no último quadro (o chão das plantas novas e o refazer), para o registro (`vida_plantas`). */
+  plantasMs(): number;
   readonly sim: CenarioVivo;
   estado(): Record<string, unknown>;
 }
@@ -442,8 +472,9 @@ function comVentoDaFlor(mat: THREE.MeshLambertMaterial, vento: VentoDaRasteira, 
   mat.customProgramCacheKey = () => 'cenario-rasteira-vento-r17';
 }
 
-export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?: VentoDaRasteira): CenarioVivoView {
+export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?: VentoDaRasteira, opcoes: OpcoesCenarioView = {}): CenarioVivoView {
   const sim = new CenarioVivo(semente);
+  const relogio = opcoes.relogio ?? ((): number => performance.now());
   // FL1: o teto da rasteira cresce com o fator do chão da mata (lido ao criar, depois do `main` fixá-lo).
   const MAX_PLANTAS = maxPlantasCena();
   const MAX_PONTOS = MAX + MAX_PLANTAS;
@@ -560,10 +591,46 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     alvo.cor[i * 3] = cor.r * k; alvo.cor[i * 3 + 1] = cor.g * k; alvo.cor[i * 3 + 2] = cor.b * k;
   };
 
+  /**
+   * AC19: o chão das plantas da lista nova, aos poucos (`PREPARO_PLANTAS`).
+   * O cache do chão não é mais zerado a cada lista: a planta da mancha é o
+   * mesmo objeto (guardado em `sim.manchas`) e o chão dela só muda com o
+   * relevo (`chaoMudou`). `true` quando a lista inteira está pronta.
+   */
+  let versaoPreparo = -1, iPreparo = 0, msPlantas = 0;
+  const preparo = { quadros: 0, plantas: 0, maiorPorQuadro: 0 };
+  const prepararPlantas = (j: JogadorMicro, m: MundoCenaView, orcamentoMs: number): boolean => {
+    if (versaoPreparo !== sim.versaoPlantas) {
+      versaoPreparo = sim.versaoPlantas;
+      iPreparo = 0;
+    }
+    const lista = sim.plantas;
+    const prazo = relogio() + orcamentoMs;
+    const alcance = D.flor_perto_m + PREPARO_PLANTAS.folga_m;
+    let feitas = 0;
+    let pronta = true;
+    for (; iPreparo < lista.length; iPreparo++) {
+      const p = lista[iPreparo];
+      if (chaoPlantas.has(p) || (!p.flor && Math.hypot(p.x - j.x, p.z - j.z) > alcance)) continue;
+      if (feitas > 0 && relogio() >= prazo) { pronta = false; break; }
+      // A área de grama nova é a conta cara: ela anda por linhas, e a planta espera.
+      if (m.prepararGrama && !m.prepararGrama(p.x, p.z, prazo)) { pronta = false; feitas++; break; }
+      chaoPlanta(p, m);
+      feitas++;
+    }
+    if (feitas > 0) {
+      preparo.quadros++;
+      preparo.plantas += feitas;
+      preparo.maiorPorQuadro = Math.max(preparo.maiorPorQuadro, feitas);
+    }
+    return pronta;
+  };
+
   /** A rasteira de perto e as flores de longe (pontos): só quando a lista muda ou ela anda 1,5 m. */
-  const refazerPlantas = (j: JogadorMicro, m: MundoCenaView): void => {
+  const refazerPlantas = (j: JogadorMicro, m: MundoCenaView, orcamentoMs: number): void => {
     if (sim.versaoPlantas === versaoDesenhada && Math.hypot(j.x - refX, j.z - refZ) < 1.5) return;
-    if (sim.versaoPlantas !== versaoDesenhada) chaoPlantas = new WeakMap();
+    // AC19: lista nova — o desenho anterior fica até o chão de todas estar lido.
+    if (sim.versaoPlantas !== versaoDesenhada && !prepararPlantas(j, m, orcamentoMs)) return;
     versaoDesenhada = sim.versaoPlantas;
     refX = j.x;
     refZ = j.z;
@@ -614,7 +681,9 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       // R10: borboleta e libélula no tamanho novo (fixo desde o R19).
       const kb = BN.x;
       sim.passo(dt, j, ctx, m, fugindo, extra);
-      refazerPlantas(j, m);
+      const tPlantas = relogio();
+      refazerPlantas(j, m, opcoes.orcamentoMs ?? PREPARO_PLANTAS.orcamentoMs);
+      msPlantas = relogio() - tPlantas;
       if (alturas.size > MAX * 4) alturas.clear();
       let nf = 0, na = 0, np = pontosPlantas, nl = 0;
       /** `cor2` a 2ª cor do desenho; `metade` a do atlas (0 borboleta, 1 libélula). */
@@ -790,9 +859,15 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       chaoPlantas = new WeakMap();
       alturas.clear();
       versaoDesenhada = -1;
+      versaoPreparo = -1;
     },
+    antecipar(x, z, posicao, m) {
+      sim.prepararManchas(x, z, m, posicao);
+      refazerPlantas({ x, z, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false }, m, Infinity);
+    },
+    plantasMs: () => msPlantas,
     estado() {
-      return { ...sim.estado(), desenho: { ...ultimos } };
+      return { ...sim.estado(), desenho: { ...ultimos }, preparo: { ...preparo, pontosPlantas } };
     },
   };
 }

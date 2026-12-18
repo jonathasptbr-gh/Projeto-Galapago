@@ -112,7 +112,8 @@ describe('A7b — malha das poças: cache e profundidade visual', () => {
   it('a poça nova aparece aos poucos e a que secou não some num quadro', () => {
     const { mapa, g } = cena();
     const grupo = new THREE.Group();
-    const pocas = criarPocas(grupo);
+    // AC19: sem orçamento, cada refazer sai inteiro no quadro (o teste olha a malha logo depois).
+    const pocas = criarPocas(grupo, { orcamentoMs: Infinity });
     const malha = grupo.children[0] as THREE.Mesh;
     pocas.atualizar(g, mapa, 0);
     expect(malha.geometry.getIndex()?.count ?? 0).toBe(0);

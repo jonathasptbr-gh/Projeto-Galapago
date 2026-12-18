@@ -85,11 +85,13 @@ buffers/texturas criados e programas ligados. O JSON do GRAVAR DADOS ganha
 máx. de 10 s e da sessão), `gpu_passes` (só com a extensão de timer),
 `serie` (a cada 10 s, 30 min) e, em cada troca, `fases_preparo`/`fases_pos`.
 A fase `luz_agua` sai também em etapas (B39): `agua_luz`, `agua_fluidez`
-(com `agua_bocas` dentro) e `agua_neblina`. A fase `agua` (B52) sai em
-`agua_eventos` (eventos do corpo, frutos, batida na árvore), `agua_micro`
-(microfauna), `agua_cenario` (cenário vivo), `agua_mancha` (mancha dos
-vivos, R14b), `agua_acoes` (bote, ferida, cratera, impactos), `agua_passo`
-(rastro, chuva e `Agua.passo`) e `agua_pocas` (poças e cheia), no
+(com `agua_bocas` dentro) e `agua_neblina`. AC19: a antiga fase `agua`
+(B52) virou três — **`vida`** em `vida_eventos` (eventos do corpo, frutos,
+batida na árvore), `vida_micro` (microfauna), `vida_cenario` (cenário vivo)
+e `vida_plantas` (dentro dele, a rasteira: o chão das plantas novas e o
+refazer); **`acoes`** (bote, ferida, cratera, impactos); e **`agua`** em
+`agua_passo` (rastro, chuva e `Agua.passo`) e `agua_pocas` (poças e cheia;
+saiu a `agua_mancha`, vazia desde o RT1), no
 `etapas_streaming` do registro, nas fases de cada quadro lento e no `lento`
 de cada troca.
 `quadros_lentos` passa a > 34 ms (40 últimos) com as fases do quadro anterior,

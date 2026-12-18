@@ -1,0 +1,251 @@
+/**
+ * AC19 — picos de CPU: o cenário vivo e as poças em pedaços, com o mesmo
+ * resultado de antes (feito de uma vez), e cada pedaço pequeno.
+ */
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import aguaJson from '../src/data/agua.json';
+import { campoAguaDaJanela, origemDoSelo } from '../src/mundo_chunks';
+import { SEMENTE_MUNDO } from '../src/sim/mapa/campo';
+import { gerarJanela } from '../src/sim/mapa/janela';
+import {
+  CELULAS_POR_PEDACO_POCAS, LINHAS_POR_PEDACO_POCAS, criarPocas, geometriaPocas, obraGeometriaPocas,
+} from '../src/agua_relevo_view';
+import { chover } from '../src/sim/chuva_agua';
+import { margemDaGramaNaArea, obraMargemDaGrama } from '../src/sim/mapa/grama_chunk';
+import { aguaFixaEm } from '../src/sim/mapa/relevo';
+import { PREPARO_PLANTAS, criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
+import type { JogadorMicro } from '../src/sim/microfauna';
+import type { Agua } from '../src/sim/agua';
+
+/** Os atributos e o índice da malha, para comparar bit a bit. */
+function assinatura(g: THREE.BufferGeometry): string[] {
+  const out: string[] = [];
+  for (const nome of Object.keys(g.attributes).sort()) out.push(nome, Array.from(g.getAttribute(nome).array as ArrayLike<number>).join(','));
+  out.push('index', Array.from(g.index?.array ?? []).join(','));
+  return out;
+}
+
+/** A janela do selo depois de `s` segundos de tempestade (chuva 1). */
+function tempestade(s: number): { agua: Agua; mapa: ReturnType<typeof gerarJanela>; passo: number } {
+  const [ox, oz] = origemDoSelo(SEMENTE_MUNDO);
+  const mapa = gerarJanela(ox, oz, SEMENTE_MUNDO);
+  const agua = campoAguaDaJanela(mapa, aguaJson);
+  let passo = 0;
+  for (; passo < s * 30; passo++) { chover(agua, 1, 1 / 30, passo); agua.passo(1 / 30); }
+  return { agua, mapa, passo };
+}
+
+describe('AC19 — poças em pedaços', () => {
+  const { agua, mapa, passo: p0 } = tempestade(60);
+  const regiao = { x0: 16, z0: 20, x1: 64, z1: 60 };
+
+  it('a obra dá a mesma malha da conta de uma vez, mesmo com a água andando entre os pedaços', () => {
+    const prof = Float32Array.from(agua.agua);
+    const ref = geometriaPocas(agua, mapa, prof, regiao);
+    expect(ref.getAttribute('position').count).toBeGreaterThan(1000);
+    const obra = obraGeometriaPocas(agua, mapa, prof, regiao);
+    let passo = p0, pedacos = 0, maiorMs = 0, totalMs = 0;
+    let geo: THREE.BufferGeometry | null = null;
+    for (;;) {
+      const t = performance.now();
+      const r = obra.next();
+      const ms = performance.now() - t;
+      pedacos++;
+      totalMs += ms;
+      maiorMs = Math.max(maiorMs, ms);
+      if (r.done) { geo = r.value; break; }
+      // Entre dois quadros a chuva e a água andam (fluxo, cheia).
+      chover(agua, 1, 1 / 30, passo++);
+      agua.passo(1 / 30);
+    }
+    expect(assinatura(geo)).toEqual(assinatura(ref));
+    // Muitos pedaços; o maior é uma fração pequena do todo (o tempo só informa).
+    expect(pedacos).toBeGreaterThan(20);
+    console.log(`AC19 poças: ${pedacos} pedaços, total ${totalMs.toFixed(1)} ms, maior ${maiorMs.toFixed(2)} ms (Node)`);
+  });
+
+  it('cada pedaço tem no máximo CELULAS_POR_PEDACO_POCAS células (ou LINHAS_POR_PEDACO_POCAS linhas)', () => {
+    // Conta as células visitadas entre dois `next`: o anel de cada célula molhada lê a profundidade dela.
+    let lidas = 0;
+    const prof = new Proxy(Float32Array.from(agua.agua), {
+      get(alvo, k) {
+        if (typeof k === 'string' && /^\d+$/.test(k)) lidas++;
+        const v = Reflect.get(alvo, k);
+        return typeof v === 'function' ? v.bind(alvo) : v;
+      },
+    }) as unknown as Float32Array;
+    const obra = obraGeometriaPocas(agua, mapa, prof, regiao);
+    let maior = 0;
+    for (let r = obra.next(); !r.done; r = obra.next()) {
+      maior = Math.max(maior, lidas);
+      lidas = 0;
+    }
+    // Na varredura, uma leitura por célula de LINHAS linhas; nos vértices, até 4 vizinhos × 9 vértices por célula.
+    expect(maior).toBeLessThanOrEqual(Math.max(agua.largura * LINHAS_POR_PEDACO_POCAS * 2, CELULAS_POR_PEDACO_POCAS * 9 * 4 * 3));
+  });
+
+  it('a lâmina: com orçamento zero, um pedaço por quadro, e a malha antiga fica até a nova ficar pronta', () => {
+    const cena = new THREE.Group();
+    const pocas = criarPocas(cena, { orcamentoMs: 0 });
+    pocas.atualizar(agua, mapa, 0, regiao);
+    const mesh = cena.getObjectByName('pocas_relevo') as THREE.Mesh;
+    const primeira = mesh.geometry;
+    // Janela nova: a malha sai inteira no mesmo quadro (como antes).
+    expect(primeira.getAttribute('position').count).toBeGreaterThan(1000);
+    let passo = p0 + 1000;
+    for (let k = 0; k < 10; k++) { chover(agua, 1, 1 / 30, passo++); agua.passo(1 / 30); }
+    let quadros = 0;
+    let trocou = false;
+    while (!trocou && quadros < 500) {
+      pocas.atualizar(agua, mapa, 1 / 60, regiao);
+      quadros++;
+      trocou = mesh.geometry !== primeira;
+      chover(agua, 1, 1 / 30, passo++);
+      agua.passo(1 / 30);
+    }
+    expect(trocou).toBe(true);
+    expect(pocas.estado.maiorPorQuadro).toBe(1);
+    expect(pocas.estado.quadros).toBeGreaterThan(20);
+    pocas.dispose();
+  });
+});
+
+describe('AC19 — a grama da beira por linhas', () => {
+  it('a obra dá a mesma margem que a conta de uma vez, uma linha da grade por pedaço', () => {
+    const [ox, oz] = origemDoSelo(SEMENTE_MUNDO);
+    let comparadas = 0;
+    for (let a = -3; a <= 3 && comparadas < 2; a++) for (let b = -3; b <= 3 && comparadas < 2; b++) {
+      const x0 = Math.floor(ox / 32) * 32 + a * 32, z0 = Math.floor(oz / 32) * 32 + b * 32;
+      const ref = margemDaGramaNaArea(x0, z0, 32, 32, SEMENTE_MUNDO);
+      if (!ref) continue;
+      const obra = obraMargemDaGrama(x0, z0, 32, 32, SEMENTE_MUNDO);
+      let pedacos = 0;
+      let r = obra.next();
+      for (; !r.done; r = obra.next()) pedacos++;
+      const nova = r.value!;
+      expect(pedacos).toBe(33);
+      for (let i = 0; i < 400; i++) {
+        const x = x0 + ((i * 7.31) % 32), z = z0 + ((i * 3.77) % 32);
+        expect(nova.crescer(x, z)).toBe(ref.crescer(x, z));
+        expect(nova.perto(x, z)).toBe(ref.perto(x, z));
+        expect(nova.gastar(x, z)).toBe(ref.gastar(x, z));
+      }
+      comparadas++;
+    }
+    expect(comparadas).toBe(2);
+    expect(aguaFixaEm).toBeTypeOf('function');
+  });
+});
+
+describe('AC19 — cenário vivo sem o pico', () => {
+  const jog = (x: number, z = 0): JogadorMicro => ({ x, z, movendo: true, correndo: true, noAr: false, nadando: false, escondida: false });
+  const ctx = { posicao: 0.3, noite: false };
+  /** Um mundo de campo com chão ondulado e grama variando; conta as leituras do chão e os passos da grama. */
+  const mundo = () => {
+    const conta = { altura: 0, chao: 0, passosGrama: 0 };
+    const prontas = new Map<string, number>();
+    const area = (x: number, z: number): string => `${Math.floor(x / 32)},${Math.floor(z / 32)}`;
+    const m: MundoCenaView = {
+      prof: () => 0,
+      bioma: () => 'planicie',
+      junco: () => null,
+      tronco: () => null,
+      altura: (x, z) => { conta.altura++; return 0.3 * Math.sin(x * 0.37) + 0.2 * Math.cos(z * 0.21); },
+      grama: (x, z) => { prontas.set(area(x, z), 4); return 1 + 0.3 * Math.sin(x * 1.3 + z * 0.7); },
+      // A área nova precisa de 4 passos (como as linhas da margem da grama).
+      // Uma leitura do chão de planta = uma consulta de cratera (`semPlanta`).
+      semPlanta: () => { conta.chao++; return false; },
+      prepararGrama: (x, z, prazo) => {
+        const k = area(x, z);
+        do {
+          const n = prontas.get(k) ?? 0;
+          if (n >= 4) return true;
+          conta.passosGrama++;
+          prontas.set(k, n + 1);
+        } while (performance.now() < prazo);
+        return (prontas.get(k) ?? 0) >= 4;
+      },
+    };
+    return { m, conta };
+  };
+  /** A rasteira e as flores de longe (o começo do buffer de pontos; o resto são os seres, que voam). */
+  const desenho = (cena: THREE.Scene, v: { estado(): Record<string, unknown> }): string[] => {
+    const r = cena.getObjectByName('cenario-rasteira') as THREE.InstancedMesh;
+    const p = cena.getObjectByName('cenario-pontos') as THREE.Points;
+    const pos = p.geometry.getAttribute('position');
+    const n = (v.estado().preparo as { pontosPlantas: number }).pontosPlantas;
+    return [
+      String(r.count),
+      Array.from(r.instanceMatrix.array.slice(0, r.count * 16)).join(','),
+      Array.from(r.instanceColor!.array.slice(0, r.count * 3)).join(','),
+      Array.from((r.geometry.getAttribute('aRasteira').array as Float32Array).slice(0, r.count * 2)).join(','),
+      Array.from((pos.array as Float32Array).slice(0, n * 3)).join(','),
+    ];
+  };
+
+  it('com orçamento zero: uma planta (ou um passo da grama) por quadro, e o desenho final igual ao de uma vez', () => {
+    const a = mundo(), b = mundo();
+    const cenaA = new THREE.Scene(), cenaB = new THREE.Scene();
+    const lenta = criarCenarioVivoView(cenaA, 7, undefined, { orcamentoMs: 0 });
+    const inteira = criarCenarioVivoView(cenaB, 7, undefined, { orcamentoMs: Infinity });
+    inteira.quadro(0.016, jog(3), ctx, b.m, []);
+    const plantas = inteira.sim.plantas.length;
+    expect(plantas).toBeGreaterThan(100);
+    let quadros = 0, maiorAltura = 0, maiorGrama = 0;
+    // Até o desenho aparecer, ela segue vazia; cada quadro lê no máximo um chão.
+    for (; quadros < 5000; quadros++) {
+      const h0 = a.conta.chao, g0 = a.conta.passosGrama;
+      lenta.quadro(0.016, jog(3), ctx, a.m, []);
+      maiorAltura = Math.max(maiorAltura, a.conta.chao - h0);
+      maiorGrama = Math.max(maiorGrama, a.conta.passosGrama - g0);
+      if ((cenaA.getObjectByName('cenario-rasteira') as THREE.InstancedMesh).count > 0) break;
+    }
+    expect(maiorAltura).toBeLessThanOrEqual(1);
+    expect(maiorGrama).toBeLessThanOrEqual(1);
+    expect(quadros).toBeGreaterThan(plantas / 3);
+    expect(desenho(cenaA, lenta)).toEqual(desenho(cenaB, inteira));
+  });
+
+  it('andando: o chão já lido não é relido; só as plantas novas, e o desenho segue o de uma vez', () => {
+    const a = mundo(), b = mundo();
+    const cenaA = new THREE.Scene(), cenaB = new THREE.Scene();
+    const lenta = criarCenarioVivoView(cenaA, 11);
+    const inteira = criarCenarioVivoView(cenaB, 11, undefined, { orcamentoMs: Infinity });
+    lenta.antecipar(0, 0, ctx.posicao, a.m);
+    // A de referência monta a lista no mesmo lugar (a ordem das plantas é a da distância a ele).
+    inteira.quadro(1 / 60, jog(0), ctx, b.m, []);
+    expect(desenho(cenaA, lenta)).toEqual(desenho(cenaB, inteira));
+    const lidas0 = a.conta.chao;
+    expect(lidas0).toBeGreaterThan(100);
+    for (let k = 1; k <= 12; k++) {
+      const x = k * 2.5;
+      const antes = a.conta.chao;
+      // Quadros bastantes para o preparo acabar (orçamento padrão) e um `refaz_s` passar.
+      for (let q = 0; q < 90; q++) lenta.quadro(1 / 60, jog(x), ctx, a.m, []);
+      for (let q = 0; q < 90; q++) inteira.quadro(1 / 60, jog(x), ctx, b.m, []);
+      // Antes do AC19 cada lista nova relia o chão das ~centenas de plantas.
+      expect(a.conta.chao - antes).toBeLessThan(lidas0 / 2);
+      expect(desenho(cenaA, lenta)).toEqual(desenho(cenaB, inteira));
+    }
+    expect(PREPARO_PLANTAS.orcamentoMs).toBeGreaterThan(0);
+  });
+
+  it('o chão que muda (cratera, troca de janela) é relido, aos poucos', () => {
+    const a = mundo();
+    const cena = new THREE.Scene();
+    const v = criarCenarioVivoView(cena, 3, undefined, { orcamentoMs: 0 });
+    v.antecipar(0, 0, ctx.posicao, a.m);
+    const n = (cena.getObjectByName('cenario-rasteira') as THREE.InstancedMesh).count;
+    expect(n).toBeGreaterThan(0);
+    const antes = desenho(cena, v);
+    v.chaoMudou();
+    const h0 = a.conta.chao;
+    v.quadro(0.016, jog(0), ctx, a.m, []);
+    // Um quadro lê um chão e o desenho anterior fica.
+    expect(a.conta.chao - h0).toBe(1);
+    expect(desenho(cena, v)).toEqual(antes);
+    for (let q = 0; q < 3000 && a.conta.chao - h0 < n; q++) v.quadro(0.016, jog(0), ctx, a.m, []);
+    expect(a.conta.chao - h0).toBeGreaterThanOrEqual(n);
+  });
+});

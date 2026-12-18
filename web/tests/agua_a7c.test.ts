@@ -174,7 +174,8 @@ describe('A7c — lâmina só no recorte da câmera', () => {
     expect(meia).toBeGreaterThan(0);
     expect(meia).toBeLessThan(toda * 0.6);
     const grupo = new THREE.Group();
-    const pocas = criarPocas(grupo);
+    // AC19: sem orçamento, cada refazer sai inteiro no quadro (o teste olha a malha logo depois).
+    const pocas = criarPocas(grupo, { orcamentoMs: Infinity });
     const mesh = grupo.children[0] as THREE.Mesh;
     pocas.atualizar(g, mapa, 0, { x0: 0, z0: 0, x1: 8, z1: 4 });
     const n1 = mesh.geometry.getIndex()!.count;

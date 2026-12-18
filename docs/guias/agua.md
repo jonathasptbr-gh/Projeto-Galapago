@@ -856,7 +856,11 @@ igual ou melhor.
   pedra/tronco (A5) desenhavam círculos parados na água.
 - **Borda estável.** `criarPocas` desenha uma profundidade visual que segue a
   da simulação com constante de 0,8 s (`relaxarProfundidade`; a célula fixa
-  copia direto) e refaz a malha a cada 0,15 s. O pulso da chuva (1/9 da área
+  copia direto) e refaz a malha a cada 0,15 s (AC19: em pedaços,
+  `obraGeometriaPocas`, até 3 ms por quadro; a lâmina anterior fica até a
+  nova acabar, e o que a água muda no meio — fluxo, chão, rios, cheia — é
+  copiado no começo, então a malha é a mesma de uma vez; a troca de janela
+  ainda a faz inteira). O pulso da chuva (1/9 da área
   por passo) não chega à borda, e a água que seca some aos poucos. A linha
   d'água fica em 6 mm (era 3): a película da chuva é chão molhado (a umidade
   já escurece), não lâmina.

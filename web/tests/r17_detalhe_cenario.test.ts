@@ -137,7 +137,8 @@ describe('R17 — geometria e custo', () => {
 
   it('o miolo de cada flor é o da espécie', () => {
     const cena = new THREE.Scene();
-    const v = criarCenarioVivoView(cena, 9);
+    // AC19: sem orçamento, o desenho sai no 1º quadro.
+    const v = criarCenarioVivoView(cena, 9, undefined, { orcamentoMs: Infinity });
     const m = { ...mundo(), grama: () => 1 };
     v.sim.refazer(-100, 0, m, dia);
     v.quadro(0.016, jog({ x: -100 }), dia, m, []);
@@ -218,7 +219,8 @@ describe('R17 — movimento', () => {
 describe('R17 (d) — flores na cratera', () => {
   it('o chão muda: a flor desce ao chão novo; no fundo da cratera ela sai', () => {
     const cena = new THREE.Scene();
-    const v = criarCenarioVivoView(cena, 9);
+    // AC19: sem orçamento, o chão relido sai no mesmo quadro (no jogo, aos poucos: ac19_picos_cpu).
+    const v = criarCenarioVivoView(cena, 9, undefined, { orcamentoMs: Infinity });
     let fundo = 0;
     let cratera = false;
     const m: MundoCenaView = {

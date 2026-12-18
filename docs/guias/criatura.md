@@ -979,6 +979,18 @@ em [`cenario_vivo_view.ts`](../../web/src/cenario_vivo_view.ts); ligação no
   folhagem rasteira (verde; parda no outono e no inverno). Nada na água.
   Na **virada** (AC10) cada célula passa à estação nova no seu ponto da rampa
   (`posicaoEstacao`).
+- **Sem pico de CPU (AC19).** O chão de cada planta (altura, grama da beira,
+  cratera) fica guardado entre as listas (a planta da mancha é o mesmo
+  objeto); só a troca de janela e a edição do relevo (`chaoMudou`) o relêem.
+  A lista nova é preparada aos poucos (`PREPARO_PLANTAS`: até 2 ms por
+  quadro, ao menos uma planta ou uma linha da grama) e a rasteira só é
+  redesenhada com todas prontas — até lá fica o desenho anterior. A área de
+  32 m da grama da beira, a conta cara, anda por linhas
+  (`obraMargemDaGrama`, `prepararGrama` no `main`). Na abertura, manchas e
+  rasteira saem atrás da tela de carregamento (`antecipar`). Antes:
+  `refazerPlantas` relia ~700 chãos a cada lista (95 ms no 1º quadro, até
+  26 ms no jogo, S24). Testes em
+  [`ac19_picos_cpu.test.ts`](../../web/tests/ac19_picos_cpu.test.ts).
 - **Desenho:** no máximo **5 chamadas**, todas com teto e sem sombra:
   pontos (de longe — além de 12 m — todo voador, e cada flor além de 16 m; a
   folhagem de longe some na grama), vagalumes (pontos aditivos, sempre, de

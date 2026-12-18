@@ -42,6 +42,30 @@ export function distanciaMargem(
   maximo = MARGEM_MAX,
   borda?: ArrayLike<number>,
 ): Float32Array {
+  const obra = obraDistanciaMargem(nivel, chao, lado, linhas, passo, maximo, borda);
+  for (;;) {
+    const r = obra.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** AC19: linhas da treliça por pedaço de `obraDistanciaMargem`. */
+export const LINHAS_POR_PEDACO_MARGEM = 32;
+
+/**
+ * AC19: `distanciaMargem` em pedaços (`yield` a cada
+ * `LINHAS_POR_PEDACO_MARGEM` linhas das sementes e entre os chanfros), para
+ * quem a faz aos poucos (as poças); o resultado é o mesmo.
+ */
+export function* obraDistanciaMargem(
+  nivel: ArrayLike<number>,
+  chao: ArrayLike<number>,
+  lado: number,
+  linhas: number,
+  passo: number,
+  maximo = MARGEM_MAX,
+  borda?: ArrayLike<number>,
+): Generator<void, Float32Array, void> {
   const n = lado * linhas;
   const INF = 1e9;
   const molhado = new Uint8Array(n);
@@ -56,6 +80,7 @@ export function distanciaMargem(
     [1, 0, 1], [0, 1, 1], [1, 1, Math.SQRT2], [-1, 1, Math.SQRT2],
   ];
   for (let z = 0; z < linhas; z++) {
+    if (z > 0 && z % LINHAS_POR_PEDACO_MARGEM === 0) yield;
     for (let x = 0; x < lado; x++) {
       const i = z * lado + x;
       for (const [dx, dz, comp] of vizinhos) {
@@ -80,8 +105,11 @@ export function distanciaMargem(
       }
     }
   }
+  yield;
   chanfro(dW, molhado, 1, lado, linhas, passo);
+  yield;
   chanfro(dD, molhado, 0, lado, linhas, passo);
+  yield;
   const out = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const d = molhado[i] ? dW[i] : -dD[i];

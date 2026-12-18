@@ -346,6 +346,11 @@ export class CenarioVivo {
     this.refazerSeres(x, z, m, ctx);
   }
 
+  /** AC19: só as manchas (a abertura as monta atrás da tela de carregamento; o `refazer` seguinte as acha prontas). */
+  prepararManchas(x: number, z: number, m: MundoCena, posicao: number): void {
+    this.refazerManchas(x, z, m, posicao);
+  }
+
   private refazerManchas(x: number, z: number, m: MundoCena, posicao: number): void {
     const M = this.defs.manchas;
     const cel = M.celula_m, r = M.raio_m;

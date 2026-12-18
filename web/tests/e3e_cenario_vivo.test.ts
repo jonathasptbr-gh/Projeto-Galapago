@@ -274,9 +274,9 @@ describe('R10 — voadores por cor e brilho (sem crescer) e flores na grama', ()
     // Na beira a grama cresce e a flor sobe junto; sem grama, rente ao chão.
     expect(topoDaPlanta(1.5, 0.5)).toBeCloseTo(1.5 * topoDaPlanta(1, 0.5), 9);
     expect(topoDaPlanta(0.3, 0.5)).toBe(g.min_m);
-    // No desenho: toda planta de perto fica abaixo da grama.
+    // No desenho: toda planta de perto fica abaixo da grama (AC19: sem orçamento, o desenho sai no 1º quadro).
     const cena = new THREE.Scene();
-    const v = criarCenarioVivoView(cena, 9);
+    const v = criarCenarioVivoView(cena, 9, undefined, { orcamentoMs: Infinity });
     const m = { ...mundo(), grama: () => 1 };
     v.sim.refazer(-100, 0, m, dia(0));
     const ras = cena.getObjectByName('cenario-rasteira') as THREE.InstancedMesh;

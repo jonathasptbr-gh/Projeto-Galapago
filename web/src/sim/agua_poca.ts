@@ -21,7 +21,7 @@
  */
 
 import { CORRENTEZA_MAX } from './agua_fluidez';
-import { MARGEM_MAX, distanciaMargem } from './agua_margem';
+import { MARGEM_MAX, obraDistanciaMargem } from './agua_margem';
 
 /**
  * Profundidade (u) onde a linha d'água da poça é desenhada. A7b: 3 → 6 mm — a
@@ -245,6 +245,22 @@ export function margemDaGrade(
   limiar = LIMIAR_MARGEM_POCA,
   maximo = MARGEM_MAX,
 ): Float32Array {
+  const obra = obraMargemDaGrade(prof, lado, linhas, passo, limiar, maximo);
+  for (;;) {
+    const r = obra.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** AC19: `margemDaGrade` em pedaços (`obraDistanciaMargem`); o resultado é o mesmo. */
+export function* obraMargemDaGrade(
+  prof: ArrayLike<number>,
+  lado: number,
+  linhas: number,
+  passo: number,
+  limiar = LIMIAR_MARGEM_POCA,
+  maximo = MARGEM_MAX,
+): Generator<void, Float32Array, void> {
   const n = lado * linhas;
   const nivel = new Float32Array(n);
   const chao = new Float32Array(n);
@@ -259,7 +275,8 @@ export function margemDaGrade(
       chao[i] = limiar;
     }
   }
-  return distanciaMargem(nivel, chao, lado, linhas, passo, maximo);
+  yield;
+  return yield* obraDistanciaMargem(nivel, chao, lado, linhas, passo, maximo);
 }
 
 /**

@@ -215,6 +215,25 @@ export function margemDaGramaNaArea(
   altura: number,
   semente: number,
 ): MargemDaGrama | undefined {
+  const obra = obraMargemDaGrama(x0, z0, largura, altura, semente);
+  for (;;) {
+    const r = obra.next();
+    if (r.done) return r.value;
+  }
+}
+
+/**
+ * AC19: a mesma conta de `margemDaGramaNaArea`, parando (`yield`) depois de
+ * cada linha da grade de 1 u — quem tem pressa (o cenário vivo) a faz aos
+ * poucos, em quadros seguidos; o resultado é o mesmo.
+ */
+export function* obraMargemDaGrama(
+  x0: number,
+  z0: number,
+  largura: number,
+  altura: number,
+  semente: number,
+): Generator<void, MargemDaGrama | undefined, void> {
   if (!aguaPodeTocarArea(x0, z0, largura, altura, semente)) return undefined;
   const nx = Math.ceil(largura) + 1;
   const nz = Math.ceil(altura) + 1;
@@ -260,6 +279,7 @@ export function margemDaGramaNaArea(
         if (Number.isFinite(v.nivel)) alto[i] = Math.min(1, alturaProcedural(x0 + x, z0 + z, semente, 'jogo') - v.nivel);
       }
     }
+    yield;
   }
   if (!algum) return undefined;
   const lerp = (campo: Float32Array, x: number, z: number): number => {

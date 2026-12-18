@@ -42,7 +42,15 @@ export const FASES = [
   'refeitos',
   /** `atualizarPrefetch`: o preparo da janela seguinte (dados + montagem). */
   'preparo',
-  /** Eventos do corpo, chuva, passo da água e poças. */
+  /**
+   * AC19: o que vive em volta dela — eventos do corpo e frutos, a microfauna
+   * e o cenário vivo (antes contava em `agua`, como `agua_eventos`,
+   * `agua_micro` e `agua_cenario`).
+   */
+  'vida',
+  /** AC19: bote, ferida, cratera, impactos do tiro e depósitos (antes `agua_acoes`). */
+  'acoes',
+  /** O rastro, a chuva e o passo da água viva, e as poças. */
   'agua',
   /** `atualizarFogo`. */
   'fogo',
@@ -74,8 +82,9 @@ export const FASES = [
 
 /**
  * Etapas do streaming (dentro de `janela`/`preparo`), as partes de `luz_agua`
- * (`agua_luz`, `agua_fluidez`, `agua_neblina`, `agua_bocas`) e as da fase
- * `agua` (B52: `agua_eventos` … `agua_pocas`); não somam no total.
+ * (`agua_luz`, `agua_fluidez`, `agua_neblina`, `agua_bocas`), as da fase
+ * `vida` (AC19: `vida_eventos` … `vida_plantas`) e as da fase `agua` (B52:
+ * `agua_passo`, `agua_pocas`); não somam no total.
  */
 export const ETAPAS = [
   /** Troca: rebase + troca da janela (inclui a herança). */
@@ -111,19 +120,17 @@ export const ETAPAS = [
   'agua_neblina',
   /** B39: dentro de `agua_fluidez` — as bocas do rastro, quando o animal muda de célula de 32. */
   'agua_bocas',
-  /** B52: dentro de `agua` — eventos do corpo, frutos e a batida na árvore. */
-  'agua_eventos',
-  /** B52: dentro de `agua` — a microfauna (sim + desenho). */
-  'agua_micro',
-  /** B52: dentro de `agua` — o cenário vivo (sim + desenho). */
-  'agua_cenario',
-  /** B52: dentro de `agua` — a mancha de contato dos vivos (R14b). */
-  'agua_mancha',
-  /** B52: dentro de `agua` — bote, ferida, cratera, impactos e depósitos. */
-  'agua_acoes',
+  /** AC19: dentro de `vida` — eventos do corpo, frutos e a batida na árvore. */
+  'vida_eventos',
+  /** AC19: dentro de `vida` — a microfauna (sim + desenho). */
+  'vida_micro',
+  /** AC19: dentro de `vida` — o cenário vivo inteiro (sim, plantas e desenho). */
+  'vida_cenario',
+  /** AC19: dentro de `vida_cenario` — a rasteira e as flores: o chão das plantas novas e o refazer (o pico antigo). */
+  'vida_plantas',
   /** B52: dentro de `agua` — o passo da água viva (rastro, chuva, `Agua.passo`). */
   'agua_passo',
-  /** B52: dentro de `agua` — as poças e a cheia. */
+  /** B52: dentro de `agua` — as poças (AC19: a obra da malha em pedaços) e a cheia. */
   'agua_pocas',
   /** Fora do quadro: a mensagem do Worker desserializada (antes deste quadro). */
   'msg_worker',
