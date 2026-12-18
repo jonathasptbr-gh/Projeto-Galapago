@@ -314,5 +314,6 @@ describe('FL1: custo por chunk (o caminho do jogo: preparo do Worker)', () => {
     // Quase nenhum grupo novo: a camada usa as malhas que o chunk já tem, mais mirtilo e morango.
     expect((res[2].chamadas - res[1].chamadas) / res[1].chunks).toBeLessThan(2.5);
     expect(CHAO_MATA.fator).toBe(2);
-  });
+    // Seis preparos de janela inteira (~9 s aqui; o runner do CI é ~3× mais lento).
+  }, 120_000);
 });
