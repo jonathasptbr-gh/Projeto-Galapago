@@ -9,9 +9,10 @@ import { campoAguaDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { SEMENTE_MUNDO } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import {
-  CELULAS_POR_PEDACO_POCAS, LINHAS_POR_PEDACO_POCAS, criarPocas, geometriaPocas, obraGeometriaPocas,
+  CELULAS_POR_PEDACO_POCAS, INTERVALO_POCAS, LINHAS_POR_PEDACO_POCAS, criarPocas, geometriaPocas, obraGeometriaPocas,
 } from '../src/agua_relevo_view';
 import { chover } from '../src/sim/chuva_agua';
+import { SELO_RELEVO, aplicarEdicoes } from '../src/sim/mapa/edicao_relevo';
 import { margemDaGramaNaArea, obraMargemDaGrama } from '../src/sim/mapa/grama_chunk';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { PREPARO_PLANTAS, criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
@@ -107,6 +108,66 @@ describe('AC19 — poças em pedaços', () => {
     expect(trocou).toBe(true);
     expect(pocas.estado.maiorPorQuadro).toBe(1);
     expect(pocas.estado.quadros).toBeGreaterThan(20);
+    pocas.dispose();
+  });
+});
+
+describe('AC19 — a obra das poças diante da cratera e do giro da câmera', () => {
+  const A = { x0: 16, z0: 20, x1: 64, z1: 60 };
+  /** A lâmina com orçamento zero e uma obra já andando (a malha da janela nova à vista). */
+  function comObra() {
+    const t = tempestade(30);
+    let passo = t.passo;
+    const andar = (): void => { chover(t.agua, 1, 1 / 30, passo++); t.agua.passo(1 / 30); };
+    const cena = new THREE.Group();
+    const pocas = criarPocas(cena, { orcamentoMs: 0 });
+    pocas.atualizar(t.agua, t.mapa, 0, A);
+    const mesh = cena.getObjectByName('pocas_relevo') as THREE.Mesh;
+    const g0 = mesh.geometry;
+    andar();
+    pocas.atualizar(t.agua, t.mapa, INTERVALO_POCAS, A);
+    for (let k = 0; k < 4; k++) { andar(); pocas.atualizar(t.agua, t.mapa, 1 / 60, A); }
+    // A obra anda e a malha de antes segue à vista.
+    expect(mesh.geometry).toBe(g0);
+    expect(pocas.estado.quadros).toBeGreaterThanOrEqual(5);
+    return { ...t, andar, pocas, mesh, g0 };
+  }
+
+  it('relevo editado no meio: a obra recomeça com o relevo novo (nada de lâmina misturada)', () => {
+    const { agua, mapa, andar, pocas, mesh, g0 } = comObra();
+    aplicarEdicoes(mapa.relevo!, [{ x: mapa.origem[0] + 40, z: mapa.origem[1] + 40, ...SELO_RELEVO.cratera }]);
+    pocas.atualizar(agua, mapa, 1 / 60, A);
+    expect(pocas.estado.recomecos).toBe(1);
+    // A obra nova copiou a água neste quadro: a referência é a conta de uma vez, agora, com a cratera.
+    const ref = geometriaPocas(agua, mapa, pocas.profundidadeDesenhada().slice(), A);
+    let quadros = 0;
+    while (mesh.geometry === g0 && quadros++ < 500) { andar(); pocas.atualizar(agua, mapa, 1 / 60, A); }
+    expect(assinatura(mesh.geometry)).toEqual(assinatura(ref));
+    pocas.dispose();
+  });
+
+  it('região nova no meio: recomeça uma vez com o recorte novo; o giro contínuo não impede a obra de acabar', () => {
+    const { agua, mapa, andar, pocas, mesh, g0 } = comObra();
+    const B = { x0: 20, z0: 20, x1: 68, z1: 60 };
+    pocas.atualizar(agua, mapa, 1 / 60, B);
+    expect(pocas.estado.recomecos).toBe(1);
+    const ref = geometriaPocas(agua, mapa, pocas.profundidadeDesenhada().slice(), B);
+    // A câmera segue girando: um recorte diferente a cada quadro.
+    let quadros = 0;
+    while (mesh.geometry === g0 && quadros < 500) {
+      andar();
+      const d = 4 * ((quadros % 3) + 1);
+      pocas.atualizar(agua, mapa, 1 / 60, { x0: 16 + d, z0: 20, x1: 64 + d, z1: 60 });
+      quadros++;
+    }
+    expect(mesh.geometry).not.toBe(g0);
+    expect(pocas.estado.recomecos).toBe(1);
+    expect(quadros).toBeLessThan(200);
+    expect(assinatura(mesh.geometry)).toEqual(assinatura(ref));
+    // Acabou: a região que mudou entra logo na obra seguinte.
+    const q0 = pocas.estado.quadros;
+    pocas.atualizar(agua, mapa, 1 / 60, { x0: 28, z0: 20, x1: 76, z1: 60 });
+    expect(pocas.estado.quadros).toBe(q0 + 1);
     pocas.dispose();
   });
 });

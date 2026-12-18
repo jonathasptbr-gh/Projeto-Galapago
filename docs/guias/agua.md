@@ -860,7 +860,9 @@ igual ou melhor.
   `obraGeometriaPocas`, até 3 ms por quadro; a lâmina anterior fica até a
   nova acabar, e o que a água muda no meio — fluxo, chão, rios, cheia — é
   copiado no começo, então a malha é a mesma de uma vez; a troca de janela
-  ainda a faz inteira). O pulso da chuva (1/9 da área
+  ainda a faz inteira; relevo editado no meio larga a obra e começa outra;
+  região nova da câmera a recomeça uma vez por obra, e a que mudar depois
+  entra na obra seguinte). O pulso da chuva (1/9 da área
   por passo) não chega à borda, e a água que seca some aos poucos. A linha
   d'água fica em 6 mm (era 3): a película da chuva é chão molhado (a umidade
   já escurece), não lâmina.

@@ -2188,11 +2188,13 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
   atualizar(agua: Agua, mapa: MapaGerado, dt: number, regiao?: RegiaoPocas): void;
   dispose(): void;
   /** AC19: pedaços de obra feitos, quadros com obra e o maior número de pedaços num quadro. */
-  readonly estado: { pedacos: number; quadros: number; maiorPorQuadro: number };
+  readonly estado: { pedacos: number; quadros: number; maiorPorQuadro: number; recomecos: number };
+  /** AC19: a profundidade desenhada (a que a obra lê); para os testes. */
+  profundidadeDesenhada(): Float32Array;
 } {
   const orcamentoMs = opcoes.orcamentoMs ?? ORCAMENTO_POCAS_MS;
   const relogio = opcoes.relogio ?? ((): number => performance.now());
-  const estado = { pedacos: 0, quadros: 0, maiorPorQuadro: 0 };
+  const estado = { pedacos: 0, quadros: 0, maiorPorQuadro: 0, recomecos: 0 };
   // A7: o mesmo material com contorno dos lagos e rios (linha d'água, A2, R2,
   // B2, fluidez), o mesmo programa: os perfis só trocam uniforms.
   const material = materialAguaRasa([RASA, FUNDA], { contorno: true });
@@ -2229,7 +2231,16 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
    * quadro até `orcamentoMs`; a lâmina de antes fica à vista até ela acabar.
    */
   let obra: Generator<void, THREE.BufferGeometry, void> | null = null;
-  const trocar = (geo: THREE.BufferGeometry): void => {
+  /** AC19: os selos do relevo quando a obra começou (cada edição troca o array). */
+  let obraSelos: unknown = null;
+  /** AC19: a obra já foi recomeçada por uma região nova da câmera (só uma vez por obra). */
+  let obraRecomecada = false;
+  const selosDe = (mapa: MapaGerado): unknown => (mapa.relevo as CampoEditavel | undefined)?.selos ?? null;
+  const largarObra = (): void => {
+    obra?.return(undefined as unknown as THREE.BufferGeometry);
+    obra = null;
+  };
+  const trocar =(geo: THREE.BufferGeometry): void => {
     mesh.geometry.dispose();
     mesh.geometry = geo;
     mostrarSeTem();
@@ -2265,6 +2276,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
   };
   return {
     estado,
+    profundidadeDesenhada: () => visual,
     atualizar(agua, mapa, dt, regiao): void {
       acumulado += Math.max(0, dt);
       if (ultimaAgua !== agua || ultimoMapa !== mapa || visual.length !== agua.agua.length) {
@@ -2277,6 +2289,26 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
       }
       // AC19: com obra andando, a profundidade desenhada não relaxa (a obra a lê).
       if (obra) {
+        if (selosDe(mapa) !== obraSelos) {
+          // Relevo editado no meio: a obra leria o chão novo com a cópia
+          // velha da água (lâmina misturada). Larga e começa outra já.
+          largarObra();
+          estado.recomecos++;
+          obra = obraGeometriaPocas(agua, mapa, visual, regiao);
+          obraSelos = selosDe(mapa);
+          obraRecomecada = false;
+          anotar(agua, mapa, regiao);
+        } else if (!obraRecomecada && !mesmaRegiao(regiao, ultimaRegiao)) {
+          // A câmera mostrou células novas: recomeça com o recorte novo (a
+          // lâmina anterior fica até ela acabar). Uma vez por obra, para um
+          // giro contínuo não a recomeçar para sempre; a região que mudar
+          // depois entra na obra seguinte, logo que esta acabar.
+          largarObra();
+          estado.recomecos++;
+          obra = obraGeometriaPocas(agua, mapa, visual, regiao);
+          obraRecomecada = true;
+          anotar(agua, mapa, regiao);
+        }
         avancar();
         return;
       }
@@ -2297,6 +2329,8 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
       }
       // AC19: em pedaços (antes, a malha inteira neste quadro: até ~27 ms no S24 na tempestade).
       obra = obraGeometriaPocas(agua, mapa, visual, regiao);
+      obraSelos = selosDe(mapa);
+      obraRecomecada = false;
       anotar(agua, mapa, regiao);
       avancar();
     },
